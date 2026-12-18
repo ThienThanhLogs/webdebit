@@ -12,7 +12,9 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 - Bấm tên sổ: mở cả chi tiết. Bấm một ô việc: mở đúng nhóm đó, hàng thẻ trên đầu chi tiết chuyển sang nhóm khác hoặc "Mọi việc".
 - "Mở trong sổ" tới đúng tháng, đúng chuyến ở Sổ khách, mở luôn hộp phụ phí hay khung đối chiếu booking; ở đó có "Về Việc cần làm". Back, tải lại giữ bộ lọc, sổ, nhóm và dòng vừa bấm.
 - Phụ phí chia hai khối: chưa tính khách (cần xem, có số tiền, không dấu +; dấu + chỉ cho khoản lệch) và tách phí đã tính (giữ nguyên tổng).
-- Cửa sổ dưới 1060px (bảng sổ cuộn ngang): khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ, "Mở trong sổ" ngay dưới lời giải thích.
+- Bảng sổ là bảng chung (`cn-table`): tới 760px mỗi sổ một khối (tên, nút mở, rồi từng nhóm việc), 761–1100px cuộn ngang trong khung với cột Khách và nút mở ghim. Khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ, "Mở trong sổ" ngay dưới lời giải thích.
+- Số tiền ghi đủ đồng kèm "đ" (không còn triệu "tr"); khoản phụ phí chưa tính khách hiện nhạt, không dấu +. Ô giá vẫn gõ bằng triệu.
+- Khung xem lại giữ lý do đã gõ dở: bấm Thôi hay Esc rồi mở lại vẫn còn chữ, tới khi ghi xong.
 - Trong chi tiết sổ, gõ giá theo tuyến rồi ghi một lượt; Hoàn tác lần vừa ghi.
 - Số trên menu Quản trị bằng số sổ còn việc ở đây.
 
@@ -44,6 +46,7 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 ## Chỗ hay lừa
 
 - Bảng vẽ lại khi số mới về (mỗi lần mở tab, sau mỗi lần ghi): chờ `.work-row`, đừng chờ theo giây.
+- Điện thoại 390px: đầu cột ẩn (nhãn nằm trong từng ô), nên đọc nhóm việc bằng chữ trên viên ("3 chưa giá"), không bằng tiêu đề cột.
 - Dưới 5 sổ thì không có nút lọc hay dòng Cộng; dữ liệu giả có 8 sổ nên có đủ. Một sổ có thể ở nhiều nhóm: số của ba nút lọc cộng lại nhiều hơn số sổ là đúng.
 - Tên khách trên thanh thẻ chỉ hiện khi dòng của khách đã cuộn khuất.
 - Bản thử không ghi gì: nút ghi chỉ chứng minh hộp xem lại, không chứng minh máy chủ nhận.

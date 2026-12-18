@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const F = CongNoFormat;
+  const vnd = value => F.money(String(value), { unit: true });   // CHUAN-GIAO-DIEN-01: số đứng trong câu kèm " đ"
   const M = DashboardModel;
   const root = document.querySelector('#todo-root');
   const { esc, customerLabels } = F;
@@ -216,6 +217,7 @@
     const focusValue = focusAttr ? active.getAttribute(focusAttr) : null;
     const caret = focusAttr && active.tagName === 'INPUT' && active.type !== 'checkbox' ? active.selectionStart : null;
     inboxRoot.innerHTML = html;
+    for (const wrap of inboxRoot.querySelectorAll('.cn-table-wrap')) CongNoThanhPhan.table(wrap, { label: wrap.classList.contains('work-scroll') ? 'Sổ còn việc' : 'Các mục sẽ hoàn tác' });
     for (const input of inboxRoot.querySelectorAll('[data-manual-price],[data-group-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]')) input.value = drafts.get(draftKey(input)) ?? input.dataset.suggestedPrice ?? '';
     for (const input of inboxRoot.querySelectorAll('[data-manual-price]')) setPriceValidity(input);
     for (const button of inboxRoot.querySelectorAll('[data-price-group]')) setGroupState(button.dataset.priceGroup);
@@ -329,7 +331,7 @@
     if (counted == null) return;
     const preview = `Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}.`;
     inbox.action = { title: `Xóa chuyến ${row.container}`, id: inbox.open, rowKey: `removed:${id}`,
-      inlineText: `Xóa chuyến · nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))} tr`,
+      inlineText: `Xóa chuyến · nợ ${vnd(ledger.total_outstanding_vnd)} → ${vnd(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}`,
       text: `Sheet không còn dòng này. ${preview} Xóa trên web có ghi Lịch sử.`,
       path: '/api/v7/trips/delete', body: { customer_id: inbox.open, expected_version: ledger.version,
         trip_id: id, idempotency_key: crypto.randomUUID() } };
@@ -374,7 +376,7 @@
           const booked = bookingFee(row, body.unit_price_vnd);
           body.other_fee_vnd = booked ?? row.other_fee_vnd;
           if (booked != null) {
-            feeNote = ` + phụ phí ${globalThis.InboxTable.millionInput(booked)} tr`;
+            feeNote = ` + phụ phí ${vnd(booked)}`;
             feeText = `Đơn giá ${F.full(body.unit_price_vnd)}, phụ phí ${F.full(booked)} theo giá booking. `;
           }
           // Ô nhập bằng triệu: "45000000" thành 45 nghìn tỷ đồng, "0,5" chỉ 500 nghìn. Ngoài [1 triệu, 1 tỷ] thì nêu đầu câu hỏi.
@@ -391,9 +393,11 @@
           path = '/api/v7/trips/review';
         }
         text = `${warn}Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))}. ${feeText}${body.reason ?? 'Chuyến bắt đầu tính nợ theo đơn giá đã nhập.'}`;
-        inlineText = `${row.origin && row.destination ? `${row.origin} → ${row.destination}\n` : ''}${warn}${kind === 'price' ? `Ghi giá ${globalThis.InboxTable.million(body.unit_price_vnd)} tr${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))} tr`}`;
+        inlineText = `${row.origin && row.destination ? `${row.origin} → ${row.destination}\n` : ''}${warn}${kind === 'price' ? `Ghi giá ${vnd(body.unit_price_vnd)}${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${vnd(ledger.total_outstanding_vnd)} → ${vnd(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))}`}`;
       }
       inbox.action = { title, text, inlineText, lines, path, body, id: inbox.open, rowKey: row ? `${kind === 'price' ? 'price' : 'review'}:${row.id}` : kind, reasonRequired: kind === 'confirm' || kind === 'reject' };
+      // Lý do đã gõ dở thì giữ làm nháp theo dòng: bấm Thôi hay Esc rồi mở lại vẫn còn chữ (CHUAN-GIAO-DIEN-01, hộp nhập).
+      if (inbox.action.reasonRequired) inbox.action.body.reason = drafts.get(`action-reason:${inbox.action.rowKey}`) ?? '';
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
     } catch {
       const alert = document.querySelector('#error');
@@ -410,7 +414,7 @@
     const T = globalThis.InboxTable;
     const rows = items.map(({ row, price, fee }) => ({ row, price, fee, hint: T.bookingHint(ledger, row) }))
       .filter(({ row, price, fee, hint }) => hint?.unit && (hint.unit !== price || (hint.fee != null && fee == null && row.other_fee_vnd == null)));
-    return [...rows.slice(0, 5).map(({ row, hint }) => `${row.container}${row.event_date ? ` ngày ${F.dateText(row.event_date)}` : ''}: booking ghi đơn giá ${T.millionInput(hint.unit)} tr${hint.fee != null ? `, phụ phí ${T.millionInput(hint.fee)} tr` : ''}`),
+    return [...rows.slice(0, 5).map(({ row, hint }) => `${row.container}${row.event_date ? ` ngày ${F.dateText(row.event_date)}` : ''}: booking ghi đơn giá ${vnd(hint.unit)}${hint.fee != null ? `, phụ phí ${vnd(hint.fee)}` : ''}`),
       ...(rows.length > 5 ? [`và ${rows.length - 5} chuyến khác có giá booking khác giá sắp ghi`] : [])];
   }
   function reviewPriceGroup(key) {
@@ -438,7 +442,7 @@
     const before = ledger.total_outstanding_vnd, after = (F.toBig(before) + added).toString();
     const counts = new Map();
     for (const { price, fee } of items) { const k = `${price}|${fee ?? ''}`; counts.set(k, (counts.get(k) ?? 0) + 1); }
-    const summary = [...counts].map(([k, n]) => { const [price, fee] = k.split('|'); return `${n} chuyến ${T.millionInput(price)} tr${fee ? ` + phụ phí ${T.millionInput(fee)} tr` : ''}`; }).join(' · ');
+    const summary = [...counts].map(([k, n]) => { const [price, fee] = k.split('|'); return `${n} chuyến ${vnd(price)}${fee ? ` + phụ phí ${vnd(fee)}` : ''}`; }).join(' · ');
     const prices = new Set(items.map(({ price }) => price));
     const last = group.last, lastDate = last?.date ? ` (${F.dateText(last.date)})` : '';
     const differ = last && [...prices].some(price => price !== last.price);
@@ -447,7 +451,7 @@
       groupTrips: group.trips.map(r => String(r.id)),
       before, after, title: `Ghi giá ${items.length} chuyến ${group.label}`, lines: otherBookings(ledger, items),
       text: `${priceWarn}${summary}. Còn nợ ${F.full(before)} → ${F.full(after)}.${differ ? ` Giá gần nhất cùng tuyến là ${F.full(last.price)}${lastDate}.` : ''} Mỗi chuyến ghi Lịch sử riêng.`,
-      inlineText: `${inboxLabel({ customer_id: inbox.open })} · ${group.label}\n${priceWarn}Ghi ${summary}${items.length < group.trips.length ? ` (tuyến có ${group.trips.length} chuyến)` : ''} · nợ ${T.million(before)} → ${T.million(after)} tr${differ ? ` · khác giá gần nhất ${T.millionInput(last.price)} tr${lastDate}` : ''}`,
+      inlineText: `${inboxLabel({ customer_id: inbox.open })} · ${group.label}\n${priceWarn}Ghi ${summary}${items.length < group.trips.length ? ` (tuyến có ${group.trips.length} chuyến)` : ''} · nợ ${vnd(before)} → ${vnd(after)}${differ ? ` · khác giá gần nhất ${vnd(last.price)}${lastDate}` : ''}`,
       tasks: items.map(({ row, price, fee }) => ({ done: false, body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: hexKey(),
         trip_id: row.id, unit_price_vnd: price, other_fee_vnd: fee ?? row.other_fee_vnd } })) };
     inbox.action.summaryText = inbox.action.inlineText;
@@ -518,7 +522,7 @@
     const a = inbox.action;
     if (!a) return '';
     if (a.rowKey) return '';
-    if (a.rows) return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)} · ${a.count} mục ở ${a.rows.length} sổ</h3><div class="work-scroll"><table><thead><tr><th>Khách</th><th>Ghi</th><th class="num">Còn nợ trước → sau <span class="muted">tr</span></th><th>Lưu ý</th></tr></thead><tbody>${a.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.what)}</td><td class="num action-description" title="${esc(`${F.full(r.before)} → ${F.full(r.after)}`)}">${globalThis.InboxTable.million(r.before)} → <strong>${globalThis.InboxTable.million(r.after)}</strong></td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div><p>Trả giá về trước lần ghi, có Lịch sử. Sổ đã đổi thì dừng để đối chiếu.</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button class="btn primary" type="button" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : `Hoàn tác ${a.count} mục`}</button>` : ''}${a.unknown ? '' : '<button class="btn" type="button" data-action-cancel>Thôi</button>'}</div></section>`;
+    if (a.rows) return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)} · ${a.count} mục ở ${a.rows.length} sổ</h3><div class="cn-table-wrap"><table class="cn-table"><thead><tr><th scope="col" class="cn-pin">Khách</th><th scope="col">Ghi</th><th scope="col" class="num">Còn nợ trước → sau (đ)</th><th scope="col">Lưu ý</th></tr></thead><tbody>${a.rows.map(r => `<tr><th scope="row" class="cn-pin">${esc(r.name)}</th><td>${esc(r.what)}</td><td class="num action-description">${F.moneyHtml(r.before)} → ${F.moneyHtml(r.after, { cls: 'is-key' })}</td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div><p>Trả giá về trước lần ghi, có Lịch sử. Sổ đã đổi thì dừng để đối chiếu.</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button class="btn primary" type="button" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : `Hoàn tác ${a.count} mục`}</button>` : ''}${a.unknown ? '' : '<button class="btn" type="button" data-action-cancel>Thôi</button>'}</div></section>`;
     return '';
   }
 
@@ -545,7 +549,7 @@
         a.path = null;
       } else {
         inbox.action = null;
-        if (a.body.trip_id) { drafts.delete(`price:${a.body.trip_id}`); drafts.delete(`reason:${a.body.trip_id}`); bookingFill.delete(String(a.body.trip_id)); }
+        if (a.body.trip_id) { drafts.delete(`price:${a.body.trip_id}`); drafts.delete(`reason:${a.body.trip_id}`); drafts.delete(`action-reason:${a.rowKey}`); bookingFill.delete(String(a.body.trip_id)); }
         inbox.details.delete(a.id);
         inbox.notice = body.complete === false ? `Đã ghi ${body.written ?? body.approved}; còn ${body.remaining} mục chưa ghi. Mở lại sổ để kiểm tra.` : a.doneText ?? `Đã xử lý: ${a.title}. Mở sổ xem Lịch sử nếu cần kiểm tra.`;
         await loadDetail(a.id, true);
@@ -591,7 +595,7 @@
   }
 
   inboxRoot.addEventListener('input', event => {
-    if (event.target.matches('[data-action-reason]')) { event.target.setCustomValidity(''); return; }
+    if (event.target.matches('[data-action-reason]')) { event.target.setCustomValidity(''); if (inbox.action?.rowKey) drafts.set(`action-reason:${inbox.action.rowKey}`, event.target.value); return; }
     const group = event.target.closest('[data-group-price]');
     if (group) { group.setCustomValidity(''); fillGroup(group); return; }
     const input = event.target.closest('[data-manual-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]');

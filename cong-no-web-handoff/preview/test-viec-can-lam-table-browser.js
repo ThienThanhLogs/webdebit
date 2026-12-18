@@ -91,7 +91,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.deepEqual(geometry[0], [76, 40, 1204, 53]);   // QUYEN-02: dải thẻ Quản trị 40px phía trên
     assert.ok(geometry[1][1] > geometry[0][1] + geometry[0][3], 'bảng nằm dưới đầu trang (hàng tab Số nợ lệch gỡ 10/12/2026)');
     assert.match(await page.locator('tfoot').innerText(), /4 chưa giá[\s\S]*1 Sheet xóa · 6 cần xem · 3 mới/);
-    assert.deepEqual(await page.locator('[data-filter] b').allTextContents(), ['4', '2', '2']);
+    assert.deepEqual(await page.locator('[data-filter] .cn-count').allTextContents(), ['4', '2', '2']);
     // Sổ Sheet xóa lên đầu, rồi sổ nhiều chuyến chưa giá; sổ chỉ còn việc khác xếp theo tên.
     assert.deepEqual(await page.locator('.work-row .book-name').allTextContents(), ['Lộc Phát', 'An Phát', 'Bình Minh', 'Kim Ngân', 'Đông Á', 'Minh Châu', 'Nam Việt', 'Phú Quý'].map(n => `Công ty Mẫu ${n}`));
     await page.locator('[data-book="2"] .book-name').click();
@@ -153,7 +153,10 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator('.work-scroll').evaluate(e => e.scrollWidth > e.clientWidth), true);
+    // 390px là mẫu 2: mỗi sổ một khối, không cuộn ngang trong khung, đầu cột ẩn, nút Mở vẫn ở dòng đầu của khối.
+    assert.equal(await page.locator('.work-scroll').evaluate(e => e.scrollWidth <= e.clientWidth), true);
+    assert.equal(await page.locator('.work-table thead').evaluate(e => getComputedStyle(e).display), 'none');
+    assert.equal(await page.locator('.work-row').first().evaluate(row => { const toggle = row.querySelector('.row-toggle').getBoundingClientRect(), box = row.getBoundingClientRect(); return toggle.width > 0 && toggle.right <= box.right && toggle.top < box.top + 60; }), true);
   }));
   test('chi tiết: nhập giá triệu đồng, kết luận cần lý do, PS giữ tổng, xóa có xem lại, cả chuyến ở tháng cũ', async () => {
     const posted = [];
@@ -169,7 +172,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.locator('[data-filter="trips"]').click(); await page.locator('[data-filter=""]').click();
       assert.equal(await page.locator('[data-manual-price]').inputValue(), '9,2');
       await page.locator('[data-command="price"]').click();
-      assert.match(await page.locator('.action-description').innerText(), /100 → 109,3 tr/);
+      assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 109\.300\.000 đ/);
       await page.locator('[data-action-write]').click(); await page.waitForFunction(() => !document.querySelector('#h-action'));
       assert.equal(posted[0].body.unit_price_vnd, '9200000'); assert.equal(posted[0].body.other_fee_vnd, '100000');
       await page.locator('[data-detail-retry]').count();
@@ -178,7 +181,14 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.locator('[data-command="confirm"]').click();
       await page.locator('[data-action-write]').click(); assert.equal(posted.length, 1);
       await page.locator('[data-action-reason]').fill('Đã đối chiếu, chuyến riêng');
-      assert.match(await page.locator('.action-description').innerText(), /100 → 109 tr/);
+      assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 109\.000\.000 đ/);
+      await page.locator('[data-action-cancel]').click();
+      // Khung xem lại là hộp nhập: lý do đã gõ dở còn nguyên khi mở lại cùng dòng, bấm Thôi hay Esc cũng vậy (CHUAN-GIAO-DIEN-01).
+      await page.locator('[data-command="confirm"]').click();
+      assert.equal(await page.locator('[data-action-reason]').inputValue(), 'Đã đối chiếu, chuyến riêng');
+      await page.keyboard.press('Escape');
+      await page.locator('[data-command="confirm"]').click();
+      assert.equal(await page.locator('[data-action-reason]').inputValue(), 'Đã đối chiếu, chuyến riêng', 'Esc cũng giữ nháp');
       await page.locator('[data-action-cancel]').click();
       await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-book="2"] .book-name').click();
       await page.locator('[data-command="ps"]').click(); assert.match(await page.locator('.action-description').innerText(), /giữ nguyên/);
@@ -186,7 +196,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-book="2"] .book-name').click();
       assert.equal(await page.locator('[data-remove-trip="14"]').count(), 1);
       await page.locator('[data-remove-trip="13"]').click();
-      assert.match(await page.locator('.action-description').innerText(), /100 → 87,5 tr/);
+      assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 87\.500\.000 đ/);
       assert.equal(await page.locator('[data-action-cancel]').evaluate(e => e === document.activeElement), true);
       await page.keyboard.press('Escape'); assert.equal(await page.locator('#h-action').count(), 0);
     });
@@ -620,7 +630,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
   test('QT-02: dòng Cộng và đầu bảng theo đúng các sổ đang xem; loại việc không có ở bộ lọc ghi 0; bỏ lọc về tổng cả bảng', async () => withPage(designFixture(), async page => {
     const read = () => page.evaluate(() => {
       const add = (map, text) => { for (const [, n, word] of text.matchAll(/(\d+) (chưa giá|Sheet xóa|cần xem|mới|phụ phí|ô chữ)/g)) map[word] = (map[word] ?? 0) + Number(n); return map; };
-      const cells = [...document.querySelectorAll('.work-row .work-pill')].map(node => `${node.querySelector('strong').textContent} ${node.textContent.slice(node.querySelector('strong').textContent.length)}`);
+      const cells = [...document.querySelectorAll('.work-row .work-pill')].map(node => { const n = node.querySelector('.cn-count')?.textContent ?? ''; return `${n} ${node.textContent.slice(n.length)}`; });
       return { rows: cells.reduce(add, {}), foot: add({}, [...document.querySelectorAll('tfoot td')].map(td => td.textContent).join(' · ')),
         label: document.querySelector('tfoot th').textContent, head: document.querySelector('.band-count').textContent, n: document.querySelectorAll('.work-row').length };
     });
@@ -651,7 +661,9 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     const review = page.locator('.detail-group', { hasText: 'Phụ phí chưa tính khách' }), ready = page.locator('.detail-group', { hasText: 'Tách phí đã tính' });
     await review.waitFor();
     // Khoản chưa tính: số là cả khoản, không dấu + (dấu + chỉ cho khoản lệch, kiểm thử 18/12/2026 VC-1).
-    assert.match(await review.locator('li').nth(0).innerText(), /Chưa tính khách · bảng chi phí 1\.100\.000 đ, sổ 0 đ\s+1,1 tr$/m);
+    // Khoản chưa tính hiện nhạt (is-pending), có chữ "chưa tính" cho trình đọc màn hình, không dấu +.
+    assert.match(await review.locator('li').nth(0).innerText(), /Chưa tính khách · bảng chi phí 1\.100\.000 đ, sổ 0 đ\s+chưa tính\s+1\.100\.000 đ$/m);
+    assert.equal(await review.locator('li').nth(0).locator('.money').getAttribute('class'), 'cn-money is-pending money');
     assert.match(await review.locator('li').nth(1).innerText(), /bảng chi phí đánh dấu Kiểm định/);
     assert.doesNotMatch(await review.innerText(), /không đổi|giữ nguyên/);
     assert.match(await ready.innerText(), /giữ nguyên tổng, nợ không đổi/);
@@ -699,7 +711,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await page.mouse.wheel(0, 500);
     await page.waitForFunction(() => document.querySelector('.detail-bar.is-stuck'));
     const bar = await page.locator('.detail-bar').evaluate(node => ({ top: node.getBoundingClientRect().top, name: node.querySelector('strong').getBoundingClientRect().height > 0 }));
-    assert.ok(Math.abs(bar.top) < 1.5 && bar.name, JSON.stringify(bar));
+    assert.ok(Math.abs(bar.top - 37) < 1.5 && bar.name, JSON.stringify(bar));   // dính ngay dưới đầu cột của bảng (37px)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('[data-work-group="checks"]').click();   // từ giữa danh sách dài: nhóm mới hiện từ đầu
     assert.ok(await page.locator('.detail-group h3').first().evaluate(node => node.getBoundingClientRect().top >= 40));

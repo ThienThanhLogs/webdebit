@@ -91,7 +91,8 @@ async function withPage(options, fn) {
   }
 }
 const byMonth = month => (month === '2026-07-01' ? july() : month === '2026-10-01' ? empty() : november());
-const clean = text => text.replace(/\s+/g, ' ').trim();
+// Chữ cho trình đọc màn hình của ô tiền ("chưa có số" trước dấu —) không phải chữ người thấy.
+const clean = text => text.replace(/chưa (?:có số|tính)\s*/g, '').replace(/\s+/g, ' ').trim();
 const cells = async row => (await row.locator('td').allInnerTexts()).map(clean);
 
 test('Bảng thu: dòng tiêu đề nhóm và đường kẻ tách rõ khỏi dòng trắng', () => withPage({ book: byMonth }, async page => {
@@ -512,6 +513,19 @@ test('Bảng thu: màn hẹp không cuộn cả trang; cách xem là ô chọn g
   await page.setViewportSize({ width: 1265, height: 560 });
   assert.equal(await page.locator('#view-pick').isVisible(), false);
   assert.equal(await page.locator('#view-khach').isVisible(), true);
+}));
+
+// CHUAN-GIAO-DIEN-01 (mẫu 2): điện thoại không ẩn cột nữa; mỗi ô có chữ thì hiện với nhãn cột của nó, ô trống mới ẩn (trừ mũi tên Mở sổ: tên khách là link rồi).
+test('Bảng thu: điện thoại 390px mỗi phiếu là một khối, ô nào có chữ đều hiện kèm nhãn, tab và ô chọn không bị cắt', () => withPage({ book: byMonth, search: '?month=2026-07' }, async page => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator('tr.pay').first().waitFor();
+  const hidden = await page.locator('tbody tr.pay').evaluateAll(rows => rows.flatMap(row => [...row.children].filter(cell => cell.textContent.trim() && !cell.classList.contains('is-blank') && !cell.classList.contains('go') && getComputedStyle(cell).display === 'none').map(cell => cell.getAttribute('data-label'))));
+  assert.deepEqual(hidden, [], 'ô có chữ bị ẩn ở 390px');
+  const labelled = await page.locator('tbody tr.pay').first().evaluate(row => [...row.children].filter(cell => !cell.matches(':first-child, .is-key') && getComputedStyle(cell).display !== 'none').map(cell => getComputedStyle(cell, '::before').content));
+  assert.ok(labelled.length > 0 && labelled.every(content => content && content !== 'none' && content !== '""'), `ô thường có nhãn cột: ${labelled}`);
+  const pick = await page.locator('#view-pick').boundingBox();
+  assert.ok(pick && pick.x >= 0 && pick.x + pick.width <= 390, 'ô chọn cách xem nằm trong màn');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 }));
 
 test('Bảng thu: đổi tab không tải lại dữ liệu; tải lại khi đổi tháng', () => {

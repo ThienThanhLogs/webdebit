@@ -12,7 +12,7 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .page.app-page > .page-head.topbar{margin:-20px -28px 16px;gap:10px}
 .bc .page-head h1{margin-right:10px}
 .bc .month-nav{display:flex;align-items:center;gap:4px}
-.bc .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap;cursor:pointer}
+.bc .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:600;white-space:nowrap;cursor:pointer}
 .bc .icon-btn{width:40px;padding:0;color:var(--blue)}
 .bc .icon-btn svg{width:18px;height:18px}
 .bc .btn:disabled{opacity:.35;cursor:default}
@@ -32,14 +32,13 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .sum{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;padding:14px 20px;border:1px solid #dce5ef;border-radius:14px;background:#f5f8fc}
 .bc .sum-table{border-collapse:collapse;min-width:520px}
 .bc .sum-table th,.bc .sum-table td{padding:5px 12px;text-align:left;border-bottom:1px solid var(--edge)}
-.bc .sum-table thead th{color:var(--ink-m);font-weight:700;font-size:14px}
+.bc .sum-table thead th{color:var(--ink-m);font-weight:600;font-size:14px}
 .bc .sum-table thead th:not(:first-child),.bc .sum-table td{text-align:right;width:90px}
 .bc .sum-table tbody th{font-weight:600}
-.bc .sum-table td{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-.bc .sum-table td:last-child{color:var(--blue)}
+.bc .sum-table td{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums}
+.bc .sum-table td:last-child{color:var(--blue);font-weight:600}
 .bc .sum-table tr.gap th{color:var(--ink-m);font-weight:600}
 .bc .sum-table tr.gap td{font-size:15px;color:var(--ink-l)}
-.bc .sum-table tr.gap td.flag{color:var(--critical);font-weight:700}
 .bc .sum-table tbody tr:last-child > *{border-bottom:0}
 /* Phần chờ tới ngày là một phần của hàng trên: thụt vào, chữ nhạt, không tô đỏ. */
 .bc .sum-table tr.sub :is(th,td){color:var(--ink-l);font-size:14px;font-weight:400}
@@ -50,54 +49,52 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .sum-notes li{margin:2px 0}
 
 /* Bảng theo khách. */
-.bc .cust-box{border:1px solid var(--edge);border-radius:14px;background:#fff;overflow:hidden}
+.bc .cust-box{border:1px solid var(--edge);border-radius:14px;background:#fff;overflow:clip}
 .bc .cust-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;border-bottom:1px solid var(--edge)}
 .bc .cust-tools h2{margin:0;font-size:16px;white-space:nowrap}
-.bc .only{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;cursor:pointer}
+.bc .only{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap;cursor:pointer}
 .bc .only input{width:18px;height:18px}
-/* Lọc khách chờ lượt so, khách còn cont chưa tính tiền (BC-02, BC-03): cùng hàng với "Chỉ khách cần xem". */
-.bc .work{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--ctl);border-radius:999px;background:var(--surface);color:var(--ink-1);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
-.bc .work span{color:var(--ink-m);font-weight:400;font-variant-numeric:tabular-nums}
-.bc .work:hover{border-color:var(--blue)}
-.bc .work.on{border-color:var(--blue);background:var(--accent-soft);color:var(--blue)}
+/* Lọc khách chờ lượt so, khách còn cont chưa tính tiền (BC-02, BC-03): viên chung (cn-chip), cùng hàng với "Chỉ khách cần xem". */
+.bc .work .wide{color:var(--ink-m);font-weight:400}
+.bc .work[aria-pressed="true"] .wide{color:inherit}
 .bc .cust-table .left{display:block;color:var(--amber);font-size:13px;font-weight:600;white-space:nowrap}
 .bc .empty .btn{margin-left:8px}
 .bc .segs{flex:none;margin-left:auto;display:flex;border:1px solid var(--ctl);border-radius:var(--radius-control);overflow:hidden}
 .bc .seg{height:34px;padding:0 14px;border:0;border-left:1px solid var(--ctl);background:#fff;font-weight:600;cursor:pointer}
 .bc .seg:first-child{border-left:0}
 .bc .seg.on{background:var(--accent-soft);color:var(--blue)}
-.bc .cust-table{width:100%;border-collapse:collapse}
-.bc .cust-table thead th{position:sticky;top:0;z-index:1;padding:7px 12px;background:var(--head);color:var(--ink-m);font-size:14px;text-align:left;border-bottom:1px solid var(--edge)}
-.bc .cust-table td,.bc .cust-table tbody th{padding:6px 12px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:middle;font-weight:400}
+.bc .cust-table{min-width:760px}
+.bc .cust-table :is(td,tbody th){padding-block:6px}
 .bc .cust-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bc .cust-table td.num{font-weight:600}
+.bc .cust-table .cn-pin{--cn-pin:200px;max-width:260px}
 .bc .cust-table td.money.zero,.bc .cust-table td.money.none{color:var(--ink-l);font-weight:400}
-.bc .cust-table.grouped thead{position:sticky;top:0;z-index:1}
-.bc .cust-table.grouped thead th{position:static;vertical-align:bottom}
-.bc .cust-table.grouped thead th.grp{text-align:center;padding-bottom:4px}
-.bc .cust-table.grouped thead tr.sub th{padding-top:4px}
+/* Tiêu đề hai tầng (cuộn ngang trong khung, từ 761px): mỗi ô tự dính mép trên; tầng hai dính ngay dưới tầng một (cao cố định 34px). */
+@media (min-width:761px){
+  .bc .cust-table.grouped thead tr:first-child th{height:34px;padding-block:0;vertical-align:bottom}
+  .bc .cust-table.grouped thead th.grp{text-align:center;padding-bottom:4px}
+  .bc .cust-table.grouped thead tr.sub th{top:calc(var(--cn-top,0px) + 34px);padding-block:4px}
+}
 .bc .quiet{color:var(--ink-l);font-size:14px}
-.bc .cust-table tfoot th,.bc .cust-table tfoot td{padding:8px 12px;border-top:1px solid var(--edge);background:var(--head);font-weight:700;text-align:left}
+.bc .cust-table tfoot :is(th,td){padding-block:8px;font-weight:700}
+.bc .cust-table tfoot td.money{font-weight:700}
 .bc .cust-btn{display:flex;align-items:baseline;gap:8px;width:100%;padding:2px 0;border:0;background:none;text-align:left;cursor:pointer}
-.bc .cust-btn .who{font-weight:700}
+.bc .cust-btn .who{font-weight:600}
 .bc .cust-btn .com{color:var(--ink-l);font-size:13px}
 .bc .caret{width:0;height:0;border:5px solid transparent;border-left:6px solid var(--ink-l);transform:translateY(1px)}
 .bc tr.open .caret{transform:rotate(90deg) translateX(1px)}
-.bc tr.cust:hover{background:var(--zebra)}
-.bc tr.cust.open{background:var(--accent-soft)}
+.bc .cust-table tr.cust:hover>:is(th,td){background:var(--zebra)}
+.bc .cust-table tr.cust.open>:is(th,td){background:var(--accent-soft)}
 .bc .chips{display:flex;flex-wrap:wrap;gap:4px}
-.bc .chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
-.bc .chip.ok{background:var(--credit-soft);color:var(--teal)}
-.bc .chip.warn{background:var(--warning-soft);color:var(--amber)}
-.bc .chip.bad{background:var(--critical-soft);color:var(--critical)}
-.bc .chip.muted{background:var(--head);color:var(--ink-l)}
 .bc .empty{padding:18px;text-align:center;color:var(--ink-l)}
 
 /* Danh sách cont của một khách. */
 .bc tr.trips > td{padding:0 12px 12px 32px;background:var(--accent-soft)}
 .bc .trips-box{padding:8px 12px;border:1px solid #cde2fb;border-radius:10px;background:#fff}
 .bc .trip-table{width:100%;border-collapse:collapse;font-size:14px}
-.bc .trip-table th{padding:4px 8px;color:var(--ink-m);font-size:14px;text-align:left;border-bottom:1px solid var(--edge)}
+.bc .trip-table th{padding:4px 8px;color:var(--ink-m);font-size:14px;font-weight:600;text-align:left;border-bottom:1px solid var(--edge)}
+/* Bảng cont nằm trong ô của bảng khách (.cn-table): bỏ đầu cột dính, nền xám và đường kẻ của cn-table cho các ô con. */
+.bc .trip-table thead th{position:static;background:none;white-space:normal}
+.bc .trip-table tfoot :is(th,td){background:none;border-top:0}
 .bc .trip-table td{padding:4px 8px;border-bottom:1px solid var(--line-soft)}
 .bc .trip-table .day{font-variant-numeric:tabular-nums;white-space:nowrap}
 .bc .trip-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -113,23 +110,24 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .trip-table .cont{font-family:Consolas,"Cascadia Mono",monospace;font-weight:600}
 .bc .trip-table tr.t-bad td{background:#fff7f6}
 .bc .trip-links{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px}
-.bc .open-book{display:inline-flex;align-items:center;gap:4px;margin-top:8px;color:var(--blue);font-weight:700}
+.bc .open-book{display:inline-flex;align-items:center;gap:4px;margin-top:8px;color:var(--blue);font-weight:600}
 .bc .open-book:hover{text-decoration:underline}
 
 /* BAO-CAO-THANG-02: hàng "Booking có, web chưa có" bấm được để mở danh sách chuyến kèm lý do máy giữ. */
-.bc .sum-open{display:inline-flex;align-items:center;gap:8px;padding:2px 0;border:0;background:none;color:var(--blue);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.bc .sum-open{display:inline-flex;align-items:center;gap:8px;padding:2px 0;border:0;background:none;color:var(--blue);font:inherit;font-weight:600;text-align:left;cursor:pointer}
 .bc .sum-open:hover{text-decoration:underline}
 .bc .sum-table tr.open .caret{transform:rotate(90deg) translateX(1px)}
 .bc .miss{padding:10px 16px 12px;border:1px solid #cde2fb;border-radius:14px;background:#fff}
 .bc .miss h2{margin:0 0 6px;font-size:16px}
 .bc .miss .loading,.bc .miss .note{margin:4px 0}
 .bc .miss-table .act,.bc .miss-table .day{white-space:nowrap}
-.bc .miss-table a{color:var(--blue);font-weight:700}
+.bc .miss-table a{color:var(--blue);font-weight:600}
 .bc .miss-table tr.w-person td.act{color:var(--critical);font-weight:600}
 
-/* Màn hẹp (từ 900px trở xuống bảng không còn vừa): mỗi khách, mỗi chuyến là một khối, tên bên trái, tiền bên phải, không phải vuốt
-   ngang. Chuyến khớp booking đứng một dòng; chuyến lệch mới hiện ngày booking và ngày web. */
-@media (max-width:900px){
+/* Điện thoại (tới 760px, mẫu 2): mỗi khách, mỗi chuyến là một khối, tên bên trái, tiền bên phải, không phải vuốt ngang.
+   Chuyến khớp booking đứng một dòng; chuyến lệch mới hiện ngày booking và ngày web. Từ 761px tới 1100px bảng khách là mẫu 1
+   (cuộn ngang trong khung, cột Khách và Phát sinh ghim). */
+@media (max-width:760px){
   .bc .wide{display:none}
   .bc .sum{padding:8px 16px}
   .bc .sum-table{width:100%;min-width:0}
@@ -148,17 +146,19 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .cust-tools h2{align-self:center;order:-2}
   .bc .segs{order:-1;margin-left:0}
   .bc .seg{flex:1;height:40px;padding:0}
-  .bc :is(.only,.work){position:relative;justify-content:space-between;height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:var(--radius-control);font-size:15px}
+  .bc .only{position:relative;justify-content:space-between;min-height:44px;padding:0 12px;border:1px solid var(--ctl);border-radius:var(--radius-control);font-size:15px}
+  .bc .work{justify-content:space-between;border-radius:var(--radius-control)}
   .bc .only input{position:absolute;opacity:0}
   .bc .only>.muted{color:var(--ink-m);font-weight:400}
   .bc .only:has(:checked){border-color:var(--blue);background:var(--accent-soft);color:var(--blue)}
   .bc .only:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
 
-  .bc .cust-box{overflow-x:auto}
+  .bc .cust-table{min-width:0}
+  .bc .cust-table .cn-pin{position:static;min-width:0;max-width:none;box-shadow:none}
   .bc .grouped,.bc .grouped>:is(thead,tbody,tfoot),.bc .priced,.bc .priced>:is(tbody,tfoot),.bc .miss-table,.bc .miss-table>tbody{display:block}
   .bc .grouped>thead tr:first-child{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);background:var(--head)}
   .bc .grouped>thead :is(.sub,th:not(:first-child,:last-child)),.bc :is(.priced,.miss-table)>thead{display:none}
-  .bc .cust-table.grouped thead th{padding:8px 16px;border:0}
+  .bc .cust-table.grouped thead th{position:static;padding:8px 16px;border:0}
   .bc .grouped>:is(tbody,tfoot)>tr:not(.trips){display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;align-items:baseline;gap:2px 8px;padding:10px 16px;border-bottom:1px solid var(--line-soft)}
   .bc .grouped>tbody>tr.cust{padding-left:34px}
   .bc .grouped>tfoot>tr{background:var(--head)}
@@ -171,7 +171,7 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .grouped .fam:empty{display:none}
   .bc :is(.grouped,.priced) [data-name]::before{content:attr(data-name) " "}
   .bc .grouped .see{grid-column:1/-1}
-  .bc .grouped .see:not(:has(.chip)){display:none}
+  .bc .grouped .see:not(:has(.cn-tag)){display:none}
   .bc .grouped .cust-btn{position:relative;display:block;padding:0;font-size:15px;overflow-wrap:anywhere}
   .bc .grouped .cust-btn .who{margin-right:4px}
   .bc .grouped .cust-btn .caret{position:absolute;left:-18px;top:6px}
@@ -187,13 +187,13 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .priced>tbody td:nth-child(7){grid-area:1/3}
   .bc .priced>tbody td:nth-child(5){grid-area:2/3}
   .bc .priced>tbody td:nth-child(6){grid-area:3/3}
-  .bc .priced>tbody td:nth-child(5):not(:has(.chip))::before{content:"Đơn giá "}
+  .bc .priced>tbody td:nth-child(5):not(:has(.cn-tag))::before{content:"Đơn giá "}
   .bc .priced>tbody td:nth-child(6)::before{content:"Phụ phí "}
-  .bc .priced>tbody td:nth-child(5):has(.chip){grid-row:1}
+  .bc .priced>tbody td:nth-child(5):has(.cn-tag){grid-row:1}
   .bc .trip-table.priced tr.t-bad td{background:none}
   .bc .priced>tbody .st{grid-area:2/1/3/3}
   .bc .priced>tbody .src{grid-column:1/3}
-  .bc .priced>tbody :is(.t-ok :is(.src,.st),.src.none,.same td:nth-child(5),td:is(:nth-child(5),:nth-child(6)).muted,td:nth-child(6):has(.muted),td:nth-child(5):has(.chip)~td:nth-child(7)){display:none}
+  .bc .priced>tbody :is(.t-ok :is(.src,.st),.src.none,.same td:nth-child(5),td:is(:nth-child(5),:nth-child(6)).muted,td:nth-child(6):has(.muted),td:nth-child(5):has(.cn-tag)~td:nth-child(7)){display:none}
   .bc .cust-table .priced>tfoot>tr>*{padding:0;border:0;background:none}
   .bc .priced>tfoot>tr:last-child{border:0}
   .bc .priced>tfoot th{grid-column:1/3}
@@ -207,11 +207,6 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .miss-table .day{grid-area:1/2}
   .bc .miss-table td:nth-child(n+4),.bc .miss-table .empty{grid-column:1/-1;white-space:normal}
   .bc .miss-table a{display:inline-block;padding:10px 0;margin:-10px 0}
-}
-
-@media (max-width:380px){
-  .bc :is(.only,.work){padding:0 8px;font-size:14px}
-  .bc .grouped .fam,.bc .grouped>:is(tbody,tfoot)>tr>[data-name]{font-size:13px}
 }
 
 @media (max-width:760px){

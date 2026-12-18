@@ -92,7 +92,8 @@ async function withPage(respond, fn, { viewport = { width: 1280, height: 720 }, 
   }
 }
 const ok = items => () => ({ body: body(items) });
-const clean = text => text.replace(/\s+/g, ' ').trim();
+// Ô trống và số chưa tính có chữ cho trình đọc màn hình (.cn-sr); innerText thấy cả chữ đó, bài kiểm chỉ so chữ nhìn thấy.
+const clean = text => text.replace(/chưa (?:có số|tính)\s*/g, '').replace(/\s+/g, ' ').trim();
 const ready = page => page.locator('.tc-row').first().waitFor();
 
 test('Thu chi: quản lý có nút Xử lý và vào trang từ dải thẻ Quản trị', () => withPage(ok(ITEMS), async page => {
@@ -126,7 +127,7 @@ test('Thu chi: hôm nay và 7 ngày, gom theo ngày mới trên cùng, trạng t
   assert.match(clean(await page.locator('.tc-row[data-status="UNKNOWN_TARGET"]').innerText()), /Chưa rõ của ai/);
   assert.match(clean(await page.locator('.tc-row[data-status="NO_LEDGER"]').innerText()), /Web chưa có sổ chi này/);
   const none = await page.locator('.tc-row[data-status="NO_AMOUNT"] .tc-amt').innerText();
-  assert.equal(none.trim(), '—');   // không đọc được số: dấu gạch, không phải 0
+  assert.equal(clean(none), '—');   // không đọc được số: dấu gạch, không phải 0
   assert.match(await page.locator('#zalo-at').innerText(), /^Zalo cập nhật lúc 11:30$/);
   assert.equal(await page.locator('#zalo-warn').isHidden(), true);
   assert.equal(await page.locator('.tc-thumbs img').count(), 1);
@@ -154,14 +155,14 @@ test('PHIEU-WEB-01 mục 4: khoản thu chưa vào sổ đã gắn sổ có nút
 
 test('Thu chi: lọc Chờ vào sổ, Quá 3 ngày, Lệch số, Chưa rõ đối tượng ghi số đúng với danh sách; bàn phím bấm được', () => withPage(ok(ITEMS), async page => {
   await ready(page);
-  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả9', 'Chờ vào sổ1', 'Quá 3 ngày1', 'Lệch số1', 'Chưa rõ đối tượng2', 'Không đọc được số1']);
-  await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).click();
+  assert.deepEqual((await page.locator('.tc-filters .cn-chip').allInnerTexts()).map(clean), ['Tất cả 9', 'Chờ vào sổ 1', 'Quá 3 ngày 1', 'Lệch số 1', 'Chưa rõ đối tượng 2', 'Không đọc được số 1']);
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Quá 3 ngày' }).click();
   assert.equal(await page.locator('.tc-row').count(), 1);
-  assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày1');
-  await page.locator('.tc-chip', { hasText: 'Chưa rõ đối tượng' }).click();
+  assert.equal(await page.locator('.tc-filters .cn-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày 1');
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Chưa rõ đối tượng' }).click();
   assert.equal(await page.locator('.tc-row').count(), 2);
   // Bàn phím: Tab tới chip, Space bấm; chip giữ tiêu điểm sau khi vẽ lại.
-  await page.locator('.tc-chip', { hasText: 'Lệch số' }).focus();
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Lệch số' }).focus();
   await page.keyboard.press('Space');
   assert.equal(await page.locator('.tc-row').count(), 1);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.f), 'diff');
@@ -290,10 +291,23 @@ test('Thu chi: 1280×720 không tràn ngang, tên sổ dài (chữ Hán) bị c�
   assert.ok(top <= 560, `dòng đầu nằm trong khung 560: ${top}`);
 }));
 
+// CHUAN-GIAO-DIEN-01 mục 1.6: số lớn của thẻ 800, tên người và số tiền từng dòng 600, chữ thường 400; dòng tin không dùng 700 hay 800.
+// Nhãn loại và trạng thái là nhãn chung (cn-tag), số đếm của viên lọc là cn-count.
+test('Thu chi: độ đậm theo thang, nhãn loại và trạng thái là nhãn chung, viên lọc có số đếm chung', () => withPage(ok(ITEMS), async page => {
+  await ready(page);
+  const weights = await page.locator('.tc-row *').evaluateAll(nodes => [...new Set(nodes.filter(node => node.childNodes.length && [...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim())).map(node => getComputedStyle(node).fontWeight))].sort());
+  assert.deepEqual(weights.filter(weight => !['400', '600'].includes(weight)), [], 'dòng tin chỉ có 400 và 600');
+  assert.equal(await page.locator('.tc-fig b').first().evaluate(node => getComputedStyle(node).fontWeight), '800');
+  assert.ok(await page.locator('.tc-row .tc-kind.cn-tag').count() > 0, 'loại thu/chi/ứng là cn-tag');
+  assert.ok(await page.locator('.tc-row .tc-status.cn-tag, .tc-row .cn-tag').count() > 0);
+  assert.equal(await page.locator('.tc-filters .cn-chip').first().getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('.tc-filters .cn-chip .cn-count').count() >= 4, 'mỗi viên lọc có số đếm chung');
+}));
+
 // Kiểm thử 18/12/2026 (TC-1): ở 800px thẻ 7 ngày (số dài) rớt Ứng xuống dòng còn thẻ Hôm nay đủ ba cột. Hai thẻ phải cùng lưới.
 test('Thu chi: hai thẻ Hôm nay và 7 ngày cùng lưới, cùng chỗ xuống dòng ở mọi cỡ; số không tràn khỏi thẻ', () => withPage(ok(ITEMS), async page => {
   await ready(page);
-  for (const width of [1280, 1000, 800, 761, 700, 390, 360]) {
+  for (const width of [1280, 1101, 1100, 1000, 800, 761, 760, 700, 390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     const cards = await page.locator('.tc-card').evaluateAll(nodes => nodes.map(card => {
       const box = card.getBoundingClientRect();
@@ -312,7 +326,7 @@ test('Thu chi: điện thoại 390px, mỗi khoản là một thẻ gọn, khôn
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'không có thanh cuộn ngang');
   const open = await page.locator('.tc-open').first().boundingBox();
   assert.ok(open.height >= 40, `nút Mở tin cao ${open.height}`);
-  const chip = await page.locator('.tc-chip').first().boundingBox();
+  const chip = await page.locator('.tc-filters .cn-chip').first().boundingBox();
   assert.ok(chip.height >= 40);
   const row = await page.locator('.tc-row').first().evaluate(el => {
     const box = el.getBoundingClientRect();
@@ -388,8 +402,8 @@ test('Thu chi: hồi từ "thiếu gói" không tô mọi khoản là mới, tô
     await page.clock.runFor(5000);
     await page.locator('.tc-row.is-new').waitFor();
     assert.equal(await page.locator('.tc-row.is-new').count(), 1);
-    await page.locator('.tc-chip', { hasText: 'Lệch số' }).click();   // vẽ lại vì lọc: không tô lại
-    await page.locator('.tc-chip', { hasText: 'Tất cả' }).click();
+    await page.locator('.tc-filters .cn-chip', { hasText: 'Lệch số' }).click();   // vẽ lại vì lọc: không tô lại
+    await page.locator('.tc-filters .cn-chip', { hasText: 'Tất cả' }).click();
     assert.equal(await page.locator('.tc-row.is-new').count(), 0);
   }, { clock: true });
 });
@@ -446,9 +460,9 @@ test('TC-01: Chờ vào sổ và Quá 3 ngày lọc riêng; lọc trống có l�
   await ready(page);
   const sure = id => page.locator(`.tc-row[data-k*="${id}"] .tc-write.sure`).count();
   assert.deepEqual([await sure('w1'), await sure('w2'), await sure('w3')], [0, 1, 1]);
-  await page.locator('.tc-chip', { hasText: 'Chờ vào sổ' }).click();
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Chờ vào sổ' }).click();
   assert.equal(await page.locator('.tc-row').count(), 3, 'chưa đối chiếu được thì không phải đang chờ');
-  await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).click();
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Quá 3 ngày' }).click();
   assert.equal(clean(await page.locator('.empty').innerText()), 'Không có khoản nào. Xem tất cả 4 khoản');
   await page.locator('.empty [data-f="all"]').click();
   assert.equal(await page.locator('.tc-row').count(), 4);
@@ -459,7 +473,7 @@ test('Thu chi: nguồn sổ đọc lỗi thì báo rõ và khoản liên quan gh
     await ready(page);
     assert.match(await page.locator('#source-warn').innerText(), /Không đọc được phiếu thu, dấu khách báo đã chuyển lúc này/);
     assert.match(clean(await page.locator('.tc-row').innerText()), /Chưa đối chiếu được Không đọc được sổ lúc này/);
-    assert.equal(await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).innerText().then(clean), 'Quá 3 ngày0');
+    assert.equal(await page.locator('.tc-filters .cn-chip', { hasText: 'Quá 3 ngày' }).innerText().then(clean), 'Quá 3 ngày 0');
   }));
 
 test('Thu chi: nhóm chat thứ 21 trở đi không được đọc thì nói rõ số nhóm; đủ nhóm thì không có dòng đó', async () => {
@@ -496,13 +510,13 @@ test('Thu chi: ảnh chuyển khoản máy đọc hiện như khoản thu, ghi "
   assert.match(week, /Không đọc được số: 1/);
   const row = id => page.locator('.tc-row').filter({ has: page.locator(`a[href$="m=${id}&from=thu-chi"]`) });
   assert.match(clean(await row('a1').innerText()), /^10:00 Lan Nhóm thu chi thử Thu 7\.000\.000 đ đọc từ ảnh Sổ SỔ A Giao dịch 09:58 · VIETCOMBANK Đã vào sổ Mở sổ Xử lý Mở tin$/);
-  assert.equal((await row('a2').locator('.tc-amt').innerText()).trim(), '—');
+  assert.equal(clean(await row('a2').locator('.tc-amt').innerText()), '—');
   assert.match(clean(await row('a2').innerText()), /Ảnh chưa đọc chắc Máy đọc ra 1\.050\.000 đ và 1\.500\.000 đ\. Mở ảnh để xem, không cộng vào tổng\./);
   assert.match(clean(await row('a3').innerText()), /— Ảnh chuyển khoản · MB Chưa rõ của ai Hội thoại chưa gắn sổ\./);
   assert.match(clean(await row('t1').innerText()), /Lệch: mẫu 5\.000\.000 đ, ảnh 5\.500\.000 đ Đã vào sổ\. Mở sổ/);   // đối chiếu vẫn giữ, có nút mở sổ
   assert.equal(await row('t1').locator('.tc-src').count(), 0);   // số gõ theo mẫu: không ghi "đọc từ ảnh"
   assert.equal(await page.locator('.tc-row[data-source="anh"] img').first().getAttribute('alt'), 'Ảnh chuyển khoản');
-  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả4', 'Chờ vào sổ0', 'Quá 3 ngày0', 'Lệch số1', 'Chưa rõ đối tượng1', 'Không đọc được số1']);
+  assert.deepEqual((await page.locator('.tc-filters .cn-chip').allInnerTexts()).map(clean), ['Tất cả 4', 'Chờ vào sổ 0', 'Quá 3 ngày 0', 'Lệch số 1', 'Chưa rõ đối tượng 1', 'Không đọc được số 1']);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 }));
 
@@ -674,9 +688,9 @@ test('Xử lý: loại bắt buộc lý do, ẩn khỏi danh sách, Hoàn tác �
     assert.deepEqual([state.posts[0].action, state.posts[0].reason], ['not_cash', 'chuyển nội bộ']);
     assert.match(clean(await page.locator('#done').innerText()), /^Đã loại khoản chi 5\.000\.000 đ của Lan\. Xem lại ở bộ lọc "Đã loại"\. Hoàn tác$/);
     await rowOf(page, 't7').waitFor({ state: 'detached' });
-    assert.equal(await page.locator('.tc-chip', { hasText: 'Đã loại' }).innerText().then(clean), 'Đã loại1');
+    assert.equal(await page.locator('.tc-filters .cn-chip', { hasText: 'Đã loại' }).innerText().then(clean), 'Đã loại 1');
     assert.match(clean(await page.locator('.tc-card').nth(1).innerText()), /2\.500\.000 đ Chi · 1 khoản/);   // còn khoản chi xe, khoản đã loại không cộng
-    await page.locator('.tc-chip', { hasText: 'Đã loại' }).click();
+    await page.locator('.tc-filters .cn-chip', { hasText: 'Đã loại' }).click();
     assert.match(clean(await rowOf(page, 't7').innerText()), /Đã loại: không phải thu chi Lý do: chuyển nội bộ/);
     dropped = false;
     await page.locator('#done [data-undo]').click();
@@ -689,7 +703,7 @@ test('Xử lý: loại bắt buộc lý do, ẩn khỏi danh sách, Hoàn tác �
 test('Xử lý: khoản đã loại mở ra chỉ có "Đưa lại vào thu chi"', () => withPage(ok([item('x1', TODAY, 9, 'chi', 1_000_000, 'NOT_CASH',
   { review: { decision: 'not_cash', reason: 'trùng', reviews: 1, last_action: 'not_cash' } }), ...ITEMS]), async (page, state) => {
   await ready(page);
-  await page.locator('.tc-chip', { hasText: 'Đã loại' }).click();
+  await page.locator('.tc-filters .cn-chip', { hasText: 'Đã loại' }).click();
   await openRow(page, 'x1');
   assert.deepEqual((await page.locator('.tc-acts .btn').allInnerTexts()).map(clean), ['Đưa lại vào thu chi', 'Đóng']);
   await page.locator('[data-act="restore"]').click();
@@ -806,9 +820,9 @@ test('Thu chi ở điện thoại 390×844: khoản mới tự hiện, đang đ�
     assert.equal(await page.locator('.tc-row').count(), 10, 'không vẽ lại dưới tay người đọc');
     await page.locator('#new-pill').click();
     assert.equal(await page.locator('.tc-row').count(), 11);
-    await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).focus();
+    await page.locator('.tc-filters .cn-chip', { hasText: 'Quá 3 ngày' }).focus();
     await page.keyboard.press('Space');
-    assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày1');
+    assert.equal(await page.locator('.tc-filters .cn-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày 1');
     assert.equal(await page.locator('.tc-row').count(), 1);
     assert.equal(await page.locator('.tc-row .tc-open').getAttribute('href'), `/zalo-chat.html?c=${GROUP}&m=t5&from=thu-chi`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

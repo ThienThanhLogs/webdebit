@@ -165,7 +165,7 @@ if (process.argv.includes('--preview')) {
       await page.locator('[data-manual-price="2"]').fill('47');
       await groupButton(page).click();
       const pending = page.locator('.pending-action');
-      assert.match(await pending.innerText(), /Ghi 3 chuyến 45 tr · 1 chuyến 47 tr · nợ 679 → 861,5 tr · khác giá gần nhất 45 tr \(28\/10\/2026\)/);
+      assert.match(await pending.innerText(), /Ghi 3 chuyến 45\.000\.000 đ · 1 chuyến 47\.000\.000 đ · nợ 679\.000\.000 đ → 861\.500\.000 đ · khác giá gần nhất 45\.000\.000 đ \(28\/10\/2026\)/);
       assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-action-cancel')), true, 'tiêu điểm vào Thôi, không vào Xác nhận');
       assert.equal(posted.length, 0);
       await pending.locator('[data-action-write]').click();
@@ -265,7 +265,7 @@ if (process.argv.includes('--preview')) {
       assert.equal(await page.locator('[data-manual-price="2"]').isDisabled(), false);
       await page.locator('[data-manual-price="2"]').fill('47');
       await groupButton(page).click();
-      assert.match(await page.locator('.pending-action').innerText(), /3 chuyến 45 tr · 1 chuyến 47 tr/);
+      assert.match(await page.locator('.pending-action').innerText(), /3 chuyến 45\.000\.000 đ · 1 chuyến 47\.000\.000 đ/);
       await page.locator('.pending-action [data-action-write]').click();
       await page.locator('[data-undo-batch]').waitFor();
       assert.deepEqual(posted.map(p => p.body.unit_price_vnd), ['45000000', '47000000', '45000000', '45000000']);
@@ -317,7 +317,7 @@ if (process.argv.includes('--preview')) {
     assert.equal(await scope.textContent(), 'Áp dụng cho 3 chuyến bên dưới · 1 chuyến đã gõ giá riêng');
     await page.locator('[data-manual-price="2"]').fill('46');
     await groupButton(page).click();
-    assert.match(await page.locator('.pending-action .detail-description').innerText(), /^Công ty Mẫu Minh Châu 明珠 · KHO MẪU A → CẢNG MẪU 1 · SHIP MẪU\nGhi 1 chuyến 47 tr · 1 chuyến 46 tr \(tuyến có 4 chuyến\) · nợ /);
+    assert.match(await page.locator('.pending-action .detail-description').innerText(), /^Công ty Mẫu Minh Châu 明珠 · KHO MẪU A → CẢNG MẪU 1 · SHIP MẪU\nGhi 1 chuyến 47\.000\.000 đ · 1 chuyến 46\.000\.000 đ \(tuyến có 4 chuyến\) · nợ /);
   }));
   test('bàn phím: Enter ở ô tuyến mở xem lại, Esc bỏ không gửi', async () => {
     const posted = [];
@@ -371,7 +371,7 @@ if (process.argv.includes('--preview')) {
       assert.equal(await page.evaluate(() => document.activeElement.dataset.manualPrice), '1');
       assert.equal(await groupInput(page).inputValue(), '', 'bấm ở một chuyến không điền cả tuyến');
       await ghi(page, 1).click();
-      assert.match(await page.locator('.pending-action').innerText(), /Ghi giá 38 tr \+ phụ phí 1 tr · nợ 679 → 718 tr/);
+      assert.match(await page.locator('.pending-action').innerText(), /Ghi giá 38\.000\.000 đ \+ phụ phí 1\.000\.000 đ · nợ 679\.000\.000 đ → 718\.000\.000 đ/);
       assert.equal(posted.length, 0, 'chưa Xác nhận thì chưa gửi lệnh nào');
       await page.locator('.pending-action [data-action-write]').click();
       await page.waitForFunction(() => !document.querySelector('[data-manual-price="1"]'));
@@ -379,7 +379,7 @@ if (process.argv.includes('--preview')) {
       await page.locator('[data-use-booking="3"]').click();
       await ghi(page, 3).click();
       const review = await page.locator('.pending-action').innerText();
-      assert.match(review, /Ghi giá 38 tr · nợ 679 → 717,5 tr/);
+      assert.match(review, /Ghi giá 38\.000\.000 đ · nợ 679\.000\.000 đ → 717\.500\.000 đ/);
       assert.doesNotMatch(review, /phụ phí/);
       await page.locator('.pending-action [data-action-write]').click();
       await page.waitForFunction(() => !document.querySelector('[data-manual-price="3"]'));
@@ -394,10 +394,10 @@ if (process.argv.includes('--preview')) {
       await page.locator('[data-manual-price="2"]').fill('39');
       await ghi(page, 2).click();
       const review = await page.locator('.pending-action').innerText();
-      assert.match(review, /Ghi giá 39 tr · nợ 679 → 718 tr/);
+      assert.match(review, /Ghi giá 39\.000\.000 đ · nợ 679\.000\.000 đ → 718\.000\.000 đ/);
       assert.doesNotMatch(await page.locator('.pending-action .detail-description').innerText(), /phụ phí/);
       // QT-06: giá gõ khác booking thì nêu booking ghi gì trước khi xác nhận.
-      assert.deepEqual(await page.locator('.action-lines li').allTextContents(), ['MAUU0000002 ngày 03/11/2026: booking ghi đơn giá 38 tr, phụ phí 1 tr']);
+      assert.deepEqual(await page.locator('.action-lines li').allTextContents(), ['MAUU0000002 ngày 03/11/2026: booking ghi đơn giá 38.000.000 đ, phụ phí 1.000.000 đ']);
       await page.locator('.pending-action [data-action-write]').click();
       await page.waitForFunction(() => !document.querySelector('[data-manual-price="2"]'));
       assert.deepEqual(posted.map(p => [p.body.trip_id, p.body.unit_price_vnd, p.body.other_fee_vnd]), [[2, '39000000', null]]);
@@ -421,7 +421,7 @@ if (process.argv.includes('--preview')) {
       assert.equal(posted.length, 0);
       await groupButton(page, keyTT).click();
       assert.match(await page.locator('.pending-action').innerText(),
-        /Ghi 2 chuyến 42 tr \+ phụ phí 0,5 tr · nợ 679 → 764 tr · khác giá gần nhất 41 tr \(25\/10\/2026\)/);
+        /Ghi 2 chuyến 42\.000\.000 đ \+ phụ phí 500\.000 đ · nợ 679\.000\.000 đ → 764\.000\.000 đ · khác giá gần nhất 41\.000\.000 đ \(25\/10\/2026\)/);
       const tops = await page.locator('.pending-action [data-action-write], .pending-action [data-action-cancel]').evaluateAll(nodes => nodes.map(n => Math.round(n.getBoundingClientRect().top)));
       assert.equal(new Set(tops).size, 1, 'Xác nhận và Thôi cùng một dòng');
       assert.equal(posted.length, 0);
