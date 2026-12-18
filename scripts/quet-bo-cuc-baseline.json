@@ -1,0 +1,178 @@
+{
+  "boQua": [
+    "dashboard-v7.html#3-loc-chong@390x844",
+    "hoi-dap.html#2-man-bang@390x844",
+    "hoi-dap.html#3-man-tong-hop@390x844",
+    "hoi-dap.html#4-man-so-sanh@390x844"
+  ],
+  "loi": {
+    "bot-zalo.html#1-tong-quan": {
+      "1280x800": {
+        "dai-bi-cat": 1
+      },
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 2
+      }
+    },
+    "bot-zalo.html#2-mo-nhom": {
+      "1280x800": {
+        "dai-bi-cat": 1
+      },
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 2
+      }
+    },
+    "bot-zalo.html#4-nhom-zalo": {
+      "1280x800": {
+        "dai-bi-cat": 1
+      },
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 2
+      }
+    },
+    "hoi-dap.html#2-man-bang": {
+      "800x900": {
+        "cuon-long": 1,
+        "ngoai-khung": 2,
+        "trang-cuon-ngang": 1
+      }
+    },
+    "hoi-dap.html#3-man-tong-hop": {
+      "800x900": {
+        "cuon-long": 1,
+        "ngoai-khung": 2,
+        "trang-cuon-ngang": 1
+      }
+    },
+    "hoi-dap.html#4-man-so-sanh": {
+      "800x900": {
+        "cuon-long": 2
+      }
+    },
+    "loai-phu-phi.html#1-ba-nhom": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "loai-phu-phi.html#2-them-loai": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "may-chay.html#1-trang-thai-va-hom-nay": {
+      "390x844": {
+        "bang-cuon-hep": 1,
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "may-chay.html#2-bang-viec": {
+      "390x844": {
+        "bang-cuon-hep": 1,
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "may-chay.html#3-kiem-booking": {
+      "390x844": {
+        "bang-cuon-hep": 1,
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "so-khach-v7-live.html#1-mo-so": {
+      "800x900": {
+        "bang-cuon-hep": 2
+      }
+    },
+    "so-khach-v7-live.html#3-phieu-thu-xem-lai": {
+      "800x900": {
+        "bang-cuon-hep": 2
+      }
+    },
+    "so-khach-v7-live.html#4-ghi-phieu-thu": {
+      "800x900": {
+        "bang-cuon-hep": 2
+      }
+    },
+    "theo-doi-viec.html#1-hom-nay": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "theo-doi-viec.html#2-bang-cot": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "theo-doi-viec.html#3-mo-the": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "theo-doi-viec.html#4-them-viec": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "thu-chi.html#mac-dinh": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "viec-can-lam.html#1-so-con-viec": {
+      "390x844": {
+        "bang-cuon-hep": 1,
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "viec-can-lam.html#2-mo-mot-so": {
+      "390x844": {
+        "bang-cuon-hep": 1,
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    }
+  }
+}
