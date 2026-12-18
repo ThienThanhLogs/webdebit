@@ -17,7 +17,7 @@
     show: query.get('lech') === '1' ? 'lech' : M.SHOWS.includes(query.get('viec')) ? query.get('viec') : null,
     family: ['BIEN', 'BO'].includes(query.get('loai')) ? query.get('loai') : null,
     showMissing: query.get('webchua') === '1',
-    open: new Set(), body: null, painted: null,
+    open: new Set(), body: null, painted: null, html: null,
     missing: null,   // BAO-CAO-THANG-02: { month, rows } | { month, error } | { month, loading }, tải khi mở danh sách
   };
   // Màn hẹp: phần "Cách tính" thu lại, bấm mới mở (màn rộng luôn mở); kéo cửa sổ qua mốc thì vẽ lại.
@@ -309,7 +309,12 @@
     // Lý do tải xong thì vẽ lại cả vùng: giữ tiêu điểm ở nút khách (hay nút có id) người vừa bấm bằng phím.
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const activeKey = active?.classList.contains('cust-btn') ? active.closest('tr.cust')?.dataset.key : null;
-    root.innerHTML = `${notice(body)}${summary(body)}${missingSection(body)}${customers(body)}`;
+    // Vẽ ra đúng chữ HTML đang hiện thì giữ nguyên cây DOM: bấm một khách mở lý do, khi phản hồi về vẫn vẽ lại nhưng thường ra cùng
+    // chữ; thay cả cây thì nút, ô và dòng đang cầm (tiêu điểm, cuộn trong khung, test đang đọc) thành nút đã tách khỏi trang.
+    const html = `${notice(body)}${summary(body)}${missingSection(body)}${customers(body)}`;
+    if (html === state.html) { document.body.dataset.loaded = '1'; return; }
+    state.html = html;
+    root.innerHTML = html;
     // Bảng khách rộng hơn khung (761–1100px) thì cuộn trong khung, cột Khách và Phát sinh ghim; vẽ lại thì đo lại.
     for (const wrap of root.querySelectorAll('.cn-table-wrap')) CongNoThanhPhan.table(wrap, { label: 'Bảng khách của báo cáo tháng' });
     if (activeKey) root.querySelector(`tr.cust[data-key="${CSS.escape(activeKey)}"] .cust-btn`)?.focus({ preventScroll: true });
@@ -336,7 +341,7 @@
       const alert = $('error');
       alert.hidden = false;
       alert.innerHTML = `${esc(F.loadError('báo cáo tháng'))}<button type="button" class="btn" id="retry">Thử lại</button>`;
-      if (!state.body) root.replaceChildren();
+      if (!state.body) { root.replaceChildren(); state.html = null; }
       document.body.dataset.loaded = '1';
     }
   }
