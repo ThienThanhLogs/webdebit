@@ -259,6 +259,9 @@ test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trư�
   }));
   assert.deepEqual(pair.map(item => item.text), ['Thôi', 'Xóa chuyến']);
   assert.ok(pair.every(item => item.height >= 40) && pair[1].left - pair[0].right >= 12, JSON.stringify(pair));
+  // Hộp hỏi (CHUAN-GIAO-DIEN-01): bấm ra nền không làm gì, hộp còn nguyên chờ chọn.
+  await page.locator('.row-ask-layer').click({ position: { x: 5, y: 5 } });
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), true);
   // Tính thử không ghi gì: phiên bản sổ giữ nguyên.
   assert.equal(world.version, 1);
   await ask(page).locator('.row-ask-no').click();
@@ -429,7 +432,7 @@ test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điề
   await open();
   const edit = page.locator('tr.month-adjustment-input[data-edit="31"]');
   assert.equal(await row.isHidden(), true);
-  assert.equal(await edit.locator('.month-amount').inputValue(), '-12.322.942');
+  assert.equal(await edit.locator('.month-amount').inputValue(), '−12.322.942');
   assert.equal(await edit.locator('.month-note').inputValue(), 'nợ cũ');
   assert.equal(await page.evaluate(() => document.activeElement.className), 'month-amount');
   // Esc: không gửi gì, dòng gốc hiện lại, tiêu điểm về ⋯ của nó.
@@ -458,7 +461,7 @@ test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điề
   assert.deepEqual(writes(world).map(([url, body]) => [url, body.adjustment_id, body.amount_vnd, body.note]),
     [['/api/v7/months/adjust/edit', 31, '-12000000', 'nợ cũ đã soát']]);
   const after = page.locator('tr.adjustment').filter({ hasText: 'nợ cũ đã soát' });
-  assert.equal(await after.locator('td.num').innerText(), '-12.000.000');
+  assert.equal(await after.locator('td.num').innerText(), '−12.000.000');
   assert.equal(await page.locator('tr.month-adjustment-input').count(), 0);
 }, world => {
   world.adjustments.push({ id: 31, month: todayMonth, trip_id: null, legacy_row_id: null, amount_vnd: '-12322942', note: 'nợ cũ' });

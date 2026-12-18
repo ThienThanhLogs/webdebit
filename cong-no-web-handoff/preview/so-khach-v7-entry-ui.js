@@ -32,7 +32,7 @@
   const formHtml = () => `<header><h2>Ghi phiếu thu<small class="entry-customer"></small></h2><button type="button" class="entry-close">Đóng</button></header>
     <div class="entry-body"><div class="entry-form">
       <p class="entry-note entry-from" hidden></p>
-      <p class="entry-note entry-kept" hidden>Nháp lần trước, chưa ghi. Đóng khung vẫn giữ nháp; tải lại trang thì mất.</p>
+      <p class="entry-note entry-kept" hidden>Nháp chưa ghi</p>
       <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="receipt-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button></span></label>
       <span class="cell-error receipt-date-error" role="status"></span>
       <label class="entry-unknown"><input type="checkbox" class="receipt-unknown"> Không rõ ngày trả</label>
@@ -107,7 +107,7 @@
     for (const row of plan.rows) row.maybeSwapped &&= swapped;
     box.innerHTML = (plan.errors.length ? `<ul class="paste-errors">${plan.errors.map(text => `<li>${escape(text)}</li>`).join('')}</ul><p class="entry-note">Sửa các dòng lỗi trên Sheet rồi chép, dán lại. Còn dòng lỗi thì chưa ghi phiếu nào.</p>` : '')
       + plan.warnings.map(text => `<p class="entry-note paste-warn">${escape(text)}</p>`).join('')
-      + (plan.rows.length ? `<p class="paste-sum">${plan.send.length} phiếu, tổng <b>${fmt(total.toString())} đ</b>. Tổng còn nợ: ${model.formatVnd(money.beforeVnd)} đ → <b>${model.formatVnd(money.afterVnd)} đ</b>.</p><ol class="paste-rows">${plan.rows.map(pasteRow).join('')}</ol>` : '')
+      + (plan.rows.length ? `<p class="paste-sum">${plan.send.length} phiếu, tổng <b>${fmt(total.toString())} đ</b>. Tổng còn nợ: ${CongNoFormat.money(money.beforeVnd, { unit: true })} → <b>${CongNoFormat.money(money.afterVnd, { unit: true })}</b>.</p><ol class="paste-rows">${plan.rows.map(pasteRow).join('')}</ol>` : '')
       + (plan.unchecked.length ? `<p class="entry-note">Bấm "Đúng số này" ở dòng ${plan.unchecked.map(row => row.line).join(', ')} rồi mới ghi được.`
         + (plan.unchecked.length > 1 ? ' <button type="button" class="paste-ok-all">Đúng cả bảng</button>' : '') + '</p>' : '');
     // Khóa bản xem trước: lúc bấm Ghi, danh sách và sổ phải đúng như bản người đang nhìn (review #676 lần 2).
@@ -300,8 +300,8 @@
     const dupNote = dup ? CongNoFormat.receiptNote(dup.reference, dup.date).label : '';
     $('.entry-review').innerHTML = `<p class="entry-sum" tabindex="-1">Ghi phiếu <b>${fmt(review.amount)} đ</b> · ${escape(review.method)} · ngày ${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}, nằm ở tháng ${monthLabel(key)}.</p>`
       + (review.symbolic ? '<p class="entry-note">Không rõ ngày trả: ghi ngày cuối tháng (không sau hôm nay), tham chiếu có chữ "ngày tượng trưng". Biết ngày thật thì sửa ngày ở dòng phiếu.</p>' : '')
-      + `<p>Tổng còn nợ: ${model.formatVnd(plan.beforeVnd)} đ → <b>${model.formatVnd(plan.afterVnd)} đ</b>.</p>`
-      + (plan.creditVnd > 0n ? `<p class="entry-note">Sau phiếu này khách dư ${model.formatVnd(plan.creditVnd)} đ.</p>` : '')
+      + `<p>Tổng còn nợ: ${CongNoFormat.money(plan.beforeVnd, { unit: true })} → <b>${CongNoFormat.money(plan.afterVnd, { unit: true })}</b>.</p>`
+      + (plan.creditVnd > 0n ? `<p class="entry-note">Sau phiếu này khách dư ${CongNoFormat.money(plan.creditVnd, { unit: true })}.</p>` : '')
       + (review.reference ? `<p>Tham chiếu: ${escape(review.reference)}</p>` : '')
       + (images ? `<p>Kèm ${images} ảnh chứng từ.</p>` : '')
       + (dup ? `<label class="paste-flag entry-dup"><input type="checkbox" class="entry-dup-ok"${review.dupOk === review.dup ? ' checked' : ''}> Vẫn ghi: có thể đã ghi rồi (${escape(review.dup)} cùng số tiền, ngày ${escape(dateText(dup.date))}${dup.method ? ` · ${escape(dup.method)}` : ''}${dupNote ? ` · ${escape(dupNote)}` : ''}). Chỉ bấm khi đây là một lần trả khác.</label>` : '')

@@ -87,26 +87,21 @@
     "mau": 2
   },
   "so-khach-v7-phone.css": {
-    "mau": 31,
-    "bo": 3
+    "mau": 21,
+    "bo": 2
   },
   "so-khach-v7-priority.css": {
     "mau": 43,
     "chu": 1,
-    "bo": 7,
-    "gay": 3
+    "bo": 7
   },
   "so-khach-v7-ps.css": {
     "mau": 16,
     "bo": 1
   },
-  "so-khach-v7-ui.js": {
-    "gay": 1
-  },
   "so-khach-v7.css": {
     "mau": 1,
-    "vien": 9,
-    "gay": 3
+    "vien": 9
   },
   "so-khach-v7.html": {
     "mau": 54,

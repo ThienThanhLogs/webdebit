@@ -22,8 +22,8 @@
   const sheetFieldLabel = field => ({ carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Điểm đi',
     destination: 'Điểm đến', booking: 'Booking' }[field] || field);
   const resolvableSheetFields = new Set(['carrier', 'shipper', 'origin', 'destination', 'event_date', 'booking']);
-  const money = amount => amount === null || amount === undefined ? '–' : model.formatVnd(amount);
-  const fieldMoney = amount => amount === null || amount === undefined ? '–' : model.formatVnd(model.parseVnd(amount));
+  const money = amount => amount === null || amount === undefined ? CongNoFormat.BLANK : model.formatVnd(amount);
+  const fieldMoney = amount => amount === null || amount === undefined ? CongNoFormat.BLANK : model.formatVnd(model.parseVnd(amount));
   const outstanding = model?.formatOutstanding;
   // SO-GON-02 (29/10/2026): bản live bỏ cột "Còn nợ cộng dồn" (luôn trống); còn nợ cuối tháng ở thanh tháng.
   // SO-GON-03 (29/10/2026): mỗi số tiền của tháng hiện một lần — thanh tháng chỉ ghi còn nợ cuối tháng (rê chuột xem
@@ -183,7 +183,7 @@
       pending ? num(fieldMoney(trip.unitPriceVnd))
         : trip ? editCell(missing ? 'chưa có giá' : fieldMoney(trip.unitPriceVnd), 'unitPriceVnd', index, month, missing ? 'missing' : '') : empty('num'),
       pending ? num(fieldMoney(trip.otherFeeVnd)) : trip ? editCell(fieldMoney(trip.otherFeeVnd), 'otherFeeVnd', index, month) : empty('num'),
-      trip ? num(pending ? 'CHỜ KIỂM' : missing ? '–' : money(result.amountVnd)) : empty('num'),
+      trip ? num(pending ? 'CHỜ KIỂM' : missing ? CongNoFormat.BLANK : money(result.amountVnd)) : empty('num'),
       ...payCells,
       empty('num'),
     ];
@@ -204,7 +204,7 @@
     const prompt = voidPrompt?.monthKey === month.key
       ? `<tr class="void-prompt"><td colspan="13">Hủy phiếu ${escape(voidPrompt.pid)} — ${money(voidPrompt.totalVnd)} (${voidPrompt.monthCount} tháng) `
         + '<label>Lý do <input class="void-reason" aria-label="Lý do hủy phiếu"></label> <button class="confirm-void">Hủy phiếu</button> '
-        + '<button class="cancel-void">Bỏ qua</button><span class="cell-error void-error" role="status"></span></td></tr>' : '';
+        + '<button class="cancel-void">Thôi</button><span class="cell-error void-error" role="status"></span></td></tr>' : '';
     const traces = model.voidedLines(book, month.key).map(line => '<tr class="void-trace"><td colspan="13">'
       + `${money(line.amountVnd)} · ${escape(line.date)} · ${escape(line.voidedOn)} · ${escape(line.reason)}</td></tr>`).join('');
     const status = open && notice ? `<tr class="receipt-status"><td colspan="13" role="status">${escape(notice)}</td></tr>` : '';
@@ -441,8 +441,8 @@
     let pendingText = '';
     const clockParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
     const liveOpenMonth = clockParts.find(part => part.type === 'year').value + '-' + clockParts.find(part => part.type === 'month').value;
-    const fmt = value => value === null || value === undefined ? '–'
-      : BigInt(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    // Chữ một số tiền của sổ: ô tiền chung (CHUAN-GIAO-DIEN-01): chưa có số "—", số âm "−", số 0 "0".
+    const fmt = value => value === null || value === undefined ? CongNoFormat.BLANK : CongNoFormat.money(BigInt(value));
     const dateText = value => /^\d{4}-\d\d-\d\d$/.test(value ?? '')
       ? value.slice(8) + '/' + value.slice(5, 7) + '/' + value.slice(0, 4) : (value ?? '');
     const dateInput = value => /^\d\d\/\d\d\/\d{4}$/.test(value) ? value.slice(6) + '-' + value.slice(3, 5) + '-' + value.slice(0, 2) : value;
@@ -550,7 +550,7 @@
       const barButtons = price.task;
       // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ngay trên tiêu đề cột (so-khach-v7-cot-phi-ui.js).
       const bookTools = `<div class="book-tools" role="group" aria-label="Cài đặt sổ">${price.setting}${ctx.vatSetting?.() ?? ''}</div>`;
-      return { total: `${fmt(data.total_outstanding_vnd)}${data.total_outstanding_vnd == null ? '' : ' đ'}`, notice,
+      return { total: CongNoFormat.moneyHtml(data.total_outstanding_vnd, { unit: true }), notice,   // 0 nhạt, chưa có số "—"
         entryButton: ctx.entryButton(active), barButtons, bookTools };
     }
     // Giờ của lượt đọc gần nhất, ghi cả khi sổ vẽ lại lẫn khi đọc lại mà không có gì đổi.
@@ -709,8 +709,8 @@
       busyChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
     const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
-    // Đổi khổ màn qua mốc 1878px thì bề rộng cột tính lại (cột phụ phí riêng lấy chỗ khác nhau ở hai khổ).
-    if (typeof matchMedia === 'function') matchMedia('(max-width:1877px)').addEventListener?.('change', () => redrawWhenFree());
+    // Đổi khổ màn qua mốc 1600px (bậc màn rộng, CHUAN-GIAO-DIEN-01) thì bề rộng cột tính lại (cột phụ phí riêng lấy chỗ khác nhau ở hai khổ).
+    if (typeof matchMedia === 'function') matchMedia('(max-width:1599px)').addEventListener?.('change', () => redrawWhenFree());
     // Audit UX 31/10/2026 (P1-6): đọc sổ lỗi thì một câu tiếng Việt và nút Thử lại; không hiện chữ của trình duyệt.
     let refreshing = false;
     const firstRead = () => {
@@ -808,10 +808,10 @@
       try { if (input.value.trim()) value = model.parseVnd(input.value).toString(); }
       catch { cell.querySelector('.cell-error').textContent = 'Số tiền không hợp lệ'; return; }
       if (model.isMonthOpen(locks, month)) {
-        const before = trip[field] === null ? '–' : fieldMoney(trip[field]);
+        const before = fieldMoney(trip[field]);
         trip[field] = value;
         log('Sửa đè ' + (field === 'unitPriceVnd' ? 'đơn giá' : 'phụ phí'),
-          `Tháng ${monthLabel(month)}, chuyến ${Number(index) + 1}: ${before} → ${value === null ? '–' : fieldMoney(value)}`);
+          `Tháng ${monthLabel(month)}, chuyến ${Number(index) + 1}: ${before} → ${fieldMoney(value)}`);
         reallocate();
       }
       else {

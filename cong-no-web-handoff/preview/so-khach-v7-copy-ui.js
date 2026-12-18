@@ -50,8 +50,10 @@
     const copy = el.cloneNode(true);
     copy.querySelectorAll('input,select,textarea,small,.fee-plus,.fee-dash,.cell-error,[aria-hidden="true"],button:not(.row-tag)').forEach(item => item.remove());
     const text = copy.textContent.replace(/\s+/g, ' ').trim();
-    if (['–', '-', 'chưa có giá'].includes(text)) return '';
-    return /^-?\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text;
+    if (['—', '–', '-', 'chưa có giá'].includes(text)) return '';
+    // Số âm trên màn dùng dấu trừ "−" (U+2212); Excel và Sheet chỉ đọc "-" là số âm.
+    const plain = text.replace(/^\u2212(?=\d)/, '-');
+    return /^-?\d{1,3}(\.\d{3})+$/.test(plain) ? plain.replace(/\./g, '') : plain;
   }
   function cellTexts(td) {
     if (td.matches('.route-cell')) {

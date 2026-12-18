@@ -115,7 +115,9 @@
   function monthBar(item, key, { debit, totals }) {
     const label = monthLabel(key);
     const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" title="Debit note tháng ${label}"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg></button>` : '';
-    const part = (name, value, cls) => `<span class="${cls}">${name} <b>${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
+    // Số 0 và ô chưa có số chữ nhạt như mọi ô tiền (lớp cn-money của cong-no-thanh-phan.css, CHUAN-GIAO-DIEN-01).
+    const part = (name, value, cls) => `<span class="${cls}">${name} <b class="${CongNoFormat.moneyClass(value == null ? null : BigInt(value))}">`
+      + `${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
     // SO-GON-08 gói 8: dấu + và − vẽ bằng CSS ngay trước số (so-khach-v7-priority.css), không còn cột dấu riêng.
     const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}${part('Phát sinh', totals.chargesVnd, 'month-charges')}`
       + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part(`Còn nợ cuối T${label}`, item.end_of_month_vnd, 'month-end')}`;
@@ -222,7 +224,7 @@
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
-    monthBar(item, key, { debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
+    monthBar(item, key, { debit, totals }).replace('Phát sinh <b', `Phát sinh ${badge}<b`),
     `${body}${sheetPendingRows(sheetRows, machineLocks.get(key) ?? key !== openKey)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, active)}${ghostRows(key)}`,
     `${subtotalRow(item, { active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
@@ -231,7 +233,7 @@
   // nhóm phía trước; chip đang xem chỉ đổi màu, không đổi chữ. Chấm cam là số việc chờ.
   function monthChip(item, data) {
     const key = monthKey(item.month);
-    const end = item.end_of_month_vnd == null ? '–' : short(item.end_of_month_vnd);
+    const end = item.end_of_month_vnd == null ? CongNoFormat.BLANK : short(item.end_of_month_vnd);
     const work = monthWork(data, key);
     const todo = work.map(([count, what]) => `${count} ${what}`).join(' · ');
     const total = work.reduce((sum, [count]) => sum + count, 0);

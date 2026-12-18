@@ -29,7 +29,7 @@
       const plan = model.planPsFees(ready);
       const items = ready.map(item => `<li><div class="what">${what(item)} · ${linesText(item.before)}<span class="ps-arrow">→</span>${linesText(item.after)}</div></li>`).join('');
       const same = plan.same
-        ? `<span class="ps-same">${plan.fills ? `Tổng còn nợ giữ nguyên: ${plan.fills} chuyến chỉ ghi đủ khoản đã tính sẵn trong Thành tiền.` : `Tổng tiền không đổi: phụ phí ${plan.count} chuyến vẫn là ${model.formatVnd(plan.totalVnd)} đ, tổng còn nợ giữ nguyên.`}</span>`
+        ? `<span class="ps-same">${plan.fills ? `Tổng còn nợ giữ nguyên: ${plan.fills} chuyến chỉ ghi đủ khoản đã tính sẵn trong Thành tiền.` : `Tổng tiền không đổi: phụ phí ${plan.count} chuyến vẫn là ${CongNoFormat.money(plan.totalVnd, { unit: true })}, tổng còn nợ giữ nguyên.`}</span>`
         : '<p role="alert"><strong>Kế hoạch tách làm đổi tổng tiền nên không tách.</strong> Tải lại sổ.</p>';
       return `<div class="price-panel confirm ps-panel" role="region" aria-label="Xác nhận tách phụ phí theo bảng PS"><p><strong>Tách phụ phí theo bảng PS cho ${plan.count} chuyến ${escape(months(ready))}?</strong></p><ul class="ps-list">${items}</ul>${same}<div class="price-actions"><button type="button" class="ps-write primary" ${plan.same ? '' : 'disabled'}>Tách ${plan.count} chuyến</button><button type="button" class="ps-cancel">Thôi</button></div></div>`;
     }
@@ -78,27 +78,27 @@
         return { short: 'Lệch bảng chi phí', sub: `Sổ đang tính ${vnd(web)}`, sum: vnd(ps), tip: `Bảng chi phí ghi ${vnd(ps)} đ, sổ tính ${vnd(web)} đ`,
           title: 'Phụ phí lệch bảng chi phí', rows: [['Bảng chi phí ghi', `${vnd(ps)} đ`], ['Sổ khách đang tính', `${vnd(web)} đ`],
             [`Sổ khách tính ${diff > 0n ? 'thiếu' : 'thừa'}`, strong(`${size} đ`), 'ps-diff'], ...afterRow(item, 'Thành tiền nếu sửa')],
-          note: `Phụ phí trên bảng chi phí lệch ${diff > 0n ? '+' : ''}${vnd(diff)} đ so với sổ; Thành tiền theo số của sổ.`, no: 'Giữ như sổ', fee: 'Sửa theo bảng…' };
+          note: `Phụ phí trên bảng chi phí lệch ${CongNoFormat.money(diff, { sign: true, unit: true })} so với sổ; Thành tiền theo số của sổ.`, no: 'Giữ như sổ', fee: 'Sửa theo bảng…' };
       }
       case 'PS_BAD_AMOUNT': {
-        const odd = model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? '–';
+        const odd = model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? CongNoFormat.BLANK;
         return { short: 'Bảng ghi số lẻ', sub: item.ps_source, sum: odd, tip: `Bảng chi phí ghi số lẻ ${odd}`,
           title: 'Bảng chi phí ghi số lẻ', text: badAmountText(item), no: 'Không tính', fee: 'Tính khách…' };
       }
-      case 'PS_TYPO': return { short: 'Bảng có thể gõ sai', sub: 'Gõ sai thì sửa trên bảng chi phí', sum: item.ps_value ?? '–', tip: `Bảng chi phí ghi ${cell ?? 'số lạ'}, có thể gõ sai`,
+      case 'PS_TYPO': return { short: 'Bảng có thể gõ sai', sub: 'Gõ sai thì sửa trên bảng chi phí', sum: item.ps_value ?? CongNoFormat.BLANK, tip: `Bảng chi phí ghi ${cell ?? 'số lạ'}, có thể gõ sai`,
         title: 'Bảng chi phí có thể gõ sai', text: `${cell ? `Ô ${cell} nhỏ bất thường.` : item.message} Gõ sai thì sửa trên bảng chi phí, lần đọc sau web tự cập nhật.`, no: 'Số đúng, bỏ qua' };
-      case 'TYPED_CONFLICT': return { short: 'Khác loại phụ phí', sub: 'Tổng tiền bằng nhau', sum: ps === null ? '–' : vnd(ps), tip: 'Bảng chi phí chia loại phụ phí khác sổ',
+      case 'TYPED_CONFLICT': return { short: 'Khác loại phụ phí', sub: 'Tổng tiền bằng nhau', sum: ps === null ? CongNoFormat.BLANK : vnd(ps), tip: 'Bảng chi phí chia loại phụ phí khác sổ',
         title: 'Loại phụ phí khác bảng chi phí', text: 'Tổng tiền bằng nhau, nhưng sổ khách chia loại phụ phí khác bảng chi phí.', no: 'Giữ như sổ', fee: 'Chia lại…' };
       case 'NEED_HEALTH': case 'NEED_KD': {
         const name = item.status === 'NEED_HEALTH' ? 'Health cert' : 'Kiểm định';
-        return { short: `Có ${name}`, sub: 'Bảng không ghi giá', sum: '–', tip: `Có ${name}, chưa có giá`, title: `Có ${name}, chưa có giá`,
+        return { short: `Có ${name}`, sub: 'Bảng không ghi giá', sum: CongNoFormat.BLANK, tip: `Có ${name}, chưa có giá`, title: `Có ${name}, chưa có giá`,
           text: `Bảng chi phí đánh dấu chuyến này có ${name} nhưng không ghi giá.`, no: 'Không tính', fee: 'Nhập giá…' };
       }
-      case 'PS_SOURCE_ERROR': return { short: 'Bộ lập bill báo lỗi', sub: item.message, sum: '–', tip: 'Bộ lập bill báo lỗi ở dòng này',
+      case 'PS_SOURCE_ERROR': return { short: 'Bộ lập bill báo lỗi', sub: item.message, sum: CongNoFormat.BLANK, tip: 'Bộ lập bill báo lỗi ở dòng này',
         title: 'Bộ lập bill báo lỗi ở dòng này', text: `${item.message} Sửa trong bộ lập bill, lần đọc sau web tự cập nhật.`, no: 'Bỏ qua' };
       default: {
         const title = item.message || 'Phụ phí phát sinh cần xem';
-        return { short: title, sub: HINTS[item.status], sum: '–', tip: title, title, text: HINTS[item.status] };
+        return { short: title, sub: HINTS[item.status], sum: CongNoFormat.BLANK, tip: title, title, text: HINTS[item.status] };
       }
     }
   }
@@ -130,8 +130,8 @@
       if (!cell) continue;
       const views = items.map(explain);
       const tip = views.length > 1 ? `${views.length} câu: ${views.map(view => lower(view.short)).join(', ')}` : views[0].tip;
-      if (!cell.textContent) cell.insertAdjacentHTML('beforeend', '<span class="fee-dash" aria-hidden="true">–</span>');
-      // Sổ chưa có số nào mà bảng chi phí có đúng một khoản: hiện luôn số đó, mờ, thay dấu "–". Vẫn là .fee-dash nên không lẫn vào số
+      if (!cell.textContent) cell.insertAdjacentHTML('beforeend', `<span class="fee-dash" aria-hidden="true">${CongNoFormat.BLANK}</span>`);
+      // Sổ chưa có số nào mà bảng chi phí có đúng một khoản: hiện luôn số đó, mờ, thay dấu "—". Vẫn là .fee-dash nên không lẫn vào số
       // chép ra, bản điện thoại hay dòng Cộng.
       const dash = cell.querySelector('.fee-dash');
       if (dash && items.length === 1 && items[0].status === 'WEB_NO_FEE') {
@@ -142,7 +142,7 @@
       cell.removeAttribute('role');   // cả ô là nút trả lời: Tab dừng một lần ở nút, không dừng thêm ở ô
       cell.setAttribute('tabindex', '-1');
       cell.insertAdjacentHTML('beforeend', `<button type="button" class="ps-mark" data-ps-row="${escape(key)}" data-tip="${escape(tip)}&#10;Bấm để trả lời" data-tip-align="end" `
-        + `data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === '–' ? '' : views[0].sum)}" data-sub="${escape(views.length > 1 ? tip : items[0].status === 'TOTAL_DIFF' ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
+        + `data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK ? '' : views[0].sum)}" data-sub="${escape(views.length > 1 ? tip : items[0].status === 'TOTAL_DIFF' ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
     }
   }
@@ -424,7 +424,7 @@
     try { await api.read(); } catch { showNotice('Đã tách phụ phí; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
     showNotice(result.complete === false
       ? `Đã tách ${result.written} chuyến; còn ${result.remaining} chuyến chưa tách. Bấm "Tách … phụ phí theo bảng PS" để tách tiếp.`
-      : `Đã tách phụ phí ${result.written} chuyến theo bảng PS. Tổng tiền không đổi${plan.same ? ` (${model.formatVnd(plan.totalVnd)} đ phụ phí)` : ''}; Lịch sử ghi từng chuyến.`);
+      : `Đã tách phụ phí ${result.written} chuyến theo bảng PS. Tổng tiền không đổi${plan.same ? ` (${CongNoFormat.money(plan.totalVnd, { unit: true })} phụ phí)` : ''}; Lịch sử ghi từng chuyến.`);
   }));
   // "… hết báo": một lệnh giữ cho mỗi chuyến (keep_sheet_task 'ps'), lần lượt, đọc lại sổ giữa hai lệnh để có version mới.
   // Chưa rõ kết quả thì bấm lại gửi đúng khóa cũ (không ghi Lịch sử hai lần).

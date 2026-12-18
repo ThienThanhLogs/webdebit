@@ -247,7 +247,7 @@ test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm
   assert.equal(await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"] .fee-own-input').inputValue(), '-');
   await page.keyboard.type('200000');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"]')?.textContent === '-200.000');
+  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"]')?.textContent === '−200.000');
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
     [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 8, amount_vnd: '-200000' }]]);
@@ -349,7 +349,7 @@ test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: hỏi l�
   await page.keyboard.press('Enter');
   const box = page.locator('.fee-confirm');
   await box.locator('.fee-yes').waitFor();
-  assert.match(await box.innerText(), /OLDU0000002: Thành tiền đang là 95\.000\.000 → 94\.000\.000 \(-1\.000\.000\)/);
+  assert.match(await box.innerText(), /OLDU0000002: Thành tiền đang là 95\.000\.000 → 94\.000\.000 \(−1\.000\.000\)/);
   await settled(page);
   assert.equal(feePosts(world).length, 0, 'Enter vừa lưu ô không được bấm Ghi');
   await box.locator('.fee-no').click();

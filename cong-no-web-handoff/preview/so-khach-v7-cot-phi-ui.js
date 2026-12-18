@@ -13,7 +13,7 @@
   let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn/bỏ cột (tiền sang cột Khác)
   let focusTarget = null; // chọn nút nhận focus sau khi sổ vẽ lại (refocus)
   const isAdmin = () => document.documentElement?.dataset?.role !== 'user';
-  const money = value => `${model.formatVnd(value)} đ`;
+  const money = value => CongNoFormat.money(value, { unit: true });
   const bookIds = () => [...ctx.bookFeeIds];
   const sharedIds = () => ctx.feeColumnIds.filter(id => !ctx.bookFeeIds.includes(id));
   const name = id => ctx.feeTypeName(id);

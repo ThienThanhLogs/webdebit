@@ -401,8 +401,15 @@ test("parse and format VND without Number", () => {
     assert.throws(() => model.parseVnd(invalid));
   }
   assert.equal(model.formatVnd(2411645000n), "2.411.645.000");
-  assert.equal(model.formatVnd(-1000000n), "-1.000.000");
+  // CHUAN-GIAO-DIEN-01: số âm dấu trừ U+2212, số 0 là "0" (cả Còn nợ, trước đó hiện gạch).
+  assert.equal(model.formatVnd(-1000000n), "\u22121.000.000");
+  assert.equal(model.formatVnd(0n), "0");
+  assert.equal(model.formatOutstanding(0n), "0");
   assert.throws(() => model.formatVnd(1000));
+  // Chép số âm trên màn vào ô vẫn đọc được.
+  assert.equal(model.parseSignedVnd("\u2212500.000"), -500000n);
+  assert.equal(model.parseSignedVnd("-500.000"), -500000n);
+  assert.equal(model.parseFeeInput("\u2212500.000", "negative"), -500000n);
   assert.equal(model.pendingCounts(fixture).uncertainReceipts, 0);
 });
 
