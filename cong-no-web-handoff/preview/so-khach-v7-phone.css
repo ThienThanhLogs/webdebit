@@ -95,14 +95,16 @@
   #the-so .pay-list tr.pay-row::after{content:"";order:3;flex-basis:100%}
   #the-so .pay-list tr.pay-row>td{display:block;height:auto;min-height:0;padding:0;border:0;border-bottom:0!important;background:none!important;text-align:left;white-space:normal}
   #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:28px;line-height:28px;font-size:15px}
-  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:28px;line-height:28px;text-align:right}
+  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:28px;line-height:28px;font-size:16px;text-align:right}
   #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;align-self:center;color:#52514e;font-size:14px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{flex-basis:100%}
   #the-so .pay-list tr.pay-row>td:is(:empty,:has(>.own-month)){display:none}
   /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng dưới, để số tiền bám lề phải cùng các số khác của thẻ. */
-  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:5;display:flex;align-items:center;min-height:32px;margin:0 -9px 0 auto;padding:0}
+  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:5;display:flex;align-items:center;min-height:32px;margin:0 -11px 0 auto;padding:0}
+  /* Vùng chạm 40px mỗi nút, nét vẽ giữ cỡ; lề âm để dòng phiếu không cao thêm (DIEN-THOAI-NUT-01). */
+  #the-so .pay-list .pay-tools{gap:0;margin:-4px 0}
+  #the-so .pay-list .pay-tools>:is(.image-clip,.row-more){min-width:40px;width:auto;height:40px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{order:6}
-  #the-so .pay-list .receipt-sum{font-size:16px;font-weight:600}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}
   #the-so .pay-list .void-toggle{min-height:40px}
@@ -136,7 +138,7 @@
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính; ở đây bảng chỉ có ba cột. */
   #the-so :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
   #the-so .trip-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 12px}
-  #the-so .trip-toolbar h3>span{display:block}
+  #the-so .trip-toolbar h3>span{display:block;margin-left:0}
   #the-so .trip-tools{gap:0;margin:0 -11px 0 0}
   #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}

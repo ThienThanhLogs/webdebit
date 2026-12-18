@@ -80,3 +80,7 @@ test('moneyHtml: ô trống và khoản chưa tính có chữ cho trình đọc 
   assert.equal(F.moneyHtml('315000', { pending: true, sign: true }), F.moneyHtml('315000', { pending: true }));
   assert.equal(F.moneyHtml('315000', { sign: true }), '<span class="cn-money">+315.000</span>');
 });
+
+test('methodLabel: hình thức thu viết thường để đọc, giá trị lưu không đổi; trống thì trống', () => {
+  assert.deepEqual(['THU TIỀN', 'CẤN TRỪ', 'ỨNG TRƯỚC', 'KHÁC', 'ĐÃ HỦY', null].map(F.methodLabel), ['Thu tiền', 'Cấn trừ', 'Ứng trước', 'Khác', 'Đã hủy', '']);
+});

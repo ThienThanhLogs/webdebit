@@ -10,7 +10,7 @@ test('phân loại câu: xong / cần xem / lỗi', async () => withPage(async (
   const kinds = await page.evaluate(() => [
     'Đã điền giá theo bảng cho 1 chuyến.',
     'Đã tách phụ phí 2 chuyến theo bảng PS. Tổng tiền không đổi.',
-    'Đã lưu. Tham chiếu trùng với phiếu khác trong sổ.',
+    'Đã lưu. Ghi chú trùng với phiếu khác trong sổ.',
     'Đã lưu bảng giá; không tải được sổ mới. Tải lại trang để kiểm tra.',
     'Đã duyệt chuyến NEWU1234567. Chưa có giá nên chưa tính tiền.',
     'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.',

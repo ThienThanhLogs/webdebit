@@ -37,7 +37,7 @@ chép vào file. File này không phải sổ: không ai đọc số nợ từ �
 | Ngày | ngày nghiệp vụ: ngày khách trả với phiếu thu, ngày chuyến với giá và phụ phí; không phải ngày ghi |
 | Container | với giá, phụ phí, sửa chuyến |
 | Số tiền | đủ số đồng, không viết tắt "tr"; giảm trừ ghi dấu trừ |
-| Hình thức, tham chiếu | như khung Ghi phiếu thu: THU TIỀN, CẤN TRỪ, ỨNG TRƯỚC hoặc KHÁC; mã giao dịch ngân hàng |
+| Hình thức, tham chiếu | như Hình thức và Ghi chú của khung Ghi phiếu thu (Thu tiền, Cấn trừ, Ứng trước, Khác); mã giao dịch ngân hàng |
 | Nguồn | chỗ tìm lại được: ảnh chuyển khoản trong Zalo, sao kê, booking, lời khách |
 | Ghi chú | ví dụ "chưa rõ đã vào sổ chưa", "khoảng mất" (mục 5) |
 | Đã nhập web | điền khi nhập xong: giờ, người nhập; hoặc "đã có sẵn" |
@@ -76,7 +76,7 @@ Người nhập: mỗi người nhập các dòng mình ghi (vắng thì chủ s
    phiếu chưa hủy theo ngày phiếu ([`V7-SO`](decisions/v7-so.md), sửa 29/10/2026), kết quả như nhập đúng giờ.
 3. Web dừng qua cuối tháng thì cứ nhập vào tháng cũ như thường: giá, phụ phí, chuyến, phiếu thu đều ghi được, không phải mở khóa
    ([`BO-KHOA-THANG-01`](decisions/bo-khoa-thang-01.md)).
-4. Nhập xong dòng nào điền ngay cột Đã nhập web của dòng đó, để không ai nhập lần hai. Web báo "Tham chiếu trùng với phiếu
+4. Nhập xong dòng nào điền ngay cột Đã nhập web của dòng đó, để không ai nhập lần hai. Web báo "Ghi chú trùng với phiếu
    khác trong sổ" thì dừng xem có ghi hai lần không; trùng thật thì Hủy phiếu, lý do "nhập trùng từ sổ tạm".
 
 ## 5. Khoảng mất khi dựng lại từ bản sao

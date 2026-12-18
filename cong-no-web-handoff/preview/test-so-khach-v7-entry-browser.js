@@ -33,9 +33,9 @@ test('Ghi phiếu thu: một nút ở đầu sổ, Enter ra bước xem lại (c
   const review = drawer(page).locator('.entry-review');
   await review.waitFor();
   const text = await review.innerText();
-  assert.match(text, new RegExp(`Ghi phiếu 50\\.000\\.000 đ · THU TIỀN · ngày ${today.replace(/\//g, '\\/')}, nằm ở tháng ${thisMonth.replace('/', '\\/')}\\.`));
+  assert.match(text, new RegExp(`Ghi phiếu 50\\.000\\.000 đ · Thu tiền · ngày ${today.replace(/\//g, '\\/')}, nằm ở tháng ${thisMonth.replace('/', '\\/')}\\.`));
   assert.match(text, /Tổng còn nợ: 1\.250\.000\.000 đ → 1\.200\.000\.000 đ\./);
-  assert.match(text, /Tham chiếu: CK 123/);
+  assert.match(text, /Ghi chú: CK 123/);
   assert.match(text, /Phần trừ nợ từng tháng hiện ngay sau khi ghi/);
   assert.doesNotMatch(text, /khách dư|đang khóa/);
   await settled(page);
@@ -318,7 +318,7 @@ test('PHIEU-TRUNG-01: phiếu cùng số tiền trong 31 ngày thì bước xem 
   await fill(page, today, '5.000.000');
   const reviewBox = drawer(page).locator('.entry-review');
   const oldDay = daysBefore(21).split('-').reverse().join('/');
-  assert.ok((await reviewBox.innerText()).includes(`Vẫn ghi: có thể đã ghi rồi (PH-001 cùng số tiền, ngày ${oldDay} · THU TIỀN · CK cũ).`));
+  assert.ok((await reviewBox.innerText()).includes(`Vẫn ghi: có thể đã ghi rồi (PH-001 cùng số tiền, ngày ${oldDay} · Thu tiền · CK cũ).`));
   assert.doesNotMatch(await reviewBox.innerText(), /PH-002|PH-003/, 'phiếu đã hủy và phiếu cách 32 ngày không hỏi');
   await shot('phieu-nghi-trung');
   // Enter rồi bấm Ghi phiếu khi chưa bấm "Vẫn ghi": không gửi, tiêu điểm về ô "Vẫn ghi".

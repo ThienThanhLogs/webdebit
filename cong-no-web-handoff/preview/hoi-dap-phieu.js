@@ -28,7 +28,7 @@ globalThis.HoiDapPhieu = (() => {
     row(list, 'Khách', draft.ten);
     row(list, 'Số tiền', format ? format.full(draft.so_tien_vnd) : draft.so_tien_vnd, 'hdp-tien');
     row(list, 'Ngày', draft.ngay ? dayText(draft.ngay) : 'Chưa có, gõ ở Sổ khách');
-    if (draft.tham_chieu) row(list, 'Tham chiếu', draft.tham_chieu);
+    if (draft.tham_chieu) row(list, 'Ghi chú', draft.tham_chieu);
     const foot = el('div', 'hdp-chan');
     const open = el('button', 'hdp-mo', 'Mở sổ để ghi');
     open.type = 'button';

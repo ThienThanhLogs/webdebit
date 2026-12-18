@@ -107,15 +107,19 @@ test('điện thoại: sổ tự tải lại khi khung đang mở thì khung đ�
 // ---- DIEN-THOAI-CHUYEN-01 mở rộng: phiếu thu trên điện thoại (bảng kê SO-CHI-TIET-01 gỡ 11/12/2026) ----
 test('điện thoại 390px: phiếu thu hai dòng, số tiền trong màn cùng dòng với ngày; màn rộng vẫn là bảng', async () => withPage(async ({ page, world, shot }) => {
   await phone(page);
+  await page.click('.pay-fold');   // SO-DOI-SOAT-01: danh sách thu gọn sẵn, đang gọn thì mọi số đo là 0
   const box = await page.evaluate(() => {
     const row = document.querySelector('.pay-list tr.pay-row:not(.legacy-pay)');
     const rect = el => el.getBoundingClientRect();
     const date = rect(row.querySelector('.pay-start')), sum = rect(row.querySelector('.receipt-sum'));
     const method = rect(row.cells[1]);
-    return { side: document.documentElement.scrollWidth - document.documentElement.clientWidth, sumIn: sum.right <= document.documentElement.clientWidth,
-      sameLine: Math.abs(date.bottom - sum.bottom) < 8, methodBelow: method.top >= date.bottom - 1, text: row.querySelector('.receipt-sum').textContent };
+    return { side: document.documentElement.scrollWidth - document.documentElement.clientWidth, sumIn: sum.width > 0 && sum.right <= document.documentElement.clientWidth,
+      sameLine: Math.abs(date.bottom - sum.bottom) < 8, methodBelow: method.top >= date.bottom - 1,
+      // Audit 19/12/2026 V09: kẹp giấy và ⋯ cạnh nhau, mỗi nút một vùng chạm từ 40px, không đè nhau.
+      touch: [...row.querySelectorAll('.pay-tools button')].map(rect).every((one, index, all) => one.width >= 40 && one.height >= 40 && (!index || one.left >= all[index - 1].right - 0.5)),
+      tools: row.querySelectorAll('.pay-tools button').length, text: row.querySelector('.receipt-sum').textContent };
   });
-  assert.deepEqual(box, { side: 0, sumIn: true, sameLine: true, methodBelow: true, text: '12.345.000' });
+  assert.deepEqual(box, { side: 0, sumIn: true, sameLine: true, methodBelow: true, touch: true, tools: 2, text: '12.345.000' });
   await shot('dien-thoai-390-phieu-thu');
   await page.setViewportSize({ width: 1280, height: 720 });
   // Đổi khổ thì sổ vẽ lại (matchMedia): locator.evaluate có thể bắt hàng cũ vừa bị gỡ (display ''), nên tìm và đọc trong

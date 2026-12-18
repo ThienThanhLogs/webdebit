@@ -93,7 +93,7 @@
             } catch { /* kết quả lạ: giữ câu chung, số liệu vẫn lấy từ sổ vừa tải */ }
             closeDialog();
             ctx.afterOffsetSaved?.();
-            showNotice(text + (result.target_receipt?.duplicate_reference ? ' Tham chiếu trùng với phiếu khác trong sổ.' : ''));
+            showNotice(text + (result.target_receipt?.duplicate_reference ? ' Ghi chú trùng với phiếu khác trong sổ.' : ''));
           });
           if (outcome.status === 'stale' || outcome.status === 'unknown') closeDialog();
         } catch (error) { showNotice(CongNoNet.messageOf(error)); closeDialog(); }

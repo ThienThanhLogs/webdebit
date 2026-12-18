@@ -43,7 +43,7 @@
     }
     if (kind === 'receipt') {
       const row = find(data.receipts);
-      return row ? { key, kind, what: `Phiếu ${row.pid}${row.method ? ` · ${row.method}` : ''}`, day: day(row.date), amount: row.amount_vnd, note: '' } : null;
+      return row ? { key, kind, what: `Phiếu ${row.pid}${row.method ? ` · ${CongNoFormat.methodLabel(row.method)}` : ''}`, day: day(row.date), amount: row.amount_vnd, note: '' } : null;
     }
     return null;
   }

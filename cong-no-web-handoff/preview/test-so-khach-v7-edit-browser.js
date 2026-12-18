@@ -633,10 +633,10 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await more.isVisible(), true);
   await more.click();
   const items = await page.locator('.row-menu .row-menu-item').allInnerTexts();
-  assert.deepEqual(items.filter(item => !/ảnh chứng từ/.test(item)), ['Thêm tham chiếu', 'Hủy phiếu…']);
+  assert.deepEqual(items.filter(item => !/ảnh chứng từ/.test(item)), ['Thêm ghi chú', 'Hủy phiếu…']);
   await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);
-  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · THU TIỀN · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
   assert.equal(await focused(ask(page).locator('.row-ask-reason-input')), true, 'hủy phiếu: tiêu điểm ở ô lý do');
   // Enter ở ô lý do như bấm "Hủy phiếu"; thiếu lý do thì báo và không gửi lệnh.
   await page.keyboard.press('Enter');

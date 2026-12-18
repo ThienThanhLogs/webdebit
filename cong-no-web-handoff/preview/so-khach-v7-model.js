@@ -641,7 +641,7 @@ const SoKhachV7Model = (() => {
       const kind = cells[2] ?? "";
       const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
       if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).`); continue; }
-      if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (THU TIỀN) hoặc ghi THU TIỀN, ỨNG TRƯỚC, KHÁC.`); continue; }
+      if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
       const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
       const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
       const near = nearReceipt(receipts, amount, date);
@@ -651,7 +651,7 @@ const SoKhachV7Model = (() => {
         maybeSwapped: day <= 12 && month <= 12 && day !== month,
         duplicate: near ? { pid: near.pid ?? null, date: near.date } : twin ? { line: twin.line, date: twin.date } : null });
     }
-    if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, tham chiếu nếu có) rồi dán.");
+    if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, ghi chú nếu có) rồi dán.");
     const swapped = rows.filter(row => row.maybeSwapped);
     if (monthFirst && swapped.length) {
       warnings.push(`Dòng ${monthFirst} ghi ngày kiểu tháng/ngày: bảng có thể đang ghi tháng trước ngày. Kiểm ngày của dòng ${swapped.map(row => row.line).join(", ")} (cả ngày và tháng đều ≤ 12, máy đọc là ngày/tháng).`);

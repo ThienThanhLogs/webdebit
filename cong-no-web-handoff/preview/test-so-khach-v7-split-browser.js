@@ -54,11 +54,11 @@ test('Chia một lần chuyển cho hai sổ: mang chữ đã gõ sang, chặn k
   const review = split(page).locator('.split-review');
   await review.waitFor();
   const text = await review.innerText();
-  assert.ok(text.includes(`Ghi 2 phiếu, tổng 50.000.000 đ · THU TIỀN · ngày ${today}`));
+  assert.ok(text.includes(`Ghi 2 phiếu, tổng 50.000.000 đ · Thu tiền · ngày ${today}`));
   assert.match(text, /Khách Thử Sửa: 30\.000\.000 đ · còn nợ 40\.000\.000 → 10\.000\.000 đ/);
   assert.match(text, /Khách Hai: 20\.000\.000 đ · còn nợ 25\.000\.000 → 5\.000\.000 đ/);
-  assert.match(text, /Tham chiếu \(cả 2 phiếu\): UNC 777/);
-  assert.match(text, /Tham chiếu này đã có ở sổ Khách Ba \(PH-009, 5\.000\.000 đ/);
+  assert.match(text, /Ghi chú \(cả 2 phiếu\): UNC 777/);
+  assert.match(text, /Ghi chú này đã có ở sổ Khách Ba \(PH-009, 5\.000\.000 đ/);
   await settled(page);
   assert.equal(receiptPosts(world).length, 0, 'xem lại chưa gửi lệnh nào');
   await shot('chia-nhieu-so-xem-lai');
@@ -169,7 +169,7 @@ test('Đóng khi có phiếu chưa rõ đã lưu: không có nút bỏ; thiếu 
   await split(page).locator('.split-amount[data-index="1"]').fill('25.000.000');
   await split(page).locator('.split-next').click();
   await split(page).locator('.split-review').waitFor();
-  assert.match(await split(page).locator('.split-review').innerText(), /Chưa có tham chiếu\. Nên ghi mã giao dịch ngân hàng/);
+  assert.match(await split(page).locator('.split-review').innerText(), /Chưa có ghi chú\. Nên ghi mã giao dịch ngân hàng/);
   world.books[2].dropNext = true;
   await split(page).locator('.split-save').click();
   await split(page).locator('.split-review .split-st-unknown').waitFor();
@@ -254,7 +254,7 @@ test('Review #675 lần 2: sổ trong lần chia đã có phiếu cùng tham chi
   let text = await review.innerText();
   assert.match(text, /Ghi 1 phiếu, tổng 30\.000\.000 đ/);
   assert.match(text, /Khách Hai: 20\.000\.000[^\n]*Không ghi/);
-  assert.match(text, /Vẫn ghi: sổ này đã có PH-B7 cùng tham chiếu và số tiền/);
+  assert.match(text, /Vẫn ghi: sổ này đã có PH-B7 cùng ghi chú và số tiền/);
   await review.locator('.split-dup').check();
   text = await review.innerText();
   assert.match(text, /Ghi 2 phiếu, tổng 50\.000\.000 đ/);

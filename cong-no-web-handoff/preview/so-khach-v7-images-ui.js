@@ -8,7 +8,7 @@
   const MAX_IMAGES = 5, MAX_EDGE = 2400, MAX_BYTES = 2 * 1024 * 1024;
   const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
   const PORTRAIT_MAX = 560;     // xem lớn: ảnh dọc rộng tối đa 560px (so-khach-v7-image-zoom.js)
-  const HINT = 'Ảnh chỉ để đối chiếu, web không đọc số trên ảnh. Ảnh RMB: Số tiền ghi VND thực nhận, RMB và tỷ giá ghi ở Tham chiếu.';
+  const HINT = 'Ảnh chỉ để đối chiếu, web không đọc số trên ảnh. Ảnh RMB: Số tiền ghi VND thực nhận, RMB và tỷ giá ghi ở Ghi chú.';
   const drafts = new Map();     // khóa của khung nhập phiếu (so-khach-v7-entry-ui.js) → [{ url, b64, type, sha256, warning }]
   const problems = new Map();   // khóa → câu lỗi gần nhất của khung nhập đó
   let saved = new Map();        // mã phiếu → [{ id, sha256, content_type }]
@@ -61,7 +61,7 @@
     if (!count && isVoided(receipt)) return '';
     return count
       ? `<button type="button" class="image-clip" data-pid="${escape(receipt.pid)}" aria-label="Xem ${count} ảnh chứng từ phiếu ${escape(receipt.pid)}" title="Xem ${count} ảnh chứng từ">${icon('clip', 16)}<span>${count}</span></button>`
-      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Đính ảnh chứng từ cho phiếu ${escape(receipt.pid)}" title="Đính ảnh">${icon('clip', 16)}</button>`;
+      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Thêm ảnh chứng từ phiếu ${escape(receipt.pid)}" title="Thêm ảnh chứng từ">${icon('clip', 16)}</button>`;
   };
 
   // Chỗ dán ảnh trong khung nhập phiếu (trên nút Ghi phiếu): ảnh vừa dán (bấm để xem lớn), ô nét đứt chọn ảnh, phím Ctrl + V,
