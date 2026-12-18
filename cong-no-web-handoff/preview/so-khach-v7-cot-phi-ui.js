@@ -116,7 +116,7 @@
     }
   }
   const columnButton = id => `.fee-col-menu[data-fee-type="${id}"]`;
-  // Sổ vẽ lại sau khi lưu nên nút vừa bấm mất: đưa focus về nút tiêu đề của cột vừa đổi (ẩn/bỏ cột thì nút + Cột phí), chỉ khi
+  // Sổ vẽ lại sau khi lưu nên nút vừa bấm mất: đưa focus về nút tiêu đề của cột vừa đổi (ẩn/bỏ cột thì nút Thêm cột phí), chỉ khi
   // focus đang không ở đâu (người dùng chưa bấm sang chỗ khác). Giữ tới khi đóng thông báo hay bấm chuột, vì sổ có thể vẽ lại hai lần.
   function refocus() {
     const now = document.activeElement;
@@ -185,9 +185,9 @@
   }
 
   // ---- Gắn vào sổ ----
-  // Nút "+ Cột phí" trên thanh bảng chuyến của bảng sổ (bảng chi tiết không có cột riêng nên không có nút).
+  // Nút Thêm cột phí trên thanh bảng chuyến của bảng sổ (bảng chi tiết không có cột riêng nên không có nút).
   ctx.feeColumnAdd = () => '<button type="button" class="fee-col-add" aria-haspopup="menu" aria-expanded="false" '
-    + 'title="Thêm cột phụ phí cho sổ này">+ Cột phí</button>';
+    + 'aria-label="Thêm cột phí" data-tip="Thêm cột phí\nChỉ cho sổ này"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M18 8.5v7M14.5 12h7"/></svg></button>';
   ctx.colsAfterRender = () => {
     if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
     if (pop) place();

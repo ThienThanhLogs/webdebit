@@ -85,7 +85,7 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   await page.keyboard.press('Escape');
   // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
   await page.setViewportSize({ width: 1000, height: 560 });
-  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();   // máy tính bảng xem Đối soát: cột Khác ẩn, Đến cont tự về Đủ cột
+  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();   // máy tính bảng xem Đối soát: cột Khác ẩn, Đến cont tự về Chi tiết
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
   assert.equal(await page.locator('.ledger-book.fee-over').count(), 1);
@@ -172,16 +172,16 @@ test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng;
 
 test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái của tháng đang xem', async () => withPage(async ({ page }) => {
   const heads = () => page.locator('.ledger-head th').allTextContents();
-  const vat = () => page.locator('.vat-settings-open').innerText();
+  const vat = () => page.locator('.vat-settings-open').evaluate(node => [node.dataset.tip, node.classList.contains('is-on')]);
   await goMonth(page, '2026-12');
-  assert.equal(await vat(), 'VAT 8% · Đơn giá');
+  assert.deepEqual(await vat(), ['VAT 8%: Trên đơn giá\nTháng 12/2026', true]);
   const now = await heads();
   assert.ok(now.includes('Neo') && now.includes('Ghép'), 'tháng hiện tại hiện đủ cột phí');
   await page.locator('.fee-cols-toggle').click();
   assert.equal((await heads()).includes('Neo'), false);
   await goMonth(page, '2026-10');
   assert.equal((await heads()).includes('Neo'), false, 'tháng khác giữ lựa chọn ẩn');
-  assert.equal(await vat(), 'VAT 8% · Tắt');
+  assert.deepEqual(await vat(), ['VAT 8%: Không\nTháng 10/2026', false]);
   await page.locator('.fee-cols-toggle').click();
   assert.equal((await heads()).includes('Neo'), true);
   await goMonth(page, '2026-12');

@@ -23,7 +23,7 @@ const sideways = page => page.evaluate(() => {
   return [box.scrollWidth - box.clientWidth, document.documentElement.scrollWidth - innerWidth];
 });
 
-test('Máy tính mở Đủ cột; Đối soát chỉ còn cột nhận ra chuyến và Thành tiền, hàng vẫn đủ ô, dòng không cao lên', async () => withPage(async ({ page, world }) => {
+test('Máy tính mở Chi tiết; Đối soát chỉ còn cột nhận ra chuyến và Thành tiền, hàng vẫn đủ ô, dòng không cao lên', async () => withPage(async ({ page, world }) => {
   const heads = await visibleHeads(page);
   assert.ok(heads.includes('Đơn giá') && heads.includes('VAT 8%'), heads.join());
   const before = await page.evaluate(() => [document.querySelector('tr[data-row="trip-31"]').cells.length, document.querySelector('tr[data-row="trip-31"]').offsetHeight]);
@@ -51,7 +51,7 @@ test('Máy tính mở Đủ cột; Đối soát chỉ còn cột nhận ra chuy�
   assert.deepEqual(posts(world), []);
 }, book));
 
-test('Đối soát: chuyến còn thiếu có nhãn cạnh Thành tiền, bấm nhãn về Đủ cột đúng ô phải làm', async () => withPage(async ({ page, world }) => {
+test('Đối soát: chuyến còn thiếu có nhãn cạnh Thành tiền, bấm nhãn về Chi tiết đúng ô phải làm', async () => withPage(async ({ page, world }) => {
   await press(page, true);
   assert.deepEqual(await page.locator('.trip-todo').allTextContents(), ['chưa giá']);
   await page.click('tr[data-row="trip-32"] .trip-todo');
@@ -154,3 +154,44 @@ test('Ghi phiếu thu: ngày trả khác tháng đang xem thì nói ngay dưới
   assert.equal(await hint.textContent(), 'Phiếu vào T9/2026, đang xem T10/2026');
   assert.deepEqual(posts(world), []);
 }, world => { book(world); world.clock = '2026-10-19T03:00:00Z'; }));
+
+// THANH-CHUYEN-01: trước đó nút ẩn hiện cột trống đổi chữ dài ngắn nên nút cạnh nó nhảy 12px mỗi lần bấm, nút ghép cao 40px cạnh các nút
+// 36px, và công thức chiếm riêng một hàng 32px kể cả khi chưa chọn ô.
+test('Thanh bảng chuyến: chỉ nút hình cùng cỡ, đổi trạng thái nào thì nút còn lại và bảng vẫn đứng yên', async () => withPage(async ({ page, world }) => {
+  for (const width of [1920, 1265, 800]) {
+    await page.setViewportSize({ width, height: 848 });
+    await reload(page);
+    if (width === 800) await press(page, false);
+    await page.locator('.ledger-head .fee-col-menu:text-is("Neo")').waitFor();
+    const look = () => page.evaluate(() => {
+      const nodes = [...document.querySelectorAll('.trip-toolbar button')].filter(node => node.getClientRects().length);
+      return { left: Object.fromEntries(nodes.map(node => [node.className || node.id || node.dataset.recon, Math.round(node.getBoundingClientRect().left)])),
+        heights: [...new Set(nodes.map(node => node.offsetHeight))], bar: document.querySelector('.trip-toolbar').offsetHeight,
+        row: Math.round(document.querySelector('.trip-list tr[data-row]').getBoundingClientRect().top) };
+    });
+    const open = await look();
+    assert.deepEqual([open.heights, open.bar], width === 800 ? [[40], 48] : [[36], 44], `${width}px`);
+    await page.locator('.fee-cols-toggle').click();
+    assert.equal(await page.locator('.fee-cols-toggle').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('.fee-cols-toggle')), true, 'bật tắt xong tiêu điểm vẫn ở nút');
+    assert.deepEqual(await look(), open, `${width}px: tắt cột trống`);
+    await page.locator('.trip-list td.calc').first().click({ position: { x: 12, y: 10 } });
+    await page.locator('.calc-bar.is-on').waitFor();
+    assert.deepEqual(await look(), open, `${width}px: đang xem công thức`);
+    const covered = await page.evaluate(() => {
+      const line = document.querySelector('.calc-line').getBoundingClientRect();
+      return [...document.querySelectorAll('.trip-toolbar button')].some(node => { const box = node.getBoundingClientRect(); return box.right > line.left && box.left < line.right && box.top < line.bottom - 1 && box.bottom > line.top + 1; });
+    });
+    assert.equal(covered, false, `${width}px: công thức không đè nút`);
+    // Đang lấy từ Sheet: câu chữ đứng ngoài cùng bên trái nhóm nút, thiếu chỗ thì cắt bằng dấu ba chấm.
+    await page.evaluate(() => {
+      Object.assign(document.querySelector('#updated-at'), { className: 'sheet-busy', textContent: 'Đang lấy từ Sheet… (khoảng 1 phút)' });
+      document.querySelector('#refresh-data').setAttribute('aria-busy', 'true');
+    });
+    assert.deepEqual(await look(), open, `${width}px: đang lấy từ Sheet`);
+    await press(page, true);
+    const recon = await look();
+    for (const [name, left] of Object.entries(recon.left)) assert.equal(left, open.left[name], `${width}px, Đối soát: ${name}`);
+  }
+  assert.deepEqual(world.requests, [], 'xem và đổi kiểu không ghi gì');
+}, world => { world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));

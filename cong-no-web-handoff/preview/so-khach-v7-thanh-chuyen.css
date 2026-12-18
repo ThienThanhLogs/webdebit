@@ -1,0 +1,44 @@
+/* Sổ khách V7 — thanh trên bảng chuyến (THANH-CHUYEN-01, specs/v7-thanh-bang-chuyen.md). Nút nào cũng chỉ là một hình 36px, tên và
+ * trạng thái hiện ở chú thích khi rê chuột hay Tab tới (data-tip.js) và ở aria-label. Thêm nút thì xếp vào một trong ba nhóm,
+ * không thêm chữ hay kiểu nút mới:
+ *   1. Cách xem (.trip-view): Đối soát | Chi tiết, hiện cột phí trống. Chỉ đổi cái đang nhìn, không ghi gì.
+ *   2. Cài đặt của sổ: thêm cột phí, bảng giá, VAT (đang tính thì nền xanh).
+ *   3. Việc làm, sau vạch mờ: làm mới, debit note.
+ * Giữa thanh là chỗ của công thức ô đang chọn (so-khach-v7-cong-thuc.css). Thanh cao cố định --fx và dính trên tiêu đề cột, nên chọn ô,
+ * bật tắt hay đang lấy từ Sheet đều không làm bảng nhảy. Nạp sau so-khach-v7-kieu-bang.css. */
+:root{--fx:44px}
+.trip-toolbar{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:31;display:flex;align-items:center;gap:12px;box-sizing:border-box;height:var(--fx);padding:0 14px;background:var(--surface)}
+.trip-toolbar,.book-tools{--tool:36px}
+.trip-toolbar h3{flex:none;margin:0;font-size:15px;font-weight:700;white-space:nowrap}
+.trip-count{margin-left:2px;font-variant-numeric:tabular-nums}
+/* "Chuyến trong tháng · 17": chữ "chuyến" đã có ở tên bảng nên chỉ trình đọc màn còn nghe; điện thoại ghi đủ vì số xuống dòng riêng. */
+.trip-unit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);font-style:normal;white-space:nowrap}
+.trip-view,.trip-tools,.book-tools{display:flex;flex:none;align-items:center;gap:2px}
+.trip-tools{flex:0 1 auto;min-width:0}
+.trip-tools,.book-tools{margin-left:auto}
+
+:is(.trip-view,.trip-tools,.book-tools) button,#refresh-data{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:var(--tool,36px);height:var(--tool,36px);margin:0;padding:0;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
+:is(.trip-view,.trip-tools,.book-tools) button:hover,#refresh-data:hover{border-color:var(--control-line);background:var(--control-hover);color:var(--accent-ink)}
+:is(.trip-view,.trip-tools,.book-tools) button:focus-visible,#refresh-data:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-1px}
+:is(.trip-tools,.book-tools) button[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+:is(.trip-view,.trip-tools,.book-tools) button svg,#refresh-data svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(.trip-tools,.book-tools) .vat-settings-open.is-on{background:var(--credit-soft);color:var(--credit)}
+#refresh-data:disabled{opacity:.55;cursor:default}
+.tools-sep{flex:none;width:1px;height:20px;margin:0 6px;background:var(--line)}
+
+/* Hai kiểu bảng là nút ghép: có khung để thấy đây là một lựa chọn trong hai. Kiểu đang xem nền nhạt, không nền đậm: "+ Ghi phiếu thu" là
+   nút đậm duy nhất của sổ (SK-N3). */
+.view-switch{display:inline-flex;flex:none;margin-right:4px}
+.trip-view .view-switch button{border-color:var(--control-line);border-radius:var(--radius-control) 0 0 var(--radius-control);background:var(--surface)}
+.trip-view .view-switch button+button{margin-left:-1px;border-radius:0 var(--radius-control) var(--radius-control) 0}
+.trip-view .view-switch button:hover{background:var(--control-hover)}
+.trip-view .view-switch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink)}
+
+/* Chữ ở giữa thanh (STT nhảy số, trạng thái Sheet) thiếu chỗ thì "…", không đẩy nút và không xuống dòng. */
+.stt-order{flex:1 1 0;min-width:0;overflow:hidden;color:var(--ink-2);font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+.trip-tools #live-controls{display:none;min-width:0;margin-right:8px;padding:0}
+.trip-tools #live-controls:has(.sheet-error,.sheet-busy){display:block;overflow:hidden;text-overflow:ellipsis}
+/* Máy tính bảng: chạm bằng tay nên nút 40px; đầu sổ và thanh tháng không dính (so-khach-v7-priority.css) nên thanh dính sát mép trên. */
+@media (max-width:1100px){:root{--fx:48px}.trip-toolbar{top:var(--banner)}.trip-toolbar,.book-tools{--tool:40px}}
+@media (max-width:760px){:root{--fx:0px}}
+@media print{.trip-toolbar{position:static}.trip-view,.trip-tools,.stt-order{display:none}}

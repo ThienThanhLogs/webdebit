@@ -1,26 +1,28 @@
 /* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
  * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
-:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00;--fx:32px}
+:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
 .calc-1{--calc:var(--calc-1)}.calc-2{--calc:var(--calc-2)}.calc-3{--calc:var(--calc-3)}
 .calc-4{--calc:var(--calc-4)}.calc-5{--calc:var(--calc-5)}.calc-6{--calc:var(--calc-6)}
 .trip-list td.calc{cursor:pointer}
 .trip-list td.calc:hover:not(.calc-on){outline:1px solid var(--accent);outline-offset:-1px}
 .trip-list td.calc:is(.calc-on,:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-2px}
 .trip-list td.calc-src{outline:2px solid var(--calc);outline-offset:-2px}
-/* Thanh công thức ngay trên tiêu đề cột, dính cùng tiêu đề (SO-DOI-SOAT-01): chỗ dành sẵn nên bấm ô không làm bảng nhảy, không che dòng
-   nào. Công thức dài hơn một dòng thì phần dư đè lên tiêu đề cột, không đẩy bảng xuống. */
-.calc-bar{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:31;height:var(--fx);border-top:1px solid var(--line);background:var(--surface)}
-.calc-line{display:flex;box-sizing:border-box;min-height:calc(var(--fx) - 1px);padding:4px 14px;background:var(--surface);font-size:14px;line-height:22px;font-variant-numeric:tabular-nums}
-.calc-bar.is-on .calc-line{border-bottom:1px solid var(--line)}
-.calc-fx{flex:none;width:26px;color:var(--ink-3);font-style:italic}
-.calc-cell{flex:none;margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}
-.calc-hint{color:var(--ink-3)}
-.calc-box{min-width:0;color:var(--ink)}
-:is(.calc-box,.calc-hint)[hidden]{display:none}
+/* Công thức nằm giữa thanh trên bảng chuyến, như ô công thức của Excel (THANH-CHUYEN-01; trước đó là một hàng riêng dưới thanh). Thanh dính
+   cùng tiêu đề cột nên cuộn xuống vẫn thấy. Dài hơn một dòng thì xuống dòng thứ hai trong thanh, dài nữa thì phần dư đè lên tiêu đề cột,
+   không đẩy bảng xuống. Chưa chọn ô thì không chiếm chỗ. */
+.calc-bar{position:relative;flex:1 1 0;min-width:0;align-self:stretch}
+.calc-bar:not(.is-on){visibility:hidden}
+.calc-bar:not(.is-on):has(+.stt-order),.calc-bar.is-on+.stt-order{display:none}
+.calc-line{position:absolute;inset:0 0 auto;display:flex;align-items:center;box-sizing:border-box;min-height:100%;padding:3px 0;background:var(--surface);font-size:14px;line-height:19px;font-variant-numeric:tabular-nums}
+.calc-fx{margin-right:8px;color:var(--ink-3);font-style:italic}
+.calc-cell{margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}
+.calc-box{color:var(--ink)}
 .calc-box b{color:var(--calc);font-weight:600;white-space:nowrap}
 .calc-name{font-weight:400}
 .ledger-head,.trip-head-scroll{top:calc(var(--banner) + var(--head) + var(--chips) + var(--fx))}
-/* Máy tính bảng: đầu sổ và thanh tháng không dính (so-khach-v7-priority.css), nên hai hàng này dính sát mép trên. */
-@media (max-width:1100px){.calc-bar{top:var(--banner)}.trip-head-scroll,.ledger-book.is-recon .ledger-head{position:sticky;top:calc(var(--banner) + var(--fx))}}
-@media (max-width:760px){:root{--fx:0px}.calc-bar{display:none}}
+/* Máy tính bảng: đầu sổ và thanh tháng không dính (so-khach-v7-priority.css), nên tiêu đề cột dính ngay dưới thanh bảng chuyến. */
+@media (max-width:1100px){.trip-head-scroll,.ledger-book.is-recon .ledger-head{position:sticky;top:calc(var(--banner) + var(--fx))}}
+/* Máy tính bảng: giữa thanh không đủ chỗ cho một khoản nên công thức thả xuống, đè lên tiêu đề cột trong lúc đang chọn ô. */
+@media (max-width:1100px){.calc-bar{position:static}.calc-line{inset:100% 0 auto;min-height:36px;padding:6px 14px;border-bottom:1px solid var(--line)}}
+@media (max-width:760px){.calc-bar{display:none}}
 @media print{.calc-bar{display:none}}

@@ -44,11 +44,11 @@ test('Bấm Thành tiền, VAT, DV hải quan: công thức một dòng, ô ngu�
   });
   assert.deepEqual(pairs.cells, pairs.numbers);
   assert.equal(new Set([...pairs.cells.map(([, color]) => color), pairs.own]).size, 5);
-  // Thanh đứng yên trên tiêu đề cột: chọn ô nào bảng cũng không nhảy và không dòng nào bị che.
+  // Công thức nằm trong thanh bảng chuyến (THANH-CHUYEN-01): chọn ô nào bảng cũng không nhảy, tiêu đề cột và dòng đầu không bị che.
   const placed = async () => {
-    const [line, head, first] = [await page.locator('.calc-bar').boundingBox(), await page.locator('.ledger-head').boundingBox(),
+    const [line, head, first] = [await page.locator('.calc-line').boundingBox(), await page.locator('.ledger-head').boundingBox(),
       await page.locator('.trip-list tr[data-row]').first().boundingBox()];
-    assert.ok(line.height <= 33 && line.y + line.height <= head.y + 1 && head.y + head.height <= first.y + 1, JSON.stringify({ line, head, first }));
+    assert.ok(line.height <= 45 && line.y + line.height <= head.y + 1 && head.y + head.height <= first.y + 1, JSON.stringify({ line, head, first }));
     return first.y;
   };
   const top = await placed();

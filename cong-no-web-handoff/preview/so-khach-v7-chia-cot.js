@@ -6,9 +6,11 @@
  * phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, Shipper giữ tối thiểu SHIPPER_MIN (SO-GON-08 mục 20, gói 8: 20px Đơn giá
  * bớt ra thành của Shipper, trước Shipper bị ép tới 70px và chữ chủ hàng thành "…").
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
- *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
- *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
- *   3. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến.
+ *   1. Tuyến rồi Shipper, tới khi chữ dài nhất của tháng hiện đủ: chữ bị cắt là mất dữ liệu, tên cột phí hai dòng thì vẫn đọc được
+ *      (THANH-CHUYEN-01; trước đó cột phí được trước nên sổ bảy cột phí ở màn 1920 vẫn cắt Tuyến).
+ *   2. Cột phí riêng, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
+ *   3. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
+ *   4. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến.
  * Trần của Tuyến là ROUTE_MAX, tháng có tuyến dài hơn thì theo tuyến đó, tới ROUTE_LONG (SO-GON-08 mục 31). */
 const SoKhachV7ChiaCot = (() => {
   'use strict';
@@ -23,12 +25,12 @@ const SoKhachV7ChiaCot = (() => {
 
   /**
    * @param {number[]} base bề ngang tối thiểu của từng cột
-   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }>, routeNeed?: number }} opts
+   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }>, routeNeed?: number, shipperNeed?: number }} opts
    *   fit: bề ngang dành cho các cột (vùng sổ trừ lề); 0 khi chưa đo được. fees: cột phí riêng và bề ngang cần cho tên một dòng.
-   *   routeNeed: bề ngang để tuyến dài nhất của tháng hiện đủ (routeWidth).
+   *   routeNeed, shipperNeed: bề ngang để tuyến, tên shipper dài nhất của tháng hiện đủ (routeWidth, textWidth).
    * @returns {number[]}
    */
-  function spread(base, { fit, route, shipper = -1, fees = [], routeNeed = 0 }) {
+  function spread(base, { fit, route, shipper = -1, fees = [], routeNeed = 0, shipperNeed = 0 }) {
     const wide = base.slice();
     const total = () => wide.reduce((sum, value) => sum + value, 0);
     const spare = Math.floor(fit) - total();
@@ -52,6 +54,13 @@ const SoKhachV7ChiaCot = (() => {
     if (shipper >= 0) wide[shipper] += share;
     wide[route] += old - share;
     let rest = spare - old;
+    const fill = (index, need) => {
+      const give = Math.min(rest, Math.max(0, Math.ceil(need) - wide[index]));
+      wide[index] += give;
+      rest -= give;
+    };
+    fill(route, Math.min(ROUTE_LONG, routeNeed));
+    if (shipper >= 0) fill(shipper, Math.min(SHIPPER_MAX, shipperNeed));
     const wants = fees.map(fee => ({ index: fee.index, more: Math.max(0, Math.ceil(fee.need) - wide[fee.index]) }))
       .filter(fee => fee.more > 0).sort((a, b) => a.more - b.more);
     for (const fee of wants) {
@@ -140,6 +149,13 @@ const SoKhachV7ChiaCot = (() => {
     return Math.max(0, ...routes.map(([origin, destination]) => wide(origin) + Math.ceil(arrow) + wide(destination) + 18));
   }
 
+  /** Bề ngang để chữ dài nhất của một cột chữ hiện đủ (lề phải 8px và 2px sai số); 0 khi không đo được.
+   * @param {unknown[]} texts @param {string} family phông của sổ */
+  function textWidth(texts, family = '') {
+    const font = family && `400 14px ${family}`;
+    return Math.max(0, ...texts.map(text => text ? (measure(String(text), font) ?? -10) + 10 : 0));
+  }
+
   // Sổ có bảng giá: ô Đơn giá in số hàng trăm triệu và nhãn "≠ bảng" (13px đậm, cách số 6px) cùng dòng, hoặc lý do thiếu giá
   // thay số; đệm ô 10px mỗi bên. Segoe UI vừa PRICE_TABLE_MIN; phông rộng hơn (DejaVu trên Linux) thì cột rộng theo chữ đo được.
   const PRICE_TABLE_MIN = 136;
@@ -167,6 +183,6 @@ const SoKhachV7ChiaCot = (() => {
       ...empty.map((none, index) => !none ? 100 : ocean && book[index] ? 78 : 60), 100, ...(vat ? [104] : []), 160];
   }
 
-  return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, routeWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
+  return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, routeWidth, textWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

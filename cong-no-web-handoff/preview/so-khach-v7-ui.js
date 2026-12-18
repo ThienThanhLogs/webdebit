@@ -51,7 +51,7 @@
   const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false, routes = []) {
+    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false, routes = [], shipperNames = []) {
     showShipper = shipper;
     showConsignee = consignee;
     showVat = vat;
@@ -65,12 +65,12 @@
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook, ocean: ownIds.includes('domestic') });
-    // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
+    // SO-GON-08 gói 3, THANH-CHUYEN-01: chỗ dư cho Tuyến, Shipper hiện đủ chữ rồi tới tên cột phí một dòng (so-khach-v7-chia-cot.js).
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
     const fit = fitWidth ? Math.floor(fitWidth) - 30 : 0, route = labels.indexOf('Tuyến'), routeNeed = SoKhachV7ChiaCot.routeWidth(routes, family);
-    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route, routeNeed }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees, routeNeed });
+    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route, routeNeed }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees, routeNeed, shipperNeed: SoKhachV7ChiaCot.textWidth(shipperNames, family) });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
@@ -345,22 +345,20 @@
           row.cells[columns.unitPrice()]?.classList.add('unit-price');
           row.lastElementChild?.classList.add('trip-amount');
         }
-        const refresh = refreshButton;
-        if (refresh && controls) {
-          refresh.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>';
-          controls.prepend(refresh);
-        }
-        if (liveControls) controls?.prepend(liveControls);
-        // SO-GON-06 sửa đổi 4/12/2026: nút cài đặt của sổ (Phụ phí, Bảng giá, VAT) đứng trước Làm mới, Khóa, In, cách bằng một
+        if (refreshButton) controls?.prepend(refreshButton);
+        // SO-GON-06 sửa đổi 4/12/2026: nút cài đặt của sổ (Cột phí, Bảng giá, VAT) đứng trước Làm mới, Debit note, cách bằng một
         // vạch mờ. Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu sổ.
         const tools = root.querySelector('.book-bar > .book-tools');
         if (tools && controls) {
           const gap = document.createElement('span');
           gap.className = 'tools-sep';
           gap.setAttribute('aria-hidden', 'true');
-          controls.prepend(...tools.children, gap);
+          // Nút Thêm cột phí cũng là cài đặt của sổ (month-ui vẽ sẵn trong nhóm): đứng đầu.
+          controls.prepend(...[controls.querySelector('.fee-col-add')].filter(Boolean), ...tools.children, gap);
           tools.remove();
         }
+        // Câu "Đang lấy từ Sheet…" đứng ngoài cùng bên trái của nhóm: hiện hay tắt thì các nút vẫn đứng yên.
+        if (liveControls) controls?.prepend(liveControls);
       }
     }
     pinReceipts();
@@ -584,14 +582,12 @@
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
-        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn(), shownRows.map(row => [(row.current ?? row).origin, (row.current ?? row).destination])];
+        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn(), shownRows.map(row => [(row.current ?? row).origin, (row.current ?? row).destination]), shownRows.map(row => (row.current ?? row).shipper)];
       useLiveColumns(...columnArgs);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
       if (refresh?.id === 'refresh-data') {
-        const label = `Làm mới từ Sheet · ${updated?.textContent ?? ''}`;
-        refresh.title = label;
-        refresh.setAttribute('aria-label', label);
+        refresh.setAttribute('aria-label', `Làm mới từ Sheet · ${updated?.textContent ?? ''}`);
       }
       const active = data.status === 'active';
       const head = headView(data, active);

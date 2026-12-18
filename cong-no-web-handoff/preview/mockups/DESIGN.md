@@ -218,7 +218,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.
-- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ.
+- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống).
 
 ## Mẫu tương tác: khi dùng, khi không dùng
 
@@ -251,7 +251,7 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
 7. **Công thức của ô** (`so-khach-v7-cong-thuc-ui.js`, kiểu `.calc-box`, `.calc-src`)
    - Dùng khi: một ô trong bảng số là kết quả máy tính từ các ô cùng hàng, người xem cần biết nó từ đâu ra.
    - Không dùng khi: ô người gõ (mẫu 1); phép tính đã bày sẵn trên màn (khối nợ đầu tháng, phát sinh, khách trả); số không cộng ra được từ các ô đang thấy (nói thẳng là số ghi sẵn).
-   - Bắt buộc: một dòng, ngay dưới ô, không che hàng đang xem; mỗi số cùng màu với viền ô nguồn, màu ô đang chọn để riêng; tên ô nguồn có trong chữ cho trình đọc màn hình; chỉ hiện khi cộng lại đúng số đang có; không bắt chuột.
+   - Bắt buộc: có chỗ sẵn trên thanh của bảng, không đẩy bảng và không che hàng đang xem; mỗi số cùng màu với viền ô nguồn, màu ô đang chọn để riêng; tên ô nguồn có trong chữ cho trình đọc màn hình; chỉ hiện khi cộng lại đúng số đang có; không bắt chuột.
 
 ## Cấu trúc 3 trang (đề xuất)
 

@@ -36,5 +36,6 @@ Thay phần "đổi tháng thì về mặc định" ở (3) của sửa đổi 2
 
 1. Bấm "Ẩn n cột phí trống" hay "Hiện n cột phí trống" thì mọi tháng của lần mở sổ này theo lựa chọn đó, tới khi tải lại trang. Chưa bấm thì mỗi tháng theo mặc định cũ.
 2. Vẫn không nhớ theo trình duyệt. Phụ phí phát sinh cần xem luôn nằm ở ô Khác, cột này không bao giờ ẩn.
+3. Từ 19/12/2026 nút này là hình con mắt, chữ ở chú thích ([THANH-CHUYEN-01](thanh-chuyen-01.md)); cách hoạt động không đổi.
 
 ĐÃ CHỐT. Chỉ đổi cách hiện.

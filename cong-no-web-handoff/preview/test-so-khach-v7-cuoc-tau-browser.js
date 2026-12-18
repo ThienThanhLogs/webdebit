@@ -44,7 +44,7 @@ test('Đơn giá mang tên Giá trọn gói, Cước tàu ngay sau rồi tới c
   const names = await heads(page);
   assert.deepEqual(names.slice(names.indexOf('Tuyến') + 1), ['Giá trọn gói', 'Cước tàu', 'DV hải quan', 'Nội địa', 'Phí phát sinh', 'Khác', 'VAT 8%', 'Thành tiền']);
   assert.ok(!names.includes('Shipper'));
-  await page.getByRole('button', { name: 'Hiện 3 cột phí trống' }).waitFor();
+  await page.getByRole('button', { name: 'Hiện 3 cột phí trống', pressed: false }).waitFor();
   // DV hải quan, Nội địa không phải cột phí: tên cột chỉ là chữ. Cước tàu có menu nhưng không có "Dùng cho mọi sổ".
   assert.equal(await page.locator('.fee-col-menu').count(), 2);
   await page.locator(`.fee-col-menu[data-fee-type="${OCEAN}"]`).click();

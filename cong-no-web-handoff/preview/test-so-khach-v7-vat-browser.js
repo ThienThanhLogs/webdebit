@@ -23,9 +23,8 @@ test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, 
   await page.locator('#thang-2026-09').waitFor();
   assert.equal(await page.locator('.ledger-head th', { hasText: 'VAT' }).count(), 0);
   const button = await openSettings(page);
-  assert.equal(await button.innerText(), 'VAT 8% · Tắt');
   assert.equal(await button.getAttribute('aria-label'), 'VAT 8%: Không (tháng 9/2026)');
-  assert.equal(await button.getAttribute('title'), 'VAT 8%: Không (tháng 9/2026)');
+  assert.equal(await button.getAttribute('data-tip'), 'VAT 8%: Không\nTháng 9/2026');
   assert.equal(await button.evaluate(node => node.classList.contains('is-on')), false);
   await button.click();
   const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
