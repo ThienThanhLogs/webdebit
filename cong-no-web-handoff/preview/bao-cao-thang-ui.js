@@ -236,9 +236,8 @@
   const moneyCell = (value, tip = '', count = null) => {
     // Chưa tính cont nào thì số tiền đã ghi "Chưa tính", bỏ câu "Đã tính 0/4" ở dòng dưới.
     const left = M.pricingText(count).replace(/^Đã tính 0\/\d+ · /, '');
-    const lead = left.startsWith('Đã tính');
-    // Màn hẹp bỏ "Đã tính 12/13", chỉ ghi phần còn lại, mỗi ý một dòng ("1 chưa giá").
-    const part = (text, i) => (i ? `<span><span class="wide"> · </span>${esc(text)}</span>` : `<span${lead ? ' class="wide"' : ''}>${esc(text)}</span>`);
+    // Màn hẹp mỗi ý một dòng ("Đã tính 12/13", "1 chưa giá"): giữ cả số đã tính để người xem khỏi tự trừ (kiểm thử 18/12/2026, BC-1).
+    const part = (text, i) => (i ? `<span><span class="wide"> · </span>${esc(text)}</span>` : `<span>${esc(text)}</span>`);
     const under = left ? `<small class="left">${left.split(' · ').map(part).join('')}</small>` : '';
     if (value == null) return '<td class="num money none">—</td>';
     if (F.sum([value]) === 0n) return `<td class="num money zero">${left ? 'Chưa tính' : '–'}${under}</td>`;

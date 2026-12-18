@@ -290,6 +290,23 @@ test('Thu chi: 1280×720 không tràn ngang, tên sổ dài (chữ Hán) bị c�
   assert.ok(top <= 560, `dòng đầu nằm trong khung 560: ${top}`);
 }));
 
+// Kiểm thử 18/12/2026 (TC-1): ở 800px thẻ 7 ngày (số dài) rớt Ứng xuống dòng còn thẻ Hôm nay đủ ba cột. Hai thẻ phải cùng lưới.
+test('Thu chi: hai thẻ Hôm nay và 7 ngày cùng lưới, cùng chỗ xuống dòng ở mọi cỡ; số không tràn khỏi thẻ', () => withPage(ok(ITEMS), async page => {
+  await ready(page);
+  for (const width of [1280, 1000, 800, 761, 700, 390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const cards = await page.locator('.tc-card').evaluateAll(nodes => nodes.map(card => {
+      const box = card.getBoundingClientRect();
+      return [...card.querySelectorAll('.tc-fig')].map(fig => {
+        const r = fig.getBoundingClientRect(), b = fig.querySelector('b').getBoundingClientRect();
+        return { at: [Math.round(r.left - box.left), Math.round(r.top - box.top)], inside: b.left >= box.left && b.right <= box.right };
+      });
+    }));
+    assert.deepEqual(cards[0].map(fig => fig.at), cards[1].map(fig => fig.at), `${width}px ${JSON.stringify(cards)}`);
+    assert.ok(cards.flat().every(fig => fig.inside), `${width}px số tràn khỏi thẻ ${JSON.stringify(cards)}`);
+  }
+}));
+
 test('Thu chi: điện thoại 390px, mỗi khoản là một thẻ gọn, không tràn ngang, nút đủ lớn để chạm', () => withPage(ok(ITEMS), async page => {
   await ready(page);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'không có thanh cuộn ngang');

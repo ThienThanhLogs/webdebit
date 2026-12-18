@@ -25,10 +25,19 @@ body.tc{background:#f3f5f8;font-size:14px}
 .tc-band{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .tc-card{padding:12px 16px;border-radius:12px;background:#fff;border:1px solid #dce5ef;box-shadow:var(--shadow)}
 .tc-card h2{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--ink-2)}
-.tc-figs{display:flex;flex-wrap:wrap;gap:6px 22px}
-.tc-fig{display:flex;flex-direction:column;min-width:0}
-.tc-fig b{font-size:22px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tc-fig small{color:var(--ink-3);font-size:13px}
+/* Kiểm thử 18/12/2026 (TC-1): hai thẻ cùng một lưới. Ba số đủ đồng chia cột theo độ dài số thì thẻ có số dài rớt Ứng xuống dòng trước thẻ
+   kia; nên mỗi khoản một dòng (Thu, Chi, Ứng bên trái, số bên phải), chỉ khi thẻ đủ rộng cho ba số dài nhất mới chia ba cột bằng nhau. */
+.tc-card{container-type:inline-size}
+.tc-figs{display:grid;grid-template-columns:minmax(0,320px);gap:2px}
+.tc-fig{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:12px;min-width:0}
+.tc-fig b{font-size:18px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tc-fig small{color:var(--ink-3);font-size:14px}
+@container (min-width:600px){
+  .tc-figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 16px}
+  .tc-fig{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:0}
+  .tc-fig b{font-size:22px}
+  .tc-fig small{font-size:13px}
+}
 .tc-fig.thu b{color:var(--credit)}
 .tc-fig.chi b{color:var(--critical)}
 .tc-fig.ung b{color:var(--warning)}

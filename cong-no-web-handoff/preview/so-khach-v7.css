@@ -217,7 +217,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .split-status{margin-left:6px}
 .entry-form .cell-error{min-height:0;font-size:14px}
 .entry-images .image-entry{margin-top:10px}.entry-review b{white-space:nowrap}
-.entry-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.entry-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}.entry-actions .entry-clear{margin-right:auto}
 /* PHIEU-WEB-01 mục 2–3: hai đường nhập khác của khung (chia nhiều sổ, dán nhiều phiếu), nút phụ dưới ô Tham chiếu. */
 .entry-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .entry-paste[hidden]{display:none}.entry-paste .entry-hint{margin:0 0 8px;font-size:15px;line-height:1.45}
@@ -229,7 +229,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 :is(.entry-drawer,.split-drawer) .entry-next,:is(.entry-drawer,.split-drawer) .receipt-save,.entry-drawer .paste-save{padding:0 22px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:700}
 :is(.entry-drawer,.split-drawer) .receipt-save:disabled,.entry-drawer .paste-save:disabled{opacity:.6;cursor:default}
 .entry-review p{margin:0 0 10px;line-height:1.45}.entry-review .entry-sum{font-size:18px}
-.entry-review .entry-note,.entry-form .entry-from,.entry-paste .entry-note{padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink)}
+.entry-review .entry-note,.entry-form :is(.entry-from,.entry-kept),.entry-paste .entry-note{padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink)}
 .entry-review .entry-hint,.entry-amount-hint{color:var(--ink-2);font-size:14px}
 .entry-amount-hint{min-height:20px;text-align:right;font-variant-numeric:tabular-nums}
 .entry-review .entry-error:empty{display:none}.entry-review .entry-error button{margin-left:6px}
