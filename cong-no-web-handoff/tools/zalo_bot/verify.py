@@ -271,7 +271,7 @@ def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]
     return "".join(out), spans
 
 
-def money_at(value: object, results: list) -> int | None:
+def money_at(value: object, results: list, kind: str = "money") -> int | None:
     """Số tiền mà một chỗ trống trỏ tới (`{t1.no_vnd}`, model hay viết thiếu ngoặc `t1.no_vnd`); None khi `value` không phải chỗ
     trống, trỏ tới trường không có hay không phải tiền. Cho tham số của `tinh`: cùng cách trỏ với câu trả lời."""
     text = value.strip() if isinstance(value, str) else ""
@@ -280,9 +280,14 @@ def money_at(value: object, results: list) -> int | None:
         return None
     path = match.group(2).lstrip(".").split(".")
     try:
-        return _as_vnd(_lookup(results[int(match.group(1)) - 1], path)) if placeholder_kind(path) == "money" else None
+        return _as_vnd(_lookup(results[int(match.group(1)) - 1], path)) if placeholder_kind(path) == kind else None
     except KeyError:
         return None
+
+
+def count_at(value: object, results: list) -> int | None:
+    """Số đếm mà một chỗ trống trỏ tới (`{t1.ngay.count}`, `{t2.so_phieu_huy}`), cho `tinh` cộng trừ số đếm; None như `money_at`."""
+    return money_at(value, results, "count")
 
 
 def collect_values(results: Iterable[object]) -> tuple[set[int], set[int]]:

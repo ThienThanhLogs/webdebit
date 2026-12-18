@@ -74,13 +74,7 @@ ZALO_LINE = ("Kênh: nhắn tin, chỉ hiện chữ. Tối đa 3 câu; không in
 WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 # Câu nói về tiền mà không trích số (F4): "đã trả hết", "còn nợ nhiều"… phải trích bằng chỗ trống.
 MONEY_WORDS = re.compile(r"(?<![a-zà-ỹđ])(nợ|trả hết|tiền|đồng|thu|dư|quá hạn|còn thiếu)(?![a-zà-ỹđ])", re.IGNORECASE)
-CALC_HINT = "so là danh sách chỗ trống trỏ tới số tiền trong kết quả đã tra, ví dụ {t1.no_vnd}"
-CALC_TOOL = {"name": "tinh", "description": "Cộng (cong), trừ (tru: số đầu trừ các số sau) hay tỉ lệ phần trăm (ti_le: số đầu trên số sau) "
-             "các số tiền đã có trong kết quả công cụ của câu hỏi này. Kết quả có mã tN như công cụ khác.",
-             "input_schema": {"type": "object", "properties": {"phep": {"type": "string", "enum": list(calc.OPS)},
-                                                                "so": {"type": "array", "items": {"type": "string"}, "description":
-                                                                       "chỗ trống trỏ tới số tiền, ví dụ [\"{t1.no_vnd}\", \"{t2.no_vnd}\"]"}},
-                              "required": ["phep", "so"], "additionalProperties": False}}
+CALC_HINT, CALC_TOOL = calc.HINT, calc.TOOL   # công cụ `tinh`: khuôn, phép tính và trần riêng ở calc.py
 SYSTEM = """Bạn là bot hỏi đáp của web công nợ vận tải. Bạn chỉ đọc dữ liệu qua công cụ, không ghi, sửa hay xóa gì.
 Trả lời bằng tiếng Việt, siêu gọn như ghi chú, số trước, cho người trên 40 tuổi đọc trên điện thoại; không dùng thuật ngữ máy.
 Chỉ trả đúng điều được hỏi; không thêm số hay ý không ai hỏi (quá hạn, lần trả cuối, nợ từ tháng nào, khách đứng sau). Bỏ chữ
@@ -453,7 +447,7 @@ class Answerer:
                 for block in response.content:
                     if getattr(block, "type", None) != "tool_use":
                         continue
-                    calls += 1
+                    calls += block.name != calc.NAME   # phép tính không ăn lần tra
                     out.tools.append(block.name)
                     if progress is not None:
                         progress(block.name)
@@ -527,21 +521,10 @@ def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], c
              gate: BookGate | None = None) -> tuple[dict, bool]:
     """Một lần gọi công cụ của model: trần số lần, `tinh` chỉ với số đã có, `BookGate`, rồi công cụ của bot. Dùng chung cho vòng
     model của bot và công cụ của Hermes web (HERMES-WEB-01)."""
+    if name == calc.NAME:   # không tính vào trần lần tra, có trần riêng (audit bot 18/12/2026)
+        return calc.run(args, results)
     if calls > MAX_TOOL_CALLS:
         return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
-    if name == "tinh":
-        if not isinstance(args, dict):
-            return {"loi": "tham_so_sai"}, True
-        money, _numbers = verify.collect_values(results)
-        values = args.get("so")
-        if isinstance(values, list):
-            found = [verify.money_at(value, results) for value in values]
-            money = money | {abs(value) for value in found if value is not None}   # trỏ vào kết quả có thật, không phải số gõ tay
-            values = [value if at is None else at for value, at in zip(values, found, strict=True)]
-        try:
-            return calc.calculate(args.get("phep"), values, money), False
-        except calc.CalcError as error:
-            return {"loi": str(error), "goi_y": CALC_HINT}, True
     if gate is not None and gate.blocks(name, args):
         return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}, True
     if gate is not None and name == "tim_khach":
