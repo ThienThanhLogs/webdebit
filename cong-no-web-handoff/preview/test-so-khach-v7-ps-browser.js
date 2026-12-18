@@ -143,12 +143,14 @@ test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng t�
   // Kiểm thử 18/12/2026 (SK-4): danh sách đang mở mà co cửa sổ còn cỡ điện thoại thì mỗi câu là một thẻ đủ hai nút, không câu nào bị ép.
   const wide = page.viewportSize();
   for (const width of [390, 360]) {
+    const before = await list.elementHandle();
     await page.setViewportSize({ width, height: 844 });
-    // Danh sách đặt chỗ trong sự kiện resize (so-khach-v7-ps-ui.js); máy CI chậm hơn PC (CI đỏ 18/12/2026): chờ trang nhận cỡ mới và hai
-    // khung hình, rồi đo mọi thứ trong một lần đọc để không đọc lẫn giữa hai lần vẽ.
-    await page.waitForFunction(w => innerWidth === w, width);
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const seen = await list.evaluate(node => {
+    // Đổi cỡ xong 150 ms thì sổ vẽ lại, danh sách được thay bằng nút mới trong cùng một nhịp (so-khach-v7-ui.js, trình nghe resize).
+    // Chờ lần vẽ đó rồi mới đo. Tìm và đo trong một lần page.evaluate: locator.evaluate tìm trước, đo sau, sổ vẽ lại ở giữa thì
+    // đo phải danh sách vừa bị gỡ và mọi số đều 0 (đỏ chập chờn 18/12/2026).
+    await page.waitForFunction(([w, node]) => innerWidth === w && !node.isConnected, [width, before]);
+    const seen = await page.evaluate(() => {
+      const node = document.querySelector('.ps-asks');
       const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width, height: r.height }; };
       return { panel: box(node), rows: [...node.querySelectorAll('tbody tr')].map(row => ({ ask: box(row.querySelectorAll('td')[1]),
         buttons: [...row.querySelectorAll('.ps-list-actions button')].map(button => ({ text: button.textContent, ...box(button), cut: button.scrollWidth > button.clientWidth })) })) };
