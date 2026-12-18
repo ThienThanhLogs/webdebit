@@ -206,7 +206,7 @@
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
     const items = openKey && asked.byRow.get(openKey);
     if (!items || !markOf(openKey)) { openKey = null; return; }
-    root.insertAdjacentHTML('beforeend', `<div class="ps-pop" role="dialog" aria-label="Phụ phí phát sinh ${escape(items[0].container ?? '')}">`
+    root.insertAdjacentHTML('beforeend', `<div class="ps-pop" role="dialog" tabindex="-1" aria-label="Phụ phí phát sinh ${escape(items[0].container ?? '')}">`
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     placePop();
   }
@@ -217,11 +217,14 @@
     const over = mark.getBoundingClientRect().right + 8 - mark.closest('tr').lastElementChild.getBoundingClientRect().left;
     if (over > 0) box.scrollLeft += over;
   }
+  // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.
   function openPop(key) {
+    ctx.showAllColumns();
     openKey = key;
+    uncover(markOf(key));
     root.querySelectorAll('.ps-mark').forEach(mark => mark.setAttribute('aria-expanded', String(mark.dataset.psRow === key)));
     renderPop();
-    (root.querySelector('.ps-pop .primary') ?? root.querySelector('.ps-pop button'))?.focus({ preventScroll: true });
+    root.querySelector('.ps-pop')?.focus({ preventScroll: true });
   }
   function closePop(focusMark) {
     const key = openKey;
@@ -370,10 +373,10 @@
       // Điện thoại chỉ để xem: mở khung chi tiết của từng cont, không có hộp trả lời.
       if (ctx.phoneAsks?.(keys.map(entry => ({ key: rowKey(entry), month: monthKey(entry.month) })))) return;
       const item = keys[nextJump++ % keys.length];
+      ctx.showAllColumns();
       const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }
       row.scrollIntoView({ block: 'center' });
-      uncover(row.querySelector('.ps-mark'));
       row.classList.remove('ps-flash');
       void row.offsetWidth;
       row.classList.add('ps-flash');

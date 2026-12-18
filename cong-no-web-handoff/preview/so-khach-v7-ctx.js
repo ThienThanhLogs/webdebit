@@ -16,7 +16,7 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month offset pay phone presence price ps sheet split trips vat', 'phần tử #app chứa cả sổ'],
+    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month offset pay phone presence price ps sheet split trips vat view', 'phần tử #app chứa cả sổ'],
     model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history month offset phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
@@ -43,10 +43,10 @@ const SoKhachV7Ctx = (() => {
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Tham chiếu của khung Ghi phiếu thu → { reference }'],
     showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset price ps sheet split', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
-    redraw: ['core', 'hàm', 'edit fee images loc month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
+    redraw: ['core', 'hàm', 'edit fee images loc month pay price view', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     submit: ['core', 'hàm', 'ask edit entry fee images vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
-    columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
+    columns: ['core', 'giá trị', 'edit month price trips view', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, hidden (cột bề ngang 0), shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history ps trips', 'mã loại phụ phí → tên'],
     feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee formula', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols debit fee', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
@@ -70,7 +70,7 @@ const SoKhachV7Ctx = (() => {
     conflictsAfterRender: ['trips', 'hàm', 'core', 'tô dòng khác Sheet, nhãn nói tiền có đổi không và nút Xem, sau khi vẽ'],
     payRows: ['pay', 'hàm', 'month', 'các hàng của danh sách phiếu thu một tháng'],
     monthSections: ['month', 'hàm', 'core', 'các bảng tháng và thanh chip tháng'],
-    shownMonthKey: ['month', 'hàm', 'cols core loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
+    shownMonthKey: ['month', 'hàm', 'cols core entry loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
     showMonth: ['month', 'hàm', 'edit entry phone ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
@@ -127,7 +127,12 @@ const SoKhachV7Ctx = (() => {
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
-    psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
+    psOpen: ['ps', 'móc', 'loc view', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
+    reconOn: ['view', 'hàm', 'core month', 'bảng chuyến đang ở kiểu Đối soát: ẩn giá, phụ phí, VAT (SO-DOI-SOAT-01); điện thoại luôn false'],
+    showAllColumns: ['view', 'hàm', 'ps', 'đang Đối soát thì về Đủ cột (vẽ lại) trước khi đưa người dùng tới ô giá hay ô phụ phí'],
+    viewButtons: ['view', 'hàm', 'month', 'hai nút Đối soát | Đủ cột trên thanh bảng chuyến'],
+    viewAfterRender: ['view', 'hàm', 'core', 'ẩn ô của cột bề ngang 0 và đặt nhãn việc còn thiếu cạnh Thành tiền, sau khi vẽ'],
+    openPays: ['month', 'hàm', 'entry loc', 'màn hẹp: mở danh sách phiếu đang thu gọn trước khi tới một phiếu'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
     phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
@@ -157,6 +162,7 @@ const SoKhachV7Ctx = (() => {
     ['pay', 'so-khach-v7-pay-ui.js', ['rowMore']],
     ['month', 'so-khach-v7-month-ui.js', ['legacyTripRow', 'webTripRow', 'sheetPendingRows', 'bookingMissingRows', 'payRows', 'rowPick', 'rowMore']],
     ['loc', 'so-khach-v7-loc-ui.js', []],
+    ['view', 'so-khach-v7-kieu-bang-ui.js', []],
     ['formula', 'so-khach-v7-cong-thuc-ui.js', []],
   ];
   const KINDS = ['giá trị', 'hàm', 'đọc', 'đọc/ghi', 'danh sách', 'móc'];

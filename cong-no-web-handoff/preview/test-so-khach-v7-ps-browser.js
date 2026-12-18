@@ -104,12 +104,18 @@ test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ng�
   assert.equal(await pop.count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-mark', 'Esc đưa con trỏ về ô');
 
-  // Đến cont: lần lượt từng chuyến, mở hộp. Con trỏ vào nút chỉ mở khung nhập, không vào nút ghi câu trả lời: Enter thừa không trả lời hộ.
+  // Đến cont: lần lượt từng chuyến, mở hộp. Con trỏ vào chính hộp, không vào nút nào (SO-DOI-SOAT-01): Enter hay phím cách thừa không trả lời hộ, Tab tới nút đầu.
   await page.click('.ps-next');
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Nhập giá…');
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-pop');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  assert.equal(await pop.count(), 1, 'Enter, phím cách không bấm nút nào');
+  assert.equal(world.requests.length, 0);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính');
   await page.click('.ps-next');
   assert.equal(await page.locator('[data-row="legacy-21"]').evaluate(row => row.classList.contains('ps-flash')), true);
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-pop');
   await strip.locator('span').first().click();
   assert.equal(await pop.count(), 0, 'bấm ra ngoài thì đóng');
 
@@ -249,7 +255,7 @@ test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, h�
   assert.equal(await page.locator('[data-row="trip-11"] .ps-mark').getAttribute('data-tip'), 'Chưa tính khách 315.789 đ\nBấm để trả lời');
   assert.match(await page.locator('.ps-pop').innerText(),
     /Phụ phí chưa tính khách\s*ABCU1000099 · 15\/09\/2026\s*Bảng chi phí ghi\s*315\.789 đ\s*Thành tiền nếu tính\s*50\.000\.000 →[\s\S]*50\.315\.789\s*Không tính\s*Tính khách…/);
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-pop');
   // Số của bảng chi phí hiện thẳng trong ô, nhạt hơn số đã tính; chưa vào Thành tiền và dòng Cộng.
   const cell = page.locator('[data-row="trip-11"] td.fee-other');
   assert.equal(await cell.innerText(), '315.789');

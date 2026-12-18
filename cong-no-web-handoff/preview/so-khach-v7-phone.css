@@ -117,7 +117,7 @@
   .book-head .page-who{max-width:none;padding-left:36px}
   .book-head .page-more{margin-right:-11px}
   .book-head .head-item.total{grid-column:1/-1;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
-  .book-head .head-item.total span{font-size:14px}
+  .book-head .head-item.total>span{font-size:14px}
   .book-head .head-item.total strong{font-size:22px;line-height:1.2}
   #the-so .month-chips{height:45px;margin-bottom:-1px;padding-left:0}
   #the-so .month-group{align-items:flex-start}

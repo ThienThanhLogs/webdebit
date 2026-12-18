@@ -185,7 +185,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 #customer-list a{scroll-margin-top:32px}#customer-list a.is-active{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
 #customer-list a[aria-current=page]{font-weight:600}
 #customer-list .customer-group{position:sticky;top:0;padding:4px 10px;background:var(--accent-soft);color:var(--ink);font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
-.head-item{display:flex;flex-direction:column;min-width:0}.head-item span{color:var(--ink-2);font-size:14px}.head-item strong{font-size:16px}.head-item.total{flex:none;margin-left:auto;align-items:flex-end;line-height:1.2;white-space:nowrap}.head-item.total strong{font-size:18px;color:var(--ink)}
+.head-item{display:flex;flex-direction:column;min-width:0}.head-item>span{color:var(--ink-2);font-size:14px}.head-item strong{font-size:16px}.head-item.total{flex:none;margin-left:auto;align-items:flex-end;line-height:1.2;white-space:nowrap}.head-item.total strong{font-size:18px;color:var(--ink)}
 .layout{display:flex;gap:12px;align-items:flex-start;max-width:1696px;margin:0 auto}
 .ledger-book{width:1696px;flex:0 0 1696px}
 .ledger-book section{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--cols))}
@@ -358,7 +358,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .entry-unknown{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;cursor:pointer}
 .entry-unknown input{width:20px;height:20px;margin:0}
 .entry-field[hidden]{display:none}.entry-date input:disabled{opacity:.55}
-.entry-symbolic-hint{font-size:15px;font-weight:600}.entry-symbolic-hint:empty{display:none}
+.entry-symbolic-hint{font-size:15px;font-weight:600}.entry-symbolic-hint:empty,.entry-month-hint:empty{display:none}.entry-month-hint{align-self:flex-start;padding:4px 10px;border-radius:var(--radius-control);background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600}
 /* PHIEU-WEB-01 mục 2: một lần chuyển chia nhiều sổ (khung split-drawer, cùng mẫu khung Ghi phiếu thu). */
 .split-caption{margin-top:12px;font-size:15px;font-weight:700}
 .split-row{display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 8px}.split-row .cell-error{grid-column:1/-1}
@@ -914,7 +914,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 
 /* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
 .ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
-.ps-pop{width:364px}
+.ps-pop{width:364px}.ps-pop:focus{outline:0}
 .ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
 .ps-pop[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
 .ps-pop[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
@@ -968,7 +968,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 /* Kích thước, màu và mật độ lấy trực tiếp từ HTML handoff UuTien.dc.html. */
 :root{--bar:0px;--head:52px;--chips:40px;--cols:34px;--radius-control:8px;
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
-  --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
+  --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--debt-ink:#0d366b;--accent-soft:#eaf2fc;
   --warning-soft:#fdf3e1;--radius:10px;--shadow:0 1px 3px #1f29371a;--credit:#0f766e;--credit-soft:#e3f4f1;--heat-2:#cde2fb;
   --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;--ink-3:#64625c;--warning:#9a5b00;
   /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
@@ -1036,7 +1036,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more>summary:hover,.page-more[open]>summary{border-color:var(--line);background:var(--col-head)}
 .page-more-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:70;display:flex;flex-direction:column;gap:8px;min-width:240px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px #1f293733}
 /* Còn nợ hiện tại của cả sổ đứng cạnh tên khách, luôn thấy khi cuộn vì đầu trang dính (soát UX 17/12/2026 mục 4). */
-.book-head .head-item.total{align-items:flex-start;margin:0;padding-left:16px;border-left:1px solid var(--line)}.book-head .head-item.total span{font-size:13px;line-height:17px}.book-head .head-item.total strong{font-size:16px;line-height:19px;font-variant-numeric:tabular-nums}
+.book-head .head-item.total{align-items:flex-start;margin:0;padding-left:16px;border-left:1px solid var(--line)}.book-head .head-item.total>span{font-size:13px;line-height:17px}.book-head .head-item.total strong{font-size:22px;line-height:26px;font-weight:800;color:var(--debt-ink);font-variant-numeric:tabular-nums}
 .book-head>.entry-open{display:none}
 /* SO-GON-06 sửa đổi 4/12/2026: "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯, cỡ như nút Lịch sử. */
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
@@ -1066,7 +1066,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. */
 .month-stats .month-charges b::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b::before{content:"− " / "";color:var(--ink-2)}
 .month-stats .month-prior{grid-row:1;border-bottom:1px solid #eef0f3}.month-stats .month-charges{grid-row:2}.month-stats .month-received{grid-row:3;border-top:1px solid #eef0f3}
-.month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:#0d366b}.month-stats .month-end b{font-size:22px;font-weight:800;color:#0d366b}
+.month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:var(--debt-ink)}.month-stats .month-end b{font-size:18px;font-weight:700;color:var(--debt-ink)}
 /* CHUAN-GIAO-DIEN-01: số 0 và ô chưa có số chữ nhạt như mọi ô tiền, kể cả còn nợ cuối tháng và còn nợ hiện tại (người dùng chốt 18/12/2026). */
 .month-stats b.cn-money:is(.is-zero,.is-blank),.head-item.total .cn-money:is(.is-zero,.is-blank){color:var(--ink-3);font-weight:400}
 .month-missing{height:26px;min-width:0;padding:0 8px;border:1px solid #f0d9ae;border-radius:13px;background:var(--warning-soft);color:#6b4000;font:600 13px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}.month-charges b{margin-left:auto}
@@ -1182,7 +1182,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Còn nợ cuối tháng: nhãn và số cùng một hàng như ba dòng trên, không bẻ số xuống dòng dưới (góp ý 6/11/2026). Cột 420px đủ cho số hàng chục tỷ; thiếu chỗ thật mới xuống dòng. */
 .month-stats{flex-basis:420px;grid-template-rows:32px 32px 32px minmax(44px,auto)}
 .month-stats .month-end{flex-wrap:wrap;white-space:nowrap;gap:0 12px;font-size:14px}
-/* SO-GON-08 gói 6: số còn nợ cuối tháng 22px (thang chữ của DESIGN.md, đặt ở dòng .month-end b phía trên), là số nổi nhất màn. */
+/* SO-DOI-SOAT-01: số nổi nhất màn là Còn nợ hiện tại ở đầu sổ (22px); còn nợ cuối tháng đang xem 18px, như trên điện thoại. */
 .month-stats .month-end b{margin-left:auto}
 /* Phông rộng hơn Segoe UI (DejaVu Sans của Ubuntu: nhãn và số hàng chục tỷ cần 372px, ô 420px chỉ có 357px) thì khối
    rộng theo nội dung, không hẹp hơn 420px, thay vì bẻ số xuống dòng. Segoe UI cần 313px nên vẫn đúng 420px. */
@@ -1454,22 +1454,75 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
 /* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 174px Thành tiền kèm phần che 14px. */
 .ledger-book.fee-over.has-ocean .trip-body-scroll{scroll-padding-inline:118px 174px}
+/* Sổ khách V7 — hai kiểu xem bảng chuyến, nút về tháng này và khối phiếu thu thu gọn (SO-DOI-SOAT-01, so-khach-v7-kieu-bang-ui.js,
+ * so-khach-v7-month-ui.js). Nạp sau so-khach-v7-priority.css. */
+.view-switch{display:inline-flex;flex:none}
+.view-switch button{min-height:40px;padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-control) 0 0 var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.view-switch button+button{margin-left:-1px;border-radius:0 var(--radius-control) var(--radius-control) 0}
+/* Nút cao 40px mà thanh chuyến vẫn 44px như trước. */
+.trip-toolbar:has(.view-switch){padding-top:2px;padding-bottom:2px}
+.view-switch button:hover{background:var(--control-hover)}
+/* Kiểu đang xem nền nhạt, không nền đậm: "+ Ghi phiếu thu" là nút đậm duy nhất của sổ (SK-N3). */
+.view-switch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+.view-switch button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-3px}
+
+/* Cột ẩn: ô còn trong hàng, bề ngang 0, không vẽ, không nhận tiêu điểm và không làm hàng cao lên. */
+.ledger .col-off,.ledger .columns th.col-off{width:0;padding:0;border:0;overflow:hidden;visibility:hidden;font-size:0;line-height:0;white-space:nowrap}
+.col-off>*{display:none}
+/* Việc còn thiếu đứng bên trái số trong ô Thành tiền. */
+.trip-todo{float:left;margin:0;padding:1px 6px;border:0;font-family:inherit;cursor:pointer}
+.trip-todo:hover{text-decoration:underline}
+.trip-todo:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+
+.month-now{position:sticky;right:0;flex:none;height:40px;margin-left:auto;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:var(--line-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.month-now:hover{border-color:var(--control-line);background:var(--control-hover)}
+.month-now:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}
+
+.pay-fold{display:none}
+@media (max-width:1100px){
+  #the-so .month-pay-slot{padding-left:14px}
+  .ledger-book.is-recon .trip-card{overflow:clip}
+  .ledger-book.is-recon .trip-card>.ledger{min-width:0}
+  .pay-head .pay-fold{display:inline-flex;align-items:center;gap:4px;min-height:40px;margin:0 0 0 -8px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .pay-fold::after{content:"▾" / ""}
+  .pay-fold[aria-expanded="true"]::after{content:"▴" / ""}
+  .pay-fold:hover{border-color:var(--control-line);background:var(--control-hover)}
+  .pay-fold:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}
+  #the-so :is(.pay-head:has(.pay-fold) .pay-count,.pay-block.is-folded .pay-list){display:none}
+}
+/* Điện thoại: bảng chuyến là ba cột của so-khach-v7-phone.css, không có kiểu xem để chọn. */
+@media (max-width:760px){
+  #the-so .view-switch{display:none}
+  #the-so .month-pay-slot{padding-left:12px}
+  #the-so .pay-head .pay-fold{grid-area:2/1;justify-self:start}
+}
+@media print{.view-switch,.month-now,.trip-todo{display:none}}
 /* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
  * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
-:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
+:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00;--fx:32px}
 .calc-1{--calc:var(--calc-1)}.calc-2{--calc:var(--calc-2)}.calc-3{--calc:var(--calc-3)}
 .calc-4{--calc:var(--calc-4)}.calc-5{--calc:var(--calc-5)}.calc-6{--calc:var(--calc-6)}
 .trip-list td.calc{cursor:pointer}
 .trip-list td.calc:hover:not(.calc-on){outline:1px solid var(--accent);outline-offset:-1px}
 .trip-list td.calc:is(.calc-on,:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-2px}
 .trip-list td.calc-src{outline:2px solid var(--calc);outline-offset:-2px}
-/* Khung không bắt chuột: kéo chọn vùng hay bấm hàng dưới vẫn như không có nó. */
-.calc-box{position:fixed;z-index:29;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border:1px solid var(--control-line);border-radius:var(--radius-sm);
-  background:var(--surface);color:var(--ink);font-size:15px;line-height:22px;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
-.calc-box[hidden]{display:none}
+/* Thanh công thức ngay trên tiêu đề cột, dính cùng tiêu đề (SO-DOI-SOAT-01): chỗ dành sẵn nên bấm ô không làm bảng nhảy, không che dòng
+   nào. Công thức dài hơn một dòng thì phần dư đè lên tiêu đề cột, không đẩy bảng xuống. */
+.calc-bar{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:31;height:var(--fx);border-top:1px solid var(--line);background:var(--surface)}
+.calc-line{display:flex;box-sizing:border-box;min-height:calc(var(--fx) - 1px);padding:4px 14px;background:var(--surface);font-size:14px;line-height:22px;font-variant-numeric:tabular-nums}
+.calc-bar.is-on .calc-line{border-bottom:1px solid var(--line)}
+.calc-fx{flex:none;width:26px;color:var(--ink-3);font-style:italic}
+.calc-cell{flex:none;margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}
+.calc-hint{color:var(--ink-3)}
+.calc-box{min-width:0;color:var(--ink)}
+:is(.calc-box,.calc-hint)[hidden]{display:none}
 .calc-box b{color:var(--calc);font-weight:600;white-space:nowrap}
-.calc-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media print{.calc-box{display:none}}
+.calc-name{font-weight:400}
+.ledger-head,.trip-head-scroll{top:calc(var(--banner) + var(--head) + var(--chips) + var(--fx))}
+/* Máy tính bảng: đầu sổ và thanh tháng không dính (so-khach-v7-priority.css), nên hai hàng này dính sát mép trên. */
+@media (max-width:1100px){.calc-bar{top:var(--banner)}.trip-head-scroll,.ledger-book.is-recon .ledger-head{position:sticky;top:calc(var(--banner) + var(--fx))}}
+@media (max-width:760px){:root{--fx:0px}.calc-bar{display:none}}
+@media print{.calc-bar{display:none}}
 /* Bảng chuyến Sổ khách trên điện thoại (DIEN-THOAI-CHUYEN-01, specs/v7-so-khach-dien-thoai.md). Lớp ph-* do
    so-khach-v7-phone-ui.js gắn sau mỗi lần vẽ; ngoài @media chúng không đổi gì, trừ nhãn phụ ẩn sẵn. */
 .ph-tag,.ph-only{display:none}
@@ -1589,7 +1642,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .book-head .page-who{max-width:none;padding-left:36px}
   .book-head .page-more{margin-right:-11px}
   .book-head .head-item.total{grid-column:1/-1;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
-  .book-head .head-item.total span{font-size:14px}
+  .book-head .head-item.total>span{font-size:14px}
   .book-head .head-item.total strong{font-size:22px;line-height:1.2}
   #the-so .month-chips{height:45px;margin-bottom:-1px;padding-left:0}
   #the-so .month-group{align-items:flex-start}

@@ -51,7 +51,7 @@
   const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false), consignee = false, priceTable = false) {
+    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false) {
     showShipper = shipper;
     showConsignee = consignee;
     showVat = vat;
@@ -69,7 +69,8 @@
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
-    wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 30 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
+    const fit = fitWidth ? Math.floor(fitWidth) - 30 : 0, route = labels.indexOf('Tuyến');
+    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
@@ -99,7 +100,7 @@
   // Ba cột của bảng phiếu thu đầu tháng (SO-GON-06): ngày trả, hình thức, số tiền kèm tham chiếu và tháng trừ nợ.
   const payTags = () => [190, 150, 300].map((width, index) => `<col style="width:${width}px" class="pay-col-${index}">`).join('');
   const columns = { count: () => labels.length, trip: tripCols, feeStart, unitPrice: () => feeStart() - 1, tags: colTags,
-    all: () => widths, shipper: () => showShipper, consignee: () => showConsignee, vat: () => live && showVat, shipperCell, consigneeCell, payTags };
+    all: () => widths, hidden: () => wide.flatMap((width, index) => width ? [] : [index]), shipper: () => showShipper, consignee: () => showConsignee, vat: () => live && showVat, shipperCell, consigneeCell, payTags };
   const cell = (value, classes = '') => `<td class="${classes}">${escape(value)}</td>`;
   const num = (value, classes = '') => cell(value, `num ${classes}`);
   const empty = (classes = '') => `<td class="${classes}"></td>`;
@@ -467,8 +468,7 @@
     // PHU-PHI-01: cột phụ phí riêng (fee_columns, đọc lại mỗi lần vẽ) và danh mục loại phụ phí (so-khach-v7-fee-ui.js nạp).
     // COT-PHU-PHI-02 (4/12/2026): fee_columns là bộ cột dùng chung mọi sổ, đổi ở tiêu đề cột (so-khach-v7-cot-phi-ui.js).
     // COT-PHU-PHI-03: sau bộ chung là cột riêng của sổ ("book": true), bookFeeIds theo thứ tự.
-    let feeColumnIds = [];
-    let bookFeeIds = [];
+    let feeColumnIds = [], bookFeeIds = [];
     // SO-GON-07 (sửa đổi 25/11/2026, người dùng chọn A; SK-G7): tháng đang mở hiện đủ cột phụ phí riêng để gõ thẳng vào lưới như
     // Sheet; tháng khóa ẩn cột riêng không có khoản nào trong tháng. Cấu hình cột của sổ (feeColumnIds) giữ nguyên. Nút ở thanh
     // bảng chuyến đổi cho mọi tháng của lần mở sổ này (feeOverride; trước 17/12/2026 đổi tháng là mất, so hai tháng phải bấm lại),
@@ -476,8 +476,7 @@
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
     const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
-    let feeEmpty = 0, feeShowAll = false;
-    let feeOverride = null;   // true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
+    let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
     let feeTypes = [];
     const feeTypeName = id => feeTypes.find(type => Number(type.id) === Number(id))?.name ?? `Loại #${id}`;
@@ -585,7 +584,7 @@
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
-        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true];
+        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn()];
       useLiveColumns(...columnArgs);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
@@ -610,6 +609,7 @@
       ctx.rowActAfterRender?.();
       ctx.feeAfterRender?.();
       ctx.colsAfterRender?.();
+      ctx.viewAfterRender();
       ctx.formulaAfterRender?.();
       ctx.phoneAfterRender?.();
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì tính lại cột.

@@ -38,7 +38,7 @@
 
 /* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
 .ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
-.ps-pop{width:364px}
+.ps-pop{width:364px}.ps-pop:focus{outline:0}
 .ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
 .ps-pop[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
 .ps-pop[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}

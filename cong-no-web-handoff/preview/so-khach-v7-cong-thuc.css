@@ -1,16 +1,26 @@
 /* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
  * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
-:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
+:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00;--fx:32px}
 .calc-1{--calc:var(--calc-1)}.calc-2{--calc:var(--calc-2)}.calc-3{--calc:var(--calc-3)}
 .calc-4{--calc:var(--calc-4)}.calc-5{--calc:var(--calc-5)}.calc-6{--calc:var(--calc-6)}
 .trip-list td.calc{cursor:pointer}
 .trip-list td.calc:hover:not(.calc-on){outline:1px solid var(--accent);outline-offset:-1px}
 .trip-list td.calc:is(.calc-on,:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-2px}
 .trip-list td.calc-src{outline:2px solid var(--calc);outline-offset:-2px}
-/* Khung không bắt chuột: kéo chọn vùng hay bấm hàng dưới vẫn như không có nó. */
-.calc-box{position:fixed;z-index:29;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border:1px solid var(--control-line);border-radius:var(--radius-sm);
-  background:var(--surface);color:var(--ink);font-size:15px;line-height:22px;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
-.calc-box[hidden]{display:none}
+/* Thanh công thức ngay trên tiêu đề cột, dính cùng tiêu đề (SO-DOI-SOAT-01): chỗ dành sẵn nên bấm ô không làm bảng nhảy, không che dòng
+   nào. Công thức dài hơn một dòng thì phần dư đè lên tiêu đề cột, không đẩy bảng xuống. */
+.calc-bar{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:31;height:var(--fx);border-top:1px solid var(--line);background:var(--surface)}
+.calc-line{display:flex;box-sizing:border-box;min-height:calc(var(--fx) - 1px);padding:4px 14px;background:var(--surface);font-size:14px;line-height:22px;font-variant-numeric:tabular-nums}
+.calc-bar.is-on .calc-line{border-bottom:1px solid var(--line)}
+.calc-fx{flex:none;width:26px;color:var(--ink-3);font-style:italic}
+.calc-cell{flex:none;margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}
+.calc-hint{color:var(--ink-3)}
+.calc-box{min-width:0;color:var(--ink)}
+:is(.calc-box,.calc-hint)[hidden]{display:none}
 .calc-box b{color:var(--calc);font-weight:600;white-space:nowrap}
-.calc-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media print{.calc-box{display:none}}
+.calc-name{font-weight:400}
+.ledger-head,.trip-head-scroll{top:calc(var(--banner) + var(--head) + var(--chips) + var(--fx))}
+/* Máy tính bảng: đầu sổ và thanh tháng không dính (so-khach-v7-priority.css), nên hai hàng này dính sát mép trên. */
+@media (max-width:1100px){.calc-bar{top:var(--banner)}.trip-head-scroll,.ledger-book.is-recon .ledger-head{position:sticky;top:calc(var(--banner) + var(--fx))}}
+@media (max-width:760px){:root{--fx:0px}.calc-bar{display:none}}
+@media print{.calc-bar{display:none}}

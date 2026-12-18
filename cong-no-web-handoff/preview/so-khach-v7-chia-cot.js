@@ -14,6 +14,8 @@ const SoKhachV7ChiaCot = (() => {
   const ROUTE_MAX = 300;
   const SHIPPER_MAX = 240;
   const SHIPPER_MIN = 90;
+  const RECON_ROUTE_MIN = 100;
+  const RECON_AMOUNT = 200;
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -70,6 +72,31 @@ const SoKhachV7ChiaCot = (() => {
     return wide;
   }
 
+  /**
+   * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền; Shipper, Consignee (giữa Hãng tàu
+   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Thành tiền rộng thêm cho nhãn việc còn thiếu đứng cạnh số. Chỗ dư: Tuyến tới trần, rồi chia đều.
+   * @param {number[]} base bề ngang tối thiểu của từng cột (baseWidths)
+   * @param {{ fit: number, route: number }} opts
+   * @returns {number[]}
+   */
+  function reconWidths(base, { fit, route }) {
+    const last = base.length - 1;
+    const wide = base.map((value, index) => index > route && index < last ? 0 : value);
+    wide[route] = RECON_ROUTE_MIN;
+    wide[last] = RECON_AMOUNT;
+    const total = () => wide.reduce((sum, value) => sum + value, 0);
+    if (Math.floor(fit) < total()) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
+    // Khung 768px: STT, Hãng tàu về mức của sổ có cột Cước tàu để bảng không phải cuộn ngang.
+    if (fit && Math.floor(fit) < total()) { wide[0] = Math.min(wide[0], 48); wide[2] = Math.min(wide[2], 72); }
+    const spare = Math.max(0, Math.floor(fit) - total());
+    const toRoute = Math.min(spare, ROUTE_MAX - wide[route]);
+    const grow = wide.flatMap((value, index) => value && index ? [index] : []);
+    const each = Math.floor((spare - toRoute) / grow.length);
+    for (const index of grow) wide[index] += each;
+    wide[route] += spare - each * grow.length;
+    return wide;
+  }
+
   // Tên cột phí riêng là nút mở menu: chữ đậm 14px, đệm ô 5px mỗi bên, đệm nút 6px mỗi bên và viền, dấu ▾ cùng khoảng cách.
   const FEE_HEAD_PAD = 40;
   /** @type {CanvasRenderingContext2D | null | undefined} */
@@ -116,6 +143,6 @@ const SoKhachV7ChiaCot = (() => {
       ...empty.map((none, index) => !none ? 100 : ocean && book[index] ? 78 : 60), 100, ...(vat ? [104] : []), 160];
   }
 
-  return { spread, baseWidths, feeHeadWidth, priceTableWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
+  return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

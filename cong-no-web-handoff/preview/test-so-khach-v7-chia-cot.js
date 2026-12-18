@@ -59,3 +59,17 @@ test('Đơn giá sổ có bảng giá: không đo được chữ (ngoài trình 
   assert.equal(C.priceTableWidth(''), C.PRICE_TABLE_MIN);
   assert.equal(C.priceTableWidth('Segoe UI'), C.PRICE_TABLE_MIN);
 });
+
+test('Đối soát (SO-DOI-SOAT-01): cột giá và phí bề ngang 0, tổng đúng bằng khung; hẹp thì Shipper nhường, 768px vẫn vừa', () => {
+  // base: STT, cont, hãng, Shipper, ngày, Tuyến, Đơn giá, các cột phí, Khác, Thành tiền.
+  const last = base.length - 1;
+  for (const fit of [1125, 1780]) {
+    const wide = C.reconWidths(base, { fit, route: 5 });
+    assert.equal(sum(wide), fit);
+    assert.ok(wide.every((width, index) => index > 5 && index < last ? width === 0 : width >= base[index] || index === 5), wide.join());
+  }
+  const narrow = C.reconWidths(base, { fit: 630, route: 5 });
+  assert.equal(narrow[3], 0);
+  assert.equal(sum(narrow), 630);
+  assert.deepEqual([narrow[0], narrow[2]], [48, 72]);
+});

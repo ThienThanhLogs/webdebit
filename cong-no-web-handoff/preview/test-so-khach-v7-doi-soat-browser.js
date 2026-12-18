@@ -85,9 +85,10 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   await page.keyboard.press('Escape');
   // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
   await page.setViewportSize({ width: 1000, height: 560 });
-  await page.locator('.ledger-book.fee-over').waitFor();   // sổ xếp lại theo khung mới rồi mới ghim cột Thành tiền
+  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();   // máy tính bảng xem Đối soát: cột Khác ẩn, Đến cont tự về Đủ cột
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
+  assert.equal(await page.locator('.ledger-book.fee-over').count(), 1);
   assert.equal(await page.evaluate(() => {
     const mark = document.querySelector('.ps-mark[aria-expanded="true"]'), box = mark.getBoundingClientRect();
     return box.right <= mark.closest('tr').lastElementChild.getBoundingClientRect().left + 1;

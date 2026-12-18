@@ -101,8 +101,9 @@ class ReleasePathsTests(unittest.TestCase):
         self.assertEqual(bad, [])
         # Chặn lỡ đóng cả repo (khoảng 1.300 file); 700 → 800 khi tab Hôm nay (THEO-DOI-02) thêm script và CSS theo khối;
         # 800 → 850 ngày 9/12/2026: gói chạm 800 vì specs/*.md cũng vào gói (spec quản lý job);
-        # 850 → 900 ngày 16/12/2026: gói chạm 850 cũng vì quyết định và spec thêm dần
-        self.assertLess(len(self.files), 900)
+        # 850 → 900 ngày 16/12/2026: gói chạm 850 cũng vì quyết định và spec thêm dần;
+        # 900 → 950 ngày 19/12/2026: gói ở 899, SO-DOI-SOAT-01 thêm hai file giao diện, một quyết định, một spec
+        self.assertLess(len(self.files), 950)
 
     def test_deploy_job_archives_exactly_this_list(self):
         text = DEPLOY.read_text(encoding="utf-8")
