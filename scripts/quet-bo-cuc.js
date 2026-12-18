@@ -70,7 +70,9 @@ const KICH_BAN_RIENG = {
 // Bước khác cho cửa sổ hẹp (dưới 761px) ở những trạng thái mà bản đồ màn viết cho cửa sổ rộng: màn hẹp bố trí khác (gập nhóm,
 // đưa bảng vào thẻ phải bấm mở) nên cần thêm một cú bấm. Mỗi mục nhận bước gốc, trả bước cho màn hẹp.
 const THE_MAN = { click: '.hdt-the-man >> nth=0' };   // Hỏi đáp: ở màn hẹp, màn bảng/tổng hợp/so sánh chỉ hiện thẻ, bấm thẻ mới mở
-const hoiDapHep = steps => steps.flatMap(step => (step.waitFor && !/hdt-goi-y|hien/.test(step.waitFor) ? [{ waitFor: '.hdt-the-man >> nth=0' }, THE_MAN, step] : [step]));
+// Chờ câu trả lời hiện xong trước khi bấm thẻ: ngăn mở thì cột chat bên dưới ẩn.
+const hoiDapHep = steps => steps.flatMap(step => (!step.waitFor || /hdt-goi-y/.test(step.waitFor) ? [step]
+  : /hien/.test(step.waitFor) ? [] : [{ waitFor: '.hdt-the-man >> nth=0' }, { waitFor: '.hdt-dap:not(.hien)' }, THE_MAN, step]));
 const BUOC_HEP = {
   // Tổng quan ở màn hẹp: nhóm Quá hạn gập (bấm mới thấy ô 4), viên "bỏ lọc" nằm ở dải lọc ghim trên đầu (data-drop), không ở #chips.
   'dashboard-v7#3-loc-chong': steps => steps.flatMap(step => (step.click === '.tile[data-tier="4"]' ? [{ click: '.brk .late' }, step]
@@ -80,6 +82,7 @@ const BUOC_HEP = {
   'hoi-dap#4-man-so-sanh': hoiDapHep,
 };
 const NHO_HEP = 761;
+const HEP_DUOI = { 'hoi-dap': 1101 };   // Hỏi đáp: tới 1100px ngăn màn phủ cột chat và không tự mở (hoi-dap-man.css)
 
 // Trang .html trong preview/ không quét, kèm lý do. Trang mới không có dữ liệu giả (ban-thu-du-lieu/<tên>.js) mà không nằm ở đây
 // thì test đỏ (scripts/test-quet-bo-cuc.js): hoặc viết dữ liệu giả, hoặc ghi vào đây với lý do thật.
@@ -115,7 +118,7 @@ function plan() {
       states.push(found);
     }
     states.push(...(KICH_BAN_RIENG[name] || []));
-    for (const state of states) if (BUOC_HEP[`${name}#${state.name}`]) state.hep = BUOC_HEP[`${name}#${state.name}`](state.steps);
+    for (const state of states) if (BUOC_HEP[`${name}#${state.name}`]) { state.hep = BUOC_HEP[`${name}#${state.name}`](state.steps); state.hepDuoi = HEP_DUOI[name] ?? NHO_HEP; }
     quet.push({ file, name, states });
   }
   return { quet, chuaQuet, loaiTru };
@@ -168,7 +171,7 @@ async function scanOne(browser, html, state, [w, h]) {
     await page.goto(`${ORIGIN}/`);
     await settle(page);
     let loiBuoc = null;
-    for (const [i, step] of (state.hep && w < NHO_HEP ? state.hep : state.steps).entries()) {
+    for (const [i, step] of (state.hep && w < state.hepDuoi ? state.hep : state.steps).entries()) {
       try { await withTicker(page, () => runStep(page, step)); } catch (e) {
         // Trạng thái mặc định: `waitFor` chỉ chờ nội dung hiện ra. Ở cỡ hẹp trang bố trí khác (ẩn khối, đổi nút) nên có thể
         // không chờ được: vẫn đo trang như đã nạp. Trạng thái khác, hay cỡ rộng nhất, mà bước hỏng thì chưa tới được trạng thái đó.

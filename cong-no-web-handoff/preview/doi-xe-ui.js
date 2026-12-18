@@ -427,7 +427,7 @@
       html += `<div class="dx-khoa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>Tháng ${Number(d.thang.slice(5, 7))} đã khóa. Sửa số tiền sẽ thêm dòng điều chỉnh, số cũ giữ nguyên.</span><button type="button" class="dx-btn" data-act="doi-khoa">Mở khóa</button></div>`;
     }
     // Tiêu đề cột nằm ngoài khung cuộn ngang thì mới dính được đầu màn khi lăn trang xuống (sticky không thoát khỏi overflow).
-    html += `<div class="dx-hdw"><div class="dx-hd" style="min-width:${minW}px;grid-template-columns:${g}">${heads}</div></div>`
+    html += `<div class="dx-hdw" tabindex="-1"><div class="dx-hd" style="min-width:${minW}px;grid-template-columns:${g}">${heads}</div></div>`
       + `<div class="dx-scroll"><div class="dx-inner" style="min-width:${minW}px">${rows.join('')}`;
     if (!hoanMo) html += nhapBarHtml(ctx);
     if (!hoanMo && changs.length) html += tongHtmlRow(changs, cols, ctx, g, st, khac);

@@ -1445,15 +1445,17 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .trip-list tr[data-row]>td.amount-over{color:var(--warning)}
 .ledger td.price-part.part-bad{color:var(--critical);font-weight:600}
 .ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}
-/* Bảng này thường rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. */
-.ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(2),
-.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
-.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){background:var(--surface)}
+/* Bảng chuyến rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. Đầu tiên chỉ
+   cho sổ có cột Cước tàu (COT-CUOC-TAU-01), nay mọi sổ (CHUAN-GIAO-DIEN-01). */
+.ledger-book.fee-over .trip-card .ledger-head th:nth-child(2),
+.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
+/* :where(): nền đặc của ô ghim nhường màu trạng thái của dòng (đang tích chọn, phí vừa ghi, từ Sheet). */
+:where(.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan])){background:var(--surface)}
 /* Chữ cột Hãng tàu cách vạch ghim, không dính vào nó. */
-.ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(3),
-.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
+.ledger-book.fee-over .trip-card .ledger-head th:nth-child(3),
+.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
 /* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 174px Thành tiền kèm phần che 14px. */
-.ledger-book.fee-over.has-ocean .trip-body-scroll{scroll-padding-inline:118px 174px}
+.ledger-book.fee-over .trip-body-scroll{scroll-padding-inline:118px 174px}
 /* Sổ khách V7 — hai kiểu xem bảng chuyến, nút về tháng này và khối phiếu thu thu gọn (SO-DOI-SOAT-01, so-khach-v7-kieu-bang-ui.js,
  * so-khach-v7-month-ui.js). Nạp sau so-khach-v7-priority.css. */
 .view-switch{display:inline-flex;flex:none}

@@ -66,7 +66,7 @@
   const FLAG_MS = 86_400_000;       // máy chủ chỉ nhận Báo sai trong một ngày sau khi trả lời (v7_hoi.FLAG_KEEP_SECONDS)
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const narrow = () => matchMedia('(max-width: 760px)').matches;
+  const narrow = () => matchMedia('(max-width: 1100px)').matches;   // ngăn màn phủ cột chat (hoi-dap-man.css): không tự mở, bấm thẻ mới mở
 
   function grow() {
     els.input.style.height = 'auto';

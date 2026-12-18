@@ -130,6 +130,19 @@ test('SK-N1: bảng rộng ở 1280×560, cuộn tới chuyến cuối vẫn th�
     const ths = [...document.querySelectorAll('.ledger-head th')], tds = [...document.querySelector('.trip-list tr[data-row]').cells];
     return ths.slice(0, -1).every((th, index) => Math.abs(th.getBoundingClientRect().left - tds[index].getBoundingClientRect().left) < 1);
   });
+  // Số container đứng yên ở mép trái khi cuộn ngang, cả tiêu đề lẫn ô (CHUAN-GIAO-DIEN-01 mục 2).
+  const pinned = await page.evaluate(() => {
+    const left = document.querySelector('.trip-body-scroll').getBoundingClientRect().left;
+    return [document.querySelector('.ledger-head th:nth-child(2)'), document.querySelector('.trip-list tr[data-row]').cells[1]].map(cell => Math.round(cell.getBoundingClientRect().left - left));
+  });
+  assert.deepEqual(pinned, [0, 0]);
+  // Nền đặc che cột trôi bên dưới, nhưng dòng đang tích chọn thì ô ghim cùng màu với cả dòng.
+  const tones = () => page.evaluate(() => { const row = document.querySelector('.trip-list tr[data-row]'); return [1, 2].map(i => getComputedStyle(row.cells[i]).backgroundColor); });
+  assert.equal((await tones())[0], 'rgb(255, 255, 255)');
+  await page.locator('.trip-list tr[data-row] .row-pick').first().evaluate(box => box.click());
+  const picked = await tones();
+  assert.ok(picked[0] === picked[1] && picked[0] !== 'rgb(255, 255, 255)', picked.join(' '));
+  await page.locator('.trip-list tr[data-row] .row-pick').first().evaluate(box => box.click());
   assert.equal(aligned, true);
   // Cuộn trên hàng tiêu đề (Shift + lăn chuột) cũng cuộn thân bảng.
   await page.evaluate(() => { document.querySelector('.trip-head-scroll').scrollLeft = 60; });

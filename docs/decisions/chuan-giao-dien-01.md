@@ -34,6 +34,8 @@ Vì không còn màn nào giữ kiểu cũ, `CongNoFormat.money` và `moneyHtml`
 
 Cùng ngày, trong chat với phiên điều phối, người dùng chốt hai mục (a) và (b), nguyên văn: "Đổi sang dấu trừ và 0".
 
+19/12/2026, chat. Người ngoài nghiệm thu thấy bảng khách Tổng quan khi lọc tháng còn ghi "dư 15 triệu" trong ô Nợ đầu tháng và Còn nợ cuối tháng. Claude đề xuất đổi sang dấu trừ theo quy ước 1, không thêm ngoại lệ, kèm sửa các lỗi màn hẹp còn lại; người dùng giao: "Làm PR đó". Chữ "dư" chỉ còn trong câu tổng và chú thích. Cùng PR: cột Số container ghim trái ở mọi sổ có bảng chuyến rộng hơn khung (quy ước 2), trước chỉ ở sổ có cột Cước tàu; ngăn màn của Hỏi đáp phủ cột chat tới 1100px và không tự mở ở cỡ đó.
+
 ## Hiệu lực và giới hạn
 
 Phạm vi ĐÃ CHỐT (người dùng, 18/12/2026). Hai mục (a), (b) ĐÃ CHỐT (người dùng, 18/12/2026). Quy ước 1–6 cùng hai mục (c), (d) là cách làm của Claude.

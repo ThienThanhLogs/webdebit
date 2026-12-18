@@ -59,16 +59,17 @@
 /* Màn máy tính: không có nút ☰ (đầu file). Kiểu menu bung (.menu-open) nằm trong khối điện thoại bên dưới, nên mở ☰ trên điện
    thoại rồi xoay ngang/kéo rộng quá 760px thì về dải 76px, không kẹt menu rộng mà không còn nút thu. */
 @media (min-width:761px){.app-nav>#nav-toggle{display:none}}
-/* QUYEN-02: dải thẻ Quản trị nằm ngay trước <main> của màn quản lý, cao 40px, lùi khỏi dải menu như .app-page.
+/* QUYEN-02: dải thẻ Quản trị nằm ngay trước <main> của màn quản lý, mỗi hàng cao 40px, lùi khỏi dải menu như .app-page. Cửa sổ không đủ
+   một hàng thì thẻ xuống hàng thứ hai, không cuộn ngang (không có thanh cuộn thì không ai biết còn thẻ); điện thoại thu thành một nút.
    Thẻ đang mở tô nền nhạt và gạch dưới màu nhấn; số "sổ còn việc" cùng kiểu với số trên menu. */
-.admin-tabs{display:flex;align-items:stretch;gap:2px;height:40px;margin-left:76px;padding:0 20px;overflow-x:auto;background:#fff;border-bottom:1px solid #e3e7ec;
-  font:14px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;scrollbar-width:none}
-.admin-tabs a{display:flex;align-items:center;gap:6px;flex:none;padding:0 14px;border-bottom:3px solid transparent;color:#52514e;font-weight:600;text-decoration:none;white-space:nowrap}
+.admin-tabs{display:flex;align-items:stretch;flex-wrap:wrap;gap:0 2px;min-height:40px;margin-left:76px;padding:0 20px;background:#fff;border-bottom:1px solid #e3e7ec;
+  font:14px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif}
+.admin-tabs a{box-sizing:border-box;display:flex;align-items:center;gap:6px;flex:none;min-height:39px;padding:0 14px;border-bottom:3px solid transparent;color:#52514e;font-weight:600;text-decoration:none;white-space:nowrap}
 .admin-tabs a:hover{background:#f3f5f8;color:#1a1a19}
 .admin-tabs a.active{border-bottom-color:#2a78d6;background:#eaf2fc;color:#1c5cab}
 .admin-tabs a:focus-visible{outline:2px solid #6da7ec;outline-offset:-2px}
 .admin-tabs .tab-badge{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e8a33d;color:#1a1a19;font-size:13px;font-weight:700;line-height:20px;text-align:center}
-.admin-tabs .tab-badge[hidden]{display:none}
+.admin-tabs .tab-badge[hidden],.admin-tabs-mo{display:none}
 
 /* Trang dùng .page của cong-no-theme.css: thêm .app-page để lùi khỏi dải menu; dải dữ liệu thử cũng lùi theo.
    Thanh đầu trang là .page-head.topbar (presence.js gắn người đang xem vào .topbar) kéo tràn hết bề ngang, nền trắng 52px. */
@@ -105,7 +106,14 @@ body:has(> .app-nav) > #demo-banner{margin-left:76px}
   .app-nav.menu-open .search:not(:focus-within) .search-label{font-size:15px}
   .app-nav:not(.menu-open){position:absolute;bottom:auto;width:60px;padding:6px 0;background:transparent}
   .app-nav:not(.menu-open) nav,.app-nav:not(.menu-open) .search{display:none}
-  .admin-tabs{margin-left:0;padding-left:64px}
+  /* Nút mang tên màn đang mở; bấm thì các thẻ hiện dưới nút, hai cột. */
+  .admin-tabs{margin-left:0;padding:0}
+  .admin-tabs-mo{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 14px 0 64px;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+  .admin-tabs-mo::after{content:"";width:7px;height:7px;margin:-4px 0 0 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .admin-tabs.mo .admin-tabs-mo::after{margin-top:4px;transform:rotate(225deg)}
+  .admin-tabs-mo:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+  .admin-tabs:not(.mo) a{display:none}
+  .admin-tabs a{flex:0 0 calc(50% - 1px);min-height:44px}
   .app-nav:not(.menu-open)>button{width:48px;margin:0;color:var(--ink)}
   .app-nav ~ .page{margin-left:0}
   body:has(> .app-nav) > #demo-banner{margin-left:0}
