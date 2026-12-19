@@ -33,3 +33,6 @@ credentials*.json
 # Kế hoạch, báo cáo và file xem thử của công cụ AI trên máy dev: không thuộc repo. Thiếu dòng này thì bước lint:git của
 # `npm run check` (file mới chưa git add) đỏ ở checkout chính.
 /plans/
+# Bản build của Storybook (npm run build-storybook) và ảnh so lệch của scripts/test-storybook.js
+storybook-static/
+.storybook-anh/
