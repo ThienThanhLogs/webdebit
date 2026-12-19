@@ -54,7 +54,7 @@
 /* Bảng chuyến rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. Đầu tiên chỉ
    cho sổ có cột Cước tàu (COT-CUOC-TAU-01), nay mọi sổ (CHUAN-GIAO-DIEN-01). */
 .ledger-book.fee-over .trip-card .ledger-head th:nth-child(2),
-.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
+.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:var(--cell-line,0 0 transparent),2px 0 0 var(--pin-line)}
 /* :where(): nền đặc của ô ghim nhường màu trạng thái của dòng (đang tích chọn, phí vừa ghi, từ Sheet). */
 :where(.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan])){background:var(--surface)}
 /* Chữ cột Hãng tàu cách vạch ghim, không dính vào nó. */

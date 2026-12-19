@@ -148,10 +148,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SO-GON-07 (23/11/2026, người dùng chọn A): bảng vẫn rộng hơn khung (nhiều cột phí có khoản trong tháng) thì chỉ phần giữa
    cuộn ngang; cột Thành tiền ghim phải, luôn thấy. */
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,
-.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
-  /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim */
-  box-shadow:-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
-.ledger-book.fee-over .trip-card .trip-list tr>td:last-child{--pin-gap:var(--surface);background:#fff}
+.ledger-book.fee-over .trip-card tr.adjustment>td:last-child,.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
+  /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim. --cell-line là vạch của
+     dòng đang rê chuột hoặc viền vùng ô đang chọn (so-khach-v7.css). */
+  box-shadow:var(--cell-line,0 0 transparent),-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
+/* Ô ghim không tự đặt nền: giữ màu cột và màu trạng thái của dòng (đang tích, khác Sheet), đều là màu đặc nên che được cột cuộn bên dưới. */
+.ledger-book.fee-over .trip-card :is(.trip-list tr,tr.adjustment)>td:last-child{--pin-gap:var(--surface)}
 /* SO-GON-08 mục 31: số bị cột ghim che một phần thì hiện "…" ở phía còn thấy (so-khach-v7-kieu-bang-ui.js markCutNumbers), không hiện nửa con số. */
 .trip-body-scroll td[data-cut]:not(:has(input)){position:relative;color:transparent!important}
 .trip-body-scroll td[data-cut]:not(:has(input))>*{visibility:hidden}
@@ -160,7 +162,10 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* "+ Điều chỉnh cả tháng" cùng kiểu nút của thanh bảng chuyến (so-khach-v7-thanh-chuyen.css, SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
 .add-month-adjustment{min-height:36px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
 .add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
+.add-month-adjustment:disabled{opacity:.55;cursor:not-allowed}
 .page-more>summary:focus-visible,.customer-switch:focus-visible,.add-month-adjustment:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+:is(.month-missing,.review-open,.sheet-diff):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.pay-list :is(td[tabindex],.receipt-edit):focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger .columns th,.trip-list td{padding-left:0;padding-right:0}.trip-list td{height:35px}
 /* SO-GON-08 mục 20 (gói 8): cột chữ có lề phải 8px để chữ hai cột cạnh nhau không dính (cột số giữ đệm 10px). */
 .ledger .columns th:not(.num),.trip-list tr[data-row]>td:not(.num){padding-right:8px}
@@ -180,7 +185,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 
 /* Ba nhóm tiền: đơn giá xanh lam, phụ phí vàng, thành tiền xanh lá. */
 .ledger .columns th.unit-h,.ledger tr.subtotal td.unit-total{background:var(--col-price);color:var(--col-price-ink)}
-.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs){background:var(--col-price-body);color:var(--col-price-ink)}
+/* :where(): màu thân cột nhường nền của dòng đang tích (so-khach-v7-row-act.css), như hai cột phí và Thành tiền. */
+.trip-list tr[data-row]>td.unit-price:where(:not(.missing):not(.price-differs)){background:var(--col-price-body);color:var(--col-price-ink)}
 .ledger .columns th.fee-h,.ledger tr.subtotal td.fee{background:var(--col-fee);color:var(--col-fee-ink)}
 .trip-list tr[data-row]>td.fee{background:var(--col-fee-body);color:var(--col-fee-ink)}
 .ledger .columns th:is(.vat-h,.amount-h),.ledger tr.subtotal td.amount-total{background:var(--col-total);color:var(--col-total-ink)}

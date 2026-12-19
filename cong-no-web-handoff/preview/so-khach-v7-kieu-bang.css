@@ -7,7 +7,8 @@
    rộng hơn nữa thì chữ trong nhãn xuống dòng, không cắt: "chưa giá Health" mà cắt còn "chưa giá…" là đọc thành việc khác. */
 .trip-due{display:flex;flex-wrap:wrap-reverse;align-items:center;justify-content:flex-end;gap:2px 6px}
 .trip-todos{display:flex;flex:1 1 auto;flex-wrap:wrap;gap:2px 4px;max-width:100%}
-.trip-todo{display:block;max-width:100%;margin:0;padding:1px 6px;border:0;font-family:inherit;text-align:start;white-space:normal;cursor:pointer}
+/* Nhãn này bấm được nên có viền như "chờ kiểm"; .cn-tag không viền là nhãn chỉ để đọc. */
+.trip-todo{display:block;max-width:100%;margin:0;padding:0 5px;border:1px solid var(--warning);font-family:inherit;text-align:start;white-space:normal;cursor:pointer}
 .trip-todo:hover{text-decoration:underline}
 .trip-todo[aria-expanded="true"]{outline:1px solid var(--warning)}
 .trip-todo:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}

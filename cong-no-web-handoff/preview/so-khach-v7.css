@@ -268,7 +268,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 /* Nút xóa/hủy của dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng; ô STT đổi số thành thùng rác.
    Chọn con trực tiếp (tr>td>) vì danh sách phiếu thu nằm trong một hàng của sổ: rê vào khối phiếu không bật nút mọi dòng.
    Màn không rê chuột được (cảm ứng) thì luôn hiện. Dòng đang rê có vạch trên dưới để biết nút thuộc dòng nào. */
-:is(.trip-list,.pay-list)>tbody>tr:is([data-row],.adjustment,.pay-row):hover>td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
+:is(.trip-list,.pay-list,.ledger)>tbody>tr:is([data-row],.adjustment,.pay-row):hover>td{--cell-line:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent);box-shadow:var(--cell-line)}
 .void-prompt button+button{margin-left:12px}
 .adjustment-note{min-width:250px;min-height:28px;font:inherit}
 .ledger .subtotal td{height:44px;background:var(--accent-soft);font-weight:700}
@@ -677,7 +677,9 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .paste-review .paste-flags{margin:-4px 0 10px;color:var(--warning);font-weight:600}
 /* CHEP-O-01: vùng ô đang chọn để chép (kéo chuột, Shift+bấm, Shift+mũi tên) — nền xanh nhạt, viền xanh quanh vùng như Sheet. */
 .trip-list.range-dragging{user-select:none}
-.trip-list td.cell-range{background-color:var(--accent-soft) !important;box-shadow:var(--rt,0 0 transparent),var(--rb,0 0 transparent),var(--rl,0 0 transparent),var(--rr,0 0 transparent)}
+.trip-list td.cell-range{background-color:var(--accent-soft) !important}
+/* Viền vùng thắng vạch của dòng đang rê chuột; --cell-line để ô ghim (so-khach-v7-priority.css) vẽ chung với vạch ghim. */
+.trip-list>tbody>tr[data-row]>td:is(.range-top,.range-bottom,.range-left,.range-right){--cell-line:var(--rt,0 0 transparent),var(--rb,0 0 transparent),var(--rl,0 0 transparent),var(--rr,0 0 transparent);box-shadow:var(--cell-line)}
 .trip-list td.range-top{--rt:inset 0 2px 0 #1a73e8}.trip-list td.range-bottom{--rb:inset 0 -2px 0 #1a73e8}
 .trip-list td.range-left{--rl:inset 2px 0 0 #1a73e8}.trip-list td.range-right{--rr:inset -2px 0 0 #1a73e8}
 .cell-unit{display:block;margin-top:2px;color:var(--ink-2);font-size:13px;font-weight:400;text-align:right;white-space:normal}
