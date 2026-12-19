@@ -12,7 +12,7 @@
 
   // Nhãn trên Sheet song ngữ ("公司全称\nACC NAME"): trang hiện phần chữ Latin, đủ thì hiện nguyên.
   const latinLabel = label => String(label).split('\n').filter(line => line.trim() && !CJK.test(line)).join(' ') || label;
-  const copyButton = (text, what) => `<button type="button" class="ttc-copy" data-copy="${esc(text)}" aria-label="Chép ${esc(what)}">Chép</button>`;
+  const copyButton = (text, what, label = 'Chép') => `<button type="button" class="ttc-copy" data-copy="${esc(text)}" aria-label="Chép ${esc(what)}">${label}</button>`;
   const readAt = iso => {
     const at = new Date(iso);
     if (!iso || Number.isNaN(at.getTime())) return '—';
@@ -39,15 +39,21 @@
     const shown = found.slice(0, LIMIT);
     const total = data.customers.length.toLocaleString('vi-VN');
     $('customer-count').textContent = raw ? `${found.length.toLocaleString('vi-VN')} / ${total} khách` : found.length > LIMIT ? `${LIMIT} / ${total} khách, gõ để tìm` : `${total} khách`;
-    const block = (title, text, copyWhat = '') => `<div class="ttc-block"><span class="ttc-k">${title}</span>${text
-      ? `<p>${esc(text)}</p>${copyWhat ? copyButton(text, copyWhat) : ''}` : '<p class="muted">—</p>'}</div>`;
+    const block = (title, text) => `<div class="ttc-block"><span class="ttc-k">${title}</span>${text ? `<p>${esc(text)}</p>` : '<p class="muted">—</p>'}</div>`;
     const rowsText = ([from, to]) => (from === to ? `Dòng ${from} trên Sheet` : `Dòng ${from}–${to} trên Sheet`);
-    // Mỗi khách là một khối nhiều dòng trên Sheet: bản xuất hóa đơn là bản dùng cho chứng từ; bản shipper và ngân hàng để tra.
-    $('customers').innerHTML = shown.length ? `<ul class="ttc-list">${shown.map(item => `<li class="ttc-customer">
-      <div class="ttc-who"><h3>${esc(item.name)}</h3>${item.company && item.company !== item.name ? `<p>${esc(item.company)}</p>` : ''}<small>${rowsText(item.rows)}</small></div>
-      ${block('Thông tin xuất hóa đơn', item.invoice, `thông tin xuất hóa đơn ${item.name}`)}
-      ${block('Bản shipper', item.shipper)}
-      ${block('Ngân hàng của khách', item.bank)}</li>`).join('')}</ul>`
+    // Mỗi khách là một khối nhiều dòng trên Sheet (có khách tới 20 dòng ngân hàng): thu gọn còn tên, tên trên hóa đơn, MST và nút chép khối
+    // hóa đơn (việc hay làm nhất); bấm thì bung đủ. Tìm còn một khách thì bung sẵn. MST là số máy chủ tách cho đầu trang debit note; không tự
+    // dò dãy 10 số ở đây vì số điện thoại cũng 10 số.
+    const sub = item => [item.invoice.split('\n')[0].trim(), item.company].find(line => line && line !== item.name) ?? '';
+    $('customers').innerHTML = shown.length ? `<ul class="ttc-list">${shown.map(item => {
+      const tax = item.header?.tax_id, second = sub(item);
+      return `<li><details class="ttc-customer"${found.length === 1 ? ' open' : ''}>
+      <summary><span class="ttc-who"><h3 title="${esc(item.name)}">${esc(item.name)}</h3>${second ? `<span class="ttc-sub" title="${esc(second)}">${esc(second)}</span>` : ''}</span>
+        <span class="ttc-tax">${tax ? `<span class="ttc-k">MST</span> ${esc(tax)}` : ''}</span>
+        ${item.invoice ? copyButton(item.invoice, `thông tin xuất hóa đơn ${item.name}`, 'Chép hóa đơn') : ''}</summary>
+      <div class="ttc-full">${block('Thông tin xuất hóa đơn', item.invoice)}${block('Bản shipper', item.shipper)}${block('Ngân hàng của khách', item.bank)}
+        <small>${rowsText(item.rows)}</small></div></details></li>`;
+    }).join('')}</ul>`
       : `<p class="empty">${raw ? `Không có khách nào khớp "${esc(raw)}".` : 'Sheet chưa có khách nào.'}</p>`;
   }
 
@@ -92,10 +98,11 @@
   document.addEventListener('click', async event => {
     const button = event.target.closest('.ttc-copy');
     if (!button) return;
-    event.preventDefault();   // nút nằm trong <summary>: chép không bung/thu thẻ tài khoản
+    event.preventDefault();   // nút nằm trong <summary>: chép không bung/thu thẻ
+    button.dataset.label ??= button.textContent;
     try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = 'Đã chép'; }
     catch { button.textContent = 'Không chép được'; }
-    setTimeout(() => { button.textContent = 'Chép'; }, 1500);
+    setTimeout(() => { button.textContent = button.dataset.label; }, 1500);
   });
   $('refresh-data').addEventListener('click', load);
   load();

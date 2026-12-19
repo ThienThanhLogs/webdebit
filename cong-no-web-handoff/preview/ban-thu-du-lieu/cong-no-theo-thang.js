@@ -20,6 +20,8 @@ const BOOKS = [
   [12, 'Mẫu Thiên Phúc', 'Thanh long', 'CANG', { '2026-10': 152, '2026-11': 208, '2026-12': 176 }],
   [13, 'Mẫu Gia Hưng', 'Sầu riêng', 'CANG', { '2026-11': 98, '2026-12': 305 }],
   [14, 'Mẫu Minh Châu 明珠', 'Sầu riêng', 'BO', { '2026-7': 22, '2026-12': 84 }],
+  // Sổ lớn: đủ các bậc màu đậm (từ 1, 2 và 4 tỷ); thiếu sổ này thì chữ trắng trên ô đậm không ai đo.
+  [15, 'Mẫu Vạn Xuân', 'Sầu riêng', 'CANG', { '2026-9': 5200, '2026-10': 4100, '2026-11': 2900, '2026-12': 1400 }],
 ];
 const vnd = million => BigInt(Math.round(million * TR));
 const balance = (book, year, month) => vnd(book[4][`${year}-${month}`] ?? 0);

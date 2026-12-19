@@ -24,30 +24,41 @@ body.ttc{background:#f3f5f8;font-size:14px}
 .ttc .empty,.ttc .loading{margin:0;padding:16px;border:1px dashed var(--line);border-radius:var(--radius);background:#fff;color:var(--ink-2)}
 
 .ttc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-/* Ba cột: tên | bản xuất hóa đơn trên, bản shipper dưới | ngân hàng của khách. */
-.ttc-customer{display:grid;grid-template-columns:minmax(120px,.8fr) minmax(0,1.5fr) minmax(0,1.3fr);grid-template-areas:"who inv bank" "who ship bank";gap:6px 16px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
-.ttc-block{position:relative;min-width:0}
-.ttc-who{min-width:0;grid-area:who}
-.ttc-customer>.ttc-block:nth-child(2){grid-area:inv}
-.ttc-customer>.ttc-block:nth-child(3){grid-area:ship}
-.ttc-customer>.ttc-block:nth-child(4){grid-area:bank}
-.ttc-who p{margin:2px 0 0;color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}
-.ttc-who small{display:block;margin-top:4px;color:var(--ink-3);font-size:13px}
+/* Thu gọn: tên (tối đa hai dòng) và tên trên hóa đơn | MST | Chép hóa đơn. Bung: hóa đơn trên, shipper dưới | ngân hàng của khách. */
+.ttc-customer{border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.ttc-customer summary,.ttc-account summary{position:relative;cursor:pointer;list-style:none}
+.ttc-customer summary{display:grid;grid-template-columns:minmax(0,1fr) 138px 116px;align-items:center;gap:2px 12px;min-height:56px;padding:8px 36px 8px 12px}
+.ttc-customer[open] summary{border-bottom:1px solid var(--line-soft)}
+.ttc summary::-webkit-details-marker{display:none}
+/* Dấu mở ở góc phải, dùng chung cho khách và tài khoản. */
+.ttc summary::after{content:"";position:absolute;top:50%;right:16px;width:7px;height:7px;border:solid var(--ink-3);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
+.ttc details[open]>summary::after{transform:translateY(-30%) rotate(225deg)}
+.ttc-account summary::after{top:20px;right:14px}
+.ttc-who{min-width:0}
+.ttc-who h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3}
+.ttc-sub{display:block;overflow:hidden;color:var(--ink-2);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.ttc-tax{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ttc-tax .ttc-k{display:inline}
+.ttc-customer[open] h3{display:block}
+.ttc-full{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"inv bank" "ship bank" "rows rows";grid-template-rows:auto 1fr;gap:10px 20px;padding:10px 12px 12px}
+.ttc-block{min-width:0}
+.ttc-block:nth-child(1){grid-area:inv}
+.ttc-block:nth-child(2){grid-area:ship}
+.ttc-block:nth-child(3){grid-area:bank}
+.ttc-full small{grid-area:rows;color:var(--ink-3);font-size:13px}
 .ttc-block p{margin:2px 0 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.45}
 .ttc-k{display:block;color:var(--ink-3);font-size:13px;font-weight:600}
 .ttc-copy{margin-top:6px;height:32px;padding:0 12px;border:1px solid #c9d0d8;border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);font-size:13px;font-weight:600;cursor:pointer}
 .ttc-copy:hover{background:var(--accent-soft)}
-/* Nút Chép của khối hóa đơn nằm trên dòng nhãn, không thêm một hàng. */
-.ttc-block .ttc-copy{position:absolute;top:-6px;right:0;margin:0;height:28px}
-.ttc-block:has(.ttc-copy) .ttc-k{padding-right:64px}
+.ttc-customer .ttc-copy{grid-column:3;margin:0;height:36px;padding:0 8px;white-space:nowrap}
 
 .ttc-accounts{display:flex;flex-direction:column;gap:10px}
+.ttc-accounts h2{line-height:40px}   /* cao bằng ô tìm bên trái: hai danh sách cùng mép trên */
 #accounts{display:flex;flex-direction:column;gap:6px}
 .ttc-account{border:1px solid var(--line);border-radius:var(--radius);background:#fff}
-.ttc-account summary{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head head" "no copy";align-items:center;gap:2px 8px;padding:8px 12px;cursor:pointer;list-style:none}
-.ttc-account summary::-webkit-details-marker{display:none}
+.ttc-account summary{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head head" "no copy";align-items:center;gap:2px 8px;padding:8px 12px}
 .ttc-account[open] summary{border-bottom:1px solid var(--line-soft)}
-.ttc-acc-head{grid-area:head;min-width:0;display:flex;flex-direction:column}
+.ttc-acc-head{grid-area:head;min-width:0;padding-right:24px;display:flex;flex-direction:column}
 .ttc-acc-head b{color:var(--accent-ink);font-size:14px}
 .ttc-acc-head span{color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}
 .ttc-acc-no{grid-area:no;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -61,9 +72,13 @@ body.ttc{background:#f3f5f8;font-size:14px}
 @media (max-width:900px){
   .ttc-main{grid-template-columns:minmax(0,1fr)}
   .ttc-accounts{position:static}
-  .ttc-customer{grid-template-columns:minmax(0,1fr);grid-template-areas:"who" "inv" "ship" "bank"}
 }
 @media (max-width:760px){
   .ttc .page.app-page{padding:16px 16px 24px}
   .ttc .page.app-page > .page-head.topbar{margin:-16px -16px 12px}
+  .ttc-customer summary{grid-template-columns:minmax(0,1fr) 124px;gap:6px 12px}
+  .ttc-who{grid-column:1/-1}
+  .ttc-customer summary::after{top:20px}
+  .ttc-customer .ttc-copy{grid-column:2;height:40px}
+  .ttc-full{grid-template-columns:minmax(0,1fr);grid-template-areas:"inv" "ship" "bank" "rows";grid-template-rows:none}
 }

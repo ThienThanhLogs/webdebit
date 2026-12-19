@@ -46,6 +46,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 - [loai-phu-phi](loai-phu-phi.md): danh mục loại phụ phí dùng chung cho mọi sổ: thêm, đổi tên, đổi tính chất, ngừng dùng.
 - [theo-doi-viec](theo-doi-viec.md): bảng việc cho sếp: hôm nay đã lên web gì, bảng cột, lịch sử theo ngày.
 - [bot-zalo](bot-zalo.md): tình trạng bot Zalo, tin đi qua bot của từng người và nhóm trong danh sách, nhắn qua nick phụ.
+- [thong-tin-cty](thong-tin-cty.md): tra thông tin xuất hóa đơn của khách và tài khoản nhận tiền: tìm, bấm mở đủ, chép.
 
 ## Chưa có bản đồ
 

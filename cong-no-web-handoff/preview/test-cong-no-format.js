@@ -57,6 +57,20 @@ test('sum is exact beyond Number precision', () => {
   assert.equal(F.sum([]), 0n);
 });
 
+// Ô Nợ tháng: bậc 1–4 chữ đen, bậc 5–6 chữ trắng (cong-no-theo-thang.js). Bậc 5 từng là #3987e5, chữ trắng chỉ 3,64:1 (đo trên web thật 19/12/2026).
+test('chữ trên mỗi bậc màu nợ đạt tương phản 4,5:1', () => {
+  const theme = require('node:fs').readFileSync(require('node:path').join(__dirname, 'cong-no-theme.css'), 'utf8');
+  const color = name => new RegExp(`--${name}:(#[0-9a-f]{6})`).exec(theme)[1];
+  const light = hex => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+    const part = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return sum + weight * (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  for (let step = 1; step <= 6; step += 1) {
+    const [low, high] = [light(color(`heat-${step}`)), light(step >= 5 ? '#ffffff' : color('ink'))].sort((x, y) => x - y);
+    assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `bậc ${step}: ${((high + 0.05) / (low + 0.05)).toFixed(2)}:1`);
+  }
+});
+
 test('heatStep bins by absolute amount', () => {
   assert.deepEqual(['1', '199999999', '200000000', '500000000', '1000000000', '2000000000', '4000000000', '9000000000'].map(F.heatStep), [1, 1, 2, 3, 4, 5, 6, 6]);
 });
