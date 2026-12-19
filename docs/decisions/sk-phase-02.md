@@ -26,6 +26,6 @@ Phase 03 được đổi bố cục và dựng ba phương án L1, L2, L3. Claud
 
 ĐÃ CHỐT hướng D và sáu điểm phải sửa. CHƯA CODE, CHƯA TRIỂN KHAI. Chưa đổi phông đang chạy, chưa sửa CSP, chưa đổi token chung, chưa merge hay triển khai.
 
-CÒN MỞ: bố cục L1, L2, L3 hay bản ghép; phông D1 (Inter) hay D2 (Segoe UI); số nợ 24px hay 26px. Bản so: [`18`](../../livrables/phase-03-so-khach/18-layout-exploration.md), [`19`](../../livrables/phase-03-so-khach/19-layout-comparison.html), [`20`](../../livrables/phase-03-so-khach/20-layout-evaluation.md).
+Bố cục, phông, cỡ số nợ và chữ trên thanh công cụ đã chốt cùng ngày ở [SK-PHASE-03](sk-phase-03.md). Bản so ba bố cục: [`18`](../../livrables/phase-03-so-khach/18-layout-exploration.md), [`19`](../../livrables/phase-03-so-khach/19-layout-comparison.html), [`20`](../../livrables/phase-03-so-khach/20-layout-evaluation.md).
 
-Khi triển khai sẽ thay [SO-GON-08](so-gon-08.md) mục 2 (ba nhóm màu cột) và [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) mục 6 (bốn mức đậm). Bản thử Phase 03 còn dùng chữ trên thanh công cụ, khác [THANH-CHUYEN-01](thanh-chuyen-01.md) mục 1: chỗ này chưa chốt. Tới lúc đó các quyết định trên vẫn là hành vi đang chạy.
+Khi triển khai sẽ thay [SO-GON-08](so-gon-08.md) mục 2 (ba nhóm màu cột) và [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) mục 6 (bốn mức đậm). Bản thử Phase 03 còn dùng chữ trên thanh công cụ, khác [THANH-CHUYEN-01](thanh-chuyen-01.md) mục 1: đã chốt dùng chữ. Tới lúc đó các quyết định trên vẫn là hành vi đang chạy.

@@ -3,7 +3,7 @@
 
 Phase 03, ngày 19/12/2026. Xem cùng [bản bấm thử](19-layout-comparison.html) và [số đo](20-layout-evaluation.md). Hướng nhìn là D, đã chốt ở [SK-PHASE-02](../../docs/decisions/sk-phase-02.md).
 
-**Chưa chọn bố cục nào.** Chưa đổi code, CSS hay dữ liệu của web.
+**Đã chọn cùng ngày:** khung của L1, thêm cách gập của L3 và bảng phân bổ của L2, thành L4 ở [Phase 03B](../phase-03b-so-khach/22-design-decisions.md) ([SK-PHASE-03](../../docs/decisions/sk-phase-03.md)). Chưa đổi code, CSS hay dữ liệu của web.
 
 ## 1. Ba bố cục khác nhau ở đâu
 
