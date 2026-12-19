@@ -51,7 +51,7 @@
   const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false, routes = [], shipperNames = []) {
+    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false, routes = [], shipperNames = [], feeTotals = [], consigneeNames = []) {
     showShipper = shipper;
     showConsignee = consignee;
     showVat = vat;
@@ -64,13 +64,15 @@
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
-    wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook, ocean: ownIds.includes('domestic') });
+    wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook.map((own, index) => own || typeof ownIds[index] === 'string'), ocean: ownIds.includes('domestic'), totals: feeTotals });
     // SO-GON-08 gói 3, THANH-CHUYEN-01: chỗ dư cho Tuyến, Shipper hiện đủ chữ rồi tới tên cột phí một dòng (so-khach-v7-chia-cot.js).
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
     const fit = fitWidth ? Math.floor(fitWidth) - 30 : 0, route = labels.indexOf('Tuyến'), routeNeed = SoKhachV7ChiaCot.routeWidth(routes, family);
-    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route, routeNeed }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees, routeNeed, shipperNeed: SoKhachV7ChiaCot.textWidth(shipperNames, family) });
+    const texts = { fit, route, routeNeed, shipper: shipper ? 3 : -1, shipperNeed: SoKhachV7ChiaCot.textWidth(shipperNames, family) };
+    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, texts) : SoKhachV7ChiaCot.spread(wide, { ...texts, fees,
+      consignee: consignee ? labels.indexOf('Consignee') : -1, consigneeNeed: SoKhachV7ChiaCot.textWidth(consigneeNames, family) });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
@@ -562,9 +564,14 @@
       const shippers = new Set((oceanId ? shipperRows.filter(ofMonth) : shipperRows).map(row => String(row?.shipper ?? '').trim()).filter(Boolean));
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
+      const feeSums = model.feeColumnTotals(shownRows.map(row => row.fee_lines ?? []), shownFeeIds);
+      const partSums = oceanId ? model.pricePartTotals(shownRows, oceanId) : {};
+      const sumText = value => value == null ? null : model.formatVnd(value);
       const columnArgs = [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
-        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
-        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn(), shownRows.map(row => [(row.current ?? row).origin, (row.current ?? row).destination]), shownRows.map(row => (row.current ?? row).shipper)];
+        shownCols.map(col => typeof col === 'number' ? cols.usedTypes.has(col) : partSums[col] !== null), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
+        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn(), shownRows.map(row => [(row.current ?? row).origin, (row.current ?? row).destination]), shownRows.map(row => (row.current ?? row).shipper),
+        [...shownCols.map(col => sumText(typeof col === 'number' ? feeSums.own[shownFeeIds.indexOf(col)] : partSums[col])), sumText(feeSums.otherVnd)],
+        shownRows.map(row => data.consignee?.trips?.[String(row.id)])];
       useLiveColumns(...columnArgs);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');

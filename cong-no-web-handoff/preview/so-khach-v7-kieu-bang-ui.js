@@ -1,6 +1,7 @@
 /* Sổ khách V7 bản live — hai kiểu xem bảng chuyến (SO-DOI-SOAT-01, specs/v7-so-khach-doi-soat.md). Đối soát: container, hãng tàu, ngày,
- * tuyến và Thành tiền; mỗi việc còn thiếu của chuyến là một nhãn nói lý do ngay cạnh Thành tiền: thiếu giá, thiếu cước thì bấm nhãn là tới
- * đúng ô phải gõ (về Chi tiết), phụ phí cần xem thì mở hộp trả lời ngay tại nhãn. Chi tiết: bảng như cũ.
+ * tuyến, Cần xử lý và Thành tiền. Mọi việc còn thiếu của chuyến nằm trong một cột "Cần xử lý" sát trước Thành tiền (GOT-HINH-THUC-01), nên
+ * Thành tiền chỉ còn con số: thiếu giá, thiếu cước thì bấm nhãn là tới đúng ô phải gõ (về Chi tiết), phụ phí cần xem thì mở hộp trả lời
+ * ngay tại nhãn, khác Sheet thì mở khung đối chiếu. Chi tiết: bảng như cũ.
  * Chưa bấm nút thì máy tính bảng (761–1100px, bảng Chi tiết không vừa khung) xem Đối soát, máy tính xem Chi tiết; đã bấm thì theo lựa chọn đó
  * tới khi tải lại trang. Cột ẩn chỉ có bề ngang 0 nên số ô của hàng, chép vùng và các phần tìm ô theo cột không đổi. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
@@ -20,22 +21,37 @@
   };
 
   // Việc phải gõ ở một ô đang ẩn: [ô phải tới, chữ trên nhãn, chú thích]. Câu hỏi phụ phí lấy chữ từ dấu ở ô Khác (so-khach-v7-ps-ui.js).
-  // Chờ kiểm, đã loại, chờ duyệt đã có nhãn sẵn ở ô Thành tiền.
+  // Chờ kiểm, đã loại và khác Sheet đã có nhãn sẵn trong dòng: dời chính nhãn đó sang.
   const TODO = { price: ['td.unit-price.missing', 'chưa giá', 'Chưa có giá\nBấm để tới ô giá'],
     ocean: ['td.fee-ask', 'thiếu cước', 'Chưa trừ cước tàu, đang cao hơn số phải thu\nBấm để tới ô Cước tàu'] };
-  const todoTag = (data, text, tip) => `<button type="button" class="trip-todo cn-tag is-warning" ${data} data-tip="${escape(tip)}" data-tip-align="end">${escape(text)}</button>`;
+  // Phần sau dấu phẩy ("khác loại phí, tổng đúng") chỉ bổ sung: màn hẹp ẩn đi như điện thoại để dòng không cao lên, gợi ý vẫn ghi đủ.
+  const todoTag = (data, text, tip) => `<button type="button" class="trip-todo" ${data} data-tip="${escape(tip)}" data-tip-align="end">`
+    + `${escape(text).replace(/,.*$/, '<span class="todo-tail">$&</span>')}</button>`;
+  function todoCell(row, cell) {
+    const amount = row.lastElementChild, box = document.createElement('div'), kept = document.createElement('span');
+    // Ô giữ nội dung cũ (ẩn) cho chép vùng và các phần tìm ô Khác, VAT; người dùng chỉ thấy nhãn việc.
+    kept.append(...cell.childNodes);
+    cell.append(kept);
+    cell.classList.add('todo-cell');
+    for (const name of ['tabindex', 'role', 'aria-label', 'title']) cell.removeAttribute(name);
+    box.className = 'trip-todos';
+    const state = amount.querySelector('.row-tag');
+    if (state) {
+      amount.dataset.copy = state.textContent;
+      state.replaceWith(CongNoFormat.BLANK);
+      box.append(state);
+    }
+    const sheet = row.querySelector('.sheet-tag'), why = row.querySelector('.sheet-why');
+    box.insertAdjacentHTML('beforeend', row.dataset.row ? todoLabels(row) : '');
+    box.append(...[sheet, why].filter(Boolean));
+    if (box.childNodes.length) cell.append(box);
+  }
   function todoLabels(row) {
     const key = escape(row.dataset.row), ask = row.querySelector('.ps-mark')?.dataset;
     const tags = Object.entries(TODO).filter(([, [selector]]) => row.querySelector(selector))
       .map(([name, [, text, tip]]) => todoTag(`data-todo="${name}" data-todo-row="${key}"`, text, tip));
     if (ask) tags.push(todoTag(`data-ps-row="${key}" aria-haspopup="dialog" aria-expanded="false"`, ask.why, ask.tip));
-    if (!tags.length) return;
-    // Nhãn lấy phần còn lại bên trái số. Nút ⋯ ở lại làm con trực tiếp của ô (CSS đặt nó tuyệt đối theo ô).
-    const amount = row.lastElementChild, due = document.createElement('div');
-    due.className = 'trip-due';
-    due.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
-    due.insertAdjacentHTML('afterbegin', `<span class="trip-todos">${tags.join('')}</span>`);
-    amount.prepend(due);
+    return tags.join('');
   }
 
   function viewAfterRender() {
@@ -43,12 +59,24 @@
     if (typeof root.querySelectorAll !== 'function') return;
     root.querySelector('.ledger-book')?.classList.toggle('is-recon', hidden.length > 0);
     if (!hidden.length) return;
-    const count = columns.count();
+    const count = columns.count(), todo = count - 2;
     for (const row of root.querySelectorAll('.trip-card tr')) {
-      if (row.matches('.subtotal')) { [...row.cells].slice(1, -1).forEach(cell => cell.classList.add('col-off')); continue; }
+      if (row.matches('.subtotal')) {
+        [...row.cells].slice(1, -2).forEach(cell => cell.classList.add('col-off'));
+        const blank = row.cells[row.cells.length - 2];
+        blank.className = 'todo-cell';
+        blank.textContent = '';
+        continue;
+      }
       if (row.cells.length !== count) continue;
       for (const index of hidden) row.cells[index].classList.add('col-off');
-      if (row.dataset.row) todoLabels(row);
+      if (row.matches('.columns')) {
+        row.cells[todo].className = 'todo-h';
+        row.cells[todo].removeAttribute('title');
+        row.cells[todo].textContent = 'Cần xử lý';
+        // Cột VAT đang ẩn: nói ngay ở tên cột là số đã gồm VAT.
+        if (columns.vat()) row.cells[count - 1].insertAdjacentHTML('beforeend', '<small class="with-vat">gồm VAT</small>');
+      } else todoCell(row, row.cells[todo]);
     }
   }
   // Khoảng còn thấy của một hàng, giữa hai cột ghim. Dòng cộng và dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn.
@@ -75,7 +103,7 @@
   }
   // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
   // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
-  const CUT = '.trip-list td:not(.col-off),.pay-note';
+  const CUT = '.trip-list td:not(.col-off),.off-book>td:not(.col-off,.sheet-why-cell),.pay-note';
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
     // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con.
@@ -123,7 +151,7 @@
       root.querySelector(`.view-switch [data-recon="${recon}"]`)?.focus({ preventScroll: true });
       return;
     }
-    const todo = event.target.closest('.trip-todo[data-todo]')?.dataset;
+    const todo = event.target.closest('[data-todo]')?.dataset;
     if (!todo) return;
     chosen = false;
     redraw();

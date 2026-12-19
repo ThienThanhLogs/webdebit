@@ -34,11 +34,14 @@ test('vượt mốc ít: cột phí cần ít được trước, Tuyến và Shi
   assert.equal(sum(wide), sum(base) + 70);
 });
 
-test('thiếu chỗ (1280 nhiều cột): Tuyến nhường tới 110, Shipper giữ 90 (SO-GON-08 mục 20, gói 8)', () => {
-  assert.deepEqual(C.spread(base, { fit: sum(base) - 30, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 110]);
+test('thiếu chỗ (1280 nhiều cột): STT, Số container nhường phần trống trước, Tuyến nhường tới 110, Shipper giữ 90 (SO-GON-08 mục 20, gói 8)', () => {
+  const bit = C.spread(base, { fit: sum(base) - 30, route: 5, shipper: 3, fees });
+  assert.deepEqual(bit.slice(0, 6), [48, 104, 88, 100, 92, 134]);
+  assert.equal(sum(bit), sum(base) - 30, 'vừa khung, không cuộn ngang');
   // Thiếu nhiều hơn chỗ hai cột nhường được: Shipper vẫn 90 (trước bị ép tới 70, chữ chủ hàng thành "…"); bảng cuộn ngang.
   const tight = C.spread(base, { fit: sum(base) - 200, route: 5, shipper: 3, fees });
   assert.deepEqual([tight[3], tight[4], tight[6]], [C.SHIPPER_MIN, 92, 116]);
+  assert.deepEqual(tight.slice(0, 2), [60, 116], 'bảng cuộn ngang thì cột ghim không hẹp lại, số container không bị cắt');
   assert.ok(sum(tight) > sum(base) - 200);
 });
 
@@ -98,21 +101,21 @@ test('Đơn giá sổ có bảng giá: không đo được chữ (ngoài trình 
   assert.equal(C.priceTableWidth('Segoe UI'), C.PRICE_TABLE_MIN);
 });
 
-test('Đối soát (SO-DOI-SOAT-01): cột giá và phí bề ngang 0, tổng đúng bằng khung; hẹp thì Shipper nhường, 768px vẫn vừa', () => {
+test('Đối soát (SO-DOI-SOAT-01, GOT-HINH-THUC-01): cột giá và phí bề ngang 0, cột Cần xử lý sát trước Thành tiền; hẹp thì Shipper nhường, 768px vẫn vừa', () => {
   // base: STT, cont, hãng, Shipper, ngày, Tuyến, Đơn giá, các cột phí, Khác, Thành tiền.
   const last = base.length - 1;
   for (const fit of [1125, 1780]) {
     const wide = C.reconWidths(base, { fit, route: 5 });
     assert.equal(sum(wide), fit);
-    assert.ok(wide.every((width, index) => index > 5 && index < last ? width === 0 : width >= base[index] || index === 5), wide.join());
+    assert.ok(wide.every((width, index) => index > 5 && index < last - 1 ? width === 0 : index === last - 1 ? width >= 120 : width >= base[index] || index === 5), wide.join());
   }
   const narrow = C.reconWidths(base, { fit: 630, route: 5 });
   assert.equal(narrow[3], 0);
   assert.equal(sum(narrow), 630);
   assert.deepEqual([narrow[0], narrow[2]], [48, 72]);
-  // Cửa sổ 800px (khung 662): Thành tiền nhường trước vì nhãn xuống dưới số được, tên tuyến giữ phần còn lại.
-  assert.deepEqual([662, 630].map(fit => C.reconWidths(base, { fit, route: 5 })).map(list => [list[5], list.at(-1)]), [[120, 214], [88, 214]]);
-  // Cột Thành tiền chứa nhãn việc bên trái số: từ khung 1280 đủ hai nhãn, màn rộng không phình thêm; cột STT không phình.
-  assert.deepEqual([1125, 1780].map(fit => C.reconWidths(base, { fit, route: 5 }).at(-1)), [320, 320]);
+  // Cửa sổ 800px (khung 662): Thành tiền chỉ còn con số nên nhường trước, rồi Cần xử lý, tên tuyến giữ phần còn lại.
+  assert.deepEqual([662, 630].map(fit => C.reconWidths(base, { fit, route: 5 })).map(list => [list[5], list.at(-2), list.at(-1)]), [[112, 96, 146], [80, 96, 146]]);
+  // Màn rộng: Cần xử lý dừng ở 220 để nhãn không đứng xa con số; Thành tiền giữ bề ngang của kiểu Chi tiết; cột STT không phình.
+  assert.deepEqual([1125, 1780].map(fit => C.reconWidths(base, { fit, route: 5 })).map(list => [list.at(-2), list.at(-1)]), [[220, base[last]], [220, base[last]]]);
   assert.equal(C.reconWidths(base, { fit: 1780, route: 5 })[0], base[0]);
 });

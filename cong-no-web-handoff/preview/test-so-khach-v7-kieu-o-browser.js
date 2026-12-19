@@ -59,7 +59,7 @@ test('bảng rộng hơn khung: tiền điều chỉnh cả tháng luôn thấy,
 }, wideBook));
 
 for (const [name, setup] of [['vừa khung', book], ['rộng hơn khung', wideBook]]) {
-  test(`bảng ${name}: Thành tiền có màu cột; tích dòng thì mọi ô một nền, chữ báo thiếu giá còn nguyên`, async () => withPage(async ({ page }) => {
+  test(`bảng ${name}: Thành tiền nền trắng như cả bảng; tích dòng thì mọi ô một nền, chữ báo thiếu giá còn nguyên`, async () => withPage(async ({ page }) => {
     const tone = selector => page.locator(selector).first().evaluate(cell => getComputedStyle(cell).backgroundColor);
     const plain = await tone(AMOUNT), token = await page.evaluate(() => {
       const probe = document.body.appendChild(document.createElement('i'));
@@ -77,7 +77,7 @@ for (const [name, setup] of [['vừa khung', book], ['rộng hơn khung', wideBo
     }
     assert.match(await page.locator('tr[data-row="trip-12"] td.missing').innerText(), /chưa có giá/);
     await page.locator('tr[data-row="trip-11"] .row-pick').uncheck();
-    assert.deepEqual(await rowTones(page, 'trip-11'), before, 'bỏ tích thì màu từng cột trở lại');
+    assert.deepEqual(await rowTones(page, 'trip-11'), before, 'bỏ tích thì nền cũ trở lại');
   }, setup));
 }
 
@@ -102,12 +102,13 @@ test('bảng rộng hơn khung: vạch dòng đang rê và viền vùng ô chọ
   assert.equal(bottom, true);
 }, wideBook));
 
-test('Đối soát: nhãn bấm được có viền, nhãn chỉ để đọc không có', async () => withPage(async ({ page }) => {
+// Một kiểu nhãn trạng thái (GOT-HINH-THUC-01): chữ, không viên, không viền; gạch chân là dấu duy nhất của nhãn bấm được.
+test('Đối soát: nhãn bấm được có gạch chân, nhãn chỉ để đọc không có', async () => withPage(async ({ page }) => {
   await page.locator('[data-recon="true"]').click();
   await page.locator('.trip-todo').first().waitFor();
-  const pills = await page.evaluate(() => [...document.querySelectorAll('#app :is(.cn-tag,.row-tag,.month-missing)')].filter(node => node.offsetParent)
-    .map(node => ({ text: node.textContent.trim(), button: node.tagName === 'BUTTON', border: parseFloat(getComputedStyle(node).borderTopWidth) > 0 })));
-  assert.deepEqual(pills.filter(pill => pill.button !== pill.border), []);
+  const pills = await page.evaluate(() => [...document.querySelectorAll('#app :is(.cn-tag,.row-tag,.month-missing,.trip-todo,.sheet-diff)')].filter(node => node.offsetParent)
+    .map(node => ({ text: node.textContent.trim(), button: node.tagName === 'BUTTON', line: getComputedStyle(node).textDecorationLine === 'underline' })));
+  assert.deepEqual(pills.filter(pill => pill.button !== pill.line), []);
   assert.ok(pills.some(pill => pill.button) && pills.some(pill => !pill.button), JSON.stringify(pills));
 }, world => {
   book(world);
@@ -182,7 +183,7 @@ test('điện thoại: hàng khác Sheet ghi chữ dưới số container, cùng
     }));
     assert.deepEqual(rows, desktop.map(text => ({ text, cut: false, same: true })), `khổ ${width}`);
   }
-  assert.deepEqual(desktop, ['Booking đổi', 'KHÁC: ngày']);
+  assert.deepEqual(desktop, ['Booking đổi', 'Khác ngày']);
 }, world => {
   book(world);
   const item = (id, field, date) => ({ sync_state: 'CONFLICT', existing_id: id, existing_kind: 'trip', changed_fields: [field], container: world.trips.find(trip => trip.id === id).container, event_date: date, source_row: id });

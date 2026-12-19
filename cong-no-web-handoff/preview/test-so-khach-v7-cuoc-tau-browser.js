@@ -113,13 +113,16 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: — → 13.500.000' }).waitFor();
 }, book));
 
-test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền, cùng màu chữ nhạt với Giá trọn gói', async () => withPage(async ({ page }) => {
+test('Cộng ngang như Excel: các cột tiêu đề nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền, cùng màu chữ với Giá trọn gói', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const rows = await page.evaluate(() => {
     const read = td => { const copy = td.cloneNode(true); for (const node of copy.querySelectorAll('button')) node.remove(); return Number(copy.textContent.replace(/[^\d-]/g, '') || 0); };
     const color = td => getComputedStyle(td).backgroundColor;
+    // Màu nhóm cột chỉ còn ở hàng tiêu đề (GOT-HINH-THUC-01): nhóm cộng vào Thành tiền đọc ở ô tiêu đề cùng cột (cùng mép phải).
+    const right = cell => Math.round(cell.getBoundingClientRect().right);
+    const head = td => [...document.querySelectorAll('.ledger-head th')].find(th => Math.abs(right(th) - right(td)) <= 1);
     const take = (tr, unit, total) => {
-      const fees = [...tr.querySelectorAll('td.fee')], yellow = fees.filter(td => color(td) === color(fees.at(-1)));
+      const fees = [...tr.querySelectorAll('td.fee')], yellow = fees.filter(td => color(head(td)) === color(head(fees.at(-1))));
       return { sum: yellow.reduce((sum, td) => sum + read(td), 0) + read(tr.querySelector('td.vat')), yellow: yellow.length,
         total: read(tr.querySelector(total)), sameAsPrice: ['backgroundColor', 'color'].every(key => getComputedStyle(tr.querySelector('td.price-cut'))[key] === getComputedStyle(tr.querySelector(unit))[key]), over: tr.querySelectorAll('td.amount-over').length };
     };

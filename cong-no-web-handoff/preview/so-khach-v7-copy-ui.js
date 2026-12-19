@@ -46,9 +46,11 @@
   const setRange = (table, a, b) => { range = { table, a, b }; paint(); };
 
   // Chữ chép của một ô: bỏ nút, ô nhập, chữ nhỏ, chữ ẩn; số tiền "85.000.000" → "85000000".
+  // Kiểu Đối soát: nhãn việc không phải dữ liệu của ô; chữ "chờ kiểm" đã dời sang cột Cần xử lý vẫn chép ở cột Thành tiền (data-copy).
   function clean(el) {
+    if (el.dataset.copy) return el.dataset.copy;
     const copy = el.cloneNode(true);
-    copy.querySelectorAll('input,select,textarea,small,.fee-plus,.fee-dash,.cell-error,[aria-hidden="true"],button:not(.row-tag)').forEach(item => item.remove());
+    copy.querySelectorAll('.trip-todos,input,select,textarea,small,.fee-plus,.fee-dash,.cell-error,[aria-hidden="true"],button:not(.row-tag)').forEach(item => item.remove());
     const text = copy.textContent.replace(/\s+/g, ' ').trim();
     if (['—', '–', '-', 'chưa có giá'].includes(text)) return '';
     // Số âm trên màn dùng dấu trừ "−" (U+2212); Excel và Sheet chỉ đọc "-" là số âm.

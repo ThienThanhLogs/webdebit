@@ -20,12 +20,15 @@
   --accent:#2a78d6;--critical:#c8322f;--critical-soft:#fdecea;--critical-ink:#a3221f;--shadow-pop:#1f293733;--scrim:#0d1b2a59;
   /* Nền hàng tiêu đề và dòng Tổng tháng của bảng chuyến (--head của cong-no-theme.css, ở đây --head là chiều cao); viền cột ghim phải. */
   --col-head:#f3f5f8;--pin-line:#c9d3de;
-  /* Ba nhóm cột của bảng chuyến (đã chốt giữ 9/12/2026): nền tiêu đề + dòng cộng, nền thân cột, chữ. */
-  --col-price:#e3edf9;--col-price-body:#f2f6fc;--col-price-ink:#174579;
-  --col-fee:#f8edcf;--col-fee-body:#fff9eb;--col-fee-ink:#694500;
-  --col-total:#dcefe9;--col-total-body:#edf7f3;--col-total-ink:#145647;
-  /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
-  --hit:#fff1c2;--hit-line:#e3c98f;--new:#fff1ad;--new-line:#d9b84a;
+  /* Ba nhóm cột của bảng chuyến (đã chốt giữ 9/12/2026): nền tiêu đề, nền thân cột, chữ tiêu đề. Thân cột nền trắng
+     (GOT-HINH-THUC-01): nền vàng của cột phí trùng màu với ô đang thiếu nên cảnh báo chìm vào giữa bảng. */
+  --col-price:#e3edf9;--col-price-body:#fff;--col-price-ink:#174579;
+  --col-fee:#f8edcf;--col-fee-body:#fff;--col-fee-ink:#694500;
+  --col-total:#dcefe9;--col-total-body:#fff;--col-total-ink:#145647;
+  /* Dấu "—" của ô chưa có số trong bảng chuyến: nhạt nhất mà vẫn đủ 4,5:1 trên nền trắng, không tranh chỗ với số. */
+  --blank:#757269;
+  /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit): mục tương ứng trên thanh việc cùng màu. */
+  --hit:#fff1c2;--hit-line:#e3c98f;
   /* Dấu góc ô "có phụ phí phát sinh cần xem" (PS-O-KHAC-01): cam đậm hơn nền cột phí để thấy được dấu 11px. */
   --ps-mark:#c2570c;
   /* Số bảng chi phí có mà sổ chưa tính khách: nhạt hơn số đã tính (--col-fee-ink), vẫn đủ 4,5:1 trên nền cột phí và nền hỏi. */
@@ -102,7 +105,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:var(--debt-ink)}.month-stats .month-end b{font-size:18px;font-weight:700;color:var(--debt-ink)}
 /* CHUAN-GIAO-DIEN-01: số 0 và ô chưa có số chữ nhạt như mọi ô tiền, kể cả còn nợ cuối tháng và còn nợ hiện tại (người dùng chốt 18/12/2026). */
 .month-stats b.cn-money:is(.is-zero,.is-blank),.head-item.total .cn-money:is(.is-zero,.is-blank){color:var(--ink-3);font-weight:400}
-.month-missing{height:26px;min-width:0;padding:0 8px;border:1px solid #f0d9ae;border-radius:13px;background:var(--warning-soft);color:#6b4000;font:600 13px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}.month-charges b{margin-left:auto}
+.month-charges b{margin-left:auto}
 .month-pay-slot{flex:1 1 420px;min-width:0;padding:6px 14px 6px 16px}.pay-block .pay-head{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--ink);font-size:15px;font-weight:700}
 /* SO-GON-08 mục 30: số đếm sau tiêu đề khối (n phiếu, n chuyến) một kiểu. */
 .pay-count,.trip-count{font-size:14px;font-weight:400;color:var(--ink-2)}
@@ -111,14 +114,14 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger-head{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:30;width:100%}
 .ledger{color:var(--ink)}.ledger th,.ledger td{border-right:0;border-color:var(--line-soft)}.ledger .columns th{height:34px;padding:0 5px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;border-top:2px solid var(--line);font-size:14px}
-/* SO-GON-08 gói 7: ô đầu dòng cộng có nút bên trái, chữ "Cộng" bên phải sát số tổng. Đệm trên dưới 1px để nút 36px và nét
-   trên 2px vẫn nằm trong dòng 40px. */
-.ledger tr.subtotal td:first-child{position:relative;padding-top:1px;padding-bottom:1px}
+/* SO-GON-08 gói 7: chữ "Cộng" ở cuối ô đầu, sát số tổng. */
+.ledger tr.subtotal td:first-child{padding-top:1px;padding-bottom:1px}
 .subtotal-label{float:right;padding-right:5px;line-height:36px}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
-.ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600;line-height:1.2}
+.ledger .trip-list td:is(.missing,.fee-ask){background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600;line-height:15px}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
-.ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;line-height:1.2;text-decoration:underline dotted;text-underline-offset:2px}
+.ledger td.missing:has(>.booking-fill){padding-top:0;padding-bottom:0}
+.ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;line-height:15px;text-decoration:underline dotted;text-underline-offset:2px}
 .route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;box-sizing:border-box;width:100%;min-width:70px;height:26px;margin:0;padding:0 4px;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;vertical-align:middle}.route-arrow{color:var(--ink-2)}
 /* SK-N5: Tuyến không vừa thì cắt nơi đi trước (còn một hai chữ và "…"), giữ nơi đến; chữ đủ ở chữ rê chuột (so-khach-v7-ui.js).
    Ô td vẫn là ô bảng để cao theo dòng và nhận nền của dòng (dòng KHÁC, dòng vừa chuyển); hộp flex là div .route-in bên trong
@@ -148,25 +151,38 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SO-GON-07 (23/11/2026, người dùng chọn A): bảng vẫn rộng hơn khung (nhiều cột phí có khoản trong tháng) thì chỉ phần giữa
    cuộn ngang; cột Thành tiền ghim phải, luôn thấy. */
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,
-.ledger-book.fee-over .trip-card tr.adjustment>td:last-child,.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
+.ledger-book.fee-over .trip-card tr:is(.adjustment,.off-book)>td:last-child,.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
   /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim. --cell-line là vạch của
      dòng đang rê chuột hoặc viền vùng ô đang chọn (so-khach-v7.css). */
   box-shadow:var(--cell-line,0 0 transparent),-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
 /* Ô ghim không tự đặt nền: giữ màu cột và màu trạng thái của dòng (đang tích, khác Sheet), đều là màu đặc nên che được cột cuộn bên dưới. */
 .ledger-book.fee-over .trip-card :is(.trip-list tr,tr.adjustment)>td:last-child{--pin-gap:var(--surface)}
+.ledger-book.fee-over .trip-card tr.off-book>td:is(:nth-child(2),:last-child){background:inherit;--pin-gap:inherit}.ledger-book.fee-over .trip-card tr.off-book{--pin-gap:var(--col-head)}.ledger-book.fee-over .trip-card tr:is(.adjustment,.adjust-add)>td:nth-child(2){padding-left:10px}.ledger-book.fee-over .trip-card tr.sheet-new{--pin-gap:var(--warning-soft)}
 /* SO-GON-08 mục 31: số bị cột ghim che một phần thì hiện "…" ở phía còn thấy (so-khach-v7-kieu-bang-ui.js markCutNumbers), không hiện nửa con số. */
 .trip-body-scroll td[data-cut]:not(:has(input)){position:relative;color:transparent!important}
 .trip-body-scroll td[data-cut]:not(:has(input))>*{visibility:hidden}
 .trip-body-scroll td[data-cut]:not(:has(input))::after{content:"…";position:absolute;left:10px;color:var(--ink-2)}
 .trip-body-scroll td[data-cut="left"]:not(:has(input))::after{left:auto;right:10px}
-/* "+ Điều chỉnh cả tháng" cùng kiểu nút của thanh bảng chuyến (so-khach-v7-thanh-chuyen.css, SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
-.add-month-adjustment{min-height:36px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
+/* "+ Điều chỉnh cả tháng" cùng kiểu nút của thanh bảng chuyến (so-khach-v7-thanh-chuyen.css, SO-GON-08 gói 7), dòng riêng ngay trên dòng
+   Cộng; lề âm để chữ thẳng mép với ghi chú của các dòng điều chỉnh. */
+.add-month-adjustment{min-height:28px;margin-left:-11px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
 .add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
 .add-month-adjustment:disabled{opacity:.55;cursor:not-allowed}
 .page-more>summary:focus-visible,.customer-switch:focus-visible,.add-month-adjustment:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-:is(.month-missing,.review-open,.sheet-diff):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+:is(.month-missing,.review-open,.sheet-diff,.trip-todo):focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 .pay-list :is(td[tabindex],.receipt-edit):focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger .columns th,.trip-list td{padding-left:0;padding-right:0}.trip-list td{height:35px}
+/* Dòng gõ điều chỉnh: chữ thẳng cột với các dòng điều chỉnh, số gõ thẳng cột Thành tiền. */
+.trip-card tr.month-adjustment-input>td{height:35px;padding:0 37px 0 0}.trip-card tr.month-adjustment-input input{box-sizing:border-box;padding:0 5px;border:1px solid var(--control-line);border-radius:var(--radius-sm)}
+.trip-card tr.month-adjustment-input .month-note{width:280px}
+/* Dòng dưới các chuyến theo đúng cột và chiều cao của dòng chuyến. .off-book là dòng chưa vào sổ (chờ duyệt, chờ tab, chưa nối, booking có mà
+   sổ chưa có): chữ dài cắt "…" như dòng chuyến, ô phí để trống cho câu vì sao tràn qua. */
+.trip-card tr:is(.off-book,.adjustment,.adjust-add)>td{height:35px;padding:0 8px 0 0}
+.trip-card tr.off-book>td{overflow:hidden;background:none;text-overflow:ellipsis;white-space:nowrap}
+.trip-card tr.off-book>td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
+.trip-card tr.off-book>td.sheet-why-cell{overflow:visible}
+.trip-card tr.off-book>td:last-child{padding-right:42px}.trip-card tr.off-book>td.sheet-new-act{padding-right:8px}
+.trip-card tr.off-book>td.fee:empty::before{content:none}
 /* SO-GON-08 mục 20 (gói 8): cột chữ có lề phải 8px để chữ hai cột cạnh nhau không dính (cột số giữ đệm 10px). */
 .ledger .columns th:not(.num),.trip-list tr[data-row]>td:not(.num){padding-right:8px}
 .ledger .columns th{height:35px}
@@ -179,18 +195,20 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 
 .trip-card>.ledger{width:calc(100% - 28px);margin:0 14px}.trip-card .trip-list{width:100%;margin:0}
 .ledger-head{background:var(--col-head);box-shadow:-14px 0 var(--col-head),14px 0 var(--col-head)}
+/* Dòng Cộng một nền, số đậm vừa, chỉ tổng Thành tiền đậm hẳn (GOT-HINH-THUC-01): màu nhóm cột đã có ở tiêu đề luôn dính trên màn. */
+.ledger tr.subtotal td{background:var(--col-head);font-weight:600}.ledger tr.subtotal td.amount-total{font-weight:700}
 .subtotal{background:var(--col-head);box-shadow:-14px 0 var(--col-head),14px 0 var(--col-head)}.subtotal td:last-child{padding-right:0}
 @media(max-width:1100px){.month-stats,.month-pay-slot{flex:none;width:100%}.month-pay-slot{overflow-x:auto}}
 @media(max-width:760px){.month-stats{grid-template-rows:34px 34px 34px auto}.month-stats .month-end{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}.month-pay-slot .pay-head{min-width:250px}}
 
 /* Ba nhóm tiền: đơn giá xanh lam, phụ phí vàng, thành tiền xanh lá. */
-.ledger .columns th.unit-h,.ledger tr.subtotal td.unit-total{background:var(--col-price);color:var(--col-price-ink)}
+.ledger .columns th.unit-h{background:var(--col-price);color:var(--col-price-ink)}
 /* :where(): màu thân cột nhường nền của dòng đang tích (so-khach-v7-row-act.css), như hai cột phí và Thành tiền. */
-.trip-list tr[data-row]>td.unit-price:where(:not(.missing):not(.price-differs)){background:var(--col-price-body);color:var(--col-price-ink)}
-.ledger .columns th.fee-h,.ledger tr.subtotal td.fee{background:var(--col-fee);color:var(--col-fee-ink)}
-.trip-list tr[data-row]>td.fee{background:var(--col-fee-body);color:var(--col-fee-ink)}
-.ledger .columns th:is(.vat-h,.amount-h),.ledger tr.subtotal td.amount-total{background:var(--col-total);color:var(--col-total-ink)}
-.trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
+.trip-list tr[data-row]>td.unit-price:where(:not(.missing):not(.price-differs)){background:var(--col-price-body)}
+.ledger .columns th.fee-h{background:var(--col-fee);color:var(--col-fee-ink)}
+.trip-list tr[data-row]>td.fee:where(:not(.fee-ask)){background:var(--col-fee-body)}
+.ledger .columns th:is(.vat-h,.amount-h){background:var(--col-total);color:var(--col-total-ink)}
+.trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}
 /* Ô đang sửa (tiền, chữ, ngày) cùng một khung: viền đậm ôm cả ô bảng, ô nhập không viền nằm gọn trong ô (góp ý 10/12/2026). */
@@ -260,7 +278,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SK-N9: ô ngày của khoản thu sổ gốc không có số liệu ghi chữ nhạt, không ghi "–" không tên. */
 .pay-list td.pay-unset{color:var(--ink-2);font-size:13px}
 /* Độ đậm theo CHUAN-GIAO-DIEN-01: ô bảng 400, cột kết quả (số tiền phiếu) 600, khoản sổ gốc và phiếu web như nhau. */
-.pay-list tbody td.num{font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.pay-list thead th.num{text-align:right}
+.pay-list tbody td.num{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.pay-list thead th.num{text-align:right}
 .pay-list .receipt-sum{font-size:inherit;font-weight:inherit}
 /* Ghi chú một dòng, dài quá thì "…", rê chuột thấy đủ (title). contain để chữ dài không kéo rộng cột. Chữ tự cắt chứ không để ô cắt,
    nên vùng bấm và viền focus đúng bằng phần nhìn thấy; clip chứ không hidden vì hidden vẫn cuộn được, Tab vào là chữ trôi mất. */
@@ -287,7 +305,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    chia nhiều tháng thì cột trừ nợ tự rộng ra theo phiếu dài nhất, tới 42% khối như trước (SO-GON-08 mục 30). Ô hẹp giữ dòng 32px để khung 1280×560 còn thấy đủ chuyến. */
 @container so-phieu (min-width:1000px){
   .pay-list .pay-date-col{width:8%}.pay-list .pay-method-col{width:7%}.pay-list .pay-amount-col{width:11%}.pay-list .pay-ref-col{width:44%}.pay-list .pay-alloc-col{width:24%}.pay-list .pay-act-col{width:6%}
-  .pay-list tbody tr.pay-row td{padding-top:9px;padding-bottom:9px}.pay-list tbody tr.pay-row td.pay-act{padding-top:4px;padding-bottom:4px}
+  .pay-list tbody tr.pay-row td{height:35px;padding-top:7px;padding-bottom:7px}.pay-list tbody tr.pay-row td.pay-act{padding-top:2px;padding-bottom:2px}
   .pay-list .alloc-lines{width:max-content;max-width:42cqw}}
 /* Ô hẹp (cửa sổ 761–1100px, kiểm thử 18/12/2026 SK-5): ghi chú lùi ít hơn để cột trừ nợ, kẹp giấy và ⋯ vẫn nằm trong ô. */
 @container so-phieu (max-width:720px){.pay-list :is(thead th,tbody td){padding-right:6px}.pay-list :is(thead,tbody) .pay-reference{padding-left:12px}.pay-list .pay-note{min-width:72px}}
@@ -329,5 +347,5 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .book-tasks>button:hover{background:var(--accent-soft)}
 .book-tasks .price-strip button,.book-tasks .loc-bar button,.book-tasks .loc-bar a{min-height:32px;margin:0;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:var(--accent-ink);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .book-tasks .loc-bar{border-color:var(--hit-line);background:var(--hit)}
-.book-tasks .sheet-new-strip{border-color:var(--new-line);background:var(--new)}
+
 .book-tasks .loc-bar .loc-clear{min-width:28px;padding:0;font-size:18px;text-decoration:none}

@@ -198,11 +198,12 @@ test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái
 
 test('Khác Sheet chỉ ở booking: nhãn nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
   const info = page.locator('tr[data-row="trip-11"]'), decide = page.locator('tr[data-row="trip-12"]');
-  assert.match(await text(info.locator('.sheet-tag')), /^Booking đổi Xem Tiền không đổi$/);
-  assert.match(await text(decide.locator('.sheet-tag')), /^KHÁC: ngày Xem$/);
+  assert.match(await text(info.locator('.sheet-tag')), /^Booking đổi$/);
+  assert.match(await info.locator('.sheet-diff').getAttribute('title'), /tiền không đổi/i);
+  assert.match(await text(decide.locator('.sheet-tag')), /^Khác ngày$/);
   assert.equal(await info.evaluate(node => node.classList.contains('sheet-info')), true);
   assert.equal(await decide.evaluate(node => node.classList.contains('sheet-info')), false);
-  const ink = row => row.locator('.sheet-tag').evaluate(node => getComputedStyle(node).color);
+  const ink = row => row.locator('.sheet-diff').evaluate(node => getComputedStyle(node).color);
   assert.notEqual(await ink(info), await ink(decide));
   await info.locator('.sheet-diff').click();
   const detail = page.locator('.sheet-detail');

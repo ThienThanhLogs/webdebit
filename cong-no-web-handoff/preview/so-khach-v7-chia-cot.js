@@ -6,11 +6,14 @@
  * phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, Shipper giữ tối thiểu SHIPPER_MIN (SO-GON-08 mục 20, gói 8: 20px Đơn giá
  * bớt ra thành của Shipper, trước Shipper bị ép tới 70px và chữ chủ hàng thành "…").
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
- *   1. Tuyến rồi Shipper, tới khi chữ dài nhất của tháng hiện đủ: chữ bị cắt là mất dữ liệu, tên cột phí hai dòng thì vẫn đọc được
- *      (THANH-CHUYEN-01; trước đó cột phí được trước nên sổ bảy cột phí ở màn 1920 vẫn cắt Tuyến).
+ *   1. Tuyến, Shipper rồi Consignee, tới khi chữ dài nhất của tháng hiện đủ: chữ bị cắt là mất dữ liệu, tên cột phí hai dòng thì vẫn
+ *      đọc được (THANH-CHUYEN-01; trước đó cột phí được trước nên sổ bảy cột phí ở màn 1920 vẫn cắt Tuyến).
  *   2. Cột phí riêng, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
  *   3. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
  *   4. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến.
+ * Màn rộng mà bảng vẫn phải cuộn ngang (chín, mười cột phí) thì ép cột chữ không cứu được gì: Hãng tàu đủ chữ; Shipper lấy thêm 1/10,
+ * Tuyến 2/5 phần khung rộng hơn mốc, tới khi đủ chữ hoặc chạm SHIPPER_SCROLL, ROUTE_SCROLL. Màn 1920 đọc đủ tuyến mà vẫn thấy sáu cột phí,
+ * màn 1440 không bị chữ đẩy hết cột phí ra ngoài (GOT-HINH-THUC-01).
  * Trần của Tuyến là ROUTE_MAX, tháng có tuyến dài hơn thì theo tuyến đó, tới ROUTE_LONG (SO-GON-08 mục 31). */
 const SoKhachV7ChiaCot = (() => {
   'use strict';
@@ -18,21 +21,28 @@ const SoKhachV7ChiaCot = (() => {
   const ROUTE_LONG = 420;
   const SHIPPER_MAX = 240;
   const SHIPPER_MIN = 90;
-  // Kiểu Đối soát, [ít nhất, vừa, nhiều nhất]. Cột Thành tiền chứa cả nhãn việc: 214 đủ nhãn dài nhất khi nhãn nằm dưới số, 244 đủ số và một nhãn
-  // trên một dòng, 320 đủ nhãn dài hoặc hai nhãn; rộng hơn nữa thì số đứng xa nhãn.
-  const RECON_ROUTE = [88, 160];
-  const RECON_AMOUNT = [214, 244, 320];
+  const STT_MIN = 48;
+  const CONTAINER_MIN = 104;
+  const ROUTE_SCROLL = 310;
+  const SHIPPER_SCROLL = 150;
+  const CARRIER_SCROLL = 88;
+  const CONSIGNEE_MAX = 180;
+  // Kiểu Đối soát, [ít nhất, vừa, nhiều nhất]. Cột "Cần xử lý" đứng sát trước Thành tiền: 96 đủ nhãn dài nhất trên một dòng, 220 đủ hai nhãn cạnh
+  // nhau; rộng hơn nữa thì nhãn đứng xa số. Thành tiền chỉ còn con số và nút ⋯.
+  const RECON_ROUTE = [80, 160];
+  const RECON_TODO = [96, 120, 220];
+  const RECON_AMOUNT = 146;
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
   /**
    * @param {number[]} base bề ngang tối thiểu của từng cột
-   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }>, routeNeed?: number, shipperNeed?: number }} opts
+   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }>, routeNeed?: number, shipperNeed?: number, consignee?: number, consigneeNeed?: number }} opts
    *   fit: bề ngang dành cho các cột (vùng sổ trừ lề); 0 khi chưa đo được. fees: cột phí riêng và bề ngang cần cho tên một dòng.
    *   routeNeed, shipperNeed: bề ngang để tuyến, tên shipper dài nhất của tháng hiện đủ (routeWidth, textWidth).
    * @returns {number[]}
    */
-  function spread(base, { fit, route, shipper = -1, fees = [], routeNeed = 0, shipperNeed = 0 }) {
+  function spread(base, { fit, route, shipper = -1, fees = [], routeNeed = 0, shipperNeed = 0, consignee = -1, consigneeNeed = 0 }) {
     const wide = base.slice();
     const total = () => wide.reduce((sum, value) => sum + value, 0);
     const spare = Math.floor(fit) - total();
@@ -43,10 +53,25 @@ const SoKhachV7ChiaCot = (() => {
       if (shipper >= 0) wide[shipper] += share;
       wide[route] += extra - share;
       if (fit && spare < 0) {
-        const fromRoute = Math.min(-spare, wide[route] - 110);
-        wide[route] -= fromRoute;
-        if (shipper >= 0) wide[shipper] -= Math.max(0, Math.min(-spare - fromRoute, wide[shipper] - SHIPPER_MIN));
-        if (total() > Math.floor(fit)) wide[route] += gapBeforePin(wide, Math.floor(fit), route);
+        // Thiếu chỗ: khoảng trống trong STT và Số container nhường trước, rồi mới tới chữ của Tuyến và Shipper. Nhường hết mà bảng vẫn phải
+        // cuộn ngang thì hai cột đó giữ nguyên: cột ghim cần thêm đệm trái, hẹp lại là cắt số container.
+        let short = -spare;
+        const text = [[route, 110], ...(shipper >= 0 ? [[shipper, SHIPPER_MIN]] : [])], air = [[0, STT_MIN], [1, CONTAINER_MIN]];
+        const room = [...air, ...text].reduce((sum, [index, least]) => sum + Math.max(0, wide[index] - least), 0);
+        for (const [index, least] of short <= room ? [...air, ...text] : text) {
+          const give = Math.max(0, Math.min(short, wide[index] - least));
+          wide[index] -= give;
+          short -= give;
+        }
+        if (total() > Math.floor(fit)) {
+          const roomy = Math.floor(fit) - REF_FIT;
+          if (roomy > 0) {
+            wide[2] = Math.max(wide[2], CARRIER_SCROLL);
+            wide[route] = Math.max(wide[route], Math.min(ROUTE_SCROLL, Math.ceil(routeNeed), base[route] + Math.floor(roomy * 0.4)));
+            if (shipper >= 0) wide[shipper] = Math.max(wide[shipper], Math.min(SHIPPER_SCROLL, Math.ceil(shipperNeed), base[shipper] + Math.floor(roomy * 0.1)));
+          }
+          wide[route] += gapBeforePin(wide, Math.floor(fit), route);
+        }
       }
       return wide;
     }
@@ -63,6 +88,7 @@ const SoKhachV7ChiaCot = (() => {
     };
     fill(route, Math.min(ROUTE_LONG, routeNeed));
     if (shipper >= 0) fill(shipper, Math.min(SHIPPER_MAX, shipperNeed));
+    if (consignee >= 0) fill(consignee, Math.min(CONSIGNEE_MAX, consigneeNeed));
     const wants = fees.map(fee => ({ index: fee.index, more: Math.max(0, Math.ceil(fee.need) - wide[fee.index]) }))
       .filter(fee => fee.more > 0).sort((a, b) => a.more - b.more);
     for (const fee of wants) {
@@ -98,28 +124,33 @@ const SoKhachV7ChiaCot = (() => {
   }
 
   /**
-   * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền; Shipper, Consignee (giữa Hãng tàu
-   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Chỗ dư: Tuyến tới trần, Thành tiền đủ hai nhãn, rồi chia đều cho các cột trừ STT và Thành tiền.
+   * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền, trừ cột sát Thành tiền: nó thành
+   * cột "Cần xử lý" (so-khach-v7-kieu-bang-ui.js). Shipper, Consignee (giữa Hãng tàu và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Chỗ dư: Tuyến
+   * rồi Shipper đủ chữ, Cần xử lý đủ hai nhãn, Tuyến tới trần, còn lại chia đều cho các cột từ Hãng tàu tới Tuyến; Số container, Cần xử lý và Thành tiền giữ nguyên.
    * @param {number[]} base bề ngang tối thiểu của từng cột (baseWidths)
-   * @param {{ fit: number, route: number, routeNeed?: number }} opts
+   * @param {{ fit: number, route: number, routeNeed?: number, shipper?: number, shipperNeed?: number }} opts
    * @returns {number[]}
    */
-  function reconWidths(base, { fit, route, routeNeed = 0 }) {
-    const last = base.length - 1;
-    const wide = base.map((value, index) => index > route && index < last ? 0 : value);
+  function reconWidths(base, { fit, route, routeNeed = 0, shipper = -1, shipperNeed = 0 }) {
+    const last = base.length - 1, todo = last - 1;
+    const wide = base.map((value, index) => index > route && index < todo ? 0 : value);
     wide[route] = RECON_ROUTE[1];
-    wide[last] = RECON_AMOUNT[1];
+    wide[todo] = RECON_TODO[1];
     const spare = () => Math.floor(fit) - wide.reduce((sum, value) => sum + value, 0);
     if (spare() < 0) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
-    // Khung hẹp (768px): STT, Hãng tàu về mức của sổ có cột Cước tàu, rồi Thành tiền (nhãn xuống dòng dưới được), cuối cùng mới tới Tuyến nhường để
-    // bảng không phải cuộn ngang.
+    // Khung hẹp (768px): STT, Hãng tàu về mức của sổ có cột Cước tàu, Số container và Thành tiền vừa đủ chữ, rồi Cần xử lý, cuối cùng mới tới Tuyến nhường để bảng
+    // không phải cuộn ngang.
     if (fit && spare() < 0) {
       wide[0] = Math.min(wide[0], 48);
+      wide[1] = Math.min(wide[1], 96);
       wide[2] = Math.min(wide[2], 72);
-      for (const [index, least] of [[last, RECON_AMOUNT[0]], [route, RECON_ROUTE[0]]]) wide[index] = Math.max(least, wide[index] + Math.min(0, spare()));
+      for (const [index, least] of [[last, RECON_AMOUNT], [todo, RECON_TODO[0]], [route, RECON_ROUTE[0]]]) wide[index] = Math.max(least, wide[index] + Math.min(0, spare()));
     }
-    for (const [index, most] of [[route, routeCap(routeNeed)], [last, RECON_AMOUNT[2]]]) wide[index] += Math.max(0, Math.min(spare(), most - wide[index]));
-    const grow = wide.flatMap((value, index) => value && index && index < last ? [index] : []);
+    const shown = shipper >= 0 && wide[shipper] ? [[shipper, Math.min(SHIPPER_MAX, Math.ceil(shipperNeed))]] : [];
+    for (const [index, most] of [[route, Math.min(ROUTE_LONG, Math.ceil(routeNeed))], ...shown, [todo, RECON_TODO[2]], [route, routeCap(routeNeed)]]) {
+      wide[index] += Math.max(0, Math.min(spare(), most - wide[index]));
+    }
+    const grow = wide.flatMap((value, index) => value && index > 1 && index <= route ? [index] : []);
     const each = Math.max(0, Math.floor(spare() / grow.length));
     for (const index of grow) wide[index] += each;
     wide[route] += Math.max(0, spare());
@@ -176,17 +207,24 @@ const SoKhachV7ChiaCot = (() => {
 
   /**
    * Bề ngang tối thiểu của từng cột, theo thứ tự cột của bảng chuyến. Cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề
-   * phải cho nút ⋯ cuối dòng (36px + đệm, NUT-XOA-DONG-02). Cột phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột
-   * phí trống chỉ cần chỗ cho tên loại hai dòng và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường (spread).
+   * phải cho nút ⋯ cuối dòng (36px + đệm, NUT-XOA-DONG-02). Cột phí vừa đủ tổng in đậm của tháng cộng đệm hai bên (`totals`, chữ của
+   * từng cột phí riêng rồi cột Khác; không đo được thì 100px): phần dôi ra về Tuyến, Shipper. Số chữ số của tổng không đổi thì cột
+   * đứng yên. Cột phí trống chỉ cần chỗ cho tên loại hai dòng và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường (spread).
    * ocean: sổ có cột Cước tàu (COT-CUOC-TAU-01) bớt 12px STT, 16px Hãng tàu, 8px Đơn giá có bảng giá (giá của sổ ít hơn một chữ
-   * số) để ô Cước tàu nằm trọn trong khung 1265 khi chưa cuộn; cột phí riêng của sổ còn trống rộng 78px cho "Phí phát sinh".
-   * @param {{ shipper: boolean, consignee: boolean, vat: boolean, priceTable: boolean, family?: string, empty: boolean[], book: boolean[], ocean: boolean }} opts
+   * số) để ô Cước tàu nằm trọn trong khung 1265 khi chưa cuộn; cột phí riêng của sổ (và DV hải quan, Nội địa) còn trống rộng 78px
+   * để tên nằm gọn hai dòng.
+   * @param {{ shipper: boolean, consignee: boolean, vat: boolean, priceTable: boolean, family?: string, empty: boolean[], book: boolean[], ocean: boolean, totals?: Array<string | null> }} opts
    * @returns {number[]}
    */
-  function baseWidths({ shipper, consignee, vat, priceTable, family, empty, book, ocean }) {
+  function baseWidths({ shipper, consignee, vat, priceTable, family, empty, book, ocean, totals = [] }) {
     const price = priceTable ? priceTableWidth(family) - (ocean ? 8 : 0) : 116;
+    const feeWidth = (text, least) => {
+      const need = text && measure(text, family && `600 14px ${family}`);
+      return need ? Math.max(least, Math.ceil(need) + 22) : 100;
+    };
     return [ocean ? 48 : 60, 116, ocean ? 72 : 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, price,
-      ...empty.map((none, index) => !none ? 100 : ocean && book[index] ? 78 : 60), 100, ...(vat ? [104] : []), 160];
+      ...empty.map((none, index) => !none ? feeWidth(totals[index], 78) : ocean && book[index] ? 78 : 60), totals.length ? feeWidth(totals.at(-1) ?? '0', 90) : 100,
+      ...(vat ? [104] : []), 160];
   }
 
   return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, routeWidth, textWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };

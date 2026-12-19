@@ -29,7 +29,7 @@ test('Máy tính mở Chi tiết; Đối soát chỉ còn cột nhận ra chuy�
   const before = await page.evaluate(() => [document.querySelector('tr[data-row="trip-31"]').cells.length, document.querySelector('tr[data-row="trip-31"]').offsetHeight]);
   await press(page, true);
   const names = await visibleHeads(page);
-  assert.deepEqual(names.filter(name => name !== 'Shipper'), ['STT', 'Số container', 'Hãng tàu', 'Ngày chuyến', 'Tuyến', 'Thành tiền']);
+  assert.deepEqual(names.filter(name => name !== 'Shipper'), ['STT', 'Số container', 'Hãng tàu', 'Ngày chuyến', 'Tuyến', 'Cần xử lý', 'Thành tiềngồm VAT']);
   assert.equal(await page.locator('.fee-cols-toggle, .fee-col-add').count(), 0, 'không có cột phí thì không có nút về cột phí');
   assert.deepEqual(await page.evaluate(() => [document.querySelector('tr[data-row="trip-31"]').cells.length, document.querySelector('tr[data-row="trip-31"]').offsetHeight]), before);
   assert.deepEqual(await sideways(page), [0, 0]);
@@ -76,7 +76,7 @@ const asks = world => {
   world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: 4, review: [ask(32, 'WEB_NO_FEE', '1200000', '0'),
     ask(33, 'TYPED_CONFLICT', '700000', '700000'), ask(34, 'WEB_NO_FEE', '1200000', '0'), ask(35, 'TOTAL_DIFF', '900000', '400000')] };
 };
-const label = (id, text) => `tr[data-row="trip-${id}"] .trip-todo:text-is("${text}")`;
+const label = (id, text) => `tr[data-row="trip-${id}"] .trip-todo:has-text("${text}")`;
 const recon = page => page.getAttribute('.view-switch [data-recon="true"]', 'aria-pressed');
 
 test('Đối soát: mỗi việc còn thiếu một nhãn nói rõ lý do, bấm nhãn nào tới đúng việc đó', async () => withPage(async ({ page, world }) => {
@@ -107,6 +107,60 @@ test('Đối soát: mỗi việc còn thiếu một nhãn nói rõ lý do, bấm
   assert.equal(await recon(page), 'false');
   assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-34"] td.fee-ask')));
   assert.equal(await page.locator('.ps-pop').count(), 0);
+  assert.deepEqual(posts(world), []);
+}, asks));
+
+// GOT-HINH-THUC-01: đủ loại trạng thái trong một tháng (chờ kiểm, đã loại, khác Sheet, chờ duyệt, chờ tab Sheet) mà dòng không cao thấp.
+const states = world => {
+  asks(world);
+  world.trips.push(trip(36, '07', 'DEMU1000036', { status: 'pending_review', amount_vnd: null, review_reason: 'WEB_DUPLICATE', editable: false }),
+    trip(37, '08', 'DEMU1000037', { status: 'rejected', amount_vnd: null, editable: false, info_editable: false }));
+  const differs = (id, field, date) => ({ sync_state: 'CONFLICT', existing_id: id, existing_kind: 'trip', changed_fields: [field], container: `DEMU10000${id}`, event_date: date, source_row: id });
+  world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 1, conflict_count: 2, waiting_count: 1, items: [differs(31, 'booking', '2026-09-02'), differs(33, 'event_date', '2026-09-24'),
+    { sync_state: 'NEW', source_row: 5, book_match: 'COMMODITY_UNKNOWN', event_date: '2026-09-20', container: 'NEWU1234567', carrier: 'WH', shipper: 'Chủ thử', origin: 'Kho Mẫu Thử Nghiệm Số 15', destination: 'Cảng Mẫu Thử Hai' }],
+  waiting_items: [{ sync_state: 'WAITING', sync_reason: 'CONTAINER_REUSED_OR_CHANGED', source_row: 12, event_date: '2026-09-21', container: 'WAITU0000001', carrier: 'WH', origin: 'Nơi A', destination: 'Nơi B',
+    changed_fields: [], existing_kind: null, existing_id: null }] };
+};
+test('Dòng không cao thấp theo trạng thái: mọi dòng chuyến một chiều cao, ở cả hai kiểu xem; Thành tiền ở Đối soát chỉ chứa con số', async () => withPage(async ({ page }) => {
+  for (const width of [1920, 1280, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await reload(page);
+    for (const recon of [false, true]) {
+      await press(page, recon);
+      const got = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.trip-card tr:is([data-row]:not(.adjustment),.off-book)')];
+        return { count: rows.length, heights: [...new Set(rows.map(row => Math.round(row.getBoundingClientRect().height)))],
+          amounts: rows.filter(row => row.dataset.row).map(row => row.querySelector('td.trip-amount').innerText.trim()) };
+      });
+      assert.deepEqual([got.count, got.heights], [9, [35]], `${width}px, ${recon ? 'Đối soát' : 'Chi tiết'}`);
+      if (recon) for (const amount of got.amounts) assert.match(amount, /^(?:(?:tạm\s*)?\d{1,3}(?:\.\d{3})+|—)$/i, `${width}px: ${amount}`);
+    }
+  }
+}, states));
+
+test('Chưa trừ cước tàu: con số có chữ "tạm", đầu tháng đếm và bấm tới đúng ô cước; chép ô chỉ lấy số', async () => withPage(async ({ page, world }) => {
+  const amount = page.locator('tr[data-row="trip-34"] td.trip-amount');
+  const weight = id => page.locator(`tr[data-row="trip-${id}"] td.trip-amount`).evaluate(cell => getComputedStyle(cell).fontWeight);
+  for (const recon of [true, false]) {
+    await press(page, recon);
+    assert.match(await amount.innerText(), /^tạm\s*152\.000\.000$/);
+    assert.ok(Number(await weight(34)) < Number(await weight(31)), 'số chưa chốt không đậm bằng số đã chốt');
+    assert.equal(await page.locator('td.amount-over').count(), 1, 'chỉ chuyến thiếu cước mới có chữ "tạm"');
+  }
+  const copied = await page.evaluate(() => {
+    const td = document.querySelector('tr[data-row="trip-34"] td.trip-amount');
+    td.focus();
+    const data = new DataTransfer();
+    td.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+    return data.getData('text/plain');
+  });
+  assert.equal(copied, '152000000');
+  const badge = page.locator('.month-missing[data-todo="ocean"]');
+  assert.equal(await badge.innerText(), '1 thiếu cước');
+  await press(page, true);
+  await badge.click();
+  assert.equal(await recon(page), 'false');
+  assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-34"] td.fee-ask')));
   assert.deepEqual(posts(world), []);
 }, asks));
 

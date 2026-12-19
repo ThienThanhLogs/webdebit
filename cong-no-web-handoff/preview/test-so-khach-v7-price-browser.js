@@ -20,7 +20,7 @@ test('chuyến chưa có giá: nhãn "chờ điền giá" cùng dòng, áp cả 
   assert.equal(await missing.innerText(), 'chờ điền giá');
   assert.match(await missing.getAttribute('title'), /Bảng giá có 85\.000\.000/);
   const typed = page.locator('[data-row="trip-11"] td').nth(6);
-  assert.match(await typed.innerText(), /^50\.000\.000\s*≠ bảng$/);
+  assert.match(await typed.innerText(), /^≠ bảng\s*50\.000\.000$/);
   assert.match(await typed.getAttribute('title'), /Khác bảng giá: bảng 55\.000\.000/);
   assert.ok((await typed.boundingBox()).height <= 40, 'ô Đơn giá một dòng');
   // SO-GON-08 gói 8: sổ thường có Đơn giá 116px; sổ có bảng giá ít nhất 136px (Segoe UI), phông rộng hơn như DejaVu trên CI thì

@@ -20,7 +20,6 @@
       const tableRow = button.closest('tr');
       if (tableRow.nextElementSibling?.classList.contains('sheet-detail')) {
         tableRow.nextElementSibling.remove();
-        button.textContent = 'Xem';
         button.setAttribute('aria-expanded', 'false');
         return;
       }
@@ -40,17 +39,18 @@
       }
       const info = tableRow.classList.contains('sheet-info');
       const heading = info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
-      const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>↳ ${heading}</strong><span>${escape(trip.container)}</span></div>`
+      const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>${heading}</strong><span>${escape(trip.container)}</span><button type="button" class="sheet-detail-close">Đóng</button></div>`
         + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
-      button.textContent = 'Đóng';
       button.setAttribute('aria-expanded', 'true');
     };
     root.addEventListener('click', event => {
-      const button = event.target.closest('.sheet-diff');
+      const closer = event.target.closest('.sheet-detail-close');
+      const button = closer ? closer.closest('.sheet-detail').previousElementSibling?.querySelector('.sheet-diff') : event.target.closest('.sheet-diff');
       if (!button) return;
       event.stopImmediatePropagation();
       openSheetDetail(button);
+      if (closer) button.focus({ preventScroll: true });
     });
     root.addEventListener('click', api.tracked(async event => {
       const action = event.target.closest('[data-sheet-decision]');
@@ -73,7 +73,7 @@
         if (!dateCell) { detailNotice('Dòng này không sửa được ngày ở đây.'); return; }
         detail.remove();
         const diffButton = row.querySelector('.sheet-diff');
-        if (diffButton) { diffButton.textContent = 'Xem'; diffButton.setAttribute('aria-expanded', 'false'); }
+        diffButton?.setAttribute('aria-expanded', 'false');
         ctx.openInfoEdit(dateCell);
         const input = dateCell.querySelector('input');
         input.value = dateText(trip.event_date);

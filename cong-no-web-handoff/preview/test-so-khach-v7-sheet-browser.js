@@ -19,10 +19,11 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   await settled(page);
   assert.match(await page.locator('.sheet-detail').innerText(), /Điểm đi/);
   assert.equal(await page.locator('.sheet-detail').count(), 1);
-  assert.equal(await page.locator('[data-row="legacy-21"] .sheet-diff').innerText(), 'Đóng');
-  await page.locator('[data-row="legacy-21"] .sheet-diff').click();
+  // Nhãn trên dòng không đổi chữ khi khung mở; khung có nút Đóng, đóng xong con trỏ về nhãn.
+  assert.equal(await page.locator('[data-row="legacy-21"] .sheet-diff').getAttribute('aria-expanded'), 'true');
+  await page.locator('.sheet-detail-close').click();
   assert.equal(await page.locator('.sheet-detail').count(), 0);
-  assert.equal(await page.locator('[data-row="legacy-21"] .sheet-diff').innerText(), 'Xem');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('[data-row="legacy-21"] .sheet-diff')), true);
   await page.locator('[data-row="legacy-21"] .sheet-diff').click();
   await page.locator('.sheet-detail [data-sheet-decision="keep_web"]').click();
   await page.waitForFunction(() => !document.querySelector('[data-row="legacy-21"].sheet-conflict'));
@@ -41,7 +42,7 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   assert.match(await page.locator('.sheet-new-strip').innerText(), /1 chuyến mới từ Sheet chờ duyệt/);
   await page.locator('.sheet-new-next').click();
   await page.waitForFunction(() => document.querySelector('tr.sheet-new .sheet-row-approve') === document.activeElement);
-  assert.match(await page.locator('tr.sheet-new').innerText(), /CHỜ DUYỆT[\s\S]*Sheet chưa ghi mặt hàng/);
+  assert.match(await page.locator('tr.sheet-new').innerText(), /Chờ duyệt[\s\S]*Sheet chưa ghi mặt hàng/);
   assert.match(await page.locator('tr.sheet-new .sheet-why').getAttribute('title'), /Đúng khách này thì bấm Duyệt/);
   await shot('duyet-tai-hang');
   await page.locator('tr.sheet-new .sheet-row-approve').click();
@@ -88,7 +89,7 @@ test('CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet hiện xám ở tháng của n�
   await viewMonth(page, '2026-09');
   const row = page.locator('tr.sheet-waiting');
   assert.equal(await row.count(), 1);
-  assert.match(await row.innerText(), /WAITU0000001[\s\S]*CHỜ TAB SHEET[\s\S]*Không cần làm gì/);
+  assert.match(await row.innerText(), /WAITU0000001[\s\S]*Chờ tab Sheet[\s\S]*Không cần làm gì/);
   assert.match(await row.locator('.sheet-why').getAttribute('title'), /tab có dòng riêng thì dòng này thành chuyến mới như thường/);
   assert.equal(await row.locator('button').count(), 0);
   assert.equal(await page.locator('tr.sheet-conflict, tr.sheet-new').count(), 0);
@@ -106,7 +107,7 @@ test('DONG-MO-BOOKING-01: chuyến booking sổ chưa có hiện mờ cuối b�
   await viewMonth(page, '2026-09');
   const row = page.locator('tr.booking-missing');
   assert.equal(await row.count(), 1, 'BOTHU0000002 đã hiện thành dòng chờ tab Sheet nên không vẽ lần hai');
-  assert.match(await row.innerText(), /MISSU0000001[\s\S]*CHƯA VÀO SỔ[\s\S]*18\/09\/2026/);
+  assert.match(await row.innerText(), /MISSU0000001[\s\S]*Chưa vào sổ[\s\S]*18\/09\/2026/);
   assert.doesNotMatch(await row.innerText(), /→/, 'không có tuyến thì không vẽ mũi tên');
   assert.match(await row.getAttribute('title'), /Tháng cũ máy không tự thêm/);
   assert.equal(await row.locator('button, input').count(), 0);
