@@ -291,6 +291,24 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
 - **Khi đỏ trên CI mà xanh ở máy:** chạy lại riêng file test; nếu vẫn xanh thì so phiên bản Chromium và `npm ci` (bản
   Playwright ghim trong `package.json`), vì bộ quét không phụ thuộc phông. Không đẩy thử từng lần.
 
+### Soi web thật
+
+Người dùng chốt 19/12/2026 ("mở web lên xem UI UX hiện tại trên web prod thì sẽ chính xác hơn", rồi "Làm luôn"): việc giao diện bắt đầu
+bằng soi web thật để tìm chỗ cần sửa, rồi sửa và thử trên bản thử. Lý do có số đo: hôm đó bộ quét trên bản thử sạch lỗi mà trang
+Thông tin cty thật dài hơn 40 màn hình, tên khách rớt tới 6 dòng, vì dữ liệu giả có tên 10 chữ còn tên thật dài tới 80.
+
+- **Lệnh:** `node scripts/soi-web-that.js [--trang <tên,…>] [--so <mã,…>|het] [--ban-sua] [--anh <thư mục>] [--json <file>]`, chạy ở máy
+  vào được web (`WEBDEBIT_WEB_URL`). Nó mở trang thật ở 390, 800, 1265, 1905px, đo bằng cùng bộ đo của bản thử và **chỉ in chỗ bản thử
+  không có**: chữ rớt dòng, bị cắt, khó đọc, mục cao hơn một màn, trang thật dài gấp đôi bản thử. `--so het` đi hết mọi sổ khách (vài phút).
+- **Trước khi merge một PR giao diện:** chạy lại với `--ban-sua` trên trang đã sửa: CSS, JS, HTML lấy từ worktree, dữ liệu lấy từ web thật.
+- **Thấy "dữ liệu giả ngắn hơn thật"** thì kéo dữ liệu giả của trang đó cho giống hình dạng thật (độ dài tên, số dòng, số khách; chỉ dùng
+  số đếm, không chép nội dung) trong cùng PR, để bộ quét và CI giữ được lỗi đó về sau.
+- **Chỉ đọc và không lộ chữ:** mọi lệnh không phải GET, nhịp `/presence` và lượt ra máy chủ khác bị chặn trong trình duyệt của lệnh; kết quả
+  chỉ có tên phần tử và số đếm; ảnh chỉ chụp sau khi xáo mọi chữ và số (trừ nhãn có sẵn trong mã nguồn), đặt ngoài repo. Ảnh đó để tự
+  xem, không gắn vào thẻ việc hay PR; ảnh Trước/Sau vẫn lấy từ bản thử.
+- **Không thay bản thử và CI:** web thật không bấm được lệnh ghi, không có trạng thái lỗi hay trống theo ý muốn. Lệnh chỉ đo trang lúc vừa
+  mở; hộp thoại và menu vẫn đo bằng bản đồ màn trên bản thử. Không chạy trong CI (runner không vào được web).
+
 ### CI trên runner GitHub
 
 **ĐÃ TRIỂN KHAI** (nguồn: `.github/workflows/test.yml`): từ 21/10/2026 repo chuyển public và mọi job

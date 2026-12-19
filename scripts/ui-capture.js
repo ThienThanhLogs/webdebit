@@ -21,7 +21,8 @@ const HEADING = '## Ảnh chụp giao diện';
 const STEP_TIMEOUT = 5000;
 // Cùng luật với kiểm mockup trong agent-run.ps1 (Test-MockupRules).
 const TECH = /\b(D0\d|Q0\d|S1\d|fixture|RAM|revision|API|guardrail|GUARDRAIL|ids\s*=)/;
-const ABBR_MONEY = /\d+([.,]\d+)?\s?(tr|triệu|k)\b/;
+// Không dùng \b sau đơn vị: với JS, "ê" không phải chữ nên "Dòng 9–14 trên Sheet" từng bị coi là "14 tr".
+const ABBR_MONEY = /\d+([.,]\d+)?\s?(tr|triệu|k)(?![\p{L}\d])/u;
 
 function readCapture() {
   const text = fs.readFileSync(specPath, 'utf8');

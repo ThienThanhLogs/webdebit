@@ -30,7 +30,7 @@ Skill này bổ sung cho [quy trình frontend](../../../docs/development.md#quy-
 - mục đích màn và nó đang ở bước nào của `UX-NEN-01`;
 - câu hỏi người dùng mang tới, theo thứ tự ưu tiên; khối nào trả lời câu nào;
 - hành động chính và phụ;
-- vấn đề hiện tại kèm bằng chứng quan sát được (ảnh render, số đo trên `hao` chỉ đọc, lời người dùng);
+- vấn đề hiện tại kèm bằng chứng quan sát được (ảnh render, số đo trên `hao` chỉ đọc, lời người dùng). Sửa màn đang chạy thì soi web thật trước: `node scripts/soi-web-that.js --trang <màn> --anh <scratchpad>` ([cách làm](../../../docs/development.md#soi-web-thật)), chỉ đọc, chữ và số trong ảnh đã xáo;
 - ràng buộc nghiệp vụ, kỹ thuật, dữ liệu: dữ liệu đã có trong DB/API hay phải thêm (đọc schema thật).
 
 Tách điều đã biết với giả định. Đọc tài liệu và code trước khi hỏi; chỉ hỏi khi câu trả lời đổi đáng kể phương án. Hỏi "có thật cần màn hay khối này không?".
@@ -71,6 +71,7 @@ Dùng từ nghiệp vụ người dùng quen; không để thuật ngữ kỹ th
   node scripts/ui-capture.js --spec <spec.md> --root "$S/truoc" --out "$S/ui-before" --label before
   node scripts/ui-capture.js --spec <spec.md> --root "$S/sau" --out "$S/ui-after" --label after --compare "$S/ui-before/report.json"
   ```
+- Soi bản sửa với dữ liệu thật: `node scripts/soi-web-that.js --trang <màn> --ban-sua --anh "$S/that"`. Còn dòng nào thì sửa, hoặc kéo dữ liệu giả cho giống hình dạng thật. Không tới được web thì nói rõ là chưa soi.
 - Đọc `$S/ui-after/checks.md`: dòng "MỚI" là do lần sửa này (cỡ chữ dưới 12px, tương phản dưới 4.5:1, chữ kỹ thuật hay tiền viết tắt lọt lên màn, vùng bấm dưới 40px, cuộn ngang, focus không có viền). Mở ảnh PNG để tự xem thứ tự chú ý.
 - Phần đo bố cục trong cùng `checks.md`: chữ ngắn (nút, tiêu đề, số tiền, nhãn) rớt dòng, khối bị cắt mà không có "…", mép thẻ cùng cấp lệch 1–6px, số tiền cùng thẻ hay bảng lệch mép phải, thẻ lồng trong thẻ, hai hàng thẻ cùng số thẻ mà chia cột ở chỗ khác nhau. Đây là các lỗi người dùng đã chê 17–18/12/2026 ("lệch", "rớt dòng tùm lum", "thẻ lồng trong khung xanh", "không cân đối"); chạy trên bản Tổng quan trước PR 1075, script bắt đúng thẻ lồng và chữ rớt dòng. **Trước khi đưa người dùng xem** ảnh, bản bấm thử hay canvas: không còn dòng MỚI thuộc các loại này, dòng nào giữ lại thì nói lý do trong báo cáo. Người dùng không phải là người soát lỗi đo được.
 - Lớp giả chỉ trả những gì file dữ liệu giả có. Trạng thái cần dữ liệu khác thì thêm vào file đó; không dựng được thì xem bằng trình duyệt trên bản diễn tập hoặc `hao` chỉ đọc, và nói rõ phần nào chưa chụp được.

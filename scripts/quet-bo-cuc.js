@@ -54,6 +54,7 @@ const THEM_TRANG_THAI = {
   'noi-wechat': ['3-bat-nguoi'],
   'so-khach-v7-live': ['3-phieu-thu-xem-lai', '4-ghi-phieu-thu', '5-doi-soat-hoi-phi'],
   'theo-doi-viec': ['2-bang-cot', '3-mo-the', '4-them-viec'],
+  'thong-tin-cty': ['2-mo-mot-khach'],
   'viec-can-lam': ['2-mo-mot-so'],
 };
 

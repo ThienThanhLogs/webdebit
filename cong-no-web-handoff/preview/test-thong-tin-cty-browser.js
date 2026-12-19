@@ -5,6 +5,7 @@ const path = require('node:path');
 const { launchShared, test } = require('./shared-browser.js');
 
 // THONG-TIN-CTY-01: tab Thông tin cty, chỉ xem. Dữ liệu giả; trang không được gửi lệnh ghi nào ngoài presence.
+const LONG_NAME = 'KHONG CO THAT FRESH FRUIT IMPORT EXPORT AND LOGISTICS SERVICES JOINT STOCK CO.,LTD';
 const INFO = {
   available: true, read_at: '2026-11-12T07:05:00+00:00',
   accounts: [
@@ -16,11 +17,13 @@ const INFO = {
   ],
   customers: [
     { name: 'Công Ty Thử Một', company: 'THU MOT COMPANY LIMITED', rows: [3, 9], shipper: 'THU MOT COMPANY LIMITED\n1 FAKE ST',
-      invoice: 'CONG TY TNHH THU MOT\nMST: 0000000001\n' + 'Dia chi rat dai '.repeat(12), bank: 'NH Gia A\nSTK 111' },
+      invoice: 'CONG TY TNHH THU MOT\nMST: 0000000001\n' + 'Dia chi rat dai '.repeat(12), bank: 'NH Gia A\nSTK 111', header: { tax_id: '0000000001' } },
+    // Hình dạng gặp trên web thật 19/12/2026: tên 80 chữ, ngân hàng 20 dòng; máy chủ không tách được MST, trong khối chỉ có số điện thoại.
+    { name: LONG_NAME, company: LONG_NAME, rows: [60, 79], shipper: LONG_NAME, invoice: 'CONG TY TNHH TEN RAT DAI\n0000000002', header: { tax_id: null }, bank: Array.from({ length: 20 }, (_, i) => `DONG NGAN HANG ${i + 1}`).join('\n') },
     { name: '测试贸易', company: '测试贸易', rows: [11, 11], shipper: '', invoice: 'CE SHI TRADING CO.,LTD', bank: '' },
     ...Array.from({ length: 70 }, (_, index) => ({ name: `Khach Thu ${index + 3}`, company: `Khach Thu ${index + 3}`, rows: [20 + index, 20 + index], shipper: '', invoice: `KHACH THU ${index + 3} CO.,LTD`, bank: '' })),
   ],
-  counts: { accounts: 2, customers: 72 },
+  counts: { accounts: 2, customers: 73 },
 };
 
 function makeServer(state) {
@@ -74,17 +77,27 @@ test('Thông tin cty: thẻ tài khoản, danh sách khách giới hạn 60, tì
   assert.deepEqual(await page.locator('.ttc-account').first().locator('dt').allInnerTexts(), ['ACC NAME', 'BANK NAME', 'ACCOUNT NUMBER']);
   await page.locator('.ttc-account summary').first().click();
   assert.equal(await page.locator('.ttc-customer').count(), 60);
-  assert.equal(await page.locator('#customer-count').innerText(), '60 / 72 khách, gõ để tìm');
-  assert.match(await page.locator('.ttc-customer').first().innerText(), /CONG TY TNHH THU MOT\nMST: 0000000001/);   // giữ xuống dòng
+  assert.equal(await page.locator('#customer-count').innerText(), '60 / 73 khách, gõ để tìm');
+  // Thu gọn: tên, tên trên hóa đơn, MST, nút chép; bấm thì bung đủ khối, giữ xuống dòng, kèm dòng trên Sheet.
+  const first = page.locator('.ttc-customer').first();
+  assert.deepEqual([await first.locator('h3').innerText(), await first.locator('.ttc-sub').innerText(), await first.locator('.ttc-tax').innerText()], ['Công Ty Thử Một', 'CONG TY TNHH THU MOT', 'MST 0000000001']);
+  assert.equal(await page.locator('.ttc-full:visible').count(), 0);
+  assert.equal(await page.locator('.ttc-customer').nth(1).locator('.ttc-tax').innerText(), '', 'dãy 10 số không rõ là gì thì không gọi là MST');
+  await first.locator('.ttc-copy').click();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^CONG TY TNHH THU MOT\r?\nMST: 0000000001\r?\nDia chi/);
+  assert.equal(await first.evaluate(node => node.open), false, 'bấm Chép hóa đơn không bung khách');
+  await page.waitForFunction(() => document.querySelector('.ttc-customer .ttc-copy').textContent === 'Chép hóa đơn');   // trả lại đúng chữ của nút
+  await first.locator('h3').click();
+  assert.match(await first.locator('.ttc-full').innerText(), /CONG TY TNHH THU MOT\nMST: 0000000001/);
+  assert.match(await first.locator('.ttc-full').innerText(), /Dòng 3–9 trên Sheet/);
 
   await page.locator('#customer-filter').fill('cong ty thu mot');
   assert.equal(await page.locator('.ttc-customer').count(), 1);
-  assert.equal(await page.locator('#customer-count').innerText(), '1 / 72 khách');
+  assert.equal(await page.locator('#customer-count').innerText(), '1 / 73 khách');
+  assert.equal(await page.locator('.ttc-full').isVisible(), true, 'tìm còn một khách thì bung sẵn');
   assert.match(page.url(), /\?q=cong\+ty\+thu\+mot$/);
   await page.locator('#customer-filter').fill('0000000001');   // tìm cả trong khối hóa đơn (MST)
   assert.equal(await page.locator('.ttc-customer h3').innerText(), 'Công Ty Thử Một');
-  const who = await page.locator('.ttc-customer .ttc-who').innerText();
-  assert.match(who, /THU MOT COMPANY LIMITED\s+Dòng 3–9 trên Sheet/);   // tên công ty khác tên ngắn thì hiện thêm, kèm dòng trên Sheet
   assert.match(await page.locator('.ttc-customer').innerText(), /Bản shipper\s+THU MOT COMPANY LIMITED\s+1 FAKE ST/);
   await page.locator('#customer-filter').fill('测试');
   assert.equal(await page.locator('.ttc-customer h3').innerText(), '测试贸易');
@@ -135,6 +148,10 @@ test('Thông tin cty: khung 1265×560 có menu lọt khung, không cuộn ngang;
     const search = await page.locator('.ttc-search').boundingBox(), account = await page.locator('.ttc-account').first().boundingBox();
     assert.ok(search.y < 180 && account.y < 180, `ô tìm và tài khoản thấy ngay (dưới dải thẻ 40px): ${search.y}, ${account.y}`);
     assert.ok((await page.locator('#refresh-data').boundingBox()).height >= 40);
+    // Khách tên 80 chữ, 20 dòng ngân hàng vẫn chỉ vài dòng khi thu gọn; hai danh sách cùng mép trên.
+    const heights = await page.locator('.ttc-customer').evaluateAll(list => list.map(node => node.offsetHeight));
+    assert.ok(Math.max(...heights) <= 90, `khách cao nhất khi thu gọn: ${Math.max(...heights)}px`);
+    assert.ok(Math.abs((await page.locator('.ttc-customer').first().boundingBox()).y - account.y) < 1, 'hai danh sách cùng mép trên');
   });
   await withPage({}, async page => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));

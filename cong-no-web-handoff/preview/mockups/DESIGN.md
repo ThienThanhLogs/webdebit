@@ -82,7 +82,7 @@ Cần màu mới thì khai biến ở `cong-no-theme.css` trước, không viế
 | `--heat-2` | `#cde2fb` |  |
 | `--heat-3` | `#9ec5f4` |  |
 | `--heat-4` | `#6da7ec` |  |
-| `--heat-5` | `#3987e5` |  |
+| `--heat-5` | `#2a74d0` |  |
 | `--heat-6` | `#1c5cab` | ô ma trận đậm nhất |
 
 Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-priority.css`: `--col-price*` (Đơn giá, xanh), `--col-fee*` (phụ phí, vàng), `--col-total*` (Thành tiền, lục) ([SO-GON-08](../../../docs/decisions/so-gon-08.md)).
