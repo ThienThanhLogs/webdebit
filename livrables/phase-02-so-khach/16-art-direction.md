@@ -3,7 +3,7 @@
 
 Phase 02, ngày 19/12/2026. Mô tả ba ngôn ngữ thị giác, thử phông, thử cao dòng và nhận xét theo tám tiêu chí. Xem cùng [bản bấm được A/B/C](17-style-tiles.html). Căn cứ: [14](14-visual-design-benchmarking.md) và [15](15-hth-visual-dna.md).
 
-**Chưa chọn hướng nào.** Đây là phần để Product Owner chọn. Chưa đổi token, CSS hay bố cục của web.
+**Đã chọn bản lai D** ngày 19/12/2026 ([SK-PHASE-02](../../docs/decisions/sk-phase-02.md)). Nội dung dưới giữ nguyên như lúc trình. Chưa đổi token, CSS hay bố cục của web.
 
 ## 1. Năm thuộc tính, nói bằng việc nhìn thấy được
 

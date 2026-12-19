@@ -27,4 +27,4 @@ Phase 02 dựng ba phương án A, B, C trên cùng dữ liệu giả, cùng c�
 
 ĐÃ CHỐT nguồn tham khảo. CHƯA CODE, CHƯA TRIỂN KHAI. Trong Phase 02 chưa sửa giao diện đang chạy, chưa đổi CSS dùng chung, chưa đổi logic nghiệp vụ, chưa vẽ lại bố cục tổng thể, chưa merge hay triển khai.
 
-CÒN MỞ: chọn A, B, C hay bản lai ([16 mục 9](../../livrables/phase-02-so-khach/16-art-direction.md#9-cần-product-owner-chọn)); phông; cao dòng. Tới khi chọn, [SO-GON-08](so-gon-08.md) mục 2 (ba nhóm màu cột) và [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) mục 6 (bốn mức đậm) vẫn là hành vi đang chạy.
+Đã chọn bản lai D ngày 19/12/2026 ([SK-PHASE-02](sk-phase-02.md)); phông còn mở. Tới khi triển khai, [SO-GON-08](so-gon-08.md) mục 2 (ba nhóm màu cột) và [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) mục 6 (bốn mức đậm) vẫn là hành vi đang chạy.

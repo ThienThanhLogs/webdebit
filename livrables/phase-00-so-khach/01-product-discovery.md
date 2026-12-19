@@ -10,6 +10,8 @@ Phase 01: [12 Xem các sản phẩm khác](../phase-01-so-khach/12-industry-benc
 
 Phase 02: [14 Đo bốn sản phẩm tham khảo](../phase-02-so-khach/14-visual-design-benchmarking.md) · [15 Phần nhìn của HTH](../phase-02-so-khach/15-hth-visual-dna.md) · [16 Ba hướng A, B, C](../phase-02-so-khach/16-art-direction.md) · [17 Bản bấm được](../phase-02-so-khach/17-style-tiles.html)
 
+Phase 03: [18 Ba bố cục](../phase-03-so-khach/18-layout-exploration.md) · [19 Bản bấm thử](../phase-03-so-khach/19-layout-comparison.html) · [20 Số đo](../phase-03-so-khach/20-layout-evaluation.md)
+
 ## 1. Kết luận chính
 
 1. **Phần tính tiền đứng vững. Phần nặng nằm ở giao diện.** Cấu trúc sổ (một khách × một mặt hàng, theo tháng, trừ nợ cũ trước) khớp nghiệp vụ và đã có quyết định. Không có lý do đổi luật.
