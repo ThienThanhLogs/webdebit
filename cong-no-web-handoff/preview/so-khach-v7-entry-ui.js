@@ -416,7 +416,7 @@
     markJustSaved();
     root.querySelector('.entry-open')?.focus({ preventScroll: true });
   }
-  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện.
+  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ; màn không chứa được cả dòng lẫn băng thì giữ băng.
   function markJustSaved() {
     if (!highlightPid || typeof root.querySelector !== 'function') return;
     const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
@@ -424,7 +424,7 @@
     highlightPid = null;
     ctx.openPays();
     row.classList.add('just-saved');
-    row.scrollIntoView({ block: 'center' });
+    for (const node of [row, root.querySelector('.saved-strip')]) node?.scrollIntoView({ block: 'nearest' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
   }
 

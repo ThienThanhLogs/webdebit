@@ -344,3 +344,26 @@ test('PHIEU-TRUNG-01: phiếu cùng số tiền trong 31 ngày thì bước xem 
   world.receipts.push(oldReceipt(1, daysBefore(21), '5000000'), oldReceipt(2, daysBefore(32), '5000000'),
     oldReceipt(3, daysBefore(1), '5000000', { voided_on: clock, voided_by_event: 9, void_reason: 'Ghi nhầm' }));
 }));
+
+// Băng kết quả là chỗ đọc "trừ nợ tháng nào" và bấm "Hủy phiếu vừa ghi": ghi xong phải thấy trọn, kể cả màn thấp, điện thoại, tháng nhiều phiếu
+// hay đang đứng cuối sổ. Trước đó trang kéo dòng phiếu mới ra giữa màn nên băng chui dưới đầu sổ.
+for (const [width, height] of [[1280, 560], [1280, 720], [800, 600], [390, 844]]) test(`ghi phiếu xong thấy trọn băng kết quả và nút hủy (${width}×${height})`, async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  for (const fromEnd of [false, true]) {
+    await fill(page, today, fromEnd ? '7.000.000' : '6.000.000');
+    if (fromEnd) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await drawer(page).locator('.receipt-save').click();
+    await page.locator('.saved-strip', { hasText: fromEnd ? '7.000.000' : '6.000.000' }).waitFor();
+    await page.locator('tr.just-saved').waitFor();
+    await settled(page);
+    const hidden = await page.evaluate(() => ['.saved-strip>span', '.saved-strip .saved-void', '.saved-strip .saved-close'].filter(selector => {
+      const node = document.querySelector(selector), { left, top, bottom } = node.getBoundingClientRect();
+      return [top + 2, (top + bottom) / 2, bottom - 2].some(y => !node.contains(document.elementFromPoint(left + 12, y)));
+    }));
+    assert.deepEqual(hidden, [], fromEnd ? 'đang đứng cuối sổ' : 'đang đứng đầu sổ');
+    if (width === 1280) assert.equal(await page.locator('tr.just-saved').evaluate(row => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    }), true, 'đủ chỗ thì dòng phiếu mới cũng trong màn');
+  }
+}, world => { for (let id = 1; id <= 4; id++) world.receipts.push(oldReceipt(id, clock, String(id * 100000))); }));
