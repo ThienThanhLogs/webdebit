@@ -15,7 +15,7 @@ Mã như `02a` là số hình trên bảng hình. Nguồn của cả 42 hình �
 ## 1. Kết luận
 
 1. **HTH không kém về độ dày dữ liệu.** Dòng chuyến cao 35px. Mercury 50px, ví dụ tài chính của AG Grid 42px, mức mặc định của Carbon 40px. Bóp dòng thêm nữa không phải hướng đi.
-2. **Chỗ HTH khác các sản phẩm gọn là số màu.** Trên màn 1920 cả hai cùng có 7 cỡ chữ, nhưng HTH dùng 13 màu chữ, Mercury 7. Ở Mercury màu chỉ xuất hiện khi có nghĩa: tiền vào, quá hạn, hỏng.
+2. **Chỗ HTH khác các sản phẩm gọn là số màu.** Trên màn 1920 cả hai cùng có 7 cỡ chữ, nhưng HTH dùng 12 màu chữ, Mercury 7 (đo lại ở [14](../phase-02-so-khach/14-visual-design-benchmarking.md#2-đã-xem-tới-đâu)). Ở Mercury màu chỉ xuất hiện khi có nghĩa: tiền vào, quá hạn, hỏng.
 3. **Ba trục luôn tách nhau:** đang xem cái gì, hiện những cột nào, làm gì với dữ liệu. Không sản phẩm nào trong nhóm trộn chúng vào một nút. Điều này ủng hộ lựa chọn ở Q18.
 4. **Số trước và số sau nằm ngay trong hộp, đổi theo lúc gõ.** Stripe làm đúng như vậy khi sửa số dư của khách. Đây là mẫu sát nhất cho Q17 và Q11.
 5. **Việc chờ được đếm riêng từng loại.** Ramp còn tách "chờ tôi" khỏi "chờ người khác". Đây là mẫu cho Q16.
