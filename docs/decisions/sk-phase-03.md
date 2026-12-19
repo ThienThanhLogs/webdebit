@@ -22,6 +22,8 @@ Người dùng xem ba bố cục L1, L2, L3 của Sổ khách ([`18`](../../livr
 
 ## Hiệu lực và giới hạn
 
+**Phần bố cục đã bị thay cùng ngày.** Mục 1, 2 và 9 không còn hiệu lực: người dùng quay về bố cục đang chạy, xem [SK-PHASE-04](sk-phase-04.md). Các mục khác vẫn dùng.
+
 ĐÃ CHỐT chín điểm trên. CHƯA CODE, CHƯA TRIỂN KHAI: chưa sửa web đang chạy, chưa merge.
 
 ĐỀ XUẤT, chờ duyệt: bản L4 cụ thể ở [`21`](../../livrables/phase-03b-so-khach/21-layout-convergence.html) và các cách làm ở [`22`](../../livrables/phase-03b-so-khach/22-design-decisions.md).
