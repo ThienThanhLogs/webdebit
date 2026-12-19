@@ -346,12 +346,13 @@ test('PHIEU-TRUNG-01: phiếu cùng số tiền trong 31 ngày thì bước xem 
 }));
 
 // Băng kết quả là chỗ đọc "trừ nợ tháng nào" và bấm "Hủy phiếu vừa ghi": ghi xong phải thấy trọn, kể cả màn thấp, điện thoại, tháng nhiều phiếu
-// hay đang đứng cuối sổ. Trước đó trang kéo dòng phiếu mới ra giữa màn nên băng chui dưới đầu sổ.
-for (const [width, height] of [[1280, 560], [1280, 720], [800, 600], [390, 844]]) test(`ghi phiếu xong thấy trọn băng kết quả và nút hủy (${width}×${height})`, async () => withPage(async ({ page }) => {
+// hay đang đứng cuối sổ. Trước đó trang kéo dòng phiếu mới ra giữa màn nên băng chui dưới đầu sổ. Trang có scroll-behavior:smooth: cuộn mượt tới
+// dòng rồi tới băng thì lệnh sau bị bỏ qua (lúc gọi băng còn thấy), tháng 25 phiếu băng vẫn trôi mất. Chromium trên Windows có thể tắt cuộn mượt.
+for (const [width, height, had] of [[1280, 560, 4], [1280, 720, 4], [800, 600, 4], [390, 844, 4], [1280, 560, 24], [390, 844, 24]]) test(`ghi phiếu xong thấy trọn băng kết quả và nút hủy (${width}×${height}, sẵn ${had} phiếu)`, async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width, height });
   for (const fromEnd of [false, true]) {
     await fill(page, today, fromEnd ? '7.000.000' : '6.000.000');
-    if (fromEnd) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    if (fromEnd) await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
     await drawer(page).locator('.receipt-save').click();
     await page.locator('.saved-strip', { hasText: fromEnd ? '7.000.000' : '6.000.000' }).waitFor();
     await page.locator('tr.just-saved').waitFor();
@@ -361,9 +362,9 @@ for (const [width, height] of [[1280, 560], [1280, 720], [800, 600], [390, 844]]
       return [top + 2, (top + bottom) / 2, bottom - 2].some(y => !node.contains(document.elementFromPoint(left + 12, y)));
     }));
     assert.deepEqual(hidden, [], fromEnd ? 'đang đứng cuối sổ' : 'đang đứng đầu sổ');
-    if (width === 1280) assert.equal(await page.locator('tr.just-saved').evaluate(row => {
+    if (width === 1280 && had === 4) assert.equal(await page.locator('tr.just-saved').evaluate(row => {
       const { top, bottom } = row.getBoundingClientRect();
       return top >= 0 && bottom <= innerHeight;
     }), true, 'đủ chỗ thì dòng phiếu mới cũng trong màn');
   }
-}, world => { for (let id = 1; id <= 4; id++) world.receipts.push(oldReceipt(id, clock, String(id * 100000))); }));
+}, world => { for (let id = 1; id <= had; id++) world.receipts.push(oldReceipt(id, clock, String(id * 100000))); }));

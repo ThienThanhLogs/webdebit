@@ -12261,7 +12261,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     markJustSaved();
     root.querySelector('.entry-open')?.focus({ preventScroll: true });
   }
-  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ; màn không chứa được cả dòng lẫn băng thì giữ băng.
+  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ, màn chật thì giữ băng. Cuộn tức thì: cuộn mượt thì lệnh sau mất tác dụng.
   function markJustSaved() {
     if (!highlightPid || typeof root.querySelector !== 'function') return;
     const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
@@ -12269,7 +12269,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     highlightPid = null;
     ctx.openPays();
     row.classList.add('just-saved');
-    for (const node of [row, root.querySelector('.saved-strip')]) node?.scrollIntoView({ block: 'nearest' });
+    for (const node of [row, root.querySelector('.saved-strip')]) node?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
   }
 
