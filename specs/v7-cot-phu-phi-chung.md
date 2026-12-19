@@ -15,7 +15,7 @@ Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C"
 1. Tiêu đề mỗi cột phí riêng là nút có mũi tên ▾. Bấm thì mở menu ngay dưới tiêu đề:
    - dòng đầu "Cột **Neo** · áp dụng cho mọi sổ";
    - Dời sang trái (mờ ở cột đầu), Dời sang phải (mờ ở cột cuối);
-   - Ẩn cột Neo ở mọi sổ, dòng nhỏ dưới ghi "Tháng này <số tiền> đ → cột Khác" hoặc "Tháng này cột trống". Số là tổng khoản loại đó của các dòng đang hiện trong tháng.
+   - Ẩn cột Neo, dòng nhỏ dưới ghi "Tháng này <số tiền> đ → cột Khác" hoặc "Tháng này cột trống". Số là tổng khoản loại đó của các dòng đang hiện trong tháng.
 2. Thanh "Chuyến trong tháng" có nút **+ Cột phí**, mở menu "Thêm cột ở mọi sổ":
    - liệt kê loại đang dùng chưa có cột, hai cột chữ;
    - mỗi loại ghi "trong Khác: <số tiền> đ" hoặc "tháng này chưa có"; loại có số xếp trước, nhiều tiền trước, rồi theo tên;

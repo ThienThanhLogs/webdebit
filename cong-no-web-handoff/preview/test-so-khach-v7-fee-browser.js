@@ -410,7 +410,7 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "áp dụng cho mọi sổ"; d�
   await neo.click();
   const pop = page.locator('.fee-col-pop[role="menu"]');
   assert.equal(await pop.locator('.fee-col-pop-head').innerText(), 'Cột Neo · áp dụng cho mọi sổ');
-  assert.deepEqual(await menuItems(page), ['← Dời sang trái (tắt)', 'Dời sang phải →', 'Ẩn cột Neo ở mọi sổ | Tháng này cột trống']);
+  assert.deepEqual(await menuItems(page), ['← Dời sang trái (tắt)', 'Dời sang phải →', 'Ẩn cột Neo | Tháng này cột trống']);
   assert.equal(await neo.getAttribute('aria-expanded'), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Dời sang phải →');
   assert.equal(await pop.locator('.fee-col-pop-foot a').getAttribute('href'), '/loai-phu-phi.html');
@@ -430,7 +430,7 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "áp dụng cho mọi sổ"; d�
   assert.equal(await page.locator('.fee-col-lit').count(), 0);
   // Ẩn Ghép: menu nói trước 500.000 sang cột Khác; xong thì cột Khác sáng lên.
   await page.locator('.fee-col-menu[data-fee-type="3"]').click();
-  assert.deepEqual(await menuItems(page), ['← Dời sang trái', 'Dời sang phải → (tắt)', 'Ẩn cột Ghép ở mọi sổ | Tháng này 500.000 đ → cột Khác']);
+  assert.deepEqual(await menuItems(page), ['← Dời sang trái', 'Dời sang phải → (tắt)', 'Ẩn cột Ghép | Tháng này 500.000 đ → cột Khác']);
   await pop.getByRole('menuitem', { name: /Ẩn cột Ghép/ }).click();
   await headsAre(page, ['Neo', 'Khác']);
   await settled(page);

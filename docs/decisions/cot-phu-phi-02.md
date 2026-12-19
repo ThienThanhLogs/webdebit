@@ -8,7 +8,7 @@ Người dùng chốt trong chat ngày 4/12/2026: "Chốt bản C" (bản thử 
 
 1. **Mọi sổ dùng chung một bộ cột phụ phí.** Bộ đầu tiên là bảy cột mặc định của [COT-PHU-PHI-01](cot-phu-phi-01.md) (1): Lưu bãi, Ghép, Điện, Neo, Health + KĐ, Phí hủy, Sửa bill. Bộ cột riêng của từng sổ thôi dùng, kể cả cột đã thêm ngoài bảy cột. Khoản của loại không có cột hiện ở cột Khác, như trước.
 2. **Sửa ngay trên tiêu đề cột của Sổ khách.**
-   - Bấm tên một cột phí: menu ghi "Cột X · áp dụng cho mọi sổ", có ba mục Dời sang trái, Dời sang phải, Ẩn cột X ở mọi sổ (từ 19/12/2026 mục ghi cả phạm vi, đi cặp với "Bỏ cột X khỏi sổ này" của cột riêng).
+   - Bấm tên một cột phí: menu ghi "Cột X · áp dụng cho mọi sổ", có ba mục Dời sang trái, Dời sang phải, Ẩn cột.
    - Menu báo tháng đang xem có bao nhiêu tiền sẽ sang cột Khác, hoặc báo cột trống.
    - Nút **+ Cột phí** trên thanh Chuyến trong tháng thêm một loại đang dùng vào cuối bộ cột. Loại đang có số trong cột Khác của tháng xếp lên trước.
    - Bỏ hộp Cài đặt loại phụ phí và ba nút Bật tất cả, Tắt tất cả, Về mặc định.

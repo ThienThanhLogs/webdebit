@@ -6223,7 +6223,7 @@ globalThis.SoKhachV7ColMenu = (() => {
       + (book
         ? (ocean ? '' : item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' }))
           + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })
-        : item(escape, 'hide', `Ẩn cột ${label} ở mọi sổ`, { note: sumNote(sum, money) }))
+        : item(escape, 'hide', `Ẩn cột ${label}`, { note: sumNote(sum, money) }))
       + footer(admin);
   }
   // Menu "+ Cột phí": loại đang dùng chưa có cột ở sổ này, loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước).
