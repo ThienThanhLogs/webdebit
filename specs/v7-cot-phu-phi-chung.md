@@ -1,6 +1,6 @@
 # Bộ cột phụ phí chung, sửa trên tiêu đề cột (COT-PHU-PHI-02)
 
-Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C" và ba câu trả lời); cách làm dưới đây là ĐỀ XUẤT của Claude ([quyết định](../docs/decisions/cot-phu-phi-02.md)). Cùng ngày, + Cột phí đổi thành thêm cột riêng cho sổ đang mở: xem [Cột riêng của sổ](#cột-riêng-của-sổ-cot-phu-phi-03) ([COT-PHU-PHI-03](../docs/decisions/cot-phu-phi-03.md)); chỗ nào bên dưới nói + Cột phí thêm vào bộ chung thì theo mục đó.
+Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C" và ba câu trả lời); cách làm dưới đây là ĐỀ XUẤT của Claude ([quyết định](../docs/decisions/cot-phu-phi-02.md)). Cùng ngày, + Cột phí đổi thành thêm cột riêng cho sổ đang mở: xem [Cột riêng của sổ](#cột-riêng-của-sổ-cot-phu-phi-03) ([COT-PHU-PHI-03](../docs/decisions/cot-phu-phi-03.md)); chỗ nào bên dưới nói + Cột phí thêm vào bộ chung thì theo mục đó. Từ 19/12/2026 nội dung menu và bước hỏi trước khi ẩn, bỏ cột theo [spec menu cột](v7-menu-cot.md) ([MENU-COT-01](../docs/decisions/menu-cot-01.md)); các dòng cũ dưới đây đã sửa theo đó.
 
 ## Người dùng và luồng
 
@@ -13,15 +13,15 @@ Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C"
 
 **Luồng trên Sổ khách (mọi người dùng):**
 1. Tiêu đề mỗi cột phí riêng là nút có mũi tên ▾. Bấm thì mở menu ngay dưới tiêu đề:
-   - dòng đầu "Cột **Neo** · áp dụng cho mọi sổ";
+   - nhãn nhóm "Áp dụng cho mọi sổ";
    - Dời sang trái (mờ ở cột đầu), Dời sang phải (mờ ở cột cuối);
-   - Ẩn cột Neo, dòng nhỏ dưới ghi "Tháng này <số tiền> đ → cột Khác" hoặc "Tháng này cột trống". Số là tổng khoản loại đó của các dòng đang hiện trong tháng.
+   - Ẩn cột…: mở hộp hỏi ghi "Sổ này, tháng M/YYYY: <số tiền> đ → cột Khác" hoặc "Cột trống". Số là tổng khoản loại đó của các dòng đang hiện trong tháng.
 2. Thanh "Chuyến trong tháng" có nút **+ Cột phí**, mở menu "Thêm cột ở mọi sổ":
-   - liệt kê loại đang dùng chưa có cột, hai cột chữ;
-   - mỗi loại ghi "trong Khác: <số tiền> đ" hoặc "tháng này chưa có"; loại có số xếp trước, nhiều tiền trước, rồi theo tên;
-   - dòng cuối "Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí". Với người không phải quản lý, chữ không là link mà ghi "nhờ quản lý sửa ở Quản trị › Loại phụ phí".
-   Không còn loại nào để thêm thì menu ghi "Mọi loại đang dùng đã có cột."
-3. Bấm một mục thì đổi ngay, không hỏi. Thông báo góc dưới trái, ví dụ "Đã ẩn cột Neo ở mọi sổ. <số tiền> đ của Neo nay nằm trong cột Khác.", có nút **Hoàn tác** và nút đóng.
+   - liệt kê loại đang dùng chưa có cột, mỗi loại một dòng;
+   - loại có tiền trong tháng ghi số ở mép phải, dưới nhãn "Ở cột Khác"; loại có số xếp trước, nhiều tiền trước, rồi theo tên;
+   - mục cuối "Quản lý loại phụ phí" sang Quản trị › Loại phụ phí, chỉ quản lý có.
+   Không còn loại nào để thêm thì menu ghi "Mọi loại phí đang dùng đã có cột".
+3. Dời và thêm cột thì đổi ngay; ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước. Đổi xong có thông báo góc dưới trái, ví dụ "Đã ẩn cột Neo ở mọi sổ. <số tiền> đ của Neo nay nằm trong cột Khác.", có nút **Hoàn tác** và nút đóng.
    - Cột vừa thêm hoặc dời, hay cột Khác khi vừa ẩn cột có số, được tô nhạt tới khi đóng thông báo.
    - Khi tiền chuyển sang cột khác, bảng cuộn tới cột đó.
    - Sổ vẽ lại xong, focus về nút tên cột vừa đổi; ẩn cột thì về nút + Cột phí.
@@ -127,12 +127,12 @@ Hoàn tác: `tools/migrations/2026-12-04-v7-cot-phu-phi-chung.rollback.sql` tr�
 ĐÃ CHỐT hướng (người dùng, 4/12/2026: "cái thêm cột thì chỉ thêm cho sổ đó thôi", chọn "Menu của cột riêng" và "Trả lại"); cách làm là ĐỀ XUẤT ([quyết định](../docs/decisions/cot-phu-phi-03.md)).
 
 **Luồng trên Sổ khách:**
-1. **+ Cột phí** mở menu "Thêm cột cho sổ này", dòng nhỏ dưới: "Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ." Danh sách, thứ tự, chữ "trong Khác: …" như luồng (2) ở trên. Bấm một loại thì loại đó thành cột riêng cuối cùng của sổ. Thông báo: "Đã thêm cột Bảo hiểm cho sổ này: <số tiền> đ tách khỏi cột Khác."
+1. **+ Cột phí** mở menu "Thêm cột cho sổ này", danh sách, thứ tự và số ở cột Khác như luồng (2) ở trên. Bấm một loại thì loại đó thành cột riêng cuối cùng của sổ. Thông báo: "Đã thêm cột Bảo hiểm cho sổ này: <số tiền> đ tách khỏi cột Khác."
 2. Cột riêng đứng sau bộ chung, tên có gạch chân đứt, chữ rê chuột "Cột X · chỉ sổ này: dời, bỏ, dùng cho mọi sổ".
-3. Bấm tên cột riêng: menu "Cột **X** · chỉ sổ này":
+3. Bấm tên cột riêng: menu có nhãn nhóm "Chỉ sổ này":
    - Dời sang trái, Dời sang phải: chỉ trong các cột riêng (cột riêng đầu tiên không dời trái qua cột chung);
-   - **Dùng cho mọi sổ**, dòng nhỏ "Thêm vào bộ cột chung, hiện ở mọi sổ";
-   - **Bỏ cột X khỏi sổ này**, dòng nhỏ "Tháng này <số tiền> đ → cột Khác" hoặc "Tháng này cột trống".
+   - **Bỏ cột…**: hộp hỏi "Bỏ cột X khỏi sổ này?" nói số tiền của tháng sang cột Khác hoặc "Cột trống";
+   - nhóm sau: **Dùng cho mọi sổ** (vào cuối bộ cột chung, hiện ở mọi sổ).
 4. Thông báo và Hoàn tác như luồng (3), (4) ở trên: "Đã dời cột X sang phải ở sổ này.", "Đã bỏ cột X khỏi sổ này. <số tiền> đ của X nay nằm trong cột Khác.", "Đã dùng cột X cho mọi sổ." Hoàn tác Dùng cho mọi sổ gửi hai lệnh: trả bộ chung, rồi trả cột riêng của sổ.
 5. Cột chung giữ nguyên luồng (1) ở trên; thông báo dời ghi "ở mọi sổ".
 

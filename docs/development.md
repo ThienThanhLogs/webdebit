@@ -161,12 +161,12 @@ Hai PR cùng hạ một file thì gộp `main` rồi chạy lại `--update`. C�
 [`thiet-ke-ux`](../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md).
 
 **Thành phần giao diện dùng chung** (từ 18/12/2026, `CHUAN-GIAO-DIEN-01`): ô tiền, bảng trên màn hẹp, viên lọc, nhãn, số
-đếm, nút, ô nhập và hộp thoại lấy từ `cong-no-format.js` (`money`, `moneyHtml`), `cong-no-thanh-phan.css` / `.js` và
-`CongNoModal.open` của `cong-no-modal.js`; màn không tự dựng bản riêng. Quy ước ở
+đếm, nút, ô nhập, hộp thoại và menu lấy từ `cong-no-format.js` (`money`, `moneyHtml`), `cong-no-thanh-phan.css` / `.js` và
+`CongNoModal.open` của `cong-no-modal.js`, `CongNoMenu.open` của `cong-no-menu.js`; màn không tự dựng bản riêng. Quy ước ở
 [`mockups/DESIGN.md`](../cong-no-web-handoff/preview/mockups/DESIGN.md#thành-phần-chuẩn), kiểm kê và việc của từng màn ở
 [spec](../specs/chuan-hoa-giao-dien.md). Xem mọi thành phần ở mọi trạng thái: mở thẳng file
 `cong-no-web-handoff/preview/thanh-phan-mau.html` từ ổ đĩa (dữ liệu giả, không cần máy chủ); sửa thành phần chung thì chạy
-`node --test cong-no-web-handoff/preview/test-thanh-phan-mau-browser.js`.
+`node --test cong-no-web-handoff/preview/test-thanh-phan-mau-browser.js` (menu: `test-cong-no-menu-browser.js`).
 
 **Kiểu Python** (từ 8/12/2026): `check-py-types.js` chạy pyright (cài từ npm, ghim đúng bản trong `package.json`), chế độ
 basic, trên `cong-no-web-handoff/web` và `cong-no-web-handoff/tools`. `pyrightconfig.json` cố định Python 3.13 và nền Linux;

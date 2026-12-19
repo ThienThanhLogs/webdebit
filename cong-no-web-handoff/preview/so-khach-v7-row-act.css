@@ -1,5 +1,5 @@
 /* Sổ khách V7 — việc làm với dòng (NUT-XOA-DONG-02, so-khach-v7-row-act-ui.js, so-khach-v7-row-ask-ui.js): ô tích ở cột STT,
- * nút ⋯ cuối dòng, danh sách việc, thanh việc làm ở đầu sổ, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
+ * nút ⋯ cuối dòng (danh sách việc là .cn-menu chung), thanh việc làm ở đầu sổ, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
@@ -23,21 +23,7 @@
 .row-more[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 .row-more:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
-/* Danh sách việc của một dòng: nằm cố định trên màn, ngay dưới nút ⋯ (vị trí do JS đặt). */
-.row-menu{position:fixed;z-index:80;box-sizing:border-box;min-width:240px;max-width:320px;padding:6px 0;background:var(--surface);
-  border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop)}
-.row-menu[hidden]{display:none}
-.row-menu-item{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:42px;padding:6px 14px;border:0;
-  background:var(--surface);color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
-.row-menu-item:hover,.row-menu-item:focus-visible{background:var(--col-head);outline:none}
-.row-menu-item.danger{color:var(--critical);font-weight:600}
-.row-menu-item.danger:not(:first-child){margin-top:4px;border-top:1px solid var(--line-soft)}
-.row-menu-item.danger:hover,.row-menu-item.danger:focus-visible{background:var(--critical-soft)}
-.row-menu-item[aria-disabled="true"]{color:var(--ink-2);font-weight:400;cursor:default}
-.row-menu-item[aria-disabled="true"]:hover{background:var(--col-head)}
-.row-menu-item>span{display:flex;flex-direction:column}
-.row-menu-item small{font-size:13px;font-weight:400;color:var(--ink-2)}
-.row-menu-item svg,.row-bar-delete svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row-bar-delete svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* Thanh việc làm: hiện khi có dòng tích, dính dưới đầu sổ khi cuộn. */
 .row-bar{position:sticky;top:calc(var(--banner) + var(--bar) + var(--head));z-index:35;display:flex;flex-wrap:wrap;align-items:center;gap:10px;

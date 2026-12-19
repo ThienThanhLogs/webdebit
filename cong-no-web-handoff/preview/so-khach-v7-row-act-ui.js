@@ -1,14 +1,12 @@
 /* Sổ khách V7 bản live — việc làm với dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md; thay thùng rác hiện khi rê chuột của
  * NUT-XOA-DONG-01). Một dòng: nút ⋯ cuối dòng, luôn hiện, mở danh sách việc của dòng đó. Nhiều dòng: ô tích ở cột STT (dòng
  * xóa được) và thanh việc làm ở đầu sổ. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
- * Danh sách việc nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
+ * Danh sách việc là menu chung (cong-no-menu.js), nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
  * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
   'use strict';
   const { root, model, escape } = ctx;
   const picked = new Set();   // dòng đang tích: "trip:12", "legacy:5", "adjustment:3", theo thứ tự tích
-  let menu = null;            // danh sách việc đang mở: { el, button, items }
-  let menuEl = null;
   const DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   const TRASH = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const attr = value => (typeof CSS !== 'undefined' ? CSS.escape(value) : String(value));
@@ -48,7 +46,11 @@
     root.querySelector('.book-head')?.after(bar);
   }
 
-  // ---- Danh sách việc của một dòng ----
+  // ---- Danh sách việc của một dòng: việc thêm, sửa trước; việc làm mất dòng khỏi tổng ở nhóm cuối ----
+  function menuGroups(button) {
+    const items = menuItems(button);
+    return [{ items: items.filter(item => !item.danger) }, { items: items.filter(item => item.danger) }];
+  }
   function menuItems(button) {
     const key = button.dataset.more;
     const [kind, id] = splitKey(key);
@@ -56,78 +58,28 @@
     const click = selector => () => row?.querySelector(selector)?.click();
     if (kind === 'receipt') {
       const items = [];
-      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', run: click('.receipt-ref.empty') });
+      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', icon: 'edit', run: click('.receipt-ref.empty') });
       items.push(button.dataset.pair
-        ? { label: 'Hủy cấn trừ…', danger: true, run: () => ctx.openOffsetReceipt(button) }
-        : { label: 'Hủy phiếu…', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
+        ? { label: 'Hủy cấn trừ…', icon: 'void', danger: true, run: () => ctx.openOffsetReceipt(button) }
+        : { label: 'Hủy phiếu…', icon: 'void', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
       return items;
     }
-    const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', icon: 'plus', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
     // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js).
-    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', run: () => ctx.editAdjustment(id) });
+    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', icon: 'edit', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
       : ctx.rowInfo(key)?.paid ? 'Xóa khoản thu…' : 'Xóa dòng…';
-    items.push({ label, danger: true, run: () => ctx.askRows({ rows: [key] }, { back: key }) });
+    items.push({ label, icon: 'trash', danger: true, run: () => ctx.askRows({ rows: [key] }, { back: key }) });
     return items;
   }
+  // Mép phải menu thẳng mép phải nút. Các việc giữ đúng hàng đang thấy, nên sổ vẽ lại mà nút cũ mất thì menu đóng.
   function openMenu(button) {
-    closeMenu(false);
-    if (!menuEl) {
-      menuEl = document.createElement('div');
-      menuEl.className = 'row-menu';
-      menuEl.setAttribute('role', 'menu');
-      menuEl.hidden = true;
-      document.body.append(menuEl);
-      menuEl.addEventListener('click', event => {
-        const item = event.target.closest('.row-menu-item');
-        if (item && menu) pick(menu.items[Number(item.dataset.index)]);
-      });
-      menuEl.addEventListener('keydown', menuKeys);
-    }
-    const items = menuItems(button);
-    menu = { el: menuEl, button, items };
-    menuEl.setAttribute('aria-label', button.getAttribute('aria-label'));
-    menuEl.innerHTML = items.map((item, index) => `<button type="button" role="menuitem" class="row-menu-item${item.danger ? ' danger' : ''}"`
-      + ` data-index="${index}">${item.danger ? TRASH : ''}<span>${escape(item.label)}</span></button>`).join('');
-    menuEl.hidden = false;
-    // Mở dưới nút, mép phải thẳng mép phải nút; sát đáy màn thì mở lên trên.
-    const at = button.getBoundingClientRect();
-    const height = menuEl.offsetHeight, width = menuEl.offsetWidth;
-    const below = at.bottom + 4 + height <= window.innerHeight || at.top - 4 - height < 0;
-    menuEl.style.top = `${below ? at.bottom + 4 : at.top - 4 - height}px`;
-    menuEl.style.left = `${Math.max(8, at.right - width)}px`;
-    button.setAttribute('aria-expanded', 'true');
-    menuEl.querySelector('.row-menu-item')?.focus();
-  }
-  function closeMenu(back = true) {
-    if (!menu) return;
-    const { button } = menu;
-    menu = null;
-    menuEl.hidden = true;
-    menuEl.innerHTML = '';
-    if (!button.isConnected) return;
-    button.setAttribute('aria-expanded', 'false');
-    if (back) button.focus();
-  }
-  function pick(item) {
-    if (!item) return;
-    closeMenu(false);
-    item.run();
-  }
-  function menuKeys(event) {
-    const items = [...menuEl.querySelectorAll('.row-menu-item')];
-    const at = items.indexOf(document.activeElement);
-    const move = index => { event.preventDefault(); items[(index + items.length) % items.length]?.focus(); };
-    if (event.key === 'ArrowDown') move(at + 1);
-    else if (event.key === 'ArrowUp') move(at - 1);
-    else if (event.key === 'Home') move(0);
-    else if (event.key === 'End') move(items.length - 1);
-    else if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); event.stopPropagation(); closeMenu(); }
+    CongNoMenu.open({ name: button.getAttribute('aria-label'), opener: () => button.isConnected ? button : null, align: 'end', groups: menuGroups(button) });
   }
 
   root.addEventListener('click', event => {
     const more = event.target.closest('.row-more');
-    if (more) { if (menu?.button === more) closeMenu(); else openMenu(more); return; }
+    if (more) { if (CongNoMenu.isOpen(more)) CongNoMenu.close(); else openMenu(more); return; }
     if (event.target.closest('.row-bar-clear')) { rowPicksClear(); return; }
     if (event.target.closest('.row-bar-delete')) ctx.askRows({ rows: [...picked] }, { back: '.row-bar-delete' });
   });
@@ -137,24 +89,13 @@
     if (event.target.checked) picked.add(key); else picked.delete(key);
     paint();
   });
-  if (typeof document.addEventListener === 'function') {
-    // Bấm ra ngoài danh sách, cuộn hay đổi cỡ cửa sổ: đóng (danh sách nằm cố định trên màn, không đi theo dòng).
-    document.addEventListener('pointerdown', event => {
-      if (menu && !menuEl.contains(event.target) && !menu.button.contains(event.target)) closeMenu(false);
-    }, true);
-  }
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('scroll', () => closeMenu(false), true);
-    window.addEventListener('resize', () => closeMenu(false));
-  }
 
   ctx.rowActAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
-    if (menu && !menu.button.isConnected) closeMenu(false);
     for (const key of [...picked]) if (!boxOf(key)) picked.delete(key);
     paint();
   };
-  // Còn dòng tích hoặc danh sách việc đang mở: tạm dừng tự tải lại sổ.
-  ctx.busyChecks.push(() => picked.size > 0 || Boolean(menu));
+  // Còn dòng tích hoặc menu đang mở (của dòng hay của cột phí): tạm dừng tự tải lại sổ.
+  ctx.busyChecks.push(() => picked.size > 0 || CongNoMenu.isOpen());
   Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
 };

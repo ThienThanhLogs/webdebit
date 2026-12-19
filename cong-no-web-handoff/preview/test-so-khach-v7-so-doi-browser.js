@@ -116,7 +116,7 @@ test('đang gõ dở thì không đọc lại; thôi gõ thì đọc, chữ khô
   await settled(page);
   // NUT-XOA-DONG-02: ⋯ cuối dòng phiếu → "Hủy phiếu…" mở hộp hỏi giữa màn có ô lý do.
   await page.locator('.row-more[data-more="receipt:PH-001"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await page.locator('.row-ask-reason-input').fill('ghi trùng');
   const before = world.reads;
   await page.evaluate(() => window.__emitBooks([1]));

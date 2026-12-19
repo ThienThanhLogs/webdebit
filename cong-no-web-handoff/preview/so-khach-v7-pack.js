@@ -961,6 +961,180 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
   globalThis.CongNoModal = { sync, open };
 })();
 ;
+// @ts-check
+/* Menu nổi dùng chung (MENU-COT-01, specs/v7-menu-cot.md): danh sách việc mở từ một nút. Kiểu dáng ở cong-no-thanh-phan.css (.cn-menu).
+ * Hành vi theo mẫu Menu Button của W3C APG và Dropdown Menu của Radix UI; viết tay, không thêm thư viện.
+ *
+ * Quy ước nội dung:
+ *   - Mỗi mục một việc, chữ ngắn, có hình bên trái. Mục mở hộp hỏi thì tên kết thúc bằng "…".
+ *   - Việc chia nhóm theo phạm vi ảnh hưởng; nhãn nhóm (`label`) nói phạm vi đó, mục không nhắc lại.
+ *   - Không có câu hướng dẫn, số tiền bị ảnh hưởng hay link gạch chân: hậu quả nằm ở hộp hỏi (CongNoModal, loại `hoi`).
+ *
+ * Bàn phím: mở ra thì đứng ở mục bật đầu tiên; mũi tên lên, xuống đi vòng và bỏ qua mục tắt; Home, End; Enter, Space chọn; Esc đóng,
+ * về nút đã mở; Tab đóng rồi đi tiếp từ nút đó. Chuột rê tới mục nào thì tiêu điểm theo tới mục đó, nên không có hai mục cùng sáng.
+ * Vị trí: dưới nút; thiếu chỗ thì lên trên; hai bên và trên dưới luôn cách mép màn 8px, dài quá thì cuộn trong menu. Cuộn trang thì
+ * menu đi theo nút, nút bị che hay ra khỏi màn thì đóng. Cả trang mỗi lúc một menu. */
+const CongNoMenu = (() => {
+  'use strict';
+
+  /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'edit'|'trash'|'void'} IconName */
+  /** Một việc. `act` ghi vào data-act (test và trang nhận ra mục); `amount` là số ở mép phải; `href` là mục sang trang khác.
+   *  @typedef {{ label: string, icon: IconName, act?: string, amount?: string, disabled?: boolean, danger?: boolean, href?: string, run?: () => void }} Item */
+  /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.
+   *  @typedef {{ label?: string, aside?: string, items: Item[] }} Group */
+  /** `opener` tìm lại nút đã mở: trang vẽ lại thì nút cũ mất, nút mới thay chỗ; trả null thì menu đóng. `name`: tên cho trình đọc màn hình.
+   *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end' }} Options */
+
+  const EDGE = 8, GAP = 4;
+  /** @type {Record<IconName, string>} */
+  const ICONS = {
+    left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    hide: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20 20 4"/>',
+    remove: '<path d="M6 6l12 12M18 6L6 18"/>',
+    share: '<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
+    settings: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    void: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+  };
+  /** @param {IconName} name */
+  const icon = name => `<svg class="cn-menu-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+  /** @type {{ el: HTMLElement, options: Options } | null} */
+  let current = null;
+
+  /** @param {string} tag @param {string} cls @param {string} [text] */
+  function make(tag, cls, text) {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  /** @param {Item} item */
+  function row(item) {
+    const node = make(item.href ? 'a' : 'button', `cn-menu-item${item.danger ? ' is-danger' : ''}`);
+    if (item.href) node.setAttribute('href', item.href); else node.setAttribute('type', 'button');
+    node.setAttribute('role', 'menuitem');
+    node.tabIndex = -1;
+    if (item.act) node.dataset.act = item.act;
+    if (item.disabled) node.setAttribute('aria-disabled', 'true');
+    node.innerHTML = icon(item.icon);
+    node.append(make('span', 'cn-menu-text', item.label));
+    if (item.amount) node.append(make('span', 'cn-menu-amount cn-money', item.amount));
+    node.addEventListener('click', event => {
+      if (item.disabled) { event.preventDefault(); return; }
+      close();
+      item.run?.();
+    });
+    node.addEventListener('pointermove', event => {
+      if (event.pointerType === 'mouse' && !item.disabled && document.activeElement !== node) node.focus({ preventScroll: true });
+    });
+    return node;
+  }
+  /** @param {Group} group @param {number} index */
+  function section(group, index) {
+    const node = make('div', 'cn-menu-group');
+    node.setAttribute('role', 'group');
+    if (group.label) {
+      const label = make('div', 'cn-menu-label');
+      label.id = `cn-menu-label-${index}`;
+      label.append(make('span', '', group.label));
+      if (group.aside) label.append(make('span', '', group.aside));
+      node.setAttribute('aria-labelledby', label.id);
+      node.append(label);
+    }
+    node.append(...group.items.map(row));
+    return node;
+  }
+
+  /** @param {HTMLElement} el @returns {HTMLElement[]} */
+  const enabled = el => [...el.querySelectorAll('.cn-menu-item:not([aria-disabled="true"])')].map(node => /** @type {HTMLElement} */ (node));
+
+  function place() {
+    if (!current) return;
+    const { el, options } = current, button = options.opener();
+    if (!button) { close(false); return; }
+    button.setAttribute('aria-expanded', 'true');
+    const at = button.getBoundingClientRect(), page = document.documentElement;
+    const full = el.scrollHeight + el.offsetHeight - el.clientHeight;   // chiều cao cần có, không phụ thuộc max-height đang đặt
+    const below = page.clientHeight - at.bottom - GAP - EDGE, above = at.top - GAP - EDGE;
+    const up = full > below && above > below;
+    const tall = Math.min(full, Math.max(0, up ? above : below));
+    const left = options.align === 'end' ? at.right - el.offsetWidth : at.left;
+    el.style.maxHeight = `${tall}px`;
+    el.style.top = `${up ? at.top - GAP - tall : at.bottom + GAP}px`;
+    el.style.left = `${Math.max(EDGE, Math.min(left, page.clientWidth - el.offsetWidth - EDGE))}px`;
+    el.dataset.side = up ? 'top' : 'bottom';
+  }
+  /** Nút đã mở menu ra khỏi màn, hay bị tiêu đề dính, cột ghim, mép khung cuộn che mất điểm giữa.
+   *  @param {HTMLElement} button @param {HTMLElement} el */
+  function covered(button, el) {
+    const at = button.getBoundingClientRect();
+    const top = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+    return !top || !(button.contains(top) || el.contains(top));
+  }
+
+  /** Đóng menu đang mở. `back`: trả tiêu điểm về nút đã mở (không trả khi người dùng vừa bấm sang chỗ khác). */
+  function close(back = true) {
+    if (!current) return;
+    const { el, options } = current, button = options.opener();
+    current = null;
+    el.remove();
+    button?.setAttribute('aria-expanded', 'false');
+    if (back) button?.focus({ preventScroll: true });
+  }
+
+  /** @param {KeyboardEvent} event */
+  function keys(event) {
+    if (!current) return;
+    const list = enabled(current.el), at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    const go = /** @param {number} index */ index => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
+    if (event.key === 'ArrowDown') go(at + 1);
+    else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(-1);
+    else if (event.key === ' ' && list[at]?.matches('a')) { event.preventDefault(); list[at].click(); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
+    else if (event.key === 'Tab') close();   // không chặn phím: trình duyệt đi tiếp từ nút đã mở
+  }
+
+  /** Mở menu dưới `opener`. Menu khác đang mở thì đóng trước. @param {Options} options */
+  function open(options) {
+    close(false);
+    const el = make('div', 'cn-menu');
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', options.name);
+    el.tabIndex = -1;
+    el.append(...options.groups.filter(group => group.items.length || group.label).map(section));
+    el.addEventListener('keydown', keys);
+    document.body.append(el);
+    current = { el, options };
+    place();
+    (enabled(el)[0] ?? el).focus({ preventScroll: true });
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('pointerdown', event => {
+      const target = /** @type {Node} */ (event.target);
+      if (current && !current.el.contains(target) && !current.options.opener()?.contains(target)) close(false);
+    }, true);
+    window.addEventListener?.('scroll', event => {
+      if (!current || current.el.contains(/** @type {Node} */ (event.target))) return;
+      const button = current.options.opener();
+      if (!button || covered(button, current.el)) close(false); else place();
+    }, true);
+    window.addEventListener?.('resize', () => close(false));
+  }
+
+  /** Có menu đang mở không; truyền nút vào thì hỏi riêng menu của nút đó (bấm lại nút là đóng). @param {Element} [button] */
+  const isOpen = button => Boolean(current) && (!button || current?.options.opener() === button);
+
+  return { open, close, place, isOpen };
+})();
+if (typeof module !== 'undefined') module.exports = CongNoMenu;
+;
 /* Ô chú thích khi rê chuột hoặc focus bàn phím, dùng chung cho Tổng quan, Bảng thu, Sổ khách (gom từ dashboard-v7.js 4/11/2026): phần tử có
    data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử. Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
    full(phần tử): chỗ chữ bị cắt "…" chứa phần tử đó (chữ đủ ở `title`), không thì null. Chuột đã có title; bàn phím và chạm không đọc được title
@@ -3566,7 +3740,7 @@ const SoKhachV7Ctx = (() => {
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
     monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
-    monthLabel: ['core', 'hàm', 'ask debit edit entry history loc month pay price ps sheet split vat', '"yyyy-mm" → "7/2026"'],
+    monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay price ps sheet split vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'month', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
     methods: ['core', 'giá trị', 'edit entry split', 'các hình thức thu'],
     fieldNames: ['core', 'giá trị', 'edit trips', 'tên ô chuyến cho nhãn đọc màn hình'],
@@ -5028,14 +5202,12 @@ globalThis.LichSuCau = (() => {
 /* Sổ khách V7 bản live — việc làm với dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md; thay thùng rác hiện khi rê chuột của
  * NUT-XOA-DONG-01). Một dòng: nút ⋯ cuối dòng, luôn hiện, mở danh sách việc của dòng đó. Nhiều dòng: ô tích ở cột STT (dòng
  * xóa được) và thanh việc làm ở đầu sổ. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
- * Danh sách việc nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
+ * Danh sách việc là menu chung (cong-no-menu.js), nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
  * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
   'use strict';
   const { root, model, escape } = ctx;
   const picked = new Set();   // dòng đang tích: "trip:12", "legacy:5", "adjustment:3", theo thứ tự tích
-  let menu = null;            // danh sách việc đang mở: { el, button, items }
-  let menuEl = null;
   const DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   const TRASH = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const attr = value => (typeof CSS !== 'undefined' ? CSS.escape(value) : String(value));
@@ -5075,7 +5247,11 @@ globalThis.LichSuCau = (() => {
     root.querySelector('.book-head')?.after(bar);
   }
 
-  // ---- Danh sách việc của một dòng ----
+  // ---- Danh sách việc của một dòng: việc thêm, sửa trước; việc làm mất dòng khỏi tổng ở nhóm cuối ----
+  function menuGroups(button) {
+    const items = menuItems(button);
+    return [{ items: items.filter(item => !item.danger) }, { items: items.filter(item => item.danger) }];
+  }
   function menuItems(button) {
     const key = button.dataset.more;
     const [kind, id] = splitKey(key);
@@ -5083,78 +5259,28 @@ globalThis.LichSuCau = (() => {
     const click = selector => () => row?.querySelector(selector)?.click();
     if (kind === 'receipt') {
       const items = [];
-      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', run: click('.receipt-ref.empty') });
+      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', icon: 'edit', run: click('.receipt-ref.empty') });
       items.push(button.dataset.pair
-        ? { label: 'Hủy cấn trừ…', danger: true, run: () => ctx.openOffsetReceipt(button) }
-        : { label: 'Hủy phiếu…', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
+        ? { label: 'Hủy cấn trừ…', icon: 'void', danger: true, run: () => ctx.openOffsetReceipt(button) }
+        : { label: 'Hủy phiếu…', icon: 'void', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
       return items;
     }
-    const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', icon: 'plus', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
     // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js).
-    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', run: () => ctx.editAdjustment(id) });
+    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', icon: 'edit', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
       : ctx.rowInfo(key)?.paid ? 'Xóa khoản thu…' : 'Xóa dòng…';
-    items.push({ label, danger: true, run: () => ctx.askRows({ rows: [key] }, { back: key }) });
+    items.push({ label, icon: 'trash', danger: true, run: () => ctx.askRows({ rows: [key] }, { back: key }) });
     return items;
   }
+  // Mép phải menu thẳng mép phải nút. Các việc giữ đúng hàng đang thấy, nên sổ vẽ lại mà nút cũ mất thì menu đóng.
   function openMenu(button) {
-    closeMenu(false);
-    if (!menuEl) {
-      menuEl = document.createElement('div');
-      menuEl.className = 'row-menu';
-      menuEl.setAttribute('role', 'menu');
-      menuEl.hidden = true;
-      document.body.append(menuEl);
-      menuEl.addEventListener('click', event => {
-        const item = event.target.closest('.row-menu-item');
-        if (item && menu) pick(menu.items[Number(item.dataset.index)]);
-      });
-      menuEl.addEventListener('keydown', menuKeys);
-    }
-    const items = menuItems(button);
-    menu = { el: menuEl, button, items };
-    menuEl.setAttribute('aria-label', button.getAttribute('aria-label'));
-    menuEl.innerHTML = items.map((item, index) => `<button type="button" role="menuitem" class="row-menu-item${item.danger ? ' danger' : ''}"`
-      + ` data-index="${index}">${item.danger ? TRASH : ''}<span>${escape(item.label)}</span></button>`).join('');
-    menuEl.hidden = false;
-    // Mở dưới nút, mép phải thẳng mép phải nút; sát đáy màn thì mở lên trên.
-    const at = button.getBoundingClientRect();
-    const height = menuEl.offsetHeight, width = menuEl.offsetWidth;
-    const below = at.bottom + 4 + height <= window.innerHeight || at.top - 4 - height < 0;
-    menuEl.style.top = `${below ? at.bottom + 4 : at.top - 4 - height}px`;
-    menuEl.style.left = `${Math.max(8, at.right - width)}px`;
-    button.setAttribute('aria-expanded', 'true');
-    menuEl.querySelector('.row-menu-item')?.focus();
-  }
-  function closeMenu(back = true) {
-    if (!menu) return;
-    const { button } = menu;
-    menu = null;
-    menuEl.hidden = true;
-    menuEl.innerHTML = '';
-    if (!button.isConnected) return;
-    button.setAttribute('aria-expanded', 'false');
-    if (back) button.focus();
-  }
-  function pick(item) {
-    if (!item) return;
-    closeMenu(false);
-    item.run();
-  }
-  function menuKeys(event) {
-    const items = [...menuEl.querySelectorAll('.row-menu-item')];
-    const at = items.indexOf(document.activeElement);
-    const move = index => { event.preventDefault(); items[(index + items.length) % items.length]?.focus(); };
-    if (event.key === 'ArrowDown') move(at + 1);
-    else if (event.key === 'ArrowUp') move(at - 1);
-    else if (event.key === 'Home') move(0);
-    else if (event.key === 'End') move(items.length - 1);
-    else if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); event.stopPropagation(); closeMenu(); }
+    CongNoMenu.open({ name: button.getAttribute('aria-label'), opener: () => button.isConnected ? button : null, align: 'end', groups: menuGroups(button) });
   }
 
   root.addEventListener('click', event => {
     const more = event.target.closest('.row-more');
-    if (more) { if (menu?.button === more) closeMenu(); else openMenu(more); return; }
+    if (more) { if (CongNoMenu.isOpen(more)) CongNoMenu.close(); else openMenu(more); return; }
     if (event.target.closest('.row-bar-clear')) { rowPicksClear(); return; }
     if (event.target.closest('.row-bar-delete')) ctx.askRows({ rows: [...picked] }, { back: '.row-bar-delete' });
   });
@@ -5164,25 +5290,14 @@ globalThis.LichSuCau = (() => {
     if (event.target.checked) picked.add(key); else picked.delete(key);
     paint();
   });
-  if (typeof document.addEventListener === 'function') {
-    // Bấm ra ngoài danh sách, cuộn hay đổi cỡ cửa sổ: đóng (danh sách nằm cố định trên màn, không đi theo dòng).
-    document.addEventListener('pointerdown', event => {
-      if (menu && !menuEl.contains(event.target) && !menu.button.contains(event.target)) closeMenu(false);
-    }, true);
-  }
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('scroll', () => closeMenu(false), true);
-    window.addEventListener('resize', () => closeMenu(false));
-  }
 
   ctx.rowActAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
-    if (menu && !menu.button.isConnected) closeMenu(false);
     for (const key of [...picked]) if (!boxOf(key)) picked.delete(key);
     paint();
   };
-  // Còn dòng tích hoặc danh sách việc đang mở: tạm dừng tự tải lại sổ.
-  ctx.busyChecks.push(() => picked.size > 0 || Boolean(menu));
+  // Còn dòng tích hoặc menu đang mở (của dòng hay của cột phí): tạm dừng tự tải lại sổ.
+  ctx.busyChecks.push(() => picked.size > 0 || CongNoMenu.isOpen());
   Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
 };
 ;
@@ -6189,10 +6304,11 @@ globalThis.LichSuCau = (() => {
     .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; });
 };
 ;
-/* Sổ khách V7 bản live — chữ và thứ tự của menu cột phụ phí (so-khach-v7-cot-phi-ui.js dùng). Hàm thuần: nhận số đã tính,
- * trả HTML đã thoát; không đọc ctx hay DOM.
- * Cột chung (COT-PHU-PHI-02): "Cột X · áp dụng cho mọi sổ" — dời, ẩn ở mọi sổ. Cột riêng của sổ (COT-PHU-PHI-03, sau bộ chung):
- * "Cột X · chỉ sổ này" — dời trong các cột riêng, Dùng cho mọi sổ, Bỏ khỏi sổ này. "+ Cột phí" thêm cột cho sổ đang mở. */
+/* Sổ khách V7 bản live — nội dung menu cột phụ phí và hộp hỏi trước khi đổi (so-khach-v7-cot-phi-ui.js dùng; MENU-COT-01). Hàm thuần:
+ * nhận số đã tính, trả dữ liệu cho CongNoMenu và CongNoModal; không đọc ctx hay DOM.
+ * Nhóm theo phạm vi ảnh hưởng: cột chung (COT-PHU-PHI-02) thì dời, ẩn ở mọi sổ; cột riêng (COT-PHU-PHI-03) thì dời, bỏ chỉ ở sổ này,
+ * rồi Dùng cho mọi sổ; nhóm cuối là lối sang trang danh mục, chỉ quản lý có. Mục không mang tên cột: nút tiêu đề ngay cạnh đã nói,
+ * và mục không thể ghi tên cột khác. Mục có `ask` (tên kết thúc bằng "…") mở hộp hỏi; hậu quả về tiền chỉ nằm ở hộp đó. */
 globalThis.SoKhachV7ColMenu = (() => {
   'use strict';
   // Dời một cột qua cột đang hiện kế bên trong cùng nhóm (tháng khóa ẩn cột trống: dời qua cột trống không thấy gì đổi).
@@ -6204,53 +6320,52 @@ globalThis.SoKhachV7ColMenu = (() => {
     next.splice(next.indexOf(near) + (step > 0 ? 1 : 0), 0, id);
     return next;
   }
-  const item = (escape, act, label, { disabled = false, note = '', typeId = '' } = {}) =>
-    `<button type="button" role="menuitem" class="fee-col-item" data-act="${act}"${typeId === '' ? '' : ` data-fee-type="${typeId}"`}`
-    + `${disabled ? ' disabled' : ''}><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
-  const footer = admin => `<p class="fee-col-pop-foot">${admin
-    ? '<a href="/loai-phu-phi.html">Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí</a>'
-    : 'Loại mới, đổi tên, chi hộ: nhờ quản lý sửa ở Quản trị › Loại phụ phí.'}</p>`;
-  const sumNote = (sum, money) => sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác`;
+  const manage = admin => admin ? [{ items: [{ label: 'Quản lý loại phụ phí', icon: 'settings', act: 'manage', href: '/loai-phu-phi.html' }] }] : [];
 
-  // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện; sum: tiền loại đó tháng đang xem.
+  // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện.
   // ocean: cột Cước tàu (COT-CUOC-TAU-01) chỉ làm cột riêng của một sổ, luôn đứng ngay sau Đơn giá: không có mục dời hay Dùng cho mọi sổ.
-  function column({ escape, money, name, book, at, count, sum, admin, ocean = false }) {
-    const label = escape(name);
-    return `<p class="fee-col-pop-head">Cột <b>${label}</b> · ${book ? 'chỉ sổ này' : 'áp dụng cho mọi sổ'}</p>`
-      + (ocean ? '' : item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
-        + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
-        + '<div class="fee-col-pop-sep" role="separator"></div>')
-      + (book
-        ? (ocean ? '' : item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' }))
-          + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })
-        : item(escape, 'hide', `Ẩn cột ${label}`, { note: sumNote(sum, money) }))
-      + footer(admin);
+  function column({ book, at, count, admin, ocean = false }) {
+    const move = ocean ? [] : [{ label: 'Dời sang trái', icon: 'left', act: 'left', disabled: at <= 0 },
+      { label: 'Dời sang phải', icon: 'right', act: 'right', disabled: at < 0 || at >= count - 1 }];
+    return [...(book
+      ? [{ label: 'Chỉ sổ này', items: [...move, { label: 'Bỏ cột…', icon: 'remove', act: 'drop', ask: true }] },
+        { items: ocean ? [] : [{ label: 'Dùng cho mọi sổ', icon: 'share', act: 'share' }] }]
+      : [{ label: 'Áp dụng cho mọi sổ', items: [...move, { label: 'Ẩn cột…', icon: 'hide', act: 'hide', ask: true }] }]), ...manage(admin)];
   }
-  // Menu "+ Cột phí": loại đang dùng chưa có cột ở sổ này, loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước).
-  function add({ escape, money, types, admin }) {
+  // Menu "Thêm cột phí": loại đang dùng chưa có cột ở sổ này. Loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước), số ở mép phải.
+  function add({ money, types, admin }) {
     const list = [...types].sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
       || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
-    const items = list.map(type => item(escape, 'add', escape(type.name),
-      { typeId: type.id, note: type.sum !== undefined ? `trong Khác: ${money(type.sum)}`
-        : type.ocean ? 'khách tự trả hãng tàu, trừ khỏi tiền; kèm cột Nội địa, DV hải quan' : 'tháng này chưa có' })).join('');
-    return '<p class="fee-col-pop-head">Thêm cột cho sổ này<small>Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ.</small></p>'
-      + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer(admin);
+    return [{ label: list.length ? 'Thêm cột cho sổ này' : 'Mọi loại phí đang dùng đã có cột',
+      aside: list.some(type => type.sum !== undefined) ? 'Ở cột Khác' : '',
+      items: list.map(type => ({ label: type.ocean ? `${type.name}…` : type.name, icon: 'plus', act: 'add', typeId: type.id, ask: type.ocean === true,
+        amount: type.sum === undefined ? '' : money(type.sum) })) }, ...manage(admin)];
   }
-  return { moved, column, add };
+  // Hộp hỏi: các cặp [nhãn, hậu quả, đậm]; chỉ dòng đụng tiền mới đậm. month: "12/2026" đang xem; sum: tiền loại đó của sổ trong tháng ấy.
+  function ask({ act, name, month, sum, money }) {
+    if (act === 'add') return { title: `Thêm cột ${name} cho sổ này?`, button: 'Thêm cột',
+      rows: [['Dùng khi', 'Khách tự trả hãng tàu'], ['Số gõ vào', 'Trừ khỏi Thành tiền', true], ['Thêm kèm', 'DV hải quan, Nội địa']] };
+    const here = [`Sổ này, tháng ${month}`, sum === undefined ? 'Cột trống' : `${money(sum)} → cột Khác`, true], total = ['Tổng tiền, số nợ', 'Không đổi'];
+    return act === 'hide'
+      ? { title: `Ẩn cột ${name} ở mọi sổ?`, button: 'Ẩn ở mọi sổ', rows: [here, ['Sổ khác', 'Cũng gộp vào cột Khác'], total] }
+      : { title: `Bỏ cột ${name} khỏi sổ này?`, button: 'Bỏ khỏi sổ này', rows: [here, total] };
+  }
+  return { moved, column, add, ask };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
 ;
 /* Sổ khách V7 bản live — cột phụ phí: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ (COT-PHU-PHI-03), spec
- * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu (chữ ở so-khach-v7-cot-phi-menu.js): cột chung dời, ẩn
- * ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng dời, bỏ chỉ ở
- * sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. "+ Cột phí" thêm cột cho sổ đang mở. Xong thì thông báo có
- * Hoàn tác, cột vừa đổi sáng lên tới khi thông báo tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
+ * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu chung (cong-no-menu.js; nội dung ở so-khach-v7-cot-phi-menu.js):
+ * cột chung dời, ẩn ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng
+ * dời, bỏ chỉ ở sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. Nút Thêm cột phí thêm cột cho sổ đang mở.
+ * Ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước (MENU-COT-01). Xong thì thông báo có Hoàn tác, cột vừa đổi sáng lên tới khi thông báo
+ * tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
  * Danh mục (loại mới, đổi tên, chi hộ, ngừng dùng) ở Quản trị › Loại phụ phí. Hợp đồng ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).cols = ctx => {
   'use strict';
-  const { root, model, api, escape, monthKey } = ctx;
+  const { root, model, api, escape, monthKey, monthLabel } = ctx;
   const menus = window.SoKhachV7ColMenu;
-  let pop = null;        // menu đang mở: { el, kind: 'col' | 'add', typeId }
+  let asking = false;    // hộp hỏi trước khi đổi đang mở
   let sending = false;
   let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn/bỏ cột (tiền sang cột Khác)
   let focusTarget = null; // chọn nút nhận focus sau khi sổ vẽ lại (refocus)
@@ -6260,7 +6375,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
   const sharedIds = () => ctx.feeColumnIds.filter(id => !ctx.bookFeeIds.includes(id));
   const name = id => ctx.feeTypeName(id);
 
-  // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), để menu nói trước tiền nào đi đâu.
+  // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), cho menu Thêm cột phí và hộp hỏi.
   function monthSums() {
     const data = ctx.snapshot;
     if (!data) return new Map();
@@ -6277,74 +6392,42 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
   const shownIn = list => ctx.shownFeeIds.filter(id => id !== ctx.oceanId && list.includes(id));
   function columnMenu(id) {
     const shown = shownIn(groupOf(id));
-    return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), ocean: id === ctx.oceanId,
-      count: shown.length, sum: monthSums().get(id), admin: isAdmin() });
+    return menus.column({ book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), count: shown.length, ocean: id === ctx.oceanId, admin: isAdmin() });
   }
   function addMenu() {
     const sums = monthSums(), have = new Set(ctx.feeColumnIds);
     const types = (ctx.feeTypes ?? []).filter(type => type.active && (!type.system_key || type.system_key === 'ocean') && !have.has(Number(type.id)))
       .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)), ocean: type.system_key === 'ocean' }));
-    return menus.add({ escape, money, types, admin: isAdmin() });
+    return menus.add({ money, types, admin: isAdmin() });
   }
 
-  // ---- Menu nổi (ngoài #app: sổ vẽ lại #app không làm mất menu) ----
-  const opener = () => !pop ? null : root.querySelector(pop.kind === 'add' ? '.fee-col-add' : columnButton(pop.typeId));
-  const items = () => [...pop?.el.querySelectorAll('.fee-col-item:not([disabled]), .fee-col-pop-foot a') ?? []];
-  function place() {
-    const button = opener();
-    if (!button) { close(false); return; }
-    button.setAttribute('aria-expanded', 'true');
-    const box = button.getBoundingClientRect(), width = pop.el.offsetWidth, height = pop.el.offsetHeight;
-    pop.el.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
-    pop.el.style.top = `${box.bottom + 4 + height > window.innerHeight - 8 ? Math.max(8, box.top - height - 4) : box.bottom + 4}px`;
+  // ---- Menu và hộp hỏi (ngoài #app: sổ vẽ lại #app không làm mất) ----
+  function openMenu(button) {
+    const id = button.matches('.fee-col-add') ? null : Number(button.dataset.feeType);
+    const run = item => () => (item.ask ? confirm : apply)(item.act, item.typeId ?? id);
+    CongNoMenu.open({ name: id === null ? 'Thêm cột phụ phí cho sổ này' : `Cột ${name(id)}`, align: id === null ? 'end' : 'start',
+      opener: () => root.querySelector(id === null ? '.fee-col-add' : columnButton(id)),
+      groups: (id === null ? addMenu() : columnMenu(id)).map(group => ({ ...group, items: group.items.map(item => ({ ...item, run: item.href ? undefined : run(item) })) })) });
   }
-  function open(kind, typeId) {
-    close(false);
-    const el = document.createElement('div');
-    el.className = `fee-col-pop${kind === 'add' ? ' is-add' : ''}`;
-    el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', kind === 'add' ? 'Thêm cột phụ phí cho sổ này' : `Cột ${name(typeId)}`);
-    el.innerHTML = kind === 'add' ? addMenu() : columnMenu(typeId);
-    document.body.append(el);
-    pop = { el, kind, typeId };
-    el.addEventListener('click', choose);
-    el.addEventListener('keydown', keys);
-    place();
-    items()[0]?.focus();
-  }
-  function close(refocus = true) {
-    if (!pop) return;
-    const button = opener();
-    pop.el.remove();
-    pop = null;
-    button?.setAttribute('aria-expanded', 'false');
-    if (refocus) button?.focus();
-  }
-  function keys(event) {
-    const list = items(), at = list.indexOf(document.activeElement);
-    const go = index => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
-    else if (event.key === 'Tab') close(false);
-    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') go(at + 1);
-    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') go(at - 1);
-    else if (event.key === 'Home') go(0);
-    else if (event.key === 'End') go(list.length - 1);
+  function confirm(act, id) {
+    const { title, button, rows } = menus.ask({ act, name: name(id), month: monthLabel(ctx.shownMonthKey(ctx.snapshot)), sum: monthSums().get(id), money });
+    asking = true;
+    CongNoModal.open({ kind: 'hoi', title, onClose: () => { asking = false; },
+      body: rows.map(([label, value, main]) => `<div class="cn-pair"><span>${escape(label)}</span><${main ? 'b' : 'span'}>${escape(value)}</${main ? 'b' : 'span'}></div>`).join(''),
+      actions: [{ label: button, primary: true, run: box => { box.busy(true); apply(act, id, box); } }] });
   }
   const notShown = id => ctx.shownFeeIds.includes(id) ? ''
     : ` Tháng đang xem không có khoản loại này nên cột chưa hiện.`;
-  function choose(event) {
-    const button = event.target.closest('.fee-col-item');
-    if (!button || button.disabled) return;
-    const id = pop.typeId, act = button.dataset.act, shared = sharedIds(), book = bookIds();
-    close();
+  // Làm việc đã chọn với cột `id`. box: hộp hỏi đang chờ lệnh xong.
+  function apply(act, id, box = null) {
+    const shared = sharedIds(), book = bookIds();
     if (act === 'add') {
-      const added = Number(button.dataset.feeType);
-      change(bookStep([...book, added], book), added, sum => `Đã thêm cột ${name(added)} cho sổ này${sum === undefined
-        ? '.' + notShown(added) : `: ${money(sum)} tách khỏi cột Khác.`}`, added, columnButton(added));
+      change(bookStep([...book, id], book), id, sum => `Đã thêm cột ${name(id)} cho sổ này${sum === undefined
+        ? '.' + notShown(id) : `: ${money(sum)} tách khỏi cột Khác.`}`, id, columnButton(id), box);
     } else if (act === 'hide' || act === 'drop') {
       const step = act === 'hide' ? sharedStep(shared.filter(other => other !== id), shared) : bookStep(book.filter(other => other !== id), book);
       change(step, 'other', sum => `Đã ${act === 'hide' ? `ẩn cột ${name(id)} ở mọi sổ` : `bỏ cột ${name(id)} khỏi sổ này`}.${sum === undefined
-        ? '' : ` ${money(sum)} của ${name(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add');
+        ? '' : ` ${money(sum)} của ${name(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add', box);
     } else if (act === 'share') {
       // Dùng cho mọi sổ: cột vào cuối bộ chung (máy chủ thôi đọc nó là cột riêng). Hoàn tác: trả bộ chung rồi trả cột riêng.
       const step = { run: () => sendShared([...shared, id]), undo: async () => await sendShared(shared) && await sendBook(book) };
@@ -6387,9 +6470,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     sending = true;
     try { return await run(); } catch (error) { ctx.showNotice(error.message); return false; } finally { sending = false; }
   }
-  async function change(step, lit, text, sumOf, target) {
-    const sum = monthSums().get(sumOf);
-    if (!await guarded(step.run)) return;
+  async function change(step, lit, text, sumOf, target, box = null) {
+    const sum = monthSums().get(sumOf), saved = await guarded(step.run);
+    box?.done();   // lỗi thì cũng đóng: thông báo đã nói, và sổ có thể vừa tải bộ cột mới
+    if (!saved) return;
     light(lit);
     focusTarget = target;
     refocus();
@@ -6432,28 +6516,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     + 'aria-label="Thêm cột phí" data-tip="Thêm cột phí\nChỉ cho sổ này"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M18 8.5v7M14.5 12h7"/></svg></button>';
   ctx.colsAfterRender = () => {
     if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
-    if (pop) place();
+    CongNoMenu.place();
     refocus();
   };
-  ctx.busyChecks.push(() => Boolean(pop) || sending);
+  ctx.busyChecks.push(() => asking || sending);
   root.addEventListener('click', event => {
-    const head = event.target.closest('.fee-col-menu'), add = event.target.closest('.fee-col-add');
-    if (!head && !add) return;
-    const same = pop && (add ? pop.kind === 'add' : pop.kind === 'col' && pop.typeId === Number(head.dataset.feeType));
-    if (same) close(); else open(add ? 'add' : 'col', add ? null : Number(head.dataset.feeType));
+    const button = event.target.closest('.fee-col-menu, .fee-col-add');
+    if (!button) return;
+    if (CongNoMenu.isOpen(button)) CongNoMenu.close(); else openMenu(button);
   });
-  document.addEventListener('pointerdown', event => {
-    focusTarget = null;
-    if (pop && !pop.el.contains(event.target) && !event.target.closest?.('.fee-col-menu, .fee-col-add')) close(false);
-  }, true);
-  // Cuộn (người cuộn, hay sổ vẽ lại tự đặt lại chỗ cuộn của bảng): menu đi theo nút; nút ra khỏi màn thì đóng.
-  window.addEventListener?.('scroll', event => {
-    if (!pop || pop.el.contains(event.target)) return;
-    const box = opener()?.getBoundingClientRect();
-    if (!box || box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth) close(false);
-    else place();
-  }, true);
-  window.addEventListener?.('resize', () => close(false));
+  document.addEventListener('pointerdown', () => { focusTarget = null; }, true);
 };
 ;
 /* Sổ khách V7 bản live — chọn vùng ô và chép như Sheet (CHEP-O-01, specs/v7-chep-vung-o.md).
@@ -14163,8 +14235,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
         + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: ${historyName}">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
-    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
-    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Cột X · chỉ sổ này".
+    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
+    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Chỉ sổ này".
     // COT-CUOC-TAU-01: DV hải quan, Nội địa là phần tách của Đơn giá: tên cột chỉ là chữ, không có menu cột phí. Cước tàu luôn đứng ngay
     // sau Đơn giá, nền của nhóm giá (price-cut).
     const columnHead = labels.map((label, index) => {

@@ -107,6 +107,25 @@ textarea.cn-input{min-height:72px;padding:8px 12px;resize:vertical}
 .cn-error{color:var(--critical);font-size:14px;font-weight:600}
 .cn-error:empty{display:none}
 
+/* ---- Menu nổi (CongNoMenu.open trong cong-no-menu.js; MENU-COT-01). ----
+   Hình 18px và chữ thẳng một cột; nhãn nhóm nói phạm vi ảnh hưởng, nhóm cách nhau bằng một vạch. Số bên phải (.cn-menu-amount)
+   thẳng mép với tên cột số ở nhãn nhóm. Đang chọn: nền sáng, thêm viền khi đi bằng phím. Vị trí do JavaScript đặt. */
+.cn-menu{--cn-menu-shadow:0 8px 24px #0d1b2a26;position:fixed;z-index:80;box-sizing:border-box;min-width:208px;max-width:min(340px,calc(100vw - 16px));padding:4px;overflow:hidden auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-lg);outline:none;background:var(--surface);color:var(--ink);font-size:15px;line-height:1.3;box-shadow:var(--cn-menu-shadow)}
+.cn-menu-group+.cn-menu-group{margin-top:4px;padding-top:4px;border-top:1px solid var(--line-soft)}
+.cn-menu-label{display:flex;justify-content:space-between;gap:16px;padding:6px 10px 4px;color:var(--ink-2);font-size:13px;font-weight:600}
+.cn-menu-item{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:40px;margin:0;padding:4px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.cn-menu-item:is(:hover,:focus){background:var(--control-hover)}
+.cn-menu-item:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.cn-menu-item.is-danger{color:var(--critical)}
+.cn-menu-item.is-danger:is(:hover,:focus){background:var(--critical-soft)}
+.cn-menu-item[aria-disabled="true"]{background:transparent;opacity:.5;cursor:default}
+.cn-menu-icon{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cn-menu-item:not(.is-danger) .cn-menu-icon{color:var(--ink-2)}
+.cn-menu-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.cn-menu-amount{flex:none;padding-left:8px;color:var(--ink-2)}
+@media (max-width:760px){.cn-menu-item{min-height:44px}}
+@media print{.cn-menu{display:none}}
+
 /* ---- Hộp thoại (CongNoModal.open trong cong-no-modal.js). Ba loại: xem, nhập, hỏi. ----
    Hộp đang mở thì trang phía sau không cuộn; trang có thanh cuộn dọc thì giữ chỗ thanh cuộn để bố cục không nhảy ngang. */
 html.cn-dialog-open{overflow:hidden}
@@ -911,7 +930,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .tip{position:fixed;z-index:50;max-width:300px;overflow-wrap:anywhere;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
 
-/* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
+/* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với menu chung (.cn-menu). */
 .ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
 .ps-pop{width:364px}.ps-pop:focus{outline:0}
 .ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
@@ -1292,7 +1311,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .book-tasks .sheet-new-strip{border-color:var(--new-line);background:var(--new)}
 .book-tasks .loc-bar .loc-clear{min-width:28px;padding:0;font-size:18px;text-decoration:none}
 /* Sổ khách V7 — việc làm với dòng (NUT-XOA-DONG-02, so-khach-v7-row-act-ui.js, so-khach-v7-row-ask-ui.js): ô tích ở cột STT,
- * nút ⋯ cuối dòng, danh sách việc, thanh việc làm ở đầu sổ, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
+ * nút ⋯ cuối dòng (danh sách việc là .cn-menu chung), thanh việc làm ở đầu sổ, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
@@ -1316,21 +1335,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .row-more[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 .row-more:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
-/* Danh sách việc của một dòng: nằm cố định trên màn, ngay dưới nút ⋯ (vị trí do JS đặt). */
-.row-menu{position:fixed;z-index:80;box-sizing:border-box;min-width:240px;max-width:320px;padding:6px 0;background:var(--surface);
-  border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop)}
-.row-menu[hidden]{display:none}
-.row-menu-item{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:42px;padding:6px 14px;border:0;
-  background:var(--surface);color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
-.row-menu-item:hover,.row-menu-item:focus-visible{background:var(--col-head);outline:none}
-.row-menu-item.danger{color:var(--critical);font-weight:600}
-.row-menu-item.danger:not(:first-child){margin-top:4px;border-top:1px solid var(--line-soft)}
-.row-menu-item.danger:hover,.row-menu-item.danger:focus-visible{background:var(--critical-soft)}
-.row-menu-item[aria-disabled="true"]{color:var(--ink-2);font-weight:400;cursor:default}
-.row-menu-item[aria-disabled="true"]:hover{background:var(--col-head)}
-.row-menu-item>span{display:flex;flex-direction:column}
-.row-menu-item small{font-size:13px;font-weight:400;color:var(--ink-2)}
-.row-menu-item svg,.row-bar-delete svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row-bar-delete svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* Thanh việc làm: hiện khi có dòng tích, dính dưới đầu sổ khi cuộn. */
 .row-bar{position:sticky;top:calc(var(--banner) + var(--bar) + var(--head));z-index:35;display:flex;flex-wrap:wrap;align-items:center;gap:10px;
@@ -1380,7 +1385,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Phiếu chưa có tham chiếu: không còn chữ "+ Tham chiếu" chỉ hiện khi rê chuột; thêm bằng mục trong ⋯ của phiếu. */
 .pay-list .receipt-ref.empty:not(:has(input)){display:none}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
- * menu nổi (nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css), cột vừa đổi sáng lên. Màu và bo góc qua token của so-khach-v7-priority.css
+ * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
@@ -1399,30 +1404,11 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .fee-col-menu:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
-.fee-col-pop-head small{display:block;margin-top:2px;font-size:13px}
-
-/* Menu nổi: kiểu danh sách việc của dòng (.row-menu), vị trí do JS đặt dưới nút. */
-.fee-col-pop{position:fixed;z-index:80;box-sizing:border-box;width:340px;max-width:calc(100vw - 16px);padding:6px 0;background:var(--surface);
-  border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.4}
-.fee-col-pop.is-add{width:440px}
-.fee-col-pop-head{margin:0;padding:6px 14px 8px;color:var(--ink-2);font-size:14px}
-.fee-col-pop-head b{color:var(--ink)}
-.fee-col-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;box-sizing:border-box;width:100%;min-height:42px;
-  padding:6px 14px;border:0;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.fee-col-item:hover:not(:disabled),.fee-col-item:focus-visible{background:var(--col-head);outline:none}
-.fee-col-item:disabled{color:var(--ink-2);opacity:.6;cursor:default}
-.fee-col-item small{color:var(--ink-2);font-size:13px}
-.fee-col-pop-sep{margin:4px 0;border-top:1px solid var(--line-soft)}
-.fee-col-grid{display:grid;grid-template-columns:1fr 1fr;max-height:min(320px,calc(100vh - 160px));overflow:auto}
-.fee-col-pop-empty{margin:0;padding:8px 14px;color:var(--ink-2)}
-.fee-col-pop-foot{margin:6px 0 0;padding:8px 14px 4px;border-top:1px solid var(--line-soft);color:var(--ink-2);font-size:13px}
-.fee-col-pop-foot a{color:var(--accent-ink)}
-.fee-col-pop-foot a:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
 /* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
 .ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);transition:background-color .4s}
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
-@media print{.fee-col-pop{display:none}.fee-col-menu::after{content:none}}
+@media print{.fee-col-menu::after{content:none}}
 
 /* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu cùng nền của nhóm giá, chữ nhạt vì chỉ để xem; từ DV hải quan trở đi (nền vàng)
    cộng ngang ra Thành tiền. Chuyến có giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */

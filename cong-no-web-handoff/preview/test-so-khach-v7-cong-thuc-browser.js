@@ -101,7 +101,7 @@ test('Kéo chọn vùng để chép như trước, công thức không chen vào
 test('Bấm nút ⋯ của dòng mở danh sách việc, không mở công thức', async () => withPage(async ({ page }) => {
   const more = await row(page, 31).locator('.row-more').boundingBox();
   await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
-  assert.equal(await page.locator('.row-menu:not([hidden])').count(), 1);
+  assert.equal(await page.locator('.cn-menu').count(), 1);
   assert.equal(await page.locator('td.calc-on').count(), 0);
 }, book));
 

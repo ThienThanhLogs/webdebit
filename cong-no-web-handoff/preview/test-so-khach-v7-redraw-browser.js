@@ -36,7 +36,7 @@ test('Đổi cỡ màn lúc đang gõ lý do hủy phiếu: chữ đang gõ còn
   await page.clock.install();
   // NUT-XOA-DONG-02: ⋯ cuối dòng phiếu → "Hủy phiếu…" mở hộp hỏi giữa màn có ô lý do.
   await page.locator('.row-more[data-more="receipt:PH-001"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await page.locator('.row-ask-reason-input').fill('ghi trùng');
   await resize(page, 1200);
   await page.clock.runFor(2000);

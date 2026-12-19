@@ -137,7 +137,7 @@ Drawer chi tiết khách (mẫu history-panel của sổ V7: tổng nợ, nợ t
 
 ## Thành phần chuẩn
 
-Chốt 18/12/2026 ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md)). Màn nào cũng lấy các thành phần dưới đây từ file chung, không tự dựng bản riêng: `cong-no-format.js` (ô tiền), `cong-no-thanh-phan.css` và `cong-no-thanh-phan.js` (lớp `cn-…`, bảng), `cong-no-modal.js` (`CongNoModal.open`). Mọi trạng thái bày ở `thanh-phan-mau.html`, mở thẳng từ ổ đĩa. Lớp chung bắt đầu bằng `cn-`, trạng thái là `is-…`; lớp riêng của màn không đặt trùng. Mục ghi **ĐỀ XUẤT** chờ người dùng chọn. Kiểm kê trước khi chốt và việc của từng màn: [spec](../../../specs/chuan-hoa-giao-dien.md).
+Chốt 18/12/2026 ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md)). Màn nào cũng lấy các thành phần dưới đây từ file chung, không tự dựng bản riêng: `cong-no-format.js` (ô tiền), `cong-no-thanh-phan.css` và `cong-no-thanh-phan.js` (lớp `cn-…`, bảng), `cong-no-modal.js` (`CongNoModal.open`), `cong-no-menu.js` (`CongNoMenu.open`). Mọi trạng thái bày ở `thanh-phan-mau.html`, mở thẳng từ ổ đĩa. Lớp chung bắt đầu bằng `cn-`, trạng thái là `is-…`; lớp riêng của màn không đặt trùng. Mục ghi **ĐỀ XUẤT** chờ người dùng chọn. Kiểm kê trước khi chốt và việc của từng màn: [spec](../../../specs/chuan-hoa-giao-dien.md).
 
 ### Ô tiền
 
@@ -219,6 +219,17 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.
 - Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống).
+
+### Menu
+
+`CongNoMenu.open({ name, opener, groups, align })` (`cong-no-menu.js`, kiểu `.cn-menu`) dựng danh sách việc mở từ một nút ([MENU-COT-01](../../../docs/decisions/menu-cot-01.md)).
+
+- **Mục:** một việc, chữ ngắn, hình 18px bên trái cùng nét, chữ thẳng một cột. Không gạch chân, không câu hướng dẫn, không tên đối tượng đã có ở nút mở menu. Số liên quan đứng ở mép phải (`amount`).
+- **Nhóm theo phạm vi ảnh hưởng:** nhãn nhóm nói phạm vi ("Áp dụng cho mọi sổ", "Chỉ sổ này"), mục không nhắc lại. Việc xóa, hủy ở nhóm cuối, `danger: true`.
+- **Hậu quả ở bước hỏi:** mục mở hộp hỏi thì tên kết thúc bằng "…"; số tiền bị ảnh hưởng nằm ở hộp `hoi`, không nằm trong menu.
+- **Mục không dùng được lúc này** thì mờ (`disabled`), giữ nguyên chỗ; mục người dùng không có quyền thì không hiện.
+- Bàn phím, rê chuột, tránh mép màn và đóng menu do thành phần lo; trang chỉ đưa `opener` là hàm tìm lại nút (trang vẽ lại thì nút mới thay nút cũ) và gọi `CongNoMenu.place()` sau khi vẽ lại.
+- Không dùng trong hộp thoại (hộp che menu), không dùng để chọn giá trị cho một ô nhập (dùng ô chọn).
 
 ## Mẫu tương tác: khi dùng, khi không dùng
 

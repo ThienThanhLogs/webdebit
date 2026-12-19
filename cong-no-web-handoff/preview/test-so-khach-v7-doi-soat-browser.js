@@ -134,7 +134,7 @@ test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mớ
   // Ghi chú chữ của sổ gốc vẫn còn khi ngày đã sửa.
   assert.match(await text(rows.nth(1)), /^12\/09\/2026 Sổ gốc 2\.000\.000 tt$/);
   await rows.nth(0).locator('.row-more').click();
-  await page.locator('.row-menu').getByRole('menuitem').last().click();
+  await page.locator('.cn-menu').getByRole('menuitem').last().click();
   const ask = page.locator('.row-ask');
   await ask.waitFor();
   assert.match(await text(ask), /Khoản thu sổ gốc · 01\/10\/2026/);

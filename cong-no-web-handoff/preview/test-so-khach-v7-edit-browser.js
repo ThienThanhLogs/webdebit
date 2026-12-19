@@ -227,10 +227,10 @@ test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trư�
   assert.equal(await more.isVisible(), true, 'nút ⋯ luôn hiện, không cần rê chuột');
   assert.equal(await page.locator('.row-del-mark, td.row-delete').count(), 0, 'không còn thùng rác hiện khi rê');
   await more.click();
-  const menu = page.locator('.row-menu');
+  const menu = page.locator('.cn-menu');
   assert.equal(await more.getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(await menu.locator('.row-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa chuyến…']);
-  assert.equal(await focused(menu.locator('.row-menu-item').first()), true, 'mở danh sách thì tiêu điểm vào mục đầu');
+  assert.deepEqual(await menu.locator('.cn-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa chuyến…']);
+  assert.equal(await focused(menu.locator('.cn-menu-item').first()), true, 'mở danh sách thì tiêu điểm vào mục đầu');
   await page.keyboard.press('ArrowDown');
   assert.equal(await focused(menu.getByRole('menuitem', { name: 'Xóa chuyến…' })), true);
   await page.keyboard.press('Escape');
@@ -290,7 +290,7 @@ test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trư�
 
   const legacy = page.locator('.row-more[data-more="legacy:22"]');
   await legacy.click();
-  assert.deepEqual(await menu.locator('.row-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa dòng…']);
+  assert.deepEqual(await menu.locator('.cn-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa dòng…']);
   await menu.getByRole('menuitem', { name: 'Xóa dòng…' }).click();
   await askReady(page);
   assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa dòng\? Dòng sổ gốc OLDU0000002 · 03\/09\/2026 93\.000\.000 đ[\s\S]*Số dư đầu không đổi/);
@@ -335,7 +335,7 @@ test('hộp hỏi: máy chủ từ chối thì báo trong hộp, nút đỏ tắ
   const more = page.locator('.row-more[data-more="trip:11"]');
   world.failNext = { error: 'ROW_NOT_FOUND', message: 'Không tìm thấy dòng, có thể đã xóa. Tải lại sổ.' };
   await more.click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
   await askReady(page);
   assert.equal(await ask(page).locator('.row-ask-error').innerText(), 'Không tìm thấy dòng, có thể đã xóa. Tải lại sổ.');
   assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), true);
@@ -344,7 +344,7 @@ test('hộp hỏi: máy chủ từ chối thì báo trong hộp, nút đỏ tắ
 
   await page.route('**/api/v7/rows/delete/preview', route => route.abort('failed'), { times: 1 });
   await more.click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
   await askReady(page);
   assert.match(await ask(page).locator('.row-ask-error').innerText(), /^Chưa tính được số nợ sau khi xóa: mất kết nối tới máy chủ\./);
   assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), true);
@@ -383,7 +383,7 @@ test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, kh�
       received_after: '0', end_before: '50000000', end_after: '0' }],
     total_before: '50000000', total_after: '0' }) }), { times: 1 });
   await page.locator('.row-more[data-more="trip:11"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
   await askReady(page);
   const text = (await ask(page).locator('.row-ask-numbers').innerText()).replace(/\s+/g, ' ');
   assert.match(text, /Tháng 9\/2026 Phát sinh 50\.000\.000 đ → 0 đ Tháng này không còn dòng nào nên thôi hiện trong sổ\./);
@@ -398,7 +398,7 @@ test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tí
   assert.equal(await page.locator('#thang-2026-09 .row-pick[data-row-target="adjustment:32"]').count(), 1);
   await page.locator('.row-more[data-more="adjustment:32"]').click();
   for (const name of ['Sửa điều chỉnh…', 'Xóa điều chỉnh…']) {
-    assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name }).getAttribute('aria-disabled'), null, name);
+    assert.equal(await page.locator('.cn-menu').getByRole('menuitem', { name }).getAttribute('aria-disabled'), null, name);
   }
   await page.keyboard.press('Escape');
   await viewMonth(page, todayMonth);
@@ -408,7 +408,7 @@ test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tí
   assert.equal(await row.locator('td.num').innerText(), '100');
   assert.equal(await row.locator('.row-pick[data-row-target="adjustment:31"]').count(), 1);
   await row.locator('.row-more').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa điều chỉnh…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa điều chỉnh…' }).click();
   await askReady(page);
   assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa điều chỉnh\? Điều chỉnh cả tháng · test 100 đ/);
   await ask(page).locator('.row-ask-yes').click();
@@ -427,7 +427,7 @@ test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điề
   const row = page.locator('tr.adjustment').filter({ has: page.locator('[data-more="adjustment:31"]') });
   const open = async () => {
     await row.locator('.row-more').click();
-    await page.locator('.row-menu').getByRole('menuitem', { name: 'Sửa điều chỉnh…' }).click();
+    await page.locator('.cn-menu').getByRole('menuitem', { name: 'Sửa điều chỉnh…' }).click();
   };
   await open();
   const edit = page.locator('tr.month-adjustment-input[data-edit="31"]');
@@ -470,13 +470,13 @@ test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điề
 test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối, ở tháng cũ cũng vậy', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09 .pay-list').waitFor();
   await page.locator('.row-more[data-more="legacy:25"]').click();
-  assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).getAttribute('aria-disabled'), null);
+  assert.equal(await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).getAttribute('aria-disabled'), null);
   await page.keyboard.press('Escape');
   await viewMonth(page, todayMonth);
   const row = page.locator('tr.legacy-pay').filter({ has: page.locator('[data-more="legacy:24"]') });
   assert.equal(await row.locator('td.num').innerText(), '1.234.567');
   await row.locator('.row-more').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).click();
   await askReady(page);
   assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa khoản thu\? Khoản thu sổ gốc 1\.234\.567 đ/);
   await ask(page).locator('.row-ask-yes').click();
@@ -635,11 +635,11 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   await page.mouse.move(1, 1);
   assert.equal(await more.isVisible(), true);
   await more.click();
-  const items = await page.locator('.row-menu .row-menu-item').allInnerTexts();
+  const items = await page.locator('.cn-menu .cn-menu-item').allInnerTexts();
   // Ảnh chứng từ chỉ một lối vào: kẹp giấy ngay cạnh ⋯ (NUT-XOA-DONG-02, sửa đổi 19/12/2026).
   assert.deepEqual(items, ['Thêm ghi chú', 'Hủy phiếu…']);
   assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), true);
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);
   assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
   assert.equal(await focused(ask(page).locator('.row-ask-reason-input')), true, 'hủy phiếu: tiêu điểm ở ô lý do');

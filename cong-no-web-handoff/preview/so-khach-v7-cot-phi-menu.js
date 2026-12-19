@@ -1,7 +1,8 @@
-/* Sổ khách V7 bản live — chữ và thứ tự của menu cột phụ phí (so-khach-v7-cot-phi-ui.js dùng). Hàm thuần: nhận số đã tính,
- * trả HTML đã thoát; không đọc ctx hay DOM.
- * Cột chung (COT-PHU-PHI-02): "Cột X · áp dụng cho mọi sổ" — dời, ẩn ở mọi sổ. Cột riêng của sổ (COT-PHU-PHI-03, sau bộ chung):
- * "Cột X · chỉ sổ này" — dời trong các cột riêng, Dùng cho mọi sổ, Bỏ khỏi sổ này. "+ Cột phí" thêm cột cho sổ đang mở. */
+/* Sổ khách V7 bản live — nội dung menu cột phụ phí và hộp hỏi trước khi đổi (so-khach-v7-cot-phi-ui.js dùng; MENU-COT-01). Hàm thuần:
+ * nhận số đã tính, trả dữ liệu cho CongNoMenu và CongNoModal; không đọc ctx hay DOM.
+ * Nhóm theo phạm vi ảnh hưởng: cột chung (COT-PHU-PHI-02) thì dời, ẩn ở mọi sổ; cột riêng (COT-PHU-PHI-03) thì dời, bỏ chỉ ở sổ này,
+ * rồi Dùng cho mọi sổ; nhóm cuối là lối sang trang danh mục, chỉ quản lý có. Mục không mang tên cột: nút tiêu đề ngay cạnh đã nói,
+ * và mục không thể ghi tên cột khác. Mục có `ask` (tên kết thúc bằng "…") mở hộp hỏi; hậu quả về tiền chỉ nằm ở hộp đó. */
 globalThis.SoKhachV7ColMenu = (() => {
   'use strict';
   // Dời một cột qua cột đang hiện kế bên trong cùng nhóm (tháng khóa ẩn cột trống: dời qua cột trống không thấy gì đổi).
@@ -13,38 +14,36 @@ globalThis.SoKhachV7ColMenu = (() => {
     next.splice(next.indexOf(near) + (step > 0 ? 1 : 0), 0, id);
     return next;
   }
-  const item = (escape, act, label, { disabled = false, note = '', typeId = '' } = {}) =>
-    `<button type="button" role="menuitem" class="fee-col-item" data-act="${act}"${typeId === '' ? '' : ` data-fee-type="${typeId}"`}`
-    + `${disabled ? ' disabled' : ''}><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
-  const footer = admin => `<p class="fee-col-pop-foot">${admin
-    ? '<a href="/loai-phu-phi.html">Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí</a>'
-    : 'Loại mới, đổi tên, chi hộ: nhờ quản lý sửa ở Quản trị › Loại phụ phí.'}</p>`;
-  const sumNote = (sum, money) => sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác`;
+  const manage = admin => admin ? [{ items: [{ label: 'Quản lý loại phụ phí', icon: 'settings', act: 'manage', href: '/loai-phu-phi.html' }] }] : [];
 
-  // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện; sum: tiền loại đó tháng đang xem.
+  // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện.
   // ocean: cột Cước tàu (COT-CUOC-TAU-01) chỉ làm cột riêng của một sổ, luôn đứng ngay sau Đơn giá: không có mục dời hay Dùng cho mọi sổ.
-  function column({ escape, money, name, book, at, count, sum, admin, ocean = false }) {
-    const label = escape(name);
-    return `<p class="fee-col-pop-head">Cột <b>${label}</b> · ${book ? 'chỉ sổ này' : 'áp dụng cho mọi sổ'}</p>`
-      + (ocean ? '' : item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
-        + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
-        + '<div class="fee-col-pop-sep" role="separator"></div>')
-      + (book
-        ? (ocean ? '' : item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' }))
-          + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })
-        : item(escape, 'hide', `Ẩn cột ${label}`, { note: sumNote(sum, money) }))
-      + footer(admin);
+  function column({ book, at, count, admin, ocean = false }) {
+    const move = ocean ? [] : [{ label: 'Dời sang trái', icon: 'left', act: 'left', disabled: at <= 0 },
+      { label: 'Dời sang phải', icon: 'right', act: 'right', disabled: at < 0 || at >= count - 1 }];
+    return [...(book
+      ? [{ label: 'Chỉ sổ này', items: [...move, { label: 'Bỏ cột…', icon: 'remove', act: 'drop', ask: true }] },
+        { items: ocean ? [] : [{ label: 'Dùng cho mọi sổ', icon: 'share', act: 'share' }] }]
+      : [{ label: 'Áp dụng cho mọi sổ', items: [...move, { label: 'Ẩn cột…', icon: 'hide', act: 'hide', ask: true }] }]), ...manage(admin)];
   }
-  // Menu "+ Cột phí": loại đang dùng chưa có cột ở sổ này, loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước).
-  function add({ escape, money, types, admin }) {
+  // Menu "Thêm cột phí": loại đang dùng chưa có cột ở sổ này. Loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước), số ở mép phải.
+  function add({ money, types, admin }) {
     const list = [...types].sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
       || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
-    const items = list.map(type => item(escape, 'add', escape(type.name),
-      { typeId: type.id, note: type.sum !== undefined ? `trong Khác: ${money(type.sum)}`
-        : type.ocean ? 'khách tự trả hãng tàu, trừ khỏi tiền; kèm cột Nội địa, DV hải quan' : 'tháng này chưa có' })).join('');
-    return '<p class="fee-col-pop-head">Thêm cột cho sổ này<small>Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ.</small></p>'
-      + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer(admin);
+    return [{ label: list.length ? 'Thêm cột cho sổ này' : 'Mọi loại phí đang dùng đã có cột',
+      aside: list.some(type => type.sum !== undefined) ? 'Ở cột Khác' : '',
+      items: list.map(type => ({ label: type.ocean ? `${type.name}…` : type.name, icon: 'plus', act: 'add', typeId: type.id, ask: type.ocean === true,
+        amount: type.sum === undefined ? '' : money(type.sum) })) }, ...manage(admin)];
   }
-  return { moved, column, add };
+  // Hộp hỏi: các cặp [nhãn, hậu quả, đậm]; chỉ dòng đụng tiền mới đậm. month: "12/2026" đang xem; sum: tiền loại đó của sổ trong tháng ấy.
+  function ask({ act, name, month, sum, money }) {
+    if (act === 'add') return { title: `Thêm cột ${name} cho sổ này?`, button: 'Thêm cột',
+      rows: [['Dùng khi', 'Khách tự trả hãng tàu'], ['Số gõ vào', 'Trừ khỏi Thành tiền', true], ['Thêm kèm', 'DV hải quan, Nội địa']] };
+    const here = [`Sổ này, tháng ${month}`, sum === undefined ? 'Cột trống' : `${money(sum)} → cột Khác`, true], total = ['Tổng tiền, số nợ', 'Không đổi'];
+    return act === 'hide'
+      ? { title: `Ẩn cột ${name} ở mọi sổ?`, button: 'Ẩn ở mọi sổ', rows: [here, ['Sổ khác', 'Cũng gộp vào cột Khác'], total] }
+      : { title: `Bỏ cột ${name} khỏi sổ này?`, button: 'Bỏ khỏi sổ này', rows: [here, total] };
+  }
+  return { moved, column, add, ask };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
