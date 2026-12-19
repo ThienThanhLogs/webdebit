@@ -7,7 +7,7 @@ Phase 00B, ngày 19/12/2026, web thật ở bản `36698b90`, chỉ xem. Số đ
 1. **Ở cửa sổ laptop 1265×560, chưa tới 3 phần 10 màn hình là dữ liệu.** Khoảng trống chiếm 45,5%, nhiều hơn dữ liệu, điều hướng và nút cộng lại.
 2. **Nút bấm không phải thứ ăn chỗ.** Toolbar chỉ 2,9%. Bớt nút làm nhẹ đầu, không làm rộng bảng. Chỗ bị mất nằm ở **chiều cao** phía trên bảng và **bề ngang** của cột trống.
 3. **Dòng chuyến đầu tiên nằm ở 340px trên 560px.** Sổ đông chuyến chỉ thấy trọn 4 dòng trước khi cuộn.
-4. **Khi sổ có việc, dải việc đẩy bảng xuống thêm 56px**, tức mất 1,6 dòng, ở 11/36 sổ. Gom việc vào một dòng là đúng, nhưng dòng đó **không được có hàng riêng**, nếu không 26/36 sổ sẽ mất chỗ.
+4. **Khi sổ có việc, dải việc đẩy bảng xuống thêm 56px**, tức mất 1,6 dòng, ở 11/36 sổ. Gom việc vào một vùng là đúng, nhưng nếu vùng đó **luôn chiếm một hàng riêng** thì 26/36 sổ sẽ mất chỗ.
 5. **Ẩn cột trống là thứ lấy lại nhiều nhất:** từ 36/36 sổ phải kéo ngang xuống 3/36, ở cả 1280 và 1265.
 
 ## 2. Cách đo
@@ -95,10 +95,10 @@ Phần trăm màn hình, trung bình 36 sổ.
 | Việc | Được | Chắc tới đâu |
 |---|---|---|
 | Ẩn cột trống khi thiếu chỗ (Q4) | 33 sổ hết kéo ngang; bảy cột phí trống không còn chiếm 280px | **DỮ KIỆN**, đã đo bằng con mắt có sẵn |
-| Dòng việc nằm vào chỗ trống đầu sổ, bỏ dải riêng | 56px ở 11/36 sổ: thêm 1,6 dòng chuyến | Chiều cao là DỮ KIỆN. Vừa chỗ hay không là **GIẢ THUYẾT**: đầu sổ trống 7,2% màn, câu dài nhất chưa thử |
+| Vùng việc nằm vào chỗ trống đầu sổ khi đủ chỗ, bỏ dải riêng | 56px ở 11/36 sổ: thêm 1,6 dòng chuyến | Chiều cao là DỮ KIỆN. Vừa chỗ hay không là **GIẢ THUYẾT**: đầu sổ trống 7,2% màn, câu dài nhất chưa thử |
 | Không vẽ khối phiếu khi chưa có phiếu | 0px chiều cao; bớt một tiêu đề và một câu trùng | DỮ KIỆN |
-| Thanh bảng chuyến còn hai nút | 0px chiều cao; trống thêm bề ngang cho công thức | DỮ KIỆN |
-| Thanh bảng chuyến và dải tháng chung một hàng | 44px: thêm 1,3 dòng, và cuộn rồi vẫn được | **GIẢ THUYẾT.** Chỉ nghĩ tới sau khi thanh còn hai nút. Thuộc về thiết kế, chưa đề xuất |
+| Thanh bảng chuyến còn ba nút | 0px chiều cao; trống thêm bề ngang cho công thức | DỮ KIỆN |
+| Thanh bảng chuyến và dải tháng chung một hàng | 44px: thêm 1,3 dòng, và cuộn rồi vẫn được | **GIẢ THUYẾT.** Chỉ nghĩ tới sau khi thanh còn ba nút. Thuộc về thiết kế, chưa đề xuất |
 | Bỏ dòng "Khách trả 0" hoặc "Nợ đầu tháng 0" ở cửa sổ thấp | 38px ở 17/36 sổ, 76px ở 11/36 sổ | Chiều cao là DỮ KIỆN. **Không khuyến nghị:** phép cộng lúc ba dòng lúc bốn dòng khó đọc, và cách ghi số 0 vừa chốt 19/12 ([SO-DOI-SOAT-01](../../docs/decisions/so-doi-soat-01.md)) |
 
 **Điều cần nhớ khi thiết kế:** tinh giản nút không tự cho thêm dòng dữ liệu. Muốn thấy nhiều chuyến hơn ở laptop phải giảm **số hàng** phía trên bảng, không phải giảm số nút trong một hàng.

@@ -1,6 +1,6 @@
 # 11 · Simplification Proposal: Sổ khách
 
-Phase 00B, ngày 19/12/2026. Toàn bộ tài liệu này là **ĐỀ XUẤT**, trừ chỗ ghi khác. Chưa vẽ giao diện, chưa sửa code. Số đo lấy từ [08](08-cognitive-load-audit.md) và [10](10-screen-real-estate.md), đánh giá từng thành phần ở [07](07-interface-rationalization.md). Số tiền trong ví dụ là giả.
+Phase 00B, ngày 19/12/2026. PO đã trả lời Q8, Q16–Q20 cùng ngày: [SK-PHASE-00B](../../docs/decisions/sk-phase-00b.md); bản này đã sửa theo. Phần còn lại là **ĐỀ XUẤT**. Chưa vẽ giao diện, chưa sửa code. Số đo lấy từ [08](08-cognitive-load-audit.md) và [10](10-screen-real-estate.md), đánh giá từng thành phần ở [07](07-interface-rationalization.md). Số tiền trong ví dụ là giả.
 
 ## 1. Đề xuất trong một câu
 
@@ -8,11 +8,11 @@ Phase 00B, ngày 19/12/2026. Toàn bộ tài liệu này là **ĐỀ XUẤT**, t
 
 | Chỗ | Bây giờ | Nên là |
 |---|---|---|
-| Việc còn lại của sổ | 8 dải, 1 thanh dẫn, 1 nhãn, đẩy bảng xuống 56px | Một dòng việc, không có hàng riêng |
-| Thanh trên bảng chuyến | 8 nút hình | 2: kiểu xem và Debit note |
+| Việc còn lại của sổ | 8 dải, 1 thanh dẫn, 1 nhãn, đẩy bảng xuống 56px | Một vùng việc theo ngữ cảnh, việc đụng tiền đứng trước |
+| Thanh trên bảng chuyến | 8 nút hình | 3: Đối soát, Chi tiết, Debit note |
 | Cột phụ phí trống | 7 cột, phải kéo ngang ở 36/36 sổ | Tự ẩn khi thiếu chỗ, còn 3/36 sổ phải kéo |
-| Mỗi dòng chuyến | Ô tích và ⋯ | ⋯; bấm số STT để chọn dòng |
-| Bảng giá, VAT, Làm mới | Đứng sẵn ở 259 sổ, 5 sổ và 8 sổ dùng | Trong ⋯ của sổ |
+| Cột Hình thức | Nhãn "Thu tiền" ở mọi phiếu | Mọi phiếu cùng hình thức thì ẩn cả cột |
+| Bảng giá, cấu hình VAT | Đứng sẵn ở 259 sổ, 5 sổ và 8 sổ dùng | Trong ⋯ của sổ |
 
 ## 2. Nguyên tắc trừ
 
@@ -21,27 +21,28 @@ Phase 00B, ngày 19/12/2026. Toàn bộ tài liệu này là **ĐỀ XUẤT**, t
 3. **Một câu hỏi, một chỗ trả lời.** Hai thứ cùng trả lời một câu thì giữ một.
 4. **Sửa chỗ khiến phải viết hướng dẫn**, rồi mới bỏ câu hướng dẫn.
 5. **Không bớt bước chặn sai tiền.** Xem lại, trước → sau, hỏi khi số lạ: giữ, có chỗ còn thêm.
-6. **Không đặt chỉ tiêu số lượng.** Số component giảm bao nhiêu là kết quả, không phải mục tiêu.
+6. **Không đặt chỉ tiêu số lượng.** Số component không phải KPI chính; giảm bao nhiêu là kết quả, không phải mục tiêu.
 
 ## 3. Đề xuất theo vùng
 
-Cột "Đụng" là quyết định cũ phải thay nếu làm. **Đậm** là điều chính người dùng đã chọn, nên cần PO trả lời riêng ở mục 7.
+Cột "Đụng" là quyết định cũ phải thay nếu làm. **Đậm** là điều chính người dùng đã chọn trước đây; PO đã trả lời riêng ở mục 7.
 
-### 3.1 Đầu sổ và dòng việc
+### 3.1 Đầu sổ và vùng việc
 
 | Đổi | Cách làm | Mất gì | Đụng |
 |---|---|---|---|
-| Một dòng việc cho cả sổ | Nói việc, số lượng và "Đến dòng tiếp". Ví dụ: "Còn 8 chuyến chưa giá · 2 phụ phí cần xem". Trả lời xong thì tự sang việc kế, hết việc thì biến mất | Không còn thấy từng loại việc trên một dải riêng | [PS-O-KHAC-01](../../docs/decisions/ps-o-khac-01.md) mục 5; **[DUYET-TAI-HANG-01](../../docs/decisions/duyet-tai-hang-01.md) mục 3** chỉ đổi chỗ báo, nút Duyệt vẫn ở hàng |
-| ⋯ của sổ nhận thêm ba mục | Lịch sử (đang có), Bảng giá, VAT, Làm mới kèm giờ đọc gần nhất | Thêm một cú bấm | [THANH-CHUYEN-01](../../docs/decisions/thanh-chuyen-01.md) mục 2, cách làm của Claude |
+| Một vùng việc cho cả sổ | Nói việc, số lượng và "Đến dòng tiếp". Việc đụng tiền đứng trước. Mỗi loại đếm theo đơn vị của nó, không cộng chung: "Còn 8 chuyến chưa giá · 2 phụ phí cần xem", không phải "10 việc". Hết việc thì biến mất | Không còn thấy từng loại việc trên một dải riêng | [PS-O-KHAC-01](../../docs/decisions/ps-o-khac-01.md) mục 5; **[DUYET-TAI-HANG-01](../../docs/decisions/duyet-tai-hang-01.md) mục 3** chỉ đổi chỗ báo, nút Duyệt vẫn ở hàng |
+| ⋯ của sổ nhận thêm hai mục | Lịch sử (đang có), Bảng giá, cấu hình VAT. Trạng thái VAT của tháng vẫn đọc được mà không phải mở menu | Thêm một cú bấm | [THANH-CHUYEN-01](../../docs/decisions/thanh-chuyen-01.md) mục 2, cách làm của Claude |
+| Làm mới rời thanh của tháng | Lệnh này lấy booking cho mọi sổ, nên không đứng trong menu của một khách. Chỗ mới chọn khi thiết kế | Chưa rõ, tùy chỗ mới | THANH-CHUYEN-01 mục 2 |
 
-**Dòng việc không được có hàng riêng.** Hôm nay 11/36 sổ có dải việc và bảng bị đẩy xuống 56px. Nếu dòng mới vẫn chiếm một hàng thì 26/36 sổ sẽ mất chỗ, tức tệ hơn hiện tại. Chỗ trống bên phải số nợ ở đầu sổ chiếm 7,2% màn laptop là ứng viên đầu tiên (**GIẢ THUYẾT**, chưa thử với câu dài nhất).
+**Vùng việc tốn bao nhiêu chỗ.** Hôm nay 11/36 sổ có dải việc và bảng bị đẩy xuống 56px. Nếu vùng mới luôn chiếm một hàng thì 26/36 sổ sẽ mất chỗ, tức tệ hơn hiện tại. Chỗ trống bên phải số nợ ở đầu sổ chiếm 7,2% màn laptop là ứng viên đầu tiên (**GIẢ THUYẾT**, chưa thử với câu dài nhất). PO đã chốt: không đủ chỗ thì xuống hàng, không ép một dòng.
 
 ### 3.2 Khối tháng
 
 | Đổi | Cách làm | Mất gì | Đụng |
 |---|---|---|---|
 | Không phiếu thì không có khối phiếu | Chỉ còn nút "+ Ghi phiếu thu". Phép cộng đã ghi "Khách trả 0" | Không gì | [SO-GON-08](../../docs/decisions/so-gon-08.md) mục 28 |
-| Cột Hình thức chỉ ghi khi khác "Thu tiền" | 141/142 phiếu web là "Thu tiền" | Phải quen: trống nghĩa là thu tiền | **SO-GON-08 mục 25** |
+| Cột Hình thức ẩn cả cột khi mọi phiếu cùng hình thức | 141/142 phiếu web là "Thu tiền". Có từ hai hình thức thì hiện đầy đủ ở mọi dòng; không để ô trống thay cho "Thu tiền" | Không gì, nếu ngữ cảnh đã rõ | **SO-GON-08 mục 25** |
 | Tháng cũ có thêm số của riêng kỳ (Q3) | "Riêng T9 đến nay còn 20 triệu", chỉ ở tháng cũ còn dư nợ lịch sử | Không gì | [SK-PHASE-00](../../docs/decisions/sk-phase-00.md) |
 | Bỏ nút "Tháng này" | Bấm ô tháng ở cuối dải | Không gì: năm mới nhất luôn mở sẵn (`month-ui:265-297`) | [SO-DOI-SOAT-01](../../docs/decisions/so-doi-soat-01.md) mục 7, làm theo bản audit |
 
@@ -50,11 +51,11 @@ Cột "Đụng" là quyết định cũ phải thay nếu làm. **Đậm** là �
 | Đổi | Cách làm | Mất gì | Đụng |
 |---|---|---|---|
 | Cột trống tự ẩn khi thiếu chỗ (Q4) | Không đổi trong lúc đang gõ; lựa chọn của người dùng thắng | Khoản đầu tiên của một loại phí gõ ở ô Khác hoặc mở cột | SK-PHASE-00 |
-| Đối soát, Chi tiết và con mắt thành một nút ba mức | Gọn (chỉ Thành tiền), Vừa đủ (cột có tiền), Tất cả | Đổi kiểu xem thêm một cú bấm | **SO-DOI-SOAT-01 mục 1**, THANH-CHUYEN-01 mục 2 |
-| Bấm STT để chọn dòng, bỏ ô tích | Như Excel: bấm số dòng, giữ Shift để chọn dải | **Khó tự phát hiện.** Rủi ro lớn nhất của phương án | **[NUT-XOA-DONG-02](../../docs/decisions/nut-xoa-dong-02.md) mục 2** |
+| Con mắt rời cạnh Đối soát, Chi tiết | Đối soát và Chi tiết giữ nguyên, chọn theo mục đích. Hiện, ẩn, thêm cột thuộc một chỗ quản lý cột riêng | Hiện cột trống thêm một cú bấm | THANH-CHUYEN-01 mục 2 |
+| Chọn nhiều dòng: **chưa chốt** | Thử ba cách với người nhập: ô tích thường trực, bấm STT, ô tích theo ngữ cảnh | Bấm STT **khó tự phát hiện** | **[NUT-XOA-DONG-02](../../docs/decisions/nut-xoa-dong-02.md) mục 2** |
 | "+ Điều chỉnh cả tháng" vào ⋯ của dòng Cộng | Thêm hộp nợ trước → sau khi ghi | Thêm một cú bấm | **SO-GON-08 mục 14** |
 | Booking chưa vào sổ thành một nhóm cuối bảng | Mỗi dòng một lý do, nút Duyệt ở từng dòng. Dòng không phải làm gì chỉ còn số đếm | Dòng chờ không nằm đúng thứ tự ngày | Q13, đang chờ PO |
-| Bỏ nhãn "n chưa giá" cạnh tên bảng | Dòng việc nói thay | Không gì | Không |
+| Bỏ nhãn "n chưa giá" cạnh tên bảng | Vùng việc nói thay | Không gì | Không |
 | Thêm, sửa, ẩn cột phí ở một menu tên cột | Menu của cột Khác có thêm "Thêm cột phí" | Thêm một cú bấm | [MENU-COT-01](../../docs/decisions/menu-cot-01.md), không đổi luật |
 
 ### 3.4 Khung ghi phiếu và debit note
@@ -83,16 +84,16 @@ Mọi thứ rời màn chính, với số cú bấm để làm được cùng vi
 | Năng lực | Chỗ mới | Bấm hôm nay → sau |
 |---|---|---:|
 | Đổi VAT của sổ | ⋯ của sổ | 1 → 2 để mở hộp |
-| Xem, sửa bảng giá | ⋯ của sổ; có giá để điền thì dòng việc tự nhắc | 1 → 2 |
-| Lấy booking mới ngay | ⋯ của sổ; máy vẫn tự lấy mỗi 15 phút | 1 → 2 |
+| Xem, sửa bảng giá | ⋯ của sổ; có giá để điền thì vùng việc tự nhắc | 1 → 2 |
+| Lấy booking mới ngay | Ngoài menu của khách, chỗ chọn khi thiết kế; máy vẫn tự lấy mỗi 15 phút | 1 → chưa rõ |
 | Thêm cột phí | Menu tên cột Khác | 1 → 2 |
 | Quản lý loại phụ phí | Trang Quản trị | 2 → 2 |
-| Xem mọi cột, kể cả trống | Nút kiểu xem, mức Tất cả | 1 → 2 |
+| Xem mọi cột, kể cả trống | Chỗ quản lý cột | 1 → 2 |
 | Điều chỉnh cả tháng | ⋯ của dòng Cộng, thêm xem trước → sau | 1 → 2, thêm 1 lần xác nhận |
-| Chọn 10 dòng liền nhau | Bấm STT đầu, Shift bấm STT cuối | 10 → **2** |
+| Chọn 10 dòng liền nhau | Không đổi tới khi thử xong Q19 | 10 → 10; nếu bấm STT thì 2 |
 | Xóa một chuyến | Không đổi: ⋯ → hộp hỏi | 2 → 2 |
 | Duyệt chuyến chờ | Không đổi: nút ở hàng của chuyến | 1 → 1 |
-| Ghi giá 10 chuyến theo booking | Dòng việc → bảng xem lại | 20 lần Enter → **khoảng 3** |
+| Ghi giá 10 chuyến theo booking | Vùng việc → bảng xem lại | 20 lần Enter → **khoảng 3** |
 | Thêm ghi chú cho phiếu | Bấm thẳng ô Ghi chú trống | 2 → **1** |
 | Cấn trừ, ứng trước | "Cách ghi khác" | +1 |
 | Về tháng hiện tại | Ô tháng cuối dải | 1 → 1 |
@@ -105,12 +106,12 @@ Mọi thứ rời màn chính, với số cú bấm để làm được cùng vi
 
 | | Hôm nay | Dự kiến | Chắc tới đâu |
 |---|---:|---:|---|
-| Thành phần luôn hiện | 30 | 19 | Phép đếm từ [09](09-visibility-matrix.md) |
-| Nút đứng sẵn, sổ 4 chuyến | 46 | 30 | Phép cộng |
-| Nút đứng sẵn, sổ 17 chuyến | 72 | 43 | Phép cộng |
+| Thành phần luôn hiện | 30 | 20, gồm ô tích chờ Q19 | Phép đếm từ [09](09-visibility-matrix.md) |
+| Nút đứng sẵn, sổ 4 chuyến | 46 | 35 | Phép cộng |
+| Nút đứng sẵn, sổ 17 chuyến | 72 | 61; nếu bỏ ô tích đứng sẵn thì 44 | Phép cộng |
 | Sổ phải kéo ngang ở 1265×560 | 36/36 | 3/36 | Đã đo bằng con mắt có sẵn |
 | Điều phải tự nhớ | 7 | 1 | Đếm theo luồng |
-| Dòng chuyến thấy ngay, sổ đông chuyến | 4 | 4, hoặc 5–6 ở sổ đang có dải việc | Chiều cao đã đo; chỗ đặt dòng việc chưa thử |
+| Dòng chuyến thấy ngay, sổ đông chuyến | 4 | 4, hoặc 5–6 ở sổ đang có dải việc | Chiều cao đã đo; chỗ đặt vùng việc chưa thử |
 
 **Nói thẳng:** phương án này làm màn nhẹ đầu hơn và hết kéo ngang. Nó **không** làm thấy nhiều dòng chuyến hơn ở sổ không có việc chờ. Muốn vậy phải bớt một hàng phía trên bảng, là việc của giai đoạn thiết kế.
 
@@ -125,18 +126,18 @@ Mọi thứ rời màn chính, với số cú bấm để làm được cùng vi
 | Bỏ dòng Cộng vì trùng Phát sinh | Chỗ duy nhất có tổng theo từng cột phí |
 | Gộp Debit note vào ⋯ của sổ | Là đầu ra cuối của mỗi kỳ, và phụ thuộc tháng đang xem chứ không phụ thuộc sổ |
 
-## 7. PO cần trả lời
+## 7. PO đã trả lời
 
-Đã thêm vào [06](06-open-questions.md#1-tóm-tắt-po-cần-trả-lời-gì). Sáu câu này đều đổi một điều đã chọn trước đây hoặc đổi thói quen tay. Phần còn lại đi theo khi hướng chung được duyệt.
+Ngày 19/12/2026, [SK-PHASE-00B](../../docs/decisions/sk-phase-00b.md). Hai câu PO chọn khác khuyến nghị của bản đầu: Q18 và Q20.
 
-| # | Câu hỏi | Khuyến nghị | Nếu không |
+| # | Câu hỏi | Khuyến nghị bản đầu | PO chốt |
 |---|---|---|---|
-| **Q8** | Bảng giá, VAT, Làm mới vào ⋯ của sổ? | Có | Thanh còn 5 nút thay vì 2 |
-| **Q16** | Một dòng việc thay cho các dải? | Có | Phần lợi lớn nhất mất; các phần khác vẫn làm được |
-| **Q17** | "+ Điều chỉnh cả tháng" vào ⋯ của dòng Cộng? | Có | Giữ chỗ cũ, vẫn thêm xem trước → sau |
-| **Q18** | Đối soát, Chi tiết và con mắt thành một nút ba mức? | Có, sau khi Q4 chạy | Giữ hai kiểu, chỉ bỏ con mắt |
-| **Q19** | Bỏ ô tích, bấm STT để chọn dòng? | **Thử với người nhập trước rồi mới quyết** | Giữ ô tích; nút ở sổ 17 chuyến là 60 thay vì 43 |
-| **Q20** | Cột Hình thức chỉ ghi khi khác "Thu tiền"? | Có | Giữ nhãn ở mọi phiếu |
+| **Q8** | Bảng giá, VAT, Làm mới vào ⋯ của sổ? | Có | **Một phần.** Bảng giá, cấu hình VAT thì có; trạng thái VAT vẫn nhận ra được; Làm mới không vào menu của khách |
+| **Q16** | Một dòng việc thay cho các dải? | Có | **Duyệt**, thành một vùng theo ngữ cảnh; tiền trước; không tổng đếm sai đơn vị; không ép một dòng |
+| **Q17** | "+ Điều chỉnh cả tháng" vào ⋯ của dòng Cộng? | Có | **Duyệt**, có xem trước trước và sau |
+| **Q18** | Đối soát, Chi tiết và con mắt thành một nút ba mức? | Có, sau khi Q4 chạy | **Không.** Giữ hai kiểu theo mục đích; quản lý cột là trục riêng; cột trống theo Q4 |
+| **Q19** | Bỏ ô tích, bấm STT để chọn dòng? | Thử với người nhập trước rồi mới quyết | **Chưa chốt.** So ba cách, thử với người nhập |
+| **Q20** | Cột Hình thức chỉ ghi khi khác "Thu tiền"? | Có | **Không để ô trống.** Cùng hình thức thì ẩn cả cột; nhiều hình thức thì hiện đủ |
 
 ## 8. Thứ tự và cách kiểm
 
@@ -145,14 +146,14 @@ Mọi thứ rời màn chính, với số cú bấm để làm được cùng vi
 | 1 | Hai lỗi đã ghi nhận, Q1, Q2, Q3, Q11 | Phụ phí, kỳ đã trả, cont chưa giá, tháng của hộp VAT không còn phải tự nhớ; tổng nợ 259 sổ không đổi |
 | 2 | Q4 | Không quá 3/36 sổ phải kéo ngang ở 1265; không cột nào đổi trong lúc đang gõ |
 | 3 | Q16 kèm một luật đếm, rồi Q8 | Dòng chuyến đầu vẫn ở 340px khi sổ có việc |
-| 4 | Q17, Q18, Q20 | Người nhập tìm ra từng thứ mà không phải hỏi |
-| 5 | Q19 | Người nhập chọn được 5 dòng trong lần thử đầu, không được chỉ |
+| 4 | Q17, chỗ quản lý cột, Q20 | Người nhập tìm ra từng thứ mà không phải hỏi |
+| 5 | Thử ba cách của Q19 rồi chốt | Người nhập chọn được 5 dòng trong lần thử đầu, không được chỉ |
 
 Bước 1 sửa chỗ có thể sai tiền nên đi trước phần gọn màn. Q13 và Q14 xen vào bước 3 nếu PO đồng ý.
 
 ## 9. Rủi ro và giới hạn
 
-- **Làm mới lệch phạm vi.** Lệnh này lấy booking cho mọi sổ, mà ⋯ là menu của một sổ. Chữ của mục phải nói "mọi sổ", hoặc đặt nó ở chỗ khác khi thiết kế.
+- **Làm mới chưa có chỗ.** Đã chốt là không nằm trong menu của khách; chỗ mới chọn khi thiết kế.
 - **Giấu đi thì có người không tìm thấy.** 38 thành phần không đo được lượt dùng, vì web chỉ ghi lệnh ghi. Nên thử với người nhập 30 phút (Q12) trước bước 3.
 - Số đo lấy trong 19 ngày của mùa thấp. Mùa cao có thể cần ô tích nhiều hơn.
 - Hai máy rộng hẹp khác nhau sẽ thấy hai bộ cột khác nhau. Màn phải nói "đang ẩn n cột trống".

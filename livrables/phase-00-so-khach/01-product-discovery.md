@@ -6,6 +6,8 @@ Bộ tài liệu: **01 Discovery** · [02 Kiểm kê](02-feature-inventory.md) �
 
 Phase 00B: [07 Đánh giá lại giao diện](07-interface-rationalization.md) · [08 Tải nhận thức](08-cognitive-load-audit.md) · [09 Cấp hiển thị](09-visibility-matrix.md) · [10 Diện tích màn](10-screen-real-estate.md) · [11 Phương án tinh giản](11-simplification-proposal.md)
 
+Phase 01: [12 Xem các sản phẩm khác](../phase-01-so-khach/12-industry-benchmarking.md) · [13 Ma trận pattern](../phase-01-so-khach/13-design-pattern-matrix.md)
+
 ## 1. Kết luận chính
 
 1. **Phần tính tiền đứng vững. Phần nặng nằm ở giao diện.** Cấu trúc sổ (một khách × một mặt hàng, theo tháng, trừ nợ cũ trước) khớp nghiệp vụ và đã có quyết định. Không có lý do đổi luật.

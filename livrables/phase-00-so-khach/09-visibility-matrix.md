@@ -16,15 +16,15 @@ Phase 00B, ngày 19/12/2026, code tại `main` `36698b90`. Cột "Hôm nay" là 
 
 | Cấp | Hôm nay | Đề xuất |
 |---|---:|---:|
-| L0 | 30 | **19** |
+| L0 | 30 | **20** |
 | L1 | 58 | **56** |
-| L2 | 28 | **33** |
+| L2 | 28 | **32** |
 | L3 | 2 | **9** |
 | L4 | 1 | **1** |
 | Bỏ | – | 1 |
 | Cộng | 119 | 119 |
 
-18 thành phần đổi cấp. Phần lớn đi từ "luôn thấy" xuống, không thành phần nào đi lên.
+17 thành phần đổi cấp. Phần lớn đi từ "luôn thấy" xuống, không thành phần nào đi lên.
 
 | # | Thành phần | Hôm nay | Đề xuất | Lý do |
 |---|---|:-:|:-:|---|
@@ -33,7 +33,6 @@ Phase 00B, ngày 19/12/2026, code tại `main` `36698b90`. Cột "Hôm nay" là 
 | F8 | Cột phụ phí có tên | L0 | **L1** | Có tiền hoặc đủ chỗ mới đáng một cột |
 | D12 | "+ Điều chỉnh cả tháng" | L0 | **L2** | Hiếm, lại đổi nợ ngay: không nên đứng sẵn cạnh số tổng |
 | D14 | Con mắt cột phí trống | L0 | **L2** | Chỉ khi muốn thấy cả cột trống |
-| F11 | Ô tích đầu dòng | L0 | **L2** | Chỉ cần khi xử lý nhiều dòng |
 | H9 | Nút Làm mới từ Sheet | L0 | **L2** | Chỉ cần khi không muốn chờ lượt 15 phút |
 | H1 | Menu ở tên cột phí | L0 | **L3** | Đổi một lần cho mọi sổ |
 | H2 | Nút Thêm cột phí | L0 | **L3** | Đặt một lần cho sổ |
@@ -47,13 +46,13 @@ Phase 00B, ngày 19/12/2026, code tại `main` `36698b90`. Cột "Hôm nay" là 
 | H10 | Cấu hình debit note | L2 | **L3** | Đặt một lần cho khách; nhầm tài khoản là tiền đi sai chỗ nên tóm tắt phải thấy |
 | J3 | Chọn công ty, tài khoản, bên nhận | L2 | **L3** | Đặt một lần cho khách |
 
-Các thành phần khác giữ cấp. Gộp thì không đổi cấp: ví dụ tám dải việc vẫn là L1, chỉ là nằm chung một dòng.
+Các thành phần khác giữ cấp. Gộp thì không đổi cấp: ví dụ tám dải việc vẫn là L1, chỉ là nằm chung một vùng.
 
 ## 3. Ma trận đầy đủ
 
 Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – là tự nó.
 
-### L0 · Always visible: 19
+### L0 · Always visible: 20
 
 | # | Thành phần | Hôm nay | Hiện ở | Vì sao ở cấp này |
 |---|---|:-:|:-:|---|
@@ -63,7 +62,7 @@ Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – l
 | B1 | Tên khách | L0 | – | Sai khách là sai mọi số bên dưới |
 | B2 | Mặt hàng · cảng/bộ dưới tên | L0 | B1 | Là nửa sau của tên sổ |
 | B3 | Còn nợ hiện tại | L0 | – | Lý do chính người ta mở màn này |
-| B4 | Nút ⋯ của sổ | L0 | – | Một cửa cho mọi thứ L2 và L3 của sổ, đổi lấy ba nút rời |
+| B4 | Nút ⋯ của sổ | L0 | – | Một cửa cho cài đặt và Lịch sử của sổ |
 | D1 | Dải tháng | L0 | – | Mọi số bên dưới đọc theo nó |
 | D4 | Phép cộng tháng | L0 | – | Câu trả lời của một kỳ |
 | D7 | Tên bảng và số chuyến | L0 | F1 | Đứng cùng hàng với nút, bỏ cũng không lợi chiều cao |
@@ -73,7 +72,8 @@ Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – l
 | F3 | Ô đơn giá | L0 | – | Việc làm nhiều nhất màn |
 | F9 | Ô Khác, mở Chi tiết phụ phí | L0 | – | Cửa nhập phí duy nhất luôn có |
 | F10 | ⋯ của chuyến | L0 | – | Bản "rê chuột mới hiện" đã thử và bị người dùng loại 3/12 |
-| F19 | Đối soát, Chi tiết | L0 | – | Mức cột đổi cách đọc cả bảng |
+| F11 | Ô tích đầu dòng | L0 | – | Giữ như hiện nay tới khi thử xong |
+| F19 | Đối soát, Chi tiết | L0 | – | Đổi mục đích đọc cả bảng |
 | F23 | Cột Thành tiền đứng yên khi kéo ngang | L0 | – | Là cách bảng cư xử, không chiếm chỗ |
 | L1 | Bảng ba cột, khung chi tiết | L0 | – | Là bảng chuyến ở màn nhỏ |
 
@@ -138,7 +138,7 @@ Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – l
 | K3 | Hộp hỏi có nợ trước → sau | L1 | – | Chỉ trước khi đổi tổng nợ |
 | L2 | Nhãn việc trên điện thoại | L1 | F20 | Chỉ khi chuyến còn việc |
 
-### L2 · On demand: 33
+### L2 · On demand: 32
 
 | # | Thành phần | Hôm nay | Hiện ở | Vì sao ở cấp này |
 |---|---|:-:|:-:|---|
@@ -147,18 +147,17 @@ Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – l
 | B7 | Giờ đọc booking gần nhất | L2 | H9 | Cần khi nghi số cũ; nguồn hỏng thì C10 báo |
 | D9 | "STT nhảy số theo sổ gốc" | **L1** | F1 | Ai thắc mắc về STT sẽ nhìn vào STT |
 | D12 | "+ Điều chỉnh cả tháng" | **L0** | F10 | Hiếm, lại đổi nợ ngay: không nên đứng sẵn cạnh số tổng |
-| D14 | Con mắt cột phí trống | **L0** | F19 | Chỉ khi muốn thấy cả cột trống |
+| D14 | Con mắt cột phí trống | **L0** | H1 | Chỉ khi muốn thấy cả cột trống |
 | E4 | Sửa phiếu ngay tại ô | L2 | – | Bấm đúng ô mới vào sửa |
 | E6 | Khung xem ảnh | L2 | – | Bấm kẹp giấy mới mở |
 | F2 | Sửa thông tin chuyến tại ô | L2 | – | Bấm đúng ô mới vào sửa |
 | F6 | Dán cột giá từ Excel | L2 | – | Ctrl+V, không có nút nào |
-| F11 | Ô tích đầu dòng | **L0** | F22 | Chỉ cần khi xử lý nhiều dòng |
 | F13 | Chữ "không tính" ở ô Khác | **L1** | K4 | Đã trả lời xong thì không còn là việc |
 | F21 | Công thức của ô | L2 | – | Bấm ô tiền mới hiện |
 | F22 | Chọn vùng ô, chép sang Excel | L2 | – | Kéo chọn mới có |
 | G2 | Hàng "Không cần làm gì" | **L1** | G1 | Tự nhãn đã nói là không có việc |
 | G6 | Khung Giữ web, Lấy Sheet | L2 | – | Bấm dòng "Booking đổi" mới mở |
-| H9 | Nút Làm mới từ Sheet | **L0** | B4 | Chỉ cần khi không muốn chờ lượt 15 phút |
+| H9 | Nút Làm mới từ Sheet | **L0** | – | Chỉ cần khi không muốn chờ lượt 15 phút |
 | I1 | Ngày trả | L2 | – | Trong khung ghi phiếu |
 | I2 | "Không rõ ngày trả" | L2 | I1 | Chỉ khi sao kê không có ngày |
 | I3 | Hình thức | L2 | – | 141/142 phiếu không cần chạm vào |
@@ -211,8 +210,8 @@ H4 cũng bỏ, nhưng chỉ bỏ lối tắt: việc của nó vẫn ở cấp L
 1. **L1 lên L0** khi quá nửa số sổ đang chạy gặp ca đó. Hôm nay chỉ "chưa giá" (25/36 sổ) ở mức này, và nó đã có số trên ô tháng ở L0.
 2. **L0 xuống L3** khi dưới 1 trong 10 sổ dùng tới. Bảng giá (5/259) và VAT (8/259) rơi vào đây.
 3. **L1 phải tự tắt.** Xong việc, trả lời rồi, hoặc không ai phải làm gì thì không còn chỗ trên màn. Nhãn "Không cần làm gì" vi phạm luật này.
-4. **Cài đặt đang bật phải để lại dấu ở dữ liệu**, không ở nút. Sổ có VAT thì có cột VAT; đó là dấu đủ rõ.
-5. **Thành phần tiền có rủi ro cao được lùi cấp, nhưng không được mất bước xem trước.** "+ Điều chỉnh cả tháng" vào ⋯ và thêm hộp nợ trước → sau.
+4. **Cài đặt đang bật phải để lại dấu ở dữ liệu**, không ở nút. Sổ bật VAT thì nhìn cột VAT là biết. Chỗ không có cột đó (kiểu Đối soát, điện thoại, tháng chưa có chuyến) phải có dấu khác, theo điều kiện PO đặt ở Q8.
+5. **Thành phần tiền có rủi ro cao được lùi cấp, nhưng không được mất bước xem trước.** "+ Điều chỉnh cả tháng" vào ⋯ của dòng Cộng và thêm xem trước số trước, số sau.
 6. **Lựa chọn của người dùng thắng luật của máy** trong phiên đó, đúng điều kiện đã chốt ở Q4.
 
 Ngưỡng "quá nửa" và "1 trong 10" là đề xuất của Claude, chưa có ai chốt.

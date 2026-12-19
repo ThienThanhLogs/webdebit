@@ -80,8 +80,9 @@ flowchart TB
   P["Trang Sổ khách"]
   P --> N["Menu trái [web]<br/>giữ nguyên"]
   P --> H["Đầu sổ [sổ]<br/>Tên khách ▾ · mặt hàng, cảng/bộ<br/>Còn nợ hiện tại"]
-  H --> C["<b>⋯ của sổ</b> [sổ]<br/>Lịch sử sổ này · Bảng giá · VAT 8%<br/>Làm mới booking, giờ đọc"]
-  P --> W["Thanh việc [sổ]<br/><b>một dòng cho mọi việc</b>"]
+  H --> C["<b>⋯ của sổ</b> [sổ]<br/>Lịch sử sổ này · Bảng giá · cấu hình VAT"]
+  P --> R["<b>Làm mới booking, giờ đọc</b> [web]<br/>ngoài menu của khách, chỗ chọn khi thiết kế"]
+  P --> W["Vùng việc [sổ]<br/><b>việc đụng tiền trước, mỗi loại một đơn vị</b>"]
   P --> Y["Dải tháng [tháng]<br/><b>một luật đếm việc</b>"]
   P --> M["Khối của một tháng"]
   M --> M1["Phép cộng tháng [tháng]<br/><b>+ Riêng kỳ này đến nay còn bao nhiêu</b>"]
@@ -97,8 +98,8 @@ Chữ đậm là chỗ khác hiện tại. Không có trang mới, không đổi
 
 | Vùng | Trả lời câu hỏi nào | Đổi gì so với hôm nay |
 |---|---|---|
-| Đầu sổ | Khách này đang nợ bao nhiêu | Menu ⋯ nhận thêm Bảng giá, VAT, Làm mới (Q8) |
-| Thanh việc | Sổ này đang chờ tôi làm gì | Gom các dải thành một dòng (Q16) |
+| Đầu sổ | Khách này đang nợ bao nhiêu | Menu ⋯ nhận thêm Bảng giá, cấu hình VAT; trạng thái VAT vẫn nhận ra được (Q8) |
+| Vùng việc | Sổ này đang chờ tôi làm gì | Gom các dải vào một vùng theo ngữ cảnh, không ép một dòng (Q16) |
 | Dải tháng | Tháng nào, tháng nào còn việc | Chấm đếm cùng luật với nhãn trong tháng |
 | Phép cộng tháng | Tháng này phát sinh và trả bao nhiêu, đến nay còn nợ không | Thêm một dòng trạng thái ở tháng cũ (Q3) |
 | Khách trả | Tiền vào lúc nào, trừ nợ kỳ nào | Biết kỳ được trừ trước khi ghi (Q11) |
@@ -111,7 +112,7 @@ Thêm, sửa, ẩn cột phí ở lại ngay tên cột, vì nó đổi đúng c
 
 | Phạm vi | Dữ liệu thuộc phạm vi này | Thao tác | Nơi đặt đề xuất |
 |---|---|---|---|
-| **Toàn hệ thống** | Danh mục loại phí, bộ cột chung, thông tin công ty, giờ đọc booking | Làm mới; Dời, Ẩn cột, Dùng cho mọi sổ | ⋯ của sổ; trang Quản trị; menu tên cột kèm nhãn "Áp dụng cho mọi sổ" |
+| **Toàn hệ thống** | Danh mục loại phí, bộ cột chung, thông tin công ty, giờ đọc booking | Làm mới; Dời, Ẩn cột, Dùng cho mọi sổ | Làm mới: ngoài menu của khách, chỗ chọn khi thiết kế (Q8); trang Quản trị; menu tên cột kèm nhãn "Áp dụng cho mọi sổ" |
 | **Khách (một sổ)** | Nợ hiện tại, mặt hàng, cảng/bộ, VAT, bảng giá, cột riêng, cấu hình debit note | Đổi khách, Lịch sử, cài đặt | Đầu sổ |
 | **Tháng** | Nợ đầu, phát sinh, khách trả, nợ cuối, phiếu, điều chỉnh, debit note | Đổi tháng, ghi phiếu, điều chỉnh, xuất debit note | Khối tháng |
 | **Chuyến** | Cont, tuyến, ngày, Thành tiền, câu hỏi phụ phí, booking đổi | Duyệt, thêm phí, xóa, trả lời lệch | Dòng và menu ⋯ của dòng |

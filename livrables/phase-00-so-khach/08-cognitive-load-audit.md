@@ -1,6 +1,6 @@
 # 08 · Cognitive Load Audit: Sổ khách
 
-Phase 00B, ngày 19/12/2026, code tại `main` `36698b90`. Mã thành phần (A1, D12…) ở [02](02-feature-inventory.md), phương án ở [11](11-simplification-proposal.md).
+Phase 00B, ngày 19/12/2026, code tại `main` `36698b90`. Mã thành phần (A1, D12…) ở [02](02-feature-inventory.md), phương án ở [11](11-simplification-proposal.md). Cập nhật cùng ngày theo [SK-PHASE-00B](../../docs/decisions/sk-phase-00b.md).
 
 | Nhãn | Nghĩa ở tài liệu này |
 |---|---|
@@ -22,9 +22,9 @@ Cỡ 1265×560, sổ trung vị (4 chuyến) trừ khi ghi khác.
 | # | Chỉ số | Hôm nay | Theo phương án 11 | Nguồn |
 |---|---|---:|---:|---|
 | 1 | Quyết định phải đưa ra, việc nặng nhất (ghi giá booking cho 10 chuyến) | 20 | 11 | ƯỚC TÍNH, mục 3 |
-| 2 | Nút và link cùng đứng sẵn, chưa tính ô bảng | 46 | 30 | DỮ KIỆN, cột phải là phép cộng, mục 5 |
+| 2 | Nút và link cùng đứng sẵn, chưa tính ô bảng | 46 | 35 | DỮ KIỆN, cột phải là phép cộng, mục 5 |
 | 3 | Điều phải tự nhớ vì màn không nói | 7 | 1 | Đếm trong code, mục 4 |
-| 4 | Cụm thành phần gần nghĩa | 7 cụm, 35 thứ | 7 cụm, 15 thứ | Đếm trong code, mục 6 |
+| 4 | Cụm thành phần gần nghĩa | 7 cụm, 35 thứ | 7 cụm, 16 thứ | Đếm trong code, mục 6 |
 | 5 | Thông tin lặp trên cùng màn | 5 chỗ | 3 chỗ | DỮ KIỆN, mục 7 |
 | 6 | Câu hướng dẫn bỏ được bằng thiết kế | 8 | 0 | Đếm trong code, mục 8 |
 | 7 | Chỗ phải nhìn để tìm việc còn lại của sổ | 5 | 2 | Đếm trong code, mục 3 |
@@ -40,7 +40,7 @@ Cỡ 1265×560, sổ trung vị (4 chuyến) trừ khi ghi khác.
 | Kỳ T9 còn nợ không | 1 → **0** | 1 → **0** | 1 + mỗi tháng sau → **1** | mỗi tháng sau 1 → **0** | Số của riêng kỳ đứng ngay ở tháng đó (Q3) |
 | Ghi giá booking, 10 chuyến | 20 → **11** | 1 mỗi chuyến có phí → **0** | 3 mỗi chuyến → **1 bảng** | 0 → 1 | Mỗi chuyến hết phải tự hỏi "có phí kèm không". Đổi lại có thêm một hộp (Q1) |
 | Ghi một phiếu thu | 4 → **2** | 1 → **0** | 3 → 3 | 1 → 1 | Hình thức điền sẵn, chia sổ nằm sau "Cách ghi khác", kỳ được trừ hiện ở Xem lại (Q11) |
-| Sổ này còn việc gì | 2 → **1** | 1 → **0** | 5 → **2** | 1 mỗi tháng → 1 mỗi tháng | Một dòng việc, một luật đếm |
+| Sổ này còn việc gì | 2 → **1** | 1 → **0** | 5 → **2** | 1 mỗi tháng → 1 mỗi tháng | Một vùng việc, một luật đếm |
 | Trả lời câu hỏi phụ phí | 2 → 2 | 0 → 0 | 3 → **2** | 1 → 1 | Chỉ bớt một dải riêng. Nói rõ khác loại nào thì chờ Q6 |
 | Gửi debit note | 7 lần đầu ở mỗi máy, rồi 2 → 7 lần đầu cho mỗi khách, rồi 2 | 2 → **1** | 4 → **3** | 2 → 2 | Lời nhắn tự nói còn cont chưa giá (Q2). "Đã gửi bản nào" vẫn phải nhớ tới khi có Q7 |
 | Điều chỉnh cả tháng | 3 → 3 | 1 → **0** | 1 → 2 | 0 → 1 | **Nặng hơn có chủ ý:** thêm một lần nhìn nợ trước → sau |
@@ -82,16 +82,16 @@ Mười một loại còn lại đều thấy ngay tại chỗ: tháng đã ch�
 | Nhóm | Hôm nay | Phương án 11 | Ghi chú |
 |---|---:|---:|---|
 | Menu trái | 9 | 9 | Không đổi |
-| Đầu sổ | 2 | 3 | Tên khách, ⋯; thêm nút "Đến dòng tiếp" của dòng việc khi sổ còn việc |
+| Đầu sổ | 2 | 3 | Tên khách, ⋯; thêm nút "Đến dòng tiếp" của vùng việc khi sổ còn việc |
 | Dải tháng | 9 | 9 | Ô tháng và nhãn năm |
 | Khối tháng | 1 | 1 | Ghi phiếu thu. Có phiếu thì thêm kẹp giấy và ⋯ của từng phiếu |
-| Thanh bảng chuyến | 8 | **2** | Còn kiểu xem (một nút mở ra ba mức) và Debit note |
-| Nhãn "n chưa giá" | 1 | 0 | Có ở 25/36 sổ; dòng việc nói thay |
+| Thanh bảng chuyến | 8 | **3** | Đối soát, Chi tiết, Debit note. Chưa tính nút Làm mới, chỗ mới chọn khi thiết kế |
+| Nhãn "n chưa giá" | 1 | 0 | Có ở 25/36 sổ; vùng việc nói thay |
 | Dòng Cộng | 1 | 1 | "+ Điều chỉnh cả tháng" thành ⋯ |
 | Tên cột phí bấm được | 7 | **1** | 30/36 sổ tháng này không có khoản phí nào, chỉ còn cột Khác |
-| Mỗi dòng chuyến | 2 | **1** | Ô tích và ⋯ → chỉ ⋯ |
-| **Sổ 4 chuyến** | **46** | **30** | 38 + 8 → 26 + 4 |
-| **Sổ 17 chuyến** | **72** | **43** | 38 + 34 → 26 + 17 |
+| Mỗi dòng chuyến | 2 | **2** | Ô tích và ⋯. Q19 chưa chốt; nếu bỏ ô tích đứng sẵn thì còn 1 |
+| **Sổ 4 chuyến** | **46** | **35** | 38 + 8 → 27 + 8. Bỏ ô tích đứng sẵn: 31 |
+| **Sổ 17 chuyến** | **72** | **61** | 38 + 34 → 27 + 34. Bỏ ô tích đứng sẵn: 44 |
 
 Cột phải là phép cộng từ phương án, không phải số đo trên bản mới.
 
@@ -105,20 +105,20 @@ Cột phải là phép cộng từ phương án, không phải số đo trên b�
 | Số từ nhìn thấy | 211 | 197 | 92 |
 | Chỗ có chú thích khi rê chuột | 34 | 33 | 9 |
 
-33 chú thích ở một màn là cái giá của thanh chỉ dùng hình. Người dùng đã chọn hình thay chữ ngày 19/12, nên cách giảm là **bớt hình**, không phải thêm chữ: thanh từ 8 nút còn 2.
+33 chú thích ở một màn là cái giá của thanh chỉ dùng hình. Người dùng đã chọn hình thay chữ ngày 19/12, nên cách giảm là **bớt hình**, không phải thêm chữ: thanh từ 8 nút còn 3.
 
 ## 6. Cụm thành phần gần nghĩa
 
 | Cụm | Hôm nay | Đếm | Nên còn |
 |---|---|---:|---:|
-| Thiếu giá | "n chưa giá", "n chuyến thiếu đơn giá", "chưa có giá", "chưa giá", "chờ điền giá", số trên ô tháng | 6 | 3: ô tháng, dòng việc, ô giá |
-| Booking chưa vào sổ | CHỜ DUYỆT, CHỜ TAB SHEET, KHÁC, CHƯA VÀO SỔ, dải "chuyến mới chờ duyệt" | 5 | 2: nhóm ở bảng, dòng việc |
-| Phụ phí lệch | dấu cam, "phí chưa tính", "lệch phí", "khác loại phí", "không tính", dải "cần xem" | 6 | 2: dấu cam kèm lý do, dòng việc |
+| Thiếu giá | "n chưa giá", "n chuyến thiếu đơn giá", "chưa có giá", "chưa giá", "chờ điền giá", số trên ô tháng | 6 | 3: ô tháng, vùng việc, ô giá |
+| Booking chưa vào sổ | CHỜ DUYỆT, CHỜ TAB SHEET, KHÁC, CHƯA VÀO SỔ, dải "chuyến mới chờ duyệt" | 5 | 2: nhóm ở bảng, vùng việc |
+| Phụ phí lệch | dấu cam, "phí chưa tính", "lệch phí", "khác loại phí", "không tính", dải "cần xem" | 6 | 2: dấu cam kèm lý do, vùng việc |
 | Đổi khách | Nút Tìm kiếm, ▾ ở tên, hộp tìm | 3 | 2: hai nút, một hộp |
-| Hiện bao nhiêu cột | Đối soát, Chi tiết, con mắt, "Ẩn cột cho mọi sổ" | 4 | 2: kiểu xem, menu tên cột |
+| Hiện bao nhiêu cột | Đối soát, Chi tiết, con mắt, "Ẩn cột cho mọi sổ" | 4 | 3: Đối soát, Chi tiết, một chỗ quản lý cột |
 | Thêm một khoản phí | Ô cột, ô Khác, ⋯ của chuyến, tích nhiều dòng, dải tách theo bảng, hộp trả lời | 6 | 2 nhìn thấy: ô và hộp trả lời. Các đường khác vẫn chạy |
 | Đóng hoặc lùi một bước | Thôi, Đóng, ×, Sửa lại, Quay lại | 5 | 2: "Thôi" cho việc chưa ghi, "Đóng" cho thứ chỉ xem |
-| **Cộng** | | **35** | **15** |
+| **Cộng** | | **35** | **16** |
 
 "Thiếu giá" còn viết theo năm kiểu chữ ở nhiều file. [05, mục 8](05-information-architecture.md#8-tên-gọi-một-thứ-một-tên) đã đề xuất một tên.
 
@@ -131,7 +131,7 @@ DỮ KIỆN trên 36 sổ, tháng hiện tại.
 | Còn nợ cuối T12 | Còn nợ hiện tại ở đầu sổ | 36/36 | **Giữ.** Đáp số của phép cộng |
 | Phát sinh | Thành tiền ở dòng Cộng | 36/36 | **Giữ.** Hai chỗ cách nhau cả bảng; trùng là cách kiểm |
 | "Khách trả 0" | "Khách trả trong tháng · chưa có phiếu" | 26/36 | **Bỏ một.** Không phiếu thì không có khối phiếu |
-| "n chưa giá" | Số trên ô tháng đang xem | 25/36 | **Bỏ nhãn.** Dòng việc nói thay |
+| "n chưa giá" | Số trên ô tháng đang xem | 25/36 | **Bỏ nhãn.** Vùng việc nói thay |
 | Khách trả | Số tiền của phiếu duy nhất | 7/36 | **Giữ.** Chỉ trùng khi có đúng một phiếu |
 
 Hai mục bị bỏ, ba mục giữ có lý do.
