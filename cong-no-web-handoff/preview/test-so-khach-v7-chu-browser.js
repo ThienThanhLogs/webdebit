@@ -2,7 +2,7 @@
  * Máy chủ giả, dữ liệu giả, 1280×720; không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage } = require('./so-khach-v7-browser-world');
+const { withPage, reload, posts } = require('./so-khach-v7-browser-world');
 
 // Cỡ chữ nhỏ nhất của mọi chữ đang hiện trong ô sổ và danh sách phiếu; cỡ chữ số tiền của ô số.
 const sizes = page => page.evaluate(() => {
@@ -114,3 +114,78 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
   await page.waitForFunction(() => document.querySelector('#updated-at').textContent.startsWith('Cập nhật'));
   assert.equal(world.reads, before + 1);
 }));
+
+// Audit Sổ khách 19/12/2026, SK08: chữ bị cắt "…" trước đó chỉ đọc được bằng rê chuột; bàn phím và chạm thì không có cách nào ngoài vào sửa.
+const ROUTE = 'Kho Mẫu Thử Nghiệm Số 27 → Cảng Mẫu Thử Nghiệm Phía Đông';
+const NOTE = 'khách chuyển khoản qua ngân hàng thử nghiệm đợt hai, công ty khác trả thay theo giấy giới thiệu mẫu số ba đã đối chiếu';
+const longText = world => {
+  [world.trips[0].origin, world.trips[0].destination] = ROUTE.split(' → ');
+  world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-25', method: 'THU TIỀN', amount_vnd: '93000000', reference: NOTE, voided_by_event: null,
+    void_reason: null, allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '93000000', superseded_by_event: null }] });
+};
+const tip = page => page.evaluate(() => { const node = document.querySelector('#tip'); return node.hidden ? null : node.textContent; });
+// Tab như người dùng (tiêu điểm đặt bằng code không phải lúc nào cũng tính là bàn phím) tới khi đứng ở phần tử cần.
+async function tabTo(page, selector) {
+  for (let step = 0; step < 60; step += 1) {
+    if (await page.evaluate(css => document.activeElement?.matches(css), selector)) return;
+    await page.keyboard.press('Tab');
+  }
+  assert.fail(`Tab không tới được ${selector}`);
+}
+// Chạm thật (touchstart, touchend của Chromium), không phải bấm chuột.
+async function tap(page, locator) {
+  const box = await locator.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('Chữ bị cắt "…": Tab tới là hiện đủ, Esc tắt, không vào sửa; chữ không bị cắt thì không hiện gì', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await reload(page);
+  const origin = 'tr[data-row="trip-11"] [data-field="origin"]';
+  assert.equal(await page.locator(origin).evaluate(node => node.scrollWidth > node.clientWidth), true, 'khung hẹp: nơi đi bị cắt');
+  await page.locator('tr[data-row="trip-11"] .row-pick').focus();
+  await tabTo(page, 'tr[data-row="trip-11"] [data-field="carrier"]');
+  assert.equal(await tip(page), null, 'Hãng tàu hiện đủ chữ');
+  await tabTo(page, origin);
+  assert.equal(await tip(page), ROUTE);
+  const seen = await page.evaluate(() => { const box = document.querySelector('#tip').getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.top >= 0; });
+  assert.equal(seen, true, 'chữ nằm trọn trong màn');
+  await page.keyboard.press('Escape');
+  assert.equal(await tip(page), null);
+  assert.equal(await page.locator('.trip-list td input:not(.row-pick)').count(), 0, 'không mở ô sửa');
+  // Ghi chú phiếu thu: màn 1280 cũng cắt.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await reload(page);
+  await page.locator('.pay-list .receipt-edit[data-field="method"]').focus();
+  await tabTo(page, '.pay-note [tabindex="0"], .pay-note[tabindex="0"]');
+  assert.match(await tip(page), new RegExp(NOTE));
+  assert.equal(await page.locator('.pay-list input').count(), 0);
+  // Màn rộng hiện đủ tuyến: ô không có chú thích, cũng không thêm chỗ dừng Tab.
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await reload(page);
+  assert.equal(await page.locator('.trip-list [data-cut-title], .trip-list [data-cut-tab]').count(), 0);
+  assert.deepEqual(posts(world), []);
+}, longText));
+
+test('Chữ bị cắt "…": chạm lần đầu chỉ để đọc, chạm lần nữa mới sửa; bấm chuột vẫn sửa ngay', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await reload(page);
+  const origin = page.locator('tr[data-row="trip-11"] [data-field="origin"]');
+  const editing = page.locator('.trip-list td input:not(.row-pick)');
+  await tap(page, origin);
+  await page.waitForFunction(() => !document.querySelector('#tip').hidden);
+  assert.equal(await tip(page), ROUTE);
+  assert.equal(await editing.count(), 0, 'chạm lần đầu không vào sửa');
+  await tap(page, origin);
+  await editing.waitFor();
+  await page.keyboard.press('Escape');
+  await editing.waitFor({ state: 'detached' });
+  await page.mouse.move(5, 5);
+  await origin.click();
+  await editing.waitFor();
+  assert.deepEqual(posts(world), []);
+}, longText));

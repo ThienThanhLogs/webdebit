@@ -21,12 +21,26 @@ Không làm theo audit: gom nút trên thanh chuyến vào một menu. Nút có 
 
 **Sửa đổi cùng ngày** bởi [THANH-CHUYEN-01](thanh-chuyen-01.md): nút trên thanh chỉ còn hình, "Đủ cột" đổi tên thành "Chi tiết", công thức (mục 3) nằm giữa thanh thay cho hàng riêng. Phần trên giữ nguyên chữ lúc chốt.
 
+### Sửa đổi lượt hai 19/12/2026: nhãn nói lý do, xem xong vẫn ở Đối soát
+
+Theo bản audit thứ hai (mục SK01, SK02, SK08, Q06) và bảng năm chỗ cần sửa mà người dùng đã đồng ý:
+
+1. **Mỗi việc một nhãn, nhãn nói đúng việc.** "chưa giá", "thiếu cước"; phụ phí thì ghi lý do ("phí chưa tính", "lệch phí", "khác loại phí, tổng đúng", "chưa giá Health"…) thay cho "hỏi phí". Một chuyến hai việc thì hai nhãn.
+2. **Xem phụ phí không đổi kiểu bảng.** Bấm nhãn phụ phí thì hộp trả lời mở ngay cạnh nhãn. Esc, nút đóng, bấm ra ngoài hay "Đến cont" đều giữ Đối soát, cùng dòng, cùng chỗ cuộn, tiêu điểm về nhãn. Thay câu "Bấm nhãn thì về Đủ cột" ở mục 1; riêng "chưa giá" và "thiếu cước" vẫn sang Chi tiết vì phải gõ số vào ô.
+3. **Chữ bị cắt "…" đọc đủ không cần chuột.** Tuyến, Shipper, Hãng tàu, ghi chú phiếu: Tab tới thì hiện đủ chữ; màn cảm ứng chạm lần đầu để đọc, chạm lần nữa mới vào sửa. Số nằm một phần dưới cột ghim (bảng Chi tiết ở cửa sổ hẹp): Tab tới thì bảng tự cuộn cho thấy đủ số.
+4. **Số 0 không mang dấu** ở Phát sinh, Khách trả của dải tháng: tháng khách chưa trả ghi `0`, không ghi `− 0`.
+5. **Cửa sổ hẹp** (761–1100px): nhãn không đủ chỗ thì xuống dưới số chứ không cắt chữ, dòng đó cao thêm; bảng vẫn không kéo ngang.
+
+Điện thoại: xem sửa đổi 19/12/2026 ở [DIEN-THOAI-CHUYEN-01](dien-thoai-chuyen-01.md).
+
 ## Ngày / nguồn
 
 19/12/2026, chat. Người dùng gửi bản audit màn Sổ khách (đo ở 1920, 1280, 800, 390px), kết luận nên sửa riêng màn này ngay và khuyến nghị hai chế độ bảng.
 
+Sửa đổi lượt hai: 19/12/2026, chat. Người dùng gửi bản audit tổng hợp, nhờ kiểm. Claude dựng lại từng mục trên dữ liệu giả, phần lớn đã xử lý ở [THANH-CHUYEN-01](thanh-chuyen-01.md), còn năm chỗ sai thật; người dùng xem bảng năm chỗ (bây giờ, nên là) rồi nhắn "sửa".
+
 ## Hiệu lực và giới hạn
 
-Phạm vi và hai kiểu bảng theo bản audit người dùng gửi. Bộ cột của Đối soát, mặc định theo khổ màn, chữ trên nhãn và vị trí thanh công thức là cách làm của Claude, người dùng chưa xem trước.
+Phạm vi và hai kiểu bảng theo bản audit người dùng gửi. Bộ cột của Đối soát, mặc định theo khổ màn, chữ trên nhãn và vị trí thanh công thức là cách làm của Claude, người dùng chưa xem trước. Sửa đổi lượt hai: người dùng đồng ý năm chỗ và kết quả mong muốn; chữ của từng nhãn, chỗ đặt nhãn ở cửa sổ hẹp và cách chạm hai lần là của Claude.
 
 Chỉ đổi cách hiện. Không đổi phép tính, số dư, phân bổ, API, DB hay quyền ghi. Cột ẩn chỉ có bề ngang 0: dữ liệu, chép vùng ô và lệnh sửa giữ nguyên.

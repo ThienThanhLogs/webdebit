@@ -16,10 +16,11 @@ Không làm trên điện thoại: sửa ô, xóa dòng, duyệt chuyến, thêm
 ## Luồng
 
 1. Dưới 760px, bảng chuyến của tháng hiện ba cột: Ngày chuyến, Số container, Thành tiền. Đầu cột cùng ba nhãn đó.
-2. Hàng chưa có giá: "Chưa có giá"; hàng Sheet mới: "Chờ duyệt"; hàng Sheet chưa nối được vào sổ: "Sheet khác"; chờ kiểm, đã loại giữ nhãn đang có.
+2. Hàng chưa có giá: "Chưa có giá"; hàng Sheet mới: "Chờ duyệt"; hàng Sheet chưa nối được vào sổ: "Sheet khác"; chờ kiểm, đã loại giữ nhãn đang có. Hàng còn việc có chữ nhỏ màu cam dưới số container nói là việc gì, mỗi việc một dòng: "chưa trừ cước tàu", "phí chưa tính", "lệch phí", "khác loại phí", "chưa giá Health"… (sửa đổi 19/12/2026).
 3. Bấm (hoặc Enter) một hàng: khung chi tiết từ dưới lên, tiêu đề là số container, dòng phụ "Chuyến <STT> · <ngày>". Nội dung:
    - Hãng tàu, Shipper (khi sổ có cột này), Tuyến;
    - Đơn giá, từng cột phụ phí riêng của sổ, Khác, = Thành tiền;
+   - ngay dưới Thành tiền, mỗi việc còn thiếu một dòng cam: "Chưa trừ cước tàu · Đang cao hơn số phải thu", phụ phí cần xem kèm số tiền (tổng bằng nhau thì không có số);
    - câu trạng thái khi chuyến chưa tính vào nợ hoặc Sheet ghi khác;
    - "Sửa chuyến trên máy tính.";
    - nút Chuyến trước / Chuyến sau (theo thứ tự hàng trên bảng), nút Đóng; Esc hoặc bấm nền tối cũng đóng.
@@ -35,6 +36,7 @@ Không thêm API. Khung chi tiết đọc nguyên chữ của các ô đã vẽ 
 - 390×844: trang không cuộn ngang; bảng chuyến không có ô ngoài ba cột; hàng cao ≥ 44px.
 - Bấm hàng mở khung, không gửi lệnh nào (không POST), không mở ô sửa.
 - Khung hiện đúng Đơn giá, phụ phí, Thành tiền như bảng máy tính của cùng hàng.
+- 360, 390px: hàng còn việc có lý do; lý do không làm hẹp cột số container, ngày, số container và số tiền ngang nhau.
 - 1280: số đo bố cục sổ không đổi so với trước.
 - Test trình duyệt cho các ý trên; `npm run check` xanh.
 

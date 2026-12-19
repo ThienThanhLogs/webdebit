@@ -131,3 +131,58 @@ test('điện thoại 390px: phiếu thu hai dòng, số tiền trong màn cùng
   world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-20', method: 'CHUYỂN KHOẢN', amount_vnd: '12345000', reference: 'TT mẫu', voided_by_event: null, void_reason: null,
     allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '12345000', superseded_by_event: null }] });
 }));
+
+// ---- Audit Sổ khách 19/12/2026, SK02 và Q06: chữ cam và tam giác góc không tự nói được là việc gì ----
+test('điện thoại: chuyến còn việc có chữ nhỏ nói lý do dưới số container; khung chi tiết mỗi việc một dòng cam', async () => withPage(async ({ page, world, shot }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await reload(page);
+    await page.locator('.trip-card tr.ph-row').first().waitFor();
+    const list = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.trip-card tr.ph-row')].map(tr =>
+      [tr.dataset.row.slice(-2), [tr.querySelector('.ph-amt').innerText.trim(), ...tr.querySelector('.ph-cont').innerText.trim().split(/\n+/).map(line => line.trim())]])));
+    assert.deepEqual(list, { 31: ['126.000.000', 'DEMU1000031'], 33: ['126.000.000', 'DEMU1000033', 'khác loại phí'], 34: ['152.000.000', 'DEMU1000034', 'chưa trừ cước tàu', 'phí chưa tính'],
+      35: ['126.000.000', 'DEMU1000035', 'lệch phí', 'chưa giá Health'] });
+    // Lý do không lấy chỗ của số container: cột container của hàng có lý do rộng bằng hàng không có (so với nhau nên không phụ thuộc phông của máy chạy).
+    const fit = await page.evaluate(() => {
+      const tr = id => document.querySelector(`tr[data-row="trip-${id}"]`), wide = id => Math.round(tr(id).querySelector('.ph-cont').getBoundingClientRect().width);
+      const text = cell => { const range = document.createRange(); range.selectNodeContents(cell); range.setEnd(cell, 1); return range.getBoundingClientRect(); };
+      const tops = [...tr(33).querySelectorAll('.ph-date,.ph-cont,.ph-amt')].map(cell => Math.round(text(cell).top));
+      return { side: document.documentElement.scrollWidth - innerWidth, height: tr(33).offsetHeight, wide: [33, 35].map(id => wide(id) - wide(31)), level: Math.max(...tops) - Math.min(...tops) };
+    });
+    assert.equal(fit.side, 0);
+    assert.deepEqual(fit.wide, [0, 0], `${width}px: lý do không làm hẹp cột số container`);
+    assert.ok(fit.level <= 2, `${width}px: ngày, số container, số tiền ngang nhau (lệch ${fit.level}px)`);
+    assert.ok(fit.height <= 52, `${width}px: một lý do thì hàng không cao thêm (${fit.height}px)`);
+  }
+  await shot('dien-thoai-390-ly-do');
+  const strips = async container => {
+    await row(page, container).locator('.ph-cont').click();
+    const list = await page.locator('.ph-ask > div').evaluateAll(nodes => nodes.map(node => node.innerText.replace(/\s+/g, ' ').trim()));
+    const shown = await page.locator('.ph-ask').isVisible();
+    await page.keyboard.press('Escape');
+    return shown ? list : null;
+  };
+  assert.deepEqual(await strips('DEMU1000034'), ['Chưa trừ cước tàu Đang cao hơn số phải thu', 'Phụ phí chưa tính khách 1.200.000']);
+  assert.deepEqual(await strips('DEMU1000033'), ['Loại phụ phí khác bảng chi phí Tổng tiền bằng nhau'], 'tổng đúng thì không đưa số ra như còn thiếu tiền');
+  assert.equal(await strips('DEMU1000031'), null, 'chuyến xong việc không có dòng cam');
+  // Máy tính: chữ nhỏ này không hiện, ô Cước tàu và nhãn đã nói.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await reload(page);
+  assert.equal(await page.locator('.ph-why').count(), 0);
+  await settled(page);
+  assert.deepEqual(world.requests, []);
+}, world => {
+  const OCEAN = 40;
+  world.todayMonth = '2026-09-01';
+  world.feeTypes.push({ id: OCEAN, name: 'Cước tàu', kind: 'service', sign: 'negative', system_key: 'ocean', active: true, sort: 103 });
+  world.bookColumns = [OCEAN];
+  world.legacy = [];
+  const trip = (id, day, freight) => ({ id, month: '2026-09-01', container: `DEMU10000${id}`, carrier: 'Tàu thử', shipper: 'Chủ thử', event_date: `2026-09-${day}`, origin: 'Nơi A', destination: 'Nơi B',
+    unit_price_vnd: '152000000', other_fee_vnd: freight ? '-26000000' : null, amount_vnd: freight ? '126000000' : '152000000', status: 'confirmed', is_missing_price: false, is_fee_only: false, editable: true,
+    info_editable: true, deleted: false, fee_lines: freight ? [{ id: 900 + id, fee_type_id: OCEAN, amount_vnd: '-26000000', note: null }] : [] });
+  world.trips = [trip(31, '02', true), trip(33, '04', true), trip(34, '05', false), trip(35, '06', true)];
+  const ask = (id, status, ps, web) => ({ key: `k${id}${status}`, source_row: id, container: `DEMU10000${id}`, date: '2026-09-05', month: '2026-09', bill_month: '09/2026', ps_source: 'PS T9', target_kind: 'trip', target_id: id,
+    status, keepable: true, ps_total: ps, web_total: web, before: [], after: [], message: '', source_fingerprint: `${id}${status.length}`.padEnd(64, '0') });
+  world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: 4, review: [ask(33, 'TYPED_CONFLICT', '700000', '700000'),
+    ask(34, 'WEB_NO_FEE', '1200000', '0'), ask(35, 'TOTAL_DIFF', '900000', '400000'), ask(35, 'NEED_HEALTH', null, null)] };
+}));

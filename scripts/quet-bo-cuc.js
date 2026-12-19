@@ -52,7 +52,7 @@ const THEM_TRANG_THAI = {
   'loai-phu-phi': ['2-them-loai'],
   'may-chay': ['2-bang-viec', '3-kiem-booking'],
   'noi-wechat': ['3-bat-nguoi'],
-  'so-khach-v7-live': ['3-phieu-thu-xem-lai', '4-ghi-phieu-thu'],
+  'so-khach-v7-live': ['3-phieu-thu-xem-lai', '4-ghi-phieu-thu', '5-doi-soat-hoi-phi'],
   'theo-doi-viec': ['2-bang-cot', '3-mo-the', '4-them-viec'],
   'viec-can-lam': ['2-mo-mot-so'],
 };
@@ -80,6 +80,8 @@ const BUOC_HEP = {
   'hoi-dap#2-man-bang': hoiDapHep,
   'hoi-dap#3-man-tong-hop': hoiDapHep,
   'hoi-dap#4-man-so-sanh': hoiDapHep,
+  // Sổ khách ở điện thoại không có kiểu Đối soát: chuyến có phụ phí cần xem mở khung chi tiết từ dưới lên.
+  'so-khach-v7-live#5-doi-soat-hoi-phi': steps => [steps[0], { click: '.trip-card tr[data-row="trip-2"] .ph-cont' }, { waitFor: '.ph-ask' }],
 };
 const NHO_HEP = 761;
 const HEP_DUOI = { 'hoi-dap': 1101 };   // Hỏi đáp: tới 1100px ngăn màn phủ cột chat và không tự mở (hoi-dap-man.css)

@@ -60,6 +60,110 @@ test('Đối soát: chuyến còn thiếu có nhãn cạnh Thành tiền, bấm 
   assert.deepEqual(posts(world), []);
 }, book));
 
+// Sổ có cột Cước tàu và đủ loại việc: 31 xong, 32 chưa giá và có phí chưa tính, 33 khác loại phí, 34 chưa trừ cước tàu và có phí chưa tính, 35 lệch phí.
+const OCEAN = 40;
+const asks = world => {
+  book(world);
+  world.feeTypes.push({ id: OCEAN, name: 'Cước tàu', kind: 'service', sign: 'negative', system_key: 'ocean', active: true, sort: 103 });
+  world.bookColumns = [OCEAN];
+  world.vat = [];
+  const full = (id, day) => trip(id, day, `DEMU10000${id}`, { origin: 'Kho Mẫu Thử Nghiệm Số 15', destination: 'Cảng Mẫu Thử Hai', unit_price_vnd: '152000000', other_fee_vnd: '-26000000',
+    amount_vnd: '126000000', fee_lines: [{ id: 900 + id, fee_type_id: OCEAN, amount_vnd: '-26000000', note: null }] });
+  world.trips = [full(31, '02'), trip(32, '03', 'DEMU1000032', { unit_price_vnd: null, amount_vnd: null, is_missing_price: true }), full(33, '04'),
+    trip(34, '05', 'DEMU1000034', { unit_price_vnd: '152000000', amount_vnd: '152000000' }), full(35, '06')];
+  const ask = (id, status, ps, web) => ({ key: `k${id}`, source_row: id, container: `DEMU10000${id}`, date: `2026-09-0${id - 29}`, month: '2026-09', bill_month: '09/2026', ps_source: 'PS T9',
+    target_kind: 'trip', target_id: id, status, keepable: true, ps_total: ps, web_total: web, before: [], after: [], message: '', source_fingerprint: String(id % 10).repeat(64) });
+  world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: 4, review: [ask(32, 'WEB_NO_FEE', '1200000', '0'),
+    ask(33, 'TYPED_CONFLICT', '700000', '700000'), ask(34, 'WEB_NO_FEE', '1200000', '0'), ask(35, 'TOTAL_DIFF', '900000', '400000')] };
+};
+const label = (id, text) => `tr[data-row="trip-${id}"] .trip-todo:text-is("${text}")`;
+const recon = page => page.getAttribute('.view-switch [data-recon="true"]', 'aria-pressed');
+
+test('Đối soát: mỗi việc còn thiếu một nhãn nói rõ lý do, bấm nhãn nào tới đúng việc đó', async () => withPage(async ({ page, world }) => {
+  await press(page, true);
+  const labels = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.trip-list tr[data-row]')]
+    .map(tr => [tr.dataset.row.slice(5), [...tr.querySelectorAll('.trip-todo')].map(tag => tag.textContent)])));
+  assert.deepEqual(await labels(), { 31: [], 32: ['chưa giá', 'phí chưa tính'], 33: ['khác loại phí, tổng đúng'], 34: ['thiếu cước', 'phí chưa tính'], 35: ['lệch phí'] });
+  // Nhãn không đẩy số: số của mọi dòng thẳng mép phải, không rớt dòng, nhãn đủ chữ; khung hẹp thì nhãn xuống dưới số.
+  for (const width of [1000, 1100, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await reload(page);
+    if (width > 1100) await press(page, true);
+    const seen = await page.evaluate(() => {
+      const rights = [], broken = [];
+      for (const td of document.querySelectorAll('.trip-list tr[data-row]>td.trip-amount')) {
+        const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, node => (node.parentElement.closest('button,small') || !node.textContent.trim() ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT));
+        const range = document.createRange();
+        range.selectNodeContents(walker.nextNode());
+        if (range.getClientRects().length !== 1) broken.push(td.textContent);
+        rights.push(Math.round(range.getBoundingClientRect().right));
+      }
+      return { rights: [...new Set(rights)].length, broken, cut: [...document.querySelectorAll('.trip-todo')].filter(tag => tag.scrollWidth > tag.clientWidth).map(tag => tag.textContent) };
+    });
+    assert.deepEqual(seen, { rights: 1, broken: [], cut: [] }, `${width}px`);
+  }
+  // Nhãn của ô phải gõ thì về Chi tiết, đúng ô; dòng hai việc vẫn tới đúng việc đã bấm.
+  await page.click(label(34, 'thiếu cước'));
+  assert.equal(await recon(page), 'false');
+  assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-34"] td.fee-ask')));
+  assert.equal(await page.locator('.ps-pop').count(), 0);
+  assert.deepEqual(posts(world), []);
+}, asks));
+
+test('Đối soát: mở hộp phụ phí ngay tại nhãn; Esc, nút đóng, bấm ngoài đều giữ kiểu bảng, chỗ cuộn và trả con trỏ về nhãn, không ghi gì', async () => withPage(async ({ page, world }) => {
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({ width, height: 620 });
+    await reload(page);
+    await page.addStyleTag({ content: 'body{padding-bottom:900px}' });   // sổ giả ngắn: thêm chỗ để trang cuộn được
+    if (width > 1100) await press(page, true);
+    const look = () => page.evaluate(() => ({ recon: document.querySelector('[data-recon="true"]').getAttribute('aria-pressed'), y: Math.round(scrollY),
+      heads: [...document.querySelectorAll('.ledger-head th')].filter(th => th.getBoundingClientRect().width > 1).map(th => th.textContent.trim()).join(),
+      row: Math.round(document.querySelector('tr[data-row="trip-33"]').getBoundingClientRect().top) }));
+    await page.evaluate(() => scrollTo(0, 120));
+    const before = await look();
+    assert.deepEqual([before.recon, before.y], ['true', 120]);
+    for (const close of [() => page.keyboard.press('Escape'), () => page.click('.ps-pop-close'), () => page.locator('.trip-toolbar h3').click()]) {
+      const tag = page.locator(label(33, 'khác loại phí, tổng đúng'));
+      await tag.click();
+      const box = await page.evaluate(() => {
+        const rect = selector => { const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect(); return { left, right, top, bottom }; };
+        return { pop: rect('.ps-pop'), tag: rect('tr[data-row="trip-33"] .trip-todo'), open: document.querySelectorAll('.trip-todo[aria-expanded="true"]').length };
+      });
+      assert.equal(box.open, 1);
+      assert.ok(box.pop.left < box.tag.right && box.pop.right > box.tag.left && Math.min(Math.abs(box.pop.top - box.tag.bottom), Math.abs(box.tag.top - box.pop.bottom)) <= 16, `${width}px hộp cạnh nhãn ${JSON.stringify(box)}`);
+      assert.match(await page.locator('.ps-pop').innerText(), /Loại phụ phí khác bảng chi phí[\s\S]*Tổng tiền bằng nhau/);
+      assert.deepEqual(await look(), before, `${width}px đang mở hộp`);
+      await close();
+      assert.equal(await page.locator('.ps-pop').count(), 0);
+      assert.deepEqual(await look(), before, `${width}px đã đóng hộp`);
+      assert.equal(await tag.evaluate(node => node === document.activeElement), true, `${width}px con trỏ về nhãn`);
+      assert.equal(await page.locator('[aria-expanded="true"]:is(.trip-todo,.ps-mark)').count(), 0);
+    }
+  }
+  assert.deepEqual(posts(world), [], 'xem rồi đóng không trả lời hộ');
+}, asks));
+
+test('Đối soát: Đến cont tiếp mở hộp tại nhãn; khung Chi tiết phụ phí đóng lại vẫn ở Đối soát; trả lời xong thì mất đúng nhãn đó', async () => withPage(async ({ page, world }) => {
+  await press(page, true);
+  await page.click('.ps-next');
+  await page.locator('tr[data-row="trip-32"] .trip-todo[aria-expanded="true"]').waitFor();
+  await page.click('.ps-next');
+  await page.locator('tr[data-row="trip-33"] .trip-todo[aria-expanded="true"]').waitFor();
+  assert.equal(await recon(page), 'true');
+  await page.click('.ps-pop .ps-fee-open');
+  await page.locator('.fee-drawer').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.fee-drawer').waitFor({ state: 'hidden' });
+  assert.equal(await recon(page), 'true');
+  assert.equal(await page.locator(label(33, 'khác loại phí, tổng đúng')).evaluate(node => node === document.activeElement), true);
+  await page.click(label(32, 'phí chưa tính'));
+  await page.click('.ps-pop .ps-keep');
+  await page.locator(label(32, 'phí chưa tính')).waitFor({ state: 'detached' });
+  assert.equal(await recon(page), 'true');
+  assert.equal(await page.locator(label(32, 'chưa giá')).count(), 1, 'việc còn lại của chuyến vẫn còn nhãn');
+  assert.deepEqual(posts(world).map(([path]) => path).filter(path => path !== '/api/v7/sheet/tasks/keep'), []);
+}, asks));
+
 test('Đối soát: chép vùng ô không kèm nhãn việc, số chép liền như cũ', async () => withPage(async ({ page }) => {
   await press(page, true);
   await page.locator('tr[data-row="trip-32"] td.trip-amount').click({ position: { x: 120, y: 10 } });

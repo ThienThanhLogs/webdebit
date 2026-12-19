@@ -83,12 +83,13 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   await mark(12).click();
   assert.match(await text(page.locator('.ps-pop')), /Bảng chi phí ghi 2\.500\.000 đ Sổ khách đang tính 500\.000 đ Sổ khách tính thiếu 2\.000\.000 đ Thành tiền nếu sửa 7\.500\.000 →.* 9\.500\.000 Giữ như sổ Sửa theo bảng…/);
   await page.keyboard.press('Escape');
-  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
+  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp (máy tính bảng mở Đối soát nên bấm sang Chi tiết trước).
   await page.setViewportSize({ width: 1000, height: 560 });
-  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();   // máy tính bảng xem Đối soát: cột Khác ẩn, Đến cont tự về Chi tiết
+  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();
+  await page.locator('.view-switch [data-recon="false"]').click();
+  await page.locator('.ledger-book.fee-over').waitFor();
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
-  assert.equal(await page.locator('.ledger-book.fee-over').count(), 1);
   assert.equal(await page.evaluate(() => {
     const mark = document.querySelector('.ps-mark[aria-expanded="true"]'), box = mark.getBoundingClientRect();
     return box.right <= mark.closest('tr').lastElementChild.getBoundingClientRect().left + 1;

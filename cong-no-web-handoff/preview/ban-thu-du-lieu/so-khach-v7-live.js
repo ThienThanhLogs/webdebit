@@ -1,5 +1,6 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
-// Một sổ bịa: tháng trước có hai chuyến và hai phiếu thu, tháng này một chuyến chưa có phiếu. Tên, số cont, số tiền đều giả.
+// Một sổ bịa: tháng trước có hai chuyến (một chuyến có phụ phí chưa tính khách) và hai phiếu thu, tháng này một chuyến chưa có phiếu. Tên, số
+// cont, số tiền đều giả.
 // Ghi phiếu thu và sửa đơn giá chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
@@ -45,6 +46,10 @@ function months() {
     return row;
   });
 }
+// Câu hỏi phụ phí phát sinh của chuyến 2 (PS-O-KHAC-01): bảng chi phí có một khoản, sổ chưa tính.
+const asks = [{ key: 'hoi-2', source_row: 2, container: 'DEMU1000002', date: day(prev, 17), month: prev.slice(0, 7), bill_month: `${prev.slice(5, 7)}/${prev.slice(0, 4)}`,
+  ps_source: 'Bảng thử', target_kind: 'trip', target_id: 2, status: 'WEB_NO_FEE', keepable: true, ps_total: '700000', web_total: '0', before: [], after: [],
+  message: 'Chuyến có phụ phí chưa tính.', source_fingerprint: 'c'.repeat(64) }];
 const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
@@ -54,6 +59,7 @@ const ledger = () => {
     month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat: [], months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
+    ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
 };
 const feeTypes = [

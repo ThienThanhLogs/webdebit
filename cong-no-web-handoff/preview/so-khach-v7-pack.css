@@ -908,7 +908,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .ledger td.fee-other .fee-dash.ps-waived{font-size:13px}
 .ledger td .fee-dash.ps-suggest{color:var(--ps-suggest)}
 /* Chú thích khi rê chuột (data-tip.js), như .tip của cong-no-theme.css; trang này chưa nạp file đó. */
-.tip{position:fixed;z-index:50;max-width:300px;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
+.tip{position:fixed;z-index:50;max-width:300px;overflow-wrap:anywhere;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
 
 /* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
@@ -1062,8 +1062,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Chữ 14px và số 16px đứng chung chân chữ, cả dòng vẫn giữa hàng. */
 .month-stats>span:not(.month-end){flex-wrap:wrap;align-items:baseline;align-content:center}
 /* Gói 8: dấu cộng trừ đứng sát số (trước ở một cột riêng bên trái, cách số cả bề ngang khối); dòng cộng dưới nét đậm không
-   cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. */
-.month-stats .month-charges b::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b::before{content:"− " / "";color:var(--ink-2)}
+   cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. Số 0 và ô chưa có số thì không có dấu. */
+.month-stats .month-charges b:not(.is-zero,.is-blank)::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b:not(.is-zero,.is-blank)::before{content:"− " / "";color:var(--ink-2)}
 .month-stats .month-prior{grid-row:1;border-bottom:1px solid #eef0f3}.month-stats .month-charges{grid-row:2}.month-stats .month-received{grid-row:3;border-top:1px solid #eef0f3}
 .month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:var(--debt-ink)}.month-stats .month-end b{font-size:18px;font-weight:700;color:var(--debt-ink)}
 /* CHUAN-GIAO-DIEN-01: số 0 và ô chưa có số chữ nhạt như mọi ô tiền, kể cả còn nợ cuối tháng và còn nợ hiện tại (người dùng chốt 18/12/2026). */
@@ -1448,9 +1448,13 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Cột ẩn: ô còn trong hàng, bề ngang 0, không vẽ, không nhận tiêu điểm và không làm hàng cao lên. */
 .ledger .col-off,.ledger .columns th.col-off{width:0;padding:0;border:0;overflow:hidden;visibility:hidden;font-size:0;line-height:0;white-space:nowrap}
 .col-off>*{display:none}
-/* Việc còn thiếu đứng bên trái số trong ô Thành tiền. */
-.trip-todo{float:left;margin:0;padding:1px 6px;border:0;font-family:inherit;cursor:pointer}
+/* Việc còn thiếu đứng bên trái số trong ô Thành tiền, mỗi việc một nhãn. Cửa sổ hẹp không đủ chỗ thì cả nhóm nhãn xuống dưới số (wrap-reverse); phông
+   rộng hơn nữa thì chữ trong nhãn xuống dòng, không cắt: "chưa giá Health" mà cắt còn "chưa giá…" là đọc thành việc khác. */
+.trip-due{display:flex;flex-wrap:wrap-reverse;align-items:center;justify-content:flex-end;gap:2px 6px}
+.trip-todos{display:flex;flex:1 1 auto;flex-wrap:wrap;gap:2px 4px;max-width:100%}
+.trip-todo{display:block;max-width:100%;margin:0;padding:1px 6px;border:0;font-family:inherit;text-align:start;white-space:normal;cursor:pointer}
 .trip-todo:hover{text-decoration:underline}
+.trip-todo[aria-expanded="true"]{outline:1px solid var(--warning)}
 .trip-todo:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
 .month-now{position:sticky;right:0;flex:none;height:40px;margin-left:auto;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:var(--line-soft);color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -1474,7 +1478,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   #the-so .month-pay-slot{padding-left:12px}
   #the-so .pay-head .pay-fold{grid-area:2/1;justify-self:start}
 }
-@media print{.month-now,.trip-todo{display:none}}
+@media print{.month-now,.trip-todos{display:none}}
 /* Sổ khách V7 — thanh trên bảng chuyến (THANH-CHUYEN-01, specs/v7-thanh-bang-chuyen.md). Nút nào cũng chỉ là một hình 36px, tên và
  * trạng thái hiện ở chú thích khi rê chuột hay Tab tới (data-tip.js) và ở aria-label. Thêm nút thì xếp vào một trong ba nhóm,
  * không thêm chữ hay kiểu nút mới:
@@ -1569,7 +1573,8 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-line.part{padding-left:16px}
 .ph-line.total{margin-top:4px;padding:8px 0;border-top:2px solid #1a1a19;font-size:22px;font-weight:700}
 .ph-line.total>span:first-child{color:inherit;font-size:15px}
-.ph-ask{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:4px -16px 0;padding:4px 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask{margin:4px -16px 0;padding:0 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask>div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:4px 0}.ph-ask>div+div{border-top:2px solid var(--surface)}
 .ph-ask small{display:block;font-size:14px;font-weight:400}
 .ph-ask b{flex:none;font-size:16px}
 .ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
@@ -1610,12 +1615,16 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   #the-so .trip-card tr.ph-row.sheet-conflict{background:var(--sc-soft)}
   #the-so .trip-card tr.sheet-waiting,#the-so .trip-card tr.booking-missing{display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   #the-so .trip-card tr.ph-row:active{background:#eaf2fc}
-  #the-so .trip-card .ph-cont small,#the-so .trip-card .ph-cont button,#the-so .trip-card .ph-cont input,
+  #the-so .trip-card .ph-cont small:not(.ph-why),#the-so .trip-card .ph-cont button,#the-so .trip-card .ph-cont input,
   #the-so .trip-card .ph-amt small,#the-so .trip-card .ph-amt button:not(.row-tag){display:none}
   #the-so .trip-card .ph-amt .row-tag{min-height:0;padding:2px 8px;font-size:14px}
   #the-so .trip-card tr.ph-tagged>td.ph-amt>.ph-orig{display:none}
   /* Hình dáng và màu là .cn-tag chung (CHUAN-GIAO-DIEN-01); ngoài điện thoại nhãn này ẩn. */
   #the-so .trip-card .ph-tag{display:inline-flex}
+  /* Lý do còn việc, chữ nhỏ dưới số container (so-khach-v7-phone-ui.js whyOf), mỗi việc một dòng; ngày và số tiền ngang với số container. */
+  #the-so .trip-card tr.ph-row.ph-asked>td{align-items:flex-start;padding:5px 0}
+  #the-so .trip-card tr.ph-row.ph-asked>td.ph-cont{flex-direction:column}
+  #the-so .trip-card .ph-why{display:block;max-width:100%;overflow:hidden;color:var(--warning);font:400 13px/1.3 "Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:0;text-overflow:ellipsis}
   /* Dòng điều chỉnh và dòng cộng tháng: nhãn trái, số phải. */
   #the-so .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 12px;border-bottom:1px solid #e9ecf0}
   #the-so .trip-card tr.adjustment>td{display:block;padding:0;border:0;background:none}

@@ -30,6 +30,11 @@ Thay cách hiện ở mục 1, 2, 3 và 5. Mục 4 và 6, lệnh ghi và luật 
 
 Hộp vừa mở (bấm ô, "Đến cont", hay từ Việc cần làm) thì tiêu điểm ở chính hộp, không ở nút chính nữa; Enter, phím cách không bấm nút nào ([SO-DOI-SOAT-01](so-doi-soat-01.md) mục 5).
 
+### Sửa đổi lượt hai 19/12/2026: hộp ở kiểu Đối soát, khác loại mà tổng đúng
+
+- Đối soát không hiện ô Khác nên hộp bám vào nhãn cạnh Thành tiền, không chuyển sang Chi tiết nữa. Đóng hộp thì tiêu điểm về nhãn (ở Chi tiết: về dấu góc). Đóng hộp không phải là trả lời: không gửi lệnh nào.
+- Loại phụ phí ghi khác bảng chi phí nhưng tổng bằng nhau: chú thích, hộp và khung điện thoại nói "tổng tiền bằng nhau", không đưa số ra như còn thiếu tiền.
+
 ### Sửa đổi lượt hai 17/12/2026: số chưa tính khách hiện thẳng, chữ nhạt
 
 Sổ chưa có phụ phí nào ở chuyến đó mà bảng chi phí có đúng một khoản rõ số tiền: ô Khác ghi luôn số đó bằng chữ nhạt, thay dấu "–" ở mục 1 trên. Dấu góc, chú thích và hộp trả lời giữ nguyên.
@@ -43,6 +48,8 @@ Sổ chưa có phụ phí nào ở chuyến đó mà bảng chi phí có đúng 
 13/11/2026, chat. Sau khi PS-TAI-HANG-01 lên `hao`, người dùng gửi ảnh hàng hỏi và nói "thiết kế và ghi chú như hiện tại thì sẽ không người dùng nào hiểu, không trực quan và không hợp lý". Claude nêu ba chỗ khó hiểu (chữ của máy, số không nằm ở cột tiền nào, chỉ có nút "Không thu"), người dùng chọn tên "Phụ phí phát sinh" và xin mockup trên canvas; Claude vẽ bốn khung (bây giờ, bảng so sánh riêng, số trong ô Khác, sang Việc cần làm), người dùng chọn "B · Trong ô Khác".
 
 Sửa đổi 17/12/2026, chat: người dùng gửi ảnh ô Khác có nhãn bị cắt và "+ thêm" chen cạnh; chê bản vẽ nhãn mới "làm cái cột bị phình to ra", muốn rê hoặc bấm mới hiện, rồi hỏi ngành làm thế nào. Claude tra tài liệu: Google Sheets và Excel đánh dấu góc ô có ghi chú; IBM Sterling để dấu trong ô và chữ khi rê; Carbon và NN/g khuyên không để thông tin cần hành động chỉ nằm trong chú thích rê chuột, nên có thêm hộp khi bấm và danh sách. Người dùng xem bản vẽ ba cách và chọn "Dùng dấu góc".
+
+Sửa đổi lượt hai 19/12/2026, chat: audit người dùng gửi (mục SK01, SK02), nguồn và phạm vi ở [SO-DOI-SOAT-01](so-doi-soat-01.md).
 
 Sửa đổi lượt hai 17/12/2026, chat: người dùng xem bản bấm thử, gửi ảnh chú thích của một ô: "mấy cái đề xuất như thế này thì nên hiện số trực tiếp lên nhưng làm mờ để người dùng biết".
 

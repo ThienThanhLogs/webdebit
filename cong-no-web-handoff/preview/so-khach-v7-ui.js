@@ -88,7 +88,6 @@
       const index = Number(col.className.slice(4));
       if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
     }
-    pinReceipts();   // chữ rê chuột của ô bị cắt "…" tính lại theo bề ngang mới
     return true;
   }
   // Chỉ số cột: chuyến 0..tripCols-1 (cụm phụ phí từ feeStart()). Bản fixture còn ba cột phiếu thu ở cuối; bản live không
@@ -367,12 +366,11 @@
 
   // Góp ý 28/10/2026: cuộn xuống trong tháng vẫn thấy các khoản đã thu. SO-GON-02: phiếu thu là danh sách riêng
   // bên phải (không chung hàng với chuyến); cả danh sách dính khi vừa màn. Dài hơn màn thì để yên
-  // (không cắt khung: ô chọn sổ cấn trừ mở xuống dưới hàng nhập). Ô chữ chuyến bị cắt "…" thì rê chuột xem đủ.
+  // (không cắt khung: ô chọn sổ cấn trừ mở xuống dưới hàng nhập).
   // Bản fixture dính dưới dòng tháng; bản live (SO-GON-04: dòng tháng không dính nữa) dính dưới tiêu đề cột.
   function pinReceipts() {
     if (typeof root.querySelectorAll !== 'function' || typeof getComputedStyle !== 'function') return;
     const columnHead = live ? root.querySelector('.ledger-head') : null;
-    for (const td of root.querySelectorAll('.trip-list td')) cutTitle(td);
     for (const table of root.querySelectorAll('section > table.ledger')) {
       // Bản live (SO-GON-06) không còn danh sách phiếu bên phải để dính.
       const head = columnHead ?? table.querySelector('tr.month th'), stick = table.querySelector('.pay-stick');
@@ -384,24 +382,6 @@
     }
   }
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', pinReceipts);
-  // SK-N5: ô chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu…) có chữ rê chuột đủ chữ; ô đã có chữ rê chuột riêng thì giữ. Tính lại khi
-  // vẽ, đổi cỡ và lúc rê chuột vào ô (sửa tại ô đổi chữ mà không vẽ lại cả sổ). Tuyến ghép "nơi đi → nơi đến".
-  function cutTitle(td) {
-    if (td.title && !td.dataset.cutTitle) return;
-    const text = [...td.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
-    // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con.
-    const cut = [td, ...td.children, ...(td.querySelector('.route-in')?.children ?? [])].some(box => box.scrollWidth > box.clientWidth);
-    if (cut && text && !td.querySelector('input')) {
-      td.title = text;
-      td.dataset.cutTitle = '1';
-    } else if (td.dataset.cutTitle) {
-      td.removeAttribute('title');
-      delete td.dataset.cutTitle;
-    }
-  }
-  if (typeof root.addEventListener === 'function') {
-    root.addEventListener('mouseover', event => { const td = event.target.closest?.('.trip-list td'); if (td) cutTitle(td); });
-  }
 
   function render() {
     const chain = model.monthChain(book);
@@ -615,7 +595,7 @@
         if (!width || Math.abs(width - fitWidth) <= 1) break;
         if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
       }
-      ctx.markCutNumbers(); ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
+      ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     let resizing = 0;
     if (typeof window.addEventListener === 'function') {

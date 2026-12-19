@@ -110,4 +110,9 @@ test('Đối soát (SO-DOI-SOAT-01): cột giá và phí bề ngang 0, tổng đ
   assert.equal(narrow[3], 0);
   assert.equal(sum(narrow), 630);
   assert.deepEqual([narrow[0], narrow[2]], [48, 72]);
+  // Cửa sổ 800px (khung 662): Thành tiền nhường trước vì nhãn xuống dưới số được, tên tuyến giữ phần còn lại.
+  assert.deepEqual([662, 630].map(fit => C.reconWidths(base, { fit, route: 5 })).map(list => [list[5], list.at(-1)]), [[120, 214], [88, 214]]);
+  // Cột Thành tiền chứa nhãn việc bên trái số: từ khung 1280 đủ hai nhãn, màn rộng không phình thêm; cột STT không phình.
+  assert.deepEqual([1125, 1780].map(fit => C.reconWidths(base, { fit, route: 5 }).at(-1)), [320, 320]);
+  assert.equal(C.reconWidths(base, { fit: 1780, route: 5 })[0], base[0]);
 });

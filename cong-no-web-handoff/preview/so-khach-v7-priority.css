@@ -96,8 +96,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Chữ 14px và số 16px đứng chung chân chữ, cả dòng vẫn giữa hàng. */
 .month-stats>span:not(.month-end){flex-wrap:wrap;align-items:baseline;align-content:center}
 /* Gói 8: dấu cộng trừ đứng sát số (trước ở một cột riêng bên trái, cách số cả bề ngang khối); dòng cộng dưới nét đậm không
-   cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. */
-.month-stats .month-charges b::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b::before{content:"− " / "";color:var(--ink-2)}
+   cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. Số 0 và ô chưa có số thì không có dấu. */
+.month-stats .month-charges b:not(.is-zero,.is-blank)::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b:not(.is-zero,.is-blank)::before{content:"− " / "";color:var(--ink-2)}
 .month-stats .month-prior{grid-row:1;border-bottom:1px solid #eef0f3}.month-stats .month-charges{grid-row:2}.month-stats .month-received{grid-row:3;border-top:1px solid #eef0f3}
 .month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:var(--debt-ink)}.month-stats .month-end b{font-size:18px;font-weight:700;color:var(--debt-ink)}
 /* CHUAN-GIAO-DIEN-01: số 0 và ô chưa có số chữ nhạt như mọi ô tiền, kể cả còn nợ cuối tháng và còn nợ hiện tại (người dùng chốt 18/12/2026). */
