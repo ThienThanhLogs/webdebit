@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sổ khách L4</title>
+<meta name="claude:search" content="Bản bấm thử bố cục L4 của màn Sổ khách, so với L1 và cách xếp hiện tại. Đổi được khổ màn, tình huống và trạng thái; có chế độ cạnh nhau và toàn màn. Dữ liệu bịa.">
+<!-- du-lieu-gia: 88.888.888 38.500.000 -->
+<!-- Bản thử độc lập của Phase 03B, dữ liệu bịa hoàn toàn. Không dùng code, CSS hay dữ liệu của web đang chạy, không gửi gì ra ngoài. -->
+<style>
+/* ===== Hướng D · Refined Financial Workspace: khung của B, chữ và màu của A, thanh menu của HTH ===== */
+.sk{--page:#f6f7f9;--surface:#fff;--ink:#16202d;--ink2:#4b5767;--ink3:#647080;--line:#e1e5ea;--line2:#cfd6de;--h:#edf0f3;--th:#f7f8fa;--accent:#16324f;--accent-h:#21476d;--blue:#1c5cab;--warn:#8a4b00;--mark:#cc6a10;--danger:#a3221f;
+  --nav:#16324f;--nav-ink:#c3d1e0;--nav-on:#2a5179;--sel:#eff4fa;--hov:#f8f9fb;--tint:#f4f7fb;--r:6px;
+  --font:'Inter P3','Segoe UI',system-ui,sans-serif;--w-th:500;--w-mid:500;--w-strong:600;--ls:-.004em;--ls-h:-.012em;--ls-big:-.022em;
+  position:relative;overflow:hidden;background:var(--page);color:var(--ink);font:400 14px/20px var(--font);font-variant-numeric:tabular-nums lining-nums;letter-spacing:var(--ls);-webkit-font-smoothing:antialiased;font-optical-sizing:auto;text-align:left}
+/* Segoe UI không có mức 500 nên các mức giữa lên 600, chữ lớn bớt ép */
+.sk[data-font="d2"]{--font:'Segoe UI',system-ui,sans-serif;--w-th:600;--w-mid:600;--ls:0;--ls-h:0;--ls-big:-.008em}
+.sk *{box-sizing:border-box;margin:0}
+.sk.ruler{position:absolute;visibility:hidden;left:0;top:0;white-space:nowrap;width:max-content}.ruler span{display:inline-block}
+.sk button,.sk input{font:inherit;color:inherit;letter-spacing:inherit;font-variant-numeric:inherit;background:none;border:0;padding:0}
+.sk button{cursor:pointer}.sk button:disabled{color:var(--ink3);cursor:default}
+.sk :is(button,input,[tabindex],label):focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.sk svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.55;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.sk :is(ul,dl){list-style:none;padding:0}.sk em{font-style:normal}.sk .num{text-align:right}.sk .sp{flex:1}
+.sk .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sk h3{font-size:14px;line-height:20px;font-weight:var(--w-strong);letter-spacing:var(--ls-h);white-space:nowrap}
+.sk b{font-weight:var(--w-strong)}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr);height:100%}.nr .app{grid-template-columns:minmax(0,1fr)}
+.nav{background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;gap:2px;padding:8px 4px}
+.nav button{display:grid;justify-items:center;align-content:center;gap:3px;height:48px;border-radius:8px;font-size:13px;line-height:16px;width:100%}.sh .nav button{height:44px;gap:2px}
+.nav button:hover{background:#21405f;color:#fff}.sk .nav .on{background:var(--nav-on);color:#fff;font-weight:var(--w-mid)}.nav svg{width:20px;height:20px}.nav .gap{flex:1}
+.nav .glob,.sh .nav .glob{height:60px;gap:1px}.nav .glob small{font-size:13px;line-height:15px;color:#9db1c6}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+/* đầu sổ */
+.top{display:flex;align-items:center;gap:28px;height:56px;flex:none;padding:0 8px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}.sh .top{height:52px}
+.cust{display:grid;grid-template-columns:auto 16px;justify-content:start;column-gap:6px;align-items:center;text-align:left;border-radius:var(--r);min-width:0;position:relative}
+.cust b{font-size:15px;line-height:20px;letter-spacing:var(--ls-h);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cust small{font-size:13px;line-height:17px;color:var(--ink2);grid-row:2}.cust svg{width:16px;height:16px;color:var(--ink3);grid-row:1;grid-column:2}
+.bal small{display:flex;gap:8px;font-size:13px;line-height:16px;color:var(--ink2);white-space:nowrap}
+.bal>div{display:flex;align-items:baseline;gap:20px}
+.big{font-size:24px;line-height:28px;letter-spacing:var(--ls-big);white-space:nowrap}.sk[data-bal="26"] .big{font-size:26px}
+.big i,.mid i,.af i{font-style:normal;font-weight:400;font-size:.68em;margin-left:.22em;color:var(--ink3);letter-spacing:0}
+/* tạm tính: luôn là chữ, đứng ngay cạnh con số nó nói tới */
+.tt{color:var(--warn);font-size:13px;font-weight:400;letter-spacing:0;white-space:nowrap}
+.als{display:inline-flex;gap:4px 18px;flex-wrap:wrap}
+.sk .al{display:inline-flex;align-items:center;gap:5px;color:var(--warn);white-space:nowrap;min-height:28px;position:relative;border-radius:4px}
+.al::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mark);margin-right:2px}.al::after{content:"";position:absolute;inset:-6px -4px}
+.al:hover{text-decoration:underline;text-underline-offset:3px}
+.ib{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:var(--r);position:relative;flex:none}.sk .ib{color:var(--ink2)}
+.ib::before{content:"";position:absolute;inset:4px;border-radius:var(--r)}.ib:is(:hover,[aria-expanded=true])::before{background:rgba(22,50,79,.07)}.ib>svg{position:relative}
+.sk .tx{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:var(--r);color:var(--ink2);white-space:nowrap;position:relative}
+.tx::after,.pri::after{content:"";position:absolute;inset:-4px 0}:is(.seg button,.cust)::after{content:"";position:absolute;inset:-6px 0}
+.sk .tx:hover{background:rgba(22,50,79,.06);color:var(--ink)}.tx small{font-size:13px;color:var(--ink3)}.sk .tx.dg{color:var(--danger)}
+.sk .pri{height:32px;padding:0 12px;border-radius:var(--r);background:var(--accent);color:#fff;font-weight:var(--w-mid);white-space:nowrap;position:relative;flex:none}.sk .pri:hover{background:var(--accent-h)}
+.sk .sec{height:40px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line2);background:#fff;font-weight:var(--w-mid)}
+/* dải tháng và thanh công cụ */
+.strip{display:flex;align-items:center;height:40px;flex:none;background:var(--surface);border-bottom:1px solid var(--line);padding:0 8px 0 6px}
+.months{display:flex}.sk .months button{min-width:52px;padding:0 10px;color:var(--ink2);position:relative;height:40px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.sk .months button:disabled{color:var(--ink3)}.sk .months button:not(:disabled):hover{color:var(--ink)}.sk .months .yr{gap:3px;color:var(--ink2)}.months .yr svg{width:14px;height:14px}
+.sk .months .on{color:var(--ink);font-weight:var(--w-strong)}.months .on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--accent)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--mark);flex:none;display:inline-block}
+.tools,.picked{display:flex;align-items:center;gap:4px}.picked b{padding:0 8px;white-space:nowrap}
+.seg{display:inline-flex;background:#edf0f3;border-radius:var(--r);padding:2px;margin-right:4px}.sk .seg button{height:28px;padding:0 10px;border-radius:4px;color:var(--ink2);white-space:nowrap;position:relative}
+.sk .seg [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:var(--w-mid);box-shadow:0 0 0 .5px rgba(22,50,79,.14),0 1px 2px rgba(22,50,79,.1)}
+.bar{display:flex;align-items:center;gap:12px;height:40px;flex:none;padding:0 8px 0 16px;background:var(--surface)}
+/* phép cộng */
+.sum div{display:flex;justify-content:space-between;align-items:center;min-height:28px;gap:12px}.sum dt{color:var(--ink2);white-space:nowrap}.sum dd{display:flex;gap:8px;align-items:baseline;white-space:nowrap}
+.sum .sg{color:var(--ink3);margin-right:-4px}.sum .res{border-top:1px solid var(--line2);min-height:32px}.sum .res dt{color:var(--ink);font-weight:var(--w-mid)}.sum .res b{font-size:15px;letter-spacing:var(--ls-h)}.sum .own{min-height:24px}.sum .own dd{color:var(--ink2)}
+/* bảng chuyến */
+.scroller{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#c5cdd6 transparent;background:var(--page)}
+.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--surface)}
+.grid thead{position:sticky;top:0;z-index:4}.grid tfoot{position:sticky;bottom:0;z-index:4}
+.grid th{height:32px;padding:0 var(--pad);font-size:13px;line-height:15px;font-weight:var(--w-th);color:var(--ink2);background:var(--th);border-bottom:1px solid var(--line2);white-space:nowrap;text-align:left;letter-spacing:0}.grid.wrap th{height:38px;white-space:normal}
+.grid th.num{text-align:right}
+.grid td{height:35px;padding:0 var(--pad);border-bottom:1px solid var(--h);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface)}
+.grid :is(.pl,.pr){position:sticky;z-index:2}.grid .c-act{padding:0}.grid .c-stt{padding-right:0;padding-left:calc(var(--pad) + 2px)}
+.grid.hx .pe{box-shadow:1px 0 0 var(--line2)}.grid.hx .ps{box-shadow:-1px 0 0 var(--line2),-10px 0 10px -10px rgba(22,50,79,.2)}
+.grid td:is(.c-line,.c-cons,.c-ship,.c-route,.c-date){color:var(--ink2)}
+.grid td.c-total{font-weight:var(--w-strong)}.grid .c-act .ib{width:100%;height:34px;display:grid}.c-act .ib::before{inset:3px 4px}
+.grid .ar{display:inline-block;width:14px;height:9px;margin:0 5px;color:var(--ink3)}.grid .dash{color:var(--ink3);font-weight:400}
+.grid tbody tr:hover td{background:var(--hov)}.grid tbody tr.sel td{background:var(--sel)}.grid tbody tr.flash td{background:#fff6d6}
+.ck{display:inline-flex;align-items:center;gap:7px;cursor:pointer;height:34px;color:var(--ink3)}.sk :is(.ck,.mi) input{appearance:none;width:16px;height:16px;border:1px solid #8f9ba8;border-radius:4px;background:#fff;display:grid;place-items:center;flex:none;cursor:pointer}
+.sk :is(.ck,.mi) input:checked{background:var(--blue);border-color:var(--blue)}:is(.ck,.mi) input:checked::after{content:"";width:8px;height:4px;border:solid #fff;border-width:0 0 1.8px 1.8px;transform:translateY(-1px) rotate(-45deg)}
+.st{color:var(--warn);font-size:13px;font-weight:400}.st::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mark);margin-right:6px;vertical-align:1px}
+.pv{font-weight:400;display:inline-flex;gap:8px;align-items:baseline}.pv2{display:inline-flex;gap:8px;align-items:baseline}
+.pend{color:var(--ink2);display:inline-flex;gap:6px;align-items:baseline}.pend u{color:var(--warn);font-size:13px;text-underline-offset:3px;text-decoration-color:#d9a36a}
+.grid td.can{cursor:cell}.grid td.can:hover{box-shadow:inset 0 0 0 1px #b9c7d6}.grid td.can:focus{outline:0;box-shadow:inset 0 0 0 2px var(--blue)}
+.grid td.edit{padding:0;overflow:visible;position:relative;z-index:1}.sk .grid td.edit input{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);padding:0 var(--pad);text-align:right;background:#fff;box-shadow:inset 0 0 0 2px var(--blue),0 2px 6px rgba(22,50,79,.14);outline:0;border-radius:2px}.grid td.edit input::selection{background:#cfe0f5}
+.grid .tot td{height:36px;background:var(--th);border-top:1px solid var(--line2);border-bottom:0;font-weight:var(--w-mid);overflow:visible}.grid .tot .lb{color:var(--ink2)}.grid .tot .c-total{font-weight:var(--w-strong);color:var(--ink)}
+.none{padding:40px 16px;color:var(--ink2);position:sticky;left:0;width:var(--cw,100%)}.none b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+/* phiếu thu */
+.rh{display:flex;align-items:center;gap:12px}
+.al2{color:var(--ink2);white-space:nowrap}.al2 span:not(:last-child){margin-right:18px}.al2 em{color:var(--ink)}
+.nt{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}.ptab td{height:28px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ptab td:first-child{padding-left:0}.sk :is(.ptab b,.recs li b,.matrix td b){font-weight:var(--w-mid)}.ptab .al2{padding-left:16px}
+.ptab .x,.matrix .x{padding:0}:is(.ptab,.recs,.matrix) .ib{height:28px;width:36px;display:grid;margin-left:auto}:is(.ptab,.recs,.matrix) .ib::before{inset:1px 4px}
+/* ===== L1 ===== */
+.L1 .grid tfoot{bottom:var(--close,0)}
+.close{position:sticky;bottom:0;left:0;width:var(--cw);z-index:5;background:var(--surface);display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line2);padding:4px 0 6px}
+.close .res b{font-size:16px}
+.L1 .fold{position:absolute;right:8px;top:0}.L1 .fold svg{transform:rotate(180deg)}.L1 .slim .fold svg{transform:none}.L1 .fold[aria-expanded=true]::before{background:none}
+.close.slim{padding:0;align-items:center;height:42px}.slim .rh{display:flex!important;padding:0 16px!important;gap:12px!important}.slim .pd{color:var(--ink2)}.slim .sum .res{border:0;min-height:40px}
+.top.one{padding-right:4px;gap:24px}.one .months button{height:56px}.one .tr{min-width:460px;display:flex;justify-content:flex-end;margin-right:-20px}
+.L1 .recs{display:grid;grid-template-columns:124px minmax(0,1fr);gap:16px;padding:0 28px 0 16px;align-items:start}.L1 .rh{display:grid;gap:8px;justify-items:start;padding-top:8px}
+.L1 .recs ul{display:grid;grid-template-columns:44px auto minmax(40px,auto) auto 36px;justify-content:start;column-gap:14px}.L1 .recs li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;height:29px}.L1 .recs li b{text-align:right}
+.sk .lk{height:28px;padding:0;grid-column:1/5;justify-self:start;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
+/* ===== L2 ===== */
+.L2 .top{border-bottom:0;height:48px}.mini{visibility:hidden;white-space:nowrap;line-height:18px}.past .mini{visibility:visible}.mini small{display:block;font-size:13px;line-height:17px;color:var(--ink2)}.L2.ph .mini{display:none;text-align:right;order:1}.L2.ph.past .mini{display:block}.L2.ph .top .ib:last-child{order:2}.L2.ph .top .burger{order:0}.page>*{position:sticky;left:0;width:var(--cw)}
+.state{background:var(--surface);display:grid;grid-template-columns:var(--hero) minmax(0,1fr);border:solid var(--line);border-width:1px 0;margin-bottom:8px}
+.hero{padding:8px 28px 8px 16px}.hero .bal{height:48px}.hero .sum{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
+.hero .sum div:has(.als){position:relative;min-height:50px;align-items:start;padding-top:4px}.hero .als{position:absolute;left:0;top:24px;gap:0 14px}.hero .als .al{min-height:24px}.hero .al::after{inset:-8px -4px}
+.mx{border-left:1px solid var(--line);overflow:auto hidden;min-width:0}
+.matrix{width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}.matrix th{height:32px;padding:0 8px;font-weight:400;text-align:left}.matrix th.num{text-align:right}.matrix :is(th,td):first-child{padding-left:16px}
+.sk .matrix th button{height:32px;display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}.matrix th.num button{justify-content:flex-end;width:100%;min-width:36px}.sk .matrix th button:hover{color:var(--ink)}.matrix .yr svg{width:14px;height:14px}
+.matrix td{height:28px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.matrix .left td{border-bottom:1px solid var(--line);color:var(--ink2);padding-bottom:4px}.matrix .left td.num{color:var(--ink)}.matrix .left td.z{color:var(--ink3)}
+.matrix :is(td,th).on{background:var(--tint)}.matrix th.on{box-shadow:inset 0 2px 0 var(--accent)}.sk .matrix th.on button{color:var(--ink);font-weight:var(--w-strong)}.matrix .left td.on{font-weight:var(--w-strong)}
+.matrix tr.rh{display:table-row}.matrix .fill td{height:auto;padding:0}.matrix .rh td{height:44px;overflow:visible}.matrix .rh td>div{display:flex;align-items:center;gap:12px}.matrix .sub td{overflow:visible;color:var(--ink2);height:32px;border-top:1px solid var(--h)}.sk .matrix .late b{font-weight:400}.matrix .late td:not(.on){color:var(--ink3)}
+.page .trips{width:max-content;min-width:var(--cw);position:static}.page .trips .bar{position:sticky;left:0;top:0;z-index:6;width:var(--cw)}.L2 .trips .bar{border-top:1px solid var(--line)}.page .grid thead{top:40px}
+.state.stack{grid-template-columns:minmax(0,1fr)}.stack .mx{border-left:0;border-top:1px solid var(--line)}.stack .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 48px}.stack .hero .sum{border-top:0;margin:0;padding:0}
+/* ===== Hiện tại (mốc) ===== */
+.old{padding:10px 12px 0}.old>*{left:12px;width:calc(var(--cw) - 24px)}.old .months{margin-bottom:10px}.todo0{display:flex;gap:24px;min-height:36px;align-items:center;margin-bottom:6px}
+.month{display:grid;grid-template-columns:400px minmax(0,1fr);background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}.month .sum{padding:6px 16px 8px 14px}.month .sum div{min-height:32px}.month .sum .res{min-height:38px}.month .pays{border-left:1px solid var(--line);padding:2px 12px 8px 16px}.month .rh{height:40px}
+.month .ptab th{font-size:13px;font-weight:var(--w-th);color:var(--ink2);height:28px;text-align:left;padding:0 8px;border-bottom:1px solid var(--line)}.month .ptab th.num{text-align:right}.month .ptab th:first-child{padding-left:0}.month .ptab th.al2{padding-left:16px}.month .ptab td{height:32px}
+.page.old .trips{width:max-content;min-width:calc(var(--cw) - 24px);border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:24px}.page.old .trips .bar{width:calc(var(--cw) - 26px);left:13px;border-radius:8px;gap:6px}.old .seg{margin-left:6px}.sk .old .seg button{width:34px;display:grid;place-items:center;padding:0}
+.old .grid tfoot{position:static}
+/* ===== Điện thoại ===== */
+.mrow{display:none}.aline{display:flex!important;background:var(--surface);padding:0 16px 4px;flex:none}.nr .top:has(+.aline){border-bottom:0}.nr .top{padding-left:4px;gap:20px}.nr.L1 .recs{grid-template-columns:minmax(0,1fr);gap:0;padding-right:8px}.nr.L1 .rh{display:flex;padding-top:4px}.nr.L1 .recs .nt{display:none}.nr.L1 .recs ul{grid-template-columns:44px auto auto 36px}.nr .burger{margin-right:-12px}
+.ph .top{flex-wrap:wrap;height:auto;padding:4px 4px 4px;gap:0 4px}.ph .burger{margin:0}.ph .top .cust{flex:1 1 0;min-height:44px}.ph .top .sp{display:none}.ph .top .ib{width:44px;height:44px;order:1}.ph .top .burger{order:0}
+.ph .top .bal{order:2;flex:1 0 100%;padding:2px 12px 0}.ph .bal>div{flex-wrap:wrap;gap:0 20px}.ph :is(.scroller,.axis){scrollbar-width:none}.axis{position:relative}.ph .lb .tt{margin-left:4px}.ph .als{gap:0 14px;flex-wrap:nowrap}.ph .al{min-height:44px;gap:4px}.ph .top .als{flex-basis:100%;margin-bottom:-4px}
+.ph .strip{height:44px;padding:0}.ph .months{flex:1}.sk.ph .months button{height:44px;min-width:0;flex:1 1 auto;padding:0 4px}.ph .strip :is(.sp,.tools,.picked){display:none}
+.ph .grid td{height:54px}.ph .mrow{display:block;font-size:13px;line-height:18px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis}.ph .mrow.wa{color:var(--warn)}.ph .grid .c-cont{padding-right:0}.ph .grid .c-total{padding-left:0}.ph .grid .tot td{height:40px}.ph .pv{display:grid;justify-items:end;gap:0}.ph .pv .tt{line-height:16px;order:2}
+.sk.ph .pri{height:40px}.ph .bar{padding:0 14px;height:48px}.sk.ph .tx{height:44px}
+.L1.ph .close{grid-template-columns:minmax(0,1fr);padding:0 14px 6px}.L1.ph .recs{display:flex;align-items:center;justify-content:space-between;padding:4px 0 0;order:2}.L1.ph .close .sum .res{min-height:34px}
+.axis{display:flex;overflow-x:auto;border:solid var(--line);border-width:1px 0;scrollbar-width:none}.axis>div{flex:1 0 auto;padding:0 10px 6px;text-align:right;color:var(--ink2);font-size:13px;line-height:18px}.sk .axis button{display:flex;gap:5px;align-items:center;justify-content:flex-end;min-height:44px;margin-bottom:-6px;width:100%;min-width:34px;font-size:14px;color:var(--ink2)}.axis .on{background:var(--tint);box-shadow:inset 0 2px 0 var(--accent);color:var(--ink)}.sk .axis .on button{font-weight:var(--w-strong);color:var(--ink)}
+.L0.ph .old{padding:10px 0 0}.L0.ph .old>*{left:0;width:var(--cw)}.L0.ph .todo0{display:grid;gap:0;padding:0 14px;background:#fff;border:solid var(--line);border-width:1px 0}.L0.ph .month{display:block;border-radius:0;border-width:1px 0}.L0.ph .month .pays{border-left:0;border-top:1px solid var(--line);padding:4px 14px 8px}.L0.ph .month .rh{justify-content:space-between;height:52px}.L0.ph .page.old .trips{border:0;border-radius:0;width:100%}.L0.ph .page.old .trips .bar{width:100%;left:0}.L0.ph .ptab td{height:44px}
+/* menu, xem lại, báo */
+.menu{background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(22,50,79,.08),0 2px 4px rgba(22,50,79,.06),0 14px 36px rgba(22,50,79,.16);padding:4px;width:256px;position:absolute;z-index:30}.menu p{font-size:13px;color:var(--ink2);padding:8px 8px 4px}
+.sk .menu :is(button,.mi){display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 8px;border-radius:var(--r);text-align:left;cursor:pointer}.menu svg{width:16px;height:16px;color:var(--ink3)}.menu em{margin-left:auto;color:var(--ink3);font-size:13px}.sk .menu :is(button,.mi):hover{background:#f1f4f7}.mal{padding:0 8px 6px!important}.mal div{display:flex;justify-content:space-between;line-height:26px}.mal dt{color:var(--ink2)}.menu hr{border:0;border-top:1px solid var(--line);margin:4px -4px}.sk .menu .dg,.menu .dg svg{color:var(--danger)}
+.scrim{position:absolute;inset:0;background:rgba(22,32,45,.22);z-index:20}
+.cf{position:absolute;right:0;top:0;bottom:0;z-index:21;background:#fff;width:min(440px,100%);display:flex;flex-direction:column;overflow:auto;box-shadow:0 10px 40px rgba(22,50,79,.2)}
+.cf header{display:flex;justify-content:space-between;padding:16px 12px 0 20px}.cf h2{font-size:16px;line-height:24px;font-weight:var(--w-strong);letter-spacing:var(--ls-h)}.cf small{display:block;font-size:13px;line-height:18px;color:var(--ink2)}
+.sk .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 24px;padding:16px 20px}.kv dt{color:var(--ink2)}.kv dd{text-align:right}.mid{font-size:18px;line-height:24px;font-weight:var(--w-strong)}
+.cf .sub{padding:4px 20px 0;font-weight:var(--w-strong)}.cf table{width:calc(100% - 40px);margin:4px 20px 0;border-spacing:0}.cf th{font-size:13px;font-weight:400;color:var(--ink2);text-align:right;height:28px;border-bottom:1px solid var(--line)}.cf td{text-align:right;height:34px;border-bottom:1px solid var(--h)}.cf :is(th,td):first-child{text-align:left}
+.ba{display:grid;grid-template-columns:1fr 20px 1fr;align-items:center;margin:20px 20px 0;padding-top:14px;border-top:1px solid var(--line2)}.ba b{font-size:18px;line-height:24px;white-space:nowrap}.sk .ba .bf{font-weight:400;color:var(--ink2)}.ba .af{text-align:right}.ba>svg{color:var(--ink3)}.cf .pn{margin:10px 20px 0;color:var(--warn)}
+.cf footer{margin-top:auto;display:flex;justify-content:flex-end;gap:8px;padding:20px}.sk .cf .pri{height:40px}
+.toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:var(--ink);color:#fff;border-radius:8px;padding:10px 16px;box-shadow:0 8px 24px rgba(22,50,79,.3);width:max-content;max-width:calc(100% - 32px)}
+/* ===== L4 ===== */
+.L4{--q0:#1c5cab;--q1:#a0361f;--q2:#1f7346;--q3:#7a3d9c;--q4:#0b6f80;--q5:#7a5a00}
+.okk{color:var(--ink3);font-size:13px}.dim{color:var(--ink3)}
+.sk .al[aria-pressed=true]{background:#fbeedd;padding:0 8px;margin:0 -8px 0 -4px}
+.L4 .vw1{color:var(--ink2);padding-right:8px;font-size:13px}.L4 .seg button:disabled{color:var(--ink3)}.L4 .tx:disabled{color:var(--ink3);background:none}.sk .pri:disabled{background:#e4e8ed;color:var(--ink3);cursor:default}
+/* dòng công thức: tên ô, rồi nội dung; luôn một hàng, không đẩy bảng */
+.fx4{display:flex;align-items:center;height:32px;flex:none;background:var(--surface);border-bottom:1px solid var(--line);padding-left:16px;white-space:nowrap;overflow:hidden}
+.fn{flex:none;min-width:208px;padding-right:12px;color:var(--ink2)}.fn .code{color:var(--ink)}.fi{flex:none;width:34px;text-align:center;align-self:stretch;display:grid;place-items:center;border-left:1px solid var(--line);color:var(--ink3);font:italic 400 14px/20px Georgia,serif}
+.fv{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px 14px;overflow:hidden}.tm{flex:none}.tm i{font-style:normal;color:var(--ink3);margin-right:6px}.tm b.q0{color:var(--q0)}.tm b.q1{color:var(--q1)}.tm b.q2{color:var(--q2)}.tm b.q3{color:var(--q3)}.tm b.q4{color:var(--q4)}.tm b.q5{color:var(--q5)}
+.fv .ar{width:14px;height:9px;margin:0 6px;color:var(--ink3)}.wa{color:var(--warn)}.er{color:var(--danger)}.pk{display:inline-flex;margin-left:6px}.fx4 .tx{height:28px}.fs{display:flex;align-items:center;flex:none;padding-right:4px}.mk4{color:var(--warn);padding:0 6px 0 16px}.fs .ib{width:32px;height:32px}.fs .up svg{transform:rotate(180deg)}
+/* tên cột phí bấm được: góc nhỏ dưới phải báo có menu */
+.grid .hb{display:block;width:calc(100% + var(--pad)*2);margin:0 calc(var(--pad)*-1);height:100%;min-height:31px;padding:0 var(--pad);text-align:right;position:relative;white-space:inherit;line-height:15px;font-weight:inherit;color:inherit}.grid .hb::after{content:"";position:absolute;right:2px;bottom:3px;border:solid transparent;border-width:0 0 5px 5px;border-bottom-color:#9aa6b3}.sk .grid .hb:is(:hover,[aria-expanded=true]){background:#e9edf2;color:var(--ink)}
+.L4 .grid th.hot{color:var(--ink);background:#e6ecf3}.L4 .grid td.c-stt.hot{background:#e6ecf3}.L4 .grid td.c-stt.hot .ck{color:var(--ink)}
+.L4 .grid td[data-k]{cursor:cell;user-select:none}.L4 .grid td.can:hover{box-shadow:none}.L4 .grid td.cur:not(.edit),.L4 .grid td.cur:focus{box-shadow:inset 0 0 0 2px var(--blue);outline:0}.L4 .grid td[data-k]:focus{outline:0}
+.L4 .grid td.rng{background:#e8f0fa;--t:0 0 0 0 transparent;box-shadow:inset 0 var(--rt,0) 0 var(--blue),inset 0 var(--rb,0) 0 var(--blue),inset var(--rl,0) 0 0 var(--blue),inset var(--rr,0) 0 0 var(--blue)}.rng.rt{--rt:1.5px}.rng.rb{--rb:-1.5px}.rng.rl{--rl:1.5px}.rng.rr{--rr:-1.5px}.L4 .grid td.rng.cur{background:#fff}
+.L4 .grid td.need{background:#fdf1e0}.L4 .grid td.bad{box-shadow:inset 0 0 0 2px var(--danger);color:var(--danger)}
+.L4 .grid td.q0:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q0)}.L4 .grid td.q1:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q1)}.L4 .grid td.q2:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q2)}.L4 .grid td.q3:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q3)}.L4 .grid td.q4:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q4)}.L4 .grid td.q5:not(.cur){box-shadow:inset 0 0 0 1.5px var(--q5)}
+.sk .grid td.edit input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--danger)}
+.grid .adj td{background:#fbfbfc}.grid .adj .lb{overflow:visible}.grid .adj .nt{color:var(--ink2)}
+/* chân sổ: dòng dưới cùng không bao giờ đổi chỗ, chi tiết mở lên phía trên nó */
+.foot4{flex:none;background:var(--surface);border-top:1px solid var(--line2);position:relative;z-index:6}
+.fl4{display:flex;align-items:center;height:44px;padding-left:8px}.sk .foot4 :is(.pf,.end){display:flex;align-items:center;gap:8px;height:44px;white-space:nowrap;border-radius:var(--r)}
+.fl4>.pri{margin-left:8px}.sk .pf{padding:0 12px;margin-left:8px;color:var(--ink2)}.pf b{color:var(--ink)}.foot4 .pf svg,.foot4 .end svg{width:16px;height:16px;color:var(--ink2);transform:rotate(180deg)}.foot4 [aria-expanded=true] svg{transform:none}
+.sk .foot4 .end{position:relative;justify-content:space-between;gap:24px;width:var(--sum);padding:0 var(--pr) 0 16px;border-radius:0}.end b{font-size:16px;letter-spacing:var(--ls-h)}.end>span:first-child{font-weight:var(--w-mid)}.end .tt{margin-right:8px}.foot4 .end>svg{position:absolute;right:calc((var(--pr) - 16px)/2 - 1px);top:14px}.sk .foot4 :is(.pf,.end):hover{background:var(--hov)}
+.fd{display:grid;grid-template-columns:minmax(0,1fr) var(--sum);border-bottom:1px solid var(--line);align-items:end;max-height:46cqh;overflow:auto}.foot4:not(.stk) .fd{border-bottom:0}.L4:not(.ph) .foot4:not(.stk):has(.fd) .end,.L4.ph .fd+.fl4{border-top:1px solid var(--line2)}
+.fd .sum{padding:6px var(--pr) 4px 16px;align-self:end}.foot4 .mx{border:0;padding:4px 0 2px}.m4{height:auto!important}.m4 th{height:28px;color:var(--ink2);font-size:13px}.m4 th.on span{color:var(--ink);font-weight:var(--w-strong)}.sk .m4 th button{height:28px;font-size:13px}.m4 th .lk{margin:0 0 0 12px}.m4 .left td{border-bottom:0;border-top:1px solid var(--line);padding-bottom:0}.m4 th:first-child,.m4 td:first-child{padding-left:16px}.m4 .flash td{background:#fff6d6}.m4 th.on{box-shadow:none}
+.foot4.stk .fd{grid-template-columns:minmax(0,1fr)}.stk .fd .sum{justify-self:end;width:var(--sum)}
+.L4 .toast{bottom:60px;display:flex;gap:16px;align-items:center}.sk .toast button{text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.L4 .none{width:var(--cw,100%)}.none p{margin-top:16px}
+/* đang tải */
+.sk0{display:block;border-radius:4px;background:#e3e7ec;animation:tho 1.4s ease-in-out infinite alternate}@keyframes tho{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.sk0{animation:none}}
+.load{overflow:hidden;background:var(--surface)}.lh{height:32px;background:var(--th);border-bottom:1px solid var(--line2)}.lr{display:flex;align-items:center;gap:24px;height:35px;padding:0 48px 0 16px;border-bottom:1px solid var(--h)}.ph .lr{height:54px;padding:0 14px}.L4 .bal>div:has(.sk0){height:28px;align-items:center}
+/* menu, tìm khách, phí cần xem */
+.sk .menu button:disabled{color:var(--ink3);cursor:default;background:none}.menu .ic{width:16px}.menu.m-cols .mi{justify-content:flex-start}.menu .lock{cursor:default!important}.menu .lock input{opacity:.55;cursor:default!important}.menu.m-cols{max-height:420px;overflow:auto}
+.m-find{width:360px}.sr{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line);margin:0 -4px 4px}.sk .sr input{flex:1;height:36px;outline:0;min-width:0}.sr:focus-within{box-shadow:inset 0 -2px 0 var(--blue)}
+.sk .m-find .cu4{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:6px 10px;line-height:20px}.cu4 b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cu4[aria-selected=true] b{font-weight:var(--w-strong)}.cu4 small{font-size:13px;color:var(--ink2)}.cu4 span,.cu4 .tt{text-align:right}.sk .menu .cu4 .tt{color:var(--warn);margin:0}.cu4.first{background:#f1f4f7}
+.m-pend{width:344px}.sk .pnd:focus-visible{outline:0}.pnd :is(dt,dd){white-space:nowrap}.pnd{padding:8px 10px 10px;outline:0}.pnd dl{padding:6px 0 10px!important}.pnd dl div{display:flex;justify-content:space-between;line-height:26px;gap:12px}.pnd dt{color:var(--ink2)}.two4{display:flex;gap:8px}.sk .menu .two4 button{width:auto;flex:1;justify-content:center;min-height:36px;height:36px}.sk .menu .two4 .pri:hover{background:var(--accent-h)}.sk .menu .two4 .sec{border:1px solid var(--line2)}
+/* ngăn nhập và xem lại */
+.cf .kv .mid{font-size:18px}.fm{padding:16px 20px 0;display:grid;gap:12px}.fd4 label{display:block;margin-bottom:4px;color:var(--ink2)}.sk .fd4 :is(input,select){width:100%;height:40px;border:1px solid #8f9ba8;border-radius:var(--r);padding:0 12px;background:#fff;font:inherit;color:inherit}.sk .fd4 .amt{font-size:18px;font-weight:var(--w-strong)}.sk .fd4 :is(input,select):focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:transparent}.sk .fd4 input[aria-invalid=true]{border-color:var(--danger)}
+.hi,.er{font-size:13px;line-height:18px;min-height:18px}.hi{color:var(--ink2)}.fd4 p{margin-top:4px!important}.sm{display:flex;align-items:center;gap:8px;color:var(--ink2)}.big5{margin:12px 20px 0!important;font-size:14px;line-height:20px}
+.rv4{padding:0 0 4px;outline:0}.rv4 h3{padding:12px 20px 0}.sk .ef{width:calc(100% - 40px);margin:4px 20px 0;border-spacing:0}.sk .ef th{font-size:13px;font-weight:400;color:var(--ink2);text-align:right;height:28px;border-bottom:1px solid var(--line)}.sk .ef td{text-align:right;height:34px;border-bottom:1px solid var(--h);white-space:nowrap}.sk .ef :is(th,td):first-child{text-align:left}.ef .big4 td{border-bottom:0}.ef .big4 td:last-child{font-weight:var(--w-strong);font-size:16px}.ask .pn{margin:6px 20px 0;color:var(--warn)}
+.ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;background:#fff;width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border-radius:10px;box-shadow:0 10px 40px rgba(22,50,79,.24)}.ask h2{font-size:16px;line-height:24px;font-weight:var(--w-strong);padding:18px 20px 8px}.ask .al4{padding:0 20px 8px}.al4 div{display:flex;justify-content:space-between;gap:16px;line-height:28px}.al4 dt{color:var(--ink2)}.ask .fd4{padding:0 20px 4px}.ask footer{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px 20px}.sk .ask :is(.pri,.bad4){height:40px;padding:0 14px}.sk .bad4{border-radius:var(--r);background:var(--danger);color:#fff;font-weight:var(--w-mid)}
+/* điện thoại */
+.sk.L4.ph .fl4>.pri{height:44px;margin:0}.L4.ph .fl4{height:56px;padding:0 14px 0 4px;gap:8px}.sk.L4.ph .foot4 .end{flex:1;width:auto;display:block;height:56px;padding:6px 10px;text-align:left}.L4.ph .end small{display:flex;gap:6px;font-size:13px;line-height:18px;color:var(--ink2)}.L4.ph .end small .tt{margin:0}.L4.ph .end>span{display:flex;align-items:center;gap:6px;line-height:22px}.L4.ph .end svg{position:static}.L4.ph .end b{font-size:18px}
+.L4.ph .fd{display:block;padding:8px 14px;max-height:52cqh}.L4.ph .fd .sum{padding:4px 0 0}.pl4{padding:0 0 6px!important;border-bottom:1px solid var(--line)}.pl4 li{display:grid;grid-template-columns:52px minmax(0,1fr);padding:4px 0}.pl4 li>span:last-child{grid-column:2;display:flex;flex-wrap:wrap;color:var(--ink2);font-size:13px}.pl4 i{font-style:normal;margin-right:12px;white-space:nowrap}.L4.ph .own4{border-bottom:1px solid var(--line)}
+.L4.ph .grid tbody tr{cursor:pointer}.L4.ph .grid tbody tr:focus-visible td{box-shadow:inset 0 2px 0 var(--blue),inset 0 -2px 0 var(--blue)}.sk.ph .cf .pri,.sk.ph .cf .sec{height:44px}.ph .cf{width:100%}.sk.ph .fd4 :is(input,select){height:44px;font-size:16px}.ph .menu{max-width:calc(100% - 16px)}.sk.ph .menu :is(button,.mi){min-height:44px}
+.ts{position:absolute;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:14px 14px 0 0;max-height:88%;overflow:auto;box-shadow:0 -8px 30px rgba(22,50,79,.2)}.ts header{display:flex;justify-content:space-between;padding:14px 6px 4px 16px}.ts h2{font-size:18px;line-height:24px;font-weight:var(--w-strong)}.ts small{font-size:13px;color:var(--ink2)}.ts .ib{width:44px;height:44px}.sk .tl{padding:4px 16px 8px}.tl div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;line-height:32px}.tl dt{color:var(--ink2)}.tl .wa dt,.tl .wa dd{color:var(--warn)}.tl .sum4{border-top:1px solid var(--line2);margin-top:4px;line-height:40px}.sum4 dt{color:var(--ink)}.sum4 dd{font-size:18px;font-weight:var(--w-strong)}.sk .tl.in{border-top:1px solid var(--line);padding-top:8px}.ts footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:4px 8px}.ts .ib:disabled{opacity:.4}.tl .ar{width:14px;height:9px;display:inline-block;margin:0 6px;color:var(--ink3)}
+.holder>.sk{container-type:size}
+/* toàn màn: cho người thử, chỉ còn web */
+.toan .rv{padding:0 12px;height:28px;font-size:13px;gap:12px;flex-wrap:nowrap}.toan .rv button{height:22px;font-size:13px}.toan .vw{padding:0}.toan :is(.note,.facts){display:none}.toan .holder{box-shadow:none}.toan .stagewrap{overflow:hidden}
+.side{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:1500px){.side{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ck{user-select:none}
+/* ===== Khung xem: cố ý trung tính ===== */
+:root{color-scheme:light;--rv-bg:#d9dbde;--rv-bar:#fbfbfb;--rv-ink:#222426;--rv-2:#55595e;--rv-line:#c6c9cd}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--rv-bg);color:var(--rv-ink);font:14px/20px system-ui,'Segoe UI',sans-serif;min-height:100vh}
+.rv{position:sticky;top:0;z-index:60;background:var(--rv-bar);border-bottom:1px solid var(--rv-line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.rv h1{font-size:15px;line-height:20px;font-weight:600;margin:0}.rv label{color:var(--rv-2);font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rv :is(button,select){font:inherit;font-size:14px;color:var(--rv-ink);background:#fff;border:1px solid var(--rv-line);border-radius:6px;height:32px;padding:0 10px;cursor:pointer}
+.sg2{display:flex}.sg2 button{border-radius:0!important;margin-left:-1px}.sg2 button:first-child{border-radius:6px 0 0 6px!important;margin-left:0}.sg2 button:last-child{border-radius:0 6px 6px 0!important}.rv [aria-pressed=true]{background:var(--rv-ink);color:#fff;border-color:var(--rv-ink);position:relative;z-index:1}
+.rv :focus-visible,.holder:focus-visible{outline:2px solid #1c5cab;outline-offset:2px}
+.note{margin:0;padding:10px 20px 0;color:var(--rv-2);max-width:1200px}.note b{color:var(--rv-ink);font-weight:600}
+.vw{padding:10px 20px 28px;min-width:0}.stagewrap{overflow:auto;max-width:100%}
+.holder{position:relative;margin:0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.14);overflow:hidden;background:#fff;display:block;padding:0;border:0}
+.facts{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;margin-bottom:10px;color:var(--rv-2);font-size:13px}.facts dl{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0}.facts div{display:flex;gap:6px}.facts dd{margin:0;color:var(--rv-ink);font-weight:600;font-variant-numeric:tabular-nums}.facts p{margin:0}
+.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.side.small{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))}.side section{min-width:0}.side h2{font-size:15px;line-height:20px;font-weight:600;margin:0 0 8px}.side h2 small{font-weight:400;font-size:13px;color:var(--rv-2);margin-left:8px}
+.side .holder{margin:0;cursor:pointer;text-align:left}.side .fx{margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;font-size:13px;color:var(--rv-2)}.side .fx dd{margin:0;color:var(--rv-ink);font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:720px){.rv{position:static;padding:10px 12px}.vw{padding:10px 12px 24px}.note{padding:10px 12px 0}.rv :is(button,select){height:40px}.side{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="rv"></header>
+<p class="note"></p>
+<main class="vw"></main>
+<script>
+/* Sáu tình huống sổ, dữ liệu bịa hoàn toàn. Mọi tổng, nợ từng kỳ và phần trừ nợ do máy tính từ các dòng dưới đây. */
+'use strict';
+const M = 1000, MIL = 1e6;
+const f = n => { const s = String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, '.'); return n < 0 ? '\u2212' + s : s; };
+const rngOf = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const ROUTES = [['Cát Lái', 'Krông Pắk'], ['Cái Mép', 'Đắk Lắk'], ['Cát Lái', 'Cần Thơ'], ['Cái Mép', 'Bến Tre'], ['Cát Lái', 'Tân Thanh']];
+const LINES = [['Biển Đông', 'MAUU'], ['Sao Nam', 'HTHU'], ['Hải Âu', 'ALTU'], ['Đại Dương Xanh', 'MAUU']];
+const SHIPS = ['Vựa Quýt Đỏ', 'HTX Ruộng Bậc Thang', 'Kho lạnh Ngã Bảy', 'Vựa Ớt Hiểm', 'Vựa Trái Cây Bến Đá'];
+const CONS = ['Guo Yuan', 'Nam Ninh Mẫu', 'Bằng Tường Mẫu'];
+const FEE = { nang: 'Phí nâng hạ', stor: 'Lưu bãi', health: 'Health + KĐ', can: 'Phí cân xe', bill: 'Sửa bill', tk: 'Tờ khai', other: 'Khác' };
+const DAYS = { T07: 31, T08: 31, T09: 30, T10: 31, T11: 30, T12: 19 };
+
+/* o: ocean (có cột cước tàu), cons, fees {cột: [tỉ lệ dòng có, số tiền nghìn đồng]}, noPrice, noOcean, pend: số dòng thiếu */
+function gen(n, m, seed, o = {}) {
+  const r = rngOf(seed), pick = a => a[Math.floor(r() * a.length)], out = [];
+  for (let i = 0; i < n; i++) {
+    const rt = Math.floor(r() * ROUTES.length), ln = pick(LINES), day = 1 + Math.floor(i * (DAYS[m] - 1) / Math.max(1, n - 1));
+    const t = { stt: i + 1, cont: ln[1] + String(1000000 + Math.floor(r() * 8999999)), line: ln[0], ship: pick(SHIPS), cons: pick(CONS), date: `${String(day).padStart(2, '0')}/${m.slice(1)}/2026`, from: ROUTES[rt][0], to: ROUTES[rt][1],
+      price: [38500, 41000, 27800, 24200, 46500][rt] * M + Math.floor(r() * 5) * 500 * M, ocean: null, pend: null };
+    if (o.ocean) t.ocean = [14500, 16200, 9800, 9100, 17400][rt] * M;
+    if (o.adv) { t.cus = 3500 * M; t.adv = r() < .5 ? t.ocean : null; }
+    for (const [k, [p, v]] of Object.entries(o.fees || {})) t[k] = r() < p ? pick(v) * M : null;
+    out.push(t);
+  }
+  const at = (k, step, off) => Array.from({ length: k || 0 }, (_, i) => out[(off + i * step) % n]);
+  for (const t of at(o.noPrice, o.gap || 4, 4)) t.price = null;
+  for (const t of at(o.noOcean, 5, 7)) t.ocean = null;
+  for (const t of at(o.pend, 6, 10)) { t.pend = pick([450, 1200, 1850]) * M; t.other = null; }
+  return out;
+}
+/* Chỉnh đơn giá để cả tháng ra đúng tổng đã định */
+function fit(list, target) {
+  const sum = list.reduce((s, t) => s + (tripTotal(t) || 0), 0), each = Math.round((target - sum) / list.length / 50000) * 50000;
+  list.forEach(t => { t.price += each; }); list.at(-1).price += target - sum - each * list.length;
+  return list;
+}
+const feesOf = t => Object.keys(FEE).reduce((s, k) => s + (t[k] || 0), 0);
+const vatOf = (t, led) => led?.vat && t.price != null ? Math.round((t.price - (t.ocean || 0) + feesOf(t)) * .08) : 0;
+function tripTotal(t, led) { return t.price == null ? null : t.price - (t.ocean || 0) + feesOf(t) + vatOf(t, led) + (t.adv || 0); }
+const lacksOcean = (t, led) => !!led.ocean && t.price != null && t.ocean == null;
+
+const T16 = [
+  [1, 'MAUU', 1000101, 0, 0, 1, 0, 38500, 14500, 1200, 650], [2, 'MAUU', 1000122, 0, 0, 1, 0, 38500, 14500, null, 650], [3, 'HTHU', 2050836, 1, 1, 2, 1, 41000, 16200, null, 650], [4, 'MAUU', 1000417, 3, 2, 3, 2, 27800, 9800, 2400],
+  [5, 'ALTU', 3071180, 2, 0, 4, 5, null, 14500, null, 650], [6, 'MAUU', 1000530, 0, 3, 5, 6, 22600, 8600, 1200, 650, 500], [7, 'HTHU', 2050902, 1, 1, 7, 1, 41000, 16200, null, 650], [8, 'MAUU', 1000666, 0, 0, 8, 0, 38500, null, null, 650],
+  [9, 'ALTU', 3071205, 2, 2, 9, 2, 27800, 9800], [10, 'ALTU', 3071226, 2, 2, 9, 2, 27800, 9800, 3600], [11, 'MAUU', 1000713, 3, 3, 11, 3, 24200, 9100, null, 650, null, 1850], [12, 'HTHU', 2051044, 1, 1, 12, 1, 41000, 16200, 1200, 650],
+  [13, 'MAUU', 1000825, 0, 0, 14, 0, null, 14500, null, 650], [14, 'MAUU', 1000846, 0, 0, 15, 0, 38500, 14500, null, 650, 1150], [15, 'ALTU', 3071349, 2, 2, 17, 2, 27800, 9800], [16, 'HTHU', 2051108, 1, 1, 18, 1, 41000, 16200, 2400, 650]
+].map(([stt, pre, no, ln, sh, d, rt, price, ocean, stor, health, other, pend]) => { const k = n => n ? n * M : null, way = [...ROUTES, ['Cái Mép', 'Krông Pắk'], ['Cát Lái', 'Bến Tre']][rt];
+  return { stt, cont: pre + no, line: LINES[ln][0], ship: SHIPS[sh], date: `${String(d).padStart(2, '0')}/12/2026`, from: way[0], to: way[1], price: k(price), ocean: k(ocean), stor: k(stor), health: k(health), other: k(other), pend: k(pend) }; });
+
+const some = { stor: [.3, [1200, 2400, 3600]], health: [.7, [650]] }, oc = { ocean: true, fees: some };
+const MONTHS = ['T07', 'T08', 'T09', 'T10', 'T11', 'T12'];
+const rec = (m, d, mil, note) => ({ m, date: `${String(d).padStart(2, '0')}/${m.slice(1)}/2026`, amount: Math.round(mil * MIL), note });
+const CASES = {
+  trong: { name: 'Sổ trống', make: () => ({ name: 'Cty Trái cây Mẫu Thử Bãi Mới', sub: 'Sầu riêng · cảng', fees: ['nang', 'stor', 'health', 'can', 'other'], old: 0, trips: { T12: [] }, recs: [] }) },
+  ba: { name: '3 chuyến', make: () => ({ name: 'Vựa Mẫu Thử Cù Lao', sub: 'Chuối · cảng', fees: ['nang', 'stor', 'health', 'can', 'other'], old: 0,
+    trips: { T11: fit(gen(5, 'T11', 31, { fees: some }), 186.4 * MIL), T12: gen(3, 'T12', 12, { fees: { stor: [.5, [1200]] } }) }, recs: [rec('T12', 9, 100, 'UNC')] }) },
+  vua: { name: '16 chuyến', make: () => ({ name: 'Cty Nông sản Mẫu Thử Đất Đỏ', sub: 'Sầu riêng · cảng', ocean: true, fees: ['nang', 'stor', 'health', 'can', 'other'], old: 0,
+    trips: { T07: fit(gen(16, 'T07', 7, oc), 412 * MIL), T08: fit(gen(15, 'T08', 8, oc), 388.5 * MIL), T09: fit(gen(17, 'T09', 9, oc), 436.5 * MIL), T10: fit(gen(19, 'T10', 10, oc), 495.8 * MIL), T11: fit(gen(42, 'T11', 11, oc), 1092 * MIL), T12: T16.map(t => ({ ...t })) },
+    recs: [rec('T08', 20, 412, 'UNC'), rec('T09', 18, 388.5, 'UNC'), rec('T10', 22, 340, 'UNC'), rec('T12', 10, 350, 'UNC đợt 1'), rec('T12', 17, 180, 'UNC đợt 2')] }) },
+  dong: { name: '80 chuyến', make: () => ({ name: 'Cty Nông sản Mẫu Thử Hướng Dương', sub: 'Sầu riêng · cảng', fees: ['nang', 'stor', 'health', 'can', 'bill', 'other'], old: 0,
+    trips: { T10: fit(gen(48, 'T10', 41, { fees: some }), 1712.5 * MIL), T11: fit(gen(66, 'T11', 42, { fees: some }), 2405 * MIL), T12: gen(80, 'T12', 43, { fees: { ...some, nang: [.15, [550, 900]], other: [.1, [300, 1150]] }, noPrice: 5, gap: 13, pend: 2 }) },
+    recs: [rec('T11', 14, 1200, 'UNC'), rec('T12', 4, 900, 'UNC đợt 1'), rec('T12', 11, 750, 'UNC đợt 2'), rec('T12', 18, 400, 'UNC đợt 3')] }) },
+  cot: { name: 'Nhiều cột (kiểu sổ 149)', make: () => ({ name: 'Cty Dừa Mẫu Thử Bến Tre Xanh', sub: 'Dừa · cảng', vat: true, ocean: true, split: true, cons: true, fees: ['nang', 'stor', 'health', 'can', 'bill', 'tk', 'other'], old: 0,
+    trips: { T11: gen(20, 'T11', 51, { ocean: true, adv: true, fees: some }), T12: gen(24, 'T12', 52, { ocean: true, adv: true, fees: { ...some, nang: [.4, [550, 900]], can: [.2, [150]], bill: [.15, [500]], tk: [.8, [1350]], other: [.15, [300, 1150]] }, noOcean: 2 }) },
+    recs: [rec('T12', 8, 400, 'UNC')] }) },
+  canh: { name: 'Nhiều cảnh báo', make: () => ({ name: 'Cty Nông sản Mẫu Thử Sông Cái', sub: 'Xoài · bộ', ocean: true, fees: ['nang', 'stor', 'health', 'can', 'other'], old: 0,
+    trips: { T07: fit(gen(9, 'T07', 61, oc), 240 * MIL), T08: fit(gen(7, 'T08', 62, oc), 180.4 * MIL), T09: fit(gen(4, 'T09', 63, oc), 96.2 * MIL), T10: fit(gen(12, 'T10', 64, oc), 310.6 * MIL), T11: gen(16, 'T11', 65, { ...oc, noOcean: 1 }), T12: gen(22, 'T12', 66, { ...oc, noPrice: 6, gap: 3, noOcean: 3, pend: 4 }) },
+    recs: [rec('T09', 12, 240, 'UNC'), rec('T12', 5, 620, 'UNC đợt 1'), rec('T12', 11, 90, 'UNC đợt 2'), rec('T12', 15, 60, 'UNC đợt 3'), rec('T12', 18, 120, 'UNC đợt 4')] }) },
+  cu: { name: 'Xem kỳ cũ T10', from: 'canh', month: 'T10' }
+};
+const makeLedger = k => CASES[CASES[k].from || k].make();
+
+/* Nợ cũ trừ trước, đúng luật đang chạy: phiếu theo ngày, mỗi phiếu trừ từ kỳ cũ nhất còn nợ. */
+function calc(led, m) {
+  const ms = MONTHS.filter(x => led.trips[x]), adj = x => led.adj?.[x] || [], genOf = x => led.trips[x].reduce((s, t) => s + (tripTotal(t, led) || 0), 0) + adj(x).reduce((s, a) => s + a.amount, 0);
+  const left = { cu: led.old }; for (const x of ms) left[x] = genOf(x);
+  const recs = led.recs.map(r => ({ ...r })).sort((a, b) => a.m.localeCompare(b.m) || a.date.localeCompare(b.date));
+  for (const r of recs) { let rest = r.amount; r.al = []; for (const p of ['cu', ...ms]) { const cut = Math.min(rest, left[p]); if (cut > 0) { r.al.push([p, cut]); left[p] -= cut; rest -= cut; } } }
+  const paid = x => recs.filter(r => r.m === x).reduce((s, r) => s + r.amount, 0), before = ms.filter(x => x < m);
+  const open = led.old + before.reduce((s, x) => s + genOf(x) - paid(x), 0), rows = led.trips[m] || [], g = led.trips[m] ? genOf(m) : 0;
+  const lack = xs => { const all = xs.flatMap(x => led.trips[x].map(t => [x, t])); return { price: all.filter(([, t]) => t.price == null), ocean: all.filter(([, t]) => lacksOcean(t, led)), pend: all.filter(([, t]) => t.pend) }; };
+  const any = l => l.price.length + l.ocean.length + l.pend.length > 0, here = lack(led.trips[m] ? [m] : []), all = lack(ms);
+  return { led, m, ms, rows, adj: adj(m), open, gen: g, paid: paid(m), end: open + g - paid(m), now: led.old + ms.reduce((s, x) => s + genOf(x) - paid(x), 0), left, recs, pays: recs.filter(r => r.m === m), later: recs.filter(r => r.m > m && r.al.some(a => a[0] === m)),
+    here, all, provGen: any(here), provOpen: any(lack(before)), provNow: any(all), latest: m === ms.at(-1), lackIn: x => any(lack([x])) };
+}
+const S = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  find: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>',
+  home: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+  cal: '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  book: '<path d="M6.5 4H18.5v16H6.5a1.8 1.8 0 0 1-1.8-1.8V5.8A1.8 1.8 0 0 1 6.5 4z"/><path d="M4.7 17.5c0-1 .8-1.8 1.8-1.8h12"/>',
+  cash: '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.3"/>',
+  rep: '<path d="M6 3.5h8l4 4V20.5H6z"/><path d="M9.5 17v-3M12 17v-5.5M14.5 17v-2"/>',
+  hist: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8"/><path d="M4.5 4.5v4.3h4.3M12 8v4.3l2.8 1.7"/>',
+  ask: '<path d="M20 11.6a7.6 7.6 0 0 1-11.2 6.7L4.5 19.5l1.2-4A7.6 7.6 0 1 1 20 11.6z"/>',
+  gear: '<path d="M10.3 4h3.4l.5 2.3 1.7 1 2.2-.8 1.7 3-1.7 1.5v2l1.7 1.5-1.7 3-2.2-.8-1.7 1-.5 2.3h-3.4l-.5-2.3-1.7-1-2.2.8-1.7-3L5.900 13v-2L4.200 9.500l1.700-3 2.200.8 1.700-1z"/><circle cx="12" cy="12" r="2.5"/>',
+  dots: '<g fill="currentColor" stroke="none"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></g>',
+  down: '<path d="m7 10 5 5 5-5"/>', menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>', x: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>', to: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+  check: '<path d="m4 6.500 1.600 1.600L8.500 5M4 12.500l1.600 1.600 2.900-3.100M4 18.500l1.600 1.600 2.900-3.100M12.500 6.500H20M12.500 12.500H20M12.500 18.500H20"/>',
+  table: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M9.5 10v9M15 10v9"/>',
+  cols: '<path d="M3.500 12s3-5.800 8.500-5.800 8.500 5.800 8.500 5.800-3 5.800-8.500 5.800S3.500 12 3.500 12z"/><circle cx="12" cy="12" r="2.500"/>',
+  sync: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9"/><path d="M19.5 4.8V9h-4.2M4.5 19.2V15h4.2"/>',
+  doc: '<path d="M6.5 3.5h7.5l3.500 3.500v13.500h-11z"/><path d="M9.5 11h5M9.5 14h5M9.5 17h3"/>',
+  tag: '<path d="M4 4.5h7l9 9-6.5 6.5-9.500-9.500z"/><circle cx="8.2" cy="8.7" r="1.2"/>',
+  pct: '<path d="M18 6 6 18"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-3a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
+  adj: '<path d="M5 8h9M18 8h1M5 16h1M10 16h9"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',
+  bin: '<path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.500h8.400L17 7"/>'
+};
+const AR = '<svg class="ar" viewBox="0 0 14 9" aria-hidden="true"><path d="M.8 4.5h12M9.4 1.2l3.4 3.3-3.4 3.300"/></svg>';
+/* ---------- Chia bề rộng cột theo ưu tiên nghiệp vụ ----------
+   Số tiền, số container, ngày, tuyến: không bao giờ bị cắt. Chữ nhường chỗ theo thứ tự: Hãng tàu, Consignee, Shipper.
+   Không đủ thì kéo ngang, số container và Thành tiền đứng yên. Bề rộng đo theo chữ thật nên không phụ thuộc phông. */
+const COL = { stt: ['STT'], cont: ['Số container'], line: ['Hãng tàu', 64], cons: ['Consignee', 72], ship: ['Shipper', 92], date: ['Ngày chuyến'], route: ['Tuyến'], price: ['Đơn giá'], ocean: ['Cước tàu'], cus: ['DV hải quan'], inl: ['Nội địa'], adv: ['Cước trả hộ'], vat: ['VAT 8%'], total: ['Thành tiền'], act: [''] };
+for (const k in FEE) COL[k] = [FEE[k]];
+const NUM = new Set(['price', 'ocean', 'cus', 'inl', 'adv', 'vat', 'total', ...Object.keys(FEE)]), TXT = ['line', 'cons', 'ship', 'route'], EDIT = new Set(['price', 'ocean', ...Object.keys(FEE)]);
+const val = (t, k, led) => k === 'total' ? tripTotal(t, led) : k === 'vat' ? (t.price == null ? null : vatOf(t, led)) : k === 'ocean' ? (t.ocean == null ? null : -t.ocean) : k === 'inl' ? (t.price == null || t.ocean == null ? null : t.price - t.ocean - t.cus) : k === 'cus' && t.ocean == null ? null : t[k];
+const prov = (t, led) => t.price != null && (lacksOcean(t, led) || !!t.pend);
+// Chữ của một ô, dùng chung cho vẽ và đo
+const WHY = { price: 'chưa có giá', ocean: 'chưa nhập', pend: 'xem' };
+const reason = (t, led) => t.price == null ? 'chưa có giá' : lacksOcean(t, led) ? 'thiếu cước' : t.pend ? 'phí cần xem' : '';
+const colsOf = (led, mode) => mode === 'ds' ? ['stt', 'cont', 'line', 'date', 'route', 'total', 'act']
+  : ['stt', 'cont', 'line', ...(led.cons ? ['cons'] : []), 'ship', 'date', 'route', 'price', ...(led.ocean ? ['ocean'] : []), ...(led.split ? ['cus', 'inl', 'adv'] : []), ...led.fees, ...(led.vat ? ['vat'] : []), 'total', 'act'];
+const sumCol = (rows, k, led) => rows.filter(t => t.price != null).reduce((s, t) => s + (val(t, k, led) || 0), 0);
+
+const ruler = (() => { let box; const memo = new Map();
+  const run = (font, texts, size, weight) => {   // trả bề rộng lớn nhất của các chuỗi
+    const need = [...new Set(texts)].filter(s => !memo.has(`${font}|${size}|${weight}|${s}`));
+    if (need.length) {
+      if (!box) { box = document.createElement('div'); box.setAttribute('aria-hidden', 'true'); document.body.append(box); }
+      box.className = 'sk ruler'; box.dataset.font = font; box.style.fontSize = size + 'px'; box.style.fontWeight = weight;
+      box.innerHTML = need.map(s => `<span>${s}</span>`).join('');
+      need.forEach((s, i) => memo.set(`${font}|${size}|${weight}|${s}`, box.children[i].getBoundingClientRect().width)); box.innerHTML = '';
+    }
+    return Math.max(0, ...texts.map(s => memo.get(`${font}|${size}|${weight}|${s}`)));
+  };
+  run.reset = () => memo.clear(); return run; })();
+const shortDate = d => d.slice(0, 5);
+const headOf = (k, led) => k === 'price' && led.split ? 'Giá trọn gói' : COL[k][0];
+const isEmpty = (k, rows) => k in FEE && k !== 'other' && !rows.some(t => t[k]);
+
+/* Kéo ngang thì mép bảng luôn rơi đúng ranh cột, ở cả hai đầu: một số tiền bị che nửa đọc ra số khác. */
+function snapCols(keys, w, W) {
+  const fix = ['stt', 'cont', 'total', 'act'], mid = keys.filter(k => !fix.includes(k)), view = W - fix.reduce((s, k) => s + (w[k] || 0), 0), tot = ks => ks.reduce((s, k) => s + w[k], 0);
+  const spread = (ks, n) => { const t = ks.some(k => TXT.includes(k)) ? ks.filter(k => TXT.includes(k)) : ks; t.forEach((k, i) => { w[k] += Math.floor(n / t.length) + (i < n % t.length ? 1 : 0); }); };
+  let n = 0, acc = 0; while (n < mid.length && acc + w[mid[n]] <= view) acc += w[mid[n++]];
+  if (!n || n === mid.length) return;
+  spread(mid.slice(0, n), view - acc);
+  const hid = mid.slice(n), h = tot(hid);
+  if (h <= view) { let p = 0; for (const k of mid.slice(0, n)) { p += w[k]; if (p >= h) break; } spread(hid, Math.max(0, p - h)); }
+  else { let m = hid.length, a = 0; while (m > 0 && a + w[hid[m - 1]] <= view) a += w[hid[--m]]; spread(hid.slice(m), view - a); }
+}
+/* hold: chừa sẵn chỗ cho số dài hơn, để gõ thêm giá thì cột không nở */
+const roomy = n => (n < 0 ? '\u2212' : '') + '8'.repeat(String(Math.max(1, Math.abs(n) * 2)).length).replace(/\B(?=(\d{3})+$)/g, '.');
+function planCols(C, W, { font, mode, force = {}, phone, hold }) {
+  const { led, rows } = C, all = colsOf(led, mode), log = [];
+  if (phone) return { keys: ['cont', 'date', 'total'], w: { cont: W - 92 - 136, date: 92, total: 136 }, need: {}, phone: true, all, hidden: [], log, shortDate: true, wrap: false, total: W, pad: 14, over: 0 };
+  let pad = W >= 1500 ? 10 : 8, wrap = false, sd = false;
+  const th = font === 'd1' ? 500 : 600, strong = 600;
+  const head = k => { const h = headOf(k, led); return wrap && h.includes(' ') && (NUM.has(k) || k === 'date') ? Math.min(...h.split(' ').map((_, i, a) => i ? Math.max(ruler(font, [a.slice(0, i).join(' ')], 13, th), ruler(font, [a.slice(i).join(' ')], 13, th)) : 1e4)) : ruler(font, [h], 13, th); };
+  const body = k => {
+    if (k === 'stt') return 16 + 7 + ruler(font, [String(rows.length || 1)], 14, 400);
+    if (k === 'act') return 18;
+    if (k === 'cont') return ruler(font, rows.map(t => t.cont).concat(''), 14, 400);
+    if (k === 'date') return ruler(font, [sd ? '00/00' : '00/00/0000'], 14, 400);
+    if (k === 'route') return ruler(font, rows.map(t => t.from + t.to).concat(''), 14, 400) + 24;
+    if (TXT.includes(k)) return ruler(font, rows.map(t => t[k]).concat(''), 14, 400);
+    const nums = rows.map(t => val(t, k, led)).filter(v => v != null).map(f), top = k === 'total' ? C.gen : sumCol(rows, k, led), foot = ruler(font, [hold && (top || k === 'total') ? roomy(top) : f(top)], 14, k === 'total' ? strong : th);
+    let w = Math.max(foot, ruler(font, nums.concat(hold && ['price', 'ocean', 'total'].includes(k) ? '88.888.888' : ''), 14, k === 'total' ? strong : 400));
+    if (k === 'price' && rows.some(t => t.price == null)) w = Math.max(w, ruler(font, [WHY.price], 13, 400) + 12);
+    if (k === 'ocean' && rows.some(t => lacksOcean(t, led))) w = Math.max(w, ruler(font, [WHY.ocean], 13, 400) + 12);
+    if (k === 'other') w = Math.max(w, ...rows.filter(t => t.pend).map(t => ruler(font, [f(t.pend)], 14, 400) + ruler(font, [WHY.pend], 13, 400) + 6));
+    if (k === 'total') { if (C.provGen) w = Math.max(w, foot + ruler(font, ['tạm tính'], 13, 400) + 8); w = Math.max(w, ...rows.filter(t => prov(t, led)).map(t => ruler(font, [f(tripTotal(t, led))], 14, 400) + ruler(font, [(mode === 'ds' ? reason(t, led) + ' · ' : '') + 'tạm tính'], 13, 400) + 8)); if (mode === 'ds') w = Math.max(w, 220); }
+    return w;
+  };
+  const size = keys => Object.fromEntries(keys.map(k => [k, Math.ceil(Math.max(k === 'act' ? 0 : head(k), body(k)) + pad * 2 + (k === 'stt' ? 2 : 0))]));
+  const sum = w => Object.values(w).reduce((a, b) => a + b, 0);
+  let keys = all.filter(k => force[k] !== false), w = size(keys);
+  if (sum(w) > W) { const drop = keys.filter(k => isEmpty(k, rows) && !force[k]); if (drop.length) { keys = keys.filter(k => !drop.includes(k)); w = size(keys); log.push(`ẩn ${drop.length} cột phí trống`); } }
+  if (sum(w) > W) { wrap = true; pad = Math.min(pad, 7); w = size(keys); log.push('tên cột xuống hai dòng'); }
+  if (sum(w) > W) { sd = true; w = size(keys); log.push('ngày bỏ năm'); }
+  if (sum(w) > W) { pad = 6; w = size(keys); }
+  if (sum(w) > W && sum(w) - keys.length <= W) { pad = 5.5; w = size(keys); }   // thiếu vài px thì bớt lề, đừng cắt chữ
+  for (const k of TXT) { const over = sum(w) - W; if (over <= 0 || !w[k] || !COL[k][1]) continue; const cut = Math.min(over, Math.max(0, w[k] - COL[k][1] - pad * 2)); if (cut > 0) { w[k] -= cut; log.push(`thu ${COL[k][0]}`); } }
+  const over = Math.max(0, sum(w) - W), need = { ...w };
+  if (over) {   // đằng nào cũng kéo ngang thì trả lại bề rộng cho chữ, không cắt gì
+    pad = 8; w = size(keys); while (log.at(-1)?.startsWith('thu')) log.pop(); log.push('kéo ngang, ghim số container và Thành tiền'); snapCols(keys, w, W);
+  } else {       // dư chỗ: chữ nhận phần lớn, số nhận ít để các cột tiền vẫn gần nhau
+    let left = W - sum(w); const grow = keys.filter(k => k !== 'stt' && k !== 'act' && k !== 'cont'), weight = k => TXT.includes(k) ? 3 : 1, tw = grow.reduce((s, k) => s + weight(k), 0);
+    for (const k of grow) { const g = Math.floor((W - sum(w) > 0 ? left : 0) * weight(k) / tw); w[k] += g; } w.route = (w.route || 0) + (W - sum(w));
+  }
+  return { keys, w, all, hidden: all.filter(k => !keys.includes(k)), log, shortDate: sd, wrap, total: sum(w), pad, need, over: Math.max(0, sum(w) - W) };
+}
+/* ---------- Thành phần: ba bố cục dùng chung, chỉ khác chỗ đứng ---------- */
+const TT = '<em class="tt">tạm tính</em>', DASH = '<span class="dash">—</span>', SG = s => `<span class="sg">${s}</span>`;
+const periodName = p => p === 'cu' ? 'Nợ cũ' : p;
+const NAV = [['find', 'Tìm kiếm'], ['home', 'Tổng quan'], ['cal', 'Nợ tháng'], ['book', 'Sổ khách'], ['cash', 'Bảng thu'], ['rep', 'Báo cáo'], ['hist', 'Lịch sử'], ['ask', 'Hỏi đáp'], 0, ['sync', 'Booking'], ['gear', 'Quản trị']];
+const ALERT = { price: ['Thiếu giá', 'chưa tính vào nợ'], ocean: ['Thiếu cước', 'nợ đang cao hơn thật'], pend: ['Phí cần xem', 'chưa cộng vào nợ'] };
+const P = {
+  nav: old => `<nav class="nav" aria-label="Menu">${NAV.filter(i => !old || !i || i[0] !== 'sync').map(i => i ? `<button type="button"${i[0] === 'book' ? ' class="on" aria-current="page"' : i[0] === 'sync' ? ' class="glob" data-act="sync" aria-label="Làm mới booking cho mọi sổ, lần đọc gần nhất 14:05"' : ''}>${S(I[i[0]])}${i[1]}${i[0] === 'sync' ? '<small>14:05</small>' : ''}</button>` : '<i class="gap"></i>').join('')}</nav>`,
+  burger: () => `<button type="button" class="ib burger" aria-label="Mở menu">${S(I.menu)}</button>`,
+  cust: C => `<button class="cust" type="button" data-menu="find" data-fk="m-find"><b>${C.led.name}</b><small>${C.led.sub}${C.led.vat ? ' · VAT 8%' : ''}</small>${S(I.down)}</button>`,
+  more: () => `<button type="button" class="ib" aria-label="Bảng giá, VAT, lịch sử của sổ" data-menu="cust" data-fk="m-cust">${S(I.dots)}</button>`,
+  alerts: (C, set = C.all) => Object.entries(ALERT).filter(([k]) => set[k].length).map(([k, [name]]) => { const [m, t] = set[k].find(x => x[0] === C.m) || set[k][0]; return `<button type="button" class="al" data-goto="${t.stt}" data-gm="${m}" data-gk="${k === 'pend' ? 'other' : k}">${name} <b>${set[k].length}</b></button>`; }).join(''),
+  bal: (C, o = {}) => `<div class="bal"><small>Còn nợ hiện tại${C.provNow ? ` ${TT}` : ''}</small><div><b class="big">${f(C.now)}<i>đ</i></b>${o.alerts && C.provNow ? `<span class="als">${P.alerts(C)}</span>` : ''}</div></div>`,
+  months: C => `<div class="months" role="group" aria-label="Chọn tháng"><button type="button" class="yr">2026${S(I.down)}</button>${MONTHS.map(m => C.ms.includes(m) ? `<button type="button" data-month="${m}"${m === C.m ? ' class="on" aria-current="true"' : ''}>${m}${C.lackIn(m) ? '<i class="dot" aria-label="còn thiếu số"></i>' : ''}</button>` : `<button type="button" disabled>${m}</button>`).join('')}</div>`,
+  sum: (C, o = {}) => `<dl class="sum"><div><dt>Nợ đầu tháng</dt><dd>${C.provOpen ? TT : ''}${f(C.open)}</dd></div><div><dt>Phát sinh${o.alerts && C.provGen ? `<span class="als">${P.alerts(C, C.here)}</span>` : ''}</dt><dd>${C.provGen ? TT : ''}${SG('+')}${f(C.gen)}</dd></div>`
+    + `<div><dt>Khách trả</dt><dd>${SG('\u2212')}${f(C.paid)}</dd></div><div class="res"><dt>Còn nợ cuối ${C.m}/2026</dt><dd>${C.provGen || C.provOpen ? TT : ''}<b>${f(C.end)}</b></dd></div>${o.own === false ? '' : P.own(C)}</dl>`,
+  own: C => C.latest ? '' : `<div class="own"><dt>Riêng ${C.m} đến nay</dt><dd>${C.left[C.m] ? `còn ${f(C.left[C.m])}` : 'đã trả hết'}</dd></div>`,
+  pay: () => '<button type="button" class="pri" data-act="pay" data-fk="pay">Ghi phiếu thu</button>',
+  // Tiền không bao giờ bị cắt: đủ chỗ thì ghi kỳ kèm số, thiếu chỗ thì chỉ ghi tên kỳ
+  alloc: (r, full = true) => full ? r.al.map(([p, n]) => `<span>${periodName(p)} <em>${f(n)}</em></span>`).join('') : `<span>${r.al.map(a => periodName(a[0])).join(', ')}</span>`,
+  allocFits: (C, font, room) => Math.max(0, ...C.pays.map(r => r.al.reduce((s, [p, n]) => s + ruler(font, [`${periodName(p)} ${f(n)}`], 14, 400) + 18, 0))) <= room,
+  payMenu: r => `<button type="button" class="ib" aria-label="Thao tác phiếu ${r.date}" data-menu="pay" data-fk="m-pay-${r.date}|${r.amount}" data-rec="${r.date}|${r.amount}">${S(I.dots)}</button>`,
+  seg: (mode, icon) => `<div class="seg" role="group" aria-label="Kiểu xem">${[['ds', 'Đối soát', 'check'], ['ct', 'Chi tiết', 'table']].map(([k, n, i]) => `<button type="button" data-mode="${k}" aria-pressed="${mode === k}"${icon ? ` aria-label="${n}"` : ''}>${icon ? S(I[i]) : n}</button>`).join('')}</div>`,
+  colbtn: plan => `<button type="button" class="tx" data-menu="cols" data-fk="m-cols">Cột${plan.hidden.length ? `<small>ẩn ${plan.hidden.length}</small>` : ''}</button>`,
+  debit: () => '<button type="button" class="tx" data-act="none">Debit note</button>',
+  picked: n => `<div class="picked" role="toolbar" aria-label="Việc với các chuyến đã chọn"><b>Đã chọn ${n}</b><button type="button" class="tx" data-act="fee" data-fk="fee">Thêm phụ phí…</button><button type="button" class="tx dg" data-act="del" data-fk="del">Xóa…</button><button type="button" class="tx" data-act="unsel">Bỏ chọn</button></div>`,
+  tools: (R, o = {}) => R.sel.size ? P.picked(R.sel.size) : `<div class="tools">${R.plan.phone ? '' : P.seg(R.mode) + P.colbtn(R.plan)}${o.debit ? P.debit() : ''}</div>`,
+  grid(C, R, o = {}) {
+    const { led, rows } = C, { plan, edit, sel, mode } = R, { keys, w } = plan, ph = plan.keys.length === 3;
+    const pin = k => k === 'stt' ? ' pl" style="left:0' : k === 'cont' && !ph ? ` pl pe" style="left:${w.stt}px` : k === 'act' ? ' pr" style="right:0' : k === 'total' && !ph ? ` pr ps" style="right:${w.act}px` : '';
+    const cls = k => `c-${k}${NUM.has(k) ? ' num' : ''}${pin(k)}`;
+    const cell = (t, k) => {
+      if (k === 'stt') return `<label class="ck"><input type="checkbox" data-sel="${t.stt}"${sel.has(t.stt) ? ' checked' : ''}${R.view ? ' disabled' : ''} aria-label="Chọn chuyến ${t.stt}">${t.stt}</label>`;
+      if (k === 'cont') return `<span class="code">${t.cont}</span>${ph ? `<span class="mrow${reason(t, led) ? ' wa' : ''}">${reason(t, led) || `${t.from}${AR}${t.to}`}</span>` : ''}`;
+      if (k === 'date') return plan.shortDate ? shortDate(t.date) : t.date;
+      if (k === 'route') return `${t.from}${AR}${t.to}`;
+      if (k === 'act') return `<button type="button" class="ib" aria-label="Thao tác chuyến ${t.stt}" data-menu="row" data-fk="m-row-${t.stt}" data-i="${t.stt}">${S(I.dots)}</button>`;
+      if (!NUM.has(k)) return t[k];
+      if (R.fail?.stt === t.stt && R.fail.k === k) return R.fail.v == null ? DASH : f(R.fail.v);
+      if (edit?.stt === t.stt && edit.k === k) return `<input inputmode="numeric" aria-label="${headOf(k, led)}, chuyến ${t.stt}" value="${t[k] == null ? '' : f(t[k])}" autocomplete="off">`;
+      const v = val(t, k, led);
+      if (k === 'price' && v == null) return `<span class="st">${WHY.price}</span>`;
+      if (k === 'ocean' && lacksOcean(t, led)) return `<span class="st">${WHY.ocean}</span>`;
+      if (k === 'other' && t.pend) return `<span class="pend"><u>${WHY.pend}</u>${f(t.pend)}</span>`;
+      if (k === 'total') return v == null ? (mode === 'ds' && !ph ? `<span class="st">${reason(t, led)}</span>` : DASH) : prov(t, led) ? `<span class="pv">${mode === 'ds' && !ph ? `<em class="tt">${reason(t, led)} · tạm tính</em>` : TT}${f(v)}</span>` : f(v);
+      return v == null ? DASH : f(v);
+    };
+    const td = (t, k) => { const can = !R.view && EDIT.has(k) && !(k === 'other' && t.pend) && !(k === 'ocean' && t.price == null && t.ocean == null); return `<td class="${cls(k).replace(/^(\S+)/, `$1${can ? ' can' : ''}${edit?.stt === t.stt && edit.k === k ? ' edit' : ''}${R.fail?.stt === t.stt && R.fail.k === k ? ' bad' : ''}`)}"${can || (o.l4 && !ph && !['stt', 'act'].includes(k)) ? ` data-k="${k}" tabindex="-1"` : ''}${TXT.includes(k) ? ` title="${k === 'route' ? `${t.from} tới ${t.to}` : t[k]}"` : ''}>${cell(t, k)}</td>`; };
+    const lead = ph ? ['cont', 'date'] : ['stt', 'cont'];
+    const extra = C.adj.map((a, i) => { const mid = keys.length - lead.length - (ph ? 1 : 2); return `<tr class="adj"><td class="lb${ph ? '' : ' pl'}"${ph ? '' : ' style="left:0"'} colspan="${lead.length}">Điều chỉnh cả tháng</td>${mid ? `<td class="nt" colspan="${mid}">${a.note || ''}</td>` : ''}<td class="${cls('total')}">${f(a.amount)}</td>${ph ? '' : `<td class="${cls('act')}"><button type="button" class="ib" aria-label="Thao tác dòng điều chỉnh" data-menu="adj" data-fk="m-adj-${i}" data-i="${i}">${S(I.dots)}</button></td>`}</tr>`; }).join('');
+    const foot = !(rows.length || C.adj.length) || o.foot === false ? '' : `<tfoot><tr class="tot"><td class="lb${ph ? '' : ' pl pe" style="left:0'}" colspan="${lead.length}">${o.totLabel || 'Cộng'}${ph && C.provGen ? ` ${TT}` : ''}</td>${keys.filter(k => !lead.includes(k)).map(k => `<td class="${cls(k)}">${k === 'act' ? `<button type="button" class="ib" aria-label="Điều chỉnh cả tháng, dòng Cộng" data-menu="tot" data-fk="m-tot">${S(I.dots)}</button>` : k === 'total' ? `${C.provGen && !ph ? `<span class="pv2">${TT}${f(C.gen)}</span>` : f(C.gen)}` : NUM.has(k) ? f(sumCol(rows, k, led)) : ''}</td>`).join('')}</tr></tfoot>`;
+    return `<table class="grid${plan.over ? ' hx' : ''}${plan.wrap ? ' wrap' : ''}" style="width:${plan.total}px;--pad:${plan.pad}px"><colgroup>${keys.map(k => `<col style="width:${w[k]}px">`).join('')}</colgroup>`
+      + `<thead><tr>${keys.map(k => `<th scope="col" class="${cls(k)}"${o.l4 ? ` data-h="${k}"` : ''}>${o.l4 && !ph && k in FEE && k !== 'other' ? `<button type="button" class="hb" data-menu="fee" data-fk="m-fee-${k}" data-i="${k}">${headOf(k, led)}</button>` : headOf(k, led) || '<span class="vh">Thao tác</span>'}</th>`).join('')}</tr></thead>`
+      + `<tbody>${rows.map(t => `<tr data-stt="${t.stt}"${sel.has(t.stt) ? ' class="sel"' : ''}${o.l4 && ph ? ` tabindex="0" aria-label="Chuyến ${t.stt}, ${t.cont}, mở chi tiết"` : ''}>${keys.map(k => td(t, k)).join('')}</tr>`).join('')}${extra}</tbody>${foot}</table>${rows.length ? '' : `<p class="none"><b>${C.m} chưa có chuyến</b>Booking có chuyến mới thì tự vào đây. Lần đọc gần nhất 14:05.</p>`}`;
+  }
+};
+/* ---------- Bốn cách xếp. R: trạng thái của một bản đang vẽ (khổ, phông, kiểu xem, cột, ô đang sửa) ---------- */
+const LAY = {
+  4: ['L4', 'bản hội tụ', 'Khung của L1. Chân sổ gập và mở theo ý người dùng, mở ra thì thấy phiếu nào trừ vào tháng nào.'],
+  1: ['L1', 'Ledger-first', 'Bản của Phase 03, để so. Bấm ô giá là sửa, phép cộng bắt đầu từ Phát sinh.'],
+  0: ['Hiện tại', 'mốc so', 'Cách xếp đang chạy trên web, khoác cùng hướng D. Không phải một phương án.']
+};
+const topBar = (C, R, o) => `<header class="top">${R.narrow ? P.burger() : ''}${P.cust(C)}${o.bal ? P.bal(C, o) : ''}${o.mini || ''}<i class="sp"></i>${o.end || ''}${P.more()}</header>`;
+const colEl = (w, c = '') => `<col class="${c}"${w ? ` style="width:${w}px"` : ''}>`;
+
+/* L1: đầu sổ, dải tháng, rồi bảng sát mép. Chân sổ ghim đáy: phát sinh, nợ đầu, khách trả, nợ cuối. */
+function L1(C, R) {
+  const { cw, font, phone } = R, act = phone ? 0 : R.plan.w.act;
+  const one = !phone && cw >= 1640, slim = R.short && !phone && !R.tall;   // màn rộng: đầu sổ và dải tháng chung một hàng
+  const sumW = Math.max(330, Math.ceil(ruler(font, [`Còn nợ cuối ${C.m}/2026`], 14, 600) + ruler(font, [f(C.end)], 16, 600) + (C.provGen || C.provOpen ? ruler(font, ['tạm tính'], 13, 400) + 8 : 0) + 48 + act));
+  const full = P.allocFits(C, font, cw - sumW - 492), many = C.pays.length > 3, list = many && !R.allPays ? C.pays.slice(0, 2) : C.pays;
+  const recs = phone ? `<div class="recs"><h3>Phiếu thu · ${C.pays.length}</h3>${P.pay()}</div>`
+    : `<div class="recs"><div class="rh"><h3>Phiếu thu · ${C.pays.length}</h3>${P.pay()}</div><ul>${list.map(r => `<li><span>${shortDate(r.date)}</span><b>${f(r.amount)}</b><span class="nt">${r.note}</span><span class="al2">${P.alloc(r, full)}</span>${P.payMenu(r)}</li>`).join('')}`
+      + `${many ? `<li><button type="button" class="tx lk" data-act="allpays">${R.allPays ? 'Thu gọn' : `Xem cả ${C.pays.length} phiếu`}</button></li>` : ''}</ul></div>`;
+  const tag = C.provGen || C.provOpen ? TT : '';
+  const fold = R.short && !phone ? `<button type="button" class="ib fold" data-act="tall" aria-expanded="${!slim}" aria-label="${slim ? 'Mở phép cộng và phiếu thu' : 'Gập chân sổ'}">${S(I.down)}</button>` : '';
+  const close = slim ? `<section class="close slim" aria-label="Chân sổ"><div class="rh"><h3>Phiếu thu · ${C.pays.length}</h3>${C.paid ? `<span class="pd">${SG('\u2212')}${f(C.paid)}</span>` : ''}${P.pay()}</div><dl class="sum" style="padding-right:${act + R.plan.pad}px"><div class="res"><dt>Còn nợ cuối ${C.m}/2026</dt><dd>${tag}<b>${f(C.end)}</b></dd></div></dl>${fold}</section>`
+    : `<section class="close" aria-label="Chân sổ">${recs}<dl class="sum"${phone ? '' : ` style="width:${sumW}px;padding-right:${act + R.plan.pad}px"`}><div><dt>Nợ đầu tháng</dt><dd>${C.provOpen ? TT : ''}${SG('+')}${f(C.open)}</dd></div><div><dt>Khách trả</dt><dd>${SG('\u2212')}${f(C.paid)}</dd></div>`
+    + `<div class="res"><dt>Còn nợ cuối ${C.m}/2026</dt><dd>${tag}<b>${f(C.end)}</b></dd></div>${P.own(C)}</dl>${fold}</section>`;
+  if (one) return `<header class="top one">${P.cust(C)}${P.bal(C, { alerts: true })}<i class="sp"></i>${P.months(C)}<div class="tr">${P.tools(R, { debit: true })}</div>${P.more()}</header><div class="scroller">${P.grid(C, R, { totLabel: `Phát sinh ${C.m}` })}${close}</div>`;
+  return `${topBar(C, R, { bal: true, alerts: !R.narrow || phone })}${R.narrow && !phone && C.provNow ? `<div class="als aline">${P.alerts(C)}</div>` : ''}<div class="strip">${P.months(C)}<i class="sp"></i>${P.tools(R, { debit: true })}</div>`
+    + `<div class="scroller">${P.grid(C, R, { totLabel: `Phát sinh ${C.m}` })}${close}</div>`;
+}
+
+/* Cách xếp đang chạy, để làm mốc */
+function L0(C, R) {
+  const { phone, cw, font } = R, item = (k, t) => C.all[k].length ? `<button type="button" class="al" data-goto="${C.all[k][0][1].stt}" data-gm="${C.all[k][0][0]}" data-gk="${k === 'pend' ? 'other' : k}"><b>${C.all[k].length}</b> ${t}</button>` : '';
+  const full = P.allocFits(C, font, cw - 24 - 400 - 420);
+  const tools = `<div class="seg">${[['ds', 'check', 'Đối soát'], ['ct', 'table', 'Chi tiết']].map(([k, i, n]) => `<button type="button" data-mode="${k}" aria-pressed="${R.mode === k}" aria-label="${n}">${S(I[i])}</button>`).join('')}</div><button type="button" class="ib" data-menu="cols" aria-label="Cột đang ẩn">${S(I.cols)}</button>${R.sel.size ? `<span>Đã chọn ${R.sel.size} <button type="button" class="tx" data-act="unsel">Bỏ chọn</button></span>` : ''}<i class="sp"></i><button type="button" class="ib" aria-label="Làm mới booking" data-act="sync">${S(I.sync)}</button><button type="button" class="ib" aria-label="Debit note" data-act="none">${S(I.doc)}</button>`;
+  const pays = C.pays.length ? `<table class="ptab"><colgroup>${colEl(104)}${colEl(120)}${phone ? colEl(0) : colEl(130) + colEl(0)}${colEl(40)}</colgroup><thead><tr><th>Ngày thu</th><th class="num">Số tiền</th>${phone ? '<th></th>' : '<th class="nt">Ghi chú</th><th class="al2">Trừ nợ vào tháng</th>'}<th></th></tr></thead><tbody>${C.pays.map(r => `<tr><td>${r.date}</td><td class="num"><b>${f(r.amount)}</b></td>${phone ? '<td></td>' : `<td class="nt">${r.note}</td><td class="al2">${P.alloc(r, full)}</td>`}<td class="x">${P.payMenu(r)}</td></tr>`).join('')}</tbody></table>` : '';
+  return `${topBar(C, R, { bal: true })}<div class="scroller page old">${C.provNow ? `<div class="todo0">${item('price', 'chuyến chưa có giá')}${item('ocean', 'chuyến chưa nhập cước tàu')}${item('pend', 'phụ phí cần xem')}</div>` : ''}${P.months(C)}`
+    + `<section class="month">${P.sum(C)}<div class="pays"><div class="rh"><h3>Khách trả trong tháng · ${C.pays.length} phiếu</h3>${P.pay()}</div>${pays}</div></section>`
+    + `<section class="trips"><div class="bar"><h3>Chuyến trong tháng · ${C.rows.length}</h3>${phone ? '' : tools}</div>${P.grid(C, R)}</section></div>`;
+}
+const LFN = { 0: L0, 1: L1, 4: L4 };
+
+/* Bề rộng cột chốt lúc mở sổ. Gõ xong một ô không làm cột xê dịch, trừ khi có số không còn vừa. */
+function steady(rt, plan, key) {
+  const old = rt.frozen?.[key]; if (plan.phone) return plan;
+  // L4: đã mở tháng thì bộ cột và bề rộng đứng yên. Chỉ chia lại khi có cột mới phải hiện, hoặc số không còn vừa mà không ai đang gõ.
+  const fits = () => plan.keys.every(k => !NUM.has(k) || plan.need[k] - plan.pad * 2 + old.pad * 2 <= old.w[k]);
+  if (rt.calm && old && plan.keys.every(k => old.keys.includes(k)) && (rt.edit || fits())) return old;
+  if (old && old.keys.join() === plan.keys.join() && plan.keys.every(k => !NUM.has(k) || plan.need[k] - plan.pad * 2 + old.pad * 2 <= old.w[k])) return { ...old, hidden: plan.hidden };
+  (rt.frozen ??= {})[key] = plan; return plan;
+}
+/* Vẽ một bản vào khung. Hai lượt: vẽ để biết bề ngang thật (đã trừ thanh cuộn), rồi chia cột theo bề ngang đó. */
+function paint(el, lay, rt, size, font, bal, more = {}) {
+  const [w, h] = size, phone = w <= 640, narrow = w <= 900, C = calc(rt.led, rt.m), inset = lay === '0' && !phone ? 26 : 0;
+  el.className = `sk L${lay}${phone ? ' ph' : ''}${narrow ? ' nr' : ''}${h < 700 ? ' sh' : ''}`; el.dataset.font = font; el.dataset.bal = bal;
+  const R = { phone, narrow, font, mode: rt.mode, sel: rt.sel, edit: rt.edit, open: rt.open, allPays: rt.allPays, tall: rt.tall, short: h < 700, heroW: 400, stack: w < 1100, w, h, ...more, fail: rt.fail };
+  rt.calm = lay === '4'; if (rt.calm && more.busy) { el.innerHTML = `<div class="app">${narrow ? '' : P.nav()}<main class="main">${P4[more.busy](C, R)}</main></div>`; return { C, R: { ...R, plan: null } }; }
+  const guess = w - (narrow ? 0 : 76), run = cw => {
+    R.cw = cw; R.bar = guess - cw; R.plan = steady(rt, planCols(C, cw - inset, { font, mode: rt.mode, force: rt.force, phone, hold: rt.calm }), [lay, cw, font, rt.mode, rt.m, JSON.stringify(rt.force)].join());
+    el.innerHTML = `<div class="app">${narrow ? '' : P.nav(lay === '0')}<main class="main">${LFN[lay](C, R)}</main></div>`;
+    const sc = el.querySelector('.scroller'), close = el.querySelector('.close');
+    sc.style.setProperty('--cw', sc.clientWidth + 'px'); if (close) sc.style.setProperty('--close', close.offsetHeight + 'px');
+    const on = el.querySelector('.axis .on'); if (on) on.parentElement.scrollLeft = on.offsetLeft + on.offsetWidth - on.parentElement.clientWidth;
+    return sc.clientWidth;
+  };
+  const real = run(guess); if (real !== guess) run(real);
+  return { C, R };
+}
+/* ---------- L4: khung của L1, gập mở của L3, bảng phân bổ phiếu thu của L2 ----------
+   Năm phạm vi: khách (hàng 1), kỳ (hàng 2, bên trái), việc với bảng (hàng 2 bên phải, dòng công thức, bảng),
+   tiền của kỳ (chân sổ), chi tiết theo ngữ cảnh (ngăn bên phải, hộp hỏi, khung chuyến trên điện thoại). */
+const PREF = (() => {   // lựa chọn của người dùng: nhớ qua mọi tháng, mọi sổ, lần mở sau
+  const key = 'sk-l4', v = { fold: false, mode: 'ct' };
+  try { Object.assign(v, JSON.parse(localStorage.getItem(key) || '{}')); } catch { /* không có bộ nhớ thì dùng mặc định */ }
+  return { get: k => v[k], set(k, x) { v[k] = x; try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* bỏ qua */ } } };
+})();
+const MARK = { price: 'price', ocean: 'ocean', pend: 'other' };   // loại thiếu nằm ở cột nào
+const BAR = (w, h = 12) => `<i class="sk0" style="width:${w}px;height:${h}px"></i>`;
+
+const P4 = {
+  alerts: (C, R) => Object.entries(ALERT).filter(([k]) => C.all[k].length).map(([k, [name]]) => `<button type="button" class="al" data-mark="${k}" data-fk="al-${k}" aria-pressed="${R.mark === k}">${name} <b>${C.all[k].length}</b></button>`).join(''),
+  head(C, R) {
+    const { phone, narrow } = R, al = C.provNow ? P4.alerts(C, R) : '';
+    return `<header class="top t4" aria-label="Khách">${narrow ? P.burger() : ''}${P.cust(C)}<div class="bal"><small>Còn nợ hiện tại <em class="${C.provNow ? 'tt' : 'okk'}">${C.provNow ? 'tạm tính' : 'đủ số liệu'}</em></small><div><b class="big">${f(C.now)}<i>đ</i></b>${al && (!narrow || phone) ? `<span class="als">${al}</span>` : ''}</div></div><i class="sp"></i>${P.more()}</header>${al && narrow && !phone ? `<div class="als aline">${al}</div>` : ''}`;
+  },
+  months: (C, off) => `<div class="months" role="group" aria-label="Chọn tháng"><button type="button" class="yr" data-menu="year" data-fk="m-year"${off ? ' disabled' : ''}>2026${S(I.down)}</button>${MONTHS.map(m => C.ms.includes(m) ? `<button type="button" data-month="${m}" data-fk="t-${m}"${off ? ' disabled' : ''}${m === C.m ? ' class="on" aria-current="true"' : ''}>${m}${C.lackIn(m) && !off ? '<i class="dot" role="img" aria-label="còn thiếu số"></i>' : ''}</button>` : `<button type="button" disabled>${m}</button>`).join('')}</div>`,
+  strip: (C, R, off) => `<div class="strip">${P4.months(C, off)}<i class="sp"></i>${R.phone ? '' : `<div class="tools" role="toolbar" aria-label="Bảng chuyến">${R.view ? '<span class="vw1">Chỉ xem</span>' : ''}${off ? P.seg(R.mode).replace(/<button /g, '<button disabled ') : P.seg(R.mode)}${off ? '<button type="button" class="tx" disabled>Cột</button><button type="button" class="tx" disabled>Debit note</button>' : P.colbtn(R.plan) + P.debit()}</div>`}</div>`,
+  fx: () => '<div class="fx4" role="group" aria-label="Ô đang chọn"><span class="fn"></span><i class="fi" aria-hidden="true">ƒx</i><div class="fv" aria-live="polite"></div><div class="fs"></div></div>',
+
+  /* Phiếu nào trừ vào tháng nào. Chỉ hiện các tháng có phiếu hoặc còn nợ; thiếu chỗ thì bỏ ghi chú trước, số không bị cắt. */
+  matrix(C, R, room) {
+    const { font } = R, cap = R.h < 700 ? 2 : R.h < 850 ? 3 : 5, many = C.pays.length > cap, pays = many && !R.allPays ? C.pays.slice(-cap) : C.pays;
+    const recs = [...pays, ...C.later], per = [...(C.led.old ? ['cu'] : []), ...C.ms].filter(p => C.left[p] > 0 || p === C.m || recs.some(r => r.al.some(a => a[0] === p)));
+    const need = Math.ceil(Math.max(...per.map(p => Math.max(ruler(font, [f(Math.max(C.left[p], ...recs.flatMap(r => r.al.filter(a => a[0] === p).map(a => a[1]))))], 14, 600), ruler(font, [periodName(p)], 14, 600) + 20)))) + 18;
+    const c2 = Math.ceil(ruler(font, [...recs.map(r => f(r.amount)), f(188 * MIL)], 14, 600)) + 16, fix = 16 + 52 + c2 + 40, note = room - fix - need * per.length >= 110, wid = Math.min(168, Math.floor((room - fix - (note ? 110 : 0)) / per.length)), pw = Math.max(need, wid);
+    const on = p => p === C.m ? ' on' : '', blank = per.map(p => `<td class="${on(p)}"></td>`).join('');
+    const row = (r, late) => `<tr${late ? ' class="late"' : r.fresh ? ' class="flash"' : ''}><td>${shortDate(r.date)}</td><td class="num"><b>${f(r.amount)}</b></td><td class="nt">${note ? r.note : ''}</td>${per.map(p => { const a = r.al.find(x => x[0] === p); return `<td class="num${on(p)}">${a ? f(a[1]) : ''}</td>`; }).join('')}<td class="x">${late || R.view ? '' : P.payMenu(r)}</td></tr>`;
+    return `<div class="mx"><table class="matrix m4" style="width:${fix + (note ? Math.min(260, room - fix - pw * per.length) : 0) + pw * per.length}px"><colgroup>${colEl(68)}${colEl(c2)}${colEl(0)}${per.map(() => colEl(pw)).join('')}${colEl(40)}</colgroup>`
+      + `<thead><tr><th colspan="3">${many && !note ? '' : 'Phiếu trừ vào tháng'}${many ? `<button type="button" class="tx lk" data-act="allpays" data-fk="allpays">${R.allPays ? 'Thu gọn' : `Xem cả ${C.pays.length} phiếu`}</button>` : ''}</th>${per.map(p => `<th class="num${on(p)}">${p === 'cu' || p === C.m ? `<span>${periodName(p)}</span>` : `<button type="button" data-month="${p}">${periodName(p)}</button>`}</th>`).join('')}<th></th></tr></thead>`
+      + `<tbody>${pays.map(r => row(r)).join('')}${C.pays.length ? '' : `<tr><td colspan="3" class="nt">${C.m} chưa có phiếu</td>${blank}<td></td></tr>`}`
+      + (C.later.length ? `<tr class="sub"><td colspan="3">Phiếu tháng sau trả cho ${C.m}</td>${blank}<td></td></tr>${C.later.map(r => row(r, true)).join('')}` : '')
+      + `<tr class="left"><td colspan="3">Đến nay còn nợ</td>${per.map(p => `<td class="num${on(p)}${C.left[p] ? '' : ' z'}">${f(C.left[p])}</td>`).join('')}<td></td></tr></tbody></table></div>`;
+  },
+  foot(C, R) {
+    const { phone, narrow, font, cw } = R, open = R.fold, act = phone ? 0 : R.plan.w.act, pad = phone ? 14 : act + R.plan.pad + (R.bar || 0), prov = C.provGen || C.provOpen, tag = prov ? TT : '', n = C.pays.length, end = `Nợ cuối kỳ ${C.m}`;
+    const line = (name, sign, v, t) => `<div><dt>${name}</dt><dd>${t ? TT : ''}${sign ? SG(sign) : ''}${f(v)}</dd></div>`;
+    const sumW = Math.max(336, Math.ceil(ruler(font, [end], 14, 600) + ruler(font, [f(C.end)], 16, 600) + (prov ? ruler(font, ['tạm tính'], 13, 400) + 8 : 0)) + 48 + pad);
+    const eq = `<dl class="sum">${line('Nợ đầu kỳ', '', C.open, C.provOpen)}${line('Phát sinh', '+', C.gen, C.provGen)}${line('Đã thu', '\u2212', C.paid)}</dl>`;
+    const pri = `<button type="button" class="pri" data-act="pay" data-fk="pay"${R.view ? ' disabled' : ''}>Ghi phiếu thu</button>`, aria = `aria-expanded="${open}" aria-controls="ky"`;
+    if (phone) return `<section class="foot4" aria-label="Tiền của kỳ ${C.m}">${open ? `<div class="fd" id="ky"><h3>Phiếu thu · ${n}</h3><ul class="pl4">${C.pays.map(r => `<li><span>${shortDate(r.date)}</span><b>${f(r.amount)}</b><span>${r.al.map(([p, x]) => `<i>${periodName(p)} ${f(x)}</i>`).join('')}</span></li>`).join('') || `<li class="nt">${C.m} chưa có phiếu</li>`}</ul>${C.latest ? '' : `<dl class="sum own4">${P.own(C)}</dl>`}${eq}</div>` : ''}`
+      + `<div class="fl4"><button type="button" class="end" data-act="fold" data-fk="fold" ${aria}><small>${end} ${tag}</small><span><b>${f(C.end)}</b>${S(I.down)}</span></button>${pri}</div></section>`;
+    return `<section class="foot4${narrow ? ' stk' : ''}" aria-label="Tiền của kỳ ${C.m}" style="--sum:${sumW}px;--pr:${pad}px">${open ? `<div class="fd" id="ky">${P4.matrix(C, R, cw + (R.bar || 0) - (narrow ? 0 : sumW))}${eq}</div>` : ''}`
+      + `<div class="fl4">${pri}<button type="button" class="pf" data-act="fold" data-fk="foldp" ${aria}><b>Phiếu thu · ${n}</b>${n && !open ? `<span>${SG('\u2212')} ${f(C.paid)}</span>` : ''}${S(I.down)}</button><i class="sp"></i>`
+      + `<button type="button" class="end" data-act="fold" data-fk="fold" ${aria}><span>${end}</span><span>${tag}<b>${f(C.end)}</b></span>${S(I.down)}</button></div></section>`;
+  },
+  /* Đang tải: tên khách có ngay từ danh sách, số thì chưa; khung đứng đúng chỗ để lúc số về không nhảy */
+  tai(C, R) {
+    const n = Math.max(4, Math.floor((R.h - 300) / (R.phone ? 54 : 35)));
+    return `<header class="top t4" aria-busy="true">${R.narrow ? P.burger() : ''}${P.cust(C)}<div class="bal"><small>Còn nợ hiện tại</small><div>${BAR(168, 20)}</div></div><i class="sp"></i></header>${P4.strip(C, R, true)}${R.phone ? '' : '<div class="fx4"></div>'}`
+      + `<div class="scroller load" role="status" aria-label="Đang tải sổ"><div class="lh"></div>${Array.from({ length: n }, (_, i) => `<div class="lr">${BAR(R.phone ? 96 : 150)}${R.phone ? '' : BAR(90 + i % 3 * 18) + BAR(130 - i % 4 * 12)}<i class="sp"></i>${BAR(84)}</div>`).join('')}</div>`
+      + `<section class="foot4"><div class="fl4"><i class="sp"></i>${BAR(190, 16)}<i style="width:36px"></i></div></section>`;
+  },
+  loi: (C, R) => `<header class="top t4">${R.narrow ? P.burger() : ''}${P.cust(C)}<div class="bal"><small>Còn nợ hiện tại</small><div><b class="big dim">—</b></div></div><i class="sp"></i></header>${P4.strip(C, R, true)}<div class="scroller"><div class="none" role="alert"><b>Không đọc được sổ này</b>Máy chủ chưa trả lời. Chưa có gì bị ghi hay đổi.<p><button type="button" class="pri" data-act="reload" data-fk="reload">Thử lại</button></p></div></div>`
+};
+function L4(C, R) {
+  return P4.head(C, R) + P4.strip(C, R) + (R.phone ? '' : P4.fx()) + `<div class="scroller">${P.grid(C, R, { l4: true, foot: !(R.phone && R.fold), totLabel: `Cộng ${C.rows.length} chuyến` })}</div>` + P4.foot(C, R);
+}
+
+/* ---------- Ô đang chọn, vùng chọn, công thức ---------- */
+const navKeys = () => last.R.plan.keys.filter(k => k !== 'stt' && k !== 'act');
+const nameAt = (k, led) => k === 'vat' ? 'VAT 8%' : headOf(k, led);
+const tripOf = stt => last.C.rows.find(t => t.stt === stt);
+/* Công thức chỉ để xem, cộng lại đúng số đang hiện. Trả các khoản [cột, số]. */
+function terms(t, k, led) {
+  if (t.price == null) return null;
+  const base = [['price', t.price], ...(t.ocean != null ? [['ocean', -t.ocean]] : [])], fees = Object.keys(FEE).filter(x => t[x]).map(x => [x, t[x]]);
+  if (k === 'total') return [...base, ...fees, ...(led.vat ? [['vat', vatOf(t, led)]] : []), ...(t.adv ? [['adv', t.adv]] : [])];
+  if (k === 'vat') return [...base, ...fees];
+  if (k === 'inl' && t.ocean != null) return [...base, ['cus', -t.cus]];
+  return null;
+}
+const formulaHtml = (list, led, rate) => { const body = list.map(([k, v], i) => `<span class="tm"><i>${i ? (v < 0 ? '\u2212' : '+') : v < 0 ? '\u2212' : ''}</i>${nameAt(k, led)} <b class="q${i % 6}">${f(Math.abs(v))}</b></span>`).join(''); return rate ? `<span class="tm"><i>(</i></span>${body}<span class="tm"><i>)</i> × 8%</span>` : body; };
+const rect = () => { const ks = navKeys(), rs = last.C.rows.map(t => t.stt), { a, b } = rt.rng, i = [ks.indexOf(a.k), ks.indexOf(b.k)].sort((x, y) => x - y), j = [rs.indexOf(a.stt), rs.indexOf(b.stt)].sort((x, y) => x - y); return { ks: ks.slice(i[0], i[1] + 1), rs: rs.slice(j[0], j[1] + 1) }; };
+const marks = () => rt.mark ? last.C.all[rt.mark] : [];
+const money = raw => { const s = String(raw).trim().replace(/[.\s]/g, '').replace(/^[\u2212–]/, '-'); return s === '' ? { v: null } : !/^-?\d+$/.test(s) ? { e: 'Chỉ nhận số tiền, ví dụ 38.500.000' } : Math.abs(Number(s)) > 1e12 ? { e: 'Tối đa một nghìn tỷ đồng' } : { v: Number(s) }; };
+
+/* Nội dung dòng công thức theo việc đang làm: đang gõ, lỗi ghi, chọn chuyến, chọn vùng, một ô */
+function barOf() {
+  const { C } = last, led = C.led, out = { n: '', v: '', s: '' }, code = t => `<span class="code">${t.cont}</span>`;
+  if (rt.mark && marks().length) { const all = marks(), i = all.findIndex(([m, t]) => m === rt.m && t.stt === (rt.edit || rt.cur)?.stt); out.s = `<span class="mk4">${ALERT[rt.mark][0]} ${i < 0 ? '' : i + 1 + '/'}${all.length}</span><button type="button" class="ib up" data-act="prev" aria-label="Chuyến trước">${S(I.down)}</button><button type="button" class="ib" data-act="next" aria-label="Chuyến kế">${S(I.down)}</button><button type="button" class="ib" data-act="unmark" aria-label="Thôi tô ${ALERT[rt.mark][0].toLowerCase()}">${S(I.x)}</button>`; }
+  if (rt.fail) { out.n = `${nameAt(rt.fail.k, led)} · ${code(tripOf(rt.fail.stt))}`; out.v = `<span class="er" role="alert">Chưa lưu được ${rt.fail.v == null ? 'ô trống' : f(rt.fail.v)}: mất mạng</span><button type="button" class="tx" data-act="resend" data-fk="resend">Thử lại</button><button type="button" class="tx" data-act="forget">Bỏ số này</button>`; return out; }
+  if (rt.edit) {
+    const t = tripOf(rt.edit.stt), k = rt.edit.k, raw = $('.holder .edit input')?.value ?? '', x = money(raw), bad = x.e || (x.v < 0 ? 'Số tiền không âm' : '');
+    out.n = `${nameAt(k, led)} · ${code(t)}`;
+    if (bad) { out.v = `<span class="er" role="alert">${bad}</span>`; return out; }
+    const was = tripTotal(t, led), now = tripTotal({ ...t, [k]: x.v }, led), gap = (now || 0) - (was || 0);
+    out.v = `${x.v != null && x.v !== t[k] ? `<span class="tm"><b>${f(x.v)}</b></span>` : ''}<span class="tm">Thành tiền ${was == null ? DASH : f(was)}${gap || (was == null) !== (now == null) ? ` → <b>${now == null ? '—' : f(now)}</b>` : ''}</span>${gap ? `<span class="tm">Nợ cuối kỳ ${f(C.end)} → <b>${f(C.end + gap)}</b></span>` : ''}`;
+    return out;
+  }
+  if (rt.sel.size) { const ts = C.rows.filter(t => rt.sel.has(t.stt)), no = ts.filter(t => t.price == null).length; out.n = `Đã chọn ${ts.length} chuyến`; out.v = `<span class="tm">Cộng <b>${f(ts.reduce((s, t) => s + (tripTotal(t, led) || 0), 0))}</b></span>${no ? `<span class="tm wa">${no} chưa có giá</span>` : ''}<span class="pk"><button type="button" class="tx" data-act="fee" data-fk="fee">Thêm phụ phí…</button><button type="button" class="tx dg" data-act="del" data-fk="del">Xóa…</button><button type="button" class="tx" data-act="unsel">Bỏ chọn</button></span>`; return out; }
+  if (rt.rng) {
+    const { ks, rs } = rect(), one = ks.length === 1 && NUM.has(ks[0]), vs = one ? rs.map(s => val(tripOf(s), ks[0], led)).filter(v => v != null) : [];
+    out.n = `${ks.length * rs.length} ô · ${rs.length} chuyến`; out.v = one ? `<span class="tm">${nameAt(ks[0], led)} cộng <b>${f(vs.reduce((a, b) => a + b, 0))}</b></span>${vs.length < rs.length ? `<span class="tm">${rs.length - vs.length} ô trống</span>` : ''}` : ''; return out;
+  }
+  const t = rt.cur && tripOf(rt.cur.stt); if (!t) return out;
+  const k = rt.cur.k, v = k === 'route' || TXT.includes(k) || k === 'cont' || k === 'date' ? null : val(t, k, led), list = terms(t, k, led);
+  out.n = k === 'cont' ? code(t) : `${nameAt(k, led)} · ${code(t)}`;
+  if (list) out.v = `<span class="tm"><i>=</i></span>${formulaHtml(list, led, k === 'vat')}${k === 'total' && prov(t, led) ? `<span class="tm wa">${lacksOcean(t, led) ? 'chưa trừ cước tàu' : ''}${lacksOcean(t, led) && t.pend ? ', ' : ''}${t.pend ? `chưa cộng phí ${f(t.pend)}` : ''}</span>` : ''}`;
+  else if (k === 'cont') out.v = `<span class="tm">${t.line}</span><span class="tm">${t.date}</span><span class="tm">${t.from}${AR}${t.to}</span>`;
+  else if (k === 'route') out.v = `<span class="tm">${t.from}${AR}${t.to}</span>`;
+  else if (!NUM.has(k)) out.v = `<span class="tm">${t[k]}</span>`;
+  else if (k === 'other' && t.pend) out.v = `<span class="tm wa">Phí cần xem ${f(t.pend)}, chưa cộng vào nợ</span><button type="button" class="tx" data-menu="pend" data-fk="m-pend" data-i="${t.stt}">Tính hay không…</button>`;
+  else if (v == null) out.v = `<span class="tm wa">${k === 'price' || k === 'total' ? 'chưa có giá' : k === 'ocean' && lacksOcean(t, led) ? 'chưa nhập cước tàu' : ''}</span>`;
+  else out.v = `<span class="tm"><b>${f(v)}</b></span>`;
+  return out;
+}
+/* Tô ô trên bảng đang có, không vẽ lại: kéo chuột hay đi phím thì cột, chỗ cuộn đứng yên */
+function decorate() {
+  const g = $('.holder .L4 .grid'); if (!g || last.R.phone) return;
+  $$('.cur,.rng,.need,.q0,.q1,.q2,.q3,.q4,.q5,.hot', g).forEach(n => n.classList.remove('cur', 'rng', 'need', 'q0', 'q1', 'q2', 'q3', 'q4', 'q5', 'hot', 'rt', 'rb', 'rl', 'rr'));
+  const cell = (s, k) => $(`tr[data-stt="${s}"]>td[data-k="${k}"]`, g), cur = rt.edit || rt.cur;
+  $$('td[tabindex="0"]', g).forEach(n => { n.tabIndex = -1; });
+  for (const [m, t] of marks()) if (m === rt.m) cell(t.stt, MARK[rt.mark])?.classList.add('need');
+  const home = cur && cell(cur.stt, cur.k) || $('td.can', g) || $('td[data-k]', g); if (home) home.tabIndex = 0;
+  if (cur && cell(cur.stt, cur.k)) {
+    cell(cur.stt, cur.k).classList.add('cur'); $(`th[data-h="${cur.k}"]`, g)?.classList.add('hot'); $(`tr[data-stt="${cur.stt}"]>.c-stt`, g)?.classList.add('hot');
+    if (!rt.edit && !rt.rng && !rt.sel.size) terms(tripOf(cur.stt), cur.k, last.C.led)?.forEach(([k], i) => cell(cur.stt, k)?.classList.add('q' + i % 6));
+  }
+  if (rt.rng) { const { ks, rs } = rect(); rs.forEach((s, y) => ks.forEach((k, x) => { const c = cell(s, k); c.classList.add('rng'); if (!y) c.classList.add('rt'); if (y === rs.length - 1) c.classList.add('rb'); if (!x) c.classList.add('rl'); if (x === ks.length - 1) c.classList.add('rr'); })); }
+  const b = barOf(), fx = $('.holder .fx4'); $('.fn', fx).innerHTML = b.n; $('.fv', fx).innerHTML = b.v; $('.fs', fx).innerHTML = b.s; fx.classList.toggle('quiet', !b.n);
+}
+/* ---------- Menu, ngăn nhập có bước xem lại, hộp hỏi giữa màn, khung chuyến trên điện thoại ----------
+   Một luật cho mọi việc đổi tiền: tính thử trên bản sao của sổ, cho thấy trước và sau, rồi mới có nút ghi. */
+const TODAY = '19/12/2026';
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const item = (icon, name, act, o = {}) => `<button type="button" role="menuitem" class="${o.red ? 'dg' : ''}" data-act="${act}"${o.i != null ? ` data-i="${o.i}"` : ''}${o.off ? ' disabled' : ''}>${icon ? S(I[icon]) : '<i class="ic"></i>'}${name}${o.em ? `<em>${o.em}</em>` : ''}</button>`;
+const MENU = {
+  find: C => `<label class="sr"><span class="vh">Tìm khách</span>${S(I.find)}<input id="tim" placeholder="Tìm khách" autocomplete="off"></label><div class="fl" role="listbox" aria-label="Khách">${findList('')}</div>`,
+  cust: C => item('tag', 'Bảng giá', 'none') + item('pct', 'Cấu hình VAT', 'none', { em: C.led.vat ? 'đang tính 8%' : 'không VAT' }) + '<hr>' + item('hist', 'Lịch sử sổ', 'none'),
+  year: () => item('', '2026', 'close', { em: 'đang xem' }) + item('', '2025', 'none', { off: true, em: 'chưa có chuyến' }),
+  row: (C, R, i) => (R.view ? '' : item('tag', 'Thêm phụ phí…', 'fee', { i })) + item('hist', 'Lịch sử chuyến này', 'none') + (R.view ? '' : '<hr>' + item('bin', 'Xóa chuyến…', 'del', { i, red: true })),
+  tot: (C, R) => item('adj', 'Điều chỉnh cả tháng…', 'adj', { off: R.view }),
+  adj: (C, R, i) => item('adj', 'Sửa điều chỉnh…', 'adjedit', { i, off: R.view }) + '<hr>' + item('bin', 'Xóa điều chỉnh…', 'adjdel', { i, red: true, off: R.view }),
+  pay: (C, R, i, rec) => { const r = C.recs.find(x => `${x.date}|${x.amount}` === rec); return `${st.lay === '4' ? '' : `<p>Phiếu ${r.date} đã trừ vào</p><dl class="mal">${r.al.map(([p, n]) => `<div><dt>${periodName(p)}</dt><dd>${f(n)}</dd></div>`).join('')}</dl><hr>`}${item('doc', 'Xem chứng từ', 'none')}${item('adj', 'Thêm ghi chú', 'none')}<hr>${item('bin', 'Hủy phiếu…', 'void', { i: rec, red: true })}`; },
+  /* Cột có tiền thì không tắt ở đây được: tắt là Thành tiền không còn cộng ra từ các ô đang thấy. Muốn gộp thì vào menu của chính cột đó. */
+  cols: (C, R) => { const { plan } = R, l4 = st.lay === '4', fees = plan.all.filter(c => c in FEE && c !== 'other'); return `<p>Cột của sổ này</p>${[...fees, ...['line', 'ship'].filter(c => plan.all.includes(c))].map(c => { const sum = c in FEE ? sumCol(C.rows, c, C.led) : 0, lock = l4 && sum > 0; return `<label class="mi${lock ? ' lock' : ''}"><input type="checkbox" data-col="${c}"${plan.keys.includes(c) ? ' checked' : ''}${lock ? ' disabled' : ''}>${COL[c][0]}<em>${sum ? f(sum) : c in FEE ? 'trống' : ''}</em></label>`; }).join('')}<hr>${item('plus', 'Thêm cột phí…', 'none')}`; },
+  fee: (C, R, k) => { const at = C.led.fees.filter(x => x !== 'other' && R.plan.keys.includes(x)), i = at.indexOf(k); return `<p>Áp dụng cho mọi sổ</p>${item('left', 'Dời sang trái', 'colleft', { i: k, off: i <= 0 })}${item('right', 'Dời sang phải', 'colright', { i: k, off: i >= at.length - 1 })}${item('hide', 'Ẩn cột…', 'colhide', { i: k })}<hr>${item('gear', 'Quản lý loại phụ phí', 'none')}`; },
+  pend: (C, R, i) => { const t = tripOf(Number(i)), was = tripTotal(t, C.led), now = t.price == null ? null : tripTotal({ ...t, other: t.pend }, C.led); return `<div class="pnd" tabindex="-1"><h3>Phí cần xem</h3><dl><div><dt>Bảng chi phí ghi</dt><dd>${f(t.pend)}</dd></div><div><dt>Thành tiền nếu tính</dt><dd>${was == null ? 'chưa có giá' : `${f(was)} → <b>${f(now)}</b>`}</dd></div></dl><div class="two4"><button type="button" class="sec" data-act="pendno" data-i="${i}">Không tính</button><button type="button" class="pri" data-act="pendyes" data-i="${i}">Tính vào nợ</button></div></div>`; }
+};
+Object.assign(I, {
+  left: '<path d="M20 12H5M11 6l-6 6 6 6"/>', right: '<path d="M4 12h15M13 6l6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  hide: '<path d="M3.5 12s3-5.8 8.500-5.800 8.500 5.800 8.500 5.800-3 5.800-8.500 5.800S3.500 12 3.500 12z"/><path d="M5 19 19 5"/>'
+});
+const findList = q => Object.entries(CASES).filter(([, c]) => c.make).map(([k]) => [k, books[k]?.led || makeLedger(k)]).filter(([, l]) => plain(l.name).includes(plain(q))).map(([k, l], i) => { const c = calc(l, 'T12'); return `<button type="button" role="option" aria-selected="${k === rt.id}" class="cu4${i ? '' : ' first'}" data-book="${k}"><b>${l.name}</b><span>${f(c.now)}</span><small>${l.sub}</small>${c.provNow ? TT : ''}</button>`; }).join('') || '<p>Không có khách nào khớp</p>';
+
+/* So trước và sau của một lần ghi. Kỳ mới nhất thì nợ cuối kỳ cũng là nợ hiện tại, chỉ ghi một dòng. */
+function effect(a, b, m) {
+  const x = calc(a, m), y = calc(b, m), rows = [['Phát sinh', x.gen, y.gen], ['Đã thu', x.paid, y.paid], ...(x.latest ? [] : [['Nợ cuối kỳ', x.end, y.end]])].filter(r => r[1] !== r[2]).map(r => [`${r[0]} ${m}`, r[1], r[2]]);
+  return `<table class="ef"><thead><tr><th></th><th>Trước</th><th>Sau</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${f(r[1])}</td><td>${f(r[2])}</td></tr>`).join('')}<tr class="big4"><td>Còn nợ hiện tại</td><td>${f(x.now)}</td><td>${f(y.now)}</td></tr></tbody></table>${y.provNow ? `<p class="pn">Số nợ đang tạm tính: ${Object.entries(ALERT).filter(([k]) => y.all[k].length).map(([k, [n]]) => `${n.toLowerCase()} ${y.all[k].length}`).join(', ')}.</p>` : ''}`;
+}
+const trial = fn => { const b = structuredClone(rt.led); fn(b); return b; };
+const dateOk = s => { const x = /^(\d{1,2})\/(\d{1,2})\/(2026)$/.exec(String(s).trim()); if (!x) return null; const d = new Date(2026, x[2] - 1, x[1]); return d.getMonth() === x[2] - 1 && d.getDate() === Number(x[1]) ? [`${x[1].padStart(2, '0')}/${x[2].padStart(2, '0')}/2026`, 'T' + x[2].padStart(2, '0'), d] : null; };
+
+/* Ngăn bên phải: bước 1 điền, bước 2 xem lại rồi ghi. Enter ở ô nhập chỉ đi tiếp, không bao giờ ghi. */
+const PANEL = {
+  pay: { title: 'Ghi phiếu thu', review: 'Xem lại phiếu thu', go: 'Ghi phiếu',
+    init: () => ({ date: TODAY, amount: '', note: '' }), fields: [['date', 'Ngày trả'], ['amount', 'Số tiền', 1], ['note', 'Ghi chú']],
+    check(v) { const e = {}, d = dateOk(v.date), x = money(v.amount); if (!d) e.date = 'Ngày có dạng 19/12/2026'; else if (d[2] > new Date(2026, 11, 19)) e.date = 'Ngày trả sau hôm nay'; else if (!rt.led.trips[d[1]]) e.date = `Sổ này chưa có ${d[1]}`; if (x.e) e.amount = x.e; else if (!(x.v > 0)) e.amount = 'Cần số tiền lớn hơn 0'; return e; },
+    hint: { date: v => { const d = dateOk(v.date); return d && d[1] !== rt.m ? `Phiếu vào ${d[1]}, đang xem ${rt.m}` : ''; } },
+    apply(b, v) { const d = dateOk(v.date); b.recs.push({ m: d[1], date: d[0], amount: money(v.amount).v, note: v.note.trim(), fresh: true }); },
+    month: v => dateOk(v.date)[1],
+    sum: v => [['Khách trả', `<b class="mid">${f(money(v.amount).v)}</b>`], ['Ngày trả', dateOk(v.date)[0]], ...(v.note.trim() ? [['Ghi chú', esc(v.note)]] : [])],
+    body(v, b) { const C = calc(rt.led, rt.m), r = calc(b, rt.m).recs.find(x => x.fresh), used = r.al.reduce((s, a) => s + a[1], 0); return `<h3>Trừ nợ cũ trước</h3><table class="ef"><thead><tr><th>Tháng</th><th>Đang nợ</th><th>Trừ</th><th>Còn lại</th></tr></thead><tbody>${r.al.map(([p, n]) => `<tr><td>${periodName(p)}</td><td>${f(C.left[p])}</td><td>${f(-n)}</td><td>${f(C.left[p] - n)}</td></tr>`).join('')}${used < r.amount ? `<tr><td>Khách dư</td><td></td><td></td><td>${f(r.amount - used)}</td></tr>` : ''}</tbody></table>`; },
+    done: v => `Đã ghi phiếu ${f(money(v.amount).v)}`, undo: 'Hủy phiếu này' },
+  adj: { title: 'Điều chỉnh cả tháng', review: 'Xem lại điều chỉnh', go: 'Ghi điều chỉnh',
+    init: i => i == null ? { amount: '', note: '' } : { amount: f(rt.led.adj[rt.m][i].amount), note: rt.led.adj[rt.m][i].note, i }, fields: [['amount', 'Số tiền', 1], ['note', 'Ghi chú']], tip: { amount: 'Gõ dấu − phía trước để giảm nợ' },
+    check(v) { const x = money(v.amount); return x.e ? { amount: x.e } : !x.v ? { amount: 'Cần số khác 0' } : {}; },
+    apply(b, v) { const a = ((b.adj ??= {})[rt.m] ??= []), x = { amount: money(v.amount).v, note: v.note.trim() }; if (v.i != null) a[v.i] = x; else a.push(x); },
+    month: () => rt.m, sum: v => [[`${money(v.amount).v < 0 ? 'Giảm' : 'Tăng'} ${rt.m}`, `<b class="mid">${f(money(v.amount).v)}</b>`], ...(v.note.trim() ? [['Ghi chú', esc(v.note)]] : [])], body: () => '',
+    done: v => `Đã ghi điều chỉnh ${f(money(v.amount).v)} vào ${rt.m}` },
+  fee: { title: 'Thêm phụ phí', review: 'Xem lại phụ phí', go: 'Ghi phụ phí',
+    init: i => ({ kind: rt.led.fees[0], amount: '', ids: i != null ? [Number(i)] : [...rt.sel].sort((a, b) => a - b) }), fields: [['kind', 'Loại phí', 2], ['amount', 'Số tiền mỗi chuyến', 1]],
+    check(v) { const x = money(v.amount); return x.e ? { amount: x.e } : !(x.v > 0) ? { amount: 'Cần số tiền lớn hơn 0' } : {}; },
+    apply(b, v) { for (const t of b.trips[rt.m]) if (v.ids.includes(t.stt)) t[v.kind] = (t[v.kind] || 0) + money(v.amount).v; },
+    month: () => rt.m, sum: v => [[FEE[v.kind], `<b class="mid">${f(money(v.amount).v)}</b>`], ['Số chuyến', String(v.ids.length)], ['Cộng thêm', f(money(v.amount).v * v.ids.length)]],
+    body: v => { const no = v.ids.filter(i => tripOf(i)?.price == null).length; return no ? `<p class="pn">${no} chuyến chưa có giá nên phụ phí của chuyến đó chưa vào nợ.</p>` : ''; },
+    done: v => `Đã thêm ${FEE[v.kind]} cho ${v.ids.length} chuyến` }
+};
+function panelHtml() {
+  const p = rt.panel, d = PANEL[p.kind], led = rt.led, who = `<small>${led.name}${p.kind === 'pay' ? '' : ` · ${rt.m}/2026`}</small>`;
+  const head = `<header><div><h2 id="pt">${p.step === 2 ? d.review : d.title}</h2>${who}</div><button type="button" class="ib" aria-label="Đóng" data-act="shut">${S(I.x)}</button></header>`;
+  if (p.step === 1) return `<form class="cf" role="dialog" aria-modal="true" aria-labelledby="pt" novalidate>${head}<div class="fm">${p.draft ? '<p class="sm">Nháp chưa ghi<button type="button" class="tx" data-act="nodraft">Xóa nháp</button></p>' : ''}${p.kind === 'fee' ? `<p class="sm">${p.v.ids.length === 1 ? `Chuyến <span class="code">${tripOf(p.v.ids[0]).cont}</span>` : `${p.v.ids.length} chuyến đã chọn`}</p>` : ''}${d.fields.map(([k, n, t]) => { const e = p.err?.[k], h = d.hint?.[k]?.(p.v) || d.tip?.[k] || ''; return `<div class="fd4"><label for="f-${k}">${n}</label>${t === 2 ? `<select id="f-${k}" data-f="${k}">${led.fees.map(c => `<option value="${c}"${p.v[k] === c ? ' selected' : ''}>${FEE[c]}</option>`).join('')}</select>` : `<input id="f-${k}" data-f="${k}" value="${esc(p.v[k])}" autocomplete="off"${t === 1 ? ' inputmode="text" class="amt"' : ''}${e ? ' aria-invalid="true"' : ''} aria-describedby="h-${k}">`}<p id="h-${k}" class="${e ? 'er' : 'hi'}"${e ? ' role="alert"' : ''}>${e || h}</p></div>`; }).join('')}</div><footer><button type="button" class="sec" data-act="shut">Đóng</button><button type="submit" class="pri">Xem lại</button></footer></form>`;
+  const b = trial(x => d.apply(x, p.v));
+  return `<div class="cf" role="dialog" aria-modal="true" aria-labelledby="pt">${head}<dl class="kv">${d.sum(p.v).map(([a, x]) => `<dt>${a}</dt><dd>${x}</dd>`).join('')}</dl><div class="rv4" tabindex="-1">${d.body(p.v, b)}<h3>Sau khi ghi</h3>${effect(rt.led, b, d.month(p.v))}</div>${p.fail ? `<p class="er big5" role="alert">Mất mạng, chưa rõ đã lưu chưa. Bấm Thử lại, không bị ghi hai lần.</p>` : ''}<footer>${p.fail ? '' : '<button type="button" class="sec" data-act="step1">Sửa lại</button>'}<button type="button" class="pri" data-act="write" data-fk="write">${p.fail ? 'Thử lại' : d.go}</button></footer></div>`;
+}
+
+/* Hộp hỏi giữa màn: việc xóa, hủy, ẩn cột. Thôi đứng trước và nhận tiêu điểm. */
+const ASK = {
+  del: { title: a => a.ids.length === 1 ? 'Xóa chuyến này?' : `Xóa ${a.ids.length} chuyến?`, go: a => a.ids.length === 1 ? 'Xóa chuyến' : `Xóa ${a.ids.length} chuyến`, list: a => a.ids.map(tripOf).map(t => [`${t.cont} · ${shortDate(t.date)}`, tripTotal(t, rt.led) == null ? 'chưa có giá' : f(tripTotal(t, rt.led))]),
+    apply(b, a) { b.trips[rt.m] = b.trips[rt.m].filter(t => !a.ids.includes(t.stt)); }, done: a => `Đã xóa ${a.ids.length} chuyến` },
+  void: { title: () => 'Hủy phiếu thu này?', go: () => 'Hủy phiếu', reason: true, list: a => [[`Phiếu ${a.rec.split('|')[0]}`, f(Number(a.rec.split('|')[1]))]],
+    apply(b, a) { b.recs.splice(b.recs.findIndex(r => `${r.date}|${r.amount}` === a.rec), 1); }, month: a => rt.led.recs.find(r => `${r.date}|${r.amount}` === a.rec).m, done: () => 'Đã hủy phiếu' },
+  adjdel: { title: () => 'Xóa điều chỉnh này?', go: () => 'Xóa điều chỉnh', list: a => { const x = rt.led.adj[rt.m][a.i]; return [[x.note || `Điều chỉnh ${rt.m}`, f(x.amount)]]; }, apply(b, a) { b.adj[rt.m].splice(a.i, 1); }, done: () => 'Đã xóa điều chỉnh' },
+  hide: { title: a => `Ẩn cột ${FEE[a.k]} ở mọi sổ?`, go: () => 'Ẩn ở mọi sổ', plain: true, list: a => { const s = sumCol(last.C.rows, a.k, rt.led); return [[`Sổ này, ${rt.m}`, s ? `${f(s)} → cột Khác` : 'Cột trống'], ['Sổ khác', 'Cũng gộp vào cột Khác'], ['Tổng tiền, số nợ', 'Không đổi']]; },
+    apply(b, a) { for (const ts of Object.values(b.trips)) for (const t of ts) { if (t[a.k]) t.other = (t.other || 0) + t[a.k]; t[a.k] = null; } b.fees = b.fees.filter(x => x !== a.k); }, done: a => `Đã ẩn cột ${FEE[a.k]}`, undo: 'Hoàn tác' }
+};
+function askHtml() {
+  const a = rt.ask, d = ASK[a.kind], list = d.list(a);
+  return `<div class="ask" role="dialog" aria-modal="true" aria-labelledby="at"><h2 id="at">${d.title(a)}</h2><dl class="al4">${list.slice(0, 6).map(([x, y]) => `<div><dt>${x}</dt><dd>${y}</dd></div>`).join('')}${list.length > 6 ? `<div><dt>và ${list.length - 6} chuyến nữa</dt><dd></dd></div>` : ''}</dl>${d.reason ? `<div class="fd4"><label for="f-why">Lý do</label><input id="f-why" data-why autocomplete="off" value="${esc(a.why || '')}"><p class="${a.err ? 'er' : 'hi'}">${a.err || ''}</p></div>` : ''}`
+    + `${d.plain ? '' : effect(rt.led, trial(b => d.apply(b, a)), d.month ? d.month(a) : rt.m)}${a.fail ? '<p class="er big5" role="alert">Mất mạng, chưa rõ đã lưu chưa. Bấm Thử lại, không bị ghi hai lần.</p>' : ''}<footer><button type="button" class="sec" data-act="noask" data-fk="noask">Thôi</button><button type="button" class="${d.plain ? 'pri' : 'bad4'}" data-act="doask">${a.fail ? 'Thử lại' : d.go(a)}</button></footer></div>`;
+}
+
+/* Điện thoại: bấm một hàng thì mở chi tiết chuyến từ dưới lên, chỉ để xem */
+function tripHtml() {
+  const { C } = last, led = C.led, list = rt.trip.set || C.rows.map(t => t.stt), i = list.indexOf(rt.trip.stt), t = tripOf(rt.trip.stt), tot = tripTotal(t, led), line = (a, b, c = '') => `<div class="${c}"><dt>${a}</dt><dd>${b}</dd></div>`;
+  const fees = Object.keys(FEE).filter(k => t[k]).map(k => line(FEE[k], f(t[k]))).join('');
+  const asks = [t.price == null ? line('Chưa có giá', 'chưa tính vào nợ', 'wa') : '', lacksOcean(t, led) ? line('Thiếu cước tàu', 'nợ đang cao hơn thật', 'wa') : '', t.pend ? line('Phí cần xem', `${f(t.pend)}, chưa cộng`, 'wa') : ''].join('');
+  return `<div class="ts" role="dialog" aria-modal="true" aria-labelledby="tt4"><header><div><h2 id="tt4" class="code">${t.cont}</h2><small>Chuyến ${t.stt} · ${t.date}</small></div><button type="button" class="ib" aria-label="Đóng" data-act="notrip">${S(I.x)}</button></header>`
+    + `<dl class="tl">${line(headOf('price', led), t.price == null ? '—' : f(t.price))}${t.ocean != null ? line('Cước tàu', f(-t.ocean)) : ''}${fees}${led.vat && t.price != null ? line('VAT 8%', f(vatOf(t, led))) : ''}${t.adv ? line('Cước trả hộ', f(t.adv)) : ''}${line(`Thành tiền ${prov(t, led) ? TT : ''}`, tot == null ? '—' : f(tot), 'sum4')}${asks}</dl>`
+    + `<dl class="tl in">${line('Tuyến', `${t.from}${AR}${t.to}`)}${line('Hãng tàu', t.line)}${led.cons ? line('Consignee', t.cons) : ''}${line('Shipper', t.ship)}</dl>`
+    + `<footer><button type="button" class="ib up" data-act="tprev" aria-label="Chuyến trước"${i <= 0 ? ' disabled' : ''}>${S(I.left)}</button><span aria-live="polite">${rt.trip.name ? rt.trip.name + ' ' : 'Chuyến '}${i + 1}/${list.length}</span><button type="button" class="ib" data-act="tnext" aria-label="Chuyến kế"${i >= list.length - 1 ? ' disabled' : ''}>${S(I.right)}</button></footer></div>`;
+}
+/* ---------- Khung xem: đổi bố cục, khổ màn, tình huống, trạng thái ---------- */
+const SIZE = { '1920x1080': [1920, 1080], '1440x900': [1440, 900], '1280x800': [1280, 800], '1265x560': [1265, 560], '800x900': [800, 900], '390x844': [390, 844] };
+const STATE = { thuong: 'Bình thường', tai: 'Đang tải', loi: 'Không đọc được sổ', mang: 'Mất mạng khi ghi', xem: 'Chỉ được xem' };
+const st = { lay: '4', size: '1440x900', zoom: 'fit', data: 'dong', view: 'mot', tt: 'thuong' };
+if (innerWidth <= 720) Object.assign(st, { size: '390x844' });
+try { for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in st) st[k] = v; } catch { /* không đọc được hash thì dùng mặc định */ }
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const caseOf = data => CASES[data].from || data;
+const newRun = data => ({ id: caseOf(data), led: makeLedger(data), m: CASES[data].month || 'T12', mode: 'ct', sel: new Set(), edit: null, force: {}, allPays: false, chain: null, cur: null, rng: null, mark: null, panel: null, ask: null, trip: null, fail: null, pos: {} });
+const books = {};                       // sổ đã mở: quay lại thì đúng tháng, chỗ cuộn, ô đang đứng
+let rt = books[caseOf(st.data)] = newRun(st.data), pop = null, toast = null, timer = 0, last = null, drag = null, back = null;
+const excel = () => st.lay === '4';
+
+const opt = (k, list, off) => `<select data-set="${k}" aria-label="${k}"${off ? ' disabled' : ''}>${list.map(([v, t]) => `<option value="${v}"${st[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+const group = (k, list, name) => `<div class="sg2" role="group" aria-label="${name}">${list.map(([v, t]) => `<button type="button" data-go="${k}" data-v="${v}" aria-pressed="${st[k] === v}">${t}</button>`).join('')}</div>`;
+function bar() {
+  document.body.classList.toggle('toan', st.view === 'toan');
+  $('.rv').innerHTML = st.view === 'toan' ? '<span>Bản thử, dữ liệu giả, không ghi gì ra ngoài</span><button type="button" data-go="view" data-v="mot">Thoát toàn màn</button>'
+    : `<h1>Sổ khách L4</h1>${group('view', [['mot', 'Bấm thử'], ['canh', 'Cạnh nhau'], ['toan', 'Toàn màn']], 'Cách xem')}${st.view === 'mot' ? group('lay', [['4', 'L4'], ['1', 'L1'], ['0', 'Hiện tại']], 'Bố cục') : ''}`
+    + `<label>Tình huống ${opt('data', Object.entries(CASES).map(([k, c]) => [k, c.name]))}</label><label>Khổ màn ${opt('size', Object.keys(SIZE).map(k => [k, k.replace('x', ' × ')]))}</label>${st.view === 'mot' ? group('zoom', [['1', '100%'], ['fit', 'Vừa cửa sổ']], 'Cỡ xem') : ''}`
+    + `<div class="sg2" role="group" aria-label="Chân sổ của L4"><button type="button" data-fold="0" aria-pressed="${!PREF.get('fold')}">Chân sổ gập</button><button type="button" data-fold="1" aria-pressed="${!!PREF.get('fold')}">Mở</button></div>${st.view === 'mot' ? `<label>Trạng thái ${opt('tt', Object.entries(STATE), st.lay !== '4')}</label>` : ''}`;
+  if (self === top) try { history.replaceState(null, '', '#' + new URLSearchParams(st)); } catch { /* không đổi được địa chỉ thì bỏ qua */ }
+}
+
+/* ---------- Đo ngay trên bản đang xem ---------- */
+function measure(el) {
+  if (!$('.grid', el)) return null;
+  const root = el.getBoundingClientRect(), z = root.width / el.offsetWidth, box = n => { const r = n.getBoundingClientRect(); return { l: (r.left - root.left) / z, r: (r.right - root.left) / z, t: (r.top - root.top) / z, b: (r.bottom - root.top) / z }; };
+  const H = el.offsetHeight, W = el.offsetWidth, sc = box($('.scroller', el)), th = box($('.grid thead', el)), foot = $('.grid tfoot', el), ft = foot ? box(foot) : null;
+  const top = th.b, bottom = Math.min(sc.b, H, ft && ft.t >= top ? ft.t : 1e9), trs = $$('.grid tbody tr[data-stt]', el), seen = trs.filter(r => { const b = box(r); return b.t >= top - .6 && b.b <= bottom + .6; }).length;
+  const ths = $$('.grid th', el).filter(h => !h.matches('.c-stt,.c-act')), pl = Math.max(sc.l, ...$$('.grid th.pl', el).map(h => box(h).r)), pr = Math.min(sc.r, ...$$('.grid th.pr', el).map(h => box(h).l));
+  const full = ths.filter(h => h.matches('.pl,.pr') || (box(h).l >= pl - .6 && box(h).r <= pr + .6)).length;
+  const cut = $$('*', el).filter(n => getComputedStyle(n).textOverflow === 'ellipsis' && n.clientWidth && n.scrollWidth > n.clientWidth + 1), cutTd = cut.filter(n => n.matches('.grid td')), cutNum = cut.filter(n => n.matches('.num,.c-cont,.c-date,.al2')).length;
+  const nav = $('.nav', el)?.offsetWidth || 0, G = 8, zones = [{ l: nav, r: W, t: 0, b: Math.min(H, th.t) }], close = $('.close,.foot4', el); if (close) { const c = box(close); zones.push({ l: c.l, r: Math.min(W, c.r), t: c.t, b: Math.min(H, c.b) }); }
+  const used = []; const walk = document.createTreeWalker($('.main', el), NodeFilter.SHOW_TEXT); for (let n; (n = walk.nextNode());) if (n.data.trim() && !n.parentElement.closest('.grid,.vh')) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) used.push({ l: (q.left - root.left) / z, r: (q.right - root.left) / z, t: (q.top - root.top) / z, b: (q.bottom - root.top) / z }); }
+  for (const n of $$('.main :is(svg,.pri,.seg)', el)) if (!n.closest('.grid')) used.push(box(n));
+  let cells = 0, free = 0, best = { w: 0, h: 0 };
+  for (const q of zones) {
+    const nx = Math.floor((q.r - q.l) / G), ny = Math.floor((q.b - q.t) / G), up = new Array(nx).fill(0);
+    for (let y = 0; y < ny; y++) {
+      for (let x = 0; x < nx; x++) { const l = q.l + x * G, t = q.t + y * G, hit = used.some(u => u.l < l + G && u.r > l && u.t < t + G && u.b > t); cells++; if (!hit) free++; up[x] = hit ? 0 : up[x] + 1; }
+      for (let x = 0; x < nx; x++) { let m = up[x]; for (let k = x; k < nx && m > 0; k++) { m = Math.min(m, up[k]); const w = (k - x + 1) * G, h = m * G; if (w * h > best.w * best.h) best = { w, h }; } }
+    }
+  }
+  return { top: Math.round(trs[0] ? box(trs[0]).t : th.b), seen, rows: trs.length, full, cols: ths.length, over: $('.grid', el).classList.contains('hx'), cut: cutTd.length, cutOther: cut.length - cutTd.length, cutNum, freePx: Math.round(free * G * G), freePct: Math.round(free / Math.max(1, cells) * 100), best };
+}
+const facts = (m, plan) => m ? [['Bảng bắt đầu', `${m.top}px`], ['Chuyến thấy trọn', m.rows ? `${m.seen}/${m.rows}` : 'không có'], ['Cột thấy đủ', `${m.full}/${m.cols}${plan.hidden.length && !plan.phone ? `, ẩn ${plan.hidden.length}` : ''}${m.over ? ', kéo ngang' : ''}`], ['Ô chữ bị cắt', String(m.cut)]] : [];
+const moreOf = tt => ({ fold: PREF.get('fold'), busy: tt === 'tai' || tt === 'loi' ? tt : null, view: tt === 'xem' });
+
+const sizeNow = () => st.view === 'toan' ? [innerWidth, innerHeight - 28] : SIZE[st.size];
+function drawStage(keep = true) {
+  const old = $('.holder .scroller'), pos = keep && old ? [old.scrollTop, old.scrollLeft] : rt.pos[rt.m]?.slice(0, 2) || [0, 0], [w, h] = sizeNow();
+  const tail = keep && old && old.scrollTop > 0 && old.scrollTop + old.clientHeight >= old.scrollHeight - 1;
+  if (!$('.holder')) $('.vw').innerHTML = '<div class="facts"></div><div class="stagewrap"><div class="holder"><div></div></div></div>';
+  const hold = $('.holder'), el = hold.firstElementChild, z = st.zoom === '1' || st.view === 'toan' ? 1 : Math.min(1, $('.stagewrap').clientWidth / w);
+  hold.style.cssText = `width:${w * z}px;height:${h * z}px`; el.style.cssText = `width:${w}px;height:${h}px;transform:scale(${z});transform-origin:0 0`;
+  if (excel()) rt.mode = PREF.get('mode');
+  last = paint(el, st.lay, rt, [w, h], 'd2', '24', { ...(excel() ? moreOf(st.tt) : {}), mark: rt.mark });
+  const sc = $('.scroller', el); [sc.scrollTop, sc.scrollLeft] = pos; if (tail && excel()) sc.scrollTop = 1e6;
+  if (excel()) decorate(); else { const first = $('td.can', el); if (first) first.tabIndex = 0; }
+  if (st.view === 'mot') {
+    const m = measure(el), l = LAY[st.lay], plan = last.R.plan;
+    $('.note').innerHTML = `<b>${l[0]} · ${l[1]}.</b> ${l[2]}`;
+    $('.facts').innerHTML = `<dl>${facts(m, plan).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p>${plan?.log.length ? `Cột: ${plan.log.join(', ')}.` : ''} ${z < 1 ? `Đang thu nhỏ ${Math.round(z * 100)}%.` : 'Cỡ thật.'}</p>`;
+  }
+  if (rt.panel) el.insertAdjacentHTML('beforeend', '<div class="scrim"></div>' + panelHtml());
+  if (rt.ask) el.insertAdjacentHTML('beforeend', '<div class="scrim"></div>' + askHtml());
+  if (rt.trip && last.R.phone) el.insertAdjacentHTML('beforeend', '<div class="scrim" data-act="notrip"></div>' + tripHtml());
+  if (toast) el.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${toast.t}${toast.undo ? `<button type="button" data-act="undo">${toast.undo}</button>` : ''}</div>`);
+  if (rt.panel || rt.ask || (rt.trip && last.R.phone)) $('.app', el).inert = true;
+  if (pop) placeMenu(el);
+}
+function placeMenu(root) {
+  const btn = $(`[data-fk="${CSS.escape(pop.fk)}"]`, root); if (!btn) { pop = null; return; }
+  const k = btn.dataset.menu; btn.setAttribute('aria-expanded', 'true');
+  root.insertAdjacentHTML('beforeend', `<div class="menu m-${k}" ${k === 'pend' ? 'role="dialog" aria-label="Phí cần xem"' : k === 'find' || k === 'cols' ? '' : 'role="menu"'}>${MENU[k](last.C, last.R, btn.dataset.i, btn.dataset.rec)}</div>`);
+  const m = $('.menu', root), r = root.getBoundingClientRect(), z = r.width / root.offsetWidth, b = (k === 'pend' && !last.R.phone && $(`tr[data-stt="${btn.dataset.i}"] td[data-k="other"]`, root) || btn).getBoundingClientRect(), left = k === 'find' || k === 'year' || k === 'pend' || k === 'fee', x = left ? (b.left - r.left) / z : (b.right - r.left) / z - m.offsetWidth, low = (b.bottom - r.top) / z, up = (b.top - r.top) / z;
+  m.style.left = Math.max(8, Math.min(x, root.offsetWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, low + m.offsetHeight + 12 > root.offsetHeight && up > m.offsetHeight ? up - m.offsetHeight - 4 : Math.min(low + 4, root.offsetHeight - m.offsetHeight - 8)) + 'px';
+}
+function drawSide() {
+  const [w, h] = SIZE[st.size];
+  $('.note').innerHTML = `Cùng tình huống <b>${CASES[st.data].name}</b>, cùng khổ ${st.size.replace('x', ' × ')}, cùng Segoe UI. Bấm vào một bản để mở ra thử.`;
+  $('.vw').innerHTML = `<div class="side${w <= 900 ? ' small' : ''}">${['4', '1', '0'].map(l => `<section><h2>${LAY[l][0]}<small>${l === '4' ? (PREF.get('fold') ? 'chân sổ mở' : 'chân sổ gập') : LAY[l][1]}</small></h2><button type="button" class="holder" data-open="${l}" aria-label="Mở ${LAY[l][0]} để thử"><div inert></div></button><dl class="fx"></dl></section>`).join('')}</div>`;
+  $$('.side section').forEach((sec, i) => {
+    const l = ['4', '1', '0'][i], hold = $('.holder', sec), el = hold.firstElementChild, z = Math.min(1, sec.clientWidth / w), run = newRun(st.data);
+    hold.style.cssText = `width:${w * z}px;height:${h * z}px`; el.style.cssText = `width:${w}px;height:${h}px;transform:scale(${z});transform-origin:0 0`;
+    const out = paint(el, l, run, [w, h], 'd2', '24', { fold: PREF.get('fold') });
+    $('.fx', sec).innerHTML = facts(measure(el), out.R.plan).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  });
+}
+function draw(keep) { bar(); if (st.view === 'canh') { last = null; return drawSide(); } if (!$('.stagewrap')) $('.vw').innerHTML = ''; drawStage(keep); }
+
+/* ---------- Thao tác dùng chung ---------- */
+const say = (t, undo, ms = 2600) => { toast = { t, undo }; clearTimeout(timer); timer = setTimeout(() => { toast = null; $('.holder .toast')?.remove(); }, undo ? 9000 : ms); };
+const toFk = k => { const n = k && $(`.holder [data-fk="${CSS.escape(k)}"]`); n?.focus({ preventScroll: true }); return !!n; };
+const focusEdit = first => { const i = $('.holder .edit input'); if (!i) return; i.focus({ preventScroll: true }); if (first != null) { i.value = first; i.setSelectionRange(first.length, first.length); } else i.select(); if (excel()) decorate(); };
+const focusCell = at => at && $(`.holder tr[data-stt="${at.stt}"] td[data-k="${at.k}"]`)?.focus({ preventScroll: true });
+const home = () => { if (!toFk(back) && !last.R.phone) focusCell(rt.cur); };
+function reveal(stt, k) {   // chỉ cuộn khi dòng hoặc cột đang khuất, để mắt không mất chỗ
+  const sc = $('.holder .scroller'), tr = $(`.holder tr[data-stt="${stt}"]`); if (!tr) return;
+  const z = sc.getBoundingClientRect().width / sc.offsetWidth, th = $('.grid thead', sc).getBoundingClientRect(), foot = $('.grid tfoot', sc)?.getBoundingClientRect(), s = sc.getBoundingClientRect(), r = tr.getBoundingClientRect(), low = Math.min(s.bottom, foot && foot.top > th.bottom ? foot.top : 1e9), far = r.top < th.bottom - r.height * 2 || r.bottom > low + r.height * 2;
+  if (far) sc.scrollTop += (r.top - (th.bottom + low) / 2) / z; else if (r.top < th.bottom) sc.scrollTop -= (th.bottom - r.top) / z; else if (r.bottom > low) sc.scrollTop += (r.bottom - low) / z;
+  const td = $(`td.c-${k}`, tr); if (!td || td.matches('.pr,.pl')) return;
+  const c = td.getBoundingClientRect(), a = $('.grid th.pe', sc)?.getBoundingClientRect().right ?? s.left, b = $('.grid th.ps', sc)?.getBoundingClientRect().left ?? s.right;
+  if (c.right > b) sc.scrollLeft += (c.right - b) / z; else if (c.left < a) sc.scrollLeft -= (a - c.left) / z;
+}
+const inView = stt => { const tr = stt && $(`.holder tr[data-stt="${stt}"]`), sc = $('.holder .scroller'); if (!tr) return false; const r = tr.getBoundingClientRect(), a = $('.grid thead', sc)?.getBoundingClientRect().bottom ?? 0, b = Math.min(sc.getBoundingClientRect().bottom, $('.grid tfoot', sc)?.getBoundingClientRect().top ?? 1e9); return r.top >= a - 1 && r.bottom <= b + 1; };
+const stash = () => { const sc = $('.holder .scroller'); if (sc) rt.pos[rt.m] = [sc.scrollTop, sc.scrollLeft, rt.cur]; };
+const clean = () => { rt.sel = new Set(); rt.edit = rt.rng = rt.chain = rt.fail = null; rt.allPays = false; pop = null; };
+function goMonth(m) { stash(); clean(); rt.m = m; rt.cur = rt.pos[m]?.[2] || null; if (!excel()) rt.frozen = null; drawStage(false); toFk('t-' + m); }
+function goBook(k) { stash(); clean(); pop = null; st.data = k; rt = books[k] ??= newRun(k); bar(); drawStage(false); back = null; toFk('m-find'); }
+function select(at, extend) { if (extend && rt.cur) { rt.rng = at.stt === rt.cur.stt && at.k === rt.cur.k ? null : { a: rt.cur, b: at }; } else { rt.cur = at; rt.rng = null; } decorate(); }
+function write(fn, done, fail) {   // mọi lần ghi đi qua đây; tình huống mất mạng thì hỏng lần đầu, thử lại thì được
+  if (st.tt === 'mang' && !fail.again) { fail.set(); return false; }
+  rt.undo = { led: rt.led, m: rt.m }; rt.led = trial(fn); done(); return true;
+}
+
+/* ---------- Sửa ô ---------- */
+const lacks = k => last.C.here[{ price: 'price', ocean: 'ocean', other: 'pend' }[k]].map(x => x[1].stt);
+function startEdit(at, o = {}) { if (excel() && st.tt === 'xem') return; rt.edit = at; rt.cur = at; rt.rng = null; rt.sel = excel() ? new Set() : rt.sel; rt.chain = o.chain || null; pop = null; drawStage(); reveal(at.stt, at.k); focusEdit(o.first); }
+function commit(move) {
+  const box = $('.holder .edit input'), at = rt.edit; if (!box || !at) return true;
+  const x = money(box.value), rows = rt.led.trips[rt.m], t = rows.find(r => r.stt === at.stt);
+  if (x.e || x.v < 0) { box.setAttribute('aria-invalid', 'true'); if (excel()) decorate(); box.focus(); return false; }
+  const changed = t[at.k] !== x.v;
+  if (changed && excel() && st.tt === 'mang') { rt.edit = rt.chain = null; rt.fail = { ...at, v: x.v }; drawStage(); focusCell(at); return true; }
+  t[at.k] = x.v; rt.edit = null;
+  const can = last.R.plan.keys.filter(k => EDIT.has(k)); let next = null;
+  if (rt.chain && move === 'down') { last.C = calc(rt.led, rt.m); const more = lacks(at.k), n = more.find(s => s > at.stt) ?? more[0]; if (n) next = { stt: n, k: at.k }; else { say(`Hết chuyến ${at.k === 'price' ? 'thiếu giá' : 'thiếu cước'} ở ${rt.m}`); if (!last.C.all[rt.mark]?.length) rt.mark = null; } }
+  else if (move === 'down' || move === 'up') { const i = rows.indexOf(t) + (move === 'down' ? 1 : -1); if (rows[i]) next = { stt: rows[i].stt, k: at.k }; }
+  else if (move === 'next' || move === 'prev') { const i = can.indexOf(at.k) + (move === 'next' ? 1 : -1), r = rows[rows.indexOf(t) + (move === 'next' ? 1 : -1)]; next = can[i] ? { stt: at.stt, k: can[i] } : r ? { stt: r.stt, k: move === 'next' ? can[0] : can.at(-1) } : null; }
+  if (next && !excel() && rows.find(r => r.stt === next.stt).pend && next.k === 'other') next = null;
+  // L4: như Excel, gõ xong thì đứng ở ô kế, chưa mở sửa; gõ tiếp là sửa. Đang đi qua các ô thiếu thì mở sẵn ô kế.
+  if (next && (!excel() || rt.chain)) { startEdit(next, { chain: rt.chain }); return true; }
+  rt.cur = next || at; drawStage(); if (move) { if (next) reveal(next.stt, next.k); focusCell(rt.cur); } return true;
+}
+/* Các việc còn thiếu: bấm tên việc để tô và tới chỗ đầu tiên; bấm lần nữa hoặc × thì thôi tô. Không giấu dòng nào. */
+function toMark(i) {
+  const all = last.C.all[rt.mark], [m, t] = all[(i + all.length) % all.length], k = MARK[rt.mark]; if (m !== rt.m) { const mk = rt.mark; goMonth(m); rt.mark = mk; }
+  if (last.R.phone) { rt.trip = { stt: t.stt, set: last.C.all[rt.mark].filter(x => x[0] === m).map(x => x[1].stt), name: ALERT[rt.mark][0] }; drawStage(); reveal(t.stt, 'cont'); return $('.holder .ts .ib')?.focus(); }
+  if (rt.mode === 'ds') { PREF.set('mode', 'ct'); rt.mode = 'ct'; }
+  if (k !== 'other' && st.tt !== 'xem') return startEdit({ stt: t.stt, k }, { chain: true });
+  rt.cur = { stt: t.stt, k }; rt.rng = null; drawStage(); reveal(t.stt, k); focusCell(rt.cur); if (k === 'other' && st.tt !== 'xem') { pop = { fk: 'm-pend' }; drawStage(); $('.holder .pnd')?.focus(); }
+}
+const markAt = () => last.C.all[rt.mark].findIndex(([m, t]) => m === rt.m && t.stt === (rt.edit || rt.cur)?.stt);
+
+/* ---------- Việc của từng nút ---------- */
+const openPanel = (kind, i) => { pop = null; const was = i == null && rt.draft?.[kind]; rt.panel = { kind, step: 1, v: { ...PANEL[kind].init(i), ...was }, draft: !!was, keep: i == null }; toast = null; drawStage(); $('.holder .cf :is(input,select)')?.focus(); if (kind === 'pay') $('#f-amount')?.focus(); };
+const openAsk = a => { pop = null; rt.ask = a; toast = null; drawStage(); if (ASK[a.kind].reason) $('#f-why').focus(); else toFk('noask'); };
+const ids = i => i != null ? [Number(i)] : [...rt.sel].sort((a, b) => a - b);
+const act = {
+  none: () => { pop = null; say('Ngoài phạm vi bản thử này'); drawStage(); home(); }, close: () => { pop = null; drawStage(); home(); },
+  sync: () => { say('Làm mới booking cho mọi sổ. Bản thử không đọc gì.'); drawStage(); },
+  reload: () => { st.tt = 'tai'; draw(); setTimeout(() => { st.tt = 'thuong'; draw(); toFk('m-find'); }, 900); },
+  fold: (i, fk) => { const see = inView(rt.cur?.stt); PREF.set('fold', !PREF.get('fold')); bar(); drawStage(); if (see) reveal(rt.cur.stt, rt.cur.k); toFk(fk); },
+  tall: () => { rt.tall = !rt.tall; drawStage(); $('.holder .fold')?.focus({ preventScroll: true }); },
+  allpays: () => { rt.allPays = !rt.allPays; drawStage(); toFk('allpays'); },
+  unsel: () => { rt.sel = new Set(); drawStage(); focusCell(rt.cur); },
+  pay: () => openPanel('pay'), adj: () => openPanel('adj'), adjedit: i => openPanel('adj', Number(i)), fee: i => openPanel('fee', i),
+  del: i => openAsk({ kind: 'del', ids: ids(i) }), void: i => openAsk({ kind: 'void', rec: i }), adjdel: i => openAsk({ kind: 'adjdel', i: Number(i) }), colhide: k => openAsk({ kind: 'hide', k }),
+  shut: () => { const { kind, v, keep } = rt.panel, { ids: _, ...typed } = v; if (keep) (rt.draft ??= {})[kind] = v.amount.trim() || v.note?.trim() ? typed : null; rt.panel = null; drawStage(); home(); },
+  nodraft: () => { const { kind } = rt.panel; rt.draft[kind] = null; openPanel(kind); }, step1: () => { rt.panel.step = 1; drawStage(); $('#f-amount')?.focus(); },
+  write: () => { const p = rt.panel, d = PANEL[p.kind], led = rt.led; write(b => d.apply(b, p.v), () => { rt.panel = null; if (rt.draft) rt.draft[p.kind] = null; const m = d.month(p.v); say(`${d.done(p.v)}. Nợ hiện tại ${f(calc(led, m).now)} → ${f(calc(rt.led, m).now)}`, d.undo, 6000); if (p.kind === 'fee') rt.sel = new Set(); drawStage(); home(); setTimeout(() => rt.led.recs.forEach(r => delete r.fresh), 1600); }, { again: p.fail, set: () => { p.fail = true; drawStage(); toFk('write'); } }); },
+  noask: () => { rt.ask = null; drawStage(); home(); },
+  doask: () => { const a = rt.ask, d = ASK[a.kind], led = rt.led; if (d.reason && !(a.why || '').trim()) { a.err = 'Cần lý do'; drawStage(); return $('#f-why').focus(); } const text = d.done(a), m = d.month ? d.month(a) : rt.m; write(b => d.apply(b, a), () => { rt.ask = null; if (a.kind === 'del') { rt.sel = new Set(); if (a.ids.includes(rt.cur?.stt)) rt.cur = null; } say(d.plain ? text : `${text}. Nợ hiện tại ${f(calc(led, m).now)} → ${f(calc(rt.led, m).now)}`, d.undo, 6000); drawStage(); home(); }, { again: a.fail, set: () => { a.fail = true; drawStage(); } }); },
+  undo: () => { rt.led = rt.undo.led; toast = null; drawStage(); },
+  colleft: k => swap(k, -1), colright: k => swap(k, 1),
+  pendyes: i => answer(i, true), pendno: i => answer(i, false),
+  prev: () => toMark(markAt() - 1), next: () => toMark(markAt() + 1), unmark: () => { const k = rt.mark; if (!commit()) return; rt.mark = null; drawStage(); toFk('al-' + k); },
+  resend: () => { const x = rt.fail; rt.fail = null; rt.led.trips[rt.m].find(t => t.stt === x.stt)[x.k] = x.v; say('Đã lưu'); drawStage(); focusCell(x); }, forget: () => { const x = rt.fail; rt.fail = null; drawStage(); focusCell(x); },
+  notrip: () => { const s = rt.trip.stt; rt.trip = null; drawStage(); $(`.holder tr[data-stt="${s}"]`)?.focus({ preventScroll: true }); }, tprev: () => stepTrip(-1), tnext: () => stepTrip(1)
+};
+function swap(k, d) { const fs = rt.led.fees, shown = fs.filter(x => x !== 'other' && last.R.plan.keys.includes(x)), to = shown[shown.indexOf(k) + d], i = fs.indexOf(k), j = fs.indexOf(to); rt.undo = { led: structuredClone(rt.led) }; [fs[i], fs[j]] = [fs[j], fs[i]]; rt.frozen = null; pop = null; say(`Đã dời cột ${FEE[k]}`, 'Hoàn tác'); drawStage(); toFk('m-fee-' + k); }
+function answer(i, yes) { const t = rt.led.trips[rt.m].find(x => x.stt === Number(i)), v = t.pend; if (yes) t.other = (t.other || 0) + v; t.pend = null; pop = null; if (rt.mark && !calc(rt.led, rt.m).all[rt.mark].length) rt.mark = null; say(yes ? `Đã tính ${f(v)} vào nợ` : `Không tính ${f(v)}`); drawStage(); focusCell(rt.cur); }
+function stepTrip(d) { const l = rt.trip.set || last.C.rows.map(t => t.stt); rt.trip.stt = l[l.indexOf(rt.trip.stt) + d]; drawStage(); reveal(rt.trip.stt, 'cont'); $(`.holder .ts [data-act="${d > 0 ? 'tnext' : 'tprev'}"]`)?.focus(); }
+const copy = () => { const { ks, rs } = rt.rng ? rect() : { ks: [rt.cur.k], rs: [rt.cur.stt] }, led = last.C.led, txt = rs.map(s => { const t = tripOf(s); return ks.map(k => k === 'route' ? `${t.from}\t${t.to}` : NUM.has(k) ? val(t, k, led) ?? '' : t[k]).join('\t'); }).join('\n'); rt.copied = txt; try { navigator.clipboard.writeText(txt).catch(() => {}); } catch { /* khung xem chặn bộ nhớ tạm */ } say(`Đã chép ${ks.length * rs.length} ô`); $('.holder .toast')?.remove(); $('.holder').firstElementChild.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${toast.t}</div>`); };
+
+/* ---------- Sự kiện ---------- */
+const cellAt = e => { const td = e.target.closest?.('td[data-k]'), tr = td?.parentElement; return tr?.dataset.stt ? { stt: Number(tr.dataset.stt), k: td.dataset.k } : null; };
+const same = (a, b) => a && b && a.stt === b.stt && a.k === b.k;
+const inStage = e => e.target.closest('.holder') && st.view !== 'canh';
+document.addEventListener('mousedown', e => {
+  if (!excel() || !inStage(e) || e.button || last.R.phone || e.target.closest('.edit,button,label')) return;
+  const at = cellAt(e); if (!at) return; e.preventDefault();
+  if (rt.edit && !commit()) return; if (pop) { pop = null; drawStage(); }
+  if (rt.sel.size) { rt.sel = new Set(); drawStage(); }
+  select(at, e.shiftKey); focusCell(at); drag = at; back = null;
+});
+document.addEventListener('mouseover', e => { if (!drag) return; const at = cellAt(e); if (at) select(at, !same(at, rt.cur)); });
+document.addEventListener('mouseup', () => { drag = null; });
+document.addEventListener('dblclick', e => { if (!excel() || !inStage(e)) return; const at = cellAt(e); if (at && e.target.closest('td.can')) startEdit(at); });
+document.addEventListener('click', e => {
+  const q = s => e.target.closest(s);
+  if (q('[data-go]')) { const b = q('[data-go]'); if (rt.edit) rt.edit = null; st[b.dataset.go] = b.dataset.v; pop = null; return draw(); }
+  if (q('[data-fold]')) { PREF.set('fold', q('[data-fold]').dataset.fold === '1'); return draw(); }
+  if (q('[data-open]')) { st.lay = q('[data-open]').dataset.open; st.view = 'mot'; return draw(false); }
+  if (!inStage(e) || q('.edit')) return;
+  const b = q('[data-act],[data-menu],[data-month],[data-mode],[data-mark],[data-goto],[data-book]');
+  if (rt.edit && !(excel() && cellAt(e)) && !q('td.can') && b?.dataset.act !== 'unmark' && !b?.dataset.mark) { if (!commit()) return; }
+  if (q('[data-col]') || q('.mi')) return;
+  if (q('.ck')) { rt.shift = e.shiftKey; return; }
+  if (b?.disabled) return;
+  const d = b?.dataset || {};
+  if (d.book) return goBook(d.book);
+  if (d.menu) { const fk = d.fk; back = fk; pop = pop?.fk === fk ? null : { fk }; drawStage(); if (pop) ($('.holder .menu :is(input:not([disabled]),.pnd,button:not(:disabled))') || $('.holder .menu'))?.focus({ preventScroll: true }); return; }
+  if (d.act) { if (d.fk && !q('.cf,.ask,.ts,.toast')) back = d.fk; return act[d.act](d.i, d.fk); }
+  if (d.month) return goMonth(d.month);
+  if (d.mode) { if (excel()) PREF.set('mode', d.mode); rt.mode = d.mode; rt.rng = null; if (rt.cur && d.mode === 'ds' && !colsOf(rt.led, 'ds').includes(rt.cur.k)) rt.cur = { stt: rt.cur.stt, k: 'total' }; drawStage(); return $(`.holder [data-mode="${d.mode}"]`)?.focus({ preventScroll: true }); }
+  if (d.mark) { if (rt.mark === d.mark && !last.R.phone) return act.unmark(); if (rt.edit && !commit()) return; rt.mark = d.mark; back = d.fk; last.C = calc(rt.led, rt.m); const here = last.C.all[d.mark].findIndex(([m]) => m === rt.m); return toMark(Math.max(0, here)); }
+  if (d.goto) {
+    const { goto, gm, gk } = d; if (gm !== rt.m) goMonth(gm); if (rt.mode === 'ds' && !last.R.phone) rt.mode = 'ct';
+    if (gk !== 'other' && !last.R.phone) return startEdit({ stt: Number(goto), k: gk }, { chain: true });
+    drawStage(); reveal(goto, gk); const tr = $(`.holder tr[data-stt="${goto}"]`); tr.classList.add('flash'); return setTimeout(() => tr.classList.remove('flash'), 1500);
+  }
+  if (excel() && last.R.phone && q('.grid tbody tr[data-stt]')) { rt.trip = { stt: Number(q('tr').dataset.stt) }; drawStage(); return $('.holder .ts .ib')?.focus(); }
+  if (!excel() && q('td.can')) { const at = { stt: Number(q('tr').dataset.stt), k: q('td').dataset.k }; if (rt.edit) commit(); return startEdit(at); }
+  if (pop && !q('.menu')) { pop = null; drawStage(); }
+});
+document.addEventListener('submit', e => { e.preventDefault(); const p = rt.panel; if (!p) return; p.err = PANEL[p.kind].check(p.v); if (Object.keys(p.err).length) { drawStage(); return $('.holder [aria-invalid]')?.focus(); } p.step = 2; drawStage(); $('.holder .rv4')?.focus(); });   // tiêu điểm vào phần xem lại, không vào nút ghi: Enter theo đà không ghi tiền
+document.addEventListener('input', e => {
+  const s = e.target;
+  if (s.closest('.edit')) return excel() && decorate();
+  if (s.dataset.f) { const p = rt.panel, d = PANEL[p.kind], k = s.dataset.f; p.v[k] = s.value; const x = money(s.value), h = $(`#h-${k}`); s.removeAttribute('aria-invalid'); h.className = 'hi'; h.textContent = d.hint?.[k]?.(p.v) || (k === 'amount' && x.v ? `${f(x.v)} đ` : d.tip?.[k] || ''); return; }
+  if (s.dataset.why != null) { rt.ask.why = s.value; rt.ask.err = ''; return; }
+  if (s.id === 'tim') $('.holder .fl').innerHTML = findList(s.value);
+});
+document.addEventListener('change', e => {
+  const s = e.target;
+  if (s.dataset.set) { const k = s.dataset.set; stash(); st[k] = s.value; if (k === 'data') { const id = caseOf(st.data); rt = books[id] = st.data === 'cu' || !books[id] ? newRun(st.data) : books[id]; if (st.data !== 'cu' && CASES[st.data].make && rt.m !== 'T12' && s.value === id) rt.m = 'T12'; } pop = null; return draw(k !== 'data'); }
+  if (s.dataset.sel) {
+    const n = Number(s.dataset.sel), from = rt.lastSel; if (rt.edit) commit();
+    if (rt.shift && from && from !== n) { const rs = last.C.rows.map(t => t.stt), [a, b] = [rs.indexOf(from), rs.indexOf(n)].sort((x, y) => x - y); rs.slice(a, b + 1).forEach(x => rt.sel.add(x)); } else s.checked ? rt.sel.add(n) : rt.sel.delete(n);
+    rt.lastSel = n; rt.rng = null; drawStage(); $(`.holder [data-sel="${n}"]`)?.focus({ preventScroll: true });
+  }
+  if (s.dataset.col) { rt.force[s.dataset.col] = s.checked; rt.frozen = null; drawStage(); $(`.holder [data-col="${s.dataset.col}"]`)?.focus({ preventScroll: true }); }
+});
+document.addEventListener('keydown', e => {
+  const k = e.key, done = fn => { e.preventDefault(); fn(); }, go = e.ctrlKey || e.metaKey; rt.shift = e.shiftKey;
+  if (st.view === 'canh') return;
+  if (e.target.closest('.edit')) {
+    if (k === 'Enter') return done(() => commit(e.shiftKey ? 'up' : 'down'));
+    if (k === 'Tab') return done(() => commit(e.shiftKey ? 'prev' : 'next'));
+    if (k === 'ArrowDown' || k === 'ArrowUp') return done(() => { rt.chain = null; commit(k === 'ArrowDown' ? 'down' : 'up'); });
+    if (k === 'Escape') return done(() => { const at = rt.edit; rt.edit = null; rt.chain = null; drawStage(); focusCell(at); });
+    return;
+  }
+  if (k === 'Escape') { if (pop) return done(act.close); if (rt.ask) return done(act.noask); if (rt.panel) return done(act.shut); if (rt.trip) return done(act.notrip); if (rt.rng) return done(() => { rt.rng = null; decorate(); }); if (rt.sel.size) return done(act.unsel); return; }
+  const menu = e.target.closest('.menu');
+  if (menu && (k === 'ArrowDown' || k === 'ArrowUp')) return done(() => { const list = $$('button:not(:disabled),input:not(:disabled)', menu), i = list.indexOf(e.target); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); });
+  if (e.target.id === 'tim' && k === 'Enter') return done(() => { const x = $('.holder .cu4'); if (x) goBook(x.dataset.book); });
+  if (k === 'Tab' && (rt.panel || rt.ask || rt.trip) && !last.R.busy) { const list = $$('.holder :is(.cf,.ask,.ts) :is(button,input,select):not(:disabled)'), i = list.indexOf(e.target); if (i === -1 || (e.shiftKey ? i === 0 : i === list.length - 1)) return done(() => list[e.shiftKey ? list.length - 1 : 0].focus()); return; }
+  if (last?.R.phone && (k === 'Enter' || k === ' ') && e.target.matches('tr[data-stt]')) return done(() => { rt.trip = { stt: Number(e.target.dataset.stt) }; drawStage(); $('.holder .ts .ib').focus(); });
+  const td = e.target.closest?.('td[data-k]'); if (!td) return;
+  const at = { stt: Number(td.parentElement.dataset.stt), k: td.dataset.k }, can = td.matches('.can');
+  if (!excel()) {
+    if (go || e.altKey) return; const cs = last.R.plan.keys.filter(x => EDIT.has(x)), i = cs.indexOf(at.k), to = { ArrowDown: { stt: at.stt + 1, k: at.k }, ArrowUp: { stt: at.stt - 1, k: at.k }, ArrowRight: { stt: at.stt, k: cs[i + 1] }, ArrowLeft: { stt: at.stt, k: cs[i - 1] } }[k];
+    if (to) return done(() => { if (to.k) { reveal(to.stt, to.k); focusCell(to); } }); if (k === 'Enter' || k === 'F2') return done(() => startEdit(at)); if (/^\d$/.test(k)) return done(() => startEdit(at, { first: k })); return;
+  }
+  const ks = navKeys(), rs = last.C.rows.map(t => t.stt), end = e.shiftKey && rt.rng ? rt.rng.b : at, x = ks.indexOf(end.k), y = rs.indexOf(end.stt), X = ks.length - 1, Y = rs.length - 1, lim = (v, m) => Math.max(0, Math.min(m, v));
+  const to = { ArrowDown: [x, go ? Y : y + 1], ArrowUp: [x, go ? 0 : y - 1], ArrowRight: [go ? X : x + 1, y], ArrowLeft: [go ? 0 : x - 1, y], Home: [0, go ? 0 : y], End: [X, go ? Y : y], PageDown: [x, y + 10], PageUp: [x, y - 10] }[k];
+  if (to) return done(() => { const n = { stt: rs[lim(to[1], Y)], k: ks[lim(to[0], X)] }; if (rt.sel.size) { rt.sel = new Set(); drawStage(); } if (!e.shiftKey) rt.cur = at; select(n, e.shiftKey); reveal(n.stt, n.k); if (!e.shiftKey) focusCell(n); });
+  if (go && k.toLowerCase() === 'c') return done(() => { rt.cur ??= at; copy(); });
+  if (go || e.altKey) return;
+  if (k === ' ' && st.tt !== 'xem') return done(() => { rt.cur = at; rt.sel.has(at.stt) ? rt.sel.delete(at.stt) : rt.sel.add(at.stt); rt.lastSel = at.stt; drawStage(); focusCell(at); });
+  if (k === 'Enter' && at.k === 'other' && tripOf(at.stt).pend && st.tt !== 'xem') return done(() => { rt.cur = at; pop = { fk: 'm-pend' }; back = null; drawStage(); $('.holder .pnd')?.focus(); });
+  if ((k === 'Enter' || k === 'F2') && can) return done(() => startEdit(at));
+  if (/^\d$/.test(k) && can) return done(() => startEdit(at, { first: k }));
+  if ((k === 'Delete' || k === 'Backspace') && can) return done(() => startEdit(at, { first: '' }));
+});
+document.addEventListener('focusin', e => { if (!excel() || !last || rt.edit || drag || !e.target.matches?.('td[data-k]')) return; const at = cellAt(e); if (!same(at, rt.cur) && !rt.rng) select(at); });
+addEventListener('resize', () => { if (!rt.edit && !rt.panel) draw(); });
+draw(false); document.fonts?.ready.then(() => { ruler.reset(); rt.frozen = null; draw(); });
+</script>
+</body>
+</html>
