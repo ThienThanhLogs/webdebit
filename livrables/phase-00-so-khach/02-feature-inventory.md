@@ -168,7 +168,7 @@ Bốn nguồn khác nhau đang cùng mang chữ "Sheet": booking (danh sách chu
 | I9 | Nháp giữ khi đóng khung, "Nháp chưa ghi", Xóa nháp | Không mất phần đã gõ | A | GT thấp | Vừa | Thấp | P | | `entry-ui:35`, `:51` |
 | I10 | Dán nhiều phiếu | Nhập một loạt từ sao kê | A | GT hiếm | Vừa | Cao | nhiều P | I12 | `entry-ui:50`, `:90-113` |
 | I11 | Chia cho nhiều sổ: một lần chuyển, mỗi sổ một phiếu | Khách trả chung cho nhiều mặt hàng | A | GT hiếm | Cao | Cao | nhiều S | | `split-ui:32-43`, `:339-344` |
-| I12 | Cấn trừ giữa hai sổ của cùng khách | Bù trừ không qua tiền mặt | A | 0 | Cao khi cần | Cao | hai S | | `offset-ui:39-77` |
+| I12 | Cấn trừ giữa hai sổ của cùng khách | Trả nợ sổ này bằng tiền của sổ kia, không qua tiền mặt | A | 0 | Cao khi cần | Cao | hai S | | `offset-ui:39-77` |
 | I13 | Khung điền sẵn từ Thu chi hoặc Hỏi đáp | Khỏi gõ lại | A | GT thấp | Vừa | Cao: số do máy đọc | P | Ghi rõ nguồn | `entry-ui:576-582` |
 
 ## J. Debit note

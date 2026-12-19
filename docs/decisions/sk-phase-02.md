@@ -4,6 +4,8 @@
 
 ## Quyết định
 
+> Ba ý cảnh báo không khung vàng, dải tháng gạch chân và ít đường kẻ dọc đã thay ngày 20/12/2026, theo hướng B: [SK-PHASE-04](sk-phase-04.md) mục 8.
+
 Người dùng chọn hướng thẩm mỹ **D · Refined Financial Workspace** cho Sổ khách: bản lai của ba hướng A, B, C ở [`16 · Art Direction`](../../livrables/phase-02-so-khach/16-art-direction.md). Không lấy nguyên hướng nào. **Chưa triển khai code.**
 
 | Lấy gì | Từ |

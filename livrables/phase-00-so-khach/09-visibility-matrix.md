@@ -167,7 +167,7 @@ Cột "Hiện ở": component mang thành phần này sau khi gộp. Dấu – l
 | I7 | Bước Xem lại | L2 | – | Bước cuối trước khi ghi |
 | I10 | Dán nhiều phiếu | L2 | – | Chỉ khi nhập cả loạt |
 | I11 | Chia cho nhiều sổ | L2 | – | Chỉ khi khách trả chung |
-| I12 | Cấn trừ hai sổ | L2 | – | Chỉ khi bù trừ |
+| I12 | Cấn trừ hai sổ | L2 | – | Chỉ khi cấn trừ |
 | J1 | Bản in xem trước | L2 | – | Trong hộp debit note |
 | J2 | Tháng, kho, gửi cho ai | L2 | – | Trong hộp debit note |
 | J5 | Dòng trạng thái | L2 | – | Trong hộp debit note |

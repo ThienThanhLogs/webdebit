@@ -3,17 +3,16 @@
 
 Phase 04, ngày 20/12/2026. Soát bản **0** trong [bản so sánh](25-original-refined-comparison.html): code thật của nhánh này, chạy với số bịa. Hình Trước/Sau từng chỗ ở [file 26](26-component-detailing.html), cách xử lý ở [file 27](27-visual-design-decisions.md).
 
-**Kết luận.** Bố cục gốc đúng, không phải làm lại. Màn trông cũ vì mọi thứ cùng lên tiếng: chữ đậm, nền màu, khung viền và hình đều dùng ở mức cao nhất cùng lúc.
+**Kết luận.** Bố cục gốc đúng, không phải làm lại. Màn trông cũ vì mọi thứ cùng lên tiếng: chữ đậm, nền màu đậm và hình đều dùng ở mức cao nhất cùng lúc.
 
-| Đếm trên màn 1440×900, sổ 16 chuyến, không tính menu trái | Hiện tại | A |
+| Đếm trên màn 1440×900, sổ 16 chuyến, không tính menu trái | 0 Production | 2 A Phase 04 |
 |---|---|---|
 | Màu chữ | 14 | 6 |
 | Màu nền | 15 | 4 |
-| Khung có viền đủ bốn cạnh | 39 | 0 |
 | Chữ đậm ngoài bảng | 46% | 23% |
 | Cỡ chữ | 7 | 4 |
 
-Đây là số đếm để tìm chỗ ồn. Ít hơn không tự nó là đẹp hơn: phải nhìn hình.
+Đây là số đếm để tìm chỗ ồn. Ít hơn không tự nó là đẹp hơn: người dùng xem bản 2 thấy tối giản quá mức, nên bản 3 lấy lại nền, khối và viền mảnh của B Phase 02 ([SK-PHASE-04](../../docs/decisions/sk-phase-04.md) mục 8, 10).
 
 ## Sửa trước
 
