@@ -18,8 +18,10 @@ const SoKhachV7ChiaCot = (() => {
   const ROUTE_LONG = 420;
   const SHIPPER_MAX = 240;
   const SHIPPER_MIN = 90;
-  const RECON_ROUTE_MIN = 100;
-  const RECON_AMOUNT = 200;
+  // Kiểu Đối soát, [ít nhất, vừa, nhiều nhất]. Cột Thành tiền chứa cả nhãn việc: 214 đủ nhãn dài nhất khi nhãn nằm dưới số, 244 đủ số và một nhãn
+  // trên một dòng, 320 đủ nhãn dài hoặc hai nhãn; rộng hơn nữa thì số đứng xa nhãn.
+  const RECON_ROUTE = [88, 160];
+  const RECON_AMOUNT = [214, 244, 320];
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -97,7 +99,7 @@ const SoKhachV7ChiaCot = (() => {
 
   /**
    * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền; Shipper, Consignee (giữa Hãng tàu
-   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Thành tiền rộng thêm cho nhãn việc còn thiếu đứng cạnh số. Chỗ dư: Tuyến tới trần, rồi chia đều.
+   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Chỗ dư: Tuyến tới trần, Thành tiền đủ hai nhãn, rồi chia đều cho các cột trừ STT và Thành tiền.
    * @param {number[]} base bề ngang tối thiểu của từng cột (baseWidths)
    * @param {{ fit: number, route: number, routeNeed?: number }} opts
    * @returns {number[]}
@@ -105,18 +107,22 @@ const SoKhachV7ChiaCot = (() => {
   function reconWidths(base, { fit, route, routeNeed = 0 }) {
     const last = base.length - 1;
     const wide = base.map((value, index) => index > route && index < last ? 0 : value);
-    wide[route] = RECON_ROUTE_MIN;
-    wide[last] = RECON_AMOUNT;
-    const total = () => wide.reduce((sum, value) => sum + value, 0);
-    if (Math.floor(fit) < total()) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
-    // Khung 768px: STT, Hãng tàu về mức của sổ có cột Cước tàu để bảng không phải cuộn ngang.
-    if (fit && Math.floor(fit) < total()) { wide[0] = Math.min(wide[0], 48); wide[2] = Math.min(wide[2], 72); }
-    const spare = Math.max(0, Math.floor(fit) - total());
-    const toRoute = Math.min(spare, routeCap(routeNeed) - wide[route]);
-    const grow = wide.flatMap((value, index) => value && index ? [index] : []);
-    const each = Math.floor((spare - toRoute) / grow.length);
+    wide[route] = RECON_ROUTE[1];
+    wide[last] = RECON_AMOUNT[1];
+    const spare = () => Math.floor(fit) - wide.reduce((sum, value) => sum + value, 0);
+    if (spare() < 0) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
+    // Khung hẹp (768px): STT, Hãng tàu về mức của sổ có cột Cước tàu, rồi Thành tiền (nhãn xuống dòng dưới được), cuối cùng mới tới Tuyến nhường để
+    // bảng không phải cuộn ngang.
+    if (fit && spare() < 0) {
+      wide[0] = Math.min(wide[0], 48);
+      wide[2] = Math.min(wide[2], 72);
+      for (const [index, least] of [[last, RECON_AMOUNT[0]], [route, RECON_ROUTE[0]]]) wide[index] = Math.max(least, wide[index] + Math.min(0, spare()));
+    }
+    for (const [index, most] of [[route, routeCap(routeNeed)], [last, RECON_AMOUNT[2]]]) wide[index] += Math.max(0, Math.min(spare(), most - wide[index]));
+    const grow = wide.flatMap((value, index) => value && index && index < last ? [index] : []);
+    const each = Math.max(0, Math.floor(spare() / grow.length));
     for (const index of grow) wide[index] += each;
-    wide[route] += spare - each * grow.length;
+    wide[route] += Math.max(0, spare());
     return wide;
   }
 

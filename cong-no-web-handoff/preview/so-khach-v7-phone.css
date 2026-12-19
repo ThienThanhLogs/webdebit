@@ -19,7 +19,8 @@
 .ph-line.part{padding-left:16px}
 .ph-line.total{margin-top:4px;padding:8px 0;border-top:2px solid #1a1a19;font-size:22px;font-weight:700}
 .ph-line.total>span:first-child{color:inherit;font-size:15px}
-.ph-ask{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:4px -16px 0;padding:4px 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask{margin:4px -16px 0;padding:0 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask>div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:4px 0}.ph-ask>div+div{border-top:2px solid var(--surface)}
 .ph-ask small{display:block;font-size:14px;font-weight:400}
 .ph-ask b{flex:none;font-size:16px}
 .ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
@@ -60,12 +61,16 @@
   #the-so .trip-card tr.ph-row.sheet-conflict{background:var(--sc-soft)}
   #the-so .trip-card tr.sheet-waiting,#the-so .trip-card tr.booking-missing{display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   #the-so .trip-card tr.ph-row:active{background:#eaf2fc}
-  #the-so .trip-card .ph-cont small,#the-so .trip-card .ph-cont button,#the-so .trip-card .ph-cont input,
+  #the-so .trip-card .ph-cont small:not(.ph-why),#the-so .trip-card .ph-cont button,#the-so .trip-card .ph-cont input,
   #the-so .trip-card .ph-amt small,#the-so .trip-card .ph-amt button:not(.row-tag){display:none}
   #the-so .trip-card .ph-amt .row-tag{min-height:0;padding:2px 8px;font-size:14px}
   #the-so .trip-card tr.ph-tagged>td.ph-amt>.ph-orig{display:none}
   /* Hình dáng và màu là .cn-tag chung (CHUAN-GIAO-DIEN-01); ngoài điện thoại nhãn này ẩn. */
   #the-so .trip-card .ph-tag{display:inline-flex}
+  /* Lý do còn việc, chữ nhỏ dưới số container (so-khach-v7-phone-ui.js whyOf), mỗi việc một dòng; ngày và số tiền ngang với số container. */
+  #the-so .trip-card tr.ph-row.ph-asked>td{align-items:flex-start;padding:5px 0}
+  #the-so .trip-card tr.ph-row.ph-asked>td.ph-cont{flex-direction:column}
+  #the-so .trip-card .ph-why{display:block;max-width:100%;overflow:hidden;color:var(--warning);font:400 13px/1.3 "Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:0;text-overflow:ellipsis}
   /* Dòng điều chỉnh và dòng cộng tháng: nhãn trái, số phải. */
   #the-so .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 12px;border-bottom:1px solid #e9ecf0}
   #the-so .trip-card tr.adjustment>td{display:block;padding:0;border:0;background:none}

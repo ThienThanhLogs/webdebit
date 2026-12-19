@@ -724,3 +724,14 @@ test('Gói 8: nút phụ không khung khi đứng yên, mép trái và mép ph�
     await shot(`goi-8-${width}`);
   }
 }, handoff));
+
+// Audit Sổ khách 19/12/2026, Q06: tháng khách chưa trả từng hiện "− 0".
+test('Dải tháng: số 0 không mang dấu cộng hay trừ, có số thì dấu vẫn sát số', async () => withPage(async ({ page }) => {
+  const signs = () => page.evaluate(() => ['.month-charges', '.month-received'].map(selector => {
+    const number = document.querySelector(`${selector} b`);
+    return [number.textContent, getComputedStyle(number, '::before').content.replace(/[^+−]/g, '')];
+  }));
+  assert.deepEqual(await signs(), [['143.000.000', '+'], ['0', '']]);
+  await viewMonth(page, '2026-10');
+  assert.deepEqual(await signs(), [['0', ''], ['0', '']]);
+}, world => { world.receipts = []; world.todayMonth = '2026-10-01'; }));

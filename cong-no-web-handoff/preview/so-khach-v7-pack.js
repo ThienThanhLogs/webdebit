@@ -962,32 +962,59 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
 })();
 ;
 /* Ô chú thích khi rê chuột hoặc focus bàn phím, dùng chung cho Tổng quan, Bảng thu, Sổ khách (gom từ dashboard-v7.js 4/11/2026): phần tử có
-   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử. Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>. */
+   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử. Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
+   full(phần tử): chỗ chữ bị cắt "…" chứa phần tử đó (chữ đủ ở `title`), không thì null. Chuột đã có title; bàn phím và chạm không đọc được title
+   nên Tab tới thì hiện ở đây, chạm lần đầu chỉ để đọc, chạm lần nữa mới bấm. */
 globalThis.DataTip = (() => {
   'use strict';
-  function mount(scope) {
+  function mount(scope, { full = () => null } = {}) {
     const tip = document.getElementById('tip');
-    const hide = () => { tip.hidden = true; };
-    function show(el) {
-      if (el.disabled || !el.dataset.tip) return hide();
-      tip.replaceChildren(...el.dataset.tip.split('\n').map((line, index) => {
-        const node = document.createElement(index === 0 ? 'b' : 'span');
-        node.textContent = line;
-        return node;
-      }));
-      tip.hidden = false;
-      const box = el.getBoundingClientRect();
-      const start = el.dataset.tipAlign === 'end' ? box.right - tip.offsetWidth : box.left + box.width / 2 - tip.offsetWidth / 2;
+    let shown = null, touched = null;
+    const hide = () => { tip.hidden = true; shown = null; };
+    function place() {
+      const box = shown.getBoundingClientRect();
+      const start = shown.dataset.tipAlign === 'end' ? box.right - tip.offsetWidth : box.left + box.width / 2 - tip.offsetWidth / 2;
       const left = Math.min(Math.max(8, start), innerWidth - tip.offsetWidth - 8);
       const above = box.top - tip.offsetHeight - 8;
       tip.style.left = `${left}px`;
-      tip.style.top = `${above > 8 && el.dataset.tipSide !== 'below' ? above : box.bottom + 8}px`;
+      tip.style.top = `${above > 8 && shown.dataset.tipSide !== 'below' ? above : box.bottom + 8}px`;
+    }
+    function show(el) {
+      const text = el.dataset.tip ?? el.title;
+      if (el.disabled || !text) return hide();
+      tip.replaceChildren(...(el.dataset.tip ? text.split('\n').map((line, index) => {
+        const node = document.createElement(index === 0 ? 'b' : 'span');
+        node.textContent = line;
+        return node;
+      }) : [text]));
+      tip.hidden = false;
+      shown = el;
+      place();
     }
     const tipOf = target => target.closest?.(`${scope} [data-tip]`);
-    document.addEventListener('pointerover', event => { const el = tipOf(event.target); if (el) show(el); else hide(); });
-    document.addEventListener('focusin', event => { const el = tipOf(event.target); if (el) show(el); else hide(); });
+    const byKeyboard = () => Boolean(shown?.matches(':focus-visible') || shown?.querySelector(':focus-visible'));
+    document.addEventListener('pointerover', event => { const el = tipOf(event.target); if (el) show(el); else if (!shown?.contains(event.target)) hide(); });
+    // Tiêu điểm do chuột, chạm hay do trang đặt lại sau một cú bấm (đóng hộp) thì không tự bật chú thích.
+    document.addEventListener('focusin', event => {
+      const el = tipOf(event.target) ?? full(event.target);
+      if (!el) hide(); else if (event.target.matches(':focus-visible')) show(el);
+    });
     document.addEventListener('focusout', hide);
-    addEventListener('scroll', hide, { passive: true });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
+    // Tab tới một ô có thể tự cuộn trang hay khung bảng: chú thích đi theo ô đó, các lúc khác cuộn là tắt.
+    addEventListener('scroll', () => { if (byKeyboard()) place(); else hide(); }, { capture: true, passive: true });
+    document.addEventListener('pointerdown', event => {
+      const el = event.pointerType === 'touch' ? full(event.target) : null;
+      touched = el === shown ? null : el;
+    }, true);
+    document.addEventListener('click', event => {
+      const el = touched;
+      touched = null;
+      if (!el?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      show(el);
+    }, true);
   }
   return { mount };
 })();
@@ -3529,7 +3556,7 @@ const SoKhachV7Ctx = (() => {
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet split', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month offset pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month offset pay phone price ps sheet split trips vat view', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
     cell: ['core', 'hàm', 'pay trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
@@ -3635,12 +3662,12 @@ const SoKhachV7Ctx = (() => {
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
-    psOpen: ['ps', 'móc', 'loc view', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
-    reconOn: ['view', 'hàm', 'core month', 'bảng chuyến đang ở kiểu Đối soát: ẩn giá, phụ phí, VAT (SO-DOI-SOAT-01); điện thoại luôn false'],
-    showAllColumns: ['view', 'hàm', 'ps', 'đang Đối soát thì về Chi tiết (vẽ lại) trước khi đưa người dùng tới ô giá hay ô phụ phí'],
+    psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
+    psPlace: ['ps', 'móc', 'core', 'đặt lại hộp phụ phí đang mở cạnh nhãn hay ô của nó, sau khi nhãn của Đối soát và bề ngang cột đã xong'],
+    reconOn: ['view', 'hàm', 'core fee month', 'bảng chuyến đang ở kiểu Đối soát: ẩn giá, phụ phí, VAT (SO-DOI-SOAT-01); điện thoại luôn false'],
     viewButtons: ['view', 'hàm', 'month', 'hai nút Đối soát | Chi tiết trên thanh bảng chuyến'],
-    viewAfterRender: ['view', 'hàm', 'core', 'ẩn ô của cột bề ngang 0 và đặt nhãn việc còn thiếu cạnh Thành tiền, sau khi vẽ'],
-    markCutNumbers: ['view', 'hàm', 'core', 'số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31), sau khi chia xong bề ngang cột'],
+    viewAfterRender: ['view', 'hàm', 'core', 'ẩn ô của cột bề ngang 0 và đặt nhãn từng việc còn thiếu cạnh Thành tiền, sau khi vẽ'],
+    markCut: ['view', 'hàm', 'core', 'chữ bị cắt "…" đọc đủ khi rê chuột, Tab, chạm; số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31); sau khi chia xong bề ngang cột'],
     openPays: ['month', 'hàm', 'entry loc', 'màn hẹp: mở danh sách phiếu đang thu gọn trước khi tới một phiếu'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
     phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
@@ -3970,7 +3997,13 @@ globalThis.LichSuCau = (() => {
   const statusOf = row => row.classList.contains('sheet-new') ? 'duyet'
     : row.classList.contains('sheet-conflict') && !row.dataset.row ? 'khac'
       : row.querySelector('td.missing') ? 'chua' : null;
-  // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet), nút và ô chọn.
+  // Việc còn thiếu của một hàng đã có số: Thành tiền chưa trừ cước tàu (chữ cam), phụ phí cần xem (tam giác ở góc). Màu và dấu không tự nói
+  // được là việc gì nên dưới số container mỗi việc một dòng chữ (cột này còn chỗ; đặt dưới số tiền thì cột tiền nở ra, số container bị cắt ở
+  // máy 360px); chỉ lấy phần trước dấu phẩy của nhãn (so-khach-v7-ps-ui.js).
+  const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
+  const whyOf = row => [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []),
+    ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
+  // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet, lý do), nút và ô chọn.
   const textOf = td => {
     if (!td) return '–';
     const sum = td.querySelector('.fee-sum');
@@ -3985,7 +4018,8 @@ globalThis.LichSuCau = (() => {
     const box = card();
     if (!box) { close(false); return; }
     const labels = labelsOf(box);
-    const marks = [['ph-date', labels.indexOf('Ngày chuyến')], ['ph-cont', labels.indexOf('Số container')], ['ph-amt', labels.length - 1]];
+    const contAt = labels.indexOf('Số container');
+    const marks = [['ph-date', labels.indexOf('Ngày chuyến')], ['ph-cont', contAt], ['ph-amt', labels.length - 1]];
     if (marks.some(([, index]) => index < 0)) return;
     const heads = box.querySelectorAll('.ledger-head th');
     for (const [name, index] of marks) heads[index]?.classList.add(name);
@@ -4004,6 +4038,11 @@ globalThis.LichSuCau = (() => {
         amount.append(original);
         row.classList.add('ph-tagged');
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
+      }
+      const why = narrow() ? whyOf(row) : [];
+      if (why.length) {
+        row.classList.add('ph-asked');
+        row.cells[contAt].insertAdjacentHTML('beforeend', why.map(text => `<small class="ph-why">${escape(text)}</small>`).join(''));
       }
     }
     box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
@@ -4045,10 +4084,12 @@ globalThis.LichSuCau = (() => {
           : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
-    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ ô Khác nên có một dòng cam ngay dưới Thành tiền.
+    // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
+    const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
+      .map(item => `<div><span>${escape(item.ask)}${item.sub ? `<small>${escape(item.sub)}</small>` : ''}</span><b>${escape(item.sum)}</b></div>`).join('');
     const stt = textOf(cells[0]);
-    return { infos, ask: ask ? `<span>${escape(ask.ask)}${ask.sub ? `<small>${escape(ask.sub)}</small>` : ''}</span><b>${escape(ask.sum)}</b>` : '', title: textOf(cells[at('Số container')]),
+    return { infos, asks, title: textOf(cells[at('Số container')]),
       sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
@@ -4088,8 +4129,8 @@ globalThis.LichSuCau = (() => {
     const index = rows.indexOf(row);
     const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
     const ask = box.querySelector('.ph-ask');
-    ask.hidden = !view.ask;
-    ask.innerHTML = view.ask;
+    ask.hidden = !view.asks;
+    ask.innerHTML = view.asks;
     box.querySelector('.ph-at').textContent = `${asks ? 'Cần xem' : 'Chuyến'} ${at + 1}/${count}`;
     box.querySelector('.ph-nav').hidden = count < 2;
     const [prev, next] = ['prev', 'next'].map(name => box.querySelector(`[data-ph="${name}"]`));
@@ -6013,7 +6054,9 @@ globalThis.LichSuCau = (() => {
   function closeDrawer() {
     const back = drawer?.target;
     drawer = null; renderDrawer();
-    if (back) root.querySelector(`.fee-other[data-fee-target="${back}"]`)?.focus();
+    // Đối soát ẩn ô Khác: về nhãn phụ phí của dòng, khoản đã xử lý xong thì về ô Thành tiền.
+    const cell = back && root.querySelector(`.fee-other[data-fee-target="${back}"]`), row = cell?.closest('tr');
+    (ctx.reconOn() && row ? row.querySelector('.trip-todo[data-ps-row]') ?? row.lastElementChild : cell)?.focus();
   }
   async function drawerCommand(action, fields, items) {
     if (!await confirmRecount(items)) return;
@@ -10849,42 +10892,43 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return sum ? [[label, `${vnd(sum.beforeVnd)} <span aria-hidden="true">→</span><span class="sr-only"> thành </span> ${strong(vnd(sum.afterVnd))}`]] : [];
   }
   // Một câu hỏi thành chữ cho từng chỗ: short, sub, sum là một dòng của danh sách; tip là chú thích khi rê chuột; title, rows, text là
-  // hộp trả lời; note là câu cho khung chi tiết trên điện thoại. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
+  // hộp trả lời; note là câu cho khung chi tiết trên điện thoại; todo là chữ trên nhãn việc cạnh Thành tiền (Đối soát, điện thoại), phần
+  // trước dấu phẩy đứng một mình vẫn đủ nghĩa. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
   // Khoản chưa vào nợ ghi "chưa tính" và số trơn, dấu + chỉ đứng sau chữ "lệch" (soát UX 17/12/2026 mục 2).
   function explain(item) {
     const ps = big(item.ps_total), web = big(item.web_total) ?? 0n;
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
-      case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
+      case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', todo: 'phí chưa tính', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
         title: 'Phụ phí chưa tính khách', rows: [['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
         note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
       case 'TOTAL_DIFF': {
         if (ps === null) return null;
         const diff = ps - web, size = vnd(diff < 0n ? -diff : diff);
-        return { short: 'Lệch bảng chi phí', sub: `Sổ đang tính ${vnd(web)}`, sum: vnd(ps), tip: `Bảng chi phí ghi ${vnd(ps)} đ, sổ tính ${vnd(web)} đ`,
+        return { short: 'Lệch bảng chi phí', todo: 'lệch phí', sub: `Sổ đang tính ${vnd(web)}`, sum: vnd(ps), tip: `Bảng chi phí ghi ${vnd(ps)} đ, sổ tính ${vnd(web)} đ`,
           title: 'Phụ phí lệch bảng chi phí', rows: [['Bảng chi phí ghi', `${vnd(ps)} đ`], ['Sổ khách đang tính', `${vnd(web)} đ`],
             [`Sổ khách tính ${diff > 0n ? 'thiếu' : 'thừa'}`, strong(`${size} đ`), 'ps-diff'], ...afterRow(item, 'Thành tiền nếu sửa')],
           note: `Phụ phí trên bảng chi phí lệch ${CongNoFormat.money(diff, { sign: true, unit: true })} so với sổ; Thành tiền theo số của sổ.`, no: 'Giữ như sổ', fee: 'Sửa theo bảng…' };
       }
       case 'PS_BAD_AMOUNT': {
         const odd = model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? CongNoFormat.BLANK;
-        return { short: 'Bảng ghi số lẻ', sub: item.ps_source, sum: odd, tip: `Bảng chi phí ghi số lẻ ${odd}`,
+        return { short: 'Bảng ghi số lẻ', todo: 'phí số lẻ', sub: item.ps_source, sum: odd, tip: `Bảng chi phí ghi số lẻ ${odd}`,
           title: 'Bảng chi phí ghi số lẻ', text: badAmountText(item), no: 'Không tính', fee: 'Tính khách…' };
       }
-      case 'PS_TYPO': return { short: 'Bảng có thể gõ sai', sub: 'Gõ sai thì sửa trên bảng chi phí', sum: item.ps_value ?? CongNoFormat.BLANK, tip: `Bảng chi phí ghi ${cell ?? 'số lạ'}, có thể gõ sai`,
+      case 'PS_TYPO': return { short: 'Bảng có thể gõ sai', todo: 'phí gõ sai?', sub: 'Gõ sai thì sửa trên bảng chi phí', sum: item.ps_value ?? CongNoFormat.BLANK, tip: `Bảng chi phí ghi ${cell ?? 'số lạ'}, có thể gõ sai`,
         title: 'Bảng chi phí có thể gõ sai', text: `${cell ? `Ô ${cell} nhỏ bất thường.` : item.message} Gõ sai thì sửa trên bảng chi phí, lần đọc sau web tự cập nhật.`, no: 'Số đúng, bỏ qua' };
-      case 'TYPED_CONFLICT': return { short: 'Khác loại phụ phí', sub: 'Tổng tiền bằng nhau', sum: ps === null ? CongNoFormat.BLANK : vnd(ps), tip: 'Bảng chi phí chia loại phụ phí khác sổ',
+      case 'TYPED_CONFLICT': return { short: 'Khác loại phụ phí', todo: 'khác loại phí, tổng đúng', sub: 'Tổng tiền bằng nhau', sum: ps === null ? CongNoFormat.BLANK : vnd(ps), tip: 'Bảng chi phí chia loại phụ phí khác sổ, tổng tiền bằng nhau',
         title: 'Loại phụ phí khác bảng chi phí', text: 'Tổng tiền bằng nhau, nhưng sổ khách chia loại phụ phí khác bảng chi phí.', no: 'Giữ như sổ', fee: 'Chia lại…' };
       case 'NEED_HEALTH': case 'NEED_KD': {
-        const name = item.status === 'NEED_HEALTH' ? 'Health cert' : 'Kiểm định';
-        return { short: `Có ${name}`, sub: 'Bảng không ghi giá', sum: CongNoFormat.BLANK, tip: `Có ${name}, chưa có giá`, title: `Có ${name}, chưa có giá`,
+        const health = item.status === 'NEED_HEALTH', name = health ? 'Health cert' : 'Kiểm định';
+        return { short: `Có ${name}`, todo: health ? 'chưa giá Health' : 'chưa giá kiểm định', sub: 'Bảng không ghi giá', sum: CongNoFormat.BLANK, tip: `Có ${name}, chưa có giá`, title: `Có ${name}, chưa có giá`,
           text: `Bảng chi phí đánh dấu chuyến này có ${name} nhưng không ghi giá.`, no: 'Không tính', fee: 'Nhập giá…' };
       }
-      case 'PS_SOURCE_ERROR': return { short: 'Bộ lập bill báo lỗi', sub: item.message, sum: CongNoFormat.BLANK, tip: 'Bộ lập bill báo lỗi ở dòng này',
+      case 'PS_SOURCE_ERROR': return { short: 'Bộ lập bill báo lỗi', todo: 'bill báo lỗi', sub: item.message, sum: CongNoFormat.BLANK, tip: 'Bộ lập bill báo lỗi ở dòng này',
         title: 'Bộ lập bill báo lỗi ở dòng này', text: `${item.message} Sửa trong bộ lập bill, lần đọc sau web tự cập nhật.`, no: 'Bỏ qua' };
       default: {
         const title = item.message || 'Phụ phí phát sinh cần xem';
-        return { short: title, sub: HINTS[item.status], sum: CongNoFormat.BLANK, tip: title, title, text: HINTS[item.status] };
+        return { short: title, todo: 'xem phí', sub: HINTS[item.status], sum: CongNoFormat.BLANK, tip: title, title, text: HINTS[item.status] };
       }
     }
   }
@@ -10897,6 +10941,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
   const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
+  // Chỗ hộp bám vào và tiêu điểm quay về. Kiểu Đối soát ẩn ô Khác nên là nhãn việc cạnh Thành tiền (so-khach-v7-kieu-bang-ui.js): mở hay
+  // đóng hộp không đổi kiểu bảng (SO-DOI-SOAT-01, sửa đổi 19/12/2026).
+  const ASKS = '.ps-mark,.trip-todo[data-ps-row]';
+  const anchorOf = key => { const mark = markOf(key); return mark && (mark.closest('tr').querySelector('.trip-todo[data-ps-row]') ?? mark); };
   function decorateAsks(review) {
     const groups = new Map();
     for (const item of review.filter(item => item.keepable && ASK.has(item.status))) {
@@ -10928,7 +10976,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       cell.removeAttribute('role');   // cả ô là nút trả lời: Tab dừng một lần ở nút, không dừng thêm ở ô
       cell.setAttribute('tabindex', '-1');
       cell.insertAdjacentHTML('beforeend', `<button type="button" class="ps-mark" data-ps-row="${escape(key)}" data-tip="${escape(tip)}&#10;Bấm để trả lời" data-tip-align="end" `
-        + `data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK ? '' : views[0].sum)}" data-sub="${escape(views.length > 1 ? tip : items[0].status === 'TOTAL_DIFF' ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
+        + `data-why="${escape([...new Set(views.map(view => view.todo))].join(' · '))}" data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK || items[0].status === 'TYPED_CONFLICT' ? '' : views[0].sum)}" `
+        + `data-sub="${escape(views.length > 1 ? tip : ['TOTAL_DIFF', 'TYPED_CONFLICT'].includes(items[0].status) ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
     }
   }
@@ -10962,10 +11011,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   }
   function placePop() {
     const pop = root.querySelector('.ps-pop');
-    const mark = markOf(openKey);
-    if (!pop || !mark) return;
+    const anchor = anchorOf(openKey);
+    if (!pop || !anchor) return;
     const body = pop.querySelector('.ps-pop-body');
-    const rect = mark.getBoundingClientRect();
+    const rect = anchor.getBoundingClientRect();
     body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
     // Hộp không che dải "Đến cont tiếp" (người dùng bấm tiếp khi hộp đang mở): trần là mép dưới dải. Mở xuống dưới ô; không đủ chỗ
@@ -10994,6 +11043,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (!items || !markOf(openKey)) { openKey = null; return; }
     root.insertAdjacentHTML('beforeend', `<div class="ps-pop" role="dialog" tabindex="-1" aria-label="Phụ phí phát sinh ${escape(items[0].container ?? '')}">`
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
+    psPlace();
+  }
+  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button.dataset.psRow === openKey)));
+  // Lõi gọi lại sau khi vẽ xong: nhãn của Đối soát và bề ngang cột chỉ có từ lúc đó.
+  function psPlace() {
+    if (!openKey) return;
+    markOpen();
     placePop();
   }
   // Bảng rộng hơn khung thì cột Khác nằm dưới cột Thành tiền đang ghim: cuộn ngang vừa đủ để thấy trọn ô, cột sau vẫn khuất hẳn.
@@ -11005,19 +11061,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   }
   // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.
   function openPop(key) {
-    ctx.showAllColumns();
     openKey = key;
     uncover(markOf(key));
-    root.querySelectorAll('.ps-mark').forEach(mark => mark.setAttribute('aria-expanded', String(mark.dataset.psRow === key)));
     renderPop();
     root.querySelector('.ps-pop')?.focus({ preventScroll: true });
   }
-  function closePop(focusMark) {
+  // back: trả tiêu điểm về chỗ đã mở hộp, không cuộn trang.
+  function closePop(back) {
     const key = openKey;
     openKey = null;
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
-    root.querySelectorAll('.ps-mark[aria-expanded="true"]').forEach(mark => mark.setAttribute('aria-expanded', 'false'));
-    if (focusMark) markOf(key)?.focus();
+    markOpen();
+    if (back) anchorOf(key)?.focus({ preventScroll: true });
   }
   // Danh sách mọi câu của sổ, trả lời từng dòng ngay tại đó: khỏi rê từng ô, và không câu nào chỉ nằm trong chú thích rê chuột.
   function listRow(item) {
@@ -11056,18 +11111,19 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (open) root.querySelector('.ps-asks')?.focus({ preventScroll: true });
     else if (focusOpener) opener?.focus();
   }
-  // Nút phủ ô Khác (ô bấm vào là mở Chi tiết phụ phí): bắt ở pha bắt sự kiện để bấm dấu chỉ mở hộp. Bấm ngoài hộp, ngoài danh sách thì đóng.
+  // Nút phủ ô Khác (ô bấm vào là mở Chi tiết phụ phí): bắt ở pha bắt sự kiện để bấm dấu chỉ mở hộp. Bấm ngoài hộp, ngoài danh sách thì đóng;
+  // bấm vào chỗ trống (không gì nhận tiêu điểm) thì tiêu điểm về chỗ đã mở hộp.
   document.addEventListener('click', event => {
     const inside = selector => event.target.closest?.(selector);
     if (listOpen && !inside('.ps-asks,.ps-list-open')) setList(false);
-    const mark = inside('.ps-mark');
+    const mark = inside(ASKS);
     if (mark && root.contains(mark)) {
       event.stopPropagation();
       event.preventDefault();
       if (openKey === mark.dataset.psRow) closePop(); else openPop(mark.dataset.psRow);
       return;
     }
-    if (openKey && !inside('.ps-pop')) closePop();
+    if (openKey && !inside('.ps-pop')) closePop(document.activeElement === document.body);
   }, true);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !(openKey || listOpen)) return;
@@ -11077,7 +11133,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const place = () => { placePop(); placeList(); };
   document.addEventListener('scroll', place, { capture: true, passive: true });
   window.addEventListener?.('resize', place);
-  globalThis.DataTip?.mount('#app');
   root.addEventListener('change', event => {
     const pick = event.target.closest('.ps-group-pick');
     if (!pick) return;
@@ -11159,7 +11214,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       // Điện thoại chỉ để xem: mở khung chi tiết của từng cont, không có hộp trả lời.
       if (ctx.phoneAsks?.(keys.map(entry => ({ key: rowKey(entry), month: monthKey(entry.month) })))) return;
       const item = keys[nextJump++ % keys.length];
-      ctx.showAllColumns();
       const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }
       row.scrollIntoView({ block: 'center' });
@@ -11263,7 +11317,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (at >= 0 && rows.length) rows[Math.min(at, rows.length - 1)].focus();
     showNotice(`Đã ghi câu trả lời cho ${done} cont; số nợ không đổi, Lịch sử ghi người chọn. Bảng chi phí đổi thì máy hỏi lại.`);
   }));
-  Object.assign(ctx, { psAfterRender, psOpen: openPop });
+  Object.assign(ctx, { psAfterRender, psPlace, psOpen: openPop });
 };
 ;
 /* Sổ khách V7 bản live — Một lần chuyển cho nhiều sổ (PHIEU-WEB-01 mục 2). Khung riêng cùng mẫu khung Ghi phiếu thu (ngoài #app),
@@ -13358,12 +13412,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — hai kiểu xem bảng chuyến (SO-DOI-SOAT-01, specs/v7-so-khach-doi-soat.md). Đối soát: container, hãng tàu, ngày,
- * tuyến và Thành tiền; chuyến còn thiếu việc có nhãn ngay cạnh Thành tiền, bấm nhãn là tới đúng ô phải làm. Chi tiết: bảng như cũ.
+ * tuyến và Thành tiền; mỗi việc còn thiếu của chuyến là một nhãn nói lý do ngay cạnh Thành tiền: thiếu giá, thiếu cước thì bấm nhãn là tới
+ * đúng ô phải gõ (về Chi tiết), phụ phí cần xem thì mở hộp trả lời ngay tại nhãn. Chi tiết: bảng như cũ.
  * Chưa bấm nút thì máy tính bảng (761–1100px, bảng Chi tiết không vừa khung) xem Đối soát, máy tính xem Chi tiết; đã bấm thì theo lựa chọn đó
  * tới khi tải lại trang. Cột ẩn chỉ có bề ngang 0 nên số ô của hàng, chép vùng và các phần tìm ô theo cột không đổi. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
-  const { root, redraw, columns } = ctx;
+  const { root, redraw, columns, escape } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
   let chosen = null;   // true: Đối soát, false: Chi tiết, null: theo khổ màn
   const reconOn = () => !match('(max-width: 760px)') && (chosen ?? match('(max-width: 1100px)'));
@@ -13377,8 +13432,24 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + button(false, 'Chi tiết', 'Thêm giá, phụ phí, VAT', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.5h18M9 9.5V20M15 9.5V20"/>') + '</div>';
   };
 
-  // Việc còn thiếu của một chuyến: [ô phải tới, chữ trên nhãn]. Chờ kiểm, đã loại, chờ duyệt đã có nhãn sẵn ở ô Thành tiền.
-  const TODO = [['td.unit-price.missing', 'chưa giá'], ['.ps-mark', 'hỏi phí'], ['td.fee-ask', 'thiếu cước']];
+  // Việc phải gõ ở một ô đang ẩn: [ô phải tới, chữ trên nhãn, chú thích]. Câu hỏi phụ phí lấy chữ từ dấu ở ô Khác (so-khach-v7-ps-ui.js).
+  // Chờ kiểm, đã loại, chờ duyệt đã có nhãn sẵn ở ô Thành tiền.
+  const TODO = { price: ['td.unit-price.missing', 'chưa giá', 'Chưa có giá\nBấm để tới ô giá'],
+    ocean: ['td.fee-ask', 'thiếu cước', 'Chưa trừ cước tàu, đang cao hơn số phải thu\nBấm để tới ô Cước tàu'] };
+  const todoTag = (data, text, tip) => `<button type="button" class="trip-todo cn-tag is-warning" ${data} data-tip="${escape(tip)}" data-tip-align="end">${escape(text)}</button>`;
+  function todoLabels(row) {
+    const key = escape(row.dataset.row), ask = row.querySelector('.ps-mark')?.dataset;
+    const tags = Object.entries(TODO).filter(([, [selector]]) => row.querySelector(selector))
+      .map(([name, [, text, tip]]) => todoTag(`data-todo="${name}" data-todo-row="${key}"`, text, tip));
+    if (ask) tags.push(todoTag(`data-ps-row="${key}" aria-haspopup="dialog" aria-expanded="false"`, ask.why, ask.tip));
+    if (!tags.length) return;
+    // Nhãn lấy phần còn lại bên trái số. Nút ⋯ ở lại làm con trực tiếp của ô (CSS đặt nó tuyệt đối theo ô).
+    const amount = row.lastElementChild, due = document.createElement('div');
+    due.className = 'trip-due';
+    due.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
+    due.insertAdjacentHTML('afterbegin', `<span class="trip-todos">${tags.join('')}</span>`);
+    amount.prepend(due);
+  }
 
   function viewAfterRender() {
     const hidden = columns.hidden();
@@ -13390,38 +13461,71 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (row.matches('.subtotal')) { [...row.cells].slice(1, -1).forEach(cell => cell.classList.add('col-off')); continue; }
       if (row.cells.length !== count) continue;
       for (const index of hidden) row.cells[index].classList.add('col-off');
-      if (!row.dataset.row) continue;
-      const todo = TODO.find(([selector]) => row.querySelector(selector));
-      if (todo) row.lastElementChild.insertAdjacentHTML('afterbegin', `<button type="button" class="trip-todo cn-tag is-warning">${todo[1]}</button>`);
+      if (row.dataset.row) todoLabels(row);
     }
   }
+  // Khoảng còn thấy của một hàng, giữa hai cột ghim. Dòng cộng và dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn.
+  const openSpan = row => ({ right: row.lastElementChild.getBoundingClientRect().left,
+    left: getComputedStyle(row.cells[1]).position === 'sticky' ? row.cells[1].getBoundingClientRect().right : row.closest('.trip-body-scroll').getBoundingClientRect().left });
+  const textBox = td => {
+    const text = document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode();
+    if (!text) return null;
+    const range = document.createRange();
+    range.selectNode(text);
+    return range.getBoundingClientRect();
+  };
   // SO-GON-08 mục 31: bảng cuộn ngang dừng giữa một cột thì cột ghim che một phần con số, đọc nhầm thành số khác ("81.200" của
   // 81.200.000). Ô có chữ số bị che hiện "…" ở phía còn thấy; cuộn tới đủ ô thì số hiện lại. Chữ trong ô giữ nguyên (chép, trình đọc màn).
   function markCutNumbers() {
-    if (typeof root.querySelectorAll !== 'function') return;
     const cells = [...root.querySelectorAll('.trip-body-scroll tr>td.num:not(:last-child)')];
     const sides = cells.map(td => {
-      const row = td.parentElement, right = row.lastElementChild.getBoundingClientRect().left;
-      // Dòng cộng và dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn.
-      const left = getComputedStyle(row.cells[1]).position === 'sticky' ? row.cells[1].getBoundingClientRect().right : td.closest('.trip-body-scroll').getBoundingClientRect().left;
-      const text = document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode();
-      if (!text) return '';
-      const range = document.createRange();
-      range.selectNode(text);
-      const shown = range.getBoundingClientRect();
+      const { left, right } = openSpan(td.parentElement), shown = textBox(td);
+      if (!shown) return '';
       if (shown.left >= right - 1 || shown.right <= left + 1) return '';   // khuất hẳn (1px sai số)
       return shown.right > right + 1 ? 'right' : shown.left < left - 1 ? 'left' : '';
     });
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
   }
+  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
+  // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
+  const CUT = '.trip-list td:not(.col-off),.pay-note';
+  function markCutText(box) {
+    const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
+    // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con.
+    const cut = text && !box.querySelector('input')
+      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.scrollWidth > part.clientWidth);
+    const own = box.title && box.dataset.cutTitle !== '1';
+    if (cut) {
+      if (!own) box.title = text;
+      box.dataset.cutTitle = own ? 'own' : '1';
+      if (!box.matches('[tabindex]') && !box.querySelector('[tabindex],a,button')) { box.tabIndex = 0; box.dataset.cutTab = ''; }
+    } else if (box.dataset.cutTitle) {
+      if (!own) box.removeAttribute('title');
+      if (box.dataset.cutTab === '') box.removeAttribute('tabindex');
+      delete box.dataset.cutTitle; delete box.dataset.cutTab;
+    }
+  }
+  function markCut() {
+    if (typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll(CUT).forEach(markCutText);
+    markCutNumbers();
+  }
+  // Tính lại lúc rê chuột hay Tab vào: sửa tại ô đổi chữ mà không vẽ lại cả sổ.
+  for (const type of ['mouseover', 'focusin']) root.addEventListener(type, event => { const box = event.target.closest?.(CUT); if (box) markCutText(box); });
+  // Ô chú thích chung của trang; điện thoại đọc chữ đủ ở khung chi tiết.
+  globalThis.DataTip?.mount('#app', { full: target => match('(max-width: 760px)') ? null : target.closest?.('[data-cut-title]') });
+  // Tab tới ô nằm một phần dưới cột ghim: trình duyệt coi là đã thấy nên không cuộn, số vẫn là "…". Cuộn thêm cho lộ hết ô và hết con số (phông
+  // rộng thì số dài tràn khỏi ô).
+  root.addEventListener('focusin', event => {
+    const td = event.target.closest?.('.trip-body-scroll tr[data-row]>td:not(:last-child)');
+    if (!td || td.cellIndex < 2 || !event.target.matches(':focus-visible')) return;
+    const { left, right } = openSpan(td.parentElement), box = td.getBoundingClientRect();
+    const end = Math.max(box.right, td.matches('.num') ? textBox(td)?.right ?? 0 : 0);
+    td.closest('.trip-body-scroll').scrollLeft += Math.max(0, end - right) || Math.min(0, box.left - left);
+  });
   // Sự kiện cuộn không nổi lên, nghe ở pha bắt.
   root.addEventListener('scroll', event => { if (event.target.matches?.('.trip-body-scroll')) markCutNumbers(); }, { capture: true, passive: true });
 
-  function showAllColumns() {
-    if (!reconOn()) return;
-    chosen = false;
-    redraw();
-  }
   root.addEventListener('click', event => {
     const choice = event.target.closest('.view-switch button');
     if (choice) {
@@ -13432,14 +13536,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       root.querySelector(`.view-switch [data-recon="${recon}"]`)?.focus({ preventScroll: true });
       return;
     }
-    const todo = event.target.closest('.trip-todo');
+    const todo = event.target.closest('.trip-todo[data-todo]')?.dataset;
     if (!todo) return;
-    const key = todo.closest('tr').dataset.row;
-    showAllColumns();
-    const row = root.querySelector(`.trip-list tr[data-row="${CSS.escape(key)}"]`);
-    const selector = TODO.map(([name]) => name).find(name => row?.querySelector(name));
-    if (selector === '.ps-mark') { ctx.psOpen?.(key); return; }
-    const cell = selector && row.querySelector(selector);
+    chosen = false;
+    redraw();
+    const cell = root.querySelector(`.trip-list tr[data-row="${CSS.escape(todo.todoRow)}"]`)?.querySelector(TODO[todo.todo][0]);
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     cell?.focus({ preventScroll: true });
   });
@@ -13448,7 +13549,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const refresh = event.target.closest?.('#refresh-data');
     if (refresh) refresh.dataset.tip = `Làm mới từ Sheet\n${document.querySelector('#updated-at')?.textContent ?? ''}`;
   });
-  Object.assign(ctx, { reconOn, showAllColumns, viewButtons, viewAfterRender, markCutNumbers });
+  Object.assign(ctx, { reconOn, viewButtons, viewAfterRender, markCut });
 };
 ;
 /* Sổ khách V7 bản live — công thức của ô máy tính, như Excel (CONG-THUC-O-01, specs/v7-cong-thuc-o.md). Bấm (hay đi bàn phím tới) ô
@@ -13628,8 +13729,10 @@ const SoKhachV7ChiaCot = (() => {
   const ROUTE_LONG = 420;
   const SHIPPER_MAX = 240;
   const SHIPPER_MIN = 90;
-  const RECON_ROUTE_MIN = 100;
-  const RECON_AMOUNT = 200;
+  // Kiểu Đối soát, [ít nhất, vừa, nhiều nhất]. Cột Thành tiền chứa cả nhãn việc: 214 đủ nhãn dài nhất khi nhãn nằm dưới số, 244 đủ số và một nhãn
+  // trên một dòng, 320 đủ nhãn dài hoặc hai nhãn; rộng hơn nữa thì số đứng xa nhãn.
+  const RECON_ROUTE = [88, 160];
+  const RECON_AMOUNT = [214, 244, 320];
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -13707,7 +13810,7 @@ const SoKhachV7ChiaCot = (() => {
 
   /**
    * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền; Shipper, Consignee (giữa Hãng tàu
-   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Thành tiền rộng thêm cho nhãn việc còn thiếu đứng cạnh số. Chỗ dư: Tuyến tới trần, rồi chia đều.
+   * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Chỗ dư: Tuyến tới trần, Thành tiền đủ hai nhãn, rồi chia đều cho các cột trừ STT và Thành tiền.
    * @param {number[]} base bề ngang tối thiểu của từng cột (baseWidths)
    * @param {{ fit: number, route: number, routeNeed?: number }} opts
    * @returns {number[]}
@@ -13715,18 +13818,22 @@ const SoKhachV7ChiaCot = (() => {
   function reconWidths(base, { fit, route, routeNeed = 0 }) {
     const last = base.length - 1;
     const wide = base.map((value, index) => index > route && index < last ? 0 : value);
-    wide[route] = RECON_ROUTE_MIN;
-    wide[last] = RECON_AMOUNT;
-    const total = () => wide.reduce((sum, value) => sum + value, 0);
-    if (Math.floor(fit) < total()) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
-    // Khung 768px: STT, Hãng tàu về mức của sổ có cột Cước tàu để bảng không phải cuộn ngang.
-    if (fit && Math.floor(fit) < total()) { wide[0] = Math.min(wide[0], 48); wide[2] = Math.min(wide[2], 72); }
-    const spare = Math.max(0, Math.floor(fit) - total());
-    const toRoute = Math.min(spare, routeCap(routeNeed) - wide[route]);
-    const grow = wide.flatMap((value, index) => value && index ? [index] : []);
-    const each = Math.floor((spare - toRoute) / grow.length);
+    wide[route] = RECON_ROUTE[1];
+    wide[last] = RECON_AMOUNT[1];
+    const spare = () => Math.floor(fit) - wide.reduce((sum, value) => sum + value, 0);
+    if (spare() < 0) for (let index = 3; index < route - 1; index += 1) wide[index] = 0;
+    // Khung hẹp (768px): STT, Hãng tàu về mức của sổ có cột Cước tàu, rồi Thành tiền (nhãn xuống dòng dưới được), cuối cùng mới tới Tuyến nhường để
+    // bảng không phải cuộn ngang.
+    if (fit && spare() < 0) {
+      wide[0] = Math.min(wide[0], 48);
+      wide[2] = Math.min(wide[2], 72);
+      for (const [index, least] of [[last, RECON_AMOUNT[0]], [route, RECON_ROUTE[0]]]) wide[index] = Math.max(least, wide[index] + Math.min(0, spare()));
+    }
+    for (const [index, most] of [[route, routeCap(routeNeed)], [last, RECON_AMOUNT[2]]]) wide[index] += Math.max(0, Math.min(spare(), most - wide[index]));
+    const grow = wide.flatMap((value, index) => value && index && index < last ? [index] : []);
+    const each = Math.max(0, Math.floor(spare() / grow.length));
     for (const index of grow) wide[index] += each;
-    wide[route] += spare - each * grow.length;
+    wide[route] += Math.max(0, spare());
     return wide;
   }
 
@@ -13887,7 +13994,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       const index = Number(col.className.slice(4));
       if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
     }
-    pinReceipts();   // chữ rê chuột của ô bị cắt "…" tính lại theo bề ngang mới
     return true;
   }
   // Chỉ số cột: chuyến 0..tripCols-1 (cụm phụ phí từ feeStart()). Bản fixture còn ba cột phiếu thu ở cuối; bản live không
@@ -14166,12 +14272,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
 
   // Góp ý 28/10/2026: cuộn xuống trong tháng vẫn thấy các khoản đã thu. SO-GON-02: phiếu thu là danh sách riêng
   // bên phải (không chung hàng với chuyến); cả danh sách dính khi vừa màn. Dài hơn màn thì để yên
-  // (không cắt khung: ô chọn sổ cấn trừ mở xuống dưới hàng nhập). Ô chữ chuyến bị cắt "…" thì rê chuột xem đủ.
+  // (không cắt khung: ô chọn sổ cấn trừ mở xuống dưới hàng nhập).
   // Bản fixture dính dưới dòng tháng; bản live (SO-GON-04: dòng tháng không dính nữa) dính dưới tiêu đề cột.
   function pinReceipts() {
     if (typeof root.querySelectorAll !== 'function' || typeof getComputedStyle !== 'function') return;
     const columnHead = live ? root.querySelector('.ledger-head') : null;
-    for (const td of root.querySelectorAll('.trip-list td')) cutTitle(td);
     for (const table of root.querySelectorAll('section > table.ledger')) {
       // Bản live (SO-GON-06) không còn danh sách phiếu bên phải để dính.
       const head = columnHead ?? table.querySelector('tr.month th'), stick = table.querySelector('.pay-stick');
@@ -14183,24 +14288,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     }
   }
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', pinReceipts);
-  // SK-N5: ô chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu…) có chữ rê chuột đủ chữ; ô đã có chữ rê chuột riêng thì giữ. Tính lại khi
-  // vẽ, đổi cỡ và lúc rê chuột vào ô (sửa tại ô đổi chữ mà không vẽ lại cả sổ). Tuyến ghép "nơi đi → nơi đến".
-  function cutTitle(td) {
-    if (td.title && !td.dataset.cutTitle) return;
-    const text = [...td.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
-    // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con.
-    const cut = [td, ...td.children, ...(td.querySelector('.route-in')?.children ?? [])].some(box => box.scrollWidth > box.clientWidth);
-    if (cut && text && !td.querySelector('input')) {
-      td.title = text;
-      td.dataset.cutTitle = '1';
-    } else if (td.dataset.cutTitle) {
-      td.removeAttribute('title');
-      delete td.dataset.cutTitle;
-    }
-  }
-  if (typeof root.addEventListener === 'function') {
-    root.addEventListener('mouseover', event => { const td = event.target.closest?.('.trip-list td'); if (td) cutTitle(td); });
-  }
 
   function render() {
     const chain = model.monthChain(book);
@@ -14414,7 +14501,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
         if (!width || Math.abs(width - fitWidth) <= 1) break;
         if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
       }
-      ctx.markCutNumbers(); ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
+      ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     let resizing = 0;
     if (typeof window.addEventListener === 'function') {

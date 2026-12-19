@@ -2,7 +2,7 @@
  * VAT thẳng cột với số, Tuyến đủ chỗ ở màn rộng. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage } = require('./so-khach-v7-browser-world');
+const { withPage, reload } = require('./so-khach-v7-browser-world');
 
 const OCEAN = 40, EXTRA = 41;
 const trip = (id, price, extra = {}) => ({ id, month: '2026-09-01', container: `DEMU70000${id}`, carrier: 'Tàu thử', shipper: 'Chủ thử',
@@ -41,12 +41,50 @@ const look = page => page.evaluate(() => {
   return { half, flush, dots: cells.filter(td => getComputedStyle(td, '::after').content === '"…"').length };
 });
 
-test('Bảng cuộn ngang: hỏi phí rồi Esc, cuộn tới đâu cũng không số nào bị cột ghim cắt đôi', async () => withPage(async ({ page }) => {
+// Audit Sổ khách 19/12/2026, SK08: số bị khuất phải đọc được bằng bàn phím mà không vào sửa.
+test('Bảng cuộn ngang: Tab qua từng ô của một dòng, tới ô nào cũng thấy đủ ô đó, không vào sửa', async () => withPage(async ({ page, world }) => {
+  const first = page.locator('tr[data-row="trip-12"]');
+  const stop = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.activeElement, td = el.closest('tr[data-row="trip-12"]>td');
+    if (!td) return done(null);
+    const row = td.parentElement, box = td.getBoundingClientRect(), pinned = td.cellIndex < 2 || td === row.lastElementChild;
+    const covered = pinned ? 0 : Math.max(box.right - row.lastElementChild.getBoundingClientRect().left,
+      getComputedStyle(row.cells[1]).position === 'sticky' ? row.cells[1].getBoundingClientRect().right - box.left : 0);
+    done({ column: td.cellIndex, covered: Math.max(0, Math.round(covered)), cut: td.dataset.cut ?? '', typing: Boolean(row.querySelector('input:not([type="checkbox"]),select')) });
+  }))));
+  for (const width of [800, 900, 1000]) {
+    await page.setViewportSize({ width, height: 900 });
+    await reload(page);   // khổ này mở sẵn ở Đối soát
+    await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();
+    await page.locator('[data-recon="false"]').click();
+    await page.locator('.ledger-book.fee-over').waitFor();
+    await first.locator('input[type="checkbox"]').focus();
+    const walk = async key => {
+      const seen = [];
+      for (let step = 0; step < 30; step += 1) {
+        await page.keyboard.press(key);
+        const at = await stop();
+        if (!at) break;
+        seen.push(at);
+      }
+      return seen;
+    };
+    const forth = await walk('Tab'), back = await walk('Shift+Tab');
+    for (const [way, seen] of [['Tab', forth], ['Shift+Tab', back]]) {
+      assert.ok(seen.length > 8, `${width} ${way}: đi qua ${seen.length} chỗ dừng`);
+      assert.deepEqual(seen.filter(at => at.covered > 1 || at.cut || at.typing), [], `${width} ${way}`);
+    }
+  }
+  assert.deepEqual(world.requests, []);
+}, book));
+
+test('Bảng cuộn ngang: mở hộp phụ phí rồi Esc, cuộn tới đâu cũng không số nào bị cột ghim cắt đôi', async () => withPage(async ({ page }) => {
   for (const width of [800, 1000, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.locator(`[data-recon="${width < 1100}"][aria-pressed="true"]`).waitFor();
     if (width < 1100) {
-      await page.locator('.trip-todo').click();
+      await page.locator('[data-recon="false"]').click();
+      await page.locator('.ps-mark').click();
       await page.locator('.ps-pop').waitFor();
       await page.keyboard.press('Escape');
     }

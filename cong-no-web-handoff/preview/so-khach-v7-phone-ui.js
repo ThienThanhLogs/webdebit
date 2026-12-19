@@ -28,7 +28,13 @@
   const statusOf = row => row.classList.contains('sheet-new') ? 'duyet'
     : row.classList.contains('sheet-conflict') && !row.dataset.row ? 'khac'
       : row.querySelector('td.missing') ? 'chua' : null;
-  // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet), nút và ô chọn.
+  // Việc còn thiếu của một hàng đã có số: Thành tiền chưa trừ cước tàu (chữ cam), phụ phí cần xem (tam giác ở góc). Màu và dấu không tự nói
+  // được là việc gì nên dưới số container mỗi việc một dòng chữ (cột này còn chỗ; đặt dưới số tiền thì cột tiền nở ra, số container bị cắt ở
+  // máy 360px); chỉ lấy phần trước dấu phẩy của nhãn (so-khach-v7-ps-ui.js).
+  const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
+  const whyOf = row => [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []),
+    ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
+  // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet, lý do), nút và ô chọn.
   const textOf = td => {
     if (!td) return '–';
     const sum = td.querySelector('.fee-sum');
@@ -43,7 +49,8 @@
     const box = card();
     if (!box) { close(false); return; }
     const labels = labelsOf(box);
-    const marks = [['ph-date', labels.indexOf('Ngày chuyến')], ['ph-cont', labels.indexOf('Số container')], ['ph-amt', labels.length - 1]];
+    const contAt = labels.indexOf('Số container');
+    const marks = [['ph-date', labels.indexOf('Ngày chuyến')], ['ph-cont', contAt], ['ph-amt', labels.length - 1]];
     if (marks.some(([, index]) => index < 0)) return;
     const heads = box.querySelectorAll('.ledger-head th');
     for (const [name, index] of marks) heads[index]?.classList.add(name);
@@ -62,6 +69,11 @@
         amount.append(original);
         row.classList.add('ph-tagged');
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
+      }
+      const why = narrow() ? whyOf(row) : [];
+      if (why.length) {
+        row.classList.add('ph-asked');
+        row.cells[contAt].insertAdjacentHTML('beforeend', why.map(text => `<small class="ph-why">${escape(text)}</small>`).join(''));
       }
     }
     box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
@@ -103,10 +115,12 @@
           : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
-    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ ô Khác nên có một dòng cam ngay dưới Thành tiền.
+    // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
+    const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
+      .map(item => `<div><span>${escape(item.ask)}${item.sub ? `<small>${escape(item.sub)}</small>` : ''}</span><b>${escape(item.sum)}</b></div>`).join('');
     const stt = textOf(cells[0]);
-    return { infos, ask: ask ? `<span>${escape(ask.ask)}${ask.sub ? `<small>${escape(ask.sub)}</small>` : ''}</span><b>${escape(ask.sum)}</b>` : '', title: textOf(cells[at('Số container')]),
+    return { infos, asks, title: textOf(cells[at('Số container')]),
       sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
@@ -146,8 +160,8 @@
     const index = rows.indexOf(row);
     const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
     const ask = box.querySelector('.ph-ask');
-    ask.hidden = !view.ask;
-    ask.innerHTML = view.ask;
+    ask.hidden = !view.asks;
+    ask.innerHTML = view.asks;
     box.querySelector('.ph-at').textContent = `${asks ? 'Cần xem' : 'Chuyến'} ${at + 1}/${count}`;
     box.querySelector('.ph-nav').hidden = count < 2;
     const [prev, next] = ['prev', 'next'].map(name => box.querySelector(`[data-ph="${name}"]`));
