@@ -72,7 +72,7 @@
 
   // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ. SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một
   // dòng (trước chữ nhỏ xuống dòng dưới số làm mỗi chuyến cao hai dòng). Giá ghi theo bảng không in chữ (rê chuột thấy); khác bảng
-  // in nhãn "≠ bảng" cùng dòng; chưa có giá thì "chưa có giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
+  // in nhãn "≠ bảng" cùng dòng, đứng trước số để số vẫn thẳng cột; chưa có giá thì "chưa có giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
   // SO-GON-08 gói 8: các chữ này cần chỗ nên sổ có bảng giá giữ cột Đơn giá 136px (sổ khác 116px); đổi has_table thì sổ vẽ lại.
   const REASONS = { UNKNOWN_LOCATION: ['ngoài bảng giá', 'Nơi đi chưa có trong bảng giá'], UNKNOWN_DESTINATION: ['chưa có đích', 'Bảng giá chưa có giá cho nơi đến này, cũng chưa có giá chung (Nơi đến trống) của nơi đi'], NO_PERIOD: ['ngoài ngày có giá', 'Bảng giá chưa có giá cho ngày chuyến này'],
     NO_DATE: ['thiếu ngày', 'Chuyến thiếu ngày nên chưa tra được giá'], NO_ORIGIN: ['thiếu nơi đi', 'Chuyến thiếu nơi đi nên chưa tra được giá'], NO_DESTINATION: ['thiếu nơi đến', 'Chuyến thiếu nơi đến mà nơi đi chỉ có giá theo từng nơi đến'] };
@@ -85,7 +85,7 @@
       if (!cell) continue;
       const lookup = row.lookup ?? {};
       const tier = TIER[lookup.tier] ?? '';
-      // `say`: chữ thay "chưa có giá" (chuyến chưa có giá); `tag`: nhãn nhỏ cùng dòng sau số.
+      // `say`: chữ thay "chưa có giá" (chuyến chưa có giá); `tag`: nhãn nhỏ cùng dòng trước số.
       let say = '', tag = '', cls = 'price-hint', title = '';
       if (row.ready) { say = 'chờ điền giá'; cls += ' price-ready'; title = `Bảng giá có ${fmt(lookup.unit_price_vnd)} (${tier}${lookup.any_destination ? ', giá chung của nơi đi' : ''}). Bấm "Điền giá theo bảng" để ghi.`; }
       else if (row.differs) { tag = '≠ bảng'; cls += ' price-diff'; title = `Khác bảng giá: bảng ${fmt(lookup.unit_price_vnd)} (${tier})`; }
@@ -94,7 +94,7 @@
       else if (row.unit_price_vnd == null && REASONS[lookup.reason]) [say, title] = REASONS[lookup.reason];
       if (title) cell.title = title;
       if (say && cell.classList.contains('missing') && cell.children.length === 0) cell.innerHTML = `<span class="${cls}">${escape(say)}</span>`;
-      else if (say || tag) cell.insertAdjacentHTML('beforeend', `<small class="${cls}">${escape(say || tag)}</small>`);
+      else if (say || tag) cell.insertAdjacentHTML('afterbegin', `<small class="${cls}">${escape(say || tag)}</small>`);
       if (row.differs) cell.classList.add('price-differs');
     }
     const reapply = confirmIds('reapply').length;

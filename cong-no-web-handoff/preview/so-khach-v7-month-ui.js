@@ -151,10 +151,10 @@
   // Dòng Tổng tháng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở
   // dòng tóm tắt của thanh tháng và đầu khối phiếu thu (SO-GON-06).
   function subtotalRow(item, { active, feeTotalCells, totals }) {
-    return `<tr class="subtotal"><td colspan="${columns.unitPrice()}">`
-      + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled'}>+ Điều chỉnh cả tháng</button>`
+    // Thêm điều chỉnh là một dòng riêng, đứng đúng chỗ dòng điều chỉnh mới sẽ hiện ra; dòng Cộng chỉ còn số (GOT-HINH-THUC-01).
+    return `<tr class="adjust-add"><td></td><td colspan="${columns.count() - 1}"><button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled'}>+ Điều chỉnh cả tháng</button></td></tr>`
       // SO-GON-08 gói 7: chữ "Cộng" ở cuối ô, sát số tổng (điện thoại có chữ riêng, so-khach-v7-phone-ui.js).
-      + '<span class="subtotal-label">Cộng</span></td>'
+      + `<tr class="subtotal"><td colspan="${columns.unitPrice()}"><span class="subtotal-label">Cộng</span></td>`
       + `<td class="num unit-total" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr><tr class="spacer"><td colspan="${columns.count()}"></td></tr>`;
   }
@@ -208,7 +208,11 @@
       + `<tbody>${pays}</tbody></table></div></td></tr>`;
     const missing = ctx.missingPrice(data).filter(row => row.month === key);
     const missingTip = missing.length ? `Xem ${missing.length} chuyến chưa có giá (${ctx.missingPriceNote(missing)})` : '';
-    const badge = missing.length ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="${missingTip}">ⓘ ${missing.length} chưa giá</button>` : '';
+    const badge = missing.length ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="${missingTip}">${missing.length} chưa giá</button>` : '';
+    // Cước tàu chưa nhập thì Phát sinh, Cộng và Còn nợ đều đang cao hơn số phải thu: nói ngay cạnh Phát sinh, bấm là tới ô đầu tiên.
+    const noOcean = trips.filter(trip => trip.status === 'confirmed' && ctx.lacksOcean(trip, trip.editable === true));
+    const oceanBadge = noOcean.length ? `<button type="button" class="month-missing" data-todo="ocean" data-todo-row="trip-${escape(noOcean[0].id)}" `
+      + `title="${noOcean.length} chuyến chưa nhập cước tàu: Phát sinh, Cộng và Còn nợ đang cao hơn số phải thu">${noOcean.length} thiếu cước</button>` : '';
     // Vài tháng của sổ gốc đánh STT không theo thứ tự dòng (1, 2, 7… rồi mới 3, 4): số nhảy trông như thiếu chuyến, nên nói rõ ngay
     // cạnh số chuyến. Thứ tự dòng và số thứ tự đều giữ như Sheet (soát UX 17/12/2026 mục 5).
     const sheetStt = legacy.map(line => /^\d+(\.0+)?$/.test(String(line.trip?.d.stt ?? '')) ? Number(line.trip.d.stt) : null).filter(value => value !== null);
@@ -238,7 +242,7 @@
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
-    monthBar(item, key, { debit, totals }).replace('Phát sinh <b', `Phát sinh ${badge}<b`),
+    monthBar(item, key, { debit, totals }).replace('Phát sinh <b', `Phát sinh ${badge}${oceanBadge}<b`),
     `${body}${sheetPendingRows(sheetRows, machineLocks.get(key) ?? key !== openKey)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, active)}${ghostRows(key)}`,
     `${subtotalRow(item, { active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
@@ -368,7 +372,7 @@
       root.querySelector('.fee-cols-toggle')?.focus({ preventScroll: true });
       return;
     }
-    const missing = event.target.closest('.month-missing');
+    const missing = event.target.closest('.month-missing[data-missing-month]');
     if (missing) { ctx.showLoc('thieu-gia'); return; }
     const fold = event.target.closest('.pay-fold');
     if (fold) { setPays(fold.getAttribute('aria-expanded') !== 'true'); return; }

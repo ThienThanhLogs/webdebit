@@ -11,9 +11,7 @@
   const narrow = () => Boolean(media?.matches);
   // Hàng chuyến của bảng (sổ gốc, web, lệch Sheet đã nối) và hàng Sheet chưa vào sổ (chờ duyệt, lệch chưa nối).
   const ROWS = '.trip-card .trip-list tr[data-row], .trip-card tr.sheet-new, .trip-card tr.sheet-conflict:not([data-row])';
-  const TAGS = { chua: 'Chưa có giá', duyet: 'Chờ duyệt', khac: 'Sheet khác' };
-  // Nhãn trạng thái chung .cn-tag (CHUAN-GIAO-DIEN-01): việc phải làm (thiếu giá, Sheet khác) màu vàng, chờ duyệt màu xanh.
-  const TONES = { chua: 'is-warning', duyet: 'is-info', khac: 'is-warning' };
+  const TAGS = { chua: 'Chưa có giá', duyet: 'Chờ duyệt', khac: 'Sheet khác', kiem: 'Chờ kiểm', loai: 'Đã loại' };
 
   let sheet = null;
   let openKey = null;
@@ -27,14 +25,15 @@
   const findRow = key => [...(card()?.querySelectorAll('tr.ph-row') ?? [])].find(row => keyOf(row) === key) ?? null;
   const statusOf = row => row.classList.contains('sheet-new') ? 'duyet'
     : row.classList.contains('sheet-conflict') && !row.dataset.row ? 'khac'
-      : row.querySelector('td.missing') ? 'chua' : null;
-  // Việc còn thiếu của một hàng đã có số: Thành tiền chưa trừ cước tàu (chữ cam), phụ phí cần xem (tam giác ở góc). Màu và dấu không tự nói
-  // được là việc gì nên dưới số container mỗi việc một dòng chữ (cột này còn chỗ; đặt dưới số tiền thì cột tiền nở ra, số container bị cắt ở
-  // máy 360px); chỉ lấy phần trước dấu phẩy của nhãn (so-khach-v7-ps-ui.js).
+      : row.querySelector('.row-tag.review') ? 'kiem' : row.querySelector('.row-tag.rejected') ? 'loai'
+        : row.querySelector('td.missing') ? 'chua' : null;
+  // Mọi trạng thái đứng một chỗ, một kiểu: chữ nhỏ dưới số container, mỗi việc một dòng (GOT-HINH-THUC-01; cột này còn chỗ, đặt dưới số tiền
+  // thì cột tiền nở ra, số container bị cắt ở máy 360px). Cột Thành tiền chỉ có con số, hoặc "—" khi chưa có số. Phụ phí cần xem chỉ lấy phần
+  // trước dấu phẩy của nhãn (so-khach-v7-ps-ui.js).
   const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
   const whyOf = row => [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []),
     ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
-  // Chuyến trong sổ khác Sheet: cùng chữ với nhãn ở máy tính ("KHÁC: ngày", "Booking đổi"), để nền màu của hàng không phải dấu duy nhất.
+  // Chuyến trong sổ khác Sheet: cùng chữ với nhãn ở máy tính ("Khác ngày", "Booking đổi").
   const sheetWhyOf = row => row.dataset.row ? row.querySelector('.sheet-tag')?.firstChild.textContent ?? '' : '';
   // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet, lý do), nút và ô chọn.
   const textOf = td => {
@@ -42,11 +41,11 @@
     const sum = td.querySelector('.fee-sum');
     if (sum) return sum.textContent.trim();
     const copy = td.cloneNode(true);
-    for (const node of copy.querySelectorAll('small, button, input, .fee-plus, .fee-dash, .ph-tag')) node.remove();
+    for (const node of copy.querySelectorAll('small, button, input, .fee-plus, .fee-dash, .ph-blank')) node.remove();
     return copy.textContent.replace(/\s+/g, ' ').trim() || '–';
   };
 
-  // Sau mỗi lần vẽ: đánh dấu ba ô của mỗi hàng chuyến, nhãn trạng thái ở cột Thành tiền, nhãn dòng cộng; khung đang mở thì đọc lại.
+  // Sau mỗi lần vẽ: đánh dấu ba ô của mỗi hàng chuyến, chữ trạng thái dưới số container, nhãn dòng cộng; khung đang mở thì đọc lại.
   function phoneAfterRender() {
     const box = card();
     if (!box) { close(false); return; }
@@ -62,7 +61,7 @@
       for (const [name, index] of marks) row.cells[index].classList.add(name);
       const status = statusOf(row);
       if (status) {
-        // Nội dung cũ của ô (dấu –, nút Duyệt) bọc lại để chỉ ẩn trên điện thoại; trình đọc màn hình chỉ đọc nhãn. Nút ⋯
+        // Nội dung cũ của ô (dấu —, nút Duyệt, "chờ kiểm") bọc lại để chỉ ẩn trên điện thoại. Nút ⋯
         // (NUT-XOA-DONG-02) ở lại làm con trực tiếp của ô: CSS đặt nó tuyệt đối theo ô, bọc vào span thì lệch khỏi cột.
         const amount = row.cells[labels.length - 1];
         const original = document.createElement('span');
@@ -70,13 +69,13 @@
         original.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
         amount.append(original);
         row.classList.add('ph-tagged');
-        amount.insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
+        amount.insertAdjacentHTML('beforeend', `<span class="ph-blank">${CongNoFormat.BLANK}</span>`);
       }
-      const why = narrow() ? whyOf(row) : [], sheetWhy = narrow() ? sheetWhyOf(row) : '';
+      const why = narrow() ? [...(status ? [TAGS[status]] : []), ...whyOf(row)] : [], sheetWhy = narrow() ? sheetWhyOf(row) : '';
       if (why.length || sheetWhy) {
         row.classList.add('ph-asked');
         row.cells[contAt].insertAdjacentHTML('beforeend', (sheetWhy ? `<small class="ph-why ph-khac">${escape(sheetWhy)}</small>` : '')
-          + why.map(text => `<small class="ph-why">${escape(text)}</small>`).join(''));
+          + why.map(text => `<small class="ph-why${status === 'loai' ? ' ph-done' : ''}">${escape(text)}</small>`).join(''));
       }
     }
     box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
@@ -110,14 +109,12 @@
       return `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value.replace(/^-(?=\d)/, '−'))}</span></div>`;
     }).join('');
     const why = row.querySelector('.sheet-why')?.textContent.trim();
-    const sheetTag = row.querySelector('.sheet-tag')?.textContent.replace(/^KHÁC:\s*/, '').trim();
-    const rowTag = row.querySelector('.row-tag');
+    const sheetTag = row.querySelector('.sheet-tag');
     const note = status === 'duyet' ? `Chuyến mới từ Sheet, chưa tính vào nợ cho tới khi duyệt${why ? ` (${why})` : ''}.`
-      : status === 'khac' ? `Sheet có chuyến này nhưng chưa nối được vào sổ (${sheetTag || 'chưa rõ'}).`
+      : status === 'khac' ? `${why}. Chưa tính vào nợ.`
         : status === 'chua' ? 'Chưa có giá nên chưa tính vào nợ.'
-          : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
-            : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
-              : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
+          : status === 'kiem' ? 'Đang chờ kiểm, chưa tính vào nợ.' : status === 'loai' ? 'Đã loại, không tính vào nợ.'
+            : sheetTag?.dataset.note ?? '';
     // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]

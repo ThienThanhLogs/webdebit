@@ -79,8 +79,9 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .trip-list:not(.no-shipper) td:nth-child(n+2):nth-child(-n+7):not(:has(button,input,small,select)),
 .trip-list.no-shipper td:nth-child(n+2):nth-child(-n+6):not(:has(button,input,small,select)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
-/* SO-GON-08 (gói 2): dấu gạch ô phí trống --ink-3 (5,8:1 trên nền cột phí), nhạt hơn số; dòng cộng chưa có số để trống. */
-.ledger td.fee:empty::before{content:'—';color:var(--ink-3)}.ledger tr.subtotal td.fee:empty::before{content:none}
+/* SO-GON-08 (gói 2): dấu gạch ô phí trống nhạt hơn số; dòng cộng chưa có số để trống. Một tháng có hơn trăm dấu nên để mờ
+   (GOT-HINH-THUC-01): dấu này không phải chữ phải đọc, chỉ cho biết ô chưa có số. */
+.ledger td.fee:empty::before{content:'—';color:var(--blank)}.ledger tr.subtotal td.fee:empty::before{content:none}
 /* PHU-PHI-01: cụm cột phụ phí (cột riêng của sổ + Khác), khung Chi tiết phụ phí, cài đặt loại phụ phí. */
 .ledger .columns th.fee-h{background:var(--col-fee);color:var(--col-fee-ink);text-align:right}
 .ledger td.fee{background:var(--col-fee-body)}
@@ -88,7 +89,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger td.fee.fee-edit:hover:not(:focus-within),.ledger td.fee-other:hover{outline:1px solid var(--accent);outline-offset:-1px}
 .ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other small{display:block;color:var(--ink-3);font-size:14px;line-height:1.1;font-weight:400}
-.ledger td.fee-other .fee-plus{display:none;color:var(--accent-ink);font-size:14px}.ledger td.fee-other .fee-dash{color:var(--ink-3)}
+.ledger td.fee-other .fee-plus{display:none;color:var(--accent-ink);font-size:14px}.ledger td.fee-other .fee-dash{color:var(--blank)}
 /* Ô có dấu góc (.ps-mark) thì cả ô là nút trả lời phụ phí phát sinh nên không mời "+ thêm"; thêm khoản vẫn có ở ⋯ cuối dòng. */
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-plus{display:inline}
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-dash{display:none}
@@ -259,7 +260,6 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger .voided{text-decoration:line-through;color:var(--ink-2)}.ledger .voided-method{font-weight:600;color:var(--critical-ink)}
 .void-prompt td,.void-trace td{background:var(--critical-soft);font-size:14px}.void-prompt input{min-height:28px;min-width:230px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.void-prompt button{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .receipt-status td{background:var(--ok-soft);color:var(--ok);font-size:14px;font-weight:600;min-height:38px}
-.adjustment td{background:var(--critical-soft)}
 /* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang. */
 .trip-list td{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols))}
 .trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
@@ -302,14 +302,16 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 #customer-picker.in-bar:not(:focus-within) #customer-list{display:none}
 .topbar #customer-picker~.presence{margin-left:12px}
 .ledger tr.moved td:not(.pay){background:var(--warning-soft)!important}
-.ledger tr.sheet-new td:not(.pay){background:var(--new)!important}
-/* Dòng khác Sheet (soát UX 17/12/2026 mục 7): cần chọn thì màu cảnh báo, chỉ đổi thông tin (.sheet-info, tiền không đổi) thì xanh nhạt
-   trung tính. Đỏ để dành cho lệch tiền đã xác minh. */
+/* Nền vàng nhạt chỉ dành cho ô đang thiếu hay đang khác, và cho dòng chưa vào sổ đang chờ người quyết (GOT-HINH-THUC-01). Nền nằm ở dòng,
+   ô để trong, vì câu vì sao đứng ở ô Đơn giá tràn qua các ô phí còn trống. */
+.ledger tr.sheet-new{background:var(--warning-soft)}
+.ledger tr:is(.sheet-waiting,.booking-missing){background:var(--col-head);color:var(--ink-2)}
+/* Dòng khác Sheet (soát UX 17/12/2026 mục 7): cần chọn thì chữ vàng và đúng ô đang khác có nền; chỉ đổi thông tin (.sheet-info, tiền không
+   đổi) thì chữ xanh, không nền. Khung đối chiếu mở ra cùng màu với nhãn. Đỏ để dành cho lệch tiền đã xác minh. */
 .ledger tr.sheet-conflict,.sheet-detail{--sc-soft:var(--warning-soft);--sc-ink:var(--warning);--sc-line:var(--warning-line)}
 .ledger tr.sheet-conflict.sheet-info,.sheet-detail.sheet-info{--sc-soft:var(--accent-soft);--sc-ink:var(--accent-ink);--sc-line:var(--control-line)}
-.ledger tr.sheet-conflict td:not(.pay){background:var(--sc-soft)!important}
-.ledger tr.sheet-waiting td:not(.pay),.ledger tr.booking-missing td{background:var(--col-head)!important;color:var(--ink-2)}
-.ledger tr.sheet-waiting td small.sheet-why,.ledger tr.booking-missing td small.sheet-why{color:var(--ink-2)}
+/* Ô chữ không có đệm trái: nền lấn sang trái 6px và dừng trước cột kế 4px để chữ không dính mép màu. */
+.trip-list tr[data-row]>td.cell-diff{background:linear-gradient(var(--sc-soft),var(--sc-soft)) 0/calc(100% - 4px) no-repeat;box-shadow:var(--cell-line,0 0 transparent),-6px 0 0 var(--sc-soft)}
 .ledger tr.sheet-removed td:not(.pay){background:var(--removed-soft)!important}
 .sheet-removed-tag{display:block;color:var(--removed);font-weight:600}
 .sheet-removed-actions{display:flex;gap:5px;margin-top:4px}
@@ -320,11 +322,12 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .loc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:10px 14px;border:1px solid var(--warning-line);border-radius:var(--radius-lg);background:var(--warning-soft);font-size:16px}
 .loc-bar button,.loc-bar a{padding:6px 12px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font-weight:600;cursor:pointer}
 .loc-bar .loc-next{margin-left:auto}
-.sheet-diff{margin-left:5px;padding:0;border:0;background:transparent;color:var(--sc-ink,var(--accent-ink));text-decoration:underline;cursor:pointer;font:inherit}
-.sheet-detail>td{padding:0;background:var(--sc-soft);color:var(--ink)}
+.ledger .sheet-detail>td{padding:0;background:var(--sc-soft);color:var(--ink)}
 .sheet-detail-content{padding:10px 14px;background:var(--sc-soft);border-top:1px solid var(--sc-line)}
 .sheet-detail-heading{display:flex;align-items:center;gap:12px;margin-bottom:8px;color:var(--sc-ink)}
-.sheet-detail-heading span{font-weight:700}
+.sheet-detail-heading span{font-weight:600}
+.sheet-detail-close{min-height:32px;margin-left:auto;padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;cursor:pointer}
+.sheet-detail-close:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .sheet-detail-fields{display:flex;flex-wrap:wrap;gap:8px}
 .sheet-detail-field{flex:0 1 420px;min-width:0;box-sizing:border-box;padding:7px 10px;background:#fff;border:1px solid var(--sc-line);border-radius:var(--radius-sm)}
 .sheet-detail-label{display:block;color:var(--sc-ink);font-size:14px;font-weight:600}
@@ -337,14 +340,26 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .sheet-choice-actions button[data-sheet-decision="use_sheet"]{background:var(--accent-ink);color:#fff}
 .sheet-detail-status{margin:8px 0 0;padding:6px 8px;background:var(--warning-soft);font-weight:600}
 .sheet-choice-actions button:disabled{opacity:.55;cursor:wait}
-.sheet-row-approve{min-height:32px;padding:3px 12px;border:1px solid var(--control-ink);border-radius:var(--radius-control);background:var(--control-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+/* Nút trong dòng: nút phụ, vừa dòng 35px. Nút nền đậm duy nhất của sổ là "+ Ghi phiếu thu". */
+.sheet-row-approve{box-sizing:border-box;height:28px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
+.sheet-row-approve:not(:disabled):hover{border-color:var(--accent-ink);background:var(--control-hover)}
 .sheet-row-approve:disabled{opacity:.6;cursor:default}
 .sheet-row-approve:focus-visible,.sheet-new-next:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-/* Nhãn dưới số container: chữ giao diện (ô container dùng chữ đơn cách), nút Xem nằm cùng dòng nhãn để dòng khác Sheet không cao thêm. */
-.ledger td small.sheet-tag{display:block;font-family:"Segoe UI",system-ui,sans-serif;font-size:13px;font-weight:600;letter-spacing:0}.sheet-tag>.sheet-diff{margin-left:2px;font-weight:400}
-.ledger tr.sheet-conflict small.sheet-tag{color:var(--sc-ink)}.sheet-tag>.sheet-money{display:block;color:var(--ink-2);font-weight:400}
-.ledger td small.sheet-why{display:block;max-width:220px;color:var(--warning);font-size:14px;line-height:1.3;white-space:normal}
-.book-tasks .sheet-new-strip{background:var(--new);border-color:var(--warning-line)}
+/* Chữ trạng thái (GOT-HINH-THUC-01): một kiểu cho cả sổ, 13px đậm vừa, không nền, không khung, luôn một dòng. Vàng là việc đụng tới tiền
+   hay tháng nợ, xanh là chỉ đổi thông tin, xám là để biết. Gạch chân thì bấm được, không gạch chân thì chỉ để đọc. */
+.state,.row-tag,.trip-todo,.sheet-diff,.month-missing,.ledger td small.sheet-tag{margin:0;padding:0;border:0;background:none;color:var(--warning);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:13px;font-weight:600;line-height:15px;letter-spacing:0;white-space:nowrap}
+:is(.review-open,.trip-todo,.sheet-diff,.month-missing){text-decoration:underline;text-decoration-color:var(--warning-line);text-underline-offset:2px;cursor:pointer}
+:is(.review-open,.trip-todo,.sheet-diff,.month-missing):hover{text-decoration-color:currentColor}
+.ledger td small.sheet-tag{display:block}
+/* Chữ đứng thay con số ngay trong ô ("chưa có giá", "chờ kiểm") cỡ 14px như số, chữ thường; nhãn đứng riêng thì viết hoa chữ đầu. */
+.ledger td.trip-amount .row-tag{font-size:14px}.trip-todos>*::first-letter{text-transform:uppercase}
+.ledger tr.sheet-conflict small.sheet-tag,.sheet-tag>.sheet-diff{color:var(--sc-ink)}.sheet-info .sheet-diff{text-decoration-color:var(--control-line)}
+.ledger tr:is(.sheet-waiting,.booking-missing) small.sheet-tag{color:var(--ink-2)}
+.trip-rejected.row-tag{color:var(--ink-2);text-decoration:line-through}
+/* Nhãn nằm dưới số container mà dòng vẫn cao 35px như mọi dòng: hai dòng chữ 15px, chừa thêm 1px dưới cho gạch chân không dính vạch của hàng. */
+.trip-card .ledger td:has(>.sheet-tag){padding-top:0;padding-bottom:1px;line-height:15px}
+.sheet-why-cell{position:relative;overflow:visible;white-space:nowrap}
+.ledger td small.sheet-why{color:var(--ink-2);font-size:13px;font-weight:400;line-height:15px;white-space:nowrap}
 .sheet-new-next{margin-left:6px;padding:2px 10px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
 /* Ghi giá từ Sheet (mockup ghi-gia-tu-sheet, duyệt 27/10/2026) */
 .price-approve,.receipt-approve,.price-panel .primary{min-height:40px;padding:0 14px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
@@ -365,7 +380,7 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .price-table-apply{min-height:40px;padding:0 14px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .price-table-open:focus-visible,.price-table-apply:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 /* SO-GON-07: nhãn giá cùng dòng với số, không xuống dòng (mỗi chuyến một dòng). */
-.ledger td small.price-hint{margin-left:6px;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap}
+.ledger td small.price-hint{margin-right:6px;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap}
 .ledger td span.price-hint{font-weight:600}
 .ledger td .price-ready{color:var(--accent-ink);font-weight:600}
 .ledger td small.price-diff{color:var(--warning);font-weight:600}
@@ -517,7 +532,7 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .offset-actions button,.offset-void-prompt button{min-height:44px;padding:0 18px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:16px;cursor:pointer}
 .offset-actions .offset-confirm,.offset-void-prompt .confirm-offset-void{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
 .offset-actions button:disabled{opacity:.6;cursor:wait}
-.row-tag{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:15px;font-weight:600;white-space:nowrap}.row-tag.review{border:1px solid var(--warning);background:var(--warning-soft);color:var(--warning)}button.row-tag{min-height:34px;cursor:pointer}.row-tag.rejected{background:var(--line-soft);color:var(--ink-2);text-decoration:line-through}.review-prompt td{background:var(--warning-soft);font-size:16px}.review-prompt input{min-height:32px;min-width:300px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.review-prompt button{min-height:32px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
+.review-prompt td{background:var(--warning-soft);font-size:16px}.review-prompt input{min-height:32px;min-width:300px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.review-prompt button{min-height:32px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 /* Nút làm việc chính của hộp hỏi tô đặc như khung hủy cấn trừ. */
 .void-prompt .confirm-void,.review-prompt .review-confirm{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
 .offset-void-prompt td{font-size:16px}.offset-void-head{margin-bottom:8px;line-height:1.5}

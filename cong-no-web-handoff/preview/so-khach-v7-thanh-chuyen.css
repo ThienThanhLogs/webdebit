@@ -2,7 +2,7 @@
  * trạng thái hiện ở chú thích khi rê chuột hay Tab tới (data-tip.js) và ở aria-label. Thêm nút thì xếp vào một trong ba nhóm,
  * không thêm chữ hay kiểu nút mới:
  *   1. Cách xem (.trip-view): Đối soát | Chi tiết, hiện cột phí trống. Chỉ đổi cái đang nhìn, không ghi gì.
- *   2. Cài đặt của sổ: thêm cột phí, bảng giá, VAT (đang tính thì nền xanh).
+ *   2. Cài đặt của sổ: thêm cột phí, bảng giá, VAT (đang tính thì nền và viền xanh).
  *   3. Việc làm, sau vạch mờ: làm mới, debit note.
  * Giữa thanh là chỗ của công thức ô đang chọn (so-khach-v7-cong-thuc.css). Thanh cao cố định --fx và dính trên tiêu đề cột, nên chọn ô,
  * bật tắt hay đang lấy từ Sheet đều không làm bảng nhảy. Nạp sau so-khach-v7-kieu-bang.css. */
@@ -23,17 +23,18 @@
 :is(.trip-view,.trip-tools,.book-tools) button:focus-visible,#refresh-data:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-1px}
 :is(.trip-tools,.book-tools) button[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 :is(.trip-view,.trip-tools,.book-tools) button svg,#refresh-data svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-:is(.trip-tools,.book-tools) .vat-settings-open.is-on{background:var(--credit-soft);color:var(--credit)}
+/* Đang bật thì một kiểu cho cả thanh: nền và viền xanh của thương hiệu (xanh lá để dành cho tiền khách trả). */
+:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 #refresh-data:disabled{opacity:.55;cursor:default}
 .tools-sep{flex:none;width:1px;height:20px;margin:0 6px;background:var(--line)}
 
 /* Hai kiểu bảng là nút ghép: có khung để thấy đây là một lựa chọn trong hai. Kiểu đang xem nền nhạt, không nền đậm: "+ Ghi phiếu thu" là
    nút đậm duy nhất của sổ (SK-N3). */
 .view-switch{display:inline-flex;flex:none;margin-right:4px}
-.trip-view .view-switch button{border-color:var(--control-line);border-radius:var(--radius-control) 0 0 var(--radius-control);background:var(--surface)}
+.trip-view .view-switch button{position:relative;border-color:var(--control-line);border-radius:var(--radius-control) 0 0 var(--radius-control);background:var(--surface)}
 .trip-view .view-switch button+button{margin-left:-1px;border-radius:0 var(--radius-control) var(--radius-control) 0}
 .trip-view .view-switch button:hover{background:var(--control-hover)}
-.trip-view .view-switch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink)}
+.trip-view .view-switch button[aria-pressed="true"]{z-index:1;border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 
 /* Chữ ở giữa thanh (STT nhảy số, trạng thái Sheet) thiếu chỗ thì "…", không đẩy nút và không xuống dòng. */
 .stt-order{flex:1 1 0;min-width:0;overflow:hidden;color:var(--ink-2);font-size:14px;text-overflow:ellipsis;white-space:nowrap}

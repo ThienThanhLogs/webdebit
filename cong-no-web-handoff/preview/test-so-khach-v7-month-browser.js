@@ -78,7 +78,7 @@ test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265)
     money: [...document.querySelectorAll('.ledger-head col')].slice(-3).map(col => parseInt(col.style.width, 10)) }));
   assert.equal(geo.overflow, 0);
   // SO-GON-08 gói 8: Đơn giá 116px ở sổ không có bảng giá; sổ có bảng giá giữ 136px cho nhãn "≠ bảng" (test-so-khach-v7-price-browser.js).
-  assert.deepEqual(geo.money, [116, 100, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07, nay chỉ sổ có bảng giá), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
+  assert.deepEqual(geo.money, [116, 90, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07, nay chỉ sổ có bảng giá), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 90 đủ cho tổng chữ 600 (GOT-HINH-THUC-01), 82 từng làm tổng dính mép
 }, nineMonths));
 
 test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần dính, chip được tô; không gọi API', async () => withPage(async ({ page, world }) => {

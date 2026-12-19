@@ -22,7 +22,7 @@ const phone = async page => {
 const row = (page, container) => page.locator('.trip-card tr.ph-row', { has: page.locator('.ph-cont', { hasText: container }) });
 const sheetText = async page => (await page.locator('.ph-sheet .ph-panel').innerText()).replace(/\s+/g, ' ');
 
-test('điện thoại 390px: bảng chuyến ba cột, nhãn trạng thái thay số tiền, dòng cộng bằng Phát sinh', async () => withPage(async ({ page, shot }) => {
+test('điện thoại 390px: bảng chuyến ba cột, trạng thái đứng dưới số container, dòng cộng bằng Phát sinh', async () => withPage(async ({ page, shot }) => {
   await phone(page);
   const layout = await page.evaluate(() => {
     const shown = el => getComputedStyle(el).display !== 'none';
@@ -38,12 +38,12 @@ test('điện thoại 390px: bảng chuyến ba cột, nhãn trạng thái thay 
   assert.deepEqual(layout, { side: 0, heads: ['Số container', 'Ngày chuyến', 'Thành tiền'], cells: ['ph-cont ph-date ph-amt'], low: 0, rows: 6 });
   const amount = async container => (await row(page, container).locator('.ph-amt').innerText()).trim();
   assert.equal(await amount('DEMU1234567'), '50.000.000');
-  assert.equal(await amount('OLDU0000001'), 'Chưa có giá');
+  assert.equal(await amount('OLDU0000001'), '—');
   assert.equal(await amount('OLDU0000002'), '93.000.000');
-  assert.equal(await amount('PEND0000001'), 'chờ kiểm');
-  assert.equal(await amount('NEWU1234567'), 'Chờ duyệt');
-  assert.equal(await amount('OTHU7654321'), 'Sheet khác');
-  assert.equal(await row(page, 'NEWU1234567').locator('.ph-cont').innerText(), 'NEWU1234567');
+  for (const [container, why] of [['OLDU0000001', 'Chưa có giá'], ['PEND0000001', 'Chờ kiểm'], ['NEWU1234567', 'Chờ duyệt'], ['OTHU7654321', 'Sheet khác']]) {
+    assert.equal(await amount(container), '—', container);
+    assert.equal(await row(page, container).locator('.ph-cont').innerText(), `${container}\n${why}`, 'trạng thái chỉ đứng dưới số container');
+  }
   assert.match(await page.locator('.trip-card tr.subtotal').innerText(), /^Cộng tháng\s+143\.000\.000$/);
   await shot('dien-thoai-390');
 }, allStates));
@@ -66,7 +66,7 @@ test('điện thoại 390px: bấm hàng mở khung chi tiết, không mở ô s
   assert.equal(await page.locator('#ph-title').textContent(), 'OLDU0000001');
   assert.match(await sheetText(page), /Chưa có giá nên chưa tính vào nợ\./);
   // Hàng đầu bảng: không có Chuyến trước.
-  const first = await page.locator('.trip-card tr.ph-row .ph-cont').first().innerText();
+  const first = (await page.locator('.trip-card tr.ph-row .ph-cont').first().innerText()).split('\n')[0];
   await page.keyboard.press('Escape');
   await page.locator('.trip-card tr.ph-row').first().click();
   assert.equal(await page.locator('#ph-title').textContent(), first);
@@ -140,8 +140,8 @@ test('điện thoại: chuyến còn việc có chữ nhỏ nói lý do dưới 
     await page.locator('.trip-card tr.ph-row').first().waitFor();
     const list = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.trip-card tr.ph-row')].map(tr =>
       [tr.dataset.row.slice(-2), [tr.querySelector('.ph-amt').innerText.trim(), ...tr.querySelector('.ph-cont').innerText.trim().split(/\n+/).map(line => line.trim())]])));
-    assert.deepEqual(list, { 31: ['126.000.000', 'DEMU1000031'], 33: ['126.000.000', 'DEMU1000033', 'khác loại phí'], 34: ['152.000.000', 'DEMU1000034', 'chưa trừ cước tàu', 'phí chưa tính'],
-      35: ['126.000.000', 'DEMU1000035', 'lệch phí', 'chưa giá Health'] });
+    assert.deepEqual(list, { 31: ['126.000.000', 'DEMU1000031'], 33: ['126.000.000', 'DEMU1000033', 'Khác loại phí'], 34: ['152.000.000', 'DEMU1000034', 'Chưa trừ cước tàu', 'Phí chưa tính'],
+      35: ['126.000.000', 'DEMU1000035', 'Lệch phí', 'Chưa giá Health'] });
     // Lý do không lấy chỗ của số container: cột container của hàng có lý do rộng bằng hàng không có (so với nhau nên không phụ thuộc phông của máy chạy).
     const fit = await page.evaluate(() => {
       const tr = id => document.querySelector(`tr[data-row="trip-${id}"]`), wide = id => Math.round(tr(id).querySelector('.ph-cont').getBoundingClientRect().width);

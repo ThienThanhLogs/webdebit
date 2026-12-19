@@ -3,8 +3,11 @@
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
-.ledger td.row-stt{padding-left:0;white-space:nowrap;vertical-align:middle}
-.row-pick-hit{display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
+/* Số thứ tự cùng chân chữ với số container và ngày (line-height bằng ô tích, không để vertical-align:middle đẩy xuống 1px). */
+.ledger td.row-stt{padding-left:0;line-height:18px;white-space:nowrap;vertical-align:middle}
+/* Chữ đơn cách đứng cao hơn chữ giao diện 1px trong cùng một hàng: hạ xuống cho chung chân chữ. */
+@media (min-width:761px){.trip-card .trip-list tr[data-row]>td:nth-child(2):not(:has(>*)){padding-top:6px}}
+.row-pick-hit{display:inline-flex;vertical-align:top;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
 .row-pick{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
 .row-pick:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 /* [data-row] để thắng màu thân của mọi cột tiền, kể cả Cước tàu (so-khach-v7-cot-phi.css nạp sau): cả dòng một nền. */
@@ -18,7 +21,7 @@
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
 .ledger tr.adjustment>td.num:last-child{padding-right:42px}
 /* Tiền điều chỉnh cùng cột, cùng cộng vào tổng với tiền chuyến nên cùng kiểu chữ; dấu − không đổi màu. */
-.ledger tr.adjustment>td.num:last-child{color:var(--col-total-ink);font-weight:600}
+.ledger tr.adjustment>td.num:last-child{font-weight:600}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
   border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}

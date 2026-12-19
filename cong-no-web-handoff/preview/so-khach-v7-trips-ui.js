@@ -30,6 +30,17 @@
     return [names && `${names[0].toUpperCase()}${names.slice(1)} đổi`, row.changed_fields.includes('shipper_unavailable') && 'Sheet thiếu shipper']
       .filter(Boolean).join(', ');
   }
+  // Chữ trên nhãn: một cụm ngắn vừa một dòng dưới số container (GOT-HINH-THUC-01); câu đủ ở chữ rê chuột và khung đối chiếu.
+  const LABELS = { event_date: 'Khác ngày', container: 'Khác số cont', booking: 'Booking đổi', carrier: 'Hãng tàu đổi', shipper: 'Shipper đổi',
+    origin: 'Nơi đi đổi', destination: 'Nơi đến đổi', shipper_unavailable: 'Thiếu shipper', OTHER_CUSTOMER: 'Khác khách', OTHER_BOOK_LEGACY: 'Có ở sổ khác',
+    BASELINE_MATCH_UNRESOLVED: 'Chưa nối mốc', AMBIGUOUS_MATCH: 'Trùng chuyến' };
+  function conflictLabel(row) {
+    const fields = row.changed_fields ?? [];
+    if (!fields.length) return LABELS[row.sync_reason] ?? 'Khác Sheet';
+    if (fields.length === 1) return LABELS[fields[0]] ?? 'Khác Sheet';
+    if (fields.every(field => field === 'origin' || field === 'destination')) return 'Tuyến đổi';
+    return conflictInfo(row) ? `${fields.length} ô đổi` : `Khác ${fields.length} ô`;
+  }
   // CHUYEN-KHONG-HOI-01: container đã có trong sổ, tab khách chưa có dòng riêng. Chỉ để xem: không nút, không tính là việc.
   const WAITING_WHY = 'Container này đã có trong sổ và tab khách trên Sheet chưa có dòng riêng cho chuyến này. '
     + 'Không cần làm gì trên web: tab có dòng riêng thì dòng này thành chuyến mới như thường.';
@@ -55,7 +66,7 @@
   // PHU-PHI-01: cụm cột phụ phí = cột riêng của sổ (0–3, theo fee_columns) + Khác. Số lấy từ fee_lines của server,
   // model cộng để hiện (ARCH-03). Ô cột riêng: bấm gõ số; ô Khác: mở khung chi tiết (so-khach-v7-fee-ui.js).
   // COT-CUOC-TAU-01: `trip` (chuyến web hoặc dòng sổ gốc sửa được, CUOC-TAU-TRA-HO-01) cho hai cột tách giá: DV hải quan máy tính, Nội địa gõ được.
-  // Chuyến đã có giá mà chưa có cước tàu: ô Cước tàu nhắc "chưa nhập", Thành tiền chữ cam. Tháng không vẽ cột Cước tàu thì không nhắc.
+  // Chuyến đã có giá mà chưa có cước tàu: ô Cước tàu nhắc "chưa nhập", Thành tiền ghi "tạm" trước số, chữ cam không đậm. Tháng không vẽ cột Cước tàu thì không nhắc.
   const lacksOcean = (trip, editable) => editable && ctx.shownFeeIds.includes(ctx.oceanId) && model.oceanMissing(trip, ctx.oceanId);
   const feeCells = (target, what, lines, editable, trip = null) => {
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
@@ -149,12 +160,12 @@
     const price = pending || trip?.status === 'rejected' ? num(priceText)
       : trip ? `<td class="num editable ${trip.is_missing_price ? 'missing' : ''}" data-trip="${trip.id}" data-field="unit_price_vnd" tabindex="0" `
         + `role="button" aria-label="Sửa đơn giá chuyến ${index + 1}${hint ? `, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${priceText}${hint}</td>` : empty('num');
-    // SO-GON-04 (L5): trạng thái dòng là nhãn chữ có nền màu ở cột Thành tiền — "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch.
+    // SO-GON-04 (L5): chưa tính tiền thì chữ nói vì sao đứng đúng chỗ con số — "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch.
     const amount = withMore(!trip ? empty('num') : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
         + `aria-label="Kết luận chuyến ${escape(trip.container)} đang chờ kiểm">chờ kiểm</button></td>`
       : trip.status === 'rejected' ? '<td class="num"><span class="trip-rejected row-tag rejected">đã loại</span></td>'
         : trip.saving ? savingCell()
-          : lacksOcean(trip, feeEditable) ? `<td class="num amount-over" title="Chưa trừ cước tàu, đang cao hơn số phải thu">${fmt(trip.amount_vnd)}</td>`
+          : lacksOcean(trip, feeEditable) ? `<td class="num amount-over" title="Chưa trừ cước tàu, đang cao hơn số phải thu"><small class="amount-tag">tạm</small>${fmt(trip.amount_vnd)}</td>`
             : num(fmt(trip.amount_vnd)), more);
     return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${moved.has(rowKey) ? ' class="moved"' : ''}>${stt}
             ${infoCells}
@@ -164,7 +175,8 @@
             </tr>${movedTag(rowKey)}`;
   }
 
-  // Chuyến Sheet chưa vào sổ: CHỜ DUYỆT (dòng mới) hoặc KHÁC (lệch chưa nối được dòng nào trong sổ).
+  // Chuyến Sheet chưa vào sổ: Chờ duyệt (dòng mới), Chờ tab Sheet, hoặc lệch chưa nối được dòng nào trong sổ. Nhãn dưới số container như mọi
+  // dòng; câu vì sao đứng ở ô Đơn giá và tràn qua các ô phí còn trống, nên dòng cao bằng dòng chuyến.
   // DUYET-TAI-HANG-01: máy tự duyệt chuyến mới chắc chắn (v7_inbox._auto_trips); hàng còn lại ghi vì sao máy chưa duyệt
   // và có nút Duyệt ngay ở cột Thành tiền. Ngày sau hôm nay thì không có nút (máy chặn FUTURE_DATE), tới ngày máy tự duyệt.
   const todayVn = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -187,16 +199,14 @@
       const isNew = row.sync_state === 'NEW';
       const waiting = row.sync_state === 'WAITING';
       const canApprove = isNew && row.source_row != null && String(row.event_date ?? '') <= today;
-      const [why, whyTip] = isNew ? newWhy(row, today, locked) : [];
-      const tag = isNew ? `<small class="sheet-tag">CHỜ DUYỆT</small><small class="sheet-why" title="${escape(whyTip)}">${escape(why)}</small>`
-        : waiting ? `<small class="sheet-tag">CHỜ TAB SHEET</small><small class="sheet-why" title="${escape(WAITING_WHY)}">Không cần làm gì</small>`
-          : `<small class="sheet-tag">KHÁC: ${conflictFields(row)}</small>`;
+      const [tag, why, tip] = isNew ? ['Chờ duyệt', ...newWhy(row, today, locked)] : waiting ? ['Chờ tab Sheet', 'Không cần làm gì', WAITING_WHY]
+        : [conflictLabel(row), `Chưa nối được vào sổ: ${conflictFields(row)}`, 'Sheet có chuyến này nhưng chưa nối được vào dòng nào trong sổ.'];
       const act = canApprove ? `<td class="num sheet-new-act"><button type="button" class="sheet-row-approve" data-source-row="${escape(row.source_row)}" `
-        + `aria-label="Duyệt chuyến ${escape(row.container)} ngày ${escape(dateText(row.event_date))}">Duyệt</button></td>` : num('–');
-      return `<tr class="${isNew ? 'sheet-new' : waiting ? 'sheet-waiting' : 'sheet-conflict'}"${isNew && row.source_row != null ? ` data-sheet-new="${escape(row.source_row)}"` : ''}${row.source_fingerprint ? ` data-sheet-source="${escape(String(row.source_fingerprint).slice(0, 16))}"` : ''}>
-          ${empty()}<td>${escape(row.container)}${tag}</td>`
+        + `aria-label="Duyệt chuyến ${escape(row.container)} ngày ${escape(dateText(row.event_date))}">Duyệt</button></td>` : num(CongNoFormat.BLANK);
+      return `<tr class="off-book ${isNew ? 'sheet-new' : waiting ? 'sheet-waiting' : 'sheet-conflict'}"${isNew && row.source_row != null ? ` data-sheet-new="${escape(row.source_row)}"` : ''}${row.source_fingerprint ? ` data-sheet-source="${escape(String(row.source_fingerprint).slice(0, 16))}"` : ''}>
+          ${empty()}<td>${escape(row.container)}<small class="sheet-tag">${tag}</small></td>`
         + `${cell(row.carrier)}${shipperCell(cell(row.shipper))}${consigneeEmpty()}${cell(dateText(row.event_date))}${routeText(row.origin, row.destination)}
-          ${empty('num')}${feeEmpty()}${act}
+          <td class="sheet-why-cell"><small class="sheet-why" title="${escape(tip)}">${escape(why)}</small></td>${feeEmpty()}${act}
           </tr>`;
     }).join('');
   };
@@ -209,14 +219,17 @@
     : 'Booking có chuyến này mà sổ chưa có. Máy thường tự đưa vào sổ ở lượt mỗi giờ; bấm Xem để biết vì sao chưa.';
   const bookingMissingRows = rows => rows.map(row => {
     const month = String(row.date).slice(0, 7);
-    return `<tr class="booking-missing" title="${escape(bookingTip(month))}">${empty()}<td>${escape(row.container)}`
-      + `<small class="sheet-tag">CHƯA VÀO SỔ</small></td>${cell('')}${shipperCell(cell(''))}${consigneeEmpty()}${cell(dateText(row.date))}`
+    return `<tr class="off-book booking-missing" title="${escape(bookingTip(month))}">${empty()}<td>${escape(row.container)}`
+      + `<small class="sheet-tag">Chưa vào sổ</small></td>${cell('')}${shipperCell(cell(''))}${consigneeEmpty()}${cell(dateText(row.date))}`
       + `${empty()}${empty('num')}${feeEmpty()}<td class="num"><a class="booking-missing-go" `
       + `href="/bao-cao-thang.html?month=${escape(month)}&amp;webchua=1" aria-label="Xem vì sao chuyến ${escape(row.container)} chưa vào sổ">Xem</a></td></tr>`;
   }).join('');
 
-  // Dòng trong sổ mà Sheet có dữ liệu khác: nhãn nói khác gì, tiền có đổi không, và nút Xem (khung đối chiếu ở so-khach-v7-sheet-ui.js).
-  // data-note là câu đủ cho khung chi tiết trên điện thoại (so-khach-v7-phone-ui.js).
+  // Dòng trong sổ mà Sheet có dữ liệu khác: nhãn dưới số container nói khác gì và chính nó là nút mở khung đối chiếu
+  // (so-khach-v7-sheet-ui.js). Chỉ đổi thông tin (tiền không đổi) thì nhãn xanh; cần chọn thì nhãn vàng và đúng ô đang khác có nền
+  // vàng, không tô cả dòng (GOT-HINH-THUC-01). data-note là câu đủ cho khung chi tiết trên điện thoại (so-khach-v7-phone-ui.js).
+  const diffCell = (row, field) => ({ container: row.cells[1], event_date: row.cells[columns.unitPrice() - 2],
+    origin: row.cells[columns.unitPrice() - 1], destination: row.cells[columns.unitPrice() - 1] })[field];
   function conflictsAfterRender(data) {
     const sheetRows = data.sheet_sync?.items ?? [];
     for (const row of sheetRows.filter(item => item.sync_state === 'CONFLICT' && item.existing_id)) {
@@ -227,18 +240,18 @@
         target.classList.toggle('sheet-info', info);
         target.title = info ? 'Sheet ghi khác ở ô thông tin. Sổ giữ chữ đang có, tiền không đổi.' : 'Chuyến Sheet có dữ liệu khác. Giữ nguyên sổ hiện có.';
         const label = document.createElement('small'); label.className = 'sheet-tag';
-        label.textContent = info ? infoText(row) : `KHÁC: ${conflictFields(row)}`;
         label.dataset.note = info ? `${infoText(row)} trên Sheet. Tiền không đổi.` : `Sheet ghi khác ở: ${conflictFields(row)}. Sổ vẫn tính theo số đang hiện.`;
-        target.children[1]?.append(label);
         const button = document.createElement('button'); button.type = 'button'; button.className = 'sheet-diff';
-        button.dataset.index = String(sheetRows.indexOf(row)); button.textContent = 'Xem';
+        button.dataset.index = String(sheetRows.indexOf(row)); button.textContent = conflictLabel(row);
         button.setAttribute('aria-expanded', 'false');
-        label.append(' ', button);
-        // "Xem" đứng ngay sau nhãn để dòng chỉ cao ba hàng chữ: số container, nhãn và nút, tiền không đổi.
-        if (info) label.insertAdjacentHTML('beforeend', '<span class="sheet-money">Tiền không đổi</span>');
+        button.setAttribute('aria-label', `${label.dataset.note} Xem chỗ khác`);
+        button.title = label.dataset.note;
+        label.append(button);
+        target.cells[1]?.append(label);
+        if (!info) for (const field of row.changed_fields ?? []) diffCell(target, field)?.classList.add('cell-diff');
       }
     }
   }
 
-  Object.assign(ctx, { legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender });
+  Object.assign(ctx, { lacksOcean, legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender });
 };
