@@ -4,6 +4,8 @@ Phase 00, ngày 19/12/2026, đọc code tại `main` `36698b90`. Giai đoạn n�
 
 Bộ tài liệu: **01 Discovery** · [02 Kiểm kê](02-feature-inventory.md) · [03 Rationalization](03-feature-rationalization.md) · [04 Luồng thao tác](04-user-flows.md) · [05 Kiến trúc thông tin](05-information-architecture.md) · [06 Câu hỏi mở](06-open-questions.md)
 
+Phase 00B: [07 Đánh giá lại giao diện](07-interface-rationalization.md) · [08 Tải nhận thức](08-cognitive-load-audit.md) · [09 Cấp hiển thị](09-visibility-matrix.md) · [10 Diện tích màn](10-screen-real-estate.md) · [11 Phương án tinh giản](11-simplification-proposal.md)
+
 ## 1. Kết luận chính
 
 1. **Phần tính tiền đứng vững. Phần nặng nằm ở giao diện.** Cấu trúc sổ (một khách × một mặt hàng, theo tháng, trừ nợ cũ trước) khớp nghiệp vụ và đã có quyết định. Không có lý do đổi luật.
@@ -140,7 +142,7 @@ Các dải việc dưới đầu sổ không chồng nhau: 4 sổ có dải chuy
 |---|---|---|---|
 | PP1 | Booking ghi giá kèm phụ phí, ô gợi ý chỉ điền đơn giá. Ghi xong thì dòng nhắc phụ phí mất | `so-khach-v7-trips-ui.js:147-148`, `so-khach-v7-edit-ui.js:214-216`, `web/v7_sheet_queue.py:618-619`. Trang Việc cần làm của quản lý có ghi kèm phụ phí và cảnh báo khi sót (`viec-can-lam.js:415`), Sổ khách thì không | Sai tiền |
 | PP2 | Debit note xuất được khi còn chuyến chưa có giá, lời nhắn gửi khách vẫn ghi tổng tiền và không nhắc | `debit-note-v4.js:266-300` không có phép kiểm này; `so-khach-v7-debit-ui.js:365-368`, `:434-440`. Không chặn là lựa chọn của người dùng 12/11 ([DEBIT-NOTE-03](../../docs/decisions/debit-note-03.md)); lời nhắn thì chưa ai bàn | Báo sai số |
-| PP3 | Đứng ở tháng cũ thấy "Còn nợ cuối T…" mà không biết đã được trả | 271/346 tháng cũ đã trả hết hoặc một phần, ở 96 sổ | Báo sai số |
+| PP3 | Đứng ở tháng cũ thấy "Còn nợ cuối T…" mà không biết đã được trả | 223/346 tháng cũ, ở 90 sổ: riêng kỳ đó đã hết nợ | Báo sai số |
 | PP4 | Đang xem T11 bấm VAT, hộp chọn sẵn T12 trong khi nút ghi T11 | `so-khach-v7-vat-ui.js:36-41` so với `:110`; tái hiện trên bản thử | Sai phạm vi |
 | PP5 | Điều chỉnh cả tháng bấm Enter là ghi, không thấy số nợ trước → sau; xóa thì lại có | `so-khach-v7-edit-ui.js:451-452`; trong 19 ngày có 4 lần thêm, 3 lần xóa, cùng một sổ | Sai tiền |
 | PP6 | Mở sổ chỉ thấy 3–6 dòng chuyến và phải kéo ngang | Đo ở mục 3 | Chậm |

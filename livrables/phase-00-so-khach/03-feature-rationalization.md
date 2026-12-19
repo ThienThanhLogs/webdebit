@@ -10,7 +10,7 @@ Mức: **1** có thể làm sai tiền hoặc báo sai số cho khách · **2** 
 |---|:-:|---|---|---|---|---|
 | V1 | **1** | Booking ghi giá kèm phụ phí, ô ở Sổ khách chỉ điền đơn giá; ghi xong thì dòng nhắc phụ phí mất. Trang Việc cần làm của quản lý đã ghi kèm và cảnh báo khi sót | 94 chuyến đang chờ giá | `edit-ui:214-216`, `web/v7_sheet_queue.py:618-619`, `viec-can-lam.js:415-416` | Đưa bước xem lại có sẵn đó vào Sổ khách | Q1 |
 | V2 | **1** | Lời nhắn gửi kèm debit note ghi tổng tiền mà không nói còn cont chưa có giá, nên khách nhận số thấp hơn nợ thật | 29 sổ đang có chuyến thiếu giá | `debit-note-v4.js:266-300`, `debit-ui:363-368`, `:434-440` | Vẫn không chặn xuất, đúng lựa chọn 12/11; chỉ nói rõ ở lời nhắn và màn xuất xong | Q2 |
-| V3 | **1** | Tháng cũ ghi "Còn nợ cuối T…" mà không nói kỳ đó đã được trả | 271/346 tháng cũ (228 đã trả hết, 43 một phần), 96 sổ | `month-ui:121-123` | Ghi thêm "Đến nay đã trả hết" hoặc "còn …" | Q3 |
+| V3 | **1** | Tháng cũ ghi "Còn nợ cuối T…" mà không nói kỳ đó đã được trả | 223/346 tháng cũ, 90 sổ: số cuối kỳ còn dương nhưng riêng kỳ đó đã hết nợ | `month-ui:121-123` | Thêm số còn lại của riêng kỳ đến hiện tại, tách khỏi số dư lịch sử | Q3 |
 | V4 | **1** | Điều chỉnh cả tháng: Enter là ghi, không thấy nợ trước → sau. Xóa dòng đó thì lại có | 6 khoản, 5 sổ | `edit-ui:451-452` so với `row-ask-ui:80-95` | Dùng chung hộp trước → sau | – |
 | V5 | **1** | Đang xem T11, bấm VAT: hộp chọn sẵn T12 | 8 sổ có VAT | `vat-ui:36-41` so với `:110` | Mở đúng tháng đang xem | – |
 | V6 | 2 | Nhập giá phải mở từng ô dù booking đã ghi sẵn số | 181/239 chuyến, 20 sổ | [01, mục 7](01-product-discovery.md#7-chuyến-nào-đang-chờ-người) | Cùng việc với V1 | Q1 |
@@ -41,7 +41,9 @@ Mức: **1** có thể làm sai tiền hoặc báo sai số cho khách · **2** 
 | **HIDE** | 2 | F8 (chỉ cột phí trống) · G2 (chờ nguồn) |
 | **AUTOMATE** | 3 | F4 (giá booking) · J7 (lời nhắn kèm debit note) · G5 (chỉ dòng đổi mã booking) |
 
-**Sổ khách không có chức năng thừa.** Thành phần nào cũng trả lời một quyết định đã ghi hoặc một ca sai đã gặp. Chỗ rối nằm ở *phạm vi* (nút của cả sổ và cả web nằm trong thanh của một tháng), *cách đếm* (một việc hai số) và *chỗ chưa nhất quán* (có thao tác tiền được xem trước, có thao tác không). Nên sửa ba thứ đó trước, không cắt chức năng.
+> **Đính chính 19/12/2026.** Mục này chỉ xét *chức năng*, chưa xét có cần component riêng hay có cần hiện thường trực. Câu "không có thành phần thừa" vì vậy là kết luận vội. Đánh giá lại ở [07](07-interface-rationalization.md).
+
+**Về chức năng, Sổ khách không có gì thừa.** Thành phần nào cũng trả lời một quyết định đã ghi hoặc một ca sai đã gặp. Chỗ rối nằm ở *phạm vi* (nút của cả sổ và cả web nằm trong thanh của một tháng), *cách đếm* (một việc hai số) và *chỗ chưa nhất quán* (có thao tác tiền được xem trước, có thao tác không). Nên sửa ba thứ đó trước, không cắt chức năng.
 
 ## 3. KEEP: giữ, và vì sao
 
@@ -56,7 +58,7 @@ Mức: **1** có thể làm sai tiền hoặc báo sai số cho khách · **2** 
 | H1–H4, H6, H8 · cấu hình | Cột của mọi sổ đổi ngay trên tiêu đề là lựa chọn của người dùng 4/12; menu đã chia phạm vi và hỏi trước (19/12). Hộp VAT và bảng giá đã có trước → sau |
 | J · debit note | Giấy gửi khách. Sáu phép kiểm đang giữ đúng tổng |
 | K · sửa sai | Hộp trước → sau là mẫu đúng, nên nhân rộng (V4) |
-| L · điện thoại | Người dùng chốt: chỉ xem |
+| L · điện thoại | Người dùng chốt: bảng chuyến chỉ để xem |
 
 ## 4. REMOVE: chỉ bỏ chữ và cách đếm
 
@@ -95,7 +97,7 @@ Mức: **1** có thể làm sai tiền hoặc báo sai số cho khách · **2** 
 | Việc | Hôm nay | Đề xuất | Ranh giới đã chốt |
 |---|---|---|---|
 | Giá booking (F4, V1, V6) | Mở từng ô, phụ phí phải nhớ gõ riêng | Một bảng xem lại: giá và phụ phí booking đã điền sẵn, bỏ tick dòng không muốn, thấy tổng nợ trước → sau rồi mới ghi. Bước này đã chạy ở Việc cần làm (GIA-TUYEN-01), không phải làm mới phần nghiệp vụ | Booking chỉ gợi ý, người bấm ghi ([GIA-BOOKING-01](../../docs/decisions/gia-booking-01.md)). Chuyến booking đọc không ra số thì để trống |
-| Lời nhắn kèm debit note (J7, V2) | Ghi số cont và tổng tiền | Tự thêm câu "còn n cont chưa có giá" khi có, cả hai thứ tiếng | Không chặn xuất, không thêm ô xác nhận ([DEBIT-NOTE-03](../../docs/decisions/debit-note-03.md)) |
+| Lời nhắn kèm debit note (J7, V2) | Ghi số cont và tổng tiền | Khi còn cont chưa giá thì ghi "Tổng tạm tính" và "Đã tính 8/10 container · 2 chưa có giá", cả hai thứ tiếng. Không hứa gửi bổ sung | Không chặn xuất, không thêm ô xác nhận ([DEBIT-NOTE-03](../../docs/decisions/debit-note-03.md)) |
 | Booking chỉ đổi mã (G5, Q14) | Bấm "Đã xem, hết báo" từng dòng | Ghi thẳng vào Lịch sử, không hỏi. Đổi ngày thì vẫn hỏi | Sổ giữ mã cũ, tiền không đổi ([BOOKING-EDIT-01](../../docs/decisions/booking-edit-01.md)) |
 
 ## 9. Kiểm MECE theo nhóm

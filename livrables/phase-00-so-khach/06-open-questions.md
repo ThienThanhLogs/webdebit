@@ -1,17 +1,22 @@
 # 06 · Câu hỏi mở và quyết định cần Product Owner xác nhận
 
-Phase 00, ngày 19/12/2026. Chưa câu nào ở đây được coi là đã chốt. Khi PO trả lời, câu trả lời ghi vào `docs/decisions/` theo cách làm của repo. Mã vấn đề (V1…) ở [03](03-feature-rationalization.md), luồng ở [04](04-user-flows.md). Con số tiền trong ví dụ là giả.
+Phase 00, ngày 19/12/2026. **Q1, Q2, Q3, Q4, Q11 đã chốt hướng** cùng ngày, kèm điều kiện: [SK-PHASE-00](../../docs/decisions/sk-phase-00.md). Các câu còn lại vẫn mở. Mã vấn đề (V1…) ở [03](03-feature-rationalization.md), luồng ở [04](04-user-flows.md). Con số tiền trong ví dụ là giả.
 
 ## 1. Tóm tắt: PO cần trả lời gì
 
 | # | Câu hỏi | Khuyến nghị | Nếu chưa trả lời |
 |---|---|---|---|
-| **Q1** | Cho người nhập ghi một lần cả giá lẫn phụ phí booking, có bước xem lại? | **Có** | Vẫn gõ từng ô, phụ phí dễ sót |
-| **Q2** | Lời nhắn debit note tự nói "còn n cont chưa có giá"? | **Có**, vẫn không chặn xuất | Khách nhận tổng thấp hơn nợ thật mà không biết |
-| **Q3** | Tháng cũ ghi thêm "Đến nay đã trả hết" hoặc "còn …"? | **Có** | Dễ báo nợ một kỳ khách đã trả |
-| **Q4** | Tháng hiện tại cũng ẩn cột phí trống? *Trái lựa chọn 25/11* | **Có** | Bảng vẫn phải kéo ngang |
-| **Q11** | Biết phiếu trừ vào kỳ nào **trước** khi ghi? *Trái lựa chọn 31/10* | **Có** | Ghi xong mới biết, như hiện nay |
-| Q8 | Gom Bảng giá, VAT về "Cài đặt sổ" ở đầu sổ? *Đổi thanh vừa làm 19/12* | Có, sau Q1–Q4 | Không sai tiền, chỉ khó hiểu phạm vi |
+| **Q1** | Cho người nhập ghi một lần cả giá lẫn phụ phí booking, có bước xem lại? | **ĐÃ CHỐT: có**, chống cộng trùng phụ phí | – |
+| **Q2** | Lời nhắn debit note tự nói còn cont chưa có giá? | **ĐÃ CHỐT: có**, "Tổng tạm tính", "Đã tính 8/10 container · 2 chưa có giá" | – |
+| **Q3** | Tháng cũ nói kỳ đó đã được trả chưa? | **ĐÃ CHỐT: có**, tách số dư lịch sử và số còn lại của riêng kỳ | – |
+| **Q4** | Tháng hiện tại cũng ẩn cột phí trống? *Thay lựa chọn 25/11* | **ĐÃ CHỐT: ẩn khi thiếu chỗ**, theo kiểu xem và lựa chọn của người dùng | – |
+| **Q11** | Biết phiếu trừ vào kỳ nào **trước** khi ghi? *Thay lựa chọn 31/10* | **ĐÃ CHỐT: có**, trong bước Xem lại | – |
+| **Q16** | Một dòng việc thay cho 8 dải và các nhãn? *Từ Phase 00B* | Có | Việc còn lại vẫn nằm ở năm chỗ |
+| **Q8** | Bảng giá, VAT, Làm mới vào ⋯ của sổ? *Đổi thanh vừa làm 19/12* | Có | Đứng sẵn ở 259 sổ, 5 và 8 sổ dùng |
+| **Q17** | "+ Điều chỉnh cả tháng" vào ⋯ của dòng Cộng? *Đổi lựa chọn 9/12* | Có, kèm nợ trước → sau | Giữ chỗ cũ |
+| **Q18** | Đối soát, Chi tiết, con mắt thành một nút ba mức? *Đổi lựa chọn 19/12* | Có, sau Q4 | Giữ hai kiểu, chỉ bỏ con mắt |
+| **Q19** | Bỏ ô tích, bấm STT để chọn dòng như Excel? *Đổi lựa chọn 3/12* | Thử với người nhập rồi mới quyết | Giữ ô tích |
+| **Q20** | Cột Hình thức chỉ ghi khi khác "Thu tiền"? *Đổi lựa chọn 16/12* | Có | Giữ nhãn ở mọi phiếu |
 | Q13 | Gom dòng booking chưa vào sổ thành một nhóm cuối bảng? | Có | Dòng thật và dòng chờ vẫn lẫn |
 | Q7 | Debit note nhớ công ty, tài khoản theo khách ở máy chủ, và ghi Lịch sử mỗi lần xuất? | Có | Đổi máy là chọn lại, không biết đã gửi bản nào |
 | Q14 | Booking chỉ đổi mã thì tự ghi nhận, không hỏi? *Đụng lựa chọn 9/11* | Có | Vẫn phải bấm "Đã xem" |
@@ -22,11 +27,11 @@ Phase 00, ngày 19/12/2026. Chưa câu nào ở đây được coi là đã ch�
 | Q15 | Hai PR gọt hình thức đang nháp (1098, 1100) làm gì? | Để yên tới khi chốt Q1–Q4 | Hai hướng sửa chồng nhau |
 | Q12 | Cho thử với người nhập thật? | Có, 30 phút | Các giả thuyết vẫn là giả thuyết |
 
-**Năm câu in đậm mã là đủ để sang giai đoạn sau.** Chúng chạm tiền, chạm số nói với khách, hoặc đổi bề ngang của bảng. Các câu còn lại chọn sau cũng không làm hỏng thiết kế.
+Q8 và Q16–Q20 quyết định mức tinh giản, cần trả lời trước khi vẽ; lý do và cái mất ở [11](11-simplification-proposal.md). Các câu khác chọn sau cũng không làm hỏng thiết kế. Phần 2 giữ lại lý do và số đo của năm câu đã chốt.
 
 ---
 
-## 2. Năm câu cần trước
+## 2. Năm câu đã chốt: lý do và điều kiện
 
 ### Q1 · Ghi một lần cả giá và phụ phí booking
 
@@ -47,7 +52,26 @@ Phase 00, ngày 19/12/2026. Chưa câu nào ở đây được coi là đã ch�
 
 **Vì sao A làm được.** Trang Việc cần làm của quản lý đã có đúng bước này, kể cả câu nhắc "booking có phụ phí mà lệnh không kèm" (`viec-can-lam.js:415-440`). Không đổi luật: booking chỉ gợi ý, người bấm ghi ([GIA-BOOKING-01](../../docs/decisions/gia-booking-01.md)).
 
-**Vì sao vẫn phải có người nhìn.** Trong 3.672 chuyến cũ đối chiếu được: 2.564 ghi tách đúng như booking, 831 dồn phụ phí vào đơn giá, 207 khác hẳn.
+**Vì sao vẫn phải có người nhìn.** So 3.672 chuyến cũ với tab khách trên Sheet ([GIA-BOOKING-01](../../docs/decisions/gia-booking-01.md), đo 24/11). Bản đầu của tài liệu này chỉ kể ba nhóm, thiếu 70 chuyến:
+
+| Nhóm | Chuyến | Tỷ lệ | Nếu ghi theo booking thì |
+|---|---:|---:|---|
+| Đơn giá và phụ phí tách đúng như booking | 2.564 | 69,8% | Đúng |
+| Tổng bằng nhau, Sheet dồn phụ phí vào đơn giá | 831 | 22,6% | Đúng tổng, khác cách chia |
+| Tổng bằng nhau, chia theo kiểu khác | **1** | 0,03% | Đúng tổng, khác cách chia |
+| Đơn giá đúng, phụ phí khác | **69** | 1,9% | **Sai phụ phí** |
+| Khác hẳn | 207 | 5,6% | **Sai giá** |
+| **Cộng** | **3.672** | 100% | |
+
+69 + 1 là 70 chuyến còn thiếu. Vậy 92,5% đúng tổng tiền, 7,5% phải sửa. 54 ô booking không đọc được thành số nằm ngoài 3.672.
+
+**Phụ phí có thể bị cộng trùng ở ba chỗ.** Hai chỗ đầu Việc cần làm đã chặn sẵn (`viec-can-lam.js:135-138`), Sổ khách phải theo cùng luật.
+
+| Đường cộng trùng | Cách chặn |
+|---|---|
+| Chuyến đã có phụ phí trong sổ | Giữ phụ phí đang có, không lấy phụ phí booking |
+| Người nhập gõ giá trọn gói 39 thay cho 38 + 1 | Sửa đơn giá khác gợi ý thì không kèm phụ phí booking |
+| Bảng chi phí báo cùng khoản đó sau khi ghi | Hộp phụ phí so tổng trong sổ với bảng trước khi hỏi. Bảng xem trước phải nói rõ khi cont đang có câu hỏi phụ phí. Hôm nay 0/94 chuyến rơi vào ca này |
 
 ### Q2 · Lời nhắn debit note khi còn cont chưa có giá
 
@@ -55,11 +79,9 @@ Phase 00, ngày 19/12/2026. Chưa câu nào ở đây được coi là đã ch�
 
 | Cách | Ý |
 |---|---|
-| **A. Lời nhắn tự thêm một câu** (khuyến nghị) | "…tổng 400 triệu. Còn 2 container chưa có giá, sẽ gửi bổ sung." Có cả bản tiếng Trung. Không thêm bước nào |
+| **A. Lời nhắn tự thêm một câu** (**đã chốt**) | "Tổng tạm tính: 400 triệu. Đã tính 8/10 container · 2 chưa có giá." Có cả bản tiếng Trung. Không hứa gửi bổ sung. Đủ giá thì lời nhắn như cũ |
 | B. Hỏi lại trước khi xuất | Chắc hơn, thêm một bước |
 | C. Chặn xuất | **Trái** lựa chọn 12/11 "bảng có gì xuất nấy" ([DEBIT-NOTE-03](../../docs/decisions/debit-note-03.md)). Không khuyến nghị |
-
-Cần PO cho ý về câu chữ gửi khách.
 
 ### Q3 · Tháng cũ đã được trả chưa
 
@@ -68,15 +90,18 @@ Cần PO cho ý về câu chữ gửi khách.
 | Số đo 19/12 | |
 |---|---:|
 | Tháng cũ mà cuối tháng còn nợ | 346, ở 117 sổ |
-| … đến nay đã trả hết | 228 |
+| … cả phần dồn tới đó đến nay đã trả hết | 228 |
 | … đã trả một phần | 43 |
 | … chưa trả đồng nào | 75 |
+| … riêng phát sinh của tháng đó đã trả hết | **223** |
 
-**Khuyến nghị:** ngay dưới số đó ghi "Đến nay đã trả hết", hoặc "Đến nay còn 20 triệu". Máy chủ đã trả đủ dữ liệu theo tháng để suy ra; đã kiểm ở cả 259 sổ, tổng khớp nợ hiện tại. Không đổi phép tính nào.
+**Đã chốt: hai số, hai nghĩa.** "Còn nợ cuối T9 · 80 triệu" là số dư lịch sử, gồm cả nợ dồn từ tháng trước, và không đổi khi khách trả sau đó. "Riêng T9 đến nay còn 20 triệu" là phần phát sinh của T9 chưa được phiếu nào trừ. Máy chủ đã gửi cả hai cho từng tháng (`end_of_month_vnd`, `outstanding_vnd`); ví dụ đầy đủ ở [SK-PHASE-00](../../docs/decisions/sk-phase-00.md).
+
+Trong 907 tháng cũ có phát sinh: 801 riêng kỳ đã hết nợ, 34 còn một phần, 72 chưa được trừ đồng nào. Tổng của cột này khớp nợ hiện tại ở cả 259 sổ.
 
 ### Q4 · Ẩn cột phụ phí trống ở tháng hiện tại
 
-**Trái lựa chọn 25/11/2026** ([SO-GON-07](../../docs/decisions/so-gon-07.md)): khi đó PO chọn tháng hiện tại hiện đủ cột, vì gõ phí tại ô sắp thành đường nhập duy nhất.
+**Thay lựa chọn 25/11/2026** ([SO-GON-07](../../docs/decisions/so-gon-07.md)): khi đó PO chọn tháng hiện tại hiện đủ cột, vì gõ phí tại ô sắp thành đường nhập duy nhất.
 
 | Số đo mới | |
 |---|---|
@@ -86,21 +111,23 @@ Cần PO cho ý về câu chữ gửi khách.
 
 | Cách | Được | Mất |
 |---|---|---|
-| **A. Ẩn cột trống, con mắt mở lại** (khuyến nghị) | Hết kéo ngang ở gần như mọi sổ | Khoản đầu tiên của một loại phí phải bấm con mắt trước, hoặc gõ ở ô Khác |
+| **A. Ẩn cột trống khi thiếu chỗ, con mắt mở lại** (**đã chốt**) | Hết kéo ngang ở gần như mọi sổ | Khoản đầu tiên của một loại phí phải bấm con mắt trước, hoặc gõ ở ô Khác |
 | B. Giữ như 25/11 | Gõ thẳng vào mọi cột | Kéo ngang 280–384px mỗi lần dò |
 | C. Ẩn, trừ cột sổ đó đã dùng 3 tháng gần đây | Gần như không mất gì | Luật khó giải thích hơn |
 
-Nếu người nhập dùng màn rộng từ 1905px thì câu này không còn đáng kể: ở cỡ đó không sổ nào phải kéo.
+**Điều kiện đã chốt:** đủ chỗ thì hiện đủ cột; thiếu chỗ thì ẩn cột trống trước. Người dùng đã bấm con mắt hay chọn kiểu xem thì theo lựa chọn đó. Đang nhập thì bố cục đứng yên.
+
+**Chỗ phải cẩn thận khi thiết kế:** ngày 25/11 người dùng phàn nàn hai máy mở cùng một sổ mà thấy hai bộ cột khác nhau. Ẩn theo bề rộng sẽ tạo lại chuyện đó giữa màn lớn và laptop, nên màn phải nói "đang ẩn n cột trống".
 
 ### Q11 · Biết phiếu trừ vào kỳ nào trước khi ghi
 
-**Trái lựa chọn 31/10/2026** ([SO-GON-04](../../docs/decisions/so-gon-04.md), mục H5): khi đó chọn hiện ngay *sau* khi ghi, để không phải thêm cách tính thử ở máy chủ.
+**Thay lựa chọn 31/10/2026** ([SO-GON-04](../../docs/decisions/so-gon-04.md), mục H5): khi đó chọn hiện ngay *sau* khi ghi, để không phải thêm cách tính thử ở máy chủ.
 
 **Vì sao hỏi lại.** 40/142 phiếu trừ từ hai kỳ trở lên, nhiều nhất 4 kỳ. Từ đó tới nay máy chủ đã có cách tính thử rồi hoàn tác cho việc xóa và hủy (`web/v7_api_tables.py:112`), nên làm cho phiếu thu là cùng một kiểu.
 
 | Cách | Ý |
 |---|---|
-| **A. Bước Xem lại ghi "Trừ vào: T9 · 1,2 triệu, T10 · 1,3 triệu"** (khuyến nghị) | Chỉ để biết, không cho chọn kỳ. Nợ cũ trước vẫn là luật |
+| **A. Bước Xem lại ghi "Trừ vào: T9 · 1,2 triệu, T10 · 1,3 triệu"** (**đã chốt**) | Chỉ để biết, không cho chọn kỳ. Nợ cũ trước vẫn là luật |
 | B. Giữ như cũ | Ghi xong mới thấy; sai thì bấm Hủy phiếu vừa ghi |
 
 ---
@@ -112,7 +139,7 @@ Nếu người nhập dùng màn rộng từ 1905px thì câu này không còn �
 | **Q5** | Ai cũng dời, ẩn được cột phí của cả 259 sổ. Có nhãn "Áp dụng cho mọi sổ", có hỏi, có Hoàn tác, tiền không đổi | Giữ. Chỉ xem lại nếu có người ẩn nhầm | [COT-PHU-PHI-02](../../docs/decisions/cot-phu-phi-02.md), 4/12: PO chọn mở cho mọi người |
 | **Q6** | "Chia loại khác bảng chi phí" mà không nói loại nào | Đặt cạnh nhau: sổ ghi Neo 1 triệu, bảng chi phí ghi Phí điện 1 triệu. Cần máy chủ gửi thêm cách chia | Không |
 | **Q7** | Công ty, tài khoản, nơi gửi nằm trong trình duyệt từng máy. Xuất xong không để lại dấu vết | Lưu theo khách ở máy chủ. Mỗi lần xuất ghi: ai, tháng, số cont, tổng tiền | [DEBIT-NOTE-02](../../docs/decisions/debit-note-02.md): trình duyệt nhớ, không lưu máy chủ |
-| **Q8** | Bảng giá, VAT, Làm mới nằm trong thanh của một tháng | Bảng giá, VAT về "Cài đặt sổ" ở đầu sổ; Làm mới lên đầu trang. Vẫn là nút hình. Riêng việc hộp VAT mở sai tháng thì sửa được ngay, không cần chờ câu này | [THANH-CHUYEN-01](../../docs/decisions/thanh-chuyen-01.md) mục 2, cách làm của Claude ngày 19/12 |
+| **Q8** | Bảng giá, VAT, Làm mới nằm trong thanh của một tháng | Cả ba vào menu ⋯ đang có ở đầu sổ, không thêm vùng mới. Riêng việc hộp VAT mở sai tháng thì sửa được ngay, không cần chờ câu này | [THANH-CHUYEN-01](../../docs/decisions/thanh-chuyen-01.md) mục 2, cách làm của Claude ngày 19/12 |
 | **Q9** | Bấm Thành tiền của chuyến thì thấy công thức; bấm dòng Cộng thì không | Cùng kiểu đó, nói rõ chuyến nào chưa tính | Không |
 | **Q10** | 45 khoản thu sổ gốc không có ngày; máy chủ sửa được, web chưa có nút | Chưa cần nút. Nếu muốn sạch dữ liệu thì sửa một đợt | [NGAY-THU-GOC-01](../../docs/decisions/ngay-thu-goc-01.md) mục 5: cần thì giao thêm |
 | **Q13** | 66 dòng booking chưa vào sổ, bốn nhãn khác nhau, nằm lẫn với chuyến thật | Một nhóm "Booking chưa vào sổ · n" sau các chuyến, mỗi dòng một lý do. Nút Duyệt giữ ở từng dòng | [DUYET-TAI-HANG-01](../../docs/decisions/duyet-tai-hang-01.md) giữ nguyên; đổi cách hiện ở [CHUYEN-KHONG-HOI-01](../../docs/decisions/chuyen-khong-hoi-01.md) mục 2 |
@@ -155,13 +182,13 @@ Không suy ra được từ code hay số đo. Mỗi câu kèm cái sẽ đổi 
 
 ```mermaid
 flowchart LR
-  A["1 · PO trả lời<br/>Q1, Q2, Q3, Q4, Q11"] --> B["2 · Ngồi cạnh người nhập<br/>30 phút"]
+  A["1 · Xong<br/>Q1, Q2, Q3, Q4, Q11"] --> B["2 · Ngồi cạnh người nhập<br/>30 phút"]
   B --> C["3 · Sửa chỗ có thể sai tiền<br/>V1–V5"]
-  C --> D["4 · Bản bấm thử<br/>bảng gọn và Cài đặt sổ"]
-  D --> E["5 · Phần còn lại<br/>Q6–Q10, Q13, Q14"]
+  C --> D["4 · Bản bấm thử<br/>theo tài liệu 11"]
+  D --> E["5 · Phần còn lại<br/>Q6, Q7, Q9, Q10, Q13, Q14"]
 ```
 
-**Điều kiện để coi giai đoạn này là xong:** PO trả lời năm câu ở mục 2, và không phản đối mục 4.
+Phase 00B (tài liệu [07](07-interface-rationalization.md) đến [11](11-simplification-proposal.md)) đánh giá lại thành phần giao diện trước khi sang bước 4.
 
 ## 7. Giới hạn của bản phân tích này
 

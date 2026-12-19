@@ -6,7 +6,7 @@ Phase 00, ngày 19/12/2026, code tại `main` `36698b90`. Phần "hiện tại" 
 
 1. **Xương sống đang đúng, giữ nguyên:** khách → tháng → phiếu và chuyến → ô. Đây cũng là cách kế toán dò số.
 2. **Sai ở chỗ đặt nút, không sai ở thứ tự nội dung.** Năm thành phần nằm trong thanh của một tháng nhưng tác động cả sổ hoặc cả web: Bảng giá, VAT, Thêm cột phí, Làm mới và giờ cập nhật.
-3. **Đề xuất chỉ thêm một vùng:** "Cài đặt sổ" ở đầu sổ. Mọi thứ khác ở nguyên chỗ, hoặc đổi cách hiện.
+3. **Đề xuất chỉ thêm một vùng:** "Cài đặt sổ" ở đầu sổ. (Phase 00B bỏ vùng mới này: dùng lại menu ⋯ đang có ở đầu sổ, xem [11](11-simplification-proposal.md).) Mọi thứ khác ở nguyên chỗ, hoặc đổi cách hiện.
 4. **Con số nào còn thiếu thì phần thiếu phải đứng cạnh nó.** Quy tắc này giải quyết V2, V3, V8, V9 cùng lúc.
 
 ## 2. Sổ khách nằm ở đâu trong cả web
@@ -79,14 +79,12 @@ flowchart TB
 flowchart TB
   P["Trang Sổ khách"]
   P --> N["Menu trái [web]<br/>giữ nguyên"]
-  P --> R["Đầu trang [web]<br/><b>Làm mới booking, giờ cập nhật</b>"]
   P --> H["Đầu sổ [sổ]<br/>Tên khách ▾ · mặt hàng, cảng/bộ<br/>Còn nợ hiện tại"]
-  H --> C["<b>Cài đặt sổ</b> [sổ]<br/>Bảng giá · VAT 8% · Cột riêng<br/>Debit note: công ty, tài khoản"]
-  H --> L["⋯ Lịch sử sổ này"]
-  P --> W["Thanh việc [sổ]<br/>giữ nguyên"]
+  H --> C["<b>⋯ của sổ</b> [sổ]<br/>Lịch sử sổ này · Bảng giá · VAT 8%<br/>Làm mới booking, giờ đọc"]
+  P --> W["Thanh việc [sổ]<br/><b>một dòng cho mọi việc</b>"]
   P --> Y["Dải tháng [tháng]<br/><b>một luật đếm việc</b>"]
   P --> M["Khối của một tháng"]
-  M --> M1["Phép cộng tháng [tháng]<br/><b>+ Đến nay đã trả hết, hoặc còn bao nhiêu</b>"]
+  M --> M1["Phép cộng tháng [tháng]<br/><b>+ Riêng kỳ này đến nay còn bao nhiêu</b>"]
   M --> M2["Khách trả trong tháng [tháng]<br/><b>Xem lại nói trước kỳ được trừ</b>"]
   M --> M3["Chuyến trong tháng [tháng]"]
   M3 --> T["Thanh nút [tháng]<br/>Đối soát, Chi tiết · con mắt · Debit note<br/>Thêm cột phí, menu ghi cho sổ này"]
@@ -99,22 +97,21 @@ Chữ đậm là chỗ khác hiện tại. Không có trang mới, không đổi
 
 | Vùng | Trả lời câu hỏi nào | Đổi gì so với hôm nay |
 |---|---|---|
-| Đầu trang | Số này mới tới lúc nào | Nhận nút Làm mới từ thanh bảng chuyến |
-| Đầu sổ | Khách này đang nợ bao nhiêu | Nhận Bảng giá và VAT, gom thành Cài đặt sổ (Q8) |
-| Thanh việc | Sổ này đang chờ tôi làm gì | Không đổi |
+| Đầu sổ | Khách này đang nợ bao nhiêu | Menu ⋯ nhận thêm Bảng giá, VAT, Làm mới (Q8) |
+| Thanh việc | Sổ này đang chờ tôi làm gì | Gom các dải thành một dòng (Q16) |
 | Dải tháng | Tháng nào, tháng nào còn việc | Chấm đếm cùng luật với nhãn trong tháng |
 | Phép cộng tháng | Tháng này phát sinh và trả bao nhiêu, đến nay còn nợ không | Thêm một dòng trạng thái ở tháng cũ (Q3) |
 | Khách trả | Tiền vào lúc nào, trừ nợ kỳ nào | Biết kỳ được trừ trước khi ghi (Q11) |
 | Bảng chuyến | Từng cont bao nhiêu tiền, vì sao | Cột trống ẩn (Q4); dòng booking tách ra sau |
 | Booking chưa vào sổ | Cont nào chưa tính tiền, vì sao | Gom bốn loại nhãn vào một nhóm (Q13) |
 
-Nút Thêm cột phí ở lại cạnh bảng, vì nó đổi đúng cái bảng đang nhìn và menu của nó đã ghi "Thêm cột cho sổ này". "Cột riêng" vẫn mở được ngay ở tên cột như hôm nay; ở Cài đặt sổ chỉ là lối thứ hai để thấy đủ cấu hình của sổ ở một chỗ. Cột của mọi sổ giữ ở menu tên cột, đúng lựa chọn 4/12.
+Thêm, sửa, ẩn cột phí ở lại ngay tên cột, vì nó đổi đúng cái bảng đang nhìn; menu đã ghi rõ "cho sổ này" hay "cho mọi sổ". Cột của mọi sổ giữ ở menu tên cột, đúng lựa chọn 4/12.
 
 ## 5. Phạm vi: nút nào tác động tới đâu
 
 | Phạm vi | Dữ liệu thuộc phạm vi này | Thao tác | Nơi đặt đề xuất |
 |---|---|---|---|
-| **Toàn hệ thống** | Danh mục loại phí, bộ cột chung, thông tin công ty, giờ đọc booking | Làm mới; Dời, Ẩn cột, Dùng cho mọi sổ | Đầu trang; trang Quản trị; menu tên cột kèm nhãn "Áp dụng cho mọi sổ" |
+| **Toàn hệ thống** | Danh mục loại phí, bộ cột chung, thông tin công ty, giờ đọc booking | Làm mới; Dời, Ẩn cột, Dùng cho mọi sổ | ⋯ của sổ; trang Quản trị; menu tên cột kèm nhãn "Áp dụng cho mọi sổ" |
 | **Khách (một sổ)** | Nợ hiện tại, mặt hàng, cảng/bộ, VAT, bảng giá, cột riêng, cấu hình debit note | Đổi khách, Lịch sử, cài đặt | Đầu sổ |
 | **Tháng** | Nợ đầu, phát sinh, khách trả, nợ cuối, phiếu, điều chỉnh, debit note | Đổi tháng, ghi phiếu, điều chỉnh, xuất debit note | Khối tháng |
 | **Chuyến** | Cont, tuyến, ngày, Thành tiền, câu hỏi phụ phí, booking đổi | Duyệt, thêm phí, xóa, trả lời lệch | Dòng và menu ⋯ của dòng |
@@ -143,6 +140,8 @@ Hôm nay ba mức này dùng chung một cách đếm và gần như chung một
 
 ## 7. Năm mức hiện diện của 119 thành phần
 
+> Bản đầu, xếp theo chức năng. Bản dùng từ Phase 00B là [09 · Visibility Matrix](09-visibility-matrix.md): xét cả "có cần component riêng không" và có lý do cho từng thành phần.
+
 Đây là mức **đề xuất**. Dấu * là thành phần có đề xuất thay đổi ở [03](03-feature-rationalization.md).
 
 | Mức | Nghĩa | Số | Thành phần |
@@ -169,7 +168,7 @@ Hôm nay ba mức này dùng chung một cách đếm và gần như chung một
 | Chuyến chưa có đơn giá | chưa giá, chưa có giá, thiếu đơn giá, thiếu giá | **Chưa giá**; ở câu dài là "chưa có giá" |
 | Nợ tới lúc này | Còn nợ hiện tại | Giữ |
 | Nợ ở cuối một kỳ | Còn nợ cuối T… | Giữ, thêm trạng thái đến nay |
-| Bảng giá, VAT, cột riêng của khách | không có tên chung; một chú thích gọi "Cài đặt sổ" | **Cài đặt sổ** |
+| Bảng giá, VAT, cột riêng của khách | không có tên chung; một chú thích gọi "Cài đặt sổ" | Gọi thẳng tên từng mục trong ⋯ của sổ: **Bảng giá**, **VAT 8%** |
 
 ## 9. Quy tắc cho giai đoạn sau
 

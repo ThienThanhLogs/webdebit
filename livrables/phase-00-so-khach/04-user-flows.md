@@ -47,9 +47,9 @@ Hai luồng chiếm gần hết việc ghi: 4 và 8. Hai luồng này hỏng ch�
 | **Phải quyết gì** | Số này đã bị phiếu thu các tháng sau trừ chưa |
 | **Đổi màn** | Không |
 | **Ma sát** | Ở tháng cũ, không có chữ nào nói kỳ đó đã được trả. Muốn biết thì phải dò cột "Trừ nợ vào tháng" của từng phiếu ở các tháng sau |
-| **Dễ sai** | **V3**: báo khách "T9 còn nợ 80 triệu" trong khi tháng 10 khách đã trả. 271/346 tháng cũ rơi vào ca này |
+| **Dễ sai** | **V3**: báo khách "T9 còn nợ 80 triệu" trong khi tháng 10 khách đã trả. Ở 223/346 tháng cũ, riêng kỳ đó đã hết nợ |
 | **Sửa sai** | Không có gợi ý nào trên màn; người phải tự nhớ kiểm tháng sau |
-| **Đề xuất** | Dưới "Còn nợ cuối T9/2026 · 80 triệu" thêm "Đến nay đã trả hết" hoặc "đến nay còn 20 triệu". Suy ra được từ dữ liệu từng tháng máy chủ đang trả về, không đổi phép tính (Q3) |
+| **Đề xuất** | **Đã chốt (Q3):** giữ "Còn nợ cuối T9/2026 · 80 triệu" là số dư lịch sử, thêm "Riêng T9 đến nay còn 20 triệu". Máy chủ đã gửi cả hai số, không đổi phép tính |
 
 ## 3. Kiểm tra từng container
 
@@ -62,7 +62,7 @@ Hai luồng chiếm gần hết việc ghi: 4 và 8. Hai luồng này hỏng ch�
 | **Ma sát** | Ở cửa sổ 1265×560 chỉ thấy 3–6 dòng, và 13/13 sổ từ 8 chuyến đều phải kéo ngang; trong sổ không có ô tìm cont, Ctrl+F chỉ thấy tháng đang mở. Dòng của booking chưa vào sổ nằm lẫn với chuyến thật, bốn kiểu nhãn |
 | **Dễ sai** | Dò nhầm dòng khi cột tiền và cột cont không cùng nằm trên màn |
 | **Sửa sai** | Cột Thành tiền luôn ghim phải; số bị che một phần hiện "…" thay vì nửa con số |
-| **Đề xuất** | Tháng hiện tại cũng ẩn cột phí trống (**trái lựa chọn 25/11**, Q4). Gom dòng booking chưa vào sổ thành một nhóm sau các chuyến thật (Q13). Ô tìm cont trong sổ: chưa cần, Tìm kiếm chung đã làm được |
+| **Đề xuất** | Tháng hiện tại cũng ẩn cột phí trống (**đã chốt ở Q4**, thay lựa chọn 25/11). Gom dòng booking chưa vào sổ thành một nhóm sau các chuyến thật (Q13). Ô tìm cont trong sổ: chưa cần, Tìm kiếm chung đã làm được |
 
 ## 4. Nhập giá và phụ phí
 
@@ -141,7 +141,7 @@ Từ 1/12/2026 người nhập thôi gõ Sheet sổ nợ, nên "Sheet" trên mà
 | **Ma sát** | Bước Xem lại chỉ có tổng nợ trước → sau. Một lần trả 2,5 triệu cho sổ đang nợ ba tháng thì trừ vào đâu, ghi xong mới biết |
 | **Dễ sai** | Ghi nhầm sổ; gõ thừa số 0; ghi trùng một lần chuyển |
 | **Sửa sai** | Nghi trùng thì hỏi (cùng số tiền, trong 31 ngày); số lạ thì hỏi; "Hủy phiếu vừa ghi" ngay ở băng kết quả, có lý do sẵn |
-| **Đề xuất** | Bước Xem lại thêm một dòng "Trừ vào: T9 · 1,2 triệu, T10 · 1,3 triệu". Không cho chọn kỳ: thứ tự nợ cũ trước giữ nguyên. Đụng một lựa chọn 31/10 (Q11) |
+| **Đề xuất** | Bước Xem lại thêm một dòng "Trừ vào: T9 · 1,2 triệu, T10 · 1,3 triệu". Không cho chọn kỳ: thứ tự nợ cũ trước giữ nguyên. **Đã chốt (Q11)**, thay lựa chọn 31/10 |
 
 ## 9. Phân bổ khoản thu
 
@@ -167,7 +167,7 @@ Từ 1/12/2026 người nhập thôi gõ Sheet sổ nợ, nên "Sheet" trên mà
 | **Ma sát** | Cửa sổ 1280×560 thì hộp khá chật. Không biết tháng trước đã gửi bản nào, vì không có dấu vết (**V14**) |
 | **Dễ sai** | **V2**: T12 có 10 cont, 2 cont chưa giá. Debit note ghi tổng của 8 cont, lời nhắn nói "10 container, tổng …" và không nhắc. Khách trả đúng số đó thì sổ vẫn còn nợ. **V13**: máy mới, người nhập mới, tài khoản để trống thì phải chọn lại |
 | **Sửa sai** | Sáu phép kiểm chặn bảng cộng sai. Chuyến chưa giá chỉ hiện ở một dòng chữ trong hộp |
-| **Đề xuất** | Vẫn không chặn xuất, đúng lựa chọn 12/11. Lời nhắn và màn "Đã tải" nói "còn 2 cont chưa có giá" (Q2). Nhớ công ty, tài khoản theo khách ở máy chủ và ghi Lịch sử mỗi lần xuất (Q7) |
+| **Đề xuất** | Vẫn không chặn xuất, đúng lựa chọn 12/11. Lời nhắn và màn "Đã tải" ghi "Tổng tạm tính" và "Đã tính 8/10 container · 2 chưa có giá" (**đã chốt**, Q2). Nhớ công ty, tài khoản theo khách ở máy chủ và ghi Lịch sử mỗi lần xuất (Q7) |
 
 ## 11. Điều chỉnh công nợ
 

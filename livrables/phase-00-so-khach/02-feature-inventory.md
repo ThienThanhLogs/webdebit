@@ -14,15 +14,15 @@ Phase 00, ngày 19/12/2026, đọc code tại `main` `36698b90`. Chỉ ghi lại
 | Rủi ro | Hậu quả về tiền khi dùng nhầm hoặc hiểu nhầm: Cao, Vừa, Thấp, – |
 | Phạm vi | **HT** mọi sổ · **S** sổ này · **T** tháng · **C** chuyến · **P** phiếu · **Ô** một ô · **XEM** chỉ cách hiện, không đổi dữ liệu |
 
-Số thành phần: 119 dòng, 12 nhóm. Phần điều kiện xuất hiện viết trong ngoặc ở cột Thành phần.
+Số thành phần: 119 dòng, 12 nhóm. Tám dòng là hai cách nhìn vào cùng một component ([07, mục 4](07-interface-rationalization.md#4-tổng-hợp-theo-kết-luận)); giữ nguyên để đối chiếu mã. Phần điều kiện xuất hiện viết trong ngoặc ở cột Thành phần.
 
 ## A. Khung trang và điều hướng
 
 | # | Thành phần (hiện khi) | Mục đích | Ai | Tần suất | Cần | Rủi ro | Phạm vi | Liên quan, trùng | Bằng chứng |
 |---|---|---|---|---|---|---|---|---|---|
 | A1 | Menu trái: 7 trang, thêm Quản trị với quản lý | Sang màn khác | A B C D | GT mỗi đợt | Cao | – | HT | | `app-nav.js:27-41` |
-| A2 | Ô Tìm kiếm ở menu trái: khách, mặt hàng, số cont | Mở sổ từ bất kỳ trang nào | A B | GT cao | Cao | Thấp | HT | Trùng việc với A3 | `app-nav.js:64-78` |
-| A3 | Danh sách khách thả xuống từ tên khách: ô tìm, 5 khách Gần đây | Đổi khách | A B | GT cao | Cao | Vừa: nhầm sổ | S | Trùng việc với A2, A5 | `live.html:14`, `api:119-128` |
+| A2 | Nút Tìm kiếm ở menu trái: khách, mặt hàng, số cont | Mở sổ từ bất kỳ trang nào | A B | GT cao | Cao | Thấp | HT | Ở màn này mở đúng hộp A3 | `live.html:12`; trang khác `app-nav.js:64-78` |
+| A3 | Hộp tìm khách, 5 khách Gần đây | Đổi khách | A B | GT cao | Cao | Vừa: nhầm sổ | S | Một hộp, mở từ A2 hoặc A5 | `live.html:14`, `api:119-128` |
 | A4 | Nút mở menu (cửa sổ hẹp) | Lấy lại bề ngang | A | GT thấp | Thấp | – | XEM | | `live.html:12` |
 | A5 | Tên khách là nút đổi khách, có ▾ | Đổi khách tại chỗ đang nhìn | A B | GT vừa | Vừa | Vừa | S | Mở đúng ô A3 | `head-ui:36` |
 | A6 | Băng "Dữ liệu thử" (chỉ bản thử) | Không lẫn bản thử với sổ thật | A D | 0 trên web thật | Cao | Cao nếu mất | HT | | `live.html:11` |
@@ -34,7 +34,7 @@ Số thành phần: 119 dòng, 12 nhóm. Phần điều kiện xuất hiện vi�
 | # | Thành phần (hiện khi) | Mục đích | Ai | Tần suất | Cần | Rủi ro | Phạm vi | Liên quan, trùng | Bằng chứng |
 |---|---|---|---|---|---|---|---|---|---|
 | B1 | Tên khách, số lớn nhất sau nợ | Biết đang ở sổ nào | A B C | GT mỗi lần mở | Cao | Cao: ghi nhầm khách | S | A5 | `head-ui:36` |
-| B2 | Dòng nhỏ: mặt hàng · cảng/bộ; chữ nâu "chưa ghi cảng/bộ" (129 sổ) | Phân biệt hai sổ cùng khách | A | GT vừa | Vừa | Vừa | S | Sửa ở trang Khách | `head-ui:27-34` |
+| B2 | Dòng nhỏ: mặt hàng · cảng/bộ; chữ nâu "chưa ghi cảng/bộ" (3 sổ) hoặc "Chưa phân loại" (12 sổ) | Phân biệt hai sổ cùng khách | A | GT vừa | Vừa | Vừa | S | Sửa ở trang Khách | `head-ui:27-34` |
 | B3 | **Còn nợ hiện tại** | Trả lời "còn nợ bao nhiêu" | A B C | GT cao nhất | Cao | Cao | S | Tháng mới nhất trùng số với D4 | `ui:258` |
 | B4 | Menu ⋯: "Lịch sử sổ này", "Ẩn/Hiện con trỏ" | Việc hiếm | A D | GT thấp | Thấp | – | S, XEM | | `head-ui:43-56`, `ui:259` |
 | B5 | Khung Lịch sử: lọc theo loại, kèm số đếm | Ai làm gì, trước → sau | A B D | GT thấp | Cao khi cần | Vừa | S | Trang Lịch sử chung cho mọi sổ | `history-ui:16-24` |
@@ -85,7 +85,7 @@ Nằm dưới đầu sổ, đẩy nội dung xuống khi có việc.
 
 | # | Thành phần (hiện khi) | Mục đích | Ai | Tần suất | Cần | Rủi ro | Phạm vi | Liên quan, trùng | Bằng chứng |
 |---|---|---|---|---|---|---|---|---|---|
-| E1 | Nút "+ Ghi phiếu thu" (máy tính) | Vào việc ghi tiền | A | Đo: 41 | Cao | Cao | S | | `entry-ui:554` |
+| E1 | Nút "+ Ghi phiếu thu" (cả máy tính và điện thoại) | Vào việc ghi tiền | A | Đo: 41 | Cao | Cao | S | | `entry-ui:554` |
 | E2 | Danh sách phiếu: ngày, hình thức, số tiền, ghi chú | Xem tiền đã thu | A B | GT cao | Cao | Cao | T | Trang Bảng thu | `month-ui:207` |
 | E3 | Cột "Trừ nợ vào tháng": từng kỳ kèm số | Tiền này trừ nợ kỳ nào | A B | GT vừa | Cao | Cao | P | **Chỉ thấy sau khi ghi** | `pay-ui:31-40` |
 | E4 | Sửa tại ô: ngày, hình thức, ghi chú | Chữa sai nhỏ | A | Đo: 2 | Vừa | Cao: đổi ngày là đổi kỳ | P | | `edit-ui:268-280` |
@@ -159,7 +159,7 @@ Bốn nguồn khác nhau đang cùng mang chữ "Sheet": booking (danh sách chu
 |---|---|---|---|---|---|---|---|---|---|
 | I1 | Ngày trả, nút Hôm nay, "Phiếu vào T…, đang xem T…" | Đúng kỳ thu | A | Đo: 41 | Cao | Cao | P | | `entry-ui:36-37` |
 | I2 | "Không rõ ngày trả" rồi Tháng khách trả | Sao kê không rõ ngày | A | GT hiếm | Vừa | Vừa | P | I1 | `entry-ui:39-40` |
-| I3 | Hình thức: thu tiền, trả trước, tiền mặt | Phân loại khoản thu | A | Đo: 41 | Cao | Thấp | P | | `entry-ui:43` |
+| I3 | Hình thức: Thu tiền, Cấn trừ, Ứng trước, Khác | Phân loại khoản thu | A | Đo: 41 | Cao | Thấp | P | | `entry-ui:43` |
 | I4 | Số tiền, gợi ý đọc số | Đúng số | A | Đo: 41 | Cao | Cao | P | F7 | `entry-ui:45-47` |
 | I5 | Ghi chú | Dấu vết để tìm lại | A | GT vừa | Vừa | Thấp | P | | `entry-ui:48` |
 | I6 | Ảnh chuyển khoản: Ctrl+V, kéo thả, chọn file | Chứng từ ngay lúc ghi | A | Đo: 37 | Cao | Thấp | P | E5 | `images-ui:70-77` |
@@ -194,7 +194,7 @@ Bốn nguồn khác nhau đang cùng mang chữ "Sheet": booking (danh sách chu
 
 ## L. Điện thoại (dưới 760px)
 
-Chỉ để xem, không nhập ([DIEN-THOAI-CHUYEN-01](../../docs/decisions/dien-thoai-chuyen-01.md)).
+Bảng chuyến chỉ để xem, không sửa ô, không duyệt, không xóa. Vẫn ghi phiếu thu và mở Debit note được ([DIEN-THOAI-CHUYEN-01](../../docs/decisions/dien-thoai-chuyen-01.md)).
 
 | # | Thành phần (hiện khi) | Mục đích | Ai | Tần suất | Cần | Rủi ro | Phạm vi | Liên quan, trùng | Bằng chứng |
 |---|---|---|---|---|---|---|---|---|---|
