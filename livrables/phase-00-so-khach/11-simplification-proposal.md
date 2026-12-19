@@ -152,6 +152,7 @@ Bước 1 sửa chỗ có thể sai tiền nên đi trước phần gọn màn. 
 
 ## 9. Rủi ro và giới hạn
 
+- **Làm mới lệch phạm vi.** Lệnh này lấy booking cho mọi sổ, mà ⋯ là menu của một sổ. Chữ của mục phải nói "mọi sổ", hoặc đặt nó ở chỗ khác khi thiết kế.
 - **Giấu đi thì có người không tìm thấy.** 38 thành phần không đo được lượt dùng, vì web chỉ ghi lệnh ghi. Nên thử với người nhập 30 phút (Q12) trước bước 3.
 - Số đo lấy trong 19 ngày của mùa thấp. Mùa cao có thể cần ô tích nhiều hơn.
 - Hai máy rộng hẹp khác nhau sẽ thấy hai bộ cột khác nhau. Màn phải nói "đang ẩn n cột trống".
