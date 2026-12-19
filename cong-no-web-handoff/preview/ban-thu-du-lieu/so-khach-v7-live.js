@@ -27,8 +27,8 @@ const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method:
 const book = {
   version: 1,
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'),
-    { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), amount_vnd: '13500000',
-      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }] }],
+    { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
+      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] }],
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
 };
 
@@ -54,7 +54,7 @@ const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
     // Bốn cột phụ phí riêng (tên giả, giống độ dài tên thật) để thấy cách chia bề ngang cột (SO-GON-08 gói 3).
-    fee_columns: [1, 2, 3, 4].map(id => ({ fee_type_id: id })),
+    fee_columns: [...shared.map(id => ({ fee_type_id: id })), ...own.map(id => ({ fee_type_id: id, book: true }))],
     // Tháng trước khóa đối với máy; người vẫn sửa được (BO-KHOA-THANG-01).
     month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat: [], months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
@@ -62,10 +62,13 @@ const ledger = () => {
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
 };
+// Cột phụ phí (COT-PHU-PHI-02, 03): bộ chung mọi sổ rồi cột riêng của sổ này; đổi được bằng menu trên tên cột.
+let shared = [1, 2, 3, 4], own = [];
 const feeTypes = [
-  ...['Lưu bãi', 'Health + KĐ', 'Phí hủy', 'Sửa bill'].map((name, index) => ({ id: index + 1, name, kind: 'service',
+  ...['Lưu bãi', 'Health + KĐ', 'Phí hủy', 'Sửa bill', 'Bảo hiểm', 'Cân hàng'].map((name, index) => ({ id: index + 1, name, kind: 'service',
     sign: 'positive', system_key: null, active: true, sort: index + 1 })),
   { id: 7, name: 'Khác', kind: 'service', sign: 'positive', system_key: 'other', active: true, sort: 100 },
+  { id: 9, name: 'Cước tàu', kind: 'pass_through', sign: 'negative', system_key: 'ocean', active: true, sort: 99 },
   { id: 8, name: 'Giảm trừ', kind: 'service', sign: 'negative', system_key: 'discount', active: true, sort: 101 },
 ];
 
@@ -82,6 +85,8 @@ BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
   ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
+BanThu.on('POST', '/api/v7/fee-columns', body => { shared = [...body.fee_type_ids]; own = own.filter(id => !shared.includes(id)); return { fee_columns: shared }; });
+BanThu.on('POST', '/api/v7/books/fee-columns', body => { own = [...body.fee_type_ids]; book.version += 1; return { fee_columns: own, version: book.version }; });
 // Ghi phiếu thu: phiếu vào tháng của ngày thu, trừ nợ đúng tháng đó (bản thử không phân bổ theo nợ cũ trước như máy chủ).
 BanThu.on('POST', '/api/v7/receipts', body => {
   if (!/^\d+$/.test(String(body?.amount_vnd ?? '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(body?.date ?? ''))) {

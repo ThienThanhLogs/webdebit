@@ -84,7 +84,7 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old
   const reference = page.locator('.receipt[data-pid="PH-021"][data-field="reference"]');
   // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → "Thêm ghi chú" (không còn chữ chỉ hiện khi rê chuột).
   await page.locator('.row-more[data-more="receipt:PH-021"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
   await reference.locator('input').fill('FAKE USD/rate text');
   await reference.locator('input').press('Enter');
   await page.waitForFunction(() => /Ghi chú trùng/.test(document.querySelector('.live-notice')?.textContent ?? ''));
@@ -433,7 +433,7 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   await page.waitForFunction(() => !document.querySelector('.offset-dialog'));
   await open(2);
   await page.locator('.row-more[data-pair]').last().click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
   const prompt = page.locator('.offset-void-prompt');
   await prompt.waitFor();
   const head = await prompt.locator('.offset-void-head').innerText();

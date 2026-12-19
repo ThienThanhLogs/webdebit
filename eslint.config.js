@@ -57,6 +57,7 @@ module.exports = [
         SoKhachV7PhiModel: "readonly",
         SoKhachV7ChiaCot: "readonly",
         CongNoFormat: "readonly",
+        CongNoMenu: "readonly",
         CongNoModal: "readonly",
         CongNoNet: "readonly",
         CongNoThanhPhan: "readonly",

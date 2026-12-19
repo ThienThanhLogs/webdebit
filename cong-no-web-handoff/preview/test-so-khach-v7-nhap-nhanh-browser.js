@@ -56,7 +56,7 @@ test('xóa dòng: dòng biến mất ngay, lệnh xóa ghi nền một lần', a
   const release = await hold(page);
   // NUT-XOA-DONG-02: ⋯ → Xóa chuyến… → hộp hỏi (số tính thử đi thẳng, không vào hàng đợi) → Xóa chuyến: hộp đóng, dòng mất ngay.
   await page.locator('.row-more[data-more="trip:11"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
   await page.locator('.row-ask .row-ask-month').waitFor();
   await page.locator('.row-ask .row-ask-yes').click();
   assert.equal(await page.locator('tr[data-row="trip-11"]').count(), 0, 'mất ngay, chưa chờ máy chủ');

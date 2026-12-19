@@ -1,6 +1,6 @@
 /* Trang mẫu thành phần (thanh-phan-mau.html, CHUAN-GIAO-DIEN-01). Mọi tên khách và số tiền dưới đây là bịa; trang không gọi
    máy chủ. Mỗi khối dùng đúng API và lớp chung mà các màn thật sẽ dùng: CongNoFormat.money / moneyHtml, CongNoThanhPhan.table,
-   CongNoModal.open và các lớp cn-… của cong-no-thanh-phan.css. */
+   CongNoModal.open, CongNoMenu.open và các lớp cn-… của cong-no-thanh-phan.css. */
 (() => {
   'use strict';
   const F = CongNoFormat;
@@ -154,4 +154,24 @@
     actions: [{ label: 'Xóa dòng', danger: true, run: box => { box.close('xong'); say('Đã xóa dòng chuyến 03'); } }],
     onClose: reason => { if (reason === 'thoi') say('Chưa xóa gì'); },
   }));
+
+  // ---- Menu: việc chia nhóm theo phạm vi ảnh hưởng; mục đổi mọi sổ hay đụng tiền thì hỏi trước (tên kết thúc bằng "…"). ----
+  const did = text => () => { $('menu-result').textContent = text; };
+  const MENUS = {
+    'menu-cot': { name: 'Cột mẫu', groups: [
+      { label: 'Áp dụng cho mọi sổ', items: [{ label: 'Dời sang trái', icon: 'left', act: 'left', disabled: true, run: did('Đã dời sang trái') },
+        { label: 'Dời sang phải', icon: 'right', act: 'right', run: did('Đã dời sang phải') },
+        { label: 'Ẩn cột…', icon: 'hide', act: 'hide', run: () => CongNoModal.open({ kind: 'hoi', title: 'Ẩn cột mẫu ở mọi sổ?',
+          body: pair('Sổ này, tháng 12/2026', '<b>500.000 đ → cột Khác</b>') + pair('Tổng tiền, số nợ', '<span>Không đổi</span>'),
+          actions: [{ label: 'Ẩn ở mọi sổ', primary: true, run: box => { box.close('xong'); did('Đã ẩn cột mẫu')(); } }] }) }] },
+      { items: [{ label: 'Quản lý loại phụ phí', icon: 'settings', act: 'manage', href: '#h-menu' }] }] },
+    'menu-them': { name: 'Thêm cột phụ phí', groups: [{ label: 'Thêm cột cho sổ này', aside: 'Ở cột Khác', items: [
+      { label: 'Loại mẫu A', icon: 'plus', act: 'a', amount: money('500000', { unit: true }), run: did('Đã thêm cột Loại mẫu A') },
+      { label: 'Loại mẫu B', icon: 'plus', act: 'b', run: did('Đã thêm cột Loại mẫu B') }] }] },
+    'menu-dong': { name: 'Việc của dòng chuyến 03', groups: [{ items: [{ label: 'Sửa chuyến', icon: 'edit', act: 'edit', run: did('Đang sửa chuyến 03') }] },
+      { items: [{ label: 'Xóa chuyến…', icon: 'trash', act: 'trash', danger: true, run: () => $('open-hoi').click() }] }] },
+  };
+  for (const [id, menu] of Object.entries(MENUS)) {
+    $(id).addEventListener('click', () => { if (CongNoMenu.isOpen($(id))) CongNoMenu.close(); else CongNoMenu.open({ ...menu, opener: () => $(id) }); });
+  }
 })();

@@ -36,7 +36,7 @@
 .tip{position:fixed;z-index:50;max-width:300px;overflow-wrap:anywhere;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
 
-/* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
+/* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với menu chung (.cn-menu). */
 .ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
 .ps-pop{width:364px}.ps-pop:focus{outline:0}
 .ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}

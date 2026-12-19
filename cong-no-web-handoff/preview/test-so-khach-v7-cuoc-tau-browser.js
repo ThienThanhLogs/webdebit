@@ -48,13 +48,13 @@ test('Đơn giá mang tên Giá trọn gói, Cước tàu ngay sau rồi tới c
   // DV hải quan, Nội địa không phải cột phí: tên cột chỉ là chữ. Cước tàu có menu nhưng không có "Dùng cho mọi sổ".
   assert.equal(await page.locator('.fee-col-menu').count(), 2);
   await page.locator(`.fee-col-menu[data-fee-type="${OCEAN}"]`).click();
-  assert.equal(await page.locator('.fee-col-pop [data-act="drop"]').count(), 1);
-  assert.equal(await page.locator('.fee-col-pop [data-act="share"]').count(), 0);
-  assert.equal(await page.locator('.fee-col-pop :is([data-act="left"], [data-act="right"])').count(), 0, 'Cước tàu đứng cố định, không dời');
+  assert.equal(await page.locator('.cn-menu [data-act="drop"]').count(), 1);
+  assert.equal(await page.locator('.cn-menu [data-act="share"]').count(), 0);
+  assert.equal(await page.locator('.cn-menu :is([data-act="left"], [data-act="right"])').count(), 0, 'Cước tàu đứng cố định, không dời');
   await page.keyboard.press('Escape');
   // Phí phát sinh là cột riêng duy nhất còn dời được, nên cả hai mục dời đều tắt.
   await page.locator(`.fee-col-menu[data-fee-type="${EXTRA}"]`).click();
-  assert.equal(await page.locator('.fee-col-pop :is([data-act="left"], [data-act="right"]):disabled').count(), 2);
+  assert.equal(await page.locator('.cn-menu :is([data-act="left"], [data-act="right"])[aria-disabled="true"]').count(), 2);
   await page.keyboard.press('Escape');
   // Chuyến có giá mà chưa có cước tàu: ô nhắc "chưa nhập"; chuyến chưa giá thì không.
   const hint = id => fee(page, id, OCEAN).evaluate(td => getComputedStyle(td, '::before').content);
@@ -75,6 +75,32 @@ test('Đơn giá mang tên Giá trọn gói, Cước tàu ngay sau rồi tới c
   await fee(page, 31, OCEAN).waitFor();
   assert.ok((await heads(page)).includes('Shipper'));
 }, book));
+
+test('MENU-COT-01: thêm cột Cước tàu thì hỏi trước (số gõ vào trừ khỏi Thành tiền), Thôi thì không gửi gì; loại thường thêm luôn, không hỏi', async () => withPage(async ({ page, world }) => {
+  const add = page.locator('.fee-col-add'), sent = () => posts(world, '/api/v7/books/fee-columns').map(body => body.fee_type_ids);
+  await add.click();
+  const ocean = page.locator('.cn-menu').getByRole('menuitem', { name: 'Cước tàu…' });
+  await ocean.click();
+  assert.equal(await page.innerText('.cn-dialog h2'), 'Thêm cột Cước tàu cho sổ này?');
+  assert.deepEqual(await page.locator('.cn-dialog .cn-pair').evaluateAll(list => list.map(row => [...row.children].map(cell => cell.textContent))),
+    [['Dùng khi', 'Khách tự trả hãng tàu'], ['Số gõ vào', 'Trừ khỏi Thành tiền'], ['Thêm kèm', 'DV hải quan, Nội địa']]);
+  await page.locator('.cn-dialog-foot').getByRole('button', { name: 'Thôi' }).click();
+  await page.locator('.cn-dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(sent(), []);
+  await add.click();
+  await ocean.click();
+  await page.locator('.cn-dialog-foot').getByRole('button', { name: 'Thêm cột' }).click();
+  await page.locator(`.fee-col-menu[data-fee-type="${OCEAN}"]`).waitFor();
+  await settled(page);
+  assert.equal(await page.locator('.cn-dialog').count(), 0);
+  assert.deepEqual(sent(), [[OCEAN]]);
+  await add.click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Phí phát sinh' }).click();
+  assert.equal(await page.locator('.cn-dialog').count(), 0);
+  await page.locator(`.fee-col-menu[data-fee-type="${EXTRA}"]`).waitFor();
+  await settled(page);
+  assert.equal(sent().length, 2);
+}, world => { book(world); world.bookColumns = []; }));
 
 test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội địa: không đổi Thành tiền; DV hải quan máy tự tính', async () => withPage(async ({ page, world }) => {
   await typeInto(page, fee(page, 31, OCEAN), '20000000');

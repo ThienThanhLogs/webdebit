@@ -134,7 +134,7 @@ test('Esc đóng mọi dòng hỏi trong bảng, không gửi lệnh, tiêu đi�
     const more = `.row-more[data-more="${key}"]`;
     await page.locator(more).focus();
     await page.keyboard.press('Enter');
-    await page.locator('.row-menu .row-menu-item').first().waitFor();
+    await page.locator('.cn-menu .cn-menu-item').first().waitFor();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.locator('.row-ask .row-ask-no').waitFor();

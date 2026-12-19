@@ -257,8 +257,8 @@
         + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
-    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
-    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Cột X · chỉ sổ này".
+    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
+    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Chỉ sổ này".
     // COT-CUOC-TAU-01: DV hải quan, Nội địa là phần tách của Đơn giá: tên cột chỉ là chữ, không có menu cột phí. Cước tàu luôn đứng ngay
     // sau Đơn giá, nền của nhóm giá (price-cut).
     const columnHead = labels.map((label, index) => {

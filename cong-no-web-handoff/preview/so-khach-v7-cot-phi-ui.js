@@ -1,14 +1,15 @@
 /* Sổ khách V7 bản live — cột phụ phí: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ (COT-PHU-PHI-03), spec
- * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu (chữ ở so-khach-v7-cot-phi-menu.js): cột chung dời, ẩn
- * ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng dời, bỏ chỉ ở
- * sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. "+ Cột phí" thêm cột cho sổ đang mở. Xong thì thông báo có
- * Hoàn tác, cột vừa đổi sáng lên tới khi thông báo tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
+ * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu chung (cong-no-menu.js; nội dung ở so-khach-v7-cot-phi-menu.js):
+ * cột chung dời, ẩn ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng
+ * dời, bỏ chỉ ở sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. Nút Thêm cột phí thêm cột cho sổ đang mở.
+ * Ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước (MENU-COT-01). Xong thì thông báo có Hoàn tác, cột vừa đổi sáng lên tới khi thông báo
+ * tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
  * Danh mục (loại mới, đổi tên, chi hộ, ngừng dùng) ở Quản trị › Loại phụ phí. Hợp đồng ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).cols = ctx => {
   'use strict';
-  const { root, model, api, escape, monthKey } = ctx;
+  const { root, model, api, escape, monthKey, monthLabel } = ctx;
   const menus = window.SoKhachV7ColMenu;
-  let pop = null;        // menu đang mở: { el, kind: 'col' | 'add', typeId }
+  let asking = false;    // hộp hỏi trước khi đổi đang mở
   let sending = false;
   let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn/bỏ cột (tiền sang cột Khác)
   let focusTarget = null; // chọn nút nhận focus sau khi sổ vẽ lại (refocus)
@@ -18,7 +19,7 @@
   const sharedIds = () => ctx.feeColumnIds.filter(id => !ctx.bookFeeIds.includes(id));
   const name = id => ctx.feeTypeName(id);
 
-  // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), để menu nói trước tiền nào đi đâu.
+  // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), cho menu Thêm cột phí và hộp hỏi.
   function monthSums() {
     const data = ctx.snapshot;
     if (!data) return new Map();
@@ -35,74 +36,42 @@
   const shownIn = list => ctx.shownFeeIds.filter(id => id !== ctx.oceanId && list.includes(id));
   function columnMenu(id) {
     const shown = shownIn(groupOf(id));
-    return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), ocean: id === ctx.oceanId,
-      count: shown.length, sum: monthSums().get(id), admin: isAdmin() });
+    return menus.column({ book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), count: shown.length, ocean: id === ctx.oceanId, admin: isAdmin() });
   }
   function addMenu() {
     const sums = monthSums(), have = new Set(ctx.feeColumnIds);
     const types = (ctx.feeTypes ?? []).filter(type => type.active && (!type.system_key || type.system_key === 'ocean') && !have.has(Number(type.id)))
       .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)), ocean: type.system_key === 'ocean' }));
-    return menus.add({ escape, money, types, admin: isAdmin() });
+    return menus.add({ money, types, admin: isAdmin() });
   }
 
-  // ---- Menu nổi (ngoài #app: sổ vẽ lại #app không làm mất menu) ----
-  const opener = () => !pop ? null : root.querySelector(pop.kind === 'add' ? '.fee-col-add' : columnButton(pop.typeId));
-  const items = () => [...pop?.el.querySelectorAll('.fee-col-item:not([disabled]), .fee-col-pop-foot a') ?? []];
-  function place() {
-    const button = opener();
-    if (!button) { close(false); return; }
-    button.setAttribute('aria-expanded', 'true');
-    const box = button.getBoundingClientRect(), width = pop.el.offsetWidth, height = pop.el.offsetHeight;
-    pop.el.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
-    pop.el.style.top = `${box.bottom + 4 + height > window.innerHeight - 8 ? Math.max(8, box.top - height - 4) : box.bottom + 4}px`;
+  // ---- Menu và hộp hỏi (ngoài #app: sổ vẽ lại #app không làm mất) ----
+  function openMenu(button) {
+    const id = button.matches('.fee-col-add') ? null : Number(button.dataset.feeType);
+    const run = item => () => (item.ask ? confirm : apply)(item.act, item.typeId ?? id);
+    CongNoMenu.open({ name: id === null ? 'Thêm cột phụ phí cho sổ này' : `Cột ${name(id)}`, align: id === null ? 'end' : 'start',
+      opener: () => root.querySelector(id === null ? '.fee-col-add' : columnButton(id)),
+      groups: (id === null ? addMenu() : columnMenu(id)).map(group => ({ ...group, items: group.items.map(item => ({ ...item, run: item.href ? undefined : run(item) })) })) });
   }
-  function open(kind, typeId) {
-    close(false);
-    const el = document.createElement('div');
-    el.className = `fee-col-pop${kind === 'add' ? ' is-add' : ''}`;
-    el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', kind === 'add' ? 'Thêm cột phụ phí cho sổ này' : `Cột ${name(typeId)}`);
-    el.innerHTML = kind === 'add' ? addMenu() : columnMenu(typeId);
-    document.body.append(el);
-    pop = { el, kind, typeId };
-    el.addEventListener('click', choose);
-    el.addEventListener('keydown', keys);
-    place();
-    items()[0]?.focus();
-  }
-  function close(refocus = true) {
-    if (!pop) return;
-    const button = opener();
-    pop.el.remove();
-    pop = null;
-    button?.setAttribute('aria-expanded', 'false');
-    if (refocus) button?.focus();
-  }
-  function keys(event) {
-    const list = items(), at = list.indexOf(document.activeElement);
-    const go = index => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
-    else if (event.key === 'Tab') close(false);
-    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') go(at + 1);
-    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') go(at - 1);
-    else if (event.key === 'Home') go(0);
-    else if (event.key === 'End') go(list.length - 1);
+  function confirm(act, id) {
+    const { title, button, rows } = menus.ask({ act, name: name(id), month: monthLabel(ctx.shownMonthKey(ctx.snapshot)), sum: monthSums().get(id), money });
+    asking = true;
+    CongNoModal.open({ kind: 'hoi', title, onClose: () => { asking = false; },
+      body: rows.map(([label, value, main]) => `<div class="cn-pair"><span>${escape(label)}</span><${main ? 'b' : 'span'}>${escape(value)}</${main ? 'b' : 'span'}></div>`).join(''),
+      actions: [{ label: button, primary: true, run: box => { box.busy(true); apply(act, id, box); } }] });
   }
   const notShown = id => ctx.shownFeeIds.includes(id) ? ''
     : ` Tháng đang xem không có khoản loại này nên cột chưa hiện.`;
-  function choose(event) {
-    const button = event.target.closest('.fee-col-item');
-    if (!button || button.disabled) return;
-    const id = pop.typeId, act = button.dataset.act, shared = sharedIds(), book = bookIds();
-    close();
+  // Làm việc đã chọn với cột `id`. box: hộp hỏi đang chờ lệnh xong.
+  function apply(act, id, box = null) {
+    const shared = sharedIds(), book = bookIds();
     if (act === 'add') {
-      const added = Number(button.dataset.feeType);
-      change(bookStep([...book, added], book), added, sum => `Đã thêm cột ${name(added)} cho sổ này${sum === undefined
-        ? '.' + notShown(added) : `: ${money(sum)} tách khỏi cột Khác.`}`, added, columnButton(added));
+      change(bookStep([...book, id], book), id, sum => `Đã thêm cột ${name(id)} cho sổ này${sum === undefined
+        ? '.' + notShown(id) : `: ${money(sum)} tách khỏi cột Khác.`}`, id, columnButton(id), box);
     } else if (act === 'hide' || act === 'drop') {
       const step = act === 'hide' ? sharedStep(shared.filter(other => other !== id), shared) : bookStep(book.filter(other => other !== id), book);
       change(step, 'other', sum => `Đã ${act === 'hide' ? `ẩn cột ${name(id)} ở mọi sổ` : `bỏ cột ${name(id)} khỏi sổ này`}.${sum === undefined
-        ? '' : ` ${money(sum)} của ${name(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add');
+        ? '' : ` ${money(sum)} của ${name(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add', box);
     } else if (act === 'share') {
       // Dùng cho mọi sổ: cột vào cuối bộ chung (máy chủ thôi đọc nó là cột riêng). Hoàn tác: trả bộ chung rồi trả cột riêng.
       const step = { run: () => sendShared([...shared, id]), undo: async () => await sendShared(shared) && await sendBook(book) };
@@ -145,9 +114,10 @@
     sending = true;
     try { return await run(); } catch (error) { ctx.showNotice(error.message); return false; } finally { sending = false; }
   }
-  async function change(step, lit, text, sumOf, target) {
-    const sum = monthSums().get(sumOf);
-    if (!await guarded(step.run)) return;
+  async function change(step, lit, text, sumOf, target, box = null) {
+    const sum = monthSums().get(sumOf), saved = await guarded(step.run);
+    box?.done();   // lỗi thì cũng đóng: thông báo đã nói, và sổ có thể vừa tải bộ cột mới
+    if (!saved) return;
     light(lit);
     focusTarget = target;
     refocus();
@@ -190,26 +160,14 @@
     + 'aria-label="Thêm cột phí" data-tip="Thêm cột phí\nChỉ cho sổ này"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M18 8.5v7M14.5 12h7"/></svg></button>';
   ctx.colsAfterRender = () => {
     if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
-    if (pop) place();
+    CongNoMenu.place();
     refocus();
   };
-  ctx.busyChecks.push(() => Boolean(pop) || sending);
+  ctx.busyChecks.push(() => asking || sending);
   root.addEventListener('click', event => {
-    const head = event.target.closest('.fee-col-menu'), add = event.target.closest('.fee-col-add');
-    if (!head && !add) return;
-    const same = pop && (add ? pop.kind === 'add' : pop.kind === 'col' && pop.typeId === Number(head.dataset.feeType));
-    if (same) close(); else open(add ? 'add' : 'col', add ? null : Number(head.dataset.feeType));
+    const button = event.target.closest('.fee-col-menu, .fee-col-add');
+    if (!button) return;
+    if (CongNoMenu.isOpen(button)) CongNoMenu.close(); else openMenu(button);
   });
-  document.addEventListener('pointerdown', event => {
-    focusTarget = null;
-    if (pop && !pop.el.contains(event.target) && !event.target.closest?.('.fee-col-menu, .fee-col-add')) close(false);
-  }, true);
-  // Cuộn (người cuộn, hay sổ vẽ lại tự đặt lại chỗ cuộn của bảng): menu đi theo nút; nút ra khỏi màn thì đóng.
-  window.addEventListener?.('scroll', event => {
-    if (!pop || pop.el.contains(event.target)) return;
-    const box = opener()?.getBoundingClientRect();
-    if (!box || box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth) close(false);
-    else place();
-  }, true);
-  window.addEventListener?.('resize', () => close(false));
+  document.addEventListener('pointerdown', () => { focusTarget = null; }, true);
 };

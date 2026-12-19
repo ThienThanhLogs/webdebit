@@ -191,6 +191,7 @@ Không còn mục ĐỀ XUẤT. (a) số âm của ma trận Nợ tháng bỏ ng
 | Số đếm | `.cn-count`, `.is-alert` | `cong-no-thanh-phan.css` |
 | Nút, ô nhập | `.cn-btn` + `.is-primary`, `.is-danger`, `.is-quiet`; `.cn-field`, `.cn-input`, `.cn-error` | `cong-no-thanh-phan.css` |
 | Hộp thoại | `CongNoModal.open({ kind, title, body, actions, draftKey, wide, onEscape, onClose })` trả `{ el, body, close, done, busy, error, clearDraft }`; hộp nhập thiếu `draftKey` thì ném lỗi ngay khi mở; Enter trong ô nhập một dòng của hộp nhập là bấm nút chính; `onClose(reason, how)` nhận lý do (`dong`, `thoi`, `xong`) và cách đóng (`nut`, `esc`, `nen`, `lenh`); kiểu `.cn-dialog-layer`, `.cn-dialog`, `.cn-dialog-head`, `-body`, `-foot`, `.cn-draft` | `cong-no-modal.js`, `cong-no-thanh-phan.css` |
+| Menu (19/12/2026, [MENU-COT-01](../docs/decisions/menu-cot-01.md)) | `CongNoMenu.open({ name, opener, groups, align })`, `close`, `place`, `isOpen`; `.cn-menu`, `.cn-menu-group`, `.cn-menu-label`, `.cn-menu-item`, `.cn-menu-amount` | `cong-no-menu.js`, `cong-no-thanh-phan.css` |
 | Luật máy | loại đếm `gay` | `scripts/check-css-tokens.js`, `scripts/css-tokens-baseline.json` |
 | Trang mẫu | | `thanh-phan-mau.html`, `thanh-phan-mau.css`, `thanh-phan-mau.js` |
 
@@ -198,7 +199,7 @@ Cách dùng ở một màn: nạp `cong-no-thanh-phan.css` sau `cong-no-theme.cs
 
 Bảng: đặt `.cn-table-wrap` trực tiếp trong thẻ `.card` (file chung đổi thẻ đó sang `overflow:clip` để đầu cột ghim theo trang được) và gọi `CongNoThanhPhan.table` sau mỗi lần vẽ lại. Màn có thanh ghim phía trên (thanh tên sổ, dải lọc) khai tổng chiều cao của chúng ở `--cn-top`. Không tự đặt `overflow` hay `max-height` cho khung.
 
-`cong-no-format.js` và `cong-no-modal.js` nằm trong gói Sổ khách: PR nào đổi hai file này phải dựng lại gói bằng `node scripts/build-so-khach-pack.js`.
+`cong-no-format.js`, `cong-no-modal.js` và `cong-no-menu.js` nằm trong gói Sổ khách: PR nào đổi ba file này phải dựng lại gói bằng `node scripts/build-so-khach-pack.js`.
 
 ## 4. Màn → phải đổi gì
 

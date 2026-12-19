@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { create, stale, unknown } = require('./so-khach-v7-api.js');
-// File sổ khách (và cong-no-format.js dùng chung) nạp theo đúng thứ tự thẻ <script> của trang live (bỏ sheet-refresh.js: test không có ô Cập nhật).
+// File sổ khách (và cong-no-format.js, cong-no-net.js, cong-no-menu.js dùng chung) nạp theo đúng thứ tự thẻ <script> của trang live (bỏ sheet-refresh.js: test không có ô Cập nhật).
 const packOrder = JSON.parse(fs.readFileSync(require.resolve('./so-khach-v7-live.pack.json'), 'utf8')).js;
-const liveScripts = ['so-khach-v7-prefetch.js', ...packOrder.filter(name => /^(?:cong-no-format|cong-no-net|so-khach-v7-[a-z0-9-]+)\.js$/.test(name))];
+const liveScripts = ['so-khach-v7-prefetch.js', ...packOrder.filter(name => /^(?:cong-no-format|cong-no-net|cong-no-menu|so-khach-v7-[a-z0-9-]+)\.js$/.test(name))];
 
 const reply = (status, body) => ({ ok: status === 200, json: async () => body });
 const ledger = version => ({ status: 'active', customer_id: 7, version, months: [], total_outstanding_vnd: '10' });
