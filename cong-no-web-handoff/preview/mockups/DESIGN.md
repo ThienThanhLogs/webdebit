@@ -87,6 +87,8 @@ Cần màu mới thì khai biến ở `cong-no-theme.css` trước, không viế
 
 Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-priority.css`: `--col-price*` (Đơn giá, xanh), `--col-fee*` (phụ phí, vàng), `--col-total*` (Thành tiền, lục) ([SO-GON-08](../../../docs/decisions/so-gon-08.md)).
 
+Nền một ô của bảng chuyến, cái đứng trước thắng: dòng khác Sheet hoặc dòng đang được chỉ tới; vùng ô đang chọn; ô đang sửa (trắng, riêng ô thiếu giá giữ vàng); dòng đang tích (cả dòng một nền); ô thiếu giá, khác bảng giá (vàng, luôn có chữ); màu cột. Cột ghim theo đúng thứ tự đó, không tự đặt nền riêng. Vạch rê chuột và viền vùng chọn vẽ qua biến `--cell-line` để không mất ở cột ghim.
+
 ## Typography
 
 - Stack `"Segoe UI", system-ui, sans-serif`; body 14px/1.5; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
@@ -196,7 +198,8 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 | --- | --- | --- |
 | Viên lọc | `.cn-chip` trong `.cn-chips` | Là `<button aria-pressed>`; bấm là lọc, bấm lần nữa là bỏ. Cao 40px, điện thoại 44px. |
 | Viên đang lọc | `.cn-chip.is-applied` chứa nút `.cn-chip-x` | Có ✕ để bỏ; nút ✕ có `aria-label` "Bỏ lọc <tên>". Bỏ xong tiêu điểm về viên lọc cùng tên. |
-| Nhãn trạng thái | `.cn-tag` thêm `.is-critical`, `.is-warning`, `.is-ok`, `.is-credit`, `.is-info` | Không bấm được, luôn có chữ, không chỉ màu. Đỏ chỉ cho việc phải xử lý. |
+| Nhãn trạng thái | `.cn-tag` thêm `.is-critical`, `.is-warning`, `.is-ok`, `.is-credit`, `.is-info` | Không bấm được, không viền, luôn có chữ, không chỉ màu. Đỏ chỉ cho việc phải xử lý. |
+| Nhãn mở việc (Sổ khách) | `<button>` mang `.cn-tag.is-warning` (`.trip-todo`) hoặc `.row-tag.review` | Bấm được nên có viền 1px `--warning`, phân biệt với nhãn chỉ để đọc mà không cần rê chuột. |
 | Số đếm | `.cn-count`, thêm `.is-alert` khi cần người xem ngay | Chỉ chứa số. |
 
 ### Hộp thoại và biểu mẫu

@@ -7,7 +7,8 @@
 .row-pick-hit{display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
 .row-pick{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
 .row-pick:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
-.trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}
+/* [data-row] để thắng màu thân của mọi cột tiền, kể cả Cước tàu (so-khach-v7-cot-phi.css nạp sau): cả dòng một nền. */
+.trip-list tr[data-row]:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}
 
 /* Nút ⋯: luôn hiện, không khung (SO-GON-08 gói 8: rê chuột hoặc Tab mới hiện khung). Nằm ở mép phải ô cuối dòng, thẳng mép phải chung của sổ. Nút nằm
  * tuyệt đối trong ô nên hàng giữ chiều cao cũ (35px). Phiếu thu: ⋯ nằm trong .pay-tools cùng kẹp giấy (so-khach-v7-priority.css). */
@@ -16,6 +17,8 @@
 /* Cột Thành tiền chừa chỗ cho ⋯ ở mọi hàng (tiêu đề, chuyến, điều chỉnh, dòng cộng): số vẫn thẳng mép phải với tổng. */
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
 .ledger tr.adjustment>td.num:last-child{padding-right:42px}
+/* Tiền điều chỉnh cùng cột, cùng cộng vào tổng với tiền chuyến nên cùng kiểu chữ; dấu − không đổi màu. */
+.ledger tr.adjustment>td.num:last-child{color:var(--col-total-ink);font-weight:600}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
   border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}
