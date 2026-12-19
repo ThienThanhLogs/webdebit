@@ -1,0 +1,16 @@
+/* Khung trình bày của Storybook: chỉ lớp sb-…, dùng token thật. Không có kiểu của thành phần nào ở đây. */
+.sb-khung{display:block;border:0}
+.sb-luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.sb-o{display:grid;gap:4px;align-content:start;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface);font-size:13px;overflow-wrap:anywhere}
+.sb-o code{font-size:13px}
+.sb-o b{font-size:14px}
+.sb-mau{height:48px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.sb-phu{color:var(--ink-2)}
+.sb-trang h2{margin:24px 0 8px;font-size:18px}
+.sb-trang h2:first-child{margin-top:0}
+.sb-trang p{max-width:72ch;margin:0 0 12px}
+.sb-hang{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+/* Ô nhập trên web luôn nằm trong thẻ hay hộp thoại nền trắng; câu lỗi đỏ trên nền trang chỉ đạt tương phản dưới 4,5. */
+.sb-the{max-width:452px;padding:16px;border-radius:var(--radius);background:var(--surface)}
+.sb-cot{max-width:420px}
+.sb-ket-qua{min-height:24px;margin:8px 0 0;color:var(--ink-2)}

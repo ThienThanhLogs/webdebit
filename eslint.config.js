@@ -19,6 +19,8 @@ module.exports = [
       // Worktree của các phiên Claude song song (đã gitignore) là bản sao cả repo;
       // flat config không tự bỏ qua thư mục chấm nên phải ghi tường minh.
       ".claude/**",
+      "storybook-static/**",
+      ".storybook-anh/**",
     ],
   },
   js.configs.recommended,
@@ -85,6 +87,27 @@ module.exports = [
         BanThu: "readonly",       // lớp giả của bản bấm thử (ban-thu-shim.js)
       },
     },
+  },
+  {
+    // Storybook (docs/storybook/README.md): module ES; tên dưới đây do JS thật của web gán vào globalThis.
+    files: ["stories/**/*.js", ".storybook/**/*.js"],
+    ignores: ["stories/fixtures/**"],
+    languageOptions: {
+      sourceType: "module",
+      globals: {
+        CongNoFormat: "readonly",
+        CongNoMenu: "readonly",
+        CongNoModal: "readonly",
+        CongNoThanhPhan: "readonly",
+        CongNoThongBao: "readonly",
+        SoKhachV7ColMenu: "readonly",
+      },
+    },
+  },
+  {
+    // Script thường chạy trong khung sổ giả của Storybook, cạnh lớp giả của bản bấm thử.
+    files: ["stories/fixtures/**/*.js"],
+    languageOptions: { sourceType: "script", globals: { BanThu: "readonly" } },
   },
   {
     // Extension Chromium của job giấy bảo hiểm Zalo trên hao: chạy trong trình duyệt, dùng API `chrome.*`.
