@@ -34,6 +34,8 @@
   const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
   const whyOf = row => [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []),
     ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
+  // Chuyến trong sổ khác Sheet: cùng chữ với nhãn ở máy tính ("KHÁC: ngày", "Booking đổi"), để nền màu của hàng không phải dấu duy nhất.
+  const sheetWhyOf = row => row.dataset.row ? row.querySelector('.sheet-tag')?.firstChild.textContent ?? '' : '';
   // Chữ của một ô như đang hiện, bỏ nhãn phụ (gợi ý giá, nhãn Sheet, lý do), nút và ô chọn.
   const textOf = td => {
     if (!td) return '–';
@@ -70,10 +72,11 @@
         row.classList.add('ph-tagged');
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
       }
-      const why = narrow() ? whyOf(row) : [];
-      if (why.length) {
+      const why = narrow() ? whyOf(row) : [], sheetWhy = narrow() ? sheetWhyOf(row) : '';
+      if (why.length || sheetWhy) {
         row.classList.add('ph-asked');
-        row.cells[contAt].insertAdjacentHTML('beforeend', why.map(text => `<small class="ph-why">${escape(text)}</small>`).join(''));
+        row.cells[contAt].insertAdjacentHTML('beforeend', (sheetWhy ? `<small class="ph-why ph-khac">${escape(sheetWhy)}</small>` : '')
+          + why.map(text => `<small class="ph-why">${escape(text)}</small>`).join(''));
       }
     }
     box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');

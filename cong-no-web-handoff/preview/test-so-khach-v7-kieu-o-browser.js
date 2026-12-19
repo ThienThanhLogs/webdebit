@@ -167,3 +167,24 @@ test('điện thoại: dòng điều chỉnh có số ở mép phải như dòng
   book(world);
   world.adjustments.push({ id: 71, month: MONTH, trip_id: null, legacy_row_id: null, amount_vnd: '1250000', note: 'Phụ thu chờ bãi ba ngày theo biên bản giao nhận của kho mẫu' });
 }));
+
+// Nền màu của hàng không phải dấu duy nhất: bỏ màu vẫn biết hàng nào khác Sheet và khác gì, không phải chạm mở từng hàng.
+test('điện thoại: hàng khác Sheet ghi chữ dưới số container, cùng chữ với nhãn ở máy tính', async () => withPage(async ({ page }) => {
+  const label = id => page.locator(`tr[data-row="trip-${id}"] .sheet-tag`).evaluate(tag => tag.firstChild.textContent);
+  const desktop = [await label(11), await label(13)];
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await reload(page);
+    await page.locator('tr.ph-row.sheet-conflict').first().waitFor();
+    const rows = await page.locator('tr.ph-row.sheet-conflict').evaluateAll(list => list.map(row => {
+      const note = row.querySelector('.ph-khac'), tag = row.querySelector('.sheet-tag');
+      return { text: note?.offsetParent ? note.textContent : '', cut: note ? note.scrollWidth > note.clientWidth : null, same: note ? getComputedStyle(note).color === getComputedStyle(tag).color : null };
+    }));
+    assert.deepEqual(rows, desktop.map(text => ({ text, cut: false, same: true })), `khổ ${width}`);
+  }
+  assert.deepEqual(desktop, ['Booking đổi', 'KHÁC: ngày']);
+}, world => {
+  book(world);
+  const item = (id, field, date) => ({ sync_state: 'CONFLICT', existing_id: id, existing_kind: 'trip', changed_fields: [field], container: world.trips.find(trip => trip.id === id).container, event_date: date, source_row: id });
+  world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 2, items: [item(11, 'booking', '2026-09-11'), item(13, 'event_date', '2026-09-23')] };
+}));
