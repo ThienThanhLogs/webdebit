@@ -4,7 +4,7 @@ Trạng thái: ĐÃ CHỐT phạm vi (người dùng, 19/12/2026); câu chữ v�
 
 ## Người dùng và luồng
 
-Người nhập sổ bấm tên một cột phí để dời, ẩn hay bỏ cột; bấm Thêm cột phí để có thêm cột; bấm ⋯ ở cuối dòng để sửa, đính ảnh, xóa. Câu hỏi họ mang tới: việc này đổi sổ đang xem hay mọi sổ, và có đụng tới tiền không.
+Người nhập sổ bấm tên một cột phí để dời, ẩn hay bỏ cột; bấm Thêm cột phí để có thêm cột; bấm ⋯ ở cuối dòng để thêm phụ phí, ghi chú, sửa, xóa. Câu hỏi họ mang tới: việc này đổi sổ đang xem hay mọi sổ, và có đụng tới tiền không.
 
 | Bây giờ (trước 19/12/2026) | Nên là |
 | --- | --- |

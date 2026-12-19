@@ -513,8 +513,11 @@ test('Lịch sử: Esc đóng bảng và trả tiêu điểm về nút ⋯; Esc 
   const panel = page.locator('#history-panel');
   const toggleFocused = () => page.evaluate(() => document.activeElement?.matches('.page-more > summary'));
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
+  // Tên nói phạm vi: menu trái cũng có "Lịch sử", mở lịch sử của mọi sổ.
+  assert.equal(await page.locator('.history-toggle').innerText(), 'Lịch sử sổ này');
   await page.locator('.history-toggle').click();
   await panel.waitFor();
+  assert.equal(await panel.locator('h2').innerText(), 'Lịch sử sổ này');
   await tripCell(page, 'carrier').click();
   await page.locator('.info-input').waitFor();
   await page.keyboard.press('Escape');
@@ -633,7 +636,9 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await more.isVisible(), true);
   await more.click();
   const items = await page.locator('.cn-menu .cn-menu-item').allInnerTexts();
-  assert.deepEqual(items.filter(item => !/ảnh chứng từ/.test(item)), ['Thêm ghi chú', 'Hủy phiếu…']);
+  // Ảnh chứng từ chỉ một lối vào: kẹp giấy ngay cạnh ⋯ (NUT-XOA-DONG-02, sửa đổi 19/12/2026).
+  assert.deepEqual(items, ['Thêm ghi chú', 'Hủy phiếu…']);
+  assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), true);
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);
   assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
