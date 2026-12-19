@@ -118,7 +118,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger tr.subtotal td:first-child{padding-top:1px;padding-bottom:1px}
 .subtotal-label{float:right;padding-right:5px;line-height:36px}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
-.ledger .trip-list td:is(.missing,.fee-ask){background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600;line-height:15px}
+.ledger .trip-list td:is(.missing,.fee-ask){background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600;line-height:16px}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing:has(>.booking-fill){padding-top:0;padding-bottom:0}
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;line-height:15px;text-decoration:underline dotted;text-underline-offset:2px}

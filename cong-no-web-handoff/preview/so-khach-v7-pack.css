@@ -1101,7 +1101,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger tr.subtotal td:first-child{padding-top:1px;padding-bottom:1px}
 .subtotal-label{float:right;padding-right:5px;line-height:36px}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
-.ledger .trip-list td:is(.missing,.fee-ask){background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600;line-height:15px}
+.ledger .trip-list td:is(.missing,.fee-ask){background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600;line-height:16px}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing:has(>.booking-fill){padding-top:0;padding-bottom:0}
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;line-height:15px;text-decoration:underline dotted;text-underline-offset:2px}
@@ -1504,7 +1504,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger .columns th.todo-h{text-align:left}
 .trip-card .ledger td.todo-cell{padding:0 8px 0 0;background:none;text-align:left;pointer-events:none}
 .todo-cell>:not(.trip-todos){display:none}.ledger td.todo-cell:empty::before,.ledger td.todo-cell::before{content:none}
-.trip-todos{display:flex;flex-wrap:wrap;gap:0 12px}
+.trip-todos{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:-1px}   /* chữ 13px cùng chân chữ với số 14px */
 .trip-todos>*{pointer-events:auto}
 /* Câu vì sao của dòng chưa vào sổ được lấn sang chỗ trống bên trái nút Duyệt. */
 .trip-card tr.off-book>td.todo-cell{overflow:visible}.ledger .trip-todos>small.sheet-why{flex:none;width:100%;min-width:168px;overflow:hidden;line-height:17px;text-overflow:ellipsis}
