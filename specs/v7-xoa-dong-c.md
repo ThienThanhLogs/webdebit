@@ -24,8 +24,8 @@ ra sao. Xong khi:
 2. **Nhiều dòng.** Tích ô ở cột STT → thanh việc làm ở đầu sổ "Đã chọn N dòng · cộng X đ" → "Xóa N dòng" → cùng hộp, danh
    sách đủ các dòng → "Xóa N dòng". "Thêm phụ phí cho K chuyến" mở khung phụ phí nhiều chuyến có sẵn (PHU-PHI-01).
 3. **Hủy phiếu.** ⋯ của phiếu → "Hủy phiếu…" → hộp có ô lý do (bắt buộc) và số trước → sau → "Hủy phiếu". Hủy phiếu
-   không đi hàng chờ: chờ máy chủ trả lời rồi băng báo "Đã hủy phiếu … Lịch sử đã ghi lại." ⋯ của phiếu còn "Thêm tham
-   chiếu" (phiếu chưa có) và "Thêm/Xem ảnh chứng từ"; 📎 vẫn hiện ở dòng phiếu như trước.
+   không đi hàng chờ: chờ máy chủ trả lời rồi băng báo "Đã hủy phiếu … Lịch sử đã ghi lại." ⋯ của phiếu còn "Thêm ghi
+   chú" (phiếu chưa có); ảnh chứng từ chỉ mở từ 📎 cạnh ⋯ (19/12/2026).
 4. **Tháng khóa.** Không có ô tích; ⋯ có mục xóa mờ "mở khóa tháng trước". Phiếu thu tháng khóa vẫn hủy được như cũ.
 5. **Lỗi.** Máy chủ từ chối khi tính thử (tháng khóa, sổ vừa đổi, dòng không còn) → câu lỗi trong hộp, nút đỏ không bấm được.
    Mất mạng khi tính thử → "Chưa tính được số nợ sau khi xóa" và nút "Tính lại".
