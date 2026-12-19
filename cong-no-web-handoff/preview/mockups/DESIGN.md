@@ -243,7 +243,7 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
 5. **Băng kết quả kèm lối hoàn tác** (hàm `done` trong `so-khach-v7-entry-ui.js`)
    - Dùng khi: vừa ghi xong việc đụng tiền: nói đã ghi gì và trừ vào tháng nào.
    - Không dùng khi: lỗi của một ô hay một dòng (hiện tại chỗ, mẫu 1); còn chờ người trả lời (mẫu 2–4).
-   - Bắt buộc: `role="status"`; dòng vừa ghi tô 3 giây; có lối hoàn tác ngay ("Hủy phiếu vừa ghi" mở hộp hủy với lý do điền sẵn, người dùng tự bấm); nút Đóng.
+   - Bắt buộc: `role="status"`; thấy trọn băng và nút hoàn tác ngay sau khi ghi, ở mọi cỡ màn (cuộn tới băng, không cuộn dòng mới ra giữa màn); dòng vừa ghi tô 3 giây; có lối hoàn tác ngay ("Hủy phiếu vừa ghi" mở hộp hủy với lý do điền sẵn, người dùng tự bấm); nút Đóng.
 6. **Dấu góc ô kèm danh sách** (`so-khach-v7-ps-ui.js`, kiểu `.ps-mark`, `.ps-pop`, `.ps-asks`)
    - Dùng khi: một ô trong bảng số có việc chờ người trả lời, nhiều dòng cùng có, và số trong ô phải giữ nguyên để cột cộng ra đúng tổng.
    - Không dùng khi: cả dòng có vấn đề (nhãn cạnh số cont, nền dòng); lỗi vừa gõ (hiện tại ô, mẫu 1); câu hỏi chặn việc đang làm (mẫu 2).

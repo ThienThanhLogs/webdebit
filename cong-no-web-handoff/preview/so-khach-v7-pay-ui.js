@@ -61,7 +61,7 @@
         + `${tag(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span></td>`;
-    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm ghi chú, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
+    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm ghi chú, Hủy phiếu… (hoặc Hủy cấn trừ…).
     const what = `${receipt.offset_pair_id != null ? 'khoản cấn trừ' : 'phiếu'} ${receipt.pid}`;
     const more = voided ? '' : rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)}` });
     return dateCell + methodCell + amountCell + receiptNoteCell(receipt)

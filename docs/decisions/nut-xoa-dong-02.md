@@ -14,7 +14,7 @@ Cách làm (ĐỀ XUẤT trong phạm vi đã chốt, theo bản thiết kế C 
 1. **Nút ⋯ cuối mỗi dòng** luôn hiện, bấm mở danh sách việc của dòng đó:
    - chuyến web, dòng sổ gốc: "Thêm phụ phí" (khi dòng thêm được), "Xóa chuyến…" / "Xóa dòng…";
    - điều chỉnh cả tháng: "Xóa điều chỉnh…"; khoản thu sổ gốc: "Xóa khoản thu…";
-   - phiếu thu web: "Thêm ghi chú" (khi chưa có; tên cũ "Thêm tham chiếu", đổi 19/12/2026 theo [SO-GON-08](so-gon-08.md) mục 30), "Thêm ảnh chứng từ" / "Xem ảnh chứng từ", "Hủy phiếu…"; khoản cấn trừ: "Hủy cấn trừ…" mở hộp
+   - phiếu thu web: "Thêm ghi chú" (khi chưa có; tên cũ "Thêm tham chiếu", đổi 19/12/2026 theo [SO-GON-08](so-gon-08.md) mục 30), "Hủy phiếu…" (mục ảnh chứng từ bỏ 19/12/2026, xem Sửa đổi); khoản cấn trừ: "Hủy cấn trừ…" mở hộp
      hai sổ có sẵn.
    - Tháng khóa: mục xóa vẫn có trong danh sách nhưng mờ, ghi "mở khóa tháng trước" (lệnh vẫn bị máy chủ chặn như cũ).
 2. **Ô tích ở cột STT** luôn hiện trên dòng xóa được của tháng mở (chuyến web, dòng sổ gốc, điều chỉnh cả tháng). Tích một
@@ -32,6 +32,11 @@ Cách làm (ĐỀ XUẤT trong phạm vi đã chốt, theo bản thiết kế C 
 
 Không đổi: quy tắc tiền, quyền, ổ khóa tháng, cách lệnh xóa từng dòng tính lại nợ (phân bổ lại phiếu theo nợ cũ trước).
 Hủy phiếu vẫn là lệnh một phiếu có lý do.
+
+## Sửa đổi 19/12/2026: ảnh chứng từ chỉ còn một lối
+
+⋯ của phiếu thu thôi có "Thêm ảnh chứng từ" / "Xem ảnh chứng từ". Kẹp giấy luôn hiện ngay cạnh ⋯, mở cùng khung xem ảnh và chọn file,
+nên mục trong ⋯ là lối thứ hai cho đúng một việc. Người dùng chốt trong chat ("Làm cả bốn việc") sau bản kiểm kê Sổ khách 19/12/2026.
 
 ## Trạng thái
 

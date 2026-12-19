@@ -389,7 +389,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .entry-review .entry-hint,.entry-amount-hint{color:var(--ink-2);font-size:14px}
 .entry-amount-hint{min-height:20px;text-align:right;font-variant-numeric:tabular-nums}
 .entry-review .entry-error:empty{display:none}.entry-review .entry-error button{margin-left:6px}
-.saved-strip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:8px 14px;border:1px solid var(--ok-line);border-left:4px solid var(--ok);border-radius:var(--radius-md);background:var(--ok-soft);color:var(--ok);font-size:15px}
+.saved-strip{scroll-margin:calc(var(--banner) + var(--bar) + var(--head) + 8px) 0 8px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:8px 14px;border:1px solid var(--ok-line);border-left:4px solid var(--ok);border-radius:var(--radius-md);background:var(--ok-soft);color:var(--ok);font-size:15px}
 .saved-strip span{flex:1;min-width:260px}
 .saved-strip button{min-height:36px;padding:0 12px;border:1px solid var(--ok);border-radius:var(--radius-control);background:#fff;color:var(--ok);font:inherit;cursor:pointer}
 .saved-strip button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}

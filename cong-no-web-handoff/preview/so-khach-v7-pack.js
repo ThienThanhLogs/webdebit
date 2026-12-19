@@ -5084,8 +5084,6 @@ globalThis.LichSuCau = (() => {
     if (kind === 'receipt') {
       const items = [];
       if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', run: click('.receipt-ref.empty') });
-      const clip = row?.querySelector('.image-clip');
-      if (clip) items.push({ label: clip.classList.contains('none') ? 'Thêm ảnh chứng từ' : 'Xem ảnh chứng từ', run: click('.image-clip') });
       items.push(button.dataset.pair
         ? { label: 'Hủy cấn trừ…', danger: true, run: () => ctx.openOffsetReceipt(button) }
         : { label: 'Hủy phiếu…', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
@@ -12263,7 +12261,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     markJustSaved();
     root.querySelector('.entry-open')?.focus({ preventScroll: true });
   }
-  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện.
+  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ, màn chật thì giữ băng. Cuộn tức thì: cuộn mượt thì lệnh sau mất tác dụng.
   function markJustSaved() {
     if (!highlightPid || typeof root.querySelector !== 'function') return;
     const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
@@ -12271,7 +12269,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     highlightPid = null;
     ctx.openPays();
     row.classList.add('just-saved');
-    row.scrollIntoView({ block: 'center' });
+    for (const node of [row, root.querySelector('.saved-strip')]) node?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
   }
 
@@ -12754,7 +12752,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         + `${tag(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span></td>`;
-    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm ghi chú, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
+    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm ghi chú, Hủy phiếu… (hoặc Hủy cấn trừ…).
     const what = `${receipt.offset_pair_id != null ? 'khoản cấn trừ' : 'phiếu'} ${receipt.pid}`;
     const more = voided ? '' : rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)}` });
     return dateCell + methodCell + amountCell + receiptNoteCell(receipt)
@@ -14156,11 +14154,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     const refreshButton = live && document.querySelector('#refresh-data');
     // Nút "Ẩn con trỏ" của presence.js: giữ đúng nút đó (có trình nghe) và dời vào menu ⋯ mỗi lần vẽ (SO-GON-06, sửa đổi 4/12/2026).
     const pointerToggle = live && document.querySelector('.presence-toggle');
-    const history = `<button class="history-toggle" aria-expanded="${historyOpen}" aria-controls="history-panel">Lịch sử</button>`;
+    // Bản live: menu trái cũng có "Lịch sử" (mọi sổ), nên nút và khung ở đây nói rõ phạm vi. Trang mẫu không có menu trái, giữ chữ cũ.
+    const historyName = live ? 'Lịch sử sổ này' : 'Lịch sử';
+    const history = `<button class="history-toggle" aria-expanded="${historyOpen}" aria-controls="history-panel">${historyName}</button>`;
     const total = `<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div>`;
     const head = live
       ? `<div class="book-head">${view.pageHead}<div class="head-item total" title="Tổng còn nợ của sổ, gộp mọi tháng"><span>Còn nợ hiện tại</span><strong>${view.total}</strong></div>`
-        + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
+        + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: ${historyName}">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
     // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
@@ -14181,7 +14181,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
-    const aside = `<aside id="history-panel" class="history-panel" aria-label="Lịch sử thay đổi" ${historyOpen ? '' : 'hidden'}><header><h2>Lịch sử</h2>`
+    const aside = `<aside id="history-panel" class="history-panel" aria-label="Lịch sử thay đổi" ${historyOpen ? '' : 'hidden'}><header><h2>${historyName}</h2>`
       + `<button class="history-close" aria-label="Đóng lịch sử">Đóng</button></header>${view.history}</aside>`;
     const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}${live && ownTypeIds.includes('customs') ? ' has-ocean' : ''}">${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
