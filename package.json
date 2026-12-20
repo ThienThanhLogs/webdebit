@@ -12,7 +12,7 @@
     "test": "npm run test:unit && npm run test:browser",
     "test:unit": "node scripts/run-tests.js unit",
     "test:browser": "node scripts/run-tests.js browser",
-    "storybook": "storybook dev -p 6006 --exact-port --host 127.0.0.1 --no-open --no-version-updates",
+    "storybook": "storybook dev -p 6006 --exact-port --host 127.0.0.1 --no-version-updates",
     "build-storybook": "storybook build -o storybook-static",
     "test:storybook": "npm run build-storybook && node scripts/test-storybook.js"
   },
