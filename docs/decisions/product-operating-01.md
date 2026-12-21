@@ -13,6 +13,10 @@
 - Mọi AI được chủ dự án giao việc đọc cùng context và quy trình; một phiên có thể lần lượt thực hiện các trách nhiệm sản phẩm/kỹ thuật. Quyết định này không tự khởi chạy agent khác, không cấp quyền ghi tiền hoặc triển khai ngoài quyền đã chốt.
 - Thử trước trên [SK-001](../../product/initiatives/sk-001.md), ghi baseline và kết quả tác vụ của người dùng. Chỉ mở rộng mô hình sau khi có đánh giá hiệu quả; các hạng mục đang tạm dừng vẫn chờ giao riêng.
 
+## Bổ sung cùng ngày: làm rõ yêu cầu trước triển khai
+
+Chủ dự án đồng ý áp dụng Requirements Elicitation & Alignment cho cách làm việc với AI (chat: muốn AI xác định được ý định và hỏi kỹ trước khi làm; đồng ý triển khai). AI đọc hiện trạng, làm rõ mục tiêu/phạm vi/ràng buộc/tiêu chí thành công, hỏi kỹ phần mơ hồ có ảnh hưởng đáng kể, playback và thống nhất yêu cầu trước bước phụ thuộc. Yêu cầu đã rõ hoặc đã chốt tiếp tục theo phạm vi giao việc, không cần hỏi xác nhận lại. Quy trình chi tiết ở [Product Operating Model](../../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment); nội dung đã thống nhất ghi trong spec/initiative hiện hành.
+
 ## Hiệu lực
 
 ĐÃ CHỐT hướng tổ chức và phạm vi pilot, 22/12/2026. Đưa vào repo theo PR triển khai mô hình. Bộ chỉ số và tiêu chí đo giai đoạn tiếp theo là ĐỀ XUẤT tới khi đo và được chốt; chưa có kết quả pilot với người dùng. Quy tắc nghiệp vụ và quy trình kiểm/triển khai hiện hành tiếp tục áp dụng.

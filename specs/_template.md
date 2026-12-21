@@ -8,6 +8,10 @@ Initiative: <link hồ sơ trong `product/initiatives/` nếu có; với thay đ
 
 <Vấn đề hiện tại, người chịu ảnh hưởng, quan sát/nguồn theo ngày, baseline nếu có, outcome hoặc lỗi cụ thể cần giải quyết. Phân biệt giả định và dữ kiện. Xem [Product Operating Model](../product/README.md).>
 
+## Yêu cầu đã thống nhất
+
+<Playback ngắn gồm ý định, người dùng/tác vụ, phạm vi, ràng buộc, tiêu chí thành công và các quyết định cần làm rõ. Dẫn nguồn yêu cầu/quyết định đã được người dùng nêu hoặc xác nhận, ghi câu hỏi còn mở và việc nào phụ thuộc. Với yêu cầu rõ ràng, ghi căn cứ hiện có; không cần một lượt xác nhận thừa. Theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment).>
+
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)
 
 <Người thao tác (vai trò), bối cảnh thật, luồng sử dụng từng bước, kết quả, điều kiện bị chặn. Theo [UX](../docs/ux-guidelines.md); điều chưa biết ghi CÒN MỞ và hỏi người dùng, không tự giả định.>

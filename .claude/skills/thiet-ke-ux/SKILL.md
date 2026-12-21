@@ -9,7 +9,7 @@ Skill này bổ sung cho [quy trình frontend](../../../docs/development.md#quy-
 
 ## Nguồn phải đọc trước
 
-- [Product Operating Model](../../../product/README.md) và initiative liên quan nếu có: vấn đề, baseline, outcome và cách đo. Cập nhật bằng chứng/bước kế tiếp vào hồ sơ chung khi có thay đổi, không tạo bản kế hoạch độc lập.
+- [Product Operating Model](../../../product/README.md) và initiative liên quan nếu có: vấn đề, baseline, outcome và cách đo. Với yêu cầu mơ hồ hay đổi luồng lớn, thực hiện elicitation/playback, xác nhận cách hiểu trước khi chọn phương án thiết kế. Cập nhật bằng chứng/bước kế tiếp vào hồ sơ chung khi có thay đổi, không tạo bản kế hoạch độc lập.
 
 - [`UX-NEN-01`](../../../docs/decisions/ux-nen-01.md): mục tiêu "bỏ được Sheet mà không mất độ đúng", chỉ số M1–M5 và thứ tự 5 bước. Không sửa giao diện khi chưa qua bước trước.
 - Người dùng và số đo thật: [Nền UX](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md).

@@ -7,7 +7,7 @@
 
 ## Problem and outcome
 
-<Người chịu ảnh hưởng, tác vụ, vấn đề quan sát được, kết quả mong muốn. Tách vấn đề khỏi giả thuyết giải pháp.>
+<Người chịu ảnh hưởng, tác vụ, vấn đề quan sát được, kết quả mong muốn. Tách vấn đề khỏi giả thuyết giải pháp. Ghi những điều đã thống nhất về ý định, phạm vi/tiêu chí thành công; dẫn tới spec/decision tương ứng và nêu câu hỏi chưa được giải đáp trong Next step.>
 
 ## Evidence and baseline
 
