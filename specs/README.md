@@ -1,6 +1,6 @@
 # Đặc tả thay đổi
 
-Một spec cho một thay đổi: đầu ra, phạm vi, nguồn quyết định, hành vi/bất biến, entry point, tiêu chí nghiệm thu, hoàn tác và bằng chứng. Tách ĐỀ XUẤT/ĐÃ CHỐT/ĐÃ TRIỂN KHAI/ĐÃ KIỂM CHỨNG/CÒN MỞ; tài liệu không duyệt thay chủ nghiệp vụ.
+Áp dụng [Product Operating Model](../product/README.md) cho thay đổi đáng kể, dùng initiative để lưu outcome và bằng chứng của bài toán lớn. Một spec cho một thay đổi: đầu ra, phạm vi, nguồn quyết định, hành vi/bất biến, entry point, tiêu chí nghiệm thu, hoàn tác và bằng chứng. Tách ĐỀ XUẤT/ĐÃ CHỐT/ĐÃ TRIỂN KHAI/ĐÃ KIỂM CHỨNG/CÒN MỞ; tài liệu không duyệt thay chủ nghiệp vụ.
 
 - [Cảnh báo chuyến chờ duyệt](pending-shipments/README.md): thay đổi nhỏ trên fixture thử quy trình spec → test → browser → bằng chứng.
 

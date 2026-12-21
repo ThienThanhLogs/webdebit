@@ -17,6 +17,8 @@ description: Gõ thẻ lên màn Theo dõi việc cho sếp (THEO-DOI-01) bằng
    - Gắn vào thẻ: `the_viec.py tep <mã> --truoc truoc.png --sau sau.png --ban-thu ban-thu.html`.
 5. **Việc đã lên:** `the_viec.py sua <mã> --trang <trang>.html` (không gạch đầu: Git Bash đổi `/…` thành đường Windows).
 
+Với việc thuộc initiative, liên kết mã và hồ sơ initiative vào phần mô tả/chi tiết kỹ thuật của PR. Cột Đã lên web hiện suy từ merge; kiểm release và validation riêng theo [Product Operating Model](../../../product/README.md).
+
 **Hoàn thành khi:** thẻ của việc có mô tả, gắn PR, và (nếu đổi giao diện) có ảnh Trước/Sau cùng bản thử.
 
 **Điều cấm:** chụp sổ thật (ảnh và bản thử chỉ dữ liệu giả); ghi tên khách, số tiền, số container lên thẻ; để lỗi thẻ chặn việc chính — thiếu `WEBDEBIT_WEB_URL` hoặc không tới được máy chủ thì báo một dòng rồi làm tiếp.

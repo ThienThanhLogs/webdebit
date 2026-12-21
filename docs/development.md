@@ -8,6 +8,10 @@ Handoff ngoài checkout giữ làm hồ sơ mốc trước chuyển đổi. Rele
 
 Mốc bàn giao `69a84a41382217265f745c1c9ae87cba9e557c16` có 34 file. Bản chia sẻ đổi nhãn fixture, bỏ submit/importer nội bộ và test phụ thuộc. Không lấy số test nội bộ làm số test repo. Chênh CRLF/LF tách khỏi nội dung; `.gitattributes` quy định LF.
 
+## Quản trị sản phẩm
+
+Với thay đổi đáng kể, dùng [Product Operating Model](../product/README.md): liên kết initiative nếu có, khai thác/làm rõ yêu cầu với người dùng theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment), ghi vấn đề và bằng chứng, outcome, baseline/cách đo, rồi chọn giải pháp và lập spec. Câu hỏi còn mở có ảnh hưởng đáng kể cần được người dùng chốt trước bước phụ thuộc; yêu cầu đã rõ tiếp tục thực hiện. Khép vòng bằng kết quả kiểm chứng sau phát hành; phân biệt merge, release và validation. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ tiếp tục quy trình rút gọn bên dưới.
+
 ## Một vòng thay đổi
 
 1. Kiểm nhánh, HEAD, status/diff, bảo vệ thay đổi của người khác. Một phạm vi một người/agent ghi; khi cần dùng checkout/worktree riêng. Không tự discard/stash/absorb thay đổi chưa rõ chủ.
@@ -112,7 +116,7 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 ## Lint và lệnh check
 
 `npm run check` ở gốc repo chạy mười bốn bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
-(`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cỡ chữ tối thiểu
+(`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cấu trúc initiative (`scripts/check-product-initiatives.js`), cỡ chữ tối thiểu
 (`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, trần số dòng (`lint:len`), kiểu JavaScript (`lint:ts`), kiểu Python (`lint:pyr`), `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
 Máy chưa cài lại từ khi `package.json` thêm `pyright` và `typescript` thì hai bước kiểu báo thiếu gói: `npm ci --ignore-scripts`.
