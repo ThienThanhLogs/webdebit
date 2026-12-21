@@ -2,6 +2,12 @@
 
 Trạng thái: ĐỀ XUẤT | ĐÃ CHỐT (ai, ngày, phạm vi)
 
+Initiative: <link hồ sơ trong `product/initiatives/` nếu có; với thay đổi nhỏ nêu lý do/nguồn trực tiếp>
+
+## Bài toán và bằng chứng
+
+<Vấn đề hiện tại, người chịu ảnh hưởng, quan sát/nguồn theo ngày, baseline nếu có, outcome hoặc lỗi cụ thể cần giải quyết. Phân biệt giả định và dữ kiện. Xem [Product Operating Model](../product/README.md).>
+
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)
 
 <Người thao tác (vai trò), bối cảnh thật, luồng sử dụng từng bước, kết quả, điều kiện bị chặn. Theo [UX](../docs/ux-guidelines.md); điều chưa biết ghi CÒN MỞ và hỏi người dùng, không tự giả định.>
@@ -50,9 +56,9 @@ Kịch bản để script chụp giao diện thật trước/sau thay đổi cho
 
 ## Phạm vi agent
 
-Mục này là hợp đồng với agent thực hiện; `scripts/agent-run.ps1` đọc nó để kiểm diff.
+Mục này là phạm vi thực thi giữa chủ nhiệm vụ và AI. Các trường bên dưới cũng dùng được với `scripts/agent-run.ps1` khi dùng runner lịch sử.
 
-- Agent: claude (từ 29/10/2026 theo `CLAUDE-ALL-01`)
+- Agent: <AI được chủ dự án giao nhiệm vụ>
 - Review (model Claude review chốt, effort tùy chọn; thiếu dòng = opus): opus | sonnet medium — opus cho ghi tiền/phân bổ/opening/quyền
 - Được sửa:
   - `đường/dẫn/file.py`
@@ -73,7 +79,7 @@ Mục này là hợp đồng với agent thực hiện; `scripts/agent-run.ps1` 
 
 ## Bằng chứng
 
-<Revision, lệnh đã chạy, kết quả; phân biệt fixture / tích hợp / live.>
+<Revision, lệnh đã chạy, kết quả; phân biệt fixture / tích hợp / live. Ghi PR đã merge, bằng chứng release và kết quả đo/kiểm với người dùng nếu có. Initiative chỉ chuyển validated sau khi có đánh giá outcome thực tế; trường hợp chưa đo ghi bước tiếp theo.>
 
 ## Câu hỏi mở
 

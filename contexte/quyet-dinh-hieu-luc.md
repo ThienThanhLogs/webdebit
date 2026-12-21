@@ -13,6 +13,7 @@ dung đã cũ, xem lịch sử Git.
 | Phiếu thu, cấn trừ | [`PHIEU-WEB-01`](../docs/decisions/phieu-web-01.md), [`CT-2SO`](../docs/decisions/ct-2so.md) |
 | Sheet sổ nợ, máy theo Sheet, ngày 1/12 | [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) (thay vế (1) của [`SONG-SONG-01`](../docs/decisions/song-song-01.md)), [`MAY-DOI-SOAT-01`](../docs/decisions/may-doi-soat-01.md) |
 | Cảnh báo, kiểm định kỳ, đường lui | [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md), [`LUOI-AN-TOAN-01`](../docs/decisions/luoi-an-toan-01.md), [`XUAT-SO-01`](../docs/decisions/xuat-so-01.md) |
+| Quản trị sản phẩm, cách AI được giao việc dùng chung context | [PRODUCT-OPERATING-01](../docs/decisions/product-operating-01.md), [Product Operating Model](../product/README.md) |
 | Cách Claude làm việc, triển khai lên `hao` | [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md), [`DEPLOY-CLAUDE-01`](../docs/decisions/deploy-claude-01.md), [`TU-LAM-01`](../docs/decisions/tu-lam-01.md); không ghi dữ liệu sổ tiền: [`SO-TIEN-01`](../docs/decisions/so-tien-01.md) mục (5) |
 
 Không suy trạng thái live từ tài liệu: kiểm lại trên `hao`.

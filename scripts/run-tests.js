@@ -47,6 +47,7 @@ const suites = {
     "scripts/test-check-font-size.js",
     "scripts/test-check-gates.js",
     "scripts/test-check-js-types.js",
+    "scripts/test-check-product-initiatives.js",
     "scripts/test-check-py-types.js",
     "scripts/test-check-secrets.js",
     "scripts/test-flaky-repeat.js",
