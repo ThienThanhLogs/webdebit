@@ -31,6 +31,7 @@ Trạng thái: ĐÃ CHỐT (người dùng chọn email, 4/11/2026, [`CANH-BAO-0
 | Lưới an toàn (bổ sung 18/11/2026, [`LUOI-AN-TOAN-01`](../docs/decisions/luoi-an-toan-01.md)) | Hàm `sokhach.get_safety_net` qua `v7_app`, giao dịch chỉ đọc; mốc ở `/var/lib/v7-watchdog` | Phiếu thu chia không đủ, Tổng quan khác tổng các sổ, sổ đổi mà không qua lệnh, Lịch sử bị sửa. Chi tiết ở [spec riêng](v7-luoi-an-toan.md) |
 | Làm mới bản thử (bổ sung 9/12/2026, nhóm bản thử: chưa có link riêng thì chung check sao lưu, [`MIGRATION-BAN-THU-01`](../docs/decisions/migration-ban-thu-01.md)) | `systemctl show` của `v7-staging-refresh.timer` (`LoadState`, `ActiveState`, `LastTriggerUSec`) và `.service` (`Result`, `ExecMainStatus`, `ExecMainExitTimestamp`, `InactiveEnterTimestamp`), không đọc DB (`v7_staging_watch.py`) | Timer không `active`; `Result` khác `success`, câu báo nêu bước theo mã thoát của script (6: bản thử có migration máy thật chưa có, 7: không đọc được quyền DB thật); lượt thành công gần nhất (giờ muộn nhất trong ba giờ trên) quá 26 giờ (`WEBDEBIT_ALERT_STAGING_HOURS`). Unit chưa cài thì im |
 | Mọi job: máy PC và container (bổ sung 9/12/2026, nhóm `maypc`: check riêng, chưa có link thì chung check chính, [`JOB-01`](../docs/decisions/job-01.md), [spec riêng](van-hanh-danh-sach-job.md#phần-2-máy-tự-báo-máy-canh-và-tab-máy-chạy)) | `/var/lib/webdebit-job-report/<máy>.json`: PC gửi qua lệnh nhận `webdebit-job-report <máy>` của khóa SSH (5 phút), `hao.json` do timer root `webdebit-job-report-local` ghi (container Docker); danh sách job `web/v7_jobs.json` | Máy PC im quá 20 phút trong 7–20 giờ; job `alert: may-pc` tắt, không thấy, lỗi 2 lượt liền, quá `late_after`, `always_on` không chạy, Hermes gateway không chạy; job `paused`/`off` mà đang bật; container không chạy hay `hao.json` cũ quá 20 phút (cả ngày đêm). Chưa từng báo thì im |
+| Bot WeChat hỏi đáp (bổ sung 23/12/2026, CHƯA TRIỂN KHAI, [`WECHAT-BOT-01`](../docs/decisions/wechat-bot-01.md); `v7_wechat_watch.py`; hai nhóm `wechat` và `wechatdem`, mỗi nhóm phải có check riêng; `wechat` chưa có link thì về check chính, `wechatdem` chưa có link thì chỉ ghi journal; không bao giờ về check Zalo) | `systemctl show` của `v7-wechat-bot`, `v7-wechat-kenh`; journal của systemd về hai unit đó trong 60 phút; `status.json` bộ não ghi mỗi phút, đọc qua `WEBDEBIT_WECHAT_BOT_STATUS` (chỉ đúng file này, cách cấp quyền ở runbook) | Xem [bảng riêng](#bot-wechat-bắt-được-gì-không-bắt-được-gì). Bộ não đã tắt hẳn hay chưa cài thì im |
 
 Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian chờ 45 phút. Gói miễn phí có 20 check, giữ 100 sự kiện mỗi check. Đo trên `hao` 4/11/2026: gọi được ra ngoài qua HTTPS, chưa có dịch vụ gửi thư.
 
@@ -73,3 +74,36 @@ Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian c
 - [x] Bổ sung 3/12/2026: trên `hao`, timer `webdebit-smart` ghi JSON đọc được; máy canh lượt thật không báo ổ cứng và có mốc; `--dry-run` với JSON giả báo hỏng ra đúng câu ([nhật ký](../docs/deploys/2026-12-03-canh-bao-o-cung.md)).
 - [x] Bổ sung 9/12/2026 (làm mới bản thử): `tests/test_v7_staging_watch.py` (lượt mới im; chưa cài hay không có systemd im; systemctl lỗi không bị nuốt; timer tắt; mã 6, 7 nói rõ, mã 2–5 nêu bước; mã lạ hay bị giết thì không nói DB cũ còn nguyên; lỗi và timer tắt cùng báo; quá 26 giờ; đang chạy, vừa khởi động lại, chưa chạy lần nào), `tests/test_v7_watchdog.py` (về nhóm bản thử, chưa có link riêng thì theo sao lưu rồi check chính, module hỏng chỉ một dòng, mặc định hỏi systemd).
 - [ ] Bổ sung 9/12/2026: trên `hao`, máy canh lượt thật không báo bản thử; `--dry-run` với `WEBDEBIT_ALERT_STAGING_HOURS=0` báo đúng câu quá giờ.
+- [x] Bổ sung 23/12/2026 (bot WeChat, code): `tests/test_v7_wechat_watch.py` (file trạng thái ghi bằng chính bộ ghi của bot: đang chạy im cả đêm; bộ não dừng báo ngay một câu; tắt hẳn, chưa cài thì im; bộ não hay kênh kẹt `activating`; chết đi sống lại mà nhịp tim luôn mới; nhiều lượt đổi bản phát hành trong một giờ thì im; journal không đọc được; file thiếu, trống, hỏng, không có quyền đọc mỗi thứ một lý do; từng cách kênh ngừng nhận tin; một nick hỏng, lỗi bộ não, lượt tự kiểm không vào nhóm đứng máy; ngưỡng sai thì báo to; không lộ chữ tự do; thời gian phát hiện chậm nhất theo ngưỡng), `tests/test_v7_watchdog.py` (không bao giờ về check Zalo; bộ đếm không bao giờ về check chính; check chính, Zalo và bộ đếm đang đỏ mà bot dừng vẫn có email DOWN rồi UP; thiếu check riêng thì email đó mất). Test bot Zalo giữ nguyên chữ.
+- [x] Bổ sung 23/12/2026 (bot WeChat, diễn tập trên WSL, systemd 259, không phải `hao`): unit và ba drop-in thật của `hao`, drop-in nguyên văn từ runbook. 200 lượt khởi động trong khi file bị thay khoảng 450 lần một giây: lượt nào cũng thấy bản mới nhất. Mọi dòng trong bảng tình huống, thứ tự triển khai và thứ tự quay lại ở runbook.
+- [x] Bổ sung 23/12/2026: chủ sổ duyệt cách cho máy canh đọc file trạng thái và hai check riêng ([`CANH-BAO-01`](../docs/decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)); cả hai đã có trên `hao` ([nhật ký](../docs/deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)).
+- [ ] Bổ sung 23/12/2026: trên `hao`, sau bước quyền ở runbook, máy canh lượt thật không báo bot WeChat; dừng thử có hẹn từng unit thì email tới trong 35 phút, bật lại thì có email hết lỗi, và check Zalo không đổi trạng thái.
+
+## Bot WeChat: bắt được gì, không bắt được gì
+
+Máy canh biết bot còn chạy và còn nối được WeChat. Nó **không biết câu trả lời đúng hay sai**.
+
+| Bắt được | Báo khi | Check |
+|---|---|---|
+| Bộ não hay kênh dừng trong khi unit còn bật | lượt máy canh kế | đứng máy |
+| Bộ não treo, hay kẹt ở `activating` | nhịp tim đứng quá ngưỡng (15 phút) | đứng máy |
+| Kênh kẹt ở `activating`, chạy mà không nối bộ não, gọi iLink lỗi, hết phiên WeChat, hay unit thiếu chặn mạng | quá ngưỡng (15 phút; đang quét QR cũng 15 phút) | đứng máy |
+| Bộ não hay kênh chết đi sống lại, kể cả khi nhịp tim luôn mới | 3 lần thoát lỗi, hay 12 lần tự chạy lại, trong 60 phút | đứng máy |
+| Không đọc được file trạng thái | lượt máy canh kế, nêu lý do | đứng máy |
+| Bộ đếm hôm nay: hết hạn mức 1, "chưa chắc" 5, model lỗi 3, gửi không được 1, mất câu trả lời 1 | lượt máy canh kế | trong ngày |
+| Một nick hết phiên trong khi nick khác còn chạy; bộ não tự ghi lỗi; lượt tự kiểm công cụ lúc 6:30 có lỗi; journal không đọc được | lượt máy canh kế (nick: quá ngưỡng) | trong ngày |
+
+Không bắt được:
+
+- **Câu trả lời sai:** sai số, sai khách, sai kỳ, lạc câu hỏi. Lượt tự kiểm 6:30 chỉ thử công cụ đọc sổ có trả lời, không chấm câu trả lời.
+- **Tin không tới nơi mà WeChat không báo lỗi.** Lượt lấy tin hết giờ là chuyện thường của iLink nên kênh vẫn ghi `online` (`kenh_wechat/ilink.js`, `updates`); mạng nuốt gói tin
+  thì trông y như không ai nhắn. "Gửi được" nghĩa là iLink nhận tin, không phải người hỏi đã thấy.
+- **Model lỗi dưới 3 lần một ngày**, hay trả lời chậm.
+- **Chết đi sống lại thưa:** dưới 3 lần thoát lỗi một giờ thì không báo; mỗi lần cách nhau quá 8 phút thì báo chậm hơn 35 phút.
+- **Trả lời đã tắt bằng cờ** (`enabled` là false): kênh không được canh.
+- **Lỗi thứ hai trong cùng check:** healthchecks.io chỉ gửi email khi check đổi trạng thái. Check trong ngày đỏ tới nửa đêm (lượt tự kiểm tới 26 giờ, lỗi bộ não tới khi chạy lại);
+  check đứng máy còn đỏ tới 60 phút sau khi hết chết đi sống lại.
+- Bộ đếm và số phút của kênh đếm lại từ 0 mỗi lần bộ não chạy lại.
+
+Thời gian từ lúc hỏng tới lúc máy canh gửi đi, chưa gồm thời gian email tới (chưa đo): ngưỡng 15 + nhịp máy canh 15 + trễ timer 1 + một lượt máy canh (`hao` 12 giây, tối đa 3 phút),
+tức 31 tới 34 phút. `hao` tắt hay chính máy canh ngừng thì chỉ có email quá hạn của healthchecks.io: 35 phút ở check đứng máy, 60 phút ở các check khác.

@@ -24,7 +24,7 @@ BEGIN, END = "<!-- v7_jobs: bảng sinh từ web/v7_jobs.json, sửa ở đó r�
 MACHINES = {"hao": "`hao`", "msi": "PC `msi`", "anhhao": "PC `anhhao`", "github": "GitHub", "google": "Google"}
 KINDS = ("systemd-timer", "systemd-service", "systemd-socket", "in-api", "cron", "docker", "win-task", "hermes-cron", "external")
 ALERTS = {"tien": "tiền", "luoi-an-toan": "lưới an toàn", "sao-luu": "sao lưu", "zalo": "Zalo", "nhip-song": "**nhịp sống**",
-          "may-pc": "máy PC và container", "rieng": "check riêng", "github": "email GitHub", "khong": "không ai"}
+          "may-pc": "máy PC và container", "wechat": "WeChat", "rieng": "check riêng", "github": "email GitHub", "khong": "không ai"}
 STATUSES = {"on": "chạy", "paused": "tạm dừng", "off": "tắt", "retired": "nghỉ"}
 PINS = ("deploy-hao", "thu-muc-sha", "ghim-tay", "khong")
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
