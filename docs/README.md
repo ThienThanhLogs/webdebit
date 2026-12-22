@@ -23,6 +23,12 @@
 | [Checklist chuyển hẳn](chuyen-han-checklist.md) | Việc phải kiểm và phải làm trước khi bỏ Sheet sổ nợ, số đo từng lượt audit chỉ đọc, việc chủ sổ phải quyết (ĐỀ XUẤT) |
 | [Bài làm thử trên web](bai-thu-nhap-web.md) | Bài người nhập đi thử từng đường nhập trên `hao` trước 1/12/2026 (WEB-CHINH-01), bảng kết quả (ĐỀ XUẤT) |
 | [Đối soát cuối ngày](doi-soat-cuoi-ngay.md) | Các bước người nhập chạy mỗi cuối ngày khi chạy song song |
+| [Hướng dẫn UX/UI](ux-guidelines.md) | Nguồn chung cho Claude và Codex: quy trình 10 bước, phản biện trước khi sửa, chuẩn đo, cổng kiểm bốn mức, sáu câu bàn giao |
+| [Tra luật giao diện theo khối](ux-tra-cuu.md) | Từng khối của Sổ khách đang theo quyết định nào, bản mới khác gì, số dòng phải thấy |
+| [Nguyên tắc thiết kế](design-principles.md) | Mười hai câu trước khi vẽ, chọn số đo, mười ba nguyên tắc có chỗ dùng và chỗ không dùng, tự phản biện từ sáu góc nhìn, khi nào dừng vá; ĐỀ XUẤT 22/12/2026 |
+| [Kiểm thử đối kháng](kiem-thu-doi-khang.md) | Đáp án của ca thử lấy từ đâu, mười cách tìm lỗi, bộ ô tiền tối thiểu, khi nào một lỗi cấy được tính là bị bắt, bốn loại ngưỡng; ĐỀ XUẤT 22/12/2026 |
+| [Sổ bài học thiết kế](design-lessons.md) | Các loại sai đã gặp (`BH-…`), nguyên nhân, cách chặn theo thứ tự ưu tiên, màn khác có nguy cơ |
+| [Bộ đề đánh giá thiết kế](design-evaluation.md) | Mười sáu tình huống thử một AI trước khi giao màn thật; [hướng dẫn chấm](design-evaluation-cham.md) ở file riêng |
 | [Audit UX/UI và hành trình người dùng](ux-audit-2026-10-31.md) | Phát hiện P0/P1/P2 trên sáu trang, kiến trúc đề xuất (sổ khách một tháng đang làm, hộp thư việc, từ điển giao diện, token), lộ trình ba đợt; ĐỀ XUẤT 31/10/2026 |
 | [Audit màn Sổ khách 25/11](ux-audit-so-khach-2026-11-25.md) | Danh sách việc sửa `SK-…` (2 Chặn, 13 Nên sửa, 8 Gợi ý) đo trên `hao`, dấu hiệu "trông như AI", số đo `lint:tok`, tiêu chí xong và đợt PR; ĐỀ XUẤT |
 | [Nền UX · bước 01: người dùng và mục tiêu](ux-nen-nguoi-dung.md) | Ai dùng web thật (số liệu `hao`), khối lượng nghiệp vụ, câu trả lời của người dùng, mục tiêu đo được M1–M5, việc của từng vai; nền cho mọi thay đổi UX từ 1/11/2026 |

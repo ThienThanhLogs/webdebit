@@ -1,6 +1,8 @@
 # Hướng dẫn dev và AI
 
-Repo là nơi phát triển chung code và tài liệu đã loại nhạy cảm. Đọc `README.md`, `docs/README.md`, `docs/business-rules.md`, `docs/decisions.md` và spec liên quan trước khi sửa. Quy tắc cộng tác: `docs/development.md`; nguồn và phiên bản: `docs/source-register.md`.
+**Giao diện:** mọi lần sửa, kể cả chỉnh nhỏ trên bản thử, theo [Hướng dẫn UX/UI](docs/ux-guidelines.md): lấy mốc bản cũ, [phản biện trước khi sửa](docs/ux-guidelines.md#phản-biện-trước-khi-sửa), chạy [lệnh kiểm](docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao), tự xem ảnh tới bước cuối của luồng, rồi mới mời người dùng xem. Luật đã chốt của từng khối: [tra theo khối](docs/ux-tra-cuu.md). Trước khi làm, xếp việc vào [mức rủi ro L1–L4](docs/ux-guidelines.md#mức-rủi-ro): mức đó nói mở trang nào và kiểm tới đâu; đụng ô nhập, câu hỏi lại hay luật tiền thì theo [kiểm thử đối kháng](docs/kiem-thu-doi-khang.md), đáp án của ca thử lấy từ quyết định, không lấy từ thứ đang kiểm.
+
+Repo là nơi phát triển chung code và tài liệu đã loại nhạy cảm. Đọc `README.md`, `docs/README.md`, `docs/business-rules.md`, tra các mục liên quan trong `docs/decisions.md` và đọc file quyết định/spec tương ứng trước khi sửa. Quy tắc cộng tác: `docs/development.md`; nguồn và phiên bản: `docs/source-register.md`.
 
 - Việc dừng trong đợt đóng băng ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md), bỏ 3/12/2026: sổ tiền P0-a, thu chi tự sinh, Đội xe đợt 3, bot Zalo, báo Telegram, đổi tên sổ) không tự làm tiếp, chờ người dùng giao lại từng việc. Tắt máy theo Sheet sổ nợ đã chạy xong 1/12/2026 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)), không chạy lại.
 - Một checkout/nhánh có một người hoặc agent ghi cùng phạm vi. Kiểm `git status`/diff trước khi sửa, giữ thay đổi của người khác. Không đồng bộ ngược từ release hoặc handoff cũ. Không stage/commit/push thay đổi ngoài nhiệm vụ.

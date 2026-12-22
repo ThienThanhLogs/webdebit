@@ -5,7 +5,7 @@ description: Lái giao diện thật của web công nợ như người dùng đ
 
 **Mục đích:** có một cách cố định để mở web, đi đúng đường người dùng đi và để lại bằng chứng, thay cho việc mỗi phiên tự viết một script Playwright khác nhau. Bản đồ tính năng ở [`man/`](man/README.md) là trí nhớ về từng màn: có gì, vào bằng đường nào, lái thế nào, chỗ nào hay lừa.
 
-Skill này trả lời "tính năng có chạy đúng không". Nó không thay [`kiem-chung-truoc-khi-bao-xong`](../kiem-chung-truoc-khi-bao-xong/SKILL.md) (cổng bằng chứng cho mọi câu báo trạng thái), không thay [`thiet-ke-ux`](../thiet-ke-ux/SKILL.md) (đánh giá thiết kế) và không chứng minh tiền tính đúng trên PostgreSQL.
+Skill này trả lời "tính năng có chạy đúng không". Nó không thay [`kiem-chung-truoc-khi-bao-xong`](../kiem-chung-truoc-khi-bao-xong/SKILL.md) (cổng bằng chứng cho mọi câu báo trạng thái), không thay [`thiet-ke-ux`](../thiet-ke-ux/SKILL.md) và [cổng kiểm giao diện](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao) (đánh giá thiết kế, so với bản trước) và không chứng minh tiền tính đúng trên PostgreSQL.
 
 **Phạm vi file:** chạy lệnh và đọc; chỉ sửa file trong `man/` khi bản đồ lệch với màn. Ảnh, bản thử và báo cáo để ngoài repo.
 
@@ -15,6 +15,7 @@ Skill này trả lời "tính năng có chạy đúng không". Nó không thay [
 | --- | --- | --- |
 | Một màn hiện đúng, bấm và gõ chạy đúng | **Bản thử** (mặc định, các bước bên dưới) | Giao diện thật, dữ liệu giả trong RAM, không ra mạng |
 | Thao tác bản thử không lái được: kéo thả, máy chủ từ chối, mất mạng, quyền người dùng thường | Test trình duyệt của màn: `node --test cong-no-web-handoff/preview/test-<màn>-browser.js` | Máy chủ giả trong test trả được lỗi và đếm được lệnh gửi đi |
+| Bản thử Sổ khách trong `livrables/`, không phải web | `npm run check:ui:so-khach` | [Cách dùng](../../../docs/development.md#kiểm-giao-diện-sổ-khách). Kết quả chỉ nói về bản thử |
 | Tiền, phân bổ, khóa tháng, SQL, migration | Harness `tools/test_pg_*.py` hoặc diễn tập trên bản sao | [Khi nào chạy harness](../../../docs/development.md#khi-nào-chạy-harness-postgresql-ở-máy), [diễn tập giờ giả](../../../docs/so-tay-bao-tri.md#diễn-tập-trên-bản-sao-với-giờ-giả) |
 
 Bản thử không có máy chủ: nó chứng minh giao diện gửi đúng lệnh và vẽ đúng câu trả lời giả, không chứng minh máy chủ nhận lệnh đó. Thay đổi đụng đường ghi tiền thì bản thử chỉ là một nửa bằng chứng.
@@ -25,7 +26,7 @@ Bản thử không có máy chủ: nó chứng minh giao diện gửi đúng l�
 2. **Chọn màn:** đọc [`man/README.md`](man/README.md), mở file của màn bị thay đổi đụng tới. Thay đổi đi qua nhiều màn thì lái từng màn. Màn chưa có bản đồ: xem mục "Thêm một màn" trong README đó.
 3. **Lái:** `node scripts/kiem-chung-web.js <màn> --ra <thư mục tạm của phiên>`. Lệnh dựng bản thử từ trang trong worktree đang đứng, đi hết kịch bản trong mục `## Ảnh chụp giao diện` của file bản đồ, mỗi trạng thái một trang mới. Thoát 1 khi có bước không chạy được hoặc trang lỗi JS.
 4. **Thêm trạng thái của thay đổi:** kịch bản có sẵn chỉ là đường nền. Thay đổi thêm hay sửa thao tác nào thì thêm trạng thái cho thao tác đó vào file bản đồ (cùng PR), gồm cả đường bỏ ngang, đường lỗi và trạng thái trống nếu thay đổi chạm tới. Bước cuối của mỗi trạng thái là `waitFor` một thứ chỉ hiện khi thao tác đã thành.
-5. **Đọc bằng chứng:** mở từng ảnh trong `<thư mục>/bang-chung/<màn>/`. Lệnh thoát 0 chỉ nói kịch bản đi hết; đúng hay sai phải nhìn ảnh. Dòng "N phát hiện" và `checks.md` là số đo giao diện (cỡ chữ, tương phản, vùng bấm, bố cục: rớt dòng, bị cắt, lệch mép, thẻ lồng thẻ, chia cột) của `ui-capture.js`, phần lớn có sẵn từ trước: không phải lỗi của kịch bản, chỉ cần đọc khi thay đổi đụng bố cục hay chữ (khi đó theo bước 5 của `thiet-ke-ux`).
+5. **Đọc bằng chứng:** mở từng ảnh trong `<thư mục>/bang-chung/<màn>/`. Lệnh thoát 0 chỉ nói kịch bản đi hết; đúng hay sai phải nhìn ảnh. Dòng "N phát hiện" và `checks.md` là số đo giao diện (cỡ chữ, tương phản, vùng bấm, bố cục: rớt dòng, bị cắt, lệch mép, thẻ lồng thẻ, chia cột) của `ui-capture.js`, phần lớn có sẵn từ trước: không phải lỗi của kịch bản, chỉ cần đọc khi thay đổi đụng bố cục hay chữ (khi đó [so với bản trước](../../../docs/development.md#chụp-trước-và-sau-của-một-trang)).
 6. **Dọn:** lệnh không để lại tiến trình nào. Thư mục bằng chứng giữ tới khi báo xong; không commit.
 
 ## Chuẩn bằng chứng

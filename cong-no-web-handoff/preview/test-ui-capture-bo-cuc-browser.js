@@ -78,3 +78,18 @@ test('Hai số tiền trong cùng thẻ lệch mép phải 2px là cảnh báo',
     </section>`);
   assert.ok(msgs.some(m => m.includes('mép phải số tiền lệch 2px')), msgs.join('\n'));
 });
+
+test('Số nằm dưới cột ghim không bị đem so mép với số đang thấy', async () => {
+  const o = (phai, chu, them = '') => `<div style="position:absolute;top:0;right:${phai}px;width:120px;text-align:right;${them}">${chu}</div>`;
+  const msgs = await measure(`<section class="the" style="margin:16px;width:400px;position:relative">${o(18, '35.000')}${o(12, '1.200.000', 'background:#fff;z-index:2')}</section>`);
+  assert.ok(!msgs.some(m => m.includes('mép phải số tiền')), msgs.join('\n'));
+});
+
+test('Dòng ngoài khung nhìn: số dưới cột ghim không bị so mép, số lệch thật vẫn bị nêu', async () => {
+  const bang = o => `<div style="height:3000px"></div><div style="width:400px;overflow:auto"><table style="border-collapse:collapse;table-layout:fixed;width:600px"><tr>
+    <td style="width:200px">Chuyến</td>${o}</tr></table></div>`;
+  const an = await measure(bang(`<td style="width:194px;padding:0;text-align:right">35.000</td><td style="width:200px;padding:0;text-align:right;position:sticky;right:0;background:#fff">1.200.000</td>`));
+  assert.ok(!an.some(m => m.includes('mép phải số tiền')), an.join('\n'));
+  const lech = await measure(`<div style="height:3000px"></div><section class="the" style="margin:16px;width:400px"><div style="text-align:right">1.200.000</div><div style="text-align:right;padding-right:2px">35.000</div></section>`);
+  assert.ok(lech.some(m => m.includes('mép phải số tiền lệch 2px')), lech.join('\n'));
+});

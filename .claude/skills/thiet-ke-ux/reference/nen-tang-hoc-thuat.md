@@ -1,6 +1,6 @@
 # Nền tảng học thuật UX/UI cho web công nợ
 
-Đọc khi cần căn cứ cho một quyết định thiết kế ở bước 2–5 của [skill](../SKILL.md). Mỗi mục gồm: nguyên lý (diễn đạt lại), nguồn gốc để tra, và cách áp vào web này. Nguyên lý dùng để **lập luận và phản biện**; khi nguyên lý và số đo người dùng thật (M1–M5 của [`UX-NEN-01`](../../../../docs/decisions/ux-nen-01.md)) khác nhau thì số đo thắng.
+Đọc khi phân vân giữa hai cách mà chưa có số đo ([quy trình](../../../../docs/ux-guidelines.md#quy-trình-10-bước) bước 4, 5). Mỗi mục gồm: nguyên lý (diễn đạt lại), nguồn gốc để tra, và cách áp vào web này. Nguyên lý dùng để **lập luận và phản biện**; khi nguyên lý và số đo người dùng thật (M1–M5 của [`UX-NEN-01`](../../../../docs/decisions/ux-nen-01.md)) khác nhau thì số đo thắng.
 
 Khi đề xuất phương án, nêu nguyên lý bằng tên (ví dụ "theo luật Hick, giảm lựa chọn ở bước ghi phiếu"). Như vậy người duyệt kiểm được lập luận, và lựa chọn không chỉ dựa vào "trông đẹp hơn".
 
@@ -10,9 +10,9 @@ Mục tiêu số 1 của web là hết ghi nhầm tiền, nên đây là phần 
 
 - **Trượt tay và nhầm hiểu (slips vs mistakes).** Trượt tay là định làm đúng mà thao tác sai: bấm nhầm dòng, gõ thừa số 0. Nhầm hiểu là hiểu sai tình huống nên chọn sai việc: tưởng phiếu thuộc tháng trước. Hai loại cần cách chặn khác nhau. Trượt tay chặn bằng ràng buộc và xác nhận trước → sau. Nhầm hiểu chặn bằng cách hiện đúng bối cảnh: khách nào, tháng nào, số dư hiện tại.
   Nguồn: J. Reason, *Human Error* (1990); D. Norman, *The Design of Everyday Things*, bản sửa 2013, chương 5.
-- **Ràng buộc chống lỗi (poka-yoke, forcing function).** Làm cho thao tác sai không thể làm, thay vì cảnh báo sau khi đã làm. Ở web này: chặn ngày ghi sổ tương lai, chặn ghi vào tháng khóa (`MONTH_LOCKED`), chặn tên khách vào sổ khác.
+- **Ràng buộc chống lỗi (poka-yoke, forcing function).** Làm cho thao tác sai không thể làm, thay vì cảnh báo sau khi đã làm. Ở web này: chặn ngày ghi sổ tương lai, chặn số tiền quá một nghìn tỷ, chặn tên khách vào sổ khác.
   Nguồn: S. Shingo, *Zero Quality Control* (1986); Norman (2013).
-- **Phản hồi và tầm nhìn trạng thái.** Sau mỗi thao tác, người dùng phải thấy hệ thống đã làm gì, trong khoảng 0,1 giây (cảm giác tức thì), 1 giây (không mất mạch), 10 giây (giới hạn chờ còn giữ được chú ý). Ghi phiếu xong hiện toast có số tiền và nút hoàn tác; lấy từ Sheet lâu thì có tiến trình.
+- **Phản hồi và tầm nhìn trạng thái.** Sau mỗi thao tác, người dùng phải thấy hệ thống đã làm gì, trong khoảng 0,1 giây (cảm giác tức thì), 1 giây (không mất mạch), 10 giây (giới hạn chờ còn giữ được chú ý). Ghi phiếu xong hiện băng kết quả có số tiền và lối hủy phiếu vừa ghi; lấy từ Sheet lâu thì có tiến trình.
   Nguồn: R. B. Miller, "Response time in man-computer conversational transactions" (1968); S. Card, G. Robertson, J. Mackinlay (1991); J. Nielsen, *Usability Engineering* (1993), chương 5.
 
 ## 2. Mười nguyên tắc heuristic và tám quy tắc vàng
@@ -42,7 +42,7 @@ Dùng như checklist review một màn:
 
 - **Gestalt.** Gần nhau thì được hiểu là cùng nhóm (gần), giống nhau thì cùng loại (tương đồng), cùng khung thì cùng nhóm (vùng chung), thẳng hàng thì liên quan (liên tục). Phần lớn việc nhóm thông tin nên làm bằng **khoảng cách**, không bằng card và viền.
   Nguồn: M. Wertheimer (1923); S. Palmer, I. Rock (1994) về vùng chung; tổng hợp ở Ware (2020).
-- **Thứ bậc thị giác.** Mỗi màn có một thứ nhìn đầu tiên, rồi thứ hai, thứ ba (bước 2 của skill). Phân cấp bằng cỡ, đậm, vị trí; không bằng nhiều màu.
+- **Thứ bậc thị giác.** Mỗi màn có một thứ nhìn đầu tiên, rồi thứ hai, thứ ba. Phân cấp bằng cỡ, đậm, vị trí; không bằng nhiều màu.
 - **Chữ.** Độ dài dòng chữ thân khoảng 45–75 ký tự; thang chữ có bước rõ ràng; chữ số cùng độ rộng trong bảng.
   Nguồn: R. Bringhurst, *The Elements of Typographic Style* (bản 4, 2012); M. Butterick, *Practical Typography*.
 - **Bảng số liệu.** Số căn phải, chữ căn trái, tiêu đề cột căn theo nội dung cột. Giảm kẻ dọc. Hàng xen màu nhạt hoặc kẻ ngang mảnh để mắt không lạc dòng.
@@ -64,7 +64,7 @@ Dùng như checklist review một màn:
 ## 6. Người dùng trên 40 tuổi
 
 - Từ khoảng 40 tuổi mắt cần nhiều sáng hơn và nhìn gần kém hơn (lão thị). Độ nhạy tương phản giảm. Tốc độ xử lý và trí nhớ làm việc giảm dần, nhưng kiến thức chuyên môn và vốn từ nghiệp vụ giữ vững hoặc tăng. Hệ quả cho thiết kế:
-  - chữ to và tương phản cao: thang bắt đầu từ 13, chữ thân 15–16, nền và chữ đạt WCAG AA;
+  - chữ to và tương phản cao, theo [Chuẩn đo](../../../../docs/ux-guidelines.md#chuẩn-đo);
   - ít mục cùng lúc, luồng từng bước rõ, không bắt nhớ giữa các màn;
   - dùng đúng từ nghiệp vụ người dùng đã quen, vì đó là điểm mạnh của họ;
   - mục tiêu bấm to, khoảng cách giữa nút đủ rộng, không phụ thuộc rê chuột;
@@ -75,7 +75,7 @@ Dùng như checklist review một màn:
 
 - **WCAG 2.2 mức AA** là sàn: tương phản 4,5:1 cho chữ thường, 3:1 cho chữ lớn và thành phần giao diện; focus luôn thấy và không bị che (2.4.11); mục tiêu bấm tối thiểu 24×24 (2.5.8); không chỉ dùng màu để truyền nghĩa (1.4.1).
   Nguồn: [W3C, WCAG 2.2](https://www.w3.org/TR/WCAG22/) (2023).
-- Skill `design:accessibility-review` có sẵn trong phiên để audit một màn theo WCAG.
+- Phần máy đo được (tương phản, vùng bấm, tiêu điểm, kẹt phím Tab) đã nằm trong [lệnh kiểm](../../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao). Trình đọc màn hình vẫn phải thử tay.
 
 ## 8. Phương pháp kiểm với người dùng
 

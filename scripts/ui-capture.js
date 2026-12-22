@@ -190,12 +190,18 @@ function audit(rootSel) {
     }
   }
   // Số tiền trong cùng một thẻ hay bảng phải cùng mép phải (đo mép của chữ, không phải của khối chứa).
-  const nums = new Map();
+  // Số nằm dưới cột ghim thì mắt không thấy nên không so. Ngoài khung nhìn elementFromPoint trả null: xét ô ghim cùng hàng.
+  const nums = new Map(), underPin = (n, x) => {
+    const cell = n.closest('td,th');
+    return !!cell && [...cell.parentElement.children].some(c => { const q = c.getBoundingClientRect(); return c !== cell && q.left <= x && x <= q.right && getComputedStyle(c).position === 'sticky'; });
+  };
   for (const n of all) {
     if (n.children.length || !NUM.test(n.textContent.trim())) continue;
     const box = n.closest('table') || cards.map(c => c.el).filter(c => c.contains(n)).pop() || root;
     const range = document.createRange(); range.selectNodeContents(n);
-    (nums.get(box) || nums.set(box, []).get(box)).push({r: range.getBoundingClientRect(), d: desc(n)});
+    const r = range.getBoundingClientRect(), x = (r.left + r.right) / 2, at = document.elementFromPoint(x, (r.top + r.bottom) / 2);
+    if (at ? !n.contains(at) && !at.contains(n) : underPin(n, x)) continue;
+    (nums.get(box) || nums.set(box, []).get(box)).push({r, d: desc(n)});
   }
   for (const list of nums.values()) {
     const xs = list.sort((x, y) => x.r.right - y.r.right);

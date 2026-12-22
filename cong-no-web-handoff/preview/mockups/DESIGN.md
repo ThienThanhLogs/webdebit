@@ -12,7 +12,7 @@ Bảng màu và bo góc viết lại 9/12/2026 theo `cong-no-theme.css` ([SO-GON
 - Tiền là chuỗi VND nguyên; hiển thị `font-variant-numeric: tabular-nums`, nhóm nghìn `vi-VN`, đơn vị "đ".
 - **Kỷ luật màu**: xám + MỘT xanh navy; đỏ chỉ dành cho cảnh báo thật (nợ quá hạn, số đếm việc). Không màu trang trí.
 - **Ngôn ngữ thường ngày**: nhãn là câu nói tự nhiên ("Khách đang nợ mình", "Nợ bao lâu rồi?", "Thu có theo kịp nợ mới không?"); không thuật ngữ kế toán khi có cách nói thường ("trả thừa" thay "dư"/"ứng trước" trên nhãn; thuật ngữ nghiệp vụ giữ ở drawer/sổ chi tiết). Giải thích chỉ xuất hiện khi bấm vào (drawer), không rải chú thích trên màn hình.
-- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; mọi hàng bấm được cao ≥44px; focus ring 2px navy.
+- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; vùng bấm và cao dòng theo [Chuẩn đo](../../../docs/ux-guidelines.md#chuẩn-đo); focus ring 2px navy.
 
 ## Màu (CSS custom properties)
 
@@ -89,7 +89,7 @@ Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-prio
 
 ## Typography
 
-- Stack `"Segoe UI", system-ui, sans-serif`; body 14px/1.5; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
+- Stack `"Segoe UI", system-ui, sans-serif`; body 15px/1.5 (`cong-no-theme.css`), trong bảng và cạnh số 14px; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
 - Scale: 13 · 14 · 15 · 16 · 18 · 22 · 28 (`lint:tok` trong `npm run check` chặn cỡ ngoài thang này; thang cũ 11/12/20/27/46 của vòng mockup 24/10 không dùng nữa).
 - Trọng số, mỗi mức một việc ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md); ngày 18/12/2026 có 577 trên 679 khai báo là 600 trở lên nên không còn gì nổi):
   - 400: thân chữ, ô bảng (tên khách, ngày, số tiền thường, ô trống, số 0, khoản chưa tính).
@@ -133,7 +133,7 @@ Theo dõi việc và Nhật ký công việc giữ 6px cả trang theo kiểu Gi
 
 ## Thành phần dùng chung
 
-Drawer chi tiết khách (mẫu history-panel của sổ V7: tổng nợ, nợ theo độ già, phiếu thu gần đây, việc phải xử lý, nút mở sổ) · chip "X tháng chưa trả" (đỏ ≥6, xám 3–5, nhạt <3) · KPI viền trái 3px màu semantic · bảng sort được (aria-sort khi code thật) · hàng bấm được min-height 44px.
+Drawer chi tiết khách (mẫu history-panel của sổ V7: tổng nợ, nợ theo độ già, phiếu thu gần đây, việc phải xử lý, nút mở sổ) · chip "X tháng chưa trả" (đỏ ≥6, xám 3–5, nhạt <3) · KPI viền trái 3px màu semantic · bảng sort được (aria-sort khi code thật).
 
 ## Thành phần chuẩn
 

@@ -33,3 +33,50 @@ Thay [SK-PHASE-03](sk-phase-03.md) mục 1 (khung của L1), mục 2 (chân sổ
 CHỜ CHỌN MÀU: trang chỉnh màu ở [`28`](../../livrables/phase-04c-so-khach/28-color-playground.html), đối chiếu với token web ở [`29`](../../livrables/phase-04c-so-khach/29-color-token-mapping.md). Bản 3 gốc ở [`25`](../../livrables/phase-04-so-khach/25-original-refined-comparison.html), từng thành phần ở [`26`](../../livrables/phase-04-so-khach/26-component-detailing.html), cách làm ở [`27`](../../livrables/phase-04-so-khach/27-visual-design-decisions.md).
 
 CÒN MỞ: cách chọn nhiều dòng (Q19). Bấm một lần để gõ thì giữ như web hôm nay cho tới khi có người nhập dùng thử.
+
+## Phản hồi bản 3 ngày 22/12/2026
+
+Người dùng yêu cầu bỏ nút chọn Đối soát / Chi tiết và đưa Bảng giá, VAT, Debit note thành nút nhìn thấy trực tiếp. Đã cập nhật bản thử Phase 04C: bảng dùng kiểu Chi tiết, ba nút có biểu tượng trên thanh bảng chuyến. Nút Ghi phiếu thu chuyển về mép phải đầu khối phiếu, có dấu cộng và viền nhẹ; cách trình bày này chờ người dùng xem lại. Chưa triển khai web.
+
+Người dùng tiếp tục bỏ phần Chia theo tháng và Trừ nợ vào tháng trong khối phiếu thu. Bản thử hiển thị danh sách phiếu theo ngày, số tiền, ghi chú, chứng từ và thao tác; phép phân bổ vẫn dùng để tính nợ.
+
+Người dùng phản hồi khoảng cách giữa nội dung phiếu và nút chứng từ/thao tác ở mép phải làm mắt phải lia xa. Bản thử thu chiều rộng danh sách theo nội dung, đặt các nút cạnh ghi chú và căn nút Ghi phiếu thu ngay phía trên nhóm thao tác.
+
+Bản thử phương án A (chờ phản hồi): thu khối tổng kết và phiếu thu theo chiều rộng nội dung, phần dư bên phải là nền trang.
+
+Người dùng chưa hài lòng phương án A do bố cục hụt. Bản thử hiện chuyển sang phương án B: khối tháng đủ chiều ngang, phiếu thu gọn ở giữa, Bảng giá, VAT, Debit note ở vùng công cụ bên phải. Màn hẹp tiếp tục dùng thanh bảng chuyến. Chờ phản hồi.
+
+Người dùng không chọn B. ĐỀ XUẤT bản tiếp theo: bảng phiếu thu đầy đủ chiều rộng, chia cột rõ theo dữ liệu; chứng từ và menu đứng gần số tiền, ghi chú là cột co giãn; nút Ghi phiếu thu ở đầu bảng; công cụ sổ quay về thanh bảng chuyến. Tham chiếu mẫu bảng giao dịch Stripe, Mercury và Carbon đã khảo sát ở Phase 01. Chờ người dùng xem lại.
+
+22/12/2026, người dùng chọn hướng 1 cho bản thử. Mỗi phiếu một dòng, ngày và số tiền thẳng cột, ghi chú rồi chứng từ và menu. Ghi phiếu thu ở cuối danh sách. Đề xuất hiện 2 hoặc 3 phiếu mới nhất tùy chiều cao và cho mở các phiếu trước. Chờ xem lại.
+
+22/12/2026, bản thử theo yêu cầu người dùng. Đầu sổ giữ trạng thái tạm tính. Dấu chấm trên tháng cho xem lý do khi rê chuột. Cần xử lý lọc theo dòng của tháng đang xem, kể cả booking cần xử lý. Tổng kết vẫn tính cả tháng, dòng Cộng ẩn khi lọc. Enter sau khi điền giá thiếu chuyển đến ô thiếu giá tiếp theo trong tháng. Chờ người dùng đánh giá.
+
+22/12/2026, người dùng yêu cầu căn phiếu thu từ đầu khối và bỏ dòng trạng thái riêng của kỳ đến nay trên bản thử. Tổng kết hiển thị bốn dòng, kết thúc ở Nợ cuối tháng.
+
+22/12/2026, người dùng giao xử lý khoảng trống giữa danh sách phiếu thu và nút Ghi phiếu thu khi có ít phiếu. ĐỀ XUẤT trên bản thử: danh sách cao theo số phiếu, tối đa 3 dòng (2 dòng trên màn thấp và điện thoại), nhiều hơn thì cuộn riêng và dừng tròn dòng; nút luôn ngay dưới phiếu cuối, tháng trống và tháng một phiếu có nút ở cùng chỗ. Đổi lại, ở 1280×800 bảng chuyến xê dịch 40px khi chuyển giữa tháng có tối đa 2 phiếu và tháng có từ 3 phiếu; ở 1265×560 đứng yên. ĐÃ KIỂM CHỨNG trên bản thử ở 390×844, 800×900, 1280×800, 1265×560, 1440×900. Chờ người dùng đánh giá.
+
+22/12/2026, người dùng hỏi "hay là nên làm cái thu mở ko?" sau khi xem bản cuộn riêng. ĐỀ XUẤT trên bản thử, thay cho cuộn riêng khi chưa mở: hiện 3 phiếu mới nhất (2 trên màn thấp và điện thoại); có nhiều hơn thì cạnh Ghi phiếu thu có nút "Xem cả N phiếu", mở rồi thành "Thu gọn". Mở thì đẩy bảng chuyến xuống nhưng bảng luôn còn tên cột, ít nhất một dòng và dòng Cộng; hết chỗ mới cuộn riêng. Đổi tháng thì thu gọn lại. Ghi phiếu có ngày cũ hơn các phiếu đang hiện thì tự mở để thấy phiếu vừa ghi. ĐÃ KIỂM CHỨNG trên bản thử ở năm khổ. Chờ người dùng đánh giá.
+
+22/12/2026, người dùng yêu cầu tìm phương án chuyên nghiệp hơn. ĐỀ XUẤT trên bản thử: kiểu "dòng gộp". Tháng có tối đa 4 phiếu (3 trên màn thấp và điện thoại) hiện đủ. Nhiều hơn thì dòng đầu gộp các phiếu trước, ghi số phiếu và tổng tiền, bên dưới là các phiếu mới nhất; các dòng cộng lại bằng Đã thu. Bấm dòng gộp để mở tại chỗ, dòng đó đứng yên và thành "Thu gọn". Căn cứ: tránh vùng cuộn lồng nhau, không bao giờ giấu đúng một mục ([Baymard, vùng cuộn](https://baymard.com/blog/inline-scroll-areas), [Baymard, rút gọn danh sách](https://baymard.com/blog/truncation-design)); nút hiện thêm thay cho cuộn ([Carbon](https://v10.carbondesignsystem.com/patterns/overflow-content/)); ghi số mục đang ẩn ([Vercel](https://vercel.com/design/show-more)). Số đo Phase 00: 57/789 tháng có hơn 3 phiếu. Ô chọn "Phiếu: dòng gộp / nút cuối" trên thanh bản thử để so hai kiểu. ĐÃ KIỂM CHỨNG trên bản thử ở năm khổ. Chờ người dùng chọn.
+
+22/12/2026, ghi bù yêu cầu người dùng nói trong chat khi sửa bản thử mà nhật ký chưa có: không ghi chữ "đã thu" ở từng phiếu; bỏ các dải thông báo trên bảng; bỏ chữ "Cộng" ở dòng cộng; nút Ghi phiếu thu không tô đặc navy ở đầu khối phiếu; bước xác nhận không có bảng phân bổ nợ; cuộn bảng thì vẫn thấy được thông tin của tháng; giữ tông nền trắng.
+
+22/12/2026, người dùng xem kết quả soát giao diện, giao sửa các lỗi nặng của bản thử và đưa mục tiêu số dòng chuyến cho cả lúc mở và sau khi cuộn ([bảng tra](../ux-tra-cuu.md#số-dòng-chuyến-phải-thấy-trọn)). Đã sửa trên bản thử, chưa đụng web:
+
+- **Trả về đúng quyết định đã có, bản thử từng bỏ sót:** hỏi khi nghi ghi trùng ([PHIEU-TRUNG-01](phieu-trung-01.md)) và khi số tiền phiếu lạ ([PHIEU-WEB-01](phieu-web-01.md)); bước xác nhận có nợ trước → sau trên một dòng và phiếu vừa ghi chỉ bỏ được qua hộp hủy có lý do ([SO-GON-04](so-gon-04.md) 5, 3); điều chỉnh tháng không có Hoàn tác ([SUA-DC-THANG-01](sua-dc-thang-01.md), [XOA-DC-THANG-01](xoa-dc-thang-01.md)); giá ngoài 1 triệu tới 1 tỷ thì hỏi tại ô ([GIA-DON-VI-01](gia-don-vi-01.md)); phụ phí gõ sai, thiếu số hay số âm thì báo tại ô, không bỏ lặng lẽ ([PHU-PHI-01](phu-phi-01.md) 4); hộp VAT nói từng tháng đổi bao nhiêu ([VAT-SO-02](vat-so-02.md) 3); kéo ngang dở dang thì ghi "…" thay nửa con số ([SO-GON-08](so-gon-08.md) 31); số nợ 24px cả ở màn thấp ([SK-PHASE-03](sk-phase-03.md) 4); mở lại phiếu gõ dở có chữ "Nháp chưa ghi" ([CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) 5).
+- **ĐỀ XUẤT, thay cách ghim cả khối tháng:** cuộn bảng thì tổng kết và danh sách phiếu trôi đi; tên khách, số nợ và dải tháng đứng lại; dải tháng hiện thêm Đã thu, số phiếu và nút Ghi phiếu thu. Ghim cả khối thì ở 1265×560 còn thấy 3 dòng chuyến, cách này thấy 10. Đổi lại, muốn xem từng phiếu phải bấm Đã thu hoặc cuộn lên.
+- **ĐỀ XUẤT:** cột tiền giữ một chỗ khi đổi tháng; hộp phiếu thu đứng yên khi báo lỗi và khi sang bước xác nhận; Tab đi hết bảng theo hai chiều, Esc ra khỏi bảng ngay; hủy phiếu, xóa chuyến, hoàn tác hay duyệt booking xong thì tiêu điểm còn ở gần chỗ vừa làm.
+- **ĐỀ XUẤT, khác web đang chạy:** nút Hoàn tác một chạm sau khi sửa ô, xóa chuyến, đổi VAT, phụ phí, duyệt booking, xử lý khác Sheet. Web hiện chỉ có ở dời cột và dời chuyến sang tháng khác. Không duyệt thì bỏ khi đưa lên web.
+
+ĐÃ KIỂM CHỨNG trên bản thử, sổ giả, sáu cỡ màn, bằng `npm run check:ui:so-khach`. CHƯA CÓ: trạng thái đang tải, lưu lỗi, mất mạng, không có quyền; lượt thử với người nhập. Chờ người dùng xem lại.
+
+22/12/2026, người dùng gửi bản soát độc lập: chưa nên merge, bản thử còn ghi sai tiền ở ô Đơn giá mà lệnh kiểm vẫn xanh. Đã sửa trên bản thử, chưa đụng web:
+
+- **Trả về đúng web, bản thử từng làm khác:** cách đọc số tiền (gõ "1.234,567" hay "12tr" ở ô nào cũng báo lỗi, không đoán) và giá 0 phải hỏi, cả hai theo [GIA-DON-VI-01](gia-don-vi-01.md); ô phụ phí chỉ nhận số dương ([PHU-PHI-01](phu-phi-01.md) 4); Consignee chỉ xem ([CONSIGNEE-01](consignee-01.md)); và những điều web đang làm mà chưa có quyết định riêng: ngày chuyến không sau hôm nay, đổi ngày sang tháng khác thì hỏi trước khi chuyển chuyến, ô số container gõ được và nhận cả biển số, Hãng tàu không để trống; cảnh báo nghi trùng có mã phiếu ([PHIEU-TRUNG-01](phieu-trung-01.md)); bấm Sửa lại thì phải xác nhận lại từ đầu.
+- **Chặt hơn web, theo [GIA-DON-VI-01](gia-don-vi-01.md):** gõ "12 34 567" vào ô phụ phí thì báo lỗi. Web hiện đọc thành một triệu hai, vì `parseFeeInput` bỏ hết khoảng trắng trước khi đọc. Sửa web là việc riêng, chưa giao.
+- **Lỗi riêng của bản thử:** xóa chuyến đang bị báo nghi trùng rồi bấm Xem thì trang gãy.
+- **Khác web, ĐỀ XUẤT giữ:** câu hỏi chuyển tháng đặt tiêu điểm ở "Giữ ngày cũ" (web đặt ở "Chuyển"), theo [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) 5; gõ ngày không cần năm; gõ thẳng vào ô Khác đang trống.
+- **CÒN MỞ:** số dòng chuyến lúc vừa mở ở 1265×560 (7, mục tiêu 8) và 1920×1080 (21, mục tiêu 22): đạt mục tiêu bằng cách nào. Cách đã dựng thử ở [bảng tra](../ux-tra-cuu.md#số-dòng-chuyến-phải-thấy-trọn). Lệnh kiểm để đỏ ở đúng chỗ này.
+
+**Số dòng lúc vừa mở, người dùng chốt 22/12/2026 (chat).** Phạm vi: bản thử và lệnh kiểm trên PR nháp 1101, chưa đụng web đang chạy. Giữ nguyên mục tiêu 8 dòng ở 1265×560 và 22 dòng ở 1920×1080. Không hạ ngưỡng, không sửa test để đạt xanh. Chưa đổi bố cục để ép thêm một dòng. Chấp nhận để BLOCKER `so-dong-mo` tồn tại tạm thời trên PR nháp; `SAN_DA_CHOT` của lệnh kiểm vì vậy để trống.
