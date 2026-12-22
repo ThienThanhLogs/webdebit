@@ -31,7 +31,7 @@ dở của các mảng dưới đây không tự làm tiếp, chờ người dù
 | Mảng | Quyết định | Trạng thái 28/11/2026 |
 | --- | --- | --- |
 | Đội xe | [`CHI-PHI-XE-01`](decisions/chi-phi-xe-01.md), [`DOI-XE-THU-01`](decisions/doi-xe-thu-01.md), [`DOI-XE-DIEU-DO-01`](decisions/doi-xe-dieu-do-01.md) | Đợt 1, đợt 2 lên `hao` 18/11 ([nhật ký](deploys/2026-11-18-doi-xe.md)); phân công điều xe lên `hao` 19/11 ([nhật ký](deploys/2026-11-19-doi-xe-dieu-do.md)). Đợt 3 (dầu, sửa chữa, định phí, lãi lỗ) chưa làm |
-| Zalo | [`ZALO-GROUP-01`](decisions/zalo-group-01.md), [`ZALO-AGENT-01`](decisions/zalo-agent-01.md), [`ZALO-BOT-01`](decisions/zalo-bot-01.md) | Agent đọc Zalo/WeChat chạy trên PC `msi` từ 20/11, bản ghim theo SHA từ 23/11 ([nhật ký](deploys/2026-11-23-zalo-agent-ban-ghim.md)). Bot hỏi đáp: mã đã merge, chưa cài |
+| Zalo | [`ZALO-GROUP-01`](decisions/zalo-group-01.md), [`ZALO-AGENT-01`](decisions/zalo-agent-01.md), [`ZALO-BOT-01`](decisions/zalo-bot-01.md) | Agent đọc Zalo/WeChat chạy trên PC `anhhao` từ 23/12/2026 (trước đó `msi`, từ 20/11), bản ghim theo SHA từ 23/11 ([nhật ký](deploys/2026-11-23-zalo-agent-ban-ghim.md)). Bot hỏi đáp: mã đã merge, chưa cài |
 | Thu chi | [`ZALO-THU-CHI-01`](decisions/zalo-thu-chi-01.md), [`TELEGRAM-01`](decisions/telegram-01.md) | Trang Thu chi đã có trên web; báo Telegram code xong, cờ tắt; thu chi tự sinh mới ở bản bấm thử |
 | Nhật ký công việc | [`NHAT-KY-01`](decisions/nhat-ky-01.md) | Chạy trên `hao` từ 20/11 |
 | Theo dõi việc | [`THEO-DOI-01`](decisions/theo-doi-01.md) | Thêm 3/12/2026, lên `hao` cùng PR của màn; Claude gõ thẻ bằng `tools/the_viec.py` |
