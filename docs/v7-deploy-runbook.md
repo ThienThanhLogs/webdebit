@@ -2707,8 +2707,11 @@ trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8
 
 ### Bot WeChat (bổ sung 23/12/2026, CHỜ DUYỆT)
 
-CHƯA CHẠY trên `hao`. Hai việc 1 và 2 chỉ làm khi chủ sổ đã duyệt [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp).
-Làm bước 1 **trước khi merge**: merge trước thì lượt máy canh kế gửi email "không đọc được trạng thái của bộ não (máy canh không có quyền đọc)".
+CHƯA CHẠY trên `hao`. Chỉ làm khi chủ sổ đã duyệt [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp). Phép kiểm bắt được gì
+và không bắt được gì: [spec](../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì).
+
+**Bước 1 và 2 làm trước khi merge**, vì merge là tự triển khai. Mã cũ bỏ qua cả drop-in lẫn hai link nên làm sớm không đổi gì (đã diễn tập). Merge trước
+thì lượt máy canh kế gửi email "máy canh không có quyền đọc" vào check chính.
 
 1. **Cho máy canh đọc đúng một file.** `/etc/systemd/system/v7-watchdog.service.d/bot-wechat.conf` (root, 644):
 
@@ -2721,19 +2724,44 @@ Làm bước 1 **trước khi merge**: merge trước thì lượt máy canh k�
    ```
 
    `systemd-analyze verify /etc/systemd/system/v7-watchdog.service`, `daemon-reload`, `systemctl start v7-watchdog.service`; lượt đó
-   phải ra `"ok"` như lượt trước. Unit là oneshot nên không khởi động lại gì khác. Chỉ tiến trình của unit thấy nội dung; ngoài unit
-   `/run/v7-bot-status/wechat.json` là file trống. Vì vậy chạy tay bằng `sudo -u v7app` sẽ báo "file trống": dùng `systemctl start
-   v7-watchdog.service`, hoặc thêm hai dòng trên vào `systemd-run` bằng `-p`.
-2. **Hai check riêng.** Chủ sổ tạo `webdebit bot WeChat` và `webdebit bot WeChat trong ngày` như bước 1 của [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2).
-   Thêm vào `alert.env` (backup trước, giữ `root:v7app` 640) `WEBDEBIT_ALERT_PING_URL_WECHAT=…`, `WEBDEBIT_ALERT_PING_URL_WECHAT_DEM=…`.
-   Thiếu dòng nào thì nhóm đó về check chính. Đổi ngưỡng: `WEBDEBIT_ALERT_WECHAT_MINUTES=<3 tới 15>`; không có thì là 15.
-3. **Kiểm sau `Deploy hao`:** `systemctl start v7-watchdog.service`, `journalctl -u v7-watchdog.service -n 1 -o cat` có `"checks"` hơn trước hai và
-   không có câu "Bot WeChat". Thử email: `--test-fail wechat`.
+   phải ra dòng JSON như lượt trước. **Không ra dòng nào hay unit lỗi `226/NAMESPACE` là cả máy canh đã ngừng, không riêng phần WeChat:** xóa drop-in,
+   `daemon-reload`, chạy lại ngay. `systemd-analyze verify` không bắt được lỗi này.
+2. **Hai check riêng, bắt buộc.** Chủ sổ tạo trên healthchecks.io, cả hai chu kỳ 15 phút, bật email:
+   - `webdebit bot WeChat`, thời gian chờ **20 phút**: `hao` tắt hay máy canh ngừng thì check này báo sau 35 phút (các check khác 60 phút);
+   - `webdebit bot WeChat trong ngày`, thời gian chờ 45 phút.
+
+   Thêm vào `alert.env` (backup trước, giữ `root:v7app` 640) `WEBDEBIT_ALERT_PING_URL_WECHAT=…`, `WEBDEBIT_ALERT_PING_URL_WECHAT_DEM=…`. Check mới chưa
+   nhận ping nào thì không tự báo quá hạn. Thiếu link thứ nhất: lỗi bot dừng về check chính và **mất email nếu check chính đang đỏ**. Thiếu link thứ hai: phần
+   trong ngày chỉ ghi journal.
+3. **Merge, rồi kiểm sau `Deploy hao`:** `systemctl start v7-watchdog.service`, `journalctl -u v7-watchdog.service -n 3 -o cat` có `"checks": 8` (trước là 6)
+   và không có câu "Bot WeChat". Thử email từng check bằng lệnh `systemd-run`
+   ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh), thay `--dry-run` bằng `--test-fail wechat`, rồi `--test-fail wechatdem`.
 4. **Dừng thử, có hẹn với người đang dùng bot:** `systemctl stop v7-wechat-kenh`, ghi giờ, chờ email, `start` lại, chờ email hết lỗi. Làm lại với
    `v7-wechat-bot`. Ghi hai khoảng thời gian vào nhật ký.
 
-Rollback: xóa drop-in, `daemon-reload`, quay release; xóa hai dòng link thì hai nhóm về check chính. Tắt hẳn bot có chủ ý (`systemctl disable
---now v7-wechat-bot v7-wechat-kenh`) thì máy canh tự im.
+Ngưỡng 15 phút, máy canh 15 phút một lượt: đúng mục tiêu 35 phút. Đổi ngưỡng: `WEBDEBIT_ALERT_WECHAT_MINUTES=<3 tới 15>`.
+
+**Cách gắn này chỉ đúng khi máy canh là oneshot.** Bot thay file bằng `rename` mỗi phút; mỗi lượt máy canh gắn lại nên thấy bản mới nhất, nhưng trong một lượt
+thì bản đã gắn đứng yên. Đổi máy canh thành tiến trình chạy mãi thì phải đổi cách gắn, không thì bot luôn trông như im.
+
+| Tình huống (đã diễn tập trên systemd 259) | Máy canh làm gì |
+|---|---|
+| Bot chưa ghi file, mất file hay mất cả thư mục bot | Vẫn chạy, báo "không có file"; có file lại thì tự hết |
+| File mất quyền đọc, hay chưa có drop-in | Vẫn chạy, báo "máy canh không có quyền đọc" |
+| `hao` vừa khởi động lại, `/run` trống | systemd tự dựng lại điểm gắn, không phải làm gì |
+| Không dựng được điểm gắn (có file tên `/run/v7-bot-status`), hay drop-in thiếu dấu `-` lúc chưa có file | **Unit lỗi 226, mọi nhóm ngừng báo**; chỉ còn email quá hạn của healthchecks.io |
+
+Ngoài unit, `/run/v7-bot-status/wechat.json` là file trống, nên chạy tay bằng `sudo -u v7app` sẽ báo "không có file": dùng `systemctl start v7-watchdog.service`,
+hoặc thêm hai dòng của drop-in vào `systemd-run` bằng `-p`.
+
+**Quay lại, theo đúng thứ tự** (xóa drop-in trước thì mã mới báo nhầm; để hai check chạy mà mã cũ không ping thì chúng báo quá hạn):
+
+1. Chủ sổ bấm Pause hai check WeChat.
+2. Quay mã về bản trước (revert PR, hoặc quay tay theo [Rollback](hao-auto-deploy.md#rollback)); `"checks"` về 6.
+3. Xóa drop-in, `daemon-reload`, `systemctl start v7-watchdog.service` ra dòng JSON như trước; xóa hai dòng link.
+
+`Deploy hao` tự quay lại vì kiểm sống lỗi cũng là bước 2: quá 35 phút chưa lên lại được thì Pause hai check. Làm lại từ đầu: đặt lại drop-in và hai link trước, rồi mới
+lên mã; ping đầu tiên tự bỏ Pause. Tắt hẳn bot có chủ ý (`systemctl disable --now v7-wechat-bot v7-wechat-kenh`) thì máy canh tự im, không cần Pause.
 
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
 

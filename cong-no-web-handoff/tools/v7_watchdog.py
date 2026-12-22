@@ -100,12 +100,14 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Mọi job (JOB-01 phần 2, bổ sung 9/12/2026): máy PC im 7–20 giờ, job `alert: may-pc` trên PC tắt/lỗi/trễ, container Hermes
     # trên hao dừng. Check riêng theo JOB-01; chưa có thì về check chính.
     "maypc": ("WEBDEBIT_ALERT_PING_URL_MAYPC",),
-    # Bot WeChat (23/12/2026, WECHAT-BOT-01): chưa có check riêng thì về check chính, không bao giờ về check Zalo vì check đó hay đỏ sẵn.
-    # Bộ đếm trong ngày tách riêng: vượt ngưỡng là đỏ tới nửa đêm, chung check thì bot dừng sau đó không có email mới.
+    # Bot WeChat (23/12/2026, WECHAT-BOT-01): `wechat` là không ai được trả lời, `wechatdem` là còn trả lời mà có việc phải xem. Không bao giờ
+    # về check Zalo vì check đó hay đỏ sẵn. Cả hai phải có check riêng trước khi bật (runbook): check chính đang đỏ thì lỗi mới không có email.
     "wechat": ("WEBDEBIT_ALERT_PING_URL_WECHAT",),
     "wechatdem": ("WEBDEBIT_ALERT_PING_URL_WECHAT_DEM",),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
+# Nhóm không bao giờ về check chính: nó đỏ kéo dài, ở check chính sẽ che cả lỗi bot dừng lẫn email "hao tắt". Chưa có link thì chỉ ghi journal.
+OWN_CHECK_ONLY = frozenset({"wechatdem"})
 
 
 def now_vn() -> dt.datetime:
@@ -377,13 +379,13 @@ def check_zalo_insurance(now: dt.datetime) -> list[str]:
 
 
 def check_wechat_bot(now: dt.datetime) -> list[str]:
-    """Bot WeChat hỏi đáp đứng máy hay mất kênh (WECHAT-BOT-01, CANH-BAO-01 bổ sung 23/12/2026). Module riêng, import muộn."""
+    """Bot WeChat hỏi đáp đứng máy, mất kênh hay chết đi sống lại (WECHAT-BOT-01, CANH-BAO-01 bổ sung 23/12/2026). Module riêng, import muộn."""
     import v7_wechat_watch
     return v7_wechat_watch.check(now.timestamp(), systemctl_show)
 
 
 def check_wechat_daily(now: dt.datetime) -> list[str]:
-    """Bộ đếm trong ngày của bot WeChat vượt ngưỡng. Phép kiểm và nhóm riêng để không che việc bot đứng máy."""
+    """Bot WeChat còn trả lời mà có việc phải xem (bộ đếm trong ngày, một nick hỏng, lượt tự kiểm). Nhóm riêng để không che việc bot đứng máy."""
     import v7_wechat_watch
     return v7_wechat_watch.check_daily(now.timestamp(), systemctl_show)
 
@@ -673,11 +675,13 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
 
 
 def ping_routes(env: Mapping[str, str]) -> tuple[str, dict[str, str]]:
-    """(URL check chính, {nhóm: URL}). Nhóm không có check riêng thì về check chính; không có cả hai thì nhóm không có trong bảng."""
+    """(URL check chính, {nhóm: URL}). Nhóm không có check riêng thì về check chính, trừ `OWN_CHECK_ONLY`; không có URL nào thì nhóm không có
+    trong bảng."""
     main = (env.get(MAIN_URL) or "").strip()
     routes = {}
     for group, names in GROUPS.items():
-        url = next((value for value in ((env.get(name) or "").strip() for name in names) if value), main)
+        url = next((value for value in ((env.get(name) or "").strip() for name in names) if value),
+                   "" if group in OWN_CHECK_ONLY else main)
         if url:
             routes[group] = url
     return main, routes

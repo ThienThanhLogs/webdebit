@@ -244,21 +244,21 @@ Luật và số đo ở [spec bot Zalo](../../specs/zalo-bot.md#phần-1-kênh-z
 
 ## Bổ sung 23/12/2026: bot WeChat hỏi đáp
 
-ĐỀ XUẤT, đã có code và test, CHƯA MERGE, CHƯA TRIỂN KHAI. Người dùng giao chuẩn bị ngày 23/12/2026 và giữ lại quyền duyệt: không
-merge, không triển khai, không đổi quyền file trên `hao` khi chưa duyệt đúng cách làm. Trước đó máy canh không kiểm hai unit của
+ĐỀ XUẤT, đã có code và test, CHƯA MERGE, CHƯA TRIỂN KHAI. Người dùng giao chuẩn bị ngày 23/12/2026, cùng ngày xem PR nháp và chấp nhận hướng làm, nhưng giữ
+lại quyền duyệt: không merge, không triển khai, không đổi cài đặt trên `hao`, không bật thêm nhật ký khi chưa duyệt rõ. Trước đó máy canh không kiểm hai unit của
 bot WeChat, nên bot dừng thì chỉ biết khi có người hỏi mà không được trả lời.
 
-Claude đặt chi tiết: phép kiểm, ngưỡng và câu báo ở [spec](../../specs/v7-canh-bao.md), hai nhóm báo riêng để check Zalo hay đỏ và
-bộ đếm trong ngày không che lỗi đứng máy. Không đổi bot, kênh, DB, tiền hay phép kiểm bot Zalo.
+ĐÃ CHỐT (người dùng, 23/12/2026): mục tiêu báo trong **35 phút** cho giai đoạn một người dùng, tức ngưỡng 15 phút và máy canh 15 phút một lượt như hiện nay.
 
-CÒN MỞ, chủ sổ quyết:
+ĐỀ XUẤT, chưa chốt: mục tiêu **20 phút** trước đợt thử rộng. Cần máy canh chạy 5 phút một lần và ngưỡng 10 phút: chậm nhất khoảng 19 phút. Đổi lại gấp ba lượt chạy. Chỉ hạ
+ngưỡng thì không đủ: 3 phút vẫn mất tới 22 phút vì phải chờ lượt kế.
 
-1. **Cách cho máy canh đọc file trạng thái.** Đề xuất: drop-in của riêng unit máy canh gắn đúng một file `status.json`, chỉ đọc
-   (`BindReadOnlyPaths`). So với mở thư mục 0751, nhóm riêng, ACL và thư mục trạng thái riêng, cách này cho đọc ít nhất và không đổi
-   quyền file nào của bot, không cài gói, không khởi động lại bot. Đã thử trên Linux dùng riêng, chưa chạy trên `hao`.
-2. **Ngưỡng phút khi bộ não treo hay kênh ngừng nhận tin.** 15 phút: thấy chậm nhất khoảng 34 phút, ít báo nhầm. 3 phút: khoảng 22
-   phút. Muốn chắc dưới 20 phút thì cho máy canh chạy 5 phút một lần (gấp ba lượt chạy). Đây là chọn lựa vận hành, không phải giới
-   hạn kỹ thuật. Unit dừng hẳn thì mức nào cũng thấy trong khoảng 19 phút. Các số gồm độ trễ timer và lượt máy canh dài nhất đã đo,
-   chưa gồm thời gian email tới.
+Claude đặt chi tiết: phép kiểm, ngưỡng, câu báo và những gì không bắt được ở [spec](../../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì). Hai check riêng là điều
+kiện trước khi merge: một check chỉ đỏ khi không ai được bot trả lời, một check cho phần đỏ kéo dài. Phần sau không bao giờ về check chính, vì ở đó nó che cả email "hao tắt".
+Không đổi bot, kênh, DB, tiền hay phép kiểm bot Zalo.
 
-Cài theo [runbook](../v7-deploy-runbook.md#bot-wechat-bổ-sung-23122026-chờ-duyệt).
+CÒN MỞ, chủ sổ quyết: duyệt cách cho máy canh đọc file trạng thái (drop-in của riêng unit máy canh gắn đúng một file `status.json`, chỉ đọc, `BindReadOnlyPaths`) và cho merge. So với
+mở thư mục 0751, nhóm riêng, ACL và thư mục trạng thái riêng, cách này cho đọc ít nhất, không đổi quyền file nào của bot, không cài gói, không khởi động lại bot. Đã diễn tập trên
+systemd 259 dùng riêng, chưa chạy trên `hao`.
+
+Cài và quay lại theo [runbook](../v7-deploy-runbook.md#bot-wechat-bổ-sung-23122026-chờ-duyệt).
