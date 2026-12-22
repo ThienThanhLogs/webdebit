@@ -122,7 +122,7 @@ Mẫu đủ các bước: ThienThanhLogs/webdebit#695 (KHACH-THANG-02) và nhậ
    `web/v7_inbox.py` và các hàng chờ `web/v7_*_queue.py`), merge là `Deploy hao` đưa lên. Ngoại lệ:
    - sao lưu chạy bản ghim `/opt/webdebit-backup`: đổi `tools/v7_backup.py` thì ghim lại theo
      [B1 của runbook](v7-deploy-runbook.md#b1-bản-ghim-và-thư-mục);
-   - agent Zalo chạy trên PC `msi`, triển khai riêng bằng `tools/zalo_agent_release.ps1`
+   - agent Zalo chạy trên PC `anhhao`, triển khai riêng bằng `tools/zalo_agent_release.ps1`
      ([spec](../specs/zalo-agent.md#triển-khai-agent-từ-bản-ghim-23112026)).
 2. Module mới mà máy nạp phải có trong [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt);
    `tools/v7_*.py` đã có sẵn. Đổi loader `tools/v7_load*` thì `Deploy hao` dừng như SQL, phải release tay.
@@ -308,4 +308,4 @@ Xin chủ dự án trước khi bắt đầu. Repo không ghi link, ID hay thôn
   - quyền trên các Google Sheet nguồn và Apps Script log sửa Sheet;
   - danh sách tên khách cho bước `lint:sec`: file `webdebit-ten-khach.txt` trong thư mục git chung ở máy, secret
     `WEBDEBIT_TEN_KHACH` trên CI;
-  - máy `msi` chạy agent Zalo.
+  - PC `anhhao` chạy agent Zalo.

@@ -816,7 +816,7 @@ từ 30/10) kéo cùng hộp chờ, **đã cài cùng ngày**, kéo 04:40 ([nh�
 và khóa), O4, O5 cho PC đó. Cùng ngày thêm PC thứ ba (máy làm việc chính từ 31/10) theo đúng các bước đó, kéo 04:50
 ([nhật ký](deploys/2026-10-31-v7-backup-pull-pc3.md)). Ngày 10/12/2026 người dùng thôi dùng PC thứ hai (`desktop`) để kéo:
 `hao` đã gỡ khóa SSH, khóa age và nhãn máy canh của nó ([nhật ký](deploys/2026-12-10-thoi-keo-desktop.md)); còn PC
-`anhhao` (04:30) và `msi` (04:50). Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
+`anhhao` (04:30); `msi` thôi kéo từ 23/12/2026, khóa SSH của nó còn giữ. Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
 script kéo từ commit có `config` kéo cả hai họ, bản cũ hơn bỏ qua gói cấu hình.
 
 | Mục | Chọn | Lý do |
