@@ -61,7 +61,8 @@ function gopHong(hong, toiDa = 6) {
   return ra.length > toiDa ? [...ra.slice(0, toiDa), `còn ${ra.length - toiDa} dòng trong ket-qua.json`] : ra;
 }
 
-const oBang = s => String(s ?? '').replace(/\|/g, '\\|');
+// Thoát gạch chéo ngược trước rồi mới tới gạch đứng: ô có sẵn gạch chéo ngược đứng trước gạch đứng thì bảng vẫn không vỡ cột.
+const oBang = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 const bangMd = ([dau, ...than]) => [`| ${dau.map(oBang).join(' | ')} |`, `|${dau.map(() => '---').join('|')}|`, ...than.map(r => `| ${r.map(oBang).join(' | ')} |`)].join('\n');
 
 /** Bảng Trước → Sau theo từng phép kiểm, bỏ những hàng đạt ở cả hai bản. */

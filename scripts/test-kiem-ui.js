@@ -70,6 +70,11 @@ const khoi = (them = {}) => ({ "Đầu sổ": { w: 900, h: 50, chu: ["Còn nợ"
 const banCo = (k) => ({ "1265×560": { khoi: { vua: k } } });
 function soThu(truoc, sau, sua) { const so = K.moSo(); const doi = soBan({}, banCo(truoc), banCo(sau), so.ghi, sua); return { doi, hong: so.dong.filter((d) => !d.dat).map((d) => `${d.ma} ${d.ct}`), da: new Set(so.dong.map((d) => d.ma)) }; }
 
+test("bảng Markdown: gạch đứng và gạch chéo ngược trong ô đều được thoát, bảng không vỡ cột", () => {
+  const dong = K.bangMd([["Ô", "Nói gì"], ["a|b", "c\\|d"]]).split("\n")[2];
+  assert.equal(dong, "| a\\|b | c\\\\\\|d |");
+});
+
 test("so hai bản: nhãn mất phải nêu tên, số tiền và ngày đổi theo dữ liệu thì không tính là mất", () => {
   const r = soThu(khoi(), khoi({ "Phiếu thu": { w: 500, h: 96, chu: ["18/12"], kieu: ["14px 400"] } }));
   assert.deepEqual(r.hong, ['mat-chu "Ghi phiếu thu"']);
