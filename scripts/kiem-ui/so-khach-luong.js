@@ -106,7 +106,8 @@ async function phieuThu(page, kho, ghi, { anh, chi } = {}) {
       await page.locator(`${NGAN} ${GHI}`).click(); k(await soPhieu(page) === n, `số tiền ${vi}: chưa xác nhận mà vẫn ghi`); await bamHoi(page, 'đúng số này'); await page.locator(`${NGAN} ${GHI}`).click(); k(await soPhieu(page) === n + 1, 'đã xác nhận mà không ghi được');
     }
     await toiXacNhan(page, 'vua', { tien: '250.000', ngay: '19/12' }); k(!await oHoi(page, 'đúng số này'), 'khoản trả lẻ 250.000 là bình thường mà vẫn hỏi');
-    await toiXacNhan(page, 'vua', { tien: '45', ngay: '19/12' }); await bamHoi(page, 'đúng số này'); await page.locator(`${NGAN} [data-act=step1]`).click(); await dien(page, { tien: '77' }); await xemLai(page); const n = await soPhieu(page), lai = await oHoi(page, 'đúng số này');
+    await toiXacNhan(page, 'vua', { tien: '45', ngay: '19/12' }); if (!await oHoi(page, 'đúng số này')) { k(false, 'số tiền 45 đồng mà không hỏi "Đúng số này"'); return; }   // không có ô hỏi thì các bước sau không còn gì để bấm
+    await bamHoi(page, 'đúng số này'); await page.locator(`${NGAN} [data-act=step1]`).click(); await dien(page, { tien: '77' }); await xemLai(page); const n = await soPhieu(page), lai = await oHoi(page, 'đúng số này');
     k(!!lai && !lai.bam, 'xác nhận 45 đồng rồi sửa thành 77 đồng mà không hỏi lại'); await page.locator(`${NGAN} ${GHI}`).click(); k(await soPhieu(page) === n, 'lời xác nhận của số cũ làm số mới được ghi luôn');
   });
   await thu('chan-nhap-sai', async k => {
@@ -166,7 +167,7 @@ async function phieuThu(page, kho, ghi, { anh, chi } = {}) {
   });
   await thu('huy-ly-do', async k => {
     await dat(page, 'vua'); const n = await soPhieu(page), no = await noTrenMan(page); await page.locator(`${GOC} [data-menu=pay]`).last().click(); await page.locator(`${GOC} [data-act=askvoid]`).click();
-    const t = await chu(page, `${GOC} .dlg`); k(t.includes(f(no)), 'hộp hủy phiếu không có số nợ trước → sau'); await page.locator(`${GOC} [data-act=doask]`).click(); k(await soPhieu(page) === n, 'chưa ghi lý do mà vẫn hủy được');
+    const t = await chu(page, `${GOC} .dlg`); k(t.includes(f(no)), 'hộp hủy phiếu không có số nợ trước → sau'); await page.locator(`${GOC} [data-act=doask]`).click(); const chuaMat = await soPhieu(page) === n; k(chuaMat, 'chưa ghi lý do mà vẫn hủy được'); if (!chuaMat) return;   // phiếu đã mất thì hộp hủy không còn để đi tiếp
     await page.locator(`${GOC} [data-why]`).fill('Khách báo nhầm'); await page.locator(`${GOC} [data-act=doask]`).click(); k(await soPhieu(page) === n - 1, 'có lý do mà không hủy được');
     await toiXacNhan(page, null, { tien: '180.000.000', ngay: '17/12' }); k(!await oHoi(page, 'vẫn ghi'), 'phiếu đã hủy vẫn bị tính là phiếu nghi trùng');
   });
@@ -197,7 +198,7 @@ async function hopThoai(page, kho, ghi, { anh, chi } = {}) {
       return { chu: b?.innerText || '', cat: b ? [b, ...b.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') : true, nut: !!at && (at === u || u.contains(at)) };
     }, GOC);
     k(s.chu.includes(f(no - 12345000)) && !s.cat, 'ghi xong, câu báo bị cắt hoặc thiếu số nợ mới'); k(s.nut, 'ghi xong mà không thấy nút Hủy phiếu vừa ghi'); if (!s.nut) return;
-    await page.locator(`${GOC} .toast button`, { hasText: /hủy phiếu/i }).click(); k(await soPhieu(page) === n + 1, 'bấm một cái là mất phiếu, không hỏi lý do');
+    await page.locator(`${GOC} .toast button`, { hasText: /hủy phiếu/i }).click(); const chuaMat = await soPhieu(page) === n + 1; k(chuaMat, 'bấm một cái là mất phiếu, không hỏi lý do'); if (!chuaMat) return;   // phiếu đã mất thì không có hộp hỏi lý do
     const hop = `${GOC} .dlg`; k((await page.locator(`${hop} [data-why]`).inputValue()).length > 5, 'hộp hủy chưa điền sẵn lý do');
     await page.locator(`${hop} .bad`).click(); k(await soPhieu(page) === n && await noTrenMan(page) === no, 'hủy phiếu vừa ghi không trả lại đủ phiếu và số nợ');
     k(!await page.locator(`${GOC} .toast button`).count(), 'hủy phiếu xong lại có nút lấy lại một chạm');

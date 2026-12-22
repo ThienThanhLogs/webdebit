@@ -38,20 +38,31 @@ const dem = hang => Object.fromEntries(MUC.map(m => [m, hang.filter(h => h.muc =
 const maThoat = hang => (hang.some(h => h.muc === 'BLOCKER') ? 1 : 0);
 const cauKet = hang => { const n = dem(hang); return `${n.BLOCKER ? `KHÔNG ĐẠT: ${n.BLOCKER} BLOCKER` : 'Không còn BLOCKER'} · ${n.WARNING} WARNING · ${n.PASS} PASS · ${n['NOT TESTED']} NOT TESTED (không tính là đạt)`; };
 
+/** Lỗi thực thi của một lượt chạy: việc không chạy tới cuối, trang ném lỗi JavaScript. Mỗi loại nêu một câu.
+    `tru`: { mã: /câu/ } của lỗi cố ý cấy; chỉ dòng khớp đúng câu đó mới được bỏ qua, lỗi khác cùng mã vẫn tính. */
+const LOI_LUOT = { 'chay-het': 'không chạy hết', 'loi-js': 'báo lỗi JavaScript' };
+const loiLuot = (dong, ban, tru = {}) => Object.keys(LOI_LUOT).flatMap(ma => dong.filter(d => d.ma === ma && !d.dat && !tru[ma]?.test(d.ct || '')).slice(0, 1).map(d => `${ban} ${LOI_LUOT[ma]}: ${d.ct ?? ''}`));
+/** Một phép kiểm đi không hết luồng (`gay`) cũng là lỗi thực thi của lượt chạy. `daNeu(mã)`: phần chấm từng phép kiểm đã nêu mã này rồi, không nêu lại. */
+const gayLuot = (dong, ban, daNeu) => dong.filter(d => d.gay && !daNeu(d.ma)).slice(0, 1).map(d => `${ban} có phép kiểm gãy (${d.ma}): ${d.ct ?? ''}`);
+
 /** Một lỗi cấy vào có thật sự bị bắt không. `phai`: { mã: /câu phép kiểm phải nói ra/ }; `sach`, `loi`: dòng kết quả của bản sạch và của bản có lỗi.
-    Chỉ tính khi phép kiểm đo được và nói đúng lỗi đó. Gãy giữa chừng, hết giờ chờ (`gay`), không chạy, hay đỏ vì chuyện khác đều không phải là bắt được. */
+    Chỉ tính khi phép kiểm đo được và nói đúng lỗi đó. Gãy giữa chừng, hết giờ chờ (`gay`), không chạy, hay đỏ vì chuyện khác đều không phải là bắt được.
+    Lượt chạy có lỗi thực thi cũng không làm bằng chứng được, dù phép kiểm đã nói đúng câu: ở bản sạch thì nêu trong `ly`, ở bản có lỗi thì nêu trong `loiChay`.
+    Đo ra đúng câu rồi chính luồng đó gãy ở bước sau cũng là lỗi thực thi: phép kiểm thấy lỗi thì phải dừng gọn, không đi tiếp vào bước không còn chạy được.
+    Lỗi cấy cố ý làm trang ném lỗi thì khai mã đó trong `phai` kèm câu phải gặp: nó được chấm như mọi mã bị nhắm, còn lỗi khác câu đó vẫn là lỗi thực thi. */
 function ketCay(phai, sach, loi) {
-  const thieu = [], thay = [], cua = (ds, ma) => ds.filter(d => d.ma === ma), cau = ds => `"${(ds[0].ct || '').slice(0, 90)}"`;
-  const dut = sach.find(d => d.ma === 'chay-het' && !d.dat); if (dut) thieu.push(`bản sạch không chạy hết: ${dut.ct}`);
+  const tung = [], thay = [], chuaBat = new Set(), cua = (ds, ma) => ds.filter(d => d.ma === ma), cau = ds => `"${(ds[0].ct || '').slice(0, 90)}"`;
   for (const [ma, vi] of Object.entries(phai)) {
     const a = cua(sach, ma), xau = a.filter(d => !d.dat), do_ = cua(loi, ma).filter(d => !d.dat), do1 = do_.filter(d => !d.gay), dung = do1.find(d => vi.test(d.ct || ''));
-    if (!a.length) thieu.push(`${ma} không chạy trên bản sạch`); else if (xau.length) thieu.push(`${ma} đã đỏ sẵn trên bản sạch: ${cau(xau)}`);
-    if (dung) thay.push(`${ma}: ${dung.ct}`); else thieu.push(`${ma} ${do1.length ? `đỏ vì chuyện khác: ${cau(do1)}` : do_.length ? `gãy giữa chừng, không đo được: ${cau(do_)}` : cua(loi, ma).length ? 'vẫn xanh' : 'không chạy'}`);
+    if (!a.length) tung.push(`${ma} không chạy trên bản sạch`); else if (xau.length) tung.push(`${ma} đã đỏ sẵn trên bản sạch: ${cau(xau)}`);
+    if (dung) thay.push(`${ma}: ${dung.ct}`); else { chuaBat.add(ma); tung.push(`${ma} ${do1.length ? `đỏ vì chuyện khác: ${cau(do1)}` : do_.length ? `gãy giữa chừng, không đo được: ${cau(do_)}` : cua(loi, ma).length ? 'vẫn xanh' : 'không chạy'}`); }
   }
-  return { dat: !thieu.length, ly: thieu.length ? thieu : thay };
+  const thieu = [...loiLuot(sach, 'bản sạch'), ...gayLuot(sach, 'bản sạch', ma => ma in phai), ...tung], loiChay = [...loiLuot(loi, 'bản có lỗi', phai), ...gayLuot(loi, 'bản có lỗi', ma => chuaBat.has(ma))];
+  return { dat: !thieu.length && !loiChay.length, ly: thieu.length ? thieu : thay, loiChay };
 }
-/** Đối chứng đúng khi không bị tính là bắt được, và mọi phép kiểm bị nhắm đều kết luận đúng câu đã khai (`ra`). */
-const dungDoiChung = (c, ket) => !ket.dat && ket.ly.length === Object.keys(c.phai).length && ket.ly.every(l => l.includes(c.ra));
+/** Đối chứng đúng khi không bị tính là bắt được, mọi phép kiểm bị nhắm đều kết luận đúng câu đã khai (`ra`), và lỗi thực thi của lượt chạy đúng như
+    đã khai (`loiChay`): không khai mà có, hay khai mà không gặp, đều là đối chứng hỏng. */
+const dungDoiChung = (c, ket) => !ket.dat && ket.ly.length === Object.keys(c.phai).length && ket.ly.every(l => l.includes(c.ra)) && (c.loiChay ? ket.loiChay.length > 0 && ket.loiChay.every(l => l.includes(c.loiChay)) : !ket.loiChay.length);
 
 /** Các chỗ hỏng cùng chi tiết thì gộp một dòng, kèm nơi gặp. */
 function gopHong(hong, toiDa = 6) {

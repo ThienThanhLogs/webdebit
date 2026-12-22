@@ -1,7 +1,8 @@
 'use strict';
 // Lỗi cấy vào bản thử Sổ khách để thử chính bộ kiểm: `npm run check:ui:so-khach -- --tu-kiem`.
 // `phai`: { mã phép kiểm: /câu nó phải nói ra/ }. Bản sạch phải đạt mã đó; cấy lỗi vào thì mã đó phải đo ra đúng lỗi này và nói đúng câu này.
-// Gãy giữa chừng, hết giờ chờ, không chạy, hay đỏ vì chuyện khác đều không tính là bắt được (K.ketCay). Lỗi chỉ sống trong trang đang mở,
+// Gãy giữa chừng, hết giờ chờ, không chạy, hay đỏ vì chuyện khác đều không tính là bắt được (K.ketCay). Lượt chạy mà việc không tới cuối, trang ném lỗi
+// JavaScript hay một phép kiểm đi không hết luồng cũng không tính: lỗi cấy cố ý làm trang ném lỗi thì khai thêm `'loi-js': /câu lỗi/` trong `phai`. Lỗi chỉ sống trong trang đang mở,
 // không đụng file. "Có thật" là lỗi đã lọt qua mắt người và máy trong bản 20/12 hoặc 22/12/2026. `trangThai`: chỉ xem các trạng thái này;
 // `chay`: tên khối kiểm phải chạy để có số đo, khi khác `phai`.
 // Thêm phép kiểm mới thì thêm một lỗi cấy ở đây: phép kiểm chưa từng đỏ thì chưa biết nó có đo gì không.
@@ -43,7 +44,7 @@ const CAY = [
   { ten: 'Gõ "38500" vào ô giá là ghi luôn 38.500 đồng (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'hoi-gia': /gõ 38\.500 vào ô Đơn giá: ghi luôn/ }, js: boc('commit', "(huong, enter, chac) => g(huong, enter, chac || document.querySelector('.edit input')?.value.trim() !== '0')") },
   { ten: 'Đang hỏi giá 0 mà ghi luôn (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'hoi-gia': /gõ 0 vào ô Đơn giá: ghi luôn/ }, js: boc('commit', "(huong, enter, chac) => g(huong, enter, chac || document.querySelector('.edit input')?.value.trim() === '0')") },
   { ten: 'Đổi ngày sang tháng khác mà chuyến chạy đi luôn (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'doi-thang': /gõ ngày 15\/11 ở tháng 12: ghi luôn, không hỏi/ }, js: boc('POP.dayto', 'C => { setTimeout(() => act.dayyes()); return g(C); }') },
-  { ten: 'Chuyến đi khỏi tháng, lời báo trùng còn trỏ vào nó rồi bấm Xem thì gãy (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'doi-thang': /booking còn báo nghi trùng với nó/ }, js: boc('act.dayyes', "() => { const cu = rt.led.book?.find(x => x.dup), giu = cu && { ...cu }; g(); if (giu) { Object.assign(rt.led.book.find(x => x.id === giu.id), giu); draw(); } }") },
+  { ten: 'Chuyến đi khỏi tháng, lời báo trùng còn trỏ vào nó rồi bấm Xem thì gãy (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'doi-thang': /booking còn báo nghi trùng với nó/, 'loi-js': /reading 'no'/ }, js: boc('act.dayyes', "() => { const cu = rt.led.book?.find(x => x.dup), giu = cu && { ...cu }; g(); if (giu) { Object.assign(rt.led.book.find(x => x.id === giu.id), giu); draw(); } }") },
   { ten: 'Phụ phí gõ sai bị bỏ lặng lẽ mà vẫn báo đã lưu (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'phi-sai-bao': /hộp đóng lại, khoản đó mất/ }, js: "act.saveol = i => { const ol = rt.form.ol.map(x => ({ ...x, v: money(x.v).v })).filter(x => x.v); save(b => { const t = tIn(b, i); t.ol = ol; sumOl(t); }, 'Đã lưu phụ phí'); closePop(); };" },
   { ten: 'Hộp VAT chỉ nói tổng nợ, không nói tháng nào đổi (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'vat-tung-thang': /mà không nói tháng \d+ đổi từ/ }, js: boc('place', "giu => { g(giu); for (const e of document.querySelectorAll('.p-vat dl>*')) if (/Phát sinh/.test(e.textContent)) e.style.display = 'none'; }") },
   { ten: 'Phiếu thu trên một nghìn tỷ vẫn đi tiếp (có thật)', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'chan-nhap-sai': /trên một nghìn tỷ rồi Enter ngay: vẫn cho đi tiếp/ }, js: boc('money', "s => { const r = g(s); return /nghìn tỷ/.test(r.e || '') ? { v: Number(String(s).replace(/[.,]/g, '')) } : r; }") },
@@ -100,13 +101,14 @@ const CAY = [
   { ten: 'Esc bỏ luôn phụ phí đang gõ (có thật)', viec: 'bàn phím', kho: MAN_THAT, phai: { 'giu-nhap-phi': /bấm Esc thì mất luôn, không báo/ }, js: chanPhim('Escape', '.pp', 'e.preventDefault(); closePop();') },
 ];
 
-/* Đối chứng: thử chính cách chấm. `phai` là phép kiểm bị nhắm, `ra` là câu bộ tự kiểm phải kết luận. Cái nào ở đây mà bị tính là "bắt được" thì con số
-   "bắt được đủ" ở trên không còn đáng tin: hết giờ chờ hay lỗi không liên quan đã được tính công. */
+/* Đối chứng: thử chính cách chấm. `phai` là phép kiểm bị nhắm, `ra` là câu bộ tự kiểm phải kết luận, `loiChay` là lỗi thực thi lượt chạy phải gặp
+   (không khai là không được có). Cái nào ở đây mà bị tính là "bắt được" thì con số "bắt được đủ" ở trên không còn đáng tin: hết giờ chờ hay lỗi
+   không liên quan đã được tính công. */
 const KHONG_HOI = { 'hoi-trung': /mà không hỏi gì/ };
 const DOI_CHUNG = [
   { ten: 'Đổi vô hại: thêm một biến không ai dùng', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'hoi-trung': /./, 'no-truoc-sau': /./, 'bao-toan': /./, 'hoi-gia': /./, 'khong-ghi-doi': /./ }, ra: 'vẫn xanh', js: 'window.khongAiDung = 1;' },
   { ten: 'Lỗi thật ở chỗ khác: giá 0 không hỏi, mà nhắm phép kiểm phiếu trùng', viec: 'phiếu thu', kho: MAN_THAT, phai: KHONG_HOI, ra: 'vẫn xanh', js: boc('commit', "(huong, enter, chac) => g(huong, enter, chac || document.querySelector('.edit input')?.value.trim() === '0')") },
-  { ten: 'Lỗi JavaScript không liên quan', viec: 'phiếu thu', kho: MAN_THAT, phai: KHONG_HOI, ra: 'vẫn xanh', js: "setTimeout(() => { throw new Error('không liên quan'); }, 0);" },
+  { ten: 'Lỗi JavaScript không liên quan', viec: 'phiếu thu', kho: MAN_THAT, phai: KHONG_HOI, ra: 'vẫn xanh', loiChay: 'báo lỗi JavaScript: không liên quan', js: "setTimeout(() => { throw new Error('không liên quan'); }, 0);" },
   { ten: 'Nút Ghi phiếu thu không bấm được', viec: 'phiếu thu', kho: MAN_THAT, phai: KHONG_HOI, ra: 'gãy giữa chừng', css: '.sk [data-act=pay]{pointer-events:none!important}' },
   { ten: 'Ngăn phiếu đổi tên lớp, bộ kiểm tìm không ra', viec: 'phiếu thu', kho: MAN_THAT, phai: { 'no-truoc-sau': /không nằm trên cùng một dòng/ }, ra: 'gãy giữa chừng', js: "new MutationObserver(() => document.querySelectorAll('.sk .dr').forEach(e => e.classList.replace('dr', 'dr2'))).observe(document.documentElement, { subtree: true, childList: true });" },
 ];

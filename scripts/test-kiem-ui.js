@@ -1,9 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const K = require("./kiem-ui/ket-qua.js");
-const { docThamSo, noiGhi, chayNhieu, chayViec, soBan } = require("./kiem-ui.js");
+const { docThamSo, noiGhi, layBanTruoc, chayNhieu, chayViec, soBan } = require("./kiem-ui.js");
 const soKhach = require("./kiem-ui/so-khach.js");
 const { NGUONG, SAN_DA_CHOT, chamDong } = require("./kiem-ui/so-khach-bo-cuc.js");
 const { chuoiLa, O_TIEN, O_CHU, TIEN } = require("./kiem-ui/so-khach-nhu-web.js");
@@ -49,6 +50,41 @@ test("tự kiểm: chỉ tính bắt được khi phép kiểm chạy thật, đ
   assert.deepEqual([dc([{ ma: "trung", dat: true }], "vẫn xanh"), dc([{ ma: "trung", dat: false, gay: true, ct: "hết giờ" }], "gãy giữa chừng"), dc([{ ma: "trung", dat: false, gay: true, ct: "hết giờ" }], "vẫn xanh"), dc(do1, "vẫn xanh"), dc([], "vẫn xanh")], [true, true, false, false, false]);
   // Một lỗi cấy nhắm hai phép kiểm thì cả hai phải bắt.
   assert.equal(K.ketCay({ trung: /không hỏi gì/, tien: /sai số/ }, [...tot, { ma: "tien", dat: true }], [...do1, { ma: "tien", dat: true }]).dat, false);
+});
+
+test("tự kiểm: lượt chạy có lỗi thực thi thì không làm bằng chứng được, trừ khi chính lỗi đó được khai là thứ cố ý cấy", async () => {
+  const phai = { trung: /không hỏi gì/ }, ok = (ma) => ({ ma, dat: true }), hong = (ma, ct, them = {}) => ({ ma, dat: false, ct, ...them });
+  const sach = [ok("trung"), ok("chay-het"), ok("loi-js")], bat = hong("trung", "trùng mà không hỏi gì"), lanh = [ok("chay-het"), ok("loi-js")];
+  const cham = (s, l, p = phai) => { const k = K.ketCay(p, s, l); return [k.dat, k.loiChay.join("; "), k.ly.join("; ")]; };
+  assert.deepEqual(cham(sach, [bat, ...lanh]), [true, "", "trung: trùng mà không hỏi gì"]);
+  // Phép kiểm nói đúng câu, nhưng việc gãy giữa chừng và trang ném lỗi JavaScript (review độc lập lần 2, 22/12/2026): không tính, và nói ra cả hai.
+  assert.deepEqual(cham(sach, [bat, hong("chay-het", "phiếu thu: hết giờ chờ"), hong("loi-js", "x is not defined")]), [false, "bản có lỗi không chạy hết: phiếu thu: hết giờ chờ; bản có lỗi báo lỗi JavaScript: x is not defined", "trung: trùng mà không hỏi gì"]);
+  assert.deepEqual([cham(sach, [bat, hong("chay-het", "hết giờ"), ok("loi-js")])[0], cham(sach, [bat, ok("chay-het"), hong("loi-js", "x is not defined")])[0]], [false, false]);
+  // Bản sạch đã ném lỗi JavaScript thì không còn là mốc để so.
+  assert.deepEqual(cham([ok("trung"), ok("chay-het"), hong("loi-js", "x is not defined")], [bat, ...lanh]), [false, "", "bản sạch báo lỗi JavaScript: x is not defined"]);
+  // Lỗi cấy cố ý làm trang ném lỗi thì khai `loi-js` trong `phai` kèm câu phải gặp: đúng câu mới tính, lỗi JavaScript khác thì không.
+  const haiTrieuChung = { trung: /không hỏi gì/, "loi-js": /reading 'no'/ };
+  assert.deepEqual(cham(sach, [bat, ok("chay-het"), hong("loi-js", "Cannot read properties of undefined (reading 'no')")], haiTrieuChung), [true, "", "trung: trùng mà không hỏi gì; loi-js: Cannot read properties of undefined (reading 'no')"]);
+  assert.deepEqual(cham(sach, [bat, ok("chay-het"), hong("loi-js", "x is not defined")], haiTrieuChung), [false, "bản có lỗi báo lỗi JavaScript: x is not defined", 'loi-js đỏ vì chuyện khác: "x is not defined"']);
+  // Trang ném đúng lỗi đã khai rồi ném thêm một lỗi khác: lỗi khác đó vẫn là lỗi thực thi, không được núp sau lỗi đã khai.
+  assert.deepEqual(cham(sach, [bat, ok("chay-het"), hong("loi-js", "Cannot read properties of undefined (reading 'no')"), hong("loi-js", "x is not defined")], haiTrieuChung).slice(0, 2), [false, "bản có lỗi báo lỗi JavaScript: x is not defined"]);
+  // Đã đo ra đúng lỗi rồi chính phép kiểm đó gãy ở bước sau: lượt chạy vẫn có một lần hết giờ chờ nên không tính. Luồng kiểm thấy lỗi thì phải dừng gọn.
+  const gay = (ma) => hong(ma, "không đi hết luồng: hết giờ", { gay: true });
+  assert.deepEqual(cham(sach, [bat, gay("trung"), ...lanh]), [false, "bản có lỗi có phép kiểm gãy (trung): không đi hết luồng: hết giờ", "trung: trùng mà không hỏi gì"]);
+  // Phép kiểm khác gãy trong cùng lượt cũng vậy, ở bản có lỗi lẫn bản sạch. Phép kiểm bị nhắm gãy mà chưa đo được gì thì đã có câu riêng, không nêu hai lần.
+  assert.deepEqual(cham(sach, [bat, gay("tien"), ...lanh]), [false, "bản có lỗi có phép kiểm gãy (tien): không đi hết luồng: hết giờ", "trung: trùng mà không hỏi gì"]);
+  assert.deepEqual(cham([...sach, gay("tien")], [bat, ...lanh]), [false, "", "bản sạch có phép kiểm gãy (tien): không đi hết luồng: hết giờ"]);
+  assert.deepEqual(cham(sach, [gay("trung"), ...lanh]), [false, "", 'trung gãy giữa chừng, không đo được: "không đi hết luồng: hết giờ"']);
+  // Dòng thật do chayViec ghi khi việc gãy và trang ném lỗi cũng bị loại như vậy.
+  const so = K.moSo(), man = { tenKho: (k) => k.join("×"), moTrang: async () => ({ loi: ["x is not defined", "x is not defined", "y is not defined"], close: async () => {} }) };
+  await chayViec(null, man, "", { ten: "phiếu thu", chay: async (page, kho, ghi) => { ghi("trung", false, { ct: "trùng mà không hỏi gì" }); throw Error("hết giờ chờ"); } }, [1265, 560], so.ghi);
+  assert.deepEqual(so.dong.filter((d) => d.ma === "loi-js").map((d) => d.ct), ["x is not defined", "y is not defined"]);
+  const k = K.ketCay(phai, sach, so.dong);
+  assert.deepEqual([k.dat, k.loiChay], [false, ["bản có lỗi không chạy hết: phiếu thu: hết giờ chờ", "bản có lỗi báo lỗi JavaScript: x is not defined"]]);
+  // Đối chứng: lỗi thực thi của lượt chạy phải đúng như đã khai. Không khai mà có, hay khai mà không gặp, đều là đối chứng hỏng.
+  const coLoiJs = [ok("trung"), ok("chay-het"), hong("loi-js", "không liên quan")], khai = { loiChay: "báo lỗi JavaScript: không liên quan" };
+  const dc = (c, l) => K.dungDoiChung({ phai, ra: "vẫn xanh", ...c }, K.ketCay(phai, sach, l));
+  assert.deepEqual([dc(khai, coLoiJs), dc({}, coLoiJs), dc(khai, [ok("trung"), ...lanh]), dc(khai, [ok("trung"), hong("chay-het", "hết giờ"), hong("loi-js", "không liên quan")])], [true, false, false, false]);
 });
 
 test("báo cáo nêu đủ chỗ hỏng, chỗ chưa kiểm và phép kiểm vừa xấu đi so với bản trước", () => {
@@ -117,6 +153,24 @@ test("tham số: sai tên màn, thiếu giá trị hay tham số lạ đều d�
   assert.throws(() => noiGhi(path.join(__dirname, "tam"), "so-khach", luc), /ngoài repo/);
   assert.throws(() => noiGhi(path.join(__dirname, ".."), "so-khach", luc), /ngoài repo/);
   assert.equal(noiGhi(undefined, "so-khach", luc), path.join(os.tmpdir(), "webdebit-kiem-ui", "so-khach-20261222-090507"));
+});
+
+test("bản để so: không chỉ mốc thì là HEAD; đã commit rồi thì lùi về bản trước lần sửa file gần nhất; chỉ mốc mà trùng thì không so", (t) => {
+  const tam = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-ui-test-")), sau = path.join(tam, "a.html"), man = { file: "x/a.html" };
+  t.after(() => fs.rmSync(tam, { recursive: true, force: true }));
+  fs.writeFileSync(sau, "moi");
+  const git = (kho) => (a) => { const k = a.join(" "); if (!(k in kho)) throw Error(k); return Buffer.from(kho[k]); };
+  const lay = (o, kho) => { const r = layBanTruoc(o, man, sau, tam, git(kho)); return r.file ? [r.ten, fs.readFileSync(r.file, "utf8")] : r.lyDo; };
+  assert.equal(docThamSo(["so-khach"]).truoc, undefined);
+  // Đang sửa dở: so với HEAD.
+  assert.deepEqual(lay({}, { "show HEAD:x/a.html": "cu" }), ["HEAD:x/a.html", "cu"]);
+  // Đã commit: HEAD trùng bản đang kiểm, lùi về bản ngay trước lần sửa file gần nhất, và nói rõ đang so với bản nào.
+  const daCommit = { "show HEAD:x/a.html": "moi", "log -1 --format=%h -- x/a.html": "abc1234", "rev-parse --short abc1234~1": "def5678", "show def5678:x/a.html": "cu" };
+  assert.deepEqual(lay({}, daCommit), ["def5678:x/a.html (bản trước lần sửa gần nhất, vì bản đang kiểm trùng HEAD)", "cu"]);
+  // File mới có một bản trong lịch sử, hoặc người chạy tự chỉ mốc mà trùng: nói là không so, không tự đoán mốc khác.
+  assert.match(lay({}, { "show HEAD:x/a.html": "moi", "log -1 --format=%h -- x/a.html": "abc1234" }), /trùng bản ở HEAD.*--truoc/);
+  assert.equal(lay({ truoc: "HEAD" }, daCommit), "bản đang kiểm trùng bản ở HEAD");
+  assert.deepEqual([lay({ truoc: "v1" }, {}), lay({ truoc: "khong" }, {})], ["không có x/a.html ở v1", "chạy với --truoc khong"]);
 });
 
 test("Sổ khách: giữ sáu cỡ và mục tiêu số dòng người dùng giao ngày 22/12/2026", () => {

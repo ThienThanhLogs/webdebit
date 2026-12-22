@@ -76,7 +76,7 @@ Một lỗi cấy chỉ tính là bị bắt khi đủ sáu điều:
 | Lỗi hạ tầng không liên quan (nút không bấm được, đổi tên lớp mà bộ kiểm dùng để tìm) | "Không kết luận được", không phải "bắt được" |
 | Lỗi thật ở chỗ khác (nhắm phép kiểm không đo chỗ đó) | Phép kiểm được nhắm vẫn PASS |
 
-Ngày 22/12/2026, cách chấm cũ của `--tu-kiem` tính hai đối chứng loại thứ hai là "bắt được" chỉ vì hết giờ chờ.
+Ngày 22/12/2026, cách chấm cũ của `--tu-kiem` tính hai đối chứng loại thứ hai là "bắt được" chỉ vì hết giờ chờ. Cùng ngày, review độc lập lần hai chỉ ra cách chấm chưa giữ điều 6 ở bản có lỗi. Soát lại 72 lỗi cấy thì bốn lượt đang được tính công trái điều đó: một lượt trang ném lỗi JavaScript không khai, ba lượt luồng kiểm hết giờ chờ ngay sau khi đo ra lỗi. Nay lượt chạy nào có việc không tới cuối, trang ném lỗi JavaScript ngoài lỗi đã khai, hoặc một phép kiểm đi không hết luồng, thì không tính, ở cả bản sạch lẫn bản có lỗi; ba luồng kiểm kia nay dừng gọn khi đã thấy lỗi.
 
 ## 5. Ngưỡng: bốn con số khác nhau
 

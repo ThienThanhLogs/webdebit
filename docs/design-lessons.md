@@ -75,7 +75,7 @@ Mỗi bài là một **loại** sai có thể lặp lại ở màn khác, kèm c
 ## BH-06. Báo xong khi bằng chứng còn yếu
 
 - **Phát hiện:** 22/12/2026. **Phạm vi:** bàn giao giao diện, và chính bộ tự kiểm.
-- **Triệu chứng:** năm lần báo "đạt" mà không lần nào mở tới bước xác nhận, nơi ghi chú đã văng ra ngoài hộp; chỉ thử sổ bình thường, chỉ dùng chuột; bộ tự kiểm tính một lượt hết giờ chờ là "bắt được lỗi".
+- **Triệu chứng:** năm lần báo "đạt" mà không lần nào mở tới bước xác nhận, nơi ghi chú đã văng ra ngoài hộp; chỉ thử sổ bình thường, chỉ dùng chuột; bộ tự kiểm tính một lượt hết giờ chờ là "bắt được lỗi", rồi sau khi sửa vẫn tính công bốn lượt có lỗi thực thi: một lượt trang ném lỗi JavaScript không khai, ba lượt hết giờ chờ ngay sau khi đo ra lỗi (review độc lập lần hai).
 - **Nguyên nhân:** lời báo không gắn với thứ đã thật sự chạy; công cụ kiểm chưa từng bị kiểm lại bằng đối chứng.
 - **Chặn bằng:** bốn mức kết quả và sáu câu trước khi báo xong ([Hướng dẫn UX/UI](ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao)); 16 loại sổ giả và nhóm Bàn phím của cổng kiểm; điều kiện tính "bắt được" và đối chứng ([kiểm thử đối kháng](kiem-thu-doi-khang.md#4-cấy-lỗi-khi-nào-được-tính-là-bắt-được)).
 - **Màn khác có nguy cơ:** màn chưa có lệnh kiểm riêng, đang dựa vào xem ảnh.

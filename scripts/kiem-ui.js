@@ -1,7 +1,7 @@
 'use strict';
 // Cổng kiểm giao diện: mở bản thử của một màn ở nhiều cỡ và nhiều loại dữ liệu, đi luồng như người dùng, so với bản trước, viết báo cáo có ảnh.
 //
-//   npm run check:ui:so-khach                    bản đang sửa, so với bản đã commit gần nhất
+//   npm run check:ui:so-khach                    bản đang sửa, so với bản đã commit gần nhất khác nó
 //   npm run check:ui:so-khach -- --nhanh         chỉ 1265×560 và 390×844, dùng khi đang sửa dở (cỡ còn lại ghi NOT TESTED)
 //   npm run check:ui:so-khach -- --tu-kiem       cấy từng lỗi đã biết vào bản đang sửa, chứng minh phép kiểm còn bắt được
 //   Tham số: --file <html>  --truoc <ref git | html | khong>  --sua "Dải tháng,Phiếu thu" (khối định sửa)  --ra <thư mục ngoài repo>
@@ -18,7 +18,7 @@ const SONG_SONG = 5;   // số trang mở cùng lúc: đủ nhanh mà không ăn
 const SO_SANH = ['mat-chu', 'it-dong-hon', 'keo-ngang', 'ngoai-pham-vi'];
 
 function docThamSo(argv) {
-  const o = { man: null, truoc: 'HEAD' }, coGiaTri = ['file', 'truoc', 'sua', 'ra'];
+  const o = { man: null }, coGiaTri = ['file', 'truoc', 'sua', 'ra'];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], t = a.replace(/^--/, '');
     if (!a.startsWith('--')) { if (o.man) throw new Error(`Thừa tham số "${a}".`); o.man = a; } else if (coGiaTri.includes(t)) { if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error(`Thiếu giá trị cho ${a}.`); o[t] = argv[++i]; } else if (t === 'nhanh') o.nhanh = true; else if (t === 'tu-kiem') o.tuKiem = true; else throw new Error(`Không có tham số ${a}.`);
@@ -33,22 +33,29 @@ function noiGhi(ra, ma, luc) {
   if (tuGoc === '' || (!tuGoc.startsWith('..') && !path.isAbsolute(tuGoc))) throw new Error('--ra phải nằm ngoài repo.');
   return noi;
 }
-/** Bản trước để so: file html, hoặc cùng đường dẫn ở một ref git. Trùng bản đang kiểm thì không có gì để so. */
-function layBanTruoc(o, man, sau, noi) {
+const git = a => execFileSync('git', a, { cwd: GOC, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+/** Bản trước để so: file html, hoặc cùng đường dẫn ở một ref git. Không chỉ mốc thì là HEAD; đã commit rồi nên bản đang kiểm trùng HEAD thì lùi về bản
+    ngay trước lần sửa file gần nhất, để trước và sau khi commit vẫn so cùng một cặp. Chỉ mốc mà trùng bản đang kiểm thì không có gì để so. */
+function layBanTruoc(o, man, sau, noi, lenh = git) {
   if (o.truoc === 'khong') return { lyDo: 'chạy với --truoc khong' };
-  if (/\.html$/i.test(o.truoc)) return { file: path.resolve(o.truoc), ten: o.truoc };
-  let chu; try { chu = execFileSync('git', ['show', `${o.truoc}:${man.file}`], { cwd: GOC, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return { lyDo: `không có ${man.file} ở ${o.truoc}` }; }
-  if (chu.toString().replace(/\r/g, '') === fs.readFileSync(sau, 'utf8').replace(/\r/g, '')) return { lyDo: `bản đang kiểm trùng bản ở ${o.truoc}` };
-  const file = path.join(noi, 'ban-truoc.html'); fs.writeFileSync(file, chu); return { file, ten: `${o.truoc}:${man.file}` };
+  if (/\.html$/i.test(o.truoc || '')) return { file: path.resolve(o.truoc), ten: o.truoc };
+  const nay = fs.readFileSync(sau, 'utf8').replace(/\r/g, ''), trung = chu => chu.toString().replace(/\r/g, '') === nay, ref = o.truoc || 'HEAD';
+  const doc = r => { try { return lenh(['show', `${r}:${man.file}`]); } catch { return null; } }, ghi = (chu, ten) => { const file = path.join(noi, 'ban-truoc.html'); fs.writeFileSync(file, chu); return { file, ten }; };
+  const chu = doc(ref);
+  if (chu == null) return { lyDo: `không có ${man.file} ở ${ref}` };
+  if (!trung(chu)) return ghi(chu, `${ref}:${man.file}`);
+  if (o.truoc) return { lyDo: `bản đang kiểm trùng bản ở ${ref}` };
+  const lui = (() => { try { const lan = lenh(['log', '-1', '--format=%h', '--', man.file]).toString().trim(); return lan && lenh(['rev-parse', '--short', `${lan}~1`]).toString().trim(); } catch { return ''; } })(), cu = lui ? doc(lui) : null;
+  return cu != null && !trung(cu) ? ghi(cu, `${lui}:${man.file} (bản trước lần sửa gần nhất, vì bản đang kiểm trùng HEAD)`) : { lyDo: 'bản đang kiểm trùng bản ở HEAD, lịch sử không có bản nào trước lần sửa gần nhất: chỉ mốc bằng --truoc' };
 }
 
 async function chayNhieu(viec, n = SONG_SONG) { const cho = [...viec]; await Promise.all(Array.from({ length: Math.min(n, cho.length) }, async () => { while (cho.length) await cho.shift()(); })); }
 
-/** Chạy một việc ở một cỡ trên một trang mới. Việc gãy giữa chừng là BLOCKER, không phải lý do để bỏ qua. */
+/** Chạy một việc ở một cỡ trên một trang mới. Việc gãy giữa chừng là BLOCKER, không phải lý do để bỏ qua. Mỗi lỗi JavaScript khác nhau của trang ghi một dòng. */
 async function chayViec(browser, man, url, viec, kho, ghi, tuy = {}) {
   const o = man.tenKho(kho); let page = null, ra = null;
   try { page = await man.moTrang(browser, url, kho, tuy.cay); ra = await viec.chay(page, kho, ghi, tuy); ghi('chay-het', true); } catch (e) { ghi('chay-het', false, { o, ct: `${viec.ten}: ${e.message.split('\n')[0].slice(0, 200)}` }); }
-  if (page) { ghi('loi-js', !page.loi.length, { o: `${o}, ${viec.ten}`, ct: page.loi[0] }); await page.close(); }
+  if (page) { const noi = `${o}, ${viec.ten}`, loi = [...new Set(page.loi)]; if (!loi.length) ghi('loi-js', true, { o: noi }); for (const ct of loi) ghi('loi-js', false, { o: noi, ct }); await page.close(); }
   return ra;
 }
 
@@ -95,7 +102,7 @@ async function tuKiem(browser, man, o) {
   for (const c of cay) { const s = sach.get(khoa(c)) || { ...c, ma: new Set() }; for (const m of maChay(c)) s.ma.add(m); sach.set(khoa(c), s); }   // bản sạch chạy một lần cho mọi lỗi cùng việc, cùng cỡ
   const chay = async (c, chi, loi) => { const so = K.moSo(); await chayViec(browser, man, url, man.VIEC.find(v => v.ten === c.viec), c.kho, so.ghi, { chi, trangThai: c.trangThai, cay: loi }); return so.dong; };
   await chayNhieu([...[...sach.values()].map(s => async () => { s.dong = await chay(s, [...s.ma]); }), ...cay.map(c => async () => { ra.set(c, await chay(c, maChay(c), { css: c.css, js: c.js, cho: 1500 })); })]);
-  const bang = (dau, ds, cham) => [[dau, 'Phép kiểm', 'Kết luận', 'Phép kiểm nói gì'], ...ds.map(c => { const k = K.ketCay(c.phai, sach.get(khoa(c)).dong, ra.get(c)); return [c.ten, Object.keys(c.phai).join(', '), cham(c, k), k.ly.join('; ')]; }).sort((a, b) => a[0].localeCompare(b[0], 'vi'))];
+  const bang = (dau, ds, cham) => [[dau, 'Phép kiểm', 'Kết luận', 'Phép kiểm nói gì'], ...ds.map(c => { const k = K.ketCay(c.phai, sach.get(khoa(c)).dong, ra.get(c)); return [c.ten, Object.keys(c.phai).join(', '), cham(c, k), [...k.loiChay, ...k.ly].join('; ')]; }).sort((a, b) => a[0].localeCompare(b[0], 'vi'))];
   return { loi: bang('Lỗi cấy vào', loi, (c, k) => (k.dat ? 'bắt được' : 'KHÔNG CHỨNG MINH ĐƯỢC')), doiChung: bang('Đối chứng', doiChung, (c, k) => (K.dungDoiChung(c, k) ? 'không báo nhầm' : 'BÁO NHẦM')) };
 }
 
@@ -115,4 +122,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(ma => { process.exitCode = ma; }, e => { console.error(`Không chạy được: ${e.message}`); process.exitCode = 2; });
-module.exports = { docThamSo, noiGhi, chayNhieu, chayViec, soBan };
+module.exports = { docThamSo, noiGhi, layBanTruoc, chayNhieu, chayViec, soBan };
