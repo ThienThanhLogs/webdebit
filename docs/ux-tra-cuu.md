@@ -12,9 +12,9 @@ Tìm khối đang sửa, đọc một dòng, rồi mở đúng quyết định �
 | Khối | Web đang chạy | Bản mới (chưa code) |
 |---|---|---|
 | Đầu sổ, số nợ | "Còn nợ hiện tại" cạnh tên khách, số nổi nhất màn ([SO-GON-08](decisions/so-gon-08.md) 26, 29). Mặt hàng ở dòng nhỏ dưới tên (23). Khách dư hiện số âm và trừ vào chuyến sau, không hoàn tiền ([V7-CSM](decisions/v7-csm.md) 1) | Số nợ 24px ở mọi cỡ màn ([SK-PHASE-03](decisions/sk-phase-03.md) 4). Còn chuyến thiếu giá thì có chữ "tạm tính" cạnh số ([SK-PHASE-02](decisions/sk-phase-02.md)) |
-| Dải tháng | Một tháng trên màn, dải tháng là chỗ chọn tháng duy nhất ([SO-GON-05](decisions/so-gon-05.md)). Nhóm theo năm, tháng trống mờ và không bấm ([THANH-THANG-01](decisions/thanh-thang-01.md)) | Tháng đang xem có nền nhẹ ([SK-PHASE-04](decisions/sk-phase-04.md) 8) |
+| Dải tháng | Một tháng trên màn, dải tháng là chỗ chọn tháng duy nhất ([SO-GON-05](decisions/so-gon-05.md)). Nhóm theo năm, tháng trống mờ và không bấm ([THANH-THANG-01](decisions/thanh-thang-01.md)) | Tháng đang xem có nền nhẹ ([SK-PHASE-04](decisions/sk-phase-04.md) 8). Không đủ chỗ thì dải trượt ngang, tháng đang xem luôn thấy đủ (ĐỀ XUẤT, 23/12) |
 | Tổng kết tháng | Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số lấy nguyên từ máy chủ ([SO-GON-05](decisions/so-gon-05.md) 3). Mỗi số tiền của tháng hiện một lần ([SO-GON-03](decisions/so-gon-03.md)) | Không đảo thứ tự phép cộng ([SK-PHASE-03](decisions/sk-phase-03.md) 6). Bốn dòng, dừng ở Nợ cuối tháng ([SK-PHASE-04](decisions/sk-phase-04.md), 22/12) |
-| Danh sách phiếu thu | Khối riêng ở đầu tháng, luôn hiện ([SO-GON-06](decisions/so-gon-06.md) 1, [SO-GON-08](decisions/so-gon-08.md) 6). Ghi chú một dòng, dài thì "…" (25). Tháng trống nói ngay ở tiêu đề (28) | Cột Hình thức chỉ hiện khi có hai hình thức ([SK-PHASE-00B](decisions/sk-phase-00b.md) 6). Ghi phiếu thu nằm dưới danh sách, danh sách dài thêm thì nút xuống theo. Cách gộp khi nhiều phiếu: chờ chọn ([SK-PHASE-04](decisions/sk-phase-04.md), 22/12) |
+| Danh sách phiếu thu | Khối riêng ở đầu tháng, luôn hiện ([SO-GON-06](decisions/so-gon-06.md) 1, [SO-GON-08](decisions/so-gon-08.md) 6). Ghi chú một dòng, dài thì "…" (25). Tháng trống nói ngay ở tiêu đề (28) | Cột Hình thức chỉ hiện khi có hai hình thức ([SK-PHASE-00B](decisions/sk-phase-00b.md) 6). Ghi phiếu thu nằm dưới danh sách, danh sách dài thêm thì nút xuống theo. Thứ tự ngày, hình thức, số tiền, ghi chú như web; xếp một tới ba cột, đọc hết cột trái rồi sang cột phải; nhiều phiếu thì hiện các phiếu mới nhất và nút "Xem cả N phiếu" cạnh Ghi phiếu thu. Đừng đưa lại ô gộp "Trước … Xem N phiếu", người dùng chê khó hiểu (ĐỀ XUẤT, [SK-PHASE-04](decisions/sk-phase-04.md), 23/12) |
 | Ghi phiếu thu, bước xem lại | Nợ trước → sau, thêm câu "khách dư" khi có ([SO-GON-04](decisions/so-gon-04.md) 5). Phiếu cùng số tiền trong 31 ngày: nói mã, ngày, hình thức, tham chiếu của phiếu đã có, phải bấm "Vẫn ghi" ([PHIEU-TRUNG-01](decisions/phieu-trung-01.md)). Mở bước này thì tiêu điểm vào câu tóm tắt, không vào nút Ghi ([DESIGN.md](../cong-no-web-handoff/preview/mockups/DESIGN.md) mẫu 3). Trần một nghìn tỷ ([SOAT-TIEN-01](decisions/soat-tien-01.md) 1). Không rõ ngày, chia nhiều sổ, dán nhiều phiếu ([PHIEU-WEB-01](decisions/phieu-web-01.md)) | Như web. Không có bảng phân bổ nợ theo tháng ([SK-PHASE-04](decisions/sk-phase-04.md), 22/12; thay [SK-PHASE-00](decisions/sk-phase-00.md) 5) |
 | Vừa ghi xong | Băng kết quả thấy trọn ở mọi cỡ màn, có "Hủy phiếu vừa ghi": mở hộp hủy, lý do điền sẵn, người dùng tự bấm. Không có "Hoàn tác" một chạm ([SO-GON-04](decisions/so-gon-04.md) 3) | Như web |
 | Hủy phiếu, xóa dòng | Nút ⋯ cuối dòng; hộp giữa màn có nợ trước → sau; "Thôi" đứng trước ([NUT-XOA-DONG-02](decisions/nut-xoa-dong-02.md)). Hủy phiếu bắt buộc lý do ([V7-SO](decisions/v7-so.md)) | Như web. Cách chọn nhiều dòng còn mở ([SK-PHASE-00B](decisions/sk-phase-00b.md) 5) |
@@ -37,19 +37,19 @@ Tìm khối đang sửa, đọc một dòng, rồi mở đúng quyết định �
 
 Mục tiêu người dùng đưa ra, đo ở sổ 80 chuyến: ngày 19/12/2026 cho lúc khối tháng đã gọn ([SK-PHASE-03](decisions/sk-phase-03.md) 9), ngày 22/12/2026 cho cả lúc mở và sau khi cuộn. Không đạt bằng cách thu chữ, thu vùng bấm hay che thông tin.
 
-| Cỡ | Mục tiêu, cả hai lúc | Bản thử 22/12: vừa mở | Bản thử 22/12: đã cuộn |
+| Cỡ | Mục tiêu, cả hai lúc | Bản thử 22/12: vừa mở, đã cuộn | Bản thử 23/12: vừa mở, đã cuộn |
 |---|---|---|---|
-| 1265×560 | 8 | **7, thiếu 1** | 10 |
-| 1280×800 | 13 | 13 | 16 |
-| 1440×900 | 16 | 16 | 19 |
-| 1920×1080 | 22 | **21, thiếu 1** | 24 |
-| 390×844 | 7 | 7 | 12 |
+| 1265×560 | 8 | **7, thiếu 1**; 10 | 8; 10 |
+| 1280×800 | 13 | 13; 16 | 14; 16 |
+| 1440×900 | 16 | 16; 19 | 17; 19 |
+| 1920×1080 | 22 | **21, thiếu 1**; 24 | 22; 24 |
+| 390×844 | 7 | 7; 12 | 8; 13 |
 
 Dưới mục tiêu là BLOCKER. Chỉ người dùng nhận được mức thấp hơn, kèm ngày chốt; không lấy số của bản đang làm để đặt mức, vì như vậy bản nào cũng tự đạt.
 
-Người dùng chốt ngày 22/12/2026 ([SK-PHASE-04](decisions/sk-phase-04.md)): giữ nguyên mục tiêu 8 dòng ở 1265×560 và 22 dòng ở 1920×1080; không hạ ngưỡng, không sửa test để đạt xanh; chưa đổi bố cục để ép thêm một dòng; chấp nhận để BLOCKER tồn tại tạm thời trên PR nháp. Vì vậy lệnh kiểm còn BLOCKER ở `so-dong-mo` và `SAN_DA_CHOT` để trống.
+Người dùng chốt ngày 22/12/2026 ([SK-PHASE-04](decisions/sk-phase-04.md)): giữ nguyên mục tiêu 8 dòng ở 1265×560 và 22 dòng ở 1920×1080; không hạ ngưỡng, không sửa test để đạt xanh; chưa đổi bố cục để ép thêm một dòng; chấp nhận để BLOCKER tồn tại tạm thời trên PR nháp. Ngày 23/12/2026 người dùng giao tìm cách ở cấp bố cục; bản thử đã đủ dòng ở cả năm cỡ nên lệnh kiểm hết BLOCKER `so-dong-mo`, `SAN_DA_CHOT` vẫn để trống.
 
-CÒN MỞ: đạt mục tiêu bằng cách nào. Hai cỡ còn thiếu một dòng lúc vừa mở, vì tám khu người dùng duyệt đều hiện ([SK-PHASE-04](decisions/sk-phase-04.md) 1). Một cách đã dựng thử, chưa được chọn vì đụng bố cục đã duyệt:
+Cách đang dùng ở bản thử (ĐỀ XUẤT 23/12, chờ người dùng xem): khối tháng và bảng chuyến là một tờ, dòng Nợ cuối tháng đi chung hàng với thanh bảng, phiếu thu xếp nhiều cột; tám khu vẫn đủ ([SK-PHASE-04](decisions/sk-phase-04.md), 23/12). Hai cách khác đã dựng, không dùng: phép tính nợ nằm ngang (cùng số dòng nhưng bỏ cách đặt trái phải đã chốt), và cách dưới đây:
 
 - **Đưa thanh bảng lên cùng hàng với dải tháng, từ 1200px trở lên** (ĐỀ XUẤT). Đã dựng bản bấm thử và chạy đủ lệnh kiểm: hết BLOCKER, 8 và 22 dòng lúc vừa mở, 11 và 25 khi cuộn; hẹp hơn 1200px thì không đủ chỗ nên giữ như cũ. Đổi lại: lúc vừa mở, nút Cần xử lý và bốn nút hình cách bảng một khối; số chuyến xuống dòng Cộng; ở 1265px công thức thành tiền chỉ còn số, mất tên khoản; đang báo lỗi hay đang tích chuyến thì Đã thu và nút Ghi phiếu thu trên dải tháng tạm ẩn.
 

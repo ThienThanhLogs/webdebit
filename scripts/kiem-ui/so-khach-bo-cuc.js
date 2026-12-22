@@ -89,7 +89,8 @@ async function matDo(page, kho) {
 /* Chạy trong trang: những số chỉ màn này mới có. */
 function doRieng() {
   const r = document.querySelector('.sk-root'), q = s => r.querySelector(s)?.getBoundingClientRect(), t = r.getBoundingClientRect().top;
-  const phieu = [...r.querySelectorAll('.pays .pr0, .pays .pe0')].filter(e => e.checkVisibility()).at(-1)?.getBoundingClientRect(), nut = q('.pays [data-act=pay]'), thang = q('.month'), khoi = [q('.month .sum'), q('.month .pays')].filter(Boolean);
+  // Phiếu nằm thấp nhất trên màn, không phải phiếu cuối trong DOM: danh sách chia cột thì phiếu cuối có thể đứng ở đầu cột phải
+  const phieu = [...r.querySelectorAll('.pays .pr0, .pays .pe0')].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).sort((x, y) => y.bottom - x.bottom)[0], nut = q('.pays [data-act=pay]'), thang = q('.month'), khoi = [q('.month .sum'), q('.month .pays')].filter(Boolean);
   const o = r.querySelector('.grid tbody tr[data-stt] td.c-cont'), dong = r.querySelector('.grid tbody tr[data-stt]');
   return {
     bang: q('.grid') ? Math.round(q('.grid').top - t) : null,   // đo chính bảng: thanh bảng có thể dời chỗ khác mà bảng vẫn nhảy
