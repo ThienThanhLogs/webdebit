@@ -1,8 +1,10 @@
 @AGENTS.md
 
-Vai trò của Claude: từ 29/10/2026 Claude làm hết — spec, backend, frontend, test, review ([`CLAUDE-ALL-01`](docs/decisions/claude-all-01.md)); không giao Codex/Gemini, không bắt buộc mockup Penpot.
+Vai trò của Claude: làm Spec, backend, frontend, test, review của việc được giao. Từ 29/10/2026 bỏ quy trình phân công cố định và bắt buộc mockup Penpot ([`CLAUDE-ALL-01`](docs/decisions/claude-all-01.md)); từ 22/12/2026 AI được giao việc dùng chung [Product Operating Model](product/README.md) theo [`PRODUCT-OPERATING-01`](docs/decisions/product-operating-01.md). Không tự giao việc cho agent khác.
 
 ## Harness cho Claude Code
+
+- Với việc đáng kể, vào [Product Operating Model](product/README.md) qua AGENTS; đọc initiative đang làm và tiếp tục từ bước kế tiếp, gắn spec/PR với initiative nếu có. Không giữ bản kế hoạch song song trong chat.
 
 - Trước nhiệm vụ lớn, đọc [MAP.md](MAP.md); đổi cấu trúc thư mục hoặc thành phần Harness thì cập nhật MAP.md cùng lúc. Chỉ đọc file trong `contexte/` liên quan nhiệm vụ. Mục tiêu và tiêu chí xong: [SPEC.md](SPEC.md); kế hoạch hiện tại: [PLAN.md](PLAN.md).
 - Quyết định nghiệp vụ ổn định ghi ở `docs/decisions/<id>.md`, mục lục ở `docs/decisions.md` (nguồn sống duy nhất); `contexte/` chỉ giữ bối cảnh và con trỏ, không chép lại quyết định.

@@ -15,7 +15,7 @@ Việc đầu tiên: xếp việc vào bảng đầu trang của [Hướng dẫn
 |---|---|
 | Sửa một khối | Dòng của khối đó ở [Tra luật theo khối](../../../docs/ux-tra-cuu.md), rồi quyết định được dẫn |
 | Đụng hộp thoại, menu, ô tiền, bảng hẹp, màu, cỡ chữ | Đúng mục đó trong [DESIGN.md](../../../cong-no-web-handoff/preview/mockups/DESIGN.md) |
-| Màn mới, đổi luồng | [UX-NEN-01](../../../docs/decisions/ux-nen-01.md) (mục tiêu M1–M5), [nền người dùng](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md), spec của màn; initiative của việc và cách làm rõ yêu cầu ở `product/README.md` (Product Operating Model) |
+| Màn mới, đổi luồng | [Product Operating Model](../../../product/README.md) và initiative liên quan nếu có: vấn đề, baseline, outcome và cách đo. Với yêu cầu mơ hồ hay đổi luồng lớn, thực hiện elicitation/playback, xác nhận cách hiểu trước khi chọn phương án thiết kế. Cập nhật bằng chứng/bước kế tiếp vào hồ sơ chung khi có thay đổi, không tạo bản kế hoạch độc lập. Rồi [UX-NEN-01](../../../docs/decisions/ux-nen-01.md) (mục tiêu M1–M5), [nền người dùng](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md), spec của màn |
 | Dựng phần nhìn mới, hoặc bị chê "giống AI làm" | [Chống giao diện AI](reference/chong-giao-dien-ai.md) |
 | Cần lý thuyết đứng sau một nguyên tắc | [Nền tảng học thuật](reference/nen-tang-hoc-thuat.md) |
 

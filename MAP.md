@@ -5,7 +5,8 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | Vị trí | Vai trò |
 | --- | --- |
 | `AGENTS.md` | Lan can chung cho mọi agent (nghiệp vụ, an toàn, kiểm tra). `CLAUDE.md` nạp file này và thêm phần Harness |
-| `SPEC.md`, `PLAN.md` | Mục tiêu/tiêu chí nghiệm thu và kế hoạch hiện tại |
+| `SPEC.md`, `PLAN.md` | Yêu cầu cấp dự án và trọng tâm hiện tại (link tới initiative); các mốc cũ có ngày riêng |
+| `product/` | Quy trình quản trị sản phẩm, chiến lược/chỉ số và hồ sơ initiative có bằng chứng, trạng thái, bước kế tiếp |
 | `contexte/` | Bối cảnh dự án và con trỏ tới quyết định còn hiệu lực theo từng mảng (không chép nội dung quyết định). Đọc theo nhiệm vụ |
 | `livrables/` | Chỗ đặt sản phẩm bàn giao đã loại dữ liệu nhạy cảm |
 | `.claude/settings.json` | Quyền: cho phép lệnh kiểm, commit/push/mở và merge PR (Claude tự merge từ 28/10/2026), hỏi trước psql/xóa file (ssh không hỏi từ 30/10/2026, lệnh có psql vẫn hỏi), cấm force push, đọc secrets và sửa tay ba file sinh (`so-khach-v7-pack.js`/`.css`, `v7_schema_current.pgsql`) |

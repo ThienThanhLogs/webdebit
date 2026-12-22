@@ -1,8 +1,10 @@
 # SPEC — Web công nợ phải thu HTH
 
-Spec từng thay đổi nằm ở `specs/`; file này chỉ giữ yêu cầu cấp dự án. Cập nhật 28/11/2026 theo
+Spec từng thay đổi nằm ở `specs/`; file này chỉ giữ yêu cầu cấp dự án. Phần nghiệp vụ cập nhật 28/11/2026 theo
 [`WEB-CHINH-01`](docs/decisions/web-chinh-01.md), [`CLAUDE-ALL-01`](docs/decisions/claude-all-01.md) và
 [`DEPLOY-CLAUDE-01`](docs/decisions/deploy-claude-01.md); bản 21/10/2026 xem lịch sử Git.
+
+Định hướng và chỉ số sản phẩm giai đoạn hiện tại ở [product/strategy.md](product/strategy.md). Các initiative theo [Product Operating Model](product/README.md); SPEC giữ yêu cầu cấp hệ thống.
 
 ## Yêu cầu
 1. Web là sổ công nợ phải thu chính thức từ 25/11/2026. Từ 1/12/2026 mọi đầu vào của sổ nợ nhập trên web: khách mới, chuyến bộ

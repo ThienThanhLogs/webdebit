@@ -1,6 +1,15 @@
-# PLAN — hiện tại (cập nhật 29/11/2026; đoạn đầu và bảng P1–P6 sửa 4/12/2026)
+# PLAN — trọng tâm hiện tại
 
-Mục tiêu gần nhất: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
+## Trọng tâm từ 22/12/2026
+
+- [PRODUCT-OPERATING-01](docs/decisions/product-operating-01.md): áp dụng thử [Product Operating Model](product/README.md) vào [SK-001 · Hiệu quả sử dụng Sổ khách](product/initiatives/sk-001.md); initiative giữ bằng chứng, trạng thái và bước tiếp theo.
+- Kiểm mục tiêu và đo baseline của người nhập trước khi tiếp tục các thay đổi lớn. Các PR thiết kế hiện có được liên kết trong initiative; không suy trạng thái release từ merge.
+- Sau pilot đánh giá kết quả và cải thiện quy trình (gồm cách màn Theo dõi việc phản ánh merge/release/validation theo phạm vi riêng), rồi mới mở rộng sang mảng khác.
+- Các việc nghiệp vụ tạm dừng vẫn chờ giao riêng theo AGENTS. Mốc chuyển Sheet và bàn giao bên dưới giữ làm hồ sơ có ngày.
+
+## Hồ sơ chuyển Sheet (cập nhật 29/11/2026; đoạn đầu và bảng P1–P6 sửa 4/12/2026)
+
+Mục tiêu của giai đoạn chuyển đổi: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
 Web đã là sổ chính thức từ 25/11/2026. Tới hết 30/11 người nhập vẫn gõ Sheet, máy chép theo nhưng chỉ *thêm* cái web chưa có,
 không đè cái web đã có. Cái gì chạy ở đâu, ai biết khi nó dừng: [van-hanh.md](docs/van-hanh.md). Lộ trình theo mốc:
 [roadmap](docs/roadmap.md).
