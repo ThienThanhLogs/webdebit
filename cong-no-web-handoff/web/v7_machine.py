@@ -330,13 +330,14 @@ ZALO_BOT_KENH = ("connecting", "online", "login_required", "login_pending", "kic
 ZALO_BOT_CHECK = re.compile(r"^[a-z_]{1,40}:[a-z_]{1,40}$")
 
 
-def zalo_bot(now: float | None = None) -> dict[str, Any]:
-    """Bot Zalo hỏi đáp (ZALO-BOT-01) báo về. Không có file: `missing` (chưa cài bot, không phải lỗi).
+def zalo_bot(now: float | None = None, path: Path | None = None) -> dict[str, Any]:
+    """Bot Zalo hỏi đáp (ZALO-BOT-01) báo về. Không có file: `missing` (chưa cài bot, không phải lỗi). `path`: file của bản chạy khác
+    cùng bộ não (bot WeChat, `tools/v7_wechat_watch.py`).
 
     File hỏng, `schema` khác 1, `at` ở tương lai hay cũ quá 15 phút: `silent`. Trạng thái kênh lạ thành `unknown`, mã lỗi sai khuôn
     thành "error", bộ đếm chỉ giữ tên đúng khuôn với số nguyên không âm: không có chữ tự do đi tiếp."""
     now = time.time() if now is None else now
-    path = Path(os.getenv("WEBDEBIT_ZALO_BOT_STATUS") or ZALO_BOT_STATUS)
+    path = path or Path(os.getenv("WEBDEBIT_ZALO_BOT_STATUS") or ZALO_BOT_STATUS)
     silent: dict[str, Any] = {"state": "silent", "at": None, "silent_minutes": None, "enabled": None, "kenh": "unknown", "kenh_code": None,
                               "kenh_minutes": None, "error": None, "counts": {}}
     try:

@@ -2705,6 +2705,36 @@ Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
+### Bot WeChat (bổ sung 23/12/2026, CHỜ DUYỆT)
+
+CHƯA CHẠY trên `hao`. Hai việc 1 và 2 chỉ làm khi chủ sổ đã duyệt [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp).
+Làm bước 1 **trước khi merge**: merge trước thì lượt máy canh kế gửi email "không đọc được trạng thái của bộ não (máy canh không có quyền đọc)".
+
+1. **Cho máy canh đọc đúng một file.** `/etc/systemd/system/v7-watchdog.service.d/bot-wechat.conf` (root, 644):
+
+   ```ini
+   # CANH-BAO-01 bo sung 23/12/2026: may canh doc dung mot file trang thai cua bot WeChat, chi doc.
+   # Thu muc cua bot giu 0750, khong doi quyen file nao. Dau "-": chua co file thi may canh van chay.
+   [Service]
+   BindReadOnlyPaths=-/srv/v7/wechat-bot/status.json:/run/v7-bot-status/wechat.json
+   Environment=WEBDEBIT_WECHAT_BOT_STATUS=/run/v7-bot-status/wechat.json
+   ```
+
+   `systemd-analyze verify /etc/systemd/system/v7-watchdog.service`, `daemon-reload`, `systemctl start v7-watchdog.service`; lượt đó
+   phải ra `"ok"` như lượt trước. Unit là oneshot nên không khởi động lại gì khác. Chỉ tiến trình của unit thấy nội dung; ngoài unit
+   `/run/v7-bot-status/wechat.json` là file trống. Vì vậy chạy tay bằng `sudo -u v7app` sẽ báo "file trống": dùng `systemctl start
+   v7-watchdog.service`, hoặc thêm hai dòng trên vào `systemd-run` bằng `-p`.
+2. **Hai check riêng.** Chủ sổ tạo `webdebit bot WeChat` và `webdebit bot WeChat trong ngày` như bước 1 của [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2).
+   Thêm vào `alert.env` (backup trước, giữ `root:v7app` 640) `WEBDEBIT_ALERT_PING_URL_WECHAT=…`, `WEBDEBIT_ALERT_PING_URL_WECHAT_DEM=…`.
+   Thiếu dòng nào thì nhóm đó về check chính. Đổi ngưỡng: `WEBDEBIT_ALERT_WECHAT_MINUTES=<3 tới 15>`; không có thì là 15.
+3. **Kiểm sau `Deploy hao`:** `systemctl start v7-watchdog.service`, `journalctl -u v7-watchdog.service -n 1 -o cat` có `"checks"` hơn trước hai và
+   không có câu "Bot WeChat". Thử email: `--test-fail wechat`.
+4. **Dừng thử, có hẹn với người đang dùng bot:** `systemctl stop v7-wechat-kenh`, ghi giờ, chờ email, `start` lại, chờ email hết lỗi. Làm lại với
+   `v7-wechat-bot`. Ghi hai khoảng thời gian vào nhật ký.
+
+Rollback: xóa drop-in, `daemon-reload`, quay release; xóa hai dòng link thì hai nhóm về check chính. Tắt hẳn bot có chủ ý (`systemctl disable
+--now v7-wechat-bot v7-wechat-kenh`) thì máy canh tự im.
+
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
 
 Mã đọc (`tools/v7_smart_watch.py`) lên bằng `Deploy hao`; chưa cài timer thì thư mục kết quả không có và phép kiểm im. Đọc SMART
@@ -3465,7 +3495,7 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Một bot hết phiên:** nhật ký kênh ghi `<file tài khoản> login_required session_expired`; người có `owner` trong file đó quét lại QR.
 
-**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
+**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này; code đã có, chờ duyệt [bước quyền đọc](#bot-wechat-bổ-sung-23122026-chờ-duyệt).
 
 **Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và hai gói phông `fonts-noto-core`, `fonts-noto-cjk`; thiếu một thứ thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
 

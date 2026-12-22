@@ -306,6 +306,18 @@ class CollectTests(Base):
                             safety=lambda now: seen.append(now) or ["Phiếu thu chia không khớp tiền phiếu ở 1 sổ (sổ 4)."])
         self.assertEqual((found, seen), (["Phiếu thu chia không khớp tiền phiếu ở 1 sổ (sổ 4)."], [NOON]))
 
+    def test_wechat_bot_and_its_counters_are_two_groups_and_a_failure_hides_nothing(self):
+        """Bổ sung 23/12/2026 (WECHAT-BOT-01): phép kiểm nào hỏng thì chỉ phép đó thành một dòng, phép kia vẫn báo."""
+        for name in ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks"):
+            item = patch.object(dog, name, return_value=[])
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {name: lambda now: [] for name in ("safety", "offsite", "zalo", "zalo_bot", "disk", "restore", "wal", "insurance", "staging", "all_jobs")}
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root, **rest,
+                                    wechat=lambda now: (_ for _ in ()).throw(ValueError("ngưỡng")), wechat_daily=lambda now: ["Bot WeChat: hôm nay 5 câu."])
+        self.assertEqual([item for item in groups if item[1]], [("wechat", ["Không kiểm được phần bot WeChat (ValueError)."]),
+                                                                ("wechatdem", ["Bot WeChat: hôm nay 5 câu."])])
+
     def test_disk_health_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
         """Bổ sung 3/12/2026: ổ cứng (SMART) báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
@@ -864,7 +876,8 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS))
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "baohiem": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main", "wechat": "https://hc/main",
+                                  "wechatdem": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
 
@@ -887,10 +900,20 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(dog.ping_routes({**env, "WEBDEBIT_ALERT_PING_URL_BANTHU": "https://hc/banthu"})[1]["banthu"], "https://hc/banthu")
         self.assertEqual(dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main"})[1]["banthu"], "https://hc/main")
 
+    def test_wechat_never_shares_the_zalo_check(self):
+        """Bổ sung 23/12/2026: check Zalo hay đỏ sẵn nên lỗi mới của bot WeChat ở đó không có email. Chưa có link riêng thì về check chính."""
+        env = {"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_ZALO": "https://hc/zalo"}
+        routes = dog.ping_routes(env)[1]
+        self.assertEqual((routes["wechat"], routes["wechatdem"]), ("https://hc/main", "https://hc/main"))
+        routes = dog.ping_routes({**env, "WEBDEBIT_ALERT_PING_URL_WECHAT": "https://hc/wc"})[1]
+        self.assertEqual((routes["wechat"], routes["wechatdem"]), ("https://hc/wc", "https://hc/main"))   # bộ đếm đỏ cả ngày không vào check đứng máy
+        del env["WEBDEBIT_ALERT_PING_URL"]
+        self.assertNotIn("wechat", dog.ping_routes(env)[1])
+
 
 ENV_KEYS = ("WEBDEBIT_ALERT_PING_URL", "WEBDEBIT_ALERT_PING_URL_TIEN", "WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_SAOLUU",
             "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM",
-            "WEBDEBIT_ALERT_PING_URL_BANTHU")
+            "WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_WECHAT", "WEBDEBIT_ALERT_PING_URL_WECHAT_DEM")
 GROUPED = [("tien", ["Web báo lỗi (503)."]), ("tien", []), ("saoluu", []), ("luoi", ["Lưới: 1 sổ lệch."]), ("zalo", [])]
 
 
@@ -946,6 +969,16 @@ class MainTests(Base):
             ("https://hc/bh", groups[1][1][0], True), ("https://hc/main", "Ổn.", False), ("https://hc/zalo", groups[0][1][0], True)])
         self.assertEqual(json.loads(printed)["checks"], 3)
         self.assertNotIn("hc/", printed)
+
+    def test_a_stopped_wechat_bot_reaches_its_own_check_while_zalo_and_the_counters_are_red(self):
+        """Bổ sung 23/12/2026: hai bot cùng hỏng, bộ đếm trong ngày cũng đỏ: check WeChat vẫn đổi trạng thái riêng nên vẫn có email."""
+        groups = [("zalo", ["Bot Zalo im lặng từ 08:00 ngày 23/12."]), ("wechat", ["Bot WeChat: bộ não đã dừng."]),
+                  ("wechatdem", ["Bot WeChat: hôm nay 5 câu."])]
+        _code, send, _ = self.run_main(url="https://hc/main", groups=groups, zalo="https://hc/zalo", wechat="https://hc/wc")
+        self.assertEqual(sorted((call.args[0], call.args[1], call.kwargs["failed"]) for call in send.call_args_list), [
+            ("https://hc/main", groups[2][1][0], True), ("https://hc/wc", groups[1][1][0], True), ("https://hc/zalo", groups[0][1][0], True)])
+        _code, send, _ = self.run_main("--test-fail", "wechat", url="https://hc/main", zalo="https://hc/zalo", wechat="https://hc/wc")
+        send.assert_called_once_with("https://hc/wc", dog.TEST_BODY, failed=True)
 
     def test_a_group_without_its_own_check_still_reaches_the_main_one(self):
         _code, send, _ = self.run_main(url="https://hc/main", groups=GROUPED, tien="https://hc/tien")
