@@ -335,8 +335,9 @@ for (const [name, setup, tag, ask] of [
 }
 
 test('Booking đã bỏ, cột Tuyến hẹp: nhãn thay chữ tuyến; phím tới nơi đi thì hiện tuyến và vẫn sửa được', async () => withPage(async ({ page }) => {
-  const look = () => page.locator('[data-row="trip-11"] .route-cell').evaluate(cell => ({ nhan: cell.querySelector('.gone-tag').getClientRects().length > 0,
-    tuyen: cell.querySelector('.route-in').getBoundingClientRect().width > 40, cao: cell.parentElement.getBoundingClientRect().height }));
+  // Tìm dòng và đo trong một lượt: đổi cỡ cửa sổ thì bảng vẽ lại, dòng tìm từ trước có thể đã bị thay (đo ra 0).
+  const look = () => page.evaluate(() => { const cell = document.querySelector('[data-row="trip-11"] .route-cell'); return { nhan: cell.querySelector('.gone-tag').getClientRects().length > 0,
+    tuyen: cell.querySelector('.route-in').getBoundingClientRect().width > 40, cao: cell.parentElement.getBoundingClientRect().height }; });
   assert.deepEqual(await look(), { nhan: true, tuyen: false, cao: 35 });
   await page.locator('[data-row="trip-11"] [data-field="origin"]').focus();
   assert.deepEqual(await look(), { nhan: false, tuyen: true, cao: 35 });
