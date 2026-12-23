@@ -43,7 +43,7 @@ Web chỉ đọc chữ trong ô, không đọc định dạng, nên dòng bị g
 
 - Chỉ nguồn `booking` đọc được chữ gạch. Quay về nguồn dự phòng `cont_nguon` (`IMPORTRANGE` chỉ chép chữ) thì dòng bị gạch lại thành chuyến thật.
 - Chuyến người gõ tay và dòng sổ gốc không bị báo, như luật "Sheet không còn dòng này".
-- Đối tác xóa hẳn dòng đã gạch thì chuyến theo luật dòng bị xóa hẳn, tức máy xóa cả chuyến có tiền (`MAY-XOA-CHUYEN-01` không đổi ở đây).
+- Đối tác xóa hẳn dòng đã gạch thì chuyến theo luật dòng bị xóa hẳn; từ [bổ sung 23/12/2026](may-xoa-chuyen-01.md#bổ-sung-23122026-chuyến-có-tiền-luôn-để-người) chuyến có tiền ở đó cũng để người.
 - Đối tác xóa hẳn dòng đã gạch, mà container còn một dòng ghi khách khác chưa chắc sổ: chuyến cũ thôi được báo và vẫn ở lại sổ, theo luật giữ chuyến của [`TEN-MAT-HANG-01`](ten-mat-hang-01.md) (A). Luật đó giữ cho máy không xóa nhầm nên không đổi ở đây.
 - Gạch hàng loạt không có chốt 72 giờ như xóa hàng loạt, chỉ có chốt 5 chuyến: quá 5 chuyến đến hạn cùng lượt thì máy không xóa chuyến nào. Bỏ gạch thì dòng lại thành chuyến mới: máy tự đưa vào khi chắc sổ và mặt hàng, không thì chờ người duyệt; mất là chữ người gõ thêm vào chuyến.
 - Dòng bị xóa hẳn mà container còn một dòng cũ bị gạch thì màn vẫn ghi "gạch ngang": chuyến có tiền để người, tức nghiêng về phía an toàn.

@@ -544,9 +544,9 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
     """Web trips taken from the Sheet that the booking no longer has, as (removed, cancelled, ids of the trips that match
     a crossed-out row, kept ones too).
 
-    Removed: no row left; the machine deletes them after an hour (MAY-XOA-CHUYEN-01). Cancelled: the only row left is crossed out
-    (BOOKING-GACH-01); `machine_deletes` says whether the machine may delete it the same way. It may not when the trip has money: a
-    cancelled container can still owe a cancellation fee, which only a person can write down. A live row of this book wins over a
+    Removed: no row left (MAY-XOA-CHUYEN-01). Cancelled: the only row left is crossed out (BOOKING-GACH-01). In both,
+    `machine_deletes` says whether the machine may delete the trip after an hour. It may not when the trip has money: a cancelled
+    container can still owe a cancellation fee, which only a person can write down. A live row of this book wins over a
     crossed-out one; a live row of another book wins only when it fits the trip at least as well. Which book a row without `customer_id`
     belongs to comes from `row_books`; a name that leads to no book may be this customer spelled differently, so the machine leaves the
     trip to a person. A crossed-out row of this book that lost its date still makes the trip cancelled, not removed.
@@ -637,13 +637,11 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
             continue
         item = {"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
                 "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd")}
-        once_kept = ever_kept(ledger, trip["id"])
+        money = _has_money(trip, ledger)
+        machine = not money and not unsure and not ever_kept(ledger, trip["id"])
         if is_cancelled:
-            money = _has_money(trip, ledger)
-            cancelled.append({**item, "has_money": money, "machine_deletes": not money and not once_kept and not unsure
-                              and str(trip.get("month") or "")[:7] >= CANCELLED_DELETE_FROM})
-        else:
-            removed.append({**item, "machine_deletes": False} if once_kept else item)
+            machine = machine and str(trip.get("month") or "")[:7] >= CANCELLED_DELETE_FROM
+        (cancelled if is_cancelled else removed).append({**item, "has_money": money, "machine_deletes": machine})
     return removed, cancelled, cancelled_ids
 
 

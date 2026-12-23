@@ -133,8 +133,8 @@
           : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền.`);
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
-    // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
-    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này; máy chỉ tự xóa khi chuyến chưa có tiền.
+    // `trips`) tự xóa chuyến chưa có tiền sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
+    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này, cùng luật.
     const removedRows = data => [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? []).map(item => ({ ...item, crossedOut: true }))];
     const keepRequests = new Map();
     function decorateRemoved(data, active) {
@@ -143,7 +143,7 @@
         const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
         if (!row) continue;
         row.classList.add('sheet-removed');
-        const auto = item.crossedOut ? item.machine_deletes === true : item.machine_deletes !== false;   // false: người từng bấm Giữ
+        const auto = item.machine_deletes === true;   // false: có tiền, người từng bấm Giữ, tháng cũ
         row.title = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${auto
           ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì bấm Giữ.`
           : item.has_money ? 'Chuyến vẫn tính nợ tới khi bấm Xóa trên web. Có phí hủy thì xóa xong ghi phí ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì bấm Giữ.'}`;

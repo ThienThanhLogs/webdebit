@@ -226,7 +226,7 @@ test('Làm mới đọc Sheet ngay: đang lấy → xong thì tải lại sổ; 
 
 const removedTrip = (world, extra = {}) => {
   world.sheetSync = { ...world.sheetSync, removed_count: 1, removed_items: [{ source_fingerprint: 'c'.repeat(64), trip_id: 11, container: 'DEMU1234567',
-    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', ...extra }] };
+    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', has_money: false, machine_deletes: true, ...extra }] };
 };
 
 test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua lệnh xóa có sẵn', async () => withPage(async ({ page, world, shot }) => {
@@ -306,6 +306,11 @@ for (const [name, flags, words] of [['tháng này thì máy tự xóa', { machin
     assert.equal(await notice.locator('.sheet-removed-keep').isVisible(), true);
   }, world => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items.map(item => ({ ...item, has_money: false, ...flags })) }; }));
 }
+
+test('MAY-XOA-CHUYEN-01: Sheet không còn dòng mà chuyến có tiền thì để người, vẫn đủ hai nút', async () => withPage(async ({ page }) => {
+  const notice = page.locator('[data-row="trip-11"].sheet-removed').locator('xpath=following-sibling::tr[1]');
+  assert.match(await notice.innerText(), /^\s*Sheet không còn dòng này\s*Có tiền nên máy không tự xóa\s*Xóa trên web\s*Giữ\s*$/);
+}, world => removedTrip(world, { has_money: true, machine_deletes: false })));
 
 test('Sheet không còn dòng mà người từng bấm Giữ: hỏi lại nhưng nói rõ máy không tự xóa', async () => withPage(async ({ page }) => {
   const notice = page.locator('[data-row="trip-11"].sheet-removed').locator('xpath=following-sibling::tr[1]');

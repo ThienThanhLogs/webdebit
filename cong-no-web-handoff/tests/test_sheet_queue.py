@@ -626,7 +626,7 @@ class RemovedSheetTripTests(unittest.TestCase):
             self.trip(10, "KEEP1", "2026-10-20")])
         self.assertRegex(result["removed_items"][0].pop("source_fingerprint"), r"^[0-9a-f]{64}$")
         self.assertEqual(result["removed_items"], [{"trip_id": 9, "container": "GONE1", "event_date": "2026-09-10",
-            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000"}])
+            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000", "has_money": True, "machine_deletes": False}])
         self.assertEqual(result["removed_count"], 1)
         self.assertEqual(result["items"], [])
 
@@ -734,6 +734,19 @@ class RemovedSheetTripTests(unittest.TestCase):
                 item, = result["cancelled_items"]
                 self.assertEqual((item["has_money"], item["machine_deletes"]), expected)
                 self.assertEqual(result["removed_items"], [])
+
+    def test_a_trip_with_money_waits_for_a_person_even_when_its_row_is_deleted(self):
+        """Người dùng chốt 23/12/2026 (MAY-XOA-CHUYEN-01, bổ sung): "Always ask a person". Luật có tiền như dòng bị gạch ngang."""
+        bare = self.trip(9, "GONE1", "2026-12-17", amount_vnd=None)
+        cases = {"chưa có tiền": ({}, [], (False, True)), "có đơn giá": ({"unit_price_vnd": "1"}, [], (True, False)),
+                 "đơn giá 0 là đã ghi": ({"unit_price_vnd": "0"}, [], (True, False)), "chỉ có phụ phí": ({"other_fee_vnd": "1"}, [], (True, False)),
+                 "điều chỉnh của chuyến": ({}, [{"trip_id": 9, "amount_vnd": "1"}], (True, False))}
+        for name, (money, adjustments, expected) in cases.items():
+            with self.subTest(name):
+                result = project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20")]},
+                                          {"customer_id": 7, "trips": [{**bare, **money}], "legacy_rows": [], "events": [], "adjustments": adjustments})
+                item, = result["removed_items"]
+                self.assertEqual((item["has_money"], item["machine_deletes"], result["cancelled_items"]), (*expected, []))
 
     def keep_event(self, item, trip, event_id=1):
         return {"id": event_id, "kind": "sheet_conflict_resolved", "after": {
