@@ -244,7 +244,7 @@ function payWorld(world) {
 }
 
 test('Phiếu thu: ngày và ghi chú tách đúng cột, số tiền thẳng cột, tháng trừ nợ ở chú thích của số tiền, không hiện mã máy', async () => withPage(async ({ page, shot }) => {
-  for (const width of [1280, 1895]) {
+  for (const width of [900, 1280, 1895]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
     await viewMonth(page, '2026-09');
@@ -264,14 +264,15 @@ test('Phiếu thu: ngày và ghi chú tách đúng cột, số tiền thẳng c�
     assert.deepEqual(rows.slice(0, 3).map(row => row.method), ['Sổ gốc', 'Sổ gốc', 'Sổ gốc']);
     assert.equal(rows.some(row => row.day === '–' || row.method === '–'), false);
     assert.deepEqual(rows.filter(row => row.clipped), [], 'ngoài ghi chú dài, không ô nào bị cắt chữ');
-    // Phiếu xếp thành hai hoặc ba cột cạnh nhau; trong mỗi cột số tiền thẳng một đường.
-    for (const column of new Set(rows.map(row => row.column))) assert.equal(new Set(rows.filter(row => row.column === column).map(row => row.right)).size, 1, 'số tiền sổ gốc và phiếu web thẳng một cột: ' + rows.map(row => row.right));
+    // Mọi phiếu đứng một cột (người dùng chốt 23/12/2026) và số tiền thẳng một đường.
+    assert.deepEqual([new Set(rows.map(row => row.column)).size, new Set(rows.map(row => row.right)).size], [1, 1], 'số tiền sổ gốc và phiếu web thẳng một cột: ' + rows.map(row => row.right));
     // SO-GON-08 (25): ghi chú luôn một dòng, dài quá thì "…" và title ghi đủ chữ (cả dấu "ngày tượng trưng" ở cuối).
     assert.ok(rows.every(row => row.tip === row.note), 'rê chuột vào ghi chú thấy đủ chữ');
     assert.deepEqual([...new Set(rows.map(row => row.height))], [32], `${width}px: phiếu nào cũng một dòng, kể cả phiếu trừ nợ ba tháng`);
     const long = await page.locator('.receipt-ref[data-pid="PH-004"]').evaluate(note => ({ cut: note.scrollWidth > note.clientWidth, dots: getComputedStyle(note).textOverflow,
       inCell: note.getBoundingClientRect().right <= note.closest('td').getBoundingClientRect().right }));
-    assert.deepEqual(long, { cut: true, dots: 'ellipsis', inCell: true }, 'ghi chú dài cắt bằng "…", không đè cột bên');
+    // Khối một cột rộng thêm theo ghi chú: màn rộng đọc được cả câu, hết chỗ mới "…" (1280px còn tùy phông của máy nên không đòi bên nào).
+    assert.deepEqual(long, { cut: width === 900 || (width === 1280 && long.cut), dots: 'ellipsis', inCell: true }, `${width}px: ghi chú dài cắt bằng "…", không đè cột bên`);
     // Rê chuột vào số tiền: đủ từng tháng được trừ, mỗi tháng một dòng, tháng đi liền số.
     await page.hover('tr:has([data-pid="PH-001"]) .receipt-sum');
     assert.deepEqual((await page.locator('#tip').innerText()).split('\n').filter(Boolean), ['Trừ nợ vào tháng', 'T4/2026: 100.000.000', 'T5/2026: 200.000.000', 'T6/2026: 33.333.333']);
@@ -635,7 +636,7 @@ test('SK-N2/N3: việc giá và ?loc= nằm trên một thanh; không nút nào 
 }, workWorld));
 
 // SK-N4 sửa theo SO-KHACH-MOT-TO-01: nút nằm ngay dưới phiếu cuối của tháng (tháng không có phiếu: dưới câu "chưa có phiếu thu"), nên chỉ xuống theo
-// số phiếu, không chạy ngang theo bề rộng bảng phiếu; bảng chuyến bên dưới bắt đầu ở một chỗ ở mọi tháng.
+// số phiếu, không chạy ngang theo bề rộng bảng phiếu; bảng chuyến bên dưới bắt đầu ở một chỗ, tháng từ ba phiếu trở lên thấp hơn đúng một dòng.
 test('SK-N4: nút "+ Ghi phiếu thu" cùng một lề, ngay dưới phiếu cuối ở mọi tháng, kể cả tháng có tham chiếu dài và tháng trống', async () => withPage(async ({ page }) => {
   for (const width of [1265, 1895]) {
     await page.setViewportSize({ width, height: 560 });
@@ -645,7 +646,7 @@ test('SK-N4: nút "+ Ghi phiếu thu" cùng một lề, ngay dưới phiếu cu�
       await viewMonth(page, key);
       const [left, gap, table] = await page.locator('.entry-open').evaluate(node => {
         const button = node.getBoundingClientRect(), card = node.closest('.month-card').getBoundingClientRect(), lines = [...node.closest('.pay-block').querySelectorAll('.pay-none,tr.pay-row')];
-        return [button.left - card.left, button.top - Math.max(...lines.map(line => line.getBoundingClientRect().bottom)), document.querySelector('.trip-toolbar').getBoundingClientRect().top - card.top].map(Math.round);
+        return [button.left - card.left, button.top - Math.max(...lines.map(line => line.getBoundingClientRect().bottom)), document.querySelector('.trip-toolbar').getBoundingClientRect().top - card.top - (lines.length > 2 ? 32 : 0)].map(Math.round);
       });
       lefts.push(left); gaps.push(gap); tables.push(table);
     }

@@ -9,7 +9,7 @@ Màn Sổ khách trên web theo bản bấm thử người dùng đã duyệt (P
 1. **Một tờ, không còn hai thẻ.** Số nợ tháng ở cột trái, phiếu thu của tháng ở cột phải, bảng chuyến ngay dưới. "Nợ cuối tháng" nằm cùng hàng với thanh bảng chuyến và dính theo khi cuộn; cửa sổ tới 1100px thì là dòng thứ tư của cột trái.
 2. **Đầu sổ một hàng:** tên khách, mặt hàng, còn nợ hiện tại. Tên dài quá chỗ thì xuống dòng, không cắt. Còn chuyến chưa tính vào nợ thì ghi "tạm tính" cạnh nhãn. Khách trả dư thì nhãn đổi thành "Khách dư", "Dư cuối tháng", số không mang dấu trừ.
 3. **Dải tháng** là các viên bấm; tháng còn việc có chấm (năm đang thu gọn thì chấm ở nút năm), tháng hiện tại ghi "tháng này" ngay trong viên. Cuộn xuống khỏi khối phiếu thu thì cuối dải hiện "Đã thu … · n phiếu" và "Ghi phiếu thu".
-4. **Phiếu thu** mỗi phiếu một dòng: ngày, hình thức (khi tháng có hình thức khác "Thu tiền"), số tiền, ghi chú, ảnh chứng từ, ⋯. Rộng thì xếp hai, ba cột; tối đa ba hàng, còn lại sau "Xem cả n phiếu", nên bảng chuyến không nhảy chỗ khi đổi tháng. Bỏ cột "Trừ nợ vào tháng"; phần trừ nợ từng tháng xem ở lời nhắc của số tiền. "+ Ghi phiếu thu" nằm ngay dưới phiếu cuối.
+4. **Phiếu thu** mỗi phiếu một dòng: ngày, hình thức (khi tháng có hình thức khác "Thu tiền"), số tiền, ghi chú, ảnh chứng từ, ⋯. Luôn một cột để số tiền thẳng hàng; hiện ba phiếu mới nhất, còn lại sau "Xem cả n phiếu" (sửa đổi 23/12/2026, cuối trang). Bỏ cột "Trừ nợ vào tháng"; phần trừ nợ từng tháng xem ở lời nhắc của số tiền. "+ Ghi phiếu thu" nằm ngay dưới phiếu cuối.
 5. **Thanh bảng chuyến:** số chuyến, "Cần xử lý (n)", Bảng giá, VAT, Debit note, cột phí, Làm mới. Bỏ hai nút Đối soát và Chi tiết.
 6. **"Cần xử lý (n)"** lọc bảng còn các chuyến thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet và chuyến chờ vào sổ; con trỏ đứng ở ô đầu tiên phải làm, gõ giá xong Enter sang chuyến kế tiếp. Các dải nhắc nói lại những việc này ở trên bảng thì bỏ.
 7. **Bảng chuyến:** tiêu đề cột nền đậm chữ trắng, thân bảng nền trắng, bỏ ba màu nhóm cột; ngày ghi dd/mm vì tháng đã nói năm; chuyến chưa có giá mang nhãn "Thiếu giá". Dòng tổng dính đáy màn, không chữ "Cộng", nút "Điều chỉnh…".
@@ -56,6 +56,10 @@ Phần không kể tên giữ nguyên.
 ## Ngày / nguồn
 
 23/12/2026, chat. Người dùng giao nâng chất lượng thiết kế Sổ khách trên bản thử dữ liệu giả, tự bấm xem, góp ý khối phiếu thu ("mình thấy diễn giải gây khó hiểu cho người dùng") rồi nói "Đã rõ", sau đó: "thấy cũng ok rồi. có thể code và đưa lên web thật dc ko?".
+
+**Sửa đổi 23/12/2026, mục 4 (phiếu thu một cột).** Người dùng gửi ảnh một tháng ba phiếu, phiếu thứ ba nằm tách sang cột bên phải: "instead of spreading, put it in 1 column only and add expand or narrow". Claude đưa bản phác kèm cái giá: tháng từ ba phiếu trở lên, bảng chuyến thấp hơn đúng một dòng. Người dùng: "Build the column". Đếm chỉ đọc trên `hao` cùng ngày: trong 794 lượt khách–tháng có phiếu, 690 có một hoặc hai phiếu, 45 có ba, 59 có hơn ba. Bản cũ xếp hai, ba cột để bảng chuyến đứng yên ở mọi tháng. Phần này chờ người dùng xem ở máy rồi mới merge ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)).
+
+Chỗ trống bên phải phiếu thu để nguyên. Ghi chú vàng cho cả khách là ĐỀ XUẤT, người dùng chưa giao làm.
 
 ## Hiệu lực và giới hạn
 
