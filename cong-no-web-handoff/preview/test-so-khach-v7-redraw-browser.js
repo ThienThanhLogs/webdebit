@@ -2,7 +2,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. Đồng hồ trang chạy tay nên không phụ thuộc máy nhanh hay chậm. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, settled } = require('./so-khach-v7-browser-world');
+const { now, withPage, settled } = require('./so-khach-v7-browser-world');
 
 // Dòng hỏi trong bảng: kết luận chuyến CHỜ KIỂM (một chuyến chờ kiểm thêm vào sổ giả).
 const ASK = '.review-open[data-trip="14"]';
@@ -17,7 +17,7 @@ async function resize(page, width) {
 const isShown = node => node.evaluate(item => item.isConnected);
 
 test('Đổi cỡ màn lúc đang hỏi kết luận chờ kiểm: dòng hỏi còn nguyên; đóng rồi sổ mới vẽ theo khổ mới, tiêu điểm về nút', async () => withPage(async ({ page, world }) => {
-  await page.clock.install();
+  await page.clock.install({ time: now() });
   await page.locator(ASK).click();
   const book = await page.locator('#the-so .ledger-book').elementHandle();
   await resize(page, 1200);
@@ -33,7 +33,7 @@ test('Đổi cỡ màn lúc đang hỏi kết luận chờ kiểm: dòng hỏi c
 }, withPending));
 
 test('Đổi cỡ màn lúc đang gõ lý do hủy phiếu: chữ đang gõ còn nguyên', async () => withPage(async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: now() });
   // NUT-XOA-DONG-02: ⋯ cuối dòng phiếu → "Hủy phiếu…" mở hộp hỏi giữa màn có ô lý do.
   await page.locator('.row-more[data-more="receipt:PH-001"]').click();
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();

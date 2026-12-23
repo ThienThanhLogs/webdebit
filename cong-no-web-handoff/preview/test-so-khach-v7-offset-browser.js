@@ -3,13 +3,12 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { launchShared, test } = require('./shared-browser.js');
+const { clock, launchShared, pinDate, test } = require('./shared-browser.js');
 
 const shots = process.env.SHOTS_DIR;
-const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const monthStart = `${clock.slice(0, 7)}-01`;
 const viDate = iso => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const dayInMonth = '2026-10-20' <= clock && clock.startsWith('2026-10') ? '2026-10-20' : `${clock.slice(0, 7)}-01`;
+const dayInMonth = monthStart;
 
 function makeWorld() {
   const book = (id, name, commodity, base, charges) => ({ id, name, commodity, version: 1, base, charges, receipts: [], outgoing: [], events: [], locks: [], nextPid: 1 });
@@ -212,6 +211,7 @@ async function withPage(fn) {
   const browser = await launchShared();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await pinDate(page.context());
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     // Danh sách khách về sau sổ thì vẽ lại cả sổ, xóa ô đang gõ (CẤN TRỪ về THU TIỀN): chờ nó xong mới thao tác.
@@ -507,9 +507,6 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
 }));
 
 test('đổi ngày cấn trừ từ sổ nhận: gửi version cả hai sổ, báo đã đổi cả hai sổ; ngày tương lai bị chặn tại ô', async () => withPage(async ({ page, world, open, shot }) => {
-  // Ngày 1 đầu tháng, phiếu ghi ngày 1 và ngày 2 còn là ngày tương lai: trình duyệt của test này đứng ở ngày 2 (giờ VN)
-  // để vẫn có một ngày đổi hợp lệ trong tháng.
-  if (clock.endsWith('-01')) await page.clock.setFixedTime(new Date(`${clock.slice(0, 7)}-02T05:00:00Z`));
   await open(1);
   await fillEntry(page, dayInMonth, '20.000.000');
   await pickSource(page, 'Khách Thử Hai');
