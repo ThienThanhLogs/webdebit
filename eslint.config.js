@@ -57,6 +57,7 @@ module.exports = [
         SoKhachV7PhiModel: "readonly",
         SoKhachV7ChiaCot: "readonly",
         SoKhachV7DatKhoi: "readonly",   // đặt các khối của trang sổ vào chỗ sau khi vẽ (so-khach-v7-dat-khoi.js)
+        SoKhachV7SoBangGia: "readonly",   // so tên, so hai bảng giá cho khung Bảng giá (so-khach-v7-so-bang-gia.js)
         CongNoFormat: "readonly",
         CongNoMenu: "readonly",
         CongNoModal: "readonly",

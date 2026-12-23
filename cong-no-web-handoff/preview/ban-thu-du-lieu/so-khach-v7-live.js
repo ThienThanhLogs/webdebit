@@ -204,6 +204,23 @@ BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
   ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
+// Khung Bảng giá (BANG-GIA-07): ba đợt giá bịa, hai nơi đi thiếu giá ở đợt đang dùng; một shipper viết gần giống shipper giá TT.
+// Nơi đi của chuyến giả không có trong bảng nên lưu không đổi giá chuyến nào (tra giá và đổi giá chỉ có ở máy chủ).
+const province = { 'AN GIANG': 11, 'BINH PHUOC': 8, 'BINH THUAN': 9, 'CAN THO': 12, 'DAK LAK': 17, 'DAK NONG': 16, 'DONG NAI': 3, 'DONG THAP': 13,
+  'GIA LAI': 22, 'LAM DONG': 14, 'LONG AN': 4, 'TAY NINH': 5, 'TIEN GIANG': 7 };
+const beforePrev = new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)) - 2, 16)).toISOString().slice(0, 10);
+const endPrev = new Date(Date.UTC(Number(cur.slice(0, 4)), Number(cur.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
+const period = (from, to, gap, without) => ({ valid_from: from, valid_to: to, rates: Object.entries(province).filter(([name]) => !without.includes(name))
+  .flatMap(([location, million]) => [['khach', million], ['tt', million + gap]].map(([tier, price]) => ({ location, destination: '', tier, unit_price_vnd: `${price}000000` }))) });
+let priceTable = { tt_shippers: ['CHU HANG MOT', 'CHU HANG HAI', 'CHU HANG TEN DAI BA'], locations: Object.keys(province).map(name => ({ name, aliases: [] })),
+  periods: [period(beforePrev, day(prev, 20), 6, ['AN GIANG']), period(day(prev, 21), endPrev, 5, ['CAN THO']), period(cur, null, 3, ['AN GIANG', 'TAY NINH'])] };
+const priceSaved = () => ({ customer_id: 1, price_table: priceTable, version: book.version, repriced_trips: [], repriced_delta_vnd: '0', reallocated: [], affected_trips: 0,
+  locked_trips: 0, no_price_trips: 0, typed_trips: 0, ready_count: 0, ready_total_vnd: '0' });
+BanThu.on('GET', '/api/v7/price-table', () => ({ customer_id: 1, version: book.version, price_table: priceTable,
+  book_shippers: [['CHU HANG MOT', 2], ['CHU HANG HAI', 5], ['CHU HANG TEN DAI BA', 38], ['CHU HANG HAII', 6], ['NGUOI GUI BON', 3], ['NGUOI GUI TEN DAI NAM', 3], ['NGUOI GUI SAU', 1]]
+    .map(([name, trip_count]) => ({ name, trip_count, tier: priceTable.tt_shippers.includes(name) ? 'tt' : 'khach' })) }));
+BanThu.on('POST', '/api/v7/price-table/preview', body => ({ ...priceSaved(), price_table: body.price_table }));
+BanThu.on('POST', '/api/v7/price-table', body => { priceTable = body.price_table; book.version += 1; return priceSaved(); });
 BanThu.on('POST', '/api/v7/fee-columns', body => { shared = [...body.fee_type_ids]; own = own.filter(id => !shared.includes(id)); return { fee_columns: shared }; });
 BanThu.on('POST', '/api/v7/books/fee-columns', body => { own = [...body.fee_type_ids]; book.version += 1; return { fee_columns: own, version: book.version }; });
 // Ghi phiếu thu: phiếu vào tháng của ngày thu, trừ nợ đúng tháng đó (bản thử không phân bổ theo nợ cũ trước như máy chủ).

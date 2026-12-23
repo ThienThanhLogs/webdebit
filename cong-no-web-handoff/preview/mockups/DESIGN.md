@@ -275,6 +275,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
    - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
    - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con và dòng thêm chung một bảng, số thẳng một mép, không nhắc lại tổng hàng đã có; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
+11. **Hộp sửa cả bảng, chân hộp theo thay đổi** (`so-khach-v7-price-ui.js`, kiểu `.price-foot`)
+   - Dùng khi: người làm sửa nhiều ô của một bảng cấu hình rồi mới lưu một lần (Bảng giá).
+   - Không dùng khi: mỗi ô lưu ngay (mẫu 1); tạo một bản ghi tiền (mẫu 3).
+   - Bắt buộc: chưa đổi gì thì không có nút lưu; đổi rồi thì chân hộp ghi số ô đổi, "Bỏ thay đổi" và nút chính dẫn tới bước xem lại; lỗi, câu hỏi, câu báo cũng ở chân hộp, hiện hay tắt đều không đẩy hàng đang gõ (hộp ghim mép trên); bỏ hàng hay bỏ thay đổi có Hoàn tác tới lần sửa kế tiếp; đóng khi chưa lưu thì hỏi.
 
 ## Cấu trúc 3 trang (đề xuất)
 

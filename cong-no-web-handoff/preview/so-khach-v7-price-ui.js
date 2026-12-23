@@ -1,10 +1,12 @@
 /* Sổ khách V7 bản live — Bảng giá theo ngày hiệu lực (BANG-GIA-01, specs/v7-bang-gia-hieu-luc.md, giai đoạn 2).
- * Khung Bảng giá là ma trận nơi đi × đợt giá (BANG-GIA-05, specs/v7-bang-gia-ma-tran.md), khối phải Shipper áp giá TT,
+ * Khung Bảng giá là ma trận nơi đi × đợt giá, đợt mới nhất sát tên nơi đi (BANG-GIA-05, BANG-GIA-07,
+ * specs/v7-bang-gia-ma-tran.md), bên phải là một danh sách shipper chọn giá Khách hay TT,
  * nút "Điền giá theo bảng (N chuyến)" và chữ nhỏ ở ô Đơn giá. Server tra giá và ghi; trang không tự tính giá hay cộng tiền.
  * Nạp trước so-khach-v7-ui.js, dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
+  const { keyOf, lookalike, tableChanges } = SoKhachV7SoBangGia;   // so tên và so hai bảng giá: so-khach-v7-so-bang-gia.js
   const TIER = { khach: 'giá khách', tt: 'giá TT' };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
@@ -149,12 +151,16 @@
       : `Chưa điền giá nào. ${outcome.result.message || 'Tải lại sổ rồi thử lại.'}`);
   }
 
-  // ---- Khung Bảng giá: ma trận nơi đi × đợt giá (BANG-GIA-05, specs/v7-bang-gia-ma-tran.md) ----
+  // ---- Khung Bảng giá: ma trận nơi đi × đợt giá (BANG-GIA-05, BANG-GIA-07, specs/v7-bang-gia-ma-tran.md) ----
   // Hàng = cặp Nơi đi · Nơi đến; cột = một đợt (Từ ngày, Đến ngày) như server lưu, mỗi đợt một cặp ô Giá khách | Giá TT.
+  // Đợt mới nhất đứng sát tên nơi đi để so với các đợt cũ bên phải; trong mã, `sorted()` vẫn là ngày tăng dần.
   // Trang chỉ sắp xếp và kiểm dạng dữ liệu; tra giá, đổi giá chuyến và tiền vẫn do server (BANG-GIA-02).
   const TIERS = ['khach', 'tt'];
-  const SHOWN = 3;                // số đợt mới nhất hiện mặc định
-  let ui = { side: 'ship', period: null, showAll: false, filter: '' };   // khối phải: ship | period | new | paste
+  const shownMax = () => (globalThis.matchMedia?.('(min-width: 1600px)').matches ? 4 : 3);   // số đợt mới nhất hiện mặc định
+  // side: khối phải là 'ship' (danh sách shipper) hoặc 'period' (ngày của một đợt); den: có cột Nơi đến; tried: đã bấm lưu một
+  // lần nên báo cả chỗ còn thiếu; names: thứ tự shipper đang hiện, đổi giá thì tên đứng yên.
+  const freshUi = () => ({ side: 'ship', period: null, showAll: false, den: false, tried: false, names: [] });
+  let ui = freshUi();
   let failed = false;           // đọc bảng giá lỗi: không cho sửa
   let original = null;          // bảng giá như server trả lúc mở, để bước xem lại nói bảng đổi gì
   let review = null;            // bước Xem lại trước khi lưu: { body, result, unknown }
@@ -191,8 +197,6 @@
     return model.parseVnd(value).toString();
   }
   const priceOk = text => { try { priceOf(text); return true; } catch { return false; } };
-  // Khóa so tên như server (_price_key): hoa, gộp khoảng trắng.
-  const keyOf = text => String(text ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
   const dateTidy = text => { const iso = isoOf(text); return iso ? dmy(iso) : String(text ?? '').trim(); };
   const priceTidy = text => { try { const price = priceOf(text); return price == null ? '' : fmt(price); } catch { return String(text ?? '').trim(); } };
   const cellKey = (row, period) => `${row.uid}|${period.uid}`;
@@ -215,12 +219,13 @@
   // Nhãn đợt: "15/09 – 09/10/2026", cùng năm thì bỏ năm ở Từ ngày; Đến ngày trống thì "Từ 10/10/2026".
   function periodLabel(period) {
     const from = isoOf(period.from), to = String(period.to).trim() ? isoOf(period.to) : '';
-    if (!from) return period.from.trim() ? `Từ ${period.from.trim()}` : 'Chưa có Từ ngày';
+    if (!from) return period.from.trim() ? `Từ ${period.from.trim()}` : period.fresh ? 'Giá mới' : 'Chưa có Từ ngày';
     if (to === '') return `Từ ${dmy(from)}`;
     if (!to) return `${dmy(from)} – ${period.to.trim()}`;
     return `${from.slice(0, 4) === to.slice(0, 4) ? dmy(from).slice(0, 5) : dmy(from)} – ${dmy(to)}`;
   }
-  const shortDate = period => isoOf(period.from) ? dmy(isoOf(period.from)) : period.from.trim();
+  const freshOne = () => form.periods.find(period => period.fresh);   // giá mới đang nhập, mỗi lúc một đợt
+  const shortDate = period => isoOf(period.from) ? dmy(isoOf(period.from)) : period.from.trim() || 'mới';
 
   function fromServer(table) {
     const aliases = new Map((table?.locations ?? []).map(item => [keyOf(item.name), item.aliases ?? []]));
@@ -285,9 +290,13 @@
     const where = row => `${keyOf(row.kho) || 'Hàng không tên'}${keyOf(row.den) ? ` → ${keyOf(row.den)}` : ''}`;
     for (const period of form.periods) {
       const from = isoOf(period.from), to = String(period.to).trim() ? isoOf(period.to) : '';
+      const late = period.fresh ? form.periods.filter(item => period.closes.includes(item.uid)).map(item => isoOf(item.from) ?? '').sort().at(-1) : '';
       let text = '';
-      if (!String(period.from).trim()) text = 'Thiếu Từ ngày';
-      else if (!from) text = 'Từ ngày sai';
+      if (!String(period.from).trim()) {
+        if (period.fresh && !ui.tried) continue;   // vừa bấm "Giá mới từ ngày…", đang gõ ngày: chưa phải lỗi
+        text = 'Thiếu Từ ngày';
+      } else if (!from) text = 'Từ ngày sai';
+      else if (late && late >= from) text = `Phải sau ${dmy(late)}`;
       else if (to === null) text = 'Đến ngày sai';
       else if (to && to < from) text = 'Đến trước Từ ngày';
       if (text) { periods.set(period.uid, text); list.push({ text: `Đợt ${periodLabel(period)}: ${text}`, period: period.uid }); }
@@ -306,7 +315,7 @@
       }
     });
     // Trùng ngày: chỉ xét đợt có ngày đúng, trong cùng một hàng (hàng là cặp nơi đi + nơi đến) và cùng loại giá.
-    const ranges = form.periods.filter(period => !periods.has(period.uid))
+    const ranges = form.periods.filter(period => !periods.has(period.uid) && isoOf(period.from))
       .map(period => ({ period, from: isoOf(period.from), to: String(period.to).trim() ? isoOf(period.to) : '9999-12-31' }));
     for (const row of form.rows) {
       if (!keyOf(row.kho) || rows.has(row.uid)) continue;
@@ -327,27 +336,27 @@
   }
   function periodState(period, errors) {
     if (errors.periods.has(period.uid)) return ['bad', errors.periods.get(period.uid)];
-    if (period.fresh) return ['fresh', 'đợt mới'];
+    if (period.fresh) return ['fresh', isoOf(period.from) ? 'giá mới' : ''];
     const from = isoOf(period.from), to = String(period.to).trim() ? isoOf(period.to) : '';
     const now = today();
     if (from > now) return ['future', 'sắp áp dụng'];
-    if (to && to < now) return ['old', 'hết hạn'];
-    return ['now', 'đang dùng'];
+    return to && to < now ? ['old', ''] : ['now', 'đang dùng'];   // hết hạn: chữ xám và Đến ngày đã nói đủ
   }
-  // Cột hiện: 3 đợt mới nhất, cộng đợt đang chọn và đợt có lỗi; "Xem đợt cũ hơn" mở hết.
+  // Đợt đang làm việc: đợt mới đang nhập, không thì đợt đang dùng mới nhất, không thì đợt cuối.
+  function mainPeriod(errors) {
+    const all = sorted().reverse();
+    return freshOne() ?? all.find(period => periodState(period, errors)[0] === 'now') ?? all[0];
+  }
+  // Cột hiện: các đợt mới nhất, cộng đợt đang chọn và đợt có lỗi; "Xem N đợt cũ hơn" mở hết. Trả theo ngày tăng dần.
   function visiblePeriods(errors) {
     const all = sorted();
-    if (ui.showAll || all.length <= SHOWN) return { shown: all, hidden: 0 };
-    const keep = new Set(all.slice(-SHOWN).map(period => period.uid));
+    if (ui.showAll || all.length <= shownMax()) return { shown: all, hidden: 0 };
+    const keep = new Set(all.slice(-shownMax()).map(period => period.uid));
     for (const period of all) if (period.uid === ui.period || errors.periods.has(period.uid) || period.fresh) keep.add(period.uid);
     const shown = all.filter(period => keep.has(period.uid));
     return { shown, hidden: all.length - shown.length };
   }
-  const visibleRows = () => {
-    const needle = keyOf(ui.filter);
-    return form.rows.filter(row => !needle || keyOf(row.kho).includes(needle) || keyOf(row.den).includes(needle) || !named(row));
-  };
-  // Ô khác đợt liền trước (cột gần nhất bên trái có giá của cùng hàng) thì đậm.
+  // Ô khác đợt liền trước (đợt cũ hơn gần nhất có giá của cùng hàng) thì đậm ở cột đang dùng.
   function changedFromPrevious(row, period, tier, order) {
     const value = priceTidy(cellOf(row, period)[tier]);
     if (!value) return false;
@@ -361,7 +370,7 @@
   async function openDialog() {
     form = fromServer(null);
     original = null; review = null;
-    ui = { side: 'ship', period: null, showAll: false, filter: '' };
+    ui = freshUi();
     loading = true;
     bar = { kind: 'info', text: 'Đang đọc bảng giá…' };
     savedShape = shapeOf(form);
@@ -387,20 +396,6 @@
     closeDialog();
   }
   const shipCount = name => bookShippers.find(item => keyOf(item.name) === keyOf(name))?.trip_count ?? 0;
-  // Tên shipper gần giống một shipper TT: bỏ khoảng trắng/dấu chấm/gạch thì trùng, hoặc khác không quá 2 ký tự.
-  const loose = text => keyOf(text).replace(/[\s.\-_,]/g, '');
-  function distance(a, b) {
-    if (Math.abs(a.length - b.length) > 2) return 3;
-    let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i += 1) {
-      const current = [i];
-      for (let j = 1; j <= b.length; j += 1) current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = current;
-    }
-    return previous[b.length];
-  }
-  const lookalike = name => form.ships.find(ship => { const [a, b] = [loose(name), loose(ship)]; return a && b && (a === b || (Math.min(a.length, b.length) >= 5 && distance(a, b) <= 2)); });
-
   // Vẽ lại cả khung, giữ con trỏ ở ô đang đứng (ô giá, ô nơi đi, ô ở khối phải).
   function focusKey() {
     const el = document.activeElement;
@@ -416,26 +411,34 @@
     if (key) $(key)?.focus();
   }
 
+  // Đầu khung: một nút; đang nhập giá mới thì chỗ đó là ô ngày.
+  function headAction() {
+    const fresh = freshOne();
+    return fresh ? `<label for="price-new-from">Giá mới từ ngày</label><input id="price-new-from" class="price-new-from" value="${escape(fresh.from)}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+        <button type="button" class="price-period-drop" data-per="${fresh.uid}">Bỏ giá mới</button>`
+      : '<button type="button" class="price-new-open primary">Giá mới từ ngày…</button>';
+  }
+  const CLOSE = '<button type="button" class="price-table-close" aria-label="Đóng">×</button>';
   function render() {
     if (!form) return;
     const title = `<h2 class="price-grid-title" tabindex="-1">Bảng giá <span class="pm-book">${escape(live.customerName?.(customerId) ?? 'sổ khách')}</span></h2>`;
     if (review) { renderReview(); return; }
     if (loading || failed) {
-      dialog.innerHTML = `<div class="price-table-panel"><header>${title}<span class="price-grow"></span><button type="button" class="price-table-close">Đóng</button></header><div class="price-bar"></div></div>`;
+      dialog.innerHTML = `<div class="price-table-panel"><header>${title}${CLOSE}</header><div class="price-bar"></div></div>`;
       renderBar();
       return;
     }
     const errors = check();
+    ui.den ||= form.rows.some(row => keyOf(row.den));
+    const scrolls = ['.pm-scroll', '.pm-ships'].map(selector => [selector, $(selector)?.scrollTop ?? 0, $(selector)?.scrollLeft ?? 0]);
     const empty = !form.rows.length && !form.periods.length;
-    dialog.innerHTML = `<div class="price-table-panel"><header>${title}<span class="price-dirty" hidden></span><span class="price-grow"></span>
-        <button type="button" class="price-paste-open"${ui.side === 'paste' ? ' aria-pressed="true"' : ''}>Dán từ Sheet</button><button type="button" class="price-table-save primary">Xem lại và lưu</button><button type="button" class="price-table-close">Đóng</button></header>
-      <div class="pm-body"><main class="pm-main">
-        <div class="pm-tools"><input class="pm-find" id="pm-find" value="${escape(ui.filter)}" placeholder="Tìm nơi đi" aria-label="Tìm nơi đi" autocomplete="off" spellcheck="false">
-          <span class="pm-hint"></span><button type="button" class="price-row-add">+ Thêm nơi đi</button><button type="button" class="price-new-open">${form.periods.length ? '+ Đổi giá từ ngày…' : '+ Thêm đợt giá'}</button></div>
-        <div class="price-bar"></div><div class="pm-errors" role="alert"></div>${outsideStrip()}
-        ${empty ? helpBox() : `<div class="pm-scroll">${grid(errors)}</div>`}
-      </main><aside class="pm-side" aria-label="${ui.side === 'ship' ? 'Shipper áp giá TT' : 'Đợt giá'}">${side(errors)}</aside></div></div>
-      <datalist id="price-ship-list">${bookShippers.map(item => `<option value="${escape(item.name)}">`).join('')}</datalist>`;
+    const columns = empty ? 3 : visiblePeriods(errors).shown.length;
+    dialog.innerHTML = `<div class="price-table-panel${ui.den ? ' has-den' : ''}" style="--n:${columns};--ten:${Math.max(0, ...form.rows.map(row => row.kho.length))}"><header>${title}${headAction()}${CLOSE}</header>${outsideStrip()}
+      <div class="pm-body">${empty ? helpBox() : `<div class="pm-scroll">${grid(errors)}</div>`}
+        <aside class="pm-side" aria-label="${ui.side === 'ship' ? 'Shipper tính theo giá nào' : 'Đợt giá'}">${side(errors)}</aside></div>
+      <div class="price-bar"></div><div class="pm-errors" role="alert"></div>
+      <footer class="price-foot" hidden><span class="price-dirty"></span><button type="button" class="price-revert">Bỏ thay đổi</button><button type="button" class="price-table-save primary">Xem lại và lưu</button></footer></div>`;
+    for (const [selector, top, left] of scrolls) { const box = $(selector); if (box) { box.scrollTop = top; box.scrollLeft = left; } }
     renderBar();
     updateGrid(errors);
   }
@@ -464,81 +467,87 @@
   const SHEET_PICTURE = `<table class="price-sheet" aria-hidden="true"><tr><td class="s">EFFECTIVE FROM</td><td class="s">EFFECTIVE TO</td><td class="s">LOCATION</td><td class="s">… PRICE</td><td class="s r">TT PRICE</td><td class="g"></td><td class="o">SHIPPER ÁP GIÁ TT</td></tr>
       <tr><td class="s">15/09/2026</td><td class="s">09/10/2026</td><td class="s">LONG AN</td><td class="s n">58,000,000</td><td class="s r n">72,000,000</td><td class="g"></td><td class="o">TÊN SHIPPER</td></tr>
       <tr><td class="s">10/10/2026</td><td class="s"></td><td class="s">LONG AN</td><td class="s n">58,000,000</td><td class="s r n">66,000,000</td><td class="g"></td><td class="o"></td></tr></table>`;
-  const pasteArea = id => `<textarea class="pm-paste" id="${id}" rows="3" placeholder="Bấm vào đây rồi Ctrl+V" aria-label="Dán vùng bảng giá từ Sheet" spellcheck="false"></textarea>`;
   function helpBox() {
     return `<div class="price-help"><div><p><strong>Sổ này chưa có bảng giá.</strong> Trên Sheet chọn vùng bảng giá như hình (kèm cột SHIPPER ÁP GIÁ TT nếu có), Ctrl+C, rồi dán vào ô dưới.</p>
-      <p>Nơi đến để trống là giá chung của nơi đi; chỉ điền Nơi đến khi nơi đến đó có giá riêng.</p>${pasteArea('pm-paste-main')}</div>${SHEET_PICTURE}</div>`;
+      <textarea class="pm-paste" id="pm-paste-main" rows="3" placeholder="Bấm vào đây rồi Ctrl+V" aria-label="Dán vùng bảng giá từ Sheet" spellcheck="false"></textarea></div>${SHEET_PICTURE}</div>`;
   }
   function grid(errors) {
     const { shown, hidden } = visiblePeriods(errors);
-    const rows = visibleRows();
-    const head1 = shown.map(period => {
-      const [state, text] = periodState(period, errors);
-      return `<th colspan="2" class="ph st-${state}${ui.period === period.uid ? ' sel' : ''}" data-per="${period.uid}"><button type="button" class="pm-period" data-per="${period.uid}" aria-label="Sửa ngày đợt ${escape(periodLabel(period))}">
-        <span class="pd">${escape(periodLabel(period))}</span><span class="ps">${escape(text)}</span></button></th>`;
-    }).join('');
-    const head2 = shown.map(period => { const [state] = periodState(period, errors); return `<th class="num sep st-${state}">Giá khách</th><th class="num st-${state}">Giá TT</th>`; }).join('');
-    const body = rows.map(row => {
+    const columns = [...shown].reverse();
+    const main = mainPeriod(errors);
+    const states = new Map(columns.map(period => [period.uid, periodState(period, errors)]));
+    // Cột tô xanh: giá mới đang nhập; không có thì đợt đang dùng (có thể hai đợt nếu phủ nơi đi khác nhau).
+    const tinted = period => (main?.fresh ? period === main : states.get(period.uid)[0] === 'now');
+    const klass = period => `st-${states.get(period.uid)[0]}${tinted(period) ? ' cur' : ''}`;
+    // "chưa có" chỉ ở đợt đang làm việc, khi loại giá đó có dùng và không đợt đang dùng nào khác giữ giá của hàng.
+    const inUse = main?.fresh ? [main] : form.periods.filter(period => period === main || periodState(period, errors)[0] === 'now');
+    const priced = (row, period, tier) => Boolean(String(cellOf(row, period)[tier]).trim());
+    const tierUsed = new Map(TIERS.map(tier => [tier, Boolean(main) && form.rows.some(row => priced(row, main, tier))]));
+    const missing = (row, period, tier) => period === main && tierUsed.get(tier) && named(row) && !inUse.some(item => item !== main && priced(row, item, tier));
+    const head1 = columns.map(period => `<th colspan="2" class="ph ${klass(period)}" data-per="${period.uid}"><button type="button" class="pm-period" data-per="${period.uid}" aria-label="Sửa ngày đợt ${escape(periodLabel(period))}">
+        <span class="pd">${escape(periodLabel(period))}</span><span class="ps">${escape(states.get(period.uid)[1])}</span></button></th>`).join('');
+    const head2 = columns.map(period => `<th class="num sep ${klass(period)}">Giá khách</th><th class="num ${klass(period)}">Giá TT</th>`).join('');
+    const body = form.rows.map(row => {
       const label = `${keyOf(row.kho) || 'hàng mới'}${keyOf(row.den) ? ` → ${keyOf(row.den)}` : ''}`;
-      return `<tr data-row="${row.uid}"><th class="pk" scope="row"><input data-row="${row.uid}" data-f="kho" value="${escape(row.kho)}" title="${escape(row.kho)}" aria-label="Nơi đi" autocomplete="off" spellcheck="false"></th>
-        <td class="pn"><input data-row="${row.uid}" data-f="den" value="${escape(row.den)}" title="${escape(row.den)}" aria-label="Nơi đến của ${escape(keyOf(row.kho) || 'hàng mới')}" autocomplete="off" spellcheck="false"></td>
+      return `<tr data-row="${row.uid}"><th class="pk" scope="row"><input data-row="${row.uid}" data-f="kho" value="${escape(row.kho)}" title="${escape(row.kho)}" placeholder="Nơi đi" aria-label="Nơi đi" autocomplete="off" spellcheck="false"></th>
+        ${ui.den ? `<td class="pn"><input data-row="${row.uid}" data-f="den" value="${escape(row.den)}" title="${escape(row.den)}" aria-label="Nơi đến của ${escape(keyOf(row.kho) || 'hàng mới')}" autocomplete="off" spellcheck="false"></td>` : ''}
         <td class="px"><button type="button" class="price-row-drop" data-row="${row.uid}" aria-label="Bỏ hàng ${escape(label)}">×</button></td>
-        ${shown.map(period => { const [state] = periodState(period, errors); const cell = cellOf(row, period); return TIERS.map(tier =>
-          `<td class="pc st-${state}${tier === 'khach' ? ' sep' : ''}"><input class="num" data-row="${row.uid}" data-per="${period.uid}" data-tier="${tier}" value="${escape(cell[tier])}" placeholder="—"
-            aria-label="${tier === 'tt' ? 'Giá TT' : 'Giá khách'} ${escape(label)} đợt ${escape(periodLabel(period))}" autocomplete="off" spellcheck="false" inputmode="numeric"></td>`).join(''); }).join('')}</tr>`;
+        ${columns.map(period => TIERS.map(tier => { const miss = missing(row, period, tier);
+          return `<td class="pc ${klass(period)}${tier === 'khach' ? ' sep' : ''}"><input class="num${miss ? ' miss' : ''}" data-row="${row.uid}" data-per="${period.uid}" data-tier="${tier}" value="${escape(cellOf(row, period)[tier])}" placeholder="${miss ? 'chưa có' : '—'}"
+            aria-label="${tier === 'tt' ? 'Giá TT' : 'Giá khách'} ${escape(label)} đợt ${escape(periodLabel(period))}" autocomplete="off" spellcheck="false" inputmode="numeric"></td>`; }).join('')).join('')}</tr>`;
     }).join('');
-    const none = rows.length ? '' : `<tr><td class="pm-none" colspan="${3 + shown.length * 2}">${form.rows.length ? 'Không có nơi đi nào có chữ này.' : 'Chưa có nơi đi. Bấm "+ Thêm nơi đi" hoặc dán từ Sheet.'}</td></tr>`;
-    return `<table class="pm-grid"><thead><tr><th colspan="3" class="pm-corner">${hidden ? `<button type="button" class="pm-older">‹ Xem ${hidden} đợt cũ hơn</button>`
-        : ui.showAll && form.periods.length > SHOWN ? `<button type="button" class="pm-older">Chỉ xem ${SHOWN} đợt mới nhất</button>` : ''}</th>${head1}</tr>
-      <tr><th class="pk">Nơi đi</th><th class="pn">Nơi đến</th><th class="px"></th>${head2}</tr></thead><tbody>${body}${none}</tbody></table>`;
+    const older = hidden ? `<button type="button" class="pm-older">Xem ${hidden} đợt cũ hơn ›</button>`
+      : ui.showAll && form.periods.length > shownMax() ? `<button type="button" class="pm-older">Chỉ xem ${shownMax()} đợt mới nhất</button>` : '';
+    return `<table class="pm-grid"><colgroup><col class="ck">${ui.den ? '<col class="cn">' : ''}<col class="cx">${columns.map(() => '<col class="cc"><col class="cc">').join('')}</colgroup>
+      <thead><tr><th class="pk" rowspan="2">Nơi đi</th>${ui.den ? '<th class="pn" rowspan="2">Nơi đến</th>' : ''}<th class="px" rowspan="2"></th>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody>
+      <tfoot><tr><td colspan="${2 + (ui.den ? 1 : 0) + columns.length * 2}"><div class="pm-more"><button type="button" class="price-row-add">+ Thêm nơi đi</button>${ui.den ? ''
+        : '<button type="button" class="pm-den-add">+ Cột nơi đến</button>'}<span class="price-grow"></span>${older}</div></td></tr></tfoot></table>`;
+  }
+  // Một danh sách shipper: lúc mở thì giá TT trước, rồi nhiều chuyến trước; tên thêm sau đứng đầu để thấy ngay.
+  const isTt = name => form.ships.some(ship => keyOf(ship) === keyOf(name));
+  function shipNames() {
+    const all = new Set([...form.ships, ...bookShippers.map(item => item.name)].map(keyOf).filter(Boolean));
+    const added = [...all].filter(name => !ui.names.includes(name)).sort((a, b) => Number(isTt(b)) - Number(isTt(a)) || shipCount(b) - shipCount(a) || a.localeCompare(b));
+    ui.names = [...added, ...ui.names];
+    return ui.names;
   }
   function side(errors) {
-    if (ui.side === 'paste') {
-      return `<h3>Dán từ Sheet</h3><p>Trên Sheet chọn từ cột EFFECTIVE FROM tới TT PRICE (thêm cột SHIPPER ÁP GIÁ TT nếu có), Ctrl+C, rồi dán vào ô dưới.</p>
-        ${pasteArea('pm-paste-side')}<p class="pm-note">Cùng đợt, cùng nơi đi thì giá dán vào thay giá đang có; đợt hoặc nơi đi mới được thêm vào.</p>
-        <p class="pm-note">Muốn dán một cột giá: đứng ở ô giá đầu tiên trong lưới rồi Ctrl+V.</p><div class="pm-side-actions"><button type="button" class="pm-side-close">Xong</button></div>`;
-    }
-    if (ui.side === 'new') {
-      return `<h3>Đợt giá mới</h3><label for="price-new-from">Áp dụng từ ngày</label><input id="price-new-from" class="price-new-from" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
-        <p class="pm-note">${form.periods.some(period => !String(period.to).trim()) ? 'Thêm cột giá mới bên phải, chép giá đang dùng để sửa. Đợt đang dùng tự kết thúc ngày liền trước.' : 'Thêm cột giá trống bên phải để gõ hoặc dán giá.'}</p>
-        <div class="pm-side-actions"><button type="button" class="price-new-ok primary">Thêm cột giá mới</button><button type="button" class="price-new-cancel">Thôi</button></div>`;
-    }
     const period = ui.side === 'period' && form.periods.find(item => item.uid === ui.period);
     if (period) {
       const count = form.rows.filter(row => hasPrice(form.cells.get(cellKey(row, period)))).length;
       const error = errors.periods.get(period.uid);
-      const closed = form.periods.filter(item => period.closes.includes(item.uid));
-      return `<h3>${period.fresh ? 'Đợt giá mới' : 'Đợt giá'}</h3>
-        <label for="pm-from">${period.fresh ? 'Áp dụng từ ngày' : 'Từ ngày'}</label><input id="pm-from" class="pm-date" data-pf="from" value="${escape(period.from)}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
-        <label for="pm-to">Đến ngày</label><input id="pm-to" class="pm-date" data-pf="to" value="${escape(period.to)}" placeholder="trống = còn dùng" inputmode="numeric" autocomplete="off">
-        <p class="pm-error"${error ? '' : ' hidden'}>${escape(error ?? '')}</p>
-        ${closed.length ? `<p class="pm-note pm-closes">${closed.map(item => `Đợt ${escape(shortDate(item))} tự kết thúc ngày ${escape(dateTidy(item.to))}.`).join(' ')}</p>` : ''}
-        ${period.fresh ? '<p class="pm-counts"></p>' : `<p class="pm-note">${count} nơi đi có giá trong đợt này.</p>`}
-        <div class="pm-side-actions"><button type="button" class="price-period-drop" data-per="${period.uid}">Bỏ đợt này</button><button type="button" class="pm-side-close">Xong</button></div>`;
+      const date = (field, label, hint) => `<label for="pm-${field}">${label}</label><input id="pm-${field}" class="pm-date" data-pf="${field}" value="${escape(period[field])}" placeholder="${hint}" inputmode="numeric" autocomplete="off">`;
+      return `<div class="pm-dates"><h3>${period.fresh ? 'Giá mới' : 'Đợt giá'}</h3>${period.fresh ? '' : date('from', 'Từ ngày', 'dd/mm/yyyy')}${date('to', 'Đến ngày', 'trống = còn dùng')}
+        <p class="pm-error"${error ? '' : ' hidden'}>${escape(error ?? '')}</p><p class="pm-note">${count} nơi đi có giá trong đợt này.</p>
+        <div class="pm-side-actions"><button type="button" class="price-period-drop" data-per="${period.uid}">Bỏ đợt này</button><button type="button" class="pm-side-close primary">Xong</button></div></div>`;
     }
-    const shipRows = form.ships.map((name, index) => {
-      const count = shipCount(name);
-      return `<li><b>${escape(name)}</b><span class="${count ? 'pm-count' : 'pm-count none'}">${count ? `${count} chuyến` : 'chưa có chuyến'}</span><button type="button" class="price-ship-drop" data-s="${index}" aria-label="Bỏ shipper ${escape(name)}">×</button></li>`;
+    const rows = shipNames().map(name => {
+      const count = shipCount(name), tt = isTt(name), like = tt ? null : lookalike(name, form.ships);
+      return `<li><span class="pm-name">${escape(name)}</span><span class="${count ? 'pm-count' : 'pm-count none'}">${count ? `${count} chuyến` : 'chưa có chuyến'}</span>
+        <span class="pm-seg" role="group" aria-label="${escape(name)} tính theo giá">${TIERS.map(tier => `<button type="button" class="price-ship-tier ${tier}" data-name="${escape(name)}" data-gia="${tier}" aria-pressed="${(tier === 'tt') === tt}">${tier === 'tt' ? 'TT' : 'Khách'}</button>`).join('')}</span>${like
+          ? `<span class="pm-like">Gần giống ${escape(like)}</span>` : ''}</li>`;
     }).join('');
-    const ttKeys = new Set(form.ships.map(keyOf));
-    const khach = bookShippers.filter(item => !ttKeys.has(keyOf(item.name))).sort((a, b) => (b.trip_count ?? 0) - (a.trip_count ?? 0) || String(a.name).localeCompare(String(b.name)));
-    const khachRows = khach.map(item => {
-      const like = lookalike(item.name);
-      return `<li${like ? ' class="like"' : ''}><span>${escape(keyOf(item.name))}</span><span class="pm-count">${item.trip_count ?? 0} chuyến</span>${like
-        ? `<span class="pm-like">Gần giống ${escape(like)}</span><button type="button" class="price-ship-move" data-name="${escape(keyOf(item.name))}">Chuyển sang giá TT</button>` : ''}</li>`;
-    }).join('');
-    return `<h3>Shipper áp giá TT</h3><p class="pm-note">Shipper khác lấy giá khách.</p><ul class="pm-ships">${shipRows || '<li class="pm-empty">Chưa có shipper nào.</li>'}</ul>
-      <div class="pm-ship-add"><input id="pm-ship-new" class="pm-ship-new" list="price-ship-list" placeholder="Tên shipper" aria-label="Tên shipper thêm vào giá TT" autocomplete="off" spellcheck="false"><button type="button" class="price-ship-add">Thêm</button></div>
-      <h4>Trong sổ đang lấy giá khách</h4>${bookShippers.length ? (khachRows ? `<ul class="pm-khach">${khachRows}</ul>` : '<p class="pm-note">Mọi shipper trong sổ đều lấy giá TT.</p>')
-        : '<p class="pm-note">Chuyến trong sổ chưa có tên shipper: mọi chuyến lấy giá khách.</p>'}`;
+    return `<h3 class="pm-side-head">Shipper <span>Tính theo giá</span></h3>${rows ? `<ul class="pm-ships">${rows}</ul>` : ''}${bookShippers.length ? ''
+      : '<p class="pm-note">Chuyến trong sổ chưa có tên shipper: mọi chuyến lấy giá khách.</p>'}
+      <div class="pm-ship-add"><input id="pm-ship-new" class="pm-ship-new" placeholder="Shipper chưa có trong sổ" aria-label="Shipper chưa có trong sổ, thêm vào giá TT" autocomplete="off" spellcheck="false"><button type="button" class="price-ship-add">Thêm</button></div>`;
   }
+  // Câu báo, câu hỏi, lỗi và nút lưu đều ở chân khung: hiện hay tắt thì bảng giá phía trên đứng yên.
   function renderBar() {
-    const box = $('.price-bar');
+    const box = $('.price-bar'), foot = $('.price-foot');
     if (!box) return;
-    if (bar?.kind === 'ask') box.innerHTML = `<div class="price-msg ask" role="alert"><span>Bảng giá có thay đổi chưa lưu.</span><button type="button" class="price-table-save primary">Lưu</button><button type="button" class="price-discard">Bỏ thay đổi</button><button type="button" class="price-stay">Ở lại</button></div>`;
-    else box.innerHTML = bar ? `<div class="price-msg ${bar.kind}" role="${bar.kind === 'bad' ? 'alert' : 'status'}"><span>${escape(bar.text)}</span>${loading || failed ? '' : '<button type="button" class="price-msg-close">Đóng</button>'}</div>` : '';
+    if (foot) foot.hidden = bar?.kind === 'ask' || foot.dataset.on !== '1';
+    if (bar?.kind === 'ask') box.innerHTML = '<div class="price-msg ask" role="alert"><span>Bảng giá có thay đổi chưa lưu.</span><button type="button" class="price-stay">Ở lại</button><button type="button" class="price-discard">Bỏ thay đổi</button><button type="button" class="price-table-save primary">Xem lại và lưu</button></div>';
+    else box.innerHTML = bar ? `<div class="price-msg ${bar.kind}" role="${bar.kind === 'bad' ? 'alert' : 'status'}"><span>${escape(bar.text)}</span>${bar.undo ? '<button type="button" class="price-undo">Hoàn tác</button>' : ''}${loading || failed ? '' : '<button type="button" class="price-msg-close">Đóng</button>'}</div>` : '';
   }
   const setBar = (kind, text) => { bar = { kind, text }; renderBar(); };
+  // Bỏ hàng, bỏ đợt, bỏ mọi thay đổi: làm luôn, kèm Hoàn tác cho tới lần sửa kế tiếp. Chưa ghi gì lên máy chủ.
+  function undoable(text, change) {
+    const undo = structuredClone(form);
+    change();
+    bar = { kind: 'info', text, undo };
+    render();
+    $('.price-grid-title')?.focus();
+  }
   // Đang gõ: cập nhật màu ô, chữ ở đầu cột, danh sách lỗi, trạng thái lưu tại chỗ, không vẽ lại ô nhập.
   function updateGrid(errors = check()) {
     const order = sorted();
@@ -562,7 +571,7 @@
       const period = periods.get(Number(th.dataset.per));
       if (!period) continue;
       const [state, text] = periodState(period, errors);
-      th.className = `ph st-${state}${ui.period === period.uid ? ' sel' : ''}`;
+      th.className = `ph st-${state}${th.classList.contains('cur') ? ' cur' : ''}${ui.period === period.uid ? ' sel' : ''}`;
       th.querySelector('.ps').textContent = text;
       th.querySelector('.pd').textContent = periodLabel(period);
     }
@@ -573,39 +582,33 @@
     errorList = errors.list;
     const sideError = $('.pm-error');
     if (sideError && ui.period != null) { const text = errors.periods.get(ui.period) ?? ''; sideError.textContent = text; sideError.hidden = !text; }
-    const counts = $('.pm-counts');
-    const period = periods.get(ui.period);
-    const closes = $('.pm-closes');
-    if (closes && period) closes.textContent = form.periods.filter(item => period.closes.includes(item.uid))
-      .map(item => `Đợt ${shortDate(item)} tự kết thúc ngày ${dateTidy(item.to)}.`).join(' ');
-    if (counts && period) {
-      const filled = form.rows.filter(row => hasPrice(form.cells.get(cellKey(row, period))));
-      const changed = filled.filter(row => TIERS.some(tier => editedCell(row, period, tier))).length;
-      counts.innerHTML = `<b>${changed} nơi đi</b> đổi giá<br><span class="pm-note">${filled.length - changed} nơi đi giữ giá đợt trước</span>`;
-    }
-    const isDirty = dirty();
-    const chip = $('.price-dirty');
-    if (chip) { const n = editedCount(); chip.hidden = !isDirty; chip.textContent = `Chưa lưu${n ? ` · ${n} ô giá đổi` : ''}`; }
-    const hint = $('.pm-hint');
-    if (hint) {
-      const total = form.periods.length;
-      hint.textContent = isDirty ? 'Lưu xong, chuyến đang theo bảng ở tháng mở tự đổi giá.'
-        : total ? `${Math.min(total, SHOWN) < total && !ui.showAll ? `${SHOWN} đợt gần nhất. ` : ''}Ô đậm: giá khác đợt trước.` : '';
-      hint.classList.toggle('warn', isDirty);
-    }
+    const from = $('.price-new-from');
+    if (from) { const bad = errors.periods.has(freshOne()?.uid); from.classList.toggle('bad', bad); from.setAttribute('aria-invalid', String(bad)); }
+    const foot = $('.price-foot');
+    if (!foot) return;
+    const isDirty = dirty(), n = editedCount();
+    foot.dataset.on = isDirty || errors.size ? '1' : '';
+    foot.hidden = bar?.kind === 'ask' || !foot.dataset.on;
+    $('.price-dirty').textContent = isDirty ? `Chưa lưu${n ? ` · ${n} ô giá đổi` : ''}` : '';
   }
   function goTo(item) {
     if (!item) return;
-    if (item.period != null) { openPeriod(item.period); $('#pm-from')?.focus(); return; }
+    if (item.period != null) {
+      if (freshOne()?.uid !== item.period) openPeriod(item.period);
+      ($('#pm-from') ?? $('.price-new-from'))?.focus();
+      return;
+    }
     const [rowUid, periodUid, tier] = item.cell ?? [item.row];
-    if (ui.filter) ui.filter = '';
     if (periodUid != null && !visiblePeriods(check()).shown.some(period => period.uid === periodUid)) ui.showAll = true;
     render();
-    const input = tier ? $(`input[data-row="${rowUid}"][data-per="${periodUid}"][data-tier="${tier}"]`) : $(`input[data-row="${rowUid}"][data-f="kho"]`);
+    focusInput(tier ? `input[data-row="${rowUid}"][data-per="${periodUid}"][data-tier="${tier}"]` : `input[data-row="${rowUid}"][data-f="kho"]`);
+  }
+  function focusInput(selector) {
+    const input = $(selector);
     input?.focus();
     input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
-  function openPeriod(uid) { ui.side = 'period'; ui.period = uid; render(); }
+  const openPeriod = uid => { ui.side = 'period'; ui.period = uid; render(); };
   function addShips(names) {
     let added = 0;
     for (const name of names) {
@@ -656,14 +659,14 @@
       count += 1;
     }
     const added = addShips(names);
-    ui.side = 'ship';
+    ui.side = 'ship'; ui.period = null;
     render();
-    if (count || added) setBar('ok', `Đã dán ${[count ? `${count} dòng giá vào ${periods.size} đợt` : '', added ? `${added} shipper áp giá TT` : ''].filter(Boolean).join(' và ')}. Kiểm lại rồi bấm Lưu bảng giá.`);
+    if (count || added) setBar('ok', `Đã dán ${[count ? `${count} dòng giá vào ${periods.size} đợt` : '', added ? `${added} shipper áp giá TT` : ''].filter(Boolean).join(' và ')}. Kiểm lại rồi bấm Xem lại và lưu.`);
     else setBar('bad', 'Không thấy dòng giá nào. Trên Sheet chọn từ cột EFFECTIVE FROM tới TT PRICE rồi dán lại.');
   }
   // Dán một khối 1–2 cột vào ô giá: điền xuống từ hàng đang đứng theo thứ tự hàng đang hiện (cột 2 vào ô bên phải).
   function fillDown(el, text) {
-    const rows = visibleRows();
+    const rows = form.rows;
     const start = rows.findIndex(row => row.uid === Number(el.dataset.row));
     const period = form.periods.find(item => item.uid === Number(el.dataset.per));
     const tiers = el.dataset.tier === 'khach' ? ['khach', 'tt'] : ['tt'];
@@ -679,43 +682,43 @@
     setBar(count < lines.length ? 'bad' : 'ok', count < lines.length ? `Đã dán ${count} dòng; ${lines.length - count} dòng thừa vì hết hàng nơi đi. Thêm nơi đi rồi dán lại phần thừa.`
       : `Đã dán ${count} ô giá vào đợt ${periodLabel(period)}.`);
   }
-  // Đổi giá từ ngày (Q6 của BANG-GIA-01): đợt còn dùng kết thúc ngày liền trước, cột mới chép giá của chúng để sửa.
-  function newPeriod(text) {
-    const iso = isoOf(text);
-    const fail = message => { setBar('bad', message); $('.price-new-from')?.focus(); };
-    if (!iso) { fail('Ngày giá mới chưa đúng dạng ngày/tháng/năm, ví dụ 01/11/2026.'); return; }
+  // Giá mới từ ngày (Q6 của BANG-GIA-01): bấm là có ngay cột mới sát tên nơi đi, chép giá của các đợt còn dùng để sửa; gõ ngày
+  // ở đầu khung thì các đợt đó kết thúc ngày liền trước.
+  function newPeriod() {
     const open = form.periods.filter(period => !String(period.to).trim() && isoOf(period.from));
-    const latest = open.map(period => isoOf(period.from)).sort().at(-1);
-    if (latest && latest >= iso) { fail(`Ngày giá mới phải sau ${dmy(latest)}.`); return; }
-    const end = dmy(addDays(iso, -1));
-    const period = { uid: nextUid++, from: dmy(iso), to: '', fresh: true, closes: open.map(item => item.uid) };
+    const period = { uid: nextUid++, from: '', to: '', fresh: true, closes: open.map(item => item.uid) };
     const sources = [...open].sort((a, b) => isoOf(b.from).localeCompare(isoOf(a.from)));
+    if (!form.rows.length) form.rows.push({ uid: nextUid++, kho: '', den: '' });
     for (const row of form.rows) {
       const source = sources.find(item => hasPrice(form.cells.get(cellKey(row, item))));
       if (!source) continue;
       const cell = cellOf(row, source);
       for (const tier of TIERS) setCell(row, period, tier, cell[tier], cell[tier]);
     }
-    for (const item of open) item.to = end;
     form.periods.push(period);
-    bar = null;
-    ui.side = 'period'; ui.period = period.uid;
+    Object.assign(ui, { side: 'ship', period: null, tried: false });
     render();
-    setBar('info', open.length ? `Đã thêm cột giá từ ${dmy(iso)}, chép giá đang dùng. Sửa ô nào, ô đó tô vàng.` : `Đã thêm cột giá từ ${dmy(iso)}. Gõ hoặc dán giá vào cột mới.`);
-    const input = $(`input[data-per="${period.uid}"][data-tier="khach"]`);
-    input?.focus();
-    input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const box = $('.pm-scroll');
+    if (box) box.scrollLeft = 0;
+    $('.price-new-from')?.focus();
   }
-  // Sửa ngày đợt ở khối phải; đợt mới thì ngày kết thúc của đợt nó đã đóng đi theo. Gõ/rời ô chỉ cập nhật tại chỗ
-  // (không vẽ lại khi con trỏ đang sang ô kế bên); Enter, "Xong" hoặc đóng khối mới xếp lại cột theo ngày.
+  // Đang gõ dở ngày thì chưa báo sai; rời ô hay Enter mới báo. Ngày chưa dùng được thì đợt cũ vẫn để còn dùng.
+  function setNewFrom(el, final) {
+    const period = freshOne();
+    if (!period) return;
+    if (final) el.value = dateTidy(el.value);
+    period.from = final || isoOf(el.value) ? el.value : '';
+    const from = isoOf(period.from);
+    for (const item of form.periods) if (period.closes.includes(item.uid)) item.to = from && from > (isoOf(item.from) ?? '9') ? dmy(addDays(from, -1)) : '';
+    updateGrid();
+  }
+  // Sửa ngày đợt ở khối phải. Gõ/rời ô chỉ cập nhật tại chỗ (không vẽ lại khi con trỏ đang sang ô kế bên); Enter, "Xong"
+  // hoặc đóng khối mới xếp lại cột theo ngày.
   function setPeriodDate(el, final, resort) {
     const period = form.periods.find(item => item.uid === ui.period);
     if (!period) return;
     if (final) el.value = dateTidy(el.value);
     period[el.dataset.pf] = el.value;
-    if (el.dataset.pf === 'from' && period.fresh && isoOf(period.from)) {
-      for (const item of form.periods) if (period.closes.includes(item.uid)) item.to = dmy(addDays(isoOf(period.from), -1));
-    }
     if (resort) rerender(); else updateGrid();
   }
 
@@ -726,6 +729,7 @@
   // để thấy trước chuyến nào đổi giá, tổng còn nợ đổi bao nhiêu. Trang không tự tính tiền.
   async function startReview() {
     if (sending) return;
+    ui.tried = true;
     const errors = check();
     if (errors.size) {
       bar = null; renderBar();
@@ -774,42 +778,6 @@
     closeDialog();
     try { await api.read(); } catch { showNotice('Đã lưu bảng giá; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
     showNotice(savedNotice(outcome.result));
-  }
-  // Bảng giá đổi gì: so bảng đã lưu với bảng sắp gửi (chỉ là dữ liệu bảng, không phải tiền). Đợt mới thì so với đợt liền trước.
-  function tableChanges(before, after) {
-    const periods = table => new Map((table?.periods ?? []).map(item => [item.valid_from, item.valid_to ?? null]));
-    const flat = table => {
-      const map = new Map();
-      for (const item of table?.periods ?? []) for (const rate of item.rates ?? []) map.set(`${item.valid_from}|${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`, String(rate.unit_price_vnd));
-      return map;
-    };
-    const [old, now, oldRates, newRates] = [periods(before), periods(after), flat(before), flat(after)];
-    const lines = [];
-    for (const [from, to] of now) {
-      if (!old.has(from)) lines.push(`Thêm đợt giá từ ${dmy(from)}${to ? ` đến ${dmy(to)}` : ''}.`);
-      else if (old.get(from) !== to) lines.push(to ? `Đợt ${dmy(from)} kết thúc ngày ${dmy(to)}.` : `Đợt ${dmy(from)} dùng tiếp, bỏ ngày kết thúc.`);
-    }
-    for (const [from, to] of old) if (!now.has(from)) lines.push(`Bỏ đợt ${dmy(from)}${to ? ` – ${dmy(to)}` : ''}.`);
-    const starts = [...now.keys()].sort();
-    const rows = [];
-    let same = 0;
-    const byParts = (a, b) => { const [x, y] = [a.split('|'), b.split('|')]; return x.reduce((order, part, i) => order || part.localeCompare(y[i]), 0); };
-    for (const key of [...new Set([...oldRates.keys(), ...newRates.keys()])].sort(byParts)) {
-      const [from, kho, den, tier] = key.split('|');
-      let was = oldRates.get(key) ?? null;
-      const is = newRates.get(key) ?? null;
-      if (!old.has(from) && now.has(from)) {   // đợt mới: so với đợt liền trước có giá của cùng nơi đi, nơi đến, loại giá
-        was = null;
-        for (const start of starts.filter(start => start < from).reverse()) if (newRates.has(`${start}|${kho}|${den}|${tier}`)) { was = newRates.get(`${start}|${kho}|${den}|${tier}`); break; }
-      }
-      if (was === is) { same += 1; continue; }
-      rows.push({ kho, den, from, tier, was, is });
-    }
-    const ships = [new Set((before?.tt_shippers ?? []).map(keyOf)), new Set((after?.tt_shippers ?? []).map(keyOf))];
-    const added = [...ships[1]].filter(name => !ships[0].has(name)), removed = [...ships[0]].filter(name => !ships[1].has(name));
-    if (added.length) lines.push(`Thêm shipper áp giá TT: ${added.join(', ')}.`);
-    if (removed.length) lines.push(`Bỏ shipper áp giá TT: ${removed.join(', ')}.`);
-    return { lines, rows, same };
   }
   function renderReview() {
     const name = escape(live.customerName?.(customerId) ?? 'sổ khách');
@@ -874,11 +842,9 @@
     if (el.dataset.tier) { setCell(rowOf(el), periodOf(el), el.dataset.tier, el.value); updateGrid(); }
     else if (el.dataset.f) { rowOf(el)[el.dataset.f] = el.value; updateGrid(); }
     else if (el.dataset.pf) setPeriodDate(el, false, false);
-    else if (el.matches('.pm-find')) {
-      ui.filter = el.value;
-      const scroll = $('.pm-scroll');
-      if (scroll) { scroll.innerHTML = grid(check()); updateGrid(); }
-    }
+    else if (el.matches('.price-new-from')) setNewFrom(el, false);
+    else return;
+    if (bar?.undo) { bar = null; renderBar(); }
   });
   dialog.addEventListener('change', event => {
     const el = event.target;
@@ -894,6 +860,7 @@
       row[el.dataset.f] = el.value;
       updateGrid();
     } else if (el.dataset.pf) setPeriodDate(el, true, false);
+    else if (el.matches('.price-new-from')) setNewFrom(el, true);
   });
   dialog.addEventListener('paste', event => {
     const el = event.target;
@@ -907,10 +874,9 @@
       else if (el.dataset.tier) fillDown(el, text);
       else {
         // Dán cột tên vào ô Nơi đi: điền xuống, cột 2 là Nơi đến; hết hàng thì thêm hàng.
-        const rows = visibleRows();
-        let at = rows.findIndex(row => row.uid === Number(el.dataset.row));
+        let at = form.rows.findIndex(row => row.uid === Number(el.dataset.row));
         for (const cells of splitLines(text)) {
-          let row = rows[at];
+          let row = form.rows[at];
           if (!row) { row = { uid: nextUid++, kho: '', den: '' }; form.rows.push(row); }
           if (el.dataset.f === 'kho') { row.kho = keyOf(cells[0]); if (cells.length > 1) row.den = keyOf(cells[1]); } else row.den = keyOf(cells[0]);
           at += 1;
@@ -925,9 +891,8 @@
     }
   });
   function move(el, step) {
-    const rows = visibleRows();
-    const at = rows.findIndex(row => row.uid === Number(el.dataset.row));
-    const next = rows[at + step];
+    const at = form.rows.findIndex(row => row.uid === Number(el.dataset.row));
+    const next = form.rows[at + step];
     if (!next) return false;
     const selector = el.dataset.tier ? `input[data-row="${next.uid}"][data-per="${el.dataset.per}"][data-tier="${el.dataset.tier}"]` : `input[data-row="${next.uid}"][data-f="${el.dataset.f}"]`;
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -941,7 +906,12 @@
       // SO-GON-04 (L5): Enter và mũi tên xuống sang ô cùng cột hàng dưới, mũi tên lên sang hàng trên; ghi ô đang đứng như Enter.
       event.preventDefault();
       if (!move(el, event.key === 'ArrowUp' ? -1 : 1) && event.key === 'Enter') el.dispatchEvent(new Event('change', { bubbles: true }));
-    } else if (event.key === 'Enter' && el.matches('.price-new-from')) { event.preventDefault(); newPeriod(el.value); }
+    } else if (event.key === 'Enter' && el.matches('.price-new-from')) {
+      event.preventDefault();
+      setNewFrom(el, true);
+      const fresh = freshOne();
+      if (fresh && isoOf(fresh.from) && !check().periods.has(fresh.uid)) focusInput(`input[data-per="${fresh.uid}"][data-tier="khach"]`);
+    }
     else if (event.key === 'Enter' && el.dataset.pf) { event.preventDefault(); setPeriodDate(el, true, true); }
     else if (event.key === 'Enter' && el.id === 'pm-ship-new') { event.preventDefault(); $('.price-ship-add')?.click(); }
   });
@@ -950,59 +920,60 @@
     if (event.target === dialog) return;   // hộp nhập (CHUAN-GIAO-DIEN-01): bấm nền không làm gì, thoát bằng Đóng hay Esc
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.matches('.price-table-save')) { bar = null; startReview(); }
+    if (bar?.undo && !button.matches('.price-undo')) { bar = null; renderBar(); }
+    if (button.matches('.price-table-save')) { bar = null; renderBar(); startReview(); }
     else if (button.matches('.price-review-save')) api.track(save(button));
     else if (button.matches('.price-review-back')) { review = null; render(); $('.price-table-save')?.focus(); }
     else if (button.matches('.price-table-close')) requestClose();
     else if (button.matches('.price-discard')) closeDialog();
     else if (button.matches('.price-stay,.price-msg-close')) { bar = null; renderBar(); }
     else if (loading || failed) return;
-    else if (button.matches('.price-paste-open')) { ui.side = ui.side === 'paste' ? 'ship' : 'paste'; render(); $('#pm-paste-side')?.focus(); }
-    else if (button.matches('.price-new-open')) { ui.side = 'new'; ui.period = null; render(); $('.price-new-from')?.focus(); }
-    else if (button.matches('.price-new-ok')) newPeriod($('.price-new-from')?.value);
-    else if (button.matches('.price-new-cancel,.pm-side-close')) { ui.side = 'ship'; ui.period = null; render(); }
-    else if (button.matches('.pm-period')) { openPeriod(Number(button.dataset.per)); $('#pm-from')?.focus(); }
+    else if (button.matches('.price-undo')) { form = bar.undo; bar = null; render(); $('.price-grid-title')?.focus(); }
+    else if (button.matches('.price-revert')) undoable('Đã bỏ mọi thay đổi chưa lưu.', () => { form = fromServer(original); ui = freshUi(); });
+    else if (button.matches('.price-new-open')) { bar = null; newPeriod(); }
+    else if (button.matches('.pm-side-close')) { ui.side = 'ship'; ui.period = null; render(); }
+    else if (button.matches('.pm-period')) { openPeriod(Number(button.dataset.per)); ($('#pm-from') ?? $('#pm-to'))?.focus(); }
     else if (button.matches('.pm-older')) { ui.showAll = !ui.showAll; render(); }
     else if (button.matches('.pm-goto')) goTo(errorList[Number(button.dataset.i)]);
+    else if (button.matches('.pm-den-add')) { ui.den = true; render(); $('input[data-f="den"]')?.focus(); }
     else if (button.matches('.price-row-add')) {
-      ui.filter = '';
       const row = { uid: nextUid++, kho: '', den: '' };
       form.rows.push(row);
       render();
-      $(`input[data-row="${row.uid}"][data-f="kho"]`)?.focus();
+      focusInput(`input[data-row="${row.uid}"][data-f="kho"]`);
     } else if (button.matches('.price-outside-add')) {
       const added = outsideOrigins().map(([name]) => ({ uid: nextUid++, kho: name, den: '' }));
       form.rows.push(...added);
-      ui.filter = '';
       render();
-      setBar('info', `Đã thêm ${added.length} hàng nơi đi, chưa có giá. Gõ giá vào cột đợt cần dùng rồi bấm Xem lại và lưu.`);
-      const latest = sorted().at(-1);
-      const input = latest && $(`input[data-row="${added[0]?.uid}"][data-per="${latest.uid}"][data-tier="khach"]`);
-      (input ?? $(`input[data-row="${added[0]?.uid}"][data-f="kho"]`))?.focus();
-      input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      const target = mainPeriod(check());
+      focusInput(target ? `input[data-row="${added[0]?.uid}"][data-per="${target.uid}"][data-tier="khach"]` : `input[data-row="${added[0]?.uid}"][data-f="kho"]`);
     } else if (button.matches('.price-row-drop')) {
-      const uid = Number(button.dataset.row);
-      form.rows = form.rows.filter(row => row.uid !== uid);
-      render();
+      const row = rowOf(button);
+      const drop = () => { form.rows = form.rows.filter(item => item !== row); };
+      if (used(row)) undoable(`Đã bỏ ${keyOf(row.kho) || 'hàng không tên'}${keyOf(row.den) ? ` → ${keyOf(row.den)}` : ''}.`, drop);
+      else { drop(); render(); }
     } else if (button.matches('.price-period-drop')) {
-      const uid = Number(button.dataset.per);
-      const period = form.periods.find(item => item.uid === uid);
-      // Bỏ đợt mới vừa thêm thì đợt nó đã đóng lại còn dùng như trước.
-      if (period?.fresh) for (const item of form.periods) if (period.closes.includes(item.uid)) item.to = '';
-      form.periods = form.periods.filter(item => item.uid !== uid);
-      ui.side = 'ship'; ui.period = null;
-      render();
-      setBar('info', `Đã bỏ đợt ${period ? periodLabel(period) : ''}. Bảng giá chỉ đổi khi bấm Lưu.`);
+      const period = periodOf(button);
+      undoable(period.fresh ? 'Đã bỏ giá mới.' : `Đã bỏ đợt ${periodLabel(period)}.`, () => {
+        // Bỏ đợt mới vừa thêm thì đợt nó đã đóng lại còn dùng như trước.
+        if (period.fresh) for (const item of form.periods) if (period.closes.includes(item.uid)) item.to = '';
+        form.periods = form.periods.filter(item => item !== period);
+        Object.assign(ui, { side: 'ship', period: null, tried: false });
+      });
     } else if (button.matches('.price-ship-add')) {
       const input = $('#pm-ship-new');
       const added = addShips([input?.value ?? '']);
       render();
       if (!added && input?.value.trim()) setBar('bad', 'Shipper này đã có trong danh sách giá TT.');
       $('#pm-ship-new')?.focus();
-    } else if (button.matches('.price-ship-move')) { addShips([button.dataset.name]); render(); }
-    else if (button.matches('.price-ship-drop')) { form.ships.splice(Number(button.dataset.s), 1); render(); }
+    } else if (button.matches('.price-ship-tier')) {
+      const { name, gia } = button.dataset;
+      if (gia === 'tt') addShips([name]); else form.ships = form.ships.filter(ship => keyOf(ship) !== name);
+      render();
+      [...dialog.querySelectorAll('.price-ship-tier')].find(item => item.dataset.name === name && item.dataset.gia === gia)?.focus();
+    }
   });
-  // Esc: đóng câu hỏi đang hiện, rồi khối đang mở bên phải, rồi mới đóng khung (hỏi lưu nếu còn thay đổi).
+  // Esc: đóng câu hỏi đang hiện, rồi khối ngày của đợt bên phải, rồi mới đóng khung (hỏi lưu nếu còn thay đổi).
   if (typeof document.addEventListener === 'function') document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !form) return;
     if (review) { review = null; render(); } else if (bar?.kind === 'ask') { bar = null; renderBar(); } else if (ui.side !== 'ship' && !loading && !failed) { ui.side = 'ship'; ui.period = null; render(); } else requestClose();
