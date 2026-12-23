@@ -77,17 +77,20 @@ DECLARE
       'set_fee_columns(text,jsonb,jsonb)', 'get_fee_type_overview()',  -- COT-PHU-PHI-02
       'set_book_fee_columns(bigint,bigint,text,jsonb)',  -- COT-PHU-PHI-03
       'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  -- COT-CUOC-TAU-01
-      'set_customer_vat(bigint,bigint,text,date,text,boolean)', 'preview_customer_vat(bigint,date,text)', 'get_fee_types()',
+      'set_cell_note(bigint,bigint,text,jsonb,text,text)', 'get_cell_notes(bigint)',  -- GHI-CHU-CHUYEN-01
+      'set_customer_vat(bigint,bigint,text,jsonb,boolean)', 'preview_customer_vat(bigint,jsonb)', 'get_fee_types()',
       'attach_receipt_image(bigint,bigint,text,text,text,bytea)', 'remove_receipt_image(bigint,bigint,text,bigint,text)',
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',
       'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
       'preview_price_table(bigint,bigint,text,jsonb)',
       'delete_rows(bigint,bigint,text,jsonb)', 'preview_delete_rows(bigint,bigint,text,jsonb)',  -- NUT-XOA-DONG-02
       'edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)',  -- SUA-DC-THANG-01
+      'void_trip_fees(bigint,bigint,text,jsonb)',  -- XOA-PHI-MOT-LENH-01
       'get_price_table(bigint)', 'get_price_status(bigint)',
       'record_reminder(bigint,text)', 'get_reminders()', 'get_receipt_book(date)', 'get_trip_month(date)', 'find_container(text)', 'find_duplicate_containers(integer)', 'get_month_customers(date)', 'get_month_end_totals(date,date)', 'get_activity(date)',
       'link_zalo(text,bigint)', 'unlink_zalo(text,bigint,text)', 'get_zalo_links()',
       'record_mark(jsonb)', 'cancel_mark(bigint,text)', 'get_marks(bigint,text)',
+      'add_mark_image(bigint,text,bytea)', 'get_mark_image(bigint,bigint)',  -- GHI-CHU-KHACH-01
       'record_cash_review(jsonb)', 'get_cash_reviews(jsonb)',  -- ZALO-THU-CHI-01 PR-3
       'get_safety_net(jsonb)',  -- LUOI-AN-TOAN-01: máy canh, chỉ app
       'schema_level()'];  -- Audit SQL 23/11/2026 (F1): API bắt tay mức lược đồ

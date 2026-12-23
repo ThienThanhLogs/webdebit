@@ -29,10 +29,12 @@ Tiêu chí thêm (ca harness `VAT-SO.02`, `test-so-khach-v7-vat-browser.js`):
 - [x] Diễn tập trên bản sao DB `hao` trước migration; đối soát tổng mọi sổ trước/sau ([nhật ký](../docs/deploys/2026-11-30-vat-so-goc.md)).
 - [ ] Người dùng đặt VAT cho sổ cần bật trên `hao` và xác nhận số.
 
+**Sửa đổi VAT-SO-03 (23/12/2026, [quyết định](../docs/decisions/vat-so-03.md)), thay các đoạn dưới khi mâu thuẫn:** mỗi tháng một mức 8% hoặc 10% và một bộ khoản chịu VAT, xem [mục cuối](#tự-chọn-khoản-chịu-vat-vat-so-03).
+
 ## Người dùng và luồng
 
 - **Người lập sổ** (kế toán công nợ): mở sổ khách → nút **VAT** trên thanh chuyến (trước 4/12/2026: menu Cài đặt) → chọn *VAT 8%*: `Không` / `Trên đơn giá` / `Trên cả
-  chuyến (giá + phụ phí)`, kèm *Áp từ tháng* (mặc định tháng đang mở). Lưu thì Lịch sử ghi "Bật VAT 8% trên … từ tháng …,
+  chuyến (giá + phụ phí)`, kèm *Từ tháng* (mặc định tháng đang xem). Lưu thì Lịch sử ghi "Bật VAT 8% trên … từ tháng …,
   trước → sau". Tháng áp phải đang mở; tháng khóa thì báo "Mở khóa tháng MM/YYYY trước" như các thao tác tiền khác.
 - **Trên bảng tháng**: chuyến của tháng có VAT có thêm cột `VAT` (chỉ đọc) trước `Thành tiền`; `Thành tiền` = trước thuế +
   VAT. Dòng Tổng tháng, Phát sinh, Còn nợ, tuổi nợ, nhắc nợ, Tổng quan, Bảng thu, Báo cáo tháng đều dùng số đã có VAT.
@@ -124,3 +126,37 @@ file `.rollback.sql` bỏ bảng và hàm.
 5. Không tự đối soát tháng cũ khi bật (giả định chưa kiểm: chưa rõ khách nào đã trả số có VAT).
 6. Cố định 8%; DB lưu `rate_pct` để đổi sau.
 7. Báo cáo chỉ dùng số đã gồm VAT; cột VAT riêng chỉ ở bảng tháng của sổ và debit note.
+
+## Tự chọn khoản chịu VAT (VAT-SO-03)
+
+ĐÃ CHỐT và ĐÃ TRIỂN KHAI 23/12/2026 ([nhật ký](../docs/deploys/2026-12-23-vat-tung-khoan.md)); người dùng đã xem bản chạy ở máy và đồng ý đưa lên web (chat 23/12/2026, [`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
+
+**Vấn đề.** Hộp cũ bắt chọn tháng rồi chọn một trong ba cách tính; không đặt được khoản nào chịu VAT, khoản nào không; mức 8% viết cứng, mà mức này chỉ tới hết 31/12/2026. Lịch sử từ 30/11 tới 23/12/2026 (chỉ đọc, chỉ đếm): 26 lần đặt trên 8 sổ, 11 lần cho tháng cũ, nhiều lần đổi qua lại trong vài phút.
+
+**Màn**
+
+- Bảng khoản × tháng, mỗi ô là có hay không. Bấm hoặc kéo qua ô để đổi, như Excel. Bấm tên khoản là cả hàng, bấm tên tháng là cả chuyến của tháng đó.
+- Mỗi tháng một cột có vạch dọc hai bên, năm ghi ở hàng trên, vạch đậm giữa hai năm và trước cột "Về sau" (từ tháng liền sau tháng hiện tại trở đi). Mở ở tháng đang xem.
+- Hàng đầu là mức VAT, 8% hoặc 10%. Kéo ở hàng này chỉ đổi mức, kéo ở các khoản không đụng mức.
+- Không có số tiền trong hộp (người dùng bỏ 23/12/2026); số mới thấy ở sổ ngay sau khi lưu. Tên cột VAT của bảng chuyến ghi mức của tháng đang xem.
+- Bảo hiểm và Cước tàu trả hộ luôn có hàng khi sổ có khoản đó, mặc định không tích.
+
+**Dữ liệu.** `sokhach.customer_vat` thêm `tax_price`, `tax_other`, `tax_except`; `base` nhận thêm `custom`. Mốc cũ không sửa, view `v_vat_mark` suy ra bộ khoản của ba cách cũ. Bộ trùng một cách cũ thì ghi bằng tên cách đó. `except` là các loại ngược với `other` (phụ phí nói chung), nên loại thêm sau này và tiền không tách được loại đều theo `other`.
+
+**API**
+
+- `GET /api/v7/books/vat/preview?customer=&settings=`: `settings` là mảng JSON, được rỗng. Trả danh sách khoản của sổ, số chuyến nghi có VAT gõ tay, phần nợ đổi.
+- `POST /api/v7/books/vat`: `settings` gồm `{month, onward, rate_pct, price, other, except}`; `onward` là từ tháng đó trở đi, đè mọi mốc sau. `confirm_typed` như trước.
+- `GET` sổ: mỗi mốc trong `vat` có thêm `rate_pct, price, other, except`; thêm `vat_exempt` là mã hai loại mặc định không chịu VAT.
+- Lịch sử: `vat.ranges` trước và sau, mỗi khoảng tháng một bộ. Sự kiện cũ vẫn đọc được.
+
+**Tiêu chí**
+
+- [x] Migration không đổi một đồng: so từng dòng trước và sau trong cùng giao dịch, lệch thì hủy cả lượt (`VAT_AMOUNT_CHANGED`). Áp hai lần, lùi, áp lại đều đúng.
+- [x] 40 bộ ngẫu nhiên trên 16 dòng, 5 tháng khớp phép tính viết riêng trong test (ca `VAT-SO.04`).
+- [x] Đặt một tháng không đổi tháng khác; "Về sau" đè các mốc sau; bộ không đổi gì thì `NO_CHANGE`.
+- [x] Chưa xác nhận khoản đúng bằng 8% hay 10% đơn giá thì không ghi.
+- [x] Phiếu thu phân bổ lại theo nợ cũ trước trong cùng lệnh.
+- [x] Trình duyệt với máy chủ giả: kéo ô, mức 10%, bàn phím, nháp, mất mạng, debit note theo sổ (`test-so-khach-v7-vat-browser.js`).
+- [x] Diễn tập trên bản sao DB `hao` ngày 23/12/2026 (chỉ đếm): 260 sổ, nội dung sổ trước và sau migration trùng hoàn toàn, lùi rồi áp lại cũng trùng; đặt thử bộ ngẫu nhiên trên 30 sổ, tính lại riêng 3.392 dòng, không dòng nào lệch; 8 sổ đang có VAT chuyển 10% từ 1/2027 thì nợ tới nay không đổi. Cùng ngày, chạy API thật và màn thật trên bản sao: mở hộp ở 43 sổ, không lỗi; lưu 10% từ 1/2027 trên 8 sổ đó, đọc lại đúng, nợ không đổi.
+- [ ] Người dùng xem ở máy và đồng ý.

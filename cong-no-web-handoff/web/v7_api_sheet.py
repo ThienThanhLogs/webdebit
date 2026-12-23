@@ -46,20 +46,23 @@ from v7_ps_queue import load_ps_snapshot, project_ps
 from v7_psql import Psql
 from v7_road_queue import NOTE as ROAD_NOTE
 from v7_road_queue import (
-    build_road_queue,
+    cached_road_queue,
     load_road_snapshot,
     project_choices,
     project_road,
+    road_row_books,
 )
 from v7_sheet_queue import (
+    MACHINE_REFUSED,
+    auto_enabled,
     build_queue,
+    gone_trips,
     load_baseline,
     load_snapshot,
     project_booking_prices,
     project_customer,
-    removed_trips,
 )
-from v7_sheet_task_keep import SOURCE_SCOPES, source_kept
+from v7_sheet_task_keep import SOURCE_SCOPES, dropped_rows, source_kept
 
 SHEET_SNAPSHOT_PATH = os.getenv("WEBDEBIT_SNAPSHOT_PATH", "/var/lib/webdebit-sheet-sync/snapshot.json")
 # GĐ2 NGUON-CHUYEN-01: runner ghi CONT_BO cạnh snapshot.json khi bật WEBDEBIT_ROAD_SNAPSHOT_PATH; chưa có file thì không có việc.
@@ -306,7 +309,7 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                if row.get("customer_id") == ledger.get("customer_id") and row.get("review_status") == "NEEDS_PRICE"]
     other_containers, other_legacy = other_book_checks(runner, ledger, waiting, actor)
     result = project_customer(queue, ledger, other_containers, other_legacy, family_book_ids(customers, ledger),
-                              tab_rows_of_book(ledger, customers))
+                              tab_rows_of_book(ledger, customers), machine=auto_enabled("text"))
     from v7_sheet_task_keep import trip_identity
     assigned = {}
     for event in ledger.get("events", []):
@@ -335,42 +338,35 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                       "suggested_books": suggested})
     # CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet chỉ để xem; dòng người đã gán sang sổ khác thì không còn chờ ở sổ này.
     waiting = [row for row in result.get("waiting_items") or [] if trip_identity(row) not in assigned]
-    removed = result["removed_items"] + road_removed(ledger)
+    removed, cancelled = (sea + road for sea, road in zip((result["removed_items"], result["cancelled_items"]), road_removed(ledger, customers), strict=True))
     return {**result, "items": items, "new_count": sum(r["sync_state"] == "NEW" and not r["closed"] for r in items),
             "conflict_count": sum(r["sync_state"] == "CONFLICT" and not r["closed"] for r in items),
-            "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed),
+            "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed), "cancelled_items": cancelled,
             # GIA-BOOKING-01: gợi ý giá booking cho chuyến chưa có đơn giá, chỉ theo dòng đã gắn đúng sổ này (hàng chờ trước khi
             # nhận dòng chưa gắn sổ của cả nhà); Việc cần làm hiện nút điền, người vẫn bấm Ghi giá rồi Xác nhận.
             "booking_prices": project_booking_prices(base, ledger)}
 
 
 NO_PRICE_SNAPSHOT: dict = {"rows": [], "sha256": None}   # thiếu bản chụp giá: một đối tượng cố định để bộ nhớ hàng chờ chuyến bộ vẫn trúng
-_ROAD: list = [None, None, None, None]   # [road.json, prices.json, khóa danh sách khách, hàng chờ chuyến bộ]
-_ROAD_LOCK = threading.Lock()
 
 
-def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
-    key = json.dumps(customers, sort_keys=True, ensure_ascii=False, default=str)
-    with _ROAD_LOCK:
-        held_road, held_prices, held_key, held_queue = _ROAD
-        if held_road is road and held_prices is prices and held_key == key:
-            return held_queue
-    queue = build_road_queue(road, prices, customers)
-    with _ROAD_LOCK:
-        _ROAD[:] = [road, prices, key, queue]
-    return queue
-
-
-def road_removed(ledger: dict) -> list[dict]:
+def road_removed(ledger: dict, customers: list[dict]) -> tuple[list[dict], list[dict]]:
     """Chuyến bộ đồng bộ mà road.json không còn dòng cùng container ±3 ngày (MAY-XOA-CHUYEN-01, bổ sung 12/12/2026): đi chung
-    `removed_items` với chuyến biển (chữ báo, nút Giữ, máy xóa sau một giờ). Thiếu hay hỏng road.json thì không báo, không đoán."""
+    `removed_items` với chuyến biển; dòng bị gạch ngang thì chung `cancelled_items` (BOOKING-GACH-01). Thiếu hay hỏng road.json thì không báo."""
     if not any(trip.get("note") == ROAD_NOTE for trip in ledger.get("trips") or []) or not os.path.exists(ROAD_SNAPSHOT_PATH):
-        return []
+        return [], []
     try:
         road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
     except ValueError:
-        return []
-    return removed_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)
+        return [], []
+    row_books = {}
+    if any(row.get("status") == "CANCELLED" for row in road["rows"]):   # chỉ khi có dòng bị gạch mới cần biết dòng khác là của sổ nào
+        try:
+            prices = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH) if os.path.exists(PRICE_SNAPSHOT_PATH) else NO_PRICE_SNAPSHOT
+        except ValueError:
+            prices = NO_PRICE_SNAPSHOT   # thiếu lịch sử tab thì thêm tên chưa rõ sổ, tức thêm chuyến để người chọn
+        row_books = road_row_books(road, cached_road_queue(road, prices, customers), customers)
+    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop"), "row_books": row_books}, ledger, note=ROAD_NOTE)[:2]
 
 
 def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:
@@ -648,8 +644,8 @@ def resolve_sheet_conflict(raw: bytes, runner: Psql, actor: str) -> tuple[int, d
             or request["target_kind"] not in ("trip", "legacy")
             or request["field"] not in ("carrier", "shipper", "origin", "destination", "event_date", "booking")
             or request["decision"] not in ("keep_web", "use_sheet")
-            # Sheet date goes through the normal date edit; posted booking is kept (BOOKING-EDIT-01).
-            or (request["field"] in ("event_date", "booking") and request["decision"] != "keep_web")
+            # Người lấy ngày Sheet bằng lệnh sửa ô ngày (hỏi khi sang tháng khác); booking thì lấy ở đây (THEO-BOOKING-01).
+            or (request["field"] == "event_date" and request["decision"] != "keep_web")
             or (request["field"] == "booking" and request["target_kind"] != "trip")
             or not isinstance(request["idempotency_key"], str)
             or not 1 <= len(request["idempotency_key"]) <= 128
@@ -678,6 +674,8 @@ def resolve_sheet_conflict(raw: bytes, runner: Psql, actor: str) -> tuple[int, d
     target_value = (row.get("existing_values") or {}).get(request["field"])
     if not isinstance(sheet_value, str) or (target_value is not None and not isinstance(target_value, str)):
         bad("INVALID_SHEET_RESOLUTION")
+    if request["field"] == "booking" and request["decision"] == "use_sheet" and not sheet_value.strip():
+        bad("INVALID_SHEET_RESOLUTION")   # ô booking trống trên Sheet không xóa số booking của sổ
     try:
         if load_snapshot(SHEET_SNAPSHOT_PATH)["sha256"] != request["snapshot_sha256"]:
             raise ApiError(409, "STALE_SHEET", "Sheet đã đổi. Tải lại rồi thử lại.")
@@ -775,7 +773,7 @@ def keep_sheet_task(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
                     and r.get("source_fingerprint") == request["source_fingerprint"]][:1]   # một chuyến có thể có vài câu cùng dòng PS
             current = ps_web_value(ledger, target["kind"], target["id"])
         else:
-            rows = [r for r in sheet_projection(runner, ledger, actor)["removed_items"] if r["trip_id"] == target["id"]]
+            rows = [r for r in dropped_rows(sheet_projection(runner, ledger, actor)) if r["trip_id"] == target["id"]]
             trip = next((r for r in ledger.get("trips", []) if r["id"] == target["id"]), {})
             current = web_value(trip)
     except ValueError as exc:
@@ -827,7 +825,7 @@ def booking_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
 # Tên hàm, không phải hàm đã gắn: test và chỗ vá module phải thấy bản đang dùng lúc gọi.
 PROJECTION_PARTS = (
     ("sheet_sync", "sheet_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0,
-                                        "removed_items": [], "removed_count": 0, "booking_prices": {}}),
+                                        "removed_items": [], "removed_count": 0, "cancelled_items": [], "booking_prices": {}}),
     ("ps_fees", "ps_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
     ("insurance", "insurance_projection", {"unavailable": True, "review": [], "done": [], "review_count": 0}),
     ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
@@ -891,6 +889,7 @@ def projection_sources() -> tuple:
         else:
             found.append((path, stat.st_mtime_ns, stat.st_size))
     found.append(("insurance_index_complete", INSURANCE_INDEX.complete))
+    found.append(("machine_refused", len(MACHINE_REFUSED)))   # THEO-BOOKING-01: ô máy thử mà DB từ chối thành việc của người
     return tuple(found)
 
 

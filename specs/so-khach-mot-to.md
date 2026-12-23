@@ -26,7 +26,7 @@ Người nhập và kế toán, máy tính 1265×560 (150%), làm cả ngày; ng
 1. Mở sổ: đọc tên khách, còn nợ hiện tại; tháng đang xem đã chọn sẵn.
 2. Đọc tháng: nợ đầu tháng, phát sinh, đã thu, nợ cuối tháng ở cột trái; từng phiếu thu của tháng ở cột phải, mới nhất ở dưới.
 3. Làm việc còn thiếu: bấm "Cần xử lý (n)", bảng chỉ còn các chuyến có việc, con trỏ đứng ở ô đầu tiên. Gõ giá, Enter thì sang chuyến thiếu giá kế tiếp. Bấm lại nút hoặc Esc thì về đủ bảng.
-4. Ghi phiếu thu: gõ số tiền, chọn hình thức, xem lại nợ trước và sau, ghi. Bấm đúp ở "Xem lại phiếu" không ghi phiếu.
+4. Ghi phiếu thu: gõ số tiền, chọn hình thức, xem lại nợ trước và sau, ghi. Bấm đúp ở "Xem lại" không ghi phiếu.
 5. Cuộn sâu: tên khách, còn nợ, dải tháng, nợ cuối tháng, tiêu đề cột và dòng tổng vẫn thấy.
 
 ## Đầu ra
@@ -40,7 +40,7 @@ Trang `so-khach-v7-live.html` có đầu sổ một hàng, dải tháng có ch�
 | Đầu sổ | `total_outstanding_vnd` | `so-khach-v7-head-ui.js`, `renderShell` | Nhãn hai dòng cạnh số; "tạm tính" khi còn chuyến chưa tính vào nợ |
 | Dải tháng | `months`, việc của từng tháng | `monthStrip`, `monthWork` | Viên chọn tháng, chấm báo việc, chữ "tháng này" trong viên |
 | Số nợ tháng | `prior_months_vnd`, `charges_vnd`, `received_vnd`, `end_of_month_vnd` | `monthBar` | Cột trái của tờ, mỗi số một dòng; "Nợ cuối tháng" chung hàng với thanh bảng chuyến (cửa sổ tới 1100px thì là dòng cuối của cột) |
-| Phiếu thu | `receipts`, khoản thu sổ gốc, cấn trừ, phiếu đã hủy | `so-khach-v7-pay-ui.js` | Danh sách chia cột theo bề rộng, bỏ cột "Trừ nợ vào tháng", tối đa ba hàng rồi "Xem cả n phiếu" |
+| Phiếu thu | `receipts`, khoản thu sổ gốc, cấn trừ, phiếu đã hủy | `so-khach-v7-pay-ui.js` | Danh sách một cột, bỏ cột "Trừ nợ vào tháng", ba phiếu mới nhất rồi "Xem cả n phiếu" |
 | Bảng chuyến | `trips`, `legacy_rows`, chuyến Sheet, booking | `trips-ui`, `month-ui`, `kieu-bang-ui` | Mỗi chuyến một dòng 35px, tiêu đề nền đậm, bỏ ba màu nhóm cột, bề rộng cột theo chữ và số của tháng, dòng tổng dính đáy, ngày dd/mm |
 | Việc còn thiếu | `is_missing_price`, câu hỏi phụ phí, chuyến Sheet chờ | `loc-ui`, `ps-ui`, `sheet-ui` | Nút "Cần xử lý (n)" lọc bảng, thay các dải nhắc nói lại điều đã có trong bảng |
 | Hộp phiếu thu | API `receipt`, `receipt/preview` | `so-khach-v7-entry-ui.js` | Khung giữa màn, hai bước cùng khung, chặn bấm đúp |
@@ -65,9 +65,9 @@ Không đổi API, SQL, quyền. Mọi số lấy nguyên từ bản GET; tổng
 ## Tiêu chí nghiệm thu
 
 - [x] Dữ liệu giả 30 chuyến: thấy trọn 8 dòng ở 1265×560, 13 ở 1280×800, 16 ở 1440×900, 22 ở 1920×1080, 7 ở 390×844.
-- [x] Vị trí bảng chuyến không đổi khi tháng có 0, 1, 2, 3, 9, 20 phiếu (chưa bấm "Xem cả").
+- [x] Vị trí bảng chuyến không đổi khi tháng có 0, 1, 2 phiếu; từ ba phiếu trở lên thấp hơn đúng một dòng 32px, bao nhiêu phiếu cũng vậy (chưa bấm "Xem cả"; sửa 23/12/2026 khi phiếu thu về một cột).
 - [x] "Cần xử lý" chỉ hiện chuyến có việc, gõ giá rồi Enter tới chuyến kế tiếp, hết giá phải gõ thì báo.
-- [x] Bấm đúp "Xem lại phiếu" không ghi phiếu; bước xem lại có nợ trước và sau; phiếu giống phiếu đã có vẫn phải xác nhận.
+- [x] Bấm đúp "Xem lại" không ghi phiếu; bước xem lại có nợ trước và sau; phiếu giống phiếu đã có vẫn phải xác nhận.
 - [x] Bộ quét bố cục không có lỗi nào ở 390, 800, 1280px, kể cả khi đang lọc.
 - [x] Test trình duyệt của Sổ khách, `npm run check:may`, `ci-ok` xanh ([PR #1109](https://github.com/ThienThanhLogs/webdebit/pull/1109)).
 - [ ] Người dùng tự đi hết luồng trên bản thử hoặc web thật và xác nhận.
@@ -96,6 +96,8 @@ Số dòng chuyến thấy trọn khi vừa mở, tháng 30 chuyến, cùng dữ
 | 390×844 | 6 / 6 / 6 / 6 | 7 |
 
 Bản trước, dòng chuyến đầu tiên lùi xuống theo số phiếu (1265×560: từ 396px tới 962px); bản này luôn ở một chỗ (246px).
+
+Từ khi phiếu thu về một cột (23/12/2026), cột "Bản này" đúng cho tháng tới hai phiếu; tháng từ ba phiếu trở lên bảng chuyến lùi thêm 32px.
 
 - Test mới: `test-so-khach-v7-mot-dong-browser.js` (mỗi chuyến một dòng, chấm và số đếm khớp bộ lọc, chữ bị cắt ở dòng chờ vẫn đọc đủ được); `test-so-khach-v7-kieu-o-browser.js` (tiền điều chỉnh cùng kiểu với tiền chuyến, dòng đang rê hay đang tích một kiểu, vùng ô đang chọn đủ bốn cạnh ở cột ghim, nút tắt và viền tiêu điểm nhìn ra được); test đang lọc ở cửa sổ hẹp trong `test-so-khach-v7-ps-browser.js`; các test cũ đổi theo DOM mới, giữ điều đang kiểm.
 - Lệnh lái màn và bộ quét bố cục chạy hết các trạng thái, không lỗi. Bộ quét bắt được một lỗi thật (đang lọc ở cửa sổ 800px thì ba nút hình bị cắt), đã sửa và có test giữ.

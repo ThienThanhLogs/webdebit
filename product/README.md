@@ -75,7 +75,7 @@ AI chịu trách nhiệm dẫn dắt trao đổi khi người dùng giao một �
 
 | Loại yêu cầu | Cách bắt đầu |
 | --- | --- |
-| Lỗi rõ ràng, sửa nhỏ, yêu cầu kỹ thuật đã cụ thể | Kiểm hiện trạng và thực hiện trong phạm vi; hỏi nếu phát hiện điểm chưa rõ có ảnh hưởng đáng kể |
+| Lỗi rõ ràng, sửa nhỏ, yêu cầu kỹ thuật đã cụ thể | Kiểm hiện trạng và thực hiện trong phạm vi; hỏi nếu phát hiện điểm chưa rõ có ảnh hưởng đáng kể; lỗi đụng tiền theo [SUA-LOI-01](../docs/decisions/sua-loi-01.md) |
 | Ý tưởng, yêu cầu mơ hồ, thiết kế/luồng mới hoặc thay đổi lớn | Elicitation và playback; nghiên cứu bằng chứng, xác nhận phần chưa rõ trước khi đầu tư triển khai |
 | Quy tắc nghiệp vụ, tiền, quyền hoặc quyết định còn mở | Đối chiếu quyết định hiện hành; hỏi chủ nghiệp vụ và ghi nội dung được chốt trước phần phụ thuộc |
 
@@ -100,3 +100,4 @@ Kiểm `npm run check` có bước `lint:product` đọc hồ sơ initiative và
 
 - [Mẫu Initiative](initiatives/_template.md).
 - [SK-001 · Hiệu quả sử dụng Sổ khách](initiatives/sk-001.md) là bài toán thử mô hình mới. Các việc đang phát triển vẫn đi theo nhánh/PR và quyết định của chúng.
+- [BCT-001 · Báo cáo tháng trả lời được hai câu hỏi](initiatives/bct-001.md).

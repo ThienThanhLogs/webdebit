@@ -13,13 +13,19 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 1
 select,.nhom button{height:36px;border:1px solid var(--control-line);background:var(--surface);color:var(--control-ink)}
 select{padding:0 8px;border-radius:var(--radius-control);max-width:260px}
 .nhom{display:inline-flex}
+.nhom[hidden]{display:none}
 .nhom button{padding:0 14px;cursor:pointer}
 .nhom button:first-child{border-radius:var(--radius-control) 0 0 var(--radius-control)}
 .nhom button:last-child{border-radius:0 var(--radius-control) var(--radius-control) 0;border-left:0}
 .nhom button:hover{background:var(--control-hover)}
 .nhom button[aria-pressed=true]{background:var(--nav);border-color:var(--nav);color:#fff;font-weight:600}
 #tin{margin-left:auto;color:var(--ink-2)}
+#thieu{flex-basis:100%;margin:0;padding:6px 10px;border-radius:var(--radius-control);background:var(--warning-soft);border:1px solid var(--warning-line);color:var(--ink)}
 main{position:relative;flex:1;min-height:0;overflow:hidden}
+#cho{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;font-size:16px;color:var(--ink-2)}
+#cho[hidden]{display:none}
+#cho p{margin:0}
+#cho button{min-height:40px;padding:0 18px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);cursor:pointer}
 iframe{position:absolute;top:0;left:0;border:0;background:var(--surface);transform-origin:0 0;visibility:hidden}
 iframe.hien{visibility:visible}
 </style>
@@ -29,18 +35,44 @@ iframe.hien{visibility:visible}
   <select id="man" aria-label="Màn"></select>
   <div class="nhom" id="ban" role="group" aria-label="Bản"><button type="button" data-v="truoc">Trước</button><button type="button" data-v="sau">Sau</button></div>
   <div class="nhom" id="kho" role="group" aria-label="Cỡ màn"><button type="button" data-v="may">Máy tính</button><button type="button" data-v="dt">Điện thoại</button></div>
+  <div class="nhom" id="nguon" role="group" aria-label="Nguồn"><button type="button" data-v="that">Web thật</button><button type="button" data-v="gia">Dữ liệu giả</button></div>
   <span id="tin" role="status"></span>
+  <p id="thieu" role="alert" hidden></p>
 </header>
-<main></main>
+<main><div id="cho" role="status"><p>Đang mở màn…</p><button type="button" hidden>Thử lại</button></div></main>
 <script>
 'use strict';
 // Hai khung chồng lên nhau, luôn nạp sẵn cả hai: bấm Trước / Sau là đổi tại chỗ nên mắt thấy ngay chỗ khác.
+// Nguồn Web thật: khung mở web đang chạy (chỉ đọc), Sau là web đó với file nhánh đã sửa. Nguồn Dữ liệu giả: bản thử.
 const $ = id => document.getElementById(id);
 const NAMES = { truoc: 'Trước', sau: 'Sau' };
 const frames = {};
-const chosen = { ban: 'sau', kho: 'may' };
+const chosen = { ban: 'sau', kho: 'may', nguon: 'that' };
 const DESKTOP = 1280, PHONE = [390, 844];
 let info = null, savedAt = '';
+let here = '';   // chỗ người xem đang đứng trên web thật (màn, sổ, tháng): khung nạp lại mở đúng chỗ này
+
+const screen = () => info.screens.find(s => s.id === $('man').value);
+const host = which => `${location.protocol}//${which}.localhost:${location.port}`;
+// Địa chỉ khung luôn nằm trong máy chủ xem thử: chỉ lấy đường dẫn của `here`, bỏ mọi tên máy lạ; mã màn lấy từ danh sách máy chủ trả.
+// Bản thử không tự đổi được địa chỉ trong khung (ban-thu-shim.js), nên màn cần tham số thì ghi sẵn ở đây.
+const THAM_SO = { 'so-khach-v7-live': '?customer=1' };
+const address = which => {
+  if (chosen.nguon !== 'that') return `/${which}/${screen().id}${THAM_SO[screen().id] ?? ''}`;
+  const { pathname, search } = new URL(here, host(which));
+  return `${host(which)}/${pathname.replace(/^\/+/, '')}${search}`;
+};
+
+// Vùng xem trống trông như trang hỏng (người dùng báo 23/12/2026): chưa có khung nào để xem thì nói đang mở, quá 10 giây thì nói
+// chưa mở được và cho thử lại.
+let slow = 0;
+function wait(late = false) {
+  clearTimeout(slow);
+  $('cho').querySelector('p').textContent = late ? 'Chưa mở được sau 10 giây. Máy chủ xem thử hoặc web thật đang chậm, hoặc mất kết nối.' : 'Đang mở màn…';
+  $('cho').querySelector('button').hidden = !late;
+  if (!late) slow = setTimeout(wait, 10_000, true);
+}
+$('cho').querySelector('button').addEventListener('click', () => location.reload());
 
 // Mỗi lần nạp là một khung mới, xong mới thay khung cũ: không chớp trắng giữa hai lần lưu, và khung Browser của app Claude
 // không cho chuyển trang một khung hộp cát đã mở (trang trắng). Lần nạp mới hơn thì bỏ lần đang dở.
@@ -54,20 +86,43 @@ function load(which) {
     delete frame.dataset.dangNap;
     frames[which]?.remove();
     frames[which] = frame;
+    if (which === chosen.ban && frame.dataset.o) here = frame.dataset.o;
     draw();
   }, { once: true });
-  frame.src = `/${which}/${$('man').value}`;
+  if (chosen.nguon === 'that') frame.dataset.o = here;
+  frame.src = address(which);
   document.querySelector('main').append(frame);
+  wait();
   draw();
 }
 
+// Khung web thật báo nó đang ở đâu. Bấm sang màn khác ngay trong khung thì ô chọn màn đi theo.
+addEventListener('message', event => {
+  const frame = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === event.source);
+  if (!frame || !Object.keys(NAMES).some(which => event.origin === host(which)) || typeof event.data?.noi !== 'string') return;
+  frame.dataset.o = event.data.noi;
+  // Khung mới đang nạp thì lời của khung cũ đã lỗi thời: nghe theo nó là nhảy ngược về màn vừa rời.
+  if (frame !== frames[chosen.ban] || document.querySelector(`iframe[data-dang-nap="${chosen.ban}"]`)) return;
+  here = event.data.noi;
+  const found = info.screens.find(s => s.path === here.split('?')[0]);
+  if (!found || found.id === $('man').value) return;
+  $('man').value = found.id;
+  remember();
+  say();
+});
+
+const remember = () => history.replaceState(null, '', `#${$('man').value}${info.web && chosen.nguon === 'gia' ? '/gia' : ''}`);
+
 function say() {
-  const screen = info.screens.find(s => s.id === $('man').value);
-  $('tin').textContent = [screen.changed ? '' : 'Màn này chưa có gì thay đổi', savedAt && `Cập nhật ${savedAt}`, 'Dữ liệu giả'].filter(Boolean).join(' · ');
+  const { changed, trung } = screen();
+  $('tin').textContent = [changed ? '' : 'Màn này chưa có gì thay đổi', savedAt && `Cập nhật ${savedAt}`, chosen.nguon === 'that' ? 'Chỉ xem, không ghi' : 'Dữ liệu giả'].filter(Boolean).join(' · ');
+  $('thieu').hidden = !trung;
+  $('thieu').textContent = trung ? `Web thật vừa đổi ${trung} file mà nhánh này cũng đang sửa. Bản Sau còn thiếu phần đó, cần gộp main.` : '';
 }
 
 function draw() {
-  for (const group of ['ban', 'kho']) {
+  $('cho').hidden = Boolean(frames[chosen.ban]);
+  for (const group of Object.keys(chosen)) {
     for (const button of $(group).children) button.setAttribute('aria-pressed', String(button.dataset.v === chosen[group]));
   }
   const box = document.querySelector('main').getBoundingClientRect();
@@ -101,21 +156,28 @@ async function refresh() {
 }
 
 function open(wanted) {
-  fill(wanted);
-  history.replaceState(null, '', `#${$('man').value}`);
+  const [id, nguon] = wanted.split('/');
+  fill(id);
+  chosen.nguon = info.web && nguon !== 'gia' ? 'that' : 'gia';
+  $('nguon').hidden = !info.web;
+  here = screen().path;
+  remember();
   load('truoc');
   load('sau');
   say();
 }
 
-for (const group of ['ban', 'kho']) {
+for (const group of Object.keys(chosen)) {
   $(group).addEventListener('click', event => {
-    if (!event.target.dataset.v) return;
-    chosen[group] = event.target.dataset.v;
+    const value = event.target.dataset.v;
+    if (!value || value === chosen[group]) return;
+    if (group === 'nguon') return open(`${$('man').value}/${value}`);
+    chosen[group] = value;
+    if (group === 'ban' && chosen.nguon === 'that' && frames[value]?.dataset.o !== here) load(value);
     draw();
   });
 }
-$('man').addEventListener('change', () => open($('man').value));
+$('man').addEventListener('change', () => open(`${$('man').value}/${chosen.nguon}`));
 addEventListener('hashchange', () => open(location.hash.slice(1)));
 addEventListener('resize', draw);
 
@@ -123,9 +185,11 @@ const lost = () => { $('tin').textContent = 'Mất kết nối với máy chủ 
 refresh().then(() => {
   open(location.hash.slice(1));
   const source = new EventSource('/doi');
-  source.onmessage = () => refresh().then(() => {
-    savedAt = new Date().toLocaleTimeString('vi-VN');
+  // "sau": vừa lưu file ở máy. "web": web thật hay main vừa có bản mới, cả hai bản đều đổi.
+  source.onmessage = event => refresh().then(() => {
+    if (event.data === 'sau') savedAt = new Date().toLocaleTimeString('vi-VN');
     fill($('man').value);
+    if (event.data === 'web') load('truoc');
     load('sau');
     say();
   }).catch(lost);

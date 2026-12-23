@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const model = require("./so-khach-v7-model.js");
 const phi = require("./so-khach-v7-phi-model.js");
 const fixture = require("./so-khach-v7-fixture.js");
+globalThis.CongNoFormat = require("./cong-no-format.js");   // Lịch sử đọc tên hình thức thu lúc tạo
 
 const copy = () => structuredClone(fixture);
 const month = (book, key) => book.months.find(item => item.key === key);
@@ -449,19 +450,17 @@ test("offset sources keep server order, read money as BigInt, and filter without
   assert.throws(() => model.parseOffsetSources({}));
 });
 
-test("offset entry: missing source, bad amount, over credit, outside, and typed money forms", () => {
+test("offset entry: missing source, bad amount, over credit, and typed money forms", () => {
   const [a] = offsetSources();
-  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ");
+  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền");
   for (const text of ["", "0", "-5.000.000", "−5.000.000", "5.000.000đ", "1,00"])
     assert.equal(model.planOffsetEntry({ source: a, amountText: text }).code, "INVALID_VND", text);
   const over = model.planOffsetEntry({ source: a, amountText: "120.000.000" });
   assert.equal(over.code, "OFFSET_EXCEEDS_CREDIT");
   assert.equal(over.message, "Sổ Khách A · sầu riêng chỉ còn dư 100.000.000");
   for (const text of ["50.000.000", "50,000,000", "50000000"])
-    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, outside: false, amountVnd: 50000000n });
+    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, amountVnd: 50000000n });
   assert.equal(model.planOffsetEntry({ source: a, amountText: "100.000.000" }).ok, true);
-  assert.deepEqual(model.planOffsetEntry({ source: model.OFFSET_OUTSIDE, amountText: "50.000.000" }),
-    { ok: true, outside: true, amountVnd: 50000000n });
 });
 
 test("offset preview shows both balances and flags a negative receiving book", () => {
@@ -832,6 +831,35 @@ test('BANG-GIA-05: mức đổi giá một ô của bảng giá — chính xác,
   assert.throws(() => model.priceTableChange(67000000, '69000000'));   // tiền phải là chuỗi
 });
 
+test('GHI-CHU-CHUYEN-01: ghi chú vá đúng ô của đúng dòng, ghi chú ô khác còn nguyên, không đụng số tiền và không đánh dấu đang lưu', () => {
+  globalThis.window ??= globalThis;
+  require('./so-khach-v7-ghi-chu-ui.js');
+  require('./so-khach-v7-lich-su-cau.js');
+  const { patch } = window.SoKhachV7LiveParts.note, old = { text: 'cũ', by: 'Lan', at: null };
+  const ledger = { trips: [{ id: 11, amount_vnd: '50', cell_notes: { route: old } }], legacy_rows: [{ id: 11, current: { container: 'C', counted_vnd: '9' }, cell_notes: { container: old, 'fee:3': old } }] };
+  const before = structuredClone(ledger);
+  const trip = patch(ledger, { target: { trip_id: 11 }, field: 'unit_price_vnd', note: 'chờ hóa đơn' });
+  assert.deepEqual(trip.trips, [{ id: 11, amount_vnd: '50', cell_notes: { route: old, unit_price_vnd: { text: 'chờ hóa đơn', by: null, at: null } } }]);
+  assert.deepEqual(trip.legacy_rows, before.legacy_rows, 'cùng mã số nhưng khác loại dòng thì không đụng');
+  const legacy = patch(ledger, { target: { legacy_row_id: 11 }, field: 'fee:3', note: '' });
+  assert.deepEqual(legacy.legacy_rows, [{ id: 11, current: { container: 'C', counted_vnd: '9' }, cell_notes: { container: old } }]);
+  assert.equal(patch(ledger, { target: { trip_id: 99 }, field: 'route', note: 'x' }), null);
+  assert.deepEqual(ledger, before);
+  assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => globalThis.LichSuCau.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
+});
+
+test('THEO-BOOKING-01: Lịch sử nói ngày, booking cũ và mới khi máy lấy theo Sheet, và chuyển tháng nếu có', () => {
+  globalThis.CongNoFormat ??= require('./cong-no-format.js');
+  require('./so-khach-v7-lich-su-cau.js');
+  const { describeEvent } = globalThis.LichSuCau.create({ fmt: String, dateText: iso => iso.split('-').reverse().join('/'), monthKey: iso => String(iso ?? '').slice(0, 7),
+    monthLabel: key => `${Number(key.slice(5, 7))}/${key.slice(0, 4)}`, model, feeTypeName: String, snapshot: () => null });
+  const said = (field, value, target_value, extra = {}) => describeEvent({ kind: 'sheet_conflict_resolved', actor: 'may-theo-sheet', before: { value }, after: { field, target_value, decision: 'use_sheet', ...extra } });
+  assert.equal(said('booking', 'BK1', 'BK2'), 'Số booking: BK1 → BK2 · Lấy Sheet');
+  assert.equal(said('event_date', '2026-11-29', '2026-11-30'), 'Ngày chuyến: 29/11/2026 → 30/11/2026 · Lấy Sheet');
+  assert.equal(said('event_date', '2026-11-30', '2026-12-01', { moved_from_month: '2026-11-01', moved_to_month: '2026-12-01' }),
+    'Ngày chuyến: 30/11/2026 → 01/12/2026 · Chuyển tháng 11/2026 → 12/2026 · Lấy Sheet');
+});
+
 test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; chỉ lệnh tiền đánh dấu đang lưu; lệnh khác hay dòng không có thì null', () => {
   const ledger = {
     version: 7,
@@ -859,26 +887,41 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
 
   const fee = model.patchLedger(ledger, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: '9' });
   assert.deepEqual(fee.trips[0].fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), [[3, '7'], [2, '9']]);
+  // GIU-GHI-CHU-PHI-01: số mới giữ ghi chú của khoản cũ (sửa hai lần liền cũng vậy); nhiều khoản cùng loại thì nối ghi chú khác nhau;
+  // xóa trắng rồi gõ lại là khoản mới, không ghi chú.
+  const setNoted = (book, amount) => model.patchLedger(book, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: amount });
+  const noted = notes => ({ ...ledger, trips: [{ ...ledger.trips[0], fee_lines: notes.map((note, index) => ({ id: index + 1, fee_type_id: 2, amount_vnd: '5', note })) }] });
+  const notesOf = book => book.trips[0].fee_lines.map(line => [line.amount_vnd, line.note]);
+  assert.deepEqual(notesOf(setNoted(setNoted(noted(['hai ngày']), '9'), '10')), [['10', 'hai ngày']]);
+  assert.deepEqual(notesOf(setNoted(noted(['hai ngày', ' ', 'lưu ca', null, 'hai ngày']), '9')), [['9', 'hai ngày; lưu ca']]);
+  assert.deepEqual(notesOf(setNoted(setNoted(noted(['hai ngày']), null), '9')), [['9', null]]);
   const cleared = model.patchLedger(ledger, 'feeSet', { target: { legacy_row_id: 21 }, fee_type_id: 2, amount_vnd: null });
   assert.deepEqual([cleared.legacy_rows[0].fee_lines, cleared.legacy_rows[0].saving], [[], true]);
 
   // Xóa một khoản: chỉ khoản đó mất ở đúng chuyến (hay dòng sổ gốc) đang giữ nó; không thấy khoản thì không vá.
-  const voided = model.patchLedger(ledger, 'feeVoid', { fee_line_id: 1 });
+  const voided = model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [1] });
   assert.deepEqual([voided.trips[0].fee_lines.map(line => line.id), voided.trips[0].saving, voided.trips[0].amount_vnd], [[2], true, '50']);
   const withLegacyFee = { ...ledger, legacy_rows: [{ ...ledger.legacy_rows[0], fee_lines: [{ id: 9, fee_type_id: 2, amount_vnd: '4', note: null }] }] };
-  const legacyVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_id: 9 });
+  const legacyVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9] });
   assert.deepEqual([legacyVoided.legacy_rows[0].fee_lines, legacyVoided.legacy_rows[0].saving], [[], true]);
-  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_id: 99 }), null);
+  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [99] }), null);
+  // XOA-PHI-MOT-LENH-01: một lệnh nhiều khoản ở nhiều dòng mất cùng lúc; thiếu một khoản thì không vá (máy chủ từ chối cả lệnh).
+  const allVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9, 2, 1] });
+  assert.deepEqual([allVoided.trips[0].fee_lines, allVoided.trips[0].other_fee_vnd, allVoided.legacy_rows[0].fee_lines], [[], null, []]);
+  assert.deepEqual([allVoided.trips[0].saving, allVoided.legacy_rows[0].saving, allVoided.trips[1].saving], [true, true, undefined]);
+  assert.deepEqual([withLegacyFee.trips[0].fee_lines.length, withLegacyFee.legacy_rows[0].fee_lines.length], [2, 1], 'bản gốc không đổi');
+  assert.equal(model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9, 1, 99] }), null);
+  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [] }), null);
   // Phụ phí của chuyến đi theo các khoản còn lại (lệnh sửa giá gửi kèm số này): tổng khoản, hết khoản thì null chứ không phải số cũ.
   assert.deepEqual([fee.trips[0].other_fee_vnd, voided.trips[0].other_fee_vnd], ['16', '7']);
-  assert.equal(model.patchLedger(voided, 'feeVoid', { fee_line_id: 2 }).trips[0].other_fee_vnd, null);
+  assert.equal(model.patchLedger(voided, 'feeVoid', { fee_line_ids: [2] }).trips[0].other_fee_vnd, null);
   assert.equal(model.patchLedger(model.patchLedger(ledger, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: null }),
     'feeSet', { target: { trip_id: 11 }, fee_type_id: 3, amount_vnd: null }).trips[0].other_fee_vnd, null);
   // Khoản âm (Giảm trừ) cộng theo dấu; khoản còn lại có số không đọc được thì không vá, không ném lỗi.
   const discounted = { ...ledger, trips: [{ ...ledger.trips[0], fee_lines: [{ id: 1, fee_type_id: 2, amount_vnd: '5', note: null }, { id: 2, fee_type_id: 3, amount_vnd: '-7', note: null }] }] };
   assert.equal(model.patchLedger(discounted, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 4, amount_vnd: '1' }).trips[0].other_fee_vnd, '-1');
   const broken = { ...ledger, trips: [{ ...ledger.trips[0], fee_lines: [{ id: 1, fee_type_id: 2, amount_vnd: '5', note: null }, { id: 2, fee_type_id: 3, amount_vnd: null, note: null }] }] };
-  assert.equal(model.patchLedger(broken, 'feeVoid', { fee_line_id: 1 }), null);
+  assert.equal(model.patchLedger(broken, 'feeVoid', { fee_line_ids: [1] }), null);
 
   assert.deepEqual(model.patchLedger(ledger, 'tripDelete', { trip_id: 12 }).trips.map(row => row.id), [11]);
   assert.deepEqual(model.patchLedger(ledger, 'legacyDelete', { legacy_row_id: 21 }).legacy_rows, []);
@@ -916,74 +959,9 @@ test('F1 audit 23/11: đơn giá dưới 1.000.000 đ hay trên 1 tỷ đ bị h
   assert.equal(model.parseVnd('45.000.000'), 45000000n);
 });
 
-test('planReceiptSplit: một lần chuyển chia nhiều sổ chỉ ghi khi tổng các phần đúng bằng tổng chuyển (PHIEU-WEB-01)', () => {
-  const plan = (total, ...parts) => model.planReceiptSplit(total, parts.map(([customerId, amountText]) => ({ customerId, amountText })));
-  const ok = plan('50.000.000', [1, '30.000.000'], [2, '20000000']);
-  assert.equal(ok.ok, true);
-  assert.deepEqual(ok.parts, [{ customerId: 1, amountVnd: 30000000n }, { customerId: 2, amountVnd: 20000000n }]);
-  assert.equal(ok.restVnd, 0n);
-  const short = plan('50.000.000', [1, '30.000.000'], [2, '15.000.000']);
-  assert.equal(short.code, 'SUM_MISMATCH');
-  assert.equal(short.restVnd, 5000000n);
-  assert.match(short.message, /Tổng các phần 45\.000\.000 đ khác tổng chuyển 50\.000\.000 đ: còn thiếu 5\.000\.000 đ\./);
-  assert.match(plan('50.000.000', [1, '30.000.000'], [2, '25.000.000']).message, /thừa 5\.000\.000 đ/);
-  assert.equal(plan('', [1, '1'], [2, '1']).code, 'TOTAL_REQUIRED');
-  assert.equal(plan('5tr', [1, '1'], [2, '1']).code, 'TOTAL_INVALID');
-  assert.equal(plan('2', [1, '2']).code, 'TOO_FEW');
-  assert.deepEqual([plan('2', [1, '1'], [1, '1']).code, plan('2', [1, '1'], [1, '1']).index], ['DUPLICATE_BOOK', 1]);
-  assert.deepEqual([plan('2', [1, '2'], [2, '']).code, plan('2', [1, '2'], [2, '']).index], ['PART_REQUIRED', 1]);
-  assert.equal(plan('2', [1, '2'], [2, '0']).code, 'PART_INVALID', 'phần 0 đ không thành phiếu');
-  // Đang gõ: tổng đã chia và phần còn lại vẫn có để hiện dưới danh sách, cả khi một phần chưa đọc được.
-  const typing = plan('10.000', [1, '4.000'], [2, 'abc']);
-  assert.deepEqual([typing.sumVnd, typing.restVnd], [4000n, 6000n]);
-});
-
-test('parseReceiptPaste: cột cố định theo Tab (ô trống giữ chỗ), dòng tiêu đề bỏ, dòng lỗi nêu số dòng (PHIEU-WEB-01 mục 3)', () => {
-  const T = '\t';
-  const plan = model.parseReceiptPaste(['Ngày' + T + 'Số tiền', `1/11/2026${T}5.000.000${T}${T}CK VCB`, `02/11/2026${T}3000000${T}Ứng trước${T}UNC 1${T}ghi chú`,
-    `6/11/2026${T}2.000.000 đ${T}thu tiền`, '', `3/11/2026${T}abc`, `31/02/2026${T}1`, `4/11/2099${T}1`, `5/11/2026${T}1${T}cấn trừ`,
-    `5/11/2026${T}1.000.000${T}CK VCB`].join('\r\n'), '2026-11-25');
-  assert.deepEqual(plan.rows.map(({ line, date, method, amountVnd, reference }) => ({ line, date, method, amountVnd, reference })), [
-    { line: 2, date: '2026-11-01', method: 'THU TIỀN', amountVnd: 5000000n, reference: 'CK VCB' },
-    { line: 3, date: '2026-11-02', method: 'ỨNG TRƯỚC', amountVnd: 3000000n, reference: 'UNC 1 · ghi chú' },
-    { line: 4, date: '2026-11-06', method: 'THU TIỀN', amountVnd: 2000000n, reference: null }]);
-  assert.deepEqual(plan.errors, ['Dòng 6: “abc” không đọc được thành số tiền.', 'Dòng 7: ngày “31/02/2026” phải dạng dd/mm/yyyy.',
-    'Dòng 8: ngày 4/11/2099 sau hôm nay.', 'Dòng 9: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).',
-    'Dòng 10: hình thức “CK VCB” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.'], 'cột 3 trống không làm lệch cột tham chiếu');
-  assert.deepEqual(plan.warnings, []);
-  assert.deepEqual(model.parseReceiptPaste('', '2026-11-25').rows, []);
-  assert.match(model.parseReceiptPaste(' \n', '2026-11-25').errors[0], /Chưa có dòng nào/);
-  assert.match(model.parseReceiptPaste(`1/11/2026${T}0`, '2026-11-25').errors[0], /Dòng 1: “0” không đọc được/, 'phiếu 0 đ không ghi');
-  assert.match(model.parseReceiptPaste(`hôm qua${T}5`, '2026-11-25').errors[0], /Chưa có dòng nào/, 'dòng đầu không có chữ số là tiêu đề, không phải lỗi');
-  assert.match(model.parseReceiptPaste(`1/11/2026${T}5000000\nhôm qua${T}5`, '2026-11-25').errors[0], /Dòng 2: ngày “hôm qua”/, 'sau dòng đầu thì không còn là tiêu đề');
-});
-
-test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày có thể đảo; lô nhiều tháng; dòng có thể đã ghi (review #676)', () => {
-  const T = '\t';
-  const small = model.parseReceiptPaste(`1/11/2026${T}50\n2/11/2026${T}1,500\n3/11/2026${T}2.000.000.000\n4/11/2026${T}5.000.000\n5/11/2026${T}500.000\n6/11/2026${T}100.000`, '2026-11-25').rows;
-  assert.deepEqual(small.map(row => [row.amountVnd, row.doubt]), [[50n, 'small'], [1500n, 'small'], [2000000000n, 'large'], [5000000n, null], [500000n, null], [100000n, null]],
-    '"1,500" đọc theo bộ đọc chung là 1.500 đ và bị hỏi lại; khoản trả lẻ từ 100.000 đ không hỏi (review #676 lần 2)');
-  assert.match(small[0].doubtText, /dưới 100\.000 đ/);
+test('receiptDoubt: dưới 100.000 đ hay trên 1 tỷ đ thì hỏi lại', () => {
   assert.deepEqual([model.receiptDoubt(99999n), model.receiptDoubt('100000'), model.receiptDoubt(1000000001n)], ['small', null, 'large']);
-  // Bảng có dòng kiểu tháng/ngày (3/13) thì các dòng ngày ≤ 12 cả hai phần bị nhắc kiểm; 13/11 không mơ hồ.
-  const swap = model.parseReceiptPaste(`11/1/2026${T}5.000.000\n3/13/2026${T}5.000.000\n13/11/2026${T}5.000.000\n5/5/2026${T}5.000.000`, '2026-11-25');
-  assert.deepEqual(swap.rows.map(row => [row.line, row.maybeSwapped]), [[1, true], [3, false], [4, false]]);
-  assert.match(swap.warnings[0], /Dòng 2 ghi ngày kiểu tháng\/ngày[^.]*\. Kiểm ngày của dòng 1 /);
-  assert.match(swap.warnings[1], /Các phiếu nằm ở 3 tháng: 1\/2026, 5\/2026, 11\/2026\./);
-  assert.equal(model.parseReceiptPaste(`11/1/2026${T}5.000.000`, '2026-11-25').warnings.length, 0, 'không có dấu hiệu thì không nhắc đảo ngày');
-  const receipts = [{ pid: 'PH-001', date: '2026-11-18', amount_vnd: '5000000', voided_by_event: null },
-    { pid: 'PH-002', date: '2026-11-20', amount_vnd: '7000000', voided_by_event: 9 }];
-  const dup = model.parseReceiptPaste(`20/11/2026${T}5.000.000\n22/11/2026${T}5.000.000\n20/11/2026${T}7.000.000`, '2026-11-25', { receipts });
-  assert.deepEqual(dup.rows.map(row => row.duplicate), [{ pid: 'PH-001', date: '2026-11-18' }, { pid: 'PH-001', date: '2026-11-18' }, null],
-    'PHIEU-TRUNG-01: ±31 ngày, cùng số; phiếu trong sổ đứng trước dòng giống trong bảng; phiếu đã hủy không tính');
-  // Hai dòng giống nhau trong cùng bảng (cùng số tiền, tham chiếu, ngày cách ≤ 31): dòng sau là "có thể trùng", chỉ dòng gần ngày nhất;
-  // khác tham chiếu thì không.
-  const twin = model.parseReceiptPaste([`20/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 8`,
-    `24/11/2026${T}3.000.000${T}${T}UNC 9`, `25/12/2026${T}3.000.000${T}${T}UNC 9`].join('\n'), '2026-12-31');
-  assert.deepEqual(twin.rows.map(row => row.duplicate), [null, { line: 1, date: '2026-11-20' }, null, { line: 2, date: '2026-11-21' }, { line: 4, date: '2026-11-24' }],
-    'dòng 4 gần dòng 2 hơn dòng 1; dòng 5 cách dòng 4 đúng 31 ngày');
-  assert.deepEqual(model.parseReceiptPaste(`24/11/2026${T}3.000.000${T}${T}UNC 9\n26/12/2026${T}3.000.000${T}${T}UNC 9`, '2026-12-31').rows.map(row => row.duplicate),
-    [null, null], 'cách 32 ngày thì không hỏi');
+  assert.match(model.receiptDoubtText(50n), /dưới 100\.000 đ/);
 });
 
 test('PHIEU-TRUNG-01: nearReceipt tìm phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày, lấy phiếu gần ngày nhất', () => {
@@ -1004,8 +982,16 @@ test('PHIEU-TRUNG-01: nearReceipt tìm phiếu chưa hủy cùng số tiền, ng
 });
 
 test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ gốc, Thành tiền dòng sổ gốc gồm VAT máy chủ trả', () => {
-  const settings = [{ from_month: '2026-11-01', base: 'price' }, { from_month: '2027-01-01', base: 'none' }, { from_month: '2026-11-01', base: 'row' }];
-  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01'].map(key => model.vatAt(settings, key)), [null, 'row', 'row', null]);
+  const none = { rate_pct: 8, price: false, other: false, except: [] };
+  const settings = [{ from_month: '2026-11-01', base: 'price', ...none, price: true }, { from_month: '2027-01-01', base: 'custom', rate_pct: 10, price: false, other: true, except: [3] },
+    { from_month: '2026-11-01', base: 'row', rate_pct: 8, price: true, other: true, except: [7] }, { from_month: '2027-03-01', base: 'none', ...none, rate_pct: 10 }];
+  const off = { base: 'none', rate: 8, price: false, other: false, except: [] };
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-02', '2027-03'].map(key => model.vatAt(settings, key)), [off, { base: 'row', rate: 8, price: true, other: true, except: [7] },
+    { base: 'row', rate: 8, price: true, other: true, except: [7] }, { base: 'custom', rate: 10, price: false, other: true, except: [3] }, { ...off, rate: 10 }]);   // hai mốc cùng tháng: mốc sau
+  assert.deepEqual(model.vatAt(undefined, '2026-12'), off);
+  assert.deepEqual(['price', 3, 5, '3'].map(item => model.vatTaxes(model.vatAt(settings, '2027-02'), item)), [false, false, true, false]);
+  assert.deepEqual([3, 5].map(item => model.vatTaxes({ ...off, except: [3] }, item)), [true, false]);
+  assert.equal(model.hasVat([{ from_month: '2026-11-01', base: 'custom' }]), true);
   assert.equal(model.hasVat([{ from_month: '2026-11-01', base: 'none' }]), false);
   const trips = [{ status: 'confirmed', vat_vnd: '5' }, { status: 'confirmed', vat_vnd: null }, { status: 'rejected', vat_vnd: '9' }];
   assert.equal(model.vatTotal(trips), 5n);
@@ -1017,4 +1003,22 @@ test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ g
   assert.equal(model.legacyShown('93000000', { vat_vnd: null }), '93000000');
   assert.equal(model.legacyShown(null, { vat_vnd: '5' }), null);
   assert.equal(model.tripVat, undefined);   // trang không tự tính VAT: xem trước và số trên sổ đều của máy chủ
+});
+
+test('Lịch sử VAT (VAT-SO-03): khoảng tháng, mức và tên khoản; các khoảng liền nhau đổi giống nhau gộp một câu; sự kiện cũ vẫn đọc được', () => {
+  const day = month => `${month}-01`, set = (rate_pct, price, other, except = []) => ({ rate_pct, price, other, except });
+  const cau = globalThis.LichSuCau.create({ fmt: String, dateText: String, monthKey: value => String(value ?? '').slice(0, 7), monthLabel: key => `${Number(key.slice(5))}/${key.slice(0, 4)}`, model,
+    feeTypeName: id => ({ 3: 'Neo', 7: 'Bảo hiểm' })[id] ?? '?', snapshot: () => ({}) });
+  const say = (...spans) => cau.describeEvent({ kind: 'customer_attr', before: { vat: { ranges: spans.map(([from, to, old]) => ({ from: day(from), to: to && day(to), ...old })) } },
+    after: { vat: { ranges: spans.map(([from, to, , now]) => ({ from: day(from), to: to && day(to), ...now })) } } });
+  const none = set(8, false, false), row = set(8, true, true, [7]);
+  assert.equal(say(['2026-09', null, none, set(8, true, false)]), 'từ T9/2026: Không → 8% đơn giá');
+  assert.equal(say(['2026-12', '2026-12', none, row], ['2027-01', null, row, { ...row, rate_pct: 10 }]), 'T12/2026: Không → 8% cả chuyến trừ Bảo hiểm; từ T1/2027: 8% cả chuyến trừ Bảo hiểm → 10% cả chuyến trừ Bảo hiểm');
+  assert.equal(say(['2026-01', '2026-02', none, set(8, true, false, [3])], ['2026-03', '2026-04', none, set(8, true, false, [3])], ['2026-06', '2026-06', none, set(8, true, false, [3])]),
+    'T1 – T4/2026: Không → 8% đơn giá, Neo; T6/2026: Không → 8% đơn giá, Neo');
+  assert.equal(say(['2026-11', '2027-01', set(10, false, false), set(8, false, false, [3])]), 'T11/2026 – T1/2027: Không (mức 10%) → 8% Neo');
+  assert.equal(say(['2026-11', null, none, set(8, false, true)]), 'từ T11/2026: Không → 8% phụ phí');
+  assert.equal(cau.describeEvent({ kind: 'customer_attr', before: { vat: { from_month: day('2026-09'), base: 'none' } }, after: { vat: { from_month: day('2026-09'), base: 'row', rate_pct: 8 } } }),
+    'Không → Trên cả chuyến · từ tháng 9/2026');
+  assert.equal(cau.labelOf({ kind: 'customer_attr', after: { vat: {} } }), 'VAT');
 });

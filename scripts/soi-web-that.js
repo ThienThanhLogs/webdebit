@@ -12,7 +12,7 @@
 // vì dữ liệu giả có tên 10 chữ còn tên thật dài tới 80. Cách dùng: docs/development.md, mục "Soi web thật".
 //
 // Ba điều giữ chắc (test: scripts/test-soi-web-that.js, preview/test-soi-web-that-browser.js):
-//   1. Chỉ GET tới đúng máy chủ của web; lệnh khác và nhịp `/presence` bị chặn ngay trong trình duyệt này.
+//   1. Chỉ GET tới đúng máy chủ của web; lệnh khác và nhịp `/api/v7/presence` bị chặn ngay trong trình duyệt này.
 //   2. Chỉ in tên phần tử và số đếm, không in chữ trên màn. Địa chỉ web không in ra.
 //   3. Ảnh chỉ chụp sau khi xáo mọi chữ và số không phải nhãn có sẵn trong mã nguồn; thư mục ảnh phải ở ngoài repo.
 'use strict';
@@ -132,7 +132,7 @@ function lyDoChan(method, url, goc) {
   if (method !== 'GET') return 'không phải lệnh đọc';
   const to = new URL(url);
   if (to.origin !== new URL(goc).origin) return 'ngoài máy chủ của web';
-  return to.pathname.includes('/presence') ? 'nhịp presence' : null;
+  return to.pathname.startsWith('/api/v7/presence') ? 'nhịp presence' : null;
 }
 
 const CO_CHO = /Đang (tải|đọc)/;

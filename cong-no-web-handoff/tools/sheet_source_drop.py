@@ -23,11 +23,11 @@ DROP_MIN_ROWS = 10
 HOLD_HOURS = 72
 
 
-def ready_keys(snapshot: dict[str, Any] | None) -> set[tuple[str, str]]:
+def ready_keys(snapshot: dict[str, Any] | None, statuses: tuple[str, ...] = ("READY",)) -> set[tuple[str, str]]:
     """Cặp (container, ngày) của các dòng READY, đúng tập dòng mà bộ dò "Sheet đã xóa" coi là còn trên nguồn."""
     keys = set()
     for row in (snapshot or {}).get("rows") or []:
-        if isinstance(row, dict) and row.get("status") == "READY" and row.get("container"):
+        if isinstance(row, dict) and row.get("status") in statuses and row.get("container"):
             keys.add((str(row["container"]), str(row.get("event_date") or "")[:10]))
     return keys
 
@@ -52,7 +52,7 @@ def source_drop(previous: dict[str, Any] | None, current: dict[str, Any], now: d
     """`source_drop` cho bản chụp `current`, hoặc None. `previous` là bản chụp đang nằm trên đĩa (None khi chưa có hay hỏng)."""
     if not isinstance(previous, dict) or _source(previous) != _source(current):
         return None
-    present = ready_keys(current)
+    present = ready_keys(current, ("READY", "CANCELLED"))   # BOOKING-GACH-01: dòng vừa bị gạch ngang vẫn còn trên nguồn, không phải bị mất
     held = _held(previous, now)
     carried = {(str(pair[0]), str(pair[1])) for pair in (held or {}).get("missing") or []
                if isinstance(pair, list) and len(pair) == 2} - present

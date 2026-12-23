@@ -29,9 +29,10 @@ Lệnh ghi trên sổ dùng `customer_id`, `expected_version`, `idempotency_key`
 Danh mục khởi tạo theo thứ tự Neo, Điện, Ghép, Bảo hiểm, Kiểm định, Health cert (dương, service). Loại hệ thống Khác nhận dương; Giảm trừ chỉ nhận âm; Phụ phí ban đầu nhận khác 0 nhưng chỉ migration được tạo mới. Loại inactive không nhận dòng mới.
 
 - `add_trip_fees(customer_id, expected_version, idempotency_key, targets jsonb, fee_type_id, amount_vnd, note)`: 1..N target cùng khách, atomic; một target tháng khóa trả `MONTH_LOCKED` cho cả lệnh; một event gồm mảng target; một lần phân bổ.
-- `set_trip_fee_type(customer_id, expected_version, idempotency_key, target jsonb, fee_type_id, amount_vnd bigint NULL)`: void mọi dòng hiệu lực cùng loại, thêm tối đa một dòng; NULL là xóa trắng ô.
+- `set_trip_fee_type(customer_id, expected_version, idempotency_key, target jsonb, fee_type_id, amount_vnd bigint NULL)`: void mọi dòng hiệu lực cùng loại, thêm tối đa một dòng; NULL là xóa trắng ô. Dòng mới giữ ghi chú của dòng bị thay, nhiều dòng thì nối các ghi chú khác nhau bằng `; `, quá 2000 ký tự trả `INVALID_COMMAND` (`GIU-GHI-CHU-PHI-01`).
 - `replace_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id, fee_type_id, amount_vnd, note)`: void cũ, thêm mới trong cùng lệnh/event.
 - `void_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id)`: void một dòng.
+- `void_trip_fees(customer_id, expected_version, idempotency_key, fee_line_ids jsonb)` (`XOA-PHI-MOT-LENH-01`, 23/12/2026): void 1..500 dòng cùng khách, atomic; ID trùng hay sai dạng trả `INVALID_COMMAND`, một dòng không còn hiệu lực trả `FEE_LINE_NOT_FOUND` cho cả lệnh, mỗi target qua `_fee_target` như `void_trip_fee`; một event `void_trip_fee` gồm mảng target và `batch_count`; một lần phân bổ.
 - Cờ `trip_fee_flag` và `clear_trip_fee_flag` dời sang spec nhập bảng PS; giai đoạn 1 chưa có nguồn tạo cờ.
 - Danh mục: `add_fee_type(idempotency_key, name, kind)`, `rename_fee_type(idempotency_key, fee_type_id, name)`, `set_fee_type_kind(idempotency_key, fee_type_id, kind)`, `set_fee_type_active(idempotency_key, fee_type_id, active)`; dùng khóa và vết toàn cục, không `customer_id`/`expected_version` của sổ.
 - `set_book_fee_columns(customer_id, expected_version, idempotency_key, fee_type_ids jsonb)`: 0..3 ID có thứ tự, không đổi tiền nhưng ghi event.
@@ -39,7 +40,7 @@ Danh mục khởi tạo theo thứ tự Neo, Điện, Ghép, Bảo hiểm, Kiể
 - `paste_trips`: mỗi hàng `fees: [amount_vnd,...]`; dương → Khác, âm → Giảm trừ; `other_fee_vnd` cũ coi như một ô. Chuyến mới dán tháng khóa là ngoại lệ duy nhất.
 - `get_ledger`: thêm `fee_lines`, `fee_columns`; route danh mục riêng. `delete_trip`/`delete_legacy_trip` chụp dòng phí trong event trước khi xóa.
 
-HTTP: POST `/api/v7/trips/fees/add`, `/fees/set`, `/fees/replace`, `/fees/void`; GET/POST `/api/v7/fee-types`; POST `/api/v7/fee-types/update`, `/api/v7/books/fee-columns`. Lỗi: `MONTH_LOCKED`, `FEE_AMOUNT_INVALID`, `FEE_SIGN_INVALID`, `FEE_TYPE_INACTIVE`, `FEE_TYPE_SYSTEM`, `FEE_TYPE_DUPLICATE`, `FEE_LINES_TYPED`, `FEE_COLUMNS_MAX`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `TRIP_NOT_FOUND`, `LEGACY_NOT_FOUND`, `TRIP_PENDING_REVIEW`, `LEGACY_NO_UNIT_PRICE`, `FEE_LINE_NOT_FOUND` (replace/void với `fee_line_id` không còn hiệu lực hoặc thuộc khách khác). Tiền trả dạng chuỗi hoặc NULL.
+HTTP: POST `/api/v7/trips/fees/add`, `/fees/set`, `/fees/replace`, `/fees/void`, `/fees/void-many`; GET/POST `/api/v7/fee-types`; POST `/api/v7/fee-types/update`, `/api/v7/books/fee-columns`. Lỗi: `MONTH_LOCKED`, `FEE_AMOUNT_INVALID`, `FEE_SIGN_INVALID`, `FEE_TYPE_INACTIVE`, `FEE_TYPE_SYSTEM`, `FEE_TYPE_DUPLICATE`, `FEE_LINES_TYPED`, `FEE_COLUMNS_MAX`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `TRIP_NOT_FOUND`, `LEGACY_NOT_FOUND`, `TRIP_PENDING_REVIEW`, `LEGACY_NO_UNIT_PRICE`, `FEE_LINE_NOT_FOUND` (replace/void với `fee_line_id` không còn hiệu lực hoặc thuộc khách khác). Tiền trả dạng chuỗi hoặc NULL.
 
 ## Quyết định kỹ thuật
 

@@ -63,3 +63,23 @@ test('Warehouse preview, Excel and print share selection; all/month/reopen resto
   assert.ok(box.width > 0 && box.x >= 0 && box.x + box.width <= 390 && box.height >= 40);
   assert.deepEqual(world.requests, []);
 }, setup));
+
+// DEBIT-TREN-TO-01 (người dùng 23/12/2026, "thiếu phần xuất theo kho rồi"): ô Kho nằm ở đầu hộp, cạnh tháng, luôn thấy cả khi cuộn tờ.
+test('Màn rộng: ô Kho ở đầu hộp cạnh tháng; xuất một kho thì nói số dòng chưa ghi kho không nằm trong file; nhóm chưa có kho đứng cuối', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await settled(page);
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), origin = dialog.locator('header [name="origin"]'), status = dialog.locator('.debit-status');
+  await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+  assert.deepEqual(await origin.locator('option').allInnerTexts(), ['Tất cả', 'Kho A', 'Kho B', 'Chưa có kho / phí chung']);
+  assert.doesNotMatch(await status.innerText(), /chưa ghi kho/);
+  const [kho, month] = [await origin.boundingBox(), await dialog.locator('.dn4-month').boundingBox()];
+  assert.ok(kho.height >= 38 && Math.abs(kho.y - month.y) <= 2 && kho.x > month.x, JSON.stringify([kho, month]));
+  await origin.selectOption({ label: 'Kho B' });
+  assert.match(await status.innerText(), /^Kho B · 1 container · .* · chưa gồm 1 dòng chưa ghi kho$/);
+  assert.equal(await dialog.locator('.dn4-status').getAttribute('title'), '(không in khi lọc kho)');
+  assert.equal(await dialog.locator('header').evaluate(el => el.offsetHeight < 112 && el.scrollWidth <= el.clientWidth), true);
+  await origin.selectOption({ label: 'Chưa có kho / phí chung' });
+  assert.doesNotMatch(await status.innerText(), /chưa gồm/);
+  assert.deepEqual(world.requests, []);
+}, world => { setup(world); world.trips[0].origin = null; }));

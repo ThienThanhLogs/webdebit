@@ -1,6 +1,6 @@
 /* Sổ khách V7 bản live — khối phiếu thu của tháng đang xem (SO-KHACH-MOT-TO-01 (4)): mỗi phiếu một dòng gồm ngày, hình thức, số tiền,
- * ghi chú, ảnh, ⋯; khoản thu sổ gốc trước (thứ tự Sheet) rồi phiếu web. Rộng thì xếp hai, ba cột. Gọn sẵn còn các phiếu mới nhất để bảng
- * chuyến không nhảy chỗ khi đổi tháng, "Xem cả n phiếu" mở đủ; phiếu đã hủy nằm sau nút "n phiếu đã hủy". Ghi phiếu mới ở khung
+ * ghi chú, ảnh, ⋯; khoản thu sổ gốc trước (thứ tự Sheet) rồi phiếu web; luôn một cột. Gọn sẵn còn các phiếu mới nhất để tháng nhiều phiếu
+ * không đẩy bảng chuyến xuống quá một dòng, "Xem cả n phiếu" mở đủ; phiếu đã hủy nằm sau nút "n phiếu đã hủy". Ghi phiếu mới ở khung
  * "Ghi phiếu thu" (so-khach-v7-entry-ui.js, SO-GON-04). Số tiền lấy nguyên từ GET, chỉ định dạng (ARCH-03).
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).pay = ctx => {
@@ -97,14 +97,8 @@
     + [escape(dateText(row.date)), row.outgoing ? '' : `hủy ${escape(dateText(row.voided_on))}`, escape(row.void_reason)].filter(Boolean).join(' · ')
     + `${ctx.imageClip?.(row) ?? ''}</td></tr>`;
 
-  // Số phiếu hiện sẵn theo bề rộng của khối, [số cột, số phiếu]: điện thoại, một cột, hai cột, ba cột. Hai phiếu trở xuống luôn đứng một cột.
-  // CSS chọn cỡ theo bề rộng thật (container query trong so-khach-v7-priority.css); ở đây chỉ đưa số cột --k, số hàng --r của từng cỡ.
-  const FIT = { p: [1, 2], a: [1, 3], b: [2, 4], c: [3, 6] };
-  const grid = (count, open) => Object.entries(FIT).map(([name, [most, limit]]) => {
-    const shown = open ? count : Math.min(count, limit);
-    const across = shown > 2 ? Math.min(most, Math.ceil(shown / 2)) : 1;
-    return `--k${name}:${across};--r${name}:${Math.max(1, Math.ceil(shown / across))}`;
-  }).join(';');
+  // Số phiếu hiện sẵn khi đang gọn: điện thoại 2, màn rộng 3. Tháng nhiều hơn mức nào thì nút "Xem cả" hiện ở khổ đó (CSS chọn theo lớp over-n).
+  const FIT = [2, 3];
   // Tháng (yyyy-mm) đang mở đủ phiếu; sang tháng khác thì gọn lại.
   let unfolded = null;
   const foldText = (count, open) => (open ? 'Thu gọn' : `Xem cả ${count} phiếu`);
@@ -117,8 +111,8 @@
     const count = old.length + kept.length, open = unfolded === key, showVoided = openVoided.has(key);
     // Cả tháng đều là "Thu tiền" thì cột hình thức không nói thêm gì: ẩn, đổi hình thức vẫn ở nút ⋯.
     const plain = !old.length && kept.every(row => methodText(row) === 'Thu tiền');
-    const over = Object.values(FIT).map(([, limit]) => (count > limit ? ` over-${limit}` : '')).join('');
-    return `<div class="pay-block${open ? '' : ' is-folded'}${plain ? ' no-method' : ''}${count < 3 ? ' few' : ''}" data-month="${escape(key)}" data-count="${count}" style="${grid(count, open)}">`
+    const over = FIT.map(limit => (count > limit ? ` over-${limit}` : '')).join('');
+    return `<div class="pay-block${open ? '' : ' is-folded'}${plain ? ' no-method' : ''}" data-month="${escape(key)}" data-count="${count}">`
       + `<h3 class="pay-head sr-only">Phiếu thu trong tháng: ${count ? `${count} phiếu` : 'chưa có phiếu'}</h3>`
       + (count ? '' : `<p class="pay-none">Tháng ${Number(key.slice(5))} chưa có phiếu thu</p>`)
       + `<table class="ledger-inner pay-list" aria-label="Phiếu thu tháng ${monthLabel(key)}">`
@@ -135,10 +129,10 @@
     const count = Number(block.dataset.count);
     unfolded = open ? block.dataset.month : null;
     block.classList.toggle('is-folded', !open);
-    block.style.cssText = grid(count, open);
     const button = block.querySelector('.pay-fold');
     button?.setAttribute('aria-expanded', String(open));
     if (button) button.textContent = foldText(count, open);
+    ctx.pinPaint?.();   // khối cao lên hay thấp xuống: giấy nhớ bên phải xếp lại theo
   }
   // Mở đủ phiếu khi phiếu cần tới đang bị gọn; phiếu đã thấy thì để yên cho bảng chuyến khỏi nhảy.
   const openPays = row => { if (!row || !row.getClientRects().length) setPays(true); };

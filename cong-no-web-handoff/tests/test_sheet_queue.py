@@ -626,7 +626,7 @@ class RemovedSheetTripTests(unittest.TestCase):
             self.trip(10, "KEEP1", "2026-10-20")])
         self.assertRegex(result["removed_items"][0].pop("source_fingerprint"), r"^[0-9a-f]{64}$")
         self.assertEqual(result["removed_items"], [{"trip_id": 9, "container": "GONE1", "event_date": "2026-09-10",
-            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000"}])
+            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000", "has_money": True, "machine_deletes": False}])
         self.assertEqual(result["removed_count"], 1)
         self.assertEqual(result["items"], [])
 
@@ -689,6 +689,279 @@ class RemovedSheetTripTests(unittest.TestCase):
         for name, (rows, trips, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(states(rows, trips), expected)
+
+    def crossed(self, container, date, booking=None, customer_id=7):
+        return {**self.ready(container, date, booking, customer_id), "status": "CANCELLED", "review_status": "CANCELLED"}
+
+    def ids(self, rows, trips, events=(), customer_id=7):
+        """(chuyến của dòng bị xóa hẳn, chuyến của dòng bị gạch ngang)."""
+        result = project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *rows]},
+                                  {"customer_id": customer_id, "trips": trips, "legacy_rows": [], "events": list(events)})
+        return tuple([item["trip_id"] for item in result[key]] for key in ("removed_items", "cancelled_items"))
+
+    def test_a_crossed_out_row_is_never_a_new_trip(self):
+        """BOOKING-GACH-01: dòng booking bị gạch ngang là chuyến đã hủy."""
+        result = self.project([self.crossed("GONE1", "2026-12-17"), self.ready("KEEP1", "2026-12-17")], [])
+        self.assertEqual(([item["container"] for item in result["items"]], result["new_count"]), (["KEEP1"], 1))
+
+    def test_a_trip_whose_row_is_crossed_out_goes_to_its_own_list(self):
+        trips = [self.trip(9, "CROSS1", "2026-12-17"), self.trip(10, "GONE1", "2026-12-17"),
+                 self.trip(11, "CROSS2", "2026-12-01", "BK9")]
+        rows = [self.crossed("CROSS1", "2026-12-18"), self.crossed("CROSS2", "2026-12-17", "BK9")]
+        self.assertEqual(self.ids(rows, trips), ([10], [9, 11]))
+
+    def test_the_machine_may_delete_a_crossed_out_trip_only_when_nobody_wrote_money_on_it(self):
+        """Người dùng chốt 23/12/2026: chưa có tiền thì máy tự xóa như dòng bị xóa hẳn; có tiền thì có thể là phí hủy, để người."""
+        bare = self.trip(9, "CROSS1", "2026-12-17", amount_vnd=None)
+        fee = [{"id": 1, "fee_type_id": 12, "amount_vnd": "100"}]
+        cases = {
+            "chưa có tiền": ({**bare, "month": "2026-12-01"}, [], (False, True)),
+            "có đơn giá": ({**bare, "month": "2026-12-01", "unit_price_vnd": "21000000", "amount_vnd": "21000000"}, [], (True, False)),
+            "đơn giá 0 là đã ghi": ({**bare, "month": "2026-12-01", "unit_price_vnd": "0"}, [], (True, False)),
+            "chỉ có phụ phí": ({**bare, "month": "2026-12-01", "other_fee_vnd": "500000"}, [], (True, False)),
+            "chỉ có cước nội địa": ({**bare, "month": "2026-12-01", "domestic_vnd": "300000"}, [], (True, False)),
+            "chỉ có VAT": ({**bare, "month": "2026-12-01", "vat_vnd": "100000"}, [], (True, False)),
+            "có khoản phụ phí": ({**bare, "month": "2026-12-01", "fee_lines": fee}, [], (True, False)),
+            "điều chỉnh của chuyến": ({**bare, "month": "2026-12-01"}, [{"trip_id": 9, "amount_vnd": "1"}], (True, False)),
+            "điều chỉnh của chuyến khác": ({**bare, "month": "2026-12-01"}, [{"trip_id": 8, "amount_vnd": "1"}, {"trip_id": None}], (False, True)),
+            "tháng trước 10/2026": ({**bare, "month": "2026-09-01"}, [], (False, False)),
+            "không rõ tháng": ({**bare, "month": None}, [], (False, False)),
+        }
+        queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), self.crossed("CROSS1", "2026-12-17")]}
+        for name, (trip, adjustments, expected) in cases.items():
+            with self.subTest(name):
+                result = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": [], "adjustments": adjustments})
+                item, = result["cancelled_items"]
+                self.assertEqual((item["has_money"], item["machine_deletes"]), expected)
+                self.assertEqual(result["removed_items"], [])
+
+    def test_a_trip_with_money_waits_for_a_person_even_when_its_row_is_deleted(self):
+        """Người dùng chốt 23/12/2026 (MAY-XOA-CHUYEN-01, bổ sung): "Always ask a person". Luật có tiền như dòng bị gạch ngang."""
+        bare = self.trip(9, "GONE1", "2026-12-17", amount_vnd=None)
+        cases = {"chưa có tiền": ({}, [], (False, True)), "có đơn giá": ({"unit_price_vnd": "1"}, [], (True, False)),
+                 "đơn giá 0 là đã ghi": ({"unit_price_vnd": "0"}, [], (True, False)), "chỉ có phụ phí": ({"other_fee_vnd": "1"}, [], (True, False)),
+                 "điều chỉnh của chuyến": ({}, [{"trip_id": 9, "amount_vnd": "1"}], (True, False))}
+        for name, (money, adjustments, expected) in cases.items():
+            with self.subTest(name):
+                result = project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20")]},
+                                          {"customer_id": 7, "trips": [{**bare, **money}], "legacy_rows": [], "events": [], "adjustments": adjustments})
+                item, = result["removed_items"]
+                self.assertEqual((item["has_money"], item["machine_deletes"], result["cancelled_items"]), (*expected, []))
+
+    def keep_event(self, item, trip, event_id=1):
+        return {"id": event_id, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_removed", "target": {"kind": "trip", "id": trip["id"]}, "sheet_value": item["source_fingerprint"],
+            "target_value": {key: trip.get(key) for key in ("container", "event_date", "status", "booking")}}}
+
+    def book(self, rows, trips, events=(), customer_id=7):
+        return project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *rows]},
+                                {"customer_id": customer_id, "trips": trips, "legacy_rows": [], "events": list(events)})
+
+    def test_a_cancelled_trip_does_not_hold_back_the_next_trip_of_the_same_container(self):
+        """Review riêng 23/12/2026: dòng bị gạch thôi là dòng booking mà chuyến của nó vẫn đếm là chuyến của sổ, nên chuyến mới bị giữ lại."""
+        old = self.trip(9, "AGAIN1", "2026-12-15", "BKOLD")
+        rows = [self.crossed("AGAIN1", "2026-12-15", "BKOLD"), self.ready("AGAIN1", "2026-12-22", "BKNEW")]
+        flagged = self.book(rows, [old])
+
+        def states(result):
+            return [(item["event_date"], item["sync_state"]) for item in result["items"] if item["container"] == "AGAIN1"]
+        self.assertEqual(states(flagged), [("2026-12-22", "NEW")])
+        kept = self.book(rows, [old], [self.keep_event(flagged["cancelled_items"][0], old)])   # người bấm Giữ chuyến cũ
+        self.assertEqual((kept["cancelled_items"], states(kept)), ([], [("2026-12-22", "NEW")]))
+        # Dòng bị gạch chưa từng vào sổ: chuyến đang có là chuyến của dòng còn sống, ghi lệch ngày; không được thêm lần hai.
+        only = self.book([self.crossed("AGAIN1", "2026-11-02", "BKOLD"), self.ready("AGAIN1", "2026-12-22", "BKNEW")],
+                         [self.trip(10, "AGAIN1", "2026-12-10")])
+        self.assertEqual((states(only), only["waiting_count"]), ([], 1))
+
+    def test_a_trip_left_to_a_person_does_not_hold_back_the_next_trip_of_the_same_container(self):
+        """Review riêng PR 1131: booking xóa hẳn dòng của chuyến có tiền thì chuyến chờ người; chuyến sau của container vẫn phải vào sổ."""
+        rows = [self.ready("AGAIN1", "2026-12-22", "BKNEW")]
+
+        def states(result):
+            return ([item["trip_id"] for item in result["removed_items"]], result["waiting_count"],
+                    [(item["event_date"], item["sync_state"]) for item in result["items"] if item["container"] == "AGAIN1"])
+        new = [("2026-12-22", "NEW")]
+        for name, money in (("có giá", {}), ("giá 0", {"amount_vnd": None, "unit_price_vnd": "0"})):
+            with self.subTest(name):
+                old = self.trip(9, "AGAIN1", "2026-12-15", "BKOLD", **money)
+                flagged = self.book(rows, [old])
+                self.assertEqual(states(flagged), ([9], 0, new))
+                self.assertEqual(states(self.book(rows, [old], [self.keep_event(flagged["removed_items"][0], old)])), ([], 0, new))   # đã Giữ
+        # Chưa có tiền: máy xóa chuyến cũ sau một giờ rồi chuyến mới mới vào, như trước.
+        bare = self.trip(9, "AGAIN1", "2026-12-15", "BKOLD", amount_vnd=None)
+        waiting = self.book(rows, [bare])
+        self.assertEqual(states(waiting), ([9], 1, []))
+        self.assertEqual(states(self.book(rows, [bare], [self.keep_event(waiting["removed_items"][0], bare)])), ([], 0, new))
+        # Cùng số booking là chính chuyến đó đổi ngày: không thêm lần hai.
+        moved = self.book([self.ready("AGAIN1", "2026-12-22", "BKOLD")], [self.trip(9, "AGAIN1", "2026-12-15", "BKOLD")])
+        self.assertEqual(states(moved), ([], 0, [("2026-12-22", "CONFLICT")]))
+
+    def test_a_crossed_out_row_that_lost_its_date_still_keeps_money_away_from_the_machine(self):
+        """Đối tác gạch dòng rồi xóa ngày, hay sửa ngày và bỏ số booking: vẫn là dòng bị gạch, không phải dòng bị xóa hẳn."""
+        priced, bare = self.trip(9, "CROSS1", "2026-12-17", "BK1"), self.trip(9, "CROSS1", "2026-12-17", "BK1", amount_vnd=None)
+        for name, row in (("mất ngày", self.crossed("CROSS1", None)), ("đổi ngày, mất booking", self.crossed("CROSS1", "2026-12-28")),
+                          ("mất cả tên khách", self.crossed("CROSS1", None, customer_id=None))):
+            with self.subTest(name):
+                result = self.book([row], [priced])
+                self.assertEqual((result["removed_items"], [item["machine_deletes"] for item in result["cancelled_items"]]), ([], [False]))
+                self.assertEqual([item["machine_deletes"] for item in self.book([row], [bare])["cancelled_items"]], [True])
+        # Dòng bị gạch của khách khác, ở ngày khác, không nói gì về chuyến này: dòng của nó bị xóa hẳn thì theo luật cũ.
+        self.assertEqual(self.ids([self.crossed("CROSS1", "2026-05-02", customer_id=8)], [priced]), ([9], []))
+
+    def test_a_trip_someone_kept_is_asked_again_but_never_deleted_by_the_machine(self):
+        """Giữ thắng máy: dòng khác cùng container đổi thì hỏi lại, nhưng để người trả lời."""
+        trip = self.trip(9, "CROSS1", "2026-12-17", "BK1", amount_vnd=None)
+        crossed = self.crossed("CROSS1", "2026-12-17", "BK1")
+        other = {**self.ready("CROSS1", "2026-12-20", "BK2", customer_id=8), "book_match": "COMMODITY_OK", "destination": "CẢNG 1"}
+        first = self.book([crossed, other], [trip])["cancelled_items"][0]
+        self.assertTrue(first["machine_deletes"])
+        events = [self.keep_event(first, trip)]
+        self.assertEqual(self.ids([crossed, other], [trip], events), ([], []))
+        changed = {**other, "destination": "CẢNG 2"}
+        self.assertEqual([item["machine_deletes"] for item in self.book([crossed, changed], [trip], events)["cancelled_items"]], [False])
+        # Đối tác dọn luôn dòng đã gạch: chuyến sang nhóm bị xóa hẳn, vẫn không giao cho máy.
+        self.assertEqual([item["machine_deletes"] for item in self.book([changed], [trip], events)["removed_items"]], [False])
+
+    def test_an_unmapped_live_row_of_another_owner_does_not_hide_the_crossed_out_one(self):
+        """Dòng mới ghi khách chưa có sổ: so như dòng của sổ khác. Cùng tên với dòng bị gạch thì là đổi lịch, vẫn giữ chuyến."""
+        trip = self.trip(9, "SAME1", "2026-12-17", "BKOLD")
+        crossed = {**self.crossed("SAME1", "2026-12-17", "BKOLD"), "customer_name": "Khách A"}
+        live = {**self.ready("SAME1", "2026-12-19", "BKNEW", customer_id=None), "review_status": "NEEDS_CUSTOMER"}
+        for owner, expected in (("Khách Mới", ([], [9])), ("khách  a", ([], [])), ("", ([], []))):
+            with self.subTest(owner):
+                self.assertEqual(self.ids([crossed, {**live, "customer_name": owner}], [trip]), expected)
+
+    def test_an_owner_name_the_system_cannot_place_leaves_the_choice_to_a_person(self):
+        """Review riêng lượt 2: chữ khác không có nghĩa là khách khác. Tên dẫn tới sổ này thì giữ chuyến, tên lạ thì hỏi người."""
+        trip = self.trip(9, "SAME1", "2026-12-17", "BKOLD", amount_vnd=None)
+        crossed = {**self.crossed("SAME1", "2026-12-17", "BKOLD"), "customer_name": "KHACH A"}
+        live = {**self.ready("SAME1", "2026-12-19", "BKNEW", customer_id=None), "source_row": 77, "review_status": "NEEDS_CUSTOMER",
+                "customer_name": "CTY TNHH KHACH A VN"}
+
+        def answer(old, new, row_books=None):
+            queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), old, new], "row_books": row_books or {}}
+            result = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": []})
+            self.assertEqual(result["removed_items"], [])
+            return [item["machine_deletes"] for item in result["cancelled_items"]]
+        self.assertEqual(answer(crossed, live), [False])                     # tên không ứng sổ nào: báo, máy không xóa
+        self.assertEqual(answer(crossed, live, {77: [6, 7]}), [])            # tên dẫn tới sổ này (khách có hai sổ): đổi lịch
+        self.assertEqual(answer(crossed, live, {77: [8]}), [False])          # tên dẫn tới sổ khác vẫn chỉ là đoán: không đủ để máy xóa
+        self.assertEqual(answer(crossed, {**live, "event_date": "2026-12-17", "booking": "BKOLD"}), [])   # giống chuyến như nhau: dòng sống thắng
+        self.assertEqual(answer({**crossed, "customer_name": ""}, live), [])   # dòng bị gạch không ghi chủ hàng: không so được, giữ chuyến
+
+    def test_a_guess_from_a_name_never_lets_the_machine_delete(self):
+        """Review riêng lượt 3: chuyến người đã xếp vào sổ 7, tên trên dòng là kho mà hệ thống biết là của sổ 8. Đối tác gạch dòng rồi ghi
+        lại ngày khác: tên giống dòng bị gạch thì là đổi lịch, giữ chuyến; máy không được xóa chuyến thật ở sổ 7 rồi thêm vào sổ 8."""
+        crossed = {**self.crossed("SAME1", "2026-12-17", "BKOLD", customer_id=None), "source_row": 76, "customer_name": "KHO X"}
+        live = {**self.ready("SAME1", "2026-12-18", "BKNEW", customer_id=None), "source_row": 77, "review_status": "NEEDS_CUSTOMER",
+                "customer_name": "KHO X"}
+        bare = self.trip(9, "SAME1", "2026-12-17", "BKOLD", amount_vnd=None)
+        priced = self.trip(9, "SAME1", "2026-12-17", "BKOLD")
+
+        def answer(trip, *rows):
+            queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *rows], "row_books": {76: [8], 77: [8]}}
+            result = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": []})
+            return [item["trip_id"] for item in result["removed_items"]], [item["machine_deletes"] for item in result["cancelled_items"]]
+        for trip in (bare, priced):
+            self.assertEqual(answer(trip, crossed, live), ([], []))
+            # Dòng gạch cũ của chuyến khác cùng container không nói gì về tên ở lần này.
+            self.assertEqual(answer(trip, {**crossed, "customer_name": "KHACH A"}, live, {**crossed, "source_row": 76, "event_date": "2026-10-02",
+                                                                                         "booking": "BKXA"}), ([], [False]))
+        # Dòng bị gạch đổi ngày quá xa, tên dẫn tới sổ khác: vẫn là dòng của container này, chuyến có tiền không rơi vào nhóm bị xóa hẳn.
+        self.assertEqual(answer(priced, {**crossed, "event_date": "2026-12-25", "booking": ""}), ([], [False]))
+        # Dòng mới đã gắn chắc sổ khác: cùng tên với dòng bị gạch thì hỏi người, khác tên (khách khác) thì máy xóa được, đúng ca gốc.
+        placed = {**live, "customer_id": 8, "book_match": "COMMODITY_MISMATCH"}
+        self.assertEqual(answer(bare, crossed, placed), ([], [False]))
+        self.assertEqual(answer(bare, crossed, {**placed, "customer_name": "KHACH B"}), ([], [True]))
+
+    def test_a_live_row_without_a_date_keeps_nothing_as_before(self):
+        """Chỉ dòng bị gạch mới được nhận khi mất ngày; dòng sống không ngày không giữ chuyến, như trước BOOKING-GACH-01."""
+        row = {**self.ready("SAME1", None, "BK1"), "status": "INVALID", "review_status": "INVALID"}
+        self.assertEqual(self.ids([row], [self.trip(9, "SAME1", "2026-12-17", "BK1")]), ([9], []))
+
+    def test_the_queue_says_which_books_an_unplaced_name_leads_to(self):
+        """`row_books` để ngoài `items`: thêm trường vào dòng là đổi dấu vân của mọi chuyến đã Giữ."""
+        rows = [{"source_row": line, "container": f"C{line}", "event_date": "2026-12-17", "customer_name": name, "status": "READY", "commodity": ""}
+                for line, name in ((2, "KHACH HAI SO"), (3, "TEN LA"), (4, "KHACH MOT SO"))]
+        books = [{"id": 7, "name": "HAI SO-SR", "display_name": "KHACH HAI SO", "status": "active", "commodity": "Sầu riêng"},
+                 {"id": 8, "name": "HAI SO-CHUOI", "display_name": "KHACH HAI SO", "status": "active", "commodity": "Chuối"},
+                 {"id": 9, "name": "KHACH MOT SO", "status": "active", "commodity": "Dừa"}]
+        queue = build_queue({"sha256": "a" * 64, "row_count": 3, "rows": rows}, books, BASELINE)
+        self.assertEqual([item["customer_id"] for item in queue["items"]], [None, None, 9])
+        self.assertEqual(queue["row_books"], {2: [7, 8]})
+        self.assertNotIn("row_books", queue["items"][0])
+
+    def test_an_old_crossed_out_row_does_not_stop_a_container_correction(self):
+        """Dòng 15/12 bị gạch; booking sửa số container ở dòng 22/12 của chuyến có giá: sửa tại chỗ (MAY-SUA-CONT-01), không thêm chuyến hai."""
+        priced = self.trip(9, "TYPO1", "2026-12-22", "BKNEW")
+        fixed = self.ready("FIXED1", "2026-12-22", "BKNEW")
+        for name, old in (("dòng gạch của chuyến khác", self.crossed("TYPO1", "2026-12-15", "BKOLD")),
+                          ("dòng gạch không ngày, không booking", self.crossed("TYPO1", None))):
+            with self.subTest(name):
+                result = self.book([old, fixed], [priced])
+                self.assertEqual((result["removed_items"], result["cancelled_items"]), ([], []))
+                self.assertEqual([(item["sync_reason"], item["existing_id"]) for item in result["items"] if item["container"] == "FIXED1"],
+                                 [("CONTAINER_CHANGED", 9)])
+        # Dòng bị gạch mất ngày mà còn đúng số booking của chuyến thì là dòng của chuyến: chuyến cũ để người, dòng mới là chuyến mới.
+        result = self.book([self.crossed("TYPO1", None, "BKNEW"), fixed], [priced])
+        self.assertEqual([item["trip_id"] for item in result["cancelled_items"]], [9])
+        self.assertEqual([item["sync_state"] for item in result["items"] if item["container"] == "FIXED1"], ["NEW"])
+
+    def test_a_live_row_wins_over_a_crossed_out_one(self):
+        trips = [self.trip(9, "BOTH1", "2026-12-17")]
+        rows = [self.crossed("BOTH1", "2026-12-17"), self.ready("BOTH1", "2026-12-19")]
+        self.assertEqual(self.ids(rows, trips), ([], []))
+        # Dòng còn sống thuộc sổ khác nhận chắc thì không giữ chuyến ở sổ này: đúng ca 23/12/2026.
+        moved = {**self.ready("BOTH1", "2026-12-20", customer_id=8), "book_match": "COMMODITY_OK"}
+        self.assertEqual(self.ids([rows[0], moved], trips), ([], [9]))
+
+    def test_a_kept_trip_stays_kept_when_the_crossed_out_row_is_deleted_later(self):
+        """Người bấm Giữ, rồi đối tác dọn file xóa hẳn dòng đã gạch: máy không được coi là chuyến mới mất mà xóa."""
+        trip = self.trip(9, "CROSS1", "2026-12-17", "BK1")
+        crossed = [self.crossed("CROSS1", "2026-12-17", "BK1")]
+        queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *crossed]}
+        item = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": []})["cancelled_items"][0]
+        event = {"id": 1, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_removed", "target": {"kind": "trip", "id": 9}, "sheet_value": item["source_fingerprint"],
+            "target_value": {"container": "CROSS1", "event_date": "2026-12-17", "status": "confirmed", "booking": "BK1"}}}
+        self.assertEqual(self.ids(crossed, [trip]), ([], [9]))
+        self.assertEqual(self.ids(crossed, [trip], [event]), ([], []))
+        self.assertEqual(self.ids([], [trip], [event]), ([], []))
+        self.assertEqual(self.ids([], [trip]), ([9], []))   # chưa ai bấm Giữ: xóa hẳn dòng thì theo MAY-XOA-CHUYEN-01 như cũ
+
+    def test_a_trip_assigned_by_hand_is_reported_when_its_row_is_crossed_out(self):
+        from v7_sheet_task_keep import trip_identity
+        row = self.ready("CROSS1", "2026-12-17", customer_id=8)
+        event = {"id": 1, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_assignment", "sheet_value": trip_identity(row), "target": {"kind": "trip", "id": 9}}}
+        trips = [self.trip(9, "CROSS1", "2026-12-17")]
+        self.assertEqual(self.ids([row], trips, [event]), ([], []))
+        self.assertEqual(self.ids([self.crossed("CROSS1", "2026-12-17", customer_id=8)], trips, [event]), ([], [9]))
+
+    def test_a_crossed_out_row_never_renames_the_container_of_a_trip(self):
+        """MAY-SUA-CONT-01 chỉ khi dòng cũ không còn: dòng cũ bị gạch thì dòng mới là chuyến mới, chuyến cũ chờ người chọn."""
+        result = self.project([self.crossed("OLD1", "2026-12-17", "BK1"), self.ready("NEW1", "2026-12-17", "BK1")],
+                              [self.trip(9, "OLD1", "2026-12-17", "BK1")])
+        self.assertEqual([(item["container"], item["sync_state"]) for item in result["items"]], [("NEW1", "NEW")])
+        self.assertEqual([item["trip_id"] for item in result["cancelled_items"]], [9])
+
+    def test_the_original_case_the_other_book_opens_once_the_cancelled_trip_is_deleted(self):
+        """Ca 23/12/2026 bằng dữ liệu giả: rớt tàu, dòng cũ ở sổ 8 bị gạch, dòng mới cùng container ở sổ 7."""
+        # Dòng mới lệch đúng 3 ngày và chưa chắc sổ (mặt hàng khác sổ mặc định của khách), y như file thật.
+        rows = [self.crossed("SAME1", "2026-12-17", "BKOLD", customer_id=8),
+                {**self.ready("SAME1", "2026-12-20", "BKNEW"), "book_match": "COMMODITY_MISMATCH"}]
+        old = self.trip(9, "SAME1", "2026-12-17", "BKOLD")
+        self.assertEqual(self.ids(rows, [old], customer_id=8), ([], [9]))
+        # Chuyến của chính dòng mới, đã ở một sổ khác của khách 7: dòng bị gạch cùng container không được báo nhầm chuyến này.
+        self.assertEqual(self.ids(rows, [self.trip(12, "SAME1", "2026-12-20", "BKNEW")], customer_id=6), ([], []))
+        # Hai dòng giống chuyến như nhau thì dòng còn sống thắng; không có dòng bị gạch thì luật giữ chuyến cũ không đổi.
+        level = [self.crossed("SAME1", "2026-12-17", "BKOLD", customer_id=8), {**rows[1], "event_date": "2026-12-17", "booking": "BKOLD"}]
+        self.assertEqual(self.ids(level, [old], customer_id=8), ([], []))
+        self.assertEqual(self.ids(rows[1:], [old], customer_id=8), ([], []))
+        queue, book = {"snapshot_sha256": "c" * 64, "items": rows}, {"customer_id": 7, "trips": [], "legacy_rows": []}
+        blocked = project_customer(queue, book, {"SAME1"})["items"][0]
+        self.assertEqual((blocked["sync_state"], blocked["sync_reason"]), ("CONFLICT", "OTHER_CUSTOMER"))
+        self.assertEqual(project_customer(queue, book, set())["items"][0]["sync_state"], "NEW")
 
     def test_non_ready_row_keeps_trip_and_empty_snapshot_reports_nothing(self):
         # TEN-MAT-HANG-01 (A): dòng thiếu thông tin (ô chủ hàng trống...) vẫn là booking còn dòng, chuyến ở lại.
@@ -894,6 +1167,113 @@ class ConsigneeTests(unittest.TestCase):
                           else PROJECTION_BASELINE), patch.object(v7_api_sheet, "customer_name_mapping", return_value={}):
             body = v7_api_sheet.sheet_queue({"customers": PROJECTION_CUSTOMERS}, "")
         self.assertFalse({"consignees", "vessels"} & set(body))
+
+
+
+class MachineFieldTests(unittest.TestCase):
+    """THEO-BOOKING-01: ô ngày, booking nào máy tự lấy theo Sheet, ô nào vẫn để người."""
+
+    PERSON, MACHINE = "nguoi@example.test", "may-theo-sheet"
+
+    def tearDown(self):
+        sheet_queue.MACHINE_REFUSED.clear()
+
+    def project(self, sheet=None, web=None, events=(), rows=None, machine=True, **ledger):
+        row = {"source_row": 8, "customer_id": 7, "container": "THEO1", "event_date": "2026-11-12", "booking": "BK-MOI",
+               "carrier": "COSCO", "review_status": "NEEDS_PRICE"} | (sheet or {})
+        trip = {"id": 9, "container": "THEO1", "event_date": "2026-11-12", "booking": "BK-MOI", "carrier": "COSCO",
+                "note": sheet_queue.SYNC_NOTE, "source_ref": f"sheet:{'a' * 64}:8"} | (web or {})
+        book = {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": list(events)} | ledger
+        items = project_customer({"snapshot_sha256": "a" * 64, "items": rows or [row]}, book, machine=machine)["items"]
+        return [(item["sync_state"], item["changed_fields"], item["machine_fields"]) for item in items]
+
+    def one(self, *args, **kwargs):
+        return self.project(*args, **kwargs)[0][1:]
+
+    def test_booking_and_date_of_a_synced_trip_are_the_machines(self):
+        self.assertEqual(self.project(web={"event_date": "2026-11-10", "booking": "BK-CU"}),
+                         [("CONFLICT", ["event_date", "booking"], ["event_date", "booking"])])
+        self.assertEqual(self.one(web={"booking": "BK-CU", "carrier": "WH"}), (["carrier", "booking"], ["booking"]))
+        # Người bấm Duyệt trên dòng Sheet: ghi chú khác, vẫn có dòng nguồn.
+        self.assertEqual(self.one(web={"booking": "BK-CU", "note": "ghi chú"}), (["booking"], ["booking"]))
+        # Sổ chưa có số booking mà Sheet nay có: máy điền.
+        self.assertEqual(self.one(web={"booking": None}), (["booking"], ["booking"]))
+        # Giá đã có vẫn lấy ngày trong tháng.
+        self.assertEqual(self.one(web={"event_date": "2026-11-10", "unit_price_vnd": "100"}), (["event_date"], ["event_date"]))
+
+    def test_a_priced_trip_moved_far_under_another_booking_is_not_followed(self):
+        """MAY-XOA-CHUYEN-01 (bổ sung, 4): dời hơn 3 ngày mà số booking đổi hay trống thì không chắc cùng chuyến: dòng mới vào sổ, chuyến cũ chờ người."""
+        web = {"event_date": "2026-11-02", "booking": "BK-CU", "source_ref": None, "unit_price_vnd": "100", "status": "confirmed"}
+        for booking in ("BK-MOI", ""):
+            with self.subTest(booking):
+                self.assertEqual(self.project({"booking": booking, "status": "READY"}, web), [("NEW", [], [])])
+        # Cùng số booking thì vẫn là chuyến đó.
+        self.assertEqual(self.one({"booking": "BK-CU", "status": "READY"}, web), (["event_date"], ["event_date"]))
+
+    def test_machine_off_is_exactly_the_old_behaviour(self):
+        self.assertEqual(self.one(web={"event_date": "2026-11-10", "booking": "BK-CU"}, machine=False), (["event_date", "booking"], []))
+        self.assertEqual(self.project(web={"booking": None}, machine=False), [])
+
+    def test_hand_typed_trip_blank_cell_and_old_months_stay_with_a_person(self):
+        typed = {"note": "gõ tay", "source_ref": None, "event_date": "2026-11-10", "booking": "BK-CU"}
+        self.assertEqual(self.one(web=typed), (["event_date", "booking"], []))
+        self.assertEqual(self.one(sheet={"booking": None}, web={"booking": "BK-CU"}), (["booking"], []))
+        self.assertEqual(self.project(web={"booking": None, "note": "gõ tay", "source_ref": None}), [])
+        self.assertEqual(self.one(sheet={"event_date": "2026-09-12"}, web={"event_date": "2026-09-10"}), (["event_date"], []))
+        self.assertEqual(self.one(sheet={"event_date": "2026-09-30"}, web={"event_date": "2026-10-01"}), (["event_date"], []))
+
+    def test_another_month_only_while_the_trip_has_no_money(self):
+        sheet, web = {"event_date": "2026-12-01"}, {"event_date": "2026-11-30"}
+        self.assertEqual(self.one(sheet, web), (["event_date"], ["event_date"]))
+        self.assertEqual(self.one(sheet, web | {"unit_price_vnd": "100"}), (["event_date"], []))
+        self.assertEqual(self.one(sheet, web | {"other_fee_vnd": "100"}), (["event_date"], []))
+
+    def test_a_date_a_person_decided_is_kept(self):
+        def edit(actor, field="event_date"):
+            return {"kind": "trip_edit", "actor": actor, "after": {"trip": {"id": 9, "field": field}}}
+
+        def choice(actor, decision, trip_id=9, kind="trip"):
+            return {"kind": "sheet_conflict_resolved", "actor": actor,
+                    "after": {"field": "event_date", "decision": decision, "target": {"kind": kind, "id": trip_id}}}
+        web = {"event_date": "2026-11-10"}
+        for events, person in (([edit(self.PERSON)], True), ([choice(self.PERSON, "keep_web")], True),
+                               ([edit(self.MACHINE)], False), ([choice(self.MACHINE, "use_sheet")], False),
+                               ([edit(self.PERSON, "container")], False), ([choice(self.PERSON, "keep_web", 10)], False),
+                               ([choice(self.PERSON, "keep_web", kind="legacy")], False),
+                               ([choice(self.MACHINE, "use_sheet"), edit(self.PERSON)], False),   # mới nhất trước: máy lấy sau người
+                               ([edit(self.PERSON), choice(self.MACHINE, "use_sheet")], True)):
+            with self.subTest(events=events):
+                self.assertEqual(self.one(web=web, events=events), (["event_date"], [] if person else ["event_date"]))
+
+    def test_old_dismissal_no_longer_hides_a_new_booking(self):
+        seen = {"kind": "sheet_conflict_resolved", "actor": self.PERSON,
+                "after": {"source_row": 8, "field": "booking", "decision": "keep_web", "target": {"kind": "trip", "id": 9},
+                          "target_value": "BK-CU", "sheet_value": "BK-MOI"}}
+        web = {"booking": "BK-CU"}
+        self.assertEqual(self.one(web=web, events=[seen]), (["booking"], ["booking"]))
+        self.assertEqual(self.project(web=web | {"note": "gõ tay", "source_ref": None}, events=[seen]), [])
+        blank = {**seen, "after": {**seen["after"], "sheet_value": ""}}
+        self.assertEqual(self.project(sheet={"booking": None}, web=web, events=[blank]), [])   # Sheet xóa trống: đã xem là hết
+
+    def test_refused_value_goes_to_a_person_until_the_sheet_changes_again(self):
+        web = {"event_date": "2026-11-10", "booking": "BK-CU"}
+        sheet_queue.MACHINE_REFUSED.add((9, "booking", "BK-MOI"))
+        self.assertEqual(self.one(web=web), (["event_date", "booking"], ["event_date"]))
+        self.assertEqual(self.one({"booking": "BK-KHAC"}, web), (["event_date", "booking"], ["event_date", "booking"]))
+
+    def test_a_row_that_may_be_another_trip_stays_with_a_person(self):
+        """Trùng số dòng Sheet thôi chưa chắc là chuyến này: dòng xê dịch thì cùng số dòng là container khác."""
+        self.assertEqual(self.one(web={"container": "KHAC1", "booking": "BK-CU", "event_date": "2026-11-10"}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"booking": "BK-CU", "event_date": "2026-11-08"}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"booking": "BK-CU", "event_date": None}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"event_date": "2026-11-01"}), (["event_date"], ["event_date"]))   # xa ngày mà cùng booking
+
+    def test_two_sheet_rows_on_one_trip_stay_with_a_person(self):
+        row = {"customer_id": 7, "container": "THEO1", "carrier": "COSCO", "review_status": "NEEDS_PRICE"}
+        rows = [row | {"source_row": 21, "event_date": "2026-11-11", "booking": "BK-A"},
+                row | {"source_row": 22, "event_date": "2026-11-12", "booking": "BK-B"}]
+        found = self.project(web={"event_date": "2026-11-10", "booking": "BK-CU", "source_ref": None}, rows=rows)
+        self.assertFalse([machine for _, _, machine in found if machine])
 
 
 if __name__ == "__main__":

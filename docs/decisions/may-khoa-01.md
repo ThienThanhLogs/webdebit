@@ -42,3 +42,5 @@ Cùng đợt sửa luật "container ở khách khác": chỉ báo khi chuyến 
 **Cập nhật 6/11/2026:** [`VIEC-DOI-CHIEU-01`](viec-doi-chieu-01.md) thêm một ngoại lệ do người dùng chọn: người chọn khoản trong bảng đối chiếu rồi xác nhận thì web mở tháng, ghi, khóa lại. Mọi đường khác người vẫn bị khóa tháng chặn.
 
 **Cập nhật 13/11/2026:** [`CHUYEN-KHONG-HOI-01`](chuyen-khong-hoi-01.md) thay vế "vẫn để người quyết: lệch ngày khi dòng cũ đã có ngày" cho **dòng sổ gốc**: lệch không quá 3 ngày thì giữ ngày sổ gốc, không hỏi. Chuyến web và các vế còn lại giữ nguyên.
+
+**Cập nhật 23/12/2026:** [`THEO-BOOKING-01`](theo-booking-01.md) thay vế "vẫn để người quyết: lệch ngày khi dòng cũ đã có ngày, lệch booking" cho **chuyến web**: máy lấy theo Sheet, tháng khóa từ 10/2026 thì mở, ghi, khóa lại như quyết định này.

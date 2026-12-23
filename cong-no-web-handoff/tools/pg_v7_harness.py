@@ -125,6 +125,17 @@ def version(pg: Pg, customer: int) -> int:
     return int(pg.value(f"SELECT version FROM sokhach.customer WHERE id={customer}"))
 
 
+def vat_set(pg: Pg, base: str, rate: int = 8) -> dict:
+    """Bộ khoản của ba cách tính có sẵn (VAT-SO-03): none, price, row (cả chuyến trừ Bảo hiểm và Cước tàu trả hộ)."""
+    exempt = json.loads(pg.value("SELECT to_json(sokhach._vat_exempt_types())")) if base == "row" else []
+    return {"rate_pct": rate, "price": base != "none", "other": base == "row", "except": exempt}
+
+
+def vat_from(pg: Pg, month: str, base: str, rate: int = 8) -> str:
+    """Tham số `settings` của set_customer_vat: một cách tính từ một tháng trở đi."""
+    return json.dumps([{"month": month, "onward": True, **vat_set(pg, base, rate)}])
+
+
 def fixture_open_month(pg: Pg, customer: int, month: str) -> None:
     # Disposable contract fixture; lock-command audit is tested separately.
     pg.sql("INSERT INTO sokhach.month_state(customer_id,month,locked,changed_by) "
@@ -398,6 +409,16 @@ NGAY_THU_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17
 # CUOC-TAU-TRA-HO-01 18/12/2026: bản _vat_exempt, _vat_exempt_legacy, _change_fee_type, _change_legacy, get_ledger hiện hành; chạy sau
 # mỗi lần chạy NGAY_THU_GOC_MIGRATION, VAT_SO_MIGRATION, VAT_SO_GOC_MIGRATION hay 2026-12-13-v7-khoa-ten-bao-hiem.sql.
 CUOC_TAU_TRA_HO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-18-v7-cuoc-tau-tra-ho.sql"
+# GHI-CHU-KHACH-01 (23/12/2026): bản _mark_json/record_mark hiện hành; chạy sau audit-kien-truc.
+ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql"
+# VAT-SO-03 23/12/2026: bộ khoản chịu VAT theo tháng; bản phép VAT, v_charge_computed, adjust_trip, get_ledger, get_dashboard_debt,
+# get_trip_month, preview_customer_vat, set_customer_vat hiện hành; chạy sau mỗi lần chạy CUOC_TAU_TRA_HO_MIGRATION hay một migration cũ của
+# các hàm đó. VAT_TUNG_KHOAN_ROLLBACK phải chạy trước khi thử lại lệnh VAT bản cũ.
+VAT_TUNG_KHOAN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql"
+VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.rollback.sql"
+# THEO-BOOKING-01 (23/12/2026): bản v_trip_current và resolve_sheet_conflict hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
+# KHOA_CHU_MIGRATION.
+THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

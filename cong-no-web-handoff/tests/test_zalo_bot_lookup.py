@@ -117,6 +117,13 @@ class LookupTests(unittest.TestCase):
                 break
         self.assertEqual(found, list(range(25)))
 
+    def test_a_trip_crossed_out_on_the_booking_says_a_person_decides(self):
+        ledger = self.data["/api/v7/ledger"]
+        ledger["sheet_sync"].update(removed_items=[{"trip_id": 8, "container": "FAKE-R"}], cancelled_items=[{"trip_id": 9, "container": "FAKE-G"}])
+        rows = {r["ma_chuyen"]: r for r in lookup.task_rows(ledger, {}) if r["loai"] == "chuyen_booking_da_bo"}
+        self.assertEqual({key: row["ma_ly_do"] for key, row in rows.items()}, {8: "SOURCE_REMOVED", 9: "SOURCE_CANCELLED"})
+        self.assertIn("gạch ngang", rows[9]["ly_do_xu_ly"])
+
     def test_task_kind_filters_preserve_source_identity(self):
         ledger = self.data["/api/v7/ledger"]
         ledger["sheet_sync"]["items"].append({"sync_state": "NEW", "container": "FAKE-NEW", "sync_reason": "NEEDS_BOOK"})

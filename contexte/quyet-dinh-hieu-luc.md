@@ -10,10 +10,10 @@ dung đã cũ, xem lịch sử Git.
 | Khóa tháng | [`BO-KHOA-THANG-01`](../docs/decisions/bo-khoa-thang-01.md) (người sửa mọi tháng, khóa chỉ chặn máy), [`MAY-KHOA-01`](../docs/decisions/may-khoa-01.md); trước đó [`V7-SO`](../docs/decisions/v7-so.md), [khóa tháng 24/10/2026](../docs/decisions/khoa-thang-2026-10-24.md), [`KHOA-CHU-01`](../docs/decisions/khoa-chu-01.md), [`V7-CSM`](../docs/decisions/v7-csm.md) |
 | Người làm, đăng nhập, quyền trang | [`V7-ID`](../docs/decisions/v7-id.md), [`ACCESS-01`](../docs/decisions/access-01.md), [`QUYEN-01`](../docs/decisions/quyen-01.md); không có người duyệt thứ hai: [`V6-DB`](../docs/decisions/v6-db.md) |
 | Chuyến vào sổ, khách mới | [`NGUON-CHUYEN-01`](../docs/decisions/nguon-chuyen-01.md), [`DU-CHUYEN-01`](../docs/decisions/du-chuyen-01.md), [`NHAP-SHEET-02`](../docs/decisions/nhap-sheet-02.md), [`KHACH-WEB-01`](../docs/decisions/khach-web-01.md) |
-| Phiếu thu, cấn trừ | [`PHIEU-WEB-01`](../docs/decisions/phieu-web-01.md), [`CT-2SO`](../docs/decisions/ct-2so.md) |
+| Phiếu thu, cấn trừ | [`PHIEU-WEB-01`](../docs/decisions/phieu-web-01.md), [`CT-2SO`](../docs/decisions/ct-2so.md), [`CAN-TRU-NHAN-01`](../docs/decisions/can-tru-nhan-01.md) |
 | Sheet sổ nợ, máy theo Sheet, ngày 1/12 | [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) (thay vế (1) của [`SONG-SONG-01`](../docs/decisions/song-song-01.md)), [`MAY-DOI-SOAT-01`](../docs/decisions/may-doi-soat-01.md) |
 | Cảnh báo, kiểm định kỳ, đường lui | [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md), [`LUOI-AN-TOAN-01`](../docs/decisions/luoi-an-toan-01.md), [`XUAT-SO-01`](../docs/decisions/xuat-so-01.md) |
 | Quản trị sản phẩm, cách AI được giao việc dùng chung context | [PRODUCT-OPERATING-01](../docs/decisions/product-operating-01.md), [Product Operating Model](../product/README.md) |
-| Cách Claude làm việc, triển khai lên `hao` | [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md), [`DEPLOY-CLAUDE-01`](../docs/decisions/deploy-claude-01.md), [`TU-LAM-01`](../docs/decisions/tu-lam-01.md); không ghi dữ liệu sổ tiền: [`SO-TIEN-01`](../docs/decisions/so-tien-01.md) mục (5) |
+| Cách Claude làm việc, triển khai lên `hao` | [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md), [`DEPLOY-CLAUDE-01`](../docs/decisions/deploy-claude-01.md), [`TU-LAM-01`](../docs/decisions/tu-lam-01.md); sửa lỗi đụng tiền: [`SUA-LOI-01`](../docs/decisions/sua-loi-01.md); không ghi dữ liệu sổ tiền: [`SO-TIEN-01`](../docs/decisions/so-tien-01.md) mục (5) |
 
 Không suy trạng thái live từ tài liệu: kiểm lại trên `hao`.

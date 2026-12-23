@@ -39,7 +39,8 @@
   // Khác Sheet không đổi số đang hiện nên chỉ ghi khi hàng không còn việc nào khác.
   const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
   const whyOf = row => {
-    const work = [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []), ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
+    const work = [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []), ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0]),
+      ...[row.querySelector('.twice-mark')?.dataset.why].filter(Boolean)];
     return work.length || statusOf(row) ? work : [row.querySelector('.sheet-diff')?.dataset.why].filter(Boolean);
   };
   // Chữ của một ô như đang hiện, bỏ nhãn phụ, nút và ô chọn.
@@ -80,9 +81,12 @@
         amount.append(original);
         amount.insertAdjacentHTML('beforeend', '<span class="ph-dash">—</span>');
         row.classList.add('ph-tagged');
-        cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
+        if (!row.querySelector('.gone-tag')) cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
       }
-      const why = whyOf(row), route = status || why.length || routeAt < 0 ? '–' : textOf(cells[routeAt]);
+      // Booking đã hủy hay đã xóa (BOOKING-GACH-01): nhãn đó thay nhãn trạng thái và mọi dòng nhắc khác, vì việc phải làm là giữ hay xóa cả chuyến.
+      const gone = row.querySelector('.gone-tag');
+      if (gone) cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag is-gone">${escape(gone.textContent)}</span>`);
+      const why = gone ? [] : whyOf(row), route = status || gone || why.length || routeAt < 0 ? '–' : textOf(cells[routeAt]);
       if (why.length) row.classList.add('ph-asked');
       cells[contAt].insertAdjacentHTML('beforeend', why.map(text => `<small class="ph-why">${escape(text)}</small>`).join('') + (route === '–' ? '' : `<span class="ph-route">${escape(route)}</span>`));
     }
@@ -103,6 +107,9 @@
     const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
     const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
       .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
+    // GHI-CHU-CHUYEN-01: chỉ đọc, mỗi ô có ghi chú một dòng.
+    const written = ctx.notesOf((row.dataset.row ?? '').replace('-', ':')).map(note => `<div class="ph-line ph-noted"><span>Ghi chú<small>${escape(note.name)}</small></span>`
+      + `<span>${escape(note.text)}<small>${escape(note.signed)}</small></span></div>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
@@ -119,13 +126,13 @@
     const note = status === 'duyet' ? `Chuyến mới từ Sheet, chưa tính vào nợ cho tới khi duyệt${why ? ` (${why})` : ''}.`
       : status === 'khac' ? `Sheet có chuyến này nhưng chưa nối được vào sổ (${why?.replace(/^Khác Sheet:\s*/, '') || 'chưa rõ'}).`
         : [{ chua: 'Chưa có giá nên chưa tính vào nợ.', cho: 'Booking có chuyến này mà sổ chưa có, nên chưa tính vào nợ.', kiem: 'Đang chờ kiểm, chưa tính vào nợ.',
-          loai: 'Đã loại, không tính vào nợ.' }[status], row.querySelector('.sheet-diff')?.dataset.note].filter(Boolean).join(' ');
+          loai: 'Đã loại, không tính vào nợ.' }[status], ...['.twice-mark', '.sheet-diff', '.gone-tag'].map(mark => row.querySelector(mark)?.dataset.note)].filter(Boolean).join(' ');
     // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
       .map(item => `<div><span>${escape(item.ask)}${item.sub ? `<small>${escape(item.sub)}</small>` : ''}</span><b>${escape(item.sum)}</b></div>`).join('');
     const stt = textOf(cells[0]);
-    return { infos, asks, title: textOf(cells[at('Số container')]),
+    return { infos: written + infos, asks, title: textOf(cells[at('Số container')]),
       sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
@@ -135,7 +142,7 @@
     sheet.className = 'ph-sheet';
     sheet.hidden = true;
     sheet.innerHTML = '<div class="ph-veil" data-ph="close"></div><div class="ph-panel" role="dialog" aria-modal="true" aria-labelledby="ph-title">'
-      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close">Đóng</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
+      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close">Đóng</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div><div class="ph-act" hidden></div>'
       + '<div class="ph-nav"><button type="button" data-ph="prev" aria-label="Chuyến trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
       + '<span class="ph-at" aria-live="polite"></span><button type="button" data-ph="next" aria-label="Chuyến sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>';
     sheet.addEventListener('click', event => {
@@ -164,6 +171,15 @@
     const rows = phoneRows();
     const index = rows.indexOf(row);
     const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
+    // Việc làm được ngay trên điện thoại: chỉ Giữ, Xóa của chuyến booking đã bỏ. Đóng khung rồi mới làm, vì Xóa mở hộp hỏi giữa màn.
+    const act = box.querySelector('.ph-act'), gone = row.querySelector('.gone-tag');
+    act.replaceChildren(...((gone && ctx.goneActions?.(gone.dataset.trip))?.items ?? []).map(item => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.act = item.act; button.textContent = item.label;
+      button.addEventListener('click', () => { close(true); item.run(); });
+      return button;
+    }));
+    act.hidden = !act.children.length;
     const ask = box.querySelector('.ph-ask');
     ask.hidden = !view.asks;
     ask.innerHTML = view.asks;

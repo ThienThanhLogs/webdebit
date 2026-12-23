@@ -7,6 +7,7 @@ Tách từ `v7_ledger_api.py` 9/12/2026. `handle` đọc `validate`, `touch_inbo
 from __future__ import annotations
 
 import json
+import sys
 from urllib.parse import parse_qs, urlsplit
 
 import v7_api_state
@@ -36,6 +37,25 @@ def with_actor_names(ledger: dict) -> dict:
                                  for event in events]}
 
 
+def with_cell_notes(ledger: dict, runner, payload: dict, actor: str) -> dict:
+    """GHI-CHU-CHUYEN-01: gắn `cell_notes` (ghi chú từng ô, người ghi là tên ngắn) vào mỗi chuyến và dòng sổ gốc của thân GET sổ.
+
+    Đọc riêng, sau số sổ, cùng bộ nhớ và dấu theo sổ. Ghi chú hỏng hay DB chưa có hàm thì sổ vẫn trả đủ số, không có `cell_notes`,
+    và màn không hiện chỗ ghi chú. Không sửa dict vào."""
+    if not any(isinstance(ledger.get(part), list) for part in ("trips", "legacy_rows")):
+        return ledger
+    try:
+        notes = v7_api_state.READS.run(runner, "get_cell_notes", payload, actor)
+        names = v7_api_state.PRESENCE.names()
+        held = {part: {row_id: {cell: {**note, "by": v7_presence.display_name(note["by"], names)} for cell, note in cells.items()}
+                       for row_id, cells in notes[part].items()} for part in ("trips", "legacy_rows")}
+    except Exception as exc:  # noqa: BLE001  ghi chú không được làm hỏng lượt mở sổ
+        print(f"V7 API: không đọc được ghi chú ô ({getattr(exc, 'code', None) or type(exc).__name__})", file=sys.stderr, flush=True)
+        return ledger
+    return {**ledger, **{part: [{**row, "cell_notes": rows.get(str(row.get("id")), {})} if isinstance(row, dict) else row for row in ledger[part]]
+                         for part, rows in held.items() if isinstance(ledger.get(part), list)}}
+
+
 def book_only(method: str, path: str, query: str) -> bool:
     """`GET /api/v7/ledger?book=1`: trả số sổ ngay, không chờ tám phần chiếu Sheet/phí/booking.
 
@@ -56,6 +76,14 @@ def public_ledger(ledger: dict) -> dict:
                                if isinstance(row, dict) and isinstance(row.get("display"), dict) else row
                                for row in map(readable_legacy_row, rows)]
     return body
+
+
+def with_mark_names(result: dict) -> dict:
+    """GHI-CHU-KHACH-01: giấy nhớ ghi tên ngắn người viết như Lịch sử. Chỉ thêm `created_name` cạnh `created_by`."""
+    if not result.get("marks"):
+        return result
+    names = v7_api_state.PRESENCE.names()
+    return {**result, "marks": [{**mark, "created_name": v7_presence.display_name(mark["created_by"], names)} for mark in result["marks"]]}
 
 
 def touch_inbox(raw: bytes) -> None:
@@ -123,6 +151,8 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         return get(parts, runner, actor)
     elif parts.path == "/api/v7/marks":
         function, payload = v7_api_zalo.parse_marks(parts.query)
+    elif parts.path == "/api/v7/marks/image":
+        function, payload = v7_api_zalo.parse_mark_image(parts.query)
     else:
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ
@@ -147,9 +177,11 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
     if parts.path == "/api/v7/sheet-queue":
         return 200, sheet_queue(result, parts.query)
     if function == "get_ledger":
-        result = public_ledger(result)   # bản đầy đủ đã gắn phần chiếu ở full_ledger
+        result = with_cell_notes(public_ledger(result), runner, payload, actor)   # bản đầy đủ đã gắn phần chiếu ở full_ledger
     if function in ("get_ledger_events", "get_activity", "get_fee_type_overview"):
         result = with_actor_names(result)
+    if function == "get_marks":
+        result = with_mark_names(result)
     if function == "list_offset_sources":
         result = {"sources": result}
     if demo and function in FLAGGED_READS:

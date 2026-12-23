@@ -212,13 +212,13 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 | Tiêu điểm khi mở | Hộp | Ô nhập đầu tiên | Nút "Thôi" |
 | Chữ đã gõ | | Giữ làm nháp | |
 
-- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang.
+- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang. Ô chỉ để xem số (chọn tháng ở hộp VAT) thì không thành nháp: trang khai `hasDraft`.
 - Hộp nhập bắt buộc có `draftKey`: thiếu thì `CongNoModal.open` ném lỗi ngay khi mở, để không hộp nhập nào Đóng hay Esc mà lặng lẽ bỏ chữ đã gõ.
 - Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đã sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp".
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.
-- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống).
+- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống). Ngoại lệ thứ hai: hộp Ghi phiếu thu của Sổ khách ([SO-KHACH-MOT-TO-01](../../../docs/decisions/so-khach-mot-to-01.md) (8)) không có nhãn nhìn thấy ở bước nhập, tên ô là gợi ý trong ô; Đóng, thêm ảnh và Thao tác khác chỉ dùng hình, có `aria-label` và `title`.
 
 ### Menu
 
@@ -244,7 +244,7 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
    - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
-   - Dùng khi: tạo bản ghi tiền mới: phiếu thu, dán nhiều phiếu, cấn trừ hai sổ.
+   - Dùng khi: tạo bản ghi tiền mới: phiếu thu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).
    - Bắt buộc: hai bước cùng một khung, hàng nút đứng yên, bấm đúp ở bước đầu không làm ghi; bảng tóm tắt từng dòng (số tiền to nhất, hình thức, ngày, ghi chú, chứng từ, tháng của phiếu khi khác tháng đang xem); tổng còn nợ trước → sau do model tính, đứng ngay trên nút; nghi trùng hay nghi nhầm đơn vị thì phải tích ô "Vẫn ghi" / "Đúng số này" mới ghi được; tiêu điểm vào bảng tóm tắt, không vào nút Ghi, để Enter hai lần không ghi luôn; hai nút "Sửa lại" và "Ghi phiếu"; sổ tạm ngưng tự cập nhật khi khung đang mở để số trước → sau không đổi dưới tay.
 4. **Hộp giữa màn có số tính thử** (`so-khach-v7-row-ask-ui.js`)
@@ -267,6 +267,14 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một bảng dài có nhiều loại việc nằm rải ở nhiều dòng, người làm cần đi hết từng việc mà không phải dò.
    - Không dùng khi: việc nằm ngoài bảng (dải việc của trang); chỉ có một loại việc và đã có danh sách riêng.
    - Bắt buộc: nút ghi số dòng còn việc, hết việc thì không có nút; mỗi việc có dấu ở đúng ô phải làm; bật lên thì tiêu điểm vào ô đầu tiên, ghi xong thì sang ô kế tiếp; dòng tổng ẩn khi đang lọc; bấm lại, Esc hay đổi tháng là về đủ bảng; dòng chỉ ẩn bằng CSS nên số cộng không đổi.
+9. **Ghi chú gắn vào ô, như Excel** (`so-khach-v7-ghi-chu-ui.js`, kiểu `.has-note`, `.note-box`)
+   - Dùng khi: người dùng muốn nhớ một điều về một ô, chữ ngắn, không phải việc phải làm và không đổi số nào.
+   - Không dùng khi: chữ đó là việc chờ trả lời (mẫu 6); là lý do bắt buộc của một lệnh tiền (hỏi ngay trong lệnh); cần nhiều người trao đổi qua lại.
+   - Bắt buộc: thêm bằng chuột phải ở chính ô đó (Shift+F2 khi dùng phím), không bắt ra cuối dòng; ô đang gõ hay đang bôi chữ thì để menu của trình duyệt; góc khác màu với dấu việc phải làm, dòng không cao thêm; cột bị ẩn thì ghi chú hiện ở ô khác kèm tên cột; rê chuột và Tab đều đọc đủ chữ, có người ghi và ngày; bấm ô vẫn là sửa ô; bấm ra ngoài thì ghi, lệnh bị từ chối thì khung mở lại đúng chữ vừa gõ; chép ô không kèm ghi chú; Lịch sử giữ chữ cũ.
+10. **Hộp nhỏ cạnh ô** (`so-khach-v7-fee-ui.js`, kiểu `.fee-drawer`; đặt chỗ bằng `ctx.placeAtCell`)
+   - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
+   - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
+   - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con và dòng thêm chung một bảng, số thẳng một mép, không nhắc lại tổng hàng đã có; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
 
 ## Cấu trúc 3 trang (đề xuất)
 

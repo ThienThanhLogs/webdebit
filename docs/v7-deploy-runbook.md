@@ -4060,6 +4060,130 @@ trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-18-v7-cuoc-tau-tra-ho.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `PAID_OCEAN_FEE_IN_USE` khi đã có
 khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC_IN_USE` khi dòng sổ gốc nào đã có số Nội địa.
 
+## Ghi chú ô ở Sổ khách (GHI-CHU-CHUYEN-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-o.md)).
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/ghi-chu-chuyen-01.md), [spec](../specs/ghi-chu-chuyen.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-o.sql`: bảng `cell_note_rev` (rỗng, chỉ thêm dòng), lệnh
+`set_cell_note(bigint,bigint,text,jsonb,text,text)` và hàm đọc `get_cell_notes(bigint)`, cả hai chỉ cấp `sokhach_app`.
+
+Không thay hàm nào đang có, không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: sổ vẫn mở, không
+hiện chỗ ghi chú, mỗi lần mở sổ có một dòng log; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): bản đọc một sổ có `cell_notes` ở mọi chuyến và dòng sổ gốc; tổng nợ các sổ như trước. Không gõ ghi chú thử
+   vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-o.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `CELL_NOTES_IN_USE` khi đã có ghi chú.
+
+## Ảnh trong giấy nhớ của khách (GHI-CHU-KHACH-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-khach-anh.md)).
+
+Người dùng giao 23/12/2026 ([quyết định](decisions/ghi-chu-khach-01.md), [spec](../specs/ghi-chu-khach.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql`: bảng `mark_image` (rỗng, chỉ thêm dòng), cột
+`contact_mark.image_id`, ràng buộc `contact_mark_check` cho ghi chú chỉ có ảnh, hai hàm `add_mark_image(bigint,text,bytea)` và
+`get_mark_image(bigint,bigint)` chỉ cấp `sokhach_app`; thay thân `_mark_json`, `record_mark`.
+
+Không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được. Ai chạy lại `2026-11-19-v7-audit-kien-truc.sql`
+hay `2026-11-01-v7-zalo-group.sql` thì chạy file này sau, vì hai file đó trả `record_mark` về bản cũ.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: giấy nhớ chữ vẫn
+ghi được, thêm ảnh thì báo lỗi và khung giữ nguyên; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): `GET /api/v7/marks?customer=<mã sổ>` trả 200; tổng nợ các sổ như trước. Không dán ảnh thử vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-khach-anh.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `MARK_IMAGES_IN_USE` khi đã có ảnh.
+
+## Xóa nhiều khoản phụ phí một lệnh (XOA-PHI-MOT-LENH-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/xoa-phi-mot-lenh-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql`: một hàm mới `void_trip_fees`, chỉ `sokhach_app` gọi được.
+Không đổi bảng, view, dữ liệu, hàm có sẵn hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì nó vẫn gọi `void_trip_fee`. Release
+mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; Lịch sử của một sổ mở được. Việc xóa thật để người dùng thử.
+3. **Đo lại sau lần xóa hàng loạt đầu tiên**: log API có một lệnh `/fees/void-many` và số ms của nó, thay cho mỗi khoản một lệnh.
+4. Ghi nhật ký trong `docs/deploys/`: số khoản và thời gian, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-xoa-nhieu-phi.rollback.sql` bỏ hàm; lùi DB thì lùi code cùng lúc, không thì trang không xóa được phụ phí. Các
+khoản đã xóa giữ nguyên.
+
+## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (ĐÃ CHẠY 23/12/2026, [nhật ký](deploys/2026-12-23-vat-tung-khoan.md))
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/vat-so-03.md), [spec](../specs/v7-so-vat.md#tự-chọn-khoản-chịu-vat-vat-so-03)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-ghi-chu-khach-anh.sql` và `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
+khoản và cách `custom`; view `v_vat_mark`; phép VAT, bốn hàm đọc và `set_customer_vat`, `preview_customer_vat` đổi chữ ký (`EXECUTE` cho
+`sokhach_app` như trước).
+
+**Không đổi tiền.** Cuối file so từng dòng với số trước khi chạy, lệch thì cả lượt bị hủy (`VAT_AMOUNT_CHANGED`). Không phân bổ lại, không đổi
+version sổ, không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: đọc sổ đúng nhưng không đặt được VAT (lệnh cũ không còn).
+Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): đếm sổ có mốc VAT; ghi lại tổng nợ và từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Đối soát**: tổng nợ và từng tháng của mọi sổ trùng trước và sau, tới từng đồng.
+4. **Kiểm từ PC** (chỉ đọc): mở hộp VAT của một sổ có VAT, dấu tích đúng với cách tính cũ. Không bấm Lưu trên sổ thật.
+5. **Bot Hỏi đáp** đổi câu đọc VAT: cài lại Hermes web sau release.
+6. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số tiền.
+
+Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
+khác 8%: khi đó sửa tiến, không lùi.
+
+## Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/giu-ghi-chu-phi-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql`: thay thân một hàm `_change_trip_fees`. Không đổi bảng, view, dữ
+liệu đang có, tiền, phân bổ, quyền hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: ghi chú đã được giữ, màn hiện lại sau khi sổ đọc lại;
+lưới an toàn báo hàm `_change_trip_fees` lệch bảng băm cho tới khi release mới vào, là chủ ý. Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+`Deploy hao` dừng ở cổng SQL là chủ ý: đưa release tay.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; số khoản phụ phí đang có ghi chú không đổi so với trước khi áp.
+3. **Kiểm triệu chứng**: người dùng sửa số ở một ô cột phí đang có ghi chú, mở chi tiết thấy ghi chú còn. Trước đó chỉ ghi là đã triển
+   khai, chờ kiểm.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-giu-ghi-chu-phi.rollback.sql` trả thân hàm cũ; ghi chú đã giữ được còn nguyên, từ lúc đó sửa số ở ô cột lại làm
+mất ghi chú. Lùi DB thì lùi code cùng lúc.
+
+## Ngày và số booking theo Sheet (THEO-BOOKING-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/theo-booking-01.md), [spec](../specs/theo-booking.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql`: cột `trip_info_rev.booking` (trống ở mọi dòng đang có), thay view
+`v_trip_current` và thân `resolve_sheet_conflict`.
+
+Không đổi tiền, VAT, phân bổ, version sổ, quyền; không tăng `schema_level`. Chạy lại được. Ai chạy lại một migration cũ có
+`resolve_sheet_conflict` (từ `2026-10-25` tới `2026-11-16`) thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: mỗi lượt máy bị từ chối
+`INVALID_SHEET_RESOLUTION` ở ngày, số booking và máy canh báo lỗi; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Sau release**, máy sửa mọi chỗ lệch đang có ngay lượt đầu (23/12/2026: 56 số booking, 4 ngày). Chờ một lượt rồi đếm lại.
+   **Cách đếm:** script chạy ngoài dịch vụ phải nhận đủ biến `WEBDEBIT_*` của unit `v7-ledger-api` (`systemctl show v7-ledger-api -p Environment`).
+   Thiếu `WEBDEBIT_CUSTOMER_NAME_MAPPING_PATH` thì script dừng, đừng đếm: dòng booking ghép sổ bằng bảng tên khách sẽ bị bỏ sót mà không báo lỗi
+   (23/12/2026 đếm ra 47, đúng là 56).
+3. **Kiểm từ PC** (chỉ đọc): tổng nợ từng sổ trùng trước và sau; trang Máy chạy có "Đổi số booking", "Đổi ngày", số lỗi của máy bằng 0;
+   không tháng nào máy mở mà chưa khóa lại.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số booking hay container.
+
+Muốn dừng máy mà không lùi gì: bỏ `text` khỏi `WEBDEBIT_AUTO_SHEET` (dừng luôn việc lấy ô chữ). Rollback:
+`2026-12-23-v7-theo-booking.rollback.sql`; dừng với `BOOKING_REVISIONS_IN_USE` khi đã có số booking sửa theo Sheet. Lùi code không cần lùi DB.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration
