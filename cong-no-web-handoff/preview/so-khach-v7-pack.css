@@ -1374,15 +1374,14 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 :is(.ps-count,.ps-list-open>span){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ps-count:has(+.ps-list-open){display:none}
 
-/* Chữ ở giữa thanh (STT nhảy số, trạng thái Sheet) thiếu chỗ thì "…", không đẩy nút và không xuống dòng. */
-.stt-order{flex:1 1 0;min-width:0;overflow:hidden;color:var(--ink-2);font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+/* Chữ trạng thái Sheet ở giữa thanh thiếu chỗ thì "…", không đẩy nút và không xuống dòng. */
 .trip-tools #live-controls{display:none;min-width:0;margin-right:8px;padding:0}
 .trip-tools #live-controls:has(.sheet-error,.sheet-busy){display:block;overflow:hidden;text-overflow:ellipsis}
 /* Màn rộng: đang xem công thức của một ô thì công thức lấy chỗ của việc phụ phí; bỏ chọn ô là hiện lại. */
 @media (min-width:1101px){.trip-toolbar:has(.calc-bar.is-on) .todo-tools{display:none!important}}
 /* Màn hẹp: bảng chuyến là thẻ riêng, thanh không có dòng nợ cuối tháng. */
 @media (max-width:1100px){.trip-toolbar{padding-left:11px;border-top:0}.trip-toolbar h3{margin-left:0}}
-@media print{.trip-view,.trip-tools,.stt-order{display:none}}
+@media print{.trip-view,.trip-tools{display:none}}
 /* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
  * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
 :root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
@@ -1397,7 +1396,6 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
    không đẩy bảng xuống. Chưa chọn ô thì không chiếm chỗ. */
 .calc-bar{position:relative;flex:1 1 0;min-width:0;align-self:stretch}
 .calc-bar:not(.is-on){visibility:hidden}
-.calc-bar:not(.is-on):has(+.stt-order),.calc-bar.is-on+.stt-order{display:none}
 .calc-line{position:absolute;inset:0 0 auto;display:flex;align-items:center;box-sizing:border-box;min-height:100%;padding:1px 0;background:var(--surface);font-size:14px;line-height:18px;font-variant-numeric:tabular-nums}
 .calc-fx{margin-right:8px;color:var(--ink-3);font-style:italic}
 .calc-cell{margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}.calc-bar.is-tight .calc-cell{display:none}
@@ -1693,7 +1691,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .todo-filter{height:43px}.todo-filter::before{inset:calc(50% - 18px) 0}
   .trip-tools{gap:0;margin-left:auto}
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính. */
-  .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep),.stt-order{display:none}
+  .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
   /* Cont có phụ phí cần xem: cả dòng là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
   .trip-card.is-todo .todo-tools:not(:empty){order:9;flex:1 0 100%;height:44px;border-top:1px solid var(--line-soft)}
   .todo-tools .ps-strip{position:relative;flex:1 1 auto;justify-content:space-between}
