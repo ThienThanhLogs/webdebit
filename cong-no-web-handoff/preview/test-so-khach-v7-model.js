@@ -449,19 +449,17 @@ test("offset sources keep server order, read money as BigInt, and filter without
   assert.throws(() => model.parseOffsetSources({}));
 });
 
-test("offset entry: missing source, bad amount, over credit, outside, and typed money forms", () => {
+test("offset entry: missing source, bad amount, over credit, and typed money forms", () => {
   const [a] = offsetSources();
-  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ");
+  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền");
   for (const text of ["", "0", "-5.000.000", "−5.000.000", "5.000.000đ", "1,00"])
     assert.equal(model.planOffsetEntry({ source: a, amountText: text }).code, "INVALID_VND", text);
   const over = model.planOffsetEntry({ source: a, amountText: "120.000.000" });
   assert.equal(over.code, "OFFSET_EXCEEDS_CREDIT");
   assert.equal(over.message, "Sổ Khách A · sầu riêng chỉ còn dư 100.000.000");
   for (const text of ["50.000.000", "50,000,000", "50000000"])
-    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, outside: false, amountVnd: 50000000n });
+    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, amountVnd: 50000000n });
   assert.equal(model.planOffsetEntry({ source: a, amountText: "100.000.000" }).ok, true);
-  assert.deepEqual(model.planOffsetEntry({ source: model.OFFSET_OUTSIDE, amountText: "50.000.000" }),
-    { ok: true, outside: true, amountVnd: 50000000n });
 });
 
 test("offset preview shows both balances and flags a negative receiving book", () => {
@@ -930,74 +928,9 @@ test('F1 audit 23/11: đơn giá dưới 1.000.000 đ hay trên 1 tỷ đ bị h
   assert.equal(model.parseVnd('45.000.000'), 45000000n);
 });
 
-test('planReceiptSplit: một lần chuyển chia nhiều sổ chỉ ghi khi tổng các phần đúng bằng tổng chuyển (PHIEU-WEB-01)', () => {
-  const plan = (total, ...parts) => model.planReceiptSplit(total, parts.map(([customerId, amountText]) => ({ customerId, amountText })));
-  const ok = plan('50.000.000', [1, '30.000.000'], [2, '20000000']);
-  assert.equal(ok.ok, true);
-  assert.deepEqual(ok.parts, [{ customerId: 1, amountVnd: 30000000n }, { customerId: 2, amountVnd: 20000000n }]);
-  assert.equal(ok.restVnd, 0n);
-  const short = plan('50.000.000', [1, '30.000.000'], [2, '15.000.000']);
-  assert.equal(short.code, 'SUM_MISMATCH');
-  assert.equal(short.restVnd, 5000000n);
-  assert.match(short.message, /Tổng các phần 45\.000\.000 đ khác tổng chuyển 50\.000\.000 đ: còn thiếu 5\.000\.000 đ\./);
-  assert.match(plan('50.000.000', [1, '30.000.000'], [2, '25.000.000']).message, /thừa 5\.000\.000 đ/);
-  assert.equal(plan('', [1, '1'], [2, '1']).code, 'TOTAL_REQUIRED');
-  assert.equal(plan('5tr', [1, '1'], [2, '1']).code, 'TOTAL_INVALID');
-  assert.equal(plan('2', [1, '2']).code, 'TOO_FEW');
-  assert.deepEqual([plan('2', [1, '1'], [1, '1']).code, plan('2', [1, '1'], [1, '1']).index], ['DUPLICATE_BOOK', 1]);
-  assert.deepEqual([plan('2', [1, '2'], [2, '']).code, plan('2', [1, '2'], [2, '']).index], ['PART_REQUIRED', 1]);
-  assert.equal(plan('2', [1, '2'], [2, '0']).code, 'PART_INVALID', 'phần 0 đ không thành phiếu');
-  // Đang gõ: tổng đã chia và phần còn lại vẫn có để hiện dưới danh sách, cả khi một phần chưa đọc được.
-  const typing = plan('10.000', [1, '4.000'], [2, 'abc']);
-  assert.deepEqual([typing.sumVnd, typing.restVnd], [4000n, 6000n]);
-});
-
-test('parseReceiptPaste: cột cố định theo Tab (ô trống giữ chỗ), dòng tiêu đề bỏ, dòng lỗi nêu số dòng (PHIEU-WEB-01 mục 3)', () => {
-  const T = '\t';
-  const plan = model.parseReceiptPaste(['Ngày' + T + 'Số tiền', `1/11/2026${T}5.000.000${T}${T}CK VCB`, `02/11/2026${T}3000000${T}Ứng trước${T}UNC 1${T}ghi chú`,
-    `6/11/2026${T}2.000.000 đ${T}thu tiền`, '', `3/11/2026${T}abc`, `31/02/2026${T}1`, `4/11/2099${T}1`, `5/11/2026${T}1${T}cấn trừ`,
-    `5/11/2026${T}1.000.000${T}CK VCB`].join('\r\n'), '2026-11-25');
-  assert.deepEqual(plan.rows.map(({ line, date, method, amountVnd, reference }) => ({ line, date, method, amountVnd, reference })), [
-    { line: 2, date: '2026-11-01', method: 'THU TIỀN', amountVnd: 5000000n, reference: 'CK VCB' },
-    { line: 3, date: '2026-11-02', method: 'ỨNG TRƯỚC', amountVnd: 3000000n, reference: 'UNC 1 · ghi chú' },
-    { line: 4, date: '2026-11-06', method: 'THU TIỀN', amountVnd: 2000000n, reference: null }]);
-  assert.deepEqual(plan.errors, ['Dòng 6: “abc” không đọc được thành số tiền.', 'Dòng 7: ngày “31/02/2026” phải dạng dd/mm/yyyy.',
-    'Dòng 8: ngày 4/11/2099 sau hôm nay.', 'Dòng 9: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).',
-    'Dòng 10: hình thức “CK VCB” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.'], 'cột 3 trống không làm lệch cột tham chiếu');
-  assert.deepEqual(plan.warnings, []);
-  assert.deepEqual(model.parseReceiptPaste('', '2026-11-25').rows, []);
-  assert.match(model.parseReceiptPaste(' \n', '2026-11-25').errors[0], /Chưa có dòng nào/);
-  assert.match(model.parseReceiptPaste(`1/11/2026${T}0`, '2026-11-25').errors[0], /Dòng 1: “0” không đọc được/, 'phiếu 0 đ không ghi');
-  assert.match(model.parseReceiptPaste(`hôm qua${T}5`, '2026-11-25').errors[0], /Chưa có dòng nào/, 'dòng đầu không có chữ số là tiêu đề, không phải lỗi');
-  assert.match(model.parseReceiptPaste(`1/11/2026${T}5000000\nhôm qua${T}5`, '2026-11-25').errors[0], /Dòng 2: ngày “hôm qua”/, 'sau dòng đầu thì không còn là tiêu đề');
-});
-
-test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày có thể đảo; lô nhiều tháng; dòng có thể đã ghi (review #676)', () => {
-  const T = '\t';
-  const small = model.parseReceiptPaste(`1/11/2026${T}50\n2/11/2026${T}1,500\n3/11/2026${T}2.000.000.000\n4/11/2026${T}5.000.000\n5/11/2026${T}500.000\n6/11/2026${T}100.000`, '2026-11-25').rows;
-  assert.deepEqual(small.map(row => [row.amountVnd, row.doubt]), [[50n, 'small'], [1500n, 'small'], [2000000000n, 'large'], [5000000n, null], [500000n, null], [100000n, null]],
-    '"1,500" đọc theo bộ đọc chung là 1.500 đ và bị hỏi lại; khoản trả lẻ từ 100.000 đ không hỏi (review #676 lần 2)');
-  assert.match(small[0].doubtText, /dưới 100\.000 đ/);
+test('receiptDoubt: dưới 100.000 đ hay trên 1 tỷ đ thì hỏi lại', () => {
   assert.deepEqual([model.receiptDoubt(99999n), model.receiptDoubt('100000'), model.receiptDoubt(1000000001n)], ['small', null, 'large']);
-  // Bảng có dòng kiểu tháng/ngày (3/13) thì các dòng ngày ≤ 12 cả hai phần bị nhắc kiểm; 13/11 không mơ hồ.
-  const swap = model.parseReceiptPaste(`11/1/2026${T}5.000.000\n3/13/2026${T}5.000.000\n13/11/2026${T}5.000.000\n5/5/2026${T}5.000.000`, '2026-11-25');
-  assert.deepEqual(swap.rows.map(row => [row.line, row.maybeSwapped]), [[1, true], [3, false], [4, false]]);
-  assert.match(swap.warnings[0], /Dòng 2 ghi ngày kiểu tháng\/ngày[^.]*\. Kiểm ngày của dòng 1 /);
-  assert.match(swap.warnings[1], /Các phiếu nằm ở 3 tháng: 1\/2026, 5\/2026, 11\/2026\./);
-  assert.equal(model.parseReceiptPaste(`11/1/2026${T}5.000.000`, '2026-11-25').warnings.length, 0, 'không có dấu hiệu thì không nhắc đảo ngày');
-  const receipts = [{ pid: 'PH-001', date: '2026-11-18', amount_vnd: '5000000', voided_by_event: null },
-    { pid: 'PH-002', date: '2026-11-20', amount_vnd: '7000000', voided_by_event: 9 }];
-  const dup = model.parseReceiptPaste(`20/11/2026${T}5.000.000\n22/11/2026${T}5.000.000\n20/11/2026${T}7.000.000`, '2026-11-25', { receipts });
-  assert.deepEqual(dup.rows.map(row => row.duplicate), [{ pid: 'PH-001', date: '2026-11-18' }, { pid: 'PH-001', date: '2026-11-18' }, null],
-    'PHIEU-TRUNG-01: ±31 ngày, cùng số; phiếu trong sổ đứng trước dòng giống trong bảng; phiếu đã hủy không tính');
-  // Hai dòng giống nhau trong cùng bảng (cùng số tiền, tham chiếu, ngày cách ≤ 31): dòng sau là "có thể trùng", chỉ dòng gần ngày nhất;
-  // khác tham chiếu thì không.
-  const twin = model.parseReceiptPaste([`20/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 8`,
-    `24/11/2026${T}3.000.000${T}${T}UNC 9`, `25/12/2026${T}3.000.000${T}${T}UNC 9`].join('\n'), '2026-12-31');
-  assert.deepEqual(twin.rows.map(row => row.duplicate), [null, { line: 1, date: '2026-11-20' }, null, { line: 2, date: '2026-11-21' }, { line: 4, date: '2026-11-24' }],
-    'dòng 4 gần dòng 2 hơn dòng 1; dòng 5 cách dòng 4 đúng 31 ngày');
-  assert.deepEqual(model.parseReceiptPaste(`24/11/2026${T}3.000.000${T}${T}UNC 9\n26/12/2026${T}3.000.000${T}${T}UNC 9`, '2026-12-31').rows.map(row => row.duplicate),
-    [null, null], 'cách 32 ngày thì không hỏi');
+  assert.match(model.receiptDoubtText(50n), /dưới 100\.000 đ/);
 });
 
 test('PHIEU-TRUNG-01: nearReceipt tìm phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày, lấy phiếu gần ngày nhất', () => {
