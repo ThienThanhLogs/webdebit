@@ -48,6 +48,14 @@ BanThu.on('GET', '/api/v7/ledger', (_body, params) => {
   const id = Number(params.get('customer'));
   return { customer_id: id, version: 1, total_outstanding_vnd: '100000000', trips: [], legacy_rows: [], sheet_sync: { items: [], removed_items: [] }, ...ledgers[id] };
 });
+// Chuyến booking đã bỏ của sổ 4: Xóa hay Giữ thì hết việc.
+const settle = body => {
+  ledgers[body.customer_id].sheet_sync.cancelled_items = [];
+  inbox.books.find(row => row.customer_id === body.customer_id).removed = 0;
+  return { version: 2 };
+};
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', settle);
+BanThu.on('POST', '/api/v7/trips/delete', settle);
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ trips: [] }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox, dashboard, debt: { customers: [] } }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
