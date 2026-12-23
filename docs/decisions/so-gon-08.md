@@ -73,7 +73,7 @@ Theo bản soát UX người dùng gửi. Không đổi phép tính, số dư ha
     - Phụ phí phát sinh đang chờ trả lời: nhãn ghi "chưa tính" và số không có dấu cộng. Dấu cộng, trừ chỉ dùng cho khoản chênh, có chữ "lệch" đứng trước. Chuyến đã trả lời "Không tính khách" ghi "không tính" ở ô Khác đang trống. Bấm "Đến cont" thì bảng tự cuộn ngang để nhãn không nằm dưới cột Thành tiền ghim.
     - Phiếu sổ gốc có ngày thu khác tháng đang xem ghi thêm "kỳ ghi sổ T…". Ngày dạng số của Sheet mà đảo ngày với tháng thì hợp lý hơn: web hỏi "ngày có thể là …?", không tự đổi ngày, tháng hay kỳ. Tiêu đề cột là "Ngày thu".
     - "Còn nợ hiện tại" của cả sổ đứng cạnh tên khách, không còn trong menu ⋯. Số cuối khối tháng ghi rõ tháng ("Còn nợ cuối T8/2026"). Menu ⋯ đóng khi bấm Esc (tiêu điểm về nút ⋯), bấm ra ngoài, đổi tháng hoặc chọn Lịch sử.
-    - Tháng có STT sổ gốc không tăng dần thì cạnh số chuyến có câu "STT nhảy số theo sổ gốc, không thiếu dòng". Không đánh số lại, không xếp lại dòng.
+    - Tháng có STT sổ gốc không tăng dần thì cạnh số chuyến có câu "STT nhảy số theo sổ gốc, không thiếu dòng", không đánh số lại, không xếp lại dòng. **Thay ngày 23/12/2026** bằng [XEP-NGAY-01](xep-ngay-01.md): xếp theo ngày, STT đếm lại từ 1, bỏ câu này.
     - Nút VAT ghi trạng thái của tháng đang xem ("VAT 8% · Tắt", "Đơn giá", "Cả chuyến"). Nút ẩn, hiện cột phí trống giữ lựa chọn qua các tháng ([SO-GON-07](so-gon-07.md), sửa đổi 17/12/2026).
     - Sheet chỉ đổi thông tin không đụng tiền (booking, nơi đi, nơi đến, hãng tàu, shipper): nhãn "Booking đổi · Tiền không đổi", nền xanh nhạt. Khác cần người chọn: "KHÁC: …", nền vàng nâu. Màu đỏ để dành cho sai lệch tiền và lỗi. Chi tiết đưa ô khác nhau lên trước, Web và Sheet cạnh nhau, rồi mới tới các ô giống nhau.
 
