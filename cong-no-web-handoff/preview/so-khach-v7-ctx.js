@@ -49,7 +49,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'ask edit entry fee images vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history note ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee formula', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols debit', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee formula month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
@@ -60,7 +60,7 @@ const SoKhachV7Ctx = (() => {
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
     snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images note offset price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
-    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note pin price', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -114,6 +114,7 @@ const SoKhachV7Ctx = (() => {
     entryBox: ['entry', 'hàm', 'images', 'hộp Ghi phiếu thu: ảnh của phiếu đang nhập xem lớn nằm trong nó, cạnh ô gõ'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
+    goneActions: ['sheet', 'móc', 'phone', 'hai việc Giữ, Xóa của chuyến booking đã hủy hay đã xóa; null khi chuyến không thuộc loại đó (BOOKING-GACH-01)'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
     feeTarget: ['fee', 'hàm', 'formula ps', 'chuyến hay dòng sổ gốc của một đích phụ phí ("trip:12", "legacy:5"): đơn giá, Thành tiền, các khoản; null khi không có'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],

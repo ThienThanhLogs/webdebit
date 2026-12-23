@@ -128,7 +128,7 @@ class SheetTaskKeepTests(unittest.TestCase):
         self.assertNotEqual(source, removed_identity(queue, self.ledger, self.trip))
 
     def test_the_machine_gets_neither_kept_nor_priced_trips(self):
-        sync = {"removed_items": [{"trip_id": 1}, {"trip_id": 2, "machine_deletes": False}],
+        sync = {"removed_items": [{"trip_id": 1, "machine_deletes": True}, {"trip_id": 2, "machine_deletes": False}, {"trip_id": 6}],
                 "cancelled_items": [{"trip_id": 3, "machine_deletes": True}, {"trip_id": 4, "machine_deletes": False}, {"trip_id": 5}]}
         self.assertEqual([row["trip_id"] for row in machine_rows(sync)], [1, 3])
 

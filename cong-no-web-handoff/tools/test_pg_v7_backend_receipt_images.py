@@ -19,6 +19,7 @@ from pg_v7_harness import (
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
+    VAT_TUNG_KHOAN_MIGRATION,
     Pg,
     actor_sql,
     call,
@@ -141,5 +142,6 @@ def check_receipt_images(pg: Pg) -> None:
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     # Hoàn tác từ chối khi đã có ảnh.
     pg.rejects(ROLLBACK.read_text(encoding="utf-8"), message="RECEIPT_IMAGES_PRESENT")

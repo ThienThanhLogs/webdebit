@@ -10,6 +10,7 @@ from pg_v7_harness import (
     new_book,
     reject_call,
     require,
+    vat_from,
     version,
 )
 from test_pg_v7_backend_vat import TODAY_MONTH, _legacy, _paste, _same_everywhere
@@ -44,7 +45,7 @@ def check_cuoc_tau(pg) -> str:
     require(own_books[ocean["id"]] == 1 and own_books[other] == 0, "overview counts the ocean column")
 
     # Cùng phép với file Excel của người lập sổ: (trọn gói + phát sinh - cước tàu) x 1,08; VAT tính trên cả chuyến.
-    call(pg, "set_customer_vat", c, version(pg, c), "ct-vat", month, "row", False)
+    call(pg, "set_customer_vat", c, version(pg, c), "ct-vat", vat_from(pg, month, "row"), False)
     trip, plain = _paste(pg, c, month, "ct-paste", [("CUOCTAU000001", "40000000", None), ("CUOCTAU000002", "30000000", None)])
     target = json.dumps({"trip_id": trip})
     call(pg, "set_trip_fee_type", c, version(pg, c), "ct-neo", target, neo, 1000000)
@@ -126,7 +127,7 @@ def check_cuoc_tau_tra_ho(pg) -> str:
                             ("ho", "set_trip_fee_type", (target, paid["id"], 43400000)),
                             ("neo", "set_trip_fee_type", (target, neo, 3029630))):
         call(pg, kind, c, version(pg, c), "th-" + key, *args)
-    call(pg, "set_customer_vat", c, version(pg, c), "th-vat", jan, "row", False)
+    call(pg, "set_customer_vat", c, version(pg, c), "th-vat", vat_from(pg, jan, "row"), False)
     ledger = _same_everywhere(pg, c, jan)
     got = next(x for x in ledger["legacy_rows"] if x["id"] == row)
     # 65000000 - 43400000 + 3029630 = 24629630; VAT 1970370; cộng 43400000 trả hộ.

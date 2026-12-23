@@ -17,6 +17,7 @@ from pg_v7_harness import (
     reject_call,
     require,
     trip_json,
+    vat_from,
     version,
 )
 from test_pg_v7_backend_khoa_chu import _legacy, _lock
@@ -51,7 +52,7 @@ def _book(pg: Pg, key: str, first: int, second: int) -> tuple[int, list[int], in
                       trip_json("1000", container=f"{key}-{n}", month=month))["trip_ids"]
     legacy = _legacy(pg, c, {"container": f"{key}-L", "date": "2026-01-05", "from": "KHO A", "to": "CANG B",
                              "carrier": "HT", "unit_price": "100"}, 41)
-    call(pg, "set_customer_vat", c, version(pg, c), f"{key}-vat", "2026-02-01", "row", True)
+    call(pg, "set_customer_vat", c, version(pg, c), f"{key}-vat", vat_from(pg, "2026-02-01", "row"), True)
     every = [{"trip_id": trip} for trip in trips] + [{"legacy_row_id": legacy}]
     call(pg, "add_trip_fees", c, version(pg, c), f"{key}-fee-1", json.dumps(every), first, 200, None)
     call(pg, "add_trip_fees", c, version(pg, c), f"{key}-fee-2", json.dumps([every[0], every[2], every[4]]), second, 50, "thử")

@@ -7,6 +7,8 @@ from pg_v7_harness import (
     NGAY_THU_GOC_MIGRATION,
     NGUOI_QUA_KHOA_MIGRATION,
     ROOT,
+    VAT_TUNG_KHOAN_MIGRATION,
+    VAT_TUNG_KHOAN_ROLLBACK,
     call,
     fixture_open_month,
     import_data,
@@ -88,10 +90,12 @@ def check_tao_so(pg):
     original = pg.value(catalog)
     pg.sql(migration)
     pg.sql(migration)
+    pg.sql(VAT_TUNG_KHOAN_ROLLBACK.read_text(encoding="utf-8"))  # các file dưới đây gọi phép VAT bản trước VAT-SO-03
     # COT-PHU-PHI-01 thay thân hàm sau MAY-TAO-SO-01: chạy lại theo đúng thứ tự triển khai thì về bản chuẩn.
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-cot-phu-phi-mac-dinh.sql").read_text(encoding="utf-8"))
     pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: set_book_fee_columns hiện hành (file trên trả bản cũ)
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     require(pg.value(catalog) == original, "migration changed canonical definition")

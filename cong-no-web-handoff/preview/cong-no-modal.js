@@ -112,10 +112,12 @@
    *  `actions`: nút ở chân hộp theo thứ tự trái → phải, nút chính đứng cuối: { label, primary, danger, run(box) }.
    *  `draftKey` (bắt buộc với loại nhap, thiếu thì ném lỗi): khóa giữ nháp, gồm tên việc và đối tượng ("phieu-thu:412") để nháp
    *  của sổ này không hiện ở sổ khác; ô muốn giữ nháp phải có thuộc tính `name`.
+   *  `hasDraft()` (tùy chọn, loại nhap): trả false khi các ô khác lúc mở mà chưa có gì để ghi (mới chọn tháng để xem số): đóng
+   *  hộp thì không giữ nháp.
    *  `onEscape()` trả true khi trang đã tự xử lý Esc (lùi một bước trong hộp nhiều bước).
    *  `onClose(reason, how)`: lý do 'dong' | 'thoi' | 'xong'; cách đóng 'nut' | 'esc' | 'nen' | 'lenh' (trang tự gọi), cho màn cần
    *  ghi lại người dùng trả lời bằng gì. Trả về { el, body, close(reason), done(), busy(on), error(text), clearDraft() }. */
-  function open({ kind = 'xem', title, body, actions = [], draftKey = '', wide = false, onEscape = null, onClose = null } = {}) {
+  function open({ kind = 'xem', title, body, actions = [], draftKey = '', wide = false, hasDraft = null, onEscape = null, onClose = null } = {}) {
     if (!['xem', 'nhap', 'hoi'].includes(kind)) throw Error('Loại hộp thoại không hợp lệ.');
     // Hộp nhập không có khóa nháp thì Đóng và Esc lặng lẽ bỏ chữ đã gõ: đúng cái lỗi khung này sinh ra để chặn.
     if (kind === 'nhap' && !draftKey) throw Error('Hộp nhập phải có draftKey để giữ nháp khi đóng.');
@@ -165,7 +167,7 @@
         closed = true;
         if (keepsDraft) {
           const now = readFields(main);
-          if (reason === 'dong' && !sameFields(initial, now)) drafts.set(draftKey, now); else drafts.delete(draftKey);
+          if (reason === 'dong' && !sameFields(initial, now) && hasDraft?.() !== false) drafts.set(draftKey, now); else drafts.delete(draftKey);
         }
         document.removeEventListener('keydown', onKey, true);
         boxes.splice(boxes.indexOf(box), 1);

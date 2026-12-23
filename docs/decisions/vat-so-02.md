@@ -15,7 +15,7 @@ VAT của sổ cộng cho mọi dòng chuyến, tính ở một chỗ duy nhất
 3. **Khung đặt VAT nói đúng tác động.** Máy chủ trả trước → sau từng tháng, số chuyến web và dòng sổ gốc, tháng đang khóa,
    và mốc đã đặt chỉ áp tới trước mốc kế tiếp.
 4. **Chặn tính hai lần.** Dòng từ không VAT thành có VAT mà đã có khoản phụ phí đúng bằng 8% đơn giá thì lệnh chỉ ghi khi
-   người dùng tích xác nhận (`VAT_ALREADY_TYPED`).
+   người dùng tích xác nhận (`VAT_ALREADY_TYPED`). Từ [`VAT-SO-03`](vat-so-03.md) xét cả 8% lẫn 10%.
 5. **Tháng phải mở.** Tháng áp và mọi tháng trong khoảng bị đổi có dòng chuyến phải đang mở (trước đây xét mọi tháng sau có
    chuyến web, kể cả tháng đã có mốc riêng).
 

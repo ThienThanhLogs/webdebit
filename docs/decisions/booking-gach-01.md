@@ -43,11 +43,15 @@ Web chỉ đọc chữ trong ô, không đọc định dạng, nên dòng bị g
 
 - Chỉ nguồn `booking` đọc được chữ gạch. Quay về nguồn dự phòng `cont_nguon` (`IMPORTRANGE` chỉ chép chữ) thì dòng bị gạch lại thành chuyến thật.
 - Chuyến người gõ tay và dòng sổ gốc không bị báo, như luật "Sheet không còn dòng này".
-- Đối tác xóa hẳn dòng đã gạch thì chuyến theo luật dòng bị xóa hẳn, tức máy xóa cả chuyến có tiền (`MAY-XOA-CHUYEN-01` không đổi ở đây).
+- Đối tác xóa hẳn dòng đã gạch thì chuyến theo luật dòng bị xóa hẳn; từ [bổ sung 23/12/2026](may-xoa-chuyen-01.md#bổ-sung-23122026-chuyến-có-tiền-luôn-để-người) chuyến có tiền ở đó cũng để người.
 - Đối tác xóa hẳn dòng đã gạch, mà container còn một dòng ghi khách khác chưa chắc sổ: chuyến cũ thôi được báo và vẫn ở lại sổ, theo luật giữ chuyến của [`TEN-MAT-HANG-01`](ten-mat-hang-01.md) (A). Luật đó giữ cho máy không xóa nhầm nên không đổi ở đây.
 - Gạch hàng loạt không có chốt 72 giờ như xóa hàng loạt, chỉ có chốt 5 chuyến: quá 5 chuyến đến hạn cùng lượt thì máy không xóa chuyến nào. Bỏ gạch thì dòng lại thành chuyến mới: máy tự đưa vào khi chắc sổ và mặt hàng, không thì chờ người duyệt; mất là chữ người gõ thêm vào chuyến.
 - Dòng bị xóa hẳn mà container còn một dòng cũ bị gạch thì màn vẫn ghi "gạch ngang": chuyến có tiền để người, tức nghiêng về phía an toàn.
 - Dòng bị gạch mất cả ngày lẫn số booking, người đã bấm Giữ, thì chuyến sau của container đó nằm ở nhóm chờ, không tự vào.
 - Một kho đóng cho hai khách: chuyến của khách này bị gạch, chuyến của khách kia cùng container, cùng tên kho, cách không quá 3 ngày. Web coi là đổi lịch nên không báo chuyến đã hủy; chuyến nằm lại như trước khi có quyết định này.
 - Dòng bị gạch mất số booking và mất hay đổi ngày, cùng lúc booking có container khác cùng số booking đó: máy coi là sửa số container ([`MAY-SUA-CONT-01`](may-sua-cont-01.md)) và đổi số ở chuyến cũ, kể cả chuyến đã có tiền. Tiền không đổi.
+- Đối tác gạch dòng rồi ghi lại dòng mới, chuyến chưa có tiền: ba ca máy vẫn xóa chuyến cũ (review riêng lượt 4, 23/12/2026; đều dựng bằng dữ liệu giả). Sửa thẳng dòng cũ thay vì gạch thì máy cũng xóa như vậy từ trước, nên đây là luật cũ gặp ở đường mới.
+  - Người đã đưa chuyến vào một sổ khác sổ mà dòng booking chắc chắn thuộc về, rồi dòng mới lệch ngày: máy xóa chuyến và thêm lại ở sổ theo booking.
+  - Dòng mới chưa ghi ngày: máy xóa chuyến, tới khi có ngày thì chuyến vào lại; chữ người gõ thêm vào chuyến thì mất.
+  - Hai dòng ghi hai tên khác nhau của cùng một khách: máy so chữ nên coi là khách khác.
 - Ô ghi chú (ví dụ số booking cũ) và cột `TT` vẫn chưa được đọc.

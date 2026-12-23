@@ -21,10 +21,14 @@ def dropped_rows(sync: dict) -> list[dict]:
 
 
 def machine_rows(sync: dict) -> list[dict]:
-    """Phần của `dropped_rows` máy được tự xóa: dòng bị xóa hẳn (MAY-XOA-CHUYEN-01) trừ chuyến người từng Giữ, dòng bị gạch ngang chỉ khi
-    `machine_deletes` (chưa có tiền, chưa ai Giữ, không phải tháng cũ)."""
-    return [*(row for row in sync.get("removed_items") or [] if row.get("machine_deletes") is not False),
-            *(row for row in sync.get("cancelled_items") or [] if row.get("machine_deletes") is True)]
+    """Phần của `dropped_rows` máy được tự xóa (`machine_deletes` của `v7_sheet_queue.gone_trips`): chưa có tiền, chưa ai từng Giữ."""
+    return [row for row in dropped_rows(sync) if row.get("machine_deletes") is True]
+
+
+def lost_count(sync: dict) -> int:
+    """Số chuyến cho trần nghi lỗi nguồn (`v7_inbox.REMOVE_MAX_PER_ROUND`): mọi dòng bị xóa hẳn, kể cả chuyến có tiền mà máy không xóa.
+    Dòng bị gạch ngang là người gạch từng dòng, không phải lỗi nguồn, nên chỉ đếm chuyến máy sẽ xóa."""
+    return len(sync.get("removed_items") or []) + sum(row.get("machine_deletes") is True for row in sync.get("cancelled_items") or [])
 
 
 def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str, current: dict) -> bool:
