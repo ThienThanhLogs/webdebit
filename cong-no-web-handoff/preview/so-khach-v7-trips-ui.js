@@ -100,7 +100,7 @@
   const legacyEditable = (trip, cur, t, stt, unitText) => {
     const what = cur.container || 'phí lẻ';
     const edit = (field, text, classes, html) => infoCell('legacy', trip.id, field, text, classes, html);
-    return [pickCell('legacy', trip.id, stt || '–', `dòng sổ gốc ${what}`),
+    return [pickCell('legacy', trip.id, stt, `dòng sổ gốc ${what}`),
       edit('container', cur.container || 'Phí lẻ'), edit('carrier', cur.carrier ?? ''), shipperCell(edit('shipper', cur.shipper ?? '')),
       consigneeEmpty(), edit('event_date', curDay(cur, t)), route(edit('origin', cur.origin ?? ''), edit('destination', cur.destination ?? '')),
       model.legacyPriceMissing(trip) ? edit('unit_price_vnd', '', 'num missing', NO_PRICE) : edit('unit_price_vnd', unitText, 'num '), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null, trip),
@@ -111,10 +111,10 @@
     model.legacyPriceMissing(trip) ? `<td class="num missing">${NO_PRICE}</td>` : num(moneyCell(t.unit_price)),
     feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
     num(fmt(model.legacyShown(trip.source_total_vnd, trip)))].join('');
-  function legacyTripRow(trip) {
+  // `stt`: số thứ tự do so-khach-v7-month-ui.js đếm theo ngày, "–" ở phí lẻ (XEP-NGAY-01).
+  function legacyTripRow(trip, stt) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
-    const stt = String(t.stt ?? '').replace(/^(\d+)\.0+$/, '$1');
     // Ô trống trong `current` nghĩa là bản gốc không đọc được thành số/ngày: hiện chữ Sheet, trừ khi đã bị xóa giá (model.legacyPriceMissing).
     const unitText = cur?.unit_price_vnd != null ? fmt(cur.unit_price_vnd) : moneyCell(t.unit_price);
     const tripCells = cur ? legacyEditable(trip, cur, t, stt, unitText) : legacySheet(trip, t, stt);
@@ -122,8 +122,8 @@
     return `<tr class="legacy${moved.has(rowKey) ? ' moved' : ''}"${rowKey ? ` data-row="${escape(rowKey)}"` : ''}>${tripCells}</tr>${movedTag(rowKey)}`;
   }
 
-  // Chuyến web. STT nối tiếp các dòng chuyến từ Sheet của tháng (`sttBase`, dòng Sheet vẽ trước như thứ tự trên Sheet).
-  function webTripRow(trip, index, sttBase) {
+  // Chuyến web; `number` như `stt` ở trên.
+  function webTripRow(trip, number) {
     const pending = trip?.status === 'pending_review';
     const info = trip?.info_editable === true;
     const infoCells = info
@@ -135,8 +135,7 @@
     const rowKey = trip ? `trip-${trip.id}` : '';
     const feeEditable = trip?.editable === true && trip.status === 'confirmed';
     const what = trip?.container || 'phí lẻ';
-    const number = sttBase + index + 1;
-    const stt = info ? pickCell('trip', trip.id, trip.is_fee_only ? '–' : number, `chuyến ${what}`)
+    const stt = info ? pickCell('trip', trip.id, number, `chuyến ${what}`)
       : trip && !trip.is_fee_only ? cell(number) : empty();
     const more = info ? rowMore('trip', trip.id, `chuyến ${what}`, { fee: feeEditable }) : '';
     // WEB-CHINH-01: từ 1/12/2026 giá gõ trên web, nên ô chưa giá luôn ghi "Thiếu giá", kể cả chuyến máy dán từ booking.
@@ -148,7 +147,7 @@
     // Chờ kiểm, đã loại: việc phải làm nằm ở nhãn cuối dòng, thiếu giá chỉ ghi chữ.
     const price = pending || trip?.status === 'rejected' ? num(trip.is_missing_price ? 'Thiếu giá' : fmt(trip.unit_price_vnd))
       : trip ? `<td class="num editable ${trip.is_missing_price ? 'missing' : ''}" data-trip="${trip.id}" data-field="unit_price_vnd" tabindex="0" `
-        + `role="button" aria-label="Sửa đơn giá chuyến ${index + 1}${hint ? `, thiếu giá, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${hint || priceText}</td>` : empty('num');
+        + `role="button" aria-label="Sửa đơn giá chuyến ${number}${hint ? `, thiếu giá, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${hint || priceText}</td>` : empty('num');
     // SO-GON-04 (L5): trạng thái dòng là nhãn chữ có nền màu ở cột Thành tiền — "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch.
     const amount = withMore(!trip ? empty('num') : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
         + `aria-label="Kết luận chuyến ${escape(trip.container)} đang chờ kiểm">chờ kiểm</button></td>`

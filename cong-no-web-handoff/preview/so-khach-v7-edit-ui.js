@@ -484,11 +484,12 @@
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
-    // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi.
+    // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi. data-tip* là chữ rê chuột: ghi chú của chuyến đổi thì đổi theo, nên bỏ qua.
+    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !name.startsWith('tip'));
     function markOf(el) {
-      const row = el.matches('td') && !Object.keys(el.dataset).length ? el.closest('tr[data-row]') : null;
+      const row = el.matches('td') && !dataOf(el).length ? el.closest('tr[data-row]') : null;
       if (row) return { row: row.dataset.row, index: el.cellIndex };
-      const mark = { tag: el.tagName.toLowerCase(), cls: el.classList[0] ?? '', data: Object.entries(el.dataset) };
+      const mark = { tag: el.tagName.toLowerCase(), cls: el.classList[0] ?? '', data: dataOf(el) };
       const same = sameAs(mark);
       return Object.assign(mark, { nth: same.indexOf(el), count: same.length });
     }
@@ -496,7 +497,7 @@
       if (!mark.cls && !mark.data.length) return [];
       const attr = name => `data-${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
       const selector = mark.tag + (mark.cls ? `.${CSS.escape(mark.cls)}` : '') + mark.data.map(([name, value]) => `[${attr(name)}="${CSS.escape(value)}"]`).join('');
-      return [...root.querySelectorAll(selector)].filter(el => Object.keys(el.dataset).length === mark.data.length);
+      return [...root.querySelectorAll(selector)].filter(el => dataOf(el).length === mark.data.length);
     }
     function findMark(mark) {
       if (mark?.row) {
@@ -550,8 +551,8 @@
       const now = document.activeElement;
       if (focus && !(now && now !== document.body && root.contains(now))) {
         findMark(focus)?.focus({ preventScroll: true });
-        // Đang lọc Cần xử lý mà dòng vừa xong việc nên bị ẩn: tiêu điểm về nút lọc, không rơi về BODY.
-        if (document.activeElement === document.body) root.querySelector('.todo-filter[aria-pressed="true"]')?.focus({ preventScroll: true });
+        // Đang lọc mà dòng vừa xong việc (hay vừa bỏ ghi chú) nên bị ẩn: tiêu điểm về nút lọc, không rơi về BODY.
+        if (document.activeElement === document.body) root.querySelector(':is(.todo-filter,.note-filter)[aria-pressed="true"]')?.focus({ preventScroll: true });
       }
       for (const { spot, text } of lost) {
         const note = `Chưa lưu "${text}": sổ vừa vẽ lại. Bấm ô để nhập lại.`;

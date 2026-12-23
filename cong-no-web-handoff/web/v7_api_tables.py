@@ -87,6 +87,8 @@ ROUTES = {
     "/api/v7/trips/delete": ("delete_trip", {"trip_id"}),
     # COT-CUOC-TAU-01: cước nội địa của chuyến, chỉ để tách đơn giá trên màn, không tính nợ; null là xóa ô.
     "/api/v7/trips/domestic": ("set_trip_domestic", {"trip_id", "domestic_vnd"}),
+    # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc, không đổi tiền; chuỗi trống là bỏ.
+    "/api/v7/trips/note": ("set_cell_note", {"target", "field", "note"}),
     "/api/v7/legacy/edit": ("edit_legacy_trip", {"legacy_row_id", "field", "value"}),
     "/api/v7/legacy/delete": ("delete_legacy_trip", {"legacy_row_id"}),
     "/api/v7/trips/fees/add": ("add_trip_fees", {"targets", "fee_type_id", "amount_vnd", "note"}),
@@ -296,6 +298,7 @@ SQL = {
     "get_dashboard": "SELECT sokhach.get_dashboard();",
     "get_dashboard_debt": "SELECT sokhach.get_dashboard_debt();",
     "get_read_stamp": "SELECT sokhach.get_read_stamp();",   # HIEU-NANG-01: dấu cho bộ nhớ đọc (v7_read_cache)
+    "get_cell_notes": "SELECT sokhach.get_cell_notes((:'payload'::jsonb->>'customer_id')::bigint);",   # GHI-CHU-CHUYEN-01
     # HIEU-NANG-03: dấu của một sổ; get_ledger trong bộ nhớ đọc khóa theo dấu này
     "get_ledger_stamp": "SELECT sokhach.get_ledger_stamp((:'payload'::jsonb->>'customer_id')::bigint);",
     # LUOI-AN-TOAN-01: chỉ máy canh gọi (tools/v7_safety_net.py), không có route API; get_safety_net cần run(read_only=True).
@@ -331,6 +334,7 @@ ARGUMENTS = {
     "edit_trip_info": ("trip_id", "field", "value"),
     "delete_trip": ("trip_id",),
     "set_trip_domestic": ("trip_id", "domestic_vnd"),
+    "set_cell_note": ("target", "field", "note"),
     "edit_legacy_trip": ("legacy_row_id", "field", "value"),
     "delete_legacy_trip": ("legacy_row_id",),
     "add_trip_fees": ("targets", "fee_type_id", "amount_vnd", "note"),
