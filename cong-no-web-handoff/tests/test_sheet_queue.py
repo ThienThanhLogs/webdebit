@@ -1201,6 +1201,15 @@ class MachineFieldTests(unittest.TestCase):
         # Giá đã có vẫn lấy ngày trong tháng.
         self.assertEqual(self.one(web={"event_date": "2026-11-10", "unit_price_vnd": "100"}), (["event_date"], ["event_date"]))
 
+    def test_a_priced_trip_moved_far_under_another_booking_is_not_followed(self):
+        """MAY-XOA-CHUYEN-01 (bổ sung, 4): dời hơn 3 ngày mà số booking đổi hay trống thì không chắc cùng chuyến: dòng mới vào sổ, chuyến cũ chờ người."""
+        web = {"event_date": "2026-11-02", "booking": "BK-CU", "source_ref": None, "unit_price_vnd": "100", "status": "confirmed"}
+        for booking in ("BK-MOI", ""):
+            with self.subTest(booking):
+                self.assertEqual(self.project({"booking": booking, "status": "READY"}, web), [("NEW", [], [])])
+        # Cùng số booking thì vẫn là chuyến đó.
+        self.assertEqual(self.one({"booking": "BK-CU", "status": "READY"}, web), (["event_date"], ["event_date"]))
+
     def test_machine_off_is_exactly_the_old_behaviour(self):
         self.assertEqual(self.one(web={"event_date": "2026-11-10", "booking": "BK-CU"}, machine=False), (["event_date", "booking"], []))
         self.assertEqual(self.project(web={"booking": None}, machine=False), [])

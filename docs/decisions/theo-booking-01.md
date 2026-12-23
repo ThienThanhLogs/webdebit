@@ -37,7 +37,10 @@ Cách làm do Claude đặt (ĐỀ XUẤT, trong phạm vi bảng trên):
 
 Đo trên `hao` 23/12/2026, chỉ đọc: mọi lần người dùng xử lý lệch số booking đều là bấm "Đã xem, hết báo" (27 lần), chưa ai chọn "Giữ web"
 cho ngày lần nào; 17 trong 19 lần sửa ngày là sửa cho khớp booking. Web hỏi một câu mà ai cũng trả lời giống nhau. Chạy thử mã mới
-trên 260 sổ, không ghi gì: máy sẽ sửa 56 số booking và 4 ngày; 4 ngày đều cùng tháng, chuyến chưa có giá; không còn ô nào phải hỏi.
+trên 260 sổ, không ghi gì, lúc 20:07 giờ VN: máy sẽ sửa 47 số booking và 4 ngày; 4 ngày đều cùng tháng, chuyến chưa có giá; không còn ô nào
+phải hỏi. Lúc 14:57 cùng ngày là 56 và 4. Chín số bớt đi là do Sheet đổi: mã trước và sau khi gộp PR 1131 cho kết quả trùng từng ô trên cùng
+một bản chụp, và Lịch sử giữa hai lần đếm không có lần nào sửa số booking, sửa ngày hay xóa chuyến. Con số còn trôi theo Sheet: đếm lại ngay
+trước khi triển khai.
 
 ## Thay thế
 
