@@ -9,13 +9,13 @@ const row = (cont, status, extra = {}) => ({ cont, status, date: null, web: null
 const customer = (name, rows, extra = {}) => ({ name, owner: null, book_id: 1, charges_vnd: null, rows, ...extra });
 const one = rows => M.sheet([customer('A', rows)], MONTH)[0];
 
-test('khách theo tên, chuyến theo ngày; STT đếm từ 1 trong từng khách, kể cả chuyến web chưa có', () => {
+test('khách theo tên, STT đánh số khách; chuyến theo ngày, kể cả chuyến web chưa có', () => {
   const groups = M.sheet([
     customer('Đông', [row('GIAU3', 'khop', { web: web('2026-11-05', '5') })], { book_id: 3 }),
     customer('An', [row('GIAU2', 'khop', { web: web('2026-11-09', '2') }), row('GIAU1', 'thieu'), row('GIAU4', 'khop', { web: web('2026-11-01', '1') })], { book_id: 2 }),
   ], MONTH);
-  assert.deepEqual(groups.map(g => [g.name, g.trips.map(t => [t.stt, t.cont, t.date])]), [
-    ['An', [[1, 'GIAU4', '2026-11-01'], [2, 'GIAU1', '2026-11-03'], [3, 'GIAU2', '2026-11-09']]], ['Đông', [[1, 'GIAU3', '2026-11-05']]]]);
+  assert.deepEqual(groups.map(g => [g.stt, g.name, g.trips.map(t => [t.cont, t.date])]), [
+    [1, 'An', [['GIAU4', '2026-11-01'], ['GIAU1', '2026-11-03'], ['GIAU2', '2026-11-09']]], [2, 'Đông', [['GIAU3', '2026-11-05']]]]);
 });
 
 test('loại dòng: web chưa có, web không ghi ngày, chuyến web; chưa tới ngày và ngoài tháng thì không lên tờ', () => {
@@ -60,18 +60,18 @@ test('khách có tiền trong tháng mà không có chuyến thì vẫn hiện; 
   assert.deepEqual(groups.map(g => [g.name, g.other]), [['A', 50n]]);
 });
 
-test('đếm và lọc: dòng còn lại giữ STT; tìm theo tên không dấu, số container, số booking', () => {
+test('đếm và lọc: khách còn lại giữ STT; tìm theo tên không dấu, số container, số booking', () => {
   const groups = M.sheet([
     customer('Hòa Bình', [row('GIAU1', 'khop', { web: web('2026-11-01', '1') }), row('GIAU2', 'thieu'), row('GIAU3', 'khop', { web: web('2026-11-09', null), booking: { date: '2026-11-09', ref: 'BKRIENG' } })], { charges_vnd: '1' }),
     customer('Đông Á', [row('GIAU4', 'khop', { web: web('2026-11-02', '1') })], { book_id: 2 }), customer('Chỉ tiền', [], { book_id: 3, charges_vnd: '9' })], MONTH);
   assert.deepEqual(M.count(groups), { customers: 3, trips: 4, thieu: 1, 'chua-gia': 1 });
-  const view = opts => M.filter(groups, opts).map(g => [g.name, g.trips.map(t => t.stt)]);
-  assert.deepEqual(view({ show: 'thieu' }), [['Hòa Bình', [2]]]);
-  assert.deepEqual(view({ show: 'chua-gia' }), [['Hòa Bình', [3]]]);
-  assert.deepEqual(view({ find: 'hoa binh' }), [['Hòa Bình', [1, 2, 3]]]);
-  assert.deepEqual(view({ find: 'dong a' }), [['Đông Á', [1]]]);
-  assert.deepEqual(view({ find: 'bkrieng' }), [['Hòa Bình', [3]]]);
-  assert.deepEqual(view({ find: 'chi tien' }), [['Chỉ tiền', []]]);
+  const view = opts => M.filter(groups, opts).map(g => [g.stt, g.name, g.trips.map(t => t.cont.at(-1)).join('')]);
+  assert.deepEqual(view({ show: 'thieu' }), [[3, 'Hòa Bình', '2']]);
+  assert.deepEqual(view({ show: 'chua-gia' }), [[3, 'Hòa Bình', '3']]);
+  assert.deepEqual(view({ find: 'hoa binh' }), [[3, 'Hòa Bình', '123']]);
+  assert.deepEqual(view({ find: 'dong a' }), [[2, 'Đông Á', '4']]);
+  assert.deepEqual(view({ find: 'bkrieng' }), [[3, 'Hòa Bình', '3']]);
+  assert.deepEqual(view({ find: 'chi tien' }), [[1, 'Chỉ tiền', '']]);
   assert.deepEqual(view({ find: 'giau4', show: 'thieu' }), []);
   assert.equal(M.hasSum(M.filter(groups, { find: 'giau1' })[0]), false, 'đang thấy một phần chuyến thì không ghi Cộng');
   assert.equal(M.hasSum(M.filter(groups, { find: 'hoa binh' })[0]), true);

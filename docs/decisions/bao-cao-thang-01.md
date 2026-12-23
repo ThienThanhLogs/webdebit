@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Cập nhật 23/12/2026:** bố cục trang (bảng tổng, cột, chip) thay bằng một tờ, xem [`BAO-CAO-THANG-04`](bao-cao-thang-04.md). Tháng theo ngày chuyến và cách ghép còn nguyên.
+
 ## Quyết định
 
 Web có tab **Báo cáo tháng** ở menu trái, chỉ để xem. Mỗi tháng trả lời: tháng này có những khách nào, loại nào (mặt hàng, biển hay bộ), đi bao nhiêu cont; đối chiếu ba nguồn là booking, Sheet sổ nợ và sổ web.

@@ -1,31 +1,52 @@
-# Báo cáo tháng: khách, cont, đối chiếu booking ↔ Sheet ↔ web
+# Báo cáo tháng: tháng này có khách nào, chuyến nào, giá bao nhiêu, và web có thiếu chuyến không
 
-> Từ 17/12/2026: nhãn "Khớp booking", số chuyến đã tính cạnh Phát sinh, bộ lọc "Chờ lượt so" và "Chưa tính tiền" ([AUDIT-UX-1217](audit-ux-2026-12-17.md), BC-01 tới BC-03).
+> Từ 23/12/2026 trang là một tờ, mỗi chuyến một dòng ([`BAO-CAO-THANG-04`](../docs/decisions/bao-cao-thang-04.md)). Phần dữ liệu và API bên dưới còn nguyên; bố cục cũ (bảng tổng, chip Cần xem, bung khách) chỉ còn trong các quyết định 01 tới 03.
 
 Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)): bố cục, cột Web, tháng theo ngày chuyến, bản chép 0đ. Thêm 19/11/2026 ([`BAO-CAO-THANG-02`](../docs/decisions/bao-cao-thang-02.md)): hàng "Booking có, web chưa có" và lý do máy giữ, chỗ hiện do người dùng chốt. Thêm 29/11/2026: từ khi thôi Sheet sổ nợ, bỏ cột Sheet, chỉ so booking với web (người dùng đồng ý; mục [Sau khi thôi Sheet sổ nợ](#sau-khi-thôi-sheet-sổ-nợ-chỉ-so-booking-với-web-r2-từ-1122026)). Cách làm là ĐỀ XUẤT của Claude.
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)
 
-Người mở: chủ sổ, sếp (trên 40 tuổi, Chrome thấy khoảng 1280×560). Chỉ xem, không ghi. Gắn với chỉ số M2 của [`UX-NEN-01`](../docs/decisions/ux-nen-01.md): mỗi container của booking có đúng một chuyến.
+Người mở: chủ sổ, sếp (trên 40 tuổi, Chrome thấy khoảng 1280×560). Chỉ xem, không ghi. Gắn với chỉ số M2 của [`UX-NEN-01`](../docs/decisions/ux-nen-01.md): mỗi container của booking có đúng một chuyến. Vấn đề, bằng chứng và cách đo: [BCT-001](../product/initiatives/bct-001.md).
 
-Câu hỏi mang tới, theo thứ tự:
+Hai câu hỏi mang tới (người dùng chốt 23/12/2026):
 
-1. Tháng này booking có bao nhiêu cont, Sheet và web đã ghi bao nhiêu, thiếu mấy? (bảng tổng)
-2. Có những khách nào, mỗi khách loại gì, đi bao nhiêu cont? (bảng theo khách)
-3. Khách nào lệch, lệch cont nào, sửa ở đâu? (chip Cần xem, bung danh sách cont, link Mở sổ)
-4. Chuyến nào booking có mà web chưa có, máy giữ vì sao, ai phải làm? (hàng "Booking có, web chưa có", bấm mở danh sách; BAO-CAO-THANG-02)
+1. Web có thiếu chuyến nào của booking không?
+2. Tháng này có khách nào, chuyến nào, giá bao nhiêu?
 
 Luồng:
 
-1. Mở mục **Báo cáo tháng** ở menu trái. Mặc định là tháng hiện tại.
-2. Nhìn thứ nhất: bảng tổng Booking / Sheet sổ nợ / Web, theo Biển, Bộ, Tổng. Ba hàng lệch ("Booking có, Sheet chưa ghi", "Booking có, web chưa có", "Sheet có, web chưa có") tô đỏ khi khác 0.
-   - Tên hàng "Booking có, web chưa có" là nút (khi khác 0): bấm thì mở ngay dưới bảng tổng danh sách chuyến, mỗi dòng: Ngày chuyến, Container, Loại, Chủ hàng trên booking (kèm sổ nếu khác tên), lý do máy chưa đưa vào web, Xử lý (Tự hết khi Sheet ghi / Cần người / Máy tự làm / Xem trong sổ, kèm link Mở sổ hoặc Việc cần làm; tên chủ hàng chưa gắn sổ, `NO_BOOK` và `ROAD_NO_TAB`, kèm link Trang Khách). Bấm lại thì thu. Lý do chỉ tải khi mở; địa chỉ giữ `webchua=1`.
-3. Nhìn thứ hai: bảng theo khách. Cột: Khách (kèm mặt hàng), Loại, Booking, Sheet, Web, Cần xem, Tiền trên Sheet. Khách có lệch lên đầu. Có ô "Chỉ khách cần xem" và nút lọc Tất cả / Biển / Bộ.
-4. Bấm một khách: bung danh sách cont. Cột: Container, Ngày chuyến, Booking (ngày, số booking), Sheet (dòng, khối tháng nếu khác, tiền), Web (ngày), Tình trạng. Dưới danh sách có link "Mở sổ tháng …". Bấm lại thì thu.
-   - Khách có chuyến web chưa có: mở khách thì trang đọc lý do (cùng `/missing`, mỗi tháng một lần). Chuyến máy giữ vì tên chủ hàng chưa gắn sổ (`NO_BOOK`, `ROAD_NO_TAB`) thì link là "Gán tên «…» vào sổ ở trang Khách": máy chỉ nhận đúng tên đã gán, còn sổ báo cáo đoán theo tên bỏ số đuôi mở ra không có chuyến đó. Link Mở sổ chỉ còn khi khách đã có chuyến trên web; khách chưa rõ sổ thì link này thay câu "máy chưa đoán được sổ". Người dùng không phải quản lý (QUYEN-01) thấy câu, không có link. Lý do chưa tải xong hay lỗi thì link như cũ (người dùng báo 3/12/2026).
-5. Đổi tháng bằng ‹ › hoặc ô chọn tháng. Tháng, ô lọc và biển/bộ giữ trên địa chỉ để gửi link.
+1. Mở mục **Báo cáo** ở menu trái. Mặc định là tháng hiện tại, mọi khách đang mở.
+2. Nhìn thứ nhất: hàng nút "Tất cả chuyến N", "Web thiếu N" (số trên nền đỏ), "Chưa giá N". Không thiếu chuyến nào thì chỗ nút thiếu ghi "Web đủ chuyến".
+3. Nhìn thứ hai: tờ. Cột STT · Khách · Ngày · Container · Số booking · Đơn giá · Phụ phí · Thành tiền. Khách theo tên, STT đánh số khách; chuyến theo ngày. Cuộn qua khách nhiều chuyến thì STT và tên khách vẫn ở ngay dưới tiêu đề.
+4. Bấm tên khách để thu hoặc mở; "Thu gọn hết" / "Mở hết" cho cả tờ. Khách đang thu chỉ còn STT và tên.
+5. Bấm "Web thiếu": chỉ còn chuyến web chưa có, ba cột tiền đổi thành "Vì sao web chưa có" kèm link tới chỗ xử lý. Trang đọc `/missing` lúc này, mỗi tháng một lần. Nút "Xem" ở dòng "Chưa vào sổ" của Sổ khách vào thẳng đây (`?month=&webchua=1`).
+6. Sửa giá: "Mở sổ" ở khách đang mở, tới đúng sổ, đúng tháng ở Sổ khách.
+7. Đổi tháng bằng ‹ › hoặc ô chọn. Tháng, nút lọc, "Thu gọn hết" nằm trên địa chỉ; chữ đang tìm và khách thu lẻ là tên khách nên chỉ giữ trong lịch sử của tab.
 
-Sửa ở đâu: Sheet vẫn là sổ chính thức tới ngày chuyển hẳn ([`SONG-SONG-01`](../docs/decisions/song-song-01.md)), nên chỗ thiếu sửa trên Sheet. Lượt máy sau tự cập nhật. Chuyến web sửa trong sổ.
+Từng dòng hiện gì:
+
+| Dòng của máy chủ | Trên tờ |
+| --- | --- |
+| Chuyến web có ngày trong tháng | Đơn giá, phụ phí, thành tiền. Chưa có giá: "—", không tô màu. Phụ phí trống để trống |
+| `web.status` là `pending_review` | "Chờ kiểm" ở Thành tiền |
+| `web.debt_month` là tháng khác | Tiền chữ nhạt, ghi "nợ tháng MM/YYYY", không cộng |
+| `khop`, `thieu` mà không có `web`, không `web_khong_ngay`, không `cho_ngay` | Nền đỏ nhạt, "Web chưa có" |
+| `web_khong_ngay` | Ngày của booking, "Web không ghi ngày, xem giá trong sổ" |
+| `cho_ngay`, chuyến web ngoài tháng | Không lên tờ |
+| Khách có Phát sinh mà không có chuyến | Có tên, dòng "VAT, phí lẻ, điều chỉnh" và Cộng |
+
+Cuối mỗi khách: "Cộng" bằng Phát sinh tháng của sổ và bằng đúng các dòng phía trên. Phát sinh hơn hoặc kém tiền các chuyến thì có dòng "VAT, phí lẻ, điều chỉnh" ở giữa. Khách một chuyến không có dòng Cộng (chuyến đó là tổng); đang lọc mà không thấy đủ chuyến thì cũng không có.
+
+Chỗ xử lý của một chuyến web chưa có (`actionOf`):
+
+| Lý do | Link |
+| --- | --- |
+| `NO_BOOK`, `ROAD_NO_TAB` | Trang Khách, để gán tên chủ hàng. Người dùng không phải quản lý thấy "Quản lý gán ở trang Khách" |
+| Cần người, máy đã chọn sổ | Việc cần làm `?so=<sổ>&nhom=new` hay `checks`. Người dùng thấy "Quản lý xử lý" |
+| `MONTH_LOCKED`, xem trong sổ | "Mở sổ có chuyến này" khi máy chọn sổ khác sổ của nhóm; cùng sổ thì đã có "Mở sổ" ở tên khách |
+| Máy tự làm, chưa đọc được | Không có link |
+
+Màn hẹp: 761–1100px bảng cuộn ngang trong khung, STT và Khách đứng yên. Tới 760px mỗi chuyến là một khối dưới tên khách.
 
 Không có điều kiện bị chặn vì trang không ghi gì.
 
@@ -33,7 +54,7 @@ Không có điều kiện bị chặn vì trang không ghi gì.
 
 - Trang `/bao-cao-thang.html`, mục thứ năm của menu trái.
 - Đọc `GET /api/v7/report/month?month=YYYY-MM`.
-- Tháng 10/2026 trên `hao` cho cùng số với file Excel đối chiếu đã gửi người dùng: booking 463, Sheet 460–461, thiếu 2–3, tùy Sheet sửa thêm.
+- Lúc làm (16/11/2026), tháng 10/2026 trên `hao` cho cùng số với file Excel đối chiếu đã gửi người dùng: booking 463, Sheet 460–461, thiếu 2–3, tùy Sheet sửa thêm.
 
 ## Đối chiếu dữ liệu và code hiện có (bước 2)
 
@@ -76,7 +97,7 @@ Trả về:
 
 Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 
-`GET /api/v7/report/month/missing[?month=YYYY-MM]` (BAO-CAO-THANG-02), cùng kiểm tháng như trên. Trả `month`, `state`, `checked_at`, `now`, `rows[]`: mỗi chuyến booking chưa có chuyến web, gồm `name` (sổ trong báo cáo), `owner` (chủ hàng trên booking), `book_id`, `cont`, `family`, `date`, `ref`, `status`, `reason` (mã), `machine_book` (sổ máy chọn, hoặc null), `source` (16 ký tự đầu dấu vân dòng booking đang chờ ở sổ đó, hoặc null). Mã lý do:
+`GET /api/v7/report/month/missing[?month=YYYY-MM]` (BAO-CAO-THANG-02), cùng kiểm tháng như trên. Trả `month`, `state`, `checked_at`, `now`, `rows[]`: mỗi chuyến booking chưa có chuyến web, gồm `name` (sổ trong báo cáo), `owner` (chủ hàng trên booking), `book_id`, `cont`, `family`, `date`, `ref`, `status`, `reason` (mã), `machine_book` (sổ máy chọn, hoặc null). Mã lý do:
 
 | Mã | Nguồn | Ai làm |
 | --- | --- | --- |
@@ -88,23 +109,13 @@ Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 | `ROAD_NO_BOOK`, `ROAD_AMBIGUOUS_SOURCE` | hàng chờ bộ (`skipped`) | Cần người |
 | `NEEDS_REVIEW` | chiếu sổ (CONFLICT) | Cần người |
 | `DISMISSED` | chiếu sổ: người đã bấm "Đã xem, hết báo" ở Việc cần làm | Đã xem |
-| `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người: "Duyệt trong sổ" mở thẳng hàng có nút Duyệt |
+| `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người: nút Duyệt nằm ở hàng chờ của sổ |
 | `NEXT_RUN` | chiếu sổ: NEW | Máy tự làm |
 | `IN_BOOK_OTHER_DATE` | chiếu sổ không hiện dòng: sổ đã có chuyến | Xem trong sổ |
 | `FUTURE`, `NOT_IN_SOURCE`, `SOURCE_INCOMPLETE` | ngày sau hôm nay; không còn trong bản chụp; dòng booking thiếu thông tin | Máy tự làm / Tự hết khi Sheet ghi |
 | `UNKNOWN`, `NOT_CHECKED` | không đọc được nguồn hay sổ; quá 40 sổ | — |
 
 Chiếu sổ dùng đúng `sheet_projection` / `road_projection` của tab Việc cần làm, mỗi sổ một lần.
-
-**Link của từng dòng (23/12/2026).** Mỗi link tới thẳng chuyến của dòng, không tới đầu một trang chung; chuyến cần người đứng đầu danh sách.
-
-| Dòng | Link | Tới đâu |
-| --- | --- | --- |
-| `MONTH_LOCKED` | Duyệt trong sổ | Sổ khách `?customer=&month=&nguon=<source>&mo=baocao`: tô đúng hàng chờ, nút Duyệt nằm ngay đó. Mọi login bấm được |
-| Cần người, máy đã chọn sổ | Việc cần làm | `?so=<sổ>&nhom=new` hay `checks`: mở sẵn đúng sổ, đúng nhóm. Chỉ quản lý; người dùng thấy "quản lý xử lý" |
-| Xem trong sổ | Mở sổ | Sổ khách `&cont=<số cont>&mo=baocao`: tô chuyến cùng số cont đã có, kể cả ở tháng khác, để người xem so |
-
-`mo=baocao` làm thanh trên sổ có link "Về Báo cáo tháng" về đúng tháng, danh sách đang mở.
 
 ## Sau khi thôi Sheet sổ nợ: chỉ so booking với web (R2, từ 1/12/2026)
 
@@ -124,34 +135,15 @@ Trạng thái: người dùng đồng ý ngày 29/11/2026 (chat, qua phiên audi
   - Chuyến web không ghi ngày (dòng sổ gốc) mà lượt so đã khớp booking thì mang `web_khong_ngay`: đếm là web đã ghi, không phải "web chưa có"; không có ngày hay tiền trong bảng chuyến (sửa 23/12/2026, trước đó 204 chuyến như vậy bị báo thiếu, 169 ở tháng 7).
   - Chuyến web ghi sau lượt so là `chi_web`. Ở chế độ này nó là "chờ lượt so", không đếm vào `issues`.
 
-**Trang** (chỉ khi `compare` là `web`):
-
-| Chỗ | Hiện |
-| --- | --- |
-| Bảng tổng (Biển, Bộ, Tổng) | Booking có · Web đã ghi · Booking có, web chưa có (bấm mở danh sách như cũ). Bỏ "Sheet sổ nợ đã ghi", "Booking có, Sheet chưa ghi", "Sheet có, web chưa có" |
-| Ghi chú dưới bảng tổng | "So booking với sổ web theo lượt máy lúc HH:MM dd/mm; web theo lúc mở trang." Giữ câu hai tab booking và câu số dư đầu kỳ; bỏ câu "chuyến mới thường lên Sheet chậm" |
-| Bảng theo khách | Khách · Loại · Booking · Web · Cần xem. Bỏ cột Sheet và "Tiền trên Sheet" (từ 12/12/2026 thêm Phát sinh, [mục dưới](#tiền-theo-khách-bao-cao-thang-03)) |
-| Danh sách cont | Container · Ngày chuyến · Booking · Web · Tình trạng (từ 12/12/2026 thêm Đơn giá, Phụ phí, Thành tiền) |
-| Chip Cần xem | Web chưa có N (đỏ) · Booking không có N (đỏ) · Lệch ngày N · Không ngày N (vàng) · Chờ lượt so N (xám) |
-
-Tình trạng một chuyến:
-
-| Mã | Chữ | Màu |
-| --- | --- | --- |
-| `khop` | Khớp; chuyến web đã xóa sau lượt so thì "Web chưa có" | xanh; vàng |
-| `lech_ngay` | Lệch ngày N ngày | vàng |
-| `thieu` | Web chưa có; web vừa ghi sau lượt so thì "Khớp" | đỏ; xanh |
-| `thieu`, `khop` kèm `cho_ngay` (booking đi từ ngày mai trở đi, web chưa có; 18/12/2026) | Chờ ngày dd/mm | xám |
-| `khong_booking` | Booking không có | đỏ |
-| `khong_ngay` | Web không ghi ngày | vàng |
-| `ngoai` | Không thuộc biển/bộ | xám |
-| `chi_web` | Web mới ghi, chờ lượt so | xám |
+**Trang:** xem [luồng](#người-dùng-và-luồng-bước-1-bắt-buộc-với-frontend). Bảng tổng, chip Cần xem và cột Tình trạng của đợt này bỏ ngày 23/12/2026; máy chủ vẫn trả `totals`, `issues` và các số đếm vì bot Hỏi đáp đọc.
 
 Câu báo trạng thái:
 
-- `none`: "Chưa có kết quả so booking với sổ web. Máy chạy mỗi giờ từ 7 tới 22 giờ; bảng dưới chỉ có số web."
-- `stale`: "Số so booking là của lượt HH:MM dd/mm, cũ hơn một giờ: lượt máy gần nhất chưa chạy xong hoặc bị lỗi."
-- `outside`: giữ câu cũ (tháng trước khi có đủ hai bảng booking).
+- `none`: "Chưa có kết quả so với booking nên chưa biết web thiếu chuyến nào. Máy so mỗi giờ, từ 7 tới 22 giờ."
+- `stale`: "So với booking lúc HH:MM dd/mm, lượt máy sau đó chưa chạy xong hoặc bị lỗi."
+- `outside`: "Tháng này trước khi có đủ bảng booking (từ 12/2025) nên không kiểm được chuyến thiếu."
+
+Chưa so được (`none`, `outside`) thì không ghi "Web đủ chuyến".
 
 ## Tiền theo khách (BAO-CAO-THANG-03)
 
@@ -159,7 +151,7 @@ Trạng thái: người dùng chốt ngày 12/12/2026 ([`BAO-CAO-THANG-03`](../d
 (`compare: "web"`).
 
 **Câu hỏi.** Tháng này mỗi khách đi bao nhiêu cont, ra bao nhiêu tiền; bung một khách thì thấy giá từng cont và biết tiền các cont
-cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở trang này (Tổng quan lọc tháng, có link ở ghi chú).
+cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở trang này (xem Tổng quan lọc tháng).
 
 **Dữ liệu.**
 
@@ -171,22 +163,13 @@ cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở
   `get_month_customers(tháng)` và gắn `charges_vnd` cho mỗi khách: sổ đang hoạt động không có trong danh sách tháng là `"0"`, chủ hàng
   chưa có sổ web là null.
 
-**Trang.**
-
-| Chỗ | Hiện |
-| --- | --- |
-| Ghi chú dưới bảng tổng | Thêm "Phát sinh: tiền chuyến, phụ phí, điều chỉnh của tháng, đơn vị đồng. Đã thu, còn nợ: Tổng quan tháng MM/YYYY" (link `/dashboard-v7.html?thang=`) |
-| Bảng theo khách | Tiêu đề hai tầng: Khách · Loại · Số cont (Booking, Web) · Cần xem · Phát sinh (đ). Đủ đồng; 0 là "–", null là "—". Dòng khớp ghi chữ nhạt "Khớp". Cuối bảng "Cộng N khách" (cont, tiền của khách đang hiện) |
-| Bung một khách | Container · Ngày chuyến · Booking · Web · Đơn giá · Phụ phí · Thành tiền · Tình trạng. Chưa giá: "Chưa có giá"; chờ kiểm: "Chờ kiểm"; phụ phí trống: "–"; cont web chưa có: "—" |
-| Cuối bảng bung | "Cộng N cont" (cont có thành tiền và tháng nợ là tháng đang xem) · "Khoản khác: VAT, phí lẻ, điều chỉnh" (Phát sinh − tiền các cont, ẩn khi 0) · "Phát sinh tháng MM/YYYY" (đậm, đúng số ở hàng khách). Cont chưa giá/chờ kiểm, tính vào nợ tháng khác: số đếm cạnh dòng Cộng, "không cộng" |
-
-Thành tiền của cont tính vào nợ tháng khác vẫn hiện, chữ nhạt, rê chuột thấy "Tính vào nợ tháng …".
+**Trang:** xem [luồng](#người-dùng-và-luồng-bước-1-bắt-buộc-với-frontend). Bảng theo khách có cột Phát sinh và bảng bung của đợt này thay bằng tờ ngày 23/12/2026; Phát sinh nay là dòng Cộng của khách.
 
 ## Hành vi và bất biến
 
 - Chỉ đọc: không ghi DB, sổ hay Sheet. Không đổi luật tiền, luật ghép hay điều kiện máy ghi.
-- NULL khác 0: tháng chưa có booking thì Booking/Sheet hiện "—", không hiện 0. Ô tiền trống hiện "—".
-- VND nguyên: tiền là chuỗi, cộng bằng int ở API. UI chỉ định dạng (ARCH-03).
+- NULL khác 0: chuyến chưa có giá hiện "—", không hiện 0 và không cộng thành 0.
+- VND nguyên: tiền là chuỗi, cộng bằng int ở API và BigInt ở `bao-cao-thang-model.js`; file `-ui.js` chỉ vẽ (ARCH-03).
 - Bản chép 0đ không đếm là chuyến. Dòng không ngày không đếm là chuyến nhưng tiền vẫn vào cột tiền.
 - Chuyến trong số dư đầu kỳ không cộng lại.
 - File báo cáo có tên tab khách và số tiền: mode 600, chỉ trên `hao`. Stdout và journal chỉ có số đếm.
@@ -220,3 +203,10 @@ Thành tiền của cont tính vào nợ tháng khác vẫn hiện, chữ nhạt
     bảng, cont tính vào nợ tháng khác không cộng, link Tổng quan.
 - [x] BAO-CAO-THANG-03 trên `hao` (13/12/2026, [nhật ký](../docs/deploys/2026-12-13-bao-cao-thang-gia.md)): tháng 11 và 12/2026
   Phát sinh mọi khách bằng Tổng quan lọc tháng, 0 lệch; bung từng khách tháng 11, phép cộng ra đúng số ở hàng khách.
+- [x] BAO-CAO-THANG-04, test:
+  - `preview/test-bao-cao-thang-model.js`: loại dòng, STT của khách, chưa giá khác 0 đồng, Cộng bằng các dòng phía trên, lọc và tìm, chỗ xử lý từng lý do;
+  - `preview/test-bao-cao-thang-browser.js`: cột, thu và mở giữ sau khi tải lại, lý do đọc một lần, địa chỉ cũ `webchua=1`, quyền người dùng, ô tìm không bị thay lúc gõ, đổi tháng nhanh, các câu báo, khách nhiều chuyến, ba cỡ màn;
+  - `tests/test_v7_month_report.py`: chuyến web không ghi ngày mà khớp booking là web đã có; chuyến đã bấm "Đã xem, hết báo" không bị hỏi lại.
+- [x] BAO-CAO-THANG-04 trên số thật, chỉ đọc, chỉ đếm (23/12/2026, bản sửa chạy ở máy): 13 tháng từ 12/2025 tới 12/2026, số chuyến web, số chuyến thiếu và tổng Phát sinh trên tờ bằng số của máy chủ; 0 khách có dòng Cộng lệch.
+- [ ] Người dùng xem bản đã code ở máy và đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
+- [ ] BAO-CAO-THANG-04 trên `hao` sau triển khai: tháng hiện tại và tháng trước ra cùng số đếm như trên.

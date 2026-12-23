@@ -24,23 +24,25 @@ const BaoCaoThangModel = (() => {
   }
 
   const byDate = (a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.cont.localeCompare(b.cont);
-  // Tờ của tháng: khách theo tên, chuyến theo ngày, STT từ 1 trong từng khách. Khách có tiền trong tháng mà không có chuyến nào vẫn hiện.
+  // Tờ của tháng: khách theo tên, chuyến theo ngày. `stt` đánh số khách, số cuối là số khách của tháng. Khách có tiền trong tháng mà không có
+  // chuyến nào vẫn hiện.
   // `total` là Phát sinh tháng của sổ (cùng số với Tổng quan) và luôn bằng `counted` (tiền các chuyến) cộng `other` (VAT tính trên tổng,
   // phí lẻ, điều chỉnh), nên dòng Cộng bằng đúng các dòng phía trên. null: chủ hàng chưa có sổ, không như 0.
   function sheet(customers, month) {
     return (customers ?? []).map(item => {
-      const trips = item.rows.map(row => tripOf(row, month)).filter(Boolean).sort(byDate).map((trip, i) => ({ ...trip, stt: i + 1 }));
+      const trips = item.rows.map(row => tripOf(row, month)).filter(Boolean).sort(byDate);
       const counted = F.sum(trips.filter(trip => trip.amount != null && !trip.debt).map(trip => trip.amount));
       const total = item.charges_vnd == null ? (item.book_id ? counted : null) : F.toBig(item.charges_vnd);
       return { key: customerKey(item), name: item.name || item.owner || trips[0]?.owner || '—', book: item.book_id ?? null, trips, counted, total,
         other: total === null ? 0n : total - counted, unpriced: trips.filter(trip => trip.unpriced).length };
-    }).filter(group => group.trips.length || (group.total ?? 0n) !== 0n).sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.key.localeCompare(b.key));
+    }).filter(group => group.trips.length || (group.total ?? 0n) !== 0n).sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.key.localeCompare(b.key))
+      .map((group, i) => ({ ...group, stt: i + 1 }));
   }
 
   const count = groups => ({ customers: groups.length, trips: groups.reduce((n, group) => n + group.trips.length, 0),
     thieu: groups.reduce((n, group) => n + group.trips.filter(trip => trip.kind === 'thieu').length, 0), 'chua-gia': groups.reduce((n, group) => n + group.unpriced, 0) });
 
-  // Lọc theo nút (`show`) và ô tìm (tên khách, số container, số booking; không dấu cũng được). Dòng còn lại giữ STT của nó.
+  // Lọc theo nút (`show`) và ô tìm (tên khách, số container, số booking; không dấu cũng được). Khách còn lại giữ STT của nó.
   function filter(groups, { show = null, find = '' } = {}) {
     const text = F.foldText(find).trim();
     const has = value => F.foldText(value).includes(text);

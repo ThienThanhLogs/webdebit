@@ -111,12 +111,12 @@
   function groupHtml(group) {
     const open = isOpen(group.key), sum = open && M.hasSum(group), other = sum && group.other !== 0n;
     const span = group.trips.length + (sum ? 1 : 0) + (other ? 1 : 0);
-    const name = extra => `<th scope="rowgroup" class="who cn-pin"${extra}><div><button type="button" class="fold" data-key="${esc(group.key)}" aria-expanded="${open}"><span class="caret" aria-hidden="true"></span><span>${esc(group.name)}</span></button>${
+    const name = extra => `<td class="stt cn-pin"${open && span > 1 ? ` rowspan="${span}"` : ''}><div>${group.stt}</div></td><th scope="rowgroup" class="who cn-pin"${extra}><div><button type="button" class="fold" data-key="${esc(group.key)}" aria-expanded="${open}"><span class="caret" aria-hidden="true"></span><span>${esc(group.name)}</span></button>${
       open && group.book ? `<a class="open-book" href="${ledgerHref(group.book)}">Mở sổ</a>` : ''}</div></th>`;
-    if (!open || !span) return `<tbody class="shut"><tr>${name(' colspan="8"')}</tr></tbody>`;
-    const rows = group.trips.map(trip => `<td class="stt">${trip.stt}</td><td class="day">${dayMonth(trip.date)}</td><td class="cont">${esc(trip.cont)}</td><td class="ref">${esc(trip.ref ?? '')}</td>${moneyCells(trip, group)}`);
-    if (other) rows.push(`<td colspan="6" class="label">VAT, phí lẻ, điều chỉnh</td>${cell(group.other.toString(), 'sum')}`);
-    if (sum) rows.push(`<td colspan="6" class="label">Cộng${group.unpriced ? `<span class="mute"> · ${number(group.unpriced)} chuyến chưa giá</span>` : ''}</td>${cell(group.total.toString(), 'sum')}`);
+    if (!open || !span) return `<tbody class="shut"><tr>${name(' colspan="7"')}</tr></tbody>`;
+    const rows = group.trips.map(trip => `<td class="day">${dayMonth(trip.date)}</td><td class="cont">${esc(trip.cont)}</td><td class="ref">${esc(trip.ref ?? '')}</td>${moneyCells(trip, group)}`);
+    if (other) rows.push(`<td colspan="5" class="label">VAT, phí lẻ, điều chỉnh</td>${cell(group.other.toString(), 'sum')}`);
+    if (sum) rows.push(`<td colspan="5" class="label">Cộng${group.unpriced ? `<span class="mute"> · ${number(group.unpriced)} chuyến chưa giá</span>` : ''}</td>${cell(group.total.toString(), 'sum')}`);
     return `<tbody>${rows.map((row, i) => {
       const trip = group.trips[i];
       return `<tr class="${trip ? (trip.kind === 'thieu' ? 'lack' : '') : i === rows.length - 1 ? 'is-total' : 'other'}">${i ? '' : name(` rowspan="${span}"`)}${row}</tr>`;
@@ -131,8 +131,8 @@
     }
     const money = state.show === 'thieu' ? '<th scope="col" colspan="3" class="why">Vì sao web chưa có</th>'
       : '<th scope="col" class="cn-money">Đơn giá (đ)</th><th scope="col" class="cn-money">Phụ phí (đ)</th><th scope="col" class="cn-money">Thành tiền (đ)</th>';
-    return `<div class="card"><div class="cn-table-wrap"><table class="cn-table"><colgroup><col class="c-who"><col class="c-stt"><col class="c-day"><col class="c-cont"><col class="c-ref"><col class="c-price"><col class="c-fee"><col class="c-sum"></colgroup>
-      <thead><tr><th scope="col" class="cn-pin">Khách (${number(list.length)})</th><th scope="col" class="stt">STT</th><th scope="col">Ngày</th><th scope="col">Container</th><th scope="col">Số booking</th>${money}</tr></thead>
+    return `<div class="card"><div class="cn-table-wrap"><table class="cn-table"><colgroup><col class="c-stt"><col class="c-who"><col class="c-day"><col class="c-cont"><col class="c-ref"><col class="c-price"><col class="c-fee"><col class="c-sum"></colgroup>
+      <thead><tr><th scope="col" class="stt cn-pin">STT</th><th scope="col" class="who cn-pin">Khách (${number(list.length)})</th><th scope="col">Ngày</th><th scope="col">Container</th><th scope="col">Số booking</th>${money}</tr></thead>
       ${list.map(groupHtml).join('')}</table></div></div>`;
   }
 
