@@ -74,6 +74,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="da-thu-01"></a>[DA-THU-01](decisions/da-thu-01.md) | Đã thu theo ngày thu, như Sheet |  |
 | <a id="claude-all-01"></a>[CLAUDE-ALL-01](decisions/claude-all-01.md) | Claude làm hết, bỏ bắt buộc mockup Penpot |  |
 | <a id="ban-truoc-01"></a>[BAN-TRUOC-01](decisions/ban-truoc-01.md) | Bàn trước, làm sau: việc mới thì nói lại mục tiêu, đưa hai bản phác, người dùng chọn rồi mới sửa mã; việc nhỏ làm luôn; máy nhắc khi bỏ bước; mở phiên thì kéo quy tắc mới nhất | Chốt 24/12/2026; sửa một câu của [CLAUDE-ALL-01](#claude-all-01) |
+| <a id="viec-khong-roi-01"></a>[VIEC-KHONG-ROI-01](decisions/viec-khong-roi-01.md) | Việc rơi giữa chừng tự hiện lại: máy soi mỗi lần mở phiên, báo tối đa ba dòng; năm bước thay chín trạng thái, lỗi tiền đi trước, việc mới hẹn ngày kiểm lại; chỉ nhắc, không chặn | Chốt 24/12/2026 |
 | <a id="giao-dien-cho-duyet-01"></a>[GIAO-DIEN-CHO-DUYET-01](decisions/giao-dien-cho-duyet-01.md) | Mọi thay đổi nhìn thấy hay bấm được trên web, lớn hay nhỏ, chờ người dùng xem bản đã code xong ở máy và đồng ý rồi mới merge; đổi nhỏ gom lại xem một lần, đổi lớn xem riêng | Chốt 23/12/2026; thay câu tự merge giao diện 11/12/2026 trong `CLAUDE.md` |
 | <a id="bang-gia-01"></a>[BANG-GIA-01](decisions/bang-gia-01.md) | Bảng giá theo ngày hiệu lực, giá TT/giá khách |  |
 | <a id="bang-gia-02"></a>[BANG-GIA-02](decisions/bang-gia-02.md) | Lưu bảng giá thì chuyến đang theo bảng tự đổi giá | Thay nguyên tắc "không tự đổi" của BANG-GIA-01 |

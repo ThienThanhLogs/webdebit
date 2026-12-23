@@ -6,13 +6,14 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | --- | --- |
 | `AGENTS.md` | Lan can chung cho mọi agent (nghiệp vụ, an toàn, kiểm tra). `CLAUDE.md` nạp file này và thêm phần Harness |
 | `SPEC.md`, `PLAN.md` | Yêu cầu cấp dự án và trọng tâm hiện tại (link tới initiative); các mốc cũ có ngày riêng |
-| `product/` | Quy trình quản trị sản phẩm, chiến lược/chỉ số và hồ sơ initiative có bằng chứng, trạng thái, bước kế tiếp |
+| `product/` | Cách làm sản phẩm (năm bước, ba làn), chiến lược/chỉ số và hồ sơ initiative có bằng chứng, bước kế tiếp |
 | `contexte/` | Bối cảnh dự án và con trỏ tới quyết định còn hiệu lực theo từng mảng (không chép nội dung quyết định). Đọc theo nhiệm vụ |
 | `livrables/` | Chỗ đặt sản phẩm bàn giao đã loại dữ liệu nhạy cảm |
 | `.claude/settings.json` | Quyền: cho phép lệnh kiểm, commit/push/mở và merge PR (Claude tự merge từ 28/10/2026), hỏi trước psql/xóa file (ssh không hỏi từ 30/10/2026, lệnh có psql vẫn hỏi), cấm force push, đọc secrets và sửa tay ba file sinh (`so-khach-v7-pack.js`/`.css`, `v7_schema_current.pgsql`). Hai hook ([`BAN-TRUOC-01`](docs/decisions/ban-truoc-01.md)): mở phiên thì kéo checkout chính lên `main` mới nhất, sau mỗi lệnh thì nhắc nếu đổi mã sản phẩm mà chưa bàn |
 | `.claude/agents/` | `planner.md` (chỉ đọc), `implementer.md` (sửa theo phạm vi), `reviewer.md` (review, không sửa) |
 | `.claude/skills/ban-truoc-lam-sau/` | Bàn trước, làm sau: xếp cỡ việc → nói lại mục tiêu, hai bản phác → người dùng chọn → làm → mời xem một lần. Mẫu tin nhắn và cách phác trên màn thật |
 | `scripts/ban-truoc-lam-sau.js`, `scripts/keo-main-khi-mo-phien.js` | Hai hook trên: ghi và đọc lại mục tiêu của nhánh (`nho`, `chot`), nhắc khi bỏ bước; kéo checkout chính lên `origin/main` lúc mở phiên. Hỏng thì im lặng cho qua, nên có test: `scripts/test-ban-truoc-lam-sau.js`, `scripts/test-keo-main-khi-mo-phien.js` |
+| `scripts/viec-do-dang.js` | Soi việc rơi giữa chừng từ git, GitHub và bảng Theo dõi việc ([`VIEC-KHONG-ROI-01`](docs/decisions/viec-khong-roi-01.md)); `keo-main-khi-mo-phien.js` gọi lúc mở phiên, `giu` để ẩn việc cố ý để đó. Test: `scripts/test-viec-do-dang.js` |
 | `.claude/skills/kiem-tra-truoc-pr/` | Quy trình kiểm trước khi mở PR |
 | `.claude/skills/thiet-ke-ux/` | Quy trình thiết kế, sửa, review giao diện: bài toán → cấu trúc → thị giác → trạng thái → kiểm bản render; `reference/` có danh sách chống giao diện "AI" và nền tảng học thuật UX/UI kèm nguồn |
 | `scripts/check-css-tokens.js` | Bước `lint:tok`: màu viết thẳng, cỡ chữ ngoài thang, bo góc tự đặt, viền một bên, điểm gãy ngoài bộ 760/1100/1600 trong CSS giao diện không vượt mức trần từng file (`scripts/css-tokens-baseline.json`, chỉ được hạ bằng `--update`) |

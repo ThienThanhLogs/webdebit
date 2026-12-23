@@ -1,7 +1,7 @@
 # <Mã> · <Tên Initiative>
 
 - ID: <KHU-001>
-- Status: <backlog|discovery|ready|in-progress|review|released|validated|on-hold|closed>
+- Status: <van-de|chon|lam|len-web|co-dung|dung>
 - Updated: <YYYY-MM-DD>
 - Area: <mảng sản phẩm>
 
@@ -29,5 +29,7 @@
 <Các spec/PR liên quan, revision và bằng chứng release. Kết quả sau release, đánh giá so với Outcome. Nếu chưa phát hành/kiểm chứng, ghi trạng thái thực.>
 
 ## Next step
+
+- [ ] Kiểm lại YYYY-MM-DD: <đếm gì, ở đâu; bắt buộc từ bước len-web>
 
 <Việc kế tiếp có thể thực hiện, người/phần dữ liệu cần thiết, quyết định còn mở. Nếu tạm dừng/đóng thì ghi lý do.>
