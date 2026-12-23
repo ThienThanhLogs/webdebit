@@ -20,7 +20,7 @@ Tờ trên màn gói gọn như file Excel: trải hết bề ngang hộp, PAYME
 
 Ô VAT ghi đúng mức của tháng đang chọn ([VAT-SO-03](vat-so-03.md)) và vẽ lại khi đổi tháng trong hộp; cách tính nằm ở lời nhắc khi rê chuột.
 
-Claude chọn, chờ người dùng xem (ĐỀ XUẤT):
+Claude chọn (ĐỀ XUẤT, lên web cùng bản người dùng đồng ý):
 
 1. Lựa chọn còn thiếu thì ô ở đầu hộp nền vàng, ghi "Chọn khách", "Chọn tài khoản"; chỗ in `[Tên trường]` trên tờ cũng nền vàng nhạt. Chỉ nhắc, không chặn xuất, đúng ý "bảng có gì xuất nấy" của [DEBIT-NOTE-03](debit-note-03.md).
 2. Hộp rộng nhất 1400px, cao nhất tới cách mép màn 24px (màn nhỏ 12px). Ô Nhận tiền vào ghi loại tiền và 4 số cuối trước tên, nên đổi công ty đứng tên mà tài khoản tự đổi theo ([TAI-KHOAN-COT-E-01](tai-khoan-cot-e-01.md)) thì người xuất thấy ngay. Tên dài cắt bằng "…", tên đủ ở trên tờ và khi rê chuột.
@@ -41,4 +41,4 @@ Không đổi: nội dung và số trên chứng từ, file Excel, PDF, phép ki
 
 ## Hiệu lực và giới hạn
 
-Hướng ĐÃ CHỐT theo lời trên; bảy điểm Claude chọn là ĐỀ XUẤT. Lên web khi người dùng đã xem ở máy và đồng ý ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Thay bố cục màn rộng của luồng D ở [DEBIT-NOTE-03](debit-note-03.md); các ý khác của luồng D giữ nguyên.
+Hướng ĐÃ CHỐT theo lời trên. Người dùng đồng ý cho bản một hàng lên web 23/12/2026 ("Yes, put it live", [GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)); bảy điểm Claude chọn đi cùng bản đó, chưa hỏi riêng từng điểm. Thay bố cục màn rộng của luồng D ở [DEBIT-NOTE-03](debit-note-03.md); các ý khác của luồng D giữ nguyên.
