@@ -21,6 +21,9 @@ function memoryStorage() {
     get length() { return data.size; },
   };
 }
+// Khung Browser của app Claude để trắng một khung nhúng vừa tự đổi địa chỉ, nên trong khung (trang xem trực tiếp) thì địa chỉ đứng yên.
+if (window.parent !== window) for (const name of ['replaceState', 'pushState']) history[name] = () => {};
+
 for (const name of ['localStorage', 'sessionStorage']) {
   try {
     Object.defineProperty(window, name, { value: memoryStorage(), configurable: true });

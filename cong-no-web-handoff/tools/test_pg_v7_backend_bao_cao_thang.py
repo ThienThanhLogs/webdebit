@@ -12,6 +12,7 @@ from pg_v7_harness import (
     new_book,
     require,
     trip_json,
+    vat_from,
     version,
 )
 from test_pg_v7_backend_tim_cont import _legacy_trip
@@ -39,7 +40,7 @@ def _rows(trips: list) -> Counter:
 def check_bao_cao_thang_gia(pg) -> None:
     a = new_book(pg, ("2026-01-01", 0))
     fixture_open_month(pg, a, MONTH)
-    call(pg, "set_customer_vat", a, version(pg, a), "bct-vat", MONTH, "row", False)
+    call(pg, "set_customer_vat", a, version(pg, a), "bct-vat", vat_from(pg, MONTH, "row"), False)
     _paste(pg, a, "bct-gia", "FAKE-BCT-1001", "1200000")
     _paste(pg, a, "bct-trong", "FAKE-BCT-1002", None)
     again = _paste(pg, a, "bct-trung", "FAKE-BCT-1001", "1200000")

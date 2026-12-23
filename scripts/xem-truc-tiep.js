@@ -152,7 +152,10 @@ function createServer({ live = LIVE, web = "", diff = () => compare(live), pull 
       const url = new URL(req.url, shell);
       if (url.pathname === "/") return send(res, 200, "text/html", fs.readFileSync(path.join(__dirname, "xem-truc-tiep.html")));
       if (url.pathname === "/theme.css") return send(res, 200, "text/css", fs.readFileSync(path.join(PREVIEW, "cong-no-theme.css")));
-      if (url.pathname === "/trang-thai") return send(res, 200, "application/json", JSON.stringify({ web: Boolean(web), ...state(now().diff, now().read) }));
+      if (url.pathname === "/trang-thai") {
+        seen = null;   // gộp main xong mà chưa lưu file nào thì lời báo "cần gộp main" cũ vẫn còn: mở lại trang là tính lại
+        return send(res, 200, "application/json", JSON.stringify({ web: Boolean(web), ...state(now().diff, now().read) }));
+      }
       if (url.pathname === "/doi") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
         res.write(": noi\n\n");
