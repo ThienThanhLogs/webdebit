@@ -24,6 +24,9 @@ Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../spec
 
 30/11/2026, cùng ngày: [`VAT-SO-02`](vat-so-02.md) thay phần thiết kế "dòng sổ gốc không chịu VAT" và cách xét tháng phải mở.
 
+23/12/2026: [`VAT-SO-03`](vat-so-03.md) thay điểm 2 (chọn từng khoản thay cho hai cơ sở tính), điểm 4 (Bảo hiểm, Cước tàu trả hộ chỉ là
+mặc định không tích) và điểm 6 (mức 8% hoặc 10% theo từng tháng).
+
 ## Ngày / nguồn
 
 30/11/2026, chat: người dùng giao "xem và chọn hướng tốt nhất cho mình" với 7 câu trong spec. Claude chọn theo

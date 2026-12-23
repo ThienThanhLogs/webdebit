@@ -38,7 +38,7 @@ def take(runner, customer_id: int, ledger: dict[str, Any], projection: dict[str,
     (bản chụp, dòng Sheet, đích, ô, giá trị Sheet).
     """
     written: list[dict[str, Any]] = []
-    digest, version = projection.get("snapshot_sha256"), ledger.get("version")
+    digest, version = projection.get("snapshot_sha256"), int(ledger["version"])
     prefix = f"auto:{digest}:{customer_id}"
 
     def command(name: str, at: int, key: str, body: dict[str, Any]) -> int:

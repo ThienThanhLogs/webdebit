@@ -86,8 +86,8 @@ WRITE = {
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
     'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
     'set_cell_note(bigint,bigint,text,jsonb,text,text)',  # GHI-CHU-CHUYEN-01: ghi chú một ô, app ghi
-    'set_customer_vat(bigint,bigint,text,date,text,boolean)',  # VAT-SO-01, VAT-SO-02
-    'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
+    'set_customer_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-SO-01, VAT-SO-02, VAT-SO-03
+    'preview_customer_vat(bigint,jsonb)',  # VAT-SO-02, VAT-SO-03: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
     'preview_price_table(bigint,bigint,text,jsonb)',  # BANG-GIA-05: xem trước gọi lệnh lưu rồi hoàn tác, chỉ app
     'delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: xóa nhiều dòng một lệnh, chỉ app
@@ -173,9 +173,8 @@ KNOWN_FUNCTIONS.update({'schema_level', '_catalog_manifest', '_catalog_view_text
                         'set_customer_archived'})  # audit SQL 23/11/2026 (F1, F8, F10)
 KNOWN_FUNCTIONS.add('_trip_current_row')  # audit SQL 23/11/2026 (F4): một chuyến cho ba lệnh ghi theo Sheet
 KNOWN_FUNCTIONS.update({'get_ledger_events', '_ledger_events'})  # MO-SO-NHANH-02
-KNOWN_FUNCTIONS.update({'_vat_at', '_vat_exempt', '_vat', '_trip_vat', '_trip_total',
-                        'set_customer_vat'})  # VAT-SO-01
-KNOWN_FUNCTIONS.update({'_row_vat', '_vat_exempt_legacy', 'preview_customer_vat'})  # VAT-SO-02
+KNOWN_FUNCTIONS.update({'_vat', '_trip_vat', '_trip_total', '_row_vat', 'set_customer_vat', 'preview_customer_vat'})  # VAT-SO-01, VAT-SO-02
+KNOWN_FUNCTIONS.update({'_vat_exempt_types', '_vat_set_at', '_vat_flip', '_vat_settings', '_vat_want', '_vat_by_set'})  # VAT-SO-03
 KNOWN_FUNCTIONS.add('_trip_amount')  # gom nợ chuyến 30/11/2026: không cấp EXECUTE cho vai nào
 KNOWN_FUNCTIONS.update({'keep_sheet_task', 'apply_sheet_price', 'set_customer_commodity', 'set_customer_transport', 'assign_sheet_trip',
                         'undo_sheet_batch'})  # Việc cần làm xử lý tại dòng 2/11/2026

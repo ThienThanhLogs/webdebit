@@ -5,7 +5,7 @@ globalThis.LichSuCau = (() => {
   'use strict';
   // GHI-CHU-CHUYEN-01: tên ô mang ghi chú, dùng chung với khung ghi chú ở bảng chuyến. "fee:3" là cột phụ phí riêng có mã loại 3.
   const NOTE_FIELDS = { container: 'Số container', carrier: 'Hãng tàu', shipper: 'Shipper', consignee: 'Consignee', event_date: 'Ngày chuyến', route: 'Tuyến',
-    unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Khác', vat_vnd: 'VAT 8%', amount_vnd: 'Thành tiền', customs: 'DV hải quan', domestic: 'Nội địa' };
+    unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Khác', vat_vnd: 'VAT', amount_vnd: 'Thành tiền', customs: 'DV hải quan', domestic: 'Nội địa' };
   const noteField = (field, feeTypeName) => NOTE_FIELDS[field] ?? (/^fee:\d+$/.test(field) ? feeTypeName(Number(field.slice(4))) : 'khác');
   function create({ fmt, dateText, monthKey, monthLabel, model, feeTypeName, snapshot }) {
     const ctx = { get snapshot() { return snapshot(); }, feeTypeName };
@@ -25,8 +25,8 @@ globalThis.LichSuCau = (() => {
         : event.kind === 'rewrite_trip_fees' && event.after?.source?.kind === 'sheet_total' ? 'Bù phụ phí theo Sheet'
         // KHACH-WEB-01: gán/bỏ tên chủ hàng booking cũng là customer_attr (đổi thông tin sổ, không đụng tiền).
         : event.kind === 'customer_attr' && (event.after?.booking_name_added || event.after?.booking_name_removed) ? 'Tên trên booking'
-        // VAT-SO-01: đặt VAT 8% của sổ cũng là customer_attr, nhưng đổi tiền nên nằm ở nhóm Giá/phụ phí.
-        : event.kind === 'customer_attr' && event.after?.vat ? 'VAT 8%'
+        // VAT-SO-01: đặt VAT của sổ cũng là customer_attr, nhưng đổi tiền nên nằm ở nhóm Giá/phụ phí.
+        : event.kind === 'customer_attr' && event.after?.vat ? 'VAT'
         : Object.hasOwn(eventLabels, event.kind) ? eventLabels[event.kind] : 'Thao tác khác';
     // Lọc theo loại: Thu · Chuyến · Giá/phụ phí · Khóa tháng · Tất cả. Nhập số dư đầu và thao tác lạ chỉ ở Tất cả.
     const GROUPS = [['thu', 'Thu'], ['chuyen', 'Chuyến'], ['gia', 'Giá/phụ phí'], ['khoa', 'Khóa tháng'], ['all', 'Tất cả']];
@@ -173,11 +173,31 @@ globalThis.LichSuCau = (() => {
       parts.push(`Thành tiền: ${fmt(before.amount_vnd ?? after.old_amount_vnd)} → ${fmt(after.new_amount_vnd)}`, `Điều chỉnh: ${signed(after.delta_vnd)}`);
       return parts.join(' · ');
     }
+    // VAT-SO-03: "T1 – T3/2026: Không → 8% đơn giá, Neo; từ T1/2027: 8% cả chuyến → 10% cả chuyến".
+    function vatName(set) {
+      const names = (set.except ?? []).map(id => ctx.feeTypeName(Number(id))).join(', ');
+      const base = set.price && set.other ? 'cả chuyến' : set.price ? 'đơn giá' : set.other ? 'phụ phí' : '';
+      if (!base && !names) return set.rate_pct === 10 ? 'Không (mức 10%)' : 'Không';
+      return `${set.rate_pct}% ${base}${!names ? '' : set.other ? ` trừ ${names}` : `${base && ', '}${names}`}`;
+    }
+    function vatChange(before, after) {
+      const spans = [];   // các khoảng liền nhau đổi giống nhau thì gộp một câu
+      for (const range of after) {
+        const text = `${vatName(before.find(old => old.from === range.from) ?? {})} → ${vatName(range)}`, last = spans.at(-1);
+        const follows = last?.to && new Date(Date.UTC(Number(last.to.slice(0, 4)), Number(last.to.slice(5, 7)), 1)).toISOString().slice(0, 7) === range.from.slice(0, 7);
+        if (follows && last.text === text) last.to = range.to;
+        else spans.push({ from: range.from, to: range.to, text });
+      }
+      const short = month => `T${Number(month.slice(5, 7))}`, full = month => `${short(month)}/${month.slice(0, 4)}`;
+      return spans.map(({ from, to, text }) => `${!to ? `từ ${full(from)}` : from.slice(0, 7) === to.slice(0, 7) ? full(from)
+        : `${from.slice(0, 4) === to.slice(0, 4) ? short(from) : full(from)} – ${full(to)}`}: ${text}`).join('; ');
+    }
     // Câu đi sau tên thao tác; thao tác lạ không có câu (không lộ mã hay khóa JSON).
     function describeEvent(event) {
       const before = event.before ?? {}, after = event.after ?? {};
       if (event.kind === 'customer_attr' && after.vat) {
-        const name = base => ({ none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' })[base] ?? '—';
+        if (Array.isArray(after.vat.ranges)) return vatChange(before.vat?.ranges ?? [], after.vat.ranges);
+        const name = base => ({ none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' })[base] ?? '—';   // sự kiện trước VAT-SO-03
         return `${name(before.vat?.base)} → ${name(after.vat.base)} · từ tháng ${monthLabel(monthKey(after.vat.from_month))}`;
       }
       if (event.kind === 'customer_attr' && after.commodity_name) return `Mặt hàng: ${after.commodity_name} · nợ không đổi`;
