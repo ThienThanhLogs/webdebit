@@ -5,11 +5,13 @@
 //   node cong-no-web-handoff/preview/ban-thu.js --trang theo-doi-viec.html \
 //        --du-lieu cong-no-web-handoff/preview/ban-thu-du-lieu/theo-doi-viec.js \
 //        [--tu origin/main] [--ra ban-thu.html] [--anh sau.png] [--kich 1280x720] [--bam "<selector>"]... [--cho "<selector>"]
+//        [--them phac.css] [--them phac.js]...
 //
 // Đọc trang trong preview/ (hoặc của nhánh git `--tu`, để chụp ảnh "Trước" bằng đúng dữ liệu giả), nhúng mọi CSS/JS vào một
 // file HTML, chèn ban-thu-shim.js và file dữ liệu giả trước mọi script. `--ra` ghi file để đưa lên hao (`the_viec.py tep`);
 // `--anh` mở bản đó trong Chromium không giao diện, dưới đúng CSP hộp cát máy chủ sẽ gửi, bấm lần lượt các `--bam`, rồi chụp
 // khung nhìn. Không ra mạng: lượt nào ngoài trang bản thử bị chặn và in cảnh báo. Chỉ dùng dữ liệu giả.
+// `--them` đặt CSS/JS phác chồng lên trang, để vẽ hai cách làm cho người dùng chọn mà chưa sửa mã (BAN-TRUOC-01).
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -50,6 +52,15 @@ function build({ page, data, ref, read = reader(ref) }) {
   return html.replace(head, match => `${match}\n${inlineScript(shim)}\n${inlineScript(data)}`);
 }
 
+// CSS/JS phác nằm cuối trang: CSS thắng kiểu có sẵn khi selector ngang hàng, JS chạy sau script của trang.
+function overlay(html, files) {
+  if (!files.length) return html;
+  const at = html.lastIndexOf('</body>');
+  if (at < 0) throw new Error('Trang không có </body> để đặt bản phác.');
+  const parts = files.map(file => (/\.css$/i.test(file) ? inlineStyle : inlineScript)(fs.readFileSync(file, 'utf8')));
+  return `${html.slice(0, at)}${parts.join('\n')}\n${html.slice(at)}`;
+}
+
 async function shoot(html, { out, size, clicks, wait }) {
   const { chromium } = require('playwright');
   const [width, height] = size.split('x').map(Number);
@@ -80,11 +91,11 @@ async function shoot(html, { out, size, clicks, wait }) {
 }
 
 function args(argv) {
-  const out = { bam: [] };
+  const out = { bam: [], them: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i].replace(/^--/, '');
-    if (!['trang', 'du-lieu', 'tu', 'ra', 'anh', 'kich', 'bam', 'cho'].includes(key) || argv[i + 1] == null) throw new Error(`Tham số lạ: ${argv[i]}`);
-    if (key === 'bam') out.bam.push(argv[i + 1]);
+    if (!['trang', 'du-lieu', 'tu', 'ra', 'anh', 'kich', 'bam', 'cho', 'them'].includes(key) || argv[i + 1] == null) throw new Error(`Tham số lạ: ${argv[i]}`);
+    if (key === 'bam' || key === 'them') out[key].push(argv[i + 1]);
     else out[key] = argv[i + 1];
   }
   if (!out.trang || !out['du-lieu'] || (!out.ra && !out.anh)) throw new Error('Cần --trang, --du-lieu và ít nhất một trong --ra, --anh.');
@@ -93,7 +104,7 @@ function args(argv) {
 
 async function main() {
   const opt = args(process.argv.slice(2));
-  const html = build({ page: opt.trang, data: fs.readFileSync(opt['du-lieu'], 'utf8'), ref: opt.tu });
+  const html = overlay(build({ page: opt.trang, data: fs.readFileSync(opt['du-lieu'], 'utf8'), ref: opt.tu }), opt.them);
   const bytes = Buffer.byteLength(html);
   if (bytes > MAX_BYTES) throw new Error(`Bản thử ${Math.round(bytes / 1024)} KB, máy chủ chỉ nhận tối đa 5 MB.`);
   if (opt.ra) {
@@ -114,4 +125,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { build, reader, sandboxCsp, ORIGIN };
+module.exports = { build, overlay, reader, sandboxCsp, ORIGIN };

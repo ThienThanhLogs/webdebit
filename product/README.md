@@ -71,12 +71,14 @@ AI chịu trách nhiệm dẫn dắt trao đổi khi người dùng giao một �
 
 **Playback (xác nhận cách hiểu):** trước khi chọn giải pháp hoặc sửa code cho việc lớn còn mơ hồ, tóm tắt bằng lời thường mục tiêu, người dùng, phạm vi, ràng buộc, kết quả mong đợi và điều cần chốt. Người dùng xác nhận hoặc sửa lại; ghi nội dung đã thống nhất vào spec/initiative hiện có. Phải nhận được câu trả lời cho những quyết định có ảnh hưởng đáng kể trước khi làm phần phụ thuộc. Chừng đó, AI vẫn tiếp tục đọc, đo hoặc so phương án không phụ thuộc vào câu trả lời.
 
+**Bàn trước, làm sau** ([BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md)): với việc mới, playback đi kèm hai bản phác trên màn thật; người dùng chọn rồi mới sửa mã. Mẫu tin nhắn và cách phác nhanh ở skill [`ban-truoc-lam-sau`](../.claude/skills/ban-truoc-lam-sau/SKILL.md).
+
 **Mức áp dụng:**
 
 | Loại yêu cầu | Cách bắt đầu |
 | --- | --- |
 | Lỗi rõ ràng, sửa nhỏ, yêu cầu kỹ thuật đã cụ thể | Kiểm hiện trạng và thực hiện trong phạm vi; hỏi nếu phát hiện điểm chưa rõ có ảnh hưởng đáng kể; lỗi đụng tiền theo [SUA-LOI-01](../docs/decisions/sua-loi-01.md) |
-| Ý tưởng, yêu cầu mơ hồ, thiết kế/luồng mới hoặc thay đổi lớn | Elicitation và playback; nghiên cứu bằng chứng, xác nhận phần chưa rõ trước khi đầu tư triển khai |
+| Ý tưởng, yêu cầu mơ hồ, thiết kế/luồng mới hoặc thay đổi lớn | Elicitation và playback kèm hai bản phác; nghiên cứu bằng chứng, người dùng chọn rồi mới đầu tư triển khai |
 | Quy tắc nghiệp vụ, tiền, quyền hoặc quyết định còn mở | Đối chiếu quyết định hiện hành; hỏi chủ nghiệp vụ và ghi nội dung được chốt trước phần phụ thuộc |
 
 Khi người dùng đã nêu hoặc duyệt đủ yêu cầu, dùng nội dung đó làm căn cứ, không lặp lại yêu cầu xác nhận. AI tự quyết các chi tiết kỹ thuật có thể đảo ngược trong phạm vi đã giao và ghi giả định khi cần. Nếu người dùng đổi ý giữa chừng, cập nhật cách hiểu và spec/initiative, kiểm lại phần bị tác động trước khi tiếp tục.

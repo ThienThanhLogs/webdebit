@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { launchShared, test } = require('./shared-browser.js');
-const { build, sandboxCsp, ORIGIN } = require('./ban-thu.js');
+const { build, overlay, sandboxCsp, ORIGIN } = require('./ban-thu.js');
 
 // THEO-DOI-01 mục 9: bản bấm thử dựng từ giao diện thật + dữ liệu giả, chạy dưới đúng CSP hộp cát máy chủ gửi. Không lượt
 // mạng nào ra ngoài trang: mọi /api/ do lớp giả trả. Dữ liệu giả.
@@ -45,6 +45,22 @@ test('Bản thử: nhúng đủ CSS/JS của trang, lớp giả đứng trước
   assert.ok(html.indexOf('window.BanThu') < html.indexOf("TheoDoiXem.init"), 'lớp giả chạy trước script của trang');
   assert.match(html, /s: '<\\\/script><b>'/);
   assert.ok(Buffer.byteLength(html) < 5 * 1024 * 1024);
+});
+
+test('Bản phác (BAN-TRUOC-01): CSS/JS đặt chồng đứng sau kiểu và script của trang; không đặt gì thì trang y nguyên', async () => {
+  const html = build({ page: 'theo-doi-viec.html', data: DATA }), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ban-phac-'));
+  const css = path.join(folder, 'a.css'), js = path.join(folder, 'a.js');
+  try {
+    fs.writeFileSync(css, 'body.td { font-size: 19px; }');
+    fs.writeFileSync(js, "document.body.dataset.phac = String(Boolean(window.TheoDoiXem)) + '</script>';");
+    assert.equal(overlay(html, []), html);
+    await withPrototype(overlay(html, [css, js]), async page => {
+      await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
+      assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.body).fontSize, document.body.dataset.phac]), ['19px', 'true</script>']);
+    });
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, thêm việc trong RAM, link sang trang khác chỉ báo', () => withPrototype(

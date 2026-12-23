@@ -39,7 +39,7 @@ Tách điều đã biết với giả định. Đọc tài liệu và code trư�
 
 Màn hay khối mới: trước khi đề xuất, đo xem việc đó người ta đang làm ở đâu và nhanh tới đâu. Nguồn là Lịch sử thao tác (`/api/v7/activity?day=yyyy-mm-dd` trên `hao`, chỉ đọc): ai làm, ở màn nào, mỗi lần cách nhau bao lâu. Chỗ cũ đã nhanh thì sửa tại chỗ cũ, hoặc hỏi người nhập một câu trước khi dựng màn. Trang Chưa giá (PR 1072, 18/12/2026) làm xong rồi bỏ vì suy ra "gõ giá mất công" từ số chuyến trống mà không đo: Lịch sử cho thấy người nhập gõ giá thẳng ở Sổ khách, mỗi giá chừng 2 giây.
 
-**2. Cấu trúc trước hình thức.** Màn mới hoặc thay đổi lớn: đưa hai phương án khác nhau về cách tổ chức thông tin (không chỉ khác màu hay vị trí card), nêu ưu và nhược, đề xuất một theo tác vụ. Đưa cho người dùng chọn bằng AskUserQuestion kèm phác thảo. Chốt rõ:
+**2. Cấu trúc trước hình thức.** Màn mới hoặc thay đổi lớn: đưa hai phương án khác nhau về cách tổ chức thông tin (không chỉ khác màu hay vị trí card), nêu ưu và nhược, đề xuất một theo tác vụ. Đưa cho người dùng chọn theo skill [`ban-truoc-lam-sau`](../ban-truoc-lam-sau/SKILL.md) (ảnh Bây giờ, A, B phác trên màn thật); **chưa chọn thì chưa sửa mã**. Chốt rõ:
 - nhìn gì thứ nhất, thứ hai, thứ ba trong khung 1280×560;
 - cái gì luôn hiện, cái gì chỉ mở khi cần;
 - thông tin nào phải đặt cạnh nhau;
@@ -53,7 +53,7 @@ Màu, cỡ chữ, bo góc lấy từ token có sẵn: `npm run check` có bướ
 
 Đổi một kiểu dáng dùng chung (bo góc, màu, khoảng cách, cỡ nút): tìm mọi chỗ trong CSS của mọi trang bằng một lượt `grep` trước khi sửa, gom vào một PR. Bo góc 8px từng đi ba PR (968, 970, 972 "còn sót", 10/12/2026) vì sửa theo chỗ nhìn thấy.
 
-**Mở trang xem trực tiếp trước khi sửa dòng đầu tiên** (người dùng chốt 23/12/2026): chạy nền `node scripts/xem-truc-tiep.js` từ worktree đang sửa, mở địa chỉ nó in ra trong khung Browser kèm `#<màn>`, nói một câu cho người dùng biết là đang mở. Trang tự nạp lại mỗi lần lưu, có nút Trước / Sau; người dùng góp ý ngay lúc đang sửa. Để ở nguồn **Web thật** cho người dùng xem: Sau là web đang chạy cộng đúng phần đã sửa. Sửa một màn đang có thì sửa trên code màn đó, không vẽ lại thành trang riêng rồi xin duyệt: bản vẽ lại thiếu thứ web thật đang có (người dùng báo 23/12/2026). Hiện dải "cần gộp main" thì gộp trước khi hỏi ý kiến ([cách làm](../../../docs/development.md#xem-trực-tiếp-lúc-đang-sửa)).
+**Người dùng chọn xong, mở trang xem trực tiếp trước khi sửa dòng đầu tiên** (người dùng chốt 23/12/2026): chạy nền `node scripts/xem-truc-tiep.js` từ worktree đang sửa, mở địa chỉ nó in ra trong khung Browser kèm `#<màn>`, nói một câu cho người dùng biết là đang mở. Trang tự nạp lại mỗi lần lưu, có nút Trước / Sau; người dùng góp ý ngay lúc đang sửa. Để ở nguồn **Web thật** cho người dùng xem: Sau là web đang chạy cộng đúng phần đã sửa. Sửa một màn đang có thì sửa trên code màn đó, không vẽ lại thành trang riêng rồi xin duyệt: bản vẽ lại thiếu thứ web thật đang có (người dùng báo 23/12/2026). Hiện dải "cần gộp main" thì gộp trước khi hỏi ý kiến ([cách làm](../../../docs/development.md#xem-trực-tiếp-lúc-đang-sửa)).
 
 **4. Hành vi và trạng thái.** Ngoài màn đủ dữ liệu, xét:
 - đang tải, trống, thiếu dữ liệu (NULL hiện `—`, không như 0), lỗi, mất mạng;
@@ -98,6 +98,6 @@ Mỗi nhiệm vụ có bằng chứng ngắn cho ba giai đoạn:
 2. Sau khi làm: ảnh render (dữ liệu giả) và kết quả kiểm (`checks.md` của `ui-capture.js`).
 3. Bàn giao: thay đổi chính, lý do, giới hạn còn lại; ghi ĐỀ XUẤT / ĐÃ CHỐT / ĐÃ KIỂM CHỨNG theo `AGENTS.md`.
 
-Không cần xin duyệt từng bước; làm tiếp trong phạm vi được giao. Trước khi merge thì dừng, kể cả sửa nhỏ: mời người dùng xem bản đã code xong ở máy, sửa nhỏ gom lại mời một lần ([`GIAO-DIEN-CHO-DUYET-01`](../../../docs/decisions/giao-dien-cho-duyet-01.md)). Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.
+Người dùng đã chọn bản phác, hoặc việc nhỏ đã rõ, thì làm tới khi xong, không xin duyệt từng bước. Trước khi merge thì dừng, kể cả sửa nhỏ: mời người dùng xem bản đã code xong ở máy, sửa nhỏ gom lại mời một lần ([`GIAO-DIEN-CHO-DUYET-01`](../../../docs/decisions/giao-dien-cho-duyet-01.md)). Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.
 
 **Điều cấm:** dùng dữ liệu khách thật trong bản xem hay ảnh chia sẻ; biến lựa chọn trên UI thành chính sách khi quy tắc còn CÒN MỞ; nhảy vào sửa CSS khi chưa qua bước 1–2 với thay đổi lớn.
