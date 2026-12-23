@@ -2,7 +2,7 @@
  * chữ và không thành hai tờ; thêm tờ không đẩy bảng chuyến. Máy chủ giả theo hợp đồng v7_api_zalo.py, dữ liệu giả, không chạm DB. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
+const { withPage, reload, viewMonth, settled } = require('./so-khach-v7-browser-world');
 
 const mark = (id, note, extra = {}) => ({ id, customer_id: 1, kind: 'note', note, created_by: 'lan@thu.test', created_name: 'Lan', created_at: '2026-10-19T03:00:00Z', cancelled_at: null, ...extra });
 const texts = page => page.locator('.pin-board .pin-text').allInnerTexts();
@@ -75,6 +75,7 @@ test('Lưu hỏng thì khung còn nguyên chữ kèm lý do; đã lưu mà báo 
 }));
 
 test('Bấm ra ngoài thì ghi chữ đang gõ và cú bấm vẫn làm việc của nó; bấm sang tờ khác thì chỉ ghi, lỗi thì còn nguyên chữ', async () => withPage(async ({ page, world }) => {
+  await at(1500)({ page });   // đủ hai tờ dù phông rộng, để khung gõ không che tờ đầu
   await page.waitForSelector('.pin-note');
   await page.locator('.pin-add').click();
   await page.locator('.pin-box textarea').fill('Trả cuối tháng');
@@ -240,12 +241,13 @@ test('Thêm tờ không đẩy bảng chuyến; tờ không đủ chỗ thì đ�
           // Không chữ, nút nào của khối phiếu thu nằm dưới khối giấy nhớ, và ngược lại.
           covered: [...document.querySelectorAll('.pay-block button, .pay-block td, .pin-board button')].filter(el => { const r = el.getBoundingClientRect();
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width && !el.contains(top); }).map(el => el.className),
-          notes: document.querySelectorAll('.pin-board .pin-note').length, more: document.querySelector('.pin-more')?.textContent.replace(/\D/g, '') ?? '0',
-          spill: [...document.querySelectorAll('.pin-board .pin-note')].some(note => note.scrollHeight > note.clientHeight || note.scrollWidth > note.clientWidth),
+          notes: document.querySelectorAll('.pin-board .pin-note').length, more: Number(document.querySelector('.pin-more')?.textContent.replace(/\D/g, '') ?? 0),
+          spill: [...document.querySelectorAll('.pin-board .pin-note')].some(note => note.scrollHeight > note.clientHeight || note.scrollWidth > note.clientWidth
+            || note.querySelector('.pin-text').getBoundingClientRect().bottom > note.querySelector('small').getBoundingClientRect().top),
           pay: pay.width, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       tops.push(seen.top);
-      assert.deepEqual([seen.inside, seen.covered, seen.spill, seen.over, seen.notes + Number(seen.more)], [true, [], false, 0, count], `${width}px, ${count} tờ`);
+      assert.deepEqual([seen.inside, seen.covered, seen.spill, seen.over, seen.more], [true, [], false, 0, seen.notes < count ? count : 0], `${width}px, ${count} tờ`);
       assert.ok(seen.tight || seen.pay >= 380, `${width}px, ${count} tờ: phiếu thu còn ${seen.pay}px`);
     }
     assert.equal(new Set(tops).size, 1, `${width}px: bảng chuyến ở ${tops}`);
@@ -257,6 +259,34 @@ test('Thêm tờ không đẩy bảng chuyến; tờ không đủ chỗ thì đ�
   await page.locator('.pin-all .pin-note').last().click();
   assert.equal(await page.locator('.pin-box textarea').inputValue(), `1 ${long}`);
 }));
+
+test('Mở đủ phiếu thu thì các tờ bị giấu hiện thêm hàng, tờ chữ dài hiện đủ; tháng ít phiếu hay mở đủ thì một tờ vẫn một cỡ, bảng chuyến không nhúc nhích vì giấy nhớ', async () => withPage(async ({ page, world }) => {
+  const long = 'Kế toán bên khách chốt sổ sớm, gửi debit note trước ngày 5 và nhắn lại khi đã gửi xong để họ kịp đối chiếu.';
+  const state = () => page.evaluate(() => {
+    const box = one => one.getBoundingClientRect(), notes = [...document.querySelectorAll('.pin-board .pin-note')], first = notes[0], text = first?.querySelector('.pin-text');
+    return { trips: box(document.querySelector('.trip-toolbar')).top, inside: box(document.querySelector('.pin-board')).bottom <= box(document.querySelector('.month-card')).bottom,
+      notes: notes.length, width: first && box(first).width, height: first && box(first).height, cut: text && text.scrollHeight > text.clientHeight + 1 };
+  });
+  const seen = async (count, note) => {
+    world.marks = Array.from({ length: count }, (_, index) => mark(index + 1, note));
+    await reload(page);
+    await viewMonth(page, '2026-09');
+    await page.waitForSelector('.pin-board');
+    const folded = await state();
+    await page.click('.pay-fold');
+    const open = await state();
+    await page.click('.pay-fold');
+    assert.deepEqual(await state(), folded, 'thu gọn lại thì về như cũ');
+    return [folded, open];
+  };
+  await at(1895)({ page });
+  const [none, noneOpen] = await seen(0), [few, fewOpen] = await seen(8, 'Gọi lại'), [one, oneOpen] = await seen(1, long);
+  assert.ok(fewOpen.notes > few.notes, `mở đủ phiếu hiện ${fewOpen.notes} tờ, lúc gọn ${few.notes} tờ`);
+  assert.deepEqual([few, fewOpen].map(({ height, inside }) => [height, inside]), [[84, true], [84, true]]);
+  assert.deepEqual([few.width, one.width], [fewOpen.width, oneOpen.width]);
+  assert.deepEqual([oneOpen.cut, oneOpen.inside], [false, true], 'đủ chỗ thì tờ dài hiện hết chữ');
+  assert.deepEqual([few.trips, one.trips, fewOpen.trips, oneOpen.trips], [none.trips, none.trips, noneOpen.trips, noneOpen.trips]);
+}, world => { world.receipts = [1, 2, 3, 4, 5].map(id => ({ id, pid: `PH-00${id}`, date: `2026-09-0${id}`, method: 'THU TIỀN', amount_vnd: '1000000', reference: '', voided_by_event: null, note: null, allocations: [] })); }));
 
 test('Điện thoại: chưa có tờ nào thì không chiếm chỗ, có thì đọc được; bản in không có giấy nhớ', async () => withPage(async ({ page, world }) => {
   await at(390, 844)({ page });

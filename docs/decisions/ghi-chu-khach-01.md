@@ -8,7 +8,7 @@ Sổ khách có giấy nhớ ở chỗ trống bên phải phiếu thu. Spec: [`
 
 1. **Nhiều tờ nhỏ, mỗi tờ một ý**, xếp cạnh nhau, tờ mới nhất trước. Mỗi tờ tối đa 500 ký tự, ghi tên người viết và ngày.
 2. **Của cả khách, không của tháng:** đang xem tháng nào cũng thấy đủ các tờ.
-3. **Thêm tờ không đẩy bảng chuyến.** Khối cao cố định; tờ không đủ chỗ thì có nút "còn n" mở hết.
+3. **Thêm tờ không đẩy bảng chuyến.** Khối không cao hơn khối phiếu thu; mở đủ phiếu thu thì hiện thêm một hàng tờ, còn thiếu chỗ thì có nút "Xem cả n".
 4. **Màu xanh nhạt sẵn có của web**, cùng xanh với góc báo ghi chú ở ô bảng chuyến; không thêm màu mới. Chữ thẳng, cùng phông với web; không nghiêng, không chữ viết tay, không nhiều màu.
 5. **Không vào phép tính nào**, không đổi phiên bản sổ, không lên debit note hay bản in, bot Hỏi đáp không đọc.
 6. **Mỗi tờ kèm được một ảnh**, có chữ hay không đều được: dán Ctrl + V, kéo vào khung hoặc chọn trong máy (điện thoại: máy ảnh). Ảnh nhỏ nằm cạnh chữ, cỡ tờ không đổi; bấm vào ảnh trong khung sửa thì xem lớn. Ảnh trong ghi chú không phải ảnh chứng từ của phiếu thu.
@@ -29,6 +29,7 @@ Sổ khách có giấy nhớ ở chỗ trống bên phải phiếu thu. Spec: [`
 
 ĐÃ CHỐT 23/12/2026: người dùng thử giấy nhớ trên bản xem ở máy, rồi giao đưa lên web ("Put it live") sau khi có thêm ảnh. Lên `hao` 23/12/2026 ([nhật ký](../deploys/2026-12-23-ghi-chu-khach-anh.md)).
 
+- ĐỀ XUẤT, chờ người dùng xem ở máy: cỡ và khoảng cách của các tờ. Bản đầu có một dải 84px cố định, mở đủ phiếu thu thì dưới các tờ trống mà vẫn còn tờ bị giấu; người dùng: "about the scaling, space, im not sure if it is good enough". Điểm 3 ghi theo cách làm mới.
 - Màn điện thoại: chưa có tờ nào thì không hiện gì, nên tờ đầu tiên phải thêm trên máy tính.
 - Người khác vừa thêm tờ thì thấy sau khi quay lại tab hoặc khi sổ có bản mới.
 - Trước ngày này `contact_mark` chưa có ghi chú nào. Sau hai tuần dùng thật thì đếm số tờ; không ai dùng thì bỏ, như thẻ Trao đổi ([BO-THE-KHACH-01](bo-the-khach-01.md)).

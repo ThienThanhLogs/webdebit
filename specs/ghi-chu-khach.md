@@ -10,11 +10,11 @@ Initiative: thay đổi nhỏ, theo yêu cầu trực tiếp của người dùn
 
 ## Luồng
 
-1. Mở sổ: các tờ nằm bên phải phiếu thu, mới nhất trước. Chưa có tờ nào thì có ô nét đứt "+ Ghi chú khách".
+1. Mở sổ: các tờ nằm bên phải phiếu thu, mới nhất trước. Chưa có tờ nào thì có ô nét đứt "+ Ghi chú khách"; có rồi thì "+ Ghi chú" đứng cạnh các tờ, ngang dòng phiếu thu đầu. Mỗi tờ cao 84px, vừa tháng ít phiếu nhất.
 2. Bấm "+": khung gõ mở ra, gõ, Enter là ghi. Shift+Enter xuống dòng, Esc bỏ, bấm ra ngoài là ghi chữ đang gõ.
 3. Bấm một tờ: sửa chữ rồi Ghi, hoặc Gỡ. Gỡ xong có Hoàn tác.
 4. Thêm ảnh: đang ở khung gõ thì dán Ctrl + V, kéo ảnh vào, hoặc bấm nút hình để chọn. Mỗi tờ một ảnh, đưa ảnh khác vào là thay. Bấm ảnh xem lớn, bấm lần nữa hay Esc thì về khung gõ. Nút thùng rác trên ảnh chỉ bỏ ảnh.
-5. Không đủ chỗ: nút "còn n" mở khung có đủ các tờ, bấm tờ nào sửa tờ đó. Cửa sổ hẹp hoặc phóng to chữ tới mức không đủ một cột nút thì "+ Ghi chú" và "Xem n ghi chú" đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
+5. Không đủ chỗ: nút "Xem cả n" mở khung có đủ các tờ, bấm tờ nào sửa tờ đó. Bấm Xem cả phiếu thu thì khối cao thêm: các tờ bị giấu hiện ở hàng thứ hai; không có tờ nào bị giấu thì tờ chữ dài cao lên cho đọc hết. Cửa sổ hẹp hoặc phóng to chữ tới mức không đủ một tờ thì "+ Ghi chú" và "Xem n ghi chú" đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
 
 ## Giao tiếp
 
@@ -36,6 +36,7 @@ Không gửi lệnh sổ nào, không đổi số tiền, phân bổ, phiên b�
 - lưu hỏng thì khung còn nguyên chữ kèm lý do, bấm lại không thành hai tờ;
 - tờ chỉ có ảnh, tờ có chữ và ảnh; sửa chữ giữ ảnh, bỏ ảnh giữ chữ, Hoàn tác trả cả hai; ảnh hỏng thì báo và không ghi; gửi hỏng rồi bấm lại không lưu ảnh hai lần; xem lớn rồi Esc còn nguyên chữ;
 - 0, 1, 2, 7 tờ ở 800, 900, 1100, 1265, 1895px: bảng chuyến đứng yên, phiếu thu còn ít nhất 380px hoặc đủ bề ngang như khi chưa có giấy nhớ, không nút hay chữ nào bị đè, không cuộn ngang;
+- mở đủ năm phiếu thu: tờ bị giấu hiện thêm hàng, tờ dài hiện đủ chữ, bảng chuyến đứng đúng chỗ như khi chưa có giấy nhớ; thu gọn thì về như cũ;
 - điện thoại chưa có tờ thì không chiếm chỗ; bản in không có giấy nhớ; máy chủ chưa có đường này thì sổ như cũ.
 
 `tools/test_pg_v7_backend_anh_giay_nho.py` (PostgreSQL dùng một lần): lưu và đọc đúng từng byte, cùng ảnh cùng mã, ảnh của sổ khác bị từ chối, sai loại hay quá 2 MB bị từ chối, sửa tờ không mất ảnh, bảng ảnh không sửa xóa được, tiền và phiên bản sổ không đổi.
