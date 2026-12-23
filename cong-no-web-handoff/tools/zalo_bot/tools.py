@@ -88,7 +88,7 @@ KEEP = {
                          "loai_phi", "actor_name"}),
 }
 # Trường chữ tự do có thể nằm trong "trước → sau" của thao tác sửa ô (field = tên ô): giá trị của các ô này không gửi.
-FREE_TEXT_FIELDS = frozenset({"note", "ghi_chu", "reference", "void_reason", "review_reason", "ly_do"})
+FREE_TEXT_FIELDS = frozenset({"note", "ghi_chu", "cell_note", "reference", "void_reason", "review_reason", "ly_do"})
 
 
 ROUTES = {

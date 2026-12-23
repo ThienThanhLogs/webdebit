@@ -4060,6 +4060,26 @@ trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-18-v7-cuoc-tau-tra-ho.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `PAID_OCEAN_FEE_IN_USE` khi đã có
 khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC_IN_USE` khi dòng sổ gốc nào đã có số Nội địa.
 
+## Ghi chú ô ở Sổ khách (GHI-CHU-CHUYEN-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-o.md)).
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/ghi-chu-chuyen-01.md), [spec](../specs/ghi-chu-chuyen.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-o.sql`: bảng `cell_note_rev` (rỗng, chỉ thêm dòng), lệnh
+`set_cell_note(bigint,bigint,text,jsonb,text,text)` và hàm đọc `get_cell_notes(bigint)`, cả hai chỉ cấp `sokhach_app`.
+
+Không thay hàm nào đang có, không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: sổ vẫn mở, không
+hiện chỗ ghi chú, mỗi lần mở sổ có một dòng log; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): bản đọc một sổ có `cell_notes` ở mọi chuyến và dòng sổ gốc; tổng nợ các sổ như trước. Không gõ ghi chú thử
+   vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-o.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `CELL_NOTES_IN_USE` khi đã có ghi chú.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

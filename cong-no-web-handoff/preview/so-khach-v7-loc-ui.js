@@ -100,7 +100,8 @@
     if (!found) return;
     const shown = ctx.shownMonthKey(data);
     // Chuyến booking chưa có ngày vẽ ngay ở tháng đang xem.
-    const rows = found.rows.map(([key, month]) => [key, monthKey(month) || shown]).sort((a, b) => a[1].localeCompare(b[1]));
+    const order = ctx.rowOrder(data), place = key => order.get(key) ?? order.size;   // dòng chờ đứng dưới các chuyến
+    const rows = found.rows.map(([key, month]) => [key, monthKey(month) || shown]).sort((a, b) => a[1].localeCompare(b[1]) || place(a[0]) - place(b[0]));
     const here = rows.filter(([, month]) => month === shown);
     const others = rows.filter(([, month]) => month !== shown);
     const hits = here.map(([key]) => rowOf(key)).filter(Boolean);
