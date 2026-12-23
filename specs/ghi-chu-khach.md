@@ -1,6 +1,6 @@
 # Giấy nhớ của khách ở Sổ khách
 
-Trạng thái: đã làm, chờ người dùng xem ở máy. Quyết định: [`GHI-CHU-KHACH-01`](../docs/decisions/ghi-chu-khach-01.md).
+Trạng thái: đã làm, người dùng duyệt đưa lên web 23/12/2026. Quyết định: [`GHI-CHU-KHACH-01`](../docs/decisions/ghi-chu-khach-01.md).
 
 Initiative: thay đổi nhỏ, theo yêu cầu trực tiếp của người dùng 23/12/2026.
 

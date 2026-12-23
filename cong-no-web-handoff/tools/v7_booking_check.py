@@ -90,6 +90,7 @@ def snapshot_sources(sea: dict[str, Any], road: dict[str, Any]) -> tuple[list[di
       container, ngày trống hoặc 1900). Không phải lỗi. Ô container lạ mà có ngày vẫn là chuyến như trước (có thể là số gõ thiếu).
     - `dong_thieu_ngay`: có số container mà ô ngày trống, không đọc được hoặc trước năm 2000 (ô rác). Đây là chuyến thật không so được
       với sổ: trả về trong danh sách thứ ba kèm tab nguồn và dòng nguồn để người giữ booking sửa (đo 24/11/2026: 23 dòng biển, 14 dòng bộ).
+    - `dong_da_huy`: dòng bị gạch ngang (BOOKING-GACH-01). Không phải chuyến nguồn, nên chuyến web của nó thành "booking không có".
     """
     rows: list[dict[str, Any]] = []
     stats: Counter[str] = Counter()
@@ -98,6 +99,9 @@ def snapshot_sources(sea: dict[str, Any], road: dict[str, Any]) -> tuple[list[di
     for tab, family, data, owner, ref in (("CONT_NGUON", "BIEN", sea, "customer_name", "booking"), ("CONT_BO", "BO", road, "owner", "plate")):
         same: set[tuple[str, str]] = set()
         for item in data["rows"]:
+            if item.get("status") == "CANCELLED":
+                stats["dong_da_huy"] += 1
+                continue
             cont, day = match.container_key(item.get("container")), str(item.get("event_date") or "")
             if not cont or ((not day or day < "2000") and not match.trip_like(cont)):
                 stats["dong_khong_phai_chuyen"] += 1

@@ -35,7 +35,8 @@ const book = {
   version: 1, legacy: [old], events: [],
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null),
     { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
-      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] }],
+      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] },
+    trip(5, cur, 5, 'DEMU1000007', '21000000'), trip(6, cur, 6, 'DEMU1000006', null)],
   // Tháng trước năm phiếu (hơn ba thì gọn lại sau "Xem cả"), một phiếu ghi chú dài; tháng này chưa có phiếu.
   receipts: [receipt(1, day(prev, 4), '4000000'), receipt(2, day(prev, 10), '2500000', 'UNC'), receipt(3, day(prev, 14), '3500000'),
     receipt(4, day(prev, 19), '5000000', 'Khách chuyển thay cho công ty bên kia đợt hai, trừ vào nợ cũ trước rồi mới tới tháng này, còn dư thì để sang tháng sau'),
@@ -63,6 +64,7 @@ function months() {
 const asks = [{ key: 'hoi-2', source_row: 2, container: 'DEMU1000002', date: day(prev, 17), month: prev.slice(0, 7), bill_month: `${prev.slice(5, 7)}/${prev.slice(0, 4)}`,
   ps_source: 'Bảng thử', target_kind: 'trip', target_id: 2, status: 'WEB_NO_FEE', keepable: true, ps_total: '700000', web_total: '0', before: [], after: [],
   message: 'Chuyến có phụ phí chưa tính.', source_fingerprint: 'c'.repeat(64) }];
+const crossed = new Set([5, 6]);   // chuyến booking gạch ngang, chưa ai bấm Giữ
 const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
@@ -73,7 +75,11 @@ const ledger = () => {
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy,
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
-    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
+    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [],
+      // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
+      cancelled_items: book.trips.filter(t => crossed.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
+        status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64),
+        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
 };
 // Cột phụ phí (COT-PHU-PHI-02, 03): bộ chung mọi sổ rồi cột riêng của sổ này; đổi được bằng menu trên tên cột.
 let shared = [1, 2, 3, 4], own = [];
@@ -151,6 +157,23 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.receipts.push({ ...receipt(id, body.date, String(body.amount_vnd)), method: body.method || 'THU TIỀN', reference: body.reference ?? null });
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
+});
+// Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
+BanThu.on('POST', '/api/v7/rows/delete/preview', body => {
+  const ids = (body?.rows ?? []).map(row => row.id), all = book.trips, before = months();
+  book.trips = all.filter(t => !ids.includes(t.id));
+  const after = months();
+  book.trips = all;
+  const changed = before.map((old, i) => ({ month: old.month, charges_before: old.charges_vnd, charges_after: after[i].charges_vnd, received_before: old.received_vnd,
+    received_after: after[i].received_vnd, end_before: old.end_of_month_vnd, end_after: after[i].end_of_month_vnd })).filter(row => row.end_before !== row.end_after);
+  return { months: changed, total_before: before.at(-1).end_of_month_vnd, total_after: after.at(-1).end_of_month_vnd, version: book.version };
+});
+BanThu.on('POST', '/api/v7/rows/delete', body => {
+  const ids = (body?.rows ?? []).map(row => row.id);
+  book.trips = book.trips.filter(t => !ids.includes(t.id));
+  book.version += 1;
+  return { ok: true, deleted: ids.length, version: book.version };
 });
 // Sửa đơn giá ở tháng nào cũng ghi ngay: Thành tiền = đơn giá + phụ phí đang có.
 BanThu.on('POST', '/api/v7/trips/price', body => {
