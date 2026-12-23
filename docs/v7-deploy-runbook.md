@@ -4084,8 +4084,9 @@ Người dùng chốt 23/12/2026 ([quyết định](decisions/giu-ghi-chu-phi-01
 `cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql`: thay thân một hàm `_change_trip_fees`. Không đổi bảng, view, dữ
 liệu đang có, tiền, phân bổ, quyền hay version sổ; không tăng `schema_level`. Chạy lại được.
 
-Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: ghi chú đã được giữ, màn hiện lại sau khi sổ đọc lại.
-Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: ghi chú đã được giữ, màn hiện lại sau khi sổ đọc lại;
+lưới an toàn báo hàm `_change_trip_fees` lệch bảng băm cho tới khi release mới vào, là chủ ý. Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+`Deploy hao` dừng ở cổng SQL là chủ ý: đưa release tay.
 
 1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
 2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; số khoản phụ phí đang có ghi chú không đổi so với trước khi áp.
