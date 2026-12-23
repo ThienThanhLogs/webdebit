@@ -314,7 +314,7 @@
       const doubtText = { small: fee ? 'dưới 10.000 đ: nghi sai đơn vị' : 'giá dưới 1.000.000 đ: nghi sai đơn vị',
         large: fee ? 'trên 100 triệu đ: nghi thừa số 0' : 'giá trên 1 tỷ đ: nghi thừa số 0' };
       const notes = item => [item.overwrite ? `ghi đè ${fee ? 'số' : 'giá'} đang có` : '', fee && !item.counted ? 'chuyến chưa có giá: chưa cộng vào nợ' : '',
-        doubtText[item.doubt] ?? ''].filter(Boolean);
+        item.typedVat ? 'trông như VAT sổ đã tự cộng' : '', doubtText[item.doubt] ?? ''].filter(Boolean);
       // "Dòng N" theo dòng đã dán để đối chiếu với nguồn chép.
       const list = [...writes.map(item => `<li><div class="what">Dòng ${item.line} · ${escape(item.container)} · ${escape(dateText(item.date))} · ${escape(before(item))} → <strong>${escape(after(item))}</strong>`
           + `${notes(item).length ? `<small>${notes(item).map(escape).join(' · ')}</small>` : ''}</div></li>`),
@@ -328,9 +328,10 @@
           + '<div class="price-actions"><button type="button" class="paste-cancel">Đóng</button></div></div>';
       }
       const how = parsed.mode === 'container' ? 'Ghép theo số container.' : 'Theo thứ tự dòng, từ chuyến đang đứng trở xuống.';
-      const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length;
+      const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length, typedVat = writes.filter(item => item.typedVat).length;
       const flags = [overwrite ? `${overwrite} chuyến ghi đè ${fee ? 'số' : 'giá'} đang có` : '',
-        doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : ''].filter(Boolean).join(', ');
+        doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : '',
+        typedVat ? `${typedVat} số trông như VAT sổ đã tự cộng, có thể là tính hai lần` : ''].filter(Boolean).join(', ');
       const label = fee ? `Ghi ${writes.length} ô ${fee.name}` : `Ghi ${writes.length} giá`;
       return `<div class="price-panel confirm" role="region" aria-label="Xem lại ${escape(noun)} dán"><p><strong>Ghi ${escape(noun)} cho ${writes.length} chuyến?</strong> ${how} Tổng còn nợ `
         + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>${plan.vatExcluded ? ` ${model.VAT_PREVIEW_NOTE}` : ''}.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`
@@ -357,7 +358,10 @@
       const order = rows.slice(rows.indexOf(cell.closest('tr'))).map(row => row.dataset.row);
       let plan = null;
       if (!parsed.errors.length) {
-        try { plan = fee ? model.planFeePaste(parsed, ctx.snapshot, order, typeId) : model.planPricePaste(parsed, ctx.snapshot, order); }
+        try {
+          plan = fee ? model.planFeePaste(parsed, ctx.snapshot, order, typeId) : model.planPricePaste(parsed, ctx.snapshot, order);
+          if (fee && typeId !== 'domestic') for (const item of plan.writes) item.typedVat = model.typedVat(ctx.snapshot.vat, ctx.snapshot.trips.find(trip => trip.id === item.tripId), item.amountVnd);
+        }
         catch { parsed.errors.push('Chưa đọc được số tiền của sổ. Tải lại sổ rồi dán lại.'); }
       }
       closePaste(false);

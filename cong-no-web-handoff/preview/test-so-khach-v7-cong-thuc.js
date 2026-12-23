@@ -80,3 +80,21 @@ test('VAT từng khoản (VAT-SO-03): chỉ hiện các khoản đã chọn, đ�
   const trip = info('40000000', [line(OCEAN, -20000000), line(EXTRA, 1000000)], '25100000', '4100000', { domestic_vnd: '13000000' });
   assert.equal(text(model.cellFormula('vat', trip, { ...ocean, vat: { rate: 10, price: true, other: true, except: [OCEAN] } })), `price:40000000 ${EXTRA}:1000000 x10`);
 });
+
+test('VAT-GO-TAY-01: phụ phí bằng VAT của dòng, hoặc 8% hay 10% đơn giá đang chịu VAT, thì trông như VAT gõ tay; tháng chưa tính VAT thì không', () => {
+  const mark = (over = {}) => [{ from_month: '2026-12-01', base: 'custom', rate_pct: 8, price: true, other: false, except: [], ...over }];
+  const typed = (amount, over = {}, settings = mark()) => model.typedVat(settings, { month: '2026-12-01', unit_price_vnd: '10000000', vat_vnd: '800000', ...over }, amount);
+  assert.deepEqual([800000n, '800000', 1000000n, 800001n, 500000n, 0n, -800000n].map(amount => typed(amount)), [true, true, true, false, false, false, false]);
+  // Tròn nửa lên như máy chủ: 8% của 10.000.007 là 800.000,56.
+  assert.deepEqual([800001n, 800000n].map(amount => typed(amount, { vat_vnd: null, unit_price_vnd: '10000007' })), [true, false]);
+  // Tháng trước mốc, sổ không đặt VAT, chuyến chưa có giá: không có gì để so.
+  assert.deepEqual([typed(800000n, { month: '2026-11-01', vat_vnd: null }), typed(800000n, { vat_vnd: null }, []), typed(800000n, { vat_vnd: null, unit_price_vnd: null })], [false, false, false]);
+  // VAT trên cả chuyến: số gõ tay là VAT của giá và phí, không phải 8% đơn giá.
+  assert.deepEqual(['840000', '880000'].map(vat => typed(840000n, { vat_vnd: vat }, mark({ other: true }))), [true, false]);
+  // Chỉ phụ phí chịu VAT: 8% đơn giá là một khoản phí thường.
+  assert.equal(typed(800000n, { vat_vnd: '40000' }, mark({ price: false, other: true })), false);
+  // Dòng sổ gốc: giá và tháng đang tính nằm ở `current`; đổi ngày sang tháng khác thì theo tháng mới.
+  const old = (month, to) => ({ month, vat_vnd: null, unit_price_vnd: undefined, current: { month: to, unit_price_vnd: '10000000' } });
+  assert.deepEqual([typed(800000n, old('2026-11-01', '2026-12-01')), typed(800000n, old('2026-12-01', '2026-11-01'))], [true, false]);
+  assert.match(model.typedVatText(800000n), /^800\.000 đ trông như tiền VAT\..*có thể là tính hai lần\.$/);
+});

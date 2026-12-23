@@ -74,6 +74,16 @@
   }
   const recountItem = (info, preview) => `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
     (${CongNoFormat.money(preview.deltaVnd, { sign: true })})</li>`;
+  // VAT-GO-TAY-01: số sắp ghi trông như VAT mà sổ đã tự cộng thì hỏi trước. `change` như của recountPreview; việc không thêm tiền thì không hỏi.
+  const typedVat = (info, amount) => amount != null && model.typedVat(ctx.snapshot?.vat, info.row, amount);
+  function confirmVat(items) {
+    const amountOf = change => (change.add ?? change.replace)?.amountVnd, hits = items.filter(({ info, change }) => typedVat(info, amountOf(change)));
+    if (!hits.length) return Promise.resolve(true);
+    const amount = amountOf(hits[0].change);   // một lệnh một số tiền, kể cả khi thêm cho nhiều chuyến
+    return ask(`<h2>Tính VAT hai lần?</h2><p>${escape(model.typedVatText(amount))}</p>
+      ${items.length > 1 ? `<p>${hits.length} trong ${items.length} chuyến: <b>${hits.map(({ info }) => escape(info.what)).join(', ')}</b></p>` : ''}`,
+    `Ghi ${escape(model.formatVnd(amount))} đ`, '.fee-no');
+  }
   // Hộp hỏi một câu: trả true khi bấm nút ghi; Thôi, Esc hoặc bấm ra nền là false.
   function ask(body, yes, focus) {
     return new Promise(resolve => {
@@ -128,7 +138,7 @@
     const down = () => ctx.stepRow(ctx.findMark(spot), 1);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    const save = async leaving => {
+    const save = async (leaving, sure = false) => {
       if (!editing) return;
       // Rời ô mà chưa gõ gì thì không ghi: ô có thể đang hiện số dự kiến (đối soát phụ phí), chưa phải số của sổ.
       if (leaving && input.value === input.defaultValue) { close(); return; }
@@ -137,6 +147,12 @@
       catch (problem) { td.querySelector('.cell-error').textContent = problem.message; return; }
       const current = domestic ? model.priceParts(info.row).domestic : model.feeCells(info.lines, [typeId]).own[0];
       if (current === amount) { close(); if (!leaving) down(); return; }
+      if (!domestic && !sure && typedVat(info, amount)) {
+        editing = false;
+        window.SoKhachV7AskPrice(td, { question: escape(model.typedVatText(amount)), amount: escape(model.formatVnd(amount)), no: 'Không ghi', span: ctx.spanOf(td.closest('tr')),
+          onYes: () => { editing = true; save(leaving, true); }, onNo: () => { close(); td.focus(); }, onBack: () => { editing = true; input.focus(); } });
+        return;
+      }
       // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
       // Xóa trắng rồi rời ô có thể là lỡ tay nên hỏi như phím Delete (người dùng chốt 23/12/2026); Enter ở ô trắng là cố ý, xóa luôn.
@@ -162,7 +178,7 @@
       td.classList.add('is-saving');
       const total = td.closest('tr[data-row]')?.lastElementChild;
       if (total && total !== td && !domestic) { total.textContent = '…'; total.classList.add('is-saving'); }
-      if (!leaving) down(); else if (question) td.focus();
+      if (!leaving) down(); else if (question || sure) td.focus();
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }
@@ -356,7 +372,7 @@
     }
   }, true);
   async function drawerCommand(action, fields, items) {
-    if (!await confirmRecount(items)) return;
+    if (!await confirmVat(items) || !await confirmRecount(items)) return;
     drawerError = await send(action, fields);
     editingLine = null;
     if (drawerError && !drawer) showNotice(drawerError);   // khung vừa đóng trong lúc gửi: lỗi vẫn phải thấy

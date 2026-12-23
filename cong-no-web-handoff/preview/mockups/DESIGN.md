@@ -240,9 +240,9 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Không dùng khi: tháng đã khóa (mở khóa trước, mẫu 2); xóa hay hủy cả dòng (mẫu 4).
    - Bắt buộc: Esc trả giá trị cũ; Enter xong thì tiêu điểm xuống ô cùng cột ở hàng dưới; lỗi hiện ngay tại ô.
 2. **Dòng hỏi tại chỗ** (`askPrice`, `askMove`, `askLock` trong `so-khach-v7-edit-ui.js`)
-   - Dùng khi: máy nghi gõ nhầm nhưng có thể đúng (đơn giá ngoài khoảng 1 triệu đến 1 tỷ đ, ngày mới rơi sang tháng khác), hoặc một câu có/không trước việc đảo lại được (khóa, mở khóa tháng). Hỏi, không chặn.
+   - Dùng khi: máy nghi gõ nhầm nhưng có thể đúng (đơn giá ngoài khoảng 1 triệu đến 1 tỷ đ, phụ phí bằng đúng VAT sổ đã tự cộng, ngày mới rơi sang tháng khác), hoặc một câu có/không trước việc đảo lại được (khóa, mở khóa tháng). Hỏi, không chặn.
    - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
-   - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
+   - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Không ghi", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn, và sổ không vẽ lại khi câu hỏi còn mở.
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
    - Dùng khi: tạo bản ghi tiền mới: phiếu thu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).

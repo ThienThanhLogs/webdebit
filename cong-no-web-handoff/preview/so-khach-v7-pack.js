@@ -2779,6 +2779,22 @@ const SoKhachV7PhiModel = (() => {
   const big = value => (value == null ? null : BigInt(String(value)));
   const total = values => { const known = values.filter(value => value !== null); return known.length ? known.reduce((sum, value) => sum + value, 0n) : null; };
 
+  // Phép nhân VAT như máy chủ: tròn tới đồng, nửa lên, số âm đối xứng. Chỉ để đối chiếu, VAT hiện trên màn luôn là số của máy chủ.
+  const vatOf = (value, rate) => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * BigInt(rate) + 50n) / 100n);
+  /**
+   * VAT-GO-TAY-01: khoản phụ phí sắp ghi trông như VAT gõ tay trong khi sổ đã tự cộng VAT tháng đó: bằng đúng VAT của dòng, hoặc 8%, 10%
+   * đơn giá đang chịu VAT (cùng phép với lúc bật VAT, preview_customer_vat). So số tiền chứ không so tên loại: danh mục không có loại VAT,
+   * VAT gõ tay nằm ở cột phí thường. Chỉ để hỏi, máy chủ không chặn.
+   * @param {any} settings mốc VAT của sổ @param {any} row chuyến hay dòng sổ gốc @param {string | bigint} amountVnd
+   */
+  function typedVat(settings, row, amountVnd) {
+    const amount = BigInt(String(amountVnd)), price = big(row?.unit_price_vnd ?? row?.current?.unit_price_vnd);
+    if (amount <= 0n) return false;
+    if (amount === big(row?.vat_vnd)) return true;
+    return price !== null && M.vatAt(settings, String(row.current?.month ?? row.month ?? '').slice(0, 7)).price && [8, 10].some(rate => amount === vatOf(price, rate));
+  }
+  const typedVatText = amount => `${M.formatVnd(amount)} đ trông như tiền VAT. Sổ đã tự cộng VAT rồi, ghi thêm có thể là tính hai lần.`;
+
   // Sổ có cột Cước tàu (khách tự trả hãng tàu, luôn trừ) thì tách Đơn giá trọn gói như file Excel của người lập sổ. Cước tàu là
   // khoản phụ phí âm; Nội địa (domestic_vnd của chuyến) chỉ để tách, không cộng vào nợ; DV hải quan là phần còn lại = Đơn giá −
   // Cước tàu − Nội địa. Thiếu một trong ba số thì chưa tính được (null), không coi là 0.
@@ -2804,7 +2820,6 @@ const SoKhachV7PhiModel = (() => {
   // số máy chủ trả; khác (dòng sổ gốc ghi số riêng, thiếu số) thì null, không bịa phép tính. Phép nhân VAT ở đây chỉ để đối chiếu,
   // không hiện ra: VAT trên màn luôn là vat_vnd của máy chủ (VAT-SO-02).
   const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
-  const vatOf = (value, rate) => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * BigInt(rate) + 50n) / 100n);
   const paidOcean = type => !type?.system_key && String(type?.name ?? '').trim().toLowerCase() === 'cước tàu trả hộ';
   // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
   function preTaxTerms(info, view, whole = true) {
@@ -2907,7 +2922,7 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview };
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview, typedVat, typedVatText };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 ;
@@ -3692,7 +3707,7 @@ const SoKhachV7Ctx = (() => {
     cell: ['core', 'hàm', 'trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
-    spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
+    spanOf: ['core', 'hàm', 'edit fee offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
     dateText: ['core', 'hàm', 'ask edit entry history images month note offset pay pin price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'month trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
@@ -5359,19 +5374,20 @@ globalThis.LichSuCau = (() => {
   Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
 };
 ;
-/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" ngay dưới dòng (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
+/* Sổ khách V7 bản live — câu hỏi "số tiền này có đúng không" ngay dưới dòng: đơn giá lạ (GIA-DON-VI-01, so-khach-v7-edit-ui.js) và phụ phí
+ * trông như VAT đã có (VAT-GO-TAY-01, so-khach-v7-fee-ui.js). Nút an toàn là "Sửa lại", hoặc chữ ở `no` (onNo); `onBack` là quay lại ô.
  * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
- * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
+ * nên phím nào không phải câu trả lời cũng đưa về nút an toàn. Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
 globalThis.SoKhachV7AskPrice = (cell, options) => {
   'use strict';
-  const { question, amount, span, onYes, onNo } = options, row = cell.closest('tr');
+  const { question, amount, span, onYes, onNo, no: noText = 'Sửa lại', onBack = onNo } = options, row = cell.closest('tr');
   if (row.nextElementSibling?.classList.contains('price-ask')) row.nextElementSibling.remove();
   row.insertAdjacentHTML('afterend', `<tr class="move-ask price-ask"><td colspan="${span}">${question} `
-    + `<button type="button" class="price-no">Sửa lại</button> <button type="button" class="price-yes" tabindex="-1">Ghi ${amount} đ</button></td></tr>`);
+    + `<button type="button" class="price-no">${noText}</button> <button type="button" class="price-yes" tabindex="-1">Ghi ${amount} đ</button></td></tr>`);
   const ask = row.nextElementSibling, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
   const input = cell.querySelector('input'), asked = input.value;
-  const back = () => { ask.remove(); onNo(); };
-  no.addEventListener('click', back);
+  const back = () => { ask.remove(); onBack(); }, refuse = () => { ask.remove(); onNo(); };
+  no.addEventListener('click', refuse);
   // Bấm ra ngoài ô thì câu hỏi hiện ngay dưới con trỏ: lần bấm thứ hai của cú bấm đúp không phải lời đồng ý.
   yes.addEventListener('click', event => {
     if (event.detail > 1) return;
@@ -5382,7 +5398,7 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
   input.addEventListener('focus', back, { once: true });
   ask.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
-    if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
+    if (event.key === 'Escape') refuse(); else (event.key === 'ArrowRight' ? yes : no).focus();
     if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
   });
   no.focus();
@@ -5704,7 +5720,7 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       const doubtText = { small: fee ? 'dưới 10.000 đ: nghi sai đơn vị' : 'giá dưới 1.000.000 đ: nghi sai đơn vị',
         large: fee ? 'trên 100 triệu đ: nghi thừa số 0' : 'giá trên 1 tỷ đ: nghi thừa số 0' };
       const notes = item => [item.overwrite ? `ghi đè ${fee ? 'số' : 'giá'} đang có` : '', fee && !item.counted ? 'chuyến chưa có giá: chưa cộng vào nợ' : '',
-        doubtText[item.doubt] ?? ''].filter(Boolean);
+        item.typedVat ? 'trông như VAT sổ đã tự cộng' : '', doubtText[item.doubt] ?? ''].filter(Boolean);
       // "Dòng N" theo dòng đã dán để đối chiếu với nguồn chép.
       const list = [...writes.map(item => `<li><div class="what">Dòng ${item.line} · ${escape(item.container)} · ${escape(dateText(item.date))} · ${escape(before(item))} → <strong>${escape(after(item))}</strong>`
           + `${notes(item).length ? `<small>${notes(item).map(escape).join(' · ')}</small>` : ''}</div></li>`),
@@ -5718,9 +5734,10 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
           + '<div class="price-actions"><button type="button" class="paste-cancel">Đóng</button></div></div>';
       }
       const how = parsed.mode === 'container' ? 'Ghép theo số container.' : 'Theo thứ tự dòng, từ chuyến đang đứng trở xuống.';
-      const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length;
+      const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length, typedVat = writes.filter(item => item.typedVat).length;
       const flags = [overwrite ? `${overwrite} chuyến ghi đè ${fee ? 'số' : 'giá'} đang có` : '',
-        doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : ''].filter(Boolean).join(', ');
+        doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : '',
+        typedVat ? `${typedVat} số trông như VAT sổ đã tự cộng, có thể là tính hai lần` : ''].filter(Boolean).join(', ');
       const label = fee ? `Ghi ${writes.length} ô ${fee.name}` : `Ghi ${writes.length} giá`;
       return `<div class="price-panel confirm" role="region" aria-label="Xem lại ${escape(noun)} dán"><p><strong>Ghi ${escape(noun)} cho ${writes.length} chuyến?</strong> ${how} Tổng còn nợ `
         + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>${plan.vatExcluded ? ` ${model.VAT_PREVIEW_NOTE}` : ''}.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`
@@ -5747,7 +5764,10 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       const order = rows.slice(rows.indexOf(cell.closest('tr'))).map(row => row.dataset.row);
       let plan = null;
       if (!parsed.errors.length) {
-        try { plan = fee ? model.planFeePaste(parsed, ctx.snapshot, order, typeId) : model.planPricePaste(parsed, ctx.snapshot, order); }
+        try {
+          plan = fee ? model.planFeePaste(parsed, ctx.snapshot, order, typeId) : model.planPricePaste(parsed, ctx.snapshot, order);
+          if (fee && typeId !== 'domestic') for (const item of plan.writes) item.typedVat = model.typedVat(ctx.snapshot.vat, ctx.snapshot.trips.find(trip => trip.id === item.tripId), item.amountVnd);
+        }
         catch { parsed.errors.push('Chưa đọc được số tiền của sổ. Tải lại sổ rồi dán lại.'); }
       }
       closePaste(false);
@@ -6262,6 +6282,16 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
   }
   const recountItem = (info, preview) => `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
     (${CongNoFormat.money(preview.deltaVnd, { sign: true })})</li>`;
+  // VAT-GO-TAY-01: số sắp ghi trông như VAT mà sổ đã tự cộng thì hỏi trước. `change` như của recountPreview; việc không thêm tiền thì không hỏi.
+  const typedVat = (info, amount) => amount != null && model.typedVat(ctx.snapshot?.vat, info.row, amount);
+  function confirmVat(items) {
+    const amountOf = change => (change.add ?? change.replace)?.amountVnd, hits = items.filter(({ info, change }) => typedVat(info, amountOf(change)));
+    if (!hits.length) return Promise.resolve(true);
+    const amount = amountOf(hits[0].change);   // một lệnh một số tiền, kể cả khi thêm cho nhiều chuyến
+    return ask(`<h2>Tính VAT hai lần?</h2><p>${escape(model.typedVatText(amount))}</p>
+      ${items.length > 1 ? `<p>${hits.length} trong ${items.length} chuyến: <b>${hits.map(({ info }) => escape(info.what)).join(', ')}</b></p>` : ''}`,
+    `Ghi ${escape(model.formatVnd(amount))} đ`, '.fee-no');
+  }
   // Hộp hỏi một câu: trả true khi bấm nút ghi; Thôi, Esc hoặc bấm ra nền là false.
   function ask(body, yes, focus) {
     return new Promise(resolve => {
@@ -6316,7 +6346,7 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
     const down = () => ctx.stepRow(ctx.findMark(spot), 1);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    const save = async leaving => {
+    const save = async (leaving, sure = false) => {
       if (!editing) return;
       // Rời ô mà chưa gõ gì thì không ghi: ô có thể đang hiện số dự kiến (đối soát phụ phí), chưa phải số của sổ.
       if (leaving && input.value === input.defaultValue) { close(); return; }
@@ -6325,6 +6355,12 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
       catch (problem) { td.querySelector('.cell-error').textContent = problem.message; return; }
       const current = domestic ? model.priceParts(info.row).domestic : model.feeCells(info.lines, [typeId]).own[0];
       if (current === amount) { close(); if (!leaving) down(); return; }
+      if (!domestic && !sure && typedVat(info, amount)) {
+        editing = false;
+        window.SoKhachV7AskPrice(td, { question: escape(model.typedVatText(amount)), amount: escape(model.formatVnd(amount)), no: 'Không ghi', span: ctx.spanOf(td.closest('tr')),
+          onYes: () => { editing = true; save(leaving, true); }, onNo: () => { close(); td.focus(); }, onBack: () => { editing = true; input.focus(); } });
+        return;
+      }
       // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
       // Xóa trắng rồi rời ô có thể là lỡ tay nên hỏi như phím Delete (người dùng chốt 23/12/2026); Enter ở ô trắng là cố ý, xóa luôn.
@@ -6350,7 +6386,7 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
       td.classList.add('is-saving');
       const total = td.closest('tr[data-row]')?.lastElementChild;
       if (total && total !== td && !domestic) { total.textContent = '…'; total.classList.add('is-saving'); }
-      if (!leaving) down(); else if (question) td.focus();
+      if (!leaving) down(); else if (question || sure) td.focus();
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }
@@ -6544,7 +6580,7 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
     }
   }, true);
   async function drawerCommand(action, fields, items) {
-    if (!await confirmRecount(items)) return;
+    if (!await confirmVat(items) || !await confirmRecount(items)) return;
     drawerError = await send(action, fields);
     editingLine = null;
     if (drawerError && !drawer) showNotice(drawerError);   // khung vừa đóng trong lúc gửi: lỗi vẫn phải thấy
@@ -15326,6 +15362,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
+        || root.querySelector('.price-ask')   // câu hỏi về số vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }

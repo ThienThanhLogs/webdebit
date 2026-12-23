@@ -160,3 +160,21 @@ file `.rollback.sql` bỏ bảng và hàm.
 - [x] Trình duyệt với máy chủ giả: kéo ô, mức 10%, bàn phím, nháp, mất mạng, debit note theo sổ (`test-so-khach-v7-vat-browser.js`).
 - [x] Diễn tập trên bản sao DB `hao` ngày 23/12/2026 (chỉ đếm): 260 sổ, nội dung sổ trước và sau migration trùng hoàn toàn, lùi rồi áp lại cũng trùng; đặt thử bộ ngẫu nhiên trên 30 sổ, tính lại riêng 3.392 dòng, không dòng nào lệch; 8 sổ đang có VAT chuyển 10% từ 1/2027 thì nợ tới nay không đổi. Cùng ngày, chạy API thật và màn thật trên bản sao: mở hộp ở 43 sổ, không lỗi; lưu 10% từ 1/2027 trên 8 sổ đó, đọc lại đúng, nợ không đổi.
 - [ ] Người dùng xem ở máy và đồng ý.
+
+## Hỏi khi gõ tay khoản trông như VAT (VAT-GO-TAY-01)
+
+Quyết định: [`VAT-GO-TAY-01`](../docs/decisions/vat-go-tay-01.md). Chỉ đổi trang Sổ khách, không đổi máy chủ hay DB.
+
+Ví dụ (số giả): tháng 12 tính VAT 8% trên đơn giá, chuyến giá 10.000.000 đ đã có VAT 800.000 đ. Gõ thêm phụ phí 800.000 đ thì web hỏi trước khi ghi.
+
+- [x] Ô cột riêng: số bằng VAT của chuyến, hoặc 8% hay 10% đơn giá, thì hỏi ngay dưới dòng và chưa gửi gì; dòng sổ gốc cũng vậy. "Không ghi" trả ô như cũ.
+- [x] Gõ theo đà (Enter, Tab, phím cách, gõ tiếp số của ô sau) không ghi. Bấm chuột, hoặc phím → rồi Enter, thì ghi đúng một lệnh.
+- [x] Gõ giá rồi gõ VAT khi lệnh giá còn đang ghi: hỏi theo giá vừa gõ, câu hỏi còn nguyên khi lệnh giá xong.
+- [x] Hộp phụ phí: thêm, sửa số, thêm cho nhiều chuyến (nêu chuyến nào trùng). Đổi ghi chú thì không hỏi.
+- [x] Dán cả cột: khung xem lại nêu số nào trông như VAT.
+- [x] Không hỏi ở tháng không tính VAT, chuyến chưa có giá, số khác VAT, hay khi chỉ phụ phí chịu VAT mà số không bằng VAT của chuyến.
+- [ ] Người dùng xem ở máy và đồng ý.
+
+Test: `test-so-khach-v7-vat-go-tay-browser.js`, ca `VAT-GO-TAY-01` trong `test-so-khach-v7-cong-thuc.js`.
+
+<!-- du-lieu-gia: 800.000 10.000.000 -->

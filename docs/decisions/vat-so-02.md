@@ -35,4 +35,4 @@ lại, nên tổng nợ của sổ thiếu đúng phần đó.
 này. Đã code 30/11/2026, migration `2026-11-30-v7-vat-so-goc.sql`; ĐÃ TRIỂN KHAI trên `hao` 30/11/2026, release `757c2ba4` ([nhật ký](../deploys/2026-11-30-vat-so-goc.md)); người dùng chưa xác nhận số.
 
 Máy không nhận ra VAT đã gộp sẵn trong đơn giá của Sheet: tháng như vậy phải để `Không VAT`. Cảnh báo tính hai lần chỉ chạy lúc
-đặt mốc; chuyến nhập sau vào tháng đã bật VAT mà gõ thêm khoản VAT tay thì không có cảnh báo (CÒN MỞ).
+đặt mốc; chuyến nhập sau vào tháng đã bật VAT mà gõ thêm khoản VAT tay thì theo [`VAT-GO-TAY-01`](vat-go-tay-01.md).

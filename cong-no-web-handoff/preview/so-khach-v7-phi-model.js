@@ -7,6 +7,22 @@ const SoKhachV7PhiModel = (() => {
   const big = value => (value == null ? null : BigInt(String(value)));
   const total = values => { const known = values.filter(value => value !== null); return known.length ? known.reduce((sum, value) => sum + value, 0n) : null; };
 
+  // Phép nhân VAT như máy chủ: tròn tới đồng, nửa lên, số âm đối xứng. Chỉ để đối chiếu, VAT hiện trên màn luôn là số của máy chủ.
+  const vatOf = (value, rate) => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * BigInt(rate) + 50n) / 100n);
+  /**
+   * VAT-GO-TAY-01: khoản phụ phí sắp ghi trông như VAT gõ tay trong khi sổ đã tự cộng VAT tháng đó: bằng đúng VAT của dòng, hoặc 8%, 10%
+   * đơn giá đang chịu VAT (cùng phép với lúc bật VAT, preview_customer_vat). So số tiền chứ không so tên loại: danh mục không có loại VAT,
+   * VAT gõ tay nằm ở cột phí thường. Chỉ để hỏi, máy chủ không chặn.
+   * @param {any} settings mốc VAT của sổ @param {any} row chuyến hay dòng sổ gốc @param {string | bigint} amountVnd
+   */
+  function typedVat(settings, row, amountVnd) {
+    const amount = BigInt(String(amountVnd)), price = big(row?.unit_price_vnd ?? row?.current?.unit_price_vnd);
+    if (amount <= 0n) return false;
+    if (amount === big(row?.vat_vnd)) return true;
+    return price !== null && M.vatAt(settings, String(row.current?.month ?? row.month ?? '').slice(0, 7)).price && [8, 10].some(rate => amount === vatOf(price, rate));
+  }
+  const typedVatText = amount => `${M.formatVnd(amount)} đ trông như tiền VAT. Sổ đã tự cộng VAT rồi, ghi thêm có thể là tính hai lần.`;
+
   // Sổ có cột Cước tàu (khách tự trả hãng tàu, luôn trừ) thì tách Đơn giá trọn gói như file Excel của người lập sổ. Cước tàu là
   // khoản phụ phí âm; Nội địa (domestic_vnd của chuyến) chỉ để tách, không cộng vào nợ; DV hải quan là phần còn lại = Đơn giá −
   // Cước tàu − Nội địa. Thiếu một trong ba số thì chưa tính được (null), không coi là 0.
@@ -32,7 +48,6 @@ const SoKhachV7PhiModel = (() => {
   // số máy chủ trả; khác (dòng sổ gốc ghi số riêng, thiếu số) thì null, không bịa phép tính. Phép nhân VAT ở đây chỉ để đối chiếu,
   // không hiện ra: VAT trên màn luôn là vat_vnd của máy chủ (VAT-SO-02).
   const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
-  const vatOf = (value, rate) => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * BigInt(rate) + 50n) / 100n);
   const paidOcean = type => !type?.system_key && String(type?.name ?? '').trim().toLowerCase() === 'cước tàu trả hộ';
   // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
   function preTaxTerms(info, view, whole = true) {
@@ -135,6 +150,6 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview };
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview, typedVat, typedVatText };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
