@@ -6,12 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PREVIEW = path.join(__dirname, "..", "cong-no-web-handoff", "preview");
-const MANIFEST = path.join(PREVIEW, "so-khach-v7-live.pack.json");
+const MANIFEST = "so-khach-v7-live.pack.json";
 
-function build() {
-  const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
+function build(read = (name) => fs.readFileSync(path.join(PREVIEW, name), "utf8")) {
+  const manifest = JSON.parse(read(MANIFEST));
   const join = (names, banner, sep) => {
-    const parts = names.map((name) => fs.readFileSync(path.join(PREVIEW, name), "utf8").replace(/\s*$/, ""));
+    const parts = names.map((name) => read(name).replace(/\s*$/, ""));
     return `${banner}\n${parts.join(sep)}\n`;
   };
   return {
