@@ -6,8 +6,8 @@
   const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
-  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, booking đã bỏ (xóa hay gạch dòng).
-  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.twice-mark,.sheet-row-approve,.booking-missing-go';
+  // Dấu của một việc phải làm, ngay ở ô phải làm. Dòng khác Sheet mà chưa nối được thì không có dấu ở ô.
+  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
   const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
@@ -16,7 +16,6 @@
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
-    box.querySelectorAll('tr.sheet-removed').forEach(row => rows.add(row));
     return rows;
   }
   const FILTERS = {

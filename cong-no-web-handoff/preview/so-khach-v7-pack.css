@@ -404,12 +404,6 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .ledger tr.sheet-conflict,.sheet-detail{--sc-soft:var(--warning-soft);--sc-ink:var(--warning);--sc-line:var(--warning-line)}
 .ledger tr.sheet-conflict.sheet-info,.sheet-detail.sheet-info{--sc-soft:var(--accent-soft);--sc-ink:var(--accent-ink);--sc-line:var(--control-line)}
 .ledger tr.sheet-conflict:has(.sheet-diff[aria-expanded="true"]) td{background:var(--sc-soft)}
-.ledger tr.sheet-removed td{background:var(--removed-soft)!important}
-.sheet-removed-tag{display:block;color:var(--removed);font-weight:600}
-.sheet-removed-actions{display:flex;gap:5px;margin-top:4px}
-.sheet-removed-actions button{min-height:28px;padding:2px 8px;border:1px solid var(--removed-line);border-radius:var(--radius-control);background:#fff;color:var(--removed);font:inherit;font-size:14px;cursor:pointer}
-.sheet-removed-actions .sheet-removed-delete{background:var(--removed);color:#fff}
-.sheet-removed-actions button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .ledger tr.loc-hit td,.pay-list tr.pay-row.loc-hit::before{background:var(--hit)!important}
 .loc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:10px 14px;border:1px solid var(--warning-line);border-radius:var(--radius-lg);background:var(--warning-soft);font-size:16px}
 .loc-bar button,.loc-bar a{padding:6px 12px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font-weight:600;cursor:pointer}
@@ -864,7 +858,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
   /* Nền "dòng hỏi tại chỗ" (DESIGN.md, mẫu 2): vàng đậm hơn --warning-soft để câu hỏi không lẫn vào nền cột phí. */
   --ask:#fff3c4;
   /* Chuyến đã bỏ trên Sheet: màu riêng của Sổ khách, không trùng trạng thái nào khác. */
-  --removed:#4b2a86;--removed-soft:#e9ddff;--removed-line:#7a62ad;
+  --removed:#4b2a86;--removed-soft:#f3edff;--removed-line:#7a62ad;
   /* Bo góc theo vai trò, cùng giá trị cong-no-theme.css: nút và ô nhập cạnh nút --radius-control (khai ở dòng đầu :root),
      thẻ và khung lớn --radius, hộp thoại --radius-lg, khung phụ --radius-md, dải báo --radius-sm (SO-GON-08 (22)). */
   --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
@@ -1177,12 +1171,21 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Hai thẻ này (đơn vị, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
    thêm chỗ đúng bằng phần lùi lại, nên dòng tổng không nhúc nhích. */
 .trip-body-scroll:has(.trip-list td>input){margin-bottom:-48px;padding-bottom:48px}
-/* Cảnh báo có cả hàng riêng; không nhét hành động vào cột container hẹp. */
-.trip-list .sheet-removed-notice>td{padding:4px 10px 8px 40px;background:#f3edff;border-bottom:1px solid #d7c8ed}
-.sheet-removed-content{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-family:"Segoe UI",sans-serif;letter-spacing:normal}
-.sheet-removed-content .sheet-removed-tag{font-size:14px;font-weight:400}
-.sheet-removed-content .sheet-removed-actions{flex-wrap:wrap;margin:0;gap:8px}
-.sheet-removed-content button{white-space:nowrap;min-height:32px}
+/* Chuyến booking đã hủy, đã xóa (BOOKING-GACH-01): nhãn đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; bấm mở menu Giữ, Xóa. Ô không đủ chỗ
+   cho cả hai thì nhãn thay chữ tuyến; tiêu điểm vào nơi đi, nơi đến (phím mũi tên, đang gõ) thì đổi lại, nên vẫn sửa được. */
+.gone-line{display:flex;align-items:center;gap:8px;min-width:0;container:gone-line/inline-size}
+.gone-line>.route-in{flex:1 1 0}
+.gone-tag{position:relative;display:inline-flex;flex:none;align-items:center;box-sizing:border-box;height:24px;padding:0 7px;border:1px solid var(--removed-line);border-radius:var(--radius-md);background:var(--removed-soft);color:var(--removed);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.gone-tag::before{content:"";position:absolute;inset:-5px 0}
+.gone-tag:is(:hover,[aria-expanded="true"]){border-color:var(--removed)}
+.gone-tag:focus-visible{outline:2px solid var(--accent-ink);outline-offset:0}
+/* Chuyến còn mang nhãn "Tính 2 lần?" (TINH-2-LAN-01): chật thì nhãn đó nhường trước, câu của nó nằm trong chú thích của nhãn này; dòng kia vẫn có nhãn. */
+.gone-line>.twice-mark{order:1;flex:none;margin-left:0}
+@container gone-line (max-width:300px){.gone-line>.twice-mark{display:none}}
+@container gone-line (max-width:210px){
+  .gone-line>.route-in:not(:focus-within){flex:none;width:0;overflow:hidden;opacity:0}
+  .gone-line:has(>.route-in:focus-within)>.gone-tag{display:none}
+}
 /* Ô Ngày hẹp vừa dd/mm: đang gõ ngày đủ năm thì khung ô rộng ra, đè lên cột bên cạnh; vẫn một viền, cao bằng ô, chữ đứng nguyên chỗ. */
 .trip-list td[data-field="event_date"]:has(>input){position:relative;overflow:visible}
 .ledger .trip-list td[data-field="event_date"]:has(>input.info-input:focus){outline:0}
@@ -1706,12 +1709,15 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
 .ph-info{margin-top:8px}.ph-info:empty{display:none}
 .ph-money+.ph-ask[hidden]+.ph-note[hidden]+.ph-info{margin-top:0;padding-top:4px;border-top:1px solid var(--line-soft)}
-.ph-ask[hidden],.ph-note[hidden],.ph-nav[hidden]{display:none}
+.ph-ask[hidden],.ph-note[hidden],.ph-act[hidden],.ph-nav[hidden]{display:none}
+.ph-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ph-act button{height:44px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;cursor:pointer}
+.ph-act button[data-act="delete"]{border-color:var(--critical);color:var(--critical)}
 .ph-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
 .ph-nav button{display:flex;align-items:center;justify-content:center;width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);cursor:pointer}
 .ph-nav button:disabled{opacity:.35;cursor:default}
 .ph-at{color:var(--ink-2);font-size:14px}
-.ph-close:focus-visible,.ph-nav button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
+.ph-close:focus-visible,:is(.ph-act,.ph-nav) button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
 .ph-lock,.ph-lock body{overflow:hidden}
 
 /* Khung màn dưới 760px (SO-KHACH-MOT-TO-01 (9); DIEN-THOAI-NUT-01, AUDIT-UX-1217): tờ giấy tràn hai mép, chữ cách mép 16px. Đầu sổ, dải tháng, thanh
@@ -1802,14 +1808,14 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .trip-card .ph-why{color:var(--warning)}
   .trip-card .ph-tag{display:inline-flex}
   .trip-card .ph-cont .ph-tag{padding:0 6px;font-size:13px;line-height:17px}
+  .trip-card .ph-tag.is-gone{background:var(--removed-soft);color:var(--removed)}
   .trip-card .ph-cont small:not(.ph-why),.trip-card .ph-cont :is(button:not(.sheet-diff),input),.trip-card .ph-amt :is(small,button){display:none}
   /* Khung ở ô khác Sheet để bấm bằng chuột; điện thoại chạm cả hàng nên ở đây chỉ còn chữ, việc đó ghi ở dòng dưới. */
   .trip-card tr.ph-row .sheet-diff{display:block;height:auto;margin:0;padding:0;border:0;background:none}
   .trip-card tr.ph-tagged>td.ph-amt>.ph-orig{display:none}.trip-card .ph-dash{display:inline;color:var(--ink-3);font-weight:400}
   /* Hàng vừa chuyển tháng, hàng tới từ nơi khác: so-khach-v7.css tô từng ô (!important); trên điện thoại tô cả hàng cho liền. */
-  .trip-card tr.ph-row:is(.moved,.loc-hit,.sheet-removed)>td{background:transparent!important}
+  .trip-card tr.ph-row:is(.moved,.loc-hit)>td{background:transparent!important}
   .trip-card tr.ph-row.moved{background:var(--warning-soft)}
-  .trip-card tr.ph-row.sheet-removed{background:var(--removed-soft)}
   .trip-card tr.ph-row.loc-hit{background:var(--hit)}
   .trip-card :is(tr.sheet-waiting,tr.wait-head){display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   .trip-card tr.ph-row:active{background:var(--accent-soft)}

@@ -979,7 +979,7 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
 const CongNoMenu = (() => {
   'use strict';
 
-  /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'down'|'edit'|'trash'|'void'} IconName */
+  /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'down'|'edit'|'trash'|'void'|'keep'} IconName */
   /** Một việc. `act` ghi vào data-act (test và trang nhận ra mục); `amount` là số ở mép phải; `href` là mục sang trang khác.
    *  @typedef {{ label: string, icon: IconName, act?: string, amount?: string, disabled?: boolean, danger?: boolean, href?: string, run?: () => void }} Item */
   /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.
@@ -1001,6 +1001,7 @@ const CongNoMenu = (() => {
     down: '<path d="M6 9l6 6 6-6"/>',
     edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    keep: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     void: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
   };
   /** @param {IconName} name */
@@ -3779,6 +3780,7 @@ const SoKhachV7Ctx = (() => {
     entryBox: ['entry', 'hàm', 'images', 'hộp Ghi phiếu thu: ảnh của phiếu đang nhập xem lớn nằm trong nó, cạnh ô gõ'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
+    goneActions: ['sheet', 'móc', 'phone', 'hai việc Giữ, Xóa của chuyến booking đã hủy hay đã xóa; null khi chuyến không thuộc loại đó (BOOKING-GACH-01)'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
     feeTarget: ['fee', 'hàm', 'formula ps', 'chuyến hay dòng sổ gốc của một đích phụ phí ("trip:12", "legacy:5"): đơn giá, Thành tiền, các khoản; null khi không có'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
@@ -4239,9 +4241,12 @@ globalThis.LichSuCau = (() => {
         amount.append(original);
         amount.insertAdjacentHTML('beforeend', '<span class="ph-dash">—</span>');
         row.classList.add('ph-tagged');
-        cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
+        if (!row.querySelector('.gone-tag')) cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
       }
-      const why = whyOf(row), route = status || why.length || routeAt < 0 ? '–' : textOf(cells[routeAt]);
+      // Booking đã hủy hay đã xóa (BOOKING-GACH-01): nhãn đó thay nhãn trạng thái và mọi dòng nhắc khác, vì việc phải làm là giữ hay xóa cả chuyến.
+      const gone = row.querySelector('.gone-tag');
+      if (gone) cells[contAt].insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag is-gone">${escape(gone.textContent)}</span>`);
+      const why = gone ? [] : whyOf(row), route = status || gone || why.length || routeAt < 0 ? '–' : textOf(cells[routeAt]);
       if (why.length) row.classList.add('ph-asked');
       cells[contAt].insertAdjacentHTML('beforeend', why.map(text => `<small class="ph-why">${escape(text)}</small>`).join('') + (route === '–' ? '' : `<span class="ph-route">${escape(route)}</span>`));
     }
@@ -4281,7 +4286,7 @@ globalThis.LichSuCau = (() => {
     const note = status === 'duyet' ? `Chuyến mới từ Sheet, chưa tính vào nợ cho tới khi duyệt${why ? ` (${why})` : ''}.`
       : status === 'khac' ? `Sheet có chuyến này nhưng chưa nối được vào sổ (${why?.replace(/^Khác Sheet:\s*/, '') || 'chưa rõ'}).`
         : [{ chua: 'Chưa có giá nên chưa tính vào nợ.', cho: 'Booking có chuyến này mà sổ chưa có, nên chưa tính vào nợ.', kiem: 'Đang chờ kiểm, chưa tính vào nợ.',
-          loai: 'Đã loại, không tính vào nợ.' }[status], row.querySelector('.twice-mark')?.dataset.note, row.querySelector('.sheet-diff')?.dataset.note].filter(Boolean).join(' ');
+          loai: 'Đã loại, không tính vào nợ.' }[status], ...['.twice-mark', '.sheet-diff', '.gone-tag'].map(mark => row.querySelector(mark)?.dataset.note)].filter(Boolean).join(' ');
     // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
@@ -4297,7 +4302,7 @@ globalThis.LichSuCau = (() => {
     sheet.className = 'ph-sheet';
     sheet.hidden = true;
     sheet.innerHTML = '<div class="ph-veil" data-ph="close"></div><div class="ph-panel" role="dialog" aria-modal="true" aria-labelledby="ph-title">'
-      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close">Đóng</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
+      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close">Đóng</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div><div class="ph-act" hidden></div>'
       + '<div class="ph-nav"><button type="button" data-ph="prev" aria-label="Chuyến trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
       + '<span class="ph-at" aria-live="polite"></span><button type="button" data-ph="next" aria-label="Chuyến sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>';
     sheet.addEventListener('click', event => {
@@ -4326,6 +4331,15 @@ globalThis.LichSuCau = (() => {
     const rows = phoneRows();
     const index = rows.indexOf(row);
     const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
+    // Việc làm được ngay trên điện thoại: chỉ Giữ, Xóa của chuyến booking đã bỏ. Đóng khung rồi mới làm, vì Xóa mở hộp hỏi giữa màn.
+    const act = box.querySelector('.ph-act'), gone = row.querySelector('.gone-tag');
+    act.replaceChildren(...((gone && ctx.goneActions?.(gone.dataset.trip))?.items ?? []).map(item => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.act = item.act; button.textContent = item.label;
+      button.addEventListener('click', () => { close(true); item.run(); });
+      return button;
+    }));
+    act.hidden = !act.children.length;
     const ask = box.querySelector('.ph-ask');
     ask.hidden = !view.asks;
     ask.innerHTML = view.asks;
@@ -4615,54 +4629,67 @@ globalThis.LichSuCau = (() => {
           : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền.`);
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
-    // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
-    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này; máy chỉ tự xóa khi chuyến chưa có tiền.
-    const removedRows = data => [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? []).map(item => ({ ...item, crossedOut: true }))];
+    // `trips`) tự xóa chuyến chưa có tiền sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
+    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này, cùng luật. Mỗi chuyến vẫn một dòng: nhãn đứng đầu ô Tuyến,
+    // bấm mới hiện hai việc. Ô hẹp thì nhãn thay chữ tuyến (CSS), tuyến đọc ở chữ rê chuột.
+    const goneRows = data => [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? []).map(item => ({ ...item, crossedOut: true }))];
     const keepRequests = new Map();
-    function decorateRemoved(data, active) {
-      const items = active ? removedRows(data) : [];
-      for (const item of items) {
-        const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
-        if (!row) continue;
-        row.classList.add('sheet-removed');
-        const auto = item.crossedOut ? item.machine_deletes === true : item.machine_deletes !== false;   // false: người từng bấm Giữ
-        row.title = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${auto
-          ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì bấm Giữ.`
-          : item.has_money ? 'Chuyến vẫn tính nợ tới khi bấm Xóa trên web. Có phí hủy thì xóa xong ghi phí ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì bấm Giữ.'}`;
-        const tag = item.crossedOut ? 'Booking gạch ngang dòng này' : 'Sheet không còn dòng này';
-        const when = auto ? 'Máy tự xóa sau khoảng 1 giờ' : item.has_money ? 'Có tiền nên máy không tự xóa' : 'Máy không tự xóa';
-        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">${tag}</span><span class="sheet-removed-when">${when}</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
+    function decorateGone(data, active) {
+      for (const item of active ? goneRows(data) : []) {
+        const cell = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"] .route-cell`);
+        if (!cell) continue;
+        const label = item.crossedOut ? 'Booking đã hủy' : 'Booking đã xóa';
+        // Máy không tự xóa chuyến có tiền, chuyến người từng Giữ, chuyến tháng cũ.
+        const note = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${item.machine_deletes === true
+          ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì chọn Giữ chuyến.`
+          : item.has_money ? 'Chuyến vẫn tính nợ tới khi xóa. Có phí hủy thì xóa xong ghi ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì chọn Giữ chuyến.'}`;
+        const route = [...cell.querySelectorAll('.route-in>[data-field]')].map(part => part.textContent.trim()).filter(Boolean).join(' → ');
+        const line = document.createElement('div'), tag = document.createElement('button');
+        line.className = 'gone-line';
+        tag.type = 'button'; tag.className = 'gone-tag'; tag.textContent = label;
+        Object.assign(tag.dataset, { trip: String(item.trip_id), note, tip: [label, note, cell.querySelector('.twice-mark')?.dataset.note, route && `Tuyến: ${route}`].filter(Boolean).join('\n') });
+        tag.setAttribute('aria-haspopup', 'menu');
+        tag.setAttribute('aria-expanded', 'false');
+        tag.setAttribute('aria-label', `${label}, chuyến ${item.container}. Giữ hay xóa`);
+        line.append(tag, ...cell.childNodes);
+        cell.append(line);
       }
     }
-    root.addEventListener('click', api.tracked(async event => {
-      const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep');
-      if (!button || !ctx.snapshot) return;
+    const goneTag = id => root.querySelector(`.gone-tag[data-trip="${CSS.escape(String(id))}"]`);
+    // Hai việc của một chuyến booking đã bỏ: menu của nhãn, và hai nút trong khung chi tiết trên điện thoại (so-khach-v7-phone-ui.js).
+    function goneActions(id) {
+      const item = ctx.snapshot ? goneRows(ctx.snapshot).find(entry => String(entry.trip_id) === String(id)) : null;
+      return item ? { label: item.machine_deletes === true ? 'Máy xóa sau khoảng 1 giờ' : 'Xóa hay giữ?', items: [
+        { label: 'Giữ chuyến', icon: 'keep', act: 'keep', run: () => keepTrip(item) },
+        // Cùng hộp hỏi giữa màn với xóa dòng (NUT-XOA-DONG-02): số nợ trước → sau, rồi lệnh xóa nhiều dòng với một dòng.
+        { label: 'Xóa chuyến…', icon: 'trash', act: 'delete', danger: true, run: () => ctx.askRows({ rows: [`trip:${item.trip_id}`] }, { back: `.gone-tag[data-trip="${CSS.escape(String(item.trip_id))}"]` }) },
+      ] } : null;
+    }
+    const keepTrip = api.tracked(async item => {
+      const request = keepRequests.get(item.trip_id) ?? { sending: false, body: { customer_id: customerId, expected_version: ctx.snapshot.version,
+        idempotency_key: crypto.randomUUID(), task_kind: 'removed', target_kind: 'trip', target_id: item.trip_id, source_fingerprint: item.source_fingerprint } };
+      if (request.sending) return;
+      keepRequests.set(item.trip_id, request);   // mất mạng giữa chừng thì lần sau gửi lại đúng lệnh cũ
+      request.sending = true;
+      try {
+        const response = await fetch('/api/v7/sheet/tasks/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) });
+        const result = await response.json();
+        keepRequests.delete(item.trip_id);
+        if (!response.ok) { showNotice(result.message || 'Chưa giữ được chuyến. Tải lại sổ để đối chiếu.'); return; }
+        await api.read();
+        root.querySelector(`.row-more[data-more="trip:${CSS.escape(String(item.trip_id))}"]`)?.focus({ preventScroll: true });
+        showNotice(`Đã giữ chuyến ${item.container}. Dòng Sheet liên quan đổi thì hỏi lại.`);
+      } catch { showNotice('Chưa rõ kết quả giữ chuyến. Chọn Giữ chuyến để thử lại cùng thao tác.'); }
+      finally { request.sending = false; }
+    });
+    root.addEventListener('click', event => {
+      const tag = event.target.closest('.gone-tag');
+      if (!tag) return;
       event.stopImmediatePropagation();
-      const items = removedRows(ctx.snapshot);
-      const item = items.find(entry => String(entry.trip_id) === button.dataset.trip);
-      if (!item) return;
-      if (button.matches('.sheet-removed-keep')) {
-        let body = keepRequests.get(item.trip_id);
-        if (!body) {
-          body = { customer_id: customerId, expected_version: ctx.snapshot.version, idempotency_key: crypto.randomUUID(),
-            task_kind: 'removed', target_kind: 'trip', target_id: item.trip_id, source_fingerprint: item.source_fingerprint };
-          keepRequests.set(item.trip_id, body);
-        }
-        button.disabled = true;
-        try {
-          const response = await fetch('/api/v7/sheet/tasks/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-          const result = await response.json();
-          keepRequests.delete(item.trip_id);
-          if (!response.ok) { showNotice(result.message || 'Chưa giữ được chuyến. Tải lại sổ để đối chiếu.'); return; }
-          await api.read();
-          showNotice(`Đã giữ chuyến ${item.container}. Dòng Sheet liên quan đổi thì hỏi lại.`);
-        } catch { showNotice('Chưa rõ kết quả giữ chuyến. Bấm Giữ để thử lại cùng thao tác.'); }
-        finally { button.disabled = false; }
-        return;
-      }
-      // Cùng hộp hỏi giữa màn với xóa dòng (NUT-XOA-DONG-02): số nợ trước → sau, rồi lệnh xóa nhiều dòng với một dòng.
-      ctx.askRows({ rows: [`trip:${item.trip_id}`] }, { back: `.sheet-removed-delete[data-trip="${CSS.escape(String(item.trip_id))}"]` });
-    }));
+      const id = tag.dataset.trip, group = goneActions(id);
+      if (CongNoMenu.isOpen(tag)) CongNoMenu.close();
+      else if (group) CongNoMenu.open({ name: tag.getAttribute('aria-label'), opener: () => goneTag(id), groups: [group] });
+    });
     // ---- Chuyến bộ chờ chọn sổ (WEB-CHINH-01): tab Sheet ghi container ở nhiều dòng/sổ hay lệch ngày nên máy không tự đưa vào.
     // Hiện ở sổ ứng viên đầu (server chọn), cùng lệnh với Việc cần làm (`/api/v7/sheet/road/assign`), để login người nhập cũng làm được.
     const roadRows = data => (data.sheet_road?.items ?? []).filter(item => item.sync_reason === 'NEEDS_BOOK' && item.source_fingerprint && item.candidate_books?.length);
@@ -4725,7 +4752,7 @@ globalThis.LichSuCau = (() => {
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { removedAfterRender: decorateGone, goneActions, roadChoicesAfterRender: decorateRoad });
 };
 ;
 /* Sổ khách V7 bản live — Cấn trừ hai sổ (CT-2SO).
@@ -13461,8 +13488,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
-  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, booking đã bỏ (xóa hay gạch dòng).
-  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.twice-mark,.sheet-row-approve,.booking-missing-go';
+  // Dấu của một việc phải làm, ngay ở ô phải làm. Dòng khác Sheet mà chưa nối được thì không có dấu ở ô.
+  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
   const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
@@ -13471,7 +13498,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
-    box.querySelectorAll('tr.sheet-removed').forEach(row => rows.add(row));
     return rows;
   }
   const FILTERS = {

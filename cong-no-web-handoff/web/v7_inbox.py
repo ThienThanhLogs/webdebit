@@ -33,7 +33,7 @@ from v7_api_validate import ApiError
 from v7_book_match import debt_sheet_off
 from v7_ps_queue import auto_ps
 from v7_road_queue import NOTE as ROAD_NOTE
-from v7_sheet_task_keep import dropped_rows, machine_rows
+from v7_sheet_task_keep import dropped_rows, lost_count, machine_rows
 
 ACTOR = "hop-viec"   # đọc nền, không phải người; hàm đọc chỉ cần sokhach.actor khác rỗng
 WORKERS = 2   # đo trên `hao` 1/11/2026: 4 luồng làm mở sổ lúc đang tính chậm 1,36 s, 2 luồng 0,84 s (hộp 34 → 39 s)
@@ -59,7 +59,7 @@ AUTO_LOG = 2000
 # 16/12/2026, khóa tháng chỉ còn chặn máy, người ghi thẳng) để điền ngày cho dòng sổ gốc không ngày ở mọi tháng, và đưa chuyến mới vào tháng khóa từ tháng này trở đi
 # (trước đó sổ gốc là chuẩn).
 AUTO_LOCKED_TRIPS_FROM = "2026-10"
-# MAY-XOA-CHUYEN-01 (4/12/2026): chuyến máy lấy từ booking mà booking đã xóa dòng ("Sheet không còn dòng này", chưa ai bấm Giữ)
+# MAY-XOA-CHUYEN-01 (4/12/2026): chuyến máy lấy từ booking mà booking đã xóa dòng ("Sheet không còn dòng này", chưa ai bấm Giữ, chưa có tiền)
 # thì máy xóa, cùng cờ `trips`, khi đã thấy mất từ REMOVE_AFTER_SECONDS (người cắt rồi dán lại dòng, sửa số container hai bước
 # không bị xóa nhầm). Lần đầu thấy mất nhớ trong RAM: API khởi động lại thì đếm lại, chỉ chậm hơn. Một lượt thấy hơn
 # REMOVE_MAX_PER_ROUND chuyến mất ở mọi sổ thì nghi lỗi nguồn (sự cố 2/12/2026, chốt mất hàng loạt của tools/sheet_source_drop.py
@@ -298,7 +298,7 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
         "customer_id": customer_id,
         "version": ledger.get("version"),
         "outstanding_vnd": ledger.get("total_outstanding_vnd"),
-        "removed": {"count": len(removed_amounts), "amount_vnd": str(sum(a for a in removed_amounts if a is not None)),
+        "removed": {"count": len(removed_amounts), "lost": lost_count(sync), "amount_vnd": str(sum(a for a in removed_amounts if a is not None)),
                     "trip_ids": [row["trip_id"] for row in machine_rows(sync) if type(row.get("trip_id")) is int]},   # máy chỉ xóa nhóm này (BOOKING-GACH-01)
         "trips_new": trips_new,
         "road_new": road_new,   # phần chuyến bộ trong `trips_new`: máy đưa vào khi bật `road`; không cộng vào `busy`
@@ -793,8 +793,8 @@ class Inbox:
         with self.lock:
             self.removed_seen = {trip_id: self.removed_seen.get(trip_id, now) for trip_id in missing}
             seen = dict(self.removed_seen)
-        if len(missing) > REMOVE_MAX_PER_ROUND:
-            print(f"V7 máy (theo Sheet): {len(missing)} chuyến booking không còn dòng, quá {REMOVE_MAX_PER_ROUND}: nghi lỗi nguồn, "
+        if (lost := sum((book.get("removed") or {}).get("lost") or 0 for book in books.values())) > REMOVE_MAX_PER_ROUND:
+            print(f"V7 máy (theo Sheet): {lost} chuyến booking không còn dòng, quá {REMOVE_MAX_PER_ROUND}: nghi lỗi nguồn, "
                   "không tự xóa", file=sys.stderr, flush=True)
             return {}
         due: dict[int, list[int]] = {}
