@@ -226,21 +226,32 @@ test('Làm mới đọc Sheet ngay: đang lấy → xong thì tải lại sổ; 
 
 const removedTrip = (world, extra = {}) => {
   world.sheetSync = { ...world.sheetSync, removed_count: 1, removed_items: [{ source_fingerprint: 'c'.repeat(64), trip_id: 11, container: 'DEMU1234567',
-    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', ...extra }] };
+    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', has_money: false, machine_deletes: true, ...extra }] };
 };
 
-test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua lệnh xóa có sẵn', async () => withPage(async ({ page, world, shot }) => {
-  const row = page.locator('[data-row="trip-11"].sheet-removed');
-  // MAY-XOA-CHUYEN-01: máy sẽ tự xóa chuyến này, nên câu đó và nút Giữ phải có ngay trên dòng, không chỉ ở chữ rê chuột.
-  assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /Sheet không còn dòng này\s*Máy tự xóa sau khoảng 1 giờ\s*Xóa trên web\s*Giữ/);
-  // Cần xử lý đếm chuyến này và lọc còn đúng chuyến cùng câu hỏi ngay dưới nó.
+// Mỗi chuyến một dòng (SO-KHACH-MOT-TO-01): nhãn ở ô Tuyến, bấm mới hiện Giữ, Xóa.
+const goneTag = page => page.locator('[data-row="trip-11"] .gone-tag');
+const goneMenu = async page => { await goneTag(page).click(); const menu = page.locator('.cn-menu'); await menu.waitFor(); return menu; };
+const menuText = async page => (await (await goneMenu(page)).innerText()).split('\n').map(line => line.trim()).filter(Boolean);
+const asCancelled = (world, flags) => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items.map(item => ({ ...item, ...flags })) }; };
+
+test('Sheet không còn dòng: nhãn ngay trên dòng chuyến, Xóa chuyến qua lệnh xóa có sẵn', async () => withPage(async ({ page, world, shot }) => {
+  const row = page.locator('[data-row="trip-11"]'), tag = goneTag(page);
+  assert.equal(await tag.innerText(), 'Booking đã xóa');
+  assert.equal(await row.evaluate(tr => tr.nextElementSibling?.matches('[data-row],.spacer') ?? true), true, 'không chèn dòng nào dưới chuyến');
+  assert.match(await tag.getAttribute('data-tip'), /Booking không còn dòng này\. Máy tự xóa chuyến sau khoảng 1 giờ[\s\S]*Tuyến: /);
+  // Cần xử lý đếm chuyến này, lọc còn đúng chuyến và đứng ở nhãn của nó.
   assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến booking đã bỏ/);
   await page.locator('.todo-filter').click();
-  assert.deepEqual([await row.isVisible(), await page.locator('.sheet-removed-delete').isVisible()], [true, true]);
-  await page.locator('.sheet-removed-delete').focus();
+  assert.deepEqual([await row.isVisible(), await tag.isVisible()], [true, true]);
+  // MAY-XOA-CHUYEN-01: máy sẽ tự xóa chuyến này, menu nói điều đó ngay trên hai việc.
+  assert.deepEqual(await menuText(page), ['Máy xóa sau khoảng 1 giờ', 'Giữ chuyến', 'Xóa chuyến…']);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), 'keep', 'mở ra đứng ở Giữ, không đứng ở Xóa');
   await shot('sheet-khong-con-dong');
-  await page.locator('.sheet-removed-delete').click();
-  assert.equal(await page.locator('.info-input').count(), 0, 'bấm nút không mở sửa ô container');
+  await page.keyboard.press('Escape');
+  assert.deepEqual([await page.locator('.cn-menu').count(), await page.evaluate(() => document.activeElement.className)], [0, 'gone-tag'], 'Esc đóng menu, về nhãn');
+  await (await goneMenu(page)).locator('[data-act="delete"]').click();
+  assert.equal(await page.locator('.info-input').count(), 0, 'bấm nhãn không mở sửa ô tuyến');
   // NUT-XOA-DONG-02: cùng hộp hỏi giữa màn và cùng lệnh rows/delete như ⋯ → "Xóa chuyến…".
   const prompt = page.locator('.row-ask');
   await prompt.locator('.row-ask-month').waitFor();
@@ -248,11 +259,11 @@ test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua l�
   await shot('sheet-khong-con-dong-hoi-xoa');
   await prompt.locator('.row-ask-no').click();
   assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'sheet-removed-delete', 'Thôi: tiêu điểm về nút Xóa trên web');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'gone-tag', 'Thôi: tiêu điểm về nhãn');
   const writes = () => posts(world).filter(([url]) => !url.endsWith('/preview'));   // tính thử không ghi gì
   await settled(page);
   assert.deepEqual(writes(), []);
-  await page.locator('.sheet-removed-delete').click();
+  await (await goneMenu(page)).locator('[data-act="delete"]').click();
   await prompt.locator('.row-ask-month').waitFor();
   await prompt.locator('.row-ask-yes').click();
   await page.waitForFunction(() => !document.querySelector('[data-row="trip-11"]'));
@@ -261,56 +272,101 @@ test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua l�
 }, world => removedTrip(world)));
 
 test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ, dòng liên quan đổi thì hiện lại', async () => withPage(async ({ page, world }) => {
-  await page.locator('.sheet-removed-keep').click();
-  await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
-  assert.equal(await page.locator('.sheet-removed').count(), 0);
+  await (await goneMenu(page)).locator('[data-act="keep"]').click();
+  await page.waitForFunction(() => !document.querySelector('.gone-tag'));
   assert.doesNotMatch(await page.locator('.month-chip.on').getAttribute('title') ?? '', /booking đã bỏ/);
   await settled(page);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.more), 'trip:11', 'nhãn hết thì tiêu điểm ở nút ⋯ của đúng chuyến');
   assert.deepEqual(posts(world).map(([url]) => url), ['/api/v7/sheet/tasks/keep'], 'Giữ lưu trên server');
   await reload(page);
   await page.waitForSelector('.book-head');
-  assert.equal(await page.locator('.sheet-removed').count(), 0, 'Giữ nhớ qua lần tải lại cùng bản chụp');
+  assert.equal(await page.locator('.gone-tag').count(), 0, 'Giữ nhớ qua lần tải lại cùng bản chụp');
   world.sheetSync = { ...world.sheetSync, snapshot_sha256: 'b'.repeat(64) };
   await reload(page);
   await page.waitForSelector('.book-head');
-  assert.equal(await page.locator('.sheet-removed').count(), 0);
+  assert.equal(await page.locator('.gone-tag').count(), 0);
   removedTrip(world, { source_fingerprint: 'd'.repeat(64) });
   await reload(page);
-  await page.waitForSelector('[data-row="trip-11"].sheet-removed');
+  await goneTag(page).waitFor();
 }, world => removedTrip(world)));
 
-test('BOOKING-GACH-01: booking gạch ngang dòng thì báo ngay dưới chuyến, chuyến có tiền thì nói rõ máy không tự xóa; Giữ và Xóa như chuyến Sheet đã bỏ', async () => withPage(async ({ page, world, shot }) => {
-  const row = page.locator('[data-row="trip-11"].sheet-removed');
-  assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /^\s*Booking gạch ngang dòng này\s*Có tiền nên máy không tự xóa\s*Xóa trên web\s*Giữ\s*$/);
-  assert.match(await row.getAttribute('title'), /vẫn tính nợ tới khi bấm Xóa[\s\S]*phí hủy[\s\S]*Điều chỉnh/);
+test('Giữ chuyến mà mất mạng: gửi lại đúng lệnh cũ, không thành hai lệnh', async () => withPage(async ({ page, world }) => {
+  const sent = [];
+  await page.route('**/api/v7/sheet/tasks/keep', route => { sent.push(route.request().postDataJSON()); return sent.length === 1 ? route.abort() : route.fallback(); });
+  await (await goneMenu(page)).locator('[data-act="keep"]').click();
+  await page.getByText('Chưa rõ kết quả giữ chuyến').first().waitFor();
+  assert.equal(await goneTag(page).isVisible(), true, 'chưa chắc đã giữ thì nhãn còn');
+  await (await goneMenu(page)).locator('[data-act="keep"]').click();
+  await page.waitForFunction(() => !document.querySelector('.gone-tag'));
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], sent[0]);
+  assert.equal(posts(world).length, 1);
+}, world => removedTrip(world)));
+
+test('BOOKING-GACH-01: booking gạch ngang dòng thì nhãn ghi đã hủy, chuyến có tiền nói rõ vẫn tính nợ; Giữ và Xóa như chuyến Sheet đã bỏ', async () => withPage(async ({ page, world, shot }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  assert.equal(await goneTag(page).innerText(), 'Booking đã hủy');
+  assert.match(await goneTag(page).getAttribute('data-tip'), /vẫn tính nợ tới khi xóa[\s\S]*phí hủy[\s\S]*Điều chỉnh/);
   assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến booking đã bỏ/);
   await page.locator('.todo-filter').click();
   assert.equal(await row.isVisible(), true, 'Cần xử lý giữ lại chuyến này');
   await shot('booking-gach-ngang');
-  await page.locator('.sheet-removed-delete').click();
+  await (await goneMenu(page)).locator('[data-act="delete"]').click();
   await page.locator('.row-ask .row-ask-month').waitFor();
   await page.locator('.row-ask .row-ask-no').click();
   assert.equal(posts(world).filter(([url]) => !url.endsWith('/preview')).length, 0, 'Thôi: chưa ghi gì');
-  await page.locator('.sheet-removed-keep').click();
-  await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
+  await (await goneMenu(page)).locator('[data-act="keep"]').click();
+  await page.waitForFunction(() => !document.querySelector('.gone-tag'));
   await settled(page);
   const [url, body] = posts(world).at(-1);
   assert.deepEqual([url, body.task_kind, body.target_id], ['/api/v7/sheet/tasks/keep', 'removed', 11]);
-}, world => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items.map(item => ({ ...item, has_money: true, machine_deletes: false })) }; }));
+}, world => asCancelled(world, { has_money: true, machine_deletes: false })));
 
-for (const [name, flags, words] of [['tháng này thì máy tự xóa', { machine_deletes: true }, 'Máy tự xóa sau khoảng 1 giờ'], ['tháng cũ thì để người', { machine_deletes: false }, 'Máy không tự xóa']]) {
-  test(`BOOKING-GACH-01: chuyến bị gạch chưa có tiền, ${name}`, async () => withPage(async ({ page }) => {
-    const notice = page.locator('[data-row="trip-11"].sheet-removed').locator('xpath=following-sibling::tr[1]');
-    assert.equal((await notice.locator('.sheet-removed-tag').innerText()).trim(), 'Booking gạch ngang dòng này');
-    assert.equal((await notice.locator('.sheet-removed-when').innerText()).trim(), words);
-    assert.equal(await notice.locator('.sheet-removed-keep').isVisible(), true);
-  }, world => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items.map(item => ({ ...item, has_money: false, ...flags })) }; }));
+for (const [name, setup, tag, ask] of [
+  ['bị gạch, chưa có tiền, tháng này: máy tự xóa', world => asCancelled(world, { has_money: false, machine_deletes: true }), 'Booking đã hủy', 'Máy xóa sau khoảng 1 giờ'],
+  ['bị gạch, chưa có tiền, tháng cũ: để người', world => asCancelled(world, { has_money: false, machine_deletes: false }), 'Booking đã hủy', 'Xóa hay giữ?'],
+  ['bị xóa hẳn dòng, có tiền: để người (MAY-XOA-CHUYEN-01)', world => removedTrip(world, { has_money: true, machine_deletes: false }), 'Booking đã xóa', 'Xóa hay giữ?'],
+  ['bị xóa hẳn dòng, người từng Giữ: hỏi lại', world => removedTrip(world, { machine_deletes: false }), 'Booking đã xóa', 'Xóa hay giữ?'],
+]) {
+  test(`Chuyến booking ${name}`, async () => withPage(async ({ page }) => {
+    assert.equal(await goneTag(page).innerText(), tag);
+    assert.deepEqual(await menuText(page), [ask, 'Giữ chuyến', 'Xóa chuyến…']);
+  }, setup));
 }
 
-test('Sheet không còn dòng mà người từng bấm Giữ: hỏi lại nhưng nói rõ máy không tự xóa', async () => withPage(async ({ page }) => {
-  const notice = page.locator('[data-row="trip-11"].sheet-removed').locator('xpath=following-sibling::tr[1]');
-  assert.match(await notice.innerText(), /Sheet không còn dòng này\s*Máy không tự xóa/);
-}, world => { removedTrip(world); world.sheetSync.removed_items = world.sheetSync.removed_items.map(item => ({ ...item, machine_deletes: false })); }));
+test('Booking đã bỏ, cột Tuyến hẹp: nhãn thay chữ tuyến; phím tới nơi đi thì hiện tuyến và vẫn sửa được', async () => withPage(async ({ page }) => {
+  // Tìm dòng và đo trong một lượt: đổi cỡ cửa sổ thì bảng vẽ lại, dòng tìm từ trước có thể đã bị thay (đo ra 0).
+  const look = () => page.evaluate(() => { const cell = document.querySelector('[data-row="trip-11"] .route-cell'); return { nhan: cell.querySelector('.gone-tag').getClientRects().length > 0,
+    tuyen: cell.querySelector('.route-in').getBoundingClientRect().width > 40, cao: cell.parentElement.getBoundingClientRect().height }; });
+  assert.deepEqual(await look(), { nhan: true, tuyen: false, cao: 35 });
+  await page.locator('[data-row="trip-11"] [data-field="origin"]').focus();
+  assert.deepEqual(await look(), { nhan: false, tuyen: true, cao: 35 });
+  await page.keyboard.press('Enter');
+  await page.locator('[data-row="trip-11"] .route-cell input').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.todo-filter').focus();
+  assert.deepEqual(await look(), { nhan: true, tuyen: false, cao: 35 });
+  await page.setViewportSize({ width: 1895, height: 848 });
+  await page.waitForFunction(() => document.querySelector('[data-row="trip-11"] .route-in').getBoundingClientRect().width > 40);
+  assert.deepEqual(await look(), { nhan: true, tuyen: true, cao: 35 });   // đủ chỗ thì đứng cạnh nhau
+}, world => { removedTrip(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));   // nhiều cột phí: Tuyến còn hẹp ở 1280
+
+test('Booking đã bỏ mà còn mang nhãn "Tính 2 lần?": đủ chỗ thì hai nhãn đứng hai bên tuyến, chật thì chỉ còn nhãn booking', async () => withPage(async ({ page }) => {
+  const look = () => page.evaluate(() => {
+    const row = document.querySelector('[data-row="trip-11"]'), cell = row.querySelector('.route-cell');
+    const box = name => { const at = cell.querySelector(name).getBoundingClientRect(); return at.width ? [at.left, at.right] : null; };
+    const gone = box('.gone-tag'), route = box('.route-in'), twice = box('.twice-mark'), inside = cell.getBoundingClientRect();
+    return { cao: row.getBoundingClientRect().height, gone: gone !== null && gone[1] <= inside.right, twice: twice !== null,
+      roi: twice === null || (gone[1] <= route[0] && route[1] - route[0] > 40 && route[1] <= twice[0] && twice[1] <= inside.right) };
+  });
+  assert.deepEqual(await look(), { cao: 35, gone: true, twice: false, roi: true });
+  assert.match(await goneTag(page).getAttribute('data-tip'), /^Booking đã xóa\n[\s\S]*\nCùng số container, cùng ngày với dòng \d+ /);
+  assert.equal(await page.locator('[data-row="trip-12"] .twice-mark').isVisible(), true, 'dòng kia vẫn có nhãn');
+  await page.setViewportSize({ width: 1895, height: 848 });
+  await page.waitForFunction(() => document.querySelector('[data-row="trip-11"] .twice-mark').getBoundingClientRect().width > 0);
+  assert.deepEqual(await look(), { cao: 35, gone: true, twice: true, roi: true });
+}, world => { removedTrip(world, { has_money: true, machine_deletes: false }); world.trips.push({ ...world.trips.find(trip => trip.id === 11), id: 12, fee_lines: [] });
+  world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));
 
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');
