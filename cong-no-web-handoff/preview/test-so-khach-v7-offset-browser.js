@@ -130,6 +130,7 @@ function handleApi(world, req, res, url, body) {
   }
   // CHUNG-TU-01: trang đọc danh sách ảnh chứng từ sau mỗi lần đọc sổ; máy giả này chưa có ảnh, không tính là lệnh.
   if (req.method === 'GET' && url.pathname.startsWith('/api/v7/receipt-image')) return reply(res, 404, { error: 'NOT_FOUND' });
+  if (req.method === 'GET' && url.pathname === '/api/v7/marks') return reply(res, 200, { marks: [] });   // GHI-CHU-KHACH-01: giấy nhớ của khách, không phải lệnh ghi sổ
   world.requests.push({ path: url.pathname, body });
   if (world.failNext) { const failure = world.failNext; world.failNext = null; return reply(res, failure.status, failure.body); }
   const bump = (...books) => books.forEach(item => { item.version += 1; });

@@ -76,17 +76,16 @@
 
 /* Phiếu thu trên điện thoại: vẫn mỗi phiếu một dòng, cao 44px cho ngón tay, đang gọn thì còn hai phiếu mới nhất. */
 @media (max-width:760px){
-  .pay-block .pay-kept{--k:var(--kp);--r:var(--rp);--gut:0px;grid-template-rows:repeat(var(--r),44px);margin-right:0}
-  .pay-block.is-folded .pay-kept>.pay-row:nth-last-child(n){display:none}
-  .pay-block.is-folded .pay-kept>.pay-row:nth-last-child(-n+2){display:grid}
-  .pay-block.few .pay-list{width:auto;min-width:0;max-width:none}
+  .pay-kept{grid-auto-rows:44px}
+  .is-folded .pay-kept>.pay-row:nth-last-child(n+3){display:none}
+  .pay-block .pay-list{width:auto;min-width:0;max-width:none}
   .pay-list tr.pay-row>td{height:44px}
   .pay-list tr.pay-row>td.pay-reference{padding-left:12px}
   .pay-list tr.pay-row>td.pay-act{padding-left:4px}
   .pay-tools{margin-right:-10px}
   .pay-list .pay-tools>:is(.image-clip,.row-more){width:auto;min-width:44px;height:44px}
   .pay-none{height:44px}.pay-foot{height:44px}
-  .pay-block .pay-fold{display:none}.pay-block .pay-fold.over-2{display:block}
+  .pay-fold.over-2{display:block}
 }
 
 /* Bảng chuyến dưới 760px: ba cột (số container và tuyến, ngày, thành tiền), mọi ô khác ẩn; chỉ để xem, bấm hàng mở khung chi tiết. */

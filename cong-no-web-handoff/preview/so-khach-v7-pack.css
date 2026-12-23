@@ -977,28 +977,19 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .sums-probe{position:absolute;visibility:hidden}#app .sums-probe .month-stats{display:block;width:max-content}
 #app .sums-probe .month-stats>span{display:flex;gap:16px;width:max-content}#app .sums-probe .month-stats>span.month-end{gap:6px}
 
-/* Phiếu thu của tháng (so-khach-v7-pay-ui.js): mỗi phiếu một dòng 32px bằng dòng tổng kết. Rộng thì xếp hai, ba cột, đọc từ trên xuống rồi
-   sang phải. --k là số cột, --r là số hàng của từng cỡ (p điện thoại, a một cột, b, c), do pay-ui đặt theo số phiếu và đang gọn hay mở.
-   --gut là khe sau mỗi cột phiếu, bằng lề phải 20px của khối: khe của cột cuối nằm đúng trong lề đó nên ⋯ cuối thẳng mép khối. */
-.pay-block{container:phieu / inline-size}
+/* Phiếu thu của tháng (so-khach-v7-pay-ui.js): mỗi phiếu một dòng 32px bằng dòng tổng kết, luôn một cột để số tiền thẳng hàng từ trên xuống.
+   Khối rộng theo chữ, ghi chú dài thì rộng thêm tới hết chỗ, nên số tiền và ⋯ không trôi ra xa ngày thu. */
 .pay-none{display:flex;align-items:center;height:32px;margin:0;color:var(--ink-2)}
-.pay-block .pay-list{display:block;width:auto;overflow:visible;border:0;font-size:14px}
+.pay-block .pay-list{display:block;width:fit-content;min-width:min(100%,440px);max-width:100%;overflow:visible;border:0;font-size:14px}
 .pay-block .pay-list>:is(tbody,thead){background:none}
-.pay-kept{--k:var(--ka);--r:var(--ra);--gut:0px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--r),32px);grid-template-columns:repeat(var(--k),minmax(36px,auto) auto auto minmax(0,1fr) auto var(--gut))}
-@container phieu (min-width:712px){.pay-kept{--k:var(--kb);--r:var(--rb);--gut:20px;margin-right:-20px}}
-@container phieu (min-width:1084px){.pay-kept{--k:var(--kc);--r:var(--rc)}}
-/* Hai phiếu trở xuống: một cột, rộng bằng một ô của lưới hai (ba) cột, ghi chú dài thì rộng thêm. Số tiền không trôi ra xa ngày thu. */
-@container phieu (min-width:712px){.pay-block.few .pay-list{width:fit-content;min-width:calc(50cqi - 10px);max-width:100%}}
-@container phieu (min-width:1084px){.pay-block.few .pay-list{min-width:calc(33.33cqi - 13px)}}
+.pay-kept{display:grid;grid-auto-rows:32px;grid-template-columns:minmax(36px,auto) auto auto minmax(0,1fr) auto}
 /* Tháng chưa có phiếu: không chừa hàng trống giữa câu báo và nút ghi phiếu. */
 .pay-kept:empty{display:none}
 /* Đang gọn thì chỉ còn các phiếu mới nhất. */
 .is-folded .pay-kept>.pay-row:nth-last-child(n+4){display:none}
-@container phieu (min-width:712px){.is-folded .pay-kept>.pay-row:nth-last-child(4){display:grid}}
-@container phieu (min-width:1084px){.is-folded .pay-kept>.pay-row:nth-last-child(-n+6){display:grid}}
-.pay-kept>.pay-row{position:relative;isolation:isolate;display:grid;grid-column:span 6;grid-template-columns:subgrid;align-items:center}
-.pay-kept>.pay-row::after{content:"";position:absolute;inset:auto var(--gut) 0 0;height:1px;background:var(--line-soft)}
-.pay-kept>.pay-row::before{content:"";position:absolute;inset:1px calc(var(--gut) - 6px) 2px -6px;z-index:-1;border-radius:var(--radius-md)}
+.pay-kept>.pay-row{position:relative;isolation:isolate;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}
+.pay-kept>.pay-row::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:var(--line-soft)}
+.pay-kept>.pay-row::before{content:"";position:absolute;inset:1px -6px 2px;z-index:-1;border-radius:var(--radius-md)}
 .pay-kept>.pay-row:hover::before{background:var(--col-head)}
 .pay-list tr.pay-row>td{display:flex;align-items:center;box-sizing:border-box;height:32px;min-height:0;min-width:0;padding:0;border:0;background:none;font-size:14px;line-height:20px;white-space:nowrap}
 /* Ngày và hình thức: đệm 6px mỗi bên chữ, để viền khi đứng ở ô không dính chữ; chữ vẫn thẳng mép khối. */
@@ -1033,7 +1024,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .pay-tools>.image-clip:hover{background:var(--accent-soft);color:var(--accent-ink)}
 .pay-list .pay-tools>.image-clip:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .pay-list .pay-tools>.row-more{width:40px;height:32px}
-/* Ô đang sửa đè lên đúng chỗ của chữ, nên dòng không cao lên và các cột không nhảy; nằm trên cả dòng phiếu ở cột bên. */
+/* Ô đang sửa đè lên đúng chỗ của chữ, nên dòng không cao lên và các cột không nhảy; nằm trên cả dòng phiếu bên dưới. */
 .pay-kept>.pay-row:has(.saved-receipt-input){z-index:2}
 .pay-list tr.pay-row>td:has(>.saved-receipt-input),.pay-list .pay-note:has(.saved-receipt-input){position:relative;overflow:visible}
 .pay-list .saved-receipt-input{box-sizing:border-box;position:absolute;top:50%;left:-7px;z-index:3;width:110px;height:28px;margin:-14px 0 0;padding:0 6px}
@@ -1055,8 +1046,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-fold{display:none}
 .pay-fold::after{content:"▾" / "";margin-left:4px}.pay-fold[aria-expanded="true"]::after{content:"▴" / ""}
 .pay-fold.over-3{display:block}
-@container phieu (min-width:712px){.pay-fold{display:none}.pay-fold.over-4{display:block}}
-@container phieu (min-width:1084px){.pay-fold.over-4{display:none}.pay-fold.over-6{display:block}}
 /* Phiếu đã hủy: chữ nhạt dưới danh sách, không tính tiền. */
 .pay-list>.pay-voided{display:block}.pay-list .void-trace{display:block}
 .pay-list .void-trace>td{display:flex;align-items:center;gap:6px;box-sizing:border-box;height:auto;min-height:32px;padding:0;border:0;border-top:1px solid var(--line-soft);background:none;color:var(--ink-2);font-size:14px}
@@ -1622,6 +1611,64 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .saved-strip span{flex:1 1 100%}
 }
 @media print{:is(.entry-drawer,.saved-strip){display:none}}
+/* Sổ khách V7 — giấy nhớ của khách, bên phải phiếu thu (GHI-CHU-KHACH-01, so-khach-v7-ghi-chu-khach-ui.js). Màu xanh nhạt sẵn có của web,
+ * cùng xanh với góc báo ghi chú ở ô bảng chuyến. Khối cao 96px, bằng tháng ít phiếu nhất, nên có hay không có tờ nào thì bảng chuyến vẫn ở chỗ cũ. */
+:root{--sticky:var(--accent-soft);--sticky-on:var(--heat-2);--sticky-line:var(--control-line)}
+.month-summary-layout:has(>.pin-board){grid-template-columns:var(--c1) minmax(0,1fr) auto}
+.month-summary-layout:has(>.pin-board)>.month-pay-slot{padding-right:16px}
+.pin-board{display:flex;gap:8px;align-self:start;box-sizing:border-box;height:96px;padding:6px 16px 6px 0}
+.pin-note{display:flex;flex-direction:column;box-sizing:border-box;width:156px;height:84px;min-height:0;margin:0;padding:6px 8px 5px;border:0;border-radius:var(--radius-sm);background:var(--sticky);box-shadow:var(--shadow);color:var(--ink);font:inherit;font-size:14px;line-height:18px;text-align:left;cursor:pointer}
+/* Ảnh của tờ nằm cạnh chữ, chiếm cả tờ khi không có chữ; cỡ tờ không đổi. */
+.pin-body{display:flex;flex:1;gap:6px;min-width:0;min-height:0}
+.pin-text{display:-webkit-box;flex:1;min-width:0;min-height:0;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.pin-thumb{display:block;box-sizing:border-box;width:48px;height:54px;border-radius:var(--radius-sm);background:var(--surface);color:var(--ink-2);font-size:13px;line-height:17px;object-fit:cover}
+.pin-thumb:only-child{width:100%}
+.pin-note small{overflow:hidden;color:var(--ink-2);font-size:13px;line-height:17px;text-overflow:ellipsis;white-space:nowrap}
+.pin-note:hover,.pin-more:hover{background:var(--sticky-on)}
+.pin-side{display:flex;flex-direction:column;gap:4px;width:44px}.pin-side.is-wide{width:156px}
+.pin-side button{flex:1;min-height:0;margin:0;padding:0;border:1px dashed var(--sticky-line);border-radius:var(--radius-sm);background:none;color:var(--ink-2);font:inherit;font-size:14px;line-height:18px;white-space:nowrap;cursor:pointer}
+.pin-side .pin-more{border:0;background:var(--sticky);color:var(--ink);font-size:13px}
+.pin-side .pin-add:hover{background:var(--sticky);color:var(--ink)}
+/* Hẹp quá thì không có cột riêng: hai nút thành chữ, đứng sau Ghi phiếu thu và Xem cả; hết chỗ thì xuống dòng, không đè lên nút nào. */
+.pay-foot:has(>.is-tight){flex-wrap:wrap;gap:0 20px;height:auto;min-height:32px}
+.pay-foot:has(>.is-tight) button{height:32px}
+.pin-board.is-tight{align-self:auto;height:32px;padding:0}
+.is-tight .pin-side.is-wide{flex-direction:row;gap:20px;width:auto}
+.is-tight .pin-side button{flex:none;border:0;background:none;color:var(--ink-2);font-size:14px}
+.is-tight .pin-side button:hover{background:none;color:var(--ink-2)}
+.pin-board button:focus-visible,.pin-all button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+
+/* Khung gõ và khung mọi tờ: nằm ngoài #app, cùng lớp với hộp phụ phí. */
+.pin-box{position:fixed;z-index:45;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);padding:12px;border-radius:var(--radius-sm);background:var(--sticky);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:14px;line-height:20px}
+.pin-box textarea{display:block;box-sizing:border-box;width:100%;min-height:88px;max-height:40vh;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:20px;resize:vertical}
+.pin-box textarea:focus{outline:0}.pin-box textarea::placeholder{color:var(--ink-2)}
+.pin-box:has(textarea:focus){outline:2px solid var(--accent-ink)}
+.pin-photo{position:relative;margin-bottom:8px}
+.pin-photo-open{display:block;width:100%;min-height:56px;margin:0;padding:0;border:0;background:none;cursor:zoom-in}
+.pin-photo-open img{display:block;max-width:100%;max-height:min(34vh,240px);margin:0 auto;border-radius:var(--radius-sm)}
+.pin-photo-open:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+.pin-photo-off{position:absolute;top:0;right:0}
+.pin-photo-off.cn-btn.is-quiet{background:var(--surface);box-shadow:var(--shadow)}
+.pin-pick,.pin-photo-off{display:grid;flex:none;place-items:center;width:40px;padding:0}
+.pin-view{box-sizing:border-box;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:var(--radius-sm);background:var(--surface);overflow:auto;cursor:zoom-out}
+.pin-view::backdrop{background:var(--scrim)}
+.pin-view img{display:block;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px)}
+.pin-view.is-tall img{width:min(560px,100vw - 48px);max-height:none}
+.pin-error{margin:8px 0 0;color:var(--critical-ink)}
+.pin-foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.pin-foot>span{flex:1;min-width:0;overflow:hidden;color:var(--ink-2);text-overflow:ellipsis;white-space:nowrap}
+.pin-all{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:420px;max-height:min(60vh,420px);overflow-y:auto;background:var(--surface);outline:0}
+.pin-all .pin-note{width:auto;height:auto;min-height:84px}
+.pin-all .pin-text{-webkit-line-clamp:12}
+.pin-all .pin-thumb:only-child{height:96px}
+
+@media (max-width:760px){
+  .month-summary-layout:has(>.pin-board){grid-template-columns:minmax(0,1fr)}
+  .pin-board{height:auto;padding:8px 16px;border-top:1px solid var(--line)}
+  .pin-note{flex:1;height:96px}
+}
+/* Bản in sổ có thể đưa cho khách: giấy nhớ là chuyện trong nhà. */
+@media print{.pin-board,.pin-box{display:none}}
 /* Bảng chuyến Sổ khách trên điện thoại (DIEN-THOAI-CHUYEN-01, specs/v7-so-khach-dien-thoai.md). Lớp ph-* do
    so-khach-v7-phone-ui.js gắn sau mỗi lần vẽ; ngoài @media chúng không đổi gì, trừ nhãn phụ ẩn sẵn. */
 .ph-tag,.ph-route,.ph-dash{display:none}
@@ -1700,17 +1747,16 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 
 /* Phiếu thu trên điện thoại: vẫn mỗi phiếu một dòng, cao 44px cho ngón tay, đang gọn thì còn hai phiếu mới nhất. */
 @media (max-width:760px){
-  .pay-block .pay-kept{--k:var(--kp);--r:var(--rp);--gut:0px;grid-template-rows:repeat(var(--r),44px);margin-right:0}
-  .pay-block.is-folded .pay-kept>.pay-row:nth-last-child(n){display:none}
-  .pay-block.is-folded .pay-kept>.pay-row:nth-last-child(-n+2){display:grid}
-  .pay-block.few .pay-list{width:auto;min-width:0;max-width:none}
+  .pay-kept{grid-auto-rows:44px}
+  .is-folded .pay-kept>.pay-row:nth-last-child(n+3){display:none}
+  .pay-block .pay-list{width:auto;min-width:0;max-width:none}
   .pay-list tr.pay-row>td{height:44px}
   .pay-list tr.pay-row>td.pay-reference{padding-left:12px}
   .pay-list tr.pay-row>td.pay-act{padding-left:4px}
   .pay-tools{margin-right:-10px}
   .pay-list .pay-tools>:is(.image-clip,.row-more){width:auto;min-width:44px;height:44px}
   .pay-none{height:44px}.pay-foot{height:44px}
-  .pay-block .pay-fold{display:none}.pay-block .pay-fold.over-2{display:block}
+  .pay-fold.over-2{display:block}
 }
 
 /* Bảng chuyến dưới 760px: ba cột (số container và tuyến, ngày, thành tiền), mọi ô khác ẩn; chỉ để xem, bấm hàng mở khung chi tiết. */
