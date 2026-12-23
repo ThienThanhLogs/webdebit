@@ -83,6 +83,12 @@ BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
+BanThu.on('POST', '/api/v7/fee-types', body => {
+  const type = { id: Math.max(...feeTypes.map(item => item.id)) + 1, name: body.name.trim(), kind: body.kind, sign: 'positive', system_key: null, active: true,
+    sort: Math.max(...feeTypes.map(item => item.sort)) + 1 };
+  feeTypes.push(type);
+  return type;
+});
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));

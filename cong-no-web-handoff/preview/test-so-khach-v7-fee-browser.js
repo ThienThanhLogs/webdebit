@@ -783,23 +783,51 @@ test('khung phụ phí: bấm ra ngoài thì đóng; còn số chưa lưu thì �
     [['/api/v7/trips/fees/replace', { fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }]]);
 }, twoOther));
 
-test('khung phụ phí: khoản không có trong danh mục thì chọn Khác, ô trống nhắc ghi tên; loại khác thì là ghi chú; tên gửi đi ở ghi chú', async () => withPage(async ({ page, world }) => {
-  const drawer = page.locator('.fee-drawer'), note = drawer.locator('.fee-add-note'), type = drawer.locator('.fee-add-type');
-  const label = () => note.getAttribute('placeholder');
+test('khung phụ phí: tên chưa có thì gõ ngay ở cột Loại, Enter thêm loại rồi ghi khoản; tên không vào Ghi chú, dòng kế tiếp về lại Khác', async () => withPage(async ({ page, world }) => {
+  const drawer = page.locator('.fee-drawer'), type = drawer.locator('.fee-add-type'), name = drawer.locator('.fee-add-name');
   await other(page, 'trip:11').click();
-  assert.equal(await type.locator('option:checked').innerText(), 'Khác');
-  assert.equal(await label(), 'Tên khoản');
-  const named = (await type.locator('option').allInnerTexts()).find(name => name !== 'Khác');
-  await type.selectOption({ label: named });
-  assert.equal(await label(), 'Ghi chú');
-  await type.selectOption({ label: 'Khác' });
-  assert.equal(await label(), 'Tên khoản');
-  await drawer.locator('.fee-add-amount').fill('300000');
-  await note.fill('Phí cân lại');
+  await page.keyboard.type('300000');
+  await type.selectOption({ label: '+ Thêm loại mới…' });
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'fee-add-name');
+  assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '300000');
+  await page.keyboard.press('Enter');
+  assert.match(await drawer.locator('.fee-error').innerText(), /Nhập tên loại mới/);
+  assert.equal(world.catalogRequests.length, 0);
+  await name.fill('  Phí  cân lại ');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.fee-drawer tbody tr').length === 2);
   await settled(page);
-  assert.equal(feePosts(world)[0][1].note, 'Phí cân lại');
+  assert.deepEqual(world.catalogRequests.map(({ name: text, kind }) => ({ text, kind })), [{ text: 'Phí cân lại', kind: 'service' }]);
+  const made = world.feeTypes.find(item => item.name === 'Phí cân lại');
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+    [['/api/v7/trips/fees/add', { targets: [{ trip_id: 11 }], fee_type_id: made.id, amount_vnd: '300000' }]]);
+  assert.equal(await drawer.locator('tbody tr').last().locator('.fee-line-type option:checked').innerText(), 'Phí cân lại');
+  assert.equal(await type.locator('option:checked').innerText(), 'Khác');
+}, twoOther));
+
+test('khung phụ phí: gõ tên đã có (khác dấu, chữ hoa) thì chọn loại đó và chờ Enter, không thêm loại trùng; Esc ở ô tên là quay lại danh sách', async () => withPage(async ({ page, world }) => {
+  const drawer = page.locator('.fee-drawer'), type = drawer.locator('.fee-add-type'), name = drawer.locator('.fee-add-name');
+  await other(page, 'trip:11').click();
+  await drawer.locator('.fee-amt').first().click();
+  await page.keyboard.press('Escape');   // thôi sửa một khoản cũng không đóng cả khung
+  assert.equal(await drawer.isVisible(), true);
+  await drawer.locator('.fee-add-amount').fill('300000');
+  await type.selectOption({ label: '+ Thêm loại mới…' });
+  await page.keyboard.press('Escape');
+  assert.equal(await name.count(), 0);
+  assert.equal(await type.locator('option:checked').innerText(), 'Khác');
+  assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '300000');
+  await type.selectOption({ label: '+ Thêm loại mới…' });
+  await name.fill('BAO  hiem');
+  await page.keyboard.press('Enter');
+  assert.match(await drawer.locator('.fee-error').innerText(), /Đã có loại Bảo hiểm/);
+  assert.equal(await type.locator('option:checked').innerText(), 'Bảo hiểm');
+  assert.deepEqual([world.catalogRequests.length, feePosts(world).length], [0, 0]);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.fee-drawer tbody tr').length === 2);
+  await settled(page);
+  assert.equal(world.catalogRequests.length, 0);
+  assert.equal(feePosts(world)[0][1].fee_type_id, world.feeTypes.find(item => item.name === 'Bảo hiểm').id);
 }, twoOther));
 
 test('khung phụ phí và menu Thêm cột phí: còn số chưa lưu thì menu không mở, Enter lưu khoản chứ không thêm cột; lưu rồi thì menu mở như thường', async () => withPage(async ({ page, world }) => {

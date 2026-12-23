@@ -12,9 +12,9 @@ Khung Chi tiết phụ phí của Sổ khách là hộp nhỏ ngay cạnh ô Kh�
 4. **Khoản đang có trông như chữ,** rê chuột hay Tab tới mới hiện viền ô. Bỏ nhãn "cột riêng", dòng ngày và đơn giá ở đầu khung: dòng chuyến ngay cạnh đã ghi. "Tổng phụ phí" chỉ hiện khi phép tính Thành tiền không nói được số đó.
 5. **Bấm ra ngoài là đóng.** Còn số chưa lưu thì hộp ở lại và ghi "Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ."; ghi chú đang gõ thì được lưu. Lúc đó cú bấm không tới trang, nên menu Thêm cột phí hay nút khác không mở và không giành phím Enter.
 6. **Thêm một khoản cho nhiều chuyến** dùng cùng hộp, mở cạnh nút trên thanh việc làm, ở lại để tích thêm chuyến.
-7. **Khoản không có trong danh mục** thì chọn Khác rồi ghi tên: ô trống cạnh loại Khác nhắc "Tên khoản", loại khác thì nhắc "Ghi chú". Không cho gõ loại mới ngay trong hộp; loại mới vẫn do quản lý thêm ở Quản trị › Loại phụ phí. Người dùng hỏi 23/12/2026 "what if user need to add a different name?"; cách làm là ĐỀ XUẤT.
+7. **Loại chưa có trong danh mục thì thêm ngay ở cột Loại:** mục cuối danh sách "+ Thêm loại mới…" đổi ô đó thành ô gõ tên. Enter thêm loại vào danh mục dùng chung mọi sổ rồi ghi khoản. Tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì chọn loại đó, không thêm loại trùng. Ai mở được Sổ khách cũng thêm được (API vốn đã cho); đổi tên, chi hộ và ngừng dùng vẫn chỉ quản lý làm ở Quản trị › Loại phụ phí ([COT-PHU-PHI-02](cot-phu-phi-02.md) (5)). Người dùng 23/12/2026 hỏi "what if user need to add a different name?", rồi bác cách ghi tên vào ô ghi chú vì dễ nhầm; cách làm và quyền thêm là ĐỀ XUẤT.
 
-Không đổi lệnh gửi lên, phép tính, câu hỏi lại khi Thành tiền đổi, API, DB hay quyền.
+Thêm loại dùng lệnh thêm loại đã có. Ngoài ra không đổi lệnh gửi lên, phép tính, câu hỏi lại khi Thành tiền đổi, API, DB hay quyền.
 
 ## Ngày / nguồn
 
