@@ -124,13 +124,17 @@
     if (!box || !open) return;
     const [max, pagePx] = open.v4 ? [narrow() ? 0.74 : 1.25, 1123] : [0.82, 1209];   // v4: A4 ngang 297mm; v3: trang kê 297mm + lề 0,9in
     const room = target.documentElement.clientWidth - 24;          // body padding 12px hai bên
-    // v4 luôn vừa bề ngang khung (điện thoại tối đa .74, màn rộng 1.25); v3 chỉ thu trên điện thoại như cũ.
-    box.style.zoom = (open.v4 || narrow()) && room > 0 ? String(Math.min(max, Math.floor((room / pagePx) * 100) / 100)) : '';
+    // v4 luôn vừa bề ngang khung (điện thoại tối đa .74, màn rộng 1.25); v3 chỉ thu trên điện thoại như cũ. Màn rộng mà đủ cao để thấy
+    // trọn một tờ (A4 794px + 16px hở dưới) thì thu vừa cả tờ: khỏi cuộn, khối PAYMENT luôn thấy. Từ .92 (chữ bảng 12px còn 11px) để dải
+    // báo lọc kho hiện ra (34px) thì tờ chỉ nhỏ đi chút, không nhảy sang cỡ vừa bề ngang.
+    const pane = dialog.querySelector('.debit-body').clientHeight, whole = (pane - 24) / 810;
+    const fit = Math.min(max, room / pagePx, open.v4 && !narrow() && whole >= 0.92 ? whole : Infinity);
+    box.style.zoom = (open.v4 || narrow()) && room > 0 ? String(Math.floor(fit * 100) / 100) : '';
     if (!open.v4) return;
     // Màn rộng: khung cao bằng cả tờ, cuộn ở .debit-body, để vùng chọn nằm trên tờ và trôi cùng tờ. Tính cả khoảng hở dưới trang cuối
     // (16px theo cỡ thu phóng) và lề khung 12px: thiếu vài px là khung hiện thêm một thanh cuộn thứ hai.
     const last = box.lastElementChild?.getBoundingClientRect().bottom ?? 0;
-    frame.style.height = narrow() ? '' : `${Math.ceil(last + 16 * Number(box.style.zoom || 1) + 12)}px`;
+    frame.style.height = narrow() ? '' : `${Math.max(pane, Math.ceil(last + 16 * Number(box.style.zoom || 1) + 12))}px`;
     placeSpots();
   }
   addEventListener('resize', () => {
@@ -260,7 +264,7 @@
       + (bookVat() ? `<label class="dn4-check dn4-vat is-book"><span>VAT 8%</span> <select name="vat" aria-label="VAT 8%" disabled title="${BOOK_VAT[bookVat()]}. Đổi bằng nút VAT trên thanh bảng chuyến">`
         + `<option selected>${BOOK_VAT[bookVat()]}</option></select></label>`
         : `<label class="dn4-check dn4-vat"><span>VAT 8%</span> <select name="vat" aria-label="VAT 8%" title="Cột VAT 8%">${VAT_CHOICES.map(([value, text]) =>
-        `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${text}</option>`).join('')}</select><b class="dn4-add" aria-hidden="true">+VAT</b>${caret}</label>`)
+        `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`)
       + `<label class="dn4-check dn4-status"><input type="checkbox" name="accountStatus"${open.state.accountStatus ? ' checked' : ''}> <span>In thêm ACCOUNT STATUS</span><small class="dn4-why"></small></label>`;
   }
   // Ô gõ tìm: bấm vào là thả cả danh sách (chữ trong ô xóa, chữ cũ thành gợi ý), gõ là lọc, bỏ dấu khi so; rời ô thì hiện lại lựa chọn.
@@ -281,12 +285,15 @@
     const jump = dialog.querySelector('.dn4-jump');
     jump.classList.toggle('is-empty', empty);
     jump.querySelector('span').innerHTML = empty ? 'Chưa chọn tài khoản nhận tiền' : `Nhận tiền vào <b>${escape(option.main)}</b> ${escape(option.brief)}`;
+    jump.querySelector('i').textContent = empty ? 'Chọn' : 'Đổi';
   }
   // ---- Màn rộng: chọn thẳng trên tờ debit (DEBIT-TREN-TO-01, người dùng 23/12/2026). ----
   // Tờ debit vẫn nằm nguyên trong khung xem trước (đúng HTML đem in); vùng chọn là lớp riêng phủ lên trên, nên không lọt vào Excel hay
   // PDF. Cùng một bộ ô chọn cho hai bố cục: điện thoại xếp thành cột như cũ, màn rộng thì đặt vào đúng chỗ in của nó trên tờ.
   const FORM_ORDER = ['.dn4-origin', '.dn4-scope', '[data-kind="issuer"]', '[data-kind="account"]', '[data-kind="bill"]', '.dn4-warn', '.dn4-vat', '.dn4-status'];
-  const PAPER_ORDER = ['[data-kind="issuer"]', '[data-kind="bill"]', '.dn4-origin', '.dn4-vat', '[data-kind="account"]', '.dn4-status'];   // Tab đi theo thứ tự trên tờ
+  // Thứ đã in trên tờ thì bấm ngay trên tờ (Tab đi theo thứ tự trên tờ). VAT và ACCOUNT STATUS là phần thêm vào, lúc chưa bật thì trên tờ
+  // không có gì để bấm, nên nằm ở đầu hộp.
+  const PAPER_ORDER = ['[data-kind="issuer"]', '[data-kind="bill"]', '.dn4-origin', '[data-kind="account"]'];
   const onPaper = () => Boolean(dialog.querySelector('.dn4.is-paper'));
   function arrange() {
     const panel = dialog.querySelector('.dn4'), part = name => panel.querySelector(name), wide = !narrow();
@@ -298,7 +305,7 @@
     form.append(...(wide ? PAPER_ORDER : FORM_ORDER).map(part).filter(Boolean));
     if (wide) {
       part('.dn4-alerts').append(...[stop, part('.dn4-warn'), part('.dn4-scope')].filter(Boolean));
-      part('header').insertBefore(actions, part('.debit-close'));
+      for (const item of [part('.dn4-vat'), part('.dn4-status'), actions]) part('header').insertBefore(item, part('.debit-close'));
       part('.dn4-sheet').append(form);
     } else {
       actions.prepend(stop);
@@ -318,55 +325,46 @@
         return found;
       });
       return { left: Math.min(...boxes.map(box => box.left)), top: Math.min(...boxes.map(box => box.top)),
-        right: Math.max(...boxes.map(box => box.right)), bottom: Math.max(...boxes.map(box => box.bottom)) };
+        right: Math.max(...boxes.map(box => box.right)), bottom: Math.max(...boxes.map(box => box.bottom)), line: boxes[0].height };
     };
     const put = (name, left, top, right, bottom) => {
       Object.assign(dialog.querySelector(name).style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
     };
-    const CARET = 30;   // chỗ cho mũi tên ở góc phải dưới
-    const spot = (kind, box, limit = Infinity) => put(`[data-kind="${kind}"] .dn4-hot`, box.left - 8, box.top - 4, Math.min(box.right + CARET, limit), box.bottom + 4);
-    const letter = page.querySelector('[data-blk="LH"] > div').children;   // tên công ty, tiêu đề DEBIT-…, dòng địa chỉ
-    spot('issuer', words(letter[0], letter[2]));
-    spot('bill', words(page.querySelector('[data-blk="INFO"] > div').firstElementChild));
+    // Như ô Excel: ô chỉ ôm phần giá trị in ra (không ôm nhãn BILL TO, PAYMENT), cuối ô chừa chỗ cho nút mũi tên.
+    const cell = (kind, box) => {
+      put(`[data-kind="${kind}"] .dn4-hot`, box.left - 5, box.top - 4, box.right + 28, box.bottom + 4);
+      comboOf(kind).querySelector('.dn4-caret').style.top = `${box.line / 2 - 5}px`;   // nút 18px, giữa dòng chữ đầu
+    };
+    cell('issuer', words(page.querySelector('[data-blk="LH"] > div').firstElementChild));
+    cell('bill', words(page.querySelector('[data-blk="INFO"] > div').firstElementChild.lastElementChild.lastElementChild));
+    const pairs = [...target.querySelector('[data-blk="BOTTOM"] > div').firstElementChild.lastElementChild.children];
+    cell('account', words(...pairs.slice(0, 4).map(pair => pair.lastElementChild)));   // chủ tài khoản, ngân hàng, số, SWIFT; dòng Payment Ref. không chọn
     const head = at(page.querySelector('[data-reftop]')), cells = [...page.querySelectorAll('[data-reftop] > span')];
     const place = cells.findIndex(cell => cell.firstElementChild.textContent === DebitNoteV4.TEXT_COLUMNS[5][0]);
     put('.dn4-origin', at(cells[place]).left - 4, head.top, at(cells[place + 1]).left - 2, head.bottom);
-    const hasVat = open.doc.columns.some(column => column.code === 'VAT'), vat = dialog.querySelector('.dn4-vat');
-    vat.classList.toggle('has-column', hasVat);
-    vat.hidden = Boolean(bookVat()) && !hasVat;
-    if (hasVat) { const cell = at(cells.at(-2)); put('.dn4-vat', cell.left, head.top, cell.right + 4, head.bottom); }
-    else put('.dn4-vat', head.right + 3, head.top, at(page).right - 3, head.bottom);   // lề phải của bảng: chỗ cột VAT sẽ thêm vào
-    const bottom = target.querySelector('[data-blk="BOTTOM"] > div'), payment = bottom.firstElementChild;
-    spot('account', words(payment), at(payment).right + 14);
-    // Ô tích đứng ngay trước chỗ in ACCOUNT STATUS; bật hay tắt thì ô vẫn ở nguyên một chỗ.
-    const half = at(bottom).left + at(bottom).width - at(payment).width;
-    Object.assign(dialog.querySelector('.dn4-status').style, { left: `${half - 25}px`, top: `${at(payment).top - 3}px` });
     showJump();
   }
-  // Khối PAYMENT in ở cuối tờ, thường nằm dưới màn: khi chưa thấy nó thì thanh nổi nói tiền đang về tài khoản nào, bấm là tới.
+  // Khối PAYMENT in ở cuối tờ: màn thấp chưa thấy trọn khối đó thì dải ở đáy hộp nói tiền đang về tài khoản nào, bấm là tới và đổi được ngay.
   function showJump() {
     const body = dialog.querySelector('.debit-body');
     if (!body || !open?.v4) return;
     const pane = body.getBoundingClientRect(), spot = comboOf('account').querySelector('.dn4-hot').getBoundingClientRect();
     const jump = dialog.querySelector('.dn4-jump');
-    jump.style.left = `${spot.left - dialog.querySelector('.dn4').getBoundingClientRect().left}px`;   // thẳng mép khối PAYMENT, không che ô tích ở nửa phải tờ
-    jump.hidden = !onPaper() || Boolean(dialog.querySelector('.dn4-pick.is-open')) || (spot.top < pane.bottom - 48 && spot.bottom > pane.top);
+    jump.style.paddingLeft = `${Math.max(12, comboOf('issuer').querySelector('.dn4-hot').getBoundingClientRect().left + 5 - pane.left)}px`;   // chữ thẳng lề trái của tờ
+    jump.hidden = !onPaper() || Boolean(dialog.querySelector('.dn4-pick.is-open')) || (spot.top >= pane.top && spot.bottom <= pane.bottom);
   }
   function openPick(kind) {
     const pick = comboOf(kind), hot = pick.querySelector('.dn4-hot'), card = pick.querySelector('.dn4-card'), list = pick.querySelector('.dn4-list');
     hot.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     pick.classList.add('is-open');
     pick.querySelector('input').focus({ preventScroll: true });   // vào ô là danh sách thả ra (focusin)
-    const body = dialog.querySelector('.debit-body'), pane = body.getBoundingClientRect(), spot = hot.getBoundingClientRect();
-    const sheet = dialog.querySelector('.dn4-sheet').getBoundingClientRect();
-    // Mở xuống dưới; thiếu chỗ thì mở lên trên, trên cũng chật (khối PAYMENT ở cuối tờ) thì mở sang phải.
-    const below = pane.bottom - spot.bottom, above = spot.top - pane.top, right = pane.left + body.clientWidth - card.offsetWidth - 8;
-    const beside = below < 300 && above < 400 && spot.right + 8 <= right, up = !beside && below < 300 && above > below;
-    list.style.maxHeight = `${Math.max(120, Math.min(320, (beside ? pane.height : up ? above : below) - 16 - (card.offsetHeight - list.offsetHeight)))}px`;
-    if (up) list.style.height = `${list.offsetHeight}px`;   // mở lên trên: giữ chiều cao để ô gõ không nhảy khi danh sách ngắn lại
-    const left = beside ? spot.right + 8 : Math.max(pane.left + 8, Math.min(spot.left, right));
-    const top = beside ? Math.max(pane.top + 8, Math.min(spot.top, pane.bottom - card.offsetHeight - 8)) : up ? spot.top - card.offsetHeight - 4 : spot.bottom + 4;
-    Object.assign(card.style, { left: `${left - sheet.left}px`, top: `${top - sheet.top}px` });
+    // Gõ thẳng vào ô như Excel: ô gõ nằm đè lên dòng đầu của ô, danh sách thả ngay dưới; sát đáy màn thì danh sách thả lên trên.
+    const pane = dialog.querySelector('.debit-body').getBoundingClientRect(), spot = hot.getBoundingClientRect(), sheet = dialog.querySelector('.dn4-sheet').getBoundingClientRect();
+    const typing = card.offsetHeight - list.offsetHeight, below = pane.bottom - spot.top - typing - 12, above = spot.top - pane.top - 12, up = below < 200 && above > below;
+    list.style.maxHeight = `${Math.min(320, up ? above : below)}px`;
+    card.classList.toggle('is-up', up);
+    Object.assign(card.style, { left: `${spot.left - sheet.left}px`, width: `${Math.max(420, spot.width)}px`,
+      top: up ? '' : `${spot.top - sheet.top}px`, bottom: up ? `${sheet.bottom - spot.top - typing}px` : '' });
     showJump();
   }
   function openList(kind, query = '') {
@@ -526,7 +524,7 @@
       + `<div class="dn4-alerts"></div><div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field dn4-origin"><span>Kho / Nơi đóng hàng</span><select name="origin" title="Lọc theo kho" aria-describedby="dn4-scope"></select>${caret}</label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" role="status" hidden></div>`
       + '<div class="dn4-actions"><p class="debit-checks" role="status" hidden></p><button type="button" class="debit-excel dn4-primary">Tải Excel</button><button type="button" class="debit-print">PDF</button></div></div>'
       + '<div class="debit-body"><div class="dn4-sheet"><iframe class="debit-preview" title="Xem trước debit note" tabindex="-1"></iframe></div></div>'
-      + '<button type="button" class="dn4-jump" hidden><span></span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button></div></div>';
+      + '<button type="button" class="dn4-jump" hidden><span></span><i></i></button></div></div>';
     dialog.hidden = false;
     arrange();
     dialog.querySelector('.debit-body').addEventListener('scroll', showJump, { passive: true });
@@ -673,7 +671,7 @@
     } else if (event.target.closest('.dn4-jump')) {
       const hot = comboOf('account').querySelector('.dn4-hot');
       hot.scrollIntoView({ block: 'center', behavior: 'instant' });
-      hot.focus({ preventScroll: true });
+      openPick('account');
     }
     else if (open?.v4 && event.target.matches('.dn4-combo input') && comboOf(kindOf(event.target)).querySelector('.dn4-list').hidden) {
       event.target.value = '';   // bấm lại vào ô đang chọn (sau khi đã chọn một dòng) thì thả lại cả danh sách
@@ -685,7 +683,7 @@
   dialog.addEventListener('focusin', event => {
     const kind = open?.v4 && event.target.matches('.dn4-combo input') && kindOf(event.target);
     if (!kind) return;
-    event.target.placeholder = chosen(kind).main;
+    event.target.placeholder = onPaper() ? PICKS.find(([name]) => name === kind)[2] : chosen(kind).main;   // màn rộng: lựa chọn cũ có dấu ✓ trong danh sách
     event.target.value = '';
     openList(kind);
   });

@@ -154,58 +154,69 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-msg{margin:0 0 12px;padding:8px 10px;border-radius:var(--radius-md);background:var(--accent-soft);white-space:pre-line}
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:var(--control-ink);background:var(--control-ink);color:#fff;font-weight:600}
-/* Màn rộng (DEBIT-TREN-TO-01, 23/12/2026): tờ debit chiếm gần hết màn, chọn thẳng trên tờ. Lớp .dn4-form phủ lên tờ, mỗi vùng chọn đặt
-   đúng chỗ in của nó (so-khach-v7-debit-ui.js, placeSpots); ô gõ tìm mở cạnh vùng đó. Các phần dưới đây ẩn trên điện thoại. */
-.dn4-hot,.dn4-jump,.dn4-caret,.dn4-add,.dn4-why,.dn4-alerts{display:none}
-.debit-dialog:has(.is-paper){padding:8px}
-.dn4.is-paper{position:relative;width:100%;max-width:none;height:100%}
+/* Màn rộng (DEBIT-TREN-TO-01, 23/12/2026): tờ debit chiếm cả màn, chọn thẳng trên tờ. Lớp .dn4-form phủ lên tờ, mỗi vùng chọn đặt đúng
+   chỗ in của nó (so-khach-v7-debit-ui.js, placeSpots); ô gõ tìm mở cạnh vùng đó. Các phần dưới đây ẩn trên điện thoại. */
+.dn4-hot,.dn4-jump,.dn4-caret,.dn4-why,.dn4-alerts{display:none}
+.debit-dialog:has(.is-paper){padding:0}
+.dn4.is-paper{position:relative;width:100%;max-width:none;height:100%;border-radius:0}
 .is-paper .dn4-side{display:contents}
-.is-paper .dn4-actions{flex-wrap:nowrap;padding:0;border:0;background:none}
-.is-paper .dn4-actions button{min-height:40px;padding:0 18px;font-size:15px}
+/* Đầu hộp một hàng: tên và tóm tắt | tháng, VAT, ACCOUNT STATUS | xuất | đóng. */
+.is-paper>header{flex-wrap:wrap;gap:8px;padding:8px 8px 8px 20px;background:#fff}
+.is-paper .dn4-head{flex:1 1 200px}
+.is-paper .dn4-month,.is-paper .dn4-vat{box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px}
+.is-paper .dn4-vat{gap:0;padding-left:10px}.is-paper .dn4-vat>span{color:var(--ink-2)}
+.is-paper .dn4-month,.is-paper .dn4-vat select{field-sizing:content}
+.is-paper .dn4-vat select{height:40px;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;font-weight:600}
+.is-paper .dn4-vat.is-book{border-color:var(--line)}.is-paper .dn4-vat.is-book select{opacity:1;cursor:help}
+.is-paper .dn4-status{min-height:40px;margin:0;padding:0 8px;font-size:14px;white-space:nowrap;cursor:pointer}
+.is-paper .dn4-status:has(input:disabled){color:var(--ink-3);cursor:default}
+.is-paper .dn4-why{display:inline;margin-left:-4px;font-size:13px}.is-paper .dn4-why:empty{display:none}
+.is-paper .dn4-actions{flex-flow:row-reverse;padding:0 0 0 12px;border:0;background:none}
+.is-paper .dn4-actions button{min-height:40px;padding:0 18px;font-size:14px}
 .is-paper .dn4-actions .debit-print:not(:disabled){border-color:var(--control-line);background:#fff;color:var(--control-ink)}
 .is-paper .dn4-actions .dn4-primary:not(:disabled){border-color:var(--control-ink);background:var(--control-ink);color:#fff}
-.is-paper .dn4-month{min-height:40px}
+.is-paper>header button:focus-visible,.is-paper>header select:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 .is-paper .dn4-alerts{display:block}
-.is-paper .dn4-alerts>p{margin:0;padding:6px 12px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
+.is-paper .dn4-alerts>p{margin:0;padding:6px 20px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
 .is-paper .dn4-alerts>.debit-checks{background:var(--critical-soft);color:var(--critical-ink);font-weight:600}
 .is-paper .dn4-scope{color:var(--control-ink);background:var(--accent-soft)}.is-paper .dn4-scope:not(.is-filter){display:none}
-.is-paper .debit-body{overflow:hidden scroll;overscroll-behavior:contain;border-radius:0 0 var(--radius-lg) var(--radius-lg)}
+.is-paper .debit-body{overflow:hidden scroll;overscroll-behavior:contain}
 .is-paper .dn4-sheet{position:relative}
 .is-paper .debit-preview{position:static;display:block}
 .is-paper .dn4-form{position:absolute;inset:0;overflow:visible;padding:0;pointer-events:none}
 .is-paper .dn4-pick{margin:0}
-.is-paper :is(.dn4-hot,.dn4-origin,.dn4-vat,.dn4-status){position:absolute;z-index:1;box-sizing:border-box;display:block;min-height:0;margin:0;padding:0;pointer-events:auto}
-/* Vùng chọn: viền mảnh luôn thấy, rê chuột thì nền nhạt; chỗ còn in [Tên trường] màu vàng. */
-.is-paper :is(.dn4-hot,.dn4-origin,.dn4-vat){border:1px solid var(--control-line);border-radius:var(--radius-sm);background:transparent;color:var(--accent-ink);cursor:pointer}
-.is-paper :is(.dn4-hot,.dn4-origin,.dn4-vat:not(.is-book)):hover,.is-paper .is-open>.dn4-hot{border-color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.is-paper .is-empty>.dn4-hot{border-color:var(--warning);background:color-mix(in srgb,var(--warning) 10%,transparent);color:var(--warning)}
-.is-paper .is-empty>.dn4-hot:hover,.is-paper .is-empty.is-open>.dn4-hot{background:color-mix(in srgb,var(--warning) 20%,transparent)}
-.is-paper .dn4-hot:focus-visible,.is-paper :is(.dn4-origin,.dn4-vat):has(select:focus-visible){outline:3px solid var(--accent-ink);outline-offset:1px}
-.is-paper .dn4-caret{display:block;position:absolute;right:4px;bottom:3px;box-sizing:content-box;border:1px solid currentColor;border-radius:var(--radius-sm);background:#fff}
-/* Kho và VAT: ô chọn thật nằm trong suốt trên tiêu đề cột, như nút lọc của Excel; đang lọc thì nút tô đậm. */
-.is-paper .dn4-origin>span,.is-paper .dn4-vat>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.is-paper :is(.dn4-origin,.dn4-vat) select{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+/* Chọn trên tờ theo cách của Excel: ô đổi được có nút mũi tên, rê chuột hiện viền ô, đang chọn thì viền đậm; ô còn in [Tên trường] nền vàng
+   nhạt, nhân lên tờ (multiply) để chữ in vẫn đủ nét. */
+.is-paper :is(.dn4-hot,.dn4-origin){position:absolute;z-index:1;box-sizing:border-box;display:block;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--accent-ink);cursor:pointer;pointer-events:auto}
+.is-paper .dn4-hot::after{content:"";position:absolute;inset:-9px -4px}
+.is-paper .is-empty>.dn4-hot{background:var(--warning-soft);color:var(--warning);mix-blend-mode:multiply}
+.is-paper :is(.dn4-hot,.dn4-origin):hover{outline:1px solid var(--accent)}.is-paper .is-empty>.dn4-hot:hover{outline-color:var(--warning)}
+.is-paper .dn4-hot:focus-visible,.is-paper .dn4-origin:has(select:focus-visible){outline:2px solid var(--accent-ink)}
+.is-paper .dn4-caret{display:block;position:absolute;right:4px;box-sizing:content-box;border:1px solid var(--control-line);border-radius:var(--radius-sm);background:#fff}
+.is-paper .is-empty .dn4-caret{border-color:var(--warning)}
+/* Kho: ô chọn thật nằm trong suốt trên ô tiêu đề cột; đang lọc thì nút tô đậm. */
+.is-paper .dn4-origin>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.is-paper .dn4-origin select{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.is-paper .dn4-origin .dn4-caret{top:auto;bottom:3px}
 .is-paper .dn4-origin.is-filter .dn4-caret{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
-.is-paper .dn4-vat .dn4-caret{right:auto;left:7px}.is-paper .dn4-vat:not(.has-column) .dn4-caret{display:none}
-.is-paper .dn4-vat:not(.has-column)>.dn4-add{display:grid;height:100%;place-items:center;font-size:13px}
-.is-paper .dn4-vat.is-book{border-color:transparent}.is-paper .dn4-vat.is-book select{cursor:help}
-.is-paper .dn4-vat[hidden]{display:none}
-.is-paper .dn4-status{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;color:var(--ink-2);cursor:pointer}
-.is-paper .dn4-status:has(input:checked)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.is-paper .dn4-status:has(input:disabled){cursor:default}
-.is-paper .dn4-why{display:inline;margin-left:-4px;font-size:inherit}
-/* Ô gõ tìm mở ra cạnh vùng chọn. */
+/* Đang chọn: gõ thẳng trong ô (viền đậm), danh sách thả liền ô, dòng đang dùng có dấu ✓. */
 .is-paper .dn4-card{display:none}
-.is-paper .is-open>.dn4-card{display:block;position:absolute;z-index:6;box-sizing:border-box;width:400px;padding:10px 12px 12px;border:1px solid var(--control-line);border-radius:var(--radius-lg);background:#fff;box-shadow:0 8px 24px var(--shadow-pop);pointer-events:auto}
-.is-paper .dn4-card>label{display:block;margin-bottom:6px;font-weight:600;color:var(--control-ink)}
-.is-paper .dn4-combo>svg{top:20px}
-.is-paper .dn4-list{position:static;margin-top:8px;border-color:var(--line-soft);box-shadow:none}
-.is-paper .dn4-pick:not(.no-account) .dn4-note{display:none}
-/* Khối PAYMENT còn nằm dưới màn: thanh nổi nói tiền về tài khoản nào, bấm là tới. */
-.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;bottom:12px;display:flex;align-items:center;gap:8px;max-width:calc(100% - 64px);min-height:40px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:14px;box-shadow:0 4px 14px var(--shadow-pop);cursor:pointer}
-.dn4-jump>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dn4-jump>svg{flex:none}
-.is-paper .dn4-jump:hover{border-color:var(--accent-ink);background:var(--control-hover)}
-.is-paper .dn4-jump.is-empty{border-color:var(--warning);background:var(--warning-soft);color:var(--warning);font-weight:600}
+.is-paper .is-open>.dn4-card{display:block;position:absolute;z-index:6;box-sizing:border-box;border:1px solid var(--control-line);background:#fff;box-shadow:0 8px 24px var(--shadow-pop);pointer-events:auto}
+.is-paper .dn4-card.is-up .dn4-combo{display:flex;flex-direction:column-reverse}
+.is-paper .dn4-card>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.is-paper .dn4-combo>svg{display:none}
+.is-paper .dn4-combo input{min-height:40px;padding:0 10px;border:0;border-radius:0;font-size:15px;font-weight:400}.is-paper .dn4-combo input:focus{outline:2px solid var(--accent-ink)}
+.is-paper .dn4-list{position:static;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}.is-paper .is-up .dn4-list{border-width:0 0 1px}
+.is-paper .dn4-opt{position:relative;padding:6px 36px 6px 10px}.is-paper .dn4-opt:last-child{border-bottom:0}
+.is-paper .dn4-opt b{font-size:14px;font-weight:400}.is-paper .dn4-opt[aria-selected="true"] b{font-weight:600}
+.is-paper .dn4-opt[aria-selected="true"]:not(.is-active,:hover){background:none}
+.is-paper .dn4-opt[aria-selected="true"]::after{content:"✓";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--accent-ink);font-weight:600}
+.is-paper .dn4-card .dn4-note{margin:0;padding:6px 10px;border-top:1px solid var(--line);color:var(--warning)}.is-paper .dn4-pick:not(.no-account) .dn4-note{display:none}
+/* Màn thấp, khối PAYMENT chưa thấy trọn: dải ở đáy hộp nói tiền về tài khoản nào. */
+.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;inset:auto 0 0;display:flex;align-items:center;gap:16px;min-height:40px;padding:0 20px;border:0;border-top:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.dn4-jump>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dn4-jump b{font-weight:600}.dn4-jump>i{flex:none;color:var(--accent-ink);font-style:normal;font-weight:600}
+.is-paper .dn4-jump:hover{background:var(--control-hover)}.is-paper .dn4-jump:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.is-paper .dn4-jump.is-empty{border-color:var(--warning-line);background:var(--warning-soft);color:var(--warning)}.dn4-jump.is-empty>i{color:inherit;text-decoration:underline}
 /* Xuất xong: thẻ tên file và lời nhắn nổi dưới nút Tải Excel, tờ debit vẫn thấy. */
 .is-paper .dn4-done:not([hidden]){position:absolute;z-index:7;top:64px;right:24px;box-sizing:border-box;width:420px;max-height:calc(100% - 80px);padding:4px 16px 16px;border:1px solid var(--control-line);border-radius:var(--radius-lg);background:#fff;box-shadow:0 8px 24px var(--shadow-pop)}
 .pay-list .saved-receipt-input{width:100%;min-width:0;height:30px;padding:0 6px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);background:#fff;font:inherit;color:var(--ink)}

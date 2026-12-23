@@ -83,7 +83,7 @@ Trạng thái: ĐÃ CHỐT 10/11/2026 ([`DEBIT-NOTE-03`](../docs/decisions/debit
 
 ### Luồng (hộp theo luồng D, người dùng chốt 12/11/2026)
 
-Từ 23/12/2026 ([`DEBIT-TREN-TO-01`](../docs/decisions/debit-tren-to-01.md)) các bước 3 và 5 dưới đây là bố cục **điện thoại** (tới 760px). Màn rộng: tờ debit hiện gần hết màn, mỗi ô chọn nằm ở đúng chỗ in của nó trên tờ, bấm vào thì ô gõ tìm mở cạnh đó; Tải Excel, PDF ở đầu hộp; xuất xong lời nhắn là thẻ nổi. Vùng chọn là lớp phủ ngoài khung xem trước (`placeSpots` trong `so-khach-v7-debit-ui.js`), đo từ chữ in thật nên đổi mẫu thì vùng chọn đi theo; không có gì của nó trong Excel hay PDF.
+Từ 23/12/2026 ([`DEBIT-TREN-TO-01`](../docs/decisions/debit-tren-to-01.md)) các bước 3 và 5 dưới đây là bố cục **điện thoại** (tới 760px). Màn rộng: tờ debit hiện hết màn (đủ cao thì thấy trọn tờ), mỗi ô chọn nằm ở đúng chỗ in của nó như ô Excel: nút mũi tên, bấm thì gõ thẳng trong ô, danh sách thả liền dưới; VAT, ACCOUNT STATUS, Tải Excel, PDF ở đầu hộp; xuất xong lời nhắn là thẻ nổi. Ô chọn là lớp phủ ngoài khung xem trước (`placeSpots` trong `so-khach-v7-debit-ui.js`), đo từ chữ in thật nên đổi mẫu thì ô chọn đi theo; không có gì của nó trong Excel hay PDF.
 
 Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm cả loạt"): làm debit note **từng khách, rải rác** khi khách hỏi; công ty đứng tên, tài khoản nhận tiền và tên pháp lý khách **đổi theo từng lần**; xuất xong **gửi file Excel qua Zalo hoặc WeChat**. Thiết kế chọn trên canvas (trang "Debit note: hộp xuất", phương án D).
 
