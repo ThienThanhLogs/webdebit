@@ -13,8 +13,10 @@
 //   1. Địa chỉ luôn là cổng bản thử, tự suy từ WEBDEBIT_WEB_URL; lệnh không nhận địa chỉ nào khác.
 //   2. Máy chủ phải tự nhận là bản sao (`real_copy: true` trong sổ, máy thật không gửi cờ này). Hỏi lại trước mỗi việc.
 //   3. Trong trình duyệt của lệnh, chỉ các lệnh ghi ở DUONG_GHI và đúng mã sổ đang thử được đi; lệnh ghi khác bị chặn và tính là hỏng.
+// Lệnh cũng chờ khi bản thử đang bận: có lượt Deploy hao (khởi động lại bản thử, so số sổ trước và sau) hoặc quanh giờ làm mới DB 04:30.
 // Chỉ in tên việc, mã sổ và số bịa do lệnh gõ; không in tên khách, số container hay số tiền của sổ.
 'use strict';
+const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,6 +29,7 @@ const TOI_DA_SO = 12;   // tự chọn sổ thì đọc tối đa chừng này s
 const DUONG_GHI = new Set(['/api/v7/trips/fees/set', '/api/v7/trips/price', '/api/v7/receipts', '/api/v7/receipts/void', '/api/v7/rows/delete/preview']);
 // Trang tự gửi các nhịp này lúc mở hay lúc báo lỗi, không phải lệnh sổ: chặn im lặng.
 const NHIP = ['/api/v7/presence', '/api/v7/client-log'];
+const LAM_MOI = ['04:25', '04:45'];   // giờ VN, quanh lượt làm mới DB bản thử lúc 04:30
 
 // ---- Khóa ----
 /** Địa chỉ bản thử, cùng máy với web thật nhưng luôn ở cổng riêng của bản thử. */
@@ -41,6 +44,18 @@ function xetLuot({ method, url, body }, { goc, so, banSao }) {
   if (NHIP.some(duong => to.pathname.startsWith(duong))) return 'chan';
   if (method === 'GET') return cungMay ? 'di' : 'chan';
   return cungMay && banSao && method === 'POST' && DUONG_GHI.has(to.pathname) && body?.customer_id === so ? 'di' : 'la';
+}
+
+/** Lý do phải chờ, hoặc null khi bản thử rảnh. `luotDeploy`: trạng thái các lượt Deploy hao gần đây, null khi không hỏi được GitHub. */
+function lyDoCho(luc, luotDeploy) {
+  const gio = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(luc);
+  if (gio >= LAM_MOI[0] && gio <= LAM_MOI[1]) return `đang trong giờ làm mới DB bản thử (${LAM_MOI.join(' tới ')} giờ VN)`;
+  if (!luotDeploy) return 'không hỏi được GitHub có lượt Deploy hao nào đang chạy không (cần gh đã đăng nhập)';
+  return luotDeploy.some(status => status !== 'completed') ? 'đang có lượt Deploy hao chạy hoặc xếp hàng' : null;
+}
+function cacLuotDeploy() {
+  const run = spawnSync('gh', ['run', 'list', '--workflow', 'deploy-hao.yml', '--limit', '10', '--json', 'status'], { cwd: __dirname, encoding: 'utf-8', timeout: 30_000, windowsHide: true });
+  try { return run.status === 0 ? JSON.parse(run.stdout).map(item => item.status) : null; } catch { return null; }
 }
 
 // ---- Sổ ----
@@ -248,6 +263,8 @@ async function main() {
   const { opts, loi } = docThamSo(process.argv.slice(2));
   if (!process.env.WEBDEBIT_WEB_URL) loi.push('Thiếu WEBDEBIT_WEB_URL (địa chỉ web thật, đặt ở biến môi trường của máy, không ghi vào repo).');
   if (loi.length) { loi.forEach(line => console.error(`LỖI: ${line}`)); process.exit(64); }
+  const cho = lyDoCho(new Date(), cacLuotDeploy());
+  if (cho) { console.error(`CHỜ: ${cho}. Chưa gõ gì; chạy lại sau.`); process.exit(75); }
   const goc = diaChiBanThu(process.env.WEBDEBIT_WEB_URL);
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: true });
@@ -266,4 +283,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { chonO, dauTien, diaChiBanThu, docThamSo, gonLoi, thuGhi, xetLuot, DUONG_GHI };
+module.exports = { chonO, dauTien, diaChiBanThu, docThamSo, gonLoi, lyDoCho, thuGhi, xetLuot, DUONG_GHI };

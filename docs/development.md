@@ -353,8 +353,9 @@ chứng minh số nằm trong PostgreSQL; trước đó chỗ này phải nhờ 
   của bản thử); sau `Deploy hao` thì chạy không cờ.
 - **Không ghi được vào máy thật:** địa chỉ luôn là cổng bản thử; máy chủ phải tự nhận là bản sao (`real_copy`) trước mỗi việc; lệnh ghi ngoài danh
   sách hoặc sang sổ khác bị chặn ngay trong trình duyệt. Kết quả chỉ có mã sổ và số bịa do lệnh gõ.
-- **Để lại gì:** Lịch sử của sổ trên bản thử có vài dòng đứng tên login chạy lệnh, mất ở lượt làm mới 04:30. Đừng chạy lúc `Deploy hao` hay một
-  migration đang dùng bản thử: bản thử chỉ có một kết nối DB.
+- **Để lại gì:** Lịch sử của sổ trên bản thử có vài dòng đứng tên login chạy lệnh, mất ở lượt làm mới 04:30.
+- **Tự chờ (thoát 75, chưa gõ gì):** khi có lượt `Deploy hao` chạy hay xếp hàng (lượt đó khởi động lại bản thử và so số sổ trước, sau), khi không hỏi
+  được GitHub, và từ 04:25 tới 04:45. Migration áp tay lên bản thử thì lệnh không biết: hỏi phiên đang làm trước.
 - **Chưa thay được:** bản thử không phải web thật, nên [`SUA-LOI-01`](decisions/sua-loi-01.md) (3) vẫn cần thấy triệu chứng hết trên web thật. Lệnh
   chưa thử tháng cũ, điện thoại, dòng sổ gốc hay hai người cùng sửa. Không chạy trong CI (runner không vào được bản thử).
 

@@ -2,7 +2,7 @@
 // Phần gõ thật ở cong-no-web-handoff/preview/test-thu-ghi-staging-browser.js.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { chonO, dauTien, diaChiBanThu, docThamSo, gonLoi, xetLuot, DUONG_GHI } = require("./thu-ghi-staging.js");
+const { chonO, dauTien, diaChiBanThu, docThamSo, gonLoi, lyDoCho, xetLuot, DUONG_GHI } = require("./thu-ghi-staging.js");
 
 const goc = "https://web.test:8446", FEE = "/api/v7/trips/fees/set";
 const khoa = { goc, so: 5, banSao: true };
@@ -28,6 +28,16 @@ test("đọc trong bản thử thì đi; máy khác, nhịp đang xem và ghi c�
   assert.equal(xetLuot({ method: "GET", url: "https://web.test:8443/api/v7/ledger" }, khoa), "chan");
   assert.equal(xetLuot(ghi(`${goc}/api/v7/client-log`), khoa), "chan");
   assert.equal(xetLuot(ghi(`${goc}/api/v7/presence`), khoa), "chan");
+});
+
+test("bản thử đang bận thì chờ: có lượt deploy chưa xong, không hỏi được GitHub, hoặc quanh giờ làm mới DB", () => {
+  const ranh = new Date("2026-12-23T18:00:00Z"), xong = ["completed", "completed"];   // 01:00 giờ VN
+  assert.equal(lyDoCho(ranh, xong), null);
+  for (const status of ["in_progress", "queued", "waiting", "pending"]) assert.match(lyDoCho(ranh, ["completed", status]), /Deploy hao/, status);
+  assert.match(lyDoCho(ranh, null), /không hỏi được GitHub/);
+  assert.equal(lyDoCho(new Date("2026-12-23T21:24:00Z"), xong), null);
+  for (const gio of ["21:25", "21:30", "21:45"]) assert.match(lyDoCho(new Date(`2026-12-23T${gio}:00Z`), xong), /làm mới DB/, gio);
+  assert.equal(lyDoCho(new Date("2026-12-23T21:46:00Z"), xong), null);
 });
 
 const trip = (id, more = {}) => ({ id, month: "2026-09-01", unit_price_vnd: "5000000", other_fee_vnd: null, amount_vnd: "5000000", is_missing_price: false, review_reason: null, fee_lines: [], ...more });
