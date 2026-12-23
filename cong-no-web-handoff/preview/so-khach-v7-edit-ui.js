@@ -70,7 +70,8 @@
       const input = td.querySelector('input');
       input.focus(); input.select();
       let state = 'editing';
-      const askRow = () => td.closest('tr')?.nextElementSibling?.classList.contains('move-ask') ? td.closest('tr').nextElementSibling : null;
+      // Chỉ câu hỏi chuyển tháng của ô này; câu hỏi giá là của ô Đơn giá, ô chữ cùng hàng đóng lại thì không kéo theo.
+      const askRow = () => td.closest('tr')?.nextElementSibling?.matches('.move-ask:not(.price-ask)') ? td.closest('tr').nextElementSibling : null;
       const restore = () => { state = 'done'; askRow()?.remove(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn.
       function askMove(value, before) {

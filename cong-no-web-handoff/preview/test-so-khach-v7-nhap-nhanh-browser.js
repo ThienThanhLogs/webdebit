@@ -222,7 +222,9 @@ const press = async (page, keys) => { for (const key of keys) await (/^\d+$/.tes
 test('đơn giá lạ, gõ theo đà không ghi: Tab, Enter, phím cách, gõ tiếp hai ô phí; Esc về ô với số đã gõ, Esc nữa trả giá cũ', async () => {
   const runs = [['38', 'Tab', 'Enter'], ['0', 'Tab', 'Enter'], ['45000000000000', 'Tab', 'Enter'], ['38', 'Tab', 'Space'], ['38', 'Shift+Tab', 'Enter'],
     ['38', 'Tab', 'Tab', 'Enter'], ['38', 'Tab', 'Tab', 'Space'], ['38', 'Enter', 'Tab', 'Enter'], ['38', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Enter'],
-    ['38', 'Tab', '500000', 'Tab', '300000', 'Enter']];
+    ['38', 'Tab', '500000', 'Tab', '300000', 'Enter'],
+    // phím → để về cuối số rồi gõ nốt sáu số 0: phím nào không phải câu trả lời thì về lại "Sửa lại"
+    ['38', 'Enter', 'ArrowRight', '000000', 'Enter'], ['38', 'Tab', 'ArrowRight', 'Tab', 'Enter'], ['38', 'Enter', 'ArrowRight', 'Backspace', 'Enter']];
   for (const spot of [TRIP, LEGACY]) for (const [typed, ...keys] of runs) await withPage(async ({ page, world }) => {
     const { cell, errors, old } = await odd(page, spot, typed), name = `${spot} ${typed} ${keys.join(' ')}`;
     await press(page, keys.slice(0, -1));
@@ -265,6 +267,11 @@ test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là đ
       await cell.locator('input').evaluate(input => input.dispatchEvent(new FocusEvent('blur')));
       await press(page, ['000000', 'Tab', 'Enter']);
     },
+    'Ctrl+Z khi đang hỏi rồi bấm Ghi: số trong ô không còn là số đã hỏi': async (page, cell) => {
+      await press(page, ['Escape', '38', 'Enter', 'Control+z']);   // gõ đè lên ô đang đứng: chữ số đầu do trang điền nên hoàn tác còn lại "3"
+      assert.notEqual(await cell.locator('input').inputValue(), '38', 'lượt hoàn tác có tác dụng thật');
+      await page.locator('.price-yes').click();
+    },
     'Tab ngược vào câu hỏi từ hàng dưới': async page => {
       await page.keyboard.press('Enter');
       await page.locator('.price-ask').evaluate(ask => [...document.querySelectorAll('button,a[href],input,[tabindex="0"]')]
@@ -281,11 +288,25 @@ test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là đ
   });
 });
 
+test('đơn giá lạ, sang sửa ô chữ khác cùng hàng rồi thôi: câu hỏi còn đó, quay lại ô sửa đúng giá thì lưu được', async () => {
+  for (const [spot, other] of [[TRIP, 'tr[data-row="trip-11"] .info-edit[data-field="carrier"]'], [LEGACY, '.info-edit[data-kind="legacy"][data-id="21"][data-field="container"]']])
+    await withPage(async ({ page, world }) => {
+      const { cell, errors } = await odd(page, spot);
+      await page.locator(other).click();
+      await page.locator(`${other} input`).press('Escape');
+      assert.equal(await page.locator('.price-ask').count(), 1, `${spot}: ô khác đóng thì không kéo theo câu hỏi về giá`);
+      await cell.locator('input').click();
+      await press(page, ['Control+a', '38000000', 'Enter']);
+      await settled(page);
+      assert.deepEqual([writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), errors], [['38000000'], []], spot);
+    });
+});
+
 test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi rồi Enter; giá thường rồi Tab vẫn lưu ngay và sang ô kế', async () => {
   for (const spot of [TRIP, LEGACY]) await withPage(async ({ page, world }) => {
     await odd(page, spot);
-    await press(page, ['Tab', 'ArrowRight']);
-    assert.equal(await focused(page), 'price-yes');
+    await press(page, ['Tab', 'ArrowRight', 'ArrowRight']);
+    assert.equal(await focused(page), 'price-yes', 'giữ phím → vẫn đứng ở nút Ghi, không nhảy qua lại');
     await press(page, ['ArrowLeft']);
     assert.equal(await focused(page), 'price-no');
     await press(page, ['ArrowRight', 'Enter']);
