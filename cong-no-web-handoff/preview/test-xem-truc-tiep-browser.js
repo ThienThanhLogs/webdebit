@@ -73,6 +73,28 @@ test('Xem trực tiếp: màn chưa mở xong thì nói đang mở; quá 10 giâ
   }
 });
 
+// Khung Browser của app Claude để trắng khung nhúng vừa tự đổi địa chỉ: mở sổ hay bấm sang tháng khác đều không được đổi địa chỉ khung.
+test('Xem trực tiếp: khung Sổ khách không tự đổi địa chỉ khi mở và khi bấm tháng', async () => {
+  const { server, close } = createServer({ live: 'HEAD' });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const browser = await launchShared();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    const visits = [];
+    page.on('framenavigated', frame => { if (frame !== page.mainFrame()) visits.push(new URL(frame.url()).pathname + new URL(frame.url()).search); });
+    await page.goto(`http://127.0.0.1:${server.address().port}/#so-khach-v7-live`);
+    await settled(page);
+    const book = page.frameLocator('iframe.hien[title="Sau"]');
+    await book.locator('.month-chip').first().click();
+    await book.locator('.month-chip.on').first().waitFor();
+    assert.match(await book.locator('.month-chip').first().getAttribute('class'), /\bon\b/, 'tháng vừa bấm đang mở');
+    assert.deepEqual([...visits].sort(), ['/sau/so-khach-v7-live?customer=1', '/truoc/so-khach-v7-live?customer=1']);
+  } finally {
+    await browser.close();
+    close();
+  }
+});
+
 test('Xem trực tiếp trên Web thật: hai bản luôn ở cùng một chỗ, web có bản mới thì nạp lại cả hai, báo khi nhánh thiếu', async () => {
   let ban = 'ban1', keo = 0;
   const calls = [];

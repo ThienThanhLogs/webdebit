@@ -31,25 +31,21 @@ const SoKhachV7PhiModel = (() => {
   // mang `key` của ô cùng hàng mà nó lấy từ đó ('price', mã loại, 'customs', 'domestic', 'other', 'vat'). Chỉ trả khi cộng lại đúng bằng
   // số máy chủ trả; khác (dòng sổ gốc ghi số riêng, thiếu số) thì null, không bịa phép tính. Phép nhân VAT ở đây chỉ để đối chiếu,
   // không hiện ra: VAT trên màn luôn là vat_vnd của máy chủ (VAT-SO-02).
-  const VAT_RATE = 8n;
   const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
-  const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
-  // Bảo hiểm (VAT-SO-01 điểm 4) và cước tàu công ty trả hộ (CUOC-TAU-TRA-HO-01) không chịu VAT: cùng điều kiện với sokhach._vat_exempt.
-  const typeKey = type => (type?.system_key ? '' : String(type?.name ?? '').trim().toLowerCase());
-  const paidOcean = type => typeKey(type) === 'cước tàu trả hộ';
-  const vatExempt = type => typeKey(type) === 'bảo hiểm' || paidOcean(type);
+  const vatOf = (value, rate) => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * BigInt(rate) + 50n) / 100n);
+  const paidOcean = type => !type?.system_key && String(type?.name ?? '').trim().toLowerCase() === 'cước tàu trả hộ';
   // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
-  function preTaxTerms(info, view) {
+  function preTaxTerms(info, view, whole = true) {
     const { own, otherVnd } = M.feeCells(info.lines, view.shownFeeIds);
     const parts = view.shownCols.includes('customs') ? priceParts(info.row, view.oceanId) : { customs: null, domestic: null };
-    const split = parts.customs !== null;
+    const split = whole && parts.customs !== null;
     const fees = view.shownCols.filter(id => view.shownFeeIds.includes(id) && !(split && id === view.oceanId));
     return [...(split ? [{ key: 'customs', vnd: parts.customs }, { key: 'domestic', vnd: parts.domestic }] : [{ key: 'price', vnd: big(info.unitPrice) }]),
       ...fees.map(id => ({ key: id, vnd: own[view.shownFeeIds.indexOf(id)] })), { key: 'other', vnd: otherVnd }].filter(term => term.vnd !== null);
   }
   /**
    * @param {string} cell @param {any} info chuyến hay dòng sổ gốc theo ctx.feeTarget: row, unitPrice, amount, lines
-   * @param {{ shownFeeIds: number[], shownCols: any[], oceanId: number | null, vatBase: 'price' | 'row' | null, feeTypes: any[] }} view
+   * @param {{ shownFeeIds: number[], shownCols: any[], oceanId: number | null, vat: any }} view vat: bộ khoản chịu VAT của tháng (vatAt)
    * @returns {{ terms: { key: any, vnd: bigint }[], rate: number | null } | null}
    */
   function cellFormula(cell, info, view) {
@@ -65,11 +61,15 @@ const SoKhachV7PhiModel = (() => {
       const terms = vat ? [...pre, { key: 'vat', vnd: vat }] : pre;
       return terms.length && sumOf(terms) === big(info.amount) ? { terms, rate: null } : null;
     }
-    const exempt = (view.feeTypes ?? []).filter(vatExempt).map(type => Number(type.id));
-    const hidden = M.feeCells(info.lines.filter(line => exempt.includes(Number(line.fee_type_id))), view.shownFeeIds).otherVnd;
-    const terms = view.vatBase === 'price' ? [{ key: 'price', vnd: big(info.unitPrice) }]
-      : [...pre.filter(term => !exempt.includes(term.key)), ...(hidden ? [{ key: 'other', vnd: -hidden }] : [])];
-    return view.vatBase && terms.length && terms.every(term => term.vnd !== null) && vatOf(sumOf(terms)) === vat ? { terms, rate: Number(VAT_RATE) } : null;
+    // VAT chỉ cộng các khoản đã tích (VAT-SO-03). DV hải quan + Nội địa là Giá trọn gói trừ Cước tàu, nên chỉ dùng khi cả hai khoản đó chịu VAT.
+    const taxed = item => M.vatTaxes(view.vat, item);
+    const whole = !view.oceanId || (taxed('price') && taxed(view.oceanId));
+    // Cột "Khác" gộp nhiều loại: loại không chịu VAT trong đó trừ ra; không loại nào chịu thì bỏ cả ô.
+    const hidden = keep => M.feeCells(info.lines.filter(line => taxed(line.fee_type_id) === keep), view.shownFeeIds).otherVnd;
+    const out = hidden(false), terms = preTaxTerms(info, view, whole).filter(term => (term.key === 'other' ? hidden(true) !== null
+      : ['customs', 'domestic'].includes(term.key) || taxed(term.key)));
+    if (out && terms.some(term => term.key === 'other')) terms.push({ key: 'other', vnd: -out });
+    return terms.length && vatOf(sumOf(terms), view.vat.rate) === vat ? { terms, rate: view.vat.rate } : null;
   }
   // Dấu khi gõ số: Cước tàu gõ số dương như trong Excel, máy ghi thành khoản trừ.
   const feeSign = type => (type?.system_key === 'ocean' ? 'subtract' : type?.sign);

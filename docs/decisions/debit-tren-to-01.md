@@ -12,7 +12,7 @@ Trên màn từ 761px, bấm **Debit note** là tờ debit (mẫu v4) hiện h�
 | Dòng tên pháp lý, địa chỉ ở BILL TO | Gửi cho |
 | Bốn dòng Beneficiary, Bank, Account, SWIFT ở PAYMENT | Nhận tiền vào |
 
-Xuất cái gì thì chọn ở đầu hộp, một hàng, luôn thấy: tháng, **Kho**, VAT 8%, ô tích In thêm ACCOUNT STATUS; bên phải là PDF, Tải Excel và ✕.
+Xuất cái gì thì chọn ở đầu hộp, một hàng, luôn thấy: tháng, **Kho**, VAT, ô tích In thêm ACCOUNT STATUS; bên phải là PDF, Tải Excel và ✕. Ô VAT ghi đúng mức của tháng đang chọn ([VAT-SO-03](vat-so-03.md)) và vẽ lại khi đổi tháng trong hộp; chật chỗ thì cắt phần cách tính, mức đứng đầu nên luôn thấy.
 
 Tờ trên màn gói gọn như file Excel: trải hết bề ngang, PAYMENT ngay dưới dòng tổng, cả danh sách là một tờ liền. Khổ A4, chia trang và số trang chỉ có khi in PDF.
 

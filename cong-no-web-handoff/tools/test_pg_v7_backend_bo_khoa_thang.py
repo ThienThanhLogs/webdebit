@@ -12,6 +12,7 @@ from pg_v7_harness import (
     new_book,
     reject_call,
     require,
+    vat_from,
     version,
 )
 
@@ -76,7 +77,7 @@ def check_bo_khoa_thang(pg) -> str:
         ("delete_legacy_trip", (old_delete,)),
         ("delete_trip", (ids["BK-XOA"],)),
         ("delete_rows", (json.dumps([{"kind": "trip", "id": ids["BK-GOP"]}]),)),
-        ("set_customer_vat", (JAN, "price", False)),
+        ("set_customer_vat", (vat_from(pg, JAN, "price"), False)),
     ]
     # Bảng giá: người thấy chuyến tháng khóa đang chờ điền giá (nút Điền giá theo bảng), máy thì không.
     def waiting(actor):
@@ -129,6 +130,6 @@ def check_bo_khoa_thang(pg) -> str:
     assert_allocations(pg, c)
     # Tắt VAT ở tháng khóa cũng ghi được. Ca sau chạy lại migration 2026-11-30-v7-vat-so-goc.sql: bản đó dừng khi dòng sổ gốc ở
     # tháng khóa đổi số, nên sổ giả này không để VAT lại.
-    call(pg, "set_customer_vat", c, version(pg, c), "bk-tat-vat", JAN, "none", False, actor=PERSON)
+    call(pg, "set_customer_vat", c, version(pg, c), "bk-tat-vat", vat_from(pg, JAN, "none"), False, actor=PERSON)
     assert_allocations(pg, c)
     return f"{len(commands) + 2} money commands: machines MONTH_LOCKED, person writes with audit; lock flags and table auto-price unchanged"

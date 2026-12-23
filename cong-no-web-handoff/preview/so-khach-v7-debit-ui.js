@@ -257,11 +257,19 @@
     return [{ id: '', main: 'Chưa chọn', sub: 'Chứng từ in [Customer legal name & address]', note: 'Chứng từ in [Customer legal name & address]' },
       ...companies.map(option => ({ ...option, note: billText(option.item) }))];
   }
-  // VAT-DEBIT-01: VAT 8% tính trên Unit price hoặc cả dòng; có VAT thì không in ACCOUNT STATUS (sổ web chưa cộng VAT).
-  const VAT_CHOICES = [['', 'Không'], ['price', 'Trên Unit price'], ['row', 'Trên cả dòng (giá + phí)']];
+  // VAT-DEBIT-01: VAT tính trên Unit price hoặc cả dòng, mức 8% hay 10%; có VAT thì không in ACCOUNT STATUS (sổ web chưa cộng VAT).
+  const VAT_CHOICES = [['', 'Không'], ['price', '8% trên Unit price'], ['row', '8% trên cả dòng (giá + phí)'], ['price10', '10% trên Unit price'], ['row10', '10% trên cả dòng (giá + phí)']];
   // VAT-SO-01: tháng sổ đã cộng VAT thì chứng từ lấy VAT của sổ (ô chọn khóa) và in được ACCOUNT STATUS.
-  const BOOK_VAT = { price: 'Theo sổ: trên đơn giá', row: 'Theo sổ: trên cả chuyến' };
-  const bookVat = () => model.vatAt(ctx.snapshot?.vat, open.monthKey);
+  const BOOK_VAT = { price: 'trên đơn giá', row: 'trên cả chuyến', custom: 'trên các khoản đã chọn' };
+  const bookVat = () => { const set = model.vatAt(ctx.snapshot?.vat, open.monthKey); return BOOK_VAT[set.base] ? set : null; };
+  // Mỗi tháng một mức (VAT-SO-03): vẽ lại theo tháng đang chọn, không thì đổi tháng trong hộp mà ô vẫn ghi mức của tháng cũ.
+  function showVat() {
+    const book = bookVat(), select = dialog.querySelector('[name="vat"]'), text = book && `Theo sổ: ${book.rate}% ${BOOK_VAT[book.base]}`;
+    select.closest('.dn4-vat').classList.toggle('is-book', Boolean(book));
+    select.disabled = Boolean(book);
+    select.title = book ? `${text}. Đổi bằng nút VAT trên thanh bảng chuyến` : '';
+    select.innerHTML = book ? `<option selected>${text}</option>` : VAT_CHOICES.map(([value, label]) => `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${label}</option>`).join('');
+  }
   const chosen = kind => pickOptions(kind).find(option => option.id === open.state[kind]) ?? pickOptions(kind)[0];
   const searchIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#3e5871" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
   const caret = '<svg class="dn4-caret" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
@@ -272,10 +280,7 @@
       + `<div class="dn4-combo"><input id="dn4-${kind}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dn4-${kind}-list" autocomplete="off" placeholder="${escape(hint)}">`
       + `${searchIcon}<div class="dn4-list" id="dn4-${kind}-list" role="listbox" aria-label="${label}" hidden></div></div><small class="dn4-note"></small></div></div>`).join('')
       + (unread ? `<p class="dn4-warn">${escape(unread)}</p>` : '')
-      + (bookVat() ? `<label class="dn4-check dn4-vat is-book"><span>VAT 8%</span> <select name="vat" aria-label="VAT 8%" disabled title="${BOOK_VAT[bookVat()]}. Đổi bằng nút VAT trên thanh bảng chuyến">`
-        + `<option selected>${BOOK_VAT[bookVat()]}</option></select></label>`
-        : `<label class="dn4-check dn4-vat"><span>VAT 8%</span> <select name="vat" aria-label="VAT 8%" title="Cột VAT 8%">${VAT_CHOICES.map(([value, text]) =>
-        `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`)
+      + '<label class="dn4-check dn4-vat"><span>VAT</span> <select name="vat" aria-label="VAT"></select></label>'
       + `<label class="dn4-check dn4-status"><input type="checkbox" name="accountStatus"${open.state.accountStatus ? ' checked' : ''}> <span>In thêm ACCOUNT STATUS</span><small class="dn4-why"></small></label>`;
   }
   // Ô gõ tìm: bấm vào là thả cả danh sách (chữ trong ô xóa, chữ cũ thành gợi ý), gõ là lọc, bỏ dấu khi so; rời ô thì hiện lại lựa chọn.
@@ -466,13 +471,14 @@
   // Dựng chứng từ theo lựa chọn, chia trang (đo trong khung xem trước) rồi vẽ; nút xuất chỉ khóa khi còn chặn.
   function refreshV4() {
     const s = open.state;
+    showVat();
     if (onPaper()) dialog.querySelector('.dn4-done').hidden = true;   // đổi lựa chọn thì lời nhắn vừa xuất đã cũ
     const account = accountsFor(open.directory, s.issuer).find(item => item.id === s.account) ?? null;
     const bill = customersOf(open.directory).find(item => item.pickLabel === s.bill) ?? null;
     const config = effectiveConfig(open.config, account, issuerOf(open.directory, s.issuer));
     // Số debit: đuôi là số cuối tên sổ; ngày phát hành là ngày xuất theo giờ VN (VAT-DEBIT-01, người dùng 29/11/2026).
-    const vat = bookVat() ? 'book' : s.vat;
-    const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, accountStatus: s.accountStatus, book: defaultDisplay(),
+    const vat = bookVat() ? 'book' : s.vat.replace('10', ''), vatRate = bookVat()?.rate ?? (s.vat.endsWith('10') ? 10 : 8);
+    const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, vatRate, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: s.nameEn, nameZh: s.nameZh, legal: billText(bill) } };
     const draft = origin => DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form, origin });
     const doc = draft(s.origin);
@@ -481,6 +487,7 @@
     warehouse.innerHTML = '<option value="all">Tất cả</option>' + origins.map(item =>
       `<option value="${escape(JSON.stringify(item.value))}">${escape(item.label)}</option>`).join('');
     warehouse.value = s.origin === null ? 'all' : JSON.stringify(s.origin);
+    warehouse.title = s.origin === null ? 'Xuất theo kho' : `Xuất theo kho: ${doc.originLabel}`;   // tên dài bị cắt "…" ở đầu hộp
     const scope = dialog.querySelector('.dn4-scope');
     scope.textContent = s.origin === null
       ? 'Lọc theo cột Nơi đi. Dòng thiếu kho và điều chỉnh tháng ở nhóm Chưa có kho / phí chung.'

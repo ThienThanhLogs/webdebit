@@ -4,13 +4,13 @@ const assert = require('node:assert/strict');
 const model = require('./so-khach-v7-phi-model.js');
 
 const OCEAN = 40, EXTRA = 41, PAID = 42, INSURANCE = 7, GROUP = 3;
-const feeTypes = [{ id: OCEAN, name: 'Cước tàu', system_key: 'ocean' }, { id: EXTRA, name: 'Phí phát sinh', system_key: null },
-  { id: INSURANCE, name: 'Bảo hiểm', system_key: null }, { id: GROUP, name: 'Ghép', system_key: null }, { id: PAID, name: 'Cước tàu trả hộ', system_key: null }];
+// Bộ khoản chịu VAT của tháng (VAT-SO-03): cả chuyến trừ Bảo hiểm và Cước tàu trả hộ, chỉ đơn giá, không khoản nào.
+const ROW = { rate: 8, price: true, other: true, except: [INSURANCE, PAID] }, PRICE = { rate: 8, price: true, other: false, except: [] }, NONE = { ...PRICE, price: false };
 const line = (type, amount) => ({ fee_type_id: type, amount_vnd: String(amount) });
 const info = (unit, lines, amount, vat, extra = {}) => ({ unitPrice: unit, amount, lines,
   row: { unit_price_vnd: unit, fee_lines: lines, vat_vnd: vat, ...extra } });
-const ocean = { shownFeeIds: [EXTRA, OCEAN], shownCols: [OCEAN, 'customs', 'domestic', EXTRA], oceanId: OCEAN, vatBase: 'row', feeTypes };
-const plain = { shownFeeIds: [GROUP], shownCols: [GROUP], oceanId: null, vatBase: null, feeTypes };
+const ocean = { shownFeeIds: [EXTRA, OCEAN], shownCols: [OCEAN, 'customs', 'domestic', EXTRA], oceanId: OCEAN, vat: ROW };
+const plain = { shownFeeIds: [GROUP], shownCols: [GROUP], oceanId: null, vat: NONE };
 const text = found => found && found.terms.map(term => `${term.key}:${term.vnd}`).join(' ') + (found.rate ? ` x${found.rate}` : '');
 
 test('sổ có cột Cước tàu, đủ số tách giá: Thành tiền cộng ngang DV hải quan, Nội địa, phí, VAT như Excel', () => {
@@ -47,22 +47,36 @@ test('sổ thường không VAT: đơn giá cộng cột phí và Khác; phí l�
 
 test('VAT trên đơn giá chỉ lấy đơn giá; Bảo hiểm không chịu VAT dù có cột riêng hay nằm trong Khác', () => {
   const lines = [line(GROUP, 1000000), line(INSURANCE, 250000)];
-  assert.equal(text(model.cellFormula('vat', info('9000000', lines, '10970000', '720000'), { ...plain, vatBase: 'price' })), 'price:9000000 x8');
+  assert.equal(text(model.cellFormula('vat', info('9000000', lines, '10970000', '720000'), { ...plain, vat: PRICE })), 'price:9000000 x8');
   const trip = info('9000000', lines, '11050000', '800000');
-  assert.equal(text(model.cellFormula('vat', trip, { ...plain, vatBase: 'row', shownFeeIds: [GROUP, INSURANCE], shownCols: [GROUP, INSURANCE] })), `price:9000000 ${GROUP}:1000000 x8`);
-  assert.equal(text(model.cellFormula('vat', trip, { ...plain, vatBase: 'row' })), `price:9000000 ${GROUP}:1000000 other:250000 other:-250000 x8`);
-  assert.equal(text(model.cellFormula('amount', trip, { ...plain, vatBase: 'row' })), `price:9000000 ${GROUP}:1000000 other:250000 vat:800000`);
+  assert.equal(text(model.cellFormula('vat', trip, { ...plain, vat: ROW, shownFeeIds: [GROUP, INSURANCE], shownCols: [GROUP, INSURANCE] })), `price:9000000 ${GROUP}:1000000 x8`);
+  assert.equal(text(model.cellFormula('vat', trip, { ...plain, vat: ROW })), `price:9000000 ${GROUP}:1000000 x8`);
+  assert.equal(text(model.cellFormula('amount', trip, { ...plain, vat: ROW })), `price:9000000 ${GROUP}:1000000 other:250000 vat:800000`);
 });
 
 test('số đang hiện khác phép cộng (dòng sổ gốc ghi số riêng), thiếu số: không có công thức', () => {
   assert.equal(model.cellFormula('amount', info('9000000', [], '9100000', null), plain), null);
   assert.equal(model.cellFormula('amount', info(null, [], '9100000', null), plain), null);
   assert.equal(model.cellFormula('amount', info('9000000', [], undefined, null), plain), null);
-  assert.equal(model.cellFormula('vat', info('9000000', [], '9720000', '700000'), { ...plain, vatBase: 'row' }), null);
-  assert.equal(model.cellFormula('vat', info(null, [], '720000', '720000'), { ...plain, vatBase: 'price' }), null);
+  assert.equal(model.cellFormula('vat', info('9000000', [], '9720000', '700000'), { ...plain, vat: ROW }), null);
+  assert.equal(model.cellFormula('vat', info(null, [], '720000', '720000'), { ...plain, vat: PRICE }), null);
 });
 
 test('VAT làm tròn nửa lên như máy chủ, số âm làm tròn đối xứng', () => {
-  assert.ok(model.cellFormula('vat', info('1000007', [], '1080008', '80001'), { ...plain, vatBase: 'row' }));
-  assert.ok(model.cellFormula('vat', info('0', [line(GROUP, -1000007)], '-1080008', '-80001'), { ...plain, vatBase: 'row' }));
+  assert.ok(model.cellFormula('vat', info('1000007', [], '1080008', '80001'), { ...plain, vat: ROW }));
+  assert.ok(model.cellFormula('vat', info('0', [line(GROUP, -1000007)], '-1080008', '-80001'), { ...plain, vat: ROW }));
+});
+
+test('VAT từng khoản (VAT-SO-03): chỉ hiện các khoản đã chọn, đúng mức 8% hay 10%', () => {
+  const lines = [line(GROUP, 1000000), line(INSURANCE, 250000), line(EXTRA, 400000)];
+  const of = (vat, amount, set) => text(model.cellFormula('vat', info('9000000', lines, amount, vat), { ...plain, vat: set }));
+  assert.equal(of('900000', '11550000', { ...PRICE, rate: 10 }), 'price:9000000 x10');
+  assert.equal(of('100000', '10750000', { rate: 10, price: false, other: false, except: [GROUP] }), `${GROUP}:1000000 x10`);
+  // Cột "Khác" gộp Bảo hiểm (không chịu) và Phí phát sinh (chịu): lấy cả ô rồi trừ phần không chịu.
+  assert.equal(of('852000', '11502000', { rate: 8, price: true, other: false, except: [GROUP, EXTRA, INSURANCE] }), `price:9000000 ${GROUP}:1000000 other:650000 x8`);
+  assert.equal(of('832000', '11482000', ROW), `price:9000000 ${GROUP}:1000000 other:650000 other:-250000 x8`);
+  assert.equal(of('0', '10650000', NONE), null);
+  // Tách giá: DV hải quan + Nội địa đã trừ Cước tàu. Cước tàu không chịu VAT thì phải lấy Giá trọn gói.
+  const trip = info('40000000', [line(OCEAN, -20000000), line(EXTRA, 1000000)], '25100000', '4100000', { domestic_vnd: '13000000' });
+  assert.equal(text(model.cellFormula('vat', trip, { ...ocean, vat: { rate: 10, price: true, other: true, except: [OCEAN] } })), `price:40000000 ${EXTRA}:1000000 x10`);
 });

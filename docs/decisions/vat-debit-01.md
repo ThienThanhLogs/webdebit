@@ -15,6 +15,7 @@ Người dùng chốt ngày 29/11/2026 (ảnh mẫu debit note v4 có chú thíc
    - Chọn VAT thì bảng có cột `VAT 8% 增值税` đứng trước Amount; Amount mỗi dòng và Total đã gồm VAT.
    - VAT làm tròn tới đồng ở từng dòng (nửa lên); Total = cộng các dòng.
    - Trên Unit price: dòng phí lẻ VAT 0. Chuyến chưa có giá: ô VAT trống như Unit price và Amount.
+   - Từ 23/12/2026 ([`VAT-SO-03`](vat-so-03.md)) có thêm mức 10% cho cả hai cách; tên cột ghi đúng mức đã chọn.
 4. **Sổ web chưa cộng VAT**, nên khi chọn VAT thì không in ACCOUNT STATUS (ô tích bị khóa); bỏ VAT thì lựa chọn cũ trở lại.
 
 ## Ngày / nguồn

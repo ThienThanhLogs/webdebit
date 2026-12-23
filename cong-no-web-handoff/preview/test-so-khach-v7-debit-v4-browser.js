@@ -123,6 +123,11 @@ test('Debit note v4: đủ giá; In PDF dựng trang A4 ngang; ACCOUNT STATUS t�
   assert.doesNotMatch(await view.locator('[data-blk="BOTTOM"]').innerText(), /ACCOUNT STATUS/);
   await dialog.locator('[name="vat"]').selectOption('row');
   assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 197.640.000 đ');
+  // Mức 10% (VAT-SO-03): 183.000.000 + 10%.
+  await dialog.locator('[name="vat"]').selectOption('row10');
+  assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 201.300.000 đ');
+  assert.ok((await view.locator('[data-reftop] > span > span:first-child').allInnerTexts()).includes('VAT 10%'));
+  await dialog.locator('[name="vat"]').selectOption('row');
   await dialog.locator('.debit-close').click();
   await page.locator('#thang-2026-09 .debit-open').click();
   assert.equal(await dialog.locator('[name="vat"]').inputValue(), 'row');   // nhớ theo sổ
@@ -405,6 +410,49 @@ test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối 
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('.debit-dialog').hidden);
 }, LONG_BOOK));
+
+// VAT-SO-03: mức VAT theo tháng. Đầu hộp và tờ phải cùng ghi mức của tháng đang xuất, kể cả vừa đổi sang tháng mức khác.
+test('Debit note trên tờ: tháng mức 10% thì đầu hộp và tờ đều ghi 10%, đổi tháng thì ô VAT vẽ lại theo tháng đó; nhãn dài nhất vẫn trọn một hàng', async () => withPage(async ({ page }) => {
+  const dialog = page.locator('.debit-dialog'), view = page.frameLocator('.debit-preview');
+  const rates = async () => [(await dialog.locator('header .dn4-vat').innerText()).match(/\d+%/g), (await view.locator('[data-reftop]').innerText()).match(/VAT \d+%/g)];
+  for (const size of [{ width: 1265, height: 560 }, { width: 1920, height: 910 }]) {
+    await page.setViewportSize(size);
+    await page.locator('#thang-2026-09 .debit-open').click();
+    await view.locator('[data-page]').first().waitFor();
+    assert.deepEqual(await rates(), [['10%'], ['VAT 10%']], JSON.stringify(size));
+    assert.equal(await dialog.locator('header .dn4-vat').innerText().then(text => text.replace(/\s+/g, ' ').trim()), 'VAT Theo sổ: 10% trên các khoản đã chọn');
+    const bar = await dialog.locator('header').evaluate(el => ({ fits: el.scrollWidth <= el.clientWidth, height: el.offsetHeight, rows: new Set([...el.querySelectorAll('select, .debit-excel, .debit-close')].map(item => Math.round(item.getBoundingClientRect().top + item.offsetHeight / 2))).size }));
+    assert.ok(bar.fits && bar.height < 80 && bar.rows === 1, `${JSON.stringify(size)} ${JSON.stringify(bar)}`);
+    await dialog.locator('.dn4-month').selectOption('2026-08');
+    assert.deepEqual(await rates(), [['8%'], ['VAT 8%']], JSON.stringify(size));
+    assert.match(await dialog.locator('header [name="vat"]').getAttribute('title'), /^Theo sổ: 8% trên đơn giá/);
+    // Tháng sổ không tính VAT: ô mở khóa về "Không", tờ không có cột VAT; quay lại tháng có VAT thì khóa lại.
+    await dialog.locator('.dn4-month').selectOption('2026-07');
+    assert.deepEqual([await dialog.locator('header [name="vat"]').isDisabled(), await dialog.locator('header [name="vat"]').inputValue()], [false, '']);
+    assert.doesNotMatch(await view.locator('[data-reftop]').innerText(), /VAT/);
+    await dialog.locator('.dn4-month').selectOption('2026-09');
+    assert.equal(await dialog.locator('header [name="vat"]').isDisabled(), true);
+    assert.deepEqual(await rates(), [['10%'], ['VAT 10%']], JSON.stringify(size));
+    await dialog.locator('.debit-close').click();
+  }
+}, world => {
+  priced(world);
+  world.trips.push({ ...world.trips[0], id: 998, month: '2026-08-01', event_date: '2026-08-02', vat_vnd: '4000000' }, { ...world.trips[0], id: 997, month: '2026-07-01', event_date: '2026-07-02' });
+  world.vat = [{ from_month: '2026-08-01', base: 'price', rate_pct: 8 }, { from_month: '2026-09-01', base: 'custom', rate_pct: 10, price: true, other: false, except: [9] }];
+}));
+
+// Sổ không đặt VAT: người xuất tự chọn mức 10% ở đầu hộp thì tờ theo ngay.
+test('Debit note trên tờ: tự chọn 10% ở đầu hộp thì cột trên tờ ghi 10%, không còn chữ 8% nào', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), view = page.frameLocator('.debit-preview');
+  await view.locator('[data-page]').first().waitFor();
+  assert.equal(await dialog.locator('header .dn4-vat > span').innerText(), 'VAT');   // mức nằm ở lựa chọn, không ghi cứng ở nhãn
+  await dialog.locator('header [name="vat"]').selectOption({ label: '10% trên cả dòng (giá + phí)' });
+  assert.match(await view.locator('[data-reftop]').innerText(), /VAT 10%/);
+  assert.doesNotMatch(await view.locator('[data-page]').innerText(), /8%/);
+  assert.doesNotMatch(await dialog.locator('header .dn4-vat').evaluate(el => [...el.querySelectorAll('[title], [aria-label]')].map(item => `${item.title} ${item.getAttribute('aria-label')}`).join(' ') + el.title), /8%/);
+}, priced));
 
 // DIEN-THOAI-DEBIT-01 + luồng D: dưới 760px hộp phủ cả màn; một hàng đầu (tên, tháng, ✕); xem trước thu nhỏ ở trên; ô chọn cuộn;
 // nút Gửi Excel và PDF dính đáy; Gửi Excel mở khung chia sẻ của máy khi trình duyệt chia sẻ được file.

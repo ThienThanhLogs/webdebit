@@ -4116,6 +4116,29 @@ mới trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-23-v7-xoa-nhieu-phi.rollback.sql` bỏ hàm; lùi DB thì lùi code cùng lúc, không thì trang không xóa được phụ phí. Các
 khoản đã xóa giữ nguyên.
 
+## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (CHƯA CHẠY)
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/vat-so-03.md), [spec](../specs/v7-so-vat.md#tự-chọn-khoản-chịu-vat-vat-so-03)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-ghi-chu-khach-anh.sql` và `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
+khoản và cách `custom`; view `v_vat_mark`; phép VAT, bốn hàm đọc và `set_customer_vat`, `preview_customer_vat` đổi chữ ký (`EXECUTE` cho
+`sokhach_app` như trước).
+
+**Không đổi tiền.** Cuối file so từng dòng với số trước khi chạy, lệch thì cả lượt bị hủy (`VAT_AMOUNT_CHANGED`). Không phân bổ lại, không đổi
+version sổ, không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: đọc sổ đúng nhưng không đặt được VAT (lệnh cũ không còn).
+Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): đếm sổ có mốc VAT; ghi lại tổng nợ và từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Đối soát**: tổng nợ và từng tháng của mọi sổ trùng trước và sau, tới từng đồng.
+4. **Kiểm từ PC** (chỉ đọc): mở hộp VAT của một sổ có VAT, dấu tích đúng với cách tính cũ. Không bấm Lưu trên sổ thật.
+5. **Bot Hỏi đáp** đổi câu đọc VAT: cài lại Hermes web sau release.
+6. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số tiền.
+
+Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
+khác 8%: khi đó sửa tiến, không lùi.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

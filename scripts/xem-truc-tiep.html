@@ -55,8 +55,10 @@ let here = '';   // chỗ người xem đang đứng trên web thật (màn, s�
 const screen = () => info.screens.find(s => s.id === $('man').value);
 const host = which => `${location.protocol}//${which}.localhost:${location.port}`;
 // Địa chỉ khung luôn nằm trong máy chủ xem thử: chỉ lấy đường dẫn của `here`, bỏ mọi tên máy lạ; mã màn lấy từ danh sách máy chủ trả.
+// Bản thử không tự đổi được địa chỉ trong khung (ban-thu-shim.js), nên màn cần tham số thì ghi sẵn ở đây.
+const THAM_SO = { 'so-khach-v7-live': '?customer=1' };
 const address = which => {
-  if (chosen.nguon !== 'that') return `/${which}/${screen().id}`;
+  if (chosen.nguon !== 'that') return `/${which}/${screen().id}${THAM_SO[screen().id] ?? ''}`;
   const { pathname, search } = new URL(here, host(which));
   return `${host(which)}/${pathname.replace(/^\/+/, '')}${search}`;
 };

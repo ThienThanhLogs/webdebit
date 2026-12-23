@@ -296,17 +296,29 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}.fee-confirm-box ul.fee-voidlist{max-height:40vh;overflow:auto}
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
-.vat-settings{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:60px;background:var(--scrim)}
-.fee-panel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accent-soft);border-bottom:1px solid var(--line)}
-.fee-panel h2{margin:0;font-size:16px}
-.fee-panel header button{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}
-.fee-panel{width:900px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
-.fee-panel-body{padding:12px 16px}
-/* VAT-SO-01: khung VAT 8% của sổ (khung .fee-panel còn từ hộp Cài đặt phụ phí cũ, COT-PHU-PHI-02 đã bỏ hộp đó). */
-.vat-settings[hidden]{display:none}.vat-panel{width:560px}.vat-form{display:grid;gap:10px}.vat-base{display:grid;gap:6px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius)}.vat-base label,.vat-month{display:flex;align-items:center;gap:8px;min-height:32px}.vat-preview{margin:0;padding-left:20px;max-height:180px;overflow:auto}.vat-preview small{display:block;font-size:13px}.vat-warn{color:var(--warning)}.vat-range{margin:0}.vat-typed{display:flex;align-items:flex-start;gap:8px}.vat-typed input{margin-top:4px}.vat-actions{display:flex;justify-content:flex-end}.vat-actions button,.vat-month select{min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit}
-/* "Lưu" là nút ghi duy nhất của khung VAT: nút chính như "Ghi phiếu", "Khóa tháng" (SO-GON-08 gói 9; trước là nút mặc định của trình duyệt). */
-.vat-actions .vat-save{padding:0 22px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:600;cursor:pointer}
-.vat-actions .vat-save:disabled{opacity:.55;cursor:default}.vat-actions .vat-save:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+/* Hộp VAT 8% (so-khach-v7-vat-ui.js): bảng khoản × tháng trên khung .cn-dialog chung, mỗi ô là có hay không. Vạch dọc tách từng tháng, vạch đậm tách năm.
+   Hộp treo từ trên xuống: câu hỏi tính hai lần hiện thêm thì hộp dài ra ở dưới, ô đang bấm đứng yên. */
+.cn-dialog-layer:has(.vat-box){place-items:start center;padding-top:max(16px,50vh - 264px)}
+.cn-dialog:has(.vat-box){width:max-content;min-width:min(100%,560px);max-width:100%}.cn-dialog-body:has(.vat-box){padding:0}
+.vat-box{display:flow-root}.vat-box [hidden]{display:none}.vat-loading,.vat-box .vat-typed{margin:12px 16px}
+.vat-typed input{width:16px;height:16px;margin:2px 0 0}
+.vat-scroll{max-height:calc(100vh - 160px);overflow:auto;scroll-padding:64px 0 0 200px}
+.vat-table{border-collapse:separate;border-spacing:0;user-select:none}
+.vat-table :is(th,td){box-sizing:border-box;min-width:56px;height:36px;padding:0;border:solid var(--line);border-width:0 0 1px 1px;background:var(--surface);font-weight:400;text-align:center;white-space:nowrap}
+.vat-table .is-edge{border-left-color:var(--control-line)}.vat-table tbody tr:last-child>*{border-bottom:0}
+/* Hàng tháng và cột tên đứng yên khi sổ nhiều tháng, nhiều loại phí phải cuộn. */
+.vat-table thead tr>*{position:sticky;top:28px;z-index:2;border-bottom-color:var(--control-line)}.vat-table .vat-years>*{top:0;height:28px;border-bottom-color:var(--line);color:var(--ink-2);font-size:13px;text-align:left}
+.vat-years span{position:sticky;left:200px;padding:0 8px}
+.vat-table tr>:first-child{position:sticky;left:0;z-index:1;width:200px;min-width:200px;max-width:200px;padding:0 12px 0 16px;border-left:0;border-right:1px solid var(--control-line);text-align:left;white-space:normal}.vat-table tr>:nth-child(2){border-left:0}.vat-table thead tr>:first-child{z-index:3;color:var(--ink-2);font-size:13px}
+.vat-table small{margin-left:6px;color:var(--ink-2);font-size:13px}.vat-table tr:has([aria-pressed="true"]:not(.vat-rate))>th small{color:var(--warning)}
+.vat-table button{width:100%;height:100%;border:0;border-radius:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.vat-table [data-row]{width:auto;padding:0;text-align:left}.vat-table [data-col]{padding:0 8px}.vat-table :is([data-row],[data-col]):hover,.vat-table [data-col].is-over{background:var(--control-hover)}
+.vat-table [data-col][aria-current]{color:var(--debt-ink);font-weight:600}
+.vat-cell{display:grid;place-items:center;color:var(--accent-ink);font-size:16px;font-weight:600}.vat-cell:hover{box-shadow:inset 0 0 0 2px var(--control-line)}
+.vat-cell[aria-pressed="true"]{background:var(--heat-2)}.vat-cell[aria-pressed="true"]::before{content:"✓"}
+.vat-table button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.vat-cell.vat-rate{font-size:14px;font-weight:400;color:var(--ink-2)}.vat-cell.vat-rate[aria-pressed="true"]{background:none;color:var(--ink);font-weight:600}.vat-cell.vat-rate::before{content:none}
+.vat-table tbody tr:first-child>*{border-bottom-color:var(--control-line)}
 .debit-open{min-height:34px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit;font-size:14px;font-weight:400}
 .debit-dialog{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:24px;background:var(--scrim)}.debit-dialog[hidden]{display:none}
 .debit-panel{width:1240px;max-width:calc(100vw - 24px);height:calc(100vh - 40px);display:flex;flex-direction:column;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
@@ -361,11 +373,12 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-paper .dn4-side{display:contents}
 /* Đầu hộp một hàng: tên và tóm tắt, rồi xuất cái gì (tháng, kho, VAT, ACCOUNT STATUS); bên phải là nút xuất và đóng. */
 .is-paper>header{flex-wrap:wrap;gap:8px;padding:8px 8px 8px 20px;background:#fff}
-.is-paper .dn4-head{flex:0 1 auto;margin:0 16px 0 0}.is-paper>header>:not(.dn4-head){flex:none}
-@media(min-width:1101px){.is-paper>header{flex-wrap:nowrap}}   /* dòng tóm tắt dài thì tự xuống hai dòng, không đẩy nút xuống hàng */
+.is-paper .dn4-head{flex:0 1000 auto;margin:0 16px 0 0}.is-paper>header>:not(.dn4-head){flex:none}
+.is-paper>header>:is(.dn4-origin,.dn4-vat){flex:0 1 auto;min-width:0}   /* chật thì tên kho, cách tính VAT cắt "…"; mức VAT đứng đầu nên luôn thấy */
+@media(min-width:1101px){.is-paper>header{flex-wrap:nowrap}.is-paper .dn4-head{min-width:240px}}   /* dòng tóm tắt dài thì tự xuống hai dòng, không đẩy nút xuống hàng */
 .is-paper .dn4-month,.is-paper>header>:is(.dn4-origin,.dn4-vat){box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px}
 .is-paper>header>:is(.dn4-origin,.dn4-vat){display:flex;align-items:center;gap:0;padding-left:10px}.is-paper>header>label>span{color:var(--ink-2)}.is-paper .dn4-origin span span{display:none}
-.is-paper .dn4-month,.is-paper>header label select{field-sizing:content;max-width:240px}
+.is-paper .dn4-month,.is-paper>header label select{field-sizing:content}.is-paper>header label select{min-width:0;text-overflow:ellipsis}
 .is-paper>header label select{height:40px;min-height:0;margin:0;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .is-paper .dn4-origin.is-filter{border-color:var(--accent-ink);background:var(--accent-soft)}
 .is-paper .dn4-vat.is-book{border-color:var(--line)}.is-paper .dn4-vat.is-book select{opacity:1;cursor:help}
