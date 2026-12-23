@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const model = require("./so-khach-v7-model.js");
 const phi = require("./so-khach-v7-phi-model.js");
 const fixture = require("./so-khach-v7-fixture.js");
+globalThis.CongNoFormat = require("./cong-no-format.js");   // Lịch sử đọc tên hình thức thu lúc tạo
 
 const copy = () => structuredClone(fixture);
 const month = (book, key) => book.months.find(item => item.key === key);
@@ -969,8 +970,16 @@ test('PHIEU-TRUNG-01: nearReceipt tìm phiếu chưa hủy cùng số tiền, ng
 });
 
 test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ gốc, Thành tiền dòng sổ gốc gồm VAT máy chủ trả', () => {
-  const settings = [{ from_month: '2026-11-01', base: 'price' }, { from_month: '2027-01-01', base: 'none' }, { from_month: '2026-11-01', base: 'row' }];
-  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01'].map(key => model.vatAt(settings, key)), [null, 'row', 'row', null]);
+  const none = { rate_pct: 8, price: false, other: false, except: [] };
+  const settings = [{ from_month: '2026-11-01', base: 'price', ...none, price: true }, { from_month: '2027-01-01', base: 'custom', rate_pct: 10, price: false, other: true, except: [3] },
+    { from_month: '2026-11-01', base: 'row', rate_pct: 8, price: true, other: true, except: [7] }, { from_month: '2027-03-01', base: 'none', ...none, rate_pct: 10 }];
+  const off = { base: 'none', rate: 8, price: false, other: false, except: [] };
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-02', '2027-03'].map(key => model.vatAt(settings, key)), [off, { base: 'row', rate: 8, price: true, other: true, except: [7] },
+    { base: 'row', rate: 8, price: true, other: true, except: [7] }, { base: 'custom', rate: 10, price: false, other: true, except: [3] }, { ...off, rate: 10 }]);   // hai mốc cùng tháng: mốc sau
+  assert.deepEqual(model.vatAt(undefined, '2026-12'), off);
+  assert.deepEqual(['price', 3, 5, '3'].map(item => model.vatTaxes(model.vatAt(settings, '2027-02'), item)), [false, false, true, false]);
+  assert.deepEqual([3, 5].map(item => model.vatTaxes({ ...off, except: [3] }, item)), [true, false]);
+  assert.equal(model.hasVat([{ from_month: '2026-11-01', base: 'custom' }]), true);
   assert.equal(model.hasVat([{ from_month: '2026-11-01', base: 'none' }]), false);
   const trips = [{ status: 'confirmed', vat_vnd: '5' }, { status: 'confirmed', vat_vnd: null }, { status: 'rejected', vat_vnd: '9' }];
   assert.equal(model.vatTotal(trips), 5n);
@@ -982,4 +991,22 @@ test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ g
   assert.equal(model.legacyShown('93000000', { vat_vnd: null }), '93000000');
   assert.equal(model.legacyShown(null, { vat_vnd: '5' }), null);
   assert.equal(model.tripVat, undefined);   // trang không tự tính VAT: xem trước và số trên sổ đều của máy chủ
+});
+
+test('Lịch sử VAT (VAT-SO-03): khoảng tháng, mức và tên khoản; các khoảng liền nhau đổi giống nhau gộp một câu; sự kiện cũ vẫn đọc được', () => {
+  const day = month => `${month}-01`, set = (rate_pct, price, other, except = []) => ({ rate_pct, price, other, except });
+  const cau = globalThis.LichSuCau.create({ fmt: String, dateText: String, monthKey: value => String(value ?? '').slice(0, 7), monthLabel: key => `${Number(key.slice(5))}/${key.slice(0, 4)}`, model,
+    feeTypeName: id => ({ 3: 'Neo', 7: 'Bảo hiểm' })[id] ?? '?', snapshot: () => ({}) });
+  const say = (...spans) => cau.describeEvent({ kind: 'customer_attr', before: { vat: { ranges: spans.map(([from, to, old]) => ({ from: day(from), to: to && day(to), ...old })) } },
+    after: { vat: { ranges: spans.map(([from, to, , now]) => ({ from: day(from), to: to && day(to), ...now })) } } });
+  const none = set(8, false, false), row = set(8, true, true, [7]);
+  assert.equal(say(['2026-09', null, none, set(8, true, false)]), 'từ T9/2026: Không → 8% đơn giá');
+  assert.equal(say(['2026-12', '2026-12', none, row], ['2027-01', null, row, { ...row, rate_pct: 10 }]), 'T12/2026: Không → 8% cả chuyến trừ Bảo hiểm; từ T1/2027: 8% cả chuyến trừ Bảo hiểm → 10% cả chuyến trừ Bảo hiểm');
+  assert.equal(say(['2026-01', '2026-02', none, set(8, true, false, [3])], ['2026-03', '2026-04', none, set(8, true, false, [3])], ['2026-06', '2026-06', none, set(8, true, false, [3])]),
+    'T1 – T4/2026: Không → 8% đơn giá, Neo; T6/2026: Không → 8% đơn giá, Neo');
+  assert.equal(say(['2026-11', '2027-01', set(10, false, false), set(8, false, false, [3])]), 'T11/2026 – T1/2027: Không (mức 10%) → 8% Neo');
+  assert.equal(say(['2026-11', null, none, set(8, false, true)]), 'từ T11/2026: Không → 8% phụ phí');
+  assert.equal(cau.describeEvent({ kind: 'customer_attr', before: { vat: { from_month: day('2026-09'), base: 'none' } }, after: { vat: { from_month: day('2026-09'), base: 'row', rate_pct: 8 } } }),
+    'Không → Trên cả chuyến · từ tháng 9/2026');
+  assert.equal(cau.labelOf({ kind: 'customer_attr', after: { vat: {} } }), 'VAT');
 });
