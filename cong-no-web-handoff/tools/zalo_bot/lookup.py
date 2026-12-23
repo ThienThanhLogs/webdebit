@@ -115,8 +115,9 @@ def task_rows(ledger: dict, book: dict) -> list[dict]:
             if row.get("sync_state") in ("NEW", "CONFLICT") and not row.get("closed"):
                 kind = "chuyen_moi_tu_sheet" if row["sync_state"] == "NEW" else "chuyen_can_xem"
                 fields = set(row.get("changed_fields") or [])
+                # THEO-BOOKING-01: ngày, booking máy tự lấy theo Sheet không phải chuyến cần người xem.
                 if (row.get("sync_reason") == "DIFFERENT_FIELDS" and fields
-                        and fields <= {"origin", "destination", "shipper", "carrier", "shipper_unavailable"}):
+                        and fields - set(row.get("machine_fields") or []) <= {"origin", "destination", "shipper", "carrier", "shipper_unavailable"}):
                     kind = "o_chu_khac_sheet"
                 add(row, kind, row.get("sync_reason"), row.get("trip_id") or row.get("existing_trip_id"))
     for key, kind, label in (("baseline", "chua_co_so_du_dau", "Chưa có số dư đầu"),

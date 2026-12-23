@@ -148,18 +148,19 @@ const dateBookingConflict = world => {
   ] };
 };
 
-test('lệch ngày/booking: booking chỉ giữ bản đã ghi; Lấy Sheet đổi ngày qua ô ngày', async () => withPage(async ({ page, world }) => {
+test('lệch ngày/booking cần người: Giữ web và Lấy Sheet ở cả hai ô; Lấy Sheet đổi ngày qua ô ngày', async () => withPage(async ({ page, world }) => {
+  assert.ok(await page.locator('[data-row="trip-11"]').evaluate(item => item.classList.contains('todo-row')), 'cần người chọn thì nằm trong Cần xử lý');
   await page.locator('[data-row="trip-11"] .sheet-diff').click();
   const detail = page.locator('.sheet-detail');
   assert.match(await detail.innerText(), /Web: 15\/09\/2026/);
   assert.match(await detail.innerText(), /Sheet: BK-NEW/);
-  assert.equal(await detail.locator('[data-sheet-field="booking"][data-sheet-decision="use_sheet"]').count(), 0);
-  await detail.locator('[data-sheet-field="booking"][data-sheet-decision="keep_web"]').click();
+  assert.equal(await detail.locator('[data-sheet-field="booking"][data-sheet-decision="keep_web"]').innerText(), 'Giữ web');
+  await detail.locator('[data-sheet-field="booking"][data-sheet-decision="use_sheet"]').click();
   await page.waitForFunction(() => document.querySelector('.sheet-detail [data-sheet-field="event_date"]')
     && !document.querySelector('.sheet-detail [data-sheet-field="booking"]'));
   const resolved = world.requests.at(-1);
   assert.equal(resolved.path, '/api/v7/sheet/resolve');
-  assert.deepEqual([resolved.body.field, resolved.body.decision, resolved.body.target_kind, resolved.body.target_id], ['booking', 'keep_web', 'trip', 11]);
+  assert.deepEqual([resolved.body.field, resolved.body.decision, resolved.body.target_kind, resolved.body.target_id], ['booking', 'use_sheet', 'trip', 11]);
   await page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]').click();
   await page.waitForFunction(() => document.querySelector('.info-edit[data-kind="trip"][data-id="11"][data-field="event_date"]')?.textContent.includes('20/09/2026'));
   await settled(page);   // NHAP-NHANH-01: lệnh tới máy chủ sau khi ô hiện chữ
@@ -170,6 +171,26 @@ test('lệch ngày/booking: booking chỉ giữ bản đã ghi; Lấy Sheet đ�
   await settled(page);
   assert.equal(world.requests.filter(item => item.path === '/api/v7/sheet/resolve' && item.body.field === 'event_date').length, 0);
 }, dateBookingConflict));
+
+test('THEO-BOOKING-01: ngày, booking máy tự lấy thì khung không hỏi, không thành việc cần xử lý; Sheet để trống booking thì chỉ có Đã xem', async () => {
+  await withPage(async ({ page }) => {
+    const row = page.locator('[data-row="trip-11"]');
+    assert.deepEqual(await row.evaluate(item => ['sheet-info', 'todo-row'].map(name => item.classList.contains(name))), [true, false], 'không tô màu cảnh báo, không lọt vào Cần xử lý');
+    assert.doesNotMatch(await page.locator('#app').innerHTML(), /chuyến khác Sheet/);
+    await row.locator('.sheet-diff').first().click();
+    const detail = page.locator('.sheet-detail');
+    assert.match(await detail.innerText(), /Không cần chọn, tiền không đổi/);
+    assert.match(await detail.innerText(), /Web: BK-OLD\s+Sheet: BK-NEW\s+Máy tự lấy trong vài phút\./);
+    assert.equal(await detail.locator('[data-sheet-decision]').count(), 0);
+  }, world => { dateBookingConflict(world); world.sheetSync.items[0].machine_fields = ['event_date', 'booking']; });
+  await withPage(async ({ page }) => {
+    await page.locator('[data-row="trip-11"] .sheet-diff').first().click();
+    const detail = page.locator('.sheet-detail');
+    assert.match(await detail.innerText(), /Tới ngày này máy tự lấy\./);
+    assert.match(await detail.innerText(), /Sheet để trống booking\. Sổ giữ số cũ, tiền không đổi\./);
+    assert.deepEqual(await detail.locator('[data-sheet-decision]').allInnerTexts(), ['Đã xem, hết báo']);
+  }, world => { dateBookingConflict(world); Object.assign(world.sheetSync.items[0], { machine_fields: ['event_date'], event_date: '2099-01-01', booking: null }); });
+});
 
 test('BO-KHOA-THANG-01: lệch shipper ở tháng máy thấy khóa: Lấy Sheet gửi lệnh ngay, không bảo mở khóa', async () => withPage(async ({ page, world }) => {
   await page.locator('[data-row="trip-11"] .sheet-diff').click();

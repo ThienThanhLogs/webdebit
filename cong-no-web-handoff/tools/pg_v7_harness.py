@@ -416,6 +416,9 @@ ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23
 # các hàm đó. VAT_TUNG_KHOAN_ROLLBACK phải chạy trước khi thử lại lệnh VAT bản cũ.
 VAT_TUNG_KHOAN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql"
 VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.rollback.sql"
+# THEO-BOOKING-01 (23/12/2026): bản v_trip_current và resolve_sheet_conflict hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
+# KHOA_CHU_MIGRATION.
+THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

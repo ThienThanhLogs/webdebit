@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Cập nhật 23/12/2026:** danh sách không còn mở dưới bảng tổng; lý do hiện khi bấm "Web thiếu" trên tờ, xem [`BAO-CAO-THANG-04`](bao-cao-thang-04.md). Mã lý do còn nguyên.
+
 ## Quyết định
 
 Báo cáo tháng trả lời thêm một câu: **chuyến nào booking có mà web chưa có, và vì sao**. Bổ sung cho [`BAO-CAO-THANG-01`](bao-cao-thang-01.md), vẫn chỉ xem.
