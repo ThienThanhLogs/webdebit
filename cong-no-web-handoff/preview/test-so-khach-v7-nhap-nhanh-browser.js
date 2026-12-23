@@ -207,6 +207,36 @@ test('đơn giá gõ 45 rồi chọn Ghi 45 đ: lệnh gửi đúng 45; trên 1 
   assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45']]);
 }));
 
+// Lệnh trước ghi xong thì sổ vẽ lại. Trước 24/12/2026 lần vẽ đó xóa luôn câu hỏi về giá vừa gõ, tiêu điểm rơi ra ngoài bảng.
+test('lệnh trước ghi xong lúc đang hỏi giá lạ: câu hỏi còn nguyên; Enter theo đà về ô đang gõ, đồng ý thì ghi đúng một lần', async () => {
+  for (const agree of [false, true]) await withPage(async ({ page, world }) => {
+    const release = await hold(page), cell = page.locator('td.editable[data-trip="11"]'), ask = page.locator('.price-ask');
+    await tripCell(page, 'carrier').click();
+    await page.locator('.info-input').fill('Tàu 1');
+    await page.keyboard.press('Enter');
+    await cell.focus();
+    await page.keyboard.type('38');
+    await page.keyboard.press('Enter');
+    await ask.waitFor();
+    const reread = page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/v7/ledger');
+    release();
+    await reread;
+    await page.waitForTimeout(400);   // hơn một nhịp hẹn vẽ lại (300 ms)
+    assert.deepEqual([await ask.count(), await page.evaluate(() => document.activeElement?.className)], [1, 'price-no']);
+    if (agree) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    if (!agree) {
+      assert.equal(await cell.locator('input').inputValue(), '38');
+      await page.keyboard.press('Escape');
+    }
+    await settled(page);
+    await page.waitForFunction(() => !document.querySelector('.price-ask,td.editable input'));
+    assert.deepEqual(writes(world).map(([path, body]) => [path.split('/').at(-1), body.value ?? body.unit_price_vnd, body.expected_version]),
+      [['info', 'Tàu 1', 1], ...(agree ? [['price', '38', 2]] : [])]);
+    assert.match(await cell.innerText(), agree ? /^38$/ : /^50\.000\.000$/);
+  });
+});
+
 // Câu hỏi giá lạ chỉ nhận lời đồng ý cố ý. Tab, Enter là đà gõ cả hàng (giá, phí, phí…), nên không được chạm tới nút Ghi.
 const TRIP = 'td.editable[data-trip="11"]', LEGACY = '.info-edit[data-kind="legacy"][data-id="21"][data-field="unit_price_vnd"]';
 const focused = page => page.evaluate(() => document.activeElement?.className);

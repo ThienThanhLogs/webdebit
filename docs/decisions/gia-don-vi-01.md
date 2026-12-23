@@ -8,7 +8,7 @@ Mọi đường nhập **đơn giá chuyến** trên web hỏi lại tại chỗ
 
 1. Luật nằm ở model dùng chung (`priceDoubt`, `priceDoubtText` trong `so-khach-v7-model.js`); ô gõ ở Sổ khách, dán lô giá và ô triệu của Việc cần làm cùng gọi, không mỗi nơi một ngưỡng.
 2. Chỉ là câu hỏi, không chặn: Sổ khách hỏi dưới dòng với nút "Sửa lại" (lấy tiêu điểm) và "Ghi <số>"; dán lô ghi cờ vào dòng xem lại; Việc cần làm nêu "Kiểm lại đơn vị" ở đầu bước xem lại.
-   Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số nó nêu; lần bấm thứ hai của cú bấm đúp không tính; quay lại ô thì câu hỏi đóng.
+   Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số nó nêu; lần bấm thứ hai của cú bấm đúp không tính; quay lại ô thì câu hỏi đóng; câu hỏi còn mở thì sổ chưa vẽ lại, kể cả khi lệnh trước vừa ghi xong.
 3. Hiện đơn vị cạnh ô nhập: "đồng, không phải triệu" ở Sổ khách, "triệu" ở Việc cần làm.
 4. Không đổi luật tiền phía máy chủ: máy chủ vẫn không chặn khoảng giá.
 

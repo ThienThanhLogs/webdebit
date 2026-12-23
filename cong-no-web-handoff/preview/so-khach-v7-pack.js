@@ -15326,6 +15326,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
+        || root.querySelector('.price-ask')   // câu hỏi về giá vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }
