@@ -7,13 +7,13 @@ Trạng thái: **ĐÃ CHỐT** quy tắc 23/12/2026 ([`BOOKING-GACH-01`](../docs
 | | Bây giờ | Nên là |
 | --- | --- | --- |
 | Dòng bị gạch, chưa có trong sổ | Máy thêm vào sổ như chuyến thật | Không thêm |
-| Dòng bị gạch, chuyến chưa có tiền | Không ai được báo; chuyến nằm lại trong sổ | Hàng chuyến ghi "Booking đã hủy · Máy xóa sau khoảng 1 giờ", hai nút Xóa trên web và Giữ |
-| Dòng bị gạch, chuyến đã có tiền | Không ai được báo; chuyến vẫn tính nợ | "Booking đã hủy · Xóa hay giữ?", hai nút Xóa trên web và Giữ |
+| Dòng bị gạch, chuyến chưa có tiền | Không ai được báo; chuyến nằm lại trong sổ | Dòng chuyến có nhãn "Booking đã hủy"; bấm nhãn: "Máy xóa sau khoảng 1 giờ", hai việc Giữ chuyến và Xóa chuyến |
+| Dòng bị gạch, chuyến đã có tiền | Không ai được báo; chuyến vẫn tính nợ | Nhãn "Booking đã hủy"; bấm nhãn: "Xóa hay giữ?", hai việc Giữ chuyến và Xóa chuyến |
 | Cùng container ở sổ khách khác | Bị chặn vì "container ở khách khác" | Hết bị chặn sau khi chuyến đã gạch được xóa: máy tự đưa vào nếu chắc sổ, mặt hàng chưa khớp sổ thì hiện là chuyến mới chờ người duyệt |
 
-Người nhập dùng lại đúng hàng báo của chuyến booking xóa hẳn dòng ([spec](v7-sheet-removed-trips.md)): cùng chỗ, cùng nút, nhãn là "Booking đã xóa". Chuyến máy không tự xóa (có tiền, tháng nợ trước 10/2026, người từng Giữ) đều hỏi "Xóa hay giữ?"; lý do ở chú thích khi rê chuột.
+Chuyến booking xóa hẳn dòng ([spec](v7-sheet-removed-trips.md)) báo cùng một cách, nhãn là "Booking đã xóa". Chuyến máy không tự xóa (có tiền, tháng nợ trước 10/2026, người từng Giữ) đều hỏi "Xóa hay giữ?"; lý do ở chú thích khi rê chuột.
 
-**Chữ và bố cục (người dùng chọn 23/12/2026: "shortest, however need better layout"):** hàng báo liền một khối với chuyến, cao 35px như một hàng; nhãn thẳng cột Số container; nhãn, câu và nút cách đều 12px; hàng báo gần chuyến của nó hơn chuyến sau. Điện thoại: hai dòng chữ bên trái, hai nút cao 40px bên phải.
+**Chữ và bố cục (người dùng góp ý 23/12/2026: "shortest, however need better layout", rồi "looks too messy" khi thấy hàng báo thứ hai dưới mỗi chuyến):** mỗi chuyến vẫn đúng một dòng ([`SO-KHACH-MOT-TO-01`](../docs/decisions/so-khach-mot-to-01.md)), nền như dòng thường. Nhãn tím đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; rê chuột đọc lý do và tuyến, bấm mở menu hai việc, đứng sẵn ở Giữ chuyến. Ô Tuyến hẹp thì nhãn thay chữ tuyến; đủ chỗ thì đứng cạnh nhau. Tiền không gạch, không làm mờ, vì chuyến vẫn tính nợ tới khi xóa. Điện thoại: nhãn dưới số container; chạm hàng, khung chi tiết có lý do và hai nút cao 44px.
 
 Ở Việc cần làm, nhóm "Sheet đã xóa" đổi tên thành "Booking đã bỏ" vì nay gồm cả hai loại. Nếu giữ tên cũ, người mở Sheet ra vẫn thấy dòng đó và tưởng web sai.
 
@@ -45,7 +45,7 @@ Hàng chờ có thêm `row_books` (số dòng nguồn → các sổ tên chủ h
 - [x] Một test đi cả đường từ bản chụp booking tới lệnh xóa: chỉ chuyến chưa có tiền bị xóa.
 - [x] Máy tự xóa chuyến bị gạch chưa có tiền sau một giờ; không bao giờ nhận chuyến đã có tiền hay tháng nợ trước 10/2026.
 - [x] Ca gốc bằng dữ liệu giả: khách A có chuyến của dòng bị gạch, khách B có dòng mới cùng container. Xóa chuyến ở A thì chuyến ở B thành "chuyến mới" (máy đưa vào khi chắc sổ, không thì chờ người duyệt).
-- [x] Trình duyệt: hàng báo và hai nút ở Sổ khách, nhóm "Booking đã bỏ" ở Việc cần làm.
+- [x] Trình duyệt: nhãn và hai việc ở Sổ khách (máy tính, điện thoại), nhóm "Booking đã bỏ" ở Việc cần làm.
 - [x] Chạy thử chỉ đọc trên file booking thật: số dòng bị gạch và số chuyến bị báo khớp số đếm trước khi làm (32 dòng; tối đa 5 chuyến). Chạy 23/12/2026 bằng code của nhánh: 32 dòng, 260 sổ, đúng 5 chuyến trong `cancelled_items`, không chuyến nào trong `removed_items`; lượt đọc định dạng thêm khoảng 1,4 giây và 9 MB cho hai nguồn.
 
 ## Hoàn tác

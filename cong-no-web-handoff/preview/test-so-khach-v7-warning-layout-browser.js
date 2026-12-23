@@ -7,53 +7,54 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
   for (const width of [1895, 1280, 800, 390]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
-    await page.locator('.sheet-removed-notice').first().waitFor();
-    const geometry = await page.evaluate(() => {
-      const line = document.querySelector('.sheet-removed-notice');
-      const row = line.previousElementSibling;
-      const controls = [...line.querySelectorAll('button')];
+    const phone = width < 760;
+    await page.locator('.gone-tag').first().waitFor({ state: 'attached' });
+    const geometry = await page.evaluate(phone => {
       const label = document.querySelector('.month-end');
-      // Bảng rộng hơn khung thì cuộn ngang: hai nút phải nằm trong phần đang thấy, không trôi ra ngoài (màn 800px).
       const frame = document.querySelector('.trip-card').getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(label.firstChild);
-      // Hàng báo: chữ thẳng cột số container, nút cách câu 12px dù câu dài hay ngắn (câu ở chuyến đầu dài hơn), và gần chuyến của nó
-      // hơn chuyến sau. Điện thoại: nút ở mép phải.
-      const notices = [...document.querySelectorAll('.sheet-removed-notice')], phone = innerWidth < 760;
-      const left = (box, name) => Math.round(box.querySelector(name).getBoundingClientRect().left);
-      const text = document.createRange();
-      text.selectNodeContents(row.querySelector('[data-field="container"]') ?? row.cells[1]);
-      return { rowHeight: row.getBoundingClientRect().height, noticeHeight: phone ? 'điện thoại' : line.getBoundingClientRect().height,
-        sentences: new Set(notices.map(box => box.querySelector('.sheet-removed-when').textContent)).size,
-        questionColumns: new Set(notices.map(box => left(box, '.sheet-removed-when'))).size,
-        gaps: phone ? 'điện thoại' : [...new Set(notices.map(box => left(box, '.sheet-removed-delete') - Math.round(box.querySelector('.sheet-removed-when').getBoundingClientRect().right)))]
-          .every(gap => Math.abs(gap - 12) <= 1),
-        buttonColumns: phone ? new Set(notices.map(box => left(box, '.sheet-removed-delete'))).size : 'theo câu',
-        nearOwnTrip: phone || controls[0].getBoundingClientRect().top - line.getBoundingClientRect().top < line.getBoundingClientRect().bottom - controls[0].getBoundingClientRect().bottom,
-        underContainer: Math.abs(left(line, '.sheet-removed-tag') - text.getBoundingClientRect().left) <= 1,
-        apart: controls[0].getBoundingClientRect().left >= line.querySelector('.sheet-removed-when').getBoundingClientRect().right || phone,
-        fullWidth: line.cells[0].colSpan === row.cells.length,
+      // Mỗi chuyến một dòng: nhãn nằm gọn trong ô, không đẩy hàng cao thêm, không thêm hàng nào. Điện thoại: nhãn dưới số container.
+      const rows = [...document.querySelectorAll('.gone-tag')].map(tag => tag.closest('tr'));
+      const tags = rows.map(row => row.querySelector(phone ? '.ph-cont .ph-tag' : '.gone-tag'));
+      const inside = tag => { const box = tag.getBoundingClientRect(), cell = tag.closest('td').getBoundingClientRect(); return box.left >= cell.left && box.right <= cell.right && box.top >= cell.top && box.bottom <= cell.bottom; };
+      return { rows: rows.length, heights: [...new Set(rows.map(row => row.getBoundingClientRect().height))],
+        texts: [...new Set(tags.map(tag => tag.textContent))], inside: tags.every(inside),
+        oneLine: tags.every(tag => tag.scrollWidth <= tag.clientWidth && getComputedStyle(tag).whiteSpace === 'nowrap'),
+        inView: tags.every(tag => tag.getBoundingClientRect().right <= frame.right),
+        oneTag: !phone || rows.every(row => row.querySelectorAll('.ph-cont :is(.ph-tag,.ph-why,.ph-route)').length === 1),
+        container: Math.min(...rows.map(row => row.cells[1].scrollWidth - row.cells[1].clientWidth)) <= 0,
         labelLines: range.getClientRects().length,
-        inView: controls.every(button => button.getBoundingClientRect().right <= frame.right),
-        controlsFit: controls.every(button => button.scrollWidth <= button.clientWidth && getComputedStyle(button).whiteSpace === 'nowrap'),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-    });
-    // Dưới 760px hàng chuyến là hàng ba cột cao 44px (DIEN-THOAI-CHUYEN-01, SO-KHACH-MOT-TO-01 (7)); dòng báo vẫn trải hết bảng.
-    assert.deepEqual(geometry, { rowHeight: width < 760 ? 44 : 35, noticeHeight: width < 760 ? 'điện thoại' : 35, sentences: 2,
-      questionColumns: 1, gaps: width < 760 ? 'điện thoại' : true, buttonColumns: width < 760 ? 1 : 'theo câu', nearOwnTrip: true, underContainer: true, apart: true, fullWidth: true, labelLines: 1, inView: true, controlsFit: true, overflow: 0 });
+    }, phone);
+    // Dưới 760px hàng chuyến là hàng ba cột cao 44px (DIEN-THOAI-CHUYEN-01, SO-KHACH-MOT-TO-01 (7)).
+    assert.deepEqual(geometry, { rows: 6, heights: [phone ? 44 : 35], texts: ['Booking đã xóa'], inside: true, oneLine: true, inView: true, oneTag: true, container: true, labelLines: 1, overflow: 0 });
     await shot(`sheet-warning-${width}`);
   }
+  // Điện thoại (đang ở 390px): chạm hàng mở khung chi tiết, hai việc nằm trong khung.
+  const panel = page.locator('.ph-sheet');
   await page.locator('.todo-filter').click();
-  assert.equal(await page.locator('.sheet-removed-delete').first().isVisible(), true);
-  await page.locator('.sheet-removed-delete').first().click();
-  // NUT-XOA-DONG-02: "Xóa trên web" mở hộp hỏi giữa màn (có số nợ trước → sau); Thôi đóng, không ghi gì.
+  await page.locator('tr.ph-row:has(.gone-tag)').first().click();
+  assert.match(await panel.locator('.ph-note').innerText(), /Booking không còn dòng này\. Máy tự xóa chuyến sau khoảng 1 giờ/);
+  const act = await panel.locator('.ph-act button').evaluateAll(list => list.map(node => [node.textContent, node.getBoundingClientRect().height]));
+  assert.deepEqual(act, [['Giữ chuyến', 44], ['Xóa chuyến…', 44]]);
+  await panel.locator('[data-ph="next"]').click();
+  assert.match(await panel.locator('.ph-note').innerText(), /vẫn tính nợ tới khi xóa/);
+  await panel.locator('[data-act="delete"]').click();
+  // NUT-XOA-DONG-02: Xóa mở hộp hỏi giữa màn (có số nợ trước → sau); Thôi đóng, không ghi gì.
   await page.locator('.row-ask .row-ask-yes').waitFor();
+  assert.equal(await panel.isVisible(), false);
   await page.locator('.row-ask .row-ask-no').click();
-  await page.locator('.sheet-removed-keep').first().click();
-  await page.waitForFunction(() => document.querySelectorAll('.sheet-removed-notice').length === 5);
+  await page.locator('tr.ph-row:has(.gone-tag)').first().click();
+  await panel.locator('[data-act="keep"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.gone-tag').length === 5);
   await settled(page);
   const writes = world.requests.filter(item => !item.path.endsWith('/preview'));   // tính thử của hộp hỏi không ghi gì
-  assert.deepEqual(writes.map(item => item.path), ['/api/v7/sheet/tasks/keep']);
+  assert.deepEqual(writes.map(item => [item.path, item.body?.target_id]), [['/api/v7/sheet/tasks/keep', world.trips[0].id]]);
+  // Chuyến thường không có hai nút đó.
+  await page.locator('.todo-filter').click();
+  await page.locator('tr.ph-row:not(:has(.gone-tag))').first().click();
+  assert.equal(await panel.locator('.ph-act').isVisible(), false);
 }, world => {
   handoff(world);
   world.feeColumns = [1, 2, 3];

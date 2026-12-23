@@ -193,8 +193,6 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .ledger tr.sheet-conflict,.sheet-detail{--sc-soft:var(--warning-soft);--sc-ink:var(--warning);--sc-line:var(--warning-line)}
 .ledger tr.sheet-conflict.sheet-info,.sheet-detail.sheet-info{--sc-soft:var(--accent-soft);--sc-ink:var(--accent-ink);--sc-line:var(--control-line)}
 .ledger tr.sheet-conflict:has(.sheet-diff[aria-expanded="true"]) td{background:var(--sc-soft)}
-.ledger tr.sheet-removed td{background:var(--removed-soft)!important}
-.sheet-removed-tag{color:var(--removed);font-weight:600}
 .ledger tr.loc-hit td,.pay-list tr.pay-row.loc-hit::before{background:var(--hit)!important}
 .loc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:10px 14px;border:1px solid var(--warning-line);border-radius:var(--radius-lg);background:var(--warning-soft);font-size:16px}
 .loc-bar button,.loc-bar a{padding:6px 12px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font-weight:600;cursor:pointer}

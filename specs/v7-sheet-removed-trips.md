@@ -8,7 +8,7 @@ Trạng thái: **ĐÃ CHỐT** phạm vi (phiên điều phối giao Claude 30/1
 
 **Bối cảnh:** chuyến vào web từ hàng chờ Sheet ("Duyệt … chuyến mới"). Trước bản này, nếu sau đó dòng trên Sheet bị **xóa** (nhập nhầm, trùng, sai khách) thì web không biết: chuyến vẫn tính nợ, chỉ lộ ra ở [đối soát cuối ngày](../docs/doi-soat-cuoi-ngay.md) dưới dạng "web nhiều hơn Sheet" mà không chỉ ra dòng nào.
 
-**Luồng:**
+**Luồng (bản đầu; từ 23/12/2026 dải và hàng báo thay bằng nút "Cần xử lý" và nhãn trên dòng chuyến, xem [booking gạch ngang](booking-gach-ngang.md)):**
 1. Người nhập mở sổ khách. Dưới đầu sổ có dải **"Sheet không còn dòng của N chuyến đang tính trên web [Xem]"**.
 2. Bấm **Xem**: sổ cuộn tới dòng chuyến đó (bấm lại sang chuyến kế tiếp). Dòng tô **tím nhạt**, dưới số container ghi **"Sheet không còn dòng này"** và hai nút **"Xóa trên web"**, **"Giữ"**.
 3. Bấm **"Xóa trên web"**:
