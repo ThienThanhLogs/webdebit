@@ -133,7 +133,7 @@ function ledger(world) {
   const today = world.todayMonth ?? todayMonth;
   const keys = [...new Set([...trips, ...legacy].map(row => row.month).concat(today))].sort();
   const feeSum = lines => lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
-  return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, today_month: today,
+  return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, ...(world.realCopy ? { real_copy: true } : {}), today_month: today,
     fee_columns: [...world.feeColumns.map(id => ({ fee_type_id: id })), ...bookColumns(world).map(id => ({ fee_type_id: id, book: true,
       ...(world.feeTypes.find(type => type.id === id)?.system_key === 'ocean' ? { ocean: true } : {}) }))]
       .map((column, index) => ({ ...column, position: index + 1 })),

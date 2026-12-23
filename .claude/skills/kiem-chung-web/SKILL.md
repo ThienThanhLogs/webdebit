@@ -15,6 +15,7 @@ Skill này trả lời "tính năng có chạy đúng không". Nó không thay [
 | --- | --- | --- |
 | Một màn hiện đúng, bấm và gõ chạy đúng | **Bản thử** (mặc định, các bước bên dưới) | Giao diện thật, dữ liệu giả trong RAM, không ra mạng |
 | Thao tác bản thử không lái được: kéo thả, máy chủ từ chối, mất mạng, quyền người dùng thường | Test trình duyệt của màn: `node --test cong-no-web-handoff/preview/test-<màn>-browser.js` | Máy chủ giả trong test trả được lỗi và đếm được lệnh gửi đi |
+| Số gõ trên Sổ khách nằm lại trong DB: phụ phí, đơn giá, phiếu thu | `node scripts/thu-ghi-staging.js`, trước khi merge thêm `--ban-sua` | Trang thật, API thật, DB bản sao trên bản thử (staging); [cách làm](../../../docs/development.md#gõ-thử-trên-bản-thử-staging) |
 | Tiền, phân bổ, khóa tháng, SQL, migration | Harness `tools/test_pg_*.py` hoặc diễn tập trên bản sao | [Khi nào chạy harness](../../../docs/development.md#khi-nào-chạy-harness-postgresql-ở-máy), [diễn tập giờ giả](../../../docs/so-tay-bao-tri.md#diễn-tập-trên-bản-sao-với-giờ-giả) |
 
 Bản thử không có máy chủ: nó chứng minh giao diện gửi đúng lệnh và vẽ đúng câu trả lời giả, không chứng minh máy chủ nhận lệnh đó. Thay đổi đụng đường ghi tiền thì bản thử chỉ là một nửa bằng chứng.
