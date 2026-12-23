@@ -422,6 +422,17 @@ class ToolTests(unittest.TestCase):
         for secret in ("nv@example.com", "0901", "chữ mới"):
             self.assertNotIn(secret, text)
 
+    def test_cell_notes_never_leave(self):
+        """GHI-CHU-CHUYEN-01: ghi chú ô người dùng gõ không ra ngoài, dù nằm trong thân sổ hay trong trước → sau của Lịch sử."""
+        note = {"text": "gọi 0901 trước khi thu", "by": "Nhân viên", "at": "2026-12-23T09:00:00+07:00"}
+        side = {"id": 31, "field": "cell_note", "cell": "route", "value": "gọi 0901 trước khi thu"}
+        book = {"trips": [{"id": 31, "amount_vnd": "1", "cell_notes": {"unit_price_vnd": note, "fee:3": note}}],
+                "events": [{"id": 9, "kind": "trip_edit", "before": {"trip": {**side, "value": None}}, "after": {"trip": side}}]}
+        for tool in tools.KEEP:
+            with self.subTest(tool=tool):
+                self.assertNotIn("0901", json.dumps(tools.compact(book, tool), ensure_ascii=False))
+        self.assertEqual(tools.compact(book["events"][0], "lich_su_so")["after"], {"trip": {"id": 31, "field": "cell_note"}})
+
     def test_receipt_book_by_day_and_by_customer(self):
         day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-02"})
         self.assertEqual(day["ngay"]["rows"], [{"pid": 5, "customer_id": 7, "name": "Khách A", "amount_vnd": "45000", "method": "CK"}])
