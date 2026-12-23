@@ -10909,17 +10909,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 /* Sổ khách V7 bản live — VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút trên thanh bảng chuyến và hộp đặt VAT.
  * Mỗi tháng có một bộ khoản chịu VAT { price, other, except }: đơn giá có chịu không; phụ phí nói chung có chịu không; `except` là các
  * loại ngược với `other`. Loại phụ phí thêm sau này theo `other`, nên không loại nào nằm ngoài lựa chọn của người dùng.
- * Mọi số do máy chủ tính (GET /api/v7/books/vat/preview); trang chỉ cộng số máy chủ trả. Khung, Đóng, Esc, nháp: CongNoModal loại `nhap`.
- *
- * Đang có hai cách bày để người dùng chọn: A là bảng khoản × tháng, bấm hay kéo qua ô như Excel; B là khung bên phải, chọn tháng rồi tích.
- * Chọn xong thì bỏ cách còn lại và nút đổi kiểu (chỉ hiện ở bản thử, khi có window.VAT_KIEU). */
+ * Hộp là một bảng khoản × tháng, mỗi ô là có hay không: bấm hay kéo qua ô như Excel. Tiền chỉ có ở chân hộp (VAT và Còn nợ, trước → sau),
+ * do máy chủ tính (GET /api/v7/books/vat/preview). Khung, Đóng, Esc, nháp: CongNoModal loại `nhap`. */
 (window.SoKhachV7LiveParts ??= {}).vat = ctx => {
   'use strict';
   const { root, api, escape, monthLabel, submit } = ctx;
-  const { money, sum } = CongNoFormat;
+  const { money } = CongNoFormat;
   const NONE = { price: false, other: false, except: [] };
   const LATER = 'later';   // các tháng sau tháng hiện tại
-  let form = null;   // { next: Map(tháng → bộ khoản mới), view, picked: Set, anchor, answer, saveError, saving, body, box, due, saveButton }
+  let form = null;   // { next: Map(tháng → bộ khoản mới), month, answer, saveError, saving, body, box, due, saveButton }
   let asked = 0, timer = 0;
   const data = () => ctx.snapshot ?? {};
   const key = value => String(value ?? '').slice(0, 7);
@@ -10980,182 +10978,84 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const stateText = () => JSON.stringify([...form.next].sort());
   const ready = () => Boolean(form.answer?.items) && form.answer.state === stateText();
 
-  // ==== A: bảng khoản × tháng ====
-  const tableView = {
-    className: 'vat-a',
-    html() {
-      const months = [...pickMonths(), LATER], rows = items(), cells = form.answer.cells;
-      const head = months.map(month => `<th scope="col"${month === form.anchor ? ' class="is-shown"' : ''}><button type="button" tabindex="-1" data-col="${month}">${month === LATER ? 'Về sau'
-        : month.slice(0, 4) === today().slice(0, 4) ? short(month) : `T${monthLabel(month)}`}</button></th>`).join('');
-      const body = rows.map(item => `<tr><th scope="row"><button type="button" tabindex="-1" data-row="${item.key}">${escape(item.name)}</button>${item.note ? `<small>${escape(item.note)}</small>` : ''}</th>${
-        months.map(month => { const value = cells[month]?.[item.key], has = value && value !== '0';
-          // Chưa có số tiền để tô thì hiện – hay ✓: các tháng sau, và phí mới từ tháng này. Ô trống khác vẫn bấm, kéo qua được.
-          const mark = !has && (month === LATER || (item.key === 'other' && month === today()));
-          return `<td><button type="button" class="vat-cell${mark ? ' is-mark' : ''}" tabindex="-1" data-month="${month}" data-item="${item.key}" aria-label="${escape(item.name)}, ${
-          month === LATER ? 'các tháng sau' : `tháng ${monthLabel(month)}`}">${has ? money(value) : ''}</button></td>`; }).join('')}</tr>`).join('');
-      return `<div class="vat-scroll"><table class="vat-table"><thead><tr><td>Kéo qua ô để tính VAT</td>${head}</tr></thead><tbody>${body}</tbody>`
-        + `<tfoot><tr><th scope="row">VAT 8%</th>${months.map(month => `<td data-vat="${month}"></td>`).join('')}</tr></tfoot></table></div>`;
-    },
-    paint(view) {
-      for (const cell of view.querySelectorAll('.vat-cell')) {
-        const { month, item } = cell.dataset, on = ticked(nextAt(month), item);
-        cell.setAttribute('aria-pressed', on);
-        if (cell.classList.contains('is-mark')) cell.textContent = on ? '✓' : '–';
-        cell.parentElement.className = `${on ? 'is-on' : ''}${on !== ticked(setAt(month), item) ? ' is-new' : ''}`;
-      }
-      if (ready()) for (const cell of view.querySelectorAll('[data-vat]')) {
-        const vat = form.answer.vat[cell.dataset.vat];
-        cell.textContent = vat ? money(vat.after_vnd) : '';
-        cell.classList.toggle('is-new', Boolean(vat) && vat.after_vnd !== vat.before_vnd);
-      }
-    },
-    shown(view) {
-      const month = form.anchor, cell = view.querySelector(`.vat-cell[data-month="${month}"]`), scroll = view.querySelector('.vat-scroll');
-      if (!cell) return;
-      cell.tabIndex = 0;
-      scroll.scrollLeft = month === today() ? scroll.scrollWidth : cell.offsetLeft - scroll.clientWidth / 2;
-      if (!form.focused) { form.focused = true; cell.focus({ preventScroll: true }); }
-    },
-    wire(view) {
-      const order = cell => [items().findIndex(item => item.key === cell.dataset.item), [...pickMonths(), LATER].indexOf(cell.dataset.month)];
-      let drag = null;   // { from: [dòng, cột], on, before: Map }
-      const fill = to => {
-        const rows = items(), months = [...pickMonths(), LATER], [top, bottom] = [drag.from[0], to[0]].sort((a, b) => a - b);
-        const [left, right] = [drag.from[1], to[1]].sort((a, b) => a - b);
-        form.next = new Map(drag.before);
-        for (const month of months.slice(left, right + 1)) put(month, rows.slice(top, bottom + 1).reduce((set, item) => withTick(set, item.key, drag.on), nextAt(month)));
-        changed(120);
-      };
-      view.addEventListener('pointerdown', event => {
-        const cell = event.target.closest('.vat-cell');
-        if (!cell || event.button !== 0 || event.pointerType !== 'mouse' || form.saving) return;
-        drag = { from: order(cell), on: cell.getAttribute('aria-pressed') !== 'true', before: new Map(form.next) };
-        fill(drag.from);
-      });
-      view.addEventListener('pointerover', event => { const cell = drag && event.target.closest('.vat-cell'); if (cell) fill(order(cell)); });
-      window.addEventListener('pointerup', () => { drag = null; }, { signal: form.closed.signal });
-      view.addEventListener('click', event => {
-        const cell = event.target.closest('.vat-cell'), row = event.target.closest('[data-row]')?.dataset.row, col = event.target.closest('[data-col]')?.dataset.col;
-        const months = [...pickMonths(), LATER];
-        if (cell && (event.detail === 0 || event.pointerType !== 'mouse')) put(cell.dataset.month, withTick(nextAt(cell.dataset.month), cell.dataset.item, cell.getAttribute('aria-pressed') !== 'true'));
-        else if (row) { const on = !months.every(month => ticked(nextAt(month), row)); for (const month of months) put(month, withTick(nextAt(month), row, on)); }
-        else if (col) put(col, taxes(nextAt(col)) ? NONE : presets()[2][2]);
-        else return;
-        changed(120);
-      });
-      view.addEventListener('keydown', event => {
-        const cell = event.target.closest('.vat-cell'), step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[event.key];
-        if (!cell || !step) return;
-        event.preventDefault();
-        const at = order(cell), to = view.querySelector(`tbody tr:nth-child(${at[0] + step[0] + 1}) td:nth-of-type(${at[1] + step[1] + 1}) .vat-cell`);
-        if (!to) return;
-        cell.tabIndex = -1; to.tabIndex = 0; to.focus();
-      });
-    },
-  };
-
-  // ==== B: khung bên phải, chọn tháng rồi tích khoản ====
-  const sideView = {
-    className: 'vat-b',
-    html() {
-      const all = new Set(pickMonths()), years = [...new Set([...all].map(month => month.slice(0, 4)))].reverse();
-      const grid = years.map(year => {
-        const months = Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`);
-        const rows = [0, 6].map(from => months.slice(from, from + 6)).filter(row => row.some(month => all.has(month)));
-        return `<h3>${year}</h3><div class="vat-grid">${rows.flat().map(month => (all.has(month)
-          ? `<button type="button" class="vat-month" role="option" data-month="${month}" aria-label="Tháng ${monthLabel(month)}">${short(month)}</button>`
-          : `<span class="vat-month" aria-hidden="true">${short(month)}</span>`)).join('')}</div>`;
-      }).join('');
-      return `<div class="vat-months" role="listbox" aria-multiselectable="true" aria-label="Tháng áp dụng">${grid}</div>
-        <label class="vat-line vat-later"><input type="checkbox"><span>Các tháng sau ${monthLabel(today())}</span></label>
-        <div class="vat-title"><h3>Tính VAT trên</h3>${presets().map(([base, name]) => `<button type="button" data-preset="${base}">${name}</button>`).join('')}</div>
-        ${items().map(item => `<label class="vat-line" data-item="${item.key}"><input type="checkbox"><span>${escape(item.name)}${item.note ? `<small>${escape(item.note)}</small>` : ''}</span><span class="vat-money"></span></label>`).join('')}`;
-    },
-    paint(view) {
-      const months = [...form.picked], sets = months.map(nextAt), uniform = sets.length > 0 && sets.every(set => same(set, sets[0]));
-      for (const cell of view.querySelectorAll('button.vat-month')) {
-        const { month } = cell.dataset, on = taxes(nextAt(month));
-        cell.setAttribute('aria-selected', form.picked.has(month));
-        cell.classList.toggle('is-taxed', on);
-        cell.setAttribute('aria-label', `Tháng ${monthLabel(month)}, ${on ? 'có' : 'không'} VAT`);
-        cell.tabIndex = month === form.anchor ? 0 : -1;
-      }
-      view.querySelector('.vat-later input').checked = form.picked.has(LATER);
-      for (const button of view.querySelectorAll('[data-preset]')) button.setAttribute('aria-pressed', uniform && same(presets().find(([base]) => base === button.dataset.preset)[2], sets[0]));
-      for (const row of view.querySelectorAll('[data-item]')) {
-        const id = row.dataset.item, box = row.querySelector('input'), count = sets.filter(set => ticked(set, id)).length;
-        box.checked = count > 0 && count === sets.length;
-        box.indeterminate = count > 0 && count < sets.length;   // các tháng đang chọn đặt khác nhau; bấm vào thì tích cho mọi tháng
-        const total = sum(months.map(month => form.answer.cells[month]?.[id] ?? '0'));
-        row.querySelector('.vat-money').textContent = String(total) === '0' ? '' : money(total);
-      }
-    },
-    shown(view) { if (!form.focused) { form.focused = true; view.querySelector('.vat-month[tabindex="0"]')?.focus({ preventScroll: true }); } },
-    wire(view) {
-      const pick = (months, anchor = form.anchor) => {
-        form.picked = new Set([...months, ...(months.includes(today()) ? [LATER] : [])]);
-        form.anchor = anchor;
-        paint();
-      };
-      const pickTo = month => { const all = pickMonths(), [from, to] = [all.indexOf(form.anchor), all.indexOf(month)].sort((a, b) => a - b); pick(all.slice(from, to + 1)); };
-      let dragging = false;
-      view.addEventListener('pointerdown', event => {
-        const month = event.target.closest('button.vat-month')?.dataset.month;
-        if (!month || event.button !== 0 || form.saving) return;
-        if (event.shiftKey) { pickTo(month); return; }
-        if (event.ctrlKey || event.metaKey) { const list = [...form.picked].filter(item => item !== LATER); pick(list.includes(month) && list.length > 1 ? list.filter(item => item !== month) : [...list, month]); return; }
-        pick([month], month);
-        dragging = event.pointerType === 'mouse';
-      });
-      view.addEventListener('pointerover', event => { const month = dragging && event.target.closest('button.vat-month')?.dataset.month; if (month) pickTo(month); });
-      window.addEventListener('pointerup', () => { dragging = false; }, { signal: form.closed.signal });
-      view.addEventListener('keydown', event => {
-        const month = event.target.closest('button.vat-month')?.dataset.month, step = { ArrowLeft: -1, ArrowRight: 1 }[event.key], all = pickMonths();
-        const to = month && step && all[all.indexOf(month) + step];
-        if (!to) return;
-        event.preventDefault();
-        if (event.shiftKey) pickTo(to); else pick([to], to);
-        view.querySelector(`button.vat-month[data-month="${to}"]`).focus();
-      });
-      view.addEventListener('click', event => {
-        const base = event.target.closest('[data-preset]')?.dataset.preset;
-        if (!base) return;
-        for (const month of form.picked) put(month, presets().find(([name]) => name === base)[2]);
-        changed();
-      });
-      view.addEventListener('change', event => {
-        const box = event.target, id = box.closest('[data-item]')?.dataset.item;
-        if (box.closest('.vat-later')) { if (box.checked) form.picked.add(LATER); else form.picked.delete(LATER); paint(); return; }
-        if (!id) return;
-        for (const month of form.picked) put(month, withTick(nextAt(month), id, box.checked));
-        changed(120);
-      });
-    },
-  };
-  const VIEWS = { A: tableView, B: sideView };
+  // ---- Bảng khoản × tháng ----
+  const columns = () => [...pickMonths(), LATER];
+  function tableHtml() {
+    const months = pickMonths(), years = [...new Set(months.map(month => month.slice(0, 4)))];
+    // Tháng đầu của mỗi năm và cột "Về sau" có vạch đậm bên trái.
+    const edge = month => (month === LATER || month === months.find(item => item.slice(0, 4) === month.slice(0, 4)) ? ' class="is-edge"' : '');
+    const head = columns().map(month => `<th scope="col"${edge(month)}><button type="button" tabindex="-1" data-col="${month}"${month === form.month ? ' aria-current="true"' : ''}>${month === LATER ? 'Về sau' : short(month)}</button></th>`).join('');
+    const body = items().map(item => `<tr><th scope="row"><button type="button" tabindex="-1" data-row="${item.key}">${escape(item.name)}</button>${item.note ? `<small>${escape(item.note)}</small>` : ''}</th>${
+      columns().map(month => `<td${edge(month)}><button type="button" class="vat-cell" tabindex="-1" data-month="${month}" data-item="${item.key}" aria-label="${escape(item.name)}, ${
+        month === LATER ? 'các tháng sau' : `tháng ${monthLabel(month)}`}"></button></td>`).join('')}</tr>`).join('');
+    return `<div class="vat-scroll"><table class="vat-table"><thead><tr class="vat-years"><td></td>${years.map(year => `<th scope="colgroup" class="is-edge" colspan="${months.filter(month => month.startsWith(year)).length}"><span>${year}</span></th>`).join('')}<td class="is-edge"></td></tr>`
+      + `<tr><td>Kéo qua ô để tính VAT</td>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  const mark = cell => cell.setAttribute('aria-pressed', ticked(nextAt(cell.dataset.month), cell.dataset.item));
+  // Mở ở tháng đang xem: cuộn tới và đặt tiêu điểm vào cột đó.
+  function reveal(view) {
+    const cell = view.querySelector(`.vat-cell[data-month="${form.month}"]`), scroll = view.querySelector('.vat-scroll');
+    if (!cell) return;
+    cell.tabIndex = 0;
+    scroll.scrollLeft = form.month === today() ? scroll.scrollWidth : cell.offsetLeft - scroll.clientWidth / 2;
+    cell.focus({ preventScroll: true });
+  }
+  function wire(view) {
+    const order = cell => [items().findIndex(item => item.key === cell.dataset.item), columns().indexOf(cell.dataset.month)];
+    let drag = null;   // { from: [dòng, cột], on, before: Map }
+    const fill = to => {
+      const [top, bottom] = [drag.from[0], to[0]].sort((a, b) => a - b), [left, right] = [drag.from[1], to[1]].sort((a, b) => a - b);
+      form.next = new Map(drag.before);
+      for (const month of columns().slice(left, right + 1)) put(month, items().slice(top, bottom + 1).reduce((set, item) => withTick(set, item.key, drag.on), nextAt(month)));
+      changed(120);
+    };
+    view.addEventListener('pointerdown', event => {
+      const cell = event.target.closest('.vat-cell');
+      if (!cell || event.button !== 0 || event.pointerType !== 'mouse' || form.saving) return;
+      drag = { from: order(cell), on: cell.getAttribute('aria-pressed') !== 'true', before: new Map(form.next) };
+      fill(drag.from);
+    });
+    view.addEventListener('pointerover', event => {
+      const cell = event.target.closest('.vat-cell');
+      for (const head of view.querySelectorAll('[data-col]')) head.classList.toggle('is-over', head.dataset.col === cell?.dataset.month);
+      if (drag && cell) fill(order(cell));
+    });
+    window.addEventListener('pointerup', () => { drag = null; }, { signal: form.closed.signal });
+    view.addEventListener('click', event => {
+      const cell = event.target.closest('.vat-cell'), row = event.target.closest('[data-row]')?.dataset.row, col = event.target.closest('[data-col]')?.dataset.col;
+      if (cell && (event.detail === 0 || event.pointerType !== 'mouse')) put(cell.dataset.month, withTick(nextAt(cell.dataset.month), cell.dataset.item, cell.getAttribute('aria-pressed') !== 'true'));
+      else if (row) { const on = !columns().every(month => ticked(nextAt(month), row)); for (const month of columns()) put(month, withTick(nextAt(month), row, on)); }
+      else if (col) put(col, taxes(nextAt(col)) ? NONE : presets()[2][2]);
+      else return;
+      changed(120);
+    });
+    view.addEventListener('keydown', event => {
+      const cell = event.target.closest('.vat-cell'), step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[event.key];
+      if (!cell || !step) return;
+      event.preventDefault();
+      const at = order(cell), to = view.querySelector(`tbody tr:nth-child(${at[0] + step[0] + 1}) td:nth-of-type(${at[1] + step[1] + 1}) .vat-cell`);
+      if (!to) return;
+      cell.tabIndex = -1; to.tabIndex = 0; to.focus({ preventScroll: true });
+      to.scrollIntoView({ block: 'nearest', inline: 'nearest' });   // focus() tự cuộn thì ô còn nằm một phần dưới cột tên
+    });
+  }
 
   // ---- Vẽ ----
-  function show(name) {
-    form.view = VIEWS[name];
-    form.drawn = false;
-    const view = document.createElement('div');
-    view.className = 'vat-view';
-    form.body.querySelector('.vat-view').replaceWith(view);
-    form.body.className = `vat-box ${form.view.className}`;
-    paint();
-  }
   function paint() {
     const { body, answer } = form, view = body.querySelector('.vat-view'), fresh = ready();
     body.querySelector('textarea').value = stateText();
-    if (answer?.items) {
-      if (!form.drawn) { form.drawn = true; view.innerHTML = form.view.html(); form.view.wire(view); form.view.paint(view); form.view.shown(view); }
-      else form.view.paint(view);
-    } else view.innerHTML = answer?.error ? '' : '<p class="vat-loading">Đang tải…</p>';
+    if (!answer?.items) view.innerHTML = answer?.error ? '' : '<p class="vat-loading">Đang tải…</p>';
+    else {
+      const first = !view.querySelector('.vat-table');
+      if (first) { view.innerHTML = tableHtml(); wire(view); }
+      view.querySelectorAll('.vat-cell').forEach(mark);
+      if (first) reveal(view);
+    }
     const typed = fresh ? answer.typed_rows : 0, ask8 = body.querySelector('.vat-typed');
     ask8.hidden = !typed;
     if (typed) ask8.querySelector('small').textContent = `${typed} chuyến đã có khoản phụ phí đúng bằng 8% đơn giá. Nếu đó là VAT gõ tay thì khách bị tính hai lần.`;
     if (!form.box) return;
-    if (fresh) form.due.innerHTML = `${form.view === tableView ? '' : `<dt>VAT 8%</dt><dd>${change(money(answer.vat_before_vnd), money(answer.vat_after_vnd))}</dd>`}<dt>Còn nợ</dt><dd>${change(debt(answer.total_before_vnd), debt(answer.total_after_vnd))}</dd>`;
+    if (fresh) form.due.innerHTML = `<dt>VAT 8%</dt><dd>${change(money(answer.vat_before_vnd), money(answer.vat_after_vnd))}</dd><dt>Còn nợ</dt><dd>${change(debt(answer.total_before_vnd), debt(answer.total_after_vnd))}</dd>`;
     form.due.classList.toggle('is-waiting', !fresh);
     form.saveButton.disabled = form.saving || !fresh || form.next.size === 0 || (typed > 0 && !ask8.querySelector('input').checked);
     form.box.error(form.saveError || answer?.error || '');
@@ -11181,10 +11081,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Mở đúng tháng đang xem: nút VAT cũng nói về tháng đó.
     const shown = ctx.shownMonthKey(data()), month = pickMonths().includes(shown) ? shown : today();
     const body = document.createElement('div');
+    body.className = 'vat-box';
     body.innerHTML = '<textarea name="vat" hidden></textarea><div class="vat-view"></div><label class="entry-ask vat-typed" hidden><input type="checkbox"><b>Vẫn cộng VAT</b><small></small></label>';
-    form = { next: new Map(), picked: new Set([month, ...(month === today() ? [LATER] : [])]), anchor: month, answer: null, saveError: '', saving: false, body, box: null,
-      closed: new AbortController() };
-    show(VIEWS[window.VAT_KIEU] ? window.VAT_KIEU : 'A');
+    form = { next: new Map(), month, answer: null, saveError: '', saving: false, body, box: null, closed: new AbortController() };
+    paint();   // ô ẩn phải có giá trị gốc trước khi mở khung: Xóa nháp trả về đúng giá trị đó
     // Nháp của khung chung đi qua một ô ẩn chứa cả lựa chọn.
     body.querySelector('textarea').addEventListener('input', event => { form.next = new Map(JSON.parse(event.target.value)); if (form.box) changed(); });
     body.querySelector('.vat-typed input').addEventListener('change', paint);
@@ -11203,18 +11103,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const saveButton = box.el.querySelector('.cn-dialog-foot .is-primary');
     saveButton.before(due);
     Object.assign(form, { box, due, saveButton });
-    if (window.VAT_KIEU) trialSwitch(box);
     changed();
-  }
-  // Chỉ ở bản thử: đổi giữa hai cách bày, giữ nguyên những gì đang chọn.
-  function trialSwitch(box) {
-    const pick = document.createElement('div');
-    pick.className = 'vat-kieu';
-    pick.innerHTML = 'Kiểu <button type="button">A</button><button type="button">B</button>';
-    const mark = () => { for (const button of pick.children) button.setAttribute('aria-pressed', button.textContent === window.VAT_KIEU); };
-    pick.addEventListener('click', event => { const name = event.target.closest('button')?.textContent; if (name) { window.VAT_KIEU = name; show(name); mark(); } });
-    box.el.querySelector('.cn-dialog-head h2').after(pick);
-    mark();
   }
   async function save() {
     const { box, body } = form, text = `Đã lưu VAT 8% cho ${sayMonths([...form.next.keys()])}.`;

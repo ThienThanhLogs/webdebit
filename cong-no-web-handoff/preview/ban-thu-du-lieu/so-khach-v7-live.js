@@ -148,8 +148,6 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
 // Hộp VAT 8%: số xem trước và lệnh lưu dùng chung một phép. `settings` là bộ khoản mới của từng tháng được đổi; 'later' là mọi tháng sau.
-window.VAT_KIEU = 'A';   // hai cách bày để người dùng chọn, đổi bằng nút trên hộp
-document.head.appendChild(document.createElement('style')).textContent = '[style*="2147483647"]{right:auto!important;left:88px}';   // nhãn bản thử không che nút Lưu
 const SAMPLE_NOTE = { 5: 'đã gồm VAT' };
 const same = (a, b) => a.price === b.price && a.other === b.other && [...a.except].sort().join() === [...b.except].sort().join();
 const next = back(cur, -1);
@@ -161,19 +159,15 @@ function vatPreview(settings) {
   const plain = types.filter(type => !EXEMPT.includes(type.id)), exempt = types.filter(type => EXEMPT.includes(type.id));
   const item = type => ({ key: String(type.id), name: type.name, note: SAMPLE_NOTE[type.id] });
   const items = [{ key: 'price', name: 'Đơn giá' }, ...plain.map(item), { key: 'other', name: 'Phí mới sau này' }, ...exempt.map(item)];
-  const cells = {}, tax = {};
   let before = 0n, after = 0n, typed = 0;
   for (const month of allMonths) {
     const rows = every.filter(row => row.month === month && row.unit_price_vnd != null), now = setAt(month), then = newSetAt(settings, month);
-    cells[month.slice(0, 7)] = Object.fromEntries([['price', String(rows.reduce((s, row) => s + BigInt(row.unit_price_vnd), 0n))],
-      ...types.map(type => [type.id, String(rows.reduce((s, row) => s + feeSum(row, line => line.fee_type_id === type.id), 0n))])]);
     const total = set => rows.reduce((s, row) => s + rowVat(row, set), 0n), was = total(now), will = total(then);
-    tax[month.slice(0, 7)] = { before_vnd: String(was), after_vnd: String(will) };
     before += was; after += will;
     if (then.price && !now.price) typed += rows.filter(row => row.fee_lines.some(line => BigInt(line.amount_vnd) === vat8(BigInt(row.unit_price_vnd)))).length;
   }
   const owed = BigInt(ledger().total_outstanding_vnd);
-  return { items, cells, vat: tax, typed_rows: typed, vat_before_vnd: String(before), vat_after_vnd: String(after),
+  return { items, typed_rows: typed, vat_before_vnd: String(before), vat_after_vnd: String(after),
     total_before_vnd: String(owed), total_after_vnd: String(owed + after - before) };
 }
 BanThu.on('GET', '/api/v7/books/vat/preview', (_, query) => vatPreview(JSON.parse(query.get('settings'))));

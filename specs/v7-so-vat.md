@@ -149,10 +149,9 @@ file `.rollback.sql` bỏ bảng và hàm.
 
 Người dùng chê hộp trước: chọn tháng khó dùng, và không tự đặt được khoản nào chịu VAT, khoản nào không. Bản bấm thử (dữ liệu giả) thay ba cách tính bằng danh sách khoản. Phần này thay mục "Hộp VAT 8%" ở trên nếu được chốt.
 
-- **Bố cục (chờ người dùng chọn):** A là bảng khoản × tháng, kéo qua ô để tính VAT, không còn bước chọn tháng (Claude đề xuất); B là khung bên phải, chọn tháng rồi tích khoản, sổ vẫn thấy bên trái. Bản thử có nút đổi A/B; chọn xong thì bỏ kiểu kia.
-- **Tháng:** lưới tháng, kéo hoặc Shift để chọn dãy, Ctrl để chọn rời, bấm "Cả năm". Chỉ các tháng được chọn đổi; tháng sau tháng hiện tại có ô tích riêng.
-- **Khoản chịu VAT:** Đơn giá, từng loại phụ phí có trong sổ, và một dòng cho loại phí thêm sau này. Mỗi dòng kèm số tiền của các tháng đang chọn. Không, Đơn giá, Cả chuyến là ba cách tích nhanh.
-- **Chọn nhiều tháng đang đặt khác nhau:** ô không giống nhau hiện dấu gạch. Chỉ khoản nào vừa bấm mới đổi; khoản khác ở tháng nào giữ nguyên như tháng đó.
+- **Bố cục (người dùng chọn 23/12/2026):** bảng khoản × tháng, bấm hoặc kéo qua ô để tính VAT như Excel, không còn bước chọn tháng. Kiểu khung bên phải đã bỏ. Mỗi ô chỉ là có hay không, không ghi tiền trong bảng; tiền ở chân hộp: VAT 8% và Còn nợ, trước → sau.
+- **Tháng:** mỗi tháng một cột có vạch dọc hai bên, năm ghi ở hàng trên, vạch đậm giữa hai năm và trước cột "Về sau" (các tháng sau tháng hiện tại). Chỉ ô được bấm mới đổi. Bấm tên khoản là cả hàng, bấm tên tháng là cả chuyến của tháng đó.
+- **Khoản chịu VAT:** Đơn giá, từng loại phụ phí có trong sổ, và một dòng cho loại phí thêm sau này.
 - **Bảo hiểm và Cước tàu trả hộ:** đổi từ luật cứng thành mặc định. Luôn có trong danh sách, mặc định không tích, ghi lý do cạnh tên; người dùng tích được. Đổi điểm 4 của `VAT-SO-01` và điểm 1 của `CUOC-TAU-TRA-HO-01`, nên cần người dùng chốt trước khi sửa phép tính.
 - **Các sổ đang có VAT:** chuyển đúng cách tính cũ sang bộ khoản tương ứng, nợ không đổi một đồng; đối soát tổng từng sổ trước và sau.
 
