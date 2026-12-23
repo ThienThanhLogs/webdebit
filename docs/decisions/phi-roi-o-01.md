@@ -39,8 +39,12 @@ không biết đã mất bao nhiêu lần. Không có số sai nào được lư
 
 ## Hiệu lực và giới hạn
 
-Hướng sửa ĐÃ CHỐT 23/12/2026. Bản đã code chờ người dùng xem ở máy ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)) và phiên
-riêng review ([`SUA-LOI-01`](sua-loi-01.md)). Chưa triển khai.
+Hướng sửa ĐÃ CHỐT 23/12/2026. Phiên riêng review ([`SUA-LOI-01`](sua-loi-01.md)) đạt cùng ngày, ở `c84da66c`: đúng nguyên nhân gốc,
+bỏ bản sửa thì 23 trên 34 test đỏ, không tìm thấy trường hợp nào lưu số sai. Phiên đó không viết code này, nhưng không phải phiên mới mở
+và đã đọc lời giải thích của tác giả trước khi tự lần nguyên nhân.
+
+Bản sửa chỉ merge sau khi người dùng xem ở máy và đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)). Lên `hao` rồi vẫn là
+đã triển khai, chờ kiểm, tới khi thấy số còn lại trên web thật.
 
 Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi lên máy chủ hay dữ liệu đang có. Còn lại, chưa làm ở đây:
 
