@@ -10,7 +10,7 @@ Khung Chi tiết phụ phí của Sổ khách là hộp nhỏ ngay cạnh ô Kh�
 2. **Một bảng cho cả ba việc:** khoản đang có, dòng thêm khoản và Thành tiền dùng chung cột Loại, Số tiền, Ghi chú. Mọi số tiền thẳng một mép.
 3. **Mở là gõ được:** con trỏ ở ô Số tiền của dòng thêm, Enter là lưu, con trỏ ở lại cho khoản kế tiếp.
 4. **Khoản đang có trông như chữ,** rê chuột hay Tab tới mới hiện viền ô. Bỏ nhãn "cột riêng", dòng ngày và đơn giá ở đầu khung: dòng chuyến ngay cạnh đã ghi. "Tổng phụ phí" chỉ hiện khi phép tính Thành tiền không nói được số đó.
-5. **Bấm ra ngoài là đóng.** Còn số chưa lưu thì hộp ở lại và ghi "Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ."; ghi chú đang gõ thì được lưu.
+5. **Bấm ra ngoài là đóng.** Còn số chưa lưu thì hộp ở lại và ghi "Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ."; ghi chú đang gõ thì được lưu. Lúc đó cú bấm không tới trang, nên menu Thêm cột phí hay nút khác không mở và không giành phím Enter.
 6. **Thêm một khoản cho nhiều chuyến** dùng cùng hộp, mở cạnh nút trên thanh việc làm, ở lại để tích thêm chuyến.
 
 Không đổi lệnh gửi lên, phép tính, câu hỏi lại khi Thành tiền đổi, API, DB hay quyền.

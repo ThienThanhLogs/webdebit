@@ -325,12 +325,22 @@
   }
   // Bấm ra ngoài là đóng. Nghe lúc nhấn xuống, không nghe click: chính cú click mở khung (ô Khác, ⋯, "Nhập giá…") không đóng nó lại.
   // Thêm cho nhiều chuyến thì khung ở lại để tích thêm chuyến. blur() cho ghi chú đang gõ kịp lưu trước khi khung mất.
-  document.addEventListener('pointerdown', event => {
+  // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí hay nút khác mà mở ra và giữ bàn phím thì Enter
+  // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
+  let held = false;
+  for (const type of ['pointerdown', 'mousedown', 'click']) document.addEventListener(type, event => {
+    const press = type === 'pointerdown', blocked = held;
+    if (type !== 'mousedown') held = false;
     if (!drawer || drawer.batch || !confirmEl.hidden || drawerEl.contains(event.target)) return;
-    if (keepTyping()) return;
-    if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
-    closeDrawer(false);
-  });
+    if (press ? unsaved() : blocked) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (press) { held = true; keepTyping(); }
+    } else if (press) {
+      if (drawerEl.contains(document.activeElement)) document.activeElement.blur();
+      closeDrawer(false);
+    }
+  }, true);
   async function drawerCommand(action, fields, items) {
     if (!await confirmRecount(items)) return;
     drawerError = await send(action, fields);

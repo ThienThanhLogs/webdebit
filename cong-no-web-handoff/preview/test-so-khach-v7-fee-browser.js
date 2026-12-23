@@ -783,6 +783,28 @@ test('khung phụ phí: bấm ra ngoài thì đóng; còn số chưa lưu thì �
     [['/api/v7/trips/fees/replace', { fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }]]);
 }, twoOther));
 
+test('khung phụ phí và menu Thêm cột phí: còn số chưa lưu thì menu không mở, Enter lưu khoản chứ không thêm cột; lưu rồi thì menu mở như thường', async () => withPage(async ({ page, world }) => {
+  const drawer = page.locator('.fee-drawer'), menu = page.locator('.cn-menu'), add = page.locator('.fee-col-add');
+  await other(page, 'trip:11').click();
+  await page.keyboard.type('300000');
+  await add.click();
+  assert.equal(await menu.count(), 0);
+  assert.match(await drawer.locator('.fee-error').innerText(), /Chưa lưu số vừa gõ/);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'fee-add-amount');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.fee-drawer tbody tr').length === 2);
+  await settled(page);
+  assert.deepEqual(feePosts(world).map(([path]) => path), ['/api/v7/trips/fees/add']);
+  await add.click();
+  assert.equal(await drawer.isHidden(), true);
+  await menu.waitFor();
+  // Thêm cột cho loại khác: khoản ở ô Khác đứng yên, mở lại khung vẫn đủ hai khoản.
+  await menu.locator('.cn-menu-item[data-act="add"]').first().click();
+  await settled(page);
+  await other(page, 'trip:11').click();
+  assert.equal(await drawer.locator('tbody tr').count(), 2);
+}, twoOther));
+
 test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh trước vừa lưu xong thì số đang gõ và con trỏ còn nguyên', async () => withPage(async ({ page, world }) => {
   const release = await holdVoid(page), drawer = page.locator('.fee-drawer');
   await other(page, 'trip:11').click();
