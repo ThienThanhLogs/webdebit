@@ -26,7 +26,7 @@ Cách làm của Claude:
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT. Thay ý "nghi tính hai lần chưa hiện ở Sổ khách" ở phần giới hạn của [DONG-MO-BOOKING-01](dong-mo-booking-01.md), và thêm một loại việc vào [SO-KHACH-MOT-TO-01](so-khach-mot-to-01.md) (6). Lên web khi người dùng đã xem ở máy và đồng ý ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)).
+ĐÃ CHỐT. Thay ý "nghi tính hai lần chưa hiện ở Sổ khách" ở phần giới hạn của [DONG-MO-BOOKING-01](dong-mo-booking-01.md), và thêm một loại việc vào [SO-KHACH-MOT-TO-01](so-khach-mot-to-01.md) (6). Người dùng xem ảnh Trước/Sau và bản xem ở máy rồi đồng ý cho lên web 23/12/2026 ("Put it live", [GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)).
 
 - Chưa có nút "đúng là hai chuyến". Một container không chạy hai chuyến trong một ngày, nên hai chuyến thật thì có một dòng ghi sai ngày.
 - Container nằm ở hai sổ khác nhau chưa nhắc ở đây; xem ở khối "Kiểm sổ với booking" của tab Máy chạy.
