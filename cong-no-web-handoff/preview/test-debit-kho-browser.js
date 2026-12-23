@@ -78,7 +78,7 @@ test('Màn rộng: ô Kho ở đầu hộp cạnh tháng; xuất một kho thì 
   await origin.selectOption({ label: 'Kho B' });
   assert.match(await status.innerText(), /^Kho B · 1 container · .* · chưa gồm 1 dòng chưa ghi kho$/);
   assert.equal(await dialog.locator('.dn4-status').getAttribute('title'), '(không in khi lọc kho)');
-  assert.equal(await dialog.locator('header').evaluate(el => el.offsetHeight < 80 && el.scrollWidth <= el.clientWidth), true);
+  assert.equal(await dialog.locator('header').evaluate(el => el.offsetHeight < 112 && el.scrollWidth <= el.clientWidth), true);
   await origin.selectOption({ label: 'Chưa có kho / phí chung' });
   assert.doesNotMatch(await status.innerText(), /chưa gồm/);
   assert.deepEqual(world.requests, []);

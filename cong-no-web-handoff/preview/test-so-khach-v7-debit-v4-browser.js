@@ -33,9 +33,9 @@ const COMPANY = {
 };
 const box = (page, kind) => page.locator(`.dn4-pick[data-kind="${kind}"]`);
 const options = (page, kind) => box(page, kind).locator('.dn4-opt b').allInnerTexts();
-// Màn rộng: bấm vùng chọn trên tờ debit thì ô gõ tìm mở cạnh nó, danh sách thả sẵn.
-const openPick = (page, kind) => box(page, kind).locator('.dn4-hot').click();
-// Chọn một dòng như người dùng: bấm vào vùng chọn, gõ, nhấn chuột vào dòng (chọn lúc nhấn, trước khi ô mất chọn).
+// Màn rộng: bấm ô ở đầu hộp thì ô gõ tìm mở ngay tại đó, danh sách thả sẵn.
+const openPick = (page, kind) => page.locator(`.dn4-box[data-kind="${kind}"]`).click();
+// Chọn một dòng như người dùng: bấm vào ô, gõ, nhấn chuột vào dòng (chọn lúc nhấn, trước khi ô mất chọn).
 async function pick(page, kind, typed, text) {
   await openPick(page, kind);
   await page.locator(`#dn4-${kind}`).fill(typed);
@@ -175,7 +175,7 @@ test('Debit note v4: ba ô gõ tìm tên từ Thông tin cty (Đứng tên, Nh�
   assert.equal(await dialog.isVisible(), true);
   assert.equal(await box(page, 'account').locator('.dn4-list').isHidden(), true);
   assert.equal(await page.locator('#dn4-account').inputValue(), 'Chưa chọn');
-  await page.keyboard.press('Enter');   // tiêu điểm về vùng chọn, Enter mở lại
+  await page.keyboard.press('Enter');   // tiêu điểm về ô ở đầu hộp, Enter mở lại
   await page.locator('#dn4-account').fill('test');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('#dn4-account').inputValue(), 'TEST CO');
@@ -298,67 +298,72 @@ test('Debit note v4: đổi tháng ngay trong hộp (các tháng có nút Debit 
   world.trips.push({ ...world.trips[0], id: 12, month: '2026-08-01', container: 'TSTU2000006', event_date: '2026-08-10', unit_price_vnd: '70000000', amount_vnd: '70000000' });
 }));
 
-// DEBIT-TREN-TO-01 (người dùng 23/12/2026): tờ debit hết màn, không chừa chỗ trống, vùng chọn nằm đúng chỗ in của nó. Đo bằng chữ in thật trên tờ, không
-// bằng số cố định, để đổi mẫu mà quên vùng chọn thì ca này đỏ.
+// DEBIT-TREN-TO-01 (người dùng 23/12/2026: "nếu mà có nhiều chuyến … ng dùng phải di chuyển nhiều nơi để chọn nữa"): mọi lựa chọn nằm một hàng ở đầu hộp.
 const LONG_BOOK = world => {
   priced(world);
   world.companyInfo = WITH_OWN;
   const base = world.trips[0];
   world.trips.push(...Array.from({ length: 24 }, (_, i) => ({ ...base, id: 200 + i, container: `TSTU3${String(100000 + i)}`, event_date: '2026-09-16', origin: i % 2 ? 'Kho A' : 'Kho B' })));
 };
-// Chữ in `text` trên tờ có nằm trọn trong vùng `spot` không.
-const covers = (page, spot, text) => page.evaluate(([selector, words]) => {
-  const frame = document.querySelector('.debit-preview'), target = frame.contentDocument, off = frame.getBoundingClientRect();
-  const walk = target.createTreeWalker(target.querySelector('.debit-root'), NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) {
-    if (!walk.currentNode.textContent.includes(words)) continue;
-    const range = target.createRange(); range.selectNodeContents(walk.currentNode);
-    const a = range.getBoundingClientRect(), b = document.querySelector(selector).getBoundingClientRect();
-    return a.width > 0 && a.left + off.left >= b.left - 1 && a.right + off.left <= b.right + 1 && a.top + off.top >= b.top - 1 && a.bottom + off.top <= b.bottom + 1;
-  }
-  return `không thấy chữ ${words}`;
-}, [spot, text]);
+const BAR = ['.dn4-when', '.dn4-origin', '.dn4-box[data-kind="issuer"]', '.dn4-box[data-kind="account"]', '.dn4-box[data-kind="bill"]', '.dn4-vat', '.dn4-status'];
+const chosenText = (page, kind) => page.locator(`.dn4-box[data-kind="${kind}"] b`).innerText();
+// Chữ bấm được trên tờ; bấm thẳng vào đó cũng mở ô chọn của nó.
+const cell = (page, kind) => page.frameLocator('.debit-preview').locator(`[data-pick="${kind}"]`);
+const sheetAt = (page, top) => page.evaluate(to => { const el = document.querySelector('.debit-preview').contentDocument.documentElement; if (to !== undefined) el.scrollTop = to; return el.scrollTop; }, top);
 
-test('Debit note trên tờ: ô chọn trùm đúng chữ in của nó như ô Excel, ô chưa chọn tô vàng, ô gõ và danh sách mở ngay tại ô, trọn trong màn; không lọt vào bản in', async () => withPage(async ({ page, world }) => {
+test('Debit note màn rộng: bảy lựa chọn một hàng ở đầu hộp, cuộn tờ không trôi; ô gõ mở ngay chỗ bấm, trọn trong màn; bấm chữ trên tờ cũng được; không lọt vào bản in', async () => withPage(async ({ page, world }) => {
   for (const size of [{ width: 1280, height: 560 }, { width: 1920, height: 950 }, { width: 800, height: 600 }]) {
     await page.setViewportSize(size);
     await page.evaluate(() => localStorage.clear());
     await page.locator('#thang-2026-09 .debit-open').click();
-    const dialog = page.locator('.debit-dialog'), hot = kind => `.dn4-pick[data-kind="${kind}"] .dn4-hot`;
-    await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+    const dialog = page.locator('.debit-dialog'), view = page.frameLocator('.debit-preview');
+    await view.locator('[data-page]').first().waitFor();
     const where = JSON.stringify(size);
-    for (const [spot, text] of [[hot('issuer'), 'DEMO LOGISTICS CO.,LTD'], [hot('bill'), '[Customer legal name'],
-      [hot('account'), '[Account no.]'], [hot('account'), '[SWIFT code]']]) assert.equal(await covers(page, spot, text), true, `${where} ${text}`);
-    assert.deepEqual(await dialog.locator('.dn4-pick').evaluateAll(items => items.map(item => [item.dataset.kind, item.classList.contains('is-empty')])),
-      [['issuer', false], ['bill', true], ['account', true]]);   // thứ tự Tab theo thứ tự trên tờ
+    // Ô nào cũng thấy trọn, bấm được, theo đúng thứ tự; từ 1101px là một hàng. Cuộn tờ tới cuối thì cả hàng đứng nguyên.
+    const bar = () => page.evaluate(names => names.map(name => {
+      const item = document.querySelector(name), at = item.getBoundingClientRect(), top = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      return { left: Math.round(at.left), right: Math.round(at.right), top: Math.round(at.top), bottom: Math.round(at.bottom), hit: item.contains(top) };
+    }), BAR);
+    const start = await bar();
+    assert.ok(start.every(item => item.hit && item.left >= 0 && item.right <= size.width && item.bottom - item.top === 44), `${where} ${JSON.stringify(start)}`);
+    assert.ok(start.every((item, i) => !i || item.top > start[i - 1].top || (item.top === start[i - 1].top && item.left >= start[i - 1].right + 8)), `${where} ${JSON.stringify(start)}`);
+    assert.equal(new Set(start.map(item => item.top)).size, size.width > 1100 ? 1 : 2, where);
+    assert.ok(await sheetAt(page, 9999) > 0 || size.height === 950, where);
+    assert.deepEqual(await bar(), start, where);
+    await sheetAt(page, 0);
+    // Ô chưa chọn tô vàng và nói phải làm gì; trên tờ chỗ còn in [Tên trường] cũng nền vàng.
+    assert.deepEqual(await dialog.locator('.dn4-box').evaluateAll(items => items.map(item => [item.dataset.kind, item.classList.contains('is-empty'), item.querySelector('b').textContent])),
+      [['issuer', false, 'DEMO LOGISTICS CO.,LTD'], ['account', true, 'Chọn tài khoản'], ['bill', true, 'Chọn khách']]);
+    assert.deepEqual(await Promise.all(['issuer', 'bill', 'account'].map(async kind => [await cell(page, kind).count(), await view.locator(`[data-pick="${kind}"][data-empty]`).count()])), [[1, 0], [1, 1], [4, 4]]);
+    assert.equal(await cell(page, 'bill').innerText(), '[Customer legal name & address]');
     // Không thừa chỗ: tờ và bảng trải hết bề ngang, PAYMENT ngay dưới dòng tổng, cả danh sách là một tờ liền.
+    await sheetAt(page, 9999);
     const sheet = await page.evaluate(() => {
       const target = document.querySelector('.debit-preview').contentDocument, at = name => target.querySelector(name).getBoundingClientRect(), zoom = Number(target.querySelector('.debit-root').style.zoom);
-      const pane = document.querySelector('.debit-body').clientWidth;
+      const pane = target.documentElement.clientWidth;
       return { pages: target.querySelectorAll('[data-page]').length, side: Math.round(pane - at('[data-page]').width), table: Math.round(pane - at('[data-row]').width - 80 * zoom), gap: Math.round((at('[data-blk="BOTTOM"]').top - at('[data-total]').bottom) / zoom) };
     });
     assert.deepEqual([sheet.pages, Math.abs(sheet.side) <= 1, Math.abs(sheet.table) <= 1, sheet.gap <= 32], [1, true, true, true], `${where} ${JSON.stringify(sheet)}`);
-    // Chỉ một thanh cuộn: khung xem trước cao đủ cả tờ (Chrome trên Windows vẽ thanh cuộn, headless thì không, nên đo chiều cao).
-    assert.ok(await page.evaluate(() => { const frame = document.querySelector('.debit-preview'); return frame.contentDocument.documentElement.scrollHeight <= frame.clientHeight; }), where);
-    for (const kind of ['issuer', 'bill', 'account']) {
-      await openPick(page, kind);
-      const fit = await page.evaluate(k => {
-        const card = document.querySelector(`.dn4-pick[data-kind="${k}"] .dn4-card`).getBoundingClientRect(), pane = document.querySelector('.debit-body').getBoundingClientRect();
-        const cell = document.querySelector(`.dn4-pick[data-kind="${k}"] .dn4-hot`).getBoundingClientRect(), input = document.querySelector(`#dn4-${k}`).getBoundingClientRect();
-        return { inside: card.top >= pane.top && card.bottom <= pane.bottom && card.left >= pane.left && card.right <= pane.right, focus: document.activeElement.id,
-          atCell: Math.abs(card.left - cell.left) <= 1 && Math.abs(input.top - cell.top) <= 3 };
-      }, kind);
-      assert.deepEqual(fit, { inside: true, focus: `dn4-${kind}`, atCell: true }, `${where} ${kind}`);
-      await page.keyboard.press('Escape');   // Esc trong ô gõ: đóng ô, hộp vẫn mở, tiêu điểm về ô vừa mở
+    await sheetAt(page, 0);
+    // Ô gõ mở đè đúng chỗ vừa bấm, danh sách trọn trong màn; Esc đóng danh sách, hộp vẫn mở, tiêu điểm ở ô của nó trong hàng.
+    for (const [from, open] of [['đầu hộp', kind => openPick(page, kind)], ['trên tờ', kind => cell(page, kind).first().click()]]) for (const kind of ['issuer', 'account', 'bill']) {
+      await open(kind);
+      const fit = await page.evaluate(([k, onSheet]) => {
+        const at = item => item.getBoundingClientRect(), card = at(document.querySelector(`.dn4-pick[data-kind="${k}"] .dn4-card`)), input = at(document.querySelector(`#dn4-${k}`)), panel = at(document.querySelector('.debit-panel'));
+        const frame = document.querySelector('.debit-preview'), off = onSheet ? at(frame) : { left: 0, top: 0 };
+        const spot = at(onSheet ? frame.contentDocument.querySelector(`[data-pick="${k}"]`) : document.querySelector(`.dn4-box[data-kind="${k}"]`)), left = spot.left + off.left - (onSheet ? 11 : 0), top = spot.top + off.top;
+        return { inside: card.top >= 0 && card.bottom <= innerHeight && card.left >= 0 && card.right <= innerWidth, focus: document.activeElement.id,
+          atSpot: Math.abs(card.left - Math.min(left, panel.right - card.width)) <= 2 && input.top <= top + 1 && input.bottom >= top + 16 };
+      }, [kind, from === 'trên tờ']);
+      assert.deepEqual(fit, { inside: true, focus: `dn4-${kind}`, atSpot: true }, `${where} ${from} ${kind}`);
+      await page.keyboard.press('Escape');
       assert.equal(await box(page, kind).locator('.dn4-card').isHidden(), true);
-      assert.equal(await page.evaluate(() => document.activeElement.closest('.dn4-pick')?.dataset.kind), kind);
+      assert.deepEqual(await page.evaluate(() => [document.activeElement.className, document.activeElement.dataset.kind]), [(await page.locator(`.dn4-box[data-kind="${kind}"]`).getAttribute('class')), kind]);
     }
     await pick(page, 'issuer', 'mini', 'MINI');
-    assert.equal(await covers(page, hot('issuer'), 'MINI COMPANY LIMITED'), true, where);
-    assert.equal(await covers(page, hot('account'), '8000 008'), true, where);
+    assert.equal(await cell(page, 'issuer').innerText(), 'MINI COMPANY LIMITED', where);
+    assert.deepEqual([await chosenText(page, 'account'), await cell(page, 'account').nth(2).innerText()], ['USD …0008 · MINI COMPANY LIMITED', '8000 008'], where);
     await dialog.locator('[name="vat"]').selectOption('row');
-    // Xuất cái gì (tháng, kho, VAT, ACCOUNT STATUS) nằm ở đầu hộp, thấy được ở mọi cỡ màn.
-    for (const name of ['origin', 'vat', 'accountStatus']) assert.equal(await dialog.locator(`header [name="${name}"]`).isVisible(), true, `${where} ${name}`);
     assert.equal(await dialog.locator('header').evaluate(el => el.scrollWidth <= el.clientWidth), true, where);
     await dialog.locator('.debit-close').click();
   }
@@ -369,7 +374,7 @@ test('Debit note trên tờ: ô chọn trùm đúng chữ in của nó như ô E
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => {}; win.focus = () => {}; return win; } });
   });
   await page.locator('.debit-print').click();
-  assert.equal(await page.evaluate(() => document.querySelector('.debit-print-frame').contentDocument.querySelectorAll('button, select, input, [class*="dn4"]').length), 0);
+  assert.equal(await page.evaluate(() => document.querySelector('.debit-print-frame').contentDocument.querySelectorAll('button, select, input, [class*="dn4"], [data-pick]').length), 0);
   // Tờ liền chỉ có trên màn: bản in vẫn chia trang A4, trang nào cũng có số trang.
   assert.deepEqual(await page.evaluate(() => [...document.querySelector('.debit-print-frame').contentDocument.querySelectorAll('[data-page]')].map(item => [item.style.width, item.style.height, /Page \d of 2/.test(item.textContent)])),
     [['297mm', '210mm', true], ['297mm', '210mm', true]]);
@@ -378,12 +383,12 @@ test('Debit note trên tờ: ô chọn trùm đúng chữ in của nó như ô E
 }, LONG_BOOK));
 
 // Người dùng 23/12/2026: "ko nên để full screen vậy, nên thu về giữa màn hình". Tháng 9 có 3 dòng, tháng 8 có 24 (cao hết mức cho phép).
-const place = page => page.evaluate(() => {
+const place = page => page.evaluate(names => {
   const at = name => document.querySelector(name).getBoundingClientRect(), panel = at('.debit-panel'), frame = document.querySelector('.debit-preview');
   return { top: panel.top, below: innerHeight - panel.bottom, left: panel.left, right: innerWidth - panel.right, width: panel.width, height: panel.height,
     empty: Math.round(panel.bottom - frame.contentDocument.querySelector('[data-page]').getBoundingClientRect().bottom - frame.getBoundingClientRect().top),
-    boxes: ['.dn4-month', '.dn4-origin', '.dn4-vat'].map(name => at(name).left), title: at('.dn4-head h2').left, sheet: at('.dn4-pick[data-kind="issuer"] .dn4-hot').left + 5 };
-});
+    boxes: names.map(name => at(name).left), title: at('.dn4-head h2').left, sheet: frame.getBoundingClientRect().left + frame.contentDocument.querySelector('[data-pick="issuer"]').getBoundingClientRect().left };
+}, BAR);
 const near = (a, b, off = 1.5) => Math.abs(a - b) <= off;
 test('Debit note là hộp giữa màn, cao vừa tờ; tháng nhiều chuyến cao tới lề cho phép; lọc kho thì đầu hộp đứng yên', async () => withPage(async ({ page }) => {
   const dialog = page.locator('.debit-dialog');
@@ -395,13 +400,13 @@ test('Debit note là hộp giữa màn, cao vừa tờ; tháng nhiều chuyến 
     // Tháng ít chuyến: giữa màn cả hai chiều, không thừa chỗ dưới tờ, tên hộp thẳng lề trái của tờ.
     const small = await place(page);
     assert.ok(near(small.left, small.right) && near(small.top, small.below) && small.width === Math.min(1400, size.width - 24), say(small));
-    assert.ok(small.top >= margin && small.empty <= 1 && near(small.title, small.sheet), say(small));
+    assert.ok(small.top >= margin && small.empty <= 1 && near(small.title, small.sheet) && near(small.boxes[0], small.sheet), say(small));
     if (size.width > 1600) assert.ok(small.top > 60, say(small));
     // Sang tháng nhiều chuyến: hộp cao tới lề cho phép, không tràn màn.
     await dialog.locator('.dn4-month').selectOption('2026-08');
     const large = await place(page);
     assert.ok(near(large.top, margin) && near(large.below, margin), say(large));
-    // Lọc một kho: tờ ngắn lại, mép trên và ba ô ở đầu hộp không chạy khỏi con trỏ.
+    // Lọc một kho: tờ ngắn lại, mép trên và hàng ô ở đầu hộp không chạy khỏi con trỏ.
     await dialog.locator('[name="origin"]').selectOption({ label: 'Kho B' });
     const one = await place(page);
     assert.ok(near(one.top, large.top) && one.empty <= 1 && (size.width < 1600 || one.height < large.height), say(large, one));
@@ -418,18 +423,21 @@ test('Debit note là hộp giữa màn, cao vừa tờ; tháng nhiều chuyến 
 }));
 
 // Người dùng gửi ảnh 23/12/2026: viền xanh của ô đang chọn đè mất chữ "Kho".
-test('Debit note trên tờ: viền tiêu điểm của ô Kho, VAT ôm cả nhãn; bấm ra nền chỉ đóng hộp khi không phải để đóng danh sách hay đang bôi đen chữ', async () => withPage(async ({ page }) => {
+test('Debit note màn rộng: viền tiêu điểm ôm cả ô nên không đè nhãn, Tab đi hết hàng theo thứ tự; bấm ra nền chỉ đóng hộp khi không phải để đóng danh sách hay đang bôi đen chữ', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1919, height: 868 });
   await page.locator('#thang-2026-09 .debit-open').click();
   const dialog = page.locator('.debit-dialog');
   await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
   await dialog.locator('.dn4-month').focus();
-  for (const name of ['origin', 'vat']) {
-    await page.keyboard.press('Tab');
-    assert.deepEqual(await page.evaluate(() => { const select = document.activeElement, label = select.closest('label'), line = item => getComputedStyle(item).outlineStyle;
-      return { name: select.name, select: line(select), label: line(label), clear: label.querySelector('span').getBoundingClientRect().right <= select.getBoundingClientRect().left }; }),
-      { name, select: 'none', label: 'solid', clear: true });
+  for (const [i, name] of BAR.entries()) {
+    if (i) await page.keyboard.press('Tab');
+    assert.deepEqual(await page.evaluate(at => { const item = document.activeElement, whole = document.querySelector(at), label = whole.querySelector('span').getBoundingClientRect(), ring = item.getBoundingClientRect(), css = getComputedStyle(item);
+      return [whole.contains(item), css.outlineStyle, item.type === 'checkbox' || (ring.left <= label.left && ring.top <= label.top && ring.right >= label.right && ring.bottom >= label.bottom)]; }, name), [true, 'solid', true], name);
   }
+  // Tab trong ô gõ: đóng danh sách, sang ô kế trong hàng.
+  await openPick(page, 'issuer');
+  await page.keyboard.press('Tab');
+  assert.deepEqual([await box(page, 'issuer').locator('.dn4-card').isHidden(), await page.evaluate(() => document.activeElement.dataset.kind)], [true, 'account']);
   await openPick(page, 'bill');
   await page.mouse.click(60, 700);
   assert.deepEqual([await box(page, 'bill').locator('.dn4-card').isHidden(), await dialog.isVisible()], [true, true]);   // cú bấm này chỉ đóng danh sách
@@ -443,25 +451,39 @@ test('Debit note trên tờ: viền tiêu điểm của ô Kho, VAT ôm cả nh�
   assert.equal(await dialog.isHidden(), true);
 }, world => { priced(world); world.companyInfo = COMPANY; }));
 
-test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối PAYMENT nằm dưới màn; đổi công ty thì đổi theo; bấm là tới', async () => withPage(async ({ page }) => {
+test('Debit note màn rộng, tháng nhiều chuyến: cuộn tờ thì tên cột và dòng tổng đứng yên như Freeze Panes, đổi lựa chọn giữa chừng vẫn đứng ở dòng đang xem', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.locator('#thang-2026-09 .debit-open').click();
   await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
-  const jump = page.locator('.dn4-jump');
-  assert.equal(await jump.locator('span').innerText(), 'Chưa chọn tài khoản nhận tiền');
+  // Mép trên hàng tên cột, mép dưới dòng tổng, mép dưới khối PAYMENT so với khung tờ; dòng chuyến không hiện xuyên qua hai hàng đứng yên.
+  const look = () => page.evaluate(() => {
+    const target = document.querySelector('.debit-preview').contentDocument, tall = target.documentElement.clientHeight, at = name => target.querySelector(name).getBoundingClientRect();
+    const solid = name => { const box = at(name), hit = target.elementFromPoint(box.left + 30, box.top + box.height / 2); return target.querySelector(name).contains(hit) && getComputedStyle(target.querySelector(name)).backgroundColor !== 'rgba(0, 0, 0, 0)'; };
+    return { head: Math.round(at('[data-reftop]').top), total: Math.round(tall - at('[data-total]').bottom), pay: Math.round(tall - at('[data-blk="BOTTOM"]').bottom), solid: solid('[data-reftop]') && solid('[data-total]') };
+  });
+  const top = await look();
+  assert.ok(top.head > 100 && top.total === 0 && top.pay < 0 && top.solid, JSON.stringify(top));
+  assert.equal(await page.evaluate(() => document.activeElement.className.includes('debit-excel')), true);
+  await page.keyboard.press('PageDown');   // tiêu điểm đang ở nút Tải Excel, không cần bấm vào tờ trước
+  const middle = await look(), row = await sheetAt(page);
+  assert.ok(row > 100 && middle.head === 0 && middle.total === 0 && middle.solid, JSON.stringify([row, middle]));
   await pick(page, 'issuer', 'mini', 'MINI');
-  assert.equal(await jump.locator('span').innerText(), 'Nhận tiền vào MINI COMPANY LIMITED USD …0008');
-  // Dải nằm sát đáy, hết bề ngang hộp, chữ thẳng lề trái của tờ.
-  const edges = await page.evaluate(() => { const at = name => document.querySelector(name).getBoundingClientRect();
-    return { left: at('.dn4-jump').left, bottom: at('.dn4-jump').bottom, width: at('.dn4-jump').width, text: at('.dn4-jump > span').left, page: at('.dn4-pick[data-kind="issuer"] .dn4-hot').left + 5 }; });
-  assert.deepEqual([edges.left, edges.bottom, edges.width], [12, 548, 1256]);
-  assert.ok(Math.abs(edges.text - edges.page) <= 1, JSON.stringify(edges));
-  await jump.click();
-  await page.waitForFunction(() => document.querySelector('.dn4-jump').hidden);
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'dn4-account');   // bấm là tới và mở luôn ô chọn
-  await page.keyboard.press('Escape');
-  const seen = await page.locator('.dn4-pick[data-kind="account"] .dn4-hot').boundingBox();
-  assert.ok(seen.y > 70 && seen.y + seen.height < 560, JSON.stringify(seen));
+  assert.equal(await chosenText(page, 'account'), 'USD …0008 · MINI COMPANY LIMITED');   // tài khoản đọc được ở đầu hộp dù PAYMENT còn nằm dưới màn
+  assert.ok(Math.abs(await sheetAt(page) - row) <= 1);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('PageDown');
+  const end = await look();
+  assert.ok(end.pay >= 0 && end.total > 100 && end.solid, JSON.stringify(end));
+  // Mở danh sách từ chữ trên tờ rồi cuộn: chữ trôi đi thì danh sách đóng, không nằm lại lơ lửng.
+  await cell(page, 'account').first().click();
+  assert.equal(await box(page, 'account').locator('.dn4-card').isVisible(), true);
+  await sheetAt(page, 0);
+  await page.waitForFunction(() => !document.querySelector('.dn4-pick.is-open'));
+  // Đổi tháng: tờ khác nên về đầu tờ, con trỏ bàn phím vẫn ở ô Tháng.
+  await sheetAt(page, 200);
+  await page.locator('.dn4-month').focus();
+  await page.locator('.dn4-month').selectOption('2026-08');
+  assert.deepEqual([await sheetAt(page), await page.evaluate(() => document.activeElement.className)], [0, 'dn4-month']);
+  await page.locator('.dn4-month').selectOption('2026-09');
   // Thu còn cỡ điện thoại rồi mở rộng lại: lựa chọn giữ nguyên, các ô về đúng bố cục của cỡ màn.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForFunction(() => !document.querySelector('.dn4.is-paper'));
@@ -470,15 +492,18 @@ test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối 
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.waitForFunction(() => document.querySelector('.dn4.is-paper'));
   assert.equal(await page.locator('#dn4-account').isHidden(), true);
-  assert.equal(await covers(page, '.dn4-pick[data-kind="issuer"] .dn4-hot', 'MINI COMPANY LIMITED'), true);
+  assert.equal(await chosenText(page, 'issuer'), 'MINI');
   await page.locator('.debit-body').hover();
   await page.mouse.click(640, 400);   // bấm vào tờ (tiêu điểm vào khung xem trước) rồi Esc vẫn đóng hộp
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('.debit-dialog').hidden);
-}, LONG_BOOK));
+}, world => {
+  LONG_BOOK(world);
+  world.trips.push({ ...world.trips[0], id: 998, month: '2026-08-01', container: 'TSTU2000006', event_date: '2026-08-02' });
+}));
 
 // VAT-SO-03: mức VAT theo tháng. Đầu hộp và tờ phải cùng ghi mức của tháng đang xuất, kể cả vừa đổi sang tháng mức khác.
-test('Debit note trên tờ: tháng mức 10% thì đầu hộp và tờ đều ghi 10%, đổi tháng thì ô VAT vẽ lại theo tháng đó; nhãn dài nhất vẫn trọn một hàng', async () => withPage(async ({ page }) => {
+test('Debit note trên tờ: tháng mức 10% thì đầu hộp và tờ đều ghi 10%, đổi tháng thì ô VAT vẽ lại theo tháng đó; cả hàng vẫn trọn', async () => withPage(async ({ page }) => {
   const dialog = page.locator('.debit-dialog'), view = page.frameLocator('.debit-preview');
   const rates = async () => [(await dialog.locator('header .dn4-vat').innerText()).match(/\d+%/g), (await view.locator('[data-reftop]').innerText()).match(/VAT \d+%/g)];
   for (const size of [{ width: 1265, height: 560 }, { width: 1920, height: 910 }]) {
@@ -486,9 +511,10 @@ test('Debit note trên tờ: tháng mức 10% thì đầu hộp và tờ đều 
     await page.locator('#thang-2026-09 .debit-open').click();
     await view.locator('[data-page]').first().waitFor();
     assert.deepEqual(await rates(), [['10%'], ['VAT 10%']], JSON.stringify(size));
-    assert.equal(await dialog.locator('header .dn4-vat').innerText().then(text => text.replace(/\s+/g, ' ').trim()), 'VAT Theo sổ: 10% trên các khoản đã chọn');
-    const bar = await dialog.locator('header').evaluate(el => ({ fits: el.scrollWidth <= el.clientWidth, height: el.offsetHeight, rows: new Set([...el.querySelectorAll('select, .debit-excel, .debit-close')].map(item => Math.round(item.getBoundingClientRect().top + item.offsetHeight / 2))).size }));
-    assert.ok(bar.fits && bar.height < 80 && bar.rows === 1, `${JSON.stringify(size)} ${JSON.stringify(bar)}`);
+    assert.equal(await dialog.locator('header .dn4-vat').innerText().then(text => text.replace(/\s+/g, ' ').trim()), 'VAT 10% theo sổ');
+    assert.equal(await dialog.locator('header [name="vat"]').getAttribute('title'), 'Theo sổ: 10% trên các khoản đã chọn. Đổi bằng nút VAT trên thanh bảng chuyến');
+    const bar = await dialog.locator('header').evaluate(el => ({ fits: el.scrollWidth <= el.clientWidth && [...el.querySelectorAll('.dn4-vat select')].every(item => item.scrollWidth <= item.clientWidth), height: el.offsetHeight, rows: new Set([...el.querySelector('.dn4-bar').children].map(item => Math.round(item.getBoundingClientRect().top))).size }));
+    assert.ok(bar.fits && bar.height < 112 && bar.rows === 1, `${JSON.stringify(size)} ${JSON.stringify(bar)}`);
     await dialog.locator('.dn4-month').selectOption('2026-08');
     assert.deepEqual(await rates(), [['8%'], ['VAT 8%']], JSON.stringify(size));
     assert.match(await dialog.locator('header [name="vat"]').getAttribute('title'), /^Theo sổ: 8% trên đơn giá/);
@@ -562,12 +588,11 @@ test('Debit note trên điện thoại 390px: xem trước ở trên vừa khung
   assert.ok(load.y - panel.y < 40);
   const wide = await fit();
   assert.ok(Number(wide.zoom) >= 1 && Number(wide.zoom) <= 1.5 && wide.fits, JSON.stringify(wide));
-  // Màn 1920×1080 (Chrome còn 1920×910): thấy trọn cả tờ, khỏi cuộn, kể cả khi có dải báo 34px dưới đầu hộp; nên không cần dải ở đáy.
+  // Màn 1920×1080 (Chrome còn 1920×910): thấy trọn cả tờ, khỏi cuộn, kể cả khi có dải báo 34px dưới đầu hộp.
   assert.equal(await dialog.locator('.dn4-alerts .dn4-warn').isVisible(), true);
   await page.setViewportSize({ width: 1920, height: 910 });
-  await page.waitForFunction(() => { const pane = document.querySelector('.debit-body'); return innerWidth === 1920 && pane.scrollHeight <= pane.clientHeight; });
+  await page.waitForFunction(() => { const page = document.querySelector('.debit-preview').contentDocument.documentElement; return innerWidth === 1920 && page.scrollHeight <= page.clientHeight; });
   assert.ok(Number((await fit()).zoom) >= 1.08);
-  assert.equal(await page.locator('.dn4-jump').isHidden(), true);
 }, priced));
 
 // DIEN-THOAI-DEBIT-01, bổ sung 13/11: khung iPhone 13 trong Safari (390×664, đã trừ thanh địa chỉ) — danh sách của ô dưới cùng không bị thanh
