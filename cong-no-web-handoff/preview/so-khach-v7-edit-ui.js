@@ -251,8 +251,8 @@
           if (keyEvent.key === 'Escape') { state = 'done'; editable.innerHTML = original; editable.focus(); return; }
           const leaving = keyEvent.key === 'Tab';
           if (keyEvent.key !== 'Enter' && !leaving) return;
-          if (!leaving) keyEvent.preventDefault();
           commit({ leaving, down: !leaving });
+          if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ mà để Tab trôi tiếp thì sang nút "Ghi 38 đ", Enter sau đó ghi nhầm
         };
         input.addEventListener('keydown', save);
         input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });

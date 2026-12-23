@@ -206,3 +206,48 @@ test('đơn giá gõ 45 rồi chọn Ghi 45 đ: lệnh gửi đúng 45; trên 1 
   await settled(page);
   assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45']]);
 }));
+
+test('đơn giá lạ rồi Tab: đứng ở "Sửa lại", Enter hay phím cách theo đà không ghi; Esc về ô với số đã gõ, Esc nữa trả giá cũ', async () => {
+  for (const spot of ['td.editable[data-trip="11"]', '.info-edit[data-kind="legacy"][data-id="21"][data-field="unit_price_vnd"]'])
+    for (const typed of ['38', '0', '45000000000000']) for (const [leave, next] of [['Tab', 'Enter'], ['Tab', 'Space'], ['Shift+Tab', 'Enter']])
+      await withPage(async ({ page, world }) => {
+        const cell = page.locator(spot), name = `${spot} ${typed} ${leave} ${next}`;
+        const old = await cell.innerText();
+        await cell.click();
+        await cell.locator('input').fill(typed);
+        await page.keyboard.press(leave);
+        await page.locator('.price-ask').waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement?.className), 'price-no', name);
+        await page.keyboard.press(next);
+        assert.equal(await page.locator('.price-ask').count(), 0, name);
+        assert.equal(await cell.locator('input').inputValue(), typed, name);
+        await page.keyboard.press('Escape');
+        assert.equal(await cell.innerText(), old, name);
+        await settled(page);
+        assert.equal(writes(world).length, 0, name);
+      });
+});
+
+test('đơn giá thường rồi Tab: vẫn lưu ngay và sang ô kế; đi Tab tới nút Ghi rồi Enter thì ghi đúng số đã hỏi', async () => {
+  await withPage(async ({ page, world }) => {
+    const cell = page.locator('td.editable[data-trip="11"]');
+    await cell.click();
+    await cell.locator('input').fill('38500000');
+    await page.keyboard.press('Tab');
+    assert.equal(await cell.locator('input').count(), 0);
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.matches('td.fee'))), true);
+    await settled(page);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38500000']);
+  });
+  await withPage(async ({ page, world }) => {
+    const cell = page.locator('td.editable[data-trip="11"]');
+    await cell.click();
+    await cell.locator('input').fill('38');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.className), 'price-yes');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38']);
+  });
+});
