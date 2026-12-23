@@ -70,6 +70,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="ngay-thu-goc-01"></a>[NGAY-THU-GOC-01](decisions/ngay-thu-goc-01.md) | Khoản thu sổ gốc sửa được ngày thu, có Lịch sử, không đụng tiền; sửa sáu khoản bị đảo ngày và tháng | Chốt 17/12/2026 ("Sửa cả sáu phiếu"); migration `2026-12-17-v7-ngay-thu-goc.sql` |
 | <a id="da-thu-01"></a>[DA-THU-01](decisions/da-thu-01.md) | Đã thu theo ngày thu, như Sheet |  |
 | <a id="claude-all-01"></a>[CLAUDE-ALL-01](decisions/claude-all-01.md) | Claude làm hết, bỏ bắt buộc mockup Penpot |  |
+| <a id="doi-lon-cho-duyet-01"></a>[DOI-LON-CHO-DUYET-01](decisions/doi-lon-cho-duyet-01.md) | Đổi lớn ở giao diện (trang mới, bố cục mới, đổi các bước người dùng làm) chờ người dùng thử bản đã code xong ở máy và đồng ý rồi mới merge; đổi nhỏ vẫn tự merge | Chốt 23/12/2026; thay một phần câu tự merge giao diện 11/12/2026 trong `CLAUDE.md` |
 | <a id="bang-gia-01"></a>[BANG-GIA-01](decisions/bang-gia-01.md) | Bảng giá theo ngày hiệu lực, giá TT/giá khách |  |
 | <a id="bang-gia-02"></a>[BANG-GIA-02](decisions/bang-gia-02.md) | Lưu bảng giá thì chuyến đang theo bảng tự đổi giá | Thay nguyên tắc "không tự đổi" của BANG-GIA-01 |
 | <a id="bang-gia-03"></a>[BANG-GIA-03](decisions/bang-gia-03.md) | Bảng giá tra thêm Nơi đến; dòng cũ thiếu đích chỉ áp khi bổ sung | Thay Q4 của BANG-GIA-01; phần “trống không là mọi nơi đến” bị BANG-GIA-04 thay |
