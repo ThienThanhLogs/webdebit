@@ -21,9 +21,9 @@ export const LongBook = { name: 'Sổ hơn 16 tháng', args: { thangCu: 26 }, pl
 export const OtherMonth = { name: 'Sang tháng trước rồi về', play: async ({ canvasElement }) => {
   const doc = await khungXong(canvasElement);
   await userEvent.click(doc.querySelector('.month-chip:nth-last-of-type(2)'));
-  await waitFor(() => expect(doc.querySelector('.month-now')).not.toBeNull());
-  await userEvent.click(doc.querySelector('.month-now'));
-  await waitFor(() => expect(doc.querySelector('.month-now')).toBeNull());
+  await waitFor(() => expect(doc.querySelector('.month-chip.on:not(.now)')).not.toBeNull());
+  await userEvent.click(doc.querySelector('.month-chip.now'));
+  await waitFor(() => expect(doc.querySelector('.month-chip.on.now')).not.toBeNull());
 } };
 export const CollapsedYear = { name: 'Thu gọn năm', play: async ({ canvasElement }) => {
   const doc = await khungXong(canvasElement);

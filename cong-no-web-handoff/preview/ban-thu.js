@@ -37,8 +37,8 @@ const scriptText = code => code.replace(/<\/script/gi, '<\\/script').replace(/<!
 const inlineScript = code => `<script>\n${scriptText(code)}\n</script>`;
 const inlineStyle = css => `<style>\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`;
 
-function build({ page, data, ref }) {
-  const read = reader(ref);
+// `read`: cách đọc một file của trang (tên → chữ), khi muốn khác file trên đĩa hay của nhánh `ref`.
+function build({ page, data, ref, read = reader(ref) }) {
   let html = read(page);
   const own = name => !/^(?:[a-z]+:)?\/\//i.test(name) && !name.startsWith('data:');
   html = html.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/g, (all, name) => (own(name) ? inlineStyle(read(name)) : all));
@@ -114,4 +114,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { build, sandboxCsp, ORIGIN };
+module.exports = { build, reader, sandboxCsp, ORIGIN };

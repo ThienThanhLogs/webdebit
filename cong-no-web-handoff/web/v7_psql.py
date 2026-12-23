@@ -254,7 +254,7 @@ class _PsqlRunner:
         consistent: bool = False,
     ) -> str:
         statement = SQL[function]
-        if function == "attach_receipt_image":
+        if IMAGE_MARK in statement:   # lệnh gửi ảnh: phiếu thu, giấy nhớ khách
             payload = dict(payload)
             image = payload.pop("data_base64", None)
             if not isinstance(image, str) or len(image) % 4 or not BASE64.fullmatch(image):

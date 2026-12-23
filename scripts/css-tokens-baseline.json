@@ -8,11 +8,6 @@
     "chu": 4,
     "bo": 9
   },
-  "bao-cao-thang.css": {
-    "mau": 7,
-    "bo": 6,
-    "vien": 1
-  },
   "cong-no-theme.css": {
     "mau": 9,
     "chu": 6,
@@ -80,21 +75,19 @@
     "mau": 2
   },
   "so-khach-v7-phone.css": {
-    "mau": 21,
+    "mau": 9,
     "bo": 2
   },
   "so-khach-v7-priority.css": {
-    "mau": 37,
-    "chu": 1,
-    "bo": 7
+    "mau": 27,
+    "bo": 6
   },
   "so-khach-v7-ps.css": {
-    "mau": 16,
+    "mau": 15,
     "bo": 1
   },
   "so-khach-v7.css": {
-    "mau": 1,
-    "vien": 9
+    "vien": 4
   },
   "so-khach-v7.html": {
     "mau": 54,

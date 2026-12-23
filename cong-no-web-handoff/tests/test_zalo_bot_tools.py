@@ -282,6 +282,9 @@ class ToolTests(unittest.TestCase):
                  {"from_month": "2026-12-01", "base": "none", "rate_pct": 8}]
         self.assertEqual([tools._vat({"vat": marks}, month)["vat"] for month in ("2026-09", "2026-10", "2026-11", "2026-12")], ["không", "có", "có", "không"])
         self.assertEqual(tools._vat({"vat": marks}, "2026-11"), {"vat": "có", "vat_tinh": "trên đơn giá", "vat_pct": 8, "vat_tu_thang": "2026-10"})
+        chosen = [*marks, {"from_month": "2027-01-01", "base": "custom", "rate_pct": 10, "price": True, "other": False, "except": [3]}]
+        self.assertEqual(tools._vat({"vat": chosen}, "2027-02"), {"vat": "có", "vat_tinh": "trên các khoản đã chọn ở hộp VAT",
+                                                                  "vat_pct": 10, "vat_tu_thang": "2027-01"})   # VAT-SO-03
         self.assertEqual((tools._vat({"vat": []}, "2026-11"), tools._vat({}, "2026-11")), ({"vat": "không"}, {}))   # thiếu trường thì không nói
 
     def test_debt_answer_carries_money_and_link_without_sheet_status(self):
@@ -421,6 +424,17 @@ class ToolTests(unittest.TestCase):
         text = json.dumps(result, ensure_ascii=False)
         for secret in ("nv@example.com", "0901", "chữ mới"):
             self.assertNotIn(secret, text)
+
+    def test_cell_notes_never_leave(self):
+        """GHI-CHU-CHUYEN-01: ghi chú ô người dùng gõ không ra ngoài, dù nằm trong thân sổ hay trong trước → sau của Lịch sử."""
+        note = {"text": "gọi 0901 trước khi thu", "by": "Nhân viên", "at": "2026-12-23T09:00:00+07:00"}
+        side = {"id": 31, "field": "cell_note", "cell": "route", "value": "gọi 0901 trước khi thu"}
+        book = {"trips": [{"id": 31, "amount_vnd": "1", "cell_notes": {"unit_price_vnd": note, "fee:3": note}}],
+                "events": [{"id": 9, "kind": "trip_edit", "before": {"trip": {**side, "value": None}}, "after": {"trip": side}}]}
+        for tool in tools.KEEP:
+            with self.subTest(tool=tool):
+                self.assertNotIn("0901", json.dumps(tools.compact(book, tool), ensure_ascii=False))
+        self.assertEqual(tools.compact(book["events"][0], "lich_su_so")["after"], {"trip": {"id": 31, "field": "cell_note"}})
 
     def test_receipt_book_by_day_and_by_customer(self):
         day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-02"})
@@ -812,7 +826,7 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(any("/sheet/" in url for _, url in self.opener.calls))
         self.assertNotIn("so_phieu_thu_tu_sheet", result["theo_viec"])   # phiếu từ Sheet gỡ 11/12/2026
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
-        self.assertEqual(result["theo_viec"]["so_chuyen_sheet_da_xoa"], {"so_so": 1, "so_viec": 2})
+        self.assertEqual(result["theo_viec"]["so_chuyen_booking_da_bo"], {"so_so": 1, "so_viec": 2})
         self.assertEqual([row["khach_id"] for row in result["cac_so"]], [3, 5, 2, 1, 4, 18, 13, 14, 15, 16])
         self.assertEqual(result["cac_so"][3]["viec"], {"so_chuyen_can_xem": 1})
         self.assertEqual((result["loai"], result["so_so_khong_hien"]), (None, 0))

@@ -69,9 +69,11 @@ test('tách PS: nút đúng số, khung xác nhận "Tổng tiền không đổi
 }, setup));
 
 test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ngắn, bấm mở hộp, cùng khoản trả lời một lần, Đến cont, không đổi tiền', async () => withPage(async ({ page, world, shot }) => {
-  await page.waitForSelector('.ps-next');
+  await page.locator('.todo-filter').waitFor();
   const strip = page.locator('.ps-strip');
-  assert.match(await strip.innerText(), /2 cont có phụ phí phát sinh cần xem\s*Xem danh sách\s*Đến cont tiếp\s*·\s*1 dòng phụ phí phát sinh không gắn chuyến\s*Xem/);
+  // Câu gắn với chuyến: đếm ở nút Cần xử lý, dải chỉ hiện khi lọc. Dòng không gắn chuyến không có ở đâu trong bảng nên vẫn là một dòng ở thanh việc.
+  assert.equal(await strip.isVisible(), false);
+  assert.match(await page.locator('.ps-loose').innerText(), /^1 dòng phụ phí phát sinh không gắn chuyến\s*Xem$/);
   assert.equal(await page.locator('.ps-review').count(), 0, 'không có khung lớn giữa đầu sổ và bảng chuyến');
   assert.equal(await page.locator('tr.ps-ask-row').count(), 0, 'không chen hàng nào vào bảng chuyến');
   // PS-O-KHAC-01 (sửa đổi 17/12/2026): ô mang dấu góc, chữ trong ô vẫn là số sổ đang tính; cột và dòng không phình theo câu hỏi.
@@ -105,6 +107,8 @@ test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ng�
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-mark', 'Esc đưa con trỏ về ô');
 
   // Đến cont: lần lượt từng chuyến, mở hộp. Con trỏ vào chính hộp, không vào nút nào (SO-DOI-SOAT-01): Enter hay phím cách thừa không trả lời hộ, Tab tới nút đầu.
+  await page.locator('.todo-filter').click();   // SO-KHACH-MOT-TO-01 (6): dải "Đến cont tiếp" đi cùng nút Cần xử lý
+  assert.match(await strip.innerText(), /^2 cont có phụ phí cần xem\s*Đến cont tiếp$/);
   await page.click('.ps-next');
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-pop');
   await page.keyboard.press('Enter');
@@ -116,7 +120,7 @@ test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ng�
   await page.click('.ps-next');
   assert.equal(await page.locator('[data-row="legacy-21"]').evaluate(row => row.classList.contains('ps-flash')), true);
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-pop');
-  await strip.locator('span').first().click();
+  await page.locator('.trip-count').click();
   assert.equal(await pop.count(), 0, 'bấm ra ngoài thì đóng');
 
   const total = await page.locator('.book-head .head-item.total strong').textContent();
@@ -134,7 +138,8 @@ test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ng�
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), total, 'số nợ không đổi');
 }, setup));
 
-test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng tại chỗ, danh sách còn mở tới câu cuối', async () => withPage(async ({ page, world, shot }) => {
+test('Bấm câu đếm mở danh sách: mọi câu trong một bảng, trả lời từng dòng tại chỗ, danh sách còn mở tới câu cuối', async () => withPage(async ({ page, world, shot }) => {
+  await page.locator('.todo-filter').click();   // SO-KHACH-MOT-TO-01 (6): dải "Đến cont tiếp" đi cùng nút Cần xử lý
   await page.click('.ps-list-open');
   const list = page.locator('.ps-asks');
   const rows = list.locator('tbody tr');
@@ -195,9 +200,29 @@ test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng t�
   await page.waitForFunction(() => !document.querySelector('.ps-asks') && !document.querySelector('.ps-mark'));
 }, setup));
 
+// Bộ quét bố cục 23/12/2026: đang lọc ở cửa sổ hẹp, câu "n cont có phụ phí cần xem" từng đẩy tới ba nút hình ra ngoài thanh, không bấm được.
+test('đang lọc: thiếu chỗ thì câu phụ phí rút ngắn, nút hình nào cũng còn nguyên trên thanh; chọn ô Thành tiền thì công thức lấy chỗ của câu đó', async () => withPage(async ({ page }) => {
+  for (const width of [761, 800, 1180, 1265]) {
+    await page.setViewportSize({ width, height: 700 });
+    await reload(page);
+    await page.locator('.todo-filter').click();
+    await page.locator('.ps-next').waitFor();
+    assert.deepEqual(await page.evaluate(() => {
+      const shown = selector => [...document.querySelectorAll(selector)].filter(el => el.offsetWidth).map(el => el.getBoundingClientRect());
+      const [bar] = shown('.trip-toolbar'), tools = shown('.trip-tools button'), [next] = shown('.ps-next');
+      return { enough: tools.length >= 5, cut: tools.filter(tool => tool.right > bar.right + 1).length, over: next.right > Math.min(...tools.map(tool => tool.left)) + 1 };
+    }), { enough: true, cut: 0, over: false }, `${width}px`);
+  }
+  await page.locator('td.trip-amount.calc:visible').first().click();
+  assert.deepEqual([await page.locator('.calc-bar.is-on').count(), await page.locator('.ps-next').isVisible()], [1, false]);
+  await page.locator('.trip-count').click();
+  assert.deepEqual([await page.locator('.calc-bar.is-on').count(), await page.locator('.ps-next').isVisible()], [0, true]);
+}, setup));
+
 // CI ubuntu 3/12/2026: font Linux làm hộp mở lên trên và che nút "Đến cont tiếp" (cột Khác lùi trái khi cột Thành tiền chừa chỗ cho ⋯).
 // Đẩy bảng chuyến xuống từng nấc để ô nằm ở các độ cao khác nhau: hộp không bao giờ đè lên dải, không tràn khỏi màn.
 test('hộp phụ phí phát sinh không che dải "Đến cont tiếp", không tràn khỏi màn; thiếu chỗ thì cuộn bên trong', async () => withPage(async ({ page }) => {
+  await page.locator('.todo-filter').click();   // SO-KHACH-MOT-TO-01 (6): dải "Đến cont tiếp" đi cùng nút Cần xử lý
   await page.waitForSelector('.ps-next');
   for (const push of [0, 40, 80, 120]) {
     await page.addStyleTag({ content: `.trip-card{margin-top:${push}px!important}` });
@@ -247,12 +272,16 @@ test('hộp phụ phí phát sinh ở dòng giữa màn thấp: mở sang trái 
   assert.ok(box.pop.top >= 0 && box.actions.bottom <= 560 && box.scroll <= 0, `hai nút nằm trong màn ${JSON.stringify(box)}`);
 }, setup));
 
-test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, hộp có số bảng chi phí và Thành tiền trước, sau', async () => withPage(async ({ page }) => {
-  await page.waitForSelector('.ps-next');
+test('phụ phí phát sinh ở tháng khác: viên tháng có chấm; đang lọc thì Đến cont mở đúng tháng và vẫn lọc, hộp có số bảng chi phí và Thành tiền trước, sau', async () => withPage(async ({ page }) => {
+  await page.locator('.todo-filter').waitFor();
   assert.equal(await page.locator('.ps-mark').count(), 0, 'tháng đang xem không có dấu');
+  const chip = page.locator('.month-chip[data-month="2026-09"]');
+  assert.deepEqual([await chip.locator('.chip-work').isVisible(), await chip.getAttribute('title')], [true, '1 chuyến thiếu giá, 1 chuyến có phí cần xem']);
+  await page.locator('.todo-filter').click();
   assert.equal(await page.locator('.ps-next').innerText(), 'Đến cont');
   await page.click('.ps-next');
   await page.waitForSelector('[data-row="trip-11"] .ps-mark');
+  assert.deepEqual([await page.locator('.todo-filter').getAttribute('aria-pressed'), await page.locator('.ps-next').isVisible()], ['true', true], 'sang tháng khác vẫn đang lọc');
   // Khoản chưa tính khách không mang dấu cộng: "+" dễ đọc là đã nằm trong Thành tiền (SO-GON-08).
   assert.equal(await page.locator('[data-row="trip-11"] .ps-mark').getAttribute('data-tip'), 'Chưa tính khách 315.789 đ\nBấm để trả lời');
   assert.match(await page.locator('.ps-pop').innerText(),
@@ -265,7 +294,8 @@ test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, h�
   assert.match(await page.locator('[data-row="trip-11"]').innerText(), /50\.000\.000/);
   assert.doesNotMatch(await page.locator('.ledger tr.subtotal').first().innerText(), /315\.789/);
 }, world => {
-  world.month = clock.slice(0, 7);   // tháng hiện tại; chuyến có câu hỏi ở tháng 9
+  world.month = clock.slice(0, 7);   // tháng hiện tại có một chuyến thiếu giá; chuyến có câu hỏi ở tháng 9
+  world.trips.push({ ...world.trips[0], id: 12, month: `${world.month}-01`, container: 'DEMU1000012', event_date: `${world.month}-02`, unit_price_vnd: null, amount_vnd: null, is_missing_price: true, fee_lines: [] });
   world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
     item({ container: 'ABCU1000099', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09', status: 'WEB_NO_FEE', keepable: true,
       ps_total: '315789', source_fingerprint: 'f'.repeat(64), message: 'PS ghi 315.789 đ phụ phí, sổ khách chưa thu' })] };
@@ -293,6 +323,7 @@ test('chưa đọc được bảng PS: sổ vẫn dùng, nút tách ẩn', async
 test('AUDIT-UX-1217: điện thoại bấm Xem thì mở lần lượt khung chi tiết các cont cần xem, có dòng số tiền cần xem; đóng thì thôi', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await reload(page);
+  await page.locator('.todo-filter').click();   // SO-KHACH-MOT-TO-01 (6): dải "Đến cont tiếp" đi cùng nút Cần xử lý
   await page.locator('.ps-next').waitFor();
   assert.equal(await page.locator('.ps-next').evaluate(button => button.getBoundingClientRect().right <= innerWidth), true);
   await page.click('.ps-next');
@@ -316,6 +347,7 @@ test('AUDIT-UX-1217: điện thoại bấm Xem thì mở lần lượt khung chi
 test('AUDIT-UX-1217: điện thoại, cont cần xem nằm ở hai tháng: bấm tới, lùi vẫn trong khung, sổ theo đúng tháng của cont', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await reload(page);
+  await page.locator('.todo-filter').click();   // SO-KHACH-MOT-TO-01 (6): dải "Đến cont tiếp" đi cùng nút Cần xử lý
   await page.locator('.ps-next').click();
   const seen = () => page.evaluate(() => [document.querySelector('.ph-at').textContent, document.querySelector('#ph-title').textContent,
     document.querySelector('.month-chip.on').dataset.month, document.querySelector('.ph-sheet').hidden]);

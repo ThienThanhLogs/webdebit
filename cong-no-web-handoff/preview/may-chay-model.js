@@ -21,13 +21,15 @@ const MayChayModel = (() => {
   }
 
   // `table` (BANG-GIA-06): máy điền giá theo bảng giá của sổ, không theo Sheet. `container` (MAY-SUA-CONT-01): booking sửa số cont;
-  // `removed` (MAY-XOA-CHUYEN-01): booking xóa dòng.
-  const WROTE_AUTO = { ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'],
+  // `removed` (MAY-XOA-CHUYEN-01): booking xóa dòng. `new_date`, `booking` (THEO-BOOKING-01): Sheet đổi ngày hay số booking của chuyến đã vào sổ;
+  // `event_date` là dòng trước đó chưa có ngày.
+  const WROTE_AUTO = { ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], new_date: ['Đổi ngày', 'chuyến'],
+    booking: ['Đổi số booking', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'],
     container: ['Sửa số container', 'chuyến'], removed: ['Xóa chuyến booking đã bỏ', 'chuyến'] };
   function autoCards(entries) {
     const groups = new Map();
     for (const entry of entries) {
-      const kind = entry.kind ?? (entry.field === 'event_date' ? 'event_date' : 'text');
+      const kind = entry.kind ?? ({ event_date: entry.before ? 'new_date' : 'event_date', booking: 'booking' }[entry.field] ?? 'text');
       const key = `${entry.customer_id}|${kind}`;
       if (!groups.has(key)) groups.set(key, { kind, id: entry.customer_id, list: [] });
       groups.get(key).list.push(entry);

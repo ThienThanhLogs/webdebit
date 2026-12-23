@@ -1,6 +1,15 @@
-# PLAN — hiện tại (cập nhật 29/11/2026; đoạn đầu và bảng P1–P6 sửa 4/12/2026)
+# PLAN — trọng tâm hiện tại
 
-Mục tiêu gần nhất: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
+## Trọng tâm từ 22/12/2026
+
+- [PRODUCT-OPERATING-01](docs/decisions/product-operating-01.md): áp dụng thử [Product Operating Model](product/README.md) vào [SK-001 · Hiệu quả sử dụng Sổ khách](product/initiatives/sk-001.md); initiative giữ bằng chứng, trạng thái và bước tiếp theo.
+- Kiểm mục tiêu và đo baseline của người nhập trước khi tiếp tục các thay đổi lớn. Các PR thiết kế hiện có được liên kết trong initiative; không suy trạng thái release từ merge.
+- Sau pilot đánh giá kết quả và cải thiện quy trình (gồm cách màn Theo dõi việc phản ánh merge/release/validation theo phạm vi riêng), rồi mới mở rộng sang mảng khác.
+- Các việc nghiệp vụ tạm dừng vẫn chờ giao riêng theo AGENTS. Mốc chuyển Sheet và bàn giao bên dưới giữ làm hồ sơ có ngày.
+
+## Hồ sơ chuyển Sheet (cập nhật 29/11/2026; đoạn đầu và bảng P1–P6 sửa 4/12/2026)
+
+Mục tiêu của giai đoạn chuyển đổi: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
 Web đã là sổ chính thức từ 25/11/2026. Tới hết 30/11 người nhập vẫn gõ Sheet, máy chép theo nhưng chỉ *thêm* cái web chưa có,
 không đè cái web đã có. Cái gì chạy ở đâu, ai biết khi nó dừng: [van-hanh.md](docs/van-hanh.md). Lộ trình theo mốc:
 [roadmap](docs/roadmap.md).
@@ -39,7 +48,7 @@ Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách ch
 
 ## Sau 1/12, không chặn
 
-- Máy Zalo (`msi`): mở lại Zalo (29/11 máy canh báo chưa mở hơn 40 giờ); cập nhật agent lên bản có Pillow 13 bằng `cong-no-web-handoff/tools/zalo_agent_release.ps1`, chạy trên chính `msi`.
+- Máy Zalo (PC `anhhao` từ 23/12/2026, trước đó `msi`): cập nhật agent lên bản có Pillow 13 bằng `cong-no-web-handoff/tools/zalo_agent_release.ps1`, chạy trên chính `anhhao`.
 - Gỡ mã và giao diện theo Sheet sổ nợ sau khi tắt máy, không bắt buộc: chép giá, chép phiếu, đối soát so Sheet, [`KIEM-TONG-01`](docs/decisions/kiem-tong-01.md), audit chuyển hẳn. Từng đợt ở [spec](specs/go-ma-theo-sheet-so-no.md), sớm nhất 4/12.
 - Người dùng tự đi hết luồng trên `hao`: xuất debit note đối chiếu mẫu ([`DEBIT-NOTE-02`](docs/decisions/debit-note-02.md)), xóa một dòng điều chỉnh ([`XOA-DC-THANG-01`](docs/decisions/xoa-dc-thang-01.md)), kết luận CHỜ KIỂM, cấn trừ hai sổ.
 - 17 tháng cũ đang mở ở 9 sổ (đo 28/11): khóa lại.

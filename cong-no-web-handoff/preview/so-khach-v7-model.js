@@ -38,7 +38,7 @@ const SoKhachV7Model = (() => {
   }
 
   // Phiếu thu hợp lý từ 100.000 đ tới 1 tỷ đ (review #676 lần 2: khoản trả lẻ dưới 1 triệu là thật). Ngoài khoảng đó thường là
-  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Dùng chung cho khung một phiếu và dán nhiều phiếu; chỉ hỏi, máy chủ không chặn.
+  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Chỉ hỏi, máy chủ không chặn.
   const RECEIPT_LOW = 100000n;
   function receiptDoubt(value) {
     const amount = typeof value === "bigint" ? value : vnd(String(value));
@@ -483,13 +483,12 @@ const SoKhachV7Model = (() => {
 
   /* Cấn trừ hai sổ (CT-2SO). Số tiền do server trả (chuỗi nguyên) đọc bằng vnd(); số gõ tay đọc bằng parsePositiveVnd.
      Hàm ở đây chỉ đọc/kiểm hợp đồng JSON và dựng dữ liệu hiển thị; server mới là nơi chặn và ghi. */
-  const OFFSET_OUTSIDE = "OUTSIDE";
   const OFFSET_MESSAGES = {
-    SOURCE_REQUIRED: "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ",
+    SOURCE_REQUIRED: "Chọn sổ lấy tiền",
     INVALID_VND: "Số tiền không hợp lệ",
     OFFSET_SAME_BOOK: "Không cấn trừ trong cùng một sổ",
-    FUTURE_DATE: "Ngày trả không được sau hôm nay",
-    INVALID_DATE: "Ngày trả không hợp lệ",
+    FUTURE_DATE: "Ngày thu không được sau hôm nay",
+    INVALID_DATE: "Ngày thu không hợp lệ",
     STALE_LEDGER: "Số dư đã đổi, tải lại số rồi xác nhận lại",
     NO_BASELINE: "Sổ chưa có số dư mở đầu",
     OFFSET_SOURCE_ARCHIVED: "Sổ lấy tiền đã lưu trữ",
@@ -531,12 +530,11 @@ const SoKhachV7Model = (() => {
     let amountVnd;
     try { amountVnd = parsePositiveVnd(amountText); }
     catch { return { ok: false, code: "INVALID_VND", message: OFFSET_MESSAGES.INVALID_VND }; }
-    if (source === OFFSET_OUTSIDE) return { ok: true, outside: true, amountVnd };
     if (amountVnd > source.availableCreditVnd) {
       return { ok: false, code: "OFFSET_EXCEEDS_CREDIT", amountVnd,
         message: `Sổ ${source.label} chỉ còn dư ${formatVnd(source.availableCreditVnd)}` };
     }
-    return { ok: true, outside: false, amountVnd };
+    return { ok: true, amountVnd };
   }
 
   /* Chỉ để hiện khung xác nhận; server kiểm lại dưới khóa với version đã xem. */
@@ -564,45 +562,9 @@ const SoKhachV7Model = (() => {
     return { beforeVnd, afterVnd, creditVnd: afterVnd < 0n ? -afterVnd : 0n };
   }
 
-  /** Một lần chuyển chia cho nhiều sổ (PHIEU-WEB-01 mục 2). `totalText` là tổng tiền chuyển gõ vào; `parts` là
-   *  [{ customerId, amountText }]. Luôn trả tổng đã chia và phần còn lệch (để hiện khi gõ); ok chỉ khi mọi phần đọc được, lớn
-   *  hơn 0, không sổ nào hai lần, ít nhất hai sổ và tổng các phần đúng bằng tổng chuyển. Lỗi trả code, message và index của phần. */
-  function planReceiptSplit(totalText, parts) {
-    const read = text => { try { const amount = parseVnd(String(text ?? "")); return amount > 0n ? amount : null; } catch { return null; } };
-    const totalVnd = String(totalText ?? "").trim() ? read(totalText) : null;
-    const amounts = (parts ?? []).map(part => String(part.amountText ?? "").trim() ? read(part.amountText) : null);
-    const sumVnd = amounts.reduce((sum, amount) => sum + (amount ?? 0n), 0n);
-    const base = { totalVnd, sumVnd, restVnd: totalVnd === null ? null : totalVnd - sumVnd };
-    const fail = (code, message, index = null) => ({ ...base, ok: false, code, message, index });
-    if (!String(totalText ?? "").trim()) return fail("TOTAL_REQUIRED", "Nhập tổng tiền khách chuyển.");
-    if (totalVnd === null) return fail("TOTAL_INVALID", MONEY_INPUT_HELP);
-    if ((parts ?? []).length < 2) return fail("TOO_FEW", "Chọn ít nhất hai sổ. Một sổ thì ghi phiếu thường.");
-    const seen = new Set();
-    for (const [index, part] of parts.entries()) {
-      if (seen.has(String(part.customerId))) return fail("DUPLICATE_BOOK", "Sổ này đã có ở dòng trên.", index);
-      seen.add(String(part.customerId));
-      if (!String(part.amountText ?? "").trim()) return fail("PART_REQUIRED", "Nhập số tiền cho sổ này.", index);
-      if (amounts[index] === null) return fail("PART_INVALID", MONEY_INPUT_HELP, index);
-    }
-    if (sumVnd !== totalVnd) {
-      const gap = totalVnd - sumVnd;
-      return fail("SUM_MISMATCH", `Tổng các phần ${formatVnd(sumVnd)} đ khác tổng chuyển ${formatVnd(totalVnd)} đ: ${gap > 0n ? "còn thiếu" : "thừa"} ${formatVnd(gap > 0n ? gap : -gap)} đ.`);
-    }
-    return { ...base, ok: true, parts: parts.map((part, index) => ({ customerId: part.customerId, amountVnd: amounts[index] })) };
-  }
-
-  /** Dán nhiều phiếu thu vào một sổ (PHIEU-WEB-01 mục 3), cùng cách đọc bảng dán Tab của cột giá: mỗi dòng một phiếu. Cột cố
-   *  định theo Tab, ô trống giữ chỗ: 1 ngày trả (d/m/yyyy), 2 số tiền, 3 hình thức (trống là THU TIỀN; THU TIỀN, ỨNG TRƯỚC, KHÁC),
-   *  4 trở đi tham chiếu (nối bằng " · "). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề. CẤN TRỪ không dán được.
-   *  `receipts`: phiếu đang có trong sổ (bản GET), để đánh dấu dòng có thể đã ghi (nearReceipt: cùng số tiền, ngày cách ≤ 31 ngày).
-   *  Trả { rows: [{ line, date, method, amountVnd, reference, doubt, doubtText, maybeSwapped, duplicate }], errors, warnings }.
-   *  `doubt` theo luật hỏi lại của phiếu thu (receiptDoubt, như khung một phiếu): dưới 100.000 đ hay trên 1 tỷ đ thì người xác nhận.
-   *  `duplicate`: { pid, date } khi sổ đã có phiếu giống, { line, date } khi một dòng trước trong cùng bảng giống (cùng số tiền,
-   *  ngày cách ≤ 31 ngày, cùng tham chiếu); nhiều phiếu giống thì lấy phiếu ngày gần nhất. */
-  const PASTE_METHODS = ["THU TIỀN", "ỨNG TRƯỚC", "KHÁC"];
   /** Phiếu nghi trùng (PHIEU-TRUNG-01, M4 của UX-NEN-01): phiếu chưa hủy cùng số tiền, ngày trả cách không quá 31 ngày. Ca thật
-   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Khung một phiếu (bước xem lại) và
-   *  dán nhiều phiếu dùng chung luật này. */
+   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Bước xem lại của khung ghi
+   *  phiếu hỏi theo luật này. */
   const RECEIPT_DUPLICATE_DAYS = 31;
   const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
   /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. @returns {{ pid?: unknown, date: string } | null} */
@@ -617,50 +579,6 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [] } = {}) {
-    const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
-    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    const rows = [], errors = [], warnings = [];
-    let monthFirst = /** @type {number | null} */ (null);   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
-    for (const [index, raw] of lines.entries()) {
-      const line = index + 1;
-      const cells = raw.split("\t").map(cell => cell.trim());
-      if (!cells.some(Boolean)) continue;
-      const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cells[0]);
-      let date;
-      try { date = parseCellEdit("event_date", cells[0], null); } catch {
-        if (!rows.length && !errors.length && !/\d/.test(cells[0])) continue;   // dòng tiêu đề
-        if (parts && Number(parts[1]) <= 12 && Number(parts[2]) > 12) monthFirst ??= line;
-        errors.push(`Dòng ${line}: ngày “${cells[0]}” phải dạng dd/mm/yyyy.`);
-        continue;
-      }
-      if (todayIso && date > todayIso) { errors.push(`Dòng ${line}: ngày ${cells[0]} sau hôm nay.`); continue; }
-      let amount;
-      try { amount = parseVnd(String(cells[1] ?? "").replace(/\s*(đ|₫|vnđ|vnd)$/i, "")); } catch { amount = null; }
-      if (amount === null || amount <= 0n || amount > 9223372036854775807n) { errors.push(`Dòng ${line}: “${cells[1] ?? ""}” không đọc được thành số tiền.`); continue; }
-      const kind = cells[2] ?? "";
-      const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
-      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).`); continue; }
-      if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
-      const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
-      const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
-      const near = nearReceipt(receipts, amount, date);
-      const twin = rows.filter(row => row.amountVnd === amount && row.reference === reference && daysApart(row.date, date) <= RECEIPT_DUPLICATE_DAYS)
-        .sort((a, b) => daysApart(a.date, date) - daysApart(b.date, date))[0];
-      rows.push({ line, date, method, amountVnd: amount, reference, doubt: receiptDoubt(amount), doubtText: receiptDoubtText(amount),
-        maybeSwapped: day <= 12 && month <= 12 && day !== month,
-        duplicate: near ? { pid: near.pid ?? null, date: near.date } : twin ? { line: twin.line, date: twin.date } : null });
-    }
-    if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, ghi chú nếu có) rồi dán.");
-    const swapped = rows.filter(row => row.maybeSwapped);
-    if (monthFirst && swapped.length) {
-      warnings.push(`Dòng ${monthFirst} ghi ngày kiểu tháng/ngày: bảng có thể đang ghi tháng trước ngày. Kiểm ngày của dòng ${swapped.map(row => row.line).join(", ")} (cả ngày và tháng đều ≤ 12, máy đọc là ngày/tháng).`);
-    }
-    const months = [...new Set(rows.map(row => row.date.slice(0, 7)))].sort();
-    if (months.length > 1) warnings.push(`Các phiếu nằm ở ${months.length} tháng: ${months.map(key => `${Number(key.slice(5))}/${key.slice(0, 4)}`).join(", ")}. Kiểm lại nếu đây là một lần chép.`);
-    return { rows, errors, warnings };
-  }
-
   function offsetErrorMessage(code, detail) {
     if (code === "OFFSET_EXCEEDS_CREDIT") {
       const credit = detail && typeof detail.available_credit_vnd === "string" ? vnd(detail.available_credit_vnd) : null;
@@ -702,19 +620,18 @@ const SoKhachV7Model = (() => {
     return { own: columnIds.map((_, index) => total(cell => cell.own[index])), otherVnd: total(cell => cell.otherVnd) };
   }
   // Tổng cột đơn giá đã biết; không tính chuyến chờ kiểm, đã loại hoặc đã xóa. Trống cả cột vẫn là null.
-  // VAT-SO-01: cơ sở VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng.
-  // Không mốc nào hay mốc "none" thì null (sổ không VAT ở tháng đó).
+  // VAT-SO-03: bộ khoản chịu VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng, chưa
+  // có mốc nào thì không khoản nào, mức 8%. `other` là phụ phí nói chung, `except` là các loại ngược với `other`.
   function vatAt(settings, monthKey) {
-    let best = /** @type {{ from: string, base: unknown } | null} */ (null);
-    for (const row of Array.isArray(settings) ? settings : []) {
-      const from = String(row.from_month ?? '').slice(0, 7);
-      if (from <= monthKey && (best === null || from >= best.from)) best = { from, base: row.base };
-    }
-    return best?.base === 'price' || best?.base === 'row' ? best.base : null;
+    const from = row => String(row?.from_month ?? '').slice(0, 7);
+    const best = (Array.isArray(settings) ? settings : []).filter(row => from(row) <= monthKey).reduce((last, row) => (from(row) >= from(last) ? row : last), null);
+    return { base: best?.base ?? 'none', rate: Number(best?.rate_pct ?? 8), price: best?.price === true, other: best?.other === true, except: (best?.except ?? []).map(Number) };
   }
+  /** Một khoản có chịu VAT không: 'price' là đơn giá, còn lại là mã loại phụ phí. @param {any} set @param {any} item */
+  const vatTaxes = (set, item) => (item === 'price' ? set.price : set.other !== set.except.includes(Number(item)));
   // Khung xem trước giá/phụ phí của tháng có VAT: số trước → sau chỉ cộng phần trước thuế; VAT do máy chủ tính khi ghi.
   const VAT_PREVIEW_NOTE = "(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi)";
-  const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => row.base === 'price' || row.base === 'row');
+  const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => (row.base ?? 'none') !== 'none');
   // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến web đã tính tiền và dòng sổ gốc (VAT-SO-02); không dòng nào
   // có VAT thì null (ô trống). Trang không tự tính VAT.
   function vatTotal(trips, legacyRows = []) {
@@ -722,6 +639,12 @@ const SoKhachV7Model = (() => {
       ...legacyRows.filter(row => row.kind === 'trip' && !row.current?.deleted)]
       .filter(row => row.vat_vnd != null).map(row => row.vat_vnd);
     return values.length ? values.reduce((sum, value) => sum + vnd(String(value), true), 0n) : null;
+  }
+  // Dòng sổ gốc chưa có đơn giá: ô giá trên Sheet trống, hoặc giá đọc được từ Sheet đã bị xóa trên web.
+  function legacyPriceMissing(row) {
+    const sheet = row.display ?? {}, current = row.editable && row.current ? row.current : null;
+    if (current?.unit_price_vnd != null) return false;
+    return sheet.unit_price ? current !== null && /^\d+$/.test(sheet.unit_price) : (sheet.flags ?? []).includes("MISSING_PRICE");
   }
   // Thành tiền hiện trên sổ của một dòng sổ gốc: số đang tính nợ (hay số chép từ Sheet) cộng VAT của tháng, giữ dạng chuỗi VND.
   function legacyShown(baseVnd, row) {
@@ -1178,7 +1101,7 @@ const SoKhachV7Model = (() => {
       const oldAmountVnd = oldPriceVnd === null ? 0n : vnd(row.amount_vnd ?? "0", true) - (row.vat_vnd == null ? 0n : vnd(String(row.vat_vnd), true));
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
-        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) !== null,
+        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
         doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
@@ -1227,9 +1150,9 @@ const SoKhachV7Model = (() => {
       if (oldVnd === amount) return { ...info, status: "same", tripId: row.id };
       if (domestic) return { ...info, status: "write", tripId: row.id, oldVnd, counted: true, deltaVnd: 0n, vat: false, doubt: feeDoubt(amount), overwrite: oldVnd !== null };
       const counted = row.unit_price_vnd != null;
-      // VAT tính trên cả dòng ('row') đổi theo phụ phí; VAT theo đơn giá thì không. Phần VAT đó do máy chủ tính.
+      // Loại phụ phí chịu VAT ở tháng đó thì VAT đổi theo; phần VAT đó do máy chủ tính.
       return { ...info, status: "write", tripId: row.id, oldVnd, counted, deltaVnd: counted ? amount - (oldVnd ?? 0n) : 0n,
-        vat: counted && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) === "row",
+        vat: counted && vatTaxes(vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)), typeId),
         doubt: feeDoubt(amount), overwrite: oldVnd !== null };
     });
     const matched = items.filter(item => item.status === "write" || item.status === "same");
@@ -1252,6 +1175,12 @@ const SoKhachV7Model = (() => {
     const digits = value => typeof value === "string" && /^\d+$/.test(value);
     if (!digits(hint.unit_price_vnd) || BigInt(hint.unit_price_vnd) <= 0n || !(hint.other_fee_vnd == null || digits(hint.other_fee_vnd))) return { text, unit: null, fee: null };
     return { text, unit: hint.unit_price_vnd, fee: row.other_fee_vnd == null ? hint.other_fee_vnd ?? null : null };
+  }
+
+  // Nhãn của gợi ý đó trong ô Đơn giá: 45000000 → "booking 45 tr", 45500000 → "booking 45,5 tr".
+  function bookingLabel(unitVnd) {
+    const unit = BigInt(unitVnd), fraction = (unit % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
+    return `booking ${unit / 1000000n}${fraction ? `,${fraction}` : ""} tr`;
   }
 
   // NHAP-NHANH-01 (specs/nhap-nhanh-01.md): bản sổ đã vá theo một lệnh vừa gõ, để ô hiện ngay trong lúc lệnh còn ghi nền.
@@ -1280,9 +1209,9 @@ const SoKhachV7Model = (() => {
       copy.legacy_rows[at] = { ...copy.legacy_rows[at], ...top, current: { ...copy.legacy_rows[at].current, ...current }, ...mark(copy.legacy_rows[at]) };
       return true;
     };
-    // "Đặt loại = số" (feeSet): bỏ mọi khoản cùng loại, thêm một khoản bằng số đó; số trống thì chỉ bỏ.
-    const setFee = (lines, typeId, amount) => [...(lines ?? []).filter(line => Number(line.fee_type_id) !== Number(typeId)),
-      ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId), amount_vnd: String(amount), note: null }])];
+    // "Đặt loại = số" (feeSet): mọi khoản cùng loại thành một khoản bằng số đó, ghi chú đi theo như máy chủ (GIU-GHI-CHU-PHI-01); số trống thì chỉ bỏ.
+    const setFee = (lines, typeId, amount) => [...(lines ?? []).filter(line => Number(line.fee_type_id) !== Number(typeId)), ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId),
+      amount_vnd: String(amount), note: [...new Set((lines ?? []).filter(line => Number(line.fee_type_id) === Number(typeId) && line.note?.trim()).map(line => line.note))].join("; ") || null }])];
     // Phụ phí của chuyến sau khi đổi khoản, như máy chủ ghi (_sync_trip_fee): tổng các khoản còn lại, hết khoản thì null. Lệnh sửa
     // giá gửi kèm số này; để số cũ thì máy chủ dựng lại khoản vừa xóa (_compat_trip_fee). Khoản có số không đọc được thì không vá
     // (null): bản vá không được ném lỗi giữa lúc xếp lệnh, sổ đọc lại sau lệnh sẽ có số đúng.
@@ -1323,12 +1252,12 @@ const SoKhachV7Model = (() => {
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
     }
-    // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
+    // Xóa khoản (feeVoid): lệnh chỉ mang id khoản. Thiếu một khoản thì không vá, máy chủ cũng từ chối cả lệnh (XOA-PHI-MOT-LENH-01).
     else if (action === "feeVoid") {
-      const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
-      const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
-      const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
-      done = trip ? editTripFees(trip.id, feeChange(without(trip).fee_lines)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
+      const gone = new Set((fields.fee_line_ids ?? []).map(String)), goes = line => gone.has(String(line.id)), kept = row => row.fee_lines.filter(line => !goes(line));
+      const [trips, legacy] = [copy.trips, copy.legacy_rows].map(rows => rows.filter(row => row.fee_lines?.some(goes)));
+      const found = [...trips, ...legacy].flatMap(row => row.fee_lines.filter(goes)).length;
+      done = found > 0 && found === gone.size && trips.every(row => editTripFees(row.id, feeChange(kept(row)))) && legacy.every(row => editLegacy(row.id, {}, { fee_lines: kept(row) }));
     }
     return done ? copy : null;
   }
@@ -1336,12 +1265,12 @@ const SoKhachV7Model = (() => {
   // Tên các ô booking ghi khác sổ (changed_fields của hàng chờ Sheet): Sổ khách và Việc cần làm cùng dùng.
   const BOOKING_FIELDS = { event_date: 'ngày', carrier: 'hãng tàu', shipper: 'shipper', shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi',
     destination: 'nơi đến', booking: 'booking', container: 'booking sửa số container' };
+  // THEO-BOOKING-01: ô máy tự lấy theo Sheet (`machine_fields`) không phải việc của người. Còn ô nào khác thì dòng vẫn cần người.
+  const sheetNeedsPerson = item => !item.machine_fields?.length || item.changed_fields.some(field => !item.machine_fields.includes(field));
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
-    parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
-    OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage, priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

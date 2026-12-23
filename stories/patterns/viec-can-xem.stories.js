@@ -9,7 +9,8 @@ export default {
 };
 export const MissingPrice = { name: 'Chuyến chưa giá', render: () => soKhach({ title: 'Chuyến chưa giá', height: 560, data: { them: 2, thieuGia: 2 } }), play: async ({ canvasElement }) => {
   const doc = await khungXong(canvasElement);
-  await expect(doc.querySelectorAll('.trip-list td.missing').length).toBe(2);
+  const added = [...doc.querySelectorAll('.trip-list tr')].filter(row => row.textContent.includes('DEMU2'));
+  await expect(added.filter(row => row.querySelector('td.missing')).length).toBe(2);
 } };
 export const PendingSurcharge = { name: 'Phụ phí chờ xem', render: () => soKhach({ title: 'Phụ phí chờ xem', height: 560, month: '2026-11' }), play: async ({ canvasElement }) => {
   const doc = await khungXong(canvasElement);

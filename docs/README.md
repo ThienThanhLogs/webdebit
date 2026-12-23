@@ -5,6 +5,7 @@
 | [Vận hành](van-hanh.md) | Đọc đầu tiên khi phải trông hệ thống: cái gì chạy ở đâu trên `hao`, ai biết khi nó dừng, cách dừng mọi máy ghi tiền |
 | [Sổ tay bảo trì](so-tay-bao-tri.md) | Cho người nhận dự án (bàn giao 29/11/2026), làm tiếp bằng tay hay bằng Claude Code: kiến trúc một trang, cách làm việc hay gặp, bẫy đã gặp, thứ ngoài repo phải xin chủ dự án |
 | [Ngày 1/12: tắt máy theo Sheet](tat-may-theo-sheet-ngay-1-12.md) | Đã chạy xong 1/12/2026, không chạy lại; giữ làm hồ sơ từng lệnh và cách lùi lại |
+| [Product Operating Model](../product/README.md) | Cách AI phát triển sản phẩm, nguồn chính thức, discovery, delivery và validation |
 | [Roadmap](roadmap.md) | Các mốc của sổ nợ và trạng thái từng mảng khác trên web |
 | [Dựng lại `hao`](rebuild-hao.md) | Dựng lại máy từ bản sao lưu; mất bao nhiêu dữ liệu và bao lâu, theo số đo diễn tập |
 | [Ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) | Web không vào được thì người nhập ghi gì, vào đâu; web chạy lại thì nhập lại và tìm phần mất (GHI-TAM-01) |

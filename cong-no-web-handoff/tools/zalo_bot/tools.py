@@ -61,7 +61,7 @@ TRIP_TEXT = frozenset({"container", "booking", "origin", "destination", "shipper
 EVENT_SHAPE = frozenset({"before", "after", "trip", "trips", "price", "receipt", "legacy", "field", "value", "target_value", "targets",
                          "vat", "locked", "decision", "method", "unit", "transport_mode", "commodity_name", "booking_name_added",
                          "booking_name_removed", "moved_to_month", "moved_from_month", "debt_month", "trip_id", "adjustment",
-                         "batch_count", "fee_type_id", "price_table", "openings", "source"})
+                         "batch_count", "fee_type_id", "price_table", "openings", "source", "ranges", "from", "to", "rate_pct", "other", "except"})
 KEEP = {
     "tong_quan": frozenset({"tier", "name", "commodity", "transport_mode", "oldest_open_month", "trips", "receipts", "voids",
                             "missing_price", "pending_review", "no_baseline", "credit"}),
@@ -88,7 +88,7 @@ KEEP = {
                          "loai_phi", "actor_name"}),
 }
 # Trường chữ tự do có thể nằm trong "trước → sau" của thao tác sửa ô (field = tên ô): giá trị của các ô này không gửi.
-FREE_TEXT_FIELDS = frozenset({"note", "ghi_chu", "reference", "void_reason", "review_reason", "ly_do"})
+FREE_TEXT_FIELDS = frozenset({"note", "ghi_chu", "cell_note", "reference", "void_reason", "review_reason", "ly_do"})
 
 
 ROUTES = {
@@ -494,7 +494,7 @@ def _in_month(row: dict, month: str) -> bool:
     return any(isinstance(value, str) and value.startswith(month) for key, value in row.items() if "date" in key or "month" in key)
 
 
-VAT_BASES = {"price": "trên đơn giá", "row": "trên cả chuyến (giá và phụ phí, trừ bảo hiểm và cước tàu trả hộ)"}
+VAT_BASES = {"price": "trên đơn giá", "row": "trên cả chuyến (giá và phụ phí, trừ bảo hiểm và cước tàu trả hộ)", "custom": "trên các khoản đã chọn ở hộp VAT"}
 
 
 def _vat(ledger: object, month: str | None) -> dict:

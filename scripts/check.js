@@ -233,6 +233,12 @@ const steps = [
     cwd: ROOT,
   },
   {
+    name: "lint:product  initiative records",
+    cmd: process.execPath,
+    args: [path.join(__dirname, "check-product-initiatives.js")],
+    cwd: ROOT,
+  },
+  {
     // Sàn cỡ chữ 13px trên CSS/HTML giao diện (audit 23/11/2026, F6): chữ nhỏ là lỗi đọc với người dùng trên 40
     // tuổi ở màn 1280×720, và một dòng chép từ CSS cũ là nó quay lại. Lý do và phạm vi ở đầu file script.
     name: "lint:css  cỡ chữ tối thiểu",

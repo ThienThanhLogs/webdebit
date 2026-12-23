@@ -58,6 +58,7 @@ module.exports = [
         MayChayModel: "readonly",
         SoKhachV7PhiModel: "readonly",
         SoKhachV7ChiaCot: "readonly",
+        SoKhachV7DatKhoi: "readonly",   // đặt các khối của trang sổ vào chỗ sau khi vẽ (so-khach-v7-dat-khoi.js)
         CongNoFormat: "readonly",
         CongNoMenu: "readonly",
         CongNoModal: "readonly",
@@ -71,6 +72,7 @@ module.exports = [
         DebitNoteXlsx: "readonly",
         DebitNotePrint: "readonly",
         DebitNoteV4: "readonly",
+        DebitNoteV4Chu: "readonly",
         DebitNoteV4Xlsx: "readonly",
         CustomerLedgerWorkbench: "readonly",
         LedgerPreview: "readonly",

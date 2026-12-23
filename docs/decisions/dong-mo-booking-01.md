@@ -28,6 +28,8 @@ Phần cách làm (Claude chọn, ĐỀ XUẤT):
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** dòng booking chưa vào sổ nay tính vào "Cần xử lý", có chấm ở tháng và hiện cả trên điện thoại ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT cách hiện. Cách làm là ĐỀ XUẤT. Chỉ đọc: không ghi sổ, DB hay Sheet, không đổi luật tiền hay luật ghép, không có migration.
 
 Mã:
@@ -39,5 +41,5 @@ Mã:
 Giới hạn:
 - Kết quả theo lượt mỗi giờ (7–22 giờ). Chuyến vừa vào một **sổ khác** vẫn hiện mờ ở sổ gợi ý tới lượt sau.
 - Sau khi triển khai, dòng mờ chỉ có từ lượt đối soát đầu tiên chạy mã mới; file cũ không có mã sổ thì không hiện gì.
-- Chỉ loại "booking có, sổ chưa có". Các nhóm "trên sổ, booking không có" và "nghi tính hai lần" chưa hiện ở Sổ khách; phần lớn nằm ở tháng cũ đang chờ chủ sổ kết luận (`DU-CHUYEN-01`, CÒN MỞ).
+- Chỉ loại "booking có, sổ chưa có". Nhóm "nghi tính hai lần" trong cùng sổ hiện từ [TINH-2-LAN-01](tinh-2-lan-01.md). Nhóm "trên sổ, booking không có" chưa hiện ở Sổ khách; phần lớn nằm ở tháng cũ đang chờ chủ sổ kết luận (`DU-CHUYEN-01`, CÒN MỞ).
 - CÒN MỞ: người dùng tự xem dòng mờ trên `hao`.

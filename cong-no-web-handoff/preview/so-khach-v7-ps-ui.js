@@ -112,10 +112,7 @@
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
   const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
-  // Chỗ hộp bám vào và tiêu điểm quay về. Kiểu Đối soát ẩn ô Khác nên là nhãn việc cạnh Thành tiền (so-khach-v7-kieu-bang-ui.js): mở hay
-  // đóng hộp không đổi kiểu bảng (SO-DOI-SOAT-01, sửa đổi 19/12/2026).
-  const ASKS = '.ps-mark,.trip-todo[data-ps-row]';
-  const anchorOf = key => { const mark = markOf(key); return mark && (mark.closest('tr').querySelector('.trip-todo[data-ps-row]') ?? mark); };
+  const ASKS = '.ps-mark';
   function decorateAsks(review) {
     const groups = new Map();
     for (const item of review.filter(item => item.keepable && ASK.has(item.status))) {
@@ -182,16 +179,19 @@
   }
   function placePop() {
     const pop = root.querySelector('.ps-pop');
-    const anchor = anchorOf(openKey);
+    const anchor = markOf(openKey);
     if (!pop || !anchor) return;
-    const body = pop.querySelector('.ps-pop-body');
+    // Hộp không che thanh bảng chuyến ("Đến cont tiếp" bấm được khi hộp đang mở): trần là mép dưới thanh.
+    const strip = root.querySelector('.trip-toolbar')?.getBoundingClientRect();
+    placeAtCell(pop, pop.querySelector('.ps-pop-body'), anchor, strip && strip.bottom > 0 ? strip.bottom + 8 : 8);
+  }
+  // Đặt một hộp nổi cạnh ô đã mở nó, có mũi nhọn chỉ vào ô; body là phần tự cuộn khi thiếu chỗ, ceiling là mép trên không được vượt.
+  // Khung Chi tiết phụ phí dùng chung.
+  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling) => {
     const rect = anchor.getBoundingClientRect();
     body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
-    // Hộp không che dải "Đến cont tiếp" (người dùng bấm tiếp khi hộp đang mở): trần là mép dưới dải. Mở xuống dưới ô; không đủ chỗ
-    // thì lên trên; màn thấp mà dòng nằm giữa, hai phía đều thiếu, thì sang trái ô để hàng nút không bị cắt.
-    const strip = root.querySelector('.ps-strip')?.getBoundingClientRect();
-    const ceiling = strip && strip.bottom > 0 ? strip.bottom + 8 : 8;
+    // Mở xuống dưới ô; không đủ chỗ thì lên trên; màn thấp mà dòng nằm giữa, hai phía đều thiếu, thì sang trái ô để hàng nút không bị cắt.
     const floor = innerHeight - 8;
     const below = floor - (rect.bottom + 8), above = rect.top - 8 - ceiling;
     const side = height <= below ? 'down' : height <= above ? 'up' : rect.left - 8 - width >= 8 ? 'left' : above > below ? 'up' : 'down';
@@ -207,7 +207,7 @@
     pop.dataset.side = side;
     pop.style.setProperty('--tip-at', side === 'left' ? `${Math.max(12, Math.min(middle - top, tall - 12))}px`
       : `${Math.max(12, Math.min(rect.left + rect.width / 2 - left, width - 12))}px`);
-  }
+  };
   function renderPop() {
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
     const items = openKey && asked.byRow.get(openKey);
@@ -217,7 +217,7 @@
     psPlace();
   }
   const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button.dataset.psRow === openKey)));
-  // Lõi gọi lại sau khi vẽ xong: nhãn của Đối soát và bề ngang cột chỉ có từ lúc đó.
+  // Lõi gọi lại sau khi vẽ xong: bề ngang cột chỉ có từ lúc đó.
   function psPlace() {
     if (!openKey) return;
     markOpen();
@@ -243,7 +243,7 @@
     openKey = null;
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
     markOpen();
-    if (back) anchorOf(key)?.focus({ preventScroll: true });
+    if (back) markOf(key)?.focus({ preventScroll: true });
   }
   // Danh sách mọi câu của sổ, trả lời từng dòng ngay tại đó: khỏi rê từng ô, và không câu nào chỉ nằm trong chú thích rê chuột.
   function listRow(item) {
@@ -254,11 +254,11 @@
   }
   function placeList() {
     const list = root.querySelector('.ps-asks');
-    const strip = root.querySelector('.ps-strip')?.getBoundingClientRect();
+    const strip = root.querySelector('.trip-toolbar')?.getBoundingClientRect(), opener = root.querySelector('.ps-list-open')?.getBoundingClientRect();
     if (!list || !strip) return;
     const top = Math.max(8, strip.bottom + 6);
     list.style.top = `${top}px`;
-    list.style.left = `${Math.max(8, Math.min(strip.left, innerWidth - list.offsetWidth - 8))}px`;
+    list.style.left = `${Math.max(8, Math.min(opener?.left || strip.left, innerWidth - list.offsetWidth - 8))}px`;
     list.style.maxHeight = `${Math.max(200, innerHeight - top - 8)}px`;
   }
   function renderList() {
@@ -358,19 +358,22 @@
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);
-    // Thanh việc chỉ báo số và nút "Đến dòng" (như "Đến chuyến" của chuyến mới); dòng không gắn chuyến mới cần nút Xem.
     let anchor = bar;
     while (anchor.nextElementSibling?.matches('.price-panel')) anchor = anchor.nextElementSibling;
     const placed = review.filter(item => item.target_kind).length;
     const loose = review.length - placed;
     const conts = new Set(review.filter(item => item.target_kind).map(rowKey)).size;
     if (!loose && psView === 'review') psView = null;
-    const toggle = ps.unavailable ? '<span class="ps-unavailable">Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn tới lần đọc sau.</span>'
-      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí <span class="ps-wide">phát sinh </span>cần xem</span>`
-        + (conts > 1 || listOpen ? `<button type="button" class="ps-list-open" aria-haspopup="dialog" aria-expanded="${listOpen}">Xem danh sách</button>` : '')
-        + `<button type="button" class="ps-next"><span class="ps-wide">Đến cont${conts > 1 ? ' tiếp' : ''}</span><span class="ph-only">Xem</span></button>` : '')
-        + (loose ? `${placed ? '<span class="ps-sep">·</span>' : ''}<span>${loose} dòng phụ phí phát sinh không gắn chuyến</span> <button type="button" class="ps-review-toggle" aria-expanded="${psView === 'review'}">${psView === 'review' ? 'Đóng' : 'Xem'}</button>` : '') : '';
-    if (toggle) bar.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip ps-strip">${toggle}</div>`);
+    // Câu gắn với chuyến thì ô Khác của chuyến đã có dấu; danh sách và "Đến cont tiếp" đứng cạnh nút Cần xử lý, chỉ hiện khi đang lọc
+    // (SO-KHACH-MOT-TO-01 (6)). Từ hai cont thì chính câu đếm là nút mở danh sách; điện thoại không có danh sách nên còn câu đếm.
+    // Dòng không gắn chuyến và lỗi đọc bảng PS không thấy ở đâu trong bảng nên vẫn là một dòng ở thanh việc.
+    const asks = `<strong>${conts}</strong> cont có phụ phí cần xem`;
+    if (placed && !ps.unavailable) root.querySelector('.todo-tools')?.insertAdjacentHTML('beforeend', `<span class="ps-strip"><span class="ps-count">${asks}</span>`
+      + (conts > 1 || listOpen ? `<button type="button" class="ps-list-open" aria-haspopup="dialog" aria-expanded="${listOpen}"><span>${asks}</span></button>` : '')
+      + `<button type="button" class="ps-next">Đến cont${conts > 1 ? ' tiếp' : ''}</button></span>`);
+    const task = ps.unavailable ? '<span class="ps-unavailable">Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn tới lần đọc sau.</span>'
+      : loose ? `<span>${loose} dòng phụ phí phát sinh không gắn chuyến</span> <button type="button" class="ps-review-toggle" aria-expanded="${psView === 'review'}">${psView === 'review' ? 'Đóng' : 'Xem'}</button>` : '';
+    if (task) bar.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip ps-loose">${task}</div>`);
     anchor.insertAdjacentHTML('afterend', panel(ps));
     renderPop();
     renderList();
@@ -387,6 +390,7 @@
       const item = keys[nextJump++ % keys.length];
       const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }
+      ctx.keepTodo();
       row.scrollIntoView({ block: 'center' });
       row.classList.remove('ps-flash');
       void row.offsetWidth;

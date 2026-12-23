@@ -12,6 +12,7 @@ from pathlib import Path
 MAX_BODY = 64 * 1024
 # CHUNG-TU-01: ảnh chứng từ tối đa 2 MiB, gửi base64 trong JSON nên thân lệnh đính ảnh được lớn hơn.
 IMAGE_PATH = "/api/v7/receipts/images"
+MARK_IMAGE_PATH = "/api/v7/marks/images"   # GHI-CHU-KHACH-01: ảnh của giấy nhớ khách
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_BODY = 3 * 1024 * 1024
 IMAGE_TYPES = {"image/png": (b"\x89PNG\r\n\x1a\n",), "image/jpeg": (b"\xff\xd8\xff",), "image/webp": (b"RIFF", b"WEBP")}
@@ -87,21 +88,25 @@ ROUTES = {
     "/api/v7/trips/delete": ("delete_trip", {"trip_id"}),
     # COT-CUOC-TAU-01: cước nội địa của chuyến, chỉ để tách đơn giá trên màn, không tính nợ; null là xóa ô.
     "/api/v7/trips/domestic": ("set_trip_domestic", {"trip_id", "domestic_vnd"}),
+    # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc, không đổi tiền; chuỗi trống là bỏ.
+    "/api/v7/trips/note": ("set_cell_note", {"target", "field", "note"}),
     "/api/v7/legacy/edit": ("edit_legacy_trip", {"legacy_row_id", "field", "value"}),
     "/api/v7/legacy/delete": ("delete_legacy_trip", {"legacy_row_id"}),
     "/api/v7/trips/fees/add": ("add_trip_fees", {"targets", "fee_type_id", "amount_vnd", "note"}),
     "/api/v7/trips/fees/set": ("set_trip_fee_type", {"target", "fee_type_id", "amount_vnd"}),
     "/api/v7/trips/fees/replace": ("replace_trip_fee", {"fee_line_id", "fee_type_id", "amount_vnd", "note"}),
     "/api/v7/trips/fees/void": ("void_trip_fee", {"fee_line_id"}),
+    # XOA-PHI-MOT-LENH-01: xóa 1–500 khoản một lệnh, tất cả hoặc không; Sổ khách xóa phụ phí bằng đường này.
+    "/api/v7/trips/fees/void-many": ("void_trip_fees", {"fee_line_ids"}),
     "/api/v7/fee-types": ("add_fee_type", {"name", "kind"}),
     "/api/v7/fee-types/update": ("fee_type_update", {"command", "fee_type_id", "name", "kind", "active"}),
     # COT-PHU-PHI-02: bộ cột phụ phí chung của mọi sổ, không theo sổ; expected_fee_type_ids là bộ người gửi đang thấy.
     "/api/v7/fee-columns": ("set_fee_columns", {"expected_fee_type_ids", "fee_type_ids"}),
     # COT-PHU-PHI-03: cột riêng của một sổ (loại không có trong bộ chung), lệnh sổ có version, ghi Lịch sử sổ.
     "/api/v7/books/fee-columns": ("set_book_fee_columns", {"fee_type_ids"}),
-    # VAT-SO-01/02: VAT 8% của sổ từ một tháng (base none/price/row) tới trước mốc kế tiếp; các tháng đó phải đang mở;
+    # VAT-SO-03: settings là danh sách tháng, mỗi tháng một mức (8 hay 10) và bộ khoản chịu VAT; onward là từ tháng đó trở đi;
     # confirm_typed: vẫn ghi khi có dòng đã có khoản phụ phí đúng bằng VAT (xem trước: GET /api/v7/books/vat/preview).
-    "/api/v7/books/vat": ("set_customer_vat", {"month", "base", "confirm_typed"}),
+    "/api/v7/books/vat": ("set_customer_vat", {"settings", "confirm_typed"}),
     "/api/v7/price-table": ("save_price_table", {"price_table"}),
     # BANG-GIA-05: xem trước lệnh lưu; cùng thân lệnh, server chạy save_price_table rồi hoàn tác, không ghi gì.
     "/api/v7/price-table/preview": ("preview_price_table", {"price_table"}),
@@ -133,13 +138,16 @@ ERRORS = {
     "ADJUSTMENT_NOT_FOUND": (422, "Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ."),
     "LEGACY_NOT_TRIP": (422, "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa."),
     "STALE_LEDGER": (409, "Sổ đã thay đổi. Tải lại rồi thử tiếp."),
+    # THEO-BOOKING-01: lấy theo Sheet không bao giờ đổi tiền; hai ca này người quyết ở ô ngày hoặc đối chiếu hai chuyến.
+    "SHEET_DATE_HAS_MONEY": (409, "Chuyến đã có tiền, sang tháng khác là đổi nợ hai tháng. Sửa ở ô Ngày của chuyến."),
+    "SHEET_DUPLICATE_TRIP": (409, "Lấy theo Sheet thì chuyến này trùng container với một chuyến khác trong sổ. Đối chiếu hai chuyến trước."),
     "MONTH_LOCKED": (409, "Tháng đang khóa."),
     "IDEMPOTENCY_CONFLICT": (409, "Mã yêu cầu đã dùng cho nội dung khác."),
     "NO_BASELINE": (409, "Khách chưa có số dư đầu hiệu lực."),
     "RECEIPT_ALREADY_VOID": (409, "Phiếu đã hủy."),
     "NO_CHANGE": (409, "Nội dung không thay đổi."),
-    "INVALID_VAT": (422, "Chọn VAT: Không, Trên đơn giá hoặc Trên cả chuyến, áp từ ngày 1 của một tháng."),
-    "VAT_ALREADY_TYPED": (409, "Có dòng đã có khoản phụ phí đúng bằng VAT 8%: bật VAT sẽ tính hai lần. Xem lại rồi xác nhận."),
+    "INVALID_VAT": (422, "Chưa đọc được phần chọn VAT. Mở lại hộp VAT rồi chọn tháng, mức 8% hoặc 10% và các khoản tính VAT."),
+    "VAT_ALREADY_TYPED": (409, "Có dòng đã có khoản phụ phí đúng bằng VAT 8% hoặc 10%: bật VAT sẽ tính hai lần. Xem lại rồi xác nhận."),
     "CUSTOMER_NOT_FOUND": (422, "Không tìm thấy khách."),
     "INVALID_REMINDER": (422, "Dữ liệu nhắc nợ không hợp lệ."),
     # ZALO-GROUP-01: gắn group ↔ sổ và dấu tin.
@@ -292,10 +300,11 @@ SQL = {
     "get_price_table": "SELECT sokhach.get_price_table((:'payload'::jsonb->>'customer_id')::bigint);",
     "get_price_status": "SELECT sokhach.get_price_status((:'payload'::jsonb->>'customer_id')::bigint);",
     "preview_customer_vat": ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.preview_customer_vat("
-                             "(j->>'customer_id')::bigint, (j->>'month')::date, j->>'base') FROM b;"),
+                             "(j->>'customer_id')::bigint, (j->'settings')::jsonb) FROM b;"),
     "get_dashboard": "SELECT sokhach.get_dashboard();",
     "get_dashboard_debt": "SELECT sokhach.get_dashboard_debt();",
     "get_read_stamp": "SELECT sokhach.get_read_stamp();",   # HIEU-NANG-01: dấu cho bộ nhớ đọc (v7_read_cache)
+    "get_cell_notes": "SELECT sokhach.get_cell_notes((:'payload'::jsonb->>'customer_id')::bigint);",   # GHI-CHU-CHUYEN-01
     # HIEU-NANG-03: dấu của một sổ; get_ledger trong bộ nhớ đọc khóa theo dấu này
     "get_ledger_stamp": "SELECT sokhach.get_ledger_stamp((:'payload'::jsonb->>'customer_id')::bigint);",
     # LUOI-AN-TOAN-01: chỉ máy canh gọi (tools/v7_safety_net.py), không có route API; get_safety_net cần run(read_only=True).
@@ -331,17 +340,19 @@ ARGUMENTS = {
     "edit_trip_info": ("trip_id", "field", "value"),
     "delete_trip": ("trip_id",),
     "set_trip_domestic": ("trip_id", "domestic_vnd"),
+    "set_cell_note": ("target", "field", "note"),
     "edit_legacy_trip": ("legacy_row_id", "field", "value"),
     "delete_legacy_trip": ("legacy_row_id",),
     "add_trip_fees": ("targets", "fee_type_id", "amount_vnd", "note"),
     "set_trip_fee_type": ("target", "fee_type_id", "amount_vnd"),
     "replace_trip_fee": ("fee_line_id", "fee_type_id", "amount_vnd", "note"),
     "void_trip_fee": ("fee_line_id",),
+    "void_trip_fees": ("fee_line_ids",),
     # Không có đường POST riêng: chỉ /api/v7/ps/fees gọi, với kế hoạch server tự tính từ bảng PS.
     "rewrite_trip_fees": ("target", "expected_line_ids", "lines", "source"),
     "set_fee_columns": ("idempotency_key", "expected_fee_type_ids", "fee_type_ids"),
     "set_book_fee_columns": ("fee_type_ids",),
-    "set_customer_vat": ("month", "base", "confirm_typed"),
+    "set_customer_vat": ("settings", "confirm_typed"),
     "add_fee_type": ("idempotency_key", "name", "kind"),
     "rename_fee_type": ("idempotency_key", "fee_type_id", "name"),
     "set_fee_type_kind": ("idempotency_key", "fee_type_id", "kind"),
@@ -358,10 +369,10 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "customer_id": "bigint", "expected_version": "bigint", "other_version": "bigint", "offset_pair_id": "bigint",
         "unit_price_vnd": "bigint", "domestic_vnd": "bigint", "other_fee_vnd": "bigint", "new_amount_vnd": "bigint",
         "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean",
-        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_type_ids": "jsonb",
+        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_line_ids": "jsonb", "fee_type_ids": "jsonb",
         "expected_fee_type_ids": "jsonb", "active": "boolean",
         "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",
-        "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "confirm_typed": "boolean"}
+        "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "settings": "jsonb", "confirm_typed": "boolean"}
 for _name, _fields in ARGUMENTS.items():
     _args = ["(j->>'customer_id')::bigint", "(j->>'expected_version')::bigint", "j->>'idempotency_key'"]
     if _name in ("record_offset", "void_offset", "edit_offset_date", "add_fee_type", "rename_fee_type", "set_fee_type_kind",
@@ -402,6 +413,11 @@ SQL["unlink_zalo"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) "
 SQL["get_zalo_links"] = "SELECT sokhach.get_zalo_links();"
 SQL["record_mark"] = "SELECT sokhach.record_mark(:'payload'::jsonb);"
 SQL["cancel_mark"] = "WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.cancel_mark((j->>'id')::bigint, j->>'reason') FROM b;"
+# GHI-CHU-KHACH-01: ảnh của giấy nhớ, đi qua chỗ đánh dấu như ảnh phiếu thu.
+SQL["add_mark_image"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.add_mark_image("
+                         f"(j->>'customer_id')::bigint, j->>'content_type', decode('{IMAGE_MARK}', 'base64')) FROM b;")
+SQL["get_mark_image"] = ("SELECT sokhach.get_mark_image((:'payload'::jsonb->>'customer_id')::bigint,"
+                         "(:'payload'::jsonb->>'image_id')::bigint);")
 SQL["get_marks"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) "
                     "SELECT sokhach.get_marks((j->>'customer_id')::bigint, j->>'conversation_id') FROM b;")
 # ZALO-THU-CHI-01 PR-3: xác nhận/sửa/loại khoản thu chi báo trong nhóm Zalo, ngoài đường tiền; v7_cash_chat kiểm thân lệnh.

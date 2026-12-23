@@ -12,7 +12,7 @@ const dashboard = { as_of: today, todo: { missing_price: [{ customer_id: 1, coun
 const book = (id, extra = {}) => ({ customer_id: id, version: 1, removed: 0, trips_new: 0, trips_check: 0, ps: 0, text_diff: 0, ...extra });
 const inbox = { state: 'ready', sheet_at: `${today}T07:00:00+07:00`, computed_at: `${today}T07:01:00+07:00`, failed: [], debt_sheet_off: '2026-12-01',
   auto: { today_count: 0, today_trips: 2, today_ps: 0, today_table: 0 },
-  books: [book(2, { trips_new: 2 }), book(3, { ps: { ready: 0, review: 1 } }), book(4, { ps: { ready: 1, review: 2 }, trips_check: { count: 1 } }), book(6, { ps: { ready: 0, review: 1 } }), book(7, { trips_new: 1 })] };
+  books: [book(2, { trips_new: 2 }), book(3, { ps: { ready: 0, review: 1 } }), book(4, { ps: { ready: 1, review: 2 }, trips_check: { count: 1 }, removed: { count: 2 } }), book(6, { ps: { ready: 0, review: 1 } }), book(7, { trips_new: 1 })] };
 const fp = n => String(n).repeat(64).slice(0, 64);
 const trip = (id, date, origin, destination, extra = {}) => ({ id, container: `MAUU${String(1000000 + id)}`, event_date: date, month: `${date.slice(0, 7)}-01`, status: 'confirmed',
   unit_price_vnd: null, other_fee_vnd: null, editable: true, origin, destination, shipper: 'TT MẪU', ...extra });
@@ -30,8 +30,14 @@ const ledgers = {
     sheet_sync: { items: [], removed_items: [], booking_prices: bookingPrices },
     ps_fees: { snapshot_sha256: fp('d'), ready: [], review: [{ status: 'NEED_HEALTH', message: 'PS đánh dấu Health cert — nhập giá tay', container: 'MAUU1000340', date: day(6), target_kind: 'trip', target_id: 340, month, source_fingerprint: fp('1'), keepable: true }] } },
   4: { trips: [trip(401, day(8), 'KHO MẪU A', 'CẢNG MẪU 1')],
-    sheet_sync: { snapshot_sha256: fp('a'), removed_items: [], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
-      changed_fields: ['booking'], booking: 'BKMAU0002', existing_values: { booking: 'BKMAU0001' }, existing_kind: 'trip', existing_id: 402, existing_debt_month: `${month}-01` }] },
+    // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 406 (có tiền) và 407 (chưa có giá).
+    sheet_sync: { snapshot_sha256: fp('a'), removed_items: [], cancelled_items: [{ trip_id: 406, container: 'MAUU1000406', event_date: day(12), month: `${month}-01`,
+      origin: 'KHO MẪU A', destination: 'CẢNG MẪU 1', status: 'confirmed', amount_vnd: '21000000', source_fingerprint: fp('6'), has_money: true, machine_deletes: false },
+      { trip_id: 407, container: 'MAUU1000407', event_date: day(13), month: `${month}-01`, origin: 'KHO MẪU A', destination: 'CẢNG MẪU 1', status: 'confirmed',
+        amount_vnd: null, source_fingerprint: fp('7'), has_money: false, machine_deletes: true }], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
+      changed_fields: ['booking'], booking: 'BKMAU0002', existing_values: { booking: 'BKMAU0001' }, existing_kind: 'trip', existing_id: 402, existing_debt_month: `${month}-01` },
+      { sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('8'), container: 'MAUU1000401', event_date: day(8), changed_fields: ['booking'], machine_fields: ['booking'],
+        booking: 'BKMAU0004', existing_values: { booking: 'BKMAU0003' }, existing_kind: 'trip', existing_id: 401, existing_debt_month: `${month}-01` }] },
     ps_fees: { snapshot_sha256: fp('d'), ready: [{ status: 'READY', container: 'MAUU1000405', date: day(2), target_kind: 'trip', target_id: 405, month, ps_total: '800000', web_total: '800000', before: [{ amount_vnd: '800000' }], after: [{ amount_vnd: '800000' }], source_fingerprint: fp('2') }],
       review: [
         { status: 'WEB_NO_FEE', message: '', container: 'MAUU1000403', date: `${year}-10-28`, target_kind: 'trip', target_id: 403, month: `${year}-10`, ps_total: '1100000', web_total: '0', source_fingerprint: fp('3'), keepable: true },
@@ -46,6 +52,15 @@ BanThu.on('GET', '/api/v7/ledger', (_body, params) => {
   const id = Number(params.get('customer'));
   return { customer_id: id, version: 1, total_outstanding_vnd: '100000000', trips: [], legacy_rows: [], sheet_sync: { items: [], removed_items: [] }, ...ledgers[id] };
 });
+// Chuyến booking đã bỏ của sổ 4: Xóa hay Giữ thì hết việc.
+const settle = body => {
+  const sync = ledgers[body.customer_id].sheet_sync, done = body.trip_id ?? body.target_id;
+  sync.cancelled_items = sync.cancelled_items.filter(row => row.trip_id !== done);
+  inbox.books.find(row => row.customer_id === body.customer_id).removed = sync.cancelled_items.length ? { count: sync.cancelled_items.length } : 0;
+  return { version: 2 };
+};
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', settle);
+BanThu.on('POST', '/api/v7/trips/delete', settle);
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ trips: [] }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox, dashboard, debt: { customers: [] } }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));

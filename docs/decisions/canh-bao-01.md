@@ -241,3 +241,24 @@ Người dùng giao "Làm đi" trong chat ngày 15/12/2026, khi Claude đề xu�
 Luật và số đo ở [spec bot Zalo](../../specs/zalo-bot.md#phần-1-kênh-zalo), nâng kênh theo
 [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh), test ở
 `tools/zalo_bot/kenh/test-kenh.js`, `tests/test_zalo_bot.py`.
+
+## Bổ sung 23/12/2026: bot WeChat hỏi đáp
+
+ĐÃ CHỐT, ĐÃ TRIỂN KHAI, ĐÃ KIỂM CHỨNG trên `hao` 23/12/2026 ([nhật ký](../deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)). Người dùng giao chuẩn bị, xem PR nháp, rồi duyệt
+từng phần trong cùng ngày: quyền đọc và hai check, merge, dừng thử. Trước đó máy canh không kiểm hai unit của
+bot WeChat, nên bot dừng thì chỉ biết khi có người hỏi mà không được trả lời.
+
+ĐÃ CHỐT (người dùng, 23/12/2026): mục tiêu báo trong **35 phút** cho giai đoạn một người dùng, tức ngưỡng 15 phút và máy canh 15 phút một lượt như hiện nay.
+
+ĐỀ XUẤT, chưa chốt: mục tiêu **20 phút** trước đợt thử rộng. Cần máy canh chạy 5 phút một lần và ngưỡng 10 phút: chậm nhất khoảng 19 phút. Đổi lại gấp ba lượt chạy. Chỉ hạ
+ngưỡng thì không đủ: 3 phút vẫn mất tới 22 phút vì phải chờ lượt kế.
+
+Claude đặt chi tiết: phép kiểm, ngưỡng, câu báo và những gì không bắt được ở [spec](../../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì). Hai check riêng là điều
+kiện trước khi merge: một check chỉ đỏ khi không ai được bot trả lời, một check cho phần đỏ kéo dài. Phần sau không bao giờ về check chính, vì ở đó nó che cả email "hao tắt".
+Không đổi bot, kênh, DB, tiền hay phép kiểm bot Zalo.
+
+ĐÃ CHỐT (người dùng, 23/12/2026): cho máy canh đọc file trạng thái bằng drop-in của riêng unit máy canh (gắn đúng một file `status.json`, chỉ đọc, `BindReadOnlyPaths`), và tạo hai
+check riêng. ĐÃ TRIỂN KHAI trên `hao` cùng ngày ([nhật ký](../deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)). So với
+mở thư mục 0751, nhóm riêng, ACL và thư mục trạng thái riêng, cách này cho đọc ít nhất, không đổi quyền file nào của bot, không cài gói, không khởi động lại bot.
+
+Cài và quay lại theo [runbook](../v7-deploy-runbook.md#bot-wechat-bổ-sung-23122026).

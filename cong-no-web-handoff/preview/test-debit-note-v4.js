@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const model = require('./so-khach-v7-model.js');
 const v4 = require('./debit-note-v4.js');
+const chu = require('./debit-note-v4-chu.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const config = require('./debit-note-config-thu.js');
@@ -268,12 +269,13 @@ test('Điều chỉnh cả tháng lên bảng như dòng phí lẻ (DEBIT-NOTE-0
   assert.deepEqual(blocks(vat), []);
 });
 
-test('HTML trang: đủ 4 khối ở trang đơn, ô trống in [Tên trường], không cột B/L, dòng cuối trang không kẻ, Total chữ navy', () => {
+test('HTML trang: đủ 4 khối ở trang đơn, ô trống in [Tên trường] trừ MST, điện thoại (DEBIT-NOTE-09), không cột B/L, dòng cuối trang không kẻ, Total chữ navy', () => {
   const doc = build();
   const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
   for (const block of ['LH', 'INFO', 'TABLE', 'BOTTOM']) assert.match(html, new RegExp(`data-blk="${block}"`));
-  for (const label of ['[Issue date]', '[Tax ID]', '[Phone]', '[Customer legal name &amp; address]', '[Beneficiary]', '[Bank]', '[Account no.]', '[SWIFT code]'])
+  for (const label of ['[Issue date]', '[Customer legal name &amp; address]', '[Beneficiary]', '[Bank]', '[Account no.]', '[SWIFT code]'])
     assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /Tax ID|Tel 电话|\[Phone\]/);
   assert.doesNotMatch(html, /B\/L no\./);
   assert.doesNotMatch(html, /Attn|\[Contact\]/);   // bỏ dòng Attn 联系人 (12/11/2026)
   assert.match(html, /Total, 3 containers<span style="font-weight: 400"> · 合计<\/span>/);
@@ -347,7 +349,11 @@ test('Excel v4 theo thiết kế: đầu trang, hai khối cạnh nhau, bảng k
   assert.deepEqual(['A7', 'A8', 'C7', 'C8'].map(sheet.text), ['BILL TO', '客户', 'SAMPLE 样本', '[Customer legal name &amp; address]']);
   assert.ok(![...sheet.cells.keys()].some(ref => /Attn|Contact/.test(sheet.text(ref) ?? '')), 'không còn dòng Attn 联系人');
   assert.ok(sheet.cells.get('C7').bold);
-  assert.deepEqual(['G7', 'G8', 'I7'].map(sheet.text), ['DOCUMENT', '单据信息', 'Debit Note No. 账单号']);
+  // DOCUMENT đếm cột từ mép phải: giá trị ở cột cuối (Amount), nhãn ngay bên trái (DEBIT-NOTE-09).
+  assert.equal(sheet.text('L7'), 'HTH-2611-001');
+  const col = text => sheet.find(text).replace(/\d+/, '');
+  assert.equal(sheet.text(`${col('DOCUMENT')}8`), '单据信息');
+  assert.ok('G' <= col('DOCUMENT') && col('DOCUMENT') < col('Debit Note No. 账单号') && col('Debit Note No. 账单号') < 'L');
   // Bảng: tiếng Anh đậm + tiếng Trung thường trong cùng ô; dữ liệu là số và ngày thật; trong bảng không gộp ô.
   const header = rowOf(sheet.find('Amount\n金额'));
   assert.deepEqual(['A', 'B', 'H', 'I', 'J', 'K', 'L'].map(col => sheet.text(`${col}${header}`)), ['No.\n序号', 'Container no.\n柜号', 'Unit price\n单价', 'Storage\n早装产生费用',
@@ -375,6 +381,54 @@ test('Excel v4 theo thiết kế: đầu trang, hai khối cạnh nhau, bảng k
   assert.equal(xlsx.baseName(doc), 'Debit-SAMPLE-Nov');
   const booked = v4.fromSample({ ...sample('sample-8-an-cot'), document: { ...sample('sample-8-an-cot').document, billing_period: 'Jan 2027' } }, config);
   assert.equal(xlsx.baseName({ ...booked, book: v4.latin('Hth419 Đức') }), 'Debit-Hth419-Duc-Jan');
+});
+
+test('MST, điện thoại, email của công ty đứng tên (DEBIT-NOTE-09): có thì in, trống thì bỏ cả nhãn ở bản in và Excel, không in [Tax ID]', () => {
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const lines = company => {
+    const doc = v4.fromSample(sample('sample-8-an-cot'), { ...config, company: { name: 'DEMO CO', address: '1 Demo Street', ...company } });
+    const sheet = readSheet(unzip(xlsx.xlsx(doc))['xl/worksheets/sheet1.xml']), html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
+    const foot = [...sheet.cells.values()].map(item => item.text).find(text => text.startsWith('Debit Note HTH'));
+    assert.ok(html.includes(`>${sheet.text('A4')}<`) && html.includes(`<span>${foot}</span>`), 'bản in và Excel cùng chữ');
+    return [sheet.text('A4'), foot];
+  };
+  assert.deepEqual(lines({ tax_id: '0000000009', tel: '028 000 000', email: 'a@example.test' }),
+    ['1 Demo Street · Tax ID 税号: 0000000009 · Tel 电话: 028 000 000 · Email 邮箱: a@example.test', 'Debit Note HTH-2611-001 · Billing queries 账单查询: a@example.test']);
+  assert.deepEqual(lines({ tax_id: null, tel: ' ', email: 'a@example.test' }), ['1 Demo Street · Email 邮箱: a@example.test', 'Debit Note HTH-2611-001 · Billing queries 账单查询: a@example.test']);
+  assert.deepEqual(lines({ tax_id: '0000000009' }), ['1 Demo Street · Tax ID 税号: 0000000009', 'Debit Note HTH-2611-001']);
+  assert.deepEqual(lines({}), ['1 Demo Street', 'Debit Note HTH-2611-001']);
+  assert.equal(lines({ address: '' })[0], '[Company address]');   // địa chỉ vẫn nhắc
+});
+
+test('Excel v4 của sổ thật (bảy cột phí, DEBIT-NOTE-09): tiêu đề phí xuống hai dòng và hàng tiêu đề đủ cao, DOCUMENT sát cột Amount, chữ dài không bị cắt', () => {
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const bank = 'NGAN HANG THU MAU - CHI NHANH THANH PHO GIA', full = accountStatus => v4.fromLedger(ledger(), '2026-11', { model, feeTypes, feeColumnIds: [2, 1],
+    config: { ...config, payment: { ...config.payment, bank } }, form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus } });
+  for (const accountStatus of [false, true]) {
+    const doc = full(accountStatus), xmlText = unzip(xlsx.xlsx(doc))['xl/worksheets/sheet1.xml'], sheet = readSheet(xmlText);
+    const header = rowOf(sheet.find('Amount\n金额')), letters = [...Array(sheet.widths.length).keys()].map(index => String.fromCharCode(65 + index)), last = letters.at(-1);
+    // Bề rộng cần của chữ (đơn vị cột Excel 6px, cộng lề ô), tính độc lập với hàm chia cột.
+    const need = (text, pt, bold) => chu.estimate(text, pt * 96 / 72, bold) / 6 + 0.8;
+    const widthOf = ref => {
+      const merge = sheet.merges.find(range => range.startsWith(`${ref}:`)), from = letters.indexOf(ref.replace(/\d+/, ''));
+      const to = merge ? letters.indexOf(merge.split(':')[1].replace(/\d+/, '')) : from;
+      return sheet.widths.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
+    };
+    let tallest = 0;
+    letters.forEach((letter, index) => {
+      const [en, cn] = sheet.text(`${letter}${header}`).split('\n'), wide = sheet.widths[index];
+      assert.ok(chu.twoLineWidth(en, part => need(part, 9, true)) <= wide, `${en}: tiêu đề Anh quá hai dòng`);
+      tallest = Math.max(tallest, (need(en, 9, true) > wide ? 2 : 1) + (need(cn, 9, false) > wide ? 2 : 1));
+      if (index < 7) assert.ok(need(en, 9, true) * 1.1 <= wide, `${en}: cột chữ phải đủ một dòng cả khi Excel thu phóng 90%`);
+    });
+    assert.ok(tallest >= 3, 'có tiêu đề phí hai dòng');
+    assert.ok(Number(new RegExp(`<row r="${header}" ht="([\\d.]+)"`).exec(xmlText)[1]) >= tallest * 12, 'hàng tiêu đề đủ cao cho mọi dòng');
+    // Bảy cột phí trống không còn chiếm chỗ: Generator / electricity fee từng rộng 28.
+    assert.ok(sheet.widths[doc.columns.findIndex(column => column.code === 'GENSET') + 7] <= 16);
+    assert.equal(sheet.text(`${last}7`), 'HTH-2611-001');
+    for (const [text, bold] of [[bank, false], ['Billing Period 账单期间', false], ['HTH-2611-001', true], ...(accountStatus ? [['Payments received · 本期已收款', false], ['For reference only', false]] : [])])
+      assert.ok(need(text, 10, bold) <= widthOf(sheet.find(text)), `${text}: bị cắt`);
+  }
 });
 
 test('Excel v4: cột tiền đủ rộng cho số lớn nhất (không ra ####); chỉ có Unit price thì tên khối thành hàng riêng; tên dài tự ngắt hàng', () => {
@@ -451,8 +505,8 @@ test('ACCOUNT STATUS tùy chọn (người dùng 12/11/2026): không tích thì 
 });
 
 test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price hoặc cả dòng, tròn từng dòng, Amount gồm VAT, không in ACCOUNT STATUS', () => {
-  const withVat = (vat, data = ledger()) => v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
-    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat } });
+  const withVat = (vat, data = ledger(), vatRate = undefined) => v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
+    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat, vatRate } });
   assert.ok(!build().columns.some(column => column.code === 'VAT'));   // không chọn thì như trước
   const price = withVat('price');
   assert.deepEqual(price.columns.slice(-2).map(column => `${column.en} ${column.cn}`), ['Other fees 其他费用', 'VAT 8% 增值税']);
@@ -478,6 +532,11 @@ test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price h
   const blank = withVat('row', missing).rows[0];
   assert.equal(blank.amount, null);
   assert.equal(v4.money(v4.cellValue(blank, 'VAT')), '');
+  // Mức 10% (VAT-SO-03): tên cột và phép tính cùng theo mức.
+  const ten = withVat('row', ledger(), 10);
+  assert.equal(ten.columns.at(-1).en, 'VAT 10%');
+  assert.deepEqual(ten.rows.map(item => item.cells.VAT), [6000000n, 8200000n, 7500000n, 30000n]);
+  assert.deepEqual(blocks(ten), []);
   // Bản in và Excel có cột VAT, không có ACCOUNT STATUS.
   const html = v4.pageHtml(price, 'single', price.rows, 1, 1);
   assert.match(html, /VAT 8%/);

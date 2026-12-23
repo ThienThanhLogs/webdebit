@@ -23,9 +23,9 @@ test('Câu báo thiếu giá nói đúng phạm vi tháng, còn tháng khác th�
   assert.match(await text(bar), /^T12\/2026 không có chuyến thiếu đơn giá\. T10\/2026 còn 2 chuyến, cả sổ còn 3 Xem T10\/2026 ›/);
   await bar.locator('.loc-go').click();
   await page.locator('#thang-2026-10').waitFor();
-  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['legacy-23', 'trip-12']);
+  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['trip-12', 'legacy-23']);
   // "Đến dòng tiếp" đi hết tháng này thì sang tháng kế còn thiếu, đúng dòng.
-  for (const [month, row] of [['2026-10', 'trip-12'], ['2026-09', 'legacy-21'], ['2026-10', 'legacy-23']]) {
+  for (const [month, row] of [['2026-10', 'legacy-23'], ['2026-09', 'legacy-21'], ['2026-10', 'trip-12']]) {
     await bar.locator('.loc-next').click();
     await page.locator(`#thang-${month} tr[data-row="${row}"]`).waitFor();
     await page.waitForFunction(key => {
@@ -35,7 +35,8 @@ test('Câu báo thiếu giá nói đúng phạm vi tháng, còn tháng khác th�
   }
   // Dòng sổ gốc không có đơn giá nhưng có Thành tiền: nói rõ số trên màn đang gồm gì.
   assert.match(await text(bar), /^2 chuyến thiếu đơn giá ở T10\/2026, 1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc · 1 ở tháng khác/);
-  assert.match(await page.locator('.month-missing').getAttribute('title'), /1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc/);
+  // Nhãn "tạm tính" cạnh nợ cuối tháng chỉ kể chuyến chưa cộng: dòng đã tính theo Thành tiền của sổ gốc thì không.
+  assert.match(await page.locator('.month-end .tam-tinh').getAttribute('data-tip'), /T10\/2026: 1 chuyến/);
 }, world => {
   world.query = '&loc=thieu-gia';
   world.todayMonth = '2026-12-01';
@@ -55,7 +56,7 @@ test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi
   await settled(page);
   await page.waitForFunction(() => /không còn/.test(document.querySelector('.loc-bar')?.innerText ?? ''));
   assert.match(await text(bar), /^Sổ này không còn chuyến thiếu đơn giá ở tháng nào\./);
-  assert.equal(await page.locator('.month-missing').count(), 0);
+  assert.deepEqual([await page.locator('.todo-filter:visible').count(), await page.locator('.tam-tinh').count()], [0, 0], 'hết việc, hết "tạm tính"');
 }, world => {
   world.query = '&loc=thieu-gia';
   world.todayMonth = '2026-09-01';
@@ -83,11 +84,10 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   await mark(12).click();
   assert.match(await text(page.locator('.ps-pop')), /Bảng chi phí ghi 2\.500\.000 đ Sổ khách đang tính 500\.000 đ Sổ khách tính thiếu 2\.000\.000 đ Thành tiền nếu sửa 7\.500\.000 →.* 9\.500\.000 Giữ như sổ Sửa theo bảng…/);
   await page.keyboard.press('Escape');
-  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp (máy tính bảng mở Đối soát nên bấm sang Chi tiết trước).
-  await page.setViewportSize({ width: 1000, height: 560 });
-  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();
-  await page.locator('.view-switch [data-recon="false"]').click();
+  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
+  await page.setViewportSize({ width: 800, height: 560 });   // cột rộng theo số nên khung 1000 đã vừa cả bảng này
   await page.locator('.ledger-book.fee-over').waitFor();
+  await page.locator('.todo-filter').click();
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
   assert.equal(await page.evaluate(() => {
@@ -111,9 +111,9 @@ test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi 
   const rows = page.locator('.pay-list tr.pay-row');
   assert.equal(await page.locator('.pay-list thead th').first().innerText(), 'Ngày thu');
   // Ngày serial 46032 = 10/01/2026: đảo lại là 01/10/2026, sau tháng ghi sổ. Web giữ ngày của Sheet và chỉ hỏi.
-  assert.match(await text(rows.nth(0)), /^10\/01\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
+  assert.match(await text(rows.nth(0)), /^10\/01 ?\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
   // Chữ người gõ "1/10/2026 tt": đọc được ngày, không nghi đảo.
-  assert.match(await text(rows.nth(1)), /^01\/10\/2026 .*kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(1)), /^01\/10 ?\/2026 .*kỳ ghi sổ T9\/2026/);
   assert.equal(await rows.nth(1).locator('.pay-swap').count(), 0);
   // Ngày nằm trong tháng: không thêm chữ nào.
   assert.equal(await rows.nth(2).locator('.pay-period').count(), 0);
@@ -127,12 +127,12 @@ test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mớ
   const rows = page.locator('#thang-2026-09 tr.legacy-pay');
   assert.equal(await rows.count(), 2);
   // Ngày mới ngoài tháng ghi sổ: vẫn nói kỳ ghi sổ, không còn "ngày có thể là", không in lại ngày thô của Sheet thành ghi chú.
-  assert.match(await text(rows.nth(0)), /^01\/10\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(0)), /^01\/10 ?\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
   assert.equal(await rows.nth(0).locator('.pay-swap').count(), 0);
   assert.doesNotMatch(await text(rows.nth(0)), /2026-01-10/);
   assert.equal(await rows.nth(0).locator('td.pay-start').getAttribute('title'), 'Ngày thu đã sửa trên web. Sổ gốc ghi: 10/01/2026');
   // Ghi chú chữ của sổ gốc vẫn còn khi ngày đã sửa.
-  assert.match(await text(rows.nth(1)), /^12\/09\/2026 Sổ gốc 2\.000\.000 tt$/);
+  assert.match(await text(rows.nth(1)), /^12\/09 ?\/2026 Sổ gốc 2\.000\.000 tt$/);
   await rows.nth(0).locator('.row-more').click();
   await page.locator('.cn-menu').getByRole('menuitem').last().click();
   const ask = page.locator('.row-ask');
@@ -148,9 +148,9 @@ test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mớ
 }));
 
 test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng; menu ⋯ đóng khi Esc, bấm ra ngoài hoặc đổi tháng', async () => withPage(async ({ page }) => {
-  assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại 12\.345\.000 đ$/);
+  assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại tạm tính 12\.345\.000 đ$/);
   assert.equal(await page.locator('.page-more .head-item').count(), 0);
-  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T9\/2026 /);
+  assert.match(await text(page.locator('.month-end')), /^Nợ cuối tháng 9 /);
   const more = page.locator('.page-more'), open = () => more.evaluate(node => node.open);
   await more.locator('summary').click();
   assert.equal(await open(), true);
@@ -163,7 +163,7 @@ test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng;
   await more.locator('summary').click();
   await goMonth(page, '2026-10');
   assert.equal(await open(), false, 'đổi tháng');
-  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T10\/2026 /);
+  assert.match(await text(page.locator('.month-end')), /^Nợ cuối tháng 10 /);
   assert.match(await text(page.locator('.book-head .head-item.total')), /12\.345\.000 đ$/);
 }, world => {
   world.todayMonth = '2026-09-01';
@@ -175,7 +175,7 @@ test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái
   const heads = () => page.locator('.ledger-head th').allTextContents();
   const vat = () => page.locator('.vat-settings-open').evaluate(node => [node.dataset.tip, node.classList.contains('is-on')]);
   await goMonth(page, '2026-12');
-  assert.deepEqual(await vat(), ['VAT 8%: Trên đơn giá\nTháng 12/2026', true]);
+  assert.deepEqual(await vat(), ['VAT 8%: Đơn giá\nTháng 12/2026', true]);
   const now = await heads();
   assert.ok(now.includes('Neo') && now.includes('Ghép'), 'tháng hiện tại hiện đủ cột phí');
   await page.locator('.fee-cols-toggle').click();
@@ -196,14 +196,16 @@ test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái
   world.trips.push(trip(world, 12, '2026-10', '05', '7000000'), trip(world, 13, '2026-12', '05', '7000000'));
 }));
 
-test('Khác Sheet chỉ ở booking: nhãn nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
+test('Khác Sheet chỉ ở booking: chữ rê chuột nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
   const info = page.locator('tr[data-row="trip-11"]'), decide = page.locator('tr[data-row="trip-12"]');
-  assert.match(await text(info.locator('.sheet-tag')), /^Booking đổi Xem Tiền không đổi$/);
-  assert.match(await text(decide.locator('.sheet-tag')), /^KHÁC: ngày Xem$/);
+  // SO-KHACH-MOT-TO-01 (6): khung quanh đúng ô ghi khác, không thêm dòng chữ dưới container nên hàng vẫn cao một dòng. Booking không có cột: khung ở Số container.
+  const box = row => row.locator('.sheet-diff').evaluate(node => [document.querySelectorAll('.ledger-head th')[node.closest('td').cellIndex].textContent.trim(), node.textContent, node.dataset.tip, node.closest('tr').offsetHeight]);
+  assert.deepEqual(await box(info), ['Số container', 'DEMU1234567', 'Khác Sheet: booking\nBấm xem hai bên. Tiền không đổi.', 35]);
+  assert.deepEqual(await box(decide), ['Ngày chuyến', '16/09/2026', 'Khác Sheet: ngày\nBấm xem hai bên.', 35]);
   assert.equal(await info.evaluate(node => node.classList.contains('sheet-info')), true);
   assert.equal(await decide.evaluate(node => node.classList.contains('sheet-info')), false);
-  const ink = row => row.locator('.sheet-tag').evaluate(node => getComputedStyle(node).color);
-  assert.notEqual(await ink(info), await ink(decide));
+  const paint = row => row.locator('.sheet-diff').evaluate(node => getComputedStyle(node).backgroundColor);
+  assert.notEqual(await paint(info), await paint(decide));
   await info.locator('.sheet-diff').click();
   const detail = page.locator('.sheet-detail');
   await detail.waitFor();
@@ -225,15 +227,22 @@ test('Khác Sheet chỉ ở booking: nhãn nói tiền không đổi, không tô
     conflict(world.trips[1], ['event_date'], { event_date: '2026-09-16' }, { event_date: '2026-09-14' })] };
 }));
 
-test('STT sổ gốc không tăng dần: có chú thích không thiếu dòng; STT tăng dần thì không', async () => withPage(async ({ page }) => {
-  assert.match(await text(page.locator('#thang-2026-09 .trip-toolbar')), /STT nhảy số theo sổ gốc, không thiếu dòng/);
-  assert.equal(await page.locator('#thang-2026-09 .trip-list tr[data-row]').count(), 4);
-  await goMonth(page, '2026-10');
-  assert.equal(await page.locator('.stt-order').count(), 0);
+// XEP-NGAY-01: dòng sổ gốc và chuyến web chung một danh sách theo ngày, STT đếm lại từ 1; phí lẻ không có số; ngày là chữ thì đứng cuối.
+test('Bảng chuyến xếp theo ngày, STT đếm từ 1, không còn câu giải thích STT; sửa ngày thì dòng về đúng chỗ, con trỏ xuống dòng kế', async () => withPage(async ({ page }) => {
+  const rows = () => page.locator('#thang-2026-09 .trip-list tr[data-row]').evaluateAll(list => list.map(row => [row.querySelector('.stt-num,td').textContent.trim(), row.dataset.row]));
+  assert.deepEqual(await rows(), [['1', 'legacy-21'], ['2', 'trip-12'], ['3', 'legacy-22'], ['–', 'legacy-25'], ['4', 'trip-11'], ['5', 'legacy-24']]);
+  assert.doesNotMatch(await text(page.locator('#thang-2026-09 .trip-toolbar')), /STT|sổ gốc/);
+  await page.locator('tr[data-row="trip-12"] [data-field="event_date"]').click();
+  await page.locator('.info-input').fill('28/09/2026');
+  await page.locator('.info-input').press('Enter');
+  await page.waitForFunction(() => [...document.querySelectorAll('#thang-2026-09 .trip-list tr[data-row]')].at(-2)?.dataset.row === 'trip-12');
+  assert.deepEqual(await rows(), [['1', 'legacy-21'], ['2', 'legacy-22'], ['–', 'legacy-25'], ['3', 'trip-11'], ['4', 'trip-12'], ['5', 'legacy-24']]);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('tr')?.dataset.row), 'legacy-22');
 }, world => {
   world.todayMonth = '2026-09-01';
   const base = structuredClone(world.legacy[1]);
-  world.legacy[1].display.stt = '7';
-  world.legacy.push({ ...base, id: 24, display: { ...base.display, row: 7, stt: '2', container: 'OLDU0000024' }, current: { ...base.current, container: 'OLDU0000024' }, fee_lines: [{ ...base.fee_lines[0], id: 524 }] });
-  world.trips.push(trip(world, 12, '2026-10', '05', '7000000'));
+  const extra = (id, row, current, display) => world.legacy.push({ ...base, id, display: { ...base.display, row, stt: String(row), ...display }, current: { ...base.current, ...current }, fee_lines: [] });
+  extra(24, 7, { container: 'OLDU0000024', event_date: null }, { container: 'OLDU0000024', date: null, raw_date: 'da tt' });
+  extra(25, 8, { container: '', event_date: '2026-09-04' }, { container: '', date: '2026-09-04' });
+  world.trips.push(trip(world, 12, '2026-09', '02', '7000000'));
 }));

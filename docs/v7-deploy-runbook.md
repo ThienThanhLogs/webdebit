@@ -816,7 +816,7 @@ từ 30/10) kéo cùng hộp chờ, **đã cài cùng ngày**, kéo 04:40 ([nh�
 và khóa), O4, O5 cho PC đó. Cùng ngày thêm PC thứ ba (máy làm việc chính từ 31/10) theo đúng các bước đó, kéo 04:50
 ([nhật ký](deploys/2026-10-31-v7-backup-pull-pc3.md)). Ngày 10/12/2026 người dùng thôi dùng PC thứ hai (`desktop`) để kéo:
 `hao` đã gỡ khóa SSH, khóa age và nhãn máy canh của nó ([nhật ký](deploys/2026-12-10-thoi-keo-desktop.md)); còn PC
-`anhhao` (04:30) và `msi` (04:50). Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
+`anhhao` (04:30); `msi` thôi kéo từ 23/12/2026, khóa SSH của nó còn giữ. Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
 script kéo từ commit có `config` kéo cả hai họ, bản cũ hơn bỏ qua gói cấu hình.
 
 | Mục | Chọn | Lý do |
@@ -2705,6 +2705,65 @@ Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
+### Bot WeChat (bổ sung 23/12/2026)
+
+Cả bốn bước ĐÃ CHẠY trên `hao` 23/12/2026 ([nhật ký](deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)), chủ sổ duyệt từng phần
+([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)). Phép kiểm bắt được gì
+và không bắt được gì: [spec](../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì).
+
+**Bước 1 và 2 làm trước khi merge**, vì merge là tự triển khai. Mã cũ bỏ qua cả drop-in lẫn hai link nên làm sớm không đổi gì (đã diễn tập). Merge trước
+thì lượt máy canh kế gửi email "máy canh không có quyền đọc" vào check chính.
+
+1. **Cho máy canh đọc đúng một file.** `/etc/systemd/system/v7-watchdog.service.d/bot-wechat.conf` (root, 644):
+
+   ```ini
+   # CANH-BAO-01 bo sung 23/12/2026: may canh doc dung mot file trang thai cua bot WeChat, chi doc.
+   # Thu muc cua bot giu 0750, khong doi quyen file nao. Dau "-": chua co file thi may canh van chay.
+   [Service]
+   BindReadOnlyPaths=-/srv/v7/wechat-bot/status.json:/run/v7-bot-status/wechat.json
+   Environment=WEBDEBIT_WECHAT_BOT_STATUS=/run/v7-bot-status/wechat.json
+   ```
+
+   `systemd-analyze verify /etc/systemd/system/v7-watchdog.service`, `daemon-reload`, `systemctl start v7-watchdog.service`; lượt đó
+   phải ra dòng JSON như lượt trước. **Không ra dòng nào hay unit lỗi `226/NAMESPACE` là cả máy canh đã ngừng, không riêng phần WeChat:** xóa drop-in,
+   `daemon-reload`, chạy lại ngay. `systemd-analyze verify` không bắt được lỗi này.
+2. **Hai check riêng, bắt buộc.** Chủ sổ tạo trên healthchecks.io, cả hai chu kỳ 15 phút, bật email:
+   - `webdebit bot WeChat`, thời gian chờ **20 phút**: `hao` tắt hay máy canh ngừng thì check này báo sau 35 phút (các check khác 60 phút);
+   - `webdebit bot WeChat trong ngày`, thời gian chờ 45 phút.
+
+   Thêm vào `alert.env` (backup trước, giữ `root:v7app` 640) `WEBDEBIT_ALERT_PING_URL_WECHAT=…`, `WEBDEBIT_ALERT_PING_URL_WECHAT_DEM=…`. Check mới chưa
+   nhận ping nào thì không tự báo quá hạn. Thiếu link thứ nhất: lỗi bot dừng về check chính và **mất email nếu check chính đang đỏ**. Thiếu link thứ hai: phần
+   trong ngày chỉ ghi journal.
+3. **Merge, rồi kiểm sau `Deploy hao`:** `systemctl start v7-watchdog.service`, `journalctl -u v7-watchdog.service -n 3 -o cat` có `"checks": 8` (trước là 6)
+   và không có câu "Bot WeChat". Thử email từng check bằng lệnh `systemd-run`
+   ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh), thay `--dry-run` bằng `--test-fail wechat`, rồi `--test-fail wechatdem`.
+4. **Dừng thử, có hẹn với người đang dùng bot:** `systemctl stop v7-wechat-kenh`, ghi giờ, chờ email, `start` lại, chờ email hết lỗi. Làm lại với
+   `v7-wechat-bot`. Ghi hai khoảng thời gian vào nhật ký.
+
+Ngưỡng 15 phút, máy canh 15 phút một lượt: đúng mục tiêu 35 phút. Đổi ngưỡng: `WEBDEBIT_ALERT_WECHAT_MINUTES=<3 tới 15>`.
+
+**Cách gắn này chỉ đúng khi máy canh là oneshot.** Bot thay file bằng `rename` mỗi phút; mỗi lượt máy canh gắn lại nên thấy bản mới nhất, nhưng trong một lượt
+thì bản đã gắn đứng yên. Đổi máy canh thành tiến trình chạy mãi thì phải đổi cách gắn, không thì bot luôn trông như im.
+
+| Tình huống (đã diễn tập trên systemd 259) | Máy canh làm gì |
+|---|---|
+| Bot chưa ghi file, mất file hay mất cả thư mục bot | Vẫn chạy, báo "không có file"; có file lại thì tự hết |
+| File mất quyền đọc, hay chưa có drop-in | Vẫn chạy, báo "máy canh không có quyền đọc" |
+| `hao` vừa khởi động lại, `/run` trống | systemd tự dựng lại điểm gắn, không phải làm gì |
+| Không dựng được điểm gắn (có file tên `/run/v7-bot-status`), hay drop-in thiếu dấu `-` lúc chưa có file | **Unit lỗi 226, mọi nhóm ngừng báo**; chỉ còn email quá hạn của healthchecks.io |
+
+Ngoài unit, `/run/v7-bot-status/wechat.json` là file trống, nên chạy tay bằng `sudo -u v7app` sẽ báo "không có file": dùng `systemctl start v7-watchdog.service`,
+hoặc thêm hai dòng của drop-in vào `systemd-run` bằng `-p`.
+
+**Quay lại, theo đúng thứ tự** (xóa drop-in trước thì mã mới báo nhầm; để hai check chạy mà mã cũ không ping thì chúng báo quá hạn):
+
+1. Chủ sổ bấm Pause hai check WeChat.
+2. Quay mã về bản trước (revert PR, hoặc quay tay theo [Rollback](hao-auto-deploy.md#rollback)); `"checks"` về 6.
+3. Xóa drop-in, `daemon-reload`, `systemctl start v7-watchdog.service` ra dòng JSON như trước; xóa hai dòng link.
+
+`Deploy hao` tự quay lại vì kiểm sống lỗi cũng là bước 2: quá 35 phút chưa lên lại được thì Pause hai check. Làm lại từ đầu: đặt lại drop-in và hai link trước, rồi mới
+lên mã; ping đầu tiên tự bỏ Pause. Tắt hẳn bot có chủ ý (`systemctl disable --now v7-wechat-bot v7-wechat-kenh`) thì máy canh tự im, không cần Pause.
+
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
 
 Mã đọc (`tools/v7_smart_watch.py`) lên bằng `Deploy hao`; chưa cài timer thì thư mục kết quả không có và phép kiểm im. Đọc SMART
@@ -3465,7 +3524,7 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Một bot hết phiên:** nhật ký kênh ghi `<file tài khoản> login_required session_expired`; người có `owner` trong file đó quét lại QR.
 
-**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
+**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh canh hai unit này từ 23/12/2026 ([cách cài và quay lại](#bot-wechat-bổ-sung-23122026)).
 
 **Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và hai gói phông `fonts-noto-core`, `fonts-noto-cjk`; thiếu một thứ thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
 
@@ -4000,6 +4059,130 @@ trên DB cũ: bảng băm hàm bắt thiếu.
 
 Rollback: `2026-12-18-v7-cuoc-tau-tra-ho.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `PAID_OCEAN_FEE_IN_USE` khi đã có
 khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC_IN_USE` khi dòng sổ gốc nào đã có số Nội địa.
+
+## Ghi chú ô ở Sổ khách (GHI-CHU-CHUYEN-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-o.md)).
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/ghi-chu-chuyen-01.md), [spec](../specs/ghi-chu-chuyen.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-o.sql`: bảng `cell_note_rev` (rỗng, chỉ thêm dòng), lệnh
+`set_cell_note(bigint,bigint,text,jsonb,text,text)` và hàm đọc `get_cell_notes(bigint)`, cả hai chỉ cấp `sokhach_app`.
+
+Không thay hàm nào đang có, không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: sổ vẫn mở, không
+hiện chỗ ghi chú, mỗi lần mở sổ có một dòng log; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): bản đọc một sổ có `cell_notes` ở mọi chuyến và dòng sổ gốc; tổng nợ các sổ như trước. Không gõ ghi chú thử
+   vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-o.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `CELL_NOTES_IN_USE` khi đã có ghi chú.
+
+## Ảnh trong giấy nhớ của khách (GHI-CHU-KHACH-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-khach-anh.md)).
+
+Người dùng giao 23/12/2026 ([quyết định](decisions/ghi-chu-khach-01.md), [spec](../specs/ghi-chu-khach.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql`: bảng `mark_image` (rỗng, chỉ thêm dòng), cột
+`contact_mark.image_id`, ràng buộc `contact_mark_check` cho ghi chú chỉ có ảnh, hai hàm `add_mark_image(bigint,text,bytea)` và
+`get_mark_image(bigint,bigint)` chỉ cấp `sokhach_app`; thay thân `_mark_json`, `record_mark`.
+
+Không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được. Ai chạy lại `2026-11-19-v7-audit-kien-truc.sql`
+hay `2026-11-01-v7-zalo-group.sql` thì chạy file này sau, vì hai file đó trả `record_mark` về bản cũ.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: giấy nhớ chữ vẫn
+ghi được, thêm ảnh thì báo lỗi và khung giữ nguyên; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): `GET /api/v7/marks?customer=<mã sổ>` trả 200; tổng nợ các sổ như trước. Không dán ảnh thử vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-khach-anh.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `MARK_IMAGES_IN_USE` khi đã có ảnh.
+
+## Xóa nhiều khoản phụ phí một lệnh (XOA-PHI-MOT-LENH-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/xoa-phi-mot-lenh-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql`: một hàm mới `void_trip_fees`, chỉ `sokhach_app` gọi được.
+Không đổi bảng, view, dữ liệu, hàm có sẵn hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì nó vẫn gọi `void_trip_fee`. Release
+mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; Lịch sử của một sổ mở được. Việc xóa thật để người dùng thử.
+3. **Đo lại sau lần xóa hàng loạt đầu tiên**: log API có một lệnh `/fees/void-many` và số ms của nó, thay cho mỗi khoản một lệnh.
+4. Ghi nhật ký trong `docs/deploys/`: số khoản và thời gian, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-xoa-nhieu-phi.rollback.sql` bỏ hàm; lùi DB thì lùi code cùng lúc, không thì trang không xóa được phụ phí. Các
+khoản đã xóa giữ nguyên.
+
+## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (ĐÃ CHẠY 23/12/2026, [nhật ký](deploys/2026-12-23-vat-tung-khoan.md))
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/vat-so-03.md), [spec](../specs/v7-so-vat.md#tự-chọn-khoản-chịu-vat-vat-so-03)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-ghi-chu-khach-anh.sql` và `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
+khoản và cách `custom`; view `v_vat_mark`; phép VAT, bốn hàm đọc và `set_customer_vat`, `preview_customer_vat` đổi chữ ký (`EXECUTE` cho
+`sokhach_app` như trước).
+
+**Không đổi tiền.** Cuối file so từng dòng với số trước khi chạy, lệch thì cả lượt bị hủy (`VAT_AMOUNT_CHANGED`). Không phân bổ lại, không đổi
+version sổ, không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: đọc sổ đúng nhưng không đặt được VAT (lệnh cũ không còn).
+Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): đếm sổ có mốc VAT; ghi lại tổng nợ và từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Đối soát**: tổng nợ và từng tháng của mọi sổ trùng trước và sau, tới từng đồng.
+4. **Kiểm từ PC** (chỉ đọc): mở hộp VAT của một sổ có VAT, dấu tích đúng với cách tính cũ. Không bấm Lưu trên sổ thật.
+5. **Bot Hỏi đáp** đổi câu đọc VAT: cài lại Hermes web sau release.
+6. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số tiền.
+
+Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
+khác 8%: khi đó sửa tiến, không lùi.
+
+## Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/giu-ghi-chu-phi-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql`: thay thân một hàm `_change_trip_fees`. Không đổi bảng, view, dữ
+liệu đang có, tiền, phân bổ, quyền hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: ghi chú đã được giữ, màn hiện lại sau khi sổ đọc lại;
+lưới an toàn báo hàm `_change_trip_fees` lệch bảng băm cho tới khi release mới vào, là chủ ý. Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+`Deploy hao` dừng ở cổng SQL là chủ ý: đưa release tay.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; số khoản phụ phí đang có ghi chú không đổi so với trước khi áp.
+3. **Kiểm triệu chứng**: người dùng sửa số ở một ô cột phí đang có ghi chú, mở chi tiết thấy ghi chú còn. Trước đó chỉ ghi là đã triển
+   khai, chờ kiểm.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-giu-ghi-chu-phi.rollback.sql` trả thân hàm cũ; ghi chú đã giữ được còn nguyên, từ lúc đó sửa số ở ô cột lại làm
+mất ghi chú. Lùi DB thì lùi code cùng lúc.
+
+## Ngày và số booking theo Sheet (THEO-BOOKING-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/theo-booking-01.md), [spec](../specs/theo-booking.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql`: cột `trip_info_rev.booking` (trống ở mọi dòng đang có), thay view
+`v_trip_current` và thân `resolve_sheet_conflict`.
+
+Không đổi tiền, VAT, phân bổ, version sổ, quyền; không tăng `schema_level`. Chạy lại được. Ai chạy lại một migration cũ có
+`resolve_sheet_conflict` (từ `2026-10-25` tới `2026-11-16`) thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: mỗi lượt máy bị từ chối
+`INVALID_SHEET_RESOLUTION` ở ngày, số booking và máy canh báo lỗi; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Sau release**, máy sửa mọi chỗ lệch đang có ngay lượt đầu (23/12/2026: 56 số booking, 4 ngày). Chờ một lượt rồi đếm lại.
+   **Cách đếm:** script chạy ngoài dịch vụ phải nhận đủ biến `WEBDEBIT_*` của unit `v7-ledger-api` (`systemctl show v7-ledger-api -p Environment`).
+   Thiếu `WEBDEBIT_CUSTOMER_NAME_MAPPING_PATH` thì script dừng, đừng đếm: dòng booking ghép sổ bằng bảng tên khách sẽ bị bỏ sót mà không báo lỗi
+   (23/12/2026 đếm ra 47, đúng là 56).
+3. **Kiểm từ PC** (chỉ đọc): tổng nợ từng sổ trùng trước và sau; trang Máy chạy có "Đổi số booking", "Đổi ngày", số lỗi của máy bằng 0;
+   không tháng nào máy mở mà chưa khóa lại.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số booking hay container.
+
+Muốn dừng máy mà không lùi gì: bỏ `text` khỏi `WEBDEBIT_AUTO_SHEET` (dừng luôn việc lấy ô chữ). Rollback:
+`2026-12-23-v7-theo-booking.rollback.sql`; dừng với `BOOKING_REVISIONS_IN_USE` khi đã có số booking sửa theo Sheet. Lùi code không cần lùi DB.
 
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 

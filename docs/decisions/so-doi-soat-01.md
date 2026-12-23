@@ -41,6 +41,8 @@ Sửa đổi lượt hai: 19/12/2026, chat. Người dùng gửi bản audit t�
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** hai kiểu xem và nhãn lý do cạnh Thành tiền (mục 1; lượt hai mục 1, 2, 5), phiếu thu thu gọn ở màn hẹp (mục 6), nút "Tháng này" cuối dải (mục 7) thay bởi [`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md). Còn nợ hiện tại vẫn là số nổi nhất màn.
+
 Phạm vi và hai kiểu bảng theo bản audit người dùng gửi. Bộ cột của Đối soát, mặc định theo khổ màn, chữ trên nhãn và vị trí thanh công thức là cách làm của Claude, người dùng chưa xem trước. Sửa đổi lượt hai: người dùng đồng ý năm chỗ và kết quả mong muốn; chữ của từng nhãn, chỗ đặt nhãn ở cửa sổ hẹp và cách chạm hai lần là của Claude.
 
 Chỉ đổi cách hiện. Không đổi phép tính, số dư, phân bổ, API, DB hay quyền ghi. Cột ẩn chỉ có bề ngang 0: dữ liệu, chép vùng ô và lệnh sửa giữ nguyên.

@@ -12,9 +12,15 @@ export default {
     data: { them, thieuGia, tenDai, vaiTro: vaiTro === 'Quản lý' ? '' : 'user' } }),
   parameters: { docs: { description: { component: 'ADAPTER: bảng chuyến thật với đầu cột, dòng cộng, menu cột, sửa tại ô. Sửa đơn giá ghi vào sổ giả trong bộ nhớ, tải lại là mất.' } } },
 };
-export const Default = { name: 'Nhiều dòng', play: async ({ canvasElement }) => { const doc = await khungXong(canvasElement); await expect(doc.querySelectorAll('.trip-list .row-pick').length).toBe(8); } };
+// Đếm dòng story thêm (số cont DEMU2…), không đếm dòng có sẵn của sổ giả: sổ giả đổi thì story không gãy.
+const themVao = doc => [...doc.querySelectorAll('.trip-list tr')].filter(row => row.textContent.includes('DEMU2'));
+export const Default = { name: 'Nhiều dòng', play: async ({ canvasElement, args }) => {
+  const doc = await khungXong(canvasElement);
+  await expect(themVao(doc).length).toBe(args.them + args.thieuGia);
+} };
 export const LongContent = { name: 'Chữ dài bị cắt', args: { tenDai: true }, play: async ({ canvasElement }) => { await khungXong(canvasElement); } };
-export const EditPrice = { name: 'Sửa đơn giá tại ô', args: { them: 1, thieuGia: 1 }, play: async ({ canvasElement }) => {
+// Sửa trên chuyến thiếu giá có sẵn của sổ giả: dòng story thêm chỉ để xem (stories/fixtures/so-khach-tuy-chon.js).
+export const EditPrice = { name: 'Sửa đơn giá tại ô', args: { them: 0, thieuGia: 0 }, play: async ({ canvasElement }) => {
   const doc = await khungXong(canvasElement);
   await userEvent.click(doc.querySelector('td.missing[data-field="unit_price_vnd"]'));
   await waitFor(() => expect(doc.querySelector('.trip-list input.money-input')).not.toBeNull());

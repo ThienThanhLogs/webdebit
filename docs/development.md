@@ -8,6 +8,10 @@ Handoff ngoài checkout giữ làm hồ sơ mốc trước chuyển đổi. Rele
 
 Mốc bàn giao `69a84a41382217265f745c1c9ae87cba9e557c16` có 34 file. Bản chia sẻ đổi nhãn fixture, bỏ submit/importer nội bộ và test phụ thuộc. Không lấy số test nội bộ làm số test repo. Chênh CRLF/LF tách khỏi nội dung; `.gitattributes` quy định LF.
 
+## Quản trị sản phẩm
+
+Với thay đổi đáng kể, dùng [Product Operating Model](../product/README.md): liên kết initiative nếu có, khai thác/làm rõ yêu cầu với người dùng theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment), ghi vấn đề và bằng chứng, outcome, baseline/cách đo, rồi chọn giải pháp và lập spec. Câu hỏi còn mở có ảnh hưởng đáng kể cần được người dùng chốt trước bước phụ thuộc; yêu cầu đã rõ tiếp tục thực hiện. Khép vòng bằng kết quả kiểm chứng sau phát hành; phân biệt merge, release và validation. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ tiếp tục quy trình rút gọn bên dưới.
+
 ## Một vòng thay đổi
 
 1. Kiểm nhánh, HEAD, status/diff, bảo vệ thay đổi của người khác. Một phạm vi một người/agent ghi; khi cần dùng checkout/worktree riêng. Không tự discard/stash/absorb thay đổi chưa rõ chủ.
@@ -49,7 +53,7 @@ Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/
 5. **Chốt giao tiếp frontend–backend:** thống nhất request/response, validation, lỗi, quyền và trạng thái nghiệp vụ; bổ sung backend cần thiết cho luồng. Backend phải kiểm quyền và điều kiện ghi, không dựa vào nút bị ẩn trên UI.
 6. **Code và nối backend:** tái sử dụng thành phần hiện có, theo luồng trong spec. Có thể dùng fixture trước khi API sẵn sàng nhưng phải ghi rõ; chưa coi luồng tích hợp hoàn thành khi vẫn dùng fixture.
 7. **Kiểm trình duyệt và tích hợp:** chạy checks hiện có và kiểm bố cục, bàn phím/focus, nhập sai, tải chậm/mất mạng, bấm lặp, thiếu quyền theo phạm vi tác động. Kiểm luồng nối backend trên môi trường thử với dữ liệu giả; phân biệt bằng chứng fixture, tích hợp và live. Không thử ghi trên Sheet/DB thật từ quy trình này.
-8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền.
+8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền. Mọi thay đổi nhìn thấy trên web, kể cả sửa nhỏ: người dùng xem bản đã code xong ở máy và nói đồng ý **trước khi merge**, vì merge là lên web thật; trong lúc chờ PR để nháp ([`GIAO-DIEN-CHO-DUYET-01`](decisions/giao-dien-cho-duyet-01.md)).
 
 Giữ hồ sơ gọn trong spec/PR hiện có: thao tác → module/API → check → bằng chứng; kèm các gate còn mở. Không tạo thêm bộ tài liệu song song.
 
@@ -67,11 +71,15 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-api.js` | đọc/gửi lệnh tới `/api/v7/*`, giữ phiên bản và khóa trùng lệnh |
 | `so-khach-v7-ui.js` | bản fixture; `initLive` (lõi bản live): trạng thái, dựng `ctx`, thanh đầu sổ, `renderSnapshot`/`redraw` gọi các phần vẽ, `submit`, tự làm mới |
 | `so-khach-v7-ctx.js` | hợp đồng `ctx`: trường, ai ghi, ai đọc, thứ tự cài các phần; `install()` |
+| `so-khach-v7-dat-khoi.js` | sau mỗi lần vẽ: đặt khối tháng, thanh bảng chuyến, tiêu đề cột, dòng tổng vào khung dính, nối ba khung cuộn ngang, nới cột tổng kết theo con số dài nhất |
 | `so-khach-v7-month-ui.js` | bảng tháng: tháng nào có bảng, tháng nào hiện chi tiết hay thu gọn (`SO-GON-04`), thanh chip tháng dính đầu sổ, thanh tháng, điều chỉnh, dòng "đã chuyển sang tháng", Tổng tháng; `showMonth` cho phần khác hiện chi tiết một tháng trước khi tìm dòng của tháng đó |
-| `so-khach-v7-trips-ui.js` | bảng chuyến bên trái: dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt, nhãn KHÁC trên dòng lệch Sheet |
+| `so-khach-v7-trips-ui.js` | bảng chuyến bên trái: dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt, khung ở ô khác Sheet |
+| `so-khach-v7-kieu-bang-ui.js` | nút "Cần xử lý (n)" lọc bảng chuyến (SO-KHACH-MOT-TO-01), lời nhắc của ô bị cắt chữ |
+| `so-khach-v7-chia-cot.js` | chia bề ngang cột theo chữ và số của tháng đang xem |
 | `so-khach-v7-copy-ui.js` | chọn vùng ô ở bảng chuyến (kéo chuột, Shift+bấm, Shift+mũi tên) và Ctrl+C chép như Sheet (CHEP-O-01) |
 | `so-khach-v7-pay-ui.js` | danh sách phiếu thu bên phải: khoản thu Sheet, phiếu web, phiếu đã hủy |
-| `so-khach-v7-entry-ui.js` | khung "Ghi phiếu thu" (nút ở đầu sổ, khung bên phải nằm ngoài `#app` nên vẽ lại sổ không mất chữ đang gõ), bước xem lại trước khi ghi, băng kết quả và "Hủy phiếu vừa ghi" (`SO-GON-04`); CẤN TRỪ đi hộp của offset-ui |
+| `so-khach-v7-ghi-chu-khach-ui.js` | giấy nhớ của khách, bên phải phiếu thu (`GHI-CHU-KHACH-01`) |
+| `so-khach-v7-entry-ui.js` | khung "Ghi phiếu thu" (giữa màn, nằm ngoài `#app` nên vẽ lại sổ không mất chữ đang gõ), bước xem lại trước khi ghi, băng kết quả và "Hủy phiếu vừa ghi" (`SO-GON-04`); CẤN TRỪ đi hộp của offset-ui; kiểu ở `so-khach-v7-phieu-thu.css` |
 | `so-khach-v7-loc-ui.js` | thanh `?loc=thieu-gia\|cho-kiem` khi mở từ Việc cần làm; `showLoc` mở `loc=` ngay trong trang |
 | `so-khach-v7-head-ui.js` | phần trái đầu trang khách: tên khách ▾ (mở hộp đổi khách), mặt hàng; đưa ô tìm khách lên thanh trên (`TRANG-KHACH-01`, `BO-THE-KHACH-01`) |
 | `so-khach-v7-history-ui.js` | Lịch sử: diễn giải sự kiện, danh sách trong khung Lịch sử |
@@ -80,7 +88,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-debit-ui.js`, `debit-note-xlsx.js` | debit note theo tháng công nợ: hộp xem trước, in, ghi `.xlsx` (DEBIT-NOTE-01) |
-| `so-khach-v7-vat-ui.js` | VAT 8% của sổ: nút trong menu Cài đặt, khung chọn cơ sở và tháng áp, xem trước → sau (VAT-SO-01) |
+| `so-khach-v7-vat-ui.js` | VAT của sổ: nút trên thanh bảng chuyến, hộp là bảng khoản × tháng, bấm hay kéo qua ô, hàng đầu là mức 8% hay 10% (VAT-SO-03) |
 | `so-khach-v7.css` | CSS khung sổ live, tách nguyên văn khỏi khối `<style>` của `so-khach-v7-live.html` (31/10/2026), nạp trước `presence.css`; bản fixture `so-khach-v7.html` vẫn giữ `<style>` riêng vì offset sticky và bề rộng khác |
 
 **Hợp đồng `ctx` (từ 31/10/2026).** Mỗi file phần là `window.SoKhachV7LiveParts.<tên> = ctx => { … }`: lấy trường dùng chung từ `ctx` ở đầu, trả hàm cho phần khác bằng `Object.assign(ctx, …)` ở cuối. `so-khach-v7-ctx.js` là nguồn duy nhất của hợp đồng: `FIELDS` ghi từng trường — ai ghi (lõi `core` hay phần nào; trường đọc/ghi kèm phần được gán, ví dụ `core+fee`), kiểu (giá trị, hàm, đọc, đọc/ghi, danh sách, móc), ai đọc, ý nghĩa; `PARTS` ghi thứ tự cài và các trường của phần khác mà một phần đọc ngay lúc cài. `initLive` dựng `ctx` rồi gọi `SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts)`: cài theo `PARTS`, không theo thứ tự thẻ `<script>` — đó cũng là thứ tự trình nghe sự kiện của các phần trên `#app`, trước trình nghe của lõi — và dừng ngay với câu lỗi nêu tên khi lõi đưa thiếu/thừa trường, thiếu phần, phần đọc lúc cài trường chưa có hoặc ghi trường không khai. `test-so-khach-v7-ctx.js` quét mã từng file và đỏ khi trường đọc/ghi lệch hợp đồng. Giá trị đổi theo thời gian đọc qua getter (`ctx.snapshot`, `ctx.feeColumnIds`, `ctx.historyOpen`, `ctx.feeTypes`); khung cột hiện tại qua `ctx.columns`. Phần đang mở hộp/nhập dở cần chặn tự cập nhật thì `ctx.busyChecks.push(() => …)`. Móc (`ctx.imageClip?.()`, `ctx.priceAfterRender?.()`…) là trường phần có thể không ghi; nơi đọc gọi bằng `?.`.
@@ -112,7 +120,7 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 ## Lint và lệnh check
 
 `npm run check` ở gốc repo chạy mười bốn bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
-(`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cỡ chữ tối thiểu
+(`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cấu trúc initiative (`scripts/check-product-initiatives.js`), cỡ chữ tối thiểu
 (`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, trần số dòng (`lint:len`), kiểu JavaScript (`lint:ts`), kiểu Python (`lint:pyr`), `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
 Máy chưa cài lại từ khi `package.json` thêm `pyright` và `typescript` thì hai bước kiểu báo thiếu gói: `npm ci --ignore-scripts`.
@@ -290,6 +298,27 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
   `Asia/Ho_Chi_Minh`, tắt hoạt ảnh, mỗi lượt một context mới (không lẫn trạng thái).
 - **Khi đỏ trên CI mà xanh ở máy:** chạy lại riêng file test; nếu vẫn xanh thì so phiên bản Chromium và `npm ci` (bản
   Playwright ghim trong `package.json`), vì bộ quét không phụ thuộc phông. Không đẩy thử từng lần.
+
+### Xem trực tiếp lúc đang sửa
+
+Người dùng chốt 23/12/2026 (chat): muốn xem Claude đang đổi gì ngay ở máy, không đợi lên web mới thấy. Sửa giao diện thì mở trang
+xem **trước khi sửa dòng đầu tiên** và để mở tới lúc xong.
+
+- **Lệnh:** `node scripts/xem-truc-tiep.js`, chạy nền từ worktree đang sửa; lệnh in ra địa chỉ `http://127.0.0.1:<cổng>/`. Mở địa chỉ
+  đó trong khung Browser của app Claude, thêm `#<màn>` để vào đúng màn (tên file trong `preview/ban-thu-du-lieu/`, ví dụ
+  `#so-khach-v7-live`; thêm `/gia` để mở với dữ liệu giả).
+- **Web thật** (mặc định khi máy có `WEBDEBIT_WEB_URL`): Trước là web đang chạy, Sau là chính web đó với đúng những file nhánh đã sửa.
+  Người dùng báo ngày 23/12/2026 rằng bản xem thử thiếu thứ web thật đang có nên khó sửa giao diện; ở đây file nào nhánh không đụng thì
+  lấy thẳng từ web thật, nên không thiếu được. Trước và Sau luôn mở cùng sổ, cùng tháng. Web có bản mới thì chừng một phút sau tự nạp lại.
+- **Dữ liệu giả:** bản thử của `ban-thu.js`, dùng khi cần thử ghi phiếu, sửa giá hay chụp ảnh. Trước là `origin/main`.
+- **Trang có gì:** ô chọn màn (nhóm "Đang sửa" ở trên), nút Trước / Sau đổi tại chỗ, cỡ Máy tính (ít nhất 1280px, thu nhỏ cho vừa khung)
+  và Điện thoại (390px). Lưu file nào trong `preview/` là bản Sau tự nạp lại; màn về trạng thái lúc mới mở, hộp đang mở sẽ đóng. Sổ
+  khách tự gộp gói trong RAM, nhưng trước khi commit vẫn phải chạy `node scripts/build-so-khach-pack.js`.
+- **Nhánh cũ hơn `main`:** file chỉ `main` mới sửa thì bản Sau tự lấy ở `main`. File cả hai bên cùng sửa thì trang hiện dải vàng "cần gộp
+  main": gộp `origin/main` vào nhánh rồi mới xin người dùng góp ý.
+- **Giới hạn:** Web thật chỉ xem, mọi lệnh ghi bị chặn ở máy, và chưa có phần máy chủ hay DB mà nhánh sửa. Khung có tên khách, số tiền
+  thật: agent không chụp ảnh, không đọc chữ trong khung đó; cần ảnh thì dùng Dữ liệu giả. Dữ liệu giả không chứng minh tiền tính hay ghi
+  đúng. Địa chỉ chỉ mở được trên máy đang chạy lệnh và tắt theo phiên; bản xem lâu dài vẫn gắn vào thẻ Theo dõi việc.
 
 ### Soi web thật
 

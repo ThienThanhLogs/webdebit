@@ -10,12 +10,12 @@ const trip = (id, month, extra = {}) => ({ id, month, container: `TABS${String(i
 
 test('Link cũ còn the= mở thẳng Sổ: không còn thanh thẻ, không đọc dữ liệu của ba thẻ đã bỏ', async () => withPage(async ({ page }) => {
   const base = page.url().split('?')[0], gone = [];
-  page.on('request', request => { if (/dashboard\/debt|reminders|\/marks|\/zalo\//.test(request.url())) gone.push(request.url()); });
+  page.on('request', request => { if (/dashboard\/debt|reminders|\/marks\?conversation|\/zalo\//.test(request.url())) gone.push(request.url()); });   // marks?customer= là giấy nhớ (GHI-CHU-KHACH-01)
   for (const query of ['', '&the=tinh-hinh', '&the=trao-doi', '&the=ho-so', '&the=so', '&the=trao-doi&month=2026-09']) {
     await page.goto(`${base}?customer=1${query}`);
     await page.waitForSelector('.book-head .customer-switch');
     assert.equal(await page.locator('[role="tab"],[role="tablist"],[role="tabpanel"]').count(), 0, query);
-    assert.deepEqual([await page.locator('#the-so .ledger-book').isVisible(), await page.locator('.pay-head .entry-open').isVisible()], [true, true], query);
+    assert.deepEqual([await page.locator('#the-so .ledger-book').isVisible(), await page.locator('.entry-open').isVisible()], [true, true], query);
   }
   assert.deepEqual(gone, []);
 }));
@@ -30,21 +30,21 @@ test('Bàn phím: Tab từ tên khách tới nút ⋯; vùng bấm ở đầu tr
 }));
 
 const LONG = 'CÔNG TY TNHH NÔNG SẢN XUẤT KHẨU GIẢ MIỀN TÂY';
-test('Đầu trang 52px: "Tên ▾" · ⋯, tên dài không bị cắt; phần dính ≤ 180px, không cuộn ngang ở 1280', async () => withPage(async ({ page }) => {
+test('Đầu trang 50px: "Tên ▾" · ⋯, tên dài không bị cắt; phần dính ≤ 180px, không cuộn ngang ở 1280', async () => withPage(async ({ page }) => {
   const head = await page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
     const bar = box('.book-head'), who = box('.page-who'), more = box('.page-more>summary');
     return { height: bar.height, inside: who.top >= bar.top && who.bottom <= bar.bottom - 2 && who.right <= more.left,
       more: more.width > 0 && more.right <= bar.right, who: document.querySelector('.customer-switch').innerText.replace(/\s+/g, ' ').trim() };
   });
-  assert.deepEqual(head, { height: 52, inside: true, more: true, who: `${LONG} Sầu riêng · cảng` }, 'mặt hàng ở dòng nhỏ dưới tên');
+  assert.deepEqual(head, { height: 50, inside: true, more: true, who: `${LONG} Sầu riêng · cảng` }, 'mặt hàng ở dòng nhỏ dưới tên');
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), '12.345.678.900 đ');
   await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
   const geo = await page.evaluate(() => ({ banner: document.querySelector('#demo-banner').offsetHeight,
     chips: document.querySelector('.month-chips').getBoundingClientRect().top, bottom: document.querySelector('.ledger-head').getBoundingClientRect().bottom,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
   assert.ok(geo.bottom - geo.banner <= 180, `phần dính ${geo.bottom - geo.banner}px`);
-  assert.ok(Math.abs(geo.chips - geo.banner - 52) <= 2, 'thanh tháng dính ngay dưới đầu trang');
+  assert.ok(Math.abs(geo.chips - geo.banner - 50) <= 2, 'thanh tháng dính ngay dưới đầu trang');
   assert.equal(geo.overflow, 0);
 }, world => {
   world.trips.push(...Array.from({ length: 40 }, (_, index) => trip(300 + index, '2026-09-01')));
@@ -64,7 +64,7 @@ for (const [commodity, mode, text, missing] of GOODS) {
       return { below: box('.page-goods').top >= box('.page-name').bottom, button: box('.customer-switch').height, head: box('.book-head').height,
         sameColor: getComputedStyle(document.querySelector('.page-goods')).color === getComputedStyle(document.querySelector('.customer-switch')).color };
     });
-    assert.deepEqual(got, { below: true, button: 40, head: 52, sameColor: !missing });
+    assert.deepEqual(got, { below: true, button: 44, head: 50, sameColor: !missing });
   }, world => { world.customers = [{ id: 1, name: 'KHÁCH 九龙', commodity, transport_mode: mode, status: 'active' }]; }));
 }
 
@@ -79,6 +79,33 @@ test('Điện thoại 390px: tên dài xuống dòng, mặt hàng ở dòng riê
   assert.ok(got.lines >= 2 && got.lines <= 3, `tên ${got.lines} dòng`);
   assert.deepEqual({ below: got.below, sameRow: got.sameRow, overflow: got.overflow }, { below: true, sameRow: true, overflow: 0 });
 }, world => { world.customers = [{ id: 1, name: LONG, commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }]; }));
+
+// Audit P1-1: tên khách viết đủ, không cắt. Nợ chục tỷ chiếm chỗ của tên thì tên xuống dòng, đầu sổ cao theo và các phần dính xếp sát nhau dưới nó.
+const LONGER = 'CÔNG TY TNHH THƯƠNG MẠI XUẤT NHẬP KHẨU NÔNG SẢN GIẢ ĐỊNH MIỀN TÂY';
+test('Máy tính bảng: tên dài xuống dòng, đủ chữ, không cuộn ngang; mở rộng cửa sổ thì đầu sổ về một dòng', async () => withPage(async ({ page }) => {
+  const look = () => page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect(), name = document.querySelector('.page-name');
+    const head = box('.book-head'), who = box('.page-who'), total = box('.head-item.total'), more = box('.page-more>summary');
+    return { lines: name.offsetHeight / 20, cut: name.scrollWidth > name.clientWidth, inside: who.top >= head.top && who.bottom < head.bottom,
+      apart: who.right <= total.left + 1 && total.right <= more.left + 1, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      stack: [box('.month-chips').top - head.bottom, box('.trip-toolbar').top - box('.month-chips').bottom, box('.ledger-head').top - box('.trip-toolbar').bottom].map(Math.round) };
+  });
+  for (const width of [761, 800, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await reload(page);
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+    const { lines, ...rest } = await look();
+    assert.ok(lines >= 2, `${width}px: tên ${lines} dòng`);
+    assert.deepEqual(rest, { cut: false, inside: true, apart: true, overflow: 0, stack: [0, 0, 0] }, `${width}px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => document.querySelector('.book-head').offsetHeight === 50);
+  assert.equal((await look()).lines, 1);
+}, world => {
+  world.trips.push(...Array.from({ length: 40 }, (_, index) => trip(300 + index, '2026-09-01')));
+  world.total = '28123456789';
+  world.customers = [{ id: 1, name: LONGER, commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }];
+}));
 
 test('Ô tìm khách ở thanh trên như các trang khác: gõ thì hiện danh sách, rời ô thì đóng; sổ đọc lỗi vẫn tìm được khách', async () => withPage(async ({ page }) => {
   const search = page.locator('.topbar #customer-picker.in-bar #customer-search');

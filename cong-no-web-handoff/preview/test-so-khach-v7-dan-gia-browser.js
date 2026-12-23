@@ -270,11 +270,14 @@ test('dán phụ phí theo container: ghép đúng chuyến, dán hai lần mộ
   assert.deepEqual(feePosts(w).map(body => [body.target.trip_id, body.amount_vnd]), [[13, '300000']]);
 }, wb => { feeWorld(wb, [1]); }));
 
-// GIA-BOOKING-01 trong ô giá Sổ khách: ô chưa giá ghi "chưa có giá" kèm giá booking; mở ô là điền sẵn, chỉ Enter mới ghi.
+// GIA-BOOKING-01 trong ô giá Sổ khách: ô chưa giá ghi giá booking ngay trong nhãn thiếu giá (SO-KHACH-MOT-TO-01: một nhãn, hàng một dòng); mở ô là
+// điền sẵn, chỉ Enter mới ghi.
 test('ô chưa giá có giá booking: mở ô điền sẵn, rời ô không ghi, Enter ghi đúng giá booking', async () => withPage(async ({ page, world: w }) => {
   const cell = price(page, 13);
-  assert.match(await cell.innerText(), /chưa có giá\s*booking 45 tr/);
-  assert.match(await cell.getAttribute('aria-label'), /giá booking 45\.000\.000 đồng/);
+  assert.equal(await cell.innerText(), 'booking 45 tr');
+  assert.deepEqual([await cell.evaluate(td => td.classList.contains('missing')), await cell.evaluate(td => td.closest('tr').offsetHeight)], [true, 35]);
+  assert.match(await cell.locator('.booking-fill').getAttribute('title'), /^Thiếu giá\. Booking ghi "45tr \+ 1tr5": bấm để điền 45\.000\.000 đ, Enter mới ghi\.$/);
+  assert.match(await cell.getAttribute('aria-label'), /thiếu giá[\s\S]*giá booking 45\.000\.000 đồng/);
   await cell.click();
   const input = cell.locator('input.money-input');
   assert.equal(await input.inputValue(), '45.000.000');
@@ -304,8 +307,8 @@ test('ô có giá booking: Tab rời ô mà chưa sửa không ghi; gõ chữ s�
   assert.equal(pricePosts(w).length, 0);
 }, wb => { world(wb); wb.sheetSync.booking_prices = { 13: { text: '45tr', unit_price_vnd: '45000000' } }; }));
 
-test('ô chưa giá luôn ghi "chưa có giá", kể cả chuyến máy dán từ booking (trước đây để trống)', async () => withPage(async ({ page }) => {
-  assert.equal((await price(page, 13).innerText()).trim(), 'chưa có giá');
+test('ô chưa giá luôn ghi "Thiếu giá", kể cả chuyến máy dán từ booking (trước đây để trống)', async () => withPage(async ({ page }) => {
+  assert.equal((await price(page, 13).innerText()).trim(), 'Thiếu giá');
 }, wb => { world(wb); wb.trips.find(trip => trip.id === 13).note = 'Chuyến đồng bộ'; }));
 
 // VAT-SO-02: chuyến 11 có VAT 8% theo đơn giá (50 triệu → Thành tiền 54 triệu). Dán 45 triệu: nợ giảm 5 triệu trước thuế, khung báo chưa

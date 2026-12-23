@@ -7,7 +7,7 @@ globalThis.InboxTable = (() => {
     { key: 'setup', label: 'Thiết lập sổ', keys: ['baseline', 'commodity', 'transport', 'ps', 'text_diff'] },
   ];
   // AUDIT-UX-1217 (QT-04): nhóm việc trong chi tiết một sổ, và nhóm mà mỗi ô ở bảng mở tới.
-  const workGroups = [['removed', 'Sheet đã xóa'], ['missing', 'Chưa giá'], ['checks', 'Cần xem'], ['new', 'Chuyến mới'], ['ps', 'Phụ phí'], ['setup', 'Thiết lập sổ']];
+  const workGroups = [['removed', 'Booking đã bỏ'], ['missing', 'Chưa giá'], ['checks', 'Cần xem'], ['new', 'Chuyến mới'], ['ps', 'Phụ phí'], ['setup', 'Thiết lập sổ']];
   const groupOf = { missing: 'missing', removed: 'removed', checks: 'checks', text_diff: 'checks', trips_new: 'new', ps: 'ps', baseline: 'setup', commodity: 'setup', transport: 'setup' };
   const inFilter = (b, filter) => !filter || !!groups.find(g => g.key === filter)?.keys.some(key => count(b, key));
   const paths = {
@@ -96,7 +96,7 @@ globalThis.InboxTable = (() => {
     const pill = (b, key, n, text, tone = '') => `<button type="button" class="cn-chip work-pill ${tone}" data-open-book="${b.customer_id}" data-pill="${b.customer_id}:${key}" aria-expanded="${open === b.customer_id && [null, groupOf[key]].includes(opts.group ?? null)}" aria-controls="book-detail-${b.customer_id}" title="Bấm để mở đúng nhóm việc này của sổ">${n === '' ? '' : `<span class="cn-count${tone === 'danger' ? ' is-alert' : ''}">${n}</span>`}${text}</button>`;
     const cell = (b, key) => {
       const n = count(b, key); if (!n) return '';
-      const words = { missing: 'chưa giá', removed: 'Sheet xóa', trips_new: 'mới', baseline: 'số dư', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' };
+      const words = { missing: 'chưa giá', removed: 'booking bỏ', trips_new: 'mới', baseline: 'số dư', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' };
       return pill(b, key, ['baseline', 'commodity', 'transport'].includes(key) ? '' : n, words[key], key === 'removed' ? 'danger' : key === 'missing' ? 'warn' : '');
     };
     const columns = [['missing'], ['removed', 'checks', 'trips_new'], ['baseline', 'commodity', 'transport', 'ps', 'text_diff']];
@@ -115,7 +115,7 @@ globalThis.InboxTable = (() => {
     const footPart = key => {
       const n = totalCount(key);
       if (!n && !totalCount(key, list)) return '';
-      return `${n} ${{ missing: 'chưa giá', removed: 'Sheet xóa', checks: 'cần xem', trips_new: 'mới', baseline: 'số dư đầu', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' }[key]}`;
+      return `${n} ${{ missing: 'chưa giá', removed: 'booking bỏ', checks: 'cần xem', trips_new: 'mới', baseline: 'số dư đầu', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' }[key]}`;
     };
     const foot = showFilters ? `<tfoot><tr><th scope="row" class="cn-pin">${filter ? `Cộng ${shown.length} sổ đang xem` : 'Cộng'}</th>${columns.map((keys, i) => `<td${dim(i)}>${keys.map(footPart).filter(Boolean).join(' · ')}</td>`).join('')}<td class="cn-pin-end"></td></tr></tfoot>` : '';
     const table = shown.length ? `<div class="cn-table-wrap work-scroll"><table class="cn-table is-stack work-table"><thead><tr><th scope="col" class="cn-pin">Khách</th>${['Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ'].map((text, i) => `<th scope="col"${dim(i)}>${text}</th>`).join('')}<th scope="col" class="is-key cn-pin-end"><span class="sr-only">Mở</span></th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>` : `<p class="empty">${icon('check', 28)}${filter ? 'Không có sổ nào có việc loại này.' : partial ? 'Đang chờ đủ dữ liệu để tính việc.' : 'Hôm nay không còn việc.'}</p>`;
@@ -151,7 +151,7 @@ globalThis.InboxTable = (() => {
     const bulk = (key, button, note) => action?.rowKey !== key ? `<div class="group-bulk">${button}<span>${note}</span></div>`
       : `<div class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(action.title)}</h3><p class="action-description">${esc(action.text)}</p>${action.error ? `<p role="alert">${esc(action.error)}</p>` : ''}<div class="actions">${action.path ? btn(opts.busy ? 'Đang ghi…' : action.unknown ? 'Thử lại' : 'Xác nhận', 'data-action-write', 'primary') : ''}${action.unknown ? '' : btn('Thôi', 'data-action-cancel')}</div></div>`;
     if (ledger === undefined || ledger === null) return bar('') + (ledger === undefined ? '<p class="loading">Đang tải chi tiết sổ…</p>' : `<p role="alert">Không tải được chi tiết sổ. ${btn('Thử lại', `data-detail-retry="${book.customer_id}"`)}</p>`);
-    const removed = (ledger.sheet_sync?.removed_items ?? []).map(r => item(r.container, r.event_date ?? r.date, `${r.origin ?? ''}${r.destination ? ` → ${r.destination}` : ''} · Sheet không còn dòng này`, r.amount_vnd,
+    const removed = goneTrips(ledger).map(r => item(r.container, r.event_date ?? r.date, `${r.origin ?? ''}${r.destination ? ` → ${r.destination}` : ''} · ${r.why}`, r.amount_vnd,
       `${btn('Xóa chuyến', `data-remove-trip="${r.trip_id}"`, 'danger')}${btn('Giữ', `data-keep-trip="${r.trip_id}"`)}`, `removed:${r.trip_id}`));
     const suggestedOf = r => {
       const rate = ledger.price_status?.trips?.find(p => p.trip_id === r.id && p.ready)?.lookup?.unit_price_vnd;
@@ -213,7 +213,7 @@ globalThis.InboxTable = (() => {
         (r.sync_state === 'NEW' || r.sync_reason === 'NEEDS_BOOK') && r.candidate_books?.length && r.source_fingerprint
           ? `<select class="inline-price" data-trip-book="${r.source_fingerprint}" aria-label="Sổ nhận chuyến ${esc(r.container)}"><option value="">Chọn sổ</option>${r.candidate_books.map(c => `<option value="${c.id}">${esc(r.sync_reason === 'NEEDS_BOOK' ? c.name : c.commodity ? `Sổ ${c.commodity}` : c.display_name ?? c.name)}</option>`).join('')}</select>${btn('Vào sổ', `data-assign-trip="${r.source_fingerprint}"`)}${r.closable ? closeBtn('trip', r.source_fingerprint) : ''}`
           : `${r.closable ? closeBtn('trip', r.source_fingerprint) : ''}${link('Mở trong sổ', sourceAt(r))}`, `assignment:${r.source_fingerprint}`, { dateText: day(r.event_date ?? r.date, !r.existing_id) });
-    const changed = opened.filter(r => r.sync_state === 'CONFLICT' && r.existing_id).map(assignRow);
+    const changed = opened.filter(r => r.sync_state === 'CONFLICT' && r.existing_id && SoKhachV7Model.sheetNeedsPerson(r)).map(assignRow);   // THEO-BOOKING-01: ô máy tự lấy không phải việc
     const elsewhere = opened.filter(r => r.sync_state === 'CONFLICT' && !r.existing_id).map(assignRow);
     const fresh = opened.filter(r => r.sync_state === 'NEW');
     const freshSea = fresh.filter(r => !r.road).length;
@@ -237,7 +237,7 @@ globalThis.InboxTable = (() => {
     // ponytail: phụ phí và số dư đầu chưa có lệnh xử lý tại dòng; hai nhóm này mở đúng chỗ trong sổ thật.
     const route = groups.length ? `${routes.map(list).join('')}${list(single)}` : null;
     const parts = {
-      removed: section('Sheet đã xóa', removed, 'đang tính nợ nhưng Sheet không còn, nợ có thể thừa', 'danger'),
+      removed: section('Booking đã bỏ', removed, 'đang tính nợ nhưng booking đã xóa hay gạch ngang, nợ có thể thừa', 'danger'),
       missing: section('Chưa giá', missing, groups.length ? 'chưa cộng vào nợ · giá gõ ở hàng "Cả tuyến" điền xuống các chuyến bên dưới' : 'chưa cộng vào nợ', 'warn', { countText: missingCount, body: route }),
       checks: section('Chờ kiểm', pending, 'nghi trùng, chưa cộng vào nợ', 'warn')
         + section('Thông tin booking khác sổ', changed, 'chuyến đã ở sổ này, nợ không đổi · mở để chọn giữ sổ hay lấy booking')
@@ -261,12 +261,15 @@ globalThis.InboxTable = (() => {
   function bookingDiff(r) {
     if (!r.existing_id || !r.changed_fields?.length) return '';
     const text = (field, value) => value ? field === 'event_date' ? String(value).slice(0, 10).split('-').reverse().join('/') : String(value) : 'trống';
-    return `Booking ghi khác ${r.changed_fields.map(field => {
+    return `Booking ghi khác ${r.changed_fields.filter(field => !r.machine_fields?.includes(field)).map(field => {
       const name = field === 'booking' ? 'số booking' : SoKhachV7Model.BOOKING_FIELDS[field] ?? field;
       return Object.hasOwn(r.existing_values ?? {}, field) ? `${name}: ${text(field, r.existing_values[field])} → ${text(field, r[field])}` : name;
     }).join(' · ')}`;
   }
   // Tổng nợ sau khi một khoản `before` thành `after` (chuỗi VND nguyên), cho câu xác nhận "nợ trước → sau".
+  // Chuyến booking đã bỏ: xóa hẳn dòng hay gạch ngang dòng (BOOKING-GACH-01); máy chỉ tự xóa chuyến chưa có tiền.
+  const goneTrips = ledger => [...(ledger?.sheet_sync?.removed_items ?? []).map(r => ({ ...r, why: 'Booking đã xóa' })),
+    ...(ledger?.sheet_sync?.cancelled_items ?? []).map(r => ({ ...r, why: 'Booking đã hủy' }))];
   const changePreview = (total, before, after) => (BigInt(total) - BigInt(before) + BigInt(after)).toString();
-  return { render, books, count, inFilter, groupOf, parseMillions, millionInput, priceGroups, bookingHint, groupBooking, icon, changePreview };
+  return { render, books, count, inFilter, groupOf, parseMillions, millionInput, priceGroups, bookingHint, groupBooking, icon, changePreview, goneTrips };
 })();

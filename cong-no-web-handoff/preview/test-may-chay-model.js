@@ -31,6 +31,10 @@ test('hôm nay: việc máy ghi qua hộp chờ gom theo sổ và loại việc,
   assert.deepEqual(items.map(item => [item.id, item.tag]), [[9, 'Thêm chuyến'], [7, 'Điền giá theo bảng']]);
   assert.equal(items[1].amt, '100 đ → 200 đ');
   assert.deepEqual(M.todayMoney(undefined), []);
+  // THEO-BOOKING-01: Sheet đổi ngày, số booking của chuyến đã vào sổ là loại riêng; dòng sổ gốc chưa có ngày vẫn là "Điền ngày".
+  const taken = [{ at: 'a', customer_id: 7, field: 'event_date', before: '2026-11-05', after: '2026-11-06' }, { at: 'b', customer_id: 7, field: 'booking', before: 'BK1', after: 'BK2' },
+    { at: 'c', customer_id: 7, field: 'event_date', before: null, after: '2026-11-06' }, { at: 'd', customer_id: 7, field: 'carrier', before: 'A', after: 'B' }];
+  assert.deepEqual(M.todayMoney(taken).map(item => item.tag), ['Điền chữ', 'Điền ngày', 'Đổi số booking', 'Đổi ngày']);
 });
 
 test('tiền: dùng hàm chung (đơn vị " đ", dấu trừ −, ô trống —), số lớn hơn 2^53 vẫn đúng từng đồng', () => {

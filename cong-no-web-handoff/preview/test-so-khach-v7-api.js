@@ -207,19 +207,19 @@ test('void keeps only allocations superseded by void event, with struck date/mon
     receipts: [{ pid: 'PH-001', date: '2026-03-01', amount_vnd: '123456', voided_on: '2026-10-20', void_reason: 'nhập trùng', voided_by_event: 30,
       allocations: [{ month: '2026-01-01', amount_vnd: '999', superseded_by_event: 20 },
         { month: '2026-02-01', amount_vnd: '123456', superseded_by_event: 30 }] }] }, '?customer=7&month=2026-03');
-  // SO-GON-02: phiếu đã hủy không nằm trong danh sách phiếu; gom một dòng mờ, bấm Xem mới hiện số gạch, ngày, lý do.
+  // SO-GON-02: phiếu đã hủy không nằm trong danh sách phiếu; gom vào một nút dưới danh sách, bấm mới hiện số gạch, ngày, lý do.
   assert.doesNotMatch(root.innerHTML, /ĐÃ HỦY|data-pid="PH-001"/);
-  assert.match(root.innerHTML, /<tr class="void-summary"><td colspan="6">1 phiếu đã hủy, không tính tiền <button type="button" class="void-toggle" data-month="2026-03" aria-expanded="false">Xem<\/button>/);
+  assert.match(root.innerHTML, /<button type="button" class="void-toggle" data-month="2026-03" aria-expanded="false" data-tip="1 phiếu đã hủy, không tính tiền">1 phiếu đã hủy<\/button>/);
   assert.doesNotMatch(root.innerHTML, /nhập trùng/);
   root.querySelectorAll = () => [];
   await listeners.click({ target: { closest: selector => selector === '.void-toggle' ? { dataset: { month: '2026-03' } } : null } });
-  assert.match(root.innerHTML, /<tr class="void-trace"><td colspan="6"><s>123\.456<\/s> · 01\/03\/2026 · hủy 20\/10\/2026 · nhập trùng<\/td><\/tr>/);
+  assert.match(root.innerHTML, /<tr class="void-trace"><td><s>123\.456<\/s> · 01\/03\/2026 · hủy 20\/10\/2026 · nhập trùng<\/td><\/tr>/);
   assert.doesNotMatch(root.innerHTML, /999/);
   const deadCell = { classList: { contains: name => name === 'voided' }, querySelector() { throw Error('voided receipt edited'); } };
   await listeners.click({ target: { closest: selector => selector === 'td.receipt[data-pid]' ? deadCell : null } });
 });
 
-test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, ghi chữ nhỏ phần trừ nợ từng tháng', async () => {
+test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền; phần trừ nợ từng tháng ở chữ rê chuột của số tiền', async () => {
   const book = { ...ledger(3), today_month: '2026-10-01',
     months: [
       { month: '2026-08-01', prior_months_vnd: '0', charges_vnd: '100', received_vnd: '0', end_of_month_vnd: '100', outstanding_vnd: '0' },
@@ -241,25 +241,26 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   }
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
-  // SK-G5: tháng chưa có phiếu nói một lần ngay cạnh tiêu đề (SO-GON-08 (28)); không "· 0 phiếu", không có tiêu đề cột.
-  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· <\/i>chưa có phiếu<\/span><\/div>/);
-  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-none|pay-empty|<thead>/);
-  assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span> <span class="alloc-sum">30<\/span><\/span><\/span><\/small>/);
+  // SK-G5: tháng chưa có phiếu nói một lần bằng một câu (SO-KHACH-MOT-TO-01 (4): tiêu đề chỉ còn cho trình đọc màn hình); không "· 0 phiếu", không có tiêu đề cột.
+  assert.match(block('2026-08'), /<h3 class="pay-head sr-only">Phiếu thu trong tháng: chưa có phiếu<\/h3><p class="pay-none">Tháng 8 chưa có phiếu thu<\/p>/);
+  assert.doesNotMatch(block('2026-08'), /0 phiếu|pay-empty|<thead>/);
+  assert.match(block('2026-09'), /<span class="receipt-sum" tabindex="0" data-tip="Trừ nợ vào tháng\nT8\/2026: 30">30<\/span>/);
   // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở cột cuối cùng hàng: kẹp giấy rồi ⋯ (NUT-XOA-DONG-02, SO-GON-08 (25)).
-  assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools"><button type="button" class="image-clip none"(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-001"/);
+  assert.match(block('2026-09'), /<span class="receipt-sum"[^>]*>30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools"><button type="button" class="image-clip none"(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-001"/);
   assert.doesNotMatch(block('2026-09'), /PH-002/);
-  assert.match(block('2026-10'), /<span>T8\/2026<\/span> <span class="alloc-sum">70<\/span><\/span> <span class="alloc-line"><span>T9\/2026<\/span> <span class="alloc-sum">30<\/span>/);
-  assert.match(block('2026-10'), /<span class="receipt-sum">100<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools">(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-002"/);
-  // Phiếu trừ đúng nợ tháng của mình: vẫn ghi đủ tháng và số như phiếu khác (SO-GON-08 (25)).
-  assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<small class="receipt-allocation own-month">(?:(?!<\/small>).)*<span class="alloc-line"><span>T10\/2026<\/span> <span class="alloc-sum">5<\/span><\/span><\/span><\/small>/);
+  assert.match(block('2026-10'), /<span class="receipt-sum" tabindex="0" data-tip="Trừ nợ vào tháng\nT8\/2026: 70\nT9\/2026: 30">100<\/span>/);
+  assert.match(block('2026-10'), /<span class="receipt-sum"[^>]*>100<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools">(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-002"/);
+  // Phiếu trừ đúng nợ tháng của mình: số tiền đã nói đủ, không có chữ rê chuột (SO-KHACH-MOT-TO-01 (4), thay SO-GON-08 (25)).
+  assert.match(block('2026-10'), /data-pid="PH-003"(?:(?!<tr).)*<span class="receipt-sum">5<\/span>/);
+  assert.doesNotMatch(block('2026-10'), /T10\/2026: 5/);
   assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools">(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-003"/);
   assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*><svg [^>]*>.*?<\/svg><\/button>/);
-  // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số nguyên từ GET.
+  // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Nợ cuối tháng, số nguyên từ GET.
   // SO-GON-06: phiếu thu là khối đầu tháng; dòng Tổng tháng chỉ còn phụ phí và Thành tiền (Đã thu ở dòng tóm tắt).
-  assert.match(block('2026-10'), /class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· <\/i>2 phiếu/);
-  assert.match(block('2026-10'), /<tr class="subtotal">.*?<td class="num amount-total">30<\/td><\/tr>/s);
+  assert.match(block('2026-10'), /class="pay-head sr-only">Phiếu thu trong tháng: 2 phiếu/);
+  assert.match(block('2026-10'), /<tr class="subtotal" aria-label="Tổng tháng 10">.*?<td class="num amount-total">30<\/td><\/tr>/s);
   assert.doesNotMatch(block('2026-10'), /subtotal-pay|pay-side|pay-stick/);
-  assert.match(block('2026-10'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b class="cn-money">120<\/b><\/span><span class="month-charges">Phát sinh <b class="cn-money">30<\/b><\/span><span class="month-received">Khách trả <b class="cn-money">100<\/b><\/span><span class="month-end">Còn nợ cuối T10\/2026 <b class="cn-money">50 đ<\/b><\/span><\/em>/);
+  assert.match(block('2026-10'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b class="cn-money">120<\/b><\/span><span class="month-charges">Phát sinh <b class="cn-money">30<\/b><\/span><span class="month-received">Đã thu <b class="cn-money">100<\/b><\/span><span class="month-end">Nợ cuối tháng 10 <b class="cn-money">50<\/b><\/span><\/em>/);
   assert.doesNotMatch(block('2026-10'), /month-toggle|Xem chi tiết|Thu gọn/);
 });
 
@@ -275,6 +276,22 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
     assert.ok(!fee.root.innerHTML.includes(kind), kind);
     assert.match(fee.root.innerHTML, kind === 'set_book_fee_columns' ? /Cột riêng: không có → Loại #7/ : /#4: phụ phí 500 → 1\.700 \(Loại #7 1\.200 \(neo&lt;1&gt;\)\)/, kind);
   }
+  // XOA-PHI-MOT-LENH-01: lệnh xóa ghi rõ khoản nào đã xóa; từ hai khoản có số khoản và tổng ở đầu; quá năm chuyến thì danh sách mở ra
+  // có đủ mọi chuyến, không còn "và N chuyến khác". Lệnh thêm nhiều chuyến giữ câu cũ.
+  const feeEvent = async (kind, before, after) => (await livePage({ ...ledger(1), events: [{ id: 1, kind, actor: 'Người thử', at: '2026-10-20T01:02:00Z',
+    before: { targets: before, batch_count: before.length }, after: { targets: after, batch_count: after.length } }] })).root.innerHTML;
+  const held = (trip, ...lines) => ({ trip_id: trip, fee_lines: lines.map(([id, amount, note]) => ({ id, fee_type_id: 7, amount_vnd: amount, note })) });
+  assert.match(await feeEvent('void_trip_fee', [held(4, [1, '500'], [2, '700', 'neo<1>'])], [held(4, [1, '500'])]),
+    /#4: phụ phí 1\.200 → 500, xóa Loại #7 700 \(neo&lt;1&gt;\)/);
+  const two = await feeEvent('void_trip_fee', [held(4, [1, '500'], [2, '700']), held(5, [3, '900'])], [held(4), held(5)]);
+  assert.match(two, /> 3 khoản ở 2 chuyến, tổng 2\.100 · #4: phụ phí 1\.200 → —, xóa Loại #7 500, Loại #7 700 · #5: Loại #7 900 → —/);
+  assert.doesNotMatch(two, /cn-rest/);
+  const six = [1, 2, 3, 4, 5, 6];
+  const long = await feeEvent('void_trip_fee', six.map(n => held(n, [n, `${n}000`])), six.map(n => held(n)));
+  assert.match(long, /6 khoản ở 6 chuyến, tổng 21\.000<details class="cn-rest"><summary>Xem 6 chuyến<\/summary>/);
+  for (const n of six) assert.ok(long.includes(`<li>#${n}: Loại #7 ${n}.000 → —</li>`), `thiếu khoản ${n}`);
+  assert.doesNotMatch(long, /chuyến khác/);
+  assert.match(await feeEvent('add_trip_fees', six.map(n => held(n)), six.map(n => held(n, [undefined, '1000']))), /6 chuyến · #1: phụ phí — → 1\.000[^<]* · và 1 chuyến khác/);
   // PHU-PHI-BU-01: cùng lệnh rewrite_trip_fees nhưng không phải tách theo PS thì không ghi nhãn PS.
   const gapFill = await livePage({ ...ledger(1), events: [{ id: 1, kind: 'rewrite_trip_fees', actor: 'Người thử', at: '2026-10-20T01:02:00Z',
     before: { targets: [{ legacy_row_id: 4, fee_lines: [] }], batch_count: 1, source: { kind: 'sheet_total' } },
@@ -383,7 +400,7 @@ test('BO-KHOA-THANG-01: a month the machine sees as locked is edited like any ot
     assert.match(block, new RegExp(`class="row-pick" data-row-target="${key}"`));
     assert.match(block, new RegExp(`class="row-more" data-more="${key}"`));
   }
-  assert.match(block, /<button class="add-month-adjustment" data-month="2026-01-01" >/);
+  assert.match(block, /<button class="add-month-adjustment" data-month="2026-01-01" aria-label="Điều chỉnh cả tháng 1" [^>]*>Điều chỉnh…<\/button>/);
   assert.doesNotMatch(block, /receipt-amount|receipt-date/);
   assert.doesNotMatch(root.innerHTML, /khóa|month-lock|🔒|\blocked\b/);
   assert.match(root.innerHTML, /<button type="button" class="entry-open" >\+ Ghi phiếu thu<\/button>/);
@@ -391,7 +408,7 @@ test('BO-KHOA-THANG-01: a month the machine sees as locked is edited like any ot
 
 // THANH-THANG-01 (thay cách ghi năm của SK-N8): năm là nhãn nhóm; năm của tháng đang xem và năm mới nhất mở đủ tháng (tháng
 // trống là ô mờ), năm khác thu gọn; nhãn năm là nút thu/mở nhóm.
-// SK-C1: GET trả dòng tháng hiện tại (phát sinh 0) nên thẻ tháng hiện tại có Nợ đầu tháng và Còn nợ cuối tháng, không "—".
+// SK-C1: GET trả dòng tháng hiện tại (phát sinh 0) nên thẻ tháng hiện tại có Nợ đầu tháng và Nợ cuối tháng, không "—".
 test('THANH-THANG-01 + SK-C1: month strip groups by year, empty months dimmed, other years collapsed, current month card has numbers', async () => {
   const month = (key, prior, charges, received, end) => ({ month: `${key}-01`, prior_months_vnd: prior, charges_vnd: charges,
     received_vnd: received, end_of_month_vnd: end, outstanding_vnd: '0' });
@@ -409,9 +426,9 @@ test('THANH-THANG-01 + SK-C1: month strip groups by year, empty months dimmed, o
   assert.match(chips, /<button type="button" class="month-year" data-year="2025" aria-expanded="false" title="Mở năm 2025 \(2 tháng có số liệu\)">2025 <span aria-hidden="true">▸<\/span><\/button>/);
   const card = root.innerHTML.match(/<section id="thang-2026-11">.*?<\/section>/s)[0];
   assert.match(card, /<span class="month-prior">Nợ đầu tháng <b class="cn-money">1\.000<\/b><\/span>/);
-  assert.match(card, /<span class="month-end">Còn nợ cuối T11\/2026 <b class="cn-money">1\.000 đ<\/b><\/span>/);
+  assert.match(card, /<span class="month-end">Nợ cuối tháng 11 <b class="cn-money">1\.000<\/b><\/span>/);
   assert.doesNotMatch(card.match(/<em class="month-stats".*?<\/em>/s)[0], /<b[^>]*>[–—]/);
-  assert.match(card, /<button class="add-month-adjustment" data-month="2026-11-01" >/);
+  assert.match(card, /<button class="add-month-adjustment" data-month="2026-11-01" aria-label="Điều chỉnh cả tháng 11" [^>]*>Điều chỉnh…<\/button>/);
   // Xem tháng của năm cũ: năm đó mở ra (từ tháng đầu của sổ), năm mới nhất vẫn mở.
   const { root: old } = await livePage(book, '?customer=7&month=2025-08');
   assert.deepEqual(strip(old.innerHTML), [['2025', true, ['T7', 'T8', ...empty(9, 12)]], ['2026', true, [...empty(1, 10), 'T11']]]);
@@ -637,7 +654,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   // 23/10/2026: không còn chú thích "Từ sổ gốc", dòng "Theo sổ gốc" hay dòng số dư đầu. DA-THU-01 (28/10/2026): server
   // trả sẵn phát sinh/đã thu như Sheet; trang vẽ nguyên số, không dời số theo số dư đầu.
   assert.doesNotMatch(live.innerHTML, /Từ sổ gốc|Theo sổ gốc|source-total|legacy-caption|Nợ tháng này còn lại/);
-  assert.match(live.innerHTML, /<tr class="subtotal">.*?<td class="num amount-total">1\.234\.567<\/td><\/tr>/s);
+  assert.match(live.innerHTML, /<tr class="subtotal" aria-label="Tổng tháng 10">.*?<td class="num amount-total">1\.234\.567<\/td><\/tr>/s);
   assert.doesNotMatch(live.innerHTML, /\[object Object\]/);
   assert.match(live.innerHTML, /<div class="head-item total"[^>]*><span>Còn nợ hiện tại<\/span><strong><span class="cn-money">10 đ<\/span><\/strong><\/div><details class="page-more">/);
   // Tháng hiện tại chưa có dữ liệu vẫn có khối tháng; tháng không có dòng Sheet vẽ thẳng từ GET;
@@ -651,7 +668,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   const newMonth = page(true, oldBook);
   await new Promise(resolve => setImmediate(resolve));
   // SO-GON-05: tháng hiện tại chưa có số liệu vẫn có chip; sổ mở tháng gần nhất có số liệu.
-  assert.match(newMonth.innerHTML, /class="month-chip"[^>]*data-month="2026-11"/);
+  assert.match(newMonth.innerHTML, /class="month-chip now"[^>]*data-month="2026-11" aria-label="Tháng 11\/2026 · tháng này · /);
   assert.match(newMonth.innerHTML, /id="thang-2026-09"/);
   // SO-GON-04 (H2, L7) và TRANG-KHACH-01 (A1): đầu trang một dòng — tên khách, tổng còn nợ, nút chính "Ghi phiếu
   // thu", Lịch sử; các nút khác ở dải đầu sổ. Không còn khung nhập phiếu ở từng tháng, không còn thanh thẻ (BO-THE-KHACH-01).
@@ -667,7 +684,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   // SO-GON-05: chỉ tháng đang xem có bảng (tháng gần nhất có số liệu, 9/2026): thanh tháng có dòng tóm tắt;
   // không còn tháng thu gọn hay nút "Xem chi tiết".
   assert.match(block(newMonth, '2026-09'), /<table class="ledger" aria-label="Sổ khách tháng 9\/2026">/);
-  assert.match(block(newMonth, '2026-09'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b class="cn-money is-zero">0<\/b><\/span>.*<span class="month-end">Còn nợ cuối T9\/2026 <b class="cn-money">500 đ<\/b><\/span><\/em>/);
+  assert.match(block(newMonth, '2026-09'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b class="cn-money is-zero">0<\/b><\/span>.*<span class="month-end">Nợ cuối tháng 9 <b class="cn-money">500<\/b><\/span><\/em>/);
   assert.doesNotMatch(newMonth.innerHTML, /month-collapsed|month-toggle|id="thang-2026-08"/);
   // Thanh chip tháng là chỗ chọn tháng duy nhất: tên tháng, còn nợ cuối tháng rút gọn; chip đang xem tô.
   // THANH-THANG-01: nhãn năm đứng trước nhóm, chip chỉ ghi "T8"; chip đang xem tô màu, chữ không đổi.
@@ -675,7 +692,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   assert.doesNotMatch(newMonth.innerHTML, /months-nav|DANH SÁCH THÁNG/);
   // THANH-THANG-01: tháng 10 không có số liệu vẫn có ô mờ không bấm được giữa 9 và 11.
   assert.match(newMonth.innerHTML, /data-month="2026-09"[^>]*>.*?<\/a><span class="month-empty" title="Tháng 10\/2026 không có số liệu">T10<\/span><a class="month-chip[^"]*" href="#thang-2026-11"[^>]*><span class="chip-name">T11<\/span>/);
-  assert.match(block(newMonth, '2026-09'), /<button class="add-month-adjustment" data-month="2026-09-01" >/);
+  assert.match(block(newMonth, '2026-09'), /<button class="add-month-adjustment" data-month="2026-09-01" aria-label="Điều chỉnh cả tháng 9" [^>]*>Điều chỉnh…<\/button>/);
   // Tháng cũ hiện chi tiết qua ?month=: không có khung nhập phiếu, bảng nhập chuyến
   // (NHAP-SHEET-02) hay ô "Dán các dòng từ Sheet".
   const august = page(true, oldBook, '?customer=7&month=2026-08');
@@ -688,7 +705,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   assert.match(september.innerHTML, /<table class="ledger" aria-label="Sổ khách tháng 9\/2026">/);
   assert.match(august.innerHTML, /<table class="ledger" aria-label="Sổ khách tháng 8\/2026">/);
   assert.match(september.innerHTML, /class="subtotal"/);
-  assert.match(september.innerHTML, /THÁNG 9\/2026.*Phát sinh <b class="cn-money">1\.234\.567<\/b>.*Khách trả <b class="cn-money">1\.234\.067<\/b>.*Còn nợ cuối T9\/2026 <b class="cn-money">500 đ<\/b>/);
+  assert.match(september.innerHTML, /THÁNG 9\/2026.*Phát sinh <b class="cn-money">1\.234\.567<\/b>.*Đã thu <b class="cn-money">1\.234\.067<\/b>.*Nợ cuối tháng 9 <b class="cn-money">500<\/b>/);
   assert.doesNotMatch(newMonth.innerHTML, /change-customer|Chờ xử lý|Từ tháng|class="badge/);
   // Tháng chỉ có dòng Sheet: một dòng Tổng tháng như Sheet, không dòng trống, không dòng "nợ còn lại".
   const carriedBook = { ...ledger(5), today_month: '2026-10-01',
@@ -705,11 +722,11 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   await new Promise(resolve => setImmediate(resolve));
   const february = carried.innerHTML.match(/<section id="thang-2026-02">.*?<\/section>/s)[0];
   assert.doesNotMatch(february, /Cộng tháng|Nợ tháng này còn lại|<tr>\s*<td class=""><\/td>/);
-  // Sổ không dòng nào có shipper: không có cột Shipper (audit UX 31/10/2026), nhãn Tổng tháng trải 7 cột chuyến trước cột phụ phí.
-  assert.match(february, /<tr class="subtotal"><td colspan="5"><button class="add-month-adjustment"[^>]*>[^<]*<\/button><span class="subtotal-label">Cộng<\/span><\/td><td class="num unit-total"[^>]*>—<\/td><td class="num fee">[^<]*<\/td><td class="num amount-total">307<\/td><\/tr>/);
+  // Sổ không dòng nào có shipper: không có cột Shipper (audit UX 31/10/2026): nút Điều chỉnh… (2 cột) và chỗ cho "tạm tính" (3 cột) trải đủ các cột chuyến trước Đơn giá.
+  assert.match(february, /<tr class="subtotal" aria-label="Tổng tháng 2"><td colspan="2" class="subtotal-act"><button class="add-month-adjustment"[^>]*>[^<]*<\/button><\/td><td colspan="3" class="subtotal-note"><\/td><td class="num unit-total"[^>]*>—<\/td><td class="num fee">[^<]*<\/td><td class="num amount-total">307<\/td><\/tr>/);
   const october = carriedOct.innerHTML.match(/<section id="thang-2026-10">.*?<\/section>/s)[0];
   assert.doesNotMatch(october, /Nợ tháng này còn lại/);
-  assert.match(october, /<tr class="subtotal">.*?<td class="num amount-total">700<\/td><\/tr>/s);
+  assert.match(october, /<tr class="subtotal" aria-label="Tổng tháng 10">.*?<td class="num amount-total">700<\/td><\/tr>/s);
   const pending = page(true, { ...ledger(1), today_month: '2026-10-01',
     months: [{ month: '2026-10-01', charges_vnd: '200', outstanding_vnd: '200', end_of_month_vnd: '200' }],
     trips: [{ id: 1, month: '2026-10-01', container: 'FAKE-HELD', status: 'pending_review', unit_price_vnd: '100', other_fee_vnd: null, amount_vnd: null },

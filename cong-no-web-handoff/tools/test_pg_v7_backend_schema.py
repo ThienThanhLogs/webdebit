@@ -77,14 +77,14 @@ def check_roles(pg: Pg) -> None:
                     f"NOT has_table_privilege('{role}','sokhach.{relation}','DELETE')",
                     f"{role} can read/write {relation}")
         pg.rejects("SELECT * FROM sokhach.v_outstanding_month", user=role)
-    public_commands = ("create_book_from_sheet", "undo_sheet_batch", "assign_sheet_trip", "set_customer_commodity", "set_customer_transport", "keep_sheet_task", "apply_sheet_price", "add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "rewrite_trip_fees",
-                       "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "get_fee_types", "set_fee_columns", "set_book_fee_columns", "set_trip_domestic", "get_fee_type_overview", "set_customer_vat", "preview_customer_vat",
+    public_commands = ("create_book_from_sheet", "undo_sheet_batch", "assign_sheet_trip", "set_customer_commodity", "set_customer_transport", "keep_sheet_task", "apply_sheet_price", "add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "void_trip_fees", "rewrite_trip_fees",
+                       "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "get_fee_types", "set_fee_columns", "set_book_fee_columns", "set_trip_domestic", "set_cell_note", "get_cell_notes", "get_fee_type_overview", "set_customer_vat", "preview_customer_vat",
                        "save_price_table", "preview_price_table", "apply_price_table", "delete_rows", "preview_delete_rows", "edit_month_adjustment", "get_price_table", "get_price_status",
                        "paste_trips", "edit_trip_price", "adjust_trip", "adjust_month", "delete_month_adjustment",
                        "record_receipt", "edit_receipt_meta", "void_receipt", "set_month_lock", "review_trip", "edit_trip_info", "delete_trip", "edit_legacy_trip", "delete_legacy_trip",
                        "get_ledger", "get_ledger_events", "list_customers", "get_dashboard", "get_dashboard_debt", "get_read_stamp", "get_ledger_stamp", "list_sheet_trip_refs", "list_legacy_trip_refs", "resolve_sheet_conflict", "record_offset", "void_offset",
                        "get_receivables_matrix", "get_receivables_detail", "record_reminder", "get_reminders", "get_receipt_book", "get_trip_month", "find_container", "find_duplicate_containers", "get_month_customers", "get_month_end_totals", "get_activity", "get_safety_net", "schema_level",
-                       "link_zalo", "unlink_zalo", "get_zalo_links", "record_mark", "cancel_mark", "get_marks",
+                       "link_zalo", "unlink_zalo", "get_zalo_links", "record_mark", "cancel_mark", "get_marks", "add_mark_image", "get_mark_image",
                        "record_cash_review", "get_cash_reviews",   # ZALO-THU-CHI-01 PR-3
                        "create_customer", "set_booking_name",   # KHACH-WEB-01
                        "attach_receipt_image", "remove_receipt_image", "list_receipt_images", "get_receipt_image", "find_receipt_image",

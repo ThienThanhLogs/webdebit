@@ -28,6 +28,8 @@ function nineMonths(world) {
   world.monthValues = Object.fromEntries(MONTHS.map((key, index) => [`${key}-01`,
     { prior_months_vnd: '0', charges_vnd: '30000000', received_vnd: '0', end_of_month_vnd: endOf(index), outstanding_vnd: '30000000' }]));
 }
+// Nợ cuối tháng nằm đầu thanh bảng chuyến (SO-KHACH-MOT-TO-01), luôn thấy khi cuộn; ba số kia ở khối tháng.
+const endBar = async page => (await page.locator('.month-end').innerText()).replace(/\s+/g, ' ');
 const sections = page => page.$$eval('.ledger-book > section', list => list.map(section => ({ id: section.id,
   open: Boolean(section.querySelector('.month-body')), bar: section.querySelector('.month-card').innerText.replace(/\s+/g, ' ') })));
 // Thanh của tháng nằm ngay dưới phần dính (cuộn tới tháng đó xong).
@@ -40,9 +42,10 @@ test('Sổ 9 tháng: lúc mở chỉ một tháng (tháng hiện tại) với d�
   const list = await sections(page);
   assert.deepEqual(list.map(item => item.id), [`thang-${MONTHS[8]}`]);
   assert.ok(list[0].open);
-  // Dòng tóm tắt: Nợ đầu tháng, Phát sinh, Khách trả, Còn nợ cuối tháng, số lấy nguyên từ GET. SO-GON-08 gói 8: dấu + và − vẽ
-  // bằng CSS sát số (chỉ để nhìn), không nằm trong chữ; dòng cộng không còn dấu "=".
-  assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*Phát sinh 30\\.000\\.000\\s*Khách trả 0\\s*Còn nợ cuối T12/2026 ${dots(endOf(8))}`));
+  // Dòng tóm tắt: Nợ đầu tháng, Phát sinh, Đã thu, Nợ cuối tháng, số lấy nguyên từ GET. SO-GON-08 gói 8: dấu + và − vẽ
+  // bằng CSS (chỉ để nhìn), không nằm trong chữ; dòng cộng không còn dấu "=".
+  assert.match(list[0].bar, /^Nợ đầu tháng 0\s*Phát sinh 30\.000\.000\s*Đã thu 0/);
+  assert.equal(await endBar(page), `Nợ cuối tháng ${Number(MONTHS[8].slice(5))} ${dots(endOf(8))}`);
   assert.equal(await page.locator('.month-lock, .month-chip.locked, .chip-lock').count(), 0, 'BO-KHOA-THANG-01: không còn ổ khóa tháng');
   assert.equal(await page.locator('.month-toggle, table.month-collapsed').count(), 0);
   // 9 tháng × 30 chuyến: lúc mở chỉ vẽ 30 dòng.
@@ -62,11 +65,11 @@ test('Phần dính đầu trang ≤ 180px khi cuộn (trừ băng dữ liệu gi
     chips: document.querySelector('.month-chips').getBoundingClientRect().top, bottom: document.querySelector('.ledger-head').getBoundingClientRect().bottom,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
   assert.ok(geo.bottom - geo.banner <= 180, `phần dính ${geo.bottom - geo.banner}px`);
-  assert.ok(Math.abs(geo.chips - geo.banner - 52) <= 2, 'thanh chip dính ngay dưới đầu trang 52px (canvas UuTien 3/11/2026)');
+  assert.ok(Math.abs(geo.chips - geo.banner - 50) <= 2, 'thanh chip dính ngay dưới đầu trang 50px');
   assert.equal(geo.overflow, 0);
 }, nineMonths));
 
-test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265): không cuộn ngang; cột tiền giữ khổ 1280', async () => withPage(async ({ page }) => {
+test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265): không cuộn ngang; cột tiền vừa mọi con số, kể cả dòng tổng', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1265, height: 720 });
   await reload(page);
   await page.locator('.ledger-book > section .month-body').waitFor({ state: 'attached' });
@@ -75,10 +78,17 @@ test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265)
     return [...document.querySelectorAll('#the-so table.ledger')].every(table => table.scrollWidth <= book);
   });
   const geo = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    money: [...document.querySelectorAll('.ledger-head col')].slice(-3).map(col => parseInt(col.style.width, 10)) }));
+    // Con số nào rộng hơn phần trong của ô (ô trừ đệm hai bên) là bị cắt hoặc dính vạch cột.
+    cut: [...document.querySelectorAll('.trip-list td.num, tr.subtotal td.num')].filter(cell => {
+      const range = document.createRange(), box = cell.getBoundingClientRect(), style = getComputedStyle(cell);
+      range.selectNodeContents(cell.querySelector('.fee-dash') ?? cell.firstChild ?? cell);
+      const text = range.getBoundingClientRect();
+      return text.width > 0 && (text.left < box.left + parseFloat(style.paddingLeft) - 1 || text.right > box.right - parseFloat(style.paddingRight) + 1);
+    }).map(cell => cell.textContent), cells: document.querySelectorAll('.trip-list td.num').length }));
   assert.equal(geo.overflow, 0);
-  // SO-GON-08 gói 8: Đơn giá 116px ở sổ không có bảng giá; sổ có bảng giá giữ 136px cho nhãn "≠ bảng" (test-so-khach-v7-price-browser.js).
-  assert.deepEqual(geo.money, [116, 100, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07, nay chỉ sổ có bảng giá), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
+  // Cột rộng theo con số dài nhất của tháng (SO-KHACH-MOT-TO-01 (5), test-so-khach-v7-chia-cot.js), không còn mức cố định 116/100/160px.
+  assert.ok(geo.cells >= 90, `${geo.cells} ô tiền`);
+  assert.deepEqual(geo.cut, []);
 }, nineMonths));
 
 test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần dính, chip được tô; không gọi API', async () => withPage(async ({ page, world }) => {
@@ -91,29 +101,59 @@ test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần
   await page.waitForFunction(id => document.querySelector(`.month-chip[data-month="${id}"]`).getAttribute('aria-current') === 'true', key);
   assert.equal(await page.locator('.month-chip[aria-current="true"]').count(), 1);
   assert.equal(await page.locator(`#thang-${key} .trip-list tr[data-row]`).count(), 30);
-  assert.match((await page.locator(`#thang-${key} .month-card`).innerText()).replace(/\s+/g, ' '), new RegExp(`Còn nợ cuối T7/2026 ${dots(endOf(3))}`));
+  assert.equal(await endBar(page), `Nợ cuối tháng ${Number(key.slice(5))} ${dots(endOf(3))}`);
   await settled(page);
   assert.equal(world.requests.length, 0);
 }, nineMonths));
 
-// Người dùng báo 10/12/2026: có dải "chuyến mới từ Sheet chờ duyệt" (không dính, nằm trên thanh chip) thì mỗi lần đổi tháng
-// trang trượt xuống bằng chiều cao dải. Đầu tháng còn trong tầm nhìn thì bấm chip không cuộn.
-test('Bấm chip khi đầu tháng còn thấy: trang đứng yên, dải chuyến mới chờ duyệt và thanh chip không bị kéo đi', async () => withPage(async ({ page }) => {
-  const geo = () => page.evaluate(() => ({ y: Math.round(scrollY), strip: Math.round(document.querySelector('.sheet-new-strip').getBoundingClientRect().top),
-    chips: Math.round(document.querySelector('.month-chips').getBoundingClientRect().top) }));
-  await page.locator('.sheet-new-strip').waitFor();
+// Người dùng báo 10/12/2026: có việc hiện phía trên thanh chip (không dính) thì mỗi lần đổi tháng trang trượt xuống bằng chiều cao đó. Đầu
+// tháng còn trong tầm nhìn thì bấm chip không cuộn. Bảng chuyến cũng bắt đầu ở đúng một chỗ, riêng tháng từ ba phiếu thu trở lên thì thấp hơn
+// đúng một dòng phiếu (phiếu thu một cột, người dùng chốt 23/12/2026).
+test('Bấm chip khi đầu tháng còn thấy: trang đứng yên, việc ở trên, thanh chip và bảng chuyến không bị kéo đi', async () => withPage(async ({ page }) => {
+  const geo = () => page.evaluate(() => { const top = selector => Math.round(document.querySelector(selector).getBoundingClientRect().top);
+    return { y: Math.round(scrollY), task: top('.book-tasks .loc-bar'), chips: top('.month-chips'), table: top('.trip-toolbar') }; });
+  await page.locator('.book-tasks .loc-bar').waitFor();
+  await page.locator(`.month-chip[data-month="${MONTHS[8]}"]`).click();
+  await page.locator(`#thang-${MONTHS[8]} .month-body`).waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   const before = await geo();
   assert.equal(before.y, 0);
   for (const key of [MONTHS[7], MONTHS[6], MONTHS[8]]) {
     await page.locator(`.month-chip[data-month="${key}"]`).click();
     await page.locator(`#thang-${key} .month-body`).waitFor();
     await page.waitForTimeout(300);   // html cuộn mượt: chờ hết một lượt cuộn nếu có
-    assert.deepEqual(await geo(), before, `bấm ${key}`);
+    assert.deepEqual(await geo(), { ...before, table: before.table + (key === MONTHS[7] ? 32 : 0) }, `bấm ${key}`);   // chỉ MONTHS[7] có phiếu, năm phiếu
   }
 }, world => {
   nineMonths(world);
-  world.sheetSync = { ...world.sheetSync, new_count: 1, items: [{ sync_state: 'NEW', source_row: 5, book_match: 'COMMODITY_OK',
-    event_date: `${MONTHS[8]}-05`, container: 'NEWU1234567', carrier: 'WH', origin: 'A', destination: 'B' }] };
+  world.query = '&loc=thieu-gia';
+  Object.assign(world.trips.at(-1), { unit_price_vnd: null, amount_vnd: null, is_missing_price: true });
+  world.receipts = [5, 6, 7, 8, 9].map(day => ({ id: day, pid: `PH-00${day}`, date: `${MONTHS[7]}-0${day}`, method: 'THU TIỀN', amount_vnd: '1000000', reference: 'CK', voided_by_event: null,
+    allocations: [{ month: `${MONTHS[7]}-01`, kind: 'debt', amount_vnd: '1000000', superseded_by_event: null }] }));
+}));
+
+// Cột số nợ rộng theo dòng dài nhất của cả sổ: đo riêng tháng đang mở thì vạch chia và mọi thứ bên phải nó chạy ngang mỗi lần đổi tháng.
+test('Đổi tháng thì vạch chia hai cột đứng yên, kể cả khi một tháng có số nợ dài hơn hẳn; số dài hiện đủ', async () => withPage(async ({ page }) => {
+  for (const width of [1280, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await reload(page);
+    const lefts = [];
+    for (const key of [MONTHS[8], MONTHS[7], MONTHS[8]]) {
+      await page.locator(`.month-chip[data-month="${key}"]`).click();
+      await page.locator(`#thang-${key} .month-body`).waitFor();
+      lefts.push(await page.evaluate(() => {
+        const at = selector => document.querySelector(selector).getBoundingClientRect(), end = document.querySelector('.month-end');
+        return [Math.round(at('.month-stats').right), Math.round(at('.head-item.total').left), Math.round(at('.pay-block').left), end.scrollWidth > end.clientWidth];
+      }));
+    }
+    assert.deepEqual(lefts, [lefts[0], lefts[0], lefts[0]], `${width}px`);
+    assert.equal(lefts[0][3], false, `${width}px: số nợ hiện đủ`);
+    assert.ok(Math.abs(lefts[0][0] - lefts[0][1]) <= 2, `${width}px: vạch ở đầu sổ thẳng với vạch của tháng ${lefts[0]}`);
+  }
+}, world => {
+  nineMonths(world);
+  Object.assign(world.monthValues[`${MONTHS[7]}-01`], { prior_months_vnd: '1987654321000', end_of_month_vnd: '1987684321000' });
+  Object.assign(world.trips.find(trip => trip.month === `${MONTHS[7]}-01`), { unit_price_vnd: null, amount_vnd: null, is_missing_price: true });   // có thêm nhãn "tạm tính"
 }));
 
 test('Không sang tháng khác khi tháng đang xem có dòng hỏi; số tiền không đổi', async () => withPage(async ({ page, world }) => {
@@ -158,13 +198,34 @@ test('?loc=thieu-gia: mở tháng cũ có chuyến thiếu giá; chip có chấm
   await page.locator('.loc-bar').waitFor();
   assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến thiếu đơn giá/);
   assert.equal(await page.locator(`#thang-${key} tr.loc-hit`).count(), 1);
-  assert.equal(await page.locator(`.month-chip[data-month="${key}"] .chip-work`).innerText(), '1');
-  assert.equal(await page.locator(`.month-chip[data-month="${key}"] .chip-work`).getAttribute('title'), '1 chưa có giá');
+  // Chấm nói tháng có việc, không ghi số; việc gì, bao nhiêu thì ở chú thích và tên đọc của chip.
+  const chip = page.locator(`.month-chip[data-month="${key}"]`);
+  assert.deepEqual([await chip.locator('.chip-work').innerText(), await chip.locator('.chip-work').isVisible()], ['', true]);
+  assert.match(await chip.getAttribute('title'), /1 chuyến thiếu giá/);
+  assert.match(await chip.getAttribute('aria-label'), /1 chuyến thiếu giá/);
   assert.deepEqual((await sections(page)).map(item => item.id), [`thang-${key}`]);
 }, world => {
   nineMonths(world);
   world.query = '&loc=thieu-gia';
   Object.assign(world.trips.find(trip => trip.month === `${MONTHS[1]}-01`), { unit_price_vnd: null, amount_vnd: null, is_missing_price: true });
+}));
+
+// SO-KHACH-MOT-TO-01 (2): việc của năm đang thu gọn không được mất dấu, vì viên tháng của nó đang ẩn.
+test('Năm thu gọn còn chuyến cần xử lý: nút năm có chấm và chú thích đếm; mở năm ra thì chấm nằm ở viên tháng', async () => withPage(async ({ page }) => {
+  const key = shift(todayMonth.slice(0, 7), 16), year = page.locator(`.month-year[data-year="${key.slice(0, 4)}"]`), chip = page.locator(`.month-chip[data-month="${key}"]`);
+  assert.deepEqual([await year.getAttribute('aria-expanded'), await year.locator('.chip-work').isVisible(), await chip.isVisible()], ['false', true, false]);
+  assert.match(await year.getAttribute('title'), / · 1 chuyến cần xử lý$/);
+  await year.click();
+  assert.deepEqual([await year.locator('.chip-work').isVisible(), await chip.locator('.chip-work').isVisible()], [false, true]);
+  assert.equal(await chip.getAttribute('title'), '1 chuyến thiếu giá');
+}, world => {
+  world.month = null;
+  world.locks = [];
+  world.legacy = [];
+  const now = todayMonth.slice(0, 7);
+  world.trips = [[shift(now, 16), null], [now, '1000000']].map(([key, price], index) => ({ id: 2100 + index, month: `${key}-01`, container: `GAPU000001${index}`, carrier: 'Tàu thử',
+    event_date: `${key}-01`, origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed', is_missing_price: price === null,
+    is_fee_only: false, editable: true, info_editable: true, deleted: false }));
 }));
 
 // SK-C1 + THANH-THANG-01: sổ có chuyến ở hai tháng liền cách đây 16 và 15 tháng, tháng hiện tại chưa có gì. Thanh tháng chia
@@ -192,8 +253,9 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
   await shot('thanh-thang-nhom-nam');
   await page.locator(`.month-chip[data-month="${now}"]`).click();
   const bar = (await page.locator(`#thang-${now} .month-stats`).innerText()).replace(/\s+/g, ' ');
-  // SO-GON-08 gói 8: dấu + và − là chữ CSS sát số (chỉ để nhìn), không nằm trong chữ của khối.
-  assert.match(bar, /^Nợ đầu tháng 2\.000\.000 Phát sinh 0 Khách trả 0 Còn nợ cuối T\d+\/2026 2\.000\.000 đ$/);
+  // SO-GON-08 gói 8: dấu + và − là chữ CSS (chỉ để nhìn), không nằm trong chữ của khối.
+  assert.equal(bar, 'Nợ đầu tháng 2.000.000 Phát sinh 0 Đã thu 0');
+  assert.equal(await endBar(page), `Nợ cuối tháng ${m(now)} 2.000.000`);
   await shot('sk-c1-thang-hien-tai');
   // Bấm nút năm hiện tại: nhóm thu lại (chip ẩn, sổ không vẽ lại), bấm lần nữa thì mở ra.
   const nowYear = page.locator(`.month-year[data-year="${yearOf(now)}"]`);

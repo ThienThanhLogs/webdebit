@@ -1,5 +1,7 @@
 # Sổ khách: thanh trên bảng chuyến chỉ dùng hình (THANH-CHUYEN-01)
 
+**Cập nhật 23/12/2026:** thứ tự nút trên thanh và hai nút Đối soát, Chi tiết đã thay, theo [Sổ khách: một tờ](so-khach-mot-to.md).
+
 Trạng thái: ĐÃ CHỐT hướng chỉ dùng hình, tối giản (người dùng, 19/12/2026); chi tiết là cách làm của Claude. [Quyết định](../docs/decisions/thanh-chuyen-01.md).
 
 ## Người dùng và luồng
@@ -28,7 +30,7 @@ Không có API mới. Đo trước khi sửa (dữ liệu giả, 1920px): giữa
 - Nút nào trên thanh cũng có `aria-label` và `data-tip`, không dùng `title`.
 - Nút con mắt giữ một tên đọc "Hiện N cột phí trống", trạng thái ở `aria-pressed`. Bấm xong tiêu điểm ở lại nút.
 - Thanh cao 44px (48px từ 1100px trở xuống), dính trên tiêu đề cột. Công thức dài hơn hai dòng thì đè lên tiêu đề cột, không đẩy bảng.
-- Câu "STT nhảy số theo sổ gốc" và câu lỗi của Sheet giữ dạng chữ vì là lời báo, không phải nút. Thiếu chỗ thì cắt bằng "…"; chú thích có đủ câu (câu của Sheet ở nút làm mới).
+- Câu lỗi của Sheet giữ dạng chữ vì là lời báo, không phải nút. Thiếu chỗ thì cắt bằng "…"; chú thích có đủ câu ở nút làm mới. Câu "STT nhảy số theo sổ gốc" bỏ ngày 23/12/2026.
 - Đang tính VAT thì bảng có cột VAT 8%, nên màu nền của nút không phải dấu hiệu duy nhất.
 
 ## Tiêu chí nghiệm thu

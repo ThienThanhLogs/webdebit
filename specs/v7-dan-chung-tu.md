@@ -19,9 +19,9 @@ Trạng thái: ĐÃ CHỐT luồng ([`CHUNG-TU-01`](../docs/decisions.md#chung-t
 3. Người nhập bấm **Ctrl+V** ở bất kỳ đâu trên trang sổ khách, kéo thả file ảnh vào trang, hoặc bấm ô **thêm ảnh** (ô nét đứt có hình ảnh và dấu +, chú thích "Chọn ảnh chuyển khoản trong máy"). Ảnh vào phiếu đang nhập, trừ khi khung xem ảnh của một phiếu đã ghi đang mở thì vào phiếu đó. Dán chữ vào ô nhập vẫn như bình thường.
 4. Ảnh hiện **phóng to cạnh ô nhập** để vừa nhìn vừa gõ. Không phải chuyển cửa sổ qua lại.
 5. Người nhập gõ ngày trả, hình thức, số tiền, tham chiếu như hiện nay. Với ảnh RMB: **số tiền là VND thực nhận**, còn số RMB và tỷ giá ghi ở ô tham chiếu (`V7-CSM` (2)). Ảnh không thay cho việc ghi số.
-6. Người nhập bấm Ghi. Phiếu được ghi trước, ảnh lưu ngay sau (một lần bấm). Phiếu đã ghi có biểu tượng 📎, bấm vào thì xem ảnh.
+6. Người nhập bấm Ghi. Phiếu được ghi trước, ảnh lưu ngay sau (một lần bấm). Phiếu đã ghi có biểu tượng 📎, bấm vào thì xem ảnh. Ảnh nào chưa lưu được thì băng kết quả nói rõ, chỉ chỗ thêm lại và ở lại tới khi bấm Đóng.
 
-**Luồng đính ảnh vào phiếu đã ghi:** bấm nút 📎 của phiếu chưa hủy (phiếu chưa có ảnh hiện "＋📎") để mở khung xem, rồi Ctrl+V hoặc kéo thả. Dùng khi khách gửi ảnh sau, hoặc khi người nhập muốn bổ sung chứng từ cho phiếu cũ, kể cả phiếu ở tháng khóa: ảnh không đổi số tiền.
+**Luồng đính ảnh vào phiếu đã ghi:** bấm nút 📎 của phiếu chưa hủy (phiếu chưa có ảnh: ⋯ của phiếu, "Thêm ảnh chứng từ", [`SO-KHACH-MOT-TO-01`](../docs/decisions/so-khach-mot-to-01.md)) để mở khung xem, rồi Ctrl+V hoặc kéo thả. Dùng khi khách gửi ảnh sau, hoặc khi người nhập muốn bổ sung chứng từ cho phiếu cũ, kể cả phiếu ở tháng khóa: ảnh không đổi số tiền.
 
 **Xem ảnh (sửa 4/12/2026, người dùng báo khung xem không phóng to được, không tải về được; bố cục là phương án C người dùng chọn trên canvas thiết kế cùng ngày):** khung có hai cỡ, nút vẽ bằng hình, chú thích ở title.
 

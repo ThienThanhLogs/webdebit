@@ -70,6 +70,21 @@ def too_large() -> None:
     bad("VND_TOO_LARGE", "Số tiền một dòng không được quá 1.000 tỷ đồng. Kiểm lại số vừa gõ.")
 
 
+def vat_settings(value: object) -> bool:
+    """Danh sách tháng đặt VAT (VAT-SO-03), cùng luật với sokhach._vat_settings; loại phụ phí có thật hay không thì SQL kiểm."""
+    if not isinstance(value, list) or len(value) > 240:
+        return False
+    for item in value:
+        if (not isinstance(item, dict) or set(item) != {"month", "onward", "rate_pct", "price", "other", "except"}
+                or not valid_date(item["month"], month=True) or type(item["rate_pct"]) is not int or item["rate_pct"] not in (8, 10)
+                or any(type(item[key]) is not bool for key in ("onward", "price", "other"))
+                or not isinstance(item["except"], list) or not all(map(positive_int, item["except"]))):
+            return False
+    months = [item["month"] for item in value]
+    onward = [item["month"] for item in value if item["onward"]]
+    return len(set(months)) == len(months) and (not onward or (len(onward) == 1 and onward[0] == max(months)))
+
+
 def valid_date(value: object, *, month: bool = False, trip: bool = False) -> bool:
     if not isinstance(value, str):
         return False
@@ -90,6 +105,11 @@ def no_duplicates(pairs: list[tuple[str, object]]) -> dict:
             bad()
         result[key] = value
     return result
+
+
+# GHI-CHU-CHUYEN-01: tên ô mang ghi chú, cùng danh sách với ràng buộc của bảng cell_note_rev và NOTE_FIELDS ở màn Sổ khách.
+NOTE_CELL = re.compile(r"container|carrier|shipper|consignee|event_date|route|unit_price_vnd|customs|domestic|other_fee_vnd|vat_vnd|amount_vnd"
+                       r"|fee:[1-9][0-9]{0,17}")
 
 
 def validate_fee(function: str, body: dict) -> tuple[str, dict]:
@@ -126,6 +146,10 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     if len({json.dumps(t, sort_keys=True) for t in targets}) != len(targets):
         bad()
+    if function == "void_trip_fees":
+        ids = body["fee_line_ids"]
+        if type(ids) is not list or not 1 <= len(ids) <= 500 or any(not positive_int(i) for i in ids) or len(set(ids)) != len(ids):
+            bad()
     # COT-PHU-PHI-02: bộ chung mới và bộ người gửi đang thấy; COT-PHU-PHI-03: cột riêng của một sổ. Mỗi bộ là mã loại không trùng.
     if function in ("set_fee_columns", "set_book_fee_columns"):
         for field in ("expected_fee_type_ids", "fee_type_ids") if function == "set_fee_columns" else ("fee_type_ids",):
@@ -226,6 +250,14 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
     if function == "set_trip_domestic" and ("domestic_vnd" not in body or not money(body["domestic_vnd"], nullable=True)
                                             or body["domestic_vnd"] == "0"):
         bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
+    if function == "set_cell_note":   # GHI-CHU-CHUYEN-01
+        target, note = body.get("target"), body.get("note")
+        if type(target) is not dict or set(target) not in ({"trip_id"}, {"legacy_row_id"}) or not positive_int(next(iter(target.values()))):
+            bad()
+        if not isinstance(body.get("field"), str) or not NOTE_CELL.fullmatch(body["field"]):
+            bad("INVALID_FIELD", ERRORS["INVALID_FIELD"][1])
+        if not isinstance(note, str) or len(note) > 500 or any(ord(c) < 32 and c not in "\t\n\r" for c in note):
+            bad()
     if function == "record_offset" and body["amount_vnd"] == "0":
         bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     for name in ("offset_pair_id",):
@@ -277,7 +309,7 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
         if not isinstance(body.get("reason"), str) or not body["reason"].strip():
             bad("IMAGE_REMOVE_REASON_REQUIRED", ERRORS["IMAGE_REMOVE_REASON_REQUIRED"][1])
-    if function == "set_customer_vat" and (body.get("base") not in ("none", "price", "row")
+    if function == "set_customer_vat" and (not vat_settings(body.get("settings")) or not body["settings"]
                                            or type(body.get("confirm_typed")) is not bool):
         bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     if function == "set_month_lock" and type(body.get("locked")) is not bool:
@@ -436,15 +468,18 @@ def _find_image(parts_query: str) -> tuple[str, dict]:
 
 
 def _vat_preview(parts_query: str) -> tuple[str, dict]:
-    """VAT-SO-02: đúng ba tham số customer, month (ngày 1), base; SQL kiểm lại cùng luật."""
+    """VAT-SO-03: đúng hai tham số customer và settings (JSON, danh sách rỗng là chỉ xem bộ đang dùng); SQL kiểm lại cùng luật."""
     query = parse_qs(parts_query, keep_blank_values=True)
-    if set(query) != {"customer", "month", "base"} or any(len(values) != 1 for values in query.values()):
+    if set(query) != {"customer", "settings"} or any(len(values) != 1 for values in query.values()):
         bad()
-    month, base = query["month"][0], query["base"][0]
-    if not valid_date(month, month=True) or base not in ("none", "price", "row"):
+    try:
+        settings = json.loads(query["settings"][0])
+    except (ValueError, RecursionError):
+        settings = None
+    if not vat_settings(settings):
         bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     customer = _by_customer("preview_customer_vat", "customer_id")(urlencode({"customer": query["customer"][0]}))[1]
-    return "preview_customer_vat", {**customer, "month": month, "base": base}
+    return "preview_customer_vat", {**customer, "settings": settings}
 
 
 def _ledger_customer(parts_query: str) -> tuple[str, dict]:

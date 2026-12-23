@@ -1,5 +1,5 @@
 // Tùy chọn của story cho sổ giả (script thường, chạy sau ban-thu-shim.js, trước ban-thu-du-lieu/so-khach-v7-live.js).
-// Đọc ?hth=<JSON> trên địa chỉ khung rồi thêm dòng vào sổ giả có sẵn; không dựng sổ giả thứ hai. Tên, số cont, số tiền đều bịa.
+// Đọc ?hth=<JSON> trên địa chỉ khung rồi thêm dòng vào dữ liệu sổ giả có sẵn trả về; không dựng sổ giả thứ hai. Tên, số cont, số tiền đều bịa.
 //   them       số chuyến thêm vào tháng đang xem
 //   tenDai     tên khách và nơi đến dài, để thử chỗ cắt chữ
 //   thieuGia   số chuyến thêm mà chưa có đơn giá (NULL, không phải 0)
@@ -33,17 +33,28 @@
     document.head.append(style);
   }
 
-  let seeded = false;
-  function seed(book, month) {
-    const base = book.at(-1);
-    for (let index = 0; index < pick.them + pick.thieuGia; index += 1) {
-      const missing = index >= pick.them;
-      const price = missing ? null : PRICES[index % PRICES.length];
-      // Chuyến thiếu giá giữ amount "0" trong sổ giả để phép cộng tháng của nó chạy được; bản gửi cho trang đổi lại thành null.
-      book.push({ ...base, id: 100 + index, container: `DEMU20000${String(index + 1).padStart(2, '0')}`, event_date: `${month.slice(0, 8)}${String(3 + (index % 12)).padStart(2, '0')}`,
+  // Chuyến thêm của story giữ ở đây, không trong sổ giả: ban-thu-du-lieu/so-khach-v7-live.js giữ sổ trong phạm vi riêng và mỗi lượt GET trả
+  // bản sao. Nên các dòng này chỉ để xem: sửa giá hay phụ phí ở đó thì sổ giả trả câu "không có chuyến này". Muốn thử sửa, dùng dòng có sẵn.
+  let extra = null;
+  function seed(base, month) {
+    return Array.from({ length: pick.them + pick.thieuGia }, (_, index) => {
+      const price = index >= pick.them ? null : PRICES[index % PRICES.length];
+      return { ...base, id: 100 + index, month, container: `DEMU20000${String(index + 1).padStart(2, '0')}`, booking: null, cell_notes: {},
+        event_date: `${month.slice(0, 8)}${String(3 + (index % 12)).padStart(2, '0')}`,
         destination: pick.tenDai ? 'Kho lạnh Nơi B có tên rất dài để thử chỗ cắt chữ' : base.destination,
-        unit_price_vnd: price, amount_vnd: price ?? '0', other_fee_vnd: null, fee_lines: [] });
-    }
+        unit_price_vnd: price, amount_vnd: price, is_missing_price: price === null, vat_vnd: null, other_fee_vnd: null, fee_lines: [] };
+    });
+  }
+  // Cộng tiền các chuyến thêm (NULL không cộng) vào tháng của chúng và dồn sang các tháng sau, để số tháng khớp với bảng.
+  function withExtra(rows, month, add) {
+    let carry = 0n;
+    return rows.map(row => {
+      const own = row.month === month ? add : 0n, before = carry;
+      carry += own;
+      if (!carry) return row;
+      return { ...row, prior_months_vnd: String(BigInt(row.prior_months_vnd) + before), charges_vnd: String(BigInt(row.charges_vnd) + own),
+        end_of_month_vnd: String(BigInt(row.end_of_month_vnd) + carry) };
+    });
   }
   function paidMonths(first) {
     const [year, month] = first.split('-').map(Number);
@@ -53,10 +64,11 @@
     });
   }
   function ledger(original) {
-    const first = original();
-    if (!seeded) { seeded = true; seed(first.trips, first.today_month); }
     const data = original();
-    return { ...data, months: [...paidMonths(data.months[0].month), ...data.months], trips: data.trips.map(trip => trip.unit_price_vnd === null ? { ...trip, amount_vnd: null, is_missing_price: true } : trip),
+    extra ??= seed(data.trips.find(trip => trip.month === data.today_month) ?? data.trips.at(-1), data.today_month);
+    const add = extra.reduce((sum, trip) => sum + BigInt(trip.amount_vnd ?? 0), 0n);
+    return { ...data, months: [...paidMonths(data.months[0].month), ...withExtra(data.months, data.today_month, add)], trips: [...data.trips, ...extra],
+      total_outstanding_vnd: String(BigInt(data.total_outstanding_vnd) + add),
       ps_fees: pick.canhBao ? data.ps_fees : { ...data.ps_fees, review_count: 0, review: [] } };
   }
   const customers = original => {

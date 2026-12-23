@@ -2,7 +2,7 @@
  * giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage } = require('./so-khach-v7-browser-world');
+const { withPage, reload } = require('./so-khach-v7-browser-world');
 
 const OCEAN = 40, EXTRA = 41;
 const trip = (id, day, container, extra = {}) => ({ id, month: '2026-09-01', container, carrier: 'Tàu thử', shipper: 'Chủ thử',
@@ -67,6 +67,29 @@ test('Bấm Thành tiền, VAT, DV hải quan: công thức một dòng, ô ngu�
   await page.locator('.trip-card h2, .trip-card h3').first().click();
   assert.equal(await shown(page), null);
   assert.equal(await page.locator('td.calc-src, td.calc-on').count(), 0);
+}, book));
+
+test('Cửa sổ hẹp: công thức quá hai dòng của thanh thì bỏ tên ô, công thức ngắn vẫn ghi tên ô', async () => withPage(async ({ page }) => {
+  for (const [width, height] of [[1101, 720], [1101, 560], [1200, 720], [1920, 720]]) {
+    await page.setViewportSize({ width, height });
+    await reload(page);
+    const look = () => page.evaluate(() => {
+      const bar = document.querySelector('.calc-bar').getBoundingClientRect(), line = document.querySelector('.calc-line'), name = document.querySelector('.calc-cell');
+      const named = name.getClientRects().length > 0, fits = () => line.getBoundingClientRect().height <= bar.height + 1, now = fits();
+      name.style.display = 'inline';   // thử cho tên ô hiện lại: nếu vẫn vừa thanh thì tên ô phải đang hiện
+      const roomy = fits();
+      name.style.display = '';
+      return { named, now, roomy };
+    });
+    await amount(page, 31).click({ position: { x: 12, y: 10 } });
+    const long = await look();
+    assert.equal(long.named, long.roomy, `${width}×${height}: tên ô chỉ bỏ khi thiếu chỗ ${JSON.stringify(long)}`);
+    if (width <= 1200) assert.equal(long.named, false, `${width}×${height}`);
+    if (width === 1920) {
+      await amount(page, 32).click({ position: { x: 12, y: 10 } });
+      assert.deepEqual(await look(), { named: true, now: true, roomy: true });
+    }
+  }
 }, book));
 
 test('Bàn phím: mũi tên lên xuống đổi công thức theo ô, Esc đóng, Enter mở lại', async () => withPage(async ({ page }) => {

@@ -15,6 +15,8 @@ Sổ khách live (UX bước 04, đợt 2; spec [`v7-so-khach-mot-thang.md`](../
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** khối phiếu thu riêng của mục 1 nay là cột phải của một tờ chung với số nợ tháng và bảng chuyến ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT. Thay vế "phiếu thu là danh sách riêng **bên phải**, dính khi cuộn" của [`SO-GON-02`](so-gon-02.md) và [`SO-GON-04`](so-gon-04.md) (vẫn là danh sách riêng, không chung hàng với chuyến). Thay sửa (a) của `SO-GON-04` (Cài đặt phụ phí, Bảng giá luôn thấy ở dải dưới đầu sổ, không có menu): nay nằm trong "Cài đặt ▾". Chỉ đổi giao diện trang live; không đổi luật tiền, phân bổ, khóa tháng hay lệnh ghi. Trang mẫu fixture `so-khach-v7.html` giữ nguyên.
 
 ## Sửa đổi 4/12/2026: cài đặt sổ lên thanh chuyến

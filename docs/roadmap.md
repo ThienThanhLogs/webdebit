@@ -1,10 +1,17 @@
 # Roadmap — web công nợ phải thu HTH
 
-Cập nhật 28/11/2026. Roadmap theo đầu ra kiểm được, không theo phần trăm. Trạng thái một mốc chỉ đổi khi có bằng chứng đúng
+Mốc lịch sử cập nhật 28/11/2026; bổ sung trọng tâm giai đoạn mới ngày 22/12/2026. Roadmap theo đầu ra kiểm được, không theo phần trăm. Trạng thái một mốc chỉ đổi khi có bằng chứng đúng
 revision và môi trường, ghi ngày. Việc từng tuần ở [PLAN](../PLAN.md); cái gì đang chạy ở [vận hành](van-hanh.md); chính sách ở
 [quyết định](decisions.md). Bản 22/10/2026, chi tiết M0–M4 lúc dựng V7, xem lịch sử Git của file này.
 
-## Sổ nợ
+## Giai đoạn sau chuyển Sheet (22/12/2026)
+
+- Web là sổ chính thức từ 25/11 và người nhập chuyển sang web từ 1/12, chủ dự án xác nhận 10/12 ([kết luận rà](deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Các mốc dưới ghi theo ngày lịch sử.
+- Trọng tâm phát triển hiện tại ở [PLAN](../PLAN.md), mục tiêu và chỉ số ở [chiến lược](../product/strategy.md).
+- Thử [SK-001](../product/initiatives/sk-001.md) theo [PRODUCT-OPERATING-01](decisions/product-operating-01.md) trước khi mở rộng quy trình sản phẩm; chưa có kết quả validation.
+- Khi đọc các mảng phía dưới, tra trạng thái runtime từ [vận hành](van-hanh.md), [nhật ký deploy](deploys/README.md) hoặc CI/PR và kiểm trên môi trường thật. Ví dụ bot WeChat [đã được cài ngày 15/12](deploys/2026-12-15-bot-wechat.md), job giấy bảo hiểm [đã được sửa ngày 16/12](deploys/2026-12-16-bao-hiem-zalo-chay-lai.md); không suy trạng thái hiện tại từ bảng 28/11.
+
+## Sổ nợ (mốc lịch sử)
 
 | Mốc | Đầu ra | Trạng thái 28/11/2026 | Bằng chứng |
 | --- | --- | --- | --- |
@@ -24,7 +31,7 @@ dở của các mảng dưới đây không tự làm tiếp, chờ người dù
 | Mảng | Quyết định | Trạng thái 28/11/2026 |
 | --- | --- | --- |
 | Đội xe | [`CHI-PHI-XE-01`](decisions/chi-phi-xe-01.md), [`DOI-XE-THU-01`](decisions/doi-xe-thu-01.md), [`DOI-XE-DIEU-DO-01`](decisions/doi-xe-dieu-do-01.md) | Đợt 1, đợt 2 lên `hao` 18/11 ([nhật ký](deploys/2026-11-18-doi-xe.md)); phân công điều xe lên `hao` 19/11 ([nhật ký](deploys/2026-11-19-doi-xe-dieu-do.md)). Đợt 3 (dầu, sửa chữa, định phí, lãi lỗ) chưa làm |
-| Zalo | [`ZALO-GROUP-01`](decisions/zalo-group-01.md), [`ZALO-AGENT-01`](decisions/zalo-agent-01.md), [`ZALO-BOT-01`](decisions/zalo-bot-01.md) | Agent đọc Zalo/WeChat chạy trên PC `msi` từ 20/11, bản ghim theo SHA từ 23/11 ([nhật ký](deploys/2026-11-23-zalo-agent-ban-ghim.md)). Bot hỏi đáp: mã đã merge, chưa cài |
+| Zalo | [`ZALO-GROUP-01`](decisions/zalo-group-01.md), [`ZALO-AGENT-01`](decisions/zalo-agent-01.md), [`ZALO-BOT-01`](decisions/zalo-bot-01.md) | Agent đọc Zalo/WeChat chạy trên PC `anhhao` từ 23/12/2026 (trước đó `msi`, từ 20/11), bản ghim theo SHA từ 23/11 ([nhật ký](deploys/2026-11-23-zalo-agent-ban-ghim.md)). Bot hỏi đáp: mã đã merge, chưa cài |
 | Thu chi | [`ZALO-THU-CHI-01`](decisions/zalo-thu-chi-01.md), [`TELEGRAM-01`](decisions/telegram-01.md) | Trang Thu chi đã có trên web; báo Telegram code xong, cờ tắt; thu chi tự sinh mới ở bản bấm thử |
 | Nhật ký công việc | [`NHAT-KY-01`](decisions/nhat-ky-01.md) | Chạy trên `hao` từ 20/11 |
 | Theo dõi việc | [`THEO-DOI-01`](decisions/theo-doi-01.md) | Thêm 3/12/2026, lên `hao` cùng PR của màn; Claude gõ thẻ bằng `tools/the_viec.py` |

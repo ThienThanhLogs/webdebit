@@ -11,7 +11,7 @@ import re
 import unicodedata
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 EXPORT_RANGE = "WEBDEBIT_EXPORT!A1:E20000"
@@ -39,6 +39,7 @@ ROAD_BLANK = {"", "/", "-"}   # CONT_BO ghi "/" cho ô không có (đo 3/11/2026
 HEADERS = ("Số container", "Hãng tàu", "Ngày chuyến", "Nơi đi", "Nơi đến")
 BOOKING_HEADERS = ("Số cont", "Chủ hàng (chuẩn)", "Ngày đóng", "Booking", "Tab nguồn", "Dòng nguồn", "Chủ hàng (gốc)", "Shipper", "Hãng tàu", "Kho", "Cảng đến")
 BOOKING_PRODUCT_HEADERS = ("Giá + phí (gốc)", "Tên hàng", "Mặt hàng", "Bảo hiểm (cột BẢO HIỂM booking)")
+CANCELLED = "CANCELLED"   # BOOKING-GACH-01: dòng bị gạch ngang trên file booking là chuyến đã hủy
 _SPACE_RE = re.compile(r"\s+")
 
 
@@ -179,9 +180,12 @@ def parse_source_values(values: list[list[Any]]) -> list[dict[str, Any]]:
 
 
 def mark_source_statuses(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Trạng thái chuyến biển, chung cho CONT_NGUON và file booking (GĐ 2b): INVALID, DUPLICATE, NO_CUSTOMER, còn lại READY."""
+    """Trạng thái chuyến biển, chung cho CONT_NGUON và file booking (GĐ 2b): CANCELLED, INVALID, DUPLICATE, NO_CUSTOMER, còn lại READY.
+
+    CANCELLED (BOOKING-GACH-01): dòng bị gạch ngang, `booking_file_source` đánh dấu `struck`. Đặt trước bước tìm trùng, để dòng còn sống
+    cùng container cùng ngày không thành DUPLICATE."""
     for item in rows:
-        item["status"] = _row_status(item)
+        item["status"] = CANCELLED if item.pop("struck", False) else _row_status(item)
     by_key: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
     for item in rows:
         if item["status"] == "READY":
@@ -215,13 +219,14 @@ def _road_container(value: Any) -> str:
     return container
 
 
-def parse_road_values(values: list[list[Any]]) -> list[dict[str, Any]]:
+def parse_road_values(values: list[list[Any]], struck: Collection[int] = ()) -> list[dict[str, Any]]:
     """CONT_BO rows (NGUON-CHUYEN-01 GĐ2). Columns by header text, so the Sheet may add or reorder columns.
 
     The trip date is the packing date ("NGÀY ĐÓNG HÀNG", the day the truck enters the warehouse per DATE), else the
     departure date. INVALID without container, date, truck plate or border gate (paste_trips needs carrier and
     destination); DUPLICATE on a repeated container + date. "CHỦ HÀNG" stays text only: it is sometimes the packing
-    warehouse, so the API picks the book from the Sheet customer tab instead (NGUON-CHUYEN-01 (2)).
+    warehouse, so the API picks the book from the Sheet customer tab instead (NGUON-CHUYEN-01 (2)). `struck` holds the line
+    numbers crossed out in the booking file: those rows are CANCELLED (BOOKING-GACH-01).
     """
     if not values:
         raise ValueError("CONT_BO empty")
@@ -247,7 +252,8 @@ def parse_road_values(values: list[list[Any]]) -> list[dict[str, Any]]:
             "shipper": _road_text(cell["shipper"]),
             "owner": _road_text(cell["owner"]),
         }
-        item["status"] = "READY" if all(item[k] for k in ("container", "event_date", "plate", "gate")) else "INVALID"
+        item["status"] = (CANCELLED if row_number in struck
+                          else "READY" if all(item[k] for k in ("container", "event_date", "plate", "gate")) else "INVALID")
         rows.append(item)
     by_key: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
     for item in rows:

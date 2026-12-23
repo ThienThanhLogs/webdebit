@@ -20,6 +20,7 @@ from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
@@ -64,6 +65,7 @@ class FeeApiTest(unittest.TestCase):
             ("/api/v7/trips/fees/set", "set_trip_fee_type", self.common | {"target": {"trip_id": 1}, "fee_type_id": 1, "amount_vnd": None}),
             ("/api/v7/trips/fees/replace", "replace_trip_fee", self.common | {"fee_line_id": 1, "fee_type_id": 1, "amount_vnd": "-5"}),
             ("/api/v7/trips/fees/void", "void_trip_fee", self.common | {"fee_line_id": 1}),
+            ("/api/v7/trips/fees/void-many", "void_trip_fees", self.common | {"fee_line_ids": [3, 1]}),
             ("/api/v7/fee-columns", "set_fee_columns", {"idempotency_key": "cols", "expected_fee_type_ids": [1], "fee_type_ids": [3, 1]}),
             ("/api/v7/books/fee-columns", "set_book_fee_columns", self.common | {"fee_type_ids": [9]}),
             ("/api/v7/fee-types", "add_fee_type", {"idempotency_key": "catalog", "name": "FAKE", "kind": "service"}),
@@ -129,30 +131,39 @@ class FeeApiTest(unittest.TestCase):
                 api.validate("/api/v7/books/fee-columns", json.dumps({k: v for k, v in own.items() if k != missing}).encode())
 
     def test_book_vat_route(self):
-        # VAT-SO-01/02: tháng, cơ sở và xác nhận đi thẳng vào set_customer_vat theo thứ tự; giá trị lạ bị chặn trước SQL.
-        sent = {"month": "2026-12-01", "base": "price", "confirm_typed": False}
+        # VAT-SO-03: danh sách tháng và xác nhận đi thẳng vào set_customer_vat theo thứ tự; giá trị lạ bị chặn trước SQL.
+        one = {"month": "2027-01-01", "onward": True, "rate_pct": 10, "price": True, "other": True, "except": [3, 9]}
+        sent = {"settings": [one | {"month": "2026-12-01", "onward": False, "rate_pct": 8}, one], "confirm_typed": False}
         name, payload, _ = self.request("/api/v7/books/vat", self.common | sent)
-        self.assertEqual((name, payload["month"], payload["base"], payload["confirm_typed"]),
-                         ("set_customer_vat", "2026-12-01", "price", False))
-        self.assertIn("(j->>'month')::date,j->>'base',(j->>'confirm_typed')::boolean",
-                      api.SQL["set_customer_vat"].replace(", ", ","))
-        for change, code in (({"base": "half"}, "INVALID_VAT"), ({"base": None}, "INVALID_VAT"),
-                             ({"confirm_typed": "yes"}, "INVALID_VAT"), ({"confirm_typed": None}, "INVALID_VAT"),
-                             ({"month": "2026-12-15"}, "INVALID_REQUEST"), ({"month": None}, "INVALID_REQUEST")):
-            with self.subTest(change=change), self.assertRaises(api.ApiError) as caught:
-                api.validate("/api/v7/books/vat", json.dumps(self.common | sent | change).encode())
-            self.assertEqual(caught.exception.code, code)
+        self.assertEqual((name, payload["settings"], payload["confirm_typed"]), ("set_customer_vat", sent["settings"], False))
+        self.assertIn("(j->'settings')::jsonb,(j->>'confirm_typed')::boolean", api.SQL["set_customer_vat"].replace(", ", ","))
+        wrong = [None, {}, "x", [], [1], [{**one, "rate_pct": 9}], [{**one, "rate_pct": "8"}], [{**one, "rate_pct": 8.0}], [{**one, "rate_pct": True}],
+                 [{**one, "price": 1}], [{**one, "other": None}], [{**one, "onward": "true"}], [{**one, "except": [0]}], [{**one, "except": ["1"]}],
+                 [{**one, "except": [True]}], [{**one, "except": {}}], [{**one, "month": "2027-01-15"}], [{**one, "month": None}], [{**one, "extra": 1}],
+                 [{k: v for k, v in one.items() if k != "other"}], [one, {**one, "onward": False}], [one, {**one, "month": "2027-02-01"}],
+                 [one, {**one, "month": "2027-02-01", "onward": False}], [{**one, "month": f"{2000 + n}-01-01", "onward": False} for n in range(241)]]
+        for change in (*({"settings": value} for value in wrong), {"confirm_typed": "yes"}, {"confirm_typed": None}):
+            with self.subTest(change=str(change)[:120]):
+                with self.assertRaises(api.ApiError) as caught:
+                    api.validate("/api/v7/books/vat", json.dumps(self.common | sent | change).encode())
+                # Số có phần thập phân (8.0) bị chặn ngay lúc đọc JSON của mọi lệnh ghi.
+                self.assertEqual(caught.exception.code, "INVALID_REQUEST" if "8.0" in str(change) else "INVALID_VAT")
 
     def test_book_vat_preview_route(self):
-        # VAT-SO-02: xem trước là GET chỉ đọc, đúng ba tham số.
-        self.assertEqual(api.validate_get("/api/v7/books/vat/preview", "customer=7&month=2026-07-01&base=price"),
-                         ("preview_customer_vat", {"customer_id": 7, "month": "2026-07-01", "base": "price"}))
-        self.assertIn("sokhach.preview_customer_vat(", api.SQL["preview_customer_vat"])
-        for query, code in (("customer=7&month=2026-07-02&base=price", "INVALID_VAT"),
-                            ("customer=7&month=2026-07-01&base=half", "INVALID_VAT"),
-                            ("customer=0&month=2026-07-01&base=row", "INVALID_REQUEST"),
-                            ("customer=7&month=2026-07-01", "INVALID_REQUEST")):
-            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+        # VAT-SO-03: xem trước là GET chỉ đọc, đúng hai tham số; danh sách rỗng là xem các khoản của sổ khi mở hộp.
+        one = {"month": "2026-07-01", "onward": False, "rate_pct": 8, "price": True, "other": False, "except": []}
+
+        def ask(customer, settings):
+            return urlencode({"customer": customer, "settings": settings if isinstance(settings, str) else json.dumps(settings)})
+
+        for settings in ([], [one]):
+            self.assertEqual(api.validate_get("/api/v7/books/vat/preview", ask(7, settings)),
+                             ("preview_customer_vat", {"customer_id": 7, "settings": settings}))
+        self.assertIn("(j->'settings')::jsonb", api.SQL["preview_customer_vat"])
+        for query, code in ((ask(7, [{**one, "month": "2026-07-02"}]), "INVALID_VAT"), (ask(7, [{**one, "rate_pct": 5}]), "INVALID_VAT"),
+                            (ask(7, "không phải json"), "INVALID_VAT"), (ask(7, "[" * 100000), "INVALID_VAT"), (ask(0, [one]), "INVALID_REQUEST"),
+                            ("customer=7", "INVALID_REQUEST"), (ask(7, []) + "&month=2026-07-01", "INVALID_REQUEST")):
+            with self.subTest(query=query[:80]), self.assertRaises(api.ApiError) as caught:
                 api.validate_get("/api/v7/books/vat/preview", query)
             self.assertEqual(caught.exception.code, code)
 
@@ -221,6 +232,23 @@ class PriceApiTest(unittest.TestCase):
                     api._PsqlRunner()._run_psql(["fake-psql"], "save_price_table", {}, "server-actor")
                 self.assertEqual(caught.exception.code, code)
                 self.assertTrue(any(ord(char) > 127 for char in caught.exception.message))
+
+
+class VoidManyFeesApiTest(unittest.TestCase):
+    """XOA-PHI-MOT-LENH-01: xóa nhiều khoản phụ phí một lệnh."""
+    setUp = FeeApiTest.setUp
+
+    def test_boundaries(self):
+        path = "/api/v7/trips/fees/void-many"
+        for ids in ([], None, 1, {"id": 1}, [0], [-1], ["1"], [True], [1.5], [None], [1, 1], list(range(1, 502))):
+            with self.subTest(ids=ids), self.assertRaises(api.ApiError):
+                api.validate(path, json.dumps(self.common | {"fee_line_ids": ids}).encode())
+        for body in (self.common, self.common | {"fee_line_id": 1}, self.common | {"fee_line_ids": [1], "note": "x"}):
+            with self.subTest(body=body), self.assertRaises(api.ApiError):
+                api.validate(path, json.dumps(body).encode())
+        function, body = api.validate(path, json.dumps(self.common | {"fee_line_ids": list(range(1, 501))}).encode())
+        self.assertEqual((function, len(body["fee_line_ids"])), ("void_trip_fees", 500))
+        self.assertIn("(j->'fee_line_ids')::jsonb", api.SQL["void_trip_fees"])
 
 
 class DeleteRowsApiTest(unittest.TestCase):
@@ -378,6 +406,35 @@ class LedgerApiTest(unittest.TestCase):
                            port=8780, host="127.0.0.1", actor="server")
             self.assertEqual((caught.exception.status, caught.exception.code), (422, "INVALID_REQUEST"))
 
+    def test_ledger_rows_carry_cell_notes_and_open_without_them(self):
+        # GHI-CHU-CHUYEN-01: ghi chú đọc riêng rồi gắn vào từng dòng, người ghi là tên ngắn; đọc hỏng thì sổ vẫn mở đủ số, không có khóa.
+        ledger = {"customer_id": 7, "version": 3, "status": "active", "total_outstanding_vnd": "10",
+                  "trips": [{"id": 5, "amount_vnd": "10"}, {"id": 6, "amount_vnd": "0"}], "legacy_rows": [{"id": 5, "kind": "trip"}]}
+        note = {"text": "hỏi lại", "by": "ha@fake.test", "at": "2026-12-23T03:00:00+00:00"}
+        answers = {"get_ledger": ledger, "get_cell_notes": {"trips": {"5": {"route": note}}, "legacy_rows": {}}}
+
+        def run(function, payload, actor, **_):
+            answer = answers.get(function, api.ApiError(503, "DB_UNAVAILABLE", "x"))
+            if isinstance(answer, Exception):
+                raise answer
+            return json.loads(json.dumps(answer))
+
+        def book():
+            with patch.object(self.runner, "run", side_effect=run), patch("sys.stderr", new=io.StringIO()) as log:
+                status, body = api.handle("GET", "/api/v7/ledger?customer=7&book=1", self.headers, b"", self.runner,
+                                          port=8780, host="127.0.0.1", actor="server")
+            self.assertEqual((status, body["total_outstanding_vnd"]), (200, "10"))
+            return body, log.getvalue()
+        body, _ = book()
+        self.assertEqual([row["cell_notes"] for row in body["trips"]], [{"route": {**note, "by": "ha"}}, {}])
+        self.assertEqual(body["legacy_rows"][0]["cell_notes"], {})   # cùng số 5 nhưng là dòng sổ gốc: không lẫn ghi chú của chuyến web
+        for broken in (api.ApiError(503, "DB_UNAVAILABLE", "x"), {"trips": None}, None):
+            answers["get_cell_notes"] = broken
+            with self.subTest(broken=broken):
+                body, log = book()
+                self.assertFalse([row for row in body["trips"] + body["legacy_rows"] if "cell_notes" in row])
+                self.assertIn("không đọc được ghi chú ô", log)
+
     def test_ledger_body_leaves_out_history_and_raw_cells_after_projections(self):
         # MO-SO-NHANH-02: chiếu hàng chờ vẫn thấy đủ events và cells; chỉ thân HTTP được cắt, các khóa khác giữ nguyên.
         row = {"id": 5, "kind": "trip", "current": {"container": "FAKE1"}, "fee_lines": [],
@@ -459,7 +516,7 @@ class LedgerApiTest(unittest.TestCase):
                 api.resolve_sheet_conflict(json.dumps(body | change).encode(), runner, "fake-actor")
             self.assertFalse(any(call[0] == "resolve_sheet_conflict" for call in runner.calls))
 
-    def test_sheet_date_and_booking_conflicts_only_keep_web(self):
+    def test_sheet_date_keeps_web_only_and_sheet_booking_can_be_taken(self):
         class Runner:
             def __init__(self):
                 self.calls = []
@@ -483,6 +540,11 @@ class LedgerApiTest(unittest.TestCase):
                              ("2026-10-20", "2026-10-18"))
             api.resolve_sheet_conflict(json.dumps(body | {"field": "booking"}).encode(), runner, "fake-actor")
             self.assertEqual((runner.calls[-1][1]["sheet_value"], runner.calls[-1][1]["target_value"]), ("", "BK-OLD"))
+            # THEO-BOOKING-01: người lấy số booking của Sheet được khi Sheet có số; ô trống (ca ngay dưới) thì không.
+            projection["items"][0]["booking"] = "BK-NEW"
+            api.resolve_sheet_conflict(json.dumps(body | {"field": "booking", "decision": "use_sheet"}).encode(), runner, "fake-actor")
+            self.assertEqual((runner.calls[-1][1]["sheet_value"], runner.calls[-1][1]["decision"]), ("BK-NEW", "use_sheet"))
+            projection["items"][0]["booking"] = None
             for change in ({"decision": "use_sheet"}, {"field": "booking", "decision": "use_sheet"},
                            {"field": "booking", "target_kind": "legacy"}):
                 runner.calls.clear()
@@ -536,6 +598,21 @@ class LedgerApiTest(unittest.TestCase):
         for missing in ("trip_id", "domestic_vnd"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 self.call("/api/v7/trips/domestic", {k: v for k, v in domestic.items() if k != missing})
+        # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc; chuỗi trống là bỏ; ô lạ, đích lạ, chữ quá dài bị chặn trước DB.
+        note = self.common | {"target": {"trip_id": 7}, "field": "fee:12", "note": "chờ\nhóa đơn"}
+        for change in ({}, {"note": ""}, {"note": "x" * 500}, {"target": {"legacy_row_id": 8}, "field": "amount_vnd"}):
+            self.assertEqual(self.call("/api/v7/trips/note", note | change)[0], 200)
+            self.assertEqual(self.runner.calls[-1], ("set_cell_note", note | change, "configured"))
+        self.assertIn("sokhach.set_cell_note(", api.SQL["set_cell_note"])
+        self.assertIn("(j->'target')::jsonb", api.SQL["set_cell_note"])
+        for change in ({"note": "x" * 501}, {"note": None}, {"note": "a\x00b"}, {"note": 5}, {"field": "stt"}, {"field": "fee:0"}, {"field": "route\n"},
+                       {"field": None}, {"target": {}}, {"target": 7}, {"target": {"trip_id": "7"}}, {"target": {"trip_id": 0}},
+                       {"target": {"trip_id": 7, "legacy_row_id": 8}}, {"unit_price_vnd": "1"}):
+            with self.subTest(note=change), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/note", note | change)
+        for missing in ("target", "field", "note"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/note", {k: v for k, v in note.items() if k != missing})
         # CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc đi đường sửa ô có sẵn; chữ trống là xóa ô; chuyến web không nhận ô này ở đường info.
         for value in ("13500000", ""):
             self.assertEqual(self.call("/api/v7/legacy/edit", self.common | {"legacy_row_id": 8, "field": "domestic_vnd", "value": value})[0], 200)
@@ -1089,6 +1166,15 @@ class LedgerApiTest(unittest.TestCase):
                 self.assertEqual(request("staff@example.test", "/api/v7/customers")[0], 200)
                 # LICH-SU-GHI-SO-01: trang Lịch sử ghi sổ của người dùng đọc Lịch sử mọi sổ.
                 self.assertEqual(request("staff@example.test", "/api/v7/activity")[0], 200)
+                # KHUNG-PHU-PHI-01 (7): người dùng nào cũng thêm được loại phụ phí ngay ở khung phụ phí của Sổ khách.
+                self.runner.calls.clear()
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                conn.request("POST", "/api/v7/fee-types", json.dumps({"idempotency_key": "loai-moi", "name": "FAKE", "kind": "service"}),
+                             {"Host": authority, "Origin": f"https://{authority}", "Content-Type": "application/json",
+                              "Tailscale-User-Login": "staff@example.test"})
+                response = conn.getresponse()
+                self.assertEqual((response.status, response.read() and len(self.runner.calls)), (200, 1))
+                conn.close()
             finally:
                 server.shutdown()
                 worker.join(timeout=3)
