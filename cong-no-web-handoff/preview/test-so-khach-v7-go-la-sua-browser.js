@@ -71,7 +71,9 @@ test('ô Đơn giá chuyến web: gõ giá rồi bấm thẳng Debit note thì c
   await price(page, 11).focus();
   await page.keyboard.type('45000000');
   await page.locator('#thang-2026-09 .debit-open').click();
-  await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+  await page.locator('.dn4-table tbody tr', { hasText: 'DEMU1234567' }).waitFor();
+  assert.match(await page.locator('.dn4-table tbody tr', { hasText: 'DEMU1234567' }).innerText(), /45\.000\.000/);
+  await page.locator('.dn4-look').click();
   // Tháng 9: chuyến 11 (45.000.000 vừa gõ) + 13 (40.000.000) + sổ gốc 22 (93.000.000); sổ gốc 21 chưa giá; 14 chờ kiểm không lên.
   assert.equal(await page.locator('.debit-dialog .debit-status').innerText(), '4 container · 178.000.000 đ · 1 chuyến chưa có giá');
   assert.match(await page.frameLocator('.debit-preview').locator('[data-row]', { hasText: 'DEMU1234567' }).innerText(), /45,000,000/);

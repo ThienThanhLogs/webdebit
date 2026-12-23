@@ -146,7 +146,7 @@ BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
-// Debit note mẫu v4 (DEBIT-TREN-TO-01): công ty, tài khoản và khách giả để thử chọn thẳng trên tờ.
+// Debit note mẫu v4 (DEBIT-THONG-TIN-IN-01): công ty, tài khoản và khách giả để thử ba khối thông tin sẽ in.
 const company = (name, row, account) => ({ name, company: `${name.toUpperCase()} CO.,LTD`, rows: [row, row + 5], shipper: '', invoice: '', bank: '',
   header: { name: `${name.toUpperCase()} CO.,LTD`, address: `${row} Đường Thử, Phường Thử, TP. Hồ Chí Minh`, tax_id: `00000000${row}`, tel: null, email: null },
   accounts: account ? [{ id: `tk-${row}`, currency: 'USD', beneficiary: `${name.toUpperCase()} CO.,LTD`, address: null, bank: 'NGAN HANG THU - CHI NHANH THU', bank_address: null, account, swift: 'THUTVNVX' }] : [] });
