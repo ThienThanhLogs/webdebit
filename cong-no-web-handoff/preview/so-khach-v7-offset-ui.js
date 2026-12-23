@@ -14,10 +14,11 @@
     const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const ownName = () => live.customerName(customerId) ?? `#${customerId}`;
     const validDate = value => /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+    // Câu báo cũ xóa lúc bắt đầu đọc, không xóa khi đọc xong: người dùng bấm Enter trong lúc chờ thì câu "Chọn sổ…" phải còn.
     async function refreshSources() {
+      offsetState.error = '';
       try {
         offsetState.sources = model.parseOffsetSources(await api.loadOffsetSources()).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
-        offsetState.error = '';
       } catch { offsetState.sources = []; offsetState.error = 'Không đọc được danh sách sổ đang dư tiền.'; }
       if (offsetState.selected && offsetState.selected !== OUTSIDE) {
         offsetState.selected = offsetState.sources.find(item => item.customerId === offsetState.selected.customerId) ?? null;
@@ -47,7 +48,9 @@
       Object.assign(offsetState, { selected: null, open: false, query: '', error: '', row: entry });
       renderSourceCell();
       await refreshSources();
+      const held = document.activeElement?.matches('.offset-source-select');   // vẽ lại thay nút: trả tiêu điểm về nút mới
       renderSourceCell();
+      if (held) scope().querySelector('.offset-source-select')?.focus();
     }
     function hideSourceRow(entry) {
       entry.querySelector('.offset-slot')?.replaceChildren();

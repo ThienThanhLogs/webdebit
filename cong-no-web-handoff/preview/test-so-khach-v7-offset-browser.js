@@ -388,6 +388,25 @@ test('chặn ngay tại ô: vượt số dư, chưa chọn sổ, ngày sai/tươ
   assert.equal(await page.locator('.offset-dialog').count(), 0);
 }));
 
+test('Enter trước khi danh sách sổ về: câu "Chọn sổ lấy tiền" và tiêu điểm còn nguyên khi danh sách về', async () => withPage(async ({ page, world, open }) => {
+  await open(1);
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/v7/offset-sources?*', async route => { await held; await route.continue(); });
+  await fillEntry(page, dayInMonth, '31.000.000');
+  await page.locator('.receipt-amount').press('Enter');
+  assert.match(await page.locator('.offset-source-error').innerText(), /Chọn sổ lấy tiền, hoặc chọn Ngoài sổ/);
+  // Danh sách về thì ô chọn sổ vẽ lại: nút đang có được đánh dấu, hết dấu là đã vẽ xong.
+  await page.locator('.offset-source-select').evaluate(node => { node.dataset.truoc = '1'; });
+  release();
+  await page.waitForFunction(() => document.querySelector('.offset-source-select:not([data-truoc])'));
+  assert.match(await page.locator('.offset-source-error').innerText(), /Chọn sổ lấy tiền, hoặc chọn Ngoài sổ/);
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'offset-source-select');
+  await pickSource(page, 'Khách Thử Hai');
+  assert.equal(await page.locator('.offset-source-error').innerText(), '');
+  assert.equal(world.requests.length, 0);
+}));
+
 test('Ngoài sổ ghi như thu thường, không hỏi sổ bên kia', async () => withPage(async ({ page, world, open }) => {
   await open(1);
   await fillEntry(page, dayInMonth, '5.000.000');
