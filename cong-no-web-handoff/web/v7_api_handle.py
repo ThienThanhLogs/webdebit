@@ -151,6 +151,8 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         return get(parts, runner, actor)
     elif parts.path == "/api/v7/marks":
         function, payload = v7_api_zalo.parse_marks(parts.query)
+    elif parts.path == "/api/v7/marks/image":
+        function, payload = v7_api_zalo.parse_mark_image(parts.query)
     else:
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ

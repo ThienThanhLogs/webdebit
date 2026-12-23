@@ -12,6 +12,7 @@ from pathlib import Path
 MAX_BODY = 64 * 1024
 # CHUNG-TU-01: ảnh chứng từ tối đa 2 MiB, gửi base64 trong JSON nên thân lệnh đính ảnh được lớn hơn.
 IMAGE_PATH = "/api/v7/receipts/images"
+MARK_IMAGE_PATH = "/api/v7/marks/images"   # GHI-CHU-KHACH-01: ảnh của giấy nhớ khách
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_BODY = 3 * 1024 * 1024
 IMAGE_TYPES = {"image/png": (b"\x89PNG\r\n\x1a\n",), "image/jpeg": (b"\xff\xd8\xff",), "image/webp": (b"RIFF", b"WEBP")}
@@ -406,6 +407,11 @@ SQL["unlink_zalo"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) "
 SQL["get_zalo_links"] = "SELECT sokhach.get_zalo_links();"
 SQL["record_mark"] = "SELECT sokhach.record_mark(:'payload'::jsonb);"
 SQL["cancel_mark"] = "WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.cancel_mark((j->>'id')::bigint, j->>'reason') FROM b;"
+# GHI-CHU-KHACH-01: ảnh của giấy nhớ, đi qua chỗ đánh dấu như ảnh phiếu thu.
+SQL["add_mark_image"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.add_mark_image("
+                         f"(j->>'customer_id')::bigint, j->>'content_type', decode('{IMAGE_MARK}', 'base64')) FROM b;")
+SQL["get_mark_image"] = ("SELECT sokhach.get_mark_image((:'payload'::jsonb->>'customer_id')::bigint,"
+                         "(:'payload'::jsonb->>'image_id')::bigint);")
 SQL["get_marks"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) "
                     "SELECT sokhach.get_marks((j->>'customer_id')::bigint, j->>'conversation_id') FROM b;")
 # ZALO-THU-CHI-01 PR-3: xác nhận/sửa/loại khoản thu chi báo trong nhóm Zalo, ngoài đường tiền; v7_cash_chat kiểm thân lệnh.

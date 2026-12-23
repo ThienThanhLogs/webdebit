@@ -121,6 +121,8 @@ const SoKhachV7Ctx = (() => {
     rowActAfterRender: ['act', 'móc', 'ask core', 'tích lại dòng đã chọn còn trên màn và vẽ thanh việc làm sau khi vẽ'],
     rowPicksChanged: ['fee', 'móc', 'act', 'vừa đổi dòng tích: khung thêm phụ phí nhiều chuyến vẽ lại'],
     presenceStale: ['presence', 'móc', 'core', 'thêm tên người cùng mở sổ vào câu "Sổ vừa thay đổi"'],
+    imagePrepare: ['images', 'hàm', 'pin', 'tệp ảnh người dùng đưa → { url, b64, type, sha256 }: chỉ nhận PNG, JPG, WebP, nén dưới 2 MB; không được thì ném câu lỗi'],
+    imageFrom: ['images', 'hàm', 'images pin', 'ảnh máy chủ trả ({ content_type, data_base64 }) → object URL'],
     imagesOnSnapshot: ['images', 'móc', 'core', 'nạp danh sách ảnh chứng từ khi có bản GET mới'],
     imageClip: ['images', 'móc', 'pay', 'nút 📎 cạnh số tiền phiếu'],
     imageEntryBox: ['images', 'móc', 'entry', 'chỗ dán ảnh trong khung Ghi phiếu thu'],

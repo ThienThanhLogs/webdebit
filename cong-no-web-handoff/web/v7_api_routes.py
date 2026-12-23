@@ -50,7 +50,7 @@ from v7_api_sheet import (
     refresh_sheet,
     resolve_sheet_conflict,
 )
-from v7_api_tables import ERRORS
+from v7_api_tables import ERRORS, MARK_IMAGE_PATH
 from v7_api_validate import ApiError, bad, positive_int, validate_get
 from v7_psql import Psql
 
@@ -132,6 +132,7 @@ POST_HANDLERS = {
     "/api/v7/zalo/unlink": lambda raw, runner, actor: v7_api_zalo.handle_link(raw, runner, actor, unlink=True),
     "/api/v7/marks": v7_api_zalo.handle_mark,
     "/api/v7/marks/cancel": v7_api_zalo.handle_cancel,
+    MARK_IMAGE_PATH: v7_api_zalo.handle_image,   # GHI-CHU-KHACH-01
     "/api/v7/cash-chat/review": v7_cash_chat.handle_review,   # ZALO-THU-CHI-01 PR-3: chỉ quản lý (v7_role), không ghi tiền
     "/api/v7/machine/office": v7_machine.handle_office,
     **v7_api_doixe.POST_HANDLERS,   # CHI-PHI-XE-01: đội xe

@@ -55,6 +55,7 @@ READ.add('get_month_end_totals(date,date)')  # TONG-NO-THANG-01: tổng nợ cu�
 APP_READ.add('get_ledger_events(bigint)')  # MO-SO-NHANH-02: khung Lịch sử của trang, không cấp reader
 APP_READ.add('get_activity(date)')  # HOAT-DONG-01: việc đã ghi theo ngày, có trước → sau như Lịch sử, không cấp reader
 APP_READ.add('get_safety_net(jsonb)')  # LUOI-AN-TOAN-01: lưới an toàn của máy canh (v7app), không cấp reader
+APP_READ.add('get_mark_image(bigint,bigint)')  # GHI-CHU-KHACH-01: ảnh người dùng dán, không cấp reader
 APP_READ.add('get_cell_notes(bigint)')  # GHI-CHU-CHUYEN-01: chữ gõ tay của người dùng, không cấp reader
 APP_READ.add('schema_level()')  # audit SQL 23/11/2026 (F1): API bắt tay mức lược đồ, không cấp reader
 READ.update({'get_zalo_links()', 'get_marks(bigint,text)'})  # ZALO-GROUP-01: ai vào app cũng xem được gắn sổ và dấu
@@ -71,6 +72,7 @@ WRITE = {
     'undo_sheet_batch(bigint,bigint,text,jsonb)',
     'record_reminder(bigint,text)',  # NHAC-NO-01: ghi "đã nhắc", app ghi
     'link_zalo(text,bigint)', 'unlink_zalo(text,bigint,text)',  # ZALO-GROUP-01: gắn/bỏ gắn group, app ghi
+    'add_mark_image(bigint,text,bytea)',  # GHI-CHU-KHACH-01: ảnh của giấy nhớ, app ghi
     'record_mark(jsonb)', 'cancel_mark(bigint,text)',  # ZALO-GROUP-01: dấu tin, app ghi
     'record_cash_review(jsonb)',  # ZALO-THU-CHI-01 PR-3: xác nhận/sửa/loại khoản thu chi, app ghi
     'add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text)',
@@ -153,6 +155,7 @@ KNOWN_FUNCTIONS.add('get_month_end_totals')  # TONG-NO-THANG-01
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
 KNOWN_FUNCTIONS.add('set_trip_domestic')  # COT-CUOC-TAU-01
+KNOWN_FUNCTIONS.update({'add_mark_image', 'get_mark_image'})  # GHI-CHU-KHACH-01
 KNOWN_FUNCTIONS.update({'set_cell_note', 'get_cell_notes'})  # GHI-CHU-CHUYEN-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',

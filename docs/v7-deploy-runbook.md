@@ -4078,6 +4078,25 @@ hiện chỗ ghi chú, mỗi lần mở sổ có một dòng log; bảng băm h�
 
 Rollback: `2026-12-23-v7-ghi-chu-o.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `CELL_NOTES_IN_USE` khi đã có ghi chú.
 
+## Ảnh trong giấy nhớ của khách (GHI-CHU-KHACH-01) — nâng DB đang có
+
+Người dùng giao 23/12/2026 ([quyết định](decisions/ghi-chu-khach-01.md), [spec](../specs/ghi-chu-khach.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql`: bảng `mark_image` (rỗng, chỉ thêm dòng), cột
+`contact_mark.image_id`, ràng buộc `contact_mark_check` cho ghi chú chỉ có ảnh, hai hàm `add_mark_image(bigint,text,bytea)` và
+`get_mark_image(bigint,bigint)` chỉ cấp `sokhach_app`; thay thân `_mark_json`, `record_mark`.
+
+Không đổi tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được. Ai chạy lại `2026-11-19-v7-audit-kien-truc.sql`
+hay `2026-11-01-v7-zalo-group.sql` thì chạy file này sau, vì hai file đó trả `record_mark` về bản cũ.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: giấy nhớ chữ vẫn
+ghi được, thêm ảnh thì báo lỗi và khung giữ nguyên; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): `GET /api/v7/marks?customer=<mã sổ>` trả 200; tổng nợ các sổ như trước. Không dán ảnh thử vào sổ thật.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-23-v7-ghi-chu-khach-anh.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `MARK_IMAGES_IN_USE` khi đã có ảnh.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

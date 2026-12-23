@@ -5,6 +5,7 @@ pg-probes.py (mark_changed_payload) — ở đó chuyến sửa giữ confirmed 
 import json
 
 from pg_v7_harness import (
+    ANH_GIAY_NHO_MIGRATION,
     AUDIT_KIEN_TRUC_MIGRATION,
     AUDIT_SQL_MIGRATION,
     COT_CUOC_TAU_MIGRATION,
@@ -78,6 +79,7 @@ def check_audit_kien_truc(pg) -> str:
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
     require(pg.value(CATALOG) == fresh, "audit migration rerun changed function catalog")
 
     # A12 — hai đường vào cùng một trạng thái cuối: sửa container, sửa ngày sang tháng có dòng sổ gốc không ngày.

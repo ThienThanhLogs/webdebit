@@ -1,5 +1,6 @@
 """ZALO-GROUP-01: API gắn group ↔ sổ và dấu tin — kiểm thân lệnh trước DB, SQL cố định, migration khớp file chuẩn."""
 
+import base64
 import json
 import re
 import sys
@@ -87,6 +88,29 @@ class ZaloApiTest(unittest.TestCase):
         self.assertNotIn("amount_vnd", self.call("POST", "/api/v7/marks", note)[1])
         self.assertEqual(self.call("POST", "/api/v7/marks/cancel", {"id": 9, "reason": " sai "}), ("cancel_mark", {"id": 9, "reason": "sai"}))
 
+    def test_note_with_picture(self):
+        """GHI-CHU-KHACH-01: giấy nhớ có chữ, có ảnh hoặc cả hai; ảnh lưu trước, dấu trỏ tới mã ảnh."""
+        png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"gia").decode()
+        upload = {"customer_id": 7, "content_type": "image/png", "data_base64": png}
+        self.assertEqual(self.call("POST", "/api/v7/marks/images", upload), ("add_mark_image", upload))
+        self.assertIn(api.IMAGE_MARK, api.SQL["add_mark_image"])
+        self.assertEqual(self.call("GET", "/api/v7/marks/image?customer=7&id=3"), ("get_mark_image", {"customer_id": 7, "image_id": 3}))
+        note = {"customer_id": 7, "kind": "note", "idempotency_key": "k4", "image_id": 3}
+        self.assertEqual(self.call("POST", "/api/v7/marks", note), ("record_mark", note))
+        self.assertEqual(self.call("POST", "/api/v7/marks", {**note, "note": " Bill "})[1]["note"], "Bill")
+        for body, code in (({**upload, "data_base64": base64.b64encode(b"<svg/>..").decode()}, "IMAGE_INVALID"), ({**upload, "content_type": "image/svg+xml"}, "IMAGE_INVALID"),
+                           ({**upload, "data_base64": "a'b="}, "IMAGE_INVALID"), ({**upload, "customer_id": "7"}, "INVALID_MARK"),
+                           ({**upload, "data_base64": base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * api.MAX_IMAGE_BYTES).decode()}, "IMAGE_TOO_LARGE")):
+            with self.subTest(size=len(body["data_base64"]), kind=body["content_type"]):
+                self.rejects("POST", "/api/v7/marks/images", body, code)
+        for body in ({**note, "image_id": "3"}, {**note, "image_id": 0}, {**note, "note": "  "},
+                     {"customer_id": 7, "kind": "paid_claim", "idempotency_key": "k", "amount_vnd": "300", "on_date": "2026-11-01", "image_id": 3}):
+            with self.subTest(body=body):
+                self.rejects("POST", "/api/v7/marks", body, "INVALID_MARK")
+        for query in ("", "?customer=7", "?id=3", "?customer=7&id=0", "?customer=7&id=3&x=1"):
+            with self.subTest(query=query), self.assertRaises(api.ApiError):
+                self.call("GET", "/api/v7/marks/image" + query)
+
     def test_mark_rejections(self):
         base = {"customer_id": 7, "kind": "promise", "idempotency_key": "k", "amount_vnd": "300", "on_date": "2026-11-05"}
         cases = [
@@ -130,12 +154,18 @@ class ZaloGroupSqlSync(unittest.TestCase):
         functions = (ROOT / "tools/v7_backend_functions.sql").read_text(encoding="utf-8")
         schema = (repo / "specs/v7-backend/schema-draft.sql").read_text(encoding="utf-8")
         block = re.search(r"(?ms)^-- ZALO-GROUP-01: gắn group Zalo ↔ sổ, dấu tin.*?TO sokhach_app,sokhach_reader;\n", migration).group()
-        # Audit 19/11/2026 (A08): record_mark bản hiện hành ở migration audit-kien-truc; phần còn lại của khối giữ nguyên từng byte.
-        audit = (ROOT / "tools/migrations/2026-11-19-v7-audit-kien-truc.sql").read_text(encoding="utf-8")
-        mark = r"(?ms)^CREATE OR REPLACE FUNCTION sokhach\.record_mark\(.*?END \$\$;"
-        current = re.search(mark, audit).group()
-        self.assertNotEqual(re.search(mark, block).group(), current)
-        self.assertIn(re.sub(mark, lambda _: current, block), functions)
+        # GHI-CHU-KHACH-01: record_mark, _mark_json bản hiện hành ở migration ảnh giấy nhớ; phần còn lại của khối giữ nguyên từng byte.
+        images = (ROOT / "tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql").read_text(encoding="utf-8")
+        def body(name, text):
+            return re.search(rf"(?ms)^CREATE OR REPLACE FUNCTION sokhach\.{name}\(.*?END \$\$;", text).group()
+        for name in ("record_mark", "_mark_json"):
+            self.assertNotEqual(body(name, block), body(name, images))
+            block = block.replace(body(name, block), body(name, images))
+        self.assertIn(block, functions)
+        for name in ("add_mark_image", "get_mark_image"):
+            self.assertEqual(body(name, images), body(name, functions))
+        table = re.search(r"(?ms)^CREATE TABLE IF NOT EXISTS sokhach\.mark_image\(.*?AND image_id IS NULL\)\);\n", images).group()
+        self.assertIn(table, schema)
         for table in ("zalo_link", "contact_mark"):
             with self.subTest(table=table):
                 created = re.search(rf"(?ms)^CREATE TABLE IF NOT EXISTS sokhach\.{table} \(.*?^\);\n", migration).group()

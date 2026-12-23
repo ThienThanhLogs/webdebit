@@ -557,6 +557,12 @@ async function withPage(fn, setup = () => {}) {
     if (url.pathname.startsWith('/api/v7/marks')) {
       const marks = world.marks ??= [], chunks = [];
       if (world.marksOff) { send(404, { error: 'NOT_FOUND' }); return; }
+      const pictures = world.markImages ??= [];   // { id, content_type, data_base64 }; đưa lại đúng ảnh cũ thì trả mã cũ
+      if (url.pathname === '/api/v7/marks/image') {
+        const picture = pictures.find(item => item.id === Number(url.searchParams.get('id')));
+        if (picture) send(200, picture); else send(422, { error: 'IMAGE_NOT_FOUND', message: 'Không tìm thấy ảnh.' });
+        return;
+      }
       if (req.method === 'GET') { send(200, { marks: [...marks].reverse() }); return; }
       req.on('data', chunk => chunks.push(chunk));
       req.on('end', () => {
@@ -565,13 +571,18 @@ async function withPage(fn, setup = () => {}) {
         (world.markPosts ??= []).push({ path: url.pathname, body });
         if (fail === 'down') { send(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' }); return; }
         let row;
-        if (url.pathname.endsWith('/cancel')) {
+        if (url.pathname.endsWith('/images')) {
+          const { content_type, data_base64 } = body;
+          let picture = pictures.find(item => item.data_base64 === data_base64);
+          if (!picture) pictures.push(picture = { id: 501 + pictures.length, content_type, data_base64 });
+          row = { image_id: picture.id };
+        } else if (url.pathname.endsWith('/cancel')) {
           row = marks.find(item => item.id === body.id);
           if (row.cancelled_at) { send(409, { error: 'MARK_ALREADY_CANCELLED', message: 'Dấu này đã được bỏ.' }); return; }
           Object.assign(row, { cancelled_at: '2026-10-20T03:00:00Z', cancel_reason: body.reason });
         } else {
           row = marks.find(item => item.idempotency_key === body.idempotency_key);
-          if (!row) marks.push(row = { id: marks.length + 1, created_by: 'lan@thu.test', created_name: 'Lan', created_at: '2026-10-20T03:00:00Z', cancelled_at: null, ...body });
+          if (!row) marks.push(row = { id: marks.length + 1, created_by: 'lan@thu.test', created_name: 'Lan', created_at: '2026-10-20T03:00:00Z', cancelled_at: null, image_id: null, ...body });
         }
         if (fail === 'late') { send(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' }); return; }
         send(200, row);

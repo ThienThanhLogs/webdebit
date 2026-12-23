@@ -89,6 +89,7 @@ DECLARE
       'record_reminder(bigint,text)', 'get_reminders()', 'get_receipt_book(date)', 'get_trip_month(date)', 'find_container(text)', 'find_duplicate_containers(integer)', 'get_month_customers(date)', 'get_month_end_totals(date,date)', 'get_activity(date)',
       'link_zalo(text,bigint)', 'unlink_zalo(text,bigint,text)', 'get_zalo_links()',
       'record_mark(jsonb)', 'cancel_mark(bigint,text)', 'get_marks(bigint,text)',
+      'add_mark_image(bigint,text,bytea)', 'get_mark_image(bigint,bigint)',  -- GHI-CHU-KHACH-01
       'record_cash_review(jsonb)', 'get_cash_reviews(jsonb)',  -- ZALO-THU-CHI-01 PR-3
       'get_safety_net(jsonb)',  -- LUOI-AN-TOAN-01: máy canh, chỉ app
       'schema_level()'];  -- Audit SQL 23/11/2026 (F1): API bắt tay mức lược đồ

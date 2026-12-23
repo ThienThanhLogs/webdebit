@@ -97,16 +97,16 @@ BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
-// Giấy nhớ của khách (GHI-CHU-KHACH-01): ghi, gỡ được ngay trên bản thử; tải lại trang thì về hai tờ này.
+// Giấy nhớ của khách (GHI-CHU-KHACH-01): ghi, gỡ, thêm ảnh được ngay trên bản thử; tải lại trang thì về các tờ này.
 const marks = [
   { id: 1, kind: 'note', note: 'Gửi debit note trước ngày 5, kế toán bên khách chốt sổ sớm.', created_by: 'minh@thu.test', created_name: 'Minh', created_at: `${prev}T03:00:00Z`, cancelled_at: null },
-  { id: 2, kind: 'note', note: 'Gọi chị Hoa buổi chiều', created_by: 'lan@thu.test', created_name: 'Lan', created_at: `${cur}T03:00:00Z`, cancelled_at: null },
+  { id: 2, kind: 'note', note: 'Gọi chị Hoa buổi chiều', image_id: 1, created_by: 'lan@thu.test', created_name: 'Lan', created_at: `${cur}T03:00:00Z`, cancelled_at: null },
 ];
 const justNow = `${parts[0]}-${pad(parts[1])}-${pad(parts[2])}T09:00:00+07:00`;   // hôm nay, giờ VN
 BanThu.on('GET', '/api/v7/marks', () => ({ marks: [...marks].reverse() }));
 BanThu.on('POST', '/api/v7/marks', body => {
-  if (body?.kind !== 'note' || !String(body.note ?? '').trim()) throw BanThu.fail(422, 'INVALID_MARK', 'Bản thử cần chữ của ghi chú.');
-  marks.push({ id: marks.length + 1, kind: 'note', note: body.note, created_by: 'lan@thu.test', created_name: 'Lan', created_at: justNow, cancelled_at: null });
+  if (body?.kind !== 'note' || !(String(body.note ?? '').trim() || body.image_id)) throw BanThu.fail(422, 'INVALID_MARK', 'Bản thử cần chữ hoặc ảnh của ghi chú.');
+  marks.push({ id: marks.length + 1, kind: 'note', note: body.note ?? null, image_id: body.image_id ?? null, created_by: 'lan@thu.test', created_name: 'Lan', created_at: justNow, cancelled_at: null });
   return marks.at(-1);
 });
 BanThu.on('POST', '/api/v7/marks/cancel', body => {
@@ -114,6 +114,27 @@ BanThu.on('POST', '/api/v7/marks/cancel', body => {
   if (!row) throw BanThu.fail(422, 'MARK_NOT_FOUND', 'Không tìm thấy dấu này.');
   row.cancelled_at = justNow;
   return row;
+});
+// Ảnh mẫu vẽ tại chỗ, không phải giấy tờ thật.
+const pictures = [];
+BanThu.on('GET', '/api/v7/marks/image', (body, query) => {
+  if (!pictures.length) {
+    const canvas = document.createElement('canvas'), pen = Object.assign(canvas, { width: 420, height: 560 }).getContext('2d');
+    pen.fillStyle = 'white'; pen.fillRect(0, 0, 420, 560);
+    pen.fillStyle = 'black'; pen.font = 'bold 30px sans-serif'; pen.fillText('GIẤY HẸN (mẫu)', 40, 70);
+    pen.font = '24px sans-serif';
+    ['Gặp: chị Hoa', 'Giờ: 14:00 – 16:00', 'Mang theo: bill gốc,', '2 bản debit note'].forEach((line, index) => pen.fillText(line, 40, 140 + index * 48));
+    pen.strokeRect(20, 20, 380, 520);
+    pictures.unshift({ id: 1, content_type: 'image/png', data_base64: canvas.toDataURL('image/png').split(',')[1] });
+  }
+  const picture = pictures.find(item => item.id === Number(query.get('id')));
+  if (!picture) throw BanThu.fail(422, 'IMAGE_NOT_FOUND', 'Không tìm thấy ảnh.');
+  return picture;
+});
+BanThu.on('POST', '/api/v7/marks/images', body => {
+  const id = 100 + pictures.length;
+  pictures.push({ id, content_type: body.content_type, data_base64: body.data_base64 });
+  return { image_id: id };
 });
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));

@@ -398,6 +398,8 @@ NGAY_THU_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17
 # CUOC-TAU-TRA-HO-01 18/12/2026: bản _vat_exempt, _vat_exempt_legacy, _change_fee_type, _change_legacy, get_ledger hiện hành; chạy sau
 # mỗi lần chạy NGAY_THU_GOC_MIGRATION, VAT_SO_MIGRATION, VAT_SO_GOC_MIGRATION hay 2026-12-13-v7-khoa-ten-bao-hiem.sql.
 CUOC_TAU_TRA_HO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-18-v7-cuoc-tau-tra-ho.sql"
+# GHI-CHU-KHACH-01 (23/12/2026): bản _mark_json/record_mark hiện hành; chạy sau audit-kien-truc.
+ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"
