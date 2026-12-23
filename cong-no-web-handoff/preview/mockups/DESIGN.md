@@ -212,7 +212,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 | Tiêu điểm khi mở | Hộp | Ô nhập đầu tiên | Nút "Thôi" |
 | Chữ đã gõ | | Giữ làm nháp | |
 
-- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang.
+- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang. Ô chỉ để xem số (chọn tháng ở hộp VAT) thì không thành nháp: trang khai `hasDraft`.
 - Hộp nhập bắt buộc có `draftKey`: thiếu thì `CongNoModal.open` ném lỗi ngay khi mở, để không hộp nhập nào Đóng hay Esc mà lặng lẽ bỏ chữ đã gõ.
 - Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đã sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp".
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
@@ -271,6 +271,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: người dùng muốn nhớ một điều về một ô, chữ ngắn, không phải việc phải làm và không đổi số nào.
    - Không dùng khi: chữ đó là việc chờ trả lời (mẫu 6); là lý do bắt buộc của một lệnh tiền (hỏi ngay trong lệnh); cần nhiều người trao đổi qua lại.
    - Bắt buộc: thêm bằng chuột phải ở chính ô đó (Shift+F2 khi dùng phím), không bắt ra cuối dòng; ô đang gõ hay đang bôi chữ thì để menu của trình duyệt; góc khác màu với dấu việc phải làm, dòng không cao thêm; cột bị ẩn thì ghi chú hiện ở ô khác kèm tên cột; rê chuột và Tab đều đọc đủ chữ, có người ghi và ngày; bấm ô vẫn là sửa ô; bấm ra ngoài thì ghi, lệnh bị từ chối thì khung mở lại đúng chữ vừa gõ; chép ô không kèm ghi chú; Lịch sử giữ chữ cũ.
+10. **Hộp nhỏ cạnh ô** (`so-khach-v7-fee-ui.js`, kiểu `.fee-drawer`; đặt chỗ bằng `ctx.placeAtCell`)
+   - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
+   - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
+   - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con và dòng thêm chung một bảng, số thẳng một mép, không nhắc lại tổng hàng đã có; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
 
 ## Cấu trúc 3 trang (đề xuất)
 

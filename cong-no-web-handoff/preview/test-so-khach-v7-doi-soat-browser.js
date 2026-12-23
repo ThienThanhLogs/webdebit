@@ -202,7 +202,7 @@ test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái
   const heads = () => page.locator('.ledger-head th').allTextContents();
   const vat = () => page.locator('.vat-settings-open').evaluate(node => [node.dataset.tip, node.classList.contains('is-on')]);
   await goMonth(page, '2026-12');
-  assert.deepEqual(await vat(), ['VAT 8%: Trên đơn giá\nTháng 12/2026', true]);
+  assert.deepEqual(await vat(), ['VAT 8%: Đơn giá\nTháng 12/2026', true]);
   const now = await heads();
   assert.ok(now.includes('Neo') && now.includes('Ghép'), 'tháng hiện tại hiện đủ cột phí');
   await page.locator('.fee-cols-toggle').click();

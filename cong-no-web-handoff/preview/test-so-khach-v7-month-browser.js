@@ -107,7 +107,8 @@ test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần
 }, nineMonths));
 
 // Người dùng báo 10/12/2026: có việc hiện phía trên thanh chip (không dính) thì mỗi lần đổi tháng trang trượt xuống bằng chiều cao đó. Đầu
-// tháng còn trong tầm nhìn thì bấm chip không cuộn. Bảng chuyến cũng bắt đầu ở đúng một chỗ dù tháng nào có bao nhiêu phiếu thu.
+// tháng còn trong tầm nhìn thì bấm chip không cuộn. Bảng chuyến cũng bắt đầu ở đúng một chỗ, riêng tháng từ ba phiếu thu trở lên thì thấp hơn
+// đúng một dòng phiếu (phiếu thu một cột, người dùng chốt 23/12/2026).
 test('Bấm chip khi đầu tháng còn thấy: trang đứng yên, việc ở trên, thanh chip và bảng chuyến không bị kéo đi', async () => withPage(async ({ page }) => {
   const geo = () => page.evaluate(() => { const top = selector => Math.round(document.querySelector(selector).getBoundingClientRect().top);
     return { y: Math.round(scrollY), task: top('.book-tasks .loc-bar'), chips: top('.month-chips'), table: top('.trip-toolbar') }; });
@@ -121,7 +122,7 @@ test('Bấm chip khi đầu tháng còn thấy: trang đứng yên, việc ở t
     await page.locator(`.month-chip[data-month="${key}"]`).click();
     await page.locator(`#thang-${key} .month-body`).waitFor();
     await page.waitForTimeout(300);   // html cuộn mượt: chờ hết một lượt cuộn nếu có
-    assert.deepEqual(await geo(), before, `bấm ${key}`);
+    assert.deepEqual(await geo(), { ...before, table: before.table + (key === MONTHS[7] ? 32 : 0) }, `bấm ${key}`);   // chỉ MONTHS[7] có phiếu, năm phiếu
   }
 }, world => {
   nineMonths(world);

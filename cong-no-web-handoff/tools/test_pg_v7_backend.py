@@ -34,6 +34,8 @@ from pg_v7_harness import (
     SCHEMA,
     SHEET_MIGRATION,
     SYNC_MIGRATION,
+    VAT_TUNG_KHOAN_MIGRATION,
+    VAT_TUNG_KHOAN_ROLLBACK,
     ZALO_GROUP_MIGRATION,
     HarnessError,
     Pg,
@@ -57,6 +59,7 @@ from pg_v7_harness import (
     version,
 )
 from test_pg_v7_backend_activity import check_activity
+from test_pg_v7_backend_anh_giay_nho import check_anh_giay_nho
 from test_pg_v7_backend_audit_kien_truc import check_audit_kien_truc
 from test_pg_v7_backend_audit_sql import check_audit_sql
 from test_pg_v7_backend_bang_thu import check_bang_thu
@@ -172,8 +175,11 @@ from test_pg_v7_backend_vat import (
     check_vat,
     check_vat_so_goc,
     check_vat_so_goc_migration,
+    check_vat_tung_khoan,
+    check_vat_tung_khoan_migration,
 )
 from test_pg_v7_backend_xoa_dong import check_delete_rows
+from test_pg_v7_backend_xoa_phi import check_void_trip_fees
 from test_pg_v7_backend_zalo_group import check_zalo_group
 
 # Other V7 tools import these from here.
@@ -323,6 +329,9 @@ CASES.append(case("VAT-SO.01", "BEHAVIOR", "Per-book VAT: unit price or whole tr
                   check="vat", functions=("set_customer_vat", "get_ledger", "adjust_trip")))
 CASES.append(case("VAT-SO.02", "BEHAVIOR", "VAT on old Sheet rows: preview equals write, typed-VAT and locked-month guards, one charge view",
                   check="vat_so_goc", functions=("preview_customer_vat", "set_customer_vat", "get_ledger", "get_month_customers")))
+CASES.append(case("VAT-SO.04", "BEHAVIOR", "VAT per month and per fee at 8% or 10%: random settings on web and original-book rows match an independent "
+                  "calculation, preview equals write, single months restore the next one, later fees follow the default (VAT-SO-03)",
+                  check="vat_tung_khoan", functions=("preview_customer_vat", "set_customer_vat", "_vat_want", "get_ledger", "adjust_trip")))
 CASES.append(case("VAT-SO.03", "BEHAVIOR", "PS fee split on a whole-row VAT book: moving a fee to or from the VAT-exempt type changes "
                   "month money, so the same command reallocates; no month over-allocated (SOAT-TIEN-01)",
                   check="ps_fee_vat_row", functions=("rewrite_trip_fees", "reallocate", "set_customer_vat")))
@@ -334,10 +343,17 @@ CASES.append(case("COT-CUOC-TAU.01", "BEHAVIOR", "Ocean fee always subtracts (ro
                   check="cuoc_tau", functions=("set_trip_domestic", "set_trip_fee_type", "set_book_fee_columns", "get_ledger")))
 CASES.append(case("CUOC-TAU-TRA-HO.01", "BEHAVIOR", "Ocean freight paid on behalf is owed without VAT and its name is locked; domestic share of an "
                   "original-book row is audited, leaves money unchanged, refuses locked months",
-                  check="cuoc_tau_tra_ho", functions=("edit_legacy_trip", "_change_legacy", "_vat_exempt", "_vat_exempt_legacy", "rename_fee_type", "get_ledger")))
+                  check="cuoc_tau_tra_ho", functions=("edit_legacy_trip", "_change_legacy", "_vat_exempt_types", "_vat_flip", "rename_fee_type", "get_ledger")))
 CASES.append(case("GHI-CHU.01", "BEHAVIOR", "Cell notes on web trips (any status) and original-book rows: audited, retried, removed; money, "
                   "allocations and the ledger body unchanged; machines blocked by the month lock, people not",
                   check="ghi_chu", functions=("set_cell_note", "get_cell_notes")))
+CASES.append(case("GIAY-NHO.01", "BEHAVIOR", "Customer note pictures: stored once per book, kept through edits, refused for other books, bad types and "
+                  "oversize; money and book versions unchanged",
+                  check="anh_giay_nho", functions=("add_mark_image", "get_mark_image", "record_mark")))
+# Sổ của ca này có VAT, nên chạy sau CAN-DU.01, KHOA-CHU.01: các ca đó chạy lại migration cũ, bản view chưa biết VAT.
+CASES.append(case("XOA-PHI-MOT-LENH.01", "BEHAVIOR", "Void many fee lines in one command: same money as one by one (VAT, legacy row, FIFO), one "
+                  "event listing every line, one reallocation, all or nothing, same-key retry",
+                  check="void_trip_fees", functions=("void_trip_fees", "void_trip_fee", "get_ledger")))
 CASES.append(case("BAO-CAO-THANG.03", "BEHAVIOR", "Month report trips carry status, debt month, unit price, fee and amount equal to the ledger trip rows (row VAT included, pending and unpriced stay null); legacy rows priced like _legacy_current; read only", check="bao_cao_thang_gia", functions=("get_trip_month",)))
 CASES.append(case("VCL-GIU.01", "BEHAVIOR", "Keep one Sheet task with audit, unchanged money, retry and validation", check="sheet_keep", functions=("keep_sheet_task",)))
 
@@ -377,9 +393,9 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
-          "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
+          "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "void_trip_fees": check_void_trip_fees, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
           "fee_intent_after_price": check_fee_intent_after_price,
           "future_receipt": check_future_receipt, "void_get": check_void_get,
@@ -716,6 +732,44 @@ def check_migration(pg: Pg) -> None:
     copy.rejects("BEGIN; SET LOCAL session_replication_role=replica; INSERT INTO sokhach.cell_note_rev(customer_id,trip_id,cell,note,"
                  "created_by_event) VALUES (1,1,'route','FAKE',1); SET LOCAL session_replication_role=origin; "
                  + bo_ghi_chu.replace("BEGIN;", "", 1), message="CELL_NOTES_IN_USE")
+    # GHI-CHU-KHACH-01: bảng ảnh giấy nhớ, cột image_id, hai hàm và record_mark mới; cùng cách kiểm.
+    anh, bo_anh = ((ROOT / f"cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh{tail}.sql").read_text(encoding="utf-8")
+                   for tail in ("", ".rollback"))
+    copy.sql(anh)
+    copy.sql(anh)
+    copy.sql(bo_anh)
+    copy.true("to_regclass('sokhach.mark_image') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='sokhach'::regnamespace "
+              "AND proname IN ('add_mark_image','get_mark_image')) AND NOT EXISTS(SELECT 1 FROM pg_attribute WHERE NOT attisdropped "
+              "AND attrelid='sokhach.contact_mark'::regclass AND attname='image_id')", "ghi-chu-khach-anh rollback left objects")
+    copy.sql(anh)
+    copy.rejects("BEGIN; SET LOCAL session_replication_role=replica; INSERT INTO sokhach.mark_image(customer_id,sha256,content_type,data,created_by) "
+                 "VALUES (1,repeat('a',64),'image/png','x','FAKE'); SET LOCAL session_replication_role=origin; "
+                 + bo_anh.replace("BEGIN;", "", 1), message="MARK_IMAGES_IN_USE")
+    # XOA-PHI-MOT-LENH-01: hàm xóa nhiều khoản phụ phí; nâng hai lượt, rollback bỏ hàm, rồi nâng lại. Catalog so ở dưới.
+    xoa_phi = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql").read_text(encoding="utf-8")
+    copy.sql(xoa_phi)
+    copy.sql(xoa_phi)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regprocedure('sokhach.void_trip_fees(bigint,bigint,text,jsonb)') IS NULL AND "
+              "to_regprocedure('sokhach.void_trip_fee(bigint,bigint,text,bigint)') IS NOT NULL", "xoa-nhieu-phi rollback left the function")
+    copy.sql(xoa_phi)
+    # VAT-SO-03: nâng hai lượt, rollback trả đúng phép VAT và sáu hàm bản trước, bỏ phần mới, rồi nâng lại. Catalog so ở dưới; số tiền
+    # của sổ đang có VAT kiểm ở check_vat_tung_khoan_migration.
+    vat_khoan, bo_vat_khoan = (path.read_text(encoding="utf-8") for path in (VAT_TUNG_KHOAN_MIGRATION, VAT_TUNG_KHOAN_ROLLBACK))
+    everything = ("SELECT jsonb_build_object('functions',(SELECT jsonb_object_agg(oid::regprocedure::text,pg_get_functiondef(oid)||coalesce(proacl::text,'')) "
+                  "FROM pg_proc WHERE pronamespace='sokhach'::regnamespace),'views',(SELECT jsonb_object_agg(viewname,definition) FROM pg_views "
+                  "WHERE schemaname='sokhach'),'constraints',(SELECT jsonb_object_agg(conname,pg_get_constraintdef(oid)) FROM pg_constraint "
+                  "WHERE conrelid='sokhach.customer_vat'::regclass),'columns',(SELECT jsonb_agg(attname ORDER BY attnum) FROM pg_attribute "
+                  "WHERE attrelid='sokhach.customer_vat'::regclass AND attnum>0 AND NOT attisdropped))")
+    before_vat = json.loads(copy.value(everything))
+    copy.sql(vat_khoan)
+    copy.sql(vat_khoan)
+    copy.sql(bo_vat_khoan)
+    after_vat = json.loads(copy.value(everything))
+    require(after_vat == before_vat, "vat-tung-khoan rollback did not restore: "
+            f"{[(k, x) for k in before_vat for x in (before_vat[k] if isinstance(before_vat[k], dict) else [k]) if before_vat[k] != after_vat[k]][:9]}")
+    copy.sql(bo_vat_khoan)
+    copy.sql(vat_khoan)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -762,7 +816,7 @@ def check_migration(pg: Pg) -> None:
     # Chạy lại một migration cũ kéo hàm khác về bản cũ (audit SQL F1): checker phải đỏ và chỉ đúng tên hàm, rồi xanh khi nâng lại.
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-19-v7-audit-kien-truc.sql").read_text(encoding="utf-8"))
     copy.rejects(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker,
-                 message="catalog differs from repo manifest: functions (1): edit_trip_info(bigint,bigint,text,bigint,text,text);")
+                 message="catalog differs from repo manifest: functions (2): edit_trip_info(bigint,bigint,text,bigint,text,text), record_mark(jsonb);")
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-audit-sql.sql").read_text(encoding="utf-8"))
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-dieu-chinh-theo-gia.sql").read_text(encoding="utf-8"))
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-so-gon.sql").read_text(encoding="utf-8"))
@@ -776,6 +830,8 @@ def check_migration(pg: Pg) -> None:
     copy.sql(qua_khoa)  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger, get_price_status hiện hành
     copy.sql(ngay_thu)  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_dashboard_debt, get_receipt_book hiện hành
     copy.sql(tra_ho)  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    copy.sql(anh)  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
+    copy.sql(vat_khoan)  # VAT-SO-03: phép VAT, bốn hàm đọc, xem trước và lệnh đặt VAT hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
     check_migrate_tool(pg, db)
@@ -843,6 +899,7 @@ def check_migration(pg: Pg) -> None:
             "shipper reader repair changed fake balances")
     # Mốc đã có từ VAT-SO-01: tháng khóa hoặc khoản đúng 8% đơn giá thì migration không được ghi.
     check_vat_so_goc_migration(copy)
+    check_vat_tung_khoan_migration(copy)
 
 
 def main() -> int:
@@ -858,6 +915,7 @@ def main() -> int:
     ap.add_argument("--khach-web-only", action="store_true", help="focused web-created book and booking name checks")
     ap.add_argument("--activity-only", action="store_true", help="focused activity-by-day checks")
     ap.add_argument("--vat-only", action="store_true", help="focused per-book VAT checks (VAT-SO-01)")
+    ap.add_argument("--giay-nho-only", action="store_true", help="focused customer note picture checks (GHI-CHU-KHACH-01)")
     ap.add_argument("--ghi-chu-only", action="store_true", help="focused cell note checks (GHI-CHU-CHUYEN-01)")
     ap.add_argument("--bao-cao-thang-only", action="store_true", help="focused month report trip price checks (BAO-CAO-THANG-03)")
     mode = ap.add_mutually_exclusive_group()
@@ -873,6 +931,7 @@ def main() -> int:
                 and (not args.activity_only or c["id"] == "HOAT-DONG.01")
                 and (not args.vat_only or c["id"].startswith("VAT-SO."))
                 and (not args.bao_cao_thang_only or c["id"] == "BAO-CAO-THANG.03")
+                and (not args.giay_nho_only or c["id"] in ("GIAY-NHO.01", "ZALO-GROUP.01"))
                 and (not args.ghi_chu_only or c["id"] == "GHI-CHU.01")
                 and (not args.fee_migration_only or c["id"] == "CSM.03")]
     if args.list:

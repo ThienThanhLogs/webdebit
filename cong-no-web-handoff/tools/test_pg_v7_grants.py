@@ -55,6 +55,7 @@ READ.add('get_month_end_totals(date,date)')  # TONG-NO-THANG-01: tổng nợ cu�
 APP_READ.add('get_ledger_events(bigint)')  # MO-SO-NHANH-02: khung Lịch sử của trang, không cấp reader
 APP_READ.add('get_activity(date)')  # HOAT-DONG-01: việc đã ghi theo ngày, có trước → sau như Lịch sử, không cấp reader
 APP_READ.add('get_safety_net(jsonb)')  # LUOI-AN-TOAN-01: lưới an toàn của máy canh (v7app), không cấp reader
+APP_READ.add('get_mark_image(bigint,bigint)')  # GHI-CHU-KHACH-01: ảnh người dùng dán, không cấp reader
 APP_READ.add('get_cell_notes(bigint)')  # GHI-CHU-CHUYEN-01: chữ gõ tay của người dùng, không cấp reader
 APP_READ.add('schema_level()')  # audit SQL 23/11/2026 (F1): API bắt tay mức lược đồ, không cấp reader
 READ.update({'get_zalo_links()', 'get_marks(bigint,text)'})  # ZALO-GROUP-01: ai vào app cũng xem được gắn sổ và dấu
@@ -71,6 +72,7 @@ WRITE = {
     'undo_sheet_batch(bigint,bigint,text,jsonb)',
     'record_reminder(bigint,text)',  # NHAC-NO-01: ghi "đã nhắc", app ghi
     'link_zalo(text,bigint)', 'unlink_zalo(text,bigint,text)',  # ZALO-GROUP-01: gắn/bỏ gắn group, app ghi
+    'add_mark_image(bigint,text,bytea)',  # GHI-CHU-KHACH-01: ảnh của giấy nhớ, app ghi
     'record_mark(jsonb)', 'cancel_mark(bigint,text)',  # ZALO-GROUP-01: dấu tin, app ghi
     'record_cash_review(jsonb)',  # ZALO-THU-CHI-01 PR-3: xác nhận/sửa/loại khoản thu chi, app ghi
     'add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text)',
@@ -84,13 +86,14 @@ WRITE = {
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
     'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
     'set_cell_note(bigint,bigint,text,jsonb,text,text)',  # GHI-CHU-CHUYEN-01: ghi chú một ô, app ghi
-    'set_customer_vat(bigint,bigint,text,date,text,boolean)',  # VAT-SO-01, VAT-SO-02
-    'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
+    'set_customer_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-SO-01, VAT-SO-02, VAT-SO-03
+    'preview_customer_vat(bigint,jsonb)',  # VAT-SO-02, VAT-SO-03: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
     'preview_price_table(bigint,bigint,text,jsonb)',  # BANG-GIA-05: xem trước gọi lệnh lưu rồi hoàn tác, chỉ app
     'delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: xóa nhiều dòng một lệnh, chỉ app
     'preview_delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: tính thử rồi hoàn tác, chỉ app
     'edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)',  # SUA-DC-THANG-01: sửa điều chỉnh cả tháng, chỉ app
+    'void_trip_fees(bigint,bigint,text,jsonb)',  # XOA-PHI-MOT-LENH-01: xóa nhiều khoản phụ phí một lệnh, chỉ app
     'edit_trip_info(bigint,bigint,text,bigint,text,text)',
     'delete_trip(bigint,bigint,text,bigint)',
     'edit_legacy_trip(bigint,bigint,text,bigint,text,text)',
@@ -152,7 +155,9 @@ KNOWN_FUNCTIONS.add('find_duplicate_containers')
 KNOWN_FUNCTIONS.add('get_month_end_totals')  # TONG-NO-THANG-01
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
+KNOWN_FUNCTIONS.add('void_trip_fees')  # XOA-PHI-MOT-LENH-01
 KNOWN_FUNCTIONS.add('set_trip_domestic')  # COT-CUOC-TAU-01
+KNOWN_FUNCTIONS.update({'add_mark_image', 'get_mark_image'})  # GHI-CHU-KHACH-01
 KNOWN_FUNCTIONS.update({'set_cell_note', 'get_cell_notes'})  # GHI-CHU-CHUYEN-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
@@ -168,9 +173,8 @@ KNOWN_FUNCTIONS.update({'schema_level', '_catalog_manifest', '_catalog_view_text
                         'set_customer_archived'})  # audit SQL 23/11/2026 (F1, F8, F10)
 KNOWN_FUNCTIONS.add('_trip_current_row')  # audit SQL 23/11/2026 (F4): một chuyến cho ba lệnh ghi theo Sheet
 KNOWN_FUNCTIONS.update({'get_ledger_events', '_ledger_events'})  # MO-SO-NHANH-02
-KNOWN_FUNCTIONS.update({'_vat_at', '_vat_exempt', '_vat', '_trip_vat', '_trip_total',
-                        'set_customer_vat'})  # VAT-SO-01
-KNOWN_FUNCTIONS.update({'_row_vat', '_vat_exempt_legacy', 'preview_customer_vat'})  # VAT-SO-02
+KNOWN_FUNCTIONS.update({'_vat', '_trip_vat', '_trip_total', '_row_vat', 'set_customer_vat', 'preview_customer_vat'})  # VAT-SO-01, VAT-SO-02
+KNOWN_FUNCTIONS.update({'_vat_exempt_types', '_vat_set_at', '_vat_flip', '_vat_settings', '_vat_want', '_vat_by_set'})  # VAT-SO-03
 KNOWN_FUNCTIONS.add('_trip_amount')  # gom nợ chuyến 30/11/2026: không cấp EXECUTE cho vai nào
 KNOWN_FUNCTIONS.update({'keep_sheet_task', 'apply_sheet_price', 'set_customer_commodity', 'set_customer_transport', 'assign_sheet_trip',
                         'undo_sheet_batch'})  # Việc cần làm xử lý tại dòng 2/11/2026
@@ -180,6 +184,10 @@ def check_catalog(pg, *, extra_functions=frozenset(), extra_app=frozenset()):
     inventory = functions(pg)
     require({f['signature'].split('(')[0] for f in inventory} == KNOWN_FUNCTIONS | extra_functions,
             'function inventory changed; classify new functions explicitly before granting')
+    # Hàm nằm ngoài khối SET ROLE của file chuẩn thì thuộc superuser, mà hàm SECURITY DEFINER chạy bằng quyền của chủ nó.
+    stray = pg.value("SELECT coalesce(string_agg(p.oid::regprocedure::text,', '),'') FROM pg_proc p "
+                     "WHERE p.pronamespace='sokhach'::regnamespace AND pg_get_userbyid(p.proowner)<>'sokhach_owner'")
+    require(not stray, f'function not owned by sokhach_owner: {stray}')
     require({f['signature'] for f in inventory if f['signature'].startswith('_change_legacy(')} == {
         '_change_legacy(bigint,bigint,text,bigint,text,text,boolean)',
         '_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint)'}, 'unexpected legacy helper overload')

@@ -282,6 +282,9 @@ class ToolTests(unittest.TestCase):
                  {"from_month": "2026-12-01", "base": "none", "rate_pct": 8}]
         self.assertEqual([tools._vat({"vat": marks}, month)["vat"] for month in ("2026-09", "2026-10", "2026-11", "2026-12")], ["không", "có", "có", "không"])
         self.assertEqual(tools._vat({"vat": marks}, "2026-11"), {"vat": "có", "vat_tinh": "trên đơn giá", "vat_pct": 8, "vat_tu_thang": "2026-10"})
+        chosen = [*marks, {"from_month": "2027-01-01", "base": "custom", "rate_pct": 10, "price": True, "other": False, "except": [3]}]
+        self.assertEqual(tools._vat({"vat": chosen}, "2027-02"), {"vat": "có", "vat_tinh": "trên các khoản đã chọn ở hộp VAT",
+                                                                  "vat_pct": 10, "vat_tu_thang": "2027-01"})   # VAT-SO-03
         self.assertEqual((tools._vat({"vat": []}, "2026-11"), tools._vat({}, "2026-11")), ({"vat": "không"}, {}))   # thiếu trường thì không nói
 
     def test_debt_answer_carries_money_and_link_without_sheet_status(self):
@@ -823,7 +826,7 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(any("/sheet/" in url for _, url in self.opener.calls))
         self.assertNotIn("so_phieu_thu_tu_sheet", result["theo_viec"])   # phiếu từ Sheet gỡ 11/12/2026
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
-        self.assertEqual(result["theo_viec"]["so_chuyen_sheet_da_xoa"], {"so_so": 1, "so_viec": 2})
+        self.assertEqual(result["theo_viec"]["so_chuyen_booking_da_bo"], {"so_so": 1, "so_viec": 2})
         self.assertEqual([row["khach_id"] for row in result["cac_so"]], [3, 5, 2, 1, 4, 18, 13, 14, 15, 16])
         self.assertEqual(result["cac_so"][3]["viec"], {"so_chuyen_can_xem": 1})
         self.assertEqual((result["loai"], result["so_so_khong_hien"]), (None, 0))

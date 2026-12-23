@@ -52,7 +52,8 @@ def _sea_queue(runner, actor: str) -> dict[tuple[str, str], dict[str, Any]]:
     baseline = sheet.cached_load(sheet.load_baseline, sheet.SHEET_BASELINE_PATH)
     customers = sheet.with_display_names(runner.run("list_customers", {}, actor)).get("customers", [])
     queue = sheet.build_queue(snapshot, customers, baseline)
-    return {(report.container_key(item.get("container")), str(item.get("event_date") or "")[:10]): item for item in queue["items"]}
+    return {(report.container_key(item.get("container")), str(item.get("event_date") or "")[:10]): item for item in queue["items"]
+            if item.get("status") != "CANCELLED"}   # BOOKING-GACH-01: dòng bị gạch không che dòng còn sống cùng container
 
 
 def _road_queue(runner, actor: str) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[tuple[str, str], str]]:

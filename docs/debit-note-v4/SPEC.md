@@ -102,7 +102,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 
 - Số tiền: VND, phẩy ngăn nghìn (`1,070,000,000`), không phần lẻ. Số trừ đặt trong ngoặc `(6,594,000,000)`; dấu ngoặc đóng treo ra ngoài cột (`margin-right: -0.333em`).
 - Ngày: `04 Nov 2026`. Kỳ: `Nov 2026`.
-- Trường chưa có dữ liệu ghi `[Tên trường]`, ví dụ `[Issue date]`, `[Tax ID]`, `[Contact]`.
+- Trường chưa có dữ liệu ghi `[Tên trường]`, ví dụ `[Issue date]`, `[Bank]`. Riêng Tax ID, Tel, Email của công ty đứng tên: trống thì bỏ cả nhãn (người dùng 23/12/2026, [DEBIT-NOTE-09](../decisions/debit-note-09.md)).
 - Bản gửi khách: chỉ tiếng Anh và tiếng Trung. Không tiếng Việt, không mã QR, không chữ ký, không dấu.
 - Góc vuông, không bo tròn, không khung, không kẻ dọc. Màu nền là `#E6EBF2` ở tiêu đề bảng và `#F2F5F8` ở dòng không container (phí lẻ, điều chỉnh cả tháng; người dùng 03/12/2026, [DEBIT-NOTE-06](../decisions/debit-note-06.md)); thanh navy 6px ở mép trên.
 
@@ -185,7 +185,7 @@ Chạy trước khi dựng PDF. Phép nào sai thì không xuất, báo lỗi n�
   29/11/2026 theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).)
 - Địa chỉ HTH (có thể đã đổi đơn vị hành chính sau 01/07/2025).
 - Tên phí tiếng Trung (`单价`, `早装产生费用`, `拼柜` có thể đổi thành `包干价`, `堆存费`, `拖车费`). Giữ tên hiện tại.
-- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ. Cột VAT 8% tùy chọn theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).
+- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ. Cột VAT 8% hoặc 10% tùy chọn theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).
 
 Đưa thông tin công ty, thông tin ngân hàng và nhãn phí (Anh/Trung) vào **cấu hình**, không viết cứng trong template, để team sửa được mà không cần sửa code.
 

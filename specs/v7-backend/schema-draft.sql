@@ -662,6 +662,12 @@ CREATE TABLE IF NOT EXISTS sokhach.customer_vat(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL REFERENCES sokhach.customer(id),
  from_month date NOT NULL CHECK(extract(day FROM from_month)=1),base text NOT NULL CHECK(base IN('none','price','row')),
  rate_pct integer NOT NULL CHECK(rate_pct BETWEEN 1 AND 100),created_by_event bigint NOT NULL REFERENCES sokhach.event(id));
+-- VAT-SO-03: mốc 'custom' là bộ khoản tự chọn (tax_*); ba cách cũ để trống ba cột này, view v_vat_mark suy ra bộ khoản.
+ALTER TABLE sokhach.customer_vat ADD COLUMN IF NOT EXISTS tax_price boolean,ADD COLUMN IF NOT EXISTS tax_other boolean,ADD COLUMN IF NOT EXISTS tax_except bigint[];
+ALTER TABLE sokhach.customer_vat DROP CONSTRAINT IF EXISTS customer_vat_base_check;
+ALTER TABLE sokhach.customer_vat ADD CONSTRAINT customer_vat_base_check CHECK(base IN('none','price','row','custom'));
+ALTER TABLE sokhach.customer_vat DROP CONSTRAINT IF EXISTS customer_vat_custom_check;
+ALTER TABLE sokhach.customer_vat ADD CONSTRAINT customer_vat_custom_check CHECK(num_nonnulls(tax_price,tax_other,tax_except)=CASE WHEN base='custom' THEN 3 ELSE 0 END);
 CREATE INDEX IF NOT EXISTS customer_vat_lookup ON sokhach.customer_vat(customer_id,from_month,id);
 CREATE OR REPLACE TRIGGER customer_vat_immutable BEFORE UPDATE OR DELETE ON sokhach.customer_vat FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
@@ -694,6 +700,22 @@ CREATE TABLE IF NOT EXISTS sokhach.cell_note_rev(
  FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
 CREATE INDEX IF NOT EXISTS cell_note_rev_latest ON sokhach.cell_note_rev(customer_id,trip_id,legacy_row_id,cell,id DESC);
 CREATE OR REPLACE TRIGGER cell_note_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.cell_note_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
+-- GHI-CHU-KHACH-01: ảnh của giấy nhớ khách; không phải tiền. Dấu `note` có chữ, có ảnh hoặc cả hai. Cùng sổ dán lại đúng ảnh cũ thì dùng
+-- lại dòng cũ (customer_id, sha256). Chỉ thêm dòng: gỡ hay sửa tờ thì ảnh vẫn còn.
+CREATE TABLE IF NOT EXISTS sokhach.mark_image(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL REFERENCES sokhach.customer(id),
+ sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),content_type text NOT NULL CHECK(content_type IN('image/png','image/jpeg','image/webp')),
+ data bytea NOT NULL CHECK(octet_length(data) BETWEEN 1 AND 2097152),created_by text NOT NULL CHECK(btrim(created_by)<>''),
+ created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(id,customer_id),UNIQUE(customer_id,sha256));
+ALTER TABLE sokhach.mark_image ALTER COLUMN data SET STORAGE EXTERNAL;
+CREATE OR REPLACE TRIGGER mark_image_immutable BEFORE UPDATE OR DELETE ON sokhach.mark_image FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+ALTER TABLE sokhach.contact_mark ADD COLUMN IF NOT EXISTS image_id bigint;
+ALTER TABLE sokhach.contact_mark DROP CONSTRAINT IF EXISTS contact_mark_image_fkey;
+ALTER TABLE sokhach.contact_mark ADD CONSTRAINT contact_mark_image_fkey FOREIGN KEY(image_id,customer_id) REFERENCES sokhach.mark_image(id,customer_id);
+ALTER TABLE sokhach.contact_mark DROP CONSTRAINT IF EXISTS contact_mark_check;
+ALTER TABLE sokhach.contact_mark ADD CONSTRAINT contact_mark_check CHECK((kind='note' AND amount_vnd IS NULL AND on_date IS NULL AND (note IS NOT NULL OR image_id IS NOT NULL))
+ OR (kind<>'note' AND amount_vnd IS NOT NULL AND on_date IS NOT NULL AND image_id IS NULL));
 CREATE TRIGGER trip_immutable BEFORE UPDATE OR DELETE ON sokhach.trip
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_price_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_rev
@@ -1773,8 +1795,8 @@ BEGIN
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
-        'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)::text END,
-        'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)::text END,
+        'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
+        'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -1786,7 +1808,7 @@ BEGIN
             (p.other_fee_vnd IS NOT NULL AND (t.container IS NULL OR t.container='')))
     INTO v_trips,v_pending FROM sokhach.v_trip_current t
     LEFT JOIN LATERAL (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-        WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
+        WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_set_at(t.customer_id,t.debt_month) vat ON true
     -- Audit SQL 23/11/2026 (F4): lý do lúc dán đọc một lượt: mỗi event tạo chuyến của sổ bung mảng `trips` đúng một lần
     -- (trước: mỗi chuyến bung lại cả mảng của lô nó, bậc hai theo cỡ lô).
     LEFT JOIN (SELECT (x->>'trip_id')::bigint AS trip_id, x->>'review_reason' AS reason
@@ -1859,9 +1881,11 @@ BEGIN
         'pending_count',v_pending,'trips',v_trips,'adjustments',v_adjustments,
         'receipts',v_receipts,'opening',v_opening,'source_exceptions',v_flags,
         'legacy_rows',v_legacy,'events',v_events,
-        -- VAT-SO-01: các mốc VAT của sổ, cũ → mới; tháng M dùng mốc cuối có from_month ≤ M.
-        'vat',coalesce((SELECT jsonb_agg(jsonb_build_object('from_month',v.from_month,'base',v.base,'rate_pct',v.rate_pct)
-            ORDER BY v.from_month,v.id) FROM sokhach.customer_vat v WHERE v.customer_id=get_ledger.customer_id),'[]'::jsonb),
+        -- VAT-SO-01/03: các mốc VAT của sổ, cũ → mới; tháng M dùng mốc cuối có from_month ≤ M. `except`: loại phụ phí ngược với `other`.
+        'vat',coalesce((SELECT jsonb_agg(jsonb_build_object('from_month',v.from_month,'base',v.base,'rate_pct',v.rate_pct,
+            'price',v.price,'other',v.other,'except',v.except_ids)
+            ORDER BY v.from_month,v.id) FROM sokhach.v_vat_mark v WHERE v.customer_id=get_ledger.customer_id),'[]'::jsonb),
+        'vat_exempt',sokhach._vat_exempt_types(),
         'outgoing_offsets',coalesce((SELECT jsonb_agg(jsonb_build_object(
             'offset_pair_id',p.id,'pid',p.source_pid,'date',p.date,'method','CẤN TRỪ',
             'amount_vnd',(-p.amount_vnd)::text,'void_reason',p.void_reason,

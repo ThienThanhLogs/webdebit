@@ -18,7 +18,7 @@ GROUPS = (
 )
 KEYS = tuple(key for _group, keys in GROUPS for key in keys)
 # Tên việc bot nói, theo chữ của trang.
-WORDS = {"missing": "chuyen_chua_gia", "removed": "chuyen_sheet_da_xoa",
+WORDS = {"missing": "chuyen_chua_gia", "removed": "chuyen_booking_da_bo",
          "trips_new": "chuyen_moi_tu_sheet", "trips_check": "chuyen_can_xem", "pending": "chuyen_cho_kiem",
          "baseline": "chua_co_so_du_dau", "commodity": "chua_ghi_mat_hang", "transport": "chua_ghi_cang_bo",
          "ps": "phu_phi_ps", "text_diff": "o_chu_khac_sheet"}
@@ -68,7 +68,7 @@ def books(data: object, dashboard: object, unsorted_rows: list[dict]) -> list[di
 
 
 def rank(book: dict) -> int:
-    """Thứ tự của bảng Dọn chi tiết: sổ có chuyến Sheet đã xóa trước, rồi nhiều chuyến chưa giá (phiếu và giá từ Sheet gỡ 11/12/2026)."""
+    """Thứ tự của bảng Dọn chi tiết: sổ có chuyến booking đã bỏ trước, rồi nhiều chuyến chưa giá (phiếu và giá từ Sheet gỡ 11/12/2026)."""
     money = any(count(book, key) for key in GROUPS[0][1])
     return (1_000_000 if count(book, "removed") else 0) + count(book, "missing") + (1 if money else 0)
 
