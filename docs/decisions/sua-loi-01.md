@@ -23,7 +23,8 @@ nguyên thì không tính. Không chắc thì coi là đụng tiền.
 
 Thu hẹp quyền tự merge ở [`CLAUDE.md`](../../CLAUDE.md) (28/10/2026) và quyền tự triển khai, tự nạp ở
 [`DEPLOY-CLAUDE-01`](deploy-claude-01.md), [`TU-LAM-01`](tu-lam-01.md): riêng bản sửa lỗi đụng tiền phải qua bước 2 trước. Việc khác
-giữ nguyên quyền tự làm. Không đổi luật tiền, dữ liệu, quyền đăng nhập hay check bắt buộc trên GitHub. Luật này là lời dặn cho Claude;
+giữ nguyên quyền đang có; lỗi hiện trên màn, đụng tiền hay không, còn theo
+[`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md). Không đổi luật tiền, dữ liệu, quyền đăng nhập hay check bắt buộc trên GitHub. Luật này là lời dặn cho Claude;
 GitHub không tự chặn PR thiếu bước 2.
 
 ## Ngày / nguồn

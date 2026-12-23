@@ -14,6 +14,7 @@ allowed-tools: Bash(npm run check), Bash(npm run check:may), Bash(node --test *)
 3. `npm run check:may` (bỏ bộ test trình duyệt đầy đủ, GitHub chạy; sửa màn nào thì thêm `node --test <file test trình duyệt của màn>`). Ghi rõ bước nào SKIP. Bộ đầy đủ kiểm bằng `ci-ok` sau khi push ([lý do](../../../docs/development.md#test-trình-duyệt-chạy-trên-github)).
 4. Đọc diff: tên khách, số dư thật, Sheet ID, chi tiết SSH, quy tắc tiền khớp `AGENTS.md`.
 5. Nếu đổi cấu trúc hoặc thành phần Harness: `MAP.md` đã cập nhật.
+6. PR có thay đổi nhìn thấy trên web: mở PR nháp, nội dung ghi màn nào, trước → sau; chờ người dùng xem ở máy và đồng ý mới merge ([`GIAO-DIEN-CHO-DUYET-01`](../../../docs/decisions/giao-dien-cho-duyet-01.md)).
 
 **Hoàn thành khi:** có báo cáo gồm lệnh đã chạy, kết quả thật, các SKIP và việc còn lại.
 
