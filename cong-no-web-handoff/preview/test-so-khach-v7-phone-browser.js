@@ -133,6 +133,38 @@ test('điện thoại 390px: mỗi phiếu thu một dòng 44px, đủ ngày, h�
     allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '12345000', superseded_by_event: null }] });
 }));
 
+test('điện thoại 390px: ô ghi chú phiếu thu bấm chỗ nào cũng trúng, kể cả ghi chú hai chữ; cấn trừ bấm đúng tên sổ kia mới sang sổ; đang gõ thì không gì che ô', async () => withPage(async ({ page, world }) => {
+  await phone(page);
+  const more = page.locator('.pay-fold:visible');
+  if (await more.count()) await more.click();
+  // Chạm ở góc trên trái, góc dưới phải của ô ghi chú, và ngay giữa tên sổ bên kia: trúng phần nào?
+  const hits = await page.locator('.pay-list tr.pay-row').evaluateAll(rows => rows.map(row => {
+    row.scrollIntoView({ block: 'center' });
+    const cell = row.querySelector('.pay-reference').getBoundingClientRect(), name = row.querySelector('.offset-link')?.getClientRects()[0];
+    const at = (x, y) => { const node = document.elementFromPoint(x, y)?.closest('.receipt-ref, .offset-link'); return !node ? 'không trúng' : node.matches('.offset-link') ? 'tên sổ' : 'ghi chú'; };
+    return [name ? at(name.left + name.width / 2, name.top + name.height / 2) : at(cell.left + 3, cell.top + 3), at(cell.right - 3, cell.bottom - 3)];
+  }));
+  assert.deepEqual(hits, [['ghi chú', 'ghi chú'], ['tên sổ', 'tên sổ'], ['tên sổ', 'ghi chú']]);
+  const free = () => page.locator('.pay-list input').evaluate(input => { const box = input.getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + box.height / 2) === input; });
+  const cell = await page.locator('.pay-list .pay-reference').first().boundingBox();
+  await page.mouse.click(cell.x + cell.width - 3, cell.y + cell.height - 3);
+  await page.locator('.pay-list input').waitFor();
+  assert.equal(await free(), true, 'đang sửa ghi chú: bấm được vào ô gõ');
+  await page.keyboard.press('Escape');
+  await page.locator('.pay-list input').waitFor({ state: 'detached' });
+  await page.locator('.pay-list tr.pay-row').nth(1).locator('.row-more').click();
+  await page.getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
+  await page.locator('.pay-list input').waitFor();
+  assert.equal(await free(), true, 'thêm ghi chú cho phiếu cấn trừ: vùng bấm của tên sổ không che ô gõ');
+  assert.deepEqual(world.requests, []);
+}, world => {
+  const offset = { method: 'CẤN TRỪ', counterparty_id: 2, counterparty_name: 'Khách Thử Bên Kia' };
+  for (const [id, reference, extra] of [[1, 'tt'], [2, null, { ...offset, offset_pair_id: 5 }], [3, 'bù trừ', { ...offset, offset_pair_id: 6 }]]) {
+    world.receipts.push({ id, pid: `PH-00${id}`, date: `2026-09-2${id}`, method: 'THU TIỀN', amount_vnd: '12345000', reference, voided_by_event: null, void_reason: null,
+      allocations: [{ id, month: '2026-09-01', kind: 'debt', amount_vnd: '12345000', superseded_by_event: null }], ...extra });
+  }
+}));
+
 // ---- Audit Sổ khách 19/12/2026, SK02 và Q06: chữ cam và tam giác góc không tự nói được là việc gì ----
 test('điện thoại: chuyến còn việc có chữ nhỏ nói lý do dưới số container; khung chi tiết mỗi việc một dòng cam', async () => withPage(async ({ page, world, shot }) => {
   for (const width of [360, 390]) {
@@ -187,3 +219,78 @@ test('điện thoại: chuyến còn việc có chữ nhỏ nói lý do dưới 
   world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: 4, review: [ask(33, 'TYPED_CONFLICT', '700000', '700000'),
     ask(34, 'WEB_NO_FEE', '1200000', '0'), ask(35, 'TOTAL_DIFF', '900000', '400000'), ask(35, 'NEED_HEALTH', null, null)] };
 }));
+
+// Khung trang ở điện thoại không có lề hai bên (SO-KHACH-MOT-TO-01 (9)): thứ gì nằm thẳng trên nền phải tự có lề và tránh nút ☰. Trả các dòng chữ
+// cách mép màn dưới 12px hay nằm dưới ☰, và số px trang cuộn ngang. Dải tháng tự cuộn ngang nên không tính.
+const edges = page => page.evaluate(() => {
+  const menu = document.querySelector('.topbar>.nav-toggle svg').getBoundingClientRect(), bad = [];
+  const walk = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const node = walk.currentNode, range = document.createRange();
+    if (!node.nodeValue.trim() || node.parentElement.closest('.month-chips')) continue;
+    range.selectNodeContents(node);
+    for (const box of range.getClientRects()) {
+      if (box.width < 2 || box.bottom <= 0 || box.top >= innerHeight) continue;
+      const under = box.left < menu.right && box.right > menu.left && box.top < menu.bottom && box.bottom > menu.top;
+      if (under || box.left < 12 || box.right > innerWidth - 12) bad.push(`${under ? 'dưới ☰' : 'sát mép'}: ${node.nodeValue.trim()}`);
+    }
+  }
+  return { bad, sideways: document.documentElement.scrollWidth - innerWidth };
+});
+const CLEAN = { bad: [], sideways: 0 };
+const manyCustomers = world => { world.customers = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Khách ${i + 1}`, status: 'active', commodity: i % 2 ? 'Dừa' : 'Thanh long' })); };
+
+test('điện thoại, chưa mở sổ: danh sách khách, lúc đang đọc và lúc đọc lỗi đều không có chữ sát mép hay nằm dưới ☰, không cuộn ngang', async () => withPage(async ({ page }) => {
+  const list = new URL('/so-khach-v7-live.html', page.url()).href;
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(list);
+    await page.waitForFunction(() => document.querySelector('#customer-count')?.textContent);
+    assert.deepEqual(await edges(page), CLEAN, `${width}px, danh sách khách`);
+    assert.equal(await page.locator('.picker-head').evaluate(node => node.offsetHeight), 46, 'đầu trang một dòng, cao bằng nút ☰');
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }));
+    assert.deepEqual(await edges(page), CLEAN, `${width}px, cuộn danh sách: ☰ không đè lên tên khách`);
+    let answer;
+    const held = new Promise(resolve => { answer = resolve; });
+    await page.route('**/api/v7/ledger*', async route => { await held; await route.abort(); });
+    await page.goto(`${list}?customer=1`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#app>p[role=status]').waitFor();
+    assert.deepEqual(await edges(page), CLEAN, `${width}px, đang đọc sổ`);
+    answer();
+    await page.locator('.load-error').waitFor();
+    assert.deepEqual(await edges(page), CLEAN, `${width}px, đọc sổ lỗi`);
+    await page.unroute('**/api/v7/ledger*');
+  }
+}, manyCustomers));
+
+test('điện thoại: dải tình trạng tràn hai mép như mọi khối, chữ có lề; khung Lịch sử mở dưới nút ☰', async () => withPage(async ({ page }) => {
+  await phone(page);
+  assert.deepEqual(await page.locator('.book-status-row').evaluateAll(rows => rows.map(node => { const box = node.getBoundingClientRect(); return [box.left, box.right, box.height, getComputedStyle(node).borderTopLeftRadius, node.innerText.trim()]; })),
+    [[0, 390, 40, '0px', 'Không đọc được chuyến mới từ Sheet.']]);
+  assert.deepEqual(await edges(page), CLEAN);
+  await page.locator('.page-more>summary').click();
+  await page.locator('.history-toggle').click();
+  const gap = await page.evaluate(() => document.querySelector('.history-panel').getBoundingClientRect().top - document.querySelector('.topbar>.nav-toggle').getBoundingClientRect().bottom);
+  assert.ok(gap >= 0, `khung Lịch sử nằm dưới ☰ (${gap}px)`);
+}, world => { world.sheetSync = { unavailable: true }; }));
+
+// Ô tìm khách nằm trong thanh menu, mà thanh menu thu gọn ở điện thoại ẩn mọi thứ trừ ☰: trước 23/12/2026 bấm tên khách không hiện gì.
+test('điện thoại: bấm tên khách mở ô tìm ngay dưới tên, chọn khách thì sang sổ đó; ☰ → Tìm kiếm cũng mở ô tìm', async () => withPage(async ({ page }) => {
+  await phone(page);
+  const picker = page.locator('#customer-picker');
+  for (const [name, open] of [['tên khách', () => page.locator('.customer-switch').click()],
+    ['☰ → Tìm kiếm', async () => { await page.locator('.topbar>.nav-toggle').first().click(); await page.locator('.topbar .picker-open').click(); }]]) {
+    await open();
+    const box = await picker.boundingBox();   // không hiện thì null
+    assert.deepEqual([box?.x, box?.width], [12, 366], name);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'customer-search', `${name}: con trỏ ở ô tìm`);
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+  }
+  await reload(page);
+  await page.locator('.customer-switch').click();
+  assert.ok((await picker.boundingBox()).y >= await page.locator('.customer-switch').evaluate(node => node.getBoundingClientRect().bottom), 'tên khách đang mở vẫn thấy');
+  await page.locator('#customer-search').fill('khach 13');
+  await page.locator('#customer-list a', { hasText: 'Khách 13' }).click();
+  await page.waitForURL(/customer=13$/);
+}, manyCustomers));

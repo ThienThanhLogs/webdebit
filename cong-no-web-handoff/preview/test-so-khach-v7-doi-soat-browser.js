@@ -3,7 +3,7 @@
  * Máy chủ giả, số giả, không chạm DB. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage, posts, settled, reload } = require('./so-khach-v7-browser-world');
 
 const text = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();
 const goMonth = async (page, key) => {
@@ -111,9 +111,9 @@ test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi 
   const rows = page.locator('.pay-list tr.pay-row');
   assert.equal(await page.locator('.pay-list thead th').first().innerText(), 'Ngày thu');
   // Ngày serial 46032 = 10/01/2026: đảo lại là 01/10/2026, sau tháng ghi sổ. Web giữ ngày của Sheet và chỉ hỏi.
-  assert.match(await text(rows.nth(0)), /^10\/01 ?\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
+  assert.match(await text(rows.nth(0)), /^10\/01 ?\/2026 .*có thể là 01\/10 ?\/2026 ?\? kỳ ghi sổ T9 ?\/2026/);
   // Chữ người gõ "1/10/2026 tt": đọc được ngày, không nghi đảo.
-  assert.match(await text(rows.nth(1)), /^01\/10 ?\/2026 .*kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(1)), /^01\/10 ?\/2026 .*kỳ ghi sổ T9 ?\/2026/);
   assert.equal(await rows.nth(1).locator('.pay-swap').count(), 0);
   // Ngày nằm trong tháng: không thêm chữ nào.
   assert.equal(await rows.nth(2).locator('.pay-period').count(), 0);
@@ -123,11 +123,38 @@ test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi 
   world.legacy.push(legacyPay(31, '2026-09', '46032', '1000000'), legacyPay(32, '2026-09', '1/10/2026 tt', '2000000'), legacyPay(33, '2026-09', '15/9/2026', '3000000'));
 }));
 
+// 23/12/2026: ở web thật, màn 1265px xếp phiếu hai cột nên nhãn "kỳ ghi sổ" của 126 phiếu (35 sổ) nằm đè lên nút ⋯.
+test('Phiếu sổ gốc ngày khác tháng, màn rộng hẹp đều vậy: không chữ nào lấn sang nút ⋯; thiếu chỗ thì chỉ cắt ở cuối dòng, câu hỏi ngày đứng đầu; chỗ bị cắt đọc được; điện thoại ghi chú được hai dòng', async () => withPage(async ({ page }) => {
+  for (const width of [360, 390, 800, 1265, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    await reload(page);
+    const more = page.locator('.pay-fold:visible');
+    if (await more.count()) await more.click();
+    const rows = await page.locator('.pay-list tr.pay-row').evaluateAll(list => list.map(row => {
+      const note = row.querySelector('.pay-note'), line = note.firstElementChild, ask = row.querySelector('.pay-swap'), box = node => node.getBoundingClientRect();
+      // Mép phải của phần chữ còn thấy: cắt theo mọi khối bao quanh có overflow.
+      const seen = node => { let right = box(node).right;
+        for (let up = node; up !== row; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') right = Math.min(right, box(up).right);
+        return right; };
+      const cut = note.scrollHeight > note.clientHeight + 2 || line.scrollWidth > line.clientWidth;
+      return { parts: note.children.length, over: [line, ...line.querySelectorAll('span:not(.day-year)')].some(node => seen(node) > box(row.querySelector('.row-more')).left),
+        asked: !ask || seen(ask) >= box(ask).right - 1 || box(ask).width > box(note).width, high: note.clientHeight, unreadable: cut && !(note.title && note.dataset.cutTitle) };
+    }));
+    assert.deepEqual(rows.map(row => [row.parts, row.over]), [[1, false], [1, false], [1, false]], `${width}px: mỗi ghi chú một dòng chữ, không nằm dưới nút ⋯`);
+    assert.deepEqual(rows.map(row => row.asked), [true, true, true], `${width}px: ô còn đủ chỗ cho câu hỏi ngày thì câu hỏi không bị cắt`);
+    assert.deepEqual(rows.map(row => row.unreadable), [false, false, false], `${width}px: chữ bị cắt đều đọc được`);
+    if (width < 760) assert.equal(rows[2].high, 36, `${width}px: ghi chú dài xuống dòng thứ hai trong hàng 44px`);
+  }
+}, world => {
+  world.todayMonth = '2026-09-01';
+  world.legacy.push(legacyPay(31, '2026-09', '46032', '120000000'), legacyPay(32, '2026-09', '1/10/2026 tt', '1250000000'), legacyPay(33, '2026-09', '15/9/2026 khách chuyển lần hai', '300000000'));
+}));
+
 test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mới, hết câu nghi đảo ngày, ngày sổ gốc còn trong lời nhắc và hộp xóa nói ngày mới', async () => withPage(async ({ page, world }) => {
   const rows = page.locator('#thang-2026-09 tr.legacy-pay');
   assert.equal(await rows.count(), 2);
   // Ngày mới ngoài tháng ghi sổ: vẫn nói kỳ ghi sổ, không còn "ngày có thể là", không in lại ngày thô của Sheet thành ghi chú.
-  assert.match(await text(rows.nth(0)), /^01\/10 ?\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(0)), /^01\/10 ?\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9 ?\/2026/);
   assert.equal(await rows.nth(0).locator('.pay-swap').count(), 0);
   assert.doesNotMatch(await text(rows.nth(0)), /2026-01-10/);
   assert.equal(await rows.nth(0).locator('td.pay-start').getAttribute('title'), 'Ngày thu đã sửa trên web. Sổ gốc ghi: 10/01/2026');

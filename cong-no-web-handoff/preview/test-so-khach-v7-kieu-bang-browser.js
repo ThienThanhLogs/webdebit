@@ -230,6 +230,20 @@ test('Nhiều phiếu: danh sách gọn còn mấy phiếu đầu và nút "Xem 
   assert.deepEqual(posts(world), []);
 }, world => { book(world); manyReceipts(world); }));
 
+// 23/12/2026: đúng bốn phiếu ở màn rộng thì cả bốn đã hiện mà nút "Xem cả 4 phiếu" vẫn còn, bấm không có gì đổi.
+test('Nút "Xem cả n phiếu" chỉ có khi còn phiếu đang ẩn, từ một tới tám phiếu, ở mọi khổ màn', async () => withPage(async ({ page, world }) => {
+  const all = world.receipts;
+  for (let count = 1; count <= all.length; count += 1) {
+    world.receipts = all.slice(0, count);
+    for (const width of [390, 800, 1265, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await reload(page);
+      const shown = await shownReceipts(page);
+      assert.equal(await page.locator('.pay-fold:visible').count(), shown < count ? 1 : 0, `${count} phiếu, ${width}px: đang thấy ${shown}`);
+    }
+  }
+}, world => { book(world); manyReceipts(world); }));
+
 test('Mở đúng một phiếu (?phieu=): phiếu đó thấy ngay dù đứng ngoài mấy phiếu đầu; điện thoại không có thanh công thức', async () => withPage(async ({ page }) => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });

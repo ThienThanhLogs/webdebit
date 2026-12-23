@@ -191,7 +191,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref{display:block;color:inherit;font-size:14px;line-height:20px;text-align:left}
 .pay-list .receipt-ref:not(:has(input)):hover{text-decoration:underline;text-underline-offset:3px}
 .pay-list .offset-link{display:block}
-.pay-list .pay-period{flex:none}
 .pay-list .pay-swap{color:var(--warning)}
 .pay-list tr.pay-row>td.pay-act{justify-content:flex-end;padding-left:8px}
 .pay-tools{display:flex;justify-content:flex-end}
@@ -223,7 +222,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-fold{display:none}
 .pay-fold::after{content:"▾" / "";margin-left:4px}.pay-fold[aria-expanded="true"]::after{content:"▴" / ""}
 .pay-fold.over-3{display:block}
-@container phieu (min-width:712px){.pay-fold{display:none}.pay-fold.over-4{display:block}}
+@container phieu (min-width:712px){.pay-fold.over-3{display:none}.pay-fold.over-4{display:block}}
 @container phieu (min-width:1084px){.pay-fold.over-4{display:none}.pay-fold.over-6{display:block}}
 /* Phiếu đã hủy: chữ nhạt dưới danh sách, không tính tiền. */
 .pay-list>.pay-voided{display:block}.pay-list .void-trace{display:block}
@@ -371,7 +370,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 @media print{.book-head,.month-chips,.trip-toolbar,.trip-foot,.trip-head-scroll,.ledger-head{position:static}}
 
 /* Trang chọn khách (chưa mở sổ, góp ý 6/11/2026): đầu trang 52px như các thẻ của sổ, một ô tìm lớn, mọi sổ theo nhóm mặt hàng. Danh sách tự cuộn để ô tìm luôn thấy trên màn 1280×560. */
-.picker-head{display:flex;align-items:baseline;gap:12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:12px 24px 0;background:#fff;border-bottom:1px solid #e3e7ec}
+.picker-head{display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:0 12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e7ec}
 .picker-head h1{margin:0;font-size:18px;font-weight:700;color:#1a1a19}.picker-head p{margin:0;font-size:14px;color:#52514e}
 body.picker-home #live-controls,body.picker-home .dashboard-link{display:none}
 /* Ô tìm khách và dải "Tự cập nhật" nằm thẳng dưới <body> trong HTML chỉ để chờ JS dời đi (ô tìm vào menu trái hoặc trang chọn

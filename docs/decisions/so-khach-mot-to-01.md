@@ -24,7 +24,7 @@ Màn Sổ khách trên web theo bản bấm thử người dùng đã duyệt (P
 - Chuyến chờ vào sổ ghi lý do ở phần cột tiền ("Sheet chưa ghi mặt hàng", "Chờ tab Sheet", "Chưa vào sổ"…), nút "Duyệt" hay "Xem" ở cột Thành tiền.
 - Thiếu chỗ thì tuyến, tên shipper bị cắt "…", rê chuột hay Tab tới là đọc đủ, kể cả ở chuyến chờ vào sổ. Số container không bị cắt: cột rộng theo mã rộng nhất của tháng (mã gõ kèm ghi chú dài thì vẫn "…").
 
-**Phiếu thu:** kẹp giấy chỉ hiện ở phiếu đã có ảnh, thêm ảnh ở ⋯; hộp hỏi hủy cấn trừ mở ngay dưới danh sách phiếu, nút xác nhận màu đỏ; phiếu trừ đúng nợ tháng của nó thì không có lời nhắc.
+**Phiếu thu:** kẹp giấy chỉ hiện ở phiếu đã có ảnh, thêm ảnh ở ⋯; hộp hỏi hủy cấn trừ mở ngay dưới danh sách phiếu, nút xác nhận màu đỏ; phiếu trừ đúng nợ tháng của nó thì không có lời nhắc. Phiếu sổ gốc có ngày khác tháng đang xem ghi "kỳ ghi sổ T9" (không vẽ năm, như ngày), ngày có thể đảo thì hỏi "có thể là 01/10?". Câu hỏi đứng đầu dòng, rồi ghi chú, rồi nhãn kỳ; thiếu chỗ thì cắt ở cuối dòng, không chữ nào lấn sang nút ⋯. Điện thoại: ghi chú được hai dòng, dài hơn thì chạm để đọc; bấm chỗ nào trong ô ghi chú cũng trúng.
 
 **Phụ phí cần xem:** đang lọc thì cạnh nút có câu "n cont có phụ phí cần xem" và "Đến cont tiếp"; từ hai cont thì chính câu đó mở danh sách (nút "Xem danh sách" cũ). Cửa sổ hẹp thì câu rút ngắn, các nút hình không bị cắt; đang xem công thức của một ô thì công thức lấy chỗ của câu.
 
@@ -32,13 +32,13 @@ Màn Sổ khách trên web theo bản bấm thử người dùng đã duyệt (P
 
 **Hộp ghi phiếu:** thứ tự Số tiền, Hình thức, Ngày thu (điền sẵn hôm nay), Ghi chú, Chứng từ. Ảnh chứng từ xem cạnh hộp trong lúc gõ, điện thoại chạm để mở. Đóng hộp khi đang gửi thì lệnh vẫn chạy và không kéo người dùng quay lại; mạng chậm thì nút ghi "Đang ghi…". Băng "Đã ghi phiếu…" nổi trên trang, tự tắt sau khoảng 12 giây, vẫn có "Hủy phiếu vừa ghi"; còn việc cho người (ảnh chưa lưu được, ghi chú hay ảnh trùng phiếu khác) thì băng ở lại tới khi bấm Đóng. Nháp, cảnh báo trùng, cảnh báo số lạ, "Không rõ ngày" giữ như cũ.
 
-**Điện thoại:** cột Số container (kèm tuyến) · Ngày · Thành tiền; tình trạng ("Thiếu giá", "Chờ kiểm", "Đã loại", "Chờ duyệt", "Khác Sheet", "Chưa vào sổ") nằm dưới số container; phiếu thu mỗi phiếu một dòng, ⋯ là lối vào mọi việc của phiếu.
+**Điện thoại:** cột Số container (kèm tuyến) · Ngày · Thành tiền; tình trạng ("Thiếu giá", "Chờ kiểm", "Đã loại", "Chờ duyệt", "Khác Sheet", "Chưa vào sổ") nằm dưới số container; phiếu thu mỗi phiếu một dòng, ⋯ là lối vào mọi việc của phiếu. Các khối tràn hai mép màn, chữ cách mép 16px; bấm tên khách mở ô tìm ngay dưới tên. Lúc chưa mở sổ (danh sách khách, đang đọc, đọc lỗi) chữ đứng sau nút ☰, không nằm dưới nút.
 
 ### Thay các phần sau của quyết định trước
 
 Phần không kể tên giữ nguyên.
 
-- [SO-GON-08](so-gon-08.md) (và hai thẻ rời nhau của [SO-GON-06](so-gon-06.md) mục 1): mục 2 (ba màu nhóm cột), mục 8 (chữ của dòng tổng và "+ Điều chỉnh cả tháng"), mục 21 (nút phụ không khung: ⋯ ở đầu sổ và "Điều chỉnh…" nay có khung; dấu + − đứng thành cột riêng), mục 24, 25, 28, 30 (tiêu đề, cột và cách xếp khối phiếu thu), mục 29 (số cuối tháng 16px đậm thay 18px; còn nợ hiện tại vẫn 22px, lớn nhất màn), gói 3 và gói 8 (bề rộng cột: nay theo nội dung). Tên gọi "Ghi chú", "Thêm ảnh chứng từ" và chữ thường của hình thức thu ở mục 30 giữ nguyên.
+- [SO-GON-08](so-gon-08.md) (và hai thẻ rời nhau của [SO-GON-06](so-gon-06.md) mục 1): mục 2 (ba màu nhóm cột), mục 8 (chữ của dòng tổng và "+ Điều chỉnh cả tháng"), mục 21 (nút phụ không khung: ⋯ ở đầu sổ và "Điều chỉnh…" nay có khung; dấu + − đứng thành cột riêng), mục 24, 25, 28, 30 (tiêu đề, cột và cách xếp khối phiếu thu), mục 29 (số cuối tháng 16px đậm thay 18px; còn nợ hiện tại vẫn 22px, lớn nhất màn), gói 3 và gói 8 (bề rộng cột: nay theo nội dung). Tên gọi "Ghi chú", "Thêm ảnh chứng từ" và chữ thường của hình thức thu ở mục 30 giữ nguyên. Câu hỏi về ngày có thể đảo nay là "có thể là …?" thay "ngày có thể là …?"; web vẫn chỉ hỏi, không tự đổi.
 - [SO-GON-07](so-gon-07.md): cột phí trống tự ẩn khi hiện đủ thì bảng không vừa khung; bấm nút cột phí trống để hiện lại. Bảng vừa khung thì tháng hiện tại vẫn hiện đủ cột.
 - [SO-DOI-SOAT-01](so-doi-soat-01.md) mục 1 và sửa đổi lượt hai mục 1, 2, 5: hai kiểu xem và nhãn lý do cạnh Thành tiền, thay bằng dấu tại ô và nút lọc; mục 6: thu gọn phiếu thu ở màn hẹp; mục 7: nút "Tháng này" cuối dải.
 - [THANH-CHUYEN-01](thanh-chuyen-01.md) mục 2, 5: thứ tự nhóm nút, tên bảng còn "17 chuyến". Nút chỉ có hình, cùng cỡ, đứng yên khi đổi trạng thái thì giữ.

@@ -102,9 +102,10 @@
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
     // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con; phần cố ý ẩn (rộng 0: năm của ngày trong năm đang xem) thì không tính.
+    // Ghi chú phiếu ở điện thoại được hai dòng: dài hơn nữa thì phần thừa nằm dưới, không nằm bên phải.
     const cut = text && !box.querySelector('input')
-      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
-        && getComputedStyle(part).overflowX !== 'visible');   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
+      && (box.matches('.pay-note') && box.scrollHeight > box.clientHeight + 2 || [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
+        && getComputedStyle(part).overflowX !== 'visible'));   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
     const own = box.title && box.dataset.cutTitle !== '1';
     if (cut) {
       if (!own) box.title = text;
@@ -123,8 +124,8 @@
   }
   // Tính lại lúc rê chuột hay Tab vào: sửa tại ô đổi chữ mà không vẽ lại cả sổ.
   for (const type of ['mouseover', 'focusin']) root.addEventListener(type, event => { const box = event.target.closest?.(CUT); if (box) markCutText(box); });
-  // Ô chú thích chung của trang; điện thoại đọc chữ đủ ở khung chi tiết.
-  globalThis.DataTip?.mount('#app', { full: target => match('(max-width: 760px)') ? null : target.closest?.('[data-cut-title]') });
+  // Ô chú thích chung của trang; điện thoại đọc chữ đủ của chuyến ở khung chi tiết, phiếu thu không có khung đó nên chạm vào ghi chú để đọc.
+  globalThis.DataTip?.mount('#app', { full: target => target.closest?.(match('(max-width: 760px)') ? '.pay-note[data-cut-title]' : '[data-cut-title]') });
   // Tab tới ô nằm một phần dưới cột ghim: trình duyệt coi là đã thấy nên không cuộn, số vẫn là "…". Cuộn thêm cho lộ hết ô và hết con số (phông
   // rộng thì số dài tràn khỏi ô).
   root.addEventListener('focusin', event => {
