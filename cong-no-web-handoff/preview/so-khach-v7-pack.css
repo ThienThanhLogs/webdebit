@@ -1145,11 +1145,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    thêm chỗ đúng bằng phần lùi lại, nên dòng tổng không nhúc nhích. */
 .trip-body-scroll:has(.trip-list td>input){margin-bottom:-48px;padding-bottom:48px}
 /* Chuyến booking đã hủy, đã xóa: hàng báo liền một khối với chuyến (cùng nền, không kẻ giữa), cao bằng một hàng. Chữ thẳng cột Số container
-   (STT 54px + lề 8px); câu và nút đứng cùng chỗ ở mọi chuyến. */
+   (STT 54px + lề 8px). Nhãn, câu, nút cách đều 12px; lề dưới 6px để hàng báo gần chuyến của nó hơn chuyến sau. */
 .ledger .trip-list tr.sheet-removed>td{border-bottom-color:transparent}
-.trip-list .sheet-removed-notice>td{height:35px;padding:0 8px 0 62px;background:var(--removed-soft);border-bottom:1px solid var(--line)}
-.sheet-removed-content{display:grid;grid-template-columns:minmax(104px,max-content) minmax(185px,max-content) auto;align-items:center;justify-content:start;column-gap:8px;font-size:14px;white-space:nowrap}
-.sheet-removed-actions{display:flex;gap:8px}
+.trip-list .sheet-removed-notice>td{height:35px;padding:0 8px 6px 62px;background:var(--removed-soft);border-bottom:1px solid var(--line)}
+.sheet-removed-content{display:grid;grid-template-columns:minmax(104px,max-content) max-content auto;align-items:center;justify-content:start;column-gap:8px;font-size:14px;white-space:nowrap}
+.sheet-removed-actions{display:flex;gap:8px;margin-left:4px}
 .sheet-removed-actions button{position:relative;box-sizing:border-box;height:26px;padding:0 10px;border:1px solid var(--removed-line);border-radius:var(--radius-md);background:var(--surface);color:var(--removed);font:inherit;cursor:pointer}
 .sheet-removed-actions button::before{content:"";position:absolute;inset:-5px 0}
 .sheet-removed-actions .sheet-removed-delete{font-weight:600}

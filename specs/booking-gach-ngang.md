@@ -13,7 +13,7 @@ Trạng thái: **ĐÃ CHỐT** quy tắc 23/12/2026 ([`BOOKING-GACH-01`](../docs
 
 Người nhập dùng lại đúng hàng báo của chuyến booking xóa hẳn dòng ([spec](v7-sheet-removed-trips.md)): cùng chỗ, cùng nút, nhãn là "Booking đã xóa". Chuyến máy không tự xóa (có tiền, tháng nợ trước 10/2026, người từng Giữ) đều hỏi "Xóa hay giữ?"; lý do ở chú thích khi rê chuột.
 
-**Chữ và bố cục (người dùng chọn 23/12/2026: "shortest, however need better layout"):** hàng báo liền một khối với chuyến, cao 35px như một hàng; nhãn thẳng cột Số container, câu và hai nút đứng cùng chỗ ở mọi chuyến. Điện thoại: hai dòng chữ bên trái, hai nút cao 40px bên phải.
+**Chữ và bố cục (người dùng chọn 23/12/2026: "shortest, however need better layout"):** hàng báo liền một khối với chuyến, cao 35px như một hàng; nhãn thẳng cột Số container; nhãn, câu và nút cách đều 12px; hàng báo gần chuyến của nó hơn chuyến sau. Điện thoại: hai dòng chữ bên trái, hai nút cao 40px bên phải.
 
 Ở Việc cần làm, nhóm "Sheet đã xóa" đổi tên thành "Booking đã bỏ" vì nay gồm cả hai loại. Nếu giữ tên cũ, người mở Sheet ra vẫn thấy dòng đó và tưởng web sai.
 

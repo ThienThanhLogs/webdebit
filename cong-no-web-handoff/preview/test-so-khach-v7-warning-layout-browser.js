@@ -17,14 +17,19 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
       const frame = document.querySelector('.trip-card').getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(label.firstChild);
-      // Hàng báo đứng thẳng cột: chữ dưới số container, câu và nút cùng chỗ ở mọi chuyến dù câu dài ngắn khác nhau (câu ở chuyến đầu dài hơn).
+      // Hàng báo: chữ thẳng cột số container, nút cách câu 12px dù câu dài hay ngắn (câu ở chuyến đầu dài hơn), và gần chuyến của nó
+      // hơn chuyến sau. Điện thoại: nút ở mép phải.
       const notices = [...document.querySelectorAll('.sheet-removed-notice')], phone = innerWidth < 760;
       const left = (box, name) => Math.round(box.querySelector(name).getBoundingClientRect().left);
       const text = document.createRange();
       text.selectNodeContents(row.querySelector('[data-field="container"]') ?? row.cells[1]);
       return { rowHeight: row.getBoundingClientRect().height, noticeHeight: phone ? 'điện thoại' : line.getBoundingClientRect().height,
         sentences: new Set(notices.map(box => box.querySelector('.sheet-removed-when').textContent)).size,
-        columns: ['.sheet-removed-when', '.sheet-removed-delete', '.sheet-removed-keep'].map(name => new Set(notices.map(box => left(box, name))).size),
+        questionColumns: new Set(notices.map(box => left(box, '.sheet-removed-when'))).size,
+        gaps: phone ? 'điện thoại' : [...new Set(notices.map(box => left(box, '.sheet-removed-delete') - Math.round(box.querySelector('.sheet-removed-when').getBoundingClientRect().right)))]
+          .every(gap => Math.abs(gap - 12) <= 1),
+        buttonColumns: phone ? new Set(notices.map(box => left(box, '.sheet-removed-delete'))).size : 'theo câu',
+        nearOwnTrip: phone || controls[0].getBoundingClientRect().top - line.getBoundingClientRect().top < line.getBoundingClientRect().bottom - controls[0].getBoundingClientRect().bottom,
         underContainer: Math.abs(left(line, '.sheet-removed-tag') - text.getBoundingClientRect().left) <= 1,
         apart: controls[0].getBoundingClientRect().left >= line.querySelector('.sheet-removed-when').getBoundingClientRect().right || phone,
         fullWidth: line.cells[0].colSpan === row.cells.length,
@@ -35,7 +40,7 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
     });
     // Dưới 760px hàng chuyến là hàng ba cột cao 44px (DIEN-THOAI-CHUYEN-01, SO-KHACH-MOT-TO-01 (7)); dòng báo vẫn trải hết bảng.
     assert.deepEqual(geometry, { rowHeight: width < 760 ? 44 : 35, noticeHeight: width < 760 ? 'điện thoại' : 35, sentences: 2,
-      columns: [1, 1, 1], underContainer: true, apart: true, fullWidth: true, labelLines: 1, inView: true, controlsFit: true, overflow: 0 });
+      questionColumns: 1, gaps: width < 760 ? 'điện thoại' : true, buttonColumns: width < 760 ? 1 : 'theo câu', nearOwnTrip: true, underContainer: true, apart: true, fullWidth: true, labelLines: 1, inView: true, controlsFit: true, overflow: 0 });
     await shot(`sheet-warning-${width}`);
   }
   await page.locator('.todo-filter').click();
