@@ -51,7 +51,7 @@
     const info = ctx.feeTarget?.(td.closest('tr[data-row]').dataset.row.replace('-', ':'));
     const name = kindOf(td);
     return info && model.cellFormula(name, info, { shownFeeIds: ctx.shownFeeIds, shownCols: ctx.shownCols, oceanId: ctx.oceanId,
-      vatBase: model.vatAt(ctx.snapshot?.vat, String(info.row.month ?? '').slice(0, 7)), feeTypes: ctx.feeTypes });
+      vat: model.vatAt(ctx.snapshot?.vat, String(info.row.month ?? '').slice(0, 7)) });
   }
   function show(td) {
     hide();

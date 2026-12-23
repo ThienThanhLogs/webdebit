@@ -13,6 +13,7 @@ from pg_v7_harness import (
     new_book,
     require,
     trip_json,
+    vat_from,
     version,
 )
 
@@ -144,7 +145,7 @@ def check_ledger_stamp(pg: Pg) -> None:
     on_a("trip info", "edit_trip_info", trip, "destination", "FAKE-LS-DICH", key="ls-info")
     pid = json.loads(ledger(a))["receipts"][0]["pid"]
     on_a("void receipt", "void_receipt", pid, "nhập nhầm", key="ls-void")
-    on_a("vat", "set_customer_vat", month, "price", True, key="ls-vat")   # sổ đã có phụ phí gõ tay
+    on_a("vat", "set_customer_vat", vat_from(pg, month, "price"), True, key="ls-vat")   # sổ đã có phụ phí gõ tay
     # COT-PHU-PHI-02: bộ cột chung đổi fee_columns của mọi sổ; trả bộ cũ cho các case sau.
     shared = [x["fee_type_id"] for x in call(pg, "get_ledger", a)["fee_columns"]]
     step("fee columns", lambda: call(pg, "set_fee_columns", "ls-cols", json.dumps(shared), json.dumps(shared + [fee])), moved=books)

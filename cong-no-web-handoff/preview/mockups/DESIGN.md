@@ -212,7 +212,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 | Tiêu điểm khi mở | Hộp | Ô nhập đầu tiên | Nút "Thôi" |
 | Chữ đã gõ | | Giữ làm nháp | |
 
-- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang.
+- **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang. Ô chỉ để xem số (chọn tháng ở hộp VAT) thì không thành nháp: trang khai `hasDraft`.
 - Hộp nhập bắt buộc có `draftKey`: thiếu thì `CongNoModal.open` ném lỗi ngay khi mở, để không hộp nhập nào Đóng hay Esc mà lặng lẽ bỏ chữ đã gõ.
 - Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đã sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp".
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).

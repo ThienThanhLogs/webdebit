@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
 // mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới) và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
+// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
 // không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
@@ -16,6 +16,7 @@ const vnDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', y
 const parts = vnDay.format(Date.now()).split('-').map(Number);   // tháng hiện tại theo giờ Việt Nam (DATE-01)
 const cur = `${parts[0]}-${pad(parts[1])}-01`;
 const prev = parts[1] === 1 ? `${parts[0] - 1}-12-01` : `${parts[0]}-${pad(parts[1] - 1)}-01`;
+const allMonths = [prev, cur];
 const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 
 const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
@@ -47,14 +48,36 @@ const book = {
     receipt(4, day(prev, 19), '5000000', 'Khách chuyển thay cho công ty bên kia đợt hai, trừ vào nợ cũ trước rồi mới tới tháng này, còn dư thì để sang tháng sau'),
     receipt(5, day(prev, 25), '7000000')],
 };
+
+// VAT của sổ: mỗi mốc là một bộ { rate_pct, price, other, except } (xem so-khach-v7-vat-ui.js), dùng từ from_month tới trước mốc
+// sau. `base` đi kèm để cột VAT và phiếu báo nợ biết tháng nào có VAT. Tròn từng chuyến.
+const EXEMPT = [5, 10];   // Cả chuyến mặc định trừ Bảo hiểm và Cước tàu trả hộ
+const NONE = { rate_pct: 8, price: false, other: false, except: [] };
+let vat = [];
+// Sổ được đọc trước khi script của trang nạp nên không gọi model.
+const setAt = month => vat.filter(row => row.from_month <= month).sort((x, y) => x.from_month.localeCompare(y.from_month)).at(-1) ?? NONE;
+const isTaxed = (set, type) => set.other !== set.except.includes(type);
+const isOn = set => set.price || set.other || set.except.length > 0;
+const vatOf = (value, rate) => (value < 0n ? -((-value * BigInt(rate) + 50n) / 100n) : (value * BigInt(rate) + 50n) / 100n);
+const feeSum = (row, keep = () => true) => row.fee_lines.filter(keep).reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+const rowVat = (row, set) => (row.unit_price_vnd == null ? null
+  : vatOf((set.price ? BigInt(row.unit_price_vnd) : 0n) + feeSum(row, line => isTaxed(set, line.fee_type_id)), set.rate_pct));
+const withVat = row => {
+  const set = setAt(row.month), tax = rowVat(row, set);
+  return tax === null ? row : { ...row, vat_vnd: isOn(set) ? String(tax) : null, amount_vnd: String(BigInt(row.unit_price_vnd) + feeSum(row) + tax) };
+};
 book.trips[0].cell_notes = { amount_vnd: note('Khách hẹn trả riêng chuyến này sau Tết.', 'Lan', day(prev, 4)) };
 book.trips[3].cell_notes = { 'fee:1': note('Đổi vỏ ở bãi khác, chờ hóa đơn.\nHỏi lại hãng tàu trước khi gửi debit.', 'Minh', cur), route: note('Khách dặn đi đường tránh.', 'Lan', cur) };
+
+// Dòng sổ gốc tính VAT cùng phép (VAT-SO-02).
+const asTrip = row => ({ month: row.month, unit_price_vnd: row.current.unit_price_vnd, fee_lines: row.fee_lines });
+const oldWithVat = row => { const { vat_vnd: tax = null, amount_vnd: total } = { amount_vnd: row.current.counted_vnd, ...withVat(asTrip(row)) }; return { ...row, vat_vnd: tax, current: { ...row.current, counted_vnd: total } }; };
 
 // Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu.
 function months() {
   let prior = 0n;
-  return [prev, cur].map(month => {
-    const charges = [...book.trips.map(t => [t.month, t.amount_vnd]), ...book.legacy.map(t => [t.month, t.current.counted_vnd])]
+  return allMonths.map(month => {
+    const charges = [...book.trips.map(withVat).map(t => [t.month, t.amount_vnd]), ...book.legacy.map(oldWithVat).map(t => [t.month, t.current.counted_vnd])]
       .filter(([key]) => key === month).reduce((s, [, amount]) => s + BigInt(amount ?? 0), 0n);
     const received = book.receipts.filter(r => r.voided_by_event == null && `${r.date.slice(0, 7)}-01` === month)
       .reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
@@ -76,9 +99,9 @@ const ledger = () => {
     // Bốn cột phụ phí riêng (tên giả, giống độ dài tên thật) để thấy cách chia bề ngang cột (SO-GON-08 gói 3).
     fee_columns: [...shared.map(id => ({ fee_type_id: id })), ...own.map(id => ({ fee_type_id: id, book: true }))],
     // Tháng trước khóa đối với máy; người vẫn sửa được (BO-KHOA-THANG-01).
-    month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat: [], months: rows,
-    total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
-    receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy,
+    month_locks: allMonths.map(month => ({ month, locked: month !== cur })), vat, vat_exempt: EXEMPT, months: rows,
+    total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips.map(withVat), adjustments: [], opening: [], source_exceptions: [],
+    receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy.map(oldWithVat),
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [],
       // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
@@ -91,6 +114,7 @@ let shared = [1, 2, 3, 4], own = [];
 const feeTypes = [
   ...['Lưu bãi', 'Health + KĐ', 'Phí hủy', 'Sửa bill', 'Bảo hiểm', 'Cân hàng'].map((name, index) => ({ id: index + 1, name, kind: 'service',
     sign: 'positive', system_key: null, active: true, sort: index + 1 })),
+  { id: 10, name: 'Cước tàu trả hộ', kind: 'pass_through', sign: 'positive', system_key: null, active: true, sort: 7 },
   { id: 7, name: 'Khác', kind: 'service', sign: 'positive', system_key: 'other', active: true, sort: 100 },
   { id: 9, name: 'Cước tàu', kind: 'pass_through', sign: 'negative', system_key: 'ocean', active: true, sort: 99 },
   { id: 8, name: 'Giảm trừ', kind: 'service', sign: 'negative', system_key: 'discount', active: true, sort: 101 },
@@ -169,6 +193,36 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
+// Hộp VAT: `settings` là bộ khoản mới của từng tháng được đổi; `onward` là từ tháng đó trở đi.
+const SAMPLE_NOTE = { 5: 'đã gồm VAT' };
+const same = (a, b) => a.rate_pct === b.rate_pct && a.price === b.price && a.other === b.other && [...a.except].sort().join() === [...b.except].sort().join();
+const next = parts[1] === 12 ? `${parts[0] + 1}-01-01` : `${parts[0]}-${pad(parts[1] + 1)}-01`;
+const pickSet = ({ rate_pct: rate, price, other, except }) => ({ rate_pct: rate, price, other, except });
+const newSetAt = (settings, month) => pickSet(settings.filter(row => row.month === month || (row.onward && row.month <= month))
+  .sort((x, y) => x.month.localeCompare(y.month)).at(-1) ?? setAt(month));
+const baseOf = set => (!isOn(set) ? 'none' : [['price', []], ['row', EXEMPT]].find(([base, except]) => same({ ...set, rate_pct: 8 }, { ...NONE, price: true, other: base === 'row', except }))?.[0] ?? 'custom');
+function vatPreview(settings) {
+  const every = [...book.trips, ...book.legacy.map(asTrip)], used = new Set(every.flatMap(row => row.fee_lines.map(line => line.fee_type_id)));
+  const types = feeTypes.filter(type => used.has(type.id)).sort((a, b) => EXEMPT.includes(a.id) - EXEMPT.includes(b.id));
+  const plain = types.filter(type => !EXEMPT.includes(type.id)), exempt = types.filter(type => EXEMPT.includes(type.id));
+  const item = type => ({ key: String(type.id), name: type.name, note: SAMPLE_NOTE[type.id] });
+  const items = [{ key: 'price', name: 'Đơn giá' }, ...plain.map(item), { key: 'other', name: 'Phí mới sau này' }, ...exempt.map(item)];
+  let typed = 0;
+  for (const month of allMonths) {
+    const rows = every.filter(row => row.month === month && row.unit_price_vnd != null), now = setAt(month), then = newSetAt(settings, month);
+    if (then.price && !now.price) typed += rows.filter(row => row.fee_lines.some(line => [8, 10].some(rate => BigInt(line.amount_vnd) === vatOf(BigInt(row.unit_price_vnd), rate)))).length;
+  }
+  return { items, typed_rows: typed };
+}
+BanThu.on('GET', '/api/v7/books/vat/preview', (_, query) => vatPreview(JSON.parse(query.get('settings'))));
+BanThu.on('POST', '/api/v7/books/vat', body => {
+  const plan = [...allMonths, next].map(month => [month, newSetAt(body.settings, month)]);
+  if (plan.every(([month, value]) => same(value, setAt(month)))) throw BanThu.fail(409, 'NO_CHANGE', 'Nội dung không thay đổi.');
+  vat = plan.filter(([, value], index) => !same(value, plan[index - 1]?.[1] ?? NONE))
+    .map(([month, value]) => ({ from_month: month, ...value, base: baseOf(value) }));
+  book.version += 1;
+  return { settings: body.settings, reallocated: [], version: book.version };
+});
 // Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
 BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
 BanThu.on('POST', '/api/v7/rows/delete/preview', body => {
@@ -226,8 +280,10 @@ BanThu.on('POST', '/api/v7/trips/fees/add', body => {
 });
 // Ô cột riêng: đặt số của một loại, trống thì bỏ loại đó.
 BanThu.on('POST', '/api/v7/trips/fees/set', body => {
-  const line = body.amount_vnd == null ? [] : [newFee(body)];
-  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => old.fee_type_id !== body.fee_type_id), ...line]);
+  const line = body.amount_vnd == null ? null : newFee(body), same = old => old.fee_type_id === body.fee_type_id;
+  // Ghi chú của khoản cũ đi theo số mới như máy chủ (GIU-GHI-CHU-PHI-01).
+  const kept = lines => [...new Set(lines.filter(old => same(old) && old.note?.trim()).map(old => old.note))].join('; ') || null;
+  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => !same(old)), ...(line ? [{ ...line, note: kept(lines) }] : [])]);
 });
 BanThu.on('POST', '/api/v7/trips/fees/replace', body => {
   const line = newFee(body), row = book.trips.find(item => item.fee_lines.some(old => old.id === body.fee_line_id));
