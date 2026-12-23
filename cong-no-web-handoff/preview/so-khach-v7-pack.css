@@ -221,7 +221,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .badge{padding:2px 8px;border-radius:var(--radius);background:var(--accent-soft);color:var(--ink);font-size:13px}.badge.open{background:var(--ok-soft);color:var(--ok)}
 .change-customer,.history-toggle,.history-close{min-height:28px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit}
 .change-customer,.history-toggle{white-space:nowrap}
-.history-panel{position:fixed;z-index:50;right:12px;top:66px;bottom:12px;width:min(420px,calc(100vw - 24px));overflow:auto;padding:12px;background:#fff;border:1px solid var(--control-line);box-shadow:0 8px 25px var(--shadow-pop)}
+.history-panel{position:fixed;z-index:50;right:12px;top:calc(var(--banner) + 66px);bottom:12px;width:min(420px,calc(100vw - 24px));overflow:auto;padding:12px;background:#fff;border:1px solid var(--control-line);box-shadow:0 8px 25px var(--shadow-pop)}
 .history-panel[hidden]{display:none}.history-panel header{display:flex;justify-content:space-between;align-items:center}.history-panel h2{margin:0;font-size:18px}
 .history-panel ol{padding-left:22px}.history-panel li{padding:8px 0;border-bottom:1px solid var(--line)}.history-panel li time,.history-panel li span,.history-panel li strong{display:block}.history-panel li p{margin:4px 0}
 /* SO-GON-04 (L6), bản live: mỗi sự kiện một dòng "giờ · người làm · câu", lọc theo loại. Bản fixture giữ khuôn ở dòng trên. */
@@ -988,7 +988,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
 #customer-picker.in-bar[popover]{position:fixed;inset:calc(var(--banner) + var(--head) + 6px) auto auto 84px;margin:0;width:min(380px,calc(100vw - 100px));padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 12px 32px #1f293733}
 #customer-picker.in-bar #customer-search{height:40px;background:#fff;color:var(--ink);border:2px solid #2a78d6;font-size:15px}
-#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
+#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;margin-top:6px;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
 .book-bar{min-height:0;margin:0;padding:0;border:0;background:transparent}.book-bar[hidden]{display:none}.book-bar .live-slot{display:none}.book-tasks:not(:empty){padding:8px 0}
 
 /* Dải tháng: chữ trên nền trang, tháng đang xem là viên xanh nhạt. Nút cao hết dải cho dễ bấm, viên chỉ vẽ cao 30px ở giữa. */
@@ -1076,7 +1076,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref{display:block;color:inherit;font-size:14px;line-height:20px;text-align:left}
 .pay-list .receipt-ref:not(:has(input)):hover{text-decoration:underline;text-underline-offset:3px}
 .pay-list .offset-link{display:block}
-.pay-list .pay-period{flex:none}
 .pay-list .pay-swap{color:var(--warning)}
 .pay-list tr.pay-row>td.pay-act{justify-content:flex-end;padding-left:8px}
 .pay-tools{display:flex;justify-content:flex-end}
@@ -1095,10 +1094,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref>.saved-receipt-input{width:max(calc(100% + 14px),260px)}
 .pay-list select.saved-receipt-input{width:92px;padding:0 2px;font-size:13px}
 .pay-list .saved-receipt-input:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
-/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. */
-.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
-.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty)){position:relative;overflow:visible}
+/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. Câu "Chưa lưu …" (.unsaved) ở lại lâu nên nằm
+   trong ô: đè lên dòng dưới thì bấm ô phí của dòng dưới lại mở ô của dòng trên, số gõ vào nhầm chuyến (đo 23/12/2026). */
+.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty,.unsaved){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
+.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty,.unsaved)){position:relative;overflow:visible}
 .trip-list td.num:has(>input)>.cell-error:not(:empty){right:-1px;left:auto}
+.trip-list .unsaved{font-size:13px;font-weight:400}
 /* Hàng việc dưới danh sách: ghi phiếu, xem cả, phiếu đã hủy. Chữ xanh, không nền: nút của khối, không tranh chỗ với bảng chuyến. */
 .pay-foot{display:flex;align-items:center;gap:20px;height:32px}
 .pay-foot button{height:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;font-size:14px;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -1266,7 +1267,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 @media print{.book-head,.month-chips,.trip-toolbar,.trip-foot,.trip-head-scroll,.ledger-head{position:static}}
 
 /* Trang chọn khách (chưa mở sổ, góp ý 6/11/2026): đầu trang 52px như các thẻ của sổ, một ô tìm lớn, mọi sổ theo nhóm mặt hàng. Danh sách tự cuộn để ô tìm luôn thấy trên màn 1280×560. */
-.picker-head{display:flex;align-items:baseline;gap:12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:12px 24px 0;background:#fff;border-bottom:1px solid #e3e7ec}
+.picker-head{display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:0 12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e7ec}
 .picker-head h1{margin:0;font-size:18px;font-weight:700;color:#1a1a19}.picker-head p{margin:0;font-size:14px;color:#52514e}
 body.picker-home #live-controls,body.picker-home .dashboard-link{display:none}
 /* Ô tìm khách và dải "Tự cập nhật" nằm thẳng dưới <body> trong HTML chỉ để chờ JS dời đi (ô tìm vào menu trái hoặc trang chọn
@@ -1803,6 +1804,19 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   /* Chỗ của hai phiếu và hàng nút luôn giữ sẵn: tháng ít phiếu thì bảng chuyến vẫn bắt đầu ở đúng chỗ đó. */
   .month-pay-slot{box-sizing:border-box;min-height:133px;padding:0 16px;border-top:1px solid var(--line)}
   .trip-card{border-width:1px 0 0;border-radius:0}
+  /* Khung trang không còn lề hai bên nên thứ gì nằm thẳng trên nền xám phải tự có lề. Chưa mở sổ (danh sách khách, đang đọc, lỗi đọc) thì đầu
+     trang một dòng cao bằng nút ☰, chữ đứng sau nút và thẳng cột với tên khách; nút trôi theo danh sách, không đè lên tên khách. */
+  .picker-head{height:46px;margin:0;padding:0 16px 0 46px}
+  #app>p[role=status]{margin:0;padding:13px 16px 0 46px}
+  .load-error{margin:54px 12px 0}
+  /* Dải tình trạng (THONG-BAO-01) tràn hai mép như mọi khối khác, nằm sát dưới đầu sổ. */
+  #app .book-status{gap:0;margin:0}#app .book-status-row:not(.is-saving){border-width:0 0 1px;border-radius:0;padding:8px 16px}
+  body.picker-home .topbar:not(.expanded){position:absolute}
+  /* Bấm tên khách hay ☰ → Tìm kiếm: ô tìm mở ngay dưới tên khách, rộng gần hết màn. Khung này nằm trong thanh menu, mà thanh menu lúc thu gọn ẩn
+     mọi thứ trừ ☰, nên đang mở thì phải tự hiện. Chữ 16px để iPhone không tự phóng to trang khi chạm vào ô. */
+  .topbar>#customer-picker:popover-open{display:block}
+  #customer-picker.in-bar[popover]{inset:calc(var(--banner) + 50px) 12px auto;width:auto}
+  #customer-picker.in-bar #customer-search{height:44px;font-size:16px}
 }
 /* Điện thoại cầm ngang: màn quá thấp nên đầu sổ trôi theo trang, chỉ dải tháng và thanh bảng đứng yên. */
 @media (max-width:760px) and (max-height:500px){
@@ -1816,6 +1830,13 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .pay-block .pay-list{width:auto;min-width:0;max-width:none}
   .pay-list tr.pay-row>td{height:44px}
   .pay-list tr.pay-row>td.pay-reference{padding-left:12px}
+  /* Hàng cao 44px đủ cho ghi chú hai dòng: ở điện thoại không rê chuột đọc phần bị cắt được. */
+  .pay-list .pay-note:not(:has(input)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:18px;white-space:normal;overflow-wrap:anywhere}
+  .pay-list .pay-note:not(:has(input))>*{display:inline;line-height:inherit}
+  /* Bấm đâu trong ô ghi chú cũng trúng, như ô ngày và hình thức; phiếu cấn trừ có cả tên sổ bên kia lẫn ghi chú thì bấm đúng tên mới sang sổ. */
+  .pay-list td.pay-reference{position:relative}
+  .pay-note>.receipt-ref:not(.empty)::after,.pay-note:not(:has(>.receipt-ref:not(.empty)))>.offset-link::after{content:"";position:absolute;inset:0}
+  .pay-note:has(>.receipt-ref:not(.empty))>.offset-link{position:relative;z-index:1}
   .pay-list tr.pay-row>td.pay-act{padding-left:4px}
   .pay-tools{margin-right:-10px}
   .pay-list .pay-tools>:is(.image-clip,.row-more){width:auto;min-width:44px;height:44px}
@@ -1958,6 +1979,8 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Băng trạng thái của sổ: chỉ tình trạng kéo dài (Sheet không đọc được, khách chưa có số dư đầu, thao tác chưa rõ kết quả). */
 .book-status{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .book-status:empty{display:none}
+/* Chỉ có "Đang lưu…" (nổi ở góc) thì băng không chiếm chỗ: lề này từng đẩy cả trang xuống 16px rồi kéo lên ở mỗi lần lưu. */
+.book-status:not(:has(>.book-status-row:not(.is-saving))){margin:0}
 .book-status-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;border:1px solid #ecd3a4;border-left-width:4px;
   border-radius:8px;background:#fdf3e1;color:#5c3800;font-size:15px}
 .book-status-row svg{flex:none;width:20px;height:20px;color:#9a5b00}

@@ -23,6 +23,7 @@
 | [Checklist chạy song song](song-song-checklist.md) | Lịch sử: điều kiện bắt đầu chạy song song Sheet–web (song song tính từ 1/11; từ 25/11 web là sổ chính thức theo `WEB-CHINH-01`) |
 | [Checklist chuyển hẳn](chuyen-han-checklist.md) | Việc phải kiểm và phải làm trước khi bỏ Sheet sổ nợ, số đo từng lượt audit chỉ đọc, việc chủ sổ phải quyết (ĐỀ XUẤT) |
 | [Bài làm thử trên web](bai-thu-nhap-web.md) | Bài người nhập đi thử từng đường nhập trên `hao` trước 1/12/2026 (WEB-CHINH-01), bảng kết quả (ĐỀ XUẤT) |
+| [Đo việc trên Sổ khách](do-viec-so-khach.md) | Người nhập làm cùng sáu việc trên bản cũ và bản mới bằng số bịa: cách nhờ, cách đọc kết quả, kết quả 23/12 của bản mới |
 | [Đối soát cuối ngày](doi-soat-cuoi-ngay.md) | Các bước người nhập chạy mỗi cuối ngày khi chạy song song |
 | [Hướng dẫn UX/UI](ux-guidelines.md) | Nguồn chung cho Claude và Codex: quy trình 10 bước, phản biện trước khi sửa, chuẩn đo, cổng kiểm bốn mức, sáu câu bàn giao |
 | [Tra luật giao diện theo khối](ux-tra-cuu.md) | Từng khối của Sổ khách đang theo quyết định nào, phần nào chưa có trên web, số dòng phải thấy |

@@ -172,6 +172,20 @@ test('Chữ bị cắt "…": Tab tới là hiện đủ, Esc tắt, không vào
   assert.deepEqual(posts(world), []);
 }, longText));
 
+test('Điện thoại: ghi chú phiếu thu dài quá hai dòng thì chạm lần đầu để đọc đủ, chạm lần nữa mới sửa', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reload(page);
+  const note = page.locator('.pay-list .pay-note'), editing = page.locator('.pay-list input');
+  assert.equal(await note.evaluate(node => node.scrollHeight > node.clientHeight), true, 'ghi chú dài hơn hai dòng');
+  await tap(page, note);
+  await page.waitForFunction(() => !document.querySelector('#tip').hidden);
+  assert.match(await tip(page), new RegExp(NOTE));
+  assert.equal(await editing.count(), 0, 'chạm lần đầu không vào sửa');
+  await tap(page, note);
+  await editing.waitFor();
+  assert.deepEqual(posts(world), []);
+}, longText));
+
 test('Nhãn "chờ kiểm" hiện đủ chữ: Tab tới hay rê chuột không hiện thêm chú thích nhắc lại đúng chữ đó', async () => withPage(async ({ page }) => {
   const tag = page.locator('tr[data-row="trip-11"] .row-tag.review');
   await page.locator('tr[data-row="trip-11"] .row-pick').focus();

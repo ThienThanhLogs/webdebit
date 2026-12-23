@@ -94,7 +94,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
 #customer-picker.in-bar[popover]{position:fixed;inset:calc(var(--banner) + var(--head) + 6px) auto auto 84px;margin:0;width:min(380px,calc(100vw - 100px));padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 12px 32px #1f293733}
 #customer-picker.in-bar #customer-search{height:40px;background:#fff;color:var(--ink);border:2px solid #2a78d6;font-size:15px}
-#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
+#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;margin-top:6px;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
 .book-bar{min-height:0;margin:0;padding:0;border:0;background:transparent}.book-bar[hidden]{display:none}.book-bar .live-slot{display:none}.book-tasks:not(:empty){padding:8px 0}
 
 /* Dải tháng: chữ trên nền trang, tháng đang xem là viên xanh nhạt. Nút cao hết dải cho dễ bấm, viên chỉ vẽ cao 30px ở giữa. */
@@ -182,7 +182,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref{display:block;color:inherit;font-size:14px;line-height:20px;text-align:left}
 .pay-list .receipt-ref:not(:has(input)):hover{text-decoration:underline;text-underline-offset:3px}
 .pay-list .offset-link{display:block}
-.pay-list .pay-period{flex:none}
 .pay-list .pay-swap{color:var(--warning)}
 .pay-list tr.pay-row>td.pay-act{justify-content:flex-end;padding-left:8px}
 .pay-tools{display:flex;justify-content:flex-end}
@@ -201,10 +200,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref>.saved-receipt-input{width:max(calc(100% + 14px),260px)}
 .pay-list select.saved-receipt-input{width:92px;padding:0 2px;font-size:13px}
 .pay-list .saved-receipt-input:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
-/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. */
-.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
-.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty)){position:relative;overflow:visible}
+/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. Câu "Chưa lưu …" (.unsaved) ở lại lâu nên nằm
+   trong ô: đè lên dòng dưới thì bấm ô phí của dòng dưới lại mở ô của dòng trên, số gõ vào nhầm chuyến (đo 23/12/2026). */
+.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty,.unsaved){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
+.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty,.unsaved)){position:relative;overflow:visible}
 .trip-list td.num:has(>input)>.cell-error:not(:empty){right:-1px;left:auto}
+.trip-list .unsaved{font-size:13px;font-weight:400}
 /* Hàng việc dưới danh sách: ghi phiếu, xem cả, phiếu đã hủy. Chữ xanh, không nền: nút của khối, không tranh chỗ với bảng chuyến. */
 .pay-foot{display:flex;align-items:center;gap:20px;height:32px}
 .pay-foot button{height:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;font-size:14px;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -372,7 +373,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 @media print{.book-head,.month-chips,.trip-toolbar,.trip-foot,.trip-head-scroll,.ledger-head{position:static}}
 
 /* Trang chọn khách (chưa mở sổ, góp ý 6/11/2026): đầu trang 52px như các thẻ của sổ, một ô tìm lớn, mọi sổ theo nhóm mặt hàng. Danh sách tự cuộn để ô tìm luôn thấy trên màn 1280×560. */
-.picker-head{display:flex;align-items:baseline;gap:12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:12px 24px 0;background:#fff;border-bottom:1px solid #e3e7ec}
+.picker-head{display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:0 12px;box-sizing:border-box;height:var(--head);margin:0 -12px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e7ec}
 .picker-head h1{margin:0;font-size:18px;font-weight:700;color:#1a1a19}.picker-head p{margin:0;font-size:14px;color:#52514e}
 body.picker-home #live-controls,body.picker-home .dashboard-link{display:none}
 /* Ô tìm khách và dải "Tự cập nhật" nằm thẳng dưới <body> trong HTML chỉ để chờ JS dời đi (ô tìm vào menu trái hoặc trang chọn

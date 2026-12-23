@@ -5,10 +5,9 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { launchShared } = require('./shared-browser.js');
+const { clock, launchShared, now, pinDate } = require('./shared-browser.js');
 
 const shots = process.env.SHOTS_DIR;
-const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const todayMonth = `${clock.slice(0, 7)}-01`;
 const monthOf = iso => `${iso.slice(0, 7)}-01`;
 
@@ -134,7 +133,7 @@ function ledger(world) {
   const today = world.todayMonth ?? todayMonth;
   const keys = [...new Set([...trips, ...legacy].map(row => row.month).concat(today))].sort();
   const feeSum = lines => lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
-  return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, today_month: today,
+  return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, ...(world.realCopy ? { real_copy: true } : {}), today_month: today,
     fee_columns: [...world.feeColumns.map(id => ({ fee_type_id: id })), ...bookColumns(world).map(id => ({ fee_type_id: id, book: true,
       ...(world.feeTypes.find(type => type.id === id)?.system_key === 'ocean' ? { ocean: true } : {}) }))]
       .map((column, index) => ({ ...column, position: index + 1 })),
@@ -663,7 +662,8 @@ async function withPage(fn, setup = () => {}) {
     // SO-GON-04: sổ chỉ mở sẵn tháng hiện tại và tháng liền trước. Dữ liệu giả nằm ở tháng 9/2026 nên mặc định mở tháng đó
     // (?month=) để test không đổi theo ngày chạy; world.month = null để thử đúng mặc định.
     const month = world.month === undefined ? '&month=2026-09' : world.month ? `&month=${world.month}` : '';
-    if (world.clock) await page.clock.setFixedTime(world.clock);   // ghim đồng hồ trang (giờ VN) cho test theo ngày
+    if (world.clock) await page.clock.setFixedTime(world.clock);   // ca cần đúng một ngày khác thì dừng đồng hồ trang ở đó
+    else await pinDate(page.context());
     await world.beforeOpen?.(page);   // cho test chặn phản hồi trước khi trang mở (dữ liệu về muộn)
     await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}`);
     await page.waitForSelector('.book-head');
@@ -725,4 +725,4 @@ async function settled(page, timeout = 5000) {
   finally { clearTimeout(timer); }
 }
 
-module.exports = { clock, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled };
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled };

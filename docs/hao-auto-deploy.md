@@ -94,7 +94,7 @@ thẳng máy thật.
 | sudoers | `webdebit-deploy` thêm đúng `systemctl restart v7-ledger-api-staging.service` |
 
 Trang của bản thử có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (`--real-copy`). Ghi trên bản thử chỉ vào DB bản sao,
-đêm sau bị đè.
+đêm sau bị đè. Gõ thử phụ phí, đơn giá, phiếu thu ở đây bằng máy: [`scripts/thu-ghi-staging.js`](development.md#gõ-thử-trên-bản-thử-staging).
 
 **Chỉ quản lý được vào bản thử** (phiên điều phối chốt 9/12/2026). Người nhập lỡ mở nhầm bản thử rồi gõ phiếu hay giá thì đêm sau
 mất sạch, mà băng trên trang chưa đủ chắc để chặn. Unit bản thử không có `WEBDEBIT_ALLOWED_LOGINS`. Danh sách được vào cố định

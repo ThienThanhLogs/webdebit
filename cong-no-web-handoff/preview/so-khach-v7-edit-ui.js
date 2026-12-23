@@ -72,7 +72,7 @@
     function openInfoEdit(td) {
       if (td.querySelector('input')) return;
       const { kind, id, field } = td.dataset;
-      const original = td.innerHTML, spot = markOf(td);
+      const original = openCell(td), spot = markOf(td);
       const start = startValue(kind, id, field);
       const hint = field === 'event_date' ? ' placeholder="dd/mm/yyyy" inputmode="numeric"' : field.endsWith('_vnd') ? ' inputmode="numeric"' : '';
       td.innerHTML = `<input class="info-input${field.endsWith('_vnd') ? ' money-input' : ''}" aria-label="${escape(fieldNames[field][0].toUpperCase() + fieldNames[field].slice(1))} mới" value="${escape(start)}"${hint}><span class="cell-error" role="status"></span>${unitHint(field)}`;
@@ -207,7 +207,7 @@
       if (editable && !editable.querySelector('input')) {
         const trip = ctx.snapshot.trips.find(row => row.id === Number(editable.dataset.trip));
         const field = editable.dataset.field;
-        const original = editable.innerHTML;
+        const original = openCell(editable);
         const start = trip[field] === null ? '' : fmt(trip[field]);
         // GIA-BOOKING-01: chuyến chưa giá có giá booking đọc chắc thì ô mở ra đã điền sẵn giá đó, chọn cả để gõ đè. Chỉ Enter mới ghi
         // (vẫn qua câu hỏi đơn vị); rời ô mà chưa sửa gì thì không ghi, vì người chưa xác nhận giá gợi ý.
@@ -537,11 +537,18 @@
     // Đang gõ trong ô thì giữ chính ô đó. Ô tìm khách và dải Làm mới được dời nguyên sang bảng mới nên để yên.
     // Ô sửa tại chỗ còn chữ chưa gửi mà bị vẽ đè thì chữ đó không được ghi: ô mới ghi "Chưa lưu …" và không nhận lại tiêu
     // điểm, kẻo phần gõ nốt mở ô mới chỉ với đuôi số rồi Enter ghi nhầm (GIA-O-01 A: gõ chữ số vào ô là mở ô).
+    // Câu đó theo ô qua mọi lần vẽ sau, tới khi người dùng mở lại ô (openCell) hoặc ô đã nhận số khác (dán, phím Delete).
+    let unsaved = [];   // { spot, note: thẻ mang câu, cell: ô đang có thẻ, was: số của ô lúc nhận thẻ }
+    function openCell(cell) {   // ô sắp mở để gõ: bỏ câu, trả nội dung ô để lúc đóng đặt lại
+      unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
+      return cell.innerHTML;
+    }
     function focusMark() {
       const unsent = [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input') ?? []]
         .filter(input => !input.readOnly && input.value !== input.defaultValue);
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee'));
-      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), text: input.value.trim() }));
+      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
+        { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${input.value.trim()}"` }) }));
       let el = document.activeElement;
       if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
@@ -554,12 +561,15 @@
         // Đang lọc mà dòng vừa xong việc (hay vừa bỏ ghi chú) nên bị ẩn: tiêu điểm về nút lọc, không rơi về BODY.
         if (document.activeElement === document.body) root.querySelector(':is(.todo-filter,.note-filter)[aria-pressed="true"]')?.focus({ preventScroll: true });
       }
-      for (const { spot, text } of lost) {
-        const note = `Chưa lưu "${text}": sổ vừa vẽ lại. Bấm ô để nhập lại.`;
-        const cell = findMark(spot);
-        if (cell) cell.insertAdjacentHTML('beforeend', `<span class="cell-error" role="status">${escape(note)}</span>`);
-        else showNotice(note);
-      }
+      unsaved = [...unsaved, ...lost].filter(item => {
+        const cell = item.cell = findMark(item.spot);
+        item.note.remove();
+        if (!cell) { if (lost.includes(item)) showNotice(`${item.note.textContent}. Bấm ô để nhập lại.`); return true; }
+        const number = cell.querySelector('.cell-tag') ? '' : cell.textContent;   // nhãn "Thiếu giá", "booking 45 tr" tự đổi chữ, không phải số của ô
+        if (number !== (item.was ??= number)) return false;
+        cell.closest('td').append(item.note);
+        return true;
+      });
     }
     root.addEventListener('keydown', event => {
       if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -586,5 +596,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
 };
