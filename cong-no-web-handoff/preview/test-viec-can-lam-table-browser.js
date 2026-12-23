@@ -230,7 +230,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await withPage({ posted, ledger: detail }, async page => {
       await page.locator('[data-book="2"] .book-name').click();
       const group = page.locator('.detail-group.danger');
-      assert.match(await group.innerText(), /Booking đã bỏ\s*2 chuyến[\s\S]*FAKE13[\s\S]*Sheet không còn dòng này[\s\S]*FAKE14[\s\S]*Booking gạch ngang dòng này/);
+      assert.match(await group.innerText(), /Booking đã bỏ\s*2 chuyến[\s\S]*FAKE13[\s\S]*Booking đã xóa[\s\S]*FAKE14[\s\S]*Booking đã hủy/);
       await page.locator('[data-remove-trip="14"]').click();
       assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 91\.000\.000 đ/);
       await page.locator('[data-action-cancel]').click();

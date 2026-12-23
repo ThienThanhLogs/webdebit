@@ -92,7 +92,7 @@ function months() {
 const asks = [{ key: 'hoi-2', source_row: 2, container: 'DEMU1000002', date: day(prev, 17), month: prev.slice(0, 7), bill_month: `${prev.slice(5, 7)}/${prev.slice(0, 4)}`,
   ps_source: 'Bảng thử', target_kind: 'trip', target_id: 2, status: 'WEB_NO_FEE', keepable: true, ps_total: '700000', web_total: '0', before: [], after: [],
   message: 'Chuyến có phụ phí chưa tính.', source_fingerprint: 'c'.repeat(64) }];
-const crossed = new Set([5, 6]);   // chuyến booking gạch ngang, chưa ai bấm Giữ
+const crossed = new Set([5, 6]), gone = new Set([3]);   // chuyến booking gạch ngang, chuyến booking xóa hẳn dòng, chưa ai bấm Giữ
 const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
@@ -107,7 +107,10 @@ const ledger = () => {
       // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
       cancelled_items: book.trips.filter(t => crossed.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
         status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64),
-        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
+        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })),
+      // MAY-XOA-CHUYEN-01: booking xóa hẳn dòng của chuyến 3 (có tiền): cũng để người.
+      removed_items: book.trips.filter(t => gone.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
+        status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'e'.repeat(64), has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
 };
 // Cột phụ phí (COT-PHU-PHI-02, 03): bộ chung mọi sổ rồi cột riêng của sổ này; đổi được bằng menu trên tên cột.
 let shared = [1, 2, 3, 4], own = [];
@@ -232,7 +235,7 @@ BanThu.on('POST', '/api/v7/books/vat', body => {
   return { settings: body.settings, reallocated: [], version: book.version };
 });
 // Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
-BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); gone.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
 BanThu.on('POST', '/api/v7/rows/delete/preview', body => {
   const ids = (body?.rows ?? []).map(row => row.id), all = book.trips, before = months();
   book.trips = all.filter(t => !ids.includes(t.id));
@@ -288,8 +291,10 @@ BanThu.on('POST', '/api/v7/trips/fees/add', body => {
 });
 // Ô cột riêng: đặt số của một loại, trống thì bỏ loại đó.
 BanThu.on('POST', '/api/v7/trips/fees/set', body => {
-  const line = body.amount_vnd == null ? [] : [newFee(body)];
-  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => old.fee_type_id !== body.fee_type_id), ...line]);
+  const line = body.amount_vnd == null ? null : newFee(body), same = old => old.fee_type_id === body.fee_type_id;
+  // Ghi chú của khoản cũ đi theo số mới như máy chủ (GIU-GHI-CHU-PHI-01).
+  const kept = lines => [...new Set(lines.filter(old => same(old) && old.note?.trim()).map(old => old.note))].join('; ') || null;
+  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => !same(old)), ...(line ? [{ ...line, note: kept(lines) }] : [])]);
 });
 BanThu.on('POST', '/api/v7/trips/fees/replace', body => {
   const line = newFee(body), row = book.trips.find(item => item.fee_lines.some(old => old.id === body.fee_line_id));

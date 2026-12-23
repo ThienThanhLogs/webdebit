@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-28-v7-phu-phi-core-a.sql"
 PR_B_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-phu-phi-b.sql"
-# PR-B P2 sau DA-THU-01, PR-B: bản chuẩn _change_trip_fees; get_ledger của nó là bản rollback của MO-SO-NHANH-02 phải trả về.
+# PR-B P2 sau DA-THU-01, PR-B: _change_trip_fees của nó là bản rollback của GIU-GHI-CHU-PHI-01 phải trả về; get_ledger của nó là bản rollback của MO-SO-NHANH-02 phải trả về.
 LEDGER_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-phu-phi-b-p2.sql"
 # MO-SO-NHANH-02 4/11/2026: bản chuẩn get_ledger và hai hàm Lịch sử bằng migration mới nhất thay chúng.
 LEDGER_EVENTS_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-04-v7-ledger-events.sql"
@@ -74,6 +74,9 @@ CUOC_TAU_TRA_HO_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-
 # VAT-SO-03 23/12/2026: mọi phép VAT, v_charge_computed, adjust_trip, get_ledger, get_dashboard_debt, get_trip_month và hai lệnh VAT ở đây.
 VAT_TUNG_KHOAN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql"
 VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.rollback.sql"
+# GIU-GHI-CHU-PHI-01 23/12/2026: bản chuẩn _change_trip_fees.
+GIU_GHI_CHU_PHI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql"
+GIU_GHI_CHU_PHI_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.rollback.sql"
 # HIEU-NANG-01 13/11/2026: get_read_stamp chỉ có ở migration này.
 DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql"
 # HIEU-NANG-03 1/12/2026: get_ledger_stamp chỉ có ở migration này.
@@ -425,7 +428,13 @@ class FeeSqlSync(unittest.TestCase):
             with self.subTest(statement=statement[:80]):
                 self.assertIn(statement, schema)
         rieng += [khoan["get_ledger"], tra_ho["_change_fee_type"]]
-        blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + rieng
+        # GIU-GHI-CHU-PHI-01 chỉ thay _change_trip_fees; hoàn tác trả đúng bản PR-B P2.
+        giu_ghi_chu = [m.group() for m in re.finditer(pattern, GIU_GHI_CHU_PHI_MIGRATION.read_text(encoding="utf-8"))]
+        truoc = [m.group() for m in re.finditer(pattern, later) if m.group(1) == "_change_trip_fees"]
+        self.assertEqual([re.match(pattern, m).group(1) for m in giu_ghi_chu], ["_change_trip_fees"])
+        self.assertEqual([m.group() for m in re.finditer(pattern, GIU_GHI_CHU_PHI_ROLLBACK.read_text(encoding="utf-8"))], truoc)
+        self.assertNotIn(truoc[0], canonical)
+        blocks += giu_ghi_chu + khoa_chu + rieng
         with self.subTest(signature="create_book_from_sheet"):
             self.assertIn(cot[1], canonical)
         for text in (canonical, schema):   # bản COT-PHU-PHI-02 không còn là bản chuẩn

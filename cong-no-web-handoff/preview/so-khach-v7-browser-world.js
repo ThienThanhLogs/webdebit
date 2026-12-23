@@ -186,10 +186,12 @@ function applyFee(world, url, body) {
   }
   const before = infos.map(info => ({ ...(info.legacy ? { legacy_row_id: info.row.id, counted_vnd: info.row.current.counted_vnd } : { trip_id: info.row.id }), fee_lines: info.lines.map(line => ({ ...line })) }));
   for (const info of infos) {
+    // Như _change_trip_fees (GIU-GHI-CHU-PHI-01): đặt số mới thì ghi chú của các khoản cùng loại đi theo.
+    const kept = url.endsWith('/set') ? [...new Set(info.lines.filter(line => line.fee_type_id === body.fee_type_id).map(line => line.note).filter(note => note?.trim()))].join('; ') : body.note;
     if (url.endsWith('/set')) info.lines.splice(0, info.lines.length, ...info.lines.filter(line => line.fee_type_id !== body.fee_type_id));
     if (many) info.lines.splice(0, info.lines.length, ...info.lines.filter(line => !body.fee_line_ids.includes(line.id)));
     if (url.endsWith('/replace') || url.endsWith('/void')) info.lines.splice(info.lines.findIndex(line => line.id === body.fee_line_id), 1);
-    if (!url.endsWith('/void') && body.amount_vnd != null) info.lines.push({ id: world.nextFeeLine++, fee_type_id: body.fee_type_id, amount_vnd: body.amount_vnd, note: body.note ?? null });
+    if (!url.endsWith('/void') && body.amount_vnd != null) info.lines.push({ id: world.nextFeeLine++, fee_type_id: body.fee_type_id, amount_vnd: body.amount_vnd, note: kept || null });
     syncFee(info);
   }
   if (world.vat?.length) applyVat(world);
