@@ -22,6 +22,10 @@ select{padding:0 8px;border-radius:var(--radius-control);max-width:260px}
 #tin{margin-left:auto;color:var(--ink-2)}
 #thieu{flex-basis:100%;margin:0;padding:6px 10px;border-radius:var(--radius-control);background:var(--warning-soft);border:1px solid var(--warning-line);color:var(--ink)}
 main{position:relative;flex:1;min-height:0;overflow:hidden}
+#cho{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;font-size:16px;color:var(--ink-2)}
+#cho[hidden]{display:none}
+#cho p{margin:0}
+#cho button{min-height:40px;padding:0 18px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);cursor:pointer}
 iframe{position:absolute;top:0;left:0;border:0;background:var(--surface);transform-origin:0 0;visibility:hidden}
 iframe.hien{visibility:visible}
 </style>
@@ -35,7 +39,7 @@ iframe.hien{visibility:visible}
   <span id="tin" role="status"></span>
   <p id="thieu" role="alert" hidden></p>
 </header>
-<main></main>
+<main><div id="cho" role="status"><p>Đang mở màn…</p><button type="button" hidden>Thử lại</button></div></main>
 <script>
 'use strict';
 // Hai khung chồng lên nhau, luôn nạp sẵn cả hai: bấm Trước / Sau là đổi tại chỗ nên mắt thấy ngay chỗ khác.
@@ -57,6 +61,17 @@ const address = which => {
   return `${host(which)}/${pathname.replace(/^\/+/, '')}${search}`;
 };
 
+// Vùng xem trống trông như trang hỏng (người dùng báo 23/12/2026): chưa có khung nào để xem thì nói đang mở, quá 10 giây thì nói
+// chưa mở được và cho thử lại.
+let slow = 0;
+function wait(late = false) {
+  clearTimeout(slow);
+  $('cho').querySelector('p').textContent = late ? 'Chưa mở được sau 10 giây. Máy chủ xem thử hoặc web thật đang chậm, hoặc mất kết nối.' : 'Đang mở màn…';
+  $('cho').querySelector('button').hidden = !late;
+  if (!late) slow = setTimeout(wait, 10_000, true);
+}
+$('cho').querySelector('button').addEventListener('click', () => location.reload());
+
 // Mỗi lần nạp là một khung mới, xong mới thay khung cũ: không chớp trắng giữa hai lần lưu, và khung Browser của app Claude
 // không cho chuyển trang một khung hộp cát đã mở (trang trắng). Lần nạp mới hơn thì bỏ lần đang dở.
 function load(which) {
@@ -75,6 +90,7 @@ function load(which) {
   if (chosen.nguon === 'that') frame.dataset.o = here;
   frame.src = address(which);
   document.querySelector('main').append(frame);
+  wait();
   draw();
 }
 
@@ -103,6 +119,7 @@ function say() {
 }
 
 function draw() {
+  $('cho').hidden = Boolean(frames[chosen.ban]);
   for (const group of Object.keys(chosen)) {
     for (const button of $(group).children) button.setAttribute('aria-pressed', String(button.dataset.v === chosen[group]));
   }
