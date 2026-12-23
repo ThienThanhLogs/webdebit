@@ -203,11 +203,10 @@ def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
 
 def road_row_books(road: dict[str, Any], queue: dict[str, Any], customers: list[dict[str, Any]]) -> dict[Any, list[int]]:
     """Số dòng nguồn → các sổ mà CHỦ HÀNG của dòng dẫn tới (BOOKING-GACH-01): tab từng xếp, tên booking gán trên web, tên sổ, tên khách.
-    Dòng bộ không mang mã sổ; để ngoài dòng vì `removed_identity` băm cả dòng. Tên không dẫn tới sổ nào thì không có ở đây."""
+    Dòng bộ không mang mã sổ; để ngoài dòng vì `removed_identity` băm cả dòng. Tên không dẫn tới sổ nào thì không có ở đây. Tên chỉ
+    dùng để giữ chuyến, không để xóa, nên không loại sổ nào (sổ lưu trữ, sổ đi biển)."""
     books: dict[str, set[int]] = {key: set(found) for key, found in (queue.get("owner_books") or {}).items()}
     for customer in customers:
-        if type(customer.get("id")) is not int or customer.get("status") != "active" or customer.get("transport_mode") == "CANG":
-            continue
         for name in (customer.get("name"), customer.get("display_name"), *(customer.get("booking_names") or ())):
             if isinstance(name, str) and owner_key(name):
                 books.setdefault(owner_key(name), set()).add(customer["id"])
