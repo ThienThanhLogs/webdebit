@@ -60,7 +60,7 @@ const SoKhachV7Ctx = (() => {
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
     snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images offset price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
-    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],

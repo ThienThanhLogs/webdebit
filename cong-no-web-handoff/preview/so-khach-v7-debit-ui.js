@@ -248,7 +248,7 @@
       + `<div class="dn4-combo"><input id="dn4-${kind}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dn4-${kind}-list" autocomplete="off" placeholder="${escape(hint)}">`
       + `${searchIcon}<div class="dn4-list" id="dn4-${kind}-list" role="listbox" aria-label="${label}" hidden></div></div><small class="dn4-note"></small></div>`).join('')
       + (unread ? `<p class="dn4-warn">${escape(unread)}</p>` : '')
-      + (bookVat() ? `<label class="dn4-check">VAT 8% <select name="vat" aria-label="VAT 8%" disabled title="Đổi ở Cài đặt sổ, mục VAT 8%">`
+      + (bookVat() ? `<label class="dn4-check">VAT 8% <select name="vat" aria-label="VAT 8%" disabled title="Theo sổ. Đổi bằng nút VAT trên thanh bảng chuyến">`
         + `<option selected>${BOOK_VAT[bookVat()]}</option></select></label>`
         : `<label class="dn4-check">VAT 8% <select name="vat" aria-label="VAT 8%">${VAT_CHOICES.map(([value, text]) =>
         `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`)

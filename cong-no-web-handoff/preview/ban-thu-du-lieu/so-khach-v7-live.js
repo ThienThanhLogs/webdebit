@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này một chuyến
 // chưa có phiếu. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu và sửa đơn giá chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+// Ghi phiếu thu, sửa đơn giá và đặt VAT 8% chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -32,11 +32,30 @@ const book = {
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
 };
 
+// VAT 8% của sổ (VAT-SO-01/02): cùng phép với máy chủ (_row_vat): trên đơn giá, hoặc trên cả chuyến trừ Bảo hiểm (loại 5); tròn từng chuyến.
+let vat = [];
+// Cách tính của một tháng: mốc cuối có from_month ≤ tháng (như model.vatAt; sổ được đọc trước khi script của trang nạp nên không gọi model).
+const baseAt = month => {
+  const base = vat.filter(row => row.from_month <= month).sort((x, y) => x.from_month.localeCompare(y.from_month)).at(-1)?.base;
+  return base === 'price' || base === 'row' ? base : null;
+};
+const vat8 = value => (value * 8n + 50n) / 100n;
+const feeSum = (row, keep = () => true) => row.fee_lines.filter(keep).reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+function rowVat(row, base) {
+  if (row.unit_price_vnd == null) return null;
+  const price = BigInt(row.unit_price_vnd);
+  return base === 'price' ? vat8(price) : base === 'row' ? vat8(price + feeSum(row, line => line.fee_type_id !== 5)) : 0n;
+}
+const withVat = row => {
+  const base = baseAt(row.month), tax = rowVat(row, base);
+  return tax === null ? row : { ...row, vat_vnd: base ? String(tax) : null, amount_vnd: String(BigInt(row.unit_price_vnd) + feeSum(row) + tax) };
+};
+
 // Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu.
 function months() {
   let prior = 0n;
   return [prev, cur].map(month => {
-    const charges = book.trips.filter(t => t.month === month).reduce((s, t) => s + BigInt(t.amount_vnd ?? 0), 0n);
+    const charges = book.trips.filter(t => t.month === month).map(withVat).reduce((s, t) => s + BigInt(t.amount_vnd ?? 0), 0n);
     const received = book.receipts.filter(r => r.voided_by_event == null && `${r.date.slice(0, 7)}-01` === month)
       .reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
     const end = prior + charges - received;
@@ -56,8 +75,8 @@ const ledger = () => {
     // Bốn cột phụ phí riêng (tên giả, giống độ dài tên thật) để thấy cách chia bề ngang cột (SO-GON-08 gói 3).
     fee_columns: [...shared.map(id => ({ fee_type_id: id })), ...own.map(id => ({ fee_type_id: id, book: true }))],
     // Tháng trước khóa đối với máy; người vẫn sửa được (BO-KHOA-THANG-01).
-    month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat: [], months: rows,
-    total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
+    month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat, months: rows,
+    total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips.map(withVat), adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
@@ -99,6 +118,26 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.receipts.push({ ...receipt(id, body.date, String(body.amount_vnd)), method: body.method || 'THU TIỀN', reference: body.reference ?? null });
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
+});
+// Hộp VAT 8%: số xem trước và lệnh lưu dùng chung một phép, mốc mới chỉ đổi tới trước mốc kế tiếp.
+function vatPreview(month, base) {
+  const until = vat.map(row => row.from_month).filter(from => from > month).sort()[0] ?? null;
+  const months = [prev, cur].filter(key => key >= month && (!until || key < until)).map(key => {
+    const rows = book.trips.filter(row => row.month === key && row.unit_price_vnd != null);
+    const total = pick => String(rows.reduce((s, row) => s + rowVat(row, pick), 0n));
+    return { month: key, locked: key !== cur, web_rows: rows.length, legacy_rows: 0, vat_before_vnd: total(baseAt(key)), vat_after_vnd: total(base),
+      typed_rows: baseAt(key) || base === 'none' ? 0 : rows.filter(row => row.fee_lines.some(line => BigInt(line.amount_vnd) === vat8(BigInt(row.unit_price_vnd)))).length };
+  });
+  const delta = months.reduce((s, row) => s + BigInt(row.vat_after_vnd) - BigInt(row.vat_before_vnd), 0n), owed = BigInt(ledger().total_outstanding_vnd);
+  return { from_month: month, base, until_month: until, months, delta_vnd: String(delta), typed_rows: months.reduce((s, row) => s + row.typed_rows, 0),
+    total_before_vnd: String(owed), total_after_vnd: String(owed + delta) };
+}
+BanThu.on('GET', '/api/v7/books/vat/preview', (_, query) => vatPreview(query.get('month'), query.get('base')));
+BanThu.on('POST', '/api/v7/books/vat', body => {
+  if ((baseAt(body.month) ?? 'none') === body.base) throw BanThu.fail(409, 'NO_CHANGE', 'Nội dung không thay đổi.');
+  vat = [...vat, { from_month: body.month, base: body.base, rate_pct: 8 }];
+  book.version += 1;
+  return { from_month: body.month, base: body.base, rate_pct: 8, reallocated: [], version: book.version };
 });
 // Sửa đơn giá ở tháng nào cũng ghi ngay: Thành tiền = đơn giá + phụ phí đang có.
 BanThu.on('POST', '/api/v7/trips/price', body => {

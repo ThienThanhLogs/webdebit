@@ -29,10 +29,30 @@ Tiêu chí thêm (ca harness `VAT-SO.02`, `test-so-khach-v7-vat-browser.js`):
 - [x] Diễn tập trên bản sao DB `hao` trước migration; đối soát tổng mọi sổ trước/sau ([nhật ký](../docs/deploys/2026-11-30-vat-so-goc.md)).
 - [ ] Người dùng đặt VAT cho sổ cần bật trên `hao` và xác nhận số.
 
+## Hộp VAT 8% (sửa 23/12/2026)
+
+ĐỀ XUẤT, chờ người dùng xem ở máy ([`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)). Người dùng 23/12/2026, chat: "i think this VAT function UX Ui is not well designed". Chỉ đổi màn; phép VAT, API, DB và điều kiện ghi giữ nguyên.
+
+Lịch sử thao tác từ 30/11 tới 23/12/2026 (chỉ đọc, chỉ đếm): 26 lần đặt VAT trên 8 sổ; 11 lần đặt cho tháng cũ; nhiều lần đổi qua lại rồi trả về trong vài phút (có sổ Không → Trên đơn giá → Không trong cùng một phút), vì phải chọn từng cách mới thấy số.
+
+| Người dùng cần biết | Trước | Sau |
+| --- | --- | --- |
+| Cách tính nào ra bao nhiêu | chọn từng cách, đọc một dòng "VAT … → …" | ba cách hiện tiền VAT cùng lúc |
+| Đổi những tháng nào | câu giải thích, chỉ hiện sau khi chọn cách tính | ngay cạnh ô tháng: "Từ tháng 6/2026 đến hết 11/2026" |
+| Sổ đã đặt gì ở tháng khác | không thấy | danh sách tháng nhóm theo cách đang tính |
+| Mở ở tháng nào | luôn là tháng hiện tại | tháng đang xem, như chữ trên nút VAT |
+| Còn nợ đổi ra sao | dòng chữ giữa hộp | trước → sau cạnh nút Lưu, không cuộn mất |
+| Lưu xong | hộp đóng, không báo gì | câu báo nói cách tính và khoảng tháng vừa lưu |
+
+- Số chuyến web và dòng sổ gốc gộp thành một cột "Chuyến" trong danh sách tháng; danh sách chỉ hiện khi số đổi không nằm gọn trong tháng đang chọn.
+- Ba ngoại lệ (số dư đầu, điều chỉnh, phiếu thu không chịu VAT) không còn ghi trong hộp; vẫn là luật ở trên.
+- Hộp dùng khung chung `CongNoModal`; mở hộp thì sổ tạm ngưng tự cập nhật để số trước → sau không cũ đi.
+- [ ] Người dùng tự đi hết luồng trên bản thử và đồng ý.
+
 ## Người dùng và luồng
 
 - **Người lập sổ** (kế toán công nợ): mở sổ khách → nút **VAT** trên thanh chuyến (trước 4/12/2026: menu Cài đặt) → chọn *VAT 8%*: `Không` / `Trên đơn giá` / `Trên cả
-  chuyến (giá + phụ phí)`, kèm *Áp từ tháng* (mặc định tháng đang mở). Lưu thì Lịch sử ghi "Bật VAT 8% trên … từ tháng …,
+  chuyến (giá + phụ phí)`, kèm *Từ tháng* (mặc định tháng đang xem). Lưu thì Lịch sử ghi "Bật VAT 8% trên … từ tháng …,
   trước → sau". Tháng áp phải đang mở; tháng khóa thì báo "Mở khóa tháng MM/YYYY trước" như các thao tác tiền khác.
 - **Trên bảng tháng**: chuyến của tháng có VAT có thêm cột `VAT` (chỉ đọc) trước `Thành tiền`; `Thành tiền` = trước thuế +
   VAT. Dòng Tổng tháng, Phát sinh, Còn nợ, tuổi nợ, nhắc nợ, Tổng quan, Bảng thu, Báo cáo tháng đều dùng số đã có VAT.
