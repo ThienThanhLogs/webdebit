@@ -39,6 +39,7 @@ OK_RESULTS = frozenset({0, 0x41301, 0x41303, 0x41325, 0x8004131F, 0x80070420})  
 RUNNING_RESULTS = frozenset({0x41301, 0x41325})
 LOG_KEEP = 200
 AWAKE_GAP = 1200   # hai lượt cách nhau quá 20 phút (lịch 5 phút) là máy đã tắt hay ngủ: mốc thức dậy tính lại
+RECOVERED_AFTER = 900   # job chạy suốt: lượt đang chạy đủ 15 phút là đã khỏi, xóa số lượt lỗi liền
 POWERSHELL = r"""
 $ErrorActionPreference = 'SilentlyContinue'
 $names = $env:WEBDEBIT_JOB_TASKS | ConvertFrom-Json
@@ -86,8 +87,19 @@ def windows_state(jobs: list[dict[str, Any]], want_gateway: bool, powershell: st
     return ([item for item in tasks if isinstance(item, dict)] if isinstance(tasks, list) else []), data.get("gateway") if isinstance(data.get("gateway"), bool) else None
 
 
-def task_entries(jobs: list[dict[str, Any]], tasks: list[dict[str, Any]], memory: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Mục báo cho từng task Windows; `memory` (lượt cuối đã thấy, số lượt lỗi liền) được cập nhật tại chỗ."""
+def age(moment: Any, now: datetime) -> float:
+    """Số giây từ `moment` (ISO có múi giờ) tới `now`; không đọc được thì 0, tức là coi như vừa bắt đầu."""
+    try:
+        return (now - datetime.fromisoformat(moment)).total_seconds()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def task_entries(jobs: list[dict[str, Any]], tasks: list[dict[str, Any]], memory: dict[str, Any],
+                 now: datetime | None = None) -> dict[str, dict[str, Any]]:
+    """Mục báo cho từng task Windows; `memory` (lượt cuối đã thấy, số lượt lỗi liền) được cập nhật tại chỗ. Job `always_on` không
+    có lượt "xong tốt" để xóa số đếm, nên lượt đang chạy đủ `RECOVERED_AFTER` giây là đã khỏi."""
+    now = now or datetime.now(VN)
     by_name = {str(item.get("name")): item for item in tasks}
     out = {}
     for job in jobs:
@@ -106,6 +118,9 @@ def task_entries(jobs: list[dict[str, Any]], tasks: list[dict[str, Any]], memory
         if item.get("last") and item.get("last") != seen.get("last") and not running:
             streak = streak + 1 if result is not None and result not in OK_RESULTS else 0
             memory[job["id"]] = {"last": item.get("last"), "streak": streak}
+        elif streak and running and job.get("always_on") and age(item.get("last"), now) >= RECOVERED_AFTER:
+            streak = 0
+            memory[job["id"]] = {**seen, "streak": 0}   # giữ `last` cũ: chính lượt này hỏng sau đó vẫn được đếm
         out[job["id"]] = {"found": True, "enabled": item.get("state") != "Disabled", "running": running, "last": item.get("last"),
                           "next": item.get("next"), "result": result, "fail_streak": streak}
     return out
