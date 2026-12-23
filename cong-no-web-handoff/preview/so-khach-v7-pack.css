@@ -246,7 +246,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);text-align:right;padding:0 4px;font:inherit}
 /* Khung Chi tiết phụ phí (KHUNG-PHU-PHI-01): hộp nhỏ cạnh ô Khác, hình dáng như hộp phụ phí phát sinh (.ps-pop, so-khach-v7-ps.css).
-   Một bảng bốn cột cho khoản đang có, dòng thêm và Thành tiền: số tiền thẳng một mép. Khoản đang có trông như chữ, rê hay tới bằng
+   Một bảng bốn cột cho khoản đang có và dòng thêm: số tiền thẳng một mép. Khoản đang có trông như chữ, rê hay tới bằng
    Tab mới hiện viền ô; chỉ dòng thêm có viền sẵn. */
 .fee-drawer{position:fixed;z-index:70;box-sizing:border-box;width:640px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
 .fee-drawer[hidden],.fee-confirm[hidden]{display:none}
