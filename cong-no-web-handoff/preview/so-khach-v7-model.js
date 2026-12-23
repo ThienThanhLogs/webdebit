@@ -620,19 +620,18 @@ const SoKhachV7Model = (() => {
     return { own: columnIds.map((_, index) => total(cell => cell.own[index])), otherVnd: total(cell => cell.otherVnd) };
   }
   // Tổng cột đơn giá đã biết; không tính chuyến chờ kiểm, đã loại hoặc đã xóa. Trống cả cột vẫn là null.
-  // VAT-SO-01: cơ sở VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng.
-  // Không mốc nào hay mốc "none" thì null (sổ không VAT ở tháng đó).
+  // VAT-SO-03: bộ khoản chịu VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng, chưa
+  // có mốc nào thì không khoản nào, mức 8%. `other` là phụ phí nói chung, `except` là các loại ngược với `other`.
   function vatAt(settings, monthKey) {
-    let best = /** @type {{ from: string, base: unknown } | null} */ (null);
-    for (const row of Array.isArray(settings) ? settings : []) {
-      const from = String(row.from_month ?? '').slice(0, 7);
-      if (from <= monthKey && (best === null || from >= best.from)) best = { from, base: row.base };
-    }
-    return best?.base === 'price' || best?.base === 'row' ? best.base : null;
+    const from = row => String(row?.from_month ?? '').slice(0, 7);
+    const best = (Array.isArray(settings) ? settings : []).filter(row => from(row) <= monthKey).reduce((last, row) => (from(row) >= from(last) ? row : last), null);
+    return { base: best?.base ?? 'none', rate: Number(best?.rate_pct ?? 8), price: best?.price === true, other: best?.other === true, except: (best?.except ?? []).map(Number) };
   }
+  /** Một khoản có chịu VAT không: 'price' là đơn giá, còn lại là mã loại phụ phí. @param {any} set @param {any} item */
+  const vatTaxes = (set, item) => (item === 'price' ? set.price : set.other !== set.except.includes(Number(item)));
   // Khung xem trước giá/phụ phí của tháng có VAT: số trước → sau chỉ cộng phần trước thuế; VAT do máy chủ tính khi ghi.
   const VAT_PREVIEW_NOTE = "(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi)";
-  const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => row.base === 'price' || row.base === 'row');
+  const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => (row.base ?? 'none') !== 'none');
   // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến web đã tính tiền và dòng sổ gốc (VAT-SO-02); không dòng nào
   // có VAT thì null (ô trống). Trang không tự tính VAT.
   function vatTotal(trips, legacyRows = []) {
@@ -1102,7 +1101,7 @@ const SoKhachV7Model = (() => {
       const oldAmountVnd = oldPriceVnd === null ? 0n : vnd(row.amount_vnd ?? "0", true) - (row.vat_vnd == null ? 0n : vnd(String(row.vat_vnd), true));
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
-        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) !== null,
+        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
         doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
@@ -1151,9 +1150,9 @@ const SoKhachV7Model = (() => {
       if (oldVnd === amount) return { ...info, status: "same", tripId: row.id };
       if (domestic) return { ...info, status: "write", tripId: row.id, oldVnd, counted: true, deltaVnd: 0n, vat: false, doubt: feeDoubt(amount), overwrite: oldVnd !== null };
       const counted = row.unit_price_vnd != null;
-      // VAT tính trên cả dòng ('row') đổi theo phụ phí; VAT theo đơn giá thì không. Phần VAT đó do máy chủ tính.
+      // Loại phụ phí chịu VAT ở tháng đó thì VAT đổi theo; phần VAT đó do máy chủ tính.
       return { ...info, status: "write", tripId: row.id, oldVnd, counted, deltaVnd: counted ? amount - (oldVnd ?? 0n) : 0n,
-        vat: counted && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) === "row",
+        vat: counted && vatTaxes(vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)), typeId),
         doubt: feeDoubt(amount), overwrite: oldVnd !== null };
     });
     const matched = items.filter(item => item.status === "write" || item.status === "same");
@@ -1271,7 +1270,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
