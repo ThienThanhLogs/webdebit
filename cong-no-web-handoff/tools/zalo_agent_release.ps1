@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Ghim agent Zalo (task `ZaloAgent`, máy msi) vào một bản mã bất biến theo SHA của `main`; triển khai và lùi bản là một lệnh.
+  Ghim agent Zalo (task `ZaloAgent`, PC anhhao) vào một bản mã bất biến theo SHA của `main`; triển khai và lùi bản là một lệnh.
 
 .DESCRIPTION
   Task chạy `…\cong-no-web-handoff\tools\zalo_agent run …`. Chạy thẳng từ checkout dev thì `git pull`/đổi nhánh ở đó làm agent

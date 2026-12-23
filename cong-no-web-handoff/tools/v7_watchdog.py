@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Máy canh: báo email khi máy công nợ lỗi hoặc dừng (CANH-BAO-01, specs/v7-canh-bao.md).
 
-Chạy trên hao dưới user runner (timer v7-watchdog, 15 phút một lần):
+Chạy trên hao dưới user v7app (timer v7-watchdog, 15 phút một lần):
 
     v7_watchdog.py [--dry-run] [--test-fail [NHÓM]]
 
@@ -13,7 +13,8 @@ thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính n
 Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
 hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`), bản thử
 còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd), máy PC còn báo và
-job của chúng, container Hermes còn chạy (JOB-01 phần 2, bổ sung 9/12/2026, `web/v7_job_status.py`). Rồi báo về
+job của chúng, container Hermes còn chạy (JOB-01 phần 2, bổ sung 9/12/2026, `web/v7_job_status.py`), bot WeChat hỏi đáp còn chạy và
+còn nhận tin (WECHAT-BOT-01, bổ sung 23/12/2026, `v7_wechat_watch.py`; cả ngày đêm). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
 tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
@@ -99,8 +100,14 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Mọi job (JOB-01 phần 2, bổ sung 9/12/2026): máy PC im 7–20 giờ, job `alert: may-pc` trên PC tắt/lỗi/trễ, container Hermes
     # trên hao dừng. Check riêng theo JOB-01; chưa có thì về check chính.
     "maypc": ("WEBDEBIT_ALERT_PING_URL_MAYPC",),
+    # Bot WeChat (23/12/2026, WECHAT-BOT-01): `wechat` là không ai được trả lời, `wechatdem` là còn trả lời mà có việc phải xem. Không bao giờ
+    # về check Zalo vì check đó hay đỏ sẵn. Cả hai phải có check riêng trước khi bật (runbook): check chính đang đỏ thì lỗi mới không có email.
+    "wechat": ("WEBDEBIT_ALERT_PING_URL_WECHAT",),
+    "wechatdem": ("WEBDEBIT_ALERT_PING_URL_WECHAT_DEM",),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
+# Nhóm không bao giờ về check chính: nó đỏ kéo dài, ở check chính sẽ che cả lỗi bot dừng lẫn email "hao tắt". Chưa có link thì chỉ ghi journal.
+OWN_CHECK_ONLY = frozenset({"wechatdem"})
 
 
 def now_vn() -> dt.datetime:
@@ -371,6 +378,18 @@ def check_zalo_insurance(now: dt.datetime) -> list[str]:
     return v7_insurance_watch.check(now.timestamp())
 
 
+def check_wechat_bot(now: dt.datetime) -> list[str]:
+    """Bot WeChat hỏi đáp đứng máy, mất kênh hay chết đi sống lại (WECHAT-BOT-01, CANH-BAO-01 bổ sung 23/12/2026). Module riêng, import muộn."""
+    import v7_wechat_watch
+    return v7_wechat_watch.check(now.timestamp(), systemctl_show)
+
+
+def check_wechat_daily(now: dt.datetime) -> list[str]:
+    """Bot WeChat còn trả lời mà có việc phải xem (bộ đếm trong ngày, một nick hỏng, lượt tự kiểm). Nhóm riêng để không che việc bot đứng máy."""
+    import v7_wechat_watch
+    return v7_wechat_watch.check_daily(now.timestamp(), systemctl_show)
+
+
 ZALO_HOURS = (7, 20)   # ZALO-AGENT-01: chỉ canh máy Zalo từ 7:00 tới trước 20:00 giờ VN (máy có thể tắt ban đêm)
 ZALO_PROCESSOR_NAMES = {"bundle": "gói chat", "insurance": "bảo hiểm", "money_images": "ảnh chuyển khoản", "wechat": "WeChat"}
 # Độ trễ tin mới, chặng `total` (live-sync ghi revision → hao áp gói) trong 60 phút qua: mục tiêu p95 30 giây (spec, bước Chuyển);
@@ -604,11 +623,13 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             wal: Callable[[dt.datetime], list[str]] = check_wal,
             insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
             staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
-            all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs) -> list[str]:
+            all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs,
+            wechat: Callable[[dt.datetime], list[str]] = check_wechat_bot,
+            wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
                             zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging,
-                            all_jobs=all_jobs)
+                            all_jobs=all_jobs, wechat=wechat, wechat_daily=wechat_daily)
     return [line for _, lines in groups for line in lines]
 
 
@@ -622,7 +643,9 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    wal: Callable[[dt.datetime], list[str]] = check_wal,
                    insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
                    staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
-                   all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs) -> list[tuple[str, list[str]]]:
+                   all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs,
+                   wechat: Callable[[dt.datetime], list[str]] = check_wechat_bot,
+                   wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     checks: tuple[tuple[str, str, Callable[[], list[str]]], ...] = (
@@ -640,7 +663,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("banthu", "làm mới bản thử", lambda: staging(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
-        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)), ("maypc", "mọi job", lambda: all_jobs(now)))
+        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)), ("maypc", "mọi job", lambda: all_jobs(now)),
+        ("wechat", "bot WeChat", lambda: wechat(now)), ("wechatdem", "bộ đếm bot WeChat", lambda: wechat_daily(now)))
     found: list[tuple[str, list[str]]] = []
     for group, label, check in checks:
         try:
@@ -651,11 +675,13 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
 
 
 def ping_routes(env: Mapping[str, str]) -> tuple[str, dict[str, str]]:
-    """(URL check chính, {nhóm: URL}). Nhóm không có check riêng thì về check chính; không có cả hai thì nhóm không có trong bảng."""
+    """(URL check chính, {nhóm: URL}). Nhóm không có check riêng thì về check chính, trừ `OWN_CHECK_ONLY`; không có URL nào thì nhóm không có
+    trong bảng."""
     main = (env.get(MAIN_URL) or "").strip()
     routes = {}
     for group, names in GROUPS.items():
-        url = next((value for value in ((env.get(name) or "").strip() for name in names) if value), main)
+        url = next((value for value in ((env.get(name) or "").strip() for name in names) if value),
+                   "" if group in OWN_CHECK_ONLY else main)
         if url:
             routes[group] = url
     return main, routes
