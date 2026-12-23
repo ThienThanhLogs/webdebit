@@ -4173,7 +4173,9 @@ Thứ tự với release: chạy migration trước, release ngay sau. Release c
 `INVALID_SHEET_RESOLUTION` ở ngày, số booking và máy canh báo lỗi; bảng băm hàm bắt thiếu.
 
 1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
-2. **Sau release**, máy sửa mọi chỗ lệch đang có ngay lượt đầu (đo 20:07 giờ VN 23/12/2026: 47 số booking, 4 ngày; đếm lại ngay trước khi chạy vì số này trôi theo Sheet). Chờ một lượt rồi đếm lại.
+2. **Sau release**, máy sửa mọi chỗ lệch đang có ngay lượt đầu (23/12/2026: 56 số booking, 4 ngày). Chờ một lượt rồi đếm lại.
+   Kịch bản đếm chạy ngoài dịch vụ phải đặt `WEBDEBIT_CUSTOMER_NAME_MAPPING_PATH` như unit `v7-ledger-api`; thiếu thì dòng booking ghép sổ bằng bảng
+   tên khách bị bỏ sót mà không báo lỗi.
 3. **Kiểm từ PC** (chỉ đọc): tổng nợ từng sổ trùng trước và sau; trang Máy chạy có "Đổi số booking", "Đổi ngày", số lỗi của máy bằng 0;
    không tháng nào máy mở mà chưa khóa lại.
 4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số booking hay container.
