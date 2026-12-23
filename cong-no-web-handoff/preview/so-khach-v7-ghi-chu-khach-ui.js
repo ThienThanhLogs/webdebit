@@ -9,7 +9,7 @@
   const NOTE = 156, GAP = 8, SIDE = 44, EDGE = 16, PAY_MIN = 426;   // px: một tờ, khe, cột nút, lề phải, chỗ ít nhất để lại cho phiếu thu
   const URL_MARKS = '/api/v7/marks';
   let notes = null;   // null: chưa đọc được, không vẽ; mới nhất trước
-  let open = null;    // { box, id (tờ đang sửa, null là tờ mới), before, since, sent }; { box, list: true } là khung mọi tờ
+  let open = null;    // { box, id (tờ đang sửa, null là tờ mới), before, sent, saving }; { box, list: true } là khung mọi tờ
   let version = null;
 
   async function load() {
@@ -64,7 +64,7 @@
   }
   function show(box, state) {
     close(false);
-    open = { box, since: performance.now(), ...state };
+    open = { box, ...state };
     box.setAttribute('role', 'dialog');
     document.body.append(box);
     place();
@@ -76,7 +76,7 @@
     if (back) root.querySelector('.pin-add')?.focus({ preventScroll: true });
   }
 
-  function openNote(note, text = null) {
+  function openNote(note) {
     const box = document.createElement('div'), before = note?.note ?? '';
     box.className = 'pin-box';
     box.setAttribute('aria-label', note ? 'Sửa ghi chú khách' : 'Thêm ghi chú khách');
@@ -84,7 +84,7 @@
       + `<p class="pin-error" role="alert" hidden></p><div class="pin-foot"><span>${note ? escape(signed(note)) : ''}</span>`
       + `${note ? '<button type="button" class="pin-off cn-btn is-quiet">Gỡ</button>' : ''}<button type="button" class="pin-save cn-btn is-primary">Ghi</button></div>`;
     const input = box.querySelector('textarea');
-    input.value = text ?? before;
+    input.value = before;
     show(box, { id: note?.id ?? null, before });
     box.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
@@ -156,14 +156,16 @@
     else if (event.target.closest('.pin-more')) openList();
     else pick(event);
   });
-  // Bấm ra ngoài: có gõ thì ghi, như ghi chú của Excel. Chạy ở pha capture, trước khi cú bấm mở một tờ khác.
+  // Bấm ra ngoài: có gõ thì ghi, như ghi chú của Excel; cú bấm vẫn làm việc của nó, khung ở lại tới khi ghi xong nên lỗi thì còn nguyên chữ. Riêng bấm
+  // sang tờ khác hay link rời trang thì chỉ ghi: mở tiếp sẽ thay mất khung. Pha capture để chặn được hai trường hợp đó.
   document.addEventListener('click', event => {
-    if (!open || event.timeStamp < open.since || open.box.contains(event.target)) return;
+    if (!open || open.box.contains(event.target)) return;
     if (open.list) close(false);
     else if (!open.saving) {
       if (open.box.querySelector('textarea').value.trim() === open.before) close(false);
-      else { event.preventDefault(); event.stopPropagation(); save(false); }
+      else save(false);
     }
+    if (open && event.target.closest?.('.pin-board,a[href]')) { event.preventDefault(); event.stopPropagation(); }
   }, true);
   document.addEventListener('scroll', place, { capture: true, passive: true });
   window.addEventListener?.('resize', () => { paint(); });

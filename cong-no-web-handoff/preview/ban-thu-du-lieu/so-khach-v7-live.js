@@ -102,16 +102,17 @@ const marks = [
   { id: 1, kind: 'note', note: 'Gửi debit note trước ngày 5, kế toán bên khách chốt sổ sớm.', created_by: 'minh@thu.test', created_name: 'Minh', created_at: `${prev}T03:00:00Z`, cancelled_at: null },
   { id: 2, kind: 'note', note: 'Gọi chị Hoa buổi chiều', created_by: 'lan@thu.test', created_name: 'Lan', created_at: `${cur}T03:00:00Z`, cancelled_at: null },
 ];
+const justNow = `${parts[0]}-${pad(parts[1])}-${pad(parts[2])}T09:00:00+07:00`;   // hôm nay, giờ VN
 BanThu.on('GET', '/api/v7/marks', () => ({ marks: [...marks].reverse() }));
 BanThu.on('POST', '/api/v7/marks', body => {
   if (body?.kind !== 'note' || !String(body.note ?? '').trim()) throw BanThu.fail(422, 'INVALID_MARK', 'Bản thử cần chữ của ghi chú.');
-  marks.push({ id: marks.length + 1, kind: 'note', note: body.note, created_by: 'lan@thu.test', created_name: 'Lan', created_at: new Date().toISOString(), cancelled_at: null });
+  marks.push({ id: marks.length + 1, kind: 'note', note: body.note, created_by: 'lan@thu.test', created_name: 'Lan', created_at: justNow, cancelled_at: null });
   return marks.at(-1);
 });
 BanThu.on('POST', '/api/v7/marks/cancel', body => {
   const row = marks.find(item => item.id === body?.id);
   if (!row) throw BanThu.fail(422, 'MARK_NOT_FOUND', 'Không tìm thấy dấu này.');
-  row.cancelled_at = new Date().toISOString();
+  row.cancelled_at = justNow;
   return row;
 });
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));

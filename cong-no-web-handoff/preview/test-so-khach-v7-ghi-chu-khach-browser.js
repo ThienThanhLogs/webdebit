@@ -60,13 +60,26 @@ test('Lưu hỏng thì khung còn nguyên chữ kèm lý do; đã lưu mà báo 
   }
 }));
 
-test('Bấm ra ngoài thì ghi chữ đang gõ, cú bấm đó không mở thứ khác', async () => withPage(async ({ page, world }) => {
+test('Bấm ra ngoài thì ghi chữ đang gõ và cú bấm vẫn làm việc của nó; bấm sang tờ khác thì chỉ ghi, lỗi thì còn nguyên chữ', async () => withPage(async ({ page, world }) => {
+  await page.waitForSelector('.pin-note');
   await page.locator('.pin-add').click();
   await page.locator('.pin-box textarea').fill('Trả cuối tháng');
   await page.locator('.entry-open').click();
   await settled(page);
-  assert.deepEqual([live(world), await page.locator('.pin-box').count(), await page.locator('.receipt-amount').isVisible()], [['Trả cuối tháng'], 0, false]);
-}));
+  assert.deepEqual([live(world), await page.locator('.pin-box').count(), await page.locator('.receipt-amount').isVisible()], [['Có sẵn', 'Trả cuối tháng'], 0, true]);
+  await page.keyboard.press('Escape');
+  await page.locator('.receipt-amount').waitFor({ state: 'hidden' });
+
+  await page.locator('.pin-add').click();
+  await page.locator('.pin-box textarea').fill('Tờ thứ hai');
+  world.markFail = 'down';
+  await page.locator('.pin-note').first().click({ position: { x: 5, y: 5 } });
+  await settled(page);
+  assert.deepEqual([await page.locator('.pin-box textarea').inputValue(), await page.locator('.pin-error').isVisible(), live(world)], ['Tờ thứ hai', true, ['Có sẵn', 'Trả cuối tháng']]);
+  await page.locator('.pin-note').first().click({ position: { x: 5, y: 5 } });
+  await settled(page);
+  assert.deepEqual([live(world), await page.locator('.pin-box').count()], [['Có sẵn', 'Trả cuối tháng', 'Tờ thứ hai'], 0]);
+}, world => { world.marks = [mark(1, 'Có sẵn')]; }));
 
 test('Thêm tờ không đẩy bảng chuyến; tờ không đủ chỗ thì đếm và mở được; không cuộn ngang', async () => withPage(async ({ page, world }) => {
   const long = 'Kế toán bên khách chốt sổ sớm, gửi debit note trước ngày 5 và nhắn lại khi đã gửi xong để họ kịp đối chiếu.';
