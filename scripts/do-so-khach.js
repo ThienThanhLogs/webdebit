@@ -5,6 +5,7 @@
 //   node scripts/do-so-khach.js --may      dựng xong cho máy làm sáu việc bằng đường ngắn nhất của từng bản, in số lần bấm, gõ phím, lăn chuột
 //   … --cu <ref>                           bản "cũ" (mặc định 5d607e14, bản người dùng dùng tới sáng 23/12/2026)
 //   … --moi <ref>                          bản "mới" (mặc định file đang có trong worktree)
+//   … --ra <file>                          ghi ra chỗ khác, để đo lại mà không đè file đang gửi cho người làm
 //
 // Máy đo được bấm, phím, lăn và số dòng thấy lúc mở. Máy không đo được thời gian đọc, nhầm lẫn, chỗ phải hỏi: phần đó cần người nhập làm
 // (docs/do-viec-so-khach.md). Đường của máy là đường ngắn nhất màn cho phép, không phải cách người dùng thật sẽ đi.
@@ -117,13 +118,14 @@ const LAM = {
   },
 };
 
-/** Cho máy đi hết trang ra đề như một người: người 1 rồi người 2, để mỗi bản làm đủ hai bộ câu. */
+/** Cho máy đi hết trang ra đề như một người. Người 1 và người 2 làm cùng lúc, mỗi người một cửa sổ riêng, để mỗi bản làm đủ hai bộ câu. */
 async function choMayLam(file) {
   const { chromium } = require("playwright");
   const { BO, cauHoi } = require("./do-so-khach-du-lieu.js");
-  const browser = await chromium.launch({ headless: true }), ketQua = [], dong = [];
+  const browser = await chromium.launch({ headless: true });
   try {
-    for (const nguoi of [1, 2]) {
+    const lam = await Promise.all([1, 2].map(async nguoi => {
+      const dong = [];
       const trang = await browser.newPage({ viewport: { width: 1000, height: 720 }, locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
       const nut = async chu => { const b = trang.getByRole("button", { name: chu, exact: true }); await b.waitFor(); await trang.waitForTimeout(400); await b.click(); };
       await trang.goto(`file:///${file.replace(/\\/g, "/")}`);
@@ -147,19 +149,19 @@ async function choMayLam(file) {
         if (!luot) await nut("Làm lượt 2");
       }
       await trang.getByRole("button", { name: "Chép kết quả" }).waitFor();   // việc cuối chấm xong mới có nút này
-      ketQua.push(...await trang.evaluate(() => window.__doSoKhach.ketQua));
-      await trang.close();
-    }
+      return { ketQua: await trang.evaluate(() => window.__doSoKhach.ketQua), dong };
+    }));
+    return { ketQua: lam.flatMap(x => x.ketQua), dong: lam.flatMap(x => x.dong) };
   } finally {
     await browser.close();
   }
-  return { ketQua, dong };
 }
 
 function inBang({ ketQua, dong }) {
   const hai = (ban, lay) => ["A", "B"].map(bo => lay(ketQua.filter(k => k.ban === ban && k.bo === bo)));
   const gon = xs => (xs[0] === xs[1] ? String(xs[0]) : xs.join(" / "));   // bộ A / bộ B
-  console.log(`Khung 1265×560, bộ A / bộ B. Dòng chuyến thấy trọn lúc mở: bản cũ ${gon(dong.filter(d => d.ban === "cu").map(d => d.dong))}, bản mới ${gon(dong.filter(d => d.ban === "moi").map(d => d.dong))}`);
+  const thay = ban => gon(["A", "B"].map(bo => dong.find(d => d.ban === ban && d.bo === bo).dong));
+  console.log(`Khung 1265×560, bộ A / bộ B. Dòng chuyến thấy trọn lúc mở: bản cũ ${thay("cu")}, bản mới ${thay("moi")}`);
   const cot = (ban, i) => ["bam", "phim", "lan"].map(k => gon(hai(ban, xs => xs[i][k]))).join(" · ");
   console.table(ketQua.slice(0, 6).map((k, i) => ({ việc: k.ten, "cũ: bấm · phím · lăn": cot("cu", i), "mới: bấm · phím · lăn": cot("moi", i) })));
   const sai = ketQua.filter(k => !k.dung || k.ghiSai.length || k.hep);
@@ -168,10 +170,11 @@ function inBang({ ketQua, dong }) {
 
 async function main(argv) {
   const lay = ten => { const i = argv.indexOf(ten); return i < 0 ? undefined : argv[i + 1]; };
-  fs.mkdirSync(path.dirname(RA), { recursive: true });
-  fs.writeFileSync(RA, dung({ cu: lay("--cu"), moi: lay("--moi") }));
-  console.log(`Đã dựng ${path.relative(ROOT, RA)}`);
-  if (argv.includes("--may")) inBang(await choMayLam(RA));
+  const ra = path.resolve(lay("--ra") ?? RA);
+  fs.mkdirSync(path.dirname(ra), { recursive: true });
+  fs.writeFileSync(ra, dung({ cu: lay("--cu"), moi: lay("--moi") }));
+  console.log(`Đã dựng ${path.relative(ROOT, ra)}`);
+  if (argv.includes("--may")) inBang(await choMayLam(ra));
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exit(1); });
