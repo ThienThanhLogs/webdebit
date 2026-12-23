@@ -2741,12 +2741,12 @@ const SoKhachV7Model = (() => {
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
     }
-    // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
+    // Xóa khoản (feeVoid): lệnh chỉ mang id khoản. Thiếu một khoản thì không vá, máy chủ cũng từ chối cả lệnh (XOA-PHI-MOT-LENH-01).
     else if (action === "feeVoid") {
-      const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
-      const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
-      const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
-      done = trip ? editTripFees(trip.id, feeChange(without(trip).fee_lines)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
+      const gone = new Set((fields.fee_line_ids ?? []).map(String)), goes = line => gone.has(String(line.id)), kept = row => row.fee_lines.filter(line => !goes(line));
+      const [trips, legacy] = [copy.trips, copy.legacy_rows].map(rows => rows.filter(row => row.fee_lines?.some(goes)));
+      const found = [...trips, ...legacy].flatMap(row => row.fee_lines.filter(goes)).length;
+      done = found > 0 && found === gone.size && trips.every(row => editTripFees(row.id, feeChange(kept(row)))) && legacy.every(row => editLegacy(row.id, {}, { fee_lines: kept(row) }));
     }
     return done ? copy : null;
   }
@@ -2950,7 +2950,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     feeAdd: ['/api/v7/trips/fees/add', ['targets', 'fee_type_id', 'amount_vnd', 'note']],
     feeSet: ['/api/v7/trips/fees/set', ['target', 'fee_type_id', 'amount_vnd']],
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
-    feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
+    feeVoid: ['/api/v7/trips/fees/void-many', ['fee_line_ids']],   // XOA-PHI-MOT-LENH-01: một hay nhiều khoản đều một lệnh
     bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
     bookFeeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],     // COT-PHU-PHI-03: cột riêng của sổ
   };
@@ -3932,23 +3932,41 @@ globalThis.LichSuCau = (() => {
       return (target.trip_id != null ? row?.container : row?.current?.container) || `#${target.trip_id ?? target.legacy_row_id}`;
     };
     const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? CongNoFormat.BLANK : model.formatVnd(total); };
+    // Một chuyến của lệnh phụ phí: tổng trước → sau, kèm khoản vừa thêm; lệnh xóa thì kèm từng khoản đã xóa (có ở trước, không còn ở sau).
+    // Chuyến chỉ có đúng khoản bị xóa thì ghi gọn "Neo 100.000 → —", khỏi nói một số hai lần.
+    const feeNames = lines => lines.map(line => `${ctx.feeTypeName(line.fee_type_id)} ${fmt(line.amount_vnd)}${line.note ? ` (${line.note})` : ''}`).join(', ');
+    const feeGone = (event, target, old) => event.kind !== 'void_trip_fee' ? []
+      : (old.fee_lines ?? []).filter(line => !(target.fee_lines ?? []).some(kept => kept.id === line.id));
+    function feePart(event, index) {
+      const target = event.after.targets[index], old = event.before?.targets?.[index] ?? {};
+      const added = feeNames((target.fee_lines ?? []).filter(line => line.id == null)), gone = feeGone(event, target, old);
+      const counted = target.legacy_row_id != null && old.counted_vnd != null && old.counted_vnd !== target.counted_vnd
+        ? ` · Thành tiền: ${fmt(old.counted_vnd)} → ${fmt(target.counted_vnd)}` : '';
+      const after = feeTotalText(target.fee_lines);
+      if (gone.length === 1 && old.fee_lines.length === 1) return `${feeTargetName(target)}: ${feeNames(gone)} → ${after}${counted}`;
+      return `${feeTargetName(target)}: phụ phí ${feeTotalText(old.fee_lines)} → ${after}${added ? ` (${added})` : gone.length ? `, xóa ${feeNames(gone)}` : ''}${counted}`;
+    }
+    // XOA-PHI-MOT-LENH-01: một lần xóa là một sự kiện, có thể hơn trăm chuyến. Câu chính ghi số khoản và tổng; quá năm chuyến thì các
+    // chuyến nằm ở danh sách mở ra (restOf), đủ từng khoản, không cắt.
+    const FEE_SHOWN = 5;
+    function restOf(event) {
+      const count = event.kind === 'void_trip_fee' ? (event.after?.targets ?? []).length : 0;
+      return count > FEE_SHOWN ? Array.from({ length: count }, (_, index) => feePart(event, index)) : [];
+    }
     function describeFeeEvent(event) {
       if (event.kind === 'set_book_fee_columns') {
         // COT-PHU-PHI-03: trước → sau là cột chỉ của sổ này (sau bộ chung); rỗng là sổ không có cột riêng.
         const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'không có';
         return `Cột riêng: ${names(event.before?.fee_columns)} → ${names(event.after?.fee_columns)}`;
       }
-      const before = event.before?.targets ?? [], after = event.after?.targets ?? [];
-      const parts = after.slice(0, 5).map((target, index) => {
-        const old = before[index] ?? {};
-        const added = (target.fee_lines ?? []).filter(line => line.id == null)
-          .map(line => `${ctx.feeTypeName(line.fee_type_id)} ${fmt(line.amount_vnd)}${line.note ? ` (${line.note})` : ''}`);
-        const counted = target.legacy_row_id != null && old.counted_vnd != null && old.counted_vnd !== target.counted_vnd
-          ? ` · Thành tiền: ${fmt(old.counted_vnd)} → ${fmt(target.counted_vnd)}` : '';
-        return `${feeTargetName(target)}: phụ phí ${feeTotalText(old.fee_lines)} → ${feeTotalText(target.fee_lines)}${added.length ? ` (${added.join(', ')})` : ''}${counted}`;
-      });
+      const after = event.after?.targets ?? [], parts = after.slice(0, FEE_SHOWN).map((target, index) => feePart(event, index));
       const count = event.after?.batch_count ?? after.length;
-      return `${count > 1 ? `${count} chuyến · ` : ''}${parts.join(' · ')}${after.length > 5 ? ` · và ${after.length - 5} chuyến khác` : ''}`;
+      const gone = after.flatMap((target, index) => feeGone(event, target, event.before?.targets?.[index] ?? {}));
+      if (gone.length > 1) {
+        const head = `${gone.length} khoản ở ${count} chuyến, tổng ${feeTotalText(gone)}`;
+        return after.length > FEE_SHOWN ? head : `${head} · ${parts.join(' · ')}`;
+      }
+      return `${count > 1 ? `${count} chuyến · ` : ''}${parts.join(' · ')}${after.length > FEE_SHOWN ? ` · và ${after.length - FEE_SHOWN} chuyến khác` : ''}`;
     }
     const reviewReasonText = { BASELINE_CODE_MATCH: 'Trùng mã với dòng sổ gốc', BASELINE_DATE_WINDOW: 'Cùng container, lệch ngày ≤3 ngày với dòng sổ gốc',
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
@@ -4100,9 +4118,12 @@ globalThis.LichSuCau = (() => {
     }
     // PRESENCE-01: tên ngắn server gắn; sổ đọc từ bản API cũ chưa có `actor_name` thì lấy phần trước @ như server.
     const actorName = event => String(event.actor_name || String(event.actor ?? '').split('@')[0] || 'Chưa rõ người làm').slice(0, 40);
-    return { eventLabels, labelOf, GROUPS, groupOf, describeEvent, noteOf, eventTime, actorName, reviewReasonText };
+    return { eventLabels, labelOf, GROUPS, groupOf, describeEvent, restOf, noteOf, eventTime, actorName, reviewReasonText };
   }
-  return { create, noteField };
+  // Danh sách mở ra của restOf, chung cho khung Lịch sử của sổ và trang Lịch sử ghi sổ; không có gì thì chuỗi rỗng.
+  const restHtml = (rest, escape) => rest.length
+    ? `<details class="cn-rest"><summary>Xem ${rest.length} chuyến</summary><ul>${rest.map(line => `<li>${escape(line)}</li>`).join('')}</ul></details>` : '';
+  return { create, noteField, restHtml };
 })();
 ;
 /* Sổ khách V7 bản live — bảng chuyến trên điện thoại (DIEN-THOAI-CHUYEN-01, specs/v7-so-khach-dien-thoai.md).
@@ -4355,7 +4376,7 @@ globalThis.LichSuCau = (() => {
   'use strict';
   const { root, api, escape, dateText, fmt, monthKey, monthLabel, model } = ctx;
     // Câu chữ dùng chung với trang Lịch sử ghi sổ (so-khach-v7-lich-su-cau.js, LICH-SU-GHI-SO-01).
-    const { labelOf, GROUPS, groupOf, describeEvent, noteOf, eventTime, actorName, reviewReasonText } = globalThis.LichSuCau.create({
+    const { labelOf, GROUPS, groupOf, describeEvent, restOf, noteOf, eventTime, actorName, reviewReasonText } = globalThis.LichSuCau.create({
       fmt, dateText, monthKey, monthLabel, model, feeTypeName: id => ctx.feeTypeName(id), snapshot: () => ctx.snapshot });
     // Khung Lịch sử (nút "Lịch sử" ở đầu sổ). Bộ lọc giữ qua các lần vẽ lại; bấm lọc chỉ đổi thuộc tính, không vẽ lại sổ.
     let filter = 'all';
@@ -4367,7 +4388,7 @@ globalThis.LichSuCau = (() => {
       const items = events.map((event, index) => {
         const text = describeEvent(event), note = noteOf(event);
         return `<li data-group="${groups[index]}"><time>${escape(eventTime(event.at))}</time> · <span class="who">${escape(actorName(event))}</span> · `
-          + `<strong>${escape(labelOf(event))}</strong>${text ? ` ${escape(text)}` : ''}${note ? `<small>${escape(note)}</small>` : ''}</li>`;
+          + `<strong>${escape(labelOf(event))}</strong>${text ? ` ${escape(text)}` : ''}${globalThis.LichSuCau.restHtml(restOf(event), escape)}${note ? `<small>${escape(note)}</small>` : ''}</li>`;
       }).join('');
       return `<div class="history-filter" role="group" aria-label="Lọc Lịch sử theo loại">${buttons}</div>`
         + `<ol class="history-items" data-filter="${filter}">${items}</ol><p class="history-none"${count(filter) ? ' hidden' : ''}>Không có thay đổi loại này.</p>`;
@@ -4564,7 +4585,8 @@ globalThis.LichSuCau = (() => {
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
     // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
-    const removedRows = data => data.sheet_sync?.removed_items ?? [];
+    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này; máy chỉ tự xóa khi chuyến chưa có tiền.
+    const removedRows = data => [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? []).map(item => ({ ...item, crossedOut: true }))];
     const keepRequests = new Map();
     function decorateRemoved(data, active) {
       const items = active ? removedRows(data) : [];
@@ -4572,8 +4594,13 @@ globalThis.LichSuCau = (() => {
         const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
         if (!row) continue;
         row.classList.add('sheet-removed');
-        row.title = 'Booking không còn dòng này. Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ.';
-        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">Sheet không còn dòng này</span><span class="sheet-removed-when">Máy tự xóa sau khoảng 1 giờ</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
+        const auto = item.crossedOut ? item.machine_deletes === true : item.machine_deletes !== false;   // false: người từng bấm Giữ
+        row.title = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${auto
+          ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì bấm Giữ.`
+          : item.has_money ? 'Chuyến vẫn tính nợ tới khi bấm Xóa trên web. Có phí hủy thì xóa xong ghi phí ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì bấm Giữ.'}`;
+        const tag = item.crossedOut ? 'Booking gạch ngang dòng này' : 'Sheet không còn dòng này';
+        const when = auto ? 'Máy tự xóa sau khoảng 1 giờ' : item.has_money ? 'Có tiền nên máy không tự xóa' : 'Máy không tự xóa';
+        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">${tag}</span><span class="sheet-removed-when">${when}</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
       }
     }
     root.addEventListener('click', api.tracked(async event => {
@@ -6217,15 +6244,18 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
     });
   }
 
-  // ---- Xóa khoản: mất ngay trên sổ, lệnh đi lần lượt ở nền như ô cột riêng (NHAP-NHANH-01) ----
-  // Trước 30/11/2026 mỗi lần xóa chờ gửi lệnh rồi đọc lại cả sổ (vài giây), bấm xóa tiếp trong lúc đó thì không gửi được.
-  // Trả '' khi đã xếp hàng; máy chủ từ chối thì hàng đợi báo khoản nào chưa xóa và đọc lại sổ.
+  // ---- Xóa khoản: mất ngay trên sổ, lệnh đi ở nền như ô cột riêng (NHAP-NHANH-01) ----
+  // Mọi khoản của một lần xóa đi chung một lệnh (XOA-PHI-MOT-LENH-01): tất cả mất hoặc không khoản nào mất, sổ vẽ lại một lần.
+  // Trả '' khi đã xếp hàng; máy chủ từ chối thì hàng đợi báo và đọc lại sổ.
+  const VOID_MAX = 500;   // giới hạn một lệnh của máy chủ (void_trip_fees)
   function queueVoids(items) {
     if (api.sending?.()) return waitText;
     try {
-      for (const { info, line } of items) {
-        const fields = { fee_line_id: Number(line.id) };
-        api.quick('feeVoid', fields, { patch: data => model.patchLedger(data, 'feeVoid', fields), label: `lệnh xóa ${ctx.feeTypeName(line.fee_type_id)} của ${info.what}` });
+      for (let from = 0; from < items.length; from += VOID_MAX) {
+        const part = items.slice(from, from + VOID_MAX), [{ info, line }] = part;
+        const fields = { fee_line_ids: part.map(item => Number(item.line.id)) };
+        const what = part.length > 1 ? `${part.length} khoản phụ phí` : `${ctx.feeTypeName(line.fee_type_id)} của ${info.what}`;
+        api.quick('feeVoid', fields, { patch: data => model.patchLedger(data, 'feeVoid', fields), label: `lệnh xóa ${what}` });
       }
     } catch (problem) { return problem.message; }
     return '';
@@ -8328,6 +8358,33 @@ const DebitNoteXlsx = (() => {
 if (typeof module !== 'undefined') module.exports = DebitNoteXlsx;
 ;
 // @ts-check
+/* DEBIT-NOTE-09: chữ dùng chung của debit note mẫu v4 cho bản in (debit-note-v4.js) và Excel (debit-note-v4-xlsx.js): câu liên hệ ở
+ * đầu trang và chân trang, ô trống in [Tên trường], ước bề rộng chữ. Hai bản cùng lấy ở đây nên không lệch nhau. */
+const DebitNoteV4Chu = (() => {
+  'use strict';
+  const blank = value => value === null || value === undefined || String(value).trim() === '';
+  const shown = (value, label) => blank(value) ? `[${label}]` : String(value);
+  // Dòng dưới tên công ty và chân trang cuối, chung cho bản in và Excel. MST, điện thoại, email trống thì bỏ cả nhãn, không in
+  // [Tên trường] (DEBIT-NOTE-09): phần lớn công ty trên Sheet không ghi điện thoại, email.
+  const contactLine = company => [shown(company.address, 'Company address'),
+    ...[['Tax ID 税号', company.taxId], ['Tel 电话', company.tel], ['Email 邮箱', company.email]].filter(([, value]) => !blank(value)).map(([label, value]) => `${label}: ${value}`)].join(' · ');
+  const closingLine = doc => `Debit Note ${shown(doc.number, 'Debit note no.')}${blank(doc.company.email) ? '' : ` · Billing queries 账单查询: ${doc.company.email}`}`;
+
+  // Ước bề rộng chữ Times khi không có trình duyệt để đo (Node, và file Excel): chữ Hán 1em, m/w 0.75em, chữ mảnh (i, l, t…) 0.33em,
+  // chữ hoa 0.67em, số 0.5em, chữ thường 0.48em. So với font thật: phần lớn lệch dưới 7%, chữ nhiều nét mảnh ước dư tới 12%.
+  const estimate = (text, size = 12, bold = false) => [...String(text)].reduce((sum, ch) => sum + (/[\p{Script=Han}—（）]/u.test(ch) ? 1
+    : /[mwMW]/.test(ch) ? 0.75 : /[fijlrstI]/.test(ch) ? 0.33 : /[A-Z]/.test(ch) ? 0.67 : /\d/.test(ch) ? 0.5 : /[a-z]/.test(ch) ? 0.48 : /\s/.test(ch) ? 0.25 : 0.3), 0)
+    * size * (bold ? 1.08 : 1);
+  // Bề rộng nhỏ nhất của chữ khi được xuống tối đa hai dòng (ngắt ở khoảng trắng, chỗ cân nhất); line đo một dòng.
+  const twoLineWidth = (text, line) => {
+    const words = String(text ?? '').split(/\s+/).filter(Boolean);
+    return words.length < 2 ? line(words.join(' ')) : Math.min(...words.slice(1).map((_, index) => Math.max(line(words.slice(0, index + 1).join(' ')), line(words.slice(index + 1).join(' ')))));
+  };
+  return { shown, contactLine, closingLine, estimate, twoLineWidth };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteV4Chu;
+;
+// @ts-check
 /* DEBIT-NOTE-03: Debit Note mẫu v4 — một trang A4 ngang (docs/debit-note-v4/SPEC.md, trang mẫu docs/debit-note-v4/reference/).
  * Bốn khối: đầu trang + BILL TO | DOCUMENT, bảng container + dòng Total (ô Amount là số phải trả), PAYMENT INFORMATION |
  * ACCOUNT STATUS. Module này dựng chứng từ từ sổ V7 (hoặc từ dữ liệu mẫu), chạy 6 phép kiểm của SPEC mục 7, dựng HTML từng
@@ -8337,6 +8394,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteXlsx;
 const DebitNoteV4 = (() => {
   'use strict';
   const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+  const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
 
   // ---- Số, ngày, chữ ----
   const big = value => value === null || value === undefined || value === '' ? null : BigInt(String(value));
@@ -8368,8 +8426,6 @@ const DebitNoteV4 = (() => {
     const zh = (value.match(/[\p{Script=Han}（）]+/gu) ?? []).join(' ');
     return { en: latin(value.replace(/[\p{Script=Han}（）]+/gu, ' ')), zh };
   }
-  const blank = value => value === null || value === undefined || String(value).trim() === '';
-  const shown = (value, label) => blank(value) ? `[${label}]` : String(value);
 
   // ---- Cột phí ----
   // Cột của chứng từ: Unit price, bảy cột phí cố định của mẫu (DEBIT-NOTE-04), cột riêng khác của sổ (PHU-PHI-01), rồi Khác.
@@ -8662,9 +8718,6 @@ const DebitNoteV4 = (() => {
   // Tên tiếng Trung nằm cùng dòng, bên phải tên Latin (người dùng 11/11/2026). Không đủ chỗ (Shipper dưới SHIPPER_MIN) thì
   // chữ hai cột nơi/cảng thu nhỏ đều, nhỏ nhất 75% (9px), vẫn một dòng; cờ tắt thì hai cột này hẹp lại và chữ xuống dòng.
   const placeLine = place => [place.text, place.cn].filter(Boolean).join(' ');
-  // Ước bề rộng chữ serif khi không có trình duyệt để đo (Node): chữ hoa ~0.67em, số 0.5em, chữ thường ~0.46em, chữ Hán 1em.
-  const estimate = (text, size = 12, bold = false) => [...String(text)].reduce((sum, ch) => sum + (/[\p{Script=Han}—（）]/u.test(ch) ? 1
-    : /[A-Z]/.test(ch) ? 0.67 : /\d/.test(ch) ? 0.5 : /[a-z]/.test(ch) ? 0.46 : /\s/.test(ch) ? 0.25 : 0.4), 0) * size * (bold ? 1.08 : 1);
   const ROW_WIDTH = 1034, SHIPPER_MIN = 72, NO_WIDTH = 28, AMOUNT_WIDTH = 84, SPREAD_MAX = 48;
   // DEBIT-NOTE-04: bảy cột phí luôn in nên bảng thường không vừa A4 ngang ở cỡ chữ 12px. Thử lần lượt từng bậc, bậc đầu
   // tiên vừa thì dùng: (1) cột phí theo bề rộng cấu hình — chứng từ ít cột in như cũ; (2) cột phí hẹp theo số dài nhất của cột,
@@ -8694,10 +8747,7 @@ const DebitNoteV4 = (() => {
     };
     // Cột phí hẹp: vừa số dài nhất (kể cả số Total in đậm), tiêu đề Anh tối đa hai dòng (chỗ ngắt cân nhất), tên Trung một dòng
     // khi ≤ 4 chữ, dài hơn thì hai dòng.
-    const twoLines = (text, size = 11, bold = true) => {
-      const words = String(text ?? '').split(/\s+/).filter(Boolean), line = list => width(list.join(' '), size, bold);
-      return words.length < 2 ? line(words) : Math.min(...words.slice(1).map((_, index) => Math.max(line(words.slice(0, index + 1)), line(words.slice(index + 1)))));
-    };
+    const twoLines = (text, size = 11, bold = true) => twoLineWidth(text, part => width(part, size, bold));
     const cnHead = text => { const chars = [...String(text ?? '')]; return width(chars.slice(0, chars.length <= 4 ? chars.length : Math.ceil(chars.length / 2)).join(''), 11); };
     const feeNatural = column => Math.ceil(Math.max(twoLines(column.en), cnHead(column.cn),
       ...doc.rows.map(row => width(money(cellValue(row, column.code)), 12)), width(money(doc.total.cells[column.code] ?? null), 12, true))) + 8;
@@ -8780,7 +8830,7 @@ const DebitNoteV4 = (() => {
     const c = doc.company;
     const second = compact
       ? `Debit Note No. 账单号 ${shown(doc.number, 'Debit note no.')} · Bill to 客户 ${[shown(doc.customer.nameEn, 'Customer name'), doc.customer.nameZh].filter(Boolean).join(' ')} · Billing Period 账单期间 ${doc.period} · Currency 币种 ${doc.currency}`
-      : `${shown(c.address, 'Company address')} · Tax ID 税号: ${shown(c.taxId, 'Tax ID')} · Tel 电话: ${shown(c.tel, 'Phone')} · Email 邮箱: ${shown(c.email, 'Email')}`;
+      : contactLine(c);
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd "DEBIT-HTH419-NOV"), gạch nối liền không cách. Luôn một dòng để
     // đầu trang không đổi chiều cao (chia trang giữ nguyên): không vừa thì cắt "…" ở tên sổ, giữ DEBIT và tháng. Cỡ chữ như tên
     // công ty (người dùng 27/11/2026).
@@ -8860,7 +8910,7 @@ const DebitNoteV4 = (() => {
   }
 
   function footer(doc, last, page, pages) {
-    const left = last ? `Debit Note ${shown(doc.number, 'Debit note no.')} · Billing queries 账单查询: ${shown(doc.company.email, 'Email')}`
+    const left = last ? closingLine(doc)
       : `Debit Note ${shown(doc.number, 'Debit note no.')} · Continued on next page · 续下页`;
     return '<div style="flex: none; padding: 0 40px 24px"><div data-rule data-footer style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px solid #B8C0CB; font-size: 11px; line-height: 16px; color: #5F6B7A">'
       + `<span>${esc(left)}</span><span>Page ${page} of ${pages}</span></div></div>`;
@@ -8939,9 +8989,9 @@ const DebitNoteV4Xlsx = (() => {
   'use strict';
   const base = typeof DebitNoteXlsx !== 'undefined' ? DebitNoteXlsx : require('./debit-note-xlsx.js');
   const core = typeof DebitNoteV4 !== 'undefined' ? DebitNoteV4 : require('./debit-note-v4.js');   // ô phí in giống PDF (cellValue)
+  const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
   const xml = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const colName = index => (index >= 26 ? String.fromCharCode(64 + Math.floor(index / 26)) : '') + String.fromCharCode(65 + (index % 26));
-  const shown = (value, label) => value === null || value === undefined || String(value).trim() === '' ? `[${label}]` : String(value);
   const money = value => value === null || value === undefined ? '' : value === 0n ? '–' : (value < 0n ? `(${(-value).toString()})` : value.toString()).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
   // ---- Kiểu (màu, cỡ chữ theo SPEC 4.4; cỡ Excel tính theo pt) ----
@@ -9027,90 +9077,119 @@ const DebitNoteV4Xlsx = (() => {
     return { cell, span, height, merges, sheetData, last: () => Math.max(...rows.keys()) };
   }
 
-  // Hai khối cạnh nhau như trang mẫu: khối trái từ cột A, khối phải từ cột R. Đủ cột (từ 11) thì tên khối nằm bên trái của khối
-  // (A–B; R–R+1); ít cột hơn thì tên khối thành một hàng riêng ở trên khối. Nhãn trường và giá trị theo sau.
+  // Hai khối cạnh nhau như trang mẫu: khối trái từ cột A, khối phải đếm cột từ mép phải vào (fromRight). Đủ cột (từ 11) thì tên
+  // khối nằm bên trái của khối; ít cột hơn thì tên khối thành một hàng riêng ở trên khối. Nhãn trường và giá trị theo sau.
   // Cột chữ theo thứ tự: khóa, tên Anh, tên Trung, bề rộng nhỏ nhất. Có Consignee thì ngay sau Shipper (CONSIGNEE-01); có số liệu tàu
   // thì Vessel thay Line và Shipper, ETD và ETA chen sau Loading date (DEBIT-NOTE-08). Cột tiền theo sau.
   const textColumns = doc => /** @type {[string, string, string, number][]} */ ([['no', 'No.', '序号', 5], ['container', 'Container no.', '柜号', 16],
     ...(doc.vessel ? [['vessel', 'Vessel', '船名航次', 18]] : [['line', 'Line', '船东', 8], ['shipper', 'Shipper', '发货人', 18]]),
-    ...(doc.consignee ? [['consignee', 'Consignee', '收货人', 18]] : []), ['date', 'Loading date', '装柜日期', 13],
-    ...(doc.vessel ? [['etd', 'ETD', '开船日', 13], ['eta', 'ETA', '到港日', 13]] : []), ['place', 'Loading place', '装柜地点', 13.5], ['pod', 'POD', '目的港', 11.5]]);
+    ...(doc.consignee ? [['consignee', 'Consignee', '收货人', 18]] : []), ['date', 'Loading date', '装柜日期', 15],
+    ...(doc.vessel ? [['etd', 'ETD', '开船日', 15], ['eta', 'ETA', '到港日', 15]] : []), ['place', 'Loading place', '装柜地点', 14], ['pod', 'POD', '目的港', 12]]);
   const DATES = ['date', 'etd', 'eta'], PLACES = ['place', 'pod'];
-  function layout(doc) {
-    const n = textColumns(doc).length + doc.columns.length + 1, last = n - 1, side = n >= 11;
-    const R = side ? 6 : 5;
-    return { n, last, side, R, leftField: side ? 2 : 0, leftValue: side ? 4 : 2, rightField: side ? R + 2 : R };
-  }
   // Ô Loading place / POD: tên tiếng Trung theo cùng cờ show_place_cn với bản in (DEBIT-NOTE-03, DIA-DIEM-01).
   const placeText = (doc, place) => (doc.showPlaceCn && place.cn ? `${place.text}  ${place.cn}` : place.text);
-  // Độ rộng ước lượng của một chuỗi theo đơn vị cột Excel (chữ Hán rộng gần gấp đôi).
-  const textWidth = text => [...String(text ?? '')].reduce((sum, ch) => sum + (/[⺀-￯]/.test(ch) ? 1.9 : 1), 0);
-  // Bề rộng cột (đơn vị Excel ≈ một chữ số Times 10pt). Cột chữ theo tỉ lệ px của trang mẫu; cột tiền đủ cho số lớn nhất
-  // (kể cả dòng Total chữ đậm) và tiêu đề tiếng Anh một dòng. Các khối dưới bảng được đủ chỗ trước; phần còn lại cho Shipper
-  // (cột co giãn) để cả bảng rộng như một trang A4 ngang.
-  const CONSIGNEE_MAX = 40;
-  function widths(doc, lay = layout(doc)) {
-    const texts = textColumns(doc), cols = texts.map(column => column[3]), at = key => texts.findIndex(column => column[0] === key);
+  // Bề rộng một chuỗi khi vẽ, theo đơn vị cột Excel (6px ở 100%): cùng cách ước với bản in, chừa 8% vì Excel vẽ chữ rộng hơn ở mức
+  // thu phóng lẻ (90%), cộng lề hai bên ô. Thiếu phần chừa này thì tiêu đề tưởng một dòng lại xuống dòng và bị cắt đầu.
+  const units = (text, pt = 10, bold = false) => estimate(text, pt * 96 / 72, bold) * 1.08 / 6 + 1;
+  const longest = (list, pt = 10, bold = false) => Math.max(...list.map(text => units(text ?? '', pt, bold)));
+  const headUnits = text => units(text, FONTS.head[0], true), cnUnits = text => units(text, FONTS.label[0]);
+  // Khối bên phải: chia cột từ mép phải vào, mỗi phần lấy vừa đủ cột cho chữ dài nhất của nó, nên giá trị nằm sát cột Amount như bản
+  // in (DEBIT-NOTE-03: DOCUMENT sát lề phải). mins: bề rộng cần của từng phần, trái → phải; first: cột trái nhất khối được dùng.
+  function fromRight(cols, mins, first) {
+    const parts = [];
+    for (let index = mins.length - 1, to = cols.length - 1; index >= 0; index--) {
+      let from = to, sum = cols[to];
+      while (from > first + index && sum < mins[index]) sum += cols[--from];
+      parts.unshift([from, to]);
+      to = from - 1;
+    }
+    return parts;
+  }
+  // Bề rộng cột (đơn vị Excel ≈ một chữ số Times 10pt) và chỗ của các khối. Cột chữ rộng theo chữ dài nhất; cột tiền đủ cho số lớn
+  // nhất (kể cả dòng Total chữ đậm). Tiêu đề tiếng Anh một dòng khi cả bảng vừa một trang A4 ngang; không vừa (sổ thật luôn có bảy
+  // cột phí) thì tối đa hai dòng như bản in (DEBIT-NOTE-04, DEBIT-NOTE-09). Phần còn lại tới bề rộng trang cho Shipper (cột co giãn).
+  const PAGE_UNITS = 175, SHIPPER_MAX = 34, CONSIGNEE_MAX = 40, FEE_MIN = 10;
+  const totalOf = cols => cols.reduce((sum, value) => sum + value, 0);
+  function plan(doc) {
+    const wide = planAt(doc, false);
+    const { cols, ...lay } = totalOf(wide.cols) <= PAGE_UNITS ? wide : planAt(doc, true);
+    const at = key => textColumns(doc).findIndex(column => column[0] === key);
+    // Chỗ còn thiếu tới bề rộng trang cho Shipper (hay Vessel); có Consignee thì hai cột chia đôi (CONSIGNEE-01).
+    const spare = Math.max(0, PAGE_UNITS - totalOf(cols));
+    cols[at(doc.vessel ? 'vessel' : 'shipper')] += doc.consignee ? Math.ceil(spare / 2) : spare;
+    if (doc.consignee) cols[at('consignee')] += Math.floor(spare / 2);
+    return { cols, ...lay };
+  }
+  function planAt(doc, compact) {
+    const texts = textColumns(doc), cols = texts.map(([key, en, , min]) => Math.max(compact && key === 'shipper' ? 0 : min, Math.ceil(headUnits(en) + 1)));
     const trips = doc.rows.filter(row => !row.feeOnly), fit = (key, width) => {
-      if (at(key) >= 0) cols[at(key)] = Math.max(cols[at(key)], ...trips.map(row => Math.ceil(width(row))));
+      const at = texts.findIndex(column => column[0] === key);
+      if (at >= 0) cols[at] = Math.max(cols[at], ...trips.map(row => Math.ceil(width(row))));
     };
-    // Consignee rộng theo chữ dài nhất, tối đa CONSIGNEE_MAX (chữ dài hơn bị cắt ở ô, như Shipper).
-    fit('consignee', row => Math.min(CONSIGNEE_MAX, textWidth(row.consignee) + 2));
-    // Loading place / POD: rộng theo chữ dài nhất (có tên tiếng Trung khi show_place_cn bật), để chữ không bị cắt.
-    for (const key of PLACES) fit(key, row => textWidth(placeText(doc, row[key])) + 2);
-    // Container no., Line, Vessel cũng rộng theo chữ dài nhất (người dùng 12/11/2026: cột cố định làm chữ dính/cắt); chữ hoa rộng hơn chữ số.
-    for (const key of ['container', 'line', 'vessel']) fit(key, row => textWidth(row[key]) * 1.15 + 3);
-    const moneyWidth = (values, en, cn, px) => Math.ceil(Math.max(px / 5.8, ...values.map(value => money(value).length * 1.05 + 2.5), en.length * 0.95 + 2, textWidth(cn) + 1.5));
+    // Rộng theo chữ dài nhất cộng một khoảng hở để không dính sang cột sau (người dùng 12/11/2026); Container no. còn lùi vào một bậc.
+    // Consignee và Shipper có mức trần, chữ dài hơn bị cắt ở ô.
+    fit('container', row => units(row.container) + 2.5);
+    for (const key of ['line', 'vessel']) fit(key, row => units(row[key]) + 1);
+    for (const key of PLACES) fit(key, row => units(placeText(doc, row[key])) + 1);
+    fit('consignee', row => Math.min(CONSIGNEE_MAX, units(row.consignee) + 1));
+    if (compact) fit('shipper', row => Math.min(SHIPPER_MAX, units(row.shipper) + 1));
+    const moneyWidth = (values, en, cn, px) => {
+      const numbers = Math.max(...values.map(value => money(value).length * 1.05 + 2.5));
+      if (!compact) return Math.ceil(Math.max(px / 5.8, numbers, headUnits(en), cnUnits(cn)));
+      return Math.ceil(Math.max(FEE_MIN, numbers, twoLineWidth(en, headUnits), cn.length <= 4 ? cnUnits(cn) : cnUnits(cn.slice(0, Math.ceil(cn.length / 2)))));
+    };
     for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => core.cellValue(row, column.code)), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
       core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
-    const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
-    const need = (from, to, min) => { const gap = min - width(from, to); if (gap > 0) cols[to] += Math.ceil(gap); };
-    const p = doc.payment ?? {};
-    const longest = list => Math.max(...list.map(textWidth)) + 2;
-    need(lay.leftField, lay.leftField + 1, longest(['SWIFT Code SWIFT代码', `${p.account_label_en ?? p.accountLabelEn ?? ''} ${p.account_label_cn ?? p.accountLabelCn ?? ''}`]) + 1);
-    need(lay.leftValue, lay.R - 1, longest([p.beneficiary ?? '[Beneficiary]', p.bank ?? '[Bank]', p.account ?? '[Account no.]', p.swift ?? '[SWIFT code]']));
-    need(lay.rightField, lay.last - 2, longest(['Payments received · 本期已收款', 'Outstanding balance · 未结余额', 'Billing Period 账单期间']));
-    // Chỗ còn thiếu tới bề rộng trang cho Shipper (hay Vessel); có Consignee thì hai cột chia đôi (CONSIGNEE-01).
-    const spare = Math.max(0, 175 - width(0, lay.last)), flex = at(doc.vessel ? 'vessel' : 'shipper');
-    cols[flex] += doc.consignee ? Math.ceil(spare / 2) : spare;
-    if (doc.consignee) cols[at('consignee')] += Math.floor(spare / 2);
-    return cols;
+
+    const last = cols.length - 1, side = cols.length >= 11, leftField = side ? 2 : 0, leftValue = side ? 4 : 2, first = side ? 6 : 5;
+    const block = (names, mins) => {
+      const needs = side ? [longest(names, FONTS.section[0], true), ...mins] : mins, parts = fromRight(cols, needs, first);
+      if (!side) parts[0][0] = first;
+      parts.forEach(([from, to], index) => need(from, to, needs[index], to));
+      return parts;
+    };
+    const need = (from, to, min, grow) => { const gap = min - totalOf(cols.slice(from, to + 1)); if (gap > 0) cols[grow] += Math.ceil(gap); };
+    const document = block(['DOCUMENT'], [longest(['Debit Note No. 账单号', 'Billing Period 账单期间']) + 1, longest([shown(doc.number, 'Debit note no.'), '[Issue date]', doc.period], 10, true)]);
+    const status = doc.showAccount === false ? null : block(['ACCOUNT STATUS', 'For reference only'],
+      [longest(['Payments received · 本期已收款', 'Outstanding balance · 未结余额'], 10, true), longest(['[Issue date]', '00 Mmm 0000']) + 1, 0]);
+    // PAYMENT INFORMATION: không in ACCOUNT STATUS thì giá trị được trải tới hết bảng, cột nơi/cảng không phải nới theo tên ngân hàng.
+    const p = doc.payment ?? {}, payEnd = status ? status[0][0] - 1 : last;
+    need(leftField, leftField + 1, longest(['SWIFT Code SWIFT代码', `${p.accountLabelEn ?? ''} ${p.accountLabelCn ?? ''}`]) + 1, leftField + 1);
+    need(leftValue, payEnd, longest([shown(p.beneficiary, 'Beneficiary'), shown(p.bank, 'Bank'), shown(p.account, 'Account no.'), shown(p.swift, 'SWIFT code')], 10, true), Math.min(leftValue + 1, payEnd));
+    return { cols, last, side, leftField, leftValue, payEnd, document, status };
   }
+  const widths = doc => plan(doc).cols;
 
   function sheet(doc) {
     const g = grid(), { cell, span } = g;
-    const lay = layout(doc), cols = widths(doc, lay);
-    const { last, side, R, leftField, leftValue, rightField } = lay, amountCol = last;
+    const { cols, last, side, leftField, leftValue, payEnd, document, status: statusParts } = plan(doc), amountCol = last;
     const c = doc.company, cust = doc.customer, p = doc.payment, a = doc.account ?? {};
-    const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
-    // Nhãn trường của khối phải: từ rightField tới khi đủ 22 đơn vị; giá trị DOCUMENT theo ngay sau (như trang mẫu).
-    let fieldEnd = rightField;
-    while (fieldEnd < last - 2 && width(rightField, fieldEnd) < 22) fieldEnd++;
+    const width = (from, to) => totalOf(cols.slice(from, to + 1));
 
     // Thanh navy 6px, đầu trang, kẻ navy 2px.
     for (let col = 0; col <= last; col++) cell.blank(1, col, 'band');
     g.height(1, 4.5); g.height(2, 12);
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" như bản in, cùng chữ với tên công ty (27/11/2026). Ô tiêu đề lùi trái tới khi đủ chỗ
-    // cho chữ (ước lượng: chữ hoa đậm 13pt ≈ 1,8 đơn vị cột) nhưng chừa đủ tên công ty.
+    // cho chữ nhưng chừa đủ tên công ty.
     const titleText = `DEBIT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`;
-    const titleNeed = textWidth(titleText) * 1.8 + 2, companyNeed = textWidth(shown(c.name, 'Company name')) * 1.8 + 2;
+    const titleNeed = units(titleText, FONTS.company[0], true) + 1, companyNeed = units(shown(c.name, 'Company name'), FONTS.company[0], true) + 1;
     let titleFrom = last - 4;
     while (titleFrom > 1 && width(titleFrom, last) < titleNeed && width(0, titleFrom - 2) >= companyNeed) titleFrom--;
     const titleRuns = [run(titleText, FONTS.company)];
     span(3, 0, titleFrom - 1, col => cell.text(3, col, shown(c.name, 'Company name'), 'company'), 'company');
     span(3, titleFrom, last, col => cell.rich(3, col, titleRuns, 'title'), 'title');
     g.height(3, 30);
-    span(4, 0, last, col => cell.text(4, col, `${shown(c.address, 'Company address')} · Tax ID 税号: ${shown(c.taxId, 'Tax ID')} · Tel 电话: ${shown(c.tel, 'Phone')} · Email 邮箱: ${shown(c.email, 'Email')}`, 'address'), 'address');
+    span(4, 0, last, col => cell.text(4, col, contactLine(c), 'address'), 'address');
     g.height(4, 15);
     for (let col = 0; col <= last; col++) cell.blank(5, col, 'rule');
     g.height(5, 8); g.height(6, 12);
 
-    // Khối có tên ở bên (side) hoặc ở hàng trên; trả về hàng bắt đầu ghi các dòng của khối.
-    const blockStart = (row, from, to, en, cn) => {
+    // Khối có tên ở bên (side, trong các cột from..nameTo) hoặc ở hàng trên; trả về hàng bắt đầu ghi các dòng của khối.
+    const blockStart = (row, from, nameTo, to, en, cn) => {
       if (side) {
-        span(row, from, from + 1, col => cell.text(row, col, en, 'section'), 'section');
-        span(row + 1, from, from + 1, col => cell.text(row + 1, col, cn, 'sectionCn'), 'sectionCn');
+        span(row, from, nameTo, col => cell.text(row, col, en, 'section'), 'section');
+        span(row + 1, from, nameTo, col => cell.text(row + 1, col, cn, 'sectionCn'), 'sectionCn');
         return row;
       }
       span(row, from, to, col => cell.rich(row, col, [run(en, FONTS.section), run(` · ${cn}`, FONTS.label)], 'section'), 'section');
@@ -9123,13 +9202,14 @@ const DebitNoteV4Xlsx = (() => {
 
     // BILL TO | DOCUMENT.
     let row = 7;
-    const billRow = blockStart(row, 0, R - 1, 'BILL TO', '客户'), docRow = blockStart(row, R, last, 'DOCUMENT', '单据信息');
+    const docFrom = document[0][0], billEnd = docFrom - 1, [docField, docValue] = document.slice(-2);
+    const billRow = blockStart(row, 0, 1, billEnd, 'BILL TO', '客户'), docRow = blockStart(row, docFrom, document[0][1], last, 'DOCUMENT', '单据信息');
     // Tên và địa chỉ dài tự ngắt thành nhiều hàng cùng cao 15pt (không dùng ô xuống dòng): hàng của khối DOCUMENT bên cạnh
     // không bị kéo cao theo. Tên: phần Latin đậm, phần chữ Hán thường.
-    const room = width(leftField, R - 1) / 1.2;
+    const room = width(leftField, billEnd);
     const wrap = tokens => tokens.reduce((list, token) => {
       const line = list.at(-1);
-      if (line.length && textWidth([...line.map(item => item.text), token.text].join(' ')) > room) list.push([token]); else line.push(token);
+      if (line.length && units([...line.map(item => item.text), token.text].join(' '), 10, token.bold) > room) list.push([token]); else line.push(token);
       return list;
     }, [[]]);
     const tokens = (text, bold) => String(text).split(/\s+/).filter(Boolean).map(word => ({ text: word, bold }));
@@ -9139,17 +9219,17 @@ const DebitNoteV4Xlsx = (() => {
     for (const line of nameLines) {
       const runs = line.map((token, index) => run(`${index ? ' ' : ''}${token.text}`, token.bold ? FONTS.bold : FONTS.body));
       const r = at++;
-      span(r, leftField, R - 1, col => cell.rich(r, col, runs, 'value'), 'value');
+      span(r, leftField, billEnd, col => cell.rich(r, col, runs, 'value'), 'value');
     }
     for (const line of legalLines) {
       const r = at++;
-      span(r, leftField, R - 1, col => cell.text(r, col, line.map(token => token.text).join(' '), 'value'), 'value');
+      span(r, leftField, billEnd, col => cell.text(r, col, line.map(token => token.text).join(' '), 'value'), 'value');
     }
     const docRows = [['Debit Note No. 账单号', col => cell.text(docRow, col, shown(doc.number, 'Debit note no.'), 'valueBold'), 'valueBold'],
       ['Issue Date 开单日期', col => doc.issueDate ? cell.date(docRow + 1, col, doc.issueDate, 'valueDate') : cell.text(docRow + 1, col, '[Issue date]', 'value'), doc.issueDate ? 'valueDate' : 'value'],
       ['Billing Period 账单期间', col => cell.text(docRow + 2, col, doc.period, 'value'), 'value'],
       ['Currency 币种', col => cell.text(docRow + 3, col, doc.currency, 'value'), 'value']];
-    docRows.forEach(([label, write, style], index) => pair(docRow + index, rightField, fieldEnd, fieldEnd + 1, last, label, write, style));
+    docRows.forEach(([label, write, style], index) => pair(docRow + index, ...docField, ...docValue, label, write, style));
     row = Math.max(at, docRow + 4) + 1;   // BILL TO hết ở dòng tên pháp lý (đã bỏ dòng Attn)
     g.height(row - 1, 12);
 
@@ -9158,7 +9238,9 @@ const DebitNoteV4Xlsx = (() => {
     const texts = textColumns(doc), fee = texts.length;
     const heads = [...texts.map(column => [column[1], column[2]]), ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
     heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= fee ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
-    g.height(header, 30);
+    // Hàng tiêu đề cao theo cột nhiều dòng nhất: tên Anh một hoặc hai dòng, tên Trung cũng vậy.
+    const lines = ([en, cn], col) => (headUnits(en) > cols[col] ? 2 : 1) + (cnUnits(cn) > cols[col] ? 2 : 1);
+    g.height(header, 12 * Math.max(...heads.map(lines)) + 6);
     doc.rows.forEach((item, index) => {
       const r = header + 1 + index, end = `${index === doc.rows.length - 1 ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
       texts.forEach(([key], col) => {
@@ -9186,38 +9268,39 @@ const DebitNoteV4Xlsx = (() => {
       span(row + 1, 0, 1, col => cell.text(row + 1, col, 'INFORMATION', 'section'), 'section');
       span(row + 2, 0, 1, col => cell.text(row + 2, col, '付款信息', 'sectionCn'), 'sectionCn');
       return row;
-    })() : blockStart(row, 0, R - 1, 'PAYMENT INFORMATION', '付款信息');
+    })() : blockStart(row, 0, 1, payEnd, 'PAYMENT INFORMATION', '付款信息');
     // ACCOUNT STATUS tùy chọn (doc.showAccount): không in thì không có khối bên phải.
-    const withStatus = doc.showAccount !== false;
-    const statusStart = !withStatus ? payStart : side ? (() => {
+    const statusStart = !statusParts ? payStart : side ? (() => {
       ['ACCOUNT STATUS', '账户情况', 'For reference only', '仅供参考'].forEach((text, index) => {
         const style = index === 0 ? 'section' : 'sectionCn';
-        span(row + index, R, R + 1, col => cell.text(row + index, col, text, style), style);
+        span(row + index, ...statusParts[0], col => cell.text(row + index, col, text, style), style);
       });
       return row;
     })() : (() => {
-      span(row, R, last, col => cell.rich(row, col, [run('ACCOUNT STATUS', FONTS.section), run(' · 账户情况 · For reference only 仅供参考', FONTS.label)], 'section'), 'section');
+      span(row, statusParts[0][0], last, col => cell.rich(row, col, [run('ACCOUNT STATUS', FONTS.section), run(' · 账户情况 · For reference only 仅供参考', FONTS.label)], 'section'), 'section');
       return row + 1;
     })();
     [['Beneficiary 收款人', shown(p.beneficiary, 'Beneficiary'), 'value'], ['Bank 开户银行', shown(p.bank, 'Bank'), 'value'],
       [`${p.accountLabelEn} ${p.accountLabelCn}`, shown(p.account, 'Account no.'), 'valueBold'], ['SWIFT Code SWIFT代码', shown(p.swift, 'SWIFT code'), 'value'],
       ['Payment Ref. 汇款附言', shown(doc.number, 'Debit note no.'), 'value']]
-      .forEach(([label, value, style], index) => pair(payStart + index, leftField, leftField + 1, leftValue, R - 1, label, col => cell.text(payStart + index, col, value, style), style));
+      .forEach(([label, value, style], index) => pair(payStart + index, leftField, leftField + 1, leftValue, payEnd, label, col => cell.text(payStart + index, col, value, style), style));
     const paid = a.payments === null || a.payments === undefined ? null : -a.payments;
     const status = [['Opening balance · 期初余额', a.openingDate, a.opening], ['This debit note · 本期账单', doc.issueDate ?? '[Issue date]', a.thisNote],
       ...(core.hasAdjustments(a) ? [['Adjustments · 本期调整', '', a.adjustments]] : []),
       ['Payments received · 本期已收款', a.paymentsDate, paid]];
     let out = payStart + 4;
-    if (withStatus) {
+    if (statusParts) {
+      const [labelCols, dateCols] = statusParts.slice(-3);
       status.forEach(([label, day, value], index) => {
         const r = statusStart + index;
-        span(r, rightField, last - 2, col => cell.text(r, col, label, 'status'), 'status');
-        if (day && /^\d{4}-/.test(day)) cell.date(r, last - 1, day, 'statusDate'); else cell.text(r, last - 1, day ?? '', 'status');
+        span(r, ...labelCols, col => cell.text(r, col, label, 'status'), 'status');
+        const dated = day && /^\d{4}-/.test(day), style = dated ? 'statusDate' : 'status';
+        span(r, ...dateCols, col => dated ? cell.date(r, col, day, style) : cell.text(r, col, day ?? '', style), style);
         cell.num(r, amountCol, value, 'statusMoney');
       });
       out = statusStart + status.length;
-      span(out, rightField, last - 2, col => cell.rich(out, col, [run('Outstanding balance', FONTS.bold), run(' · 未结余额', FONTS.body)], 'outText'), 'outText');
-      cell.blank(out, last - 1, 'outText');
+      span(out, ...labelCols, col => cell.rich(out, col, [run('Outstanding balance', FONTS.bold), run(' · 未结余额', FONTS.body)], 'outText'), 'outText');
+      span(out, ...dateCols, col => cell.blank(out, col, 'outText'), 'outText');
       cell.num(out, amountCol, a.outstanding, 'outMoney');
     }
     for (let r = Math.min(payStart, statusStart); r <= Math.max(payStart + 4, out); r++) g.height(r, 15);
@@ -9225,7 +9308,7 @@ const DebitNoteV4Xlsx = (() => {
     // Chân trang.
     const foot = Math.max(payStart + 4, out) + 2;
     g.height(foot - 1, 18);
-    span(foot, 0, last - 2, col => cell.text(foot, col, `Debit Note ${shown(doc.number, 'Debit note no.')} · Billing queries 账单查询: ${shown(c.email, 'Email')}`, 'footer'), 'footer');
+    span(foot, 0, last - 2, col => cell.text(foot, col, closingLine(doc), 'footer'), 'footer');
     span(foot, last - 1, last, col => cell.blank(foot, col, 'footerRight'), 'footerRight');
     g.height(foot, 18);
 
@@ -9265,7 +9348,7 @@ const DebitNoteV4Xlsx = (() => {
   // doc.book đã bỏ dấu (DebitNoteV4.latin); ở đây bỏ thêm chữ Hán và ký tự không hợp tên file.
   const baseName = doc => `Debit-${doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach'}-${doc.monthShort}`
     + (doc.originLabel ? `-${doc.originLabel.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'kho'}` : '');
-  return { xlsx, files, sheet, baseName, widths, layout };
+  return { xlsx, files, sheet, baseName, widths };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 ;
@@ -12602,7 +12685,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       } else if (!item.existing_id) add(item.event_date, `sheet-${index}`, 'chuyến khác Sheet');
       else if (item.sync_state === 'CONFLICT') add(monthOf(item.existing_kind, item.existing_id), `${item.existing_kind}-${item.existing_id}`, 'chuyến khác Sheet');
     });
-    for (const item of data.sheet_sync?.removed_items ?? []) add(item.month, `trip-${item.trip_id}`, 'chuyến Sheet đã bỏ');
+    for (const item of [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? [])]) add(item.month, `trip-${item.trip_id}`, 'chuyến booking đã bỏ');
     for (const month of new Set((data.booking_missing?.items ?? []).map(row => monthKey(row.date)))) {
       bookingMissing(data, month, sheetOf(data, month)).forEach((row, index) => add(month, `booking-${index}`, 'chuyến chờ vào sổ'));
     }
@@ -13136,14 +13219,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
- * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
+ * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, booking đã bỏ, chờ vào sổ. Chỉ
  * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
-  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, Sheet không còn dòng.
+  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, booking đã bỏ (xóa hay gạch dòng).
   const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.sheet-row-approve,.booking-missing-go';
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;

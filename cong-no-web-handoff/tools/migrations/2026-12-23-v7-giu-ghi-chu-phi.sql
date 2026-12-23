@@ -2,7 +2,7 @@
 -- không ghi chú, nên ghi chú người dùng đã gõ mất mà không báo. Thay thân _change_trip_fees: đặt số mới thì ghi chú đi theo; nhiều khoản
 -- cùng loại gộp làm một thì nối các ghi chú khác nhau bằng "; "; xóa trắng ô vẫn bỏ cả khoản lẫn ghi chú.
 -- Cùng chữ ký và quyền; không đổi bảng, dữ liệu đang có, tiền, phân bổ, version sổ, schema_level. Chạy sau
--- 2026-12-23-v7-ghi-chu-o.sql (ghi chú của ô, bảng riêng, không liên quan). Chạy lại được.
+-- 2026-12-23-v7-ghi-chu-o.sql và 2026-12-23-v7-xoa-nhieu-phi.sql (hai file đó không đụng hàm này). Chạy lại được.
 BEGIN;
 SET LOCAL ROLE sokhach_owner;
 

@@ -83,6 +83,7 @@ REASONS = {
     "WEB_DUPLICATE": "Nghi trùng chuyến đã có trong sổ web",
     "BATCH_DUPLICATE": "Nghi trùng chuyến khác trong cùng lô nhập",
     "SOURCE_REMOVED": "Nguồn không còn dòng chuyến này, cần đối chiếu trước khi xử lý",
+    "SOURCE_CANCELLED": "Booking gạch ngang dòng chuyến này (đã hủy); chuyến đã có tiền thì người chọn Xóa hay Giữ trong sổ",
     "CONFLICT": "Giá hoặc thông tin nguồn khác trong sổ, cần đối chiếu",
     "AMBIGUOUS": "Khớp nhiều chuyến, máy chưa xác định được chuyến cần ghi",
     "NO_DATE": "Thiếu ngày nghiệp vụ",
@@ -123,11 +124,12 @@ def task_rows(ledger: dict, book: dict) -> list[dict]:
                              ("transport", "chua_ghi_cang_bo", "Chưa ghi cảng/bộ")):
         if book.get(key):
             out.append({"loai": kind, "ly_do_xu_ly": label, "ma_chuyen": None})
-    for source, field, kind in (("sheet_sync", "removed_items", "chuyen_sheet_da_xoa"),
+    for source, field, kind in (("sheet_sync", "removed_items", "chuyen_booking_da_bo"),
+                                ("sheet_sync", "cancelled_items", "chuyen_booking_da_bo"),
                                 ("ps_fees", "review", "phu_phi_ps"),
                                 ("ps_fees", "ready", "phu_phi_ps")):
         for row in (ledger.get(source) or {}).get(field) or []:
-            code = "SOURCE_REMOVED" if field == "removed_items" else row.get("status")
+            code = {"removed_items": "SOURCE_REMOVED", "cancelled_items": "SOURCE_CANCELLED"}.get(field) or row.get("status")
             ident = row.get("trip_id") or (row.get("target_id") if row.get("target_kind") == "trip" else None)
             add(row, kind, code, ident)
     return out

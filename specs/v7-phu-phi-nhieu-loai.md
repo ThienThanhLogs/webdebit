@@ -83,7 +83,7 @@ Ngừng dùng một loại thì không chọn được cho dòng mới; dòng c�
 
 **Khung chi tiết.** Mỗi dòng: ô chọn loại (đổi là lưu), số tiền (bấm để sửa, Enter lưu, Esc trả lại), ghi chú, nhãn "cột riêng" nếu loại đó có cột riêng ở sổ này, "chi hộ" nếu loại là chi hộ, nút xóa. Dưới cùng: tổng phụ phí, form thêm. Chi hộ chỉ là nhãn, vẫn cộng nợ (`PHU-PHI-01` (1)).
 
-**Xóa bằng phím** (người dùng báo lỗi trong chat 30/11/2026: chọn hàng loạt mà không xóa được). Đứng ở một ô phụ phí hoặc chọn vùng ([`v7-chep-vung-o.md`](v7-chep-vung-o.md)) rồi bấm Delete hay Backspace. Ô cột riêng gồm các khoản loại đó; ô Khác gồm mọi khoản không có cột riêng đang hiện. Luôn hỏi một hộp (số khoản, tổng tiền, từng chuyến; tiêu điểm ở **Thôi**; dòng sổ gốc lệch Thành tiền thì hiện thêm số trước → sau). Đồng ý thì mỗi khoản một lệnh `void_trip_fee`, đi lần lượt theo hàng đợi ghi nền, **không phải** một lệnh chung: lệnh bị từ chối thì các khoản sau chưa xóa và trang báo số khoản. Vùng có ô không phải phụ phí thì chỉ báo, không xóa. Ô trống không làm gì; tháng khóa, chuyến chờ kiểm báo lý do.
+**Xóa bằng phím** (người dùng báo lỗi trong chat 30/11/2026: chọn hàng loạt mà không xóa được). Đứng ở một ô phụ phí hoặc chọn vùng ([`v7-chep-vung-o.md`](v7-chep-vung-o.md)) rồi bấm Delete hay Backspace. Ô cột riêng gồm các khoản loại đó; ô Khác gồm mọi khoản không có cột riêng đang hiện. Luôn hỏi một hộp (số khoản, tổng tiền, từng chuyến; tiêu điểm ở **Thôi**; dòng sổ gốc lệch Thành tiền thì hiện thêm số trước → sau). Đồng ý thì mọi khoản đi **một lệnh** `void_trip_fees` qua hàng đợi ghi nền: mất hết hoặc không khoản nào mất, phân bổ lại một lần, sổ vẽ lại một lần, Lịch sử một dòng ghi đủ từng khoản ([`XOA-PHI-MOT-LENH-01`](../docs/decisions/xoa-phi-mot-lenh-01.md), 23/12/2026; trước đó mỗi khoản một lệnh). Quá 500 khoản thì chia lệnh, mỗi lệnh 500. Vùng có ô không phải phụ phí thì chỉ báo, không xóa. Ô trống không làm gì; tháng khóa, chuyến chờ kiểm báo lý do.
 
 **Áp cho nhiều chuyến.** Đánh dấu bằng ô chọn đầu dòng (chuyến ở tháng đang mở). Thanh trên bảng: "Đã chọn N chuyến · Thêm một khoản phụ phí cho N chuyến · Bỏ chọn". Thêm = **một lệnh**, mỗi chuyến một dòng cùng loại, cùng số, cùng ghi chú; tất cả vào hoặc không chuyến nào. Xong thì bỏ chọn, báo "Đã thêm <loại> <số> cho N chuyến".
 
@@ -134,6 +134,7 @@ Tên bảng, tên hàm là đề xuất; Codex chốt khi viết spec backend, r
 | `set_trip_fee_type(customer_id, expected_version, idempotency_key, target, fee_type_id, amount_vnd NULL)` | Ô cột riêng: bỏ mọi dòng loại đó, ghi một dòng mới nếu `amount_vnd` có, giữ ghi chú cũ |
 | `replace_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id, fee_type_id, amount_vnd, note)` | Đổi loại / sửa số / sửa ghi chú: bỏ dòng cũ, ghi dòng mới |
 | `void_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id)` | Xóa một dòng |
+| `void_trip_fees(customer_id, expected_version, idempotency_key, fee_line_ids jsonb)` | Xóa 1..500 dòng cùng khách, tất cả hoặc không; một event gồm mảng target, một lần phân bổ (`XOA-PHI-MOT-LENH-01`) |
 | `paste_trips` | Mỗi hàng nhận `fees: [amount_vnd, …]` (các ô phí có số); hàm tạo dòng Khác/Giảm trừ theo dấu; còn nhận `other_fee_vnd` cũ thì coi là một ô (tương thích trong lúc chuyển) |
 | `edit_trip_price`, `adjust_trip` (phần phí), `edit_legacy_trip(field='other_fee_vnd')` | Không ghi một số phụ phí nữa; Codex chọn bỏ tham số phí hay chuyển thành `set_trip_fee_type(Khác)`, ghi rõ trong spec backend |
 | `delete_trip`, `delete_legacy_trip` | Chụp danh sách dòng phụ phí vào Lịch sử |
@@ -141,7 +142,7 @@ Tên bảng, tên hàm là đề xuất; Codex chốt khi viết spec backend, r
 | Nhập từ bảng PS | Spec con riêng: đọc chỉ đọc như `v7_sheet_queue` / `v7_price_queue`, ra danh sách đề xuất (ghi mới / phân loại lại / gắn cờ / cần kiểm); người nhập bấm áp, mỗi chuyến một lệnh `replace`/`add`/cờ |
 | `get_ledger` | Mỗi chuyến/dòng sổ gốc thêm `fee_lines: [{id, fee_type_id, amount_vnd, note}]` và `fee_flags: [{id, fee_type_id}]`; sổ thêm `fee_columns`; danh mục ở route riêng |
 | Danh mục, cài đặt sổ | `add_fee_type(name, kind)`, `rename_fee_type`, `set_fee_type_kind`, `set_fee_type_active`, `set_book_fee_columns(customer_id, expected_version, idempotency_key, fee_type_ids[])` (≤ 3); ghi `event`, không đổi tiền |
-| HTTP | `POST /api/v7/trips/fees/add`, `/fees/set`, `/fees/replace`, `/fees/void`; `GET /api/v7/fee-types`; `POST /api/v7/fee-types`, `/fee-types/update`; `POST /api/v7/books/fee-columns` |
+| HTTP | `POST /api/v7/trips/fees/add`, `/fees/set`, `/fees/replace`, `/fees/void`, `/fees/void-many`; `GET /api/v7/fee-types`; `POST /api/v7/fee-types`, `/fee-types/update`; `POST /api/v7/books/fee-columns` |
 | Lỗi | `MONTH_LOCKED` "Tháng đã khóa — mở khóa tháng để sửa phụ phí"; `FEE_AMOUNT_INVALID` "Nhập số tiền khác 0"; `FEE_SIGN_INVALID` "Giảm trừ nhập số âm" / "Loại này nhập số dương"; `FEE_TYPE_INACTIVE`; `FEE_TYPE_SYSTEM` "Không chọn được loại này cho khoản mới"; `FEE_TYPE_DUPLICATE` "Đã có loại …"; `FEE_COLUMNS_MAX` "Mỗi sổ tối đa 3 cột riêng"; `VERSION_CONFLICT` như hiện nay |
 
 ## Ngoài phạm vi
