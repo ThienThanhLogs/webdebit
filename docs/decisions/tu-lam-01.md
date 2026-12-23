@@ -22,6 +22,8 @@ Việc cần thì Claude tự làm, nhưng vẫn giữ rào chắn:
 
 **Ngoại lệ từ 24/11/2026 ([`SO-TIEN-01`](so-tien-01.md) (5)):** dữ liệu nghiệp vụ của sổ tiền (schema `tien`: giao dịch, phân bổ, đề nghị và duyệt chi, ký đối chiếu) Claude không ghi, nạp hay sửa, kể cả khi làm việc vận hành; Claude chỉ triển khai schema và mã theo runbook.
 
+**Từ 23/12/2026 ([`SUA-LOI-01`](sua-loi-01.md)):** ghi dữ liệu để chữa một lỗi đụng tiền thì chờ người dùng xem nguyên nhân gốc trước.
+
 Các chỗ "hỏi người dùng trước" cũ trong spec và quyết định khác (ví dụ [`WECHAT-01`](wechat-01.md), [`ZALO-AGENT-01`](zalo-agent-01.md), [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md)) đọc theo quyết định này khi việc đó thuộc bốn loại trên.
 
 ## Ngày / nguồn
