@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho ảnh chứng từ phiếu thu (CHUNG-TU-01). Máy chủ giả, ảnh giả vẽ bằng canvas, không chạm DB. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage, viewMonth, settled } = require('./so-khach-v7-browser-world');
+const { clock, now, todayMonth, withPage, viewMonth, settled } = require('./so-khach-v7-browser-world');
 
 // SO-GON-04: ảnh dán vào khung "Ghi phiếu thu" (bên phải, ngoài sổ), không còn hàng nhập trong từng tháng.
 const section = '.entry-drawer';
@@ -35,7 +35,7 @@ async function addImages(page) {
 // giấy) và ở lại tới khi bấm Đóng. Ghi trọn vẹn thì băng tự tắt.
 for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng kết quả chỉ lối thêm ảnh và không tự tắt' : 'ảnh lưu đủ: băng kết quả tự tắt sau 12 giây', async () => withPage(async ({ page, world }) => {
   const entry = page.locator(section), strip = page.locator('.saved-strip'), images = '**/api/v7/receipts/images';
-  await page.clock.install();
+  await page.clock.install({ time: now() });
   if (lost) await page.route(images, route => route.fulfill({ status: 422, contentType: 'application/json', body: '{"error":"IMAGE_INVALID","message":"Ảnh hỏng."}' }));
   await page.locator('.entry-open').click();
   await entry.locator('.receipt-amount').fill('50000000');

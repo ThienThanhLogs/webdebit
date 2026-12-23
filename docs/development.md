@@ -430,7 +430,8 @@ dừng giờ trang, hẹn giờ và `requestAnimationFrame` vẫn chạy theo gi
 chạy ở `runFor`/`fastForward` thì thêm `pauseAt(Date.now() + 60_000)` (giờ phía trước vì `pauseAt` không lùi giờ; hẹn
 giờ tới hạn trong khoảng nhảy chạy một lần). Giờ đã dừng thì trang chỉ hẹn lượt kế khi xử lý xong phản hồi, mà phản hồi
 mạng về chưa phải lúc đó: chờ trang xử lý xong (chữ mới, hay `pollHandled` ở `test-thu-chi-browser.js` khi số không đổi)
-rồi mới tua, kẻo lượt kế không bao giờ tới.
+rồi mới tua, kẻo lượt kế không bao giờ tới. Test Sổ khách có ngày cố định (`clock` ở `shared-browser.js`, để qua nửa đêm
+không đỏ giả): truyền `now()` của file đó cho `install` và `pauseAt`, không dùng `Date.now()`.
 
 ### Khi nào chạy harness PostgreSQL ở máy
 
