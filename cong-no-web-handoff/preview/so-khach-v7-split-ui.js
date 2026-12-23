@@ -30,7 +30,7 @@
   const ownName = () => live.customerName(customerId) ?? `Sổ ${customerId}`;
   const money = value => model.formatVnd(value);
 
-  const formHtml = () => `<header><div><h2 id="split-title">Một lần chuyển cho nhiều sổ</h2><p class="entry-who">Mỗi sổ một phiếu, cùng ngày và ghi chú</p></div><button type="button" class="split-close">Đóng</button></header>
+  const formHtml = () => `<header><div><h2 id="split-title">Một lần chuyển cho nhiều sổ</h2><p class="entry-who">Mỗi sổ một phiếu, cùng ngày và ghi chú</p></div><button type="button" class="split-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
     <div class="entry-body"><div class="entry-form split-form">
       <div class="entry-field"><label for="split-total">Tổng tiền</label><div class="entry-cash"><input id="split-total" class="split-total receipt-amount" placeholder="0" inputmode="numeric" autocomplete="off"></div>
         <div class="entry-notes"><span class="cell-error split-total-error" role="status"></span></div></div>
@@ -41,7 +41,7 @@
       <div class="split-parts" role="group" aria-label="Chia cho các sổ"></div>
       <p class="split-progress" role="status"></p>
       <span class="cell-error split-error" role="alert"></span>
-      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại phiếu</button></div>
+      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại</button></div>
     </div><div class="entry-review split-review" role="region" aria-label="Xem lại các phiếu trước khi ghi" hidden></div></div>`;
 
   function showStep(next) {
@@ -482,7 +482,7 @@
       else if (button.matches('.split-remove')) { readParts(); parts.splice(Number(button.dataset.index), 1); paintParts(); $('.split-add').focus(); }
       else if (button.matches('.split-next')) await next();
       else if (button.matches('.split-back')) { review = null; showStep('form'); $('.split-total').focus(); }
-      // Cú thứ hai của một lần bấm đúp ở nút Xem lại phiếu rơi đúng nút này: không ghi (như hộp Ghi phiếu thu).
+      // Cú thứ hai của một lần bấm đúp ở nút Xem lại rơi đúng nút này: không ghi (như hộp Ghi phiếu thu).
       else if (button.matches('.split-save')) { if (!(event.detail > 1 || (event.pointerType === 'touch' && event.timeStamp - reviewAt < 500))) await save(); }
     });
     drawer.addEventListener('input', event => {

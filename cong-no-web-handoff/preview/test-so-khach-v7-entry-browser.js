@@ -30,6 +30,12 @@ test('Ghi phiếu thu: một nút ở khối phiếu thu, Enter ra bước xem l
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('receipt-amount')), true);
   assert.equal(await drawer(page).locator('.receipt-date').inputValue(), today);
   assert.equal(await drawer(page).locator('#entry-title').innerText(), 'Ghi phiếu thu');
+  // Bước nhập ít chữ (23/12/2026): không cột nhãn, nút phụ chỉ có hình; mỗi ô và nút vẫn có tên cho máy đọc màn hình.
+  assert.deepEqual(await drawer(page).locator('.entry-form :is(label,span,button,summary)').evaluateAll(nodes => nodes.filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 1 && !node.closest('.entry-notes')).map(node => node.textContent.trim()).filter(Boolean)),
+    ['Thu tiền', 'Cấn trừ', 'Ứng trước', 'Khác', 'Không rõ ngày', '⋯', 'Xem lại']);
+  for (const name of ['Số tiền', 'Ngày thu', 'Ghi chú']) assert.equal(await drawer(page).getByRole('textbox', { name, exact: true }).count(), 1, name);
+  for (const name of ['Đóng', 'Thêm ảnh chứng từ']) assert.equal(await drawer(page).getByRole('button', { name, exact: true }).count(), 1, name);
+  assert.equal(await drawer(page).locator('.entry-more > summary').getAttribute('aria-label'), 'Thao tác khác');
   await drawer(page).locator('.receipt-amount').fill('50.000.000');
   await drawer(page).locator('.receipt-reference').fill('CK 123');
   await drawer(page).locator('.receipt-reference').press('Enter');
@@ -37,7 +43,7 @@ test('Ghi phiếu thu: một nút ở khối phiếu thu, Enter ra bước xem l
   await review.waitFor();
   assert.equal(await drawer(page).locator('#entry-title').innerText(), 'Xác nhận phiếu thu');
   // Sổ giả đang xem tháng khác tháng của phiếu, và có chuyến chưa đủ giá: nói rõ phiếu vào tháng nào, số nợ mang nhãn tạm tính như đầu sổ.
-  assert.deepEqual(await facts(page), { 'Số tiền': '50.000.000 đ', 'Hình thức': 'Thu tiền', 'Ngày thu': `${today} · vào sổ T${thisMonth}`, 'Ghi chú': 'CK 123', 'Chứng từ': '—' });
+  assert.deepEqual(await facts(page), { 'Số tiền': '50.000.000 đ', 'Hình thức': 'Thu tiền', 'Ngày thu': `${today} · vào sổ T${thisMonth}`, 'Ghi chú': 'CK 123' });
   assert.equal(await drawer(page).locator('.entry-due>span').first().innerText(), 'Còn nợ hiện tại tạm tính');
   assert.deepEqual(await due(page), ['1.250.000.000', '1.200.000.000']);
   assert.doesNotMatch(await review.innerText(), /khách dư|đang khóa/i);
@@ -72,7 +78,7 @@ test('Ghi phiếu thu: một nút ở khối phiếu thu, Enter ra bước xem l
 }, world => { world.total = '1250000000'; }));
 
 // Hai nút đứng cùng một chỗ ở hai bước nên cú thứ hai của một lần bấm đúp rơi đúng nút Ghi phiếu.
-test('Bấm đúp (hay chạm đúp) "Xem lại phiếu" chỉ sang bước xem lại, không ghi phiếu', async () => withPage(async ({ page, world }) => {
+test('Bấm đúp (hay chạm đúp) "Xem lại" chỉ sang bước xem lại, không ghi phiếu', async () => withPage(async ({ page, world }) => {
   for (const kind of ['chuột', 'chạm']) {
     await page.locator('.entry-open').click();
     await drawer(page).locator('.receipt-amount').fill('2.000.000');
@@ -318,6 +324,7 @@ test('Kiểm thử 18/12/2026 (SK-5): Xem lại → Đóng → mở lại giữ 
   assert.equal(await box.locator('.receipt-amount').inputValue(), '1.000');
   // CHUAN-GIAO-DIEN-01: cùng chữ với hộp nhập chung ("Nháp chưa ghi" kèm "Xóa nháp").
   assert.equal(await box.locator('.entry-kept').innerText(), 'Nháp chưa ghi');
+  assert.equal(await box.locator('.entry-clear').isVisible(), true);
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 40; canvas.height = 40;
@@ -333,9 +340,9 @@ test('Kiểm thử 18/12/2026 (SK-5): Xem lại → Đóng → mở lại giữ 
   assert.equal(await box.locator('.entry-clear').isHidden(), true);
   assert.equal(await box.locator('.entry-kept').isHidden(), true);
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('receipt-amount')), true);
-  // Gõ lại thì nút hiện; đóng rồi mở với khung trống thì không còn câu giữ nháp.
+  // Đang gõ lần đầu thì chưa có nháp để xóa; đóng rồi mở với khung trống thì không còn câu giữ nháp.
   await box.locator('.receipt-reference').fill('CK');
-  assert.equal(await box.locator('.entry-clear').isVisible(), true);
+  assert.equal(await box.locator('.entry-clear').isHidden(), true);
   await box.locator('.receipt-reference').fill('');
   await box.locator('.entry-close').click();
   await page.locator('.entry-open').click();

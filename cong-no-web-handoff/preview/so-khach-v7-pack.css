@@ -1411,7 +1411,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 @media print{.calc-bar{display:none}}
 /* Sổ khách V7 — hộp Ghi phiếu thu (SO-KHACH-MOT-TO-01 (8), so-khach-v7-entry-ui.js) và hộp Một lần chuyển cho nhiều sổ
    (so-khach-v7-split-ui.js): cùng một khung giữa màn cho mọi bước, đầu hộp và hàng nút đứng yên, phần giữa cuộn khi dài. Điện
-   thoại: tấm sát đáy màn. Mỗi ô một hàng nhãn · ô nhập; ô có lời báo chừa sẵn một dòng bên dưới nên báo lỗi không đẩy ô khác, ô không
+   thoại: tấm sát đáy màn. Bước nhập không có cột nhãn (ô tự nói nó là gì), hộp chia sổ và bước xem lại còn; ô có lời báo chừa sẵn một dòng bên dưới nên báo lỗi không đẩy ô khác, ô không
    có lời báo chỉ cách --row. --least là chiều cao bước nhập, giữ cho bước xem lại không làm hộp co lại. */
 :is(.entry-drawer,.split-drawer){--target:40px;--pad:20px;--name:92px;--row:12px;--cash:44px;--least:428px;--top:max(16px,50vh - 228px);
   position:fixed;z-index:70;inset:var(--top) 0 auto;display:flex;flex-direction:column;width:min(480px,100%);
@@ -1423,13 +1423,14 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 :is(.entry-drawer,.split-drawer) h2{margin:0;font-size:16px;font-weight:600;line-height:24px}
 .entry-who{margin:0;color:var(--ink-2);font-size:13px;line-height:18px;overflow-wrap:anywhere}
 .entry-kept{color:var(--ink);font-weight:600;white-space:nowrap}.entry-kept::before{content:" · "}
+.entry-drawer{--least:384px;--top:max(16px,50vh - 200px);width:min(440px,100%)}
 .entry-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;padding:16px var(--pad) 0;overflow-y:auto;overscroll-behavior:contain}
 :is(.entry-form,.entry-review,.entry-paste){display:flex;flex:1 0 auto;flex-direction:column}
 
 /* Nút trong hộp */
 :is(.entry-drawer,.split-drawer) button{min-height:var(--target);padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;cursor:pointer}
 :is(.entry-drawer,.split-drawer) button:hover:not(:disabled){background:var(--control-hover)}
-:is(.entry-drawer,.split-drawer) header button{border-color:transparent}
+:is(.entry-drawer,.split-drawer) header button{display:grid;flex:none;place-items:center;width:var(--target);padding:0;border-color:transparent}
 :is(.entry-drawer,.split-drawer) :is(.entry-next,.receipt-save,.paste-save){margin-left:auto;padding:0 20px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:600}
 :is(.entry-drawer,.split-drawer) :is(.entry-next,.receipt-save,.paste-save):hover:not(:disabled){border-color:var(--control-ink);background:var(--control-ink)}
 :is(.entry-drawer,.split-drawer) button:disabled{opacity:.6;cursor:default}
@@ -1439,6 +1440,11 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .entry-field{display:grid;grid-template-columns:var(--name) minmax(0,1fr);align-items:center;gap:0 8px;padding-bottom:20px}
 .entry-field:not(:has(.entry-notes)){padding-bottom:var(--row)}
 .entry-field>:first-child{color:var(--ink-2)}
+.entry-drawer .entry-field,.offset-source-cell{grid-template-columns:minmax(0,1fr) auto}
+.entry-drawer .entry-field>:not(.receipt-reference,.entry-images),.offset-source-cell>*{grid-column:1/-1}
+.entry-drawer .entry-field:has(.image-thumb,.image-error)>:is(.receipt-reference,.entry-images){grid-column:1/-1}
+.entry-drawer .entry-field:has(.entry-methods){padding-bottom:20px}
+.entry-images:has(.image-thumb,.image-error){padding-top:8px}
 .entry-notes{grid-column:2;display:flex;flex-wrap:wrap;gap:0 6px;min-height:20px;margin-bottom:-20px;padding-bottom:3px;color:var(--ink-2);font-size:13px;line-height:17px}
 .entry-notes>:empty{display:none}
 .entry-notes:has(.cell-error:not(:empty))>:not(.cell-error){display:none}
@@ -1464,12 +1470,11 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .entry-month-hint{color:var(--warning);font-weight:600}
 .entry-note{margin:0 0 12px;padding:8px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-control);background:var(--warning-soft)}
 /* Cấn trừ: sổ lấy tiền là một hàng như các ô khác (so-khach-v7-offset-ui.js). */
-.offset-source-cell{position:relative;display:grid;grid-template-columns:var(--name) minmax(0,1fr);align-items:center;gap:0 8px;padding-bottom:20px}
-.offset-caption{color:var(--ink-2)}
+.offset-source-cell{position:relative;display:grid;align-items:center;padding-bottom:20px}
 .entry-drawer .offset-source-select{position:relative;padding:4px 30px 4px 10px;overflow:hidden;color:var(--ink);text-align:left;text-overflow:ellipsis;white-space:nowrap}
 .offset-source-select::after{content:"";position:absolute;top:50%;right:14px;width:7px;height:7px;border:solid var(--ink-2);border-width:0 1.5px 1.5px 0;transform:translateY(-6px) rotate(45deg)}
-.offset-source-error{grid-column:2;min-height:20px;margin-bottom:-20px;padding-bottom:3px;line-height:17px}.offset-source-error:empty{display:none}
-.offset-picker{position:absolute;z-index:5;top:calc(100% - 16px);right:0;left:calc(var(--name) + 8px);max-height:240px;overflow-y:auto;padding:8px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 12px 24px var(--shadow-pop)}
+.offset-source-error{min-height:20px;margin-bottom:-20px;padding-bottom:3px;line-height:17px}.offset-source-error:empty{display:none}
+.offset-picker{position:absolute;z-index:5;top:calc(100% - 16px);right:0;left:0;max-height:240px;overflow-y:auto;padding:8px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 12px 24px var(--shadow-pop)}
 .offset-search{width:100%;height:var(--target);margin-bottom:4px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}
 .entry-drawer .offset-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:6px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);text-align:left}
 .offset-option strong{color:var(--critical-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1478,7 +1483,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Ảnh chứng từ (CHUNG-TU-01, so-khach-v7-images-ui.js) */
 .image-drop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:var(--target);border-radius:var(--radius-control)}
 .image-drop.over{outline:2px dashed var(--accent-ink);outline-offset:4px;background:var(--accent-soft)}
-.entry-drawer .image-pick{display:inline-flex;align-items:center;gap:8px;padding:0 12px}
+.entry-drawer .image-pick{display:grid;place-items:center;width:var(--target);padding:0}
 .image-hint{color:var(--ink-2);font-size:13px}
 .image-thumb{position:relative;display:inline-flex}.image-thumb.on .image-thumb-open{outline:2px solid var(--accent-ink)}
 .entry-drawer .image-thumb-open{width:var(--target);height:var(--target);padding:0;border-radius:var(--radius-sm);overflow:hidden}
@@ -1491,12 +1496,10 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 :is(.entry-form,.entry-review,.entry-paste)>:is(.entry-actions,.entry-foot,.lock-ask){position:sticky;bottom:0;z-index:2;margin:auto calc(-1*var(--pad)) 0;background:var(--surface)}
 .entry-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px var(--pad);border-top:1px solid var(--line)}
 .entry-more{position:relative}
-.entry-more>summary{display:flex;align-items:center;gap:8px;min-height:var(--target);border-radius:var(--radius-control);color:var(--ink-2);cursor:pointer;list-style:none}
+.entry-more>summary{display:grid;place-items:center;width:var(--target);height:var(--target);border:1px solid var(--control-line);border-radius:var(--radius-control);color:var(--control-ink);font-size:18px;cursor:pointer;list-style:none}
 .entry-more>summary::-webkit-details-marker{display:none}
-.entry-more>summary:hover{color:var(--ink)}
-.entry-more>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-.entry-more[open]>summary::after{transform:translateY(2px) rotate(225deg)}
-.entry-more-menu{position:absolute;bottom:100%;left:-8px;z-index:3;display:grid;padding:4px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 28px var(--shadow-pop)}
+:is(.entry-more>summary:hover,.entry-more[open]>summary){background:var(--control-hover)}
+.entry-more-menu{position:absolute;bottom:calc(100% + 4px);left:0;z-index:3;display:grid;padding:4px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 28px var(--shadow-pop)}
 .entry-drawer .entry-more-menu button{padding:0 12px;border-color:transparent;text-align:left;white-space:nowrap}
 
 /* Bước xem lại: từng dòng đứng đúng chỗ của ô ở bước trước; còn nợ trước → sau ngay trên nút ghi. */
@@ -1573,12 +1576,12 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 
 @media (min-width:761px){
   /* Ảnh của phiếu đang nhập xem lớn: hộp dời sát phải, ảnh chiếm phần còn lại (so-khach-v7-images-ui.js). */
-  .entry-drawer:has(>.image-viewer.draft:not([hidden])){width:min(480px,50%);margin-right:0;border-radius:var(--radius) 0 0 var(--radius)}
-  .entry-drawer>.image-viewer.large.draft{right:min(480px,50%)}
+  .entry-drawer:has(>.image-viewer.draft:not([hidden])){width:min(440px,50%);margin-right:0;border-radius:var(--radius) 0 0 var(--radius)}
+  .entry-drawer>.image-viewer.large.draft{right:min(440px,50%)}
   body:has(.saved-strip) .cn-toast-host{bottom:116px}
 }
 @media (min-width:761px) and (max-height:640px){
-  :is(.entry-drawer,.split-drawer){--least:412px}
+  .split-drawer{--least:412px}.entry-drawer{--least:368px}
   :is(.entry-drawer,.split-drawer) header{padding-block:8px}
   .entry-body{padding-top:12px}.entry-actions{padding-block:10px}
   .entry-sum>div{padding-block:3px}.entry-due{margin:8px var(--pad) 12px}
@@ -1586,10 +1589,9 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 @media (max-width:760px){
   :is(.entry-drawer,.split-drawer){--target:44px;--pad:16px;--name:88px;--row:20px;--cash:52px;inset:auto 0 0;width:min(560px,100%);min-height:0;max-height:calc(100dvh - 8px);padding-bottom:env(safe-area-inset-bottom);border-radius:var(--radius) var(--radius) 0 0}
   :is(.entry-drawer,.split-drawer) header{padding-block:16px}
-  .entry-form>.entry-field,.offset-source-cell{grid-template-columns:minmax(0,1fr)}
-  .entry-form>.entry-field>:first-child,.offset-caption{margin-bottom:8px}
-  .entry-notes,.offset-source-error{grid-column:1}
-  .offset-picker{left:0}
+  .split-form>.entry-field{grid-template-columns:minmax(0,1fr)}
+  .split-form>.entry-field>:first-child{margin-bottom:8px}
+  .split-form .entry-notes{grid-column:1}
   .offset-dialog{padding:16px}.offset-cards{grid-template-columns:minmax(0,1fr)}.offset-actions button{min-height:44px}
   .entry-field :is(input:not([type="checkbox"],[type="radio"],[type="file"]),select),.paste-receipts,.split-search,.offset-search{font-size:16px}
   .entry-field .entry-cash>input,.entry-sum .is-money dd{font-size:28px}

@@ -282,7 +282,7 @@ test('Cấn trừ không hỏi sổ nào; "Cấn trừ từ sổ khác…" hiệ
   assert.equal(await method(page, 'CẤN TRỪ').isChecked(), true, 'mở từ menu thì hình thức là Cấn trừ');
   assert.equal(await page.locator('.entry-more').evaluate(node => node.open), false);
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'offset-source-select');
-  assert.match(await page.locator('.offset-source-select').innerText(), /Chọn sổ đang dư tiền/);
+  assert.match(await page.locator('.offset-source-select').innerText(), /^Lấy từ sổ đang dư tiền…$/);
   await page.locator('.offset-source-select').click();
   await page.locator('.offset-option').first().waitFor();
   assert.deepEqual(await page.locator('.offset-option span').allInnerTexts(), ['Khách Thử Ba · chuối', 'Khách Thử Hai · sầu riêng']);

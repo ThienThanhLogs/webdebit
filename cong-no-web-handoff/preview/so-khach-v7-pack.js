@@ -4780,8 +4780,8 @@ globalThis.LichSuCau = (() => {
       const holder = scope().querySelector('.offset-source-cell');
       if (!holder) return;
       const chosen = offsetState.selected;
-      const text = chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
-      holder.innerHTML = `<div class="offset-caption">Lấy từ sổ</div><button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
+      const text = chosen ? `Lấy từ ${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Lấy từ sổ đang dư tiền…';
+      holder.innerHTML = `<button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
         ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div></div>` : ''}`;
       renderOptions();
     }
@@ -4860,7 +4860,7 @@ globalThis.LichSuCau = (() => {
       // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
       box.querySelector('.offset-back').focus();
     }
-    // Xem lại phiếu khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
+    // Bấm Xem lại khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
     // Lấy từ sổ) để ghi như phiếu thường.
     async function startOffset(row) {
       const sourceRow = row.querySelector('.offset-source-row');
@@ -7474,7 +7474,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
   ctx.imageEntryBox = month => {
     const list = drafts.get(month) ?? [];
     const tiles = list.map((item, index) => `<span class="image-thumb${view?.month === month && view.index === index ? ' on' : ''}"><button type="button" class="image-thumb-open" data-month="${escape(month)}" data-index="${index}" title="Xem lớn ảnh ${index + 1}" aria-label="Xem lớn ảnh ${index + 1}"><img src="${escape(item.url)}" alt=""></button><button type="button" class="image-thumb-drop" data-month="${escape(month)}" data-index="${index}" title="Bỏ ảnh ${index + 1}" aria-label="Bỏ ảnh ${index + 1} khỏi phiếu đang nhập">×</button></span>`).join('');
-    const pick = list.length < MAX_IMAGES ? `<button type="button" class="image-pick" title="Chọn ảnh trong máy, dán Ctrl + V hoặc kéo thả vào đây">${icon('clip', 16)}${list.length ? 'Thêm ảnh' : 'Chọn hoặc dán ảnh'}</button>` : '';
+    const pick = list.length < MAX_IMAGES ? `<button type="button" class="image-pick" title="Thêm ảnh chứng từ: chọn trong máy, dán Ctrl + V hoặc kéo thả vào hộp này" aria-label="Thêm ảnh chứng từ">${icon('clip')}</button>` : '';
     const hint = list.length ? `<span class="image-hint">${list.length}/${MAX_IMAGES} ảnh</span>` : '';
     const warnings = list.filter(item => item.warning).map(item => `<p class="image-warn" role="status">⚠ ${escape(item.warning)}</p>`).join('');
     const problem = problems.get(month);
@@ -11480,7 +11480,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const ownName = () => live.customerName(customerId) ?? `Sổ ${customerId}`;
   const money = value => model.formatVnd(value);
 
-  const formHtml = () => `<header><div><h2 id="split-title">Một lần chuyển cho nhiều sổ</h2><p class="entry-who">Mỗi sổ một phiếu, cùng ngày và ghi chú</p></div><button type="button" class="split-close">Đóng</button></header>
+  const formHtml = () => `<header><div><h2 id="split-title">Một lần chuyển cho nhiều sổ</h2><p class="entry-who">Mỗi sổ một phiếu, cùng ngày và ghi chú</p></div><button type="button" class="split-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
     <div class="entry-body"><div class="entry-form split-form">
       <div class="entry-field"><label for="split-total">Tổng tiền</label><div class="entry-cash"><input id="split-total" class="split-total receipt-amount" placeholder="0" inputmode="numeric" autocomplete="off"></div>
         <div class="entry-notes"><span class="cell-error split-total-error" role="status"></span></div></div>
@@ -11491,7 +11491,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       <div class="split-parts" role="group" aria-label="Chia cho các sổ"></div>
       <p class="split-progress" role="status"></p>
       <span class="cell-error split-error" role="alert"></span>
-      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại phiếu</button></div>
+      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại</button></div>
     </div><div class="entry-review split-review" role="region" aria-label="Xem lại các phiếu trước khi ghi" hidden></div></div>`;
 
   function showStep(next) {
@@ -11932,7 +11932,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       else if (button.matches('.split-remove')) { readParts(); parts.splice(Number(button.dataset.index), 1); paintParts(); $('.split-add').focus(); }
       else if (button.matches('.split-next')) await next();
       else if (button.matches('.split-back')) { review = null; showStep('form'); $('.split-total').focus(); }
-      // Cú thứ hai của một lần bấm đúp ở nút Xem lại phiếu rơi đúng nút này: không ghi (như hộp Ghi phiếu thu).
+      // Cú thứ hai của một lần bấm đúp ở nút Xem lại rơi đúng nút này: không ghi (như hộp Ghi phiếu thu).
       else if (button.matches('.split-save')) { if (!(event.detail > 1 || (event.pointerType === 'touch' && event.timeStamp - reviewAt < 500))) await save(); }
     });
     drawer.addEventListener('input', event => {
@@ -12128,7 +12128,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — hộp Ghi phiếu thu (SO-GON-04, SO-KHACH-MOT-TO-01 (8)). Hộp chặn giữa màn, hai bước trong cùng một khung;
- * nằm ngoài #app nên vẽ lại sổ không mất chữ đang gõ. Enter ở ô nhập (hoặc nút Xem lại phiếu) chỉ sang bước xem lại, chưa gửi lệnh;
+ * nằm ngoài #app nên vẽ lại sổ không mất chữ đang gõ. Enter ở ô nhập (hoặc nút Xem lại) chỉ sang bước xem lại, chưa gửi lệnh;
  * nút Ghi phiếu mới gửi đúng một lệnh, cú bấm thứ hai của một lần bấm đúp thì bỏ qua. Ghi xong: tháng của phiếu hiện chi tiết, dòng
  * phiếu tô 3 giây, băng kết quả ghi phần trừ nợ theo sổ vừa tải và nút "Hủy phiếu vừa ghi" (H3: hộp hủy phiếu có lý do điền sẵn,
  * người dùng tự bấm Hủy phiếu). Hình thức CẤN TRỪ đi hộp xác nhận của so-khach-v7-offset-ui.js. Tiền tính ở model (ARCH-03).
@@ -12173,24 +12173,26 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Bước dán nhiều phiếu (so-khach-v7-entry-paste-ui.js) mượn khung, bước và tiêu điểm của hộp này.
   const paste = pasteStep({ $, isOpen, showStep, closeBox: () => showBox(drawer, false), focusOpener });
   const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu', paste: 'Dán nhiều phiếu thu' };
-  const formHtml = () => `<header><div><h2 id="entry-title"></h2><p class="entry-who"><span class="entry-customer"></span><b class="entry-kept" hidden>Nháp chưa ghi</b></p></div><button type="button" class="entry-close">Đóng</button></header>
+  // Người dùng chốt 23/12/2026: bớt chữ ở bước nhập. Ô tự nói nó là gì (gợi ý trong ô, chữ "đ", dạng ngày) nên nhãn chỉ còn cho máy đọc
+  // màn hình; bước xem lại vẫn gọi tên từng ô trước khi ghi.
+  const formHtml = () => `<header><div><h2 id="entry-title"></h2><p class="entry-who"><span class="entry-customer"></span><b class="entry-kept" hidden>Nháp chưa ghi</b></p></div><button type="button" class="entry-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
     <div class="entry-body"><div class="entry-form">
       <p class="entry-note entry-from" hidden></p>
-      <div class="entry-field"><label for="entry-amount">Số tiền</label><div class="entry-cash"><input id="entry-amount" class="receipt-amount" placeholder="0" inputmode="numeric" autocomplete="off"></div>
+      <div class="entry-field"><label class="sr-only" for="entry-amount">Số tiền</label><div class="entry-cash"><input id="entry-amount" class="receipt-amount" placeholder="Số tiền" inputmode="numeric" autocomplete="off"></div>
         <div class="entry-notes"><span class="cell-error receipt-amount-error" role="status"></span><span class="entry-amount-hint" role="status"></span></div></div>
-      <div class="entry-field"><span>Hình thức</span>${methodPicker('receipt-method', methods)}</div>
+      <div class="entry-field">${methodPicker('receipt-method', methods)}</div>
       <div class="offset-slot"></div>
-      <div class="entry-field"><label class="entry-day-name" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+      <div class="entry-field"><label class="entry-day-name sr-only" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
-      <div class="entry-field"><label for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" maxlength="500" autocomplete="off"></div>
-      <div class="entry-field"><span>Chứng từ</span><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
-        <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại phiếu</button></div>
+      <div class="entry-field"><label class="sr-only" for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" placeholder="Ghi chú" maxlength="500" autocomplete="off"><div class="entry-images"></div></div>
+      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
+        <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
     </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
     ${paste.html}</div>`;
   const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
-  // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ, nên hộp có nút Xóa nháp khi còn gì chưa ghi, và mở lại thì đầu hộp nói còn nháp.
+  // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ; mở lại thì đầu hộp nói còn nháp và có nút Xóa nháp. Đang gõ lần đầu thì chưa có gì
+  // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
   let kept = false;
   // Ngày thu điền sẵn hôm nay. Chưa ai sửa (autoDay) thì không tính là nháp, và mở lại sau nửa đêm thì theo ngày mới.
   let autoDay = true;
@@ -12198,7 +12200,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const method = () => $('.receipt-method:checked').value;
   const hasDraft = () => ['.receipt-amount', '.receipt-reference', ...(autoDay ? [] : ['.receipt-date'])].some(box => $(box).value.trim())
     || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
-  const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft(); paintMonthHint(); } };
+  const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft() || !kept && $('.entry-from').hidden; paintMonthHint(); } };
   const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
   function showStep(next) {
     step = next;
@@ -12335,13 +12337,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const dup = model.nearReceipt(data.receipts ?? [], review.amount, review.date);
     review.dup = dup ? dup.pid ?? String(dup.id) : null;
     const dupFacts = dup ? [dateText(dup.date), dup.method && CongNoFormat.methodLabel(dup.method), CongNoFormat.receiptNote(dup.reference, dup.date).label].filter(Boolean) : [];
-    const fact = (name, value, cls = '') => `<div${cls}><dt>${name}</dt><dd>${value || CongNoFormat.BLANK}</dd></div>`;
+    const fact = (name, value, cls = '') => `<div${cls}><dt>${name}</dt><dd>${value}</dd></div>`;
     const ask = (name, ticked, title, why) => `<label class="entry-ask ${name}"><input type="checkbox" class="${name}-ok"${ticked ? ' checked' : ''}><b>${title}</b><small>${escape(why)}</small></label>`;
     // Khách dư sau phiếu: chữ "Khách dư" thay dấu trừ, như đầu sổ.
     const debt = value => credit(value) ? `Khách dư ${CongNoFormat.money(String(value).slice(1))}` : CongNoFormat.money(value);
     $('.entry-review').innerHTML = `<dl class="entry-sum" tabindex="-1">${fact('Số tiền', `${fmt(review.amount)} <small>đ</small>`, ' class="is-money"')}${fact('Hình thức', escape(CongNoFormat.methodLabel(review.method)))}`
       + fact('Ngày thu', `${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}${key === ctx.shownMonthKey(data) ? '' : ` · vào sổ T${monthLabel(key)}`}`)
-      + `${fact('Ghi chú', escape(review.reference ?? ''))}${fact('Chứng từ', images ? `${images} ảnh` : '')}</dl>`
+      + `${review.reference ? fact('Ghi chú', escape(review.reference)) : ''}${images ? fact('Chứng từ', `${images} ảnh`) : ''}</dl>`
       + (dup ? ask('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', `Đã có ${review.dup} cùng số tiền, ngày ${dupFacts.join(' · ')}`) : '')
       // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải tích "Đúng số này" mới ghi.
       + (model.receiptDoubt(review.amount) ? ask('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
@@ -12517,7 +12519,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (undo) voidJustSaved(undo.dataset.pid);
   });
   if (drawer) {
-    // Nút Ghi phiếu đứng đúng chỗ nút Xem lại phiếu: cú thứ hai của một lần bấm đúp (chạm đúp trên điện thoại) không được ghi phiếu.
+    // Nút Ghi phiếu đứng đúng chỗ nút Xem lại: cú thứ hai của một lần bấm đúp (chạm đúp trên điện thoại) không được ghi phiếu.
     const slipped = event => event.detail > 1 || (event.pointerType === 'touch' && event.timeStamp - reviewAt < 500);
     drawer.addEventListener('click', async event => {
       if (!event.target.closest('.entry-more')) closeMenu();
@@ -12632,8 +12634,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     paintAmountHint();
     const note = $('.entry-from');
     note.textContent = draft.nguon === 'hoi-dap'
-      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại phiếu.'
-      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại phiếu.';
+      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại.'
+      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
     note.hidden = false;
     paintDraft();
     $('.receipt-amount').focus();

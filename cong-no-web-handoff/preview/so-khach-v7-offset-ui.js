@@ -37,8 +37,8 @@
       const holder = scope().querySelector('.offset-source-cell');
       if (!holder) return;
       const chosen = offsetState.selected;
-      const text = chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
-      holder.innerHTML = `<div class="offset-caption">Lấy từ sổ</div><button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
+      const text = chosen ? `Lấy từ ${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Lấy từ sổ đang dư tiền…';
+      holder.innerHTML = `<button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
         ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div></div>` : ''}`;
       renderOptions();
     }
@@ -117,7 +117,7 @@
       // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
       box.querySelector('.offset-back').focus();
     }
-    // Xem lại phiếu khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
+    // Bấm Xem lại khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
     // Lấy từ sổ) để ghi như phiếu thường.
     async function startOffset(row) {
       const sourceRow = row.querySelector('.offset-source-row');

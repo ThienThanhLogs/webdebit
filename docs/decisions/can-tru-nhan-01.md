@@ -7,7 +7,7 @@
 Ở hộp Ghi phiếu thu, **Cấn trừ chỉ là tên hình thức**, để biết khách trả bằng cách nào, như Thu tiền, Ứng trước, Khác.
 
 1. Chọn Cấn trừ thì không hỏi sổ nào. Phiếu ghi như phiếu thu thường: chỉ trừ nợ sổ đang mở, đi bước xem lại, nhận cả "Không rõ ngày".
-2. Trừ tiền dư của một sổ khác thì vào "Thao tác khác" → "Cấn trừ từ sổ khác…". Ô Lấy từ sổ hiện ra; chọn sổ, xác nhận, hai sổ ghi trong một lệnh như [`CT-2SO`](ct-2so.md). Bấm lại hàng Hình thức thì ô này đóng.
+2. Trừ tiền dư của một sổ khác thì vào ⋯ (Thao tác khác) → "Cấn trừ từ sổ khác…". Ô Lấy từ sổ hiện ra; chọn sổ, xác nhận, hai sổ ghi trong một lệnh như [`CT-2SO`](ct-2so.md). Bấm lại hàng Hình thức thì ô này đóng.
 3. Bỏ lựa chọn "Ngoài sổ" trong danh sách sổ: phiếu Cấn trừ thường chính là nó.
 
 Mục 2 là đề xuất của Claude, người dùng nhận cùng lúc. Lý do giữ: sổ A dư 100, sổ B nợ 50, lấy tiền của A trả cho B. Chỉ ghi Cấn trừ ở B thì A vẫn dư 100, đúng phải còn 50; 50 bị tính hai lần.

@@ -218,7 +218,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.
-- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống).
+- Biểu mẫu: nhãn đứng trên ô (`.cn-field`, `.cn-input`), lỗi ngay dưới ô (`.cn-error`), ô tiền căn phải (`.cn-input.cn-money`). Nút là `.cn-btn`, thêm `.is-primary`, `.is-danger`, `.is-quiet`; nút luôn có chữ. Ngoại lệ: thanh công cụ ngay trên một bảng số chỉ dùng hình (`so-khach-v7-thanh-chuyen.css`, THANH-CHUYEN-01), mỗi nút có `aria-label` và chú thích `data-tip`, cùng một cỡ 36px (40px từ 1100px trở xuống). Ngoại lệ thứ hai: hộp Ghi phiếu thu của Sổ khách ([SO-KHACH-MOT-TO-01](../../../docs/decisions/so-khach-mot-to-01.md) (8)) không có nhãn nhìn thấy ở bước nhập, tên ô là gợi ý trong ô; Đóng, thêm ảnh và Thao tác khác chỉ dùng hình, có `aria-label` và `title`.
 
 ### Menu
 
