@@ -4099,6 +4099,23 @@ ghi được, thêm ảnh thì báo lỗi và khung giữ nguyên; bảng băm h
 
 Rollback: `2026-12-23-v7-ghi-chu-khach-anh.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `MARK_IMAGES_IN_USE` khi đã có ảnh.
 
+## Xóa nhiều khoản phụ phí một lệnh (XOA-PHI-MOT-LENH-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/xoa-phi-mot-lenh-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql`: một hàm mới `void_trip_fees`, chỉ `sokhach_app` gọi được.
+Không đổi bảng, view, dữ liệu, hàm có sẵn hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì nó vẫn gọi `void_trip_fee`. Release
+mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; Lịch sử của một sổ mở được. Việc xóa thật để người dùng thử.
+3. **Đo lại sau lần xóa hàng loạt đầu tiên**: log API có một lệnh `/fees/void-many` và số ms của nó, thay cho mỗi khoản một lệnh.
+4. Ghi nhật ký trong `docs/deploys/`: số khoản và thời gian, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-xoa-nhieu-phi.rollback.sql` bỏ hàm; lùi DB thì lùi code cùng lúc, không thì trang không xóa được phụ phí. Các
+khoản đã xóa giữ nguyên.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

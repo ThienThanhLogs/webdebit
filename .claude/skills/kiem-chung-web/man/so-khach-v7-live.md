@@ -17,6 +17,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Cột Consignee (CONSIGNEE-01) chỉ ở sổ có mã trong `CONSIGNEE_BOOKS` (`web/v7_consignee.py`): ngay sau Shipper, chỉ xem, chữ lấy từ cột CONSIGNEE của file booking cho chuyến web ghép chắc; sổ gốc và dòng Sheet để trống. Debit note v4 của sổ đó cũng có cột này. Test trình duyệt: `test-so-khach-v7-consignee-browser.js`.
 - Cột Cước tàu (COT-CUOC-TAU-01) chỉ ở sổ đã thêm nó bằng nút Thêm cột phí: đứng cố định ngay sau cột giá, cột giá lúc này tên "Giá trọn gói", rồi tới DV hải quan (máy tính, chỉ xem) và Nội địa (gõ được, không đổi nợ), các cột sau cộng VAT ra Thành tiền. Gõ Cước tàu số dương, máy ghi số âm; chuyến có giá mà thiếu cước tàu thì ô ghi "chưa nhập", Thành tiền chữ cam. Sổ này ẩn cột chung trống cả ở tháng hiện tại, bỏ cột Shipper khi tháng đang xem chỉ một shipper, ở khung 1265 chưa cuộn đã thấy trọn ô Cước tàu, cuộn ngang thì Số container đứng yên. Dòng sổ gốc cũng gõ được Nội địa. Cột Cước tàu trả hộ (CUOC-TAU-TRA-HO-01: công ty trả thay khách rồi thu lại) cộng vào Thành tiền, không chịu VAT, và ẩn khi tháng không có container nào được trả hộ. Debit note của sổ này (DEBIT-NOTE-07) in DV hải quan, Nội địa như mọi cột cộng vào tổng, chỉ cước tàu chữ xám không cộng, không có bảy cột phí trống; tiêu đề hộp nhắc số chuyến chưa nhập cước tàu. Sổ có mã trong `VESSEL_BOOKS` (`web/v7_consignee.py`, DEBIT-NOTE-08): debit note có Vessel, ETD, ETA từ file booking thay Line và Shipper, mỗi container một dòng, tiêu đề hộp nhắc số chuyến chưa đủ tên tàu, ETD, ETA. Test trình duyệt: `test-so-khach-v7-cuoc-tau-browser.js`.
 - Thanh bảng chuyến (`.trip-toolbar`, dính khi cuộn): "Nợ cuối tháng n" (cửa sổ tới 1100px thì là dòng cuối của khối số nợ), "n chuyến", "Cần xử lý (n)", chỗ của công thức, rồi các nút hình: Bảng giá, VAT (nền xanh là đang tính), Debit note, vạch, cột phí trống (`.fee-cols-toggle`, `aria-pressed`, số nhỏ ở góc là số cột trống đang ẩn), Thêm cột phí, Làm mới từ Sheet. Nút hình tìm bằng `aria-label`, chú thích `data-tip` hiện ở `#tip` khi rê chuột. Đổi trạng thái nào nút và bảng cũng đứng yên. Điện thoại còn Bảng giá, Debit note, Làm mới.
+- Xóa phụ phí bằng phím (XOA-PHI-MOT-LENH-01): đứng ở ô phụ phí hay chọn vùng rồi Delete, một hộp hỏi cho cả lần; đồng ý thì mọi khoản mất ngay trong một lệnh (`/api/v7/trips/fees/void-many`, tất cả hoặc không, sổ vẽ lại một lần). Lịch sử của sổ một dòng "N khoản ở M chuyến, tổng …"; quá năm chuyến thì "Xem M chuyến" (`.cn-rest`) mở danh sách đủ từng khoản. Test: `test-so-khach-v7-fee-browser.js`.
 - Menu (MENU-COT-01, `.cn-menu`, mục `.cn-menu-item[data-act]`): bấm tên cột phí, nút Thêm cột phí, hay ⋯ của dòng. Cột chung: nhãn "Áp dụng cho mọi sổ", Dời sang trái, Dời sang phải, "Ẩn cột…"; cột riêng (tên gạch chân đứt): nhãn "Chỉ sổ này", "Bỏ cột…", rồi Dùng cho mọi sổ. Mục có "…" mở hộp hỏi `.cn-dialog` nói số tiền sang cột Khác, tiêu điểm ở Thôi; mục khác đổi ngay, có Hoàn tác. "Cước tàu…" trong Thêm cột phí cũng hỏi. Quản lý có thêm "Quản lý loại phụ phí". Menu đi theo nút khi cuộn, đóng khi nút bị che hay đổi cỡ màn. Test trình duyệt: `test-cong-no-menu-browser.js`, `test-so-khach-v7-fee-browser.js`.
 - "Cần xử lý (n)" (`.todo-filter`, SO-KHACH-MOT-TO-01): bấm thì bảng chỉ còn chuyến thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, booking đã bỏ, chờ vào sổ; tiêu điểm ở ô đầu tiên phải làm; gõ giá rồi Enter thì sang chuyến thiếu giá kế tiếp, hết thì báo "Đã đủ giá tháng n". Bấm lại, Esc hay đổi tháng là về đủ bảng. Tháng không còn việc thì không có nút. Test: `test-so-khach-v7-kieu-bang-browser.js`.
 - Ghi chú của từng ô (GHI-CHU-CHUYEN-01): bấm chuột phải vào ô bất kỳ của chuyến (trừ STT) ra menu `[data-act="note"]` ("Thêm ghi chú", "Sửa ghi chú"), `[data-act="note-clear"]`; Shift+F2 ở ô đang đứng cũng mở khung `.note-box`. Ô có ghi chú có góc xanh (`td.has-note`), rê chuột hay Tab tới thì đọc người ghi, ngày, nội dung; cột đang ẩn thì hiện ở ô Khác hoặc Số container kèm tên cột. Trong khung: Enter ghi, Shift+Enter xuống dòng, Esc bỏ, bấm ra ngoài thì ghi, Xóa để bỏ ghi chú. "Ghi chú (n)" (`.note-filter`) lọc như Cần xử lý, mỗi lúc một bộ lọc. Điện thoại chỉ đọc: góc xanh ở hàng, chữ ở khung chi tiết. Bản đọc sổ không có `cell_notes` thì không hiện gì, chuột phải ra menu trình duyệt.
@@ -52,7 +53,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
   "page": "so-khach-v7-live.html",
   "viewports": [[1280, 560]],
   "states": [
-    {"name": "1-mo-so", "note": "mở sổ giả: tháng hiện tại có một chuyến",
+    {"name": "1-mo-so", "note": "mở sổ giả: tháng hiện tại có chín chuyến, chuyến nào cũng có phụ phí",
      "steps": [{"waitFor": ".entry-open"}, {"waitFor": ".trip-list tr[data-row=\"trip-3\"]"}]},
     {"name": "2-thang-truoc", "note": "bấm viên tháng trước: thấy các chuyến của tháng đó",
      "steps": [{"click": "a.month-chip:not(.on)"}, {"waitFor": ".trip-list tr[data-row=\"trip-1\"]"},
@@ -72,12 +73,24 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
     {"name": "8-hoi-phi-dong", "note": "Esc đóng hộp: tiêu điểm về ô Khác của chuyến",
      "steps": [{"click": "a.month-chip:not(.on)"}, {"click": "tr[data-row=\"trip-2\"] .ps-mark"}, {"waitFor": ".ps-pop:visible"},
                {"press": "Escape"}, {"waitFor": "tr[data-row=\"trip-2\"] td.fee-other:focus-within, tr[data-row=\"trip-2\"] td.fee-other:focus"}]},
-    {"name": "9-xem-ca-phieu", "note": "tháng trước năm phiếu thu: bấm Xem cả 5 phiếu, đủ năm phiếu đứng một cột",
+    {"name": "9-xoa-phi-hoi", "note": "chọn cả cột Khác rồi Delete: một hộp hỏi, ghi số khoản, tổng và từng chuyến",
+     "steps": [{"click": "tr[data-row=\"trip-11\"] td.fee-other"}, {"press": "Escape"}, {"focus": "tr[data-row=\"trip-11\"] td.fee-other"},
+               {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"},
+               {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Delete"},
+               {"waitFor": ".fee-confirm:has-text(\"Xóa 8 khoản\")"}]},
+    {"name": "10-xoa-phi-lich-su", "note": "xóa tám khoản: Lịch sử một dòng, mở ra thấy đủ tám chuyến",
+     "steps": [{"click": "tr[data-row=\"trip-11\"] td.fee-other"}, {"press": "Escape"}, {"focus": "tr[data-row=\"trip-11\"] td.fee-other"},
+               {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"},
+               {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Shift+ArrowDown"}, {"press": "Delete"},
+               {"click": ".fee-confirm button:has-text(\"Xóa 8 khoản\")"}, {"waitFor": "tr[data-row=\"trip-18\"] td.fee-other:not(:has(.fee-sum))"},
+               {"click": ".page-more > summary"}, {"click": ".history-toggle"}, {"click": "#history-panel .cn-rest > summary"},
+               {"waitFor": "#history-panel .cn-rest li >> nth=7"}]},
+    {"name": "11-xem-ca-phieu", "note": "tháng trước năm phiếu thu: bấm Xem cả 5 phiếu, đủ năm phiếu đứng một cột",
      "steps": [{"click": "a.month-chip:not(.on)"}, {"click": ".pay-fold:has-text(\"Xem cả 5 phiếu\")"}, {"waitFor": ".pay-kept .pay-row:first-child"}]},
-    {"name": "10-giay-nho", "note": "thêm một giấy nhớ của khách: tờ mới đứng đầu, tờ dư gom vào nút còn 1",
+    {"name": "12-giay-nho", "note": "thêm một giấy nhớ của khách: tờ mới đứng đầu, tờ dư gom vào nút còn 1",
      "steps": [{"click": ".pin-add"}, {"fill": [".pin-box textarea", "Hỏi lại giá tuyến mới"]}, {"click": ".pin-save"},
                {"waitFor": ".pin-board .pin-note:has-text(\"Hỏi lại giá tuyến mới\")"}, {"waitFor": ".pin-more"}]},
-    {"name": "11-anh-giay-nho", "note": "mở tờ có ảnh rồi xem ảnh lớn",
+    {"name": "13-anh-giay-nho", "note": "mở tờ có ảnh rồi xem ảnh lớn",
      "steps": [{"click": ".pin-note:has(.pin-thumb)"}, {"click": ".pin-photo-open"}, {"waitFor": ".pin-view.is-tall"}]}
   ]
 }
@@ -90,7 +103,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Chữ "tháng này" của viên tháng do CSS vẽ (`::after`), `innerText` chỉ có "T12"; ô ngày có cả năm trong `textContent` dù chỉ thấy dd/mm.
 - Đổi bề rộng cửa sổ qua 760, 1100 hay 1600px thì sổ vẽ lại sau một nhịp: đo xong phải chờ, đừng đo ngay sau khi đổi cỡ.
 - Sửa file nguồn của Sổ khách mà chưa chạy `node scripts/build-so-khach-pack.js` thì bản thử vẫn lái gói cũ.
-- Bản thử chỉ có lệnh ghi phiếu thu và sửa đơn giá; mọi lệnh sửa khác (phụ phí, điều chỉnh) trả câu "Bản thử không có dữ liệu cho mục này." Kiểm các lệnh đó bằng test trình duyệt của việc tương ứng.
+- Bản thử chỉ có lệnh ghi phiếu thu, sửa đơn giá và xóa phụ phí; mọi lệnh sửa khác (thêm phụ phí, điều chỉnh) trả câu "Bản thử không có dữ liệu cho mục này." Kiểm các lệnh đó bằng test trình duyệt của việc tương ứng.
 - Phiếu thu trong bản thử trừ nợ đúng tháng của ngày thu, không phân bổ theo nợ cũ trước như máy chủ. Đừng lấy số nợ sau khi ghi phiếu ở bản thử làm bằng chứng cho luật phân bổ; luật đó kiểm bằng harness PostgreSQL.
 - Tháng trong dữ liệu giả là tháng trước và tháng hiện tại theo ngày chạy lệnh; chỉ tới ô tháng bằng `.month-chip:not(.on)`, không ghi cứng tháng.
 - Chrome thật có thanh cuộn dọc 15px mà trình duyệt không giao diện không vẽ: đổi bố cục bảng thì đo thêm ở khung rộng 1265.

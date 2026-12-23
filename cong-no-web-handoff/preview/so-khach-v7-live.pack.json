@@ -53,6 +53,7 @@
     "so-khach-v7-images-ui.js",
     "debit-note-print.js",
     "debit-note-xlsx.js",
+    "debit-note-v4-chu.js",
     "debit-note-v4.js",
     "debit-note-v4-xlsx.js",
     "so-khach-v7-debit-ui.js",

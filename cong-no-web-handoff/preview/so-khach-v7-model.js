@@ -1253,12 +1253,12 @@ const SoKhachV7Model = (() => {
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
     }
-    // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
+    // Xóa khoản (feeVoid): lệnh chỉ mang id khoản. Thiếu một khoản thì không vá, máy chủ cũng từ chối cả lệnh (XOA-PHI-MOT-LENH-01).
     else if (action === "feeVoid") {
-      const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
-      const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
-      const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
-      done = trip ? editTripFees(trip.id, feeChange(without(trip).fee_lines)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
+      const gone = new Set((fields.fee_line_ids ?? []).map(String)), goes = line => gone.has(String(line.id)), kept = row => row.fee_lines.filter(line => !goes(line));
+      const [trips, legacy] = [copy.trips, copy.legacy_rows].map(rows => rows.filter(row => row.fee_lines?.some(goes)));
+      const found = [...trips, ...legacy].flatMap(row => row.fee_lines.filter(goes)).length;
+      done = found > 0 && found === gone.size && trips.every(row => editTripFees(row.id, feeChange(kept(row)))) && legacy.every(row => editLegacy(row.id, {}, { fee_lines: kept(row) }));
     }
     return done ? copy : null;
   }

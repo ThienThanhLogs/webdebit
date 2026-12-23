@@ -1,7 +1,8 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
-// một chuyến chưa có phiếu. Chuyến đầu của tháng trước và chuyến của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+// mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
+// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa) và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
+// không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -36,7 +37,11 @@ const book = {
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null),
     { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
       fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] },
-    trip(5, cur, 5, 'DEMU1000007', '21000000'), trip(6, cur, 6, 'DEMU1000006', null)],
+    trip(5, cur, 5, 'DEMU1000007', '21000000'), trip(6, cur, 6, 'DEMU1000006', null),
+    // Tám chuyến có phụ phí ở ô Khác, để thử chọn cả vùng rồi Delete (XOA-PHI-MOT-LENH-01).
+    ...[250, 400, 150, 300, 650, 200, 350, 500].map((nghin, n) => ({ ...trip(11 + n, cur, 2, `DEMU10000${11 + n}`, '12000000'),
+      other_fee_vnd: `${nghin}000`, amount_vnd: `${12000 + nghin}000`,
+      fee_lines: [{ id: 41 + n, fee_type_id: 7, amount_vnd: `${nghin}000`, note: n % 3 ? null : 'lưu ca' }] }))],
   // Tháng trước năm phiếu (hơn ba thì gọn lại sau "Xem cả"), một phiếu ghi chú dài; tháng này chưa có phiếu.
   receipts: [receipt(1, day(prev, 4), '4000000'), receipt(2, day(prev, 10), '2500000', 'UNC'), receipt(3, day(prev, 14), '3500000'),
     receipt(4, day(prev, 19), '5000000', 'Khách chuyển thay cho công ty bên kia đợt hai, trừ vào nợ cũ trước rồi mới tới tháng này, còn dư thì để sang tháng sau'),
@@ -184,6 +189,58 @@ BanThu.on('POST', '/api/v7/trips/price', body => {
   book.version += 1;
   return { version: book.version };
 });
+// Phụ phí như máy chủ: mỗi lệnh một sự kiện Lịch sử, Thành tiền = đơn giá + các khoản. Khoản vừa thêm chưa có mã trong sự kiện.
+let feeLineId = 100;
+function changeFees(kind, rows, change) {
+  const targets = () => ({ batch_count: rows.length, targets: rows.map(row => ({ trip_id: row.id, fee_lines: [...row.fee_lines] })) });
+  const before = targets();
+  for (const row of rows) {
+    const fee_lines = change(row.fee_lines), fees = fee_lines.reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+    Object.assign(row, { fee_lines, other_fee_vnd: fee_lines.length ? String(fees) : null,
+      amount_vnd: row.unit_price_vnd == null ? null : String(BigInt(row.unit_price_vnd) + fees) });
+  }
+  book.version += 1;
+  book.events = [{ id: book.version, kind, actor: 'ban@example.test', actor_name: 'Bạn', at: `${vnDay.format(Date.now())}T09:00:00+07:00`, before, after: targets() }, ...book.events];
+  for (const row of rows) row.fee_lines = row.fee_lines.map(line => line.id == null ? { ...line, id: feeLineId++ } : line);
+  return { version: book.version };
+}
+const newFee = body => {
+  if (!/^-?[1-9]\d*$/.test(String(body.amount_vnd))) throw BanThu.fail(422, 'FEE_AMOUNT_INVALID', 'Bản thử cần số tiền nguyên khác 0.');
+  return { fee_type_id: body.fee_type_id, amount_vnd: String(body.amount_vnd), note: body.note || null };
+};
+const tripsOf = targets => {
+  const rows = targets.map(target => book.trips.find(row => row.id === target?.trip_id));
+  if (!rows.length || rows.includes(undefined)) throw BanThu.fail(404, 'TRIP_NOT_FOUND', 'Bản thử không có chuyến này.');
+  return rows;
+};
+const missingFee = () => BanThu.fail(409, 'FEE_LINE_NOT_FOUND', 'Không tìm thấy khoản phụ phí. Tải lại sổ.');
+BanThu.on('POST', '/api/v7/trips/fees/add', body => {
+  const line = newFee(body);
+  return changeFees('add_trip_fees', tripsOf(body.targets), lines => [...lines, line]);
+});
+// Ô cột riêng: đặt số của một loại, trống thì bỏ loại đó.
+BanThu.on('POST', '/api/v7/trips/fees/set', body => {
+  const line = body.amount_vnd == null ? [] : [newFee(body)];
+  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => old.fee_type_id !== body.fee_type_id), ...line]);
+});
+BanThu.on('POST', '/api/v7/trips/fees/replace', body => {
+  const line = newFee(body), row = book.trips.find(item => item.fee_lines.some(old => old.id === body.fee_line_id));
+  if (!row) throw missingFee();
+  return changeFees('replace_trip_fee', [row], lines => [...lines.filter(old => old.id !== body.fee_line_id), line]);
+});
+// Thiếu một khoản thì từ chối cả lệnh; một sự kiện cho cả lần xóa (XOA-PHI-MOT-LENH-01).
+BanThu.on('POST', '/api/v7/trips/fees/void-many', body => {
+  const ids = body?.fee_line_ids ?? [], rows = book.trips.filter(row => row.fee_lines.some(line => ids.includes(line.id)));
+  if (!ids.length || rows.flatMap(row => row.fee_lines).filter(line => ids.includes(line.id)).length !== ids.length) throw missingFee();
+  return { ...changeFees('void_trip_fee', rows, lines => lines.filter(line => !ids.includes(line.id))), voided: ids.length };
+});
+// Sửa ô chữ và ngày của chuyến.
+BanThu.on('POST', '/api/v7/trips/info', body => {
+  const [row] = tripsOf([body]);
+  if (!['container', 'carrier', 'shipper', 'event_date', 'origin', 'destination'].includes(body.field)) throw BanThu.fail(422, 'INVALID_COMMAND', 'Bản thử không sửa được ô này.');
+  row[body.field] = body.value || null; book.version += 1;
+  return { version: book.version };
+});
 // Ghi chú của một ô: ghi, sửa, bỏ (chữ rỗng); số tiền không đổi, Lịch sử có chữ trước và sau. Tới khi máy chủ có đường này thì chỉ chạy ở bản thử.
 BanThu.on('POST', '/api/v7/trips/note', body => {
   const web = body?.target?.trip_id != null, id = body?.target?.trip_id ?? body?.target?.legacy_row_id;
@@ -195,7 +252,7 @@ BanThu.on('POST', '/api/v7/trips/note', body => {
   if (text === (old?.text ?? '')) throw BanThu.fail(409, 'NO_CHANGE', 'Ghi chú không đổi.');
   const at = `${new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).replace(' ', 'T')}+07:00`;   // giờ Việt Nam (DATE-01)
   const side = value => ({ id, field: 'cell_note', cell: body.field, value, ...(web ? {} : { container: row.current.container, month: row.month }) });
-  book.events.unshift({ id: book.events.length + 1, kind: web ? 'trip_edit' : 'legacy_edit', actor: 'ban', actor_name: 'Bạn', at,
+  book.events.unshift({ id: book.version + 1, kind: web ? 'trip_edit' : 'legacy_edit', actor: 'ban', actor_name: 'Bạn', at,
     before: { [web ? 'trip' : 'legacy']: side(old?.text ?? null) }, after: { [web ? 'trip' : 'legacy']: side(text || null) } });
   row.cell_notes = text ? { ...others, [body.field]: { text, by: 'Bạn', at } } : others;
   book.version += 1;
