@@ -74,6 +74,28 @@ test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, t
   }));
 
 // 18/12/2026: người dùng mở file bản thử từ máy Windows thì trang báo "Không tải được" vì "/api/x" thành "/C:/api/x".
+// Người dùng thử màn Sổ khách gặp "Bản thử không có dữ liệu cho mục này" khi gõ phụ phí (23/12/2026): các lệnh phụ phí phải lưu được.
+test('Bản thử Sổ khách: đặt, đổi, bỏ số ở cột phụ phí riêng, sửa ô chữ đều lưu, không báo thiếu dữ liệu', () => withPrototype(
+  build({ page: 'so-khach-v7-live.html', data: fs.readFileSync(path.join(__dirname, 'ban-thu-du-lieu', 'so-khach-v7-live.js'), 'utf8') }), async page => {
+    const row = page.locator('tr[data-row="trip-11"]'), cell = row.locator('td.fee.own[data-fee-type="1"]');
+    for (const [typed, shown] of [['900000', /^900\.000$/], ['700000', /^700\.000$/], ['', /^$/]]) {
+      await cell.click();
+      await cell.locator('input').fill(typed);
+      await cell.locator('input').press('Enter');
+      await page.waitForFunction(re => new RegExp(re).test(document.querySelector('tr[data-row="trip-11"] td.fee.own[data-fee-type="1"]')?.innerText.trim())
+        && document.querySelector('tr[data-row="trip-11"] > td:last-child').innerText.trim() !== '…', shown.source);
+    }
+    const carrier = row.locator('.info-edit[data-field="carrier"]');
+    await carrier.click();
+    await carrier.locator('input').fill('Tàu đổi');
+    await carrier.locator('input').press('Enter');
+    await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"] .info-edit[data-field="carrier"]')?.innerText.trim() === 'Tàu đổi');
+    await page.locator('.page-more > summary').click();
+    await page.locator('.history-toggle').click();
+    await page.waitForFunction(() => document.querySelectorAll('#history-panel .history-items > li').length === 3);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Bản thử không có dữ liệu/);
+  }));
+
 test('Bản thử mở thẳng từ ổ đĩa hay trong khung xem file vẫn có dữ liệu giả', async () => {
   const html = build({ page: 'theo-doi-viec.html', data: DATA }), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ban-thu-')), file = path.join(folder, 'ban-thu.html');
   const browser = await launchShared();

@@ -276,6 +276,22 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
     assert.ok(!fee.root.innerHTML.includes(kind), kind);
     assert.match(fee.root.innerHTML, kind === 'set_book_fee_columns' ? /Cột riêng: không có → Loại #7/ : /#4: phụ phí 500 → 1\.700 \(Loại #7 1\.200 \(neo&lt;1&gt;\)\)/, kind);
   }
+  // XOA-PHI-MOT-LENH-01: lệnh xóa ghi rõ khoản nào đã xóa; từ hai khoản có số khoản và tổng ở đầu; quá năm chuyến thì danh sách mở ra
+  // có đủ mọi chuyến, không còn "và N chuyến khác". Lệnh thêm nhiều chuyến giữ câu cũ.
+  const feeEvent = async (kind, before, after) => (await livePage({ ...ledger(1), events: [{ id: 1, kind, actor: 'Người thử', at: '2026-10-20T01:02:00Z',
+    before: { targets: before, batch_count: before.length }, after: { targets: after, batch_count: after.length } }] })).root.innerHTML;
+  const held = (trip, ...lines) => ({ trip_id: trip, fee_lines: lines.map(([id, amount, note]) => ({ id, fee_type_id: 7, amount_vnd: amount, note })) });
+  assert.match(await feeEvent('void_trip_fee', [held(4, [1, '500'], [2, '700', 'neo<1>'])], [held(4, [1, '500'])]),
+    /#4: phụ phí 1\.200 → 500, xóa Loại #7 700 \(neo&lt;1&gt;\)/);
+  const two = await feeEvent('void_trip_fee', [held(4, [1, '500'], [2, '700']), held(5, [3, '900'])], [held(4), held(5)]);
+  assert.match(two, /> 3 khoản ở 2 chuyến, tổng 2\.100 · #4: phụ phí 1\.200 → —, xóa Loại #7 500, Loại #7 700 · #5: Loại #7 900 → —/);
+  assert.doesNotMatch(two, /cn-rest/);
+  const six = [1, 2, 3, 4, 5, 6];
+  const long = await feeEvent('void_trip_fee', six.map(n => held(n, [n, `${n}000`])), six.map(n => held(n)));
+  assert.match(long, /6 khoản ở 6 chuyến, tổng 21\.000<details class="cn-rest"><summary>Xem 6 chuyến<\/summary>/);
+  for (const n of six) assert.ok(long.includes(`<li>#${n}: Loại #7 ${n}.000 → —</li>`), `thiếu khoản ${n}`);
+  assert.doesNotMatch(long, /chuyến khác/);
+  assert.match(await feeEvent('add_trip_fees', six.map(n => held(n)), six.map(n => held(n, [undefined, '1000']))), /6 chuyến · #1: phụ phí — → 1\.000[^<]* · và 1 chuyến khác/);
   // PHU-PHI-BU-01: cùng lệnh rewrite_trip_fees nhưng không phải tách theo PS thì không ghi nhãn PS.
   const gapFill = await livePage({ ...ledger(1), events: [{ id: 1, kind: 'rewrite_trip_fees', actor: 'Người thử', at: '2026-10-20T01:02:00Z',
     before: { targets: [{ legacy_row_id: 4, fee_lines: [] }], batch_count: 1, source: { kind: 'sheet_total' } },
