@@ -9651,11 +9651,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const words = (...roots) => {
       const boxes = roots.flatMap(root => {
         const walk = target.createTreeWalker(root, NodeFilter.SHOW_TEXT), found = [];
-        while (walk.nextNode()) { const range = target.createRange(); range.selectNodeContents(walk.currentNode); found.push(range.getBoundingClientRect()); }
+        while (walk.nextNode()) { const range = target.createRange(); range.selectNodeContents(walk.currentNode); found.push({ all: range.getBoundingClientRect(), first: range.getClientRects()[0] }); }
         return found;
       });
-      return { left: Math.min(...boxes.map(box => box.left)), top: Math.min(...boxes.map(box => box.top)),
-        right: Math.max(...boxes.map(box => box.right)), bottom: Math.max(...boxes.map(box => box.bottom)), line: boxes[0].height };
+      const edge = (side, pick) => pick(...boxes.map(box => box.all[side]));
+      return { left: edge('left', Math.min), top: edge('top', Math.min), right: edge('right', Math.max), bottom: edge('bottom', Math.max), line: boxes[0].first?.height ?? 0 };
     };
     const put = (name, left, top, right, bottom) => {
       Object.assign(dialog.querySelector(name).style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
