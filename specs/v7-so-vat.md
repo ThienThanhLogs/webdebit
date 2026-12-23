@@ -144,3 +144,15 @@ file `.rollback.sql` bỏ bảng và hàm.
 5. Không tự đối soát tháng cũ khi bật (giả định chưa kiểm: chưa rõ khách nào đã trả số có VAT).
 6. Cố định 8%; DB lưu `rate_pct` để đổi sau.
 7. Báo cáo chỉ dùng số đã gồm VAT; cột VAT riêng chỉ ở bảng tháng của sổ và debit note.
+
+## Tự chọn khoản chịu VAT (ĐỀ XUẤT 23/12/2026, chưa có máy chủ)
+
+Người dùng chê hộp trước: chọn tháng khó dùng, và không tự đặt được khoản nào chịu VAT, khoản nào không. Bản bấm thử (dữ liệu giả) thay ba cách tính bằng danh sách khoản. Phần này thay mục "Hộp VAT 8%" ở trên nếu được chốt.
+
+- **Tháng:** lưới tháng, kéo hoặc Shift để chọn dãy, Ctrl để chọn rời, bấm "Cả năm". Chỉ các tháng được chọn đổi; tháng sau tháng hiện tại có ô tích riêng.
+- **Khoản chịu VAT:** Đơn giá, từng loại phụ phí có trong sổ, và một dòng cho loại phí thêm sau này. Mỗi dòng kèm số tiền của các tháng đang chọn. Không, Đơn giá, Cả chuyến là ba cách tích nhanh.
+- **Chọn nhiều tháng đang đặt khác nhau:** ô không giống nhau hiện dấu gạch. Chỉ khoản nào vừa bấm mới đổi; khoản khác ở tháng nào giữ nguyên như tháng đó.
+- **Bảo hiểm và Cước tàu trả hộ:** đổi từ luật cứng thành mặc định. Luôn có trong danh sách, mặc định không tích, ghi lý do cạnh tên; người dùng tích được. Đổi điểm 4 của `VAT-SO-01` và điểm 1 của `CUOC-TAU-TRA-HO-01`, nên cần người dùng chốt trước khi sửa phép tính.
+- **Các sổ đang có VAT:** chuyển đúng cách tính cũ sang bộ khoản tương ứng, nợ không đổi một đồng; đối soát tổng từng sổ trước và sau.
+
+Còn phải làm khi được chốt: SQL và migration (một phép tính cho chuyến web lẫn dòng sổ gốc), API xem trước và lưu, cột VAT, giấy báo nợ, câu Lịch sử, bot Hỏi đáp, bộ test trình duyệt của hộp VAT và harness PostgreSQL. Phần phụ phí của dòng sổ gốc không tách được theo loại thì theo dòng "loại phí thêm sau này".
