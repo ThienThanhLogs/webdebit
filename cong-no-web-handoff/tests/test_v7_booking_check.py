@@ -92,6 +92,15 @@ class BookingCheckTests(unittest.TestCase):
         result = self.check(sea_rows=[*SEA, *sea_rows], road_rows=[*ROAD, *road_rows[:1]])
         self.assertEqual([row["cont"] for row in result["booking_fix"]], ["JUNK1616161", "FBIU5751189", "OERU4400262", "CRLU1220757"])
 
+    def test_a_crossed_out_row_is_no_source_trip_so_the_web_trip_stands_out(self):
+        # BOOKING-GACH-01: trước đây dòng bị gạch vẫn là nguồn, nên lượt so mỗi giờ báo chuyến đã hủy là khớp.
+        crossed = {**sea("HUYU1111111", "2026-04-20"), "status": "CANCELLED"}
+        no_day = {**sea("HUYU2222222", ""), "status": "CANCELLED"}
+        live = sea("HUYU1111111", "2026-04-22", owner="KHACH B")
+        rows, stats, fix = job.snapshot_sources({"rows": [crossed, no_day, live]}, {"rows": []})
+        self.assertEqual([(row["cont"], row["date"], row["owner"]) for row in rows], [("HUYU1111111", "2026-04-22", "KHACH B")])
+        self.assertEqual((stats["dong_da_huy"], fix), (2, []))
+
     def test_missing_trip_counts_booking_trips_and_book_rows_of_the_container(self):
         rows = [*SHEET, sheet("A", 7, "MISU9999999", "2026-04-01"), sheet("A", 8, "MISU9999999", None, month="2026-05")]
         result = self.check(rows, [*SEA, sea("MISU9999999", "2026-04-02"), sea("MISU9999999", "2026-05-14")])

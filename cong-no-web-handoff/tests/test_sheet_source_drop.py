@@ -57,6 +57,14 @@ class SourceDropTests(unittest.TestCase):
         self.assertIsNone(drop.source_drop(snap(30, source="export"), snap(0), NOW))
         self.assertIsNone(drop.source_drop(None, snap(0), NOW))
 
+    def test_rows_crossed_out_together_are_not_a_lost_source(self):
+        # BOOKING-GACH-01: gạch ngang 12 dòng thì dòng vẫn còn trên nguồn; xóa hẳn 12 dòng đã gạch cũng không phải mất chuyến.
+        crossed = snap(30)
+        for row in crossed["rows"][:12]:
+            row["status"] = "CANCELLED"
+        self.assertIsNone(drop.source_drop(snap(30), crossed, NOW))
+        self.assertIsNone(drop.source_drop(crossed, snap(18, start=12), NOW))
+
     def test_broken_hold_is_ignored(self):
         for held in ({"missing": [["FAKU0000001", "2026-11-25"]]}, {"until": "sai", "missing": []}, "sai"):
             self.assertIsNone(drop.source_drop(snap(5, source_drop=held), snap(5), NOW), held)
