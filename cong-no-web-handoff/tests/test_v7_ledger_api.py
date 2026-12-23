@@ -516,7 +516,7 @@ class LedgerApiTest(unittest.TestCase):
                 api.resolve_sheet_conflict(json.dumps(body | change).encode(), runner, "fake-actor")
             self.assertFalse(any(call[0] == "resolve_sheet_conflict" for call in runner.calls))
 
-    def test_sheet_date_and_booking_conflicts_only_keep_web(self):
+    def test_sheet_date_keeps_web_only_and_sheet_booking_can_be_taken(self):
         class Runner:
             def __init__(self):
                 self.calls = []
@@ -540,6 +540,11 @@ class LedgerApiTest(unittest.TestCase):
                              ("2026-10-20", "2026-10-18"))
             api.resolve_sheet_conflict(json.dumps(body | {"field": "booking"}).encode(), runner, "fake-actor")
             self.assertEqual((runner.calls[-1][1]["sheet_value"], runner.calls[-1][1]["target_value"]), ("", "BK-OLD"))
+            # THEO-BOOKING-01: người lấy số booking của Sheet được khi Sheet có số; ô trống (ca ngay dưới) thì không.
+            projection["items"][0]["booking"] = "BK-NEW"
+            api.resolve_sheet_conflict(json.dumps(body | {"field": "booking", "decision": "use_sheet"}).encode(), runner, "fake-actor")
+            self.assertEqual((runner.calls[-1][1]["sheet_value"], runner.calls[-1][1]["decision"]), ("BK-NEW", "use_sheet"))
+            projection["items"][0]["booking"] = None
             for change in ({"decision": "use_sheet"}, {"field": "booking", "decision": "use_sheet"},
                            {"field": "booking", "target_kind": "legacy"}):
                 runner.calls.clear()

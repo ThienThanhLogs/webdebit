@@ -160,6 +160,7 @@ from test_pg_v7_backend_sheet_fee import (
 from test_pg_v7_backend_sheet_keep import check_sheet_keep
 from test_pg_v7_backend_tao_so import check_tao_so
 from test_pg_v7_backend_thang_hien_tai import check_thang_hien_tai
+from test_pg_v7_backend_theo_booking import check_theo_booking
 from test_pg_v7_backend_tim_cont import check_tim_cont
 from test_pg_v7_backend_tong_no_thang import check_tong_no_thang
 from test_pg_v7_backend_trips import (
@@ -350,6 +351,10 @@ CASES.append(case("GHI-CHU.01", "BEHAVIOR", "Cell notes on web trips (any status
 CASES.append(case("GIAY-NHO.01", "BEHAVIOR", "Customer note pictures: stored once per book, kept through edits, refused for other books, bad types and "
                   "oversize; money and book versions unchanged",
                   check="anh_giay_nho", functions=("add_mark_image", "get_mark_image", "record_mark")))
+# THEO-BOOKING-01: migration của nó là bản mới nhất của v_trip_current/resolve_sheet_conflict.
+CASES.append(case("THEO-BOOKING.01", "BEHAVIOR", "A web trip takes the Sheet booking or date with History; money, allocations and review status "
+                  "unchanged; a paid month move, a new duplicate, a blank or future value is refused whole",
+                  check="theo_booking", functions=("resolve_sheet_conflict", "edit_trip_info", "review_trip")))
 # Sổ của ca này có VAT, nên chạy sau CAN-DU.01, KHOA-CHU.01: các ca đó chạy lại migration cũ, bản view chưa biết VAT.
 CASES.append(case("XOA-PHI-MOT-LENH.01", "BEHAVIOR", "Void many fee lines in one command: same money as one by one (VAT, legacy row, FIFO), one "
                   "event listing every line, one reallocation, all or nothing, same-key retry",
@@ -393,7 +398,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"theo_booking": check_theo_booking, "anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "void_trip_fees": check_void_trip_fees, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -780,6 +785,21 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.rollback.sql").read_text(encoding="utf-8"))
     require(copy.value(fee_body) == before_note, "giu-ghi-chu-phi rollback did not restore the fee command")
     copy.sql(giu_ghi_chu)
+    # THEO-BOOKING-01: cột booking của bản sửa chuyến, view và hàm lấy theo Sheet; nâng hai lượt, rollback trả view, hàm, cột về bản trước.
+    # Đã có booking sửa theo Sheet thì rollback dừng.
+    theo_booking = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql").read_text(encoding="utf-8")
+    bo_theo_booking = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.rollback.sql").read_text(encoding="utf-8")
+    old_view = copy.value("SELECT pg_get_viewdef('sokhach.v_trip_current'::regclass)")
+    copy.sql(theo_booking)
+    copy.sql(theo_booking)
+    copy.sql(bo_theo_booking)
+    require(copy.value("SELECT pg_get_viewdef('sokhach.v_trip_current'::regclass)") == old_view, "theo-booking rollback left another view")
+    copy.true("NOT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='sokhach' AND table_name='trip_info_rev' "
+              "AND column_name='booking')", "theo-booking rollback left the column")
+    copy.sql(theo_booking)
+    copy.rejects("BEGIN; SET LOCAL session_replication_role=replica; INSERT INTO sokhach.trip_info_rev(trip_id,customer_id,debt_month,status,"
+                 "created_by_event,booking) VALUES (1,1,'2026-01-01','confirmed',1,'FAKE'); SET LOCAL session_replication_role=origin; "
+                 + bo_theo_booking.replace("BEGIN;", "", 1), message="BOOKING_REVISIONS_IN_USE")
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -926,6 +946,7 @@ def main() -> int:
     ap.add_argument("--activity-only", action="store_true", help="focused activity-by-day checks")
     ap.add_argument("--vat-only", action="store_true", help="focused per-book VAT checks (VAT-SO-01)")
     ap.add_argument("--giay-nho-only", action="store_true", help="focused customer note picture checks (GHI-CHU-KHACH-01)")
+    ap.add_argument("--theo-booking-only", action="store_true", help="focused Sheet booking and date checks (THEO-BOOKING-01)")
     ap.add_argument("--ghi-chu-only", action="store_true", help="focused cell note checks (GHI-CHU-CHUYEN-01)")
     ap.add_argument("--bao-cao-thang-only", action="store_true", help="focused month report trip price checks (BAO-CAO-THANG-03)")
     mode = ap.add_mutually_exclusive_group()
@@ -943,6 +964,7 @@ def main() -> int:
                 and (not args.bao_cao_thang_only or c["id"] == "BAO-CAO-THANG.03")
                 and (not args.giay_nho_only or c["id"] in ("GIAY-NHO.01", "ZALO-GROUP.01"))
                 and (not args.ghi_chu_only or c["id"] == "GHI-CHU.01")
+                and (not args.theo_booking_only or c["id"] == "THEO-BOOKING.01")
                 and (not args.fee_migration_only or c["id"] == "CSM.03")]
     if args.list:
         for c in CASES:

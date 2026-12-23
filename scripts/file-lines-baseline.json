@@ -20,7 +20,7 @@
   "cong-no-web-handoff/web/v7_api_doixe.py": 1000,
   "cong-no-web-handoff/web/v7_api_sheet.py": 1000,
   "cong-no-web-handoff/web/v7_cash_chat.py": 1061,
-  "cong-no-web-handoff/web/v7_inbox.py": 1080,
+  "cong-no-web-handoff/web/v7_inbox.py": 1018,
   "cong-no-web-handoff/web/v7_sheet_queue.py": 1000,
   "cong-no-web-handoff/web/v7_zalo_chat.py": 1000
 }

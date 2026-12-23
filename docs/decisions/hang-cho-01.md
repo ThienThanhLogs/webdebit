@@ -7,7 +7,7 @@
 Người dùng chốt ba câu Q1–Q3 của [UX bước 02](../ux-luong-du-lieu.md) mục 7, theo đúng phương án Claude đề xuất: chia việc của hàng chờ Sheet → web theo "ai phải quyết". Máy tự làm phần đã có luật; người chỉ quyết ngoại lệ, ở **một hộp chung của cả công ty** thay vì mở từng sổ.
 
 1. **Q1 · Lệch chữ mô tả.** Trong lúc chạy song song ([`SONG-SONG-01`](song-song-01.md)), khi Sheet đổi nơi đi, nơi đến hoặc shipper của một chuyến đã có trên web **mà số tiền chuyến đó không đổi**, web tự lấy theo Sheet. Mỗi lần ghi Lịch sử, người làm là máy. Không hỏi người.
-   - Đổi ngày, container, booking, hoặc đổi tuyến làm đổi giá vẫn để người quyết.
+   - Đổi ngày, container, booking, hoặc đổi tuyến làm đổi giá vẫn để người quyết. **Sửa 23/12/2026:** ngày và số booking của chuyến web do máy lấy theo Sheet, trừ vài ca còn hỏi ([`THEO-BOOKING-01`](theo-booking-01.md)); container đã sửa ở [`MAY-SUA-CONT-01`](may-sua-cont-01.md).
 2. **Q2 · Chuyến mới tự vào sổ** khi đủ các điều kiện:
    - (a) khớp đúng một sổ đang hoạt động;
    - (b) container chưa có ở đâu: chuyến web mọi sổ, sổ gốc mọi sổ theo luật ±3 ngày hoặc không ngày cùng tháng, bản đối chiếu lúc nạp;
