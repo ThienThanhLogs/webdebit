@@ -39,6 +39,6 @@ Lượt kiểm hộp đầu tiên báo lệch 2 sổ là do câu truy vấn đ�
 
 ## Còn mở
 
-- **Trước 1/1/2027:** kế toán xác nhận ngày áp lại mức 10%. Máy không tự đổi: sổ đang 8% giữ 8% cho tới khi người dùng đổi cột "Về sau", lựa chọn 8% đã
+- [ ] Kiểm lại 2026-12-29: trước 1/1/2027 kế toán xác nhận ngày áp lại mức 10%. Máy không tự đổi: sổ đang 8% giữ 8% cho tới khi người dùng đổi cột "Về sau", lựa chọn 8% đã
   nhớ trên debit note cũng vậy.
 - Người dùng đặt VAT thật một lần trên web để xác nhận luồng ghi; tới lúc viết chưa có lượt nào.

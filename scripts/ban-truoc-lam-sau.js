@@ -144,10 +144,20 @@ function record(tree, [kind, ...parts], now = new Date()) {
   writeFor(tree, NOTES, { loai: kind, cau, ...(kind === "chot" && { loi }), luc: now.toISOString() });
 }
 
+// VIEC-KHONG-ROI-01: việc mới nào cũng có ngày xem lại có ai dùng không; viec-do-dang.js nhắc khi tới ngày.
+const NO_CHECK_DATE = "Chưa hẹn ngày kiểm lại. Trước khi mở PR, thêm vào spec hoặc quyết định của việc này một dòng: - [ ] Kiểm lại YYYY-MM-DD: <đếm gì, ở đâu>; không ai dùng thì đề xuất bỏ.";
+
+function hasCheckDate(root) {
+  const added = git(root, ["diff", "--unified=0", "--merge-base", "origin/main", "--", "*.md"]);
+  // Không so được với main thì không nhắc sai.
+  return added === null || /^\+\s*- \[ \] Kiểm lại \d{4}-\d{2}-\d{2}: /m.test(added);
+}
+
 function describe(tree) {
   const note = tree?.branch && noteOf(tree);
   if (!note) return `Nhánh ${tree?.branch || "(không rõ)"}: chưa ghi việc này nhỏ hay đã thống nhất.`;
-  return note.loai === "chot" ? `Nhánh ${tree.branch}: đã thống nhất.\nMục tiêu: ${note.cau}\nNgười dùng: "${note.loi}"` : `Nhánh ${tree.branch}: việc nhỏ.\nĐổi: ${note.cau}`;
+  if (note.loai !== "chot") return `Nhánh ${tree.branch}: việc nhỏ.\nĐổi: ${note.cau}`;
+  return `Nhánh ${tree.branch}: đã thống nhất.\nMục tiêu: ${note.cau}\nNgười dùng: "${note.loi}"${hasCheckDate(tree.root) ? "" : `\n${NO_CHECK_DATE}`}`;
 }
 
 function main(argv) {

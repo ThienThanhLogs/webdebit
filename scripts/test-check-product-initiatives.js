@@ -1,10 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { checkInitiative } = require("./check-product-initiatives.js");
+const { checkInitiative, badCheckLines } = require("./check-product-initiatives.js");
 
 const initiative = `# SK-001 · Ví dụ
 - ID: SK-001
-- Status: discovery
+- Status: van-de
 - Updated: 2026-12-22
 - Area: Sổ khách
 ## Problem and outcome
@@ -17,26 +17,33 @@ const initiative = `# SK-001 · Ví dụ
 ## Next step
 `;
 
-test("hồ sơ discovery được phép chưa có bằng chứng phát hành/validation", () => {
+test("hồ sơ ở bước vấn đề được phép chưa có bằng chứng phát hành/validation", () => {
   assert.deepEqual(checkInitiative("sk-001.md", initiative), []);
 });
 
 test("mã, trạng thái, ngày và mục cấu trúc phải hợp lệ", () => {
   assert.equal(checkInitiative("sk-002.md", initiative).length, 1);
-  assert.equal(checkInitiative("sk-001.md", initiative.replace("discovery", "done")).length, 1);
+  assert.equal(checkInitiative("sk-001.md", initiative.replace("van-de", "released")).length, 1);
   assert.equal(checkInitiative("sk-001.md", initiative.replace("2026-12-22", "2026-02-30")).length, 1);
   assert.equal(checkInitiative("sk-001.md", initiative.replace("## Next step", "")).length, 1);
   assert.equal(checkInitiative("sk-001.md", initiative.replace("Area: Sổ khách", "Area:  ")).length, 1);
-  assert.equal(checkInitiative("sk-001.md", initiative + "- Status: backlog\n").length, 1);
+  assert.equal(checkInitiative("sk-001.md", initiative + "- Status: chon\n").length, 1);
 });
 
-test("không nhận trạng thái released hoặc validated nếu thiếu bằng chứng tương ứng", () => {
-  const released = initiative.replace("discovery", "released");
-  assert.equal(checkInitiative("sk-001.md", released).length, 1);
-  const validated = released.replace("released", "validated");
-  assert.equal(checkInitiative("sk-001.md", validated).length, 2);
-  const complete = validated
+test("không nhận bước lên web, có dùng nếu thiếu bằng chứng hoặc chưa hẹn ngày kiểm lại", () => {
+  const live = initiative.replace("van-de", "len-web").replace("Release evidence: pending", "Release evidence: bản và lượt deploy");
+  assert.deepEqual(checkInitiative("sk-001.md", live).map(error => /ngày kiểm lại/.test(error)), [true]);
+  assert.deepEqual(checkInitiative("sk-001.md", live + "- [ ] Kiểm lại 2027-01-13: đếm lượt dùng.\n"), []);
+  const used = initiative.replace("van-de", "co-dung");
+  assert.equal(checkInitiative("sk-001.md", used).length, 2);
+  const complete = used
     .replace("Release evidence: pending", "Release evidence: revision và lượt deploy")
     .replace("Validation evidence: pending", "Validation evidence: kết quả đo tác vụ");
   assert.deepEqual(checkInitiative("sk-001.md", complete), []);
+});
+
+test("dòng hẹn kiểm lại sai mẫu bị bắt; câu hướng dẫn và dòng đã kiểm xong thì không", () => {
+  const good = ["- [ ] Kiểm lại 2027-01-06: đếm số ghi chú", "- [x] Kiểm lại: xong", "- [ ] Kiểm lại YYYY-MM-DD: <đếm gì>", "- [ ] việc khác"];
+  const bad = ["- [ ] Kiểm lại 6/1/2027: đếm", "- [ ] Kiểm lại 2027-02-30: đếm", "- [ ] kiểm lại 2027-01-06: đếm", "- [ ] Kiểm lại 2027-01-06"];
+  assert.deepEqual(badCheckLines([...good, ...bad].join("\n")), bad);
 });

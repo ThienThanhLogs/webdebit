@@ -7,8 +7,12 @@
 //
 // Chỉ kéo thẳng (--ff-only) khi checkout chính đang ở main: file người dùng sửa dở bị đụng tới, hay nhánh đã lệch, thì git
 // từ chối và giữ nguyên mọi thứ. Mất mạng thì bỏ qua, phiên vẫn mở.
+//
+// VIEC-KHONG-ROI-01: cùng lúc đó scripts/viec-do-dang.js soi việc rơi giữa chừng, báo tối đa ba dòng. Gọi từ đây chứ không
+// thêm hook mới, để không sửa .claude/settings.json.
 
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
+const path = require("node:path");
 const { findWorktree, mainCheckout } = require("./ban-truoc-lam-sau.js");
 
 const RULES = ["CLAUDE.md", "AGENTS.md", ".claude", "product/README.md", "docs/development.md"];
@@ -34,16 +38,33 @@ function update(start) {
   return `Checkout chính vừa được kéo lên main mới nhất (${behind} thay đổi).${rules.length ? ` Quy tắc đổi ở: ${rules.slice(0, 8).join(", ")}${rules.length > 8 ? "…" : ""}.` : ""}`;
 }
 
-if (require.main === module) {
+// Chạy song song với lần kéo main. Quá 20 giây hay hỏng thì phiên vẫn mở, nhưng nói ra: im lặng sẽ bị hiểu là không có việc treo.
+const FAILED = "Chưa soi được việc rơi giữa chừng (VIEC-KHONG-ROI-01). Chạy tay để xem lỗi: node scripts/viec-do-dang.js.";
+
+function unfinished(start) {
+  return new Promise((resolve) => {
+    const run = spawn(process.execPath, [path.join(__dirname, "viec-do-dang.js"), "hook"], { cwd: start, windowsHide: true, timeout: 20000, stdio: ["ignore", "pipe", "ignore"] });
+    let text = "";
+    run.stdout.setEncoding("utf8").on("data", (part) => { text += part; });
+    run.on("error", () => resolve(FAILED));
+    run.on("close", (code) => resolve(code === 0 ? text.trim() : FAILED));
+  });
+}
+
+async function main() {
+  const start = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const list = unfinished(start);
   let note = "";
   try {
-    note = update(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+    note = update(start);
   } catch {
     // Kéo là phần thêm: hỏng thì phiên vẫn mở với bản đang có.
   }
   process.stdout.write(JSON.stringify({
-    hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: [note, FLOW].filter(Boolean).join("\n"), reloadSkills: true },
+    hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: [note, FLOW, await list].filter(Boolean).join("\n"), reloadSkills: true },
   }));
 }
+
+if (require.main === module) main();
 
 module.exports = { update, FLOW };
