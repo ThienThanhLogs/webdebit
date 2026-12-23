@@ -9,6 +9,7 @@ from pg_v7_harness import (
     reject_call,
     require,
     trip_json,
+    vat_from,
     version,
 )
 
@@ -169,7 +170,7 @@ def check_ps_fee_vat_row(pg):
     row = json.loads(trip_json("1000000", container="PS-VAT", month=month))[0]
     row["otherFeeVnd"] = "100000"
     trip = call(pg, "paste_trips", c, 0, "ps-vat-paste", month, json.dumps([row]))["trip_ids"][0]
-    call(pg, "set_customer_vat", c, version(pg, c), "ps-vat-on", month, "row", False)
+    call(pg, "set_customer_vat", c, version(pg, c), "ps-vat-on", vat_from(pg, month, "row"), True)   # khoản 100000 đúng 10% đơn giá: phải xác nhận
 
     def state():
         ledger = call(pg, "get_ledger", c)

@@ -96,6 +96,23 @@ test('Bản thử Sổ khách: đặt, đổi, bỏ số ở cột phụ phí ri
     assert.doesNotMatch(await page.locator('body').innerText(), /Bản thử không có dữ liệu/);
   }));
 
+test('Bản thử Sổ khách: đổi số ở cột phụ phí thì ghi chú của khoản còn, xóa trắng mới bỏ (GIU-GHI-CHU-PHI-01)', () => withPrototype(
+  build({ page: 'so-khach-v7-live.html', data: fs.readFileSync(path.join(__dirname, 'ban-thu-du-lieu', 'so-khach-v7-live.js'), 'utf8') }), async page => {
+    const seen = await page.evaluate(async () => {
+      const send = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+      const trips = async () => (await (await fetch('/api/v7/ledger?customer=1')).json()).trips;
+      const trip = (await trips()).find(row => row.fee_lines.some(line => line.note)), old = trip.fee_lines.find(line => line.note);
+      const lines = async () => (await trips()).find(row => row.id === trip.id).fee_lines.filter(line => line.fee_type_id === old.fee_type_id).map(line => [line.amount_vnd, line.note]);
+      const set = amount_vnd => send('/api/v7/trips/fees/set', { target: { trip_id: trip.id }, fee_type_id: old.fee_type_id, amount_vnd });
+      await set('900000');
+      const kept = await lines();
+      await set(null);
+      return { note: old.note, kept, cleared: await lines() };
+    });
+    assert.deepEqual(seen, { note: seen.note, kept: [['900000', seen.note]], cleared: [] });
+    assert.ok(seen.note);
+  }));
+
 test('Bản thử mở thẳng từ ổ đĩa hay trong khung xem file vẫn có dữ liệu giả', async () => {
   const html = build({ page: 'theo-doi-viec.html', data: DATA }), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ban-thu-')), file = path.join(folder, 'ban-thu.html');
   const browser = await launchShared();

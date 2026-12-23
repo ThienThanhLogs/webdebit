@@ -120,6 +120,11 @@ test('Debit note v4: đủ giá; In PDF dựng trang A4 ngang; ACCOUNT STATUS t�
   assert.doesNotMatch(await view.locator('[data-blk="BOTTOM"]').innerText(), /ACCOUNT STATUS/);
   await dialog.locator('[name="vat"]').selectOption('row');
   assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 197.640.000 đ');
+  // Mức 10% (VAT-SO-03): 183.000.000 + 10%.
+  await dialog.locator('[name="vat"]').selectOption('row10');
+  assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 201.300.000 đ');
+  assert.ok((await view.locator('[data-reftop] > span > span:first-child').allInnerTexts()).includes('VAT 10%'));
+  await dialog.locator('[name="vat"]').selectOption('row');
   await dialog.locator('.debit-close').click();
   await page.locator('#thang-2026-09 .debit-open').click();
   assert.equal(await dialog.locator('[name="vat"]').inputValue(), 'row');   // nhớ theo sổ

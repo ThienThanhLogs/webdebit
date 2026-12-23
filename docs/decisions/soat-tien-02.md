@@ -14,6 +14,7 @@ loại phụ phí từ chối (mã `FEE_TYPE_NAME_LOCKED`, 422, không ghi gì) 
 (thêm, đổi kiểu, ngừng/dùng lại) không đổi.
 
 Từ 18/12/2026 loại Cước tàu trả hộ cũng bị khóa tên như vậy, vì cũng miễn VAT theo tên ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md)).
+Từ 23/12/2026 hai loại này chỉ là mặc định không chịu VAT ([`VAT-SO-03`](vat-so-03.md)); máy vẫn nhận ra bằng tên nên tên vẫn khóa.
 
 ## Vì sao
 
