@@ -26,7 +26,7 @@ Người nhập và kế toán, máy tính 1265×560 (150%), làm cả ngày; ng
 1. Mở sổ: đọc tên khách, còn nợ hiện tại; tháng đang xem đã chọn sẵn.
 2. Đọc tháng: nợ đầu tháng, phát sinh, đã thu, nợ cuối tháng ở cột trái; từng phiếu thu của tháng ở cột phải, mới nhất ở dưới.
 3. Làm việc còn thiếu: bấm "Cần xử lý (n)", bảng chỉ còn các chuyến có việc, con trỏ đứng ở ô đầu tiên. Gõ giá, Enter thì sang chuyến thiếu giá kế tiếp. Bấm lại nút hoặc Esc thì về đủ bảng.
-4. Ghi phiếu thu: gõ số tiền, chọn hình thức, xem lại nợ trước và sau, ghi. Bấm đúp ở "Xem lại phiếu" không ghi phiếu.
+4. Ghi phiếu thu: gõ số tiền, chọn hình thức, xem lại nợ trước và sau, ghi. Bấm đúp ở "Xem lại" không ghi phiếu.
 5. Cuộn sâu: tên khách, còn nợ, dải tháng, nợ cuối tháng, tiêu đề cột và dòng tổng vẫn thấy.
 
 ## Đầu ra
@@ -67,7 +67,7 @@ Không đổi API, SQL, quyền. Mọi số lấy nguyên từ bản GET; tổng
 - [x] Dữ liệu giả 30 chuyến: thấy trọn 8 dòng ở 1265×560, 13 ở 1280×800, 16 ở 1440×900, 22 ở 1920×1080, 7 ở 390×844.
 - [x] Vị trí bảng chuyến không đổi khi tháng có 0, 1, 2, 3, 9, 20 phiếu (chưa bấm "Xem cả").
 - [x] "Cần xử lý" chỉ hiện chuyến có việc, gõ giá rồi Enter tới chuyến kế tiếp, hết giá phải gõ thì báo.
-- [x] Bấm đúp "Xem lại phiếu" không ghi phiếu; bước xem lại có nợ trước và sau; phiếu giống phiếu đã có vẫn phải xác nhận.
+- [x] Bấm đúp "Xem lại" không ghi phiếu; bước xem lại có nợ trước và sau; phiếu giống phiếu đã có vẫn phải xác nhận.
 - [x] Bộ quét bố cục không có lỗi nào ở 390, 800, 1280px, kể cả khi đang lọc.
 - [x] Test trình duyệt của Sổ khách, `npm run check:may`, `ci-ok` xanh ([PR #1109](https://github.com/ThienThanhLogs/webdebit/pull/1109)).
 - [ ] Người dùng tự đi hết luồng trên bản thử hoặc web thật và xác nhận.
