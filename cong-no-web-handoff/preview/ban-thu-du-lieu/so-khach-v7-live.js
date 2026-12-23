@@ -26,7 +26,7 @@ const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method:
 
 const book = {
   version: 1,
-  trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null), trip(5, cur, 5, 'DEMU1000005', '21000000'),
+  trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null), trip(5, cur, 5, 'DEMU1000005', '21000000'), trip(6, cur, 6, 'DEMU1000006', null),
     { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
       fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] }],
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
@@ -50,7 +50,7 @@ function months() {
 const asks = [{ key: 'hoi-2', source_row: 2, container: 'DEMU1000002', date: day(prev, 17), month: prev.slice(0, 7), bill_month: `${prev.slice(5, 7)}/${prev.slice(0, 4)}`,
   ps_source: 'Bảng thử', target_kind: 'trip', target_id: 2, status: 'WEB_NO_FEE', keepable: true, ps_total: '700000', web_total: '0', before: [], after: [],
   message: 'Chuyến có phụ phí chưa tính.', source_fingerprint: 'c'.repeat(64) }];
-let kept = false;
+const crossed = new Set([5, 6]);   // chuyến booking gạch ngang, chưa ai bấm Giữ
 const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
@@ -62,9 +62,10 @@ const ledger = () => {
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [],
-      // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5; bấm Xóa hay Giữ thì hết báo.
-      cancelled_items: book.trips.filter(t => t.id === 5 && !kept).map(t => ({ trip_id: 5, container: t.container, event_date: t.event_date, month: t.month,
-        status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64) })) } };
+      // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
+      cancelled_items: book.trips.filter(t => crossed.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
+        status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64),
+        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
 };
 // Cột phụ phí (COT-PHU-PHI-02, 03): bộ chung mọi sổ rồi cột riêng của sổ này; đổi được bằng menu trên tên cột.
 let shared = [1, 2, 3, 4], own = [];
@@ -102,7 +103,7 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
 // Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
-BanThu.on('POST', '/api/v7/sheet/tasks/keep', () => { kept = true; book.version += 1; return { kept: true, version: book.version }; });
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
 BanThu.on('POST', '/api/v7/rows/delete/preview', body => {
   const ids = (body?.rows ?? []).map(row => row.id), all = book.trips, before = months();
   book.trips = all.filter(t => !ids.includes(t.id));

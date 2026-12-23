@@ -267,7 +267,7 @@ globalThis.InboxTable = (() => {
     }).join(' · ')}`;
   }
   // Tổng nợ sau khi một khoản `before` thành `after` (chuỗi VND nguyên), cho câu xác nhận "nợ trước → sau".
-  // Chuyến booking đã bỏ: xóa hẳn dòng (máy tự xóa sau một giờ) hay gạch ngang dòng (BOOKING-GACH-01, chỉ người xóa).
+  // Chuyến booking đã bỏ: xóa hẳn dòng (máy tự xóa sau một giờ) hay gạch ngang dòng (BOOKING-GACH-01, máy chỉ tự xóa khi chuyến chưa có tiền).
   const goneTrips = ledger => [...(ledger?.sheet_sync?.removed_items ?? []).map(r => ({ ...r, why: 'Sheet không còn dòng này' })),
     ...(ledger?.sheet_sync?.cancelled_items ?? []).map(r => ({ ...r, why: 'Booking gạch ngang dòng này' }))];
   const changePreview = (total, before, after) => (BigInt(total) - BigInt(before) + BigInt(after)).toString();

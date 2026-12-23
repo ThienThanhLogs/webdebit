@@ -26,6 +26,8 @@ CANCELLED = "CANCELLED"
 UNKNOWN_COMMODITY = {"KHÁC", "(CHƯA GHI)"}
 # DU-CHUYEN-01: từ tháng này booking tự quyết container dùng lại là chuyến mới (như v7_inbox.AUTO_LOCKED_TRIPS_FROM); tháng cũ chủ sổ xem.
 BOOKING_COUNT_FROM = "2026-10"
+# BOOKING-GACH-01: máy chỉ tự xóa chuyến bị gạch ngang từ tháng này (như v7_inbox.AUTO_LOCKED_TRIPS_FROM); tháng cũ người chọn.
+CANCELLED_DELETE_FROM = "2026-10"
 # GIA-BOOKING-01: một phần của ô "Giá + phí (gốc)", tính bằng triệu đồng; phẩy hay chấm là dấu thập phân, tối đa sáu số lẻ (tới
 # từng đồng). Cùng cách đọc với `price_vnd` của tools/v7_trip_source_match.py (web không import tools/, ARCH-02).
 _BOOKING_PART = re.compile(r"(\d+(?:[.,]\d{1,6})?)(?:TR|TRIEU|TRIỆU|M)?")
@@ -519,13 +521,23 @@ def _closest(lines: list[tuple[str, dt.date, str]], container: str, date: dt.dat
                 if container == other and ((booking and booking == other_booking) or abs((date - other_date).days) <= 3)), default=())
 
 
+TRIP_MONEY = ("unit_price_vnd", "other_fee_vnd", "amount_vnd", "domestic_vnd", "vat_vnd")   # mọi ô tiền của chuyến trong get_ledger
+
+
+def _has_money(trip: dict[str, Any], ledger: dict[str, Any]) -> bool:
+    """Chuyến đã có ai ghi tiền: một ô tiền, khoản phụ phí hay điều chỉnh của chuyến; số 0 cũng là đã ghi, chỉ NULL là chưa."""
+    return (any(trip.get(field) is not None for field in TRIP_MONEY) or bool(trip.get("fee_lines"))
+            or any(row.get("trip_id") == trip["id"] for row in ledger.get("adjustments") or []))
+
+
 def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
                note: str = SYNC_NOTE) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Web trips taken from the Sheet that the booking no longer has, as (removed, cancelled).
 
     Removed: no row left; the machine deletes them after an hour (MAY-XOA-CHUYEN-01). Cancelled: the only row left is crossed out
-    (BOOKING-GACH-01); a person decides, so these must never reach the list the machine deletes from. A live row of this book wins
-    over a crossed-out one; a live row that names another customer wins only when it fits the trip at least as well.
+    (BOOKING-GACH-01); `machine_deletes` says whether the machine may delete it the same way. It may not when the trip has money: a
+    cancelled container can still owe a cancellation fee, which only a person can write down. A live row of this book wins over a
+    crossed-out one; a live row that names another customer wins only when it fits the trip at least as well.
     "Giữ" uses one fingerprint for both and `removed_identity` skips crossed-out rows, so a trip someone kept stays kept when the
     partner later deletes the crossed-out row.
 
@@ -588,9 +600,14 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
         source = removed_identity(queue, ledger, trip)
         if kept(ledger, "removed", "trip", trip["id"], source, web_value(trip)):
             continue
-        target = cancelled if crossed else removed
-        target.append({"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
-                       "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd")})
+        item = {"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
+                "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd")}
+        if crossed:
+            money = _has_money(trip, ledger)
+            cancelled.append({**item, "has_money": money,
+                              "machine_deletes": not money and str(trip.get("month") or "")[:7] >= CANCELLED_DELETE_FROM})
+        else:
+            removed.append(item)
     return removed, cancelled
 
 

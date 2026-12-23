@@ -32,7 +32,7 @@ const ledgers = {
   4: { trips: [trip(401, day(8), 'KHO MẪU A', 'CẢNG MẪU 1')],
     // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 406.
     sheet_sync: { snapshot_sha256: fp('a'), removed_items: [], cancelled_items: [{ trip_id: 406, container: 'MAUU1000406', event_date: day(12), month: `${month}-01`,
-      origin: 'KHO MẪU A', destination: 'CẢNG MẪU 1', status: 'confirmed', amount_vnd: '21000000', source_fingerprint: fp('6') }], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
+      origin: 'KHO MẪU A', destination: 'CẢNG MẪU 1', status: 'confirmed', amount_vnd: '21000000', source_fingerprint: fp('6'), has_money: true, machine_deletes: false }], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
       changed_fields: ['booking'], booking: 'BKMAU0002', existing_values: { booking: 'BKMAU0001' }, existing_kind: 'trip', existing_id: 402, existing_debt_month: `${month}-01` }] },
     ps_fees: { snapshot_sha256: fp('d'), ready: [{ status: 'READY', container: 'MAUU1000405', date: day(2), target_kind: 'trip', target_id: 405, month, ps_total: '800000', web_total: '800000', before: [{ amount_vnd: '800000' }], after: [{ amount_vnd: '800000' }], source_fingerprint: fp('2') }],
       review: [

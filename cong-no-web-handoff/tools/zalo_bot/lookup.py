@@ -83,7 +83,7 @@ REASONS = {
     "WEB_DUPLICATE": "Nghi trùng chuyến đã có trong sổ web",
     "BATCH_DUPLICATE": "Nghi trùng chuyến khác trong cùng lô nhập",
     "SOURCE_REMOVED": "Nguồn không còn dòng chuyến này, cần đối chiếu trước khi xử lý",
-    "SOURCE_CANCELLED": "Booking gạch ngang dòng chuyến này (đã hủy); máy không tự xóa, người chọn Xóa hay Giữ trong sổ",
+    "SOURCE_CANCELLED": "Booking gạch ngang dòng chuyến này (đã hủy); chuyến đã có tiền thì người chọn Xóa hay Giữ trong sổ",
     "CONFLICT": "Giá hoặc thông tin nguồn khác trong sổ, cần đối chiếu",
     "AMBIGUOUS": "Khớp nhiều chuyến, máy chưa xác định được chuyến cần ghi",
     "NO_DATE": "Thiếu ngày nghiệp vụ",

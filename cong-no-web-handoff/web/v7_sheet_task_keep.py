@@ -20,6 +20,11 @@ def dropped_rows(sync: dict) -> list[dict]:
     return [*(sync.get("removed_items") or []), *(sync.get("cancelled_items") or [])]
 
 
+def machine_rows(sync: dict) -> list[dict]:
+    """Phần của `dropped_rows` máy được tự xóa: mọi dòng bị xóa hẳn (MAY-XOA-CHUYEN-01), dòng bị gạch ngang chỉ khi chưa có tiền."""
+    return [*(sync.get("removed_items") or []), *(row for row in sync.get("cancelled_items") or [] if row.get("machine_deletes") is True)]
+
+
 def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str, current: dict) -> bool:
     latest = None
     for event in sorted(ledger.get("events", []), key=lambda row: row.get("id", 0)):

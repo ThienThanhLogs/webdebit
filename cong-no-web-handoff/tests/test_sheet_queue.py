@@ -694,7 +694,7 @@ class RemovedSheetTripTests(unittest.TestCase):
         return {**self.ready(container, date, booking, customer_id), "status": "CANCELLED", "review_status": "CANCELLED"}
 
     def ids(self, rows, trips, events=(), customer_id=7):
-        """(chuyến máy được xóa, chuyến chờ người chọn)."""
+        """(chuyến của dòng bị xóa hẳn, chuyến của dòng bị gạch ngang)."""
         result = project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *rows]},
                                   {"customer_id": customer_id, "trips": trips, "legacy_rows": [], "events": list(events)})
         return tuple([item["trip_id"] for item in result[key]] for key in ("removed_items", "cancelled_items"))
@@ -704,11 +704,36 @@ class RemovedSheetTripTests(unittest.TestCase):
         result = self.project([self.crossed("GONE1", "2026-12-17"), self.ready("KEEP1", "2026-12-17")], [])
         self.assertEqual(([item["container"] for item in result["items"]], result["new_count"]), (["KEEP1"], 1))
 
-    def test_a_trip_whose_row_is_crossed_out_waits_for_a_person_and_the_machine_never_gets_it(self):
+    def test_a_trip_whose_row_is_crossed_out_goes_to_its_own_list(self):
         trips = [self.trip(9, "CROSS1", "2026-12-17"), self.trip(10, "GONE1", "2026-12-17"),
                  self.trip(11, "CROSS2", "2026-12-01", "BK9")]
         rows = [self.crossed("CROSS1", "2026-12-18"), self.crossed("CROSS2", "2026-12-17", "BK9")]
         self.assertEqual(self.ids(rows, trips), ([10], [9, 11]))
+
+    def test_the_machine_may_delete_a_crossed_out_trip_only_when_nobody_wrote_money_on_it(self):
+        """Người dùng chốt 23/12/2026: chưa có tiền thì máy tự xóa như dòng bị xóa hẳn; có tiền thì có thể là phí hủy, để người."""
+        bare = self.trip(9, "CROSS1", "2026-12-17", amount_vnd=None)
+        fee = [{"id": 1, "fee_type_id": 12, "amount_vnd": "100"}]
+        cases = {
+            "chưa có tiền": ({**bare, "month": "2026-12-01"}, [], (False, True)),
+            "có đơn giá": ({**bare, "month": "2026-12-01", "unit_price_vnd": "21000000", "amount_vnd": "21000000"}, [], (True, False)),
+            "đơn giá 0 là đã ghi": ({**bare, "month": "2026-12-01", "unit_price_vnd": "0"}, [], (True, False)),
+            "chỉ có phụ phí": ({**bare, "month": "2026-12-01", "other_fee_vnd": "500000"}, [], (True, False)),
+            "chỉ có cước nội địa": ({**bare, "month": "2026-12-01", "domestic_vnd": "300000"}, [], (True, False)),
+            "chỉ có VAT": ({**bare, "month": "2026-12-01", "vat_vnd": "100000"}, [], (True, False)),
+            "có khoản phụ phí": ({**bare, "month": "2026-12-01", "fee_lines": fee}, [], (True, False)),
+            "điều chỉnh của chuyến": ({**bare, "month": "2026-12-01"}, [{"trip_id": 9, "amount_vnd": "1"}], (True, False)),
+            "điều chỉnh của chuyến khác": ({**bare, "month": "2026-12-01"}, [{"trip_id": 8, "amount_vnd": "1"}, {"trip_id": None}], (False, True)),
+            "tháng trước 10/2026": ({**bare, "month": "2026-09-01"}, [], (False, False)),
+            "không rõ tháng": ({**bare, "month": None}, [], (False, False)),
+        }
+        queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), self.crossed("CROSS1", "2026-12-17")]}
+        for name, (trip, adjustments, expected) in cases.items():
+            with self.subTest(name):
+                result = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": [], "adjustments": adjustments})
+                item, = result["cancelled_items"]
+                self.assertEqual((item["has_money"], item["machine_deletes"]), expected)
+                self.assertEqual(result["removed_items"], [])
 
     def test_a_live_row_wins_over_a_crossed_out_one(self):
         trips = [self.trip(9, "BOTH1", "2026-12-17")]

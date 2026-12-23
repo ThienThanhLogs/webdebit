@@ -867,9 +867,29 @@ class AutoRemovedTests(unittest.TestCase):
     def books(self, *ids):
         return {1: {"removed": {"trip_ids": list(ids)}}}
 
-    def test_a_trip_crossed_out_on_the_booking_is_counted_but_never_given_to_the_machine(self):
-        # BOOKING-GACH-01: người chọn Xóa hay Giữ; máy không tự xóa dù đã quá một giờ.
-        crossed = {"trip_id": 77, "container": "CROSS77", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": "500"}
+    def test_a_trip_crossed_out_without_money_is_deleted_after_an_hour_like_a_gone_row(self):
+        # BOOKING-GACH-01: cùng đường xóa, cùng một giờ chờ, cùng trần mỗi lượt với chuyến booking đã xóa dòng.
+        crossed = {"trip_id": 78, "container": "CROSS78", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": None,
+                   "has_money": False, "machine_deletes": True}
+        sync = {"snapshot_sha256": "e" * 64, "items": [], "removed_items": [], "cancelled_items": [crossed]}
+        book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+        self.assertEqual(book["removed"], {"count": 1, "amount_vnd": "0", "trip_ids": [78]})
+        self.assertEqual(self.inbox._removal_due({1: book}), {})
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS
+        self.assertEqual(self.inbox._removal_due({1: book}), {1: [78]})
+        # Có người gõ giá giữa lúc tính và lúc xóa: lần đọc lại ngay trước khi xóa thấy có tiền thì thôi.
+        priced = {**sync, "cancelled_items": [{**crossed, "amount_vnd": "500", "has_money": True, "machine_deletes": False}]}
+        with patch.object(v7_inbox, "sheet_projection", return_value=priced):
+            self.inbox._auto_removed(self.runner, 1, {78})
+        self.assertNotIn("delete_trip", [call[0] for call in self.calls])
+        with patch.object(v7_inbox, "sheet_projection", return_value=sync):
+            self.inbox._auto_removed(self.runner, 1, {78})
+        self.assertEqual([call[1]["trip_id"] for call in self.calls if call[0] == "delete_trip"], [78])
+
+    def test_a_crossed_out_trip_with_money_is_counted_but_never_given_to_the_machine(self):
+        # BOOKING-GACH-01: có thể còn phí hủy phải thu, nên người chọn; máy không tự xóa dù đã quá một giờ.
+        crossed = {"trip_id": 77, "container": "CROSS77", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": "500",
+                   "has_money": True, "machine_deletes": False}
         sync = {"snapshot_sha256": "e" * 64, "items": [], "removed_items": [], "cancelled_items": [crossed]}
         book = v7_inbox.summarize(1, projection(sheet_sync=sync))
         self.assertEqual(book["removed"], {"count": 1, "amount_vnd": "500", "trip_ids": []})

@@ -33,7 +33,7 @@ from v7_api_validate import ApiError
 from v7_book_match import debt_sheet_off
 from v7_ps_queue import auto_ps
 from v7_road_queue import NOTE as ROAD_NOTE
-from v7_sheet_task_keep import dropped_rows
+from v7_sheet_task_keep import dropped_rows, machine_rows
 
 ACTOR = "hop-viec"   # đọc nền, không phải người; hàm đọc chỉ cần sokhach.actor khác rỗng
 WORKERS = 2   # đo trên `hao` 1/11/2026: 4 luồng làm mở sổ lúc đang tính chậm 1,36 s, 2 luồng 0,84 s (hộp 34 → 39 s)
@@ -299,7 +299,7 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
         "version": ledger.get("version"),
         "outstanding_vnd": ledger.get("total_outstanding_vnd"),
         "removed": {"count": len(removed_amounts), "amount_vnd": str(sum(a for a in removed_amounts if a is not None)),
-                    "trip_ids": [row["trip_id"] for row in sync.get("removed_items") or [] if type(row.get("trip_id")) is int]},   # máy chỉ xóa nhóm này (BOOKING-GACH-01)
+                    "trip_ids": [row["trip_id"] for row in machine_rows(sync) if type(row.get("trip_id")) is int]},   # máy chỉ xóa nhóm này (BOOKING-GACH-01)
         "trips_new": trips_new,
         "road_new": road_new,   # phần chuyến bộ trong `trips_new`: máy đưa vào khi bật `road`; không cộng vào `busy`
         "container_fix": container_fix,   # phần "booking sửa container" trong `trips_check`; không cộng vào `busy`
@@ -804,7 +804,7 @@ class Inbox:
         return due
 
     def _auto_removed(self, runner, customer_id: int, due: set[int]) -> None:
-        """MAY-XOA-CHUYEN-01: xóa các chuyến `due` mà booking vẫn không còn dòng ở lần đọc này, bằng lệnh xóa chuyến của người.
+        """MAY-XOA-CHUYEN-01: xóa các chuyến `due` mà booking vẫn không còn dòng (hay vẫn gạch) ở lần đọc này, bằng lệnh xóa chuyến của người.
 
         `delete_trip` ghi Lịch sử (ảnh trước của chuyến) và phân bổ lại phiếu thu. Gom theo tháng nợ: tháng mở xóa thẳng; tháng
         khóa từ AUTO_LOCKED_TRIPS_FROM thì máy mở, xóa, khóa lại (MAY-KHOA-01); tháng khóa cũ hơn để người. Lỗi dừng sổ đó.
@@ -816,7 +816,7 @@ class Inbox:
             self._error("đọc chuyến booking đã bỏ", customer_id, exc)
             return
         months: dict[str, list[dict[str, Any]]] = {}
-        for item in projection.get("removed_items") or []:
+        for item in machine_rows(projection):
             if item.get("trip_id") in due:
                 months.setdefault(str(item.get("month") or "")[:7], []).append(item)
         locked = set(_locked_months(ledger, set(months)))
