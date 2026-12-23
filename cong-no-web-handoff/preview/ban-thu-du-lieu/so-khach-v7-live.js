@@ -83,7 +83,15 @@ BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
-BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
+// Debit note mẫu v4 (DEBIT-TREN-TO-01): công ty, tài khoản và khách giả để thử chọn thẳng trên tờ.
+const company = (name, row, account) => ({ name, company: `${name.toUpperCase()} CO.,LTD`, rows: [row, row + 5], shipper: '', invoice: '', bank: '',
+  header: { name: `${name.toUpperCase()} CO.,LTD`, address: `${row} Đường Thử, Phường Thử, TP. Hồ Chí Minh`, tax_id: `00000000${row}`, tel: null, email: null },
+  accounts: account ? [{ id: `tk-${row}`, currency: 'USD', beneficiary: `${name.toUpperCase()} CO.,LTD`, address: null, bank: 'NGAN HANG THU - CHI NHANH THU', bank_address: null, account, swift: 'THUTVNVX' }] : [] });
+BanThu.on('GET', '/api/v7/debit-note/config', () => ({ config: { template: 'v4', show_place_cn: true, fees: {}, payment: {},
+  company: { name: 'CONG TY THU CO.,LTD', address: '1 Duong Thu, Phuong Thu, Ho Chi Minh City, Vietnam', tax_id: '0000000001', tel: null, email: 'thu@example.test' } } }));
+BanThu.on('GET', '/api/v7/company-info', () => ({ available: true, read_at: new Date(Date.now() - 1800000).toISOString(), counts: {},
+  accounts: [{ id: 'tk-vnd', label: 'VND', currency: 'VND', beneficiary: 'CONG TY THU', address: null, bank: 'NGAN HANG THU', bank_address: null, account: '000111222', swift: null, title: '', lines: [] }],
+  customers: [company('Giao Nhan Thu', 11, '000333444'), company('Xuat Khau Thu', 21, '000555666'), company('Khach Thu', 31, null), company('Khach Thu Hai', 41, null)] }));
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
