@@ -53,7 +53,7 @@ Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/
 5. **Chốt giao tiếp frontend–backend:** thống nhất request/response, validation, lỗi, quyền và trạng thái nghiệp vụ; bổ sung backend cần thiết cho luồng. Backend phải kiểm quyền và điều kiện ghi, không dựa vào nút bị ẩn trên UI.
 6. **Code và nối backend:** tái sử dụng thành phần hiện có, theo luồng trong spec. Có thể dùng fixture trước khi API sẵn sàng nhưng phải ghi rõ; chưa coi luồng tích hợp hoàn thành khi vẫn dùng fixture.
 7. **Kiểm trình duyệt và tích hợp:** chạy checks hiện có và kiểm bố cục, bàn phím/focus, nhập sai, tải chậm/mất mạng, bấm lặp, thiếu quyền theo phạm vi tác động. Kiểm luồng nối backend trên môi trường thử với dữ liệu giả; phân biệt bằng chứng fixture, tích hợp và live. Không thử ghi trên Sheet/DB thật từ quy trình này.
-8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền.
+8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền. Mọi thay đổi nhìn thấy trên web, kể cả sửa nhỏ: người dùng xem bản đã code xong ở máy và nói đồng ý **trước khi merge**, vì merge là lên web thật; trong lúc chờ PR để nháp ([`GIAO-DIEN-CHO-DUYET-01`](decisions/giao-dien-cho-duyet-01.md)).
 
 Giữ hồ sơ gọn trong spec/PR hiện có: thao tác → module/API → check → bằng chứng; kèm các gate còn mở. Không tạo thêm bộ tài liệu song song.
 
@@ -306,12 +306,19 @@ xem **trước khi sửa dòng đầu tiên** và để mở tới lúc xong.
 
 - **Lệnh:** `node scripts/xem-truc-tiep.js`, chạy nền từ worktree đang sửa; lệnh in ra địa chỉ `http://127.0.0.1:<cổng>/`. Mở địa chỉ
   đó trong khung Browser của app Claude, thêm `#<màn>` để vào đúng màn (tên file trong `preview/ban-thu-du-lieu/`, ví dụ
-  `#so-khach-v7-live`). Chạy ở checkout chính thì chỉ thấy bản `main`.
+  `#so-khach-v7-live`; thêm `/gia` để mở với dữ liệu giả).
+- **Web thật** (mặc định khi máy có `WEBDEBIT_WEB_URL`): Trước là web đang chạy, Sau là chính web đó với đúng những file nhánh đã sửa.
+  Người dùng báo ngày 23/12/2026 rằng bản xem thử thiếu thứ web thật đang có nên khó sửa giao diện; ở đây file nào nhánh không đụng thì
+  lấy thẳng từ web thật, nên không thiếu được. Trước và Sau luôn mở cùng sổ, cùng tháng. Web có bản mới thì chừng một phút sau tự nạp lại.
+- **Dữ liệu giả:** bản thử của `ban-thu.js`, dùng khi cần thử ghi phiếu, sửa giá hay chụp ảnh. Trước là `origin/main`.
 - **Trang có gì:** ô chọn màn (nhóm "Đang sửa" ở trên), nút Trước / Sau đổi tại chỗ, cỡ Máy tính (ít nhất 1280px, thu nhỏ cho vừa khung)
   và Điện thoại (390px). Lưu file nào trong `preview/` là bản Sau tự nạp lại; màn về trạng thái lúc mới mở, hộp đang mở sẽ đóng. Sổ
   khách tự gộp gói trong RAM, nhưng trước khi commit vẫn phải chạy `node scripts/build-so-khach-pack.js`.
-- **Giới hạn:** như mọi bản thử: dữ liệu giả, không có máy chủ, nên không chứng minh tiền tính hay ghi đúng. Địa chỉ chỉ mở được trên
-  máy đang chạy lệnh và tắt theo phiên; bản xem lâu dài vẫn gắn vào thẻ Theo dõi việc.
+- **Nhánh cũ hơn `main`:** file chỉ `main` mới sửa thì bản Sau tự lấy ở `main`. File cả hai bên cùng sửa thì trang hiện dải vàng "cần gộp
+  main": gộp `origin/main` vào nhánh rồi mới xin người dùng góp ý.
+- **Giới hạn:** Web thật chỉ xem, mọi lệnh ghi bị chặn ở máy, và chưa có phần máy chủ hay DB mà nhánh sửa. Khung có tên khách, số tiền
+  thật: agent không chụp ảnh, không đọc chữ trong khung đó; cần ảnh thì dùng Dữ liệu giả. Dữ liệu giả không chứng minh tiền tính hay ghi
+  đúng. Địa chỉ chỉ mở được trên máy đang chạy lệnh và tắt theo phiên; bản xem lâu dài vẫn gắn vào thẻ Theo dõi việc.
 
 ### Soi web thật
 
