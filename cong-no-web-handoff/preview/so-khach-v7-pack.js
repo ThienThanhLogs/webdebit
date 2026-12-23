@@ -5359,6 +5359,31 @@ globalThis.LichSuCau = (() => {
   Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
 };
 ;
+/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" ngay dưới dòng (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
+ * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
+ * nên Tab và Enter luôn dừng ở "Sửa lại"; sang nút Ghi thì bấm chuột hoặc phím ← →. */
+globalThis.SoKhachV7AskPrice = (cell, options) => {
+  'use strict';
+  const { question, amount, span, onYes, onNo } = options, row = cell.closest('tr');
+  if (row.nextElementSibling?.classList.contains('price-ask')) row.nextElementSibling.remove();
+  row.insertAdjacentHTML('afterend', `<tr class="move-ask price-ask"><td colspan="${span}">${question} `
+    + `<button type="button" class="price-no">Sửa lại</button> <button type="button" class="price-yes" tabindex="-1">Ghi ${amount} đ</button></td></tr>`);
+  const ask = row.nextElementSibling, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
+  const back = () => { if (ask.isConnected) { ask.remove(); onNo(); } };
+  no.addEventListener('click', back);
+  // Bấm ra ngoài ô thì câu hỏi hiện ngay dưới con trỏ: lần bấm thứ hai của cú bấm đúp không phải lời đồng ý.
+  yes.addEventListener('click', event => { if (event.detail < 2) { ask.remove(); onYes(); } });
+  // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
+  cell.querySelector('input').addEventListener('focus', back, { once: true });
+  ask.addEventListener('keydown', event => {
+    if (event.key === 'Escape') back();
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') (event.target === no ? yes : no).focus();
+    else if (event.key !== 'Tab') return;
+    event.preventDefault();
+  });
+  no.focus();
+};
+;
 /* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
  * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
@@ -5403,19 +5428,10 @@ globalThis.LichSuCau = (() => {
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi. Hỏi chứ không chặn; nút an toàn (Sửa lại) lấy tiêu điểm.
+    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
-    function askPrice(cell, value, onYes, onNo) {
-      const row = cell.closest('tr');
-      if (row.nextElementSibling?.classList.contains('price-ask')) row.nextElementSibling.remove();
-      row.insertAdjacentHTML('afterend', `<tr class="move-ask price-ask"><td colspan="${spanOf(row)}">${escape(model.priceDoubtText(value))} `
-        + `<button type="button" class="price-no">Sửa lại</button> <button type="button" class="price-yes">Ghi ${escape(fmt(value))} đ</button></td></tr>`);
-      const ask = row.nextElementSibling;
-      ask.querySelector('.price-yes').addEventListener('click', () => { ask.remove(); onYes(); });
-      ask.querySelector('.price-no').addEventListener('click', () => { ask.remove(); onNo(); });
-      ask.addEventListener('keydown', event => { if (event.key === 'Escape') { ask.remove(); onNo(); } });
-      ask.querySelector('.price-no').focus();
-    }
+    const askPrice = (cell, value, onYes, onNo) => SoKhachV7AskPrice(cell, { question: escape(model.priceDoubtText(value)), amount: escape(fmt(value)),
+      span: spanOf(cell.closest('tr')), onYes, onNo });
     const unitHint = field => (field === 'unit_price_vnd' ? '<span class="cell-unit">đồng, không phải triệu</span>' : '');
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value));
@@ -5613,7 +5629,7 @@ globalThis.LichSuCau = (() => {
           const leaving = keyEvent.key === 'Tab';
           if (keyEvent.key !== 'Enter' && !leaving) return;
           commit({ leaving, down: !leaving });
-          if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ mà để Tab trôi tiếp thì sang nút "Ghi 38 đ", Enter sau đó ghi nhầm
+          if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ: tiêu điểm vừa sang câu hỏi, đừng để Tab trôi tiếp khỏi đó
         };
         input.addEventListener('keydown', save);
         input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });

@@ -42,19 +42,10 @@
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi. Hỏi chứ không chặn; nút an toàn (Sửa lại) lấy tiêu điểm.
+    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
-    function askPrice(cell, value, onYes, onNo) {
-      const row = cell.closest('tr');
-      if (row.nextElementSibling?.classList.contains('price-ask')) row.nextElementSibling.remove();
-      row.insertAdjacentHTML('afterend', `<tr class="move-ask price-ask"><td colspan="${spanOf(row)}">${escape(model.priceDoubtText(value))} `
-        + `<button type="button" class="price-no">Sửa lại</button> <button type="button" class="price-yes">Ghi ${escape(fmt(value))} đ</button></td></tr>`);
-      const ask = row.nextElementSibling;
-      ask.querySelector('.price-yes').addEventListener('click', () => { ask.remove(); onYes(); });
-      ask.querySelector('.price-no').addEventListener('click', () => { ask.remove(); onNo(); });
-      ask.addEventListener('keydown', event => { if (event.key === 'Escape') { ask.remove(); onNo(); } });
-      ask.querySelector('.price-no').focus();
-    }
+    const askPrice = (cell, value, onYes, onNo) => SoKhachV7AskPrice(cell, { question: escape(model.priceDoubtText(value)), amount: escape(fmt(value)),
+      span: spanOf(cell.closest('tr')), onYes, onNo });
     const unitHint = field => (field === 'unit_price_vnd' ? '<span class="cell-unit">đồng, không phải triệu</span>' : '');
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value));
@@ -252,7 +243,7 @@
           const leaving = keyEvent.key === 'Tab';
           if (keyEvent.key !== 'Enter' && !leaving) return;
           commit({ leaving, down: !leaving });
-          if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ mà để Tab trôi tiếp thì sang nút "Ghi 38 đ", Enter sau đó ghi nhầm
+          if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ: tiêu điểm vừa sang câu hỏi, đừng để Tab trôi tiếp khỏi đó
         };
         input.addEventListener('keydown', save);
         input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });
