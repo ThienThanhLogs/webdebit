@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -55,6 +56,42 @@ class TaskEntriesTest(unittest.TestCase):
         self.assertEqual((out["gom-tin"]["enabled"], out["gom-tin"]["result"], out["gom-tin"]["fail_streak"]), (False, 0x80070002, 1))
         out = reporter.task_entries(JOBS, [task("Zalu-Collector", result=0x80070420)], {})
         self.assertEqual(out["gom-tin"]["fail_streak"], 0, "lượt mới bị bỏ vì lượt cũ còn chạy không phải lỗi")
+
+    def test_always_on_task_recovers_after_running_long_enough(self):
+        """23/12/2026: ZaloBossAlert lỗi hai lượt rồi chạy lại bình thường nhiều giờ mà máy canh vẫn báo "lỗi 2 lượt liền"."""
+        jobs = [{**JOBS[1], "always_on": True}, JOBS[0]]
+        t3 = "2026-12-09T12:00:00+07:00"
+        start = datetime.fromisoformat(t3)
+
+        def streaks(memory, *tasks, minutes=0):
+            out = reporter.task_entries(jobs, list(tasks), memory, start + timedelta(minutes=minutes))
+            return out["chay-suot"]["fail_streak"], out["gom-tin"]["fail_streak"]
+
+        memory = {}
+        streaks(memory, task("ZaloAgent", result=1), task("Zalu-Collector", result=1))
+        self.assertEqual(streaks(memory, task("ZaloAgent", result=1, last=T2), task("Zalu-Collector", result=1, last=T2)), (2, 2))
+        running = task("ZaloAgent", "Running", 0x41301, last=t3), task("Zalu-Collector", "Running", 0x41301, last=t3)
+        self.assertEqual(streaks(memory, *running, minutes=14), (2, 2), "vừa bật lại chưa phải đã khỏi")
+        self.assertEqual(streaks(memory, *running, minutes=15), (0, 2), "job có lúc xong thì chỉ lượt xong tốt mới xóa số đếm")
+        self.assertEqual(memory["chay-suot"]["streak"], 0)
+        failed = task("ZaloAgent", result=1, last=t3), task("Zalu-Collector", result=1, last=t3)
+        self.assertEqual(streaks(memory, *failed, minutes=60), (1, 3), "chính lượt đó hỏng sau này vẫn được đếm")
+
+    def test_always_on_crash_loop_keeps_counting(self):
+        jobs, memory = [{**JOBS[1], "always_on": True}], {}
+        start = datetime.fromisoformat(T1)
+        for turn in range(4):
+            at = start + timedelta(minutes=5 * turn)
+            state = ("Ready", 1) if turn % 2 == 0 else ("Running", 0x41301)
+            out = reporter.task_entries(jobs, [task("ZaloAgent", *state, last=at.isoformat())], memory, at + timedelta(minutes=4))
+        self.assertEqual(out["chay-suot"]["fail_streak"], 2)
+
+    def test_always_on_without_readable_start_keeps_count(self):
+        memory = {"chay-suot": {"last": T1, "streak": 2}}
+        now = datetime.fromisoformat("2026-12-09T20:00:00+07:00")
+        for last in (None, "khong-phai-gio"):
+            out = reporter.task_entries([{**JOBS[1], "always_on": True}], [task("ZaloAgent", "Running", 0x41301, last=last)], memory, now)
+            self.assertEqual(out["chay-suot"]["fail_streak"], 2)
 
 
 class HermesEntriesTest(unittest.TestCase):
