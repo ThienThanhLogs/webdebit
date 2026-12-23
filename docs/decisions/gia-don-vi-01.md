@@ -6,10 +6,10 @@
 
 Mọi đường nhập **đơn giá chuyến** trên web hỏi lại tại chỗ, trước khi gửi, khi giá nằm ngoài khoảng từ 1 triệu đến 1 tỷ đồng một chuyến:
 
-1. Luật nằm ở model dùng chung (`priceDoubt`, `priceDoubtText` trong `so-khach-v7-model.js`); ô gõ ở Sổ khách, dán lô giá và ô triệu của Việc cần làm cùng gọi, không mỗi nơi một ngưỡng.
-2. Chỉ là câu hỏi, không chặn: Sổ khách hỏi dưới dòng với nút "Sửa lại" (lấy tiêu điểm) và "Ghi <số>"; dán lô ghi cờ vào dòng xem lại; Việc cần làm nêu "Kiểm lại đơn vị" ở đầu bước xem lại.
-   Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số nó nêu; lần bấm thứ hai của cú bấm đúp không tính; quay lại ô thì câu hỏi đóng; câu hỏi còn mở thì sổ chưa vẽ lại, kể cả khi lệnh trước vừa ghi xong.
-3. Hiện đơn vị cạnh ô nhập: "đồng, không phải triệu" ở Sổ khách, "triệu" ở Việc cần làm.
+1. Luật nằm ở model dùng chung (`priceDoubt` trong `so-khach-v7-model.js`); ô gõ ở Sổ khách, dán lô giá và ô triệu của Việc cần làm cùng gọi, không mỗi nơi một ngưỡng.
+2. Chỉ là câu hỏi, không chặn: Sổ khách hỏi trong hộp nhỏ cạnh ô, "Giá chỉ <số> đ?" hay "Giá tới <số> đ?", với nút "Sửa lại" (lấy tiêu điểm) và "Vẫn ghi", không giải thích; dán lô ghi cờ vào dòng xem lại; Việc cần làm nêu "Kiểm lại đơn vị" ở đầu bước xem lại.
+   Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số đã hỏi; dưới ô giá là câu hỏi chứ không phải nút "Vẫn ghi", để bấm hai lần ở ô giá hàng dưới không thành đồng ý; lần bấm thứ hai của cú bấm đúp không tính; quay lại ô thì câu hỏi đóng; câu hỏi còn mở thì sổ chưa vẽ lại, kể cả khi lệnh trước vừa ghi xong.
+3. Việc cần làm hiện đơn vị "triệu" cạnh ô nhập. Sổ khách bỏ nhãn "đồng, không phải triệu" từ 24/12/2026: câu hỏi ở (2) lo việc gõ nhầm đơn vị.
 4. Không đổi luật tiền phía máy chủ: máy chủ vẫn không chặn khoảng giá.
 
 Cùng đợt, mọi ô gõ số tiền (Thu chi "Số đúng", Chat Zalo "Đánh dấu", Sổ khách) đọc bằng một bộ đọc chặt (`CongNoFormat.readVnd`): chỉ chữ số hoặc nhóm ngăn nghìn đều; số lẻ như "1,5" bị từ chối, cả số có phẩy thập phân sau dấu chấm nghìn, không bỏ dấu rồi đọc thành số khác.
@@ -20,8 +20,10 @@ Cùng đợt, mọi ô gõ số tiền (Thu chi "Số đúng", Chat Zalo "Đánh
 
 ## Ngày / nguồn
 
-23/11/2026, audit frontend F1, F2 và yêu cầu sửa của người dùng.
+23/11/2026, audit frontend F1, F2 và yêu cầu sửa của người dùng. 24/12/2026: người dùng chê câu hỏi nhiều chữ ("i dont like a UI which is condense of text and description like this"), xem hai bản phác và chọn bản hỏi ngắn ("Short question"); bản kia cho chọn sẵn số nhân một triệu, không lấy vì máy đoán số tiền.
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 23/11/2026. Bảng giá (so-khach-v7-price-ui.js) chưa dùng luật này. Ô phụ phí gõ tay chưa có ngưỡng. Dán cả cột phụ phí riêng ở Sổ khách (từ 25/11/2026, WEB-CHINH-01, ĐỀ XUẤT của Claude) ghi cờ "nghi sai đơn vị" ở dòng xem lại khi một ô ngoài 10.000 đ – 100 triệu đ (trị tuyệt đối, `feeDoubt`); cũng chỉ hỏi, không chặn.
+ĐÃ CHỐT 23/11/2026, cách hỏi ở Sổ khách đổi 24/12/2026. Bảng giá (so-khach-v7-price-ui.js) chưa dùng luật này. Ô phụ phí gõ tay chưa có ngưỡng. Dán cả cột phụ phí riêng ở Sổ khách (từ 25/11/2026, WEB-CHINH-01, ĐỀ XUẤT của Claude) ghi cờ "nghi sai đơn vị" ở dòng xem lại khi một ô ngoài 10.000 đ – 100 triệu đ (trị tuyệt đối, `feeDoubt`); cũng chỉ hỏi, không chặn.
+
+- [ ] Kiểm lại 2027-01-07: đếm trong Lịch sử (chỉ đọc) số đơn giá ghi ở Sổ khách ngoài khoảng 1 triệu đến 1 tỷ đồng từ khi bỏ nhãn đơn vị; có lần gõ nhầm lọt qua thì xem lại câu hỏi.

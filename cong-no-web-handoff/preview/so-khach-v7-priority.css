@@ -321,11 +321,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger .trip-list td.num:has(>:is(.money-input,.fee-own-input)){padding-left:3px}
 /* Ô chữ và ngày không có khoảng đệm ngang (khác ô tiền 10px): chữ lùi 4px để không dính viền, canh trái như lúc xem. */
 .ledger .trip-list td>input.info-input:not(.money-input){width:calc(100% + 8px);margin:0 -4px;padding:0 4px;text-align:left}
-/* SK-G4: lời nhắc đơn vị ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
-   thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */
+/* SK-G4: lời nhắc giá booking ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
+   thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js đặt (.booking-note). */
 .trip-list td:has(>.cell-unit){position:relative;overflow:visible}
 .trip-list td>.cell-unit{position:absolute;top:calc(100% - 2px);right:0;z-index:25;margin:0;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2);font-size:13px;white-space:nowrap;pointer-events:none}
-/* Hai thẻ này (đơn vị, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
+/* Hai thẻ này (giá booking, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
    thêm chỗ đúng bằng phần lùi lại, nên dòng tổng không nhúc nhích. */
 .trip-body-scroll:has(.trip-list td>input){margin-bottom:-48px;padding-bottom:48px}
 /* Chuyến booking đã hủy, đã xóa (BOOKING-GACH-01): nhãn đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; bấm mở menu Giữ, Xóa. Ô không đủ chỗ

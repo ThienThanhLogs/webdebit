@@ -3806,7 +3806,7 @@ const SoKhachV7Ctx = (() => {
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
-    placeAtCell: ['ps', 'hàm', 'fee', 'đặt một hộp nổi cạnh ô đã mở nó: dưới, trên hay trái ô tùy chỗ trống'],
+    placeAtCell: ['ps', 'hàm', 'fee edit', 'đặt một hộp nổi cạnh ô đã mở nó: dưới, trên hay trái ô tùy chỗ trống'],
     psPlace: ['ps', 'móc', 'core', 'đặt lại hộp phụ phí đang mở cạnh nhãn hay ô của nó, sau khi bề ngang cột đã xong'],
     viewButtons: ['view', 'hàm', 'month', 'nút lọc "Cần xử lý (n)" và "Ghi chú (n)" trên thanh bảng chuyến'],
     viewAfterRender: ['view', 'hàm', 'core', 'đếm và đánh dấu các dòng cần xử lý, giữ bảng đang lọc, sau khi vẽ (SO-KHACH-MOT-TO-01 (6))'],
@@ -5359,33 +5359,42 @@ globalThis.LichSuCau = (() => {
   Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
 };
 ;
-/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" ngay dưới dòng (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
+/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
  * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
  * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
 globalThis.SoKhachV7AskPrice = (cell, options) => {
   'use strict';
-  const { question, amount, span, onYes, onNo } = options, row = cell.closest('tr');
-  if (row.nextElementSibling?.classList.contains('price-ask')) row.nextElementSibling.remove();
-  row.insertAdjacentHTML('afterend', `<tr class="move-ask price-ask"><td colspan="${span}">${question} `
-    + `<button type="button" class="price-no">Sửa lại</button> <button type="button" class="price-yes" tabindex="-1">Ghi ${amount} đ</button></td></tr>`);
-  const ask = row.nextElementSibling, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
+  const { root, question, place, onYes, onNo } = options;
+  root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
+    + '<button type="button" class="price-no">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
+  const ask = root.lastElementChild, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
   const input = cell.querySelector('input'), asked = input.value;
-  const back = () => { ask.remove(); onNo(); };
+  // Hộp đi theo ô khi cuộn. Sổ vẽ lại (đổi khách) thì hộp mất theo, lần cuộn sau tự thôi nghe.
+  const listening = new AbortController(), { signal } = listening;
+  const follow = () => { if (!ask.isConnected) listening.abort(); else if (cell.getClientRects().length) place(ask); };
+  document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
+  window.addEventListener('resize', follow, { signal });
+  const close = () => { listening.abort(); ask.remove(); cell.classList.remove('price-odd'); };
+  const back = () => { close(); onNo(); };
   no.addEventListener('click', back);
   // Bấm ra ngoài ô thì câu hỏi hiện ngay dưới con trỏ: lần bấm thứ hai của cú bấm đúp không phải lời đồng ý.
   yes.addEventListener('click', event => {
     if (event.detail > 1) return;
-    if (input.value !== asked) { back(); return; }   // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số nó nêu
-    ask.remove(); onYes();
+    if (input.value !== asked) { back(); return; }   // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi
+    close(); onYes();
   });
+  // Bấm vào chữ trong hộp thì tiêu điểm vẫn ở "Sửa lại".
+  ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
   // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
-  input.addEventListener('focus', back, { once: true });
+  input.addEventListener('focus', back, { once: true, signal });
   ask.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
     if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
     if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
   });
-  no.focus();
+  cell.classList.add('price-odd');
+  place(ask);
+  no.focus({ preventScroll: true });
 };
 ;
 /* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
@@ -5432,11 +5441,11 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
-    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi (so-khach-v7-hoi-gia.js).
+    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi trong hộp nhỏ cạnh ô, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
-    const askPrice = (cell, value, onYes, onNo) => window.SoKhachV7AskPrice(cell, { question: escape(model.priceDoubtText(value)), amount: escape(fmt(value)),
-      span: spanOf(cell.closest('tr')), onYes, onNo });
-    const unitHint = field => (field === 'unit_price_vnd' ? '<span class="cell-unit">đồng, không phải triệu</span>' : '');
+    // Hộp mở sang phải: dưới ô giá là câu hỏi, không phải nút "Vẫn ghi". Bấm sang ô giá hàng dưới mà hộp hiện che mất thì người ta bấm lại đúng chỗ đó.
+    const askPrice = (cell, value, onYes, onNo) => window.SoKhachV7AskPrice(cell, { root, onYes, onNo,
+      question: escape(`Giá ${model.priceDoubt(value) === 'small' ? 'chỉ' : 'tới'} ${fmt(value)} đ?`), place: box => ctx.placeAtCell(box, box, cell, 8, true) });
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value));
     function savedInPlace(cell, text, money = cell.dataset?.field?.endsWith('_vnd')) {
@@ -5456,12 +5465,11 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       const original = openCell(td), spot = markOf(td);
       const start = startValue(kind, id, field);
       const hint = field === 'event_date' ? ' placeholder="dd/mm/yyyy" inputmode="numeric"' : field.endsWith('_vnd') ? ' inputmode="numeric"' : '';
-      td.innerHTML = `<input class="info-input${field.endsWith('_vnd') ? ' money-input' : ''}" aria-label="${escape(fieldNames[field][0].toUpperCase() + fieldNames[field].slice(1))} mới" value="${escape(start)}"${hint}><span class="cell-error" role="status"></span>${unitHint(field)}`;
+      td.innerHTML = `<input class="info-input${field.endsWith('_vnd') ? ' money-input' : ''}" aria-label="${escape(fieldNames[field][0].toUpperCase() + fieldNames[field].slice(1))} mới" value="${escape(start)}"${hint}><span class="cell-error" role="status"></span>`;
       const input = td.querySelector('input');
       input.focus(); input.select();
       let state = 'editing';
-      // Chỉ câu hỏi chuyển tháng của ô này; câu hỏi giá là của ô Đơn giá, ô chữ cùng hàng đóng lại thì không kéo theo.
-      const askRow = () => td.closest('tr')?.nextElementSibling?.matches('.move-ask:not(.price-ask)') ? td.closest('tr').nextElementSibling : null;
+      const askRow = () => td.closest('tr')?.nextElementSibling?.matches('.move-ask') ? td.closest('tr').nextElementSibling : null;
       const restore = () => { state = 'done'; askRow()?.remove(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn.
       function askMove(value, before) {
@@ -5595,7 +5603,7 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
         // (vẫn qua câu hỏi đơn vị); rời ô mà chưa sửa gì thì không ghi, vì người chưa xác nhận giá gợi ý.
         const booking = field === 'unit_price_vnd' && trip.is_missing_price ? model.bookingHint(ctx.snapshot, trip) : null;
         const suggested = booking?.unit ? fmt(booking.unit) : '';
-        const note = suggested ? `<span class="cell-unit booking-note">giá booking, đồng · Enter để ghi${booking.fee != null ? ` · phụ phí ${escape(fmt(booking.fee))} gõ ở cột phụ phí` : ''}</span>` : unitHint(field);
+        const note = suggested ? `<span class="cell-unit booking-note">giá booking, đồng · Enter để ghi${booking.fee != null ? ` · phụ phí ${escape(fmt(booking.fee))} gõ ở cột phụ phí` : ''}</span>` : '';
         editable.innerHTML = `<input class="money-input" aria-label="${field === 'unit_price_vnd' ? 'Đơn giá mới' : 'Phụ phí mới'}" value="${escape(suggested || start)}">${note}<span class="cell-error" role="status"></span>`;
         const input = editable.querySelector('input'); input.focus(); input.select();
         // SO-GON-04 (L5): Enter lưu rồi xuống ô cùng cột hàng dưới; Tab rời ô cũng lưu như ô chữ. Không đổi gì thì chỉ đóng ô nhập — với Tab thì đóng sau khi tiêu điểm đã sang ô kế.
@@ -11788,8 +11796,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     placeAtCell(pop, pop.querySelector('.ps-pop-body'), anchor, strip && strip.bottom > 0 ? strip.bottom + 8 : 8);
   }
   // Đặt một hộp nổi cạnh ô đã mở nó, có mũi nhọn chỉ vào ô; body là phần tự cuộn khi thiếu chỗ, ceiling là mép trên không được vượt.
-  // Khung Chi tiết phụ phí dùng chung.
-  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling) => {
+  // Khung Chi tiết phụ phí và câu hỏi giá lạ dùng chung; `start`: mép trái hộp thẳng mép trái ô thay vì mép phải.
+  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling, start = false) => {
     const rect = anchor.getBoundingClientRect();
     body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
@@ -11800,7 +11808,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const room = Math.max({ down: below, up: above, left: floor - ceiling }[side], 120);
     if (height > room) body.style.maxHeight = `${room - 2}px`;   // trừ viền của hộp
     const tall = Math.min(height, room);
-    const left = side === 'left' ? rect.left - 8 - width : Math.max(8, Math.min(rect.right - width, innerWidth - width - 8));
+    const left = side === 'left' ? rect.left - 8 - width : Math.max(8, Math.min(start ? rect.left : rect.right - width, innerWidth - width - 8));
     const middle = rect.top + rect.height / 2;
     const top = { down: rect.bottom + 8, up: rect.top - 8 - tall, left: Math.max(ceiling, Math.min(middle - tall / 2, floor - tall)) }[side];
     pop.style.left = `${left}px`;
@@ -13789,7 +13797,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (kind) setFilter(filter?.kind === kind ? null : kind);
   });
   // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
-  const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
+  const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.price-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || filter === null || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
     event.preventDefault();
@@ -15313,7 +15321,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
     // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
     const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
-      + '.void-prompt,.move-ask,.price-panel,.history-panel:not([hidden])';
+      + '.void-prompt,.move-ask,.price-ask,.price-panel,.history-panel:not([hidden])';
     // NHAP-NHANH-01: bản sổ của hàng đợi ghi nền vẽ khi không đang gõ trong sổ và không đang nhấn chuột (vẽ lúc đó thay mất ô
     // vừa nhấn, cú bấm không tới). Khung đang mở (Lịch sử, chi tiết…) không chặn: lần đọc sau khi ghi vẫn vẽ ngay như trước.
     let pointerHeld = false, paintWait = 0;
