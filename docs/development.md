@@ -10,7 +10,7 @@ Mốc bàn giao `69a84a41382217265f745c1c9ae87cba9e557c16` có 34 file. Bản ch
 
 ## Quản trị sản phẩm
 
-Với thay đổi đáng kể, dùng [Product Operating Model](../product/README.md): liên kết initiative nếu có, khai thác/làm rõ yêu cầu với người dùng theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment), ghi vấn đề và bằng chứng, outcome, baseline/cách đo, rồi chọn giải pháp và lập spec. Câu hỏi còn mở có ảnh hưởng đáng kể cần được người dùng chốt trước bước phụ thuộc; yêu cầu đã rõ tiếp tục thực hiện. Khép vòng bằng kết quả kiểm chứng sau phát hành; phân biệt merge, release và validation. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ tiếp tục quy trình rút gọn bên dưới.
+Theo [Product Operating Model](../product/README.md): năm bước, ba làn, [làm rõ yêu cầu](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment) trước phần phụ thuộc, hẹn ngày kiểm lại cho việc mới. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ theo quy trình rút gọn bên dưới.
 
 ## Một vòng thay đổi
 
