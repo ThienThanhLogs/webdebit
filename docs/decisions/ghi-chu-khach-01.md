@@ -27,7 +27,7 @@ Sổ khách có giấy nhớ ở chỗ trống bên phải phiếu thu. Spec: [`
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 23/12/2026: người dùng thử giấy nhớ trên bản xem ở máy, rồi giao đưa lên web ("Put it live") sau khi có thêm ảnh. Lên `hao` 23/12/2026 ([nhật ký](../deploys/2026-12-23-ghi-chu-khach-anh.md)).
+ĐÃ CHỐT 23/12/2026: người dùng thử giấy nhớ trên bản xem ở máy, rồi giao đưa lên web ("Put it live") sau khi có thêm ảnh.
 
 - Màn điện thoại: chưa có tờ nào thì không hiện gì, nên tờ đầu tiên phải thêm trên máy tính.
 - Người khác vừa thêm tờ thì thấy sau khi quay lại tab hoặc khi sổ có bản mới.
