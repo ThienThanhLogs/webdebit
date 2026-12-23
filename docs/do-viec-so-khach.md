@@ -2,6 +2,8 @@
 
 Lập 23/12/2026, phục vụ [SK-001](../product/initiatives/sk-001.md). Máy đã đo số lần bấm, gõ phím, lăn chuột và số dòng thấy được. Tờ này lấy phần máy không đo được: mất bao lâu, có nhầm không, có phải hỏi không. Phần đó chỉ người nhập thật mới cho được, không ước lượng thay.
 
+**Bản mới đã có người nhập làm xong tối 23/12** ([kết quả](#kết-quả-người-nhập)), không cần nhờ ai làm lại. So bản cũ với bản mới thì lấy việc thật lúc chốt tháng ([SK-001](../product/initiatives/sk-001.md), mục Việc thật). Cách làm dưới đây giữ cho lần đổi màn sau.
+
 ## Chuẩn bị
 
 1. Dựng ngay trước khi gửi, từ đúng bản đang chạy trên web, vì màn đổi nhiều lần trong ngày: `node scripts/do-so-khach.js --may --moi <commit đang chạy>` ở gốc repo. Máy tự làm hết sáu việc trên hai bản rồi in bảng; báo "Máy làm chưa đúng" thì chưa gửi cho ai. File đã gửi rồi mà cần đo lại thì thêm `--ra <file khác>` để không đè.
@@ -12,8 +14,7 @@ Lập 23/12/2026, phục vụ [SK-001](../product/initiatives/sk-001.md). Máy �
 
 - Người đang nhập sổ hằng ngày, khoảng 10 phút. Người 1 và 3 gặp bản cũ trước, người 2 và 4 gặp bản mới trước, trang tự xếp theo số thứ tự người chọn.
 - **Không đủ người để so hai bản bằng bài này.** Bản đầu của tờ này tính hai tới bốn người nhập. Đếm Lịch sử thao tác trên web thật từ 25/11 tới 23/12 (chỉ đọc): ngoài chủ dự án chỉ có một login ghi sổ. Một người thì thấy được chỗ vấp; nhanh hay chậm hơn thì so bằng việc thật lúc chốt tháng ([SK-001](../product/initiatives/sk-001.md), mục Việc thật).
-- **ĐỀ XUẤT 23/12, chờ người dùng:** người nhập chỉ làm nửa bản mới, khoảng 5 phút. Số của bản cũ đã có từ việc thật, không cần ai làm lại.
-- **Làm sớm.** Người nhập đã dùng bản mới từ sáng 23/12; để lâu thì quên bản cũ và lượt so nghiêng về bản mới.
+- **Dùng lại bài này thì sửa trang trước:** cho chép kết quả ngay sau một nửa. Bây giờ phải đi hết cả hai nửa mới có nút **Chép kết quả**, nên người chỉ cần làm bản mới vẫn phải bấm qua nửa bản cũ.
 - Trang cho làm thử một câu trước, không tính, để quen cách bấm.
 - Ngồi cạnh thì chỉ nhìn, không chỉ chỗ bấm. Người làm kẹt quá một phút mới giúp, rồi bấm **Có** ở câu "Vừa rồi có ai chỉ giúp không?". Bỏ được việc bằng **Không làm được**, trang hỏi thêm vì sao.
 - Đo màn hình, không chấm người làm. Nói câu đó trước khi bắt đầu.
@@ -36,11 +37,11 @@ Một người làm hết hai lượt ngay trên máy dựng bài, khi trang ch�
 
 Từ lượt đó bài đo có thêm: chặn cửa sổ hẹp, một câu làm thử, hỏi vì sao bỏ việc, nói rõ ghi sai kiểu gì. Một điều cần để ý ở lượt người nhập: việc Gõ giá ở bản mới ghi sai một chuyến, dấu vết khớp với bấm Enter nhận luôn giá booking điền sẵn. Ô điền sẵn có ở cả hai bản.
 
-## Lượt 19 giờ 28 ngày 23/12 (người 2), chỉ dùng được nửa bản mới
+## Kết quả người nhập
 
-File dựng từ `7b7ef308`, khung đúng 1265×560, gặp bản mới trước.
+Một lượt, 19 giờ 28 ngày 23/12/2026. Người làm là người nhập sổ hằng ngày, người dùng xác nhận trong chat cùng tối. File dựng từ `7b7ef308`, khung đúng 1265×560, gặp bản mới trước.
 
-| Việc | Bản mới | Bản cũ |
+| Việc | Bản mới | Bản cũ, không tính |
 | --- | --- | --- |
 | Đọc nợ | đúng, 8,9 giây | bỏ sau 3,6 giây |
 | Gõ giá (ba chuyến) | đúng, 57,2 giây, 12 lần bấm | bỏ sau 0,9 giây |
@@ -49,20 +50,6 @@ File dựng từ `7b7ef308`, khung đúng 1265×560, gặp bản mới trước.
 | Tra phiếu thu | đúng, 5,8 giây | bỏ sau 0,7 giây |
 | Tìm chuyến sót giá | đúng, 13,8 giây | bỏ sau 0,4 giây |
 
-- Nửa bản cũ là bỏ qua, không phải bản cũ khó: cả sáu việc bỏ khi chưa bấm lần nào trong sổ, và máy đi lại đúng đường đó thì bản cũ mở đủ 20 chuyến, không lỗi. Không so hai bản bằng lượt này.
-- Nửa bản mới: sáu việc đều đúng, không ghi sai lần nào, có thấy số nợ còn tạm tính.
-- Gõ giá lâu nhất và bấm nhiều nhất (ba lần bấm là đủ); ở lượt trưa đây cũng là việc duy nhất làm sai trên bản mới. Máy thử năm cách bấm quen tay và gõ liền nhiều chuyến thì hai bản chạy như nhau. Bấm thêm một cái vào giữa dãy số rồi gõ thì số mới chen vào số cũ, màn báo "Số tiền không hợp lệ." và không lưu. Chưa biết 12 lần bấm có phải từ đó: lần tới ngồi xem việc này.
-- Chưa rõ người làm có phải người nhập hằng ngày không, nên bảng dưới còn để trống.
-
-## Kết quả người nhập
-
-Mỗi ô ghi lần lượt từng người: số giây; thêm "sai", "hỏi" hoặc "bỏ" nếu có.
-
-| Việc | Bản cũ (`5d607e14`) | Bản mới |
-| --- | --- | --- |
-| Đọc nợ | chưa có | chưa có |
-| Gõ giá (ba chuyến) | chưa có | chưa có |
-| Gõ phụ phí | chưa có | chưa có |
-| Ghi phiếu thu | chưa có | chưa có |
-| Tra phiếu thu | chưa có | chưa có |
-| Tìm chuyến sót giá | chưa có | chưa có |
+- **Bản mới:** sáu việc đều đúng, không ghi sai lần nào, không cần ai chỉ, có thấy số nợ còn tạm tính. Một người, một lượt: đủ để nói bản mới dùng được cho sáu việc này, chưa đủ để nói nhanh hơn bản cũ.
+- **Nửa bản cũ là bỏ qua, không phải bản cũ khó.** Cả sáu việc bỏ khi chưa bấm lần nào trong sổ; máy đi lại đúng đường đó thì bản cũ mở đủ 20 chuyến, không lỗi. Trang bắt đi hết cả hai nửa mới cho chép kết quả, nhiều khả năng vì vậy mà nửa này bị bấm cho qua: lỗi của bài đo, không phải của người làm.
+- **Gõ giá** lâu nhất và bấm nhiều nhất (ba lần bấm là đủ); ở lượt trưa đây cũng là việc duy nhất làm sai trên bản mới. Số giây gồm cả đọc đề và tìm chuyến, nên không so với khoảng cách giữa hai giá ở việc thật. Máy thử năm cách bấm quen tay và gõ liền nhiều chuyến thì hai bản chạy như nhau. Bấm thêm một cái vào giữa dãy số rồi gõ thì số mới chen vào số cũ, màn báo "Số tiền không hợp lệ." và không lưu. Chưa biết 12 lần bấm có phải từ đó: đọc việc thật lúc chốt tháng 12 xem gõ giá có chậm hẳn không.
