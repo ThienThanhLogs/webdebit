@@ -68,6 +68,19 @@
   /* Chỗ của hai phiếu và hàng nút luôn giữ sẵn: tháng ít phiếu thì bảng chuyến vẫn bắt đầu ở đúng chỗ đó. */
   .month-pay-slot{box-sizing:border-box;min-height:133px;padding:0 16px;border-top:1px solid var(--line)}
   .trip-card{border-width:1px 0 0;border-radius:0}
+  /* Khung trang không còn lề hai bên nên thứ gì nằm thẳng trên nền xám phải tự có lề. Chưa mở sổ (danh sách khách, đang đọc, lỗi đọc) thì đầu
+     trang một dòng cao bằng nút ☰, chữ đứng sau nút và thẳng cột với tên khách; nút trôi theo danh sách, không đè lên tên khách. */
+  .picker-head{height:46px;margin:0;padding:0 16px 0 46px}
+  #app>p[role=status]{margin:0;padding:13px 16px 0 46px}
+  .load-error{margin:54px 12px 0}
+  /* Dải tình trạng (THONG-BAO-01) tràn hai mép như mọi khối khác, nằm sát dưới đầu sổ. */
+  #app .book-status{gap:0;margin:0}#app .book-status-row:not(.is-saving){border-width:0 0 1px;border-radius:0;padding:8px 16px}
+  body.picker-home .topbar:not(.expanded){position:absolute}
+  /* Bấm tên khách hay ☰ → Tìm kiếm: ô tìm mở ngay dưới tên khách, rộng gần hết màn. Khung này nằm trong thanh menu, mà thanh menu lúc thu gọn ẩn
+     mọi thứ trừ ☰, nên đang mở thì phải tự hiện. Chữ 16px để iPhone không tự phóng to trang khi chạm vào ô. */
+  .topbar>#customer-picker:popover-open{display:block}
+  #customer-picker.in-bar[popover]{inset:calc(var(--banner) + 50px) 12px auto;width:auto}
+  #customer-picker.in-bar #customer-search{height:44px;font-size:16px}
 }
 /* Điện thoại cầm ngang: màn quá thấp nên đầu sổ trôi theo trang, chỉ dải tháng và thanh bảng đứng yên. */
 @media (max-width:760px) and (max-height:500px){
@@ -81,6 +94,13 @@
   .pay-block .pay-list{width:auto;min-width:0;max-width:none}
   .pay-list tr.pay-row>td{height:44px}
   .pay-list tr.pay-row>td.pay-reference{padding-left:12px}
+  /* Hàng cao 44px đủ cho ghi chú hai dòng: ở điện thoại không rê chuột đọc phần bị cắt được. */
+  .pay-list .pay-note:not(:has(input)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:18px;white-space:normal;overflow-wrap:anywhere}
+  .pay-list .pay-note:not(:has(input))>*{display:inline;line-height:inherit}
+  /* Bấm đâu trong ô ghi chú cũng trúng, như ô ngày và hình thức; phiếu cấn trừ có cả tên sổ bên kia lẫn ghi chú thì bấm đúng tên mới sang sổ. */
+  .pay-list td.pay-reference{position:relative}
+  .pay-note>.receipt-ref:not(.empty)::after,.pay-note:not(:has(>.receipt-ref:not(.empty)))>.offset-link::after{content:"";position:absolute;inset:0}
+  .pay-note:has(>.receipt-ref:not(.empty))>.offset-link{position:relative;z-index:1}
   .pay-list tr.pay-row>td.pay-act{padding-left:4px}
   .pay-tools{margin-right:-10px}
   .pay-list .pay-tools>:is(.image-clip,.row-more){width:auto;min-width:44px;height:44px}

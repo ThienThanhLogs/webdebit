@@ -68,11 +68,14 @@
   function legacyPeriod(receipt, day, serial) {
     const [, dd, mm, year] = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(day) ?? [];
     const key = monthKey(receipt.month);
-    if (!dd || !key || `${year}-${mm}` === key) return { html: '', tip: '' };
+    if (!dd || !key || `${year}-${mm}` === key) return { ask: '', label: '', tip: '' };
     const swapped = serial && Number(dd) <= 12 && dd !== mm ? `${mm}/${dd}/${year}` : '';
     const tip = `Sổ gốc ghi khoản này ở khối tháng ${monthLabel(key)} nên tiền trừ vào tháng đó`
       + (swapped ? `. Ô ngày trên Sheet có thể bị hiểu đảo ngày và tháng (${swapped}): kiểm với chứng từ` : '');
-    return { tip, html: `<span class="pay-period">kỳ ghi sổ T${escape(monthLabel(key))}</span>${swapped ? ` <span class="pay-swap">ngày có thể là ${swapped}?</span>` : ''}` };
+    // Kỳ luôn là tháng đang xem nên không vẽ năm, như ngày trong bảng (SO-KHACH-MOT-TO-01 (7)); năm vẫn nằm trong ô.
+    const [month, inYear] = monthLabel(key).split('/');
+    return { tip, ask: swapped ? `<span class="pay-swap">có thể là ${dayHtml(swapped)}?</span> ` : '',
+      label: `<span class="pay-period">kỳ ghi sổ T${escape(month)}<span class="day-year">/${escape(inYear)}</span></span>` };
   }
   function legacyPayRow(receipt) {
     const r = receipt.d;
@@ -90,7 +93,10 @@
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
     const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
-    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${deleteCell}</tr>`;
+    // Một dòng chữ, thiếu chỗ thì cắt ở cuối: câu hỏi cần người kiểm đứng đầu, nhãn kỳ đứng cuối vì cột ngày đã cho thấy khác tháng.
+    const line = period.ask + [noteText && escape(noteText), period.label].filter(Boolean).join(' · ');
+    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}`
+      + `${noteCell(line && `<span>${line}</span>`, [noteText, period.tip].filter(Boolean).join(' · '))}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật, không tính tiền: chỉ còn nút "n phiếu đã hủy", bấm mới hiện từng phiếu.
   const voidRow = row => `<tr class="void-trace"><td><s>${fmt(row.line.amount_vnd)}</s> · `
@@ -133,6 +139,7 @@
     button?.setAttribute('aria-expanded', String(open));
     if (button) button.textContent = foldText(count, open);
     ctx.pinPaint?.();   // khối cao lên hay thấp xuống: giấy nhớ bên phải xếp lại theo
+    ctx.markCut();   // sau khi giấy nhớ xếp xong; phiếu vừa hiện ra chưa được dò chữ bị cắt: lúc vẽ sổ nó đang ẩn
   }
   // Mở đủ phiếu khi phiếu cần tới đang bị gọn; phiếu đã thấy thì để yên cho bảng chuyến khỏi nhảy.
   const openPays = row => { if (!row || !row.getClientRects().length) setPays(true); };

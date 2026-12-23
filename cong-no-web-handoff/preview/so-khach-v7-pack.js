@@ -3812,7 +3812,7 @@ const SoKhachV7Ctx = (() => {
     viewAfterRender: ['view', 'hàm', 'core', 'đếm và đánh dấu các dòng cần xử lý, giữ bảng đang lọc, sau khi vẽ (SO-KHACH-MOT-TO-01 (6))'],
     keepTodo: ['view', 'hàm', 'ps', 'sang cont cần xem ở tháng khác thì tháng đó cũng lọc Cần xử lý'],
     nextPrice: ['view', 'hàm', 'edit', 'đang lọc Cần xử lý: ghi giá xong thì sang ô thiếu giá kế tiếp; trả false khi không lọc'],
-    markCut: ['view', 'hàm', 'core', 'chữ bị cắt "…" đọc đủ khi rê chuột, Tab, chạm; số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31); sau khi chia xong bề ngang cột'],
+    markCut: ['view', 'hàm', 'core pay', 'chữ bị cắt "…" đọc đủ khi rê chuột, Tab, chạm; số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31); sau khi chia xong bề ngang cột'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
     pinPaint: ['pin', 'hàm', 'pay', 'xếp lại giấy nhớ khi khối phiếu thu gọn hay mở'],
     pinAfterRender: ['pin', 'móc', 'core', 'giấy nhớ của khách bên phải phiếu thu, sau khi vẽ (GHI-CHU-KHACH-01)'],
@@ -12953,11 +12953,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function legacyPeriod(receipt, day, serial) {
     const [, dd, mm, year] = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(day) ?? [];
     const key = monthKey(receipt.month);
-    if (!dd || !key || `${year}-${mm}` === key) return { html: '', tip: '' };
+    if (!dd || !key || `${year}-${mm}` === key) return { ask: '', label: '', tip: '' };
     const swapped = serial && Number(dd) <= 12 && dd !== mm ? `${mm}/${dd}/${year}` : '';
     const tip = `Sổ gốc ghi khoản này ở khối tháng ${monthLabel(key)} nên tiền trừ vào tháng đó`
       + (swapped ? `. Ô ngày trên Sheet có thể bị hiểu đảo ngày và tháng (${swapped}): kiểm với chứng từ` : '');
-    return { tip, html: `<span class="pay-period">kỳ ghi sổ T${escape(monthLabel(key))}</span>${swapped ? ` <span class="pay-swap">ngày có thể là ${swapped}?</span>` : ''}` };
+    // Kỳ luôn là tháng đang xem nên không vẽ năm, như ngày trong bảng (SO-KHACH-MOT-TO-01 (7)); năm vẫn nằm trong ô.
+    const [month, inYear] = monthLabel(key).split('/');
+    return { tip, ask: swapped ? `<span class="pay-swap">có thể là ${dayHtml(swapped)}?</span> ` : '',
+      label: `<span class="pay-period">kỳ ghi sổ T${escape(month)}<span class="day-year">/${escape(inYear)}</span></span>` };
   }
   function legacyPayRow(receipt) {
     const r = receipt.d;
@@ -12975,7 +12978,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
     const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
-    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${deleteCell}</tr>`;
+    // Một dòng chữ, thiếu chỗ thì cắt ở cuối: câu hỏi cần người kiểm đứng đầu, nhãn kỳ đứng cuối vì cột ngày đã cho thấy khác tháng.
+    const line = period.ask + [noteText && escape(noteText), period.label].filter(Boolean).join(' · ');
+    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}`
+      + `${noteCell(line && `<span>${line}</span>`, [noteText, period.tip].filter(Boolean).join(' · '))}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật, không tính tiền: chỉ còn nút "n phiếu đã hủy", bấm mới hiện từng phiếu.
   const voidRow = row => `<tr class="void-trace"><td><s>${fmt(row.line.amount_vnd)}</s> · `
@@ -13018,6 +13024,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     button?.setAttribute('aria-expanded', String(open));
     if (button) button.textContent = foldText(count, open);
     ctx.pinPaint?.();   // khối cao lên hay thấp xuống: giấy nhớ bên phải xếp lại theo
+    ctx.markCut();   // sau khi giấy nhớ xếp xong; phiếu vừa hiện ra chưa được dò chữ bị cắt: lúc vẽ sổ nó đang ẩn
   }
   // Mở đủ phiếu khi phiếu cần tới đang bị gọn; phiếu đã thấy thì để yên cho bảng chuyến khỏi nhảy.
   const openPays = row => { if (!row || !row.getClientRects().length) setPays(true); };
@@ -13799,9 +13806,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
     // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con; phần cố ý ẩn (rộng 0: năm của ngày trong năm đang xem) thì không tính.
+    // Ghi chú phiếu ở điện thoại được hai dòng: dài hơn nữa thì phần thừa nằm dưới, không nằm bên phải.
     const cut = text && !box.querySelector('input')
-      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
-        && getComputedStyle(part).overflowX !== 'visible');   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
+      && (box.matches('.pay-note') && box.scrollHeight > box.clientHeight + 2 || [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
+        && getComputedStyle(part).overflowX !== 'visible'));   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
     // Ô có ghi chú đã có chữ rê chuột: chữ đủ đứng cuối chữ đó (GHI-CHU-CHUYEN-01).
     if (box.matches('.has-note')) { ctx.noteTip(box, cut ? text : ''); return; }
     const own = box.title && box.dataset.cutTitle !== '1';
@@ -13822,8 +13830,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   }
   // Tính lại lúc rê chuột hay Tab vào: sửa tại ô đổi chữ mà không vẽ lại cả sổ.
   for (const type of ['mouseover', 'focusin']) root.addEventListener(type, event => { const box = event.target.closest?.(CUT); if (box) markCutText(box); });
-  // Ô chú thích chung của trang; điện thoại đọc chữ đủ ở khung chi tiết.
-  globalThis.DataTip?.mount('#app', { full: target => match('(max-width: 760px)') ? null : target.closest?.('[data-cut-title]') });
+  // Ô chú thích chung của trang; điện thoại đọc chữ đủ của chuyến ở khung chi tiết, phiếu thu không có khung đó nên chạm vào ghi chú để đọc.
+  globalThis.DataTip?.mount('#app', { full: target => target.closest?.(match('(max-width: 760px)') ? '.pay-note[data-cut-title]' : '[data-cut-title]') });
   // Tab tới ô nằm một phần dưới cột ghim: trình duyệt coi là đã thấy nên không cuộn, số vẫn là "…". Cuộn thêm cho lộ hết ô và hết con số (phông
   // rộng thì số dài tràn khỏi ô).
   root.addEventListener('focusin', event => {
