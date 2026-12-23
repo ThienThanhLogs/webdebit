@@ -773,6 +773,29 @@ class RemovedSheetTripTests(unittest.TestCase):
                          [self.trip(10, "AGAIN1", "2026-12-10")])
         self.assertEqual((states(only), only["waiting_count"]), ([], 1))
 
+    def test_a_trip_left_to_a_person_does_not_hold_back_the_next_trip_of_the_same_container(self):
+        """Review riêng PR 1131: booking xóa hẳn dòng của chuyến có tiền thì chuyến chờ người; chuyến sau của container vẫn phải vào sổ."""
+        rows = [self.ready("AGAIN1", "2026-12-22", "BKNEW")]
+
+        def states(result):
+            return ([item["trip_id"] for item in result["removed_items"]], result["waiting_count"],
+                    [(item["event_date"], item["sync_state"]) for item in result["items"] if item["container"] == "AGAIN1"])
+        new = [("2026-12-22", "NEW")]
+        for name, money in (("có giá", {}), ("giá 0", {"amount_vnd": None, "unit_price_vnd": "0"})):
+            with self.subTest(name):
+                old = self.trip(9, "AGAIN1", "2026-12-15", "BKOLD", **money)
+                flagged = self.book(rows, [old])
+                self.assertEqual(states(flagged), ([9], 0, new))
+                self.assertEqual(states(self.book(rows, [old], [self.keep_event(flagged["removed_items"][0], old)])), ([], 0, new))   # đã Giữ
+        # Chưa có tiền: máy xóa chuyến cũ sau một giờ rồi chuyến mới mới vào, như trước.
+        bare = self.trip(9, "AGAIN1", "2026-12-15", "BKOLD", amount_vnd=None)
+        waiting = self.book(rows, [bare])
+        self.assertEqual(states(waiting), ([9], 1, []))
+        self.assertEqual(states(self.book(rows, [bare], [self.keep_event(waiting["removed_items"][0], bare)])), ([], 0, new))
+        # Cùng số booking là chính chuyến đó đổi ngày: không thêm lần hai.
+        moved = self.book([self.ready("AGAIN1", "2026-12-22", "BKOLD")], [self.trip(9, "AGAIN1", "2026-12-15", "BKOLD")])
+        self.assertEqual(states(moved), ([], 0, [("2026-12-22", "CONFLICT")]))
+
     def test_a_crossed_out_row_that_lost_its_date_still_keeps_money_away_from_the_machine(self):
         """Đối tác gạch dòng rồi xóa ngày, hay sửa ngày và bỏ số booking: vẫn là dòng bị gạch, không phải dòng bị xóa hẳn."""
         priced, bare = self.trip(9, "CROSS1", "2026-12-17", "BK1"), self.trip(9, "CROSS1", "2026-12-17", "BK1", amount_vnd=None)

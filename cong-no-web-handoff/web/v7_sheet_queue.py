@@ -367,7 +367,7 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
     by_container: dict[str, list[dict[str, Any]]] = {}
     for old in existing:
         by_container.setdefault(_container(old.get("container")), []).append(old)
-    removed, cancelled, cancelled_ids = gone_trips(queue, ledger)
+    removed, cancelled, unheld_ids = gone_trips(queue, ledger)
     first = _first_month(ledger)
     booked = Counter(_container(row.get("container")) for row in queue["items"]
                      if row.get("customer_id") == ledger.get("customer_id") and row.get("review_status") == "NEEDS_PRICE"
@@ -385,8 +385,8 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
         candidates = [] if matches else by_container.get(container, ())
         same_container = []
         for old in candidates:
-            # BOOKING-GACH-01: dòng bị gạch không đếm ở `booked`, nên chuyến của nó (kể cả đã Giữ) cũng không đếm là chuyến của sổ.
-            if old["kind"] == "trip" and old["id"] in cancelled_ids:
+            # BOOKING-GACH-01: dòng bị gạch, bị xóa không đếm ở `booked`, nên chuyến của nó (kể cả đã Giữ) cũng không đếm là chuyến của sổ.
+            if old["kind"] == "trip" and old["id"] in unheld_ids:
                 continue
             same_container.append(old)
             if not old.get("event_date"):
@@ -477,7 +477,7 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
                 and str(trip.get("event_date") or "")[:10] == row.get("event_date")):
             trip_types[str(trip["id"])] = row["durian_type"]
     # Chuyến chỉ trùng container với một dòng bị gạch (ngày khác, booking khác) thì dòng gạch ấy có thể là của chuyến khác: vẫn xét sửa số.
-    weak = [item for item in cancelled if item["trip_id"] not in cancelled_ids]
+    weak = [item for item in cancelled if item["trip_id"] not in unheld_ids]
     paired = _container_changes(visible, removed + weak, ledger)
     removed, cancelled = ([item for item in rows if item["trip_id"] not in paired] for rows in (removed, cancelled))
     return {"snapshot_sha256": queue["snapshot_sha256"], "items": visible, "trip_types": trip_types,
@@ -541,8 +541,9 @@ def _has_money(trip: dict[str, Any], ledger: dict[str, Any]) -> bool:
 
 def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
                note: str = SYNC_NOTE) -> tuple[list[dict[str, Any]], list[dict[str, Any]], set[int]]:
-    """Web trips taken from the Sheet that the booking no longer has, as (removed, cancelled, ids of the trips that match
-    a crossed-out row, kept ones too).
+    """Web trips taken from the Sheet that the booking no longer has, as (removed, cancelled, ids of the trips that must not hold
+    back the next trip of their container: those of a crossed-out row, and those of a deleted row the machine leaves to a
+    person; kept ones too. A trip the machine will delete holds it back until then).
 
     Removed: no row left (MAY-XOA-CHUYEN-01). Cancelled: the only row left is crossed out (BOOKING-GACH-01). In both,
     `machine_deletes` says whether the machine may delete the trip after an hour. It may not when the trip has money: a cancelled
@@ -600,7 +601,7 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
         if date is not None:
             (crossed_out if struck else rows if mine else elsewhere if other else nameless).append(
                 (_container(row.get("container")), date, _container(row.get("booking")), _name(row.get("customer_name") or row.get("owner"))))
-    removed, cancelled, cancelled_ids = [], [], set()
+    removed, cancelled, unheld_ids = [], [], set()
     for trip in ledger.get("trips", []):
         if trip.get("id") in assigned:
             continue
@@ -631,19 +632,19 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
             continue
         # Chỉ trùng container là khớp yếu: đủ để không giao chuyến cho máy như dòng bị xóa hẳn, không đủ để mở đường cho chuyến mới.
         is_cancelled = bool(crossed) or container in crossed_containers
-        if crossed:
-            cancelled_ids.add(trip["id"])
+        money = _has_money(trip, ledger)
+        machine = not money and not unsure and not ever_kept(ledger, trip["id"])
+        if crossed or not (is_cancelled or machine):
+            unheld_ids.add(trip["id"])
         source = removed_identity(queue, ledger, trip)
         if kept(ledger, "removed", "trip", trip["id"], source, web_value(trip)):
             continue
         item = {"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
                 "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd")}
-        money = _has_money(trip, ledger)
-        machine = not money and not unsure and not ever_kept(ledger, trip["id"])
         if is_cancelled:
             machine = machine and str(trip.get("month") or "")[:7] >= CANCELLED_DELETE_FROM
         (cancelled if is_cancelled else removed).append({**item, "has_money": money, "machine_deletes": machine})
-    return removed, cancelled, cancelled_ids
+    return removed, cancelled, unheld_ids
 
 
 def live_trips(ledger: dict[str, Any]) -> list[dict[str, Any]]:
