@@ -17,7 +17,7 @@ description: Có bằng chứng mới chạy rồi mới báo xong, đã sửa, 
 | --- | --- | --- |
 | Test/check xanh | `npm run check:may` thoát 0 ở máy (ghi rõ bước SKIP) và `ci-ok` xanh trên PR cho bộ test trình duyệt đầy đủ | Lần chạy trước, `npm run lint`, chạy một file test, chỉ một trong hai |
 | Sạch secrets | `node scripts/check-secrets.js` thoát 0 | Đã đọc lướt diff |
-| Đã sửa lỗi | Chạy lại đúng triệu chứng ban đầu: hết; test hồi quy đỏ khi bỏ bản sửa, xanh khi có | Code đã đổi, "chắc đúng" |
+| Đã sửa lỗi | Test hồi quy đỏ khi bỏ bản sửa, xanh khi có; đúng triệu chứng ban đầu đã hết ở nơi nó xảy ra, lỗi trên web là web thật sau `Deploy hao` ([`SUA-LOI-01`](../../../docs/decisions/sua-loi-01.md)) | Code đã đổi, "chắc đúng"; chỉ hết ở bản thử; đã merge |
 | SQL/migration đúng | Harness `tools/test_pg_*.py` ở máy khi sửa SQL, schema, đường ghi tiền | Chỉ unittest |
 | Giao diện đúng | Đã render và xem ở 1280×720 (hoặc màn thấy 1280×560) | Test DOM xanh |
 | PR merge được | Mọi check bắt buộc trên GitHub xanh (`gh pr checks`) | CI local xanh |

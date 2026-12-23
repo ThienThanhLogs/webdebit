@@ -10,10 +10,10 @@ Theo dõi mốc và việc còn chặn tại [roadmap](docs/roadmap.md). Vận h
 
 ## Cài và kiểm trên máy mới
 
-Yêu cầu Node.js 24, npm (kèm Node), Python 3.12 hoặc 3.13. Python cần gói dữ liệu múi giờ `tzdata` đã khóa phiên bản/hash, đặc biệt trên Windows; không cần PostgreSQL. Từ gốc repository trên Windows:
+Yêu cầu Node.js 24, npm (kèm Node), Python 3.14 (bản `hao` chạy; CI thử cả 3.12 và 3.13). Python cần gói dữ liệu múi giờ `tzdata` đã khóa phiên bản/hash, đặc biệt trên Windows; không cần PostgreSQL. Từ gốc repository trên Windows:
 
 ```powershell
-py -3.13 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm ci --ignore-scripts
