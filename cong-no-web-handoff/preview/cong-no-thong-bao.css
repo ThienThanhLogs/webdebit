@@ -40,6 +40,8 @@
 /* Băng trạng thái của sổ: chỉ tình trạng kéo dài (Sheet không đọc được, khách chưa có số dư đầu, thao tác chưa rõ kết quả). */
 .book-status{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .book-status:empty{display:none}
+/* Chỉ có "Đang lưu…" (nổi ở góc) thì băng không chiếm chỗ: lề này từng đẩy cả trang xuống 16px rồi kéo lên ở mỗi lần lưu. */
+.book-status:not(:has(>.book-status-row:not(.is-saving))){margin:0}
 .book-status-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;border:1px solid #ecd3a4;border-left-width:4px;
   border-radius:8px;background:#fdf3e1;color:#5c3800;font-size:15px}
 .book-status-row svg{flex:none;width:20px;height:20px;color:#9a5b00}

@@ -20,7 +20,8 @@ const CongNoMenu = (() => {
   /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.
    *  @typedef {{ label?: string, aside?: string, items: Item[] }} Group */
   /** `opener` tìm lại nút đã mở: trang vẽ lại thì nút cũ mất, nút mới thay chỗ; trả null thì menu đóng. `name`: tên cho trình đọc màn hình.
-   *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end' }} Options */
+   *  `fromCell`: menu chuột phải của một ô, không phải của nút; bấm lại ô đó cũng là bấm ra ngoài nên menu đóng (nút thì tự đóng ở click của nó).
+   *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end', fromCell?: boolean }} Options */
 
   const EDGE = 8, GAP = 4;
   /** @type {Record<IconName, string>} */
@@ -156,7 +157,8 @@ const CongNoMenu = (() => {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('pointerdown', event => {
       const target = /** @type {Node} */ (event.target);
-      if (current && !current.el.contains(target) && !current.options.opener()?.contains(target)) close(false);
+      if (!current || current.el.contains(target)) return;
+      if (current.options.fromCell || !current.options.opener()?.contains(target)) close(false);
     }, true);
     window.addEventListener?.('scroll', event => {
       if (!current || current.el.contains(/** @type {Node} */ (event.target))) return;

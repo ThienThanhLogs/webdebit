@@ -985,7 +985,8 @@ const CongNoMenu = (() => {
   /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.
    *  @typedef {{ label?: string, aside?: string, items: Item[] }} Group */
   /** `opener` tìm lại nút đã mở: trang vẽ lại thì nút cũ mất, nút mới thay chỗ; trả null thì menu đóng. `name`: tên cho trình đọc màn hình.
-   *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end' }} Options */
+   *  `fromCell`: menu chuột phải của một ô, không phải của nút; bấm lại ô đó cũng là bấm ra ngoài nên menu đóng (nút thì tự đóng ở click của nó).
+   *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end', fromCell?: boolean }} Options */
 
   const EDGE = 8, GAP = 4;
   /** @type {Record<IconName, string>} */
@@ -1121,7 +1122,8 @@ const CongNoMenu = (() => {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('pointerdown', event => {
       const target = /** @type {Node} */ (event.target);
-      if (current && !current.el.contains(target) && !current.options.opener()?.contains(target)) close(false);
+      if (!current || current.el.contains(target)) return;
+      if (current.options.fromCell || !current.options.opener()?.contains(target)) close(false);
     }, true);
     window.addEventListener?.('scroll', event => {
       if (!current || current.el.contains(/** @type {Node} */ (event.target))) return;
@@ -6074,18 +6076,25 @@ globalThis.LichSuCau = (() => {
     if (has) items.push({ label: 'Xóa ghi chú', icon: 'trash', act: 'note-clear', run: api.tracked(async () => { openNote(key, field); await save('', true); }) });
     for (const [other] of notesAt(row, field)) if (other !== field) items.push({ label: `Sửa ghi chú ${nameOf(other)}`, icon: 'edit', act: 'note-hidden', run: () => openNote(key, other) });
     focusCell(cellOf(key, field));   // Esc ở menu thì về ô này
-    CongNoMenu.open({ name: `Ô ${nameOf(field)}, ${contOf(row)}`, opener: () => cellOf(key, field), align, groups: [{ items }] });
+    CongNoMenu.open({ name: `Ô ${nameOf(field)}, ${contOf(row)}`, opener: () => cellOf(key, field), fromCell: true, align, groups: [{ items }] });
   }
   const picksText = cell => { const picked = window.getSelection(); return !picked.isCollapsed && picked.containsNode(cell, true); };
+  // Bấm chuột trái một cái là ô đã mở để sửa, nên người dùng thấy mình mới "đứng ở ô". Chưa gõ gì (chữ còn như lúc mở) thì chuột phải vẫn là
+  // ghi chú; đã gõ thì là đang sửa chữ, để menu của trình duyệt (dán, chép).
+  const CELL_INPUT = '.info-input,.money-input,.fee-own-input';
+  const untouched = input => input.matches(CELL_INPUT) && !input.readOnly && input.value === input.defaultValue;
   // Phím Menu và Shift+F10 của Windows cũng ra sự kiện này. Đang gõ trong ô, đang bôi chữ để chép, điện thoại (chỉ đọc): để menu của trình duyệt.
   root.addEventListener('contextmenu', event => {
-    const spot = spotOf(event.target);
-    if (!spot || event.target.closest('input,select,textarea') || matchMedia('(max-width: 760px)').matches) return;
+    const spot = spotOf(event.target), input = event.target.closest('input,select,textarea');
+    if (!spot || (input && !untouched(input)) || matchMedia('(max-width: 760px)').matches) return;
     const cell = cellOf(spot.key, spot.field);
-    if (picksText(cell)) return;
+    if (!input && picksText(cell)) return;
     event.preventDefault();
     const at = cell.getBoundingClientRect();
-    if (settled()) openMenu(spot, event.clientX > at.left + at.width / 2 ? 'end' : 'start');   // menu mở về phía con chuột
+    if (!settled()) return;
+    // Đóng ô bằng đúng đường Esc của ô đó (ô chuyến, ô tiền, ô cột phí mỗi loại tự nghe): trả chữ cũ, không ghi.
+    input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    openMenu(spot, event.clientX > at.left + at.width / 2 ? 'end' : 'start');   // menu mở về phía con chuột
   });
   root.addEventListener('keydown', event => {
     if (event.key !== 'F2' || !event.shiftKey || event.target.matches('input,select,textarea')) return;
