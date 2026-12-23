@@ -50,6 +50,12 @@ let here = '';   // chỗ người xem đang đứng trên web thật (màn, s�
 
 const screen = () => info.screens.find(s => s.id === $('man').value);
 const host = which => `http://${which}.localhost:${location.port}`;
+// Địa chỉ khung luôn nằm trong máy chủ xem thử: chỉ lấy đường dẫn của `here`, bỏ mọi tên máy lạ; mã màn lấy từ danh sách máy chủ trả.
+const address = which => {
+  if (chosen.nguon !== 'that') return `/${which}/${screen().id}`;
+  const { pathname, search } = new URL(here, host(which));
+  return `${host(which)}/${pathname.replace(/^\/+/, '')}${search}`;
+};
 
 // Mỗi lần nạp là một khung mới, xong mới thay khung cũ: không chớp trắng giữa hai lần lưu, và khung Browser của app Claude
 // không cho chuyển trang một khung hộp cát đã mở (trang trắng). Lần nạp mới hơn thì bỏ lần đang dở.
@@ -66,10 +72,8 @@ function load(which) {
     if (which === chosen.ban && frame.dataset.o) here = frame.dataset.o;
     draw();
   }, { once: true });
-  if (chosen.nguon === 'that') {
-    frame.dataset.o = here;
-    frame.src = host(which) + here;
-  } else frame.src = `/${which}/${$('man').value}`;
+  if (chosen.nguon === 'that') frame.dataset.o = here;
+  frame.src = address(which);
   document.querySelector('main').append(frame);
   draw();
 }

@@ -87,6 +87,11 @@ test('Xem trực tiếp trên Web thật: hai bản luôn ở cùng một chỗ,
     assert.equal(keo, 1, 'lấy main mới một lần');
     assert.equal(await src('Trước'), '/thu-chi.html?so=2', 'nạp lại vẫn đứng ở chỗ đang xem');
 
+    for (const la of ['//may-khac.test/x', '@may-khac.test/x', 'javascript:alert(1)']) {
+      const to = await page.evaluate(`(() => { const cu = here; here = ${JSON.stringify(la)}; const src = address('sau'); here = cu; return src; })()`);
+      assert.equal(new URL(to).host, `sau.localhost:${port}`, la);
+    }
+
     await page.getByRole('button', { name: 'Dữ liệu giả' }).click();
     await page.waitForFunction(() => [...document.querySelectorAll('iframe')].every(frame => /\/(truoc|sau)\/thu-chi$/.test(frame.src)));
     await settled(page);
