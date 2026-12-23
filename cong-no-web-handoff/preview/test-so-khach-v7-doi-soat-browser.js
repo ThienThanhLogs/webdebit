@@ -35,7 +35,8 @@ test('Câu báo thiếu giá nói đúng phạm vi tháng, còn tháng khác th�
   }
   // Dòng sổ gốc không có đơn giá nhưng có Thành tiền: nói rõ số trên màn đang gồm gì.
   assert.match(await text(bar), /^2 chuyến thiếu đơn giá ở T10\/2026, 1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc · 1 ở tháng khác/);
-  assert.match(await page.locator('.month-missing').getAttribute('title'), /1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc/);
+  // Nhãn "tạm tính" cạnh nợ cuối tháng chỉ kể chuyến chưa cộng: dòng đã tính theo Thành tiền của sổ gốc thì không.
+  assert.match(await page.locator('.month-end .tam-tinh').getAttribute('data-tip'), /T10\/2026: 1 chuyến/);
 }, world => {
   world.query = '&loc=thieu-gia';
   world.todayMonth = '2026-12-01';
@@ -55,7 +56,7 @@ test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi
   await settled(page);
   await page.waitForFunction(() => /không còn/.test(document.querySelector('.loc-bar')?.innerText ?? ''));
   assert.match(await text(bar), /^Sổ này không còn chuyến thiếu đơn giá ở tháng nào\./);
-  assert.equal(await page.locator('.month-missing').count(), 0);
+  assert.deepEqual([await page.locator('.todo-filter:visible').count(), await page.locator('.tam-tinh').count()], [0, 0], 'hết việc, hết "tạm tính"');
 }, world => {
   world.query = '&loc=thieu-gia';
   world.todayMonth = '2026-09-01';
@@ -83,11 +84,10 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   await mark(12).click();
   assert.match(await text(page.locator('.ps-pop')), /Bảng chi phí ghi 2\.500\.000 đ Sổ khách đang tính 500\.000 đ Sổ khách tính thiếu 2\.000\.000 đ Thành tiền nếu sửa 7\.500\.000 →.* 9\.500\.000 Giữ như sổ Sửa theo bảng…/);
   await page.keyboard.press('Escape');
-  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp (máy tính bảng mở Đối soát nên bấm sang Chi tiết trước).
-  await page.setViewportSize({ width: 1000, height: 560 });
-  await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();
-  await page.locator('.view-switch [data-recon="false"]').click();
+  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
+  await page.setViewportSize({ width: 800, height: 560 });   // cột rộng theo số nên khung 1000 đã vừa cả bảng này
   await page.locator('.ledger-book.fee-over').waitFor();
+  await page.locator('.todo-filter').click();
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
   assert.equal(await page.evaluate(() => {
@@ -111,9 +111,9 @@ test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi 
   const rows = page.locator('.pay-list tr.pay-row');
   assert.equal(await page.locator('.pay-list thead th').first().innerText(), 'Ngày thu');
   // Ngày serial 46032 = 10/01/2026: đảo lại là 01/10/2026, sau tháng ghi sổ. Web giữ ngày của Sheet và chỉ hỏi.
-  assert.match(await text(rows.nth(0)), /^10\/01\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
+  assert.match(await text(rows.nth(0)), /^10\/01 ?\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
   // Chữ người gõ "1/10/2026 tt": đọc được ngày, không nghi đảo.
-  assert.match(await text(rows.nth(1)), /^01\/10\/2026 .*kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(1)), /^01\/10 ?\/2026 .*kỳ ghi sổ T9\/2026/);
   assert.equal(await rows.nth(1).locator('.pay-swap').count(), 0);
   // Ngày nằm trong tháng: không thêm chữ nào.
   assert.equal(await rows.nth(2).locator('.pay-period').count(), 0);
@@ -127,12 +127,12 @@ test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mớ
   const rows = page.locator('#thang-2026-09 tr.legacy-pay');
   assert.equal(await rows.count(), 2);
   // Ngày mới ngoài tháng ghi sổ: vẫn nói kỳ ghi sổ, không còn "ngày có thể là", không in lại ngày thô của Sheet thành ghi chú.
-  assert.match(await text(rows.nth(0)), /^01\/10\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
+  assert.match(await text(rows.nth(0)), /^01\/10 ?\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
   assert.equal(await rows.nth(0).locator('.pay-swap').count(), 0);
   assert.doesNotMatch(await text(rows.nth(0)), /2026-01-10/);
   assert.equal(await rows.nth(0).locator('td.pay-start').getAttribute('title'), 'Ngày thu đã sửa trên web. Sổ gốc ghi: 10/01/2026');
   // Ghi chú chữ của sổ gốc vẫn còn khi ngày đã sửa.
-  assert.match(await text(rows.nth(1)), /^12\/09\/2026 Sổ gốc 2\.000\.000 tt$/);
+  assert.match(await text(rows.nth(1)), /^12\/09 ?\/2026 Sổ gốc 2\.000\.000 tt$/);
   await rows.nth(0).locator('.row-more').click();
   await page.locator('.cn-menu').getByRole('menuitem').last().click();
   const ask = page.locator('.row-ask');
@@ -148,9 +148,9 @@ test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mớ
 }));
 
 test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng; menu ⋯ đóng khi Esc, bấm ra ngoài hoặc đổi tháng', async () => withPage(async ({ page }) => {
-  assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại 12\.345\.000 đ$/);
+  assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại tạm tính 12\.345\.000 đ$/);
   assert.equal(await page.locator('.page-more .head-item').count(), 0);
-  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T9\/2026 /);
+  assert.match(await text(page.locator('.month-end')), /^Nợ cuối tháng 9 /);
   const more = page.locator('.page-more'), open = () => more.evaluate(node => node.open);
   await more.locator('summary').click();
   assert.equal(await open(), true);
@@ -163,7 +163,7 @@ test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng;
   await more.locator('summary').click();
   await goMonth(page, '2026-10');
   assert.equal(await open(), false, 'đổi tháng');
-  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T10\/2026 /);
+  assert.match(await text(page.locator('.month-end')), /^Nợ cuối tháng 10 /);
   assert.match(await text(page.locator('.book-head .head-item.total')), /12\.345\.000 đ$/);
 }, world => {
   world.todayMonth = '2026-09-01';
@@ -196,14 +196,16 @@ test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái
   world.trips.push(trip(world, 12, '2026-10', '05', '7000000'), trip(world, 13, '2026-12', '05', '7000000'));
 }));
 
-test('Khác Sheet chỉ ở booking: nhãn nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
+test('Khác Sheet chỉ ở booking: chữ rê chuột nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
   const info = page.locator('tr[data-row="trip-11"]'), decide = page.locator('tr[data-row="trip-12"]');
-  assert.match(await text(info.locator('.sheet-tag')), /^Booking đổi Xem Tiền không đổi$/);
-  assert.match(await text(decide.locator('.sheet-tag')), /^KHÁC: ngày Xem$/);
+  // SO-KHACH-MOT-TO-01 (6): khung quanh đúng ô ghi khác, không thêm dòng chữ dưới container nên hàng vẫn cao một dòng. Booking không có cột: khung ở Số container.
+  const box = row => row.locator('.sheet-diff').evaluate(node => [document.querySelectorAll('.ledger-head th')[node.closest('td').cellIndex].textContent.trim(), node.textContent, node.dataset.tip, node.closest('tr').offsetHeight]);
+  assert.deepEqual(await box(info), ['Số container', 'DEMU1234567', 'Khác Sheet: booking\nBấm xem hai bên. Tiền không đổi.', 35]);
+  assert.deepEqual(await box(decide), ['Ngày chuyến', '16/09/2026', 'Khác Sheet: ngày\nBấm xem hai bên.', 35]);
   assert.equal(await info.evaluate(node => node.classList.contains('sheet-info')), true);
   assert.equal(await decide.evaluate(node => node.classList.contains('sheet-info')), false);
-  const ink = row => row.locator('.sheet-tag').evaluate(node => getComputedStyle(node).color);
-  assert.notEqual(await ink(info), await ink(decide));
+  const paint = row => row.locator('.sheet-diff').evaluate(node => getComputedStyle(node).backgroundColor);
+  assert.notEqual(await paint(info), await paint(decide));
   await info.locator('.sheet-diff').click();
   const detail = page.locator('.sheet-detail');
   await detail.waitFor();

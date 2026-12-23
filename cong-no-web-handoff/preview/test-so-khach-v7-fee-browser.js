@@ -54,7 +54,11 @@ test('SK-G7: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột 
   assert.deepEqual(await page.locator('.ledger-head th.fee-h').allInnerTexts(), ['Neo', 'Điện', 'Ghép', 'Khác']);
 }, world => { world.feeColumns = [1, 2, 3]; world.beforeOpen = page => page.addInitScript(() => { try { localStorage.setItem('so-khach.cot-phi-trong', 'an'); } catch { /* about:blank */ } }); }));
 
-test('COT-PHU-PHI-01 + SO-GON-07: tháng mở hiện bảy cột riêng trống, cột hẹp, bảng cuộn ngang, Thành tiền ghim phải; bấm Ẩn thì gọn', async () => withPage(async ({ page }) => {
+test('COT-PHU-PHI-01 + SO-GON-07: bảy cột riêng trống tự ẩn khi làm bảng tràn khung; bấm Hiện thì cột hẹp, bảng cuộn ngang, Thành tiền ghim phải; bấm Ẩn thì gọn', async () => withPage(async ({ page }) => {
+  // SO-KHACH-MOT-TO-01 (5): cột trống mà làm bảng phải cuộn ngang thì mở sổ đã ẩn sẵn, nút trên thanh bảng nói còn bao nhiêu cột.
+  await page.getByRole('button', { name: 'Hiện 7 cột phí trống', pressed: false }).waitFor();
+  assert.deepEqual([await page.locator('.ledger-head th.fee-h').allInnerTexts(), await page.locator('.ledger-book.fee-over').count()], [['Khác'], 0]);
+  await page.getByRole('button', { name: 'Hiện 7 cột phí trống', pressed: false }).click();
   await page.locator('td.fee.own').first().waitFor();
   assert.deepEqual(await page.locator('.ledger-head th.fee-h').evaluateAll(list => list.map(th => th.textContent)),
     ['Lưu bãi', 'Ghép', 'Điện', 'Neo', 'Health + KĐ', 'Phí hủy', 'Sửa bill', 'Khác']);
@@ -154,7 +158,7 @@ test('SK-N5: ô bị cắt "…" có chữ rê chuột đủ chữ; Tuyến cắ
   await reload(page);
   await page.locator('.trip-list tr[data-row]').first().waitFor();
   const cells = await page.evaluate(() => [...document.querySelectorAll('.trip-list td')]
-    .filter(td => [td, ...td.children, ...(td.querySelector('.route-in')?.children ?? [])].some(box => box.scrollWidth > box.clientWidth)).map(td => td.title));
+    .filter(td => [td, ...td.children, ...(td.querySelector('.route-in')?.children ?? [])].some(box => box.clientWidth && box.scrollWidth > box.clientWidth)).map(td => td.title));   // rộng 0: năm của ngày trong năm đang xem, cố ý ẩn
   assert.ok(cells.length >= 24, `phải có ô bị cắt để kiểm (${cells.length})`);
   assert.equal(cells.filter(title => !title).length, 0, 'mọi ô bị cắt có title');
   // Chuyến 200: nơi đi dài, nơi đến ngắn → nơi đi co trước (về bề rộng tối thiểu 2em) rồi nơi đến mới co; chữ rê chuột ghép cả

@@ -194,7 +194,7 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 
 30. Mỗi PC kéo: thay khóa máy của `hao` trong `known_hosts`, chạy task kéo ngày và task kéo giờ một lượt. **Đạt khi** cả hai
     `pull.log` có `PASS` và check của PC, check bản giờ trên healthchecks.io xanh.
-31. Máy Zalo (`msi`): agent đẩy lên đúng tên `hao` (tên tailnet giữ nguyên thì không đổi gì). **Đạt khi** tab Máy chạy có nhịp
+31. Máy Zalo (PC `anhhao`): agent đẩy lên đúng tên `hao` (tên tailnet giữ nguyên thì không đổi gì). **Đạt khi** tab Máy chạy có nhịp
     tim mới.
 32. GitHub: lượt `Deploy hao` kế tiếp xanh với khóa và known_hosts mới.
 33. Diễn tập phục hồi ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): lệnh nhận `/usr/local/sbin/webdebit-restore-report`

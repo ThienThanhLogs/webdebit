@@ -14,13 +14,18 @@ const setup = world => {
     { id: 3, name: 'Khách Ba', status: 'active' }, { id: 4, name: 'Khách Cũ', status: 'active', archived: true }];
   world.books = { 2: { version: 7, total: '25000000' }, 3: { version: 3, total: '0' } };
 };
+// "Chia cho nhiều sổ…" nằm trong menu Thao tác khác của hộp Ghi phiếu thu.
+async function chooseSplit(page) {
+  await page.locator('.entry-more > summary').click();
+  await page.locator('.entry-drawer .entry-split').click();
+}
 // Từ khung Ghi phiếu thu đã gõ ngày, tổng và tham chiếu: mở khung chia, thêm "Khách Hai".
 async function openWithTwo(page) {
   await page.locator('.entry-open').click();
   await page.locator('.entry-drawer .receipt-date').fill(today);
   await page.locator('.entry-drawer .receipt-amount').fill('50.000.000');
   await page.locator('.entry-drawer .receipt-reference').fill('UNC 777');
-  await page.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(page);
   await split(page).locator('.split-form').waitFor();
   await split(page).locator('.split-add').click();
   await split(page).locator('.split-search').fill('hai');
@@ -143,7 +148,7 @@ test('Đóng khi còn phiếu chưa ghi: hỏi trước, giữ lần chia dở; 
   await ask.locator('.split-stop').click();
   assert.equal(await split(page).isHidden(), true);
   await page.locator('.entry-open').click();
-  await page.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(page);
   const text = await split(page).locator('.split-review').innerText();
   assert.match(text, /Khách Thử Sửa: 20\.000\.000[^\n]*Đã ghi PH-001/);
   assert.match(text, /Khách Hai:[^\n]*Không ghi được/);
@@ -184,19 +189,20 @@ test('Đóng khi có phiếu chưa rõ đã lưu: không có nút bỏ; thiếu 
 
 test('Chặn tại chỗ: ngày sau hôm nay, thiếu tổng, chỉ một sổ, phần trống; Esc lần lượt đóng ô tìm, khung', async () => withPage(async ({ page, world }) => {
   await page.locator('.entry-open').click();
-  await page.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(page);
   await split(page).locator('.split-form').waitFor();   // mở khung chờ khóa tab (navigator.locks)
-  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('split-date')), true);
-  await split(page).locator('.split-date').fill('');
-  await split(page).locator('.split-next').click();
-  assert.equal(await split(page).locator('.split-date-error').innerText(), 'Nhập ngày trả.');
-  await split(page).locator('.split-date').fill('01/01/2099');
-  await split(page).locator('.split-next').click();
-  assert.equal(await split(page).locator('.split-date-error').innerText(), 'Ngày trả không được sau hôm nay.');
-  await split(page).locator('.split-date').fill(today);
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('split-total')), true);
+  // Kiểm theo đúng thứ tự ô trên hộp: tổng tiền trước, rồi ngày.
   await split(page).locator('.split-next').click();
   assert.equal(await split(page).locator('.split-total-error').innerText(), 'Nhập tổng tiền khách chuyển.');
   await split(page).locator('.split-total').fill('1.000.000');
+  await split(page).locator('.split-date').fill('');
+  await split(page).locator('.split-next').click();
+  assert.equal(await split(page).locator('.split-date-error').innerText(), 'Nhập ngày thu.');
+  await split(page).locator('.split-date').fill('01/01/2099');
+  await split(page).locator('.split-next').click();
+  assert.equal(await split(page).locator('.split-date-error').innerText(), 'Ngày thu không được sau hôm nay.');
+  await split(page).locator('.split-date').fill(today);
   await split(page).locator('.split-amount[data-index="0"]').fill('1.000.000');
   await split(page).locator('.split-next').click();
   assert.match(await split(page).locator('.split-error').innerText(), /Chọn ít nhất hai sổ/);
@@ -229,7 +235,7 @@ test('Review #675 lần 2: tải lại trang giữa lần chia (có hỏi khi r�
   await reload(page);
   assert.deepEqual(dialogs, ['beforeunload'], 'còn phiếu chưa rõ thì trình duyệt hỏi trước khi rời trang');
   await page.locator('.entry-open').click();
-  await page.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(page);
   const text = await split(page).locator('.split-review').innerText();
   assert.match(text, /Khách Thử Sửa: 30\.000\.000[^\n]*Đã ghi PH-001/);
   assert.match(text, /Khách Hai: 20\.000\.000[^\n]*Chưa rõ đã lưu/);
@@ -282,7 +288,7 @@ test('Sau review #675: thiếu tham chiếu thì kiểm trùng theo số tiền 
 
 test('Sau review #675: bản lưu lần chia hỏng thì tự xóa, báo, nút Chia cho nhiều sổ vẫn mở khung mới', async () => withPage(async ({ page }) => {
   await page.locator('.entry-open').click();
-  await page.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(page);
   await split(page).locator('.split-form').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('webdebit:chia-do')), null);
   assert.match(await page.locator('.cn-toast-text').innerText(), /Bản lưu lần chia nhiều sổ dở bị hỏng nên đã bỏ/);
@@ -313,7 +319,7 @@ test('Review #679: khung chia chỉ mở để ghi ở một tab (navigator.lock
   await other.goto(page.url());
   await other.locator('.book-head').waitFor();
   await other.locator('.entry-open').click();
-  await other.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(other);
   const view = other.locator('.split-drawer .split-review');
   await view.locator('.split-elsewhere').waitFor();
   assert.match(await view.innerText(), /Khung chia nhiều sổ đang mở ở tab khác/);
@@ -324,7 +330,7 @@ test('Review #679: khung chia chỉ mở để ghi ở một tab (navigator.lock
   await split(page).locator('.split-review .split-close').click();
   await split(page).locator('.split-ask .split-stop').click();
   await other.locator('.entry-open').click();
-  await other.locator('.entry-drawer .entry-split').click();
+  await chooseSplit(other);
   await other.locator('.split-drawer .split-save').waitFor();
   assert.equal(await other.locator('.split-drawer .split-elsewhere').count(), 0);
   await other.locator('.split-drawer .split-save').click();
@@ -394,7 +400,7 @@ test('Review #679: bản lưu đúng cú pháp JSON mà sai kiểu (số tiền 
         totalVnd: change.totalVnd ?? (change.amountVnd ? '3000000' : '3000000'), parts }));
     }, broken);
     await page.locator('.entry-open').click();
-    await page.locator('.entry-drawer .entry-split').click();
+    await chooseSplit(page);
     await split(page).locator('.split-form').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('webdebit:chia-do')), null, JSON.stringify(broken));
     assert.match(await page.locator('.cn-toast-text').innerText(), /bị hỏng nên đã bỏ/);
@@ -408,7 +414,7 @@ test('Review #679 lần 2: tab đầu đóng khung, tab sau sửa số rồi ghi
     await tab.locator('.entry-drawer .receipt-date').fill(today);
     await tab.locator('.entry-drawer .receipt-amount').fill('50.000.000');
     await tab.locator('.entry-drawer .receipt-reference').fill('UNC 900');
-    await tab.locator('.entry-drawer .entry-split').click();
+    await chooseSplit(tab);
     await tab.locator('.split-drawer .split-form').waitFor();
     for (const name of ['hai', 'ba']) {
       await tab.locator('.split-drawer .split-add').click();
@@ -421,7 +427,7 @@ test('Review #679 lần 2: tab đầu đóng khung, tab sau sửa số rồi ghi
   };
   const reopen = async tab => {
     await tab.locator('.entry-open').click();
-    await tab.locator('.entry-drawer .entry-split').click();
+    await chooseSplit(tab);
     await tab.locator('.split-drawer').waitFor({ state: 'visible' });   // mở khung chờ khóa tab
   };
   // Lượt 1: tab A ghi được sổ đang mở, sổ Hai bị từ chối; A đóng, ghi sau.

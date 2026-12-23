@@ -2,7 +2,7 @@
 
 Trạng thái: **ĐÃ CHỐT** (người dùng, chat 20/11/2026: "làm theo đề xuất" cho Q1–Q6 ở [cuối spec](#câu-hỏi-đã-chốt)). Chưa code. Quyết định đi kèm: [`ZALO-AGENT-01`](../docs/decisions/zalo-agent-01.md).
 
-Spec này gom 6 cải tiến cho đường dữ liệu Zalo ở máy có Zalo (`msi`) và phía `hao`:
+Spec này gom 6 cải tiến cho đường dữ liệu Zalo ở máy có Zalo (PC `anhhao` từ 23/12/2026, trước đó `msi`) và phía `hao`:
 
 1. [Con trỏ theo revision](#phần-1-tiến-trình-nền-và-con-trỏ-theo-revision)
 2. [Một kênh đẩy chung](#phần-2-một-kênh-đẩy-chung)

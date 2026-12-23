@@ -5,25 +5,21 @@
 (window.SoKhachV7LiveParts ??= {}).sheet = ctx => {
   'use strict';
   const { root, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot } = ctx;
-    // DUYET-TAI-HANG-01 (9/11/2026): chuyến mới duyệt ngay ở hàng của nó; thanh việc chỉ báo số và nút "Đến chuyến".
+    // DUYET-TAI-HANG-01 (9/11/2026): chuyến mới duyệt ngay ở hàng của nó. Tháng nào có thì viên tháng có chấm, nút "Cần xử lý" lọc ra các
+    // hàng đó (SO-KHACH-MOT-TO-01 (6)): không còn dải "n chuyến mới chờ duyệt" nhắc lại điều bảng đã nói.
     const newRows = data => (data.sheet_sync?.items ?? []).filter(item => item.sync_state === 'NEW' && item.source_row != null);
-    function newStrip(data, active) {
-      const count = active ? newRows(data).length : 0;
-      return count ? `<div class="price-strip sheet-new-strip"><span><strong>${count}</strong> chuyến mới từ Sheet chờ duyệt</span><button type="button" class="sheet-new-next">Đến chuyến${count > 1 ? ' tiếp' : ''}</button></div>` : '';
-    }
-    // SO-GON-06: dải "cần xem" là một ô trong thanh việc.
-    function decorateNew(data, active) {
-      root.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', newStrip(data, active));
-    }
+    // Mọi ô có khung của một dòng cùng mở một khung đối chiếu, nên cùng đổi trạng thái mở, đóng.
+    const markOpen = (row, open) => row.querySelectorAll('.sheet-diff').forEach(item => item.setAttribute('aria-expanded', String(open)));
+    const closeSheetDetail = (detail, back = false) => {
+      const row = detail.previousElementSibling;
+      detail.remove();
+      markOpen(row, false);
+      if (back) row.querySelector('.sheet-diff')?.focus({ preventScroll: true });
+    };
     const openSheetDetail = button => {
       const trip = ctx.snapshot.sheet_sync.items[Number(button.dataset.index)];
       const tableRow = button.closest('tr');
-      if (tableRow.nextElementSibling?.classList.contains('sheet-detail')) {
-        tableRow.nextElementSibling.remove();
-        button.textContent = 'Xem';
-        button.setAttribute('aria-expanded', 'false');
-        return;
-      }
+      if (tableRow.nextElementSibling?.classList.contains('sheet-detail')) { closeSheetDetail(tableRow.nextElementSibling); return; }
       // Ô khác nhau đứng trước, mỗi ô đặt chữ trên web cạnh chữ trên Sheet; các ô giống nhau gom một dòng chữ nhạt bên dưới.
       const changedFields = [], sameFields = [];
       for (const field of ['carrier', 'shipper', 'event_date', 'origin', 'destination', 'booking']) {
@@ -40,17 +36,24 @@
       }
       const info = tableRow.classList.contains('sheet-info');
       const heading = info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
-      const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>↳ ${heading}</strong><span>${escape(trip.container)}</span></div>`
+      const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>${heading}</strong><span>${escape(trip.container)}</span><button type="button" class="sheet-detail-close">Đóng</button></div>`
         + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
-      button.textContent = 'Đóng';
-      button.setAttribute('aria-expanded', 'true');
+      markOpen(tableRow, true);
     };
     root.addEventListener('click', event => {
-      const button = event.target.closest('.sheet-diff');
+      const button = event.target.closest('.sheet-diff,.sheet-detail-close');
       if (!button) return;
       event.stopImmediatePropagation();
-      openSheetDetail(button);
+      if (button.matches('.sheet-diff')) openSheetDetail(button); else closeSheetDetail(button.closest('.sheet-detail'), true);
+    });
+    // Esc đóng khung đang mở, khi đứng trong khung hay ở dòng của nó.
+    root.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.target.matches('input,select,textarea')) return;
+      const row = event.target.closest('tr'), detail = row?.matches('.sheet-detail') ? row : row?.nextElementSibling?.matches('.sheet-detail') ? row.nextElementSibling : null;
+      if (!detail) return;
+      event.preventDefault();
+      closeSheetDetail(detail, true);
     });
     root.addEventListener('click', api.tracked(async event => {
       const action = event.target.closest('[data-sheet-decision]');
@@ -71,9 +74,7 @@
         // Lấy ngày Sheet = sửa ô ngày như gõ tay: hỏi khi sang tháng khác.
         const dateCell = root.querySelector(`td.info-edit[data-kind="${CSS.escape(trip.existing_kind)}"][data-id="${CSS.escape(String(trip.existing_id))}"][data-field="event_date"]`);
         if (!dateCell) { detailNotice('Dòng này không sửa được ngày ở đây.'); return; }
-        detail.remove();
-        const diffButton = row.querySelector('.sheet-diff');
-        if (diffButton) { diffButton.textContent = 'Xem'; diffButton.setAttribute('aria-expanded', 'false'); }
+        closeSheetDetail(detail);
         ctx.openInfoEdit(dateCell);
         const input = dateCell.querySelector('input');
         input.value = dateText(trip.event_date);
@@ -95,23 +96,11 @@
     // Duyệt một chuyến tại hàng: cùng lệnh /api/v7/sheet/approve, chỉ dòng đó (source_rows). Chưa rõ kết quả thì bấm lại
     // gửi đúng khóa cũ để không dán trùng. Chuyến vào sổ chưa có giá nên tổng còn nợ không đổi lúc duyệt.
     const rowApprovals = new Map();
-    let newJump = 0;
     const flash = row => { row.classList.remove('ps-flash'); void row.offsetWidth; row.classList.add('ps-flash'); };
     root.addEventListener('click', api.tracked(async event => {
-      const button = event.target.closest('.sheet-row-approve,.sheet-new-next');
+      const button = event.target.closest('.sheet-row-approve');
       if (!button || button.disabled || !ctx.snapshot) return;
       const items = newRows(ctx.snapshot);
-      if (button.matches('.sheet-new-next')) {
-        if (!items.length) return;
-        const item = items[newJump++ % items.length];
-        ctx.showMonth(monthKey(item.event_date));
-        const row = root.querySelector(`tr[data-sheet-new="${CSS.escape(String(item.source_row))}"]`);
-        if (!row) return;
-        row.scrollIntoView({ block: 'center' });
-        flash(row);
-        row.querySelector('.sheet-row-approve')?.focus();
-        return;
-      }
       if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
       const sourceRow = Number(button.dataset.sourceRow);
       const item = items.find(entry => entry.source_row === sourceRow);
@@ -147,7 +136,6 @@
     // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
     const removedRows = data => data.sheet_sync?.removed_items ?? [];
     const keepRequests = new Map();
-    let removedJump = 0;
     function decorateRemoved(data, active) {
       const items = active ? removedRows(data) : [];
       for (const item of items) {
@@ -155,26 +143,14 @@
         if (!row) continue;
         row.classList.add('sheet-removed');
         row.title = 'Booking không còn dòng này. Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ.';
-        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">Sheet không còn dòng này</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
+        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">Sheet không còn dòng này</span><span class="sheet-removed-when">Máy tự xóa sau khoảng 1 giờ</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
       }
-      if (items.length) root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip sheet-removed-strip">Sheet không còn dòng của <strong>${items.length}</strong> chuyến đang tính trên web. Máy tự xóa sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ. <button type="button" class="sheet-removed-next">Xem</button></div>`);
     }
     root.addEventListener('click', api.tracked(async event => {
-      const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep,.sheet-removed-next');
+      const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep');
       if (!button || !ctx.snapshot) return;
       event.stopImmediatePropagation();
       const items = removedRows(ctx.snapshot);
-      if (button.matches('.sheet-removed-next')) {
-        if (!items.length) return;
-        // SO-GON-04: chuyến nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
-        const item = items[removedJump++ % items.length];
-        ctx.showMonth(monthKey(item.month));
-        const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
-        if (!row) return;
-        row.scrollIntoView({ block: 'center' });
-        row.nextElementSibling?.querySelector('.sheet-removed-delete')?.focus();
-        return;
-      }
       const item = items.find(entry => String(entry.trip_id) === button.dataset.trip);
       if (!item) return;
       if (button.matches('.sheet-removed-keep')) {
@@ -261,5 +237,5 @@
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { newTripsAfterRender: decorateNew, removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
 };

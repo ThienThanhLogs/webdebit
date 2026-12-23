@@ -1,59 +1,82 @@
-/* Sổ khách V7 bản live — hai kiểu xem bảng chuyến (SO-DOI-SOAT-01, specs/v7-so-khach-doi-soat.md). Đối soát: container, hãng tàu, ngày,
- * tuyến và Thành tiền; mỗi việc còn thiếu của chuyến là một nhãn nói lý do ngay cạnh Thành tiền: thiếu giá, thiếu cước thì bấm nhãn là tới
- * đúng ô phải gõ (về Chi tiết), phụ phí cần xem thì mở hộp trả lời ngay tại nhãn. Chi tiết: bảng như cũ.
- * Chưa bấm nút thì máy tính bảng (761–1100px, bảng Chi tiết không vừa khung) xem Đối soát, máy tính xem Chi tiết; đã bấm thì theo lựa chọn đó
- * tới khi tải lại trang. Cột ẩn chỉ có bề ngang 0 nên số ô của hàng, chép vùng và các phần tìm ô theo cột không đổi. */
+/* Sổ khách V7 bản live — nút "Cần xử lý (n)" của bảng chuyến (SO-KHACH-MOT-TO-01 (6)) và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
+ * Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
+ * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
-  const { root, redraw, columns, escape } = ctx;
+  const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
-  let chosen = null;   // true: Đối soát, false: Chi tiết, null: theo khổ màn
-  const reconOn = () => !match('(max-width: 760px)') && (chosen ?? match('(max-width: 1100px)'));
 
-  const viewButtons = () => {
-    const on = reconOn();
-    const button = (recon, label, note, path) => `<button type="button" data-recon="${recon}" aria-pressed="${recon === on}" aria-label="${label}" data-tip="${label}\n${note}">`
-      + `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button>`;
-    return '<div class="view-switch" role="group" aria-label="Kiểu xem bảng chuyến">'
-      + button(true, 'Đối soát', 'Ẩn giá, phụ phí, VAT', '<path d="M4 6.5 5.5 8 8 5M4 12.5 5.5 14 8 11M4 18.5 5.5 20 8 17M12 6.5h8M12 12.5h8M12 18.5h8"/>')
-      + button(false, 'Chi tiết', 'Thêm giá, phụ phí, VAT', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.5h18M9 9.5V20M15 9.5V20"/>') + '</div>';
-  };
+  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, Sheet không còn dòng.
+  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.sheet-row-approve,.booking-missing-go';
+  let todoIn = null;   // khối tháng (id) đang lọc; sang tháng khác thì về đủ bảng
+  const card = () => root.querySelector?.('.trip-card') ?? null;
+  const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
+  const seen = node => node.getClientRects().length > 0;
 
-  // Việc phải gõ ở một ô đang ẩn: [ô phải tới, chữ trên nhãn, chú thích]. Câu hỏi phụ phí lấy chữ từ dấu ở ô Khác (so-khach-v7-ps-ui.js).
-  // Chờ kiểm, đã loại, chờ duyệt đã có nhãn sẵn ở ô Thành tiền.
-  const TODO = { price: ['td.unit-price.missing', 'chưa giá', 'Chưa có giá\nBấm để tới ô giá'],
-    ocean: ['td.fee-ask', 'thiếu cước', 'Chưa trừ cước tàu, đang cao hơn số phải thu\nBấm để tới ô Cước tàu'] };
-  const todoTag = (data, text, tip) => `<button type="button" class="trip-todo cn-tag is-warning" ${data} data-tip="${escape(tip)}" data-tip-align="end">${escape(text)}</button>`;
-  function todoLabels(row) {
-    const key = escape(row.dataset.row), ask = row.querySelector('.ps-mark')?.dataset;
-    const tags = Object.entries(TODO).filter(([, [selector]]) => row.querySelector(selector))
-      .map(([name, [, text, tip]]) => todoTag(`data-todo="${name}" data-todo-row="${key}"`, text, tip));
-    if (ask) tags.push(todoTag(`data-ps-row="${key}" aria-haspopup="dialog" aria-expanded="false"`, ask.why, ask.tip));
-    if (!tags.length) return;
-    // Nhãn lấy phần còn lại bên trái số. Nút ⋯ ở lại làm con trực tiếp của ô (CSS đặt nó tuyệt đối theo ô).
-    const amount = row.lastElementChild, due = document.createElement('div');
-    due.className = 'trip-due';
-    due.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
-    due.insertAdjacentHTML('afterbegin', `<span class="trip-todos">${tags.join('')}</span>`);
-    amount.prepend(due);
+  function todoRows(box) {
+    const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
+    box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
+    box.querySelectorAll('tr.sheet-removed').forEach(row => rows.add(row));
+    return rows;
   }
-
   function viewAfterRender() {
-    const hidden = columns.hidden();
-    if (typeof root.querySelectorAll !== 'function') return;
-    root.querySelector('.ledger-book')?.classList.toggle('is-recon', hidden.length > 0);
-    if (!hidden.length) return;
-    const count = columns.count();
-    for (const row of root.querySelectorAll('.trip-card tr')) {
-      if (row.matches('.subtotal')) { [...row.cells].slice(1, -1).forEach(cell => cell.classList.add('col-off')); continue; }
-      if (row.cells.length !== count) continue;
-      for (const index of hidden) row.cells[index].classList.add('col-off');
-      if (row.dataset.row) todoLabels(row);
-    }
+    const box = card(), button = box?.querySelector('.todo-filter');
+    if (!button) return;
+    const rows = todoRows(box), month = box.closest('section').id;
+    const done = todoIn === month && !rows.size;
+    if (todoIn !== month || done) todoIn = null;
+    rows.forEach(row => row.classList.add('todo-row'));
+    button.hidden = !rows.size;
+    button.textContent = `Cần xử lý (${rows.size})`;
+    button.setAttribute('aria-pressed', String(todoIn !== null));
+    box.classList.toggle('is-todo', todoIn !== null);
+    if (done) showNotice(`Tháng ${Number(month.slice(-2))} không còn chuyến cần xử lý.`);
   }
-  // Khoảng còn thấy của một hàng, giữa hai cột ghim. Dòng cộng và dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn.
-  const openSpan = row => ({ right: row.lastElementChild.getBoundingClientRect().left,
-    left: getComputedStyle(row.cells[1]).position === 'sticky' ? row.cells[1].getBoundingClientRect().right : row.closest('.trip-body-scroll').getBoundingClientRect().left });
+  // Tới ô phải làm đầu tiên của các dòng đang lọc; dòng không có ô nào làm được ở đây (sổ gốc không sửa được) thì bỏ qua.
+  function firstTodo(box) {
+    const at = [...box.querySelectorAll(`.todo-row :is(${MARKS})`)].find(mark => seen(mark) && mark.matches('[tabindex],button,a'));
+    at?.focus({ preventScroll: true });
+    at?.scrollIntoView({ block: 'nearest' });
+  }
+  function setTodo(on) {
+    const box = card();
+    if (!box) return;
+    todoIn = on ? box.closest('section').id : null;
+    viewAfterRender();
+    if (on && !match('(max-width: 760px)')) firstTodo(box); else box.querySelector('.todo-filter')?.focus({ preventScroll: true });
+  }
+  // "Đến cont tiếp" đang lọc mà sang cont của tháng khác: tháng mới vẫn lọc, đi hết các cont mà không phải bấm lại (so-khach-v7-ps-ui.js).
+  function keepTodo() {
+    const box = card();
+    if (box) { todoIn = box.closest('section').id; viewAfterRender(); }
+  }
+  // Đang lọc mà vừa ghi giá xong (Enter): sang ô thiếu giá kế tiếp, hết bảng thì quay lại từ đầu; không còn ô nào thì báo. Trả về true khi đã
+  // lo xong tiêu điểm (so-khach-v7-edit-ui.js).
+  function nextPrice(cell) {
+    const box = card();
+    if (todoIn === null || !cell?.matches('td.unit-price') || !box) return false;
+    const cells = [...box.querySelectorAll('.trip-list td.unit-price')].filter(td => seen(td) && (td === cell || td.matches('.missing.editable,.missing.info-edit')));
+    const at = cells.indexOf(cell), next = cells[at + 1] ?? cells[0];
+    if (next === cell) { cell.focus({ preventScroll: true }); showNotice(`Đã đủ giá tháng ${Number(todoIn.slice(-2))}.`); return true; }
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  root.addEventListener('click', event => { if (event.target.closest('.todo-filter')) setTodo(todoIn === null); });
+  // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
+  const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
+  root.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || todoIn === null || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
+    event.preventDefault();
+    setTodo(false);
+  });
+
+  // Khoảng còn thấy của một hàng, giữa hai cột ghim. Dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn. Dòng tổng ghim ô đầu.
+  const openSpan = row => {
+    const foot = row.closest('.trip-foot'), pin = row.cells[foot ? 0 : 1];
+    return { right: row.lastElementChild.getBoundingClientRect().left,
+      left: getComputedStyle(pin).position === 'sticky' ? pin.getBoundingClientRect().right : (foot ?? row.closest('.trip-body-scroll')).getBoundingClientRect().left };
+  };
   const textBox = td => {
     const text = document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode();
     if (!text) return null;
@@ -64,7 +87,7 @@
   // SO-GON-08 mục 31: bảng cuộn ngang dừng giữa một cột thì cột ghim che một phần con số, đọc nhầm thành số khác ("81.200" của
   // 81.200.000). Ô có chữ số bị che hiện "…" ở phía còn thấy; cuộn tới đủ ô thì số hiện lại. Chữ trong ô giữ nguyên (chép, trình đọc màn).
   function markCutNumbers() {
-    const cells = [...root.querySelectorAll('.trip-body-scroll tr>td.num:not(:last-child)')];
+    const cells = [...root.querySelectorAll(':is(.trip-body-scroll,.trip-foot.is-over) tr>td.num:not(:last-child)')];
     const sides = cells.map(td => {
       const { left, right } = openSpan(td.parentElement), shown = textBox(td);
       if (!shown) return '';
@@ -73,14 +96,15 @@
     });
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
   }
-  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
+  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, kể cả ở dòng chờ vào sổ; ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
   // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
-  const CUT = '.trip-list td:not(.col-off),.pay-note';
+  const CUT = '.trip-list td,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing)>td,.pay-note';
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
-    // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con.
+    // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con; phần cố ý ẩn (rộng 0: năm của ngày trong năm đang xem) thì không tính.
     const cut = text && !box.querySelector('input')
-      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.scrollWidth > part.clientWidth);
+      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
+        && getComputedStyle(part).overflowX !== 'visible');   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
     const own = box.title && box.dataset.cutTitle !== '1';
     if (cut) {
       if (!own) box.title = text;
@@ -113,28 +137,10 @@
   // Sự kiện cuộn không nổi lên, nghe ở pha bắt.
   root.addEventListener('scroll', event => { if (event.target.matches?.('.trip-body-scroll')) markCutNumbers(); }, { capture: true, passive: true });
 
-  root.addEventListener('click', event => {
-    const choice = event.target.closest('.view-switch button');
-    if (choice) {
-      const recon = choice.dataset.recon === 'true';
-      if (recon === reconOn()) return;
-      chosen = recon;
-      redraw();
-      root.querySelector(`.view-switch [data-recon="${recon}"]`)?.focus({ preventScroll: true });
-      return;
-    }
-    const todo = event.target.closest('.trip-todo[data-todo]')?.dataset;
-    if (!todo) return;
-    chosen = false;
-    redraw();
-    const cell = root.querySelector(`.trip-list tr[data-row="${CSS.escape(todo.todoRow)}"]`)?.querySelector(TODO[todo.todo][0]);
-    cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    cell?.focus({ preventScroll: true });
-  });
   // Chú thích nút Làm mới đọc câu trạng thái của Sheet ngay lúc rê chuột hay Tab tới: thanh hẹp cắt câu báo lỗi thì ở đây vẫn đủ chữ.
   for (const type of ['pointerover', 'focusin']) root.addEventListener(type, event => {
     const refresh = event.target.closest?.('#refresh-data');
     if (refresh) refresh.dataset.tip = `Làm mới từ Sheet\n${document.querySelector('#updated-at')?.textContent ?? ''}`;
   });
-  Object.assign(ctx, { reconOn, viewButtons, viewAfterRender, markCut });
+  Object.assign(ctx, { viewButtons, viewAfterRender, keepTodo, nextPrice, markCut });
 };

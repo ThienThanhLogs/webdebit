@@ -27,8 +27,8 @@ function sandboxCsp() {
   return [...block[1].matchAll(/"([^"]*)"/g)].map(m => m[1]).join('');
 }
 
-function reader(ref) {
-  if (!ref) return name => fs.readFileSync(path.join(PREVIEW, name), 'utf8');
+function reader(ref, files) {
+  if (!ref) return name => files[name] ?? fs.readFileSync(path.join(PREVIEW, name), 'utf8');
   return name => execFileSync('git', ['show', `${ref}:cong-no-web-handoff/preview/${name}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
 }
 
@@ -37,8 +37,9 @@ const scriptText = code => code.replace(/<\/script/gi, '<\\/script').replace(/<!
 const inlineScript = code => `<script>\n${scriptText(code)}\n</script>`;
 const inlineStyle = css => `<style>\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`;
 
-function build({ page, data, ref }) {
-  const read = reader(ref);
+// `files`: nội dung thay cho file trên đĩa (tên → chữ), để xem gói Sổ khách vừa gộp mà không ghi đè file gói.
+function build({ page, data, ref, files = {} }) {
+  const read = reader(ref, files);
   let html = read(page);
   const own = name => !/^(?:[a-z]+:)?\/\//i.test(name) && !name.startsWith('data:');
   html = html.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/g, (all, name) => (own(name) ? inlineStyle(read(name)) : all));

@@ -28,6 +28,7 @@ Việc cần tới đâu thì đọc tới đó. Đọc thiếu luật của kh�
 3. Câu trả lời [phản biện](../../../docs/ux-guidelines.md#phản-biện-trước-khi-sửa). Có đánh đổi đáng kể thì nói với người dùng trước, kèm một con số và cách tốt hơn.
 4. Màn hay khối mới: đo xem người ta đang làm việc đó ở đâu, nhanh tới đâu, từ Lịch sử thao tác (`/api/v7/activity?day=yyyy-mm-dd`, chỉ đọc). Trang Chưa giá (PR 1072, 18/12/2026) làm xong phải bỏ vì đoán "gõ giá mất công" mà không đo: người nhập gõ thẳng ở Sổ khách, mỗi giá chừng 2 giây.
 5. Thay đổi lớn: hai phương án khác nhau về cách tổ chức thông tin, không chỉ khác màu. Hỏi chọn thì kèm hình (AskUserQuestion có phác thảo, hoặc bản bấm thử).
+6. **Mở trang xem trực tiếp trước khi sửa dòng đầu tiên** (người dùng chốt 23/12/2026): chạy nền `node scripts/xem-truc-tiep.js` từ worktree đang sửa, mở địa chỉ nó in ra trong khung Browser kèm `#<màn>`, nói một câu cho người dùng biết là đang mở. Trang tự nạp lại mỗi lần lưu, có nút Trước / Sau; người dùng góp ý ngay lúc đang sửa ([cách làm](../../../docs/development.md#xem-trực-tiếp-lúc-đang-sửa)).
 
 ## Bẫy đã gặp
 

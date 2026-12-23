@@ -1,5 +1,7 @@
 # Sổ khách: thanh trên bảng chuyến chỉ dùng hình (THANH-CHUYEN-01)
 
+**Cập nhật 23/12/2026:** thứ tự nút trên thanh và hai nút Đối soát, Chi tiết đã thay, theo [Sổ khách: một tờ](so-khach-mot-to.md).
+
 Trạng thái: ĐÃ CHỐT hướng chỉ dùng hình, tối giản (người dùng, 19/12/2026); chi tiết là cách làm của Claude. [Quyết định](../docs/decisions/thanh-chuyen-01.md).
 
 ## Người dùng và luồng

@@ -816,7 +816,7 @@ từ 30/10) kéo cùng hộp chờ, **đã cài cùng ngày**, kéo 04:40 ([nh�
 và khóa), O4, O5 cho PC đó. Cùng ngày thêm PC thứ ba (máy làm việc chính từ 31/10) theo đúng các bước đó, kéo 04:50
 ([nhật ký](deploys/2026-10-31-v7-backup-pull-pc3.md)). Ngày 10/12/2026 người dùng thôi dùng PC thứ hai (`desktop`) để kéo:
 `hao` đã gỡ khóa SSH, khóa age và nhãn máy canh của nó ([nhật ký](deploys/2026-12-10-thoi-keo-desktop.md)); còn PC
-`anhhao` (04:30) và `msi` (04:50). Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
+`anhhao` (04:30); `msi` thôi kéo từ 23/12/2026, khóa SSH của nó còn giữ. Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
 script kéo từ commit có `config` kéo cả hai họ, bản cũ hơn bỏ qua gói cấu hình.
 
 | Mục | Chọn | Lý do |
@@ -2705,6 +2705,65 @@ Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
+### Bot WeChat (bổ sung 23/12/2026)
+
+Cả bốn bước ĐÃ CHẠY trên `hao` 23/12/2026 ([nhật ký](deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)), chủ sổ duyệt từng phần
+([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)). Phép kiểm bắt được gì
+và không bắt được gì: [spec](../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì).
+
+**Bước 1 và 2 làm trước khi merge**, vì merge là tự triển khai. Mã cũ bỏ qua cả drop-in lẫn hai link nên làm sớm không đổi gì (đã diễn tập). Merge trước
+thì lượt máy canh kế gửi email "máy canh không có quyền đọc" vào check chính.
+
+1. **Cho máy canh đọc đúng một file.** `/etc/systemd/system/v7-watchdog.service.d/bot-wechat.conf` (root, 644):
+
+   ```ini
+   # CANH-BAO-01 bo sung 23/12/2026: may canh doc dung mot file trang thai cua bot WeChat, chi doc.
+   # Thu muc cua bot giu 0750, khong doi quyen file nao. Dau "-": chua co file thi may canh van chay.
+   [Service]
+   BindReadOnlyPaths=-/srv/v7/wechat-bot/status.json:/run/v7-bot-status/wechat.json
+   Environment=WEBDEBIT_WECHAT_BOT_STATUS=/run/v7-bot-status/wechat.json
+   ```
+
+   `systemd-analyze verify /etc/systemd/system/v7-watchdog.service`, `daemon-reload`, `systemctl start v7-watchdog.service`; lượt đó
+   phải ra dòng JSON như lượt trước. **Không ra dòng nào hay unit lỗi `226/NAMESPACE` là cả máy canh đã ngừng, không riêng phần WeChat:** xóa drop-in,
+   `daemon-reload`, chạy lại ngay. `systemd-analyze verify` không bắt được lỗi này.
+2. **Hai check riêng, bắt buộc.** Chủ sổ tạo trên healthchecks.io, cả hai chu kỳ 15 phút, bật email:
+   - `webdebit bot WeChat`, thời gian chờ **20 phút**: `hao` tắt hay máy canh ngừng thì check này báo sau 35 phút (các check khác 60 phút);
+   - `webdebit bot WeChat trong ngày`, thời gian chờ 45 phút.
+
+   Thêm vào `alert.env` (backup trước, giữ `root:v7app` 640) `WEBDEBIT_ALERT_PING_URL_WECHAT=…`, `WEBDEBIT_ALERT_PING_URL_WECHAT_DEM=…`. Check mới chưa
+   nhận ping nào thì không tự báo quá hạn. Thiếu link thứ nhất: lỗi bot dừng về check chính và **mất email nếu check chính đang đỏ**. Thiếu link thứ hai: phần
+   trong ngày chỉ ghi journal.
+3. **Merge, rồi kiểm sau `Deploy hao`:** `systemctl start v7-watchdog.service`, `journalctl -u v7-watchdog.service -n 3 -o cat` có `"checks": 8` (trước là 6)
+   và không có câu "Bot WeChat". Thử email từng check bằng lệnh `systemd-run`
+   ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh), thay `--dry-run` bằng `--test-fail wechat`, rồi `--test-fail wechatdem`.
+4. **Dừng thử, có hẹn với người đang dùng bot:** `systemctl stop v7-wechat-kenh`, ghi giờ, chờ email, `start` lại, chờ email hết lỗi. Làm lại với
+   `v7-wechat-bot`. Ghi hai khoảng thời gian vào nhật ký.
+
+Ngưỡng 15 phút, máy canh 15 phút một lượt: đúng mục tiêu 35 phút. Đổi ngưỡng: `WEBDEBIT_ALERT_WECHAT_MINUTES=<3 tới 15>`.
+
+**Cách gắn này chỉ đúng khi máy canh là oneshot.** Bot thay file bằng `rename` mỗi phút; mỗi lượt máy canh gắn lại nên thấy bản mới nhất, nhưng trong một lượt
+thì bản đã gắn đứng yên. Đổi máy canh thành tiến trình chạy mãi thì phải đổi cách gắn, không thì bot luôn trông như im.
+
+| Tình huống (đã diễn tập trên systemd 259) | Máy canh làm gì |
+|---|---|
+| Bot chưa ghi file, mất file hay mất cả thư mục bot | Vẫn chạy, báo "không có file"; có file lại thì tự hết |
+| File mất quyền đọc, hay chưa có drop-in | Vẫn chạy, báo "máy canh không có quyền đọc" |
+| `hao` vừa khởi động lại, `/run` trống | systemd tự dựng lại điểm gắn, không phải làm gì |
+| Không dựng được điểm gắn (có file tên `/run/v7-bot-status`), hay drop-in thiếu dấu `-` lúc chưa có file | **Unit lỗi 226, mọi nhóm ngừng báo**; chỉ còn email quá hạn của healthchecks.io |
+
+Ngoài unit, `/run/v7-bot-status/wechat.json` là file trống, nên chạy tay bằng `sudo -u v7app` sẽ báo "không có file": dùng `systemctl start v7-watchdog.service`,
+hoặc thêm hai dòng của drop-in vào `systemd-run` bằng `-p`.
+
+**Quay lại, theo đúng thứ tự** (xóa drop-in trước thì mã mới báo nhầm; để hai check chạy mà mã cũ không ping thì chúng báo quá hạn):
+
+1. Chủ sổ bấm Pause hai check WeChat.
+2. Quay mã về bản trước (revert PR, hoặc quay tay theo [Rollback](hao-auto-deploy.md#rollback)); `"checks"` về 6.
+3. Xóa drop-in, `daemon-reload`, `systemctl start v7-watchdog.service` ra dòng JSON như trước; xóa hai dòng link.
+
+`Deploy hao` tự quay lại vì kiểm sống lỗi cũng là bước 2: quá 35 phút chưa lên lại được thì Pause hai check. Làm lại từ đầu: đặt lại drop-in và hai link trước, rồi mới
+lên mã; ping đầu tiên tự bỏ Pause. Tắt hẳn bot có chủ ý (`systemctl disable --now v7-wechat-bot v7-wechat-kenh`) thì máy canh tự im, không cần Pause.
+
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
 
 Mã đọc (`tools/v7_smart_watch.py`) lên bằng `Deploy hao`; chưa cài timer thì thư mục kết quả không có và phép kiểm im. Đọc SMART
@@ -3465,7 +3524,7 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Một bot hết phiên:** nhật ký kênh ghi `<file tài khoản> login_required session_expired`; người có `owner` trong file đó quét lại QR.
 
-**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
+**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh canh hai unit này từ 23/12/2026 ([cách cài và quay lại](#bot-wechat-bổ-sung-23122026)).
 
 **Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và hai gói phông `fonts-noto-core`, `fonts-noto-cjk`; thiếu một thứ thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
 

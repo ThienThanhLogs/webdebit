@@ -1,5 +1,5 @@
 /* Sổ khách V7 bản live — Một lần chuyển cho nhiều sổ (PHIEU-WEB-01 mục 2). Khung riêng cùng mẫu khung Ghi phiếu thu (ngoài #app),
- * mở từ nút "Một lần chuyển cho nhiều sổ…" của khung đó. Người nhập tổng tiền chuyển, ngày, hình thức, tham chiếu, rồi chia cho
+ * mở từ mục "Một lần chuyển cho nhiều sổ…" của khung đó. Người nhập tổng tiền chuyển, ngày, hình thức, tham chiếu, rồi chia cho
  * các sổ: sổ đang mở đứng đầu, thêm sổ bằng ô tìm. Tổng các phần phải đúng bằng tổng chuyển (model.planReceiptSplit).
  * Mỗi phần là một phiếu riêng ở sổ đó: một lệnh record_receipt mỗi sổ, khóa chống trùng riêng đặt lúc xem lại, gửi lần lượt.
  * Không có giao dịch chung nhiều sổ: lệnh lỗi giữa chừng thì dừng, báo phần đã ghi và phần chưa; "Ghi tiếp" gửi lại đúng các
@@ -16,11 +16,12 @@
   let picking = false;
   let review = null;   // { date, method, reference, parts: [{ customerId, label, amountVnd, version, beforeVnd, key, status, pid, message }], warn }
   let saving = false;
-  const drawer = typeof document.createElement === 'function' ? document.createElement('aside') : null;
+  let reviewAt = 0;    // lúc sang bước xem lại, để bỏ qua cú thứ hai của một lần bấm đúp
+  const drawer = typeof document.createElement === 'function' ? document.createElement('div') : null;
   if (drawer) {
     drawer.className = 'split-drawer';
     drawer.hidden = true;
-    drawer.setAttribute('aria-label', 'Một lần chuyển cho nhiều sổ');
+    for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'split-title']]) drawer.setAttribute(name, value);
     document.body.append(drawer);
   }
   const $ = selector => drawer.querySelector(selector);
@@ -29,22 +30,23 @@
   const ownName = () => live.customerName(customerId) ?? `Sổ ${customerId}`;
   const money = value => model.formatVnd(value);
 
-  const formHtml = () => `<header><h2>Một lần chuyển cho nhiều sổ<small>Mỗi sổ một phiếu, cùng ngày và ghi chú</small></h2><button type="button" class="split-close">Đóng</button></header>
+  const formHtml = () => `<header><div><h2 id="split-title">Một lần chuyển cho nhiều sổ</h2><p class="entry-who">Mỗi sổ một phiếu, cùng ngày và ghi chú</p></div><button type="button" class="split-close">Đóng</button></header>
     <div class="entry-body"><div class="entry-form split-form">
-      <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="split-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="split-today">Hôm nay</button></span></label>
-      <span class="cell-error split-date-error" role="status"></span>
-      <label class="entry-field"><span>Hình thức</span><select class="split-method" aria-label="Hình thức">${METHODS.map(method => `<option value="${escape(method)}">${escape(CongNoFormat.methodLabel(method))}</option>`).join('')}</select></label>
-      <label class="entry-field"><span>Tổng tiền khách chuyển (VND)</span><input class="split-total receipt-amount" aria-label="Tổng tiền khách chuyển" inputmode="numeric" autocomplete="off"></label>
-      <span class="cell-error split-total-error" role="status"></span>
-      <label class="entry-field"><span>Ghi chú</span><input class="split-reference" aria-label="Ghi chú" maxlength="500" placeholder="Tùy chọn" autocomplete="off"></label>
+      <div class="entry-field"><label for="split-total">Tổng tiền</label><div class="entry-cash"><input id="split-total" class="split-total receipt-amount" placeholder="0" inputmode="numeric" autocomplete="off"></div>
+        <div class="entry-notes"><span class="cell-error split-total-error" role="status"></span></div></div>
+      <div class="entry-field"><span>Hình thức</span>${ctx.methodPicker('split-method', METHODS)}</div>
+      <div class="entry-field"><label for="split-day">Ngày thu</label><div class="entry-date"><input id="split-day" class="split-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"></div>
+        <div class="entry-notes"><span class="cell-error split-date-error" role="status"></span></div></div>
+      <div class="entry-field"><label for="split-reference">Ghi chú</label><input id="split-reference" class="split-reference" maxlength="500" autocomplete="off"></div>
       <div class="split-parts" role="group" aria-label="Chia cho các sổ"></div>
       <p class="split-progress" role="status"></p>
       <span class="cell-error split-error" role="alert"></span>
-      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại</button></div>
+      <div class="entry-actions"><button type="button" class="split-next entry-next">Xem lại phiếu</button></div>
     </div><div class="entry-review split-review" role="region" aria-label="Xem lại các phiếu trước khi ghi" hidden></div></div>`;
 
   function showStep(next) {
     step = next;
+    if (next === 'review') reviewAt = performance.now();
     $('.split-form').hidden = next !== 'form';
     $('.split-review').hidden = next === 'form';
   }
@@ -181,7 +183,7 @@
     }
     $('.split-review').insertAdjacentHTML('afterbegin', '<p class="entry-note split-elsewhere" role="status">Khung chia nhiều sổ đang mở ở tab khác. Đóng khung ở tab đó rồi mở lại ở đây để ghi.</p>');
     for (const node of drawer.querySelectorAll('.split-review input,.split-review button')) node.disabled = true;
-    drawer.hidden = false;
+    ctx.showBox(drawer, true);
     $('.split-close').focus();
   }
   if (typeof addEventListener === 'function') {
@@ -212,25 +214,25 @@
       if (!drawer.firstChild) drawer.innerHTML = formHtml();
       paintReview();
       showStep('result');
-      drawer.hidden = false;
+      ctx.showBox(drawer, true);
       $('.split-review button')?.focus();
       return;
     }
     drawer.innerHTML = formHtml();
     $('.split-date').value = seed.date ?? '';
-    if (METHODS.includes(seed.method)) $('.split-method').value = seed.method;
+    for (const box of drawer.querySelectorAll('.split-method')) if (box.value === seed.method) box.checked = true;
     $('.split-total').value = seed.amount ?? '';
     $('.split-reference').value = seed.reference ?? '';
     parts = [{ customerId, label: ownName(), amountText: '' }];
     picking = false; review = null;
     paintParts();
     showStep('form');
-    drawer.hidden = false;
-    $(`.${seed.date ? 'split-total' : 'split-date'}`).focus();
+    ctx.showBox(drawer, true);
+    $('.split-total').focus();
   }
   function close() {
     if (!isOpen() || saving) return;
-    drawer.hidden = true;
+    ctx.showBox(drawer, false);
     release();
     root.querySelector('.entry-open')?.focus();
   }
@@ -247,14 +249,15 @@
   async function next() {
     readParts();
     clearErrors();
+    // Báo lỗi theo thứ tự trên hộp: tổng tiền, ngày, rồi tới từng phần.
     let date;
-    if (!$('.split-date').value.trim()) { $('.split-date-error').textContent = 'Nhập ngày trả.'; $('.split-date').focus(); return; }
-    try { date = model.parseCellEdit('event_date', $('.split-date').value, null); }
-    catch { $('.split-date-error').textContent = 'Ngày trả phải dạng dd/mm/yyyy.'; $('.split-date').focus(); return; }
-    if (date > ctx.todayIso()) { $('.split-date-error').textContent = 'Ngày trả không được sau hôm nay.'; $('.split-date').focus(); return; }
     const plan = model.planReceiptSplit($('.split-total').value, parts);
+    if (!plan.ok && plan.code.startsWith('TOTAL')) { $('.split-total-error').textContent = plan.message; $('.split-total').focus(); return; }
+    if (!$('.split-date').value.trim()) { $('.split-date-error').textContent = 'Nhập ngày thu.'; $('.split-date').focus(); return; }
+    try { date = model.parseCellEdit('event_date', $('.split-date').value, null); }
+    catch { $('.split-date-error').textContent = 'Ngày thu phải dạng dd/mm/yyyy.'; $('.split-date').focus(); return; }
+    if (date > ctx.todayIso()) { $('.split-date-error').textContent = 'Ngày thu không được sau hôm nay.'; $('.split-date').focus(); return; }
     if (!plan.ok) {
-      if (plan.code.startsWith('TOTAL')) { $('.split-total-error').textContent = plan.message; $('.split-total').focus(); return; }
       if (plan.index !== null) {
         drawer.querySelector(`.split-part-error[data-index="${plan.index}"]`).textContent = plan.message;
         drawer.querySelector(`.split-amount[data-index="${plan.index}"]`).focus();
@@ -278,7 +281,7 @@
       const near = row => row.date && Math.abs(Date.parse(`${row.date}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) <= 3 * 86400000;
       const same = part => used.rows.find(row => String(row.customer_id) === String(part.customerId) && String(row.amount_vnd) === part.amountVnd.toString()
         && (reference || near(row)));
-      review = { id: crypto.randomUUID(), date, method: $('.split-method').value, reference, warn: used.warn, totalVnd: plan.totalVnd, ask: false, started: false,
+      review = { id: crypto.randomUUID(), date, method: $('.split-method:checked').value, reference, warn: used.warn, totalVnd: plan.totalVnd, ask: false, started: false,
         parts: plan.parts.map((part, index) => {
           const dup = same(part);
           return { customerId: part.customerId, label: parts[index].label, amountVnd: part.amountVnd, version: ledgers[index].version,
@@ -434,7 +437,7 @@
     if (saved.some(part => String(part.customerId) === String(customerId))) await api.read().catch(() => showNotice('Đã ghi; không tải được sổ mới. Tải lại trang để kiểm tra.'));
     if (review.parts.every(done)) {
       persist();   // xong hết: xóa bản lưu nếu là của lần chia này
-      drawer.hidden = true;
+      ctx.showBox(drawer, false);
       release();
       showNotice(`Đã ghi ${saved.length} phiếu, tổng ${money(saved.reduce((sum, part) => sum + part.amountVnd, 0n))} đ: `
         + saved.map(part => `${part.label} ${part.pid ?? ''} ${money(part.amountVnd)} đ`.replace(/\s+/g, ' ')).join('; ') + '.');
@@ -467,7 +470,6 @@
         if (stored()?.id === review.id) forget();
         review = null; step = 'form'; close();
       }
-      else if (button.matches('.split-today')) { $('.split-date').value = dateText(ctx.todayIso()); $('.split-total').focus(); }
       else if (button.matches('.split-add')) { readParts(); picking = true; paintParts(); $('.split-search').focus(); await loadBooks(); }
       else if (button.matches('.split-option')) {
         readParts();
@@ -480,7 +482,8 @@
       else if (button.matches('.split-remove')) { readParts(); parts.splice(Number(button.dataset.index), 1); paintParts(); $('.split-add').focus(); }
       else if (button.matches('.split-next')) await next();
       else if (button.matches('.split-back')) { review = null; showStep('form'); $('.split-total').focus(); }
-      else if (button.matches('.split-save')) await save();
+      // Cú thứ hai của một lần bấm đúp ở nút Xem lại phiếu rơi đúng nút này: không ghi (như hộp Ghi phiếu thu).
+      else if (button.matches('.split-save')) { if (!(event.detail > 1 || (event.pointerType === 'touch' && event.timeStamp - reviewAt < 500))) await save(); }
     });
     drawer.addEventListener('input', event => {
       if (event.target.matches('.split-search')) { paintOptions(); return; }
@@ -516,8 +519,7 @@
       }
       if (event.key !== 'Enter' || step !== 'form') return;
       if (event.target.matches('.split-search')) { event.preventDefault(); $('.split-option')?.click(); return; }
-      if (event.target.matches('.split-date')) { event.preventDefault(); $('.split-total').focus(); return; }
-      if (event.target.matches('.split-total,.split-reference,.split-amount')) { event.preventDefault(); await next(); }
+      if (event.target.matches('.split-total,.split-method,.split-date,.split-reference,.split-amount')) { event.preventDefault(); await next(); }
     });
   }
   Object.assign(ctx, { openSplit });

@@ -16,6 +16,8 @@ Bảng chuyến của Sổ khách (bản live), phương án A người dùng ch
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** hiện đủ cột phí mà bảng không vừa khung thì cột trống tự ẩn, kể cả tháng hiện tại; bấm nút cột phí trống để hiện lại ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md); người dùng chốt hướng này 19/12/2026 ở SK-PHASE-00, PR 1101).
+
 ĐÃ CHỐT. Sửa phần bố cục Claude chọn trong `COT-PHU-PHI-01` (cột riêng trống hẹp 60px): nay mặc định ẩn theo tháng, hẹp khi đã bấm Hiện. Chỉ đổi cách hiện: không đổi dòng phụ phí, tiền, số dư, phân bổ hay quyền ghi. Bảng chi tiết "Gọn | Đủ cột" ([SO-CHI-TIET-01](so-chi-tiet-01.md)) không đổi.
 
 ## Sửa đổi 25/11/2026: tháng mở hiện đủ cột phí (SK-G7)

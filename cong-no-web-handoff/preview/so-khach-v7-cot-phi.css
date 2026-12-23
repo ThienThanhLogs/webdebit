@@ -5,42 +5,34 @@
 
 /* Tên cột phí: trông như chữ tiêu đề, có ▾ nhỏ; rê chuột hoặc menu đang mở thì thành nút. Ô tiêu đề giữ đệm 10px như mọi cột
    số (số thẳng cột với ô và dòng tổng); nút lấn vào phần đệm (trái 7px, phải hết 10px) để vùng bấm rộng, chữ vẫn cách mép 10px. */
-.fee-col-menu{position:relative;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;box-sizing:border-box;width:calc(100% + 17px);margin:0 -10px 0 -7px;
-  min-height:30px;padding:2px 10px 2px 6px;
-  border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;font-weight:inherit;
-  line-height:1.15;text-align:right;overflow-wrap:normal;cursor:pointer}
-/* SO-GON-08 gói 8: dấu ▾ nằm trong phần đệm phải của ô, chữ tên cột thẳng mép phải với số của cột; cột 100px chứa được tên
-   dài cỡ "Health + KĐ" trên một dòng nên hàng tiêu đề giữ 35px. */
-.fee-col-menu::after{content:"▾";position:absolute;top:50%;right:0;transform:translateY(-50%);font-size:13px;opacity:.55}
-.ledger .columns th.fee-narrow .fee-col-menu{min-height:0;padding-top:0;padding-bottom:0;line-height:1.05}
-.fee-col-menu:hover{border-color:var(--col-btn-line);background:var(--surface)}
+.fee-col-menu{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:2px;box-sizing:border-box;width:calc(100% + 17px);margin:0 -10px 0 -7px;
+  height:30px;padding:0 10px 0 6px;
+  border:1px solid transparent;border-radius:var(--radius-md);background:transparent;color:inherit;font:inherit;font-weight:inherit;
+  line-height:14px;text-align:right;overflow-wrap:normal;cursor:pointer}
+/* SO-GON-08 gói 8: dấu ▾ nằm trong phần đệm phải của ô, chữ tên cột thẳng mép phải với số của cột. Chỉ hiện khi rê chuột, Tab tới hay
+   menu đang mở: cả hàng tiêu đề đều ▾ thì khó đọc tên cột. */
+.fee-col-menu::after{content:"▾";position:absolute;top:50%;right:0;transform:translateY(-50%);font-size:13px;opacity:0}
+.fee-col-menu:is(:hover,:focus-visible,[aria-expanded="true"])::after{opacity:.8}
+.fee-col-menu:hover{background:var(--nav-2)}
 .fee-col-menu[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
-.fee-col-menu:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+.fee-col-menu:focus-visible{outline:2px solid var(--nav-active);outline-offset:-1px}
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
 
 /* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
-.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);transition:background-color .4s}
+.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);color:var(--ink);transition:background-color .4s}
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
 @media print{.fee-col-menu::after{content:none}}
 
-/* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu cùng nền của nhóm giá, chữ nhạt vì chỉ để xem; từ DV hải quan trở đi (nền vàng)
-   cộng ngang ra Thành tiền. Chuyến có giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */
-.ledger .columns th.price-cut-h:not(.fee-col-lit),.ledger tr.subtotal td.price-cut{background:var(--col-price);color:var(--ink-2)}
-.trip-list tr[data-row]>td.price-cut{background:var(--col-price-body);color:var(--ink-2)}
-.ledger-book.has-ocean :is(.columns th.unit-h,tr.subtotal td.unit-total,.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs)){color:var(--ink-2)}
+/* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu chữ nhạt vì chỉ để xem; từ DV hải quan trở đi cộng ngang ra Thành tiền. Chuyến có
+   giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */
+:is(.trip-list tr[data-row]>td,.ledger tr.subtotal td).price-cut{color:var(--ink-2)}
+.ledger-book.has-ocean :is(tr.subtotal td.unit-total,.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs)){color:var(--ink-2)}
 .trip-list tr[data-row]>td.amount-over{color:var(--warning)}
 .ledger td.price-part.part-bad{color:var(--critical);font-weight:600}
 .ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}
 /* Bảng chuyến rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. Đầu tiên chỉ
    cho sổ có cột Cước tàu (COT-CUOC-TAU-01), nay mọi sổ (CHUAN-GIAO-DIEN-01). */
-.ledger-book.fee-over .trip-card .ledger-head th:nth-child(2),
-.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
-/* :where(): nền đặc của ô ghim nhường màu trạng thái của dòng (đang tích chọn, phí vừa ghi, từ Sheet). */
-:where(.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(2):not([colspan])){background:var(--surface)}
-/* Chữ cột Hãng tàu cách vạch ghim, không dính vào nó. Tiêu đề lấy lại 8px đó ở lề phải để "Hãng tàu" nằm một dòng trong cột 72px. */
-.ledger-book.fee-over .trip-card .ledger-head th:nth-child(3),
-.ledger-book.fee-over .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
-.ledger-book.fee-over .trip-card .ledger-head th:nth-child(3){padding-right:0}
-/* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 174px Thành tiền kèm phần che 14px. */
-.ledger-book.fee-over .trip-body-scroll{scroll-padding-inline:118px 174px}
+@media (min-width:761px){.ledger-book.fee-over .trip-card :is(.ledger-head th:nth-child(2),:is(.trip-list tr,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing))>td:nth-child(2):not([colspan])){position:sticky;left:0;z-index:2;box-shadow:var(--range,0 0 transparent),1px 0 0 var(--pin-line)}}
+/* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: Số container (--cont là bề ngang cột, so-khach-v7-ui.js) và Thành tiền 162px. */
+.ledger-book.fee-over .trip-body-scroll{scroll-padding-inline:calc(var(--cont,112px) + 6px) 162px}

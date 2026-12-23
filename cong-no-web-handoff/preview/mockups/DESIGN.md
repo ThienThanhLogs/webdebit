@@ -85,7 +85,7 @@ Cần màu mới thì khai biến ở `cong-no-theme.css` trước, không viế
 | `--heat-5` | `#2a74d0` |  |
 | `--heat-6` | `#1c5cab` | ô ma trận đậm nhất |
 
-Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-priority.css`: `--col-price*` (Đơn giá, xanh), `--col-fee*` (phụ phí, vàng), `--col-total*` (Thành tiền, lục) ([SO-GON-08](../../../docs/decisions/so-gon-08.md)).
+Bảng chuyến của Sổ khách có tiêu đề cột nền `--nav` chữ trắng (cột Thành tiền đậm hơn một bậc, `--nav-deep`), thân bảng nền trắng; ba nhóm màu cột cũ đã bỏ ([SO-KHACH-MOT-TO-01](../../../docs/decisions/so-khach-mot-to-01.md) (7)).
 
 ## Typography
 
@@ -94,7 +94,7 @@ Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-prio
 - Trọng số, mỗi mức một việc ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md); ngày 18/12/2026 có 577 trên 679 khai báo là 600 trở lên nên không còn gì nổi):
   - 400: thân chữ, ô bảng (tên khách, ngày, số tiền thường, ô trống, số 0, khoản chưa tính).
   - 600: nhãn, nút, đầu cột, viên lọc, nhãn trạng thái, số đếm.
-  - 700: tiêu đề trang, tiêu đề thẻ và hộp thoại, dòng cộng của bảng.
+  - 700: tiêu đề trang, tiêu đề thẻ và hộp thoại, dòng cộng của bảng. Sổ khách chỉ dùng 400 và 600.
   - 800: số lớn nhất của màn, mỗi màn một số.
   - 500 không dùng. Trong bảng chỉ ba thứ được đậm: đầu cột (600), dòng cộng (700) và nhiều nhất một cột kết quả (600, lớp `.is-key`, ví dụ Còn nợ). Muốn một dòng nổi lên thì dùng nhãn trạng thái hoặc nền nhạt, không tô đậm cả dòng.
 
@@ -246,7 +246,7 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
    - Dùng khi: tạo bản ghi tiền mới: phiếu thu, dán nhiều phiếu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).
-   - Bắt buộc: một câu tóm tắt (số tiền, hình thức, ngày, tháng của phiếu); tổng còn nợ trước → sau do model tính; nghi trùng hay nghi nhầm đơn vị thì phải tích ô "Vẫn ghi" / "Đúng số này" mới ghi được; tiêu điểm vào câu tóm tắt, không vào nút Ghi, để Enter hai lần không ghi luôn; hai nút "Sửa lại" và "Ghi phiếu"; sổ tạm ngưng tự cập nhật khi khung đang mở để số trước → sau không đổi dưới tay.
+   - Bắt buộc: hai bước cùng một khung, hàng nút đứng yên, bấm đúp ở bước đầu không làm ghi; bảng tóm tắt từng dòng (số tiền to nhất, hình thức, ngày, ghi chú, chứng từ, tháng của phiếu khi khác tháng đang xem); tổng còn nợ trước → sau do model tính, đứng ngay trên nút; nghi trùng hay nghi nhầm đơn vị thì phải tích ô "Vẫn ghi" / "Đúng số này" mới ghi được; tiêu điểm vào bảng tóm tắt, không vào nút Ghi, để Enter hai lần không ghi luôn; hai nút "Sửa lại" và "Ghi phiếu"; sổ tạm ngưng tự cập nhật khi khung đang mở để số trước → sau không đổi dưới tay.
 4. **Hộp giữa màn có số tính thử** (`so-khach-v7-row-ask-ui.js`)
    - Dùng khi: xóa hay hủy dòng, hủy phiếu: việc làm mất dòng khỏi tổng.
    - Không dùng khi: câu có/không không làm mất dòng (mẫu 2).
@@ -254,15 +254,19 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
 5. **Băng kết quả kèm lối hoàn tác** (hàm `done` trong `so-khach-v7-entry-ui.js`)
    - Dùng khi: vừa ghi xong việc đụng tiền: nói đã ghi gì và trừ vào tháng nào.
    - Không dùng khi: lỗi của một ô hay một dòng (hiện tại chỗ, mẫu 1); còn chờ người trả lời (mẫu 2–4).
-   - Bắt buộc: `role="status"`; thấy trọn băng và nút hoàn tác ngay sau khi ghi, ở mọi cỡ màn (cuộn tới băng, không cuộn dòng mới ra giữa màn); dòng vừa ghi tô 3 giây; có lối hoàn tác ngay ("Hủy phiếu vừa ghi" mở hộp hủy với lý do điền sẵn, người dùng tự bấm); nút Đóng.
+   - Bắt buộc: `role="status"`; thấy trọn băng và nút hoàn tác ngay sau khi ghi, ở mọi cỡ màn (Sổ khách: băng nổi góc dưới, không đẩy bảng, tự tắt sau khoảng 12 giây và đứng lại khi rê chuột hay tiêu điểm ở trong; băng nhắc một việc người dùng còn phải làm thì không tự tắt); dòng vừa ghi tô 3 giây; có lối hoàn tác ngay ("Hủy phiếu vừa ghi" mở hộp hủy với lý do điền sẵn, người dùng tự bấm); nút Đóng.
 6. **Dấu góc ô kèm danh sách** (`so-khach-v7-ps-ui.js`, kiểu `.ps-mark`, `.ps-pop`, `.ps-asks`)
    - Dùng khi: một ô trong bảng số có việc chờ người trả lời, nhiều dòng cùng có, và số trong ô phải giữ nguyên để cột cộng ra đúng tổng.
    - Không dùng khi: cả dòng có vấn đề (nhãn cạnh số cont, nền dòng); lỗi vừa gõ (hiện tại ô, mẫu 1); câu hỏi chặn việc đang làm (mẫu 2).
-   - Bắt buộc: dấu không chiếm chỗ của số; cả ô bấm được, có `aria-label` đủ câu hỏi; chú thích rê chuột chỉ là lối xem nhanh, mọi chữ trong đó cũng có ở hộp và danh sách; đầu trang có câu đếm kèm dấu làm chú giải và "Xem danh sách"; trả lời trong danh sách thì tiêu điểm sang dòng kế, không vào nút.
+   - Bắt buộc: dấu không chiếm chỗ của số; cả ô bấm được, có `aria-label` đủ câu hỏi; chú thích rê chuột chỉ là lối xem nhanh, mọi chữ trong đó cũng có ở hộp và danh sách; có câu đếm bấm được để mở danh sách (Sổ khách: trên thanh bảng chuyến khi đang lọc); trả lời trong danh sách thì tiêu điểm sang dòng kế, không vào nút.
 7. **Công thức của ô** (`so-khach-v7-cong-thuc-ui.js`, kiểu `.calc-box`, `.calc-src`)
    - Dùng khi: một ô trong bảng số là kết quả máy tính từ các ô cùng hàng, người xem cần biết nó từ đâu ra.
    - Không dùng khi: ô người gõ (mẫu 1); phép tính đã bày sẵn trên màn (khối nợ đầu tháng, phát sinh, khách trả); số không cộng ra được từ các ô đang thấy (nói thẳng là số ghi sẵn).
    - Bắt buộc: có chỗ sẵn trên thanh của bảng, không đẩy bảng và không che hàng đang xem; mỗi số cùng màu với viền ô nguồn, màu ô đang chọn để riêng; tên ô nguồn có trong chữ cho trình đọc màn hình; chỉ hiện khi cộng lại đúng số đang có; không bắt chuột.
+8. **Lọc việc còn thiếu ngay trong bảng** (`so-khach-v7-kieu-bang-ui.js`, nút `.todo-filter`)
+   - Dùng khi: một bảng dài có nhiều loại việc nằm rải ở nhiều dòng, người làm cần đi hết từng việc mà không phải dò.
+   - Không dùng khi: việc nằm ngoài bảng (dải việc của trang); chỉ có một loại việc và đã có danh sách riêng.
+   - Bắt buộc: nút ghi số dòng còn việc, hết việc thì không có nút; mỗi việc có dấu ở đúng ô phải làm; bật lên thì tiêu điểm vào ô đầu tiên, ghi xong thì sang ô kế tiếp; dòng tổng ẩn khi đang lọc; bấm lại, Esc hay đổi tháng là về đủ bảng; dòng chỉ ẩn bằng CSS nên số cộng không đổi.
 
 ## Cấu trúc 3 trang (đề xuất)
 

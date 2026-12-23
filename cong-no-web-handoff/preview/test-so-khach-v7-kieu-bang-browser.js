@@ -1,8 +1,9 @@
-/* Trình duyệt (Playwright) cho hai kiểu xem bảng chuyến, gợi ý tháng của phiếu, nút về tháng này và khối phiếu thu thu gọn trên Sổ khách
- * (SO-DOI-SOAT-01, specs/v7-so-khach-doi-soat.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
+/* Trình duyệt (Playwright) cho bảng chuyến một kiểu xem, nút lọc "Cần xử lý (n)", gợi ý tháng của phiếu, lối về tháng này và khối phiếu thu trên
+ * Sổ khách (SO-KHACH-MOT-TO-01, specs/so-khach-mot-to.md; thay hai kiểu xem Đối soát / Chi tiết của SO-DOI-SOAT-01). Máy chủ giả, dữ liệu giả,
+ * không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, reload, viewMonth, posts } = require('./so-khach-v7-browser-world');
+const { withPage, reload, viewMonth, posts, settled } = require('./so-khach-v7-browser-world');
 
 const trip = (id, day, container, extra = {}) => ({ id, month: '2026-09-01', container, carrier: 'Tàu thử', shipper: 'Chủ thử',
   event_date: `2026-09-${day}`, origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: '40000000', other_fee_vnd: null, amount_vnd: '40000000',
@@ -15,7 +16,6 @@ const book = world => {
   world.trips = [trip(31, '02', 'DEMU1000001', { vat_vnd: '3200000', amount_vnd: '43200000' }),
     trip(32, '03', 'DEMU1000002', { unit_price_vnd: null, amount_vnd: null, is_missing_price: true })];
 };
-const press = (page, recon) => page.click(`.view-switch [data-recon="${recon}"]`);
 const visibleHeads = page => page.evaluate(() => [...document.querySelectorAll('.ledger-head th')]
   .filter(th => th.getBoundingClientRect().width > 0).map(th => th.textContent.trim()));
 const sideways = page => page.evaluate(() => {
@@ -23,40 +23,47 @@ const sideways = page => page.evaluate(() => {
   return [box.scrollWidth - box.clientWidth, document.documentElement.scrollWidth - innerWidth];
 });
 
-test('Máy tính mở Chi tiết; Đối soát chỉ còn cột nhận ra chuyến và Thành tiền, hàng vẫn đủ ô, dòng không cao lên', async () => withPage(async ({ page, world }) => {
+// Các chuyến đang thấy trong bảng (bộ lọc ẩn bằng CSS).
+const shownTrips = page => page.evaluate(() => [...document.querySelectorAll('.trip-list tr[data-row]')].filter(tr => tr.offsetHeight).map(tr => tr.dataset.row.slice(5)));
+const filtering = page => page.getAttribute('.todo-filter', 'aria-pressed');
+
+test('Bảng chuyến một kiểu xem: đủ cột tiền mà không kéo ngang, dòng không cao lên, tổng tháng thẳng cột Thành tiền; công thức xem được, Tab không rơi vào ô ẩn', async () => withPage(async ({ page, world }) => {
+  assert.equal(await page.locator('.view-switch, [data-recon]').count(), 0);
   const heads = await visibleHeads(page);
-  assert.ok(heads.includes('Đơn giá') && heads.includes('VAT 8%'), heads.join());
-  const before = await page.evaluate(() => [document.querySelector('tr[data-row="trip-31"]').cells.length, document.querySelector('tr[data-row="trip-31"]').offsetHeight]);
-  await press(page, true);
-  const names = await visibleHeads(page);
-  assert.deepEqual(names.filter(name => name !== 'Shipper'), ['STT', 'Số container', 'Hãng tàu', 'Ngày chuyến', 'Tuyến', 'Thành tiền']);
-  assert.equal(await page.locator('.fee-cols-toggle, .fee-col-add').count(), 0, 'không có cột phí thì không có nút về cột phí');
-  assert.deepEqual(await page.evaluate(() => [document.querySelector('tr[data-row="trip-31"]').cells.length, document.querySelector('tr[data-row="trip-31"]').offsetHeight]), before);
+  assert.deepEqual(['STT', 'Số container', 'Hãng tàu', 'Shipper', 'Ngày chuyến', 'Tuyến', 'Đơn giá', 'VAT 8%', 'Khác', 'Thành tiền'].filter(name => !heads.includes(name)), [], heads.join());
   assert.deepEqual(await sideways(page), [0, 0]);
-  // Dòng Cộng: tổng tháng vẫn thẳng mép phải với cột Thành tiền.
+  assert.deepEqual(await page.evaluate(() => [...new Set([...document.querySelectorAll('.trip-list tr[data-row]')].map(tr => tr.offsetHeight))]), [35]);
   assert.ok(await page.evaluate(() => {
     const right = selector => document.querySelector(selector).getBoundingClientRect().right;
     return Math.abs(right('tr.subtotal .amount-total') - right('tr[data-row="trip-31"] .trip-amount')) < 1;
   }));
-  // Phép tính vẫn xem được ở thanh công thức dù cột nguồn đang ẩn; Tab không rơi vào ô ẩn.
-  await page.locator('tr[data-row="trip-31"] td.trip-amount').click({ position: { x: 100, y: 10 } });
+  await page.locator('tr[data-row="trip-31"] td.trip-amount').click({ position: { x: 60, y: 10 } });
   assert.equal(await page.locator('#cong-thuc-o').innerText(), '= Đơn giá 40.000.000 + VAT 3.200.000');
   await page.keyboard.press('Shift+Tab');
   assert.ok(await page.evaluate(() => document.activeElement.getBoundingClientRect().width > 0));
-  // Lựa chọn giữ khi đổi tháng, tải lại thì về mặc định của khổ màn.
-  await viewMonth(page, '2026-10');
-  assert.equal(await page.getAttribute('[data-recon="true"]', 'aria-pressed'), 'true');
-  await reload(page);
-  assert.equal(await page.getAttribute('[data-recon="false"]', 'aria-pressed'), 'true');
   assert.deepEqual(posts(world), []);
 }, book));
 
-test('Đối soát: chuyến còn thiếu có nhãn cạnh Thành tiền, bấm nhãn về Chi tiết đúng ô phải làm', async () => withPage(async ({ page, world }) => {
-  await press(page, true);
-  assert.deepEqual(await page.locator('.trip-todo').allTextContents(), ['chưa giá']);
-  await page.click('tr[data-row="trip-32"] .trip-todo');
-  assert.equal(await page.getAttribute('[data-recon="false"]', 'aria-pressed'), 'true');
+test('Cần xử lý: còn đúng chuyến thiếu giá, con trỏ ở ô phải gõ; Esc hoặc bấm lại về đủ bảng, đổi tháng và tải lại thì về đủ bảng', async () => withPage(async ({ page, world }) => {
+  const button = page.locator('.todo-filter');
+  assert.deepEqual([await button.innerText(), await filtering(page), await shownTrips(page)], ['Cần xử lý (1)', 'false', ['31', '32']]);
+  await button.click();
+  assert.deepEqual([await filtering(page), await shownTrips(page)], ['true', ['32']]);
   assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-32"] td.unit-price')));
+  // Dòng tổng là tổng cả tháng: đang lọc thì ẩn để không đọc nhầm là tổng của các dòng còn lại.
+  assert.equal(await page.locator('.amount-total').isVisible(), false);
+  await page.keyboard.press('Escape');
+  assert.deepEqual([await filtering(page), await shownTrips(page), await page.locator('.amount-total').isVisible()], ['false', ['31', '32'], true]);
+  await button.click();
+  await button.click();
+  assert.deepEqual([await filtering(page), await shownTrips(page)], ['false', ['31', '32']]);
+  await button.click();
+  await viewMonth(page, '2026-10');
+  await viewMonth(page, '2026-09');
+  assert.equal(await filtering(page), 'false', 'sang tháng khác thì thôi lọc');
+  await button.click();
+  await reload(page);
+  assert.equal(await filtering(page), 'false', 'tải lại thì thôi lọc');
   assert.deepEqual(posts(world), []);
 }, book));
 
@@ -76,19 +83,19 @@ const asks = world => {
   world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: 4, review: [ask(32, 'WEB_NO_FEE', '1200000', '0'),
     ask(33, 'TYPED_CONFLICT', '700000', '700000'), ask(34, 'WEB_NO_FEE', '1200000', '0'), ask(35, 'TOTAL_DIFF', '900000', '400000')] };
 };
-const label = (id, text) => `tr[data-row="trip-${id}"] .trip-todo:text-is("${text}")`;
-const recon = page => page.getAttribute('.view-switch [data-recon="true"]', 'aria-pressed');
+// Dấu của từng việc ở đúng ô phải làm: ô Đơn giá thiếu giá, ô Cước tàu chưa nhập, góc ô phụ phí cần xem.
+const MARKS = { gia: 'td.missing.unit-price', cuoc: 'td.fee-ask', phi: '.ps-mark' };
+const mark = (page, id, kind) => page.locator(`tr[data-row="trip-${id}"] ${MARKS[kind]}`);
 
-test('Đối soát: mỗi việc còn thiếu một nhãn nói rõ lý do, bấm nhãn nào tới đúng việc đó', async () => withPage(async ({ page, world }) => {
-  await press(page, true);
-  const labels = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.trip-list tr[data-row]')]
-    .map(tr => [tr.dataset.row.slice(5), [...tr.querySelectorAll('.trip-todo')].map(tag => tag.textContent)])));
-  assert.deepEqual(await labels(), { 31: [], 32: ['chưa giá', 'phí chưa tính'], 33: ['khác loại phí, tổng đúng'], 34: ['thiếu cước', 'phí chưa tính'], 35: ['lệch phí'] });
-  // Nhãn không đẩy số: số của mọi dòng thẳng mép phải, không rớt dòng, nhãn đủ chữ; khung hẹp thì nhãn xuống dưới số.
+test('Cần xử lý: mỗi việc còn thiếu có dấu ở đúng ô phải làm, dấu không đẩy số; bấm dấu nào mở đúng việc đó', async () => withPage(async ({ page, world }) => {
+  const kinds = () => page.evaluate(names => Object.fromEntries([...document.querySelectorAll('.trip-list tr[data-row]')]
+    .map(tr => [tr.dataset.row.slice(5), Object.keys(names).filter(name => tr.querySelector(names[name]))])), MARKS);
+  assert.deepEqual(await kinds(), { 31: [], 32: ['gia', 'phi'], 33: ['phi'], 34: ['cuoc', 'phi'], 35: ['phi'] });
+  // Số của mọi dòng thẳng mép phải, không rớt dòng, nhãn đủ chữ, ở mọi bề ngang có bảng chi tiết.
   for (const width of [1000, 1100, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await reload(page);
-    if (width > 1100) await press(page, true);
+    assert.equal(await page.locator('.todo-filter').innerText(), 'Cần xử lý (4)');
     const seen = await page.evaluate(() => {
       const rights = [], broken = [];
       for (const td of document.querySelectorAll('.trip-list tr[data-row]>td.trip-amount')) {
@@ -98,118 +105,141 @@ test('Đối soát: mỗi việc còn thiếu một nhãn nói rõ lý do, bấm
         if (range.getClientRects().length !== 1) broken.push(td.textContent);
         rights.push(Math.round(range.getBoundingClientRect().right));
       }
-      return { rights: [...new Set(rights)].length, broken, cut: [...document.querySelectorAll('.trip-todo')].filter(tag => tag.scrollWidth > tag.clientWidth).map(tag => tag.textContent) };
+      return { rights: [...new Set(rights)].length, broken, cut: [...document.querySelectorAll('.cell-tag')].filter(tag => tag.scrollWidth > tag.clientWidth).map(tag => tag.textContent) };
     });
     assert.deepEqual(seen, { rights: 1, broken: [], cut: [] }, `${width}px`);
   }
-  // Nhãn của ô phải gõ thì về Chi tiết, đúng ô; dòng hai việc vẫn tới đúng việc đã bấm.
-  await page.click(label(34, 'thiếu cước'));
-  assert.equal(await recon(page), 'false');
-  assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-34"] td.fee-ask')));
+  await page.locator('.todo-filter').click();
+  assert.deepEqual(await shownTrips(page), ['32', '33', '34', '35']);
+  // Dòng hai việc: bấm ô Cước tàu thì gõ cước ngay tại ô, không mở hộp phụ phí; bấm góc ô thì mở hộp phụ phí.
+  await mark(page, 34, 'cuoc').click();
+  assert.equal(await page.locator('tr[data-row="trip-34"] td.fee-ask input').count(), 1);
   assert.equal(await page.locator('.ps-pop').count(), 0);
+  await page.keyboard.press('Escape');
+  await mark(page, 34, 'phi').click();
+  assert.equal(await page.locator('.ps-pop').count(), 1);
+  assert.equal(await filtering(page), 'true');
   assert.deepEqual(posts(world), []);
 }, asks));
 
-test('Đối soát: mở hộp phụ phí ngay tại nhãn; Esc, nút đóng, bấm ngoài đều giữ kiểu bảng, chỗ cuộn và trả con trỏ về nhãn, không ghi gì', async () => withPage(async ({ page, world }) => {
+test('Đang lọc, mở hộp phụ phí tại dấu: Esc, nút đóng, bấm ngoài đều giữ bộ lọc, chỗ cuộn và trả con trỏ về dấu, không ghi gì', async () => withPage(async ({ page, world }) => {
   for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 620 });
     await reload(page);
     await page.addStyleTag({ content: 'body{padding-bottom:900px}' });   // sổ giả ngắn: thêm chỗ để trang cuộn được
-    if (width > 1100) await press(page, true);
-    const look = () => page.evaluate(() => ({ recon: document.querySelector('[data-recon="true"]').getAttribute('aria-pressed'), y: Math.round(scrollY),
-      heads: [...document.querySelectorAll('.ledger-head th')].filter(th => th.getBoundingClientRect().width > 1).map(th => th.textContent.trim()).join(),
+    await page.locator('.todo-filter').click();
+    const look = () => page.evaluate(() => ({ on: document.querySelector('.todo-filter').getAttribute('aria-pressed'), y: Math.round(scrollY),
+      rows: [...document.querySelectorAll('.trip-list tr[data-row]')].filter(tr => tr.offsetHeight).length,
       row: Math.round(document.querySelector('tr[data-row="trip-33"]').getBoundingClientRect().top) }));
-    await page.evaluate(() => scrollTo(0, 120));
+    // Bảng rộng hơn khung thì ô Khác nằm dưới cột ghim: bấm bằng bàn phím như người dùng Tab tới, bảng tự cuộn cho thấy ô.
+    await mark(page, 33, 'phi').scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo(0, 60));
     const before = await look();
-    assert.deepEqual([before.recon, before.y], ['true', 120]);
+    assert.deepEqual([before.on, before.y, before.rows], ['true', 60, 4]);
     for (const close of [() => page.keyboard.press('Escape'), () => page.click('.ps-pop-close'), () => page.locator('.trip-toolbar h3').click()]) {
-      const tag = page.locator(label(33, 'khác loại phí, tổng đúng'));
-      await tag.click();
+      const tag = mark(page, 33, 'phi');
+      await tag.focus();
+      await page.keyboard.press('Enter');
       const box = await page.evaluate(() => {
-        const rect = selector => { const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect(); return { left, right, top, bottom }; };
-        return { pop: rect('.ps-pop'), tag: rect('tr[data-row="trip-33"] .trip-todo'), open: document.querySelectorAll('.trip-todo[aria-expanded="true"]').length };
+        const rect = node => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; };
+        const from = document.querySelector('tr[data-row="trip-33"] .ps-mark');
+        return { pop: rect(document.querySelector('.ps-pop')), cell: rect(from.closest('td')), open: document.querySelectorAll('.ps-mark[aria-expanded="true"]').length };
       });
       assert.equal(box.open, 1);
-      assert.ok(box.pop.left < box.tag.right && box.pop.right > box.tag.left && Math.min(Math.abs(box.pop.top - box.tag.bottom), Math.abs(box.tag.top - box.pop.bottom)) <= 16, `${width}px hộp cạnh nhãn ${JSON.stringify(box)}`);
+      assert.ok(box.pop.left < box.cell.right + 16 && box.pop.right > box.cell.left - 16 && Math.min(Math.abs(box.pop.top - box.cell.bottom), Math.abs(box.cell.top - box.pop.bottom)) <= 16, `${width}px hộp cạnh ô ${JSON.stringify(box)}`);
       assert.match(await page.locator('.ps-pop').innerText(), /Loại phụ phí khác bảng chi phí[\s\S]*Tổng tiền bằng nhau/);
       assert.deepEqual(await look(), before, `${width}px đang mở hộp`);
       await close();
       assert.equal(await page.locator('.ps-pop').count(), 0);
       assert.deepEqual(await look(), before, `${width}px đã đóng hộp`);
-      assert.equal(await tag.evaluate(node => node === document.activeElement), true, `${width}px con trỏ về nhãn`);
-      assert.equal(await page.locator('[aria-expanded="true"]:is(.trip-todo,.ps-mark)').count(), 0);
+      assert.equal(await tag.evaluate(node => node === document.activeElement), true, `${width}px con trỏ về dấu`);
+      assert.equal(await page.locator('.ps-mark[aria-expanded="true"]').count(), 0);
     }
   }
   assert.deepEqual(posts(world), [], 'xem rồi đóng không trả lời hộ');
 }, asks));
 
-test('Đối soát: Đến cont tiếp mở hộp tại nhãn; khung Chi tiết phụ phí đóng lại vẫn ở Đối soát; trả lời xong thì mất đúng nhãn đó', async () => withPage(async ({ page, world }) => {
-  await press(page, true);
+test('Đang lọc: Đến cont tiếp mở hộp tại dấu; khung Chi tiết phụ phí đóng lại vẫn đang lọc; trả lời xong thì mất đúng việc đó', async () => withPage(async ({ page, world }) => {
+  await page.click('.todo-filter');
   await page.click('.ps-next');
-  await page.locator('tr[data-row="trip-32"] .trip-todo[aria-expanded="true"]').waitFor();
+  await page.locator('tr[data-row="trip-32"] .ps-mark[aria-expanded="true"]').waitFor();
   await page.click('.ps-next');
-  await page.locator('tr[data-row="trip-33"] .trip-todo[aria-expanded="true"]').waitFor();
-  assert.equal(await recon(page), 'true');
+  await page.locator('tr[data-row="trip-33"] .ps-mark[aria-expanded="true"]').waitFor();
+  assert.equal(await filtering(page), 'true');
   await page.click('.ps-pop .ps-fee-open');
   await page.locator('.fee-drawer').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.fee-drawer').waitFor({ state: 'hidden' });
-  assert.equal(await recon(page), 'true');
-  assert.equal(await page.locator(label(33, 'khác loại phí, tổng đúng')).evaluate(node => node === document.activeElement), true);
-  await page.click(label(32, 'phí chưa tính'));
+  assert.equal(await filtering(page), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-33"] td.fee-other')), true, 'về ô Khác mang dấu đó');
+  await mark(page, 32, 'phi').click();
   await page.click('.ps-pop .ps-keep');
-  await page.locator(label(32, 'phí chưa tính')).waitFor({ state: 'detached' });
-  assert.equal(await recon(page), 'true');
-  assert.equal(await page.locator(label(32, 'chưa giá')).count(), 1, 'việc còn lại của chuyến vẫn còn nhãn');
+  await mark(page, 32, 'phi').waitFor({ state: 'detached' });
+  await settled(page);
+  assert.equal(await filtering(page), 'true');
+  assert.equal(await mark(page, 32, 'gia').count(), 1, 'việc còn lại của chuyến vẫn còn dấu');
+  assert.deepEqual([await page.locator('.todo-filter').innerText(), await shownTrips(page)], ['Cần xử lý (4)', ['32', '33', '34', '35']]);
   assert.deepEqual(posts(world).map(([path]) => path).filter(path => path !== '/api/v7/sheet/tasks/keep'), []);
 }, asks));
 
-test('Đối soát: chép vùng ô không kèm nhãn việc, số chép liền như cũ', async () => withPage(async ({ page }) => {
-  await press(page, true);
-  await page.locator('tr[data-row="trip-32"] td.trip-amount').click({ position: { x: 120, y: 10 } });
-  const copied = await page.evaluate(() => {
-    const td = document.querySelector('tr[data-row="trip-31"] td.trip-amount');
+test('Chép vùng ô: số liền không kèm nút hay dấu; đang lọc thì bỏ qua các dòng đang ẩn', async () => withPage(async ({ page }) => {
+  const copy = (from, to) => page.evaluate(([a, b]) => {
+    const td = document.querySelector(a), data = new DataTransfer();
     td.focus();
-    const data = new DataTransfer();
+    if (b) document.querySelector(b).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true, button: 0 }));
     td.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
     return data.getData('text/plain');
-  });
-  assert.equal(copied, '43200000');
-}, book));
-
-test('Máy tính bảng mở Đối soát, không kéo ngang; phiếu thu gọn còn số phiếu, bấm thì mở', async () => withPage(async ({ page }) => {
-  for (const width of [768, 800, 1100]) {
-    await page.setViewportSize({ width, height: 900 });
-    await reload(page);
-    assert.equal(await page.getAttribute('[data-recon="true"]', 'aria-pressed'), 'true', `${width}px`);
-    assert.deepEqual(await sideways(page), [0, 0], `${width}px`);
-    assert.equal(await page.locator('.pay-list').isVisible(), false);
-    assert.equal(await page.locator('.pay-fold').innerText(), '1 phiếu');
-  }
-  await page.click('.pay-fold');
-  assert.equal(await page.locator('.pay-list').isVisible(), true);
-  assert.equal(await page.getAttribute('.pay-fold', 'aria-expanded'), 'true');
-  // Máy tính có chỗ cho cả hai cột: danh sách luôn mở, không có nút thu gọn.
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await reload(page);
-  assert.equal(await page.locator('.pay-list').isVisible(), true);
-  assert.equal(await page.locator('.pay-fold').isVisible(), false);
-}, world => { book(world); oneReceipt(world); }));
+  }, [from, to]);
+  assert.equal(await copy('tr[data-row="trip-31"] td.trip-amount'), '43200000');
+  await page.click('.todo-filter');
+  assert.deepEqual(await shownTrips(page), ['32', '34']);
+  assert.equal(await copy('tr[data-row="trip-32"] td[data-field="container"]', 'tr[data-row="trip-34"] td[data-field="container"]'), 'DEMU1000002\nDEMU1000004');
+}, world => { book(world); world.trips.push(trip(33, '04', 'DEMU1000003'), trip(34, '05', 'DEMU1000004', { unit_price_vnd: null, amount_vnd: null, is_missing_price: true })); }));
 
 const oneReceipt = world => {
   world.receipts = [{ id: 3, pid: 'PH-003', date: '2026-09-04', method: 'THU TIỀN', amount_vnd: '5000000', reference: 'CK', voided_by_event: null,
     allocations: [{ month: '2026-09-01', amount_vnd: '5000000', kind: 'debt', superseded_by_event: null }] }];
 };
 
-test('Điện thoại: phiếu thu gọn sẵn, không có nút kiểu xem; mở đúng một phiếu thì danh sách tự mở', async () => withPage(async ({ page }) => {
+const manyReceipts = world => {
+  oneReceipt(world);
+  world.receipts = Array.from({ length: 8 }, (_, index) => ({ ...world.receipts[0], id: index + 1, pid: `PH-00${index + 1}`, date: `2026-09-0${index + 1}`, reference: `CK ${index + 1}` }));
+};
+const shownReceipts = page => page.evaluate(() => [...document.querySelectorAll('.pay-list tr.pay-row')].filter(tr => tr.offsetHeight).length);
+
+test('Phiếu thu hiện sẵn ở mọi khổ màn; một phiếu thì không có nút thu gọn, trang không kéo ngang', async () => withPage(async ({ page }) => {
+  for (const width of [390, 768, 800, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await reload(page);
+    assert.deepEqual([await shownReceipts(page), await page.locator('.pay-fold:visible').count()], [1, 0], `${width}px`);
+    assert.equal((await sideways(page))[1], 0, `${width}px`);
+  }
+}, world => { book(world); oneReceipt(world); }));
+
+test('Nhiều phiếu: danh sách gọn còn mấy phiếu đầu và nút "Xem cả n phiếu"; mở ra, gọn lại không gửi lệnh', async () => withPage(async ({ page, world }) => {
+  for (const [width, few] of [[390, 2], [800, 3], [1280, 4]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await reload(page);
+    const fold = page.locator('.pay-fold:visible');
+    assert.deepEqual([await shownReceipts(page), await fold.innerText(), await fold.getAttribute('aria-expanded')], [few, 'Xem cả 8 phiếu', 'false'], `${width}px`);
+    await fold.click();
+    assert.deepEqual([await shownReceipts(page), await fold.getAttribute('aria-expanded')], [8, 'true'], `${width}px`);
+    await fold.click();
+    assert.equal(await shownReceipts(page), few, `${width}px`);
+  }
+  assert.deepEqual(posts(world), []);
+}, world => { book(world); manyReceipts(world); }));
+
+test('Mở đúng một phiếu (?phieu=): phiếu đó thấy ngay dù đứng ngoài mấy phiếu đầu; điện thoại không có thanh công thức', async () => withPage(async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await reload(page);
+    assert.equal(await page.locator('.pay-list tr:has([data-pid="PH-008"])').isVisible(), true, `${width}px`);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await reload(page);
-  assert.equal(await page.locator('.pay-list').isVisible(), true, '?phieu= mở sẵn danh sách để thấy phiếu');
-  await page.click('.pay-fold');
-  assert.equal(await page.locator('.pay-list').isVisible(), false);
-  assert.equal(await page.locator('.view-switch').isVisible(), false);
   assert.equal(await page.locator('.calc-bar').isVisible(), false);
-}, world => { book(world); oneReceipt(world); world.query = '&phieu=PH-003'; }));
+}, world => { book(world); manyReceipts(world); world.query = '&phieu=PH-008'; }));
 
 test('Còn nợ hiện tại là số lớn nhất; còn nợ cuối tháng đang xem nhỏ hơn, ở máy tính và điện thoại', async () => withPage(async ({ page }) => {
   for (const [width, height] of [[1280, 720], [800, 900], [390, 844]]) {
@@ -219,72 +249,75 @@ test('Còn nợ hiện tại là số lớn nhất; còn nợ cuối tháng đan
       const now = document.querySelector('.head-item.total strong');
       return [size(now.querySelector('span') ?? now), size(document.querySelector('.month-end b'))];
     });
-    assert.deepEqual(sizes, [22, 18], `${width}px`);
+    // SO-KHACH-MOT-TO-01 (3): nợ cuối tháng 16px đậm, cùng hàng với tên nó; số lớn nhất màn vẫn là Còn nợ hiện tại.
+    assert.deepEqual(sizes, [22, 16], `${width}px`);
   }
 }, book));
 
-test('Nút Tháng này: có khi xem tháng khác, bấm về tháng hiện tại rồi ẩn', async () => withPage(async ({ page }) => {
-  assert.equal(await page.locator('.month-now').innerText(), 'Tháng này');
-  await page.click('.month-now');
+test('Về tháng này: viên tháng hiện tại có chữ "tháng này", bấm là về; đang ở tháng này thì viên đó được tô', async () => withPage(async ({ page }) => {
+  const now = page.locator('.month-chip.now');
+  const beside = () => now.locator('.chip-name').evaluate(node => getComputedStyle(node, '::after').content);
+  assert.deepEqual([await now.innerText(), await beside(), await now.getAttribute('aria-current')], ['T10', '"tháng này"', null]);
+  assert.match(await now.getAttribute('aria-label'), /^Tháng 10\/2026 · tháng này/);
+  await now.click();
   await page.locator('#thang-2026-10').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.month-now').count(), 0);
-  assert.equal(new URL(page.url()).searchParams.get('month'), '2026-10');
+  assert.deepEqual([await now.getAttribute('aria-current'), new URL(page.url()).searchParams.get('month')], ['true', '2026-10']);
 }, book));
 
-test('Ghi phiếu thu: ngày trả khác tháng đang xem thì nói ngay dưới ô ngày, không đợi Xem lại', async () => withPage(async ({ page, world }) => {
-  const hint = page.locator('.entry-month-hint');
+test('Ghi phiếu thu: ngày thu khác tháng đang xem thì nói ngay dưới ô ngày, không đợi Xem lại', async () => withPage(async ({ page, world }) => {
+  const hint = page.locator('.entry-month-hint'), date = page.locator('.receipt-date');
   await page.locator('.entry-open:visible').click();
-  assert.equal(await hint.textContent(), '');
-  await page.locator('.receipt-date').fill('05/10/2026');
-  assert.equal(await hint.textContent(), 'Phiếu vào T10/2026, đang xem T9/2026');
-  await page.locator('.receipt-date').fill('05/09/2026');
+  // SO-KHACH-MOT-TO-01 (8): ngày thu điền sẵn hôm nay, nên đang xem tháng cũ thì câu nói có ngay lúc mở khung.
+  assert.deepEqual([await date.inputValue(), await hint.textContent()], ['19/10/2026', 'Phiếu vào T10/2026, đang xem T9/2026']);
+  await date.fill('05/09/2026');
   assert.equal(await hint.textContent(), '', 'cùng tháng thì không nói gì');
-  await page.click('.entry-today');
+  await date.fill('05/10/2026');
   assert.equal(await hint.textContent(), 'Phiếu vào T10/2026, đang xem T9/2026');
-  await page.locator('.receipt-date').fill('05/1');
+  await date.fill('05/1');
   assert.equal(await hint.textContent(), '', 'ngày gõ dở');
-  // Không rõ ngày trả: theo tháng đã chọn.
+  // Không rõ ngày thu: theo tháng đã chọn. Ô chọn ngay bên trên đã ghi tháng phiếu vào nên câu nói chỉ còn tháng đang xem.
   await page.check('.receipt-unknown');
   await page.selectOption('.receipt-month', '2026-10');
-  assert.equal(await hint.textContent(), 'Phiếu vào T10/2026, đang xem T9/2026');
+  assert.equal(await hint.textContent(), 'Đang xem T9/2026');
   await page.uncheck('.receipt-unknown');
-  assert.equal(await hint.textContent(), '');
   // Đóng giữ nháp, sang tháng khác rồi mở lại: câu nói theo tháng đang xem lúc này.
-  await page.locator('.receipt-date').fill('05/09/2026');
+  await date.fill('05/09/2026');
   await page.click('.entry-close');
   await viewMonth(page, '2026-10');
   await page.locator('.entry-open:visible').click();
-  assert.equal(await page.locator('.receipt-date').inputValue(), '05/09/2026');
+  assert.equal(await date.inputValue(), '05/09/2026');
   assert.equal(await hint.textContent(), 'Phiếu vào T9/2026, đang xem T10/2026');
   assert.deepEqual(posts(world), []);
 }, world => { book(world); world.clock = '2026-10-19T03:00:00Z'; }));
 
 // THANH-CHUYEN-01: trước đó nút ẩn hiện cột trống đổi chữ dài ngắn nên nút cạnh nó nhảy 12px mỗi lần bấm, nút ghép cao 40px cạnh các nút
 // 36px, và công thức chiếm riêng một hàng 32px kể cả khi chưa chọn ô.
-test('Thanh bảng chuyến: chỉ nút hình cùng cỡ, đổi trạng thái nào thì nút còn lại và bảng vẫn đứng yên', async () => withPage(async ({ page, world }) => {
+test('Thanh bảng chuyến: nút hình cùng cỡ, đổi trạng thái nào thì nút còn lại và bảng vẫn đứng yên', async () => withPage(async ({ page, world }) => {
   for (const width of [1920, 1265, 800]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
-    if (width === 800) await press(page, false);
-    await page.locator('.ledger-head .fee-col-menu:text-is("Neo")').waitFor();
+    // 800px: cột phí trống tự ẩn khi bảng không đủ chỗ (SO-GON-07), nút bấm để hiện lại; khổ rộng hơn thì đang hiện sẵn.
+    const toggle = page.locator('.fee-cols-toggle'), pressed = async () => (await toggle.getAttribute('aria-pressed')) === 'true';
+    const neo = page.locator('.ledger-head .fee-col-menu:text-is("Neo")'), start = width > 800;
+    assert.deepEqual([await pressed(), await neo.isVisible()], [start, start], `${width}px`);
     const look = () => page.evaluate(() => {
-      const nodes = [...document.querySelectorAll('.trip-toolbar button')].filter(node => node.getClientRects().length);
-      return { left: Object.fromEntries(nodes.map(node => [node.className || node.id || node.dataset.recon, Math.round(node.getBoundingClientRect().left)])),
+      const nodes = [...document.querySelectorAll('.trip-tools button')].filter(node => node.getClientRects().length);
+      return { left: Object.fromEntries(nodes.map(node => [node.className || node.id, Math.round(node.getBoundingClientRect().left)])),
         heights: [...new Set(nodes.map(node => node.offsetHeight))], bar: document.querySelector('.trip-toolbar').offsetHeight,
         row: Math.round(document.querySelector('.trip-list tr[data-row]').getBoundingClientRect().top) };
     });
     const open = await look();
-    assert.deepEqual([open.heights, open.bar], width === 800 ? [[40], 48] : [[36], 44], `${width}px`);
-    await page.locator('.fee-cols-toggle').click();
-    assert.equal(await page.locator('.fee-cols-toggle').getAttribute('aria-pressed'), 'false');
+    assert.deepEqual([open.heights, open.bar], [[39], 40], `${width}px`);
+    await toggle.click();
+    assert.deepEqual([await pressed(), await neo.isVisible()], [!start, !start], `${width}px: bấm một lần là đổi`);
     assert.equal(await page.evaluate(() => document.activeElement?.matches('.fee-cols-toggle')), true, 'bật tắt xong tiêu điểm vẫn ở nút');
-    assert.deepEqual(await look(), open, `${width}px: tắt cột trống`);
+    assert.deepEqual(await look(), open, `${width}px: ẩn hiện cột trống`);
     await page.locator('.trip-list td.calc').first().click({ position: { x: 12, y: 10 } });
     await page.locator('.calc-bar.is-on').waitFor();
     assert.deepEqual(await look(), open, `${width}px: đang xem công thức`);
     const covered = await page.evaluate(() => {
       const line = document.querySelector('.calc-line').getBoundingClientRect();
-      return [...document.querySelectorAll('.trip-toolbar button')].some(node => { const box = node.getBoundingClientRect(); return box.right > line.left && box.left < line.right && box.top < line.bottom - 1 && box.bottom > line.top + 1; });
+      return [...document.querySelectorAll('.trip-tools button')].some(node => { const box = node.getBoundingClientRect(); return box.right > line.left && box.left < line.right && box.top < line.bottom - 1 && box.bottom > line.top + 1; });
     });
     assert.equal(covered, false, `${width}px: công thức không đè nút`);
     // Đang lấy từ Sheet: câu chữ đứng ngoài cùng bên trái nhóm nút, thiếu chỗ thì cắt bằng dấu ba chấm.
@@ -293,9 +326,6 @@ test('Thanh bảng chuyến: chỉ nút hình cùng cỡ, đổi trạng thái n
       document.querySelector('#refresh-data').setAttribute('aria-busy', 'true');
     });
     assert.deepEqual(await look(), open, `${width}px: đang lấy từ Sheet`);
-    await press(page, true);
-    const recon = await look();
-    for (const [name, left] of Object.entries(recon.left)) assert.equal(left, open.left[name], `${width}px, Đối soát: ${name}`);
   }
-  assert.deepEqual(world.requests, [], 'xem và đổi kiểu không ghi gì');
+  assert.deepEqual(world.requests, [], 'xem và đổi trạng thái không ghi gì');
 }, world => { world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));

@@ -39,6 +39,8 @@ Gần một phần tư số chuyến Sheet ghi khác cách tách của booking, 
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** ở Sổ khách, gợi ý giá là nhãn "booking 45 tr" đứng thay chữ "Thiếu giá" trong ô Đơn giá ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)); người bấm ghi như cũ.
+
 ĐÃ CHỐT nguyên tắc (1)–(3), người dùng, 24/11/2026. Phần cách làm là ĐỀ XUẤT của Claude, chưa qua bước người dùng đi thử (bước 8 của spec).
 
 Chỉ đổi code app:

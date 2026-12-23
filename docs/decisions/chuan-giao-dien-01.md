@@ -38,6 +38,8 @@ Cùng ngày, trong chat với phiên điều phối, người dùng chốt hai m
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** Sổ khách có hai ngoại lệ theo [`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md): chữ "đ" chỉ đứng sau Còn nợ hiện tại và khách dư ghi bằng chữ (quy ước 1); chỉ dùng hai mức đậm 400 và 600 (quy ước 6).
+
 Phạm vi ĐÃ CHỐT (người dùng, 18/12/2026). Hai mục (a), (b) ĐÃ CHỐT (người dùng, 18/12/2026). Quy ước 1–6 cùng hai mục (c), (d) là cách làm của Claude.
 
 Đợt 1 (PR dựng nền): thành phần chung, trang mẫu, luật máy chặn điểm gãy và tài liệu; **chưa màn nào đổi**. Trang mẫu `thanh-phan-mau.html` không có trên web, chỉ mở từ ổ đĩa. Đợt 2 áp cho từng nhóm màn theo bảng trong spec; triển khai tự động khi merge qua `Deploy hao`.

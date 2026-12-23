@@ -1,7 +1,7 @@
 /* Sổ khách V7 bản live — chọn vùng ô và chép như Sheet (CHEP-O-01, specs/v7-chep-vung-o.md).
  * Bảng chuyến (table.trip-list): kéo chuột qua các ô, hoặc Shift+bấm, Shift+mũi tên để chọn một vùng chữ nhật; Ctrl+C chép vùng
  * (không có vùng thì chép ô đang đứng) thành chữ cách bằng Tab, mỗi hàng một dòng: dán vào Google Sheet hay Excel ra đúng ô.
- * Chỉ đọc chữ đang hiện, không gửi lệnh. Số tiền chép liền không dấu chấm (Sheet nào cũng đọc ra số); "–", "chưa có giá" chép
+ * Chỉ đọc chữ đang hiện, không gửi lệnh. Số tiền chép liền không dấu chấm (Sheet nào cũng đọc ra số); "–", "Thiếu giá" chép
  * thành ô trống; Tuyến tách hai cột nơi đi, nơi đến như Sheet; chữ nhỏ (theo bảng, KHÁC…), nút và ô tick không chép. */
 (window.SoKhachV7LiveParts ??= {}).copy = ctx => {
   'use strict';
@@ -11,8 +11,9 @@
   let swallowClick = false;
   const EDGES = ['range-top', 'range-bottom', 'range-left', 'range-right'];
 
-  // Hàng có ô trải nhiều cột (dòng hỏi, dòng "vừa chuyển") không phải hàng chuyến: không chọn, không chép.
-  const rowsOf = table => [...table.tBodies].flatMap(body => [...body.rows]).filter(row => !row.querySelector(':scope > td[colspan]'));
+  // Hàng có ô trải nhiều cột (dòng hỏi, dòng "vừa chuyển") không phải hàng chuyến: không chọn, không chép. Đang lọc Cần xử lý thì chỉ các hàng đang thấy.
+  const rowsOf = table => [...table.tBodies].flatMap(body => [...body.rows]).filter(row => !row.querySelector(':scope > td[colspan]')
+    && (!table.closest('.trip-card.is-todo') || row.matches('.todo-row')));
   const cellOf = target => {
     const td = target?.closest?.('td');
     const table = td?.closest('table');
@@ -48,9 +49,9 @@
   // Chữ chép của một ô: bỏ nút, ô nhập, chữ nhỏ, chữ ẩn; số tiền "85.000.000" → "85000000".
   function clean(el) {
     const copy = el.cloneNode(true);
-    copy.querySelectorAll('input,select,textarea,small,.fee-plus,.fee-dash,.cell-error,[aria-hidden="true"],button:not(.row-tag)').forEach(item => item.remove());
+    copy.querySelectorAll('input,select,textarea,small,.fee-plus,.fee-dash,.cell-tag,.cell-error,.ph-tag,.ph-route,.ph-dash,[aria-hidden="true"],button:not(.row-tag,.sheet-diff)').forEach(item => item.remove());
     const text = copy.textContent.replace(/\s+/g, ' ').trim();
-    if (['—', '–', '-', 'chưa có giá'].includes(text)) return '';
+    if (['—', '–', '-', 'Thiếu giá'].includes(text)) return '';
     // Số âm trên màn dùng dấu trừ "−" (U+2212); Excel và Sheet chỉ đọc "-" là số âm.
     const plain = text.replace(/^\u2212(?=\d)/, '-');
     return /^-?\d{1,3}(\.\d{3})+$/.test(plain) ? plain.replace(/\./g, '') : plain;

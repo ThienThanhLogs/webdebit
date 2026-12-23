@@ -74,8 +74,8 @@ Xem các **dòng đỏ** trong `reconcile_report.html`. **Chênh lệch = web �
 
 | Chênh lệch | Hay gặp do | Sửa trên web |
 | --- | --- | --- |
-| Âm (web ít hơn) | Chuyến đồng bộ từ Sheet còn **chưa điền giá**; chuyến mới chưa bấm duyệt; chuyến đang CHỜ KIỂM | Giá Sheet đã chắc chắn thì máy tự ghi, kể cả tháng khóa, sau lượt Sheet 15 phút ([`MAY-GIA-01`](decisions/may-gia-01.md)); giá Sheet khác web thì chọn giá ở "Giá khác" hoặc điền giá tay; bấm "Duyệt … chuyến mới"; kết luận CHỜ KIỂM |
-| Dương (web nhiều hơn) | Sheet đã **xóa dòng chuyến** mà web còn; **phiếu thu** trên Sheet chưa nhập lên web; Sheet đã sửa giá mà web chưa theo | **Trước tiên** mở sổ khách, xem dải "Sheet không còn dòng của N chuyến": mỗi dòng tím "Sheet không còn dòng này" bấm "Xóa trên web" hoặc "Giữ" nếu Sheet sẽ thêm lại. Sau đó nhập phiếu thu; sửa ô cho giống Sheet |
+| Âm (web ít hơn) | Chuyến đồng bộ từ Sheet còn **chưa điền giá**; chuyến mới chưa bấm duyệt; chuyến đang CHỜ KIỂM | Giá Sheet đã chắc chắn thì máy tự ghi, kể cả tháng khóa, sau lượt Sheet 15 phút ([`MAY-GIA-01`](decisions/may-gia-01.md)); giá Sheet khác web thì sửa ô giá; bấm "Duyệt" ở hàng của chuyến mới; kết luận CHỜ KIỂM |
+| Dương (web nhiều hơn) | Sheet đã **xóa dòng chuyến** mà web còn; **phiếu thu** trên Sheet chưa nhập lên web; Sheet đã sửa giá mà web chưa theo | **Trước tiên** mở sổ khách, vào tháng có chấm, bấm "Cần xử lý": dưới chuyến như vậy có dòng "Sheet không còn dòng này", bấm "Xóa trên web", hoặc "Giữ" nếu Sheet sẽ thêm lại. Sau đó nhập phiếu thu; sửa ô cho giống Sheet |
 
 Tháng cũ sửa thẳng trên web như tháng này. Sửa xong, chạy lại **bước 3** với thư mục kết quả mới. Không sửa được hoặc không hiểu vì sao lệch: ghi lại tên khách và số chênh, báo chủ nghiệp vụ.
 

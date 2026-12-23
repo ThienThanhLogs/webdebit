@@ -283,9 +283,7 @@
   function closeDrawer() {
     const back = drawer?.target;
     drawer = null; renderDrawer();
-    // Đối soát ẩn ô Khác: về nhãn phụ phí của dòng, khoản đã xử lý xong thì về ô Thành tiền.
-    const cell = back && root.querySelector(`.fee-other[data-fee-target="${back}"]`), row = cell?.closest('tr');
-    (ctx.reconOn() && row ? row.querySelector('.trip-todo[data-ps-row]') ?? row.lastElementChild : cell)?.focus();
+    if (back) root.querySelector(`.fee-other[data-fee-target="${back}"]`)?.focus();
   }
   async function drawerCommand(action, fields, items) {
     if (!await confirmRecount(items)) return;

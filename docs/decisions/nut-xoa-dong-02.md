@@ -40,6 +40,8 @@ nên mục trong ⋯ là lối thứ hai cho đúng một việc. Người dùng
 
 ## Trạng thái
 
+**Cập nhật 23/12/2026:** hộp hỏi gọi "Khách trả" là "Đã thu", "Còn nợ cuối tháng" là "Nợ cuối tháng" như ở sổ; "Thêm ảnh chứng từ" trở lại ⋯ của phiếu thu chưa có ảnh, kẹp giấy chỉ hiện ở phiếu đã có ảnh ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT hướng 3/12/2026. Triển khai lên `hao` và kiểm chứng: ghi trong nhật ký triển khai ở `docs/deploys/` sau khi chạy
 (migration theo mục NUT-XOA-DONG-02 của [runbook](../v7-deploy-runbook.md)).
 

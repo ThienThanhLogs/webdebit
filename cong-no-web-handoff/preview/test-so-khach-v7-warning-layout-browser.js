@@ -4,7 +4,7 @@ const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
 const handoff = require('./so-khach-v7-handoff-world');
 
 test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không vỡ chữ, không ép cột container', async () => withPage(async ({ page, world, shot }) => {
-  for (const width of [1895, 1280, 390]) {
+  for (const width of [1895, 1280, 800, 390]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
     await page.locator('.sheet-removed-notice').first().waitFor();
@@ -13,20 +13,23 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
       const row = line.previousElementSibling;
       const controls = [...line.querySelectorAll('button')];
       const label = document.querySelector('.month-end');
+      // Bảng rộng hơn khung thì cuộn ngang: hai nút phải nằm trong phần đang thấy, không trôi ra ngoài (màn 800px).
+      const frame = document.querySelector('.trip-card').getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(label.firstChild);
       return { rowHeight: row.getBoundingClientRect().height,
         fullWidth: line.cells[0].colSpan === row.cells.length,
         labelLines: range.getClientRects().length,
+        inView: controls.every(button => button.getBoundingClientRect().right <= frame.right),
         controlsFit: controls.every(button => button.scrollWidth <= button.clientWidth && getComputedStyle(button).whiteSpace === 'nowrap'),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
-    // Dưới 760px hàng chuyến là hàng ba cột cao 48px (DIEN-THOAI-CHUYEN-01); dòng báo vẫn trải hết bảng.
-    assert.deepEqual(geometry, { rowHeight: width < 760 ? 48 : 35, fullWidth: true, labelLines: 1, controlsFit: true, overflow: 0 });
+    // Dưới 760px hàng chuyến là hàng ba cột cao 44px (DIEN-THOAI-CHUYEN-01, SO-KHACH-MOT-TO-01 (7)); dòng báo vẫn trải hết bảng.
+    assert.deepEqual(geometry, { rowHeight: width < 760 ? 44 : 35, fullWidth: true, labelLines: 1, inView: true, controlsFit: true, overflow: 0 });
     await shot(`sheet-warning-${width}`);
   }
-  await page.locator('.sheet-removed-next').click();
-  assert.equal(await page.locator('.sheet-removed-delete').first().evaluate(node => node === document.activeElement), true);
+  await page.locator('.todo-filter').click();
+  assert.equal(await page.locator('.sheet-removed-delete').first().isVisible(), true);
   await page.locator('.sheet-removed-delete').first().click();
   // NUT-XOA-DONG-02: "Xóa trên web" mở hộp hỏi giữa màn (có số nợ trước → sau); Thôi đóng, không ghi gì.
   await page.locator('.row-ask .row-ask-yes').waitFor();

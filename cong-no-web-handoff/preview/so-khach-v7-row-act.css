@@ -1,21 +1,21 @@
 /* Sổ khách V7 — việc làm với dòng (NUT-XOA-DONG-02, so-khach-v7-row-act-ui.js, so-khach-v7-row-ask-ui.js): ô tích ở cột STT,
- * nút ⋯ cuối dòng (danh sách việc là .cn-menu chung), thanh việc làm ở đầu sổ, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
+ * nút ⋯ cuối dòng (danh sách việc là .cn-menu chung), nhóm việc trên thanh bảng chuyến, hộp hỏi giữa màn. Màu, cỡ chữ, bo góc qua token của
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
-.ledger td.row-stt{padding-left:0;white-space:nowrap;vertical-align:middle}
+.ledger td.row-stt{padding-right:0;white-space:nowrap;vertical-align:middle}
 .row-pick-hit{display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
-.row-pick{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
+.row-pick{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
 .row-pick:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
-.trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}
+.trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background-color:var(--accent-soft)}
 
 /* Nút ⋯: luôn hiện, không khung (SO-GON-08 gói 8: rê chuột hoặc Tab mới hiện khung). Nằm ở mép phải ô cuối dòng, thẳng mép phải chung của sổ. Nút nằm
  * tuyệt đối trong ô nên hàng giữ chiều cao cũ (35px). Phiếu thu: ⋯ nằm trong .pay-tools cùng kẹp giấy (so-khach-v7-priority.css). */
 .ledger td:has(>.row-more){position:relative;padding-right:42px}
 .ledger td>.row-more{position:absolute;top:50%;right:0;transform:translateY(-50%)}
-/* Cột Thành tiền chừa chỗ cho ⋯ ở mọi hàng (tiêu đề, chuyến, điều chỉnh, dòng cộng): số vẫn thẳng mép phải với tổng. */
+/* Cột Thành tiền chừa chỗ cho ⋯ ở mọi hàng (tiêu đề, chuyến, điều chỉnh, chuyến chờ vào sổ, dòng cộng): số và nút thẳng mép phải với tổng. */
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
-.ledger tr.adjustment>td.num:last-child{padding-right:42px}
+.ledger tr:is(.adjustment,.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing)>td.num:last-child{padding-right:42px}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
   border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}
@@ -25,12 +25,13 @@
 
 .row-bar-delete svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* Thanh việc làm: hiện khi có dòng tích, dính dưới đầu sổ khi cuộn. */
-.row-bar{position:sticky;top:calc(var(--banner) + var(--bar) + var(--head));z-index:35;display:flex;flex-wrap:wrap;align-items:center;gap:10px;
-  box-sizing:border-box;min-height:52px;padding:6px 16px;background:var(--accent-soft);border-bottom:1px solid var(--pin-line);font-size:15px}
+/* Nhóm việc với các dòng đang tích: thay chỗ mọi thứ bên phải dòng nợ cuối tháng trên thanh bảng chuyến, nên bảng không nhảy. */
+.trip-toolbar:has(>.row-bar)>:not(.month-end,.row-bar){display:none}
+.row-bar{display:flex;flex:1 1 auto;align-items:center;gap:8px;box-sizing:border-box;min-width:0;height:100%;padding:0 4px 0 8px;font-size:14px;white-space:nowrap}
+.row-bar strong{font-weight:600}
 .row-bar-sum{color:var(--ink-2)}
 .row-bar-gap{flex:1 1 auto}
-.row-bar button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--pin-line);
+.row-bar button{display:inline-flex;align-items:center;gap:8px;height:calc(100% - 4px);padding:0 12px;border:1px solid var(--pin-line);
   border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .row-bar button:hover{background:var(--col-head)}
 .row-bar .row-bar-delete{border-color:var(--critical);color:var(--critical);font-weight:600}
