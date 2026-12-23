@@ -16,7 +16,9 @@ const REPORT = month => {
         trip('GIAU1000003', d('20'), { web: web(d('20'), '34100000', { unit_price_vnd: '32900000', other_fee_vnd: '1200000' }) }),
         trip('GIAU1000001', d('01'), { web: web(d('01'), '32300000') }),
         trip('GIAU1000002', d('12'), { status: 'thieu', booking: { date: d('12'), owner: 'KHACH GIA A 422', ref: 'BKTHIEU' } })] },
-      { name: 'KHACH GIA C', owner: null, book_id: 9, charges_vnd: '5000000', rows: [
+      { name: 'KHACH GIA C', owner: null, book_id: 9, charges_vnd: '11080000', khac_ngay: [
+        { cont: 'GIAU3000007', date: '2026-08-28', status: 'confirmed', unit_price_vnd: '2000000', other_fee_vnd: null, amount_vnd: '2000000' },
+        { cont: 'GIAU3000004', date: null, status: null, unit_price_vnd: '4000000', other_fee_vnd: null, amount_vnd: '4000000' }], rows: [
         trip('GIAU3000001', d('02'), { web: web(d('02'), '5000000') }), trip('GIAU3000002', d('03'), { web: web(d('03'), '7000000', { debt_month: '2026-09-01' }) }),
         trip('GIAU3000003', d('06'), { web: web(d('06'), null, { status: 'pending_review' }) }), trip('GIAU3000004', d('07'), { web_khong_ngay: true, web: null }),
         trip('GIAU3000005', d('08'), { status: 'thieu' }), trip('GIAU3000006', d('30'), { status: 'thieu', cho_ngay: true })] },
@@ -90,14 +92,16 @@ test('Báo cáo tháng: một tờ, khách theo tên có STT, chuyến theo ngà
       ['01/10', 'GIAU1000001', 'BK0001', '32.300.000', '', '32.300.000'],
       ['12/10', 'GIAU1000002', 'BKTHIEU', 'Web chưa có'],
       ['20/10', 'GIAU1000003', 'BK0003', '32.900.000', '1.200.000', '34.100.000'],
-      ['VAT, phí lẻ, điều chỉnh', '5.312.000'], ['Cộng', '71.712.000']]);
+      ['VAT, phí lẻ, khoản khác', '5.312.000'], ['Cộng', '71.712.000']]);
     assert.deepEqual(await lines(book(page, 'KHACH GIA B')), [['04/10', 'GIAU2000001', 'BK0001', '—', '', '—'], ['05/10', 'GIAU2000002', 'BK0002', '—', '', '—']],
       'chưa giá là "—", không cộng ra 0');
     assert.deepEqual(await lines(book(page, 'KHACH GIA C')), [
+      ['28/08', 'GIAU3000007', '', '2.000.000', '', '2.000.000'],
       ['02/10', 'GIAU3000001', 'BK0001', '5.000.000', '', '5.000.000'], ['03/10', 'GIAU3000002', 'BK0002', '7.000.000', '', '7.000.000nợ tháng 09/2026'],
-      ['06/10', 'GIAU3000003', 'BK0003', '—', '', 'Chờ kiểm'], ['07/10', 'GIAU3000004', 'BK0004', 'Web không ghi ngày, xem giá trong sổ'],
-      ['08/10', 'GIAU3000005', 'BK0005', 'Web chưa có'], ['Cộng', '5.000.000']], 'nợ tháng khác không cộng; chuyến chưa tới ngày không lên tờ');
-    assert.deepEqual(await page.locator('#chips > *').allTextContents(), ['Tất cả chuyến11', 'Web thiếu3', 'Chưa giá2']);
+      ['06/10', 'GIAU3000003', 'BK0003', '—', '', 'Chờ kiểm'], ['07/10', 'GIAU3000004', 'BK0004', '4.000.000', '', '4.000.000'],
+      ['08/10', 'GIAU3000005', 'BK0005', 'Web chưa có'], ['VAT, phí lẻ, khoản khác', '80.000'], ['Cộng', '11.080.000']],
+    'nợ tháng khác không cộng; chuyến web không ghi ngày và chuyến tháng 8 tính vào tháng này có giá riêng; chuyến chưa tới ngày không lên tờ');
+    assert.deepEqual(await page.locator('#chips > *').allTextContents(), ['Tất cả chuyến12', 'Web thiếu3', 'Chưa giá2']);
     const color = selector => book(page, 'CHU HANG LA').locator(selector).evaluate(node => getComputedStyle(node).backgroundColor);
     assert.equal(await color('.stt'), await color('.who'), 'chỉ dòng chuyến thiếu nền đỏ, ô STT của khách thì không');
     assert.notEqual(await color('.cont'), await color('.who'));

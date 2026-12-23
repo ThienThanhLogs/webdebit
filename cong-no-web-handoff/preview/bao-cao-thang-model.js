@@ -8,19 +8,32 @@ const BaoCaoThangModel = (() => {
 
   // Một dòng của máy chủ thành một dòng của tờ; null khi không thuộc tháng này. `kind`:
   //   thieu       booking có mà web chưa có (cùng luật `web_missing` của máy chủ; chuyến chưa tới ngày không phải thiếu)
-  //   khong-ngay  chuyến web không ghi ngày mà booking đã khớp: web đã có, máy chủ không gửi giá
-  //   web         chuyến web có ngày trong tháng
+  //   khong-ngay  chuyến web không ghi ngày mà booking đã khớp: web đã có, chưa đọc được giá
+  //   web         chuyến web, có giá hoặc chưa
   function tripOf(row, month) {
     const booking = row.booking ?? {};
     const base = { cont: row.cont, date: booking.date ?? row.date ?? null, ref: booking.ref ?? null, owner: booking.owner ?? null };
     if (row.web_khong_ngay) return { ...base, kind: 'khong-ngay' };
     if (!row.web) return ['khop', 'thieu'].includes(row.status) && !row.cho_ngay ? { ...base, kind: 'thieu' } : null;
     if (row.web.date?.slice(0, 7) !== month) return null;
-    const debt = (row.web.debt_month ?? month).slice(0, 7), amount = row.web.amount_vnd ?? null, price = row.web.unit_price_vnd ?? null;
-    const review = row.web.status === 'pending_review';
-    // Chuyến tính vào nợ tháng khác (`debt`) vẫn hiện tiền nhưng không cộng ở đây. Giá 0 đồng là đã có giá, NULL là chưa.
-    return { ...base, kind: 'web', date: row.web.date, price, fee: row.web.other_fee_vnd ?? null, amount, review, debt: debt === month ? null : debt,
-      unpriced: price === null && amount === null && !review };
+    return { ...base, ...priced(row.web, month), date: row.web.date };
+  }
+
+  // Giá 0 đồng là đã có giá, NULL là chưa. Chuyến tính vào nợ tháng khác (`debt`) vẫn hiện tiền nhưng không cộng ở đây.
+  function priced(web, month) {
+    const debt = (web.debt_month ?? month).slice(0, 7), price = web.unit_price_vnd ?? null, amount = web.amount_vnd ?? null, review = web.status === 'pending_review';
+    return { kind: 'web', price, fee: web.other_fee_vnd ?? null, amount, review, debt: debt === month ? null : debt, unpriced: price === null && amount === null && !review };
+  }
+
+  // Các chuyến của một khách. `khac_ngay` là chuyến không nằm trong danh sách theo ngày dù tiền ở trong Phát sinh tháng này: chuyến không
+  // ghi ngày thì ghép vào dòng booking cùng container (ngày lấy của booking), chuyến còn lại thêm thành dòng riêng.
+  function tripsOf(item, month) {
+    const rest = [...(item.khac_ngay ?? [])];
+    const trips = item.rows.map(row => tripOf(row, month)).filter(Boolean).map(trip => {
+      const at = trip.kind === 'khong-ngay' ? rest.findIndex(other => !other.date && other.cont === trip.cont) : -1;
+      return at < 0 ? trip : { ...trip, ...priced(rest.splice(at, 1)[0], month) };
+    });
+    return [...trips, ...rest.map(other => ({ cont: other.cont, date: other.date ?? null, ref: null, owner: null, ...priced(other, month) }))].sort(byDate);
   }
 
   const byDate = (a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.cont.localeCompare(b.cont);
@@ -30,7 +43,7 @@ const BaoCaoThangModel = (() => {
   // phí lẻ, điều chỉnh), nên dòng Cộng bằng đúng các dòng phía trên. null: chủ hàng chưa có sổ, không như 0.
   function sheet(customers, month) {
     return (customers ?? []).map(item => {
-      const trips = item.rows.map(row => tripOf(row, month)).filter(Boolean).sort(byDate);
+      const trips = tripsOf(item, month);
       const counted = F.sum(trips.filter(trip => trip.amount != null && !trip.debt).map(trip => trip.amount));
       const total = item.charges_vnd == null ? (item.book_id ? counted : null) : F.toBig(item.charges_vnd);
       return { key: customerKey(item), name: item.name || item.owner || trips[0]?.owner || '—', book: item.book_id ?? null, trips, counted, total,

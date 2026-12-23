@@ -258,7 +258,8 @@ class WebModeTests(unittest.TestCase):
         web = {**WEB_NOW, "trips": [{**WEB_NOW["trips"][0], **priced}, *WEB_NOW["trips"][1:]]}
         month = {"month": "2026-10-01", "customers": [{"customer_id": 1, "charges_vnd": "1250000"}]}
         runner = mock.Mock()
-        runner.run.side_effect = lambda name, payload, actor: month if name == "get_month_customers" else web
+        ledger = {"trips": [ledger_trip("GIAU0000051", "2026-09-27", "250000")], "legacy_rows": []}
+        runner.run.side_effect = lambda name, payload, actor: {"get_month_customers": month, "get_ledger": ledger}.get(name, web)
         marker = self.dir / "debt-sheet-off"
         marker.write_text("2026-12-01\n", encoding="utf-8")
         with mock.patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
@@ -268,11 +269,72 @@ class WebModeTests(unittest.TestCase):
         people = {item["name"] or item["owner"]: item for item in body["customers"]}
         self.assertEqual((people["KHACH A"]["charges_vnd"], people["KHACH C"]["charges_vnd"], people["CHU HANG"]["charges_vnd"]),
                          ("1250000", "0", None), "sổ không có trong danh sách tháng là 0; chủ hàng chưa có sổ là không có số")
+        self.assertEqual([(t["cont"], t["date"], t["amount_vnd"]) for t in people["KHACH A"]["khac_ngay"]], [("GIAU0000051", "2026-09-27", "250000")],
+                         "Phát sinh hơn tiền các dòng: chuyến ngày tháng khác được gửi kèm giá")
         trips = {r["cont"]: r.get("web") for r in people["KHACH A"]["rows"]}
         self.assertEqual(trips["AAAU1000001"], {"date": "2026-10-03", "source": "web", **priced})
         self.assertEqual(trips["AAAU1000002"], {"date": "2026-10-20", "source": "web"}, "DB chưa có giá: chỉ ngày và nguồn")
         sheet = report.build("2026-10", json.loads(json.dumps(FILE)), WEB, NOW)
         self.assertNotIn("charges_vnd", sheet["customers"][0], "báo cáo Sheet không có tiền sổ web")
+
+
+# BAO-CAO-THANG-04: sổ giả cho các chuyến nằm trong Phát sinh mà danh sách theo ngày không trả.
+def ledger_trip(cont, day, amount, **extra):
+    return {"month": "2026-10-01", "event_date": day, "container": cont, "status": "confirmed", "unit_price_vnd": amount, "other_fee_vnd": None,
+            "amount_vnd": amount, **extra}
+
+
+def legacy_trip(cont, day, unit, counted, month="2026-10-01"):
+    return {"kind": "trip", "month": month, "current": {"event_date": day, "container": cont, "unit_price_vnd": unit, "other_fee_vnd": None, "counted_vnd": counted}}
+
+
+class OtherDayTripTests(unittest.TestCase):
+    """BAO-CAO-THANG-04: chuyến không ghi ngày và chuyến ngày tháng khác nằm trong Phát sinh thì phải thấy được cả chuyến."""
+
+    def pick(self, trips=(), legacy=()):
+        rows = report.other_day_trips({"trips": list(trips), "legacy_rows": list(legacy)}, "2026-10")
+        return [(row["cont"], row["date"], row["amount_vnd"]) for row in rows]
+
+    def test_undated_and_other_month_trips_come_with_their_price(self):
+        self.assertEqual(self.pick(
+            [ledger_trip("GIAU 000001-1", "2026-09-28", "200"), ledger_trip("GIAU0000012", "2026-10-05", "300")],
+            [legacy_trip("GIAU0000013", None, "100", "100"), legacy_trip("GIAU0000014", "2026-10-09", "400", "400"),
+             {"kind": "receipt", "month": "2026-10-01", "current": None}]),
+            [("GIAU0000011", "2026-09-28", "200"), ("GIAU0000013", None, "100")], "chuyến có ngày trong tháng đã ở danh sách theo ngày")
+
+    def test_other_debt_months_rejected_trips_and_fee_rows_stay_out(self):
+        self.assertEqual(self.pick(
+            [ledger_trip("GIAU0000021", None, "5", month="2026-09-01"), ledger_trip("GIAU0000022", None, "5", status="rejected"),
+             ledger_trip("", "2026-10-03", None, amount_vnd="50", other_fee_vnd="50")],
+            [legacy_trip("GIAU0000023", None, "5", "5", month="2026-11-01"), legacy_trip(None, None, None, "60")]), [])
+
+    def test_missing_price_is_not_zero_and_a_trip_without_container_counts(self):
+        self.assertEqual(self.pick(
+            [ledger_trip("GIAU0000031", None, None), ledger_trip("GIAU0000032", "2026-09-30", None), ledger_trip(None, "2026-10-04", "70")],
+            [legacy_trip("GIAU0000033", None, None, "0")]),
+            [("", "2026-10-04", "70"), ("GIAU0000031", None, None), ("GIAU0000033", None, None)],
+            "chưa giá là None; chuyến ngày tháng khác chưa giá đã hiện ở tháng của nó")
+
+    def test_undated_trip_owed_in_another_month_prices_its_booking_row(self):
+        ledger = {"trips": [], "legacy_rows": [legacy_trip("GIAU0000061", None, "7", "7", month=f"2026-{m}-01") for m in ("07", "11", "12")]
+                  + [legacy_trip("GIAU0000062", None, "8", "8"), legacy_trip("GIAU0000062", None, "9", "9", month="2026-11-01")]}
+        rows = report.other_day_trips(ledger, "2026-10", ["GIAU0000061", "GIAU0000062", "GIAU0000063"])
+        self.assertEqual([(row["cont"], row["debt_month"], row["amount_vnd"]) for row in rows],
+                         [("GIAU0000061", "2026-11-01", "7"), ("GIAU0000062", "2026-10-01", "8")], "tháng nợ gần nhất; đã có chuyến tháng này thì thôi")
+
+    def test_only_books_that_do_not_add_up_are_read(self):
+        def item(book, charges, rows):
+            return {"book_id": book, "charges_vnd": charges, "rows": rows}
+
+        def priced(day, amount, debt="2026-10-01"):
+            return {"web": {"date": day, "debt_month": debt, "amount_vnd": amount}}
+        body = {"month": "2026-10", "customers": [
+            item(1, "100", [priced("2026-10-02", "100"), priced("2026-10-03", None), priced("2026-10-04", "9", "2026-09-01")]),
+            item(2, "108", [priced("2026-10-02", "100")]), item(3, "0", [{"cont": "GIAU0000041", "web": None, "web_khong_ngay": True}]), item(None, None, [{"web": None}])]}
+        read = []
+        report.add_other_days(body, {1, 2, 3}, lambda book: read.append(book) or {"trips": [ledger_trip("GIAU0000041", None, "8")], "legacy_rows": []})
+        self.assertEqual(read, [2, 3])
+        self.assertEqual([len(row.get("khac_ngay", ())) for row in body["customers"]], [0, 1, 1, 0])
 
 
 # BAO-CAO-THANG-02: dữ liệu giả cho MissingReasonTests.

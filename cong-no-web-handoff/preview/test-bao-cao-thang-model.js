@@ -45,6 +45,19 @@ test('Cộng bằng đúng các dòng phía trên: tiền chuyến cộng Khoả
   assert.equal(big.other, 1n, 'cộng bằng số nguyên lớn, không qua số thực');
 });
 
+test('chuyến không ghi ngày và chuyến ngày tháng khác hiện thành dòng có giá, không lẫn vào "VAT, phí lẻ, khoản khác"', () => {
+  const other = (cont, date, amount, extra = {}) => ({ cont, date, status: 'confirmed', unit_price_vnd: amount, other_fee_vnd: null, amount_vnd: amount, ...extra });
+  const rows = [row('A1', 'khop', { web_khong_ngay: true, booking: { date: '2026-11-07', ref: 'BK7' } }), row('A2', 'khop', { web: web('2026-11-02', '200') }), row('A9', 'khop', { web_khong_ngay: true })];
+  const khac_ngay = [other('A3', '2026-10-28', '50'), other('A1', null, '100'), other('A4', null, null), other('A9', null, '70', { debt_month: '2026-12-01' })];
+  const [group] = M.sheet([customer('A', rows, { charges_vnd: '358', khac_ngay })], MONTH);
+  assert.deepEqual(group.trips.map(t => [t.cont, t.date, t.ref, t.kind, t.amount ?? null]), [
+    ['A3', '2026-10-28', null, 'web', '50'], ['A2', '2026-11-02', 'BKGIA1', 'web', '200'], ['A9', '2026-11-03', 'BKGIA1', 'web', '70'],
+    ['A1', '2026-11-07', 'BK7', 'web', '100'], ['A4', null, null, 'web', null]], 'không ngày thì lấy ngày của booking; không có booking thì ở cuối');
+  assert.deepEqual([group.counted, group.other, group.total, group.unpriced], [350n, 8n, 358n, 1], 'dòng chênh chỉ còn phần không phải chuyến');
+  assert.equal(group.trips[2].debt, '2026-12', 'không ngày mà tính nợ tháng sau: có giá, không cộng ở tháng này');
+  assert.equal(khac_ngay.length, 4, 'không sửa dữ liệu máy chủ gửi');
+});
+
 test('khách một chuyến, khách chưa giá nào, chủ hàng chưa có sổ thì không có dòng Cộng', () => {
   const sum = (rows, extra) => M.hasSum(M.filter(M.sheet([customer('A', rows, extra)], MONTH))[0]);
   const trip = (cont, amount) => row(cont, 'khop', { web: web('2026-11-02', amount) });

@@ -114,8 +114,8 @@
     const name = extra => `<td class="stt cn-pin"${open && span > 1 ? ` rowspan="${span}"` : ''}><div>${group.stt}</div></td><th scope="rowgroup" class="who cn-pin"${extra}><div><button type="button" class="fold" data-key="${esc(group.key)}" aria-expanded="${open}"><span class="caret" aria-hidden="true"></span><span>${esc(group.name)}</span></button>${
       open && group.book ? `<a class="open-book" href="${ledgerHref(group.book)}">Mở sổ</a>` : ''}</div></th>`;
     if (!open || !span) return `<tbody class="shut"><tr>${name(' colspan="7"')}</tr></tbody>`;
-    const rows = group.trips.map(trip => `<td class="day">${dayMonth(trip.date)}</td><td class="cont">${esc(trip.cont)}</td><td class="ref">${esc(trip.ref ?? '')}</td>${moneyCells(trip, group)}`);
-    if (other) rows.push(`<td colspan="5" class="label">VAT, phí lẻ, điều chỉnh</td>${cell(group.other.toString(), 'sum')}`);
+    const rows = group.trips.map(trip => `<td class="day">${dayMonth(trip.date) || '—'}</td><td class="cont">${esc(trip.cont || '—')}</td><td class="ref">${esc(trip.ref ?? '')}</td>${moneyCells(trip, group)}`);
+    if (other) rows.push(`<td colspan="5" class="label">VAT, phí lẻ, khoản khác</td>${cell(group.other.toString(), 'sum')}`);
     if (sum) rows.push(`<td colspan="5" class="label">Cộng${group.unpriced ? `<span class="mute"> · ${number(group.unpriced)} chuyến chưa giá</span>` : ''}</td>${cell(group.total.toString(), 'sum')}`);
     return `<tbody>${rows.map((row, i) => {
       const trip = group.trips[i];

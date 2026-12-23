@@ -35,11 +35,14 @@ of('Bình Minh 明日').push(lack('Bình Minh 明日', day(2)));
 of('Cẩm Tú 锦秀').push(lack('CTY CAM TU 422', day(12)));
 of('Diệp Lục').push(row('Diệp Lục', day(3), { web: price(day(3), 28500000, null, { debt_month: '2026-10-01' }) }));   // tính vào nợ tháng trước
 of('Đồng Tâm').push(row('Đồng Tâm', day(9), { web: price(day(9), 0, null, { status: 'pending_review' }) }));
-of('Gia Lâm').push(row('Gia Lâm', day(6), { web_khong_ngay: true }));
+of('Gia Lâm').push(row('Gia Lâm', day(6), { web_khong_ngay: true }));   // web không ghi ngày: giá nằm ở `khac_ngay`
+const other = (at, date, amount) => ({ cont: at ?? cont(), date, status: 'confirmed', unit_price_vnd: String(amount), other_fee_vnd: null, amount_vnd: String(amount) });
+const LATE = { 'Mẫu Gia Lâm': [other(of('Gia Lâm').at(-1).cont, null, 19000000)], 'Mẫu Phương Nam': [other(null, '2026-10-29', 19000000)] };   // chuyến tháng trước tính tháng này
 of('Khánh An').push(lack('Khánh An', day(30), { cho_ngay: true }));   // hôm nay 29/11: chưa tới ngày, không phải thiếu
 for (const item of customers) {
   const sum = item.rows.reduce((n, r) => n + (r.web?.debt_month === `${MONTH}-01` ? Number(r.web.amount_vnd ?? 0) : 0), 0);
-  item.charges_vnd = String(item.vat ? Math.round(sum * 1.08) : sum);
+  item.khac_ngay = LATE[item.name] ?? [];
+  item.charges_vnd = String((item.vat ? Math.round(sum * 1.08) : sum) + item.khac_ngay.reduce((n, t) => n + Number(t.amount_vnd), 0));
 }
 // Chủ hàng trên booking chưa gắn sổ web: có chuyến, không có sổ nên không có tiền.
 customers.push({ name: null, owner: 'CTY MAU XUAN', book_id: null, commodity: null, families: ['BIEN'], charges_vnd: null, rows: [lack('Xuân', day(5), { booking: { date: day(5), ref: 'BK2001', owner: 'CTY MAU XUAN' } })] });

@@ -31,11 +31,12 @@ Từng dòng hiện gì:
 | `web.status` là `pending_review` | "Chờ kiểm" ở Thành tiền |
 | `web.debt_month` là tháng khác | Tiền chữ nhạt, ghi "nợ tháng MM/YYYY", không cộng |
 | `khop`, `thieu` mà không có `web`, không `web_khong_ngay`, không `cho_ngay` | Nền đỏ nhạt, "Web chưa có" |
-| `web_khong_ngay` | Ngày của booking, "Web không ghi ngày, xem giá trong sổ" |
-| `cho_ngay`, chuyến web ngoài tháng | Không lên tờ |
-| Khách có Phát sinh mà không có chuyến | Có tên, dòng "VAT, phí lẻ, điều chỉnh" và Cộng |
+| `web_khong_ngay` | Ngày của booking, giá của chuyến không ghi ngày cùng container trong `khac_ngay`. Không đọc được giá thì "Web không ghi ngày, xem giá trong sổ" |
+| Chuyến còn lại trong `khac_ngay` | Một dòng riêng có giá: ngày của chuyến (28/10 ở tờ tháng 11), không ghi ngày thì "—" và nằm cuối |
+| `cho_ngay`, chuyến web ngoài tháng không tính vào nợ tháng này | Không lên tờ |
+| Khách có Phát sinh mà không có chuyến | Có tên, dòng "VAT, phí lẻ, khoản khác" và Cộng |
 
-Cuối mỗi khách: "Cộng" bằng Phát sinh tháng của sổ và bằng đúng các dòng phía trên. Phát sinh hơn hoặc kém tiền các chuyến thì có dòng "VAT, phí lẻ, điều chỉnh" ở giữa. Khách một chuyến không có dòng Cộng (chuyến đó là tổng); đang lọc mà không thấy đủ chuyến thì cũng không có.
+Cuối mỗi khách: "Cộng" bằng Phát sinh tháng của sổ và bằng đúng các dòng phía trên. Phát sinh hơn hoặc kém tiền các chuyến thì có dòng "VAT, phí lẻ, khoản khác" ở giữa: VAT, dòng chỉ có phí, điều chỉnh, và phần tổng tháng của sổ gốc lớn hơn các dòng của nó. Tiền của nguyên một chuyến không bao giờ nằm ở dòng này. Khách một chuyến không có dòng Cộng (chuyến đó là tổng); đang lọc mà không thấy đủ chuyến thì cũng không có.
 
 Chỗ xử lý của một chuyến web chưa có (`actionOf`):
 
@@ -162,6 +163,10 @@ cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở
 - `GET /api/v7/report/month`: `web` của mỗi dòng mang thêm các trường trên. Khi `compare` là `web`, API đọc thêm
   `get_month_customers(tháng)` và gắn `charges_vnd` cho mỗi khách: sổ đang hoạt động không có trong danh sách tháng là `"0"`, chủ hàng
   chưa có sổ web là null.
+- `khac_ngay` (BAO-CAO-THANG-04): `get_trip_month` tìm theo ngày chuyến nên bỏ chuyến không ghi ngày và chuyến ngày tháng khác, dù tiền của chúng nằm
+  trong Phát sinh. Khách nào Phát sinh khác tổng tiền các dòng, hoặc có dòng `web_khong_ngay`, thì API đọc `get_ledger` của sổ đó (bộ nhớ đọc) và gửi
+  các chuyến ấy: `{cont, date, status, debt_month, unit_price_vnd, other_fee_vnd, amount_vnd}`. Dòng chỉ có phí không phải chuyến. Dòng `web_khong_ngay`
+  mà chuyến tính vào nợ tháng khác thì chuyến đó cũng được gửi, trang hiện giá kèm tháng nợ và không cộng. Không có migration.
 
 **Trang:** xem [luồng](#người-dùng-và-luồng-bước-1-bắt-buộc-với-frontend). Bảng theo khách có cột Phát sinh và bảng bung của đợt này thay bằng tờ ngày 23/12/2026; Phát sinh nay là dòng Cộng của khách.
 
@@ -208,5 +213,6 @@ cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở
   - `preview/test-bao-cao-thang-browser.js`: cột, thu và mở giữ sau khi tải lại, lý do đọc một lần, địa chỉ cũ `webchua=1`, quyền người dùng, ô tìm không bị thay lúc gõ, đổi tháng nhanh, các câu báo, khách nhiều chuyến, ba cỡ màn;
   - `tests/test_v7_month_report.py`: chuyến web không ghi ngày mà khớp booking là web đã có; chuyến đã bấm "Đã xem, hết báo" không bị hỏi lại.
 - [x] BAO-CAO-THANG-04 trên số thật, chỉ đọc, chỉ đếm (23/12/2026, bản sửa chạy ở máy): 13 tháng từ 12/2025 tới 12/2026, số chuyến web, số chuyến thiếu và tổng Phát sinh trên tờ bằng số của máy chủ; 0 khách có dòng Cộng lệch.
+- [x] Dòng "VAT, phí lẻ, khoản khác" không chứa tiền nguyên chuyến (review PR 1129, 23/12/2026). Dữ liệu thật 13 tháng, chỉ đọc, chỉ đếm: 292 chuyến trước đó chỉ nằm trong dòng gộp hoặc ghi "xem giá trong sổ" nay có dòng và giá riêng; 0 dòng còn chữ "xem giá trong sổ"; 0 khách cộng sai; 0 chuyến hiện hai lần; mỗi tháng tải dưới 2,5 giây.
 - [ ] Người dùng xem bản đã code ở máy và đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
 - [ ] BAO-CAO-THANG-04 trên `hao` sau triển khai: tháng hiện tại và tháng trước ra cùng số đếm như trên.
