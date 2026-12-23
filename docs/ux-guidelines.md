@@ -46,8 +46,8 @@ Không việc nào phải đọc hết các trang trên. [Mức rủi ro](#mức
 | 1. Hiểu việc | Ai dùng, đang làm dở việc gì, vướng ở đâu. Lời chê là triệu chứng, tìm điều họ muốn đạt | Viết được một câu "người dùng cần … để …" |
 | 2. Lấy mốc | Đo và chụp bản hiện tại lẫn bản trước đó. Đi thử cùng việc đó trên web đang chạy | Có số, có ảnh của bản cũ |
 | 3. Nghiên cứu, khi cần | [Tra luật của khối](ux-tra-cuu.md). Màn mới thì đo thói quen ở Lịch sử thao tác. Xem sản phẩm khác chỉ khi chưa có mẫu sẵn | Nêu được luật nào áp dụng |
-| 4. Thiết kế | Nhìn gì trước, cái gì luôn thấy, cái gì mở khi cần, làm bằng chuột và phím ra sao. Thay đổi lớn thì hai phương án khác cấu trúc | Có danh sách trạng thái và điều phải giữ nguyên |
-| 5. Phản biện | Trả lời [chín câu](#phản-biện-trước-khi-sửa) bằng số hoặc ảnh | Đánh đổi đáng kể đã nói với người dùng |
+| 4. Thiết kế | Nhìn gì trước, cái gì luôn thấy, cái gì mở khi cần, làm bằng chuột và phím ra sao. Việc mới hay thay đổi lớn thì hai bản phác khác cấu trúc, vẽ trên màn thật | Có danh sách trạng thái và điều phải giữ nguyên |
+| 5. Phản biện | Trả lời [chín câu](#phản-biện-trước-khi-sửa) bằng số hoặc ảnh | Đánh đổi đáng kể đã nói với người dùng. Việc mới thì họ đã chọn một bản phác; chưa chọn thì chưa sửa mã ([BAN-TRUOC-01](decisions/ban-truoc-01.md)) |
 | 6. Làm | Dùng token và thành phần chung. Đổi kiểu dùng chung thì `grep` mọi chỗ trước, sửa một lượt | Không thêm giá trị tự đặt, không trùng tên lớp CSS |
 | 7. Máy kiểm | Chạy [lệnh kiểm](#kiểm-giao-diện-trước-khi-bàn-giao) của loại giao diện đó | Hết BLOCKER, WARNING nào giữ lại đều có lý do |
 | 8. Tự xem ảnh | Đi hết luồng tới bước cuối cùng. Mở ảnh ở 1265×560 và 390×844 | Đã nhìn mọi khối và mọi bước vừa sửa |

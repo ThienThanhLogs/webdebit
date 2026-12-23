@@ -5,6 +5,7 @@
       "Bash(npm run lint)",
       "Bash(npm run test*)",
       "Bash(node scripts/check-secrets.js*)",
+      "Bash(node scripts/ban-truoc-lam-sau.js*)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -46,6 +47,24 @@
       "Edit(//**/so-khach-v7-pack.js)",
       "Edit(//**/so-khach-v7-pack.css)",
       "Edit(//**/v7_schema_current.pgsql)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/scripts/keo-main-khi-mo-phien.js"], "timeout": 45 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/scripts/ban-truoc-lam-sau.js", "hook"], "timeout": 15 }
+        ]
+      }
     ]
   }
 }
