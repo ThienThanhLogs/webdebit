@@ -126,7 +126,7 @@
       else if (event.target.closest('.pin-off')) { input.value = ''; dropPhoto(); save(true); }
       else if (event.target.closest('.pin-pick')) box.querySelector('input').click();
       else if (event.target.closest('.pin-photo-off')) { dropPhoto(); input.focus(); }
-      else if (event.target.closest('.pin-photo-open')) enlarge(box.querySelector('.pin-photo img').src);
+      else if (event.target.closest('.pin-photo-open')) enlarge();
     });
     box.querySelector('input').addEventListener('change', event => { addPhoto([...event.target.files]); event.target.value = ''; });
     // Chặn ở khung: trang còn nghe dán và kéo thả ở document để đính ảnh vào phiếu thu. Chép từ Excel, Word có cả chữ lẫn ảnh chụp của chữ: lấy chữ.
@@ -186,8 +186,10 @@
     photoUrl(photo).then(url => { image.src = url; }, () => { if (now.photo === photo) fault(now, 'Chưa tải được ảnh. Đóng khung rồi mở lại.'); });
   }
   // Ảnh dọc (chụp màn hình điện thoại) giữ bề ngang đọc được rồi cuộn, như ảnh chứng từ. Bấm đâu hay Esc cũng đóng.
-  function enlarge(url) {
-    if (!url) return;
+  // Ảnh còn đang tải thì đợi về rồi mở; tải hỏng thì showPhoto đã báo.
+  async function enlarge() {
+    const now = open, { photo } = now, url = await photoUrl(photo).catch(() => '');
+    if (!url || open !== now || now.photo !== photo || now.box.querySelector('.pin-view')) return;
     const view = document.createElement('dialog'), image = new Image();
     view.className = 'pin-view';
     view.setAttribute('aria-label', 'Ảnh của ghi chú, bấm để đóng');
@@ -197,7 +199,7 @@
     view.append(image);
     view.addEventListener('click', () => view.close());
     view.addEventListener('close', () => view.remove());
-    open.box.append(view);
+    now.box.append(view);
     view.showModal();
   }
   function openList() {

@@ -179,6 +179,26 @@ test('Ảnh hỏng hoặc gửi hỏng thì khung còn nguyên, bấm lại khô
   assert.deepEqual([world.markPosts.map(post => post.path), live(world), world.markImages.length], [['/api/v7/marks/images', '/api/v7/marks'], ['Kèm ảnh'], 1]);
 }));
 
+test('Bấm xem ảnh lớn khi ảnh còn đang tải: ảnh về là mở, bấm hai lần cũng chỉ một khung', async () => withPage(async ({ page }) => {
+  await page.locator('.pin-add').click();
+  await page.locator('.pin-box textarea').fill('Có ảnh');
+  await give(page, 'paste', [await drawn(page, 'red', 900, 600)]);
+  await shown(page, '.pin-photo img');
+  await page.locator('.pin-save').click();
+  await shown(page, '.pin-thumb');
+  let send;
+  const held = new Promise(done => { send = done; });
+  await page.route('**/api/v7/marks/image?**', async route => { await held; await route.fallback(); });
+  await reload(page);
+  await page.locator('.pin-note').click();
+  await page.locator('.pin-photo-open').click();
+  await page.locator('.pin-photo-open').click();
+  assert.equal(await page.locator('.pin-view').count(), 0);
+  send();
+  await shown(page, '.pin-view img');
+  assert.equal(await page.locator('.pin-view').count(), 1);
+}));
+
 test('Xem ảnh lớn: Esc hay bấm chỉ đóng ảnh, chữ đang gõ còn nguyên; ảnh lớn thu về 1600px; tờ có ảnh không đổi cỡ', async () => withPage(async ({ page, world }) => {
   await page.locator('.pin-add').click();
   const plain = await page.locator('.pin-board').boundingBox();
