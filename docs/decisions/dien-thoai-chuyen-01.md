@@ -18,6 +18,8 @@ Trên điện thoại (màn rộng dưới 760px), bảng chuyến của Sổ kh
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** cột đầu là Số container kèm tuyến, rồi Ngày, Thành tiền; tình trạng nằm dưới số container; mỗi phiếu thu một dòng ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)). Bảng vẫn chỉ để xem.
+
 **Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md) mục 4): khung chi tiết bỏ dấu + và =, ô trống không chiếm dòng, Thành tiền có "đ"; dòng cuối bảng còn "Cộng tháng"; đầu sổ ghi "Còn nợ hiện tại" lớn nhất (22px), số cuối tháng 18px; phụ phí cần xem mở bằng nút "Xem", lần lượt từng cont.
 
 **Sửa đổi 19/12/2026** ([`SO-DOI-SOAT-01`](so-doi-soat-01.md), sửa đổi lượt hai): chuyến còn việc có chữ nhỏ nói lý do dưới số container ("chưa trừ cước tàu", "phí chưa tính", "khác loại phí"…), mỗi việc một dòng; khung chi tiết mỗi việc một dòng cam dưới Thành tiền, có cả "Chưa trừ cước tàu". Trước đó chỉ có số màu cam hoặc tam giác ở góc, không nói là việc gì.

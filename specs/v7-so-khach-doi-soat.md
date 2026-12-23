@@ -1,5 +1,7 @@
 # Sổ khách: đọc số và đối soát nhanh (SO-DOI-SOAT-01)
 
+**Cập nhật 23/12/2026:** hai kiểu xem Đối soát / Chi tiết và nhãn cạnh Thành tiền đã thay bằng nút "Cần xử lý (n)" và dấu tại ô, theo [Sổ khách: một tờ](so-khach-mot-to.md).
+
 Trạng thái: phạm vi theo bản audit người dùng gửi 19/12/2026; chi tiết là cách làm của Claude. [Quyết định](../docs/decisions/so-doi-soat-01.md).
 
 ## Người dùng và luồng

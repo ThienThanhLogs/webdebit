@@ -52,4 +52,6 @@ Người dùng: web phải chạy theo booking, không cần người duyệt l�
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** dải báo ở đầu sổ thay bằng nút "Cần xử lý (n)" ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)); nút Xóa trên web và Giữ vẫn ở hàng của chuyến.
+
 ĐÃ CHỐT hướng. Chỉ đổi code app: `web/v7_inbox.py` (`_removal_due`, `_auto_removed`, `summarize` thêm `removed.trip_ids`), chữ báo ở Sổ khách, thẻ ở trang Máy chạy. Kiểm bằng dữ liệu giả: `tests/test_v7_inbox.py`. Lúc thấy mất lần đầu chỉ nhớ trong RAM: API khởi động lại (mỗi lần triển khai) thì đếm lại một giờ.

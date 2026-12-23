@@ -139,21 +139,22 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: — → 13.500.000' }).waitFor();
 }, book));
 
-test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền, cùng màu chữ nhạt với Giá trọn gói', async () => withPage(async ({ page }) => {
+test('Cộng ngang như Excel: các cột chữ đậm màu và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng tổng; Cước tàu chữ nhạt như Giá trọn gói', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const rows = await page.evaluate(() => {
     const read = td => { const copy = td.cloneNode(true); for (const node of copy.querySelectorAll('button')) node.remove(); return Number(copy.textContent.replace(/[^\d-]/g, '') || 0); };
-    const color = td => getComputedStyle(td).backgroundColor;
+    // SO-KHACH-MOT-TO-01 bỏ nền màu nhóm cột: cột không cộng vào Thành tiền (Giá trọn gói, Cước tàu) phân biệt bằng chữ nhạt.
+    const color = td => getComputedStyle(td).color;
     const take = (tr, unit, total) => {
-      const fees = [...tr.querySelectorAll('td.fee')], yellow = fees.filter(td => color(td) === color(fees.at(-1)));
-      return { sum: yellow.reduce((sum, td) => sum + read(td), 0) + read(tr.querySelector('td.vat')), yellow: yellow.length,
-        total: read(tr.querySelector(total)), sameAsPrice: ['backgroundColor', 'color'].every(key => getComputedStyle(tr.querySelector('td.price-cut'))[key] === getComputedStyle(tr.querySelector(unit))[key]), over: tr.querySelectorAll('td.amount-over').length };
+      const fees = [...tr.querySelectorAll('td.fee')], pale = color(tr.querySelector(unit)), adds = fees.filter(td => color(td) !== pale);
+      return { sum: adds.reduce((sum, td) => sum + read(td), 0) + read(tr.querySelector('td.vat')), adds: adds.length,
+        total: read(tr.querySelector(total)), sameAsPrice: color(tr.querySelector('td.price-cut')) === pale, over: tr.querySelectorAll('td.amount-over').length };
     };
     return [take(document.querySelector('tr[data-row="trip-31"]'), 'td.unit-price', 'td.trip-amount'), take(document.querySelector('tr.subtotal'), 'td.unit-total', 'td.amount-total')];
   });
   for (const row of rows) {
     assert.equal(row.sum, 22680000);
-    assert.deepEqual([row.sum, row.yellow, row.sameAsPrice, row.over], [row.total, 4, true, 0]);
+    assert.deepEqual([row.sum, row.adds, row.sameAsPrice, row.over], [row.total, 4, true, 0]);
   }
 }, world => {
   book(world);
@@ -259,7 +260,8 @@ test('Cột Phí phát sinh có số thì rộng ra: mở ô Cước tàu bằng
   await reload(page);
   await fee(page, 32, OCEAN).waitFor();
   await page.evaluate(([id, ocean]) => {
-    document.querySelector('.trip-body-scroll').scrollLeft = 0;
+    const box = document.querySelector('.trip-body-scroll');   // cột rộng theo số nên khung này thường vừa cả bảng, không phải cuộn
+    if (box) box.scrollLeft = 0;
     document.querySelector(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="${ocean}"]`).focus();
   }, [32, OCEAN]);
   await page.keyboard.press('Enter');

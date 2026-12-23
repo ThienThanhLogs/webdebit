@@ -27,14 +27,14 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 
 1. Tìm khách theo tên, mở Sổ khách.
 2. Chọn tháng trên thanh tháng; xem chuyến, phụ phí, phiếu thu, số còn nợ.
-3. Mở **Lịch sử** của sổ (nút ⋯ ở góc phải đầu sổ, chọn Lịch sử), xem ai đã làm gì.
+3. Mở **Lịch sử** của sổ (nút ⋯ ở góc phải đầu sổ, chọn Lịch sử sổ này), xem ai đã làm gì.
 
 Đạt khi: tự tìm được sổ và nói được khách còn nợ bao nhiêu, tháng nào.
 
 ## Bài 2 — Gõ giá cho chuyến chưa có giá
 
 1. Ở **Tổng quan**, bấm viên **chuyến chưa giá**: hiện danh sách sổ còn chuyến chưa giá. Bấm một sổ: Sổ khách mở và tô các chuyến thiếu giá.
-2. Ô giá ghi **"chưa có giá"**. Có giá booking thì dưới chữ đó có dòng nhỏ "booking … tr".
+2. Ô Đơn giá của chuyến chưa có giá mang nhãn **"Thiếu giá"**; có giá booking thì nhãn ghi "booking … tr". Bấm **Cần xử lý** ở thanh trên bảng thì chỉ còn các chuyến phải làm của tháng, gõ giá rồi Enter là sang chuyến thiếu giá kế tiếp.
 3. Bấm vào ô (hoặc Enter): ô điền sẵn giá booking. Kiểm với giá thật, gõ đè nếu khác, rồi Enter. Giá booking điền sẵn mà chưa sửa thì rời ô không ghi gì; **đã gõ số khác thì rời ô (bấm chỗ khác, Tab) cũng ghi** như Enter. Không có giá booking thì đứng ở ô rồi gõ số luôn.
 4. Số dưới 1 triệu hay trên 1 tỷ đồng thì máy hỏi lại (ví dụ gõ "45"): bấm **Sửa lại** rồi gõ đủ số đồng; chỉ bấm **Ghi … đ** khi đúng là số đó.
 5. Gõ cùng giá đó trên Sheet.
@@ -61,8 +61,8 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 ## Bài 5 — Ghi một phiếu thu
 
 1. Trên Sổ khách bấm **+ Ghi phiếu thu**.
-2. Nhập ngày khách trả, số tiền, hình thức, ghi chú (mã giao dịch ngân hàng hoặc chữ như trên Sheet).
-3. Bước xem lại hiện nợ trước → sau; số tiền lạ (dưới 100 nghìn hoặc trên 1 tỷ) phải bấm "Đúng số này". Bấm ghi.
+2. Nhập số tiền, hình thức, ngày khách trả (điền sẵn hôm nay), ghi chú (mã giao dịch ngân hàng hoặc chữ như trên Sheet).
+3. Bấm **Xem lại phiếu**: hiện nợ trước → sau; số tiền lạ (dưới 100 nghìn hoặc trên 1 tỷ) phải tích "Đúng số này". Bấm **Ghi phiếu**.
 4. Mở **Bảng thu** của tháng, thấy phiếu vừa ghi.
 5. Gõ cùng phiếu đó trên Sheet (cùng số tiền, cùng ngày).
 
@@ -72,9 +72,9 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 
 | Ca | Làm thế nào |
 | --- | --- |
-| Không biết khách trả ngày nào | Trong khung Ghi phiếu thu, đánh dấu **Không rõ ngày trả**, chọn tháng. Phiếu ghi ngày cuối tháng đó, ghi chú có đuôi "(ngày tượng trưng)" ([`PHIEU-WEB-01`](decisions/phieu-web-01.md) mục 1) |
-| Một lần chuyển trả cho nhiều sổ | **Chia cho nhiều sổ…**: nhập tổng tiền, thêm sổ, chia từng phần. Tổng các phần phải bằng tổng chuyển. Mỗi sổ thành một phiếu riêng. Đang chia dở mà đóng thì chọn "Đóng, ghi sau", đừng bỏ rồi chia lại |
-| Nhiều phiếu một sổ | **Dán nhiều phiếu…**: chép từ Sheet các cột Ngày trả · Số tiền · Hình thức · Ghi chú, dán, xem trước, ghi. Còn dòng lỗi thì không ghi dòng nào |
+| Không biết khách trả ngày nào | Trong khung Ghi phiếu thu, tích **Không rõ ngày**, chọn tháng. Phiếu ghi ngày cuối tháng đó, ghi chú có đuôi "(ngày tượng trưng)" ([`PHIEU-WEB-01`](decisions/phieu-web-01.md) mục 1) |
+| Một lần chuyển trả cho nhiều sổ | Trong khung Ghi phiếu thu, **Thao tác khác**, **Chia cho nhiều sổ…**: nhập tổng tiền, thêm sổ, chia từng phần. Tổng các phần phải bằng tổng chuyển. Mỗi sổ thành một phiếu riêng. Đang chia dở mà đóng thì chọn "Đóng, ghi sau", đừng bỏ rồi chia lại |
+| Nhiều phiếu một sổ | Trong khung Ghi phiếu thu, **Thao tác khác**, **Dán nhiều phiếu…**: chép từ Sheet các cột Ngày thu · Số tiền · Hình thức · Ghi chú, dán, xem trước, ghi. Còn dòng lỗi thì không ghi dòng nào |
 | Khách gửi ảnh chuyển khoản trong Zalo | Mở sổ của khách, bấm **+ Ghi phiếu thu** (bài 5), gõ ngày, số tiền, ghi chú theo ảnh. Trang Thu chi chỉ quản lý ([`QUYEN-01`](decisions/quyen-01.md), từ 30/11/2026) |
 | Cấn trừ giữa hai sổ | Khung Ghi phiếu thu, hình thức CẤN TRỪ, chọn sổ lấy tiền. Cần ngày cụ thể |
 

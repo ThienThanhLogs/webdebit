@@ -1,7 +1,6 @@
 /* Tách phụ phí theo bảng PS (so-khach-v7-ps-ui.js). Khung và dải dùng chung kiểu .price-panel / .price-strip. */
 .ps-approve{min-height:40px;padding:0 14px;border:1px solid #1e4e8c;border-radius:var(--radius-control);background:#1e4e8c;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .ps-approve:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
-.ps-sep{color:#9eb4ca}
 .ps-unavailable{color:#72410a}
 .ps-cont{font-family:Consolas,"Cascadia Mono",monospace}
 .ps-arrow{color:#1e4e8c;font-weight:700;padding:0 4px}
@@ -22,10 +21,7 @@
    chi phí hiện mờ (.ps-suggest): chưa tính khách, không nằm trong dòng Cộng. */
 .trip-list td:has(>.ps-mark){position:relative}
 .ps-mark{position:absolute;inset:0;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
-.ps-mark::before,.ps-key{border:5.5px solid;border-color:var(--ps-mark) var(--ps-mark) transparent transparent}
-.ps-mark::before{content:"";position:absolute;top:0;right:0}
-/* Cùng dấu ở đầu câu "n cont có phụ phí…" làm chú giải. */
-.ps-key{display:inline-block;width:0;height:0;margin-right:6px}
+.ps-mark::before{content:"";position:absolute;top:0;right:0;border:5.5px solid;border-color:var(--ps-mark) var(--ps-mark) transparent transparent}
 .ledger td.fee-other:has(>.ps-mark):hover{outline:0}
 .trip-list tr[data-row]>td:has(>.ps-mark:is(:hover,[aria-expanded="true"])){background:var(--ask)}
 .ps-mark:is(:hover,[aria-expanded="true"]){outline:1px solid var(--warning);outline-offset:-1px}

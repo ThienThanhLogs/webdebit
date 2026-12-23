@@ -25,6 +25,45 @@ const paste = (page, { color = '#2a6', kind = 'image', width = 300, height = 600
   (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }, { color, kind, width, height });
 
+// Phiếu chưa có ảnh không vẽ kẹp giấy: mở khung ảnh từ nút ⋯ của phiếu (SO-KHACH-MOT-TO-01).
+async function addImages(page) {
+  await page.locator('.pay-row .row-more').first().click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Thêm ảnh chứng từ' }).click();
+}
+
+// Phiếu đã vào sổ mà ảnh chưa lưu được: băng kết quả là chỗ duy nhất báo lại, nên phải chỉ đúng lối thêm ảnh (phiếu chưa có ảnh không vẽ kẹp
+// giấy) và ở lại tới khi bấm Đóng. Ghi trọn vẹn thì băng tự tắt.
+for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng kết quả chỉ lối thêm ảnh và không tự tắt' : 'ảnh lưu đủ: băng kết quả tự tắt sau 12 giây', async () => withPage(async ({ page, world }) => {
+  const entry = page.locator(section), strip = page.locator('.saved-strip'), images = '**/api/v7/receipts/images';
+  await page.clock.install();
+  if (lost) await page.route(images, route => route.fulfill({ status: 422, contentType: 'application/json', body: '{"error":"IMAGE_INVALID","message":"Ảnh hỏng."}' }));
+  await page.locator('.entry-open').click();
+  await entry.locator('.receipt-amount').fill('50000000');
+  await paste(page);
+  await page.waitForSelector(`${section} .image-thumb`);
+  await entry.locator('.entry-next').click();
+  await entry.locator('.receipt-save').click();
+  await strip.waitFor();
+  assert.match(await strip.innerText(), lost ? /Phiếu đã ghi đúng số tiền, nhưng còn 1 ảnh chưa lưu: bấm ⋯ của phiếu PH-001, chọn "Thêm ảnh chứng từ" rồi dán lại ảnh\./ : /Kèm 1 ảnh\./);
+  await settled(page);
+  assert.deepEqual([world.receipts.length, world.images.length], [1, lost ? 0 : 1]);
+  await page.mouse.move(640, 4);
+  await page.clock.fastForward(11_000);
+  assert.equal(await strip.count(), 1, 'chưa tới 12 giây');
+  await page.clock.fastForward(60_000);
+  assert.equal(await strip.count(), lost ? 1 : 0);
+  if (!lost) return;
+  // Làm đúng theo câu báo: ⋯ của phiếu có "Thêm ảnh chứng từ", dán lại là ảnh vào phiếu.
+  await page.unroute(images);
+  await strip.locator('.saved-close').click();
+  assert.equal(await strip.count(), 0);
+  await addImages(page);
+  await page.locator('.image-viewer').waitFor();
+  await paste(page);
+  await page.waitForFunction(() => document.querySelector('.image-clip:not(.none)')?.textContent === '1');
+  assert.equal(world.images.length, 1);
+}));
+
 test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ảnh sau; xem và gỡ ảnh có lý do', async () => withPage(async ({ page, world, shot }) => {
   const entry = page.locator(section);
   await page.locator('.entry-open').click();
@@ -35,7 +74,7 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
 
   await paste(page);
   await page.waitForSelector(`${section} .image-thumb`);
-  // Ảnh vừa dán xem lớn ngay bên trái khung Ghi phiếu thu (rộng 380px): vừa nhìn ảnh vừa gõ số; lưu ý RMB ở nút ⓘ.
+  // Ảnh vừa dán xem lớn ngay bên trái hộp Ghi phiếu thu: vừa nhìn ảnh vừa gõ số; lưu ý RMB ở nút ⓘ.
   const viewer = page.locator('.image-viewer');
   assert.equal(await viewer.isVisible(), true);
   assert.deepEqual(await viewer.evaluate(node => ['large', 'draft'].map(name => node.classList.contains(name))), [true, true]);
@@ -53,7 +92,7 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
   await entry.locator('.receipt-amount').fill('50000000');
   // Nút "Xem lại" đi cùng đường với Enter; bước xem lại ghi số ảnh kèm theo; Ghi phiếu: phiếu trước, ảnh sau.
   await entry.locator('.entry-next').click();
-  assert.match(await entry.locator('.entry-review').innerText(), /Kèm 1 ảnh chứng từ/);
+  assert.match(await entry.locator('.entry-review').innerText(), /Chứng từ\s*1 ảnh/);
   await settled(page);
   assert.equal(world.requests.length, 0, 'xem lại chưa gửi lệnh nào');
   await entry.locator('.receipt-save').click();
@@ -102,11 +141,10 @@ test('ảnh đã đính ở sổ khác: cảnh báo, không chặn; mở khung p
   await page.locator('.image-thumb-drop').click();
 
   assert.equal(await page.locator('.image-viewer').isVisible(), false, 'bỏ ảnh cuối thì đóng khung');
-  // Khung Ghi phiếu thu che cột phiếu thu bên phải (như ngăn phụ phí): đóng khung rồi mới bấm 📎 của phiếu đã ghi.
+  // Hộp Ghi phiếu thu khóa sổ phía sau: đóng hộp rồi mới thêm ảnh cho phiếu đã ghi.
   await page.locator('.entry-close').click();
   await viewMonth(page, todayMonth);   // phiếu PH-001 ở tháng hiện tại (SO-GON-05: mỗi tháng một màn)
-  await page.locator('.pay-row').first().hover();
-  await page.locator('.image-clip').first().click();
+  await addImages(page);
   assert.match(await page.locator('.image-viewer').innerText(), /PH-001[\s\S]*kéo thả ảnh vào đây/);
   await paste(page, { color: '#25a' });
   await page.waitForFunction(() => document.querySelectorAll('.image-viewer .image-thumb-pick').length === 1);
@@ -128,8 +166,7 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; thanh phóng, kéo �
     return { img: img.offsetWidth, body: body.clientWidth, height: body.clientHeight, imgHeight: img.offsetHeight, left: body.scrollLeft, wide: body.scrollWidth };
   });
   await viewMonth(page, todayMonth);
-  await page.locator('.pay-row').first().hover();
-  await page.locator('.image-clip').first().click();
+  await addImages(page);
   // Chưa có ảnh: khung gọn chỉ còn ô dán ảnh (phím Ctrl + V, nút Chọn ảnh), không có nút phóng, tải hay xem lớn.
   assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), true);
   assert.ok((await viewer.boundingBox()).height < 300, 'khung trống không kéo dài hết màn');

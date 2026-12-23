@@ -8,17 +8,16 @@
  * (31/10/2026, DOM không đổi). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).loc = ctx => {
   'use strict';
-  const { root, monthKey, monthLabel, redraw } = ctx;
+  const { root, model, monthKey, monthLabel } = ctx;
   const LOC = {
     'thieu-gia': ['chuyến thiếu đơn giá', trip => trip.status === 'confirmed' && trip.is_missing_price === true],
     'cho-kiem': ['chuyến chờ kiểm', trip => trip.status === 'pending_review'],
   };
-  // Chuyến chưa có đơn giá của cả sổ, theo tháng: [{ key, month, counted }]. Một luật cho nhãn "n chưa giá" của thanh tháng
-  // (so-khach-v7-month-ui.js) và ?loc=thieu-gia, để bấm nhãn luôn tới đúng ngần ấy dòng. `counted`: dòng sổ gốc chưa có đơn giá
+  // Chuyến chưa có đơn giá của cả sổ, theo tháng: [{ key, month, counted }]. Một luật cho chấm việc của viên tháng, nhãn "tạm tính"
+  // (so-khach-v7-month-ui.js), nhãn Thiếu giá trong bảng và ?loc=thieu-gia. `counted`: dòng sổ gốc chưa có đơn giá
   // nhưng Sheet ghi sẵn Thành tiền nên vẫn nằm trong Phát sinh; chuyến web chưa có giá thì máy chủ không tính đồng nào.
   function missingPrice(data) {
-    const legacy = (data.legacy_rows ?? []).filter(row => row.kind !== 'receipt' && row.current?.unit_price_vnd == null && !row.current?.deleted
-      && (row.display?.flags ?? []).includes('MISSING_PRICE'))
+    const legacy = (data.legacy_rows ?? []).filter(row => row.kind !== 'receipt' && !row.current?.deleted && model.legacyPriceMissing(row))
       .map(row => ({ key: `legacy-${row.id}`, month: monthKey(row.month), counted: !/^0*$/.test(String(row.current?.counted_vnd ?? '')) }));
     const trips = (data.trips ?? []).filter(trip => !trip.deleted && LOC['thieu-gia'][1](trip))
       .map(trip => ({ key: `trip-${trip.id}`, month: monthKey(trip.month), counted: false }));
@@ -130,13 +129,19 @@
     if (price && locKind === 'thieu-gia') price.after(bar);
     else if (tasks) tasks.prepend(bar);
     else root.querySelector('.layout')?.before(bar);
+    // Dòng đang thấy trọn thì để yên: cuộn lúc đó chỉ đẩy chính thanh này khuất dưới đầu trang.
+    const inSight = row => {
+      const box = row.getBoundingClientRect();
+      return [box.top + 2, box.bottom - 2].every(y => row.contains(document.elementFromPoint(box.left + 4, y)));
+    };
     const go = ([key, month]) => {
       locKey = key;
       // Dòng ở tháng khác: sổ vẽ lại sang tháng đó (thanh này cũng dựng lại), rồi mới cuộn. Tháng đang xem còn ô gõ dở thì đứng yên.
       const moved = month !== shown;
       if (moved && !ctx.goMonth(month)) return;
-      if (key.startsWith('phieu-')) ctx.openPays();
-      rowOf(key)?.scrollIntoView({ block: 'center' });
+      if (key.startsWith('phieu-')) ctx.openPays(rowOf(key));
+      const row = rowOf(key);
+      if (row && !inSight(row)) row.scrollIntoView({ block: 'center' });
       if (moved) root.querySelector('.loc-bar .loc-next')?.focus({ preventScroll: true });
     };
     bar.querySelector('.loc-next')?.addEventListener('click', () => {
@@ -160,14 +165,5 @@
     // Khung đối chiếu booking mất khi sổ vẽ lại (danh sách khách về muộn, tự cập nhật): mở lại tới khi người dùng tự đóng.
     if (bookingOpen && hits.length) hits[0].querySelector('.sheet-diff[aria-expanded="false"]')?.click();
   }
-  // Bấm "n chưa có giá" trên thanh tháng (so-khach-v7-month-ui.js): mở ?loc= ngay trong trang, không tải lại —
-  // ghi loc= lên địa chỉ rồi vẽ lại: tháng có dòng cần xử lý tự hiện chi tiết, dòng được tô và sổ nhảy tới dòng đầu như link cũ.
-  function showLoc(kind) {
-    if (!Object.hasOwn(LOC, kind)) return;
-    locKind = kind; locJumped = false; locKey = null;
-    const query = new URLSearchParams(location.search); query.set('loc', kind);
-    window.history.replaceState(window.history.state, '', `${location.pathname}?${query}`);
-    redraw();
-  }
-  Object.assign(ctx, { locAfterRender, locMonths, showLoc, missingPrice, missingPriceNote });
+  Object.assign(ctx, { locAfterRender, locMonths, missingPrice });
 };

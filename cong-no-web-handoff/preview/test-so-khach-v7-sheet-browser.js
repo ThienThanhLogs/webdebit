@@ -8,7 +8,10 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   assert.equal(await page.locator('tr.sheet-new').count(), 1);
   await viewMonth(page, '2026-09');
   assert.equal(await page.locator('[data-row="legacy-21"].sheet-conflict').count(), 1);
-  await page.locator('[data-row="legacy-21"] .sheet-diff').click();
+  // SO-KHACH-MOT-TO-01 (6): mỗi ô ghi khác (Shipper, Nơi đi) có một khung quanh chữ của nó; bấm khung nào cũng mở cùng khung đối chiếu.
+  const boxes = page.locator('[data-row="legacy-21"] .sheet-diff');
+  assert.deepEqual(await boxes.allTextContents(), ['Chủ hàng thử', 'Nơi C']);
+  await boxes.first().click();
   assert.match(await page.locator('.sheet-detail').innerText(), /Xe 2/);
   assert.match(await page.locator('.sheet-detail').innerText(), /Web: Xe 1/);
   assert.match(await page.locator('.sheet-detail').innerText(), /Giữ web/);
@@ -19,11 +22,14 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   await settled(page);
   assert.match(await page.locator('.sheet-detail').innerText(), /Điểm đi/);
   assert.equal(await page.locator('.sheet-detail').count(), 1);
-  assert.equal(await page.locator('[data-row="legacy-21"] .sheet-diff').innerText(), 'Đóng');
-  await page.locator('[data-row="legacy-21"] .sheet-diff').click();
-  assert.equal(await page.locator('.sheet-detail').count(), 0);
-  assert.equal(await page.locator('[data-row="legacy-21"] .sheet-diff').innerText(), 'Xem');
-  await page.locator('[data-row="legacy-21"] .sheet-diff').click();
+  // Còn một chỗ khác thì còn một khung; khung bấm lần nữa là đóng, nút Đóng trong khung đối chiếu cũng vậy.
+  assert.deepEqual([await boxes.count(), await boxes.getAttribute('aria-expanded')], [1, 'true']);
+  await boxes.click();
+  assert.deepEqual([await page.locator('.sheet-detail').count(), await boxes.getAttribute('aria-expanded')], [0, 'false']);
+  await boxes.click();
+  await page.locator('.sheet-detail .sheet-detail-close').click();
+  assert.deepEqual([await page.locator('.sheet-detail').count(), await boxes.getAttribute('aria-expanded')], [0, 'false']);
+  await boxes.click();
   await page.locator('.sheet-detail [data-sheet-decision="keep_web"]').click();
   await page.waitForFunction(() => !document.querySelector('[data-row="legacy-21"].sheet-conflict'));
   await settled(page);
@@ -37,15 +43,20 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   await settled(page);
   assert.equal(world.requests.at(-1).body.decision, 'keep_web');
   assert.equal(await page.locator('.info-input').count(), 0);
-  // DUYET-TAI-HANG-01: thanh việc chỉ báo số và đưa tới hàng; duyệt ở chính hàng đó, hàng ghi vì sao máy chưa duyệt.
-  assert.match(await page.locator('.sheet-new-strip').innerText(), /1 chuyến mới từ Sheet chờ duyệt/);
-  await page.locator('.sheet-new-next').click();
-  await page.waitForFunction(() => document.querySelector('tr.sheet-new .sheet-row-approve') === document.activeElement);
-  assert.match(await page.locator('tr.sheet-new').innerText(), /CHỜ DUYỆT[\s\S]*Sheet chưa ghi mặt hàng/);
+  // DUYET-TAI-HANG-01: duyệt ở chính hàng đó, hàng ghi vì sao máy chưa duyệt; nút Cần xử lý đếm cả hàng này và lọc cho thấy nó.
+  // Hàng ở tháng khác thì viên tháng đó có chấm.
+  const chip = page.locator(`.month-chip[data-month="${clock.slice(0, 7)}"]`);
+  assert.deepEqual([await chip.locator('.chip-work').isVisible(), await chip.getAttribute('title')], [true, '1 chuyến chờ vào sổ']);
+  await viewMonth(page, clock);
+  assert.equal(await page.locator('.todo-filter').innerText(), 'Cần xử lý (1)');
+  await page.locator('.todo-filter').click();
+  assert.equal(await page.locator('tr.sheet-new .sheet-row-approve').isVisible(), true);
+  await page.locator('tr.sheet-new .sheet-row-approve').focus();
+  assert.match(await page.locator('tr.sheet-new').innerText(), /NEWU1234567[\s\S]*Sheet chưa ghi mặt hàng[\s\S]*Duyệt/);
   assert.match(await page.locator('tr.sheet-new .sheet-why').getAttribute('title'), /Đúng khách này thì bấm Duyệt/);
   await shot('duyet-tai-hang');
   await page.locator('tr.sheet-new .sheet-row-approve').click();
-  await page.waitForFunction(() => !document.querySelector('.sheet-new-strip'));
+  await page.waitForFunction(() => !document.querySelector('tr.sheet-new'));
   await settled(page);
   assert.deepEqual(world.requests.at(-1).body.source_rows, [5]);
   assert.match(await page.locator('.live-notice').innerText(), /Đã duyệt chuyến NEWU1234567[\s\S]*Chưa có giá nên chưa tính tiền/);
@@ -55,7 +66,7 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   assert.equal(world.requests.at(-1).body.snapshot_sha256, 'a'.repeat(64));
   assert.equal(world.trips.at(-1).unit_price_vnd, null);
   await viewMonth(page, clock);
-  assert.equal(await page.locator('td[data-trip="200"][data-field="unit_price_vnd"]').innerText(), 'chưa có giá');   // WEB-CHINH-01: trước đây để trống
+  assert.equal(await page.locator('td[data-trip="200"][data-field="unit_price_vnd"]').innerText(), 'Thiếu giá');   // WEB-CHINH-01: trước đây để trống
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), '0 đ');
 }, world => {
   world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 1, conflict_count: 1, items: [
@@ -88,8 +99,8 @@ test('CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet hiện xám ở tháng của n�
   await viewMonth(page, '2026-09');
   const row = page.locator('tr.sheet-waiting');
   assert.equal(await row.count(), 1);
-  assert.match(await row.innerText(), /WAITU0000001[\s\S]*CHỜ TAB SHEET[\s\S]*Không cần làm gì/);
-  assert.match(await row.locator('.sheet-why').getAttribute('title'), /tab có dòng riêng thì dòng này thành chuyến mới như thường/);
+  assert.match(await row.innerText(), /WAITU0000001[\s\S]*Chờ tab Sheet/);
+  assert.match(await row.locator('.sheet-why').getAttribute('title'), /Không cần làm gì trên web: tab có dòng riêng thì dòng này thành chuyến mới như thường/);
   assert.equal(await row.locator('button').count(), 0);
   assert.equal(await page.locator('tr.sheet-conflict, tr.sheet-new').count(), 0);
   // Không chấm việc trên chip tháng, không dải "chuyến mới chờ duyệt".
@@ -106,7 +117,7 @@ test('DONG-MO-BOOKING-01: chuyến booking sổ chưa có hiện mờ cuối b�
   await viewMonth(page, '2026-09');
   const row = page.locator('tr.booking-missing');
   assert.equal(await row.count(), 1, 'BOTHU0000002 đã hiện thành dòng chờ tab Sheet nên không vẽ lần hai');
-  assert.match(await row.innerText(), /MISSU0000001[\s\S]*CHƯA VÀO SỔ[\s\S]*18\/09\/2026/);
+  assert.match(await row.textContent(), /MISSU0000001[\s\S]*18\/09\/2026[\s\S]*Chưa vào sổ/);
   assert.doesNotMatch(await row.innerText(), /→/, 'không có tuyến thì không vẽ mũi tên');
   assert.match(await row.getAttribute('title'), /Tháng cũ máy không tự thêm/);
   assert.equal(await row.locator('button, input').count(), 0);
@@ -220,10 +231,13 @@ const removedTrip = (world, extra = {}) => {
 
 test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua lệnh xóa có sẵn', async () => withPage(async ({ page, world, shot }) => {
   const row = page.locator('[data-row="trip-11"].sheet-removed');
-  assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /Sheet không còn dòng này/);
-  assert.match(await page.locator('.sheet-removed-strip').textContent(), /Sheet không còn dòng của 1 chuyến/);
-  await page.locator('.sheet-removed-next').click();
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'sheet-removed-delete');
+  // MAY-XOA-CHUYEN-01: máy sẽ tự xóa chuyến này, nên câu đó và nút Giữ phải có ngay trên dòng, không chỉ ở chữ rê chuột.
+  assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /Sheet không còn dòng này\s*Máy tự xóa sau khoảng 1 giờ\s*Xóa trên web\s*Giữ/);
+  // Cần xử lý đếm chuyến này và lọc còn đúng chuyến cùng câu hỏi ngay dưới nó.
+  assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến Sheet đã bỏ/);
+  await page.locator('.todo-filter').click();
+  assert.deepEqual([await row.isVisible(), await page.locator('.sheet-removed-delete').isVisible()], [true, true]);
+  await page.locator('.sheet-removed-delete').focus();
   await shot('sheet-khong-con-dong');
   await page.locator('.sheet-removed-delete').click();
   assert.equal(await page.locator('.info-input').count(), 0, 'bấm nút không mở sửa ô container');
@@ -250,7 +264,7 @@ test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ
   await page.locator('.sheet-removed-keep').click();
   await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
   assert.equal(await page.locator('.sheet-removed').count(), 0);
-  assert.equal(await page.locator('.sheet-removed-strip').count(), 0);
+  assert.doesNotMatch(await page.locator('.month-chip.on').getAttribute('title') ?? '', /Sheet đã bỏ/);
   await settled(page);
   assert.deepEqual(posts(world).map(([url]) => url), ['/api/v7/sheet/tasks/keep'], 'Giữ lưu trên server');
   await reload(page);

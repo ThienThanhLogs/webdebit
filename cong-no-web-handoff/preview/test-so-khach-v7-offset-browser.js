@@ -227,14 +227,15 @@ async function withPage(fn) {
 
 const notice = page => page.locator('.live-notice');
 
-// SO-GON-04: phiếu thu (cả CẤN TRỪ) nhập ở khung "Ghi phiếu thu" mở từ nút ở đầu sổ.
+// Phiếu thu (cả CẤN TRỪ) nhập ở hộp "Ghi phiếu thu"; hình thức là các nút chọn một.
+const method = (page, value) => page.locator(`.receipt-method[value="${value}"]`);
 async function openEntry(page) {
   if (await page.locator('.entry-drawer').isHidden()) await page.locator('.entry-open').click();
 }
 
 async function fillEntry(page, date, amount) {
   await openEntry(page);
-  await page.locator('.receipt-method').selectOption('CẤN TRỪ');
+  await method(page, 'CẤN TRỪ').check();
   await page.locator('.receipt-date').fill(viDate(date));
   await page.locator('.receipt-amount').fill(amount);
 }
@@ -267,7 +268,7 @@ test('chọn CẤN TRỪ hiện ô Lấy từ sổ; danh sách xếp A→Z, có 
   await open(1);
   await openEntry(page);
   assert.equal(await page.locator('.offset-source-row').count(), 0);
-  await page.locator('.receipt-method').selectOption('CẤN TRỪ');
+  await method(page, 'CẤN TRỪ').check();
   await page.locator('.offset-source-select').waitFor();
   assert.match(await page.locator('.offset-source-select').innerText(), /Chọn sổ đang dư tiền/);
   await page.locator('.offset-source-select').click();
@@ -281,7 +282,7 @@ test('chọn CẤN TRỪ hiện ô Lấy từ sổ; danh sách xếp A→Z, có 
   assert.deepEqual(await page.locator('.offset-option:not(.offset-outside) span').allInnerTexts(), ['Khách Thử Hai · sầu riêng']);
   await page.locator('.offset-search').fill('zzz');
   assert.match(await page.locator('.offset-none').innerText(), /Không tìm thấy/);
-  await page.locator('.receipt-method').selectOption('THU TIỀN');
+  await method(page, 'THU TIỀN').check();
   assert.equal(await page.locator('.offset-source-row').count(), 0);
 }));
 
@@ -297,7 +298,7 @@ test('danh sách khách về sau sổ: vẽ lại giữ ô đang gõ, CẤN TR�
   world.holdCustomers = null;
   held.forEach(send => send());
   await page.waitForFunction(() => document.querySelector('#customer-count')?.textContent);
-  assert.equal(await page.locator('.receipt-method').inputValue(), 'CẤN TRỪ');
+  assert.equal(await method(page, 'CẤN TRỪ').isChecked(), true);
   assert.equal(await page.locator('.receipt-date').inputValue(), viDate(dayInMonth));
   assert.equal(await page.locator('.receipt-amount').inputValue(), '50.000.000');
   assert.match(await page.locator('.offset-source-select').innerText(), /Khách Thử Hai/);
@@ -349,7 +350,8 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   assert.equal(await page.locator('.offset-link').innerText(), 'sang Khách Thử Một');
   // Số tiền cấn trừ đi đứng trước nút ⋯ cuối dòng (nút mang cặp cấn trừ, NUT-XOA-DONG-02).
   assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('.row-more[data-pair]') }).last().locator('.receipt-sum').innerText(), '−50.000.000');
-  assert.equal(await page.locator('.head-item.total strong').textContent(), '−50.000.000 đ');
+  // Sổ dư tiền: chữ "Khách dư" đứng cạnh số, không còn dấu trừ (SO-KHACH-MOT-TO-01).
+  assert.match(await page.locator('.head-item.total').textContent(), /^Khách dư50\.000\.000 đ$/);
   await shot('5-so-nguon-sau-khi-ghi');
 }));
 
@@ -378,10 +380,10 @@ test('chặn ngay tại ô: vượt số dư, chưa chọn sổ, ngày sai/tươ
   await page.locator('.receipt-amount').fill('1.000.000');
   await page.locator('.receipt-date').fill('01/01/2099');
   await page.locator('.receipt-amount').press('Enter');
-  assert.match(await page.locator('.receipt-date-error').innerText(), /Ngày trả không được sau hôm nay/);
+  assert.match(await page.locator('.receipt-date-error').innerText(), /Ngày thu không được sau hôm nay/);
   await page.locator('.receipt-date').fill('32/13/2026');
   await page.locator('.receipt-amount').press('Enter');
-  assert.match(await page.locator('.receipt-date-error').innerText(), /Ngày trả không hợp lệ/);
+  assert.match(await page.locator('.receipt-date-error').innerText(), /Ngày thu không hợp lệ/);
   assert.equal(world.requests.length, 0);
   assert.equal(await page.locator('.offset-dialog').count(), 0);
 }));
@@ -394,7 +396,7 @@ test('Ngoài sổ ghi như thu thường, không hỏi sổ bên kia', async () 
   assert.match(await page.locator('.offset-source-select').innerText(), /Ngoài sổ/);
   await page.locator('.receipt-amount').press('Enter');
   // Ngoài sổ: không có hộp cấn trừ, đi bước xem lại như phiếu thường.
-  assert.match(await page.locator('.entry-review').innerText(), /Ghi phiếu 5\.000\.000 đ · Cấn trừ/);
+  assert.match(await page.locator('.entry-review').innerText(), /Số tiền\s*5\.000\.000 đ\s*Hình thức\s*Cấn trừ/);
   await page.locator('.receipt-save').click();
   await page.locator('.saved-strip').waitFor();
   assert.equal(await page.locator('.offset-dialog').count(), 0);
@@ -436,6 +438,9 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
   const prompt = page.locator('.offset-void-prompt');
   await prompt.waitFor();
+  // Câu hỏi nằm trọn dưới danh sách phiếu: không đè lên phiếu nào, không bị bảng chuyến cắt mất nút.
+  const [ask, last, bar] = await Promise.all([prompt, page.locator('.pay-kept .pay-row').last(), page.locator('.trip-toolbar')].map(item => item.boundingBox()));
+  assert.ok(ask.y >= last.y + last.height - 1 && ask.y + ask.height <= bar.y, JSON.stringify({ ask, last, bar }));
   const head = await prompt.locator('.offset-void-head').innerText();
   assert.match(head, /PH-013 ở sổ Khách Thử Hai · sầu riêng và PH-021 ở sổ Khách Thử Một/);
   // Số tiền nói không dấu, kể cả khi ô phiếu ở sổ nguồn hiện số âm bằng "−".
@@ -451,16 +456,17 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   assert.equal(sent.path, '/api/v7/offsets/void');
   assert.deepEqual({ ...sent.body, idempotency_key: typeof sent.body.idempotency_key },
     { customer_id: 2, expected_version: 2, other_version: 2, idempotency_key: 'string', offset_pair_id: 1, reason: 'nhập nhầm' });
-  // SO-GON-02: phiếu đã hủy rời danh sách phiếu, gom vào một dòng mờ; bấm Xem mới hiện số tiền và lý do.
+  // SO-GON-02: phiếu đã hủy rời danh sách phiếu, gom vào nút "n phiếu đã hủy"; bấm mới hiện số tiền và lý do.
   assert.equal(await page.locator('td.voided-method').count(), 0);
-  assert.match(await page.locator('.void-summary').innerText(), /1 phiếu đã hủy, không tính tiền/);
+  assert.equal(await page.locator('.void-toggle').innerText(), '1 phiếu đã hủy');
+  assert.match(await page.locator('.void-toggle').getAttribute('data-tip'), /không tính tiền/);
   await page.locator('.void-toggle').click();
   assert.match(await page.locator('.pay-list .void-trace').innerText(), /nhập nhầm/);
   assert.equal(await page.locator('.void-toggle').getAttribute('aria-expanded'), 'true');
-  assert.equal(await page.locator('.head-item.total strong').textContent(), '−100.000.000 đ');
+  assert.match(await page.locator('.head-item.total').textContent(), /^Khách dư100\.000\.000 đ$/);
   await shot('9-sau-khi-huy-so-nguon');
   await open(1);
-  assert.match(await page.locator('.void-summary').innerText(), /1 phiếu đã hủy/);
+  assert.equal(await page.locator('.void-toggle').innerText(), '1 phiếu đã hủy');
   assert.equal(await page.locator('.head-item.total strong').textContent(), '50.000.000 đ');
 }));
 
@@ -479,7 +485,7 @@ test('đổi ngày cấn trừ từ sổ nhận: gửi version cả hai sổ, b�
   const input = dateCell.locator('input');
   await input.fill('01/01/2099');
   await input.press('Enter');
-  assert.match(await dateCell.locator('.cell-error').innerText(), /Ngày trả không được sau hôm nay/);
+  assert.match(await dateCell.locator('.cell-error').innerText(), /Ngày thu không được sau hôm nay/);
   const newDate = `${clock.slice(0, 7)}-02`;
   await input.fill(viDate(newDate));
   await shot('10-doi-ngay');
@@ -489,7 +495,7 @@ test('đổi ngày cấn trừ từ sổ nhận: gửi version cả hai sổ, b�
   assert.equal(sent.path, '/api/v7/offsets/date');
   assert.deepEqual({ ...sent.body, idempotency_key: typeof sent.body.idempotency_key },
     { customer_id: 1, expected_version: 2, other_version: 2, idempotency_key: 'string', offset_pair_id: 1, date: newDate });
-  assert.equal(await page.locator('td.receipt[data-field="date"][data-pair]').innerText(), viDate(newDate));
+  assert.equal(await page.locator('td.receipt[data-field="date"][data-pair]').textContent(), viDate(newDate));
   assert.equal(world.books[2].outgoing[0].date, newDate);
 }));
 
@@ -497,7 +503,7 @@ test('không có sổ nào đang dư: báo rõ và vẫn còn Ngoài sổ', asyn
   world.books[2].base = 0n; world.books[3].base = 0n;
   await open(1);
   await openEntry(page);
-  await page.locator('.receipt-method').selectOption('CẤN TRỪ');
+  await method(page, 'CẤN TRỪ').check();
   await page.locator('.offset-source-select').click();
   assert.match(await page.locator('.offset-none').innerText(), /Không có sổ nào đang dư tiền/);
   assert.equal(await page.locator('.offset-outside').count(), 1);

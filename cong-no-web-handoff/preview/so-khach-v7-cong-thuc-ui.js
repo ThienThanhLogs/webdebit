@@ -25,10 +25,13 @@
     view.after(bar);
     root.querySelector('.ledger-head .amount-h')?.setAttribute('title', 'Bấm một ô Thành tiền để xem cách tính');
   }
+  // Công thức dài quá hai dòng của thanh thì bỏ tên ô (ô đang chọn đã có viền), để không đè tiêu đề cột.
   function paintBar(title) {
+    bar.classList.remove('is-tight');
     bar.classList.toggle('is-on', Boolean(title));
     bar.querySelector('.calc-cell').textContent = title;
     box.hidden = !title;
+    bar.classList.toggle('is-tight', bar.querySelector('.calc-line').offsetHeight > bar.offsetHeight);
   }
 
   function formulaAfterRender() {

@@ -59,8 +59,7 @@
       : row.differs && row.from_table && trips.get(row.trip_id)?.editable === true).map(row => row.trip_id);
   }
 
-  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt của sổ (nút hình trên thanh chuyến, sửa đổi
-  // 4/12/2026).
+  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt của sổ (nút hình trên thanh chuyến).
   ctx.priceButtons = active => {
     if (!active) return { task: '', setting: '' };
     const ready = status?.ready_count ?? 0;
@@ -70,9 +69,8 @@
       task: ready && !confirm ? `<button class="price-table-apply">Điền giá theo bảng (${ready} chuyến)</button>` : '' };
   };
 
-  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ. SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một
-  // dòng (trước chữ nhỏ xuống dòng dưới số làm mỗi chuyến cao hai dòng). Giá ghi theo bảng không in chữ (rê chuột thấy); khác bảng
-  // in nhãn "≠ bảng" cùng dòng; chưa có giá thì "chưa có giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
+  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ. SO-GON-07: mỗi chuyến một dòng. Giá ghi theo bảng không in chữ; khác
+  // bảng in nhãn "≠ bảng" cùng dòng; chưa có giá thì nhãn "Thiếu giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
   // SO-GON-08 gói 8: các chữ này cần chỗ nên sổ có bảng giá giữ cột Đơn giá 136px (sổ khác 116px); đổi has_table thì sổ vẽ lại.
   const REASONS = { UNKNOWN_LOCATION: ['ngoài bảng giá', 'Nơi đi chưa có trong bảng giá'], UNKNOWN_DESTINATION: ['chưa có đích', 'Bảng giá chưa có giá cho nơi đến này, cũng chưa có giá chung (Nơi đến trống) của nơi đi'], NO_PERIOD: ['ngoài ngày có giá', 'Bảng giá chưa có giá cho ngày chuyến này'],
     NO_DATE: ['thiếu ngày', 'Chuyến thiếu ngày nên chưa tra được giá'], NO_ORIGIN: ['thiếu nơi đi', 'Chuyến thiếu nơi đi nên chưa tra được giá'], NO_DESTINATION: ['thiếu nơi đến', 'Chuyến thiếu nơi đến mà nơi đi chỉ có giá theo từng nơi đến'] };
@@ -83,9 +81,8 @@
       // Ô Đơn giá: vị trí đổi khi sổ không có cột Shipper (audit UX 31/10/2026).
       const cell = root.querySelector(`[data-row="trip-${row.trip_id}"]`)?.children[ctx.columns.unitPrice()];
       if (!cell) continue;
-      const lookup = row.lookup ?? {};
-      const tier = TIER[lookup.tier] ?? '';
-      // `say`: chữ thay "chưa có giá" (chuyến chưa có giá); `tag`: nhãn nhỏ cùng dòng sau số.
+      const lookup = row.lookup ?? {}, tier = TIER[lookup.tier] ?? '';
+      // `say`: chữ thay "Thiếu giá" (chuyến chưa có giá); `tag`: nhãn nhỏ cùng dòng sau số.
       let say = '', tag = '', cls = 'price-hint', title = '';
       if (row.ready) { say = 'chờ điền giá'; cls += ' price-ready'; title = `Bảng giá có ${fmt(lookup.unit_price_vnd)} (${tier}${lookup.any_destination ? ', giá chung của nơi đi' : ''}). Bấm "Điền giá theo bảng" để ghi.`; }
       else if (row.differs) { tag = '≠ bảng'; cls += ' price-diff'; title = `Khác bảng giá: bảng ${fmt(lookup.unit_price_vnd)} (${tier})`; }
@@ -93,7 +90,10 @@
       else if (row.unit_price_vnd == null && lookup.reason === 'NO_RATE') { say = `thiếu ${tier || 'giá'}`; title = `Bảng giá có chuyến từ ${lookup.location ?? 'nơi đi này'} đến ${lookup.destination ?? 'nơi đến này'} nhưng chưa có ${tier || 'giá'}`; }
       else if (row.unit_price_vnd == null && REASONS[lookup.reason]) [say, title] = REASONS[lookup.reason];
       if (title) cell.title = title;
-      if (say && cell.classList.contains('missing') && cell.children.length === 0) cell.innerHTML = `<span class="${cls}">${escape(say)}</span>`;
+      const label = say ? cell.querySelector(':scope>.cell-tag') : null;
+      // Ô đang gợi ý giá booking mà bảng giá chưa có giá: gợi ý đó giúp được nhiều hơn, lý do của bảng giá để ở chữ rê chuột.
+      if (label?.matches('.booking-fill') && !row.ready) continue;
+      if (label) { label.className = `cell-tag ${cls}`; label.textContent = say; }
       else if (say || tag) cell.insertAdjacentHTML('beforeend', `<small class="${cls}">${escape(say || tag)}</small>`);
       if (row.differs) cell.classList.add('price-differs');
     }

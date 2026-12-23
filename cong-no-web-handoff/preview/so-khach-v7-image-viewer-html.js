@@ -76,7 +76,7 @@ const SoKhachV7ImageViewerHtml = (() => {
       + `<div class="image-facts-sum"><span class="image-facts-label">Số tiền trên phiếu</span><strong>${voided ? `<s>${esc(sum)}</s>` : esc(sum)}<small> đ</small></strong></div>`
       + '<div class="image-facts-chips">'
       + chip('cash', 'Hình thức', esc(methodLabel(receipt.method)))
-      + chip('calendar', 'Ngày trả', esc(dateText(receipt.date)))
+      + chip('calendar', 'Ngày thu', esc(dateText(receipt.date)))
       + chip('hash', 'Ghi chú', note ? esc(note) : '—', note ? '' : ' none')
       + `</div>${split}</aside>`;
   }

@@ -28,6 +28,8 @@ Phần cách làm (Claude chọn, ĐỀ XUẤT):
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** dòng booking chưa vào sổ nay tính vào "Cần xử lý", có chấm ở tháng và hiện cả trên điện thoại ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT cách hiện. Cách làm là ĐỀ XUẤT. Chỉ đọc: không ghi sổ, DB hay Sheet, không đổi luật tiền hay luật ghép, không có migration.
 
 Mã:

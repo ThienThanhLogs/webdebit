@@ -18,17 +18,16 @@ test('màn rộng: cột phí được trước tới khi tên một dòng; Tuy�
   assert.equal(wide[0], 60, 'STT giữ nguyên');
 });
 
-test('khổ 1280 trở xuống: đúng phép chia cũ (Shipper khoảng 2/5 chỗ dư, Tuyến phần còn lại), cột phí không lấy gì', () => {
+test('khổ 1280, bảng ít cột: Shipper khoảng 2/5 chỗ dư, Tuyến phần còn lại', () => {
   const few = [60, 116, 88, 90, 92, 150, 116, 100, 160];
-  const wide = C.spread(few, { fit: C.REF_FIT, route: 5, shipper: 3 });
-  const extra = C.REF_FIT - sum(few);
+  const wide = C.spread(few, { fit: 1160, route: 5, shipper: 3 });
+  const extra = 1160 - sum(few);
   assert.deepEqual([wide[3], wide[5]], [90 + Math.floor(extra / 2.4 + 10), 150 + extra - Math.floor(extra / 2.4 + 10)]);
   assert.deepEqual(C.spread(base, { fit: 0, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 140], 'chưa đo: như cũ');
 });
 
-test('vượt mốc ít: cột phí cần ít được trước, Tuyến và Shipper không lấy thêm', () => {
+test('chỗ dư ít: cột phí cần ít được trước, Tuyến và Shipper không lấy thêm', () => {
   const wide = C.spread(base, { fit: sum(base) + 70, route: 5, shipper: 3, fees });
-  assert.ok(sum(base) > C.REF_FIT);
   assert.deepEqual([wide[9], wide[10]], [95, 95]);
   assert.deepEqual([wide[3], wide[5]], [90, 150]);
   assert.equal(sum(wide), sum(base) + 70);
@@ -88,8 +87,8 @@ test('chưa đo được vùng sổ hoặc sổ không có Shipper', () => {
 });
 
 test('ngoài trình duyệt, bề ngang tên cột phí ước theo số ký tự', () => {
-  assert.equal(C.feeHeadWidth('Lưu bãi'), 7 * 8 + 40);
-  assert.equal(C.feeHeadWidth(null), 40);
+  assert.equal(C.feeHeadWidth('Lưu bãi'), 7 * 8 + 22);
+  assert.equal(C.feeHeadWidth(null), 22);
 });
 
 test('Đơn giá sổ có bảng giá: không đo được chữ (ngoài trình duyệt) thì dùng mức tối thiểu 136 (SO-GON-08 gói 8)', () => {
@@ -98,21 +97,42 @@ test('Đơn giá sổ có bảng giá: không đo được chữ (ngoài trình 
   assert.equal(C.priceTableWidth('Segoe UI'), C.PRICE_TABLE_MIN);
 });
 
-test('Đối soát (SO-DOI-SOAT-01): cột giá và phí bề ngang 0, tổng đúng bằng khung; hẹp thì Shipper nhường, 768px vẫn vừa', () => {
-  // base: STT, cont, hãng, Shipper, ngày, Tuyến, Đơn giá, các cột phí, Khác, Thành tiền.
-  const last = base.length - 1;
-  for (const fit of [1125, 1780]) {
-    const wide = C.reconWidths(base, { fit, route: 5 });
-    assert.equal(sum(wide), fit);
-    assert.ok(wide.every((width, index) => index > 5 && index < last ? width === 0 : width >= base[index] || index === 5), wide.join());
-  }
-  const narrow = C.reconWidths(base, { fit: 630, route: 5 });
-  assert.equal(narrow[3], 0);
-  assert.equal(sum(narrow), 630);
-  assert.deepEqual([narrow[0], narrow[2]], [48, 72]);
-  // Cửa sổ 800px (khung 662): Thành tiền nhường trước vì nhãn xuống dưới số được, tên tuyến giữ phần còn lại.
-  assert.deepEqual([662, 630].map(fit => C.reconWidths(base, { fit, route: 5 })).map(list => [list[5], list.at(-1)]), [[120, 214], [88, 214]]);
-  // Cột Thành tiền chứa nhãn việc bên trái số: từ khung 1280 đủ hai nhãn, màn rộng không phình thêm; cột STT không phình.
-  assert.deepEqual([1125, 1780].map(fit => C.reconWidths(base, { fit, route: 5 }).at(-1)), [320, 320]);
-  assert.equal(C.reconWidths(base, { fit: 1780, route: 5 })[0], base[0]);
+// SO-KHACH-MOT-TO-01 (5): bề ngang tối thiểu theo chữ và số đang có trong tháng. Ngoài trình duyệt không đo được chữ nên test nạp lại module với
+// một bút vẽ giả: mỗi ký tự 8px.
+function withPen(run) {
+  const file = require.resolve('./so-khach-v7-chia-cot.js'), kept = globalThis.document, loaded = require.cache[file];
+  globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: text => ({ width: text.length * 8 }) }) }) };
+  delete require.cache[file];
+  try { return run(require(file)); } finally { globalThis.document = kept; require.cache[file] = loaded; }
+}
+const month = { shipper: true, consignee: false, vat: false, priceTable: false, family: 'Segoe UI', empty: [false, true], book: [false, false], ocean: false, rows: 16,
+  days: ['01/12', '17/12'], carriers: ['Tàu Một', 'Tàu Hai'], amounts: { price: '476.000.000', fees: ['9.000.000', '0'], other: '700.000', vat: '0', amount: '500.300.000' } };
+
+test('cột tiền vừa con số dài nhất của tháng, cột ngày vừa dd/mm; tháng số dài hơn thì cột rộng theo, không cắt số', () => withPen(D => {
+  const pad = 22;   // đệm hai bên ô tiền
+  assert.deepEqual(D.baseWidths(month), [54, 112, 7 * 8 + 18, 90, 5 * 8 + 18, 150, 11 * 8 + pad, 9 * 8 + pad, 60, 7 * 8 + pad, 112 + 32]);
+  const big = D.baseWidths({ ...month, amounts: { price: '12.476.000.000', fees: ['1.009.000.000', '0'], other: '−100.700.000', vat: '0', amount: '13.500.300.000' } });
+  assert.deepEqual([big[6], big[7], big[9], big[10]], [14 * 8 + pad, 13 * 8 + pad, 12 * 8 + pad, 14 * 8 + pad + 32]);
+  // Số ngắn: cột không hẹp hơn tên cột và ô nhập.
+  const small = D.baseWidths({ ...month, amounts: { price: '0', fees: ['0', '0'], other: '0', vat: '0', amount: '0' } });
+  assert.deepEqual([small[6], small[7], small[9], small[10]], [92, 76, 76, 112 + 32]);
+  // Chuyến thiếu giá có giá booking: cột Đơn giá vừa trọn nhãn giá dài nhất (chữ + khung nhãn 16px + đệm ô), không cắt và không xuống dòng.
+  assert.equal(D.baseWidths({ ...month, hints: ['booking 45 tr', 'booking 45,5 tr'], amounts: { price: '0', fees: ['0', '0'], other: '0', vat: '0', amount: '0' } })[6], 15 * 8 + 16 + pad);
+}));
+
+test('số container chữ rộng thì cột rộng theo cho đủ mã, có trần; ngày của năm khác hay chữ gõ tay thì cột ngày rộng thêm; quá 99 chuyến thì STT rộng thêm', () => withPen(D => {
+  assert.equal(D.baseWidths({ ...month, containers: ['DEMU0000001', null] })[1], D.CONT_MIN);
+  assert.equal(D.baseWidths({ ...month, containers: ['DEMU0000001', 'DEMU 00000022'] })[1], 13 * 8 + 18);
+  assert.equal(D.baseWidths({ ...month, containers: ['hai xe nhỏ gộp một chuyến'] })[1], D.CONT_MAX);
+  assert.equal(D.baseWidths({ ...month, days: ['01/12', '17/12/2025'] })[4], 10 * 8 + 18);
+  assert.equal(D.baseWidths({ ...month, days: ['không ghi ngày giao hàng'] })[4], D.DAY_MAX);
+  assert.equal(D.baseWidths({ ...month, days: [] })[4], D.DAY_MIN);
+  assert.equal(D.baseWidths({ ...month, carriers: ['Tên hãng tàu dài hơn bình thường'] })[2], 130);
+  assert.equal(D.baseWidths({ ...month, rows: 100 })[0], 62);
+}));
+
+test('sổ có Cước tàu: STT và Đơn giá có bảng giá bớt chỗ, cột phí riêng còn trống rộng 78px; không đo được chữ thì dùng bề ngang mặc định', () => {
+  const plain = { ...month, family: '', shipper: false, consignee: true, vat: true, empty: [true, true, false], book: [true, false, false] };
+  assert.deepEqual(C.baseWidths(plain), [54, 112, 88, 90, 56, 150, 116, 60, 60, 100, 100, 104, 160]);
+  assert.deepEqual(C.baseWidths({ ...plain, priceTable: true, ocean: true }), [48, 112, 88, 90, 56, 150, 128, 78, 60, 100, 100, 104, 160]);
 });

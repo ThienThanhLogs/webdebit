@@ -23,6 +23,8 @@ Thanh "Chuyến trong tháng" của Sổ khách chỉ dùng nút hình, càng t�
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** thứ tự nhóm nút (mục 2), hai nút Đối soát và Chi tiết, tên bảng (mục 5) thay bởi [`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md); nút chỉ có hình, cùng cỡ và đứng yên thì giữ.
+
 Mục 1 người dùng chốt. Mục 2–7 là cách làm của Claude theo bản audit và câu trên; người dùng chưa xem trước.
 
 Thay các chi tiết cũ:

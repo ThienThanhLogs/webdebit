@@ -6,11 +6,12 @@ const { withPage, reload, posts } = require('./so-khach-v7-browser-world');
 
 // Cỡ chữ nhỏ nhất của mọi chữ đang hiện trong ô sổ và danh sách phiếu; cỡ chữ số tiền của ô số.
 const sizes = page => page.evaluate(() => {
-  const shown = [...document.querySelectorAll('#app .ledger td, #app .ledger td *')].filter(node =>
+  // Danh sách phiếu thu là bảng riêng, không còn nằm trong .ledger (SO-KHACH-MOT-TO-01).
+  const shown = [...document.querySelectorAll('#app :is(.ledger, .pay-list) td, #app :is(.ledger, .pay-list) td *')].filter(node =>
     node.offsetParent !== null && [...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim()));
   const px = node => Number.parseFloat(getComputedStyle(node).fontSize);
   const small = shown.filter(node => px(node) < (node.closest('.missing') ? 13 : 14)).map(node => `${node.className || node.tagName}: ${node.textContent.trim().slice(0, 20)} (${px(node)}px)`);
-  const money = [...document.querySelectorAll('#app .ledger td.num')].filter(td => /\d\.\d{3}/.test(td.textContent)).map(px);
+  const money = [...document.querySelectorAll('#app :is(.ledger, .pay-list) td.num')].filter(td => /\d\.\d{3}/.test(td.textContent)).map(px);
   return { small, money: [...new Set(money)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 });
 // Sổ giả có phụ phí, phiếu thu có tham chiếu và phần trừ nợ, chuyến chờ kiểm, chuyến đã loại.
@@ -60,7 +61,7 @@ test('"+ thêm" chỉ hiện khi rê chuột vào dòng, đứng ở ô, hoặc 
   assert.equal(await plus.isVisible(), true);
 }));
 
-test('Trạng thái dòng là nhãn chữ: "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch, "chưa có giá" có chữ', async () => withPage(async ({ page }) => {
+test('Trạng thái dòng là nhãn chữ: "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch, "Thiếu giá" có chữ', async () => withPage(async ({ page }) => {
   const review = page.locator('tr[data-row="trip-31"] .review-open');
   assert.equal(await review.innerText(), 'chờ kiểm');
   await review.click();
@@ -68,23 +69,23 @@ test('Trạng thái dòng là nhãn chữ: "chờ kiểm" bấm mở dòng kết
   const gone = page.locator('tr[data-row="trip-32"] .trip-rejected');
   assert.equal(await gone.innerText(), 'đã loại');
   assert.match(await gone.evaluate(node => getComputedStyle(node).textDecorationLine), /line-through/);
-  assert.equal(await page.locator('td.missing').first().innerText(), 'chưa có giá');
+  assert.equal(await page.locator('td.missing').first().innerText(), 'Thiếu giá');
 }, rich));
 
-test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu sổ một nút chính; thanh chuyến: cài đặt sổ, Làm mới, Khóa, In', async () => withPage(async ({ page, world }) => {
+test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; một nút ghi phiếu dưới danh sách phiếu; thanh chuyến: cài đặt sổ, Debit Note, cột phí, Làm mới', async () => withPage(async ({ page, world }) => {
   assert.equal(await page.locator('.topbar #refresh-data, .topbar .live-controls, .topbar .presence-toggle').count(), 0);
   const head = page.locator('.book-head');
-  assert.equal(await page.locator('.pay-head button.entry-open').count(), 1);
+  assert.deepEqual([await page.locator('.entry-open').count(), await page.locator('.pay-foot button.entry-open').count()], [1, 1]);
   assert.equal(await head.locator('.customer-switch').count(), 1);
   assert.equal(await head.locator('.page-more > summary').isVisible(), true);
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
-  // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới
-  // và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
+  // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ"
+  // nằm thẳng trong menu ⋯.
   // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút thêm cột phí.
   const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
     .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
-  // THANH-CHUYEN-01: nút thêm cột phí cùng nhóm cài đặt, đứng đầu.
-  assert.deepEqual(order.slice(0, 5), ['fee-col-add', 'price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data']);
+  // SO-KHACH-MOT-TO-01: ba việc của sổ (Bảng giá, VAT, Debit Note), vạch mờ, rồi cột phí và Làm mới.
+  assert.deepEqual(order, ['price-table-open', 'vat-settings-open', 'debit-open', 'tools-sep', 'fee-col-add', 'refresh-data']);
   assert.equal(await page.locator('.fee-settings-open').count(), 0);
   assert.equal(await page.locator('.trip-tools > .fee-col-add').isVisible(), true);
   for (const name of ['Bảng giá']) {
@@ -93,10 +94,10 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
     assert.equal(await button.getAttribute('data-tip'), name);
   }
   assert.match(await page.locator('.trip-tools .vat-settings-open').getAttribute('aria-label'), /^VAT 8%: /);
-  // THANH-CHUYEN-01: cả thanh chỉ dùng hình, cùng một cỡ; tên nút có ở chú thích và ở tên đọc.
-  const tools = await page.locator('.trip-toolbar button').evaluateAll(nodes => nodes.map(node => [node.textContent.trim(), node.offsetHeight,
+  // THANH-CHUYEN-01: nhóm nút bên phải chỉ dùng hình, cùng một cỡ; tên nút có ở chú thích và ở tên đọc.
+  const tools = await page.locator('.trip-tools button').evaluateAll(nodes => nodes.map(node => [node.textContent.trim(), node.offsetHeight,
     Boolean(node.dataset.tip && node.getAttribute('aria-label')), node.hasAttribute('title')].join()));
-  assert.deepEqual([...new Set(tools)], [',36,true,false']);
+  assert.deepEqual([...new Set(tools)], [',39,true,false']);
   await page.hover('#refresh-data');
   assert.match(await page.locator('#tip').innerText(), /^Làm mới từ Sheet\s+\S/);
   await page.hover('.trip-tools .vat-settings-open');
@@ -170,6 +171,15 @@ test('Chữ bị cắt "…": Tab tới là hiện đủ, Esc tắt, không vào
   assert.equal(await page.locator('.trip-list [data-cut-title], .trip-list [data-cut-tab]').count(), 0);
   assert.deepEqual(posts(world), []);
 }, longText));
+
+test('Nhãn "chờ kiểm" hiện đủ chữ: Tab tới hay rê chuột không hiện thêm chú thích nhắc lại đúng chữ đó', async () => withPage(async ({ page }) => {
+  const tag = page.locator('tr[data-row="trip-11"] .row-tag.review');
+  await page.locator('tr[data-row="trip-11"] .row-pick').focus();
+  await tabTo(page, 'tr[data-row="trip-11"] .row-tag.review');
+  assert.equal(await tip(page), null);
+  await tag.hover();
+  assert.equal(await page.locator('.trip-list td.trip-amount').evaluateAll(cells => cells.filter(td => td.title).length), 0, 'rê chuột: không có chữ của trình duyệt');
+}, world => { world.trips[0].status = 'pending_review'; }));
 
 test('Chữ bị cắt "…": chạm lần đầu chỉ để đọc, chạm lần nữa mới sửa; bấm chuột vẫn sửa ngay', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 800, height: 900 });

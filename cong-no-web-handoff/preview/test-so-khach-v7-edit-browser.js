@@ -22,13 +22,15 @@ test('Phiếu thu là khối ở đầu tháng, trên bảng chuyến; không ch
   assert.ok(geo.order, `thanh tháng → khối phiếu thu → bảng chuyến ${JSON.stringify(geo.tops)}`);
   assert.equal(geo.inTrips, false);
   assert.ok(geo.book - geo.trips <= 30, `bảng chuyến ${geo.trips}px / vùng sổ ${geo.book}px`);
-  assert.match(await sept.locator('.pay-head').innerText(), /^Khách trả trong tháng\s*· 1 phiếu\s*\+ Ghi phiếu thu$/);
+  // Tên khối và số phiếu dành cho trình đọc màn hình; trên màn chỉ có các phiếu và nút ghi phiếu.
+  assert.equal(await sept.locator('.pay-head').textContent(), 'Phiếu thu trong tháng: 1 phiếu');
+  assert.equal(await sept.locator('.entry-open').innerText(), '+ Ghi phiếu thu');
   assert.deepEqual(await page.locator('.ledger-head th').evaluateAll(cells => cells.map(cell => cell.textContent).slice(-2)), ['Khác', 'Thành tiền']);
   assert.equal(await page.locator('.trip-list td.pay, .ledger-head th.pay, tr.subtotal td.pay').count(), 0);
-  // Tháng không có phiếu: nói một lần ngay cạnh tiêu đề (SK-G5, SO-GON-08 (28)), không có bảng trống.
+  // Tháng không có phiếu: nói một lần, đúng một dòng (SK-G5, SO-GON-08 (28)), không có bảng trống.
   await viewMonth(page, todayMonth);
   const now = page.locator(`#thang-${todayMonth.slice(0, 7)}`);
-  assert.equal((await now.locator('.pay-head').innerText()).replace(/\s+/g, ' ').trim(), 'Khách trả trong tháng · chưa có phiếu + Ghi phiếu thu');
+  assert.equal((await now.locator('.pay-block').innerText()).replace(/\s+/g, ' ').replace(/^Phiếu thu trong tháng: chưa có phiếu /, '').trim(), `Tháng ${Number(todayMonth.slice(5, 7))} chưa có phiếu thu + Ghi phiếu thu`);
   assert.equal(await now.locator('.pay-list').isVisible(), false);
 }));
 
@@ -75,7 +77,8 @@ test('BO-KHOA-THANG-01: tháng máy thấy khóa, người sửa giá, ngày, co
   await page.locator('.entry-drawer .receipt-date').fill('20/09/2026');
   await page.locator('.entry-drawer .receipt-amount').fill('1.000.000');
   await page.locator('.entry-drawer .receipt-amount').press('Enter');
-  assert.match(await page.locator('.entry-review').innerText(), /nằm ở tháng 9\/2026/);
+  // Đang xem tháng 9 và ngày thu cũng ở tháng 9 thì chỉ ghi ngày; vào sổ tháng khác mới nói tháng (test-so-khach-v7-entry-browser.js).
+  assert.match((await page.locator('.entry-review').innerText()).replace(/\s+/g, ' '), /Ngày thu 20\/09\/2026(?! · vào sổ)/);
   assert.doesNotMatch(await page.locator('.entry-review').innerText(), /khóa/);
   await settled(page);
   assert.equal(world.requests.length, 0);
@@ -185,9 +188,9 @@ test('dòng sổ gốc: điền giá dòng thiếu giá, sửa giá; dòng đi�
   const cells = page.locator('[data-row="legacy-21"] > td');
   assert.equal(await cells.count(), 9);   // SO-GON-02: hàng chuyến chỉ còn 10 ô chuyến, phiếu thu ở danh sách riêng
   assert.equal(await cells.nth(3).innerText(), 'Chủ hàng thử');
-  assert.equal(await cells.nth(4).innerText(), '02/09/2026');
+  assert.equal(await cells.nth(4).textContent(), '02/09/2026');   // năm nay thì mắt thấy dd/mm, chép và trình đọc màn hình vẫn đủ năm
   const price = legacyCell(page, 21, 'unit_price_vnd');
-  assert.equal(await price.innerText(), 'chưa có giá');
+  assert.equal(await price.innerText(), 'Thiếu giá');
   assert.match(await price.getAttribute('class'), /missing/);
   await price.click();
   assert.equal(await page.locator('.info-input').inputValue(), '');
@@ -243,7 +246,7 @@ test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trư�
   await askReady(page);
   const text = (await ask(page).innerText()).replace(/\s+/g, ' ');
   assert.match(text, /^Xóa chuyến\? Chuyến DEMU1234567 · 15\/09\/2026 50\.000\.000 đ Sau khi xóa/);
-  assert.match(text, /Tháng 9\/2026 Phát sinh 143\.000\.000 đ → 93\.000\.000 đ Còn nợ cuối tháng 143\.000\.000 đ → 93\.000\.000 đ/);
+  assert.match(text, /Tháng 9\/2026 Phát sinh 143\.000\.000 đ → 93\.000\.000 đ Nợ cuối tháng 143\.000\.000 đ → 93\.000\.000 đ/);
   assert.match(text, /Tháng sau trở đi tính lại từ số mới\. Tổng còn nợ 143\.000\.000 đ → 93\.000\.000 đ\./);
   await shot('xoa-chuyen-hop-hoi');
   // Audit giao diện 23/11 (F5): nút an toàn trước và nhận tiêu điểm, hai nút cao ≥ 40px, cách nhau ≥ 12px.
@@ -375,7 +378,7 @@ test('nút ⋯ nằm trọn và giữa hàng, của chuyến là con trực ti�
 }));
 
 // Máy chủ thật (preview_delete_rows) trả số "sau" null cho tháng thôi có trong sổ (xóa/hủy dòng cuối của tháng): hộp ghi
-// Phát sinh/Khách trả về 0 và câu "không còn dòng nào", không in "–" như thiếu số.
+// Phát sinh/Đã thu về 0 và câu "không còn dòng nào", không in "–" như thiếu số.
 test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, không in dấu thiếu số', async () => withPage(async ({ page }) => {
   await page.route('**/api/v7/rows/delete/preview', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
     months: [{ month: '2026-09-01', charges_before: '50000000', charges_after: null, received_before: '0', received_after: null,
@@ -388,7 +391,7 @@ test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, kh�
   const text = (await ask(page).locator('.row-ask-numbers').innerText()).replace(/\s+/g, ' ');
   assert.match(text, /Tháng 9\/2026 Phát sinh 50\.000\.000 đ → 0 đ Tháng này không còn dòng nào nên thôi hiện trong sổ\./);
   assert.match(text, /Tổng còn nợ 50\.000\.000 đ → 0 đ\./);
-  assert.doesNotMatch(text, /–|Còn nợ cuối tháng/);
+  assert.doesNotMatch(text, /–|Nợ cuối tháng/);
   assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), false);
   await page.keyboard.press('Escape');
 }));
@@ -494,7 +497,7 @@ test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối, �
 // SO-GON-04 (H2): một khung Ghi phiếu thu cho cả sổ thay khung nhập ở từng tháng; vẫn không có bảng nhập chuyến (NHAP-SHEET-02).
 test('không còn khung nhập phiếu ở từng tháng (một nút Ghi phiếu thu); không còn bảng nhập chuyến', async () => withPage(async ({ page, world }) => {
   assert.equal(await page.locator('#app .receipt-date:not(.saved-receipt-input),#app .receipt-amount,#app .receipt-method,#app .pay-entry').count(), 0);
-  assert.equal(await page.locator('.pay-head .entry-open').count(), 1);
+  assert.deepEqual([await page.locator('.entry-open').count(), await page.locator('.pay-foot .entry-open').count()], [1, 1]);
   assert.equal(await page.locator('.draft-input,.draft-row,.draft-bar,.paste-input').count(), 0);
   await settled(page);
   assert.equal(world.requests.length, 0);
@@ -636,12 +639,12 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await more.isVisible(), true);
   await more.click();
   const items = await page.locator('.cn-menu .cn-menu-item').allInnerTexts();
-  // Ảnh chứng từ chỉ một lối vào: kẹp giấy ngay cạnh ⋯ (NUT-XOA-DONG-02, sửa đổi 19/12/2026).
-  assert.deepEqual(items, ['Thêm ghi chú', 'Hủy phiếu…']);
-  assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), true);
+  // Phiếu chưa có ảnh: thêm ảnh ở menu này; kẹp giấy chỉ hiện khi đã có ảnh, nên vẫn chỉ một lối vào (SO-KHACH-MOT-TO-01 (3)).
+  assert.deepEqual(items, ['Đổi hình thức', 'Thêm ghi chú', 'Thêm ảnh chứng từ', 'Hủy phiếu…']);
+  assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), false);
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);
-  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Đã thu 9\.000\.000 đ → 6\.000\.000 đ Nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
   assert.equal(await focused(ask(page).locator('.row-ask-reason-input')), true, 'hủy phiếu: tiêu điểm ở ô lý do');
   // Enter ở ô lý do như bấm "Hủy phiếu"; thiếu lý do thì báo và không gửi lệnh.
   await page.keyboard.press('Enter');
@@ -663,9 +666,10 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
 test('mở từ Việc cần làm (?loc=thieu-gia): tô chuyến thiếu giá, nhảy tới dòng, bỏ đánh dấu; không ẩn dòng nào', async () => withPage(async ({ page }) => {
   await page.locator('.loc-bar').waitFor();
   assert.match(await page.locator('.loc-bar').innerText(), /^2 chuyến thiếu đơn giá ở T9\/2026, chưa cộng vào Phát sinh/);
-  // Cả dòng sổ gốc lẫn chuyến nhập trên web: con số khớp nhãn "n chưa giá" cạnh Phát sinh.
+  // Cả dòng sổ gốc lẫn chuyến nhập trên web: con số khớp chú thích của tháng và nút "Cần xử lý".
   assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['legacy-21', 'trip-12']);
-  assert.match(await page.locator('.month-missing').innerText(), /2 chưa giá/);
+  assert.match(await page.locator('.month-chip.on').getAttribute('title'), /2 chuyến thiếu giá/);
+  assert.equal(await page.locator('.todo-filter').innerText(), 'Cần xử lý (2)');
   assert.equal(await page.locator('tr[data-row="trip-11"]').count(), 1);
   await page.locator('.loc-next').click();
   await page.locator('.loc-clear').click();
