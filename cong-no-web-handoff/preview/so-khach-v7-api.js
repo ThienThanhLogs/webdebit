@@ -41,7 +41,7 @@
     feeAdd: ['/api/v7/trips/fees/add', ['targets', 'fee_type_id', 'amount_vnd', 'note']],
     feeSet: ['/api/v7/trips/fees/set', ['target', 'fee_type_id', 'amount_vnd']],
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
-    feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
+    feeVoid: ['/api/v7/trips/fees/void-many', ['fee_line_ids']],   // XOA-PHI-MOT-LENH-01: một hay nhiều khoản đều một lệnh
     bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
     bookFeeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],     // COT-PHU-PHI-03: cột riêng của sổ
   };

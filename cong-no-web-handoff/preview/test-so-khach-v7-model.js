@@ -863,22 +863,29 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
   assert.deepEqual([cleared.legacy_rows[0].fee_lines, cleared.legacy_rows[0].saving], [[], true]);
 
   // Xóa một khoản: chỉ khoản đó mất ở đúng chuyến (hay dòng sổ gốc) đang giữ nó; không thấy khoản thì không vá.
-  const voided = model.patchLedger(ledger, 'feeVoid', { fee_line_id: 1 });
+  const voided = model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [1] });
   assert.deepEqual([voided.trips[0].fee_lines.map(line => line.id), voided.trips[0].saving, voided.trips[0].amount_vnd], [[2], true, '50']);
   const withLegacyFee = { ...ledger, legacy_rows: [{ ...ledger.legacy_rows[0], fee_lines: [{ id: 9, fee_type_id: 2, amount_vnd: '4', note: null }] }] };
-  const legacyVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_id: 9 });
+  const legacyVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9] });
   assert.deepEqual([legacyVoided.legacy_rows[0].fee_lines, legacyVoided.legacy_rows[0].saving], [[], true]);
-  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_id: 99 }), null);
+  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [99] }), null);
+  // XOA-PHI-MOT-LENH-01: một lệnh nhiều khoản ở nhiều dòng mất cùng lúc; thiếu một khoản thì không vá (máy chủ từ chối cả lệnh).
+  const allVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9, 2, 1] });
+  assert.deepEqual([allVoided.trips[0].fee_lines, allVoided.trips[0].other_fee_vnd, allVoided.legacy_rows[0].fee_lines], [[], null, []]);
+  assert.deepEqual([allVoided.trips[0].saving, allVoided.legacy_rows[0].saving, allVoided.trips[1].saving], [true, true, undefined]);
+  assert.deepEqual([withLegacyFee.trips[0].fee_lines.length, withLegacyFee.legacy_rows[0].fee_lines.length], [2, 1], 'bản gốc không đổi');
+  assert.equal(model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_ids: [9, 1, 99] }), null);
+  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_ids: [] }), null);
   // Phụ phí của chuyến đi theo các khoản còn lại (lệnh sửa giá gửi kèm số này): tổng khoản, hết khoản thì null chứ không phải số cũ.
   assert.deepEqual([fee.trips[0].other_fee_vnd, voided.trips[0].other_fee_vnd], ['16', '7']);
-  assert.equal(model.patchLedger(voided, 'feeVoid', { fee_line_id: 2 }).trips[0].other_fee_vnd, null);
+  assert.equal(model.patchLedger(voided, 'feeVoid', { fee_line_ids: [2] }).trips[0].other_fee_vnd, null);
   assert.equal(model.patchLedger(model.patchLedger(ledger, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: null }),
     'feeSet', { target: { trip_id: 11 }, fee_type_id: 3, amount_vnd: null }).trips[0].other_fee_vnd, null);
   // Khoản âm (Giảm trừ) cộng theo dấu; khoản còn lại có số không đọc được thì không vá, không ném lỗi.
   const discounted = { ...ledger, trips: [{ ...ledger.trips[0], fee_lines: [{ id: 1, fee_type_id: 2, amount_vnd: '5', note: null }, { id: 2, fee_type_id: 3, amount_vnd: '-7', note: null }] }] };
   assert.equal(model.patchLedger(discounted, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 4, amount_vnd: '1' }).trips[0].other_fee_vnd, '-1');
   const broken = { ...ledger, trips: [{ ...ledger.trips[0], fee_lines: [{ id: 1, fee_type_id: 2, amount_vnd: '5', note: null }, { id: 2, fee_type_id: 3, amount_vnd: null, note: null }] }] };
-  assert.equal(model.patchLedger(broken, 'feeVoid', { fee_line_id: 1 }), null);
+  assert.equal(model.patchLedger(broken, 'feeVoid', { fee_line_ids: [1] }), null);
 
   assert.deepEqual(model.patchLedger(ledger, 'tripDelete', { trip_id: 12 }).trips.map(row => row.id), [11]);
   assert.deepEqual(model.patchLedger(ledger, 'legacyDelete', { legacy_row_id: 21 }).legacy_rows, []);

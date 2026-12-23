@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
-// Một sổ bịa: tháng trước có ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này một chuyến
-// chưa có phiếu. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu và sửa đơn giá chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+// Một sổ bịa: tháng trước có ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này chín chuyến
+// có phụ phí, chưa có phiếu. Tên, số cont, số tiền đều giả.
+// Ghi phiếu thu, sửa đơn giá và xóa phụ phí chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -28,7 +28,12 @@ const book = {
   version: 1,
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null),
     { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
-      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] }],
+      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] },
+    // Tám chuyến có phụ phí ở ô Khác, để thử chọn cả vùng rồi Delete (XOA-PHI-MOT-LENH-01).
+    ...[250, 400, 150, 300, 650, 200, 350, 500].map((nghin, n) => ({ ...trip(11 + n, cur, 2, `DEMU10000${11 + n}`, '12000000'),
+      other_fee_vnd: `${nghin}000`, amount_vnd: `${12000 + nghin}000`,
+      fee_lines: [{ id: 41 + n, fee_type_id: 7, amount_vnd: `${nghin}000`, note: n % 3 ? null : 'lưu ca' }] }))],
+  events: [],
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
 };
 
@@ -74,7 +79,7 @@ const feeTypes = [
 
 BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Khách Thử', commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }], demo: true }));
 BanThu.on('GET', '/api/v7/ledger', ledger);
-BanThu.on('GET', '/api/v7/ledger/events', () => ({ customer_id: 1, version: book.version, events: [] }));
+BanThu.on('GET', '/api/v7/ledger/events', () => ({ customer_id: 1, version: book.version, events: book.events }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
@@ -105,5 +110,22 @@ BanThu.on('POST', '/api/v7/trips/price', body => {
   Object.assign(row, { unit_price_vnd: String(body.unit_price_vnd), amount_vnd: String(BigInt(body.unit_price_vnd) + fees), is_missing_price: false });
   book.version += 1;
   return { version: book.version };
+});
+// Xóa phụ phí như máy chủ: thiếu một khoản thì từ chối cả lệnh; một sự kiện Lịch sử cho cả lần xóa.
+BanThu.on('POST', '/api/v7/trips/fees/void-many', body => {
+  const ids = body?.fee_line_ids ?? [], rows = book.trips.filter(row => row.fee_lines.some(line => ids.includes(line.id)));
+  if (!ids.length || rows.flatMap(row => row.fee_lines).filter(line => ids.includes(line.id)).length !== ids.length) {
+    throw BanThu.fail(409, 'FEE_LINE_NOT_FOUND', 'Không tìm thấy khoản phụ phí. Tải lại sổ.');
+  }
+  const targets = () => ({ batch_count: rows.length, targets: rows.map(row => ({ trip_id: row.id, fee_lines: [...row.fee_lines] })) });
+  const before = targets();
+  for (const row of rows) {
+    const fee_lines = row.fee_lines.filter(line => !ids.includes(line.id)), fees = fee_lines.reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+    Object.assign(row, { fee_lines, other_fee_vnd: fee_lines.length ? String(fees) : null,
+      amount_vnd: row.unit_price_vnd == null ? null : String(BigInt(row.unit_price_vnd) + fees) });
+  }
+  book.version += 1;
+  book.events = [{ id: book.version, kind: 'void_trip_fee', actor: 'ban@example.test', actor_name: 'Bạn', at: `${vnDay.format(Date.now())}T09:00:00+07:00`, before, after: targets() }, ...book.events];
+  return { version: book.version, voided: ids.length };
 });
 })();

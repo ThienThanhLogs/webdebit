@@ -62,23 +62,41 @@ globalThis.LichSuCau = (() => {
       return (target.trip_id != null ? row?.container : row?.current?.container) || `#${target.trip_id ?? target.legacy_row_id}`;
     };
     const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? CongNoFormat.BLANK : model.formatVnd(total); };
+    // Một chuyến của lệnh phụ phí: tổng trước → sau, kèm khoản vừa thêm; lệnh xóa thì kèm từng khoản đã xóa (có ở trước, không còn ở sau).
+    // Chuyến chỉ có đúng khoản bị xóa thì ghi gọn "Neo 100.000 → —", khỏi nói một số hai lần.
+    const feeNames = lines => lines.map(line => `${ctx.feeTypeName(line.fee_type_id)} ${fmt(line.amount_vnd)}${line.note ? ` (${line.note})` : ''}`).join(', ');
+    const feeGone = (event, target, old) => event.kind !== 'void_trip_fee' ? []
+      : (old.fee_lines ?? []).filter(line => !(target.fee_lines ?? []).some(kept => kept.id === line.id));
+    function feePart(event, index) {
+      const target = event.after.targets[index], old = event.before?.targets?.[index] ?? {};
+      const added = feeNames((target.fee_lines ?? []).filter(line => line.id == null)), gone = feeGone(event, target, old);
+      const counted = target.legacy_row_id != null && old.counted_vnd != null && old.counted_vnd !== target.counted_vnd
+        ? ` · Thành tiền: ${fmt(old.counted_vnd)} → ${fmt(target.counted_vnd)}` : '';
+      const after = feeTotalText(target.fee_lines);
+      if (gone.length === 1 && old.fee_lines.length === 1) return `${feeTargetName(target)}: ${feeNames(gone)} → ${after}${counted}`;
+      return `${feeTargetName(target)}: phụ phí ${feeTotalText(old.fee_lines)} → ${after}${added ? ` (${added})` : gone.length ? `, xóa ${feeNames(gone)}` : ''}${counted}`;
+    }
+    // XOA-PHI-MOT-LENH-01: một lần xóa là một sự kiện, có thể hơn trăm chuyến. Câu chính ghi số khoản và tổng; quá năm chuyến thì các
+    // chuyến nằm ở danh sách mở ra (restOf), đủ từng khoản, không cắt.
+    const FEE_SHOWN = 5;
+    function restOf(event) {
+      const count = event.kind === 'void_trip_fee' ? (event.after?.targets ?? []).length : 0;
+      return count > FEE_SHOWN ? Array.from({ length: count }, (_, index) => feePart(event, index)) : [];
+    }
     function describeFeeEvent(event) {
       if (event.kind === 'set_book_fee_columns') {
         // COT-PHU-PHI-03: trước → sau là cột chỉ của sổ này (sau bộ chung); rỗng là sổ không có cột riêng.
         const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'không có';
         return `Cột riêng: ${names(event.before?.fee_columns)} → ${names(event.after?.fee_columns)}`;
       }
-      const before = event.before?.targets ?? [], after = event.after?.targets ?? [];
-      const parts = after.slice(0, 5).map((target, index) => {
-        const old = before[index] ?? {};
-        const added = (target.fee_lines ?? []).filter(line => line.id == null)
-          .map(line => `${ctx.feeTypeName(line.fee_type_id)} ${fmt(line.amount_vnd)}${line.note ? ` (${line.note})` : ''}`);
-        const counted = target.legacy_row_id != null && old.counted_vnd != null && old.counted_vnd !== target.counted_vnd
-          ? ` · Thành tiền: ${fmt(old.counted_vnd)} → ${fmt(target.counted_vnd)}` : '';
-        return `${feeTargetName(target)}: phụ phí ${feeTotalText(old.fee_lines)} → ${feeTotalText(target.fee_lines)}${added.length ? ` (${added.join(', ')})` : ''}${counted}`;
-      });
+      const after = event.after?.targets ?? [], parts = after.slice(0, FEE_SHOWN).map((target, index) => feePart(event, index));
       const count = event.after?.batch_count ?? after.length;
-      return `${count > 1 ? `${count} chuyến · ` : ''}${parts.join(' · ')}${after.length > 5 ? ` · và ${after.length - 5} chuyến khác` : ''}`;
+      const gone = after.flatMap((target, index) => feeGone(event, target, event.before?.targets?.[index] ?? {}));
+      if (gone.length > 1) {
+        const head = `${gone.length} khoản ở ${count} chuyến, tổng ${feeTotalText(gone)}`;
+        return after.length > FEE_SHOWN ? head : `${head} · ${parts.join(' · ')}`;
+      }
+      return `${count > 1 ? `${count} chuyến · ` : ''}${parts.join(' · ')}${after.length > FEE_SHOWN ? ` · và ${after.length - FEE_SHOWN} chuyến khác` : ''}`;
     }
     const reviewReasonText = { BASELINE_CODE_MATCH: 'Trùng mã với dòng sổ gốc', BASELINE_DATE_WINDOW: 'Cùng container, lệch ngày ≤3 ngày với dòng sổ gốc',
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
@@ -229,7 +247,10 @@ globalThis.LichSuCau = (() => {
     }
     // PRESENCE-01: tên ngắn server gắn; sổ đọc từ bản API cũ chưa có `actor_name` thì lấy phần trước @ như server.
     const actorName = event => String(event.actor_name || String(event.actor ?? '').split('@')[0] || 'Chưa rõ người làm').slice(0, 40);
-    return { eventLabels, labelOf, GROUPS, groupOf, describeEvent, noteOf, eventTime, actorName, reviewReasonText };
+    return { eventLabels, labelOf, GROUPS, groupOf, describeEvent, restOf, noteOf, eventTime, actorName, reviewReasonText };
   }
-  return { create };
+  // Danh sách mở ra của restOf, chung cho khung Lịch sử của sổ và trang Lịch sử ghi sổ; không có gì thì chuỗi rỗng.
+  const restHtml = (rest, escape) => rest.length
+    ? `<details class="cn-rest"><summary>Xem ${rest.length} chuyến</summary><ul>${rest.map(line => `<li>${escape(line)}</li>`).join('')}</ul></details>` : '';
+  return { create, restHtml };
 })();

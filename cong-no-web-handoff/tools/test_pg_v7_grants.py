@@ -89,6 +89,7 @@ WRITE = {
     'delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: xóa nhiều dòng một lệnh, chỉ app
     'preview_delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: tính thử rồi hoàn tác, chỉ app
     'edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)',  # SUA-DC-THANG-01: sửa điều chỉnh cả tháng, chỉ app
+    'void_trip_fees(bigint,bigint,text,jsonb)',  # XOA-PHI-MOT-LENH-01: xóa nhiều khoản phụ phí một lệnh, chỉ app
     'edit_trip_info(bigint,bigint,text,bigint,text,text)',
     'delete_trip(bigint,bigint,text,bigint)',
     'edit_legacy_trip(bigint,bigint,text,bigint,text,text)',
@@ -150,6 +151,7 @@ KNOWN_FUNCTIONS.add('find_duplicate_containers')
 KNOWN_FUNCTIONS.add('get_month_end_totals')  # TONG-NO-THANG-01
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
+KNOWN_FUNCTIONS.add('void_trip_fees')  # XOA-PHI-MOT-LENH-01
 KNOWN_FUNCTIONS.add('set_trip_domestic')  # COT-CUOC-TAU-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
@@ -177,6 +179,10 @@ def check_catalog(pg, *, extra_functions=frozenset(), extra_app=frozenset()):
     inventory = functions(pg)
     require({f['signature'].split('(')[0] for f in inventory} == KNOWN_FUNCTIONS | extra_functions,
             'function inventory changed; classify new functions explicitly before granting')
+    # Hàm nằm ngoài khối SET ROLE của file chuẩn thì thuộc superuser, mà hàm SECURITY DEFINER chạy bằng quyền của chủ nó.
+    stray = pg.value("SELECT coalesce(string_agg(p.oid::regprocedure::text,', '),'') FROM pg_proc p "
+                     "WHERE p.pronamespace='sokhach'::regnamespace AND pg_get_userbyid(p.proowner)<>'sokhach_owner'")
+    require(not stray, f'function not owned by sokhach_owner: {stray}')
     require({f['signature'] for f in inventory if f['signature'].startswith('_change_legacy(')} == {
         '_change_legacy(bigint,bigint,text,bigint,text,text,boolean)',
         '_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint)'}, 'unexpected legacy helper overload')

@@ -454,7 +454,8 @@
   "verify_cutover_customer(bigint,bigint,bigint,text,text)": "4c1b492c17d72a78994a8afd0e3c4b3b",
   "void_offset(bigint,bigint,bigint,text,bigint,text)": "b8012a01947f555ccf8c4c8d82ed43a4",
   "void_receipt(bigint,bigint,text,text,text)": "1f3193a88e6c70f17f275ef1a063c21c",
-  "void_trip_fee(bigint,bigint,text,bigint)": "cf402e3c587d6a9ffd145ca292a8a684"
+  "void_trip_fee(bigint,bigint,text,bigint)": "cf402e3c587d6a9ffd145ca292a8a684",
+  "void_trip_fees(bigint,bigint,text,jsonb)": "a236c42b47ecc94dacf43ffdbe479961"
  },
  "indexes": {
   "adjustment_customer_month": "0561ed1f14df3ce34ece9bed65041bc0",
