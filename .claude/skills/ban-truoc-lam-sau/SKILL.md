@@ -42,14 +42,14 @@ node $P/ban-thu.js --trang $T.html --du-lieu $D --kich 1280x620 --anh "$S/bay-gi
 node $P/ban-thu.js --trang $T.html --du-lieu $D --kich 1280x620 --them "$S/a.css" --them "$S/a.js" --ra "$S/a.html" --anh "$S/a.png"
 ```
 
-Trang vẽ sau khi tải dữ liệu, nên `a.js` chờ phần tử cần sửa hiện ra rồi mới đổi. Mở ảnh tự xem trước, rồi gửi cả ba bằng SendUserFile (hiện được trên điện thoại). Hai bản khác nhau ở thao tác thì kèm file `.html` để bấm thử. Chỉ dùng dữ liệu giả. Màn mới hẳn thì phác trên trang gần giống nhất.
+Trang vẽ sau khi tải dữ liệu, nên `a.js` chờ phần tử cần sửa hiện ra rồi mới đổi. CSS không ăn thì dùng đúng selector của trang (`body.td` chứ không phải `body`). Dữ liệu giả ít dòng quá thì tạo bản dày hơn ở scratchpad: chỗ chật chỉ lộ ra khi đủ dòng. Mở ảnh tự xem trước, rồi gửi cả ba bằng SendUserFile (hiện được trên điện thoại). Hai bản khác nhau ở thao tác thì kèm file `.html` để bấm thử. Chỉ dùng dữ liệu giả. Màn mới hẳn thì phác trên trang gần giống nhất.
 
 **Việc không có màn** (bot, job, con số): thay hình bằng một ví dụ ngắn, số giả: bây giờ ra gì, cách A ra gì, cách B ra gì.
 
 ## 4. Người dùng chọn rồi mới làm
 
 - Chưa có câu trả lời thì chưa sửa mã sản phẩm. Trong lúc chờ vẫn đọc và đo được.
-- Có rồi thì tạo nhánh, ghi lại, đúng nguyên văn: `node scripts/ban-truoc-lam-sau.js chot "<mục tiêu>" "<lời người dùng>"`. Câu yêu cầu ban đầu không phải lời chọn. Quy tắc nghiệp vụ mới thì ghi thêm vào `docs/decisions/`; việc lớn thì có spec.
+- Có rồi thì tạo nhánh, ghi lại, đúng nguyên văn (dấu ngoặc kép bên trong viết thành «…», không thì PowerShell cắt câu): `node scripts/ban-truoc-lam-sau.js chot "<mục tiêu>" "<lời người dùng>"`. Câu yêu cầu ban đầu không phải lời chọn. Quy tắc nghiệp vụ mới thì ghi thêm vào `docs/decisions/`; việc lớn thì có spec.
 - Làm tới khi xong, không hỏi vặt. Chi tiết đảo lại được thì tự chọn và ghi vào danh sách "chỗ mình tự chọn". Chỉ dừng khi đụng quy tắc tiền hay quyết định chưa chốt.
 - Giao cho phiên khác thì brief phải có mục tiêu và lời người dùng đã chọn; phiên nhận tự ghi lại bằng lệnh trên.
 

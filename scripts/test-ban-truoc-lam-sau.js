@@ -98,7 +98,7 @@ test("ghi là việc nhỏ thì làm luôn; đổi quá mức của việc nhỏ
   assert.equal(bash(tree), null, "đã hỏi rồi thì thôi");
 });
 
-test("đứng ở checkout chính mà lệnh hay file sửa nằm trong worktree thì vẫn thấy; ở main và lúc đang merge thì bỏ qua", () => {
+test("đứng ở checkout chính mà lệnh hay file sửa nằm trong worktree thì vẫn thấy; chỉ xem, ở main, đang merge thì bỏ qua", () => {
   const tree = branch("noi-dung");
   put(main, PAGE, "ở main\n");
   assert.equal(bash(main), null, "main: không nhắc");
@@ -108,6 +108,10 @@ test("đứng ở checkout chính mà lệnh hay file sửa nằm trong worktree
   put(tree, PAGE, "ở nhánh, sửa bằng Edit\n");
   assert.equal(hook({ cwd: main, tool_name: "Edit", tool_input: { file_path: path.join(tree, PAGE) } }).decision, "block");
   put(tree, PAGE, "đang gộp main\n");
+  const looked = { cwd: main, tool_name: "Bash", duration_ms: 300, tool_input: { command: "git -C .claude/worktrees/noi-dung diff" } };
+  assert.equal(hook(looked, Date.now() + 60000), null, "phiên khác chỉ xem, file ghi từ trước đó: không nhắc");
+  assert.equal(hook({ ...looked, duration_ms: 90000 }, Date.now() + 60000).decision, "block", "lệnh chạy lâu, file ghi trong lúc đó: có nhắc");
+  put(tree, PAGE, "đang gộp main, ghi thêm\n");
   fs.writeFileSync(path.join(findWorktree(tree).gitDir, "MERGE_HEAD"), "x");
   assert.equal(bash(tree), null, "file đổi do gộp main không phải việc mới");
 });
@@ -118,7 +122,10 @@ test("ghi: việc nhỏ phải gọn trong một câu, đã thống nhất phả
   assert.throws(() => record(tree, ["nho", "  "]), /Thiếu nội dung/);
   assert.throws(() => record(tree, ["chot", "Mục tiêu"]), /Thiếu nguyên văn lời người dùng/);
   assert.throws(() => record(findWorktree(main), ["nho", "Đổi chữ"]), /không ghi cho main/);
+  assert.throws(() => record(tree, ["chot", "Nút Đóng", "hết", "mẫu B"]), /dấu ngoặc kép bên trong/, "PowerShell cắt câu: báo, không ghi thiếu");
   assert.match(describe(tree), /chưa ghi/);
+  record(tree, ["nho", "Đổi chữ nút Thu", "gọn", "hết thành Đóng hết"]);
+  assert.match(describe(tree), /Đổi: Đổi chữ nút Thu gọn hết thành Đóng hết$/, "một câu bị cắt thì ghép lại");
 });
 
 test("chạy như Claude Code gọi: JSON vào stdin, câu nhắc ra stdout; đầu vào hỏng thì im và thoát 0", () => {

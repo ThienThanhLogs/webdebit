@@ -22,6 +22,8 @@ const NOT_PRODUCT = /(?:^|\/)(?:tests?|mockups|ban-thu-du-lieu|docs)\/|(?:^|\/)t
 // 59 PR có mã sản phẩm từ 17/12 tới 24/12/2026: một phần tư dưới 76 dòng, một nửa dưới 281 dòng.
 const SMALL_LINES = 150;
 const SMALL_SENTENCE = 200;
+// Lệnh vừa chạy được coi là đã sửa file khi file ghi sau lúc lệnh bắt đầu; nới thêm vài giây cho lúc hook khởi động.
+const SLACK_MS = 5000;
 const NOTES = "ban-truoc-lam-sau.json";
 const REMINDED = "ban-truoc-lam-sau-da-nhac.json";
 
@@ -69,13 +71,8 @@ function changedProduct(root) {
   return out.split("\0").filter(Boolean).map((line) => ({ file: line.slice(3), isNew: line.startsWith("??") })).filter((item) => isProduct(item.file));
 }
 
-// Đổi khi có file sản phẩm được ghi thêm; chỉ đọc hay chạy test thì giữ nguyên, nên không nhắc lại.
-function fingerprint(root, items) {
-  return items.map(({ file }) => {
-    const stat = fs.statSync(path.join(root, file), { throwIfNoEntry: false });
-    return `${file}:${stat ? `${stat.mtimeMs}:${stat.size}` : "-"}`;
-  }).join("|");
-}
+// Lần ghi mới nhất vào mã sản phẩm. Phiên chỉ xem worktree của phiên khác, hay chỉ chạy test, thì không bị nhắc.
+const lastWrite = (root, items) => Math.max(0, ...items.map(({ file }) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs ?? 0));
 
 // Số dòng mã sản phẩm nhánh này đã đổi so với chỗ tách khỏi main, gồm cả phần chưa commit và file mới.
 function linesChanged(root, items) {
@@ -93,18 +90,18 @@ function commandFor(tree, cwd) {
   return here ? `node scripts/${path.basename(__filename)}` : `node "${slashes(__filename)}" --worktree "${slashes(tree.root)}"`;
 }
 
-function reminder(tree, cwd) {
+function reminder(tree, cwd, since) {
   if (!tree?.branch || tree.branch === "main" || MID_OPERATION.some((name) => fs.existsSync(path.join(tree.gitDir, name)))) return null;
   const note = noteOf(tree);
   if (note?.loai === "chot") return null;
   const items = changedProduct(tree.root);
   if (!items.length) return null;
   const reminded = readJson(path.join(tree.gitDir, REMINDED))[tree.branch];
-  const now = fingerprint(tree.root, items);
-  if (reminded?.dau === now || (note && reminded?.lon)) return null;
+  const written = lastWrite(tree.root, items);
+  if (written < since || written === reminded?.ghi || (note && reminded?.lon)) return null;
   const lines = note ? linesChanged(tree.root, items) : 0;
   const grown = lines > SMALL_LINES;
-  writeFor(tree, REMINDED, { dau: now, lon: grown });
+  writeFor(tree, REMINDED, { ghi: written, lon: grown });
   if (note && !grown) return null;
   const command = commandFor(tree, cwd);
   const agreed = `${command} chot "<mục tiêu>" "<nguyên văn lời người dùng chọn>"`;
@@ -130,13 +127,16 @@ function worktreesTouched({ cwd, tool_input: input = {} }) {
   return [...new Map(trees.map((tree) => [tree.gitDir, tree])).values()];
 }
 
-function hook(input) {
-  const reasons = worktreesTouched(input).map((tree) => reminder(tree, input.cwd)).filter(Boolean);
+function hook(input, now = Date.now()) {
+  const since = now - (input.duration_ms || 0) - SLACK_MS;
+  const reasons = worktreesTouched(input).map((tree) => reminder(tree, input.cwd, since)).filter(Boolean);
   return reasons.length ? { decision: "block", reason: reasons.join("\n\n") } : null;
 }
 
-function record(tree, [kind, text = "", words = ""], now = new Date()) {
-  const [cau, loi] = [text, words].map((part) => part.replace(/\s+/g, " ").trim());
+function record(tree, [kind, ...parts], now = new Date()) {
+  // PowerShell 5 cắt tham số ở dấu " nằm bên trong: một câu thì ghép lại được, hai câu thì không biết chỗ chia.
+  if (kind === "chot" && parts.length > 2) throw new Error("Nhận được hơn hai câu: dấu ngoặc kép bên trong làm lệnh bị cắt. Trong câu dùng «…» thay cho dấu ngoặc kép.");
+  const [cau = "", loi = ""] = (kind === "nho" ? [parts.join(" ")] : parts).map((part) => part.replace(/\s+/g, " ").trim());
   if (!tree?.branch || tree.branch === "main") throw new Error("Chỉ ghi cho nhánh của việc đang làm, không ghi cho main.");
   if (!cau) throw new Error('Thiếu nội dung: nho "<đổi gì, một câu>" hoặc chot "<mục tiêu>" "<lời người dùng>".');
   if (kind === "nho" && cau.length > SMALL_SENTENCE) throw new Error(`Không nói hết trong một câu ${SMALL_SENTENCE} ký tự thì không phải việc nhỏ: bàn trước theo skill ban-truoc-lam-sau.`);
