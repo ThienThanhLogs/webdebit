@@ -183,17 +183,19 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-msg{margin:0 0 12px;padding:8px 10px;border-radius:var(--radius-md);background:var(--accent-soft);white-space:pre-line}
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:var(--control-ink);background:var(--control-ink);color:#fff;font-weight:600}
-/* Màn rộng (DEBIT-TREN-TO-01, 23/12/2026): tờ debit chiếm cả màn, chọn thẳng trên tờ. Lớp .dn4-form phủ lên tờ, mỗi vùng chọn đặt đúng
+/* Màn rộng (DEBIT-TREN-TO-01, 23/12/2026): hộp giữa màn, cao vừa tờ debit, chọn thẳng trên tờ. Lớp .dn4-form phủ lên tờ, mỗi vùng chọn đặt đúng
    chỗ in của nó (so-khach-v7-debit-ui.js, placeSpots); ô gõ tìm mở cạnh vùng đó. Các phần dưới đây ẩn trên điện thoại. */
-.dn4-hot,.dn4-jump,.dn4-caret,.dn4-why,.dn4-alerts{display:none}
+.dn4-hot,.dn4-jump,.dn4-caret,.dn4-why,.dn4-alerts{display:none}.dn4-origin span span{display:inline}   /* điện thoại: "Kho / Nơi đóng hàng" trên một dòng */
 .debit-dialog:has(.is-paper){padding:0}
-.dn4.is-paper{position:relative;width:100%;max-width:none;height:100%;border-radius:0}
+.dn4.is-paper{position:relative;width:1400px;height:auto;max-height:calc(100vh - 24px);overflow:clip}.is-paper .debit-main{flex:0 1 auto}   /* mép trên (margin-top) do fitSheet tính */
+@media(min-width:1600px){.dn4.is-paper{max-height:calc(100vh - 48px)}}
 .is-paper .dn4-side{display:contents}
 /* Đầu hộp một hàng: tên và tóm tắt, rồi xuất cái gì (tháng, kho, VAT, ACCOUNT STATUS); bên phải là nút xuất và đóng. */
 .is-paper>header{flex-wrap:wrap;gap:8px;padding:8px 8px 8px 20px;background:#fff}
 .is-paper .dn4-head{flex:0 1000 auto;margin:0 16px 0 0}.is-paper>header>:not(.dn4-head){flex:none}
 .is-paper>header>:is(.dn4-origin,.dn4-vat){flex:0 1 auto;min-width:0}   /* chật thì tên kho, cách tính VAT cắt "…"; mức VAT đứng đầu nên luôn thấy */
-@media(min-width:1101px){.is-paper>header{flex-wrap:nowrap}.is-paper .dn4-head{min-width:240px}}   /* dòng tóm tắt dài thì tự xuống hai dòng, không đẩy nút xuống hàng */
+/* Tên thẳng lề trái của tờ (40px × cỡ tờ). Phần tên rộng cố định nên chọn kho, đổi tháng thì các ô bên phải đứng yên; tóm tắt dài thì xuống hai dòng. */
+@media(min-width:1101px){.is-paper>header{flex-wrap:nowrap;padding-left:calc(40px*var(--z,1))}.is-paper .dn4-head{flex-basis:400px;min-width:240px}}
 .is-paper .dn4-month,.is-paper>header>:is(.dn4-origin,.dn4-vat){box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px}
 .is-paper>header>:is(.dn4-origin,.dn4-vat){display:flex;align-items:center;gap:0;padding-left:10px}.is-paper>header>label>span{color:var(--ink-2)}.is-paper .dn4-origin span span{display:none}
 .is-paper .dn4-month,.is-paper>header label select{field-sizing:content}.is-paper>header label select{min-width:0;text-overflow:ellipsis}
@@ -206,9 +208,11 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-paper .dn4-actions button{min-height:40px;padding:0 18px;font-size:14px}
 .is-paper .dn4-actions .debit-print:not(:disabled){border-color:var(--control-line);background:#fff;color:var(--control-ink)}
 .is-paper .dn4-actions .dn4-primary:not(:disabled){border-color:var(--control-ink);background:var(--control-ink);color:#fff}
-.is-paper>header button:focus-visible,.is-paper>header select:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.is-paper>header button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+/* Kho, VAT: viền tiêu điểm ôm cả ô có nhãn; viền riêng phần chọn thì đè mất chữ nhãn. */
+.is-paper .dn4-month:focus-visible,.is-paper>header>label:has(select:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-1px}.is-paper>header>label select:focus-visible{outline:0}
 .is-paper .dn4-alerts{display:block}
-.is-paper .dn4-alerts>p{margin:0;padding:6px 20px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
+.is-paper .dn4-alerts>p{margin:0;padding:6px 20px 6px calc(40px*var(--z,1));border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
 .is-paper .dn4-alerts>.debit-checks{background:var(--critical-soft);color:var(--critical-ink);font-weight:600}
 .is-paper .dn4-scope{display:none}
 .is-paper .debit-body{overflow-x:hidden;overscroll-behavior:contain;background:#fff}
@@ -240,7 +244,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-paper .dn4-opt[aria-selected="true"]::after{content:"✓";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--accent-ink);font-weight:600}
 .is-paper .dn4-card .dn4-note{margin:0;padding:6px 10px;border-top:1px solid var(--line);color:var(--warning)}.is-paper .dn4-pick:not(.no-account) .dn4-note{display:none}
 /* Màn thấp, khối PAYMENT chưa thấy trọn: dải ở đáy hộp nói tiền về tài khoản nào. */
-.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;inset:auto 0 0;display:flex;align-items:center;gap:16px;min-height:40px;padding:0 20px;border:0;border-top:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;inset:auto 0 0;display:flex;align-items:center;gap:16px;min-height:40px;padding:0 20px 0 calc(40px*var(--z,1));border:0;border-top:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .dn4-jump>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dn4-jump b{font-weight:600}.dn4-jump>i{flex:none;color:var(--accent-ink);font-style:normal;font-weight:600}
 .is-paper .dn4-jump:hover{background:var(--control-hover)}.is-paper .dn4-jump:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .is-paper .dn4-jump.is-empty{border-color:var(--warning-line);background:var(--warning-soft);color:var(--warning)}.dn4-jump.is-empty>i{color:inherit;text-decoration:underline}

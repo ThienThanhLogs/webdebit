@@ -377,6 +377,72 @@ test('Debit note trên tờ: ô chọn trùm đúng chữ in của nó như ô E
   assert.deepEqual(world.requests, []);
 }, LONG_BOOK));
 
+// Người dùng 23/12/2026: "ko nên để full screen vậy, nên thu về giữa màn hình". Tháng 9 có 3 dòng, tháng 8 có 24 (cao hết mức cho phép).
+const place = page => page.evaluate(() => {
+  const at = name => document.querySelector(name).getBoundingClientRect(), panel = at('.debit-panel'), frame = document.querySelector('.debit-preview');
+  return { top: panel.top, below: innerHeight - panel.bottom, left: panel.left, right: innerWidth - panel.right, width: panel.width, height: panel.height,
+    empty: Math.round(panel.bottom - frame.contentDocument.querySelector('[data-page]').getBoundingClientRect().bottom - frame.getBoundingClientRect().top),
+    boxes: ['.dn4-month', '.dn4-origin', '.dn4-vat'].map(name => at(name).left), title: at('.dn4-head h2').left, sheet: at('.dn4-pick[data-kind="issuer"] .dn4-hot').left + 5 };
+});
+const near = (a, b, off = 1.5) => Math.abs(a - b) <= off;
+test('Debit note là hộp giữa màn, cao vừa tờ; tháng nhiều chuyến cao tới lề cho phép; lọc kho thì đầu hộp đứng yên', async () => withPage(async ({ page }) => {
+  const dialog = page.locator('.debit-dialog');
+  for (const [size, margin] of [[{ width: 1919, height: 868 }, 24], [{ width: 1280, height: 560 }, 12]]) {
+    await page.setViewportSize(size);
+    await page.locator('#thang-2026-09 .debit-open').click();
+    await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+    const say = (...values) => JSON.stringify([size, ...values]);
+    // Tháng ít chuyến: giữa màn cả hai chiều, không thừa chỗ dưới tờ, tên hộp thẳng lề trái của tờ.
+    const small = await place(page);
+    assert.ok(near(small.left, small.right) && near(small.top, small.below) && small.width === Math.min(1400, size.width - 24), say(small));
+    assert.ok(small.top >= margin && small.empty <= 1 && near(small.title, small.sheet), say(small));
+    if (size.width > 1600) assert.ok(small.top > 60, say(small));
+    // Sang tháng nhiều chuyến: hộp cao tới lề cho phép, không tràn màn.
+    await dialog.locator('.dn4-month').selectOption('2026-08');
+    const large = await place(page);
+    assert.ok(near(large.top, margin) && near(large.below, margin), say(large));
+    // Lọc một kho: tờ ngắn lại, mép trên và ba ô ở đầu hộp không chạy khỏi con trỏ.
+    await dialog.locator('[name="origin"]').selectOption({ label: 'Kho B' });
+    const one = await place(page);
+    assert.ok(near(one.top, large.top) && one.empty <= 1 && (size.width < 1600 || one.height < large.height), say(large, one));
+    assert.ok(one.boxes.every((left, i) => near(left, large.boxes[i], 6)), say(large, one));
+    // Đổi tháng là chứng từ khác: lại ở giữa màn.
+    await dialog.locator('.dn4-month').selectOption('2026-09');
+    assert.ok(near((await place(page)).top, small.top), say(small, await place(page)));
+    await dialog.locator('.debit-close').click();
+  }
+}, world => {
+  priced(world);
+  const base = { ...world.trips[0], month: '2026-08-01', event_date: '2026-08-10', unit_price_vnd: '70000000', amount_vnd: '70000000' };
+  world.trips.push(...Array.from({ length: 24 }, (_, i) => ({ ...base, id: 200 + i, container: `TSTU3${100000 + i}`, origin: i % 12 ? 'Kho A' : 'Kho B' })));
+}));
+
+// Người dùng gửi ảnh 23/12/2026: viền xanh của ô đang chọn đè mất chữ "Kho".
+test('Debit note trên tờ: viền tiêu điểm của ô Kho, VAT ôm cả nhãn; bấm ra nền chỉ đóng hộp khi không phải để đóng danh sách hay đang bôi đen chữ', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1919, height: 868 });
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog');
+  await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+  await dialog.locator('.dn4-month').focus();
+  for (const name of ['origin', 'vat']) {
+    await page.keyboard.press('Tab');
+    assert.deepEqual(await page.evaluate(() => { const select = document.activeElement, label = select.closest('label'), line = item => getComputedStyle(item).outlineStyle;
+      return { name: select.name, select: line(select), label: line(label), clear: label.querySelector('span').getBoundingClientRect().right <= select.getBoundingClientRect().left }; }),
+      { name, select: 'none', label: 'solid', clear: true });
+  }
+  await openPick(page, 'bill');
+  await page.mouse.click(60, 700);
+  assert.deepEqual([await box(page, 'bill').locator('.dn4-card').isHidden(), await dialog.isVisible()], [true, true]);   // cú bấm này chỉ đóng danh sách
+  await openPick(page, 'bill');
+  await page.locator('#dn4-bill').fill('phat hanh');
+  const typing = await page.locator('#dn4-bill').boundingBox();
+  await page.mouse.move(typing.x + 60, typing.y + 20); await page.mouse.down(); await page.mouse.move(60, typing.y + 20); await page.mouse.up();
+  assert.equal(await dialog.isVisible(), true);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(60, 700);
+  assert.equal(await dialog.isHidden(), true);
+}, world => { priced(world); world.companyInfo = COMPANY; }));
+
 test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối PAYMENT nằm dưới màn; đổi công ty thì đổi theo; bấm là tới', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.locator('#thang-2026-09 .debit-open').click();
@@ -388,7 +454,7 @@ test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối 
   // Dải nằm sát đáy, hết bề ngang hộp, chữ thẳng lề trái của tờ.
   const edges = await page.evaluate(() => { const at = name => document.querySelector(name).getBoundingClientRect();
     return { left: at('.dn4-jump').left, bottom: at('.dn4-jump').bottom, width: at('.dn4-jump').width, text: at('.dn4-jump > span').left, page: at('.dn4-pick[data-kind="issuer"] .dn4-hot').left + 5 }; });
-  assert.deepEqual([edges.left, edges.bottom, edges.width], [0, 560, 1280]);
+  assert.deepEqual([edges.left, edges.bottom, edges.width], [12, 548, 1256]);
   assert.ok(Math.abs(edges.text - edges.page) <= 1, JSON.stringify(edges));
   await jump.click();
   await page.waitForFunction(() => document.querySelector('.dn4-jump').hidden);
@@ -456,7 +522,7 @@ test('Debit note trên tờ: tự chọn 10% ở đầu hộp thì cột trên t
 
 // DIEN-THOAI-DEBIT-01 + luồng D: dưới 760px hộp phủ cả màn; một hàng đầu (tên, tháng, ✕); xem trước thu nhỏ ở trên; ô chọn cuộn;
 // nút Gửi Excel và PDF dính đáy; Gửi Excel mở khung chia sẻ của máy khi trình duyệt chia sẻ được file.
-test('Debit note trên điện thoại 390px: xem trước ở trên vừa khung, nút dính đáy, Gửi Excel qua khung chia sẻ; 1280 về tờ debit hết màn', async () => withPage(async ({ page, shot }) => {
+test('Debit note trên điện thoại 390px: xem trước ở trên vừa khung, nút dính đáy, Gửi Excel qua khung chia sẻ; 1280 về hộp giữa màn', async () => withPage(async ({ page, shot }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
     window.__shared = [];
@@ -482,16 +548,18 @@ test('Debit note trên điện thoại 390px: xem trước ở trên vừa khung
   const narrow = await fit();
   assert.ok(Number(narrow.zoom) > 0.2 && Number(narrow.zoom) < 0.6 && narrow.fits, JSON.stringify(narrow));
   assert.equal(await view.locator('style').first().evaluate(el => el.textContent.startsWith('html{-webkit-text-size-adjust:100%;text-size-adjust:100%}')), true);
+  assert.ok(await dialog.locator('.dn4-origin > span').evaluate(el => el.innerText === 'Kho / Nơi đóng hàng' && el.offsetHeight < 28));   // nhãn trọn một dòng
   await shot('debit-note-dien-thoai-390');
   await dialog.locator('.debit-excel').click();
   assert.deepEqual(await page.evaluate(() => window.__shared), [[['Debit-Khach-Thu-Sua-Sep.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true]]]);
   assert.match(await dialog.locator('.dn4-done').innerText(), /Đã mở khung gửi file/);
   await dialog.locator('.dn4-back').click();
-  // Màn rộng: tờ debit chiếm hết màn, đọc được ở cỡ thật trở lên, nút về Tải Excel ở đầu hộp.
+  // Màn rộng: hộp giữa màn, tờ đọc được ở cỡ thật trở lên, nút về Tải Excel ở đầu hộp.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForFunction(() => document.querySelector('.debit-excel').textContent === 'Tải Excel');
-  assert.deepEqual(await at('.debit-panel'), { x: 0, y: 0, width: 1280, height: 720 });
-  assert.ok((await at('.debit-excel')).y < 40);
+  const [panel, load] = [await at('.debit-panel'), await at('.debit-excel')];
+  assert.ok(panel.x === 12 && panel.width === 1256 && Math.abs(panel.y * 2 + panel.height - 720) <= 2, JSON.stringify(panel));
+  assert.ok(load.y - panel.y < 40);
   const wide = await fit();
   assert.ok(Number(wide.zoom) >= 1 && Number(wide.zoom) <= 1.5 && wide.fits, JSON.stringify(wide));
   // Màn 1920×1080 (Chrome còn 1920×910): thấy trọn cả tờ, khỏi cuộn, kể cả khi có dải báo 34px dưới đầu hộp; nên không cần dải ở đáy.

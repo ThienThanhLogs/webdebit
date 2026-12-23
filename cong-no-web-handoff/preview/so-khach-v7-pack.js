@@ -9614,29 +9614,32 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (open.v4 && onPaper()) { fitSheet(frame, box); return; }
     // Khung hẹp: v4 luôn vừa bề ngang khung (điện thoại tối đa .74); v3 chỉ thu trên điện thoại như cũ.
     box.style.zoom = (open.v4 || narrow()) && room > 0 ? String(Math.floor(Math.min(max, room / pagePx) * 100) / 100) : '';
-    if (open.v4) frame.style.height = dialog.querySelector('.debit-body').style.overflowY = '';
+    if (open.v4) frame.style.height = dialog.querySelector('.debit-body').style.overflowY = dialog.querySelector('.dn4').style.marginTop = '';
   }
-  // Màn rộng: tờ trải hết bề ngang, không chừa lề xám. Chọn cỡ chữ lớn nhất mà cả tờ còn nằm gọn trong màn (tối đa 1,5); tháng nhiều chuyến,
-  // muốn gọn phải thu quá nhỏ (dưới 1,08: chữ bảng còn 13px) thì giữ cỡ dễ đọc 1,3 và cuộn ở .debit-body, để ô chọn trôi cùng tờ. Màn hẹp hơn thì theo bề ngang.
+  // Màn rộng: hộp giữa màn, tờ trải hết bề ngang hộp, hộp cao vừa tờ nên tháng ít chuyến không thừa chỗ. Tờ cao hơn màn thì thu chữ cho vừa;
+  // phải thu quá nhỏ (dưới 1,08: chữ bảng còn 13px) thì giữ cỡ đầy bề ngang và cuộn ở .debit-body, để ô chọn trôi cùng tờ.
   const SHEET_PX = 1123;   // A4 ngang 297mm: hẹp hơn thì cột chật hơn bản in
   function fitSheet(frame, box) {
-    const pane = dialog.querySelector('.debit-body');
-    pane.style.overflowY = 'hidden';
-    const across = pane.clientWidth / SHEET_PX;
+    const panel = dialog.querySelector('.dn4'), pane = dialog.querySelector('.debit-body');
+    const across = () => Math.floor(pane.clientWidth / SHEET_PX * 100) / 100;
     const height = zoom => { box.style.zoom = String(zoom); return Math.ceil(box.getBoundingClientRect().height); };
-    let zoom = Math.floor(Math.min(1.5, across) * 100) / 100;
-    const least = Math.min(1.08, across * 0.9);
-    while (zoom >= least && height(zoom) > pane.clientHeight) zoom = Math.round((zoom - 0.03) * 100) / 100;
-    if (zoom < least) {
-      pane.style.overflowY = 'scroll';
-      zoom = Math.floor(Math.min(1.3, pane.clientWidth / SHEET_PX) * 100) / 100;
-    }
-    frame.style.height = `${Math.max(pane.clientHeight, height(zoom))}px`;
-    dialog.querySelector('.dn4-form').style.setProperty('--z', String(zoom));
+    pane.style.overflowY = 'hidden';
+    frame.style.height = '100vh';   // kéo hộp cao hết mức cho phép để đo chỗ dành cho tờ và lề trên dưới của hộp
+    const room = pane.clientHeight, gap = (dialog.clientHeight - panel.offsetHeight) / 2, least = Math.min(1.08, across() * 0.9);
+    let zoom = across();
+    while (zoom >= least && height(zoom) > room) zoom = Math.round((zoom - 0.03) * 100) / 100;
+    if (zoom < least) { pane.style.overflowY = 'scroll'; zoom = across(); }
+    frame.style.height = `${height(zoom)}px`;
+    // Mở hộp, đổi tháng: giữa màn. Lọc kho, đổi công ty làm tờ dài ngắn khác đi thì mép trên đứng yên để nút không chạy khỏi con trỏ, chỉ nhích lên khi thiếu chỗ.
+    const spare = dialog.clientHeight - panel.offsetHeight;
+    open.top = Math.min(open.top ?? spare / 2, spare - gap);
+    panel.style.marginTop = `${Math.round(open.top)}px`;
+    panel.style.setProperty('--z', String(zoom));   // đầu hộp, dải báo thẳng lề với tờ; nút mũi tên to theo chữ của tờ
     placeSpots();
   }
   addEventListener('resize', () => {
     if (!open) return;
+    open.top = null;   // cỡ màn đổi: đặt hộp lại giữa màn
     if (open.v4 && arrange()) refreshV4();   // qua mốc điện thoại: đổi cả bố cục lẫn cách vẽ tờ
     else fitPreview();
   });
@@ -9850,7 +9853,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (!body || !open?.v4) return;
     const pane = body.getBoundingClientRect(), spot = comboOf('account').querySelector('.dn4-hot').getBoundingClientRect();
     const jump = dialog.querySelector('.dn4-jump');
-    jump.style.paddingLeft = `${Math.max(12, comboOf('issuer').querySelector('.dn4-hot').getBoundingClientRect().left + 5 - pane.left)}px`;   // chữ thẳng lề trái của tờ
     jump.hidden = !onPaper() || Boolean(dialog.querySelector('.dn4-pick.is-open')) || (spot.top >= pane.top && spot.bottom <= pane.bottom);
   }
   function openPick(kind) {
@@ -10181,8 +10183,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const button = event.target.closest('.debit-open');
     if (button) show(button.dataset.month, button);
   });
+  // Bấm ra nền thì đóng hộp; trừ khi cú bấm đó để đóng danh sách đang mở, hoặc bôi đen chữ trong ô rồi thả chuột ra nền.
+  let outside = false;
   dialog.addEventListener('click', event => {
-    if (event.target.closest('.debit-close') || event.target === dialog) close();
+    if (event.target.closest('.debit-close') || (event.target === dialog && outside)) close();
     else if (event.target.closest('.debit-excel')) (open?.v4 ? sendV4 : download)();
     else if (event.target.closest('.debit-print')) (open?.v4 ? printV4 : print)();
     else if (event.target.closest('.dn4-copy')) copyMessage(event.target.closest('.dn4-copy'));
@@ -10214,6 +10218,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (kind) closeList(kind);
   });
   dialog.addEventListener('mousedown', event => {
+    outside = event.target === dialog && !dialog.querySelector('.dn4-pick.is-open');
     // Nhấn trong khung chọn hay vào chính vùng đang mở: tiêu điểm ở lại ô gõ, không thì khung đóng trước khi bấm xong.
     if (open?.v4 && !event.target.matches('input') && event.target.closest('.dn4-pick.is-open')) event.preventDefault();
     const option = open?.v4 && event.target.closest('.dn4-opt');
@@ -10233,7 +10238,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (event.target.name === 'accountStatus') { open.state.accountStatus = event.target.checked; refreshV4(); }
       else if (event.target.name === 'vat') { open.state.vat = event.target.value; refreshV4(); }
       else if (event.target.name === 'origin') { open.state.origin = event.target.value === 'all' ? null : JSON.parse(event.target.value); refreshV4(); }
-      else if (event.target.matches('.dn4-month')) { open.monthKey = event.target.value; open.state.origin = null; hideDone(); refreshV4(); }
+      else if (event.target.matches('.dn4-month')) { Object.assign(open, { monthKey: event.target.value, top: null }); open.state.origin = null; hideDone(); refreshV4(); }
       return;
     }
     if (event.target.name === 'issuerCode') {   // đổi bên phát hành: điền lại thông tin công ty và gợi ý số mới
