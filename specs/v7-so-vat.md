@@ -158,5 +158,5 @@ file `.rollback.sql` bỏ bảng và hàm.
 - [x] Chưa xác nhận khoản đúng bằng 8% hay 10% đơn giá thì không ghi.
 - [x] Phiếu thu phân bổ lại theo nợ cũ trước trong cùng lệnh.
 - [x] Trình duyệt với máy chủ giả: kéo ô, mức 10%, bàn phím, nháp, mất mạng, debit note theo sổ (`test-so-khach-v7-vat-browser.js`).
-- [x] Diễn tập trên bản sao DB `hao` ngày 23/12/2026 (chỉ đếm): 260 sổ, nội dung sổ trước và sau migration trùng hoàn toàn, lùi rồi áp lại cũng trùng; đặt thử bộ ngẫu nhiên trên 30 sổ, tính lại riêng 3.392 dòng, không dòng nào lệch; 8 sổ đang có VAT chuyển 10% từ 1/2027 thì nợ tới nay không đổi.
+- [x] Diễn tập trên bản sao DB `hao` ngày 23/12/2026 (chỉ đếm): 260 sổ, nội dung sổ trước và sau migration trùng hoàn toàn, lùi rồi áp lại cũng trùng; đặt thử bộ ngẫu nhiên trên 30 sổ, tính lại riêng 3.392 dòng, không dòng nào lệch; 8 sổ đang có VAT chuyển 10% từ 1/2027 thì nợ tới nay không đổi. Cùng ngày, chạy API thật và màn thật trên bản sao: mở hộp ở 43 sổ, không lỗi; lưu 10% từ 1/2027 trên 8 sổ đó, đọc lại đúng, nợ không đổi.
 - [ ] Người dùng xem ở máy và đồng ý.
