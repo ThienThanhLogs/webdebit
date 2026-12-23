@@ -14,7 +14,7 @@
 const CongNoMenu = (() => {
   'use strict';
 
-  /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'edit'|'trash'|'void'} IconName */
+  /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'down'|'edit'|'trash'|'void'} IconName */
   /** Một việc. `act` ghi vào data-act (test và trang nhận ra mục); `amount` là số ở mép phải; `href` là mục sang trang khác.
    *  @typedef {{ label: string, icon: IconName, act?: string, amount?: string, disabled?: boolean, danger?: boolean, href?: string, run?: () => void }} Item */
   /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.

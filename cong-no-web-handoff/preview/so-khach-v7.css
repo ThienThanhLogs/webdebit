@@ -106,9 +106,6 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-naming{position:relative;display:block}.fee-lines .fee-add-name{padding-right:28px}
 .fee-add .fee-add-back{position:absolute;inset:1px 1px 1px auto;display:grid;place-items:center;width:26px;height:auto;border:0;background:none;color:var(--ink)}
 .fee-add-back:hover{background:var(--col-head)}.fee-add-back svg{width:16px;height:16px;stroke-width:2.4}
-.fee-total>*{border-top:1px solid var(--line)}.fee-total+.fee-total>*{border-top:0}
-.fee-total th{padding:0 9px;color:var(--ink-2);font-weight:400;text-align:left}.fee-total b{font-weight:600}
-.fee-total .fee-text{color:var(--ink-2)}
 .fee-error{margin:4px 9px;color:var(--critical-ink);font-weight:600}.fee-error:empty{display:none}
 .fee-info{padding:8px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink);font-weight:600}
 .fee-muted{color:var(--ink-3);font-size:13px}

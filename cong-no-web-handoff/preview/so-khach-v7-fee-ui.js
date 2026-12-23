@@ -226,7 +226,7 @@
   });
 
   // ---- Khung Chi tiết phụ phí: hộp nhỏ ngay cạnh ô Khác (KHUNG-PHU-PHI-01) ----
-  // Khoản đang có, dòng thêm khoản và Thành tiền chung một bảng nên mọi số tiền thẳng một mép.
+  // Khoản đang có và dòng thêm khoản chung một bảng nên mọi số tiền thẳng một mép. Thành tiền không nhắc lại: dòng chuyến ngay cạnh đã có.
   const head = title => `<header><h2>${title}</h2><button type="button" class="fee-close" aria-label="Đóng" title="Đóng">${CongNoMenu.icon('remove')}</button></header>`;
   const linesTable = (rows, foot) => `<table class="fee-lines"><colgroup><col><col><col><col></colgroup>${rows ? `<tbody>${rows}</tbody>` : ''}<tfoot>${foot}</tfoot></table>`;
   function drawerHtml() {
@@ -252,20 +252,7 @@
     }).join('');
     return `${head(`Phụ phí <span>${escape(info.what)}</span>`)}
       <div class="fee-body">${typesError ? `<p class="fee-error">${escape(typesError)}</p>` : ''}${info.blocked ? `<p class="fee-info">${escape(info.blocked)}</p>` : ''}
-        ${linesTable(rows, (frozen ? '' : addRow('Thêm')) + totalRow(info))}${error}</div>`;
-  }
-  // Thành tiền ngay trong khung: số server, phép tính chỉ để đọc.
-  function totalRow(info) {
-    const { amount } = info, total = info.lines.length ? model.feeCells(info.lines, []).totalVnd : null;
-    const row = (label, value, how = '') => `<tr class="fee-total"><th scope="row">${label}</th><td class="num">${value}</td><td class="fee-text" colspan="2">${how}</td></tr>`;
-    if (info.row.saving) return row('Thành tiền', '<b title="Đang lưu, chờ máy chủ tính">…</b>');
-    const sum = info.lines.length > 1 ? row('Tổng phụ phí', `<b>${vndText(total)}</b>`) : '';
-    if (amount == null) return sum + row('Thành tiền', CongNoFormat.BLANK, 'Chưa có đơn giá');
-    if (info.countedDiffers) return sum + row('Thành tiền đang là', `<b>${vndText(amount)}</b>`);
-    if (info.unitPrice == null || total === null) return row('Thành tiền', `<b>${vndText(amount)}</b>`);
-    // VAT-SO-01: chuyến của sổ cộng VAT thì phép tính có cả số VAT máy chủ trả, cho khớp Thành tiền.
-    const vat = info.row.vat_vnd != null && String(info.row.vat_vnd) !== '0' ? ` + VAT ${vndText(info.row.vat_vnd)}` : '';
-    return row('Thành tiền', `<b>${vndText(amount)}</b>`, `= ${vndText(info.unitPrice)} + ${model.formatVnd(total)}${vat}`);
+        ${linesTable(rows, frozen ? '' : addRow('Thêm'))}${error}</div>`;
   }
   // Tên chưa có trong danh mục thì gõ ngay ở cột Loại (drawer.naming): tên khoản không nằm trong Ghi chú. drawer.typeId: loại đang chọn.
   const NEW_TYPE = 'moi';
@@ -330,10 +317,10 @@
   }
   // Bấm ra ngoài là đóng. Nghe lúc nhấn xuống, không nghe click: chính cú click mở khung (ô Khác, ⋯, "Nhập giá…") không đóng nó lại.
   // Thêm cho nhiều chuyến thì khung ở lại để tích thêm chuyến. blur() cho ghi chú đang gõ kịp lưu trước khi khung mất.
-  // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí hay nút khác mà mở ra và giữ bàn phím thì Enter
+  // Còn số chưa lưu thì cả cú bấm (nhấn, thả, click) không tới trang: menu Thêm cột phí, menu ghi chú (chuột phải) hay nút khác mà mở ra và giữ bàn phím thì Enter
   // chạy việc của nó, không lưu số vừa gõ như câu nhắc nói.
   let held = false;
-  for (const type of ['pointerdown', 'mousedown', 'click']) document.addEventListener(type, event => {
+  for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
     if (!drawer || drawer.batch || !confirmEl.hidden || drawerEl.contains(event.target)) return;

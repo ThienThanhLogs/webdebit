@@ -103,6 +103,9 @@
     const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
     const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
       .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
+    // GHI-CHU-CHUYEN-01: chỉ đọc, mỗi ô có ghi chú một dòng.
+    const written = ctx.notesOf((row.dataset.row ?? '').replace('-', ':')).map(note => `<div class="ph-line ph-noted"><span>Ghi chú<small>${escape(note.name)}</small></span>`
+      + `<span>${escape(note.text)}<small>${escape(note.signed)}</small></span></div>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
@@ -125,7 +128,7 @@
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
       .map(item => `<div><span>${escape(item.ask)}${item.sub ? `<small>${escape(item.sub)}</small>` : ''}</span><b>${escape(item.sum)}</b></div>`).join('');
     const stt = textOf(cells[0]);
-    return { infos, asks, title: textOf(cells[at('Số container')]),
+    return { infos: written + infos, asks, title: textOf(cells[at('Số container')]),
       sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
