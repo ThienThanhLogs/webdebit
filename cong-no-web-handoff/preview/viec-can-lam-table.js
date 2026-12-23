@@ -213,7 +213,7 @@ globalThis.InboxTable = (() => {
         (r.sync_state === 'NEW' || r.sync_reason === 'NEEDS_BOOK') && r.candidate_books?.length && r.source_fingerprint
           ? `<select class="inline-price" data-trip-book="${r.source_fingerprint}" aria-label="Sổ nhận chuyến ${esc(r.container)}"><option value="">Chọn sổ</option>${r.candidate_books.map(c => `<option value="${c.id}">${esc(r.sync_reason === 'NEEDS_BOOK' ? c.name : c.commodity ? `Sổ ${c.commodity}` : c.display_name ?? c.name)}</option>`).join('')}</select>${btn('Vào sổ', `data-assign-trip="${r.source_fingerprint}"`)}${r.closable ? closeBtn('trip', r.source_fingerprint) : ''}`
           : `${r.closable ? closeBtn('trip', r.source_fingerprint) : ''}${link('Mở trong sổ', sourceAt(r))}`, `assignment:${r.source_fingerprint}`, { dateText: day(r.event_date ?? r.date, !r.existing_id) });
-    const changed = opened.filter(r => r.sync_state === 'CONFLICT' && r.existing_id).map(assignRow);
+    const changed = opened.filter(r => r.sync_state === 'CONFLICT' && r.existing_id && SoKhachV7Model.sheetNeedsPerson(r)).map(assignRow);   // THEO-BOOKING-01: ô máy tự lấy không phải việc
     const elsewhere = opened.filter(r => r.sync_state === 'CONFLICT' && !r.existing_id).map(assignRow);
     const fresh = opened.filter(r => r.sync_state === 'NEW');
     const freshSea = fresh.filter(r => !r.road).length;
@@ -261,7 +261,7 @@ globalThis.InboxTable = (() => {
   function bookingDiff(r) {
     if (!r.existing_id || !r.changed_fields?.length) return '';
     const text = (field, value) => value ? field === 'event_date' ? String(value).slice(0, 10).split('-').reverse().join('/') : String(value) : 'trống';
-    return `Booking ghi khác ${r.changed_fields.map(field => {
+    return `Booking ghi khác ${r.changed_fields.filter(field => !r.machine_fields?.includes(field)).map(field => {
       const name = field === 'booking' ? 'số booking' : SoKhachV7Model.BOOKING_FIELDS[field] ?? field;
       return Object.hasOwn(r.existing_values ?? {}, field) ? `${name}: ${text(field, r.existing_values[field])} → ${text(field, r[field])}` : name;
     }).join(' · ')}`;

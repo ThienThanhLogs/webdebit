@@ -4160,6 +4160,30 @@ lưới an toàn báo hàm `_change_trip_fees` lệch bảng băm cho tới khi 
 Rollback: `2026-12-23-v7-giu-ghi-chu-phi.rollback.sql` trả thân hàm cũ; ghi chú đã giữ được còn nguyên, từ lúc đó sửa số ở ô cột lại làm
 mất ghi chú. Lùi DB thì lùi code cùng lúc.
 
+## Ngày và số booking theo Sheet (THEO-BOOKING-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/theo-booking-01.md), [spec](../specs/theo-booking.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql`: cột `trip_info_rev.booking` (trống ở mọi dòng đang có), thay view
+`v_trip_current` và thân `resolve_sheet_conflict`.
+
+Không đổi tiền, VAT, phân bổ, version sổ, quyền; không tăng `schema_level`. Chạy lại được. Ai chạy lại một migration cũ có
+`resolve_sheet_conflict` (từ `2026-10-25` tới `2026-11-16`) thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước. Release mới trên DB cũ: mỗi lượt máy bị từ chối
+`INVALID_SHEET_RESOLUTION` ở ngày, số booking và máy canh báo lỗi; bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Sau release**, máy sửa mọi chỗ lệch đang có ngay lượt đầu (23/12/2026: 56 số booking, 4 ngày). Chờ một lượt rồi đếm lại.
+   **Cách đếm:** script chạy ngoài dịch vụ phải nhận đủ biến `WEBDEBIT_*` của unit `v7-ledger-api` (`systemctl show v7-ledger-api -p Environment`).
+   Thiếu `WEBDEBIT_CUSTOMER_NAME_MAPPING_PATH` thì script dừng, đừng đếm: dòng booking ghép sổ bằng bảng tên khách sẽ bị bỏ sót mà không báo lỗi
+   (23/12/2026 đếm ra 47, đúng là 56).
+3. **Kiểm từ PC** (chỉ đọc): tổng nợ từng sổ trùng trước và sau; trang Máy chạy có "Đổi số booking", "Đổi ngày", số lỗi của máy bằng 0;
+   không tháng nào máy mở mà chưa khóa lại.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số booking hay container.
+
+Muốn dừng máy mà không lùi gì: bỏ `text` khỏi `WEBDEBIT_AUTO_SHEET` (dừng luôn việc lấy ô chữ). Rollback:
+`2026-12-23-v7-theo-booking.rollback.sql`; dừng với `BOOKING_REVISIONS_IN_USE` khi đã có số booking sửa theo Sheet. Lùi code không cần lùi DB.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

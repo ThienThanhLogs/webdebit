@@ -848,6 +848,18 @@ test('GHI-CHU-CHUYEN-01: ghi chú vá đúng ô của đúng dòng, ghi chú ô 
   assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => globalThis.LichSuCau.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
 });
 
+test('THEO-BOOKING-01: Lịch sử nói ngày, booking cũ và mới khi máy lấy theo Sheet, và chuyển tháng nếu có', () => {
+  globalThis.CongNoFormat ??= require('./cong-no-format.js');
+  require('./so-khach-v7-lich-su-cau.js');
+  const { describeEvent } = globalThis.LichSuCau.create({ fmt: String, dateText: iso => iso.split('-').reverse().join('/'), monthKey: iso => String(iso ?? '').slice(0, 7),
+    monthLabel: key => `${Number(key.slice(5, 7))}/${key.slice(0, 4)}`, model, feeTypeName: String, snapshot: () => null });
+  const said = (field, value, target_value, extra = {}) => describeEvent({ kind: 'sheet_conflict_resolved', actor: 'may-theo-sheet', before: { value }, after: { field, target_value, decision: 'use_sheet', ...extra } });
+  assert.equal(said('booking', 'BK1', 'BK2'), 'Số booking: BK1 → BK2 · Lấy Sheet');
+  assert.equal(said('event_date', '2026-11-29', '2026-11-30'), 'Ngày chuyến: 29/11/2026 → 30/11/2026 · Lấy Sheet');
+  assert.equal(said('event_date', '2026-11-30', '2026-12-01', { moved_from_month: '2026-11-01', moved_to_month: '2026-12-01' }),
+    'Ngày chuyến: 30/11/2026 → 01/12/2026 · Chuyển tháng 11/2026 → 12/2026 · Lấy Sheet');
+});
+
 test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; chỉ lệnh tiền đánh dấu đang lưu; lệnh khác hay dòng không có thì null', () => {
   const ledger = {
     version: 7,

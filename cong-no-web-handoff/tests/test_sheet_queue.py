@@ -1169,5 +1169,112 @@ class ConsigneeTests(unittest.TestCase):
         self.assertFalse({"consignees", "vessels"} & set(body))
 
 
+
+class MachineFieldTests(unittest.TestCase):
+    """THEO-BOOKING-01: ô ngày, booking nào máy tự lấy theo Sheet, ô nào vẫn để người."""
+
+    PERSON, MACHINE = "nguoi@example.test", "may-theo-sheet"
+
+    def tearDown(self):
+        sheet_queue.MACHINE_REFUSED.clear()
+
+    def project(self, sheet=None, web=None, events=(), rows=None, machine=True, **ledger):
+        row = {"source_row": 8, "customer_id": 7, "container": "THEO1", "event_date": "2026-11-12", "booking": "BK-MOI",
+               "carrier": "COSCO", "review_status": "NEEDS_PRICE"} | (sheet or {})
+        trip = {"id": 9, "container": "THEO1", "event_date": "2026-11-12", "booking": "BK-MOI", "carrier": "COSCO",
+                "note": sheet_queue.SYNC_NOTE, "source_ref": f"sheet:{'a' * 64}:8"} | (web or {})
+        book = {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": list(events)} | ledger
+        items = project_customer({"snapshot_sha256": "a" * 64, "items": rows or [row]}, book, machine=machine)["items"]
+        return [(item["sync_state"], item["changed_fields"], item["machine_fields"]) for item in items]
+
+    def one(self, *args, **kwargs):
+        return self.project(*args, **kwargs)[0][1:]
+
+    def test_booking_and_date_of_a_synced_trip_are_the_machines(self):
+        self.assertEqual(self.project(web={"event_date": "2026-11-10", "booking": "BK-CU"}),
+                         [("CONFLICT", ["event_date", "booking"], ["event_date", "booking"])])
+        self.assertEqual(self.one(web={"booking": "BK-CU", "carrier": "WH"}), (["carrier", "booking"], ["booking"]))
+        # Người bấm Duyệt trên dòng Sheet: ghi chú khác, vẫn có dòng nguồn.
+        self.assertEqual(self.one(web={"booking": "BK-CU", "note": "ghi chú"}), (["booking"], ["booking"]))
+        # Sổ chưa có số booking mà Sheet nay có: máy điền.
+        self.assertEqual(self.one(web={"booking": None}), (["booking"], ["booking"]))
+        # Giá đã có vẫn lấy ngày trong tháng.
+        self.assertEqual(self.one(web={"event_date": "2026-11-10", "unit_price_vnd": "100"}), (["event_date"], ["event_date"]))
+
+    def test_a_priced_trip_moved_far_under_another_booking_is_not_followed(self):
+        """MAY-XOA-CHUYEN-01 (bổ sung, 4): dời hơn 3 ngày mà số booking đổi hay trống thì không chắc cùng chuyến: dòng mới vào sổ, chuyến cũ chờ người."""
+        web = {"event_date": "2026-11-02", "booking": "BK-CU", "source_ref": None, "unit_price_vnd": "100", "status": "confirmed"}
+        for booking in ("BK-MOI", ""):
+            with self.subTest(booking):
+                self.assertEqual(self.project({"booking": booking, "status": "READY"}, web), [("NEW", [], [])])
+        # Cùng số booking thì vẫn là chuyến đó.
+        self.assertEqual(self.one({"booking": "BK-CU", "status": "READY"}, web), (["event_date"], ["event_date"]))
+
+    def test_machine_off_is_exactly_the_old_behaviour(self):
+        self.assertEqual(self.one(web={"event_date": "2026-11-10", "booking": "BK-CU"}, machine=False), (["event_date", "booking"], []))
+        self.assertEqual(self.project(web={"booking": None}, machine=False), [])
+
+    def test_hand_typed_trip_blank_cell_and_old_months_stay_with_a_person(self):
+        typed = {"note": "gõ tay", "source_ref": None, "event_date": "2026-11-10", "booking": "BK-CU"}
+        self.assertEqual(self.one(web=typed), (["event_date", "booking"], []))
+        self.assertEqual(self.one(sheet={"booking": None}, web={"booking": "BK-CU"}), (["booking"], []))
+        self.assertEqual(self.project(web={"booking": None, "note": "gõ tay", "source_ref": None}), [])
+        self.assertEqual(self.one(sheet={"event_date": "2026-09-12"}, web={"event_date": "2026-09-10"}), (["event_date"], []))
+        self.assertEqual(self.one(sheet={"event_date": "2026-09-30"}, web={"event_date": "2026-10-01"}), (["event_date"], []))
+
+    def test_another_month_only_while_the_trip_has_no_money(self):
+        sheet, web = {"event_date": "2026-12-01"}, {"event_date": "2026-11-30"}
+        self.assertEqual(self.one(sheet, web), (["event_date"], ["event_date"]))
+        self.assertEqual(self.one(sheet, web | {"unit_price_vnd": "100"}), (["event_date"], []))
+        self.assertEqual(self.one(sheet, web | {"other_fee_vnd": "100"}), (["event_date"], []))
+
+    def test_a_date_a_person_decided_is_kept(self):
+        def edit(actor, field="event_date"):
+            return {"kind": "trip_edit", "actor": actor, "after": {"trip": {"id": 9, "field": field}}}
+
+        def choice(actor, decision, trip_id=9, kind="trip"):
+            return {"kind": "sheet_conflict_resolved", "actor": actor,
+                    "after": {"field": "event_date", "decision": decision, "target": {"kind": kind, "id": trip_id}}}
+        web = {"event_date": "2026-11-10"}
+        for events, person in (([edit(self.PERSON)], True), ([choice(self.PERSON, "keep_web")], True),
+                               ([edit(self.MACHINE)], False), ([choice(self.MACHINE, "use_sheet")], False),
+                               ([edit(self.PERSON, "container")], False), ([choice(self.PERSON, "keep_web", 10)], False),
+                               ([choice(self.PERSON, "keep_web", kind="legacy")], False),
+                               ([choice(self.MACHINE, "use_sheet"), edit(self.PERSON)], False),   # mới nhất trước: máy lấy sau người
+                               ([edit(self.PERSON), choice(self.MACHINE, "use_sheet")], True)):
+            with self.subTest(events=events):
+                self.assertEqual(self.one(web=web, events=events), (["event_date"], [] if person else ["event_date"]))
+
+    def test_old_dismissal_no_longer_hides_a_new_booking(self):
+        seen = {"kind": "sheet_conflict_resolved", "actor": self.PERSON,
+                "after": {"source_row": 8, "field": "booking", "decision": "keep_web", "target": {"kind": "trip", "id": 9},
+                          "target_value": "BK-CU", "sheet_value": "BK-MOI"}}
+        web = {"booking": "BK-CU"}
+        self.assertEqual(self.one(web=web, events=[seen]), (["booking"], ["booking"]))
+        self.assertEqual(self.project(web=web | {"note": "gõ tay", "source_ref": None}, events=[seen]), [])
+        blank = {**seen, "after": {**seen["after"], "sheet_value": ""}}
+        self.assertEqual(self.project(sheet={"booking": None}, web=web, events=[blank]), [])   # Sheet xóa trống: đã xem là hết
+
+    def test_refused_value_goes_to_a_person_until_the_sheet_changes_again(self):
+        web = {"event_date": "2026-11-10", "booking": "BK-CU"}
+        sheet_queue.MACHINE_REFUSED.add((9, "booking", "BK-MOI"))
+        self.assertEqual(self.one(web=web), (["event_date", "booking"], ["event_date"]))
+        self.assertEqual(self.one({"booking": "BK-KHAC"}, web), (["event_date", "booking"], ["event_date", "booking"]))
+
+    def test_a_row_that_may_be_another_trip_stays_with_a_person(self):
+        """Trùng số dòng Sheet thôi chưa chắc là chuyến này: dòng xê dịch thì cùng số dòng là container khác."""
+        self.assertEqual(self.one(web={"container": "KHAC1", "booking": "BK-CU", "event_date": "2026-11-10"}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"booking": "BK-CU", "event_date": "2026-11-08"}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"booking": "BK-CU", "event_date": None}), (["event_date", "booking"], []))
+        self.assertEqual(self.one(web={"event_date": "2026-11-01"}), (["event_date"], ["event_date"]))   # xa ngày mà cùng booking
+
+    def test_two_sheet_rows_on_one_trip_stay_with_a_person(self):
+        row = {"customer_id": 7, "container": "THEO1", "carrier": "COSCO", "review_status": "NEEDS_PRICE"}
+        rows = [row | {"source_row": 21, "event_date": "2026-11-11", "booking": "BK-A"},
+                row | {"source_row": 22, "event_date": "2026-11-12", "booking": "BK-B"}]
+        found = self.project(web={"event_date": "2026-11-10", "booking": "BK-CU", "source_ref": None}, rows=rows)
+        self.assertFalse([machine for _, _, machine in found if machine])
+
+
 if __name__ == "__main__":
     unittest.main()

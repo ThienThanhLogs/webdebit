@@ -53,6 +53,8 @@ from v7_road_queue import (
     road_row_books,
 )
 from v7_sheet_queue import (
+    MACHINE_REFUSED,
+    auto_enabled,
     build_queue,
     gone_trips,
     load_baseline,
@@ -307,7 +309,7 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                if row.get("customer_id") == ledger.get("customer_id") and row.get("review_status") == "NEEDS_PRICE"]
     other_containers, other_legacy = other_book_checks(runner, ledger, waiting, actor)
     result = project_customer(queue, ledger, other_containers, other_legacy, family_book_ids(customers, ledger),
-                              tab_rows_of_book(ledger, customers))
+                              tab_rows_of_book(ledger, customers), machine=auto_enabled("text"))
     from v7_sheet_task_keep import trip_identity
     assigned = {}
     for event in ledger.get("events", []):
@@ -642,8 +644,8 @@ def resolve_sheet_conflict(raw: bytes, runner: Psql, actor: str) -> tuple[int, d
             or request["target_kind"] not in ("trip", "legacy")
             or request["field"] not in ("carrier", "shipper", "origin", "destination", "event_date", "booking")
             or request["decision"] not in ("keep_web", "use_sheet")
-            # Sheet date goes through the normal date edit; posted booking is kept (BOOKING-EDIT-01).
-            or (request["field"] in ("event_date", "booking") and request["decision"] != "keep_web")
+            # Người lấy ngày Sheet bằng lệnh sửa ô ngày (hỏi khi sang tháng khác); booking thì lấy ở đây (THEO-BOOKING-01).
+            or (request["field"] == "event_date" and request["decision"] != "keep_web")
             or (request["field"] == "booking" and request["target_kind"] != "trip")
             or not isinstance(request["idempotency_key"], str)
             or not 1 <= len(request["idempotency_key"]) <= 128
@@ -672,6 +674,8 @@ def resolve_sheet_conflict(raw: bytes, runner: Psql, actor: str) -> tuple[int, d
     target_value = (row.get("existing_values") or {}).get(request["field"])
     if not isinstance(sheet_value, str) or (target_value is not None and not isinstance(target_value, str)):
         bad("INVALID_SHEET_RESOLUTION")
+    if request["field"] == "booking" and request["decision"] == "use_sheet" and not sheet_value.strip():
+        bad("INVALID_SHEET_RESOLUTION")   # ô booking trống trên Sheet không xóa số booking của sổ
     try:
         if load_snapshot(SHEET_SNAPSHOT_PATH)["sha256"] != request["snapshot_sha256"]:
             raise ApiError(409, "STALE_SHEET", "Sheet đã đổi. Tải lại rồi thử lại.")
@@ -885,6 +889,7 @@ def projection_sources() -> tuple:
         else:
             found.append((path, stat.st_mtime_ns, stat.st_size))
     found.append(("insurance_index_complete", INSURANCE_INDEX.complete))
+    found.append(("machine_refused", len(MACHINE_REFUSED)))   # THEO-BOOKING-01: ô máy thử mà DB từ chối thành việc của người
     return tuple(found)
 
 
