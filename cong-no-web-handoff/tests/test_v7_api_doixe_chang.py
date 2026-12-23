@@ -329,7 +329,17 @@ class ReadChangTest(unittest.TestCase):
 
     def test_empty_code_list_still_counts_skipped_rows(self):
         _, out = self.read([src("MAUU1000001", "2026-11-19"), src("MAUU1000002", "2026-11-19", line=3)], db=FakeDb(codes=((OLD, False),)))
-        self.assertEqual(out["nguon"]["bo_qua"], {"khong_nha_xe": 2, "khong_ngay": 0, "trung": 0})
+        self.assertEqual(out["nguon"]["bo_qua"], {"khong_nha_xe": 2, "khong_ngay": 0, "trung": 0, "da_huy": 0})
+
+    def test_a_crossed_out_booking_row_is_no_job_and_cannot_be_dispatched(self):
+        # BOOKING-GACH-01: dòng bị gạch ngang là chuyến đã hủy.
+        crossed = {**src("MAUU1000001", "2026-11-19", USED, 2), "status": "CANCELLED"}
+        db, out = self.read([crossed, src("MAUU1000002", "2026-11-19", USED, 3)])
+        self.assertEqual([v["container"] for v in out["viec"]], ["MAUU1000002"])
+        self.assertEqual(out["nguon"]["bo_qua"]["da_huy"], 1)
+        with mock.patch.object(doixe, "_booking_snapshot", return_value=snapshot([crossed])), self.assertRaises(doixe.ApiError) as raised:
+            doixe._check_on_booking({"container": "MAUU1000001", "ngay_dong": "2026-11-19"}, db, "nv@gia")
+        self.assertEqual(raised.exception.code, "VIEC_KHONG_CON")
 
     def test_other_days_are_the_nearest_twenty(self):
         days = [f"2026-11-{n:02d}" for n in range(1, 31)]
