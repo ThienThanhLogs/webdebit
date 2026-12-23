@@ -162,14 +162,21 @@ test("đọc đúng bảng trang và CSP từ mã máy chủ", () => {
   assert.match(pageCsp(), /^default-src 'none'; script-src 'self'; .*frame-ancestors 'none'$/);
 });
 
-test("theo dõi thư mục: nhiều lần lưu liền nhau báo một lần, file test không báo", async () => {
+test("theo dõi thư mục: nhiều lần lưu liền nhau báo một lần; file test và file chỉ được đọc không báo", async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "xem-truc-tiep-"));
+  const old = path.join(folder, "cu.css");
+  fs.writeFileSync(old, "1");
+  fs.utimesSync(old, new Date(), new Date(Date.now() - 3_600_000));
+  await new Promise((done) => { setTimeout(done, 200); });
   let calls = 0, wake = () => {};
   const stop = watch(folder, () => { calls += 1; wake(); });
   try {
     fs.writeFileSync(path.join(folder, "test-a.js"), "1");
     await new Promise((done) => { setTimeout(done, 400); });
     assert.equal(calls, 0, "file test không báo");
+    fs.utimesSync(old, new Date(), fs.statSync(old).mtime);   // như một lần đọc: chỉ giờ truy cập đổi
+    await new Promise((done) => { setTimeout(done, 400); });
+    assert.equal(calls, 0, "đọc file không phải lưu file");
     const told = new Promise((done) => { wake = done; });
     for (const text of ["1", "2", "3"]) fs.writeFileSync(path.join(folder, "a.css"), text);
     await told;

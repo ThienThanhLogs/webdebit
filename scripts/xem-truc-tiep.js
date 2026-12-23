@@ -89,11 +89,21 @@ function state(diff, read = readerOf(diff)) {
 /** Bản thử một màn với dữ liệu giả: `ref` là commit của bản Trước, `read` là cách đọc của bản Sau. */
 const page = (screen, { ref, read }) => build({ page: `${screen}.html`, data: fs.readFileSync(path.join(DATA, `${screen}.js`), "utf8"), ref, read });
 
+// Windows báo "change" cả khi file chỉ được đọc (giờ truy cập đổi): file không vừa được ghi thì không phải lưu.
+function saved(file) {
+  try {
+    return Date.now() - fs.statSync(file).mtimeMs < 5_000;
+  } catch {
+    return true;   // vừa bị xóa hay đổi tên
+  }
+}
+
 // Gọi `onChange` một lần cho mỗi đợt lưu: một lần lưu thường sinh vài sự kiện liền nhau.
 function watch(folder, onChange) {
   let timer = null;
-  const watcher = fs.watch(folder, { recursive: true }, (_, name) => {
+  const watcher = fs.watch(folder, { recursive: true }, (kind, name) => {
     if (name && /(^|[\\/])test-[^\\/]*$/.test(name)) return;
+    if (name && kind === "change" && !saved(path.join(folder, name))) return;
     clearTimeout(timer);
     timer = setTimeout(onChange, 150);
   });
