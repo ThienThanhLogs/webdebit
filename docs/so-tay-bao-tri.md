@@ -267,7 +267,8 @@ Cần biết:
 - `CLAUDE.md` hiện cho Claude tự push, mở PR, merge (merge là lên `hao`), tự triển khai SQL
   ([`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md)), tự nạp dữ liệu, ghi Sheet, đổi quyền ngoài runbook
   ([`TU-LAM-01`](decisions/tu-lam-01.md)) mà không hỏi trước; vẫn hỏi trước khi đổi quy tắc tiền, force push hay xóa dữ
-  liệu không phải của việc. Đó là ủy quyền của chủ cũ. Người nhận đọc rồi giữ, thu hẹp hay bỏ bằng cách sửa `CLAUDE.md` và
+  liệu không phải của việc; bản sửa lỗi đụng tiền thì chờ chủ sổ xem nguyên nhân gốc và một phiên riêng review
+  ([`SUA-LOI-01`](decisions/sua-loi-01.md)). Đó là ủy quyền của chủ cũ. Người nhận đọc rồi giữ, thu hẹp hay bỏ bằng cách sửa `CLAUDE.md` và
   quyết định tương ứng.
 
 ### Bằng dev
