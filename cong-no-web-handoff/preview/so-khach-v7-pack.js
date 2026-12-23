@@ -2757,12 +2757,12 @@ const SoKhachV7Model = (() => {
   // Tên các ô booking ghi khác sổ (changed_fields của hàng chờ Sheet): Sổ khách và Việc cần làm cùng dùng.
   const BOOKING_FIELDS = { event_date: 'ngày', carrier: 'hãng tàu', shipper: 'shipper', shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi',
     destination: 'nơi đến', booking: 'booking', container: 'booking sửa số container' };
+  // THEO-BOOKING-01: ô máy tự lấy theo Sheet (`machine_fields`) không phải việc của người. Còn ô nào khác thì dòng vẫn cần người.
+  const sheetNeedsPerson = item => !item.machine_fields?.length || item.changed_fields.some(field => !item.machine_fields.includes(field));
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
-    parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
-    parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage, priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
@@ -3681,7 +3681,7 @@ const SoKhachV7Ctx = (() => {
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset phone price ps trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset pin presence price ps sheet', 'mã khách của sổ đang mở'],
@@ -3750,7 +3750,7 @@ const SoKhachV7Ctx = (() => {
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
-    todayIso: ['offset', 'hàm', 'edit entry month', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
+    todayIso: ['offset', 'hàm', 'edit entry month sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
     openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],
     openOffsetReceipt: ['offset', 'hàm', 'act edit', 'mở hỏi hủy/sửa khoản cấn trừ'],
@@ -3983,7 +3983,7 @@ globalThis.LichSuCau = (() => {
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
-      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
+      destination: 'Nơi đến', booking: 'Số booking', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
     const cellText = (field, value) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.
@@ -4093,7 +4093,8 @@ globalThis.LichSuCau = (() => {
         // LS-01 (audit 17/12/2026): nói rõ ô nào; giữ web mà giá trị như cũ thì ghi một lần, không vẽ mũi tên giữa hai giá trị giống nhau.
         const label = fieldLabels[after.field] ?? 'Ô', was = cellText(after.field, before.value), now = cellText(after.field, after.target_value);
         if (after.decision !== 'use_sheet' && was === now) return `${label}: giữ giá trị web ${now} · không đổi`;
-        return `${label}: ${was} → ${now} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
+        const moved = after.moved_to_month ? ` · Chuyển tháng ${monthLabel(monthKey(after.moved_from_month))} → ${monthLabel(monthKey(after.moved_to_month))}` : '';   // THEO-BOOKING-01
+        return `${label}: ${was} → ${now}${moved} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
       }
       // BANG-GIA-01: sửa bảng giá ghi cả bảng trước → sau; áp giá ghi từng chuyến {container, unit_price_vnd} trước → sau.
       if (event.kind === 'price_table_edit') {
@@ -4499,7 +4500,7 @@ globalThis.LichSuCau = (() => {
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).sheet = ctx => {
   'use strict';
-  const { root, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot } = ctx;
+  const { root, model, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot } = ctx;
     // DUYET-TAI-HANG-01 (9/11/2026): chuyến mới duyệt ngay ở hàng của nó. Tháng nào có thì viên tháng có chấm, nút "Cần xử lý" lọc ra các
     // hàng đó (SO-KHACH-MOT-TO-01 (6)): không còn dải "n chuyến mới chờ duyệt" nhắc lại điều bảng đã nói.
     const newRows = data => (data.sheet_sync?.items ?? []).filter(item => item.sync_state === 'NEW' && item.source_row != null);
@@ -4521,16 +4522,18 @@ globalThis.LichSuCau = (() => {
         const value = field === 'event_date' ? dateText(trip.event_date) : trip[field] || '–';
         const changed = resolvableSheetFields.has(field) && (trip.changed_fields || []).includes(field);
         const webValue = field === 'event_date' ? dateText(trip.existing_values?.[field]) : trip.existing_values?.[field] || '–';
-        // BOOKING-EDIT-01: booking đã ghi giữ nguyên, chỉ ghi nhận đã xem.
-        const actions = !changed ? '' : field === 'booking'
-          ? `<small class="sheet-choice-hint">Sheet sửa booking sau khi chuyến đã vào sổ. Sổ giữ booking cũ, tiền không đổi.</small><div class="sheet-choice-actions"><button type="button" data-sheet-decision="keep_web" data-sheet-field="booking">Đã xem, hết báo</button></div>`
+        // THEO-BOOKING-01: ô máy tự lấy thì chỉ nói khi nào; ô booking Sheet để trống không xóa số booking của sổ, chỉ ghi nhận đã xem.
+        const actions = !changed ? '' : trip.machine_fields?.includes(field)
+          ? `<small class="sheet-choice-hint">${field === 'event_date' && trip.event_date > ctx.todayIso() ? 'Tới ngày này máy tự lấy.' : 'Máy tự lấy trong vài phút.'}</small>`
+          : field === 'booking' && !trip.booking
+          ? `<small class="sheet-choice-hint">Sheet để trống booking. Sổ giữ số cũ, tiền không đổi.</small><div class="sheet-choice-actions"><button type="button" data-sheet-decision="keep_web" data-sheet-field="booking">Đã xem, hết báo</button></div>`
           : `<div class="sheet-choice-actions"><button type="button" data-sheet-decision="keep_web" data-sheet-field="${escape(field)}">Giữ web</button><button type="button" data-sheet-decision="use_sheet" data-sheet-field="${escape(field)}">Lấy Sheet</button></div>`;
         if (changed) changedFields.push(`<div class="sheet-detail-field sheet-value-conflict"><span class="sheet-detail-label">${escape(sheetFieldLabel(field))}</span>`
           + `<div class="sheet-detail-pair"><span class="sheet-detail-web">Web: <b>${escape(webValue)}</b></span><span class="sheet-detail-new">Sheet: <b>${escape(value)}</b></span></div>${actions}</div>`);
         else sameFields.push(`<span>${escape(sheetFieldLabel(field))}: ${escape(value)}</span>`);
       }
       const info = tableRow.classList.contains('sheet-info');
-      const heading = info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
+      const heading = !model.sheetNeedsPerson(trip) ? 'Không cần chọn, tiền không đổi' : info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
       const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>${heading}</strong><span>${escape(trip.container)}</span><button type="button" class="sheet-detail-close">Đóng</button></div>`
         + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
@@ -12408,7 +12411,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // tiền không đổi dù chọn bên nào: màu trung tính. Còn lại (ngày, số container, chưa nối được) có thể đổi tháng hay đổi
   // chuyến: cần người chọn, màu cảnh báo. Màu đỏ để dành cho lệch tiền đã xác minh, bảng đối chiếu này không có loại đó.
   const INFO_FIELDS = ['carrier', 'shipper', 'shipper_unavailable', 'origin', 'destination', 'booking'];
-  const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => INFO_FIELDS.includes(field));
+  // Ngày máy tự lấy theo Sheet (THEO-BOOKING-01) cũng là loại này: người không phải chọn.
+  const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => INFO_FIELDS.includes(field) || row.machine_fields?.includes(field));
   // Ô mang khung "khác Sheet": đúng các ô ghi khác. Khác ở chỗ bảng không có cột (số booking, chưa nối được) thì khung ở Số container.
   const DIFF_AT = { carrier: () => 2, shipper: () => (columns.shipper() ? 3 : -1), shipper_unavailable: () => (columns.shipper() ? 3 : -1), event_date: () => columns.unitPrice() - 2 };
   const diffSpots = (target, fields) => {
@@ -12606,17 +12610,17 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     (data.sheet_sync?.items ?? []).forEach((row, index) => {
       const target = row.sync_state === 'CONFLICT' && row.existing_id ? root.querySelector(`[data-row="${row.existing_kind}-${row.existing_id}"]`) : null;
       if (!target) return;
-      const info = conflictInfo(row), what = conflictFields(row);
+      const info = conflictInfo(row), what = conflictFields(row), byMachine = !model.sheetNeedsPerson(row);   // by-machine: không phải việc cần xử lý
       target.classList.add('sheet-conflict');
       target.classList.toggle('sheet-info', info);
       for (const spot of diffSpots(target, row.changed_fields ?? [])) {
         const button = document.createElement('button');
-        button.type = 'button'; button.className = 'sheet-diff';
+        button.type = 'button'; button.className = `sheet-diff${byMachine ? ' by-machine' : ''}`;
         button.append(...spot.childNodes);
         const shown = button.textContent.trim();
         if (!shown) button.textContent = CongNoFormat.BLANK;
         Object.assign(button.dataset, { index: String(index), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${info ? ' Tiền không đổi.' : ''}`,
-          note: info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
+          note: byMachine ? `Sheet ghi khác ở: ${what}. Máy tự lấy theo Sheet.` : info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', `${shown || 'Ô trống'}, khác Sheet: ${what}. Xem hai bên`);
         spot.append(button);
@@ -12937,7 +12941,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (item.sync_state === 'NEW') {
         if (item.source_row != null && String(item.event_date ?? '') <= todayIso()) add(item.event_date, `sheet-${index}`, 'chuyến chờ vào sổ');
       } else if (!item.existing_id) add(item.event_date, `sheet-${index}`, 'chuyến khác Sheet');
-      else if (item.sync_state === 'CONFLICT') add(monthOf(item.existing_kind, item.existing_id), `${item.existing_kind}-${item.existing_id}`, 'chuyến khác Sheet');
+      else if (item.sync_state === 'CONFLICT' && model.sheetNeedsPerson(item)) add(monthOf(item.existing_kind, item.existing_id), `${item.existing_kind}-${item.existing_id}`, 'chuyến khác Sheet');
     });
     for (const item of ctx.doubled(data).values()) add(item.month, item.key, 'chuyến có thể tính 2 lần');
     for (const item of [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? [])]) add(item.month, `trip-${item.trip_id}`, 'chuyến booking đã bỏ');
@@ -13482,7 +13486,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
   // Dấu của một việc phải làm, ngay ở ô phải làm. Dòng khác Sheet mà chưa nối được thì không có dấu ở ô.
-  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
+  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff:not(.by-machine),.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
   const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';

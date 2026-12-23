@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import v7_auto_price_table as auto_table
+import v7_auto_text as auto_text
 from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần mỗi lượt
     INSURANCE_INDEX,
     SharedReads,
@@ -30,9 +31,11 @@ from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần m
     write_ps_items,
 )
 from v7_api_validate import ApiError
+from v7_auto_text import date_fill
 from v7_book_match import debt_sheet_off
 from v7_ps_queue import auto_ps
 from v7_road_queue import NOTE as ROAD_NOTE
+from v7_sheet_queue import auto_enabled
 from v7_sheet_task_keep import dropped_rows, lost_count, machine_rows
 
 ACTOR = "hop-viec"   # đọc nền, không phải người; hàm đọc chỉ cần sokhach.actor khác rỗng
@@ -49,7 +52,6 @@ RELOCK_EVERY_SECONDS = 60   # khóa lại tháng máy bỏ ngỏ vẫn theo nh�
 # P3a (HANG-CHO-01 Q1, KHOA-CHU-01): máy tự lấy theo Sheet khi dòng lệch chỉ ở các ô chữ này (không đụng tiền). Bật bằng
 # WEBDEBIT_AUTO_SHEET=text trên `hao`; mặc định tắt. Người làm trong Lịch sử là AUTO_ACTOR ("Máy (theo Sheet)").
 AUTO_ACTOR = "may-theo-sheet"
-AUTO_FIELDS = {"carrier", "shipper", "origin", "destination"}
 # Số việc máy vừa làm giữ trong RAM để hiện "Máy đã tự làm". Thử bản sao 3/11/2026: lượt đầu bật chuyến bộ có 195 chuyến
 # + 195 giá, trần 300 cũ làm rơi 90 chuyến khỏi số đếm hôm nay.
 AUTO_LOG = 2000
@@ -87,21 +89,9 @@ CACHE_FILE_NAME = "hop-viec.json"
 RESTORE_MAX_SECONDS = 1800
 
 
-def date_fill(item: dict[str, Any]) -> bool:
-    """Dòng sổ gốc không ngày khớp dòng Sheet cùng tháng nợ: máy điền ngày theo Sheet, không đổi tiền (MAY-KHOA-01)."""
-    month = str(item.get("event_date") or "")[:7]
-    return ("event_date" in (item.get("changed_fields") or []) and item.get("existing_kind") == "legacy"
-            and not (item.get("existing_values") or {}).get("event_date")
-            and month != "" and str(item.get("existing_debt_month") or "")[:7] == month)
-
-
 # BANG-GIA-06 (4/12/2026): `table` = máy điền giá theo bảng giá cho chuyến chưa có giá ở tháng đang mở (v7_auto_price_table).
 # `prices` (MAY-GIA-01) và `headers` (TACH-PHI-TIEU-DE-01), hai máy đọc Sheet sổ nợ, gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md.
 AUTO_KINDS = ("text", "trips", "road", "ps", "table")
-
-
-def auto_enabled(kind: str) -> bool:
-    return kind in {part.strip() for part in os.getenv("WEBDEBIT_AUTO_SHEET", "").split(",")}
 
 
 def auto_flags() -> str:
@@ -278,9 +268,11 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
             fill = date_fill(item)
             if fill:
                 fields.discard("event_date")
-            if reason == "DIFFERENT_FIELDS" and (fill or fields) and fields <= TEXT_FIELDS:
-                text_diff += 1
-            else:
+            # THEO-BOOKING-01: ngày, booking máy tự lấy cũng là phần của máy. Dòng còn ô khác cần người thì đếm ở cả hai.
+            auto = set(item.get("machine_fields") or [])
+            all_auto = reason == "DIFFERENT_FIELDS" and bool(fill or fields) and fields - auto <= TEXT_FIELDS
+            text_diff += all_auto or bool(auto)
+            if not all_auto:
                 # MAY-SUA-CONT-01: booking sửa số container; còn là "cần xem" tới khi máy sửa xong (cờ `trips`).
                 container_fix += reason == "CONTAINER_CHANGED"
                 key = "FIELDS" if reason == "DIFFERENT_FIELDS" else reason
@@ -676,72 +668,18 @@ class Inbox:
                     "last_write_at": None if last is None else datetime.fromtimestamp(last, UTC).isoformat(timespec="seconds")}
 
     def _auto_text(self, runner, customer_id: int) -> None:
-        """Lấy theo Sheet mọi ô chữ lệch của một sổ, bằng đúng lệnh giải quyết lệch người dùng bấm (decision use_sheet).
-
-        Chỉ dòng lệch toàn ô chữ (AUTO_FIELDS), cộng ngày của dòng sổ gốc không ngày cùng tháng nợ (`date_fill`, sửa bằng
-        `edit_legacy_trip`); lệch ngày khác, container, booking, khách khác để người quyết. Ngày điền gom theo tháng: tháng khóa
-        chỉ mở rồi khóa lại một lần cho mọi dòng của tháng đó. Mỗi ô một khóa chống ghi trùng cố định theo (bản chụp, dòng
-        Sheet, đích, ô, giá trị Sheet). Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
-        """
+        """Lấy theo Sheet các ô chữ, số booking và ngày của một sổ (v7_auto_text.take). Lỗi ở một sổ dừng sổ đó, lượt sau thử lại."""
         try:
             ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
             projection = sheet_projection(runner, ledger, AUTO_ACTOR)
         except (ApiError, ValueError) as exc:
             self._error("đọc chữ", customer_id, exc)
             return
-        version, digest = ledger.get("version"), projection.get("snapshot_sha256")
-        fills: dict[str, list[tuple[dict[str, Any], str]]] = {}
-        for item in projection.get("items") or []:
-            fields = item.get("changed_fields") or []
-            fill = date_fill(item)
-            text = [field for field in fields if not (fill and field == "event_date")]
-            if (item.get("sync_state") != "CONFLICT" or item.get("sync_reason") != "DIFFERENT_FIELDS" or not fields
-                    or not set(text) <= AUTO_FIELDS | ({"shipper_unavailable"} if fill else set())
-                    or item.get("existing_kind") not in ("trip", "legacy")):
-                continue
-            for field in text:
-                sheet_value = item.get(field)
-                target_value = (item.get("existing_values") or {}).get(field)
-                if not isinstance(sheet_value, str) or not sheet_value.strip():
-                    continue
-                key = hashlib.sha256(f"auto:{digest}:{item.get('source_row')}:{item['existing_kind']}:{item.get('existing_id')}:"
-                                     f"{field}:{sheet_value}".encode()).hexdigest()
-                try:
-                    result = runner.run("resolve_sheet_conflict", {
-                        "customer_id": customer_id, "expected_version": version, "idempotency_key": key,
-                        "snapshot_sha256": digest, "source_row": item.get("source_row"), "target_kind": item["existing_kind"],
-                        "target_id": item.get("existing_id"), "field": field, "target_value": target_value,
-                        "sheet_value": sheet_value, "decision": "use_sheet"}, AUTO_ACTOR)
-                except ApiError as exc:
-                    self._error("lấy chữ", customer_id, exc)
-                    return
-                version = result.get("version", version)
-                with self.lock:
-                    self.auto_log.appendleft({"at": self.clock(), "customer_id": customer_id, "container": item.get("container"),
-                                              "field": field, "before": target_value, "after": sheet_value.strip()})
-            if fill:
-                day = str(item["event_date"])[:10]
-                fills.setdefault(day[:7], []).append((item, day))
-        # Gom theo tháng (đo 3/11/2026: điền từng dòng thì 57 dòng thành 76 cặp mở/khóa trên 28 sổ–tháng, Lịch sử rối).
-        for month in sorted(fills):
-            def edit_all(at, rows=fills[month]):
-                for item, day in rows:
-                    key = f"auto:{digest}:{item.get('source_row')}:legacy:{item.get('existing_id')}:event_date:{day}"
-                    at = runner.run("edit_legacy_trip", {
-                        "customer_id": customer_id, "expected_version": at,
-                        "idempotency_key": hashlib.sha256(key.encode()).hexdigest(), "legacy_row_id": item.get("existing_id"),
-                        "field": "event_date", "value": day}, AUTO_ACTOR).get("version", at)
-                    with self.lock:
-                        self.auto_log.appendleft({"at": self.clock(), "customer_id": customer_id,
-                                                  "container": item.get("container"), "field": "event_date",
-                                                  "before": None, "after": day})
-                return at
-            try:
-                version = in_month(runner, customer_id, version, ledger, month,
-                                         f"auto:{digest}:{customer_id}:event_date", edit_all)
-            except ApiError as exc:
-                self._error("điền ngày", customer_id, exc)
-                return
+        written, error = auto_text.take(runner, customer_id, ledger, projection, _vn_day(self.clock()), in_month, AUTO_ACTOR)
+        with self.lock:
+            self.auto_log.extendleft({"at": self.clock(), "customer_id": customer_id, **row} for row in written)
+        if error:
+            self._error(error[0], customer_id, error[1])
 
     def _auto_container(self, runner, customer_id: int) -> None:
         """MAY-SUA-CONT-01: booking sửa số container của chuyến máy đã đưa vào sổ thì sửa ô container của chuyến đó theo booking.

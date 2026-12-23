@@ -514,6 +514,7 @@ CREATE TABLE sokhach.trip_info_rev (
     status text NOT NULL CHECK (status IN ('confirmed','pending_review','rejected')),
     deleted boolean NOT NULL DEFAULT false,
     created_by_event bigint NOT NULL,
+    booking text CHECK (btrim(booking)<>''),  -- THEO-BOOKING-01: chỉ ghi ở bản sửa booking; NULL là bản này không đổi booking
     FOREIGN KEY (trip_id,customer_id) REFERENCES sokhach.trip(id,customer_id),
     FOREIGN KEY (created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id)
 );
@@ -542,7 +543,9 @@ SELECT t.id,t.customer_id,t.debt_month AS origin_month,
        CASE WHEN r.id IS NULL THEN t.event_date ELSE r.event_date END AS event_date,
        CASE WHEN r.id IS NULL THEN t.container ELSE r.container END AS container, CASE WHEN r.id IS NULL THEN t.carrier ELSE r.carrier END AS carrier,
        CASE WHEN r.id IS NULL THEN t.origin ELSE r.origin END AS origin, CASE WHEN r.id IS NULL THEN t.destination ELSE r.destination END AS destination,
-       t.booking AS booking, t.note AS note,
+       -- THEO-BOOKING-01: booking của bản sửa booking mới nhất, chưa sửa lần nào thì booking lúc ghi chuyến.
+       coalesce((SELECT b.booking FROM sokhach.trip_info_rev b WHERE b.trip_id=t.id AND b.customer_id=t.customer_id
+         AND b.booking IS NOT NULL ORDER BY b.id DESC LIMIT 1),t.booking) AS booking, t.note AS note,
        t.source_ref AS source_ref, coalesce(r.status,t.status) AS status,
        coalesce(r.deleted,false) AS deleted,
        CASE WHEN r.id IS NULL THEN t.shipper ELSE r.shipper END AS shipper
