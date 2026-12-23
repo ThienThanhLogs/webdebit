@@ -14,7 +14,9 @@ chuyến web lúc mở trang theo chính ngày chuyến web; chuyến web ghi sa
 
 Tiền (BAO-CAO-THANG-03, chỉ báo cáo sổ web): mỗi chuyến web kèm tháng nợ, đơn giá, phụ phí, thành tiền như dòng chuyến của Sổ khách
 (get_trip_month); mỗi khách kèm Phát sinh tháng của sổ (`charges_vnd`, get_month_customers, cùng số Tổng quan lọc tháng). Trang
-cộng tiền các cont rồi đối chiếu với Phát sinh; đã thu, còn nợ để ở Tổng quan.
+cộng tiền các cont rồi đối chiếu với Phát sinh; đã thu, còn nợ để ở Tổng quan. `get_trip_month` tìm theo ngày chuyến nên không trả
+chuyến không ghi ngày và chuyến ngày tháng khác, dù tiền của chúng nằm trong Phát sinh: sổ nào còn chênh thì đọc sổ đó (`get_ledger`)
+và gửi các chuyến ấy ở `khac_ngay` (BAO-CAO-THANG-04), để trang không gọi tiền nguyên chuyến là "VAT, phí lẻ, khoản khác".
 """
 
 from __future__ import annotations
@@ -22,7 +24,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -189,10 +192,16 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
                              "family": book_family(info), "amount_vnd": None, "date": None,
                              "status": "chi_web", "web": _web(trip)})
 
+    # Dòng khớp của báo cáo sổ web vốn là một chuyến web. Chuyến đó không ghi ngày (dòng sổ gốc) thì `get_trip_month` không trả, nên
+    # ở trên không lấy lại được: vẫn là web đã có, không phải web chưa có. Không gắn `web` vì không có ngày và tiền để gắn.
+    for row in rows:
+        if web_mode and row["status"] == "khop" and not row.get("date"):
+            row["web_khong_ngay"] = True
+
     # BC-01 (audit 17/12/2026): chuyến booking chưa tới ngày thì máy tự ghi khi tới ngày (lý do `FUTURE`), không phải việc của người.
     today = now.astimezone(v7_machine.VN).date().isoformat()
     for row in rows:
-        if web_mode and not row.get("web") and row["status"] in WEB_MISSING and (_row_day(row) or "") > today:
+        if web_mode and web_missing(row, web_mode) and (_row_day(row) or "") > today:
             row["cho_ngay"] = True
 
     groups: dict[str, dict[str, Any]] = {}
@@ -221,13 +230,14 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             "totals": totals, "customers": customers}
 
 
-def missing_statuses(web: bool) -> tuple[str, ...]:
-    """Trạng thái của chuyến booking được đếm "web chưa có" khi không có chuyến web nào ghép (bảng tổng và danh sách lý do dùng chung)."""
-    return WEB_MISSING if web else BOOKING_TRIP
+def web_missing(row: dict[str, Any], web: bool) -> bool:
+    """Chuyến booking mà web chưa có (bảng tổng và danh sách lý do dùng chung): không chuyến web nào ghép, kể cả chuyến không ngày."""
+    return row["status"] in (WEB_MISSING if web else BOOKING_TRIP) and not row.get("web") and not row.get("web_khong_ngay")
 
 
 def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = False) -> dict[str, Any]:
-    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng.
+    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng, cộng
+    chuyến web không ghi ngày mà khớp chuyến booking của tháng (`web_khong_ngay`).
 
     Báo cáo sổ web (`web`): không có số Sheet; cần xem là chuyến booking web chưa có, chuyến web booking không có, lệch ngày, không
     ngày. Chuyến web ghi sau lượt so (`chi_web`) chỉ chờ lượt so sau, chuyến booking chưa tới ngày (`cho_ngay`, vẫn nằm trong
@@ -238,12 +248,12 @@ def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = F
     out = {
         "booking": count(*BOOKING_TRIP) if covered else None,
         "sheet": count(*SHEET_TRIP) if covered and not web else None,
-        "web": sum(1 for row in rows if row.get("web") and row["web"]["date"][:7] == month),
+        "web": sum(1 for row in rows if row.get("web_khong_ngay") or (row.get("web") and row["web"]["date"][:7] == month)),
         "thieu": count("thieu"), "khong_booking": count("khong_booking"), "lech_ngay": count("lech_ngay"),
         "khong_ngay": count("khong_ngay"), "chep": count("chep"), "ngoai": count("ngoai"), "chi_web": count("chi_web"),
         "web_thieu": sum(1 for row in rows if row["status"] in SHEET_TRIP and not row.get("web")),
         # Chuyến booking không có chuyến web nào ghép (BAO-CAO-THANG-02); `thieu_web` là phần Sheet cũng chưa ghi, chưa nằm ở `web_thieu`.
-        "web_chua": sum(1 for row in rows if row["status"] in missing_statuses(web) and not row.get("web")),
+        "web_chua": sum(1 for row in rows if web_missing(row, web)),
         "cho_ngay": sum(1 for row in rows if row.get("cho_ngay")),
         "thieu_web": sum(1 for row in rows if row["status"] == "thieu" and not row.get("web")),
         "amount_vnd": str(sum(int(row["amount_vnd"]) for row in rows
@@ -265,6 +275,54 @@ def add_charges(body: dict[str, Any], books: set[Any], month_customers: Any) -> 
         item["charges_vnd"] = charges.get(book, "0") if book in books else None
 
 
+def other_day_trips(ledger: dict[str, Any], month: str, undated: Iterable[str] = ()) -> list[dict[str, Any]]:
+    """Chuyến tính vào nợ `month` mà `get_trip_month` không trả cho tháng đó: không ghi ngày, ngày tháng khác, hoặc không ghi số cont.
+    Tiền như `get_trip_month`: dòng sổ gốc đơn giá trống và tính 0 là chưa có giá (None). Dòng chỉ có phí (không cont, không đơn giá)
+    là phí lẻ, không phải chuyến. Chuyến chưa có tiền chỉ trả khi không ghi ngày, để khớp dòng booking đang hiện; còn lại đã hiện ở
+    tháng của ngày chuyến. `undated`: container của các dòng booking tháng này đã khớp chuyến không ghi ngày; chuyến đó tính vào nợ
+    tháng khác thì cũng trả (tháng nợ gần nhất) để dòng có giá, trang không cộng vì khác tháng nợ."""
+    trips = [(trip, trip.get("month"), trip.get("amount_vnd")) for trip in ledger.get("trips", []) if trip.get("status") != "rejected"]
+    for row in ledger.get("legacy_rows", []):
+        if row.get("kind") == "trip" and (old := row.get("current")):
+            unpriced = old.get("unit_price_vnd") is None and int(old.get("counted_vnd") or 0) == 0
+            trips.append((old, row.get("month"), None if unpriced else old.get("counted_vnd")))
+    out, elsewhere = [], []
+    for trip, debt_month, amount in trips:
+        day, raw = trip.get("event_date"), str(trip.get("container") or "").strip()
+        if (raw and str(day or "")[:7] == month) or (not raw and trip.get("unit_price_vnd") is None) or (not int(amount or 0) and (day or not raw)):
+            continue
+        item = {"cont": container_key(raw), "date": day, "status": trip.get("status"), "debt_month": debt_month,
+                "unit_price_vnd": trip.get("unit_price_vnd"), "other_fee_vnd": trip.get("other_fee_vnd"), "amount_vnd": amount}
+        if str(debt_month or "")[:7] == month:
+            out.append(item)
+        elif debt_month and not day:
+            elsewhere.append(item)
+    here = Counter(item["cont"] for item in out if not item["date"])
+    for cont in undated:
+        if here[cont]:
+            here[cont] -= 1
+        elif found := [item for item in elsewhere if item["cont"] == cont]:
+            near = min(found, key=lambda item: (_gap(item["debt_month"], f"{month}-01"), item["debt_month"]))
+            elsewhere.remove(near)
+            out.append(near)
+    return sorted(out, key=lambda trip: (trip["date"] or "9999", trip["cont"]))
+
+
+def add_other_days(body: dict[str, Any], books: set[Any], read_ledger) -> None:
+    """Gắn `khac_ngay` cho khách có Phát sinh khác tổng tiền các dòng, hoặc có dòng khớp booking mà web không ghi ngày. Khách đã khớp
+    thì không đọc sổ."""
+    month = body["month"]
+    for item in body["customers"]:
+        if item.get("book_id") not in books:
+            continue
+        webs = [row["web"] for row in item["rows"] if row.get("web")]
+        counted = sum(int(web.get("amount_vnd") or 0) for web in webs
+                      if web["date"][:7] == month and str(web.get("debt_month") or month)[:7] == month)
+        undated = [row["cont"] for row in item["rows"] if row.get("web_khong_ngay")]
+        if undated or int(item.get("charges_vnd") or 0) != counted:
+            item["khac_ngay"] = other_day_trips(read_ledger(item["book_id"]), month, undated)
+
+
 def handle_get(query: str, runner, reads, actor: str, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(v7_machine.VN)
     month = parse_month(query, now)
@@ -274,6 +332,7 @@ def handle_get(query: str, runner, reads, actor: str, now: datetime | None = Non
     if debt_sheet_off() is not None:   # chưa có báo cáo sổ web (lượt đầu chưa chạy): trang vẫn nói đúng là so booking với sổ web
         body["compare"] = "web"
     if body.get("compare") == "web":
-        add_charges(body, {book["id"] for book in web.get("books", [])},
-                    reads.run(runner, "get_month_customers", {"month": f"{month}-01"}, actor))
+        books = {book["id"] for book in web.get("books", [])}
+        add_charges(body, books, reads.run(runner, "get_month_customers", {"month": f"{month}-01"}, actor))
+        add_other_days(body, books, lambda book: reads.run(runner, "get_ledger", {"customer_id": book}, actor))
     return body
