@@ -272,7 +272,7 @@
   function addRow(label) {
     const chosen = drawer.typeId ?? types().find(type => type.system_key === 'other')?.id;
     const type = drawer.naming
-      ? '<input class="fee-add-name" form="fee-add-form" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới" maxlength="200">'
+      ? `<span class="fee-naming"><input class="fee-add-name" form="fee-add-form" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới" maxlength="200"><button type="button" class="fee-add-back" tabindex="-1" aria-label="Chọn loại có sẵn" title="Chọn loại có sẵn (Esc)">${CongNoMenu.icon('down')}</button></span>`
       : `<select class="fee-add-type" form="fee-add-form" aria-label="Loại khoản mới">${options(chosen)}${types().length ? `<option value="${NEW_TYPE}">+ Thêm loại mới…</option>` : ''}</select>`;
     return `<tr class="fee-add"><td>${type}</td>
       <td><input class="fee-add-amount" form="fee-add-form" inputmode="numeric" autocomplete="off" placeholder="Số tiền" aria-label="Số tiền khoản mới"></td>
@@ -358,6 +358,12 @@
 
   drawerEl.addEventListener('click', async event => {
     if (event.target.closest('.fee-close')) { closeDrawer(); return; }
+    // Mũi tên ở ô tên mới nằm đúng chỗ mũi tên của danh sách: bấm là về danh sách và mở luôn.
+    if (event.target.closest('.fee-add-back')) {
+      nameNew(false);
+      try { drawerEl.querySelector('.fee-add-type').showPicker(); } catch { /* trình duyệt không cho mở sẵn: danh sách vẫn ở đó */ }
+      return;
+    }
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
       editingLine = Number(amount.dataset.line); renderDrawer();
@@ -455,7 +461,7 @@
       try { typeId = await addType(field('name').value); } finally { adding = false; }
       if (!typeId) return;
     }
-    const button = drawerEl.querySelector('.fee-add button');
+    const button = drawerEl.querySelector('.fee-add [type="submit"]');
     button.disabled = true;   // bấm lặp không gửi hai lệnh
     if (drawer.batch) {
       const infos = selected().map(findTarget).filter(Boolean);

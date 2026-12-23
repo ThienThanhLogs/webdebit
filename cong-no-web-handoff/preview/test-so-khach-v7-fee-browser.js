@@ -817,6 +817,17 @@ test('khung phụ phí: gõ tên đã có (khác dấu, chữ hoa) thì chọn l
   assert.equal(await name.count(), 0);
   assert.equal(await type.locator('option:checked').innerText(), 'Khác');
   assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '300000');
+  // Mũi tên trong ô tên: quay lại danh sách với loại đang chọn trước đó, số tiền còn nguyên. Tab từ tên vẫn sang thẳng Số tiền.
+  await type.selectOption({ label: 'Neo' });
+  await type.selectOption({ label: '+ Thêm loại mới…' });
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'fee-add-amount');
+  await drawer.locator('.fee-add-back').click();
+  assert.equal(await name.count(), 0);
+  assert.equal(await type.locator('option:checked').innerText(), 'Neo');
+  assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '300000');
+  await page.keyboard.press('Escape');   // đóng danh sách vừa mở, nếu trình duyệt mở
+  if (await drawer.isHidden()) { await other(page, 'trip:11').click(); await page.keyboard.type('300000'); }
   await type.selectOption({ label: '+ Thêm loại mới…' });
   await name.fill('BAO  hiem');
   await page.keyboard.press('Enter');

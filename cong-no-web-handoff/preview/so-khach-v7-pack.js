@@ -995,6 +995,7 @@ const CongNoMenu = (() => {
     share: '<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
     settings: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
     edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     void: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
@@ -6120,7 +6121,7 @@ globalThis.LichSuCau = (() => {
   function addRow(label) {
     const chosen = drawer.typeId ?? types().find(type => type.system_key === 'other')?.id;
     const type = drawer.naming
-      ? '<input class="fee-add-name" form="fee-add-form" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới" maxlength="200">'
+      ? `<span class="fee-naming"><input class="fee-add-name" form="fee-add-form" autocomplete="off" placeholder="Tên loại mới" aria-label="Tên loại mới" maxlength="200"><button type="button" class="fee-add-back" tabindex="-1" aria-label="Chọn loại có sẵn" title="Chọn loại có sẵn (Esc)">${CongNoMenu.icon('down')}</button></span>`
       : `<select class="fee-add-type" form="fee-add-form" aria-label="Loại khoản mới">${options(chosen)}${types().length ? `<option value="${NEW_TYPE}">+ Thêm loại mới…</option>` : ''}</select>`;
     return `<tr class="fee-add"><td>${type}</td>
       <td><input class="fee-add-amount" form="fee-add-form" inputmode="numeric" autocomplete="off" placeholder="Số tiền" aria-label="Số tiền khoản mới"></td>
@@ -6206,6 +6207,12 @@ globalThis.LichSuCau = (() => {
 
   drawerEl.addEventListener('click', async event => {
     if (event.target.closest('.fee-close')) { closeDrawer(); return; }
+    // Mũi tên ở ô tên mới nằm đúng chỗ mũi tên của danh sách: bấm là về danh sách và mở luôn.
+    if (event.target.closest('.fee-add-back')) {
+      nameNew(false);
+      try { drawerEl.querySelector('.fee-add-type').showPicker(); } catch { /* trình duyệt không cho mở sẵn: danh sách vẫn ở đó */ }
+      return;
+    }
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
       editingLine = Number(amount.dataset.line); renderDrawer();
@@ -6303,7 +6310,7 @@ globalThis.LichSuCau = (() => {
       try { typeId = await addType(field('name').value); } finally { adding = false; }
       if (!typeId) return;
     }
-    const button = drawerEl.querySelector('.fee-add button');
+    const button = drawerEl.querySelector('.fee-add [type="submit"]');
     button.disabled = true;   // bấm lặp không gửi hai lệnh
     if (drawer.batch) {
       const infos = selected().map(findTarget).filter(Boolean);
