@@ -3811,6 +3811,7 @@ const SoKhachV7Ctx = (() => {
     nextPrice: ['view', 'hàm', 'edit', 'đang lọc Cần xử lý: ghi giá xong thì sang ô thiếu giá kế tiếp; trả false khi không lọc'],
     markCut: ['view', 'hàm', 'core pay', 'chữ bị cắt "…" đọc đủ khi rê chuột, Tab, chạm; số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31); sau khi chia xong bề ngang cột'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
+    pinPaint: ['pin', 'hàm', 'pay', 'xếp lại giấy nhớ khi khối phiếu thu gọn hay mở'],
     pinAfterRender: ['pin', 'móc', 'core', 'giấy nhớ của khách bên phải phiếu thu, sau khi vẽ (GHI-CHU-KHACH-01)'],
     phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
@@ -12815,7 +12816,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const button = block.querySelector('.pay-fold');
     button?.setAttribute('aria-expanded', String(open));
     if (button) button.textContent = foldText(count, open);
-    ctx.markCut();   // phiếu vừa hiện ra chưa được dò chữ bị cắt: lúc vẽ sổ nó đang ẩn
+    ctx.pinPaint?.();   // khối cao lên hay thấp xuống: giấy nhớ bên phải xếp lại theo
+    ctx.markCut();   // sau khi giấy nhớ xếp xong; phiếu vừa hiện ra chưa được dò chữ bị cắt: lúc vẽ sổ nó đang ẩn
   }
   // Mở đủ phiếu khi phiếu cần tới đang bị gọn; phiếu đã thấy thì để yên cho bảng chuyến khỏi nhảy.
   const openPays = row => { if (!row || !row.getClientRects().length) setPays(true); };
@@ -13748,12 +13750,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * của cả khách nên tháng nào cũng thấy. Không vào phép tính nào, không đổi phiên bản sổ. Lưu ở dấu `note` của /api/v7/marks (ZALO-GROUP-01), gỡ là
  * bỏ dấu: chữ cũ còn trong DB. API không có lệnh sửa nên sửa là ghi tờ mới rồi gỡ tờ cũ. Mỗi tờ kèm được một ảnh: ảnh lưu trước ở /marks/images,
  * tờ trỏ tới mã ảnh, nên sửa chữ không phải gửi lại ảnh.
- * Khối cao cố định, số tờ hiện theo bề ngang còn lại, nên thêm tờ không đẩy bảng chuyến. Máy chủ chưa có đường này thì không hiện gì.
+ * Khối không cao hơn khối phiếu thu, số tờ hiện theo chỗ còn lại, nên thêm tờ không đẩy bảng chuyến. Máy chủ chưa có đường này thì không hiện gì.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).pin = ctx => {
   'use strict';
   const { root, api, escape, customerId, dateText } = ctx;
-  const NOTE = 156, GAP = 8, SIDE = 44, EDGE = 16, PAY_MIN = 426;   // px: một tờ, khe, cột nút, lề phải, chỗ ít nhất để lại cho phiếu thu
+  const GAP = 8, EDGE = 16, INSET = 6, SIDE = 72, PAY_MIN = 426;   // px: khe, lề phải, lề trên dưới, cột nút kèm khe, chỗ ít nhất để lại cho phiếu thu
+  const NOTE = 154, NOTE_H = 84;   // px: một tờ rộng (1265px vừa hai tờ), cao (tháng ít phiếu nhất trừ hai lề)
   const URL_MARKS = '/api/v7/marks';
   const PHOTO_EDGE = 1600;   // px cạnh dài: mở sổ là tải ảnh của các tờ đang hiện, nên nhỏ hơn ảnh chứng từ mà chữ chụp màn hình vẫn đọc được
   let notes = null;   // null: chưa đọc được, không vẽ; mới nhất trước
@@ -13799,26 +13802,37 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     for (const image of scope.querySelectorAll('img[data-photo]')) photoUrl({ id: Number(image.dataset.photo) }).then(url => { image.src = url; }, () => { image.alt = 'Chưa tải được ảnh'; });
   }
 
+  // Tờ nào cũng một cỡ, tháng nào cũng đứng một chỗ. Mở đủ phiếu thì khối cao thêm: còn tờ bị giấu thì thêm hàng, không thì tờ chữ dài mới cao lên.
+  // Màn rộng thì thêm tờ chứ không giãn tờ: phần dư để cho ghi chú của phiếu thu.
   function paint() {
     const layout = root.querySelector('.month-summary-layout'), old = layout?.querySelector('.pin-board');
-    if (!layout || !notes) { old?.remove(); return; }
-    const phone = matchMedia('(max-width: 760px)').matches;
-    // Điện thoại: chưa có tờ nào thì không chiếm chỗ.
-    if (phone && !notes.length) { old?.remove(); return; }
-    const room = phone ? layout.clientWidth - 2 * EDGE : layout.clientWidth - layout.querySelector('.month-stats').offsetWidth - PAY_MIN - EDGE;
-    // Không đủ chỗ cho cả cột nút (cửa sổ hẹp, chữ phóng to): nút đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
-    const foot = !phone && room < SIDE ? layout.querySelector('.pay-foot') : null, tight = Boolean(foot), wide = tight || (!notes.length && room >= NOTE);
-    const shown = Math.min(notes.length, Math.max(0, Math.floor((room - SIDE) / (NOTE + GAP)))), rest = notes.length - shown;
     const focused = old?.contains(document.activeElement) ? document.activeElement.className : '';
+    old?.remove();   // đo khối phiếu thu khi chưa có giấy nhớ
+    if (!layout || !notes) return;
+    const phone = matchMedia('(max-width: 760px)').matches, count = notes.length;
+    // Điện thoại: chưa có tờ nào thì không chiếm chỗ.
+    if (phone && !count) return;
+    const room = layout.clientWidth - layout.querySelector('.month-stats').offsetWidth - PAY_MIN - SIDE - EDGE;
+    const tall = phone ? NOTE_H : layout.clientHeight - 2 * INSET;
+    // Không đủ chỗ cho một tờ (cửa sổ hẹp, chữ phóng to): chỉ còn hai nút, đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
+    const foot = !phone && room < NOTE ? layout.querySelector('.pay-foot') : null, tight = Boolean(foot);
+    const cols = tight ? 0 : phone ? 2 : Math.max(1, Math.floor((room + GAP) / (NOTE + GAP)));
+    const rows = cols && Math.max(1, Math.min(Math.ceil(count / cols), Math.floor((tall + GAP) / (NOTE_H + GAP))));
+    const shown = Math.min(count, cols * rows);
     const board = document.createElement('div');
     board.className = `pin-board${tight ? ' is-tight' : ''}`;
     board.setAttribute('role', 'group');
-    board.setAttribute('aria-label', `Ghi chú khách: ${notes.length ? `${notes.length} tờ` : 'chưa có'}`);
-    board.innerHTML = notes.slice(0, shown).map(sheet).join('') + `<div class="pin-side${wide ? ' is-wide' : ''}">`
-      + `<button type="button" class="pin-add" aria-label="Thêm ghi chú khách" data-tip="Ghi chú của khách này, tháng nào cũng thấy">${wide ? (tight ? '+ Ghi chú' : '+ Ghi chú khách') : '+'}</button>`
-      + `${rest ? `<button type="button" class="pin-more" aria-label="Xem cả ${notes.length} ghi chú khách">${tight ? `Xem ${rest} ghi chú` : `${shown ? 'còn' : 'có'} ${rest}`}</button>` : ''}</div>`;
+    board.setAttribute('aria-label', `Ghi chú khách: ${count ? `${count} tờ` : 'chưa có'}`);
+    const add = `<button type="button" class="pin-add" aria-label="Thêm ghi chú khách" data-tip="Ghi chú của khách này, tháng nào cũng thấy">${count || tight ? '+ Ghi chú' : '+ Ghi chú khách'}</button>`;
+    const more = count > shown ? `<button type="button" class="pin-more" aria-label="Xem cả ${count} ghi chú khách">Xem ${shown ? 'cả ' : ''}${count}${phone || tight ? ' ghi chú' : ''}</button>` : '';
+    board.innerHTML = tight ? add + more
+      : count ? `<div class="pin-sheets">${notes.slice(0, shown).map(sheet).join('')}</div><div class="pin-acts">${add}${more}</div>` : `<div class="pin-sheets">${add}</div>`;
+    if (!tight) {
+      board.style.setProperty('--cols', phone ? 2 : Math.min(cols, count) || 1);
+      board.style.setProperty('--w', phone ? 'minmax(0,1fr)' : `${NOTE}px`);
+      board.style.setProperty('--lines', Math.floor(((tall - (rows - 1) * GAP) / rows - 28) / 18));   // 28: lề trên dưới và dòng ký tên; 18: một dòng chữ
+    }
     fillPhotos(board);
-    old?.remove();
     (foot ?? layout).append(board);
     if (focused) board.querySelector(`.${focused.split(' ')[0]}`)?.focus({ preventScroll: true });
     place();
@@ -13872,7 +13886,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       else if (event.target.closest('.pin-off')) { input.value = ''; dropPhoto(); save(true); }
       else if (event.target.closest('.pin-pick')) box.querySelector('input').click();
       else if (event.target.closest('.pin-photo-off')) { dropPhoto(); input.focus(); }
-      else if (event.target.closest('.pin-photo-open')) enlarge(box.querySelector('.pin-photo img').src);
+      else if (event.target.closest('.pin-photo-open')) enlarge();
     });
     box.querySelector('input').addEventListener('change', event => { addPhoto([...event.target.files]); event.target.value = ''; });
     // Chặn ở khung: trang còn nghe dán và kéo thả ở document để đính ảnh vào phiếu thu. Chép từ Excel, Word có cả chữ lẫn ảnh chụp của chữ: lấy chữ.
@@ -13932,8 +13946,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     photoUrl(photo).then(url => { image.src = url; }, () => { if (now.photo === photo) fault(now, 'Chưa tải được ảnh. Đóng khung rồi mở lại.'); });
   }
   // Ảnh dọc (chụp màn hình điện thoại) giữ bề ngang đọc được rồi cuộn, như ảnh chứng từ. Bấm đâu hay Esc cũng đóng.
-  function enlarge(url) {
-    if (!url) return;
+  // Ảnh còn đang tải thì đợi về rồi mở; tải hỏng thì showPhoto đã báo.
+  async function enlarge() {
+    const now = open, { photo } = now, url = await photoUrl(photo).catch(() => '');
+    if (!url || open !== now || now.photo !== photo || now.box.querySelector('.pin-view')) return;
     const view = document.createElement('dialog'), image = new Image();
     view.className = 'pin-view';
     view.setAttribute('aria-label', 'Ảnh của ghi chú, bấm để đóng');
@@ -13943,7 +13959,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     view.append(image);
     view.addEventListener('click', () => view.close());
     view.addEventListener('close', () => view.remove());
-    open.box.append(view);
+    now.box.append(view);
     view.showModal();
   }
   function openList() {
@@ -14030,6 +14046,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   window.addEventListener?.('resize', () => { paint(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   ctx.busyChecks.push(() => open !== null);
+  ctx.pinPaint = paint;
   ctx.pinAfterRender = data => {
     // Sổ vừa có bản mới (người khác ghi, hoặc tự đọc lại) thì đọc lại các tờ; lần đầu đã đọc lúc cài.
     if (version !== null && data.version !== version) load();
