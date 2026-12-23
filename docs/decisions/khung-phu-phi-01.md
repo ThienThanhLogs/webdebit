@@ -1,0 +1,24 @@
+# KHUNG-PHU-PHI-01
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Khung Chi tiết phụ phí của Sổ khách là hộp nhỏ ngay cạnh ô Khác vừa bấm, thay khung cao hết màn ở mép phải.
+
+1. **Không che dòng đang sửa.** Hộp mở ở dưới ô, thiếu chỗ thì ở trên; đơn giá, các cột phí và Thành tiền của chuyến luôn thấy.
+2. **Một bảng cho cả ba việc:** khoản đang có, dòng thêm khoản và Thành tiền dùng chung cột Loại, Số tiền, Ghi chú. Mọi số tiền thẳng một mép.
+3. **Mở là gõ được:** con trỏ ở ô Số tiền của dòng thêm, Enter là lưu, con trỏ ở lại cho khoản kế tiếp.
+4. **Khoản đang có trông như chữ,** rê chuột hay Tab tới mới hiện viền ô. Bỏ nhãn "cột riêng", dòng ngày và đơn giá ở đầu khung: dòng chuyến ngay cạnh đã ghi. "Tổng phụ phí" chỉ hiện khi phép tính Thành tiền không nói được số đó.
+5. **Bấm ra ngoài là đóng.** Còn số chưa lưu thì hộp ở lại và ghi "Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ."; ghi chú đang gõ thì được lưu.
+6. **Thêm một khoản cho nhiều chuyến** dùng cùng hộp, mở cạnh nút trên thanh việc làm, ở lại để tích thêm chuyến.
+
+Không đổi lệnh gửi lên, phép tính, câu hỏi lại khi Thành tiền đổi, API, DB hay quyền.
+
+## Ngày / nguồn
+
+23/12/2026, chat. Người dùng gửi ảnh khung cũ: "i dont like this UI for this". Cách làm là của Claude, dựa trên số đếm chỉ đọc ở `hao` cùng ngày: 2 250 dòng có phụ phí thì 78% chỉ có một khoản, năm dòng có trên ba khoản; 78% khoản ở nhóm Khác có ghi chú, thường dài 21 chữ, trong khi ô ghi chú cũ hiện được chừng 7 chữ.
+
+## Hiệu lực và giới hạn
+
+ĐỀ XUẤT, chờ người dùng xem ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Khi chốt thì thay phần khung bên phải của mockup `phu-phi-nhieu-loai` trong [PHU-PHI-01](phu-phi-01.md). Điện thoại không đổi: bảng chuyến ở đó chỉ để xem nên không mở khung này.

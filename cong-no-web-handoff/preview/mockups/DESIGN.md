@@ -267,6 +267,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một bảng dài có nhiều loại việc nằm rải ở nhiều dòng, người làm cần đi hết từng việc mà không phải dò.
    - Không dùng khi: việc nằm ngoài bảng (dải việc của trang); chỉ có một loại việc và đã có danh sách riêng.
    - Bắt buộc: nút ghi số dòng còn việc, hết việc thì không có nút; mỗi việc có dấu ở đúng ô phải làm; bật lên thì tiêu điểm vào ô đầu tiên, ghi xong thì sang ô kế tiếp; dòng tổng ẩn khi đang lọc; bấm lại, Esc hay đổi tháng là về đủ bảng; dòng chỉ ẩn bằng CSS nên số cộng không đổi.
+9. **Hộp nhỏ cạnh ô** (`so-khach-v7-fee-ui.js`, kiểu `.fee-drawer`; đặt chỗ bằng `ctx.placeAtCell`)
+   - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
+   - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
+   - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con, dòng thêm và tổng chung một bảng, số thẳng một mép; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
 
 ## Cấu trúc 3 trang (đề xuất)
 

@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này một chuyến
 // chưa có phiếu. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu và sửa đơn giá chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+// Ghi phiếu thu, sửa đơn giá và thêm, sửa, xóa phụ phí chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -106,4 +106,25 @@ BanThu.on('POST', '/api/v7/trips/price', body => {
   book.version += 1;
   return { version: book.version };
 });
+// Phụ phí: đổi các khoản của chuyến rồi tính lại Thành tiền = đơn giá + các khoản.
+let nextLine = 100;
+const setFees = (row, lines) => {
+  const total = lines.reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+  Object.assign(row, { fee_lines: lines, other_fee_vnd: lines.length ? String(total) : null,
+    amount_vnd: row.unit_price_vnd == null ? null : String(BigInt(row.unit_price_vnd) + total) });
+};
+const newLine = body => ({ id: nextLine++, fee_type_id: Number(body.fee_type_id), amount_vnd: String(body.amount_vnd), note: body.note || null });
+const changeFees = (rows, change) => {
+  if (!rows.length || rows.includes(undefined)) throw BanThu.fail(409, 'FEE_LINE_NOT_FOUND', 'Không tìm thấy khoản phụ phí. Tải lại sổ.');
+  rows.forEach(row => setFees(row, change(row.fee_lines)));
+  book.version += 1;
+  return { ok: true, version: book.version };
+};
+const byTrip = target => book.trips.find(row => row.id === target?.trip_id);
+const byLine = body => book.trips.find(row => row.fee_lines.some(line => line.id === body.fee_line_id));
+BanThu.on('POST', '/api/v7/trips/fees/add', body => changeFees(body.targets.map(byTrip), lines => [...lines, newLine(body)]));
+BanThu.on('POST', '/api/v7/trips/fees/set', body => changeFees([byTrip(body.target)], lines =>
+  [...lines.filter(line => line.fee_type_id !== body.fee_type_id), ...(body.amount_vnd == null ? [] : [newLine(body)])]));
+BanThu.on('POST', '/api/v7/trips/fees/replace', body => changeFees([byLine(body)], lines => lines.map(line => line.id === body.fee_line_id ? newLine(body) : line)));
+BanThu.on('POST', '/api/v7/trips/fees/void', body => changeFees([byLine(body)], lines => lines.filter(line => line.id !== body.fee_line_id)));
 })();

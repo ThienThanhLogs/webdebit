@@ -168,6 +168,6 @@ const CongNoMenu = (() => {
   /** Có menu đang mở không; truyền nút vào thì hỏi riêng menu của nút đó (bấm lại nút là đóng). @param {Element} [button] */
   const isOpen = button => Boolean(current) && (!button || current?.options.opener() === button);
 
-  return { open, close, place, isOpen };
+  return { open, close, place, isOpen, icon };
 })();
 if (typeof module !== 'undefined') module.exports = CongNoMenu;
