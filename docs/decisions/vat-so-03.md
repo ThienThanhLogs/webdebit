@@ -27,7 +27,7 @@ Mức 8% theo Nghị quyết 204/2025/QH15 áp tới hết 31/12/2026. Tới 14/
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT điểm 1–4. Đã code 23/12/2026, migration `2026-12-23-v7-vat-tung-khoan.sql`; CHƯA TRIỂN KHAI. Màn chờ người dùng xem ở máy trước khi merge ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)).
+ĐÃ CHỐT điểm 1–4. Đã code 23/12/2026, migration `2026-12-23-v7-vat-tung-khoan.sql`; CHƯA TRIỂN KHAI. Người dùng đã xem bản chạy ở máy và đồng ý đưa lên web (chat 23/12/2026, [`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)).
 
 - Từ 1/1/2027, sổ có mốc 8% vẫn tính 8% cho tới khi người dùng đổi cột "Về sau". Lựa chọn 8% đã nhớ trên debit note cũng vậy.
 - Máy chưa cảnh báo khi người dùng gõ thêm khoản VAT tay vào chuyến của tháng đã tính VAT (CÒN MỞ từ VAT-SO-02).

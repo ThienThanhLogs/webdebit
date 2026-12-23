@@ -4119,7 +4119,7 @@ khoản đã xóa giữ nguyên.
 ## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (CHƯA CHẠY)
 
 Người dùng chốt 23/12/2026 ([quyết định](decisions/vat-so-03.md), [spec](../specs/v7-so-vat.md#tự-chọn-khoản-chịu-vat-vat-so-03)). Migration
-`cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-ghi-chu-khach-anh.sql` và `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
 khoản và cách `custom`; view `v_vat_mark`; phép VAT, bốn hàm đọc và `set_customer_vat`, `preview_customer_vat` đổi chữ ký (`EXECUTE` cho
 `sokhach_app` như trước).
 
