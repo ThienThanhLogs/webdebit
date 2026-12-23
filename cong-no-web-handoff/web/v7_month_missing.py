@@ -85,29 +85,26 @@ def _project(runner, actor: str, book: int, road: bool) -> tuple[dict[str, Any],
     return ledger, projection
 
 
-def _from_projection(ledger: dict[str, Any], projection: dict[str, Any], cont: str, day: str) -> tuple[str, str | None]:
-    """Mã lý do và 16 ký tự đầu dấu vân dòng booking, để trang mở đúng hàng chờ duyệt ở Sổ khách (`?nguon=`)."""
+def _from_projection(ledger: dict[str, Any], projection: dict[str, Any], cont: str, day: str) -> str:
     items = [*(projection.get("items") or ()), *(projection.get("waiting_items") or ())]
     index = {(report.container_key(item.get("container")), str(item.get("event_date") or "")[:10]): item for item in items}
     item = _nearest(index, cont, day)
     if item is None:
-        return "IN_BOOK_OTHER_DATE", None   # sổ đã có chuyến này (dòng sổ gốc cùng booking hay khác ngày): hàng chờ không hiện lại
-    source = str(item.get("source_fingerprint") or "")[:16] or None
+        return "IN_BOOK_OTHER_DATE"   # sổ đã có chuyến này (dòng sổ gốc cùng booking hay khác ngày): hàng chờ không hiện lại
     if item.get("sync_state") == "WAITING":
-        return str(item.get("sync_reason") or "WAITING"), source
+        return str(item.get("sync_reason") or "WAITING")
     if item.get("closed"):
-        return "DISMISSED", source   # người đã bấm "Đã xem, hết báo" ở Việc cần làm: không hỏi lại ở đây
+        return "DISMISSED"   # người đã bấm "Đã xem, hết báo" ở Việc cần làm: không hỏi lại ở đây
     if item.get("sync_state") == "CONFLICT":
-        return "NEEDS_REVIEW", source
+        return "NEEDS_REVIEW"
     month = str(item.get("event_date") or day)[:7]
     if month < AUTO_LOCKED_FROM and sheet._month_locked(ledger, month):
-        return "MONTH_LOCKED", source
-    return "NEXT_RUN", source
+        return "MONTH_LOCKED"
+    return "NEXT_RUN"
 
 
 def explain(rows: list[dict[str, Any]], runner, actor: str, today: str) -> list[dict[str, Any]]:
-    """Gắn `reason` (mã), `machine_book` (sổ máy chọn, nếu có) và `source` (dấu vân ngắn của dòng chờ, nếu có) cho từng chuyến. Lỗi
-    một nguồn chỉ làm chuyến đó thành `UNKNOWN`."""
+    """Gắn `reason` (mã) và `machine_book` (sổ máy chọn, nếu có) cho từng chuyến. Lỗi một nguồn chỉ làm chuyến đó thành `UNKNOWN`."""
     sea = road = skipped = None
     try:
         sea = _sea_queue(runner, actor) if any(row["family"] == "BIEN" for row in rows) else {}
@@ -119,7 +116,7 @@ def explain(rows: list[dict[str, Any]], runner, actor: str, today: str) -> list[
         road = None
     wanted: dict[tuple[int, bool], list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
-        row["reason"], row["machine_book"], row["source"] = "UNKNOWN", None, None
+        row["reason"], row["machine_book"] = "UNKNOWN", None
         day = row["date"]
         if day and day > today:
             row["reason"] = "FUTURE"
@@ -154,7 +151,7 @@ def explain(rows: list[dict[str, Any]], runner, actor: str, today: str) -> list[
         except (ValueError, ApiError):
             continue   # giữ UNKNOWN
         for row in group:
-            row["reason"], row["source"] = _from_projection(ledger, projection, row["cont"], row["date"])
+            row["reason"] = _from_projection(ledger, projection, row["cont"], row["date"])
     return rows
 
 

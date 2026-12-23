@@ -13084,10 +13084,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^g?[1-9]\d{0,11}$/.test(id)).slice(0, 20));
   const sourceWanted = /^[0-9a-f]{16}$/.exec(opened.get('nguon') ?? '')?.[0] ?? null;
   const payWanted = /^[A-Za-z0-9][\w.-]{0,39}$/.exec(opened.get('phieu') ?? '')?.[0] ?? null;
-  // Mở từ Việc cần làm (ps, booking, viec) hay từ danh sách "web chưa có" của Báo cáo tháng (baocao).
-  const todoWork = ['ps', 'booking', 'viec', 'baocao'].find(name => name === opened.get('mo')) ?? null;
-  const fromReport = todoWork === 'baocao';
-  const reportMonth = /^\d{4}-\d{2}$/.exec(opened.get('month') ?? '')?.[0] ?? null;
+  const todoWork = ['ps', 'booking', 'viec'].find(name => name === opened.get('mo')) ?? null;   // mở từ Việc cần làm
   let locKind = opened.get('loc') ?? (tripsWanted.size || sourceWanted ? 'chuyen' : payWanted ? 'phieu' : contWanted ? 'cont' : null);
   let locJumped = false;
   // Khóa dòng "Đến dòng tiếp" đang đứng: sổ vẽ lại hay đổi tháng thì vẫn biết đang ở đâu trong danh sách.
@@ -13100,7 +13097,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const live = (data.trips ?? []).filter(trip => !trip.deleted && tripsWanted.has(String(trip.id))).map(trip => [`trip-${trip.id}`, trip.month]);
       const legacy = (data.legacy_rows ?? []).filter(row => row.kind === 'trip' && !row.current?.deleted && tripsWanted.has(`g${row.id}`)).map(row => [`legacy-${row.id}`, row.month]);
       const waiting = (data.sheet_sync?.items ?? []).filter(row => sourceWanted && !row.existing_id && row.source_fingerprint?.startsWith(sourceWanted)).map(row => [`nguon-${sourceWanted}`, row.event_date]);
-      return { label: fromReport ? 'chuyến chờ duyệt' : todoWork ? 'chuyến mở từ Việc cần làm' : 'chuyến Hỏi đáp chỉ tới', rows: [...live, ...legacy, ...waiting] };
+      return { label: todoWork ? 'chuyến mở từ Việc cần làm' : 'chuyến Hỏi đáp chỉ tới', rows: [...live, ...legacy, ...waiting] };
     }
     if (locKind === 'phieu' && payWanted) {
       const live = (data.receipts ?? []).filter(row => row.pid === payWanted && row.voided_by_event == null).map(row => [`phieu-${row.pid}`, row.date]);
@@ -13162,8 +13159,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     bar.className = 'loc-bar';
     bar.setAttribute('role', 'status');
     const clear = label => `<button type="button" class="loc-clear" aria-label="${label}" title="${label}">×</button>`;
-    const back = fromReport ? `<a href="/bao-cao-thang.html?${reportMonth ? `month=${encodeURIComponent(reportMonth)}&amp;` : ''}webchua=1">Về Báo cáo tháng</a>`
-      : todoWork ? `<a href="${ctx.escape(todoHref())}">Về Việc cần làm</a>` : '';
+    const back = todoWork ? `<a href="${ctx.escape(todoHref())}">Về Việc cần làm</a>` : '';
     const otherMonths = [...new Set(others.map(([, month]) => month))];
     if (hits.length) {
       const note = locKind === 'thieu-gia' ? `, ${missingPriceNote(missingPrice(data).filter(item => item.month === shown))}` : '';
@@ -13176,9 +13172,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         + `${others.length > count ? `, cả sổ còn <b>${others.length}</b>` : ''}</span>`
         + `<button type="button" class="loc-go" data-month="${near}">Xem T${monthLabel(near)} ›</button>${back}${clear('Đóng')}`;
     } else {
-      // Tìm số cont từ Báo cáo tháng: chuyến đó vốn chưa có trong sổ, không phải vừa mất.
-      if (fromReport && locKind === 'cont') bar.innerHTML = `<span>Sổ này không có ${found.label}.</span>${back}${clear('Đóng')}`;
-      else bar.innerHTML = `<span>Sổ này không còn ${found.label}${todoWork ? ': chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong' : found.unit ? ': phiếu đã hủy hoặc sang sổ khác' : ' ở tháng nào'}.</span>${back || (found.unit ? '<a href="/bang-thu.html">Về Bảng thu</a>' : '<a href="/dashboard-v7.html">Về Tổng quan</a>')}${clear('Đóng')}`;
+      bar.innerHTML = `<span>Sổ này không còn ${found.label}${todoWork ? ': chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong' : found.unit ? ': phiếu đã hủy hoặc sang sổ khác' : ' ở tháng nào'}.</span>${back || (found.unit ? '<a href="/bang-thu.html">Về Bảng thu</a>' : '<a href="/dashboard-v7.html">Về Tổng quan</a>')}${clear('Đóng')}`;
     }
     const tasks = root.querySelector('.book-tasks');
     const price = tasks?.querySelector('.price-table-apply');

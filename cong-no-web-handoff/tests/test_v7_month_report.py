@@ -291,7 +291,7 @@ MISS_ROAD = ({("ROAD1000006", "2026-11-09"): {"customer_id": 2}}, {("ROAD1000007
 MISS_LEDGER = {1: {"customer_id": 1, "today_month": "2026-11-01", "month_locks": [{"month": "2026-09-01", "locked": True}]},
                2: {"customer_id": 2, "today_month": "2026-11-01"}}
 MISS_PROJECTION = {1: {"items": [{"container": "NEWT1000004", "event_date": "2026-11-07", "sync_state": "NEW"},
-                                 {"container": "LOCK1000005", "event_date": "2026-09-08", "sync_state": "NEW", "source_fingerprint": "ab" * 32}],
+                                 {"container": "LOCK1000005", "event_date": "2026-09-08", "sync_state": "NEW"}],
                        "waiting_items": [{"container": "REUS1000001", "event_date": "2026-11-04", "sync_state": "WAITING",
                                           "sync_reason": "CONTAINER_REUSED_OR_CHANGED"}]},
                    2: {"items": [{"container": "ROAD1000006", "event_date": "2026-11-09", "sync_state": "CONFLICT", "sync_reason": "MONTH_DIFFERS"}]}}
@@ -309,10 +309,7 @@ class MissingReasonTests(unittest.TestCase):
         with mock.patch.object(missing, "_sea_queue", return_value=MISS_SEA), \
                 mock.patch.object(missing, "_road_queue", return_value=MISS_ROAD), \
                 mock.patch.object(missing, "_project", side_effect=lambda r, a, book, road: (MISS_LEDGER[book], MISS_PROJECTION[book])) as project:
-            told = missing.explain(rows, None, "nguoi@test", "2026-11-16")
-        out = {item["cont"]: (item["reason"], item["machine_book"]) for item in told}
-        self.assertEqual({item["cont"]: item["source"] for item in told if item["source"]}, {"LOCK1000005": "ab" * 8},
-                         "dấu vân ngắn để link mở đúng hàng chờ duyệt ở Sổ khách (?nguon=)")
+            out = {item["cont"]: (item["reason"], item["machine_book"]) for item in missing.explain(rows, None, "nguoi@test", "2026-11-16")}
         self.assertEqual(out, {
             "REUS1000001": ("CONTAINER_REUSED_OR_CHANGED", 1), "NOBK1000002": ("NO_BOOK", None),
             "MISM1000003": ("COMMODITY_MISMATCH", 1), "NEWT1000004": ("NEXT_RUN", 1), "LOCK1000005": ("MONTH_LOCKED", 1),
@@ -325,8 +322,8 @@ class MissingReasonTests(unittest.TestCase):
         ledger = MISS_LEDGER[1]
         for state in ({"sync_state": "NEW"}, {"sync_state": "CONFLICT", "sync_reason": "AMBIGUOUS_MATCH"}):
             item = {"container": "LOCK1000005", "event_date": "2026-09-08", **state}
-            self.assertEqual(missing._from_projection(ledger, {"items": [{**item, "closed": True}]}, "LOCK1000005", "2026-09-08")[0], "DISMISSED")
-            self.assertNotEqual(missing._from_projection(ledger, {"items": [item]}, "LOCK1000005", "2026-09-08")[0], "DISMISSED")
+            self.assertEqual(missing._from_projection(ledger, {"items": [{**item, "closed": True}]}, "LOCK1000005", "2026-09-08"), "DISMISSED")
+            self.assertNotEqual(missing._from_projection(ledger, {"items": [item]}, "LOCK1000005", "2026-09-08"), "DISMISSED")
 
     def test_a_crossed_out_row_does_not_hide_the_live_row_of_the_same_day(self):
         # BOOKING-GACH-01: hai dòng cùng container cùng ngày, dòng sau bị gạch; bảng tra theo (container, ngày) phải giữ dòng còn sống.

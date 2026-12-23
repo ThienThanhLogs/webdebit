@@ -1,85 +1,57 @@
-// Dữ liệu giả cho bản bấm thử trang Báo cáo tháng (BAO-CAO-THANG-01..03): báo cáo so booking với sổ web của tháng 11/2026, kèm
-// Phát sinh tháng của từng khách và giá từng chuyến web. Nạp sau ban-thu-shim.js, trước script của trang. Sổ, chủ hàng, số tiền, số container đều bịa.
+// Dữ liệu giả cho bản bấm thử trang Báo cáo tháng (BAO-CAO-THANG-04): báo cáo so booking với sổ web của tháng 11/2026. Số khách, số chuyến
+// mỗi khách, độ dài tên giống hình dạng một tháng thật; sổ, chủ hàng, số tiền, số container đều bịa. Nạp sau ban-thu-shim.js, trước script của trang.
 (() => {
 'use strict';
 const MONTH = '2026-11';
 const day = d => `${MONTH}-${String(d).padStart(2, '0')}`;
+// [tên, số chuyến, đơn giá (0: chưa nhập giá), thêm]. Thêm: `vat` có VAT tính trên tổng tháng, `trong` số chuyến cuối chưa giá.
+const BOOKS = [
+  ['An Phát', 3, 32900000], ['Ba Vì', 1, 42400000], ['Bến Tre 168', 2, 0], ['Bình Minh 明日', 4, 32900000], ['Cẩm Tú 锦秀', 6, 32900000, { vat: true }],
+  ['Cửu Long', 1, 84900000], ['Diệp Lục', 2, 28500000], ['Đại Lộc', 8, 0], ['Đông Á', 32, 28500000, { trong: 3 }], ['Đồng Tâm', 1, 19000000],
+  ['Gia Lâm', 5, 19000000], ['Hải Yến', 17, 42500000], ['Hòa Bình - THANH LONG', 21, 33000000, { vat: true }], ['Hoa Sen', 1, 28500000], ['Hồng Hạc', 4, 0],
+  ['Khánh An', 1, 33000000], ['Kim Long 金龙 - CHUỐI', 20, 19000000], ['Lam Sơn', 2, 42500000], ['Lộc Vừng', 3, 28500000], ['Minh Khai', 10, 33000000, { trong: 1 }],
+  ['Mỹ Lệ', 1, 19000000], ['Nam Hải', 1, 0], ['Ngọc Lan 玉兰', 9, 42500000], ['Ô Môn', 2, 28500000], ['Phú Quý', 15, 28500000], ['Phước Thịnh', 1, 33000000],
+  ['Phương Nam', 4, 19000000], ['Quả Ngọt - SẦU RIÊNG', 71, 85000000, { trong: 12 }], ['Quang Vinh', 6, 0], ['Rạng Đông', 1, 42500000], ['Sao Mai', 13, 28500000],
+  ['Sông Tiền', 2, 33000000], ['Tân Thành', 18, 19000000], ['Thái Hà', 5, 42500000], ['Thiên Ân - MÍT', 11, 28500000], ['Trường Xuân 长春', 7, 33000000],
+  ['Tuyết Mai - DỪA', 20, 15500000], ['Vạn Hưng', 19, 42500000], ['Việt Hương', 4, 28500000], ['Xuân Lộc', 2, 33000000], ['Yên Bình', 1, 0],
+];
 let next = 1;
 const cont = () => `MAUU${String(next++).padStart(7, '0')}`;
-// [sổ, tên, mặt hàng, BIEN|BO, số cont booking, lệch {web_chua, lech_ngay, khong_booking}, phát sinh tháng].
-const BOOKS = [
-  [1, 'Mẫu An Phát', 'Sầu riêng', 'BIEN', 42, { web_chua: 2 }, 1386000000],
-  [3, 'Mẫu Hòa Bình', 'Sầu riêng', 'BO', 28, { lech_ngay: 1 }, 532000000],
-  [6, 'Mẫu Bình Minh', 'Sầu riêng', 'BIEN', 12, { khong_booking: 1 }, 410400000],
-  [2, 'Mẫu Đông Á', 'Thanh long', 'BIEN', 35, {}, 980000000],
-  [4, 'Mẫu Cửu Long', 'Mít', 'BIEN', 19, {}, 627000000],
-  [5, 'Mẫu Tân Thành', 'Chuối', 'BO', 16, {}, 288000000],
-  [7, 'Mẫu Phú Quý', 'Thanh long', 'BO', 9, {}, 154000000],
-  [8, 'Mẫu Kim Long', 'Dừa', 'BIEN', 6, {}, 198000000],
-  [9, 'Mẫu Sao Mai', 'Mít', 'BO', 4, {}, 0],
-];
-const COUNT_KEYS = ['thieu', 'khong_booking', 'lech_ngay', 'khong_ngay', 'chep', 'ngoai', 'chi_web', 'web_thieu', 'web_chua', 'cho_ngay', 'thieu_web'];
-const zero = () => Object.fromEntries(COUNT_KEYS.map(key => [key, 0]));
+const row = (name, date, extra = {}) => ({ cont: cont(), family: 'BIEN', status: 'khop', date, amount_vnd: null, row: null, block: null,
+  booking: { date, ref: `BK${1000 + next}`, owner: `Mẫu ${name}` }, web: null, ...extra });
+const price = (date, unit, fee = null, extra = {}) => ({ date, source: 'web', status: 'confirmed', debt_month: `${MONTH}-01`, unit_price_vnd: unit ? String(unit) : null,
+  other_fee_vnd: unit && fee ? String(fee) : null, amount_vnd: unit ? String(unit + (fee ?? 0)) : null, ...extra });
+const lack = (name, date, extra = {}) => row(name, date, { status: 'thieu', ...extra });
 
-// Giá của chuyến web như get_trip_month: đơn giá theo sổ, cứ 5 chuyến có một chuyến phụ phí; `noPrice` chuyến cuối chưa có giá (NULL,
-// không phải 0).
-function webTrip(date, unit, i, noPrice) {
-  const base = { date, source: 'web', status: 'confirmed', debt_month: `${MONTH}-01` };
-  if (noPrice || !unit) return { ...base, unit_price_vnd: null, other_fee_vnd: null, amount_vnd: null };
-  const fee = i % 5 === 4 ? 1200000 : null;
-  return { ...base, unit_price_vnd: String(unit), other_fee_vnd: fee === null ? null : String(fee), amount_vnd: String(unit + (fee ?? 0)) };
-}
-
-function tripRows(family, total, gaps, unit = 0, noPrice = 0) {
-  const rows = [];
-  for (let i = 0; i < total; i += 1) {
-    const waits = i === 1 && (gaps.web_chua ?? 0) > 1;   // chuyến của ngày mai: máy tự ghi khi tới ngày (hôm nay 29/11)
-    const date = waits ? day(30) : day(1 + (i * 27) % 29);
-    const booking = { date, ref: `BK${String(1000 + i)}`, owner: 'CHU HANG MAU' };
-    const missing = i < (gaps.web_chua ?? 0);
-    const late = !missing && i < (gaps.web_chua ?? 0) + (gaps.lech_ngay ?? 0);
-    const webDate = late ? day(Math.min(29, 4 + (i * 27) % 29)) : date;
-    rows.push({ cont: cont(), family, booking, date: webDate, amount_vnd: null, row: null, block: null,
-      status: late ? 'lech_ngay' : missing ? 'thieu' : 'khop', ...(waits ? { cho_ngay: true } : {}), web: missing ? null : webTrip(webDate, unit, i, i >= total - noPrice) });
-  }
-  for (let i = 0; i < (gaps.khong_booking ?? 0); i += 1) {
-    rows.push({ cont: cont(), family, booking: null, date: day(12), amount_vnd: null, row: null, block: null, status: 'khong_booking', web: webTrip(day(12), unit, 4, false) });
-  }
-  const at = row => row.booking?.date ?? row.date;
-  return rows.sort((a, b) => at(a).localeCompare(at(b)) || a.cont.localeCompare(b.cont));   // như API: theo ngày rồi container
-}
-// Đơn giá giả của một sổ: phát sinh chia số cont, bớt phần VAT và phí lẻ, tròn trăm nghìn.
-const unitOf = (charges, total) => Math.floor(charges / total / 1.12 / 100000) * 100000;
-
-const customers = BOOKS.map(([id, name, commodity, family, total, gaps, charges]) => {
-  const counts = { ...zero(), ...gaps, cho_ngay: (gaps.web_chua ?? 0) > 1 ? 1 : 0, thieu: gaps.web_chua ?? 0, thieu_web: gaps.web_chua ?? 0 };
-  const issues = counts.web_chua - counts.cho_ngay + counts.khong_booking + counts.lech_ngay + counts.khong_ngay;
-  return { name, owner: null, book_id: id, rows: tripRows(family, total, gaps, unitOf(charges, total), id === 6 ? 1 : 0), booking: total, sheet: null,
-    web: total - counts.web_chua + counts.khong_booking, ...counts, amount_vnd: '0', issues, commodity, families: [family],
-    charges_vnd: String(charges) };
+const customers = BOOKS.map(([name, size, unit, more = {}], at) => {
+  const rows = Array.from({ length: size }, (_, i) => {
+    const date = day(1 + (i * 27) % 29);
+    return row(name, date, { web: price(date, i >= size - (more.trong ?? 0) ? 0 : unit, i % 5 === 4 ? 1200000 : null) });
+  });
+  return { name: `Mẫu ${name}`, owner: null, book_id: at + 1, commodity: null, families: ['BIEN'], rows, vat: more.vat };
 });
-// Chủ hàng trên booking chưa gắn sổ web: có cont, không có tiền (ô tiền "—").
-const stray = tripRows('BIEN', 3, { web_chua: 3 });
-customers.splice(3, 0, { name: null, owner: 'CTY MAU XUAN', book_id: null, rows: stray, booking: 3, sheet: null, web: 0,
-  ...zero(), thieu: 3, web_chua: 3, cho_ngay: 1, thieu_web: 3, amount_vnd: '0', issues: 2, commodity: null, families: ['BIEN'],
-  charges_vnd: null });
+const of = name => customers.find(item => item.name === `Mẫu ${name}`).rows;
+of('Bình Minh 明日').push(lack('Bình Minh 明日', day(2)));
+of('Cẩm Tú 锦秀').push(lack('CTY CAM TU 422', day(12)));
+of('Diệp Lục').push(row('Diệp Lục', day(3), { web: price(day(3), 28500000, null, { debt_month: '2026-10-01' }) }));   // tính vào nợ tháng trước
+of('Đồng Tâm').push(row('Đồng Tâm', day(9), { web: price(day(9), 0, null, { status: 'pending_review' }) }));
+of('Gia Lâm').push(row('Gia Lâm', day(6), { web_khong_ngay: true }));
+of('Khánh An').push(lack('Khánh An', day(30), { cho_ngay: true }));   // hôm nay 29/11: chưa tới ngày, không phải thiếu
+for (const item of customers) {
+  const sum = item.rows.reduce((n, r) => n + (r.web?.debt_month === `${MONTH}-01` ? Number(r.web.amount_vnd ?? 0) : 0), 0);
+  item.charges_vnd = String(item.vat ? Math.round(sum * 1.08) : sum);
+}
+// Chủ hàng trên booking chưa gắn sổ web: có chuyến, không có sổ nên không có tiền.
+customers.push({ name: null, owner: 'CTY MAU XUAN', book_id: null, commodity: null, families: ['BIEN'], charges_vnd: null, rows: [lack('Xuân', day(5), { booking: { date: day(5), ref: 'BK2001', owner: 'CTY MAU XUAN' } })] });
 
-const total = list => ({ booking: list.reduce((s, c) => s + c.booking, 0), sheet: null, web: list.reduce((s, c) => s + c.web, 0),
-  ...Object.fromEntries(COUNT_KEYS.map(key => [key, list.reduce((s, c) => s + c[key], 0)])), amount_vnd: '0',
-  issues: list.reduce((s, c) => s + c.issues, 0) });
-const body = {
-  month: MONTH, state: 'ok', compare: 'web', checked_at: '2026-11-29T09:05:00+07:00', now: '2026-11-29T09:40:00+07:00',
-  start: '2025-12', end: '2026-11', current: true, before_book: 0,
-  totals: { BIEN: total(customers.filter(c => c.families[0] === 'BIEN')), BO: total(customers.filter(c => c.families[0] === 'BO')), ALL: total(customers) },
-  customers,
-};
-BanThu.on('GET', '/api/v7/report/month', () => body);
+BanThu.on('GET', '/api/v7/report/month', () => ({ month: MONTH, state: 'ok', compare: 'web', checked_at: '2026-11-29T09:05:00+07:00',
+  now: '2026-11-29T09:40:00+07:00', start: '2025-12', end: '2026-11', current: true, before_book: 0, totals: {}, customers }));
 // Lý do máy giữ của từng chuyến web chưa có, đúng các chuyến trong `customers`.
-const missing = customers.flatMap(c => c.rows.filter(row => !row.web).map((row, i) => ({ cont: row.cont, date: row.date, family: row.family,
-  owner: c.owner ?? row.booking.owner, book_id: c.book_id, name: c.name, machine_book: c.book_id,
-  reason: row.cho_ngay ? 'FUTURE' : c.book_id === null ? 'NO_BOOK' : i ? 'NEXT_RUN' : 'CONTAINER_REUSED_OR_CHANGED' })));
+const REASONS = { 'Mẫu Bình Minh 明日': 'NEXT_RUN', 'Mẫu Cẩm Tú 锦秀': 'NO_BOOK' };
+const missing = customers.flatMap(c => c.rows.filter(r => r.status === 'thieu').map(r => ({ cont: r.cont, date: r.date, family: r.family, owner: r.booking.owner,
+  book_id: c.book_id, name: c.name, machine_book: null, reason: r.cho_ngay ? 'FUTURE' : REASONS[c.name] ?? 'NO_BOOK' })));
 BanThu.on('GET', '/api/v7/report/month/missing', () => ({ month: MONTH, rows: missing }));
-BanThu.on('GET', '/api/v7/customers', () => ({ customers: BOOKS.map(([id, name]) => ({ id, name })) }));
+BanThu.on('GET', '/api/v7/customers', () => ({ customers: customers.filter(c => c.book_id).map(c => ({ id: c.book_id, name: c.name })) }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox: { items: [] }, dashboard: { todo: { missing_price: [], pending_review: [] } }, debt: { customers: [] } }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));

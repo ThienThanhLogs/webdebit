@@ -133,31 +133,6 @@ test('việc booking khác sổ (?mo=booking): mở luôn khung đối chiếu c
   });
 });
 
-test('mở từ danh sách "web chưa có" của Báo cáo tháng (mo=baocao): tô đúng hàng chờ, nút Duyệt trong khung, có đường về đúng tháng', async () => {
-  const row = { source_row: 8, source_fingerprint: 'f'.repeat(64), container: 'DEMU0000088', event_date: '2026-09-15', carrier: 'WH', shipper: 'Xe 9', origin: 'Nơi A', destination: 'Nơi B', booking: 'BK1',
-    book_match: 'COMMODITY_OK', sync_state: 'NEW', sync_reason: '', changed_fields: [], existing_kind: null, existing_id: null };
-  const back = page => page.locator('.loc-bar a').evaluate(link => [link.textContent, link.getAttribute('href')]);
-  const home = ['Về Báo cáo tháng', '/bao-cao-thang.html?month=2026-09&webchua=1'];
-  await withPage(async ({ page }) => {
-    await page.locator('tr.loc-hit').waitFor();
-    assert.match(await page.locator('tr.loc-hit').innerText(), /DEMU0000088/);
-    assert.match(await page.locator('.loc-bar').innerText(), /^1 chuyến chờ duyệt ở T9\/2026/);
-    const button = await page.locator('tr.loc-hit .sheet-row-approve').boundingBox(), view = page.viewportSize();
-    assert.ok(button.y >= 0 && button.y + button.height <= view.height && button.x + button.width <= view.width, `nút Duyệt nằm trong khung: ${JSON.stringify(button)}`);
-    assert.deepEqual(await back(page), home);
-  }, world => { world.query = `&month=2026-09&nguon=${'f'.repeat(16)}&mo=baocao`; world.sheetSync = { ...world.sheetSync, new_count: 1, items: [row] }; });
-  await withPage(async ({ page }) => {   // chuyến vừa duyệt xong hoặc không còn chờ
-    await page.locator('.loc-bar').waitFor();
-    assert.match(await page.locator('.loc-bar').innerText(), /^Sổ này không còn chuyến chờ duyệt: chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong/);
-    assert.deepEqual(await back(page), home);
-  }, world => { world.query = `&month=2026-09&nguon=${'f'.repeat(16)}&mo=baocao`; });
-  await withPage(async ({ page }) => {   // số cont chưa từng có trong sổ
-    await page.locator('.loc-bar').waitFor();
-    assert.match(await page.locator('.loc-bar').innerText(), /^Sổ này không có chuyến số cont DEMU0000099\./);
-    assert.deepEqual(await back(page), home);
-  }, world => { world.query = '&month=2026-09&cont=DEMU0000099&mo=baocao'; });
-});
-
 // PT-01 (audit 17/12/2026): một dòng của Bảng thu mở đúng phiếu, kể cả hai phiếu cùng khách, cùng ngày, cùng số tiền.
 const receipt = (id, extra = {}) => ({ id, pid: `PH-00${id}`, date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null, voided_by_event: null, void_reason: null,
   allocations: [{ id, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }], ...extra });
