@@ -254,7 +254,7 @@ test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là đ
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.price-ask').count(), 0);
     },
-    'bấm đúp chỗ nút Ghi sắp hiện': async (page, cell) => {
+    'bấm đúp chỗ nút Ghi sắp hiện': async page => {
       await page.keyboard.press('Enter');
       const box = await page.locator('.price-yes').boundingBox();
       await press(page, ['Escape']);

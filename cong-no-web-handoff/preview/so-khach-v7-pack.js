@@ -5430,7 +5430,7 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
     };
     // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi tại chỗ, dưới dòng, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
-    const askPrice = (cell, value, onYes, onNo) => SoKhachV7AskPrice(cell, { question: escape(model.priceDoubtText(value)), amount: escape(fmt(value)),
+    const askPrice = (cell, value, onYes, onNo) => window.SoKhachV7AskPrice(cell, { question: escape(model.priceDoubtText(value)), amount: escape(fmt(value)),
       span: spanOf(cell.closest('tr')), onYes, onNo });
     const unitHint = field => (field === 'unit_price_vnd' ? '<span class="cell-unit">đồng, không phải triệu</span>' : '');
     const shownValue = (field, value) => (value === null || value === undefined ? ''
