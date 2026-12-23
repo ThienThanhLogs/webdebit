@@ -77,7 +77,7 @@ Ngừng dùng một loại thì không chọn được cho dòng mới; dòng c�
 
 **Tiền.** Phụ phí của chuyến = tổng các dòng còn hiệu lực (Giảm trừ làm giảm). Không có dòng nào thì phụ phí **trống** (không phải 0); theo `V7-BE`, có đơn giá thì tính 0. Thiếu đơn giá: chuyến vẫn ngoài số dư, cờ thiếu giá giữ nguyên; dòng phụ phí vẫn ghi được và hiện, chưa cộng. Dòng phí lẻ không container, không đơn giá: tiền = tổng dòng (`PHU-PHI-01` (3)). Thành tiền âm (giảm trừ lớn hơn giá + phí) là hợp lệ về tính toán, ô tô vàng cảnh báo, không chặn. Mỗi lệnh đổi tiền phân bổ lại phiếu chưa hủy theo nợ cũ trước (`V7-SO`).
 
-**Ô cột riêng.** Hiện tổng các dòng của loại đó. Gõ số mới → một lệnh "đặt loại X = số": bỏ mọi dòng hiệu lực loại X ở chuyến đó, ghi một dòng số mới, giữ ghi chú của dòng cũ (nhiều dòng thì nối các ghi chú khác nhau bằng "; ", [`GIU-GHI-CHU-PHI-01`](../docs/decisions/giu-ghi-chu-phi-01.md)). Xóa trắng ô → bỏ mọi dòng loại X, cả ghi chú. Chuyến có nhiều dòng loại X: ô vẫn sửa được, Lịch sử ghi đủ các dòng bị thay.
+**Ô cột riêng.** Hiện tổng các dòng của loại đó. Enter, Tab hay rời ô là lưu ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)). Gõ số mới → một lệnh "đặt loại X = số": bỏ mọi dòng hiệu lực loại X ở chuyến đó, ghi một dòng số mới, giữ ghi chú của dòng cũ (nhiều dòng thì nối các ghi chú khác nhau bằng "; ", [`GIU-GHI-CHU-PHI-01`](../docs/decisions/giu-ghi-chu-phi-01.md)). Xóa trắng ô → bỏ mọi dòng loại X, cả ghi chú; Enter thì bỏ luôn, rời ô thì hỏi trước. Chuyến có nhiều dòng loại X: ô vẫn sửa được, Lịch sử ghi đủ các dòng bị thay.
 
 **Ô Khác.** Hiện tổng các dòng không có cột riêng + nhãn "n khoản", hoặc "+ thêm" khi chưa có. Bấm → mở khung chi tiết của chuyến, viền xanh ô đang mở.
 

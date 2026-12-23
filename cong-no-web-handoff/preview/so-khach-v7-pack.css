@@ -1094,10 +1094,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .receipt-ref>.saved-receipt-input{width:max(calc(100% + 14px),260px)}
 .pay-list select.saved-receipt-input{width:92px;padding:0 2px;font-size:13px}
 .pay-list .saved-receipt-input:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
-/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. */
-.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
-.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty)){position:relative;overflow:visible}
+/* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. Câu "Chưa lưu …" (.unsaved) ở lại lâu nên nằm
+   trong ô: đè lên dòng dưới thì bấm ô phí của dòng dưới lại mở ô của dòng trên, số gõ vào nhầm chuyến (đo 23/12/2026). */
+.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty,.unsaved){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
+.trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty,.unsaved)){position:relative;overflow:visible}
 .trip-list td.num:has(>input)>.cell-error:not(:empty){right:-1px;left:auto}
+.trip-list .unsaved{font-size:13px;font-weight:400}
 /* Hàng việc dưới danh sách: ghi phiếu, xem cả, phiếu đã hủy. Chữ xanh, không nền: nút của khối, không tranh chỗ với bảng chuyến. */
 .pay-foot{display:flex;align-items:center;gap:20px;height:32px}
 .pay-foot button{height:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;font-size:14px;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -1977,6 +1979,8 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Băng trạng thái của sổ: chỉ tình trạng kéo dài (Sheet không đọc được, khách chưa có số dư đầu, thao tác chưa rõ kết quả). */
 .book-status{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .book-status:empty{display:none}
+/* Chỉ có "Đang lưu…" (nổi ở góc) thì băng không chiếm chỗ: lề này từng đẩy cả trang xuống 16px rồi kéo lên ở mỗi lần lưu. */
+.book-status:not(:has(>.book-status-row:not(.is-saving))){margin:0}
 .book-status-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;border:1px solid #ecd3a4;border-left-width:4px;
   border-radius:8px;background:#fdf3e1;color:#5c3800;font-size:15px}
 .book-status-row svg{flex:none;width:20px;height:20px;color:#9a5b00}

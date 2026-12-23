@@ -52,6 +52,30 @@ test('gõ ba ô liên tiếp: cả ba hiện ngay, lệnh đi lần lượt vớ
   assert.equal(await page.locator('.live-notice').isVisible(), false, '"Đã lưu." không nổi');
 }));
 
+test('lưu một ô: nhãn "Đang lưu…" hiện rồi tắt mà bảng đứng yên; băng báo cần xử lý vẫn có chỗ riêng', async () => withPage(async ({ page }) => {
+  const release = await hold(page), saving = page.locator('.book-status-row.is-saving');
+  const top = () => page.evaluate(() => [document.querySelector('.trip-list tr[data-row]').getBoundingClientRect().top, document.documentElement.scrollHeight]);
+  const before = await top();
+  await page.locator('td.editable[data-trip="11"]').click();
+  await page.keyboard.type('45000000');
+  await page.keyboard.press('Enter');
+  await saving.waitFor();
+  assert.deepEqual(await top(), before, 'đang lưu');
+  release();
+  await settled(page);
+  await saving.waitFor({ state: 'detached' });
+  assert.deepEqual(await top(), before, 'lưu xong');
+  // Tình trạng kéo dài (có nút Thử lại) thì vẫn đẩy bảng xuống, cách trên dưới như cũ, kể cả khi đang lưu cùng lúc.
+  const margins = await page.evaluate(() => {
+    const band = document.querySelector('.book-status'), of = kinds => {
+      band.innerHTML = kinds.map(kind => `<div class="book-status-row ${kind}">x</div>`).join('');
+      return getComputedStyle(band).marginTop;
+    };
+    return [of(['is-saving']), of(['is-error']), of(['is-saving', 'is-error'])];
+  });
+  assert.deepEqual(margins, ['0px', '8px', '8px']);
+}));
+
 test('xóa dòng: dòng biến mất ngay, lệnh xóa ghi nền một lần', async () => withPage(async ({ page, world }) => {
   const release = await hold(page);
   // NUT-XOA-DONG-02: ⋯ → Xóa chuyến… → hộp hỏi (số tính thử đi thẳng, không vào hàng đợi) → Xóa chuyến: hộp đóng, dòng mất ngay.
