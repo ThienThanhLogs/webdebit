@@ -44,6 +44,7 @@
   let ownEmpty = [];   // cột riêng chưa có khoản nào trong sổ: hẹp, tên loại chữ nhỏ hai dòng (COT-PHU-PHI-01)
   let feeOver = false;   // cột vẫn không vừa vùng sổ: bảng chuyến cuộn ngang trong khung, không cắt mất cột
   const tight = false;
+  let cellKeys = [];
   let showShipper = true;
   let showConsignee = false;   // CONSIGNEE-01: cột Consignee sau Shipper, chỉ ở sổ máy chủ gửi phần `consignee`
   let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
@@ -62,6 +63,9 @@
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), ...(consignee ? ['Consignee'] : []), 'Ngày chuyến', 'Tuyến',
       price, ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
+    // GHI-CHU-CHUYEN-01: tên của từng cột, để ghi chú bám đúng cột khi cột dời, ẩn hay thêm. Cột STT không ghi chú được.
+    cellKeys = ['', 'container', 'carrier', ...(shipper ? ['shipper'] : []), ...(consignee ? ['consignee'] : []), 'event_date', 'route', 'unit_price_vnd',
+      ...ownNames.map((_, index) => typeof ownIds[index] === 'number' ? `fee:${ownIds[index]}` : ownIds[index] ?? ''), 'other_fee_vnd', ...(vat ? ['vat_vnd'] : []), 'amount_vnd'];
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook, ocean: ownIds.includes('domestic'), ...texts });
@@ -98,7 +102,7 @@
   // Khung cột cho các phần vẽ bản live (ctx.columns): luôn đọc bố cục hiện tại, useLiveColumns đổi nó mỗi lần vẽ.
   // Ba cột của bảng phiếu thu đầu tháng (SO-GON-06): ngày trả, hình thức, số tiền kèm tham chiếu và tháng trừ nợ.
   const payTags = () => [190, 150, 300].map((width, index) => `<col style="width:${width}px" class="pay-col-${index}">`).join('');
-  const columns = { count: () => labels.length, trip: tripCols, feeStart, unitPrice: () => feeStart() - 1, tags: colTags,
+  const columns = { count: () => labels.length, keys: () => cellKeys, trip: tripCols, feeStart, unitPrice: () => feeStart() - 1, tags: colTags,
     all: () => widths, shipper: () => showShipper, consignee: () => showConsignee, vat: () => live && showVat, shipperCell, consigneeCell, payTags };
   const cell = (value, classes = '') => `<td class="${classes}">${escape(value)}</td>`;
   const num = (value, classes = '') => cell(value, `num ${classes}`);
@@ -537,6 +541,7 @@
       ctx.roadChoicesAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
       ctx.psAfterRender?.(data, active);
+      ctx.noteAfterRender();
       ctx.entryAfterRender();
       monthsAfterRender();
       locAfterRender(data);
