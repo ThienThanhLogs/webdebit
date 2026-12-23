@@ -214,5 +214,5 @@ cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở
   - `tests/test_v7_month_report.py`: chuyến web không ghi ngày mà khớp booking là web đã có; chuyến đã bấm "Đã xem, hết báo" không bị hỏi lại.
 - [x] BAO-CAO-THANG-04 trên số thật, chỉ đọc, chỉ đếm (23/12/2026, bản sửa chạy ở máy): 13 tháng từ 12/2025 tới 12/2026, số chuyến web, số chuyến thiếu và tổng Phát sinh trên tờ bằng số của máy chủ; 0 khách có dòng Cộng lệch.
 - [x] Dòng "VAT, phí lẻ, khoản khác" không chứa tiền nguyên chuyến (review PR 1129, 23/12/2026). Dữ liệu thật 13 tháng, chỉ đọc, chỉ đếm: 292 chuyến trước đó chỉ nằm trong dòng gộp hoặc ghi "xem giá trong sổ" nay có dòng và giá riêng; 0 dòng còn chữ "xem giá trong sổ"; 0 khách cộng sai; 0 chuyến hiện hai lần; mỗi tháng tải dưới 2,5 giây.
-- [ ] Người dùng xem bản đã code ở máy và đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
+- [x] Người dùng xem bản đã code ở máy và đồng ý, 23/12/2026 ([`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
 - [ ] BAO-CAO-THANG-04 trên `hao` sau triển khai: tháng hiện tại và tháng trước ra cùng số đếm như trên.

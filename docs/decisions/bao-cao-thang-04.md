@@ -24,7 +24,7 @@ Claude dựng bản danh sách xổ xuống rồi bản hai cột; người dùn
 
 ĐÃ CHỐT (người dùng): hai việc của trang, một tờ, STT đánh số khách, thu gọn và mở ra. Mẫu B đã xem có sẵn: ba nút lọc, ô tìm, dòng đỏ, dòng Cộng.
 
-ĐỀ XUẤT của Claude, chờ người dùng xem bản đã code: mở trang thì mọi khách đang mở; lý do hiện khi lọc "Web thiếu" (nút "Xem" ở dòng "Chưa vào sổ" của Sổ khách dẫn tới đây để đọc lý do); dòng "VAT, phí lẻ, khoản khác".
+Đề xuất của Claude, người dùng xem bản đã code ở máy và đồng ý cho lên web ("ok", 23/12/2026): mở trang thì mọi khách đang mở; lý do hiện khi lọc "Web thiếu" (nút "Xem" ở dòng "Chưa vào sổ" của Sổ khách dẫn tới đây để đọc lý do); dòng "VAT, phí lẻ, khoản khác".
 
 - Thay bố cục của [`BAO-CAO-THANG-01`](bao-cao-thang-01.md), chỗ hiện danh sách của [`BAO-CAO-THANG-02`](bao-cao-thang-02.md) và mục 1, 2, 5 của [`BAO-CAO-THANG-03`](bao-cao-thang-03.md). Còn nguyên: tháng theo ngày chuyến, cách ghép booking với web, mã lý do, số Phát sinh, phép cộng bằng đúng Phát sinh.
 - Chuyến web không có trong booking, lệch ngày, chờ lượt so: vẫn nằm trong tờ như mọi chuyến web, không còn nhãn riêng ở trang này.
