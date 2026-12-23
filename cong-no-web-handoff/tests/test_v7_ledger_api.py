@@ -1161,6 +1161,15 @@ class LedgerApiTest(unittest.TestCase):
                 self.assertEqual(request("staff@example.test", "/api/v7/customers")[0], 200)
                 # LICH-SU-GHI-SO-01: trang Lịch sử ghi sổ của người dùng đọc Lịch sử mọi sổ.
                 self.assertEqual(request("staff@example.test", "/api/v7/activity")[0], 200)
+                # KHUNG-PHU-PHI-01 (7): người dùng nào cũng thêm được loại phụ phí ngay ở khung phụ phí của Sổ khách.
+                self.runner.calls.clear()
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                conn.request("POST", "/api/v7/fee-types", json.dumps({"idempotency_key": "loai-moi", "name": "FAKE", "kind": "service"}),
+                             {"Host": authority, "Origin": f"https://{authority}", "Content-Type": "application/json",
+                              "Tailscale-User-Login": "staff@example.test"})
+                response = conn.getresponse()
+                self.assertEqual((response.status, response.read() and len(self.runner.calls)), (200, 1))
+                conn.close()
             finally:
                 server.shutdown()
                 worker.join(timeout=3)
