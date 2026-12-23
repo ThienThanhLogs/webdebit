@@ -290,7 +290,9 @@ const debitVat = (vat, label, first, second) => test(`Debit note của tháng s�
   await view.locator('[data-page]').first().waitFor();
   const select = dialog.locator('select[name="vat"]');
   assert.equal(await select.isDisabled(), true);
-  assert.equal(await select.locator('option:checked').innerText(), `Theo sổ: ${label}`);
+  // Ô ở đầu hộp ghi mức, cách tính nằm ở lời nhắc khi rê chuột.
+  assert.equal(await select.locator('option:checked').innerText(), `${vat.rate_pct}% theo sổ`);
+  assert.ok((await select.getAttribute('title')).startsWith(`Theo sổ: ${label}.`));
   assert.equal(await dialog.locator('[name="accountStatus"]').isDisabled(), false);
   const text = await view.locator('[data-page]').first().innerText(), money = value => value.toLocaleString('en-US');
   assert.match(text, new RegExp(`VAT ${vat.rate_pct}%[\\s\\S]*${money(first)}[\\s\\S]*${money(50000000 + first)}`));

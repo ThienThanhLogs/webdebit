@@ -124,7 +124,7 @@ def check_sheet_conflict_resolution(pg: Pg) -> None:
     def resolve(key, field, target, sheet, decision, kind="trip", target_id=trip_id):
         return (c, version(pg, c), key, sha, 9, kind, target_id, field, target, sheet, decision)
 
-    # Date and booking differences close as "keep web" only, without touching the trip or money.
+    # "Keep web" closes a date or booking difference without touching the trip or money.
     call(pg, "resolve_sheet_conflict", *resolve("keep-date", "event_date", "2026-09-15", "2026-09-20", "keep_web"))
     call(pg, "resolve_sheet_conflict", *resolve("keep-booking", "booking", "BK-OLD", "", "keep_web"))
     after = call(pg, "get_ledger", c)
@@ -134,8 +134,7 @@ def check_sheet_conflict_resolution(pg: Pg) -> None:
     events = [e for e in after["events"] if e["kind"] == "sheet_conflict_resolved"]
     require(sorted(e["after"]["field"] for e in events) == ["booking", "event_date"]
             and all(e["after"]["decision"] == "keep_web" for e in events), "resolution events missing")
-    for key, args in [("date-sheet", resolve("x", "event_date", "2026-09-15", "2026-09-20", "use_sheet")),
-                      ("booking-sheet", resolve("x", "booking", "BK-OLD", "BK-NEW", "use_sheet")),
+    for key, args in [("booking-blank", resolve("x", "booking", "BK-OLD", "", "use_sheet")),
                       ("booking-legacy", resolve("x", "booking", None, "BK-NEW", "keep_web", "legacy", 1))]:
         reject_call(pg, "resolve_sheet_conflict", *args[:2], key, *args[3:], error="INVALID_SHEET_RESOLUTION")
     # KHOA-CHU-01 (1/11/2026): ở tháng khóa vẫn giữ web hoặc lấy theo Sheet được cho ô chữ; số dư không đổi.

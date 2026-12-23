@@ -33,12 +33,12 @@ AUTO_LOCKED_FROM = "2026-10"
 
 def missing_rows(body: dict[str, Any]) -> list[dict[str, Any]]:
     """Mọi chuyến booking của tháng chưa có chuyến web, kèm khách (tên sổ hoặc chủ hàng) như bảng theo khách. Cùng luật đếm với
-    hàng "Booking có, web chưa có" của bảng tổng (`missing_statuses`), cả khi chỉ so booking với sổ web."""
-    statuses = report.missing_statuses(body.get("compare") == "web")
+    hàng "Booking có, web chưa có" của bảng tổng (`web_missing`), cả khi chỉ so booking với sổ web."""
+    web = body.get("compare") == "web"
     out = []
     for customer in body.get("customers", []):
         for row in customer["rows"]:
-            if row["status"] in statuses and not row.get("web"):
+            if report.web_missing(row, web):
                 booking = row.get("booking") or {}
                 out.append({"name": customer.get("name"), "owner": booking.get("owner") or customer.get("owner"),
                             "book_id": customer.get("book_id"), "cont": row["cont"], "family": row.get("family"),
@@ -93,7 +93,9 @@ def _from_projection(ledger: dict[str, Any], projection: dict[str, Any], cont: s
         return "IN_BOOK_OTHER_DATE"   # sổ đã có chuyến này (dòng sổ gốc cùng booking hay khác ngày): hàng chờ không hiện lại
     if item.get("sync_state") == "WAITING":
         return str(item.get("sync_reason") or "WAITING")
-    if item.get("sync_state") == "CONFLICT" or item.get("closed"):
+    if item.get("closed"):
+        return "DISMISSED"   # người đã bấm "Đã xem, hết báo" ở Việc cần làm: không hỏi lại ở đây
+    if item.get("sync_state") == "CONFLICT":
         return "NEEDS_REVIEW"
     month = str(item.get("event_date") or day)[:7]
     if month < AUTO_LOCKED_FROM and sheet._month_locked(ledger, month):
@@ -102,7 +104,7 @@ def _from_projection(ledger: dict[str, Any], projection: dict[str, Any], cont: s
 
 
 def explain(rows: list[dict[str, Any]], runner, actor: str, today: str) -> list[dict[str, Any]]:
-    """Gắn `reason` (mã) và `book_id` (sổ máy chọn, nếu có) cho từng chuyến. Lỗi một nguồn chỉ làm chuyến đó thành `UNKNOWN`."""
+    """Gắn `reason` (mã) và `machine_book` (sổ máy chọn, nếu có) cho từng chuyến. Lỗi một nguồn chỉ làm chuyến đó thành `UNKNOWN`."""
     sea = road = skipped = None
     try:
         sea = _sea_queue(runner, actor) if any(row["family"] == "BIEN" for row in rows) else {}

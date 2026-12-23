@@ -22,7 +22,8 @@
   // tiền không đổi dù chọn bên nào: màu trung tính. Còn lại (ngày, số container, chưa nối được) có thể đổi tháng hay đổi
   // chuyến: cần người chọn, màu cảnh báo. Màu đỏ để dành cho lệch tiền đã xác minh, bảng đối chiếu này không có loại đó.
   const INFO_FIELDS = ['carrier', 'shipper', 'shipper_unavailable', 'origin', 'destination', 'booking'];
-  const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => INFO_FIELDS.includes(field));
+  // Ngày máy tự lấy theo Sheet (THEO-BOOKING-01) cũng là loại này: người không phải chọn.
+  const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => INFO_FIELDS.includes(field) || row.machine_fields?.includes(field));
   // Ô mang khung "khác Sheet": đúng các ô ghi khác. Khác ở chỗ bảng không có cột (số booking, chưa nối được) thì khung ở Số container.
   const DIFF_AT = { carrier: () => 2, shipper: () => (columns.shipper() ? 3 : -1), shipper_unavailable: () => (columns.shipper() ? 3 : -1), event_date: () => columns.unitPrice() - 2 };
   const diffSpots = (target, fields) => {
@@ -220,17 +221,17 @@
     (data.sheet_sync?.items ?? []).forEach((row, index) => {
       const target = row.sync_state === 'CONFLICT' && row.existing_id ? root.querySelector(`[data-row="${row.existing_kind}-${row.existing_id}"]`) : null;
       if (!target) return;
-      const info = conflictInfo(row), what = conflictFields(row);
+      const info = conflictInfo(row), what = conflictFields(row), byMachine = !model.sheetNeedsPerson(row);   // by-machine: không phải việc cần xử lý
       target.classList.add('sheet-conflict');
       target.classList.toggle('sheet-info', info);
       for (const spot of diffSpots(target, row.changed_fields ?? [])) {
         const button = document.createElement('button');
-        button.type = 'button'; button.className = 'sheet-diff';
+        button.type = 'button'; button.className = `sheet-diff${byMachine ? ' by-machine' : ''}`;
         button.append(...spot.childNodes);
         const shown = button.textContent.trim();
         if (!shown) button.textContent = CongNoFormat.BLANK;
         Object.assign(button.dataset, { index: String(index), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${info ? ' Tiền không đổi.' : ''}`,
-          note: info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
+          note: byMachine ? `Sheet ghi khác ở: ${what}. Máy tự lấy theo Sheet.` : info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', `${shown || 'Ô trống'}, khác Sheet: ${what}. Xem hai bên`);
         spot.append(button);

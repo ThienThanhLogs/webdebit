@@ -314,6 +314,8 @@ xem **trước khi sửa dòng đầu tiên** và để mở tới lúc xong.
 - **Trang có gì:** ô chọn màn (nhóm "Đang sửa" ở trên), nút Trước / Sau đổi tại chỗ, cỡ Máy tính (ít nhất 1280px, thu nhỏ cho vừa khung)
   và Điện thoại (390px). Lưu file nào trong `preview/` là bản Sau tự nạp lại; màn về trạng thái lúc mới mở, hộp đang mở sẽ đóng. Sổ
   khách tự gộp gói trong RAM, nhưng trước khi commit vẫn phải chạy `node scripts/build-so-khach-pack.js`.
+- **Mở lần đầu có thể mất vài giây** (đo được gần 8 giây khi máy đang chạy test): trang ghi "Đang mở màn…"; quá 10 giây thì ghi chưa mở
+  được và có nút Thử lại.
 - **Nhánh cũ hơn `main`:** file chỉ `main` mới sửa thì bản Sau tự lấy ở `main`. File cả hai bên cùng sửa thì trang hiện dải vàng "cần gộp
   main": gộp `origin/main` vào nhánh rồi mới xin người dùng góp ý.
 - **Giới hạn:** Web thật chỉ xem, mọi lệnh ghi bị chặn ở máy, và chưa có phần máy chủ hay DB mà nhánh sửa. Khung có tên khách, số tiền

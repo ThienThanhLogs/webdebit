@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Cập nhật 23/12/2026:** mục 1, 2, 5 (cột Phát sinh, bảng bung, ghi chú) thay bằng một tờ, xem [`BAO-CAO-THANG-04`](bao-cao-thang-04.md). Phép cộng ra đúng Phát sinh còn nguyên.
+
 ## Quyết định
 
 Báo cáo tháng (sổ web) trả lời thêm câu "tháng này mỗi khách đi bao nhiêu cont, ra bao nhiêu tiền". Bổ sung cho
