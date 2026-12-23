@@ -48,8 +48,8 @@ Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/
 
 1. **Chốt kết quả nghiệp vụ:** xác định người thao tác, đầu vào, kết quả, điều kiện bị chặn và tiêu chí nghiệm thu. Quy tắc chưa chốt phải ghi CÒN MỞ, không biến lựa chọn trên UI thành chính sách.
 2. **Đối chiếu dữ liệu/backend:** đọc nguồn, trường dữ liệu và entry point/API hiện có; ghi phần dùng được, phần thiếu, dữ liệu thật và fixture. Không dựng trường tiền từ giả định.
-3. **Bản xem (tùy chọn):** khi luồng mới lớn hoặc chưa rõ, Claude có thể dựng bản xem HTML/ảnh chụp với dữ liệu giả để người dùng xem nhanh. Không bắt buộc, không phải cổng chặn code; không dùng dữ liệu khách/chứng từ thật trong tài liệu chia sẻ.
-4. **Người dùng góp ý (khi có bản xem):** điều người dùng chốt thì ghi vào spec; quy tắc chưa chốt vẫn là CÒN MỞ.
+3. **Bản phác để chọn:** việc mới hoặc đổi cách dùng thì Claude nói lại mục tiêu, đưa hai bản phác trên màn thật với dữ liệu giả, chờ người dùng chọn rồi mới code ([`BAN-TRUOC-01`](decisions/ban-truoc-01.md), cách phác ở skill [`ban-truoc-lam-sau`](../.claude/skills/ban-truoc-lam-sau/SKILL.md)). Sửa nhỏ đã rõ thì không cần; không dùng dữ liệu khách/chứng từ thật trong tài liệu chia sẻ.
+4. **Ghi điều đã chọn:** mục tiêu và lời người dùng ghi bằng `node scripts/ban-truoc-lam-sau.js chot`; quy tắc nghiệp vụ người dùng chốt thì ghi vào spec; quy tắc chưa chốt vẫn là CÒN MỞ.
 5. **Chốt giao tiếp frontend–backend:** thống nhất request/response, validation, lỗi, quyền và trạng thái nghiệp vụ; bổ sung backend cần thiết cho luồng. Backend phải kiểm quyền và điều kiện ghi, không dựa vào nút bị ẩn trên UI.
 6. **Code và nối backend:** tái sử dụng thành phần hiện có, theo luồng trong spec. Có thể dùng fixture trước khi API sẵn sàng nhưng phải ghi rõ; chưa coi luồng tích hợp hoàn thành khi vẫn dùng fixture.
 7. **Kiểm trình duyệt và tích hợp:** chạy checks hiện có và kiểm bố cục, bàn phím/focus, nhập sai, tải chậm/mất mạng, bấm lặp, thiếu quyền theo phạm vi tác động. Kiểm luồng nối backend trên môi trường thử với dữ liệu giả; phân biệt bằng chứng fixture, tích hợp và live. Không thử ghi trên Sheet/DB thật từ quy trình này.

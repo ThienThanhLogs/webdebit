@@ -6,6 +6,8 @@
 
 Người dùng chốt: **Claude làm hết** — spec, backend (SQL, migration, API), frontend, test và review — không giao Codex làm backend hay Gemini làm frontend nữa. **Bỏ bắt buộc mockup Penpot** được duyệt trước khi code frontend; thay [`FRONTEND`](frontend.md). Vẫn giữ: spec có bước 1 (người dùng và luồng) và bước 2 (đối chiếu dữ liệu/code) trước khi code giao diện, kiểm trình duyệt ở 1280×720, và người dùng tự đi hết luồng trên bản thử (bước 8) trước khi coi là nghiệm thu. Bản xem HTML/ảnh chụp cho người dùng xem trước là tùy Claude, không phải cổng chặn.
 
+Sửa đổi 24/12/2026 bởi [BAN-TRUOC-01](ban-truoc-01.md): với việc mới hoặc đổi cách dùng, người dùng chọn một trong hai bản phác rồi Claude mới sửa mã. Việc nhỏ đã rõ vẫn làm luôn.
+
 ## Ngày / nguồn
 
 29/10/2026, người dùng nói trong chat: "bỏ cái rule viết backend cho codex và mockup penpot đi. Làm qua claude hết"

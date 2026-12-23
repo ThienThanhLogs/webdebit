@@ -41,6 +41,7 @@ function toolTests(folder = TOOLS) {
 
 const suites = {
   unit: () => [
+    "scripts/test-ban-truoc-lam-sau.js",
     "scripts/test-business-rules.js",
     "scripts/test-check-css-tokens.js",
     "scripts/test-check-file-lines.js",
@@ -51,6 +52,7 @@ const suites = {
     "scripts/test-check-py-types.js",
     "scripts/test-check-secrets.js",
     "scripts/test-flaky-repeat.js",
+    "scripts/test-keo-main-khi-mo-phien.js",
     "scripts/test-kiem-chung-web.js",
     "scripts/test-quet-bo-cuc.js",
     "scripts/test-soi-web-that.js",
