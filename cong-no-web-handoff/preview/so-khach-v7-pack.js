@@ -1525,7 +1525,7 @@ const SoKhachV7Model = (() => {
   }
 
   // Phiếu thu hợp lý từ 100.000 đ tới 1 tỷ đ (review #676 lần 2: khoản trả lẻ dưới 1 triệu là thật). Ngoài khoảng đó thường là
-  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Dùng chung cho khung một phiếu và dán nhiều phiếu; chỉ hỏi, máy chủ không chặn.
+  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Chỉ hỏi, máy chủ không chặn.
   const RECEIPT_LOW = 100000n;
   function receiptDoubt(value) {
     const amount = typeof value === "bigint" ? value : vnd(String(value));
@@ -2076,18 +2076,9 @@ const SoKhachV7Model = (() => {
     return { ...base, ok: true, parts: parts.map((part, index) => ({ customerId: part.customerId, amountVnd: amounts[index] })) };
   }
 
-  /** Dán nhiều phiếu thu vào một sổ (PHIEU-WEB-01 mục 3), cùng cách đọc bảng dán Tab của cột giá: mỗi dòng một phiếu. Cột cố
-   *  định theo Tab, ô trống giữ chỗ: 1 ngày trả (d/m/yyyy), 2 số tiền, 3 hình thức (trống là THU TIỀN; THU TIỀN, ỨNG TRƯỚC, KHÁC),
-   *  4 trở đi tham chiếu (nối bằng " · "). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề. CẤN TRỪ không dán được.
-   *  `receipts`: phiếu đang có trong sổ (bản GET), để đánh dấu dòng có thể đã ghi (nearReceipt: cùng số tiền, ngày cách ≤ 31 ngày).
-   *  Trả { rows: [{ line, date, method, amountVnd, reference, doubt, doubtText, maybeSwapped, duplicate }], errors, warnings }.
-   *  `doubt` theo luật hỏi lại của phiếu thu (receiptDoubt, như khung một phiếu): dưới 100.000 đ hay trên 1 tỷ đ thì người xác nhận.
-   *  `duplicate`: { pid, date } khi sổ đã có phiếu giống, { line, date } khi một dòng trước trong cùng bảng giống (cùng số tiền,
-   *  ngày cách ≤ 31 ngày, cùng tham chiếu); nhiều phiếu giống thì lấy phiếu ngày gần nhất. */
-  const PASTE_METHODS = ["THU TIỀN", "ỨNG TRƯỚC", "KHÁC"];
   /** Phiếu nghi trùng (PHIEU-TRUNG-01, M4 của UX-NEN-01): phiếu chưa hủy cùng số tiền, ngày trả cách không quá 31 ngày. Ca thật
-   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Khung một phiếu (bước xem lại) và
-   *  dán nhiều phiếu dùng chung luật này. */
+   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Bước xem lại của khung ghi
+   *  phiếu hỏi theo luật này. */
   const RECEIPT_DUPLICATE_DAYS = 31;
   const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
   /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. @returns {{ pid?: unknown, date: string } | null} */
@@ -2102,50 +2093,6 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [] } = {}) {
-    const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
-    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    const rows = [], errors = [], warnings = [];
-    let monthFirst = /** @type {number | null} */ (null);   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
-    for (const [index, raw] of lines.entries()) {
-      const line = index + 1;
-      const cells = raw.split("\t").map(cell => cell.trim());
-      if (!cells.some(Boolean)) continue;
-      const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cells[0]);
-      let date;
-      try { date = parseCellEdit("event_date", cells[0], null); } catch {
-        if (!rows.length && !errors.length && !/\d/.test(cells[0])) continue;   // dòng tiêu đề
-        if (parts && Number(parts[1]) <= 12 && Number(parts[2]) > 12) monthFirst ??= line;
-        errors.push(`Dòng ${line}: ngày “${cells[0]}” phải dạng dd/mm/yyyy.`);
-        continue;
-      }
-      if (todayIso && date > todayIso) { errors.push(`Dòng ${line}: ngày ${cells[0]} sau hôm nay.`); continue; }
-      let amount;
-      try { amount = parseVnd(String(cells[1] ?? "").replace(/\s*(đ|₫|vnđ|vnd)$/i, "")); } catch { amount = null; }
-      if (amount === null || amount <= 0n || amount > 9223372036854775807n) { errors.push(`Dòng ${line}: “${cells[1] ?? ""}” không đọc được thành số tiền.`); continue; }
-      const kind = cells[2] ?? "";
-      const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
-      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu.`); continue; }
-      if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
-      const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
-      const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
-      const near = nearReceipt(receipts, amount, date);
-      const twin = rows.filter(row => row.amountVnd === amount && row.reference === reference && daysApart(row.date, date) <= RECEIPT_DUPLICATE_DAYS)
-        .sort((a, b) => daysApart(a.date, date) - daysApart(b.date, date))[0];
-      rows.push({ line, date, method, amountVnd: amount, reference, doubt: receiptDoubt(amount), doubtText: receiptDoubtText(amount),
-        maybeSwapped: day <= 12 && month <= 12 && day !== month,
-        duplicate: near ? { pid: near.pid ?? null, date: near.date } : twin ? { line: twin.line, date: twin.date } : null });
-    }
-    if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, ghi chú nếu có) rồi dán.");
-    const swapped = rows.filter(row => row.maybeSwapped);
-    if (monthFirst && swapped.length) {
-      warnings.push(`Dòng ${monthFirst} ghi ngày kiểu tháng/ngày: bảng có thể đang ghi tháng trước ngày. Kiểm ngày của dòng ${swapped.map(row => row.line).join(", ")} (cả ngày và tháng đều ≤ 12, máy đọc là ngày/tháng).`);
-    }
-    const months = [...new Set(rows.map(row => row.date.slice(0, 7)))].sort();
-    if (months.length > 1) warnings.push(`Các phiếu nằm ở ${months.length} tháng: ${months.map(key => `${Number(key.slice(5))}/${key.slice(0, 4)}`).join(", ")}. Kiểm lại nếu đây là một lần chép.`);
-    return { rows, errors, warnings };
-  }
-
   function offsetErrorMessage(code, detail) {
     if (code === "OFFSET_EXCEEDS_CREDIT") {
       const credit = detail && typeof detail.available_credit_vnd === "string" ? vnd(detail.available_credit_vnd) : null;
@@ -2838,7 +2785,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    priceTableChange, planReceiptPreview, planReceiptSplit, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
@@ -3756,21 +3703,21 @@ const SoKhachV7Ctx = (() => {
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month offset pay phone presence price ps sheet split trips vat view', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset paste phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset paste price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet split', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month offset paste pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
-    fmt: ['core', 'hàm', 'ask edit entry history month paste pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month offset pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
     cell: ['core', 'hàm', 'trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
-    dateText: ['core', 'hàm', 'ask edit entry fee history images month offset paste pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
+    dateText: ['core', 'hàm', 'ask edit entry fee history images month offset pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
-    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month paste pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
+    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
     monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay price ps sheet split vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'month', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
     methods: ['core', 'giá trị', 'edit entry split', 'các hình thức thu'],
@@ -3797,7 +3744,7 @@ const SoKhachV7Ctx = (() => {
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11 và 17/12/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
-    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images offset paste price ps sheet split trips vat', 'bản GET đang vẽ'],
+    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images offset price ps sheet split trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
@@ -3816,14 +3763,14 @@ const SoKhachV7Ctx = (() => {
     shownMonthKey: ['month', 'hàm', 'cols core entry loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
-    showMonth: ['month', 'hàm', 'edit entry paste phone ps', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
+    showMonth: ['month', 'hàm', 'edit entry phone ps', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
     goMonth: ['month', 'hàm', 'loc', 'người bấm sang tháng khác: như showMonth nhưng tháng đang xem còn ô gõ dở thì báo và trả về false'],
     locAfterRender: ['loc', 'hàm', 'core', 'tô dòng và thanh ?loc= sau khi vẽ'],
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
-    todayIso: ['offset', 'hàm', 'edit entry month paste split', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
+    todayIso: ['offset', 'hàm', 'edit entry month split', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
     openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],
     openOffsetReceipt: ['offset', 'hàm', 'act edit', 'mở hỏi hủy/sửa khoản cấn trừ'],
@@ -3848,7 +3795,6 @@ const SoKhachV7Ctx = (() => {
     entryBox: ['entry', 'hàm', 'images', 'hộp Ghi phiếu thu: ảnh của phiếu đang nhập xem lớn nằm trong nó, cạnh ô gõ'],
     showBox: ['entry', 'hàm', 'split', 'mở, đóng hộp chặn giữa màn; trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ'],
     methodPicker: ['entry', 'hàm', 'split', 'hàng chọn hình thức thu của hộp Ghi phiếu thu và hộp Một lần chuyển cho nhiều sổ'],
-    pasteStep: ['paste', 'hàm', 'entry', 'bước Dán nhiều phiếu thu của hộp Ghi phiếu thu: nhận khung và cách đổi bước của hộp, trả { html, paint, click, input }'],
     openSplit: ['split', 'hàm', 'entry', 'mở khung Một lần chuyển cho nhiều sổ, điền sẵn chữ đang gõ ở khung Ghi phiếu thu (PHIEU-WEB-01)'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
@@ -3904,8 +3850,7 @@ const SoKhachV7Ctx = (() => {
     ['vat', 'so-khach-v7-vat-ui.js', []],
     ['ps', 'so-khach-v7-ps-ui.js', []],
     ['split', 'so-khach-v7-split-ui.js', []],
-    ['paste', 'so-khach-v7-entry-paste-ui.js', []],
-    ['entry', 'so-khach-v7-entry-ui.js', ['pasteStep']],
+    ['entry', 'so-khach-v7-entry-ui.js', []],
     ['trips', 'so-khach-v7-trips-ui.js', ['rowPick', 'rowMore']],
     ['pay', 'so-khach-v7-pay-ui.js', ['rowMore']],
     ['month', 'so-khach-v7-month-ui.js', ['legacyTripRow', 'webTripRow', 'sheetPendingRows', 'bookingMissingRows', 'payBlock', 'rowPick', 'rowMore', 'todayIso']],
@@ -11727,7 +11672,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const used = await usedElsewhere(reference, date);
       // Sổ trong lần chia đã có phiếu chưa hủy cùng tham chiếu và cùng số tiền (Bảng thu của tháng): phần đó mặc định không ghi,
       // người bấm "Vẫn ghi" mới ghi (review #675 lần 2: lần chia trước bị mất trạng thái rồi nhập lại).
-      // Có tham chiếu: cùng tham chiếu và số tiền. Không tham chiếu: cùng số tiền, ngày cách không quá 3 ngày (như dán nhiều phiếu).
+      // Có tham chiếu: cùng tham chiếu và số tiền. Không tham chiếu: cùng số tiền, ngày cách không quá 3 ngày.
       const near = row => row.date && Math.abs(Date.parse(`${row.date}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) <= 3 * 86400000;
       const same = part => used.rows.find(row => String(row.customer_id) === String(part.customerId) && String(row.amount_vnd) === part.amountVnd.toString()
         && (reference || near(row)));
@@ -11777,7 +11722,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const status = part.skip && part.status !== 'saved' ? ' <b class="split-status split-st-skip">Không ghi</b>'
         : Object.hasOwn(STATUS, part.status) && STATUS[part.status] ? ` <b class="split-status split-st-${escape(part.status)}">${escape(STATUS[part.status])}${part.pid ? ` ${escape(part.pid)}` : ''}</b>` : '';
       const dup = part.dup && part.status !== 'saved'
-        ? `<label class="paste-flag"><input type="checkbox" class="split-dup" data-index="${index}"${part.skip ? '' : ' checked'}${part.status === 'unknown' ? ' disabled' : ''}> Vẫn ghi: sổ này đã có ${escape(part.dup.pid ?? 'phiếu')} ${part.dup.by === 'amount' ? 'cùng số tiền, ngày gần nhau' : 'cùng ghi chú và số tiền'}${part.dup.date ? `, ngày ${escape(dateText(part.dup.date))}` : ''}</label>` : '';
+        ? `<label class="split-flag"><input type="checkbox" class="split-dup" data-index="${index}"${part.skip ? '' : ' checked'}${part.status === 'unknown' ? ' disabled' : ''}> Vẫn ghi: sổ này đã có ${escape(part.dup.pid ?? 'phiếu')} ${part.dup.by === 'amount' ? 'cùng số tiền, ngày gần nhau' : 'cùng ghi chú và số tiền'}${part.dup.date ? `, ngày ${escape(dateText(part.dup.date))}` : ''}</label>` : '';
       const amount = step === 'result' && fixable(part)
         ? `<input class="split-fix receipt-amount" data-index="${index}" aria-label="Số tiền cho sổ ${escape(part.label)}" inputmode="numeric" autocomplete="off" value="${escape(part.fixText ?? money(part.amountVnd))}"> đ`
         : `${money(part.amountVnd)} đ`;
@@ -11975,158 +11920,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { openSplit });
 };
 ;
-/* Sổ khách V7 bản live — bước "Dán nhiều phiếu thu" của hộp Ghi phiếu thu (PHIEU-WEB-01 mục 3). Hộp ở so-khach-v7-entry-ui.js giữ khung, đổi
- * bước và trả tiêu điểm; phần này giữ ô dán, bản xem trước và chuỗi ghi. Tiền tính ở model (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
-(window.SoKhachV7LiveParts ??= {}).paste = ctx => {
-  'use strict';
-  const { model, api, escape, fmt, dateText, monthKey } = ctx;
-
-  // box: { $, isOpen, showStep, closeBox, focusOpener } của hộp. Trả { html, paint, click, input }: HTML của bước, vẽ lại bản xem trước, và
-  // cú bấm, chữ gõ ở trong bước này.
-  ctx.pasteStep = ({ $, isOpen, showStep, closeBox, focusOpener }) => {
-    const html = `<div class="entry-paste" role="region" aria-label="Dán nhiều phiếu thu" hidden>
-      <p class="entry-hint">Chép từ Sheet các cột theo thứ tự <b>Ngày thu · Số tiền · Hình thức · Ghi chú</b> (Hình thức để trống là Thu tiền; hai cột sau không bắt buộc), rồi dán vào ô dưới. Mỗi dòng một phiếu của sổ này.</p>
-      <textarea class="paste-receipts" aria-label="Bảng phiếu thu dán vào" rows="6" spellcheck="false"></textarea>
-      <div class="paste-preview" role="status"></div>
-      <p class="cell-error paste-error" role="alert"></p>
-      <div class="entry-actions"><button type="button" class="paste-back">Quay lại</button><button type="button" class="paste-save" disabled>Ghi phiếu</button></div>
-    </div>`;
-    // PHIEU-WEB-01 mục 3: dán nhiều phiếu vào sổ này. Đọc bảng ở model (parseReceiptPaste), xem trước từng dòng và tổng còn nợ
-    // trước → sau; còn dòng lỗi thì không ghi. Ghi bằng chuỗi lệnh của sổ (api.submitSeries, như dán cột giá): mỗi phiếu một lệnh
-    // record_receipt, lệnh sau dùng phiên bản lệnh trước; lỗi thì dừng, các dòng chưa ghi ở lại trong ô; mất mạng thì Thử lại ở
-    // khung (hay ở đầu sổ) gửi lại đúng lệnh đó (không ghi hai lần).
-    let pasteBusy = false;
-    // Xác nhận theo số dòng của bảng đang dán: số nghi nhầm đơn vị đã kiểm (`pasteOk`), dòng có thể đã ghi mà người vẫn muốn ghi
-    // (`pasteDup`). Dán lại hay sửa ô thì xóa, hỏi lại từ đầu.
-    const pasteOk = new Set(), pasteDup = new Set();
-    function pastePlan() {
-      const plan = model.parseReceiptPaste($('.paste-receipts').value, ctx.todayIso(), { receipts: ctx.snapshot?.receipts ?? [] });
-      // Dòng có thể đã ghi: mặc định không ghi (người bấm "Vẫn ghi" mới ghi). Số nghi nhầm đơn vị: phải bấm "Đúng số này".
-      plan.send = plan.rows.filter(row => !row.duplicate || pasteDup.has(row.line));
-      plan.unchecked = plan.send.filter(row => row.doubt && !pasteOk.has(row.line));
-      return plan;
-    }
-    function pasteRow(row) {
-      const marks = [
-        row.duplicate ? `<label class="paste-flag"><input type="checkbox" class="paste-dup" data-line="${row.line}"${pasteDup.has(row.line) ? ' checked' : ''}> Vẫn ghi: ${row.duplicate.line
-          ? `giống dòng ${row.duplicate.line} trong bảng này (cùng số tiền, ghi chú, ngày gần nhau)`
-          : `có thể đã ghi rồi (${escape(row.duplicate.pid ?? 'phiếu')} cùng số tiền, ngày ${escape(dateText(row.duplicate.date))})`}</label>` : '',
-        row.doubt && (!row.duplicate || pasteDup.has(row.line)) ? `<label class="paste-flag"><input type="checkbox" class="paste-ok" data-line="${row.line}"${pasteOk.has(row.line) ? ' checked' : ''}> Đúng số này. ${escape(row.doubtText)}</label>` : '',
-      ].filter(Boolean).join('');
-      const skipped = row.duplicate && !pasteDup.has(row.line);
-      // Ngày bằng chữ cạnh ngày số (review #676 lần 2): bảng ghi tháng/ngày mà cả hai phần ≤ 12 máy không nhận ra, người nhìn chữ thì thấy.
-      const day = `${Number(row.date.slice(8))} tháng ${Number(row.date.slice(5, 7))}`;
-      return `<li${skipped ? ' class="paste-skip"' : ''}>Dòng ${row.line}: ${escape(dateText(row.date))} <span class="paste-day">(${day})</span>${row.maybeSwapped ? ' <b class="paste-date-mark">(kiểm ngày/tháng)</b>' : ''} · <b>${fmt(row.amountVnd.toString())} đ</b> · ${escape(CongNoFormat.methodLabel(row.method))}${row.reference ? ` · ${escape(row.reference)}` : ''}${skipped ? ' · <b>không ghi</b>' : ''}${marks}</li>`;
-    }
-    function paintPaste() {
-      const plan = pastePlan(), box = $('.paste-preview'), save = $('.paste-save');
-      $('.paste-error').textContent = '';
-      if (!$('.paste-receipts').value.trim()) { box.innerHTML = ''; save.disabled = true; save.textContent = 'Ghi phiếu'; return; }
-      const total = plan.send.reduce((sum, row) => sum + row.amountVnd, 0n);
-      const money = model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, total.toString());
-      // Cảnh báo ngày chỉ hiện khi bảng có dấu hiệu tháng/ngày; không có thì bỏ dấu "(kiểm ngày/tháng)" ở từng dòng cho đỡ rối.
-      const swapped = plan.warnings.some(text => text.includes('tháng/ngày'));
-      for (const row of plan.rows) row.maybeSwapped &&= swapped;
-      box.innerHTML = (plan.errors.length ? `<ul class="paste-errors">${plan.errors.map(text => `<li>${escape(text)}</li>`).join('')}</ul><p class="entry-note">Sửa các dòng lỗi trên Sheet rồi chép, dán lại. Còn dòng lỗi thì chưa ghi phiếu nào.</p>` : '')
-        + plan.warnings.map(text => `<p class="entry-note paste-warn">${escape(text)}</p>`).join('')
-        + (plan.rows.length ? `<p class="paste-sum">${plan.send.length} phiếu, tổng <b>${fmt(total.toString())} đ</b>. Tổng còn nợ: ${CongNoFormat.money(money.beforeVnd, { unit: true })} → <b>${CongNoFormat.money(money.afterVnd, { unit: true })}</b>.</p><ol class="paste-rows">${plan.rows.map(pasteRow).join('')}</ol>` : '')
-        + (plan.unchecked.length ? `<p class="entry-note">Bấm "Đúng số này" ở dòng ${plan.unchecked.map(row => row.line).join(', ')} rồi mới ghi được.`
-          + (plan.unchecked.length > 1 ? ' <button type="button" class="paste-ok-all">Đúng cả bảng</button>' : '') + '</p>' : '');
-      // Khóa bản xem trước: lúc bấm Ghi, danh sách và sổ phải đúng như bản người đang nhìn (review #676 lần 2).
-      pasteShown = { sig: pasteSig(plan), version: ctx.snapshot?.version ?? null };
-      save.disabled = Boolean(plan.errors.length) || !plan.send.length || Boolean(plan.unchecked.length) || pasteBusy;
-      save.textContent = plan.send.length ? `Ghi ${plan.send.length} phiếu` : 'Ghi phiếu';
-    }
-    let pasteShown = null;
-    const pasteSig = plan => JSON.stringify(plan.send.map(row => [row.line, row.date, row.method, row.amountVnd.toString(), row.reference]));
-    async function savePaste() {
-      if (pasteBusy) return;
-      const plan = pastePlan();
-      if (plan.errors.length || !plan.send.length || plan.unchecked.length) return;
-      if (!pasteShown || pasteShown.sig !== pasteSig(plan) || pasteShown.version !== (ctx.snapshot?.version ?? null)) {
-        // Sổ hay bảng đổi sau bản xem trước: không ghi theo danh sách khác cái người đã đọc. Vẽ lại bản xem trước, người bấm lại.
-        paintPaste();
-        $('.paste-error').textContent = 'Sổ vừa thay đổi sau bản xem trước. Xem lại danh sách và số trước → sau rồi bấm Ghi lần nữa.';
-        return;
-      }
-      if (api.hasPending()) { $('.paste-error').textContent = 'Còn thao tác khác chưa xong hoặc chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi bấm Ghi.'; return; }
-      const lines = $('.paste-receipts').value.replace(/\r\n?/g, '\n').split('\n');
-      pasteBusy = true;
-      $('.paste-save').disabled = true;
-      let outcome;
-      try {
-        outcome = await api.submitSeries('receipt', plan.send.map(row => ({ date: row.date, method: row.method, amount_vnd: row.amountVnd.toString(),
-          ...(row.reference ? { reference: row.reference } : {}) })), 'phiếu');
-      } catch (error) { $('.paste-error').textContent = error.message; $('.paste-save').disabled = false; return; }
-      finally { pasteBusy = false; }
-      pasteOk.clear(); pasteDup.clear();
-      settlePaste(outcome, plan.send, lines);
-    }
-    // Kết quả chuỗi ghi: xong thì đóng khung; bị từ chối thì để lại dòng chưa ghi; chưa rõ thì xóa ô dán (chuỗi còn giữ ở sổ) và
-    // cho Thử lại ngay trong khung: gửi lại đúng lệnh chưa rõ rồi ghi nốt các dòng sau, không ghi hai lần.
-    function settlePaste(outcome, rows, lines) {
-      if (outcome?.status === 'saved') {
-        $('.paste-receipts').value = '';
-        paintPaste();
-        showStep('form');
-        if (!isOpen()) return;   // đã đóng hộp đi làm việc khác, như một phiếu (done)
-        closeBox();
-        ctx.showMonth(monthKey(rows[rows.length - 1].date));
-        focusOpener();
-        return;
-      }
-      if (outcome?.status === 'stopped') {
-        // Dòng đã ghi rời khỏi ô; dòng lỗi và các dòng sau ở lại để sửa rồi ghi tiếp (không ghi lại dòng đã lưu).
-        const failed = rows[outcome.done];
-        $('.paste-receipts').value = lines ? rows.slice(outcome.done).map(row => lines[row.line - 1]).join('\n') : '';
-        paintPaste();
-        $('.paste-error').textContent = `Đã ghi ${outcome.done}/${outcome.total} phiếu. Dòng ${failed.line} (${dateText(failed.date)}, ${fmt(failed.amountVnd.toString())} đ) không ghi được: ${String(outcome.result?.message || 'máy chủ từ chối').replace(/\.$/, '')}.${lines ? ' Các dòng chưa ghi còn trong ô.' : ' Dán lại từ dòng này.'}`;
-        $('.paste-receipts').focus();
-        return;
-      }
-      pasteRetry = rows;
-      $('.paste-receipts').value = '';
-      paintPaste();
-      $('.paste-error').innerHTML = `Đã ghi ${outcome?.done ?? 0}/${rows.length} phiếu; phiếu tiếp theo chưa rõ đã lưu (mất kết nối). Bấm Thử lại: máy ghi nốt các dòng còn lại, không ghi hai lần. Đừng dán lại. <button type="button" class="paste-retry">Thử lại</button>`;
-      $('.paste-retry').focus();
-    }
-    let pasteRetry = null;   // các dòng của chuỗi chưa rõ, để báo kết quả sau Thử lại
-    async function retryPaste() {
-      if (!pasteRetry || pasteBusy) return;
-      const rows = pasteRetry;
-      pasteBusy = true;
-      $('.paste-retry').disabled = true;
-      try { await api.retry(); } catch (error) {
-        // Thử lại lỗi (lệnh khác đang chạy, mất mạng nữa): giữ nút Thử lại, chuỗi vẫn chưa rõ.
-        $('.paste-error').innerHTML = `${escape(error.message)} Phiếu tiếp theo vẫn chưa rõ đã lưu. <button type="button" class="paste-retry">Thử lại</button>`;
-        return;
-      } finally { pasteBusy = false; }
-      if (api.lastOutcome()?.status === 'unknown') {
-        $('.paste-error').innerHTML = 'Vẫn chưa rõ phiếu đã lưu chưa (mất kết nối). Bấm Thử lại lần nữa: phiếu không bị ghi hai lần. <button type="button" class="paste-retry">Thử lại</button>';
-        $('.paste-retry').focus();
-        return;
-      }
-      pasteRetry = null;
-      settlePaste(api.lastOutcome(), rows, null);
-    }
-    async function click(button) {
-      if (button.matches('.paste-back')) { showStep('form'); $('.entry-more>summary').focus(); }
-      else if (button.matches('.paste-save')) await savePaste();
-      else if (button.matches('.paste-ok-all')) { for (const row of pastePlan().unchecked) pasteOk.add(row.line); paintPaste(); $('.paste-save').focus(); }
-      else if (button.matches('.paste-retry')) await retryPaste();
-    }
-    function input(target) {
-      if (target.matches('.paste-receipts')) { pasteOk.clear(); pasteDup.clear(); paintPaste(); return; }
-      if (!target.matches('.paste-ok,.paste-dup')) return;
-      const set = target.matches('.paste-ok') ? pasteOk : pasteDup, line = Number(target.dataset.line);
-      if (target.checked) set.add(line); else set.delete(line);
-      paintPaste();
-      $(`.${target.className}[data-line="${line}"]`)?.focus();
-    }
-    return { html, paint: paintPaste, click, input };
-  };
-};
-;
 /* Sổ khách V7 bản live — hộp Ghi phiếu thu (SO-GON-04, SO-KHACH-MOT-TO-01 (8)). Hộp chặn giữa màn, hai bước trong cùng một khung;
  * nằm ngoài #app nên vẽ lại sổ không mất chữ đang gõ. Enter ở ô nhập (hoặc nút Xem lại) chỉ sang bước xem lại, chưa gửi lệnh;
  * nút Ghi phiếu mới gửi đúng một lệnh, cú bấm thứ hai của một lần bấm đúp thì bỏ qua. Ghi xong: tháng của phiếu hiện chi tiết, dòng
@@ -12136,11 +11929,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 (window.SoKhachV7LiveParts ??= {}).entry = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, methods, moneyText,
-    referenceFields, showNotice, submit, pasteStep } = ctx;
+    referenceFields, showNotice, submit } = ctx;
   // Khóa nháp ảnh chứng từ của khung (so-khach-v7-images-ui.js giữ ảnh theo khóa này tới khi phiếu ghi xong).
   const KEY = 'phieu-moi';
   const VOID_REASON = 'Ghi nhầm, hủy ngay sau khi ghi';
-  let step = 'form';     // 'form' | 'review' | 'paste'
+  let step = 'form';     // 'form' | 'review'
   let review = null;     // { date, method, amount, reference } đã kiểm, chờ bấm Ghi phiếu
   let saving = false;
   let lastSaved = null;  // { pid, date, amount, duplicate, imageText, todo, allocations, untilBook } cho băng kết quả
@@ -12170,9 +11963,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô); hộp Một lần chuyển cho nhiều sổ dùng cùng hàm, không có Cấn trừ.
   const methodPicker = (cls, list) => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${list.map((method, index) =>
     `<label><input type="radio" class="${cls}" name="${cls}" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
-  // Bước dán nhiều phiếu (so-khach-v7-entry-paste-ui.js) mượn khung, bước và tiêu điểm của hộp này.
-  const paste = pasteStep({ $, isOpen, showStep, closeBox: () => showBox(drawer, false), focusOpener });
-  const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu', paste: 'Dán nhiều phiếu thu' };
+  const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu' };
   // Người dùng chốt 23/12/2026: bớt chữ ở bước nhập. Ô tự nói nó là gì (gợi ý trong ô, chữ "đ", dạng ngày) nên nhãn chỉ còn cho máy đọc
   // màn hình; bước xem lại vẫn gọi tên từng ô trước khi ghi.
   const formHtml = () => `<header><div><h2 id="entry-title"></h2><p class="entry-who"><span class="entry-customer"></span><b class="entry-kept" hidden>Nháp chưa ghi</b></p></div><button type="button" class="entry-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -12186,10 +11977,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label class="sr-only" for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" placeholder="Ghi chú" maxlength="500" autocomplete="off"><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
+      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
         <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
-    </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
-    ${paste.html}</div>`;
+    </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div></div>`;
   const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
   // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ; mở lại thì đầu hộp nói còn nháp và có nút Xóa nháp. Đang gõ lần đầu thì chưa có gì
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
@@ -12208,7 +11998,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     closeMenu();
     $('#entry-title').textContent = TITLES[next];
     $('.entry-kept').hidden = !kept || next !== 'form';
-    for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review'], ['paste', '.entry-paste']]) $(selector).hidden = next !== name;
+    for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review']]) $(selector).hidden = next !== name;
     $('.entry-body').scrollTop = 0;
   }
 
@@ -12223,7 +12013,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     showBox(drawer, true);
     paintImages();
     showStep(step);
-    $(step === 'review' ? '.entry-sum' : step === 'paste' ? '.paste-receipts' : '.receipt-amount').focus();
+    $(step === 'review' ? '.entry-sum' : '.receipt-amount').focus();
   }
   // Trả tiêu điểm về nút vừa mở hộp: nút cuối khối phiếu thu, hoặc nút ở dải tháng khi khối đó đã cuộn qua. Không cuộn trang.
   let opener = '.entry-open';
@@ -12345,7 +12135,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + fact('Ngày thu', `${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}${key === ctx.shownMonthKey(data) ? '' : ` · vào sổ T${monthLabel(key)}`}`)
       + `${review.reference ? fact('Ghi chú', escape(review.reference)) : ''}${images ? fact('Chứng từ', `${images} ảnh`) : ''}</dl>`
       + (dup ? ask('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', `Đã có ${review.dup} cùng số tiền, ngày ${dupFacts.join(' · ')}`) : '')
-      // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải tích "Đúng số này" mới ghi.
+      // Số nghi nhầm đơn vị (receiptDoubt): phải tích "Đúng số này" mới ghi.
       + (model.receiptDoubt(review.amount) ? ask('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
       + `<p class="cell-error entry-error" role="alert"></p><div class="entry-foot"><p class="entry-due"><span>Còn nợ hiện tại ${ctx.openTag(data)}</span><span class="entry-change">${debt(plan.beforeVnd)}<span class="sr-only"> sau phiếu này: </span><i aria-hidden="true">→</i><b>${debt(plan.afterVnd)}</b></span></p>`
       + '<div class="entry-actions"><button type="button" class="entry-back">Sửa lại</button><button type="button" class="receipt-save">Ghi phiếu</button></div></div>';
@@ -12383,13 +12173,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       else $('.entry-error').innerHTML = ownWaiting;
       return;
     }
-    // Phiếu nghi trùng (PHIEU-TRUNG-01, cùng luật dán nhiều phiếu): phải tích "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
+    // Phiếu nghi trùng (PHIEU-TRUNG-01): phải tích "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
     if (review.dup && review.dupOk !== review.dup) {
       $('.entry-error').textContent = 'Tích "Vẫn ghi, đây là lần trả khác" thì mới ghi được.';
       $('.entry-dup-ok')?.focus();
       return;
     }
-    // Số nghi nhầm đơn vị (receiptDoubt, cùng luật dán nhiều phiếu): phải tích "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
+    // Số nghi nhầm đơn vị (receiptDoubt): phải tích "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
     // xem lại, sổ đổi rồi vẽ lại bước xem lại thì không phải tích lại.
     if (model.receiptDoubt(review.amount) && !review.doubtOk) {
       $('.entry-error').textContent = 'Tích "Đúng số này" thì mới ghi được.';
@@ -12528,14 +12318,12 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (button.matches('.entry-close')) close();
       else if (button.matches('.entry-next')) await next();
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
-      else if (button.matches('.entry-paste-open')) { showStep('paste'); paste.paint(); $('.paste-receipts').focus(); }
       else if (button.matches('.entry-offset')) {
         closeMenu();
         $('.receipt-method[value="CẤN TRỪ"]').checked = true;
         paintDraft();
         await ctx.openOffsetSource($('.entry-form'));
       }
-      else if (button.closest('.entry-paste')) await paste.click(button);
       else if (button.matches('.entry-split')) {
         // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.
         // Phiếu chưa rõ đã lưu thì xử lý trước, như nút Sửa lại.
@@ -12576,7 +12364,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
           return;
         }
         if (step === 'review') { review = null; showStep('form'); $('.receipt-amount').focus(); }
-        else if (step === 'paste') { showStep('form'); $('.entry-more>summary').focus(); }
         else close();
         return;
       }
@@ -12585,7 +12372,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     });
     drawer.addEventListener('input', event => {
       // Sửa ô thì lỗi cũ của ô đó tắt ngay (không đợi lần Xem lại sau); số tiền hiện số đã hiểu có nhóm nghìn.
-      if (event.target.closest('.entry-paste')) { paste.input(event.target); return; }
       if (event.target.matches('.entry-doubt-ok') && review) { review.doubtOk = event.target.checked; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.entry-dup-ok') && review) { review.dupOk = event.target.checked ? review.dup : null; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.receipt-date')) { autoDay = false; $('.receipt-date-error').textContent = ''; }

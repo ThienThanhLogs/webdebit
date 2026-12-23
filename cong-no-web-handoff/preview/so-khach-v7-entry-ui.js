@@ -7,11 +7,11 @@
 (window.SoKhachV7LiveParts ??= {}).entry = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, methods, moneyText,
-    referenceFields, showNotice, submit, pasteStep } = ctx;
+    referenceFields, showNotice, submit } = ctx;
   // Khóa nháp ảnh chứng từ của khung (so-khach-v7-images-ui.js giữ ảnh theo khóa này tới khi phiếu ghi xong).
   const KEY = 'phieu-moi';
   const VOID_REASON = 'Ghi nhầm, hủy ngay sau khi ghi';
-  let step = 'form';     // 'form' | 'review' | 'paste'
+  let step = 'form';     // 'form' | 'review'
   let review = null;     // { date, method, amount, reference } đã kiểm, chờ bấm Ghi phiếu
   let saving = false;
   let lastSaved = null;  // { pid, date, amount, duplicate, imageText, todo, allocations, untilBook } cho băng kết quả
@@ -41,9 +41,7 @@
   // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô); hộp Một lần chuyển cho nhiều sổ dùng cùng hàm, không có Cấn trừ.
   const methodPicker = (cls, list) => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${list.map((method, index) =>
     `<label><input type="radio" class="${cls}" name="${cls}" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
-  // Bước dán nhiều phiếu (so-khach-v7-entry-paste-ui.js) mượn khung, bước và tiêu điểm của hộp này.
-  const paste = pasteStep({ $, isOpen, showStep, closeBox: () => showBox(drawer, false), focusOpener });
-  const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu', paste: 'Dán nhiều phiếu thu' };
+  const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu' };
   // Người dùng chốt 23/12/2026: bớt chữ ở bước nhập. Ô tự nói nó là gì (gợi ý trong ô, chữ "đ", dạng ngày) nên nhãn chỉ còn cho máy đọc
   // màn hình; bước xem lại vẫn gọi tên từng ô trước khi ghi.
   const formHtml = () => `<header><div><h2 id="entry-title"></h2><p class="entry-who"><span class="entry-customer"></span><b class="entry-kept" hidden>Nháp chưa ghi</b></p></div><button type="button" class="entry-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -57,10 +55,9 @@
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label class="sr-only" for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" placeholder="Ghi chú" maxlength="500" autocomplete="off"><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
+      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
         <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
-    </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
-    ${paste.html}</div>`;
+    </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div></div>`;
   const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
   // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ; mở lại thì đầu hộp nói còn nháp và có nút Xóa nháp. Đang gõ lần đầu thì chưa có gì
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
@@ -79,7 +76,7 @@
     closeMenu();
     $('#entry-title').textContent = TITLES[next];
     $('.entry-kept').hidden = !kept || next !== 'form';
-    for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review'], ['paste', '.entry-paste']]) $(selector).hidden = next !== name;
+    for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review']]) $(selector).hidden = next !== name;
     $('.entry-body').scrollTop = 0;
   }
 
@@ -94,7 +91,7 @@
     showBox(drawer, true);
     paintImages();
     showStep(step);
-    $(step === 'review' ? '.entry-sum' : step === 'paste' ? '.paste-receipts' : '.receipt-amount').focus();
+    $(step === 'review' ? '.entry-sum' : '.receipt-amount').focus();
   }
   // Trả tiêu điểm về nút vừa mở hộp: nút cuối khối phiếu thu, hoặc nút ở dải tháng khi khối đó đã cuộn qua. Không cuộn trang.
   let opener = '.entry-open';
@@ -216,7 +213,7 @@
       + fact('Ngày thu', `${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}${key === ctx.shownMonthKey(data) ? '' : ` · vào sổ T${monthLabel(key)}`}`)
       + `${review.reference ? fact('Ghi chú', escape(review.reference)) : ''}${images ? fact('Chứng từ', `${images} ảnh`) : ''}</dl>`
       + (dup ? ask('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', `Đã có ${review.dup} cùng số tiền, ngày ${dupFacts.join(' · ')}`) : '')
-      // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải tích "Đúng số này" mới ghi.
+      // Số nghi nhầm đơn vị (receiptDoubt): phải tích "Đúng số này" mới ghi.
       + (model.receiptDoubt(review.amount) ? ask('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
       + `<p class="cell-error entry-error" role="alert"></p><div class="entry-foot"><p class="entry-due"><span>Còn nợ hiện tại ${ctx.openTag(data)}</span><span class="entry-change">${debt(plan.beforeVnd)}<span class="sr-only"> sau phiếu này: </span><i aria-hidden="true">→</i><b>${debt(plan.afterVnd)}</b></span></p>`
       + '<div class="entry-actions"><button type="button" class="entry-back">Sửa lại</button><button type="button" class="receipt-save">Ghi phiếu</button></div></div>';
@@ -254,13 +251,13 @@
       else $('.entry-error').innerHTML = ownWaiting;
       return;
     }
-    // Phiếu nghi trùng (PHIEU-TRUNG-01, cùng luật dán nhiều phiếu): phải tích "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
+    // Phiếu nghi trùng (PHIEU-TRUNG-01): phải tích "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
     if (review.dup && review.dupOk !== review.dup) {
       $('.entry-error').textContent = 'Tích "Vẫn ghi, đây là lần trả khác" thì mới ghi được.';
       $('.entry-dup-ok')?.focus();
       return;
     }
-    // Số nghi nhầm đơn vị (receiptDoubt, cùng luật dán nhiều phiếu): phải tích "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
+    // Số nghi nhầm đơn vị (receiptDoubt): phải tích "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
     // xem lại, sổ đổi rồi vẽ lại bước xem lại thì không phải tích lại.
     if (model.receiptDoubt(review.amount) && !review.doubtOk) {
       $('.entry-error').textContent = 'Tích "Đúng số này" thì mới ghi được.';
@@ -399,14 +396,12 @@
       if (button.matches('.entry-close')) close();
       else if (button.matches('.entry-next')) await next();
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
-      else if (button.matches('.entry-paste-open')) { showStep('paste'); paste.paint(); $('.paste-receipts').focus(); }
       else if (button.matches('.entry-offset')) {
         closeMenu();
         $('.receipt-method[value="CẤN TRỪ"]').checked = true;
         paintDraft();
         await ctx.openOffsetSource($('.entry-form'));
       }
-      else if (button.closest('.entry-paste')) await paste.click(button);
       else if (button.matches('.entry-split')) {
         // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.
         // Phiếu chưa rõ đã lưu thì xử lý trước, như nút Sửa lại.
@@ -447,7 +442,6 @@
           return;
         }
         if (step === 'review') { review = null; showStep('form'); $('.receipt-amount').focus(); }
-        else if (step === 'paste') { showStep('form'); $('.entry-more>summary').focus(); }
         else close();
         return;
       }
@@ -456,7 +450,6 @@
     });
     drawer.addEventListener('input', event => {
       // Sửa ô thì lỗi cũ của ô đó tắt ngay (không đợi lần Xem lại sau); số tiền hiện số đã hiểu có nhóm nghìn.
-      if (event.target.closest('.entry-paste')) { paste.input(event.target); return; }
       if (event.target.matches('.entry-doubt-ok') && review) { review.doubtOk = event.target.checked; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.entry-dup-ok') && review) { review.dupOk = event.target.checked ? review.dup : null; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.receipt-date')) { autoDay = false; $('.receipt-date-error').textContent = ''; }

@@ -38,7 +38,7 @@ const SoKhachV7Model = (() => {
   }
 
   // Phiếu thu hợp lý từ 100.000 đ tới 1 tỷ đ (review #676 lần 2: khoản trả lẻ dưới 1 triệu là thật). Ngoài khoảng đó thường là
-  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Dùng chung cho khung một phiếu và dán nhiều phiếu; chỉ hỏi, máy chủ không chặn.
+  // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Chỉ hỏi, máy chủ không chặn.
   const RECEIPT_LOW = 100000n;
   function receiptDoubt(value) {
     const amount = typeof value === "bigint" ? value : vnd(String(value));
@@ -589,18 +589,9 @@ const SoKhachV7Model = (() => {
     return { ...base, ok: true, parts: parts.map((part, index) => ({ customerId: part.customerId, amountVnd: amounts[index] })) };
   }
 
-  /** Dán nhiều phiếu thu vào một sổ (PHIEU-WEB-01 mục 3), cùng cách đọc bảng dán Tab của cột giá: mỗi dòng một phiếu. Cột cố
-   *  định theo Tab, ô trống giữ chỗ: 1 ngày trả (d/m/yyyy), 2 số tiền, 3 hình thức (trống là THU TIỀN; THU TIỀN, ỨNG TRƯỚC, KHÁC),
-   *  4 trở đi tham chiếu (nối bằng " · "). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề. CẤN TRỪ không dán được.
-   *  `receipts`: phiếu đang có trong sổ (bản GET), để đánh dấu dòng có thể đã ghi (nearReceipt: cùng số tiền, ngày cách ≤ 31 ngày).
-   *  Trả { rows: [{ line, date, method, amountVnd, reference, doubt, doubtText, maybeSwapped, duplicate }], errors, warnings }.
-   *  `doubt` theo luật hỏi lại của phiếu thu (receiptDoubt, như khung một phiếu): dưới 100.000 đ hay trên 1 tỷ đ thì người xác nhận.
-   *  `duplicate`: { pid, date } khi sổ đã có phiếu giống, { line, date } khi một dòng trước trong cùng bảng giống (cùng số tiền,
-   *  ngày cách ≤ 31 ngày, cùng tham chiếu); nhiều phiếu giống thì lấy phiếu ngày gần nhất. */
-  const PASTE_METHODS = ["THU TIỀN", "ỨNG TRƯỚC", "KHÁC"];
   /** Phiếu nghi trùng (PHIEU-TRUNG-01, M4 của UX-NEN-01): phiếu chưa hủy cùng số tiền, ngày trả cách không quá 31 ngày. Ca thật
-   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Khung một phiếu (bước xem lại) và
-   *  dán nhiều phiếu dùng chung luật này. */
+   *  1/12/2026: người nhập ghi lại một lần trả đã ghi từ trước, ngày lệch 21 ngày, hủy sau 3 phút. Bước xem lại của khung ghi
+   *  phiếu hỏi theo luật này. */
   const RECEIPT_DUPLICATE_DAYS = 31;
   const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
   /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. @returns {{ pid?: unknown, date: string } | null} */
@@ -615,50 +606,6 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [] } = {}) {
-    const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
-    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    const rows = [], errors = [], warnings = [];
-    let monthFirst = /** @type {number | null} */ (null);   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
-    for (const [index, raw] of lines.entries()) {
-      const line = index + 1;
-      const cells = raw.split("\t").map(cell => cell.trim());
-      if (!cells.some(Boolean)) continue;
-      const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cells[0]);
-      let date;
-      try { date = parseCellEdit("event_date", cells[0], null); } catch {
-        if (!rows.length && !errors.length && !/\d/.test(cells[0])) continue;   // dòng tiêu đề
-        if (parts && Number(parts[1]) <= 12 && Number(parts[2]) > 12) monthFirst ??= line;
-        errors.push(`Dòng ${line}: ngày “${cells[0]}” phải dạng dd/mm/yyyy.`);
-        continue;
-      }
-      if (todayIso && date > todayIso) { errors.push(`Dòng ${line}: ngày ${cells[0]} sau hôm nay.`); continue; }
-      let amount;
-      try { amount = parseVnd(String(cells[1] ?? "").replace(/\s*(đ|₫|vnđ|vnd)$/i, "")); } catch { amount = null; }
-      if (amount === null || amount <= 0n || amount > 9223372036854775807n) { errors.push(`Dòng ${line}: “${cells[1] ?? ""}” không đọc được thành số tiền.`); continue; }
-      const kind = cells[2] ?? "";
-      const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
-      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu.`); continue; }
-      if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
-      const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
-      const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
-      const near = nearReceipt(receipts, amount, date);
-      const twin = rows.filter(row => row.amountVnd === amount && row.reference === reference && daysApart(row.date, date) <= RECEIPT_DUPLICATE_DAYS)
-        .sort((a, b) => daysApart(a.date, date) - daysApart(b.date, date))[0];
-      rows.push({ line, date, method, amountVnd: amount, reference, doubt: receiptDoubt(amount), doubtText: receiptDoubtText(amount),
-        maybeSwapped: day <= 12 && month <= 12 && day !== month,
-        duplicate: near ? { pid: near.pid ?? null, date: near.date } : twin ? { line: twin.line, date: twin.date } : null });
-    }
-    if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, ghi chú nếu có) rồi dán.");
-    const swapped = rows.filter(row => row.maybeSwapped);
-    if (monthFirst && swapped.length) {
-      warnings.push(`Dòng ${monthFirst} ghi ngày kiểu tháng/ngày: bảng có thể đang ghi tháng trước ngày. Kiểm ngày của dòng ${swapped.map(row => row.line).join(", ")} (cả ngày và tháng đều ≤ 12, máy đọc là ngày/tháng).`);
-    }
-    const months = [...new Set(rows.map(row => row.date.slice(0, 7)))].sort();
-    if (months.length > 1) warnings.push(`Các phiếu nằm ở ${months.length} tháng: ${months.map(key => `${Number(key.slice(5))}/${key.slice(0, 4)}`).join(", ")}. Kiểm lại nếu đây là một lần chép.`);
-    return { rows, errors, warnings };
-  }
-
   function offsetErrorMessage(code, detail) {
     if (code === "OFFSET_EXCEEDS_CREDIT") {
       const credit = detail && typeof detail.available_credit_vnd === "string" ? vnd(detail.available_credit_vnd) : null;
@@ -1351,7 +1298,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    priceTableChange, planReceiptPreview, planReceiptSplit, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

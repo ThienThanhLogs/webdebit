@@ -23,4 +23,4 @@ Số đếm trên `hao` cùng ngày (chỉ đọc): người nhập đã ghi 86 
 ĐÃ CHỐT. Thay ý "chọn `CẤN TRỪ` thì phải chọn sổ lấy tiền" và "giữ lựa chọn Ngoài sổ" của [`CT-2SO`](ct-2so.md); luật tiền, chặn vượt dư, hủy cả cặp của CT-2SO giữ nguyên. Không đổi máy chủ, schema hay phiếu đã ghi.
 
 - Đã thu và Bảng thu cộng mọi hình thức, kể cả Cấn trừ, như trước.
-- Dán nhiều phiếu và chia cho nhiều sổ vẫn không nhận Cấn trừ.
+- Chia cho nhiều sổ vẫn không nhận Cấn trừ.

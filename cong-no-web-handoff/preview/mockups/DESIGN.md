@@ -244,7 +244,7 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
    - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
-   - Dùng khi: tạo bản ghi tiền mới: phiếu thu, dán nhiều phiếu, cấn trừ hai sổ.
+   - Dùng khi: tạo bản ghi tiền mới: phiếu thu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).
    - Bắt buộc: hai bước cùng một khung, hàng nút đứng yên, bấm đúp ở bước đầu không làm ghi; bảng tóm tắt từng dòng (số tiền to nhất, hình thức, ngày, ghi chú, chứng từ, tháng của phiếu khi khác tháng đang xem); tổng còn nợ trước → sau do model tính, đứng ngay trên nút; nghi trùng hay nghi nhầm đơn vị thì phải tích ô "Vẫn ghi" / "Đúng số này" mới ghi được; tiêu điểm vào bảng tóm tắt, không vào nút Ghi, để Enter hai lần không ghi luôn; hai nút "Sửa lại" và "Ghi phiếu"; sổ tạm ngưng tự cập nhật khi khung đang mở để số trước → sau không đổi dưới tay.
 4. **Hộp giữa màn có số tính thử** (`so-khach-v7-row-ask-ui.js`)

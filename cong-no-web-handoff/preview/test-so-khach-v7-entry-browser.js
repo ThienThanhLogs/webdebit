@@ -36,6 +36,7 @@ test('Ghi phiếu thu: một nút ở khối phiếu thu, Enter ra bước xem l
   for (const name of ['Số tiền', 'Ngày thu', 'Ghi chú']) assert.equal(await drawer(page).getByRole('textbox', { name, exact: true }).count(), 1, name);
   for (const name of ['Đóng', 'Thêm ảnh chứng từ']) assert.equal(await drawer(page).getByRole('button', { name, exact: true }).count(), 1, name);
   assert.equal(await drawer(page).locator('.entry-more > summary').getAttribute('aria-label'), 'Thao tác khác');
+  assert.deepEqual(await drawer(page).locator('.entry-more-menu button').allTextContents(), ['Chia cho nhiều sổ…', 'Cấn trừ từ sổ khác…']);
   await drawer(page).locator('.receipt-amount').fill('50.000.000');
   await drawer(page).locator('.receipt-reference').fill('CK 123');
   await drawer(page).locator('.receipt-reference').press('Enter');

@@ -73,10 +73,10 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 | Ca | Làm thế nào |
 | --- | --- |
 | Không biết khách trả ngày nào | Trong khung Ghi phiếu thu, tích **Không rõ ngày**, chọn tháng. Phiếu ghi ngày cuối tháng đó, ghi chú có đuôi "(ngày tượng trưng)" ([`PHIEU-WEB-01`](decisions/phieu-web-01.md) mục 1) |
-| Một lần chuyển trả cho nhiều sổ | Trong khung Ghi phiếu thu, **Thao tác khác**, **Chia cho nhiều sổ…**: nhập tổng tiền, thêm sổ, chia từng phần. Tổng các phần phải bằng tổng chuyển. Mỗi sổ thành một phiếu riêng. Đang chia dở mà đóng thì chọn "Đóng, ghi sau", đừng bỏ rồi chia lại |
-| Nhiều phiếu một sổ | Trong khung Ghi phiếu thu, **Thao tác khác**, **Dán nhiều phiếu…**: chép từ Sheet các cột Ngày thu · Số tiền · Hình thức · Ghi chú, dán, xem trước, ghi. Còn dòng lỗi thì không ghi dòng nào |
+| Một lần chuyển trả cho nhiều sổ | Trong khung Ghi phiếu thu, **⋯**, **Chia cho nhiều sổ…**: nhập tổng tiền, thêm sổ, chia từng phần. Tổng các phần phải bằng tổng chuyển. Mỗi sổ thành một phiếu riêng. Đang chia dở mà đóng thì chọn "Đóng, ghi sau", đừng bỏ rồi chia lại |
 | Khách gửi ảnh chuyển khoản trong Zalo | Mở sổ của khách, bấm **+ Ghi phiếu thu** (bài 5), gõ ngày, số tiền, ghi chú theo ảnh. Trang Thu chi chỉ quản lý ([`QUYEN-01`](decisions/quyen-01.md), từ 30/11/2026) |
-| Cấn trừ giữa hai sổ | Khung Ghi phiếu thu, hình thức CẤN TRỪ, chọn sổ lấy tiền. Cần ngày cụ thể |
+| Khách trả bằng cấn trừ | Khung Ghi phiếu thu, hình thức **Cấn trừ**, ghi như phiếu thường ([`CAN-TRU-NHAN-01`](decisions/can-tru-nhan-01.md)) |
+| Lấy tiền dư của sổ khác | Khung Ghi phiếu thu, **⋯**, **Cấn trừ từ sổ khác…**, chọn sổ. Cần ngày cụ thể |
 
 ## Bài 7 — Sửa ở tháng cũ (chỉ khi có ca thật)
 

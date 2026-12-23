@@ -28,6 +28,8 @@ Từ 1/12/2026 mọi phiếu thu nhập trên web ([`WEB-CHINH-01`](web-chinh-01
    - Kiểm trùng khi không tham chiếu so cả dòng thu sổ gốc lẫn phiếu web.
    - Phiếu không rõ ngày không đi đường này: chia nhiều sổ cần ngày cụ thể.
 
+> **Mục 3 bỏ từ 23/12/2026.** Người dùng, chat: "user also dont use this: because we dont use sheet anymore". Đếm trên `hao` (chỉ đọc): từ khi có nút (25/11/2026) không có lần nào ghi nhiều phiếu liền nhau vào một sổ. Đã xóa nút, bước dán và `parseReceiptPaste`; phiếu đã ghi không đổi. Luật hỏi lại số lạ và phiếu nghi trùng của khung một phiếu giữ nguyên. Đoạn dưới giữ để tra cứu.
+
 3. **Dán nhiều phiếu vào một sổ.** Nút "Dán nhiều phiếu…" của khung mở ô dán. Người chép từ Sheet các cột theo thứ tự **Ngày trả · Số tiền · Hình thức · Tham chiếu**, cột cố định theo Tab, ô trống giữ chỗ (Hình thức trống là THU TIỀN; ghi được THU TIỀN, ỨNG TRƯỚC, KHÁC; chữ khác là lỗi, không đoán). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề.
    - Trang đọc bảng ở model (`parseReceiptPaste`) và xem trước từng dòng, tổng tiền, tổng còn nợ trước → sau.
    - **Còn dòng lỗi thì không ghi phiếu nào**: ngày sai, ngày sau hôm nay, số tiền không đọc được, hình thức không hiểu. CẤN TRỪ phải ghi từng phiếu vì cần chọn sổ lấy tiền.
