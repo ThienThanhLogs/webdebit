@@ -46,10 +46,11 @@ from v7_ps_queue import load_ps_snapshot, project_ps
 from v7_psql import Psql
 from v7_road_queue import NOTE as ROAD_NOTE
 from v7_road_queue import (
-    build_road_queue,
+    cached_road_queue,
     load_road_snapshot,
     project_choices,
     project_road,
+    road_row_books,
 )
 from v7_sheet_queue import (
     build_queue,
@@ -335,7 +336,7 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                       "suggested_books": suggested})
     # CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet chỉ để xem; dòng người đã gán sang sổ khác thì không còn chờ ở sổ này.
     waiting = [row for row in result.get("waiting_items") or [] if trip_identity(row) not in assigned]
-    removed, cancelled = (sea + road for sea, road in zip((result["removed_items"], result["cancelled_items"]), road_removed(ledger), strict=True))
+    removed, cancelled = (sea + road for sea, road in zip((result["removed_items"], result["cancelled_items"]), road_removed(ledger, customers), strict=True))
     return {**result, "items": items, "new_count": sum(r["sync_state"] == "NEW" and not r["closed"] for r in items),
             "conflict_count": sum(r["sync_state"] == "CONFLICT" and not r["closed"] for r in items),
             "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed), "cancelled_items": cancelled,
@@ -345,23 +346,9 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
 
 
 NO_PRICE_SNAPSHOT: dict = {"rows": [], "sha256": None}   # thiếu bản chụp giá: một đối tượng cố định để bộ nhớ hàng chờ chuyến bộ vẫn trúng
-_ROAD: list = [None, None, None, None]   # [road.json, prices.json, khóa danh sách khách, hàng chờ chuyến bộ]
-_ROAD_LOCK = threading.Lock()
 
 
-def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
-    key = json.dumps(customers, sort_keys=True, ensure_ascii=False, default=str)
-    with _ROAD_LOCK:
-        held_road, held_prices, held_key, held_queue = _ROAD
-        if held_road is road and held_prices is prices and held_key == key:
-            return held_queue
-    queue = build_road_queue(road, prices, customers)
-    with _ROAD_LOCK:
-        _ROAD[:] = [road, prices, key, queue]
-    return queue
-
-
-def road_removed(ledger: dict) -> tuple[list[dict], list[dict]]:
+def road_removed(ledger: dict, customers: list[dict]) -> tuple[list[dict], list[dict]]:
     """Chuyến bộ đồng bộ mà road.json không còn dòng cùng container ±3 ngày (MAY-XOA-CHUYEN-01, bổ sung 12/12/2026): đi chung
     `removed_items` với chuyến biển; dòng bị gạch ngang thì chung `cancelled_items` (BOOKING-GACH-01). Thiếu hay hỏng road.json thì không báo."""
     if not any(trip.get("note") == ROAD_NOTE for trip in ledger.get("trips") or []) or not os.path.exists(ROAD_SNAPSHOT_PATH):
@@ -370,7 +357,14 @@ def road_removed(ledger: dict) -> tuple[list[dict], list[dict]]:
         road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
     except ValueError:
         return [], []
-    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)[:2]
+    row_books = {}
+    if any(row.get("status") == "CANCELLED" for row in road["rows"]):   # chỉ khi có dòng bị gạch mới cần biết dòng khác là của sổ nào
+        try:
+            prices = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH) if os.path.exists(PRICE_SNAPSHOT_PATH) else NO_PRICE_SNAPSHOT
+        except ValueError:
+            prices = NO_PRICE_SNAPSHOT   # thiếu lịch sử tab thì thêm tên chưa rõ sổ, tức thêm chuyến để người chọn
+        row_books = road_row_books(road, cached_road_queue(road, prices, customers), customers)
+    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop"), "row_books": row_books}, ledger, note=ROAD_NOTE)[:2]
 
 
 def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:

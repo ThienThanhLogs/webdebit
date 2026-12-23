@@ -795,6 +795,52 @@ class RemovedSheetTripTests(unittest.TestCase):
             with self.subTest(owner):
                 self.assertEqual(self.ids([crossed, {**live, "customer_name": owner}], [trip]), expected)
 
+    def test_an_owner_name_the_system_cannot_place_leaves_the_choice_to_a_person(self):
+        """Review riêng lượt 2: chữ khác không có nghĩa là khách khác. Tên dẫn tới sổ này thì giữ chuyến, tên lạ thì hỏi người."""
+        trip = self.trip(9, "SAME1", "2026-12-17", "BKOLD", amount_vnd=None)
+        crossed = {**self.crossed("SAME1", "2026-12-17", "BKOLD"), "customer_name": "KHACH A"}
+        live = {**self.ready("SAME1", "2026-12-19", "BKNEW", customer_id=None), "source_row": 77, "review_status": "NEEDS_CUSTOMER",
+                "customer_name": "CTY TNHH KHACH A VN"}
+
+        def answer(old, new, row_books=None):
+            queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), old, new], "row_books": row_books or {}}
+            result = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": [], "events": []})
+            self.assertEqual(result["removed_items"], [])
+            return [item["machine_deletes"] for item in result["cancelled_items"]]
+        self.assertEqual(answer(crossed, live), [False])                     # tên không ứng sổ nào: báo, máy không xóa
+        self.assertEqual(answer(crossed, live, {77: [6, 7]}), [])            # tên dẫn tới sổ này (khách có hai sổ): đổi lịch
+        self.assertEqual(answer(crossed, live, {77: [8]}), [True])           # tên chỉ dẫn tới sổ khác: đúng ca gốc
+        self.assertEqual(answer(crossed, {**live, "event_date": "2026-12-17", "booking": "BKOLD"}), [])   # giống chuyến như nhau: dòng sống thắng
+        self.assertEqual(answer({**crossed, "customer_name": ""}, live), [])   # dòng bị gạch không ghi chủ hàng: không so được, giữ chuyến
+
+    def test_the_queue_says_which_books_an_unplaced_name_leads_to(self):
+        """`row_books` để ngoài `items`: thêm trường vào dòng là đổi dấu vân của mọi chuyến đã Giữ."""
+        rows = [{"source_row": line, "container": f"C{line}", "event_date": "2026-12-17", "customer_name": name, "status": "READY", "commodity": ""}
+                for line, name in ((2, "KHACH HAI SO"), (3, "TEN LA"), (4, "KHACH MOT SO"))]
+        books = [{"id": 7, "name": "HAI SO-SR", "display_name": "KHACH HAI SO", "status": "active", "commodity": "Sầu riêng"},
+                 {"id": 8, "name": "HAI SO-CHUOI", "display_name": "KHACH HAI SO", "status": "active", "commodity": "Chuối"},
+                 {"id": 9, "name": "KHACH MOT SO", "status": "active", "commodity": "Dừa"}]
+        queue = build_queue({"sha256": "a" * 64, "row_count": 3, "rows": rows}, books, BASELINE)
+        self.assertEqual([item["customer_id"] for item in queue["items"]], [None, None, 9])
+        self.assertEqual(queue["row_books"], {2: [7, 8]})
+        self.assertNotIn("row_books", queue["items"][0])
+
+    def test_an_old_crossed_out_row_does_not_stop_a_container_correction(self):
+        """Dòng 15/12 bị gạch; booking sửa số container ở dòng 22/12 của chuyến có giá: sửa tại chỗ (MAY-SUA-CONT-01), không thêm chuyến hai."""
+        priced = self.trip(9, "TYPO1", "2026-12-22", "BKNEW")
+        fixed = self.ready("FIXED1", "2026-12-22", "BKNEW")
+        for name, old in (("dòng gạch của chuyến khác", self.crossed("TYPO1", "2026-12-15", "BKOLD")),
+                          ("dòng gạch không ngày, không booking", self.crossed("TYPO1", None))):
+            with self.subTest(name):
+                result = self.book([old, fixed], [priced])
+                self.assertEqual((result["removed_items"], result["cancelled_items"]), ([], []))
+                self.assertEqual([(item["sync_reason"], item["existing_id"]) for item in result["items"] if item["container"] == "FIXED1"],
+                                 [("CONTAINER_CHANGED", 9)])
+        # Dòng bị gạch mất ngày mà còn đúng số booking của chuyến thì là dòng của chuyến: chuyến cũ để người, dòng mới là chuyến mới.
+        result = self.book([self.crossed("TYPO1", None, "BKNEW"), fixed], [priced])
+        self.assertEqual([item["trip_id"] for item in result["cancelled_items"]], [9])
+        self.assertEqual([item["sync_state"] for item in result["items"] if item["container"] == "FIXED1"], ["NEW"])
+
     def test_a_live_row_wins_over_a_crossed_out_one(self):
         trips = [self.trip(9, "BOTH1", "2026-12-17")]
         rows = [self.crossed("BOTH1", "2026-12-17"), self.ready("BOTH1", "2026-12-19")]

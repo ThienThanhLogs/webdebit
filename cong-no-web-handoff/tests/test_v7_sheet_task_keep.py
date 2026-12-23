@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 import v7_api_sheet as api
 from v7_api_validate import ApiError
-from v7_sheet_task_keep import kept, removed_identity, source_kept
+from v7_sheet_task_keep import kept, machine_rows, removed_identity, source_kept
 
 FINGERPRINT = "f" * 64
 
@@ -126,6 +126,11 @@ class SheetTaskKeepTests(unittest.TestCase):
         self.assertEqual(source, removed_identity(queue, self.ledger, self.trip))
         queue["items"].append({"container": "FAKE1", "booking": "NEW"})
         self.assertNotEqual(source, removed_identity(queue, self.ledger, self.trip))
+
+    def test_the_machine_gets_neither_kept_nor_priced_trips(self):
+        sync = {"removed_items": [{"trip_id": 1}, {"trip_id": 2, "machine_deletes": False}],
+                "cancelled_items": [{"trip_id": 3, "machine_deletes": True}, {"trip_id": 4, "machine_deletes": False}, {"trip_id": 5}]}
+        self.assertEqual([row["trip_id"] for row in machine_rows(sync)], [1, 3])
 
     def test_keep_accepts_a_trip_whose_booking_row_is_crossed_out(self):
         runner = Mock()

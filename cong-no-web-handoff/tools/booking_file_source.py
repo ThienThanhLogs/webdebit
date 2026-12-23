@@ -289,17 +289,17 @@ def struck_columns(spreadsheet_id: str, access_token: str, opener: Callable[...,
     payload = _get_json(f"{API}/{_check_id(spreadsheet_id)}?{query}", access_token, opener)
     by_tab = {sheet["properties"]["title"]: {block.get("startColumn", 0): block.get("rowData", []) for block in sheet.get("data", [])}
               for sheet in payload.get("sheets", [])}
-    out = []
+    out, texts = [], []
     for tab, found in zip(tabs, columns, strict=True):
         blocks = by_tab.get(tab, {})
         if any(c not in blocks for c in found.values()):   # không biết ô nào bị gạch thì dừng, không coi là không gạch
             raise ValueError(f"booking tab format missing: {tab.strip()}")
         cells = {name: [(row.get("values") or [{}])[0] for row in blocks[c]] for name, c in found.items()}
-        # File thật ghi rõ gạch hay không ở mọi ô có chữ (đo 23/12/2026): cả tab không ô nào ghi thì là câu trả lời thiếu, cũng dừng.
-        texts = [cell for column in cells.values() for cell in column if str(cell.get("formattedValue") or "").strip()]
-        if texts and not any("strikethrough" in ((cell.get("effectiveFormat") or {}).get("textFormat") or {}) for cell in texts):
-            raise ValueError(f"booking tab format missing: {tab.strip()}")
+        texts += [cell for column in cells.values() for cell in column if str(cell.get("formattedValue") or "").strip()]
         out.append(cells)
+    # File thật ghi rõ gạch hay không ở mọi ô có chữ (đo 23/12/2026): không ô nào ghi thì là câu trả lời thiếu, cũng dừng.
+    if texts and not any("strikethrough" in ((cell.get("effectiveFormat") or {}).get("textFormat") or {}) for cell in texts):
+        raise ValueError("booking formats missing")
     return out
 
 

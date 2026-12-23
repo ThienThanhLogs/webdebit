@@ -26,16 +26,20 @@ Người nhập dùng lại đúng hàng báo của "Sheet không còn dòng nà
 7. `web/v7_api_doixe.py`, `web/v7_month_missing.py`, `tools/v7_booking_check.py`: bỏ dòng `CANCELLED`.
 8. `tools/zalo_bot/lookup.py`: bot nêu lý do `SOURCE_CANCELLED`.
 
+Hàng chờ có thêm `row_books` (số dòng nguồn → các sổ tên chủ hàng dẫn tới), để ngoài dòng vì dấu vân của chuyến đã Giữ băm cả dòng.
+
 `cancelled_items[]` có các trường của `removed_items[]`, thêm `has_money`, `machine_deletes`.
 
 ## Tiêu chí nghiệm thu
 
-- [x] Đọc nguồn: dòng gạch đủ là `CANCELLED`; gạch một ô thì không; dòng còn sống cùng container cùng ngày vẫn `READY`; đổi gạch làm `sha256` đổi; file đổi giữa các lượt thì đọc lại; lượt đọc định dạng hỏng, hay cả tab không ghi định dạng, thì cả lượt hỏng.
+- [x] Đọc nguồn: dòng gạch đủ là `CANCELLED`; gạch một ô thì không; dòng còn sống cùng container cùng ngày vẫn `READY`; đổi gạch làm `sha256` đổi; file đổi giữa các lượt thì đọc lại; lượt đọc định dạng hỏng, hay cả câu trả lời không ghi định dạng, thì cả lượt hỏng (một tab trơn thì không).
 - [x] Hàng chờ: dòng bị gạch không thành chuyến mới; chuyến của nó vào `cancelled_items`, không vào `removed_items`; còn dòng sống của sổ này thì không báo; dòng sống ghi khách khác chỉ thắng khi giống chuyến ít nhất bằng dòng bị gạch.
 - [x] Giữ rồi dòng bị xóa hẳn: không báo lại, máy không xóa. Dòng khác cùng container đổi: hỏi lại, máy vẫn không xóa.
 - [x] Chuyến của dòng bị gạch không giữ chân chuyến sau của cùng container; dòng bị gạch chỉ trùng container (mất ngày, lệch ngày) thì không mở đường cho chuyến mới.
 - [x] Dòng bị gạch mất ngày hay đổi ngày: chuyến có tiền vẫn để người, không theo luật dòng bị xóa hẳn.
-- [x] Chuyến bộ, và dòng mới ghi khách chưa có sổ: khác chủ hàng với dòng bị gạch thì so như dòng của khách khác.
+- [x] Chuyến bộ, và dòng mới chưa gắn sổ: tìm sổ theo tên trước. Tên của sổ này thì giữ chuyến, của sổ khác thì so như dòng của khách khác, tên lạ thì báo nhưng máy không xóa.
+- [x] Booking sửa số container ở dòng còn sống trong khi một dòng cũ cùng container bị gạch: sửa tại chỗ, không thêm chuyến thứ hai.
+- [x] Bỏ từng phần của bản sửa (23 phần) thì phần nào cũng có test đỏ.
 - [x] Một test đi cả đường từ bản chụp booking tới lệnh xóa: chỉ chuyến chưa có tiền bị xóa.
 - [x] Máy tự xóa chuyến bị gạch chưa có tiền sau một giờ; không bao giờ nhận chuyến đã có tiền hay tháng nợ trước 10/2026.
 - [x] Ca gốc bằng dữ liệu giả: khách A có chuyến của dòng bị gạch, khách B có dòng mới cùng container. Xóa chuyến ở A thì chuyến ở B thành "chuyến mới" (máy đưa vào khi chắc sổ, không thì chờ người duyệt).
