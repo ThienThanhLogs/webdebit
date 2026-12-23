@@ -831,17 +831,20 @@ test('BANG-GIA-05: mức đổi giá một ô của bảng giá — chính xác,
 });
 
 test('GHI-CHU-CHUYEN-01: ghi chú vá đúng ô của đúng dòng, ghi chú ô khác còn nguyên, không đụng số tiền và không đánh dấu đang lưu', () => {
-  const old = { text: 'cũ', by: 'Lan', at: null };
+  globalThis.window ??= globalThis;
+  require('./so-khach-v7-ghi-chu-ui.js');
+  require('./so-khach-v7-lich-su-cau.js');
+  const { patch } = window.SoKhachV7LiveParts.note, old = { text: 'cũ', by: 'Lan', at: null };
   const ledger = { trips: [{ id: 11, amount_vnd: '50', cell_notes: { route: old } }], legacy_rows: [{ id: 11, current: { container: 'C', counted_vnd: '9' }, cell_notes: { container: old, 'fee:3': old } }] };
   const before = structuredClone(ledger);
-  const trip = model.patchLedger(ledger, 'cellNote', { target: { trip_id: 11 }, field: 'unit_price_vnd', note: 'chờ hóa đơn' });
+  const trip = patch(ledger, { target: { trip_id: 11 }, field: 'unit_price_vnd', note: 'chờ hóa đơn' });
   assert.deepEqual(trip.trips, [{ id: 11, amount_vnd: '50', cell_notes: { route: old, unit_price_vnd: { text: 'chờ hóa đơn', by: null, at: null } } }]);
   assert.deepEqual(trip.legacy_rows, before.legacy_rows, 'cùng mã số nhưng khác loại dòng thì không đụng');
-  const legacy = model.patchLedger(ledger, 'cellNote', { target: { legacy_row_id: 11 }, field: 'fee:3', note: '' });
+  const legacy = patch(ledger, { target: { legacy_row_id: 11 }, field: 'fee:3', note: '' });
   assert.deepEqual(legacy.legacy_rows, [{ id: 11, current: { container: 'C', counted_vnd: '9' }, cell_notes: { container: old } }]);
-  assert.equal(model.patchLedger(ledger, 'cellNote', { target: { trip_id: 99 }, field: 'route', note: 'x' }), null);
+  assert.equal(patch(ledger, { target: { trip_id: 99 }, field: 'route', note: 'x' }), null);
   assert.deepEqual(ledger, before);
-  assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => model.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
+  assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => globalThis.LichSuCau.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
 });
 
 test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; chỉ lệnh tiền đánh dấu đang lưu; lệnh khác hay dòng không có thì null', () => {

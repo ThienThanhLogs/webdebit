@@ -3,7 +3,7 @@
  * không mất chữ đang gõ. Bản GET không có `cell_notes` (máy chủ chưa có phần này) thì không hiện chỗ ghi chú. Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).note = ctx => {
   'use strict';
-  const { root, model, api, escape, dateText, columns, feeTypeName } = ctx;
+  const { root, api, escape, dateText, columns, feeTypeName } = ctx;
   let open = null;   // { key, field, box, before, since }: khung đang mở, của ô nào, chữ lúc mở
   const tips = new WeakMap();   // ô có ghi chú → các dòng của chữ rê chuột
 
@@ -15,7 +15,7 @@
     return row && Object.hasOwn(row, 'cell_notes') && (kind === 'trip' || (row.current && row.kind !== 'receipt')) ? row : null;
   };
   const contOf = row => (row.current ?? row).container || 'phí lẻ';
-  const nameOf = field => model.noteField(field, feeTypeName);
+  const nameOf = field => globalThis.LichSuCau.noteField(field, feeTypeName);
   // Cột đang ẩn thì ghi chú hiện ở ô thay, không mất tăm: khoản phí lúc đó nằm trong Khác, còn lại về Số container.
   const homeOf = field => columns.keys().includes(field) ? field : field.startsWith('fee:') ? 'other_fee_vnd' : 'container';
   const cellOf = (key, field) => root.querySelector(`tr[data-row="${CSS.escape(key.replace(':', '-'))}"]`)?.cells[columns.keys().indexOf(homeOf(field))] ?? null;
@@ -130,7 +130,7 @@
     if (note === before) { close(back); return; }
     const [kind, id] = key.split(':'), fields = { target: { [kind === 'trip' ? 'trip_id' : 'legacy_row_id']: Number(id) }, field, note };
     let done;
-    try { done = api.quick('cellNote', fields, { patch: data => model.patchLedger(data, 'cellNote', fields), label: `ghi chú ô ${nameOf(field)} của ${contOf(rowOf(key))}` }); }
+    try { done = api.quick('cellNote', fields, { patch: data => window.SoKhachV7LiveParts.note.patch(data, fields), label: `ghi chú ô ${nameOf(field)} của ${contOf(rowOf(key))}` }); }
     catch (error) {
       const line = box.querySelector('.note-error');
       line.textContent = error.message;
@@ -182,4 +182,16 @@
   window.addEventListener?.('resize', place);
   ctx.busyChecks.push(() => open !== null);
   Object.assign(ctx, { noteAfterRender, noteTip, notesOf });
+};
+
+// NHAP-NHANH-01: bản sổ đã vá theo ghi chú vừa gõ, để góc xanh hiện ngay trong lúc lệnh còn ghi nền; người ghi và ngày có ở lần đọc lại.
+// Không đổi bản gốc, không đụng số nào. Không thấy dòng thì null.
+window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
+  const part = target.trip_id != null ? 'trips' : 'legacy_rows', id = String(target.trip_id ?? target.legacy_row_id);
+  if (!ledger?.[part]?.some(row => String(row.id) === id)) return null;
+  return { ...ledger, [part]: ledger[part].map(row => {
+    if (String(row.id) !== id) return row;
+    const { [field]: _, ...others } = row.cell_notes ?? {};
+    return { ...row, cell_notes: note ? { ...others, [field]: { text: note, by: null, at: null } } : others };
+  }) };
 };

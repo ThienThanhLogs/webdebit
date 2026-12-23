@@ -1,6 +1,6 @@
 # Ghi chú của từng ô ở bảng chuyến (GHI-CHU-CHUYEN-01)
 
-Trạng thái: **ĐỀ XUẤT.** Người dùng chọn "ghi chú cho một chuyến" và giao dựng bản xem ở máy (23/12/2026, chat). Bấm thử xong cùng ngày, người dùng chê mở ở ⋯ cuối dòng không tiện, muốn ghi ở ô bất kỳ bằng chuột phải: ghi chú chuyển từ mỗi chuyến một cái sang mỗi ô một cái. Chốt sau khi người dùng bấm thử bản này.
+Trạng thái: **ĐÃ CHỐT** 23/12/2026, [`GHI-CHU-CHUYEN-01`](../docs/decisions/ghi-chu-chuyen-01.md). Người dùng chọn "ghi chú cho một chuyến" và giao dựng bản xem ở máy (23/12/2026, chat). Bấm thử xong cùng ngày, người dùng chê mở ở ⋯ cuối dòng không tiện, muốn ghi ở ô bất kỳ bằng chuột phải: ghi chú chuyển từ mỗi chuyến một cái sang mỗi ô một cái. Bản chuột phải được nhận cùng ngày: người dùng giao làm phần lưu và đưa lên web.
 
 Initiative: [SK-001](../product/initiatives/sk-001.md)
 
@@ -44,24 +44,25 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 ## Đối chiếu dữ liệu và code hiện có
 
 - **Không dùng cột `sokhach.trip.note`:** máy so đúng chữ của cột đó để nhận ra chuyến do nó dán (`ROAD_NOTE`, `SYNC_NOTE` ở `web/v7_sheet_queue.py`, `web/v7_api_sheet.py`, `web/v7_inbox.py`). Cột đó cũng không sửa được sau khi ghi (`trip_immutable`).
-- Mẫu làm theo: `trip_domestic_rev` và `set_trip_domestic` (chuyến web hoặc dòng sổ gốc, chỉ thêm, đi kèm sự kiện Lịch sử).
+- Mẫu làm theo: `trip_domestic_rev` và `set_trip_domestic` (chuyến web hoặc dòng sổ gốc, chỉ thêm, đi kèm sự kiện Lịch sử). Khác mẫu ở chỗ đọc: `get_ledger` giữ nguyên, ghi chú có hàm đọc riêng `get_cell_notes`, nên không hàm tính tiền nào phải thay.
+- Dấu theo sổ `get_ledger_stamp` đã tính version và Lịch sử, mỗi ghi chú làm cả hai tăng, nên bộ nhớ đọc của API không giữ bản cũ.
 - Giao diện: phần mới `note` (`so-khach-v7-ghi-chu-ui.js`, `so-khach-v7-ghi-chu.css`); bộ lọc dùng chung với Cần xử lý ở `so-khach-v7-kieu-bang-ui.js`.
 
 ## Giao tiếp frontend–backend
 
-- Bản đọc sổ: mỗi chuyến và dòng sổ gốc có `cell_notes`: `{ "<ô>": { "text", "by", "at" } }`, không có ghi chú là `{}` (`by` là tên ngắn như Lịch sử). Bản đọc không có khóa này thì giao diện không hiện chỗ ghi chú.
+- Bản đọc sổ: mỗi chuyến và dòng sổ gốc có `cell_notes`: `{ "<ô>": { "text", "by", "at" } }`, không có ghi chú là `{}` (`by` là tên ngắn như Lịch sử). API ghép khóa này từ `get_cell_notes`; đọc hỏng thì sổ vẫn mở, không có khóa, giao diện không hiện chỗ ghi chú và máy chủ ghi một dòng log.
 - `<ô>` là một trong `container`, `carrier`, `shipper`, `consignee`, `event_date`, `route`, `unit_price_vnd`, `customs`, `domestic`, `other_fee_vnd`, `vat_vnd`, `amount_vnd`, hoặc `fee:<mã loại phụ phí>`. Máy chủ từ chối tên khác.
 - Ghi: `POST /api/v7/trips/note` với `target` là `{trip_id}` hoặc `{legacy_row_id}`, `field` là `<ô>`, `note` là chuỗi (rỗng là bỏ ghi chú), cùng `customer_id`, `expected_version`, `idempotency_key` như mọi lệnh sổ.
 - Lịch sử: sự kiện `trip_edit`, `legacy_edit` với `field` là `cell_note`, `cell` là `<ô>`, trước → sau.
 
 ## Làm theo hai đợt
 
-1. **Giao diện trên bản xem ở máy, dữ liệu giả (đợt này).** Người dùng bấm thử.
-2. **Máy chủ, sau khi người dùng đồng ý:** bảng `cell_note_rev`, hàm ghi, bản đọc, route, migration, harness PostgreSQL; thêm `cell_note` vào `FREE_TEXT_FIELDS` của bot để chữ ghi chú không theo Lịch sử ra ngoài. PR chỉ merge khi có đủ cả hai đợt.
+1. **Giao diện trên bản xem ở máy, dữ liệu giả.** Người dùng đã bấm thử 23/12/2026.
+2. **Máy chủ:** bảng `cell_note_rev`, lệnh `set_cell_note`, hàm đọc `get_cell_notes` (chỉ cấp cho app), route, migration, harness PostgreSQL; `cell_note` nằm trong `FREE_TEXT_FIELDS` của bot để chữ ghi chú không theo Lịch sử ra ngoài. Hai đợt đi chung một PR.
 
 ## Tiêu chí nghiệm thu
 
-Đợt 1, dữ liệu giả: `test-so-khach-v7-ghi-chu-browser.js`, `test-so-khach-v7-model.js`. Đợt 2 kiểm lại với máy chủ thật.
+Đợt 1, dữ liệu giả: `test-so-khach-v7-ghi-chu-browser.js`, `test-so-khach-v7-model.js`. Đợt 2: `test_pg_v7_backend_ghi_chu.py` (ca `GHI-CHU.01`), `test_v7_ledger_api.py`, `test_zalo_bot_tools.py`; đi lại luồng bằng trình duyệt trên máy chủ thật và PostgreSQL dùng một lần, dữ liệu giả (23/12/2026).
 
 - [x] Bấm chuột phải thêm được ghi chú ở mọi cột trừ STT; sửa, xóa ở chuyến web và dòng sổ gốc; Thành tiền và các số nợ không đổi.
 - [x] Cột phí đang ẩn: ghi chú của nó vẫn thấy và sửa được.
@@ -69,7 +70,12 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 - [x] Chỉ bằng bàn phím: mở, ghi, bỏ, tiêu điểm về đúng dòng.
 - [x] Lọc Ghi chú và Cần xử lý không chồng nhau; Esc về đủ bảng.
 - [x] Chép vùng ô không kèm chữ ghi chú; điện thoại đọc được trong khung chi tiết.
-- [ ] Người dùng tự đi hết luồng trên bản xem và xác nhận.
+- [x] Người dùng xem bản đã code trên bản xem ở máy và đồng ý (23/12/2026).
+- [x] Ghi chú còn sau khi tải lại trang, người thứ hai mở sổ thì thấy, xóa thì mất ở cả hai; gửi lặp không ghi hai lần.
+- [x] Thân bản đọc sổ trước và sau khi ghi chú giống hệt, trừ version và Lịch sử.
+- [x] Chữ ghi chú không có trong bất kỳ trả lời nào của công cụ bot.
+- [ ] Trên `hao`: tổng nợ từng khách trước và sau khi nâng DB trùng nhau.
+- [ ] Sau hai tuần: đếm số ghi chú người dùng gõ.
 
 ## Ảnh chụp giao diện
 
@@ -87,4 +93,4 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 
 ## Hoàn tác
 
-Đợt 1: revert PR. Đợt 2: bỏ route và phần giao diện; bảng chỉ thêm nên để lại, không ảnh hưởng số tiền.
+Lùi code là đủ: bảng ghi chú nằm yên, không hàm tiền nào đọc. Muốn bỏ hẳn thì chạy `2026-12-23-v7-ghi-chu-o.rollback.sql` rồi lùi code; rollback dừng với `CELL_NOTES_IN_USE` khi đã có ghi chú.
