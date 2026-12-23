@@ -94,7 +94,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
 #customer-picker.in-bar[popover]{position:fixed;inset:calc(var(--banner) + var(--head) + 6px) auto auto 84px;margin:0;width:min(380px,calc(100vw - 100px));padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 12px 32px #1f293733}
 #customer-picker.in-bar #customer-search{height:40px;background:#fff;color:var(--ink);border:2px solid #2a78d6;font-size:15px}
-#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
+#customer-picker.in-bar #customer-search::placeholder{color:#6f6d67}#customer-picker.in-bar #customer-list{position:static;width:100%;margin-top:6px;border:0;box-shadow:none;max-height:50vh}#customer-picker.in-bar:not(:focus-within) #customer-list{display:block}
 .book-bar{min-height:0;margin:0;padding:0;border:0;background:transparent}.book-bar[hidden]{display:none}.book-bar .live-slot{display:none}.book-tasks:not(:empty){padding:8px 0}
 
 /* Dải tháng: chữ trên nền trang, tháng đang xem là viên xanh nhạt. Nút cao hết dải cho dễ bấm, viên chỉ vẽ cao 30px ở giữa. */
