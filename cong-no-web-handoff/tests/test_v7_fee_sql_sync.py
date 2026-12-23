@@ -257,9 +257,13 @@ class FeeSqlSync(unittest.TestCase):
         khoa_chu = KHOA_CHU_MIGRATION.read_text(encoding="utf-8")
         chuan_hoa = CHUAN_HOA_CHU_MIGRATION.read_text(encoding="utf-8")
         audit = AUDIT_KIEN_TRUC_MIGRATION.read_text(encoding="utf-8")
+        # THEO-BOOKING-01 (23/12/2026) thay resolve_sheet_conflict, v_trip_current; hoàn tác trả đúng bản liền trước của từng cái.
+        theo, bo_theo = ((ROOT / f"cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking{tail}.sql").read_text(encoding="utf-8") for tail in ("", ".rollback"))
+        self.assertEqual(definition(bo_theo, "FUNCTION", "resolve_sheet_conflict"), definition(chuan_hoa, "FUNCTION", "resolve_sheet_conflict"))
+        self.assertEqual(definition(theo, "VIEW", "v_trip_current"), definition(SCHEMA.read_text(encoding="utf-8"), "VIEW", "v_trip_current"))
         for name in ("edit_trip_info", "resolve_sheet_conflict"):
             with self.subTest(name=name):
-                latest = audit_sql if name == "edit_trip_info" else chuan_hoa
+                latest = audit_sql if name == "edit_trip_info" else theo
                 self.assertEqual(definition(latest, "FUNCTION", name), definition(canonical, "FUNCTION", name))
                 self.assertNotEqual(definition(khoa_chu, "FUNCTION", name), definition(canonical, "FUNCTION", name))   # bản KHOA-CHU-01 đã bị thay
         self.assertNotEqual(definition(chuan_hoa, "FUNCTION", "edit_trip_info"),

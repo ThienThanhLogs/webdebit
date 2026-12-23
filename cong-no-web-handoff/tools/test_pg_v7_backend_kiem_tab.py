@@ -19,6 +19,7 @@ from pg_v7_harness import (
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
+    THEO_BOOKING_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
     call,
@@ -57,6 +58,7 @@ def check_kiem_tab(pg) -> str:
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
     pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
+    pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     require(pg.value(CATALOG) == fresh, "kiem-tab migration rerun changed function catalog")
     pg.sql(KHOA_CHU_MIGRATION.read_text(encoding="utf-8"))
     require(pg.value(CATALOG) != fresh, "khoa-chu bodies must differ from the canonical ones (otherwise this check proves nothing)")
@@ -75,6 +77,7 @@ def check_kiem_tab(pg) -> str:
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
     pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
+    pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     require(pg.value(CATALOG) == fresh, "kiem-tab migration did not restore the canonical bodies")
 
     c = new_book(pg, ("2026-01-01", 100))

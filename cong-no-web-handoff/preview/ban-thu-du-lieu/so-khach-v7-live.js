@@ -69,6 +69,18 @@ function months() {
 const asks = [{ key: 'hoi-2', source_row: 2, container: 'DEMU1000002', date: day(prev, 17), month: prev.slice(0, 7), bill_month: `${prev.slice(5, 7)}/${prev.slice(0, 4)}`,
   ps_source: 'Bảng thử', target_kind: 'trip', target_id: 2, status: 'WEB_NO_FEE', keepable: true, ps_total: '700000', web_total: '0', before: [], after: [],
   message: 'Chuyến có phụ phí chưa tính.', source_fingerprint: 'c'.repeat(64) }];
+// THEO-BOOKING-01: Sheet ghi khác bốn chuyến của tháng này. 11: máy tự lấy cả ngày và số booking; 12: máy lấy, ngày Sheet chưa tới;
+// 13: ngày do người gõ nên phải chọn; 14: Sheet để trống số booking. Thật thì máy lấy trong vài phút; bản thử không có máy.
+const differs = [[11, { event_date: day(cur, 3), booking: 'BKTHU0111' }, ['event_date', 'booking']], [12, { event_date: `${parts[0] + 1}-01-02` }, ['event_date']],
+  [13, { event_date: day(cur, 4), booking: 'BKTHU0113' }, []], [14, { booking: null }, []]]
+  .map(([id, sheet, machine], index) => ({ id, sheet, machine, row: 20 + index }));
+for (const { id } of differs) book.trips.find(t => t.id === id).booking = `BKTHU00${id}`;
+const differing = () => differs.flatMap(({ id, sheet, machine, row }) => {
+  const t = book.trips.find(item => item.id === id), fields = t ? Object.keys(sheet) : [];
+  return fields.length ? [{ container: t.container, carrier: t.carrier, shipper: t.shipper, event_date: t.event_date, origin: t.origin, destination: t.destination, booking: t.booking, ...sheet,
+    sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_row: row, existing_kind: 'trip', existing_id: id, existing_debt_month: t.month,
+    changed_fields: fields, machine_fields: machine, existing_values: { event_date: t.event_date, booking: t.booking } }] : [];
+});
 const crossed = new Set([5, 6]);   // chuyến booking gạch ngang, chưa ai bấm Giữ
 const ledger = () => {
   const rows = months();
@@ -80,7 +92,7 @@ const ledger = () => {
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy,
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
-    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [],
+    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: differing().length, items: differing(),
       // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
       cancelled_items: book.trips.filter(t => crossed.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
         status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64),
@@ -168,6 +180,15 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.receipts.push({ ...receipt(id, body.date, String(body.amount_vnd)), method: body.method || 'THU TIỀN', reference: body.reference ?? null });
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
+});
+// Chọn Giữ web hay Lấy Sheet ở một ô khác Sheet.
+BanThu.on('POST', '/api/v7/sheet/resolve', body => {
+  const item = differs.find(row => row.id === body?.target_id);
+  if (!item || !(body.field in item.sheet)) throw BanThu.fail(409, 'STALE_LEDGER', 'Sổ đã thay đổi. Tải lại rồi thử tiếp.');
+  if (body.decision === 'use_sheet') book.trips.find(t => t.id === item.id)[body.field] = item.sheet[body.field];
+  delete item.sheet[body.field];
+  book.version += 1;
+  return { version: book.version };
 });
 // Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
 BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });

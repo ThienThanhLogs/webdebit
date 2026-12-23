@@ -273,6 +273,7 @@
   "trip_fee_line.trip_fee_line_customer_id_fkey": "52a0a75d5fd903cef3314e721a1f86cd",
   "trip_fee_line.trip_fee_line_fee_type_id_fkey": "d31c2d9c7849999317b3683029b2cb23",
   "trip_fee_line.trip_fee_line_pkey": "4c6419b3704337bbfe50f018842a9ad3",
+  "trip_info_rev.trip_info_rev_booking_check": "eeaf4fc0120b24c300f31878d1ef290e",
   "trip_info_rev.trip_info_rev_created_by_event_customer_id_fkey": "34c0d34db3cd9078b5fb2a7dec50f807",
   "trip_info_rev.trip_info_rev_debt_month_check": "4f0cf46e4f139743a0abfc28913d2197",
   "trip_info_rev.trip_info_rev_pkey": "4c6419b3704337bbfe50f018842a9ad3",
@@ -449,7 +450,7 @@
   "remove_receipt_image(bigint,bigint,text,bigint,text)": "5c9c64c8f4296d555cfe00ffa3ad4ecf",
   "rename_fee_type(text,bigint,text)": "77b768c614e00310f0cbfb51fe808831",
   "replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text)": "92629172263d6ae6f28d15105a1a17c1",
-  "resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text)": "7bca15c57ee4d470a613bd51df765a25",
+  "resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text)": "4fb03cc9d1c33cb13b2fb9fa67afb10f",
   "review_trip(bigint,bigint,text,bigint,text,text)": "10a71793c0d594ef9f283a7d333ceea5",
   "rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)": "d1945fecc832f9b2afe7145593b23abb",
   "save_price_table(bigint,bigint,text,jsonb)": "21b3d4c34d43cba0aa7a9bab49ea5283",
@@ -629,7 +630,7 @@
   "v_outstanding_month": "83fff91ded07794a3516a24a942b0ace",
   "v_outstanding_month_raw": "1ff8ffe5e222db68328b9f239282bde7",
   "v_receipt_line_active": "678edd85c3f1d46d589801a69d32f306",
-  "v_trip_current": "24a68c99524ac3b80f360c9c210dcaba",
+  "v_trip_current": "716b5a3fd37dd64515d77b57a29ae375",
   "v_vat_row_legacy": "099625b188b97689fe2e567d54233db6",
   "v_vat_row_web": "52fe3b17311d5f36e52acba346534a71"
  }

@@ -138,6 +138,9 @@ ERRORS = {
     "ADJUSTMENT_NOT_FOUND": (422, "Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ."),
     "LEGACY_NOT_TRIP": (422, "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa."),
     "STALE_LEDGER": (409, "Sổ đã thay đổi. Tải lại rồi thử tiếp."),
+    # THEO-BOOKING-01: lấy theo Sheet không bao giờ đổi tiền; hai ca này người quyết ở ô ngày hoặc đối chiếu hai chuyến.
+    "SHEET_DATE_HAS_MONEY": (409, "Chuyến đã có tiền, sang tháng khác là đổi nợ hai tháng. Sửa ở ô Ngày của chuyến."),
+    "SHEET_DUPLICATE_TRIP": (409, "Lấy theo Sheet thì chuyến này trùng container với một chuyến khác trong sổ. Đối chiếu hai chuyến trước."),
     "MONTH_LOCKED": (409, "Tháng đang khóa."),
     "IDEMPOTENCY_CONFLICT": (409, "Mã yêu cầu đã dùng cho nội dung khác."),
     "NO_BASELINE": (409, "Khách chưa có số dư đầu hiệu lực."),

@@ -16,6 +16,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).parents[1] / "web"))
 import v7_api_routes
 import v7_api_state
+import v7_auto_text
 import v7_inbox
 import v7_ledger_api as api
 from v7_api_validate import ApiError
@@ -456,6 +457,91 @@ class AutoTextTests(unittest.TestCase):
         self.assertEqual(view["books"], [])
         self.assertEqual((view["auto"]["today_count"], view["auto"]["today_books"], view["auto"]["errors"]), (2, 1, 0))
         self.assertEqual(view["auto"]["items"][0]["after"], "CANG D")
+
+
+class AutoDateBookingTests(unittest.TestCase):
+    """THEO-BOOKING-01: máy lấy số booking và ngày của chuyến web theo Sheet; DB từ chối thì để người, không thử lại, không tính là lỗi."""
+
+    def setUp(self):
+        self.inbox = v7_inbox.Inbox(lambda *_: {}, lambda: (), clock=lambda: 1797998400.0)   # 23/12/2026 giờ VN
+        self.calls, self.refuse = [], {}
+        test = self
+
+        class Runner:
+            version = 3
+            locked = ("2026-11-01",)
+
+            def run(self, function, payload, actor):
+                if function == "get_ledger":
+                    return {"customer_id": 1, "version": self.version, "events": [],
+                            "month_locks": [{"month": month, "locked": month in self.locked} for month in ("2026-11-01", "2026-12-01")],
+                            "trips": [{"id": 9, "month": "2026-12-01"}, {"id": 10, "month": "2026-11-01"}]}
+                test.calls.append((function, payload.get("month") or (payload.get("field"), payload.get("sheet_value"))))
+                error = test.refuse.get((payload.get("field"), payload.get("target_id")))
+                if error:
+                    raise ApiError(409, error, "x")
+                self.version += 1
+                return {"version": self.version}
+        self.runner = Runner()
+
+    def tearDown(self):
+        v7_auto_text.MACHINE_REFUSED.clear()
+
+    def run_once(self, *items):
+        rows = [{"sync_state": "CONFLICT", "sync_reason": "DIFFERENT_FIELDS", "existing_kind": "trip", "existing_id": 9,
+                 "source_row": 8, "container": "C1", "existing_values": {}} | item for item in items]
+        self.calls.clear()
+        with patch.object(v7_inbox, "sheet_projection", return_value={"snapshot_sha256": "e" * 64, "items": rows}):
+            self.inbox._auto_text(self.runner, 1)
+        return self.calls
+
+    def both(self, **extra):
+        return {"changed_fields": ["event_date", "booking"], "machine_fields": ["event_date", "booking"],
+                "event_date": "2026-12-12", "booking": "BK-2", "existing_values": {"event_date": "2026-12-10", "booking": "BK-1"}} | extra
+
+    def test_takes_booking_and_date_in_an_open_month(self):
+        self.assertEqual(self.run_once(self.both()),
+                         [("resolve_sheet_conflict", ("booking", "BK-2")), ("resolve_sheet_conflict", ("event_date", "2026-12-12"))])
+        self.assertEqual([(row["field"], row["before"], row["after"]) for row in self.inbox.auto_log],
+                         [("event_date", "2026-12-10", "2026-12-12"), ("booking", "BK-1", "BK-2")])
+        self.assertEqual(self.inbox.auto_errors, 0)
+
+    def test_another_month_opens_the_locked_one_and_locks_it_again(self):
+        calls = self.run_once(self.both(existing_id=10, changed_fields=["event_date"], machine_fields=["event_date"], event_date="2026-12-01"))
+        self.assertEqual(calls, [("set_month_lock", "2026-11-01"), ("resolve_sheet_conflict", ("event_date", "2026-12-01")),
+                                 ("set_month_lock", "2026-11-01")])
+
+    def test_future_date_waits_while_the_booking_is_taken(self):
+        self.assertEqual(self.run_once(self.both(event_date="2026-12-25")), [("resolve_sheet_conflict", ("booking", "BK-2"))])
+        self.assertEqual(self.run_once(self.both(event_date="2026-12-23"))[1:], [("resolve_sheet_conflict", ("event_date", "2026-12-23"))])
+
+    def test_person_fields_do_not_stop_the_machines_own_but_text_waits_for_the_person(self):
+        row = self.both(changed_fields=["container", "carrier", "booking"], machine_fields=["booking"], carrier="COSCO")
+        self.assertEqual(self.run_once(row), [("resolve_sheet_conflict", ("booking", "BK-2"))])
+        row = self.both(changed_fields=["carrier", "booking"], machine_fields=["booking"], carrier="COSCO")
+        self.assertEqual([args[0] for _, args in self.run_once(row)], ["carrier", "booking"])
+        self.assertEqual(self.run_once(self.both(machine_fields=[])), [])
+
+    def test_refusal_is_remembered_and_other_rows_go_on(self):
+        self.refuse = {("booking", 9): "SHEET_DUPLICATE_TRIP", ("event_date", 9): "SHEET_DATE_HAS_MONEY"}
+        calls = self.run_once(self.both(), self.both(existing_id=10, changed_fields=["booking"], machine_fields=["booking"], booking="BK-3"))
+        self.assertIn(("resolve_sheet_conflict", ("booking", "BK-3")), calls)
+        self.assertEqual(v7_auto_text.MACHINE_REFUSED, {(9, "booking", "BK-2"), (9, "event_date", "2026-12-12")})
+        self.assertEqual((self.inbox.auto_errors, [row["after"] for row in self.inbox.auto_log]), (0, ["BK-3"]))
+
+    def test_any_other_error_stops_the_book_and_counts(self):
+        self.refuse = {("booking", 9): "STALE_LEDGER"}
+        self.assertEqual(len(self.run_once(self.both())), 1)
+        self.assertEqual((self.inbox.auto_errors, v7_auto_text.MACHINE_REFUSED), (1, set()))
+
+    def test_summary_counts_machine_cells_as_machine_work(self):
+        def count(*items):
+            book = v7_inbox.summarize(1, projection(sheet_sync={"items": [{"sync_state": "CONFLICT", "sync_reason": "DIFFERENT_FIELDS",
+                "existing_kind": "trip", "existing_id": 9, "source_row": 8, "container": "C1"} | item for item in items], "removed_items": []}))
+            return book["text_diff"], book["trips_check"]["count"]
+        self.assertEqual(count(self.both()), (1, 0))
+        self.assertEqual(count(self.both(machine_fields=[])), (0, 1))
+        self.assertEqual(count(self.both(machine_fields=["booking"])), (1, 1))
 
 
 class AutoTripsTests(unittest.TestCase):
