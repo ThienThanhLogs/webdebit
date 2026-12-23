@@ -10829,6 +10829,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         <button type="button" class="price-period-drop" data-per="${fresh.uid}">Bỏ giá mới</button>`
       : '<button type="button" class="price-new-open primary">Giá mới từ ngày…</button>';
   }
+  // Bề rộng cột Nơi đi theo tên dài nhất, đo bằng phông đang dùng: phông mỗi máy rộng khác nhau. 28 là lề hai bên của ô.
+  function nameWidth() {
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = `600 16px ${getComputedStyle(dialog).fontFamily}`;
+    return Math.ceil(Math.max(0, ...form.rows.map(row => pen.measureText(row.kho.toUpperCase()).width))) + 28;
+  }
   const CLOSE = '<button type="button" class="price-table-close" aria-label="Đóng">×</button>';
   function render() {
     if (!form) return;
@@ -10844,7 +10850,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const scrolls = ['.pm-scroll', '.pm-ships'].map(selector => [selector, $(selector)?.scrollTop ?? 0, $(selector)?.scrollLeft ?? 0]);
     const empty = !form.rows.length && !form.periods.length;
     const columns = empty ? 3 : visiblePeriods(errors).shown.length;
-    dialog.innerHTML = `<div class="price-table-panel${ui.den ? ' has-den' : ''}" style="--n:${columns};--ten:${Math.max(0, ...form.rows.map(row => row.kho.length))}"><header>${title}${headAction()}${CLOSE}</header>${outsideStrip()}
+    dialog.innerHTML = `<div class="price-table-panel${ui.den ? ' has-den' : ''}" style="--n:${columns};--ten:${nameWidth()}px"><header>${title}${headAction()}${CLOSE}</header>${outsideStrip()}
       <div class="pm-body">${empty ? helpBox() : `<div class="pm-scroll">${grid(errors)}</div>`}
         <aside class="pm-side" aria-label="${ui.side === 'ship' ? 'Shipper tính theo giá nào' : 'Đợt giá'}">${side(errors)}</aside></div>
       <div class="price-bar"></div><div class="pm-errors" role="alert"></div>
