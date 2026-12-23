@@ -227,6 +227,12 @@
 
   // ---- Khung Chi tiết phụ phí: hộp nhỏ ngay cạnh ô Khác (KHUNG-PHU-PHI-01) ----
   // Khoản đang có, dòng thêm khoản và Thành tiền chung một bảng nên mọi số tiền thẳng một mép.
+  // Khoản không có trong danh mục thì chọn Khác rồi ghi tên vào ô ghi chú: ô trống của loại Khác nhắc đúng việc đó.
+  const noteHint = typeId => types().find(type => Number(type.id) === Number(typeId))?.system_key === 'other' ? 'Tên khoản' : 'Ghi chú';
+  const hintNewNote = () => {
+    const note = drawerEl.querySelector('.fee-add-note');
+    if (note) note.placeholder = noteHint(drawerEl.querySelector('.fee-add-type').value);
+  };
   const head = title => `<header><h2>${title}</h2><button type="button" class="fee-close" aria-label="Đóng" title="Đóng">${CongNoMenu.icon('remove')}</button></header>`;
   const linesTable = (rows, foot) => `<table class="fee-lines"><colgroup><col><col><col><col></colgroup>${rows ? `<tbody>${rows}</tbody>` : ''}<tfoot>${foot}</tfoot></table>`;
   function drawerHtml() {
@@ -247,7 +253,7 @@
         : vndText(line.amount_vnd);
       return `<tr><td><select class="fee-line-type" data-line="${line.id}" aria-label="Loại">${options(line.fee_type_id, line.fee_type_id)}</select>${tag}</td>
         <td class="num fee-amt" data-line="${line.id}" tabindex="0" role="button" aria-label="Sửa số tiền ${vndText(line.amount_vnd)}">${amount}</td>
-        <td><input class="fee-line-note" data-line="${line.id}" value="${escape(line.note ?? '')}" title="${escape(line.note ?? '')}" placeholder="Ghi chú" aria-label="Ghi chú" maxlength="2000"></td>
+        <td><input class="fee-line-note" data-line="${line.id}" value="${escape(line.note ?? '')}" title="${escape(line.note ?? '')}" placeholder="${noteHint(line.fee_type_id)}" aria-label="Ghi chú" maxlength="2000"></td>
         <td><button type="button" class="fee-del" data-line="${line.id}" aria-label="Xóa khoản ${name} ${vndText(line.amount_vnd)}" title="Xóa khoản">${CongNoMenu.icon('trash')}</button></td></tr>`;
     }).join('');
     return `${head(`Phụ phí <span>${escape(info.what)}</span>`)}
@@ -288,6 +294,7 @@
     drawerEl.hidden = !drawer;
     drawerEl.innerHTML = drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '';
     for (const [key, value] of typed) { const node = drawerEl.querySelector(key); if (node) node.value = value; }
+    hintNewNote();
     const back = spot && drawerEl.querySelector(spot.key);
     if (back) { back.focus({ preventScroll: true }); if (spot.from != null) back.setSelectionRange(spot.from, spot.to); }
     root.querySelectorAll('.fee-other.open').forEach(cell => cell.classList.remove('open'));
@@ -369,6 +376,7 @@
     }
   });
   drawerEl.addEventListener('change', event => {
+    if (event.target.matches('.fee-add-type')) hintNewNote();
     const line = event.target.dataset.line && lineOf(event.target.dataset.line);
     if (!line) return;
     if (event.target.matches('.fee-line-type')) {

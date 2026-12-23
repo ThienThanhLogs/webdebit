@@ -783,6 +783,25 @@ test('khung phụ phí: bấm ra ngoài thì đóng; còn số chưa lưu thì �
     [['/api/v7/trips/fees/replace', { fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }]]);
 }, twoOther));
 
+test('khung phụ phí: khoản không có trong danh mục thì chọn Khác, ô trống nhắc ghi tên; loại khác thì là ghi chú; tên gửi đi ở ghi chú', async () => withPage(async ({ page, world }) => {
+  const drawer = page.locator('.fee-drawer'), note = drawer.locator('.fee-add-note'), type = drawer.locator('.fee-add-type');
+  const label = () => note.getAttribute('placeholder');
+  await other(page, 'trip:11').click();
+  assert.equal(await type.locator('option:checked').innerText(), 'Khác');
+  assert.equal(await label(), 'Tên khoản');
+  const named = (await type.locator('option').allInnerTexts()).find(name => name !== 'Khác');
+  await type.selectOption({ label: named });
+  assert.equal(await label(), 'Ghi chú');
+  await type.selectOption({ label: 'Khác' });
+  assert.equal(await label(), 'Tên khoản');
+  await drawer.locator('.fee-add-amount').fill('300000');
+  await note.fill('Phí cân lại');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.fee-drawer tbody tr').length === 2);
+  await settled(page);
+  assert.equal(feePosts(world)[0][1].note, 'Phí cân lại');
+}, twoOther));
+
 test('khung phụ phí và menu Thêm cột phí: còn số chưa lưu thì menu không mở, Enter lưu khoản chứ không thêm cột; lưu rồi thì menu mở như thường', async () => withPage(async ({ page, world }) => {
   const drawer = page.locator('.fee-drawer'), menu = page.locator('.cn-menu'), add = page.locator('.fee-col-add');
   await other(page, 'trip:11').click();
