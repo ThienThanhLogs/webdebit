@@ -27,7 +27,7 @@ Lập 23/12/2026, phục vụ [SK-001](../product/initiatives/sk-001.md). Máy �
 - "Không làm được (không hiểu phải làm gì)" là lỗi của bài đo, không phải của màn: bỏ ô đó ra khi so. Lý do này đứng đầu danh sách nên bấm cho qua cũng ra nó: việc nào bỏ trong vài giây mà chưa bấm lần nào trong sổ thì đọc là bỏ qua.
 - **Đọc nợ:** chọn đúng số mà chọn "Đủ rồi, báo được" là không thấy số nợ còn tạm tính. Đây là lỗi nặng nhất của việc này: số chưa đủ sẽ đi tới khách.
 - **Gõ giá:** chuyến giữa có giá thật cao hơn giá booking điền sẵn 1 triệu. "Nhận luôn giá booking điền sẵn" là bấm Enter mà không so với đề: số sai đã vào sổ.
-- **Gõ phụ phí:** ô phụ phí chỉ lưu khi bấm Enter, ở cả hai bản; ô giá thì bấm chỗ khác cũng lưu. "Chưa đúng" mà không có lần ghi sai nào là gõ rồi quên Enter.
+- **Gõ phụ phí:** bản cũ chỉ lưu khi bấm Enter, nên "Chưa đúng" mà không có lần ghi sai nào ở bản cũ là gõ rồi quên Enter. Bản mới dựng sau [PHI-ROI-O-01](decisions/phi-roi-o-01.md) thì bấm chỗ khác, kể cả bấm thẳng **Xong**, cũng lưu như ô giá. File người nhập đã làm tối 23/12 dựng trước đó: cả hai bản đều chỉ lưu bằng Enter.
 
 Chưa đo: dán cả cột giá, gõ khoản đầu tiên của một loại phí mà tháng đó chưa có, điện thoại.
 
