@@ -111,13 +111,19 @@
     if (!data || data.loading) return `${open}${head}<p class="loading">Đang xem máy giữ các chuyến này vì sao…</p></section>`;
     if (data.error) return `${open}${head}<p class="note bad">${esc(F.loadError('lý do'))} <button type="button" class="btn" id="retry-missing">Thử lại</button></p></section>`;
     const admin = isAdmin();
-    const todo = admin ? '<a href="/viec-can-lam.html">Việc cần làm</a>' : 'quản lý xử lý';
     const khach = admin ? '<a href="/khach.html">Trang Khách</a>' : 'quản lý gán tên ở trang Khách';
-    const lines = data.rows.map(row => {
+    // Mỗi link tới thẳng chuyến của dòng (M.actionOf); `mo=baocao` để Sổ khách có đường về danh sách này.
+    const inBook = (go, text, find) => `<a href="${ledgerHref(go.book, body.month)}&amp;${find}&amp;mo=baocao">${text}</a>`;
+    const LINK = {
+      khach: () => khach,
+      duyet: go => inBook(go, 'Duyệt trong sổ', `nguon=${encodeURIComponent(go.source)}`),
+      viec: go => (admin ? `<a href="/viec-can-lam.html?so=${encodeURIComponent(go.book)}&amp;nhom=${go.group}">Việc cần làm</a>` : 'quản lý xử lý'),
+      so: go => inBook(go, 'Mở sổ', `cont=${encodeURIComponent(go.cont)}`),
+    };
+    const lines = M.missingOrder(data.rows).map(row => {
       const why = M.reasonOf(row.reason);
-      const book = row.machine_book ?? null;
-      const where = why.needsName ? ` · ${khach}` : why.who === 'person' && book ? ` · ${todo}`
-        : book && (why.who === 'book' || why.who === 'sheet') ? ` · <a href="${ledgerHref(book, body.month)}">Mở sổ</a>` : '';
+      const book = row.machine_book ?? null, go = M.actionOf(row);
+      const where = go ? ` · ${LINK[go.to](go)}` : '';
       // Chỉ nêu sổ khi máy đã chọn đúng sổ đó; sổ báo cáo đoán theo tên mà máy chưa gắn thì không nêu, tránh nói ngược lý do.
       const named = book && book === row.book_id && row.name && row.name !== row.owner ? `<span class="muted"> · sổ ${esc(row.name)}</span>` : '';
       return `<tr class="w-${why.who ?? 'none'}"><td class="day">${row.date ? esc(dateText(row.date)) : '—'}</td><td class="cont">${esc(row.cont)}</td>
@@ -206,11 +212,11 @@
       const status = M.statusOf(row, body.current, true);
       const day = row.booking?.date ?? row.date ?? row.web?.date;
       const booking = row.booking ? `${dayMonth(row.booking.date)}${row.booking.ref ? ` · ${esc(row.booking.ref)}` : ''}` : '—';
-      const web = row.web ? `${dayMonth(row.web.date)}${row.web.source === 'legacy' ? ' · sổ gốc' : ''}` : '—';
+      const web = row.web ? `${dayMonth(row.web.date)}${row.web.source === 'legacy' ? ' · sổ gốc' : ''}` : row.web_khong_ngay ? 'không ngày · sổ gốc' : '—';
       // Thành tiền đúng bằng đơn giá: màn hẹp không nhắc lại đơn giá.
       const same = row.web?.amount_vnd != null && row.web.amount_vnd === row.web.unit_price_vnd ? ' same' : '';
       return `<tr class="t-${status.tone}${same}"><td class="cont">${esc(row.cont)}</td><td class="day">${day ? esc(dateText(day)).replace(/\/\d{4}$/, '<span class="wide">$&</span>') : '<span class="muted">không ngày</span>'}</td>
-        <td class="src" data-name="Booking">${booking}</td><td class="src${row.web ? '' : ' none'}" data-name="Web">${web}</td>${priceCells(row.web)}<td class="st">${chipHtml(status)}</td></tr>`;
+        <td class="src" data-name="Booking">${booking}</td><td class="src${row.web || row.web_khong_ngay ? '' : ' none'}" data-name="Web">${web}</td>${priceCells(row.web)}<td class="st">${chipHtml(status)}</td></tr>`;
     }).join('');
     const onWeb = item.rows.filter(row => row.web);
     const inSum = onWeb.filter(row => counted(row.web));

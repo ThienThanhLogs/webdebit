@@ -16,6 +16,7 @@ const BaoCaoThangModel = (() => {
     if (web) {
       switch (row.status) {
         case 'khop': case 'thieu':
+          if (row.web_khong_ngay) return { text: 'Khớp booking', tone: 'ok' };   // chuyến web không ghi ngày, vẫn là web đã có
           if (!onWeb && row.cho_ngay) return { text: waitText([row.booking?.date ?? row.date]), tone: 'muted' };
           // thieu mà đã có chuyến web: web vừa ghi sau lượt so, cùng luật ghép là khớp
           return onWeb ? { text: 'Khớp booking', tone: 'ok' } : { text: 'Web chưa có', tone: row.status === 'thieu' ? 'bad' : 'warn' };
@@ -166,16 +167,18 @@ const BaoCaoThangModel = (() => {
     ROAD_AMBIGUOUS_TAB: ['Nhiều tab khách cùng ghi container này: chọn sổ ở Sổ khách hoặc Việc cần làm', 'person'],
     ROAD_NO_BOOK: ['Tab khách ghi chuyến này chưa có sổ web', 'person'],
     ROAD_AMBIGUOUS_SOURCE: ['Booking bộ ghi container này hai lần', 'person'],
-    ROAD_EARLY: ['Trước tháng 10/2026: chuyến bộ đã tính theo sổ gốc', 'book'],
+    // DU-CHUYEN-01 (3): sổ không có chuyến này quanh ngày booking; không nói "đã tính" vì chưa ai kết luận.
+    ROAD_EARLY: ['Tháng cũ: xem sót tiền hay booking ghi lặp', 'book'],
     NEEDS_REVIEW: ['Khác thông tin với sổ, cần người xem', 'person'],
-    MONTH_LOCKED: ['Tháng cũ, máy không tự thêm: duyệt ở Sổ khách', 'person'],
+    MONTH_LOCKED: ['Tháng cũ, máy không tự thêm', 'person'],
+    DISMISSED: ['Đã có người bấm "Đã xem, hết báo"', 'done'],
     NEXT_RUN: ['Đủ điều kiện; máy đưa vào ở lượt tới', 'machine'],
     IN_BOOK_OTHER_DATE: ['Sổ đã có chuyến này ở ngày khác', 'book'],
     FUTURE: ['Ngày chuyến sau hôm nay', 'machine'],
     NOT_IN_SOURCE: ['Không còn trong bản chụp booking mới nhất', 'machine'],
     SOURCE_INCOMPLETE: ['Dòng booking thiếu thông tin', 'sheet'],
   };
-  const WHO = { sheet: 'Tự hết khi Sheet ghi', person: 'Cần người', machine: 'Máy tự làm', book: 'Xem trong sổ' };
+  const WHO = { sheet: 'Tự hết khi Sheet ghi', person: 'Cần người', machine: 'Máy tự làm', book: 'Xem trong sổ', done: 'Đã xem' };
   // Máy giữ chuyến vì tên chủ hàng trên booking chưa gắn sổ web: chỗ sửa là trang Khách (gán tên vào sổ hoặc tạo sổ, KHACH-WEB-01),
   // không phải sổ báo cáo đoán theo tên (bỏ số đuôi), vì máy chỉ nhận đúng tên đã gán.
   const NAME_REASONS = new Set(['NO_BOOK', 'ROAD_NO_TAB']);
@@ -184,6 +187,21 @@ const BaoCaoThangModel = (() => {
     const [text, who] = REASONS[code] ?? ['Chưa đọc được lý do', null];
     return { text, who, whoText: who ? WHO[who] : '—', needsName: NAME_REASONS.has(code) };
   }
+
+  // Nơi xử lý một chuyến của danh sách trên: { to, book, source | cont }. Mỗi link tới thẳng chuyến đó, không tới đầu trang chung.
+  // `duyet`: hàng chờ có nút Duyệt ở Sổ khách (mọi người bấm được); `viec`: đúng sổ ở Việc cần làm (quản lý); `so`: sổ của chuyến, tô
+  // các chuyến cùng số cont đã có để người xem so. ROAD_EARLY chưa qua bước chọn sổ của máy nên dùng sổ báo cáo đoán theo tên.
+  function actionOf(row) {
+    const { who, needsName } = reasonOf(row.reason), book = row.machine_book ?? null;
+    if (needsName) return { to: 'khach' };
+    if (row.reason === 'MONTH_LOCKED' && book && row.source) return { to: 'duyet', book, source: row.source };
+    if (who === 'person') return book ? { to: 'viec', book, group: row.reason === 'NEEDS_REVIEW' ? 'checks' : 'new' } : null;
+    if (who === 'sheet') return book ? { to: 'so', book, cont: row.cont } : null;
+    const near = book ?? (row.reason === 'ROAD_EARLY' ? row.book_id : null);
+    return who === 'book' && near ? { to: 'so', book: near, cont: row.cont } : null;
+  }
+  // Chuyến cần người lên đầu (tháng 5/2026 có 2 chuyến như vậy lẫn giữa 38 dòng); phần còn lại giữ thứ tự ngày của máy chủ.
+  const missingOrder = rows => [...rows.filter(row => reasonOf(row.reason).who === 'person'), ...rows.filter(row => reasonOf(row.reason).who !== 'person')];
 
   // Tên chủ hàng (không trùng) của các chuyến trong một khách mà máy giữ vì tên chưa gắn sổ. `missing`: rows của
   // GET /api/v7/report/month/missing; ghép theo container và ngày booking như hàm dựng danh sách đó ở máy chủ.
@@ -220,6 +238,6 @@ const BaoCaoThangModel = (() => {
 
   const customerKey = item => `${item.book_id ?? ''}|${item.name ?? ''}|${item.owner ?? ''}`;
 
-  return { statusOf, chips, familyText, filter, showCount, SHOWS, pricing, pricingSum, pricingText, unpriced, outsideFamilies, tripOrder, summaryRows, reasonOf, unnamedOwners, months, shift, customerKey, MONTH };
+  return { statusOf, chips, familyText, filter, showCount, SHOWS, pricing, pricingSum, pricingText, unpriced, outsideFamilies, tripOrder, summaryRows, reasonOf, actionOf, missingOrder, unnamedOwners, months, shift, customerKey, MONTH };
 })();
 if (typeof module !== 'undefined') module.exports = BaoCaoThangModel;

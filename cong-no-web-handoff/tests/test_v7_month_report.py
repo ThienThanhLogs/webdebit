@@ -224,6 +224,21 @@ class WebModeTests(unittest.TestCase):
         self.assertEqual((a["lech_ngay"], a["web_chua"], a["issues"]), (1, 0, 1), "chỉ đếm một lần, là lệch ngày")
         self.assertEqual(missing.missing_rows(body), [], "danh sách web chưa có cùng luật với bảng tổng")
 
+    def test_undated_web_trip_that_booking_matched_is_on_the_web(self):
+        """Dòng sổ gốc không ghi ngày: lượt so ghép được với booking (khớp), nhưng get_trip_month không trả chuyến không ngày nên lúc
+        mở trang không lấy lại được. Đo 23/12/2026: 169 chuyến tháng 7 và 26 chuyến tháng 5 bị báo "web chưa có" vì vậy."""
+        rows = [web_row("NODA1000001", "khop", booking="2026-10-05"), web_row("GONE1000002", "khop", date="2026-10-06", booking="2026-10-06"),
+                web_row("MISS1000003", "thieu", booking="2026-10-07"), web_row("NODA1000004", "khop", booking="2026-10-31")]
+        body = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": rows}}, {"books": WEB["books"], "trips": []}, NOW)
+        a = body["customers"][0]
+        self.assertEqual((a["booking"], a["web"], a["web_chua"], a["cho_ngay"]), (4, 2, 2, 0))
+        self.assertEqual({r["cont"] for r in missing.missing_rows(body)}, {"GONE1000002", "MISS1000003"}, "danh sách cùng luật với bảng tổng")
+        self.assertEqual(body["totals"]["ALL"]["web_chua"], 2)
+        self.assertTrue(all(r.get("web") is None for r in a["rows"]), "không bịa ngày hay tiền cho chuyến không ngày")
+        sheet = report.build("2026-10", {**FILE, "months": {"2026-10": [row("KHACH A", "NODA1000001", "khop", booking="2026-10-05")]}},
+                             {"books": WEB["books"], "trips": []}, NOW)
+        self.assertEqual(sheet["customers"][0]["web_chua"], 1, "báo cáo Sheet: dòng khớp là dòng Sheet, web vẫn có thể chưa có")
+
     def test_route_reads_the_web_report_once_the_sheet_is_off(self):
         self.write()
         (self.dir / "booking-report-web.json").write_text(json.dumps(WEB_FILE, ensure_ascii=False), encoding="utf-8")
@@ -276,7 +291,7 @@ MISS_ROAD = ({("ROAD1000006", "2026-11-09"): {"customer_id": 2}}, {("ROAD1000007
 MISS_LEDGER = {1: {"customer_id": 1, "today_month": "2026-11-01", "month_locks": [{"month": "2026-09-01", "locked": True}]},
                2: {"customer_id": 2, "today_month": "2026-11-01"}}
 MISS_PROJECTION = {1: {"items": [{"container": "NEWT1000004", "event_date": "2026-11-07", "sync_state": "NEW"},
-                                 {"container": "LOCK1000005", "event_date": "2026-09-08", "sync_state": "NEW"}],
+                                 {"container": "LOCK1000005", "event_date": "2026-09-08", "sync_state": "NEW", "source_fingerprint": "ab" * 32}],
                        "waiting_items": [{"container": "REUS1000001", "event_date": "2026-11-04", "sync_state": "WAITING",
                                           "sync_reason": "CONTAINER_REUSED_OR_CHANGED"}]},
                    2: {"items": [{"container": "ROAD1000006", "event_date": "2026-11-09", "sync_state": "CONFLICT", "sync_reason": "MONTH_DIFFERS"}]}}
@@ -294,7 +309,10 @@ class MissingReasonTests(unittest.TestCase):
         with mock.patch.object(missing, "_sea_queue", return_value=MISS_SEA), \
                 mock.patch.object(missing, "_road_queue", return_value=MISS_ROAD), \
                 mock.patch.object(missing, "_project", side_effect=lambda r, a, book, road: (MISS_LEDGER[book], MISS_PROJECTION[book])) as project:
-            out = {item["cont"]: (item["reason"], item["machine_book"]) for item in missing.explain(rows, None, "nguoi@test", "2026-11-16")}
+            told = missing.explain(rows, None, "nguoi@test", "2026-11-16")
+        out = {item["cont"]: (item["reason"], item["machine_book"]) for item in told}
+        self.assertEqual({item["cont"]: item["source"] for item in told if item["source"]}, {"LOCK1000005": "ab" * 8},
+                         "dấu vân ngắn để link mở đúng hàng chờ duyệt ở Sổ khách (?nguon=)")
         self.assertEqual(out, {
             "REUS1000001": ("CONTAINER_REUSED_OR_CHANGED", 1), "NOBK1000002": ("NO_BOOK", None),
             "MISM1000003": ("COMMODITY_MISMATCH", 1), "NEWT1000004": ("NEXT_RUN", 1), "LOCK1000005": ("MONTH_LOCKED", 1),
@@ -302,6 +320,13 @@ class MissingReasonTests(unittest.TestCase):
             "GONE1000008": ("NOT_IN_SOURCE", None), "SOON1000009": ("FUTURE", None)})
         self.assertEqual(sorted((call.args[2], call.args[3]) for call in project.call_args_list), [(1, False), (2, True)],
                          "mỗi sổ chiếu một lần")
+
+    def test_a_trip_someone_dismissed_is_not_asked_again(self):
+        ledger = MISS_LEDGER[1]
+        for state in ({"sync_state": "NEW"}, {"sync_state": "CONFLICT", "sync_reason": "AMBIGUOUS_MATCH"}):
+            item = {"container": "LOCK1000005", "event_date": "2026-09-08", **state}
+            self.assertEqual(missing._from_projection(ledger, {"items": [{**item, "closed": True}]}, "LOCK1000005", "2026-09-08")[0], "DISMISSED")
+            self.assertNotEqual(missing._from_projection(ledger, {"items": [item]}, "LOCK1000005", "2026-09-08")[0], "DISMISSED")
 
     def test_a_broken_source_or_book_leaves_unknown_not_a_guess(self):
         rows = missing.missing_rows(self.body())

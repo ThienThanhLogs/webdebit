@@ -76,7 +76,7 @@ Trả về:
 
 Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 
-`GET /api/v7/report/month/missing[?month=YYYY-MM]` (BAO-CAO-THANG-02), cùng kiểm tháng như trên. Trả `month`, `state`, `checked_at`, `now`, `rows[]`: mỗi chuyến booking chưa có chuyến web, gồm `name` (sổ trong báo cáo), `owner` (chủ hàng trên booking), `book_id`, `cont`, `family`, `date`, `ref`, `status`, `reason` (mã), `machine_book` (sổ máy chọn, hoặc null). Mã lý do:
+`GET /api/v7/report/month/missing[?month=YYYY-MM]` (BAO-CAO-THANG-02), cùng kiểm tháng như trên. Trả `month`, `state`, `checked_at`, `now`, `rows[]`: mỗi chuyến booking chưa có chuyến web, gồm `name` (sổ trong báo cáo), `owner` (chủ hàng trên booking), `book_id`, `cont`, `family`, `date`, `ref`, `status`, `reason` (mã), `machine_book` (sổ máy chọn, hoặc null), `source` (16 ký tự đầu dấu vân dòng booking đang chờ ở sổ đó, hoặc null). Mã lý do:
 
 | Mã | Nguồn | Ai làm |
 | --- | --- | --- |
@@ -84,16 +84,27 @@ Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 | `NO_BOOK` | hàng chờ biển: tên chủ hàng không ra sổ | Cần người |
 | `COMMODITY_MISMATCH`, `COMMODITY_UNKNOWN`, `ROAD_BOOK` | hàng chờ biển (`book_match`) | Cần người |
 | `ROAD_NO_TAB`, `ROAD_TAB_FAR`, `ROAD_AMBIGUOUS_TAB` | hàng chờ bộ (`skipped`) | Cần người: gán tên chủ hàng ở thẻ Khách; chọn sổ ở Sổ khách hoặc Việc cần làm ([`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md), 25/11/2026) |
-| `ROAD_EARLY` | hàng chờ bộ (`skipped`) | Xem trong sổ (trước 10/2026 đã tính theo sổ gốc) |
+| `ROAD_EARLY` | hàng chờ bộ (`skipped`) | Xem trong sổ: trước 10/2026 máy không tự thêm, chủ sổ xem sót tiền hay booking ghi lặp ([`DU-CHUYEN-01`](../docs/decisions/du-chuyen-01.md) (3)); không nói "đã tính" vì chưa ai kết luận |
 | `ROAD_NO_BOOK`, `ROAD_AMBIGUOUS_SOURCE` | hàng chờ bộ (`skipped`) | Cần người |
-| `NEEDS_REVIEW` | chiếu sổ (CONFLICT hay đã đóng) | Cần người |
-| `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người |
+| `NEEDS_REVIEW` | chiếu sổ (CONFLICT) | Cần người |
+| `DISMISSED` | chiếu sổ: người đã bấm "Đã xem, hết báo" ở Việc cần làm | Đã xem |
+| `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người: "Duyệt trong sổ" mở thẳng hàng có nút Duyệt |
 | `NEXT_RUN` | chiếu sổ: NEW | Máy tự làm |
 | `IN_BOOK_OTHER_DATE` | chiếu sổ không hiện dòng: sổ đã có chuyến | Xem trong sổ |
 | `FUTURE`, `NOT_IN_SOURCE`, `SOURCE_INCOMPLETE` | ngày sau hôm nay; không còn trong bản chụp; dòng booking thiếu thông tin | Máy tự làm / Tự hết khi Sheet ghi |
 | `UNKNOWN`, `NOT_CHECKED` | không đọc được nguồn hay sổ; quá 40 sổ | — |
 
 Chiếu sổ dùng đúng `sheet_projection` / `road_projection` của tab Việc cần làm, mỗi sổ một lần.
+
+**Link của từng dòng (23/12/2026).** Mỗi link tới thẳng chuyến của dòng, không tới đầu một trang chung; chuyến cần người đứng đầu danh sách.
+
+| Dòng | Link | Tới đâu |
+| --- | --- | --- |
+| `MONTH_LOCKED` | Duyệt trong sổ | Sổ khách `?customer=&month=&nguon=<source>&mo=baocao`: tô đúng hàng chờ, nút Duyệt nằm ngay đó. Mọi login bấm được |
+| Cần người, máy đã chọn sổ | Việc cần làm | `?so=<sổ>&nhom=new` hay `checks`: mở sẵn đúng sổ, đúng nhóm. Chỉ quản lý; người dùng thấy "quản lý xử lý" |
+| Xem trong sổ | Mở sổ | Sổ khách `&cont=<số cont>&mo=baocao`: tô chuyến cùng số cont đã có, kể cả ở tháng khác, để người xem so |
+
+`mo=baocao` làm thanh trên sổ có link "Về Báo cáo tháng" về đúng tháng, danh sách đang mở.
 
 ## Sau khi thôi Sheet sổ nợ: chỉ so booking với web (R2, từ 1/12/2026)
 
@@ -110,6 +121,7 @@ Trạng thái: người dùng đồng ý ngày 29/11/2026 (chat, qua phiên audi
   - Không có "bản chép 0đ": chuyến web chưa giá vẫn là chuyến.
 - API `GET /api/v7/report/month`: có file công tắc thì đọc `booking-report-web.json`, chưa có thì `booking-report.json` như cũ. `/missing` dùng cùng nguồn. Body thêm `compare: "web"`; `sheet` là null.
   - Dòng chuyến web ghép lại với chuyến web lúc mở trang theo chính ngày chuyến web.
+  - Chuyến web không ghi ngày (dòng sổ gốc) mà lượt so đã khớp booking thì mang `web_khong_ngay`: đếm là web đã ghi, không phải "web chưa có"; không có ngày hay tiền trong bảng chuyến (sửa 23/12/2026, trước đó 204 chuyến như vậy bị báo thiếu, 169 ở tháng 7).
   - Chuyến web ghi sau lượt so là `chi_web`. Ở chế độ này nó là "chờ lượt so", không đếm vào `issues`.
 
 **Trang** (chỉ khi `compare` là `web`):

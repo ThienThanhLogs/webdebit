@@ -189,10 +189,16 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
                              "family": book_family(info), "amount_vnd": None, "date": None,
                              "status": "chi_web", "web": _web(trip)})
 
+    # Dòng khớp của báo cáo sổ web vốn là một chuyến web. Chuyến đó không ghi ngày (dòng sổ gốc) thì `get_trip_month` không trả, nên
+    # ở trên không lấy lại được: vẫn là web đã có, không phải web chưa có. Không gắn `web` vì không có ngày và tiền để gắn.
+    for row in rows:
+        if web_mode and row["status"] == "khop" and not row.get("date"):
+            row["web_khong_ngay"] = True
+
     # BC-01 (audit 17/12/2026): chuyến booking chưa tới ngày thì máy tự ghi khi tới ngày (lý do `FUTURE`), không phải việc của người.
     today = now.astimezone(v7_machine.VN).date().isoformat()
     for row in rows:
-        if web_mode and not row.get("web") and row["status"] in WEB_MISSING and (_row_day(row) or "") > today:
+        if web_mode and web_missing(row, web_mode) and (_row_day(row) or "") > today:
             row["cho_ngay"] = True
 
     groups: dict[str, dict[str, Any]] = {}
@@ -221,13 +227,14 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             "totals": totals, "customers": customers}
 
 
-def missing_statuses(web: bool) -> tuple[str, ...]:
-    """Trạng thái của chuyến booking được đếm "web chưa có" khi không có chuyến web nào ghép (bảng tổng và danh sách lý do dùng chung)."""
-    return WEB_MISSING if web else BOOKING_TRIP
+def web_missing(row: dict[str, Any], web: bool) -> bool:
+    """Chuyến booking mà web chưa có (bảng tổng và danh sách lý do dùng chung): không chuyến web nào ghép, kể cả chuyến không ngày."""
+    return row["status"] in (WEB_MISSING if web else BOOKING_TRIP) and not row.get("web") and not row.get("web_khong_ngay")
 
 
 def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = False) -> dict[str, Any]:
-    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng.
+    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng, cộng
+    chuyến web không ghi ngày mà khớp chuyến booking của tháng (`web_khong_ngay`).
 
     Báo cáo sổ web (`web`): không có số Sheet; cần xem là chuyến booking web chưa có, chuyến web booking không có, lệch ngày, không
     ngày. Chuyến web ghi sau lượt so (`chi_web`) chỉ chờ lượt so sau, chuyến booking chưa tới ngày (`cho_ngay`, vẫn nằm trong
@@ -238,12 +245,12 @@ def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = F
     out = {
         "booking": count(*BOOKING_TRIP) if covered else None,
         "sheet": count(*SHEET_TRIP) if covered and not web else None,
-        "web": sum(1 for row in rows if row.get("web") and row["web"]["date"][:7] == month),
+        "web": sum(1 for row in rows if row.get("web_khong_ngay") or (row.get("web") and row["web"]["date"][:7] == month)),
         "thieu": count("thieu"), "khong_booking": count("khong_booking"), "lech_ngay": count("lech_ngay"),
         "khong_ngay": count("khong_ngay"), "chep": count("chep"), "ngoai": count("ngoai"), "chi_web": count("chi_web"),
         "web_thieu": sum(1 for row in rows if row["status"] in SHEET_TRIP and not row.get("web")),
         # Chuyến booking không có chuyến web nào ghép (BAO-CAO-THANG-02); `thieu_web` là phần Sheet cũng chưa ghi, chưa nằm ở `web_thieu`.
-        "web_chua": sum(1 for row in rows if row["status"] in missing_statuses(web) and not row.get("web")),
+        "web_chua": sum(1 for row in rows if web_missing(row, web)),
         "cho_ngay": sum(1 for row in rows if row.get("cho_ngay")),
         "thieu_web": sum(1 for row in rows if row["status"] == "thieu" and not row.get("web")),
         "amount_vnd": str(sum(int(row["amount_vnd"]) for row in rows
