@@ -443,6 +443,7 @@ def check_price_migration(pg):
                      "2026-12-17-v7-ngay-thu-goc.sql", "2026-12-18-v7-cuoc-tau-tra-ho.sql",
                      "2026-12-23-v7-ghi-chu-o.sql", "2026-12-23-v7-ghi-chu-khach-anh.sql",
                      "2026-12-23-v7-xoa-nhieu-phi.sql", "2026-12-23-v7-vat-tung-khoan.sql",
+                     "2026-12-23-v7-giu-ghi-chu-phi.sql",
                      "2026-12-23-v7-theo-booking.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):

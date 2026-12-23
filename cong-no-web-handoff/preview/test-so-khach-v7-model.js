@@ -887,6 +887,14 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
 
   const fee = model.patchLedger(ledger, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: '9' });
   assert.deepEqual(fee.trips[0].fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), [[3, '7'], [2, '9']]);
+  // GIU-GHI-CHU-PHI-01: số mới giữ ghi chú của khoản cũ (sửa hai lần liền cũng vậy); nhiều khoản cùng loại thì nối ghi chú khác nhau;
+  // xóa trắng rồi gõ lại là khoản mới, không ghi chú.
+  const setNoted = (book, amount) => model.patchLedger(book, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: amount });
+  const noted = notes => ({ ...ledger, trips: [{ ...ledger.trips[0], fee_lines: notes.map((note, index) => ({ id: index + 1, fee_type_id: 2, amount_vnd: '5', note })) }] });
+  const notesOf = book => book.trips[0].fee_lines.map(line => [line.amount_vnd, line.note]);
+  assert.deepEqual(notesOf(setNoted(setNoted(noted(['hai ngày']), '9'), '10')), [['10', 'hai ngày']]);
+  assert.deepEqual(notesOf(setNoted(noted(['hai ngày', ' ', 'lưu ca', null, 'hai ngày']), '9')), [['9', 'hai ngày; lưu ca']]);
+  assert.deepEqual(notesOf(setNoted(setNoted(noted(['hai ngày']), null), '9')), [['9', null]]);
   const cleared = model.patchLedger(ledger, 'feeSet', { target: { legacy_row_id: 21 }, fee_type_id: 2, amount_vnd: null });
   assert.deepEqual([cleared.legacy_rows[0].fee_lines, cleared.legacy_rows[0].saving], [[], true]);
 

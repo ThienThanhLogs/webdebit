@@ -2955,6 +2955,14 @@ BEGIN
  FOR v_target IN SELECT x FROM jsonb_array_elements(p_targets) x LOOP
    v_state:=sokhach._fee_target(p_customer,v_target);
    v_before:=v_before||jsonb_build_array(v_state);
+   -- GIU-GHI-CHU-PHI-01: đặt số mới cho ô cột thì ghi chú của khoản đang có đi theo; nhiều khoản cùng loại gộp làm một thì nối các ghi
+   -- chú khác nhau theo thứ tự khoản. v_payload đã dựng từ trước nên gửi lại cùng khóa vẫn khớp.
+   IF p_command='set_trip_fee_type' AND p_amount IS NOT NULL THEN
+     SELECT string_agg(n.note,'; ' ORDER BY n.line_id) INTO p_note FROM (
+       SELECT x->>'note' AS note,min((x->>'id')::bigint) AS line_id FROM jsonb_array_elements(v_state->'fee_lines') x
+       WHERE (x->>'fee_type_id')::bigint=p_type AND btrim(x->>'note')<>'' GROUP BY x->>'note') n;
+     IF length(p_note)>2000 THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+   END IF;
    SELECT coalesce(jsonb_agg(x),'[]') INTO v_retry FROM jsonb_array_elements(v_state->'fee_lines') x
      WHERE NOT (p_command='set_trip_fee_type' AND (x->>'fee_type_id')::bigint=p_type)
        AND NOT (p_command IN ('replace_trip_fee','void_trip_fee') AND (x->>'id')::bigint=p_line);

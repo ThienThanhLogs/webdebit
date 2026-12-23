@@ -775,6 +775,16 @@ def check_migration(pg: Pg) -> None:
             f"{[(k, x) for k in before_vat for x in (before_vat[k] if isinstance(before_vat[k], dict) else [k]) if before_vat[k] != after_vat[k]][:9]}")
     copy.sql(bo_vat_khoan)
     copy.sql(vat_khoan)
+    # GIU-GHI-CHU-PHI-01: thay thân _change_trip_fees; nâng hai lượt, rollback trả đúng bản trước, rồi nâng lại. Catalog so ở dưới.
+    fee_body = "SELECT md5(pg_get_functiondef('sokhach._change_trip_fees(bigint,bigint,text,text,jsonb,bigint,bigint,text,bigint)'::regprocedure))"
+    before_note = copy.value(fee_body)
+    giu_ghi_chu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql").read_text(encoding="utf-8")
+    copy.sql(giu_ghi_chu)
+    copy.sql(giu_ghi_chu)
+    require(copy.value(fee_body) != before_note, "giu-ghi-chu-phi did not change the fee command")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.rollback.sql").read_text(encoding="utf-8"))
+    require(copy.value(fee_body) == before_note, "giu-ghi-chu-phi rollback did not restore the fee command")
+    copy.sql(giu_ghi_chu)
     # THEO-BOOKING-01: cột booking của bản sửa chuyến, view và hàm lấy theo Sheet; nâng hai lượt, rollback trả view, hàm, cột về bản trước.
     # Đã có booking sửa theo Sheet thì rollback dừng.
     theo_booking = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql").read_text(encoding="utf-8")
