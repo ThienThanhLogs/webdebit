@@ -224,12 +224,15 @@ test('PHIEU-WEB-01: không rõ ngày thu → chọn tháng, ghi ngày cuối th�
   assert.equal(await drawer(page).locator('.receipt-date').isDisabled(), false);
   assert.equal(await drawer(page).locator('.receipt-date').inputValue(), today);
   assert.equal(await drawer(page).locator('.receipt-month').isHidden(), true);
-  // Cấn trừ cần ngày cụ thể.
+  // Cấn trừ là tên hình thức như ba hình thức kia: không rõ ngày cũng sang bước xem lại được (CAN-TRU-NHAN-01).
   await drawer(page).locator('.receipt-unknown').check();
   await drawer(page).locator('.receipt-method[value="CẤN TRỪ"]').check();
   await drawer(page).locator('.receipt-amount').fill('1000');
   await drawer(page).locator('.receipt-amount').press('Enter');
-  assert.match(await drawer(page).locator('.receipt-month-error').innerText(), /Cấn trừ cần ngày cụ thể/);
+  assert.match(await drawer(page).locator('.receipt-month-error').innerText(), /Chọn tháng khách trả/);
+  await drawer(page).locator('.receipt-month').selectOption(prevEnd.slice(0, 7));
+  await drawer(page).locator('.receipt-amount').press('Enter');
+  assert.match(await drawer(page).locator('.entry-review').innerText(), /Hình thức\s*Cấn trừ\s*Ngày thu\s*.*ngày tượng trưng/);
   assert.equal(receiptPosts(world).length, 1);
 }, world => { world.total = '10000000'; }));
 

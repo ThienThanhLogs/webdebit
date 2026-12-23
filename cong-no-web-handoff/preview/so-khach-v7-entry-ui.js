@@ -56,7 +56,7 @@
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" maxlength="500" autocomplete="off"></div>
       <div class="entry-field"><span>Chứng từ</span><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button></div></details>
+      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
         <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại phiếu</button></div>
     </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
     ${paste.html}</div>`;
@@ -148,7 +148,7 @@
     kept = hasDraft();
     focusOpener();
   }
-  // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô chọn sổ cấn trừ tự ẩn).
+  // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
   function resetForm() {
     for (const box of drawer.querySelectorAll('.receipt-amount,.receipt-reference')) box.value = '';
     fillDay();
@@ -173,8 +173,7 @@
   async function next() {
     const form = $('.entry-form'), how = method(), unknown = $('.receipt-unknown').checked;
     for (const box of form.querySelectorAll('.cell-error')) box.textContent = '';
-    // CẤN TRỪ: phần cấn trừ kiểm và mở hộp xác nhận của nó; "Ngoài sổ" thì đi tiếp như phiếu thường.
-    if (how === 'CẤN TRỪ' && unknown) { fieldError('receipt-month', 'Cấn trừ cần ngày cụ thể: bỏ tích "Không rõ ngày".'); return; }
+    // Cấn trừ từ sổ khác (menu Thao tác khác): phần cấn trừ kiểm và mở hộp xác nhận của nó. Cấn trừ thường đi tiếp như mọi hình thức.
     if (how === 'CẤN TRỪ' && await ctx.startOffset(form)) return;
     let date, amount;
     if (!$('.receipt-amount').value.trim()) { fieldError('receipt-amount', 'Nhập số tiền khách trả.'); return; }
@@ -399,6 +398,12 @@
       else if (button.matches('.entry-next')) await next();
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-paste-open')) { showStep('paste'); paste.paint(); $('.paste-receipts').focus(); }
+      else if (button.matches('.entry-offset')) {
+        closeMenu();
+        $('.receipt-method[value="CẤN TRỪ"]').checked = true;
+        paintDraft();
+        await ctx.openOffsetSource($('.entry-form'));
+      }
       else if (button.closest('.entry-paste')) await paste.click(button);
       else if (button.matches('.entry-split')) {
         // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.

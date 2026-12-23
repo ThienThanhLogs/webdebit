@@ -74,6 +74,9 @@ const feeTypes = [
 
 BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Khách Thử', commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }], demo: true }));
 BanThu.on('GET', '/api/v7/ledger', ledger);
+// Cấn trừ từ sổ khác (menu Thao tác khác): một sổ giả đang dư để xem ô Lấy từ sổ; bản thử không ghi được cặp cấn trừ.
+BanThu.on('GET', '/api/v7/offset-sources', () => ({ demo: true, sources: [{ customer_id: 2, name: 'Khách Thử Hai', commodity: 'Sầu riêng', version: 1,
+  outstanding_vnd: '-20000000', available_credit_vnd: '20000000' }] }));
 BanThu.on('GET', '/api/v7/ledger/events', () => ({ customer_id: 1, version: book.version, events: [] }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));

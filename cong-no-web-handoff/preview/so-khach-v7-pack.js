@@ -1970,9 +1970,8 @@ const SoKhachV7Model = (() => {
 
   /* Cấn trừ hai sổ (CT-2SO). Số tiền do server trả (chuỗi nguyên) đọc bằng vnd(); số gõ tay đọc bằng parsePositiveVnd.
      Hàm ở đây chỉ đọc/kiểm hợp đồng JSON và dựng dữ liệu hiển thị; server mới là nơi chặn và ghi. */
-  const OFFSET_OUTSIDE = "OUTSIDE";
   const OFFSET_MESSAGES = {
-    SOURCE_REQUIRED: "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ",
+    SOURCE_REQUIRED: "Chọn sổ lấy tiền",
     INVALID_VND: "Số tiền không hợp lệ",
     OFFSET_SAME_BOOK: "Không cấn trừ trong cùng một sổ",
     FUTURE_DATE: "Ngày thu không được sau hôm nay",
@@ -2018,12 +2017,11 @@ const SoKhachV7Model = (() => {
     let amountVnd;
     try { amountVnd = parsePositiveVnd(amountText); }
     catch { return { ok: false, code: "INVALID_VND", message: OFFSET_MESSAGES.INVALID_VND }; }
-    if (source === OFFSET_OUTSIDE) return { ok: true, outside: true, amountVnd };
     if (amountVnd > source.availableCreditVnd) {
       return { ok: false, code: "OFFSET_EXCEEDS_CREDIT", amountVnd,
         message: `Sổ ${source.label} chỉ còn dư ${formatVnd(source.availableCreditVnd)}` };
     }
-    return { ok: true, outside: false, amountVnd };
+    return { ok: true, amountVnd };
   }
 
   /* Chỉ để hiện khung xác nhận; server kiểm lại dưới khóa với version đã xem. */
@@ -2127,7 +2125,7 @@ const SoKhachV7Model = (() => {
       if (amount === null || amount <= 0n || amount > 9223372036854775807n) { errors.push(`Dòng ${line}: “${cells[1] ?? ""}” không đọc được thành số tiền.`); continue; }
       const kind = cells[2] ?? "";
       const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
-      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).`); continue; }
+      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu.`); continue; }
       if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
       const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
       const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
@@ -2839,7 +2837,7 @@ const SoKhachV7Model = (() => {
   return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
-    OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
+    parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
     priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
@@ -3826,7 +3824,8 @@ const SoKhachV7Ctx = (() => {
     missingPrice: ['loc', 'hàm', 'month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
     todayIso: ['offset', 'hàm', 'edit entry month paste split', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
-    startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu CẤN TRỪ của khung Ghi phiếu thu và mở hộp xác nhận cấn trừ'],
+    startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
+    openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],
     openOffsetReceipt: ['offset', 'hàm', 'act edit', 'mở hỏi hủy/sửa khoản cấn trừ'],
     // NUT-XOA-DONG-02: việc làm với dòng — ⋯ cuối dòng, ô tích ở cột STT, thanh việc làm, hộp hỏi giữa màn.
     askRows: ['ask', 'hàm', 'act entry sheet', 'hộp hỏi giữa màn trước khi xóa/hủy dòng: các dòng, số nợ tháng trước → sau do máy chủ tính thử'],
@@ -4749,8 +4748,9 @@ globalThis.LichSuCau = (() => {
   'use strict';
   const { root, model, api, live, customerId, escape, spanOf, dateText, dateInput, referenceFields, showNotice } = ctx;
     // ---- Cấn trừ hai sổ (CT-2SO): server giữ số dư và chặn; trang chỉ chọn sổ, hiện số trước → sau và gửi lệnh ----
-    const OUTSIDE = model.OFFSET_OUTSIDE;
     const offsetState = { sources: [], selected: null, open: false, query: '', error: '', row: null };
+    // CAN-TRU-NHAN-01: Cấn trừ chỉ là tên hình thức, ghi như phiếu thường. Ô chọn sổ nguồn chỉ hiện khi người dùng chọn "Cấn trừ từ
+    // sổ khác…" trong menu Thao tác khác; khi đó hai sổ cùng ghi trong một lệnh.
     // SO-GON-04: ô chọn sổ nguồn nằm trong khung Ghi phiếu thu (so-khach-v7-entry-ui.js, ngoài #app), ngay dưới ô Hình thức;
     // `row` là phần nhập của khung. Trình nghe đặt ở document vì khung không nằm trong #app.
     const sourceRowHtml = '<div class="offset-source-row"><div class="offset-source-cell"></div></div>';
@@ -4764,7 +4764,7 @@ globalThis.LichSuCau = (() => {
       try {
         offsetState.sources = model.parseOffsetSources(await api.loadOffsetSources()).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
       } catch { offsetState.sources = []; offsetState.error = 'Không đọc được danh sách sổ đang dư tiền.'; }
-      if (offsetState.selected && offsetState.selected !== OUTSIDE) {
+      if (offsetState.selected) {
         offsetState.selected = offsetState.sources.find(item => item.customerId === offsetState.selected.customerId) ?? null;
         if (!offsetState.selected) offsetState.error = 'Sổ đã chọn không còn dư tiền, chọn lại.';
       }
@@ -4780,9 +4780,9 @@ globalThis.LichSuCau = (() => {
       const holder = scope().querySelector('.offset-source-cell');
       if (!holder) return;
       const chosen = offsetState.selected;
-      const text = chosen === OUTSIDE ? 'Ngoài sổ · chỉ trừ sổ này' : chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
+      const text = chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
       holder.innerHTML = `<div class="offset-caption">Lấy từ sổ</div><button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
-        ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div><button type="button" role="option" class="offset-option offset-outside" data-source="OUTSIDE">Ngoài sổ (khoản phải trả, USD…) · chỉ trừ sổ này</button></div>` : ''}`;
+        ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div></div>` : ''}`;
       renderOptions();
     }
     async function showSourceRow(entry) {
@@ -4795,6 +4795,12 @@ globalThis.LichSuCau = (() => {
       const held = document.activeElement?.matches('.offset-source-select');   // vẽ lại thay nút: trả tiêu điểm về nút mới
       renderSourceCell();
       if (held) scope().querySelector('.offset-source-select')?.focus();
+    }
+    // "Cấn trừ từ sổ khác…" trong menu: hiện ô chọn sổ và đứng sẵn ở đó.
+    function openOffsetSource(entry) {
+      const ready = showSourceRow(entry);
+      scope().querySelector('.offset-source-select')?.focus();
+      return ready;
     }
     function hideSourceRow(entry) {
       entry.querySelector('.offset-slot')?.replaceChildren();
@@ -4854,23 +4860,28 @@ globalThis.LichSuCau = (() => {
       // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
       box.querySelector('.offset-back').focus();
     }
-    // Enter ở ô số tiền khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false để
-    // ghi thu như thường (Ngoài sổ).
+    // Xem lại phiếu khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
+    // Lấy từ sổ) để ghi như phiếu thường.
     async function startOffset(row) {
+      const sourceRow = row.querySelector('.offset-source-row');
+      if (!sourceRow) return false;
+      if (row.querySelector('.receipt-unknown').checked) {
+        row.querySelector('.receipt-month-error').textContent = 'Cấn trừ từ sổ khác cần ngày cụ thể: bỏ tích "Không rõ ngày".';
+        row.querySelector('.receipt-month').focus();
+        return true;
+      }
       const dateBox = row.querySelector('.receipt-date'), amountBox = row.querySelector('.receipt-amount');
       const dateError = row.querySelector('.receipt-date-error'), amountError = row.querySelector('.receipt-amount-error');
-      const sourceRow = row.querySelector('.offset-source-row');
       dateError.textContent = ''; amountError.textContent = '';
       const date = dateInput(dateBox.value.trim());
       if (!validDate(date)) { dateError.textContent = model.offsetErrorMessage('INVALID_DATE'); dateBox.focus(); return true; }
       if (date > todayIso()) { dateError.textContent = model.offsetErrorMessage('FUTURE_DATE'); dateBox.focus(); return true; }
       const plan = model.planOffsetEntry({ source: offsetState.selected, amountText: amountBox.value });
       if (!plan.ok) {
-        if (plan.code === 'SOURCE_REQUIRED') { offsetState.error = plan.message; renderSourceCell(); sourceRow?.querySelector('.offset-source-select')?.focus(); }
+        if (plan.code === 'SOURCE_REQUIRED') { offsetState.error = plan.message; renderSourceCell(); sourceRow.querySelector('.offset-source-select')?.focus(); }
         else { amountError.textContent = plan.message; amountBox.focus(); }
         return true;
       }
-      if (plan.outside) return false;
       offsetState.error = ''; renderSourceCell();
       showOffsetDialog(row, offsetState.selected, plan.amountVnd, date);
       return true;
@@ -4920,11 +4931,10 @@ globalThis.LichSuCau = (() => {
     }
     // Ô chọn sổ nguồn nằm trong khung Ghi phiếu thu (ngoài #app): nghe ở document.
     if (typeof document.addEventListener === 'function') {
-      document.addEventListener('change', event => {
-        if (!event.target.matches?.('.receipt-method')) return;
-        const entry = event.target.closest('.entry-form');
-        if (!entry) return;
-        if (event.target.value === 'CẤN TRỪ') showSourceRow(entry); else hideSourceRow(entry);
+      // Bấm hàng Hình thức (kể cả ô Cấn trừ đang chọn sẵn, nên nghe cả click) là về phiếu thường.
+      for (const name of ['change', 'click']) document.addEventListener(name, event => {
+        const entry = event.target.matches?.('.receipt-method') && event.target.closest('.entry-form');
+        if (entry) hideSourceRow(entry);
       });
       document.addEventListener('input', event => {
         if (!event.target.matches?.('.offset-search')) return;
@@ -4946,7 +4956,7 @@ globalThis.LichSuCau = (() => {
         }
         const option = event.target.closest?.('.offset-option');
         if (option) {
-          offsetState.selected = option.dataset.source === 'OUTSIDE' ? OUTSIDE : offsetState.sources.find(item => item.customerId === option.dataset.source) ?? null;
+          offsetState.selected = offsetState.sources.find(item => item.customerId === option.dataset.source) ?? null;
           Object.assign(offsetState, { open: false, error: '' });
           renderSourceCell();
           offsetState.row?.querySelector('.receipt-amount')?.focus();
@@ -4961,7 +4971,7 @@ globalThis.LichSuCau = (() => {
       if (event.target.closest('.confirm-offset-void')) await confirmOffsetVoid(event.target.closest('tr'));
       if (event.target.closest('.offset-void-prompt .cancel-void')) closeOffsetVoid();
     });
-    Object.assign(ctx, { todayIso, startOffset, openOffsetReceipt });
+    Object.assign(ctx, { todayIso, startOffset, openOffsetSource, openOffsetReceipt });
 };
 ;
 /* Sổ khách V7 bản live — hộp hỏi giữa màn trước khi xóa/hủy dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md): tên việc, các dòng,
@@ -12175,7 +12185,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" maxlength="500" autocomplete="off"></div>
       <div class="entry-field"><span>Chứng từ</span><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button></div></details>
+      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
         <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại phiếu</button></div>
     </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
     ${paste.html}</div>`;
@@ -12267,7 +12277,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     kept = hasDraft();
     focusOpener();
   }
-  // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô chọn sổ cấn trừ tự ẩn).
+  // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
   function resetForm() {
     for (const box of drawer.querySelectorAll('.receipt-amount,.receipt-reference')) box.value = '';
     fillDay();
@@ -12292,8 +12302,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   async function next() {
     const form = $('.entry-form'), how = method(), unknown = $('.receipt-unknown').checked;
     for (const box of form.querySelectorAll('.cell-error')) box.textContent = '';
-    // CẤN TRỪ: phần cấn trừ kiểm và mở hộp xác nhận của nó; "Ngoài sổ" thì đi tiếp như phiếu thường.
-    if (how === 'CẤN TRỪ' && unknown) { fieldError('receipt-month', 'Cấn trừ cần ngày cụ thể: bỏ tích "Không rõ ngày".'); return; }
+    // Cấn trừ từ sổ khác (menu Thao tác khác): phần cấn trừ kiểm và mở hộp xác nhận của nó. Cấn trừ thường đi tiếp như mọi hình thức.
     if (how === 'CẤN TRỪ' && await ctx.startOffset(form)) return;
     let date, amount;
     if (!$('.receipt-amount').value.trim()) { fieldError('receipt-amount', 'Nhập số tiền khách trả.'); return; }
@@ -12518,6 +12527,12 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       else if (button.matches('.entry-next')) await next();
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-paste-open')) { showStep('paste'); paste.paint(); $('.paste-receipts').focus(); }
+      else if (button.matches('.entry-offset')) {
+        closeMenu();
+        $('.receipt-method[value="CẤN TRỪ"]').checked = true;
+        paintDraft();
+        await ctx.openOffsetSource($('.entry-form'));
+      }
       else if (button.closest('.entry-paste')) await paste.click(button);
       else if (button.matches('.entry-split')) {
         // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.

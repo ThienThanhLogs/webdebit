@@ -483,9 +483,8 @@ const SoKhachV7Model = (() => {
 
   /* Cấn trừ hai sổ (CT-2SO). Số tiền do server trả (chuỗi nguyên) đọc bằng vnd(); số gõ tay đọc bằng parsePositiveVnd.
      Hàm ở đây chỉ đọc/kiểm hợp đồng JSON và dựng dữ liệu hiển thị; server mới là nơi chặn và ghi. */
-  const OFFSET_OUTSIDE = "OUTSIDE";
   const OFFSET_MESSAGES = {
-    SOURCE_REQUIRED: "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ",
+    SOURCE_REQUIRED: "Chọn sổ lấy tiền",
     INVALID_VND: "Số tiền không hợp lệ",
     OFFSET_SAME_BOOK: "Không cấn trừ trong cùng một sổ",
     FUTURE_DATE: "Ngày thu không được sau hôm nay",
@@ -531,12 +530,11 @@ const SoKhachV7Model = (() => {
     let amountVnd;
     try { amountVnd = parsePositiveVnd(amountText); }
     catch { return { ok: false, code: "INVALID_VND", message: OFFSET_MESSAGES.INVALID_VND }; }
-    if (source === OFFSET_OUTSIDE) return { ok: true, outside: true, amountVnd };
     if (amountVnd > source.availableCreditVnd) {
       return { ok: false, code: "OFFSET_EXCEEDS_CREDIT", amountVnd,
         message: `Sổ ${source.label} chỉ còn dư ${formatVnd(source.availableCreditVnd)}` };
     }
-    return { ok: true, outside: false, amountVnd };
+    return { ok: true, amountVnd };
   }
 
   /* Chỉ để hiện khung xác nhận; server kiểm lại dưới khóa với version đã xem. */
@@ -640,7 +638,7 @@ const SoKhachV7Model = (() => {
       if (amount === null || amount <= 0n || amount > 9223372036854775807n) { errors.push(`Dòng ${line}: “${cells[1] ?? ""}” không đọc được thành số tiền.`); continue; }
       const kind = cells[2] ?? "";
       const method = kind ? PASTE_METHODS.find(name => name.localeCompare(kind, "vi", { sensitivity: "base" }) === 0) : "THU TIỀN";
-      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).`); continue; }
+      if (!method && kind.localeCompare("CẤN TRỪ", "vi", { sensitivity: "base" }) === 0) { errors.push(`Dòng ${line}: cấn trừ phải ghi từng phiếu.`); continue; }
       if (!method) { errors.push(`Dòng ${line}: hình thức “${kind}” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.`); continue; }
       const reference = cells.slice(3).filter(Boolean).join(" · ").slice(0, 500) || null;
       const day = Number(parts?.[1] ?? 0), month = Number(parts?.[2] ?? 0);
@@ -1352,7 +1350,7 @@ const SoKhachV7Model = (() => {
   return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
-    OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
+    parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
     priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };

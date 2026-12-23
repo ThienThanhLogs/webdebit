@@ -240,7 +240,15 @@ async function fillEntry(page, date, amount) {
   await page.locator('.receipt-amount').fill(amount);
 }
 
+// Ô Lấy từ sổ chỉ hiện khi chọn "Cấn trừ từ sổ khác…" trong menu Thao tác khác (CAN-TRU-NHAN-01).
+async function openSource(page) {
+  await page.locator('.entry-more > summary').click();
+  await page.locator('.entry-offset').click();
+  await page.locator('.offset-source-select').waitFor();
+}
+
 async function pickSource(page, name) {
+  if (!await page.locator('.offset-source-row').count()) await openSource(page);
   await page.locator('.offset-source-select').click();
   await page.locator('.offset-option', { hasText: name }).click();
 }
@@ -264,26 +272,33 @@ test('MH-01: ô chọn khách nhóm theo mặt hàng, tìm không dấu theo m�
   await page.waitForURL(/customer=2$/);
 }));
 
-test('chọn CẤN TRỪ hiện ô Lấy từ sổ; danh sách xếp A→Z, có Ngoài sổ, lọc theo tên', async () => withPage(async ({ page, open, shot }) => {
+test('Cấn trừ không hỏi sổ nào; "Cấn trừ từ sổ khác…" hiện ô Lấy từ sổ, danh sách xếp A→Z, lọc theo tên; bấm lại Hình thức thì ô đóng', async () => withPage(async ({ page, open, shot }) => {
   await open(1);
   await openEntry(page);
-  assert.equal(await page.locator('.offset-source-row').count(), 0);
   await method(page, 'CẤN TRỪ').check();
-  await page.locator('.offset-source-select').waitFor();
+  assert.equal(await page.locator('.offset-source-row').count(), 0, 'chọn Cấn trừ không hiện ô chọn sổ');
+  await method(page, 'THU TIỀN').check();
+  await openSource(page);
+  assert.equal(await method(page, 'CẤN TRỪ').isChecked(), true, 'mở từ menu thì hình thức là Cấn trừ');
+  assert.equal(await page.locator('.entry-more').evaluate(node => node.open), false);
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'offset-source-select');
   assert.match(await page.locator('.offset-source-select').innerText(), /Chọn sổ đang dư tiền/);
   await page.locator('.offset-source-select').click();
-  await page.locator('.offset-outside').waitFor();
-  const names = await page.locator('.offset-option:not(.offset-outside) span').allInnerTexts();
-  assert.deepEqual(names, ['Khách Thử Ba · chuối', 'Khách Thử Hai · sầu riêng']);
-  assert.deepEqual(await page.locator('.offset-option:not(.offset-outside) strong').allInnerTexts(), ['−30.000.000', '−100.000.000']);
-  assert.match(await page.locator('.offset-outside').innerText(), /Ngoài sổ/);
+  await page.locator('.offset-option').first().waitFor();
+  assert.deepEqual(await page.locator('.offset-option span').allInnerTexts(), ['Khách Thử Ba · chuối', 'Khách Thử Hai · sầu riêng']);
+  assert.deepEqual(await page.locator('.offset-option strong').allInnerTexts(), ['−30.000.000', '−100.000.000']);
   await shot('1-chon-so-lay-tien');
   await page.locator('.offset-search').fill('sau rieng');
-  assert.deepEqual(await page.locator('.offset-option:not(.offset-outside) span').allInnerTexts(), ['Khách Thử Hai · sầu riêng']);
+  assert.deepEqual(await page.locator('.offset-option span').allInnerTexts(), ['Khách Thử Hai · sầu riêng']);
   await page.locator('.offset-search').fill('zzz');
   assert.match(await page.locator('.offset-none').innerText(), /Không tìm thấy/);
   await method(page, 'THU TIỀN').check();
   assert.equal(await page.locator('.offset-source-row').count(), 0);
+  // Mở nhầm từ menu: bấm lại đúng ô Cấn trừ đang chọn là về phiếu thường.
+  await openSource(page);
+  await page.locator('.entry-methods label', { hasText: 'Cấn trừ' }).click();
+  assert.equal(await page.locator('.offset-source-row').count(), 0);
+  assert.equal(await method(page, 'CẤN TRỪ').isChecked(), true);
 }));
 
 test('danh sách khách về sau sổ: vẽ lại giữ ô đang gõ, CẤN TRỪ và ô chọn sổ', async () => withPage(async ({ page, world, base }) => {
@@ -368,8 +383,9 @@ test('cấn quá nợ của sổ nhận: khung báo trước số âm, vẫn cho
 test('chặn ngay tại ô: vượt số dư, chưa chọn sổ, ngày sai/tương lai; không gửi lệnh nào', async () => withPage(async ({ page, world, open, shot }) => {
   await open(1);
   await fillEntry(page, dayInMonth, '31.000.000');
+  await openSource(page);
   await page.locator('.receipt-amount').press('Enter');
-  assert.match(await page.locator('.offset-source-error').innerText(), /Chọn sổ lấy tiền, hoặc chọn Ngoài sổ/);
+  assert.match(await page.locator('.offset-source-error').innerText(), /^Chọn sổ lấy tiền$/);
   await pickSource(page, 'Khách Thử Ba');
   await page.locator('.receipt-amount').press('Enter');
   assert.match(await page.locator('.receipt-amount-error').innerText(), /Sổ Khách Thử Ba · chuối chỉ còn dư 30\.000\.000/);
@@ -384,6 +400,9 @@ test('chặn ngay tại ô: vượt số dư, chưa chọn sổ, ngày sai/tươ
   await page.locator('.receipt-date').fill('32/13/2026');
   await page.locator('.receipt-amount').press('Enter');
   assert.match(await page.locator('.receipt-date-error').innerText(), /Ngày thu không hợp lệ/);
+  await page.locator('.receipt-unknown').check();
+  await page.locator('.receipt-amount').press('Enter');
+  assert.match(await page.locator('.receipt-month-error').innerText(), /Cấn trừ từ sổ khác cần ngày cụ thể/);
   assert.equal(world.requests.length, 0);
   assert.equal(await page.locator('.offset-dialog').count(), 0);
 }));
@@ -394,27 +413,24 @@ test('Enter trước khi danh sách sổ về: câu "Chọn sổ lấy tiền" v
   const held = new Promise(resolve => { release = resolve; });
   await page.route('**/api/v7/offset-sources?*', async route => { await held; await route.continue(); });
   await fillEntry(page, dayInMonth, '31.000.000');
+  await openSource(page);
   await page.locator('.receipt-amount').press('Enter');
-  assert.match(await page.locator('.offset-source-error').innerText(), /Chọn sổ lấy tiền, hoặc chọn Ngoài sổ/);
+  assert.match(await page.locator('.offset-source-error').innerText(), /^Chọn sổ lấy tiền$/);
   // Danh sách về thì ô chọn sổ vẽ lại: nút đang có được đánh dấu, hết dấu là đã vẽ xong.
   await page.locator('.offset-source-select').evaluate(node => { node.dataset.truoc = '1'; });
   release();
   await page.waitForFunction(() => document.querySelector('.offset-source-select:not([data-truoc])'));
-  assert.match(await page.locator('.offset-source-error').innerText(), /Chọn sổ lấy tiền, hoặc chọn Ngoài sổ/);
+  assert.match(await page.locator('.offset-source-error').innerText(), /^Chọn sổ lấy tiền$/);
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'offset-source-select');
   await pickSource(page, 'Khách Thử Hai');
   assert.equal(await page.locator('.offset-source-error').innerText(), '');
   assert.equal(world.requests.length, 0);
 }));
 
-test('Ngoài sổ ghi như thu thường, không hỏi sổ bên kia', async () => withPage(async ({ page, world, open }) => {
+test('Cấn trừ là tên hình thức: ghi như thu thường, một lệnh phiếu thu, không hỏi sổ nào', async () => withPage(async ({ page, world, open }) => {
   await open(1);
   await fillEntry(page, dayInMonth, '5.000.000');
-  await page.locator('.offset-source-select').click();
-  await page.locator('.offset-outside').click();
-  assert.match(await page.locator('.offset-source-select').innerText(), /Ngoài sổ/);
   await page.locator('.receipt-amount').press('Enter');
-  // Ngoài sổ: không có hộp cấn trừ, đi bước xem lại như phiếu thường.
   assert.match(await page.locator('.entry-review').innerText(), /Số tiền\s*5\.000\.000 đ\s*Hình thức\s*Cấn trừ/);
   await page.locator('.receipt-save').click();
   await page.locator('.saved-strip').waitFor();
@@ -518,14 +534,13 @@ test('đổi ngày cấn trừ từ sổ nhận: gửi version cả hai sổ, b�
   assert.equal(world.books[2].outgoing[0].date, newDate);
 }));
 
-test('không có sổ nào đang dư: báo rõ và vẫn còn Ngoài sổ', async () => withPage(async ({ page, world, open }) => {
+test('không có sổ nào đang dư: danh sách báo rõ', async () => withPage(async ({ page, world, open }) => {
   world.books[2].base = 0n; world.books[3].base = 0n;
   await open(1);
   await openEntry(page);
-  await method(page, 'CẤN TRỪ').check();
+  await openSource(page);
   await page.locator('.offset-source-select').click();
   assert.match(await page.locator('.offset-none').innerText(), /Không có sổ nào đang dư tiền/);
-  assert.equal(await page.locator('.offset-outside').count(), 1);
 }));
 
 test('CHỜ KIỂM: bấm nhãn "chờ kiểm" mở dòng kết luận, lý do trống không gửi, Loại → "đã loại" gạch ngang, Tính vào sổ gửi đúng lệnh', async () => withPage(async ({ page, world, open, shot }) => {

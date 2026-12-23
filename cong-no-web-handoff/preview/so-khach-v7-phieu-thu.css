@@ -62,7 +62,7 @@
 .offset-search{width:100%;height:var(--target);margin-bottom:4px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}
 .entry-drawer .offset-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:6px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);text-align:left}
 .offset-option strong{color:var(--critical-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.entry-drawer .offset-outside{border-bottom:0;font-weight:600}
+.entry-drawer .offset-option:last-child{border-bottom:0}
 .offset-none{margin:0;padding:12px 8px;color:var(--ink-2);text-align:center}
 /* Ảnh chứng từ (CHUNG-TU-01, so-khach-v7-images-ui.js) */
 .image-drop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:var(--target);border-radius:var(--radius-control)}

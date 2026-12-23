@@ -5,8 +5,9 @@
   'use strict';
   const { root, model, api, live, customerId, escape, spanOf, dateText, dateInput, referenceFields, showNotice } = ctx;
     // ---- Cấn trừ hai sổ (CT-2SO): server giữ số dư và chặn; trang chỉ chọn sổ, hiện số trước → sau và gửi lệnh ----
-    const OUTSIDE = model.OFFSET_OUTSIDE;
     const offsetState = { sources: [], selected: null, open: false, query: '', error: '', row: null };
+    // CAN-TRU-NHAN-01: Cấn trừ chỉ là tên hình thức, ghi như phiếu thường. Ô chọn sổ nguồn chỉ hiện khi người dùng chọn "Cấn trừ từ
+    // sổ khác…" trong menu Thao tác khác; khi đó hai sổ cùng ghi trong một lệnh.
     // SO-GON-04: ô chọn sổ nguồn nằm trong khung Ghi phiếu thu (so-khach-v7-entry-ui.js, ngoài #app), ngay dưới ô Hình thức;
     // `row` là phần nhập của khung. Trình nghe đặt ở document vì khung không nằm trong #app.
     const sourceRowHtml = '<div class="offset-source-row"><div class="offset-source-cell"></div></div>';
@@ -20,7 +21,7 @@
       try {
         offsetState.sources = model.parseOffsetSources(await api.loadOffsetSources()).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
       } catch { offsetState.sources = []; offsetState.error = 'Không đọc được danh sách sổ đang dư tiền.'; }
-      if (offsetState.selected && offsetState.selected !== OUTSIDE) {
+      if (offsetState.selected) {
         offsetState.selected = offsetState.sources.find(item => item.customerId === offsetState.selected.customerId) ?? null;
         if (!offsetState.selected) offsetState.error = 'Sổ đã chọn không còn dư tiền, chọn lại.';
       }
@@ -36,9 +37,9 @@
       const holder = scope().querySelector('.offset-source-cell');
       if (!holder) return;
       const chosen = offsetState.selected;
-      const text = chosen === OUTSIDE ? 'Ngoài sổ · chỉ trừ sổ này' : chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
+      const text = chosen ? `${chosen.label} · ${model.formatVnd(chosen.outstandingVnd)}` : 'Chọn sổ đang dư tiền…';
       holder.innerHTML = `<div class="offset-caption">Lấy từ sổ</div><button type="button" class="offset-source-select" aria-haspopup="listbox" aria-expanded="${offsetState.open}">${escape(text)}</button><span class="cell-error offset-source-error" role="alert">${escape(offsetState.error)}</span>${offsetState.open
-        ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div><button type="button" role="option" class="offset-option offset-outside" data-source="OUTSIDE">Ngoài sổ (khoản phải trả, USD…) · chỉ trừ sổ này</button></div>` : ''}`;
+        ? `<div class="offset-picker" role="listbox" aria-label="Chọn sổ lấy tiền"><input class="offset-search" aria-label="Lọc theo tên khách hoặc mặt hàng" placeholder="Gõ tên khách hoặc mặt hàng để lọc…" value="${escape(offsetState.query)}" autocomplete="off"><div class="offset-options"></div></div>` : ''}`;
       renderOptions();
     }
     async function showSourceRow(entry) {
@@ -51,6 +52,12 @@
       const held = document.activeElement?.matches('.offset-source-select');   // vẽ lại thay nút: trả tiêu điểm về nút mới
       renderSourceCell();
       if (held) scope().querySelector('.offset-source-select')?.focus();
+    }
+    // "Cấn trừ từ sổ khác…" trong menu: hiện ô chọn sổ và đứng sẵn ở đó.
+    function openOffsetSource(entry) {
+      const ready = showSourceRow(entry);
+      scope().querySelector('.offset-source-select')?.focus();
+      return ready;
     }
     function hideSourceRow(entry) {
       entry.querySelector('.offset-slot')?.replaceChildren();
@@ -110,23 +117,28 @@
       // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
       box.querySelector('.offset-back').focus();
     }
-    // Enter ở ô số tiền khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false để
-    // ghi thu như thường (Ngoài sổ).
+    // Xem lại phiếu khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false (không mở ô
+    // Lấy từ sổ) để ghi như phiếu thường.
     async function startOffset(row) {
+      const sourceRow = row.querySelector('.offset-source-row');
+      if (!sourceRow) return false;
+      if (row.querySelector('.receipt-unknown').checked) {
+        row.querySelector('.receipt-month-error').textContent = 'Cấn trừ từ sổ khác cần ngày cụ thể: bỏ tích "Không rõ ngày".';
+        row.querySelector('.receipt-month').focus();
+        return true;
+      }
       const dateBox = row.querySelector('.receipt-date'), amountBox = row.querySelector('.receipt-amount');
       const dateError = row.querySelector('.receipt-date-error'), amountError = row.querySelector('.receipt-amount-error');
-      const sourceRow = row.querySelector('.offset-source-row');
       dateError.textContent = ''; amountError.textContent = '';
       const date = dateInput(dateBox.value.trim());
       if (!validDate(date)) { dateError.textContent = model.offsetErrorMessage('INVALID_DATE'); dateBox.focus(); return true; }
       if (date > todayIso()) { dateError.textContent = model.offsetErrorMessage('FUTURE_DATE'); dateBox.focus(); return true; }
       const plan = model.planOffsetEntry({ source: offsetState.selected, amountText: amountBox.value });
       if (!plan.ok) {
-        if (plan.code === 'SOURCE_REQUIRED') { offsetState.error = plan.message; renderSourceCell(); sourceRow?.querySelector('.offset-source-select')?.focus(); }
+        if (plan.code === 'SOURCE_REQUIRED') { offsetState.error = plan.message; renderSourceCell(); sourceRow.querySelector('.offset-source-select')?.focus(); }
         else { amountError.textContent = plan.message; amountBox.focus(); }
         return true;
       }
-      if (plan.outside) return false;
       offsetState.error = ''; renderSourceCell();
       showOffsetDialog(row, offsetState.selected, plan.amountVnd, date);
       return true;
@@ -176,11 +188,10 @@
     }
     // Ô chọn sổ nguồn nằm trong khung Ghi phiếu thu (ngoài #app): nghe ở document.
     if (typeof document.addEventListener === 'function') {
-      document.addEventListener('change', event => {
-        if (!event.target.matches?.('.receipt-method')) return;
-        const entry = event.target.closest('.entry-form');
-        if (!entry) return;
-        if (event.target.value === 'CẤN TRỪ') showSourceRow(entry); else hideSourceRow(entry);
+      // Bấm hàng Hình thức (kể cả ô Cấn trừ đang chọn sẵn, nên nghe cả click) là về phiếu thường.
+      for (const name of ['change', 'click']) document.addEventListener(name, event => {
+        const entry = event.target.matches?.('.receipt-method') && event.target.closest('.entry-form');
+        if (entry) hideSourceRow(entry);
       });
       document.addEventListener('input', event => {
         if (!event.target.matches?.('.offset-search')) return;
@@ -202,7 +213,7 @@
         }
         const option = event.target.closest?.('.offset-option');
         if (option) {
-          offsetState.selected = option.dataset.source === 'OUTSIDE' ? OUTSIDE : offsetState.sources.find(item => item.customerId === option.dataset.source) ?? null;
+          offsetState.selected = offsetState.sources.find(item => item.customerId === option.dataset.source) ?? null;
           Object.assign(offsetState, { open: false, error: '' });
           renderSourceCell();
           offsetState.row?.querySelector('.receipt-amount')?.focus();
@@ -217,5 +228,5 @@
       if (event.target.closest('.confirm-offset-void')) await confirmOffsetVoid(event.target.closest('tr'));
       if (event.target.closest('.offset-void-prompt .cancel-void')) closeOffsetVoid();
     });
-    Object.assign(ctx, { todayIso, startOffset, openOffsetReceipt });
+    Object.assign(ctx, { todayIso, startOffset, openOffsetSource, openOffsetReceipt });
 };

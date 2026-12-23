@@ -449,19 +449,17 @@ test("offset sources keep server order, read money as BigInt, and filter without
   assert.throws(() => model.parseOffsetSources({}));
 });
 
-test("offset entry: missing source, bad amount, over credit, outside, and typed money forms", () => {
+test("offset entry: missing source, bad amount, over credit, and typed money forms", () => {
   const [a] = offsetSources();
-  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ");
+  assert.equal(model.planOffsetEntry({ source: null, amountText: "1" }).message, "Chọn sổ lấy tiền");
   for (const text of ["", "0", "-5.000.000", "−5.000.000", "5.000.000đ", "1,00"])
     assert.equal(model.planOffsetEntry({ source: a, amountText: text }).code, "INVALID_VND", text);
   const over = model.planOffsetEntry({ source: a, amountText: "120.000.000" });
   assert.equal(over.code, "OFFSET_EXCEEDS_CREDIT");
   assert.equal(over.message, "Sổ Khách A · sầu riêng chỉ còn dư 100.000.000");
   for (const text of ["50.000.000", "50,000,000", "50000000"])
-    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, outside: false, amountVnd: 50000000n });
+    assert.deepEqual(model.planOffsetEntry({ source: a, amountText: text }), { ok: true, amountVnd: 50000000n });
   assert.equal(model.planOffsetEntry({ source: a, amountText: "100.000.000" }).ok, true);
-  assert.deepEqual(model.planOffsetEntry({ source: model.OFFSET_OUTSIDE, amountText: "50.000.000" }),
-    { ok: true, outside: true, amountVnd: 50000000n });
 });
 
 test("offset preview shows both balances and flags a negative receiving book", () => {
@@ -948,7 +946,7 @@ test('parseReceiptPaste: cột cố định theo Tab (ô trống giữ chỗ), d
     { line: 3, date: '2026-11-02', method: 'ỨNG TRƯỚC', amountVnd: 3000000n, reference: 'UNC 1 · ghi chú' },
     { line: 4, date: '2026-11-06', method: 'THU TIỀN', amountVnd: 2000000n, reference: null }]);
   assert.deepEqual(plan.errors, ['Dòng 6: “abc” không đọc được thành số tiền.', 'Dòng 7: ngày “31/02/2026” phải dạng dd/mm/yyyy.',
-    'Dòng 8: ngày 4/11/2099 sau hôm nay.', 'Dòng 9: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).',
+    'Dòng 8: ngày 4/11/2099 sau hôm nay.', 'Dòng 9: cấn trừ phải ghi từng phiếu.',
     'Dòng 10: hình thức “CK VCB” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.'], 'cột 3 trống không làm lệch cột tham chiếu');
   assert.deepEqual(plan.warnings, []);
   assert.deepEqual(model.parseReceiptPaste('', '2026-11-25').rows, []);
