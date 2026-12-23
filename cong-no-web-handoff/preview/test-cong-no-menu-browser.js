@@ -119,7 +119,8 @@ test('bàn phím: Enter mở, mũi tên đi vòng, Home, End, Enter chọn, Esc 
   await page.keyboard.press('Enter');
   await page.keyboard.press('End');
   await page.keyboard.press('Space');
-  assert.equal(new URL(page.url()).hash, '#h-menu');
+  // Đổi #… về tới page.url() sau phím một nhịp: đọc ngay thì máy chậm còn thấy địa chỉ cũ.
+  await page.waitForURL(url => url.hash === '#h-menu');
 });
 
 test('mục mở hộp hỏi: menu đóng trước, Thôi thì về nút đã mở menu và chưa làm gì', async t => {
