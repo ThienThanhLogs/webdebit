@@ -3,6 +3,10 @@
  * nói cùng một câu. Container của chuyến và số phiếu tra theo id trong `snapshot()` ({ trips, receipts, legacy_rows }). */
 globalThis.LichSuCau = (() => {
   'use strict';
+  // GHI-CHU-CHUYEN-01: tên ô mang ghi chú, dùng chung với khung ghi chú ở bảng chuyến. "fee:3" là cột phụ phí riêng có mã loại 3.
+  const NOTE_FIELDS = { container: 'Số container', carrier: 'Hãng tàu', shipper: 'Shipper', consignee: 'Consignee', event_date: 'Ngày chuyến', route: 'Tuyến',
+    unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Khác', vat_vnd: 'VAT 8%', amount_vnd: 'Thành tiền', customs: 'DV hải quan', domestic: 'Nội địa' };
+  const noteField = (field, feeTypeName) => NOTE_FIELDS[field] ?? (/^fee:\d+$/.test(field) ? feeTypeName(Number(field.slice(4))) : 'khác');
   function create({ fmt, dateText, monthKey, monthLabel, model, feeTypeName, snapshot }) {
     const ctx = { get snapshot() { return snapshot(); }, feeTypeName };
     const eventLabels = { paste: 'Dán lô chuyến', price_edit: 'Sửa giá', adjust_trip: 'Điều chỉnh chuyến',
@@ -122,7 +126,8 @@ globalThis.LichSuCau = (() => {
       const field = after.field ?? before.field;
       // NGAY-THU-GOC-01: khoản thu sổ gốc chỉ sửa được ngày thu; nhận ra khoản bằng số tiền, vì khối phiếu thu không hiện container.
       if (paid) return `Khoản thu sổ gốc ${fmt(before.counted_vnd)} · Ngày thu: ${cellText(field, before.value)} → ${cellText(field, after.value)}`;
-      const parts = [`${who} · ${fieldLabels[field] ?? 'Ô'}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
+      const label = field === 'cell_note' ? `Ghi chú ô ${noteField(after.cell ?? before.cell, feeTypeName)}` : fieldLabels[field] ?? 'Ô';   // GHI-CHU-CHUYEN-01
+      const parts = [`${who} · ${label}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
       const from = legacy ? before.month : event.after?.moved_from_month, to = legacy ? after.month : event.after?.moved_to_month;
       if (from && to && monthKey(from) !== monthKey(to)) parts.push(`Chuyển tháng ${monthLabel(monthKey(from))} → ${monthLabel(monthKey(to))}`);
       if (legacy && before.counted_vnd !== after.counted_vnd) parts.push(`Số tính: ${fmt(before.counted_vnd)} → ${fmt(after.counted_vnd)}`);
@@ -252,5 +257,5 @@ globalThis.LichSuCau = (() => {
   // Danh sách mở ra của restOf, chung cho khung Lịch sử của sổ và trang Lịch sử ghi sổ; không có gì thì chuỗi rỗng.
   const restHtml = (rest, escape) => rest.length
     ? `<details class="cn-rest"><summary>Xem ${rest.length} chuyến</summary><ul>${rest.map(line => `<li>${escape(line)}</li>`).join('')}</ul></details>` : '';
-  return { create, restHtml };
+  return { create, noteField, restHtml };
 })();

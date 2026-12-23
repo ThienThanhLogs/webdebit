@@ -30,6 +30,7 @@ from typing import Any
 POOL_READS = frozenset({
     "get_ledger",             # số sổ: mở sổ, đọc lại sau khi ghi, phiên bản trước lệnh ghi
     "get_ledger_stamp",       # dấu theo sổ của bộ nhớ đọc (HIEU-NANG-03)
+    "get_cell_notes",         # ghi chú từng ô, đọc cùng mỗi lượt mở sổ (GHI-CHU-CHUYEN-01)
     "get_read_stamp",         # dấu chung của bộ nhớ đọc (HIEU-NANG-01)
     "list_customers",         # danh sách sổ: phần chiếu, trang Khách
     "get_fee_types",          # loại phụ phí: phần chiếu PS

@@ -92,6 +92,11 @@ def no_duplicates(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+# GHI-CHU-CHUYEN-01: tên ô mang ghi chú, cùng danh sách với ràng buộc của bảng cell_note_rev và NOTE_FIELDS ở màn Sổ khách.
+NOTE_CELL = re.compile(r"container|carrier|shipper|consignee|event_date|route|unit_price_vnd|customs|domestic|other_fee_vnd|vat_vnd|amount_vnd"
+                       r"|fee:[1-9][0-9]{0,17}")
+
+
 def validate_fee(function: str, body: dict) -> tuple[str, dict]:
     update = function == "fee_type_update"
     if update:
@@ -230,6 +235,14 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
     if function == "set_trip_domestic" and ("domestic_vnd" not in body or not money(body["domestic_vnd"], nullable=True)
                                             or body["domestic_vnd"] == "0"):
         bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
+    if function == "set_cell_note":   # GHI-CHU-CHUYEN-01
+        target, note = body.get("target"), body.get("note")
+        if type(target) is not dict or set(target) not in ({"trip_id"}, {"legacy_row_id"}) or not positive_int(next(iter(target.values()))):
+            bad()
+        if not isinstance(body.get("field"), str) or not NOTE_CELL.fullmatch(body["field"]):
+            bad("INVALID_FIELD", ERRORS["INVALID_FIELD"][1])
+        if not isinstance(note, str) or len(note) > 500 or any(ord(c) < 32 and c not in "\t\n\r" for c in note):
+            bad()
     if function == "record_offset" and body["amount_vnd"] == "0":
         bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     for name in ("offset_pair_id",):

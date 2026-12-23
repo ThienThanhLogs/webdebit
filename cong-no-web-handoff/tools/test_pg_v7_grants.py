@@ -55,6 +55,7 @@ READ.add('get_month_end_totals(date,date)')  # TONG-NO-THANG-01: tổng nợ cu�
 APP_READ.add('get_ledger_events(bigint)')  # MO-SO-NHANH-02: khung Lịch sử của trang, không cấp reader
 APP_READ.add('get_activity(date)')  # HOAT-DONG-01: việc đã ghi theo ngày, có trước → sau như Lịch sử, không cấp reader
 APP_READ.add('get_safety_net(jsonb)')  # LUOI-AN-TOAN-01: lưới an toàn của máy canh (v7app), không cấp reader
+APP_READ.add('get_cell_notes(bigint)')  # GHI-CHU-CHUYEN-01: chữ gõ tay của người dùng, không cấp reader
 APP_READ.add('schema_level()')  # audit SQL 23/11/2026 (F1): API bắt tay mức lược đồ, không cấp reader
 READ.update({'get_zalo_links()', 'get_marks(bigint,text)'})  # ZALO-GROUP-01: ai vào app cũng xem được gắn sổ và dấu
 READ.add('get_cash_reviews(jsonb)')  # ZALO-THU-CHI-01 PR-3: trạng thái xác nhận khoản thu chi, chỉ đọc
@@ -82,6 +83,7 @@ WRITE = {
     'set_fee_columns(text,jsonb,jsonb)',  # COT-PHU-PHI-02: bộ cột chung, app ghi
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
     'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
+    'set_cell_note(bigint,bigint,text,jsonb,text,text)',  # GHI-CHU-CHUYEN-01: ghi chú một ô, app ghi
     'set_customer_vat(bigint,bigint,text,date,text,boolean)',  # VAT-SO-01, VAT-SO-02
     'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
@@ -153,6 +155,7 @@ KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-0
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
 KNOWN_FUNCTIONS.add('void_trip_fees')  # XOA-PHI-MOT-LENH-01
 KNOWN_FUNCTIONS.add('set_trip_domestic')  # COT-CUOC-TAU-01
+KNOWN_FUNCTIONS.update({'set_cell_note', 'get_cell_notes'})  # GHI-CHU-CHUYEN-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
                         'get_marks'})  # ZALO-GROUP-01

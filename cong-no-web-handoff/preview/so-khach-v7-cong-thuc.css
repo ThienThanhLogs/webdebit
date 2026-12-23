@@ -12,7 +12,6 @@
    không đẩy bảng xuống. Chưa chọn ô thì không chiếm chỗ. */
 .calc-bar{position:relative;flex:1 1 0;min-width:0;align-self:stretch}
 .calc-bar:not(.is-on){visibility:hidden}
-.calc-bar:not(.is-on):has(+.stt-order),.calc-bar.is-on+.stt-order{display:none}
 .calc-line{position:absolute;inset:0 0 auto;display:flex;align-items:center;box-sizing:border-box;min-height:100%;padding:1px 0;background:var(--surface);font-size:14px;line-height:18px;font-variant-numeric:tabular-nums}
 .calc-fx{margin-right:8px;color:var(--ink-3);font-style:italic}
 .calc-cell{margin-right:6px;color:var(--ink);font-weight:600;white-space:nowrap}.calc-bar.is-tight .calc-cell{display:none}

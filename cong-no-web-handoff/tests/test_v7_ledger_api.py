@@ -396,6 +396,35 @@ class LedgerApiTest(unittest.TestCase):
                            port=8780, host="127.0.0.1", actor="server")
             self.assertEqual((caught.exception.status, caught.exception.code), (422, "INVALID_REQUEST"))
 
+    def test_ledger_rows_carry_cell_notes_and_open_without_them(self):
+        # GHI-CHU-CHUYEN-01: ghi chú đọc riêng rồi gắn vào từng dòng, người ghi là tên ngắn; đọc hỏng thì sổ vẫn mở đủ số, không có khóa.
+        ledger = {"customer_id": 7, "version": 3, "status": "active", "total_outstanding_vnd": "10",
+                  "trips": [{"id": 5, "amount_vnd": "10"}, {"id": 6, "amount_vnd": "0"}], "legacy_rows": [{"id": 5, "kind": "trip"}]}
+        note = {"text": "hỏi lại", "by": "ha@fake.test", "at": "2026-12-23T03:00:00+00:00"}
+        answers = {"get_ledger": ledger, "get_cell_notes": {"trips": {"5": {"route": note}}, "legacy_rows": {}}}
+
+        def run(function, payload, actor, **_):
+            answer = answers.get(function, api.ApiError(503, "DB_UNAVAILABLE", "x"))
+            if isinstance(answer, Exception):
+                raise answer
+            return json.loads(json.dumps(answer))
+
+        def book():
+            with patch.object(self.runner, "run", side_effect=run), patch("sys.stderr", new=io.StringIO()) as log:
+                status, body = api.handle("GET", "/api/v7/ledger?customer=7&book=1", self.headers, b"", self.runner,
+                                          port=8780, host="127.0.0.1", actor="server")
+            self.assertEqual((status, body["total_outstanding_vnd"]), (200, "10"))
+            return body, log.getvalue()
+        body, _ = book()
+        self.assertEqual([row["cell_notes"] for row in body["trips"]], [{"route": {**note, "by": "ha"}}, {}])
+        self.assertEqual(body["legacy_rows"][0]["cell_notes"], {})   # cùng số 5 nhưng là dòng sổ gốc: không lẫn ghi chú của chuyến web
+        for broken in (api.ApiError(503, "DB_UNAVAILABLE", "x"), {"trips": None}, None):
+            answers["get_cell_notes"] = broken
+            with self.subTest(broken=broken):
+                body, log = book()
+                self.assertFalse([row for row in body["trips"] + body["legacy_rows"] if "cell_notes" in row])
+                self.assertIn("không đọc được ghi chú ô", log)
+
     def test_ledger_body_leaves_out_history_and_raw_cells_after_projections(self):
         # MO-SO-NHANH-02: chiếu hàng chờ vẫn thấy đủ events và cells; chỉ thân HTTP được cắt, các khóa khác giữ nguyên.
         row = {"id": 5, "kind": "trip", "current": {"container": "FAKE1"}, "fee_lines": [],
@@ -554,6 +583,21 @@ class LedgerApiTest(unittest.TestCase):
         for missing in ("trip_id", "domestic_vnd"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 self.call("/api/v7/trips/domestic", {k: v for k, v in domestic.items() if k != missing})
+        # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc; chuỗi trống là bỏ; ô lạ, đích lạ, chữ quá dài bị chặn trước DB.
+        note = self.common | {"target": {"trip_id": 7}, "field": "fee:12", "note": "chờ\nhóa đơn"}
+        for change in ({}, {"note": ""}, {"note": "x" * 500}, {"target": {"legacy_row_id": 8}, "field": "amount_vnd"}):
+            self.assertEqual(self.call("/api/v7/trips/note", note | change)[0], 200)
+            self.assertEqual(self.runner.calls[-1], ("set_cell_note", note | change, "configured"))
+        self.assertIn("sokhach.set_cell_note(", api.SQL["set_cell_note"])
+        self.assertIn("(j->'target')::jsonb", api.SQL["set_cell_note"])
+        for change in ({"note": "x" * 501}, {"note": None}, {"note": "a\x00b"}, {"note": 5}, {"field": "stt"}, {"field": "fee:0"}, {"field": "route\n"},
+                       {"field": None}, {"target": {}}, {"target": 7}, {"target": {"trip_id": "7"}}, {"target": {"trip_id": 0}},
+                       {"target": {"trip_id": 7, "legacy_row_id": 8}}, {"unit_price_vnd": "1"}):
+            with self.subTest(note=change), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/note", note | change)
+        for missing in ("target", "field", "note"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/note", {k: v for k, v in note.items() if k != missing})
         # CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc đi đường sửa ô có sẵn; chữ trống là xóa ô; chuyến web không nhận ô này ở đường info.
         for value in ("13500000", ""):
             self.assertEqual(self.call("/api/v7/legacy/edit", self.common | {"legacy_row_id": 8, "field": "domestic_vnd", "value": value})[0], 200)

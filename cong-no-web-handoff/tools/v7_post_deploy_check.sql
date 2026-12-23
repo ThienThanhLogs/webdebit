@@ -77,6 +77,7 @@ DECLARE
       'set_fee_columns(text,jsonb,jsonb)', 'get_fee_type_overview()',  -- COT-PHU-PHI-02
       'set_book_fee_columns(bigint,bigint,text,jsonb)',  -- COT-PHU-PHI-03
       'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  -- COT-CUOC-TAU-01
+      'set_cell_note(bigint,bigint,text,jsonb,text,text)', 'get_cell_notes(bigint)',  -- GHI-CHU-CHUYEN-01
       'set_customer_vat(bigint,bigint,text,date,text,boolean)', 'preview_customer_vat(bigint,date,text)', 'get_fee_types()',
       'attach_receipt_image(bigint,bigint,text,text,text,bytea)', 'remove_receipt_image(bigint,bigint,text,bigint,text)',
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',
