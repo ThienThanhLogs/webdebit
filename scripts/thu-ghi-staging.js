@@ -86,8 +86,23 @@ const oPhi = (page, o) => page.locator(`td.fee.own[data-fee-target="trip:${o.tri
 const oGia = (page, o) => page.locator(`td.editable[data-trip="${o.trip}"][data-field="unit_price_vnd"]`);
 const dongPhieu = (page, pid) => page.locator(`.row-more[data-more="receipt:${pid}"]`);
 const chuSo = text => text.replace(/\D/g, '');
+/** Chữ số đang hiện ở một ô; ô không có trên màn (cột trống bị ẩn sau khi tải lại) là chuỗi rỗng. */
+const soTren = async o => (await o.count() ? chuSo(await o.innerText()) : '');
 /** Rời ô như người dùng: bấm vào chỗ trống ở đầu sổ. */
 const bamChoKhac = page => page.locator('.book-head').click({ position: { x: 5, y: 5 } });
+
+/** Ô phí đầu tiên đang trống trên màn (ô có thể hiện sẵn số dự kiến của bảng chi phí). Cột trống đang ẩn thì bấm nút cột phí trống, như người dùng. */
+async function oTrong(page, cacO) {
+  const tim = async () => {
+    const trong = new Set(await page.evaluate(() => [...document.querySelectorAll('td.fee.own[data-fee-target^="trip:"]')].filter(td => td.offsetWidth && !/\d/.test(td.textContent)).map(td => `${td.dataset.feeTarget} ${td.dataset.feeType}`)));
+    return cacO.find(o => trong.has(`trip:${o.trip} ${o.loai}`)) ?? null;
+  };
+  const nut = page.locator('.fee-cols-toggle[aria-pressed="false"]').first();
+  const o = await tim();
+  if (o || !await nut.count()) return o;
+  await nut.click();
+  return tim();
+}
 
 /** Trang đã nhận trả lời cho mọi lệnh và vẽ lại sổ (CHO-GHI-01). */
 async function yen(page, han = 45_000) {
@@ -112,7 +127,7 @@ const VIEC = {
       return [khoan.length === 1 && khoan[0] === String(PHI) || 'khoản phí trong sổ không đúng số vừa gõ',
         them >= PHI || 'Thành tiền của chuyến không tăng theo khoản phí',   // sổ tính VAT thì tăng hơn số gõ
         cuoiThang(sau, o.month) - cuoiThang(truoc, o.month) === them || 'nợ cuối tháng không tăng đúng bằng phần Thành tiền tăng',
-        chuSo(await oPhi(page, o).innerText()) === String(PHI) || 'tải lại trang thì ô phí không còn số vừa gõ'];
+        await soTren(oPhi(page, o)) === String(PHI) || 'tải lại trang thì ô phí không còn số vừa gõ'];
     },
     async go(page, o) { await oPhi(page, o).click(); await page.keyboard.press('Delete'); await page.keyboard.press('Enter'); },
   },
@@ -125,7 +140,7 @@ const VIEC = {
       return [BigInt(moi.unit_price_vnd) - BigInt(cu.unit_price_vnd) === THEM_GIA || 'đơn giá trong sổ không đúng số vừa gõ',
         them >= THEM_GIA || 'Thành tiền của chuyến không tăng theo đơn giá',
         cuoiThang(sau, o.month) - cuoiThang(truoc, o.month) === them || 'nợ cuối tháng không tăng đúng bằng phần Thành tiền tăng',
-        chuSo(await oGia(page, o).innerText()) === moi.unit_price_vnd || 'tải lại trang thì ô đơn giá không còn số vừa gõ'];
+        await soTren(oGia(page, o)) === moi.unit_price_vnd || 'tải lại trang thì ô đơn giá không còn số vừa gõ'];
     },
     go(page, o, truoc) { return this.dat(page, o, timChuyen(truoc, o.trip).unit_price_vnd); },
   },
@@ -174,7 +189,13 @@ async function thuGhi(browser, goc, { so = null, viec = Object.keys(VIEC), banSu
   };
   const chonSo = async () => {
     const { customers } = await (await context.request.get(`${goc}/api/v7/customers`, { timeout: 60_000 })).json();
-    for (const { id } of customers.filter(row => row.status === 'active').slice(0, TOI_DA_SO)) if (chonO(await docSo(id)).length) return id;
+    let duPhong = null;   // ưu tiên sổ có chuyến gõ được ở tháng hiện tại; không có thì sổ đầu tiên gõ được ở tháng cũ
+    for (const { id } of customers.filter(row => row.status === 'active').slice(0, TOI_DA_SO)) {
+      const ledger = await docSo(id), [moiNhat] = chonO(ledger);
+      if (moiNhat?.month === ledger.today_month) return id;
+      if (moiNhat) duPhong ??= id;
+    }
+    if (duPhong) return duPhong;
     throw Error(`không sổ nào trong ${TOI_DA_SO} sổ đầu có chuyến gõ thử được: chọn sổ bằng --so`);
   };
   const moTrang = async (page, month) => {
@@ -214,9 +235,7 @@ async function thuGhi(browser, goc, { so = null, viec = Object.keys(VIEC), banSu
         const cacO = v.thangNay ? [{ month: truoc.today_month }] : chonO(truoc);
         if (!cacO.length) throw Error(`sổ ${khoa.so} không có chuyến gõ thử được`);
         await moTrang(page, cacO[0].month);
-        if (v.thangNay) o = cacO[0];
-        // Ô phải đang trống trên màn: ô có thể hiện sẵn số dự kiến của bảng chi phí, hoặc cột đang ẩn.
-        else for (const thu of cacO.filter(item => item.month === cacO[0].month).slice(0, 60)) if (await oPhi(page, thu).count() === 1 && !chuSo(await oPhi(page, thu).innerText())) { o = thu; break; }
+        o = v.thangNay ? cacO[0] : await oTrong(page, cacO);
         if (!o) throw Error('không ô phí trống nào đang hiện trên màn');
         luot.ghi.length = 0;
         buoc.ten = 'gõ';

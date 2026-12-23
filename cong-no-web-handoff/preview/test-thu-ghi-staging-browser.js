@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { launchShared, test } = require('./shared-browser.js');
+const { launchShared, pinDate, test } = require('./shared-browser.js');
 const { withPage, todayMonth } = require('./so-khach-v7-browser-world');
 const { thuGhi, DUONG_GHI } = require('../../scripts/thu-ghi-staging.js');
 
@@ -7,10 +7,10 @@ const { thuGhi, DUONG_GHI } = require('../../scripts/thu-ghi-staging.js');
 // phải dừng hoặc báo hỏng. Dữ liệu bịa, không chạm máy nào khác.
 const chay = (opts, fn, setup = () => {}, trang = () => {}, sau = () => {}) => withPage(async ({ page, world }) => {
   const browser = await launchShared(), truoc = tien(world);
-  const mo = { newContext: async options => { const context = await browser.newContext(options); await context.addInitScript(trang); const page = context.newPage.bind(context); context.newPage = async () => { await sau(context); return page(); }; return context; } };
+  const mo = { newContext: async options => { const context = await browser.newContext(options); await pinDate(context); await context.addInitScript(trang); const page = context.newPage.bind(context); context.newPage = async () => { await sau(context); return page(); }; return context; } };
   try { await fn(await thuGhi(mo, new URL(page.url()).origin, { so: 1, han: 3_000, ...opts }).catch(error => error), world, truoc); } finally { await browser.close(); }
 }, world => {
-  // Tháng hiện tại thật, vì phiếu thu điền sẵn ngày hôm nay. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
+  // Tháng hiện tại của test (ngày cố định ở shared-browser.js), vì phiếu thu điền sẵn ngày hôm nay. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
   const day = { month: todayMonth, event_date: `${todayMonth.slice(0, 7)}-01`, fee_lines: [], other_fee_vnd: null }, [first] = world.trips;
   Object.assign(world, { month: null, feeColumns: [4], todayMonth, realCopy: true, trips: [{ ...first, ...day, amount_vnd: first.unit_price_vnd },
     { ...first, ...day, id: 12, container: 'DEMU1234568', is_missing_price: true, unit_price_vnd: null, amount_vnd: null }] });
@@ -26,6 +26,10 @@ test('gõ thử trọn ba việc: đạt cả, chỉ gửi lệnh trong danh sá
   assert.deepEqual(['/api/v7/trips/fees/set', '/api/v7/trips/price', '/api/v7/receipts', '/api/v7/receipts/void'].map(duong => lenh(world).filter(item => item === duong).length), [2, 2, 1, 1]);
   assert.equal(tien(world), truoc);
 }));
+
+test('tháng cũ ẩn cột phí trống: bấm nút cột phí trống như người dùng rồi gõ', () => chay({ viec: ['phi'] }, (out, world, truoc) => {
+  assert.deepEqual([out.ketQua[0].loi, lenh(world).length, tien(world)], [[], 2, truoc]);
+}, world => { for (const trip of world.trips) Object.assign(trip, { month: '2026-10-01', event_date: '2026-10-05' }); }));
 
 test('máy chủ không tự nhận là bản sao thì dừng trước khi gõ: không lệnh nào tới máy chủ', () => chay({}, (out, world) => {
   assert.deepEqual(out.ketQua.map(({ loi }) => loi.some(line => line.includes('real_copy'))), [true, true, true]);

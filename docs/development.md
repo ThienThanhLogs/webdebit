@@ -356,8 +356,11 @@ chứng minh số nằm trong PostgreSQL; trước đó chỗ này phải nhờ 
 - **Để lại gì:** Lịch sử của sổ trên bản thử có vài dòng đứng tên login chạy lệnh, mất ở lượt làm mới 04:30.
 - **Tự chờ (thoát 75, chưa gõ gì):** khi có lượt `Deploy hao` chạy hay xếp hàng (lượt đó khởi động lại bản thử và so số sổ trước, sau), khi không hỏi
   được GitHub, và từ 04:25 tới 04:45. Migration áp tay lên bản thử thì lệnh không biết: hỏi phiên đang làm trước.
+- **Đã kiểm lệnh bắt được lỗi thật (24/12/2026):** trang trước bản sửa [`PHI-ROI-O-01`](decisions/phi-roi-o-01.md) thì việc phụ phí hỏng (trang không
+  gửi lệnh nào khi rời ô); trang có bản sửa thì cả ba việc đạt trên hai sổ, mọi số tiền về như trước, web thật không có sự kiện nào.
 - **Chưa thay được:** bản thử không phải web thật, nên [`SUA-LOI-01`](decisions/sua-loi-01.md) (3) vẫn cần thấy triệu chứng hết trên web thật. Lệnh
-  chưa thử tháng cũ, điện thoại, dòng sổ gốc hay hai người cùng sửa. Không chạy trong CI (runner không vào được bản thử).
+  chưa thử điện thoại, dòng sổ gốc hay hai người cùng sửa; tháng cũ chỉ được thử khi sổ không có chuyến gõ được ở tháng hiện tại. Không chạy trong
+  CI (runner không vào được bản thử).
 
 ### CI trên runner GitHub
 
