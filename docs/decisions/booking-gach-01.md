@@ -50,4 +50,8 @@ Web chỉ đọc chữ trong ô, không đọc định dạng, nên dòng bị g
 - Dòng bị gạch mất cả ngày lẫn số booking, người đã bấm Giữ, thì chuyến sau của container đó nằm ở nhóm chờ, không tự vào.
 - Một kho đóng cho hai khách: chuyến của khách này bị gạch, chuyến của khách kia cùng container, cùng tên kho, cách không quá 3 ngày. Web coi là đổi lịch nên không báo chuyến đã hủy; chuyến nằm lại như trước khi có quyết định này.
 - Dòng bị gạch mất số booking và mất hay đổi ngày, cùng lúc booking có container khác cùng số booking đó: máy coi là sửa số container ([`MAY-SUA-CONT-01`](may-sua-cont-01.md)) và đổi số ở chuyến cũ, kể cả chuyến đã có tiền. Tiền không đổi.
+- Đối tác gạch dòng rồi ghi lại dòng mới, chuyến chưa có tiền: ba ca máy vẫn xóa chuyến cũ (review riêng lượt 4, 23/12/2026; đều dựng bằng dữ liệu giả). Sửa thẳng dòng cũ thay vì gạch thì máy cũng xóa như vậy từ trước, nên đây là luật cũ gặp ở đường mới.
+  - Người đã đưa chuyến vào một sổ khác sổ mà dòng booking chắc chắn thuộc về, rồi dòng mới lệch ngày: máy xóa chuyến và thêm lại ở sổ theo booking.
+  - Dòng mới chưa ghi ngày: máy xóa chuyến, tới khi có ngày thì chuyến vào lại; chữ người gõ thêm vào chuyến thì mất.
+  - Hai dòng ghi hai tên khác nhau của cùng một khách: máy so chữ nên coi là khách khác.
 - Ô ghi chú (ví dụ số booking cũ) và cột `TT` vẫn chưa được đọc.
