@@ -3,7 +3,7 @@
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).trips = ctx => {
   'use strict';
-  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, feeTypeName, rowPick, rowMore } = ctx;
+  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, feeTypeName, rowPick, rowMore, monthKey } = ctx;
   const { shipperCell, consigneeCell } = columns;
   // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); sổ gốc và dòng Sheet để trống.
   // Chỉ xem, không sửa trên web: sửa ở file booking. Chữ dài bị cắt "…", rê chuột xem đủ.
@@ -236,7 +236,56 @@
         spot.append(button);
       }
     });
+    markDoubled(data);
   }
 
-  Object.assign(ctx, { legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender });
+  // TINH-2-LAN-01: hai dòng cùng số container, cùng ngày mà đều đang tính tiền: có thể tính hai lần. Một container không chạy hai chuyến trong một ngày, nên hoặc
+  // thừa một dòng, hoặc một dòng ghi sai ngày. Đọc ngay từ sổ, không chờ lượt so booking: xóa một dòng hay sửa ngày là hết nhắc. Trả về Map: dòng → các dòng kia.
+  function doubled(data) {
+    const groups = new Map();
+    const add = (row, key, now, date, money) => {
+      const container = String(now.container ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!date || !(Number(money) > 0) || !/^[A-Z]{4}\d{7}$/.test(container)) return;
+      const same = `${container} ${String(date).slice(0, 10)}`;
+      groups.set(same, [...(groups.get(same) ?? []), { row, key, money, month: monthKey(now.month ?? row.month) }]);
+    };
+    for (const row of data.legacy_rows ?? []) {
+      const now = row.current ?? row.display ?? {};
+      if (row.kind === 'trip' && !now.deleted) add(row, `legacy-${row.id}`, now, now.event_date ?? now.date, model.legacyShown(now.counted_vnd ?? row.source_total_vnd, row));   // như ô Thành tiền, gồm VAT
+    }
+    for (const row of data.trips ?? []) {
+      if (!row.deleted && !row.is_fee_only && row.status === 'confirmed') add(row, `trip-${row.id}`, row, row.event_date, row.amount_vnd);
+    }
+    return new Map([...groups.values()].filter(group => group.length > 1)
+      .flatMap(group => group.map(item => [item.row, { ...item, others: group.filter(other => other !== item) }])));
+  }
+  // Nhãn đứng cuối ô Tuyến, ngoài hộp .route-in nên chép ô không kèm nhãn; bấm thì tới dòng kia. data-why, data-note là chữ cho điện thoại.
+  function markDoubled(data) {
+    for (const { key, month, others } of doubled(data).values()) {
+      const cell = root.querySelector(`[data-row="${key}"] .route-cell`);
+      if (!cell) continue;
+      const other = others[0], beside = other.month === month && root.querySelector(`[data-row="${other.key}"]`);
+      const where = beside ? `dòng ${beside.cells[0].textContent.trim()}` : `một dòng ở T${Number(other.month.slice(5))}/${other.month.slice(0, 4)}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'cell-tag twice-mark'; button.textContent = 'Tính 2 lần?';
+      Object.assign(button.dataset, { other: other.key, month: other.month, why: 'tính 2 lần?', note: `Cùng số container, cùng ngày với ${where} (${fmt(other.money)} đ). Thừa thì xóa một dòng, sai ngày thì sửa ngày.`,
+        tip: `Cùng cont, cùng ngày với ${where}: ${fmt(other.money)} đ\nThừa thì xóa một dòng. Sai ngày thì sửa ngày.` });
+      button.setAttribute('aria-label', `Tính 2 lần? Cùng số container, cùng ngày với ${where}. Tới dòng đó`);
+      cell.prepend(button);
+    }
+  }
+  root.addEventListener('click', event => {
+    const mark = event.target.closest('.twice-mark');
+    if (!mark) return;
+    const { other, month } = mark.dataset;
+    if (month !== ctx.shownMonthKey(ctx.snapshot) && !ctx.goMonth(month)) return;
+    const row = root.querySelector(`[data-row="${CSS.escape(other)}"]`);
+    row?.querySelector('.twice-mark')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.classList.remove('ps-flash');
+    void row?.offsetWidth;   // chạy lại nhịp nháy khi bấm lần nữa
+    row?.classList.add('ps-flash');
+  });
+
+  Object.assign(ctx, { legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender, doubled });
 };
