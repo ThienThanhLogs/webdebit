@@ -70,6 +70,21 @@ def too_large() -> None:
     bad("VND_TOO_LARGE", "Số tiền một dòng không được quá 1.000 tỷ đồng. Kiểm lại số vừa gõ.")
 
 
+def vat_settings(value: object) -> bool:
+    """Danh sách tháng đặt VAT (VAT-SO-03), cùng luật với sokhach._vat_settings; loại phụ phí có thật hay không thì SQL kiểm."""
+    if not isinstance(value, list) or len(value) > 240:
+        return False
+    for item in value:
+        if (not isinstance(item, dict) or set(item) != {"month", "onward", "rate_pct", "price", "other", "except"}
+                or not valid_date(item["month"], month=True) or type(item["rate_pct"]) is not int or item["rate_pct"] not in (8, 10)
+                or any(type(item[key]) is not bool for key in ("onward", "price", "other"))
+                or not isinstance(item["except"], list) or not all(map(positive_int, item["except"]))):
+            return False
+    months = [item["month"] for item in value]
+    onward = [item["month"] for item in value if item["onward"]]
+    return len(set(months)) == len(months) and (not onward or (len(onward) == 1 and onward[0] == max(months)))
+
+
 def valid_date(value: object, *, month: bool = False, trip: bool = False) -> bool:
     if not isinstance(value, str):
         return False
@@ -290,7 +305,7 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
         if not isinstance(body.get("reason"), str) or not body["reason"].strip():
             bad("IMAGE_REMOVE_REASON_REQUIRED", ERRORS["IMAGE_REMOVE_REASON_REQUIRED"][1])
-    if function == "set_customer_vat" and (body.get("base") not in ("none", "price", "row")
+    if function == "set_customer_vat" and (not vat_settings(body.get("settings")) or not body["settings"]
                                            or type(body.get("confirm_typed")) is not bool):
         bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     if function == "set_month_lock" and type(body.get("locked")) is not bool:
@@ -449,15 +464,18 @@ def _find_image(parts_query: str) -> tuple[str, dict]:
 
 
 def _vat_preview(parts_query: str) -> tuple[str, dict]:
-    """VAT-SO-02: đúng ba tham số customer, month (ngày 1), base; SQL kiểm lại cùng luật."""
+    """VAT-SO-03: đúng hai tham số customer và settings (JSON, danh sách rỗng là chỉ xem bộ đang dùng); SQL kiểm lại cùng luật."""
     query = parse_qs(parts_query, keep_blank_values=True)
-    if set(query) != {"customer", "month", "base"} or any(len(values) != 1 for values in query.values()):
+    if set(query) != {"customer", "settings"} or any(len(values) != 1 for values in query.values()):
         bad()
-    month, base = query["month"][0], query["base"][0]
-    if not valid_date(month, month=True) or base not in ("none", "price", "row"):
+    try:
+        settings = json.loads(query["settings"][0])
+    except (ValueError, RecursionError):
+        settings = None
+    if not vat_settings(settings):
         bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     customer = _by_customer("preview_customer_vat", "customer_id")(urlencode({"customer": query["customer"][0]}))[1]
-    return "preview_customer_vat", {**customer, "month": month, "base": base}
+    return "preview_customer_vat", {**customer, "settings": settings}
 
 
 def _ledger_customer(parts_query: str) -> tuple[str, dict]:

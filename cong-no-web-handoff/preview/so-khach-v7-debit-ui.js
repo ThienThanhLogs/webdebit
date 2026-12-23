@@ -235,11 +235,11 @@
     return [{ id: '', main: 'Chưa chọn', sub: 'Chứng từ in [Customer legal name & address]', note: 'Chứng từ in [Customer legal name & address]' },
       ...companies.map(option => ({ ...option, note: billText(option.item) }))];
   }
-  // VAT-DEBIT-01: VAT 8% tính trên Unit price hoặc cả dòng; có VAT thì không in ACCOUNT STATUS (sổ web chưa cộng VAT).
-  const VAT_CHOICES = [['', 'Không'], ['price', 'Trên Unit price'], ['row', 'Trên cả dòng (giá + phí)']];
+  // VAT-DEBIT-01: VAT tính trên Unit price hoặc cả dòng, mức 8% hay 10%; có VAT thì không in ACCOUNT STATUS (sổ web chưa cộng VAT).
+  const VAT_CHOICES = [['', 'Không'], ['price', '8% trên Unit price'], ['row', '8% trên cả dòng (giá + phí)'], ['price10', '10% trên Unit price'], ['row10', '10% trên cả dòng (giá + phí)']];
   // VAT-SO-01: tháng sổ đã cộng VAT thì chứng từ lấy VAT của sổ (ô chọn khóa) và in được ACCOUNT STATUS.
-  const BOOK_VAT = { price: 'Theo sổ: trên đơn giá', row: 'Theo sổ: trên cả chuyến' };
-  const bookVat = () => model.vatAt(ctx.snapshot?.vat, open.monthKey);
+  const BOOK_VAT = { price: 'trên đơn giá', row: 'trên cả chuyến', custom: 'trên các khoản đã chọn' };
+  const bookVat = () => { const set = model.vatAt(ctx.snapshot?.vat, open.monthKey); return BOOK_VAT[set.base] ? set : null; };
   const chosen = kind => pickOptions(kind).find(option => option.id === open.state[kind]) ?? pickOptions(kind)[0];
   const searchIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#3e5871" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
   function picksHtml() {
@@ -248,9 +248,9 @@
       + `<div class="dn4-combo"><input id="dn4-${kind}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dn4-${kind}-list" autocomplete="off" placeholder="${escape(hint)}">`
       + `${searchIcon}<div class="dn4-list" id="dn4-${kind}-list" role="listbox" aria-label="${label}" hidden></div></div><small class="dn4-note"></small></div>`).join('')
       + (unread ? `<p class="dn4-warn">${escape(unread)}</p>` : '')
-      + (bookVat() ? `<label class="dn4-check">VAT 8% <select name="vat" aria-label="VAT 8%" disabled title="Theo sổ. Đổi bằng nút VAT trên thanh bảng chuyến">`
-        + `<option selected>${BOOK_VAT[bookVat()]}</option></select></label>`
-        : `<label class="dn4-check">VAT 8% <select name="vat" aria-label="VAT 8%">${VAT_CHOICES.map(([value, text]) =>
+      + (bookVat() ? `<label class="dn4-check">VAT <select name="vat" aria-label="VAT" disabled title="Theo sổ. Đổi bằng nút VAT trên thanh bảng chuyến">`
+        + `<option selected>Theo sổ: ${bookVat().rate}% ${BOOK_VAT[bookVat().base]}</option></select></label>`
+        : `<label class="dn4-check">VAT <select name="vat" aria-label="VAT">${VAT_CHOICES.map(([value, text]) =>
         `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`)
       + `<label class="dn4-check"><input type="checkbox" name="accountStatus"${open.state.accountStatus ? ' checked' : ''}> In thêm ACCOUNT STATUS</label>`;
   }
@@ -339,8 +339,8 @@
     const bill = customersOf(open.directory).find(item => item.pickLabel === s.bill) ?? null;
     const config = effectiveConfig(open.config, account, issuerOf(open.directory, s.issuer));
     // Số debit: đuôi là số cuối tên sổ; ngày phát hành là ngày xuất theo giờ VN (VAT-DEBIT-01, người dùng 29/11/2026).
-    const vat = bookVat() ? 'book' : s.vat;
-    const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, accountStatus: s.accountStatus, book: defaultDisplay(),
+    const vat = bookVat() ? 'book' : s.vat.replace('10', ''), vatRate = bookVat()?.rate ?? (s.vat.endsWith('10') ? 10 : 8);
+    const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, vatRate, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: s.nameEn, nameZh: s.nameZh, legal: billText(bill) } };
     const doc = DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form, origin: s.origin });
     const warehouse = dialog.querySelector('[name="origin"]');

@@ -35,6 +35,7 @@ from pg_v7_harness import (
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
+    VAT_TUNG_KHOAN_MIGRATION,
     HarnessError,
     Pg,
     actor_sql,
@@ -217,6 +218,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     pg.sql(VIEW_SO_SANH_HANG_MIGRATION.read_text(encoding="utf-8"))  # v_vat_row_legacy hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "

@@ -22,14 +22,8 @@
   const nameOf = set => presets().find(([, , preset]) => same({ ...preset, rate: set.rate }, set))?.[1] ?? 'Tự chọn';
   // Cài đặt đang dùng của một tháng: mốc cuối có from_month ≤ tháng.
   function setAt(month) {
-    const at = month === LATER ? '9999-12' : month;
-    let best = null;
-    for (const row of data().vat ?? []) if (key(row.from_month) <= at && (!best || key(row.from_month) >= key(best.from_month))) best = row;
-    if (!best) return NONE;
-    // Máy chủ hiện còn trả cách tính cũ (`base`) chứ chưa trả bộ khoản.
-    const rate = Number(best.rate_pct ?? RATE);
-    if (best.price === undefined) return { ...(presets().find(([base]) => base === best.base)?.[2] ?? NONE), rate };
-    return { rate, price: best.price, other: best.other, except: [...best.except] };
+    const { rate, price, other, except } = ctx.model.vatAt(data().vat, month === LATER ? '9999-12' : month);
+    return { rate, price, other, except };
   }
   const nextAt = month => form.next.get(month) ?? setAt(month);
   const put = (month, set) => { if (same(set, setAt(month))) form.next.delete(month); else form.next.set(month, set); };
@@ -160,8 +154,10 @@
     form.saveButton.disabled = form.saving || !fresh || form.next.size === 0 || (typed > 0 && !ask8.querySelector('input').checked);
     form.box.error(form.saveError || answer?.error || '');
   }
+  // Máy chủ nhận tháng thật: cột "Về sau" là từ tháng liền sau tháng hiện tại trở đi, như màn đang nói, dù lúc lưu đã sang tháng mới.
+  const after = month => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 7);
   const wanted = () => [...form.next].sort(([a], [b]) => a.localeCompare(b)).map(([month, { rate, price, other, except }]) => (
-    { month: month === LATER ? LATER : `${month}-01`, rate_pct: rate, price, other, except: [...except].sort((a, b) => a - b) }));
+    { month: `${month === LATER ? after(today()) : month}-01`, onward: month === LATER, rate_pct: rate, price, other, except: [...except].sort((a, b) => a - b) }));
   function changed(wait = 0) {
     const turn = ++asked, state = stateText();
     form.saveError = '';

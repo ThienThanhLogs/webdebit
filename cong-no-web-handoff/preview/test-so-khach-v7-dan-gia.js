@@ -134,7 +134,7 @@ test('GIA-BOOKING-01: gợi ý booking dùng chung cho Sổ khách và Việc c�
 // Sổ có VAT (VAT-SO-02): amount_vnd máy chủ trả đã gồm VAT. Xem trước so trước thuế với trước thuế và báo chưa gồm VAT của phần đổi,
 // thay vì lấy giá mới trừ Thành tiền có VAT (trước đây ra số nợ sau thấp hơn thật cả phần VAT cũ).
 test('tháng có VAT: nợ trước → sau cộng phần đổi trước thuế, đánh dấu chưa gồm VAT; tháng không VAT thì không đánh dấu', () => {
-  const vatSnapshot = { total_outstanding_vnd: '10800000', vat: [{ from_month: '2026-11-01', base: 'price', rate_pct: 8 }],
+  const vatSnapshot = { total_outstanding_vnd: '10800000', vat: [{ from_month: '2026-11-01', base: 'price', rate_pct: 8, price: true, other: false, except: [] }],
     trips: [trip(1, { month: '2026-11-01', unit_price_vnd: '10000000', amount_vnd: '10800000', vat_vnd: '800000' }),
       trip(2, { month: '2026-11-01' }), trip(3, { month: '2026-10-01', unit_price_vnd: '5000000', amount_vnd: '5000000' })], legacy_rows: [] };
   const plan = M.planPricePaste(M.parsePricePaste('12000000\n20000000'), vatSnapshot, ['trip-1', 'trip-2']);
@@ -145,6 +145,9 @@ test('tháng có VAT: nợ trước → sau cộng phần đổi trước thuế
   // Phụ phí: VAT theo đơn giá không đổi theo phụ phí; VAT cả dòng thì có.
   const fee = text => M.planFeePaste(M.parseFeePaste(text, 'positive'), vatSnapshot, ['trip-1'], 3);
   assert.equal(fee('500000').vatExcluded, false);
-  const rowVat = { ...vatSnapshot, vat: [{ from_month: '2026-11-01', base: 'row', rate_pct: 8 }] };
+  const rowVat = { ...vatSnapshot, vat: [{ from_month: '2026-11-01', base: 'row', rate_pct: 8, price: true, other: true, except: [] }] };
   assert.equal(M.planFeePaste(M.parseFeePaste('500000', 'positive'), rowVat, ['trip-1'], 3).vatExcluded, true);
+  // VAT-SO-03: từng loại phụ phí chịu VAT hay không.
+  const feeVat = except => M.planFeePaste(M.parseFeePaste('500000', 'positive'), { ...vatSnapshot, vat: [{ ...vatSnapshot.vat[0], except }] }, ['trip-1'], 3).vatExcluded;
+  assert.deepEqual([feeVat([3]), feeVat([4])], [true, false]);
 });

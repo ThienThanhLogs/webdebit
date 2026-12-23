@@ -2,7 +2,7 @@
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
 // một chuyến chưa có phiếu; trước nữa là tám tháng mỗi tháng một chuyến đã trả đủ (để thấy sổ nhiều tháng, nhiều loại phụ phí). Chuyến đầu của
 // tháng trước và chuyến của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá, đặt VAT 8% và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu
+// Ghi phiếu thu, sửa đơn giá, đặt VAT và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu
 // báo bản thử).
 (() => {
 'use strict';
@@ -153,12 +153,14 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
-// Hộp VAT: `settings` là bộ khoản mới của từng tháng được đổi; 'later' là mọi tháng sau.
+// Hộp VAT: `settings` là bộ khoản mới của từng tháng được đổi; `onward` là từ tháng đó trở đi.
 const SAMPLE_NOTE = { 5: 'đã gồm VAT' };
 const same = (a, b) => a.rate_pct === b.rate_pct && a.price === b.price && a.other === b.other && [...a.except].sort().join() === [...b.except].sort().join();
 const next = back(cur, -1);
 const pickSet = ({ rate_pct: rate, price, other, except }) => ({ rate_pct: rate, price, other, except });
-const newSetAt = (settings, month) => pickSet(settings.find(row => row.month === (month === next ? 'later' : month)) ?? setAt(month));
+const newSetAt = (settings, month) => pickSet(settings.filter(row => row.month === month || (row.onward && row.month <= month))
+  .sort((x, y) => x.month.localeCompare(y.month)).at(-1) ?? setAt(month));
+const baseOf = set => (!isOn(set) ? 'none' : [['price', []], ['row', EXEMPT]].find(([base, except]) => same({ ...set, rate_pct: 8 }, { ...NONE, price: true, other: base === 'row', except }))?.[0] ?? 'custom');
 function vatPreview(settings) {
   const every = [...book.trips, ...book.legacy.map(asTrip)], used = new Set(every.flatMap(row => row.fee_lines.map(line => line.fee_type_id)));
   const types = feeTypes.filter(type => used.has(type.id)).sort((a, b) => EXEMPT.includes(a.id) - EXEMPT.includes(b.id));
@@ -168,7 +170,7 @@ function vatPreview(settings) {
   let typed = 0;
   for (const month of allMonths) {
     const rows = every.filter(row => row.month === month && row.unit_price_vnd != null), now = setAt(month), then = newSetAt(settings, month);
-    if (then.price && !now.price) typed += rows.filter(row => row.fee_lines.some(line => BigInt(line.amount_vnd) === vatOf(BigInt(row.unit_price_vnd), then.rate_pct))).length;
+    if (then.price && !now.price) typed += rows.filter(row => row.fee_lines.some(line => [8, 10].some(rate => BigInt(line.amount_vnd) === vatOf(BigInt(row.unit_price_vnd), rate)))).length;
   }
   return { items, typed_rows: typed };
 }
@@ -177,7 +179,7 @@ BanThu.on('POST', '/api/v7/books/vat', body => {
   const plan = [...allMonths, next].map(month => [month, newSetAt(body.settings, month)]);
   if (plan.every(([month, value]) => same(value, setAt(month)))) throw BanThu.fail(409, 'NO_CHANGE', 'Nội dung không thay đổi.');
   vat = plan.filter(([, value], index) => !same(value, plan[index - 1]?.[1] ?? NONE))
-    .map(([month, value]) => ({ from_month: month, ...value, base: !isOn(value) ? 'none' : same({ ...value, rate_pct: 8 }, { ...NONE, price: true }) ? 'price' : 'row' }));
+    .map(([month, value]) => ({ from_month: month, ...value, base: baseOf(value) }));
   book.version += 1;
   return { settings: body.settings, reallocated: [], version: book.version };
 });

@@ -451,8 +451,8 @@ test('ACCOUNT STATUS tùy chọn (người dùng 12/11/2026): không tích thì 
 });
 
 test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price hoặc cả dòng, tròn từng dòng, Amount gồm VAT, không in ACCOUNT STATUS', () => {
-  const withVat = (vat, data = ledger()) => v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
-    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat } });
+  const withVat = (vat, data = ledger(), vatRate = undefined) => v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
+    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat, vatRate } });
   assert.ok(!build().columns.some(column => column.code === 'VAT'));   // không chọn thì như trước
   const price = withVat('price');
   assert.deepEqual(price.columns.slice(-2).map(column => `${column.en} ${column.cn}`), ['Other fees 其他费用', 'VAT 8% 增值税']);
@@ -478,6 +478,11 @@ test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price h
   const blank = withVat('row', missing).rows[0];
   assert.equal(blank.amount, null);
   assert.equal(v4.money(v4.cellValue(blank, 'VAT')), '');
+  // Mức 10% (VAT-SO-03): tên cột và phép tính cùng theo mức.
+  const ten = withVat('row', ledger(), 10);
+  assert.equal(ten.columns.at(-1).en, 'VAT 10%');
+  assert.deepEqual(ten.rows.map(item => item.cells.VAT), [6000000n, 8200000n, 7500000n, 30000n]);
+  assert.deepEqual(blocks(ten), []);
   // Bản in và Excel có cột VAT, không có ACCOUNT STATUS.
   const html = v4.pageHtml(price, 'single', price.rows, 1, 1);
   assert.match(html, /VAT 8%/);

@@ -185,7 +185,7 @@ Chạy trước khi dựng PDF. Phép nào sai thì không xuất, báo lỗi n�
   29/11/2026 theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).)
 - Địa chỉ HTH (có thể đã đổi đơn vị hành chính sau 01/07/2025).
 - Tên phí tiếng Trung (`单价`, `早装产生费用`, `拼柜` có thể đổi thành `包干价`, `堆存费`, `拖车费`). Giữ tên hiện tại.
-- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ. Cột VAT 8% tùy chọn theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).
+- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ. Cột VAT 8% hoặc 10% tùy chọn theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).
 
 Đưa thông tin công ty, thông tin ngân hàng và nhãn phí (Anh/Trung) vào **cấu hình**, không viết cứng trong template, để team sửa được mà không cần sửa code.
 
