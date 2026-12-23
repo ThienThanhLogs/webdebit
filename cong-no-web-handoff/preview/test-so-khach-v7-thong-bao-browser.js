@@ -2,7 +2,7 @@
  * tin cần xem/lỗi giữ tới khi bấm ×, lệnh chưa rõ kết quả vào băng đầu sổ có nút Thử lại. Máy chủ giả, dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, tripCell, posts, settled } = require('./so-khach-v7-browser-world');
+const { now, withPage, tripCell, posts, settled } = require('./so-khach-v7-browser-world');
 
 const toast = page => page.locator('.cn-toast');
 
@@ -25,8 +25,8 @@ test('tin xong: nổi góc dưới trái, không che sổ phía trên, tự tắ
   assert.equal(await page.locator('.book-status').innerText(), '', 'sổ bình thường không có băng');
   // install() một mình vẫn để giờ trang chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): tin xong tự tắt sau 5,1 giây dù test
   // chưa runFor, máy bận thì tắt trước lúc rê chuột. pauseAt mới dừng hẳn (ở một giờ phía trước, pauseAt không lùi giờ).
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.clock.install({ time: now() });
+  await page.clock.pauseAt(now() + 60_000);
   await page.evaluate(() => window.CongNoThongBao.show('Đã điền giá theo bảng cho 1 chuyến.'));
   await toast(page).waitFor();
   assert.equal(await toast(page).getAttribute('role'), 'status');
@@ -46,7 +46,7 @@ test('tin xong: nổi góc dưới trái, không che sổ phía trên, tự tắ
 }));
 
 test('sổ vừa đổi khi lưu: tin cần xem không tự tắt, × và Esc tắt', async () => withPage(async ({ page, world, shot }) => {
-  await page.clock.install();
+  await page.clock.install({ time: now() });
   world.version += 1;   // người khác vừa ghi
   await tripCell(page, 'carrier').click();
   await page.locator('.info-input').fill('Tàu đổi');
