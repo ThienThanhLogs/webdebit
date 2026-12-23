@@ -19,7 +19,7 @@ GRANT USAGE ON SCHEMA sokhach TO sokhach_reader;
 -- ALTER DEFAULT PRIVILEGES FOR ROLE sokhach_owner ON FUNCTIONS: ACL còn lại {sokhach_owner=X/sokhach_owner} (không có '=' đầu = PUBLIC bị thu)
 
 -- ------------------------------------------------------------------------------------------------------------
--- BẢNG (40)
+-- BẢNG (41)
 -- ------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE sokhach.adjustment (
@@ -181,10 +181,11 @@ CREATE TABLE sokhach.contact_mark (
     cancelled_by text,
     cancelled_at timestamp with time zone,
     cancel_reason text,
+    image_id bigint,
     CONSTRAINT contact_mark_amount_vnd_check CHECK (((amount_vnd IS NULL) OR (amount_vnd > 0))),
     CONSTRAINT contact_mark_cancel_reason_check CHECK (((cancel_reason IS NULL) OR (btrim(cancel_reason) <> ''::text))),
     CONSTRAINT contact_mark_cancelled_by_check CHECK (((cancelled_by IS NULL) OR (btrim(cancelled_by) <> ''::text))),
-    CONSTRAINT contact_mark_check CHECK ((((kind = 'note'::text) AND (amount_vnd IS NULL) AND (on_date IS NULL) AND (note IS NOT NULL)) OR ((kind <> 'note'::text) AND (amount_vnd IS NOT NULL) AND (on_date IS NOT NULL)))),
+    CONSTRAINT contact_mark_check CHECK ((((kind = 'note'::text) AND (amount_vnd IS NULL) AND (on_date IS NULL) AND ((note IS NOT NULL) OR (image_id IS NOT NULL))) OR ((kind <> 'note'::text) AND (amount_vnd IS NOT NULL) AND (on_date IS NOT NULL) AND (image_id IS NULL)))),
     CONSTRAINT contact_mark_check1 CHECK (((message_id IS NULL) OR (conversation_id IS NOT NULL))),
     CONSTRAINT contact_mark_check2 CHECK ((((cancelled_at IS NULL) = (cancelled_by IS NULL)) AND ((cancelled_at IS NULL) = (cancel_reason IS NULL)))),
     CONSTRAINT contact_mark_conversation_id_check CHECK (((conversation_id IS NULL) OR (conversation_id ~ '^[0-9a-f]{64}$'::text))),
@@ -192,6 +193,7 @@ CREATE TABLE sokhach.contact_mark (
     CONSTRAINT contact_mark_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES sokhach.customer(id),
     CONSTRAINT contact_mark_idempotency_key_check CHECK (((btrim(idempotency_key) <> ''::text) AND (char_length(idempotency_key) <= 200))),
     CONSTRAINT contact_mark_idempotency_key_key UNIQUE (idempotency_key),
+    CONSTRAINT contact_mark_image_fkey FOREIGN KEY (image_id, customer_id) REFERENCES sokhach.mark_image(id, customer_id),
     CONSTRAINT contact_mark_kind_check CHECK ((kind = ANY (ARRAY['promise'::text, 'paid_claim'::text, 'note'::text]))),
     CONSTRAINT contact_mark_message_excerpt_check CHECK (((message_excerpt IS NULL) OR (char_length(message_excerpt) <= 300))),
     CONSTRAINT contact_mark_message_id_check CHECK (((message_id IS NULL) OR (message_id ~ '^[0-9A-Za-z_-]{1,128}$'::text))),
@@ -503,6 +505,26 @@ ALTER TABLE sokhach.legacy_trip_rev OWNER TO sokhach_owner;
 CREATE INDEX legacy_trip_rev_container_key ON sokhach.legacy_trip_rev USING btree (sokhach._normalize_key(container));
 CREATE INDEX legacy_trip_rev_latest ON sokhach.legacy_trip_rev USING btree (legacy_row_id, id DESC);
 CREATE TRIGGER legacy_trip_rev_immutable BEFORE DELETE OR UPDATE ON sokhach.legacy_trip_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
+CREATE TABLE sokhach.mark_image (
+    id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+    customer_id bigint NOT NULL,
+    sha256 text NOT NULL,
+    content_type text NOT NULL,
+    data bytea NOT NULL,
+    created_by text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mark_image_content_type_check CHECK ((content_type = ANY (ARRAY['image/png'::text, 'image/jpeg'::text, 'image/webp'::text]))),
+    CONSTRAINT mark_image_created_by_check CHECK ((btrim(created_by) <> ''::text)),
+    CONSTRAINT mark_image_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES sokhach.customer(id),
+    CONSTRAINT mark_image_customer_id_sha256_key UNIQUE (customer_id, sha256),
+    CONSTRAINT mark_image_data_check CHECK (((octet_length(data) >= 1) AND (octet_length(data) <= 2097152))),
+    CONSTRAINT mark_image_id_customer_id_key UNIQUE (id, customer_id),
+    CONSTRAINT mark_image_pkey PRIMARY KEY (id),
+    CONSTRAINT mark_image_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))
+);
+ALTER TABLE sokhach.mark_image OWNER TO sokhach_owner;
+CREATE TRIGGER mark_image_immutable BEFORE DELETE OR UPDATE ON sokhach.mark_image FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
 CREATE TABLE sokhach.month_state (
     customer_id bigint NOT NULL,
@@ -1220,7 +1242,7 @@ ALTER VIEW sokhach.v_vat_row_web OWNER TO sokhach_owner;
 
 
 -- ------------------------------------------------------------------------------------------------------------
--- HÀM (175), sắp theo tên + chữ ký
+-- HÀM (177), sắp theo tên + chữ ký
 -- ------------------------------------------------------------------------------------------------------------
 
 -- FUNCTION sokhach._actor()
@@ -2523,7 +2545,7 @@ BEGIN
    'note',m.note,'conversation_id',m.conversation_id,'message_id',m.message_id,'message_at',m.message_at,
    'message_sender',m.message_sender,'message_excerpt',m.message_excerpt,'created_by',m.created_by,'created_at',m.created_at,
    'created_on',m.created_on,'cancelled_by',m.cancelled_by,'cancelled_at',m.cancelled_at,'cancel_reason',m.cancel_reason,
-   'status',v_status,'paid_vnd',v_paid::text,'receipt_pid',v_pid);
+   'image_id',m.image_id,'status',v_status,'paid_vnd',v_paid::text,'receipt_pid',v_pid);
 END $function$;
 ALTER FUNCTION sokhach._mark_json(sokhach.contact_mark,date) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._mark_json(sokhach.contact_mark,date) FROM PUBLIC;
@@ -3163,6 +3185,32 @@ $function$;
 ALTER FUNCTION sokhach.add_fee_type(text,text,text) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach.add_fee_type(text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.add_fee_type(text,text,text) TO sokhach_app;
+
+-- FUNCTION sokhach.add_mark_image(bigint,text,bytea)
+CREATE OR REPLACE FUNCTION sokhach.add_mark_image(p_customer bigint, p_content_type text, p_data bytea)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
+AS $function$
+DECLARE v_actor text:=sokhach._actor(); v_sha text; v_id bigint;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM sokhach.customer c WHERE c.id=p_customer) THEN RAISE EXCEPTION 'CUSTOMER_NOT_FOUND'; END IF;
+ IF NOT coalesce(CASE p_content_type
+     WHEN 'image/png' THEN substring(p_data FROM 1 FOR 8)='\x89504e470d0a1a0a'::bytea
+     WHEN 'image/jpeg' THEN substring(p_data FROM 1 FOR 3)='\xffd8ff'::bytea
+     WHEN 'image/webp' THEN substring(p_data FROM 1 FOR 4)='\x52494646'::bytea AND substring(p_data FROM 9 FOR 4)='\x57454250'::bytea
+   END,false) THEN RAISE EXCEPTION 'IMAGE_INVALID'; END IF;
+ IF octet_length(p_data)>2097152 THEN RAISE EXCEPTION 'IMAGE_TOO_LARGE'; END IF;
+ v_sha:=encode(sha256(p_data),'hex');
+ INSERT INTO sokhach.mark_image(customer_id,sha256,content_type,data,created_by) VALUES(p_customer,v_sha,p_content_type,p_data,v_actor)
+   ON CONFLICT (customer_id,sha256) DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN SELECT i.id INTO STRICT v_id FROM sokhach.mark_image i WHERE i.customer_id=p_customer AND i.sha256=v_sha; END IF;
+ RETURN jsonb_build_object('image_id',v_id);
+END $function$;
+ALTER FUNCTION sokhach.add_mark_image(bigint,text,bytea) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.add_mark_image(bigint,text,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.add_mark_image(bigint,text,bytea) TO sokhach_app;
 
 -- FUNCTION sokhach.add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text)
 CREATE OR REPLACE FUNCTION sokhach.add_trip_fees(customer_id bigint, expected_version bigint, idempotency_key text, targets jsonb, fee_type_id bigint, amount_vnd bigint, note text)
@@ -4867,6 +4915,25 @@ REVOKE ALL ON FUNCTION sokhach.get_ledger_stamp(bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.get_ledger_stamp(bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.get_ledger_stamp(bigint) TO sokhach_reader;
 
+-- FUNCTION sokhach.get_mark_image(bigint,bigint)
+CREATE OR REPLACE FUNCTION sokhach.get_mark_image(p_customer bigint, p_image bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
+AS $function$
+DECLARE v jsonb;
+BEGIN
+ PERFORM sokhach._actor();
+ SELECT jsonb_build_object('id',i.id,'content_type',i.content_type,'data_base64',translate(encode(i.data,'base64'),E'\n',''))
+   INTO v FROM sokhach.mark_image i WHERE i.id=p_image AND i.customer_id=p_customer;
+ IF v IS NULL THEN RAISE EXCEPTION 'IMAGE_NOT_FOUND'; END IF;
+ RETURN v;
+END $function$;
+ALTER FUNCTION sokhach.get_mark_image(bigint,bigint) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.get_mark_image(bigint,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.get_mark_image(bigint,bigint) TO sokhach_app;
+
 -- FUNCTION sokhach.get_marks(bigint,text)
 CREATE OR REPLACE FUNCTION sokhach.get_marks(p_customer bigint, p_conversation text)
  RETURNS jsonb
@@ -6562,7 +6629,7 @@ CREATE OR REPLACE FUNCTION sokhach.record_mark(p jsonb)
 AS $function$
 DECLARE
  v_today date := (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
- v_kind text := p->>'kind'; v_customer bigint; v_amount bigint; v_on date; v_key text := p->>'idempotency_key';
+ v_kind text := p->>'kind'; v_customer bigint; v_amount bigint; v_on date; v_image bigint; v_key text := p->>'idempotency_key';
  v_old sokhach.contact_mark; v_row sokhach.contact_mark;
 BEGIN
  IF jsonb_typeof(p)<>'object' OR v_kind IS NULL OR v_kind NOT IN ('promise','paid_claim','note')
@@ -6575,29 +6642,35 @@ BEGIN
  END IF;
  IF p->>'on_date' IS NOT NULL AND p->>'on_date' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RAISE EXCEPTION 'INVALID_MARK'; END IF;
  IF p->>'on_date' IS NOT NULL THEN v_on:=(p->>'on_date')::date; END IF;
+ IF p->>'image_id' IS NOT NULL THEN   -- GHI-CHU-KHACH-01: ảnh của giấy nhớ
+   IF v_kind<>'note' OR p->>'image_id' !~ '^[1-9][0-9]{0,17}$' THEN RAISE EXCEPTION 'INVALID_MARK'; END IF;
+   v_image:=(p->>'image_id')::bigint;
+ END IF;
  SELECT * INTO v_old FROM sokhach.contact_mark m WHERE m.idempotency_key=v_key;
  IF FOUND THEN
    -- Bấm Lưu lặp (mất mạng rồi gửi lại): trả dấu đã ghi, không thêm dòng. Khóa dùng cho nội dung khác (khách, loại, tiền,
    -- ngày, ghi chú, tin gắn) thì từ chối, kể cả khi người dùng sửa ô sau lần gửi chưa rõ kết quả (audit 19/11/2026, A08).
    IF v_old.customer_id<>v_customer OR v_old.kind<>v_kind
       OR v_old.amount_vnd IS DISTINCT FROM v_amount OR v_old.on_date IS DISTINCT FROM v_on
-      OR v_old.note IS DISTINCT FROM nullif(btrim(p->>'note'),'')
+      OR v_old.note IS DISTINCT FROM nullif(btrim(p->>'note'),'') OR v_old.image_id IS DISTINCT FROM v_image
       OR v_old.conversation_id IS DISTINCT FROM p->>'conversation_id' OR v_old.message_id IS DISTINCT FROM p->>'message_id'
    THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT'; END IF;
    RETURN sokhach._mark_json(v_old,v_today)||jsonb_build_object('replayed',true);
  END IF;
  IF NOT EXISTS(SELECT 1 FROM sokhach.customer c WHERE c.id=v_customer) THEN RAISE EXCEPTION 'CUSTOMER_NOT_FOUND'; END IF;
- IF v_kind='note' AND (v_amount IS NOT NULL OR v_on IS NOT NULL OR p->>'note' IS NULL OR btrim(p->>'note')='') THEN
+ IF v_kind='note' AND (v_amount IS NOT NULL OR v_on IS NOT NULL OR (v_image IS NULL AND nullif(btrim(p->>'note'),'') IS NULL)) THEN
    RAISE EXCEPTION 'INVALID_MARK'; END IF;
+ IF v_image IS NOT NULL AND NOT EXISTS(SELECT 1 FROM sokhach.mark_image i WHERE i.id=v_image AND i.customer_id=v_customer) THEN
+   RAISE EXCEPTION 'IMAGE_NOT_FOUND'; END IF;
  IF v_kind<>'note' AND (v_amount IS NULL OR v_amount<=0 OR v_on IS NULL) THEN RAISE EXCEPTION 'INVALID_MARK'; END IF;
  -- Hứa trả hẹn từ hôm nay tới một năm; khách báo đã chuyển là chuyện đã xảy ra, không sau hôm nay (giờ VN).
  IF v_kind='promise' AND (v_on<v_today OR v_on>v_today+366) THEN RAISE EXCEPTION 'INVALID_MARK_DATE'; END IF;
  IF v_kind='paid_claim' AND (v_on>v_today OR v_on<v_today-366) THEN RAISE EXCEPTION 'INVALID_MARK_DATE'; END IF;
  IF p->>'message_id' IS NOT NULL AND p->>'conversation_id' IS NULL THEN RAISE EXCEPTION 'INVALID_MARK'; END IF;
  INSERT INTO sokhach.contact_mark(customer_id,kind,amount_vnd,on_date,note,conversation_id,message_id,message_at,
-     message_sender,message_excerpt,idempotency_key,created_by,created_on)
+     message_sender,message_excerpt,idempotency_key,created_by,created_on,image_id)
    VALUES(v_customer,v_kind,v_amount,v_on,nullif(btrim(p->>'note'),''),p->>'conversation_id',p->>'message_id',
-     (p->>'message_at')::timestamptz,p->>'message_sender',p->>'message_excerpt',v_key,sokhach._actor(),v_today)
+     (p->>'message_at')::timestamptz,p->>'message_sender',p->>'message_excerpt',v_key,sokhach._actor(),v_today,v_image)
    RETURNING * INTO v_row;
  RETURN sokhach._mark_json(v_row,v_today);
 END $function$;
