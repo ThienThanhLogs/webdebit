@@ -295,6 +295,20 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
 - **Khi đỏ trên CI mà xanh ở máy:** chạy lại riêng file test; nếu vẫn xanh thì so phiên bản Chromium và `npm ci` (bản
   Playwright ghim trong `package.json`), vì bộ quét không phụ thuộc phông. Không đẩy thử từng lần.
 
+### Xem trực tiếp lúc đang sửa
+
+Người dùng chốt 23/12/2026 (chat): muốn xem Claude đang đổi gì ngay ở máy, không đợi lên web mới thấy. Sửa giao diện thì mở trang
+xem **trước khi sửa dòng đầu tiên** và để mở tới lúc xong.
+
+- **Lệnh:** `node scripts/xem-truc-tiep.js`, chạy nền từ worktree đang sửa; lệnh in ra địa chỉ `http://127.0.0.1:<cổng>/`. Mở địa chỉ
+  đó trong khung Browser của app Claude, thêm `#<màn>` để vào đúng màn (tên file trong `preview/ban-thu-du-lieu/`, ví dụ
+  `#so-khach-v7-live`). Chạy ở checkout chính thì chỉ thấy bản `main`.
+- **Trang có gì:** ô chọn màn (nhóm "Đang sửa" ở trên), nút Trước / Sau đổi tại chỗ, cỡ Máy tính (ít nhất 1280px, thu nhỏ cho vừa khung)
+  và Điện thoại (390px). Lưu file nào trong `preview/` là bản Sau tự nạp lại; màn về trạng thái lúc mới mở, hộp đang mở sẽ đóng. Sổ
+  khách tự gộp gói trong RAM, nhưng trước khi commit vẫn phải chạy `node scripts/build-so-khach-pack.js`.
+- **Giới hạn:** như mọi bản thử: dữ liệu giả, không có máy chủ, nên không chứng minh tiền tính hay ghi đúng. Địa chỉ chỉ mở được trên
+  máy đang chạy lệnh và tắt theo phiên; bản xem lâu dài vẫn gắn vào thẻ Theo dõi việc.
+
 ### Soi web thật
 
 Người dùng chốt 19/12/2026 ("mở web lên xem UI UX hiện tại trên web prod thì sẽ chính xác hơn", rồi "Làm luôn"): việc giao diện bắt đầu
