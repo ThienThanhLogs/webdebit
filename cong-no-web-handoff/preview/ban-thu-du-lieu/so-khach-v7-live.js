@@ -280,8 +280,10 @@ BanThu.on('POST', '/api/v7/trips/fees/add', body => {
 });
 // Ô cột riêng: đặt số của một loại, trống thì bỏ loại đó.
 BanThu.on('POST', '/api/v7/trips/fees/set', body => {
-  const line = body.amount_vnd == null ? [] : [newFee(body)];
-  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => old.fee_type_id !== body.fee_type_id), ...line]);
+  const line = body.amount_vnd == null ? null : newFee(body), same = old => old.fee_type_id === body.fee_type_id;
+  // Ghi chú của khoản cũ đi theo số mới như máy chủ (GIU-GHI-CHU-PHI-01).
+  const kept = lines => [...new Set(lines.filter(old => same(old) && old.note?.trim()).map(old => old.note))].join('; ') || null;
+  return changeFees('set_trip_fee_type', tripsOf([body.target]), lines => [...lines.filter(old => !same(old)), ...(line ? [{ ...line, note: kept(lines) }] : [])]);
 });
 BanThu.on('POST', '/api/v7/trips/fees/replace', body => {
   const line = newFee(body), row = book.trips.find(item => item.fee_lines.some(old => old.id === body.fee_line_id));
