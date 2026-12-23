@@ -240,6 +240,18 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.deepEqual(posted.map(row => [row.route, row.body.task_kind, row.body.target_id]), [['/api/v7/sheet/tasks/keep', 'removed', 14]]);
     });
   });
+  test('Chuyến booking đã bỏ mà chưa có giá: Xóa vẫn hỏi lại rồi xóa, nợ không đổi (trước đây bấm không có gì xảy ra)', async () => {
+    const posted = [];
+    const detail = { ...ledger, sheet_sync: { items: [], removed_items: [], cancelled_items: [{ trip_id: 15, container: 'FAKE15', status: 'confirmed', amount_vnd: null, source_fingerprint: sha }] } };
+    await withPage({ posted, ledger: detail }, async page => {
+      await page.locator('[data-book="2"] .book-name').click();
+      await page.locator('[data-remove-trip="15"]').click();
+      assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 100\.000\.000 đ/);
+      await page.locator('[data-action-write]').click();
+      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
+      assert.deepEqual(posted.map(row => [row.route, row.body.trip_id]), [['/api/v7/trips/delete', 15]]);
+    });
+  });
   test('Đã xem, hết báo: nút ở dòng PS/chuyến máy không ghi được, ghi theo dấu vân không cần chuyến, mất mạng gửi lại cùng khóa', async () => {
     const posted = [], lost = [];
     const ps = 'c'.repeat(64), trip = 'd'.repeat(64);

@@ -4645,7 +4645,7 @@ globalThis.LichSuCau = (() => {
         const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
         if (!row) continue;
         row.classList.add('sheet-removed');
-        const auto = !item.crossedOut || item.machine_deletes === true;
+        const auto = item.crossedOut ? item.machine_deletes === true : item.machine_deletes !== false;   // false: người từng bấm Giữ
         row.title = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${auto
           ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì bấm Giữ.`
           : item.has_money ? 'Chuyến vẫn tính nợ tới khi bấm Xóa trên web. Có phí hủy thì xóa xong ghi phí ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì bấm Giữ.'}`;

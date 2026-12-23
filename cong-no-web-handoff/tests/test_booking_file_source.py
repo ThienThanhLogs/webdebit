@@ -412,6 +412,17 @@ class CrossedOutRowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "booking tab format missing: THÁNG 12/2026"):
             self.read([strike(self.row(1))], opener=NoFormats)
 
+    def test_a_tab_whose_cells_carry_no_format_at_all_stops_the_read(self):
+        """File thật ghi rõ gạch hay không ở mọi ô có chữ (đo 23/12/2026): cả tab không có thì là câu trả lời hỏng."""
+        class Blank(Sheets):
+            def formats(self, ranges):
+                sheets = super().formats(ranges)
+                for cell in (cell for sheet in sheets for block in sheet["data"] for row in block["rowData"] for cell in row.get("values", ())):
+                    cell.pop("effectiveFormat")
+                return sheets
+        with self.assertRaisesRegex(ValueError, "booking tab format missing: THÁNG 12/2026"):
+            self.read([strike(self.row(1))], opener=Blank)
+
     def test_road_rows_crossed_out_are_cancelled(self):
         def road(container, **cells):
             row = [""] * len(ROAD_HEADER)

@@ -307,6 +307,11 @@ for (const [name, flags, words] of [['tháng này thì máy tự xóa', { machin
   }, world => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items.map(item => ({ ...item, has_money: false, ...flags })) }; }));
 }
 
+test('Sheet không còn dòng mà người từng bấm Giữ: hỏi lại nhưng nói rõ máy không tự xóa', async () => withPage(async ({ page }) => {
+  const notice = page.locator('[data-row="trip-11"].sheet-removed').locator('xpath=following-sibling::tr[1]');
+  assert.match(await notice.innerText(), /Sheet không còn dòng này\s*Máy không tự xóa/);
+}, world => { removedTrip(world); world.sheetSync.removed_items = world.sheetSync.removed_items.map(item => ({ ...item, machine_deletes: false })); }));
+
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');
   assert.match(await strip.innerText(), /Chuyến bộ chờ chọn sổ:\s*1/);

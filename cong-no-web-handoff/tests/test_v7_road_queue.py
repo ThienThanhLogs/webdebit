@@ -378,6 +378,18 @@ class RoadProjectionApiTests(unittest.TestCase):
         self.assertNotIn("FAKU1000001", [item["container"] for item in items])
         self.assertEqual((removed, [row["trip_id"] for row in cancelled]), ([], [5]))
 
+    def test_road_container_given_to_another_owner_two_days_later_flags_the_cancelled_trip(self):
+        # Ca gốc của BOOKING-GACH-01 ở chuyến bộ: dòng bộ không có mã sổ, chỉ có chữ CHỦ HÀNG.
+        gone = {"id": 5, "container": "FAKU1000001", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        for owner, expected in (("KHACH B", [5]), ("KHACH A", [])):
+            data = {**json.loads(self.road.read_text(encoding="utf-8")), "rows": [
+                road_row(2, "FAKU1000001", "2026-10-03", status="CANCELLED", owner="KHACH A"),
+                road_row(3, "FAKU1000001", "2026-10-05", owner=owner)]}
+            with self.subTest(owner), patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
+                self.road.write_text(json.dumps(data), encoding="utf-8")
+                removed, cancelled = v7_api_sheet.road_removed({**ledger(trips=[gone]), "events": []})
+                self.assertEqual((removed, [row["trip_id"] for row in cancelled]), ([], expected))
+
     def test_paste_keeps_the_road_source_and_note(self):
         pasted = []
 

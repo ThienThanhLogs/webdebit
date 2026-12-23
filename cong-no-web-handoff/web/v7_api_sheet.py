@@ -370,7 +370,7 @@ def road_removed(ledger: dict) -> tuple[list[dict], list[dict]]:
         road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
     except ValueError:
         return [], []
-    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)
+    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)[:2]
 
 
 def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:

@@ -21,8 +21,10 @@ def dropped_rows(sync: dict) -> list[dict]:
 
 
 def machine_rows(sync: dict) -> list[dict]:
-    """Phần của `dropped_rows` máy được tự xóa: mọi dòng bị xóa hẳn (MAY-XOA-CHUYEN-01), dòng bị gạch ngang chỉ khi chưa có tiền."""
-    return [*(sync.get("removed_items") or []), *(row for row in sync.get("cancelled_items") or [] if row.get("machine_deletes") is True)]
+    """Phần của `dropped_rows` máy được tự xóa: dòng bị xóa hẳn (MAY-XOA-CHUYEN-01) trừ chuyến người từng Giữ, dòng bị gạch ngang chỉ khi
+    `machine_deletes` (chưa có tiền, chưa ai Giữ, không phải tháng cũ)."""
+    return [*(row for row in sync.get("removed_items") or [] if row.get("machine_deletes") is not False),
+            *(row for row in sync.get("cancelled_items") or [] if row.get("machine_deletes") is True)]
 
 
 def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str, current: dict) -> bool:
@@ -33,6 +35,12 @@ def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str,
                 and after.get("target") == {"kind": target_kind, "id": target_id}):
             latest = after
     return bool(latest and latest.get("sheet_value") == source and latest.get("target_value") == current)
+
+
+def ever_kept(ledger: dict, trip_id: int) -> bool:
+    """Người đã từng bấm Giữ cho chuyến này, dù dòng nguồn hay chuyến đổi sau đó nên câu hỏi hiện lại: Giữ thắng máy."""
+    return any(event.get("kind") == "sheet_conflict_resolved" and (event.get("after") or {}).get("field") == "task_removed"
+               and (event.get("after") or {}).get("target") == {"kind": "trip", "id": trip_id} for event in ledger.get("events", []))
 
 
 SOURCE_SCOPES = ("ps", "trip")

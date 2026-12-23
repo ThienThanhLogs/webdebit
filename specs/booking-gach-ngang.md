@@ -9,7 +9,7 @@ Trạng thái: **ĐÃ CHỐT** quy tắc 23/12/2026 ([`BOOKING-GACH-01`](../docs
 | Dòng bị gạch, chưa có trong sổ | Máy thêm vào sổ như chuyến thật | Không thêm |
 | Dòng bị gạch, chuyến chưa có tiền | Không ai được báo; chuyến nằm lại trong sổ | Hàng chuyến ghi "Booking gạch ngang dòng này · Máy tự xóa sau khoảng 1 giờ", nút Giữ |
 | Dòng bị gạch, chuyến đã có tiền | Không ai được báo; chuyến vẫn tính nợ | "Có tiền nên máy không tự xóa", hai nút Xóa trên web và Giữ |
-| Cùng container ở sổ khách khác | Bị chặn vì "container ở khách khác" | Tự vào sau khi chuyến đã gạch được xóa |
+| Cùng container ở sổ khách khác | Bị chặn vì "container ở khách khác" | Hết bị chặn sau khi chuyến đã gạch được xóa: máy tự đưa vào nếu chắc sổ, mặt hàng chưa khớp sổ thì hiện là chuyến mới chờ người duyệt |
 
 Người nhập dùng lại đúng hàng báo của "Sheet không còn dòng này" ([spec](v7-sheet-removed-trips.md)): cùng chỗ, cùng nút, chỉ khác câu chữ. Chuyến chưa có tiền nhưng tháng nợ trước 10/2026 thì ghi "Máy không tự xóa".
 
@@ -30,11 +30,15 @@ Người nhập dùng lại đúng hàng báo của "Sheet không còn dòng nà
 
 ## Tiêu chí nghiệm thu
 
-- [x] Đọc nguồn: dòng gạch đủ là `CANCELLED`; gạch một ô thì không; dòng còn sống cùng container cùng ngày vẫn `READY`; đổi gạch làm `sha256` đổi; file đổi giữa các lượt thì đọc lại; lượt đọc định dạng hỏng thì cả lượt hỏng.
+- [x] Đọc nguồn: dòng gạch đủ là `CANCELLED`; gạch một ô thì không; dòng còn sống cùng container cùng ngày vẫn `READY`; đổi gạch làm `sha256` đổi; file đổi giữa các lượt thì đọc lại; lượt đọc định dạng hỏng, hay cả tab không ghi định dạng, thì cả lượt hỏng.
 - [x] Hàng chờ: dòng bị gạch không thành chuyến mới; chuyến của nó vào `cancelled_items`, không vào `removed_items`; còn dòng sống của sổ này thì không báo; dòng sống ghi khách khác chỉ thắng khi giống chuyến ít nhất bằng dòng bị gạch.
-- [x] Giữ rồi dòng bị xóa hẳn: không báo lại, máy không xóa.
+- [x] Giữ rồi dòng bị xóa hẳn: không báo lại, máy không xóa. Dòng khác cùng container đổi: hỏi lại, máy vẫn không xóa.
+- [x] Chuyến của dòng bị gạch không giữ chân chuyến sau của cùng container; dòng bị gạch chỉ trùng container (mất ngày, lệch ngày) thì không mở đường cho chuyến mới.
+- [x] Dòng bị gạch mất ngày hay đổi ngày: chuyến có tiền vẫn để người, không theo luật dòng bị xóa hẳn.
+- [x] Chuyến bộ, và dòng mới ghi khách chưa có sổ: khác chủ hàng với dòng bị gạch thì so như dòng của khách khác.
+- [x] Một test đi cả đường từ bản chụp booking tới lệnh xóa: chỉ chuyến chưa có tiền bị xóa.
 - [x] Máy tự xóa chuyến bị gạch chưa có tiền sau một giờ; không bao giờ nhận chuyến đã có tiền hay tháng nợ trước 10/2026.
-- [x] Ca gốc bằng dữ liệu giả: khách A có chuyến của dòng bị gạch, khách B có dòng mới cùng container. Người xóa chuyến ở A thì chuyến ở B thành "chuyến mới" cho máy đưa vào.
+- [x] Ca gốc bằng dữ liệu giả: khách A có chuyến của dòng bị gạch, khách B có dòng mới cùng container. Xóa chuyến ở A thì chuyến ở B thành "chuyến mới" (máy đưa vào khi chắc sổ, không thì chờ người duyệt).
 - [x] Trình duyệt: hàng báo và hai nút ở Sổ khách, nhóm "Booking đã bỏ" ở Việc cần làm.
 - [x] Chạy thử chỉ đọc trên file booking thật: số dòng bị gạch và số chuyến bị báo khớp số đếm trước khi làm (32 dòng; tối đa 5 chuyến). Chạy 23/12/2026 bằng code của nhánh: 32 dòng, 260 sổ, đúng 5 chuyến trong `cancelled_items`, không chuyến nào trong `removed_items`; lượt đọc định dạng thêm khoảng 1,4 giây và 9 MB cho hai nguồn.
 

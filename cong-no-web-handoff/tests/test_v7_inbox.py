@@ -886,6 +886,55 @@ class AutoRemovedTests(unittest.TestCase):
             self.inbox._auto_removed(self.runner, 1, {78})
         self.assertEqual([call[1]["trip_id"] for call in self.calls if call[0] == "delete_trip"], [78])
 
+    def test_only_trips_past_the_hour_are_deleted_even_when_another_one_is_also_gone(self):
+        with patch.object(v7_inbox, "sheet_projection", return_value={"removed_items": self.removed[1], "snapshot_sha256": "e" * 64}):
+            self.inbox._auto_removed(self.runner, 1, {12})   # chuyến 10 cũng mất nhưng chưa đủ giờ
+        self.assertEqual([call[1]["trip_id"] for call in self.calls if call[0] == "delete_trip"], [12])
+
+    def test_from_the_booking_file_to_the_delete_command(self):
+        """Cả đường thật: snapshot.json → sheet_projection → summarize → chờ một giờ → delete_trip. Chỉ chuyến chưa có tiền bị xóa."""
+        import v7_api_sheet
+        note = "Chuyến đồng bộ"
+
+        def row(line, container, status="CANCELLED", date="2026-12-03"):
+            return {"source_row": line, "container": container, "carrier": "WH", "event_date": date, "origin": "A", "destination": "B",
+                    "booking": f"BK{line}", "customer_name": "KHACH THU", "source_date": date, "status": status, "durian_type": None, "commodity": "DỪA"}
+
+        def trip(trip_id, container, line, **money):
+            return {"id": trip_id, "container": container, "event_date": "2026-12-03", "month": "2026-12-01", "booking": f"BK{line}",
+                    "status": "confirmed", "note": note, "unit_price_vnd": None, "other_fee_vnd": None, "amount_vnd": None, **money}
+        trips = [trip(21, "PAID0000001", 2, unit_price_vnd="900", amount_vnd="900"), trip(22, "BARE0000002", 3), trip(23, "LIVE0000003", 4),
+                 trip(24, "NODATE00004", 5, unit_price_vnd="700", amount_vnd="700")]
+        files = {"snapshot.json": {"rows": [row(2, "PAID0000001"), row(3, "BARE0000002"), row(4, "LIVE0000003", "READY"), row(5, "NODATE00004", date=None)]}}
+        test = self
+
+        class Runner:
+            def run(self, function, payload, actor, **_):
+                if function == "list_customers":
+                    return {"customers": [{"id": 1, "name": "KHACH THU", "status": "active", "commodity": "Dừa"}]}
+                if function == "get_ledger":
+                    return {"customer_id": 1, "version": 3, "today_month": "2026-12-01", "month_locks": [], "legacy_rows": [], "events": [],
+                            "adjustments": [], "trips": [t for t in trips if t["id"] not in test.gone]}
+                if function in ("list_sheet_trip_refs", "list_legacy_trip_refs"):
+                    return {"items": []}
+                if function == "delete_trip":
+                    test.gone.append(payload["trip_id"])
+                    return {"version": 4}
+                raise AssertionError(function)
+        self.gone, runner = [], Runner()
+        names = {"load_snapshot": {**files["snapshot.json"], "sha256": "e" * 64, "source": "booking"}, "load_baseline": {"cutover_id": 1},
+                 "load_price_snapshot": {"rows": []}}
+        with patch.object(v7_api_sheet, "cached_load", side_effect=lambda load, path: names[load.__name__]), \
+                patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(Path(self.dir.name) / "none.json")):
+            sync = v7_api_sheet.sheet_projection(runner, runner.run("get_ledger", {}, "t"), "t")
+            book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+            self.assertEqual((book["removed"]["count"], book["removed"]["trip_ids"]), (3, [22]))
+            self.assertEqual(self.inbox._removal_due({1: book}), {})
+            self.now += v7_inbox.REMOVE_AFTER_SECONDS
+            self.assertEqual(self.inbox._removal_due({1: book}), {1: [22]})
+            self.inbox._auto_removed(runner, 1, {21, 22, 23, 24})   # dù ai đưa nhầm chuyến có tiền vào danh sách đến hạn
+        self.assertEqual(self.gone, [22])
+
     def test_a_crossed_out_trip_with_money_is_counted_but_never_given_to_the_machine(self):
         # BOOKING-GACH-01: có thể còn phí hủy phải thu, nên người chọn; máy không tự xóa dù đã quá một giờ.
         crossed = {"trip_id": 77, "container": "CROSS77", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": "500",
