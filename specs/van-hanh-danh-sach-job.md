@@ -120,7 +120,8 @@ miễn phí còn chỗ; chưa có thì về check chính). Bộ đọc dùng chu
 
 Task Scheduler chỉ giữ kết quả lượt cuối, nên máy báo nhớ số lượt lỗi liền của từng task trong
 `%LOCALAPPDATA%\webdebit-job-reporter\job-reporter-state.json`. Mã "đang chạy", "chưa chạy", "lượt mới bị bỏ vì lượt cũ còn
-chạy" không tính là lỗi. Job Hermes đếm lỗi liền từ `executions.db`.
+chạy" không tính là lỗi. Một lượt xong tốt thì xóa số đếm; job `always_on` không có lượt xong, nên lượt đang chạy đủ 15 phút là
+đã khỏi và cũng xóa (23/12/2026). Job Hermes đếm lỗi liền từ `executions.db`.
 
 Tab Máy chạy thêm khối **Mọi job trên mọi máy**: mỗi máy một nhóm, mỗi job một dòng gồm tên, tình trạng, lượt trước, lượt kế,
 bản đang chạy. Dòng cần xem luôn hiện, dòng ổn hay xám gập trong "Xem N job ổn hoặc không cần canh". Máy im thì đầu nhóm đỏ kèm
