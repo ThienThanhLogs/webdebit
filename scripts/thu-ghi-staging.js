@@ -160,7 +160,7 @@ const VIEC = {
 
 /** Chạy các việc trên bản thử ở `goc`. Trả { so, ketQua: [{ viec, ten, loi, giay }] }; ném lỗi khi không được phép ghi. */
 async function thuGhi(browser, goc, { so = null, viec = Object.keys(VIEC), banSua = false, han = 20_000, bao = () => {} } = {}) {
-  const khoa = { goc, so, banSao: false }, luot = { ghi: [], la: [] };
+  const khoa = { goc, so, banSao: false }, luot = { ghi: [], la: [], thay: new Set() };
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', reducedMotion: 'reduce', serviceWorkers: 'block' });
   /** Đọc sổ thẳng từ máy chủ, không qua trang. Mỗi lượt đọc là một lần hỏi lại máy chủ có phải bản sao không. */
   const docSo = async id => {
@@ -180,6 +180,8 @@ async function thuGhi(browser, goc, { so = null, viec = Object.keys(VIEC), banSu
   const moTrang = async (page, month) => {
     await page.goto(`${goc}/${TRANG}?customer=${khoa.so}&month=${month.slice(0, 7)}`, { waitUntil: 'load', timeout: 60_000 });
     await page.waitForFunction(() => document.querySelector('.book-head') && document.querySelector('#customer-count')?.textContent, null, { timeout: 60_000 });
+    // Không có gói của worktree thì mọi kết quả bên dưới là của bản đang chạy trên bản thử, không phải của bản sửa.
+    if (banSua && !luot.thay.has(GOI)) throw Error(`trang không nạp ${GOI} của worktree`);
     await yen(page);
   };
   try {
@@ -192,7 +194,10 @@ async function thuGhi(browser, goc, { so = null, viec = Object.keys(VIEC), banSu
       if (xet !== 'di') return route.abort();
       if (body) luot.ghi.push(duong);
       const file = path.join(PREVIEW, path.basename(duong)), type = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html' }[path.extname(file)];
-      if (banSua && type && !duong.startsWith('/api/') && fs.existsSync(file)) return route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'Content-Type': `${type}; charset=utf-8` } });
+      if (banSua && type && !duong.startsWith('/api/') && fs.existsSync(file)) {
+        luot.thay.add(path.basename(file));
+        return route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'Content-Type': `${type}; charset=utf-8` } });
+      }
       return route.continue();
     });
     khoa.so = so ?? await chonSo();

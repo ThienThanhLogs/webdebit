@@ -5,9 +5,9 @@ const { thuGhi, DUONG_GHI } = require('../../scripts/thu-ghi-staging.js');
 
 // Lệnh gõ thử trên bản thử (scripts/thu-ghi-staging.js) chạy với trang thật và máy chủ giả: gõ, tải lại, kiểm, gỡ; và các trường hợp lệnh
 // phải dừng hoặc báo hỏng. Dữ liệu bịa, không chạm máy nào khác.
-const chay = (opts, fn, setup = () => {}, trang = () => {}) => withPage(async ({ page, world }) => {
+const chay = (opts, fn, setup = () => {}, trang = () => {}, sau = () => {}) => withPage(async ({ page, world }) => {
   const browser = await launchShared(), truoc = tien(world);
-  const mo = { newContext: async options => { const context = await browser.newContext(options); await context.addInitScript(trang); return context; } };
+  const mo = { newContext: async options => { const context = await browser.newContext(options); await context.addInitScript(trang); const page = context.newPage.bind(context); context.newPage = async () => { await sau(context); return page(); }; return context; } };
   try { await fn(await thuGhi(mo, new URL(page.url()).origin, { so: 1, han: 3_000, ...opts }).catch(error => error), world, truoc); } finally { await browser.close(); }
 }, world => {
   // Tháng hiện tại thật, vì phiếu thu điền sẵn ngày hôm nay. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
@@ -43,6 +43,14 @@ test('trang không gửi lệnh khi rời ô (lỗi PHI-ROI-O-01 ngày trước)
   assert.ok(out.ketQua[0].loi.includes('trang gửi 0 lệnh ghi, phải đúng 1'), out.ketQua[0].loi.join(' | '));
   assert.deepEqual(lenh(world), []);
 }, undefined, () => addEventListener('blur', event => { if (event.target?.matches?.('.fee-own-input')) event.stopImmediatePropagation(); }, true)));
+
+test('--ban-sua: trang lấy từ worktree; trang không nạp gói của worktree thì báo hỏng, không gõ', async () => {
+  await chay({ viec: ['gia'], banSua: true }, out => { assert.deepEqual(out.ketQua[0].loi, []); });
+  await chay({ viec: ['gia'], banSua: true }, (out, world) => {
+    assert.match(out.ketQua[0].loi.join(), /không nạp so-khach-v7-pack\.js của worktree/);
+    assert.deepEqual(lenh(world), []);
+  }, undefined, undefined, context => context.route('**/so-khach-v7-pack.js', route => route.continue()));
+});
 
 test('trang gửi một lệnh ghi ngoài danh sách: chặn trong trình duyệt, không tới máy chủ, báo hỏng', () => chay({ viec: ['phi'] }, (out, world) => {
   assert.deepEqual(out.ketQua[0].loi, ['chặn hoặc lỗi ngoài dự kiến: /api/v7/trips/delete']);
