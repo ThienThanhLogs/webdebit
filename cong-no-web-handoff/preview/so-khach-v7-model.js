@@ -1270,7 +1270,7 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic", "rowNote"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
@@ -1334,6 +1334,11 @@ const SoKhachV7Model = (() => {
         const at = legacyAt(target.legacy_row_id);
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
+    }
+    // GHI-CHU-CHUYEN-01: người ghi và ngày do máy chủ gắn, có ở lần đọc lại sau lệnh.
+    else if (action === "rowNote") {
+      const change = { row_note: fields.note ? { text: fields.note, by: null, at: null } : null };
+      done = fields.target?.trip_id != null ? editTrip(fields.target.trip_id, change) : editLegacy(fields.target?.legacy_row_id, {}, change);
     }
     // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
     else if (action === "feeVoid") {

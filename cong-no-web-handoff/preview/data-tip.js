@@ -1,5 +1,5 @@
 /* Ô chú thích khi rê chuột hoặc focus bàn phím, dùng chung cho Tổng quan, Bảng thu, Sổ khách (gom từ dashboard-v7.js 4/11/2026): phần tử có
-   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử. Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
+   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử ("start": mép trái), data-tip-look đổi kiểu chữ ("note": ghi chú của chuyến). Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
    full(phần tử): chỗ chữ bị cắt "…" chứa phần tử đó (chữ đủ ở `title`), không thì null. Chuột đã có title; bàn phím và chạm không đọc được title
    nên Tab tới thì hiện ở đây, chạm lần đầu chỉ để đọc, chạm lần nữa mới bấm. */
 globalThis.DataTip = (() => {
@@ -10,7 +10,7 @@ globalThis.DataTip = (() => {
     const hide = () => { tip.hidden = true; shown = null; };
     function place() {
       const box = shown.getBoundingClientRect();
-      const start = shown.dataset.tipAlign === 'end' ? box.right - tip.offsetWidth : box.left + box.width / 2 - tip.offsetWidth / 2;
+      const start = { start: box.left, end: box.right - tip.offsetWidth }[shown.dataset.tipAlign] ?? box.left + box.width / 2 - tip.offsetWidth / 2;
       const left = Math.min(Math.max(8, start), innerWidth - tip.offsetWidth - 8);
       const above = box.top - tip.offsetHeight - 8;
       tip.style.left = `${left}px`;
@@ -24,6 +24,7 @@ globalThis.DataTip = (() => {
         node.textContent = line;
         return node;
       }) : [text]));
+      tip.dataset.look = el.dataset.tipLook ?? '';
       tip.hidden = false;
       shown = el;
       place();

@@ -537,6 +537,7 @@
       ctx.roadChoicesAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
       ctx.psAfterRender?.(data, active);
+      ctx.noteAfterRender();
       ctx.entryAfterRender();
       monthsAfterRender();
       locAfterRender(data);

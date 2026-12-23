@@ -1136,7 +1136,7 @@ const CongNoMenu = (() => {
 if (typeof module !== 'undefined') module.exports = CongNoMenu;
 ;
 /* Ô chú thích khi rê chuột hoặc focus bàn phím, dùng chung cho Tổng quan, Bảng thu, Sổ khách (gom từ dashboard-v7.js 4/11/2026): phần tử có
-   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử. Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
+   data-tip nằm trong `scope`, dòng đầu đậm, các dòng sau là chi tiết; data-tip-side="below" để không che phần phía trên, data-tip-align="end" để mép phải thẳng mép phải phần tử ("start": mép trái), data-tip-look đổi kiểu chữ ("note": ghi chú của chuyến). Trang đặt sẵn <div class="tip" id="tip" role="tooltip" hidden></div>.
    full(phần tử): chỗ chữ bị cắt "…" chứa phần tử đó (chữ đủ ở `title`), không thì null. Chuột đã có title; bàn phím và chạm không đọc được title
    nên Tab tới thì hiện ở đây, chạm lần đầu chỉ để đọc, chạm lần nữa mới bấm. */
 globalThis.DataTip = (() => {
@@ -1147,7 +1147,7 @@ globalThis.DataTip = (() => {
     const hide = () => { tip.hidden = true; shown = null; };
     function place() {
       const box = shown.getBoundingClientRect();
-      const start = shown.dataset.tipAlign === 'end' ? box.right - tip.offsetWidth : box.left + box.width / 2 - tip.offsetWidth / 2;
+      const start = { start: box.left, end: box.right - tip.offsetWidth }[shown.dataset.tipAlign] ?? box.left + box.width / 2 - tip.offsetWidth / 2;
       const left = Math.min(Math.max(8, start), innerWidth - tip.offsetWidth - 8);
       const above = box.top - tip.offsetHeight - 8;
       tip.style.left = `${left}px`;
@@ -1161,6 +1161,7 @@ globalThis.DataTip = (() => {
         node.textContent = line;
         return node;
       }) : [text]));
+      tip.dataset.look = el.dataset.tipLook ?? '';
       tip.hidden = false;
       shown = el;
       place();
@@ -2757,7 +2758,7 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic", "rowNote"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
@@ -2821,6 +2822,11 @@ const SoKhachV7Model = (() => {
         const at = legacyAt(target.legacy_row_id);
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
+    }
+    // GHI-CHU-CHUYEN-01: người ghi và ngày do máy chủ gắn, có ở lần đọc lại sau lệnh.
+    else if (action === "rowNote") {
+      const change = { row_note: fields.note ? { text: fields.note, by: null, at: null } : null };
+      done = fields.target?.trip_id != null ? editTrip(fields.target.trip_id, change) : editLegacy(fields.target?.legacy_row_id, {}, change);
     }
     // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
     else if (action === "feeVoid") {
@@ -3024,6 +3030,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     tripDomestic: ['/api/v7/trips/domestic', ['trip_id', 'domestic_vnd']],   // COT-CUOC-TAU-01: cước nội địa, không tính nợ
     legacyEdit: ['/api/v7/legacy/edit', ['legacy_row_id', 'field', 'value']],
     legacyDelete: ['/api/v7/legacy/delete', ['legacy_row_id']],
+    rowNote: ['/api/v7/trips/note', ['target', 'note']],   // GHI-CHU-CHUYEN-01: ghi chú của chuyến hoặc dòng sổ gốc, không tính nợ; rỗng là bỏ
     // NUT-XOA-DONG-02: xóa nhiều dòng (chuyến, dòng sổ gốc, điều chỉnh cả tháng) trong một lệnh, tất cả hoặc không dòng nào.
     rowsDelete: ['/api/v7/rows/delete', ['rows']],
     // PHU-PHI-01: khoản phụ phí theo chuyến ({trip_id}) hoặc dòng sổ gốc ({legacy_row_id}).
@@ -3757,18 +3764,18 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month offset pay phone presence price ps sheet split trips vat view', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset paste phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset paste price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay phone presence price ps sheet split trips vat view', 'phần tử #app chứa cả sổ'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month note offset paste phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset paste price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet split', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month offset paste pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset paste pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month paste pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
     cell: ['core', 'hàm', 'trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
-    dateText: ['core', 'hàm', 'ask edit entry fee history images month offset paste pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
+    dateText: ['core', 'hàm', 'ask edit entry fee history images month note offset paste pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
@@ -3799,9 +3806,9 @@ const SoKhachV7Ctx = (() => {
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11 và 17/12/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
-    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images offset paste price ps sheet split trips vat', 'bản GET đang vẽ'],
+    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images note offset paste price ps sheet split trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
-    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -3837,8 +3844,10 @@ const SoKhachV7Ctx = (() => {
     rowPicksClear: ['act', 'hàm', 'fee', 'bỏ tích mọi dòng (thêm phụ phí nhiều chuyến xong)'],
     openInfoEdit: ['edit', 'hàm', 'sheet', 'mở sửa một ô chuyến'],
     editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
-    markOf: ['edit', 'hàm', 'fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
-    findMark: ['edit', 'hàm', 'fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
+    markOf: ['edit', 'hàm', 'fee note', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
+    findMark: ['edit', 'hàm', 'fee note', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
+    noteItem: ['note', 'hàm', 'act', 'mục Thêm/Sửa ghi chú trong ⋯ của một dòng ("trip:12", "legacy:5"); null khi dòng không ghi chú được (GHI-CHU-CHUYEN-01)'],
+    noteAfterRender: ['note', 'hàm', 'core', 'góc xanh và chữ rê chuột ở ô Số container của chuyến có ghi chú, sau khi vẽ'],
     stepRow: ['edit', 'hàm', 'fee', 'tiêu điểm sang ô cùng cột ở hàng chuyến trên/dưới (SO-GON-04 L5)'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     focusBack: ['edit', 'hàm', 'core', 'trả tiêu điểm về ô đó sau khi vẽ lại (không rơi về BODY)'],
@@ -3876,7 +3885,7 @@ const SoKhachV7Ctx = (() => {
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
     psPlace: ['ps', 'móc', 'core', 'đặt lại hộp phụ phí đang mở cạnh nhãn hay ô của nó, sau khi bề ngang cột đã xong'],
-    viewButtons: ['view', 'hàm', 'month', 'nút "Cần xử lý (n)" trên thanh bảng chuyến'],
+    viewButtons: ['view', 'hàm', 'month', 'nút lọc "Cần xử lý (n)" và "Ghi chú (n)" trên thanh bảng chuyến'],
     viewAfterRender: ['view', 'hàm', 'core', 'đếm và đánh dấu các dòng cần xử lý, giữ bảng đang lọc, sau khi vẽ (SO-KHACH-MOT-TO-01 (6))'],
     keepTodo: ['view', 'hàm', 'ps', 'sang cont cần xem ở tháng khác thì tháng đó cũng lọc Cần xử lý'],
     nextPrice: ['view', 'hàm', 'edit', 'đang lọc Cần xử lý: ghi giá xong thì sang ô thiếu giá kế tiếp; trả false khi không lọc'],
@@ -3895,6 +3904,7 @@ const SoKhachV7Ctx = (() => {
     ['ask', 'so-khach-v7-row-ask-ui.js', []],
     ['act', 'so-khach-v7-row-act-ui.js', []],
     ['edit', 'so-khach-v7-edit-ui.js', ['reviewReasonText', 'todayIso', 'openOffsetReceipt']],
+    ['note', 'so-khach-v7-ghi-chu-ui.js', ['markOf', 'findMark']],
     ['fee', 'so-khach-v7-fee-ui.js', []],
     ['cols', 'so-khach-v7-cot-phi-ui.js', []],
     ['copy', 'so-khach-v7-copy-ui.js', []],
@@ -4030,7 +4040,7 @@ globalThis.LichSuCau = (() => {
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
-      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
+      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa', row_note: 'Ghi chú' };
     const cellText = (field, value) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.
@@ -4285,6 +4295,9 @@ globalThis.LichSuCau = (() => {
     const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
     const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
       .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
+    // GHI-CHU-CHUYEN-01: chỉ đọc. Dòng đầu của chữ rê chuột là người ghi và ngày.
+    const [by, ...noted] = row.querySelector('.has-note')?.dataset.tip.split('\n') ?? [];
+    const written = by ? `<div class="ph-line ph-noted"><span>Ghi chú</span><span>${escape(noted.join('\n'))}<small>${escape(by)}</small></span></div>` : '';
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
@@ -4307,7 +4320,7 @@ globalThis.LichSuCau = (() => {
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
       .map(item => `<div><span>${escape(item.ask)}${item.sub ? `<small>${escape(item.sub)}</small>` : ''}</span><b>${escape(item.sum)}</b></div>`).join('');
     const stt = textOf(cells[0]);
-    return { infos, asks, title: textOf(cells[at('Số container')]),
+    return { infos: written + infos, asks, title: textOf(cells[at('Số container')]),
       sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
@@ -5292,6 +5305,8 @@ globalThis.LichSuCau = (() => {
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', icon: 'plus', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    const note = ctx.noteItem(key);
+    if (note) items.push(note);
     // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js).
     if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', icon: 'edit', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
@@ -5813,11 +5828,12 @@ globalThis.LichSuCau = (() => {
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
-    // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi.
+    // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi. data-tip* là chữ rê chuột: ghi chú của chuyến đổi thì đổi theo, nên bỏ qua.
+    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !name.startsWith('tip'));
     function markOf(el) {
-      const row = el.matches('td') && !Object.keys(el.dataset).length ? el.closest('tr[data-row]') : null;
+      const row = el.matches('td') && !dataOf(el).length ? el.closest('tr[data-row]') : null;
       if (row) return { row: row.dataset.row, index: el.cellIndex };
-      const mark = { tag: el.tagName.toLowerCase(), cls: el.classList[0] ?? '', data: Object.entries(el.dataset) };
+      const mark = { tag: el.tagName.toLowerCase(), cls: el.classList[0] ?? '', data: dataOf(el) };
       const same = sameAs(mark);
       return Object.assign(mark, { nth: same.indexOf(el), count: same.length });
     }
@@ -5825,7 +5841,7 @@ globalThis.LichSuCau = (() => {
       if (!mark.cls && !mark.data.length) return [];
       const attr = name => `data-${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
       const selector = mark.tag + (mark.cls ? `.${CSS.escape(mark.cls)}` : '') + mark.data.map(([name, value]) => `[${attr(name)}="${CSS.escape(value)}"]`).join('');
-      return [...root.querySelectorAll(selector)].filter(el => Object.keys(el.dataset).length === mark.data.length);
+      return [...root.querySelectorAll(selector)].filter(el => dataOf(el).length === mark.data.length);
     }
     function findMark(mark) {
       if (mark?.row) {
@@ -5879,8 +5895,8 @@ globalThis.LichSuCau = (() => {
       const now = document.activeElement;
       if (focus && !(now && now !== document.body && root.contains(now))) {
         findMark(focus)?.focus({ preventScroll: true });
-        // Đang lọc Cần xử lý mà dòng vừa xong việc nên bị ẩn: tiêu điểm về nút lọc, không rơi về BODY.
-        if (document.activeElement === document.body) root.querySelector('.todo-filter[aria-pressed="true"]')?.focus({ preventScroll: true });
+        // Đang lọc mà dòng vừa xong việc (hay vừa bỏ ghi chú) nên bị ẩn: tiêu điểm về nút lọc, không rơi về BODY.
+        if (document.activeElement === document.body) root.querySelector(':is(.todo-filter,.note-filter)[aria-pressed="true"]')?.focus({ preventScroll: true });
       }
       for (const { spot, text } of lost) {
         const note = `Chưa lưu "${text}": sổ vừa vẽ lại. Bấm ô để nhập lại.`;
@@ -5915,6 +5931,135 @@ globalThis.LichSuCau = (() => {
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
     Object.assign(ctx, { openInfoEdit, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
+};
+;
+/* Sổ khách V7 bản live — ghi chú của một chuyến (GHI-CHU-CHUYEN-01, specs/ghi-chu-chuyen.md), cách dùng như ghi chú của Excel: ô Số container có
+ * góc xanh, rê chuột hay Tab tới thì đọc; thêm và sửa ở ⋯ cuối dòng hoặc Shift+F2. Không vào phép tính nào. Khung gõ nằm ngoài #app nên sổ vẽ
+ * lại không mất chữ đang gõ. Bản GET không có `row_note` (máy chủ chưa có phần này) thì không hiện chỗ ghi chú. Trường ctx: so-khach-v7-ctx.js. */
+(window.SoKhachV7LiveParts ??= {}).note = ctx => {
+  'use strict';
+  const { root, model, api, escape, dateText, markOf, findMark } = ctx;
+  let open = null;   // { key, box, before, since, back }: khung đang mở, chữ lúc mở, chỗ trả tiêu điểm
+
+  const rowOf = key => {
+    const [kind, id] = key.split(':');
+    const rows = kind === 'trip' ? ctx.snapshot?.trips : kind === 'legacy' ? ctx.snapshot?.legacy_rows : null;
+    const row = rows?.find(item => String(item.id) === id);
+    return row && Object.hasOwn(row, 'row_note') && (kind === 'trip' || (row.current && row.kind !== 'receipt')) ? row : null;
+  };
+  const nameOf = row => (row.current ?? row).container || 'phí lẻ';
+  const cellOf = key => root.querySelector(`tr[data-row="${CSS.escape(key.replace(':', '-'))}"]`)?.cells[1] ?? null;
+  // "Lan · 19/12"; ngày của năm khác thì có năm.
+  function signed({ by, at }) {
+    const day = at ? CongNoFormat.vnDay(Date.parse(at)) : '';
+    const shown = day && day.slice(0, 4) === CongNoFormat.vnDay(Date.now()).slice(0, 4) ? dateText(day).slice(0, 5) : day && dateText(day);
+    return [by, shown].filter(Boolean).join(' · ');
+  }
+  const noteItem = key => {
+    const row = rowOf(key);
+    return row && { label: row.row_note ? 'Sửa ghi chú' : 'Thêm ghi chú', icon: 'edit', act: 'note', run: () => openNote(key) };
+  };
+
+  function noteAfterRender() {
+    for (const [kind, rows] of [['trip', ctx.snapshot?.trips], ['legacy', ctx.snapshot?.legacy_rows]]) for (const row of rows ?? []) {
+      const cell = row.row_note && cellOf(`${kind}:${row.id}`);
+      if (!cell) continue;
+      const { text } = row.row_note, head = signed(row.row_note) || 'Ghi chú';
+      cell.classList.add('has-note');
+      cell.dataset.tip = `${head}\n${text}`;
+      // Cột này sát thanh điều hướng bên trái: chữ rê chuột mở từ mép trái ô, đặt giữa ô thì chui xuống dưới thanh đó.
+      Object.assign(cell.dataset, { tipLook: 'note', tipAlign: 'start' });
+      cell.setAttribute('aria-label', `${cell.getAttribute('aria-label') ?? nameOf(row)}. Ghi chú: ${text}`);
+      // Ô đang có khung "khác Sheet": khung phủ cả ô và có chú thích riêng, nên ghi chú đứng tiếp ở đó.
+      const diff = cell.querySelector('.sheet-diff');
+      if (diff) diff.dataset.tip += `\nGhi chú: ${text}`;
+    }
+    place();
+  }
+
+  // Dưới ô Số container, thẳng mép trái; thiếu chỗ thì lên trên. Không che thanh bảng chuyến. Dòng cuộn khỏi màn thì khung dừng ở mép.
+  function place() {
+    const cell = open && cellOf(open.key);
+    if (!cell) return;
+    const at = cell.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = open.box;
+    const ceiling = Math.max(8, (root.querySelector('.trip-toolbar')?.getBoundingClientRect().bottom ?? 0) + 4), floor = innerHeight - height - 8;
+    const top = at.bottom + 4 <= floor || at.top - height - 4 < ceiling ? at.bottom + 4 : at.top - height - 4;
+    open.box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - width - 8))}px`;
+    open.box.style.top = `${Math.max(ceiling, Math.min(top, floor))}px`;
+  }
+  // `text`: chữ vừa gõ của lệnh bị từ chối, mở lại để không phải gõ lại.
+  function openNote(key, text = null) {
+    const row = rowOf(key);
+    if (!row) return;
+    close(false);
+    const before = row.row_note?.text ?? '', box = document.createElement('div');
+    box.className = 'note-box';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', `Ghi chú ${nameOf(row)}`);
+    box.innerHTML = `<textarea maxlength="500" rows="3" aria-label="Ghi chú ${escape(nameOf(row))}" placeholder="Ghi chú cho chuyến này"></textarea>`
+      + `<p class="note-error" role="alert" hidden></p><div class="note-foot"><span>${escape(before ? signed(row.row_note) : '')}</span>`
+      + `${before ? '<button type="button" class="note-clear cn-btn is-quiet">Xóa</button>' : ''}<button type="button" class="note-save cn-btn is-primary">Ghi</button></div>`;
+    const input = box.querySelector('textarea');
+    input.value = text ?? before;
+    open = { key, box, before, since: performance.now(), back: markOf(document.activeElement) };
+    box.addEventListener('keydown', api.tracked(async event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+      // Bộ gõ tiếng Việt đang soạn chữ: Enter là nhận chữ, chưa phải ghi.
+      if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.altKey || !event.target.matches('textarea')) return;
+      event.preventDefault();
+      await save(input.value, true);
+    }));
+    box.addEventListener('click', api.tracked(async event => {
+      if (event.target.closest('.note-save')) await save(input.value, true);
+      else if (event.target.closest('.note-clear')) await save('', true);
+    }));
+    document.body.append(box);
+    place();
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+  // back: trả tiêu điểm về chỗ đã mở khung (không trả khi người dùng vừa bấm sang chỗ khác).
+  function close(back) {
+    if (!open) return;
+    const { box, back: mark, key } = open;
+    open = null;
+    box.remove();
+    if (back) (findMark(mark) ?? cellOf(key))?.focus({ preventScroll: true });
+  }
+  async function save(typed, back) {
+    const { key, before, box } = open, note = typed.trim();
+    if (note === before) { close(back); return; }
+    const [kind, id] = key.split(':'), fields = { target: { [kind === 'trip' ? 'trip_id' : 'legacy_row_id']: Number(id) }, note };
+    let done;
+    try { done = api.quick('rowNote', fields, { patch: data => model.patchLedger(data, 'rowNote', fields), label: `ghi chú của ${nameOf(rowOf(key))}` }); }
+    catch (error) {
+      const line = box.querySelector('.note-error');
+      line.textContent = error.message;
+      line.hidden = false;
+      place();
+      return;
+    }
+    close(back);
+    const outcome = await done;
+    // Băng đầu sổ đã nói vì sao chưa lưu; mở lại đúng chữ vừa gõ, trừ khi người dùng đang gõ ghi chú khác.
+    if (outcome?.status !== 'saved' && !open) openNote(key, note);
+  }
+
+  root.addEventListener('keydown', event => {
+    if (event.key !== 'F2' || !event.shiftKey || event.target.matches('input,select,textarea')) return;
+    const row = event.target.closest('tr[data-row]')?.dataset.row, key = row?.replace('-', ':');
+    if (!key || !rowOf(key)) return;
+    event.preventDefault();
+    openNote(key);
+  });
+  // Bấm ra ngoài: có sửa thì ghi, như ghi chú của Excel. Cú bấm đã mở khung (mục trong menu) đi tới đây sau khi khung mở nên bỏ qua theo giờ.
+  document.addEventListener('click', api.tracked(async event => {
+    if (open && event.timeStamp >= open.since && !open.box.contains(event.target)) await save(open.box.querySelector('textarea').value, false);
+  }));
+  document.addEventListener('scroll', place, { capture: true, passive: true });
+  window.addEventListener?.('resize', place);
+  ctx.busyChecks.push(() => open !== null);
+  Object.assign(ctx, { noteItem, noteAfterRender });
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -13671,8 +13816,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { locAfterRender, locMonths, missingPrice });
 };
 ;
-/* Sổ khách V7 bản live — nút "Cần xử lý (n)" của bảng chuyến (SO-KHACH-MOT-TO-01 (6)) và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
- * Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
+/* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
+ * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
  * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
@@ -13681,9 +13826,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 
   // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, Sheet không còn dòng.
   const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.sheet-row-approve,.booking-missing-go';
-  let todoIn = null;   // khối tháng (id) đang lọc; sang tháng khác thì về đủ bảng
+  let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
-  const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
+  const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
   const seen = node => node.getClientRects().length > 0;
 
   function todoRows(box) {
@@ -13692,56 +13837,72 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     box.querySelectorAll('tr.sheet-removed').forEach(row => rows.add(row));
     return rows;
   }
+  const FILTERS = {
+    todo: { button: '.todo-filter', label: 'Cần xử lý', rows: todoRows, first: `:is(${MARKS})`, none: 'không còn chuyến cần xử lý' },
+    note: { button: '.note-filter', label: 'Ghi chú', rows: box => new Set([...box.querySelectorAll('td.has-note')].map(cell => cell.closest('tr'))),
+      first: 'td.has-note', none: 'không còn chuyến có ghi chú' },
+  };
+  // .is-todo: bảng đang lọc, bằng bộ lọc nào cũng vậy; .todo-row: hàng được hiện khi lọc (CSS, chép vùng ô, điện thoại và phím ↑ ↓ cùng đọc hai lớp này).
   function viewAfterRender() {
-    const box = card(), button = box?.querySelector('.todo-filter');
-    if (!button) return;
-    const rows = todoRows(box), month = box.closest('section').id;
-    const done = todoIn === month && !rows.size;
-    if (todoIn !== month || done) todoIn = null;
-    rows.forEach(row => row.classList.add('todo-row'));
-    button.hidden = !rows.size;
-    button.textContent = `Cần xử lý (${rows.size})`;
-    button.setAttribute('aria-pressed', String(todoIn !== null));
-    box.classList.toggle('is-todo', todoIn !== null);
-    if (done) showNotice(`Tháng ${Number(month.slice(-2))} không còn chuyến cần xử lý.`);
+    const box = card();
+    if (!box?.querySelector('.todo-filter')) return;
+    const month = box.closest('section').id, rows = Object.fromEntries(Object.entries(FILTERS).map(([kind, one]) => [kind, one.rows(box)]));
+    const done = filter?.month === month && !rows[filter.kind].size ? FILTERS[filter.kind].none : '';
+    if (filter?.month !== month || done) filter = null;
+    box.querySelectorAll('.todo-row').forEach(row => row.classList.remove('todo-row'));
+    rows[filter?.kind ?? 'todo'].forEach(row => row.classList.add('todo-row'));
+    for (const [kind, one] of Object.entries(FILTERS)) {
+      const button = box.querySelector(one.button);
+      button.hidden = !rows[kind].size;
+      button.textContent = `${one.label} (${rows[kind].size})`;
+      button.setAttribute('aria-pressed', String(filter?.kind === kind));
+    }
+    box.classList.toggle('is-todo', filter !== null);
+    box.classList.toggle('is-note', filter?.kind === 'note');
+    if (done) showNotice(`Tháng ${Number(month.slice(-2))} ${done}.`);
   }
-  // Tới ô phải làm đầu tiên của các dòng đang lọc; dòng không có ô nào làm được ở đây (sổ gốc không sửa được) thì bỏ qua.
-  function firstTodo(box) {
-    const at = [...box.querySelectorAll(`.todo-row :is(${MARKS})`)].find(mark => seen(mark) && mark.matches('[tabindex],button,a'));
+  // Tới ô đầu tiên của các dòng đang lọc; dòng không có ô nào làm được ở đây (sổ gốc không sửa được) thì bỏ qua.
+  function firstRow(box, kind) {
+    const at = [...box.querySelectorAll(`.todo-row ${FILTERS[kind].first}`)].find(mark => seen(mark) && mark.matches('[tabindex],button,a'));
     at?.focus({ preventScroll: true });
     at?.scrollIntoView({ block: 'nearest' });
   }
-  function setTodo(on) {
+  // kind null: về đủ bảng, tiêu điểm ở lại nút của bộ lọc vừa tắt.
+  function setFilter(kind) {
     const box = card();
     if (!box) return;
-    todoIn = on ? box.closest('section').id : null;
+    const button = FILTERS[kind ?? filter?.kind ?? 'todo'].button;
+    filter = kind && { month: box.closest('section').id, kind };
     viewAfterRender();
-    if (on && !match('(max-width: 760px)')) firstTodo(box); else box.querySelector('.todo-filter')?.focus({ preventScroll: true });
+    if (kind && !match('(max-width: 760px)')) firstRow(box, kind); else box.querySelector(button)?.focus({ preventScroll: true });
   }
   // "Đến cont tiếp" đang lọc mà sang cont của tháng khác: tháng mới vẫn lọc, đi hết các cont mà không phải bấm lại (so-khach-v7-ps-ui.js).
   function keepTodo() {
     const box = card();
-    if (box) { todoIn = box.closest('section').id; viewAfterRender(); }
+    if (box) { filter = { month: box.closest('section').id, kind: 'todo' }; viewAfterRender(); }
   }
   // Đang lọc mà vừa ghi giá xong (Enter): sang ô thiếu giá kế tiếp, hết bảng thì quay lại từ đầu; không còn ô nào thì báo. Trả về true khi đã
   // lo xong tiêu điểm (so-khach-v7-edit-ui.js).
   function nextPrice(cell) {
     const box = card();
-    if (todoIn === null || !cell?.matches('td.unit-price') || !box) return false;
+    if (filter?.kind !== 'todo' || !cell?.matches('td.unit-price') || !box) return false;
     const cells = [...box.querySelectorAll('.trip-list td.unit-price')].filter(td => seen(td) && (td === cell || td.matches('.missing.editable,.missing.info-edit')));
     const at = cells.indexOf(cell), next = cells[at + 1] ?? cells[0];
-    if (next === cell) { cell.focus({ preventScroll: true }); showNotice(`Đã đủ giá tháng ${Number(todoIn.slice(-2))}.`); return true; }
+    if (next === cell) { cell.focus({ preventScroll: true }); showNotice(`Đã đủ giá tháng ${Number(filter.month.slice(-2))}.`); return true; }
     next.focus({ preventScroll: true });
     next.scrollIntoView({ block: 'nearest' });
     return true;
   }
-  root.addEventListener('click', event => { if (event.target.closest('.todo-filter')) setTodo(todoIn === null); });
+  root.addEventListener('click', event => {
+    const kind = Object.keys(FILTERS).find(name => event.target.closest(FILTERS[name].button));
+    if (kind) setFilter(filter?.kind === kind ? null : kind);
+  });
   // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
   const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || todoIn === null || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
+    if (event.key !== 'Escape' || filter === null || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
     event.preventDefault();
-    setTodo(false);
+    setFilter(null);
   });
 
   // Khoảng còn thấy của một hàng, giữa hai cột ghim. Dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn. Dòng tổng ghim ô đầu.
@@ -14818,6 +14979,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       ctx.roadChoicesAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
       ctx.psAfterRender?.(data, active);
+      ctx.noteAfterRender();
       ctx.entryAfterRender();
       monthsAfterRender();
       locAfterRender(data);
