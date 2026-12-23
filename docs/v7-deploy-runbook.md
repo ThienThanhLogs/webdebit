@@ -2707,7 +2707,7 @@ trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8
 
 ### Bot WeChat (bổ sung 23/12/2026)
 
-Bước 1 và 2 ĐÃ CHẠY trên `hao` 23/12/2026 ([nhật ký](deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)). Bước 3 (merge) và bước 4 CHƯA CHẠY, chờ chủ sổ duyệt riêng
+Cả bốn bước ĐÃ CHẠY trên `hao` 23/12/2026 ([nhật ký](deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)), chủ sổ duyệt từng phần
 ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)). Phép kiểm bắt được gì
 và không bắt được gì: [spec](../specs/v7-canh-bao.md#bot-wechat-bắt-được-gì-không-bắt-được-gì).
 
@@ -3524,7 +3524,7 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Một bot hết phiên:** nhật ký kênh ghi `<file tài khoản> login_required session_expired`; người có `owner` trong file đó quét lại QR.
 
-**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này: quyền đọc và hai check đã có trên `hao`, [chờ duyệt merge](#bot-wechat-bổ-sung-23122026).
+**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh canh hai unit này từ 23/12/2026 ([cách cài và quay lại](#bot-wechat-bổ-sung-23122026)).
 
 **Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và hai gói phông `fonts-noto-core`, `fonts-noto-cjk`; thiếu một thứ thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
 
