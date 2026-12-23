@@ -25,7 +25,7 @@ Trạng thái: ĐÃ CHỐT hướng (người dùng, 8/12/2026); cách làm là 
 - dòng READY gắn sổ khác mà máy không tự đưa vào đó (`book_match` khác `COMMODITY_OK`);
 - dòng chưa READY (thiếu thông tin) có container và ngày đọc được.
 
-Dòng READY gắn sổ khác với `COMMODITY_OK` vẫn làm chuyến bị báo rồi xóa sau một giờ (chuyến chuyển sổ theo booking, như nay). Mọi luật khác của [`MAY-XOA-CHUYEN-01`](../docs/decisions/may-xoa-chuyen-01.md) giữ.
+Dòng READY gắn sổ khác với `COMMODITY_OK` vẫn làm chuyến bị báo rồi xóa sau một giờ (chuyến chuyển sổ theo booking, như nay; từ 23/12/2026 chuyến có tiền thì chờ người). Mọi luật khác của [`MAY-XOA-CHUYEN-01`](../docs/decisions/may-xoa-chuyen-01.md) giữ.
 
 **B1. Tên ở nhiều sổ** (`set_booking_name`, `POST /api/v7/admin/booking-names`): gán tên đã ở sổ khác được khi sổ đích và mọi sổ đang giữ tên đều có mặt hàng, không là sổ bộ, mặt hàng khác nhau từng đôi (sổ đích lưu trữ thì `CUSTOMER_ARCHIVED` như nay); không thì `BOOKING_NAME_TAKEN` như nay. API kiểm "tên đang dẫn chuyến vào sổ khác" (`Routes.booking`) bỏ qua sổ khác mặt hàng với sổ đích (cả hai có mặt hàng, không sổ bộ); các ca chuyến bộ và tên "gần trùng" giữ nguyên.
 

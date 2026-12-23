@@ -26,12 +26,15 @@
 .ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
 .ph-info{margin-top:8px}.ph-info:empty{display:none}
 .ph-money+.ph-ask[hidden]+.ph-note[hidden]+.ph-info{margin-top:0;padding-top:4px;border-top:1px solid var(--line-soft)}
-.ph-ask[hidden],.ph-note[hidden],.ph-nav[hidden]{display:none}
+.ph-ask[hidden],.ph-note[hidden],.ph-act[hidden],.ph-nav[hidden]{display:none}
+.ph-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ph-act button{height:44px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;cursor:pointer}
+.ph-act button[data-act="delete"]{border-color:var(--critical);color:var(--critical)}
 .ph-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
 .ph-nav button{display:flex;align-items:center;justify-content:center;width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);cursor:pointer}
 .ph-nav button:disabled{opacity:.35;cursor:default}
 .ph-at{color:var(--ink-2);font-size:14px}
-.ph-close:focus-visible,.ph-nav button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
+.ph-close:focus-visible,:is(.ph-act,.ph-nav) button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
 .ph-lock,.ph-lock body{overflow:hidden}
 
 /* Khung màn dưới 760px (SO-KHACH-MOT-TO-01 (9); DIEN-THOAI-NUT-01, AUDIT-UX-1217): tờ giấy tràn hai mép, chữ cách mép 16px. Đầu sổ, dải tháng, thanh
@@ -142,14 +145,14 @@
   .trip-card .ph-why{color:var(--warning)}
   .trip-card .ph-tag{display:inline-flex}
   .trip-card .ph-cont .ph-tag{padding:0 6px;font-size:13px;line-height:17px}
+  .trip-card .ph-tag.is-gone{background:var(--removed-soft);color:var(--removed)}
   .trip-card .ph-cont small:not(.ph-why),.trip-card .ph-cont :is(button:not(.sheet-diff),input),.trip-card .ph-amt :is(small,button){display:none}
   /* Khung ở ô khác Sheet để bấm bằng chuột; điện thoại chạm cả hàng nên ở đây chỉ còn chữ, việc đó ghi ở dòng dưới. */
   .trip-card tr.ph-row .sheet-diff{display:block;height:auto;margin:0;padding:0;border:0;background:none}
   .trip-card tr.ph-tagged>td.ph-amt>.ph-orig{display:none}.trip-card .ph-dash{display:inline;color:var(--ink-3);font-weight:400}
   /* Hàng vừa chuyển tháng, hàng tới từ nơi khác: so-khach-v7.css tô từng ô (!important); trên điện thoại tô cả hàng cho liền. */
-  .trip-card tr.ph-row:is(.moved,.loc-hit,.sheet-removed)>td{background:transparent!important}
+  .trip-card tr.ph-row:is(.moved,.loc-hit)>td{background:transparent!important}
   .trip-card tr.ph-row.moved{background:var(--warning-soft)}
-  .trip-card tr.ph-row.sheet-removed{background:var(--removed-soft)}
   .trip-card tr.ph-row.loc-hit{background:var(--hit)}
   .trip-card :is(tr.sheet-waiting,tr.wait-head){display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   .trip-card tr.ph-row:active{background:var(--accent-soft)}
