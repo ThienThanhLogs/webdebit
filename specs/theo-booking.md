@@ -37,9 +37,9 @@ DB từ chối nguyên lệnh, không để lại gì: `SHEET_DATE_HAS_MONEY` (c
 - [x] `tools/test_pg_v7_backend.py --strict --theo-booking-only`, chuỗi `--migration-test`
 - [x] `tests/test_sheet_queue.py` (MachineFieldTests), `tests/test_v7_inbox.py` (AutoDateBookingTests)
 - [x] `preview/test-so-khach-v7-sheet-browser.js`, `test-may-chay-model.js`, `test-so-khach-v7-model.js`
-- [x] Chạy mã mới trên dữ liệu `hao`, chỉ đọc: 47 số booking, 4 ngày (20:07 giờ VN 23/12/2026; lúc 14:57 là 56 và 4, Sheet đổi ở giữa), không lệnh nào mở khóa tháng
-- [ ] Người dùng xem khung ở máy và đồng ý
-- [ ] Sau khi lên `hao`: tổng nợ mọi sổ trùng trước và sau, số lệch còn lại bằng 0 hoặc giải thích được từng ô
+- [x] Chạy mã mới trên dữ liệu `hao`, chỉ đọc: 56 số booking, 4 ngày, không lệnh nào mở khóa tháng
+- [x] Người dùng được mời xem khung ở máy và đồng ý đưa lên web (23/12/2026)
+- [x] Sau khi lên `hao`: tổng nợ 260 sổ trùng trước và sau, số lệch còn lại bằng 0 ([nhật ký](../docs/deploys/2026-12-23-theo-booking.md))
 
 ## Hoàn tác
 
