@@ -151,7 +151,7 @@
         const line = document.createElement('div'), tag = document.createElement('button');
         line.className = 'gone-line';
         tag.type = 'button'; tag.className = 'gone-tag'; tag.textContent = label;
-        Object.assign(tag.dataset, { trip: String(item.trip_id), note, tip: [label, note, route && `Tuyến: ${route}`].filter(Boolean).join('\n') });
+        Object.assign(tag.dataset, { trip: String(item.trip_id), note, tip: [label, note, cell.querySelector('.twice-mark')?.dataset.note, route && `Tuyến: ${route}`].filter(Boolean).join('\n') });
         tag.setAttribute('aria-haspopup', 'menu');
         tag.setAttribute('aria-expanded', 'false');
         tag.setAttribute('aria-label', `${label}, chuyến ${item.container}. Giữ hay xóa`);

@@ -10,6 +10,12 @@
 /* Chữ chỉ dành cho trình đọc màn hình; không bôi chọn được nên chép ô sang Excel không dính chữ này. */
 .cn-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;user-select:none}
 
+/* Danh sách dài gập sẵn dưới một câu (Lịch sử: từng chuyến của một lệnh nhiều chuyến). */
+.cn-rest>summary{width:fit-content;padding:10px 0;color:var(--accent-ink);font-size:14px;cursor:pointer}
+.cn-rest>summary:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.cn-rest>ul{max-height:40vh;margin:4px 0;padding:0 0 0 20px;overflow:auto;font-size:14px}
+.cn-rest>ul>li,.history-panel .cn-rest>ul>li{padding:2px 0;border:0;font-size:14px;overflow-wrap:anywhere}
+
 /* ---- Nút: chính (một nút mỗi khung), phụ, nguy hiểm. Nút luôn có chữ. ---- */
 .cn-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .cn-btn:hover{background:var(--control-hover)}
@@ -149,6 +155,8 @@ html.cn-dialog-gutter{scrollbar-gutter:stable}
   .cn-dialog-layer{padding:8px}
   .cn-dialog-foot .cn-btn{flex:1 1 auto}
 
+  .cn-rest>summary{padding:12px 0}
+
   /* Mẫu 1 trên điện thoại: ô sát hơn, cột cuối thôi ghim. */
   .cn-table :is(th,td){padding:8px}
   .cn-table .cn-pin{min-width:var(--cn-pin,112px)}
@@ -245,28 +253,42 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-plus{display:inline}
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);text-align:right;padding:0 4px;font:inherit}
-.fee-drawer{position:fixed;top:0;right:0;width:360px;height:100vh;z-index:70;display:flex;flex-direction:column;background:#fff;border-left:3px solid var(--accent-ink);box-shadow:-6px 0 18px var(--shadow-pop);font-size:14px}
+/* Khung Chi tiết phụ phí (KHUNG-PHU-PHI-01): hộp nhỏ cạnh ô Khác, hình dáng như hộp phụ phí phát sinh (.ps-pop, so-khach-v7-ps.css).
+   Một bảng bốn cột cho khoản đang có và dòng thêm: số tiền thẳng một mép. Khoản đang có trông như chữ, rê hay tới bằng
+   Tab mới hiện viền ô; chỉ dòng thêm có viền sẵn. */
+.fee-drawer{position:fixed;z-index:70;box-sizing:border-box;width:640px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
 .fee-drawer[hidden],.fee-confirm[hidden]{display:none}
-.fee-drawer header,.fee-panel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accent-soft);border-bottom:1px solid var(--line)}
-.fee-drawer h2,.fee-panel h2{margin:0;font-size:16px}.fee-drawer h2 small{display:block;color:var(--ink-2);font-size:13px;font-weight:400}
-.fee-drawer header button,.fee-panel header button{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}
-.fee-body{flex:1;overflow-y:auto;padding:10px 12px}
-.fee-lines{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.fee-lines th{font-size:14px;color:var(--ink-2);text-align:left;padding:4px;border-bottom:1px solid var(--line)}.fee-lines th.num{text-align:right}
-.fee-lines td{padding:4px;border-bottom:1px solid var(--line-soft);vertical-align:middle}.fee-lines td:first-child{width:118px}
-.fee-lines select,.fee-lines input,.fee-add select,.fee-add input{width:100%;height:34px;border:1px solid var(--control-line);border-radius:var(--radius-control);padding:0 6px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
-.fee-lines .fee-amt{text-align:right;font-weight:600;white-space:nowrap;cursor:text}.fee-lines .fee-amt:hover,.fee-lines .fee-amt:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
-.fee-lines .fee-amt input{text-align:right}
+.fee-drawer header{display:flex;align-items:center;gap:8px;padding:2px 4px 0 17px}
+.fee-drawer h2{flex:1;min-width:0;margin:0;padding:6px 0;font-size:16px;font-weight:600}.fee-drawer h2 span{margin-left:4px;color:var(--ink-2);font-weight:400}
+.fee-drawer h2 small{display:block;max-height:60px;overflow-y:auto;color:var(--ink-2);font-size:13px;font-weight:400}
+.fee-body{overflow-y:auto;padding:0 8px 6px}
+.fee-lines{width:100%;border-collapse:collapse;table-layout:fixed}
+.fee-lines col:nth-child(1){width:148px}.fee-lines col:nth-child(2){width:124px}.fee-lines col:nth-child(4){width:68px}
+.fee-lines td{height:36px;padding:1px 2px}
+.fee-lines tbody tr{border-bottom:1px solid var(--line-soft)}
+.fee-lines :is(select,input){display:block;box-sizing:border-box;width:100%;height:34px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink);font:inherit;text-overflow:ellipsis}
+.fee-lines select{padding:0 4px;cursor:pointer}
+.fee-lines :is(select,input,button):focus-visible,.fee-close:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-1px}
+/* Khoản chưa có ghi chú để trống; chữ mời chỉ hiện khi rê hay tới ô. */
+.fee-line-note:not(:hover,:focus)::placeholder{color:transparent}
+.fee-lines :is(select,input):hover,.fee-add :is(select,input),.fee-lines .fee-line-amount{border-color:var(--control-line);background:var(--surface)}
+.fee-lines .num,.fee-lines :is(.fee-add-amount,.fee-line-amount){text-align:right}
+.fee-lines td.num{padding-right:11px;font-weight:600;white-space:nowrap}.fee-lines td.num:has(input){padding-right:2px}
+.fee-lines .fee-text{padding-left:9px;overflow-wrap:anywhere}
+.fee-lines .fee-amt{border-radius:var(--radius-control);cursor:text}.fee-lines .fee-amt:not(:has(input)):is(:hover,:focus-visible){outline:1px solid var(--control-line);outline-offset:-3px}
+.fee-lines .fee-amt:not(:has(input)):focus-visible{outline:2px solid var(--accent-ink)}
 /* Nhãn của khoản phụ phí: hình dáng là .cn-tag chung (CHUAN-GIAO-DIEN-01), lớp riêng chỉ giữ khoảng cách. */
-.fee-tag{margin:2px 4px 0 0}
-.fee-del{width:34px;height:34px;border:1px solid var(--critical-line);border-radius:var(--radius-control);background:#fff;color:var(--critical-ink);cursor:pointer}
-.fee-sumline{display:flex;justify-content:space-between;margin:10px 0 0;padding:6px 10px;background:var(--zebra);font-weight:700}
-.fee-sumline.calc{margin:0 0 10px;font-weight:400;color:var(--ink-2)}.fee-sumline.calc b{color:var(--ink)}
-.fee-add{display:grid;grid-template-columns:1fr 130px;gap:6px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--zebra)}
-.fee-add h3{grid-column:1/-1;margin:0;font-size:14px}.fee-add .fee-add-note,.fee-add .fee-error{grid-column:1/-1}.fee-add .fee-add-amount{text-align:right}
-.fee-add button{grid-column:1/-1;min-height:38px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.fee-tag{margin:0 0 4px 6px}
+:is(.fee-del,.fee-close){display:grid;place-items:center;width:40px;height:34px;margin-left:auto;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
+.fee-close:hover{background:var(--col-head)}.fee-del:is(:hover,:focus-visible){background:var(--critical-soft);color:var(--critical)}
+.fee-add td{height:44px}
+.fee-add button{display:block;width:100%;height:34px;padding:0;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .fee-add button:disabled{opacity:.5;cursor:wait}
-.fee-error{margin:0;color:var(--critical-ink);font-weight:600;font-size:13px}.fee-error:empty{display:none}
+/* Ô gõ tên loại mới: mũi tên ở đúng chỗ mũi tên của danh sách, bấm là quay lại danh sách. */
+.fee-naming{position:relative;display:block}.fee-lines .fee-add-name{padding-right:28px}
+.fee-add .fee-add-back{position:absolute;inset:1px 1px 1px auto;display:grid;place-items:center;width:26px;height:auto;border:0;background:none;color:var(--ink)}
+.fee-add-back:hover{background:var(--col-head)}.fee-add-back svg{width:16px;height:16px;stroke-width:2.4}
+.fee-error{margin:4px 9px;color:var(--critical-ink);font-weight:600}.fee-error:empty{display:none}
 .fee-info{padding:8px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink);font-weight:600}
 .fee-muted{color:var(--ink-3);font-size:13px}
 .fee-confirm{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
@@ -275,6 +297,9 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
 .vat-settings{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:60px;background:var(--scrim)}
+.fee-panel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.fee-panel h2{margin:0;font-size:16px}
+.fee-panel header button{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}
 .fee-panel{width:900px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
 .fee-panel-body{padding:12px 16px}
 /* VAT-SO-01: khung VAT 8% của sổ (khung .fee-panel còn từ hộp Cài đặt phụ phí cũ, COT-PHU-PHI-02 đã bỏ hộp đó). */
@@ -755,9 +780,9 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 /* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với menu chung (.cn-menu). */
 .ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
 .ps-pop{width:364px}.ps-pop:focus{outline:0}
-.ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
-.ps-pop[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
-.ps-pop[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
+:is(.ps-pop,.fee-drawer)::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
+:is(.ps-pop,.fee-drawer)[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
+:is(.ps-pop,.fee-drawer)[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
 .ps-pop-body{position:relative;box-sizing:border-box;overflow-y:auto;padding:16px;border-radius:var(--radius)}
 .ps-close{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
 .ps-close:hover{background:var(--col-head)}
@@ -1071,6 +1096,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Chưa có giá: nhãn vàng ở chỗ con số, không tô cả ô. Sổ có bảng giá thì nhãn ghi lý do (so-khach-v7-price-ui.js). */
 .ledger td.missing{background:var(--surface);color:var(--warning);font-size:14px;font-weight:400;line-height:1.2}
 .cell-tag{display:inline-flex;align-items:center;box-sizing:border-box;min-height:22px;max-width:100%;padding:0 7px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:400;line-height:16px;white-space:normal}
+/* TINH-2-LAN-01: nhãn đứng bên phải ô Tuyến, tuyến nhường chỗ (.route-in là hộp flex nên tự co cạnh nhãn). */
+.twice-mark{position:relative;float:right;height:24px;margin-left:8px;font-family:inherit;white-space:nowrap;cursor:pointer}.twice-mark::before{content:"";position:absolute;inset:-6px 0}
+.twice-mark:hover{border-color:var(--warning)}.twice-mark:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}.twice-mark+.route-in{min-height:24px}
 /* GIA-BOOKING-01: giá booking gợi ý đứng thay chữ "Thiếu giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .booking-fill{white-space:nowrap}
 .route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;box-sizing:border-box;width:100%;min-width:70px;height:26px;margin:0;padding:0 4px;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;vertical-align:middle}.route-arrow{color:var(--ink-2)}
@@ -1150,6 +1178,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .gone-tag::before{content:"";position:absolute;inset:-5px 0}
 .gone-tag:is(:hover,[aria-expanded="true"]){border-color:var(--removed)}
 .gone-tag:focus-visible{outline:2px solid var(--accent-ink);outline-offset:0}
+/* Chuyến còn mang nhãn "Tính 2 lần?" (TINH-2-LAN-01): chật thì nhãn đó nhường trước, câu của nó nằm trong chú thích của nhãn này; dòng kia vẫn có nhãn. */
+.gone-line>.twice-mark{order:1;flex:none;margin-left:0}
+@container gone-line (max-width:300px){.gone-line>.twice-mark{display:none}}
 @container gone-line (max-width:210px){
   .gone-line>.route-in:not(:focus-within){flex:none;width:0;overflow:hidden;opacity:0}
   .gone-line:has(>.route-in:focus-within)>.gone-tag{display:none}

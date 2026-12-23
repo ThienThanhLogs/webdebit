@@ -351,6 +351,23 @@ test('Booking đã bỏ, cột Tuyến hẹp: nhãn thay chữ tuyến; phím t�
   assert.deepEqual(await look(), { nhan: true, tuyen: true, cao: 35 });   // đủ chỗ thì đứng cạnh nhau
 }, world => { removedTrip(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));   // nhiều cột phí: Tuyến còn hẹp ở 1280
 
+test('Booking đã bỏ mà còn mang nhãn "Tính 2 lần?": đủ chỗ thì hai nhãn đứng hai bên tuyến, chật thì chỉ còn nhãn booking', async () => withPage(async ({ page }) => {
+  const look = () => page.evaluate(() => {
+    const row = document.querySelector('[data-row="trip-11"]'), cell = row.querySelector('.route-cell');
+    const box = name => { const at = cell.querySelector(name).getBoundingClientRect(); return at.width ? [at.left, at.right] : null; };
+    const gone = box('.gone-tag'), route = box('.route-in'), twice = box('.twice-mark'), inside = cell.getBoundingClientRect();
+    return { cao: row.getBoundingClientRect().height, gone: gone !== null && gone[1] <= inside.right, twice: twice !== null,
+      roi: twice === null || (gone[1] <= route[0] && route[1] - route[0] > 40 && route[1] <= twice[0] && twice[1] <= inside.right) };
+  });
+  assert.deepEqual(await look(), { cao: 35, gone: true, twice: false, roi: true });
+  assert.match(await goneTag(page).getAttribute('data-tip'), /^Booking đã xóa\n[\s\S]*\nCùng số container, cùng ngày với dòng \d+ /);
+  assert.equal(await page.locator('[data-row="trip-12"] .twice-mark').isVisible(), true, 'dòng kia vẫn có nhãn');
+  await page.setViewportSize({ width: 1895, height: 848 });
+  await page.waitForFunction(() => document.querySelector('[data-row="trip-11"] .twice-mark').getBoundingClientRect().width > 0);
+  assert.deepEqual(await look(), { cao: 35, gone: true, twice: true, roi: true });
+}, world => { removedTrip(world, { has_money: true, machine_deletes: false }); world.trips.push({ ...world.trips.find(trip => trip.id === 11), id: 12, fee_lines: [] });
+  world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));
+
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');
   assert.match(await strip.innerText(), /Chuyến bộ chờ chọn sổ:\s*1/);

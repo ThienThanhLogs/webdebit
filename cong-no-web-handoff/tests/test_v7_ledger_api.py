@@ -64,6 +64,7 @@ class FeeApiTest(unittest.TestCase):
             ("/api/v7/trips/fees/set", "set_trip_fee_type", self.common | {"target": {"trip_id": 1}, "fee_type_id": 1, "amount_vnd": None}),
             ("/api/v7/trips/fees/replace", "replace_trip_fee", self.common | {"fee_line_id": 1, "fee_type_id": 1, "amount_vnd": "-5"}),
             ("/api/v7/trips/fees/void", "void_trip_fee", self.common | {"fee_line_id": 1}),
+            ("/api/v7/trips/fees/void-many", "void_trip_fees", self.common | {"fee_line_ids": [3, 1]}),
             ("/api/v7/fee-columns", "set_fee_columns", {"idempotency_key": "cols", "expected_fee_type_ids": [1], "fee_type_ids": [3, 1]}),
             ("/api/v7/books/fee-columns", "set_book_fee_columns", self.common | {"fee_type_ids": [9]}),
             ("/api/v7/fee-types", "add_fee_type", {"idempotency_key": "catalog", "name": "FAKE", "kind": "service"}),
@@ -221,6 +222,23 @@ class PriceApiTest(unittest.TestCase):
                     api._PsqlRunner()._run_psql(["fake-psql"], "save_price_table", {}, "server-actor")
                 self.assertEqual(caught.exception.code, code)
                 self.assertTrue(any(ord(char) > 127 for char in caught.exception.message))
+
+
+class VoidManyFeesApiTest(unittest.TestCase):
+    """XOA-PHI-MOT-LENH-01: xóa nhiều khoản phụ phí một lệnh."""
+    setUp = FeeApiTest.setUp
+
+    def test_boundaries(self):
+        path = "/api/v7/trips/fees/void-many"
+        for ids in ([], None, 1, {"id": 1}, [0], [-1], ["1"], [True], [1.5], [None], [1, 1], list(range(1, 502))):
+            with self.subTest(ids=ids), self.assertRaises(api.ApiError):
+                api.validate(path, json.dumps(self.common | {"fee_line_ids": ids}).encode())
+        for body in (self.common, self.common | {"fee_line_id": 1}, self.common | {"fee_line_ids": [1], "note": "x"}):
+            with self.subTest(body=body), self.assertRaises(api.ApiError):
+                api.validate(path, json.dumps(body).encode())
+        function, body = api.validate(path, json.dumps(self.common | {"fee_line_ids": list(range(1, 501))}).encode())
+        self.assertEqual((function, len(body["fee_line_ids"])), ("void_trip_fees", 500))
+        self.assertIn("(j->'fee_line_ids')::jsonb", api.SQL["void_trip_fees"])
 
 
 class DeleteRowsApiTest(unittest.TestCase):
@@ -1133,6 +1151,15 @@ class LedgerApiTest(unittest.TestCase):
                 self.assertEqual(request("staff@example.test", "/api/v7/customers")[0], 200)
                 # LICH-SU-GHI-SO-01: trang Lịch sử ghi sổ của người dùng đọc Lịch sử mọi sổ.
                 self.assertEqual(request("staff@example.test", "/api/v7/activity")[0], 200)
+                # KHUNG-PHU-PHI-01 (7): người dùng nào cũng thêm được loại phụ phí ngay ở khung phụ phí của Sổ khách.
+                self.runner.calls.clear()
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                conn.request("POST", "/api/v7/fee-types", json.dumps({"idempotency_key": "loai-moi", "name": "FAKE", "kind": "service"}),
+                             {"Host": authority, "Origin": f"https://{authority}", "Content-Type": "application/json",
+                              "Tailscale-User-Login": "staff@example.test"})
+                response = conn.getresponse()
+                self.assertEqual((response.status, response.read() and len(self.runner.calls)), (200, 1))
+                conn.close()
             finally:
                 server.shutdown()
                 worker.join(timeout=3)
