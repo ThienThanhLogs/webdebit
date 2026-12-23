@@ -1210,14 +1210,9 @@ const SoKhachV7Model = (() => {
       copy.legacy_rows[at] = { ...copy.legacy_rows[at], ...top, current: { ...copy.legacy_rows[at].current, ...current }, ...mark(copy.legacy_rows[at]) };
       return true;
     };
-    // "Đặt loại = số" (feeSet): bỏ mọi khoản cùng loại, thêm một khoản bằng số đó; số trống thì chỉ bỏ. Ghi chú đi theo số mới, nhiều
-    // khoản gộp làm một thì nối các ghi chú khác nhau, như máy chủ (_change_trip_fees, GIU-GHI-CHU-PHI-01).
-    const setFee = (lines, typeId, amount) => {
-      const ofType = line => Number(line.fee_type_id) === Number(typeId), old = (lines ?? []).filter(ofType);
-      const notes = [...new Set(old.map(line => line.note).filter(note => note?.trim()))];
-      return [...(lines ?? []).filter(line => !ofType(line)),
-        ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId), amount_vnd: String(amount), note: notes.join("; ") || null }])];
-    };
+    // "Đặt loại = số" (feeSet): mọi khoản cùng loại thành một khoản bằng số đó, ghi chú đi theo như máy chủ (GIU-GHI-CHU-PHI-01); số trống thì chỉ bỏ.
+    const setFee = (lines, typeId, amount) => [...(lines ?? []).filter(line => Number(line.fee_type_id) !== Number(typeId)), ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId),
+      amount_vnd: String(amount), note: [...new Set((lines ?? []).filter(line => Number(line.fee_type_id) === Number(typeId) && line.note?.trim()).map(line => line.note))].join("; ") || null }])];
     // Phụ phí của chuyến sau khi đổi khoản, như máy chủ ghi (_sync_trip_fee): tổng các khoản còn lại, hết khoản thì null. Lệnh sửa
     // giá gửi kèm số này; để số cũ thì máy chủ dựng lại khoản vừa xóa (_compat_trip_fee). Khoản có số không đọc được thì không vá
     // (null): bản vá không được ném lỗi giữa lúc xếp lệnh, sổ đọc lại sau lệnh sẽ có số đúng.
