@@ -12,7 +12,7 @@ Khung Chi tiết phụ phí của Sổ khách là hộp nhỏ ngay cạnh ô Kh�
 4. **Khoản đang có trông như chữ,** rê chuột hay Tab tới mới hiện viền ô. Bỏ nhãn "cột riêng", dòng ngày và đơn giá ở đầu khung: dòng chuyến ngay cạnh đã ghi. "Tổng phụ phí" chỉ hiện khi phép tính Thành tiền không nói được số đó.
 5. **Bấm ra ngoài là đóng.** Còn số chưa lưu thì hộp ở lại và ghi "Chưa lưu số vừa gõ. Enter để lưu, Esc để bỏ."; ghi chú đang gõ thì được lưu. Lúc đó cú bấm không tới trang, nên menu Thêm cột phí hay nút khác không mở và không giành phím Enter.
 6. **Thêm một khoản cho nhiều chuyến** dùng cùng hộp, mở cạnh nút trên thanh việc làm, ở lại để tích thêm chuyến.
-7. **Loại chưa có trong danh mục thì thêm ngay ở cột Loại:** mục cuối danh sách "+ Thêm loại mới…" đổi ô đó thành ô gõ tên. Enter thêm loại vào danh mục dùng chung mọi sổ rồi ghi khoản. Tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì chọn loại đó, không thêm loại trùng. Ai mở được Sổ khách cũng thêm được (API vốn đã cho); đổi tên, chi hộ và ngừng dùng vẫn chỉ quản lý làm ở Quản trị › Loại phụ phí ([COT-PHU-PHI-02](cot-phu-phi-02.md) (5)). Người dùng 23/12/2026 hỏi "what if user need to add a different name?", rồi bác cách ghi tên vào ô ghi chú vì dễ nhầm; cách làm và quyền thêm là ĐỀ XUẤT.
+7. **Loại chưa có trong danh mục thì thêm ngay ở cột Loại:** mục cuối danh sách "+ Thêm loại mới…" đổi ô đó thành ô gõ tên. Enter thêm loại vào danh mục dùng chung mọi sổ rồi ghi khoản. Tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì chọn loại đó, không thêm loại trùng. **Ai mở được Sổ khách cũng thêm được loại**; trang Quản trị › Loại phụ phí (đổi tên, chi hộ, ngừng dùng) vẫn chỉ quản lý mở ([COT-PHU-PHI-02](cot-phu-phi-02.md) (5)). Người dùng 23/12/2026 hỏi "what if user need to add a different name?", rồi bác cách ghi tên vào ô ghi chú vì dễ nhầm; cùng ngày người dùng chốt quyền thêm: "Everyone can add". Cách làm là ĐỀ XUẤT.
 
 Thêm loại dùng lệnh thêm loại đã có. Ngoài ra không đổi lệnh gửi lên, phép tính, câu hỏi lại khi Thành tiền đổi, API, DB hay quyền.
 
@@ -22,4 +22,4 @@ Thêm loại dùng lệnh thêm loại đã có. Ngoài ra không đổi lệnh 
 
 ## Hiệu lực và giới hạn
 
-ĐỀ XUẤT, chờ người dùng xem ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Khi chốt thì thay phần khung bên phải của mockup `phu-phi-nhieu-loai` trong [PHU-PHI-01](phu-phi-01.md). Điện thoại không đổi: bảng chuyến ở đó chỉ để xem nên không mở khung này.
+ĐÃ CHỐT quyền thêm loại ở (7). Phần còn lại ĐỀ XUẤT, chờ người dùng xem ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Khi chốt thì thay phần khung bên phải của mockup `phu-phi-nhieu-loai` trong [PHU-PHI-01](phu-phi-01.md). Điện thoại không đổi: bảng chuyến ở đó chỉ để xem nên không mở khung này.
