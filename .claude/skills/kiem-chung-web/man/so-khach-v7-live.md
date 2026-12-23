@@ -89,7 +89,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
                {"waitFor": "#history-panel .cn-rest li >> nth=7"}]},
     {"name": "11-xem-ca-phieu", "note": "tháng trước năm phiếu thu: bấm Xem cả 5 phiếu, đủ năm phiếu đứng một cột",
      "steps": [{"click": "a.month-chip:not(.on)"}, {"click": ".pay-fold:has-text(\"Xem cả 5 phiếu\")"}, {"waitFor": ".pay-kept .pay-row:first-child"}]},
-    {"name": "12-giay-nho", "note": "thêm một giấy nhớ của khách: tờ mới đứng đầu, tờ dư gom vào nút còn 1",
+    {"name": "12-giay-nho", "note": "thêm một giấy nhớ của khách: tờ mới đứng đầu, thiếu chỗ thì có nút Xem cả 4",
      "steps": [{"click": ".pin-add"}, {"fill": [".pin-box textarea", "Hỏi lại giá tuyến mới"]}, {"click": ".pin-save"},
                {"waitFor": ".pin-board .pin-note:has-text(\"Hỏi lại giá tuyến mới\")"}, {"waitFor": ".pin-more"}]},
     {"name": "13-anh-giay-nho", "note": "mở tờ có ảnh rồi xem ảnh lớn",

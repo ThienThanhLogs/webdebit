@@ -48,4 +48,5 @@ ThienThanhLogs/webdebit#1132, chờ người dùng xem ([GIAO-DIEN-CHO-DUYET-01]
 - **Một phần giao diện lên web mà người dùng chưa xem:** cửa sổ hẹp (dưới khoảng 900px, hoặc chữ phóng to) thì nút giấy nhớ đứng cùng hàng
   Ghi phiếu thu. Phần này sửa sau lời duyệt, khi test bố cục trên GitHub đỏ vì phiếu thu bị cắt chữ; đáng lẽ phải mời xem lại trước khi
   merge (GIAO-DIEN-CHO-DUYET-01, điểm 7). Mời xem cùng lượt với PR sửa ảnh.
+  Đã xong 23/12/2026: người dùng được mời xem ở máy cùng lượt sửa cỡ và khoảng cách, rồi đồng ý.
 - Khoảng 6/1/2027: đếm số giấy nhớ người dùng ghi, trên bao nhiêu sổ. Không ai dùng thì đề xuất bỏ.

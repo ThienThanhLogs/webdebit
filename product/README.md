@@ -100,3 +100,4 @@ Kiểm `npm run check` có bước `lint:product` đọc hồ sơ initiative và
 
 - [Mẫu Initiative](initiatives/_template.md).
 - [SK-001 · Hiệu quả sử dụng Sổ khách](initiatives/sk-001.md) là bài toán thử mô hình mới. Các việc đang phát triển vẫn đi theo nhánh/PR và quyết định của chúng.
+- [BCT-001 · Báo cáo tháng trả lời được hai câu hỏi](initiatives/bct-001.md).
