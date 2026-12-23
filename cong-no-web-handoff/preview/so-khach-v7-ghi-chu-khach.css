@@ -16,6 +16,13 @@
 .pin-side button{flex:1;min-height:0;margin:0;padding:0;border:1px dashed var(--sticky-line);border-radius:var(--radius-sm);background:none;color:var(--ink-2);font:inherit;font-size:14px;line-height:18px;white-space:nowrap;cursor:pointer}
 .pin-side .pin-more{border:0;background:var(--sticky);color:var(--ink);font-size:13px}
 .pin-side .pin-add:hover{background:var(--sticky);color:var(--ink)}
+/* Hẹp quá thì không có cột riêng: hai nút thành chữ, đứng sau Ghi phiếu thu và Xem cả; hết chỗ thì xuống dòng, không đè lên nút nào. */
+.pay-foot:has(>.is-tight){flex-wrap:wrap;gap:0 20px;height:auto;min-height:32px}
+.pay-foot:has(>.is-tight) button{height:32px}
+.pin-board.is-tight{align-self:auto;height:32px;padding:0}
+.is-tight .pin-side.is-wide{flex-direction:row;gap:20px;width:auto}
+.is-tight .pin-side button{flex:none;border:0;background:none;color:var(--ink-2);font-size:14px}
+.is-tight .pin-side button:hover{background:none;color:var(--ink-2)}
 .pin-board button:focus-visible,.pin-all button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 
 /* Khung gõ và khung mọi tờ: nằm ngoài #app, cùng lớp với hộp phụ phí. */

@@ -207,7 +207,7 @@ test('Xem ảnh lớn: Esc hay bấm chỉ đóng ảnh, chữ đang gõ còn ng
 
 test('Thêm tờ không đẩy bảng chuyến; tờ không đủ chỗ thì đếm và mở được; không cuộn ngang', async () => withPage(async ({ page, world }) => {
   const long = 'Kế toán bên khách chốt sổ sớm, gửi debit note trước ngày 5 và nhắn lại khi đã gửi xong để họ kịp đối chiếu.';
-  for (const width of [900, 1100, 1265, 1895]) {
+  for (const width of [800, 900, 1100, 1265, 1895]) {
     await at(width)({ page });
     const tops = [];
     for (const count of [0, 1, 2, 7]) {
@@ -216,19 +216,22 @@ test('Thêm tờ không đẩy bảng chuyến; tờ không đủ chỗ thì đ�
       await page.waitForSelector('.pin-board');
       const seen = await page.evaluate(() => {
         const box = selector => document.querySelector(selector).getBoundingClientRect(), board = box('.pin-board'), pay = box('.pay-block');
-        return { top: box('.trip-toolbar').top, inside: board.right <= box('.month-card').right && board.bottom <= box('.month-card').bottom && pay.right <= board.left,
+        return { top: box('.trip-toolbar').top, inside: board.right <= box('.month-card').right && board.bottom <= box('.month-card').bottom, tight: Boolean(document.querySelector('.pay-foot .pin-board')),
+          // Không chữ, nút nào của khối phiếu thu nằm dưới khối giấy nhớ, và ngược lại.
+          covered: [...document.querySelectorAll('.pay-block button, .pay-block td, .pin-board button')].filter(el => { const r = el.getBoundingClientRect();
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width && !el.contains(top); }).map(el => el.className),
           notes: document.querySelectorAll('.pin-board .pin-note').length, more: document.querySelector('.pin-more')?.textContent.replace(/\D/g, '') ?? '0',
           spill: [...document.querySelectorAll('.pin-board .pin-note')].some(note => note.scrollHeight > note.clientHeight || note.scrollWidth > note.clientWidth),
           pay: pay.width, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       tops.push(seen.top);
-      assert.deepEqual([seen.inside, seen.spill, seen.over, seen.notes + Number(seen.more)], [true, false, 0, count], `${width}px, ${count} tờ`);
-      assert.ok(seen.pay >= 380, `${width}px, ${count} tờ: phiếu thu còn ${seen.pay}px`);
+      assert.deepEqual([seen.inside, seen.covered, seen.spill, seen.over, seen.notes + Number(seen.more)], [true, [], false, 0, count], `${width}px, ${count} tờ`);
+      assert.ok(seen.tight || seen.pay >= 380, `${width}px, ${count} tờ: phiếu thu còn ${seen.pay}px`);
     }
     assert.equal(new Set(tops).size, 1, `${width}px: bảng chuyến ở ${tops}`);
   }
   await at(1265)({ page });
-  await page.waitForFunction(() => document.querySelectorAll('.pin-board .pin-note').length === 2);
+  await page.waitForFunction(() => innerWidth === 1265 && [1, 2].includes(document.querySelectorAll('.pin-board .pin-note').length));   // phông rộng thì vừa một tờ
   await page.locator('.pin-more').click();
   assert.equal(await page.locator('.pin-all .pin-note').count(), 7);
   await page.locator('.pin-all .pin-note').last().click();

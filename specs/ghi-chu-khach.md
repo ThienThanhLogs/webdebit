@@ -14,7 +14,7 @@ Initiative: thay đổi nhỏ, theo yêu cầu trực tiếp của người dùn
 2. Bấm "+": khung gõ mở ra, gõ, Enter là ghi. Shift+Enter xuống dòng, Esc bỏ, bấm ra ngoài là ghi chữ đang gõ.
 3. Bấm một tờ: sửa chữ rồi Ghi, hoặc Gỡ. Gỡ xong có Hoàn tác.
 4. Thêm ảnh: đang ở khung gõ thì dán Ctrl + V, kéo ảnh vào, hoặc bấm nút hình để chọn. Mỗi tờ một ảnh, đưa ảnh khác vào là thay. Bấm ảnh xem lớn, bấm lần nữa hay Esc thì về khung gõ. Nút thùng rác trên ảnh chỉ bỏ ảnh.
-5. Không đủ chỗ: nút "còn n" mở khung có đủ các tờ, bấm tờ nào sửa tờ đó.
+5. Không đủ chỗ: nút "còn n" mở khung có đủ các tờ, bấm tờ nào sửa tờ đó. Cửa sổ hẹp hoặc phóng to chữ tới mức không đủ một cột nút thì "+ Ghi chú" và "Xem n ghi chú" đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
 
 ## Giao tiếp
 
@@ -35,7 +35,7 @@ Không gửi lệnh sổ nào, không đổi số tiền, phân bổ, phiên b�
 - thêm, sửa, gỡ, hoàn tác; còn sau khi tải lại; Esc và để trống không gửi gì;
 - lưu hỏng thì khung còn nguyên chữ kèm lý do, bấm lại không thành hai tờ;
 - tờ chỉ có ảnh, tờ có chữ và ảnh; sửa chữ giữ ảnh, bỏ ảnh giữ chữ, Hoàn tác trả cả hai; ảnh hỏng thì báo và không ghi; gửi hỏng rồi bấm lại không lưu ảnh hai lần; xem lớn rồi Esc còn nguyên chữ;
-- 0, 1, 2, 7 tờ ở 900, 1100, 1265, 1895px: bảng chuyến đứng yên, phiếu thu còn ít nhất 380px, không cuộn ngang;
+- 0, 1, 2, 7 tờ ở 800, 900, 1100, 1265, 1895px: bảng chuyến đứng yên, phiếu thu còn ít nhất 380px hoặc đủ bề ngang như khi chưa có giấy nhớ, không nút hay chữ nào bị đè, không cuộn ngang;
 - điện thoại chưa có tờ thì không chiếm chỗ; bản in không có giấy nhớ; máy chủ chưa có đường này thì sổ như cũ.
 
 `tools/test_pg_v7_backend_anh_giay_nho.py` (PostgreSQL dùng một lần): lưu và đọc đúng từng byte, cùng ảnh cùng mã, ảnh của sổ khác bị từ chối, sai loại hay quá 2 MB bị từ chối, sửa tờ không mất ảnh, bảng ảnh không sửa xóa được, tiền và phiên bản sổ không đổi.

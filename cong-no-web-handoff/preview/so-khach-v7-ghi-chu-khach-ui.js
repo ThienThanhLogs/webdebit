@@ -60,18 +60,20 @@
     // Điện thoại: chưa có tờ nào thì không chiếm chỗ.
     if (phone && !notes.length) { old?.remove(); return; }
     const room = phone ? layout.clientWidth - 2 * EDGE : layout.clientWidth - layout.querySelector('.month-stats').offsetWidth - PAY_MIN - EDGE;
-    const wide = !notes.length && room >= NOTE;
+    // Không đủ chỗ cho cả cột nút (cửa sổ hẹp, chữ phóng to): nút đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
+    const foot = !phone && room < SIDE ? layout.querySelector('.pay-foot') : null, tight = Boolean(foot), wide = tight || (!notes.length && room >= NOTE);
     const shown = Math.min(notes.length, Math.max(0, Math.floor((room - SIDE) / (NOTE + GAP)))), rest = notes.length - shown;
     const focused = old?.contains(document.activeElement) ? document.activeElement.className : '';
     const board = document.createElement('div');
-    board.className = 'pin-board';
+    board.className = `pin-board${tight ? ' is-tight' : ''}`;
     board.setAttribute('role', 'group');
     board.setAttribute('aria-label', `Ghi chú khách: ${notes.length ? `${notes.length} tờ` : 'chưa có'}`);
     board.innerHTML = notes.slice(0, shown).map(sheet).join('') + `<div class="pin-side${wide ? ' is-wide' : ''}">`
-      + `<button type="button" class="pin-add" aria-label="Thêm ghi chú khách" data-tip="Ghi chú của khách này, tháng nào cũng thấy">${wide ? '+ Ghi chú khách' : '+'}</button>`
-      + `${rest ? `<button type="button" class="pin-more" aria-label="Xem cả ${notes.length} ghi chú khách">${shown ? 'còn' : 'có'} ${rest}</button>` : ''}</div>`;
+      + `<button type="button" class="pin-add" aria-label="Thêm ghi chú khách" data-tip="Ghi chú của khách này, tháng nào cũng thấy">${wide ? (tight ? '+ Ghi chú' : '+ Ghi chú khách') : '+'}</button>`
+      + `${rest ? `<button type="button" class="pin-more" aria-label="Xem cả ${notes.length} ghi chú khách">${tight ? `Xem ${rest} ghi chú` : `${shown ? 'còn' : 'có'} ${rest}`}</button>` : ''}</div>`;
     fillPhotos(board);
-    if (old) old.replaceWith(board); else layout.append(board);
+    old?.remove();
+    (foot ?? layout).append(board);
     if (focused) board.querySelector(`.${focused.split(' ')[0]}`)?.focus({ preventScroll: true });
     place();
   }
