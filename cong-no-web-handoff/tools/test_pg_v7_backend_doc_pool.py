@@ -66,7 +66,7 @@ def _seed(pg: Pg) -> list[int]:
 
 
 def _same_answers(psql: v7_psql.Psql, pooled: v7_psql.Psql, books: list[int], cases: list[str]) -> None:
-    calls = [(name, {"customer_id": book}) for book in books for name in ("get_ledger", "get_ledger_stamp")]
+    calls = [(name, {"customer_id": book}) for book in books for name in ("get_ledger", "get_ledger_stamp", "get_cell_notes")]
     calls += [("get_ledger", {"customer_id": 987654321})]   # sổ không có: lỗi phải đổi ra cùng ApiError
     calls += [(name, {}) for name in ("get_read_stamp", "list_customers", "get_fee_types", "list_sheet_trip_refs")]
     calls += [("list_legacy_trip_refs", {"containers": ["FAKE-C", "AB%CD", "x'y", "$$z", "%s"]})]   # dấu % và nháy đi nguyên

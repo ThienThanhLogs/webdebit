@@ -1320,6 +1320,33 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 
 /* Phiếu chưa có tham chiếu: không còn chữ "+ Tham chiếu" chỉ hiện khi rê chuột; thêm bằng mục trong ⋯ của phiếu. */
 .pay-list .receipt-ref.empty:not(:has(input)){display:none}
+/* Sổ khách V7 — ghi chú của từng ô (GHI-CHU-CHUYEN-01, so-khach-v7-ghi-chu-ui.js). Góc xanh ở ô có ghi chú, khác góc cam của phụ phí
+ * cần xem (so-khach-v7-ps.css): ghi chú chỉ để đọc, không phải việc. Khung gõ nằm ngoài #app, cùng lớp với hộp phụ phí. */
+.trip-list td.has-note{position:relative}
+/* Ô phí trống đã dùng ::before cho dấu "—"; ô số bị cột ghim che dùng ::after cho "…" (ô trống không có số để che). Ô có cả góc cam thì góc xanh sang trái. */
+.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{content:"";position:absolute;top:0;right:0;border:5.5px solid;border-color:var(--accent) var(--accent) transparent transparent;pointer-events:none}
+.trip-list td.has-note:has(>.ps-mark)::before{right:auto;left:0;border-color:var(--accent) transparent transparent var(--accent)}
+/* Ô đang mở menu chuột phải hay khung ghi chú. */
+.trip-list td:is(.note-at,[aria-expanded="true"]){outline:2px solid var(--accent-ink);outline-offset:-2px}
+.tip[data-look="note"]{max-width:360px}
+.tip[data-look="note"] b{color:var(--nav-ink);font-size:13px;font-weight:400;line-height:18px}
+.tip[data-look="note"] span{color:inherit;font-size:14px;line-height:20px}
+
+.note-box{position:fixed;z-index:45;box-sizing:border-box;width:340px;max-width:calc(100vw - 16px);padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:14px;line-height:20px}
+.note-box textarea{display:block;box-sizing:border-box;width:100%;min-height:76px;max-height:40vh;padding:7px 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:inherit;font:inherit;font-size:15px;line-height:20px;resize:vertical}
+.note-box textarea:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
+.note-error{margin:8px 0 0;color:var(--critical-ink)}
+.note-foot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.note-foot>span{flex:1;min-width:0;overflow:hidden;color:var(--ink-2);text-overflow:ellipsis;white-space:nowrap}
+
+/* Điện thoại: chỉ đọc, chữ nằm đầu phần thông tin của khung chi tiết. Phần lớn cột bị ẩn nên góc xanh nằm ở cả hàng; hàng có cả góc cam thì sang trái. */
+@media (max-width:760px){
+  .trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}
+  .trip-card tr.ph-row:has(.has-note):not(:has(.ps-mark)){background:linear-gradient(45deg,transparent 50%,var(--accent) 50%) top right/11px 11px no-repeat}
+  .trip-card tr.ph-row:has(.has-note):has(.ps-mark){background:linear-gradient(45deg,transparent 50%,var(--ps-mark) 50%) top right/11px 11px no-repeat,linear-gradient(-45deg,transparent 50%,var(--accent) 50%) top left/11px 11px no-repeat}
+}
+.ph-noted>span:last-child{white-space:pre-line}.ph-noted small{display:block;color:var(--ink-2);font-size:13px}
+@media print{.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
  * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
@@ -1386,17 +1413,17 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Số cột phí đang ẩn, ở góc nút Hiện cột phí trống. */
 .tool-badge{position:absolute;top:calc(50% - 16px);right:1px;min-width:16px;box-sizing:border-box;padding:0 3px;border-radius:var(--radius-md);background:var(--accent-soft);box-shadow:0 0 0 2px var(--surface);color:var(--accent-ink);font-size:13px;font-style:normal;line-height:16px;text-align:center}
 
-/* Cần xử lý (n): lọc bảng còn các hàng có việc (so-khach-v7-kieu-bang-ui.js). Nút cao hết thanh cho dễ bấm, khung chỉ vẽ cao 28px. Đang lọc thì
+/* Cần xử lý (n), Ghi chú (n): lọc bảng còn các hàng có việc, có ghi chú (so-khach-v7-kieu-bang-ui.js). Nút cao hết thanh cho dễ bấm, khung chỉ vẽ cao 28px. Đang lọc thì
    cùng màu với viên tháng đang xem. */
-.todo-filter{position:relative;isolation:isolate;flex:none;height:100%;margin:0;padding:0 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
-.todo-filter[hidden]{display:none}
-.todo-filter::before{content:"";position:absolute;inset:calc(50% - 14px) 0;z-index:-1;box-sizing:border-box;border:1px solid var(--control-line);border-radius:var(--radius-md);background:var(--surface)}
-.todo-filter:hover::before{background:var(--control-hover)}
-.todo-filter[aria-pressed="true"]{color:var(--debt-ink);font-weight:600}.todo-filter[aria-pressed="true"]::before{background:var(--accent-soft)}
-.todo-filter:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-2px}
+:is(.todo-filter,.note-filter){position:relative;isolation:isolate;flex:none;height:100%;margin:0;padding:0 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+:is(.todo-filter,.note-filter)[hidden]{display:none}
+:is(.todo-filter,.note-filter)::before{content:"";position:absolute;inset:calc(50% - 14px) 0;z-index:-1;box-sizing:border-box;border:1px solid var(--control-line);border-radius:var(--radius-md);background:var(--surface)}
+:is(.todo-filter,.note-filter):hover::before{background:var(--control-hover)}
+:is(.todo-filter,.note-filter)[aria-pressed="true"]{color:var(--debt-ink);font-weight:600}:is(.todo-filter,.note-filter)[aria-pressed="true"]::before{background:var(--accent-soft)}
+:is(.todo-filter,.note-filter):focus-visible{outline:3px solid var(--accent-ink);outline-offset:-2px}
 /* Việc cạnh nút lọc (phụ phí cần xem) chỉ hiện khi đang lọc: chữ thường, nút là chữ xanh. */
 .todo-tools{display:none;align-items:center;gap:12px;min-width:0;height:100%;color:var(--ink-2);white-space:nowrap}
-.trip-card.is-todo .todo-tools:not(:empty){display:flex}
+.trip-card.is-todo:not(.is-note) .todo-tools:not(:empty){display:flex}
 .todo-tools strong{color:var(--ink);font-weight:600}
 .todo-tools .ps-strip{display:flex;align-items:center;gap:12px;min-width:0;height:100%}
 .todo-tools button{flex:none;height:100%;margin:0;padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
@@ -1691,7 +1718,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .trip-toolbar{flex-wrap:wrap;height:auto;min-height:var(--fx);gap:0 10px;padding:0 6px 0 16px}
   .trip-toolbar h3{height:43px;margin:0;line-height:43px}
   .trip-view{display:contents}
-  .todo-filter{height:43px}.todo-filter::before{inset:calc(50% - 18px) 0}
+  :is(.todo-filter,.note-filter){height:43px}:is(.todo-filter,.note-filter)::before{inset:calc(50% - 18px) 0}
   .trip-tools{gap:0;margin-left:auto}
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính. */
   .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
