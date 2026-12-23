@@ -95,6 +95,8 @@ ROUTES = {
     "/api/v7/trips/fees/set": ("set_trip_fee_type", {"target", "fee_type_id", "amount_vnd"}),
     "/api/v7/trips/fees/replace": ("replace_trip_fee", {"fee_line_id", "fee_type_id", "amount_vnd", "note"}),
     "/api/v7/trips/fees/void": ("void_trip_fee", {"fee_line_id"}),
+    # XOA-PHI-MOT-LENH-01: xóa 1–500 khoản một lệnh, tất cả hoặc không; Sổ khách xóa phụ phí bằng đường này.
+    "/api/v7/trips/fees/void-many": ("void_trip_fees", {"fee_line_ids"}),
     "/api/v7/fee-types": ("add_fee_type", {"name", "kind"}),
     "/api/v7/fee-types/update": ("fee_type_update", {"command", "fee_type_id", "name", "kind", "active"}),
     # COT-PHU-PHI-02: bộ cột phụ phí chung của mọi sổ, không theo sổ; expected_fee_type_ids là bộ người gửi đang thấy.
@@ -341,6 +343,7 @@ ARGUMENTS = {
     "set_trip_fee_type": ("target", "fee_type_id", "amount_vnd"),
     "replace_trip_fee": ("fee_line_id", "fee_type_id", "amount_vnd", "note"),
     "void_trip_fee": ("fee_line_id",),
+    "void_trip_fees": ("fee_line_ids",),
     # Không có đường POST riêng: chỉ /api/v7/ps/fees gọi, với kế hoạch server tự tính từ bảng PS.
     "rewrite_trip_fees": ("target", "expected_line_ids", "lines", "source"),
     "set_fee_columns": ("idempotency_key", "expected_fee_type_ids", "fee_type_ids"),
@@ -362,7 +365,7 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "customer_id": "bigint", "expected_version": "bigint", "other_version": "bigint", "offset_pair_id": "bigint",
         "unit_price_vnd": "bigint", "domestic_vnd": "bigint", "other_fee_vnd": "bigint", "new_amount_vnd": "bigint",
         "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean",
-        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_type_ids": "jsonb",
+        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_line_ids": "jsonb", "fee_type_ids": "jsonb",
         "expected_fee_type_ids": "jsonb", "active": "boolean",
         "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",
         "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "confirm_typed": "boolean"}

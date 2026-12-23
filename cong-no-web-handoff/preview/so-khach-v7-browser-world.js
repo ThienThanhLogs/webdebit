@@ -172,7 +172,11 @@ function syncFee(info) {
 function applyFee(world, url, body) {
   const lineTarget = id => [...world.trips.map(row => ({ trip_id: row.id, lines: row.fee_lines ?? [] })),
     ...world.legacy.map(row => ({ legacy_row_id: row.id, lines: row.fee_lines ?? [] }))].find(item => item.lines.some(line => line.id === id));
+  // XOA-PHI-MOT-LENH-01: như void_trip_fees — thiếu một khoản thì từ chối cả lệnh; mỗi chuyến một mục, một sự kiện.
+  const many = url.endsWith('/void-many'), holders = many ? body.fee_line_ids.map(lineTarget) : [];
   const targets = url.endsWith('/add') ? body.targets : url.endsWith('/set') ? [body.target]
+    : many ? (holders.includes(undefined) ? [] : [...new Map(holders.map(({ trip_id, legacy_row_id }) => [`${trip_id}:${legacy_row_id}`,
+      trip_id != null ? { trip_id } : { legacy_row_id }])).values()])
     : (() => { const found = lineTarget(body.fee_line_id); return found ? [found.trip_id != null ? { trip_id: found.trip_id } : { legacy_row_id: found.legacy_row_id }] : []; })();
   if (!targets.length) return [409, { error: 'FEE_LINE_NOT_FOUND', message: 'Không tìm thấy khoản phụ phí. Tải lại sổ.' }];
   const infos = targets.map(target => feeTarget(world, target));
@@ -184,12 +188,13 @@ function applyFee(world, url, body) {
   const before = infos.map(info => ({ ...(info.legacy ? { legacy_row_id: info.row.id, counted_vnd: info.row.current.counted_vnd } : { trip_id: info.row.id }), fee_lines: info.lines.map(line => ({ ...line })) }));
   for (const info of infos) {
     if (url.endsWith('/set')) info.lines.splice(0, info.lines.length, ...info.lines.filter(line => line.fee_type_id !== body.fee_type_id));
+    if (many) info.lines.splice(0, info.lines.length, ...info.lines.filter(line => !body.fee_line_ids.includes(line.id)));
     if (url.endsWith('/replace') || url.endsWith('/void')) info.lines.splice(info.lines.findIndex(line => line.id === body.fee_line_id), 1);
     if (!url.endsWith('/void') && body.amount_vnd != null) info.lines.push({ id: world.nextFeeLine++, fee_type_id: body.fee_type_id, amount_vnd: body.amount_vnd, note: body.note ?? null });
     syncFee(info);
   }
   if (world.vat?.length) applyVat(world);
-  const kind = { add: 'add_trip_fees', set: 'set_trip_fee_type', replace: 'replace_trip_fee', void: 'void_trip_fee' }[url.split('/').pop()];
+  const kind = { add: 'add_trip_fees', set: 'set_trip_fee_type', replace: 'replace_trip_fee', void: 'void_trip_fee', 'void-many': 'void_trip_fee' }[url.split('/').pop()];
   world.events.unshift({ kind, actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z', before: { targets: before, batch_count: infos.length },
     after: { targets: infos.map(info => ({ ...(info.legacy ? { legacy_row_id: info.row.id, counted_vnd: info.row.current.counted_vnd } : { trip_id: info.row.id }), fee_lines: info.lines })), batch_count: infos.length } });
   world.version += 1;
@@ -326,10 +331,11 @@ function apply(world, url, body) {
     return [200, { kept: true, version: ++world.version }];
   }
   if (url === '/api/v7/sheet/tasks/keep') {
-    const item = world.sheetSync.removed_items?.find(row => row.trip_id === body.target_id);
+    const list = ['removed_items', 'cancelled_items'].find(key => world.sheetSync[key]?.some(row => row.trip_id === body.target_id));
+    const item = world.sheetSync[list]?.find(row => row.trip_id === body.target_id);
     if (!item || item.source_fingerprint !== body.source_fingerprint) return [409, { error: 'STALE_SHEET' }];
-    world.sheetSync.removed_items = world.sheetSync.removed_items.filter(row => row !== item);
-    world.sheetSync.removed_count = world.sheetSync.removed_items.length;
+    world.sheetSync[list] = world.sheetSync[list].filter(row => row !== item);
+    world.sheetSync.removed_count = world.sheetSync.removed_items?.length ?? 0;
     return [200, { kept: true, version: ++world.version }];
   }
   if (url === '/api/v7/sheet/resolve') {

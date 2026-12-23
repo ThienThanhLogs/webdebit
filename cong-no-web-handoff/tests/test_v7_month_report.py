@@ -303,6 +303,14 @@ class MissingReasonTests(unittest.TestCase):
         self.assertEqual(sorted((call.args[2], call.args[3]) for call in project.call_args_list), [(1, False), (2, True)],
                          "mỗi sổ chiếu một lần")
 
+    def test_a_crossed_out_row_does_not_hide_the_live_row_of_the_same_day(self):
+        # BOOKING-GACH-01: hai dòng cùng container cùng ngày, dòng sau bị gạch; bảng tra theo (container, ngày) phải giữ dòng còn sống.
+        rows = [{"container": "BOTH1000001", "event_date": "2026-12-04", "status": status, "customer_id": book} for status, book in (("READY", 1), ("CANCELLED", 2))]
+        runner = mock.Mock(run=mock.Mock(return_value={"customers": []}))
+        with mock.patch.object(missing.sheet, "cached_load", return_value={}), \
+                mock.patch.object(missing.sheet, "build_queue", return_value={"items": rows}):
+            self.assertEqual({key: row["customer_id"] for key, row in missing._sea_queue(runner, "t").items()}, {("BOTH1000001", "2026-12-04"): 1})
+
     def test_a_broken_source_or_book_leaves_unknown_not_a_guess(self):
         rows = missing.missing_rows(self.body())
         with mock.patch.object(missing, "_sea_queue", side_effect=ValueError("Sheet snapshot unavailable")), \

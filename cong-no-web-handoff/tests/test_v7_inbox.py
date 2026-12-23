@@ -867,6 +867,93 @@ class AutoRemovedTests(unittest.TestCase):
     def books(self, *ids):
         return {1: {"removed": {"trip_ids": list(ids)}}}
 
+    def test_a_trip_crossed_out_without_money_is_deleted_after_an_hour_like_a_gone_row(self):
+        # BOOKING-GACH-01: cùng đường xóa, cùng một giờ chờ, cùng trần mỗi lượt với chuyến booking đã xóa dòng.
+        crossed = {"trip_id": 78, "container": "CROSS78", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": None,
+                   "has_money": False, "machine_deletes": True}
+        sync = {"snapshot_sha256": "e" * 64, "items": [], "removed_items": [], "cancelled_items": [crossed]}
+        book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+        self.assertEqual(book["removed"], {"count": 1, "amount_vnd": "0", "trip_ids": [78]})
+        self.assertEqual(self.inbox._removal_due({1: book}), {})
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS
+        self.assertEqual(self.inbox._removal_due({1: book}), {1: [78]})
+        # Có người gõ giá giữa lúc tính và lúc xóa: lần đọc lại ngay trước khi xóa thấy có tiền thì thôi.
+        priced = {**sync, "cancelled_items": [{**crossed, "amount_vnd": "500", "has_money": True, "machine_deletes": False}]}
+        with patch.object(v7_inbox, "sheet_projection", return_value=priced):
+            self.inbox._auto_removed(self.runner, 1, {78})
+        self.assertNotIn("delete_trip", [call[0] for call in self.calls])
+        with patch.object(v7_inbox, "sheet_projection", return_value=sync):
+            self.inbox._auto_removed(self.runner, 1, {78})
+        self.assertEqual([call[1]["trip_id"] for call in self.calls if call[0] == "delete_trip"], [78])
+
+    def test_only_trips_past_the_hour_are_deleted_even_when_another_one_is_also_gone(self):
+        with patch.object(v7_inbox, "sheet_projection", return_value={"removed_items": self.removed[1], "snapshot_sha256": "e" * 64}):
+            self.inbox._auto_removed(self.runner, 1, {12})   # chuyến 10 cũng mất nhưng chưa đủ giờ
+        self.assertEqual([call[1]["trip_id"] for call in self.calls if call[0] == "delete_trip"], [12])
+
+    def test_from_the_booking_file_to_the_delete_command(self):
+        """Cả đường thật: snapshot.json → sheet_projection → summarize → chờ một giờ → delete_trip. Chỉ chuyến chưa có tiền bị xóa."""
+        import v7_api_sheet
+        note = "Chuyến đồng bộ"
+
+        def row(line, container, status="CANCELLED", date="2026-12-03"):
+            return {"source_row": line, "container": container, "carrier": "WH", "event_date": date, "origin": "A", "destination": "B",
+                    "booking": f"BK{line}", "customer_name": "KHACH THU", "source_date": date, "status": status, "durian_type": None, "commodity": "DỪA"}
+
+        def trip(trip_id, container, line, **money):
+            return {"id": trip_id, "container": container, "event_date": "2026-12-03", "month": "2026-12-01", "booking": f"BK{line}",
+                    "status": "confirmed", "note": note, "unit_price_vnd": None, "other_fee_vnd": None, "amount_vnd": None, **money}
+        trips = [trip(21, "PAID0000001", 2, unit_price_vnd="900", amount_vnd="900"), trip(22, "BARE0000002", 3), trip(23, "LIVE0000003", 4),
+                 trip(24, "NODATE00004", 5, unit_price_vnd="700", amount_vnd="700"),
+                 {**trip(25, "ROAD0000005", 6, unit_price_vnd="600", amount_vnd="600"), "note": "Chuyến bộ đồng bộ"}]
+        road = Path(self.dir.name) / "road.json"
+        road.write_text("{}", encoding="utf-8")   # nội dung lấy từ `names`
+        files = {"snapshot.json": {"rows": [row(2, "PAID0000001"), row(3, "BARE0000002"), row(4, "LIVE0000003", "READY"), row(5, "NODATE00004", date=None)]}}
+        test = self
+
+        class Runner:
+            def run(self, function, payload, actor, **_):
+                if function == "list_customers":
+                    return {"customers": [{"id": 1, "name": "KHACH THU", "status": "active", "commodity": "Dừa"}]}
+                if function == "get_ledger":
+                    return {"customer_id": 1, "version": 3, "today_month": "2026-12-01", "month_locks": [], "legacy_rows": [], "events": [],
+                            "adjustments": [], "trips": [t for t in trips if t["id"] not in test.gone]}
+                if function in ("list_sheet_trip_refs", "list_legacy_trip_refs"):
+                    return {"items": []}
+                if function == "delete_trip":
+                    test.gone.append(payload["trip_id"])
+                    return {"version": 4}
+                raise AssertionError(function)
+        self.gone, runner = [], Runner()
+        names = {"load_snapshot": {**files["snapshot.json"], "sha256": "e" * 64, "source": "booking"}, "load_baseline": {"cutover_id": 1},
+                 "load_price_snapshot": {"rows": []},
+                 "load_road_snapshot": {"rows": [{"source_row": 2, "container": "ROAD0000005", "event_date": "2026-12-03", "owner": "KHACH THU",
+                                                  "status": "CANCELLED"}, {"source_row": 3, "container": "ROAD0000006", "status": "READY"}]}}
+        with patch.object(v7_api_sheet, "cached_load", side_effect=lambda load, path: names[load.__name__]), \
+                patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(road)):
+            sync = v7_api_sheet.sheet_projection(runner, runner.run("get_ledger", {}, "t"), "t")
+            book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+            self.assertEqual((book["removed"]["count"], book["removed"]["trip_ids"]), (4, [22]))
+            self.assertEqual(self.inbox._removal_due({1: book}), {})
+            self.now += v7_inbox.REMOVE_AFTER_SECONDS
+            self.assertEqual(self.inbox._removal_due({1: book}), {1: [22]})
+            self.inbox._auto_removed(runner, 1, {21, 22, 23, 24, 25})   # dù ai đưa nhầm chuyến có tiền vào danh sách đến hạn
+        self.assertEqual(self.gone, [22])
+
+    def test_a_crossed_out_trip_with_money_is_counted_but_never_given_to_the_machine(self):
+        # BOOKING-GACH-01: có thể còn phí hủy phải thu, nên người chọn; máy không tự xóa dù đã quá một giờ.
+        crossed = {"trip_id": 77, "container": "CROSS77", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": "500",
+                   "has_money": True, "machine_deletes": False}
+        sync = {"snapshot_sha256": "e" * 64, "items": [], "removed_items": [], "cancelled_items": [crossed]}
+        book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+        self.assertEqual(book["removed"], {"count": 1, "amount_vnd": "500", "trip_ids": []})
+        self.inbox._removal_due({1: book})
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS
+        self.assertEqual(self.inbox._removal_due({1: book}), {})
+        with patch.object(v7_inbox, "sheet_projection", return_value=sync):
+            self.inbox._auto_removed(self.runner, 1, {77})   # dòng vừa bị gạch giữa lúc tính và lúc xóa
+        self.assertNotIn("delete_trip", [call[0] for call in self.calls])
+
     def test_due_only_after_an_hour_and_a_trip_back_on_booking_starts_over(self):
         self.assertEqual(self.inbox._removal_due(self.books(12, 10)), {})
         self.now += v7_inbox.REMOVE_AFTER_SECONDS - 1

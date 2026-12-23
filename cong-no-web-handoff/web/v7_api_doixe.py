@@ -555,12 +555,16 @@ def _booking_viec(snapshot: dict, codes: set[str], window: dict) -> tuple[list[d
     """Việc của đội xe trong bản chụp: dòng có mã nhà xe nằm NGUYÊN trong `codes`, có ngày đóng hợp lệ, bỏ dòng lặp (cùng container và ngày).
     Giữ việc trong [lùi − 3 ngày, đến + 3 ngày] cộng việc ngoài đó nhưng cùng container với một việc giữ lại: hàm nối chặng chọn việc
     gần nhất và chỉ nối chặng với việc trong ±3 ngày, nên nó phải thấy các việc sát mép khoảng xem (nếu không, một chặng có booking dời
-    qua mép bị coi là mồ côi). Dòng chưa có số cont là việc "sắp tới", chưa phân xe được."""
-    skipped = {"khong_nha_xe": 0, "khong_ngay": 0, "trung": 0}
+    qua mép bị coi là mồ côi). Dòng chưa có số cont là việc "sắp tới", chưa phân xe được. Dòng bị gạch ngang là chuyến đã hủy
+    (BOOKING-GACH-01): không còn việc."""
+    skipped = {"khong_nha_xe": 0, "khong_ngay": 0, "trung": 0, "da_huy": 0}
     mine = []
     for row in snapshot["rows"]:
         if _ma(row.get("nha_xe")) not in codes:
             skipped["khong_nha_xe"] += 1
+            continue
+        if row.get("status") == "CANCELLED":
+            skipped["da_huy"] += 1
             continue
         day = str(row.get("event_date") or "")
         if not valid_date(day) or day < MIN_DAY:
@@ -662,6 +666,7 @@ def _check_on_booking(body: dict, runner, actor: str) -> None:
     codes = {_ma(item["ma"]) for item in runner.run("doixe_get_dieu_do", [], actor, read_only=True)["nha_xe"] if item["dang_dung"]}
     cont = _cont(body["container"])
     if cont is None or not any(_ma(row.get("nha_xe")) in codes and row.get("event_date") == body["ngay_dong"] and _cont(row.get("container")) == cont
+                               and row.get("status") != "CANCELLED"
                                for row in snapshot["rows"]):
         raise ApiError(409, *NOT_ON_BOOKING)
 

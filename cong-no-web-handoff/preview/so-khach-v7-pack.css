@@ -10,6 +10,12 @@
 /* Chữ chỉ dành cho trình đọc màn hình; không bôi chọn được nên chép ô sang Excel không dính chữ này. */
 .cn-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;user-select:none}
 
+/* Danh sách dài gập sẵn dưới một câu (Lịch sử: từng chuyến của một lệnh nhiều chuyến). */
+.cn-rest>summary{width:fit-content;padding:10px 0;color:var(--accent-ink);font-size:14px;cursor:pointer}
+.cn-rest>summary:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.cn-rest>ul{max-height:40vh;margin:4px 0;padding:0 0 0 20px;overflow:auto;font-size:14px}
+.cn-rest>ul>li,.history-panel .cn-rest>ul>li{padding:2px 0;border:0;font-size:14px;overflow-wrap:anywhere}
+
 /* ---- Nút: chính (một nút mỗi khung), phụ, nguy hiểm. Nút luôn có chữ. ---- */
 .cn-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .cn-btn:hover{background:var(--control-hover)}
@@ -148,6 +154,8 @@ html.cn-dialog-gutter{scrollbar-gutter:stable}
   .cn-chip-x{width:44px;height:44px}
   .cn-dialog-layer{padding:8px}
   .cn-dialog-foot .cn-btn{flex:1 1 auto}
+
+  .cn-rest>summary{padding:12px 0}
 
   /* Mẫu 1 trên điện thoại: ô sát hơn, cột cuối thôi ghim. */
   .cn-table :is(th,td){padding:8px}

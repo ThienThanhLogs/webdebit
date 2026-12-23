@@ -59,6 +59,9 @@
   .act-table tr.act-group-head{display:block;padding:0}
   .act-table tr.act-group-head th{display:block;padding:12px 12px 6px}
   .act-table :is(.act-time,.act-label,.act-what,.act-note,.act-open){width:auto}
+  /* Danh sách mở ra chiếm trọn bề ngang, dưới câu chính. */
+  .act-table .act-what:has(.cn-rest){flex-wrap:wrap}
+  .act-table .act-what>.cn-rest{flex:1 0 100%}
   .act-table .act-more td{display:block;padding:0}
   .act-table .act-open a{display:inline-flex;align-items:center;min-height:32px}
 }
