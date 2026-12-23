@@ -1,9 +1,8 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
-// mười một chuyến (chín chuyến có phụ phí), chưa có phiếu; trước nữa là tám tháng mỗi tháng một chuyến đã trả đủ (để thấy sổ nhiều tháng). Chuyến
-// đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh
-// sửa khác không có (shim trả câu báo bản thử).
+// mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
+// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
+// không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -17,8 +16,7 @@ const vnDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', y
 const parts = vnDay.format(Date.now()).split('-').map(Number);   // tháng hiện tại theo giờ Việt Nam (DATE-01)
 const cur = `${parts[0]}-${pad(parts[1])}-01`;
 const prev = parts[1] === 1 ? `${parts[0] - 1}-12-01` : `${parts[0]}-${pad(parts[1] - 1)}-01`;
-const back = (month, n) => { const at = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 - n; return `${Math.floor(at / 12)}-${pad(at % 12 + 1)}-01`; };
-const older = Array.from({ length: 8 }, (_, index) => back(prev, 8 - index)), allMonths = [...older, prev, cur];
+const allMonths = [prev, cur];
 const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 
 const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
@@ -27,16 +25,6 @@ const trip = (id, month, d, container, price) => ({ id, month, container, carrie
 const receipt = (id, date, amount, note = null) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: note,
   voided_by_event: null, void_reason: null,
   allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }] });
-
-// Tháng cũ: phụ phí xoay vòng qua các loại trong danh mục, có cả Cước tàu trả hộ.
-const OLD_FEES = [[1, '600000'], [6, '350000'], [5, '320000'], [10, '4500000'], [2, '450000']];
-const oldTrip = (month, index) => {
-  const row = trip(100 + index, month, 12, `DEMU20000${pad(index + 1)}`, String(11000000 + index * 500000));
-  const lines = [OLD_FEES[index % 5], OLD_FEES[(index + 2) % 5]].map(([type, amount], at) => ({ id: 1000 + index * 2 + at, fee_type_id: type, amount_vnd: amount, note: null }));
-  const fees = lines.reduce((sum, line) => sum + Number(line.amount_vnd), 0);
-  return { ...row, other_fee_vnd: String(fees), amount_vnd: String(Number(row.unit_price_vnd) + fees), fee_lines: lines };
-};
-const oldTrips = older.map(oldTrip);
 
 // Ghi chú của từng ô (GHI-CHU-CHUYEN-01).
 const note = (text, by, date) => ({ text, by, at: `${date}T09:00:00+07:00` });
@@ -54,10 +42,9 @@ const book = {
     // Tám chuyến có phụ phí ở ô Khác, để thử chọn cả vùng rồi Delete (XOA-PHI-MOT-LENH-01).
     ...[250, 400, 150, 300, 650, 200, 350, 500].map((nghin, n) => ({ ...trip(11 + n, cur, 2, `DEMU10000${11 + n}`, '12000000'),
       other_fee_vnd: `${nghin}000`, amount_vnd: `${12000 + nghin}000`,
-      fee_lines: [{ id: 41 + n, fee_type_id: 7, amount_vnd: `${nghin}000`, note: n % 3 ? null : 'lưu ca' }] })), ...oldTrips],
+      fee_lines: [{ id: 41 + n, fee_type_id: 7, amount_vnd: `${nghin}000`, note: n % 3 ? null : 'lưu ca' }] }))],
   // Tháng trước năm phiếu (hơn ba thì gọn lại sau "Xem cả"), một phiếu ghi chú dài; tháng này chưa có phiếu.
-  receipts: [...oldTrips.map((row, index) => receipt(101 + index, day(row.month, 26), row.amount_vnd)),
-    receipt(1, day(prev, 4), '4000000'), receipt(2, day(prev, 10), '2500000', 'UNC'), receipt(3, day(prev, 14), '3500000'),
+  receipts: [receipt(1, day(prev, 4), '4000000'), receipt(2, day(prev, 10), '2500000', 'UNC'), receipt(3, day(prev, 14), '3500000'),
     receipt(4, day(prev, 19), '5000000', 'Khách chuyển thay cho công ty bên kia đợt hai, trừ vào nợ cũ trước rồi mới tới tháng này, còn dư thì để sang tháng sau'),
     receipt(5, day(prev, 25), '7000000')],
 };
@@ -209,7 +196,7 @@ BanThu.on('POST', '/api/v7/receipts', body => {
 // Hộp VAT: `settings` là bộ khoản mới của từng tháng được đổi; `onward` là từ tháng đó trở đi.
 const SAMPLE_NOTE = { 5: 'đã gồm VAT' };
 const same = (a, b) => a.rate_pct === b.rate_pct && a.price === b.price && a.other === b.other && [...a.except].sort().join() === [...b.except].sort().join();
-const next = back(cur, -1);
+const next = parts[1] === 12 ? `${parts[0] + 1}-01-01` : `${parts[0]}-${pad(parts[1] + 1)}-01`;
 const pickSet = ({ rate_pct: rate, price, other, except }) => ({ rate_pct: rate, price, other, except });
 const newSetAt = (settings, month) => pickSet(settings.filter(row => row.month === month || (row.onward && row.month <= month))
   .sort((x, y) => x.month.localeCompare(y.month)).at(-1) ?? setAt(month));
