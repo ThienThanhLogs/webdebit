@@ -86,6 +86,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
+| `so-khach-v7-hoi-gia.js` | câu hỏi dưới dòng khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-debit-ui.js`, `debit-note-xlsx.js` | debit note theo tháng công nợ: hộp xem trước, in, ghi `.xlsx` (DEBIT-NOTE-01) |
 | `so-khach-v7-vat-ui.js` | VAT của sổ: nút trên thanh bảng chuyến, hộp là bảng khoản × tháng, bấm hay kéo qua ô, hàng đầu là mức 8% hay 10% (VAT-SO-03) |
