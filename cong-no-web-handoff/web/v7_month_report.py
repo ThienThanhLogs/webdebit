@@ -25,6 +25,7 @@ import json
 import os
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -274,7 +275,7 @@ def add_charges(body: dict[str, Any], books: set[Any], month_customers: Any) -> 
         item["charges_vnd"] = charges.get(book, "0") if book in books else None
 
 
-def other_day_trips(ledger: dict[str, Any], month: str, undated: list[str] = ()) -> list[dict[str, Any]]:
+def other_day_trips(ledger: dict[str, Any], month: str, undated: Iterable[str] = ()) -> list[dict[str, Any]]:
     """Chuyến tính vào nợ `month` mà `get_trip_month` không trả cho tháng đó: không ghi ngày, ngày tháng khác, hoặc không ghi số cont.
     Tiền như `get_trip_month`: dòng sổ gốc đơn giá trống và tính 0 là chưa có giá (None). Dòng chỉ có phí (không cont, không đơn giá)
     là phí lẻ, không phải chuyến. Chuyến chưa có tiền chỉ trả khi không ghi ngày, để khớp dòng booking đang hiện; còn lại đã hiện ở
