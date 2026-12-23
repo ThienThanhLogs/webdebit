@@ -4060,6 +4060,24 @@ trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-18-v7-cuoc-tau-tra-ho.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `PAID_OCEAN_FEE_IN_USE` khi đã có
 khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC_IN_USE` khi dòng sổ gốc nào đã có số Nội địa.
 
+## Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) — nâng DB đang có
+
+Người dùng chốt 23/12/2026 ([quyết định](decisions/giu-ghi-chu-phi-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql`: thay thân một hàm `_change_trip_fees`. Không đổi bảng, view, dữ
+liệu đang có, tiền, phân bổ, quyền hay version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: ghi chú đã được giữ, màn hiện lại sau khi sổ đọc lại.
+Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ như trước; số khoản phụ phí đang có ghi chú không đổi so với trước khi áp.
+3. **Kiểm triệu chứng**: người dùng sửa số ở một ô cột phí đang có ghi chú, mở chi tiết thấy ghi chú còn. Trước đó chỉ ghi là đã triển
+   khai, chờ kiểm.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-23-v7-giu-ghi-chu-phi.rollback.sql` trả thân hàm cũ; ghi chú đã giữ được còn nguyên, từ lúc đó sửa số ở ô cột lại làm
+mất ghi chú. Lùi DB thì lùi code cùng lúc.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

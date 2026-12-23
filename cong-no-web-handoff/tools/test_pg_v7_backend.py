@@ -699,6 +699,16 @@ def check_migration(pg: Pg) -> None:
     copy.true("NOT EXISTS(SELECT 1 FROM sokhach.fee_type WHERE name_key='cước tàu trả hộ') AND NOT EXISTS(SELECT 1 FROM pg_attribute "
               "WHERE attrelid='sokhach.trip_domestic_rev'::regclass AND attname='legacy_row_id' AND NOT attisdropped)", "cuoc-tau-tra-ho rollback left objects")
     copy.sql(tra_ho)
+    # GIU-GHI-CHU-PHI-01: thay thân _change_trip_fees; nâng hai lượt, rollback trả đúng bản trước, rồi nâng lại. Catalog so ở dưới.
+    fee_body = "SELECT md5(pg_get_functiondef('sokhach._change_trip_fees(bigint,bigint,text,text,jsonb,bigint,bigint,text,bigint)'::regprocedure))"
+    before_note = copy.value(fee_body)
+    giu_ghi_chu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql").read_text(encoding="utf-8")
+    copy.sql(giu_ghi_chu)
+    copy.sql(giu_ghi_chu)
+    require(copy.value(fee_body) != before_note, "giu-ghi-chu-phi did not change the fee command")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.rollback.sql").read_text(encoding="utf-8"))
+    require(copy.value(fee_body) == before_note, "giu-ghi-chu-phi rollback did not restore the fee command")
+    copy.sql(giu_ghi_chu)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

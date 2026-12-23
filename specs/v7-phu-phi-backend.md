@@ -29,7 +29,7 @@ Lệnh ghi trên sổ dùng `customer_id`, `expected_version`, `idempotency_key`
 Danh mục khởi tạo theo thứ tự Neo, Điện, Ghép, Bảo hiểm, Kiểm định, Health cert (dương, service). Loại hệ thống Khác nhận dương; Giảm trừ chỉ nhận âm; Phụ phí ban đầu nhận khác 0 nhưng chỉ migration được tạo mới. Loại inactive không nhận dòng mới.
 
 - `add_trip_fees(customer_id, expected_version, idempotency_key, targets jsonb, fee_type_id, amount_vnd, note)`: 1..N target cùng khách, atomic; một target tháng khóa trả `MONTH_LOCKED` cho cả lệnh; một event gồm mảng target; một lần phân bổ.
-- `set_trip_fee_type(customer_id, expected_version, idempotency_key, target jsonb, fee_type_id, amount_vnd bigint NULL)`: void mọi dòng hiệu lực cùng loại, thêm tối đa một dòng; NULL là xóa trắng ô.
+- `set_trip_fee_type(customer_id, expected_version, idempotency_key, target jsonb, fee_type_id, amount_vnd bigint NULL)`: void mọi dòng hiệu lực cùng loại, thêm tối đa một dòng; NULL là xóa trắng ô. Dòng mới giữ ghi chú của dòng bị thay, nhiều dòng thì nối các ghi chú khác nhau bằng `; `, quá 2000 ký tự trả `INVALID_COMMAND` (`GIU-GHI-CHU-PHI-01`).
 - `replace_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id, fee_type_id, amount_vnd, note)`: void cũ, thêm mới trong cùng lệnh/event.
 - `void_trip_fee(customer_id, expected_version, idempotency_key, fee_line_id)`: void một dòng.
 - Cờ `trip_fee_flag` và `clear_trip_fee_flag` dời sang spec nhập bảng PS; giai đoạn 1 chưa có nguồn tạo cờ.

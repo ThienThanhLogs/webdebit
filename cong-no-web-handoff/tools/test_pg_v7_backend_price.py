@@ -434,7 +434,8 @@ def check_price_migration(pg):
                      "2026-12-08-v7-tong-no-cuoi-thang.sql", "2026-12-08-v7-bang-ghi-migration.sql",
                      "2026-12-12-v7-bao-cao-thang-gia.sql", "2026-12-13-v7-khoa-ten-bao-hiem.sql",
                      "2026-12-16-v7-cot-cuoc-tau.sql", "2026-12-16-v7-nguoi-qua-khoa-thang.sql",
-                     "2026-12-17-v7-ngay-thu-goc.sql", "2026-12-18-v7-cuoc-tau-tra-ho.sql"):
+                     "2026-12-17-v7-ngay-thu-goc.sql", "2026-12-18-v7-cuoc-tau-tra-ho.sql",
+                     "2026-12-23-v7-giu-ghi-chu-phi.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):
         got = pg.sql(query, database=db).stdout.strip()

@@ -97,6 +97,38 @@ def check_fee_commands(pg):
     edited = next(t for t in call(pg, "get_ledger", c)["trips"] if t["id"] == ids[3])
     require([(x["amount_vnd"], x["note"]) for x in edited["fee_lines"]] == [("12", "batch")] and edited["other_fee_vnd"] == "12",
             f"set dropped the fee note {edited['fee_lines']}")
+    # Hai khoản cùng loại gộp thành một thì nối ghi chú theo thứ tự khoản, bỏ ghi chú trống và ghi chú lặp; khoản loại khác không đụng.
+    trip3 = json.dumps({"trip_id": ids[3]})
+    def fee_notes():
+        return [(x["fee_type_id"], x["amount_vnd"], x["note"]) for x in next(t for t in call(pg, "get_ledger", c)["trips"] if t["id"] == ids[3])["fee_lines"]]
+    for key, type_id, amount, note in (("note-2", ft, 5, "ghi thêm"), ("note-3", ft, 4, "batch"), ("note-4", ft, 3, None), ("note-5", ft, 2, " "), ("note-6", other, 1, "khác")):
+        call(pg, "add_trip_fees", c, version(pg, c), f"fee-{key}", json.dumps([{"trip_id": ids[3]}]), type_id, amount, note)
+    v = version(pg, c)
+    joined = call(pg, "set_trip_fee_type", c, v, "fee-set-joined", trip3, ft, 20)
+    require(sorted(fee_notes()) == sorted([(ft, "20", "batch; ghi thêm"), (other, "1", "khác")]), f"set did not join the notes {fee_notes()}")
+    event = json.loads(pg.value(f"SELECT jsonb_build_object('before',\"before\",'after',\"after\") FROM sokhach.event WHERE id={joined['event_id']}"))
+    require("batch; ghi thêm" in [x["note"] for x in event["after"]["targets"][0]["fee_lines"]] and len(event["before"]["targets"][0]["fee_lines"]) == 6,
+            "history lost the notes of the merged fees")
+    require(call(pg, "set_trip_fee_type", c, v, "fee-set-joined", trip3, ft, 20) == joined, "set retry changed after keeping the note")
+    # Ghi chú nối quá 2000 ký tự thì từ chối, không cắt bớt.
+    call(pg, "add_trip_fees", c, version(pg, c), "fee-note-long", json.dumps([{"trip_id": ids[3]}]), ft, 1, "x" * 1990)
+    reject_call(pg, "set_trip_fee_type", c, version(pg, c), "fee-note-too-long", trip3, ft, 21, error="INVALID_COMMAND")
+    # Xóa trắng ô bỏ cả khoản lẫn ghi chú; gõ lại số là khoản mới, không ghi chú.
+    call(pg, "set_trip_fee_type", c, version(pg, c), "fee-note-clear", trip3, ft, None)
+    require(fee_notes() == [(other, "1", "khác")], "clearing the cell kept a fee")
+    call(pg, "set_trip_fee_type", c, version(pg, c), "fee-note-refill", trip3, ft, 12)
+    require(sorted(fee_notes()) == sorted([(ft, "12", None), (other, "1", "khác")]), "refilled cell got an old note")
+    # Dòng sổ gốc đi đường ghi riêng (_change_legacy): ghi chú cũng còn, tiền = đơn giá + số mới.
+    from test_pg_v7_backend_vat import _legacy
+    old_book = new_book(pg, ("2026-01-01", 100))
+    fixture_open_month(pg, old_book, "2026-01-01")
+    old_row = _legacy(pg, old_book, "2026-01-01", 1, 100, 100, "GHICHU000001")
+    old_target = {"legacy_row_id": old_row}
+    call(pg, "add_trip_fees", old_book, version(pg, old_book), "fee-old-note", json.dumps([old_target]), other, 10, "hai ngày")
+    call(pg, "set_trip_fee_type", old_book, version(pg, old_book), "fee-old-set", json.dumps(old_target), other, 12)
+    got = next(x for x in call(pg, "get_ledger", old_book)["legacy_rows"] if x["id"] == old_row)
+    require([(x["amount_vnd"], x["note"]) for x in got["fee_lines"]] == [("12", "hai ngày")] and got["current"]["counted_vnd"] == "112",
+            f"set on an original-book row {got['fee_lines']} {got['current']}")
     # COT-PHU-PHI-02: trang Loại phụ phí đếm chuyến và sổ có khoản chưa hủy của loại (ids[0] đã đổi loại rồi hủy, ids[2] đã xóa ô).
     row = next(t for t in call(pg, "get_fee_type_overview")["fee_types"] if t["id"] == ft)
     require((row["trips"], row["books"]) == (18, 1), f"overview usage {row['trips']}/{row['books']}")
@@ -300,5 +332,6 @@ def check_fee_catalog(pg):
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql").read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: get_ledger
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql").read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: get_ledger, _change_legacy hiện hành
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-18-v7-cuoc-tau-tra-ho.sql").read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, get_ledger hiện hành
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-giu-ghi-chu-phi.sql").read_text(encoding="utf-8"))  # GIU-GHI-CHU-PHI-01: p2 trả _change_trip_fees cũ
     pg.sql(f"DELETE FROM sokhach.book_fee_column WHERE customer_id IN ({c},{d}) AND fee_type_id IN ({ft},{ft2})")
     require(pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v") == snapshot, "migration changed money")
