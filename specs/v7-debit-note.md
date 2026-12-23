@@ -83,6 +83,8 @@ Trạng thái: ĐÃ CHỐT 10/11/2026 ([`DEBIT-NOTE-03`](../docs/decisions/debit
 
 ### Luồng (hộp theo luồng D, người dùng chốt 12/11/2026)
 
+Từ 23/12/2026 ([`DEBIT-TREN-TO-01`](../docs/decisions/debit-tren-to-01.md)) các bước 3 và 5 dưới đây là bố cục **điện thoại** (tới 760px). Màn rộng: hộp giữa màn cao vừa tờ debit (rộng nhất 1400px), tờ là một tờ liền trải hết bề ngang hộp, PAYMENT ngay dưới dòng tổng (chia trang A4 chỉ khi in). Mọi lựa chọn nằm một hàng ở đầu hộp, không trôi khi cuộn: Tháng, Kho, Đứng tên, Nhận tiền vào, Gửi cho, VAT, ACCOUNT STATUS; bấm ô thì gõ thẳng tại đó, danh sách thả liền dưới. Bấm chữ in trên tờ (tên công ty, BILL TO, PAYMENT) cũng mở đúng ô đó. Tờ cuộn trong khung xem trước, hàng tên cột và dòng tổng đứng yên (`SHEET_CSS`); Page Down, Page Up cuộn tờ từ bất cứ nút nào ở đầu hộp. Xuất xong lời nhắn là thẻ nổi. Chữ bấm được trên tờ chỉ được đánh dấu trong khung xem trước (`markCells` trong `so-khach-v7-debit-ui.js`), Excel và bản in dựng riêng nên không có gì của nó.
+
 Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm cả loạt"): làm debit note **từng khách, rải rác** khi khách hỏi; công ty đứng tên, tài khoản nhận tiền và tên pháp lý khách **đổi theo từng lần**; xuất xong **gửi file Excel qua Zalo hoặc WeChat**. Thiết kế chọn trên canvas (trang "Debit note: hộp xuất", phương án D).
 
 1. Bấm **Debit note** ở tiêu đề tháng như v3. Trang đọc `GET /api/v7/debit-note/config`: `template` là `v4` (hoặc địa chỉ trang có `?debit=v4`) thì mở hộp v4.

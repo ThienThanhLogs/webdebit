@@ -47,6 +47,32 @@ test('Xem trực tiếp: mở đúng màn, lưu file thì chỉ khung Sau thay m
   }
 });
 
+test('Xem trực tiếp: màn chưa mở xong thì nói đang mở; quá 10 giây thì nói chưa mở được và cho thử lại, không để khung trống', async () => {
+  const { server, close } = createServer({ live: 'HEAD' });
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  const browser = await launchShared();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    await page.clock.install();
+    let ket = true;
+    await page.route(/\/(truoc|sau)\/theo-doi-viec$/, route => (ket ? undefined : route.continue()));   // đang kẹt: không trả lời
+    await page.goto(`http://127.0.0.1:${server.address().port}/#theo-doi-viec`);
+    await page.locator('iframe[data-dang-nap]').first().waitFor({ state: 'attached' });
+    const cho = page.locator('#cho');
+    assert.match(await cho.innerText(), /Đang mở/);
+    assert.equal(await cho.getByRole('button').isVisible(), false);
+    await page.clock.fastForward(10000);
+    assert.match(await cho.innerText(), /Chưa mở được sau 10 giây/);
+    ket = false;
+    await cho.getByRole('button', { name: 'Thử lại' }).click();
+    await page.locator('iframe.hien[title="Sau"]').waitFor();
+    assert.equal(await cho.isVisible(), false);
+  } finally {
+    await browser.close();
+    close();
+  }
+});
+
 // Khung Browser của app Claude để trắng khung nhúng vừa tự đổi địa chỉ: mở sổ hay bấm sang tháng khác đều không được đổi địa chỉ khung.
 test('Xem trực tiếp: khung Sổ khách không tự đổi địa chỉ khi mở và khi bấm tháng', async () => {
   const { server, close } = createServer({ live: 'HEAD' });
