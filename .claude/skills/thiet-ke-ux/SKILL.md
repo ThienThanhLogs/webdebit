@@ -53,7 +53,7 @@ Màu, cỡ chữ, bo góc lấy từ token có sẵn: `npm run check` có bướ
 
 Đổi một kiểu dáng dùng chung (bo góc, màu, khoảng cách, cỡ nút): tìm mọi chỗ trong CSS của mọi trang bằng một lượt `grep` trước khi sửa, gom vào một PR. Bo góc 8px từng đi ba PR (968, 970, 972 "còn sót", 10/12/2026) vì sửa theo chỗ nhìn thấy.
 
-**Mở trang xem trực tiếp trước khi sửa dòng đầu tiên** (người dùng chốt 23/12/2026): chạy nền `node scripts/xem-truc-tiep.js` từ worktree đang sửa, mở địa chỉ nó in ra trong khung Browser kèm `#<màn>`, nói một câu cho người dùng biết là đang mở. Trang tự nạp lại mỗi lần lưu, có nút Trước / Sau; người dùng góp ý ngay lúc đang sửa ([cách làm](../../../docs/development.md#xem-trực-tiếp-lúc-đang-sửa)).
+**Mở trang xem trực tiếp trước khi sửa dòng đầu tiên** (người dùng chốt 23/12/2026): chạy nền `node scripts/xem-truc-tiep.js` từ worktree đang sửa, mở địa chỉ nó in ra trong khung Browser kèm `#<màn>`, nói một câu cho người dùng biết là đang mở. Trang tự nạp lại mỗi lần lưu, có nút Trước / Sau; người dùng góp ý ngay lúc đang sửa. Để ở nguồn **Web thật** cho người dùng xem: Sau là web đang chạy cộng đúng phần đã sửa. Sửa một màn đang có thì sửa trên code màn đó, không vẽ lại thành trang riêng rồi xin duyệt: bản vẽ lại thiếu thứ web thật đang có (người dùng báo 23/12/2026). Hiện dải "cần gộp main" thì gộp trước khi hỏi ý kiến ([cách làm](../../../docs/development.md#xem-trực-tiếp-lúc-đang-sửa)).
 
 **4. Hành vi và trạng thái.** Ngoài màn đủ dữ liệu, xét:
 - đang tải, trống, thiếu dữ liệu (NULL hiện `—`, không như 0), lỗi, mất mạng;
