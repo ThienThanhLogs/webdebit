@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Đo việc trên Sổ khách</title>
+<style>
+  :root{--rong:1265px;--cao:560px;--dai:160px;--thanh:0px;--xanh:#1c5aa6;--muc:#10233d;--vien:#c9d2dd}
+  *{box-sizing:border-box}
+  body{margin:0;background:#dfe5ec;color:var(--muc);font:18px/1.4 "Segoe UI",system-ui,sans-serif}
+  .dai,.khung{width:calc(var(--rong) + var(--thanh));max-width:100%;margin:0 auto}
+  .dai{height:var(--dai);display:flex;align-items:center;gap:24px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--vien)}
+  .viec{flex:1;min-width:0}
+  .buoc{margin:0 0 2px;font-size:15px;color:#50617a}
+  .de{margin:0;font-size:19px;line-height:1.35;white-space:pre-line}
+  .nut{display:grid;gap:4px;justify-items:center}
+  .khung{position:relative;height:min(var(--cao),calc(100vh - var(--dai)))}
+  iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+  .che{position:absolute;inset:0;overflow:auto;display:grid;align-content:center;justify-items:center;gap:16px;padding:24px;background:#f4f7fa;text-align:center}
+  .che[hidden]{display:none}
+  .che p{margin:0;max-width:760px}
+  h1,h2{margin:0;font-size:24px;line-height:1.3}
+  .chon{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+  button{min-width:96px;min-height:48px;padding:0 24px;border:1px solid var(--xanh);border-radius:8px;background:#fff;color:var(--xanh);font-family:inherit;font-size:18px;font-weight:600;line-height:1.2;cursor:pointer}
+  button:hover{background:#eaf2fb}
+  button.chinh{min-width:160px;background:var(--xanh);color:#fff}
+  button.chinh:hover{background:#164a8a}
+  button:disabled{border-color:var(--vien);background:#e8edf3;color:#5c6b80;cursor:default}
+  button.phu{min-height:36px;padding:0 12px;border-color:transparent;background:none;font-size:15px;font-weight:400}
+  button:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+  .bao{padding:8px 16px;border-radius:8px;background:#fff1cc;color:#5c4000}
+</style>
+<script>/*__DU_LIEU__*/</script>
+<script>window.__TRANG = /*__TRANG__*/null;</script>
+<script>
+/* Hai vai trong một file: mở thẳng là trang ra đề; mở với ?ban=cu|moi là chính màn Sổ khách của bản đó (khung ở dưới đề).
+   Một file để gửi cho người làm là đủ, không cần máy chủ hay mạng. */
+(() => {
+"use strict";
+const ban = new URLSearchParams(location.search).get("ban");
+if (ban) {
+  addEventListener("load", () => { const trang = window.__TRANG[ban]; document.open(); document.write(trang); document.close(); });
+  return;
+}
+addEventListener("DOMContentLoaded", () => {
+  const $ = id => document.getElementById(id);
+  const TEN_BAN = { cu: "Bản cũ", moi: "Bản mới" };
+  // Người lẻ làm bản cũ trước, người chẵn làm bản mới trước: quen tay ở lượt sau không nghiêng về một bản. Lượt 1 luôn bộ A, lượt 2 bộ B.
+  const thuTu = nguoi => (nguoi % 2 ? ["cu", "moi"] : ["moi", "cu"]).map((b, i) => ({ ban: b, bo: "AB"[i] }));
+  const CAU = { A: window.DoSoKhach.cauHoi("A"), B: window.DoSoKhach.cauHoi("B") };
+  const che = $("che");
+  let khung = $("khung"), nguoi = 0, luot = 0, viec = 0, ghi = [], dem = { bam: 0, phim: 0, lan: 0 }, batDau = 0, sanSang = false, dangLam = false, daChep = false;
+  const ketQua = [];
+  const o = document.createElement("div");   // khung rộng thêm đúng thanh cuộn của máy đang dùng, để màn bên trong luôn 1265px
+  o.style.cssText = "width:100px;height:40px;overflow:scroll;position:absolute;visibility:hidden";
+  document.body.append(o);
+  const thanh = o.offsetWidth - o.clientWidth;
+  document.documentElement.style.setProperty("--thanh", `${thanh}px`);
+  o.remove();
+
+  const the = (ten, chu, them = {}) => Object.assign(document.createElement(ten), { textContent: chu, ...them });
+  // Nút vừa hiện bỏ qua cú bấm trong 0,35 giây đầu: người quen bấm đúp "Bắt đầu" thì cú thứ hai rơi trúng "Xong" ở cùng chỗ.
+  const nut = (chu, bam, them = {}) => {
+    const b = the("button", chu, { type: "button", ...them }), luc = performance.now();
+    b.addEventListener("click", () => { if (performance.now() - luc > 350) bam(); });
+    return b;
+  };
+  const chon = (...nutBam) => { const d = the("div", "", { className: "chon" }); d.append(...nutBam); return d; };
+  const hien = (...phan) => { che.replaceChildren(...phan); che.hidden = false; };
+  const dai = (buoc, de, ...nutBam) => { $("buoc").textContent = buoc; $("de").textContent = de; $("nut").replaceChildren(...nutBam); };
+  const luotNay = () => thuTu(nguoi)[luot], cauNay = () => CAU[luotNay().bo][viec];
+  const thieuCho = () => innerHeight < 712 || innerWidth < 1265;
+
+  addEventListener("message", event => {
+    if (event.source !== khung.contentWindow || !event.data?.doSoKhach) return;
+    const tin = event.data;
+    if (tin.loai === "san-sang") { sanSang = true; const b = document.querySelector("[data-bat-dau]"); if (b) { b.disabled = false; b.textContent = "Bắt đầu"; b.focus(); } }
+    if (tin.loai === "dem" && dangLam) dem = tin.dem;
+    // Gõ xong mà bấm thẳng Xong thì màn lưu lúc rời ô, tin tới sau cú bấm: nhận tiếp tới khi chấm.
+    if (tin.loai === "ghi") ghi.push(tin.viec);
+  });
+  addEventListener("beforeunload", event => { if (ketQua.length && !daChep) event.preventDefault(); });   // đang làm dở mà đóng nhầm tab là mất kết quả
+  // Khung mới cho mỗi việc. Đổi `src` của khung cũ thì trình duyệt hỏi "Rời khỏi trang?" khi ô còn chữ gõ dở.
+  function moSo(diaChi) {
+    const moi = khung.cloneNode();
+    moi.src = diaChi;
+    khung.replaceWith(moi);
+    khung = moi;
+  }
+
+  function dau() {
+    dai("Dữ liệu bịa, không phải sổ thật", "Đo việc trên Sổ khách");
+    const bao = the("p", "Bấm phím F11 để màn hình hiện đủ, rồi làm tiếp.", { className: "bao" });
+    const xem = () => { bao.hidden = !thieuCho(); };
+    xem();
+    addEventListener("resize", xem);
+    hien(the("h1", "Sáu việc, làm hai lượt, khoảng 10 phút"),
+      the("p", "Mỗi lượt là một bản của màn Sổ khách. Sổ này là số bịa, ghi nhầm không sao. Cứ làm như mọi ngày, không cần vội: đo màn hình, không chấm người làm."),
+      bao, the("p", "Bạn là người làm thứ mấy?"),
+      chon(...[1, 2, 3, 4].map(n => nut(String(n), () => { nguoi = n; luot = 0; viec = 0; raDe(); }))));
+  }
+
+  function raDe() {
+    const { ban: b, bo } = luotNay(), cau = cauNay();
+    sanSang = false; dangLam = false; ghi = []; dem = { bam: 0, phim: 0, lan: 0 };
+    moSo(`?ban=${b}&bo=${bo}&customer=${window.DoSoKhach.BO[bo].ma}`);   // mỗi việc mở lại sổ từ đầu, việc trước không để lại gì
+    dai(`Lượt ${luot + 1} · việc ${viec + 1}/${CAU[bo].length}`, cau.de, nut("Đang mở sổ…", batDauLam, { className: "chinh", disabled: true }));
+    $("nut").firstChild.dataset.batDau = "";
+    hien(the("h2", "Đọc việc ở trên rồi bấm Bắt đầu"), the("p", "Sổ hiện ra là bắt đầu tính giờ. Làm xong thì bấm Xong ở góc trên."));
+  }
+  function batDauLam() {
+    if (!sanSang) return;
+    dangLam = true;
+    dai($("buoc").textContent, cauNay().de, nut("Xong", () => dungLam(false), { className: "chinh" }), nut("Không làm được", () => dungLam(true), { className: "phu" }));
+    che.hidden = true;
+    khung.focus();
+    batDau = performance.now();
+  }
+  function dungLam(boQua) {
+    const giay = (performance.now() - batDau) / 1000, cau = cauNay(), { ban: b, bo } = luotNay();
+    dangLam = false;
+    const kq = { luot: luot + 1, ban: b, bo, viec: viec + 1, ten: cau.ten, giay: Math.round(giay * 10) / 10, boQua, ...dem, lan: Math.round(dem.lan), traLoi: [] };
+    ketQua.push(kq);
+    dai($("buoc").textContent, cau.de);
+    const giup = () => hien(the("h2", "Vừa rồi có ai chỉ giúp không?"), chon(nut("Không", () => tiep(kq, false)), nut("Có", () => tiep(kq, true))));
+    const hoi = i => {
+      const h = !boQua && cau.hoi?.[i];
+      if (!h) return giup();
+      hien(the("h2", h.cau), chon(...[...h.chon, "Không thấy"].map(c => nut(c, () => { kq.traLoi.push(c); hoi(i + 1); }))));
+    };
+    hoi(0);
+  }
+  async function tiep(kq, giup) {
+    che.replaceChildren();
+    await new Promise(xong => { setTimeout(xong, 300); });   // lệnh lưu lúc rời ô (gõ xong bấm thẳng Xong) còn đang tới
+    Object.assign(kq, { ghi }, window.DoSoKhach.cham(cauNay(), ghi, kq.traLoi), { giup });
+    if (kq.boQua) kq.dung = false;
+    viec += 1;
+    if (viec < CAU[luotNay().bo].length) return raDe();
+    luot += 1; viec = 0;
+    moSo("about:blank");
+    if (luot >= 2) return ketThuc();
+    dai("Xong lượt 1", "Nghỉ một chút rồi làm lượt 2");
+    hien(the("h2", "Lượt 2 vẫn sáu việc đó, khách khác, số khác"), chon(nut("Làm lượt 2", raDe, { className: "chinh" })));
+  }
+
+  const soVn = n => String(n).replace(".", ",");
+  // Việc chỉ đọc mà chưa đúng thì chép cả câu đã chọn: sai ở số nợ khác với sai ở chỗ không thấy số còn tạm tính.
+  const motKq = k => `${k.boQua ? "không làm được" : k.dung ? "đúng" : "chưa đúng"}, ${soVn(k.giay)} giây, bấm ${k.bam}, phím ${k.phim}, lăn ${k.lan}`
+    + `${k.ghiSai ? `, ghi sai ${k.ghiSai} lần` : ""}${k.giup ? ", có người chỉ" : ""}${!k.dung && k.traLoi.length ? `, đã chọn: ${k.traLoi.join("; ")}` : ""}`;
+  function chuKetQua() {
+    const luc = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+    return [`Đo việc Sổ khách · người ${nguoi} · ${luc} · khung ${khung.clientWidth - thanh}×${khung.clientHeight} · bản cũ ${window.__TRANG.ma.cu}, bản mới ${window.__TRANG.ma.moi}`,
+      ...ketQua.map(k => `${TEN_BAN[k.ban]} (lượt ${k.luot}) · ${k.viec} ${k.ten}: ${motKq(k)}`)].join("\n");
+  }
+  function ketThuc() {
+    dai("", "Xong cả hai lượt");
+    const chep = nut("Chép kết quả", async () => {
+      const chu = chuKetQua();
+      try { await navigator.clipboard.writeText(chu); } catch {
+        const t = the("textarea", chu); document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
+      }
+      daChep = true;
+      chep.textContent = "Đã chép";
+    }, { className: "chinh" });
+    hien(the("h1", "Cảm ơn bạn"), the("p", "Bấm nút dưới, rồi dán vào Zalo gửi cho người nhờ bạn làm."), chep);
+  }
+  window.__doSoKhach = { ketQua, chuKetQua };   // scripts/do-so-khach.js đọc khi cho máy làm
+  dau();
+});
+})();
+</script>
+</head>
+<body>
+<header class="dai"><div class="viec"><p class="buoc" id="buoc"></p><p class="de" id="de"></p></div><div class="nut" id="nut"></div></header>
+<main class="khung"><iframe id="khung" title="Sổ khách, dữ liệu bịa"></iframe><section class="che" id="che" aria-live="polite"></section></main>
+</body>
+</html>
