@@ -3688,8 +3688,8 @@ const SoKhachV7Ctx = (() => {
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
     dateText: ['core', 'hàm', 'ask edit entry fee history images month offset pay price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
-    sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
-    dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
+    sheetDay: ['core', 'hàm', 'month trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
+    dateInput: ['core', 'hàm', 'edit month offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
     monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
     monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay price ps sheet vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'month', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
@@ -3732,6 +3732,7 @@ const SoKhachV7Ctx = (() => {
     openPays: ['pay', 'hàm', 'entry loc', 'mở đủ danh sách phiếu khi phiếu cần tới (hàng truyền vào) đang bị gọn'],
     openTag: ['month', 'hàm', 'core entry', 'nhãn "tạm tính" của số nợ khi còn chuyến chưa tính đủ, lời nhắc ghi tháng nào còn mấy chuyến; đủ số thì rỗng'],
     sumProbe: ['month', 'hàm', 'core', 'bốn dòng số nợ của mọi tháng trong sổ, chỉ để đo bề ngang cột số nợ'],
+    rowOrder: ['month', 'hàm', 'loc', 'Map khóa dòng chuyến → chỗ đứng khi xếp theo ngày (XEP-NGAY-01), cho nút "Đến dòng tiếp"'],
     monthSections: ['month', 'hàm', 'core', 'các bảng tháng và thanh chip tháng'],
     shownMonthKey: ['month', 'hàm', 'cols core entry loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
@@ -11978,7 +11979,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const legacyEditable = (trip, cur, t, stt, unitText) => {
     const what = cur.container || 'phí lẻ';
     const edit = (field, text, classes, html) => infoCell('legacy', trip.id, field, text, classes, html);
-    return [pickCell('legacy', trip.id, stt || '–', `dòng sổ gốc ${what}`),
+    return [pickCell('legacy', trip.id, stt, `dòng sổ gốc ${what}`),
       edit('container', cur.container || 'Phí lẻ'), edit('carrier', cur.carrier ?? ''), shipperCell(edit('shipper', cur.shipper ?? '')),
       consigneeEmpty(), edit('event_date', curDay(cur, t)), route(edit('origin', cur.origin ?? ''), edit('destination', cur.destination ?? '')),
       model.legacyPriceMissing(trip) ? edit('unit_price_vnd', '', 'num missing', NO_PRICE) : edit('unit_price_vnd', unitText, 'num '), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null, trip),
@@ -11989,10 +11990,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     model.legacyPriceMissing(trip) ? `<td class="num missing">${NO_PRICE}</td>` : num(moneyCell(t.unit_price)),
     feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
     num(fmt(model.legacyShown(trip.source_total_vnd, trip)))].join('');
-  function legacyTripRow(trip) {
+  // `stt`: số thứ tự do so-khach-v7-month-ui.js đếm theo ngày, "–" ở phí lẻ (XEP-NGAY-01).
+  function legacyTripRow(trip, stt) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
-    const stt = String(t.stt ?? '').replace(/^(\d+)\.0+$/, '$1');
     // Ô trống trong `current` nghĩa là bản gốc không đọc được thành số/ngày: hiện chữ Sheet, trừ khi đã bị xóa giá (model.legacyPriceMissing).
     const unitText = cur?.unit_price_vnd != null ? fmt(cur.unit_price_vnd) : moneyCell(t.unit_price);
     const tripCells = cur ? legacyEditable(trip, cur, t, stt, unitText) : legacySheet(trip, t, stt);
@@ -12000,8 +12001,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return `<tr class="legacy${moved.has(rowKey) ? ' moved' : ''}"${rowKey ? ` data-row="${escape(rowKey)}"` : ''}>${tripCells}</tr>${movedTag(rowKey)}`;
   }
 
-  // Chuyến web. STT nối tiếp các dòng chuyến từ Sheet của tháng (`sttBase`, dòng Sheet vẽ trước như thứ tự trên Sheet).
-  function webTripRow(trip, index, sttBase) {
+  // Chuyến web; `number` như `stt` ở trên.
+  function webTripRow(trip, number) {
     const pending = trip?.status === 'pending_review';
     const info = trip?.info_editable === true;
     const infoCells = info
@@ -12013,8 +12014,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const rowKey = trip ? `trip-${trip.id}` : '';
     const feeEditable = trip?.editable === true && trip.status === 'confirmed';
     const what = trip?.container || 'phí lẻ';
-    const number = sttBase + index + 1;
-    const stt = info ? pickCell('trip', trip.id, trip.is_fee_only ? '–' : number, `chuyến ${what}`)
+    const stt = info ? pickCell('trip', trip.id, number, `chuyến ${what}`)
       : trip && !trip.is_fee_only ? cell(number) : empty();
     const more = info ? rowMore('trip', trip.id, `chuyến ${what}`, { fee: feeEditable }) : '';
     // WEB-CHINH-01: từ 1/12/2026 giá gõ trên web, nên ô chưa giá luôn ghi "Thiếu giá", kể cả chuyến máy dán từ booking.
@@ -12026,7 +12026,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Chờ kiểm, đã loại: việc phải làm nằm ở nhãn cuối dòng, thiếu giá chỉ ghi chữ.
     const price = pending || trip?.status === 'rejected' ? num(trip.is_missing_price ? 'Thiếu giá' : fmt(trip.unit_price_vnd))
       : trip ? `<td class="num editable ${trip.is_missing_price ? 'missing' : ''}" data-trip="${trip.id}" data-field="unit_price_vnd" tabindex="0" `
-        + `role="button" aria-label="Sửa đơn giá chuyến ${index + 1}${hint ? `, thiếu giá, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${hint || priceText}</td>` : empty('num');
+        + `role="button" aria-label="Sửa đơn giá chuyến ${number}${hint ? `, thiếu giá, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${hint || priceText}</td>` : empty('num');
     // SO-GON-04 (L5): trạng thái dòng là nhãn chữ có nền màu ở cột Thành tiền — "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch.
     const amount = withMore(!trip ? empty('num') : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
         + `aria-label="Kết luận chuyến ${escape(trip.container)} đang chờ kiểm">chờ kiểm</button></td>`
@@ -12284,7 +12284,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).month = ctx => {
   'use strict';
-  const { root, model, escape, fmt, num, dateText, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
+  const { root, model, escape, fmt, num, dateText, sheetDay, dateInput, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
     legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payBlock, rowPick, rowMore } = ctx;
   const { short } = CongNoFormat;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
@@ -12435,6 +12435,25 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return [...byRow.values()];
   }
 
+  // Thứ tự hàng chuyến (XEP-NGAY-01): dòng sổ gốc và chuyến web chung một danh sách, xếp theo ngày đang hiện ở cột Ngày. Cùng ngày thì dòng
+  // sổ gốc trước, rồi thứ tự vào sổ, như Debit note (model). Ô ngày là chữ không đọc ra ngày thì đứng cuối.
+  function byDay(oldTrips, webTrips) {
+    const isoDay = text => { const day = dateInput(String(text ?? '')); return /^\d{4}-\d\d-\d\d$/.test(day) ? day : '9999'; };
+    const oldRow = trip => {
+      const cur = trip.editable && trip.current ? trip.current : null, d = trip.d ?? trip.display ?? {};
+      return { key: `legacy-${trip.id}`, day: isoDay((cur ? cur.event_date : d.date) || sheetDay(d.raw_date)), loose: !(cur ?? d).container, draw: number => legacyTripRow(trip, number) };
+    };
+    const webRow = trip => ({ key: `trip-${trip.id}`, day: isoDay(trip.event_date), loose: trip.is_fee_only === true, draw: number => webTripRow(trip, number) });
+    return [...oldTrips.map(oldRow), ...webTrips.map(webRow)].sort((a, b) => a.day.localeCompare(b.day));
+  }
+  // STT đếm lại từ 1 theo thứ tự đó; phí lẻ không phải chuyến nên không có số.
+  function drawTrips(oldTrips, webTrips) {
+    let number = 0;
+    return byDay(oldTrips, webTrips).map(row => row.draw(row.loose ? '–' : String(++number))).join('');
+  }
+  // Chỗ đứng của từng dòng chuyến trong sổ, cho nút "Đến dòng tiếp" đi từ trên xuống.
+  const rowOrder = data => new Map(byDay((data.legacy_rows ?? []).filter(row => row.kind !== 'receipt'), data.trips ?? []).map((row, index) => [row.key, index]));
+
   // Số nợ của tháng: Nợ đầu tháng + Phát sinh − Đã thu = Nợ cuối tháng (SO-GON-05; số lấy nguyên từ GET, mỗi số tiền của tháng vẫn hiện
   // một lần như SO-GON-03). Khách trả dư: nhãn "Dư …" và số không mang dấu trừ. Dấu + và − của phép cộng vẽ bằng CSS (so-khach-v7-priority.css).
   function sumLines(item, tag) {
@@ -12517,17 +12536,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // SO-GON-02 (29/10/2026, phương án A): phiếu thu là danh sách riêng, không chung hàng với chuyến, để không đọc nhầm
     // "chuyến này trả số tiền này". SO-GON-06 (1/11/2026): danh sách đó là khối ở đầu tháng, bảng chuyến dùng hết bề ngang.
     // Không có bảng nhập chuyến: chuyến vào sổ từ Sheet (NHAP-SHEET-02). Phiếu thu ghi ở khung "Ghi phiếu thu" (SO-GON-04).
-    // STT chuyến web nối tiếp các dòng chuyến từ Sheet của tháng (dòng Sheet vẽ trước, như thứ tự trên Sheet).
-    const sttBase = new Set(legacyRows.filter(row => row.kind !== 'receipt').map(row => row.display?.row)).size;
-    const tripRows = legacy.map(line => line.trip ? legacyTripRow(line.trip) : '').join('')
-      + trips.map((trip, index) => webTripRow(trip, index, sttBase)).join('');
-    // Vài tháng của sổ gốc đánh STT không theo thứ tự dòng (1, 2, 7… rồi mới 3, 4): số nhảy trông như thiếu chuyến, nên nói rõ ngay
-    // cạnh số chuyến. Thứ tự dòng và số thứ tự đều giữ như Sheet (soát UX 17/12/2026 mục 5).
-    const sheetStt = legacy.map(line => /^\d+(\.0+)?$/.test(String(line.trip?.d.stt ?? '')) ? Number(line.trip.d.stt) : null).filter(value => value !== null);
-    const jumbled = sheetStt.some((value, index) => index > 0 && value < sheetStt[index - 1]);
+    const oldTrips = legacy.flatMap(line => line.trip ?? []);
+    const tripRows = drawTrips(oldTrips, trips);
     const web = trips.filter(row => !row.deleted).length;
-    const order = jumbled ? `<span class="stt-order" data-tip="STT nhảy số theo sổ gốc, không thiếu dòng\nDòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
-    const count = sttBase + web;
+    const count = oldTrips.length + web;
     const heading = `<h3><span class="sr-only">Chuyến trong tháng: </span><span class="trip-count">${count ? `${count} chuyến` : 'Chuyến'}</span></h3>`;
     // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
     // Bảng rộng hơn màn thì cột trống tự ẩn trước (SO-KHACH-MOT-TO-01 (5)); số trên nút là số cột đang ẩn.
@@ -12535,7 +12547,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}" aria-label="Hiện ${ctx.feeEmpty} cột phí trống" data-tip="${ctx.feeShowAll ? 'Ẩn' : 'Hiện'} ${ctx.feeEmpty} cột phí trống">`
         + `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M9.2 5v14M14.8 5v14"/></svg>${ctx.feeShowAll ? '' : `<i class="tool-badge" aria-hidden="true">${ctx.feeEmpty}</i>`}</button>`;
     // COT-PHU-PHI-03: nút Thêm cột phí thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
-    const toolbar = `<div class="trip-toolbar">${heading}<div class="trip-view">${ctx.viewButtons()}</div>${order}<div class="trip-tools">${feeToggle}${ctx.feeColumnAdd?.() ?? ''}</div></div>`;
+    const toolbar = `<div class="trip-toolbar">${heading}<div class="trip-view">${ctx.viewButtons()}</div><div class="trip-tools">${feeToggle}${ctx.feeColumnAdd?.() ?? ''}</div></div>`;
     const noTrips = count || sheetRows.length || missingRows.length ? '' : `<tr class="no-trips"><td colspan="${columns.trip()}">Tháng ${Number(key.slice(5))} chưa có chuyến</td></tr>`;
     const body = `<tr class="month-pay"><td colspan="${columns.count()}">${payBlock(key, { legacy, receipts })}</td></tr><tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
@@ -12736,7 +12748,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Tháng đang xem có phải tháng hiện tại (giờ VN của server) không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07).
   const shownMonthCurrent = data => data.status === 'active' && shownMonthKey(data) === (monthKey(data.today_month) || liveOpenMonth);
 
-  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, goMonth, shownMonthKey, shownMonthCurrent, openTag, sumProbe });
+  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, goMonth, shownMonthKey, shownMonthCurrent, openTag, sumProbe, rowOrder });
 };
 ;
 /* Sổ khách V7 bản live — mở từ "Việc cần làm" ở Tổng quan: ?loc=thieu-gia|cho-kiem tô các chuyến cần xử lý và có nút
@@ -12841,7 +12853,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (!found) return;
     const shown = ctx.shownMonthKey(data);
     // Chuyến booking chưa có ngày vẽ ngay ở tháng đang xem.
-    const rows = found.rows.map(([key, month]) => [key, monthKey(month) || shown]).sort((a, b) => a[1].localeCompare(b[1]));
+    const order = ctx.rowOrder(data), place = key => order.get(key) ?? order.size;   // dòng chờ đứng dưới các chuyến
+    const rows = found.rows.map(([key, month]) => [key, monthKey(month) || shown]).sort((a, b) => a[1].localeCompare(b[1]) || place(a[0]) - place(b[0]));
     const here = rows.filter(([, month]) => month === shown);
     const others = rows.filter(([, month]) => month !== shown);
     const hits = here.map(([key]) => rowOf(key)).filter(Boolean);
