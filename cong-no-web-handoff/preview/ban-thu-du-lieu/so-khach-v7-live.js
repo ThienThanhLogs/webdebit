@@ -24,7 +24,7 @@ const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
   origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed',
   is_missing_price: price == null, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], cell_notes: {} });
-const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: null,
+const receipt = (id, date, amount, note = null) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: note,
   voided_by_event: null, void_reason: null,
   allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }] });
 
@@ -55,7 +55,11 @@ const book = {
     ...[250, 400, 150, 300, 650, 200, 350, 500].map((nghin, n) => ({ ...trip(11 + n, cur, 2, `DEMU10000${11 + n}`, '12000000'),
       other_fee_vnd: `${nghin}000`, amount_vnd: `${12000 + nghin}000`,
       fee_lines: [{ id: 41 + n, fee_type_id: 7, amount_vnd: `${nghin}000`, note: n % 3 ? null : 'lưu ca' }] })), ...oldTrips],
-  receipts: [...oldTrips.map((row, index) => receipt(101 + index, day(row.month, 26), row.amount_vnd)), receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
+  // Tháng trước năm phiếu (hơn ba thì gọn lại sau "Xem cả"), một phiếu ghi chú dài; tháng này chưa có phiếu.
+  receipts: [...oldTrips.map((row, index) => receipt(101 + index, day(row.month, 26), row.amount_vnd)),
+    receipt(1, day(prev, 4), '4000000'), receipt(2, day(prev, 10), '2500000', 'UNC'), receipt(3, day(prev, 14), '3500000'),
+    receipt(4, day(prev, 19), '5000000', 'Khách chuyển thay cho công ty bên kia đợt hai, trừ vào nợ cũ trước rồi mới tới tháng này, còn dư thì để sang tháng sau'),
+    receipt(5, day(prev, 25), '7000000')],
 };
 
 // VAT của sổ: mỗi mốc là một bộ { rate_pct, price, other, except } (xem so-khach-v7-vat-ui.js), dùng từ from_month tới trước mốc
@@ -147,6 +151,45 @@ BanThu.on('POST', '/api/v7/fee-types', body => {
   return type;
 });
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
+// Giấy nhớ của khách (GHI-CHU-KHACH-01): ghi, gỡ, thêm ảnh được ngay trên bản thử; tải lại trang thì về các tờ này.
+const marks = [
+  { id: 1, kind: 'note', note: 'Gửi debit note trước ngày 5, kế toán bên khách chốt sổ sớm.', created_by: 'minh@thu.test', created_name: 'Minh', created_at: `${prev}T03:00:00Z`, cancelled_at: null },
+  { id: 2, kind: 'note', note: 'Gọi chị Hoa buổi chiều', image_id: 1, created_by: 'lan@thu.test', created_name: 'Lan', created_at: `${cur}T03:00:00Z`, cancelled_at: null },
+];
+const justNow = `${parts[0]}-${pad(parts[1])}-${pad(parts[2])}T09:00:00+07:00`;   // hôm nay, giờ VN
+BanThu.on('GET', '/api/v7/marks', () => ({ marks: [...marks].reverse() }));
+BanThu.on('POST', '/api/v7/marks', body => {
+  if (body?.kind !== 'note' || !(String(body.note ?? '').trim() || body.image_id)) throw BanThu.fail(422, 'INVALID_MARK', 'Bản thử cần chữ hoặc ảnh của ghi chú.');
+  marks.push({ id: marks.length + 1, kind: 'note', note: body.note ?? null, image_id: body.image_id ?? null, created_by: 'lan@thu.test', created_name: 'Lan', created_at: justNow, cancelled_at: null });
+  return marks.at(-1);
+});
+BanThu.on('POST', '/api/v7/marks/cancel', body => {
+  const row = marks.find(item => item.id === body?.id);
+  if (!row) throw BanThu.fail(422, 'MARK_NOT_FOUND', 'Không tìm thấy dấu này.');
+  row.cancelled_at = justNow;
+  return row;
+});
+// Ảnh mẫu vẽ tại chỗ, không phải giấy tờ thật.
+const pictures = [];
+BanThu.on('GET', '/api/v7/marks/image', (body, query) => {
+  if (!pictures.length) {
+    const canvas = document.createElement('canvas'), pen = Object.assign(canvas, { width: 420, height: 560 }).getContext('2d');
+    pen.fillStyle = 'white'; pen.fillRect(0, 0, 420, 560);
+    pen.fillStyle = 'black'; pen.font = 'bold 30px sans-serif'; pen.fillText('GIẤY HẸN (mẫu)', 40, 70);
+    pen.font = '24px sans-serif';
+    ['Gặp: chị Hoa', 'Giờ: 14:00 – 16:00', 'Mang theo: bill gốc,', '2 bản debit note'].forEach((line, index) => pen.fillText(line, 40, 140 + index * 48));
+    pen.strokeRect(20, 20, 380, 520);
+    pictures.unshift({ id: 1, content_type: 'image/png', data_base64: canvas.toDataURL('image/png').split(',')[1] });
+  }
+  const picture = pictures.find(item => item.id === Number(query.get('id')));
+  if (!picture) throw BanThu.fail(422, 'IMAGE_NOT_FOUND', 'Không tìm thấy ảnh.');
+  return picture;
+});
+BanThu.on('POST', '/api/v7/marks/images', body => {
+  const id = 100 + pictures.length;
+  pictures.push({ id, content_type: body.content_type, data_base64: body.data_base64 });
+  return { image_id: id };
+});
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],

@@ -3679,18 +3679,18 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay phone presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
+    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
     model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset phone price ps trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
-    customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay phone price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    customerId: ['core', 'giá trị', 'debit entry head images offset pin presence price ps sheet', 'mã khách của sổ đang mở'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
     cell: ['core', 'hàm', 'trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
-    dateText: ['core', 'hàm', 'ask edit entry history images month note offset pay price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
+    dateText: ['core', 'hàm', 'ask edit entry history images month note offset pay pin price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'month trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit month offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
@@ -3705,7 +3705,7 @@ const SoKhachV7Ctx = (() => {
     resolvableSheetFields: ['core', 'giá trị', 'sheet', 'cột lệch Sheet được lấy theo Sheet'],
     moneyText: ['core', 'hàm', 'edit entry', 'chữ gõ vào → chuỗi VND nguyên (qua model)'],
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Ghi chú của khung Ghi phiếu thu → { reference }'],
-    showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset price ps sheet view', 'băng thông báo trên sổ'],
+    showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset pin price ps sheet view', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
     redraw: ['core', 'hàm', 'edit fee images month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
@@ -3723,7 +3723,7 @@ const SoKhachV7Ctx = (() => {
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
     snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images note offset price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
-    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -3785,6 +3785,8 @@ const SoKhachV7Ctx = (() => {
     rowActAfterRender: ['act', 'móc', 'ask core', 'tích lại dòng đã chọn còn trên màn và vẽ thanh việc làm sau khi vẽ'],
     rowPicksChanged: ['fee', 'móc', 'act', 'vừa đổi dòng tích: khung thêm phụ phí nhiều chuyến vẽ lại'],
     presenceStale: ['presence', 'móc', 'core', 'thêm tên người cùng mở sổ vào câu "Sổ vừa thay đổi"'],
+    imagePrepare: ['images', 'hàm', 'pin', 'tệp ảnh người dùng đưa → { url, b64, type, sha256 }: chỉ nhận PNG, JPG, WebP, nén dưới 2 MB; không được thì ném câu lỗi'],
+    imageFrom: ['images', 'hàm', 'images pin', 'ảnh máy chủ trả ({ content_type, data_base64 }) → object URL'],
     imagesOnSnapshot: ['images', 'móc', 'core', 'nạp danh sách ảnh chứng từ khi có bản GET mới'],
     imageClip: ['images', 'móc', 'pay', 'nút 📎 cạnh số tiền phiếu'],
     imageEntryBox: ['images', 'móc', 'entry', 'chỗ dán ảnh trong khung Ghi phiếu thu'],
@@ -3807,6 +3809,7 @@ const SoKhachV7Ctx = (() => {
     nextPrice: ['view', 'hàm', 'edit', 'đang lọc Cần xử lý: ghi giá xong thì sang ô thiếu giá kế tiếp; trả false khi không lọc'],
     markCut: ['view', 'hàm', 'core', 'chữ bị cắt "…" đọc đủ khi rê chuột, Tab, chạm; số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31); sau khi chia xong bề ngang cột'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
+    pinAfterRender: ['pin', 'móc', 'core', 'giấy nhớ của khách bên phải phiếu thu, sau khi vẽ (GHI-CHU-KHACH-01)'],
     phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
@@ -3837,6 +3840,7 @@ const SoKhachV7Ctx = (() => {
     ['loc', 'so-khach-v7-loc-ui.js', []],
     ['view', 'so-khach-v7-kieu-bang-ui.js', []],
     ['formula', 'so-khach-v7-cong-thuc-ui.js', []],
+    ['pin', 'so-khach-v7-ghi-chu-khach-ui.js', []],
   ];
   const KINDS = ['giá trị', 'hàm', 'đọc', 'đọc/ghi', 'danh sách', 'móc'];
   const writer = name => FIELDS[name][0].split('+')[0];
@@ -7778,12 +7782,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
   }
   // Nén nhẹ trước khi gửi: cạnh dài ≤ 2400 px (ảnh chụp màn hình điện thoại giữ nguyên cỡ), WebP 0,9; trình duyệt không có WebP thì JPEG.
-  async function compress(file) {
+  async function compress(file, edge) {
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
       await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
-      const scale = Math.min(1, MAX_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+      const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -7795,14 +7799,21 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
       return blob;
     } finally { URL.revokeObjectURL(url); }
   }
-  async function prepare(file) {
+  async function prepare(file, edge = MAX_EDGE) {
     if (!TYPES.includes(file.type)) throw Error(`File "${file.name || 'vừa dán'}" không phải ảnh. Chỉ nhận ảnh PNG, JPG hoặc WebP.`);
     let blob;
-    try { blob = await compress(file); } catch { throw Error('Không mở được ảnh này. Thử chụp màn hình lại rồi dán.'); }
+    try { blob = await compress(file, edge); } catch { throw Error('Không mở được ảnh này. Thử chụp màn hình lại rồi dán.'); }
     if (blob.size > MAX_BYTES) throw Error('Ảnh quá lớn kể cả sau khi nén (trên 2 MB). Cắt bớt phần thừa rồi dán lại.');
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return { url: URL.createObjectURL(blob), b64: bytesToBase64(bytes), type: blob.type, sha256: await sha256(bytes) };
   }
+  // Giấy nhớ của khách (so-khach-v7-ghi-chu-khach-ui.js) dùng chung cách nén, kiểm và mở ảnh.
+  ctx.imagePrepare = prepare;
+  ctx.imageFrom = data => {
+    if (!data?.data_base64 || !TYPES.includes(data.content_type)) throw Error('image');
+    const bytes = Uint8Array.from(atob(data.data_base64), char => char.charCodeAt(0));
+    return URL.createObjectURL(new Blob([bytes], { type: data.content_type }));
+  };
   // Cảnh báo, không chặn: khách trả gộp hai sổ thì cùng một ảnh nằm ở hai phiếu.
   async function duplicateWarning(hash) {
     try {
@@ -7887,10 +7898,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     if (image.url) return image.url;
     if (blobs.has(image.id)) return blobs.get(image.id);
     const response = await fetch(`/api/v7/receipt-image?customer=${encodeURIComponent(customerId)}&id=${encodeURIComponent(image.id)}`, { cache: 'no-store' });
-    const data = response.ok ? await response.json() : null;
-    if (!data?.data_base64 || !TYPES.includes(data.content_type)) throw Error('image');
-    const bytes = Uint8Array.from(atob(data.data_base64), char => char.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: data.content_type }));
+    const url = ctx.imageFrom(response.ok ? await response.json() : null);
     blobs.set(image.id, url);
     return url;
   }
@@ -12641,8 +12649,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — khối phiếu thu của tháng đang xem (SO-KHACH-MOT-TO-01 (4)): mỗi phiếu một dòng gồm ngày, hình thức, số tiền,
- * ghi chú, ảnh, ⋯; khoản thu sổ gốc trước (thứ tự Sheet) rồi phiếu web. Rộng thì xếp hai, ba cột. Gọn sẵn còn các phiếu mới nhất để bảng
- * chuyến không nhảy chỗ khi đổi tháng, "Xem cả n phiếu" mở đủ; phiếu đã hủy nằm sau nút "n phiếu đã hủy". Ghi phiếu mới ở khung
+ * ghi chú, ảnh, ⋯; khoản thu sổ gốc trước (thứ tự Sheet) rồi phiếu web; luôn một cột. Gọn sẵn còn các phiếu mới nhất để tháng nhiều phiếu
+ * không đẩy bảng chuyến xuống quá một dòng, "Xem cả n phiếu" mở đủ; phiếu đã hủy nằm sau nút "n phiếu đã hủy". Ghi phiếu mới ở khung
  * "Ghi phiếu thu" (so-khach-v7-entry-ui.js, SO-GON-04). Số tiền lấy nguyên từ GET, chỉ định dạng (ARCH-03).
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).pay = ctx => {
@@ -12739,14 +12747,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     + [escape(dateText(row.date)), row.outgoing ? '' : `hủy ${escape(dateText(row.voided_on))}`, escape(row.void_reason)].filter(Boolean).join(' · ')
     + `${ctx.imageClip?.(row) ?? ''}</td></tr>`;
 
-  // Số phiếu hiện sẵn theo bề rộng của khối, [số cột, số phiếu]: điện thoại, một cột, hai cột, ba cột. Hai phiếu trở xuống luôn đứng một cột.
-  // CSS chọn cỡ theo bề rộng thật (container query trong so-khach-v7-priority.css); ở đây chỉ đưa số cột --k, số hàng --r của từng cỡ.
-  const FIT = { p: [1, 2], a: [1, 3], b: [2, 4], c: [3, 6] };
-  const grid = (count, open) => Object.entries(FIT).map(([name, [most, limit]]) => {
-    const shown = open ? count : Math.min(count, limit);
-    const across = shown > 2 ? Math.min(most, Math.ceil(shown / 2)) : 1;
-    return `--k${name}:${across};--r${name}:${Math.max(1, Math.ceil(shown / across))}`;
-  }).join(';');
+  // Số phiếu hiện sẵn khi đang gọn: điện thoại 2, màn rộng 3. Tháng nhiều hơn mức nào thì nút "Xem cả" hiện ở khổ đó (CSS chọn theo lớp over-n).
+  const FIT = [2, 3];
   // Tháng (yyyy-mm) đang mở đủ phiếu; sang tháng khác thì gọn lại.
   let unfolded = null;
   const foldText = (count, open) => (open ? 'Thu gọn' : `Xem cả ${count} phiếu`);
@@ -12759,8 +12761,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const count = old.length + kept.length, open = unfolded === key, showVoided = openVoided.has(key);
     // Cả tháng đều là "Thu tiền" thì cột hình thức không nói thêm gì: ẩn, đổi hình thức vẫn ở nút ⋯.
     const plain = !old.length && kept.every(row => methodText(row) === 'Thu tiền');
-    const over = Object.values(FIT).map(([, limit]) => (count > limit ? ` over-${limit}` : '')).join('');
-    return `<div class="pay-block${open ? '' : ' is-folded'}${plain ? ' no-method' : ''}${count < 3 ? ' few' : ''}" data-month="${escape(key)}" data-count="${count}" style="${grid(count, open)}">`
+    const over = FIT.map(limit => (count > limit ? ` over-${limit}` : '')).join('');
+    return `<div class="pay-block${open ? '' : ' is-folded'}${plain ? ' no-method' : ''}" data-month="${escape(key)}" data-count="${count}">`
       + `<h3 class="pay-head sr-only">Phiếu thu trong tháng: ${count ? `${count} phiếu` : 'chưa có phiếu'}</h3>`
       + (count ? '' : `<p class="pay-none">Tháng ${Number(key.slice(5))} chưa có phiếu thu</p>`)
       + `<table class="ledger-inner pay-list" aria-label="Phiếu thu tháng ${monthLabel(key)}">`
@@ -12777,7 +12779,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const count = Number(block.dataset.count);
     unfolded = open ? block.dataset.month : null;
     block.classList.toggle('is-folded', !open);
-    block.style.cssText = grid(count, open);
     const button = block.querySelector('.pay-fold');
     button?.setAttribute('aria-expanded', String(open));
     if (button) button.textContent = foldText(count, open);
@@ -13709,6 +13710,301 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { formulaAfterRender });
 };
 ;
+/* Sổ khách V7 bản live — giấy nhớ của khách (GHI-CHU-KHACH-01, specs/ghi-chu-khach.md): các tờ nhỏ ở chỗ trống bên phải phiếu thu, mỗi tờ một ý,
+ * của cả khách nên tháng nào cũng thấy. Không vào phép tính nào, không đổi phiên bản sổ. Lưu ở dấu `note` của /api/v7/marks (ZALO-GROUP-01), gỡ là
+ * bỏ dấu: chữ cũ còn trong DB. API không có lệnh sửa nên sửa là ghi tờ mới rồi gỡ tờ cũ. Mỗi tờ kèm được một ảnh: ảnh lưu trước ở /marks/images,
+ * tờ trỏ tới mã ảnh, nên sửa chữ không phải gửi lại ảnh.
+ * Khối cao cố định, số tờ hiện theo bề ngang còn lại, nên thêm tờ không đẩy bảng chuyến. Máy chủ chưa có đường này thì không hiện gì.
+ * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
+(window.SoKhachV7LiveParts ??= {}).pin = ctx => {
+  'use strict';
+  const { root, api, escape, customerId, dateText } = ctx;
+  const NOTE = 156, GAP = 8, SIDE = 44, EDGE = 16, PAY_MIN = 426;   // px: một tờ, khe, cột nút, lề phải, chỗ ít nhất để lại cho phiếu thu
+  const URL_MARKS = '/api/v7/marks';
+  const PHOTO_EDGE = 1600;   // px cạnh dài: mở sổ là tải ảnh của các tờ đang hiện, nên nhỏ hơn ảnh chứng từ mà chữ chụp màn hình vẫn đọc được
+  let notes = null;   // null: chưa đọc được, không vẽ; mới nhất trước
+  // { box, id (tờ đang sửa, null là tờ mới), before (chữ cũ), held (ảnh cũ), photo (ảnh đang có), adding, sent, saving }; { box, list: true } là khung mọi tờ
+  let open = null;
+  const photos = new Map();   // mã ảnh → lời hứa object URL
+  let version = null;
+
+  async function load() {
+    try {
+      const data = await CongNoNet.fetchJson(`${URL_MARKS}?customer=${encodeURIComponent(customerId)}`, { cache: 'no-store', what: 'ghi chú khách' });
+      if (!Array.isArray(data?.marks)) return;
+      const next = data.marks.filter(mark => mark.kind === 'note' && !mark.cancelled_at);
+      const same = notes && JSON.stringify(next.map(note => note.id)) === JSON.stringify(notes.map(note => note.id));
+      notes = next;
+      if (!same) paint();
+    } catch { /* giữ các tờ đang có; lần đọc sau thử lại */ }
+  }
+
+  // "lan · 19/12"; ngày của năm khác thì có năm.
+  function signed({ created_name: name, created_by: by, created_at: at }) {
+    const day = at ? CongNoFormat.vnDay(Date.parse(at)) : '';
+    const shown = day.slice(0, 4) === CongNoFormat.vnDay(Date.now()).slice(0, 4) ? dateText(day).slice(0, 5) : day && dateText(day);
+    return [name || String(by ?? '').split('@')[0], shown].filter(Boolean).join(' · ');
+  }
+  function sheet(note) {
+    const photo = note.image_id == null ? '' : `<img class="pin-thumb" data-photo="${escape(note.image_id)}" alt="">`;
+    const said = [note.note, photo && 'có ảnh'].filter(Boolean).join(', ');
+    return `<button type="button" class="pin-note" data-note="${escape(note.id)}" aria-label="Ghi chú khách: ${escape(said)}. ${escape(signed(note))}. Bấm để sửa hoặc gỡ">`
+      + `<span class="pin-body">${note.note ? `<span class="pin-text">${escape(note.note)}</span>` : ''}${photo}</span><small>${escape(signed(note))}</small></button>`;
+  }
+  // photo: { url } ảnh vừa đưa vào, hoặc { id } ảnh đã lưu. Tải hỏng thì lần sau thử lại.
+  function photoUrl({ id, url }) {
+    if (url) return Promise.resolve(url);
+    if (!photos.has(id)) {
+      const loading = CongNoNet.fetchJson(`${URL_MARKS}/image?customer=${encodeURIComponent(customerId)}&id=${encodeURIComponent(id)}`, { what: 'ảnh ghi chú' }).then(ctx.imageFrom);
+      loading.catch(() => photos.delete(id));
+      photos.set(id, loading);
+    }
+    return photos.get(id);
+  }
+  function fillPhotos(scope) {
+    for (const image of scope.querySelectorAll('img[data-photo]')) photoUrl({ id: Number(image.dataset.photo) }).then(url => { image.src = url; }, () => { image.alt = 'Chưa tải được ảnh'; });
+  }
+
+  function paint() {
+    const layout = root.querySelector('.month-summary-layout'), old = layout?.querySelector('.pin-board');
+    if (!layout || !notes) { old?.remove(); return; }
+    const phone = matchMedia('(max-width: 760px)').matches;
+    // Điện thoại: chưa có tờ nào thì không chiếm chỗ.
+    if (phone && !notes.length) { old?.remove(); return; }
+    const room = phone ? layout.clientWidth - 2 * EDGE : layout.clientWidth - layout.querySelector('.month-stats').offsetWidth - PAY_MIN - EDGE;
+    // Không đủ chỗ cho cả cột nút (cửa sổ hẹp, chữ phóng to): nút đứng cùng hàng Ghi phiếu thu, phiếu thu giữ nguyên bề ngang.
+    const foot = !phone && room < SIDE ? layout.querySelector('.pay-foot') : null, tight = Boolean(foot), wide = tight || (!notes.length && room >= NOTE);
+    const shown = Math.min(notes.length, Math.max(0, Math.floor((room - SIDE) / (NOTE + GAP)))), rest = notes.length - shown;
+    const focused = old?.contains(document.activeElement) ? document.activeElement.className : '';
+    const board = document.createElement('div');
+    board.className = `pin-board${tight ? ' is-tight' : ''}`;
+    board.setAttribute('role', 'group');
+    board.setAttribute('aria-label', `Ghi chú khách: ${notes.length ? `${notes.length} tờ` : 'chưa có'}`);
+    board.innerHTML = notes.slice(0, shown).map(sheet).join('') + `<div class="pin-side${wide ? ' is-wide' : ''}">`
+      + `<button type="button" class="pin-add" aria-label="Thêm ghi chú khách" data-tip="Ghi chú của khách này, tháng nào cũng thấy">${wide ? (tight ? '+ Ghi chú' : '+ Ghi chú khách') : '+'}</button>`
+      + `${rest ? `<button type="button" class="pin-more" aria-label="Xem cả ${notes.length} ghi chú khách">${tight ? `Xem ${rest} ghi chú` : `${shown ? 'còn' : 'có'} ${rest}`}</button>` : ''}</div>`;
+    fillPhotos(board);
+    old?.remove();
+    (foot ?? layout).append(board);
+    if (focused) board.querySelector(`.${focused.split(' ')[0]}`)?.focus({ preventScroll: true });
+    place();
+  }
+
+  // Khung mở ra nằm ngoài #app nên sổ vẽ lại không mất chữ đang gõ; bám mép phải của khối giấy nhớ.
+  function place() {
+    const at = open && root.querySelector('.pin-board')?.getBoundingClientRect();
+    if (!at) return;
+    const { offsetWidth: width, offsetHeight: height } = open.box;
+    open.box.style.left = `${Math.max(8, Math.min(at.right - EDGE - width, innerWidth - width - 8))}px`;
+    open.box.style.top = `${Math.max(8, Math.min(at.top + 6, innerHeight - height - 8))}px`;
+  }
+  function show(box, state) {
+    close(false);
+    open = { box, ...state };
+    box.setAttribute('role', 'dialog');
+    document.body.append(box);
+    place();
+  }
+  function close(back) {
+    if (!open) return;
+    open.box.remove();
+    open = null;
+    if (back) root.querySelector('.pin-add')?.focus({ preventScroll: true });
+  }
+
+  function openNote(note) {
+    const box = document.createElement('div'), before = note?.note ?? '', held = note?.image_id == null ? null : { id: note.image_id };
+    box.className = 'pin-box';
+    box.setAttribute('aria-label', note ? 'Sửa ghi chú khách' : 'Thêm ghi chú khách');
+    box.innerHTML = '<div class="pin-photo" hidden></div><textarea maxlength="500" rows="4" aria-label="Ghi chú khách" placeholder="Ghi chú của khách này, tháng nào cũng thấy. Dán ảnh: Ctrl + V"></textarea>'
+      + '<p class="pin-error" role="alert" hidden></p><div class="pin-foot"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>'
+      + `<button type="button" class="pin-pick cn-btn is-quiet" title="Thêm ảnh: chọn trong máy, dán Ctrl + V hoặc kéo vào đây" aria-label="Thêm ảnh">${SoKhachV7ImageViewerHtml.icon('imagePlus')}</button>`
+      + `<span>${note ? escape(signed(note)) : ''}</span>`
+      + `${note ? '<button type="button" class="pin-off cn-btn is-quiet">Gỡ</button>' : ''}<button type="button" class="pin-save cn-btn is-primary">Ghi</button></div>`;
+    const input = box.querySelector('textarea');
+    input.value = before;
+    show(box, { id: note?.id ?? null, before, held, photo: held });
+    showPhoto();
+    box.addEventListener('keydown', event => {
+      if (event.target.closest('dialog')) { event.stopPropagation(); return; }   // đang xem ảnh lớn: Esc chỉ đóng ảnh
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+      // Bộ gõ tiếng Việt đang soạn chữ: Enter là nhận chữ, chưa phải ghi. Shift+Enter xuống dòng.
+      if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.altKey || event.target !== input) return;
+      event.preventDefault();
+      save(true);
+    });
+    box.addEventListener('click', event => {
+      if (event.target.closest('.pin-save')) save(true);
+      else if (event.target.closest('.pin-off')) { input.value = ''; dropPhoto(); save(true); }
+      else if (event.target.closest('.pin-pick')) box.querySelector('input').click();
+      else if (event.target.closest('.pin-photo-off')) { dropPhoto(); input.focus(); }
+      else if (event.target.closest('.pin-photo-open')) enlarge(box.querySelector('.pin-photo img').src);
+    });
+    box.querySelector('input').addEventListener('change', event => { addPhoto([...event.target.files]); event.target.value = ''; });
+    // Chặn ở khung: trang còn nghe dán và kéo thả ở document để đính ảnh vào phiếu thu. Chép từ Excel, Word có cả chữ lẫn ảnh chụp của chữ: lấy chữ.
+    box.addEventListener('paste', event => {
+      event.stopPropagation();
+      if (!event.clipboardData?.files.length || event.clipboardData.getData('text/plain')) return;
+      event.preventDefault();
+      addPhoto(event.clipboardData.files);
+    });
+    for (const name of ['dragover', 'drop']) {
+      box.addEventListener(name, event => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (name === 'drop') addPhoto(event.dataTransfer.files);
+      });
+    }
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+  function fault(now, text) {
+    const line = now.box.querySelector('.pin-error');
+    line.textContent = text;
+    line.hidden = !text;
+    place();
+  }
+  // Mỗi tờ một ảnh: đưa ảnh khác vào là thay ảnh cũ. `adding` là lời hứa nén ảnh, ra câu lỗi nếu hỏng; bấm Ghi trong lúc đó thì chờ nó.
+  function addPhoto(files) {
+    const now = open, file = files[0], many = files.length > 1;
+    if (!now || now.saving || !file) return;
+    fault(now, '');
+    // Chỉ ảnh đưa vào sau cùng được tính: ảnh trước nén xong muộn hơn, hoặc đã bấm Bỏ ảnh, thì bỏ qua.
+    const adding = now.adding = ctx.imagePrepare(file, PHOTO_EDGE).then(photo => {
+      if (now.adding !== adding) return '';
+      now.adding = null;
+      now.photo = photo;
+      if (open === now) showPhoto();
+      if (many) fault(now, 'Mỗi ghi chú một ảnh, đã lấy ảnh đầu.');
+      return '';
+    }, error => {
+      if (now.adding !== adding) return '';
+      now.adding = null;
+      fault(now, CongNoNet.messageOf(error));
+      return CongNoNet.messageOf(error);
+    });
+  }
+  function dropPhoto() { open.photo = open.adding = null; showPhoto(); }
+  function showPhoto() {
+    const now = open, frame = now.box.querySelector('.pin-photo'), { photo } = now;
+    frame.hidden = !photo;
+    frame.innerHTML = photo ? '<button type="button" class="pin-photo-open" aria-label="Xem ảnh lớn"><img alt="Ảnh của ghi chú"></button>'
+      + `<button type="button" class="pin-photo-off cn-btn is-quiet" title="Bỏ ảnh" aria-label="Bỏ ảnh">${SoKhachV7ImageViewerHtml.icon('trash', 18)}</button>` : '';
+    place();
+    if (!photo) return;
+    const image = frame.querySelector('img');
+    image.addEventListener('load', place);
+    photoUrl(photo).then(url => { image.src = url; }, () => { if (now.photo === photo) fault(now, 'Chưa tải được ảnh. Đóng khung rồi mở lại.'); });
+  }
+  // Ảnh dọc (chụp màn hình điện thoại) giữ bề ngang đọc được rồi cuộn, như ảnh chứng từ. Bấm đâu hay Esc cũng đóng.
+  function enlarge(url) {
+    if (!url) return;
+    const view = document.createElement('dialog'), image = new Image();
+    view.className = 'pin-view';
+    view.setAttribute('aria-label', 'Ảnh của ghi chú, bấm để đóng');
+    image.alt = 'Ảnh của ghi chú';
+    image.addEventListener('load', () => view.classList.toggle('is-tall', image.naturalHeight > image.naturalWidth));
+    image.src = url;
+    view.append(image);
+    view.addEventListener('click', () => view.close());
+    view.addEventListener('close', () => view.remove());
+    open.box.append(view);
+    view.showModal();
+  }
+  function openList() {
+    const box = document.createElement('div');
+    box.className = 'pin-box pin-all';
+    box.setAttribute('aria-label', `Cả ${notes.length} ghi chú khách`);
+    box.tabIndex = -1;
+    box.innerHTML = notes.map(sheet).join('');
+    fillPhotos(box);
+    box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); close(true); } });
+    box.addEventListener('click', pick);
+    show(box, { list: true });
+    box.focus({ preventScroll: true });
+  }
+
+  const send = (path, body) => CongNoNet.postJson(path, body, { what: 'ghi chú khách', keepalive: true });
+  const add = (text, image, key) => send(URL_MARKS, { customer_id: customerId, kind: 'note', ...(text && { note: text }), ...(image && { image_id: image }), idempotency_key: key });
+  // Không keepalive: trình duyệt chỉ cho thân 64 KB. Gửi lại đúng ảnh cũ thì máy chủ trả mã cũ.
+  async function store(photo) {
+    if (photo.id != null) return;
+    const saved = await CongNoNet.postJson(`${URL_MARKS}/images`, { customer_id: customerId, content_type: photo.type, data_base64: photo.b64 }, { what: 'ảnh ghi chú' });
+    photo.id = saved.image_id;
+    photos.set(photo.id, Promise.resolve(photo.url));
+  }
+  async function takeOff(id, reason) {
+    try { await send(`${URL_MARKS}/cancel`, { id, reason }); }
+    catch (error) { if (error.code !== 'MARK_ALREADY_CANCELLED') throw error; }   // người khác, hoặc lần bấm trước, đã gỡ
+  }
+  const typed = now => now.box.querySelector('textarea').value.trim();
+  const changed = now => Boolean(now.adding) || typed(now) !== now.before || now.photo !== now.held;
+  const save = api.tracked(async back => {
+    const now = open;
+    if (!now || now.list || now.saving) return;
+    if (!changed(now)) { close(back); return; }
+    now.saving = true;
+    now.box.querySelectorAll('button,textarea').forEach(el => { el.disabled = true; });
+    try {
+      const wrong = await now.adding;   // ảnh vừa đưa vào không dùng được: ở lại khung kèm câu lỗi, không ghi tờ thiếu ảnh
+      if (wrong) throw Error(wrong);
+      const { id, before, held, photo } = now, text = typed(now), kept = Boolean(text || photo);
+      if (photo) await store(photo);
+      // Mạng rớt rồi bấm lại đúng tờ đó thì gửi lại đúng khóa cũ: máy chủ trả tờ đã ghi, không thêm tờ thứ hai.
+      if (kept) {
+        if (now.sent?.text !== text || now.sent.image !== photo?.id) now.sent = { text, image: photo?.id, key: crypto.randomUUID() };
+        await add(text, photo?.id, now.sent.key);
+      }
+      if (id != null) await takeOff(id, kept ? 'Sửa ở Sổ khách' : 'Gỡ ở Sổ khách');
+      if (open === now) close(back);
+      if (!kept) window.CongNoThongBao?.show('Đã gỡ ghi chú.', { action: { label: 'Hoàn tác', run: restore(before, held?.id) } });
+    } catch (error) {
+      now.saving = false;
+      now.box.querySelectorAll('button,textarea').forEach(el => { el.disabled = false; });
+      fault(now, CongNoNet.messageOf(error));
+    }
+    await load();
+  });
+  const restore = (text, image) => api.tracked(async () => {
+    try { await add(text, image, crypto.randomUUID()); } catch (error) { ctx.showNotice(CongNoNet.messageOf(error)); }
+    await load();
+  });
+
+  const pick = event => {
+    const button = event.target.closest('.pin-note'), note = button && notes.find(item => String(item.id) === button.dataset.note);
+    if (note) openNote(note);
+  };
+  root.addEventListener('click', event => {
+    if (!event.target.closest('.pin-board')) return;
+    if (event.target.closest('.pin-add')) openNote(null);
+    else if (event.target.closest('.pin-more')) openList();
+    else pick(event);
+  });
+  // Bấm ra ngoài: có gõ thì ghi, như ghi chú của Excel; cú bấm vẫn làm việc của nó, khung ở lại tới khi ghi xong nên lỗi thì còn nguyên chữ. Riêng bấm
+  // sang tờ khác hay link rời trang thì chỉ ghi: mở tiếp sẽ thay mất khung. Pha capture để chặn được hai trường hợp đó.
+  document.addEventListener('click', event => {
+    if (!open || open.box.contains(event.target)) return;
+    if (open.list) close(false);
+    else if (!open.saving) {
+      if (changed(open)) save(false);
+      else close(false);
+    }
+    if (open && event.target.closest?.('.pin-board,a[href]')) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
+  document.addEventListener('scroll', place, { capture: true, passive: true });
+  window.addEventListener?.('resize', () => { paint(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  ctx.busyChecks.push(() => open !== null);
+  ctx.pinAfterRender = data => {
+    // Sổ vừa có bản mới (người khác ghi, hoặc tự đọc lại) thì đọc lại các tờ; lần đầu đã đọc lúc cài.
+    if (version !== null && data.version !== version) load();
+    version = data.version;
+    paint();
+  };
+  load();
+};
+;
 /* Sổ khách V7 bản live — phần trái đầu trang: tên khách ▾ và mặt hàng của sổ, cùng cách đóng menu ⋯. Trang khách chỉ còn Sổ: ba thẻ Tình hình, Trao đổi,
  * Hồ sơ và thanh thẻ đã bỏ (BO-THE-KHACH-01); link cũ còn the= thì vẫn mở Sổ vì không phần nào đọc tham số đó.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
@@ -14622,6 +14918,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       ctx.colsAfterRender?.();
       ctx.viewAfterRender();
       ctx.formulaAfterRender?.();
+      ctx.pinAfterRender?.(data);
       ctx.phoneAfterRender?.();
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì tính lại cột.
       // MO-SO-NHANH-04: chỉ bề ngang cột đổi thì sửa tại chỗ (refitColumns); bảng chuyển sang/thôi cuộn ngang thì vẽ lại.

@@ -409,6 +409,8 @@ NGAY_THU_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17
 # CUOC-TAU-TRA-HO-01 18/12/2026: bản _vat_exempt, _vat_exempt_legacy, _change_fee_type, _change_legacy, get_ledger hiện hành; chạy sau
 # mỗi lần chạy NGAY_THU_GOC_MIGRATION, VAT_SO_MIGRATION, VAT_SO_GOC_MIGRATION hay 2026-12-13-v7-khoa-ten-bao-hiem.sql.
 CUOC_TAU_TRA_HO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-18-v7-cuoc-tau-tra-ho.sql"
+# GHI-CHU-KHACH-01 (23/12/2026): bản _mark_json/record_mark hiện hành; chạy sau audit-kien-truc.
+ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh.sql"
 # VAT-SO-03 23/12/2026: bộ khoản chịu VAT theo tháng; bản phép VAT, v_charge_computed, adjust_trip, get_ledger, get_dashboard_debt,
 # get_trip_month, preview_customer_vat, set_customer_vat hiện hành; chạy sau mỗi lần chạy CUOC_TAU_TRA_HO_MIGRATION hay một migration cũ của
 # các hàm đó. VAT_TUNG_KHOAN_ROLLBACK phải chạy trước khi thử lại lệnh VAT bản cũ.

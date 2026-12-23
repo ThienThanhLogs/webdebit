@@ -285,7 +285,12 @@ class FeeSqlSync(unittest.TestCase):
                             definition(canonical, "FUNCTION", "edit_trip_info"))   # bản KIEM-TAB-01 đã bị audit A12 thay
         self.assertNotEqual(definition(audit, "FUNCTION", "edit_trip_info"),
                             definition(canonical, "FUNCTION", "edit_trip_info"))   # bản A12 đã bị audit SQL (F8) thay
-        self.assertEqual(definition(audit, "FUNCTION", "record_mark"), definition(canonical, "FUNCTION", "record_mark"))
+        # GHI-CHU-KHACH-01 (23/12/2026) thay record_mark, _mark_json (thêm ảnh); hoàn tác trả đúng bản trước của từng hàm.
+        anh, bo_anh = ((ROOT / f"cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-khach-anh{tail}.sql").read_text(encoding="utf-8") for tail in ("", ".rollback"))
+        zalo = (ROOT / "cong-no-web-handoff/tools/migrations/2026-11-01-v7-zalo-group.sql").read_text(encoding="utf-8")
+        for name, before in (("record_mark", audit), ("_mark_json", zalo)):
+            self.assertEqual(definition(anh, "FUNCTION", name), definition(canonical, "FUNCTION", name))
+            self.assertEqual(definition(bo_anh, "FUNCTION", name), definition(before, "FUNCTION", name))
         overload = r"(?ms)^CREATE OR REPLACE FUNCTION sokhach\._change_legacy\([^)]*p_fee_event bigint\).*?\$\$;"
         # CUOC-TAU-TRA-HO-01 thay bản NGAY-THU-GOC-01, bản đó thay bản audit SQL; mỗi lượt hoàn tác trả đúng bản liền trước.
         ngay_thu, tra_ngay_thu = (path.read_text(encoding="utf-8") for path in (NGAY_THU_GOC_MIGRATION, NGAY_THU_GOC_ROLLBACK))

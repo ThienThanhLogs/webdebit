@@ -78,6 +78,14 @@ def public_ledger(ledger: dict) -> dict:
     return body
 
 
+def with_mark_names(result: dict) -> dict:
+    """GHI-CHU-KHACH-01: giấy nhớ ghi tên ngắn người viết như Lịch sử. Chỉ thêm `created_name` cạnh `created_by`."""
+    if not result.get("marks"):
+        return result
+    names = v7_api_state.PRESENCE.names()
+    return {**result, "marks": [{**mark, "created_name": v7_presence.display_name(mark["created_by"], names)} for mark in result["marks"]]}
+
+
 def touch_inbox(raw: bytes) -> None:
     """Sau một lệnh ghi thành công: đánh dấu các sổ trong thân lệnh để hộp ngoại lệ tính lại ở lần đọc sau, và báo các trang
     đang mở sổ đó qua luồng SSE (SO-DOI-TUC-THI-01). Lệnh không mang mã sổ thì báo mọi sổ: sổ không đổi đọc lại trúng bộ nhớ."""
@@ -143,6 +151,8 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         return get(parts, runner, actor)
     elif parts.path == "/api/v7/marks":
         function, payload = v7_api_zalo.parse_marks(parts.query)
+    elif parts.path == "/api/v7/marks/image":
+        function, payload = v7_api_zalo.parse_mark_image(parts.query)
     else:
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ
@@ -170,6 +180,8 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         result = with_cell_notes(public_ledger(result), runner, payload, actor)   # bản đầy đủ đã gắn phần chiếu ở full_ledger
     if function in ("get_ledger_events", "get_activity", "get_fee_type_overview"):
         result = with_actor_names(result)
+    if function == "get_marks":
+        result = with_mark_names(result)
     if function == "list_offset_sources":
         result = {"sources": result}
     if demo and function in FLAGGED_READS:

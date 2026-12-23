@@ -700,6 +700,22 @@ CREATE TABLE IF NOT EXISTS sokhach.cell_note_rev(
  FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
 CREATE INDEX IF NOT EXISTS cell_note_rev_latest ON sokhach.cell_note_rev(customer_id,trip_id,legacy_row_id,cell,id DESC);
 CREATE OR REPLACE TRIGGER cell_note_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.cell_note_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
+-- GHI-CHU-KHACH-01: ảnh của giấy nhớ khách; không phải tiền. Dấu `note` có chữ, có ảnh hoặc cả hai. Cùng sổ dán lại đúng ảnh cũ thì dùng
+-- lại dòng cũ (customer_id, sha256). Chỉ thêm dòng: gỡ hay sửa tờ thì ảnh vẫn còn.
+CREATE TABLE IF NOT EXISTS sokhach.mark_image(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL REFERENCES sokhach.customer(id),
+ sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),content_type text NOT NULL CHECK(content_type IN('image/png','image/jpeg','image/webp')),
+ data bytea NOT NULL CHECK(octet_length(data) BETWEEN 1 AND 2097152),created_by text NOT NULL CHECK(btrim(created_by)<>''),
+ created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(id,customer_id),UNIQUE(customer_id,sha256));
+ALTER TABLE sokhach.mark_image ALTER COLUMN data SET STORAGE EXTERNAL;
+CREATE OR REPLACE TRIGGER mark_image_immutable BEFORE UPDATE OR DELETE ON sokhach.mark_image FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+ALTER TABLE sokhach.contact_mark ADD COLUMN IF NOT EXISTS image_id bigint;
+ALTER TABLE sokhach.contact_mark DROP CONSTRAINT IF EXISTS contact_mark_image_fkey;
+ALTER TABLE sokhach.contact_mark ADD CONSTRAINT contact_mark_image_fkey FOREIGN KEY(image_id,customer_id) REFERENCES sokhach.mark_image(id,customer_id);
+ALTER TABLE sokhach.contact_mark DROP CONSTRAINT IF EXISTS contact_mark_check;
+ALTER TABLE sokhach.contact_mark ADD CONSTRAINT contact_mark_check CHECK((kind='note' AND amount_vnd IS NULL AND on_date IS NULL AND (note IS NOT NULL OR image_id IS NOT NULL))
+ OR (kind<>'note' AND amount_vnd IS NOT NULL AND on_date IS NOT NULL AND image_id IS NULL));
 CREATE TRIGGER trip_immutable BEFORE UPDATE OR DELETE ON sokhach.trip
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_price_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_rev
