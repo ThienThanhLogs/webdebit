@@ -171,7 +171,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:var(--control-ink);background:var(--control-ink);color:#fff;font-weight:600}
 .pay-list .saved-receipt-input{width:100%;min-width:0;height:30px;padding:0 6px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);background:#fff;font:inherit;color:var(--ink)}
-/* Hộp Ghi phiếu thu, hộp chia nhiều sổ, băng kết quả: so-khach-v7-phieu-thu.css. Dòng phiếu vừa ghi tô xanh 3 giây. */
+/* Hộp Ghi phiếu thu, băng kết quả: so-khach-v7-phieu-thu.css. Dòng phiếu vừa ghi tô xanh 3 giây. */
 .entry-open:disabled{opacity:.55;cursor:default}
 .ledger tr.just-saved td{background:var(--ok-soft)!important;transition:background .6s}
 .pay-list .void-prompt td{height:auto;padding:6px;background:transparent}

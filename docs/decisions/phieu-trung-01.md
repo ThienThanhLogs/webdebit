@@ -9,7 +9,7 @@ ngày.** Luật này áp cho cả hai cách ghi phiếu thu trong khung Ghi phi�
 
 - **Ghi một phiếu:** bước Xem lại hiện phiếu nghi trùng (mã phiếu, ngày, hình thức, tham chiếu) kèm ô "Vẫn ghi". Chưa bấm "Vẫn
   ghi" thì nút Ghi phiếu không gửi lệnh, câu lỗi nói lý do và tiêu điểm về ô đó. Trước đây khung này không kiểm trùng.
-- **Dán nhiều phiếu:** dòng có thể đã ghi vẫn mặc định không ghi như [`PHIEU-WEB-01`](phieu-web-01.md) mục 3, nhưng khoảng ngày
+- **Dán nhiều phiếu** (bỏ từ 23/12/2026, [`PHIEU-WEB-01`](phieu-web-01.md) mục 3)**:** dòng có thể đã ghi vẫn mặc định không ghi như [`PHIEU-WEB-01`](phieu-web-01.md) mục 3, nhưng khoảng ngày
   đổi từ 3 lên 31 ngày, cho cả hai trường hợp (sổ đã có phiếu giống; dòng trước trong cùng bảng cùng số tiền và tham chiếu).
 
 Nhiều phiếu cùng khớp thì hiện phiếu có ngày gần nhất. Phiếu đã hủy không tính. "Vẫn ghi" gắn với đúng phiếu đang hiện: sổ đổi dưới
@@ -17,7 +17,7 @@ tay mà ra phiếu nghi trùng khác thì hỏi lại.
 
 Không đổi:
 
-- Khung "Một lần chuyển cho nhiều sổ" (`PHIEU-WEB-01` mục 2) vẫn so theo Bảng thu, không tham chiếu thì cùng số tiền và ngày ±3
+- Khung "Một lần chuyển cho nhiều sổ" (`PHIEU-WEB-01` mục 2, bỏ từ 23/12/2026) vẫn so theo Bảng thu, không tham chiếu thì cùng số tiền và ngày ±3
   ngày.
 - Hàng chờ phiếu Sheet (±3 ngày) đã tắt cùng máy theo Sheet sổ nợ ngày 1/12/2026, không sửa.
 - Không đổi DB, API, quyền hay luật phân bổ. Đây chỉ là câu hỏi lại trên trang trước khi gửi lệnh `record_receipt`.
