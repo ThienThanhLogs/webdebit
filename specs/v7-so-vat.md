@@ -129,7 +129,7 @@ file `.rollback.sql` bỏ bảng và hàm.
 
 ## Tự chọn khoản chịu VAT (VAT-SO-03)
 
-ĐÃ CHỐT 23/12/2026, đã code, chưa triển khai; người dùng đã xem bản chạy ở máy và đồng ý đưa lên web (chat 23/12/2026, [`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
+ĐÃ CHỐT và ĐÃ TRIỂN KHAI 23/12/2026 ([nhật ký](../docs/deploys/2026-12-23-vat-tung-khoan.md)); người dùng đã xem bản chạy ở máy và đồng ý đưa lên web (chat 23/12/2026, [`GIAO-DIEN-CHO-DUYET-01`](../docs/decisions/giao-dien-cho-duyet-01.md)).
 
 **Vấn đề.** Hộp cũ bắt chọn tháng rồi chọn một trong ba cách tính; không đặt được khoản nào chịu VAT, khoản nào không; mức 8% viết cứng, mà mức này chỉ tới hết 31/12/2026. Lịch sử từ 30/11 tới 23/12/2026 (chỉ đọc, chỉ đếm): 26 lần đặt trên 8 sổ, 11 lần cho tháng cũ, nhiều lần đổi qua lại trong vài phút.
 

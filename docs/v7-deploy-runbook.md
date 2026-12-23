@@ -4116,7 +4116,7 @@ mới trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-23-v7-xoa-nhieu-phi.rollback.sql` bỏ hàm; lùi DB thì lùi code cùng lúc, không thì trang không xóa được phụ phí. Các
 khoản đã xóa giữ nguyên.
 
-## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (CHƯA CHẠY)
+## VAT theo từng tháng, từng khoản, mức 8% hoặc 10% (VAT-SO-03) — nâng DB đang có (ĐÃ CHẠY 23/12/2026, [nhật ký](deploys/2026-12-23-vat-tung-khoan.md))
 
 Người dùng chốt 23/12/2026 ([quyết định](decisions/vat-so-03.md), [spec](../specs/v7-so-vat.md#tự-chọn-khoản-chịu-vat-vat-so-03)). Migration
 `cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql`, chạy sau `2026-12-23-v7-ghi-chu-khach-anh.sql` và `2026-12-23-v7-xoa-nhieu-phi.sql`: `customer_vat` thêm ba cột bộ
