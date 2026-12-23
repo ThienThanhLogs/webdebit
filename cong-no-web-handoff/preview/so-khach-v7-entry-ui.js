@@ -38,9 +38,9 @@
     page.classList.toggle('cn-dialog-open', on);
     box.hidden = !on;
   }
-  // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô); hộp Một lần chuyển cho nhiều sổ dùng cùng hàm, không có Cấn trừ.
-  const methodPicker = (cls, list) => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${list.map((method, index) =>
-    `<label><input type="radio" class="${cls}" name="${cls}" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
+  // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô).
+  const methodRow = () => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${methods.map((method, index) =>
+    `<label><input type="radio" class="receipt-method" name="receipt-method" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
   const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu' };
   // Người dùng chốt 23/12/2026: bớt chữ ở bước nhập. Ô tự nói nó là gì (gợi ý trong ô, chữ "đ", dạng ngày) nên nhãn chỉ còn cho máy đọc
   // màn hình; bước xem lại vẫn gọi tên từng ô trước khi ghi.
@@ -49,13 +49,13 @@
       <p class="entry-note entry-from" hidden></p>
       <div class="entry-field"><label class="sr-only" for="entry-amount">Số tiền</label><div class="entry-cash"><input id="entry-amount" class="receipt-amount" placeholder="Số tiền" inputmode="numeric" autocomplete="off"></div>
         <div class="entry-notes"><span class="cell-error receipt-amount-error" role="status"></span><span class="entry-amount-hint" role="status"></span></div></div>
-      <div class="entry-field">${methodPicker('receipt-method', methods)}</div>
+      <div class="entry-field">${methodRow()}</div>
       <div class="offset-slot"></div>
       <div class="entry-field"><label class="entry-day-name sr-only" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label class="sr-only" for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" placeholder="Ghi chú" maxlength="500" autocomplete="off"><div class="entry-images"></div></div>
-      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
+      <div class="entry-actions"><details class="entry-more"><summary title="Thao tác khác" aria-label="Thao tác khác">⋯</summary><div class="entry-more-menu"><button type="button" class="entry-offset">Cấn trừ từ sổ khác…</button></div></details>
         <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
     </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div></div>`;
   const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
@@ -402,16 +402,6 @@
         paintDraft();
         await ctx.openOffsetSource($('.entry-form'));
       }
-      else if (button.matches('.entry-split')) {
-        // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.
-        // Phiếu chưa rõ đã lưu thì xử lý trước, như nút Sửa lại.
-        if (own) { if (api.pendingKey() !== own.key) await resolveOwn(); else $('.entry-error').innerHTML = ownWaiting; return; }
-        const seed = { date: $('.receipt-unknown').checked ? '' : $('.receipt-date').value.trim(), method: method(),
-          amount: $('.receipt-amount').value.trim(), reference: $('.receipt-reference').value.trim() };
-        resetForm();
-        showBox(drawer, false);
-        ctx.openSplit(seed);
-      }
       else if (button.matches('.entry-back')) {
         // Phiếu chưa rõ: không cho sửa (sửa rồi Thử lại sẽ lẫn ảnh và số của hai phiếu); có kết quả rồi thì xử lý kết quả trước.
         if (own) { if (api.pendingKey() !== own.key) await resolveOwn(); else $('.entry-error').innerHTML = ownWaiting; return; }
@@ -519,5 +509,5 @@
     resetForm();
     showBox(drawer, false);
   }
-  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, showBox, methodPicker, afterOffsetSaved });
+  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, afterOffsetSaved });
 };

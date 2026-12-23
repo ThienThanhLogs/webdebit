@@ -17,7 +17,7 @@ tay mà ra phiếu nghi trùng khác thì hỏi lại.
 
 Không đổi:
 
-- Khung "Một lần chuyển cho nhiều sổ" (`PHIEU-WEB-01` mục 2) vẫn so theo Bảng thu, không tham chiếu thì cùng số tiền và ngày ±3
+- Khung "Một lần chuyển cho nhiều sổ" (`PHIEU-WEB-01` mục 2, bỏ từ 23/12/2026) vẫn so theo Bảng thu, không tham chiếu thì cùng số tiền và ngày ±3
   ngày.
 - Hàng chờ phiếu Sheet (±3 ngày) đã tắt cùng máy theo Sheet sổ nợ ngày 1/12/2026, không sửa.
 - Không đổi DB, API, quyền hay luật phân bổ. Đây chỉ là câu hỏi lại trên trang trước khi gửi lệnh `record_receipt`.
