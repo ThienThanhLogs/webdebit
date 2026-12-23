@@ -84,7 +84,7 @@ globalThis.LichSuCau = (() => {
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
-      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa', row_note: 'Ghi chú' };
+      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
     const cellText = (field, value) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.
@@ -104,7 +104,8 @@ globalThis.LichSuCau = (() => {
       const field = after.field ?? before.field;
       // NGAY-THU-GOC-01: khoản thu sổ gốc chỉ sửa được ngày thu; nhận ra khoản bằng số tiền, vì khối phiếu thu không hiện container.
       if (paid) return `Khoản thu sổ gốc ${fmt(before.counted_vnd)} · Ngày thu: ${cellText(field, before.value)} → ${cellText(field, after.value)}`;
-      const parts = [`${who} · ${fieldLabels[field] ?? 'Ô'}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
+      const label = field === 'cell_note' ? `Ghi chú ô ${model.noteField(after.cell ?? before.cell, feeTypeName)}` : fieldLabels[field] ?? 'Ô';   // GHI-CHU-CHUYEN-01
+      const parts = [`${who} · ${label}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
       const from = legacy ? before.month : event.after?.moved_from_month, to = legacy ? after.month : event.after?.moved_to_month;
       if (from && to && monthKey(from) !== monthKey(to)) parts.push(`Chuyển tháng ${monthLabel(monthKey(from))} → ${monthLabel(monthKey(to))}`);
       if (legacy && before.counted_vnd !== after.counted_vnd) parts.push(`Số tính: ${fmt(before.counted_vnd)} → ${fmt(after.counted_vnd)}`);

@@ -103,9 +103,9 @@
     const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
     const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
       .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
-    // GHI-CHU-CHUYEN-01: chỉ đọc. Dòng đầu của chữ rê chuột là người ghi và ngày.
-    const [by, ...noted] = row.querySelector('.has-note')?.dataset.tip.split('\n') ?? [];
-    const written = by ? `<div class="ph-line ph-noted"><span>Ghi chú</span><span>${escape(noted.join('\n'))}<small>${escape(by)}</small></span></div>` : '';
+    // GHI-CHU-CHUYEN-01: chỉ đọc, mỗi ô có ghi chú một dòng.
+    const written = ctx.notesOf((row.dataset.row ?? '').replace('-', ':')).map(note => `<div class="ph-line ph-noted"><span>Ghi chú<small>${escape(note.name)}</small></span>`
+      + `<span>${escape(note.text)}<small>${escape(note.signed)}</small></span></div>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.

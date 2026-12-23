@@ -1270,7 +1270,7 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic", "rowNote"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic", "cellNote"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
@@ -1278,7 +1278,8 @@ const SoKhachV7Model = (() => {
     const tripAt = id => copy.trips.findIndex(row => same(row.id, id));
     const legacyAt = id => copy.legacy_rows.findIndex(row => same(row.id, id));
     const domestic = fields?.field === "domestic_vnd";   // cước nội địa chỉ để tách giá, Thành tiền không đổi
-    const money = action === "price" || action === "feeSet" || action === "feeVoid" || (!domestic && String(fields?.field ?? "").endsWith("_vnd"));
+    const text = domestic || action === "cellNote";   // ghi chú ở ô tiền (GHI-CHU-CHUYEN-01) cũng không đổi số nào
+    const money = action === "price" || action === "feeSet" || action === "feeVoid" || (!text && String(fields?.field ?? "").endsWith("_vnd"));
     const mark = row => (money ? { saving: true } : row.saving ? { saving: true } : {});
     const editTrip = (id, change) => {
       const at = tripAt(id);
@@ -1336,9 +1337,11 @@ const SoKhachV7Model = (() => {
       }
     }
     // GHI-CHU-CHUYEN-01: người ghi và ngày do máy chủ gắn, có ở lần đọc lại sau lệnh.
-    else if (action === "rowNote") {
-      const change = { row_note: fields.note ? { text: fields.note, by: null, at: null } : null };
-      done = fields.target?.trip_id != null ? editTrip(fields.target.trip_id, change) : editLegacy(fields.target?.legacy_row_id, {}, change);
+    else if (action === "cellNote") {
+      const { trip_id: trip, legacy_row_id: legacy } = fields.target ?? {};
+      const { [fields.field]: _, ...others } = (trip != null ? copy.trips[tripAt(trip)] : copy.legacy_rows[legacyAt(legacy)])?.cell_notes ?? {};
+      const change = { cell_notes: fields.note ? { ...others, [fields.field]: { text: fields.note, by: null, at: null } } : others };
+      done = trip != null ? editTrip(trip, change) : editLegacy(legacy, {}, change);
     }
     // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
     else if (action === "feeVoid") {
@@ -1354,7 +1357,11 @@ const SoKhachV7Model = (() => {
   const BOOKING_FIELDS = { event_date: 'ngày', carrier: 'hãng tàu', shipper: 'shipper', shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi',
     destination: 'nơi đến', booking: 'booking', container: 'booking sửa số container' };
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  // GHI-CHU-CHUYEN-01: tên ô mang ghi chú. "fee:3" là cột phụ phí riêng có mã loại 3.
+  const NOTE_FIELDS = { container: 'Số container', carrier: 'Hãng tàu', shipper: 'Shipper', consignee: 'Consignee', event_date: 'Ngày chuyến', route: 'Tuyến',
+    unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Khác', vat_vnd: 'VAT 8%', amount_vnd: 'Thành tiền', customs: 'DV hải quan', domestic: 'Nội địa' };
+  const noteField = (field, feeTypeName) => NOTE_FIELDS[field] ?? (/^fee:\d+$/.test(field) ? feeTypeName(Number(field.slice(4))) : 'khác');
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, noteField, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,

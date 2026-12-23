@@ -19,14 +19,14 @@ const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 
 const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
   origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed',
-  is_missing_price: price == null, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], row_note: null });
+  is_missing_price: price == null, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], cell_notes: {} });
 const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: null,
   voided_by_event: null, void_reason: null,
   allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }] });
 
-// Ghi chú của chuyến (GHI-CHU-CHUYEN-01).
+// Ghi chú của từng ô (GHI-CHU-CHUYEN-01).
 const note = (text, by, date) => ({ text, by, at: `${date}T09:00:00+07:00` });
-const old = { id: 5, month: prev, kind: 'trip', editable: true, source_total_vnd: '9000000', vat_vnd: null, fee_lines: [], row_note: null,
+const old = { id: 5, month: prev, kind: 'trip', editable: true, source_total_vnd: '9000000', vat_vnd: null, fee_lines: [], cell_notes: {},
   display: { row: 5, stt: '1', container: 'DEMU1000005', carrier: 'Tàu thử', shipper: 'Chủ hàng thử', date: day(prev, 1), from: 'Nơi A', to: 'Nơi B',
     unit_price: '9000000', fee_vnd: '', flags: [] },
   current: { month: prev, event_date: day(prev, 1), container: 'DEMU1000005', carrier: 'Tàu thử', shipper: 'Chủ hàng thử', origin: 'Nơi A', destination: 'Nơi B',
@@ -38,8 +38,8 @@ const book = {
       fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] }],
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
 };
-book.trips[0].row_note = note('Khách hẹn trả riêng chuyến này sau Tết.', 'Lan', day(prev, 4));
-book.trips[3].row_note = note('Đổi vỏ ở bãi khác, chờ hóa đơn.\nHỏi lại hãng tàu trước khi gửi debit.', 'Minh', cur);
+book.trips[0].cell_notes = { amount_vnd: note('Khách hẹn trả riêng chuyến này sau Tết.', 'Lan', day(prev, 4)) };
+book.trips[3].cell_notes = { 'fee:1': note('Đổi vỏ ở bãi khác, chờ hóa đơn.\nHỏi lại hãng tàu trước khi gửi debit.', 'Minh', cur), route: note('Khách dặn đi đường tránh.', 'Lan', cur) };
 
 // Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu.
 function months() {
@@ -116,18 +116,20 @@ BanThu.on('POST', '/api/v7/trips/price', body => {
   book.version += 1;
   return { version: book.version };
 });
-// Ghi chú của chuyến: ghi, sửa, bỏ (chữ rỗng); số tiền không đổi, Lịch sử có chữ trước và sau. Tới khi máy chủ có đường này thì chỉ chạy ở bản thử.
+// Ghi chú của một ô: ghi, sửa, bỏ (chữ rỗng); số tiền không đổi, Lịch sử có chữ trước và sau. Tới khi máy chủ có đường này thì chỉ chạy ở bản thử.
 BanThu.on('POST', '/api/v7/trips/note', body => {
   const web = body?.target?.trip_id != null, id = body?.target?.trip_id ?? body?.target?.legacy_row_id;
   const row = (web ? book.trips : book.legacy).find(item => item.id === id), text = String(body?.note ?? '').trim();
   if (!row) throw BanThu.fail(404, 'ROW_NOT_FOUND', 'Không thấy chuyến này trong sổ.');
   if (text.length > 500) throw BanThu.fail(422, 'NOTE_TOO_LONG', 'Ghi chú dài quá 500 ký tự.');
-  if (text === (row.row_note?.text ?? '')) throw BanThu.fail(409, 'NO_CHANGE', 'Ghi chú không đổi.');
+  if (!body?.field) throw BanThu.fail(422, 'BAD_FIELD', 'Thiếu tên ô của ghi chú.');
+  const { [body.field]: old, ...others } = row.cell_notes;
+  if (text === (old?.text ?? '')) throw BanThu.fail(409, 'NO_CHANGE', 'Ghi chú không đổi.');
   const at = `${new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).replace(' ', 'T')}+07:00`;   // giờ Việt Nam (DATE-01)
-  const side = value => ({ id, field: 'row_note', value, ...(web ? {} : { container: row.current.container, month: row.month }) });
+  const side = value => ({ id, field: 'cell_note', cell: body.field, value, ...(web ? {} : { container: row.current.container, month: row.month }) });
   book.events.unshift({ id: book.events.length + 1, kind: web ? 'trip_edit' : 'legacy_edit', actor: 'ban', actor_name: 'Bạn', at,
-    before: { [web ? 'trip' : 'legacy']: side(row.row_note?.text ?? null) }, after: { [web ? 'trip' : 'legacy']: side(text || null) } });
-  row.row_note = text ? { text, by: 'Bạn', at } : null;
+    before: { [web ? 'trip' : 'legacy']: side(old?.text ?? null) }, after: { [web ? 'trip' : 'legacy']: side(text || null) } });
+  row.cell_notes = text ? { ...others, [body.field]: { text, by: 'Bạn', at } } : others;
   book.version += 1;
   return { version: book.version };
 });

@@ -1286,10 +1286,14 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 
 /* Phiếu chưa có tham chiếu: không còn chữ "+ Tham chiếu" chỉ hiện khi rê chuột; thêm bằng mục trong ⋯ của phiếu. */
 .pay-list .receipt-ref.empty:not(:has(input)){display:none}
-/* Sổ khách V7 — ghi chú của một chuyến (GHI-CHU-CHUYEN-01, so-khach-v7-ghi-chu-ui.js). Góc xanh ở ô Số container, khác góc cam của phụ phí
+/* Sổ khách V7 — ghi chú của từng ô (GHI-CHU-CHUYEN-01, so-khach-v7-ghi-chu-ui.js). Góc xanh ở ô có ghi chú, khác góc cam của phụ phí
  * cần xem (so-khach-v7-ps.css): ghi chú chỉ để đọc, không phải việc. Khung gõ nằm ngoài #app, cùng lớp với hộp phụ phí. */
 .trip-list td.has-note{position:relative}
-.trip-list td.has-note::after{content:"";position:absolute;top:0;right:0;border:5.5px solid;border-color:var(--accent) var(--accent) transparent transparent;pointer-events:none}
+/* Ô phí trống đã dùng ::before cho dấu "—"; ô số bị cột ghim che dùng ::after cho "…" (ô trống không có số để che). Ô có cả góc cam thì góc xanh sang trái. */
+.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{content:"";position:absolute;top:0;right:0;border:5.5px solid;border-color:var(--accent) var(--accent) transparent transparent;pointer-events:none}
+.trip-list td.has-note:has(>.ps-mark)::before{right:auto;left:0;border-color:var(--accent) transparent transparent var(--accent)}
+/* Ô đang mở menu chuột phải hay khung ghi chú. */
+.trip-list td:is(.note-at,[aria-expanded="true"]){outline:2px solid var(--accent-ink);outline-offset:-2px}
 .tip[data-look="note"]{max-width:360px}
 .tip[data-look="note"] b{color:var(--nav-ink);font-size:13px;font-weight:400;line-height:18px}
 .tip[data-look="note"] span{color:inherit;font-size:14px;line-height:20px}
@@ -1301,9 +1305,14 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .note-foot{display:flex;align-items:center;gap:8px;margin-top:12px}
 .note-foot>span{flex:1;min-width:0;overflow:hidden;color:var(--ink-2);text-overflow:ellipsis;white-space:nowrap}
 
-/* Điện thoại: chỉ đọc, chữ nằm đầu phần thông tin của khung chi tiết. */
+/* Điện thoại: chỉ đọc, chữ nằm đầu phần thông tin của khung chi tiết. Phần lớn cột bị ẩn nên góc xanh nằm ở cả hàng; hàng có cả góc cam thì sang trái. */
+@media (max-width:760px){
+  .trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}
+  .trip-card tr.ph-row:has(.has-note):not(:has(.ps-mark)){background:linear-gradient(45deg,transparent 50%,var(--accent) 50%) top right/11px 11px no-repeat}
+  .trip-card tr.ph-row:has(.has-note):has(.ps-mark){background:linear-gradient(45deg,transparent 50%,var(--ps-mark) 50%) top right/11px 11px no-repeat,linear-gradient(-45deg,transparent 50%,var(--accent) 50%) top left/11px 11px no-repeat}
+}
 .ph-noted>span:last-child{white-space:pre-line}.ph-noted small{display:block;color:var(--ink-2);font-size:13px}
-@media print{.trip-list td.has-note::after{display:none}}
+@media print{.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
  * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
