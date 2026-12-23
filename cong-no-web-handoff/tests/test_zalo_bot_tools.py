@@ -812,7 +812,7 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(any("/sheet/" in url for _, url in self.opener.calls))
         self.assertNotIn("so_phieu_thu_tu_sheet", result["theo_viec"])   # phiếu từ Sheet gỡ 11/12/2026
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
-        self.assertEqual(result["theo_viec"]["so_chuyen_sheet_da_xoa"], {"so_so": 1, "so_viec": 2})
+        self.assertEqual(result["theo_viec"]["so_chuyen_booking_da_bo"], {"so_so": 1, "so_viec": 2})
         self.assertEqual([row["khach_id"] for row in result["cac_so"]], [3, 5, 2, 1, 4, 18, 13, 14, 15, 16])
         self.assertEqual(result["cac_so"][3]["viec"], {"so_chuyen_can_xem": 1})
         self.assertEqual((result["loai"], result["so_so_khong_hien"]), (None, 0))

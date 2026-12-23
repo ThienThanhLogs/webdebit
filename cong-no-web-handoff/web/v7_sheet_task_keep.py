@@ -15,6 +15,11 @@ def web_value(row: dict) -> dict:
     return {field: row.get(field) for field in ("container", "event_date", "status", "booking")}
 
 
+def dropped_rows(sync: dict) -> list[dict]:
+    """Mọi chuyến booking đã bỏ, cùng câu hỏi Xóa hay Giữ: dòng bị xóa hẳn rồi dòng bị gạch ngang (BOOKING-GACH-01)."""
+    return [*(sync.get("removed_items") or []), *(sync.get("cancelled_items") or [])]
+
+
 def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str, current: dict) -> bool:
     latest = None
     for event in sorted(ledger.get("events", []), key=lambda row: row.get("id", 0)):
@@ -62,10 +67,12 @@ def trip_identity(row: dict) -> str:
 
 
 def removed_identity(queue: dict, ledger: dict, trip: dict) -> str:
-    # Same container, including rows reassigned to another book, is related; unrelated Sheet edits are not.
+    # Same container, including rows reassigned to another book, is related; unrelated Sheet edits are not. A crossed-out row
+    # (BOOKING-GACH-01) counts as gone: deleting it later must not reopen a trip someone kept, or the machine would delete it.
     def normalize(value):
         return "".join(str(value or "").upper().split())
     related = [{k: v for k, v in row.items() if k not in ("source_row", "source_tab", "review_status", "sync_state")}
-               for row in queue["items"] if normalize(row.get("container")) == normalize(trip.get("container"))]
+               for row in queue["items"] if normalize(row.get("container")) == normalize(trip.get("container"))
+               and row.get("status") != "CANCELLED"]
     related.sort(key=lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False))
     return fingerprint({"customer_id": ledger["customer_id"], "container": normalize(trip["container"]), "rows": related})

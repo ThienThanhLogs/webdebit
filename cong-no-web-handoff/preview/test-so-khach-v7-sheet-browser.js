@@ -234,7 +234,7 @@ test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua l�
   // MAY-XOA-CHUYEN-01: máy sẽ tự xóa chuyến này, nên câu đó và nút Giữ phải có ngay trên dòng, không chỉ ở chữ rê chuột.
   assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /Sheet không còn dòng này\s*Máy tự xóa sau khoảng 1 giờ\s*Xóa trên web\s*Giữ/);
   // Cần xử lý đếm chuyến này và lọc còn đúng chuyến cùng câu hỏi ngay dưới nó.
-  assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến Sheet đã bỏ/);
+  assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến booking đã bỏ/);
   await page.locator('.todo-filter').click();
   assert.deepEqual([await row.isVisible(), await page.locator('.sheet-removed-delete').isVisible()], [true, true]);
   await page.locator('.sheet-removed-delete').focus();
@@ -264,7 +264,7 @@ test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ
   await page.locator('.sheet-removed-keep').click();
   await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
   assert.equal(await page.locator('.sheet-removed').count(), 0);
-  assert.doesNotMatch(await page.locator('.month-chip.on').getAttribute('title') ?? '', /Sheet đã bỏ/);
+  assert.doesNotMatch(await page.locator('.month-chip.on').getAttribute('title') ?? '', /booking đã bỏ/);
   await settled(page);
   assert.deepEqual(posts(world).map(([url]) => url), ['/api/v7/sheet/tasks/keep'], 'Giữ lưu trên server');
   await reload(page);
@@ -278,6 +278,25 @@ test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ
   await reload(page);
   await page.waitForSelector('[data-row="trip-11"].sheet-removed');
 }, world => removedTrip(world)));
+
+test('BOOKING-GACH-01: booking gạch ngang dòng thì báo ngay dưới chuyến, nói rõ máy không tự xóa; Giữ và Xóa như chuyến Sheet đã bỏ', async () => withPage(async ({ page, world, shot }) => {
+  const row = page.locator('[data-row="trip-11"].sheet-removed');
+  assert.match(await row.locator('xpath=following-sibling::tr[1]').innerText(), /^\s*Booking gạch ngang dòng này\s*Máy không tự xóa\s*Xóa trên web\s*Giữ\s*$/);
+  assert.match(await row.getAttribute('title'), /vẫn tính nợ tới khi bấm Xóa/);
+  assert.match(await page.locator('.month-chip.on').getAttribute('title'), /1 chuyến booking đã bỏ/);
+  await page.locator('.todo-filter').click();
+  assert.equal(await row.isVisible(), true, 'Cần xử lý giữ lại chuyến này');
+  await shot('booking-gach-ngang');
+  await page.locator('.sheet-removed-delete').click();
+  await page.locator('.row-ask .row-ask-month').waitFor();
+  await page.locator('.row-ask .row-ask-no').click();
+  assert.equal(posts(world).filter(([url]) => !url.endsWith('/preview')).length, 0, 'Thôi: chưa ghi gì');
+  await page.locator('.sheet-removed-keep').click();
+  await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
+  await settled(page);
+  const [url, body] = posts(world).at(-1);
+  assert.deepEqual([url, body.task_kind, body.target_id], ['/api/v7/sheet/tasks/keep', 'removed', 11]);
+}, world => { removedTrip(world); world.sheetSync = { ...world.sheetSync, removed_count: 0, removed_items: [], cancelled_items: world.sheetSync.removed_items }; }));
 
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');

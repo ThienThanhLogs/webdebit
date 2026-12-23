@@ -111,7 +111,7 @@ class SheetTaskKeepTests(unittest.TestCase):
             "decision": "keep_web", "request_key": "keep-test"}}
 
     def removed(self, *rows):
-        return patch.object(api, "sheet_projection", return_value={"removed_items": list(rows)})
+        return patch.object(api, "sheet_projection", return_value={"removed_items": list(rows), "cancelled_items": []})
 
     def test_latest_event_wins_independent_of_order(self):
         self.assertTrue(kept({"events": [self.event]}, "removed", "trip", 2, FINGERPRINT, self.web))
@@ -126,6 +126,14 @@ class SheetTaskKeepTests(unittest.TestCase):
         self.assertEqual(source, removed_identity(queue, self.ledger, self.trip))
         queue["items"].append({"container": "FAKE1", "booking": "NEW"})
         self.assertNotEqual(source, removed_identity(queue, self.ledger, self.trip))
+
+    def test_keep_accepts_a_trip_whose_booking_row_is_crossed_out(self):
+        runner = Mock()
+        runner.run.side_effect = [self.ledger, {"kept": True, "version": 4}]
+        crossed = {"removed_items": [], "cancelled_items": [{"trip_id": 2, "source_fingerprint": FINGERPRINT}]}
+        with patch.object(api, "sheet_projection", return_value=crossed):
+            status, _result = api.keep_sheet_task(json.dumps(self.request).encode(), runner, "actor")
+        self.assertEqual((status, runner.run.call_args.args[0]), (200, "keep_sheet_task"))
 
     def test_api_writes_web_value_from_the_server_and_replays_original_after_unknown(self):
         runner = Mock()

@@ -4636,7 +4636,8 @@ globalThis.LichSuCau = (() => {
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
     // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
-    const removedRows = data => data.sheet_sync?.removed_items ?? [];
+    // BOOKING-GACH-01: chuyến mà dòng booking bị gạch ngang báo ở đúng chỗ này, nhưng máy không tự xóa; người chọn Xóa hay Giữ.
+    const removedRows = data => [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? []).map(item => ({ ...item, crossedOut: true }))];
     const keepRequests = new Map();
     function decorateRemoved(data, active) {
       const items = active ? removedRows(data) : [];
@@ -4644,8 +4645,10 @@ globalThis.LichSuCau = (() => {
         const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
         if (!row) continue;
         row.classList.add('sheet-removed');
-        row.title = 'Booking không còn dòng này. Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ.';
-        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">Sheet không còn dòng này</span><span class="sheet-removed-when">Máy tự xóa sau khoảng 1 giờ</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
+        row.title = item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy. Chuyến vẫn tính nợ tới khi bấm Xóa trên web; chuyến có thật thì bấm Giữ.'
+          : 'Booking không còn dòng này. Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ.';
+        const [tag, when] = item.crossedOut ? ['Booking gạch ngang dòng này', 'Máy không tự xóa'] : ['Sheet không còn dòng này', 'Máy tự xóa sau khoảng 1 giờ'];
+        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">${tag}</span><span class="sheet-removed-when">${when}</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
       }
     }
     root.addEventListener('click', api.tracked(async event => {
@@ -13151,7 +13154,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       } else if (!item.existing_id) add(item.event_date, `sheet-${index}`, 'chuyến khác Sheet');
       else if (item.sync_state === 'CONFLICT') add(monthOf(item.existing_kind, item.existing_id), `${item.existing_kind}-${item.existing_id}`, 'chuyến khác Sheet');
     });
-    for (const item of data.sheet_sync?.removed_items ?? []) add(item.month, `trip-${item.trip_id}`, 'chuyến Sheet đã bỏ');
+    for (const item of [...(data.sheet_sync?.removed_items ?? []), ...(data.sheet_sync?.cancelled_items ?? [])]) add(item.month, `trip-${item.trip_id}`, 'chuyến booking đã bỏ');
     for (const month of new Set((data.booking_missing?.items ?? []).map(row => monthKey(row.date)))) {
       bookingMissing(data, month, sheetOf(data, month)).forEach((row, index) => add(month, `booking-${index}`, 'chuyến chờ vào sổ'));
     }
@@ -13672,14 +13675,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — nút "Cần xử lý (n)" của bảng chuyến (SO-KHACH-MOT-TO-01 (6)) và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
- * Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
+ * Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, booking đã bỏ, chờ vào sổ. Chỉ
  * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
-  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, Sheet không còn dòng.
+  // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, booking đã bỏ (xóa hay gạch dòng).
   const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.sheet-row-approve,.booking-missing-go';
   let todoIn = null;   // khối tháng (id) đang lọc; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;

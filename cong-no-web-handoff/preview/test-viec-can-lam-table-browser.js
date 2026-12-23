@@ -90,9 +90,9 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     const geometry = await page.locator('.page-head,.work-card').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
     assert.deepEqual(geometry[0], [76, 40, 1204, 53]);   // QUYEN-02: dải thẻ Quản trị 40px phía trên
     assert.ok(geometry[1][1] > geometry[0][1] + geometry[0][3], 'bảng nằm dưới đầu trang (hàng tab Số nợ lệch gỡ 10/12/2026)');
-    assert.match(await page.locator('tfoot').innerText(), /4 chưa giá[\s\S]*1 Sheet xóa · 6 cần xem · 3 mới/);
+    assert.match(await page.locator('tfoot').innerText(), /4 chưa giá[\s\S]*1 booking bỏ · 6 cần xem · 3 mới/);
     assert.deepEqual(await page.locator('[data-filter] .cn-count').allTextContents(), ['4', '2', '2']);
-    // Sổ Sheet xóa lên đầu, rồi sổ nhiều chuyến chưa giá; sổ chỉ còn việc khác xếp theo tên.
+    // Sổ booking bỏ lên đầu, rồi sổ nhiều chuyến chưa giá; sổ chỉ còn việc khác xếp theo tên.
     assert.deepEqual(await page.locator('.work-row .book-name').allTextContents(), ['Lộc Phát', 'An Phát', 'Bình Minh', 'Kim Ngân', 'Đông Á', 'Minh Châu', 'Nam Việt', 'Phú Quý'].map(n => `Công ty Mẫu ${n}`));
     await page.locator('[data-book="2"] .book-name').click();
     await page.locator('[data-manual-price]').first().waitFor();
@@ -221,6 +221,23 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.equal(posted[0].body.task_kind, 'removed');
       assert.equal(posted[0].body.target_id, 13);
       assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('sheet-giu')).length), 0);
+    });
+  });
+  test('BOOKING-GACH-01: chuyến booking gạch ngang ở nhóm Booking đã bỏ, nói rõ lý do; Xóa và Giữ dùng đúng lệnh cũ', async () => {
+    const posted = [];
+    const detail = { ...ledger, sheet_sync: { items: [], removed_items: [{ trip_id: 13, container: 'FAKE13', amount_vnd: '12000000', source_fingerprint: sha }],
+      cancelled_items: [{ trip_id: 14, container: 'FAKE14', status: 'confirmed', amount_vnd: '9000000', source_fingerprint: 'e'.repeat(64) }] } };
+    await withPage({ posted, ledger: detail }, async page => {
+      await page.locator('[data-book="2"] .book-name').click();
+      const group = page.locator('.detail-group.danger');
+      assert.match(await group.innerText(), /Booking đã bỏ\s*2 chuyến[\s\S]*FAKE13[\s\S]*Sheet không còn dòng này[\s\S]*FAKE14[\s\S]*Booking gạch ngang dòng này/);
+      await page.locator('[data-remove-trip="14"]').click();
+      assert.match(await page.locator('.action-description').innerText(), /100\.000\.000 đ → 91\.000\.000 đ/);
+      await page.locator('[data-action-cancel]').click();
+      await page.locator('[data-keep-trip="14"]').click();
+      await page.locator('[data-action-write]').click();
+      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
+      assert.deepEqual(posted.map(row => [row.route, row.body.task_kind, row.body.target_id]), [['/api/v7/sheet/tasks/keep', 'removed', 14]]);
     });
   });
   test('Đã xem, hết báo: nút ở dòng PS/chuyến máy không ghi được, ghi theo dấu vân không cần chuyến, mất mạng gửi lại cùng khóa', async () => {
@@ -629,7 +646,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
   // AUDIT-UX-1217. Mọi cột của dòng Cộng bằng tổng các ô đang hiện, ở cả bốn chế độ lọc.
   test('QT-02: dòng Cộng và đầu bảng theo đúng các sổ đang xem; loại việc không có ở bộ lọc ghi 0; bỏ lọc về tổng cả bảng', async () => withPage(designFixture(), async page => {
     const read = () => page.evaluate(() => {
-      const add = (map, text) => { for (const [, n, word] of text.matchAll(/(\d+) (chưa giá|Sheet xóa|cần xem|mới|phụ phí|ô chữ)/g)) map[word] = (map[word] ?? 0) + Number(n); return map; };
+      const add = (map, text) => { for (const [, n, word] of text.matchAll(/(\d+) (chưa giá|booking bỏ|cần xem|mới|phụ phí|ô chữ)/g)) map[word] = (map[word] ?? 0) + Number(n); return map; };
       const cells = [...document.querySelectorAll('.work-row .work-pill')].map(node => { const n = node.querySelector('.cn-count')?.textContent ?? ''; return `${n} ${node.textContent.slice(n.length)}`; });
       return { rows: cells.reduce(add, {}), foot: add({}, [...document.querySelectorAll('tfoot td')].map(td => td.textContent).join(' · ')),
         label: document.querySelector('tfoot th').textContent, head: document.querySelector('.band-count').textContent, n: document.querySelectorAll('.work-row').length };

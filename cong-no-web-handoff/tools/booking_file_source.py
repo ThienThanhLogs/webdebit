@@ -30,7 +30,7 @@ import re
 import unicodedata
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 import webdebit_export_connector as connector
@@ -40,8 +40,11 @@ API = "https://sheets.googleapis.com/v4/spreadsheets"
 FIRST_MONTH = (2025, 12)
 # Tên tab tháng sau khi bỏ dấu, viết hoa (`month_key`): "THÁNG 12/2026", "Tháng 01/2027", "THANG 1-2027" đều là một tháng.
 MONTH_TAB = re.compile(r"THANG\s*(\d{1,2})\s*[/.-]\s*(\d{4})")
-CONTAINER_HEADER = "SỐ CONT"   # cột so giữa hai lượt đọc; có ở cả tab tháng lẫn tab "CONT BỘ"
-READ_ATTEMPTS = 2   # file đổi giữa hai lượt đọc thì đọc lại cả hai một lần
+CONTAINER_HEADER = "SỐ CONT"   # cột so giữa các lượt đọc; có ở cả tab tháng lẫn tab "CONT BỘ"
+# BOOKING-GACH-01: dòng bị gạch ngang là chuyến đã hủy, khi mọi ô có chữ ở ba cột này đều gạch (có ở cả tab tháng lẫn "CONT BỘ").
+STRUCK_HEADERS = (CONTAINER_HEADER, "CHỦ HÀNG", "NGÀY ĐÓNG HÀNG")
+STRUCK_FIELDS = "sheets(properties(title),data(startColumn,rowData(values(formattedValue,effectiveFormat(textFormat(strikethrough))))))"
+READ_ATTEMPTS = 2   # file đổi giữa các lượt đọc thì đọc lại tất cả một lần
 MONTH_RANGE = "A1:AZ"   # như IMPORTRANGE của CONT_NGUON
 ROAD_TAB, ROAD_RANGE = "CONT BỘ", "A1:X"   # như IMPORTRANGE của CONT_BO
 # Cột bắt buộc của tab tháng, đủ ở cả 13 tab 12/2025–12/2026 (đo 2/12/2026). Tên sau khi viết hoa, gộp khoảng trắng.
@@ -175,8 +178,10 @@ def follow_ship(group: dict[str, Any] | None, cell: dict[str, str]) -> tuple[dic
     return group, ship
 
 
-def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, Any]], set[str]]:
-    """Dòng chuyến của một tab tháng từ lưới `text_grid` (chưa gán source_row và trạng thái) và các cột tùy chọn tab có."""
+def parse_month_rows(tab: str, grid: list[list[str]], struck: Collection[int] = ()) -> tuple[list[dict[str, Any]], set[str]]:
+    """Dòng chuyến của một tab tháng từ lưới `text_grid` (chưa gán source_row và trạng thái) và các cột tùy chọn tab có.
+
+    `struck`: số dòng trên tab bị gạch ngang (`struck_lines`); dòng đó mang `struck` để `mark_source_statuses` đặt CANCELLED."""
     if len(grid) < 2:   # tab mới tạo chưa có dòng: không có chuyến, không phải lỗi
         return [], set()
     header = [header_name(cell) for cell in grid[0]]
@@ -204,6 +209,7 @@ def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, An
             "source_tab": tab, "source_line": str(line), "source_flag": "",
             **{field: cell.get(field, "").strip() for field in connector.OPTIONAL_SOURCE_COLUMNS},
             **ship,
+            **({"struck": True} if line in struck else {}),
         })
     return rows, set(extra)
 
@@ -263,18 +269,78 @@ def moved_line(shown: list[list[Any]], raw: list[list[Any]]) -> int | None:
     return None
 
 
-def read_grids(spreadsheet_id: str, access_token: str, opener: Callable[..., Any],
-               ranges: list[str]) -> tuple[list[list[list[str]]], list[Any]]:
-    """Lưới `text_grid` của từng vùng (hai lượt đọc: chữ hiển thị, giá trị gốc) và dữ liệu đã đọc để tính sha256.
+def column_letter(index: int) -> str:
+    return (chr(64 + index // 26) if index >= 26 else "") + chr(65 + index % 26)
 
-    Hai lượt cách nhau vài giây; người nhập sửa file giữa hai lượt thì cột "SỐ CONT" lệch (`moved_line`): đọc lại cả hai lượt, quá
-    READ_ATTEMPTS vẫn lệch thì dừng, bản chụp trước giữ nguyên, lượt timer sau đọc lại."""
+
+def struck_columns(spreadsheet_id: str, access_token: str, opener: Callable[..., Any], tabs: list[str],
+                   shown: list[list[list[Any]]]) -> list[dict[str, list[dict[str, Any]]]]:
+    """Ô (chữ, định dạng gạch ngang) của các cột STRUCK_HEADERS ở từng tab, đủ số dòng của lượt đọc chữ (BOOKING-GACH-01).
+
+    `values:batchGet` không trả định dạng, nên đọc bằng `spreadsheets.get` với đúng ba cột. Tab trống hay thiếu cột thì bỏ qua: bước đọc
+    tiêu đề sau đó tự dừng. Google bỏ `startColumn` khi là cột A."""
+    columns = [{name: header.index(name) for name in STRUCK_HEADERS if name in header}
+               for grid in shown for header in [[header_name(cell) for cell in grid[0]] if len(grid) > 1 else []]]
+    ranges = [a1(tab, f"{column_letter(c)}1:{column_letter(c)}{len(grid)}")
+              for tab, grid, found in zip(tabs, shown, columns, strict=True) for c in found.values()]
+    if not ranges:
+        return [{} for _ in tabs]
+    query = urllib.parse.urlencode([("ranges", item) for item in ranges] + [("fields", STRUCK_FIELDS)])
+    payload = _get_json(f"{API}/{_check_id(spreadsheet_id)}?{query}", access_token, opener)
+    by_tab = {sheet["properties"]["title"]: {block.get("startColumn", 0): block.get("rowData", []) for block in sheet.get("data", [])}
+              for sheet in payload.get("sheets", [])}
+    out = []
+    for tab, found in zip(tabs, columns, strict=True):
+        blocks = by_tab.get(tab, {})
+        if any(c not in blocks for c in found.values()):   # không biết ô nào bị gạch thì dừng, không coi là không gạch
+            raise ValueError(f"booking tab format missing: {tab.strip()}")
+        out.append({name: [(row.get("values") or [{}])[0] for row in blocks[c]] for name, c in found.items()})
+    return out
+
+
+def struck_lines(cells: dict[str, list[dict[str, Any]]]) -> list[int]:
+    """Số dòng trên tab bị gạch ngang: mọi ô có chữ ở các cột STRUCK_HEADERS đều gạch. Gạch lẻ một ô hay vài chữ trong ô thì không tính
+    (Google chỉ đặt `strikethrough` của ô khi cả ô bị gạch). Dòng tiêu đề không tính."""
+    out = []
+    for r in range(1, max(map(len, cells.values()), default=0)):
+        row = [column[r] for column in cells.values() if r < len(column) and str(column[r].get("formattedValue") or "").strip()]
+        if row and all(((cell.get("effectiveFormat") or {}).get("textFormat") or {}).get("strikethrough") for cell in row):
+            out.append(r + 1)
+    return out
+
+
+def struck_moved_line(grid: list[list[Any]], cells: dict[str, list[dict[str, Any]]]) -> int | None:
+    """Như `moved_line`, giữa lượt đọc chữ và lượt đọc định dạng: lệch dòng là gạch nhầm chuyến khác."""
+    if CONTAINER_HEADER not in cells:
+        return None
+    column = [header_name(cell) for cell in grid[0]].index(CONTAINER_HEADER)
+    found = cells[CONTAINER_HEADER]
+    for r in range(len(grid)):
+        text = found[r].get("formattedValue") if r < len(found) else ""
+        if connector.normalize_container(cell_text(_cell(grid, r, column))) != connector.normalize_container(cell_text(text)):
+            return r + 1
+    return None
+
+
+def read_grids(spreadsheet_id: str, access_token: str, opener: Callable[..., Any], tabs: list[str],
+               cells: str) -> tuple[list[list[list[str]]], list[list[int]], list[Any]]:
+    """Lưới `text_grid` của vùng `cells` ở từng tab, số dòng bị gạch ngang của từng tab và dữ liệu đã đọc để tính sha256.
+
+    Ba lượt đọc (chữ hiển thị, giá trị gốc, định dạng) cách nhau vài giây; người nhập sửa file ở giữa thì cột "SỐ CONT" lệch
+    (`moved_line`, `struck_moved_line`): đọc lại tất cả, quá READ_ATTEMPTS vẫn lệch thì dừng, bản chụp trước giữ nguyên, lượt timer sau
+    đọc lại."""
+    ranges = [a1(tab, cells) for tab in tabs]
     for _ in range(READ_ATTEMPTS):
         shown = batch_values(spreadsheet_id, access_token, opener, ranges, "shown")
         raw = batch_values(spreadsheet_id, access_token, opener, ranges, "raw")
         moved = [(item, line) for item, s, r in zip(ranges, shown, raw, strict=True) if (line := moved_line(s, r))]
+        if moved:
+            continue
+        formats = struck_columns(spreadsheet_id, access_token, opener, tabs, shown)
+        moved = [(item, line) for item, s, f in zip(ranges, shown, formats, strict=True) if (line := struck_moved_line(s, f))]
         if not moved:
-            return [text_grid(s, r) for s, r in zip(shown, raw, strict=True)], [shown, raw]
+            struck = [struck_lines(found) for found in formats]
+            return [text_grid(s, r) for s, r in zip(shown, raw, strict=True)], struck, [shown, raw, struck]
     item, line = moved[0]
     raise ValueError(f"booking file changed between reads: {item} row {line}")
 
@@ -289,12 +355,12 @@ def read_booking(booking_id: str, access_token: str, mapping_id: str,
     tabs = month_tabs(sheet_titles(booking_id, access_token, opener))
     if not tabs:
         raise ValueError("booking month tabs missing")
-    grids, read = read_grids(booking_id, access_token, opener, [a1(tab, MONTH_RANGE) for tab in tabs])
+    grids, struck, read = read_grids(booking_id, access_token, opener, tabs, MONTH_RANGE)
     rows: list[dict[str, Any]] = []
     present: set[str] = set()
     per_tab: dict[str, int] = {}
-    for tab, grid in zip(tabs, grids, strict=True):
-        tab_rows, extra = parse_month_rows(tab, grid)
+    for tab, grid, lines in zip(tabs, grids, struck, strict=True):
+        tab_rows, extra = parse_month_rows(tab, grid, lines)
         rows += tab_rows
         present |= extra
         per_tab[tab] = len(tab_rows)
@@ -314,7 +380,7 @@ def read_booking(booking_id: str, access_token: str, mapping_id: str,
 
 def read_booking_road(booking_id: str, access_token: str, opener: Callable[..., Any] = urllib.request.urlopen) -> dict[str, Any]:
     """road.json từ tab "CONT BỘ" của file booking; cùng khóa với `read_road`."""
-    grids, read = read_grids(booking_id, access_token, opener, [a1(ROAD_TAB, ROAD_RANGE)])
-    rows = connector.parse_road_values(grids[0])
+    grids, struck, read = read_grids(booking_id, access_token, opener, [ROAD_TAB], ROAD_RANGE)
+    rows = connector.parse_road_values(grids[0], struck[0])
     return {"source": {"spreadsheet_id": booking_id, "range": a1(ROAD_TAB, ROAD_RANGE)}, "rows": rows,
             "row_count": len(rows), "sha256": _sha256({"road": read})}

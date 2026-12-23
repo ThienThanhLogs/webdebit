@@ -867,6 +867,19 @@ class AutoRemovedTests(unittest.TestCase):
     def books(self, *ids):
         return {1: {"removed": {"trip_ids": list(ids)}}}
 
+    def test_a_trip_crossed_out_on_the_booking_is_counted_but_never_given_to_the_machine(self):
+        # BOOKING-GACH-01: người chọn Xóa hay Giữ; máy không tự xóa dù đã quá một giờ.
+        crossed = {"trip_id": 77, "container": "CROSS77", "event_date": "2026-12-03", "month": "2026-12-01", "amount_vnd": "500"}
+        sync = {"snapshot_sha256": "e" * 64, "items": [], "removed_items": [], "cancelled_items": [crossed]}
+        book = v7_inbox.summarize(1, projection(sheet_sync=sync))
+        self.assertEqual(book["removed"], {"count": 1, "amount_vnd": "500", "trip_ids": []})
+        self.inbox._removal_due({1: book})
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS
+        self.assertEqual(self.inbox._removal_due({1: book}), {})
+        with patch.object(v7_inbox, "sheet_projection", return_value=sync):
+            self.inbox._auto_removed(self.runner, 1, {77})   # dòng vừa bị gạch giữa lúc tính và lúc xóa
+        self.assertNotIn("delete_trip", [call[0] for call in self.calls])
+
     def test_due_only_after_an_hour_and_a_trip_back_on_booking_starts_over(self):
         self.assertEqual(self.inbox._removal_due(self.books(12, 10)), {})
         self.now += v7_inbox.REMOVE_AFTER_SECONDS - 1

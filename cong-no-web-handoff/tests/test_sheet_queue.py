@@ -690,6 +690,82 @@ class RemovedSheetTripTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(states(rows, trips), expected)
 
+    def crossed(self, container, date, booking=None, customer_id=7):
+        return {**self.ready(container, date, booking, customer_id), "status": "CANCELLED", "review_status": "CANCELLED"}
+
+    def ids(self, rows, trips, events=(), customer_id=7):
+        """(chuyến máy được xóa, chuyến chờ người chọn)."""
+        result = project_customer({"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *rows]},
+                                  {"customer_id": customer_id, "trips": trips, "legacy_rows": [], "events": list(events)})
+        return tuple([item["trip_id"] for item in result[key]] for key in ("removed_items", "cancelled_items"))
+
+    def test_a_crossed_out_row_is_never_a_new_trip(self):
+        """BOOKING-GACH-01: dòng booking bị gạch ngang là chuyến đã hủy."""
+        result = self.project([self.crossed("GONE1", "2026-12-17"), self.ready("KEEP1", "2026-12-17")], [])
+        self.assertEqual(([item["container"] for item in result["items"]], result["new_count"]), (["KEEP1"], 1))
+
+    def test_a_trip_whose_row_is_crossed_out_waits_for_a_person_and_the_machine_never_gets_it(self):
+        trips = [self.trip(9, "CROSS1", "2026-12-17"), self.trip(10, "GONE1", "2026-12-17"),
+                 self.trip(11, "CROSS2", "2026-12-01", "BK9")]
+        rows = [self.crossed("CROSS1", "2026-12-18"), self.crossed("CROSS2", "2026-12-17", "BK9")]
+        self.assertEqual(self.ids(rows, trips), ([10], [9, 11]))
+
+    def test_a_live_row_wins_over_a_crossed_out_one(self):
+        trips = [self.trip(9, "BOTH1", "2026-12-17")]
+        rows = [self.crossed("BOTH1", "2026-12-17"), self.ready("BOTH1", "2026-12-19")]
+        self.assertEqual(self.ids(rows, trips), ([], []))
+        # Dòng còn sống thuộc sổ khác nhận chắc thì không giữ chuyến ở sổ này: đúng ca 23/12/2026.
+        moved = {**self.ready("BOTH1", "2026-12-20", customer_id=8), "book_match": "COMMODITY_OK"}
+        self.assertEqual(self.ids([rows[0], moved], trips), ([], [9]))
+
+    def test_a_kept_trip_stays_kept_when_the_crossed_out_row_is_deleted_later(self):
+        """Người bấm Giữ, rồi đối tác dọn file xóa hẳn dòng đã gạch: máy không được coi là chuyến mới mất mà xóa."""
+        trip = self.trip(9, "CROSS1", "2026-12-17", "BK1")
+        crossed = [self.crossed("CROSS1", "2026-12-17", "BK1")]
+        queue = {"snapshot_sha256": "c" * 64, "items": [self.ready("KEEP1", "2026-10-20"), *crossed]}
+        item = project_customer(queue, {"customer_id": 7, "trips": [trip], "legacy_rows": []})["cancelled_items"][0]
+        event = {"id": 1, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_removed", "target": {"kind": "trip", "id": 9}, "sheet_value": item["source_fingerprint"],
+            "target_value": {"container": "CROSS1", "event_date": "2026-12-17", "status": "confirmed", "booking": "BK1"}}}
+        self.assertEqual(self.ids(crossed, [trip]), ([], [9]))
+        self.assertEqual(self.ids(crossed, [trip], [event]), ([], []))
+        self.assertEqual(self.ids([], [trip], [event]), ([], []))
+        self.assertEqual(self.ids([], [trip]), ([9], []))   # chưa ai bấm Giữ: xóa hẳn dòng thì theo MAY-XOA-CHUYEN-01 như cũ
+
+    def test_a_trip_assigned_by_hand_is_reported_when_its_row_is_crossed_out(self):
+        from v7_sheet_task_keep import trip_identity
+        row = self.ready("CROSS1", "2026-12-17", customer_id=8)
+        event = {"id": 1, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_assignment", "sheet_value": trip_identity(row), "target": {"kind": "trip", "id": 9}}}
+        trips = [self.trip(9, "CROSS1", "2026-12-17")]
+        self.assertEqual(self.ids([row], trips, [event]), ([], []))
+        self.assertEqual(self.ids([self.crossed("CROSS1", "2026-12-17", customer_id=8)], trips, [event]), ([], [9]))
+
+    def test_a_crossed_out_row_never_renames_the_container_of_a_trip(self):
+        """MAY-SUA-CONT-01 chỉ khi dòng cũ không còn: dòng cũ bị gạch thì dòng mới là chuyến mới, chuyến cũ chờ người chọn."""
+        result = self.project([self.crossed("OLD1", "2026-12-17", "BK1"), self.ready("NEW1", "2026-12-17", "BK1")],
+                              [self.trip(9, "OLD1", "2026-12-17", "BK1")])
+        self.assertEqual([(item["container"], item["sync_state"]) for item in result["items"]], [("NEW1", "NEW")])
+        self.assertEqual([item["trip_id"] for item in result["cancelled_items"]], [9])
+
+    def test_the_original_case_the_other_book_opens_once_the_cancelled_trip_is_deleted(self):
+        """Ca 23/12/2026 bằng dữ liệu giả: rớt tàu, dòng cũ ở sổ 8 bị gạch, dòng mới cùng container ở sổ 7."""
+        # Dòng mới lệch đúng 3 ngày và chưa chắc sổ (mặt hàng khác sổ mặc định của khách), y như file thật.
+        rows = [self.crossed("SAME1", "2026-12-17", "BKOLD", customer_id=8),
+                {**self.ready("SAME1", "2026-12-20", "BKNEW"), "book_match": "COMMODITY_MISMATCH"}]
+        old = self.trip(9, "SAME1", "2026-12-17", "BKOLD")
+        self.assertEqual(self.ids(rows, [old], customer_id=8), ([], [9]))
+        # Chuyến của chính dòng mới, đã ở một sổ khác của khách 7: dòng bị gạch cùng container không được báo nhầm chuyến này.
+        self.assertEqual(self.ids(rows, [self.trip(12, "SAME1", "2026-12-20", "BKNEW")], customer_id=6), ([], []))
+        # Hai dòng giống chuyến như nhau thì dòng còn sống thắng; không có dòng bị gạch thì luật giữ chuyến cũ không đổi.
+        level = [self.crossed("SAME1", "2026-12-17", "BKOLD", customer_id=8), {**rows[1], "event_date": "2026-12-17", "booking": "BKOLD"}]
+        self.assertEqual(self.ids(level, [old], customer_id=8), ([], []))
+        self.assertEqual(self.ids(rows[1:], [old], customer_id=8), ([], []))
+        queue, book = {"snapshot_sha256": "c" * 64, "items": rows}, {"customer_id": 7, "trips": [], "legacy_rows": []}
+        blocked = project_customer(queue, book, {"SAME1"})["items"][0]
+        self.assertEqual((blocked["sync_state"], blocked["sync_reason"]), ("CONFLICT", "OTHER_CUSTOMER"))
+        self.assertEqual(project_customer(queue, book, set())["items"][0]["sync_state"], "NEW")
+
     def test_non_ready_row_keeps_trip_and_empty_snapshot_reports_nothing(self):
         # TEN-MAT-HANG-01 (A): dòng thiếu thông tin (ô chủ hàng trống...) vẫn là booking còn dòng, chuyến ở lại.
         invalid = {**self.ready("ABC1", "2026-10-20"), "status": "INVALID", "review_status": "INVALID"}

@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import re
 import sys
 import unittest
 import urllib.parse
@@ -38,8 +39,25 @@ class Shown:
         self.raw, self.text = raw, text
 
 
+class Struck:
+    """Ô bị gạch ngang (BOOKING-GACH-01); chữ và giá trị gốc như ô bên trong."""
+
+    def __init__(self, cell):
+        self.cell = cell
+
+
+def strike(row, *columns):
+    """Gạch ngang mọi ô của dòng, hoặc chỉ các ô ở `columns`."""
+    return [Struck(cell) if not columns or index in columns else cell for index, cell in enumerate(row)]
+
+
+def plain(cell):
+    return cell.cell if isinstance(cell, Struck) else cell
+
+
 def render(values, mode):
     """Lưới như values:batchGet trả: "raw" là giá trị gốc, "shown" là chữ hiển thị (số không định dạng thì hiện như số)."""
+    values = [[plain(cell) for cell in row] for row in values]
     if mode == "raw":
         return [[cell.raw if isinstance(cell, Shown) else cell for cell in row] for row in values]
     return [[cell.text if isinstance(cell, Shown) else booking.cell_text(cell) for cell in row] for row in values]
@@ -64,6 +82,24 @@ class Sheets:
     def __init__(self, tabs, mapping=MAPPING):
         self.tabs, self.mapping, self.urls = tabs, mapping, []
 
+    def formats(self, ranges):
+        """Như spreadsheets.get: theo thứ tự tab của file, cột A không có `startColumn`, ô trống không có `formattedValue`."""
+        found = {title: [] for title in self.tabs}
+        for item in ranges:
+            title, letters, last = re.fullmatch(r"'(.*)'!([A-Z]+)1:[A-Z]+(\d+)", item).groups()
+            title, column = title.replace("''", "'"), 0
+            for letter in letters:
+                column = column * 26 + ord(letter) - 64
+            grid, rows = self.tabs[title][:int(last)], []
+            for row, shown in zip(grid, render(grid, "shown"), strict=True):
+                if column > len(row) or shown[column - 1] == "":
+                    rows.append({})
+                    continue
+                struck = {"strikethrough": isinstance(row[column - 1], Struck)}
+                rows.append({"values": [{"formattedValue": shown[column - 1], "effectiveFormat": {"textFormat": struck}}]})
+            found[title].append({**({"startColumn": column - 1} if column > 1 else {}), "rowData": rows})
+        return [{"properties": {"title": title}, "data": data} for title, data in found.items() if data]
+
     def __call__(self, request, timeout):
         self.urls.append(request.full_url)
         assert request.get_header("Authorization") == "Bearer token"
@@ -77,6 +113,9 @@ class Sheets:
                                     for item, grid in zip(query["ranges"], grids, strict=True)]}
         elif "/values/" in url.path:
             body = {"values": self.mapping}
+        elif "ranges" in query:
+            assert query["fields"] == [booking.STRUCK_FIELDS]
+            body = {"sheets": self.formats(query["ranges"])}
         else:
             body = {"sheets": [{"properties": {"title": title}} for title in self.tabs]}
         payload = json.dumps(body).encode()
@@ -249,15 +288,15 @@ class BookingFileSourceTests(unittest.TestCase):
 
 
 class Editing(Sheets):
-    """Người nhập sửa file ngay sau lượt đọc chữ hiển thị (`times` lượt đầu), trước lượt đọc giá trị gốc."""
+    """Người nhập sửa file ngay sau lượt đọc chữ hiển thị (`times` lượt đầu), trước lượt đọc giá trị gốc; `after` đổi lượt đọc đó."""
 
-    def __init__(self, tabs, edit, times=1):
+    def __init__(self, tabs, edit, times=1, after="valueRenderOption=FORMATTED_VALUE"):   # không khớp "UNFORMATTED_VALUE"
         super().__init__(tabs)
-        self.edit, self.left = edit, times
+        self.edit, self.left, self.after = edit, times, after
 
     def __call__(self, request, timeout):
         response = super().__call__(request, timeout)
-        if self.left and "valueRenderOption=FORMATTED_VALUE" in request.full_url:   # không khớp "UNFORMATTED_VALUE"
+        if self.left and self.after in request.full_url:
             self.left -= 1
             self.edit(self.tabs)
         return response
@@ -309,6 +348,81 @@ class TwoReadsTests(unittest.TestCase):
         self.assertEqual(booking.moved_line([header, ["FAKU1"], ["FAKU2"]], [header, ["FAKU2"]]), 2)
         self.assertIsNone(booking.moved_line([["KHÁC"], ["x"]], [["KHÁC"], ["y"]]))   # không có cột: bước đọc tiêu đề tự dừng
         self.assertIsNone(booking.moved_line([], []))
+
+
+
+class CrossedOutRowTests(unittest.TestCase):
+    """BOOKING-GACH-01 (23/12/2026): dòng bị gạch ngang trên file booking là chuyến đã hủy."""
+
+    TAB, OLD_TAB = "THÁNG 12/2026", "THÁNG 12/2025"
+
+    def row(self, number, header=NEW_HEADER, day="2026-12-17", **cells):
+        return trip(header, **{"container": f"FAKU{number:07d}", "owner": "Khách A", "date": serial(day), **cells})
+
+    def read(self, rows, opener=Sheets, header=NEW_HEADER, **options):
+        sheets = opener({"THÁNG 11/2026": [NEW_HEADER], self.TAB: [list(header), *rows]}, **options)
+        return booking.read_booking("booking-id", "token", "mapping-id", opener=sheets), sheets
+
+    def statuses(self, *rows):
+        return [row["status"] for row in self.read(rows)[0]["rows"]]
+
+    def test_a_fully_crossed_out_row_is_cancelled_and_carries_no_extra_key(self):
+        snapshot, sheets = self.read([strike(self.row(1)), self.row(2)])
+        self.assertEqual([row["status"] for row in snapshot["rows"]], ["CANCELLED", "READY"])
+        self.assertEqual(list(snapshot["rows"][0]), list(snapshot["rows"][1]))   # cùng khóa: không lọt `struck` ra bản chụp
+        self.assertEqual(sum("strikethrough" in url for url in sheets.urls), 1)   # một lượt cho mọi tab
+
+    def test_one_crossed_out_cell_does_not_cancel_the_trip(self):
+        container, day = NEW_HEADER.index("SỐ CONT"), NEW_HEADER.index("Ngày đóng hàng")
+        self.assertEqual(self.statuses(strike(self.row(1), container), strike(self.row(2), container, day),
+                                       strike(self.row(3), NEW_HEADER.index("BOOKING"))), ["READY"] * 3)
+
+    def test_blank_cells_do_not_keep_a_crossed_out_row_alive(self):
+        # Việc chưa có số container (đội xe "sắp tới") cũng hủy được.
+        self.assertEqual(self.statuses(strike(self.row(1, container="")), strike(self.row(2, owner=""))), ["CANCELLED"] * 2)
+
+    def test_a_crossed_out_row_does_not_make_the_live_row_a_duplicate(self):
+        self.assertEqual(self.statuses(strike(self.row(1)), self.row(1, owner="Khách B")), ["CANCELLED", "READY"])
+        self.assertEqual(self.statuses(self.row(1), self.row(1)), ["DUPLICATE"] * 2)
+
+    def test_crossing_out_a_row_changes_the_snapshot_hash(self):
+        # Chữ trên file không đổi: thiếu phần gạch trong sha256 thì web tưởng booking đứng yên.
+        self.assertNotEqual(self.read([self.row(1)])[0]["sha256"], self.read([strike(self.row(1))])[0]["sha256"])
+
+    def test_columns_are_found_by_name_past_column_z(self):
+        header = ["Cột thử"] * 30 + NEW_HEADER
+        rows = [[""] * 30 + strike(self.row(1)), [""] * 30 + self.row(2)]
+        self.assertEqual([row["status"] for row in self.read(rows, header=header)[0]["rows"]], ["CANCELLED", "READY"])
+        self.assertEqual([booking.column_letter(index) for index in (0, 25, 26, 51, 52)], ["A", "Z", "AA", "AZ", "BA"])
+
+    def test_a_row_deleted_before_the_format_read_is_read_again(self):
+        # Lệch một dòng là gạch nhầm chuyến khác: chuyến 2 còn sống không được thành CANCELLED.
+        rows = [self.row(1), self.row(2), strike(self.row(3))]
+        snapshot, sheets = self.read(rows, opener=Editing, edit=lambda tabs: tabs[self.TAB].pop(1), after="UNFORMATTED_VALUE")
+        self.assertEqual([(row["container"], row["status"]) for row in snapshot["rows"]],
+                         [("FAKU0000002", "READY"), ("FAKU0000003", "CANCELLED")])
+        self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 4)
+        with self.assertRaisesRegex(ValueError, r"changed between reads: 'THÁNG 12/2026'!A1:AZ row 2"):
+            self.read(rows, opener=Editing, edit=lambda tabs: tabs[self.TAB].pop(1), after="UNFORMATTED_VALUE", times=2)
+
+    def test_an_unreadable_format_stops_the_read_instead_of_counting_as_not_crossed_out(self):
+        class NoFormats(Sheets):
+            def formats(self, ranges):
+                return super().formats(ranges)[:0]
+        with self.assertRaisesRegex(ValueError, "booking tab format missing: THÁNG 12/2026"):
+            self.read([strike(self.row(1))], opener=NoFormats)
+
+    def test_road_rows_crossed_out_are_cancelled(self):
+        def road(container, **cells):
+            row = [""] * len(ROAD_HEADER)
+            values = {"SỐ CONT": container, "NGÀY ĐÓNG HÀNG": "/", "NGÀY KHỞI HÀNH": serial("2026-12-17"), "SỐ XE": "64C-00001",
+                      "CỬA KHẨU": "Cửa Thử", "CHỦ HÀNG": "Khách A", **cells}
+            for name, value in values.items():
+                row[ROAD_HEADER.index(name)] = value
+            return row
+        sheets = Sheets({"CONT BỘ": [ROAD_HEADER, strike(road("FAKU1000001")), road("FAKU1000001"), road("FAKU1000002")]})
+        snapshot = booking.read_booking_road("booking-id", "token", opener=sheets)
+        self.assertEqual([row["status"] for row in snapshot["rows"]], ["CANCELLED", "READY", "READY"])
 
 
 if __name__ == "__main__":

@@ -356,13 +356,27 @@ class RoadProjectionApiTests(unittest.TestCase):
         book = ledger(trips=[trip(5, "FAKU1000001"), trip(6, "FAKU1000009"), trip(7, "FAKU1000008", note="tay")])
         book["events"] = []
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
-            self.assertEqual([row["trip_id"] for row in v7_api_sheet.road_removed(book)], [6])
-            self.assertEqual(v7_api_sheet.road_removed(ledger(trips=[trip(7, "FAKU1000008", note="tay")])), [])
+            self.assertEqual([[row["trip_id"] for row in rows] for rows in v7_api_sheet.road_removed(book)], [[6], []])
+            self.assertEqual(v7_api_sheet.road_removed(ledger(trips=[trip(7, "FAKU1000008", note="tay")])), ([], []))
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(Path(self.dir.name) / "none.json")):
-            self.assertEqual(v7_api_sheet.road_removed(book), [])   # chưa có road.json: không báo gì
+            self.assertEqual(v7_api_sheet.road_removed(book), ([], []))   # chưa có road.json: không báo gì
         self.road.write_text("{", encoding="utf-8")
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
-            self.assertEqual(v7_api_sheet.road_removed(book), [])   # road.json hỏng: không đoán
+            self.assertEqual(v7_api_sheet.road_removed(book), ([], []))   # road.json hỏng: không đoán
+
+    def test_road_row_crossed_out_is_not_new_and_its_trip_waits_for_a_person(self):
+        # BOOKING-GACH-01: tab CONT BỘ cũng có dòng bị gạch ngang.
+        data = json.loads(self.road.read_text(encoding="utf-8"))
+        for row in data["rows"]:
+            row["status"] = "CANCELLED" if row["container"] == "FAKU1000001" else row["status"]
+        self.road.write_text(json.dumps(data), encoding="utf-8")
+        gone = {"id": 5, "container": "FAKU1000001", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)), \
+                patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(self.prices)):
+            items = v7_api_sheet.road_projection(self.runner, ledger(), "t")["items"]
+            removed, cancelled = v7_api_sheet.road_removed({**ledger(trips=[gone]), "events": []})
+        self.assertNotIn("FAKU1000001", [item["container"] for item in items])
+        self.assertEqual((removed, [row["trip_id"] for row in cancelled]), ([], [5]))
 
     def test_paste_keeps_the_road_source_and_note(self):
         pasted = []

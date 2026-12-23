@@ -12,7 +12,7 @@ const dashboard = { as_of: today, todo: { missing_price: [{ customer_id: 1, coun
 const book = (id, extra = {}) => ({ customer_id: id, version: 1, removed: 0, trips_new: 0, trips_check: 0, ps: 0, text_diff: 0, ...extra });
 const inbox = { state: 'ready', sheet_at: `${today}T07:00:00+07:00`, computed_at: `${today}T07:01:00+07:00`, failed: [], debt_sheet_off: '2026-12-01',
   auto: { today_count: 0, today_trips: 2, today_ps: 0, today_table: 0 },
-  books: [book(2, { trips_new: 2 }), book(3, { ps: { ready: 0, review: 1 } }), book(4, { ps: { ready: 1, review: 2 }, trips_check: { count: 1 } }), book(6, { ps: { ready: 0, review: 1 } }), book(7, { trips_new: 1 })] };
+  books: [book(2, { trips_new: 2 }), book(3, { ps: { ready: 0, review: 1 } }), book(4, { ps: { ready: 1, review: 2 }, trips_check: { count: 1 }, removed: { count: 1 } }), book(6, { ps: { ready: 0, review: 1 } }), book(7, { trips_new: 1 })] };
 const fp = n => String(n).repeat(64).slice(0, 64);
 const trip = (id, date, origin, destination, extra = {}) => ({ id, container: `MAUU${String(1000000 + id)}`, event_date: date, month: `${date.slice(0, 7)}-01`, status: 'confirmed',
   unit_price_vnd: null, other_fee_vnd: null, editable: true, origin, destination, shipper: 'TT MẪU', ...extra });
@@ -30,7 +30,9 @@ const ledgers = {
     sheet_sync: { items: [], removed_items: [], booking_prices: bookingPrices },
     ps_fees: { snapshot_sha256: fp('d'), ready: [], review: [{ status: 'NEED_HEALTH', message: 'PS đánh dấu Health cert — nhập giá tay', container: 'MAUU1000340', date: day(6), target_kind: 'trip', target_id: 340, month, source_fingerprint: fp('1'), keepable: true }] } },
   4: { trips: [trip(401, day(8), 'KHO MẪU A', 'CẢNG MẪU 1')],
-    sheet_sync: { snapshot_sha256: fp('a'), removed_items: [], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
+    // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 406.
+    sheet_sync: { snapshot_sha256: fp('a'), removed_items: [], cancelled_items: [{ trip_id: 406, container: 'MAUU1000406', event_date: day(12), month: `${month}-01`,
+      origin: 'KHO MẪU A', destination: 'CẢNG MẪU 1', status: 'confirmed', amount_vnd: '21000000', source_fingerprint: fp('6') }], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: fp('e'), container: 'MAUU1000402', event_date: day(11),
       changed_fields: ['booking'], booking: 'BKMAU0002', existing_values: { booking: 'BKMAU0001' }, existing_kind: 'trip', existing_id: 402, existing_debt_month: `${month}-01` }] },
     ps_fees: { snapshot_sha256: fp('d'), ready: [{ status: 'READY', container: 'MAUU1000405', date: day(2), target_kind: 'trip', target_id: 405, month, ps_total: '800000', web_total: '800000', before: [{ amount_vnd: '800000' }], after: [{ amount_vnd: '800000' }], source_fingerprint: fp('2') }],
       review: [

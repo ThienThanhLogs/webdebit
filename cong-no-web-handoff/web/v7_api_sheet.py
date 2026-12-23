@@ -53,13 +53,13 @@ from v7_road_queue import (
 )
 from v7_sheet_queue import (
     build_queue,
+    gone_trips,
     load_baseline,
     load_snapshot,
     project_booking_prices,
     project_customer,
-    removed_trips,
 )
-from v7_sheet_task_keep import SOURCE_SCOPES, source_kept
+from v7_sheet_task_keep import SOURCE_SCOPES, dropped_rows, source_kept
 
 SHEET_SNAPSHOT_PATH = os.getenv("WEBDEBIT_SNAPSHOT_PATH", "/var/lib/webdebit-sheet-sync/snapshot.json")
 # GĐ2 NGUON-CHUYEN-01: runner ghi CONT_BO cạnh snapshot.json khi bật WEBDEBIT_ROAD_SNAPSHOT_PATH; chưa có file thì không có việc.
@@ -335,10 +335,10 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                       "suggested_books": suggested})
     # CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet chỉ để xem; dòng người đã gán sang sổ khác thì không còn chờ ở sổ này.
     waiting = [row for row in result.get("waiting_items") or [] if trip_identity(row) not in assigned]
-    removed = result["removed_items"] + road_removed(ledger)
+    removed, cancelled = (sea + road for sea, road in zip((result["removed_items"], result["cancelled_items"]), road_removed(ledger), strict=True))
     return {**result, "items": items, "new_count": sum(r["sync_state"] == "NEW" and not r["closed"] for r in items),
             "conflict_count": sum(r["sync_state"] == "CONFLICT" and not r["closed"] for r in items),
-            "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed),
+            "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed), "cancelled_items": cancelled,
             # GIA-BOOKING-01: gợi ý giá booking cho chuyến chưa có đơn giá, chỉ theo dòng đã gắn đúng sổ này (hàng chờ trước khi
             # nhận dòng chưa gắn sổ của cả nhà); Việc cần làm hiện nút điền, người vẫn bấm Ghi giá rồi Xác nhận.
             "booking_prices": project_booking_prices(base, ledger)}
@@ -361,16 +361,16 @@ def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
     return queue
 
 
-def road_removed(ledger: dict) -> list[dict]:
+def road_removed(ledger: dict) -> tuple[list[dict], list[dict]]:
     """Chuyến bộ đồng bộ mà road.json không còn dòng cùng container ±3 ngày (MAY-XOA-CHUYEN-01, bổ sung 12/12/2026): đi chung
-    `removed_items` với chuyến biển (chữ báo, nút Giữ, máy xóa sau một giờ). Thiếu hay hỏng road.json thì không báo, không đoán."""
+    `removed_items` với chuyến biển; dòng bị gạch ngang thì chung `cancelled_items` (BOOKING-GACH-01). Thiếu hay hỏng road.json thì không báo."""
     if not any(trip.get("note") == ROAD_NOTE for trip in ledger.get("trips") or []) or not os.path.exists(ROAD_SNAPSHOT_PATH):
-        return []
+        return [], []
     try:
         road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
     except ValueError:
-        return []
-    return removed_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)
+        return [], []
+    return gone_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)
 
 
 def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:
@@ -775,7 +775,7 @@ def keep_sheet_task(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
                     and r.get("source_fingerprint") == request["source_fingerprint"]][:1]   # một chuyến có thể có vài câu cùng dòng PS
             current = ps_web_value(ledger, target["kind"], target["id"])
         else:
-            rows = [r for r in sheet_projection(runner, ledger, actor)["removed_items"] if r["trip_id"] == target["id"]]
+            rows = [r for r in dropped_rows(sheet_projection(runner, ledger, actor)) if r["trip_id"] == target["id"]]
             trip = next((r for r in ledger.get("trips", []) if r["id"] == target["id"]), {})
             current = web_value(trip)
     except ValueError as exc:
@@ -827,7 +827,7 @@ def booking_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
 # Tên hàm, không phải hàm đã gắn: test và chỗ vá module phải thấy bản đang dùng lúc gọi.
 PROJECTION_PARTS = (
     ("sheet_sync", "sheet_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0,
-                                        "removed_items": [], "removed_count": 0, "booking_prices": {}}),
+                                        "removed_items": [], "removed_count": 0, "cancelled_items": [], "booking_prices": {}}),
     ("ps_fees", "ps_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
     ("insurance", "insurance_projection", {"unavailable": True, "review": [], "done": [], "review_count": 0}),
     ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
