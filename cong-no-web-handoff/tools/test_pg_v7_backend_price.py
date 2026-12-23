@@ -3,6 +3,7 @@ import json
 import re
 
 from pg_v7_harness import (
+    ANH_GIAY_NHO_MIGRATION,
     AUDIT_KIEN_TRUC_MIGRATION,
     AUDIT_SQL_MIGRATION,
     BANG_GIA_NOI_DEN_MIGRATION,
@@ -382,6 +383,7 @@ def check_price_migration(pg):
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
+    pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
     after = [pg.value(q) for q in (catalog, cols, constraints)]
     if after != fresh:
         diff = [k for k in json.loads(after[0]).keys() | json.loads(fresh[0]).keys()
@@ -435,7 +437,8 @@ def check_price_migration(pg):
                      "2026-12-12-v7-bao-cao-thang-gia.sql", "2026-12-13-v7-khoa-ten-bao-hiem.sql",
                      "2026-12-16-v7-cot-cuoc-tau.sql", "2026-12-16-v7-nguoi-qua-khoa-thang.sql",
                      "2026-12-17-v7-ngay-thu-goc.sql", "2026-12-18-v7-cuoc-tau-tra-ho.sql",
-                     "2026-12-23-v7-ghi-chu-o.sql", "2026-12-23-v7-xoa-nhieu-phi.sql"):
+                     "2026-12-23-v7-ghi-chu-o.sql", "2026-12-23-v7-ghi-chu-khach-anh.sql",
+                     "2026-12-23-v7-xoa-nhieu-phi.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):
         got = pg.sql(query, database=db).stdout.strip()

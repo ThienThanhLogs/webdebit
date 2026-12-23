@@ -13,7 +13,7 @@ import v7_api_sheet
 import v7_api_state
 import v7_hoi
 import v7_theo_doi_tep
-from v7_api_tables import IMAGE_PATH, MAX_BODY, MAX_IMAGE_BODY
+from v7_api_tables import IMAGE_PATH, MARK_IMAGE_PATH, MAX_BODY, MAX_IMAGE_BODY
 from v7_api_validate import ApiError
 from v7_psql import Psql
 
@@ -32,7 +32,7 @@ def body_limit(path: str) -> int:
         return v7_theo_doi_tep.MAX_BODY
     if path == v7_hoi.PATH:
         return v7_hoi.MAX_BODY   # câu hỏi Hỏi đáp có thể kèm một ảnh (HOI-MAN-01 mục 9)
-    return MAX_IMAGE_BODY if path == IMAGE_PATH else v7_api_doixe.MAX_CHANG_BODY if path == v7_api_doixe.CHANG_PATH else MAX_BODY
+    return MAX_IMAGE_BODY if path in (IMAGE_PATH, MARK_IMAGE_PATH) else v7_api_doixe.MAX_CHANG_BODY if path == v7_api_doixe.CHANG_PATH else MAX_BODY
 
 
 def checked_host(value, port, host, behind_tailscale_serve=False, serve_hosts=()):
