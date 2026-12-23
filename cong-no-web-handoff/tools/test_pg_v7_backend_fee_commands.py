@@ -92,6 +92,11 @@ def check_fee_commands(pg):
             and ledger_line["note"] == "batch", "ledger fee line contract")
     call(pg, "set_trip_fee_type", c, version(pg, c), "clear-fee-cell", json.dumps({"trip_id": ids[2]}), ft, None)
     require(next(t for t in call(pg, "get_ledger", c)["trips"] if t["id"] == ids[2])["fee_lines"] == [], "NULL did not clear type")
+    # Sửa số ở ô cột (đặt loại = số) giữ ghi chú của khoản; ids[3] đang có một khoản 10 ghi chú "batch".
+    call(pg, "set_trip_fee_type", c, version(pg, c), "fee-set-note", json.dumps({"trip_id": ids[3]}), ft, 12)
+    edited = next(t for t in call(pg, "get_ledger", c)["trips"] if t["id"] == ids[3])
+    require([(x["amount_vnd"], x["note"]) for x in edited["fee_lines"]] == [("12", "batch")] and edited["other_fee_vnd"] == "12",
+            f"set dropped the fee note {edited['fee_lines']}")
     # COT-PHU-PHI-02: trang Loại phụ phí đếm chuyến và sổ có khoản chưa hủy của loại (ids[0] đã đổi loại rồi hủy, ids[2] đã xóa ô).
     row = next(t for t in call(pg, "get_fee_type_overview")["fee_types"] if t["id"] == ft)
     require((row["trips"], row["books"]) == (18, 1), f"overview usage {row['trips']}/{row['books']}")

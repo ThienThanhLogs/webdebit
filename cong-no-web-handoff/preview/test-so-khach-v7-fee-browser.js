@@ -214,6 +214,31 @@ test('ô cột riêng: gõ số + Enter gửi một lệnh đặt loại; Esc tr
   assert.deepEqual(strip(feePosts(world).at(-1)[1]), { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: null });
 }, world => { world.feeColumns = [1]; }));
 
+// Khoản có ghi chú nằm ở cột riêng: gõ số mới vào ô không được làm mất ghi chú, kể cả sửa tiếp khi lệnh trước còn đang lưu.
+test('ô cột riêng: sửa số thì ghi chú của khoản còn nguyên, sửa hai lần liền cũng vậy; Thành tiền = đơn giá + số mới', async () => withPage(async ({ page, world }) => {
+  const cell = own(page, 'trip:11', 1), note = page.locator('.fee-drawer .fee-line-note');
+  const type = async value => { await cell.click(); await page.locator('.fee-own-input').fill(value); await page.keyboard.press('Enter'); };
+  const noteShown = async () => {
+    await other(page, 'trip:11').click();
+    const value = await note.inputValue();
+    await page.locator('.fee-drawer .fee-close').click();
+    return value;
+  };
+  await type('300.000');
+  await page.waitForFunction(() => /50\.300\.000/.test(document.querySelector('tr[data-row="trip-11"]')?.innerText ?? ''));
+  await settled(page);
+  assert.equal(await noteShown(), 'hai ngày');
+  await type('350.000');
+  await type('400.000');
+  await page.waitForFunction(() => /50\.400\.000/.test(document.querySelector('tr[data-row="trip-11"]')?.innerText ?? ''));
+  await settled(page);
+  assert.equal(await noteShown(), 'hai ngày');
+  assert.deepEqual(world.trips.find(trip => trip.id === 11).fee_lines.map(line => [line.fee_type_id, line.amount_vnd, line.note]), [[1, '400000', 'hai ngày']]);
+}, world => {
+  world.feeColumns = [1];
+  Object.assign(world.trips[0], { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: 'hai ngày' }], other_fee_vnd: '200000', amount_vnd: '50200000' });
+}));
+
 // Diễn tập đường nhập tiền 29/11/2026: đứng ở ô cột riêng gõ số thì không có gì xảy ra, khác ô Đơn giá ngay cạnh (GIA-O-01 A).
 test('ô cột riêng nhận bàn phím như ô Đơn giá: gõ số là mở với số đó, Enter gửi đúng lệnh như bấm chuột; Esc, chữ cái, Ctrl, ô Khác không mở', async () => withPage(async ({ page, world }) => {
   const cell = own(page, 'trip:11', 1);
