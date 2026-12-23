@@ -49,7 +49,7 @@ let info = null, savedAt = '';
 let here = '';   // chỗ người xem đang đứng trên web thật (màn, sổ, tháng): khung nạp lại mở đúng chỗ này
 
 const screen = () => info.screens.find(s => s.id === $('man').value);
-const host = which => `http://${which}.localhost:${location.port}`;
+const host = which => `${location.protocol}//${which}.localhost:${location.port}`;
 // Địa chỉ khung luôn nằm trong máy chủ xem thử: chỉ lấy đường dẫn của `here`, bỏ mọi tên máy lạ; mã màn lấy từ danh sách máy chủ trả.
 const address = which => {
   if (chosen.nguon !== 'that') return `/${which}/${screen().id}`;

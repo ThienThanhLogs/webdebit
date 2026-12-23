@@ -3,6 +3,7 @@ const http = require('node:http');
 const { launchShared, test } = require('./shared-browser.js');
 const { createServer } = require('../../scripts/xem-truc-tiep.js');
 
+/* global address, here:writable */   // hai tên của trang, dùng trong page.evaluate
 // Trang xem trực tiếp ở máy (scripts/xem-truc-tiep.html): hai khung Trước / Sau, tự nạp lại khi lưu file. Dữ liệu giả; phần
 // Web thật đi qua một máy chủ giả đứng thay web.
 const settled = page => page.waitForFunction(() => document.querySelectorAll('iframe').length === 2 && !document.querySelector('iframe[data-dang-nap]'));
@@ -88,7 +89,13 @@ test('Xem trực tiếp trên Web thật: hai bản luôn ở cùng một chỗ,
     assert.equal(await src('Trước'), '/thu-chi.html?so=2', 'nạp lại vẫn đứng ở chỗ đang xem');
 
     for (const la of ['//may-khac.test/x', '@may-khac.test/x', 'javascript:alert(1)']) {
-      const to = await page.evaluate(`(() => { const cu = here; here = ${JSON.stringify(la)}; const src = address('sau'); here = cu; return src; })()`);
+      const to = await page.evaluate(noi => {
+        const cu = here;
+        here = noi;
+        const src = address('sau');
+        here = cu;
+        return src;
+      }, la);
       assert.equal(new URL(to).host, `sau.localhost:${port}`, la);
     }
 

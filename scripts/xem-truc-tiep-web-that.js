@@ -8,6 +8,8 @@
 //   3. Không in địa chỉ web thật, kể cả trong câu báo lỗi.
 "use strict";
 const fs = require("node:fs");
+const http = require("node:http");
+const https = require("node:https");
 const path = require("node:path");
 const { lyDoChan } = require("./soi-web-that.js");
 
@@ -46,12 +48,26 @@ const reporter = (shell) => `(() => {
 })();
 `;
 
+/** Hàm đọc một đường dẫn của web thật. Tên máy cố định từ đầu, yêu cầu tới sau chỉ góp được đường dẫn; không đi theo chuyển hướng. */
+function readerOfWeb(web) {
+  const { protocol, hostname, port } = new URL(web);
+  const { request } = protocol === "https:" ? https : http;
+  return (at, headers) => new Promise((done, fail) => {
+    const out = request({ hostname, port, path: at, method: "GET", headers, timeout: 60_000 }, (answer) => {
+      const parts = [];
+      answer.on("data", (part) => parts.push(part)).on("error", fail)
+        .on("end", () => done({ status: answer.statusCode, headers: answer.headers, data: Buffer.concat(parts) }));
+    });
+    out.on("timeout", () => out.destroy(new Error("quá giờ"))).on("error", fail).end();
+  });
+}
+
 /**
  * `web`: địa chỉ web thật. `edited(name)`: nội dung file khi nhánh đã sửa nó, không thì null.
  * Trả hàm xử lý một yêu cầu; `which` là "truoc" hay "sau".
  */
 function createWebThat({ web, edited, onVersion = () => {} }) {
-  const at = new URL(web).origin;
+  const at = new URL(web).origin, get = readerOfWeb(web);
   const pages = routes();
 
   return async function handle(req, res, { which, shell }) {
@@ -81,19 +97,18 @@ function createWebThat({ web, edited, onVersion = () => {} }) {
     if (body != null) return path.extname(name) === ".html" ? html(200, body, pageCsp()) : reply(200, `${TYPES[path.extname(name)]}; charset=utf-8`, body);
 
     const page = req.headers["sec-fetch-dest"] === "iframe" || name.endsWith(".html");
-    let answer, data;
+    let answer;
     try {
-      const headers = { accept: req.headers.accept ?? "*/*", ...(req.headers.range && { range: req.headers.range }) };
-      answer = await fetch(target, { headers, redirect: "error", signal: AbortSignal.timeout(60_000) });
-      data = Buffer.from(await answer.arrayBuffer());
+      answer = await get(target.pathname + target.search, { accept: req.headers.accept ?? "*/*", ...(req.headers.range && { range: req.headers.range }) });
     } catch {
       return page ? notice(502, "Không nối được web thật. Chọn Dữ liệu giả để xem tiếp.") : json(502, { error: "WEB_THAT", message: "Không nối được web thật." });
     }
-    onVersion(answer.headers.get("x-ban-web"));
+    const { headers, data } = answer;
+    onVersion(headers["x-ban-web"]);
     if (page && answer.status !== 200) return notice(answer.status, answer.status === 404 ? "Web thật chưa có màn này." : `Web thật trả lỗi ${answer.status} cho màn này.`);
-    if (page && answer.headers.get("content-type")?.startsWith("text/html")) return html(200, data.toString("utf8"), answer.headers.get("content-security-policy") ?? pageCsp());
+    if (page && headers["content-type"]?.startsWith("text/html")) return html(200, data.toString("utf8"), headers["content-security-policy"] ?? pageCsp());
     // Không chuyển X-Ban-Web: trang xem tự nạp lại khi web có bản mới, băng "Tải lại trang" trong khung là thừa.
-    const kept = Object.fromEntries(PASS.filter((key) => answer.headers.has(key)).map((key) => [key, answer.headers.get(key)]));
+    const kept = Object.fromEntries(PASS.filter((key) => headers[key]).map((key) => [key, headers[key]]));
     res.writeHead(answer.status, { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...kept });
     return res.end(data);
   };
