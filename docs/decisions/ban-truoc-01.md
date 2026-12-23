@@ -30,6 +30,13 @@ Bằng chứng, đếm từ nhật ký các phiên ngày 23/12/2026:
 - Ba chỗ trong tài liệu nói ngược lại quy tắc đó (bản xem là tùy chọn, không cần xin duyệt, mở trang sửa ngay từ dòng đầu); đã sửa cùng lúc.
 - Sau khi một quy tắc đổi lúc 9:56, 16 trên 22 phiên mở mới vẫn nạp câu cũ, vì checkout chính đi sau `main`.
 
+Chạy thử 24/12/2026, phiên Claude Code thật trong bản sao cách ly:
+
+- Phát lại một yêu cầu thật của ngày 23/12 (hộp Debit note, hôm đó sửa lại bốn lần, hơn tám tiếng mới xong) trên mã lúc đó: khoảng bốn phút có hai bản phác, chưa đổi mã. Bản B cùng cách tổ chức với bản người dùng duyệt tối hôm đó; điểm yếu ghi sẵn ở bản A đúng là điều người dùng chê ở lần sửa thứ tư.
+- Đổi chữ một nút thì làm luôn, không phác. Đang làm việc nhỏ mà bị chê cả trang thì dừng và chuyển sang phác.
+- Giao một tính năng mới nghe có vẻ rõ (thêm chỗ tìm khách, đánh dấu khách chưa trả) cho phiên chỉ có quy tắc cũ và câu nhắc của máy: Claude sửa luôn ba file; máy nhắc thì dừng sửa, đọc skill, chuyển sang vẽ hai bản phác.
+- **Chưa chứng minh được:** với lời chê thì trong phiên thử quy tắc cũ cũng làm Claude bàn trước, nên chưa tái hiện được đúng lỗi hôm 23/12 (các phiên đó chạy trong app desktop). Mỗi kiểu mới thử một lần. Bằng chứng thật là lần đo lại sau mười màn mới ở dưới.
+
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT 24/12/2026, áp dụng cho việc nhận từ khi PR này merge và checkout chính đã có bản mới. Hook chỉ chạy trong Claude Code; công cụ khác theo lời dặn ở `AGENTS.md`. Máy chỉ nhắc: Claude tự xếp cỡ và tự ghi, nên ghi sai cỡ vẫn lọt được tới khi đổi quá 150 dòng. Đo lại sau mười màn mới: số lần người dùng bảo làm lại mỗi màn, so với các con số trên.
