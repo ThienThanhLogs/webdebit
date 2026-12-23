@@ -4,12 +4,12 @@
 
 ## Quyết định
 
-Sổ khách có giấy nhớ màu vàng ở chỗ trống bên phải phiếu thu. Spec: [`specs/ghi-chu-khach.md`](../../specs/ghi-chu-khach.md).
+Sổ khách có giấy nhớ ở chỗ trống bên phải phiếu thu. Spec: [`specs/ghi-chu-khach.md`](../../specs/ghi-chu-khach.md).
 
 1. **Nhiều tờ nhỏ, mỗi tờ một ý**, xếp cạnh nhau, tờ mới nhất trước. Mỗi tờ tối đa 500 ký tự, ghi tên người viết và ngày.
 2. **Của cả khách, không của tháng:** đang xem tháng nào cũng thấy đủ các tờ.
 3. **Thêm tờ không đẩy bảng chuyến.** Khối cao cố định; tờ không đủ chỗ thì có nút "còn n" mở hết.
-4. **Vàng tươi chỉ dùng cho giấy nhớ.** Chữ thẳng, cùng phông với web; không nghiêng, không chữ viết tay, không nhiều màu.
+4. **Màu xanh nhạt sẵn có của web**, cùng xanh với góc báo ghi chú ở ô bảng chuyến; không thêm màu mới. Chữ thẳng, cùng phông với web; không nghiêng, không chữ viết tay, không nhiều màu.
 5. **Không vào phép tính nào**, không đổi phiên bản sổ, không lên debit note hay bản in, bot Hỏi đáp không đọc.
 
 ## Đi kèm
@@ -21,7 +21,7 @@ Sổ khách có giấy nhớ màu vàng ở chỗ trống bên phải phiếu th
 
 ## Ngày / nguồn
 
-23/12/2026, chat. Người dùng: "for the space left, we should build like space for user to pin yellow", "pin yellow note i mean", rồi "where the note" khi bản phiếu thu một cột chưa có, và gửi ảnh nhiều giấy nhớ dán cạnh nhau trên tường, hỏi có hợp không. Điểm 1 và màu vàng theo ý người dùng; điểm 2, 3, 5 và phần Đi kèm là cách làm của Claude.
+23/12/2026, chat. Người dùng: "for the space left, we should build like space for user to pin yellow", "pin yellow note i mean", rồi "where the note" khi bản phiếu thu một cột chưa có, và gửi ảnh nhiều giấy nhớ dán cạnh nhau trên tường, hỏi có hợp không. Xem bản vàng ở máy, người dùng chê: "we should change colour of the note, yellow so ugly with our screen"; Claude so bốn màu trên màn thật rồi chọn xanh nhạt. Điểm 1 theo ý người dùng; điểm 2, 3, 5, màu thay thế và phần Đi kèm là cách làm của Claude.
 
 ## Hiệu lực và giới hạn
 

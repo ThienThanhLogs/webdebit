@@ -1,6 +1,6 @@
-/* Sổ khách V7 — giấy nhớ của khách, bên phải phiếu thu (GHI-CHU-KHACH-01, so-khach-v7-ghi-chu-khach-ui.js). Vàng tươi chỉ dùng cho giấy nhớ, khác vàng nâu
- * của việc cần xem. Khối cao 96px, bằng tháng ít phiếu nhất, nên có hay không có tờ nào thì bảng chuyến vẫn ở chỗ cũ. */
-:root{--sticky:#fff1a3;--sticky-on:#ffe985;--sticky-line:#b59a2b}
+/* Sổ khách V7 — giấy nhớ của khách, bên phải phiếu thu (GHI-CHU-KHACH-01, so-khach-v7-ghi-chu-khach-ui.js). Màu xanh nhạt sẵn có của web,
+ * cùng xanh với góc báo ghi chú ở ô bảng chuyến. Khối cao 96px, bằng tháng ít phiếu nhất, nên có hay không có tờ nào thì bảng chuyến vẫn ở chỗ cũ. */
+:root{--sticky:var(--accent-soft);--sticky-on:var(--heat-2);--sticky-line:var(--control-line)}
 .month-summary-layout:has(>.pin-board){grid-template-columns:var(--c1) minmax(0,1fr) auto}
 .month-summary-layout:has(>.pin-board)>.month-pay-slot{padding-right:16px}
 .pin-board{display:flex;gap:8px;align-self:start;box-sizing:border-box;height:96px;padding:6px 16px 6px 0}

@@ -6,12 +6,12 @@ Initiative: thay đổi nhỏ, theo yêu cầu trực tiếp của người dùn
 
 ## Bài toán
 
-Điều cần nhớ về một khách (hẹn giờ gọi, ngày gửi debit note) không có chỗ ghi ở Sổ khách. Phiếu thu xếp một cột để trống phần bên phải; người dùng muốn dán giấy nhớ vàng ở đó.
+Điều cần nhớ về một khách (hẹn giờ gọi, ngày gửi debit note) không có chỗ ghi ở Sổ khách. Phiếu thu xếp một cột để trống phần bên phải; người dùng muốn dán giấy nhớ ở đó.
 
 ## Luồng
 
 1. Mở sổ: các tờ nằm bên phải phiếu thu, mới nhất trước. Chưa có tờ nào thì có ô nét đứt "+ Ghi chú khách".
-2. Bấm "+": khung vàng mở ra, gõ, Enter là ghi. Shift+Enter xuống dòng, Esc bỏ, bấm ra ngoài là ghi chữ đang gõ.
+2. Bấm "+": khung gõ mở ra, gõ, Enter là ghi. Shift+Enter xuống dòng, Esc bỏ, bấm ra ngoài là ghi chữ đang gõ.
 3. Bấm một tờ: sửa chữ rồi Ghi, hoặc Gỡ. Gỡ xong có Hoàn tác.
 4. Không đủ chỗ: nút "còn n" mở khung có đủ các tờ, bấm tờ nào sửa tờ đó.
 
