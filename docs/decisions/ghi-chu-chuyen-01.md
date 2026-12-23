@@ -26,7 +26,7 @@ Sổ khách có ghi chú cho từng ô của bảng chuyến. Spec: [`specs/ghi-
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 23/12/2026. Migration `2026-12-23-v7-ghi-chu-o.sql`.
+ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` 23/12/2026 ([nhật ký](../deploys/2026-12-23-ghi-chu-o.md)). Migration `2026-12-23-v7-ghi-chu-o.sql`.
 
 - Điện thoại chỉ đọc. Chuyến chờ vào sổ chưa có mã nên chưa ghi chú được.
 - File xuất cả sổ chưa có ghi chú.
