@@ -264,6 +264,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Chưa có giá: nhãn vàng ở chỗ con số, không tô cả ô. Sổ có bảng giá thì nhãn ghi lý do (so-khach-v7-price-ui.js). */
 .ledger td.missing{background:var(--surface);color:var(--warning);font-size:14px;font-weight:400;line-height:1.2}
 .cell-tag{display:inline-flex;align-items:center;box-sizing:border-box;min-height:22px;max-width:100%;padding:0 7px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:400;line-height:16px;white-space:normal}
+/* TINH-2-LAN-01: nhãn đứng bên phải ô Tuyến, tuyến nhường chỗ (.route-in là hộp flex nên tự co cạnh nhãn). */
+.twice-mark{position:relative;float:right;height:24px;margin-left:8px;font-family:inherit;white-space:nowrap;cursor:pointer}.twice-mark::before{content:"";position:absolute;inset:-6px 0}
+.twice-mark:hover{border-color:var(--warning)}.twice-mark:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}.twice-mark+.route-in{min-height:24px}
 /* GIA-BOOKING-01: giá booking gợi ý đứng thay chữ "Thiếu giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .booking-fill{white-space:nowrap}
 .route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;box-sizing:border-box;width:100%;min-width:70px;height:26px;margin:0;padding:0 4px;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;vertical-align:middle}.route-arrow{color:var(--ink-2)}

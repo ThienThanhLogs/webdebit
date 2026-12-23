@@ -3692,7 +3692,7 @@ const SoKhachV7Ctx = (() => {
     dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'month trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit month offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
-    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
+    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet trips', 'ngày/tháng → "yyyy-mm"'],
     monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay price ps sheet vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'month', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
     methods: ['core', 'giá trị', 'edit entry', 'các hình thức thu'],
@@ -3729,6 +3729,7 @@ const SoKhachV7Ctx = (() => {
     webTripRow: ['trips', 'hàm', 'month', 'hàng chuyến web'],
     sheetPendingRows: ['trips', 'hàm', 'month', 'hàng chuyến Sheet chờ duyệt/lệch chưa nối'],
     bookingMissingRows: ['trips', 'hàm', 'month', 'dòng mờ chuyến booking có mà sổ chưa có (DONG-MO-BOOKING-01)'],
+    doubled: ['trips', 'hàm', 'core month', 'Map dòng → dòng cùng container, cùng ngày cũng đang tính tiền: có thể tính 2 lần (TINH-2-LAN-01)'],
     conflictsAfterRender: ['trips', 'hàm', 'core', 'tô dòng khác Sheet, nhãn nói tiền có đổi không và nút Xem, sau khi vẽ'],
     payBlock: ['pay', 'hàm', 'month', 'khối phiếu thu của một tháng: các phiếu, nút Xem cả, phiếu đã hủy (SO-KHACH-MOT-TO-01 (4))'],
     openPays: ['pay', 'hàm', 'entry loc', 'mở đủ danh sách phiếu khi phiếu cần tới (hàng truyền vào) đang bị gọn'],
@@ -3736,11 +3737,11 @@ const SoKhachV7Ctx = (() => {
     sumProbe: ['month', 'hàm', 'core', 'bốn dòng số nợ của mọi tháng trong sổ, chỉ để đo bề ngang cột số nợ'],
     rowOrder: ['month', 'hàm', 'loc', 'Map khóa dòng chuyến → chỗ đứng khi xếp theo ngày (XEP-NGAY-01), cho nút "Đến dòng tiếp"'],
     monthSections: ['month', 'hàm', 'core', 'các bảng tháng và thanh chip tháng'],
-    shownMonthKey: ['month', 'hàm', 'cols core entry loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
+    shownMonthKey: ['month', 'hàm', 'cols core entry loc trips vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
     showMonth: ['month', 'hàm', 'edit entry phone ps', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
-    goMonth: ['month', 'hàm', 'loc', 'người bấm sang tháng khác: như showMonth nhưng tháng đang xem còn ô gõ dở thì báo và trả về false'],
+    goMonth: ['month', 'hàm', 'loc trips', 'người bấm sang tháng khác: như showMonth nhưng tháng đang xem còn ô gõ dở thì báo và trả về false'],
     locAfterRender: ['loc', 'hàm', 'core', 'tô dòng và thanh ?loc= sau khi vẽ'],
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
     // Phần tính năng: hàm cho phần khác.
@@ -4146,7 +4147,8 @@ globalThis.LichSuCau = (() => {
   // Khác Sheet không đổi số đang hiện nên chỉ ghi khi hàng không còn việc nào khác.
   const oceanMissing = row => Boolean(row.querySelector('td.amount-over'));
   const whyOf = row => {
-    const work = [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []), ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0])];
+    const work = [...(oceanMissing(row) ? ['chưa trừ cước tàu'] : []), ...(row.querySelector('.ps-mark')?.dataset.why.split(' · ') ?? []).map(text => text.split(',')[0]),
+      ...[row.querySelector('.twice-mark')?.dataset.why].filter(Boolean)];
     return work.length || statusOf(row) ? work : [row.querySelector('.sheet-diff')?.dataset.why].filter(Boolean);
   };
   // Chữ của một ô như đang hiện, bỏ nhãn phụ, nút và ô chọn.
@@ -4229,7 +4231,7 @@ globalThis.LichSuCau = (() => {
     const note = status === 'duyet' ? `Chuyến mới từ Sheet, chưa tính vào nợ cho tới khi duyệt${why ? ` (${why})` : ''}.`
       : status === 'khac' ? `Sheet có chuyến này nhưng chưa nối được vào sổ (${why?.replace(/^Khác Sheet:\s*/, '') || 'chưa rõ'}).`
         : [{ chua: 'Chưa có giá nên chưa tính vào nợ.', cho: 'Booking có chuyến này mà sổ chưa có, nên chưa tính vào nợ.', kiem: 'Đang chờ kiểm, chưa tính vào nợ.',
-          loai: 'Đã loại, không tính vào nợ.' }[status], row.querySelector('.sheet-diff')?.dataset.note].filter(Boolean).join(' ');
+          loai: 'Đã loại, không tính vào nợ.' }[status], row.querySelector('.twice-mark')?.dataset.note, row.querySelector('.sheet-diff')?.dataset.note].filter(Boolean).join(' ');
     // Màn hẹp không vẽ ô Cước tàu và ô Khác nên mỗi việc còn thiếu của Thành tiền có một dòng cam ngay dưới nó.
     const ask = row.querySelector('.ps-mark')?.dataset;
     const asks = [...(oceanMissing(row) ? [{ ask: 'Chưa trừ cước tàu', sub: 'Đang cao hơn số phải thu', sum: '' }] : []), ...(ask ? [ask] : [])]
@@ -12095,7 +12097,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).trips = ctx => {
   'use strict';
-  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, feeTypeName, rowPick, rowMore } = ctx;
+  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, feeTypeName, rowPick, rowMore, monthKey } = ctx;
   const { shipperCell, consigneeCell } = columns;
   // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); sổ gốc và dòng Sheet để trống.
   // Chỉ xem, không sửa trên web: sửa ở file booking. Chữ dài bị cắt "…", rê chuột xem đủ.
@@ -12328,9 +12330,58 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         spot.append(button);
       }
     });
+    markDoubled(data);
   }
 
-  Object.assign(ctx, { legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender });
+  // TINH-2-LAN-01: hai dòng cùng số container, cùng ngày mà đều đang tính tiền: có thể tính hai lần. Một container không chạy hai chuyến trong một ngày, nên hoặc
+  // thừa một dòng, hoặc một dòng ghi sai ngày. Đọc ngay từ sổ, không chờ lượt so booking: xóa một dòng hay sửa ngày là hết nhắc. Trả về Map: dòng → các dòng kia.
+  function doubled(data) {
+    const groups = new Map();
+    const add = (row, key, now, date, money) => {
+      const container = String(now.container ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!date || !(Number(money) > 0) || !/^[A-Z]{4}\d{7}$/.test(container)) return;
+      const same = `${container} ${String(date).slice(0, 10)}`;
+      groups.set(same, [...(groups.get(same) ?? []), { row, key, money, month: monthKey(now.month ?? row.month) }]);
+    };
+    for (const row of data.legacy_rows ?? []) {
+      const now = row.current ?? row.display ?? {};
+      if (row.kind === 'trip' && !now.deleted) add(row, `legacy-${row.id}`, now, now.event_date ?? now.date, model.legacyShown(now.counted_vnd ?? row.source_total_vnd, row));   // như ô Thành tiền, gồm VAT
+    }
+    for (const row of data.trips ?? []) {
+      if (!row.deleted && !row.is_fee_only && row.status === 'confirmed') add(row, `trip-${row.id}`, row, row.event_date, row.amount_vnd);
+    }
+    return new Map([...groups.values()].filter(group => group.length > 1)
+      .flatMap(group => group.map(item => [item.row, { ...item, others: group.filter(other => other !== item) }])));
+  }
+  // Nhãn đứng cuối ô Tuyến, ngoài hộp .route-in nên chép ô không kèm nhãn; bấm thì tới dòng kia. data-why, data-note là chữ cho điện thoại.
+  function markDoubled(data) {
+    for (const { key, month, others } of doubled(data).values()) {
+      const cell = root.querySelector(`[data-row="${key}"] .route-cell`);
+      if (!cell) continue;
+      const other = others[0], beside = other.month === month && root.querySelector(`[data-row="${other.key}"]`);
+      const where = beside ? `dòng ${beside.cells[0].textContent.trim()}` : `một dòng ở T${Number(other.month.slice(5))}/${other.month.slice(0, 4)}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'cell-tag twice-mark'; button.textContent = 'Tính 2 lần?';
+      Object.assign(button.dataset, { other: other.key, month: other.month, why: 'tính 2 lần?', note: `Cùng số container, cùng ngày với ${where} (${fmt(other.money)} đ). Thừa thì xóa một dòng, sai ngày thì sửa ngày.`,
+        tip: `Cùng cont, cùng ngày với ${where}: ${fmt(other.money)} đ\nThừa thì xóa một dòng. Sai ngày thì sửa ngày.` });
+      button.setAttribute('aria-label', `Tính 2 lần? Cùng số container, cùng ngày với ${where}. Tới dòng đó`);
+      cell.prepend(button);
+    }
+  }
+  root.addEventListener('click', event => {
+    const mark = event.target.closest('.twice-mark');
+    if (!mark) return;
+    const { other, month } = mark.dataset;
+    if (month !== ctx.shownMonthKey(ctx.snapshot) && !ctx.goMonth(month)) return;
+    const row = root.querySelector(`[data-row="${CSS.escape(other)}"]`);
+    row?.querySelector('.twice-mark')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.classList.remove('ps-flash');
+    void row?.offsetWidth;   // chạy lại nhịp nháy khi bấm lần nữa
+    row?.classList.add('ps-flash');
+  });
+
+  Object.assign(ctx, { legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, conflictsAfterRender, doubled });
 };
 ;
 /* Sổ khách V7 bản live — khối phiếu thu của tháng đang xem (SO-KHACH-MOT-TO-01 (4)): mỗi phiếu một dòng gồm ngày, hình thức, số tiền,
@@ -12602,6 +12653,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       } else if (!item.existing_id) add(item.event_date, `sheet-${index}`, 'chuyến khác Sheet');
       else if (item.sync_state === 'CONFLICT') add(monthOf(item.existing_kind, item.existing_id), `${item.existing_kind}-${item.existing_id}`, 'chuyến khác Sheet');
     });
+    for (const item of ctx.doubled(data).values()) add(item.month, item.key, 'chuyến có thể tính 2 lần');
     for (const item of data.sheet_sync?.removed_items ?? []) add(item.month, `trip-${item.trip_id}`, 'chuyến Sheet đã bỏ');
     for (const month of new Set((data.booking_missing?.items ?? []).map(row => monthKey(row.date)))) {
       bookingMissing(data, month, sheetOf(data, month)).forEach((row, index) => add(month, `booking-${index}`, 'chuyến chờ vào sổ'));
@@ -13136,7 +13188,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
- * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, Sheet đã bỏ, chờ vào sổ. Chỉ
+ * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, có thể tính 2 lần, Sheet đã bỏ, chờ vào sổ. Chỉ
  * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
@@ -13144,7 +13196,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
   // Dấu của một việc phải làm, ngay ở ô phải làm. Hai loại dòng không có dấu ở ô: khác Sheet mà chưa nối được, Sheet không còn dòng.
-  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.sheet-row-approve,.booking-missing-go';
+  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff,.twice-mark,.sheet-row-approve,.booking-missing-go';
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
   const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
@@ -14278,9 +14330,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       // Chữ và số của tháng đang xem, để chia bề ngang cột vừa chữ (so-khach-v7-chia-cot.js).
       const shownTrips = shownRows.filter(row => row.kind !== 'receipt'), now = shownTrips.map(row => row.current ?? row);
       const waiting = [...shipperRows.filter(ofMonth), ...(data.booking_missing?.items ?? []).filter(row => monthKey(row.date) === shownKey)];   // dòng chờ vào sổ
+      const twice = ctx.doubled(data);
       const textsOf = () => ({ rows: shownTrips.length, containers: [...now, ...waiting].map(row => row.container),
         days: shownTrips.map(row => shortDay(dayOf(row) ? dateText(dayOf(row)) : sheetDay(row.display?.raw_date))),
-        carriers: now.map(row => row.carrier), routes: now.map(row => [row.origin, row.destination]), shippers: now.map(row => row.shipper),
+        carriers: now.map(row => row.carrier), routes: shownTrips.map(row => [(row.current ?? row).origin, `${(row.current ?? row).destination ?? ''}${twice.has(row) ? '   Tính 2 lần?' : ''}`]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
