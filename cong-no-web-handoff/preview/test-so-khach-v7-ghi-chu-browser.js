@@ -106,12 +106,44 @@ test('Ghi chú: dòng sổ gốc ghi được như chuyến web; phiếu thu và
   await page.locator('.pay-row .pay-amount').first().click({ button: 'right' });
   const price = await cellOf(page, 'trip-12', 'Đơn giá');
   await price.click();
+  await page.keyboard.type('5');
   await price.locator('input').click({ button: 'right' });
   assert.deepEqual([await page.evaluate(() => window.own), await menu(page).count()], [[true, true], 0]);
   await page.keyboard.press('Escape');
   await page.locator('.row-more[data-more="trip:11"]').click();
   assert.equal((await menu(page).allInnerTexts()).some(text => /ghi chú/i.test(text)), false);
 }, world => { book(world); world.receipts = [receipt]; }));
+
+test('Bấm chuột trái rồi chuột phải cùng ô (chưa gõ gì) vẫn ra menu ghi chú ở mọi ô sửa được, ô đang mở đóng lại, không ghi gì', async () => withPage(async ({ page, world }) => {
+  const names = await heads(page), opened = [];
+  for (const row of ['trip-12', 'legacy-22']) for (let index = 1; index < names.length; index++) {
+    const at = cell(page, row, index), text = await at.innerText();
+    // Bấm vào chữ của ô như người dùng: ô Tuyến có hai phần sửa được, ô Khác mở khung phụ phí nên không thử ở đây.
+    if (names[index] === 'Khác') continue;
+    await at.click({ position: { x: 14, y: 16 } });
+    if (await at.locator('input').count()) opened.push(`${row} ${names[index]}`);
+    await at.click({ button: 'right', position: { x: 14, y: 16 } });
+    assert.deepEqual(await menu(page).allInnerTexts(), ['Thêm ghi chú'], `${row} ${names[index]}`);
+    assert.equal(await page.locator('.trip-list input:not([type="checkbox"])').count(), 0, `${row} ${names[index]}: ô sửa đã đóng`);
+    assert.equal(await at.innerText(), text, `${row} ${names[index]}: chữ trong ô như cũ`);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await nowAt(page), [row, index]);
+  }
+  for (const name of ['Số container', 'Ngày chuyến', 'Tuyến', 'Đơn giá', 'Neo']) assert.ok(opened.includes(`trip-12 ${name}`), `chuột trái mở ô ${name}`);
+  assert.deepEqual(posts(world), []);
+}, book));
+
+test('Menu ghi chú đang mở mà bấm chuột trái vào chính ô đó thì menu đóng, ô mở để sửa; không còn hai menu chồng nhau', async () => withPage(async ({ page }) => {
+  const price = await cellOf(page, 'trip-11', 'Đơn giá');
+  await price.click({ button: 'right' });
+  assert.equal(await menu(page).count(), 2);
+  await price.click({ position: { x: 14, y: 16 } });
+  assert.deepEqual([await menu(page).count(), await price.locator('input').count()], [0, 1]);
+  await price.click({ button: 'right', position: { x: 14, y: 16 } });
+  assert.deepEqual([await page.locator('.cn-menu').count(), await menu(page).allInnerTexts()], [1, ['Sửa ghi chú', 'Xóa ghi chú']]);
+  await price.click({ button: 'right', position: { x: 14, y: 16 } });
+  assert.equal(await page.locator('.cn-menu').count(), 1, 'chuột phải lần nữa vẫn là menu ghi chú');
+}, book));
 
 test('Ghi chú bằng bàn phím: Shift+F2 mở ở ô đang đứng, Enter lúc đang soạn dấu không ghi, Esc bỏ chữ vừa gõ và về đúng ô', async () => withPage(async ({ page, world }) => {
   const price = await cellOf(page, 'trip-11', 'Đơn giá'), at = ['trip-11', (await heads(page)).indexOf('Đơn giá')];

@@ -32,7 +32,8 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 
 - Một ô một ghi chú, tối đa 500 ký tự; mọi cột trừ STT, kể cả ô máy tính. Áp cho chuyến web (kể cả chờ kiểm, đã loại) và dòng chuyến sổ gốc, ở mọi tháng.
 - Ghi chú bám theo tên cột, không theo vị trí: dời, thêm cột thì vẫn ở đúng ô. Cột đang ẩn thì ghi chú hiện ở ô Khác (cột phí) hoặc Số container, kèm tên cột, vẫn sửa được.
-- Chuột phải ở ô đang gõ, ở chữ đang bôi, ở phiếu thu và dòng khác thì vẫn là menu của trình duyệt.
+- Chuột phải ở ô đang gõ dở, ở chữ đang bôi, ở phiếu thu và dòng khác thì vẫn là menu của trình duyệt. Ô vừa bấm chuột trái mở ra mà chưa gõ gì thì vẫn là menu ghi chú: ô sửa đóng lại như Esc, không ghi gì.
+- Mỗi lúc một menu: menu ghi chú đang mở mà bấm vào chính ô đó thì menu đóng.
 - Không vào phép tính nào: Thành tiền, nợ, phân bổ, VAT không đổi. Ghi chú không làm dòng hiện "…" chờ máy chủ tính.
 - Mỗi chuyến vẫn đúng một dòng 35px ([SO-KHACH-MOT-TO-01](../docs/decisions/so-khach-mot-to-01.md)).
 - Góc xanh, khác góc cam của phụ phí cần xem ([PS-O-KHAC-01](../docs/decisions/ps-o-khac-01.md)); ô có cả hai thì góc xanh sang trái. Ghi chú không tính vào Cần xử lý.
