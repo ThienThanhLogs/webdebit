@@ -1151,7 +1151,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .gone-tag:is(:hover,[aria-expanded="true"]){border-color:var(--removed)}
 .gone-tag:focus-visible{outline:2px solid var(--accent-ink);outline-offset:0}
 @container gone-line (max-width:210px){
-  .gone-line>.route-in:not(:focus-within){flex:none;width:0;overflow:hidden}
+  .gone-line>.route-in:not(:focus-within){flex:none;width:0;overflow:hidden;opacity:0}
   .gone-line:has(>.route-in:focus-within)>.gone-tag{display:none}
 }
 /* Ô Ngày hẹp vừa dd/mm: đang gõ ngày đủ năm thì khung ô rộng ra, đè lên cột bên cạnh; vẫn một viền, cao bằng ô, chữ đứng nguyên chỗ. */
