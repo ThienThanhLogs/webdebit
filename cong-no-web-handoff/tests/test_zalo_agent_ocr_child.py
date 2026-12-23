@@ -5,6 +5,7 @@ Tiến trình con thật cần easyocr nên không chạy ở đây: dùng "con 
 """
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -376,6 +377,11 @@ class RapidChildTest(unittest.TestCase):
         for name, text in RAPID_STUBS.items():
             (self.stubs / name).parent.mkdir(parents=True, exist_ok=True)
             (self.stubs / name).write_text(text, encoding="utf-8")
+        # PC chạy agent thật có đặt biến này (python của venv riêng): bỏ đi để test ra cùng kết quả ở mọi máy.
+        env = unittest.mock.patch.dict("os.environ")
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(ocr.RapidOcr.PYTHON_ENV, None)
 
     def engine(self, library="rapidocr_onnxruntime.py"):
         if library != "rapidocr_onnxruntime.py":
