@@ -717,7 +717,8 @@ test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau t
     await drawer.locator('.fee-del').click();
     await page.waitForFunction(() => document.querySelector('.fee-drawer .fee-add') && !document.querySelector('.fee-drawer tbody'));
     assert.equal(await drawer.locator('.fee-error').innerText(), '');
-    assert.match(await amountOf(page, target.replace(':', '-')).innerText(), /…/);
+    // Khung vẽ ngay, dòng chuyến vẽ ở nhịp sau (onPatched): chờ, không đọc liền. Lệnh xóa còn bị giữ nên "…" phải hiện.
+    await page.waitForFunction(row => document.querySelector(`tr[data-row="${row}"] > td:last-child`)?.textContent.includes('…'), target.replace(':', '-'));
     // Khung che dòng ngay dưới: đóng rồi mới mở chuyến sau, như người dùng.
     if (target === 'trip:11') await drawer.locator('.fee-close').click();
   }
