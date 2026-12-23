@@ -138,7 +138,7 @@
   /* Điều chỉnh cả tháng: nhãn trái, số phải. Dòng tổng dính đáy màn, cột tiền nền navy như tiêu đề của nó. */
   .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 16px;border-bottom:1px solid var(--line-soft)}
   .trip-card .ledger tr.adjustment>td{display:block;height:auto;padding:0;border:0;background:none}
-  .trip-card .ledger tr.adjustment>td.num:last-child{padding-right:0}   /* không có nút ⋯ nên số thẳng mép với các chuyến */
+  .trip-card .ledger tr.adjustment>td.num:last-child{padding-right:0;font-size:15px}   /* không có nút ⋯ nên số thẳng mép với các chuyến; cùng cỡ số với chúng */
   .trip-card .ledger tr.adjustment>td.row-stt,.trip-card tr.adjustment .row-more{display:none}
   .trip-card tr.subtotal{position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) 136px;align-items:stretch;height:34px;background:var(--col-head)}
   .trip-card .ledger tr.subtotal>td{display:none;height:auto;padding:0 16px;border:0;border-top:1px solid var(--pin-line);line-height:33px}

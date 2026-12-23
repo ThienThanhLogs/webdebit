@@ -13769,14 +13769,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     });
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
   }
-  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
+  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, kể cả ở dòng chờ vào sổ; ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
   // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
-  const CUT = '.trip-list td,.pay-note';
+  const CUT = '.trip-list td,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing)>td,.pay-note';
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
     // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con; phần cố ý ẩn (rộng 0: năm của ngày trong năm đang xem) thì không tính.
     const cut = text && !box.querySelector('input')
-      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth);
+      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
+        && getComputedStyle(part).overflowX !== 'visible');   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
     const own = box.title && box.dataset.cutTitle !== '1';
     if (cut) {
       if (!own) box.title = text;
@@ -14112,6 +14113,12 @@ const SoKhachV7ChiaCot = (() => {
     return Math.max(PRICE_TABLE_MIN, Math.ceil(Math.max(number + 6 + tag, reason)) + 22);
   }
 
+  // Số container là mã để đối chiếu nên không được cắt: đầu mã chữ rộng (MMAU, MWCU) thì cột rộng theo. Chữ gõ tay dài hơn CONT_MAX thì "…".
+  const CONT_MIN = 112;
+  const CONT_MAX = 140;
+  /** @param {unknown[]} containers số container của tháng, kể cả dòng chờ vào sổ @param {string} family phông của sổ */
+  const contWidth = (containers, family = '') => Math.min(CONT_MAX, Math.max(CONT_MIN, Math.ceil(textWidth(containers, family))));
+
   // Cột ngày ghi dd/mm (SO-KHACH-MOT-TO-01 (7)); ngày của năm khác hay chữ gõ tay trên Sheet thì rộng theo chữ, tới DAY_MAX, dài hơn thì "…".
   const DAY_MIN = 56;
   const DAY_MAX = 120;
@@ -14134,19 +14141,19 @@ const SoKhachV7ChiaCot = (() => {
    * ocean: sổ có cột Cước tàu (COT-CUOC-TAU-01) bớt 6px STT, 8px Đơn giá có bảng giá (giá của sổ ít hơn một chữ số) để ô Cước tàu nằm trọn
    * trong khung 1265 khi chưa cuộn; cột phí riêng của sổ còn trống rộng 78px cho "Phí phát sinh".
    * @param {{ shipper: boolean, consignee: boolean, vat: boolean, priceTable: boolean, family?: string, empty: boolean[], book: boolean[], ocean: boolean,
-   *   rows?: number, days?: unknown[], carriers?: unknown[], hints?: string[], amounts?: { price: string, fees: string[], other: string, vat: string, amount: string } }} opts
+   *   rows?: number, containers?: unknown[], days?: unknown[], carriers?: unknown[], hints?: string[], amounts?: { price: string, fees: string[], other: string, vat: string, amount: string } }} opts
    * @returns {number[]}
    */
-  function baseWidths({ shipper, consignee, vat, priceTable, family = '', empty, book, ocean, rows = 0, days = [], carriers = [], hints = [], amounts }) {
+  function baseWidths({ shipper, consignee, vat, priceTable, family = '', empty, book, ocean, rows = 0, containers = [], days = [], carriers = [], hints = [], amounts }) {
     const price = Math.max(tagWidth(hints, family), priceTable ? priceTableWidth(family) - (ocean ? 8 : 0) : amountWidth(amounts?.price ?? '', family, 92, 116));
     const carrier = Math.min(130, Math.max(72, Math.ceil(textWidth(carriers, family)) || 88));
     const fee = (none, index) => !none ? amountWidth(amounts?.fees[index] ?? '', family, 76, 100) : ocean && book[index] ? 78 : 60;
-    return [(ocean ? 48 : 54) + (rows > 99 ? 8 : 0), 112, carrier, ...(shipper ? [90] : []), ...(consignee ? [90] : []), dayWidth(days, family), 150, price,
+    return [(ocean ? 48 : 54) + (rows > 99 ? 8 : 0), contWidth(containers, family), carrier, ...(shipper ? [90] : []), ...(consignee ? [90] : []), dayWidth(days, family), 150, price,
       ...empty.map(fee), amountWidth(amounts?.other ?? '', family, 76, 100), ...(vat ? [amountWidth(amounts?.vat ?? '', family, 76, 104)] : []),
       amountWidth(amounts?.amount ?? '', family, 112, 128, 600) + 32];
   }
 
-  return { spread, baseWidths, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
+  return { spread, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
 ;
@@ -14554,7 +14561,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
     const aside = `<aside id="history-panel" class="history-panel" aria-label="Lịch sử thay đổi" ${historyOpen ? '' : 'hidden'}><header><h2>${historyName}</h2>`
       + `<button class="history-close" aria-label="Đóng lịch sử">Đóng</button></header>${view.history}</aside>`;
-    const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}${live && ownTypeIds.includes('customs') ? ' has-ocean' : ''}">${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
+    const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}${live && ownTypeIds.includes('customs') ? ' has-ocean' : ''}"${live && feeOver ? ` style="--cont:${wide[1]}px"` : ''}>${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
     const html = (live
       ? [head, '<div id="the-so"><div class="book-bar">'
@@ -14784,7 +14791,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       const dayOf = row => row.current?.event_date ?? row.event_date ?? row.display?.date;
       // Chữ và số của tháng đang xem, để chia bề ngang cột vừa chữ (so-khach-v7-chia-cot.js).
       const shownTrips = shownRows.filter(row => row.kind !== 'receipt'), now = shownTrips.map(row => row.current ?? row);
-      const textsOf = () => ({ rows: shownTrips.length, days: shownTrips.map(row => shortDay(dayOf(row) ? dateText(dayOf(row)) : sheetDay(row.display?.raw_date))),
+      const waiting = [...shipperRows.filter(ofMonth), ...(data.booking_missing?.items ?? []).filter(row => monthKey(row.date) === shownKey)];   // dòng chờ vào sổ
+      const textsOf = () => ({ rows: shownTrips.length, containers: [...now, ...waiting].map(row => row.container),
+        days: shownTrips.map(row => shortDay(dayOf(row) ? dateText(dayOf(row)) : sheetDay(row.display?.raw_date))),
         carriers: now.map(row => row.carrier), routes: now.map(row => [row.origin, row.destination]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd }) });

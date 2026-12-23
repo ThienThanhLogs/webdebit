@@ -96,14 +96,15 @@
     });
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
   }
-  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
+  // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, kể cả ở dòng chờ vào sổ; ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
   // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
-  const CUT = '.trip-list td,.pay-note';
+  const CUT = '.trip-list td,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing)>td,.pay-note';
   function markCutText(box) {
     const text = [...box.childNodes].map(node => node.textContent.trim()).filter(Boolean).join(' ');
     // Tuyến cắt ở từng phần (nơi đi, nơi đến) nên xét cả ô con; phần cố ý ẩn (rộng 0: năm của ngày trong năm đang xem) thì không tính.
     const cut = text && !box.querySelector('input')
-      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth);
+      && [box, ...box.children, ...(box.querySelector('.route-in')?.children ?? [])].some(part => part.clientWidth && part.scrollWidth > part.clientWidth
+        && getComputedStyle(part).overflowX !== 'visible');   // vùng bấm nới quanh nút "chờ kiểm" cũng làm scrollWidth lớn hơn, chữ vẫn đủ
     const own = box.title && box.dataset.cutTitle !== '1';
     if (cut) {
       if (!own) box.title = text;

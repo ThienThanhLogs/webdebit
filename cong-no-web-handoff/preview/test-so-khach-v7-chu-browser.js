@@ -172,6 +172,15 @@ test('Chữ bị cắt "…": Tab tới là hiện đủ, Esc tắt, không vào
   assert.deepEqual(posts(world), []);
 }, longText));
 
+test('Nhãn "chờ kiểm" hiện đủ chữ: Tab tới hay rê chuột không hiện thêm chú thích nhắc lại đúng chữ đó', async () => withPage(async ({ page }) => {
+  const tag = page.locator('tr[data-row="trip-11"] .row-tag.review');
+  await page.locator('tr[data-row="trip-11"] .row-pick').focus();
+  await tabTo(page, 'tr[data-row="trip-11"] .row-tag.review');
+  assert.equal(await tip(page), null);
+  await tag.hover();
+  assert.equal(await page.locator('.trip-list td.trip-amount').evaluateAll(cells => cells.filter(td => td.title).length), 0, 'rê chuột: không có chữ của trình duyệt');
+}, world => { world.trips[0].status = 'pending_review'; }));
+
 test('Chữ bị cắt "…": chạm lần đầu chỉ để đọc, chạm lần nữa mới sửa; bấm chuột vẫn sửa ngay', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await reload(page);

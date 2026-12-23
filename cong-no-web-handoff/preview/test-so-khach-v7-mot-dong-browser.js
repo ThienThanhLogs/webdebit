@@ -29,6 +29,7 @@ function everyRow(world) {
     waiting_items: [pending('WAITING', 12, 'WAIT0000012', { sync_reason: 'CONTAINER_REUSED_OR_CHANGED' })] };
   world.bookingMissing = { items: [{ container: 'BKMU0000001', date: '2026-09-18', kind: 'BIEN', ref: 'BK1' }] };
 }
+const LONG_PLACE = 'Kho hàng mẫu số mười hai đường Thử Nghiệm phường Giả Định', LONG_SHIPPER = 'Công ty mẫu tên rất dài để thử chữ bị cắt';
 const heights = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.trip-card :is(tr[data-row], tr.sheet-new, tr.sheet-conflict, tr.sheet-waiting, tr.booking-missing)')]
   .filter(tr => tr.offsetHeight).map(tr => [tr.querySelector('td:nth-child(2)').firstChild.textContent.trim(), tr.offsetHeight])));
 
@@ -45,6 +46,54 @@ test('mọi loại dòng chuyến cao đúng một dòng ở máy tính, máy t�
   }
   await shot('moi-chuyen-mot-dong');
 }, everyRow));
+
+// Mã container để đối chiếu với giấy tờ: mất chữ số cuối thì hai mã khác nhau trông như một. Đầu mã chữ rộng (M, W) thì cột rộng theo.
+test('số container luôn đủ chữ số, ở chuyến trong sổ lẫn dòng chờ, bảng vừa khung hay phải cuộn ngang', async () => withPage(async ({ page, world }) => {
+  const read = () => page.evaluate(() => [...document.querySelectorAll('.trip-card :is(tr[data-row], tr.sheet-new, tr.sheet-conflict, tr.sheet-waiting, tr.booking-missing)')]
+    .map(tr => tr.cells[1]).filter(td => td.scrollWidth > td.clientWidth || td.dataset.cutTitle).map(td => td.textContent.trim()));
+  const width = () => page.evaluate(() => Math.round(document.querySelector('.ledger-head th:nth-child(2)').getBoundingClientRect().width));
+  for (const size of [[1265, 560], [800, 900]]) {
+    await page.setViewportSize({ width: size[0], height: size[1] });
+    await reload(page);
+    await settled(page);
+    assert.deepEqual(await read(), [], `${size[0]}px: không ô nào bị cắt`);
+  }
+  assert.equal(await page.locator('.ledger-book.fee-over').count(), 1, 'cửa sổ 800px: bảng cuộn ngang, cột container ghim bên trái');
+  const wide = await width();
+  // Chỗ chừa khi tự cuộn tới ô đang gõ phải tính theo cột ghim đã rộng ra.
+  assert.equal(await page.locator('.trip-body-scroll').evaluate(box => Math.round(Number.parseFloat(getComputedStyle(box).scrollPaddingLeft))), wide + 6);
+  world.trips.at(-1).container = 'DEMU0000017';
+  world.sheetSync.items.at(-1).container = 'DEMU0000009';
+  await reload(page);
+  await settled(page);
+  assert.ok(await width() < wide, 'hết mã chữ rộng thì cột trở lại hẹp');
+}, world => {
+  everyRow(world);
+  world.trips.at(-1).container = 'MWMU0000088';
+  world.sheetSync.items.at(-1).container = 'WMWU0000099';
+}));
+
+// Dòng chờ cũng cao một dòng nên tuyến hay tên shipper dài bị cắt "…": người duyệt vẫn phải đọc được đủ chữ trước khi bấm Duyệt.
+test('dòng chờ vào sổ có chữ dài: rê chuột hay Tab tới ô bị cắt là đọc đủ chữ', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1265, height: 720 });
+  await reload(page);
+  await settled(page);
+  const waiting = '.trip-card :is(tr.sheet-new, tr.sheet-waiting, tr.sheet-conflict:not([data-row]))', tip = page.locator('#tip');
+  assert.deepEqual(await page.locator(waiting).evaluateAll(rows => rows.map(tr => tr.offsetHeight)), [35, 35, 35]);
+  const cut = page.locator(`${waiting}>td[data-cut-title]`), full = { shipper: LONG_SHIPPER, route: `${LONG_PLACE} → ${LONG_PLACE}` };
+  assert.equal(await cut.count(), 6, 'ba dòng, mỗi dòng cắt Shipper và Tuyến');
+  assert.deepEqual(await cut.evaluateAll(cells => cells.slice(0, 2).map(td => td.title)), [full.shipper, full.route], 'rê chuột: chữ của trình duyệt');
+  await cut.first().focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await tip.innerText(), full.route, 'Tab tới: ô chú thích của trang');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('tr.sheet-new .sheet-row-approve')), true, 'Tab tiếp là nút Duyệt của dòng đó');
+}, world => {
+  everyRow(world);
+  for (const row of [...world.sheetSync.items, ...world.sheetSync.waiting_items]) {
+    if (row.existing_id === null) Object.assign(row, { origin: LONG_PLACE, destination: LONG_PLACE, shipper: LONG_SHIPPER });
+  }
+}));
 
 test('nút Cần xử lý và chấm ở viên tháng đếm cùng một danh sách việc; lọc thì còn đúng các dòng đó', async () => withPage(async ({ page }) => {
   // Mỗi dòng của tháng giả có đúng một loại việc nên các số ở chú thích của viên tháng cộng lại bằng số trên nút.

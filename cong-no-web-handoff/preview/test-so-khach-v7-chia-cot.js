@@ -120,7 +120,10 @@ test('cột tiền vừa con số dài nhất của tháng, cột ngày vừa dd
   assert.equal(D.baseWidths({ ...month, hints: ['booking 45 tr', 'booking 45,5 tr'], amounts: { price: '0', fees: ['0', '0'], other: '0', vat: '0', amount: '0' } })[6], 15 * 8 + 16 + pad);
 }));
 
-test('ngày của năm khác hay chữ gõ tay thì cột ngày rộng thêm, có trần; tên hãng tàu dài có trần; quá 99 chuyến thì STT rộng thêm', () => withPen(D => {
+test('số container chữ rộng thì cột rộng theo cho đủ mã, có trần; ngày của năm khác hay chữ gõ tay thì cột ngày rộng thêm; quá 99 chuyến thì STT rộng thêm', () => withPen(D => {
+  assert.equal(D.baseWidths({ ...month, containers: ['DEMU0000001', null] })[1], D.CONT_MIN);
+  assert.equal(D.baseWidths({ ...month, containers: ['DEMU0000001', 'DEMU 00000022'] })[1], 13 * 8 + 18);
+  assert.equal(D.baseWidths({ ...month, containers: ['hai xe nhỏ gộp một chuyến'] })[1], D.CONT_MAX);
   assert.equal(D.baseWidths({ ...month, days: ['01/12', '17/12/2025'] })[4], 10 * 8 + 18);
   assert.equal(D.baseWidths({ ...month, days: ['không ghi ngày giao hàng'] })[4], D.DAY_MAX);
   assert.equal(D.baseWidths({ ...month, days: [] })[4], D.DAY_MIN);

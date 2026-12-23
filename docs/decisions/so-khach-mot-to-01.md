@@ -22,6 +22,7 @@ Màn Sổ khách trên web theo bản bấm thử người dùng đã duyệt (P
 - Thiếu giá mà booking có ghi giá: nhãn "booking 45 tr" thay chữ "Thiếu giá", bấm là điền vào ô, người bấm Enter mới ghi.
 - Khác Sheet: khung quanh đúng ô ghi khác. Vàng nâu là cần chọn, xanh nhạt là chỉ đổi thông tin; rê chuột đọc được cả hai bên, bấm mở khung so sánh, khung đó có nút "Đóng" và đóng được bằng Esc.
 - Chuyến chờ vào sổ ghi lý do ở phần cột tiền ("Sheet chưa ghi mặt hàng", "Chờ tab Sheet", "Chưa vào sổ"…), nút "Duyệt" hay "Xem" ở cột Thành tiền.
+- Thiếu chỗ thì tuyến, tên shipper bị cắt "…", rê chuột hay Tab tới là đọc đủ, kể cả ở chuyến chờ vào sổ. Số container không bị cắt: cột rộng theo mã rộng nhất của tháng (mã gõ kèm ghi chú dài thì vẫn "…").
 
 **Phiếu thu:** kẹp giấy chỉ hiện ở phiếu đã có ảnh, thêm ảnh ở ⋯; hộp hỏi hủy cấn trừ mở ngay dưới danh sách phiếu, nút xác nhận màu đỏ; phiếu trừ đúng nợ tháng của nó thì không có lời nhắc.
 

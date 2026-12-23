@@ -169,7 +169,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-kept>.pay-row::before{content:"";position:absolute;inset:1px calc(var(--gut) - 6px) 2px -6px;z-index:-1;border-radius:var(--radius-md)}
 .pay-kept>.pay-row:hover::before{background:var(--col-head)}
 .pay-list tr.pay-row>td{display:flex;align-items:center;box-sizing:border-box;height:32px;min-height:0;min-width:0;padding:0;border:0;background:none;font-size:14px;line-height:20px;white-space:nowrap}
-.pay-list tr.pay-row:hover>td{box-shadow:none}
 /* Ngày và hình thức: đệm 6px mỗi bên chữ, để viền khi đứng ở ô không dính chữ; chữ vẫn thẳng mép khối. */
 .pay-list tr.pay-row>:is(td.pay-start,td:nth-child(2)){margin:0 6px 0 -6px;padding:0 6px;color:var(--ink-2)}
 .pay-list tr.pay-row>td.pay-start{font-variant-numeric:tabular-nums}
@@ -255,10 +254,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger td.num,.ledger-book.tight .ledger td.num{padding-right:10px;padding-left:10px;font-size:14px;font-variant-numeric:tabular-nums}
 .ledger td:last-child{border-right:0}
 .ledger :is(tr.month-pay,tr.month-body)>td{height:auto;padding:0;border:0}
-.trip-list td.trip-amount{font-weight:600}.trip-list td.trip-amount.is-blank{color:var(--ink-3);font-weight:400}
-.trip-list td.row-stt,.ledger .columns th:first-child{padding-left:11px}
-/* Hàng đang rê chuột: phủ một lớp xanh rất nhạt lên màu sẵn có của ô, nên nhãn trạng thái vẫn thấy. */
-.trip-list>tbody>tr:is([data-row],.adjustment):hover>td{background-image:linear-gradient(var(--row-hover),var(--row-hover));box-shadow:none}
+.trip-list td.trip-amount,.ledger tr.adjustment>td.num:last-child{font-weight:600}.trip-list td.trip-amount.is-blank{color:var(--ink-3);font-weight:400}
+.ledger td.row-stt,.ledger .columns th:first-child{padding-left:11px}
+/* Hàng đang rê chuột: phủ một lớp xanh rất nhạt lên màu sẵn có của ô, nên nhãn trạng thái vẫn thấy. Không đụng box-shadow: viền vùng ô
+   đang chọn và vạch cột ghim vẽ bằng nó. */
+:is(.trip-list,.ledger)>tbody>tr:is([data-row],.adjustment,.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing):hover>td{background-image:linear-gradient(var(--row-hover),var(--row-hover))}
 /* Ngày trong bảng ghi dd/mm: năm đã có ở tháng đang xem. Năm vẫn nằm trong ô để chép ra và trình đọc màn hình đọc đủ. */
 .day-year{display:inline-block;width:0;height:1em;overflow:hidden;vertical-align:bottom;white-space:nowrap}
 /* Chưa có giá: nhãn vàng ở chỗ con số, không tô cả ô. Sổ có bảng giá thì nhãn ghi lý do (so-khach-v7-price-ui.js). */
@@ -299,7 +299,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger tr.subtotal td.subtotal-act{padding-right:0;padding-left:11px;white-space:nowrap}
 .ledger tr.subtotal td.subtotal-note{padding-left:8px}
 .add-month-adjustment{box-sizing:border-box;height:26px;min-height:0;padding:0 9px;border:1px solid var(--control-line);border-radius:var(--radius-md);background:var(--surface);color:var(--control-ink);font:inherit;font-size:14px;cursor:pointer}
-.add-month-adjustment:not(:disabled):hover{border-color:var(--accent-ink);background:var(--control-hover)}
+.add-month-adjustment:not(:disabled):hover{border-color:var(--accent-ink);background:var(--control-hover)}.add-month-adjustment:disabled{opacity:.55;cursor:default}
 .add-month-adjustment:focus-visible{outline:3px solid var(--accent-ink);outline-offset:0}
 .subtotal-act:has(>.add-month-adjustment){position:relative}.add-month-adjustment::before{content:"";position:absolute;inset:0 auto 0 0;width:116px}
 
@@ -310,8 +310,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-head-scroll>.ledger-head{position:static}
 .trip-body-scroll{overflow-x:auto;scrollbar-width:none}
 .trip-foot.is-over{overflow-x:auto;scrollbar-width:thin}
-/* Các chuyến chờ vào sổ và dòng điều chỉnh đứng ngoài .trip-list (bảng con của các chuyến đang tính) nên phải kể tên. */
-@media (min-width:761px){.ledger-book.fee-over .trip-card :is(.ledger-head th.amount-h,:is(.trip-list tr,tr:is(.adjustment,.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing))>td:last-child:not([colspan]),tr.subtotal>td.amount-total){position:sticky;right:0;z-index:2;box-shadow:-1px 0 0 var(--pin-line)}}
+/* Các chuyến chờ vào sổ và dòng điều chỉnh đứng ngoài .trip-list (bảng con của các chuyến đang tính) nên phải kể tên. --range là viền
+   vùng ô đang chọn (so-khach-v7.css), vẽ chung với vạch ghim. */
+@media (min-width:761px){.ledger-book.fee-over .trip-card :is(.ledger-head th.amount-h,:is(.trip-list tr,tr:is(.adjustment,.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing))>td:last-child:not([colspan]),tr.subtotal>td.amount-total){position:sticky;right:0;z-index:2;box-shadow:var(--range,0 0 transparent),-1px 0 0 var(--pin-line)}}
 /* SO-GON-08 mục 31: số bị cột ghim che một phần thì hiện "…" ở phía còn thấy (so-khach-v7-kieu-bang-ui.js markCutNumbers), không hiện nửa con số. */
 :is(.trip-body-scroll,.trip-foot) td[data-cut]:not(:has(input)){position:relative;color:transparent!important}
 :is(.trip-body-scroll,.trip-foot) td[data-cut]:not(:has(input))>*{visibility:hidden}

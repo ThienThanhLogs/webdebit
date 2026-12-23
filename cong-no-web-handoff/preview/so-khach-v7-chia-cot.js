@@ -133,6 +133,12 @@ const SoKhachV7ChiaCot = (() => {
     return Math.max(PRICE_TABLE_MIN, Math.ceil(Math.max(number + 6 + tag, reason)) + 22);
   }
 
+  // Số container là mã để đối chiếu nên không được cắt: đầu mã chữ rộng (MMAU, MWCU) thì cột rộng theo. Chữ gõ tay dài hơn CONT_MAX thì "…".
+  const CONT_MIN = 112;
+  const CONT_MAX = 140;
+  /** @param {unknown[]} containers số container của tháng, kể cả dòng chờ vào sổ @param {string} family phông của sổ */
+  const contWidth = (containers, family = '') => Math.min(CONT_MAX, Math.max(CONT_MIN, Math.ceil(textWidth(containers, family))));
+
   // Cột ngày ghi dd/mm (SO-KHACH-MOT-TO-01 (7)); ngày của năm khác hay chữ gõ tay trên Sheet thì rộng theo chữ, tới DAY_MAX, dài hơn thì "…".
   const DAY_MIN = 56;
   const DAY_MAX = 120;
@@ -155,18 +161,18 @@ const SoKhachV7ChiaCot = (() => {
    * ocean: sổ có cột Cước tàu (COT-CUOC-TAU-01) bớt 6px STT, 8px Đơn giá có bảng giá (giá của sổ ít hơn một chữ số) để ô Cước tàu nằm trọn
    * trong khung 1265 khi chưa cuộn; cột phí riêng của sổ còn trống rộng 78px cho "Phí phát sinh".
    * @param {{ shipper: boolean, consignee: boolean, vat: boolean, priceTable: boolean, family?: string, empty: boolean[], book: boolean[], ocean: boolean,
-   *   rows?: number, days?: unknown[], carriers?: unknown[], hints?: string[], amounts?: { price: string, fees: string[], other: string, vat: string, amount: string } }} opts
+   *   rows?: number, containers?: unknown[], days?: unknown[], carriers?: unknown[], hints?: string[], amounts?: { price: string, fees: string[], other: string, vat: string, amount: string } }} opts
    * @returns {number[]}
    */
-  function baseWidths({ shipper, consignee, vat, priceTable, family = '', empty, book, ocean, rows = 0, days = [], carriers = [], hints = [], amounts }) {
+  function baseWidths({ shipper, consignee, vat, priceTable, family = '', empty, book, ocean, rows = 0, containers = [], days = [], carriers = [], hints = [], amounts }) {
     const price = Math.max(tagWidth(hints, family), priceTable ? priceTableWidth(family) - (ocean ? 8 : 0) : amountWidth(amounts?.price ?? '', family, 92, 116));
     const carrier = Math.min(130, Math.max(72, Math.ceil(textWidth(carriers, family)) || 88));
     const fee = (none, index) => !none ? amountWidth(amounts?.fees[index] ?? '', family, 76, 100) : ocean && book[index] ? 78 : 60;
-    return [(ocean ? 48 : 54) + (rows > 99 ? 8 : 0), 112, carrier, ...(shipper ? [90] : []), ...(consignee ? [90] : []), dayWidth(days, family), 150, price,
+    return [(ocean ? 48 : 54) + (rows > 99 ? 8 : 0), contWidth(containers, family), carrier, ...(shipper ? [90] : []), ...(consignee ? [90] : []), dayWidth(days, family), 150, price,
       ...empty.map(fee), amountWidth(amounts?.other ?? '', family, 76, 100), ...(vat ? [amountWidth(amounts?.vat ?? '', family, 76, 104)] : []),
       amountWidth(amounts?.amount ?? '', family, 112, 128, 600) + 32];
   }
 
-  return { spread, baseWidths, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
+  return { spread, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

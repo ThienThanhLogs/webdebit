@@ -97,10 +97,10 @@ Số dòng chuyến thấy trọn khi vừa mở, tháng 30 chuyến, cùng dữ
 
 Bản trước, dòng chuyến đầu tiên lùi xuống theo số phiếu (1265×560: từ 396px tới 962px); bản này luôn ở một chỗ (246px).
 
-- Test mới: `test-so-khach-v7-mot-dong-browser.js` (mỗi chuyến một dòng, chấm và số đếm khớp bộ lọc); test đang lọc ở cửa sổ hẹp trong `test-so-khach-v7-ps-browser.js`; các test cũ đổi theo DOM mới, giữ điều đang kiểm.
+- Test mới: `test-so-khach-v7-mot-dong-browser.js` (mỗi chuyến một dòng, chấm và số đếm khớp bộ lọc, chữ bị cắt ở dòng chờ vẫn đọc đủ được); `test-so-khach-v7-kieu-o-browser.js` (tiền điều chỉnh cùng kiểu với tiền chuyến, dòng đang rê hay đang tích một kiểu, vùng ô đang chọn đủ bốn cạnh ở cột ghim, nút tắt và viền tiêu điểm nhìn ra được); test đang lọc ở cửa sổ hẹp trong `test-so-khach-v7-ps-browser.js`; các test cũ đổi theo DOM mới, giữ điều đang kiểm.
 - Lệnh lái màn và bộ quét bố cục chạy hết các trạng thái, không lỗi. Bộ quét bắt được một lỗi thật (đang lọc ở cửa sổ 800px thì ba nút hình bị cắt), đã sửa và có test giữ.
 - Chạy thêm bộ test trình duyệt bằng phông rộng hơn (DejaVu, phông của máy GitHub): bắt được bốn chỗ tràn ở cửa sổ hẹp, một chỗ gặp cả với phông Windows (công thức dài che tiêu đề cột ở cửa sổ 1180–1250px). Đã sửa và có test giữ: tên khách dài xuống dòng, vạch chia đứng yên khi đổi tháng, công thức dài bỏ tên ô.
-- Đọc web thật (chỉ xem) bằng bản sửa: 61 sổ mở được, không lỗi trang, mọi dòng chuyến cao một mức.
+- Đọc web thật (chỉ xem) bằng bản sửa ở 1265×560, đi hết 430 tháng của 61 sổ (6015 dòng chuyến): không lỗi trang, không cuộn ngang, mọi dòng cao 35px (bản trước có 194 dòng cao 41–86px); ô bị cắt chữ còn 843 thay vì 1630, số container đúng mẫu thì không ô nào bị cắt.
 
 Chưa đo: thời gian làm việc của người nhập trước và sau; so sau khi lên web bằng Lịch sử thao tác ([SK-001](../product/initiatives/sk-001.md)).
 

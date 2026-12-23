@@ -33,6 +33,6 @@
 .ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}
 /* Bảng chuyến rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. Đầu tiên chỉ
    cho sổ có cột Cước tàu (COT-CUOC-TAU-01), nay mọi sổ (CHUAN-GIAO-DIEN-01). */
-@media (min-width:761px){.ledger-book.fee-over .trip-card :is(.ledger-head th:nth-child(2),:is(.trip-list tr,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing))>td:nth-child(2):not([colspan])){position:sticky;left:0;z-index:2;box-shadow:1px 0 0 var(--pin-line)}}
-/* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 162px Thành tiền. */
-.ledger-book.fee-over .trip-body-scroll{scroll-padding-inline:118px 162px}
+@media (min-width:761px){.ledger-book.fee-over .trip-card :is(.ledger-head th:nth-child(2),:is(.trip-list tr,tr:is(.sheet-new,.sheet-waiting,.sheet-conflict,.booking-missing))>td:nth-child(2):not([colspan])){position:sticky;left:0;z-index:2;box-shadow:var(--range,0 0 transparent),1px 0 0 var(--pin-line)}}
+/* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: Số container (--cont là bề ngang cột, so-khach-v7-ui.js) và Thành tiền 162px. */
+.ledger-book.fee-over .trip-body-scroll{scroll-padding-inline:calc(var(--cont,112px) + 6px) 162px}
