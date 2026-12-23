@@ -12,6 +12,8 @@ Từ 1/12/2026 mọi phiếu thu nhập trên web ([`WEB-CHINH-01`](web-chinh-01
    - bước xem lại ghi rõ "(ngày tượng trưng)". Biết ngày thật sau thì sửa ngày ở dòng phiếu như phiếu thường.
    Cấn trừ cần ngày cụ thể: hình thức CẤN TRỪ không đi cùng "Không rõ ngày trả".
 
+> **Mục 2 bỏ từ 23/12/2026.** Người dùng, chat: "Remove split too". Đếm trên `hao` (chỉ đọc): từ khi có nút (25/11/2026) không có phiếu nào ghi cách phiếu khác dưới 5 giây, tức chưa ai chia. Đã xóa nút, khung chia và `planReceiptSplit`; phiếu đã ghi không đổi. Khách chuyển một lần cho nhiều sổ thì mở từng sổ, ghi mỗi sổ một phiếu với phần của sổ đó. Đoạn dưới giữ để tra cứu.
+
 2. **Một lần chuyển cho nhiều sổ.** Nút "Chia cho nhiều sổ…" của khung mở khung riêng, mang sẵn chữ đang gõ. Người nhập ngày, hình thức (trừ CẤN TRỪ), tổng tiền khách chuyển, tham chiếu, rồi chia: sổ đang mở đứng đầu, thêm sổ đang hoạt động bằng ô tìm (sổ lưu trữ, sổ đã có trong danh sách không hiện).
    - **Chặn ở trang** khi tổng các phần khác tổng chuyển (nói rõ còn thiếu hay thừa bao nhiêu), phần trống hay 0 đ, một sổ hai lần, ít hơn hai sổ, ngày sau hôm nay.
    - **Mỗi phần là một phiếu riêng ở sổ đó**: một lệnh `record_receipt` mỗi sổ như phiếu thường (FIFO trong sổ đó, người làm, Lịch sử), cùng ngày, hình thức và tham chiếu. Khóa chống ghi trùng riêng từng sổ, đặt lúc xem lại.
@@ -27,6 +29,8 @@ Từ 1/12/2026 mọi phiếu thu nhập trên web ([`WEB-CHINH-01`](web-chinh-01
    - Bản lưu gắn mã của lần chia. Trang chỉ ghi bản lưu khi bản trên máy trống hay cùng lần chia; lệch thì dừng, không gửi lệnh và không ghi đè. Còn một lần chia dở khác thì không bắt đầu lần chia mới. Bản lưu được kiểm đủ kiểu, tổng các phần bằng tổng chuyển, mỗi sổ một phần.
    - Kiểm trùng khi không tham chiếu so cả dòng thu sổ gốc lẫn phiếu web.
    - Phiếu không rõ ngày không đi đường này: chia nhiều sổ cần ngày cụ thể.
+
+> **Mục 3 bỏ từ 23/12/2026.** Người dùng, chat: "user also dont use this: because we dont use sheet anymore". Đếm trên `hao` (chỉ đọc): từ khi có nút (25/11/2026) không có lần nào ghi nhiều phiếu liền nhau vào một sổ. Đã xóa nút, bước dán và `parseReceiptPaste`; phiếu đã ghi không đổi. Luật hỏi lại số lạ và phiếu nghi trùng của khung một phiếu giữ nguyên. Đoạn dưới giữ để tra cứu.
 
 3. **Dán nhiều phiếu vào một sổ.** Nút "Dán nhiều phiếu…" của khung mở ô dán. Người chép từ Sheet các cột theo thứ tự **Ngày trả · Số tiền · Hình thức · Tham chiếu**, cột cố định theo Tab, ô trống giữ chỗ (Hình thức trống là THU TIỀN; ghi được THU TIỀN, ỨNG TRƯỚC, KHÁC; chữ khác là lỗi, không đoán). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề.
    - Trang đọc bảng ở model (`parseReceiptPaste`) và xem trước từng dòng, tổng tiền, tổng còn nợ trước → sau.
@@ -52,6 +56,6 @@ Từ 1/12/2026 mọi phiếu thu nhập trên web ([`WEB-CHINH-01`](web-chinh-01
 
 ## Hiệu lực và giới hạn
 
-ĐỀ XUẤT của Claude trong phạm vi việc được giao; cả bốn mục không đổi DB, API hay quyền. ĐÃ KIỂM CHỨNG bằng test trang (`test-cong-no-format.js`, `test-so-khach-v7-model.js`, `test-thu-chi-model.js`, `test-so-khach-v7-entry-browser.js`, `test-so-khach-v7-split-browser.js`, `test-so-khach-v7-paste-receipts-browser.js`, `test-thu-chi-browser.js`) và unittest `test_v7_sheet_fix.py`. Người nhập đi thử trên `hao` là bước còn lại.
+ĐỀ XUẤT của Claude trong phạm vi việc được giao; cả bốn mục không đổi DB, API hay quyền. ĐÃ KIỂM CHỨNG bằng test trang (`test-cong-no-format.js`, `test-so-khach-v7-model.js`, `test-thu-chi-model.js`, `test-so-khach-v7-entry-browser.js`, `test-so-khach-v7-phieu-dien-san-browser.js`, `test-thu-chi-browser.js`) và unittest `test_v7_sheet_fix.py`. Người nhập đi thử trên `hao` là bước còn lại.
 
 <!-- du-lieu-gia: 1.000.000 100.000 -->
