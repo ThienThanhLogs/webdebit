@@ -149,6 +149,7 @@ file `.rollback.sql` bỏ bảng và hàm.
 
 Người dùng chê hộp trước: chọn tháng khó dùng, và không tự đặt được khoản nào chịu VAT, khoản nào không. Bản bấm thử (dữ liệu giả) thay ba cách tính bằng danh sách khoản. Phần này thay mục "Hộp VAT 8%" ở trên nếu được chốt.
 
+- **Bố cục (chờ người dùng chọn):** A là bảng khoản × tháng, kéo qua ô để tính VAT, không còn bước chọn tháng (Claude đề xuất); B là khung bên phải, chọn tháng rồi tích khoản, sổ vẫn thấy bên trái. Bản thử có nút đổi A/B; chọn xong thì bỏ kiểu kia.
 - **Tháng:** lưới tháng, kéo hoặc Shift để chọn dãy, Ctrl để chọn rời, bấm "Cả năm". Chỉ các tháng được chọn đổi; tháng sau tháng hiện tại có ô tích riêng.
 - **Khoản chịu VAT:** Đơn giá, từng loại phụ phí có trong sổ, và một dòng cho loại phí thêm sau này. Mỗi dòng kèm số tiền của các tháng đang chọn. Không, Đơn giá, Cả chuyến là ba cách tích nhanh.
 - **Chọn nhiều tháng đang đặt khác nhau:** ô không giống nhau hiện dấu gạch. Chỉ khoản nào vừa bấm mới đổi; khoản khác ở tháng nào giữ nguyên như tháng đó.

@@ -100,33 +100,48 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}.fee-confirm-box ul.fee-voidlist{max-height:40vh;overflow:auto}
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
-/* Hộp VAT 8% (so-khach-v7-vat-ui.js): khung là .cn-dialog chung; trái là lưới tháng, phải là các khoản chịu VAT. Hộp treo từ trên xuống: câu
-   hỏi hiện thêm thì hộp dài ra ở dưới, ô đang bấm đứng yên. */
-.cn-dialog-layer:has(.vat-box){place-items:start center;padding-top:max(16px,50vh - 264px)}
-.vat-box{display:grid;grid-template-columns:256px minmax(0,1fr);gap:0 24px}.vat-box [hidden]{display:none}
-.vat-box b,.vat-due b{font-weight:600}.vat-box p{margin:0}.vat-box input{width:16px;height:16px;margin:0}
-.vat-box h3{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px;font-size:14px;font-weight:600;line-height:20px}.vat-box h3 small{color:var(--ink-2);font-size:13px;font-weight:400}
-.vat-months{max-height:calc(100vh - 280px);overflow-y:auto;user-select:none}
-.vat-year{display:block;min-height:28px;padding:0 4px;border:0;border-radius:var(--radius-sm);background:none;color:var(--accent-ink);font:inherit;font-size:13px;cursor:pointer}.vat-year:hover{background:var(--control-hover)}
-.vat-grid{display:grid;grid-template-columns:repeat(4,1fr);touch-action:none;border:1px solid var(--line);border-width:1px 0 0 1px}
-.vat-month{display:flex;flex-direction:column;align-items:center;justify-content:center;height:44px;padding:0;border:1px solid var(--line);border-width:0 1px 1px 0;border-radius:0;background:var(--surface);color:var(--ink);font:inherit;line-height:18px;cursor:pointer}
-.vat-month small{color:var(--ok);font-size:13px;font-weight:600;line-height:16px}
-.vat-month.is-none{background:var(--zebra);color:var(--ink-3);cursor:default}
-button.vat-month:hover{background:var(--control-hover)}
-.vat-month[aria-selected="true"],button.vat-month[aria-selected="true"]:hover{background:var(--heat-2);font-weight:600}.vat-month[aria-selected="true"] small{color:var(--ink)}
-:is(.vat-month,.vat-year,.vat-presets button):focus-visible{position:relative;z-index:1;outline:2px solid var(--accent-ink);outline-offset:-2px}
-.vat-later{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
-.vat-presets{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--radius-control);background:var(--line-soft)}
-.vat-presets button{height:40px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--ink-2);font:inherit;cursor:pointer}.vat-presets button:hover{color:var(--ink)}
-.vat-presets button[aria-pressed="true"]{border-color:var(--control-line);background:var(--surface);color:var(--ink);font-weight:600}
-.vat-heads{display:flex;justify-content:space-between;padding:8px 0 4px;color:var(--ink-2);font-size:13px}
-.vat-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:32px;border-top:1px solid var(--line-soft);cursor:pointer}.vat-item:hover{background:var(--control-hover)}
-.vat-item small{margin-left:8px;color:var(--ink-2);font-size:13px}.vat-item:has(:checked) small{color:var(--warning)}.vat-item:not(:has(:checked)) .vat-money{color:var(--ink-3)}
-:is(.vat-money,.vat-total,.vat-due){font-variant-numeric:tabular-nums}
-.vat-total{position:sticky;bottom:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;min-height:36px;border-top:1px solid var(--control-line)}
-.vat-total i,.vat-due i{margin:0 6px;font-style:normal}.vat-box.is-waiting .vat-total span{opacity:.5}
-.vat-typed input{margin-top:2px}
-.vat-due{flex:1;align-self:center;margin:0}.vat-due small{display:block;color:var(--ink-2);font-size:13px;line-height:18px}
+/* Hộp VAT 8% (so-khach-v7-vat-ui.js), khung là .cn-dialog chung. A: bảng khoản × tháng, ô chịu VAT nối thành dải. B: khung sát mép phải, sổ vẫn thấy ở bên trái. */
+.vat-box p{margin:0}.vat-box [hidden]{display:none}.vat-box input{width:16px;height:16px;margin:0}
+.vat-box small{margin-left:6px;color:var(--ink-2);font-size:13px;font-weight:400}.vat-box h3{margin:0;font-size:14px;font-weight:600;line-height:20px}
+:is(.vat-table,.vat-money,.vat-due){font-variant-numeric:tabular-nums}
+.vat-typed{margin-top:12px}.vat-typed input{margin-top:2px}
+.vat-kieu{display:flex;align-items:center;gap:4px;color:var(--ink-2);font-size:13px}
+.vat-kieu button{width:36px;height:32px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}.vat-kieu button[aria-pressed="true"]{background:var(--nav);color:var(--surface)}
+.vat-due{display:grid;grid-template-columns:auto 1fr;flex:1;align-self:center;gap:0 12px;margin:0;line-height:20px}.vat-due dt{color:var(--ink-2)}.vat-due dd{margin:0}.vat-due i{margin:0 6px;font-style:normal}.vat-due b{font-weight:600}.vat-due.is-waiting{opacity:.5}
+/* A. Hộp treo từ trên xuống: câu hỏi tính hai lần hiện thêm thì hộp dài ra ở dưới, ô đang bấm đứng yên. */
+.cn-dialog-layer:has(.vat-a){place-items:start center;padding-top:max(16px,50vh - 264px)}.vat-a{display:flow-root}.vat-box .vat-typed small{margin-left:0}
+.cn-dialog:has(.vat-a){width:max-content;min-width:min(100%,560px);max-width:100%}.cn-dialog-body:has(.vat-a){padding:0}
+.vat-scroll{max-height:calc(100vh - 160px);overflow:auto}.vat-a .vat-typed,.vat-loading{margin:12px 16px}
+.vat-table{border-collapse:separate;border-spacing:0;user-select:none}
+.vat-table :is(th,td){height:36px;padding:0;text-align:right;white-space:nowrap}.vat-table tr>:last-child{padding-right:16px}
+.vat-table tr>:first-child{position:sticky;left:0;z-index:1;padding:0 24px 0 16px;background:var(--surface);text-align:left}
+.vat-table thead :is(th,td){height:40px}.vat-table thead td{color:var(--ink-2);font-size:13px}.vat-table thead button{color:var(--ink-2);font-size:13px}
+.vat-table :is([data-row],[data-col]){height:28px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:none;color:inherit;font:inherit;font-weight:400;cursor:pointer}.vat-table [data-row]{margin-left:-10px}
+.vat-table :is([data-row],[data-col]):hover{background:var(--control-hover)}.vat-table [data-row]+small{margin-left:-4px}.vat-table tr:has(.is-on)>th small{color:var(--warning)}
+.vat-table .is-shown button{color:var(--ink);font-weight:600}
+/* Hàng tháng và hàng VAT đứng yên khi sổ nhiều loại phí phải cuộn. */
+.vat-table thead :is(th,td){position:sticky;top:0;z-index:2;background:var(--surface)}.vat-table tfoot :is(th,td){position:sticky;bottom:0;z-index:2;background:var(--surface)}.vat-table :is(thead,tfoot) tr>:first-child{z-index:3}
+.vat-table tbody :is(th,td){border-top:1px solid var(--line-soft)}
+.vat-cell{position:relative;display:block;width:100%;min-width:72px;height:28px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink-2);font:inherit;text-align:right;cursor:pointer}
+.vat-cell:hover{box-shadow:inset 0 0 0 1px var(--control-line)}
+.is-on .vat-cell{border-radius:0;background:var(--heat-2);color:var(--ink)}
+td:not(.is-on)+.is-on .vat-cell,th+.is-on .vat-cell{border-top-left-radius:var(--radius-control);border-bottom-left-radius:var(--radius-control)}
+.is-on:not(:has(+.is-on)) .vat-cell{border-top-right-radius:var(--radius-control);border-bottom-right-radius:var(--radius-control)}
+.vat-table tfoot :is(th,td){height:44px;border-top:1px solid var(--control-line);font-weight:600}.vat-table tfoot td{padding-right:10px}.vat-table tfoot td:last-child{padding-right:26px}.vat-table tfoot .is-new{color:var(--accent-ink)}
+/* B */
+.cn-dialog-layer:has(.vat-b){place-items:stretch end;padding:0;background:none}
+.cn-dialog:has(.vat-b){width:min(100%,400px);border-width:0 0 0 1px;border-radius:0}
+.vat-b{user-select:none}
+.vat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 8px}
+.vat-month{display:grid;place-items:center;height:36px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--ink);font:inherit}
+span.vat-month{color:var(--ink-3)}button.vat-month{position:relative;background:var(--line-soft);cursor:pointer}button.vat-month:hover{background:var(--control-hover)}
+.vat-month.is-taxed::after{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:var(--radius);background:var(--accent)}
+.vat-month[aria-selected="true"]{border-color:var(--control-line);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.vat-line{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:32px;cursor:pointer}.vat-line[data-item]{border-top:1px solid var(--line-soft)}.vat-line:hover{background:var(--control-hover)}
+.vat-title{display:flex;align-items:center;gap:4px;margin-top:4px;height:36px}.vat-title h3{flex:1}
+.vat-title button{height:28px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer}.vat-title button:hover{background:var(--control-hover)}.vat-title button[aria-pressed="true"]{border-color:var(--control-line);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.vat-line:not(:has(:checked,:indeterminate)) .vat-money{color:var(--ink-2)}
+:is(.vat-month,.vat-title button,.vat-cell,.vat-table [data-row],.vat-table [data-col]):focus-visible{position:relative;z-index:1;outline:2px solid var(--accent-ink);outline-offset:-2px}
 .debit-open{min-height:34px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit;font-size:14px;font-weight:400}
 .debit-dialog{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:24px;background:var(--scrim)}.debit-dialog[hidden]{display:none}
 .debit-panel{width:1240px;max-width:calc(100vw - 24px);height:calc(100vh - 40px);display:flex;flex-direction:column;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
