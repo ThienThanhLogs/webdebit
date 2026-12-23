@@ -160,18 +160,19 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .debit-dialog:has(.is-paper){padding:0}
 .dn4.is-paper{position:relative;width:100%;max-width:none;height:100%;border-radius:0}
 .is-paper .dn4-side{display:contents}
-/* Đầu hộp một hàng: tên và tóm tắt | tháng, VAT, ACCOUNT STATUS | xuất | đóng. */
+/* Đầu hộp một hàng: tên và tóm tắt, rồi xuất cái gì (tháng, kho, VAT, ACCOUNT STATUS); bên phải là nút xuất và đóng. */
 .is-paper>header{flex-wrap:wrap;gap:8px;padding:8px 8px 8px 20px;background:#fff}
-.is-paper .dn4-head{flex:1 1 200px}
-.is-paper .dn4-month,.is-paper .dn4-vat{box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px}
-.is-paper .dn4-vat{gap:0;padding-left:10px}.is-paper .dn4-vat>span{color:var(--ink-2)}
-.is-paper .dn4-month,.is-paper .dn4-vat select{field-sizing:content}
-.is-paper .dn4-vat select{height:40px;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;font-weight:600}
+.is-paper .dn4-head{flex:0 1 auto;margin:0 16px 0 0}.is-paper>header>:not(.dn4-head){flex:none}
+@media(min-width:1101px){.is-paper>header{flex-wrap:nowrap}}   /* dòng tóm tắt dài thì tự xuống hai dòng, không đẩy nút xuống hàng */
+.is-paper .dn4-month,.is-paper>header>:is(.dn4-origin,.dn4-vat){box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px}
+.is-paper>header>:is(.dn4-origin,.dn4-vat){display:flex;align-items:center;gap:0;padding-left:10px}.is-paper>header>label>span{color:var(--ink-2)}.is-paper .dn4-origin span span{display:none}
+.is-paper .dn4-month,.is-paper>header label select{field-sizing:content;max-width:240px}
+.is-paper>header label select{height:40px;min-height:0;margin:0;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.is-paper .dn4-origin.is-filter{border-color:var(--accent-ink);background:var(--accent-soft)}
 .is-paper .dn4-vat.is-book{border-color:var(--line)}.is-paper .dn4-vat.is-book select{opacity:1;cursor:help}
 .is-paper .dn4-status{min-height:40px;margin:0;padding:0 8px;font-size:14px;white-space:nowrap;cursor:pointer}
 .is-paper .dn4-status:has(input:disabled){color:var(--ink-3);cursor:default}
-.is-paper .dn4-why{display:inline;margin-left:-4px;font-size:13px}.is-paper .dn4-why:empty{display:none}
-.is-paper .dn4-actions{flex-flow:row-reverse;padding:0 0 0 12px;border:0;background:none}
+.is-paper .dn4-actions{flex-flow:row-reverse;margin-left:auto;padding:0;border:0;background:none}
 .is-paper .dn4-actions button{min-height:40px;padding:0 18px;font-size:14px}
 .is-paper .dn4-actions .debit-print:not(:disabled){border-color:var(--control-line);background:#fff;color:var(--control-ink)}
 .is-paper .dn4-actions .dn4-primary:not(:disabled){border-color:var(--control-ink);background:var(--control-ink);color:#fff}
@@ -179,26 +180,22 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-paper .dn4-alerts{display:block}
 .is-paper .dn4-alerts>p{margin:0;padding:6px 20px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
 .is-paper .dn4-alerts>.debit-checks{background:var(--critical-soft);color:var(--critical-ink);font-weight:600}
-.is-paper .dn4-scope{color:var(--control-ink);background:var(--accent-soft)}.is-paper .dn4-scope:not(.is-filter){display:none}
-.is-paper .debit-body{overflow:hidden scroll;overscroll-behavior:contain}
+.is-paper .dn4-scope{display:none}
+.is-paper .debit-body{overflow-x:hidden;overscroll-behavior:contain;background:#fff}
 .is-paper .dn4-sheet{position:relative}
 .is-paper .debit-preview{position:static;display:block}
 .is-paper .dn4-form{position:absolute;inset:0;overflow:visible;padding:0;pointer-events:none}
 .is-paper .dn4-pick{margin:0}
 /* Chọn trên tờ theo cách của Excel: ô đổi được có nút mũi tên, rê chuột hiện viền ô, đang chọn thì viền đậm; ô còn in [Tên trường] nền vàng
    nhạt, nhân lên tờ (multiply) để chữ in vẫn đủ nét. */
-.is-paper :is(.dn4-hot,.dn4-origin){position:absolute;z-index:1;box-sizing:border-box;display:block;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--accent-ink);cursor:pointer;pointer-events:auto}
+.is-paper .dn4-hot{position:absolute;z-index:1;box-sizing:border-box;display:block;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer;pointer-events:auto}
 .is-paper .dn4-hot::after{content:"";position:absolute;inset:-9px -4px}
 .is-paper .is-empty>.dn4-hot{background:var(--warning-soft);color:var(--warning);mix-blend-mode:multiply}
-.is-paper :is(.dn4-hot,.dn4-origin):hover{outline:1px solid var(--accent)}.is-paper .is-empty>.dn4-hot:hover{outline-color:var(--warning)}
-.is-paper .dn4-hot:focus-visible,.is-paper .dn4-origin:has(select:focus-visible){outline:2px solid var(--accent-ink)}
-.is-paper .dn4-caret{display:block;position:absolute;right:4px;box-sizing:content-box;border:1px solid var(--control-line);border-radius:var(--radius-sm);background:#fff}
+.is-paper .dn4-hot:hover{outline:1px solid var(--accent)}.is-paper .is-empty>.dn4-hot:hover{outline-color:var(--warning)}
+.is-paper .dn4-hot:focus-visible{outline:2px solid var(--accent-ink)}
+.dn4-act{position:absolute;right:0;top:0;display:flex;align-items:center;gap:6px;padding:0 4px 0 8px}.dn4-act b{display:none;font-size:14px;font-weight:600;white-space:nowrap}.is-empty .dn4-act b{display:inline}
+.is-paper .dn4-caret{display:block;flex:none;width:calc(15px*var(--z,1));height:calc(15px*var(--z,1));border:1px solid var(--control-line);border-radius:var(--radius-sm);background:#fff}
 .is-paper .is-empty .dn4-caret{border-color:var(--warning)}
-/* Kho: ô chọn thật nằm trong suốt trên ô tiêu đề cột; đang lọc thì nút tô đậm. */
-.is-paper .dn4-origin>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.is-paper .dn4-origin select{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
-.is-paper .dn4-origin .dn4-caret{top:auto;bottom:3px}
-.is-paper .dn4-origin.is-filter .dn4-caret{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
 /* Đang chọn: gõ thẳng trong ô (viền đậm), danh sách thả liền ô, dòng đang dùng có dấu ✓. */
 .is-paper .dn4-card{display:none}
 .is-paper .is-open>.dn4-card{display:block;position:absolute;z-index:6;box-sizing:border-box;border:1px solid var(--control-line);background:#fff;box-shadow:0 8px 24px var(--shadow-pop);pointer-events:auto}
