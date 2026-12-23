@@ -42,7 +42,7 @@
     feeSet: ['/api/v7/trips/fees/set', ['target', 'fee_type_id', 'amount_vnd']],
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
-    bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
+    bookVat: ['/api/v7/books/vat', ['months', 'later', 'preset', 'on', 'off', 'confirm_typed']],   // VAT-SO-01/02
     bookFeeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],     // COT-PHU-PHI-03: cột riêng của sổ
   };
   // Danh mục loại phụ phí và bộ cột phụ phí dùng chung mọi sổ: không gắn khách, không version sổ. Bộ cột (COT-PHU-PHI-02) mang
@@ -618,8 +618,8 @@
       return data.fee_types;
     }
     // VAT-SO-02: số trước → sau của một mốc VAT do máy chủ tính (cùng phép với lệnh ghi), chỉ đọc.
-    async function readVatPreview(month, base) {
-      const query = new URLSearchParams({ customer: customerId, month, base });
+    async function readVatPreview({ months, later, preset, on, off }) {
+      const query = new URLSearchParams({ customer: customerId, months: months.join(), later, preset: preset ?? '', on: on.join(), off: off.join() });
       const response = await net().fetchResponse(`/api/v7/books/vat/preview?${query}`, { fetcher, what: 'xem trước VAT' });
       const data = await response.json().catch(() => null);
       if (!response.ok || !Array.isArray(data?.months)) throw Error(data?.message || 'Không xem trước được VAT.');

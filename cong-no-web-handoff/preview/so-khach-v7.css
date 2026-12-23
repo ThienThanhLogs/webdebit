@@ -100,25 +100,33 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}.fee-confirm-box ul.fee-voidlist{max-height:40vh;overflow:auto}
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
-/* Hộp VAT 8% của sổ (so-khach-v7-vat-ui.js): khung là .cn-dialog chung, ở đây chỉ có phần giữa và dòng còn nợ ở chân hộp. */
-/* Hộp treo từ trên xuống: dòng tháng, câu hỏi hiện thêm thì hộp dài ra ở dưới, ba lựa chọn đứng yên dưới chuột. */
+/* Hộp VAT 8% (so-khach-v7-vat-ui.js): khung là .cn-dialog chung; trái là lưới tháng, phải là các khoản chịu VAT. Hộp treo từ trên xuống: câu
+   hỏi hiện thêm thì hộp dài ra ở dưới, ô đang bấm đứng yên. */
 .cn-dialog-layer:has(.vat-box){place-items:start center;padding-top:max(16px,50vh - 264px)}
-.vat-box [hidden]{display:none}.vat-box p{margin:0}.vat-box b,.vat-due b{font-weight:600}
-.vat-when{display:flex;align-items:center;gap:8px}.vat-when label{display:flex;align-items:center;gap:8px}.vat-when .cn-input{width:auto;padding:0 8px;font-weight:600}
-.vat-box .vat-next{margin-top:4px;color:var(--ink-2);font-size:13px}
-.vat-heads{display:flex;justify-content:space-between;padding:12px 13px 4px;color:var(--ink-2);font-size:13px}
-.vat-choice{position:relative;display:grid;grid-template-columns:16px auto 1fr auto;align-items:center;gap:0 10px;padding:8px 12px;border:1px solid var(--line);cursor:pointer}
-.vat-choice+.vat-choice{margin-top:-1px}.vat-heads+.vat-choice{border-radius:var(--radius-control) var(--radius-control) 0 0}.vat-choice:last-child{border-radius:0 0 var(--radius-control) var(--radius-control)}
-.vat-choice:hover{background:var(--control-hover)}.vat-choice:has(:checked){z-index:1;border-color:var(--accent-ink);background:var(--accent-soft)}
-.vat-choice:has(:focus-visible){z-index:2;outline:2px solid var(--accent-ink);outline-offset:1px}
-.vat-choice input{width:16px;height:16px;margin:0;outline:0}.vat-choice .cn-tag{justify-self:start}.vat-choice:has(:checked) .cn-tag{background:var(--surface)}.vat-money{grid-column:4;font-variant-numeric:tabular-nums}
-.vat-choice:has(:checked) .vat-money{font-weight:600}.vat-choice small{grid-column:2/-1;color:var(--ink-2);font-size:13px;line-height:18px}
-.vat-typed input{width:16px;height:16px;margin:2px 0 0}
-.vat-months{margin-top:8px}.vat-months summary{width:max-content;padding:4px 0;color:var(--accent-ink);cursor:pointer}
-.vat-months table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.vat-months :is(th,td){padding:4px 12px;border-bottom:1px solid var(--line-soft);text-align:right}
-.vat-months :is(th,td):first-child{text-align:left}.vat-months th{color:var(--ink-2);font-size:13px;font-weight:600}
-.vat-box .vat-none{margin-top:8px;color:var(--ink-2)}
-.vat-due{flex:1;align-self:center;margin:0;font-variant-numeric:tabular-nums}.vat-due small{display:block;color:var(--ink-2);font-size:13px;line-height:18px}.vat-due i{margin:0 6px;font-style:normal}
+.vat-box{display:grid;grid-template-columns:256px minmax(0,1fr);gap:0 24px}.vat-box [hidden]{display:none}
+.vat-box b,.vat-due b{font-weight:600}.vat-box p{margin:0}.vat-box input{width:16px;height:16px;margin:0}
+.vat-box h3{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px;font-size:14px;font-weight:600;line-height:20px}.vat-box h3 small{color:var(--ink-2);font-size:13px;font-weight:400}
+.vat-months{max-height:calc(100vh - 280px);overflow-y:auto;user-select:none}
+.vat-year{display:block;min-height:28px;padding:0 4px;border:0;border-radius:var(--radius-sm);background:none;color:var(--accent-ink);font:inherit;font-size:13px;cursor:pointer}.vat-year:hover{background:var(--control-hover)}
+.vat-grid{display:grid;grid-template-columns:repeat(4,1fr);touch-action:none;border:1px solid var(--line);border-width:1px 0 0 1px}
+.vat-month{display:flex;flex-direction:column;align-items:center;justify-content:center;height:44px;padding:0;border:1px solid var(--line);border-width:0 1px 1px 0;border-radius:0;background:var(--surface);color:var(--ink);font:inherit;line-height:18px;cursor:pointer}
+.vat-month small{color:var(--ok);font-size:13px;font-weight:600;line-height:16px}
+.vat-month.is-none{background:var(--zebra);color:var(--ink-3);cursor:default}
+button.vat-month:hover{background:var(--control-hover)}
+.vat-month[aria-selected="true"],button.vat-month[aria-selected="true"]:hover{background:var(--heat-2);font-weight:600}.vat-month[aria-selected="true"] small{color:var(--ink)}
+:is(.vat-month,.vat-year,.vat-presets button):focus-visible{position:relative;z-index:1;outline:2px solid var(--accent-ink);outline-offset:-2px}
+.vat-later{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.vat-presets{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--radius-control);background:var(--line-soft)}
+.vat-presets button{height:40px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--ink-2);font:inherit;cursor:pointer}.vat-presets button:hover{color:var(--ink)}
+.vat-presets button[aria-pressed="true"]{border-color:var(--control-line);background:var(--surface);color:var(--ink);font-weight:600}
+.vat-heads{display:flex;justify-content:space-between;padding:8px 0 4px;color:var(--ink-2);font-size:13px}
+.vat-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:32px;border-top:1px solid var(--line-soft);cursor:pointer}.vat-item:hover{background:var(--control-hover)}
+.vat-item small{margin-left:8px;color:var(--ink-2);font-size:13px}.vat-item:has(:checked) small{color:var(--warning)}.vat-item:not(:has(:checked)) .vat-money{color:var(--ink-3)}
+:is(.vat-money,.vat-total,.vat-due){font-variant-numeric:tabular-nums}
+.vat-total{position:sticky;bottom:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;min-height:36px;border-top:1px solid var(--control-line)}
+.vat-total i,.vat-due i{margin:0 6px;font-style:normal}.vat-box.is-waiting .vat-total span{opacity:.5}
+.vat-typed input{margin-top:2px}
+.vat-due{flex:1;align-self:center;margin:0}.vat-due small{display:block;color:var(--ink-2);font-size:13px;line-height:18px}
 .debit-open{min-height:34px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit;font-size:14px;font-weight:400}
 .debit-dialog{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:24px;background:var(--scrim)}.debit-dialog[hidden]{display:none}
 .debit-panel{width:1240px;max-width:calc(100vw - 24px);height:calc(100vh - 40px);display:flex;flex-direction:column;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
