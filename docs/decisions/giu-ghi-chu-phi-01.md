@@ -32,7 +32,8 @@ nào sửa một số đang có, nên chưa ghi chú nào bị mất; không có
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT 23/12/2026; người dùng đã xem ở máy và đồng ý, phiên riêng review đạt. ĐÃ TRIỂN KHAI trên `hao` cùng ngày ở `836974f7`
-([nhật ký](../deploys/2026-12-23-giu-ghi-chu-phi.md)), chờ người dùng xác nhận trên web thật ([`SUA-LOI-01`](sua-loi-01.md) (3)).
+([nhật ký](../deploys/2026-12-23-giu-ghi-chu-phi.md)), chưa thử trên web thật: người dùng chọn bỏ bước đó, nên chưa
+ghi là đã sửa ([`SUA-LOI-01`](sua-loi-01.md) (3)).
 
 Thay cụm "(ghi chú trống)" ở mục Ô cột riêng của [`specs/v7-phu-phi-nhieu-loai.md`](../../specs/v7-phu-phi-nhieu-loai.md). Không đổi quy
 tắc tiền, phân bổ, quyền, khóa tháng, dữ liệu đang có; Lịch sử vẫn ghi đủ các khoản bị thay.

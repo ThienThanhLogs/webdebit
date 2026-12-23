@@ -1,6 +1,6 @@
 # Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) lên hao (23/12/2026)
 
-**ĐÃ TRIỂN KHAI trên `hao` lúc 08:26–08:27 UTC ngày 23/12/2026 (15:26 giờ VN), CHỜ NGƯỜI DÙNG XÁC NHẬN triệu chứng trên web thật.** Người dùng
+**ĐÃ TRIỂN KHAI trên `hao` lúc 08:26–08:27 UTC ngày 23/12/2026 (15:26 giờ VN), CHƯA THỬ trên web thật: người dùng chọn bỏ bước đó.** Người dùng
 duyệt cách sửa ("Fix on the server") và đã thử ở máy ("Yes, looks right") trong chat cùng ngày
 ([quyết định](../decisions/giu-ghi-chu-phi-01.md)). Claude làm theo [`DEPLOY-CLAUDE-01`](../decisions/deploy-claude-01.md) và
 [runbook](../v7-deploy-runbook.md#áp-một-migration-v7).
@@ -40,4 +40,8 @@ cùng loại, dòng sổ gốc và sổ có VAT dựa vào harness và phiên re
 
 ## Còn mở
 
-- Người dùng sửa số ở một ô cột phí có ghi chú trên web thật, mở chi tiết thấy ghi chú còn. Trước đó chưa ghi là đã sửa.
+- **Chưa ghi là đã sửa** ([`SUA-LOI-01`](../decisions/sua-loi-01.md) (3)). Tối 23/12/2026 người dùng thử trên web thật, nhưng bằng ghi chú ô
+  (chuột phải, [`GHI-CHU-CHUYEN-01`](../decisions/ghi-chu-chuyen-01.md)); các khoản vừa gõ không có ghi chú riêng nên phép thử không chạm tới lỗi
+  này. Người dùng đã xóa hết phần gõ thử, rồi chọn bỏ bước thử lại ("Skip the live test").
+- Tới lúc đó chưa ai sửa số một khoản có ghi chú ở cột riêng trên máy thật. Lần đầu có người sửa thì xem Lịch sử: khoản mới phải mang ghi chú
+  của khoản cũ, khi đó mới ghi là đã sửa.
