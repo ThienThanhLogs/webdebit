@@ -39,9 +39,9 @@ Hàng chờ có thêm `row_books` (số dòng nguồn → các sổ tên chủ h
 - [x] Giữ rồi dòng bị xóa hẳn: không báo lại, máy không xóa. Dòng khác cùng container đổi: hỏi lại, máy vẫn không xóa.
 - [x] Chuyến của dòng bị gạch không giữ chân chuyến sau của cùng container; dòng bị gạch chỉ trùng container (mất ngày, lệch ngày) thì không mở đường cho chuyến mới.
 - [x] Dòng bị gạch mất ngày hay đổi ngày: chuyến có tiền vẫn để người, không theo luật dòng bị xóa hẳn.
-- [x] Chuyến bộ, và dòng mới chưa gắn sổ: tìm sổ theo tên trước. Tên của sổ này thì giữ chuyến, của sổ khác thì so như dòng của khách khác, tên lạ thì báo nhưng máy không xóa.
+- [x] Chuyến bộ, và dòng mới chưa gắn sổ: tên chỉ để giữ chuyến hay hỏi người, không để máy xóa. Tên của sổ này hay cùng tên với dòng bị gạch thì giữ chuyến; tên khác, kể cả tên dẫn tới sổ khác, thì báo và để người.
 - [x] Booking sửa số container ở dòng còn sống trong khi một dòng cũ cùng container bị gạch: sửa tại chỗ, không thêm chuyến thứ hai.
-- [x] Bỏ từng phần của bản sửa (23 phần) thì phần nào cũng có test đỏ.
+- [x] Bỏ từng phần của bản sửa (31 phần) thì phần nào cũng có test đỏ.
 - [x] Một test đi cả đường từ bản chụp booking tới lệnh xóa: chỉ chuyến chưa có tiền bị xóa.
 - [x] Máy tự xóa chuyến bị gạch chưa có tiền sau một giờ; không bao giờ nhận chuyến đã có tiền hay tháng nợ trước 10/2026.
 - [x] Ca gốc bằng dữ liệu giả: khách A có chuyến của dòng bị gạch, khách B có dòng mới cùng container. Xóa chuyến ở A thì chuyến ở B thành "chuyến mới" (máy đưa vào khi chắc sổ, không thì chờ người duyệt).

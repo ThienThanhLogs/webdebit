@@ -547,9 +547,10 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
     Removed: no row left (MAY-XOA-CHUYEN-01). Cancelled: the only row left is crossed out (BOOKING-GACH-01). In both,
     `machine_deletes` says whether the machine may delete the trip after an hour. It may not when the trip has money: a cancelled
     container can still owe a cancellation fee, which only a person can write down. A live row of this book wins over a
-    crossed-out one; a live row of another book wins only when it fits the trip at least as well. Which book a row without `customer_id`
-    belongs to comes from `row_books`; a name that leads to no book may be this customer spelled differently, so the machine leaves the
-    trip to a person. A crossed-out row of this book that lost its date still makes the trip cancelled, not removed.
+    crossed-out one; a live row of another book wins only when it fits the trip at least as well. A row without `customer_id` has only
+    a name (`row_books`: the books it leads to), and a name is a guess: it may keep the trip or leave it to a person, never let the
+    machine delete. The same name as the crossed-out row means the row was written again, so the trip stays.
+    A crossed-out row that lost its date still makes the trip cancelled, not removed, unless it surely belongs to another book.
     The machine never deletes a trip someone once kept, in either list: a related row that changes only asks the person again.
     "Giữ" uses one fingerprint for both and `removed_identity` skips crossed-out rows, so a trip someone kept stays kept when the
     partner later deletes the crossed-out row.
@@ -587,9 +588,9 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
         # TEN-MAT-HANG-01 (A): so does a row the booking now gives another owner name that leads to a book the machine would
         # not paste it into (other commodity, road book), and an incomplete row (owner cell blank): the trip is not gone, only
         # its row changed. A row another book takes for sure (COMMODITY_OK) still moves the trip there.
-        books = [row["customer_id"]] if row.get("customer_id") is not None else row_books.get(row.get("source_row")) or []
-        mine = ledger.get("customer_id") in books
-        other = bool(books) and not mine
+        sure = row.get("customer_id") is not None
+        mine = ledger.get("customer_id") in ([row["customer_id"]] if sure else row_books.get(row.get("source_row")) or [])
+        other = sure and not mine
         if row.get("status") == "READY" and other and row.get("book_match") == "COMMODITY_OK":
             continue
         struck = row.get("status") == CANCELLED
@@ -618,13 +619,13 @@ def gone_trips(queue: dict[str, Any], ledger: dict[str, Any], *,
         booking = _container(trip.get("booking"))
         # Ca gốc 23/12/2026: dòng cũ bị gạch, container đi lại cho khách khác ở ngày khác mà mặt hàng chưa khớp sổ. Dòng mới ấy
         # không giữ chuyến khi dòng bị gạch mới đúng là dòng của chuyến (cùng booking, cùng ngày).
-        # Dòng mang tên không dẫn tới sổ nào: ghi khác chủ hàng của dòng bị gạch thì so như dòng của sổ khác, nhưng để người trả lời.
+        # Chưa chắc của ai thì để người trả lời: dòng chưa gắn sổ ghi khác chủ hàng của dòng bị gạch, hay dòng của sổ khác mà cùng tên.
         crossed = _closest(crossed_out, container, date, booking)
-        owners = {line[3] for line in crossed_out if line[0] == container and line[3]}
+        owners = {line[3] for line in crossed_out if line[3] and _closest([line], container, date, booking)}
         unplaced = [line for line in nameless if line[0] == container]
-        strange = [line for line in unplaced if crossed and owners and line[3] and line[3] not in owners]
+        strange = [line for line in unplaced if owners and line[3] and line[3] not in owners]
         own = _closest(rows, container, date, booking) or _closest([line for line in unplaced if line not in strange], container, date, booking)
-        unsure = _closest(strange, container, date, booking)
+        unsure = _closest([*strange, *(line for line in elsewhere if line[3] in owners)], container, date, booking)
         live = max(_closest(elsewhere, container, date, booking), unsure)
         if own or (live and live >= crossed):
             continue
