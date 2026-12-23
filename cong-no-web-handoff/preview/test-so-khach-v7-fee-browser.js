@@ -318,7 +318,7 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-del').first().click();
   await page.waitForFunction(() => document.querySelector('.fee-drawer .fee-add') && !document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  assert.equal(feePosts(world).at(-1)[0], '/api/v7/trips/fees/void');
+  assert.equal(feePosts(world).at(-1)[0], '/api/v7/trips/fees/void-many');
   await drawer.locator('.fee-close').click();
   assert.equal(await drawer.isVisible(), false);
 }, world => { world.feeColumns = [1]; }));
@@ -639,10 +639,10 @@ const twoOther = world => {
 async function holdVoid(page) {
   let release;
   const gate = new Promise(done => { release = done; });
-  await page.route(url => url.pathname === '/api/v7/trips/fees/void', async route => { await gate; await route.continue(); });
+  await page.route(url => url.pathname === '/api/v7/trips/fees/void-many', async route => { await gate; await route.continue(); });
   return release;
 }
-const voids = world => feePosts(world).filter(([path]) => path.endsWith('/void')).map(([, body]) => [body.fee_line_id, body.expected_version]);
+const voids = world => feePosts(world).filter(([path]) => /\/void(-many)?$/.test(path)).map(([, body]) => [body.fee_line_ids, body.expected_version]);
 async function dragCells(page, from, to) {
   const center = async locator => { await locator.scrollIntoViewIfNeeded(); const box = await locator.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
   await page.mouse.move(...await center(from));
@@ -653,7 +653,7 @@ async function dragCells(page, from, to) {
 const dash = locator => locator.locator('.fee-sum').count();
 
 for (const key of ['Delete', 'Backspace']) {
-  test(`chọn vùng ô phụ phí rồi ${key}: hỏi một câu; đồng ý thì mọi khoản mất ngay, lệnh xóa đi lần lượt`, async () => withPage(async ({ page, world }) => {
+  test(`chọn vùng ô phụ phí rồi ${key}: hỏi một câu; đồng ý thì mọi khoản mất ngay trong một lệnh`, async () => withPage(async ({ page, world }) => {
     const release = await holdVoid(page);
     await dragCells(page, other(page, 'legacy:22'), other(page, 'trip:12'));
     await page.keyboard.press(key);
@@ -665,10 +665,74 @@ for (const key of ['Delete', 'Backspace']) {
     assert.equal(await page.locator('tr[data-row="trip-11"] > td:last-child').innerText(), '…', 'Thành tiền chờ máy chủ');
     release();
     await settled(page);
-    assert.deepEqual(voids(world), [[501, 1], [701, 2], [702, 3]]);
+    assert.deepEqual(voids(world), [[[501, 701, 702], 1]]);
     assert.equal(await page.locator('tr[data-row="trip-11"] > td:last-child').innerText(), '50.000.000');
   }, twoOther));
 }
+
+// XOA-PHI-MOT-LENH-01: trước 23/12/2026 mỗi khoản một lệnh, một lần vẽ lại sổ và một dòng Lịch sử (118 khoản mất hơn nửa phút).
+const manyFees = count => world => {
+  const [first] = world.trips;
+  const line = id => [{ id, fee_type_id: 7, amount_vnd: '880000', note: null }];
+  world.trips = Array.from({ length: count }, (_, n) => ({ ...first, id: 100 + n, container: `DEMU${String(2000000 + n)}`,
+    other_fee_vnd: '880000', amount_vnd: '50880000', fee_lines: line(900 + n) }));
+};
+const selectFees = page => page.evaluate(() => {
+  const cells = [...document.querySelectorAll('td.fee-other[data-fee-target^="trip:"]')];
+  cells.forEach(cell => cell.classList.add('cell-range'));
+  cells[0].focus();
+  const app = document.querySelector('#app');
+  window.redraws = 0;
+  new MutationObserver(list => { if (list.some(change => change.target === app)) window.redraws += 1; }).observe(app, { childList: true });
+});
+
+test('xóa nhiều khoản: một lệnh, sổ vẽ lại một lần; Lịch sử một dòng, mở ra thấy đủ từng khoản', async () => withPage(async ({ page, world }) => {
+  const release = await holdVoid(page);
+  await selectFees(page);
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 12 khoản' }).click();
+  await page.waitForFunction(() => !document.querySelector('td.fee-other[data-fee-target^="trip:"] .fee-sum'));
+  assert.equal(await page.evaluate(() => window.redraws), 1, 'mỗi khoản một lần vẽ lại cả sổ');
+  release();
+  await settled(page);
+  assert.deepEqual(voids(world), [[Array.from({ length: 12 }, (_, n) => 900 + n), 1]]);
+  assert.equal(world.events.filter(event => event.kind === 'void_trip_fee').length, 1);
+  await page.locator('.page-more > summary').click();
+  await page.locator('.history-toggle').click();
+  const entry = page.locator('#history-panel .history-items > li').first();
+  await entry.waitFor();
+  assert.match(await entry.innerText(), /Xóa khoản phụ phí 12 khoản ở 12 chuyến, tổng 10\.560\.000/);
+  const rest = entry.locator('details');
+  assert.equal(await rest.locator('li').first().isVisible(), false, 'danh sách dài gập sẵn');
+  await rest.locator('summary').click();
+  const listed = await rest.locator('li').allInnerTexts();
+  assert.equal(listed.length, 12);
+  assert.deepEqual([listed[0], listed[11]], ['DEMU2000000: Khác 880.000 → —', 'DEMU2000011: Khác 880.000 → —']);
+}, manyFees(12)));
+
+test('xóa nhiều khoản mà máy chủ từ chối: không khoản nào mất, trang nói rõ', async () => withPage(async ({ page, world }) => {
+  await page.route(url => url.pathname === '/api/v7/trips/fees/void-many', route => route.fulfill({ status: 409, contentType: 'application/json',
+    body: JSON.stringify({ error: 'FEE_LINE_NOT_FOUND', message: 'Không tìm thấy khoản phụ phí. Tải lại sổ.' }) }));
+  await selectFees(page);
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 3 khoản' }).click();
+  await page.waitForFunction(() => /Chưa lưu lệnh xóa 3 khoản phụ phí: Không tìm thấy/.test(document.body.innerText));
+  await settled(page);
+  assert.equal(await page.locator('td.fee-other[data-fee-target^="trip:"] .fee-sum').count(), 3);
+  assert.equal(world.events.filter(event => event.kind === 'void_trip_fee').length, 0);
+}, manyFees(3)));
+
+test('xóa quá 500 khoản: chia lệnh theo giới hạn của máy chủ, không báo lỗi', async () => withPage(async ({ page, world }) => {
+  await other(page, 'trip:11').focus();
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 501 khoản' }).click();
+  await settled(page);
+  assert.deepEqual(voids(world).map(([ids, at]) => [ids.length, at]), [[500, 1], [1, 2]]);
+  assert.equal(await dash(other(page, 'trip:11')), 0);
+}, world => {
+  Object.assign(world.trips[0], { other_fee_vnd: '501000', amount_vnd: '50501000',
+    fee_lines: Array.from({ length: 501 }, (_, n) => ({ id: 1000 + n, fee_type_id: 7, amount_vnd: '1000', note: null })) });
+}));
 
 test('vùng nhiều cột phí: đếm theo dòng sổ, ô cột riêng và ô Khác mỗi ô giữ đúng khoản của mình', async () => withPage(async ({ page }) => {
   await dragCells(page, own(page, 'trip:11', 1), other(page, 'trip:12'));
@@ -705,7 +769,7 @@ test('đứng ở một ô phụ phí bấm Delete: hỏi rồi xóa đúng kho�
   await page.keyboard.press('Delete');
   await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 1 khoản' }).click();
   await settled(page);
-  assert.deepEqual(voids(world), [[702, 1]]);
+  assert.deepEqual(voids(world), [[[702], 1]]);
   assert.deepEqual([await dash(other(page, 'trip:11')), await dash(other(page, 'trip:12'))], [1, 0]);
 }, world => { twoOther(world); world.feeColumns = [1]; }));
 
@@ -724,7 +788,7 @@ test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau t
   }
   release();
   await settled(page);
-  assert.deepEqual(voids(world), [[701, 1], [702, 2]]);
+  assert.deepEqual(voids(world), [[[701], 1], [[702], 2]]);
   await page.waitForFunction(() => /50\.000\.000/.test(document.querySelector('tr[data-row="trip-12"] > td:last-child')?.textContent ?? ''));
 }, twoOther));
 

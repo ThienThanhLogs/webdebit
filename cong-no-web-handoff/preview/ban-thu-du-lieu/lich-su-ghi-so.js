@@ -11,6 +11,7 @@ const at = (day, hhmm) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
 const trip = (id, container, day, note = 'Chuyến đồng bộ') => ({ trip_id: id, container, event_date: day, unitPriceVnd: null, status: 'confirmed', note });
 const may = (id, customerId, customer, hhmm, trips) => ({ id, customer_id: customerId, customer, kind: 'paste', actor: 'may-theo-sheet', actor_name: 'Máy (theo Sheet)',
   at: at(today, hhmm), before: {}, after: { trips } });
+const wiped = [250, 400, 150, 300, 650, 200, 350].map((nghin, n) => [71 + n, `MAUU10000${71 + n}`, `${nghin}000`]);   // id, cont, số tiền
 const events = [
   { id: 60, customer_id: 4, customer: 'Mẫu Bình Minh', kind: 'receipt', actor: 'thu@example.test', actor_name: 'Chị Thu', at: at(today, '11:02'), before: {},
     after: { pid: 'PH-031', date: today, method: 'CK', amount_vnd: '12000000', allocations: [] } },
@@ -27,13 +28,17 @@ const events = [
   may(50, 6, 'Mẫu Lộc Phát', '06:55', [trip(79, 'MAUU1000079', today)]),
   { id: 49, customer_id: 3, customer: 'Mẫu Phú Gia', kind: 'sheet_conflict_resolved', actor: 'lan@example.test', actor_name: 'Lan', at: at(today, '06:40'),
     before: { field: 'container', value: 'MAUU1000088' }, after: { field: 'container', target_value: 'MAUU1000088', decision: 'keep_web' } },
+  // Một lần xóa phụ phí nhiều chuyến là một dòng, mở ra thấy từng khoản (XOA-PHI-MOT-LENH-01).
+  { id: 48, customer_id: 1, customer: 'Mẫu An Phát', kind: 'void_trip_fee', actor: 'lan@example.test', actor_name: 'Lan', at: at(today, '06:30'),
+    before: { batch_count: 7, targets: wiped.map(([id, , amount]) => ({ trip_id: id, fee_lines: [{ id: id + 500, fee_type_id: 7, amount_vnd: amount, note: null }] })) },
+    after: { batch_count: 7, targets: wiped.map(([id]) => ({ trip_id: id, fee_lines: [] })) } },
   { id: 52, customer_id: 3, customer: 'Mẫu Phú Gia', kind: 'price_edit', actor: 'may-theo-bang-gia', actor_name: 'Máy (theo bảng giá)', at: at(today, '07:20'),
     before: { price: { trip_id: 81, unit_price_vnd: null, other_fee_vnd: null } }, after: { price: { trip_id: 81, unit_price_vnd: '38000000', other_fee_vnd: null } } },
 ];
 const trips = [[91, 'MAUU1000011'], [88, 'MAUU1000088'], [86, 'MAUU1000086'], [87, 'MAUU1000087'], [85, 'MAUU1000085'], [84, 'MAUU1000084'],
-  [83, 'MAUU1000083'], [82, 'MAUU1000082'], [81, 'MAUU1000081']].map(([id, container]) => ({ id, container }));
+  [83, 'MAUU1000083'], [82, 'MAUU1000082'], [81, 'MAUU1000081'], ...wiped].map(([id, container]) => ({ id, container }));
 const days = {
-  [today]: { day: today, today, prev_day: before, next_day: null, total: events.length, events, trips, receipts: [], legacy_rows: [], fee_types: [] },
+  [today]: { day: today, today, prev_day: before, next_day: null, total: events.length, events, trips, receipts: [], legacy_rows: [], fee_types: [{ id: 7, name: 'Khác' }] },
   [before]: { day: before, today, prev_day: null, next_day: today, total: 1, trips: [], receipts: [], legacy_rows: [], fee_types: [],
     events: [{ id: 40, customer_id: 2, customer: 'Mẫu Đông Á 東亞', kind: 'void', actor: 'lan@example.test', actor_name: 'Lan', at: at(before, '15:10'),
       before: { pid: 'PH-022', amount_vnd: '3000000' }, after: { pid: 'PH-022', void_reason: 'ghi trùng' } }] },

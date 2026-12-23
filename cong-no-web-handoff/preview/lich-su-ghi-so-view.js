@@ -29,12 +29,12 @@ globalThis.LichSuGhiSoView = (() => {
   const matches = (event, filter) => (filter === 'may' ? isMachine(event) : filter.startsWith('nguoi:') ? event.actor === filter.slice(6) : true);
   // Ô tìm: có đủ mọi chữ đã gõ trong tên sổ, việc, chi tiết hay ghi chú; bỏ dấu, không phân biệt hoa thường.
   const found = (item, query) => {
-    const text = F.foldText([item.event.customer, item.label, item.text, item.note].filter(Boolean).join(' '));
+    const text = F.foldText([item.event.customer, item.label, item.text, ...item.rest, item.note].filter(Boolean).join(' '));
     return F.foldText(query).split(/\s+/).filter(Boolean).every(word => text.includes(word));
   };
   function items(body, filter, cau, query) {
     return (body.events ?? []).filter(event => matches(event, filter))
-      .map(event => ({ event, label: cau.labelOf(event), text: cau.describeEvent(event), note: noteCell(cau.noteOf(event)),
+      .map(event => ({ event, label: cau.labelOf(event), text: cau.describeEvent(event), rest: cau.restOf(event), note: noteCell(cau.noteOf(event)),
         who: isMachine(event) ? 'Máy' : cau.actorName(event), group: cau.groupOf(event) }))
       .filter(item => !query || found(item, query));
   }
@@ -88,9 +88,9 @@ globalThis.LichSuGhiSoView = (() => {
   // Bảng theo mẫu chung (cong-no-thanh-phan.css): Sổ đứng đầu và được ghim (cột đầu của bảng cuộn ngang, tên của khối trên điện
   // thoại), "Mở sổ" là ô chính bên phải của khối; các ô còn lại thành "nhãn … giá trị". Ô chi tiết trống thì khối bỏ dòng đó.
   function tableHtml(list, day, { opened, flat }) {
-    const row = ({ event, label, text, note, who }) => `<tr><th scope="row" class="act-book cn-pin" title="${esc(event.customer ?? '')}">${esc(event.customer ?? `Sổ #${event.customer_id}`)}</th>`
+    const row = ({ event, label, text, rest, note, who }) => `<tr><th scope="row" class="act-book cn-pin" title="${esc(event.customer ?? '')}">${esc(event.customer ?? `Sổ #${event.customer_id}`)}</th>`
       + `<td class="act-time"><time>${esc(clock(event.at))}</time></td><td><span class="act-who cn-tag${isMachine(event) ? ' is-info' : ''}">${esc(who)}</span></td>`
-      + `<td class="act-label">${esc(label)}</td><td class="act-what${text ? '' : ' is-blank'}">${text ? esc(text) : '<span class="muted">—</span>'}</td>`
+      + `<td class="act-label">${esc(label)}</td><td class="act-what${text ? '' : ' is-blank'}">${text ? esc(text) : '<span class="muted">—</span>'}${globalThis.LichSuCau.restHtml(rest, esc)}</td>`
       + `<td class="act-note${note ? '' : ' is-blank'}">${note ? esc(note) : ''}</td>`
       + `<td class="act-open is-key cn-pin-end${event.customer_id ? '' : ' is-blank'}">${event.customer_id ? `<a href="${href(event.customer_id)}">Mở sổ</a>` : ''}</td></tr>`;
     const block = (key, label, rows) => {
