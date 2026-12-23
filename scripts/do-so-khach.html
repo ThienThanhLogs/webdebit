@@ -90,6 +90,8 @@ addEventListener("DOMContentLoaded", () => {
 
   function dau() {
     dai("Dữ liệu bịa, không phải sổ thật", "Đo việc trên Sổ khách");
+    // Khung xem trước trong ứng dụng không cho trang mở lại chính nó: nói rõ, đừng để người làm đứng chờ ở "Đang mở sổ…".
+    if (!/^(file|https?):$/.test(location.protocol)) { hien(the("h1", "Mở file này bằng Chrome"), the("p", "Khung xem trước không chạy được bài đo. Lưu file về máy rồi mở bằng Chrome.")); return; }
     const bao = the("p", "Bấm phím F11 để màn hình hiện đủ, rồi làm tiếp.", { className: "bao" });
     const xem = () => { bao.hidden = !thieuCho(); };
     xem();
