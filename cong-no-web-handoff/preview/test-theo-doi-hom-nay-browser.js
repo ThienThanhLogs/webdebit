@@ -2,13 +2,13 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { launchShared, test } = require('./shared-browser.js');
+const { launchShared, now, pinDate, test } = require('./shared-browser.js');
 const { vnDay } = require('./cong-no-format.js');
 
 // THEO-DOI-02: tab Hôm nay của màn Theo dõi việc (specs/theo-doi-02.md). Máy chủ giả trả bảng việc và Nhật ký kèm số đo
 // từng PR. Ngày theo giờ VN như trang (runner CI chạy giờ UTC). Tên việc, số PR, số dòng đều bịa.
-const NOW = Math.floor(Date.now() / 1000);
-const TODAY = vnDay(Date.now()), YESTERDAY = vnDay(Date.now() - 864e5);
+const NOW = Math.floor(now() / 1000);
+const TODAY = vnDay(now()), YESTERDAY = vnDay(now() - 864e5);
 const at = (day, hhmm) => Math.floor(Date.parse(`${day}T${hhmm}:00+07:00`) / 1000);
 const dm = day => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -34,7 +34,7 @@ const BOARD = {
 const stats = (c, cf, db, w, o, ca, cr, y = null) => ({ lv: null, c, cf, db, w, o, y, ...(ca == null ? {} : { ca, cr }) });
 const change = (n, title, lane, hhmm, s) => [`#${n}`, title, lane, 10, 2, 1, hhmm, s];
 const JOURNAL = {
-  available: true, repo: 'x/y', checked_at: '04/12/2026 09:30', error: null, from: vnDay(Date.now() - 20 * 864e5), to: TODAY,
+  available: true, repo: 'x/y', checked_at: '04/12/2026 09:30', error: null, from: vnDay(now() - 20 * 864e5), to: TODAY,
   levels: [50, 300, 1000], highlights: [], next: [],
   days: {
     [TODAY]: { headline: 'Phiếu thu, phiếu chi', items: [['so-khach', 'Phiếu thu gọn hơn.']], changes: [
@@ -71,6 +71,7 @@ async function withPage(fn, { viewport = { width: 1280, height: 800 }, hash = ''
   const browser = await launchShared();
   try {
     const page = await (await browser.newContext({ viewport })).newPage();
+    await pinDate(page.context());
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     if (theme) await page.addInitScript(value => localStorage.setItem('nk-theme', value), theme);

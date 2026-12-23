@@ -93,7 +93,7 @@ async function launchShared() {
   };
 }
 
-// Ngày của test Sổ khách: cố định, máy chủ giả và trang cùng một ngày. Trước đây test lấy ngày thật lúc nạp file còn trang theo
+// Ngày của test Sổ khách và Theo dõi việc: cố định, máy chủ giả và trang cùng một ngày. Trước đây test lấy ngày thật lúc nạp file còn trang theo
 // giờ thật, nên file đang chạy lúc qua nửa đêm giờ VN thì hai bên lệch một ngày (CI Windows đỏ 0 giờ ngày 24/12/2026).
 // Giờ trang bắt đầu từ giữa trưa ngày này rồi chạy bình thường; chỉ Date bị dời, hẹn giờ và khung hình giữ nguyên.
 // Ca tự cài đồng hồ Playwright thì truyền now(), đừng để mặc định hay dùng Date.now(): hai cái đó là giờ thật.
