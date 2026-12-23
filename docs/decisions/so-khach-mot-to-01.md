@@ -59,7 +59,7 @@ Phần không kể tên giữ nguyên.
 
 **Sửa đổi 23/12/2026, mục 4 (phiếu thu một cột).** Người dùng gửi ảnh một tháng ba phiếu, phiếu thứ ba nằm tách sang cột bên phải: "instead of spreading, put it in 1 column only and add expand or narrow". Claude đưa bản phác kèm cái giá: tháng từ ba phiếu trở lên, bảng chuyến thấp hơn đúng một dòng. Người dùng: "Build the column". Đếm chỉ đọc trên `hao` cùng ngày: trong 794 lượt khách–tháng có phiếu, 690 có một hoặc hai phiếu, 45 có ba, 59 có hơn ba. Bản cũ xếp hai, ba cột để bảng chuyến đứng yên ở mọi tháng. Phần này chờ người dùng xem ở máy rồi mới merge ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)).
 
-Chỗ trống bên phải phiếu thu để nguyên. Ghi chú vàng cho cả khách là ĐỀ XUẤT, người dùng chưa giao làm.
+Chỗ trống bên phải phiếu thu dành cho giấy nhớ của khách: [GHI-CHU-KHACH-01](ghi-chu-khach-01.md).
 
 ## Hiệu lực và giới hạn
 

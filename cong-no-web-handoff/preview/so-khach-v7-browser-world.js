@@ -545,6 +545,32 @@ async function withPage(fn, setup = () => {}) {
       send(200, world.companyInfo ?? { available: false });
       return;
     }
+    // GHI-CHU-KHACH-01: giấy nhớ của khách (world.marks), theo hợp đồng v7_api_zalo.py; không vào world.requests (không phải lệnh sổ).
+    // world.marksOff: máy chủ chưa có đường này. world.markFail: lệnh kế tiếp đã lưu mà vẫn báo lỗi ('late') hoặc hỏng hẳn ('down').
+    if (url.pathname.startsWith('/api/v7/marks')) {
+      const marks = world.marks ??= [], chunks = [];
+      if (world.marksOff) { send(404, { error: 'NOT_FOUND' }); return; }
+      if (req.method === 'GET') { send(200, { marks: [...marks].reverse() }); return; }
+      req.on('data', chunk => chunks.push(chunk));
+      req.on('end', () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')), fail = world.markFail;
+        world.markFail = null;
+        (world.markPosts ??= []).push({ path: url.pathname, body });
+        if (fail === 'down') { send(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' }); return; }
+        let row;
+        if (url.pathname.endsWith('/cancel')) {
+          row = marks.find(item => item.id === body.id);
+          if (row.cancelled_at) { send(409, { error: 'MARK_ALREADY_CANCELLED', message: 'Dấu này đã được bỏ.' }); return; }
+          Object.assign(row, { cancelled_at: '2026-10-20T03:00:00Z', cancel_reason: body.reason });
+        } else {
+          row = marks.find(item => item.idempotency_key === body.idempotency_key);
+          if (!row) marks.push(row = { id: marks.length + 1, created_by: 'lan@thu.test', created_name: 'Lan', created_at: '2026-10-20T03:00:00Z', cancelled_at: null, ...body });
+        }
+        if (fail === 'late') { send(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' }); return; }
+        send(200, row);
+      });
+      return;
+    }
     if (url.pathname === '/api/v7/receipt-images') {
       send(200, { images: world.images.filter(image => !image.removed).map(({ id, pid, sha256, content_type }) => ({ id, pid, sha256, content_type })) });
       return;

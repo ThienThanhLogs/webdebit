@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_state as api_state  # noqa: E402
 import v7_api_zalo as zalo  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 
@@ -45,6 +46,16 @@ class ZaloApiTest(unittest.TestCase):
         with self.assertRaises(api.ApiError) as caught:
             self.call(method, path, body)
         self.assertEqual(caught.exception.code, code)
+
+    def test_marks_show_short_writer_name(self):
+        """GHI-CHU-KHACH-01: giấy nhớ ghi tên ngắn theo bảng tên PRESENCE-01; `created_by` giữ nguyên, không có dấu nào thì trả như cũ."""
+        class Marks(FakePsql):
+            def run(self, function, payload, actor):
+                return {"marks": [{"id": 1, "kind": "note", "note": "Gọi chiều", "created_by": "lan@thu.test"}]}
+
+        with patch.object(api_state.PRESENCE, "names", return_value={"lan@thu.test": "Lan"}):
+            _, body = api.handle("GET", "/api/v7/marks?customer=7", self.headers, b"", Marks(), port=8780, host="127.0.0.1", actor="server-actor")
+        self.assertEqual((body["marks"][0]["created_name"], body["marks"][0]["created_by"]), ("Lan", "lan@thu.test"))
 
     def test_link_unlink_and_reads(self):
         self.assertEqual(self.call("POST", "/api/v7/zalo/link", {"conversation_id": CONV, "customer_id": 7}),

@@ -1,0 +1,35 @@
+/* Sổ khách V7 — giấy nhớ của khách, bên phải phiếu thu (GHI-CHU-KHACH-01, so-khach-v7-ghi-chu-khach-ui.js). Vàng tươi chỉ dùng cho giấy nhớ, khác vàng nâu
+ * của việc cần xem. Khối cao 96px, bằng tháng ít phiếu nhất, nên có hay không có tờ nào thì bảng chuyến vẫn ở chỗ cũ. */
+:root{--sticky:#fff1a3;--sticky-on:#ffe985;--sticky-line:#b59a2b}
+.month-summary-layout:has(>.pin-board){grid-template-columns:var(--c1) minmax(0,1fr) auto}
+.month-summary-layout:has(>.pin-board)>.month-pay-slot{padding-right:16px}
+.pin-board{display:flex;gap:8px;align-self:start;box-sizing:border-box;height:96px;padding:6px 16px 6px 0}
+.pin-note{display:flex;flex-direction:column;box-sizing:border-box;width:156px;height:84px;min-height:0;margin:0;padding:6px 8px 5px;border:0;border-radius:var(--radius-sm);background:var(--sticky);box-shadow:var(--shadow);color:var(--ink);font:inherit;font-size:14px;line-height:18px;text-align:left;cursor:pointer}
+.pin-text{display:-webkit-box;flex:1;min-height:0;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.pin-note small{overflow:hidden;color:var(--ink-2);font-size:13px;line-height:17px;text-overflow:ellipsis;white-space:nowrap}
+.pin-note:hover,.pin-more:hover{background:var(--sticky-on)}
+.pin-side{display:flex;flex-direction:column;gap:4px;width:44px}.pin-side.is-wide{width:156px}
+.pin-side button{flex:1;min-height:0;margin:0;padding:0;border:1px dashed var(--sticky-line);border-radius:var(--radius-sm);background:none;color:var(--ink-2);font:inherit;font-size:14px;line-height:18px;white-space:nowrap;cursor:pointer}
+.pin-side .pin-more{border:0;background:var(--sticky);color:var(--ink);font-size:13px}
+.pin-side .pin-add:hover{background:var(--sticky);color:var(--ink)}
+.pin-board button:focus-visible,.pin-all button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+
+/* Khung gõ và khung mọi tờ: nằm ngoài #app, cùng lớp với hộp phụ phí. */
+.pin-box{position:fixed;z-index:45;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);padding:12px;border-radius:var(--radius-sm);background:var(--sticky);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:14px;line-height:20px}
+.pin-box textarea{display:block;box-sizing:border-box;width:100%;min-height:88px;max-height:40vh;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:20px;resize:vertical}
+.pin-box textarea:focus{outline:0}.pin-box textarea::placeholder{color:var(--ink-2)}
+.pin-box:has(textarea:focus){outline:2px solid var(--accent-ink)}
+.pin-error{margin:8px 0 0;color:var(--critical-ink)}
+.pin-foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.pin-foot>span{flex:1;min-width:0;overflow:hidden;color:var(--ink-2);text-overflow:ellipsis;white-space:nowrap}
+.pin-all{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:420px;max-height:min(60vh,420px);overflow-y:auto;background:var(--surface);outline:0}
+.pin-all .pin-note{width:auto;height:auto;min-height:84px}
+.pin-all .pin-text{-webkit-line-clamp:12}
+
+@media (max-width:760px){
+  .month-summary-layout:has(>.pin-board){grid-template-columns:minmax(0,1fr)}
+  .pin-board{height:auto;padding:8px 16px;border-top:1px solid var(--line)}
+  .pin-note{flex:1;height:96px}
+}
+/* Bản in sổ có thể đưa cho khách: giấy nhớ là chuyện trong nhà. */
+@media print{.pin-board,.pin-box{display:none}}

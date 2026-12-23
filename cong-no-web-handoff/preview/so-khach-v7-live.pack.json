@@ -11,6 +11,7 @@
     "so-khach-v7-thanh-chuyen.css",
     "so-khach-v7-cong-thuc.css",
     "so-khach-v7-phieu-thu.css",
+    "so-khach-v7-ghi-chu-khach.css",
     "so-khach-v7-phone.css",
     "cong-no-thong-bao.css",
     "ban-moi.css"
@@ -63,6 +64,7 @@
     "so-khach-v7-loc-ui.js",
     "so-khach-v7-kieu-bang-ui.js",
     "so-khach-v7-cong-thuc-ui.js",
+    "so-khach-v7-ghi-chu-khach-ui.js",
     "so-khach-v7-head-ui.js",
     "so-khach-v7-chia-cot.js",
     "so-khach-v7-dat-khoi.js",

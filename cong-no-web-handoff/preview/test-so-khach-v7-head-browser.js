@@ -10,7 +10,7 @@ const trip = (id, month, extra = {}) => ({ id, month, container: `TABS${String(i
 
 test('Link cũ còn the= mở thẳng Sổ: không còn thanh thẻ, không đọc dữ liệu của ba thẻ đã bỏ', async () => withPage(async ({ page }) => {
   const base = page.url().split('?')[0], gone = [];
-  page.on('request', request => { if (/dashboard\/debt|reminders|\/marks|\/zalo\//.test(request.url())) gone.push(request.url()); });
+  page.on('request', request => { if (/dashboard\/debt|reminders|\/marks\?conversation|\/zalo\//.test(request.url())) gone.push(request.url()); });   // marks?customer= là giấy nhớ (GHI-CHU-KHACH-01)
   for (const query of ['', '&the=tinh-hinh', '&the=trao-doi', '&the=ho-so', '&the=so', '&the=trao-doi&month=2026-09']) {
     await page.goto(`${base}?customer=1${query}`);
     await page.waitForSelector('.book-head .customer-switch');
