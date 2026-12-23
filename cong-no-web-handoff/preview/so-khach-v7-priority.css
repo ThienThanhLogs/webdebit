@@ -14,7 +14,7 @@
   /* Nền "dòng hỏi tại chỗ" (DESIGN.md, mẫu 2): vàng đậm hơn --warning-soft để câu hỏi không lẫn vào nền cột phí. */
   --ask:#fff3c4;
   /* Chuyến đã bỏ trên Sheet: màu riêng của Sổ khách, không trùng trạng thái nào khác. */
-  --removed:#4b2a86;--removed-soft:#e9ddff;--removed-line:#7a62ad;
+  --removed:#4b2a86;--removed-soft:#f3edff;--removed-line:#7a62ad;
   /* Bo góc theo vai trò, cùng giá trị cong-no-theme.css: nút và ô nhập cạnh nút --radius-control (khai ở dòng đầu :root),
      thẻ và khung lớn --radius, hộp thoại --radius-lg, khung phụ --radius-md, dải báo --radius-sm (SO-GON-08 (22)). */
   --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
@@ -335,12 +335,17 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Hai thẻ này (đơn vị, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
    thêm chỗ đúng bằng phần lùi lại, nên dòng tổng không nhúc nhích. */
 .trip-body-scroll:has(.trip-list td>input){margin-bottom:-48px;padding-bottom:48px}
-/* Cảnh báo có cả hàng riêng; không nhét hành động vào cột container hẹp. */
-.trip-list .sheet-removed-notice>td{padding:4px 10px 8px 40px;background:#f3edff;border-bottom:1px solid #d7c8ed}
-.sheet-removed-content{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-family:"Segoe UI",sans-serif;letter-spacing:normal}
-.sheet-removed-content .sheet-removed-tag{font-size:14px;font-weight:400}
-.sheet-removed-content .sheet-removed-actions{flex-wrap:wrap;margin:0;gap:8px}
-.sheet-removed-content button{white-space:nowrap;min-height:32px}
+/* Chuyến booking đã hủy, đã xóa: hàng báo liền một khối với chuyến (cùng nền, không kẻ giữa), cao bằng một hàng. Chữ thẳng cột Số container
+   (STT 54px + lề 8px); câu và nút đứng cùng chỗ ở mọi chuyến. */
+.ledger .trip-list tr.sheet-removed>td{border-bottom-color:transparent}
+.trip-list .sheet-removed-notice>td{height:35px;padding:0 8px 0 62px;background:var(--removed-soft);border-bottom:1px solid var(--line)}
+.sheet-removed-content{display:grid;grid-template-columns:minmax(104px,max-content) minmax(185px,max-content) auto;align-items:center;justify-content:start;column-gap:8px;font-size:14px;white-space:nowrap}
+.sheet-removed-actions{display:flex;gap:8px}
+.sheet-removed-actions button{position:relative;box-sizing:border-box;height:26px;padding:0 10px;border:1px solid var(--removed-line);border-radius:var(--radius-md);background:var(--surface);color:var(--removed);font:inherit;cursor:pointer}
+.sheet-removed-actions button::before{content:"";position:absolute;inset:-5px 0}
+.sheet-removed-actions .sheet-removed-delete{font-weight:600}
+.sheet-removed-actions button:hover{background:var(--removed-soft)}
+.sheet-removed-actions button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:0}
 /* Ô Ngày hẹp vừa dd/mm: đang gõ ngày đủ năm thì khung ô rộng ra, đè lên cột bên cạnh; vẫn một viền, cao bằng ô, chữ đứng nguyên chỗ. */
 .trip-list td[data-field="event_date"]:has(>input){position:relative;overflow:visible}
 .ledger .trip-list td[data-field="event_date"]:has(>input.info-input:focus){outline:0}

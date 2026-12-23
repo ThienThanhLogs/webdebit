@@ -4562,9 +4562,9 @@ globalThis.LichSuCau = (() => {
         row.title = `${item.crossedOut ? 'Booking gạch ngang dòng này, tức chuyến đã hủy.' : 'Booking không còn dòng này.'} ${auto
           ? `Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn ${item.crossedOut ? 'gạch' : 'không có'}; chuyến có thật thì bấm Giữ.`
           : item.has_money ? 'Chuyến vẫn tính nợ tới khi bấm Xóa trên web. Có phí hủy thì xóa xong ghi phí ở Điều chỉnh, kèm số container.' : 'Chuyến có thật thì bấm Giữ.'}`;
-        const tag = item.crossedOut ? 'Booking gạch ngang dòng này' : 'Sheet không còn dòng này';
-        const when = auto ? 'Máy tự xóa sau khoảng 1 giờ' : item.has_money ? 'Có tiền nên máy không tự xóa' : 'Máy không tự xóa';
-        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">${tag}</span><span class="sheet-removed-when">${when}</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
+        const tag = item.crossedOut ? 'Booking đã hủy' : 'Booking đã xóa';
+        const when = auto ? 'Máy xóa sau khoảng 1 giờ' : 'Xóa hay giữ?';
+        row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}" title="${escape(row.title)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">${tag}</span><span class="sheet-removed-when">${when}</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
       }
     }
     root.addEventListener('click', api.tracked(async event => {

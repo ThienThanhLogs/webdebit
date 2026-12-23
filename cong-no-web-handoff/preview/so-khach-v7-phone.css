@@ -130,7 +130,11 @@
   /* Hàng vừa chuyển tháng, hàng tới từ nơi khác: so-khach-v7.css tô từng ô (!important); trên điện thoại tô cả hàng cho liền. */
   .trip-card tr.ph-row:is(.moved,.loc-hit,.sheet-removed)>td{background:transparent!important}
   .trip-card tr.ph-row.moved{background:var(--warning-soft)}
-  .trip-card tr.ph-row.sheet-removed{background:var(--removed-soft)}
+  .trip-card tr.ph-row.sheet-removed{background:var(--removed-soft);border-bottom-color:transparent}
+  /* Hàng báo booking đã hủy, đã xóa: hai dòng chữ bên trái, hai nút bên phải thẳng mép cột tiền. */
+  .trip-card .sheet-removed-content{grid-template-columns:minmax(0,1fr) auto;line-height:20px}
+  .trip-card .sheet-removed-when{grid-area:2/1}.trip-card .sheet-removed-actions{grid-area:1/2/3/3}
+  .trip-card .sheet-removed-actions button{height:40px}
   .trip-card tr.ph-row.loc-hit{background:var(--hit)}
   .trip-card :is(tr.sheet-waiting,tr.wait-head){display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   .trip-card tr.ph-row:active{background:var(--accent-soft)}

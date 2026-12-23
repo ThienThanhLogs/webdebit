@@ -44,7 +44,7 @@ Người dùng chốt: **chuyến đã có tiền thì máy không bao giờ t�
 
 Cách làm là ĐỀ XUẤT của Claude:
 
-1. **Thế nào là có tiền:** như [`BOOKING-GACH-01`](booking-gach-01.md): một ô tiền bất kỳ, khoản phụ phí hay điều chỉnh của chuyến; số 0 cũng là đã ghi. Màn báo cùng câu "Có tiền nên máy không tự xóa".
+1. **Thế nào là có tiền:** như [`BOOKING-GACH-01`](booking-gach-01.md): một ô tiền bất kỳ, khoản phụ phí hay điều chỉnh của chuyến; số 0 cũng là đã ghi. Màn hỏi "Xóa hay giữ?"; nhãn "Sheet không còn dòng này" đổi thành "Booking đã xóa", dòng gạch là "Booking đã hủy" (người dùng chọn bản ngắn nhất, cùng ngày).
 2. **Trần 5 chuyến của mục 4 vẫn đếm cả chuyến có tiền.** Trần đó để bắt lỗi nguồn: file hỏng làm mất 8 dòng, 6 chuyến có tiền, thì máy không được xóa 2 chuyến còn lại. Hệ quả: hơn 5 chuyến bị xóa dòng mà chưa ai trả lời thì máy cũng ngừng xóa cho tới khi có người trả lời.
 3. **Booking chuyển chuyến sang khách khác** mà chuyến cũ đã có giá: chuyến cũ ở lại chờ người. Trong lúc đó dòng mới ở sổ kia báo "Container ở khách khác", nên không bị tính hai lần.
 

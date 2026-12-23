@@ -11,7 +11,7 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 - Bảng "N sổ còn việc": mỗi sổ một dòng, cột Giá chuyến, Chuyến cần xử lý, Thiết lập sổ; từ 5 sổ có nút lọc theo loại việc và dòng Cộng. Đang lọc thì ghi "Đang xem n/N sổ" và dòng Cộng chỉ cộng các sổ đang hiện.
 - Bấm tên sổ: mở cả chi tiết. Bấm một ô việc: mở đúng nhóm đó, hàng thẻ trên đầu chi tiết chuyển sang nhóm khác hoặc "Mọi việc".
 - "Mở trong sổ" tới đúng tháng, đúng chuyến ở Sổ khách, mở luôn hộp phụ phí hay khung đối chiếu booking; ở đó có "Về Việc cần làm". Back, tải lại giữ bộ lọc, sổ, nhóm và dòng vừa bấm.
-- Nhóm "Booking đã bỏ" (nhãn đỏ "booking bỏ"): chuyến máy lấy từ booking mà booking không còn. Mỗi dòng ghi lý do: "Sheet không còn dòng này" (MAY-XOA-CHUYEN-01) hoặc "Booking gạch ngang dòng này" (BOOKING-GACH-01). Máy chỉ tự xóa chuyến chưa có tiền, sau khoảng 1 giờ. Hai loại cùng nút Xóa chuyến và Giữ.
+- Nhóm "Booking đã bỏ" (nhãn đỏ "booking bỏ"): chuyến máy lấy từ booking mà booking không còn. Mỗi dòng ghi lý do: "Booking đã xóa" (MAY-XOA-CHUYEN-01) hoặc "Booking đã hủy" (dòng bị gạch ngang, BOOKING-GACH-01). Máy chỉ tự xóa chuyến chưa có tiền, sau khoảng 1 giờ. Hai loại cùng nút Xóa chuyến và Giữ.
 - Phụ phí chia hai khối: chưa tính khách (cần xem, có số tiền, không dấu +; dấu + chỉ cho khoản lệch) và tách phí đã tính (giữ nguyên tổng).
 - Bảng sổ là bảng chung (`cn-table`): tới 760px mỗi sổ một khối (tên, nút mở, rồi từng nhóm việc), 761–1100px cuộn ngang trong khung với cột Khách và nút mở ghim. Khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ, "Mở trong sổ" ngay dưới lời giải thích.
 - Số tiền ghi đủ đồng kèm "đ" (không còn triệu "tr"); khoản phụ phí chưa tính khách hiện nhạt, không dấu +. Ô giá vẫn gõ bằng triệu.
