@@ -2,7 +2,7 @@
  * specs/mo-so-nhanh-04.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, settled } = require('./so-khach-v7-browser-world');
+const { now, withPage, settled } = require('./so-khach-v7-browser-world');
 
 // Đếm số lần #app được dựng lại cả sổ (gán innerHTML có .ledger-book), cài trước khi trang chạy.
 function countPaints() {
@@ -75,8 +75,8 @@ test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một l�
     // install() một mình vẫn để khung hình chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): ba phản hồi về lệch nhau 10–20 ms
     // là sổ vẽ hai lần. pauseAt mới dừng hẳn (ở một giờ phía trước, pauseAt không lùi giờ): khung hình chỉ chạy ở runFor, nên ba
     // phản hồi trang đã đọc xong chắc chắn vào cùng một khung hình.
-    await page.clock.install();
-    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.clock.install({ time: now() });
+    await page.clock.pauseAt(now() + 60_000);
     await release();
     await page.clock.runFor(100);
     await page.clock.resume();

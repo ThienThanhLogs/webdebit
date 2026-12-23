@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { launchShared, test } = require('./shared-browser.js');
+const { launchShared, now, pinDate, test } = require('./shared-browser.js');
 const { vnDay } = require('./cong-no-format.js');
 
 // THEO-DOI-01: màn Theo dõi việc (bảng cột). Máy chủ giả giữ bảng trong bộ nhớ, ghi lại mọi POST. Dữ liệu giả.
@@ -10,11 +10,9 @@ const { vnDay } = require('./cong-no-format.js');
 const API = '/api/v7/admin/viec';
 // Ngày theo giờ VN như trang ("Hôm nay" dùng vnDay), không theo múi giờ máy chạy test: runner CI là UTC,
 // từ 00:00 tới 07:00 giờ VN ngày UTC còn là hôm trước.
-const stamp = daysAgo => `${vnDay(Date.now() - daysAgo * 864e5)} 10:00`;
-const NOW = Math.floor(Date.now() / 1000);
-// Thẻ giả vào cột một giờ trước, nhưng không sớm hơn 00:00 hôm nay giờ VN: chạy lúc 00:00–01:00 thì "một giờ trước" đã là
-// hôm qua, trang hiện "1 ngày" thay cho "hôm nay" (đỏ thật lúc 00:12 ngày 7/12/2026).
-const ENTERED = Math.max(NOW - 3600, Date.parse(`${vnDay(Date.now())}T00:00:00+07:00`) / 1000);
+const stamp = daysAgo => `${vnDay(now() - daysAgo * 864e5)} 10:00`;
+const NOW = Math.floor(now() / 1000);
+const ENTERED = NOW - 3600;   // thẻ giả vào cột một giờ trước, cùng ngày vì giờ test bắt đầu từ giữa trưa
 // Ảnh PNG 1×1 cho ảnh Trước/Sau giả.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const SHOT = slot => `${API}/tep/v6/${slot}?v=1`;
@@ -79,6 +77,7 @@ async function withPage(state, fn, { viewport = { width: 1280, height: 800 }, ha
   const browser = await launchShared();
   try {
     const page = await (await browser.newContext({ viewport })).newPage();
+    await pinDate(page.context());
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/theo-doi-viec.html${hash}`);
