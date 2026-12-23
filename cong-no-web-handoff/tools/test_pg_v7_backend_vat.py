@@ -389,7 +389,8 @@ def check_vat_tung_khoan(pg) -> str:
         event = json.loads(pg.value(f"SELECT \"after\"->'vat' FROM sokhach.event WHERE customer_id={c} AND kind='customer_attr' ORDER BY id DESC LIMIT 1"))
         require(int(preview["delta_vnd"]) == delta == int(event["delta_vnd"]), f"turn {turn}: preview {preview['delta_vnd']} written {delta} history {event}")
         spans = {month: next((r for r in event["ranges"] if r["from"] <= month and (r["to"] is None or month <= r["to"])), None) for month in chosen}
-        require(all((spans[m] is not None) == (after[m] != chosen[m]) and (spans[m] is None or {k: spans[m][k] for k in NOTHING} == after[m]) for m in chosen),
+        said = {month: {k: span[k] for k in NOTHING} for month, span in spans.items() if span is not None}
+        require(said == {m: after[m] for m in chosen if after[m] != chosen[m]},
                 f"turn {turn}: history ranges {event['ranges']}")
         chosen = after
     require(saved >= 30, f"only {saved} random settings were written")

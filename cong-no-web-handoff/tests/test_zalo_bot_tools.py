@@ -283,7 +283,7 @@ class ToolTests(unittest.TestCase):
         self.assertEqual([tools._vat({"vat": marks}, month)["vat"] for month in ("2026-09", "2026-10", "2026-11", "2026-12")], ["không", "có", "có", "không"])
         self.assertEqual(tools._vat({"vat": marks}, "2026-11"), {"vat": "có", "vat_tinh": "trên đơn giá", "vat_pct": 8, "vat_tu_thang": "2026-10"})
         chosen = [*marks, {"from_month": "2027-01-01", "base": "custom", "rate_pct": 10, "price": True, "other": False, "except": [3]}]
-        self.assertEqual(tools._vat({"vat": chosen}, "2027-02"), {"vat": "có", "vat_tinh": "trên các khoản người lập sổ đã chọn trong hộp VAT",
+        self.assertEqual(tools._vat({"vat": chosen}, "2027-02"), {"vat": "có", "vat_tinh": "trên các khoản đã chọn ở hộp VAT",
                                                                   "vat_pct": 10, "vat_tu_thang": "2027-01"})   # VAT-SO-03
         self.assertEqual((tools._vat({"vat": []}, "2026-11"), tools._vat({}, "2026-11")), ({"vat": "không"}, {}))   # thiếu trường thì không nói
 

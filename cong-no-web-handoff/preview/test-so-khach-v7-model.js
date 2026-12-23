@@ -987,7 +987,7 @@ test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ g
 
 test('Lịch sử VAT (VAT-SO-03): khoảng tháng, mức và tên khoản; các khoảng liền nhau đổi giống nhau gộp một câu; sự kiện cũ vẫn đọc được', () => {
   const day = month => `${month}-01`, set = (rate_pct, price, other, except = []) => ({ rate_pct, price, other, except });
-  const cau = LichSuCau.create({ fmt: String, dateText: String, monthKey: value => String(value ?? '').slice(0, 7), monthLabel: key => `${Number(key.slice(5))}/${key.slice(0, 4)}`, model,
+  const cau = globalThis.LichSuCau.create({ fmt: String, dateText: String, monthKey: value => String(value ?? '').slice(0, 7), monthLabel: key => `${Number(key.slice(5))}/${key.slice(0, 4)}`, model,
     feeTypeName: id => ({ 3: 'Neo', 7: 'Bảo hiểm' })[id] ?? '?', snapshot: () => ({}) });
   const say = (...spans) => cau.describeEvent({ kind: 'customer_attr', before: { vat: { ranges: spans.map(([from, to, old]) => ({ from: day(from), to: to && day(to), ...old })) } },
     after: { vat: { ranges: spans.map(([from, to, , now]) => ({ from: day(from), to: to && day(to), ...now })) } } });
