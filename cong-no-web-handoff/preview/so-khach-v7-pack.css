@@ -376,7 +376,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-paper .dn4-list{position:static;margin-top:8px;border-color:var(--line-soft);box-shadow:none}
 .is-paper .dn4-pick:not(.no-account) .dn4-note{display:none}
 /* Khối PAYMENT còn nằm dưới màn: thanh nổi nói tiền về tài khoản nào, bấm là tới. */
-.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;bottom:12px;left:50%;display:flex;align-items:center;gap:8px;max-width:calc(100% - 64px);min-height:40px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:14px;box-shadow:0 4px 14px var(--shadow-pop);transform:translateX(-50%);cursor:pointer}
+.is-paper .dn4-jump:not([hidden]){position:absolute;z-index:4;bottom:12px;display:flex;align-items:center;gap:8px;max-width:calc(100% - 64px);min-height:40px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:14px;box-shadow:0 4px 14px var(--shadow-pop);cursor:pointer}
 .dn4-jump>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dn4-jump>svg{flex:none}
 .is-paper .dn4-jump:hover{border-color:var(--accent-ink);background:var(--control-hover)}
 .is-paper .dn4-jump.is-empty{border-color:var(--warning);background:var(--warning-soft);color:var(--warning);font-weight:600}

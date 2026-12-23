@@ -365,6 +365,10 @@ test('Debit note trên tờ: tài khoản nhận tiền luôn thấy khi khối 
   assert.equal(await jump.innerText(), 'Chưa chọn tài khoản nhận tiền');
   await pick(page, 'issuer', 'mini', 'MINI');
   assert.equal(await jump.innerText(), 'Nhận tiền vào MINI COMPANY LIMITED USD …0008');
+  // Thanh nổi thẳng mép với khối PAYMENT mà nó chỉ tới, không che ô tích ACCOUNT STATUS ở nửa phải tờ.
+  const edges = await page.evaluate(() => { const at = name => document.querySelector(name).getBoundingClientRect();
+    return { jump: at('.dn4-jump').left, right: at('.dn4-jump').right, payment: at('.dn4-pick[data-kind="account"] .dn4-hot').left, status: at('.dn4-status').left }; });
+  assert.ok(Math.abs(edges.jump - edges.payment) <= 1 && edges.right < edges.status, JSON.stringify(edges));
   await jump.click();
   await page.waitForFunction(() => document.querySelector('.dn4-jump').hidden);
   assert.equal(await page.evaluate(() => document.activeElement.closest('.dn4-pick')?.dataset.kind), 'account');

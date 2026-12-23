@@ -9619,7 +9619,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const body = dialog.querySelector('.debit-body');
     if (!body || !open?.v4) return;
     const pane = body.getBoundingClientRect(), spot = comboOf('account').querySelector('.dn4-hot').getBoundingClientRect();
-    dialog.querySelector('.dn4-jump').hidden = !onPaper() || Boolean(dialog.querySelector('.dn4-pick.is-open')) || (spot.top < pane.bottom - 48 && spot.bottom > pane.top);
+    const jump = dialog.querySelector('.dn4-jump');
+    jump.style.left = `${spot.left - dialog.querySelector('.dn4').getBoundingClientRect().left}px`;   // thẳng mép khối PAYMENT, không che ô tích ở nửa phải tờ
+    jump.hidden = !onPaper() || Boolean(dialog.querySelector('.dn4-pick.is-open')) || (spot.top < pane.bottom - 48 && spot.bottom > pane.top);
   }
   function openPick(kind) {
     const pick = comboOf(kind), hot = pick.querySelector('.dn4-hot'), card = pick.querySelector('.dn4-card'), list = pick.querySelector('.dn4-list');
