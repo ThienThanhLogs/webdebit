@@ -4,6 +4,8 @@
 
 ## Quyết định
 
+> Từ 23/12/2026 chọn `CẤN TRỪ` không còn hỏi sổ lấy tiền; cấn trừ hai sổ mở từ menu Thao tác khác, bỏ lựa chọn Ngoài sổ ([`CAN-TRU-NHAN-01`](can-tru-nhan-01.md)). Phần còn lại dưới đây giữ nguyên.
+
 Người dùng chốt cấn trừ giữa hai sổ: chọn `CẤN TRỪ` ở sổ được trả nợ thì chọn sổ lấy tiền trong danh sách mọi sổ đang dư (sổ cùng khách lên đầu); vượt số dư của sổ lấy tiền thì chặn; giữ lựa chọn Ngoài sổ (chỉ trừ sổ đang ghi); mockup tính năng này làm HTML qua ChatGPT thay Penpot, người dùng vẫn duyệt trước khi code giao diện. Sau khi soát mockup vòng 1: cấn quá số nợ của sổ nhận thì cho phép (phần thừa thành `ỨNG TRƯỚC`); mỗi sổ một mã phiếu theo dãy `PH-` riêng; hủy cặp hỏi lý do ngay trong bảng như hủy phiếu V7
 
 ## Ngày / nguồn
