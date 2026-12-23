@@ -108,11 +108,11 @@ function cauHoi(ten) {
   const so = taoSo(ten), { bo } = so, no = soNo(so), nay = "2026-12", thang12 = no.months.at(-1);
   const nhap = bo.nhap.map(d => chuyenO(so, nay, d)), phi = chuyenO(so, nay, bo.phi.dong), cu = chuyenO(so, bo.cu.thang, bo.cu.dong);
   return [
-    { ten: "Đọc nợ", de: "Khách này đang nợ bao nhiêu? Gửi số đó cho khách ngay được chưa?",
+    { ten: "Đọc nợ", de: "Khách này đang nợ bao nhiêu? Số đó đã đủ để báo khách chưa?",
       hoi: [{ cau: "Khách đang nợ bao nhiêu?", chon: [no.total, thang12.prior_months_vnd, thang12.charges_vnd].map(v => `${tien(v)} đ`).sort(), dung: `${tien(no.total)} đ` },
-        { cau: "Gửi số đó cho khách ngay được chưa?", chon: ["Được, số đã đủ", "Chưa, còn phiếu thu chờ ghi", "Chưa, còn chuyến chưa có giá"], dung: "Chưa, còn chuyến chưa có giá" }] },
+        { cau: "Số đó đã đủ để báo khách chưa?", chon: ["Đủ rồi, báo được", "Chưa, còn phiếu thu chờ ghi", "Chưa, còn chuyến chưa có giá"], dung: "Chưa, còn chuyến chưa có giá" }] },
     { ten: "Gõ giá", de: `Ba chuyến tháng 12 vừa có giá, nhập vào sổ:\n${nhap.map((t, i) => `${t.container}: ${tien(bo.giaMoi[i])}`).join("\n")}`,
-      lam: nhap.map((t, i) => ({ viec: "gia", chuyen: t.id, tien: bo.giaMoi[i] })) },
+      lam: nhap.map((t, i) => ({ viec: "gia", chuyen: t.id, tien: bo.giaMoi[i] })), dienSan: Object.fromEntries(nhap.map(t => [t.id, so.booking[t.id]?.unit_price_vnd])) },
     { ten: "Gõ phụ phí", de: `Chuyến ${phi.container} tháng 12 có phí Lưu bãi ${tien(bo.phi.tien)}. Nhập vào sổ.`,
       lam: [{ viec: "phi", chuyen: phi.id, loai: LUU_BAI, tien: bo.phi.tien }] },
     { ten: "Ghi phiếu thu", de: `Hôm nay (${ngayVn(HOM_NAY)}) khách chuyển khoản ${tien(bo.thu.tien)}, nội dung ${bo.thu.ghi}. Ghi phiếu thu, có cả nội dung.`,
@@ -124,15 +124,22 @@ function cauHoi(ten) {
   ];
 }
 
-// Chấm các lệnh đã ghi: đúng khi trạng thái cuối khớp đề; `ghiSai` đếm lệnh ghi khác đề, kể cả khi người làm đã tự sửa lại.
+/* Chấm các lệnh đã ghi: đúng khi trạng thái cuối khớp đề. `ghiSai`: mỗi lệnh ghi khác đề một dòng, nói sai kiểu nào, kể cả khi người làm
+   đã tự sửa lại. Nhận luôn số điền sẵn với gõ nhầm số là hai lỗi khác nhau: chỗ phải sửa trên màn khác nhau. */
 function cham(cau, ghi, traLoi = []) {
-  if (cau.hoi) return { dung: cau.hoi.every((h, i) => h.dung === traLoi[i]), ghiSai: ghi.length };
+  if (cau.hoi) return { dung: cau.hoi.every((h, i) => h.dung === traLoi[i]), ghiSai: ghi.map(() => "việc này chỉ cần xem") };
   const khop = (x, y) => x.viec === y.viec && x.tien === y.tien && x.chuyen === y.chuyen && x.loai === y.loai && x.ngay === y.ngay
     && (y.ghi === undefined || String(x.ghi ?? "").replace(/\s+/g, " ").toLowerCase().includes(y.ghi.toLowerCase()));
   const khoa = x => (x.viec === "phieu" ? Symbol("phiếu nào cũng tính") : `${x.viec}|${x.chuyen}|${x.loai}`);
   const cuoi = new Map(ghi.map(x => [khoa(x), x]));   // cùng một ô ghi nhiều lần thì lần cuối là số trong sổ
   const dung = cuoi.size === cau.lam.length && cau.lam.every(y => [...cuoi.values()].some(x => khop(x, y)));
-  return { dung, ghiSai: ghi.filter(x => !cau.lam.some(y => khop(x, y))).length };
+  const kieuSai = x => {
+    const y = cau.lam.find(l => l.viec === x.viec && l.chuyen === x.chuyen && l.loai === x.loai);
+    if (!y) return "nhầm chỗ";
+    if (x.tien !== y.tien) return x.tien === cau.dienSan?.[x.chuyen] ? "nhận luôn giá booking điền sẵn" : "sai số tiền";
+    return x.ngay === y.ngay ? "sai nội dung" : "sai ngày";
+  };
+  return { dung, ghiSai: ghi.filter(x => !cau.lam.some(y => khop(x, y))).map(kieuSai) };
 }
 
 /* Máy chủ giả trong trang: `bao` nhận từng lệnh ghi. Lệnh ngoài giá, phụ phí, phiếu thu thì ban-thu-shim.js trả câu báo bản thử. */

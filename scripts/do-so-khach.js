@@ -124,14 +124,19 @@ async function choMayLam(file) {
   const browser = await chromium.launch({ headless: true }), ketQua = [], dong = [];
   try {
     for (const nguoi of [1, 2]) {
-      const trang = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
+      const trang = await browser.newPage({ viewport: { width: 1000, height: 720 }, locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
       const nut = async chu => { const b = trang.getByRole("button", { name: chu, exact: true }); await b.waitFor(); await trang.waitForTimeout(400); await b.click(); };
       await trang.goto(`file:///${file.replace(/\\/g, "/")}`);
+      const batDau = async () => { await trang.waitForTimeout(400); await trang.locator("[data-bat-dau]:enabled").click(); };   // nút vừa hiện bỏ qua cú bấm quá sớm
       await nut(String(nguoi));
+      if (await trang.locator("[data-bat-dau]:enabled").count()) throw new Error("Cửa sổ 1000px mà trang vẫn cho bắt đầu: ở cỡ đó bản cũ không có ô giá để gõ.");
+      await trang.setViewportSize({ width: 1280, height: 720 });
+      await batDau();
+      for (const chu of ["Xong", "27", "Không"]) await nut(chu);   // câu làm thử
       for (const [luot, ten] of ["A", "B"].entries()) {
         const ban = (nguoi + luot) % 2 ? "cu" : "moi";
         for (const [i, cau] of cauHoi(ten).entries()) {
-          await trang.locator("[data-bat-dau]:enabled").click();
+          await batDau();
           const m = tayLai(trang, trang.frames().find(k => k !== trang.mainFrame()));
           if (!i) dong.push({ ban, bo: ten, dong: await m.dongThay() });
           const traLoi = await LAM[cau.ten](m, { cau, ban, bo: BO[ten] });
@@ -157,7 +162,7 @@ function inBang({ ketQua, dong }) {
   console.log(`Khung 1265×560, bộ A / bộ B. Dòng chuyến thấy trọn lúc mở: bản cũ ${gon(dong.filter(d => d.ban === "cu").map(d => d.dong))}, bản mới ${gon(dong.filter(d => d.ban === "moi").map(d => d.dong))}`);
   const cot = (ban, i) => ["bam", "phim", "lan"].map(k => gon(hai(ban, xs => xs[i][k]))).join(" · ");
   console.table(ketQua.slice(0, 6).map((k, i) => ({ việc: k.ten, "cũ: bấm · phím · lăn": cot("cu", i), "mới: bấm · phím · lăn": cot("moi", i) })));
-  const sai = ketQua.filter(k => !k.dung || k.ghiSai);
+  const sai = ketQua.filter(k => !k.dung || k.ghiSai.length || k.hep);
   if (sai.length) throw new Error(`Máy làm chưa đúng: ${sai.map(k => `${k.ban}/${k.bo} ${k.ten}`).join(", ")}. Số trên không dùng được.`);
 }
 

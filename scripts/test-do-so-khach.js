@@ -47,18 +47,21 @@ for (const ten of ["A", "B"]) {
   });
 }
 
-test("chấm: đúng, sai rồi tự sửa, thiếu, thừa, ghi trùng phiếu", () => {
+test("chấm: đúng, sai rồi tự sửa, thiếu, thừa, ghi trùng phiếu; mỗi lần ghi sai nói sai kiểu nào", () => {
   const [docNo, goGia, , ghiPhieu] = cauHoi("A"), [mot, haiGia, ba] = goGia.lam, phieu = { ...ghiPhieu.lam[0], ghi: "unc  2231" };
-  assert.deepEqual(cham(goGia, [ba, mot, haiGia]), { dung: true, ghiSai: 0 });
-  assert.deepEqual(cham(goGia, [{ ...mot, tien: "1" }, mot, haiGia, ba]), { dung: true, ghiSai: 1 });
-  assert.deepEqual(cham(goGia, [mot, haiGia, { ...ba, tien: "1" }]), { dung: false, ghiSai: 1 });
-  assert.deepEqual(cham(goGia, [mot, haiGia]), { dung: false, ghiSai: 0 });
-  assert.deepEqual(cham(goGia, [mot, haiGia, ba, { ...ba, chuyen: 1 }]), { dung: false, ghiSai: 1 });
-  assert.deepEqual(cham(ghiPhieu, [phieu]), { dung: true, ghiSai: 0 });
+  assert.deepEqual(cham(goGia, [ba, mot, haiGia]), { dung: true, ghiSai: [] });
+  assert.deepEqual(cham(goGia, [{ ...mot, tien: "1" }, mot, haiGia, ba]), { dung: true, ghiSai: ["sai số tiền"] });
+  assert.deepEqual(cham(goGia, [mot, haiGia, { ...ba, tien: "1" }]), { dung: false, ghiSai: ["sai số tiền"] });
+  assert.deepEqual(cham(goGia, [mot, haiGia]), { dung: false, ghiSai: [] });
+  assert.deepEqual(cham(goGia, [mot, haiGia, ba, { ...ba, chuyen: 1 }]), { dung: false, ghiSai: ["nhầm chỗ"] });
+  // Bấm Enter ở cả ba ô, nhận luôn số điền sẵn: chỉ chuyến có giá booking khác giá thật là sai, và phải gọi đúng tên lỗi đó.
+  assert.deepEqual(cham(goGia, goGia.lam.map(x => ({ ...x, tien: goGia.dienSan[x.chuyen] }))), { dung: false, ghiSai: ["nhận luôn giá booking điền sẵn"] });
+  assert.deepEqual(cham(ghiPhieu, [phieu]), { dung: true, ghiSai: [] });
+  assert.deepEqual(cham(ghiPhieu, [{ ...phieu, ngay: "2026-12-22" }]), { dung: false, ghiSai: ["sai ngày"] });
   assert.equal(cham(ghiPhieu, [phieu, phieu]).dung, false);
-  assert.equal(cham(ghiPhieu, [{ ...phieu, ghi: null }]).dung, false);
+  assert.deepEqual(cham(ghiPhieu, [{ ...phieu, ghi: null }]), { dung: false, ghiSai: ["sai nội dung"] });
   assert.equal(cham(docNo, [], docNo.hoi.map(h => h.dung)).dung, true);
-  assert.equal(cham(docNo, [], [docNo.hoi[0].dung, "Được, số đã đủ"]).dung, false);
+  assert.equal(cham(docNo, [], [docNo.hoi[0].dung, "Đủ rồi, báo được"]).dung, false);
 });
 
 test("máy chủ giả: gõ giá thì nợ tăng đúng Thành tiền của chuyến, giá booking của chuyến đó hết hiện", () => {
