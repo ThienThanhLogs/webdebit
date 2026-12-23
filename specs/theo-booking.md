@@ -19,7 +19,7 @@ Sheet đổi ngày hoặc số booking thì trong vài phút chuyến web đổi
 | Bước | Ở đâu |
 |---|---|
 | Chọn ô máy được lấy | `web/v7_sheet_queue.py` `machine_fields`; hàng chờ trả `machine_fields` cạnh `changed_fields` |
-| Máy ghi | `web/v7_inbox.py` `_auto_text` → `resolve_sheet_conflict` với `use_sheet`; ngày gom theo tháng, mở và khóa lại tháng khóa |
+| Máy ghi | `web/v7_auto_text.py` `take` (nhịp chạy ở `web/v7_inbox.py` `_auto_text`) → `resolve_sheet_conflict` với `use_sheet`; ngày gom theo tháng, mở và khóa lại tháng khóa |
 | DB | cột `trip_info_rev.booking` (NULL là bản sửa ấy không đụng booking), `v_trip_current` lấy bản sửa booking mới nhất, `resolve_sheet_conflict` nhận `event_date` và `booking` của chuyến web |
 | Người | Sổ khách: ô của máy chỉ ghi khi nào máy lấy; ô của người có Giữ web / Lấy Sheet. Dòng chỉ còn ô của máy không nằm trong "Cần xử lý" và Việc cần làm |
 
