@@ -1,6 +1,6 @@
 # Ghi chú của từng ô ở bảng chuyến (GHI-CHU-CHUYEN-01)
 
-Trạng thái: **ĐÃ CHỐT** 23/12/2026, [`GHI-CHU-CHUYEN-01`](../docs/decisions/ghi-chu-chuyen-01.md). Người dùng chọn "ghi chú cho một chuyến" và giao dựng bản xem ở máy (23/12/2026, chat). Bấm thử xong cùng ngày, người dùng chê mở ở ⋯ cuối dòng không tiện, muốn ghi ở ô bất kỳ bằng chuột phải: ghi chú chuyển từ mỗi chuyến một cái sang mỗi ô một cái. Bản chuột phải được nhận cùng ngày: người dùng giao làm phần lưu và đưa lên web.
+Trạng thái: **ĐÃ TRIỂN KHAI** trên `hao` 23/12/2026 ([nhật ký](../docs/deploys/2026-12-23-ghi-chu-o.md)), [`GHI-CHU-CHUYEN-01`](../docs/decisions/ghi-chu-chuyen-01.md). Người dùng chọn "ghi chú cho một chuyến" và giao dựng bản xem ở máy (23/12/2026, chat). Bấm thử xong cùng ngày, người dùng chê mở ở ⋯ cuối dòng không tiện, muốn ghi ở ô bất kỳ bằng chuột phải: ghi chú chuyển từ mỗi chuyến một cái sang mỗi ô một cái. Bản chuột phải được nhận cùng ngày: người dùng giao làm phần lưu và đưa lên web.
 
 Initiative: [SK-001](../product/initiatives/sk-001.md)
 
@@ -74,7 +74,7 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 - [x] Ghi chú còn sau khi tải lại trang, người thứ hai mở sổ thì thấy, xóa thì mất ở cả hai; gửi lặp không ghi hai lần.
 - [x] Thân bản đọc sổ trước và sau khi ghi chú giống hệt, trừ version và Lịch sử.
 - [x] Chữ ghi chú không có trong bất kỳ trả lời nào của công cụ bot.
-- [ ] Trên `hao`: tổng nợ từng khách trước và sau khi nâng DB trùng nhau.
+- [x] Trên `hao`: tổng nợ từng khách trước và sau khi nâng DB trùng nhau.
 - [ ] Sau hai tuần: đếm số ghi chú người dùng gõ.
 
 ## Ảnh chụp giao diện

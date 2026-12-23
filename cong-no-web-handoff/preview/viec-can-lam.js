@@ -325,14 +325,13 @@
   function reviewRemove(id) {
     if (inbox.action) return;
     const ledger = inbox.details.get(inbox.open);
-    const row = ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === id);
+    const row = globalThis.InboxTable.goneTrips(ledger).find(r => r.trip_id === id);
     if (!row || !Number.isInteger(ledger.version)) return;
-    const counted = row.status === 'confirmed' ? row.amount_vnd : '0';
-    if (counted == null) return;
+    const counted = row.status === 'confirmed' ? row.amount_vnd ?? '0' : '0';   // chưa có giá thì chưa cộng vào nợ: xóa không đổi nợ
     const preview = `Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}.`;
     inbox.action = { title: `Xóa chuyến ${row.container}`, id: inbox.open, rowKey: `removed:${id}`,
       inlineText: `Xóa chuyến · nợ ${vnd(ledger.total_outstanding_vnd)} → ${vnd(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}`,
-      text: `Sheet không còn dòng này. ${preview} Xóa trên web có ghi Lịch sử.`,
+      text: `${row.why}. ${preview} Xóa trên web có ghi Lịch sử.`,
       path: '/api/v7/trips/delete', body: { customer_id: inbox.open, expected_version: ledger.version,
         trip_id: id, idempotency_key: crypto.randomUUID() } };
     paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
@@ -758,7 +757,7 @@
     if (button.hasAttribute('data-keep-trip')) {
       if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open);
-      const row = ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === Number(button.dataset.keepTrip));
+      const row = globalThis.InboxTable.goneTrips(ledger).find(r => r.trip_id === Number(button.dataset.keepTrip));
       if (!row?.source_fingerprint) return;
       inbox.action = { id: inbox.open, title: 'Giữ chuyến',
         text: 'Giữ số liệu web, nợ không đổi. Lưu người làm trong Lịch sử. Dòng Sheet liên quan đổi thì hỏi lại.',
