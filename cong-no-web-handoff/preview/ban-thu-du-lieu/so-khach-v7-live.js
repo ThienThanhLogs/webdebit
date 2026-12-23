@@ -104,7 +104,7 @@ const differing = () => differs.flatMap(({ id, sheet, machine, row }) => {
     sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_row: row, existing_kind: 'trip', existing_id: id, existing_debt_month: t.month,
     changed_fields: fields, machine_fields: machine, existing_values: { event_date: t.event_date, booking: t.booking } }] : [];
 });
-const crossed = new Set([5, 6]);   // chuyến booking gạch ngang, chưa ai bấm Giữ
+const crossed = new Set([5, 6]), gone = new Set([3]);   // chuyến booking gạch ngang, chuyến booking xóa hẳn dòng, chưa ai bấm Giữ
 const ledger = () => {
   const rows = months();
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
@@ -119,7 +119,10 @@ const ledger = () => {
       // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
       cancelled_items: book.trips.filter(t => crossed.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
         status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'd'.repeat(64),
-        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
+        has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })),
+      // MAY-XOA-CHUYEN-01: booking xóa hẳn dòng của chuyến 3 (có tiền): cũng để người.
+      removed_items: book.trips.filter(t => gone.has(t.id)).map(t => ({ trip_id: t.id, container: t.container, event_date: t.event_date, month: t.month,
+        status: t.status, amount_vnd: t.amount_vnd, source_fingerprint: 'e'.repeat(64), has_money: t.amount_vnd != null, machine_deletes: t.amount_vnd == null })) } };
 };
 // Cột phụ phí (COT-PHU-PHI-02, 03): bộ chung mọi sổ rồi cột riêng của sổ này; đổi được bằng menu trên tên cột.
 let shared = [1, 2, 3, 4], own = [];
@@ -245,7 +248,7 @@ BanThu.on('POST', '/api/v7/sheet/resolve', body => {
   return { version: book.version };
 });
 // Chuyến booking đã bỏ: Giữ thì thôi hỏi, Xóa thì bỏ chuyến và nợ giảm theo.
-BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
+BanThu.on('POST', '/api/v7/sheet/tasks/keep', body => { crossed.delete(body.target_id); gone.delete(body.target_id); book.version += 1; return { kept: true, version: book.version }; });
 BanThu.on('POST', '/api/v7/rows/delete/preview', body => {
   const ids = (body?.rows ?? []).map(row => row.id), all = book.trips, before = months();
   book.trips = all.filter(t => !ids.includes(t.id));

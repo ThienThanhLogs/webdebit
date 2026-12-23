@@ -227,7 +227,7 @@ Bảng: đặt `.cn-table-wrap` trực tiếp trong thẻ `.card` (file chung đ
 Sổ khách, chỗ cố ý giữ (nhóm A đợt 2):
 
 - `.month-chip` là tab tháng nối với khối tháng phía dưới như tab trang tính Excel, không phải viên lọc; `.image-chip` nằm trên nền tối của khung xem ảnh.
-- `.sheet-tag`, `.moved-tag`, `.sheet-removed-tag` là chữ ghi chú nhỏ trong ô như ghi chú Excel; `.row-tag` dùng chung cho nút CHỜ KIỂM và nhãn "đã loại" trong ô Thành tiền. Đổi sang viên làm dòng cao hơn 35px.
+- `.sheet-tag`, `.moved-tag` là chữ ghi chú nhỏ trong ô như ghi chú Excel; `.row-tag` dùng chung cho nút CHỜ KIỂM và nhãn "đã loại" trong ô Thành tiền. Đổi sang viên làm dòng cao hơn 35px.
 - `.pay-count` là chữ nhạt "· 3 phiếu" cạnh tiêu đề, không phải viên đếm; `.badge` là số việc trên thanh menu (thuộc khung chung).
 - `.pay-tag` theo hình `cn-tag` nhưng cao 20px bằng dòng chữ để dòng phiếu giữ 32px.
 - Ô phụ phí trống vẽ `—` bằng CSS `::before`, không bọc `moneyHtml`: chữ ẩn cho trình đọc màn hình sẽ lọt vào khi chép ô.

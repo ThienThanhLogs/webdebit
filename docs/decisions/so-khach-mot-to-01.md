@@ -21,6 +21,7 @@ Màn Sổ khách trên web theo bản bấm thử người dùng đã duyệt (P
 
 - Thiếu giá mà booking có ghi giá: nhãn "booking 45 tr" thay chữ "Thiếu giá", bấm là điền vào ô, người bấm Enter mới ghi.
 - Khác Sheet: khung quanh đúng ô ghi khác. Vàng nâu là cần chọn, xanh nhạt là chỉ đổi thông tin; rê chuột đọc được cả hai bên, bấm mở khung so sánh, khung đó có nút "Đóng" và đóng được bằng Esc.
+- Booking đã hủy hay đã xóa chuyến: nhãn tím đầu ô Tuyến, bấm mở menu Giữ chuyến, Xóa chuyến ([`BOOKING-GACH-01`](booking-gach-01.md)).
 - Chuyến chờ vào sổ ghi lý do ở phần cột tiền ("Sheet chưa ghi mặt hàng", "Chờ tab Sheet", "Chưa vào sổ"…), nút "Duyệt" hay "Xem" ở cột Thành tiền.
 - Thiếu chỗ thì tuyến, tên shipper bị cắt "…", rê chuột hay Tab tới là đọc đủ, kể cả ở chuyến chờ vào sổ. Số container không bị cắt: cột rộng theo mã rộng nhất của tháng (mã gõ kèm ghi chú dài thì vẫn "…").
 
@@ -49,7 +50,7 @@ Phần không kể tên giữ nguyên.
 - [PS-O-KHAC-01](ps-o-khac-01.md) mục 5: câu đếm thay nút "Xem danh sách" và chỉ hiện khi đang lọc; danh sách, cách trả lời giữ nguyên.
 - [GIA-BOOKING-01](gia-booking-01.md): chỗ đứng của gợi ý giá ở Sổ khách. Người bấm ghi, máy không tự ghi: không đổi.
 - [DONG-MO-BOOKING-01](dong-mo-booking-01.md): chuyến booking chưa vào sổ nay tính vào "Cần xử lý" và chấm của tháng, hiện cả trên điện thoại.
-- [DUYET-TAI-HANG-01](duyet-tai-hang-01.md) mục 3, [MAY-XOA-CHUYEN-01](may-xoa-chuyen-01.md): hai dải "n chuyến mới từ Sheet chờ duyệt" và "Sheet không còn dòng" ở đầu sổ, thay bằng nút "Cần xử lý". Nút Duyệt, Xóa trên web, Giữ vẫn ở hàng của chuyến.
+- [DUYET-TAI-HANG-01](duyet-tai-hang-01.md) mục 3, [MAY-XOA-CHUYEN-01](may-xoa-chuyen-01.md): hai dải "n chuyến mới từ Sheet chờ duyệt" và "Sheet không còn dòng" ở đầu sổ, thay bằng nút "Cần xử lý". Nút Duyệt ở hàng của chuyến; Giữ, Xóa của chuyến booking đã bỏ mở từ nhãn ở hàng đó.
 - [CHUYEN-KHONG-HOI-01](chuyen-khong-hoi-01.md) mục 2: câu "Không cần làm gì" nay ở lời nhắc của dòng "Chờ tab Sheet".
 - [DIEN-THOAI-CHUYEN-01](dien-thoai-chuyen-01.md) mục 1, 7: thứ tự cột và cách xếp phiếu thu.
 
