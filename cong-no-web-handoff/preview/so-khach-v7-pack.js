@@ -5016,9 +5016,9 @@ globalThis.LichSuCau = (() => {
     + `<b>${info.note ? escape(info.note) : escape(money(info.amount))}</b></li>`;
   const change = (label, before, after, always = false) => (!always && String(before) === String(after) ? ''
     : `<div><dt>${label}</dt><dd>${escape(money(before))} → <b>${escape(money(after))}</b></dd></div>`);
-  // Tháng có Phát sinh hoặc Khách trả đổi: ghi từng số; các tháng sau chỉ đổi số nợ chuyển sang, gom một câu và Tổng còn nợ.
-  // Xóa/hủy dòng cuối của một tháng thì tháng đó thôi có trong sổ: máy chủ trả số "sau" là null. Phát sinh, Khách trả của tháng
-  // không còn là 0; Còn nợ cuối tháng không còn, thay bằng câu nói tháng thôi hiện (không in "–" như thiếu số).
+  // Tên các số như ở khối số nợ của tháng (so-khach-v7-month-ui.js). Tháng có Phát sinh hoặc Đã thu đổi: ghi từng số; các tháng sau chỉ đổi số nợ chuyển sang, gom một câu và Tổng còn nợ.
+  // Xóa/hủy dòng cuối của một tháng thì tháng đó thôi có trong sổ: máy chủ trả số "sau" là null. Phát sinh, Đã thu của tháng
+  // không còn là 0; Nợ cuối tháng không còn, thay bằng câu nói tháng thôi hiện (không in "–" như thiếu số).
   const zero = value => value ?? '0';
   function afterHtml(preview) {
     const months = (preview.months ?? []).map(row => ({ ...row, gone: row.end_after == null,
@@ -5031,8 +5031,8 @@ globalThis.LichSuCau = (() => {
     const last = monthKey(shown.at(-1).month);
     const later = months.some(row => monthKey(row.month) > last);
     return shown.map(row => `<div class="row-ask-month"><h4>Tháng ${escape(monthLabel(monthKey(row.month)))}</h4><dl>`
-      + change('Phát sinh', row.charges_before, row.charges_after) + change('Khách trả', row.received_before, row.received_after)
-      + (row.gone ? '' : change('Còn nợ cuối tháng', row.end_before, row.end_after, true)) + '</dl>'
+      + change('Phát sinh', row.charges_before, row.charges_after) + change('Đã thu', row.received_before, row.received_after)
+      + (row.gone ? '' : change('Nợ cuối tháng', row.end_before, row.end_after, true)) + '</dl>'
       + (row.gone ? '<p class="row-ask-gone">Tháng này không còn dòng nào nên thôi hiện trong sổ.</p>' : '') + '</div>').join('')
       + (later ? `<p class="row-ask-later">Tháng sau trở đi tính lại từ số mới. Tổng còn nợ <span class="row-ask-num">`
         + `${escape(money(preview.total_before))}</span> → <b class="row-ask-num">${escape(money(preview.total_after))}</b>.</p>` : '');

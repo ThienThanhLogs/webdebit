@@ -69,7 +69,7 @@ Không đổi API, SQL, quyền. Mọi số lấy nguyên từ bản GET; tổng
 - [x] "Cần xử lý" chỉ hiện chuyến có việc, gõ giá rồi Enter tới chuyến kế tiếp, hết giá phải gõ thì báo.
 - [x] Bấm đúp "Xem lại phiếu" không ghi phiếu; bước xem lại có nợ trước và sau; phiếu giống phiếu đã có vẫn phải xác nhận.
 - [x] Bộ quét bố cục không có lỗi nào ở 390, 800, 1280px, kể cả khi đang lọc.
-- [ ] Test trình duyệt của Sổ khách, `npm run check:may`, `ci-ok` xanh (kết quả ở PR).
+- [x] Test trình duyệt của Sổ khách, `npm run check:may`, `ci-ok` xanh ([PR #1109](https://github.com/ThienThanhLogs/webdebit/pull/1109)).
 - [ ] Người dùng tự đi hết luồng trên bản thử hoặc web thật và xác nhận.
 
 ## Hoàn tác

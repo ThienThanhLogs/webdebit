@@ -44,7 +44,7 @@ Phần không kể tên giữ nguyên.
 - [DA-THU-01](da-thu-01.md): chỗ hiện phần trừ nợ từng tháng; phiếu vẫn nằm ở tháng của ngày thu.
 - [THANH-THANG-01](thanh-thang-01.md): hình dáng viên tháng; nhóm theo năm, tháng trống mờ giữ nguyên.
 - [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md) quy ước 1: ở Sổ khách chữ "đ" chỉ đứng sau Còn nợ hiện tại, khách dư ghi bằng chữ; quy ước 6: Sổ khách chỉ dùng hai mức đậm 400 và 600.
-- [NUT-XOA-DONG-02](nut-xoa-dong-02.md) sửa đổi 19/12/2026: "Thêm ảnh chứng từ" trở lại ⋯ của phiếu chưa có ảnh.
+- [NUT-XOA-DONG-02](nut-xoa-dong-02.md) mục 3: số trong hộp hỏi xóa, hủy gọi tên như ở sổ ("Đã thu", "Nợ cuối tháng"); sửa đổi 19/12/2026: "Thêm ảnh chứng từ" trở lại ⋯ của phiếu chưa có ảnh.
 - [PS-O-KHAC-01](ps-o-khac-01.md) mục 5: câu đếm thay nút "Xem danh sách" và chỉ hiện khi đang lọc; danh sách, cách trả lời giữ nguyên.
 - [GIA-BOOKING-01](gia-booking-01.md): chỗ đứng của gợi ý giá ở Sổ khách. Người bấm ghi, máy không tự ghi: không đổi.
 - [DONG-MO-BOOKING-01](dong-mo-booking-01.md): chuyến booking chưa vào sổ nay tính vào "Cần xử lý" và chấm của tháng, hiện cả trên điện thoại.

@@ -246,7 +246,7 @@ test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trư�
   await askReady(page);
   const text = (await ask(page).innerText()).replace(/\s+/g, ' ');
   assert.match(text, /^Xóa chuyến\? Chuyến DEMU1234567 · 15\/09\/2026 50\.000\.000 đ Sau khi xóa/);
-  assert.match(text, /Tháng 9\/2026 Phát sinh 143\.000\.000 đ → 93\.000\.000 đ Còn nợ cuối tháng 143\.000\.000 đ → 93\.000\.000 đ/);
+  assert.match(text, /Tháng 9\/2026 Phát sinh 143\.000\.000 đ → 93\.000\.000 đ Nợ cuối tháng 143\.000\.000 đ → 93\.000\.000 đ/);
   assert.match(text, /Tháng sau trở đi tính lại từ số mới\. Tổng còn nợ 143\.000\.000 đ → 93\.000\.000 đ\./);
   await shot('xoa-chuyen-hop-hoi');
   // Audit giao diện 23/11 (F5): nút an toàn trước và nhận tiêu điểm, hai nút cao ≥ 40px, cách nhau ≥ 12px.
@@ -378,7 +378,7 @@ test('nút ⋯ nằm trọn và giữa hàng, của chuyến là con trực ti�
 }));
 
 // Máy chủ thật (preview_delete_rows) trả số "sau" null cho tháng thôi có trong sổ (xóa/hủy dòng cuối của tháng): hộp ghi
-// Phát sinh/Khách trả về 0 và câu "không còn dòng nào", không in "–" như thiếu số.
+// Phát sinh/Đã thu về 0 và câu "không còn dòng nào", không in "–" như thiếu số.
 test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, không in dấu thiếu số', async () => withPage(async ({ page }) => {
   await page.route('**/api/v7/rows/delete/preview', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
     months: [{ month: '2026-09-01', charges_before: '50000000', charges_after: null, received_before: '0', received_after: null,
@@ -391,7 +391,7 @@ test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, kh�
   const text = (await ask(page).locator('.row-ask-numbers').innerText()).replace(/\s+/g, ' ');
   assert.match(text, /Tháng 9\/2026 Phát sinh 50\.000\.000 đ → 0 đ Tháng này không còn dòng nào nên thôi hiện trong sổ\./);
   assert.match(text, /Tổng còn nợ 50\.000\.000 đ → 0 đ\./);
-  assert.doesNotMatch(text, /–|Còn nợ cuối tháng/);
+  assert.doesNotMatch(text, /–|Nợ cuối tháng/);
   assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), false);
   await page.keyboard.press('Escape');
 }));
@@ -644,7 +644,7 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), false);
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);
-  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · Thu tiền · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Đã thu 9\.000\.000 đ → 6\.000\.000 đ Nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
   assert.equal(await focused(ask(page).locator('.row-ask-reason-input')), true, 'hủy phiếu: tiêu điểm ở ô lý do');
   // Enter ở ô lý do như bấm "Hủy phiếu"; thiếu lý do thì báo và không gửi lệnh.
   await page.keyboard.press('Enter');
