@@ -680,6 +680,20 @@ ALTER TABLE sokhach.trip_domestic_rev ADD COLUMN IF NOT EXISTS legacy_row_id big
 ALTER TABLE sokhach.trip_domestic_rev DROP CONSTRAINT IF EXISTS trip_domestic_rev_one_target;
 ALTER TABLE sokhach.trip_domestic_rev ADD CONSTRAINT trip_domestic_rev_one_target CHECK((trip_id IS NOT NULL)<>(legacy_row_id IS NOT NULL));
 CREATE INDEX IF NOT EXISTS trip_domestic_rev_legacy ON sokhach.trip_domestic_rev(legacy_row_id,id DESC) WHERE legacy_row_id IS NOT NULL;
+
+-- GHI-CHU-CHUYEN-01: ghi chú ở từng ô của chuyến web hoặc dòng sổ gốc; không phải tiền. Chỉ thêm dòng (set_cell_note), dòng mới
+-- nhất của mỗi ô là ghi chú hiện tại, note NULL là đã bỏ.
+CREATE TABLE IF NOT EXISTS sokhach.cell_note_rev(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL,trip_id bigint,legacy_row_id bigint,
+ cell text NOT NULL,note text,created_by_event bigint NOT NULL,
+ CONSTRAINT cell_note_rev_one_target CHECK((trip_id IS NOT NULL)<>(legacy_row_id IS NOT NULL)),
+ CONSTRAINT cell_note_rev_cell_check CHECK(cell ~ '^(container|carrier|shipper|consignee|event_date|route|unit_price_vnd|customs|domestic|other_fee_vnd|vat_vnd|amount_vnd|fee:[1-9][0-9]{0,17})$'),
+ CONSTRAINT cell_note_rev_note_check CHECK(btrim(note)<>'' AND length(note)<=500),
+ FOREIGN KEY(trip_id,customer_id) REFERENCES sokhach.trip(id,customer_id),
+ FOREIGN KEY(legacy_row_id,customer_id) REFERENCES sokhach.legacy_row(id,customer_id),
+ FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
+CREATE INDEX IF NOT EXISTS cell_note_rev_latest ON sokhach.cell_note_rev(customer_id,trip_id,legacy_row_id,cell,id DESC);
+CREATE OR REPLACE TRIGGER cell_note_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.cell_note_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_immutable BEFORE UPDATE OR DELETE ON sokhach.trip
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_price_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_rev

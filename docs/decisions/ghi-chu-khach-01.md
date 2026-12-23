@@ -17,7 +17,7 @@ Sổ khách có giấy nhớ màu vàng ở chỗ trống bên phải phiếu th
 - Lưu ở dấu `note` của `contact_mark` qua `/api/v7/marks` có sẵn ([ZALO-GROUP-01](zalo-group-01.md)); không có migration. API trả thêm `created_name`, tên ngắn của người viết.
 - API không có lệnh sửa: sửa là ghi tờ mới rồi gỡ tờ cũ, nên tờ sửa mang tên người sửa và ngày sửa.
 - Gỡ không hỏi lại, có nút Hoàn tác. Chữ, người và giờ gỡ còn trong DB, chưa có chỗ xem trên web, không vào Lịch sử của sổ.
-- Khác [GHI-CHU-CHUYEN-01](https://github.com/ThienThanhLogs/webdebit/pull/1122): đó là ghi chú của một ô ở bảng chuyến (góc xanh), đây là của cả khách.
+- Khác [GHI-CHU-CHUYEN-01](ghi-chu-chuyen-01.md): đó là ghi chú của một ô ở bảng chuyến (góc xanh), đây là của cả khách.
 
 ## Ngày / nguồn
 

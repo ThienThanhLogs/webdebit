@@ -25,7 +25,8 @@ from v7_api_validate import ApiError
 
 CACHED = frozenset({"get_ledger", "get_dashboard", "get_dashboard_debt", "get_receivables_matrix",
                     "get_month_customers",    # KHACH-THANG-01: Tổng quan tải lại mỗi 60 giây
-                    "get_month_end_totals"})  # TONG-NO-THANG-01: bot hỏi lại cùng khoảng tháng
+                    "get_month_end_totals",   # TONG-NO-THANG-01: bot hỏi lại cùng khoảng tháng
+                    "get_cell_notes"})        # GHI-CHU-CHUYEN-01: đọc cùng mỗi lượt mở sổ
 MAX_BYTES = 96 * 1024 * 1024   # tính theo ký tự của chữ JSON (chữ có dấu trong RAM có thể gấp đôi)
 # Tổng quan mở bốn GET sát nhau, mỗi GET một lần psql lấy dấu. Giữ dấu vừa lấy trong nhịp này để các GET đó dùng chung.
 # Lệnh ghi của chính API bỏ dấu ngay (forget_stamp), nên lần đọc sau khi ghi trả về vẫn thấy bản mới. Máy khác ghi vào DB
@@ -34,7 +35,8 @@ STAMP_REUSE_S = 1.0
 _STAMP = re.compile(r"[0-9a-f]{32}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # HIEU-NANG-03: hàm khóa theo dấu của sổ trong `customer_id`. Phạm vi dấu: None là dấu chung, số là mã sổ.
-BOOK_SCOPED = frozenset({"get_ledger"})
+# get_cell_notes: mỗi lần ghi chú thêm một event và tăng version của sổ, hai thứ get_ledger_stamp đã tính.
+BOOK_SCOPED = frozenset({"get_ledger", "get_cell_notes"})
 BOOK_RETRY_S = 60.0   # DB chưa có get_ledger_stamp (release chạy trước migration): thử lại sau chừng này giây
 GLOBAL_KIND, BOOK_KIND = "chung", "sổ"
 Scope = int | None

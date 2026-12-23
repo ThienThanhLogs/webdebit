@@ -408,6 +408,13 @@ function apply(world, url, body) {
     const before = { id: trip.id, field: 'domestic_vnd', value: trip.domestic_vnd ?? null, debt_month: trip.month, status: trip.status };
     trip.domestic_vnd = body.domestic_vnd;
     event('trip_edit', { trip: before }, { trip: { ...before, value: body.domestic_vnd } });
+  } else if (url === '/api/v7/trips/note') {   // GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến hoặc dòng sổ gốc, không đổi tiền
+    const { trip_id: tripId, legacy_row_id: legacyId } = body.target;
+    const row = tripId != null ? world.trips.find(item => item.id === tripId) : world.legacy.find(item => item.id === legacyId);
+    const [name, base] = tripId != null ? ['trip', { id: tripId }] : ['legacy', { ...row.current }];
+    const side = value => ({ [name]: { ...base, field: 'cell_note', cell: body.field, value } }), { [body.field]: old, ...others } = row.cell_notes;
+    event(`${name}_edit`, side(old?.text ?? null), side(body.note || null));
+    row.cell_notes = body.note ? { ...others, [body.field]: { text: body.note, by: 'nhap', at: '2026-10-02T03:00:00Z' } } : others;
   } else if (url === '/api/v7/trips/delete') {
     const trip = world.trips.find(row => row.id === body.trip_id);
     event('trip_delete', { trip: { ...trip } }, { trip: { id: trip.id, deleted: true } });

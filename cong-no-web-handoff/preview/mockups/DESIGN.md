@@ -267,6 +267,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một bảng dài có nhiều loại việc nằm rải ở nhiều dòng, người làm cần đi hết từng việc mà không phải dò.
    - Không dùng khi: việc nằm ngoài bảng (dải việc của trang); chỉ có một loại việc và đã có danh sách riêng.
    - Bắt buộc: nút ghi số dòng còn việc, hết việc thì không có nút; mỗi việc có dấu ở đúng ô phải làm; bật lên thì tiêu điểm vào ô đầu tiên, ghi xong thì sang ô kế tiếp; dòng tổng ẩn khi đang lọc; bấm lại, Esc hay đổi tháng là về đủ bảng; dòng chỉ ẩn bằng CSS nên số cộng không đổi.
+9. **Ghi chú gắn vào ô, như Excel** (`so-khach-v7-ghi-chu-ui.js`, kiểu `.has-note`, `.note-box`)
+   - Dùng khi: người dùng muốn nhớ một điều về một ô, chữ ngắn, không phải việc phải làm và không đổi số nào.
+   - Không dùng khi: chữ đó là việc chờ trả lời (mẫu 6); là lý do bắt buộc của một lệnh tiền (hỏi ngay trong lệnh); cần nhiều người trao đổi qua lại.
+   - Bắt buộc: thêm bằng chuột phải ở chính ô đó (Shift+F2 khi dùng phím), không bắt ra cuối dòng; ô đang gõ hay đang bôi chữ thì để menu của trình duyệt; góc khác màu với dấu việc phải làm, dòng không cao thêm; cột bị ẩn thì ghi chú hiện ở ô khác kèm tên cột; rê chuột và Tab đều đọc đủ chữ, có người ghi và ngày; bấm ô vẫn là sửa ô; bấm ra ngoài thì ghi, lệnh bị từ chối thì khung mở lại đúng chữ vừa gõ; chép ô không kèm ghi chú; Lịch sử giữ chữ cũ.
 
 ## Cấu trúc 3 trang (đề xuất)
 
