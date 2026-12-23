@@ -4062,6 +4062,8 @@ khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC
 
 ## Ghi chú ô ở Sổ khách (GHI-CHU-CHUYEN-01) — nâng DB đang có
 
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-ghi-chu-o.md)).
+
 Người dùng chốt 23/12/2026 ([quyết định](decisions/ghi-chu-chuyen-01.md), [spec](../specs/ghi-chu-chuyen.md)). Migration
 `cong-no-web-handoff/tools/migrations/2026-12-23-v7-ghi-chu-o.sql`: bảng `cell_note_rev` (rỗng, chỉ thêm dòng), lệnh
 `set_cell_note(bigint,bigint,text,jsonb,text,text)` và hàm đọc `get_cell_notes(bigint)`, cả hai chỉ cấp `sokhach_app`.
