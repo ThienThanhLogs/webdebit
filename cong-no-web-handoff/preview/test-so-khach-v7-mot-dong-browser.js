@@ -126,9 +126,11 @@ test('khung khác Sheet: Enter mở, Esc chỉ đóng khung đối chiếu rồi
   await page.keyboard.press('Escape');
   assert.equal(await day.locator('.sheet-diff').textContent(), '22/09/2026');
   await day.focus();
-  const copied = page.evaluate(() => new Promise(done => document.addEventListener('copy', event => done(event.clipboardData.getData('text/plain')), { once: true })));
+  // Gắn xong tai nghe rồi mới bấm: bấm trước khi gắn thì sự kiện đã qua và test chờ mãi (CI Ubuntu treo 23/12/2026).
+  await page.evaluate(() => document.addEventListener('copy', event => { window.copied = event.clipboardData.getData('text/plain'); }, { once: true }));
   await page.keyboard.press('Control+C');
-  assert.equal(await copied, '22/09/2026');
+  await page.waitForFunction(() => window.copied !== undefined);
+  assert.equal(await page.evaluate(() => window.copied), '22/09/2026');
   await settled(page);
   assert.deepEqual(posts(world), [], 'xem hai bên không ghi gì');
 }, everyRow));

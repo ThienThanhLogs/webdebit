@@ -80,6 +80,8 @@ DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-d
 DAU_THEO_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-dau-theo-so.sql"
 # NUT-XOA-DONG-02 3/12/2026: delete_rows và preview_delete_rows chỉ có ở migration này.
 XOA_NHIEU_DONG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-03-v7-xoa-nhieu-dong.sql"
+# XOA-PHI-MOT-LENH-01 23/12/2026: void_trip_fees chỉ có ở migration này.
+XOA_NHIEU_PHI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql"
 # SUA-DC-THANG-01 8/12/2026: edit_month_adjustment chỉ có ở migration này.
 SUA_DC_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.sql"
 # TONG-NO-THANG-01 8/12/2026: get_month_end_totals chỉ có ở migration này.
@@ -225,6 +227,9 @@ class FeeSqlSync(unittest.TestCase):
         for name in ("delete_rows", "preview_delete_rows"):
             with self.subTest(name=name):
                 self.assertEqual(definition(xoa_nhieu_dong, "FUNCTION", name), definition(canonical, "FUNCTION", name))
+        with self.subTest(name="void_trip_fees"):
+            self.assertEqual(definition(XOA_NHIEU_PHI_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "void_trip_fees"),
+                             definition(canonical, "FUNCTION", "void_trip_fees"))
         with self.subTest(name="edit_month_adjustment"):
             self.assertEqual(definition(SUA_DC_THANG_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "edit_month_adjustment"),
                              definition(canonical, "FUNCTION", "edit_month_adjustment"))

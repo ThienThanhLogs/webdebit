@@ -67,6 +67,27 @@ if (process.argv.includes('--preview')) {
   const port = Number(process.env.UX_PREVIEW_PORT ?? 18769);
   serverFor({}).listen(port, '127.0.0.1', () => process.stdout.write(`Fixture preview: http://127.0.0.1:${port}/lich-su-ghi-so.html\n`));
 } else {
+  // XOA-PHI-MOT-LENH-01: một lần xóa phụ phí nhiều chuyến là một dòng; mở ra thấy đủ từng khoản, tìm được số cont nằm trong phần gập.
+  test('xóa phụ phí nhiều chuyến: một dòng ghi số khoản và tổng, danh sách đủ gập sẵn, ô tìm thấy cont trong danh sách', async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7], fees = id => [{ id: 100 + id, fee_type_id: 7, amount_vnd: '150000', note: null }];
+    const wiped = { ...activityDays['2026-11-06'], total: 1, trips: ids.map(id => ({ id, container: `MAUU100000${id}` })), fee_types: [{ id: 7, name: 'Neo' }],
+      events: [{ id: 90, customer_id: 1, customer: 'Mẫu An Phát', kind: 'void_trip_fee', actor: 'thu.ke@example.test', actor_name: 'Thu', at: '2026-11-06T03:20:00+00:00',
+        before: { batch_count: 7, targets: ids.map(id => ({ trip_id: id, fee_lines: fees(id) })) },
+        after: { batch_count: 7, targets: ids.map(id => ({ trip_id: id, fee_lines: [] })) } }] };
+    await withPage({ days: { ...activityDays, '2026-11-06': wiped } }, async page => {
+      const cell = page.locator('.act-what').first();
+      await cell.waitFor();
+      assert.equal((await cell.innerText()).trim(), '7 khoản ở 7 chuyến, tổng 1.050.000\nXem 7 chuyến');
+      await page.keyboard.press('Tab');   // bàn phím tới được, viền thấy được, Enter mở
+      for (let i = 0; i < 40 && !await cell.locator('summary').evaluate(node => node === document.activeElement); i += 1) await page.keyboard.press('Tab');
+      assert.equal(await cell.locator('summary').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await cell.locator('li').allInnerTexts(), ids.map(id => `MAUU100000${id}: Neo 150.000 → —`));
+      await page.locator('#find').fill('MAUU1000007');
+      await page.waitForFunction(() => document.querySelector('.act-what .cn-rest'));
+      assert.equal(await rows(page).count(), 1);
+    });
+  });
   test('hôm nay: bảng chia nhóm, câu như Lịch sử của sổ, Mở sổ; lọc máy và từng người; mục menu sáng; lọt khung 1280×560', async () => withPage({}, async page => {
     await page.locator('.act-table').waitFor();
     assert.equal(await page.title(), 'Công nợ HTH · Lịch sử ghi sổ');

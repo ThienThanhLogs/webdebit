@@ -146,6 +146,10 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     if len({json.dumps(t, sort_keys=True) for t in targets}) != len(targets):
         bad()
+    if function == "void_trip_fees":
+        ids = body["fee_line_ids"]
+        if type(ids) is not list or not 1 <= len(ids) <= 500 or any(not positive_int(i) for i in ids) or len(set(ids)) != len(ids):
+            bad()
     # COT-PHU-PHI-02: bộ chung mới và bộ người gửi đang thấy; COT-PHU-PHI-03: cột riêng của một sổ. Mỗi bộ là mã loại không trùng.
     if function in ("set_fee_columns", "set_book_fee_columns"):
         for field in ("expected_fee_type_ids", "fee_type_ids") if function == "set_fee_columns" else ("fee_type_ids",):

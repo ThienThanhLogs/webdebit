@@ -6,7 +6,7 @@
 -- (3) set_customer_vat, preview_customer_vat nhận danh sách tháng kèm bộ khoản; bản nhận from_month, base bị bỏ.
 -- Không đổi số tiền nào: cuối file so từng dòng với số trước khi chạy. Không phân bổ lại, không đổi version của sổ nào. Không tăng
 -- schema_level: bảng băm hàm của release bắt được DB thiếu phần này. Code web cũ không đặt được VAT trên DB đã nâng (bản lệnh cũ không
--- còn) nhưng vẫn đọc sổ đúng: chạy migration rồi đổi release ngay. Chạy sau 2026-12-23-v7-ghi-chu-o.sql; chạy lại được.
+-- còn) nhưng vẫn đọc sổ đúng: chạy migration rồi đổi release ngay. Chạy sau 2026-12-23-v7-xoa-nhieu-phi.sql; chạy lại được.
 BEGIN;
 SET LOCAL ROLE sokhach_owner;
 
