@@ -13,7 +13,7 @@ Trạng thái: **ĐÃ CHỐT** quy tắc 23/12/2026 ([`BOOKING-GACH-01`](../docs
 
 Chuyến booking xóa hẳn dòng ([spec](v7-sheet-removed-trips.md)) báo cùng một cách, nhãn là "Booking đã xóa". Chuyến máy không tự xóa (có tiền, tháng nợ trước 10/2026, người từng Giữ) đều hỏi "Xóa hay giữ?"; lý do ở chú thích khi rê chuột.
 
-**Chữ và bố cục (người dùng góp ý 23/12/2026: "shortest, however need better layout", rồi "looks too messy" khi thấy hàng báo thứ hai dưới mỗi chuyến):** mỗi chuyến vẫn đúng một dòng ([`SO-KHACH-MOT-TO-01`](../docs/decisions/so-khach-mot-to-01.md)), nền như dòng thường. Nhãn tím đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; rê chuột đọc lý do và tuyến, bấm mở menu hai việc, đứng sẵn ở Giữ chuyến. Ô Tuyến hẹp thì nhãn thay chữ tuyến; đủ chỗ thì đứng cạnh nhau. Tiền không gạch, không làm mờ, vì chuyến vẫn tính nợ tới khi xóa. Điện thoại: nhãn dưới số container; chạm hàng, khung chi tiết có lý do và hai nút cao 44px.
+**Chữ và bố cục (người dùng góp ý 23/12/2026: "shortest, however need better layout", rồi "looks too messy" khi thấy hàng báo thứ hai dưới mỗi chuyến; xem bản một dòng thì "looks right"):** mỗi chuyến vẫn đúng một dòng ([`SO-KHACH-MOT-TO-01`](../docs/decisions/so-khach-mot-to-01.md)), nền như dòng thường. Nhãn tím đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; rê chuột đọc lý do và tuyến, bấm mở menu hai việc, đứng sẵn ở Giữ chuyến. Ô Tuyến hẹp thì nhãn thay chữ tuyến; đủ chỗ thì đứng cạnh nhau. Tiền không gạch, không làm mờ, vì chuyến vẫn tính nợ tới khi xóa. Điện thoại: nhãn dưới số container; chạm hàng, khung chi tiết có lý do và hai nút cao 44px.
 
 Ở Việc cần làm, nhóm "Sheet đã xóa" đổi tên thành "Booking đã bỏ" vì nay gồm cả hai loại. Nếu giữ tên cũ, người mở Sheet ra vẫn thấy dòng đó và tưởng web sai.
 
