@@ -141,35 +141,52 @@ for (const [flow, start] of Object.entries(flows)) {
 
 // Câu "Chưa lưu …" từng mất ở lần vẽ kế tiếp, tức là ngay khi lệnh đang chờ lưu xong (đo 23/12/2026: 21 ms khi máy chủ trả lời ngay, 307 ms khi mỗi
 // lệnh lưu mất 0,3 giây), nên người dùng không kịp đọc.
+// Gõ dở "4500000" ở một ô rồi sổ bị vẽ đè: trả về ô đang mang câu "Chưa lưu".
+async function loseTyping(page, world, selector) {
+  await settled(page);
+  const cell = page.locator(selector);
+  const held = await flows['ghi phiếu thì sổ vừa đổi (STALE_LEDGER)'](page, world);
+  await cell.focus();
+  await page.keyboard.type('4500000');
+  held.release();
+  await cell.getByText('Chưa lưu "4500000"').waitFor();
+  await settled(page);
+  return cell;
+}
+// Đọc lại sổ có số mới: đánh dấu bảng đang hiện để chắc là nó đã được thay.
+async function repaint(page, world, total) {
+  await page.evaluate(() => { document.querySelector('.ledger-book').dataset.cu = '1'; });
+  world.total = total;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => !document.querySelector('.ledger-book').dataset.cu);
+  await settled(page);
+}
 for (const [name, selector] of Object.entries(cells)) {
   test(`câu "Chưa lưu" ở ${name} còn nguyên khi sổ vẽ lại lần nữa; mở lại ô thì câu mất và không quay lại`, async () => withPage(async ({ page, world }) => {
-    // Đọc lại sổ có số mới: đánh dấu bảng đang hiện để chắc là nó đã được thay.
-    const repaint = async total => {
-      await page.evaluate(() => { document.querySelector('.ledger-book').dataset.cu = '1'; });
-      world.total = total;
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await page.waitForFunction(() => !document.querySelector('.ledger-book').dataset.cu);
-      await settled(page);
-    };
-    await settled(page);
-    const cell = page.locator(selector);
-    const held = await flows['ghi phiếu thì sổ vừa đổi (STALE_LEDGER)'](page, world);
-    await cell.focus();
-    await page.keyboard.type('4500000');
-    held.release();
-    await cell.getByText('Chưa lưu "4500000"').waitFor();
-    await settled(page);
-    await repaint('777');
+    const cell = await loseTyping(page, world, selector);
+    await repaint(page, world, '777');
     assert.match(await cell.innerText(), /Chưa lưu "4500000"/);
     await cell.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     await settled(page);
-    await repaint('888');
+    await repaint(page, world, '888');
     assert.doesNotMatch(await cell.innerText(), /Chưa lưu/);
     assert.deepEqual(edits(world), []);
   }, withFeeColumn));
 }
+
+// Nhãn của ô chưa có giá tự đổi chữ ("Thiếu giá" thành "booking 45 tr") mà ô chưa nhận số nào: câu chỉ mất khi ô nhận số thật.
+test('câu "Chưa lưu" ở ô thiếu giá còn nguyên khi giá booking về sau, và mất khi ô có giá thật', async () => withPage(async ({ page, world }) => {
+  const cell = await loseTyping(page, world, cells['đơn giá chuyến']);
+  assert.match(await cell.innerText(), /Thiếu giá/);
+  world.sheetSync.booking_prices = { 11: { text: '45tr', unit_price_vnd: '45000000' } };
+  await repaint(page, world, '777');
+  assert.match(await cell.innerText(), /booking 45 tr\s*Chưa lưu "4500000"/);
+  world.trips[0] = { ...world.trips[0], unit_price_vnd: '46000000', amount_vnd: '46000000', is_missing_price: false };
+  await repaint(page, world, '888');
+  assert.equal(await cell.innerText(), '46.000.000');
+}, world => { Object.assign(world.trips[0], { unit_price_vnd: null, amount_vnd: null, is_missing_price: true }); }));
 
 test('ô cột phụ phí riêng đóng bằng Esc: không báo chưa lưu, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await settled(page);

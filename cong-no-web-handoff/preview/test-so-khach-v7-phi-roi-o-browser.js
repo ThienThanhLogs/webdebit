@@ -90,10 +90,12 @@ test('gõ phí rồi bấm link sang trang khác: số vào hàng đợi trướ
 // Ô phí còn mở là trang ngừng tự cập nhật (busyChecks): một ô bỏ quên làm cả sổ đứng yên.
 test('mở ô phí rồi rời ô mà không đổi số: không gửi lệnh, ô hiện lại số cũ, sổ vẫn tự cập nhật', async () => withPage(async ({ page, world }) => {
   const before = await fee(page, 'trip:11').innerHTML();
-  await fee(page, 'trip:11').click();
-  await away(page);
-  await settled(page);
-  assert.deepEqual([sent(world), await openBoxes(page), await fee(page, 'trip:11').innerHTML()], [[], 0, before]);
+  for (const leave of [away, LEAVE.Tab]) {
+    await fee(page, 'trip:11').click();
+    await leave(page);
+    await settled(page);
+    assert.deepEqual([sent(world), await openBoxes(page), await fee(page, 'trip:11').innerHTML()], [[], 0, before]);
+  }
   const reads = world.reads;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await settled(page);

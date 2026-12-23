@@ -5897,10 +5897,9 @@ globalThis.LichSuCau = (() => {
     // Ô sửa tại chỗ còn chữ chưa gửi mà bị vẽ đè thì chữ đó không được ghi: ô mới ghi "Chưa lưu …" và không nhận lại tiêu
     // điểm, kẻo phần gõ nốt mở ô mới chỉ với đuôi số rồi Enter ghi nhầm (GIA-O-01 A: gõ chữ số vào ô là mở ô).
     // Câu đó theo ô qua mọi lần vẽ sau, tới khi người dùng mở lại ô (openCell) hoặc ô đã nhận số khác (dán, phím Delete).
-    let unsaved = [];   // { spot, note: thẻ mang câu, cell: ô đang có thẻ, was: chữ của ô lúc nhận thẻ }
+    let unsaved = [];   // { spot, note: thẻ mang câu, cell: ô đang có thẻ, was: số của ô lúc nhận thẻ }
     function openCell(cell) {   // ô sắp mở để gõ: bỏ câu, trả nội dung ô để lúc đóng đặt lại
-      for (const item of unsaved) if (item.cell === cell) item.note.remove();
-      unsaved = unsaved.filter(item => item.cell !== cell);
+      unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
       return cell.innerHTML;
     }
     function focusMark() {
@@ -5925,7 +5924,8 @@ globalThis.LichSuCau = (() => {
         const cell = item.cell = findMark(item.spot);
         item.note.remove();
         if (!cell) { if (lost.includes(item)) showNotice(`${item.note.textContent}. Bấm ô để nhập lại.`); return true; }
-        if (cell.textContent !== (item.was ??= cell.textContent)) return false;
+        const number = cell.querySelector('.cell-tag') ? '' : cell.textContent;   // nhãn "Thiếu giá", "booking 45 tr" tự đổi chữ, không phải số của ô
+        if (number !== (item.was ??= number)) return false;
         cell.closest('td').append(item.note);
         return true;
       });
