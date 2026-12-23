@@ -113,7 +113,7 @@
     bar.className = 'loc-bar';
     bar.setAttribute('role', 'status');
     const clear = label => `<button type="button" class="loc-clear" aria-label="${label}" title="${label}">×</button>`;
-    const back = fromReport ? `<a href="/bao-cao-thang.html?${reportMonth ? `month=${reportMonth}&amp;` : ''}webchua=1">Về Báo cáo tháng</a>`
+    const back = fromReport ? `<a href="/bao-cao-thang.html?${reportMonth ? `month=${encodeURIComponent(reportMonth)}&amp;` : ''}webchua=1">Về Báo cáo tháng</a>`
       : todoWork ? `<a href="${ctx.escape(todoHref())}">Về Việc cần làm</a>` : '';
     const otherMonths = [...new Set(others.map(([, month]) => month))];
     if (hits.length) {
