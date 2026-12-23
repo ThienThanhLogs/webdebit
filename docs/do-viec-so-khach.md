@@ -4,7 +4,7 @@ Lập 23/12/2026, phục vụ [SK-001](../product/initiatives/sk-001.md). Máy �
 
 ## Chuẩn bị
 
-1. Chạy `node scripts/do-so-khach.js --may` ở gốc repo. Máy tự làm hết sáu việc trên hai bản rồi in bảng; báo "Máy làm chưa đúng" thì chưa gửi cho ai. File đã gửi rồi mà cần đo lại thì thêm `--ra <file khác>` để không đè.
+1. Dựng ngay trước khi gửi, từ đúng bản đang chạy trên web, vì màn đổi nhiều lần trong ngày: `node scripts/do-so-khach.js --may --moi <commit đang chạy>` ở gốc repo. Máy tự làm hết sáu việc trên hai bản rồi in bảng; báo "Máy làm chưa đúng" thì chưa gửi cho ai. File đã gửi rồi mà cần đo lại thì thêm `--ra <file khác>` để không đè.
 2. Lấy file `plans/do-so-khach/do-so-khach.html` (khoảng 3 MB, không cần mạng). Số trong đó là số bịa, không ghi gì vào sổ thật.
 3. Gửi file cho người làm qua Zalo. Mở bằng Chrome trên máy tính, bấm **F11** cho đủ màn. Cửa sổ còn nhỏ thì trang chưa cho bắt đầu, vì hẹp quá Sổ khách đổi sang bố cục điện thoại, không còn ô giá để gõ; máy màn nhỏ thì giữ **Ctrl** rồi bấm dấu trừ.
 

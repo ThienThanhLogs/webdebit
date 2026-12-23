@@ -162,6 +162,7 @@ function moMayChu(BanThu, ten, bao) {
   BanThu.on("GET", "/api/v7/hoi", () => ({ bat: false }));
   BanThu.on("GET", "/api/v7/fee-types", () => ({ fee_types: FEE_TYPES }));
   BanThu.on("GET", "/api/v7/company-info", () => ({ available: false }));
+  BanThu.on("GET", "/api/v7/marks", () => ({ marks: [] }));
   BanThu.on("GET", "/api/v7/receipt-images", () => ({ images: [] }));
   BanThu.on("GET", "/api/v7/receipt-book", () => ({ days: [], undated: [] }));
   BanThu.on("GET", "/api/v7/price-table/status", () => ({ customer_id: so.bo.ma, version: so.version, has_table: false, trips: [], ready_count: 0, ready_total_vnd: "0", ready_months: [], reapply_count: 0 }));
