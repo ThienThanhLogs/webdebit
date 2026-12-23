@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
+import threading
 import unicodedata
 from collections import Counter
 from typing import Any
@@ -181,6 +183,34 @@ def build_road_queue(road: dict[str, Any], prices: dict[str, Any], customers: li
     return {"snapshot_sha256": road.get("sha256"), "snapshot_created_at": (road.get("runner") or {}).get("created_at"),
             "items": items, "stats": dict(stats), "skipped": skipped, "choices": choices,
             "owner_books": {key: sorted(found) for key, found in learned.items()}}
+
+
+_ROAD: list = [None, None, None, None]   # [road.json, prices.json, khóa danh sách khách, hàng chờ chuyến bộ]
+_ROAD_LOCK = threading.Lock()
+
+
+def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
+    key = json.dumps(customers, sort_keys=True, ensure_ascii=False, default=str)
+    with _ROAD_LOCK:
+        held_road, held_prices, held_key, held_queue = _ROAD
+        if held_road is road and held_prices is prices and held_key == key:
+            return held_queue
+    queue = build_road_queue(road, prices, customers)
+    with _ROAD_LOCK:
+        _ROAD[:] = [road, prices, key, queue]
+    return queue
+
+
+def road_row_books(road: dict[str, Any], queue: dict[str, Any], customers: list[dict[str, Any]]) -> dict[Any, list[int]]:
+    """Số dòng nguồn → các sổ mà CHỦ HÀNG của dòng dẫn tới (BOOKING-GACH-01): tab từng xếp, tên booking gán trên web, tên sổ, tên khách.
+    Dòng bộ không mang mã sổ; để ngoài dòng vì `removed_identity` băm cả dòng. Tên không dẫn tới sổ nào thì không có ở đây. Tên chỉ
+    dùng để giữ chuyến, không để xóa, nên không loại sổ nào (sổ lưu trữ, sổ đi biển)."""
+    books: dict[str, set[int]] = {key: set(found) for key, found in (queue.get("owner_books") or {}).items()}
+    for customer in customers:
+        for name in (customer.get("name"), customer.get("display_name"), *(customer.get("booking_names") or ())):
+            if isinstance(name, str) and owner_key(name):
+                books.setdefault(owner_key(name), set()).add(customer["id"])
+    return {row.get("source_row"): sorted(books[key]) for row in road.get("rows") or [] if (key := owner_key(row.get("owner"))) in books}
 
 
 def in_book(pool: list[dict[str, Any]], container: str, date: dt.date) -> bool:

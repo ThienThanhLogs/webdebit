@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "web"))
 import v7_api_sheet
+import v7_road_queue
 from v7_road_queue import (
     NO_WAREHOUSE,
     NOTE,
@@ -141,7 +142,7 @@ class AssignRoadTripTests(unittest.TestCase):
             patcher = patch.object(v7_api_sheet, name, str(value))
             patcher.start()
             self.addCleanup(patcher.stop)
-        v7_api_sheet._ROAD[:] = [None, None, None, None]
+        v7_road_queue._ROAD[:] = [None, None, None, None]
 
     def assign(self, **change):
         fingerprint = v7_api_sheet.road_projection(self.runner, {**ledger(customer_id=7), "version": 4}, "t")["items"][0]["source_fingerprint"]
@@ -356,13 +357,75 @@ class RoadProjectionApiTests(unittest.TestCase):
         book = ledger(trips=[trip(5, "FAKU1000001"), trip(6, "FAKU1000009"), trip(7, "FAKU1000008", note="tay")])
         book["events"] = []
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
-            self.assertEqual([row["trip_id"] for row in v7_api_sheet.road_removed(book)], [6])
-            self.assertEqual(v7_api_sheet.road_removed(ledger(trips=[trip(7, "FAKU1000008", note="tay")])), [])
+            self.assertEqual([[row["trip_id"] for row in rows] for rows in v7_api_sheet.road_removed(book, CUSTOMERS)], [[6], []])
+            self.assertEqual(v7_api_sheet.road_removed(ledger(trips=[trip(7, "FAKU1000008", note="tay")]), CUSTOMERS), ([], []))
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(Path(self.dir.name) / "none.json")):
-            self.assertEqual(v7_api_sheet.road_removed(book), [])   # chưa có road.json: không báo gì
+            self.assertEqual(v7_api_sheet.road_removed(book, CUSTOMERS), ([], []))   # chưa có road.json: không báo gì
         self.road.write_text("{", encoding="utf-8")
         with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
-            self.assertEqual(v7_api_sheet.road_removed(book), [])   # road.json hỏng: không đoán
+            self.assertEqual(v7_api_sheet.road_removed(book, CUSTOMERS), ([], []))   # road.json hỏng: không đoán
+
+    def test_road_row_crossed_out_is_not_new_and_its_trip_waits_for_a_person(self):
+        # BOOKING-GACH-01: tab CONT BỘ cũng có dòng bị gạch ngang.
+        data = json.loads(self.road.read_text(encoding="utf-8"))
+        for row in data["rows"]:
+            row["status"] = "CANCELLED" if row["container"] == "FAKU1000001" else row["status"]
+        self.road.write_text(json.dumps(data), encoding="utf-8")
+        gone = {"id": 5, "container": "FAKU1000001", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)), \
+                patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(self.prices)):
+            items = v7_api_sheet.road_projection(self.runner, ledger(), "t")["items"]
+            removed, cancelled = v7_api_sheet.road_removed({**ledger(trips=[gone]), "events": []}, CUSTOMERS)
+        self.assertNotIn("FAKU1000001", [item["container"] for item in items])
+        self.assertEqual((removed, [row["trip_id"] for row in cancelled]), ([], [5]))
+
+    def test_road_container_given_to_another_owner_two_days_later_flags_the_cancelled_trip(self):
+        # Ca gốc của BOOKING-GACH-01 ở chuyến bộ: dòng bộ không có mã sổ, sổ tìm theo CHỦ HÀNG như hàng chờ chuyến bộ.
+        # Container không có ở tab khách nào, nên sổ chỉ lấy theo tên.
+        customers = [{**CUSTOMERS[0], "booking_names": ["KHACH A", "A TEN KHAC"], "display_name": "TEN HIEN A"}, {**CUSTOMERS[1], "booking_names": ["CHU B"]}, CUSTOMERS[2]]
+        gone = {"id": 5, "container": "FAKU1000004", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        cases = (("CHU B", 7, [(5, False)]),         # tên của sổ khác: chuyến đã hủy, nhưng tên chỉ là đoán nên để người
+                 ("CHU LA", 7, [(5, False)]),        # tên chưa ứng sổ nào: để người
+                 ("KHACH A", 7, []), ("A TEN KHAC", 7, []), ("DUONG BO KHACH A 324", 7, []), ("TEN HIEN A", 7, []),   # đổi lịch, viết tên khác của cùng sổ
+                 ("CHU B", 8, []))                   # chuyến của chính khách B lệch một ngày: dòng bị gạch là của khách A
+        for owner, book, expected in cases:
+            data = {**json.loads(self.road.read_text(encoding="utf-8")), "rows": [
+                road_row(2, "FAKU1000004", "2026-10-03", status="CANCELLED", owner="KHACH A"),
+                road_row(3, "FAKU1000004", "2026-10-04", owner=owner)]}
+            with self.subTest(owner=owner, book=book), patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)), \
+                    patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(self.prices)):
+                self.road.write_text(json.dumps(data), encoding="utf-8")
+                removed, cancelled = v7_api_sheet.road_removed({**ledger(trips=[gone], customer_id=book), "events": []}, customers)
+                self.assertEqual((removed, [(row["trip_id"], row["machine_deletes"]) for row in cancelled]), ([], expected))
+
+    def test_a_road_trip_a_person_placed_stays_when_its_row_is_written_again(self):
+        """Review riêng lượt 3: KHO X là tên của sổ 8, người đã xếp chuyến vào sổ 7. Gạch dòng rồi ghi lại ngày sau thì vẫn là chuyến này."""
+        customers = [CUSTOMERS[0], {**CUSTOMERS[1], "booking_names": ["KHO X"]}, CUSTOMERS[2]]
+        gone = {"id": 5, "container": "FAKU1000004", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        struck = road_row(2, "FAKU1000004", "2026-10-03", status="CANCELLED", owner="KHO X")
+        moved = {**struck, "event_date": "2026-10-11", "source_date": "2026-10-11"}
+        for rows, trip, expected in (([struck, road_row(3, "FAKU1000004", "2026-10-04", owner="KHO X")], gone, ([], [])),
+                                     ([struck], gone, ([], [True])),
+                                     ([moved], {**gone, "unit_price_vnd": "1000"}, ([], [False]))):   # đổi ngày xa: vẫn là dòng bị gạch
+            data = {**json.loads(self.road.read_text(encoding="utf-8")), "rows": [*rows, road_row(9, "FAKU1000009", "2026-10-03")]}
+            data["row_count"] = len(data["rows"])
+            self.road.write_text(json.dumps(data), encoding="utf-8")
+            with self.subTest(rows=rows), patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)), \
+                    patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(self.prices)):
+                removed, cancelled = v7_api_sheet.road_removed({**ledger(trips=[trip]), "events": []}, customers)
+                self.assertEqual((removed, [row["machine_deletes"] for row in cancelled]), expected)
+
+    def test_road_names_learned_from_the_tabs_count_and_a_broken_price_file_does_not_guess(self):
+        data = {**json.loads(self.road.read_text(encoding="utf-8")), "row_count": 3, "rows": [
+            road_row(2, "FAKU1000001", "2026-10-02", owner="KHO QUEN"), road_row(3, "FAKU1000009", "2026-10-03", status="CANCELLED", owner="KHACH A"),
+            road_row(4, "FAKU1000009", "2026-10-04", owner="KHO QUEN")]}
+        self.road.write_text(json.dumps(data), encoding="utf-8")
+        gone = {"id": 5, "container": "FAKU1000009", "event_date": "2026-10-03", "note": NOTE, "status": "confirmed", "month": "2026-10-01"}
+        book = {**ledger(trips=[gone]), "events": []}
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)), patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(self.prices)):
+            self.assertEqual(v7_api_sheet.road_removed(book, CUSTOMERS), ([], []))   # tab từng xếp KHO QUEN vào sổ 7
+            self.prices.write_text("{", encoding="utf-8")
+            self.assertEqual([row["machine_deletes"] for row in v7_api_sheet.road_removed(book, CUSTOMERS)[1]], [False])
 
     def test_paste_keeps_the_road_source_and_note(self):
         pasted = []
