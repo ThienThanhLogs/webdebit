@@ -139,6 +139,38 @@ for (const [flow, start] of Object.entries(flows)) {
   }
 }
 
+// Câu "Chưa lưu …" từng mất ở lần vẽ kế tiếp, tức là ngay khi lệnh đang chờ lưu xong (đo 23/12/2026: 21 ms khi máy chủ trả lời ngay, 307 ms khi mỗi
+// lệnh lưu mất 0,3 giây), nên người dùng không kịp đọc.
+for (const [name, selector] of Object.entries(cells)) {
+  test(`câu "Chưa lưu" ở ${name} còn nguyên khi sổ vẽ lại lần nữa; mở lại ô thì câu mất và không quay lại`, async () => withPage(async ({ page, world }) => {
+    // Đọc lại sổ có số mới: đánh dấu bảng đang hiện để chắc là nó đã được thay.
+    const repaint = async total => {
+      await page.evaluate(() => { document.querySelector('.ledger-book').dataset.cu = '1'; });
+      world.total = total;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.waitForFunction(() => !document.querySelector('.ledger-book').dataset.cu);
+      await settled(page);
+    };
+    await settled(page);
+    const cell = page.locator(selector);
+    const held = await flows['ghi phiếu thì sổ vừa đổi (STALE_LEDGER)'](page, world);
+    await cell.focus();
+    await page.keyboard.type('4500000');
+    held.release();
+    await cell.getByText('Chưa lưu "4500000"').waitFor();
+    await settled(page);
+    await repaint('777');
+    assert.match(await cell.innerText(), /Chưa lưu "4500000"/);
+    await cell.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await settled(page);
+    await repaint('888');
+    assert.doesNotMatch(await cell.innerText(), /Chưa lưu/);
+    assert.deepEqual(edits(world), []);
+  }, withFeeColumn));
+}
+
 test('ô cột phụ phí riêng đóng bằng Esc: không báo chưa lưu, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await settled(page);
   const cell = page.locator(cells['cột phụ phí riêng']);
