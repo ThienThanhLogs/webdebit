@@ -326,10 +326,11 @@ function apply(world, url, body) {
     return [200, { kept: true, version: ++world.version }];
   }
   if (url === '/api/v7/sheet/tasks/keep') {
-    const item = world.sheetSync.removed_items?.find(row => row.trip_id === body.target_id);
+    const list = ['removed_items', 'cancelled_items'].find(key => world.sheetSync[key]?.some(row => row.trip_id === body.target_id));
+    const item = world.sheetSync[list]?.find(row => row.trip_id === body.target_id);
     if (!item || item.source_fingerprint !== body.source_fingerprint) return [409, { error: 'STALE_SHEET' }];
-    world.sheetSync.removed_items = world.sheetSync.removed_items.filter(row => row !== item);
-    world.sheetSync.removed_count = world.sheetSync.removed_items.length;
+    world.sheetSync[list] = world.sheetSync[list].filter(row => row !== item);
+    world.sheetSync.removed_count = world.sheetSync.removed_items?.length ?? 0;
     return [200, { kept: true, version: ++world.version }];
   }
   if (url === '/api/v7/sheet/resolve') {

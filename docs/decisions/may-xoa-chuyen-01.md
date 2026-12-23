@@ -8,7 +8,7 @@ Người dùng chốt: **chuyến máy lấy từ booking mà booking đã xóa 
 
 1. **Chuyến nào.** Đúng các chuyến Sổ khách đang báo "Sheet không còn dòng này" ([spec](../../specs/v7-sheet-removed-trips.md)): chuyến web lấy từ booking, chưa xóa, không bị loại, mà booking không còn dòng READY nào cùng container (lệch ≤ 3 ngày hoặc cùng booking). Chuyến booking chỉ sửa số container thì máy sửa container, không xóa ([`MAY-SUA-CONT-01`](may-sua-cont-01.md)).
 2. **Chờ một giờ.** Máy chỉ xóa khi đã thấy chuyến mất ít nhất một giờ, liên tục qua các lượt (`REMOVE_AFTER_SECONDS`). Người cắt rồi dán lại dòng, hay sửa dòng làm hai bước, không bị xóa nhầm. Trong giờ đó Sổ khách báo "Máy tự xóa sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ".
-3. **Giữ thắng máy.** Chuyến người đã bấm "Giữ" thì máy không xóa (như nay: dòng booking liên quan đổi thì hỏi lại).
+3. **Giữ thắng máy.** Chuyến người đã bấm "Giữ" thì máy không xóa (như nay: dòng booking liên quan đổi thì hỏi lại; từ [`BOOKING-GACH-01`](booking-gach-01.md) chuyến đã từng Giữ thì người trả lời, máy không tự xóa).
 4. **Nghi lỗi nguồn thì không xóa gì.** Một lượt thấy hơn 5 chuyến mất ở mọi sổ (`REMOVE_MAX_PER_ROUND`) thì máy không xóa chuyến nào, ghi một dòng journal, để người xem. Chốt cũ vẫn giữ: một lượt chụp mất từ 10 dòng thì các dòng đó không bị coi là đã xóa trong 72 giờ (`tools/sheet_source_drop.py`).
 5. **Cách xóa.** Bằng đúng lệnh xóa chuyến của người (`delete_trip`), Lịch sử ghi "Máy (theo Sheet)" và ảnh trước của chuyến. Tháng mở xóa thẳng; tháng khóa từ 10/2026 thì máy mở, xóa, khóa lại ([`MAY-KHOA-01`](may-khoa-01.md)); tháng khóa cũ hơn để người. Cùng cờ `trips` của `WEBDEBIT_AUTO_SHEET`. Trang Máy chạy hiện thẻ "Xóa chuyến booking đã bỏ".
 
