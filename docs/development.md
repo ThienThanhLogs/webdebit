@@ -340,6 +340,24 @@ Thông tin cty thật dài hơn 40 màn hình, tên khách rớt tới 6 dòng, 
 - **Không thay bản thử và CI:** web thật không bấm được lệnh ghi, không có trạng thái lỗi hay trống theo ý muốn. Lệnh chỉ đo trang lúc vừa
   mở; hộp thoại và menu vẫn đo bằng bản đồ màn trên bản thử. Không chạy trong CI (runner không vào được web).
 
+### Gõ thử trên bản thử (staging)
+
+Người dùng giao 24/12/2026 ("Run and build it"). Test trình duyệt trong repo chạy với máy chủ giả nên chỉ chứng minh trang gửi đúng lệnh, không
+chứng minh số nằm trong PostgreSQL; trước đó chỗ này phải nhờ người dùng gõ một số thật trên web thật.
+
+- **Lệnh:** `node scripts/thu-ghi-staging.js [--viec phi,gia,thu] [--so <mã>] [--ban-sua]`, chạy ở máy vào được web (`WEBDEBIT_WEB_URL`) bằng login
+  quản lý. Nó mở Sổ khách trên [bản thử](hao-auto-deploy.md#bản-thử-staging) bằng trình duyệt ẩn, gõ như người dùng, bấm ra chỗ khác, đọc lại sổ
+  từ máy chủ, tải lại trang rồi kiểm: đúng một lệnh được gửi, số trong DB và số trên màn đúng số vừa gõ, nợ cuối tháng đổi đúng bằng phần tiền
+  đổi. Sau đó gỡ ra bằng chính giao diện và kiểm mọi số tiền của sổ y như trước.
+- **Khi nào chạy:** sửa ô nhập, hộp ghi hay đường gửi lệnh của Sổ khách. Trước khi merge thì thêm `--ban-sua` (trang lấy từ worktree, API và DB là
+  của bản thử); sau `Deploy hao` thì chạy không cờ.
+- **Không ghi được vào máy thật:** địa chỉ luôn là cổng bản thử; máy chủ phải tự nhận là bản sao (`real_copy`) trước mỗi việc; lệnh ghi ngoài danh
+  sách hoặc sang sổ khác bị chặn ngay trong trình duyệt. Kết quả chỉ có mã sổ và số bịa do lệnh gõ.
+- **Để lại gì:** Lịch sử của sổ trên bản thử có vài dòng đứng tên login chạy lệnh, mất ở lượt làm mới 04:30. Đừng chạy lúc `Deploy hao` hay một
+  migration đang dùng bản thử: bản thử chỉ có một kết nối DB.
+- **Chưa thay được:** bản thử không phải web thật, nên [`SUA-LOI-01`](decisions/sua-loi-01.md) (3) vẫn cần thấy triệu chứng hết trên web thật. Lệnh
+  chưa thử tháng cũ, điện thoại, dòng sổ gốc hay hai người cùng sửa. Không chạy trong CI (runner không vào được bản thử).
+
 ### CI trên runner GitHub
 
 **ĐÃ TRIỂN KHAI** (nguồn: `.github/workflows/test.yml`): từ 21/10/2026 repo chuyển public và mọi job

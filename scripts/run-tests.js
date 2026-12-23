@@ -54,6 +54,7 @@ const suites = {
     "scripts/test-kiem-chung-web.js",
     "scripts/test-quet-bo-cuc.js",
     "scripts/test-soi-web-that.js",
+    "scripts/test-thu-ghi-staging.js",
     "scripts/test-xem-truc-tiep.js",
     "scripts/thong-tin-cty/test.js",
     ...previewTests(false),
