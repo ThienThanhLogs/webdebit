@@ -22,13 +22,15 @@ Không đổi: các cột và thứ tự cột, số tiền, phép kiểm, mẫu
 23/12/2026, chat: người dùng gửi ảnh đầu trang có `[Tax ID]`, `[Phone]` và viết "some of these dont have tax id or phone number, can
 we hide it?", rồi gửi ảnh file Excel: "when i export to excel, the layout is not good". Ảnh Excel cho thấy tiêu đề Loading date bị cắt
 dòng đầu, khối DOCUMENT đứng giữa trang, cột Generator / electricity fee trống mà rộng nhất trong các cột phí. Email (cùng dòng, cùng
-lý do), chân trang và cách sửa Excel là Claude chọn.
+lý do), chân trang và cách sửa Excel là Claude chọn. 23/12/2026, chat: Claude gửi ảnh Trước/Sau, file Excel mẫu và địa chỉ xem ở máy, hỏi
+file Excel đã đúng ý để merge chưa; người dùng trả lời "ok".
 
 Đếm qua API chỉ đọc cùng ngày: 121 công ty, 5 không có MST, 88 không có điện thoại, 105 không có email; không công ty nào có nhãn MST
 trên Sheet mà máy đọc sót.
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT mục đích; cách làm là ĐỀ XUẤT, chờ người dùng xem ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Sửa một phần
+ĐÃ CHỐT, người dùng đồng ý trước khi merge ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Lên `hao` qua `Deploy hao` khi PR
+merge. Bố cục Excel kiểm bằng số đo trong file, chưa mở bằng Microsoft Excel trong lúc kiểm. Sửa một phần
 [DEBIT-NOTE-03](debit-note-03.md) (ô trống in `[Tên trường]`). Công ty mặc định trong cấu hình máy chủ chưa có MST dù Sheet có: chọn
 công ty đó ở ô Đứng tên thì MST được in; điền thêm vào cấu hình là việc riêng.
