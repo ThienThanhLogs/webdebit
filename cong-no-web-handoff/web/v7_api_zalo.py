@@ -13,13 +13,13 @@ from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
 
 from v7_api_tables import ERRORS, MAX_BIGINT
-from v7_api_validate import bad, positive_int, valid_date, vnd
+from v7_api_validate import bad, image_bytes, positive_int, valid_date, vnd
 
 CONVERSATION = re.compile(r"[0-9a-f]{64}")
 MESSAGE = re.compile(r"[0-9A-Za-z_-]{1,128}")
 KINDS = ("promise", "paid_claim", "note")
 MARK_FIELDS = {"customer_id", "kind", "idempotency_key", "amount_vnd", "on_date", "note", "conversation_id",
-               "message_id", "message_at", "message_sender", "message_excerpt"}
+               "message_id", "message_at", "message_sender", "message_excerpt", "image_id"}
 LIMITS = {"note": 500, "message_sender": 200, "message_excerpt": 300, "idempotency_key": 200, "reason": 200}
 
 
@@ -67,11 +67,13 @@ def handle_mark(raw: bytes, runner, actor: str, *, today: date | None = None) ->
     if not set(body) <= MARK_FIELDS or kind not in KINDS or not positive_int(body.get("customer_id")):
         bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
     _text(body, "idempotency_key", required=True)
-    amount, on_date = body.get("amount_vnd"), body.get("on_date")
+    amount, on_date, image = body.get("amount_vnd"), body.get("on_date"), body.get("image_id")
+    if image is not None and (kind != "note" or not positive_int(image)):
+        bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
     if kind == "note":
         if amount is not None or on_date is not None:
             bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
-        _text(body, "note", required=True)
+        _text(body, "note", required=image is None)   # giấy nhớ chỉ có ảnh thì không cần chữ (GHI-CHU-KHACH-01)
     else:
         if not vnd(amount) or amount == "0" or not valid_date(on_date):
             bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
@@ -101,11 +103,30 @@ def handle_mark(raw: bytes, runner, actor: str, *, today: date | None = None) ->
     return 200, runner.run("record_mark", payload, actor)
 
 
+def handle_image(raw: bytes, runner, actor: str) -> tuple[int, dict]:
+    """POST /api/v7/marks/images (GHI-CHU-KHACH-01): lưu ảnh của giấy nhớ, trả `image_id` để gửi kèm dấu `note`. Gửi lại đúng ảnh cũ thì
+    DB trả mã cũ, nên không cần khóa chống lặp."""
+    body = _body(raw)
+    if set(body) != {"customer_id", "content_type", "data_base64"} or not positive_int(body["customer_id"]):
+        bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
+    image_bytes(body["content_type"], body["data_base64"])
+    return 200, runner.run("add_mark_image", body, actor)
+
+
 def handle_cancel(raw: bytes, runner, actor: str) -> tuple[int, dict]:
     body = _body(raw)
     if set(body) != {"id", "reason"} or not positive_int(body["id"]):
         bad("INVALID_MARK", ERRORS["INVALID_MARK"][1])
     return 200, runner.run("cancel_mark", {"id": body["id"], "reason": _text(body, "reason", required=True).strip()}, actor)
+
+
+def parse_mark_image(parts_query: str) -> tuple[str, dict]:
+    """GET /api/v7/marks/image?customer=<id>&id=<mã ảnh>: ảnh của đúng sổ đó."""
+    query = parse_qs(parts_query, keep_blank_values=True)
+    if set(query) != {"customer", "id"} or any(len(values) != 1 or not re.fullmatch(r"[1-9][0-9]{0,18}", values[0])
+                                               or int(values[0]) > MAX_BIGINT for values in query.values()):
+        bad()
+    return "get_mark_image", {"customer_id": int(query["customer"][0]), "image_id": int(query["id"][0])}
 
 
 def parse_marks(parts_query: str) -> tuple[str, dict]:

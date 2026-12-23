@@ -201,10 +201,12 @@ const oneReceipt = world => {
     allocations: [{ month: '2026-09-01', amount_vnd: '5000000', kind: 'debt', superseded_by_event: null }] }];
 };
 
-const manyReceipts = world => {
+const receipts = (world, count) => {
   oneReceipt(world);
-  world.receipts = Array.from({ length: 8 }, (_, index) => ({ ...world.receipts[0], id: index + 1, pid: `PH-00${index + 1}`, date: `2026-09-0${index + 1}`, reference: `CK ${index + 1}` }));
+  world.receipts = Array.from({ length: count }, (_, index) => ({ ...world.receipts[0], id: index + 1, pid: `PH-${String(index + 1).padStart(3, '0')}`, date: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    reference: `CK ${index + 1}` }));
 };
+const manyReceipts = world => receipts(world, 8);
 const shownReceipts = page => page.evaluate(() => [...document.querySelectorAll('.pay-list tr.pay-row')].filter(tr => tr.offsetHeight).length);
 
 test('Phiếu thu hiện sẵn ở mọi khổ màn; một phiếu thì không có nút thu gọn, trang không kéo ngang', async () => withPage(async ({ page }) => {
@@ -217,7 +219,7 @@ test('Phiếu thu hiện sẵn ở mọi khổ màn; một phiếu thì không c
 }, world => { book(world); oneReceipt(world); }));
 
 test('Nhiều phiếu: danh sách gọn còn mấy phiếu đầu và nút "Xem cả n phiếu"; mở ra, gọn lại không gửi lệnh', async () => withPage(async ({ page, world }) => {
-  for (const [width, few] of [[390, 2], [800, 3], [1280, 4]]) {
+  for (const [width, few] of [[390, 2], [800, 3], [1280, 3], [1895, 3]]) {
     await page.setViewportSize({ width, height: 900 });
     await reload(page);
     const fold = page.locator('.pay-fold:visible');
@@ -229,6 +231,29 @@ test('Nhiều phiếu: danh sách gọn còn mấy phiếu đầu và nút "Xem 
   }
   assert.deepEqual(posts(world), []);
 }, world => { book(world); manyReceipts(world); }));
+
+// Người dùng chốt 23/12/2026: phiếu thu một cột. Đổi lại, tháng từ ba phiếu trở lên đẩy bảng chuyến xuống đúng một dòng, bao nhiêu phiếu cũng vậy.
+test('Phiếu thu đứng một cột, số tiền thẳng hàng; bảng chuyến chỉ xuống một dòng từ ba phiếu trở lên', async () => {
+  const at = {};
+  for (const count of [0, 1, 2, 3, 4, 8, 20]) await withPage(async ({ page }) => {
+    for (const width of [1265, 1895]) {
+      await page.setViewportSize({ width, height: 560 });
+      await reload(page);
+      const got = await page.evaluate(() => {
+        const box = node => node.getBoundingClientRect(), rows = [...document.querySelectorAll('.pay-kept .pay-row')].filter(row => row.offsetHeight);
+        const ends = list => new Set(list.map(Math.round)).size;
+        return { lefts: ends(rows.map(row => box(row).left)), sums: ends(rows.map(row => box(row.querySelector('td.pay-amount')).right)), tops: ends(rows.map(row => box(row).top)),
+          shown: rows.length, table: Math.round(box(document.querySelector('.trip-toolbar')).top - box(document.querySelector('.month-card')).top) };
+      });
+      const shown = Math.min(count, 3);
+      assert.deepEqual([got.lefts, got.sums, got.tops, got.shown], [Math.min(count, 1), Math.min(count, 1), shown, shown], `${count} phiếu, ${width}px`);
+      (at[width] ??= {})[count] = got.table;
+    }
+  }, world => { book(world); receipts(world, count); });
+  for (const [width, tables] of Object.entries(at)) {
+    assert.deepEqual(tables, { 0: tables[0], 1: tables[0], 2: tables[0], 3: tables[0] + 32, 4: tables[0] + 32, 8: tables[0] + 32, 20: tables[0] + 32 }, `${width}px`);
+  }
+});
 
 test('Mở đúng một phiếu (?phieu=): phiếu đó thấy ngay dù đứng ngoài mấy phiếu đầu; điện thoại không có thanh công thức', async () => withPage(async ({ page }) => {
   for (const width of [390, 1280]) {
