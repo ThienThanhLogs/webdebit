@@ -69,11 +69,11 @@
   ctx.imageEntryBox = month => {
     const list = drafts.get(month) ?? [];
     const tiles = list.map((item, index) => `<span class="image-thumb${view?.month === month && view.index === index ? ' on' : ''}"><button type="button" class="image-thumb-open" data-month="${escape(month)}" data-index="${index}" title="Xem lớn ảnh ${index + 1}" aria-label="Xem lớn ảnh ${index + 1}"><img src="${escape(item.url)}" alt=""></button><button type="button" class="image-thumb-drop" data-month="${escape(month)}" data-index="${index}" title="Bỏ ảnh ${index + 1}" aria-label="Bỏ ảnh ${index + 1} khỏi phiếu đang nhập">×</button></span>`).join('');
-    const pick = list.length < MAX_IMAGES ? iconButton('image-pick', 'imagePlus', 'Chọn ảnh chuyển khoản trong máy', 22) : '';
-    const hint = list.length ? `${list.length}/${MAX_IMAGES} ảnh` : '<b>Ảnh chuyển khoản:</b> <kbd>Ctrl</kbd>+<kbd>V</kbd> hoặc kéo thả vào đây';
+    const pick = list.length < MAX_IMAGES ? `<button type="button" class="image-pick" title="Chọn ảnh trong máy, dán Ctrl + V hoặc kéo thả vào đây">${icon('clip', 16)}${list.length ? 'Thêm ảnh' : 'Chọn hoặc dán ảnh'}</button>` : '';
+    const hint = list.length ? `<span class="image-hint">${list.length}/${MAX_IMAGES} ảnh</span>` : '';
     const warnings = list.filter(item => item.warning).map(item => `<p class="image-warn" role="status">⚠ ${escape(item.warning)}</p>`).join('');
     const problem = problems.get(month);
-    return `<div class="image-entry" data-month="${escape(month)}"><div class="image-drop">${tiles}${pick}<span class="image-hint">${hint}</span><input type="file" class="image-file" accept="${TYPES.join(',')}" multiple hidden></div>${warnings}${problem ? `<p class="image-error" role="alert">${escape(problem)}</p>` : ''}</div>`;
+    return `<div class="image-entry" data-month="${escape(month)}"><div class="image-drop">${tiles}${pick}${hint}<input type="file" class="image-file" accept="${TYPES.join(',')}" multiple hidden></div>${warnings}${problem ? `<p class="image-error" role="alert">${escape(problem)}</p>` : ''}</div>`;
   };
 
   // Tự cập nhật sổ tạm dừng khi còn ảnh chưa ghi hoặc khung xem đang mở.
@@ -139,7 +139,9 @@
       } catch (error) { problems.set(month, CongNoNet.messageOf(error)); }
     }
     if (list.length) drafts.set(month, list);
-    if (list.length) view = { month, index: list.length - 1, zoom: 0 };
+    // Máy tính mở luôn ảnh lớn cạnh ô gõ để nhìn mà nhập. Điện thoại không đủ chỗ hai bên: ảnh nằm ở hàng Chứng từ, chạm mới mở lớn.
+    const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+    if (list.length && (view || !narrow)) view = { month, index: list.length - 1, zoom: 0 };
     ctx.redraw();
     renderView();
   }
@@ -163,9 +165,10 @@
   }
 
   // Ghi phiếu xong (so-khach-v7-entry-ui.js gọi): đính lần lượt các ảnh đã dán ở khung nhập; trả một câu cho băng kết quả.
+  // Đính ảnh nháp vào phiếu vừa ghi. Trả { text, todo } cho băng kết quả; todo: còn việc cho người (ảnh chưa lưu, ảnh đã có ở phiếu khác).
   ctx.afterReceiptSaved = async (month, pid) => {
     const list = drafts.get(month);
-    if (!list?.length || !pid) return '';
+    if (!list?.length || !pid) return { text: '', todo: false };
     drafts.delete(month);
     problems.delete(month);
     if (view?.month === month) view = null;
@@ -180,8 +183,10 @@
     }
     renderView();
     const missing = list.length - stored;
-    return missing ? `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: bấm nút kẹp giấy của phiếu ${pid} rồi dán lại ảnh.`
-      : `Kèm ${stored} ảnh.${warnings.length ? ` ${warnings[0]}` : ''}`;
+    if (!missing) return { text: `Kèm ${stored} ảnh.${warnings.length ? ` ${warnings[0]}` : ''}`, todo: warnings.length > 0 };
+    // Phiếu chưa có ảnh nào thì không vẽ kẹp giấy: lối thêm ảnh nằm trong ⋯ của phiếu (so-khach-v7-row-act-ui.js).
+    const way = stored ? `bấm kẹp giấy của phiếu ${pid}` : `bấm ⋯ của phiếu ${pid}, chọn "Thêm ảnh chứng từ"`;
+    return { text: `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: ${way} rồi dán lại ảnh.`, todo: true };
   };
 
   // ---- Khung xem ảnh: đè lên vùng chuyến, cạnh danh sách phiếu thu ----
@@ -241,6 +246,8 @@
     renderView();
   };
   ctx.imageEntryCount = month => drafts.get(month)?.length ?? 0;
+  // Ảnh của phiếu đang nhập đang xem lớn thì thu lại (Esc, Đóng ở hộp Ghi phiếu thu); trả false khi không có ảnh nào đang mở.
+  ctx.closeDraftImage = () => { if (!view?.month) return false; closeView(); return true; };
 
   let zoomer = null;   // bộ phóng/kéo của ảnh đang hiện (so-khach-v7-image-zoom.js)
   function renderView() {
@@ -292,6 +299,9 @@
         + `<img alt="Ảnh chứng từ ${escape(title)}" draggable="false" hidden></div>${arrows}</div>`
         + `<div class="image-viewer-bar">${thumbs(list.length, view.index, !voided && list.length < MAX_IMAGES)}<span class="image-bar-gap"></span>${zoomControl()}</div></div>`
       : `<div class="image-viewer-col">${emptyBox(voided)}</div>`;
+    // Ảnh của phiếu đang nhập nằm trong hộp Ghi phiếu thu: hộp chặn khóa mọi thứ ngoài nó (cong-no-modal.js), mà ảnh phải bấm được cạnh ô gõ.
+    const home = (draft && ctx.entryBox()) || document.body;
+    if (panel.parentNode !== home) home.append(panel);
     panel.hidden = false;
     panel.classList.toggle('empty', !has);
     panel.classList.toggle('large', large);

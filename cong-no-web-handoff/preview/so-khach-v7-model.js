@@ -488,8 +488,8 @@ const SoKhachV7Model = (() => {
     SOURCE_REQUIRED: "Chọn sổ lấy tiền, hoặc chọn Ngoài sổ",
     INVALID_VND: "Số tiền không hợp lệ",
     OFFSET_SAME_BOOK: "Không cấn trừ trong cùng một sổ",
-    FUTURE_DATE: "Ngày trả không được sau hôm nay",
-    INVALID_DATE: "Ngày trả không hợp lệ",
+    FUTURE_DATE: "Ngày thu không được sau hôm nay",
+    INVALID_DATE: "Ngày thu không hợp lệ",
     STALE_LEDGER: "Số dư đã đổi, tải lại số rồi xác nhận lại",
     NO_BASELINE: "Sổ chưa có số dư mở đầu",
     OFFSET_SOURCE_ARCHIVED: "Sổ lấy tiền đã lưu trữ",
@@ -722,6 +722,12 @@ const SoKhachV7Model = (() => {
       ...legacyRows.filter(row => row.kind === 'trip' && !row.current?.deleted)]
       .filter(row => row.vat_vnd != null).map(row => row.vat_vnd);
     return values.length ? values.reduce((sum, value) => sum + vnd(String(value), true), 0n) : null;
+  }
+  // Dòng sổ gốc chưa có đơn giá: ô giá trên Sheet trống, hoặc giá đọc được từ Sheet đã bị xóa trên web.
+  function legacyPriceMissing(row) {
+    const sheet = row.display ?? {}, current = row.editable && row.current ? row.current : null;
+    if (current?.unit_price_vnd != null) return false;
+    return sheet.unit_price ? current !== null && /^\d+$/.test(sheet.unit_price) : (sheet.flags ?? []).includes("MISSING_PRICE");
   }
   // Thành tiền hiện trên sổ của một dòng sổ gốc: số đang tính nợ (hay số chép từ Sheet) cộng VAT của tháng, giữ dạng chuỗi VND.
   function legacyShown(baseVnd, row) {
@@ -1254,6 +1260,12 @@ const SoKhachV7Model = (() => {
     return { text, unit: hint.unit_price_vnd, fee: row.other_fee_vnd == null ? hint.other_fee_vnd ?? null : null };
   }
 
+  // Nhãn của gợi ý đó trong ô Đơn giá: 45000000 → "booking 45 tr", 45500000 → "booking 45,5 tr".
+  function bookingLabel(unitVnd) {
+    const unit = BigInt(unitVnd), fraction = (unit % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
+    return `booking ${unit / 1000000n}${fraction ? `,${fraction}` : ""} tr`;
+  }
+
   // NHAP-NHANH-01 (specs/nhap-nhanh-01.md): bản sổ đã vá theo một lệnh vừa gõ, để ô hiện ngay trong lúc lệnh còn ghi nền.
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
@@ -1337,11 +1349,11 @@ const SoKhachV7Model = (() => {
   const BOOKING_FIELDS = { event_date: 'ngày', carrier: 'hãng tàu', shipper: 'shipper', shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi',
     destination: 'nơi đến', booking: 'booking', container: 'booking sửa số container' };
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
+    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

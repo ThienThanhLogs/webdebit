@@ -55,4 +55,6 @@ Sửa đổi lượt hai 17/12/2026, chat: người dùng xem bản bấm thử,
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** nút "Xem danh sách" ở mục 5 nay là câu "n cont có phụ phí cần xem", hiện khi bấm "Cần xử lý (n)" ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT theo lựa chọn của người dùng. Thay PS-TAI-HANG-01 mục 1–4. Chỉ đổi giao diện trang live và thêm hai trường đọc ở GET sổ; không đổi DB hay luật tiền. Sửa đổi 17/12/2026 ĐÃ CHỐT, thay nhãn cam và hộp ba số của bản 13/11/2026. CÒN MỞ: người dùng tự đi hết luồng trên `hao`; các khung Giá/Phiếu thu từ Sheet chưa đổi.

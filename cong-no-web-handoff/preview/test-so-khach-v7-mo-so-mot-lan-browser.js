@@ -107,9 +107,8 @@ test('Cột tính theo bề ngang vùng sổ ngay lần dựng đầu: cộng đ
     return { book: Math.floor(document.querySelector('#the-so .ledger-book').clientWidth), head: widths(document.querySelector('.ledger-head')),
       trips: widths(document.querySelector('table.trip-list')) };
   });
-  // SO-GON-05: phần dư chia hết cho Tuyến và Shipper, nên tổng cột + 30 (lề bảng 14px hai bên và viền thẻ chuyến 1px hai bên,
-  // SO-GON-08 gói 8) bằng bề ngang vùng sổ.
-  assert.equal(cols.head.reduce((sum, width) => sum + width, 0) + 30, cols.book);
+  // SO-GON-05: phần dư chia hết cho các cột, nên tổng cột + 2 (viền tờ sổ 1px hai bên, SO-KHACH-MOT-TO-01 (1)) bằng bề ngang vùng sổ.
+  assert.equal(cols.head.reduce((sum, width) => sum + width, 0) + 2, cols.book);
   assert.deepEqual(cols.trips, cols.head);
 }, world => {
   world.beforeOpen = async page => {

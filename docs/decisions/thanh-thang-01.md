@@ -17,4 +17,6 @@ Thanh chọn tháng của Sổ khách là **một dải liên tục chia nhóm t
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** hình dáng viên tháng theo [`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md); năm đang thu gọn mà còn việc thì chấm nằm ở nút năm. Cách chia nhóm theo năm giữ nguyên.
+
 ĐÃ CHỐT hướng A. Ngưỡng 16 tháng là ĐỀ XUẤT của Claude (vừa một hàng ở 1280). Thay cách ghi năm trên chip và dấu "… N tháng" của mục SK-N8 trong [audit Sổ khách 25/11](../ux-audit-so-khach-2026-11-25.md). Giữ nguyên [`SO-GON-05`](so-gon-05.md) (một tháng trên màn hình, chip là chỗ chọn tháng duy nhất, tháng mở sẵn). Chỉ đổi giao diện; không đổi luật tiền, khóa tháng, lệnh ghi hay DB.

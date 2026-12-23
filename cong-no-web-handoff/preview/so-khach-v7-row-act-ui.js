@@ -1,6 +1,6 @@
 /* Sổ khách V7 bản live — việc làm với dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md; thay thùng rác hiện khi rê chuột của
  * NUT-XOA-DONG-01). Một dòng: nút ⋯ cuối dòng, luôn hiện, mở danh sách việc của dòng đó. Nhiều dòng: ô tích ở cột STT (dòng
- * xóa được) và thanh việc làm ở đầu sổ. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
+ * xóa được) và nhóm việc làm thay chỗ các nút trên thanh bảng chuyến. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
  * Danh sách việc là menu chung (cong-no-menu.js), nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
  * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
@@ -26,7 +26,7 @@
   const rowPicks = ({ fee = false } = {}) => (fee ? feeKeys() : [...picked]);
   const rowPicksClear = () => { picked.clear(); paint(); };
 
-  // ---- Thanh việc làm: hiện khi có dòng tích, dính đầu sổ khi cuộn ----
+  // ---- Việc làm với các dòng đang tích: thay chỗ các nút của thanh bảng chuyến (CSS ẩn), nên bảng không nhảy khi tích dòng đầu ----
   function paint() {
     root.querySelectorAll('.row-pick').forEach(box => { box.checked = picked.has(box.dataset.rowTarget); });
     root.querySelector('.row-bar')?.remove();
@@ -43,7 +43,8 @@
       + (fee ? `<button type="button" class="fee-batch">Thêm phụ phí cho ${fee} chuyến</button>` : '')
       + `<button type="button" class="row-bar-delete">${TRASH}Xóa ${picked.size} dòng</button>`
       + '<button type="button" class="row-bar-clear">Bỏ chọn</button>';
-    root.querySelector('.book-head')?.after(bar);
+    const toolbar = root.querySelector('.trip-toolbar');
+    if (toolbar) toolbar.append(bar); else root.querySelector('.book-head')?.after(bar);
   }
 
   // ---- Danh sách việc của một dòng: việc thêm, sửa trước; việc làm mất dòng khỏi tổng ở nhóm cuối ----
@@ -58,7 +59,10 @@
     const click = selector => () => row?.querySelector(selector)?.click();
     if (kind === 'receipt') {
       const items = [];
+      // Tháng toàn phiếu "Thu tiền" không vẽ cột hình thức (so-khach-v7-pay-ui.js): mở cột ra rồi mới sửa được ô đó.
+      if (row?.querySelector('.pay-method.receipt-edit')) items.push({ label: 'Đổi hình thức', icon: 'edit', run: () => { row.closest('.pay-block')?.classList.remove('no-method'); click('.pay-method')(); } });
       if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', icon: 'edit', run: click('.receipt-ref.empty') });
+      if (row?.querySelector('.image-clip.none')) items.push({ label: 'Thêm ảnh chứng từ', icon: 'plus', run: click('.image-clip.none') });
       items.push(button.dataset.pair
         ? { label: 'Hủy cấn trừ…', icon: 'void', danger: true, run: () => ctx.openOffsetReceipt(button) }
         : { label: 'Hủy phiếu…', icon: 'void', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });

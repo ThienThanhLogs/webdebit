@@ -10,6 +10,7 @@
     "so-khach-v7-kieu-bang.css",
     "so-khach-v7-thanh-chuyen.css",
     "so-khach-v7-cong-thuc.css",
+    "so-khach-v7-phieu-thu.css",
     "so-khach-v7-phone.css",
     "cong-no-thong-bao.css",
     "ban-moi.css"
@@ -56,6 +57,7 @@
     "so-khach-v7-vat-ui.js",
     "so-khach-v7-ps-ui.js",
     "so-khach-v7-split-ui.js",
+    "so-khach-v7-entry-paste-ui.js",
     "so-khach-v7-entry-ui.js",
     "so-khach-v7-trips-ui.js",
     "so-khach-v7-pay-ui.js",
@@ -65,6 +67,7 @@
     "so-khach-v7-cong-thuc-ui.js",
     "so-khach-v7-head-ui.js",
     "so-khach-v7-chia-cot.js",
+    "so-khach-v7-dat-khoi.js",
     "so-khach-v7-ui.js"
   ]
 }

@@ -36,6 +36,8 @@ Trong 16 dòng nhóm hai: 7 dòng lệch 4–20 ngày với đúng một dòng c
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** dòng "Chờ tab Sheet" ghi câu "Không cần làm gì" ở lời nhắc thay vì cạnh nhãn ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
+
 ĐÃ CHỐT. Chỉ đổi code app: `web/v7_sheet_queue.py` (`project_customer`), `web/v7_api_sheet.py`, bảng chuyến của Sổ khách; `tools/v7_cutover_audit.py` đếm thêm `sheet_sync.waiting_count`. Kiểm bằng dữ liệu giả: `tests/test_sheet_queue.py`, `preview/test-so-khach-v7-sheet-browser.js`.
 
 Giới hạn:

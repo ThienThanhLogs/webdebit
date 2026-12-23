@@ -142,7 +142,8 @@ const bar = async page => { await page.locator('.loc-bar').waitFor(); return (aw
 test('mở từ Bảng thu (?phieu=): tô đúng phiếu theo số phiếu, có nền tô; bỏ đánh dấu xóa ?phieu=', async () => withPage(async ({ page }) => {
   assert.match(await bar(page), /^1 phiếu mở từ Bảng thu ở T9\/2026/);
   assert.deepEqual(await hits(page), ['PH-002']);
-  const paint = key => page.locator(`td[data-pid="${key}"][data-field="date"]`).evaluate(el => getComputedStyle(el).backgroundColor);
+  // Nền dòng phiếu nằm ở lớp nền của cả dòng (::before), không ở từng ô.
+  const paint = key => page.locator(`td[data-pid="${key}"][data-field="date"]`).evaluate(el => getComputedStyle(el.closest('tr'), '::before').backgroundColor);
   assert.notEqual(await paint('PH-002'), await paint('PH-001'));
   await page.locator('.loc-clear').click();
   assert.deepEqual(await hits(page), []);

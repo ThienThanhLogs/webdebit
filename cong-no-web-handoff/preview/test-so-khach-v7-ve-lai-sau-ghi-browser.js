@@ -27,6 +27,12 @@ async function startReceipt(page) {
   await drawer.locator('.receipt-save').click();
 }
 
+// Hộp Ghi phiếu thu chặn sổ phía sau (SO-KHACH-MOT-TO-01 (8)): muốn gõ ô khác trong lúc phiếu còn đang gửi thì đóng hộp trước.
+async function leaveBox(page) {
+  await page.locator('.entry-close').click();
+  await page.locator('.entry-drawer').waitFor({ state: 'hidden' });
+}
+
 // Gõ dở "4500000" (định gõ 45000000) trong lúc một lượt đọc đang chờ, rồi cho lượt đọc về: ô còn nguyên, chưa gửi gì;
 // gõ nốt và Enter thì ghi đúng một lệnh với số đủ.
 async function typeWhileReading(page, world, release) {
@@ -67,12 +73,17 @@ test('ghi phiếu xong, đang gõ giá trong lúc số sổ chưa về: không c
   const held = await holdReads(page, url => url.searchParams.has('book'));
   await startReceipt(page);
   await held.asked;
+  await leaveBox(page);
   await viewMonth(page, '2026-09');
   await price(page).focus();
   await page.keyboard.type('4500000');
   held.release();
+  await page.locator('.saved-strip').waitFor();
   await settled(page);
   assert.deepEqual(tripPrices(world), []);
+  // Đã đóng hộp đi làm việc khác thì phiếu ghi xong không kéo sang tháng khác; chữ gõ dở được báo lại tại ô, không mất lặng.
+  assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), '2026-09');
+  assert.match(await price(page).innerText(), /Chưa lưu "4500000"/);
 }));
 
 // ---- Lượt đọc vẽ ngay (sổ vừa đổi): vẽ lại không phải rời ô, không gửi chữ đang gõ dở ----
@@ -85,6 +96,8 @@ const flows = {
     world.version = 5;   // máy khác vừa ghi: lệnh của trang mang phiên bản cũ
     const held = await holdReads(page, () => true);
     await startReceipt(page);
+    await held.asked;
+    await leaveBox(page);
     return held;
   },
 };

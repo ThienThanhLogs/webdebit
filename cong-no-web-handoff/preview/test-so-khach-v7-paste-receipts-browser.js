@@ -7,9 +7,14 @@ const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const drawer = page => page.locator('.entry-drawer');
 const receiptPosts = world => posts(world).filter(([path]) => path === '/api/v7/receipts').map(([, body]) => body);
+// "Dán nhiều phiếu…" nằm trong menu Thao tác khác của hộp Ghi phiếu thu.
+async function choosePaste(page) {
+  await drawer(page).locator('.entry-more > summary').click();
+  await drawer(page).locator('.entry-paste-open').click();
+}
 async function openPaste(page) {
   await page.locator('.entry-open').click();
-  await drawer(page).locator('.entry-paste-open').click();
+  await choosePaste(page);
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('paste-receipts')), true);
 }
 
@@ -35,7 +40,7 @@ test('Dán nhiều phiếu: xem trước từng dòng và tổng nợ trước �
   // Mở lại khung: về bước nhập thường, ô dán trống.
   await page.locator('.entry-open').click();
   assert.equal(await drawer(page).locator('.entry-form').isVisible(), true);
-  await drawer(page).locator('.entry-paste-open').click();
+  await choosePaste(page);
   assert.equal(await drawer(page).locator('.paste-receipts').inputValue(), '');
 }, world => { world.total = '10000000'; }));
 
@@ -152,9 +157,9 @@ test('Review #676 lần 2: khung một phiếu cùng luật hỏi lại số dư
   await drawer(page).locator('.receipt-date').fill(today);
   await drawer(page).locator('.receipt-amount').fill('50');
   await drawer(page).locator('.receipt-amount').press('Enter');
-  assert.match(await drawer(page).locator('.entry-review').innerText(), /Đúng số này\. 50 đ là dưới 100\.000 đ/);
+  assert.match(await drawer(page).locator('.entry-review').innerText(), /Đúng số này\s*50 đ là dưới 100\.000 đ/);
   await drawer(page).locator('.receipt-save').click();
-  assert.match(await drawer(page).locator('.entry-error').innerText(), /bấm "Đúng số này" trước khi ghi/);
+  assert.match(await drawer(page).locator('.entry-error').innerText(), /^Tích "Đúng số này" thì mới ghi được\.$/);
   await settled(page);
   assert.equal(receiptPosts(world).length, 0);
   await drawer(page).locator('.entry-doubt-ok').check();

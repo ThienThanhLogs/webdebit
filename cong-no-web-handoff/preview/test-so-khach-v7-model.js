@@ -589,6 +589,23 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
   assert.deepEqual(note.feeColumns.map(fee => [fee.code, fee.totalVnd]), [['LUMP_SUM', 40000000n], ['OCEAN_FREIGHT', -20000000n]]);
 });
 
+test('SO-KHACH-MOT-TO-01: số để chia bề ngang cột không ngắn hơn số của dòng nào hay số ở dòng tổng; không có tiền thì "0"', () => {
+  const line = (type, amount) => ({ fee_type_id: type, amount_vnd: amount });
+  const rows = [
+    { unit_price_vnd: '34000000', amount_vnd: '37000000', vat_vnd: '2960000', fee_lines: [line(1, '3000000')] },
+    { unit_price_vnd: null, amount_vnd: null, vat_vnd: null, fee_lines: [line(1, '-9500000'), line(7, '700000')] },
+    { current: { unit_price_vnd: '90000000', counted_vnd: '93000000' }, fee_lines: [] }];
+  const view = { shownCols: [1, 2], shownFeeIds: [1, 2], oceanId: null, chargesVnd: '130000000' };
+  // Cộng trị tuyệt đối: cột Phí 1 hiện 3.000.000 và −9.500.000, tổng −6.500.000, đều không dài hơn "−12.500.000".
+  assert.deepEqual(phi.widestAmounts(rows, view), { price: '124.000.000', fees: ['−12.500.000', '0'], other: '700.000', vat: '2.960.000', amount: '132.960.000' });
+  assert.equal(phi.widestAmounts(rows, { ...view, chargesVnd: '1300000000' }).amount, '1.300.000.000', 'phát sinh của tháng dài hơn tổng các dòng (điều chỉnh cả tháng)');
+  assert.deepEqual(phi.widestAmounts([], { ...view, chargesVnd: null }), { price: '0', fees: ['0', '0'], other: '0', vat: '0', amount: '0' });
+  // Sổ có Cước tàu: hai cột tách giá cũng tính; chưa đủ số để tách thì không kéo cột rộng ra.
+  const ocean = [{ unit_price_vnd: '40000000', domestic_vnd: '13500000', amount_vnd: '20000000', fee_lines: [line(40, '-20000000')] },
+    { unit_price_vnd: '40000000', domestic_vnd: null, amount_vnd: '40000000', fee_lines: [] }];
+  assert.deepEqual(phi.widestAmounts(ocean, { shownCols: [40, 'customs', 'domestic'], shownFeeIds: [40], oceanId: 40, chargesVnd: null }).fees, ['−20.000.000', '6.500.000', '13.500.000']);
+});
+
 test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, tháng cũ ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng, Cước tàu và hai cột tách giá đứng đầu', () => {
   const shared = [{ fee_type_id: 1 }, { fee_type_id: 2 }], own = [{ fee_type_id: 41, book: true }, { fee_type_id: 40, book: true, ocean: true }];
   const row = (types, domestic = null) => ({ domestic_vnd: domestic, fee_lines: types.map(type => ({ fee_type_id: type, amount_vnd: '1' })) });

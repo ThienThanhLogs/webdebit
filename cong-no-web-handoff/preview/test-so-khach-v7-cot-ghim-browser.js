@@ -54,9 +54,7 @@ test('Bảng cuộn ngang: Tab qua từng ô của một dòng, tới ô nào c�
   }))));
   for (const width of [800, 900, 1000]) {
     await page.setViewportSize({ width, height: 900 });
-    await reload(page);   // khổ này mở sẵn ở Đối soát
-    await page.locator('[data-recon="true"][aria-pressed="true"]').waitFor();
-    await page.locator('[data-recon="false"]').click();
+    await reload(page);
     await page.locator('.ledger-book.fee-over').waitFor();
     await first.locator('input[type="checkbox"]').focus();
     const walk = async key => {
@@ -79,11 +77,14 @@ test('Bảng cuộn ngang: Tab qua từng ô của một dòng, tới ô nào c�
 }, book));
 
 test('Bảng cuộn ngang: mở hộp phụ phí rồi Esc, cuộn tới đâu cũng không số nào bị cột ghim cắt đôi', async () => withPage(async ({ page }) => {
-  for (const width of [800, 1000, 1280]) {
+  for (const width of [800, 1000, 1120]) {   // cột rộng theo số nên từ 1265 bảng này vừa khung, không còn gì để cuộn
     await page.setViewportSize({ width, height: 900 });
-    await page.locator(`[data-recon="${width < 1100}"][aria-pressed="true"]`).waitFor();
+    // Sổ đang mở mà đổi bề ngang cửa sổ thì cột chia lại sau khoảng 0,15 giây: chờ mép cột ghim trùng mép một cột rồi mới mở hộp.
+    await page.waitForFunction(() => {
+      const pinned = document.querySelector('.fee-over .ledger-head th.amount-h')?.getBoundingClientRect().left;
+      return [...document.querySelectorAll('.ledger-head th:not(:last-child)')].some(th => Math.abs(th.getBoundingClientRect().right - pinned) <= 1);
+    });
     if (width < 1100) {
-      await page.locator('[data-recon="false"]').click();
       await page.locator('.ps-mark').click();
       await page.locator('.ps-pop').waitFor();
       await page.keyboard.press('Escape');
@@ -103,7 +104,6 @@ test('Bảng cuộn ngang: mở hộp phụ phí rồi Esc, cuộn tới đâu c
       dots += now.dots;
     }
     assert.ok(dots > 0, 'cuộn dở thì ô bị che ghi "…"');
-    if (width < 1100) await page.locator('[data-recon="true"]').click();
     if (width < 1100) await page.reload();
   }
   // Ô đang ghi "…" vẫn giữ số thật; bấm vào là cuộn tới đủ ô và hiện số.
@@ -113,7 +113,8 @@ test('Bảng cuộn ngang: mở hộp phụ phí rồi Esc, cuộn tới đâu c
 test('Màn rộng: tiêu đề VAT thẳng cột với số, tuyến dài hiện đủ cả nơi đi và nơi đến', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.locator('.ledger-book:not(.fee-over)').waitFor();
-  await page.waitForFunction(() => document.querySelector('.ledger-head')?.clientWidth > 1700);
+  // Chờ cột đã chia lại theo khung mới: bảng giãn ra trước, bề rộng từng cột đổi ở lượt đo kế.
+  await page.waitForFunction(() => [...document.querySelectorAll('.ledger-head col')].reduce((sum, col) => sum + Number.parseFloat(col.style.width), 0) > 1700);
   const seen = await page.evaluate(() => {
     const pad = cell => getComputedStyle(cell).paddingRight;
     return { head: pad(document.querySelector('.ledger-head th.vat-h')), body: [...document.querySelectorAll('.trip-list td.vat')].map(pad),

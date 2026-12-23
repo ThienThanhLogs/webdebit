@@ -17,6 +17,8 @@ Người dùng yêu cầu: chuyến mới từ Sheet **duyệt ngay ở hàng c�
 
 ## Hiệu lực và giới hạn
 
+**Cập nhật 23/12/2026:** thanh việc ở mục 3 thay bằng nút "Cần xử lý (n)" lọc bảng ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)); nút Duyệt vẫn ở hàng của chuyến.
+
 ĐÃ CHỐT theo yêu cầu người dùng. Không đổi luật tiền, không đổi đường ghi (`paste_sheet_rows`). Không còn nút duyệt cả lô trên sổ; máy vẫn tự duyệt chuyến chắc chắn. "Phụ phí PS cần xem" là việc riêng (PR sau).
 
 **Đối chiếu 28/11/2026:** ĐÃ TRIỂN KHAI trên `hao` 9/11/2026 qua `Deploy hao` (#367, release `442494b`), theo [nhật ký](../deploys/2026-11-09-ps-hoi.md). "Phụ phí PS cần xem" thành [`PS-HOI-01`](ps-hoi-01.md), lên `hao` cùng ngày.

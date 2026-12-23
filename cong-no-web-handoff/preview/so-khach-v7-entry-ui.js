@@ -1,26 +1,27 @@
-/* Sổ khách V7 bản live — Ghi phiếu thu tay (SO-GON-04, specs/v7-so-khach-ux-dot-2.md L2). Một nút "Ghi phiếu thu" ở đầu sổ
- * mở khung bên phải, cùng mẫu ngăn phụ phí: khung nằm ngoài #app nên vẽ lại sổ không mất chữ đang gõ. Enter ở ô Số tiền (hoặc
- * nút Xem lại) hiện bước xem lại, chưa gửi lệnh; nút Ghi phiếu mới gửi đúng một lệnh. Ghi xong: tháng của phiếu hiện chi tiết,
- * dòng phiếu tô 3 giây, băng kết quả ghi phần trừ nợ theo sổ vừa tải và nút "Hủy phiếu vừa ghi" (H3: mở dòng hủy phiếu có lý do
- * điền sẵn, người dùng tự bấm Hủy phiếu). Hình thức CẤN TRỪ đi hộp xác nhận của so-khach-v7-offset-ui.js. Tiền tính ở model
- * (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
+/* Sổ khách V7 bản live — hộp Ghi phiếu thu (SO-GON-04, SO-KHACH-MOT-TO-01 (8)). Hộp chặn giữa màn, hai bước trong cùng một khung;
+ * nằm ngoài #app nên vẽ lại sổ không mất chữ đang gõ. Enter ở ô nhập (hoặc nút Xem lại phiếu) chỉ sang bước xem lại, chưa gửi lệnh;
+ * nút Ghi phiếu mới gửi đúng một lệnh, cú bấm thứ hai của một lần bấm đúp thì bỏ qua. Ghi xong: tháng của phiếu hiện chi tiết, dòng
+ * phiếu tô 3 giây, băng kết quả ghi phần trừ nợ theo sổ vừa tải và nút "Hủy phiếu vừa ghi" (H3: hộp hủy phiếu có lý do điền sẵn,
+ * người dùng tự bấm Hủy phiếu). Hình thức CẤN TRỪ đi hộp xác nhận của so-khach-v7-offset-ui.js. Tiền tính ở model (ARCH-03).
+ * Kiểu dáng: so-khach-v7-phieu-thu.css. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).entry = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, methods, moneyText,
-    referenceFields, showNotice, submit } = ctx;
+    referenceFields, showNotice, submit, pasteStep } = ctx;
   // Khóa nháp ảnh chứng từ của khung (so-khach-v7-images-ui.js giữ ảnh theo khóa này tới khi phiếu ghi xong).
   const KEY = 'phieu-moi';
   const VOID_REASON = 'Ghi nhầm, hủy ngay sau khi ghi';
   let step = 'form';     // 'form' | 'review' | 'paste'
   let review = null;     // { date, method, amount, reference } đã kiểm, chờ bấm Ghi phiếu
   let saving = false;
-  let lastSaved = null;  // { pid, date, amount, duplicate, imageText, allocations, untilBook } cho băng kết quả
+  let lastSaved = null;  // { pid, date, amount, duplicate, imageText, todo, allocations, untilBook } cho băng kết quả
   let highlightPid = null;
-  const drawer = typeof document.createElement === 'function' ? document.createElement('aside') : null;
+  let reviewAt = 0;      // lúc sang bước xem lại, để nhận ra cú chạm thứ hai của một lần chạm đúp
+  const drawer = typeof document.createElement === 'function' ? document.createElement('div') : null;
   if (drawer) {
     drawer.className = 'entry-drawer';
     drawer.hidden = true;
-    drawer.setAttribute('aria-label', 'Ghi phiếu thu');
+    for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'entry-title']]) drawer.setAttribute(name, value);
     document.body.append(drawer);
   }
   const $ = selector => drawer.querySelector(selector);
@@ -29,209 +30,111 @@
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
 
-  const formHtml = () => `<header><h2>Ghi phiếu thu<small class="entry-customer"></small></h2><button type="button" class="entry-close">Đóng</button></header>
+  // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
+  function showBox(box, on) {
+    const page = document.documentElement;
+    if (on && box.hidden) page.classList.toggle('cn-dialog-gutter', window.innerWidth > page.clientWidth);
+    if (!on) page.classList.remove('cn-dialog-gutter');
+    page.classList.toggle('cn-dialog-open', on);
+    box.hidden = !on;
+  }
+  // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô); hộp Một lần chuyển cho nhiều sổ dùng cùng hàm, không có Cấn trừ.
+  const methodPicker = (cls, list) => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${list.map((method, index) =>
+    `<label><input type="radio" class="${cls}" name="${cls}" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
+  // Bước dán nhiều phiếu (so-khach-v7-entry-paste-ui.js) mượn khung, bước và tiêu điểm của hộp này.
+  const paste = pasteStep({ $, isOpen, showStep, closeBox: () => showBox(drawer, false), focusOpener });
+  const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu', paste: 'Dán nhiều phiếu thu' };
+  const formHtml = () => `<header><div><h2 id="entry-title"></h2><p class="entry-who"><span class="entry-customer"></span><b class="entry-kept" hidden>Nháp chưa ghi</b></p></div><button type="button" class="entry-close">Đóng</button></header>
     <div class="entry-body"><div class="entry-form">
       <p class="entry-note entry-from" hidden></p>
-      <p class="entry-note entry-kept" hidden>Nháp chưa ghi</p>
-      <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="receipt-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button></span></label>
-      <span class="entry-month-hint" role="status"></span>
-      <span class="cell-error receipt-date-error" role="status"></span>
-      <label class="entry-unknown"><input type="checkbox" class="receipt-unknown"> Không rõ ngày trả</label>
-      <label class="entry-field entry-month" hidden><span>Tháng khách trả</span><select class="receipt-month" aria-label="Tháng khách trả"></select></label>
-      <span class="entry-symbolic-hint" role="status"></span>
-      <span class="cell-error receipt-month-error" role="status"></span>
-      <label class="entry-field"><span>Hình thức</span><select class="receipt-method" aria-label="Hình thức">${methods.map(method => `<option value="${escape(method)}">${escape(CongNoFormat.methodLabel(method))}</option>`).join('')}</select></label>
+      <div class="entry-field"><label for="entry-amount">Số tiền</label><div class="entry-cash"><input id="entry-amount" class="receipt-amount" placeholder="0" inputmode="numeric" autocomplete="off"></div>
+        <div class="entry-notes"><span class="cell-error receipt-amount-error" role="status"></span><span class="entry-amount-hint" role="status"></span></div></div>
+      <div class="entry-field"><span>Hình thức</span>${methodPicker('receipt-method', methods)}</div>
       <div class="offset-slot"></div>
-      <label class="entry-field"><span>Số tiền (VND)</span><input class="receipt-amount" aria-label="Số tiền trả" inputmode="numeric" autocomplete="off"></label>
-      <span class="entry-amount-hint" role="status"></span>
-      <span class="cell-error receipt-amount-error" role="status"></span>
-      <label class="entry-field"><span>Ghi chú</span><input class="receipt-reference" aria-label="Ghi chú" maxlength="500" placeholder="Tùy chọn" autocomplete="off"></label>
-      <div class="entry-images"></div>
-      <div class="entry-more"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button></div>
-      <div class="entry-actions"><button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
-    </div><div class="entry-review" role="region" aria-label="Xem lại phiếu thu trước khi ghi" hidden></div>
-    <div class="entry-paste" role="region" aria-label="Dán nhiều phiếu thu" hidden>
-      <p class="entry-hint">Chép từ Sheet các cột theo thứ tự <b>Ngày trả · Số tiền · Hình thức · Ghi chú</b> (Hình thức để trống là Thu tiền; hai cột sau không bắt buộc), rồi dán vào ô dưới. Mỗi dòng một phiếu của sổ này.</p>
-      <textarea class="paste-receipts" aria-label="Bảng phiếu thu dán vào" rows="6" spellcheck="false"></textarea>
-      <div class="paste-preview" role="status"></div>
-      <p class="cell-error paste-error" role="alert"></p>
-      <div class="entry-actions"><button type="button" class="paste-back">Quay lại</button><button type="button" class="paste-save" disabled>Ghi phiếu</button></div>
-    </div></div>`;
+      <div class="entry-field"><label class="entry-day-name" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+        <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
+        <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
+      <div class="entry-field"><label for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" maxlength="500" autocomplete="off"></div>
+      <div class="entry-field"><span>Chứng từ</span><div class="entry-images"></div></div>
+      <div class="entry-actions"><details class="entry-more"><summary>Thao tác khác</summary><div class="entry-more-menu"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button></div></details>
+        <button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại phiếu</button></div>
+    </div><div class="entry-review" role="group" aria-label="Phiếu thu chờ ghi" hidden></div>
+    ${paste.html}</div>`;
   const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
-  // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ, nên khung có nút Xóa nháp khi còn gì chưa ghi, và mở lại thì nói nháp được giữ tới bao giờ.
+  // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ, nên hộp có nút Xóa nháp khi còn gì chưa ghi, và mở lại thì đầu hộp nói còn nháp.
   let kept = false;
-  const hasDraft = () => [...drawer.querySelectorAll('.receipt-date,.receipt-amount,.receipt-reference')].some(box => box.value.trim())
-    || $('.receipt-unknown').checked || $('.receipt-method').value !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
+  // Ngày thu điền sẵn hôm nay. Chưa ai sửa (autoDay) thì không tính là nháp, và mở lại sau nửa đêm thì theo ngày mới.
+  let autoDay = true;
+  const fillDay = () => { autoDay = true; $('.receipt-date').value = dateText(ctx.todayIso()); };
+  const method = () => $('.receipt-method:checked').value;
+  const hasDraft = () => ['.receipt-amount', '.receipt-reference', ...(autoDay ? [] : ['.receipt-date'])].some(box => $(box).value.trim())
+    || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
   const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft(); paintMonthHint(); } };
+  const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
   function showStep(next) {
     step = next;
-    $('.entry-form').hidden = next !== 'form';
-    $('.entry-review').hidden = next !== 'review';
-    $('.entry-paste').hidden = next !== 'paste';
+    if (next === 'review') reviewAt = performance.now();
+    closeMenu();
+    $('#entry-title').textContent = TITLES[next];
+    $('.entry-kept').hidden = !kept || next !== 'form';
+    for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review'], ['paste', '.entry-paste']]) $(selector).hidden = next !== name;
+    $('.entry-body').scrollTop = 0;
   }
 
-  // PHIEU-WEB-01 mục 3: dán nhiều phiếu vào sổ này. Đọc bảng ở model (parseReceiptPaste), xem trước từng dòng và tổng còn nợ
-  // trước → sau; còn dòng lỗi thì không ghi. Ghi bằng chuỗi lệnh của sổ (api.submitSeries, như dán cột giá): mỗi phiếu một lệnh
-  // record_receipt, lệnh sau dùng phiên bản lệnh trước; lỗi thì dừng, các dòng chưa ghi ở lại trong ô; mất mạng thì Thử lại ở
-  // khung (hay ở đầu sổ) gửi lại đúng lệnh đó (không ghi hai lần).
-  let pasteBusy = false;
-  // Xác nhận theo số dòng của bảng đang dán: số nghi nhầm đơn vị đã kiểm (`pasteOk`), dòng có thể đã ghi mà người vẫn muốn ghi
-  // (`pasteDup`). Dán lại hay sửa ô thì xóa, hỏi lại từ đầu.
-  const pasteOk = new Set(), pasteDup = new Set();
-  function pastePlan() {
-    const plan = model.parseReceiptPaste($('.paste-receipts').value, ctx.todayIso(), { receipts: ctx.snapshot?.receipts ?? [] });
-    // Dòng có thể đã ghi: mặc định không ghi (người bấm "Vẫn ghi" mới ghi). Số nghi nhầm đơn vị: phải bấm "Đúng số này".
-    plan.send = plan.rows.filter(row => !row.duplicate || pasteDup.has(row.line));
-    plan.unchecked = plan.send.filter(row => row.doubt && !pasteOk.has(row.line));
-    return plan;
-  }
-  function pasteRow(row) {
-    const marks = [
-      row.duplicate ? `<label class="paste-flag"><input type="checkbox" class="paste-dup" data-line="${row.line}"${pasteDup.has(row.line) ? ' checked' : ''}> Vẫn ghi: ${row.duplicate.line
-        ? `giống dòng ${row.duplicate.line} trong bảng này (cùng số tiền, ghi chú, ngày gần nhau)`
-        : `có thể đã ghi rồi (${escape(row.duplicate.pid ?? 'phiếu')} cùng số tiền, ngày ${escape(dateText(row.duplicate.date))})`}</label>` : '',
-      row.doubt && (!row.duplicate || pasteDup.has(row.line)) ? `<label class="paste-flag"><input type="checkbox" class="paste-ok" data-line="${row.line}"${pasteOk.has(row.line) ? ' checked' : ''}> Đúng số này. ${escape(row.doubtText)}</label>` : '',
-    ].filter(Boolean).join('');
-    const skipped = row.duplicate && !pasteDup.has(row.line);
-    // Ngày bằng chữ cạnh ngày số (review #676 lần 2): bảng ghi tháng/ngày mà cả hai phần ≤ 12 máy không nhận ra, người nhìn chữ thì thấy.
-    const day = `${Number(row.date.slice(8))} tháng ${Number(row.date.slice(5, 7))}`;
-    return `<li${skipped ? ' class="paste-skip"' : ''}>Dòng ${row.line}: ${escape(dateText(row.date))} <span class="paste-day">(${day})</span>${row.maybeSwapped ? ' <b class="paste-date-mark">(kiểm ngày/tháng)</b>' : ''} · <b>${fmt(row.amountVnd.toString())} đ</b> · ${escape(CongNoFormat.methodLabel(row.method))}${row.reference ? ` · ${escape(row.reference)}` : ''}${skipped ? ' · <b>không ghi</b>' : ''}${marks}</li>`;
-  }
-  function paintPaste() {
-    const plan = pastePlan(), box = $('.paste-preview'), save = $('.paste-save');
-    $('.paste-error').textContent = '';
-    if (!$('.paste-receipts').value.trim()) { box.innerHTML = ''; save.disabled = true; save.textContent = 'Ghi phiếu'; return; }
-    const total = plan.send.reduce((sum, row) => sum + row.amountVnd, 0n);
-    const money = model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, total.toString());
-    // Cảnh báo ngày chỉ hiện khi bảng có dấu hiệu tháng/ngày; không có thì bỏ dấu "(kiểm ngày/tháng)" ở từng dòng cho đỡ rối.
-    const swapped = plan.warnings.some(text => text.includes('tháng/ngày'));
-    for (const row of plan.rows) row.maybeSwapped &&= swapped;
-    box.innerHTML = (plan.errors.length ? `<ul class="paste-errors">${plan.errors.map(text => `<li>${escape(text)}</li>`).join('')}</ul><p class="entry-note">Sửa các dòng lỗi trên Sheet rồi chép, dán lại. Còn dòng lỗi thì chưa ghi phiếu nào.</p>` : '')
-      + plan.warnings.map(text => `<p class="entry-note paste-warn">${escape(text)}</p>`).join('')
-      + (plan.rows.length ? `<p class="paste-sum">${plan.send.length} phiếu, tổng <b>${fmt(total.toString())} đ</b>. Tổng còn nợ: ${CongNoFormat.money(money.beforeVnd, { unit: true })} → <b>${CongNoFormat.money(money.afterVnd, { unit: true })}</b>.</p><ol class="paste-rows">${plan.rows.map(pasteRow).join('')}</ol>` : '')
-      + (plan.unchecked.length ? `<p class="entry-note">Bấm "Đúng số này" ở dòng ${plan.unchecked.map(row => row.line).join(', ')} rồi mới ghi được.`
-        + (plan.unchecked.length > 1 ? ' <button type="button" class="paste-ok-all">Đúng cả bảng</button>' : '') + '</p>' : '');
-    // Khóa bản xem trước: lúc bấm Ghi, danh sách và sổ phải đúng như bản người đang nhìn (review #676 lần 2).
-    pasteShown = { sig: pasteSig(plan), version: ctx.snapshot?.version ?? null };
-    save.disabled = Boolean(plan.errors.length) || !plan.send.length || Boolean(plan.unchecked.length) || pasteBusy;
-    save.textContent = plan.send.length ? `Ghi ${plan.send.length} phiếu` : 'Ghi phiếu';
-  }
-  let pasteShown = null;
-  const pasteSig = plan => JSON.stringify(plan.send.map(row => [row.line, row.date, row.method, row.amountVnd.toString(), row.reference]));
-  async function savePaste() {
-    if (pasteBusy) return;
-    const plan = pastePlan();
-    if (plan.errors.length || !plan.send.length || plan.unchecked.length) return;
-    if (!pasteShown || pasteShown.sig !== pasteSig(plan) || pasteShown.version !== (ctx.snapshot?.version ?? null)) {
-      // Sổ hay bảng đổi sau bản xem trước: không ghi theo danh sách khác cái người đã đọc. Vẽ lại bản xem trước, người bấm lại.
-      paintPaste();
-      $('.paste-error').textContent = 'Sổ vừa thay đổi sau bản xem trước. Xem lại danh sách và số trước → sau rồi bấm Ghi lần nữa.';
-      return;
-    }
-    if (api.hasPending()) { $('.paste-error').textContent = 'Còn thao tác khác chưa xong hoặc chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi bấm Ghi.'; return; }
-    const lines = $('.paste-receipts').value.replace(/\r\n?/g, '\n').split('\n');
-    pasteBusy = true;
-    $('.paste-save').disabled = true;
-    let outcome;
-    try {
-      outcome = await api.submitSeries('receipt', plan.send.map(row => ({ date: row.date, method: row.method, amount_vnd: row.amountVnd.toString(),
-        ...(row.reference ? { reference: row.reference } : {}) })), 'phiếu');
-    } catch (error) { $('.paste-error').textContent = error.message; $('.paste-save').disabled = false; return; }
-    finally { pasteBusy = false; }
-    pasteOk.clear(); pasteDup.clear();
-    settlePaste(outcome, plan.send, lines);
-  }
-  // Kết quả chuỗi ghi: xong thì đóng khung; bị từ chối thì để lại dòng chưa ghi; chưa rõ thì xóa ô dán (chuỗi còn giữ ở sổ) và
-  // cho Thử lại ngay trong khung: gửi lại đúng lệnh chưa rõ rồi ghi nốt các dòng sau, không ghi hai lần.
-  function settlePaste(outcome, rows, lines) {
-    if (outcome?.status === 'saved') {
-      $('.paste-receipts').value = '';
-      paintPaste();
-      showStep('form');
-      drawer.hidden = true;
-      ctx.showMonth(monthKey(rows[rows.length - 1].date));
-      root.querySelector('.entry-open')?.focus({ preventScroll: true });
-      return;
-    }
-    if (outcome?.status === 'stopped') {
-      // Dòng đã ghi rời khỏi ô; dòng lỗi và các dòng sau ở lại để sửa rồi ghi tiếp (không ghi lại dòng đã lưu).
-      const failed = rows[outcome.done];
-      $('.paste-receipts').value = lines ? rows.slice(outcome.done).map(row => lines[row.line - 1]).join('\n') : '';
-      paintPaste();
-      $('.paste-error').textContent = `Đã ghi ${outcome.done}/${outcome.total} phiếu. Dòng ${failed.line} (${dateText(failed.date)}, ${fmt(failed.amountVnd.toString())} đ) không ghi được: ${String(outcome.result?.message || 'máy chủ từ chối').replace(/\.$/, '')}.${lines ? ' Các dòng chưa ghi còn trong ô.' : ' Dán lại từ dòng này.'}`;
-      $('.paste-receipts').focus();
-      return;
-    }
-    pasteRetry = rows;
-    $('.paste-receipts').value = '';
-    paintPaste();
-    $('.paste-error').innerHTML = `Đã ghi ${outcome?.done ?? 0}/${rows.length} phiếu; phiếu tiếp theo chưa rõ đã lưu (mất kết nối). Bấm Thử lại: máy ghi nốt các dòng còn lại, không ghi hai lần. Đừng dán lại. <button type="button" class="paste-retry">Thử lại</button>`;
-    $('.paste-retry').focus();
-  }
-  let pasteRetry = null;   // các dòng của chuỗi chưa rõ, để báo kết quả sau Thử lại
-  async function retryPaste() {
-    if (!pasteRetry || pasteBusy) return;
-    const rows = pasteRetry;
-    pasteBusy = true;
-    $('.paste-retry').disabled = true;
-    try { await api.retry(); } catch (error) {
-      // Thử lại lỗi (lệnh khác đang chạy, mất mạng nữa): giữ nút Thử lại, chuỗi vẫn chưa rõ.
-      $('.paste-error').innerHTML = `${escape(error.message)} Phiếu tiếp theo vẫn chưa rõ đã lưu. <button type="button" class="paste-retry">Thử lại</button>`;
-      return;
-    } finally { pasteBusy = false; }
-    if (api.lastOutcome()?.status === 'unknown') {
-      $('.paste-error').innerHTML = 'Vẫn chưa rõ phiếu đã lưu chưa (mất kết nối). Bấm Thử lại lần nữa: phiếu không bị ghi hai lần. <button type="button" class="paste-retry">Thử lại</button>';
-      $('.paste-retry').focus();
-      return;
-    }
-    pasteRetry = null;
-    settlePaste(api.lastOutcome(), rows, null);
-  }
   async function open() {
     if (!drawer || !active()) return;
     // Phiếu chưa rõ đã có kết quả ở đầu sổ trong lúc khung đóng: xử lý trước (đã lưu thì hiện băng kết quả, không mở khung trống
     // rồi xóa mất phiếu người dùng gõ tiếp).
     if (own && api.pendingKey() !== own.key && await resolveOwn()) return;
     if (!drawer.firstChild) drawer.innerHTML = formHtml();
+    if (autoDay) fillDay();
     $('.entry-customer').textContent = live.customerName(customerId) ?? '';
-    drawer.hidden = false;
-    $('.entry-kept').hidden = !kept || step !== 'form';
+    showBox(drawer, true);
     paintImages();
     showStep(step);
-    (step === 'review' ? $('.entry-review .entry-sum') : step === 'paste' ? $('.paste-receipts')
-      : $(`.${$('.receipt-date').value || $('.receipt-unknown').checked ? 'receipt-amount' : 'receipt-date'}`)).focus();
+    $(step === 'review' ? '.entry-sum' : step === 'paste' ? '.paste-receipts' : '.receipt-amount').focus();
   }
-  // SK-C2: sang bước xem lại thì tiêu điểm vào câu tóm tắt, không vào nút Ghi phiếu: Enter, Enter theo thói quen Sheet không
+  // Trả tiêu điểm về nút vừa mở hộp: nút cuối khối phiếu thu, hoặc nút ở dải tháng khi khối đó đã cuộn qua. Không cuộn trang.
+  let opener = '.entry-open';
+  function focusOpener() {
+    for (const selector of [opener, '.entry-open']) {
+      const node = root.querySelector(selector);
+      node?.focus({ preventScroll: true });
+      if (node && document.activeElement === node) return;
+    }
+  }
+  // SK-C2: sang bước xem lại thì tiêu điểm vào bản tóm tắt, không vào nút Ghi phiếu: Enter, Enter theo thói quen Sheet không
   // ghi tiền khi người gõ chưa đọc dòng trước → sau. Muốn ghi phải Tab tới Ghi phiếu (hay bấm), rồi Enter.
   const focusReview = () => $('.entry-sum')?.focus();
-  // Số đã hiểu có nhóm nghìn hiện ngay dưới ô khi gõ (SK-N10); chưa đọc được thì để trống, lỗi chỉ báo khi bấm Xem lại.
+  // Số đã hiểu có nhóm nghìn hiện ngay dưới ô khi gõ (SK-N10). Chưa đọc được thì để trống, lỗi chỉ báo khi bấm Xem lại; chữ trong ô
+  // đã đúng dạng đó rồi thì không nhắc lại.
   const paintAmountHint = () => {
-    const shown = model.readMoneyInput($('.receipt-amount').value);
-    $('.entry-amount-hint').textContent = shown ? `Hiểu là ${shown} đ` : '';
+    const typed = $('.receipt-amount').value.trim(), shown = model.readMoneyInput(typed);
+    $('.entry-amount-hint').textContent = shown && shown !== typed ? `Hiểu là ${shown} đ` : '';
   };
-  // "Không rõ ngày trả": ô ngày tắt, hiện ô chọn tháng (12 tháng tới tháng hiện tại, chưa chọn sẵn để không ghi nhầm tháng) và
-  // câu ngày sẽ ghi. Bỏ chọn thì về ô ngày như cũ.
+  // "Không rõ ngày": ô ngày nhường chỗ cho ô chọn tháng (12 tháng tới tháng hiện tại, chưa chọn sẵn để không ghi nhầm tháng) và câu
+  // ngày sẽ ghi. Bỏ chọn thì về ô ngày như cũ.
   function paintUnknown() {
     const unknown = $('.receipt-unknown').checked, select = $('.receipt-month');
-    $('.receipt-date').disabled = unknown;
-    $('.entry-today').disabled = unknown;
-    $('.entry-month').hidden = !unknown;
+    $('.receipt-date').disabled = $('.receipt-date').hidden = unknown;
+    select.hidden = !unknown;
+    $('.entry-day-name').textContent = unknown ? 'Tháng thu' : 'Ngày thu';
     if (unknown) {   // dựng lại mỗi lần đánh dấu: trang mở qua nửa đêm ngày 1 vẫn có tháng mới (review #671)
       const today = ctx.todayIso();
       let n = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
       const months = Array.from({ length: 12 }, () => { const key = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; n -= 1; return key; });
-      select.innerHTML = '<option value="">Chọn tháng…</option>' + months.map(key => `<option value="${key}">Tháng ${monthLabel(key)}</option>`).join('');
+      select.innerHTML = '<option value="">Chọn tháng</option>' + months.map(key => `<option value="${key}">Tháng ${monthLabel(key)}</option>`).join('');
     }
     if (!unknown) select.value = '';
     $('.receipt-date-error').textContent = '';
     $('.receipt-month-error').textContent = '';
     paintSymbolicHint();
   }
-  const paintMonthHint = () => {   // SO-DOI-SOAT-01: phiếu vào sổ theo tháng của ngày trả; khác tháng đang xem thì nói ngay dưới ô ngày
-    const shown = ctx.snapshot && ctx.shownMonthKey(ctx.snapshot);
+  const paintMonthHint = () => {   // SO-DOI-SOAT-01: phiếu vào sổ theo tháng của ngày thu; khác tháng đang xem thì nói ngay dưới ô ngày
+    const shown = ctx.snapshot && ctx.shownMonthKey(ctx.snapshot), unknown = $('.receipt-unknown').checked;
     let key = $('.receipt-month').value;
-    if (!$('.receipt-unknown').checked) try { key = monthKey(model.parseCellEdit('event_date', $('.receipt-date').value, null)); } catch { /* ngày đang gõ dở */ }
-    $('.entry-month-hint').textContent = key && shown && key !== shown ? `Phiếu vào T${monthLabel(key)}, đang xem T${monthLabel(shown)}` : '';
+    if (!unknown) try { key = monthKey(model.parseCellEdit('event_date', $('.receipt-date').value, null)); } catch { /* ngày đang gõ dở */ }
+    $('.entry-month-hint').textContent = key && shown && key !== shown ? `${unknown ? 'Đ' : `Phiếu vào T${monthLabel(key)}, đ`}ang xem T${monthLabel(shown)}` : '';
   };
   const paintSymbolicHint = () => {
     const month = $('.receipt-unknown').checked && $('.receipt-month').value;
@@ -239,83 +142,83 @@
   };
   function close() {
     if (!isOpen()) return;
-    drawer.hidden = true;
-    if (step === 'review' && !own) { review = null; showStep('form'); }   // phiếu chưa rõ: giữ bước xem lại của đúng phiếu đó
+    ctx.closeDraftImage?.();
+    showBox(drawer, false);
+    if (step === 'review' && !own && !saving) { review = null; showStep('form'); }   // phiếu đang gửi hay chưa rõ: giữ bước xem lại của đúng phiếu đó
     kept = hasDraft();
-    root.querySelector('.entry-open')?.focus();
+    focusOpener();
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô chọn sổ cấn trừ tự ẩn).
   function resetForm() {
-    for (const box of drawer.querySelectorAll('.receipt-date,.receipt-amount,.receipt-reference')) box.value = '';
+    for (const box of drawer.querySelectorAll('.receipt-amount,.receipt-reference')) box.value = '';
+    fillDay();
     for (const box of drawer.querySelectorAll('.cell-error,.entry-amount-hint')) box.textContent = '';
     $('.entry-from').hidden = true;
     $('.receipt-unknown').checked = false;
     paintUnknown();
-    const method = $('.receipt-method');
-    if (method.value !== methods[0]) { method.value = methods[0]; method.dispatchEvent(new Event('change', { bubbles: true })); }
+    const first = $('.receipt-method');
+    if (!first.checked) { first.checked = true; first.dispatchEvent(new Event('change', { bubbles: true })); }
     review = null;
-    showStep('form');
     kept = false;
-    $('.entry-kept').hidden = true;
+    showStep('form');
     paintDraft();
   }
+  const FUTURE_DAY = 'Ngày thu không được sau hôm nay.';
   function fieldError(field, text) {
     $(`.${field}-error`).textContent = text;
     $(`.${field}`).focus();
   }
 
-  // Bước 1 → bước xem lại: kiểm ngày, số tiền; chưa gửi lệnh nào.
+  // Bước 1 → bước xem lại: kiểm số tiền rồi ngày, đúng thứ tự trên hộp; chưa gửi lệnh nào.
   async function next() {
-    const form = $('.entry-form');
+    const form = $('.entry-form'), how = method(), unknown = $('.receipt-unknown').checked;
     for (const box of form.querySelectorAll('.cell-error')) box.textContent = '';
-    const method = $('.receipt-method').value;
     // CẤN TRỪ: phần cấn trừ kiểm và mở hộp xác nhận của nó; "Ngoài sổ" thì đi tiếp như phiếu thường.
-    if (method === 'CẤN TRỪ' && $('.receipt-unknown').checked) { fieldError('receipt-month', 'Cấn trừ cần ngày cụ thể. Bỏ chọn "Không rõ ngày trả" rồi gõ ngày.'); return; }
-    if (method === 'CẤN TRỪ' && await ctx.startOffset(form)) return;
+    if (how === 'CẤN TRỪ' && unknown) { fieldError('receipt-month', 'Cấn trừ cần ngày cụ thể: bỏ tích "Không rõ ngày".'); return; }
+    if (how === 'CẤN TRỪ' && await ctx.startOffset(form)) return;
     let date, amount;
-    const unknown = $('.receipt-unknown').checked;
-    if (unknown) {
-      // PHIEU-WEB-01: không rõ ngày trả thì ngày tượng trưng của tháng khách trả (cuối tháng, không sau hôm nay), cùng luật máy Sheet.
-      if (!$('.receipt-month').value) { fieldError('receipt-month', 'Chọn tháng khách trả.'); return; }
-      date = CongNoFormat.symbolicDate($('.receipt-month').value, ctx.todayIso());
-    } else {
-      if (!$('.receipt-date').value.trim()) { fieldError('receipt-date', 'Nhập ngày trả, hoặc chọn Không rõ ngày trả.'); return; }
-      try { date = model.parseCellEdit('event_date', $('.receipt-date').value, null); }
-      catch { fieldError('receipt-date', 'Ngày trả phải dạng dd/mm/yyyy.'); return; }
-      if (date > ctx.todayIso()) { fieldError('receipt-date', 'Ngày trả không được sau hôm nay.'); return; }
-    }
     if (!$('.receipt-amount').value.trim()) { fieldError('receipt-amount', 'Nhập số tiền khách trả.'); return; }
     try { amount = moneyText($('.receipt-amount').value); } catch { fieldError('receipt-amount', model.MONEY_INPUT_HELP); return; }
     if (amount === '0') { fieldError('receipt-amount', 'Số tiền phải lớn hơn 0.'); return; }
+    if (unknown) {
+      // PHIEU-WEB-01: không rõ ngày thì ngày tượng trưng của tháng khách trả (cuối tháng, không sau hôm nay), cùng luật máy Sheet.
+      if (!$('.receipt-month').value) { fieldError('receipt-month', 'Chọn tháng khách trả.'); return; }
+      date = CongNoFormat.symbolicDate($('.receipt-month').value, ctx.todayIso());
+    } else {
+      if (!$('.receipt-date').value.trim()) { fieldError('receipt-date', 'Nhập ngày thu, hoặc tích "Không rõ ngày".'); return; }
+      try { date = model.parseCellEdit('event_date', $('.receipt-date').value, null); }
+      catch { fieldError('receipt-date', 'Ngày thu phải dạng dd/mm/yyyy.'); return; }
+      if (date > ctx.todayIso()) { fieldError('receipt-date', FUTURE_DAY); return; }
+    }
     const reference = referenceFields(form).reference ?? null;
-    review = { date, method, amount, symbolic: unknown, reference: unknown ? CongNoFormat.symbolicReference(reference) : reference };
+    review = { date, method: how, amount, symbolic: unknown, reference: unknown ? CongNoFormat.symbolicReference(reference) : reference };
     paintReview();
     showStep('review');
     focusReview();
   }
-  // Bước xem lại (H5): phiếu nằm ở tháng của ngày trả; tổng còn nợ trước → sau từ model; phân bổ từng tháng do server quyết định
-  // nên chỉ hiện sau khi ghi.
+  // Bước xem lại (H5): từng ô vừa điền, đứng đúng chỗ của nó ở bước trước; còn nợ trước → sau (từ model) ngay trên nút ghi. Phân bổ từng
+  // tháng do server quyết định nên chỉ hiện sau khi ghi.
   function paintReview() {
-    const data = ctx.snapshot;
+    const data = ctx.snapshot, credit = value => String(value).startsWith('-');
     const plan = model.planReceiptPreview(data.total_outstanding_vnd, review.amount);
-    const key = monthKey(review.date);
-    const images = drawer.querySelectorAll('.entry-images .image-thumb').length;
+    const key = monthKey(review.date), images = ctx.imageEntryCount?.(KEY) ?? 0;
     // Phiếu nghi trùng (PHIEU-TRUNG-01): sổ đã có phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày. Tính lại mỗi lần vẽ (sổ đổi
     // dưới tay thì có thể có phiếu mới); "Vẫn ghi" gắn với đúng phiếu đã hiện, phiếu nghi trùng khác thì hỏi lại.
     const dup = model.nearReceipt(data.receipts ?? [], review.amount, review.date);
     review.dup = dup ? dup.pid ?? String(dup.id) : null;
-    const dupNote = dup ? CongNoFormat.receiptNote(dup.reference, dup.date).label : '';
-    $('.entry-review').innerHTML = `<p class="entry-sum" tabindex="-1">Ghi phiếu <b>${fmt(review.amount)} đ</b> · ${escape(CongNoFormat.methodLabel(review.method))} · ngày ${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}, nằm ở tháng ${monthLabel(key)}.</p>`
-      + (review.symbolic ? '<p class="entry-note">Không rõ ngày trả: ghi ngày cuối tháng (không sau hôm nay), ghi chú có chữ "ngày tượng trưng". Biết ngày thật thì sửa ngày ở dòng phiếu.</p>' : '')
-      + `<p>Tổng còn nợ: ${CongNoFormat.money(plan.beforeVnd, { unit: true })} → <b>${CongNoFormat.money(plan.afterVnd, { unit: true })}</b>.</p>`
-      + (plan.creditVnd > 0n ? `<p class="entry-note">Sau phiếu này khách dư ${CongNoFormat.money(plan.creditVnd, { unit: true })}.</p>` : '')
-      + (review.reference ? `<p>Ghi chú: ${escape(review.reference)}</p>` : '')
-      + (images ? `<p>Kèm ${images} ảnh chứng từ.</p>` : '')
-      + (dup ? `<label class="paste-flag entry-dup"><input type="checkbox" class="entry-dup-ok"${review.dupOk === review.dup ? ' checked' : ''}> Vẫn ghi: có thể đã ghi rồi (${escape(review.dup)} cùng số tiền, ngày ${escape(dateText(dup.date))}${dup.method ? ` · ${escape(CongNoFormat.methodLabel(dup.method))}` : ''}${dupNote ? ` · ${escape(dupNote)}` : ''}). Chỉ bấm khi đây là một lần trả khác.</label>` : '')
-      // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải bấm "Đúng số này" mới ghi.
-      + (model.receiptDoubt(review.amount) ? `<label class="paste-flag entry-doubt"><input type="checkbox" class="entry-doubt-ok"${review.doubtOk ? ' checked' : ''}> Đúng số này. ${escape(model.receiptDoubtText(review.amount))}</label>` : '')
-      + '<p class="entry-hint">Phần trừ nợ từng tháng hiện ngay sau khi ghi.</p><p class="cell-error entry-error" role="alert"></p>'
-      + '<div class="entry-actions"><button type="button" class="entry-back">Sửa lại</button><button type="button" class="receipt-save">Ghi phiếu</button></div>';
+    const dupFacts = dup ? [dateText(dup.date), dup.method && CongNoFormat.methodLabel(dup.method), CongNoFormat.receiptNote(dup.reference, dup.date).label].filter(Boolean) : [];
+    const fact = (name, value, cls = '') => `<div${cls}><dt>${name}</dt><dd>${value || CongNoFormat.BLANK}</dd></div>`;
+    const ask = (name, ticked, title, why) => `<label class="entry-ask ${name}"><input type="checkbox" class="${name}-ok"${ticked ? ' checked' : ''}><b>${title}</b><small>${escape(why)}</small></label>`;
+    // Khách dư sau phiếu: chữ "Khách dư" thay dấu trừ, như đầu sổ.
+    const debt = value => credit(value) ? `Khách dư ${CongNoFormat.money(String(value).slice(1))}` : CongNoFormat.money(value);
+    $('.entry-review').innerHTML = `<dl class="entry-sum" tabindex="-1">${fact('Số tiền', `${fmt(review.amount)} <small>đ</small>`, ' class="is-money"')}${fact('Hình thức', escape(CongNoFormat.methodLabel(review.method)))}`
+      + fact('Ngày thu', `${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}${key === ctx.shownMonthKey(data) ? '' : ` · vào sổ T${monthLabel(key)}`}`)
+      + `${fact('Ghi chú', escape(review.reference ?? ''))}${fact('Chứng từ', images ? `${images} ảnh` : '')}</dl>`
+      + (dup ? ask('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', `Đã có ${review.dup} cùng số tiền, ngày ${dupFacts.join(' · ')}`) : '')
+      // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải tích "Đúng số này" mới ghi.
+      + (model.receiptDoubt(review.amount) ? ask('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
+      + `<p class="cell-error entry-error" role="alert"></p><div class="entry-foot"><p class="entry-due"><span>Còn nợ hiện tại ${ctx.openTag(data)}</span><span class="entry-change">${debt(plan.beforeVnd)}<span class="sr-only"> sau phiếu này: </span><i aria-hidden="true">→</i><b>${debt(plan.afterVnd)}</b></span></p>`
+      + '<div class="entry-actions"><button type="button" class="entry-back">Sửa lại</button><button type="button" class="receipt-save">Ghi phiếu</button></div></div>';
   }
 
   // Phiếu của khung này "chưa rõ đã lưu" (mất mạng khi ghi): giữ khóa lệnh và nội dung phiếu đó. Khung chỉ cho Thử lại đúng
@@ -328,14 +231,14 @@
   // nháp đính vào đúng phiếu đó, băng kết quả); bị từ chối thì nói rõ, giữ phiếu để xem lại rồi ghi lại. Không gửi lại tự động.
   async function resolveOwn() {
     // Lệnh khác đang chạy hay chưa rõ: chưa xử lý (đính ảnh nháp vào phiếu lúc này sẽ bị từ chối mà nháp đã xóa).
-    if (api.hasPending()) { $('.entry-error').textContent = 'Đang có thao tác khác chưa xong. Chờ xong (hay bấm Thử lại ở đầu sổ) rồi bấm lại.'; return false; }
+    if (api.hasPending()) { $('.entry-error').textContent = 'Đang có thao tác khác chưa xong. Chờ xong rồi bấm lại (cần Thử lại thì đóng hộp này, bấm nút ở đầu sổ).'; return false; }
     const result = api.outcomeOf(own.key), sent = own.sent;
     own = null;
     if (result?.status === 'saved') { await done(sent, result.result); return true; }
     if (!result) {
       // Không còn biết kết quả: xóa phiếu khỏi khung để không gửi lại bằng một cú bấm (gửi lại là khóa mới, có thể thành hai phiếu).
       resetForm();
-      $('.receipt-date-error').textContent = 'Chưa biết kết quả phiếu vừa gửi. Kiểm tra danh sách phiếu thu; chưa có thì nhập lại.';
+      $('.receipt-amount-error').textContent = 'Chưa biết kết quả phiếu vừa gửi. Kiểm tra danh sách phiếu thu; chưa có thì nhập lại.';
       return false;
     }
     if (result.status === 'stale') paintReview();
@@ -350,36 +253,42 @@
       else $('.entry-error').innerHTML = ownWaiting;
       return;
     }
-    // Phiếu nghi trùng (PHIEU-TRUNG-01, cùng luật dán nhiều phiếu): phải bấm "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
+    // Phiếu nghi trùng (PHIEU-TRUNG-01, cùng luật dán nhiều phiếu): phải tích "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
     if (review.dup && review.dupOk !== review.dup) {
-      $('.entry-error').textContent = `Sổ đã có ${review.dup} cùng số tiền trong vòng ${model.RECEIPT_DUPLICATE_DAYS} ngày. Kiểm lại; là lần trả khác thì bấm "Vẫn ghi" rồi mới ghi.`;
+      $('.entry-error').textContent = 'Tích "Vẫn ghi, đây là lần trả khác" thì mới ghi được.';
       $('.entry-dup-ok')?.focus();
       return;
     }
-    // Số nghi nhầm đơn vị (receiptDoubt, cùng luật dán nhiều phiếu): phải bấm "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
-    // xem lại, sổ đổi rồi vẽ lại bước xem lại thì không phải bấm lại.
+    // Số nghi nhầm đơn vị (receiptDoubt, cùng luật dán nhiều phiếu): phải tích "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
+    // xem lại, sổ đổi rồi vẽ lại bước xem lại thì không phải tích lại.
     if (model.receiptDoubt(review.amount) && !review.doubtOk) {
-      $('.entry-error').textContent = 'Số tiền nằm ngoài khoảng thường gặp. Kiểm lại rồi bấm "Đúng số này" trước khi ghi.';
+      $('.entry-error').textContent = 'Tích "Đúng số này" thì mới ghi được.';
       $('.entry-doubt-ok')?.focus();
       return;
     }
     // Còn lệnh khác chưa rõ kết quả (hay chuỗi giá đang ghi): không gửi phiếu. Gửi thì sổ từ chối, mà khung này lại tưởng
     // phiếu là lệnh "chưa rõ" và Thử lại ở đây sẽ chạy tiếp lệnh kia rồi báo đã ghi phiếu.
     if (api.hasPending()) {
-      $('.entry-error').textContent = 'Còn thao tác khác chưa xong hoặc chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi bấm Ghi phiếu.';
+      $('.entry-error').textContent = 'Còn thao tác khác chưa xong hoặc chưa rõ đã lưu. Đóng hộp này (chữ đã gõ vẫn giữ), xong việc đó (nút Thử lại ở đầu sổ) rồi ghi phiếu.';
       return;
     }
     saving = true;
-    const button = $('.receipt-save');
-    button.disabled = true;
+    // Đang gửi thì khóa cả Sửa lại; mạng chậm quá nửa giây thì nút nói đang ghi, để hộp không trông như đứng hình.
+    const button = $('.receipt-save'), label = button.textContent, locked = [button, $('.entry-back')];
+    for (const node of locked) node.disabled = true;
+    const slow = setTimeout(() => { button.textContent = 'Đang ghi…'; }, 500);
     const sent = review;
     try {
       const result = await submit('receipt', { date: sent.date, method: sent.method, amount_vnd: sent.amount,
         ...(sent.reference ? { reference: sent.reference } : {}) });
       await settle(sent, result);
     } finally {
+      clearTimeout(slow);
       saving = false;
-      if (button.isConnected) button.disabled = false;
+      button.textContent = label;
+      for (const node of locked) node.disabled = false;
+      // Nút bị khóa thì mất tiêu điểm: chưa ghi được thì trả về bản tóm tắt, để phím vẫn ở trong hộp.
+      if (isOpen() && step === 'review' && !drawer.contains(document.activeElement)) focusReview();
     }
   }
   // Kết quả lệnh ghi: lưu được thì xong; ngày sau hôm nay về ô Ngày; sổ đổi thì xem lại số mới; mất mạng thì Thử lại cùng lệnh
@@ -390,7 +299,7 @@
     // Có kết quả dứt khoát mà không lưu (bị từ chối): phiếu này không còn "chưa rõ", lần Ghi phiếu sau là phiếu mới.
     if (outcome?.status !== 'unknown' && !api.hasPending()) own = null;
     result ??= outcome?.result;
-    if (result?.error === 'FUTURE_RECEIPT_DATE') { review = null; showStep('form'); fieldError('receipt-date', result.message || 'Ngày trả không được sau hôm nay.'); return; }
+    if (result?.error === 'FUTURE_RECEIPT_DATE') { review = null; showStep('form'); fieldError('receipt-date', FUTURE_DAY); return; }
     if (outcome?.status === 'stale') { paintReview(); $('.entry-error').textContent = 'Sổ vừa thay đổi. Xem lại số rồi bấm Ghi phiếu lần nữa.'; return; }
     const box = $('.entry-error');
     if (outcome?.status === 'unknown' || api.hasPending()) {
@@ -404,31 +313,47 @@
   async function done(sent, result) {
     own = null;
     const pid = result?.pid ?? null;
-    const imageText = pid ? await ctx.afterReceiptSaved?.(KEY, pid) ?? '' : '';
+    const images = pid ? await ctx.afterReceiptSaved?.(KEY, pid) : null;
     resetForm();
-    drawer.hidden = true;
+    // Người dùng đã tự đóng hộp từ lúc còn đang gửi để làm việc khác: không đổi tháng, không kéo tiêu điểm khỏi ô đang gõ.
+    const here = isOpen();
+    showBox(drawer, false);
     highlightPid = pid;
-    lastSaved = { pid, date: sent.date, amount: sent.amount, duplicate: Boolean(result?.duplicate_reference), imageText,
+    lastSaved = { pid, date: sent.date, amount: sent.amount, duplicate: Boolean(result?.duplicate_reference), imageText: images?.text ?? '',
+      todo: Boolean(images?.todo || result?.duplicate_reference),
       allocations: Array.isArray(result?.allocations) ? result.allocations : [], untilBook: true };
     showNotice('');   // băng kết quả thay câu "Đã lưu."
-    ctx.showMonth(monthKey(sent.date));
+    if (here) ctx.showMonth(monthKey(sent.date));
     paintStrip();
+    countStrip();
     markJustSaved();
-    root.querySelector('.entry-open')?.focus({ preventScroll: true });
+    if (here) focusOpener();
   }
-  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ, màn chật thì giữ băng. Cuộn tức thì: cuộn mượt thì lệnh sau mất tác dụng.
+  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ. Cuộn tức thì: cuộn mượt thì lệnh cuộn sau đó mất tác dụng.
   function markJustSaved() {
     if (!highlightPid || typeof root.querySelector !== 'function') return;
     const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
     if (!row) return;
     highlightPid = null;
-    ctx.openPays();
+    ctx.openPays(row);
     row.classList.add('just-saved');
-    for (const node of [row, root.querySelector('.saved-strip')]) node?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
   }
 
-  // Băng kết quả ngay dưới đầu sổ: phần trừ nợ lấy từ phiếu trong sổ vừa tải (đúng số server); phiếu đã hủy thì băng tự tắt.
+  // Băng kết quả nổi ở đáy màn nên bảng không nhảy chỗ: phần trừ nợ lấy từ phiếu trong sổ vừa tải (đúng số server). Phiếu đã hủy thì băng
+  // tắt; không ai bấm thì sau 12 giây băng tự tắt, đang rê chuột hay đứng ở nút của băng thì chờ. Hủy phiếu lúc nào cũng còn ở ⋯ của phiếu.
+  // Băng còn việc cho người (ảnh chưa lưu, ghi chú hay ảnh trùng phiếu khác) thì ở lại tới khi bấm Đóng: không chỗ nào khác báo lại.
+  const STRIP_MS = 12000;
+  let stripTimer = 0;
+  function countStrip() {
+    clearTimeout(stripTimer);
+    if (lastSaved?.todo) return;
+    stripTimer = setTimeout(() => {
+      if (root.querySelector('.saved-strip:is(:hover,:focus-within)')) { countStrip(); return; }
+      lastSaved = null; paintStrip();
+    }, STRIP_MS);
+  }
   function paintStrip() {
     root.querySelector('.saved-strip')?.remove();
     if (!lastSaved || typeof root.querySelector !== 'function') return;
@@ -457,32 +382,32 @@
   }
 
   root.addEventListener('click', event => {
-    if (event.target.closest('.entry-open')) { open(); return; }
+    const from = event.target.closest('.entry-open,.recap-open');
+    if (from) { opener = from.matches('.recap-open') ? '.recap-open' : '.entry-open'; open(); return; }
     if (event.target.closest('.saved-close')) { lastSaved = null; paintStrip(); return; }
     const undo = event.target.closest('.saved-void');
     if (undo) voidJustSaved(undo.dataset.pid);
   });
   if (drawer) {
+    // Nút Ghi phiếu đứng đúng chỗ nút Xem lại phiếu: cú thứ hai của một lần bấm đúp (chạm đúp trên điện thoại) không được ghi phiếu.
+    const slipped = event => event.detail > 1 || (event.pointerType === 'touch' && event.timeStamp - reviewAt < 500);
     drawer.addEventListener('click', async event => {
+      if (!event.target.closest('.entry-more')) closeMenu();
       const button = event.target.closest('button');
       if (!button || button.disabled) return;
       if (button.matches('.entry-close')) close();
-      else if (button.matches('.entry-today')) { $('.receipt-date').value = dateText(ctx.todayIso()); $('.receipt-date-error').textContent = ''; paintDraft(); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-next')) await next();
-      else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-date').focus(); }
-      else if (button.matches('.entry-paste-open')) { showStep('paste'); paintPaste(); $('.paste-receipts').focus(); }
-      else if (button.matches('.paste-back')) { showStep('form'); $('.entry-paste-open').focus(); }
-      else if (button.matches('.paste-save')) await savePaste();
-      else if (button.matches('.paste-ok-all')) { for (const row of pastePlan().unchecked) pasteOk.add(row.line); paintPaste(); $('.paste-save').focus(); }
-      else if (button.matches('.paste-retry')) await retryPaste();
+      else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
+      else if (button.matches('.entry-paste-open')) { showStep('paste'); paste.paint(); $('.paste-receipts').focus(); }
+      else if (button.closest('.entry-paste')) await paste.click(button);
       else if (button.matches('.entry-split')) {
         // PHIEU-WEB-01 mục 2: một lần chuyển cho nhiều sổ mở khung riêng, mang theo chữ đang gõ; khung này về trống và đóng.
         // Phiếu chưa rõ đã lưu thì xử lý trước, như nút Sửa lại.
         if (own) { if (api.pendingKey() !== own.key) await resolveOwn(); else $('.entry-error').innerHTML = ownWaiting; return; }
-        const seed = { date: $('.receipt-unknown').checked ? '' : $('.receipt-date').value.trim(), method: $('.receipt-method').value,
+        const seed = { date: $('.receipt-unknown').checked ? '' : $('.receipt-date').value.trim(), method: method(),
           amount: $('.receipt-amount').value.trim(), reference: $('.receipt-reference').value.trim() };
         resetForm();
-        drawer.hidden = true;
+        showBox(drawer, false);
         ctx.openSplit(seed);
       }
       else if (button.matches('.entry-back')) {
@@ -490,7 +415,7 @@
         if (own) { if (api.pendingKey() !== own.key) await resolveOwn(); else $('.entry-error').innerHTML = ownWaiting; return; }
         review = null; showStep('form'); $('.receipt-amount').focus();
       }
-      else if (button.matches('.receipt-save')) await save();
+      else if (button.matches('.receipt-save')) { if (!slipped(event)) await save(); }
       else if (button.matches('.entry-retry')) {
         // Lệnh đang chờ không còn là phiếu của khung (đã xong ở đầu sổ, hay là lệnh khác): không chạy lệnh đó từ đây.
         if (!own || retrying) return;
@@ -507,34 +432,28 @@
       if (event.key === 'Escape') {
         if (drawer.querySelector('.offset-picker')) return;   // Esc đóng danh sách chọn sổ trước (offset-ui)
         event.preventDefault();
+        if (ctx.closeDraftImage?.()) return;                  // rồi tới ảnh đang xem lớn cạnh hộp
+        if (closeMenu()) { $('.entry-more>summary').focus(); return; }
+        if (saving) return;
         if (step === 'review' && own) {   // như nút Sửa lại: phiếu chưa rõ không về bước nhập
           if (api.pendingKey() !== own.key) await resolveOwn(); else $('.entry-error').innerHTML = ownWaiting;
           return;
         }
         if (step === 'review') { review = null; showStep('form'); $('.receipt-amount').focus(); }
-        else if (step === 'paste') { showStep('form'); $('.entry-paste-open').focus(); }
+        else if (step === 'paste') { showStep('form'); $('.entry-more>summary').focus(); }
         else close();
         return;
       }
       if (event.key !== 'Enter') return;
-      if (event.target.matches('.receipt-date')) { event.preventDefault(); $('.receipt-amount').focus(); return; }
-      if (event.target.matches('.receipt-amount,.receipt-reference')) { event.preventDefault(); await next(); }
+      if (event.target.matches('.receipt-amount,.receipt-method,.receipt-date,.receipt-month,.receipt-unknown,.receipt-reference')) { event.preventDefault(); await next(); }
     });
     drawer.addEventListener('input', event => {
       // Sửa ô thì lỗi cũ của ô đó tắt ngay (không đợi lần Xem lại sau); số tiền hiện số đã hiểu có nhóm nghìn.
-      if (event.target.matches('.paste-receipts')) { pasteOk.clear(); pasteDup.clear(); paintPaste(); return; }
+      if (event.target.closest('.entry-paste')) { paste.input(event.target); return; }
       if (event.target.matches('.entry-doubt-ok') && review) { review.doubtOk = event.target.checked; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.entry-dup-ok') && review) { review.dupOk = event.target.checked ? review.dup : null; $('.entry-error').textContent = ''; return; }
-      if (event.target.matches('.paste-ok,.paste-dup')) {
-        const set = event.target.matches('.paste-ok') ? pasteOk : pasteDup, line = Number(event.target.dataset.line);
-        if (event.target.checked) set.add(line); else set.delete(line);
-        paintPaste();
-        drawer.querySelector(`.${event.target.className}[data-line="${line}"]`)?.focus();
-        return;
-      }
-      if (event.target.matches('.receipt-date')) $('.receipt-date-error').textContent = '';
+      if (event.target.matches('.receipt-date')) { autoDay = false; $('.receipt-date-error').textContent = ''; }
       if (event.target.matches('.receipt-amount')) { $('.receipt-amount-error').textContent = ''; paintAmountHint(); }
-      if (event.target.matches('.receipt-date') && event.target.value.length === 10) $('.receipt-amount').focus();
       paintDraft();
     });
     drawer.addEventListener('change', event => {
@@ -571,14 +490,16 @@
     await open();
     if (step !== 'form' || own) return;
     resetForm();
-    if (/^\d{4}-\d\d-\d\d$/.test(draft.date ?? '') && draft.date <= ctx.todayIso()) $('.receipt-date').value = dateText(draft.date);
+    // Nháp không có ngày đọc được thì để trống cho người gõ, không lấy ngày hôm nay điền sẵn.
+    autoDay = false;
+    $('.receipt-date').value = /^\d{4}-\d\d-\d\d$/.test(draft.date ?? '') && draft.date <= ctx.todayIso() ? dateText(draft.date) : '';
     if (/^[1-9][0-9]*$/.test(draft.amount ?? '')) $('.receipt-amount').value = fmt(draft.amount);
     $('.receipt-reference').value = String(draft.reference ?? '').slice(0, 500);
     paintAmountHint();
     const note = $('.entry-from');
     note.textContent = draft.nguon === 'hoi-dap'
-      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại.'
-      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
+      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại phiếu.'
+      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại phiếu.';
     note.hidden = false;
     paintDraft();
     $('.receipt-amount').focus();
@@ -590,11 +511,13 @@
     if (!isOpen()) open();
     return KEY;
   }
+  // Ảnh của phiếu đang nhập xem lớn cạnh hộp, trong cùng hộp chặn: vừa nhìn ảnh vừa gõ số (so-khach-v7-images-ui.js).
+  const entryBox = () => drawer;
   // Cấn trừ ghi xong (so-khach-v7-offset-ui.js): khung về trống và đóng.
   function afterOffsetSaved() {
     if (!drawer?.firstChild) return;
     resetForm();
-    drawer.hidden = true;
+    showBox(drawer, false);
   }
-  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, afterOffsetSaved });
+  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, showBox, methodPicker, afterOffsetSaved });
 };
