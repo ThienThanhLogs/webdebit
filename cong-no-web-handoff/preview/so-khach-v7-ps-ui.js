@@ -181,14 +181,17 @@
     const pop = root.querySelector('.ps-pop');
     const anchor = markOf(openKey);
     if (!pop || !anchor) return;
-    const body = pop.querySelector('.ps-pop-body');
+    // Hộp không che thanh bảng chuyến ("Đến cont tiếp" bấm được khi hộp đang mở): trần là mép dưới thanh.
+    const strip = root.querySelector('.trip-toolbar')?.getBoundingClientRect();
+    placeAtCell(pop, pop.querySelector('.ps-pop-body'), anchor, strip && strip.bottom > 0 ? strip.bottom + 8 : 8);
+  }
+  // Đặt một hộp nổi cạnh ô đã mở nó, có mũi nhọn chỉ vào ô; body là phần tự cuộn khi thiếu chỗ, ceiling là mép trên không được vượt.
+  // Khung Chi tiết phụ phí dùng chung.
+  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling) => {
     const rect = anchor.getBoundingClientRect();
     body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
-    // Hộp không che thanh bảng chuyến ("Đến cont tiếp" bấm được khi hộp đang mở): trần là mép dưới thanh. Mở xuống dưới ô; không đủ chỗ
-    // thì lên trên; màn thấp mà dòng nằm giữa, hai phía đều thiếu, thì sang trái ô để hàng nút không bị cắt.
-    const strip = root.querySelector('.trip-toolbar')?.getBoundingClientRect();
-    const ceiling = strip && strip.bottom > 0 ? strip.bottom + 8 : 8;
+    // Mở xuống dưới ô; không đủ chỗ thì lên trên; màn thấp mà dòng nằm giữa, hai phía đều thiếu, thì sang trái ô để hàng nút không bị cắt.
     const floor = innerHeight - 8;
     const below = floor - (rect.bottom + 8), above = rect.top - 8 - ceiling;
     const side = height <= below ? 'down' : height <= above ? 'up' : rect.left - 8 - width >= 8 ? 'left' : above > below ? 'up' : 'down';
@@ -204,7 +207,7 @@
     pop.dataset.side = side;
     pop.style.setProperty('--tip-at', side === 'left' ? `${Math.max(12, Math.min(middle - top, tall - 12))}px`
       : `${Math.max(12, Math.min(rect.left + rect.width / 2 - left, width - 12))}px`);
-  }
+  };
   function renderPop() {
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
     const items = openKey && asked.byRow.get(openKey);

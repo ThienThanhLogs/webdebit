@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
 // mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa) và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
+// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới) và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
 // không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
@@ -107,6 +107,12 @@ BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
+BanThu.on('POST', '/api/v7/fee-types', body => {
+  const type = { id: Math.max(...feeTypes.map(item => item.id)) + 1, name: body.name.trim(), kind: body.kind, sign: 'positive', system_key: null, active: true,
+    sort: Math.max(...feeTypes.map(item => item.sort)) + 1 };
+  feeTypes.push(type);
+  return type;
+});
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
 // Giấy nhớ của khách (GHI-CHU-KHACH-01): ghi, gỡ, thêm ảnh được ngay trên bản thử; tải lại trang thì về các tờ này.
 const marks = [
