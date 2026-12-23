@@ -968,3 +968,9 @@ test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ g
   assert.equal(model.legacyShown(null, { vat_vnd: '5' }), null);
   assert.equal(model.tripVat, undefined);   // trang không tự tính VAT: xem trước và số trên sổ đều của máy chủ
 });
+
+test('Mức VAT của một tháng: theo mốc cuối tới tháng đó, chưa có mốc thì 8%', () => {
+  const settings = [{ from_month: '2027-01-01', rate_pct: 10 }, { from_month: '2026-07-01', rate_pct: 8 }];
+  assert.deepEqual(['2026-06', '2026-07', '2026-12', '2027-01', '2027-05'].map(month => phi.vatRateAt(settings, month)), [8, 8, 8, 10, 10]);
+  assert.equal(phi.vatRateAt(undefined, '2026-12'), 8);
+});

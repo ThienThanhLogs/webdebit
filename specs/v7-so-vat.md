@@ -149,10 +149,11 @@ file `.rollback.sql` bỏ bảng và hàm.
 
 Người dùng chê hộp trước: chọn tháng khó dùng, và không tự đặt được khoản nào chịu VAT, khoản nào không. Bản bấm thử (dữ liệu giả) thay ba cách tính bằng danh sách khoản. Phần này thay mục "Hộp VAT 8%" ở trên nếu được chốt.
 
-- **Bố cục (người dùng chọn 23/12/2026):** bảng khoản × tháng, bấm hoặc kéo qua ô để tính VAT như Excel, không còn bước chọn tháng. Kiểu khung bên phải đã bỏ. Mỗi ô chỉ là có hay không, không ghi tiền trong bảng; tiền ở chân hộp: VAT 8% và Còn nợ, trước → sau.
+- **Bố cục (người dùng chọn 23/12/2026):** bảng khoản × tháng, bấm hoặc kéo qua ô để tính VAT như Excel, không còn bước chọn tháng. Kiểu khung bên phải đã bỏ. Mỗi ô chỉ là có hay không, không ghi tiền. Chân hộp chỉ có nút Lưu: hai số VAT và Còn nợ, trước → sau, người dùng bảo bỏ 23/12/2026; số mới thấy ở sổ ngay sau khi lưu.
 - **Tháng:** mỗi tháng một cột có vạch dọc hai bên, năm ghi ở hàng trên, vạch đậm giữa hai năm và trước cột "Về sau" (các tháng sau tháng hiện tại). Chỉ ô được bấm mới đổi. Bấm tên khoản là cả hàng, bấm tên tháng là cả chuyến của tháng đó.
+- **Mức VAT:** hàng đầu của bảng, mỗi tháng 8% hoặc 10%, bấm hoặc kéo để đổi, riêng với các ô khoản. Người dùng hỏi 23/12/2026 cho trường hợp VAT tăng năm sau. Mức 8% theo Nghị quyết 204/2025/QH15 chỉ tới hết 31/12/2026; tới 14/12/2026 chưa thấy văn bản gia hạn. Đặt "Về sau" thành 10% là từ tháng 1/2027; tháng cũ giữ 8%. Tên cột VAT của bảng chuyến ghi mức của tháng đang xem. Thay điểm 6 của `VAT-SO-01` nếu được chốt.
 - **Khoản chịu VAT:** Đơn giá, từng loại phụ phí có trong sổ, và một dòng cho loại phí thêm sau này.
 - **Bảo hiểm và Cước tàu trả hộ:** đổi từ luật cứng thành mặc định. Luôn có trong danh sách, mặc định không tích, ghi lý do cạnh tên; người dùng tích được. Đổi điểm 4 của `VAT-SO-01` và điểm 1 của `CUOC-TAU-TRA-HO-01`, nên cần người dùng chốt trước khi sửa phép tính.
 - **Các sổ đang có VAT:** chuyển đúng cách tính cũ sang bộ khoản tương ứng, nợ không đổi một đồng; đối soát tổng từng sổ trước và sau.
 
-Còn phải làm khi được chốt: SQL và migration (một phép tính cho chuyến web lẫn dòng sổ gốc), API xem trước và lưu, cột VAT, giấy báo nợ, câu Lịch sử, bot Hỏi đáp, bộ test trình duyệt của hộp VAT và harness PostgreSQL. Phần phụ phí của dòng sổ gốc không tách được theo loại thì theo dòng "loại phí thêm sau này".
+Còn phải làm khi được chốt: SQL và migration (một phép tính cho chuyến web lẫn dòng sổ gốc; `customer_vat.rate_pct` đã có, lệnh lưu đang ghi cứng 8), mức 8 viết cứng ở `so-khach-v7-phi-model.js`, `debit-note-v4.js`, API xem trước và lưu, cột VAT, giấy báo nợ, câu Lịch sử, bot Hỏi đáp, bộ test trình duyệt của hộp VAT và harness PostgreSQL. Phần phụ phí của dòng sổ gốc không tách được theo loại thì theo dòng "loại phí thêm sau này".

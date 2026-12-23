@@ -135,6 +135,13 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview };
+  /** Mức VAT (%) của sổ ở một tháng: mốc cuối có from_month ≤ tháng; chưa có mốc nào thì 8.
+   * @param {any[] | undefined} settings @param {string} monthKey */
+  function vatRateAt(settings, monthKey) {
+    const past = (settings ?? []).filter(row => String(row.from_month).slice(0, 7) <= monthKey);
+    return Number(past.sort((a, b) => String(a.from_month).localeCompare(String(b.from_month))).at(-1)?.rate_pct ?? 8);
+  }
+
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview, vatRateAt };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;

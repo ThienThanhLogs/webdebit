@@ -47,7 +47,7 @@
   let cellKeys = [];
   let showShipper = true;
   let showConsignee = false;   // CONSIGNEE-01: cột Consignee sau Shipper, chỉ ở sổ máy chủ gửi phần `consignee`
-  let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
+  let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột VAT (tên kèm mức của tháng đang xem) trước Thành tiền
   const shipperCell = html => showShipper ? html : '';
   const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
@@ -62,7 +62,7 @@
     const price = ownIds.includes('customs') ? model.PACKAGE_PRICE : 'Đơn giá';
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), ...(consignee ? ['Consignee'] : []), 'Ngày chuyến', 'Tuyến',
       price, ...ownNames, 'Khác',
-      ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
+      ...(vat ? [`VAT ${texts.vatRate ?? 8}%`] : []), 'Thành tiền'];
     // GHI-CHU-CHUYEN-01: tên của từng cột, để ghi chú bám đúng cột khi cột dời, ẩn hay thêm. Cột STT không ghi chú được.
     cellKeys = ['', 'container', 'carrier', ...(shipper ? ['shipper'] : []), ...(consignee ? ['consignee'] : []), 'event_date', 'route', 'unit_price_vnd',
       ...ownNames.map((_, index) => typeof ownIds[index] === 'number' ? `fee:${ownIds[index]}` : ownIds[index] ?? ''), 'other_fee_vnd', ...(vat ? ['vat_vnd'] : []), 'amount_vnd'];
@@ -515,7 +515,7 @@
       // Chữ và số của tháng đang xem, để chia bề ngang cột vừa chữ (so-khach-v7-chia-cot.js).
       const shownTrips = shownRows.filter(row => row.kind !== 'receipt'), now = shownTrips.map(row => row.current ?? row);
       const waiting = [...shipperRows.filter(ofMonth), ...(data.booking_missing?.items ?? []).filter(row => monthKey(row.date) === shownKey)];   // dòng chờ vào sổ
-      const textsOf = () => ({ rows: shownTrips.length, containers: [...now, ...waiting].map(row => row.container),
+      const textsOf = () => ({ vatRate: model.vatRateAt(data.vat, shownKey), rows: shownTrips.length, containers: [...now, ...waiting].map(row => row.container),
         days: shownTrips.map(row => shortDay(dayOf(row) ? dateText(dayOf(row)) : sheetDay(row.display?.raw_date))),
         carriers: now.map(row => row.carrier), routes: now.map(row => [row.origin, row.destination]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),

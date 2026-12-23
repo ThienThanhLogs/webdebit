@@ -114,14 +114,15 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .vat-table thead tr>*{position:sticky;top:28px;z-index:2;border-bottom-color:var(--control-line)}.vat-table .vat-years>*{top:0;height:28px;border-bottom-color:var(--line);color:var(--ink-2);font-size:13px;text-align:left}
 .vat-years span{position:sticky;left:200px;padding:0 8px}
 .vat-table tr>:first-child{position:sticky;left:0;z-index:1;width:200px;min-width:200px;max-width:200px;padding:0 12px 0 16px;border-left:0;border-right:1px solid var(--control-line);text-align:left;white-space:normal}.vat-table tr>:nth-child(2){border-left:0}.vat-table thead tr>:first-child{z-index:3;color:var(--ink-2);font-size:13px}
-.vat-table small{margin-left:6px;color:var(--ink-2);font-size:13px}.vat-table tr:has([aria-pressed="true"])>th small{color:var(--warning)}
+.vat-table small{margin-left:6px;color:var(--ink-2);font-size:13px}.vat-table tr:has([aria-pressed="true"]:not(.vat-rate))>th small{color:var(--warning)}
 .vat-table button{width:100%;height:100%;border:0;border-radius:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .vat-table [data-row]{width:auto;padding:0;text-align:left}.vat-table [data-col]{padding:0 8px}.vat-table :is([data-row],[data-col]):hover,.vat-table [data-col].is-over{background:var(--control-hover)}
 .vat-table [data-col][aria-current]{color:var(--debt-ink);font-weight:600}
 .vat-cell{display:grid;place-items:center;color:var(--accent-ink);font-size:16px;font-weight:600}.vat-cell:hover{box-shadow:inset 0 0 0 2px var(--control-line)}
 .vat-cell[aria-pressed="true"]{background:var(--heat-2)}.vat-cell[aria-pressed="true"]::before{content:"✓"}
 .vat-table button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
-.vat-due{display:grid;grid-template-columns:auto 1fr;flex:1;align-self:center;gap:0 12px;margin:0;font-variant-numeric:tabular-nums;line-height:20px}.vat-due dt{color:var(--ink-2)}.vat-due dd{margin:0}.vat-due i{margin:0 6px;font-style:normal}.vat-due b{font-weight:600}.vat-due.is-waiting{opacity:.5}
+.vat-cell.vat-rate{font-size:14px;font-weight:400;color:var(--ink-2)}.vat-cell.vat-rate[aria-pressed="true"]{background:none;color:var(--ink);font-weight:600}.vat-cell.vat-rate::before{content:none}
+.vat-table tbody tr:first-child>*{border-bottom-color:var(--control-line)}
 .debit-open{min-height:34px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit;font-size:14px;font-weight:400}
 .debit-dialog{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:24px;background:var(--scrim)}.debit-dialog[hidden]{display:none}
 .debit-panel{width:1240px;max-width:calc(100vw - 24px);height:calc(100vh - 40px);display:flex;flex-direction:column;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
