@@ -144,7 +144,8 @@ function ledger(world) {
       counted_differs: row.current?.unit_price_vnd != null && BigInt(row.current.counted_vnd) !== BigInt(row.current.unit_price_vnd) + feeSum(row.fee_lines ?? []) })), sheet_sync: world.sheetSync,
     ...(world.psFees ? { ps_fees: world.psFees } : {}),
     ...(world.bookingMissing ? { booking_missing: world.bookingMissing } : {}), ...(world.sheetRoad ? { sheet_road: world.sheetRoad } : {}),
-    ...(world.consignee !== undefined ? { consignee: world.consignee } : {}), ...(world.vessel !== undefined ? { vessel: world.vessel } : {}) };
+    ...(world.consignee !== undefined ? { consignee: world.consignee } : {}), ...(world.vessel !== undefined ? { vessel: world.vessel } : {}),
+    ...(world.shipOrder !== undefined ? { ship_order: world.shipOrder } : {}) };
 }
 
 // Lệnh phụ phí giả: một đích (chuyến web / dòng sổ gốc); tháng khóa và dòng sổ gốc chưa có đơn giá bị chặn như server.
@@ -541,7 +542,13 @@ async function withPage(fn, setup = () => {}) {
       return;
     }
     if (url.pathname === '/api/v7/hoi' && req.method === 'GET') { send(200, { bat: false }); return; }   // HOI-WEB-01: ô hỏi đáp tắt, không phải lệnh sổ
-    if (url.pathname === '/api/v7/ledger') { world.reads++; send(200, ledger(world)); return; }
+    if (url.pathname === '/api/v7/ledger') {
+      world.reads++;
+      const body = ledger(world);
+      if (url.searchParams.get('book') === '1') delete body.ship_order;   // lượt đọc ngay sau khi ghi không có phần chiếu, như máy chủ thật
+      send(200, body);
+      return;
+    }
     // MO-SO-NHANH-02: Lịch sử đọc riêng như server thật. world.eventsFail: lỗi một lần để thử nút Thử lại.
     if (url.pathname === '/api/v7/ledger/events') {
       world.eventReads = (world.eventReads ?? 0) + 1;
