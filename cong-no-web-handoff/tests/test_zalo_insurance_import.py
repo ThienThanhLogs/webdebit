@@ -186,7 +186,8 @@ class ExtractTests(unittest.TestCase):
         # The web still asks for the same container and the same booking on one trip: this only adds a booking to ask for.
         for bill, bookings in (("FAKE2000000001", ["2000000001"]), ("FAKESGNA20000001", ["SGNA20000001"]),
                                ("MAUU1000101", []),                              # a container number, not a bill
-                               ("2000000001", []), ("039G200001", []), ("FAKE20000/01", []), (None, [])):
+                               ("2000000001", []), ("12342000000001", []), ("039G2000000001", []),   # no carrier code
+                               ("FAKE2000000001/02", []), (None, [])):
             with self.subTest(bill=bill):
                 self.scan({200: {**self.cert(11000), "bl_no": bill}})
                 self.assertEqual(self.bookings, [bookings])

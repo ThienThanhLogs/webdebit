@@ -57,6 +57,22 @@ class InsurancePostingTests(unittest.TestCase):
         self.assertEqual(self.candidates(trips=[self.trip, self.trip | {"id": 2}]), [])
         self.assertEqual(self.candidates(rows=[self.row, self.row | {"sha256": "b" * 64}]), [])
 
+    def test_another_good_certificate_of_the_container_without_a_trip_holds_the_fee(self):
+        # A bill of lading names the booking for its own certificate only, so the web cannot see the two as one trip's.
+        other = self.row | {"sha256": "b" * 64, "cert_no": "A2", "amount_vnd": 220, "cert_total_vnd": 220,
+                            "cert_vat_vnd": 20, "cert_premium_vnd": 200}
+        for bookings in ([], ["B9"]):                       # no bill read, or a bill the carrier numbered on its own
+            with self.subTest(bookings=bookings):
+                self.assertEqual(self.candidates(rows=[self.row, other | {"bookings": bookings}]), [])
+        for case in ({"container": "FAKE2", "bookings": []},                    # another container
+                     {"bookings": [], "status": "review"},                      # not a usable certificate
+                     {"bookings": [], "amount_vnd": None}):
+            with self.subTest(case=case):
+                self.assertEqual(len(self.candidates(rows=[self.row, other | case])), 1)
+        # The container made two trips: the other certificate has a trip of its own to belong to.
+        earlier = self.trip | {"id": 2, "booking": "B2"}
+        self.assertEqual(len(self.candidates(rows=[self.row, other | {"bookings": []}], trips=[self.trip, earlier])), 1)
+
 
 class FakeDB:
     """Committed ledger state: trips by id, one version per book, idempotency rows like sokhach."""
