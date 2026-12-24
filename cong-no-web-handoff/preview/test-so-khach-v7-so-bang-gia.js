@@ -35,7 +35,7 @@ test('bảng giá đổi gì: xóa một đợt và bỏ ngày kết thúc đề
 });
 
 test('giá TT không áp cho ai: chỉ giá TT bắt đầu hay đổi mà chưa có shipper nào; giá khách đổi, giá TT dừng hay nơi đi đổi tên thì không', () => {
-  const table = (tt_shippers, ...periods) => ({ tt_shippers, periods: periods.map(([valid_from, valid_to, ...rates]) => ({ valid_from, valid_to, rates: rates.map(([location, tier, unit_price_vnd]) => ({ location, destination: '', tier, unit_price_vnd })) })) });
+  const table = (tt_shippers, ...periods) => ({ tt_shippers, periods: periods.map(([valid_from, valid_to, ...rates]) => ({ valid_from, valid_to, rates: rates.map(([location, tier, unit_price_vnd, destination = '']) => ({ location, destination, tier, unit_price_vnd })) })) });
   const now = [['NOI A', 'khach', '60'], ['NOI A', 'tt', '70']], old = table([], ['2026-10-10', null, ...now]);
   const asks = (...periods) => ttForNobody(old, table([], ...periods));
   assert.equal(asks(['2026-10-10', null, now[0], ['NOI A', 'tt', '66']]), true, 'đổi giá TT');
@@ -54,6 +54,8 @@ test('giá TT không áp cho ai: chỉ giá TT bắt đầu hay đổi mà chưa
   assert.equal(ttForNobody(two('70', '72'), one(['NOI B', 'tt', '70'])), true, 'bỏ một nơi, nơi đã có đổi sang đúng giá đó');
   assert.equal(ttForNobody(one(...now, ['NOI B', 'khach', '50']), one(now[0], ['NOI B', 'khach', '50'], ['NOI B', 'tt', '70'])), true, 'dời giá TT sang nơi đã có trong bảng');
   assert.equal(ttForNobody(old, one(now[0], ['NOI B', 'tt', '70'])), true, 'nơi cũ còn trong bảng thì không phải đổi tên');
+  assert.equal(asks(['2026-09-01', null, ['NOI B', 'khach', '60'], ['NOI B', 'tt', '70']]), true, 'đổi tên và dời ngày: giá TT có hiệu lực thêm ngày');
+  assert.equal(ttForNobody(one(...now, ['NOI A', 'tt', '75', 'KHO 1']), one(...now, ['NOI B', 'tt', '75', 'KHO 1'])), false, 'đổi tên hàng có nơi đến riêng, giá chung của nơi cũ còn nguyên');
 });
 
 test('bảng giá đổi gì: giá đang dùng bị dừng, giá đã hết hạn dùng lại, và ngày kết thúc đổi ở đợt trùng ngày bắt đầu đều phải nói ra', () => {
