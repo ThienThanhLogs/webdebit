@@ -21,13 +21,36 @@ Người dùng giao "Sửa luôn" trong chat sau khi Claude báo job ngừng cho
 **Để không lặp lại:** PR đổi tên hay gỡ thứ gì trong `web/` mà `tools/insurance_*.py` đang nhập thì phải chép lại các file đó lên
 `~/webdebit-insurance/tools/` ngay sau khi `Deploy hao` xanh.
 
-## Bộ tải giấy — CÒN MỞ
+## Bộ tải giấy — ĐÃ TRIỂN KHAI (hao, 16/12/2026), ĐÃ KIỂM CHỨNG
 
-Zalo Web trong container `webdebit-zalo-web` không nhận tin mới từ 11/12/2026 03:00 UTC. Kênh bot Zalo đăng nhập cùng nick lúc
-03:04 UTC hôm đó, và Zalo chỉ giữ một phiên web cho mỗi nick. Trang vẫn mở được nhóm và đọc tin cũ, nên `status.json` trông bình
-thường: `booking.messages` là 0 ở mọi lượt trong khi nhóm có gần trăm tin mỗi ngày. Máy canh chưa có ca này.
+**Nguyên nhân.** Zalo Web trong container `webdebit-zalo-web` không nhận tin mới từ 11/12/2026 03:00 UTC: kênh bot Zalo đăng nhập cùng nick
+lúc 03:04 UTC, và Zalo chỉ giữ một phiên web cho mỗi nick. Trang vẫn mở được nhóm và đọc tin cũ, nên `status.json` trông bình thường:
+`booking.messages` là 0 ở mọi lượt trong khi nhóm có gần trăm tin mỗi ngày.
 
-- **Giấy có thể sót:** bản đồng bộ tin trên PC Windows có đủ tin tới 22:09 ngày 14/12 (giờ VN); nhóm bảo hiểm không có PDF nào từ tối
-  9/12 tới lúc đó. Từ đó tới nay chưa biết.
-- Không khởi động lại container: phiên đó sẽ đá kênh bot hay người đang dùng nick làm việc trên Zalo Web.
-- Người dùng chọn cho kênh bot tải giấy thay Zalo Web ([F4](../../specs/v7-bao-hiem-zalo.md#f4-kênh-bot-zalo-tải-giấy-chốt-16122026)).
+**Cách sửa.** Người dùng chọn "Cho bot tải luôn", rồi "Khởi động lại bot"
+([F4](../../specs/v7-bao-hiem-zalo.md#f4-kênh-bot-zalo-tải-giấy-chốt-16122026), ThienThanhLogs/webdebit#1049, merge `82afec67`).
+
+1. 11:04 UTC: sao lưu `~/webdebit-insurance/backup-20261216T110429Z-kenh-giay/` (tool của job, seed, sqlite, snapshot, hộp của extension,
+   crontab, unit và mã kênh cũ, `SHA256SUMS`). Tạo `/srv/v7/zalo-giay` (2750), `nhom-giay.json` (0600), chép 18 PDF cũ, gộp 75 cặp của
+   extension vào seed (359 thành 381 container).
+2. 11:11 UTC: dừng `webdebit-zalo-web` (`--restart=no`), khởi động lại kênh 0.6.0 đang `kicked` từ 07:48 UTC: `online` sau 7 giây, không
+   phải quét QR.
+3. 11:16 UTC, sau khi `Deploy hao` xanh: chép `insurance_import_downloads.py` (`3c6cf59917f7c360…`), `insurance_watch_copy.sh`
+   (`75f0daa6857fb7cc…`), sáu file kênh 0.7.0, thêm hai dòng unit, khởi động lại; `online` 11:17 UTC. `package-lock.json` không đổi nên
+   không `npm ci`.
+
+**Kiểm.**
+
+- Lượt đọc lại đầu: 635 tin, không lỗi, không `gap`; lượt 11:32 UTC đúng nhịp 15 phút.
+- Nhóm bảo hiểm: tải được 3 giấy mới sau ngày 9/12/2026 (tin cuối 15/12), bước nhập đã đưa vào (57 thành 60 dòng giấy); 21 PDF, 0 lỗi.
+  Ghi phí 0 khoản là đúng: container của cả ba nằm ở sổ 149, sổ không thu bảo hiểm. Một giấy ghép được chuyến (`NOT_CHARGED`); hai giấy
+  còn lại ở Việc cần làm vì một giấy không có booking và một giấy ghi booking khác với sổ. **Tới lúc ghi (16/12/2026) chưa thấy lượt tự ghi phí nào** cho giấy do kênh
+  tải, vì chưa có giấy của sổ có thu.
+- Nhóm booking: Zalo chỉ trả tin từ khoảng 7 giờ sáng 11/12/2026 (giờ VN), tức hơn 5 ngày, không đủ 10 ngày như đã xin. So với bản đồng bộ
+  tin trên PC, 30 ngày có 285 cặp (PC dừng tối 14/12): cặp nào cũng có ở bot hoặc seed, 0 cặp thiếu.
+- Máy canh `--dry-run`: không có câu "Giấy bảo hiểm Zalo".
+
+**Giới hạn.** Kênh ngắt lâu hơn khoảng 5 ngày thì tin booking cũ nhất có thể không lấy bù được; lượt đọc đó báo `gap`.
+
+**Quay lại (cách của đợt 16/12/2026, bản sao lưu không có các bản sửa tool về sau):** chép tool, unit và sáu file kênh từ thư mục sao lưu, `daemon-reload`, khởi động lại kênh. Đừng bật lại container bằng nick này:
+hai bên lại tranh phiên.

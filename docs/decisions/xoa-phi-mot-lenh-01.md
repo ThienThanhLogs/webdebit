@@ -32,4 +32,5 @@ Không đổi: quy tắc tiền, cách phân bổ, quyền, hộp hỏi trước
 ## Trạng thái
 
 ĐÃ CHỐT 23/12/2026. Người dùng đã xem bản đã code ở máy và đồng ý cùng ngày ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md));
-một phiên riêng đã review, không thấy số tiền sai ([`SUA-LOI-01`](sua-loi-01.md)). Chưa triển khai.
+một phiên riêng đã review, không thấy số tiền sai ([`SUA-LOI-01`](sua-loi-01.md)). ĐÃ TRIỂN KHAI trên `hao` 23/12/2026, lúc ghi nhật ký còn chờ người dùng kiểm trên web thật
+([nhật ký](../deploys/2026-12-23-xoa-nhieu-phi.md)).
