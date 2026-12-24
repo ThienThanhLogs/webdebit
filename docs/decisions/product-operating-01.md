@@ -19,4 +19,6 @@ Chủ dự án đồng ý áp dụng Requirements Elicitation & Alignment cho c�
 
 ## Hiệu lực
 
+Từ 24/12/2026 vòng đời initiative còn năm bước theo [VIEC-KHONG-ROI-01](viec-khong-roi-01.md); câu nào ở trên nói released/validated thì đọc là lên web/có dùng.
+
 ĐÃ CHỐT hướng tổ chức và phạm vi pilot, 22/12/2026. Đưa vào repo theo PR triển khai mô hình. Bộ chỉ số và tiêu chí đo giai đoạn tiếp theo là ĐỀ XUẤT tới khi đo và được chốt; chưa có kết quả pilot với người dùng. Quy tắc nghiệp vụ và quy trình kiểm/triển khai hiện hành tiếp tục áp dụng.

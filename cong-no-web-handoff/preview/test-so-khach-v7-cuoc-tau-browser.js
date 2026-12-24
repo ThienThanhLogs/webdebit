@@ -166,6 +166,7 @@ test('Debit note của sổ có cột Cước tàu (DEBIT-NOTE-07): tách DV h�
   await page.locator('.debit-open').first().click();
   await page.waitForFunction(() => document.querySelector('.debit-status')?.textContent.includes('container'));
   assert.match(await page.locator('.debit-status').innerText(), /^2 container · 64\.800\.000 đ · 1 chuyến chưa nhập cước tàu$/);
+  await page.locator('.dn4-look').click();
   const sheet = page.frameLocator('.debit-preview').locator('[data-page]');
   const heads = await sheet.locator('[data-reftop] > span > span:first-child').allInnerTexts();
   assert.deepEqual(heads.slice(7), ['Unit price', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%', 'Amount']);
@@ -187,6 +188,7 @@ test('Debit note có tên tàu, ETD, ETA (DEBIT-NOTE-08): mỗi container một 
   await page.locator('.debit-open').first().click();
   await page.waitForFunction(() => document.querySelector('.debit-status')?.textContent.includes('container'));
   assert.match(await page.locator('.debit-status').innerText(), /^3 container · .* · 1 chuyến chưa nhập cước tàu · 1 chuyến chưa đủ tên tàu, ETD, ETA$/);
+  await page.locator('.dn4-look').click();
   const sheet = page.frameLocator('.debit-preview').locator('[data-page]');
   const heads = await sheet.locator('[data-reftop] > span > span:first-child').allInnerTexts();
   assert.deepEqual(heads.slice(0, 8), ['No.', 'Container no.', 'Vessel', 'Loading date', 'ETD', 'ETA', 'Loading place', 'POD']);

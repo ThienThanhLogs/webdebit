@@ -10,7 +10,7 @@ Mốc bàn giao `69a84a41382217265f745c1c9ae87cba9e557c16` có 34 file. Bản ch
 
 ## Quản trị sản phẩm
 
-Với thay đổi đáng kể, dùng [Product Operating Model](../product/README.md): liên kết initiative nếu có, khai thác/làm rõ yêu cầu với người dùng theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment), ghi vấn đề và bằng chứng, outcome, baseline/cách đo, rồi chọn giải pháp và lập spec. Câu hỏi còn mở có ảnh hưởng đáng kể cần được người dùng chốt trước bước phụ thuộc; yêu cầu đã rõ tiếp tục thực hiện. Khép vòng bằng kết quả kiểm chứng sau phát hành; phân biệt merge, release và validation. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ tiếp tục quy trình rút gọn bên dưới.
+Theo [Product Operating Model](../product/README.md): năm bước, ba làn, [làm rõ yêu cầu](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment) trước phần phụ thuộc, hẹn ngày kiểm lại cho việc mới. Không mở thêm một bộ báo cáo/spec song song. Sửa nhỏ theo quy trình rút gọn bên dưới.
 
 ## Một vòng thay đổi
 
@@ -88,6 +88,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
+| `so-khach-v7-hoi-gia.js` | câu hỏi dưới dòng khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-debit-ui.js`, `debit-note-xlsx.js` | debit note theo tháng công nợ: hộp xem trước, in, ghi `.xlsx` (DEBIT-NOTE-01) |
 | `so-khach-v7-vat-ui.js` | VAT của sổ: nút trên thanh bảng chuyến, hộp là bảng khoản × tháng, bấm hay kéo qua ô, hàng đầu là mức 8% hay 10% (VAT-SO-03) |

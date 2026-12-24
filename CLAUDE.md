@@ -4,7 +4,7 @@ Vai trò của Claude: làm Spec, backend, frontend, test, review của việc �
 
 ## Harness cho Claude Code
 
-- Với việc đáng kể, vào [Product Operating Model](product/README.md) qua AGENTS; đọc initiative đang làm và tiếp tục từ bước kế tiếp, gắn spec/PR với initiative nếu có. Không giữ bản kế hoạch song song trong chat.
+- Việc đáng kể theo [Product Operating Model](product/README.md): tiếp tục initiative từ bước kế tiếp, không giữ kế hoạch song song trong chat. Lúc mở phiên máy báo việc rơi giữa chừng: nói lại cho người dùng, không tự làm.
 
 - Trước nhiệm vụ lớn, đọc [MAP.md](MAP.md); đổi cấu trúc thư mục hoặc thành phần Harness thì cập nhật MAP.md cùng lúc. Chỉ đọc file trong `contexte/` liên quan nhiệm vụ. Mục tiêu và tiêu chí xong: [SPEC.md](SPEC.md); kế hoạch hiện tại: [PLAN.md](PLAN.md).
 - Quyết định nghiệp vụ ổn định ghi ở `docs/decisions/<id>.md`, mục lục ở `docs/decisions.md` (nguồn sống duy nhất); `contexte/` chỉ giữ bối cảnh và con trỏ, không chép lại quyết định.

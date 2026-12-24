@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**24/12/2026: thay một phần bằng [DEBIT-THONG-TIN-IN-01](debit-thong-tin-in-01.md).** Hộp mở ra là ba khối thông tin sẽ in và bảng gọn, tờ in nằm sau nút Xem bản in; bỏ bảy ô một hàng và lối bấm chữ trên tờ. Còn hiệu lực: hộp giữa màn không trải hết màn, mọi lựa chọn một vùng không trôi khi cuộn, tên cột và dòng tổng đứng yên, tờ liền gói gọn như Excel, các điểm 3, 4, 5, 6, 7.
+
 ## Quyết định
 
 Trên màn từ 761px, bấm **Debit note** là tờ debit (mẫu v4) mở thành một hộp ở giữa màn, bỏ cột chọn bên trái; hộp cao vừa tờ nên không thừa chỗ, trang sổ mờ phía sau.

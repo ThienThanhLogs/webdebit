@@ -287,11 +287,12 @@ const debitVat = (vat, label, first, second) => test(`Debit note của tháng s�
   await page.locator('#thang-2026-09 .debit-open').click();
   const dialog = page.locator('.debit-dialog');
   const view = page.frameLocator('.debit-preview');
+  await dialog.locator('.dn4-look').click();
   await view.locator('[data-page]').first().waitFor();
   const select = dialog.locator('select[name="vat"]');
   assert.equal(await select.isDisabled(), true);
   // Ô ở đầu hộp ghi mức, cách tính nằm ở lời nhắc khi rê chuột.
-  assert.equal(await select.locator('option:checked').innerText(), `${vat.rate_pct}% theo sổ`);
+  assert.equal(await select.locator('option:checked').innerText(), `VAT ${vat.rate_pct}% theo sổ`);
   assert.ok((await select.getAttribute('title')).startsWith(`Theo sổ: ${label}.`));
   assert.equal(await dialog.locator('[name="accountStatus"]').isDisabled(), false);
   const text = await view.locator('[data-page]').first().innerText(), money = value => value.toLocaleString('en-US');
