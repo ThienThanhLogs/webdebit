@@ -69,6 +69,7 @@
     // Phiếu nằm ở tháng của ngày thu (DA-THU-01), nên gõ nhầm tháng là tiền sang tháng khác. Hỏi, không chặn; tiêu điểm ở nút giữ nguyên.
     function askMonth(value) {
       state = 'asking';
+      const asked = api.refusals();
       const to = `tháng ${monthLabel(monthKey(value))}`, list = cell.closest('tbody');
       list.insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="move-ask"><td colspan="${spanOf(cell.closest('tr'))}">`
         + `Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}? `
@@ -78,13 +79,15 @@
       // Dải này hiện ngay dưới con trỏ khi rời ô bằng chuột: bấm lại chỗ cũ không phải câu trả lời, như câu hỏi về giá.
       window.SoKhachV7AskPrice.answers(ask, { no, yes: ask.querySelector('.move-yes'),
         back: again => { if (again || state !== 'asking') return; close(); cell.focus(); },
-        agree: () => { ask.remove(); ask = null; api.track(saveAndWait(value)); } });
+        agree: () => { ask.remove(); ask = null; api.track(saveAndWait(value, asked)); } });
       no.focus();
     }
 
     // Lệnh chờ máy chủ: sang tháng khác (dời dòng, đổi tiền tháng) và ngày cấn trừ (ghi cả hai sổ). Ô giữ chữ đã gõ tới khi có kết quả.
-    async function saveAndWait(value) {
+    // asked: số lệnh đã bị từ chối lúc mở câu hỏi. Còn lệnh đang ghi thì đếm từ lúc đó, vì người dùng chưa kịp thấy câu từ chối.
+    async function saveAndWait(value, asked = api.refusals()) {
       state = 'saving'; input.readOnly = true;
+      const seen = api.saving() ? asked : api.refusals();
       const refused = message => {
         if (!input.isConnected) { showNotice(`Chưa lưu ${label()}: ${message}`); return; }
         state = 'editing'; input.readOnly = false; error.textContent = message;
@@ -93,15 +96,16 @@
       let key;
       try {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
-        let queued = false;
-        while (api.saving()) { queued = true; await api.queueDone(); }
+        while (api.saving()) await api.queueDone();
+        if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
+        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
-        if (queued && ['error', 'stale'].includes(api.lastOutcome()?.status)) {
-          close(); ctx.tellUnsaved(cell, input.value.trim());
+        // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
+        if (now && api.refusals() !== seen) {
+          close(); ctx.tellUnsaved(cell, input.value.trim(), dayHtml(dateText(now.date)));
           return;
         }
         // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.
-        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
         if (now?.date !== old) { showNotice(`Chưa lưu ${label()}: ${live.stale}`); close(); return; }
         // Cấn trừ: sổ vẽ lại khi rảnh, vì rời ô này thường là đã sang gõ ô khác.
         const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value }, { gentle: true })

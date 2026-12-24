@@ -522,8 +522,13 @@
     const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
     const unsentAt = (cell, text) => ({ spot: markOf(cell), note: Object.assign(document.createElement('span'),
       { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${text}"` }) });
-    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện.
-    const tellUnsaved = (cell, text) => focusBack({ lost: [unsentAt(cell, text)] });
+    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện. `html`: giá trị sổ đang
+    // giữ, đặt vào ô trước vì sổ có thể chưa vẽ bản mới; không thì lúc vẽ câu này bị gỡ như ô vừa nhận số khác.
+    function tellUnsaved(cell, text, html) {
+      const item = unsentAt(cell, text), shown = findMark(item.spot);
+      if (shown && !shown.querySelector('input,select')) shown.innerHTML = html;
+      focusBack({ lost: [item] });
+    }
     function focusMark() {
       const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
