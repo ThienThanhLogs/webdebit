@@ -23,9 +23,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.
 - Đang chuyển tháng mà mất mạng thì ô khóa, giữ ngày vừa gõ. Thử lại xong thì ô đóng, hoặc mở ra kèm lý do nếu bị từ chối.
+- Đồng ý chuyển tháng mà ô sửa trước đó bị từ chối, hay người khác vừa đổi đúng ngày này, thì không gửi lệnh chuyển và nói rõ là chưa lưu.
 - Máy chủ từ chối khi ô đã đóng thì câu báo nói lại đúng chữ vừa gõ. Sổ phải vẽ lại lúc đang gõ dở thì phiếu ghi `Chưa lưu "…"`.
 - Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác. Rời ô bằng cách bấm ⋯ thì sổ chờ menu đóng mới vẽ lại.
-- Câu hỏi khi đóng tab tính cả dòng Điều chỉnh cả tháng đang gõ dở.
+- Câu hỏi khi đóng tab tính cả dòng Điều chỉnh cả tháng đang gõ dở; lệnh ghi nền xong cũng không xóa dòng đó.
 
 ## Lý do
 
@@ -50,6 +51,8 @@ Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi 
 
 - Chữ gõ dở không được giữ qua lần đóng tab: chọn rời trang là mất.
 - Câu hỏi đổi tháng của ngày chuyến chưa có hai chốt trên: tiêu điểm ở nút Chuyển, Enter hai lần là chuyển.
+- Lệnh phải chờ máy chủ gửi ngay sau một ô vừa bị từ chối (sửa giá rồi chuyển ngày chuyến, hủy phiếu…) vẫn được gửi như trước; chỉ lệnh chuyển
+  tháng của phiếu đã dừng lại.
 - Khung Ghi phiếu thu giữ cách cũ: đóng khung thì còn nháp, tải lại trang thì mất.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong Lịch sử (chỉ đọc) số lần sửa phiếu và số lần phiếu đổi sang tháng khác từ ngày lên web, hỏi người nhập có phiếu nào nằm sai tháng không.

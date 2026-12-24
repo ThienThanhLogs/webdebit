@@ -148,7 +148,9 @@
       const { pid, pair, other, otherName } = cellEl.dataset;
       let otherLedger;
       try { otherLedger = await api.readOther(other); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
-      const rowEl = cellEl.closest('tr');
+      // Sổ có thể vừa vẽ lại lúc chờ đọc sổ kia: tìm lại dòng, không dùng nút cũ đã rời trang.
+      const rowEl = (cellEl.isConnected ? cellEl : root.querySelector(`.row-more[data-pair="${CSS.escape(pair)}"]`))?.closest('tr');
+      if (!rowEl) { showNotice(model.offsetErrorMessage('OFFSET_NOT_FOUND')); return; }
       closeOffsetVoid();
       const theirs = [...(otherLedger.receipts ?? []), ...(otherLedger.outgoing_offsets ?? [])].find(item => String(item.offset_pair_id) === pair);
       const both = `<strong>${escape(pid)}</strong> ở sổ <strong>${escape(ownName())}</strong> và <strong>${escape(theirs?.pid ?? '–')}</strong> ở sổ <strong>${escape(otherName)}</strong>`;

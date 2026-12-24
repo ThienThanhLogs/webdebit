@@ -61,7 +61,7 @@
       const patch = data => ({ ...data, receipts: data.receipts.map(row => (row.pid === pid ? { ...row, [field]: value || null } : row)) });
       let done;
       try { done = api.quick('receiptMeta', { pid, [field]: value }, { patch, label: label() }); }
-      catch (problem) { error.textContent = problem.message; showNotice(problem.message); return; }
+      catch (problem) { error.textContent = problem.message; return; }   // chỉ báo tại ô: vẽ lại băng đầu sổ lúc này là mất cú bấm Thử lại
       show(value);
       done.then(outcome => { if (outcome?.status === 'saved' && outcome.result?.duplicate_reference) showNotice('Đã lưu. Ghi chú trùng với phiếu khác trong sổ.'); });
     }
@@ -90,24 +90,34 @@
         state = 'editing'; input.readOnly = false; error.textContent = message;
         if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
       };
-      let outcome;
+      let key;
       try {
-        if (pair) {
-          // Phiên bản sổ bên kia đọc ngay trước khi ghi. Sổ vẽ lại khi rảnh: rời ô này thường là đã sang gõ ô khác.
-          const theirs = await api.readOther(other);
-          outcome = await api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value }, { gentle: true });
-        } else {
-          await api.submit('receiptMeta', { pid, date: value });
-          outcome = api.lastOutcome();
+        const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
+        let queued = false;
+        while (api.saving()) { queued = true; await api.queueDone(); }
+        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Sổ vẽ lại ngay sau đây ghi "Chưa lưu …" cạnh phiếu.
+        if (queued && ['error', 'stale'].includes(api.lastOutcome()?.status)) {
+          state = 'editing'; input.readOnly = false; error.textContent = 'Chưa lưu. Ô sửa trước đó bị từ chối.';
+          return;
         }
+        // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.
+        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        if (now?.date !== old) { showNotice(`Chưa lưu ${label()}: ${live.stale}`); close(); return; }
+        // Cấn trừ: sổ vẽ lại khi rảnh, vì rời ô này thường là đã sang gõ ô khác.
+        const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value }, { gentle: true })
+          : api.submit('receiptMeta', { pid, date: value });
+        key = api.pendingKey();
+        await sending;
       } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
-      // Mất mạng: chưa biết đã lưu chưa nên ô vẫn khóa, tới khi Thử lại cho biết kết quả của đúng lệnh này.
-      if (outcome?.status === 'unknown') api.afterRetry().then(finish); else finish(outcome);
+      // Hỏi theo khóa của lệnh này: `lastOutcome` là của lệnh cuối, ô khác có thể vừa đổi nó.
+      // Chưa có kết quả là mất mạng: ô vẫn khóa tới khi Thử lại cho biết.
+      const known = api.outcomeOf(key);
+      if (known) finish(known); else api.afterRetry(key).then(finish);
 
-      function finish(known) {
-        if (known.status === 'error') {
-          refused(pair ? model.offsetErrorMessage(known.result?.error, known.result) : known.result?.message ?? 'Không lưu được thao tác.');
-        } else if (known.status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+      function finish({ status, result }) {
+        if (status === 'error') {
+          refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
+        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
         else {
           if (input.isConnected) {
             const held = document.activeElement === input;
