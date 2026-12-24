@@ -4107,6 +4107,8 @@ Người dùng chốt 23/12/2026 ([quyết định](decisions/xoa-phi-mot-lenh-0
 `cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql`: một hàm mới `void_trip_fees`, chỉ `sokhach_app` gọi được.
 Không đổi bảng, view, dữ liệu, hàm có sẵn hay version sổ; không tăng `schema_level`. Chạy lại được.
 
+**ĐÃ CHẠY trên `hao` 23/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-23-xoa-nhieu-phi.md)).
+
 Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì nó vẫn gọi `void_trip_fee`. Release
 mới trên DB cũ: bảng băm hàm bắt thiếu.
 

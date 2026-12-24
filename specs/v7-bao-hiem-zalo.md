@@ -333,7 +333,7 @@ Người dùng chọn "Cho bot tải luôn" ngày 16/12/2026 (chat), sau khi Cla
 1. Hai mã nhóm khai ở `/srv/v7/zalo-kenh/nhom-giay.json` trên `hao`, không vào repo. Thiếu `ZALO_KENH_GIAY` hay file này thì phần giấy tắt, bot vẫn chạy.
 2. Nhóm bảo hiểm: tin tệp có tên `.pdf` thì tải về `/srv/v7/zalo-giay/<24 ký tự SHA-256>-<tên>.pdf`. Chỉ tải qua https từ host tệp của Zalo, kiểm host ở từng chặng chuyển hướng (link thật đi hai chặng), tối đa 25 MB, phải mở đầu bằng `%PDF-` và khớp cỡ, MD5 Zalo ghi trong tin.
 3. Nhóm booking: tách cặp container–booking bằng đúng luật của F2, gộp vào `bookings.json`. Chữ tin không ghi đĩa, không vào nhật ký, không gửi đi đâu.
-4. Tin mới xử lý ngay. Khi đang nối, 15 phút một lần kênh đọc lại từng nhóm từ tin mới nhất tới tin đã đọc lần trước (`getCloudMessage`, 50 tin mỗi trang, tối đa 40 trang, cách 1 giây): lấy bù lúc kênh ngắt và tin do chính nick gửi, thứ kênh không nghe được. Lần đầu lùi 10 ngày.
+4. Tin mới xử lý ngay. Khi đang nối, 15 phút một lần kênh đọc lại từng nhóm từ tin mới nhất tới tin đã đọc lần trước (`getCloudMessage`, 50 tin mỗi trang, tối đa 40 trang, cách 1 giây): lấy bù lúc kênh ngắt và tin do chính nick gửi, thứ kênh không nghe được. Lần đầu xin lùi 10 ngày; với nhóm booking, Zalo chỉ trả hơn 5 ngày (đo 16/12/2026), nên kênh ngắt lâu hơn thế thì có thể sót và báo `gap`.
 5. Giấy chưa tải được thì thử lại mỗi lần đọc, khoảng một tuần rồi thôi. Link tệp của Zalo hết hạn sau khoảng hai tuần (đo 16/12/2026: tệp 8 ngày tuổi còn, 19 ngày đã mất).
 6. Bước nhập đọc PDF và `bookings.json` ở `/srv/v7/zalo-giay` (chủ `v7zalokenh`, nhóm `aohanh`, 2750; file 640). OCR, ghép, ghi phí không đổi.
 
@@ -343,9 +343,9 @@ Người dùng chọn "Cho bot tải luôn" ngày 16/12/2026 (chat), sau khi Cla
 
 **Tiêu chí nghiệm thu.**
 
-- [ ] Trên `hao`: kênh 0.7.0 `online`; `status.json` có lần đọc lại không lỗi, không `gap`.
-- [ ] Giấy của mười ngày gần nhất có trong `/srv/v7/zalo-giay`, bước nhập đọc hết, `failed` 0; giấy đã có thì `known`.
-- [ ] Container `webdebit-zalo-web` dừng; máy canh `--dry-run` không có câu "Giấy bảo hiểm Zalo".
+- [x] Trên `hao` ([nhật ký](../docs/deploys/2026-12-16-bao-hiem-zalo-chay-lai.md)): kênh 0.7.0 `online`; `status.json` có lần đọc lại không lỗi, không `gap`.
+- [x] Giấy của mười ngày gần nhất có trong `/srv/v7/zalo-giay`, bước nhập đọc hết, `failed` 0; giấy đã có thì `known`.
+- [x] Container `webdebit-zalo-web` dừng; máy canh `--dry-run` không có câu "Giấy bảo hiểm Zalo".
 - [ ] Vài ngày ổn thì gỡ extension, native host và test của chúng khỏi repo.
 
 **Hoàn tác.** Bỏ dòng `ZALO_KENH_GIAY` trong unit, khởi động lại kênh: bot như cũ, giấy thôi về. Quay lại Zalo Web cần một nick khác, không dùng chung nick với kênh.
