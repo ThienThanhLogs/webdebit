@@ -692,14 +692,7 @@ const SoKhachV7Model = (() => {
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
   // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
-    const typed = String(text ?? "").trim().replace(/^([+\-\u2212])\s+/, "$1");
-    // Dán hai ô vào một ô nhập thì trình duyệt đổi chỗ xuống dòng thành dấu cách: cắt hết khoảng trắng là ghép hai số thành một.
-    // Còn chữ số ở hai bên một khoảng trắng thì chỉ nhận khi đó là dấu ngăn nghìn đều ("300 000"); Tab, xuống dòng là hai ô.
-    if (/\d\s+[+\-\u2212]?\d/.test(typed) && !/^[+\-\u2212]?\d{1,3}(?:[^\S\t\r\n]\d{3})+(?:\s*(?:đ|₫|vnđ|vnd))?$/iu.test(typed)) {
-      const cells = typed.split(/[\t\r\n]+/);
-      throw new Error(`Vừa dán ${cells.length > 1 ? cells.length : typed.split(/\s+/).length} ô. Dán từng ô một.`);
-    }
-    const value = typed.replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
+    const value = Fmt.oneCellText(text).replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
