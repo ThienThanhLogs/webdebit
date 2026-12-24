@@ -8,11 +8,12 @@ const reply = (status, body) => ({ ok: status === 200, json: async () => body })
 const ledger = version => ({ status: 'active', customer_id: 7, version, months: [], total_outstanding_vnd: '10' });
 // `answers`: câu trả lời cho từng lệnh POST theo thứ tự. `gate.hold`: Promise giữ lượt đọc sổ lại cho tới khi test thả.
 function world(answers) {
-  const posts = [], notices = [], gate = { hold: null };
+  const posts = [], notices = [], gate = { hold: null, down: false };
   const api = create({ customerId: 7, key: () => `j1-key-${posts.length}`, onNotice: text => notices.push(text),
     fetcher: async (_url, options) => {
       if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); return answers.shift()(); }
       if (gate.hold) await gate.hold;
+      if (gate.down) return reply(503, { error: 'UNAVAILABLE' });
       return reply(200, ledger(posts.length + 1));
     } });
   return { api, posts, notices, gate };
@@ -51,4 +52,26 @@ test('lệnh xếp ngay khi vòng trước vừa xong vẫn được gửi, khô
   assert.deepEqual(state, { status: 'saved', result: { version: 3 } });
   assert.equal(posts.length, 2);
   assert.equal(api.hasPending(), false);
+});
+
+// Bản sổ đang giữ đã vá theo lệnh máy chủ không nhận (hoặc chưa rõ version). Chưa đọc lại được thì không nhận lệnh nào: lệnh giá mang theo phụ phí của bản đó.
+test('lệnh bị từ chối, hay đã lưu mà không có version, và sổ không đọc lại được: không nhận lệnh nào tới khi đọc lại được', async () => {
+  for (const answer of [reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }), reply(200, {})]) {
+    const { api, posts, notices, gate } = world([() => { gate.down = true; return answer; }, () => reply(200, { version: 9 }), () => reply(200, { version: 10 })]);
+    const typed = () => api.quick('price', { trip_id: 1, unit_price_vnd: '45000000', other_fee_vnd: null });
+    const pasted = () => api.submitSeries('price', () => [{ trip_id: 1, unit_price_vnd: '45000000', other_fee_vnd: null }]);
+    await api.read();
+    await api.quick('feeSet', { target: { trip_id: 1 }, fee_type_id: 1, amount_vnd: '700000' });
+    assert.throws(typed, /sổ đang đọc lại/);
+    await idle();
+    assert.match(notices.at(-1), /Không tải được sổ mới, nên chưa ghi gì/);
+    await assert.rejects(pasted(), /Không tải được sổ mới, nên chưa ghi gì/);
+    assert.equal(posts.length, 1, 'sổ chưa đọc lại được: không lệnh nào đi');
+    gate.down = false;
+    assert.throws(typed, /sổ đang đọc lại/, 'lượt này mới đọc lại sổ');
+    await idle();
+    assert.equal((await typed()).status, 'saved');
+    assert.equal((await pasted()).status, 'saved');
+    assert.equal(posts.length, 3);
+  }
 });

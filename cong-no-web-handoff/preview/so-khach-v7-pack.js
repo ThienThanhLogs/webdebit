@@ -2990,6 +2990,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   const stale = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.';
   const busyText = 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.';
   const unknown = 'Chưa rõ lệnh đã lưu. Thử lại bằng cùng yêu cầu.';
+  const noBook = 'Không tải được sổ mới, nên chưa ghi gì. Thử lại.';
   const tripFields = ['date', 'booking', 'container', 'carrier', 'shipper', 'from', 'to', 'note', 'src', 'unitPriceVnd', 'otherFeeVnd'];
   const customerNames = new Map();
   const customerRows = new Map();   // DEBIT-NOTE-02: tên, mặt hàng, phương thức để điền sẵn debit note
@@ -3190,7 +3191,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
     // settling: một lệnh ghi nền vừa bị từ chối, sổ đang đọc lại. Ô gõ lúc này bị chặn ngay tại ô (xem quick()).
-    let queue = null, queueRun = null, settling = false;
+    // unread: đọc lại lúc đó cũng lỗi, bản đang giữ còn mang số máy chủ không nhận. Lệnh giá gửi kèm phụ phí trong bản này, nên phải đọc
+    // được sổ (readLedger cài bản mới) rồi mới nhận lệnh tiếp.
+    let queue = null, queueRun = null, settling = false, unread = false;
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -3208,6 +3211,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // thì không cài, kể cả cùng version — phần chiếu (chuyến Sheet, PS…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
     // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
     let readStarted = 0, readInstalled = 0, seenRaw = null;
+    const rereadBook = async () => {
+      settling = true;
+      try { await read({ gentle: true }); return !unread; } catch { return false; } finally { settling = false; }
+    };
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
@@ -3225,6 +3232,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       if (snapshot && (generation < readInstalled || (snapshot.customer_id === next.customer_id && next.version < snapshot.version))) return snapshot;
       if (background && snapshot && isBusy()) return snapshot;
       readInstalled = generation;
+      unread = false;
       const banner = typeof document !== 'undefined' && document.querySelector('#demo-banner');
       if (banner) {
         if (next.real_copy === true) banner.textContent = realCopyText;
@@ -3347,6 +3355,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     function quick(action, fields, { patch = null, label = '' } = {}) {
       // Nhận ô này thì câu "Chưa lưu …" của ô vừa bị từ chối sẽ bị câu "Đã lưu." của ô này che mất; chữ đang gõ vẫn ở trong ô.
       // Kiểm trước khi xóa `outcome`: vòng đang dọn còn dùng nó để trả kết quả cho ô bị từ chối.
+      if (unread && !settling) rereadBook().then(ok => { if (!ok) onNotice(noBook); });
       if (settling) throw Error('Một ô vừa không lưu được, sổ đang đọc lại. Chờ giây lát rồi nhấn Enter lại.');
       outcome = null;
       if (running) throw Error(busyText);
@@ -3396,8 +3405,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             const later = run.items.slice(run.index + 1);
             queue = null;
             outcome = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
-            settling = true;
-            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
+            unread = true;
+            await rereadBook();   // đọc lỗi: câu báo dưới đây vẫn nói ô nào chưa lưu
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
             onNotice(`Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}${later.length ? ` ${later.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : ''}`);
             settleSaved(run);
@@ -3416,6 +3425,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             catch {
               const later = run.items.slice(run.index);
               queue = null;
+              unread = true;
               outcome = { status: 'unknown' };
               onNotice(`Đã lưu nhưng không tải lại được sổ.${later.length ? ` ${later.length} ô sửa sau đó chưa lưu.` : ''} Tải lại trang rồi kiểm tra.`);
               settleSaved(run);
@@ -3475,6 +3485,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // nền xong, để lấy số vừa lưu.
     async function submitSeries(action, source, what) {
       if (queueRun) await queueRun;
+      if (unread && !await rereadBook()) throw Error(noBook);
       if (running) throw Error(busyText);
       if (pending || series) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       outcome = null;
@@ -5381,40 +5392,55 @@ globalThis.LichSuCau = (() => {
 /* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
  * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
  * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
-globalThis.SoKhachV7AskPrice = (cell, options) => {
+globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
-  const { root, question, place, onYes, onNo } = options;
-  root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
-    + '<button type="button" class="price-no">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
-  const ask = root.lastElementChild, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
-  const input = cell.querySelector('input'), asked = input.value;
-  // Hộp đi theo ô khi cuộn. Sổ vẽ lại (đổi khách) thì hộp mất theo, lần cuộn sau tự thôi nghe.
-  const listening = new AbortController(), { signal } = listening;
-  const follow = () => { if (!ask.isConnected) listening.abort(); else if (cell.getClientRects().length) place(ask); };
-  document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
-  window.addEventListener('resize', follow, { signal });
-  const close = () => { listening.abort(); ask.remove(); cell.classList.remove('price-odd'); };
-  const back = () => { close(); onNo(); };
-  no.addEventListener('click', back);
-  // Bấm ra ngoài ô thì câu hỏi hiện ngay dưới con trỏ: lần bấm thứ hai của cú bấm đúp không phải lời đồng ý.
-  yes.addEventListener('click', event => {
-    if (event.detail > 1) return;
-    if (input.value !== asked) { back(); return; }   // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi
-    close(); onYes();
-  });
-  // Bấm vào chữ trong hộp thì tiêu điểm vẫn ở "Sửa lại".
-  ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
-  // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
-  input.addEventListener('focus', back, { once: true, signal });
-  ask.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
-    if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
-    if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
-  });
-  cell.classList.add('price-odd');
-  place(ask);
-  no.focus({ preventScroll: true });
-};
+  // Con trỏ đang ở đâu lúc câu hỏi hiện ra: hộp có thể hiện ngay dưới con trỏ, che ô người ta vừa bấm.
+  let pointer = null;
+  const spot = event => ({ x: event.clientX, y: event.clientY });
+  for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, event => { pointer = spot(event); }, { capture: true, passive: true });
+  return (cell, options) => {
+    const { root, question, place, onYes, onNo } = options;
+    root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
+      + '<button type="button" class="price-no">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
+    const ask = root.lastElementChild, no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
+    const input = cell.querySelector('input'), asked = input.value;
+    // Hộp đi theo ô khi cuộn. Sổ vẽ lại (đổi khách) thì hộp mất theo, lần cuộn sau tự thôi nghe.
+    const listening = new AbortController(), { signal } = listening;
+    const follow = () => { if (!ask.isConnected) listening.abort(); else if (cell.getClientRects().length) place(ask); };
+    document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
+    window.addEventListener('resize', follow, { signal });
+    // Băng báo đầu sổ (Thử lại…) đẩy bảng xuống mà không cuộn: hộp cũng phải theo.
+    const grown = new ResizeObserver(follow);
+    grown.observe(root);
+    signal.addEventListener('abort', () => grown.disconnect());
+    const close = () => { listening.abort(); ask.remove(); cell.classList.remove('price-odd'); };
+    const back = () => { close(); onNo(); };
+    no.addEventListener('click', back);
+    // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
+    // được "Vẫn ghi". 10px là phần tay rung. Bấm bằng bàn phím (detail 0) không xét.
+    const from = pointer;
+    let moved = !from;
+    const leave = event => { const now = spot(event); if (from && Math.hypot(now.x - from.x, now.y - from.y) > 10) moved = true; };
+    for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal });
+    yes.addEventListener('click', event => {
+      if (event.detail > 1 || event.detail === 1 && !moved) { no.focus(); return; }   // bấm chuột đã dời tiêu điểm sang nút này: trả về "Sửa lại", kẻo Enter theo đà lại ghi
+      if (input.value !== asked) { back(); return; }   // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi
+      close(); onYes();
+    });
+    // Bấm vào chữ trong hộp thì tiêu điểm vẫn ở "Sửa lại".
+    ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
+    // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
+    input.addEventListener('focus', back, { once: true, signal });
+    ask.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
+      if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
+      if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
+    });
+    cell.classList.add('price-odd');
+    place(ask);
+    no.focus({ preventScroll: true });
+  };
+})();
 ;
 /* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
  * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và

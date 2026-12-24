@@ -343,3 +343,29 @@ for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
     Object.assign(wb.trips[0], { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' });
   }));
 }
+
+// Như trên, nhưng lượt đọc lại sổ sau khi phụ phí bị từ chối cũng lỗi (hai lần 503 liền nhau): màn còn giữ số máy chủ không nhận.
+for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: giá kèm phụ phí của sổ': 2, 'máy chủ vẫn lỗi: không ghi giá nào và báo rõ, dán lại thì đúng': 3 })) {
+  test(`dán giá, phụ phí bị từ chối và sổ không đọc lại được, ${name}`, async () => withPage(async ({ page, world: w }) => {
+    let left = 0;
+    await page.route(/\/api\/v7\/(ledger|fees|trips)/, route => (left > 0 && left--
+      ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"UNAVAILABLE","message":"Máy chủ đang bận."}' }) : route.continue()));
+    await paste(page, 11, '45000000\n30000000');
+    await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]').click();
+    await page.locator('.fee-own-input').fill('700000');
+    left = fails;
+    await page.locator('.paste-write').click();
+    if (fails === 3) {
+      await page.locator('.cn-toast .live-notice', { hasText: 'Không tải được sổ mới, nên chưa ghi gì' }).waitFor();
+      assert.equal(pricePosts(w).length, 0);
+      await page.locator('.paste-review').waitFor({ state: 'detached' });   // sổ vẽ lại sau khi phụ phí bị từ chối nên khung đóng
+      await paste(page, 11, '45000000\n30000000');
+      await page.locator('.paste-write').click();
+    }
+    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
+    assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]), [[11, '45000000', '200000'], [13, '30000000', null]]);
+  }, wb => {
+    feeWorld(wb, [1]);
+    Object.assign(wb.trips[0], { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' });
+  }));
+}
