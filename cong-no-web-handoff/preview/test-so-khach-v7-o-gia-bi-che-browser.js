@@ -156,3 +156,23 @@ test('gõ một tên rồi tích shipper khác: chữ đã gõ còn nguyên tron
   await page.locator(`${DIALOG} .price-ship-tick[data-name="BIỂN XANH"]`).check();
   assert.equal(await page.locator('#pm-ship-new').inputValue(), 'SAO MAI');
 }, ttBook));
+
+// Gõ đúng tên của ô rồi bấm ô đó: ý sau cùng là cú bấm ở ô, chữ còn trong ô "Tên khác" không được thêm lại.
+for (const typed of ['HOA SEN 88', 'hoa sen 88 ']) {
+  test(`gõ "${typed}" rồi bỏ tích HOA SEN 88 và tích BIỂN XANH: "Tiếp tục" không thêm lại shipper vừa bỏ`, async () => withPage(async ({ page, world }) => {
+    await openShippers(page);
+    await page.fill('#pm-ship-new', typed);
+    await page.locator(`${DIALOG} .price-ship-tick[data-name="HOA SEN 88"]`).uncheck();
+    assert.equal(await page.locator('#pm-ship-new').inputValue(), '');
+    await page.locator(`${DIALOG} .price-ship-tick[data-name="BIỂN XANH"]`).check();
+    assert.deepEqual(await proceed(page, world), ['BIỂN XANH']);
+  }, ttBook));
+}
+
+test('gõ tên rồi chỉ bỏ tích đúng tên đó: "Tiếp tục" đưa shipper về giá khách, không thêm lại', async () => withPage(async ({ page, world }) => {
+  await openShippers(page);
+  await page.fill('#pm-ship-new', 'HOA SEN 88');
+  await page.locator(`${DIALOG} .price-ship-tick[data-name="HOA SEN 88"]`).uncheck();
+  assert.deepEqual(await proceed(page, world), []);
+  assert.match(await page.locator(`${DIALOG} .price-table-panel`).innerText(), /Về giá khách\s+HOA SEN 88/);
+}, ttBook));

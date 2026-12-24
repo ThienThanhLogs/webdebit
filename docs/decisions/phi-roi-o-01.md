@@ -16,6 +16,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
 - Không ghi khi chưa gõ gì (ô có thể đang hiện số dự kiến của đối soát phụ phí, chưa phải số của sổ), số không đọc được, số bằng số
   cũ, hay sang cửa sổ khác. Sang cửa sổ khác thì ô vẫn mở với số đang gõ.
+- Ô nhận số phí (cột riêng, khoản mới, khoản đang sửa) không tự bỏ dấu cách giữa số, như ô Đơn giá (25/12/2026): hai ô Sheet dán vào
+  một ô nhập thành hai số cách nhau một dấu cách, ghép lại là sai tiền. Gõ hay dán số có dấu cách thì báo "Có dấu cách giữa số", ô còn mở.
 - Dòng sổ gốc còn hỏi "Thành tiền sẽ đổi" thì rời ô cũng hỏi.
 - Ô Nội địa dùng chung ô nhập này nên theo cùng luật.
 - Số gõ dở bị sổ vẽ đè thì ô ghi `Chưa lưu "…"` tới khi người nhập mở lại ô, hoặc ô nhận số khác. Câu nằm trong ô của nó: đặt đè lên

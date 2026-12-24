@@ -692,11 +692,11 @@ const SoKhachV7Model = (() => {
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
   // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
-    const value = Fmt.oneCellText(text).replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
+    const value = String(text ?? "").trim().replace(/^([+\-\u2212])\s+/, "$1").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
-    catch { throw new Error("Số tiền không đọc được"); }
+    catch { throw new Error(/\s/.test(value) ? "Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000." : "Số tiền không đọc được"); }   // cắt dấu cách là ghép hai ô dán thành một số
     if (amount === 0n) throw new Error("Nhập số tiền khác 0");
     if (sign === "subtract") return amount > 0n ? -amount : amount;
     if (sign === "domestic" && amount < 0n) throw new Error("Nội địa nhập số dương");

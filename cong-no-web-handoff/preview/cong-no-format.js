@@ -354,17 +354,7 @@ const CongNoFormat = (() => {
     return grouped ? value.replace(/[.,\s]/g, '') : null;
   }
 
-  /** Chữ gõ cho một ô tiền, đã cắt khoảng trắng hai đầu. Dán hai ô vào một ô nhập thì trình duyệt đổi chỗ xuống dòng thành dấu cách:
-      cắt nốt khoảng trắng là ghép hai số thành một. Còn chữ số ở hai bên một khoảng trắng thì chỉ nhận khi đó là dấu ngăn nghìn đều
-      ("300 000"); Tab, xuống dòng là hai ô. Ngờ là nhiều ô thì ném câu báo để trang hiện tại ô. */
-  function oneCellText(text) {
-    const typed = String(text ?? '').trim().replace(/^([+\-\u2212])\s+/, '$1');
-    if (!/\d\s+[+\-\u2212]?\d/.test(typed) || /^[+\-\u2212]?\d{1,3}(?:[^\S\t\r\n]\d{3})+(?:\s*(?:đ|₫|vnđ|vnd))?$/iu.test(typed)) return typed;
-    const cells = typed.split(/[\t\r\n]+/);
-    throw new Error(`Vừa dán ${cells.length > 1 ? cells.length : typed.split(/\s+/).length} ô. Dán từng ô một.`);
-  }
-
-  return { toBig, readVnd, oneCellText, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
+  return { toBig, readVnd, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
     UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, methodLabel, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();

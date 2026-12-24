@@ -1,7 +1,5 @@
-/* eslint-disable no-unused-vars -- các hàm dùng chung giữ nguyên cho những ca thêm ở đợt sau */
 /* Trình duyệt (Playwright): số vừa gõ ở Sổ khách bị mất, bị cắt hoặc ghi đè số của người khác (thẻ v338, v346; SUA-LOI-01).
- * Test tái hiện, viết trước bản sửa: mỗi ca đỏ vì đúng một lỗi. Máy chủ giả trả lời khi test cho phép, vì trả lời ngay thì nhiều
- * lỗi không hiện ra. Ca có hai vòng thì vòng đầu là đối chứng: cùng thao tác, bỏ điều gây lỗi, phải xanh.
+ * Test tái hiện, viết trước bản sửa: mỗi ca đỏ vì đúng một lỗi.
  * Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
@@ -20,23 +18,9 @@ const withPage = (run, setup = () => {}) => openPage(run, world => {
 const price = (page, id) => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`);
 const neo = (page, id) => page.locator(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="1"]`);
 const other = (page, id) => page.locator(`td.fee-other[data-fee-target="trip:${id}"]`);
-const toast = page => page.locator('.cn-toast .live-notice');
-const said = async page => (await toast(page).isVisible() ? toast(page).innerText() : '');
 const body = (world, path) => posts(world).filter(([url]) => url === `/api/v7/${path}`).map(([, sent]) => sent);
-const prices = world => body(world, 'trips/price').map(sent => [sent.trip_id, sent.unit_price_vnd]);
 const neos = world => body(world, 'trips/fees/set').map(sent => [sent.target.trip_id, sent.amount_vnd]);
-const tripOf = (world, id) => world.trips.find(row => row.id === id);
-const active = page => page.evaluate(() => { const now = document.activeElement; return now === document.body ? 'BODY' : now.closest('tr')?.dataset.row ?? now.className; });
 
-// Giữ mọi yêu cầu tới `path` tới khi test gọi open(); arrived xong khi yêu cầu đầu tiên đã rời trang.
-async function gate(page, path) {
-  let open, come;
-  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
-  await page.route(url => url.pathname + url.search === path || url.pathname === path, async route => { come(); await held; await route.continue(); });
-  return { open, arrived };
-}
-const BOOK = '/api/v7/ledger?customer=1&book=1';   // lượt đọc lại sổ ngay sau khi ghi
-async function key(page, text) { await page.keyboard.type(text); await page.keyboard.press('Enter'); }
 // Dán thật bằng Ctrl+V: khay nhớ của Chromium chạy ẩn tách khỏi khay nhớ của máy. `picture`: Excel trên Windows chép kèm ảnh các ô.
 async function paste(page, text, picture = false) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -69,3 +53,91 @@ test('lỗi 4b: đang mở ô phí mà dán hai ô chép từ Google Sheets: kh�
   await settled(page);
   assert.equal(neos(world).some(([, amount]) => amount === '300000200000'), false, `đã ghi ${JSON.stringify(neos(world))}`);
 }));
+
+// Ô phí không tự bỏ dấu cách giữa số, như ô Đơn giá và ô tiền phiếu thu. Ô nhập đổi chỗ xuống dòng thành dấu cách: cắt đi là
+// ghép hai ô dán thành một số, kể cả khi mỗi ô đã ngăn nghìn bằng dấu cách. Ba ô nhận số phí: ô cột riêng, khoản mới, khoản đang sửa.
+const TWO_CELLS = ['300 000\r\n200 000\r\n', '300\n200', '300000\n200000', '300000\t200000'];
+const REFUSED = 'Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000.';
+// Một ô chép từ Excel (xuống dòng cuối, có hay không kèm ảnh), ngăn nghìn bằng chấm hay phẩy, số âm: vẫn ghi như trước.
+const ONE_CELL = [['350000\r\n', false, '350000'], ['350000\r\n', true, '350000'], ['350.000', false, '350000'], ['350,000', false, '350000'],
+  ['-200.000', false, '-200000', true], ['- 200.000', false, '-200000', true]];
+// Thêm cho chuyến 11 khoản Neo 150.000 (cột riêng) và khoản Giảm trừ −100.000 (cột riêng thứ hai, nhận số âm).
+const feeSetup = world => {
+  world.feeColumns = [1, 8];
+  Object.assign(world.trips[0], { other_fee_vnd: '750000', amount_vnd: '50750000', fee_lines: [...world.trips[0].fee_lines,
+    { id: 503, fee_type_id: 8, amount_vnd: '-100000', note: null }, { id: 504, fee_type_id: 1, amount_vnd: '150000', note: null }] });
+};
+const ownCell = (page, negative) => page.locator(`td.fee.own[data-fee-target="trip:11"][data-fee-type="${negative ? 8 : 1}"]`);
+const OWN = { name: 'ô cột riêng', said: '.cell-error',
+  field: async (page, negative) => { await ownCell(page, negative).click(); return ownCell(page, negative).locator('input'); } };
+const FEE_FIELDS = [OWN,
+  { name: 'khoản mới', said: 'p.fee-error[role="alert"]', field: async (page, negative) => {
+    await other(page, 11).click();
+    if (negative) await page.locator('.fee-add-type').selectOption('8');
+    return page.locator('.fee-add-amount');
+  } },
+  { name: 'sửa khoản', said: 'p.fee-error[role="alert"]', field: async (page, negative) => {
+    await other(page, 11).click();
+    await page.locator(`.fee-amt[data-line="${negative ? 503 : 501}"]`).click();
+    return page.locator('.fee-line-amount');
+  } },
+];
+const words = text => text.trim().split(/\s+/);
+const sentAmounts = world => posts(world).map(([, sent]) => sent.amount_vnd);
+const shown = async (page, said) => (await page.locator(said).allInnerTexts()).join('');
+// Ô còn mở, còn nguyên chữ đã dán, có câu báo, chưa lệnh nào đi.
+async function refused(page, world, input, said, text) {
+  await settled(page);
+  assert.equal(await input.count(), 1, `ô đã đóng: ${JSON.stringify(text)}`);
+  assert.deepEqual([words(await input.inputValue()), await shown(page, said), posts(world)], [words(text), REFUSED, []], JSON.stringify(text));
+}
+
+for (const { name, said, field } of FEE_FIELDS) {
+  test(`dán hai ô vào ${name} rồi Enter: không ghi, báo, ô còn mở với chữ đã dán`, async () => {
+    for (const text of TWO_CELLS) await withPage(async ({ page, world }) => {
+      const input = await field(page);
+      await paste(page, text);
+      await page.keyboard.press('Enter');
+      await refused(page, world, input, said, text);
+    }, feeSetup);
+  });
+  test(`${name}: bị từ chối rồi gõ số đúng và Enter thì ghi đúng số đó`, async () => withPage(async ({ page, world }) => {
+    const input = await field(page);
+    await paste(page, TWO_CELLS[0]);
+    await page.keyboard.press('Enter');
+    await refused(page, world, input, said, TWO_CELLS[0]);
+    await input.fill('250.000');
+    await input.press('Enter');
+    await settled(page);
+    assert.deepEqual(sentAmounts(world), ['250000']);
+  }, feeSetup));
+  test(`dán một ô vào ${name} rồi Enter: ghi đúng số, không báo`, async () => {
+    for (const [text, picture, amount, negative] of ONE_CELL) await withPage(async ({ page, world }) => {
+      await field(page, negative);
+      await paste(page, text, picture);
+      await page.keyboard.press('Enter');
+      await settled(page);
+      assert.deepEqual([sentAmounts(world), await shown(page, said)], [[amount], ''], JSON.stringify([text, picture]));
+      assert.equal(await page.locator('.entry-drawer').isVisible(), false);
+    }, feeSetup);
+  });
+}
+
+for (const [how, leave] of [['Tab', page => page.keyboard.press('Tab')], ['bấm ra ngoài', page => page.locator('.book-head').click()]]) {
+  test(`dán hai ô vào ô cột riêng đang có 150.000 rồi ${how}: không ghi, báo, ô còn mở`, async () => withPage(async ({ page, world }) => {
+    assert.equal((await ownCell(page).innerText()).trim(), '150.000');
+    const input = await OWN.field(page);
+    await paste(page, TWO_CELLS[0]);
+    await leave(page);
+    await refused(page, world, input, OWN.said, TWO_CELLS[0]);
+  }, feeSetup));
+}
+test('ô cột riêng bị từ chối rồi Esc: số cũ trở lại, không ghi gì', async () => withPage(async ({ page, world }) => {
+  const input = await OWN.field(page);
+  await paste(page, TWO_CELLS[0]);
+  await page.keyboard.press('Enter');
+  await refused(page, world, input, OWN.said, TWO_CELLS[0]);
+  await page.keyboard.press('Escape');
+  await settled(page);
+  assert.deepEqual([await input.count(), (await ownCell(page).innerText()).trim(), posts(world)], [0, '150.000', []]);
+}, feeSetup));

@@ -915,8 +915,8 @@
     } else if (el.matches('.price-ship-tick')) {
       const { name } = el.dataset;
       if (el.checked) addShips([name]); else form.ships = form.ships.filter(ship => keyOf(ship) !== name);
-      const typedName = $('#pm-ship-new').value;   // vẽ lại không được làm mất tên đang gõ
-      bar = null; render(); $('#pm-ship-new').value = typedName;
+      const typedName = $('#pm-ship-new').value;   // vẽ lại giữ tên đang gõ, trừ đúng tên ô vừa bấm: kẻo "Tiếp tục" thêm lại shipper vừa bỏ tích
+      bar = null; render(); $('#pm-ship-new').value = keyOf(typedName) === name ? '' : typedName;
       [...dialog.querySelectorAll('.price-ship-tick')].find(item => item.dataset.name === name)?.focus();
     }
   });

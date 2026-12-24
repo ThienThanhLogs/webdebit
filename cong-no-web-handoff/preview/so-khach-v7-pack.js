@@ -355,17 +355,7 @@ const CongNoFormat = (() => {
     return grouped ? value.replace(/[.,\s]/g, '') : null;
   }
 
-  /** Chữ gõ cho một ô tiền, đã cắt khoảng trắng hai đầu. Dán hai ô vào một ô nhập thì trình duyệt đổi chỗ xuống dòng thành dấu cách:
-      cắt nốt khoảng trắng là ghép hai số thành một. Còn chữ số ở hai bên một khoảng trắng thì chỉ nhận khi đó là dấu ngăn nghìn đều
-      ("300 000"); Tab, xuống dòng là hai ô. Ngờ là nhiều ô thì ném câu báo để trang hiện tại ô. */
-  function oneCellText(text) {
-    const typed = String(text ?? '').trim().replace(/^([+\-\u2212])\s+/, '$1');
-    if (!/\d\s+[+\-\u2212]?\d/.test(typed) || /^[+\-\u2212]?\d{1,3}(?:[^\S\t\r\n]\d{3})+(?:\s*(?:đ|₫|vnđ|vnd))?$/iu.test(typed)) return typed;
-    const cells = typed.split(/[\t\r\n]+/);
-    throw new Error(`Vừa dán ${cells.length > 1 ? cells.length : typed.split(/\s+/).length} ô. Dán từng ô một.`);
-  }
-
-  return { toBig, readVnd, oneCellText, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
+  return { toBig, readVnd, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
     UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, methodLabel, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();
@@ -2209,11 +2199,11 @@ const SoKhachV7Model = (() => {
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
   // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
-    const value = Fmt.oneCellText(text).replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
+    const value = String(text ?? "").trim().replace(/^([+\-\u2212])\s+/, "$1").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
-    catch { throw new Error("Số tiền không đọc được"); }
+    catch { throw new Error(/\s/.test(value) ? "Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000." : "Số tiền không đọc được"); }   // cắt dấu cách là ghép hai ô dán thành một số
     if (amount === 0n) throw new Error("Nhập số tiền khác 0");
     if (sign === "subtract") return amount > 0n ? -amount : amount;
     if (sign === "domestic" && amount < 0n) throw new Error("Nội địa nhập số dương");
@@ -11534,8 +11524,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     } else if (el.matches('.price-ship-tick')) {
       const { name } = el.dataset;
       if (el.checked) addShips([name]); else form.ships = form.ships.filter(ship => keyOf(ship) !== name);
-      const typedName = $('#pm-ship-new').value;   // vẽ lại không được làm mất tên đang gõ
-      bar = null; render(); $('#pm-ship-new').value = typedName;
+      const typedName = $('#pm-ship-new').value;   // vẽ lại giữ tên đang gõ, trừ đúng tên ô vừa bấm: kẻo "Tiếp tục" thêm lại shipper vừa bỏ tích
+      bar = null; render(); $('#pm-ship-new').value = keyOf(typedName) === name ? '' : typedName;
       [...dialog.querySelectorAll('.price-ship-tick')].find(item => item.dataset.name === name)?.focus();
     }
   });
