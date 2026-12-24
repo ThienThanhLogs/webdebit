@@ -31,6 +31,18 @@ test('bảng giá đổi gì: xóa một đợt và bỏ ngày kết thúc đề
   assert.deepEqual(rows.map(row => [row.from, row.was, row.is]), [['2026-11-01', '5000000', null]]);
 });
 
+test('bảng giá đổi gì: giá đang dùng bị dừng, giá đã hết hạn dùng lại, và ngày kết thúc đổi ở đợt trùng ngày bắt đầu đều phải nói ra', () => {
+  const table = (...periods) => ({ tt_shippers: [], periods: periods.map(([valid_from, valid_to, ...rates]) => ({ valid_from, valid_to, rates: rates.map(([tier, unit_price_vnd]) => ({ location: 'NOI A', destination: '', tier, unit_price_vnd })) })) });
+  const rowsOf = (before, after) => tableChanges(before, after).rows.map(row => [row.from, row.tier, row.was, row.is]);
+  assert.deepEqual(rowsOf(table(['2026-09-01', null, ['khach', '60']], ['2026-10-10', null, ['tt', '70']]),
+    table(['2026-09-01', '2026-11-30', ['khach', '60']], ['2026-10-10', '2026-11-30', ['tt', '70']], ['2026-12-01', null, ['tt', '66']])),
+  [['2026-12-01', 'khach', '60', null], ['2026-12-01', 'tt', '70', '66']], 'giá khách bị dừng từ 01/12');
+  assert.deepEqual(rowsOf(table(['2026-10-10', '2026-10-31', ['khach', '60']]), table(['2026-10-10', '2026-10-31', ['khach', '60']], ['2026-11-05', null, ['khach', '60']])),
+    [['2026-11-05', 'khach', null, '60']], 'giá đã hết hạn có lại hiệu lực');
+  const same = to => table(['2026-09-01', to, ['tt', '75']], ['2026-09-01', null, ['khach', '60']]);
+  assert.deepEqual(rowsOf(same('2026-10-09'), same('2026-10-05')), [['2026-10-06', 'tt', '75', null]], 'giá TT nghỉ sớm hơn từ 06/10');
+});
+
 test('cắt trục ngày: mỗi đoạn mới nhất trước kèm các đợt phủ trọn đoạn; hai loại giá đổi khác ngày thì cắt ở cả hai chỗ; ngày không ai có giá thì bỏ', () => {
   const cut = list => spansOf(list).map(({ from, to, ranges }) => [from, to, ranges.map(item => item.id).join('')]);
   assert.deepEqual(cut([]), []);
