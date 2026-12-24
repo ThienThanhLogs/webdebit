@@ -55,6 +55,7 @@ module.exports = [
         BaoCaoThangModel: "readonly",
         MayChayModel: "readonly",
         SoKhachV7PhiModel: "readonly",
+        SoKhachV7ThuTu: "readonly",   // thứ tự chuyến theo file booking (so-khach-v7-thu-tu.js)
         SoKhachV7ChiaCot: "readonly",
         SoKhachV7DatKhoi: "readonly",   // đặt các khối của trang sổ vào chỗ sau khi vẽ (so-khach-v7-dat-khoi.js)
         CongNoFormat: "readonly",
@@ -70,6 +71,7 @@ module.exports = [
         DebitNoteXlsx: "readonly",
         DebitNotePrint: "readonly",
         DebitNoteV4: "readonly",
+        DebitNoteV4Bang: "readonly",
         DebitNoteV4Chu: "readonly",
         DebitNoteV4Xlsx: "readonly",
         CustomerLedgerWorkbench: "readonly",
