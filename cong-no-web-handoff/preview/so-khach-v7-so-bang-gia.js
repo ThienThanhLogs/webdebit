@@ -69,6 +69,13 @@ const SoKhachV7SoBangGia = (() => {
     if (removed.length) lines.push(['Về giá khách', removed.join(', ')]);
     return { lines, rows };
   }
+  // Bảng sắp gửi có giá TT bắt đầu hay đổi mà không shipper nào tính giá TT: giá đó không áp cho chuyến nào, phải hỏi trước khi lưu.
+  // Đổi tên nơi đi thì giá TT cũ chỉ sang tên mới, không phải giá mới.
+  function ttForNobody(before, after) {
+    if (after.tt_shippers.length) return false;
+    const rows = tableChanges(before, after).rows.filter(row => row.tier === 'tt');
+    return rows.some(row => row.is != null && !rows.some(old => old.is == null && old.was === row.is && old.from === row.from && old.to === row.to));
+  }
   const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
   // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
   // hai loại giá đổi khác ngày nhau. ranges của đoạn là các đợt phủ trọn đoạn đó, đợt bắt đầu muộn nhất trước. to = null là còn dùng.
@@ -78,7 +85,7 @@ const SoKhachV7SoBangGia = (() => {
       ranges: ranges.filter(item => item.from <= from && (!item.to || item.to >= from)).sort((a, b) => b.from.localeCompare(a.from)) }))
       .filter(span => span.ranges.length).reverse();
   }
-  return { keyOf, lookalike, tableChanges, addDays, spansOf };
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;

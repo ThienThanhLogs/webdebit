@@ -470,7 +470,7 @@ const pickShip = page => page.locator(`${D} .price-ship-tick[data-name="HOA SEN 
 const title = page => page.locator(`${D} h2`).innerText();
 const reviewReady = page => page.locator(`${D} .price-review-save:not([disabled])`).waitFor();
 
-test('bảng có giá TT mà chưa ai tính giá TT: bỏ tích "Sửa cả giá TT" thì shipper vừa chọn cũng thôi; bỏ tích giá khách thì shipper còn nguyên', async () => {
+test('chọn shipper cho giá TT vừa gõ rồi đổi ý, bỏ tích hay gõ lại giá TT cũ: shipper vừa chọn cũng thôi; còn giá TT mới thì hỏi lại', async () => {
   await withPage(async ({ page, world }) => {
     await openTable(page);
     await editCell(page, 0, 0);
@@ -501,9 +501,12 @@ test('bảng có giá TT mà chưa ai tính giá TT: bỏ tích "Sửa cả giá
     await page.click(NEXT);
     await pickShip(page).check();
     await page.locator(`${D} .price-back`).last().click();
-    await page.locator(`${D} .price-tier-tick`).uncheck();
+    await page.click(NEXT);
+    assert.deepEqual([await title(page), await pickShip(page).isChecked()], ['Ai tính giá TT?', false], 'còn giá TT mới thì hỏi lại, không tự lấy lựa chọn đã hủy');
+    await page.locator(`${D} .price-back`).last().click();
+    await price(page, 0, 'tt').fill('70000000');
     await saveAndWait(page);
-    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [['HOA SEN 88'], [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 66)]]);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [[], [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 70)]]);
   }, noShip([OPEN]));
 });
 
