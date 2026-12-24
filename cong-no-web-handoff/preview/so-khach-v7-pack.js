@@ -3274,9 +3274,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Sửa 13/11/2026: lệnh đang gửi (tới khi sổ đọc lại xong). Ai dựng số từ sổ (hộp Debit note) chờ settle() trước, để
     // bấm thẳng nút từ ô vừa gõ (ô lưu lúc mất tiêu điểm) vẫn thấy số vừa ghi.
     let inflight = null;
+    // Lệnh mất mạng: ô đang khóa chờ đúng lệnh đó (PHIEU-ROI-O-01) nhận kết quả sau khi Thử lại xong. Không track(): có thể không ai bấm.
+    const awaited = new Map();
+    const afterRetry = () => new Promise(resolve => { awaited.set(pending.body.idempotency_key, resolve); });
     function send(options) {
+      const sentKey = pending.body.idempotency_key;
       // Còn `pending` sau khi gửi xong = chưa rõ kết quả: vẽ lại băng đầu sổ để hiện nút Thử lại (sending() đã tắt).
-      const run = track(sendOnce(options).finally(() => { if (inflight === run) inflight = null; if (pending) onSaving(); }));
+      const run = track(sendOnce(options).finally(() => {
+        if (inflight === run) inflight = null;
+        if (pending) onSaving();
+        if (settled.has(sentKey)) { awaited.get(sentKey)?.(settled.get(sentKey)); awaited.delete(sentKey); }
+      }));
       inflight = run;
       return run;
     }
@@ -3595,7 +3603,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
     return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readVatPreview, previewDelete,
       readDebitConfig, readCompanyInfo,
-      lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
+      lastOutcome: () => outcome, afterRetry, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(),
@@ -3801,7 +3809,7 @@ const SoKhachV7Ctx = (() => {
     notesOf: ['note', 'hàm', 'phone', 'mọi ghi chú của một dòng ("trip:12"): tên cột, nội dung, người ghi và ngày'],
     stepRow: ['edit', 'hàm', 'fee', 'tiêu điểm sang ô cùng cột ở hàng chuyến trên/dưới (SO-GON-04 L5)'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
-    typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
+    typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
     focusBack: ['edit', 'hàm', 'core', 'trả tiêu điểm về ô đó sau khi vẽ lại (không rơi về BODY)'],
     entryButton: ['entry', 'hàm', 'core', 'nút "Ghi phiếu thu" ở đầu sổ (SO-GON-04)'],
     entryAfterRender: ['entry', 'hàm', 'core', 'băng kết quả phiếu vừa ghi và chỗ dán ảnh của khung Ghi phiếu thu, sau khi vẽ'],
@@ -5946,13 +5954,13 @@ globalThis.SoKhachV7AskPrice = (() => {
       unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
       return cell.innerHTML;
     }
-    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở.
-    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue);
-    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input') ?? []]
+    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở. Ô một dòng tự bỏ dấu xuống dòng của ghi chú cũ, nên bỏ ở cả hai bên khi so.
+    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue.replace(/[\r\n]/g, ''));
+    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
       .filter(input => input.value !== firstValue(input));
     const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
     function focusMark() {
-      const unsent = typedBoxes().filter(input => !input.readOnly);
+      const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
       const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
         { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${typedText(input)}"` }) }));
@@ -6110,16 +6118,21 @@ globalThis.SoKhachV7AskPrice = (() => {
           outcome = api.lastOutcome();
         }
       } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
-      if (outcome?.status === 'error') {
-        refused(pair ? model.offsetErrorMessage(outcome.result?.error, outcome.result) : outcome.result?.message ?? 'Không lưu được thao tác.');
-      } else if (outcome?.status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
-      else if (outcome?.status === 'saved') {
-        if (input.isConnected) {
-          const held = document.activeElement === input;
-          show(value);
-          if (held) cell.focus();
+      // Mất mạng: chưa biết đã lưu chưa nên ô vẫn khóa, tới khi Thử lại cho biết kết quả của đúng lệnh này.
+      if (outcome?.status === 'unknown') api.afterRetry().then(finish); else finish(outcome);
+
+      function finish(known) {
+        if (known.status === 'error') {
+          refused(pair ? model.offsetErrorMessage(known.result?.error, known.result) : known.result?.message ?? 'Không lưu được thao tác.');
+        } else if (known.status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        else {
+          if (input.isConnected) {
+            const held = document.activeElement === input;
+            show(value);
+            if (held) cell.focus();
+          }
+          showNotice(pair ? `Đã đổi ngày cấn trừ ${pid} sang ${dateText(value)} ở cả hai sổ.` : `Đã chuyển ${what} sang tháng ${monthLabel(monthKey(value))}.`);
         }
-        showNotice(pair ? `Đã đổi ngày cấn trừ ${pid} sang ${dateText(value)} ở cả hai sổ.` : `Đã chuyển ${what} sang tháng ${monthLabel(monthKey(value))}.`);
       }
     }
 
@@ -15689,6 +15702,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       const now = document.activeElement;
       const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
         || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+        || CongNoMenu.isOpen()   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }

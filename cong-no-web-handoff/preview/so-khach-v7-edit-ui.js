@@ -515,13 +515,13 @@
       unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
       return cell.innerHTML;
     }
-    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở.
-    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue);
-    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input') ?? []]
+    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở. Ô một dòng tự bỏ dấu xuống dòng của ghi chú cũ, nên bỏ ở cả hai bên khi so.
+    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue.replace(/[\r\n]/g, ''));
+    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
       .filter(input => input.value !== firstValue(input));
     const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
     function focusMark() {
-      const unsent = typedBoxes().filter(input => !input.readOnly);
+      const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
       const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
         { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${typedText(input)}"` }) }));

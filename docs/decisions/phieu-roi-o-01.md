@@ -22,8 +22,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Ngày sai hay sau hôm nay báo ngay tại ô, không gửi lệnh; máy chủ vẫn kiểm như trước.
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.
+- Đang chuyển tháng mà mất mạng thì ô khóa, giữ ngày vừa gõ. Thử lại xong thì ô đóng, hoặc mở ra kèm lý do nếu bị từ chối.
 - Máy chủ từ chối khi ô đã đóng thì câu báo nói lại đúng chữ vừa gõ. Sổ phải vẽ lại lúc đang gõ dở thì phiếu ghi `Chưa lưu "…"`.
-- Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác.
+- Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác. Rời ô bằng cách bấm ⋯ thì sổ chờ menu đóng mới vẽ lại.
+- Câu hỏi khi đóng tab tính cả dòng Điều chỉnh cả tháng đang gõ dở.
 
 ## Lý do
 

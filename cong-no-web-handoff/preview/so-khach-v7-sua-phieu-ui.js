@@ -101,16 +101,21 @@
           outcome = api.lastOutcome();
         }
       } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
-      if (outcome?.status === 'error') {
-        refused(pair ? model.offsetErrorMessage(outcome.result?.error, outcome.result) : outcome.result?.message ?? 'Không lưu được thao tác.');
-      } else if (outcome?.status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
-      else if (outcome?.status === 'saved') {
-        if (input.isConnected) {
-          const held = document.activeElement === input;
-          show(value);
-          if (held) cell.focus();
+      // Mất mạng: chưa biết đã lưu chưa nên ô vẫn khóa, tới khi Thử lại cho biết kết quả của đúng lệnh này.
+      if (outcome?.status === 'unknown') api.afterRetry().then(finish); else finish(outcome);
+
+      function finish(known) {
+        if (known.status === 'error') {
+          refused(pair ? model.offsetErrorMessage(known.result?.error, known.result) : known.result?.message ?? 'Không lưu được thao tác.');
+        } else if (known.status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        else {
+          if (input.isConnected) {
+            const held = document.activeElement === input;
+            show(value);
+            if (held) cell.focus();
+          }
+          showNotice(pair ? `Đã đổi ngày cấn trừ ${pid} sang ${dateText(value)} ở cả hai sổ.` : `Đã chuyển ${what} sang tháng ${monthLabel(monthKey(value))}.`);
         }
-        showNotice(pair ? `Đã đổi ngày cấn trừ ${pid} sang ${dateText(value)} ở cả hai sổ.` : `Đã chuyển ${what} sang tháng ${monthLabel(monthKey(value))}.`);
       }
     }
 

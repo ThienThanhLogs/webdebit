@@ -453,3 +453,117 @@ test('sửa ngày cấn trừ, bấm thẳng sang đơn giá chuyến gõ tiếp
   await settled(page);
   assert.deepEqual(sent(world), [CELLS['ngày cấn trừ'].sent, NEXT['đơn giá chuyến'].sent]);
 }));
+
+// ---- 6. Lệnh chuyển tháng chưa có kết quả: ô khóa lại, có kết quả thì mở ra hoặc đóng, câu báo nói đúng ô ----
+const ASK = { 'ngày thu': 'ngày 11/08/2026 của phiếu 7.000.000 đ', 'ngày cấn trừ': 'ngày 11/08/2026 của khoản cấn trừ 7.000.000 đ' };
+const noticeText = async page => (await page.locator('.live-notice').innerText()).trim();
+async function agreeToMove(page, pid) {
+  await edit(page, { pid, field: 'date', text: '11/08/2026' });
+  await page.keyboard.press('Enter');
+  await question(page).locator('.move-yes').click();
+}
+for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
+  const box = page => receipt(page, pid, 'date').locator('.saved-receipt-input');
+  async function loseNetwork(page) {
+    await page.route(`**/api/v7/${want[0]}`, route => route.abort('failed'), { times: 1 });
+    await agreeToMove(page, pid);
+    await settled(page);
+    assert.deepEqual([await box(page).inputValue(), await box(page).evaluate(node => node.readOnly)], ['11/08/2026', true], 'chưa rõ kết quả thì ô khóa');
+  }
+  const retry = async page => { await page.locator('.retry-command').click(); await settled(page); };
+  test(`${name} sang tháng khác, mất mạng rồi Thử lại bị từ chối: ô mở lại kèm lý do, gõ lại được`, async () => withPage(async ({ page, world }) => {
+    await loseNetwork(page);
+    world.refuse = { error: 'OFFSET_NOT_FOUND', message: 'Lý do thử.' };
+    await retry(page);
+    assert.match(await receipt(page, pid, 'date').locator('.receipt-date-error').innerText(), /Lý do thử|Không tìm thấy cặp cấn trừ/);
+    assert.deepEqual([await box(page).inputValue(), await box(page).evaluate(node => node.readOnly)], ['11/08/2026', false]);
+    await box(page).press('Control+A');
+    await page.keyboard.type('10/09/2026');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual(sent(world), [want, [want[0], { ...want[1], date: '2026-09-10' }]]);
+  }));
+  test(`${name} sang tháng khác, mất mạng rồi Thử lại được: gửi đúng lệnh cũ, phiếu sang tháng mới`, async () => withPage(async ({ page, world }) => {
+    await loseNetwork(page);
+    await retry(page);
+    assert.deepEqual([sent(world), await receipt(page, pid, 'date').count()], [[want], 0]);
+    assert.match(await noticeText(page), done);
+  }));
+  test(`${name} sang tháng khác, mất mạng rồi Thử lại thì sổ đã đổi: câu báo nói đúng ô chưa lưu`, async () => withPage(async ({ page, world }) => {
+    await loseNetwork(page);
+    world.version += 1;
+    await retry(page);
+    assert.equal(await receipt(page, pid, 'date').textContent(), old);
+    assert.ok((await noticeText(page)).startsWith(`Chưa lưu ${ASK[name]}: `), await noticeText(page));
+  }));
+  test(`${name} đang chuyển tháng: ô khóa, gõ thêm không vào; Esc rồi mới bị từ chối thì câu báo nói đúng ô`, async () => withPage(async ({ page, world }) => {
+    const reply = world.hold = later();
+    world.refuse = { error: 'OFFSET_NOT_FOUND', message: 'Lý do thử.' };
+    await agreeToMove(page, pid);
+    assert.equal(await arrived(world, 1), 1);
+    await box(page).focus();
+    await page.keyboard.type('99');
+    assert.equal(await box(page).inputValue(), '11/08/2026');
+    await page.keyboard.press('Escape');
+    reply.release();
+    await settled(page);
+    assert.equal(await receipt(page, pid, 'date').textContent(), old);
+    assert.match(await noticeText(page), new RegExp(`^Chưa lưu ${ASK[name]}: (Lý do thử|Không tìm thấy cặp cấn trừ)`));
+  }));
+}
+test('ngày thu sang tháng khác mà sổ vừa đổi: ô về ngày cũ, câu báo nói đúng ô chưa lưu', async () => withPage(async ({ page, world }) => {
+  world.version += 1;
+  await agreeToMove(page, 'PH-001');
+  await settled(page);
+  assert.equal(await receipt(page, 'PH-001', 'date').textContent(), '11/09/2026');
+  assert.ok((await noticeText(page)).startsWith(`Chưa lưu ${ASK['ngày thu']}: `), await noticeText(page));
+}));
+
+// ---- 7. Việc khác trên màn không được đóng câu hỏi hay menu đang mở ----
+test('đang hỏi đổi tháng mà lệnh trước ghi xong hay mở Hủy cấn trừ: câu hỏi còn nguyên', async () => withPage(async ({ page, world }) => {
+  const reply = world.hold = later();
+  await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK hai sửa' });
+  await edit(page, { pid: 'PH-001', field: 'date', text: '11/08/2026' });
+  await page.keyboard.press('Enter');
+  reply.release();
+  await settled(page);
+  await page.waitForTimeout(700);   // lượt vẽ hẹn lại mỗi 300 ms
+  assert.deepEqual([await question(page).count(), await page.evaluate(() => document.activeElement.className)], [1, 'move-no']);
+  await page.locator('.pay-row [data-more="receipt:PH-003"]').click();
+  await page.getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
+  await page.locator('.offset-void-prompt').waitFor();
+  assert.equal(await question(page).count(), 1);
+}));
+test('sửa ghi chú phiếu rồi bấm thẳng ⋯: lệnh ghi xong thì menu vẫn mở, đóng menu thì sổ vẽ lại', async () => withPage(async ({ page, world }) => {
+  const reply = world.hold = later();
+  await edit(page, CELLS['ghi chú']);
+  await page.locator('.pay-row [data-more="receipt:PH-002"]').click();
+  await page.getByRole('menuitem', { name: 'Hủy phiếu…' }).waitFor();
+  reply.release();
+  await settled(page);
+  await page.waitForTimeout(700);
+  assert.equal(await page.getByRole('menuitem', { name: 'Hủy phiếu…' }).count(), 1);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(700);
+  assert.deepEqual([await receipt(page, 'PH-001', 'reference').textContent(), await page.locator('.is-saving').count()], ['CK sửa', 0]);
+}));
+
+// ---- 8. Câu hỏi khi đóng tab: chỉ khi thật sự có chữ gõ dở ----
+test('ghi chú phiếu có xuống dòng: chỉ mở ô thì đóng tab không hỏi, rời ô không gửi gì', async () => withPage(async ({ page, world }) => {
+  await receipt(page, 'PH-001', 'reference').click();
+  assert.equal(await asksToLeave(page), false);
+  await LEAVE['bấm chỗ trống'](page);
+  await settled(page);
+  assert.deepEqual(sent(world), []);
+}, world => { world.receipts[0].reference = 'CK một\nđợt hai'; }));
+test('điều chỉnh cả tháng đang gõ dở: đóng tab phải hỏi, sổ vẽ lại không lỗi', async () => withPage(async ({ page }) => {
+  await page.locator('.add-month-adjustment').first().click();
+  assert.equal(await asksToLeave(page), false, 'mới mở');
+  await page.locator('.month-adjustment-input .month-amount').click();
+  await page.keyboard.type('50');
+  assert.equal(await asksToLeave(page), true, 'đang gõ dở');
+  await edit(page, CELLS['ghi chú']);
+  await LEAVE['bấm chỗ trống'](page);
+  await settled(page);
+  assert.equal(await receipt(page, 'PH-001', 'reference').textContent(), 'CK sửa');
+}));
