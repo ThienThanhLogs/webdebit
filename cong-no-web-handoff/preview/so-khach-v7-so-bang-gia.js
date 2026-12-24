@@ -26,10 +26,12 @@ const SoKhachV7SoBangGia = (() => {
       for (const item of table?.periods ?? []) map.set(item.valid_from, [...new Set([...(map.get(item.valid_from) ?? []), item.valid_to ?? ''])].sort());
       return map;
     };
+    const rateKey = rate => `${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`;
+    const keysAt = (table, from, to) => (table?.periods ?? []).filter(item => item.valid_from === from && (to == null || (item.valid_to ?? '') === to)).flatMap(item => (item.rates ?? []).map(rateKey));
     const pricesOf = table => {
       const map = new Map();
       for (const item of table?.periods ?? []) for (const rate of item.rates ?? []) {
-        const key = `${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`;
+        const key = rateKey(rate);
         map.set(key, [...(map.get(key) ?? []), { from: item.valid_from, to: item.valid_to ?? '', price: String(rate.unit_price_vnd) }]);
       }
       return map;
@@ -39,8 +41,11 @@ const SoKhachV7SoBangGia = (() => {
     const lines = [], until = to => to ? ` đến ${dateText(to)}` : '';
     for (const [from, ends] of now) if (!old.has(from)) for (const to of ends) lines.push(['Áp dụng từ', `${dateText(from)}${until(to)}`]);
     for (const [from, ends] of now) if (old.has(from) && ends.join() !== old.get(from).join()) {
-      const added = ends.filter(to => !old.get(from).includes(to));
-      for (const to of added.length ? added : [ends[0] && ends.at(-1)]) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
+      const added = ends.filter(to => !old.get(from).includes(to)), left = keysAt(after, from);
+      // Hai đợt cùng ngày bắt đầu mà một đợt biến mất: không giá nào của nó còn ở ngày đó là bị xóa, còn thì chỉ là đổi ngày kết thúc.
+      const gone = old.get(from).filter(to => old.get(from).length > ends.length && !ends.includes(to) && !keysAt(before, from, to).some(key => left.includes(key)));
+      for (const to of added.length || gone.length ? added : [ends[0] && ends.at(-1)]) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
+      for (const to of gone) lines.push(['Xóa đợt', `từ ${dateText(from)}${until(to)}`]);
     }
     for (const [from, ends] of old) if (!now.has(from)) for (const to of ends) lines.push(['Xóa đợt', `từ ${dateText(from)}${until(to)}`]);
     const spans = spansOf([...(before?.periods ?? []), ...(after?.periods ?? [])].map(item => ({ from: item.valid_from, to: item.valid_to ?? '' }))).reverse();

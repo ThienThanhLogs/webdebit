@@ -25,7 +25,7 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 - **Hàng "So với trước"** ghim đáy bảng: mọi nơi cùng một mức thì "Giảm N", không thì "Đổi 4 nơi", "Không đổi". So từng nơi với giá liền trước của chính nơi đó.
 - **Chú thích** trên bảng: "Giá khách · Mọi shipper", "Giá TT · Riêng A, B", nút **Sửa** mở màn 3.
 
-**2. Đổi giá / Sửa đợt / Tạo bảng giá.** Một đợt mỗi lúc. Trên cùng là Từ ngày với hai nút "Hôm nay" và ngày đầu tháng sau; đợt đã có thì thêm Đến ngày và **Xóa đợt này**. Bảng: giá trước nền xám, giá mới trong ô viền; ô đã đổi nền vàng, cạnh nó "Giảm N". Chỉ hiện giá TT (sổ có giá TT) hoặc giá khách; ô tích dưới bảng bật loại kia, bỏ tích thì loại đó về như lúc vào màn. Không đợt nào còn dùng thì hiện cả hai loại, không có ô tích. "+ Thêm nơi đi" ở cuối; "+ Cột nơi đến" hiện sau khi đã thêm nơi đi. Tên nơi đi là chữ, bấm vào mới sửa được.
+**2. Đổi giá / Sửa đợt / Tạo bảng giá.** Một đợt mỗi lúc. Trên cùng là Từ ngày với hai nút "Hôm nay" và ngày đầu tháng sau; đợt đã có thì thêm Đến ngày và **Xóa đợt này**. Bảng: giá trước nền xám, giá mới trong ô viền; ô đã đổi nền vàng, cạnh nó "Giảm N". Chỉ hiện giá TT (sổ có giá TT) hoặc giá khách; ô tích dưới bảng bật loại kia, bỏ tích thì loại đó về như lúc vào màn (bỏ tích "Có shipper giá riêng" thì shipper vừa chọn cũng thôi). Không đợt nào còn dùng thì hiện cả hai loại, không có ô tích. "+ Thêm nơi đi" ở cuối; "+ Cột nơi đến" hiện sau khi đã thêm nơi đi. Tên nơi đi là chữ, bấm vào mới sửa được.
 
 **3. Ai tính giá TT?** Mỗi shipper một ô tích, kèm số chuyến; tên gần giống một shipper giá TT thì có dòng "Gần giống …". Lúc mở giá TT trước, rồi nhiều chuyến trước; tích thì tên đứng yên. Dưới cùng là ô thêm tên chưa có trong sổ.
 
@@ -38,7 +38,7 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 | Việc | Thao tác | Kết quả trên màn |
 | --- | --- | --- |
 | Mở | Nút **Bảng giá** (hình nhãn giá) trên thanh chuyến | "Đang đọc bảng giá…" rồi màn Xem; lỗi đọc thì báo và không cho sửa |
-| Đổi giá | **Đổi giá** → chọn ngày → gõ giá, Enter xuống hàng → **Tiếp tục** → **Lưu** | Đợt mới chép giá từ các đợt còn dùng, riêng từng loại giá (hai loại có thể do hai đợt khác ngày giữ); các đợt đó kết thúc ngày liền trước (Q6 của `BANG-GIA-01`), sửa ngày thì ngày kết thúc đi theo. Hủy thì các đợt đó còn dùng như trước. Gõ đúng ngày bắt đầu của đợt đang dùng thì lưu vào chính đợt đó; quay lại từ bước xem lại thì vẫn là màn đổi giá |
+| Đổi giá | **Đổi giá** → chọn ngày → gõ giá, Enter xuống hàng → **Tiếp tục** → **Lưu** | Đợt mới chép giá từ các đợt còn dùng, riêng từng loại giá (hai loại có thể do hai đợt khác ngày giữ); các đợt đó kết thúc ngày liền trước (Q6 của `BANG-GIA-01`), sửa ngày thì ngày kết thúc đi theo. Hủy thì các đợt đó còn dùng như trước. Gõ đúng ngày bắt đầu của đợt đang dùng thì lưu vào chính đợt đó; gõ sai hay trùng ngày thì báo ngay ở màn đổi giá, quay lại từ bước xem lại cũng về màn đó |
 | Đổi giá khi mọi đợt đã hết hạn | Như trên | Chép các đợt hết hạn sau cùng, hiện cả hai loại giá; để nguyên giá cũ rồi lưu cũng được, bước xem lại liệt kê từng giá dùng lại |
 | Sửa một giá, ngày một đợt | Bấm vào số, hoặc ngày ở đầu khối | Màn sửa của đợt đó, con trỏ ở đúng ô |
 | Xóa một đợt | Bấm ngày ở đầu khối → **Xóa đợt này** | Sang bước xem lại; quay lại thì đợt còn nguyên |

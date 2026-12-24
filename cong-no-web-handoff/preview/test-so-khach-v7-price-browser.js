@@ -386,6 +386,83 @@ test('gõ nhầm đúng ngày bắt đầu của đợt đang dùng, xem lại r
   world.clock = NOW;
 }));
 
+test('đổi giá đúng ngày của đợt đang dùng mà gõ sai: ở nguyên màn đổi giá, lỗi ở đúng ô vừa gõ; sửa xong thì lưu đủ thứ đã gõ', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '10/10/2026');
+  await price(page, 0, 'tt').fill('66tr');
+  await page.click(NEXT);
+  await settled(page);
+  assert.deepEqual([await dialog.locator('h2').innerText(), await price(page, 0, 'tt').inputValue(), await price(page, 0, 'tt').getAttribute('aria-invalid')], ['Đổi giá TT', '66tr', 'true']);
+  assert.equal(await foot(page), 'DAK LAK: giá TT chưa đúng');
+  assert.equal(world.requests.length, 0);
+  await page.locator(`${D} .price-tier-tick`).check();
+  await price(page, 0).fill('61000000');
+  await price(page, 0, 'tt').fill('66000000');
+  await saveAndWait(page);
+  assert.deepEqual(saves(world)[0].price_table.periods, [{ valid_from: '2026-10-10', valid_to: null, rates: [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 66)] }]);
+}, world => {
+  world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]]], ['HOA SEN 88']);
+  world.clock = NOW;
+}));
+
+test('đổi giá đúng ngày của đợt đang dùng mà trùng một đợt khác có ngày kết thúc: báo ngay ở màn đổi giá, giá vừa gõ còn nguyên', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '10/10/2026');
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  await settled(page);
+  assert.deepEqual([await dialog.locator('h2').innerText(), await price(page, 0, 'tt').inputValue(), await price(page, 0, 'tt').getAttribute('aria-invalid')], ['Đổi giá TT', '66.000.000', 'true']);
+  assert.match(await foot(page), /trùng ngày/);
+  assert.equal(world.requests.length, 0);
+}, world => {
+  world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60)]], ['2026-10-10', '2026-11-30', [rate('DAK LAK', 'tt', 70)]]], ['HOA SEN 88']);
+  world.clock = NOW;
+}));
+
+test('giá dán sai ở đợt đang dùng: đổi giá đúng ngày đó, sửa giá sai ở màn đổi giá là lưu được', async () => withPage(async ({ page, world }) => {
+  await openTable(page);
+  await pasteInto(page, `${D} .pm-period`, '10/10/2026\t\tDAK LAK\t60tr\t70,000,000\n');
+  await newPrice(page, '10/10/2026');
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  assert.equal(await price(page, 0).getAttribute('aria-invalid'), 'true', 'cột giá khách tự hiện vì lỗi nằm ở đó');
+  await price(page, 0).fill('61000000');
+  await saveAndWait(page);
+  assert.deepEqual(saves(world)[0].price_table.periods, [{ valid_from: '2026-10-10', valid_to: null, rates: [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 66)] }]);
+}, world => {
+  world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]]], ['HOA SEN 88']);
+  world.clock = NOW;
+}));
+
+test('bỏ tích "Có shipper giá riêng" thì shipper vừa chọn cũng thôi, không bị sang giá TT ngầm', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await price(page, 0).fill('61000000');
+  await page.locator(`${D} .price-tier-tick`).check();
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  await page.fill('#pm-ship-new', 'HOA SEN 88');
+  await dialog.locator('.price-ship-add').click();
+  await dialog.locator('.price-back').last().click();
+  await page.locator(`${D} .price-tier-tick`).uncheck();
+  await saveAndWait(page);
+  assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [[], [rate('DAK LAK', 'khach', 61)]]);
+}, world => { world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60)]]], []); world.clock = NOW; }));
+
+test('bảng có giá TT mà chưa ai tính giá TT: chỉ đổi giá khách thì không bắt chọn shipper; gõ giá TT mới thì hỏi', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  assert.equal(await dialog.locator('h2').innerText(), 'Ai tính giá TT?');
+  await dialog.locator('.price-back').last().click();
+  await price(page, 0, 'tt').fill('70000000');
+  await page.locator(`${D} .price-tier-tick`).check();
+  await price(page, 0).fill('61000000');
+  await saveAndWait(page);
+  assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [[], [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 70)]]);
+}, world => { world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]]], []); world.clock = NOW; }));
+
 test('dán khối: có cột tên thì điền theo tên chứ không theo vị trí; vùng rộng hơn số cột đang hiện thì không dán gì', async () => withPage(async ({ page, world }) => {
   const dialog = await openTable(page);
   await newPrice(page, '01/12/2026');

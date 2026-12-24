@@ -10500,10 +10500,12 @@ const SoKhachV7SoBangGia = (() => {
       for (const item of table?.periods ?? []) map.set(item.valid_from, [...new Set([...(map.get(item.valid_from) ?? []), item.valid_to ?? ''])].sort());
       return map;
     };
+    const rateKey = rate => `${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`;
+    const keysAt = (table, from, to) => (table?.periods ?? []).filter(item => item.valid_from === from && (to == null || (item.valid_to ?? '') === to)).flatMap(item => (item.rates ?? []).map(rateKey));
     const pricesOf = table => {
       const map = new Map();
       for (const item of table?.periods ?? []) for (const rate of item.rates ?? []) {
-        const key = `${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`;
+        const key = rateKey(rate);
         map.set(key, [...(map.get(key) ?? []), { from: item.valid_from, to: item.valid_to ?? '', price: String(rate.unit_price_vnd) }]);
       }
       return map;
@@ -10513,8 +10515,11 @@ const SoKhachV7SoBangGia = (() => {
     const lines = [], until = to => to ? ` đến ${dateText(to)}` : '';
     for (const [from, ends] of now) if (!old.has(from)) for (const to of ends) lines.push(['Áp dụng từ', `${dateText(from)}${until(to)}`]);
     for (const [from, ends] of now) if (old.has(from) && ends.join() !== old.get(from).join()) {
-      const added = ends.filter(to => !old.get(from).includes(to));
-      for (const to of added.length ? added : [ends[0] && ends.at(-1)]) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
+      const added = ends.filter(to => !old.get(from).includes(to)), left = keysAt(after, from);
+      // Hai đợt cùng ngày bắt đầu mà một đợt biến mất: không giá nào của nó còn ở ngày đó là bị xóa, còn thì chỉ là đổi ngày kết thúc.
+      const gone = old.get(from).filter(to => old.get(from).length > ends.length && !ends.includes(to) && !keysAt(before, from, to).some(key => left.includes(key)));
+      for (const to of added.length || gone.length ? added : [ends[0] && ends.at(-1)]) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
+      for (const to of gone) lines.push(['Xóa đợt', `từ ${dateText(from)}${until(to)}`]);
     }
     for (const [from, ends] of old) if (!now.has(from)) for (const to of ends) lines.push(['Xóa đợt', `từ ${dateText(from)}${until(to)}`]);
     const spans = spansOf([...(before?.periods ?? []), ...(after?.periods ?? [])].map(item => ({ from: item.valid_from, to: item.valid_to ?? '' }))).reverse();
@@ -10861,7 +10866,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // Kiểm cả bảng như server: ngày của đợt, giá từng ô, hàng thiếu/trùng nơi đi, trùng ngày cùng nơi đi + nơi đến + loại giá
   // (BANG-GIA-04 mục 4). Lỗi viền đỏ ở đúng ô, chữ của lỗi đầu tiên ở chân khung.
   function check() {
-    const cells = new Map(), rows = new Map(), periods = new Map(), list = [];
+    const cells = new Map(), rows = new Map(), periods = new Map(), list = [], replaced = freshOne() && sameDay(freshOne());   // lưu thì giá mới thay đợt này: chỉ kiểm giá mới
     const where = row => `${keyOf(row.kho)}${keyOf(row.den) ? ` → ${keyOf(row.den)}` : ''}` || 'Hàng chưa có tên';
     const here = period => ui.screen === 'edit' && ui.period === period.uid;   // đang gõ đúng đợt đó: câu lỗi không nhắc tên đợt
     for (const period of form.periods) {
@@ -10885,13 +10890,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (text) { rows.set(row.uid, text); list.push({ text, row: row.uid }); }
       seen.add(key);
       for (const period of form.periods) for (const tier of TIERS) {
-        if (priceOk(cellOf(row, period)[tier])) continue;
+        if (period === replaced || priceOk(cellOf(row, period)[tier])) continue;
         cells.set(`${row.uid}|${period.uid}|${tier}`, 'sai');
         list.push({ text: `${where(row)}${here(period) ? '' : `, đợt ${shortDate(period)}`}: ${TIER[tier]} chưa đúng`, row: row.uid, tier, periods: [period.uid] });
       }
     }
     // Trùng ngày: chỉ xét đợt có ngày đúng, trong cùng một hàng (hàng là cặp nơi đi + nơi đến) và cùng loại giá; mỗi cặp đợt báo một câu.
-    const ranges = form.periods.filter(period => !periods.has(period.uid) && isoOf(period.from) && !sameDay(period))
+    const ranges = form.periods.filter(period => !periods.has(period.uid) && isoOf(period.from) && period !== replaced)
       .map(period => ({ period, from: isoOf(period.from), to: String(period.to).trim() ? isoOf(period.to) : '9999-12-31' }));
     const pairs = new Set();
     for (const row of form.rows) {
@@ -11245,8 +11250,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       const { closes, fresh } = current(), again = fresh && !closes.length && form.rows.some(row => hasPrice(cellOf(row, current())));   // dùng lại giá đã hết hạn
       if (!check().size) {
         if (!typed() && !again) { render(); setBar('bad', ui.before.periods.length ? 'Chưa đổi gì' : 'Chưa có giá nào'); return; }
-        // Có giá TT mà chưa ai tính giá TT thì giá đó không áp cho chuyến nào: hỏi luôn.
-        if (!form.ships.length && ui.tiers.includes('tt') && form.rows.some(row => valueOf(row, current(), 'tt') != null)) { openShips(true); return; }
+        // Vừa gõ giá TT mà chưa ai tính giá TT thì giá đó không áp cho chuyến nào: hỏi luôn.
+        if (!form.ships.length && ui.tiers.includes('tt') && form.rows.some(row => editedCell(row, current(), 'tt') && valueOf(row, current(), 'tt') != null)) { openShips(true); return; }
       }
     }
     startReview();
@@ -11348,13 +11353,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // để thấy trước chuyến nào đổi giá, tổng còn nợ đổi bao nhiêu. Trang không tự tính tiền.
   async function startReview(restore = null) {
     if (sending) return;
+    const errors = check();
+    if (errors.size) { restore?.(); goTo(errors.list[0]); return; }
     if (freshOne() && sameDay(freshOne())) {   // quay lại sửa thì đợt mới vẫn là đợt mới, kẻo đổi ngày lại thành dời đợt đang dùng
       const kept = structuredClone(form), { period } = ui;
       restore = () => { form = kept; ui.period = period; };
       foldSameDay(freshOne());
     }
-    const errors = check();
-    if (errors.size) { restore?.(); goTo(errors.list[0]); return; }
     const body = { customer_id: customerId, expected_version: ctx.snapshot.version, price_table: payload() };
     review = { body, result: null, unknown: false, restore };
     sending = true;
@@ -11462,6 +11467,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     else if (el.matches('.price-tier-tick')) {
       // Bỏ tích thì loại giá đó về như lúc vào màn này: không để giá vừa gõ nằm ẩn mà vẫn lưu, cũng không bỏ giá vừa dán từ Sheet.
       if (!el.checked) for (const row of form.rows) { const key = cellKey(row, current()); setCell(row, current(), ui.extra, (ui.before.cells.get(key) ?? form.base.get(key))?.[ui.extra] ?? ''); }
+      if (!el.checked && !hasTt(ui.before)) form.ships = [...ui.before.ships];   // ô "Có shipper giá riêng": shipper vừa chọn cũng thôi
       ui.tiers = TIERS.filter(tier => (tier === ui.extra ? el.checked : ui.tiers.includes(tier)));
       render();
       $('.price-tier-tick')?.focus();
