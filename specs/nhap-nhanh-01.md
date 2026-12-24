@@ -23,8 +23,10 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 
 - Trang **không cộng trừ tiền**. Thành tiền và số tổng luôn lấy từ máy chủ. Trong lúc chờ, ô Thành tiền của dòng vừa sửa hiện "…", không tính tạm.
 - Một lệnh trong hàng đợi bị máy chủ từ chối (sổ vừa đổi, tháng khóa, sai dữ liệu…) thì hàng đợi dừng:
-  - Web đọc lại sổ, nên các ô quay về số thật.
-  - Web báo rõ ô nào chưa lưu và vì sao. Các ô gõ sau ô đó cũng chưa lưu, và web nói rõ bao nhiêu ô.
+  - Các ô chưa lưu về ngay số máy chủ xác nhận lần cuối, rồi web đọc lại sổ.
+  - Web báo rõ ô nào chưa lưu và vì sao. Các ô đã gõ sau ô đó, trước khi máy chủ trả lời, cũng chưa lưu, và web nói rõ bao nhiêu ô.
+  - Ô gõ trong lúc sổ đang đọc lại vẫn nhận, gửi sau khi đọc xong; câu "Chưa lưu …" ở lại, không bị "Đã lưu." của các ô này che. Sổ đọc về do người khác vừa đổi thì chỉ gửi ô của dòng còn y như lúc gõ, ô còn lại đếm vào câu báo ([`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md) (5)).
+- Số phiên bản luôn đi cùng nội dung sổ: ô lưu xong thì bản đang giữ có cả ô đó lẫn phiên bản mới. Lượt đọc cũ hơn về muộn thì bỏ.
 - Mất mạng hoặc chưa rõ kết quả: giữ nguyên lệnh đó với cùng khóa idempotency, đầu sổ hiện nút "Thử lại thao tác vừa gửi". Thử lại sẽ gửi lại lệnh đó rồi đi tiếp phần còn lại, như chuỗi dán giá (GIA-O-01 B).
 - Trong lúc hàng đợi còn lệnh, sổ không tự đọc lại mỗi 60 giây. Nếu một lần đọc lại xen vào, các ô chưa ghi xong vẫn giữ giá trị vừa gõ, không nháy về số cũ.
 - Thao tác khác (ghi phiếu thu, khóa tháng, dán giá…) chờ hàng đợi xong rồi mới gửi, không còn báo "Còn thao tác chưa rõ kết quả".
