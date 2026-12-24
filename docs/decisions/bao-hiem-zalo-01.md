@@ -47,4 +47,6 @@ Chi tiết ở [mục điều chỉnh của spec](../../specs/v7-bao-hiem-zalo.m
 
 **F4 — kênh bot Zalo tải giấy (chốt 16/12/2026, người dùng, chat).** Zalo Web trên `hao` ngừng nhận tin từ 11/12/2026 vì kênh bot đăng nhập cùng nick. Claude nêu hai cách (bot tải luôn, hoặc nick Zalo thứ hai), người dùng chọn "Cho bot tải luôn". Kênh bot lấy đúng phạm vi đã duyệt ở F2: tệp PDF của nhóm bảo hiểm và cặp container–booking của nhóm booking, không lưu chữ tin. Luật ghi phí không đổi. Từ đó container `webdebit-zalo-web` thôi dùng. Chi tiết ở [mục F4 của spec](../../specs/v7-bao-hiem-zalo.md#f4-kênh-bot-zalo-tải-giấy-chốt-16122026).
 
+**Đọc lại giấy trượt phép kiểm (24/12/2026, người dùng, chat: "Fix the reader").** Giấy scan đọc ở 200 dpi mà không qua phép kiểm của chính nó thì đọc lại một lần ở 300 dpi; chỉ nhận lần hai khi nó qua đủ phép kiểm và không trái lần đầu. Luật ghi phí không đổi. ĐÃ TRIỂN KHAI, ĐÃ KIỂM CHỨNG trên `hao` cùng ngày ([nhật ký](../deploys/2026-12-24-doc-lai-giay-bao-hiem.md)).
+
 Không đổi DB, quyền hay luật phân bổ. `hao` chỉ nhận bản gọn của giấy (số giấy, container, booking, số tiền, ngày, trạng thái) và PDF, không nhận tên hay mã số thuế; từ F2 thêm cặp container–booking tách từ tin nhóm booking.
