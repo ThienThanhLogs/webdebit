@@ -9,6 +9,7 @@ const DebitNoteV4 = (() => {
   'use strict';
   const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const Order = typeof SoKhachV7ThuTu !== 'undefined' ? SoKhachV7ThuTu : require('./so-khach-v7-thu-tu.js');
 
   // ---- Số, ngày, chữ ----
   const big = value => value === null || value === undefined || value === '' ? null : BigInt(String(value));
@@ -98,7 +99,7 @@ const DebitNoteV4 = (() => {
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         consignee: latin(info.consignee), vessel: latin(info.ship?.vessel), etd: isoDay(info.ship?.etd), eta: isoDay(info.ship?.eta),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
+        bookingRow: info.bookingRow, cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -110,7 +111,7 @@ const DebitNoteV4 = (() => {
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
       // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
       const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
-      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
+      add({ ...info, bookingRow: Order.bookingRow(ledger, 'legacy', row.id) }, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
     }
     let pendingCount = 0;
     // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); dòng sổ gốc để trống.
@@ -121,6 +122,7 @@ const DebitNoteV4 = (() => {
       if (month(trip) !== monthKey || trip.deleted) continue;
       if (trip.status !== 'confirmed') { if (trip.status === 'pending_review' && (selected === null || selected === originKey(trip.origin))) pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, consignee: consignees[String(trip.id)], ship: ships[String(trip.id)],
+        bookingRow: Order.bookingRow(ledger, 'trip', trip.id),
         date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd), trip);
@@ -229,7 +231,9 @@ const DebitNoteV4 = (() => {
     const rate = form.vatRate ?? 8, rows = vat && vat !== 'book' ? addVat(source, vat, rate) : source;
     const codes = vat ? [...baseCodes, 'VAT'] : baseCodes, always = vat ? [...baseAlways, 'VAT'] : baseAlways;
     const key = row => row.date ?? '9999-99-99';
-    const containers = rows.filter(row => !row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)) || a.container.localeCompare(b.container));
+    // THU-TU-TAU-01: cùng thứ tự với Sổ khách, theo dòng của file booking; chứng từ từ dữ liệu mẫu không có số đó thì theo ngày.
+    const at = row => ({ bookingRow: row.bookingRow ?? Infinity, day: key(row) });
+    const containers = rows.filter(row => !row.feeOnly).sort((a, b) => Order.byShip(at(a), at(b)) || a.container.localeCompare(b.container));
     const extras = rows.filter(row => row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)));
     const ordered = [...containers.map((row, index) => ({ ...row, no: index + 1 })), ...extras.map(row => ({ ...row, no: null }))];
     const used = codes.filter(code => always.includes(code) || ordered.some(row => (rawValue(row, code) ?? 0n) !== 0n));

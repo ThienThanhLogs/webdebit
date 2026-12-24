@@ -239,10 +239,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: sửa một ô chuyến hay phiếu trong tháng mở. Enter lưu luôn, không hỏi lại; Lịch sử ghi trước → sau.
    - Không dùng khi: tháng đã khóa (mở khóa trước, mẫu 2); xóa hay hủy cả dòng (mẫu 4).
    - Bắt buộc: Esc trả giá trị cũ; Enter xong thì tiêu điểm xuống ô cùng cột ở hàng dưới; lỗi hiện ngay tại ô.
-2. **Dòng hỏi tại chỗ** (`askPrice`, `askMove`, `askLock` trong `so-khach-v7-edit-ui.js`)
+2. **Câu hỏi tại chỗ** (`askPrice` trong `so-khach-v7-hoi-gia.js`: hộp nhỏ cạnh ô; `askMove`, `askLock`: dòng hỏi trong bảng)
    - Dùng khi: máy nghi gõ nhầm nhưng có thể đúng (đơn giá ngoài khoảng 1 triệu đến 1 tỷ đ, ngày mới rơi sang tháng khác), hoặc một câu có/không trước việc đảo lại được (khóa, mở khóa tháng). Hỏi, không chặn.
    - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
-   - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
+   - Bắt buộc: câu hỏi nằm ngay cạnh ô, dòng hay nút gây ra nó; một câu ngắn nêu giá trị hay hậu quả, không giải thích cách nhập; nút đồng ý nói đúng việc ("Vẫn ghi", "Chuyển sang tháng 3", "Khóa tháng 3") và không nằm ở chỗ người ta sắp bấm tiếp, nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
    - Dùng khi: tạo bản ghi tiền mới: phiếu thu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).
@@ -275,6 +275,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
    - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
    - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con và dòng thêm chung một bảng, số thẳng một mép, không nhắc lại tổng hàng đã có; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
+11. **Bảng cấu hình: đọc trước, sửa ở màn riêng** (`so-khach-v7-price-ui.js`, kiểu `.pm-view`, `.pm-edit`, `.price-foot`)
+   - Dùng khi: người làm mở một bảng cấu hình chủ yếu để xem, lâu lâu mới đổi, và đổi xong cả bảng mới lưu một lần (Bảng giá).
+   - Không dùng khi: mỗi ô lưu ngay và gõ cả ngày (mẫu 1); tạo một bản ghi tiền (mẫu 3).
+   - Bắt buộc: lúc mở không có ô gõ, chỉ một nút chính; bấm vào một số là tới đúng ô sửa của số đó; màn gõ để giá trước cạnh ô mới, ô đã đổi nền vàng; hai nhóm số dễ lẫn thì khác màu ở đầu cột và có chú thích cùng màu; lỗi, câu hỏi, câu báo ở chân hộp, hiện hay tắt đều không đẩy hàng đang gõ (hộp ghim mép trên); nút đi tiếp dẫn tới bước xem lại; rời khi đã gõ thì hỏi.
 
 ## Cấu trúc 3 trang (đề xuất)
 

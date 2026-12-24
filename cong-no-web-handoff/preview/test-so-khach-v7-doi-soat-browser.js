@@ -273,3 +273,48 @@ test('Bảng chuyến xếp theo ngày, STT đếm từ 1, không còn câu gi�
   extra(25, 8, { container: '', event_date: '2026-09-04' }, { container: '', date: '2026-09-04' });
   world.trips.push(trip(world, 12, '2026-09', '02', '7000000'));
 }));
+
+// THU-TU-TAU-01: sổ có trong file booking xếp theo dòng của file, nên container cùng tàu liền nhau dù ngày xen kẽ.
+const shipWorld = world => {
+  world.todayMonth = '2026-09-01';
+  world.legacy = [];
+  world.trips = [[31, '02'], [32, '03'], [33, '05'], [34, '03'], [35, '01']].map(([id, day]) => trip(world, id, '2026-09', day, null));
+  world.shipOrder = { 'trip-31': 50, 'trip-33': 51, 'trip-32': 60, 'trip-34': 61 };   // tàu một: 31, 33; tàu hai: 32, 34; booking không có 35
+};
+const BY_SHIP = [['1', 'trip-31'], ['2', 'trip-33'], ['3', 'trip-32'], ['4', 'trip-34'], ['5', 'trip-35']];
+const shownOrder = page => page.locator('#thang-2026-09 .trip-list tr[data-row]').evaluateAll(list => list.map(row => [row.querySelector('.stt-num,td').textContent.trim(), row.dataset.row]));
+const priceOf = (page, id) => page.locator(`td.editable[data-trip="${id}"]`);
+
+test('Bảng chuyến xếp theo tàu như file booking, không vạch ngăn; gõ giá rồi Enter thì không dòng nào đổi chỗ, con trỏ xuống dòng kế cùng tàu', async () => withPage(async ({ page, world }) => {
+  assert.deepEqual(await shownOrder(page), BY_SHIP);
+  const lines = await page.locator('#thang-2026-09 .trip-list tr[data-row]').evaluateAll(list => list.map(row => getComputedStyle(row.cells[1]).borderTopWidth + getComputedStyle(row.cells[1]).borderBottomWidth));
+  assert.equal(new Set(lines).size, 1, 'mọi dòng cùng một kiểu viền');
+  // Ghi mọi thứ tự từng hiện ra, kể cả bản vẽ giữa chừng của lượt đọc không có phần chiếu.
+  await page.evaluate(() => {
+    window.orders = new Set();
+    const note = () => { const rows = [...document.querySelectorAll('#thang-2026-09 .trip-list tr[data-row]')].map(row => row.dataset.row); if (rows.length) window.orders.add(rows.join()); };
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true });
+    note();
+  });
+  await priceOf(page, 31).click();
+  await page.keyboard.type('12000000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('13000000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(world.trips.map(row => [row.id, row.unit_price_vnd]), [[31, '12000000'], [32, null], [33, '13000000'], [34, null], [35, null]]);
+  assert.deepEqual(await page.evaluate(() => [...window.orders]), [BY_SHIP.map(([, key]) => key).join()]);
+}, shipWorld));
+
+test('Dán cột giá đi theo thứ tự tàu đang hiện, dán xong các dòng đứng yên', async () => withPage(async ({ page, world }) => {
+  await priceOf(page, 31).focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '11,000,000\n12,000,000\n13,000,000\n');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await page.locator('.paste-write').click();
+  await settled(page);
+  assert.deepEqual(world.trips.map(row => [row.id, row.unit_price_vnd]), [[31, '11000000'], [32, '13000000'], [33, '12000000'], [34, null], [35, null]]);
+  assert.deepEqual(await shownOrder(page), BY_SHIP);
+}, shipWorld));

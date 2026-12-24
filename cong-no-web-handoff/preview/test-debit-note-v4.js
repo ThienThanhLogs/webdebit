@@ -695,6 +695,24 @@ test('Sổ có cột Cước tàu: bản in và Excel ghi cước tàu chữ xá
   for (const code of [...model.DN_FEES.map(fee => fee.code), 'CUSTOMS', 'DOMESTIC']) assert.ok(config.fees[code]?.en && config.fees[code]?.cn, `debit-note-config.default.json thiếu tên in của ${code}`);
 });
 
+test('Debit note xếp theo dòng của file booking như Sổ khách (THU-TU-TAU-01): cùng tàu liền nhau dù ngày xen kẽ; chuyến booking không có đứng sau, theo ngày', () => {
+  const row = (id, day) => ({ id, month: '2026-11-01', status: 'confirmed', container: `TGHU000000${id}`, event_date: `2026-11-${day}`, origin: 'A', destination: 'B',
+    unit_price_vnd: '1000000', amount_vnd: '1000000', is_missing_price: false, is_fee_only: false, deleted: false, fee_lines: [] });
+  const old = { id: 5, kind: 'trip', month: '2026-11-01', editable: true, fee_lines: [], display: {}, current: { container: 'TGHU0000005', event_date: '2026-11-04',
+    unit_price_vnd: '1000000', counted_vnd: '1000000' } };
+  // Tàu một: chuyến 1 (02/11), sổ gốc 5 (04/11), chuyến 3 (09/11). Tàu hai: chuyến 2 (03/11). Chuyến 4 và 6 booking không có.
+  const data = { months: [], receipts: [], adjustments: [], legacy_rows: [old], trips: [row(1, '02'), row(2, '03'), row(3, '09'), row(4, '08'), row(6, '01')] };
+  const order = { 'trip-1': 30, 'legacy-5': 31, 'trip-3': 32, 'trip-2': 40 };
+  const both = ledgerData => [v4.fromLedger(ledgerData, '2026-11', { model, config }).rows, model.debitNote(ledgerData, '2026-11').rows]
+    .map(rows => rows.map(item => [item.no, Number(item.container.slice(-1))]));
+  const numbered = list => list.map((id, index) => [index + 1, id]);
+  for (const rows of both({ ...data, ship_order: order })) assert.deepEqual(rows, numbered([1, 5, 3, 2, 6, 4]));
+  // Không có thứ tự của booking (sổ xe, tháng cũ, máy chủ chưa đọc được): theo ngày như trước.
+  for (const none of [undefined, null, {}]) for (const rows of both({ ...data, ship_order: none })) assert.deepEqual(rows, numbered([6, 1, 2, 5, 4, 3]));
+  const total = ledgerData => v4.fromLedger(ledgerData, '2026-11', { model, config }).total.amount;
+  assert.equal(total({ ...data, ship_order: order }), total(data));
+});
+
 test('Tên tàu, ETD, ETA từ booking (DEBIT-NOTE-08): Vessel thay Line và Shipper, cột chữ theo thứ tự file Excel khách đang nhận; thiếu thì để trống và đếm', () => {
   const xlsx = require('./debit-note-v4-xlsx.js');
   const heads = doc => [...v4.pageHtml(doc, 'single', doc.rows).split('data-row')[0].matchAll(/font-weight: 700[^>]*>([^<]+)<\/span><span style="display: block">/g)].map(match => match[1]);

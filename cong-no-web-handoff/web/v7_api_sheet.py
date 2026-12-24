@@ -34,7 +34,7 @@ from v7_book_match import (
     debt_sheet_off,
     load_price_snapshot,
 )
-from v7_consignee import consignee_projection, vessel_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
+from v7_consignee import consignee_projection, ship_order_projection, vessel_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
 from v7_insurance_queue import (
     ContainerIndex,
     cert_pdf,
@@ -832,6 +832,7 @@ PROJECTION_PARTS = (
     ("booking_missing", "booking_projection", {"unavailable": True, "items": []}),
     ("consignee", "consignee_projection", None),
     ("vessel", "vessel_projection", None),
+    ("ship_order", "ship_order_projection", None),
 )
 
 

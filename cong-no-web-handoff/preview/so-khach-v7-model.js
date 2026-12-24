@@ -879,6 +879,7 @@ const SoKhachV7Model = (() => {
   const sumOrNull = list => list.some(value => value === null) ? null : list.reduce((sum, value) => sum + value, 0n);
 
   function debitNote(ledger, monthKey, feeTypes = []) {
+    const { bookingRow, byShip } = typeof SoKhachV7ThuTu !== "undefined" ? SoKhachV7ThuTu : require("./so-khach-v7-thu-tu.js");
     const month = row => String(row.month ?? "").slice(0, 7);
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
     const money = value => value === null || value === undefined ? null : vnd(String(value), true);
@@ -910,18 +911,18 @@ const SoKhachV7Model = (() => {
         : (d.flags ?? []).includes("MISSING_PRICE") ? null : money(row.source_total_vnd);
       const info = cur ? { container: cur.container, carrier: cur.carrier, shipper: cur.shipper, date: cur.event_date, origin: cur.origin, destination: cur.destination }
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
-      add(info, row.fee_lines, lumpSumVnd, sourceVnd, !info.container);
+      add({ ...info, bookingRow: bookingRow(ledger, "legacy", row.id) }, row.fee_lines, lumpSumVnd, sourceVnd, !info.container);
     }
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {
       if (month(trip) !== monthKey || trip.deleted) continue;
       if (trip.status !== "confirmed") { if (trip.status === "pending_review") pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, date: trip.event_date, origin: trip.origin, destination: trip.destination };
-      add(info, trip.fee_lines, trip.is_missing_price ? null : money(trip.unit_price_vnd), trip.is_missing_price ? null : money(trip.amount_vnd), trip.is_fee_only === true);
+      add({ ...info, bookingRow: bookingRow(ledger, "trip", trip.id) }, trip.fee_lines, trip.is_missing_price ? null : money(trip.unit_price_vnd), trip.is_missing_price ? null : money(trip.amount_vnd), trip.is_fee_only === true);
     }
     const day = row => validDay(row.date) ? String(row.date).slice(0, 10) : "9999";
     const byDay = list => list.map((row, index) => ({ row, index })).sort((a, b) => day(a.row).localeCompare(day(b.row)) || a.index - b.index).map(item => item.row);
-    const rows = byDay(containers).map((row, index) => ({ ...row, no: index + 1 }));
+    const rows = containers.map(row => ({ ...row, day: day(row) })).sort(byShip).map(({ day: _day, bookingRow: _row, ...row }, index) => ({ ...row, no: index + 1 }));
     const charges = byDay(extras);
     const all = [...rows, ...charges];
     // LUMP-SUM luôn là cột; loại khác thành cột khi có ô khác 0 (kể cả dòng phí không gắn container).

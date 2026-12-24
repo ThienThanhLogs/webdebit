@@ -264,6 +264,11 @@
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
     // settling: một lệnh ghi nền vừa bị từ chối, sổ đang đọc lại. Ô gõ lúc này bị chặn ngay tại ô (xem quick()).
     let queue = null, queueRun = null, settling = false;
+    // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ. Hàng đợi dừng mà sổ không đọc lại
+    // được thì màn về bản này: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí sẽ ghi luôn số đó. Không
+    // chặn lệnh sau: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn sẽ gõ dính số kế tiếp vào.
+    let confirmed = null;
+    const backToConfirmed = () => { snapshot = confirmed; (onPatched ?? onSnapshot)(snapshot); };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -284,7 +289,10 @@
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
-    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing'];
+    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing', 'ship_order'];
+    // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
+    // giữa lúc người dùng đang gõ xuống cột giá.
+    const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
     async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
@@ -300,11 +308,12 @@
         if (next.real_copy === true) banner.textContent = realCopyText;
         banner.hidden = next.demo !== true && next.real_copy !== true;
       }
-      const held = book && snapshot ? Object.fromEntries(projectionKeys.filter(key => snapshot[key] !== undefined && next[key] === undefined).map(key => [key, snapshot[key]])) : {};
+      const held = snapshot ? Object.fromEntries(projectionKeys.filter(key => (book || key === 'ship_order') && snapshot[key] != null && lacks(next, key)).map(key => [key, snapshot[key]])) : {};
       const merged = Object.keys(held).length ? { ...next, ...held } : next;
       // Nhịp 60 giây: thân giống hệt (kể cả phần chiếu) và đúng bản đang hiện thì không dựng lại cả sổ.
       // Bản đang giữ đã vá (ô vừa gõ, lệnh vừa bị từ chối) thì vẫn cài lại thân máy chủ. `paint`: người dùng bấm Làm mới
       // hoặc Tải lại — dựng lại dù thân không đổi, để đóng khung lỗi và trả tiêu điểm.
+      confirmed = merged;
       const packed = JSON.stringify(merged);
       const shown = overlay(merged);
       if (!paint && snapshot && packed === seenRaw && JSON.stringify(snapshot) === JSON.stringify(shown)) { onUnchanged(); return snapshot; }
@@ -467,7 +476,7 @@
             queue = null;
             outcome = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
             settling = true;
-            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
+            try { await read({ gentle: true }); } catch { backToConfirmed(); /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
             onNotice(`Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}${later.length ? ` ${later.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : ''}`);
             settleSaved(run);
@@ -477,6 +486,7 @@
           }
           pending = null;
           item.result = response.ok ? result : null;
+          confirmed = item.patch?.(confirmed) ?? confirmed;
           remember(item.key, { status: 'saved', result: item.result });
           run.index += 1;
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;
@@ -486,6 +496,7 @@
             catch {
               const later = run.items.slice(run.index);
               queue = null;
+              backToConfirmed();
               outcome = { status: 'unknown' };
               onNotice(`Đã lưu nhưng không tải lại được sổ.${later.length ? ` ${later.length} ô sửa sau đó chưa lưu.` : ''} Tải lại trang rồi kiểm tra.`);
               settleSaved(run);
@@ -541,13 +552,15 @@
       return { notice: readBack ? `Đã ghi ${total} ${run.noun}.` : `Đã ghi ${total} ${run.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` };
     }
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
-    async function submitSeries(action, list, what) {
+    // `source`: danh sách lệnh, hoặc hàm trả danh sách khi lệnh mang theo số khác của sổ (giá kèm phụ phí): gọi sau khi hàng đợi ghi
+    // nền xong, để lấy số vừa lưu.
+    async function submitSeries(action, source, what) {
       if (queueRun) await queueRun;
       if (running) throw Error(busyText);
       if (pending || series) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       outcome = null;
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
-      const route = routes[action];
+      const route = routes[action], list = typeof source === 'function' ? source() : source;
       if (!route || !Array.isArray(list) || !list.length) throw Error('Thao tác không hợp lệ.');
       const items = list.map(fields => Object.fromEntries(route[1].filter(name => Object.hasOwn(fields, name)).map(name => [name, fields[name]])));
       for (const intent of items) for (const name of ['unit_price_vnd', 'other_fee_vnd']) {

@@ -8,11 +8,12 @@ const reply = (status, body) => ({ ok: status === 200, json: async () => body })
 const ledger = version => ({ status: 'active', customer_id: 7, version, months: [], total_outstanding_vnd: '10' });
 // `answers`: câu trả lời cho từng lệnh POST theo thứ tự. `gate.hold`: Promise giữ lượt đọc sổ lại cho tới khi test thả.
 function world(answers) {
-  const posts = [], notices = [], gate = { hold: null };
+  const posts = [], notices = [], gate = { hold: null, down: false };
   const api = create({ customerId: 7, key: () => `j1-key-${posts.length}`, onNotice: text => notices.push(text),
     fetcher: async (_url, options) => {
       if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); return answers.shift()(); }
       if (gate.hold) await gate.hold;
+      if (gate.down) return reply(503, { error: 'UNAVAILABLE' });
       return reply(200, ledger(posts.length + 1));
     } });
   return { api, posts, notices, gate };
@@ -51,4 +52,28 @@ test('lệnh xếp ngay khi vòng trước vừa xong vẫn được gửi, khô
   assert.deepEqual(state, { status: 'saved', result: { version: 3 } });
   assert.equal(posts.length, 2);
   assert.equal(api.hasPending(), false);
+});
+
+// Bản đang hiện còn vá theo lệnh máy chủ không nhận thì lệnh sau (giá kèm phụ phí) gửi luôn số đó đi.
+const put = (field, value) => data => ({ ...data, cells: { ...data.cells, [field]: value } });
+test('ô bị từ chối và sổ không đọc lại được: ô đó về số cũ, ô đã lưu trước đó còn nguyên, lệnh sau không bị chặn', async () => {
+  const { api, posts, gate } = world([() => reply(200, { version: 2 }), () => { gate.down = true; return reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }); }, () => reply(200, { version: 3 })]);
+  await api.read();
+  const send = (field, value) => api.quick('tripInfo', { trip_id: 1, field, value }, { patch: put(field, value) });
+  const done = [send('carrier', 'A'), send('shipper', 'B'), send('container', 'C')];
+  assert.deepEqual(api.snapshot().cells, { carrier: 'A', shipper: 'B', container: 'C' }, 'ô vừa gõ hiện ngay');
+  assert.deepEqual((await Promise.all(done)).map(item => item.status), ['saved', 'error', 'dropped']);
+  assert.deepEqual(api.snapshot(), { ...ledger(1), cells: { carrier: 'A' } });
+  assert.equal((await send('shipper', 'B')).status, 'saved');
+  assert.equal(posts.length, 3);
+  assert.equal(posts.at(-1).expected_version, 1, 'version của bản đọc lần cuối: máy chủ tự thấy sổ đã đổi');
+});
+
+test('ô đã lưu mà máy chủ không trả version, sổ không đọc lại được: ô đã lưu còn nguyên, ô sau chưa gửi về số cũ', async () => {
+  const { api, posts, gate } = world([() => { gate.down = true; return reply(200, {}); }]);
+  await api.read();
+  const done = ['carrier', 'shipper'].map(field => api.quick('tripInfo', { trip_id: 1, field, value: 'A' }, { patch: put(field, 'A') }));
+  assert.deepEqual((await Promise.all(done)).map(item => item.status), ['saved', 'dropped']);
+  assert.deepEqual(api.snapshot(), { ...ledger(1), cells: { carrier: 'A' } });
+  assert.equal(posts.length, 1);
 });

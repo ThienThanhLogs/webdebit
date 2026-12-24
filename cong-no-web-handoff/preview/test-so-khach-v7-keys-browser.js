@@ -273,25 +273,27 @@ test('Lịch sử: mỗi sự kiện một câu có tên ngắn người làm; l
       after: { trip: { id: 11, field: 'carrier', value: 'Tàu thử' } } });
 }));
 
-test('bảng giá (ma trận): mũi tên lên/xuống sang ô cùng cột hàng trên/dưới, giữ chữ đã gõ; hàng đầu đứng yên', async () => withPage(async ({ page }) => {
+test('bảng giá, màn đổi giá: Enter và mũi tên xuống sang ô hàng dưới, mũi tên lên sang hàng trên, giữ chữ đã gõ; hàng đầu đứng yên, Enter ở hàng cuối tới Tiếp tục', async () => withPage(async ({ page }) => {
   await page.click('.trip-tools .price-table-open');   // SO-GON-06 sửa đổi 4/12/2026: nút trên thanh chuyến
   const dialog = page.locator('.price-table-dialog');
-  await dialog.locator('.pm-grid').waitFor();
-  const uids = await dialog.locator('.pm-grid tbody tr').evaluateAll(nodes => nodes.map(node => node.dataset.row));
-  const at = () => page.evaluate(() => `${document.activeElement?.dataset.row}:${document.activeElement?.dataset.tier}`);
-  await dialog.locator('.pm-grid tbody tr').first().locator('input[data-tier="tt"]').click();
+  await dialog.locator('.pm-view tbody tr').first().locator('.pm-cell').click();
+  const rows = dialog.locator('.pm-edit tbody tr'), input = r => rows.nth(r).locator('input[data-tier="khach"]');
+  const at = () => rows.evaluateAll(nodes => nodes.findIndex(node => node.contains(document.activeElement)));
+  assert.equal(await at(), 0, 'bấm vào số thì con trỏ ở đúng ô đó');
   await page.keyboard.type('70000000');
   await page.keyboard.press('ArrowDown');
-  assert.equal(await at(), `${uids[1]}:tt`);
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await at(), `${uids[2]}:tt`);
+  assert.equal(await at(), 1);
+  await page.keyboard.press('Enter');
+  assert.equal(await at(), 2);
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  assert.equal(await at(), `${uids[0]}:tt`);
+  assert.equal(await at(), 0);
   await page.keyboard.press('ArrowUp');
-  assert.equal(await at(), `${uids[0]}:tt`);
-  assert.equal(await dialog.locator('.pm-grid tbody tr').first().locator('input[data-tier="tt"]').inputValue(), '70.000.000', 'rời ô thì giá viết lại có dấu chấm');
-  assert.equal(await dialog.locator('.price-dirty').isVisible(), true);
+  assert.equal(await at(), 0);
+  assert.equal(await input(0).inputValue(), '70.000.000', 'rời ô thì giá viết lại có dấu chấm');
+  assert.equal(await dialog.locator('.price-dirty').innerText(), 'Đổi 1 giá');
+  await input(2).press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.innerText), 'Tiếp tục');
 }, world => {
   world.priceTable = { tt_shippers: [], locations: ['KHO A', 'KHO B', 'KHO C'].map(name => ({ name, aliases: [] })), periods: [{ valid_from: '2026-09-01', valid_to: null,
     rates: ['KHO A', 'KHO B', 'KHO C'].map(location => ({ location, destination: '', tier: 'khach', unit_price_vnd: '50000000' })) }] };
