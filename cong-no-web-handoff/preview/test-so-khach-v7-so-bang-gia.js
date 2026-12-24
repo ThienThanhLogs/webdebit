@@ -17,8 +17,16 @@ test('bảng giá đổi gì: đợt mới so với đợt liền trước, giá
   const after = { tt_shippers: ['HAI'], periods: [{ ...before.periods[0], valid_to: '2026-10-31' },
     { valid_from: '2026-11-01', valid_to: null, rates: [rate('NOI A', 'khach', '5000000'), rate('NOI A', 'tt', '6000000'), rate('NOI B', 'tt', '8000000')] }] };
   const { lines, rows, same } = tableChanges(before, after);
-  assert.deepEqual(lines, ['Đợt 01/09/2026 kết thúc ngày 31/10/2026.', 'Thêm đợt giá từ 01/11/2026.', 'Thêm shipper áp giá TT: HAI.', 'Bỏ shipper áp giá TT: MOT.']);
+  assert.deepEqual(lines, [['Áp dụng từ', '01/11/2026'], ['Đợt từ 01/09/2026', 'hết ngày 31/10/2026'], ['Sang giá TT', 'HAI'], ['Về giá khách', 'MOT']]);
   assert.deepEqual(rows.map(row => [row.from, row.kho, row.tier, row.was, row.is]),
     [['2026-11-01', 'NOI A', 'tt', null, '6000000'], ['2026-11-01', 'NOI B', 'tt', '7000000', '8000000']]);
   assert.equal(same, 3);
+});
+
+test('bảng giá đổi gì: xóa một đợt và bỏ ngày kết thúc đều nói ra', () => {
+  const rates = [{ location: 'NOI A', destination: '', tier: 'khach', unit_price_vnd: '5000000' }];
+  const table = (...periods) => ({ tt_shippers: [], periods: periods.map(([valid_from, valid_to]) => ({ valid_from, valid_to, rates })) });
+  const { lines, rows } = tableChanges(table(['2026-09-01', '2026-10-31'], ['2026-11-01', null]), table(['2026-09-01', null]));
+  assert.deepEqual(lines, [['Đợt từ 01/09/2026', 'còn dùng, bỏ ngày kết thúc'], ['Xóa đợt', 'từ 01/11/2026']]);
+  assert.deepEqual(rows.map(row => [row.from, row.was, row.is]), [['2026-11-01', '5000000', null]]);
 });

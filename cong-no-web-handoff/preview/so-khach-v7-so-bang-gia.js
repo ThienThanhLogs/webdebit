@@ -27,12 +27,11 @@ const SoKhachV7SoBangGia = (() => {
       return map;
     };
     const [old, now, oldRates, newRates] = [periods(before), periods(after), flat(before), flat(after)];
+    // lines: các cặp [nhãn, giá trị] cho bảng tóm tắt ở bước xem lại; đợt mới đứng đầu.
     const lines = [];
-    for (const [from, to] of now) {
-      if (!old.has(from)) lines.push(`Thêm đợt giá từ ${dateText(from)}${to ? ` đến ${dateText(to)}` : ''}.`);
-      else if (old.get(from) !== to) lines.push(to ? `Đợt ${dateText(from)} kết thúc ngày ${dateText(to)}.` : `Đợt ${dateText(from)} dùng tiếp, bỏ ngày kết thúc.`);
-    }
-    for (const [from, to] of old) if (!now.has(from)) lines.push(`Bỏ đợt ${dateText(from)}${to ? ` – ${dateText(to)}` : ''}.`);
+    for (const [from, to] of now) if (!old.has(from)) lines.push(['Áp dụng từ', `${dateText(from)}${to ? ` đến ${dateText(to)}` : ''}`]);
+    for (const [from, to] of now) if (old.has(from) && old.get(from) !== to) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
+    for (const [from, to] of old) if (!now.has(from)) lines.push(['Xóa đợt', `từ ${dateText(from)}${to ? ` đến ${dateText(to)}` : ''}`]);
     const starts = [...now.keys()].sort();
     const rows = [];
     let same = 0;
@@ -50,8 +49,8 @@ const SoKhachV7SoBangGia = (() => {
     }
     const ships = [new Set((before?.tt_shippers ?? []).map(keyOf)), new Set((after?.tt_shippers ?? []).map(keyOf))];
     const added = [...ships[1]].filter(name => !ships[0].has(name)), removed = [...ships[0]].filter(name => !ships[1].has(name));
-    if (added.length) lines.push(`Thêm shipper áp giá TT: ${added.join(', ')}.`);
-    if (removed.length) lines.push(`Bỏ shipper áp giá TT: ${removed.join(', ')}.`);
+    if (added.length) lines.push(['Sang giá TT', added.join(', ')]);
+    if (removed.length) lines.push(['Về giá khách', removed.join(', ')]);
     return { lines, rows, same };
   }
   return { keyOf, lookalike, tableChanges };

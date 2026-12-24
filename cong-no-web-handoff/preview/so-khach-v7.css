@@ -329,128 +329,139 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .price-confirm-list th,.price-confirm-list td{padding:5px 14px 5px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .price-confirm-list th{font-size:14px;font-weight:600;color:var(--ink-2)}.price-confirm-list .num{text-align:right}
 .price-panel.confirm .price-actions{margin-top:12px}
-/* Khung Bảng giá (BANG-GIA-07). Ghim mép trên và mọi câu báo ở chân khung: đang gõ thì hàng dưới tay không nhảy.
-   Bề rộng tính từ số đợt đang hiện (--n) để khung vừa bảng, không thừa khoảng trắng. */
+/* Khung Bảng giá (BANG-GIA-07): một bảng, giá khách và giá TT hai màu. Ghim mép trên và mọi câu báo ở chân khung: đang gõ thì
+   hàng dưới tay không nhảy. contain:inline-size để câu dài không kéo rộng khung: bề rộng do bảng quyết định. */
 .price-table-dialog{--pm-top:clamp(12px,calc((100vh - 700px)/2),96px);position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:var(--pm-top);background:var(--scrim)}
 .price-table-dialog[hidden]{display:none}
-.price-table-panel{--it:150px;--name:clamp(var(--it),var(--ten,0px),max(var(--it),min(280px,100vw - 70px - var(--den) - var(--n,2)*212px - var(--side))));--den:0px;--side:396px;--table:calc(var(--name) + var(--den) + 30px + var(--n,2)*212px);display:flex;flex-direction:column;box-sizing:border-box;width:calc(var(--table) + 16px + var(--side));min-width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100vh - 12px - var(--pm-top));background:var(--surface);border-radius:var(--radius-lg);box-shadow:0 10px 32px var(--shadow-pop);font-size:16px;color:var(--ink);overflow:hidden}
-.price-table-panel.has-den{--den:104px}
-.price-table-panel.price-review{width:1360px;height:calc(100vh - 12px - var(--pm-top));background:var(--col-head)}
-.price-table-panel header{flex:none;display:flex;align-items:center;gap:10px;min-height:56px;box-sizing:border-box;padding:8px 12px 8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
-.price-table-panel h2{flex:1;min-width:0;margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pm-book{margin-left:6px;font-size:16px;font-weight:400;color:var(--ink-2)}
-.price-table-panel header label{color:var(--ink-2)}
-.price-new-from{width:124px;height:40px;box-sizing:border-box;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit}
-.price-new-from.bad{border-color:var(--critical-ink);background:var(--critical-soft)}
-.price-grow{flex:1}
-.price-foot{flex:none;display:flex;align-items:center;gap:8px;min-height:60px;box-sizing:border-box;padding:8px 12px 8px 16px;border-top:1px solid var(--line);background:var(--col-head)}
-.price-foot[hidden]{display:none}.price-dirty{flex:1;color:var(--ink-2)}
-.price-table-panel button{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
-.price-table-panel button.primary{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:600}
-.price-table-panel button[aria-pressed="true"]{background:var(--accent-soft)}
+.price-table-panel{--pm-pad:28px;--pm-row:42px;--pm-min:700px;display:flex;flex-direction:column;box-sizing:border-box;width:max-content;min-width:min(var(--pm-min),calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100vh - 12px - var(--pm-top));background:var(--surface);border-radius:var(--radius-lg);box-shadow:0 10px 32px var(--shadow-pop);font-size:16px;line-height:24px;color:var(--ink);overflow:hidden}
+.price-table-panel:is(.is-two,.is-view:has(.tt)){--pm-min:900px}
+.price-table-panel.is-ships{--pm-min:480px}
+.price-table-panel>:not(.pm-scroll){flex:none;contain:inline-size}
+.price-table-panel *{box-sizing:border-box}
+.price-table-panel i{font-style:normal;font-weight:400;color:var(--ink-3)}
+.price-table-panel>header{display:flex;align-items:center;gap:12px;padding:20px 16px 16px var(--pm-pad)}
+.price-table-panel>header:has(.pm-icon+div){padding-left:14px}
+.price-table-panel>header>div{flex:1;min-width:0}
+.price-table-panel h2{margin:0;font-size:22px;font-weight:600;line-height:28px}
+.price-table-panel>header p{margin:0;color:var(--ink-2);font-size:15px;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.price-table-panel button{min-height:44px;padding:0 20px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.price-table-panel button:hover{background:var(--control-hover)}
+.price-table-panel button.primary{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
+.price-table-panel button.primary:hover{background:var(--control-ink)}
 .price-table-panel button:disabled{opacity:.55;cursor:default}
-.price-table-panel button:focus-visible,.price-table-panel input:focus-visible,.price-table-panel textarea:focus-visible,.price-grid-title:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}
-.price-table-panel .price-table-close{width:40px;padding:0 0 3px;border:0;background:none;color:var(--ink-2);font-size:28px;line-height:1}
-.price-table-panel :is(.price-table-close,.price-row-drop,.pm-more button):hover{background:var(--control-hover)}
-.price-bar{flex:none;padding:8px 12px;border-top:1px solid var(--line)}.price-bar:empty{display:none}
-.price-msg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-md);font-size:16px}
-.price-msg>span{flex:1;min-width:260px;font-weight:600}
-.price-msg.info{background:var(--accent-soft);border-color:var(--line);color:var(--accent-ink)}.price-msg.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
-.price-msg.bad{background:var(--critical-soft);border-color:var(--critical-line);color:var(--critical-ink)}.price-msg.ask{background:var(--warning-soft);border-color:var(--warning-line);color:var(--warning)}
-.price-table-panel .price-msg :is(.price-msg-close,.price-undo){min-height:32px;padding:0 4px;border:0;background:none;color:inherit;text-decoration:underline}
-.pm-body{flex:0 1 auto;min-height:0;display:flex}
-.pm-errors{flex:none;padding:8px 16px;border-top:1px solid var(--critical-line);background:var(--critical-soft);color:var(--critical-ink);font-size:15px}
-.pm-errors[hidden],.pm-errors:empty{display:none}
-.pm-errors ul{margin:2px 0 0;padding:0;list-style:none}.pm-errors li{display:flex;align-items:center;gap:10px;min-height:30px}
-.price-table-panel .pm-errors .pm-goto{min-height:30px;padding:0 10px;border-color:var(--critical-line);color:var(--critical-ink);font-size:14px}
-.pm-outside{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;box-sizing:border-box;padding:4px 12px 4px 16px;border-bottom:1px solid var(--warning-line);background:var(--warning-soft);color:var(--ink);font-size:15px}
-.pm-outside>span{flex:1;min-width:0}.price-table-panel .pm-outside button{min-height:36px;padding:0 12px}
-.pm-scroll{flex:1 1 0;min-width:0;overflow:auto}
-.pm-grid{table-layout:fixed;width:100%;min-width:var(--table);border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-.pm-grid .cn{width:104px}.pm-grid .cx{width:30px}.pm-grid .cc{width:106px}
-.pm-grid th,.pm-grid td{box-sizing:border-box;padding:0;border-bottom:1px solid var(--line-soft);background:var(--surface)}
-.pm-grid thead{position:sticky;top:0;z-index:3}
-.pm-grid thead th{height:30px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:400;text-align:left;white-space:nowrap}
-.pm-grid thead th.num{padding:0 8px;border-bottom-color:var(--line);text-align:right}
-.pm-grid thead :is(.pk,.pn,.px){border-bottom-color:var(--line);vertical-align:bottom}
-.pm-grid thead :is(.pk,.pn){height:auto;padding:0 8px 6px;font-weight:600}
-.pm-grid .pk,.pm-grid .pn,.pm-grid .px{position:sticky;z-index:1}
-.pm-grid .pk{left:0}.pm-grid thead .pk{padding-left:16px}
-.pm-grid .pn{left:calc(100% - var(--table) + var(--name) - 2px)}
-.pm-grid .sep,.pm-grid th.ph{border-left:1px solid var(--line)}
-.price-table-panel .pm-period{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 8px;width:100%;min-height:46px;padding:2px 6px;border:0;border-radius:0;background:transparent;color:inherit;line-height:1.3}
-.price-table-panel .pm-period:hover .pd{text-decoration:underline}
-.pm-period .ps{font-size:13px;font-weight:600;line-height:18px}.pm-period .ps:empty{display:none}
-.pm-grid .st-now .ps{padding:0 8px;border-radius:999px;background:var(--ok-soft);color:var(--ok)}
-.pm-grid :is(.st-fresh,.st-future) .ps{padding:0 8px;border-radius:999px;background:var(--surface);color:var(--accent-ink)}
-.pm-grid :is(.st-now,.st-fresh,.st-future) .pd{font-weight:600;color:var(--ink)}
-.pm-grid .cur,.pm-grid thead .cur{background:var(--accent-soft)}
-.pm-grid th.ph.st-bad{background:var(--critical-soft)}.pm-grid .st-bad .pm-period{white-space:normal}.pm-grid .st-bad .ps{color:var(--critical-ink)}
-.pm-grid th.ph.sel{box-shadow:inset 0 -3px 0 var(--accent-ink)}
-.pm-grid input{display:block;width:100%;height:36px;box-sizing:border-box;border:0;padding:0 8px;background:transparent;color:var(--ink);font:inherit;font-size:16px;text-overflow:ellipsis}
-.price-table-panel .pm-grid input:focus{outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
-.pm-grid input.num{text-align:right;font-variant-numeric:tabular-nums}
-.pm-grid input::placeholder{color:var(--ink-3)}.pm-grid input.miss::placeholder{color:var(--warning)}
-.pm-grid .pk input{padding-left:16px;font-weight:600;text-transform:uppercase}.pm-grid .pk input::placeholder{font-weight:400;text-transform:none}
-.pm-grid .pn input{color:var(--ink-2);text-transform:uppercase}
-.pm-grid .st-old input{color:var(--ink-3)}
-.pm-grid .cur input.changed{font-weight:600}
-.pm-grid input.edited{background:var(--ask);color:var(--ink)}
-.pm-grid input.bad{background:var(--critical-soft);box-shadow:inset 0 0 0 2px var(--critical-ink)}
-.price-table-panel .price-row-drop{width:30px;min-height:34px;padding:0;border:0;background:none;color:var(--ink-3);font-size:18px;line-height:1}
-.price-table-panel .price-row-drop:hover{background:var(--critical-soft);color:var(--critical-ink)}
-@media (hover:hover){.pm-grid tr:not(:hover,:focus-within) .price-row-drop{opacity:0}}
-.pm-grid tfoot td{position:sticky;bottom:0;z-index:2;border:0;border-top:1px solid var(--line)}
-.pm-more{position:sticky;left:0;display:flex;align-items:center;gap:4px;padding:2px 6px}
-.price-table-panel .pm-more button{padding:0 10px;border:0;background:none;color:var(--accent-ink)}
-.pm-side{flex:none;width:var(--side);box-sizing:border-box;display:flex;flex-direction:column;border-left:1px solid var(--line);font-size:15px}
-.pm-side h3{margin:0;font-size:15px}
-.pm-side-head{flex:none;display:flex;justify-content:space-between;padding:12px 16px 4px;color:var(--ink-2)}.pm-side-head span{font-size:14px;font-weight:400}
-.pm-ships{flex:0 1 auto;min-height:0;overflow:auto;margin:0;padding:0 16px;list-style:none}
-.pm-ships li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 10px;padding:3px 0;border-bottom:1px solid var(--line-soft)}
-.pm-name{overflow-wrap:anywhere;line-height:1.3}
-.pm-count{color:var(--ink-2);font-size:14px;white-space:nowrap}.pm-count.none{color:var(--warning)}
-.pm-like{grid-column:1/-1;padding-bottom:4px;color:var(--warning);font-size:14px}
-.pm-seg{display:inline-flex;padding:2px;border-radius:var(--radius-control);background:var(--line-soft)}
-.price-table-panel .pm-seg button{min-width:56px;min-height:36px;padding:0 8px;border:0;border-radius:var(--radius-md);background:none;color:var(--ink-2);font-size:14px}
-.price-table-panel .pm-seg button[aria-pressed="true"]{background:var(--surface);color:var(--control-ink);font-weight:600;box-shadow:0 1px 2px var(--shadow-pop)}
-.price-table-panel .pm-seg .tt[aria-pressed="true"]{background:var(--accent-ink);color:var(--surface)}
-.pm-ship-add{flex:none;display:flex;gap:8px;padding:10px 16px 12px}
-.pm-side input{width:100%;min-width:0;height:40px;box-sizing:border-box;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit}
-.pm-side .pm-note{margin:0;padding:8px 16px 0}.pm-note{color:var(--ink-2);font-size:15px}
-.pm-dates{padding:12px 16px}.pm-dates label{display:block;margin:10px 0 4px;color:var(--ink-2)}.pm-side .pm-dates .pm-note{padding:8px 0 0}
-.pm-error{margin:8px 0 0;color:var(--critical-ink);font-weight:600}.pm-error[hidden]{display:none}
-.pm-side-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.pm-paste{width:100%;box-sizing:border-box;min-height:84px;padding:8px 10px;border:2px dashed var(--accent);border-radius:var(--radius-control);background:var(--col-head);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
-@media (min-width:1600px){.price-table-panel{--it:200px}}
-@media (max-width:1599px){.price-table-panel.has-den{--side:300px}
-.has-den .pm-ships li{grid-template-columns:minmax(0,1fr) auto}.has-den .pm-count{grid-area:2/1}.has-den .pm-seg{grid-area:1/2/span 2}}
-@media (max-width:1100px){.price-table-panel{--side:300px}
-.pm-ships li{grid-template-columns:minmax(0,1fr) auto}.pm-count{grid-area:2/1}.pm-seg{grid-area:1/2/span 2}}
-@media (max-width:760px){.price-table-panel header{flex-wrap:wrap;gap:8px}.price-new-from{width:100px;padding:0 8px}.price-table-panel header .price-period-drop{padding:0 10px}.price-table-panel h2{flex-basis:calc(100% - 60px)}.price-table-panel header .price-table-close{order:-1;margin-left:auto}
-.price-table-panel h2{order:-2}.pm-body{flex-direction:column;overflow:auto}.pm-scroll{flex:none}.pm-side{width:auto;border-left:0;border-top:1px solid var(--line)}.pm-ships{overflow:visible}}
-.price-help{flex:1;min-width:0;display:flex;align-items:flex-start;align-content:flex-start;gap:20px;flex-wrap:wrap;overflow:auto;padding:16px}
-.price-help>div{flex:1;min-width:300px;max-width:420px}.price-help p{margin:0 0 10px}
+.price-table-panel :is(button,input,textarea,summary):focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}
+.price-table-panel h2:focus{outline:0}
+.price-table-panel .pm-icon{display:grid;place-items:center;flex:none;width:40px;min-height:40px;padding:0;border:0;background:none;color:var(--ink-2)}
+.price-table-panel .pm-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:0;background:none;color:var(--accent-ink)}
+.price-table-panel :is(.pm-icon,.pm-link):hover{background:var(--accent-soft)}
+.price-grow{flex:1}
+/* Chú thích: ô vuông cùng màu với đầu cột. */
+.pm-who{margin:0 var(--pm-pad) 12px}
+.pm-who div{display:flex;align-items:center;gap:10px;min-height:32px}
+.pm-who dt{display:flex;flex:none;align-items:center;gap:10px;width:112px;font-weight:600}
+.pm-who dt::before{content:"";width:16px;height:16px;border-radius:var(--radius-sm);background:var(--nav)}.pm-who dt.tt::before{background:var(--accent-ink)}
+.pm-who dd{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-outside{display:flex;align-items:center;gap:12px;margin:0 var(--pm-pad) 12px;padding:4px 4px 4px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);font-size:15px}
+.pm-outside>span{flex:1;min-width:0}.price-table-panel .pm-outside button{min-height:40px;padding:0 12px}
+.pm-miss{padding:3px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);box-shadow:0 0 0 1px var(--warning);color:var(--warning);font-size:15px;font-style:normal;font-weight:600}
+.pm-bad{color:var(--critical-ink);font-style:normal}
+/* Bảng: mỗi loại giá một khối, giữa hai khối là một khe trắng. */
+.pm-scroll{flex:0 1 auto;min-height:0;overflow:auto;padding:0 var(--pm-pad) 20px}
+.pm-scroll:has(+.pm-more){padding-bottom:4px}
+/* Hàng "So với trước" ghim đáy: chừa chỗ bằng margin, không thì các hàng dưới lộ ra ở khoảng đệm. */
+.pm-scroll:has(tfoot){margin-bottom:20px;padding-bottom:0}.pm-scroll:has(tfoot):has(+.pm-more){margin-bottom:0;padding-bottom:0}
+.pm-grid{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.pm-grid :is(th,td){height:var(--pm-row);padding:0 14px 0 10px;border-top:1px solid var(--line);background:var(--surface);font-weight:400;text-align:left;white-space:nowrap}
+.pm-grid .num{text-align:right}
+.pm-grid thead{position:sticky;top:0;z-index:2}
+.pm-grid thead :is(th,td){height:auto;border-top:0}
+.pm-grid .pk{position:sticky;left:0;z-index:1;padding:0 12px 0 0;font-weight:600}
+.pm-grid thead :is(.pk,.pn){padding-bottom:8px;font-size:15px;font-weight:600;vertical-align:bottom}
+.pm-grid .pn{padding:0 12px 0 0}
+.pm-grid .pm-gap{width:10px;min-width:10px;padding:0;border:0;background:var(--surface)}
+.pm-grid thead .pm-top{padding-top:9px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;font-weight:600;line-height:22px;text-align:center}
+.pm-view thead .pm-top[colspan="1"]{text-align:right}.pm-edit thead .pm-top{padding-bottom:7px}
+.pm-grid thead .khach.now{background:var(--nav);color:#fff}.pm-grid thead .tt.now{background:var(--accent-ink);color:#fff}
+.pm-grid thead .old{background:var(--line)}.pm-grid thead .future{background:var(--ask)}
+.pm-grid thead .pm-from{padding:0 4px 4px 0;text-align:right}
+.price-table-panel .pm-period{min-height:28px;padding:0 10px;border:0;background:none;color:inherit;font-size:14px;font-weight:400}
+.price-table-panel .pm-period:hover{background:none;text-decoration:underline}
+.price-table-panel thead .now .pm-period:focus-visible{outline-color:#fff;outline-offset:-3px}
+.pm-view :is(tbody,tfoot) .pm-next{border-left:1px solid var(--line)}
+.pm-view .pm-cell{cursor:pointer}
+.pm-view tbody :is(.now,.future){font-size:18px;font-weight:600}
+.pm-view :is(tbody,tfoot) .tt.now{background:var(--accent-soft)}.pm-view :is(tbody,tfoot) .old{background:var(--col-head)}
+.pm-view tbody tr:hover>:not(.pm-gap){background:var(--ask)}
+.pm-view .pm-cell:hover{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.pm-view tfoot{position:sticky;bottom:0;z-index:2}.pm-view tfoot :is(th,td){border-top:2px solid var(--line);font-size:14px}.pm-view tfoot .pm-gap{border-top:0}
+.pm-view tfoot th{position:sticky;left:0;z-index:1;padding-left:0;color:var(--ink-2)}
+.pm-view tfoot .now{font-weight:600}
+.pm-more{display:flex;align-items:center;gap:4px;padding:4px var(--pm-pad) 12px calc(var(--pm-pad) - 10px)}
+/* Đổi giá: giá trước nền xám, giá mới trong ô viền, ô đã đổi nền vàng. */
+.pm-when{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 var(--pm-pad) 12px}
+.pm-when label{font-weight:600}
+.price-table-panel :is(.pm-date,.pm-text,.pm-in){height:40px;min-width:0;padding:0 12px;border:1px solid var(--nav-line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit}
+.price-table-panel .pm-date{width:140px;font-weight:600}
+.price-table-panel .pm-day{min-height:40px;padding:0 14px;border-radius:999px;color:var(--accent-ink);font-weight:400}
+.price-table-panel ::placeholder{color:var(--ink-3);font-weight:400;text-transform:none}
+.price-table-panel .bad:is(input){border-color:var(--critical-ink);background:var(--critical-soft);box-shadow:inset 0 0 0 1px var(--critical-ink)}
+.pm-edit thead :is(.pm-was,.pm-will){padding-top:6px;padding-bottom:6px;font-size:15px}
+.pm-edit .pm-was{min-width:130px;background:var(--col-head)}
+.pm-edit .pm-will{width:172px;min-width:172px;padding:0 8px;background:var(--accent-soft)}
+.pm-edit thead .pm-will{padding-right:21px;font-weight:600}
+.pm-edit .pm-diff{min-width:140px;padding-right:0;font-size:15px;font-weight:600}
+.pm-edit tbody :is(th,td){height:calc(var(--pm-row) + 2px)}
+.price-table-panel .pm-in{display:block;width:100%;height:36px;font-size:18px;font-weight:600}
+.price-table-panel .pm-in.same{color:var(--ink-3);font-weight:400}
+.price-table-panel .pm-in.edited:not(.bad){border-color:var(--ink);background:var(--ask)}
+.price-table-panel .pm-text[data-f]{width:160px;height:36px;text-transform:uppercase}
+.price-table-panel .pm-rename{min-height:36px;margin-left:-8px;padding:0 8px;border:0;background:none}
+.price-table-panel .pm-rename:hover{background:var(--accent-soft);text-decoration:underline}
+.pm-tick{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.pm-tick input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent-ink)}
+/* Ai tính giá TT */
+.price-table-panel>.pm-ships{flex:0 1 auto;min-height:0;margin:0;padding:0 var(--pm-pad);overflow:auto;list-style:none}
+.pm-ships .pm-tick{min-height:46px;border-top:1px solid var(--line-soft)}
+.pm-name{flex:1;min-width:0;overflow-wrap:anywhere;line-height:22px}
+.pm-like{display:block;color:var(--warning);font-size:14px;line-height:20px}
+.pm-count{color:var(--ink-3);font-size:14px;white-space:nowrap}.pm-count.none{color:var(--warning)}
+.pm-ship-add{display:flex;gap:8px;padding:12px var(--pm-pad)}.price-table-panel .pm-ship-add .pm-text{flex:1;height:44px;text-transform:uppercase}
+.price-table-panel>.pm-note{margin:0 var(--pm-pad) 8px;color:var(--ink-2)}
+/* Chân khung: lỗi, câu hỏi, câu báo và nút đi tiếp. */
+.price-foot{display:flex;align-items:center;gap:10px;padding:12px var(--pm-pad);border-top:1px solid var(--line)}
+.price-foot[hidden]{display:none}.price-foot.ask{background:var(--warning-soft)}
+.price-dirty{flex:1;min-width:0;color:var(--ink-2)}.price-dirty.bad{color:var(--critical-ink);font-weight:600}.price-dirty.ok{color:var(--ok);font-weight:600}.price-dirty.ask{color:var(--ink);font-weight:600}
+.price-msg{margin:0;padding:8px var(--pm-pad) 40px;color:var(--ink-2)}.price-msg.bad{color:var(--critical-ink);font-weight:600}
+/* Xem lại trước khi lưu */
+.rv-facts{margin:0 0 12px}.rv-facts div{display:flex;gap:16px;padding:4px 0}
+.rv-facts dt{flex:none;width:160px;color:var(--ink-2)}.rv-facts dd{min-width:0;margin:0;font-weight:600}
+.rv-list{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rv-list :is(th,td){height:38px;padding:0 16px 0 0;border-top:1px solid var(--line);font-weight:400;text-align:left;white-space:nowrap}
+.rv-list .num{padding:0 0 0 16px;text-align:right}
+.rv-list thead th{border-top:0;color:var(--ink-2);font-size:15px}.rv-list tbody th{font-weight:600}.rv-list .is-new{font-weight:600}
+.rv-list small{color:var(--ink-2);font-size:14px;font-weight:400}.rv-list .rv-group th{padding-top:8px;color:var(--ink-2)}
+.rv-trips{margin-bottom:12px}.rv-trips summary{min-height:40px;padding:8px 0;color:var(--accent-ink);font-weight:600;cursor:pointer}.rv-trips .rv-list{font-size:15px}
+/* Sổ chưa có bảng giá */
+.price-help{display:grid;justify-items:center;gap:16px;padding:24px var(--pm-pad) 32px}
+.price-help>p{margin:0;color:var(--ink-2);font-size:18px}
+.pm-sheet{display:grid;gap:8px;width:min(560px,100%);margin-top:16px;padding-top:20px;border-top:1px solid var(--line);overflow-x:auto}
+.pm-paste{width:100%;min-height:64px;padding:8px 10px;border:2px dashed var(--accent);border-radius:var(--radius-control);background:var(--col-head);color:var(--ink);font:inherit;resize:vertical}
+@media (max-height:700px){.price-table-panel{--pm-row:34px}
+.price-table-panel>header{padding-top:12px;padding-bottom:10px}.pm-who{display:flex;gap:28px;margin-bottom:8px}.pm-who div{min-width:0}.pm-who dt{width:auto}
+.pm-when{margin-bottom:8px}.pm-edit tbody :is(th,td){height:40px}.price-table-panel :is(.pm-in,.pm-text[data-f],.pm-rename){height:34px;min-height:34px}
+.pm-more{padding-top:0;padding-bottom:4px}.price-foot{padding-top:8px;padding-bottom:8px}.pm-ships .pm-tick{min-height:40px}}
+@media (max-width:760px){.price-table-panel{--pm-pad:14px}
+.pm-grid :is(th,td){padding:0 8px 0 5px}.pm-grid .pm-gap{width:6px;min-width:6px}.pm-view tbody :is(.now,.future){font-size:16px}.pm-view tbody .old{font-size:15px}
+.pm-grid :is(.pk,.pn){padding-right:8px}.price-table-panel .pm-period{padding:0 4px;font-size:13px}
+.pm-edit .pm-was{min-width:0}.pm-edit .pm-will{width:122px;min-width:122px;padding:0 5px}.pm-edit thead .pm-will{padding-right:13px}.pm-edit .pm-diff{min-width:112px}
+.price-table-panel .pm-in{padding:0 7px;font-size:16px}.price-table-panel .pm-text[data-f]{width:120px;padding:0 8px}
+.price-table-panel .pm-date{width:124px}.price-table-panel .price-foot button{padding:0 14px}.rv-facts{font-size:15px}.rv-facts dt{width:128px}}
 .price-sheet{border-collapse:collapse;font:13px/1.2 Arial,sans-serif;background:#fff}
 .price-sheet td{border:1px solid var(--line);padding:4px 7px;white-space:nowrap;color:var(--ink)}
 .price-sheet tr:first-child td{font-weight:600}.price-sheet td.s{background:var(--accent-soft)}.price-sheet td.n{text-align:right}
 .price-sheet tr td.s:first-child{border-left:2px solid var(--accent)}.price-sheet td.s.r{border-right:2px solid var(--accent)}
 .price-sheet tr:first-child td.s{border-top:2px solid var(--accent)}.price-sheet tr:last-child td.s{border-bottom:2px solid var(--accent)}
 .price-sheet td.o{border:1px dashed var(--accent)}.price-sheet td.g{border-color:transparent;background:none}
-.rv-body{flex:1;min-height:0;display:flex;gap:16px;padding:14px 16px;align-items:stretch}
-.rv-card{display:flex;flex-direction:column;min-height:0;box-sizing:border-box;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg)}
-.rv-card h3{margin:0 0 8px;font-size:16px}.rv-card p{margin:0 0 6px}
-.rv-table{flex:0 0 500px}.rv-trips{flex:1;min-width:0}
-.rv-tiles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.rv-tile{flex:1;min-width:150px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--col-head)}
-.rv-tile b{display:block;white-space:nowrap;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}.rv-tile span{font-size:14px;color:var(--ink-2)}
-.rv-list{flex:1;min-height:60px;overflow:auto;margin:4px 0 8px;border:1px solid var(--line);border-radius:var(--radius-md)}
-.rv-list table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
-.rv-list th{position:sticky;top:0;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-.rv-list td{padding:6px 8px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
-.rv-list .num{text-align:right}.rv-list .muted{color:var(--ink-3)}
-.rv-list small{color:var(--ink-2);font-size:14px}.rv-list tr.rv-group td{background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600}
-.rv-kept{color:var(--ink-2)}
 .ledger tr.from-sheet td{background:var(--warning-soft)}
 .sheet-price{font-style:italic;color:var(--warning)}.sheet-price small{display:block;font-size:14px;font-style:normal}
 .moved-tag{color:var(--warning);font-size:14px;font-weight:600}.ledger tr.moved-note td{height:24px;padding:2px 8px;background:var(--warning-soft)}
