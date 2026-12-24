@@ -10492,40 +10492,51 @@ const SoKhachV7SoBangGia = (() => {
     return previous[b.length];
   }
   const lookalike = (name, ships) => ships.find(ship => { const [a, b] = [loose(name), loose(ship)]; return a && b && (a === b || (Math.min(a.length, b.length) >= 5 && distance(a, b) <= 2)); });
-  // Bảng giá đổi gì: so bảng đã lưu với bảng sắp gửi (chỉ là dữ liệu bảng, không phải tiền). Đợt mới thì so với đợt liền trước.
+  // Bảng giá đổi gì: so bảng đã lưu với bảng sắp gửi (chỉ là dữ liệu bảng, không phải tiền). So giá có hiệu lực từng ngày chứ không
+  // so từng đợt, nên giá nào bắt đầu, đổi hay dừng cũng có mặt, kể cả loại giá mà màn gõ không hiện.
   function tableChanges(before, after) {
-    const periods = table => new Map((table?.periods ?? []).map(item => [item.valid_from, item.valid_to ?? null]));
-    const flat = table => {
-      const map = new Map();
-      for (const item of table?.periods ?? []) for (const rate of item.rates ?? []) map.set(`${item.valid_from}|${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`, String(rate.unit_price_vnd));
+    const endsOf = table => {
+      const map = new Map();   // ngày bắt đầu → các ngày kết thúc; '' là còn dùng
+      for (const item of table?.periods ?? []) map.set(item.valid_from, [...new Set([...(map.get(item.valid_from) ?? []), item.valid_to ?? ''])].sort());
       return map;
     };
-    const [old, now, oldRates, newRates] = [periods(before), periods(after), flat(before), flat(after)];
-    // lines: các cặp [nhãn, giá trị] cho bảng tóm tắt ở bước xem lại; đợt mới đứng đầu.
-    const lines = [];
-    for (const [from, to] of now) if (!old.has(from)) lines.push(['Áp dụng từ', `${dateText(from)}${to ? ` đến ${dateText(to)}` : ''}`]);
-    for (const [from, to] of now) if (old.has(from) && old.get(from) !== to) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
-    for (const [from, to] of old) if (!now.has(from)) lines.push(['Xóa đợt', `từ ${dateText(from)}${to ? ` đến ${dateText(to)}` : ''}`]);
-    const starts = [...now.keys()].sort();
-    const rows = [];
-    let same = 0;
-    const byParts = (a, b) => { const [x, y] = [a.split('|'), b.split('|')]; return x.reduce((order, part, i) => order || part.localeCompare(y[i]), 0); };
-    for (const key of [...new Set([...oldRates.keys(), ...newRates.keys()])].sort(byParts)) {
-      const [from, kho, den, tier] = key.split('|');
-      let was = oldRates.get(key) ?? null;
-      const is = newRates.get(key) ?? null;
-      if (!old.has(from) && now.has(from)) {   // đợt mới: so với đợt liền trước có giá của cùng nơi đi, nơi đến, loại giá
-        was = null;
-        for (const start of starts.filter(start => start < from).reverse()) if (newRates.has(`${start}|${kho}|${den}|${tier}`)) { was = newRates.get(`${start}|${kho}|${den}|${tier}`); break; }
+    const pricesOf = table => {
+      const map = new Map();
+      for (const item of table?.periods ?? []) for (const rate of item.rates ?? []) {
+        const key = `${keyOf(rate.location)}|${keyOf(rate.destination)}|${rate.tier}`;
+        map.set(key, [...(map.get(key) ?? []), { from: item.valid_from, to: item.valid_to ?? '', price: String(rate.unit_price_vnd) }]);
       }
-      if (was === is) { same += 1; continue; }
-      rows.push({ kho, den, from, tier, was, is });
+      return map;
+    };
+    const [old, now, oldPrices, newPrices] = [endsOf(before), endsOf(after), pricesOf(before), pricesOf(after)];
+    // lines: các cặp [nhãn, giá trị] cho bảng tóm tắt ở bước xem lại; đợt mới đứng đầu.
+    const lines = [], until = to => to ? ` đến ${dateText(to)}` : '';
+    for (const [from, ends] of now) if (!old.has(from)) for (const to of ends) lines.push(['Áp dụng từ', `${dateText(from)}${until(to)}`]);
+    for (const [from, ends] of now) if (old.has(from) && ends.join() !== old.get(from).join()) {
+      const added = ends.filter(to => !old.get(from).includes(to));
+      for (const to of added.length ? added : [ends[0] && ends.at(-1)]) lines.push([`Đợt từ ${dateText(from)}`, to ? `hết ngày ${dateText(to)}` : 'còn dùng, bỏ ngày kết thúc']);
     }
+    for (const [from, ends] of old) if (!now.has(from)) for (const to of ends) lines.push(['Xóa đợt', `từ ${dateText(from)}${until(to)}`]);
+    const spans = spansOf([...(before?.periods ?? []), ...(after?.periods ?? [])].map(item => ({ from: item.valid_from, to: item.valid_to ?? '' }))).reverse();
+    const priceOn = (list, day) => (list ?? []).find(item => item.from <= day && (!item.to || item.to >= day))?.price ?? null;
+    const rows = [];
+    for (const key of new Set([...oldPrices.keys(), ...newPrices.keys()])) {
+      const [kho, den, tier] = key.split('|');
+      let last = null;
+      for (const { from, to } of spans) {
+        const was = priceOn(oldPrices.get(key), from), is = priceOn(newPrices.get(key), from);
+        if (was === is) { last = null; continue; }
+        if (last?.to && addDays(last.to, 1) === from && last.was === was && last.is === is) last.to = to;
+        else rows.push(last = { kho, den, from, to, tier, was, is });
+      }
+    }
+    const order = row => [row.from, row.to ?? '9999-12-31', row.kho, row.den, row.tier];
+    rows.sort((a, b) => order(a).reduce((sum, part, i) => sum || part.localeCompare(order(b)[i]), 0));
     const ships = [new Set((before?.tt_shippers ?? []).map(keyOf)), new Set((after?.tt_shippers ?? []).map(keyOf))];
     const added = [...ships[1]].filter(name => !ships[0].has(name)), removed = [...ships[0]].filter(name => !ships[1].has(name));
     if (added.length) lines.push(['Sang giá TT', added.join(', ')]);
     if (removed.length) lines.push(['Về giá khách', removed.join(', ')]);
-    return { lines, rows, same };
+    return { lines, rows };
   }
   const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
   // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
@@ -10972,18 +10983,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
 
   // Màn đọc: mỗi khối là một khoảng ngày mà không giá nào đổi. at: đợt đang giữ giá của một ô; ô trống thì đợt mới nhất phủ khoảng đó.
-  // Đợt có ngày sai (vừa dán) đứng đầu, thành khối riêng. Hai khối liền ngày mà giá y hệt thì chung một khối.
+  // Đợt có ngày sai (vừa dán) đứng đầu, thành khối riêng. Giá y hệt cũng không gộp khối: gộp thì sửa một đợt mà tưởng cả hai.
   function blocksOf() {
     const dated = [], blocks = [];
     const add = (from, to, state, periods) => {
       const at = (row, tier) => periods.find(period => String(cellOf(row, period)[tier]).trim()) ?? periods[0];
       const text = (row, tier) => String(cellOf(row, at(row, tier))[tier]).trim();
-      if (!form.rows.some(row => TIERS.some(tier => text(row, tier)))) return;
-      const newer = blocks.at(-1);
-      if (newer && newer.state !== 'wrong' && to && isoOf(newer.from) === addDays(isoOf(to), 1) && form.rows.every(row => TIERS.every(tier => priceTidy(text(row, tier)) === priceTidy(newer.text(row, tier))))) {
-        newer.from = from;
-        if (state === 'now') Object.assign(newer, { state, periods, at });   // bấm khối gộp thì sửa đợt đang dùng
-      } else blocks.push({ from, to, state, periods, at, text });
+      if (form.rows.some(row => TIERS.some(tier => text(row, tier)))) blocks.push({ from, to, state, periods, at, text });
     };
     for (const period of form.periods) {
       const from = isoOf(period.from), to = String(period.to).trim() ? isoOf(period.to) : '';
@@ -11170,31 +11176,31 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const firstPrice = () => priceInput(form.rows[0]?.uid, ui.tiers[0]);
 
   // ---- Chuyển màn ----
-  // tier: loại giá vừa bấm; không có thì cả hai.
+  // tier: loại giá vừa bấm; không có thì cả hai. extra: loại giá bật tắt bằng ô tích; đợt mới mở cả hai thì không cho giấu loại nào.
   function openEdit(period, tier = '') {
     ui.before ??= structuredClone(form);
     const both = hasTt(ui.before);
-    Object.assign(ui, { screen: 'edit', period: period.uid, tiers: both && !tier ? [...TIERS] : [tier || 'khach'], extra: both && tier === 'tt' ? 'khach' : both && !tier ? 'khach' : 'tt', ask: null });
+    Object.assign(ui, { screen: 'edit', period: period.uid, tiers: both && !tier ? [...TIERS] : [tier || 'khach'], extra: !both || tier === 'khach' ? 'tt' : !tier && period.fresh ? '' : 'khach', ask: null });
     bar = null;
     render();
   }
   // Giá mới (Q6 của BANG-GIA-01): một đợt mới chép giá của các đợt còn dùng để sửa; gõ ngày xong thì các đợt đó kết thúc ngày
-  // liền trước. Không đợt nào còn dùng thì chép đợt cuối. Sổ chưa có bảng giá thì điền sẵn tên nơi đi của các chuyến trong sổ.
+  // liền trước. Chép riêng từng loại giá: hai loại có thể do hai đợt khác ngày giữ, chép thiếu là loại kia bị dừng. Không đợt nào
+  // còn dùng thì chép các đợt hết hạn sau cùng và hiện cả hai loại. Sổ chưa có bảng giá thì điền sẵn nơi đi của các chuyến.
   function newPeriod() {
     ui.before = structuredClone(form);
     const open = form.periods.filter(period => !String(period.to).trim() && isoOf(period.from));
-    const sources = open.length ? [...open].sort((a, b) => isoOf(b.from).localeCompare(isoOf(a.from))) : sorted().slice(-1);
+    const lastEnd = form.periods.map(item => isoOf(item.to) ?? '').sort().at(-1);
+    const sources = open.length ? [...open].sort((a, b) => isoOf(b.from).localeCompare(isoOf(a.from))) : sorted().reverse().filter(item => (isoOf(item.to) ?? '') === lastEnd);
     const period = { uid: nextUid++, from: '', to: '', fresh: true, live: sources.some(item => stateOf(item) === 'now'), closes: open.map(item => item.uid) };
     if (!form.rows.length) form.rows = tripOrigins().map(newRow);
     if (!form.rows.length) form.rows = [newRow()];
-    for (const row of form.rows) {
-      const source = sources.find(item => hasPrice(form.cells.get(cellKey(row, item))));
-      if (!source) continue;
-      const cell = { ...cellOf(row, source) };
-      for (const tier of TIERS) setCell(row, period, tier, cell[tier], cell[tier]);
+    for (const row of form.rows) for (const tier of TIERS) {
+      const text = sources.map(item => cellOf(row, item)[tier]).find(item => String(item).trim());
+      if (text) setCell(row, period, tier, text, text);
     }
     form.periods.push(period);
-    openEdit(period, hasTt() ? 'tt' : 'khach');
+    openEdit(period, !hasTt() ? 'khach' : open.length ? 'tt' : '');
     $('#pm-from')?.focus();
   }
   function tripOrigins() {
@@ -11236,9 +11242,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       return;
     }
     if (ui.screen === 'edit') {
-      if (current().fresh) foldSameDay(current());
+      const { closes, fresh } = current(), again = fresh && !closes.length && form.rows.some(row => hasPrice(cellOf(row, current())));   // dùng lại giá đã hết hạn
       if (!check().size) {
-        if (!typed()) { render(); setBar('bad', ui.before.periods.length ? 'Chưa đổi gì' : 'Chưa có giá nào'); return; }
+        if (!typed() && !again) { render(); setBar('bad', ui.before.periods.length ? 'Chưa đổi gì' : 'Chưa có giá nào'); return; }
         // Có giá TT mà chưa ai tính giá TT thì giá đó không áp cho chuyến nào: hỏi luôn.
         if (!form.ships.length && ui.tiers.includes('tt') && form.rows.some(row => valueOf(row, current(), 'tt') != null)) { openShips(true); return; }
       }
@@ -11342,6 +11348,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // để thấy trước chuyến nào đổi giá, tổng còn nợ đổi bao nhiêu. Trang không tự tính tiền.
   async function startReview(restore = null) {
     if (sending) return;
+    if (freshOne() && sameDay(freshOne())) {   // quay lại sửa thì đợt mới vẫn là đợt mới, kẻo đổi ngày lại thành dời đợt đang dùng
+      const kept = structuredClone(form), { period } = ui;
+      restore = () => { form = kept; ui.period = period; };
+      foldSameDay(freshOne());
+    }
     const errors = check();
     if (errors.size) { restore?.(); goTo(errors.list[0]); return; }
     const body = { customer_id: customerId, expected_version: ctx.snapshot.version, price_table: payload() };
@@ -11390,15 +11401,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const trips = tripsOf(), repriced = result?.repriced_trips ?? [], delta = BigInt(result?.repriced_delta_vnd ?? 0);
     const kept = result ? [result.typed_trips ? `${result.typed_trips} chuyến gõ tay` : '', result.locked_trips ? `${result.locked_trips} chuyến ở tháng cũ` : '',
       result.no_price_trips ? `${result.no_price_trips} chuyến không còn giá trong bảng` : ''].filter(Boolean) : [];
-    const starts = new Set(changes.rows.map(row => row.from)), tiers = new Set(changes.rows.map(row => row.tier));
-    const [start] = starts, edited = starts.size === 1 && original.periods.some(item => item.valid_from === start) && review.body.price_table.periods.some(item => item.valid_from === start);
-    const facts = [...(edited ? [['Sửa giá đợt', `từ ${dmy(start)}`]] : []), ...changes.lines, ...(unknown ? [['Chuyến đổi giá', 'Chưa tính được, lưu xong sẽ báo từng chuyến']] : !result ? [['Chuyến đổi giá', 'Đang tính…']] : [
+    // Hàng nhóm theo khoảng ngày có giá đổi. Một khoảng đúng bằng một đợt thì các dòng tóm tắt đã nói ngày, không nhắc lại.
+    const spanOf = row => `${row.from}|${row.to ?? ''}`, spans = new Set(changes.rows.map(spanOf)), tiers = new Set(changes.rows.map(row => row.tier));
+    const [span] = spans, holds = (table, one = false) => table.periods.some(item => one ? `${item.valid_from}|${item.valid_to ?? ''}` === span : item.valid_from === span?.split('|')[0]);
+    const now = review.body.price_table, edited = spans.size === 1 && holds(original) && holds(now), dated = spans.size > 1 || !(holds(original, true) || holds(now, true));
+    const facts = [...(edited ? [['Sửa giá đợt', `từ ${dmy(changes.rows[0].from)}`]] : []), ...changes.lines, ...(unknown ? [['Chuyến đổi giá', 'Chưa tính được, lưu xong sẽ báo từng chuyến']] : !result ? [['Chuyến đổi giá', 'Đang tính…']] : [
       ['Chuyến đổi giá', repriced.length ? `${repriced.length} chuyến` : 'không có'], ['Khách còn nợ', delta === 0n ? 'không đổi' : `${changeText(delta).toLowerCase()} đ`],
       ...(kept.length ? [['Giữ nguyên giá', kept.join(', ')]] : []), ...(result.ready_count ? [['Chưa có giá', `${result.ready_count} chuyến điền được sau khi lưu`]] : [])])];
     const table = (cls, heads, rows) => `<table class="${cls}"><thead><tr>${heads.map(([text, num]) => `<th${num ? ' class="num"' : ''}>${text}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
     const price = value => (value == null ? '—' : fmt(value));
     const anyWas = changes.rows.some(row => row.was != null), kind = tiers.size === 1 ? NAME[changes.rows[0].tier] : '';
-    const priceRows = changes.rows.map((row, i) => `${starts.size > 1 && changes.rows[i - 1]?.from !== row.from ? `<tr class="rv-group"><th colspan="${anyWas ? 3 : 2}">Đợt từ ${escape(dmy(row.from))}</th></tr>` : ''}
+    const priceRows = changes.rows.map((row, i) => `${dated && (!i || spanOf(changes.rows[i - 1]) !== spanOf(row)) ? `<tr class="rv-group"><th colspan="${anyWas ? 3 : 2}">Từ ${escape(dmy(row.from))}${row.to ? ` đến ${escape(dmy(row.to))}` : ''}</th></tr>` : ''}
       <tr><th scope="row">${escape(row.kho)}${row.den ? ` → ${escape(row.den)}` : ''}${tiers.size > 1 ? ` <small>${NAME[row.tier]}</small>` : ''}</th>${anyWas ? `<td class="num">${price(row.was)}</td>` : ''}<td class="num is-new">${price(row.is)}</td></tr>`).join('');
     const tripRows = repriced.map(item => {
       const trip = trips.get(item.trip_id) ?? {};
@@ -11447,8 +11460,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     else if (el.dataset.f) { rowOf(el)[el.dataset.f] = el.value = keyOf(el.value); updateGrid(); }
     else if (el.dataset.pf) setDate(el, true);
     else if (el.matches('.price-tier-tick')) {
-      // Bỏ tích thì loại giá đó về như cũ: không để giá vừa gõ nằm ẩn mà vẫn lưu.
-      if (!el.checked) for (const row of form.rows) setCell(row, current(), ui.extra, form.base.get(cellKey(row, current()))?.[ui.extra] ?? '');
+      // Bỏ tích thì loại giá đó về như lúc vào màn này: không để giá vừa gõ nằm ẩn mà vẫn lưu, cũng không bỏ giá vừa dán từ Sheet.
+      if (!el.checked) for (const row of form.rows) { const key = cellKey(row, current()); setCell(row, current(), ui.extra, (ui.before.cells.get(key) ?? form.base.get(key))?.[ui.extra] ?? ''); }
       ui.tiers = TIERS.filter(tier => (tier === ui.extra ? el.checked : ui.tiers.includes(tier)));
       render();
       $('.price-tier-tick')?.focus();

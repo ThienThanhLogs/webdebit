@@ -221,11 +221,14 @@ test('giá khách không đổi vẫn hiện ở từng đợt cạnh giá TT; m
   world.clock = NOW;
 }));
 
-test('giá khách và giá TT đổi khác ngày: khối nào cũng hiện đủ hai giá đang có hiệu lực, bấm số nào thì sửa đúng đợt giữ số đó; hai đợt liền ngày giá y hệt thì chung một khối', async () => withPage(async ({ page }) => {
+test('giá khách và giá TT đổi khác ngày: khối nào cũng hiện đủ hai giá đang có hiệu lực, bấm số nào thì sửa đúng đợt giữ số đó; hai đợt liền ngày giá y hệt vẫn là hai khối', async () => withPage(async ({ page }) => {
   const dialog = await openTable(page);
-  assert.deepEqual(await texts(page, '.pm-top'), ['Đang dùng từ 10/10', '01/09 – 09/10', '01/07 – 31/08']);
+  assert.deepEqual(await texts(page, '.pm-top'), ['Đang dùng từ 10/10', '01/09 – 09/10', '01/08 – 31/08']);
+  await dialog.locator('.pm-older').click();
+  assert.deepEqual((await texts(page, '.pm-top')).slice(2), ['01/08 – 31/08', '01/07 – 31/07'], 'gộp thì sửa một đợt mà tưởng cả hai');
+  await dialog.locator('.pm-older').click();
   assert.deepEqual(await matrix(page), [['DAK LAK', '60.000.000', '70.000.000', '60.000.000', '75.000.000', '58.000.000', '—']]);
-  assert.deepEqual(await changes(page), ['Không đổi', 'Giảm 5.000.000', 'Tăng 2.000.000', '', '', '']);
+  assert.deepEqual(await changes(page), ['Không đổi', 'Giảm 5.000.000', 'Tăng 2.000.000', '', 'Không đổi', '']);
   await editCell(page, 0, 0);
   assert.deepEqual([await dialog.locator('h2').innerText(), await at(page), await price(page, 0).inputValue()], ['Sửa đợt từ 01/09', 'khach', '60.000.000'], 'giá khách do đợt từ 01/09 giữ');
   await page.keyboard.press('Escape');
@@ -276,6 +279,23 @@ test('đổi giá: chép giá đang dùng, chỉ hiện giá TT, chọn ngày b�
   assert.deepEqual(table.periods[4].rates, [rate('DAK LAK', 'khach', 67), rate('DAK LAK', 'tt', 80), rate('DAK LAK', 'khach', 70, 'TÂN THANH'), rate('GIA LAI', 'khach', 82), rate('LONG AN', 'khach', 52)]);
 }, world => { world.priceTable = uneven; world.clock = NOW; }));
 
+test('màn đọc: đợt đang dùng luôn hiện dù có nhiều đợt sắp dùng; "Hôm nay" theo giờ VN; nơi đến riêng trống cả hai giá thì lấy giá chung nên không báo thiếu; tên nơi đi không thành HTML', async () => withPage(async ({ page }) => {
+  const dialog = await openTable(page);
+  assert.deepEqual(await texts(page, '.pm-top'), ['Sắp dùng từ 01/03/2027', 'Sắp dùng 01/02 – 28/02/2027', 'Sắp dùng 01/01 – 31/01/2027', 'Đang dùng 01/12 – 31/12']);
+  assert.equal(await dialog.locator('.pm-older').innerText(), 'Xem 1 đợt cũ hơn');
+  const table = await matrix(page);
+  assert.deepEqual(table.map(row => [row[0], row[1], row.at(-1)]), [['DAK LAK', '', '73.000.000'], ['DAK LAK', 'TÂN THANH', '—'], ['<I>LONG AN</I>', '', 'Chưa có']]);
+  assert.equal(await dialog.locator('tbody i').count(), 0);
+  await dialog.locator('.price-new-open').click();
+  await dialog.locator('.pm-day').first().click();
+  assert.equal(await page.inputValue('#pm-from'), '01/12/2026', 'ở VN đã sang ngày 01/12');
+}, world => {
+  const month = (from, to, million) => [from, to, [rate('DAK LAK', 'khach', million)]];
+  world.priceTable = tableOf([['2026-11-01', '2026-11-30', [rate('DAK LAK', 'khach', 74), rate('DAK LAK', 'khach', 76, 'TÂN THANH'), rate('<i>LONG AN</i>', 'khach', 50)]],
+    month('2026-12-01', '2026-12-31', 73), month('2027-01-01', '2027-01-31', 72), month('2027-02-01', '2027-02-28', 71), month('2027-03-01', null, 70)]);
+  world.clock = '2026-11-30T18:00:00Z';
+}));
+
 // Phiên review PR 1146 (24/12/2026): màn chỉ hiện một loại giá nhưng lệnh lưu gửi cả bảng, nên loại giá không hiện không được đổi ngầm.
 test('đổi giá TT khi giá khách bắt đầu từ ngày khác: giá khách đang dùng vẫn còn hiệu lực, không bị dừng ngầm', async () => withPage(async ({ page, world }) => {
   await openTable(page);
@@ -291,14 +311,44 @@ test('đổi giá TT khi giá khách bắt đầu từ ngày khác: giá khách 
   world.clock = NOW;
 }));
 
+test('bước xem lại nói cả giá không hiện ở màn gõ: xóa giá khách rồi đổi giá TT thì thấy giá khách bị dừng, đúng khoảng ngày', async () => withPage(async ({ page }) => {
+  await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await page.locator(`${D} .price-tier-tick`).check();
+  await price(page, 0).fill('');
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  await page.locator(`${D} .price-review-save:not([disabled])`).waitFor();
+  assert.deepEqual(await matrixOf(page.locator(`${D} .rv-prices`)), [['DAK LAK Giá khách', '60.000.000', '—'], ['DAK LAK Giá TT', '70.000.000', '66.000.000']]);
+  await page.keyboard.press('Escape');
+  await page.locator(`${D} .price-back`).last().click();
+  await page.locator(`${D} .price-discard`).click();
+  // Dời ngày bắt đầu của giá TT: khoảng bị mất giá nằm giữa đợt, nên bảng xem lại phải ghi ngày.
+  await page.locator(`${D} .pm-period`).first().click();
+  await page.fill('#pm-from', '20/10/2026');
+  await page.press('#pm-from', 'Enter');
+  await page.click(NEXT);
+  await page.locator(`${D} .price-review-save:not([disabled])`).waitFor();
+  assert.deepEqual(await matrixOf(page.locator(`${D} .rv-prices`)), [['Từ 10/10/2026 đến 19/10/2026'], ['DAK LAK', '70.000.000', '—']]);
+}, world => {
+  world.priceTable = tableOf([['2026-09-01', null, [rate('DAK LAK', 'khach', 60)]], ['2026-10-10', null, [rate('DAK LAK', 'tt', 70)]]], ['HOA SEN 88']);
+  world.clock = NOW;
+}));
+
 test('không đợt nào còn dùng: đổi giá phải cho thấy cả hai loại giá sẽ lưu, giá đã hết hạn không sống lại ngầm', async () => withPage(async ({ page }) => {
   await openTable(page);
   await newPrice(page, '05/11/2026');
   assert.deepEqual(await texts(page, '.pm-top'), ['Giá khách', 'Giá TT'], 'loại giá nào sẽ lưu thì phải hiện');
+  assert.equal(await page.locator(`${D} .price-tier-tick`).count(), 0, 'không giấu được loại giá nào');
+  const review = page.locator(`${D} .price-review-save:not([disabled])`), listed = () => matrixOf(page.locator(`${D} .rv-prices`));
+  await page.click(NEXT);
+  await review.waitFor();
+  assert.deepEqual(await listed(), [['DAK LAK Giá khách', '60.000.000'], ['DAK LAK Giá TT', '70.000.000']], 'dùng lại đúng giá cũ cũng là một thay đổi');
+  await page.keyboard.press('Escape');
   await price(page, 0, 'tt').fill('66000000');
   await page.click(NEXT);
-  await page.locator(`${D} .price-review-save:not([disabled])`).waitFor();
-  assert.match(await page.locator(`${D} .rv-prices`).innerText(), /60\.000\.000/, 'giá khách có lại hiệu lực thì bước xem lại phải nói');
+  await review.waitFor();
+  assert.deepEqual(await listed(), [['DAK LAK Giá khách', '60.000.000'], ['DAK LAK Giá TT', '66.000.000']], 'giá khách có lại hiệu lực thì bước xem lại phải nói');
 }, world => {
   world.priceTable = tableOf([['2026-10-10', '2026-10-31', [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]]], ['HOA SEN 88']);
   world.clock = NOW;
@@ -342,6 +392,10 @@ test('dán khối: có cột tên thì điền theo tên chứ không theo vị 
   await pasteInto(page, `${D} input[data-tier="tt"]`, '1,000,000\t2,000,000');
   assert.equal(await foot(page), 'Chưa dán: vùng chép có 2 cột, từ ô này chỉ còn 1 cột');
   assert.equal(await price(page, 0, 'tt').inputValue(), '81.000.000');
+  await price(page, 0, 'tt').fill('80000000');
+  await pasteInto(page, `${D} input[data-tier="tt"]`, '01/12/2026\t\tDAK LAK\t1,000,000\t2,000,000');
+  assert.deepEqual([await foot(page), await price(page, 0, 'tt').inputValue()], ['Đang đổi giá dở. Bấm Hủy rồi dán lại.', '80000000'], 'dán cả vùng Sheet lúc đang gõ thì giá đang gõ còn nguyên');
+  await price(page, 0, 'tt').fill('81000000');
   await dialog.locator('.price-row-add').click();
   await pasteInto(page, `${D} .pm-edit tbody tr:last-child input[data-f="kho"]`, 'LONG AN\t\t53,000,000\t60,000,000\nCAN THO\t\t54,000,000\t61,000,000');
   assert.deepEqual(await names(page), ['DAK LAK', 'DAK LAK', 'GIA LAI', 'LONG AN', 'CAN THO'], 'nơi đi đã có thì không thêm hàng');
@@ -374,7 +428,7 @@ test('ngày của giá mới: gõ dở chưa báo lỗi, bấm Tiếp tục mớ
   await dialog.locator('.price-review-save:not([disabled])').waitFor();
   assert.match(await dialog.locator('.rv-facts').innerText(), /Sửa giá đợt\s+từ 10\/10\/2026/);
   await page.keyboard.press('Escape');
-  assert.equal(await dialog.locator('h2').innerText(), 'Sửa đợt từ 10/10');
+  assert.deepEqual([await dialog.locator('h2').innerText(), await foot(page)], ['Đổi giá TT', 'Đổi 1 giá'], 'quay lại vẫn là màn đổi giá');
   assert.deepEqual(posts(world)[0][1].price_table.periods.map(period => [period.valid_from, period.valid_to]).at(-1), ['2026-10-10', null]);
   assert.equal(posts(world)[0][1].price_table.periods.length, 4, 'không thêm đợt');
 
@@ -427,6 +481,17 @@ test('lỗi nói một câu ở chân khung, viền đỏ ở đúng ô, Tiếp 
   await saveAndWait(page);
   const period = saves(world)[0].price_table.periods[2];
   assert.deepEqual(period.rates.slice(-2), [rate('LONG AN', 'khach', 53), rate('CAN THO', 'tt', 60)]);
+}, world => { world.priceTable = uneven; world.clock = NOW; }));
+
+test('sửa đợt: Đến ngày trước Từ ngày thì chặn, viền đỏ ở ô Đến ngày', async () => withPage(async ({ page, world }) => {
+  await openTable(page);
+  await page.locator(`${D} .pm-period`).nth(1).click();
+  await page.fill('#pm-to', '14/09/2026');
+  await page.press('#pm-to', 'Enter');
+  assert.deepEqual([await foot(page), await page.getAttribute('#pm-to', 'aria-invalid')], ['Đến ngày đang trước Từ ngày', 'true']);
+  await page.click(NEXT);
+  await settled(page);
+  assert.equal(world.requests.length, 0);
 }, world => { world.priceTable = uneven; world.clock = NOW; }));
 
 test('xóa một đợt: qua bước xem lại, quay lại thì đợt còn nguyên, lưu thì chỉ mất đợt đó', async () => withPage(async ({ page, world }) => {
