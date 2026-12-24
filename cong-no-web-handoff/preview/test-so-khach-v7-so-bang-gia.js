@@ -55,6 +55,7 @@ test('giá TT không áp cho ai: chỉ giá TT bắt đầu hay đổi mà chưa
   assert.equal(ttForNobody(one(...now, ['NOI B', 'khach', '50']), one(now[0], ['NOI B', 'khach', '50'], ['NOI B', 'tt', '70'])), true, 'dời giá TT sang nơi đã có trong bảng');
   assert.equal(ttForNobody(old, one(now[0], ['NOI B', 'tt', '70'])), true, 'nơi cũ còn trong bảng thì không phải đổi tên');
   assert.equal(asks(['2026-09-01', null, ['NOI B', 'khach', '60'], ['NOI B', 'tt', '70']]), true, 'đổi tên và dời ngày: giá TT có hiệu lực thêm ngày');
+  assert.equal(ttForNobody(table([], ['2026-10-10', '2026-10-31', ...now]), one(['NOI B', 'khach', '60'], ['NOI B', 'tt', '70'])), true, 'đổi tên và bỏ ngày kết thúc: cũng là có hiệu lực thêm ngày');
   assert.equal(ttForNobody(one(...now, ['NOI A', 'tt', '75', 'KHO 1']), one(...now, ['NOI B', 'tt', '75', 'KHO 1'])), false, 'đổi tên hàng có nơi đến riêng, giá chung của nơi cũ còn nguyên');
 });
 
