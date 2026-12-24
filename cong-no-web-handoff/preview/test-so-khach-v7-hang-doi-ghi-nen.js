@@ -18,7 +18,7 @@ function world(answers) {
     fetcher: async (_url, options) => {
       if (options?.method === 'POST') {
         posts.push(JSON.parse(options.body));
-        const answer = answers.shift()();
+        const answer = await answers.shift()();
         if (answer.ok) gate.version = (await answer.json()).version ?? gate.version + 1;
         return answer;
       }
@@ -195,9 +195,28 @@ test('ô gõ lúc đang đọc lại cũng bị từ chối: câu báo vẫn nó
   assert.equal(api.snapshot().cells, undefined);
 });
 
+test('gõ lại ô bị từ chối và đã lưu, ô sau bị từ chối: câu báo nói ô sau, không nói ô đã lưu', async () => {
+  const { notices, results } = await whileReading([() => reply(200, { version: 3 }), locked], send => [send('shipper', 'B2'), send('container', 'C')]);
+  assert.deepEqual([results, notices.at(-1)], [['saved', 'error', 'saved', 'error'], 'Chưa lưu ô container: Tháng đã khóa.']);
+});
+
+test('gõ lại ô bị từ chối và đã lưu, nhưng ô khác trước đó chưa lưu: câu báo vẫn ở lại', async () => {
+  const w = world([locked, () => reply(200, { version: 2 })]);
+  await w.api.read();
+  w.gate.hold = true;
+  const send = (field, value) => w.api.quick('tripInfo', { trip_id: 1, field, value }, { label: `ô ${field}` });
+  const first = [send('shipper', 'B'), send('container', 'C')];
+  await tick();
+  const again = send('shipper', 'B2');
+  free();
+  assert.deepEqual((await Promise.all([...first, again])).map(item => item.status), ['error', 'dropped', 'saved']);
+  assert.equal(w.notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa. 1 ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.');
+});
+
 test('nút khác bấm lúc còn ô chờ sổ đọc lại: đi sau ô đó, không báo "chưa rõ kết quả"', async () => {
   let other;
-  const { posts } = await whileReading([() => reply(200, { version: 3 }), () => reply(200, { version: 4 })], (send, w) => {
+  const slowly = async () => { await tick(); return reply(200, { version: 3 }); };   // nút khác tới lượt đúng lúc ô C còn đang gửi
+  const { posts } = await whileReading([slowly, () => reply(200, { version: 4 })], (send, w) => {
     const sent = [send('container', 'C')];
     other = w.api.submit('tripInfo', { trip_id: 2, field: 'note', value: 'nút khác' });
     return [...sent, other.then(() => w.api.lastOutcome())];

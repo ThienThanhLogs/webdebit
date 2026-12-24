@@ -3399,6 +3399,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       const run = queue;
       let failed = run.failed ?? null;
       const told = (more = '') => [failed?.text, failed?.more ? `${failed.more} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : '', more].filter(Boolean).join(' ');
+      const retyped = items => !!failed && !failed.more && items.some(item => cellOf(item) === failed.cell);   // gõ lại đúng ô đó và đã lưu
       const lostLink = () => { if (failed) failed.hidden = true; outcome = { status: 'unknown' }; onNotice(unknown); };
       for (;;) {
         while (run.index < run.items.length) {
@@ -3417,7 +3418,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             const tell = () => { backToConfirmed(); failed.hidden = false; onNotice(told()); };
             pending = queue = null;
             outcome = refused;
-            if (failed) failed.more += 1 + lost.length; else failed = { cell: cellOf(item), text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, more: lost.length };
+            if (failed && !retyped(run.items.slice(0, run.index))) failed.more += 1 + lost.length;
+            else failed = { cell: cellOf(item), text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, more: lost.length };
             tell();
             // Ô gõ trong lúc này vào hàng đợi mới, gửi khi sổ đọc xong; không đọc được thì vẫn gửi, từ bản đã xác nhận.
             try { await read({ gentle: true }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
@@ -3464,7 +3466,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         queue = null;
         outcome = { status: 'saved' };
         for (const item of run.items) item.resolve({ status: 'saved', result: item.result });
-        if (failed && !failed.more && run.items.some(item => cellOf(item) === failed.cell)) failed = null;   // gõ lại đúng ô đó và đã lưu
+        if (retyped(run.items)) failed = null;
         if (!readBack) onNotice(told(`${failed ? 'Ô khác đã' : 'Đã'} lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.`));
         else if (!failed) onNotice('Đã lưu.');
         else if (failed.hidden) onNotice(told());
