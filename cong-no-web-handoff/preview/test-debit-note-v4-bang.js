@@ -9,7 +9,9 @@ const row = (no, cells, more = {}) => ({ no, feeOnly: false, container: `TSTU100
 const column = (code, en = code) => ({ code, en });
 const make = (rows, columns, more = {}) => ({ rows, columns, showPlaceCn: true, number: 'HTH-2609-001', company: { name: 'CONG TY THU', address: '1 Duong Thu', taxId: '0000000001' }, payment: {}, customer: {}, showAccount: false,
   total: { cells: Object.fromEntries(columns.map(({ code }) => [code, rows.reduce((sum, item) => sum + (item.cells[code] ?? 0n), 0n)])), amount: rows.reduce((sum, item) => sum + (item.amount ?? 0n), 0n), count: rows.filter(item => !item.feeOnly).length }, ...more });
-const text = html => html.replace(/<span class="cn-sr">.*?<\/span>/g, '').replace(/<\/t[dh]>/g, '|').replace(/<\/tr>/g, '\n').replace(/<[^>]+>/g, '').trim().split('\n').map(line => line.replace(/\|$/, '').split('|'));
+// Chữ nhìn thấy: ghép các đoạn nằm ngoài thẻ, bỏ câu chỉ dành cho trình đọc màn hình.
+const visible = html => html.split(/<span class="cn-sr">[^<]*<\/span>|<[^>]*>/).join('');
+const text = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) => [...row.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(([, cell]) => visible(cell)));
 
 test('Bảng gọn: bỏ cột phí trống cả tháng, giữ Unit price và VAT; ô không có phí là "—", phí bằng 0 là "0"; ngày dd/mm; tên Trung đi kèm nơi đóng', () => {
   const doc = make([row(1, { LUMP_SUM: 30000000n, STORAGE: 0n, VAT: 0n }), row(2, { LUMP_SUM: 31000000n, STORAGE: 1500000n, HC_FEE: 0n, VAT: 0n }), row(3, { LUMP_SUM: 32000000n, VAT: 0n })],
@@ -72,10 +74,9 @@ test('Số tài khoản: viết liền thì tách nhóm ba, đã có dấu cách
 
 test('Dòng chân: lời nhắc đứng đầu; có in ACCOUNT STATUS thì hiện phép tính, điều chỉnh âm là phép trừ; máy chủ thiếu số thì "—"', () => {
   const account = { opening: 5000000n, thisNote: 31000000n, adjustments: -1000000n, payments: 20000000n, outstanding: 15000000n };
-  const plain = html => html.replace(/<[^>]+>/g, '');
   const doc = make([row(1, { LUMP_SUM: 31000000n })], [column('LUMP_SUM')], { account, showAccount: true });
-  assert.equal(plain(bang.foot(doc, ['chưa gồm 1 dòng chưa ghi kho', '1 chuyến chưa có giá'])),
+  assert.equal(visible(bang.foot(doc, ['chưa gồm 1 dòng chưa ghi kho', '1 chuyến chưa có giá'])),
     'chưa gồm 1 dòng chưa ghi kho · 1 chuyến chưa có giáHTH-2609-001Nợ trước 5.000.000 + kỳ này 31.000.000 − điều chỉnh 1.000.000 − đã thu 20.000.000 = còn nợ 15.000.000');
-  assert.match(plain(bang.foot({ ...doc, account: { ...account, opening: null, adjustments: 0n } })), /Nợ trước — \+ kỳ này 31\.000\.000 − đã thu/);
+  assert.match(visible(bang.foot({ ...doc, account: { ...account, opening: null, adjustments: 0n } })), /Nợ trước — \+ kỳ này 31\.000\.000 − đã thu/);
   assert.doesNotMatch(bang.foot({ ...doc, showAccount: false }), /Nợ trước/);
 });

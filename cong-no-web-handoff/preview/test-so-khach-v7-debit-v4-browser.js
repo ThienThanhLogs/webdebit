@@ -593,19 +593,22 @@ test('Debit note màn rộng: sổ dùng đủ bảy cột phí ở 1280 thì b�
   });
   assert.equal(cells.across, true);
   assert.ok(cells.seen.every(Boolean), JSON.stringify(cells));
-  // Sổ có tên tàu, cước tàu (15 cột) với nơi đóng dài: ở màn 1498 vừa hộp, không cuộn ngang, chữ dài xuống dòng (đo trên sổ thật 24/12/2026).
+  // Sổ có tên tàu, cước tàu (15 cột) với nơi đóng dài: cỡ thường tràn hộp thì bảng tự khít lại, hẹp đi ít nhất 300px.
+  // So bề ngang hẹp nhất của bảng trước và sau chứ không đo "vừa hộp": phông của máy Linux trên CI rộng hơn Segoe UI (cùng bảng 1.474 so với 1.276px),
+  // còn phần hẹp đi thì như nhau. Vừa hộp 1400px với phông Windows đã đo trên sổ thật 24/12/2026.
   await page.setViewportSize({ width: 1498, height: 875 });
-  const across = await page.evaluate(() => {
+  const squeeze = await page.evaluate(() => {
     const codes = ['LUMP_SUM', 'TRUCKING', 'CUSTOMS', 'INLAND', 'OCEAN_FREIGHT', 'VAT'], names = ['Unit price', 'Trucking', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%'];
     const row = { no: 1, feeOnly: false, container: 'TSTU1000019', vessel: 'INTERASIA THU NGHIEM N099', date: '2026-09-04', etd: '2026-09-05', eta: '2026-09-09', ocean: 24000000n, place: { text: 'KHO THU NGHIEM CHAU THANH - BEN TRE CU', cn: '' }, pod: { text: 'NANSHA GUA', cn: '' },
       cells: Object.fromEntries(codes.map(code => [code, 13500000n])), amount: 31600000n };
     const pane = document.querySelector('.dn4-table');
     pane.innerHTML = DebitNoteV4Bang.table({ vessel: true, showPlaceCn: true, rows: [row], columns: codes.map((code, i) => ({ code, en: names[i], memo: code === 'OCEAN_FREIGHT' })), total: { count: 1, cells: Object.fromEntries(codes.map(code => [code, 340000000n])), amount: 431600000n } });
-    const loose = pane.scrollWidth > pane.clientWidth || pane.querySelector('tbody tr').offsetHeight > 40;
+    const table = pane.querySelector('table'), least = () => { table.style.width = 'min-content'; const width = table.offsetWidth; table.style.width = ''; return width; };
+    const over = pane.scrollWidth > pane.clientWidth, loose = least();
     DebitNoteV4Bang.fit(pane);
-    return [loose, pane.scrollWidth - pane.clientWidth];
+    return { over, saved: loose - least() };
   });
-  assert.deepEqual(across, [true, 0]);   // cỡ thường thì không vừa, khít lại thì vừa
+  assert.ok(squeeze.over && squeeze.saved >= 300, JSON.stringify(squeeze));
 }, priced));
 
 // VAT-SO-03: mức VAT theo tháng. Đầu hộp và tờ phải cùng ghi mức của tháng đang xuất, kể cả vừa đổi sang tháng mức khác.
