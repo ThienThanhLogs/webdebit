@@ -365,56 +365,78 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-msg{margin:0 0 12px;padding:8px 10px;border-radius:var(--radius-md);background:var(--accent-soft);white-space:pre-line}
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:var(--control-ink);background:var(--control-ink);color:#fff;font-weight:600}
-/* Màn rộng (DEBIT-TREN-TO-01, 23/12/2026): hộp giữa màn, cao vừa tờ debit; mọi lựa chọn một hàng ở đầu hộp. Tờ cuộn trong
-   khung của nó, kiểu của tờ ở SHEET_CSS (so-khach-v7-debit-ui.js). Các phần dưới đây ẩn trên điện thoại. */
-.dn4-bar,.dn4-caret,.dn4-why,.dn4-alerts,.dn4-when>span{display:none}.dn4-when{display:contents}.dn4-origin span span{display:inline}   /* điện thoại: "Kho / Nơi đóng hàng" trên một dòng */
-.debit-dialog:has(.is-paper){padding:0}
-.dn4.is-paper{position:relative;width:1400px;height:auto;max-height:calc(100vh - 24px);overflow:clip}.is-paper .debit-main{flex:0 1 auto}   /* mép trên (margin-top) do fitSheet tính */
-@media(min-width:1600px){.dn4.is-paper{max-height:calc(100vh - 48px)}}
-.is-paper .dn4-side{display:contents}
-/* Đầu hộp: hàng trên là tên, tóm tắt, nút xuất; hàng dưới là mọi lựa chọn, không trôi khi cuộn tờ. Hai mép thẳng hai mép tờ (40px × cỡ tờ). */
-.is-paper>header{flex-wrap:wrap;gap:6px 8px;padding:8px 8px 8px calc(40px*var(--z,1));background:#fff}
-.is-paper .dn4-head{flex:1 1 0;display:flex;align-items:baseline;gap:12px;margin:0}.is-paper .dn4-head h2{flex:0 10 auto;min-width:180px}
-.is-paper .dn4-bar{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-right:calc(40px*var(--z,1) + var(--bar,0px) - 8px)}
-@media(min-width:1101px){.is-paper .dn4-bar{grid-template-columns:104px minmax(0,1fr) repeat(3,minmax(0,1.7fr)) minmax(0,1fr) 168px}}   /* cột chia theo tỉ lệ nên chọn gì các ô cũng đứng yên */
-/* Mỗi ô: nhãn nhỏ ở trên, lựa chọn ở dưới, cả ô bấm được. */
-.is-paper .dn4-bar>:not(.dn4-status){position:relative;box-sizing:border-box;display:block;height:44px;min-height:44px;margin:0;padding:0;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font-size:14px;text-align:left}
-.is-paper .dn4-bar>*>span:first-child{position:absolute;z-index:1;left:10px;top:4px;display:block;margin:0;color:var(--ink-2);font-size:13px;line-height:16px;pointer-events:none}.is-paper .dn4-origin span span{display:none}
-.is-paper .dn4-bar select,.dn4-box>b{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;min-height:0;margin:0;padding:19px 26px 3px 10px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;font-weight:600;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.is-paper .dn4-bar select{appearance:none;cursor:pointer}.is-paper .dn4-bar .dn4-caret{display:block;position:absolute;right:7px;bottom:6px;pointer-events:none}
-.is-paper .dn4-bar>:not(.dn4-status):hover{background:var(--control-hover)}
-.is-paper .dn4-bar>.dn4-origin.is-filter{border-color:var(--accent-ink);background:var(--accent-soft)}
-.is-paper .dn4-bar>.dn4-box.is-empty{border-color:var(--warning);background:var(--warning-soft);color:var(--warning)}
-.is-paper .dn4-bar>.dn4-vat.is-book{border-color:var(--line)}.is-paper .dn4-vat.is-book select{opacity:1;cursor:help}.is-paper .dn4-vat.is-book .dn4-caret{display:none}
-.is-paper .dn4-status{min-height:44px;margin:0;padding:0 0 0 8px;font-size:14px;line-height:18px;cursor:pointer}.is-paper .dn4-status input{flex:none}
-.is-paper .dn4-status:has(input:disabled){color:var(--ink-3);cursor:default}
-.is-paper .dn4-actions{flex-flow:row-reverse;padding:0;border:0;background:none}
-.is-paper .dn4-actions button{min-height:40px;padding:0 18px;font-size:14px}
-.is-paper .dn4-actions .debit-print:not(:disabled){border-color:var(--control-line);background:#fff;color:var(--control-ink)}
-.is-paper .dn4-actions .dn4-primary:not(:disabled){border-color:var(--control-ink);background:var(--control-ink);color:#fff}
-.is-paper>header button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
-.is-paper>header :is(select,input,.dn4-box):focus-visible{outline:2px solid var(--accent-ink);outline-offset:0}
-.is-paper .dn4-alerts{display:block}
-.is-paper .dn4-alerts>p{margin:0;padding:6px 20px 6px calc(40px*var(--z,1));border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
-.is-paper .dn4-alerts>.debit-checks{background:var(--critical-soft);color:var(--critical-ink);font-weight:600}
-.is-paper .dn4-scope{display:none}
-.is-paper .debit-body{overflow:hidden;background:#fff}.is-paper .debit-preview{position:static;display:block}
-.is-paper .dn4-form{position:absolute;overflow:visible;width:0;height:0;padding:0}.is-paper .dn4-pick{margin:0}.dn4-word{white-space:nowrap}
-/* Đang chọn: gõ thẳng trong ô (viền đậm), danh sách thả liền ô, dòng đang dùng có dấu ✓. */
-.is-paper .dn4-card{display:none}
-.is-paper .is-open>.dn4-card{display:block;position:fixed;z-index:8;box-sizing:border-box;border:1px solid var(--control-line);background:#fff;box-shadow:0 8px 24px var(--shadow-pop)}
-.is-paper .dn4-card.is-up .dn4-combo{display:flex;flex-direction:column-reverse}
-.is-paper .dn4-card>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.is-paper .dn4-combo>svg{display:none}
-.is-paper .dn4-combo input{min-height:40px;padding:0 10px;border:0;border-radius:0;font-size:15px;font-weight:400}.is-paper .dn4-combo input:focus{outline:2px solid var(--accent-ink)}
-.is-paper .dn4-list{position:static;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}.is-paper .is-up .dn4-list{border-width:0 0 1px}
-.is-paper .dn4-opt{position:relative;padding:6px 36px 6px 10px}.is-paper .dn4-opt:last-child{border-bottom:0}
-.is-paper .dn4-opt b{font-size:14px;font-weight:400}.is-paper .dn4-opt[aria-selected="true"] b{font-weight:600}
-.is-paper .dn4-opt[aria-selected="true"]:not(.is-active,:hover){background:none}
-.is-paper .dn4-opt[aria-selected="true"]::after{content:"✓";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--accent-ink);font-weight:600}
-.is-paper .dn4-card .dn4-note{margin:0;padding:6px 10px;border-top:1px solid var(--line);color:var(--warning)}.is-paper .dn4-pick:not(.no-account) .dn4-note{display:none}
-/* Xuất xong: thẻ tên file và lời nhắn nổi dưới nút Tải Excel, tờ debit vẫn thấy. */
-.is-paper .debit-main{position:relative}.is-paper .dn4-done:not([hidden]){position:absolute;z-index:7;top:8px;right:24px;box-sizing:border-box;width:420px;max-height:calc(100% - 16px);padding:4px 16px 16px;border:1px solid var(--control-line);border-radius:var(--radius-lg);background:#fff;box-shadow:0 8px 24px var(--shadow-pop)}
+/* Màn rộng (DEBIT-THONG-TIN-IN-01, 24/12/2026): hộp giữa màn. Đầu hộp là phạm vi và nút xuất, rồi ba khối thông tin sẽ in (bấm là đổi),
+   rồi bảng gọn hoặc tờ in; chỉ bảng và tờ cuộn. Kiểu của tờ in ở SHEET_CSS (so-khach-v7-debit-ui.js). Các phần này ẩn trên điện thoại. */
+.dn4-bar,.dn4-boxes,.dn4-table,.dn4-foot,.dn4-look,.dn4-short,.dn4-caret,.dn4-why,.dn4-alerts,.dn4-when>span{display:none}.dn4-when{display:contents}.dn4-word{white-space:nowrap}
+.dn4-origin span span{display:inline}   /* điện thoại: "Kho / Nơi đóng hàng" trên một dòng */
+.debit-dialog:has(.is-wide){padding:0}
+.dn4.is-wide{position:relative;width:1400px;height:auto;max-height:calc(100vh - 32px);border-radius:var(--radius);font-size:14px;overflow:clip}   /* mép trên (margin-top) do place() tính */
+.is-wide .dn4-side{display:contents}
+/* Hàng đầu: tên sổ, phạm vi (tháng, kho, VAT, kèm số dư), nút xuất. Màn dưới 1101px thì phạm vi xuống hàng thứ hai. */
+.is-wide>header{flex:none;flex-wrap:wrap;gap:8px;padding:10px 12px 10px 24px;background:#fff}
+.is-wide .dn4-head{flex:0 1 auto;margin:0 auto 0 0}.is-wide .dn4-head h2{font-size:18px;font-weight:600;line-height:40px}
+.is-wide .dn4-head .debit-status,.is-wide .dn4-bar label>span:not(.dn4-short){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.is-wide .dn4-bar{order:1;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+@media(min-width:1101px){.is-wide>header{flex-wrap:nowrap}.is-wide .dn4-head{margin-right:8px}.is-wide .dn4-bar{order:0;flex:1 0 auto}}
+.is-wide .dn4-bar>label{position:relative;display:inline-flex;align-items:center;min-height:0;margin:0}
+.is-wide .dn4-bar select{appearance:none;field-sizing:content;width:auto;max-width:220px;height:40px;min-height:0;padding:0 32px 0 12px;border:0;border-radius:var(--radius-control);background:var(--col-head);color:var(--control-ink);font:inherit;font-weight:600;text-overflow:ellipsis;cursor:pointer}
+.is-wide .dn4-bar .is-filter select{background:var(--accent-soft);color:var(--accent-ink)}
+.is-wide .dn4-bar select:hover:not(:disabled),.is-wide .dn4-status:hover:not(:has(:disabled)){background:var(--control-hover)}
+.is-wide .dn4-bar .dn4-caret{display:block;position:absolute;right:10px;color:var(--control-ink);pointer-events:none}
+.is-wide .is-book select{padding-right:12px;opacity:1;cursor:help}.is-wide .is-book .dn4-caret{display:none}
+.is-wide .dn4-status{gap:8px;height:40px;padding:0 12px;border-radius:var(--radius-control);color:var(--control-ink);font-weight:600;white-space:nowrap;cursor:pointer}.is-wide .dn4-short{display:inline}
+.is-wide .dn4-status:has(:disabled){color:var(--ink-3);cursor:default}
+.is-wide .dn4-actions{padding:0;border:0;background:none;flex-wrap:nowrap}
+.is-wide .dn4-actions button{flex:none;min-height:40px;padding:0 18px;font-size:14px;white-space:nowrap}
+.is-wide .dn4-look{display:block}.is-wide .dn4-actions :is(.debit-print,.dn4-look):not(:disabled){border:1px solid var(--control-line);background:#fff;color:var(--control-ink)}
+.is-wide .dn4-actions :is(.debit-print,.dn4-look):hover:not(:disabled){background:var(--control-hover)}
+.is-wide .dn4-actions .dn4-primary:not(:disabled){border-color:var(--control-ink);background:var(--control-ink);color:#fff}
+.is-wide>header .debit-close:hover{background:var(--col-head)}
+.is-wide :is(button,select,input):focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}.is-wide .dn4-primary:focus-visible{outline-offset:2px}
+.is-wide .dn4-alerts{flex:none;display:block}
+.is-wide .dn4-alerts>p{margin:0;padding:8px 24px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}
+.is-wide .dn4-alerts>.debit-checks{background:var(--critical-soft);color:var(--critical-ink);font-weight:600}.is-wide .dn4-scope{display:none}
+/* Ba khối thông tin sẽ in: thấy trọn tên, số tài khoản, địa chỉ; chỗ file còn in [Tên trường] thì vàng. */
+.is-wide .dn4-boxes{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.dn4-box{position:relative;display:flex;flex-direction:column;min-height:104px;padding:12px 24px;border:0;border-left:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.dn4-box:first-child{border-left:0}.dn4-box:is(:hover,[aria-expanded="true"]){background:var(--control-hover)}
+.dn4-box>span,.dn4-box>small{color:var(--ink-2);font-size:13px;line-height:18px}.dn4-box>b{margin:2px 0;font-size:15px;line-height:20px;font-weight:600}
+.dn4-box strong{color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.dn4-box em{color:var(--warning);font-size:13px;font-style:normal;font-weight:600}.dn4-box small span{white-space:nowrap}
+.is-wide .dn4-box .dn4-caret{display:block;position:absolute;right:16px;top:13px;color:var(--control-ink)}
+.dn4-box.is-empty{background:var(--warning-soft)}.dn4-box.is-empty>:is(b,small,.dn4-caret){color:var(--warning)}
+/* Bảng gọn: tên cột và dòng tổng đứng yên khi cuộn; tổng tiền là số to nhất trong hộp. */
+.is-wide .debit-main{flex:0 1 auto;flex-direction:column}
+.is-wide .dn4-table{display:block;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}.dn4-table:focus{outline:0}
+.dn4-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.dn4-table :is(th,td){height:34px;background:#fff;padding:0 clamp(8px,4vw - 44px,12px);border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}
+.dn4-table :is(th,td).cn-money{text-align:right}.dn4-table .is-long{min-width:150px;padding-block:4px;white-space:normal}
+.dn4-table :is(th,td):first-child{width:1%;padding-left:24px;color:var(--ink-3);text-align:right}.dn4-table :is(th,td):last-child{padding-right:24px}
+.dn4-table thead th{position:sticky;top:0;z-index:1;height:36px;border-color:var(--line);background:var(--col-head);color:var(--ink-2);font-size:13px;font-weight:600}.dn4-table thead .cn-money{white-space:normal}
+.dn4-table i{margin-left:6px;color:var(--ink-3);font-style:normal;white-space:nowrap}.dn4-table .is-extra td{background:var(--zebra)}
+/* Bảng không vừa hộp (sổ có tên tàu, cước tàu, nhiều loại phí; màn hẹp) thì chữ nhỏ và khít hơn, lớp do DebitNoteV4Bang.fit đặt; vẫn không vừa thì cuộn ngang, cột Amount đứng yên. */
+.dn4-table .is-dense{font-size:13px}.dn4-table .is-dense :is(th,td):not(:first-child,:last-child){padding-inline:6px}.dn4-table .is-dense .is-long{min-width:104px}
+.dn4-table :is(th,td):last-child{position:sticky;right:0}.dn4-table thead th:last-child{z-index:2}
+.dn4-table tbody td:last-child{font-weight:600}.dn4-table .cn-money.is-memo{color:var(--ink-3);font-weight:400}
+.dn4-table tfoot td{position:sticky;bottom:0;height:48px;border:0;border-top:2px solid var(--control-ink);background:#fff;font-weight:600}
+.dn4-table tfoot td:first-child{color:var(--ink);text-align:left}.dn4-table tfoot td:last-child{color:var(--control-ink);font-size:22px;font-weight:700}.dn4-table .is-dense tfoot td:last-child{font-size:18px}
+.dn4-thieu{padding:1px 8px;border:1px solid var(--warning-line);border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:400}
+.is-wide .dn4-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;min-height:40px;padding:8px 24px;border-top:1px solid var(--line);background:var(--zebra);color:var(--ink-2);font-size:13px}
+.dn4-foot b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.dn4-foot strong{margin-right:16px;color:var(--warning);font-weight:600}
+/* Tờ in: khi đang xem bảng gọn thì khung tờ vẫn được dựng (đo bề rộng cột cho file Excel) mà không hiện. */
+.is-wide .debit-body{position:absolute;top:0;left:0;flex:0 1 auto;width:1123px;height:300px;overflow:hidden;visibility:hidden;background:#fff}
+.is-wide.is-print .debit-body{position:static;width:auto;height:auto;min-height:0;visibility:visible}.is-wide .debit-preview{position:static;display:block}
+.is-wide.is-print :is(.dn4-table,.dn4-hidden){display:none}
+/* Đang chọn: ô gõ thả ngay dưới khối, danh sách liền dưới ô, dòng đang dùng có dấu ✓. */
+.is-wide .dn4-form{position:absolute;overflow:visible;width:0;height:0;padding:0}.is-wide .dn4-pick{margin:0}.is-wide .dn4-card{display:none}
+.is-wide .is-open>.dn4-card{display:block;position:fixed;z-index:8;box-sizing:border-box;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;box-shadow:0 12px 32px var(--shadow-pop);overflow:hidden}
+.is-wide .dn4-card>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.is-wide .dn4-card>.dn4-note,.is-wide .dn4-combo>svg{display:none}
+.is-wide .dn4-combo input{min-height:44px;padding:0 14px;border:0;border-radius:0;font-size:15px;font-weight:400}.is-wide .dn4-combo input:focus{outline:0}
+.is-wide .dn4-list{position:static;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+.is-wide .dn4-opt{position:relative;padding:7px 40px 7px 14px}.is-wide .dn4-opt:last-child{border-bottom:0}.is-wide .dn4-opt b{font-weight:600}
+.is-wide .dn4-opt[aria-selected="true"]:not(.is-active,:hover){background:none}
+.is-wide .dn4-opt[aria-selected="true"]::after{content:"✓";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--accent-ink);font-weight:600}
+/* Xuất xong: thẻ tên file và lời nhắn nổi dưới nút Tải Excel (vị trí do place() đặt), bảng vẫn thấy. */
+.is-wide .dn4-done:not([hidden]){position:fixed;z-index:7;box-sizing:border-box;width:420px;max-height:60vh;padding:4px 16px 16px;border:1px solid var(--control-line);border-radius:var(--radius-lg);background:#fff;box-shadow:0 8px 24px var(--shadow-pop)}
 .pay-list .saved-receipt-input{width:100%;min-width:0;height:30px;padding:0 6px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);background:#fff;font:inherit;color:var(--ink)}
 /* Hộp Ghi phiếu thu, băng kết quả: so-khach-v7-phieu-thu.css. Dòng phiếu vừa ghi tô xanh 3 giây. */
 .entry-open:disabled{opacity:.55;cursor:default}

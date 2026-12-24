@@ -83,7 +83,7 @@ Trạng thái: ĐÃ CHỐT 10/11/2026 ([`DEBIT-NOTE-03`](../docs/decisions/debit
 
 ### Luồng (hộp theo luồng D, người dùng chốt 12/11/2026)
 
-Từ 23/12/2026 ([`DEBIT-TREN-TO-01`](../docs/decisions/debit-tren-to-01.md)) các bước 3 và 5 dưới đây là bố cục **điện thoại** (tới 760px). Màn rộng: hộp giữa màn cao vừa tờ debit (rộng nhất 1400px), tờ là một tờ liền trải hết bề ngang hộp, PAYMENT ngay dưới dòng tổng (chia trang A4 chỉ khi in). Mọi lựa chọn nằm một hàng ở đầu hộp, không trôi khi cuộn: Tháng, Kho, Đứng tên, Nhận tiền vào, Gửi cho, VAT, ACCOUNT STATUS; bấm ô thì gõ thẳng tại đó, danh sách thả liền dưới. Bấm chữ in trên tờ (tên công ty, BILL TO, PAYMENT) cũng mở đúng ô đó. Tờ cuộn trong khung xem trước, hàng tên cột và dòng tổng đứng yên (`SHEET_CSS`); Page Down, Page Up cuộn tờ từ bất cứ nút nào ở đầu hộp. Xuất xong lời nhắn là thẻ nổi. Chữ bấm được trên tờ chỉ được đánh dấu trong khung xem trước (`markCells` trong `so-khach-v7-debit-ui.js`), Excel và bản in dựng riêng nên không có gì của nó.
+Từ 24/12/2026 ([`DEBIT-THONG-TIN-IN-01`](../docs/decisions/debit-thong-tin-in-01.md)) các bước 3 và 5 dưới đây là bố cục **điện thoại** (tới 760px). Màn rộng: hộp giữa màn (rộng nhất 1400px, cao vừa nội dung), từ trên xuống là hàng đầu (Tháng, Kho, VAT, Kèm số dư, Xem bản in, PDF, Tải Excel), ba khối thông tin sẽ in (Đứng tên, Nhận tiền vào, Gửi cho; bấm khối thì ô gõ tìm thả ngay dưới), bảng gọn bỏ cột phí trống và dòng chân. Hàng đầu và ba khối không trôi khi cuộn; trong bảng, tên cột và dòng tổng đứng yên; Page Down, Page Up cuộn từ bất cứ nút nào. **Xem bản in** thay bảng gọn bằng đúng tờ sẽ xuất: một tờ liền trải hết bề ngang hộp, PAYMENT ngay dưới dòng tổng, chia trang A4 chỉ khi in ([`DEBIT-TREN-TO-01`](../docs/decisions/debit-tren-to-01.md)). Khung tờ luôn được dựng, kể cả khi đang ẩn: bề rộng cột của file Excel đo từ đó. Bảng gọn và ba khối chỉ để xem trên màn; Excel, PDF dựng riêng từ cùng một chứng từ.
 
 Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm cả loạt"): làm debit note **từng khách, rải rác** khi khách hỏi; công ty đứng tên, tài khoản nhận tiền và tên pháp lý khách **đổi theo từng lần**; xuất xong **gửi file Excel qua Zalo hoặc WeChat**. Thiết kế chọn trên canvas (trang "Debit note: hộp xuất", phương án D).
 
@@ -125,6 +125,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | Excel v4, bố cục theo PDF (hai khối cạnh nhau; tháng chỉ có Unit price thì tên khối thành hàng riêng; tên/địa chỉ dài tự ngắt hàng) | `preview/debit-note-v4-xlsx.js` | `test-debit-note-v4.js`; mở bằng Excel thật, xuất PDF xem không có ô `###` |
 | PDF bằng Chromium headless (dữ liệu mẫu, `--repeat`, `--long`) | `tools/debit-note-v4-pdf.js` | `test-debit-note-v4-browser.js` |
 | Cấu hình | `web/v7_debit_note_config.py`, route trong `web/v7_ledger_api.py` | `tests/test_v7_debit_note_config.py` |
+| Ba khối thông tin sẽ in, bảng gọn, dòng chân của hộp màn rộng | `preview/debit-note-v4-bang.js` | `test-debit-note-v4-bang.js` |
 | Hộp v4, công tắc v3/v4 | `preview/so-khach-v7-debit-ui.js` | `test-so-khach-v7-debit-v4-browser.js` |
 
 ### Tiêu chí nghiệm thu (SPEC mục 9)
