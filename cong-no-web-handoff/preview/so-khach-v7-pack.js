@@ -11300,6 +11300,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   function next() {
     ui.tried = true;
     bar = null;
+    if (ui.screen === 'ships') addShips([$('#pm-ship-new')?.value ?? '']);   // tên gõ dở ở ô "Tên khác", chưa bấm "Thêm", cũng được tính
     if (ui.screen === 'ships' && !ui.asked && !typed()) { back(); return; }
     if (ui.screen === 'edit') {
       const { closes, fresh } = current(), again = fresh && !closes.length && form.rows.some(row => hasPrice(cellOf(row, current())));   // dùng lại giá đã hết hạn
@@ -11531,8 +11532,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     } else if (el.matches('.price-ship-tick')) {
       const { name } = el.dataset;
       if (el.checked) addShips([name]); else form.ships = form.ships.filter(ship => keyOf(ship) !== name);
+      const typedName = $('#pm-ship-new')?.value ?? '';
       bar = null;
       render();
+      if (typedName) $('#pm-ship-new').value = typedName;   // vẽ lại không được làm mất tên đang gõ
       [...dialog.querySelectorAll('.price-ship-tick')].find(item => item.dataset.name === name)?.focus();
     }
   });
