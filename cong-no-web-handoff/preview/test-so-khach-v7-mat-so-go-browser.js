@@ -260,3 +260,22 @@ test('lỗi 7c: khung xem lại giá dán còn ghi giá cũ, người khác vừ
   await settled(page);
   assert.ok(tripOf(world, 12).unit_price_vnd === '52000000', `khung ghi "${review.split(' · ').at(-1).split('\n')[0]}" nhưng giá bị thay là 52.000.000; câu báo: "${await said(page)}"`);
 }));
+
+test('lỗi 7d: ô giá đang lưu nền bị từ chối vì sổ đã đổi thì lệnh vừa đồng ý trên sổ cũ không tự gửi trên sổ mới', async () => {
+  for (const changed of [false, true]) await withPage(async ({ page, world }) => {
+    const save = await gate(page, '/api/v7/trips/price');
+    await price(page, 11).focus();
+    await key(page, '41000000');
+    await save.arrived;
+    await page.locator('tr[data-row="trip-12"] [data-field="event_date"]').click();
+    await page.keyboard.press('Control+A');
+    await key(page, '20/08/2026');
+    await page.locator('.move-yes').waitFor();
+    if (changed) colleague(world, trip => Object.assign(trip, { unit_price_vnd: '52000000', amount_vnd: '52000000' }));
+    await page.locator('.move-yes').click();   // đồng ý chuyển tháng lúc màn còn ghi giá 50 triệu
+    save.open();
+    await settled(page);
+    assert.equal(tripOf(world, 12).event_date, changed ? '2026-09-16' : '2026-08-20',
+      changed ? `giá chuyến 11 bị từ chối mà chuyến 12 (người khác vừa đổi giá) vẫn chuyển tháng; câu báo còn lại: "${await said(page)}"` : 'đối chứng: không ai đổi sổ thì chuyển được');
+  });
+});
