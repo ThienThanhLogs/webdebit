@@ -186,8 +186,8 @@
     placeAtCell(pop, pop.querySelector('.ps-pop-body'), anchor, strip && strip.bottom > 0 ? strip.bottom + 8 : 8);
   }
   // Đặt một hộp nổi cạnh ô đã mở nó, có mũi nhọn chỉ vào ô; body là phần tự cuộn khi thiếu chỗ, ceiling là mép trên không được vượt.
-  // Khung Chi tiết phụ phí dùng chung.
-  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling) => {
+  // Khung Chi tiết phụ phí và câu hỏi giá lạ dùng chung; `start`: mép trái hộp thẳng mép trái ô thay vì mép phải.
+  const placeAtCell = ctx.placeAtCell = (pop, body, anchor, ceiling, start = false) => {
     const rect = anchor.getBoundingClientRect();
     body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
@@ -198,7 +198,7 @@
     const room = Math.max({ down: below, up: above, left: floor - ceiling }[side], 120);
     if (height > room) body.style.maxHeight = `${room - 2}px`;   // trừ viền của hộp
     const tall = Math.min(height, room);
-    const left = side === 'left' ? rect.left - 8 - width : Math.max(8, Math.min(rect.right - width, innerWidth - width - 8));
+    const left = side === 'left' ? rect.left - 8 - width : Math.max(8, Math.min(start ? rect.left : rect.right - width, innerWidth - width - 8));
     const middle = rect.top + rect.height / 2;
     const top = { down: rect.bottom + 8, up: rect.top - 8 - tall, left: Math.max(ceiling, Math.min(middle - tall / 2, floor - tall)) }[side];
     pop.style.left = `${left}px`;

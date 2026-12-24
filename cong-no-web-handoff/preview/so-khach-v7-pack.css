@@ -862,11 +862,11 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
 
 /* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với menu chung (.cn-menu). */
-.ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
+.ps-pop,.ps-asks,.price-ask{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
 .ps-pop{width:364px}.ps-pop:focus{outline:0}
-:is(.ps-pop,.fee-drawer)::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
-:is(.ps-pop,.fee-drawer)[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
-:is(.ps-pop,.fee-drawer)[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
+:is(.ps-pop,.fee-drawer,.price-ask)::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
+:is(.ps-pop,.fee-drawer,.price-ask)[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
+:is(.ps-pop,.fee-drawer,.price-ask)[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
 .ps-pop-body{position:relative;box-sizing:border-box;overflow-y:auto;padding:16px;border-radius:var(--radius)}
 .ps-close{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
 .ps-close:hover{background:var(--col-head)}
@@ -884,9 +884,13 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .ps-group input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent-ink)}
 .ps-group small,.ps-asks td small{display:block;color:var(--ink-2);font-size:13px;line-height:18px}
 .ps-pop-actions{display:flex;gap:8px;margin:16px 0 0}.ps-list-actions{display:flex;gap:6px}
-:is(.ps-pop-actions,.ps-list-actions) button{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+:is(.ps-pop-actions,.ps-list-actions,.price-ask) button{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .ps-list-actions button{flex:1 1 0;font-size:14px}
-:is(.ps-pop-actions,.ps-list-actions) button:hover{background:var(--control-hover)}
+/* Câu hỏi giá lạ (GIA-DON-VI-01, so-khach-v7-hoi-gia.js): một hàng, ô đang hỏi tô vàng. */
+.price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}
+.price-ask span{margin-right:8px;font-weight:600}.price-ask button{flex:none;padding:0 16px;font-weight:400}
+.ledger .trip-list td.price-odd{background:var(--warning-soft);color:var(--warning);font-weight:600}.price-odd>.cell-unit{display:none}
+:is(.ps-pop-actions,.ps-list-actions,.price-ask) button:hover{background:var(--control-hover)}
 .ps-pop-actions button.primary{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
 .ps-pop-actions button.primary:hover{background:var(--col-price-ink)}
 :is(.ps-pop,.ps-asks) button:disabled{opacity:.6;cursor:default}
@@ -1237,11 +1241,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger .trip-list td.num:has(>:is(.money-input,.fee-own-input)){padding-left:3px}
 /* Ô chữ và ngày không có khoảng đệm ngang (khác ô tiền 10px): chữ lùi 4px để không dính viền, canh trái như lúc xem. */
 .ledger .trip-list td>input.info-input:not(.money-input){width:calc(100% + 8px);margin:0 -4px;padding:0 4px;text-align:left}
-/* SK-G4: lời nhắc đơn vị ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
-   thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */
+/* SK-G4: lời nhắc giá booking ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
+   thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js đặt (.booking-note). */
 .trip-list td:has(>.cell-unit){position:relative;overflow:visible}
 .trip-list td>.cell-unit{position:absolute;top:calc(100% - 2px);right:0;z-index:25;margin:0;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2);font-size:13px;white-space:nowrap;pointer-events:none}
-/* Hai thẻ này (đơn vị, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
+/* Hai thẻ này (giá booking, lỗi) nằm trên dòng tổng dính đáy. Bảng đang cuộn ngang thì khung cuộn cắt mất phần thò ra dưới dòng cuối: cho nó
    thêm chỗ đúng bằng phần lùi lại, nên dòng tổng không nhúc nhích. */
 .trip-body-scroll:has(.trip-list td>input){margin-bottom:-48px;padding-bottom:48px}
 /* Chuyến booking đã hủy, đã xóa (BOOKING-GACH-01): nhãn đứng đầu ô Tuyến, cùng dáng nhãn "Thiếu giá"; bấm mở menu Giữ, Xóa. Ô không đủ chỗ
