@@ -5,13 +5,13 @@ const assert = require('node:assert/strict');
 const { create, idle } = require('./so-khach-v7-api.js');
 
 const reply = (status, body) => ({ ok: status === 200, json: async () => body });
-const ledger = (version, trips = []) => ({ status: 'active', customer_id: 7, version, months: [], trips, total_outstanding_vnd: '10' });
+const ledger = (version, trips = [], legacy_rows = []) => ({ status: 'active', customer_id: 7, version, months: [], trips, legacy_rows, total_outstanding_vnd: '10' });
 // `answers`: câu trả lời cho từng lệnh POST theo thứ tự; sổ giả lên version theo câu trả lời nhận. `gate`: slow là đọc sổ ngay nhưng trả
-// về khi test gọi waiting[i](), hold là chưa đọc sổ tới khi free(), down: lượt đọc lỗi, version và trips: sổ giả đang có.
+// về khi test gọi waiting[i](), hold là chưa đọc sổ tới khi free(), down: lượt đọc lỗi, version, trips và legacy: sổ giả đang có.
 let free = () => {};
 afterEach(() => free());   // test đỏ giữa chừng thì lượt đọc còn giữ làm idle() của test sau chờ mãi
 function world(answers) {
-  const posts = [], notices = [], waiting = [], gate = { hold: false, slow: false, down: false, version: 1, trips: [], waiting };
+  const posts = [], notices = [], waiting = [], gate = { hold: false, slow: false, down: false, version: 1, trips: [], legacy: [], waiting };
   const wait = () => new Promise(resolve => waiting.push(resolve));
   free = () => { gate.hold = gate.slow = false; waiting.splice(0).forEach(done => done()); };
   const api = create({ customerId: 7, key: () => `j1-key-${posts.length}`, onNotice: text => notices.push(text),
@@ -22,10 +22,10 @@ function world(answers) {
         if (answer.ok) gate.version = (await answer.json()).version ?? gate.version + 1;
         return answer;
       }
-      const early = ledger(gate.version, gate.trips);
+      const early = ledger(gate.version, gate.trips, gate.legacy);
       if (gate.slow) { await wait(); return reply(200, early); }
       if (gate.hold) await wait();
-      return gate.down ? reply(503, { error: 'UNAVAILABLE' }) : reply(200, ledger(gate.version, gate.trips));
+      return gate.down ? reply(503, { error: 'UNAVAILABLE' }) : reply(200, ledger(gate.version, gate.trips, gate.legacy));
     } });
   return { api, posts, notices, gate };
 }
@@ -92,22 +92,100 @@ test('sổ không đọc lại được: ô gõ lúc đang đọc vẫn gửi, �
   assert.deepEqual(api.snapshot().cells, { carrier: 'A', container: 'C' });
 });
 
-// Chuyến 1 còn y nguyên, chuyến 2 vừa bị người khác đổi giá: gửi ô của chuyến 2 với version mới là ghi đè số người gõ chưa thấy.
-test('sổ đọc về do người khác vừa đổi: ô của dòng không đổi vẫn gửi, ô của dòng đã đổi thì không, câu báo đếm cả ô đó', async () => {
-  const trips = [{ id: 1, unit_price_vnd: '5' }, { id: 2, unit_price_vnd: '5' }];
-  const w = world([locked, () => reply(200, { version: 10 }), () => reply(200, { version: 11 })]);
-  w.gate.trips = trips;
+// Một ô bị từ chối; `then` gõ tiếp lúc sổ đang đọc lại, đúng lúc đó người khác đổi sổ thành `changed`.
+async function whileOthersEdit(answers, before, changed, then) {
+  const w = world([locked, ...answers]);
+  Object.assign(w.gate, before);
   await w.api.read();
   w.gate.hold = true;
   const first = w.api.quick('tripInfo', { trip_id: 1, field: 'shipper', value: 'B' }, { label: 'ô shipper' });
   await tick();
-  const later = [w.api.quick('price', { trip_id: 2, unit_price_vnd: '7', other_fee_vnd: null }), w.api.quick('price', { trip_id: 1, unit_price_vnd: '8', other_fee_vnd: null }),
-    w.api.quick('feeSet', { target: { trip_id: 1 }, fee_type_id: 1, amount_vnd: '9' }), w.api.quick('feeVoid', { fee_line_ids: [3] })];
-  Object.assign(w.gate, { version: 9, trips: [trips[0], { id: 2, unit_price_vnd: '6' }] });
+  const later = then(w.api);
+  Object.assign(w.gate, { version: 9, ...changed });
   free();
-  assert.deepEqual((await Promise.all([first, ...later])).map(item => item.status), ['error', 'dropped', 'saved', 'saved', 'dropped']);
-  assert.deepEqual(w.posts.slice(1).map(post => [post.unit_price_vnd ?? post.amount_vnd, post.expected_version]), [['8', 9], ['9', 10]]);
-  assert.equal(w.notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa. 2 ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.');
+  const results = (await Promise.all([first, ...later])).map(item => item.status);
+  await idle();
+  return { ...w, results };
+}
+const two = [{ id: 1, unit_price_vnd: '5' }, { id: 2, unit_price_vnd: '5' }], other = [two[0], { id: 2, unit_price_vnd: '6' }];
+
+// Chuyến 1 còn y nguyên, chuyến 2 vừa bị người khác đổi giá: gửi ô của chuyến 2 với version mới là ghi đè số người gõ chưa thấy.
+test('sổ đọc về do người khác vừa đổi: ô của dòng không đổi vẫn gửi, ô của dòng đã đổi thì không, câu báo đếm cả ô đó', async () => {
+  const { posts, notices, results } = await whileOthersEdit([10, 11].map(version => () => reply(200, { version })), { trips: two }, { trips: other },
+    api => [api.quick('price', { trip_id: 2, unit_price_vnd: '7', other_fee_vnd: null }), api.quick('price', { trip_id: 1, unit_price_vnd: '8', other_fee_vnd: null }),
+      api.quick('feeSet', { target: { trip_id: 1 }, fee_type_id: 1, amount_vnd: '9' }), api.quick('feeVoid', { fee_line_ids: [3] })]);
+  assert.deepEqual(results, ['error', 'dropped', 'saved', 'saved', 'dropped']);
+  assert.deepEqual(posts.slice(1).map(post => [post.unit_price_vnd ?? post.amount_vnd, post.expected_version]), [['8', 9], ['9', 10]]);
+  assert.equal(notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa. 2 ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.');
+});
+
+test('dòng sổ gốc cũng so như chuyến: dòng còn y nguyên thì gửi, dòng vừa bị đổi thì không', async () => {
+  const legacy = [{ id: 1, amount_vnd: '5' }, { id: 2, amount_vnd: '5' }];
+  const { posts, results } = await whileOthersEdit([() => reply(200, { version: 10 })], { trips: two, legacy }, { legacy: [legacy[0], { id: 2, amount_vnd: '6' }] },
+    api => [1, 2].map(id => api.quick('legacyEdit', { legacy_row_id: id, field: 'unit_price_vnd', value: '7' })));
+  assert.deepEqual(results, ['error', 'saved', 'dropped']);
+  assert.deepEqual(posts.slice(1).map(post => [post.legacy_row_id, post.expected_version]), [[1, 9]]);
+});
+
+// Lệnh xóa khoản không nói nó thuộc chuyến nào nên bị bỏ; giá gõ sau đó mang phụ phí đã trừ khoản ấy, gửi đi là xóa khoản mà câu báo nói chưa xóa.
+test('người khác vừa đổi sổ, lệnh xóa khoản phí bị bỏ: giá gõ sau đó cũng bỏ, kết quả là bị từ chối', async () => {
+  const { api, posts, notices, results } = await whileOthersEdit([], { trips: two }, { trips: other },
+    queue => [queue.quick('feeVoid', { fee_line_ids: [3] }), queue.quick('price', { trip_id: 1, unit_price_vnd: '8', other_fee_vnd: null })]);
+  assert.deepEqual([results, posts.length, api.lastOutcome().status], [['error', 'dropped', 'dropped'], 1, 'error']);
+  assert.equal(notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa. 2 ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.');
+});
+
+// Ô còn chờ mà biến khỏi màn thì giá gõ kế tiếp của chuyến đó gửi kèm phụ phí cũ, đè lên phụ phí đang chờ.
+test('bỏ ô của dòng vừa bị đổi: ô còn chờ gửi vẫn đứng trên màn', async () => {
+  let shown, current;
+  const { results } = await whileOthersEdit([() => { shown = current.snapshot().cells; return reply(200, { version: 10 }); }], { trips: two }, { trips: other },
+    api => { current = api; return [1, 2].map(id => api.quick('price', { trip_id: id, unit_price_vnd: '8', other_fee_vnd: null }, { patch: put(`giá ${id}`, '8') })); });
+  assert.deepEqual([results, shown], [['error', 'saved', 'dropped'], { 'giá 1': '8' }]);
+});
+
+test('hai chuyến cùng số container: ô của chuyến kia lưu xong không xóa câu "Chưa lưu"', async () => {
+  const { api, notices, gate } = world([locked, () => reply(200, { version: 2 })]);
+  await api.read();
+  const fee = trip_id => api.quick('feeSet', { target: { trip_id }, fee_type_id: 1, amount_vnd: '9' }, { label: 'Lưu bãi của DEMU1' });
+  gate.hold = true;
+  const first = fee(1);
+  await tick();
+  const second = fee(2);
+  free();
+  assert.deepEqual((await Promise.all([first, second])).map(item => item.status), ['error', 'saved']);
+  assert.equal(notices.at(-1), 'Chưa lưu Lưu bãi của DEMU1: Tháng đã khóa.');
+});
+
+test('mất mạng sau một ô bị từ chối: Thử lại xong thì câu "Chưa lưu" hiện lại, không phải "Đã lưu."', async () => {
+  const w = world([locked, () => { throw Error('mất mạng'); }, () => reply(200, { version: 2 })]);
+  await w.api.read();
+  w.gate.hold = true;
+  const send = (field, value) => w.api.quick('tripInfo', { trip_id: 1, field, value }, { label: `ô ${field}` });
+  const first = send('shipper', 'B');
+  await tick();
+  const later = send('container', 'C');
+  free();
+  await first;
+  await tick();
+  assert.match(w.notices.at(-1), /Chưa rõ lệnh đã lưu/);
+  await w.api.retry();
+  assert.equal((await later).status, 'saved');
+  assert.equal(w.notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa.');
+});
+
+test('ô sau đã lưu mà sổ không đọc lại được: câu báo nói cả hai', async () => {
+  const { notices } = await whileReading([() => reply(200, { version: 3 })], (send, w) => { w.gate.down = true; return [send('container', 'C')]; });
+  assert.equal(notices.at(-1), 'Chưa lưu ô shipper: Tháng đã khóa. Ô khác đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.');
+});
+
+// Bản đang giữ thiếu ô thứ nhất nên không được mang version mới: lệnh gửi từ đó phải bị máy chủ từ chối, không ghi đè.
+test('một ô đã lưu mà bản đang giữ không vá được: version đứng yên dù ô sau đã lưu', async () => {
+  const { api, posts, gate } = world([2, 3].map(version => () => reply(200, { version })).concat(() => reply(409, { error: 'STALE_LEDGER' })));
+  await api.read();
+  gate.down = true;
+  await Promise.all([api.quick('tripInfo', { trip_id: 1, field: 'carrier', value: 'A' }), api.quick('tripInfo', { trip_id: 1, field: 'shipper', value: 'B' }, { patch: put('shipper', 'B') })]);
+  assert.equal((await api.quick('tripInfo', { trip_id: 1, field: 'container', value: 'C' })).status, 'stale');
+  assert.deepEqual(posts.map(post => post.expected_version), [1, 2, 1]);
 });
 
 test('ô gõ lúc đang đọc lại cũng bị từ chối: câu báo vẫn nói ô đầu và đếm đủ', async () => {
