@@ -268,8 +268,11 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger .voided{text-decoration:line-through;color:var(--ink-2)}.ledger .voided-method{font-weight:600;color:var(--critical-ink)}
 .void-prompt td,.void-trace td{background:var(--critical-soft);font-size:14px}.void-prompt input{min-height:28px;min-width:230px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.void-prompt button{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .receipt-status td{background:var(--ok-soft);color:var(--ok);font-size:14px;font-weight:600;min-height:38px}
-/* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang. */
-.trip-list td{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols))}
+/* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang hay đáy
+   trang. Trình duyệt tính chỗ chừa theo đúng phần tử nhận tiêu điểm, nên ô nhập, ô tích, nút ⋯ nằm trong ô cũng phải có. Đáy 44px:
+   dòng tổng .trip-foot cao 34px (33px cộng viền), cộng thanh cuộn ngang khi bảng rộng hơn khung. */
+:is(.trip-list td,.trip-card tr:not(.subtotal)>td),:is(.trip-list td,.trip-card tr:not(.subtotal)>td) *{
+  scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols));scroll-margin-bottom:44px}
 .trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
 .ledger .info-edit{cursor:text}.ledger .info-edit:hover:not(:focus-within){outline:1px solid var(--accent);outline-offset:-1px}.ledger .info-edit:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .info-input{width:100%;min-width:0;font:inherit}

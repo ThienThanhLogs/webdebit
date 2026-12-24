@@ -544,6 +544,14 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
     { own: [1500000n, 50n], otherVnd: 300000n });
   assert.deepEqual(model.feeColumnTotals([[]], [1]), { own: [null], otherVnd: null });
   assert.equal(model.parseFeeInput('1.200.000', 'positive'), 1200000n);
+  // Dấu cách ngăn nghìn đều và khoảng trắng đầu cuối vẫn đọc như cũ.
+  for (const text of ['300 000', '  300000  ', '300\u00a0000', '300000\r\n']) assert.equal(model.parseFeeInput(text, 'positive'), 300000n, JSON.stringify(text));
+  assert.equal(model.parseFeeInput('- 1 200 000', 'negative'), -1200000n);
+  // Hai ô dán vào một ô (xuống dòng thành dấu cách, hay còn nguyên Tab): không ghép thành một số.
+  for (const text of ['300000 200000', '300000\n200000', '300000\t200000', '300 000\t200 000', '300.000 200.000', '300000 -200000', '3 000000'])
+    assert.throws(() => model.parseFeeInput(text, 'any'), /Vừa dán 2 ô\. Dán từng ô một\./, JSON.stringify(text));
+  assert.throws(() => model.parseFeeInput('1000 2000 3000', 'positive'), /Vừa dán 3 ô/);
+  assert.throws(() => model.parseFeeInput('300 000 đ', 'positive'), /không đọc được/);
   assert.equal(model.parseFeeInput('-200.000', 'negative'), -200000n);
   assert.equal(model.parseFeeInput('  ', 'positive', { allowBlank: true }), null);
   assert.throws(() => model.parseFeeInput('', 'positive'), /khác 0/);

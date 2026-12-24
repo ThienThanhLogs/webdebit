@@ -2199,7 +2199,14 @@ const SoKhachV7Model = (() => {
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
   // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
-    const value = String(text ?? "").trim().replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
+    const typed = String(text ?? "").trim().replace(/^([+\-\u2212])\s+/, "$1");
+    // Dán hai ô vào một ô nhập thì trình duyệt đổi chỗ xuống dòng thành dấu cách: cắt hết khoảng trắng là ghép hai số thành một.
+    // Còn chữ số ở hai bên một khoảng trắng thì chỉ nhận khi đó là dấu ngăn nghìn đều ("300 000"); Tab, xuống dòng là hai ô.
+    if (/\d\s+[+\-\u2212]?\d/.test(typed) && !/^[+\-\u2212]?\d{1,3}(?:[^\S\t\r\n]\d{3})+(?:\s*(?:đ|₫|vnđ|vnd))?$/iu.test(typed)) {
+      const cells = typed.split(/[\t\r\n]+/);
+      throw new Error(`Vừa dán ${cells.length > 1 ? cells.length : typed.split(/\s+/).length} ô. Dán từng ô một.`);
+    }
+    const value = typed.replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
@@ -8244,10 +8251,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     addDrafts(month, files);
     return true;
   }
+  // Excel trên Windows chép ô kèm luôn ảnh của ô: đang đứng ở ô nhập mà khay nhớ có chữ thì người dùng muốn dán chữ.
+  const pastingText = event => Boolean(event.clipboardData?.getData?.('text/plain')?.trim())
+    && Boolean(document.activeElement?.matches?.('textarea,[contenteditable="true"],input:not([type="checkbox"],[type="radio"],[type="button"],[type="file"])'));
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('paste', event => {
       const files = [...(event.clipboardData?.files ?? [])];
-      if (!files.length) return;   // dán chữ vào ô nhập vẫn như thường
+      if (!files.length || pastingText(event)) return;   // dán chữ vào ô nhập vẫn như thường
       event.preventDefault();
       take(files, document.activeElement);
     });
@@ -12398,7 +12408,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         <div class="entry-notes"><span class="cell-error receipt-amount-error" role="status"></span><span class="entry-amount-hint" role="status"></span></div></div>
       <div class="entry-field">${methodRow()}</div>
       <div class="offset-slot"></div>
-      <div class="entry-field"><label class="entry-day-name sr-only" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+      <div class="entry-field"><label class="entry-day-name sr-only" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button>
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
         <div class="entry-notes"><span class="cell-error receipt-date-error" role="status"></span><span class="cell-error receipt-month-error" role="status"></span><span class="entry-symbolic-hint" role="status"></span><span class="entry-month-hint" role="status"></span></div></div>
       <div class="entry-field"><label class="sr-only" for="entry-reference">Ghi chú</label><input id="entry-reference" class="receipt-reference" placeholder="Ghi chú" maxlength="500" autocomplete="off"><div class="entry-images"></div></div>
@@ -12409,11 +12419,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ; mở lại thì đầu hộp nói còn nháp và có nút Xóa nháp. Đang gõ lần đầu thì chưa có gì
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
   let kept = false;
-  // Ngày thu điền sẵn hôm nay. Chưa ai sửa (autoDay) thì không tính là nháp, và mở lại sau nửa đêm thì theo ngày mới.
-  let autoDay = true;
-  const fillDay = () => { autoDay = true; $('.receipt-date').value = dateText(ctx.todayIso()); };
   const method = () => $('.receipt-method:checked').value;
-  const hasDraft = () => ['.receipt-amount', '.receipt-reference', ...(autoDay ? [] : ['.receipt-date'])].some(box => $(box).value.trim())
+  const hasDraft = () => ['.receipt-amount', '.receipt-reference', '.receipt-date'].some(box => $(box).value.trim())
     || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
   const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft() || !kept && $('.entry-from').hidden; paintMonthHint(); } };
   const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
@@ -12433,7 +12440,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // rồi xóa mất phiếu người dùng gõ tiếp).
     if (own && api.pendingKey() !== own.key && await resolveOwn()) return;
     if (!drawer.firstChild) drawer.innerHTML = formHtml();
-    if (autoDay) fillDay();
     $('.entry-customer').textContent = live.customerName(customerId) ?? '';
     showBox(drawer, true);
     paintImages();
@@ -12462,7 +12468,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // ngày sẽ ghi. Bỏ chọn thì về ô ngày như cũ.
   function paintUnknown() {
     const unknown = $('.receipt-unknown').checked, select = $('.receipt-month');
-    $('.receipt-date').disabled = $('.receipt-date').hidden = unknown;
+    $('.receipt-date').disabled = $('.receipt-date').hidden = $('.entry-today').hidden = unknown;
     select.hidden = !unknown;
     $('.entry-day-name').textContent = unknown ? 'Tháng thu' : 'Ngày thu';
     if (unknown) {   // dựng lại mỗi lần đánh dấu: trang mở qua nửa đêm ngày 1 vẫn có tháng mới (review #671)
@@ -12496,8 +12502,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
   function resetForm() {
-    for (const box of drawer.querySelectorAll('.receipt-amount,.receipt-reference')) box.value = '';
-    fillDay();
+    for (const box of drawer.querySelectorAll('.receipt-amount,.receipt-date,.receipt-reference')) box.value = '';
     for (const box of drawer.querySelectorAll('.cell-error,.entry-amount-hint')) box.textContent = '';
     $('.entry-from').hidden = true;
     $('.receipt-unknown').checked = false;
@@ -12520,6 +12525,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const form = $('.entry-form'), how = method(), unknown = $('.receipt-unknown').checked;
     for (const box of form.querySelectorAll('.cell-error')) box.textContent = '';
     // Cấn trừ từ sổ khác (menu Thao tác khác): phần cấn trừ kiểm và mở hộp xác nhận của nó. Cấn trừ thường đi tiếp như mọi hình thức.
+    // Ô ngày còn trống thì nhắc ngay ở đây: phần cấn trừ chỉ biết câu "Ngày thu không hợp lệ".
+    if (how === 'CẤN TRỪ' && form.querySelector('.offset-source-row') && !unknown && !$('.receipt-date').value.trim()) { fieldError('receipt-date', 'Nhập ngày thu.'); return; }
     if (how === 'CẤN TRỪ' && await ctx.startOffset(form)) return;
     let date, amount;
     if (!$('.receipt-amount').value.trim()) { fieldError('receipt-amount', 'Nhập số tiền khách trả.'); return; }
@@ -12742,6 +12749,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (!button || button.disabled) return;
       if (button.matches('.entry-close')) close();
       else if (button.matches('.entry-next')) await next();
+      else if (button.matches('.entry-today')) {   // người dùng chốt 25/12/2026: ô Ngày thu để trống, hôm nay là một cú bấm
+        $('.receipt-date').value = dateText(ctx.todayIso());
+        $('.receipt-date-error').textContent = '';
+        paintDraft();
+        if (event.pointerType !== 'touch') $('.receipt-date').focus();   // Enter tiếp là xem lại; chạm thì khỏi bật bàn phím
+      }
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-offset')) {
         closeMenu();
@@ -12789,7 +12802,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       // Sửa ô thì lỗi cũ của ô đó tắt ngay (không đợi lần Xem lại sau); số tiền hiện số đã hiểu có nhóm nghìn.
       if (event.target.matches('.entry-doubt-ok') && review) { review.doubtOk = event.target.checked; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.entry-dup-ok') && review) { review.dupOk = event.target.checked ? review.dup : null; $('.entry-error').textContent = ''; return; }
-      if (event.target.matches('.receipt-date')) { autoDay = false; $('.receipt-date-error').textContent = ''; }
+      if (event.target.matches('.receipt-date')) $('.receipt-date-error').textContent = '';
       if (event.target.matches('.receipt-amount')) { $('.receipt-amount-error').textContent = ''; paintAmountHint(); }
       paintDraft();
     });
@@ -12827,8 +12840,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     await open();
     if (step !== 'form' || own) return;
     resetForm();
-    // Nháp không có ngày đọc được thì để trống cho người gõ, không lấy ngày hôm nay điền sẵn.
-    autoDay = false;
+    // Nháp không có ngày đọc được thì để trống cho người gõ.
     $('.receipt-date').value = /^\d{4}-\d\d-\d\d$/.test(draft.date ?? '') && draft.date <= ctx.todayIso() ? dateText(draft.date) : '';
     if (/^[1-9][0-9]*$/.test(draft.amount ?? '')) $('.receipt-amount').value = fmt(draft.amount);
     $('.receipt-reference').value = String(draft.reference ?? '').slice(0, 500);
