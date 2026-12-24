@@ -451,8 +451,8 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-when{margin-bottom:8px}.pm-edit tbody :is(th,td){height:40px}.price-table-panel :is(.pm-in,.pm-text[data-f],.pm-rename){height:34px;min-height:34px}
 .pm-more{padding-top:0;padding-bottom:4px}.price-foot{padding-top:8px;padding-bottom:8px}.pm-ships .pm-tick{min-height:40px}}
 @media (max-width:760px){.price-table-panel{--pm-pad:14px}
-.pm-grid :is(th,td){padding:0 8px 0 5px}.pm-grid .pm-gap{width:6px;min-width:6px}.pm-view tbody :is(.now,.future){font-size:16px}.pm-view tbody .old{font-size:15px}
-.pm-grid :is(.pk,.pn){padding-right:8px}.price-table-panel .pm-period{padding:0 4px;font-size:13px}
+.pm-grid :is(th,td){padding:0 5px 0 4px}.pm-grid .pm-gap{width:5px;min-width:5px}.pm-view tbody :is(.now,.future){font-size:16px}.pm-view tbody .old{font-size:15px}
+.pm-grid :is(.pk,.pn){padding-right:6px}.price-table-panel .pm-period{padding:0 2px;font-size:13px}.pm-grid thead .pm-from{padding-right:3px}
 .pm-edit .pm-was{min-width:0}.pm-edit .pm-will{width:122px;min-width:122px;padding:0 5px}.pm-edit thead .pm-will{padding-right:13px}.pm-edit .pm-diff{min-width:112px}
 .price-table-panel .pm-in{padding:0 7px;font-size:16px}.price-table-panel .pm-text[data-f]{width:120px;padding:0 8px}
 .price-table-panel .pm-date{width:124px}.price-table-panel .price-foot button{padding:0 14px}.rv-facts{font-size:15px}.rv-facts dt{width:128px}}
