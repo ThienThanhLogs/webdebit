@@ -70,13 +70,13 @@ test('lần đọc sau với cùng một thân không vẽ lại sổ', async ()
   assert.deepEqual(painted, [3, 'same', 3, 4]);
 });
 
-test('lệnh bị từ chối: đọc lại cùng thân vẫn vẽ lại vì bản đang giữ đã vá', async () => {
+test('lệnh bị từ chối: vẽ lại ngay bản không có ô đó; sổ đọc về cùng thân thì không dựng lại lần nữa', async () => {
   const painted = [], notices = [];
   const body = ledger(3);
   const api = create({
     customerId: 7,
     onSnapshot: () => painted.push('snap'),
-    onPatched: () => painted.push('patch'),
+    onPatched: data => painted.push(data.patched ? 'có ô vừa gõ' : 'số máy chủ'),
     onUnchanged: () => painted.push('same'),
     onNotice: text => notices.push(text),
     fetcher: async (_url, options) => options?.method === 'POST'
@@ -88,7 +88,7 @@ test('lệnh bị từ chối: đọc lại cùng thân vẫn vẽ lại vì b�
     patch: data => ({ ...data, patched: true }),
     label: 'ô container của chuyến DEMU',
   });
-  assert.deepEqual(painted, ['snap', 'patch', 'patch']);
+  assert.deepEqual(painted, ['snap', 'có ô vừa gõ', 'số máy chủ', 'same']);
   assert.match(notices.at(-1), /Chưa lưu ô container của chuyến DEMU: Thiếu thông tin chuyến\./);
 });
 

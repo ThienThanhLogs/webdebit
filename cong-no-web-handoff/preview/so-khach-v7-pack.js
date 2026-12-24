@@ -3189,13 +3189,27 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     let outcome = null;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
-    // settling: một lệnh ghi nền vừa bị từ chối, sổ đang đọc lại. Ô gõ lúc này bị chặn ngay tại ô (xem quick()).
-    let queue = null, queueRun = null, settling = false;
-    // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ. Hàng đợi dừng mà sổ không đọc lại
-    // được thì màn về bản này: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí sẽ ghi luôn số đó. Không
-    // chặn lệnh sau: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn sẽ gõ dính số kế tiếp vào.
+    let queue = null, queueRun = null;
+    // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ; `version` là của đúng nội dung đó
+    // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
+    // sẽ ghi luôn số đó. Không chặn lệnh sau, kể cả lúc sổ đang đọc lại: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn
+    // sẽ gõ dính số kế tiếp vào (300.000 rồi 400.000 thành 300.000.400.000).
     let confirmed = null;
-    const backToConfirmed = () => { snapshot = confirmed; (onPatched ?? onSnapshot)(snapshot); };
+    // Ô vừa lưu. Lệnh gửi từ đúng bản này thì sổ lên `version` chỉ vì ô đó; không vá được hay lệch bản thì giữ version cũ, lệnh gửi từ
+    // bản này về sau bị máy chủ từ chối chứ không ghi đè điều chưa thấy.
+    const saveCell = (item, sentFrom, version) => {
+      const next = item.patch?.(confirmed);
+      if (next) confirmed = { ...next, version: Number.isSafeInteger(version) && next.version === sentFrom ? version : next.version };
+    };
+    const backToConfirmed = () => { snapshot = overlay(confirmed); (onPatched ?? onSnapshot)(snapshot); };
+    // Chữ của chuyến hay dòng sổ gốc mà lệnh sửa, để so hai bản sổ; null khi không thấy dòng hoặc lệnh không chỉ đúng một dòng.
+    const rowText = (data, { target, ...fields }) => {
+      const { trip_id: trip, legacy_row_id: legacy } = target ?? fields;
+      const row = (trip != null ? data.trips : legacy != null ? data.legacy_rows : null)?.find(item => String(item.id) === String(trip ?? legacy));
+      return row ? JSON.stringify(row) : null;
+    };
+    // Đúng ô nào: hai chuyến cùng số container có cùng `label`.
+    const cellOf = ({ label, intent }) => JSON.stringify([label, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_line_ids, intent.rows]);
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -3211,7 +3225,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const read = options => track(readLedger(options));
     // Audit 19/11/2026 (A05): lần đọc bắt đầu trước một lần đọc đã cài (thường là lần đọc lại ngay sau lệnh ghi) mà trả về sau
     // thì không cài, kể cả cùng version — phần chiếu (chuyến Sheet, PS…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
-    // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
+    // đang giữ, tính cả các ô vừa lưu, cũng không cài: Làm mới lúc mạng chậm về sau khi phụ phí đã lưu thì giá gõ kế tiếp gửi kèm phụ phí
+    // cũ và xóa mất phụ phí đó. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
     let readStarted = 0, readInstalled = 0, seenRaw = null;
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
@@ -3227,7 +3242,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       if (!response.ok) throw Error('Không đọc được sổ khách.');
       const next = await response.json();
       if (!next || next.customer_id !== customerId || !Number.isSafeInteger(next.version)) throw Error('Dữ liệu sổ không hợp lệ.');
-      if (snapshot && (generation < readInstalled || (snapshot.customer_id === next.customer_id && next.version < snapshot.version))) return snapshot;
+      if (snapshot && (generation < readInstalled || (snapshot.customer_id === next.customer_id && next.version < Math.max(snapshot.version, confirmed.version)))) return snapshot;
       if (background && snapshot && isBusy()) return snapshot;
       readInstalled = generation;
       const banner = typeof document !== 'undefined' && document.querySelector('#demo-banner');
@@ -3351,9 +3366,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // đọc lại sổ cho ô về số thật. Mất mạng: giữ lệnh đó với cùng khóa (`pending`), Thử lại ghi nốt. Trả Promise xong khi sổ
     // đã đọc lại: {status: saved|error|stale|dropped, result}.
     function quick(action, fields, { patch = null, label = '' } = {}) {
-      // Nhận ô này thì câu "Chưa lưu …" của ô vừa bị từ chối sẽ bị câu "Đã lưu." của ô này che mất; chữ đang gõ vẫn ở trong ô.
-      // Kiểm trước khi xóa `outcome`: vòng đang dọn còn dùng nó để trả kết quả cho ô bị từ chối.
-      if (settling) throw Error('Một ô vừa không lưu được, sổ đang đọc lại. Chờ giây lát rồi nhấn Enter lại.');
       outcome = null;
       if (running) throw Error(busyText);
       if (pending && !queue) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
@@ -3361,7 +3373,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       const [path, intent] = intentOf(action, fields);
       let resolve;
       const done = new Promise(ready => { resolve = ready; });
-      queue ??= { items: [], index: 0, version: snapshot.version };
+      queue ??= { items: [], index: 0, version: confirmed.version };
       queue.items.push({ path, intent, key: key(), patch, label, resolve, result: null });
       const patched = patch?.(snapshot);
       if (patched) { snapshot = patched; (onPatched ?? onSnapshot)(patched); }
@@ -3381,8 +3393,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Audit 19/11/2026 (A07): hàng đợi dừng hẳn (lệnh bị từ chối, đã lưu mà không đọc lại được sổ) thì các lệnh đã ghi xong
     // trước đó cũng trả kết quả ngay — người gọi chờ để báo CHỜ KIỂM — không treo tới lượt hàng đợi sau.
     const settleSaved = run => { for (const item of run.items.slice(0, run.index)) item.resolve({ status: 'saved', result: item.result }); };
+    // run.failed: vòng này chạy tiếp sau một ô bị từ chối. Câu "Chưa lưu …" của ô đó ở lại, không bị "Đã lưu." của các ô sau che mất; nằm
+    // trong hàng đợi để mất mạng giữa chừng rồi Thử lại vẫn còn. `hidden`: câu mất mạng vừa đè lên nó.
     async function loopQuick() {
       const run = queue;
+      let failed = run.failed ?? null;
+      const told = (more = '') => [failed?.text, failed?.more ? `${failed.more} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : '', more].filter(Boolean).join(' ');
+      const retyped = items => !!failed && !failed.more && items.some(item => cellOf(item) === failed.cell);   // gõ lại đúng ô đó và đã lưu
+      const lostLink = () => { if (failed) failed.hidden = true; outcome = { status: 'unknown' }; onNotice(unknown); };
       for (;;) {
         while (run.index < run.items.length) {
           const item = run.items[run.index];
@@ -3391,29 +3409,40 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           try {
             response = await fetcher(pending.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
             result = await response.json();
-          } catch {
-            outcome = { status: 'unknown' };
-            onNotice(unknown);
-            return;
-          }
-          if (!response.ok && result?.error === 'RESULT_UNKNOWN') { outcome = { status: 'unknown' }; onNotice(unknown); return; }
+          } catch { lostLink(); return; }
+          if (!response.ok && result?.error === 'RESULT_UNKNOWN') { lostLink(); return; }
           if (!response.ok && result?.error !== 'NO_CHANGE') {
-            pending = null;
-            const later = run.items.slice(run.index + 1);
-            queue = null;
-            outcome = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
-            settling = true;
-            try { await read({ gentle: true }); } catch { backToConfirmed(); /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
+            const refused = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
-            onNotice(`Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}${later.length ? ` ${later.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : ''}`);
+            const lost = run.items.slice(run.index + 1), seen = confirmed;
+            const tell = () => { backToConfirmed(); failed.hidden = false; onNotice(told()); };
+            pending = queue = null;
+            outcome = refused;
+            if (failed && !retyped(run.items.slice(0, run.index))) failed.more += 1 + lost.length;
+            else failed = { cell: cellOf(item), text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, more: lost.length };
+            tell();
+            // Ô gõ trong lúc này vào hàng đợi mới, gửi khi sổ đọc xong; không đọc được thì vẫn gửi, từ bản đã xác nhận.
+            try { await read({ gentle: true }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
+            if (queue && queue.version !== confirmed.version) {
+              // Người khác vừa đổi sổ: chỉ gửi ô của dòng còn y như lúc gõ, không ghi đè số người gõ chưa thấy. Lệnh không chỉ dòng nào (xóa
+              // khoản phí) thì không so được: bỏ nó và mọi ô sau nó, vì giá gõ sau đó gửi kèm phụ phí đã trừ khoản ấy.
+              const blind = queue.items.findIndex(({ intent }) => rowText(seen, intent) === null);
+              const items = queue.items.filter(({ intent }, at) => (blind < 0 || at < blind) && rowText(seen, intent) === rowText(confirmed, intent));
+              const gone = queue.items.filter(waiting => !items.includes(waiting));
+              queue = items.length ? { items, index: 0, version: confirmed.version } : null;
+              if (!queue) outcome = refused;
+              if (gone.length) { lost.push(...gone); failed.more += gone.length; tell(); }
+            }
             settleSaved(run);
-            item.resolve(outcome);
-            for (const other of later) other.resolve({ status: 'dropped' });
-            return;
+            item.resolve(refused);
+            for (const other of lost) other.resolve({ status: 'dropped' });
+            if (!queue) return;
+            queue.failed = failed;
+            return loopQuick();
           }
           pending = null;
           item.result = response.ok ? result : null;
-          confirmed = item.patch?.(confirmed) ?? confirmed;
+          saveCell(item, run.version, result?.version);
           remember(item.key, { status: 'saved', result: item.result });
           run.index += 1;
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;
@@ -3425,7 +3454,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
               queue = null;
               backToConfirmed();
               outcome = { status: 'unknown' };
-              onNotice(`Đã lưu nhưng không tải lại được sổ.${later.length ? ` ${later.length} ô sửa sau đó chưa lưu.` : ''} Tải lại trang rồi kiểm tra.`);
+              onNotice(told(`Đã lưu nhưng không tải lại được sổ.${later.length ? ` ${later.length} ô sửa sau đó chưa lưu.` : ''} Tải lại trang rồi kiểm tra.`));
               settleSaved(run);
               for (const other of later) other.resolve({ status: 'dropped' });
               return;
@@ -3437,7 +3466,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         queue = null;
         outcome = { status: 'saved' };
         for (const item of run.items) item.resolve({ status: 'saved', result: item.result });
-        onNotice(readBack ? 'Đã lưu.' : 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.');
+        if (retyped(run.items)) failed = null;
+        if (!readBack) onNotice(told(`${failed ? 'Ô khác đã' : 'Đã'} lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.`));
+        else if (!failed) onNotice('Đã lưu.');
+        else if (failed.hidden) onNotice(told());
         return;
       }
     }
