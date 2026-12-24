@@ -515,6 +515,24 @@ test('POST sends intent only; lệnh chỉ xong khi số sổ đã vẽ và ch�
   assert.deepEqual(drawn.at(-1), [3, '80', true]);
 });
 
+test('Thứ tự theo tàu (THU-TU-TAU-01) giữ nguyên qua lượt đọc ngay sau khi ghi và khi booking không đọc được, đổi khi có thứ tự mới', async () => {
+  const orders = [];
+  let full = { 'trip-1': 2, 'trip-2': 1 }, saved = false;
+  const api = create({ customerId: 7, fetcher: async (url, options) => {
+    if (options?.method === 'POST') { saved = true; return reply(200, { version: 3 }); }
+    return reply(200, url.includes('book=1') ? ledger(3) : { ...ledger(saved ? 3 : 2), ship_order: full });
+  }, onSnapshot: row => orders.push(row.ship_order) });
+  await api.read();
+  full = null;   // file booking đang hỏng lúc đọc lại ở nền
+  await api.submit('receipt', receipt);
+  await api.settle();
+  assert.ok(orders.length >= 2);
+  for (const order of orders) assert.deepEqual(order, { 'trip-1': 2, 'trip-2': 1 });
+  full = { 'trip-1': 1, 'trip-2': 2 };
+  await api.read();
+  assert.deepEqual(orders.at(-1), full);
+});
+
 test('đã lưu mà không đọc được số sổ: báo rõ, không đổi phiên bản đang giữ nên màn cũ không ghi tiếp được', async () => {
   const posts = [], notices = [];
   let reads = 0;

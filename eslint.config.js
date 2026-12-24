@@ -55,6 +55,7 @@ module.exports = [
         BaoCaoThangModel: "readonly",
         MayChayModel: "readonly",
         SoKhachV7PhiModel: "readonly",
+        SoKhachV7ThuTu: "readonly",   // thứ tự chuyến theo file booking (so-khach-v7-thu-tu.js)
         SoKhachV7ChiaCot: "readonly",
         SoKhachV7DatKhoi: "readonly",   // đặt các khối của trang sổ vào chỗ sau khi vẽ (so-khach-v7-dat-khoi.js)
         SoKhachV7SoBangGia: "readonly",   // so tên, so hai bảng giá cho khung Bảng giá (so-khach-v7-so-bang-gia.js)

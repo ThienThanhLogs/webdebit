@@ -603,6 +603,7 @@ API sổ khách V7 tách theo việc để mỗi thay đổi mở đúng một f
 | `v7_psql.py` | chạy hàm `sokhach.*` qua psql (`Psql` container thử, `PsqlDirect` socket); mục ARCH-01 duy nhất của API |
 | `v7_db_pool.py` | pool psycopg cho hàm đọc nhẹ trong `POOL_READS`, `v7_psql.py` gọi; tắt mặc định, hỏng thì lùi về psql ([`DOC-POOL-01`](decisions/doc-pool-01.md)) |
 | `v7_api_sheet.py` | đồng bộ Sheet/PS: chiếu hàng chờ, duyệt theo lô (`approve_request` dùng chung), xung đột, làm mới, tên hiển thị khách |
+| `v7_ship_order.py` | thứ tự chuyến theo dòng của file booking cho Sổ khách và debit note (`THU-TU-TAU-01`) |
 
 Lệnh ghi mới: thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc mới thêm vào `GET_ROUTES`. Test vá biến toàn cục ở module có mã đọc nó, ví dụ `patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", …)`, `patch.object(v7_api_state, "READS", …)`, `patch.object(v7_api_http, "HEAD_SECONDS", …)`: vá bản re-export trong `v7_ledger_api` không đổi lời gọi bên trong module khác, test vẫn xanh mà không kiểm gì. `PatchTargetTest` trong `tests/test_v7_ledger_api.py` chặn mọi lần vá `api.<tên>` mà `main` không đọc.
 

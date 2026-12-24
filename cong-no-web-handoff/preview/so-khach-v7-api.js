@@ -284,7 +284,10 @@
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
-    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing'];
+    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing', 'ship_order'];
+    // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
+    // giữa lúc người dùng đang gõ xuống cột giá.
+    const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
     async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
@@ -300,7 +303,7 @@
         if (next.real_copy === true) banner.textContent = realCopyText;
         banner.hidden = next.demo !== true && next.real_copy !== true;
       }
-      const held = book && snapshot ? Object.fromEntries(projectionKeys.filter(key => snapshot[key] !== undefined && next[key] === undefined).map(key => [key, snapshot[key]])) : {};
+      const held = snapshot ? Object.fromEntries(projectionKeys.filter(key => (book || key === 'ship_order') && snapshot[key] != null && lacks(next, key)).map(key => [key, snapshot[key]])) : {};
       const merged = Object.keys(held).length ? { ...next, ...held } : next;
       // Nhịp 60 giây: thân giống hệt (kể cả phần chiếu) và đúng bản đang hiện thì không dựng lại cả sổ.
       // Bản đang giữ đã vá (ô vừa gõ, lệnh vừa bị từ chối) thì vẫn cài lại thân máy chủ. `paint`: người dùng bấm Làm mới

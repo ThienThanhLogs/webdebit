@@ -1493,6 +1493,19 @@ globalThis.AppNav = (() => {
 })();
 ;
 // @ts-check
+/* Thứ tự chuyến dùng chung cho Sổ khách và debit note (THU-TU-TAU-01): theo số dòng của file booking, máy chủ gửi ở `ship_order` của GET sổ
+   (khóa "trip-1", "legacy-5"). Đối tác xếp các dòng cùng tàu liền nhau nên container cùng tàu, cùng lô đứng liền nhau. Hàm thuần. */
+const SoKhachV7ThuTu = (() => {
+  'use strict';
+  /** Số dòng booking của một chuyến; booking không có thì Infinity, tức đứng sau. @param {any} ledger @param {'trip' | 'legacy'} kind @param {number | string} id @returns {number} */
+  const bookingRow = (ledger, kind, id) => ledger?.ship_order?.[`${kind}-${id}`] ?? Infinity;
+  /** So hai dòng theo số dòng booking, bằng nhau (cả hai không có) thì theo ngày. @param {{ bookingRow: number, day: string }} a @param {{ bookingRow: number, day: string }} b */
+  const byShip = (a, b) => (a.bookingRow === b.bookingRow ? a.day.localeCompare(b.day) : a.bookingRow < b.bookingRow ? -1 : 1);
+  return { bookingRow, byShip };
+})();
+if (typeof module !== 'undefined') module.exports = SoKhachV7ThuTu;
+;
+// @ts-check
 /* Pure V7 customer ledger money model. Plans describe changes; caller applies them. */
 const SoKhachV7Model = (() => {
   function vnd(value, signed = false) {
@@ -2373,6 +2386,7 @@ const SoKhachV7Model = (() => {
   const sumOrNull = list => list.some(value => value === null) ? null : list.reduce((sum, value) => sum + value, 0n);
 
   function debitNote(ledger, monthKey, feeTypes = []) {
+    const { bookingRow, byShip } = typeof SoKhachV7ThuTu !== "undefined" ? SoKhachV7ThuTu : require("./so-khach-v7-thu-tu.js");
     const month = row => String(row.month ?? "").slice(0, 7);
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
     const money = value => value === null || value === undefined ? null : vnd(String(value), true);
@@ -2404,18 +2418,18 @@ const SoKhachV7Model = (() => {
         : (d.flags ?? []).includes("MISSING_PRICE") ? null : money(row.source_total_vnd);
       const info = cur ? { container: cur.container, carrier: cur.carrier, shipper: cur.shipper, date: cur.event_date, origin: cur.origin, destination: cur.destination }
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
-      add(info, row.fee_lines, lumpSumVnd, sourceVnd, !info.container);
+      add({ ...info, bookingRow: bookingRow(ledger, "legacy", row.id) }, row.fee_lines, lumpSumVnd, sourceVnd, !info.container);
     }
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {
       if (month(trip) !== monthKey || trip.deleted) continue;
       if (trip.status !== "confirmed") { if (trip.status === "pending_review") pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, date: trip.event_date, origin: trip.origin, destination: trip.destination };
-      add(info, trip.fee_lines, trip.is_missing_price ? null : money(trip.unit_price_vnd), trip.is_missing_price ? null : money(trip.amount_vnd), trip.is_fee_only === true);
+      add({ ...info, bookingRow: bookingRow(ledger, "trip", trip.id) }, trip.fee_lines, trip.is_missing_price ? null : money(trip.unit_price_vnd), trip.is_missing_price ? null : money(trip.amount_vnd), trip.is_fee_only === true);
     }
     const day = row => validDay(row.date) ? String(row.date).slice(0, 10) : "9999";
     const byDay = list => list.map((row, index) => ({ row, index })).sort((a, b) => day(a.row).localeCompare(day(b.row)) || a.index - b.index).map(item => item.row);
-    const rows = byDay(containers).map((row, index) => ({ ...row, no: index + 1 }));
+    const rows = containers.map(row => ({ ...row, day: day(row) })).sort(byShip).map(({ day: _day, bookingRow: _row, ...row }, index) => ({ ...row, no: index + 1 }));
     const charges = byDay(extras);
     const all = [...rows, ...charges];
     // LUMP-SUM luôn là cột; loại khác thành cột khi có ô khác 0 (kể cả dòng phí không gắn container).
@@ -3197,7 +3211,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
-    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing'];
+    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing', 'ship_order'];
+    // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
+    // giữa lúc người dùng đang gõ xuống cột giá.
+    const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
     async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
@@ -3213,7 +3230,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         if (next.real_copy === true) banner.textContent = realCopyText;
         banner.hidden = next.demo !== true && next.real_copy !== true;
       }
-      const held = book && snapshot ? Object.fromEntries(projectionKeys.filter(key => snapshot[key] !== undefined && next[key] === undefined).map(key => [key, snapshot[key]])) : {};
+      const held = snapshot ? Object.fromEntries(projectionKeys.filter(key => (book || key === 'ship_order') && snapshot[key] != null && lacks(next, key)).map(key => [key, snapshot[key]])) : {};
       const merged = Object.keys(held).length ? { ...next, ...held } : next;
       // Nhịp 60 giây: thân giống hệt (kể cả phần chiếu) và đúng bản đang hiện thì không dựng lại cả sổ.
       // Bản đang giữ đã vá (ô vừa gõ, lệnh vừa bị từ chối) thì vẫn cài lại thân máy chủ. `paint`: người dùng bấm Làm mới
@@ -3740,7 +3757,7 @@ const SoKhachV7Ctx = (() => {
     openPays: ['pay', 'hàm', 'entry loc', 'mở đủ danh sách phiếu khi phiếu cần tới (hàng truyền vào) đang bị gọn'],
     openTag: ['month', 'hàm', 'core entry', 'nhãn "tạm tính" của số nợ khi còn chuyến chưa tính đủ, lời nhắc ghi tháng nào còn mấy chuyến; đủ số thì rỗng'],
     sumProbe: ['month', 'hàm', 'core', 'bốn dòng số nợ của mọi tháng trong sổ, chỉ để đo bề ngang cột số nợ'],
-    rowOrder: ['month', 'hàm', 'loc', 'Map khóa dòng chuyến → chỗ đứng khi xếp theo ngày (XEP-NGAY-01), cho nút "Đến dòng tiếp"'],
+    rowOrder: ['month', 'hàm', 'loc', 'Map khóa dòng chuyến → chỗ đứng trong bảng (THU-TU-TAU-01), cho nút "Đến dòng tiếp"'],
     monthSections: ['month', 'hàm', 'core', 'các bảng tháng và thanh chip tháng'],
     shownMonthKey: ['month', 'hàm', 'cols core entry loc trips vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
@@ -8620,6 +8637,7 @@ const DebitNoteV4 = (() => {
   'use strict';
   const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const Order = typeof SoKhachV7ThuTu !== 'undefined' ? SoKhachV7ThuTu : require('./so-khach-v7-thu-tu.js');
 
   // ---- Số, ngày, chữ ----
   const big = value => value === null || value === undefined || value === '' ? null : BigInt(String(value));
@@ -8709,7 +8727,7 @@ const DebitNoteV4 = (() => {
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         consignee: latin(info.consignee), vessel: latin(info.ship?.vessel), etd: isoDay(info.ship?.etd), eta: isoDay(info.ship?.eta),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
+        bookingRow: info.bookingRow, cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -8721,7 +8739,7 @@ const DebitNoteV4 = (() => {
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
       // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
       const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
-      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
+      add({ ...info, bookingRow: Order.bookingRow(ledger, 'legacy', row.id) }, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
     }
     let pendingCount = 0;
     // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); dòng sổ gốc để trống.
@@ -8732,6 +8750,7 @@ const DebitNoteV4 = (() => {
       if (month(trip) !== monthKey || trip.deleted) continue;
       if (trip.status !== 'confirmed') { if (trip.status === 'pending_review' && (selected === null || selected === originKey(trip.origin))) pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, consignee: consignees[String(trip.id)], ship: ships[String(trip.id)],
+        bookingRow: Order.bookingRow(ledger, 'trip', trip.id),
         date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd), trip);
@@ -8840,7 +8859,9 @@ const DebitNoteV4 = (() => {
     const rate = form.vatRate ?? 8, rows = vat && vat !== 'book' ? addVat(source, vat, rate) : source;
     const codes = vat ? [...baseCodes, 'VAT'] : baseCodes, always = vat ? [...baseAlways, 'VAT'] : baseAlways;
     const key = row => row.date ?? '9999-99-99';
-    const containers = rows.filter(row => !row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)) || a.container.localeCompare(b.container));
+    // THU-TU-TAU-01: cùng thứ tự với Sổ khách, theo dòng của file booking; chứng từ từ dữ liệu mẫu không có số đó thì theo ngày.
+    const at = row => ({ bookingRow: row.bookingRow ?? Infinity, day: key(row) });
+    const containers = rows.filter(row => !row.feeOnly).sort((a, b) => Order.byShip(at(a), at(b)) || a.container.localeCompare(b.container));
     const extras = rows.filter(row => row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)));
     const ordered = [...containers.map((row, index) => ({ ...row, no: index + 1 })), ...extras.map(row => ({ ...row, no: null }))];
     const used = codes.filter(code => always.includes(code) || ordered.some(row => (rawValue(row, code) ?? 0n) !== 0n));
@@ -12884,7 +12905,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     model.legacyPriceMissing(trip) ? `<td class="num missing">${NO_PRICE}</td>` : num(moneyCell(t.unit_price)),
     feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
     num(fmt(model.legacyShown(trip.source_total_vnd, trip)))].join('');
-  // `stt`: số thứ tự do so-khach-v7-month-ui.js đếm theo ngày, "–" ở phí lẻ (XEP-NGAY-01).
+  // `stt`: số thứ tự do so-khach-v7-month-ui.js đếm theo thứ tự hàng, "–" ở phí lẻ (XEP-NGAY-01).
   function legacyTripRow(trip, stt) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
@@ -13230,7 +13251,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   'use strict';
   const { root, model, escape, fmt, num, dateText, sheetDay, dateInput, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
     legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payBlock, rowPick, rowMore } = ctx;
-  const { short } = CongNoFormat;
+  const { short } = CongNoFormat, Order = SoKhachV7ThuTu;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
   const sheetPending = row => row.sync_state === 'NEW' || !row.existing_id;
   // DONG-MO-BOOKING-01: chuyến booking sổ chưa có; bỏ chuyến đã hiện thành dòng Sheet chờ (cùng container, lệch không quá 3 ngày).
@@ -13380,24 +13401,25 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     return [...byRow.values()];
   }
 
-  // Thứ tự hàng chuyến (XEP-NGAY-01): dòng sổ gốc và chuyến web chung một danh sách, xếp theo ngày đang hiện ở cột Ngày. Cùng ngày thì dòng
-  // sổ gốc trước, rồi thứ tự vào sổ, như Debit note (model). Ô ngày là chữ không đọc ra ngày thì đứng cuối.
-  function byDay(oldTrips, webTrips) {
+  // Thứ tự hàng chuyến: dòng sổ gốc và chuyến web chung một danh sách, theo dòng của file booking nên container cùng tàu đứng liền nhau
+  // (THU-TU-TAU-01, so-khach-v7-thu-tu.js). Chuyến booking không có, và cả tháng của sổ xe, thì theo ngày đang hiện ở cột Ngày (XEP-NGAY-01): cùng ngày
+  // thì dòng sổ gốc trước, rồi thứ tự vào sổ; ô ngày là chữ không đọc ra ngày thì đứng cuối.
+  function inOrder(data, oldTrips, webTrips) {
     const isoDay = text => { const day = dateInput(String(text ?? '')); return /^\d{4}-\d\d-\d\d$/.test(day) ? day : '9999'; };
     const oldRow = trip => {
       const cur = trip.editable && trip.current ? trip.current : null, d = trip.d ?? trip.display ?? {};
-      return { key: `legacy-${trip.id}`, day: isoDay((cur ? cur.event_date : d.date) || sheetDay(d.raw_date)), loose: !(cur ?? d).container, draw: number => legacyTripRow(trip, number) };
+      return { key: `legacy-${trip.id}`, bookingRow: Order.bookingRow(data, 'legacy', trip.id), day: isoDay((cur ? cur.event_date : d.date) || sheetDay(d.raw_date)), loose: !(cur ?? d).container, draw: number => legacyTripRow(trip, number) };
     };
-    const webRow = trip => ({ key: `trip-${trip.id}`, day: isoDay(trip.event_date), loose: trip.is_fee_only === true, draw: number => webTripRow(trip, number) });
-    return [...oldTrips.map(oldRow), ...webTrips.map(webRow)].sort((a, b) => a.day.localeCompare(b.day));
+    const webRow = trip => ({ key: `trip-${trip.id}`, bookingRow: Order.bookingRow(data, 'trip', trip.id), day: isoDay(trip.event_date), loose: trip.is_fee_only === true, draw: number => webTripRow(trip, number) });
+    return [...oldTrips.map(oldRow), ...webTrips.map(webRow)].sort(Order.byShip);
   }
   // STT đếm lại từ 1 theo thứ tự đó; phí lẻ không phải chuyến nên không có số.
-  function drawTrips(oldTrips, webTrips) {
+  function drawTrips(data, oldTrips, webTrips) {
     let number = 0;
-    return byDay(oldTrips, webTrips).map(row => row.draw(row.loose ? '–' : String(++number))).join('');
+    return inOrder(data, oldTrips, webTrips).map(row => row.draw(row.loose ? '–' : String(++number))).join('');
   }
   // Chỗ đứng của từng dòng chuyến trong sổ, cho nút "Đến dòng tiếp" đi từ trên xuống.
-  const rowOrder = data => new Map(byDay((data.legacy_rows ?? []).filter(row => row.kind !== 'receipt'), data.trips ?? []).map((row, index) => [row.key, index]));
+  const rowOrder = data => new Map(inOrder(data, (data.legacy_rows ?? []).filter(row => row.kind !== 'receipt'), data.trips ?? []).map((row, index) => [row.key, index]));
 
   // Số nợ của tháng: Nợ đầu tháng + Phát sinh − Đã thu = Nợ cuối tháng (SO-GON-05; số lấy nguyên từ GET, mỗi số tiền của tháng vẫn hiện
   // một lần như SO-GON-03). Khách trả dư: nhãn "Dư …" và số không mang dấu trừ. Dấu + và − của phép cộng vẽ bằng CSS (so-khach-v7-priority.css).
@@ -13482,7 +13504,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // "chuyến này trả số tiền này". SO-GON-06 (1/11/2026): danh sách đó là khối ở đầu tháng, bảng chuyến dùng hết bề ngang.
     // Không có bảng nhập chuyến: chuyến vào sổ từ Sheet (NHAP-SHEET-02). Phiếu thu ghi ở khung "Ghi phiếu thu" (SO-GON-04).
     const oldTrips = legacy.flatMap(line => line.trip ?? []);
-    const tripRows = drawTrips(oldTrips, trips);
+    const tripRows = drawTrips(data, oldTrips, trips);
     const web = trips.filter(row => !row.deleted).length;
     const count = oldTrips.length + web;
     const heading = `<h3><span class="sr-only">Chuyến trong tháng: </span><span class="trip-count">${count ? `${count} chuyến` : 'Chuyến'}</span></h3>`;

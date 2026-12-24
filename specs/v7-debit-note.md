@@ -37,7 +37,7 @@ Dòng chứng từ lấy từ `GET /api/v7/ledger` trang sổ đã tải; tên k
 | AMOUNT | UNIT PRICE + phí của dòng; khác `amount_vnd` của sổ thì chặn | khác `current.counted_vnd` / `source_total_vnd` thì chặn |
 | Dòng ADDITIONAL CHARGES | chuyến `is_fee_only`: mỗi khoản phí một dòng (loại, ngày, ghi chú, số tiền) | dòng không có số container, như chuyến web |
 
-Lấy chuyến web `status='confirmed'`, chưa xóa; dòng sổ gốc chưa xóa. Tháng = tháng công nợ (`month`). Thứ tự theo ngày đóng hàng, cùng ngày giữ thứ tự sổ (sổ gốc trước, web sau). Thông tin cấp chứng từ (số, ngày, bên phát hành, khách, thanh toán, tỷ giá) không có trên sổ: người lập điền ở form.
+Lấy chuyến web `status='confirmed'`, chưa xóa; dòng sổ gốc chưa xóa. Tháng = tháng công nợ (`month`). Thứ tự theo dòng của file booking như Sổ khách ([`THU-TU-TAU-01`](../docs/decisions/thu-tu-tau-01.md)); chuyến booking không có thì theo ngày đóng hàng, cùng ngày giữ thứ tự sổ (sổ gốc trước, web sau). Thông tin cấp chứng từ (số, ngày, bên phát hành, khách, thanh toán, tỷ giá) không có trên sổ: người lập điền ở form.
 
 Đặc tả v3 ghi dev đọc dữ liệu từ Sheet "Bộ lập bill". Ở web, nguồn là sổ khách V7 (đã đồng bộ từ Sheet qua luồng duyệt chuyến), như `DEBIT-NOTE-01`.
 
@@ -103,7 +103,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 
 | Trên chứng từ | Nguồn |
 | --- | --- |
-| Dòng container | như v3: chuyến web `confirmed` chưa xóa + dòng sổ gốc `kind='trip'` của tháng công nợ; xếp theo ngày đóng hàng rồi số container |
+| Dòng container | như v3: chuyến web `confirmed` chưa xóa + dòng sổ gốc `kind='trip'` của tháng công nợ; xếp theo dòng của file booking (phần `ship_order` của GET sổ, [`THU-TU-TAU-01`](../docs/decisions/thu-tu-tau-01.md)), chuyến booking không có thì theo ngày đóng hàng rồi số container |
 | Cột phí | `LUMP_SUM` (Unit price) + các cột riêng của sổ (`fee_columns`, theo thứ tự) + Khác (mọi loại còn lại); mã loại qua `dnFeeCode`, tên Anh/Trung và bề rộng ở `config.fees[mã]`; cột chỉ hiện khi có ô khác 0 trên cả chứng từ. Sổ có cột Cước tàu: giá tách thành DV hải quan, Nội địa, cước tàu là cột đối chiếu không cộng ([`DEBIT-NOTE-07`](../docs/decisions/debit-note-07.md)) |
 | Amount của dòng | thành tiền của sổ (`amount_vnd`, `counted_vnd`, `source_total_vnd`); phép 1 so với Unit price + phí; chuyến chưa có giá thì trống và phép 1 bỏ qua dòng đó |
 | Dòng điều chỉnh cả tháng | `adjustments[]` của tháng có `trip_id` và `legacy_row_id` trống: mỗi khoản một dòng `Additional charge · <ghi chú bỏ dấu>` cuối bảng, không ngày, số ở cột Other fees ([`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)) |
