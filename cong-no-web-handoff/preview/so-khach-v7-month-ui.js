@@ -8,7 +8,7 @@
   'use strict';
   const { root, model, escape, fmt, num, dateText, sheetDay, dateInput, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
     legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payBlock, rowPick, rowMore } = ctx;
-  const { short } = CongNoFormat;
+  const { short } = CongNoFormat, Order = SoKhachV7ThuTu;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
   const sheetPending = row => row.sync_state === 'NEW' || !row.existing_id;
   // DONG-MO-BOOKING-01: chuyến booking sổ chưa có; bỏ chuyến đã hiện thành dòng Sheet chờ (cùng container, lệch không quá 3 ngày).
@@ -158,24 +158,25 @@
     return [...byRow.values()];
   }
 
-  // Thứ tự hàng chuyến (XEP-NGAY-01): dòng sổ gốc và chuyến web chung một danh sách, xếp theo ngày đang hiện ở cột Ngày. Cùng ngày thì dòng
-  // sổ gốc trước, rồi thứ tự vào sổ, như Debit note (model). Ô ngày là chữ không đọc ra ngày thì đứng cuối.
-  function byDay(oldTrips, webTrips) {
+  // Thứ tự hàng chuyến: dòng sổ gốc và chuyến web chung một danh sách, theo dòng của file booking nên container cùng tàu đứng liền nhau
+  // (THU-TU-TAU-01, so-khach-v7-thu-tu.js). Chuyến booking không có, và cả tháng của sổ xe, thì theo ngày đang hiện ở cột Ngày (XEP-NGAY-01): cùng ngày
+  // thì dòng sổ gốc trước, rồi thứ tự vào sổ; ô ngày là chữ không đọc ra ngày thì đứng cuối.
+  function inOrder(data, oldTrips, webTrips) {
     const isoDay = text => { const day = dateInput(String(text ?? '')); return /^\d{4}-\d\d-\d\d$/.test(day) ? day : '9999'; };
     const oldRow = trip => {
       const cur = trip.editable && trip.current ? trip.current : null, d = trip.d ?? trip.display ?? {};
-      return { key: `legacy-${trip.id}`, day: isoDay((cur ? cur.event_date : d.date) || sheetDay(d.raw_date)), loose: !(cur ?? d).container, draw: number => legacyTripRow(trip, number) };
+      return { key: `legacy-${trip.id}`, bookingRow: Order.bookingRow(data, 'legacy', trip.id), day: isoDay((cur ? cur.event_date : d.date) || sheetDay(d.raw_date)), loose: !(cur ?? d).container, draw: number => legacyTripRow(trip, number) };
     };
-    const webRow = trip => ({ key: `trip-${trip.id}`, day: isoDay(trip.event_date), loose: trip.is_fee_only === true, draw: number => webTripRow(trip, number) });
-    return [...oldTrips.map(oldRow), ...webTrips.map(webRow)].sort((a, b) => a.day.localeCompare(b.day));
+    const webRow = trip => ({ key: `trip-${trip.id}`, bookingRow: Order.bookingRow(data, 'trip', trip.id), day: isoDay(trip.event_date), loose: trip.is_fee_only === true, draw: number => webTripRow(trip, number) });
+    return [...oldTrips.map(oldRow), ...webTrips.map(webRow)].sort(Order.byShip);
   }
   // STT đếm lại từ 1 theo thứ tự đó; phí lẻ không phải chuyến nên không có số.
-  function drawTrips(oldTrips, webTrips) {
+  function drawTrips(data, oldTrips, webTrips) {
     let number = 0;
-    return byDay(oldTrips, webTrips).map(row => row.draw(row.loose ? '–' : String(++number))).join('');
+    return inOrder(data, oldTrips, webTrips).map(row => row.draw(row.loose ? '–' : String(++number))).join('');
   }
   // Chỗ đứng của từng dòng chuyến trong sổ, cho nút "Đến dòng tiếp" đi từ trên xuống.
-  const rowOrder = data => new Map(byDay((data.legacy_rows ?? []).filter(row => row.kind !== 'receipt'), data.trips ?? []).map((row, index) => [row.key, index]));
+  const rowOrder = data => new Map(inOrder(data, (data.legacy_rows ?? []).filter(row => row.kind !== 'receipt'), data.trips ?? []).map((row, index) => [row.key, index]));
 
   // Số nợ của tháng: Nợ đầu tháng + Phát sinh − Đã thu = Nợ cuối tháng (SO-GON-05; số lấy nguyên từ GET, mỗi số tiền của tháng vẫn hiện
   // một lần như SO-GON-03). Khách trả dư: nhãn "Dư …" và số không mang dấu trừ. Dấu + và − của phép cộng vẽ bằng CSS (so-khach-v7-priority.css).
@@ -260,7 +261,7 @@
     // "chuyến này trả số tiền này". SO-GON-06 (1/11/2026): danh sách đó là khối ở đầu tháng, bảng chuyến dùng hết bề ngang.
     // Không có bảng nhập chuyến: chuyến vào sổ từ Sheet (NHAP-SHEET-02). Phiếu thu ghi ở khung "Ghi phiếu thu" (SO-GON-04).
     const oldTrips = legacy.flatMap(line => line.trip ?? []);
-    const tripRows = drawTrips(oldTrips, trips);
+    const tripRows = drawTrips(data, oldTrips, trips);
     const web = trips.filter(row => !row.deleted).length;
     const count = oldTrips.length + web;
     const heading = `<h3><span class="sr-only">Chuyến trong tháng: </span><span class="trip-count">${count ? `${count} chuyến` : 'Chuyến'}</span></h3>`;
