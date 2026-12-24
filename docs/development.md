@@ -88,6 +88,8 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
 | `so-khach-v7-hoi-gia.js` | câu hỏi dưới dòng khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
+| `so-khach-v7-price-ui.js` | bảng giá theo ngày hiệu lực: khung Bảng giá (mở ra để đọc, đổi giá là màn riêng, `BANG-GIA-07`), điền giá theo bảng, chữ nhỏ ở ô Đơn giá |
+| `so-khach-v7-so-bang-gia.js` | phần so sánh thuần của khung Bảng giá: tên nơi đi, tên shipper, hai bảng giá; không đụng trang |
 | `so-khach-v7-debit-ui.js`, `debit-note-xlsx.js` | debit note theo tháng công nợ: hộp xem trước, in, ghi `.xlsx` (DEBIT-NOTE-01) |
 | `so-khach-v7-vat-ui.js` | VAT của sổ: nút trên thanh bảng chuyến, hộp là bảng khoản × tháng, bấm hay kéo qua ô, hàng đầu là mức 8% hay 10% (VAT-SO-03) |
 | `so-khach-v7.css` | CSS khung sổ live, tách nguyên văn khỏi khối `<style>` của `so-khach-v7-live.html` (31/10/2026), nạp trước `presence.css`; bản fixture `so-khach-v7.html` vẫn giữ `<style>` riêng vì offset sticky và bề rộng khác |

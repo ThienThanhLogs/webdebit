@@ -275,6 +275,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một ô trong bảng số là tổng của vài dòng con, người làm cần xem, sửa, thêm từng dòng con.
    - Không dùng khi: ô chỉ có một số (mẫu 1); có câu máy hỏi (mẫu 6); danh sách con dài hơn nửa màn (hộp giữa màn).
    - Bắt buộc: không che hàng đang sửa; có mũi nhọn chỉ vào ô; dòng con và dòng thêm chung một bảng, số thẳng một mép, không nhắc lại tổng hàng đã có; mở là con trỏ ở ô số của dòng thêm; Esc đóng và trả tiêu điểm về ô; bấm ra ngoài thì đóng, trừ khi còn số chưa lưu; bảng vẽ lại thì chữ đang gõ còn nguyên.
+11. **Bảng cấu hình: đọc trước, sửa ở màn riêng** (`so-khach-v7-price-ui.js`, kiểu `.pm-view`, `.pm-edit`, `.price-foot`)
+   - Dùng khi: người làm mở một bảng cấu hình chủ yếu để xem, lâu lâu mới đổi, và đổi xong cả bảng mới lưu một lần (Bảng giá).
+   - Không dùng khi: mỗi ô lưu ngay và gõ cả ngày (mẫu 1); tạo một bản ghi tiền (mẫu 3).
+   - Bắt buộc: lúc mở không có ô gõ, chỉ một nút chính; bấm vào một số là tới đúng ô sửa của số đó; màn gõ để giá trước cạnh ô mới, ô đã đổi nền vàng; hai nhóm số dễ lẫn thì khác màu ở đầu cột và có chú thích cùng màu; lỗi, câu hỏi, câu báo ở chân hộp, hiện hay tắt đều không đẩy hàng đang gõ (hộp ghim mép trên); nút đi tiếp dẫn tới bước xem lại; rời khi đã gõ thì hỏi.
 
 ## Cấu trúc 3 trang (đề xuất)
 
