@@ -182,6 +182,21 @@ class ExtractTests(unittest.TestCase):
         self.assertIs(linked[0], chat)
         self.assertEqual([(row["container"], row["bookings"]) for row in rows], [("MAUU1000101", ["BK100001", "BK200002"])])
 
+    def test_bill_of_lading_names_the_booking_behind_the_carrier_code(self):
+        # The web still asks for the same container and the same booking on one trip: this only adds a booking to ask for.
+        for bill, bookings in (("FAKE2000000001", ["2000000001"]), ("FAKESGNA20000001", ["SGNA20000001"]),
+                               ("MAUU1000101", []),                              # a container number, not a bill
+                               ("2000000001", []), ("12342000000001", []), ("039G2000000001", []),   # no carrier code
+                               ("FAKE2000000001/02", []), (None, [])):
+            with self.subTest(bill=bill):
+                self.scan({200: {**self.cert(11000), "bl_no": bill}})
+                self.assertEqual(self.bookings, [bookings])
+
+    def test_bill_of_lading_comes_from_the_reading_that_is_used(self):
+        self.scan({200: {**self.cert(None, "review"), "bl_no": "FAKE2000000007"},
+                   300: {**self.cert(11000), "bl_no": "FAKE2000000001"}})
+        self.assertEqual(self.bookings, [["2000000001"]])
+
     def scan(self, readings):
         """Run `extract` on a one-page scan whose OCR gives `readings[dpi]`; returns (resolutions read, rows)."""
         read = []
@@ -209,6 +224,7 @@ class ExtractTests(unittest.TestCase):
         with mock.patch.object(imp, "pymupdf", types.SimpleNamespace(open=lambda _path: document)), \
                 mock.patch.object(imp, "parser", parser), mock.patch.object(imp.subprocess, "run", tesseract):
             rows = imp.extract(Path("scan.pdf"), "a" * 64, {})
+        self.bookings = [row["bookings"] for row in rows]
         return read, [(row["cert_no"], row["container"], row["amount_vnd"], row["status"]) for row in rows]
 
     @staticmethod
