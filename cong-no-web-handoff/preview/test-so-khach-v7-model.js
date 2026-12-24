@@ -549,7 +549,7 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
   for (const text of ['- 1.200.000', '−\u00a01.200.000']) assert.equal(model.parseFeeInput(text, 'negative'), -1200000n, JSON.stringify(text));
   // Còn khoảng trắng giữa hai ký tự thì từ chối, như ô Đơn giá: hai ô dán vào một ô không thành một số.
   for (const text of ['300 000', '300\u00a0000', '300 000 200 000', '300 200', '300000\n200000', '300000\t200000', '300.000 200.000', '6 500 000 700 000', '300 000 đ'])
-    assert.throws(() => model.parseFeeInput(text, 'any'), { message: 'Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000.' }, JSON.stringify(text));
+    assert.throws(() => model.parseFeeInput(text, 'any'), { message: 'Số có dấu cách. Gõ như 300.000.' }, JSON.stringify(text));
   assert.throws(() => model.parseFeeInput('abc', 'positive'), /không đọc được/);
   // Dán cả cột phí: dòng có dấu cách thành lỗi của dòng đó, không bị bỏ lặng.
   assert.deepEqual(model.parseFeePaste('300 000\n200.000', 'positive').errors, ['Dòng 1: “300 000” không đọc được thành số tiền.']);

@@ -2203,7 +2203,7 @@ const SoKhachV7Model = (() => {
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
-    catch { throw new Error(/\s/.test(value) ? "Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000." : "Số tiền không đọc được"); }   // cắt dấu cách là ghép hai ô dán thành một số
+    catch { throw new Error(/\s/.test(value) ? "Số có dấu cách. Gõ như 300.000." : "Số tiền không đọc được"); }   // cắt dấu cách là ghép hai ô dán thành một số
     if (amount === 0n) throw new Error("Nhập số tiền khác 0");
     if (sign === "subtract") return amount > 0n ? -amount : amount;
     if (sign === "domestic" && amount < 0n) throw new Error("Nội địa nhập số dương");

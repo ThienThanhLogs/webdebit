@@ -57,7 +57,7 @@ test('lỗi 4b: đang mở ô phí mà dán hai ô chép từ Google Sheets: kh�
 // Ô phí không tự bỏ dấu cách giữa số, như ô Đơn giá và ô tiền phiếu thu. Ô nhập đổi chỗ xuống dòng thành dấu cách: cắt đi là
 // ghép hai ô dán thành một số, kể cả khi mỗi ô đã ngăn nghìn bằng dấu cách. Ba ô nhận số phí: ô cột riêng, khoản mới, khoản đang sửa.
 const TWO_CELLS = ['300 000\r\n200 000\r\n', '300\n200', '300000\n200000', '300000\t200000'];
-const REFUSED = 'Có dấu cách giữa số. Mỗi ô ghi một số, như 300.000.';
+const REFUSED = 'Số có dấu cách. Gõ như 300.000.';
 // Một ô chép từ Excel (xuống dòng cuối, có hay không kèm ảnh), ngăn nghìn bằng chấm hay phẩy, số âm: vẫn ghi như trước.
 const ONE_CELL = [['350000\r\n', false, '350000'], ['350000\r\n', true, '350000'], ['350.000', false, '350000'], ['350,000', false, '350000'],
   ['-200.000', false, '-200000', true], ['- 200.000', false, '-200000', true]];
@@ -141,3 +141,28 @@ test('ô cột riêng bị từ chối rồi Esc: số cũ trở lại, không g
   await settled(page);
   assert.deepEqual([await input.count(), (await ownCell(page).innerText()).trim(), posts(world)], [0, '150.000', []]);
 }, feeSetup));
+
+// Câu báo đứng cạnh ô, cùng hàng. Treo dưới ô thì dòng cuối bị thẻ cắt, và giữa ô phí dòng dưới là câu báo: bấm vào đó lại vào ô của
+// chuyến trên, số gõ nhầm chuyến.
+const threeTrips = world => { world.feeColumns = [1]; world.trips = [11, 12, 13].map(id => ({ ...world.trips[0], id, container: `DEMU00000${id}`, fee_lines: [] })); };
+const feeAt = (page, id) => page.locator(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="1"]`);
+for (const [row, fromEnd] of [['dòng cuối', 1], ['dòng trên dòng cuối', 2]]) {
+  test(`câu báo ở ô cột riêng, ${row}: không bị thẻ cắt, không che ô dòng dưới`, async () => withPage(async ({ page, world }) => {
+    await page.setViewportSize({ width: 1280, height: 560 });
+    const ids = await page.locator('td.fee.own[data-fee-type="1"]').evaluateAll(cells => cells.map(td => Number(td.dataset.feeTarget.split(':')[1])));
+    const id = ids.at(-fromEnd);
+    await feeAt(page, id).click();
+    await paste(page, TWO_CELLS[0]);
+    await page.keyboard.press('Enter');
+    await settled(page);
+    const message = feeAt(page, id).locator('.cell-error');
+    const box = await message.boundingBox(), card = await message.evaluate(e => e.closest('.trip-card').getBoundingClientRect().toJSON());
+    assert.ok(box.x >= card.left && box.y + box.height <= card.bottom, `câu báo bị thẻ cắt: ${JSON.stringify({ box, card })}`);
+    if (fromEnd === 1) return;
+    const below = feeAt(page, ids.at(-1)), at = await below.boundingBox();
+    assert.ok(box.y + box.height <= at.y + 1, `câu báo lấn xuống dòng dưới: ${JSON.stringify({ box, at })}`);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await settled(page);
+    assert.deepEqual([await page.evaluate(() => document.activeElement.closest('td')?.dataset.feeTarget), posts(world)], [`trip:${ids.at(-1)}`, []]);
+  }, threeTrips));
+}
