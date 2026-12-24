@@ -1,0 +1,53 @@
+# PHIEU-ROI-O-01
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Sổ khách, ba luật cho ô sửa tại chỗ:
+
+1. **Ô của phiếu thu rời ô là lưu**, như ô Đơn giá: ngày, hình thức, ghi chú của phiếu và ngày của khoản cấn trừ. Rời ô là nhấn Tab,
+   bấm ô khác hay bấm chỗ khác. Esc trả chữ cũ; không sửa gì thì đóng ô, không gửi lệnh.
+2. **Sang cửa sổ hay tab khác không phải rời ô**, ở mọi ô sửa tại chỗ. Chữ gõ dở ở lại trong ô, không lưu, không hỏi; quay lại gõ nốt.
+   Đóng tab hay tải lại trang lúc còn chữ gõ dở thì trình duyệt hỏi trước.
+3. **Ngày của phiếu sang tháng khác thì hỏi trước**, như ngày chuyến: "Ngày 11/08/2026 thuộc tháng 8/2026. Chuyển phiếu … đ sang tháng
+   8/2026?", có số tiền của phiếu. Nút: Giữ ngày cũ, Chuyển sang tháng 8/2026. Khoản cấn trừ thì câu hỏi nói thêm "ở cả hai sổ".
+
+Cách làm do Claude đặt, trong phạm vi câu đã chốt:
+
+- Câu hỏi đổi tháng trả lời như câu hỏi về giá ([`GIA-DON-VI-01`](gia-don-vi-01.md)), chung một đoạn code: tiêu điểm ở Giữ ngày cũ, Tab hay
+  Enter theo đà không chuyển phiếu; muốn chuyển bằng phím thì phím → rồi Enter. Dải hỏi hiện ngay dưới con trỏ nên bấm lại đúng chỗ vừa bấm
+  cũng không tính (đo 25/12/2026: trước khi chặn, 30 trên 252 chỗ bấm chậm hai lần là chuyển luôn; sau khi chặn, 0). Bấm lại vào ô ngày thì
+  câu hỏi đóng, gõ tiếp.
+- Ngày sai hay sau hôm nay báo ngay tại ô, không gửi lệnh; máy chủ vẫn kiểm như trước.
+- Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
+  sổ) thì chờ máy chủ.
+- Máy chủ từ chối khi ô đã đóng thì câu báo nói lại đúng chữ vừa gõ. Sổ phải vẽ lại lúc đang gõ dở thì phiếu ghi `Chưa lưu "…"`.
+- Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác.
+
+## Lý do
+
+- "Enter, Tab hay rời ô là lưu" đã chốt cho mọi ô sửa tại chỗ ở [`SO-GON-08`](so-gon-08.md) (4). Ô của phiếu tự viết phần lưu riêng và chỉ
+  nghe Enter với Esc, nên bấm sang chỗ khác là mất chữ, không có câu nào.
+- Trình duyệt báo "mất tiêu điểm" giống hệt nhau cho bấm sang ô khác và cho đổi cửa sổ. Ô giá và ô chữ không phân biệt nên gửi luôn số
+  mới gõ nửa chừng.
+- Phiếu nằm ở tháng của ngày thu ([`DA-THU-01`](da-thu-01.md)). Gõ nhầm một chữ số của tháng là tiền sang tháng khác mà web không hỏi gì.
+
+Ba ô của phiếu và ngày cấn trừ nay dùng chung một phần sửa (`so-khach-v7-sua-phieu-ui.js`), thay hai đoạn viết riêng.
+
+## Ngày / nguồn
+
+25/12/2026, chat. Claude tái hiện trên dữ liệu giả, trình nguyên nhân gốc kèm hình Bây giờ / Nên là; người dùng trả lời "Fix all three".
+
+## Hiệu lực và giới hạn
+
+Hướng sửa ĐÃ CHỐT 25/12/2026. Chỉ merge sau khi có kết quả của phiên riêng review ([`SUA-LOI-01`](sua-loi-01.md)) và người dùng xem ở máy rồi
+đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)).
+
+Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi lên máy chủ hay dữ liệu đang có. Còn lại, chưa làm ở đây:
+
+- Chữ gõ dở không được giữ qua lần đóng tab: chọn rời trang là mất.
+- Câu hỏi đổi tháng của ngày chuyến chưa có hai chốt trên: tiêu điểm ở nút Chuyển, Enter hai lần là chuyển.
+- Khung Ghi phiếu thu giữ cách cũ: đóng khung thì còn nháp, tải lại trang thì mất.
+
+- [ ] Kiểm lại 2027-01-08: đếm trong Lịch sử (chỉ đọc) số lần sửa phiếu và số lần phiếu đổi sang tháng khác từ ngày lên web, hỏi người nhập có phiếu nào nằm sai tháng không.

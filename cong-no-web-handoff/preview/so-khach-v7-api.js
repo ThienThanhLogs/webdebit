@@ -347,13 +347,13 @@
     // Sửa 13/11/2026: lệnh đang gửi (tới khi sổ đọc lại xong). Ai dựng số từ sổ (hộp Debit note) chờ settle() trước, để
     // bấm thẳng nút từ ô vừa gõ (ô lưu lúc mất tiêu điểm) vẫn thấy số vừa ghi.
     let inflight = null;
-    function send() {
+    function send(options) {
       // Còn `pending` sau khi gửi xong = chưa rõ kết quả: vẽ lại băng đầu sổ để hiện nút Thử lại (sending() đã tắt).
-      const run = track(sendOnce().finally(() => { if (inflight === run) inflight = null; if (pending) onSaving(); }));
+      const run = track(sendOnce(options).finally(() => { if (inflight === run) inflight = null; if (pending) onSaving(); }));
       inflight = run;
       return run;
     }
-    async function sendOnce() {
+    async function sendOnce({ gentle = false } = {}) {
       const sentKey = pending.body.idempotency_key;
       try {
         const response = await fetcher(pending.path, {
@@ -376,8 +376,9 @@
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
-        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
-        const readBack = await reloadAfterSave();
+        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này. `gentle`: lệnh của một ô
+        // vừa rời (ngày cấn trừ), người dùng thường đã sang gõ ô khác nên vẽ khi rảnh.
+        const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
         pending = null;
@@ -570,7 +571,7 @@
       return await runSeries();
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
-    async function submitOffset(action, fields) {
+    async function submitOffset(action, fields, { gentle = false } = {}) {
       if (queueRun) await queueRun;
       outcome = null;
       if (running) throw Error(busyText);
@@ -592,7 +593,7 @@
         : { customer_id: customerId, expected_version: snapshot.version };
       pending = { path: route[0], body: { ...head, idempotency_key: key(), ...intent } };
       outcome = null;
-      await send();
+      await send({ gentle });
       return outcome ?? { status: 'unknown' };
     }
     // Đọc sổ khách khác chỉ để lấy version và mã phiếu phía bên kia của cặp; không đổi snapshot của sổ đang mở.

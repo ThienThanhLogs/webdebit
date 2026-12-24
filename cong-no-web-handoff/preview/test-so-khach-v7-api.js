@@ -434,22 +434,6 @@ test('THANH-THANG-01 + SK-C1: month strip groups by year, empty months dimmed, o
   assert.deepEqual(strip(old.innerHTML), [['2025', true, ['T7', 'T8', ...empty(9, 12)]], ['2026', true, [...empty(1, 10), 'T11']]]);
 });
 
-test('saved receipt date shows future-date error in clicked cell', async () => {
-  const { root, listeners } = await livePage(ledger(1));
-  let onKey;
-  const input = { value: '21/10/2026', focus() {}, addEventListener(name, fn) { onKey = fn; } };
-  const error = { textContent: '' };
-  const cell = { dataset: { field: 'date', pid: 'PH-001' }, textContent: '20/10/2026', innerHTML: '',
-    classList: { contains: () => false }, querySelector(selector) {
-      if (selector === 'input,select') return null;
-      return selector === '.receipt-date-error' ? error : input;
-    } };
-  root.fetcher = async () => reply(422, { error: 'FUTURE_RECEIPT_DATE', message: 'Ngày trả không được sau hôm nay.' });
-  await listeners.click({ target: { closest: selector => selector === 'td.receipt[data-pid]' ? cell : null } });
-  await onKey({ key: 'Enter', preventDefault() {} });
-  assert.equal(error.textContent, 'Ngày trả không được sau hôm nay.');
-});
-
 test('real copy banner uses exact warning from GET', async () => {
   const { root } = await livePage({ ...ledger(1), real_copy: true });
   assert.equal(root.textContent, 'Dữ liệu thật · bản sao cô lập, chưa phải prod');
