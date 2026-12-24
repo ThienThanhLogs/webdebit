@@ -8,6 +8,7 @@ Bookings come from the booking group's messages, as on the Windows job: the bot 
 container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. A
 certificate already in the snapshot whose container has a booking its rows lack is read again once to take it.
 """
+import contextlib
 import hashlib
 import io
 import json
@@ -78,6 +79,16 @@ def read_text(pdf, dpi):
     return "\n".join(pages)
 
 
+def confirmed(first, second):
+    """Whether a second reading may replace one that failed its checks: it passes its own, makes and passes every check
+    the first failed, and contradicts nothing the first read. The certificate number keys the posted fee, so both must
+    have read the same one."""
+    return (second["status"] == "ok" and second["cert_no"] == first["cert_no"]
+            and first["containers"] in ([], second["containers"])
+            and first["total_vnd"] in (None, second["total_vnd"])
+            and all(second["checks"].get(name) for name, passed in first["checks"].items() if not passed))
+
+
 def extract(pdf, digest, chat):
     text = read_text(pdf, OCR_DPI)
     if parser.classify(text) != "certificate":
@@ -85,11 +96,12 @@ def extract(pdf, digest, chat):
     named = parser.CONT_TOKEN.findall(pdf.name.upper())
     cert = parser.parse_certificate(text, named)
     if cert["status"] != "ok":
-        second_text = read_text(pdf, SECOND_OCR_DPI)
-        second = parser.parse_certificate(second_text, named)
-        # It must pass every check itself and name the same certificate and containers; otherwise a person reads it.
-        if second["status"] == "ok" and all(not cert[key] or cert[key] == second[key] for key in ("cert_no", "containers")):
-            text, cert = second_text, second
+        # Without a confirmed second reading the first goes to a person, as it is.
+        with contextlib.suppress(subprocess.SubprocessError):
+            second_text = read_text(pdf, SECOND_OCR_DPI)
+            second = parser.parse_certificate(second_text, named)
+            if confirmed(cert, second):
+                text, cert = second_text, second
     document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
     rows = parser.link([document], chat)
     # A bill of lading alone does not identify a booking. A printed booking
@@ -168,9 +180,11 @@ def run(now=time.time):
         counts["downloads"] += 1
         digest = hashlib.sha256(data).hexdigest()
         failure = state["failed"].get(digest)
-        # Already in the snapshot: read again only for bookings its rows lack, once for each set of them.
+        # Already in the snapshot: read again only for bookings its rows lack, once for each set of them, or when it
+        # still needs a person, once for each version of the reading code.
         missing = missing_bookings(known[digest], chat) if digest in known else []
-        if digest in known and (not missing or state["relinked"].get(digest) == missing):
+        unread = digest in known and any(row.get("status") == "review" for row in known[digest])
+        if digest in known and (not (missing or unread) or state["relinked"].get(digest) == missing):
             counts["known"] += 1
             continue
         if digest in state["other"]:

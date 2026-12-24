@@ -138,6 +138,24 @@ class ImportDownloadsTests(unittest.TestCase):
         _, counts, _ = self.run_job(1000)
         self.assertEqual((len(self.read), counts["known"]), (2, 1))
 
+    def test_saved_certificate_that_needs_a_person_is_read_again_once_for_each_reading_code(self):
+        for name in ("0-broken.pdf", "1-other.pdf"):
+            (self.inbox / name).unlink()
+        self.snapshot.append({"sha256": hashlib.sha256(b"%PDF-2-certificate.pdf").hexdigest(),
+                              "container": "MAUU1000101", "bookings": [], "status": "review"})
+        code, counts, _ = self.run_job(1000)
+        self.assertEqual((code, self.read, counts["relinked"], len(self.received)), (0, ["2-certificate.pdf"], 1, 1))
+        _, counts, _ = self.run_job(1000)                       # still for a person: not read every five minutes
+        self.assertEqual((len(self.read), counts["known"]), (1, 1))
+        with mock.patch.object(imp, "reader_version", lambda: "other reader"):
+            self.run_job(1000)
+            self.run_job(1000)
+        self.assertEqual(len(self.read), 2)
+        self.snapshot[0]["status"] = "ok"
+        with mock.patch.object(imp, "reader_version", lambda: "third reader"):
+            self.run_job(1000)
+        self.assertEqual(len(self.read), 2)                     # a reading that passed is left alone
+
     def test_wait_doubles_up_to_a_day(self):
         waits = [next(t for t in range(0, 200000, 60) if imp.due({"at": 0, "count": n}, t)) for n in (1, 2, 3, 9)]
         self.assertEqual(waits, [HOUR, 2 * HOUR, 4 * HOUR, 24 * HOUR])
@@ -172,7 +190,9 @@ class ExtractTests(unittest.TestCase):
             read.append(dpi)
             return types.SimpleNamespace(tobytes=lambda _kind: str(dpi).encode())
 
-        def tesseract(_command, input, **_options):
+        def tesseract(_command, input, timeout, **_options):
+            if readings[int(input)] == "timeout":
+                raise imp.subprocess.TimeoutExpired("tesseract", timeout)
             return types.SimpleNamespace(stdout=input)
 
         def link(documents, _chat):
@@ -192,8 +212,8 @@ class ExtractTests(unittest.TestCase):
         return read, [(row["cert_no"], row["container"], row["amount_vnd"], row["status"]) for row in rows]
 
     @staticmethod
-    def cert(total, status="ok", cert_no="FAKE-1", containers=("MAUU1000101",)):
-        return {"cert_no": cert_no, "containers": list(containers), "total_vnd": total, "status": status}
+    def cert(total, status="ok", cert_no="FAKE-1", containers=("MAUU1000101",), **checks):
+        return {"cert_no": cert_no, "containers": list(containers), "total_vnd": total, "status": status, "checks": checks}
 
     def test_scan_that_passes_its_checks_is_read_once(self):
         # A second resolution misreads other scans: a reading that passed must never be replaced.
@@ -201,21 +221,32 @@ class ExtractTests(unittest.TestCase):
 
     def test_scan_that_fails_its_checks_is_read_again_sharper(self):
         for first in (self.cert(None, "review"), self.cert(11000, "review", containers=()),
-                      self.cert(None, "review", cert_no=None)):
+                      self.cert(11000, "review", cif=False), self.cert(None, "review", rate=True)):
             with self.subTest(first=first):
-                self.assertEqual(self.scan({200: first, 300: self.cert(11000)}),
+                self.assertEqual(self.scan({200: first, 300: self.cert(11000, cif=True)}),
                                  ([200, 300], [("FAKE-1", "MAUU1000101", 11000, "ok")]))
 
     def test_second_reading_that_fails_too_leaves_the_first_for_a_person(self):
         self.assertEqual(self.scan({200: self.cert(None, "review"), 300: self.cert(99, "review")}),
                          ([200, 300], [("FAKE-1", "MAUU1000101", None, "review")]))
 
-    def test_second_reading_that_names_another_certificate_or_container_is_not_used(self):
-        for second in (self.cert(11000, cert_no="FAKE"), self.cert(11000, containers=("MAUU1000102",)),
-                       self.cert(11000, containers=("MAUU1000101", "MAUU1000102"))):
-            with self.subTest(second=second):
-                self.assertEqual(self.scan({200: self.cert(None, "review"), 300: second}),
-                                 ([200, 300], [("FAKE-1", "MAUU1000101", None, "review")]))
+    def test_second_reading_that_contradicts_the_first_is_not_used(self):
+        unread, wrong_rate = self.cert(None, "review"), self.cert(11000, "review", rate=False)
+        for first, second in ((unread, self.cert(11000, cert_no="FAKE")),
+                              (unread, self.cert(11000, containers=("MAUU1000102",))),
+                              (unread, self.cert(11000, containers=("MAUU1000101", "MAUU1000102"))),
+                              (self.cert(None, "review", cert_no=None), self.cert(11000)),
+                              (wrong_rate, self.cert(77000, rate=True)),        # another total
+                              (wrong_rate, self.cert(11000))):                  # the failed check could not be made
+            with self.subTest(first=first, second=second):
+                self.assertEqual(self.scan({200: first, 300: second}),
+                                 ([200, 300], [(first["cert_no"], "MAUU1000101", first["total_vnd"], "review")]))
+
+    def test_second_reading_that_times_out_leaves_the_first_for_a_person(self):
+        self.assertEqual(self.scan({200: self.cert(None, "review"), 300: "timeout"}),
+                         ([200, 300], [("FAKE-1", "MAUU1000101", None, "review")]))
+        with self.assertRaises(imp.subprocess.TimeoutExpired):          # nothing was read: the job tries again later
+            self.scan({200: "timeout"})
 
     def test_pdf_that_is_not_a_certificate_is_read_once(self):
         self.assertEqual(self.scan({200: None}), ([200], []))
