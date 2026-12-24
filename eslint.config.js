@@ -71,6 +71,7 @@ module.exports = [
         DebitNoteXlsx: "readonly",
         DebitNotePrint: "readonly",
         DebitNoteV4: "readonly",
+        DebitNoteV4Bang: "readonly",
         DebitNoteV4Chu: "readonly",
         DebitNoteV4Xlsx: "readonly",
         CustomerLedgerWorkbench: "readonly",

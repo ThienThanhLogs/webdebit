@@ -57,6 +57,7 @@
     "debit-note-v4-chu.js",
     "debit-note-v4.js",
     "debit-note-v4-xlsx.js",
+    "debit-note-v4-bang.js",
     "so-khach-v7-debit-ui.js",
     "so-khach-v7-so-bang-gia.js",
     "so-khach-v7-price-ui.js",
