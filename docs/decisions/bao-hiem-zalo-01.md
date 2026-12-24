@@ -49,4 +49,8 @@ Chi tiết ở [mục điều chỉnh của spec](../../specs/v7-bao-hiem-zalo.m
 
 **Đọc lại giấy trượt phép kiểm (24/12/2026, người dùng, chat: "Fix the reader").** Giấy scan đọc ở 200 dpi mà không qua phép kiểm của chính nó thì đọc lại một lần ở 300 dpi; chỉ nhận lần hai khi nó qua đủ phép kiểm và không trái lần đầu. Luật ghi phí không đổi. ĐÃ TRIỂN KHAI, ĐÃ KIỂM CHỨNG trên `hao` cùng ngày ([nhật ký](../deploys/2026-12-24-doc-lai-giay-bao-hiem.md)).
 
+**Booking lấy từ số vận đơn (24/12/2026, người dùng, chat).** Một giấy đọc đủ số tiền nhưng nhóm Zalo không có booking của container đó, trong khi số vận đơn in trên giấy chính là booking của chuyến, thêm bốn chữ mã hãng ở đầu. Claude nêu luật "container trùng và số vận đơn là số booking của chuyến có thêm chữ ở đầu", nói rõ máy sẽ tự ghi phí cho giấy đó; người dùng trả lời "and also, add the rule". Vẫn cần trùng cả container lẫn booking ở đúng một chuyến; các điều kiện ghi phí khác không đổi. Số vận đơn chỉ khác booking ở chữ số cuối (COSCO) thì chưa nhận, chờ người dùng chọn. ĐÃ CHỐT, chưa triển khai. Chi tiết và số đo ở [bước nhập của spec](../../specs/v7-bao-hiem-zalo.md#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026).
+
+- [ ] Kiểm lại 2027-01-14: đếm phí Bảo hiểm máy ghi (người làm `zalo-insurance`) từ 24/12/2026 cho giấy không có booking từ Zalo, và có phí nào bị người sửa hay xóa không; có phí sai chuyến thì bỏ luật.
+
 Không đổi DB, quyền hay luật phân bổ. `hao` chỉ nhận bản gọn của giấy (số giấy, container, booking, số tiền, ngày, trạng thái) và PDF, không nhận tên hay mã số thuế; từ F2 thêm cặp container–booking tách từ tin nhóm booking.

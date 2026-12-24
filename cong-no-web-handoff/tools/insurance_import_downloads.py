@@ -5,8 +5,9 @@ day before the next try and never holds back the others. A PDF that is not a cer
 once per PDF for each version of the reading code instead of every five minutes.
 
 Bookings come from the booking group's messages, as on the Windows job: the bot channel keeps the
-container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. A
-certificate already in the snapshot whose container has a booking its rows lack is read again once to take it.
+container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. The
+certificate itself adds the booking that its label or its bill of lading names. A certificate already in the snapshot
+whose container has a booking message its rows lack is read again once to take it.
 """
 import contextlib
 import hashlib
@@ -33,6 +34,7 @@ INBOX = Path("/srv/v7/zalo-giay")   # v7zalokenh writes, the aohanh group reads
 SEED = "webdebit-insurance/bookings-seed.json"
 CONTAINER = re.compile(r"[A-Z]{4}\d{7}")
 BOOKING = re.compile(r"[A-Z0-9]{6,}")
+BILL_OF_LADING = re.compile(r"[A-Z]{4}([A-Z0-9]{8,})")   # carrier code, then its number; a container has only 7 after it
 RETRY_SECONDS = 3600
 RETRY_LIMIT_SECONDS = 86400
 # Tesseract drops or swaps digits of clearly printed amounts, on different scans at each resolution: no single one reads
@@ -104,10 +106,13 @@ def extract(pdf, digest, chat):
                 text, cert = second_text, second
     document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
     rows = parser.link([document], chat)
-    # A bill of lading alone does not identify a booking. A printed booking
-    # label counts as well; the posting worker independently checks the ledger match.
+    # A printed booking label counts as well, and so does a bill of lading that is the booking number behind the
+    # carrier's four letters. Neither identifies a trip alone: the web and the posting worker still ask for one trip
+    # with both this container and this booking, so a bill the carrier numbered on its own matches nothing.
     printed = {b.upper() for b in re.findall(
         r"(?im)\b(?:Booking|BKG)\s*(?:No\.?|number|#)\s*[:|]\s*([A-Z0-9][A-Z0-9-]{5,30})\b", text)}
+    if bill := BILL_OF_LADING.fullmatch(cert.get("bl_no") or ""):
+        printed.add(bill[1])
     for row in rows:
         row["chat_bookings"] = sorted(set(row["chat_bookings"]) | printed)
     return build_rows({"schema_version": 1, "rows": rows})
