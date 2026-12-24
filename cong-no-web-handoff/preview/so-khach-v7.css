@@ -351,7 +351,7 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .price-confirm-list th,.price-confirm-list td{padding:5px 14px 5px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .price-confirm-list th{font-size:14px;font-weight:600;color:var(--ink-2)}.price-confirm-list .num{text-align:right}
 .price-panel.confirm .price-actions{margin-top:12px}
-/* Khung Bảng giá (BANG-GIA-07): một bảng, giá khách và giá TT hai màu. Ghim mép trên và mọi câu báo ở chân khung: đang gõ thì
+/* Khung Bảng giá (BANG-GIA-07): một bảng, mỗi đợt một khối, trong khối là giá khách và giá TT. Ghim mép trên và mọi câu báo ở chân khung: đang gõ thì
    hàng dưới tay không nhảy. contain:inline-size để câu dài không kéo rộng khung: bề rộng do bảng quyết định. */
 .price-table-dialog{--pm-top:clamp(12px,calc((100vh - 700px)/2),96px);position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:var(--pm-top);background:var(--scrim)}
 .price-table-dialog[hidden]{display:none}
@@ -377,17 +377,16 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .price-table-panel .pm-link{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:0;background:none;color:var(--accent-ink)}
 .price-table-panel :is(.pm-icon,.pm-link):hover{background:var(--accent-soft)}
 .price-grow{flex:1}
-/* Chú thích: ô vuông cùng màu với đầu cột. */
+/* Ai trả giá nào. */
 .pm-who{margin:0 var(--pm-pad) 12px}
 .pm-who div{display:flex;align-items:center;gap:10px;min-height:32px}
-.pm-who dt{display:flex;flex:none;align-items:center;gap:10px;width:112px;font-weight:600}
-.pm-who dt::before{content:"";width:16px;height:16px;border-radius:var(--radius-sm);background:var(--nav)}.pm-who dt.tt::before{background:var(--accent-ink)}
+.pm-who dt{flex:none;width:84px;font-weight:600}.pm-who dt.tt{color:var(--accent-ink)}
 .pm-who dd{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm-outside{display:flex;align-items:center;gap:12px;margin:0 var(--pm-pad) 12px;padding:4px 4px 4px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);font-size:15px}
 .pm-outside>span{flex:1;min-width:0}.price-table-panel .pm-outside button{min-height:40px;padding:0 12px}
 .pm-miss{padding:3px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);box-shadow:0 0 0 1px var(--warning);color:var(--warning);font-size:15px;font-style:normal;font-weight:600}
 .pm-bad{color:var(--critical-ink);font-style:normal}
-/* Bảng: mỗi loại giá một khối, giữa hai khối là một khe trắng. */
+/* Bảng: mỗi đợt một khối, giữa hai khối là một khe trắng; cột giá TT luôn nền xanh nhạt để nhìn dọc qua các đợt. */
 .pm-scroll{flex:0 1 auto;min-height:0;overflow:auto;padding:0 var(--pm-pad) 20px}
 .pm-scroll:has(+.pm-more){padding-bottom:4px}
 /* Hàng "So với trước" ghim đáy: chừa chỗ bằng margin, không thì các hàng dưới lộ ra ở khoảng đệm. */
@@ -402,17 +401,15 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-grid .pn{padding:0 12px 0 0}
 .pm-grid .pm-gap{width:10px;min-width:10px;padding:0;border:0;background:var(--surface)}
 .pm-grid thead .pm-top{padding-top:9px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;font-weight:600;line-height:22px;text-align:center}
-.pm-view thead .pm-top[colspan="1"]{text-align:right}.pm-edit thead .pm-top{padding-bottom:7px}
-.pm-grid thead .khach.now{background:var(--nav);color:#fff}.pm-grid thead .tt.now{background:var(--accent-ink);color:#fff}
-.pm-grid thead .old{background:var(--line)}.pm-grid thead .future{background:var(--ask)}
-.pm-grid thead .pm-from{padding:0 4px 4px 0;text-align:right}
-.price-table-panel .pm-period{min-height:28px;padding:0 10px;border:0;background:none;color:inherit;font-size:14px;font-weight:400}
+.pm-view thead .pm-top{padding:0 4px}.pm-edit thead .pm-top{padding-bottom:7px}
+.pm-grid thead .pm-top:is(.now,.khach){background:var(--nav);color:#fff}.pm-edit thead .pm-top.tt{background:var(--accent-ink)}
+.pm-grid thead .pm-top.old{background:var(--line)}.pm-grid thead .pm-top:is(.future,.wrong){background:var(--ask)}
+.pm-grid thead .pm-kind{padding-top:6px;padding-bottom:6px;font-size:15px;font-weight:600}.pm-view .tt{background:var(--accent-soft)}.pm-view thead .tt{color:var(--accent-ink)}
+.price-table-panel .pm-period{width:100%;min-height:36px;padding:0 6px;border:0;background:none;color:inherit;font-size:15px;font-weight:400}
 .price-table-panel .pm-period:hover{background:none;text-decoration:underline}
 .price-table-panel thead .now .pm-period:focus-visible{outline-color:#fff;outline-offset:-3px}
-.pm-view :is(tbody,tfoot) .pm-next{border-left:1px solid var(--line)}
 .pm-view .pm-cell{cursor:pointer}
 .pm-view tbody :is(.now,.future){font-size:18px;font-weight:600}
-.pm-view :is(tbody,tfoot) .tt.now{background:var(--accent-soft)}.pm-view :is(tbody,tfoot) .old{background:var(--col-head)}
 .pm-view tbody tr:hover>:not(.pm-gap){background:var(--ask)}
 .pm-view .pm-cell:hover{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .pm-view tfoot{position:sticky;bottom:0;z-index:2}.pm-view tfoot :is(th,td){border-top:2px solid var(--line);font-size:14px}.pm-view tfoot .pm-gap{border-top:0}
@@ -474,7 +471,7 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-more{padding-top:0;padding-bottom:4px}.price-foot{padding-top:8px;padding-bottom:8px}.pm-ships .pm-tick{min-height:40px}}
 @media (max-width:760px){.price-table-panel{--pm-pad:14px}
 .pm-grid :is(th,td){padding:0 5px 0 4px}.pm-grid .pm-gap{width:5px;min-width:5px}.pm-view tbody :is(.now,.future){font-size:16px}.pm-view tbody .old{font-size:15px}
-.pm-grid :is(.pk,.pn){padding-right:6px}.price-table-panel .pm-period{padding:0 2px;font-size:13px}.pm-grid thead .pm-from{padding-right:3px}
+.pm-grid :is(.pk,.pn){padding-right:6px}.price-table-panel .pm-period{padding:0 2px}
 .pm-edit .pm-was{min-width:0}.pm-edit .pm-will{width:122px;min-width:122px;padding:0 5px}.pm-edit thead .pm-will{padding-right:13px}.pm-edit .pm-diff{min-width:112px}
 .price-table-panel .pm-in{padding:0 7px;font-size:16px}.price-table-panel .pm-text[data-f]{width:120px;padding:0 8px}
 .price-table-panel .pm-date{width:124px}.price-table-panel .price-foot button{padding:0 14px}.rv-facts{font-size:15px}.rv-facts dt{width:128px}}

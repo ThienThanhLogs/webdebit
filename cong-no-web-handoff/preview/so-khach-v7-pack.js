@@ -10527,20 +10527,29 @@ const SoKhachV7SoBangGia = (() => {
     if (removed.length) lines.push(['Về giá khách', removed.join(', ')]);
     return { lines, rows, same };
   }
-  return { keyOf, lookalike, tableChanges };
+  const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
+  // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
+  // hai loại giá đổi khác ngày nhau. ranges của đoạn là các đợt phủ trọn đoạn đó, đợt bắt đầu muộn nhất trước. to = null là còn dùng.
+  function spansOf(ranges) {
+    const cuts = [...new Set(ranges.flatMap(({ from, to }) => to ? [from, addDays(to, 1)] : [from]))].sort();
+    return cuts.map((from, i) => ({ from, to: cuts[i + 1] ? addDays(cuts[i + 1], -1) : null,
+      ranges: ranges.filter(item => item.from <= from && (!item.to || item.to >= from)).sort((a, b) => b.from.localeCompare(a.from)) }))
+      .filter(span => span.ranges.length).reverse();
+  }
+  return { keyOf, lookalike, tableChanges, addDays, spansOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 ;
 /* Sổ khách V7 bản live — Bảng giá theo ngày hiệu lực (BANG-GIA-01, specs/v7-bang-gia-hieu-luc.md, giai đoạn 2).
- * Khung Bảng giá mở ra để đọc: nơi đi × đợt giá, giá khách và giá TT hai màu (BANG-GIA-05, BANG-GIA-07,
+ * Khung Bảng giá mở ra để đọc: nơi đi × đợt giá, mỗi đợt có giá khách và giá TT cạnh nhau (BANG-GIA-05, BANG-GIA-07,
  * specs/v7-bang-gia-ma-tran.md); đổi giá, ai tính giá TT và xem lại là từng màn riêng;
  * nút "Điền giá theo bảng (N chuyến)" và chữ nhỏ ở ô Đơn giá. Server tra giá và ghi; trang không tự tính giá hay cộng tiền.
  * Nạp trước so-khach-v7-ui.js, dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
-  const { keyOf, lookalike, tableChanges } = SoKhachV7SoBangGia;   // so tên và so hai bảng giá: so-khach-v7-so-bang-gia.js
+  const { keyOf, lookalike, tableChanges, addDays, spansOf } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
   const TIER = { khach: 'giá khách', tt: 'giá TT' };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
@@ -10686,7 +10695,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
 
   // ---- Khung Bảng giá (BANG-GIA-05, BANG-GIA-07, specs/v7-bang-gia-ma-tran.md) ----
-  // Mở ra là một bảng chỉ để đọc (view): hàng là cặp Nơi đi · Nơi đến, mỗi loại giá một khối màu, các đợt cạnh nhau, mới nhất trước.
+  // Mở ra là một bảng chỉ để đọc (view): hàng là cặp Nơi đi · Nơi đến, mỗi đợt một khối, trong khối là giá khách rồi giá TT, mới nhất trước.
   // Bấm "Đổi giá" hay bấm một số mới có ô gõ (edit), mỗi lúc một đợt; ships là ai tính giá TT; cuối cùng là bước xem lại.
   // Bốn màn vẽ từ cùng `form`; lưu vẫn gửi cả bảng trong một lệnh. Trang chỉ sắp xếp và kiểm dạng dữ liệu; tra giá, đổi giá
   // chuyến và tiền do server (BANG-GIA-02).
@@ -10723,7 +10732,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
     return date.toISOString().slice(0, 10);
   }
-  const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   // Giá gõ/dán: "60,000,000", "60.000.000" hoặc "60000000"; trống hoặc "-" là chưa có giá (không phải 0). Sai thì throw.
   function priceOf(text) {
@@ -10965,67 +10973,71 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     updateGrid();
   }
 
-  // Màn đọc. Hai đợt liền ngày mà loại giá này y hệt thì chung một cột: giá khách ít đổi nên thường chỉ còn một cột.
-  function columnsOf(tier) {
-    const columns = [];
-    for (const period of sorted().reverse()) {
-      if (!form.rows.some(row => String(cellOf(row, period)[tier]).trim())) continue;
-      const newer = columns.at(-1), start = newer && isoOf(newer.from);
-      if (start && String(period.to).trim() && isoOf(period.to) === addDays(start, -1)
-        && form.rows.every(row => priceTidy(cellOf(row, period)[tier]) === priceTidy(cellOf(row, newer.period)[tier]))) {
-        if (stateOf(period) === 'now') newer.period = period;   // bấm cột gộp thì sửa đợt đang dùng
-        Object.assign(newer, { from: period.from, merged: true });
-      } else columns.push({ tier, period, from: period.from, to: period.to, merged: false });
+  // Màn đọc: mỗi khối là một khoảng ngày mà không giá nào đổi. at: đợt đang giữ giá của một ô; ô trống thì đợt mới nhất phủ khoảng đó.
+  // Đợt có ngày sai (vừa dán) đứng đầu, thành khối riêng. Hai khối liền ngày mà giá y hệt thì chung một khối.
+  function blocksOf() {
+    const dated = [], blocks = [];
+    const add = (from, to, state, periods) => {
+      const at = (row, tier) => periods.find(period => String(cellOf(row, period)[tier]).trim()) ?? periods[0];
+      const text = (row, tier) => String(cellOf(row, at(row, tier))[tier]).trim();
+      if (!form.rows.some(row => TIERS.some(tier => text(row, tier)))) return;
+      const newer = blocks.at(-1);
+      if (newer && newer.state !== 'wrong' && to && isoOf(newer.from) === addDays(isoOf(to), 1) && form.rows.every(row => TIERS.every(tier => priceTidy(text(row, tier)) === priceTidy(newer.text(row, tier))))) {
+        newer.from = from;
+        if (state === 'now') Object.assign(newer, { state, periods, at });   // bấm khối gộp thì sửa đợt đang dùng
+      } else blocks.push({ from, to, state, periods, at, text });
+    };
+    for (const period of form.periods) {
+      const from = isoOf(period.from), to = String(period.to).trim() ? isoOf(period.to) : '';
+      if (from && to !== null && (!to || to >= from)) dated.push({ from, to, period }); else add(period.from, period.to, 'wrong', [period]);
     }
-    return columns;
+    for (const span of spansOf(dated)) { const range = { from: dmy(span.from), to: dmy(span.to) }; add(range.from, range.to, stateOf(range), span.ranges.map(item => item.period)); }
+    return blocks;
   }
   // Một cột so với giá liền trước của từng nơi đi: cùng một mức thì nói mức đó, không thì nói mấy nơi đổi.
-  function changeNote(columns, column) {
-    const older = columns.slice(columns.indexOf(column) + 1), changes = [];
-    let priced = 0;
-    for (const row of form.rows) {
-      const is = valueOf(row, column.period, column.tier);
-      if (is == null) continue;
-      priced += 1;
-      const before = older.find(item => valueOf(row, item.period, column.tier) != null);
-      if (before) changes.push(model.priceTableChange(valueOf(row, before.period, column.tier), is));
-    }
-    if (!changes.length) return column.merged ? 'Không đổi' : '';
-    if (changes.length === priced && changes.every(change => change === changes[0])) return changeText(changes[0]);
+  function changeNote(blocks, block, tier) {
+    const older = blocks.slice(blocks.indexOf(block) + 1), priced = form.rows.filter(row => digits(block.text(row, tier)) != null);
+    const changes = priced.flatMap(row => {
+      const before = older.find(item => digits(item.text(row, tier)) != null);
+      return before ? [model.priceTableChange(digits(before.text(row, tier)), digits(block.text(row, tier)))] : [];
+    });
+    if (!changes.length) return '';
+    if (changes.length === priced.length && changes.every(change => change === changes[0])) return changeText(changes[0]);
     const n = changes.filter(change => change !== 0n).length;
     return n ? `Đổi ${n} nơi` : 'Không đổi';
   }
   function viewScreen() {
     if (!form.periods.length) return head('Bảng giá') + helpBox();
-    const all = TIERS.map(columnsOf).filter(columns => columns.length);
-    // Mặc định: giá đang dùng và các đợt gần nhất, giá TT ba đợt, giá khách hai; bảng chỉ có một loại giá thì ba.
-    const shown = ui.showAll ? all : all.map((columns, i) => columns.slice(0, Math.max(columns.findLastIndex(item => stateOf(item) === 'now') + 1, all.length > 1 && i === 0 ? 2 : 3)));
-    const hidden = Math.max(...all.map((columns, i) => columns.length - shown[i].length));
-    const blocks = shown.flatMap((columns, i) => ['future', 'now', 'old'].map(state => ({ tier: columns[0].tier, state, all: all[i], columns: columns.filter(item => stateOf(item) === state) }))).filter(block => block.columns.length);
-    const eachColumn = draw => blocks.map(block => GAP + block.columns.map((column, i) => draw(column, `${block.tier} ${block.state}${i ? ' pm-next' : ''}`, block)).join('')).join('');
-    // "Chưa có" chỉ ở giá đang dùng, khi không đợt đang dùng nào khác giữ giá của hàng. Hàng có nơi đến riêng mà cả hai loại giá
-    // đều trống thì chuyến lấy giá chung của nơi đi (BANG-GIA-04), không phải thiếu.
-    const inUse = form.periods.filter(period => stateOf(period) === 'now');
-    const missing = (row, tier) => !inUse.some(period => valueOf(row, period, tier) != null) && (!keyOf(row.den) || inUse.some(period => hasPrice(form.cells.get(cellKey(row, period)))));
-    const cell = (row, column, block) => {
-      const text = cellOf(row, column.period)[column.tier], value = digits(text);
+    const all = blocksOf(), tiers = TIERS.filter(tier => all.some(block => form.rows.some(row => block.text(row, tier)))), two = tiers.length > 1;
+    // Mặc định ba đợt gần nhất; màn hẹp mà có hai loại giá thì hai đợt, vừa khung không phải cuộn ngang.
+    const blocks = ui.showAll ? all : all.slice(0, Math.max(all.findLastIndex(block => block.state === 'now') + 1, two && window.innerWidth <= 760 ? 2 : 3));
+    const hidden = all.length - blocks.length;
+    const eachColumn = draw => blocks.map(block => GAP + tiers.map(tier => draw(block, tier, `${tier} ${block.state}`)).join('')).join('');
+    // "Chưa có" chỉ ở đợt đang dùng. Hàng có nơi đến riêng mà cả hai loại giá đều trống thì chuyến lấy giá chung của nơi đi
+    // (BANG-GIA-04), không phải thiếu.
+    const cell = (row, block, tier) => {
+      const text = block.text(row, tier), value = digits(text);
       if (value != null) return priceHtml(value);
-      if (String(text).trim()) return `<em class="pm-bad">${escape(text)}</em>`;
-      return block.state === 'now' && missing(row, column.tier) ? '<em class="pm-miss">Chưa có</em>' : '—';
+      if (text) return `<em class="pm-bad">${escape(text)}</em>`;
+      return block.state === 'now' && (!keyOf(row.den) || TIERS.some(one => block.text(row, one))) ? '<em class="pm-miss">Chưa có</em>' : '—';
     };
-    const notes = new Map(blocks.flatMap(block => block.columns.map(column => [column, changeNote(block.all, column)])));
-    const names = 1 + (ui.den ? 1 : 0);
+    // Bấm đầu khối là sửa cả đợt; hai loại giá đến từ hai đợt khác ngày thì chỉ sửa loại giá của đợt mới hơn.
+    const top = block => {
+      const own = tiers.filter(tier => form.rows.some(row => block.text(row, tier) && block.at(row, tier) === block.periods[0]));
+      return `<td class="pm-gap" rowspan="${two ? 2 : 1}"></td><th class="pm-top ${block.state}" colspan="${tiers.length}"><button type="button" class="pm-period" data-per="${block.periods[0].uid}" data-gia="${own.length === 1 ? own[0] : ''}" title="Sửa đợt này">${{ now: '<b>Đang dùng</b> ', future: '<b>Sắp dùng</b> ' }[block.state] ?? ''}${escape(periodLabel(block))}</button></th>`;
+    };
+    const notes = eachColumn((block, tier, cls) => `<td class="num ${cls}">${changeNote(all, block, tier)}</td>`);
     const older = hidden || ui.showAll ? `<div class="pm-more"><button type="button" class="pm-link pm-older">${hidden ? `Xem ${hidden} đợt cũ hơn` : 'Ẩn bớt đợt cũ'}</button></div>` : '';
+    const names = (text, cls) => `<th class="${cls}" rowspan="${two ? 2 : 1}">${text}</th>`;
     return `${head('Bảng giá', '<button type="button" class="price-new-open primary">Đổi giá</button>')}${hasTt() ? whoBox() : ''}${outsideStrip()}
-      <div class="pm-scroll"><table class="pm-grid pm-view"><thead><tr><th class="pk" rowspan="2">Nơi đi</th>${ui.den ? '<th class="pn" rowspan="2">Nơi đến</th>' : ''}${blocks.map(block =>
-        `<td class="pm-gap" rowspan="2"></td><th class="pm-top ${block.tier} ${block.state}" colspan="${block.columns.length}">${NAME[block.tier]}${{ future: ' sắp dùng', now: '', old: ' cũ' }[block.state]}</th>`).join('')}</tr>
-        <tr>${blocks.map(block => block.columns.map((column, i) => `<th class="pm-from ${block.tier} ${block.state}${i ? ' pm-next' : ''}"><button type="button" class="pm-period" data-per="${column.period.uid}" data-gia="${block.tier}" title="Sửa đợt này" aria-label="Sửa ${TIER[block.tier]} ${escape(periodLabel(column))}">${escape(periodLabel(column))}</button></th>`).join('')).join('')}</tr></thead>
-        <tbody>${form.rows.filter(used).map(row => `<tr><th class="pk" scope="row">${escape(row.kho)}</th>${ui.den ? `<td class="pn">${escape(row.den)}</td>` : ''}${eachColumn((column, cls, block) =>
-          `<td class="pm-cell num ${cls}" data-row="${row.uid}" data-per="${column.period.uid}" data-gia="${column.tier}" title="Bấm để sửa">${cell(row, column, block)}</td>`)}</tr>`).join('')}</tbody>
-        ${[...notes.values()].some(Boolean) ? `<tfoot><tr><th scope="row" colspan="${names}">So với trước</th>${eachColumn((column, cls) => `<td class="num ${cls}">${notes.get(column)}</td>`)}</tr></tfoot>` : ''}</table></div>${older}`;
+      <div class="pm-scroll"><table class="pm-grid pm-view"><thead><tr>${names('Nơi đi', 'pk')}${ui.den ? names('Nơi đến', 'pn') : ''}${blocks.map(top).join('')}</tr>
+        ${two ? `<tr>${blocks.map(block => tiers.map(tier => `<th class="pm-kind num ${tier} ${block.state}">${NAME[tier]}</th>`).join('')).join('')}</tr>` : ''}</thead>
+        <tbody>${form.rows.filter(used).map(row => `<tr><th class="pk" scope="row">${escape(row.kho)}</th>${ui.den ? `<td class="pn">${escape(row.den)}</td>` : ''}${eachColumn((block, tier, cls) =>
+          `<td class="pm-cell num ${cls}" data-row="${row.uid}" data-per="${block.at(row, tier).uid}" data-gia="${tier}" title="Bấm để sửa">${cell(row, block, tier)}</td>`)}</tr>`).join('')}</tbody>
+        ${all.length > 1 ? `<tfoot><tr><th scope="row" colspan="${ui.den ? 2 : 1}">So với trước</th>${notes}</tr></tfoot>` : ''}</table></div>${older}`;
   }
-  // Chú thích hai màu, cũng là chỗ nói ai trả giá nào.
-  const whoBox = () => `<dl class="pm-who"><div><dt class="khach">Giá khách</dt><dd>Mọi shipper</dd></div>
+  // Ai trả giá nào; chữ xanh của giá TT là màu cột giá TT ở bảng.
+  const whoBox = () => `<dl class="pm-who"><div><dt>Giá khách</dt><dd>Mọi shipper</dd></div>
     <div><dt class="tt">Giá TT</dt><dd title="${escape(form.ships.join(', '))}">${form.ships.length ? `Riêng ${escape(form.ships.join(', '))}` : '<em class="pm-miss">Chưa chọn shipper</em>'}</dd><button type="button" class="pm-link price-ship-open" aria-label="Sửa shipper tính giá TT">Sửa</button></div></dl>`;
   // Dải "nơi đi ngoài bảng" (BANG-GIA-05, người dùng chốt 13/11/2026): chuyến chưa có giá vì server tra ra UNKNOWN_LOCATION,
   // gom theo nơi đi chưa có hàng trên lưới. Nút chỉ thêm hàng trống để gõ giá; không tự điền giá, không ghi gì cho tới khi lưu.

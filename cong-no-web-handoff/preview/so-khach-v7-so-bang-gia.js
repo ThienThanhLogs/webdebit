@@ -53,7 +53,16 @@ const SoKhachV7SoBangGia = (() => {
     if (removed.length) lines.push(['Về giá khách', removed.join(', ')]);
     return { lines, rows, same };
   }
-  return { keyOf, lookalike, tableChanges };
+  const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
+  // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
+  // hai loại giá đổi khác ngày nhau. ranges của đoạn là các đợt phủ trọn đoạn đó, đợt bắt đầu muộn nhất trước. to = null là còn dùng.
+  function spansOf(ranges) {
+    const cuts = [...new Set(ranges.flatMap(({ from, to }) => to ? [from, addDays(to, 1)] : [from]))].sort();
+    return cuts.map((from, i) => ({ from, to: cuts[i + 1] ? addDays(cuts[i + 1], -1) : null,
+      ranges: ranges.filter(item => item.from <= from && (!item.to || item.to >= from)).sort((a, b) => b.from.localeCompare(a.from)) }))
+      .filter(span => span.ranges.length).reverse();
+  }
+  return { keyOf, lookalike, tableChanges, addDays, spansOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;

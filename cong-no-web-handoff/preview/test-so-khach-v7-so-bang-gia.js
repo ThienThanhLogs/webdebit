@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, spansOf } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -29,4 +29,13 @@ test('bảng giá đổi gì: xóa một đợt và bỏ ngày kết thúc đề
   const { lines, rows } = tableChanges(table(['2026-09-01', '2026-10-31'], ['2026-11-01', null]), table(['2026-09-01', null]));
   assert.deepEqual(lines, [['Đợt từ 01/09/2026', 'còn dùng, bỏ ngày kết thúc'], ['Xóa đợt', 'từ 01/11/2026']]);
   assert.deepEqual(rows.map(row => [row.from, row.was, row.is]), [['2026-11-01', '5000000', null]]);
+});
+
+test('cắt trục ngày: mỗi đoạn mới nhất trước kèm các đợt phủ trọn đoạn; hai loại giá đổi khác ngày thì cắt ở cả hai chỗ; ngày không ai có giá thì bỏ', () => {
+  const cut = list => spansOf(list).map(({ from, to, ranges }) => [from, to, ranges.map(item => item.id).join('')]);
+  assert.deepEqual(cut([]), []);
+  assert.deepEqual(cut([{ id: 'a', from: '2026-09-01', to: '2026-10-09' }, { id: 'b', from: '2026-10-10', to: '' }]), [['2026-10-10', null, 'b'], ['2026-09-01', '2026-10-09', 'a']]);
+  assert.deepEqual(cut([{ id: 'k', from: '2026-09-01', to: '' }, { id: 't', from: '2026-10-10', to: '2026-12-31' }]),
+    [['2027-01-01', null, 'k'], ['2026-10-10', '2026-12-31', 'tk'], ['2026-09-01', '2026-10-09', 'k']]);
+  assert.deepEqual(cut([{ id: 'a', from: '2026-01-01', to: '2026-02-28' }, { id: 'b', from: '2026-04-01', to: '2026-04-30' }]), [['2026-04-01', '2026-04-30', 'b'], ['2026-01-01', '2026-02-28', 'a']]);
 });
