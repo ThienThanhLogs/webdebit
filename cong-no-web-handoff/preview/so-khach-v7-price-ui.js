@@ -294,9 +294,9 @@
   const editedCell = (row, period, tier) => priceTidy(cellOf(row, period)[tier]) !== priceTidy((form.base.get(cellKey(row, period)) ?? {})[tier]);
   const editedCount = (periods = form.periods) => { let n = 0; for (const period of periods) for (const row of form.rows) for (const tier of TIERS) if (editedCell(row, period, tier)) n += 1; return n; };
   const dirty = () => form && !loading && !failed && shapeOf(form) !== savedShape;
-  // Từ lúc rời màn đọc đã gõ gì chưa. Đợt mới vừa chép giá thì chưa tính là gõ, đổi tên nơi đi thì có.
+  // Từ lúc rời màn đọc đã gõ gì chưa. Đợt mới vừa chép giá thì chưa tính là gõ; đổi tên nơi đi, đổi shipper thì có.
   const renamed = () => ui.before.rows.some(was => keyOf(was.kho) !== keyOf(form.rows.find(row => row.uid === was.uid)?.kho));
-  const typed = () => (freshOne() ? editedCount([freshOne()]) > 0 || renamed() : shapeOf(form) !== shapeOf(ui.before));
+  const typed = () => (freshOne() ? editedCount([freshOne()]) > 0 || renamed() || [...form.ships].sort().join() !== [...ui.before.ships].sort().join() : shapeOf(form) !== shapeOf(ui.before));
 
   // Gõ đúng ngày bắt đầu của đợt đang dùng là sửa chính đợt đó, không phải thêm đợt.
   function sameDay(fresh) {
@@ -399,8 +399,8 @@
   }
   // Hủy hay mũi tên quay lại: về màn trước. Ở màn đọc (bảng vừa dán, chưa lưu) là bỏ phần đã dán.
   function back() {
-    if (ui.screen === 'ships' && ui.asked === 'edit') {   // hủy câu hỏi là bỏ câu trả lời, kẻo thôi giá TT rồi mà shipper vừa tích vẫn lưu
-      form.ships = [...ui.before.ships];
+    if (ui.screen === 'ships' && ui.asked === 'edit') {   // hủy câu hỏi là bỏ câu trả lời; máy chỉ hỏi khi chưa có shipper nào
+      form.ships = [];
       Object.assign(ui, { screen: 'edit', asked: '' }); bar = null; render(); focusTitle(); return;
     }
     const drop = () => { form = ui.screen === 'view' ? fromServer(original) : ui.before; bar = null; showView(); };

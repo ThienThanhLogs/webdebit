@@ -50,6 +50,10 @@ test('giá TT không áp cho ai: chỉ giá TT bắt đầu hay đổi mà chưa
   assert.equal(asks(['2026-09-01', '2026-10-09', now[1]], ['2026-10-10', null, now[0]]), true, 'giá TT dời sang ngày khác');
   const two = (a, b) => table([], ['2026-10-10', null, ['NOI A', 'tt', a], ['NOI B', 'tt', b]]);
   assert.equal(ttForNobody(two('70', '72'), two('72', '70')), true, 'hai nơi đổi giá TT cho nhau');
+  const one = (...rates) => table([], ['2026-10-10', null, ...rates]);
+  assert.equal(ttForNobody(two('70', '72'), one(['NOI B', 'tt', '70'])), true, 'bỏ một nơi, nơi đã có đổi sang đúng giá đó');
+  assert.equal(ttForNobody(one(...now, ['NOI B', 'khach', '50']), one(now[0], ['NOI B', 'khach', '50'], ['NOI B', 'tt', '70'])), true, 'dời giá TT sang nơi đã có trong bảng');
+  assert.equal(ttForNobody(old, one(now[0], ['NOI B', 'tt', '70'])), true, 'nơi cũ còn trong bảng thì không phải đổi tên');
 });
 
 test('bảng giá đổi gì: giá đang dùng bị dừng, giá đã hết hạn dùng lại, và ngày kết thúc đổi ở đợt trùng ngày bắt đầu đều phải nói ra', () => {

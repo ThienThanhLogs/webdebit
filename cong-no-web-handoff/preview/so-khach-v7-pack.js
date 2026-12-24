@@ -10583,11 +10583,12 @@ const SoKhachV7SoBangGia = (() => {
     return { lines, rows };
   }
   // Bảng sắp gửi có giá TT bắt đầu hay đổi mà không shipper nào tính giá TT: giá đó không áp cho chuyến nào, phải hỏi trước khi lưu.
-  // Đổi tên nơi đi thì giá TT cũ chỉ sang tên mới, không phải giá mới.
+  // Đổi tên nơi đi thì giá TT cũ chỉ sang tên mới, không phải giá mới: tên cũ không còn trong bảng, tên mới chưa từng có.
   function ttForNobody(before, after) {
     if (after.tt_shippers.length) return false;
     const rows = tableChanges(before, after).rows.filter(row => row.tier === 'tt');
-    return rows.some(row => row.is != null && !rows.some(old => old.is == null && old.was === row.is && old.from === row.from && old.to === row.to));
+    const has = (table, { kho, den }) => (table?.periods ?? []).some(item => (item.rates ?? []).some(rate => keyOf(rate.location) === kho && keyOf(rate.destination) === den));
+    return rows.some(row => row.is != null && (has(before, row) || !rows.some(old => !has(after, old) && old.was === row.is && old.from === row.from && old.to === row.to)));
   }
   const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
   // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
@@ -10899,9 +10900,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const editedCell = (row, period, tier) => priceTidy(cellOf(row, period)[tier]) !== priceTidy((form.base.get(cellKey(row, period)) ?? {})[tier]);
   const editedCount = (periods = form.periods) => { let n = 0; for (const period of periods) for (const row of form.rows) for (const tier of TIERS) if (editedCell(row, period, tier)) n += 1; return n; };
   const dirty = () => form && !loading && !failed && shapeOf(form) !== savedShape;
-  // Từ lúc rời màn đọc đã gõ gì chưa. Đợt mới vừa chép giá thì chưa tính là gõ, đổi tên nơi đi thì có.
+  // Từ lúc rời màn đọc đã gõ gì chưa. Đợt mới vừa chép giá thì chưa tính là gõ; đổi tên nơi đi, đổi shipper thì có.
   const renamed = () => ui.before.rows.some(was => keyOf(was.kho) !== keyOf(form.rows.find(row => row.uid === was.uid)?.kho));
-  const typed = () => (freshOne() ? editedCount([freshOne()]) > 0 || renamed() : shapeOf(form) !== shapeOf(ui.before));
+  const typed = () => (freshOne() ? editedCount([freshOne()]) > 0 || renamed() || [...form.ships].sort().join() !== [...ui.before.ships].sort().join() : shapeOf(form) !== shapeOf(ui.before));
 
   // Gõ đúng ngày bắt đầu của đợt đang dùng là sửa chính đợt đó, không phải thêm đợt.
   function sameDay(fresh) {
@@ -11004,8 +11005,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
   // Hủy hay mũi tên quay lại: về màn trước. Ở màn đọc (bảng vừa dán, chưa lưu) là bỏ phần đã dán.
   function back() {
-    if (ui.screen === 'ships' && ui.asked === 'edit') {   // hủy câu hỏi là bỏ câu trả lời, kẻo thôi giá TT rồi mà shipper vừa tích vẫn lưu
-      form.ships = [...ui.before.ships];
+    if (ui.screen === 'ships' && ui.asked === 'edit') {   // hủy câu hỏi là bỏ câu trả lời; máy chỉ hỏi khi chưa có shipper nào
+      form.ships = [];
       Object.assign(ui, { screen: 'edit', asked: '' }); bar = null; render(); focusTitle(); return;
     }
     const drop = () => { form = ui.screen === 'view' ? fromServer(original) : ui.before; bar = null; showView(); };

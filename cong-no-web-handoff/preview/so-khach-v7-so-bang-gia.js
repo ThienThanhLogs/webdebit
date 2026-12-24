@@ -70,11 +70,12 @@ const SoKhachV7SoBangGia = (() => {
     return { lines, rows };
   }
   // Bảng sắp gửi có giá TT bắt đầu hay đổi mà không shipper nào tính giá TT: giá đó không áp cho chuyến nào, phải hỏi trước khi lưu.
-  // Đổi tên nơi đi thì giá TT cũ chỉ sang tên mới, không phải giá mới.
+  // Đổi tên nơi đi thì giá TT cũ chỉ sang tên mới, không phải giá mới: tên cũ không còn trong bảng, tên mới chưa từng có.
   function ttForNobody(before, after) {
     if (after.tt_shippers.length) return false;
     const rows = tableChanges(before, after).rows.filter(row => row.tier === 'tt');
-    return rows.some(row => row.is != null && !rows.some(old => old.is == null && old.was === row.is && old.from === row.from && old.to === row.to));
+    const has = (table, { kho, den }) => (table?.periods ?? []).some(item => (item.rates ?? []).some(rate => keyOf(rate.location) === kho && keyOf(rate.destination) === den));
+    return rows.some(row => row.is != null && (has(before, row) || !rows.some(old => !has(after, old) && old.was === row.is && old.from === row.from && old.to === row.to)));
   }
   const addDays = (iso, days) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days)).toISOString().slice(0, 10);
   // Cắt trục ngày ở mọi chỗ có đợt bắt đầu hay kết thúc, mới nhất trước: trong một đoạn thì giá khách và giá TT không đổi, kể cả khi
