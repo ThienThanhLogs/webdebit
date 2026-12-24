@@ -54,24 +54,26 @@ test('lệnh xếp ngay khi vòng trước vừa xong vẫn được gửi, khô
   assert.equal(api.hasPending(), false);
 });
 
-// Bản sổ đang giữ đã vá theo lệnh máy chủ không nhận (hoặc chưa rõ version). Chưa đọc lại được thì không nhận lệnh nào: lệnh giá mang theo phụ phí của bản đó.
-test('lệnh bị từ chối, hay đã lưu mà không có version, và sổ không đọc lại được: không nhận lệnh nào tới khi đọc lại được', async () => {
-  for (const answer of [reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }), reply(200, {})]) {
-    const { api, posts, notices, gate } = world([() => { gate.down = true; return answer; }, () => reply(200, { version: 9 }), () => reply(200, { version: 10 })]);
-    const typed = () => api.quick('price', { trip_id: 1, unit_price_vnd: '45000000', other_fee_vnd: null });
-    const pasted = () => api.submitSeries('price', () => [{ trip_id: 1, unit_price_vnd: '45000000', other_fee_vnd: null }]);
-    await api.read();
-    await api.quick('feeSet', { target: { trip_id: 1 }, fee_type_id: 1, amount_vnd: '700000' });
-    assert.throws(typed, /sổ đang đọc lại/);
-    await idle();
-    assert.match(notices.at(-1), /Không tải được sổ mới, nên chưa ghi gì/);
-    await assert.rejects(pasted(), /Không tải được sổ mới, nên chưa ghi gì/);
-    assert.equal(posts.length, 1, 'sổ chưa đọc lại được: không lệnh nào đi');
-    gate.down = false;
-    assert.throws(typed, /sổ đang đọc lại/, 'lượt này mới đọc lại sổ');
-    await idle();
-    assert.equal((await typed()).status, 'saved');
-    assert.equal((await pasted()).status, 'saved');
-    assert.equal(posts.length, 3);
-  }
+// Bản đang hiện còn vá theo lệnh máy chủ không nhận thì lệnh sau (giá kèm phụ phí) gửi luôn số đó đi.
+const put = (field, value) => data => ({ ...data, cells: { ...data.cells, [field]: value } });
+test('ô bị từ chối và sổ không đọc lại được: ô đó về số cũ, ô đã lưu trước đó còn nguyên, lệnh sau không bị chặn', async () => {
+  const { api, posts, gate } = world([() => reply(200, { version: 2 }), () => { gate.down = true; return reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }); }, () => reply(200, { version: 3 })]);
+  await api.read();
+  const send = (field, value) => api.quick('tripInfo', { trip_id: 1, field, value }, { patch: put(field, value) });
+  const done = [send('carrier', 'A'), send('shipper', 'B'), send('container', 'C')];
+  assert.deepEqual(api.snapshot().cells, { carrier: 'A', shipper: 'B', container: 'C' }, 'ô vừa gõ hiện ngay');
+  assert.deepEqual((await Promise.all(done)).map(item => item.status), ['saved', 'error', 'dropped']);
+  assert.deepEqual(api.snapshot(), { ...ledger(1), cells: { carrier: 'A' } });
+  assert.equal((await send('shipper', 'B')).status, 'saved');
+  assert.equal(posts.length, 3);
+  assert.equal(posts.at(-1).expected_version, 1, 'version của bản đọc lần cuối: máy chủ tự thấy sổ đã đổi');
+});
+
+test('ô đã lưu mà máy chủ không trả version, sổ không đọc lại được: ô đã lưu còn nguyên, ô sau chưa gửi về số cũ', async () => {
+  const { api, posts, gate } = world([() => { gate.down = true; return reply(200, {}); }]);
+  await api.read();
+  const done = ['carrier', 'shipper'].map(field => api.quick('tripInfo', { trip_id: 1, field, value: 'A' }, { patch: put(field, 'A') }));
+  assert.deepEqual((await Promise.all(done)).map(item => item.status), ['saved', 'dropped']);
+  assert.deepEqual(api.snapshot(), { ...ledger(1), cells: { carrier: 'A' } });
+  assert.equal(posts.length, 1);
 });

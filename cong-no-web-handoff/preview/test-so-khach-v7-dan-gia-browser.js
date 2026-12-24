@@ -344,8 +344,8 @@ for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
   }));
 }
 
-// Như trên, nhưng lượt đọc lại sổ sau khi phụ phí bị từ chối cũng lỗi (hai lần 503 liền nhau): màn còn giữ số máy chủ không nhận.
-for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: giá kèm phụ phí của sổ': 2, 'máy chủ vẫn lỗi: không ghi giá nào và báo rõ, dán lại thì đúng': 3 })) {
+// Như trên, nhưng lượt đọc lại sổ sau khi phụ phí bị từ chối cũng lỗi: sổ về số máy chủ gửi lần cuối, giá dán kèm phụ phí đó. Lỗi thứ ba là chính lệnh giá.
+for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: giá kèm phụ phí của sổ': 2, 'lệnh giá cũng lỗi: báo đã ghi 0 giá, dán lại thì đúng': 3 })) {
   test(`dán giá, phụ phí bị từ chối và sổ không đọc lại được, ${name}`, async () => withPage(async ({ page, world: w }) => {
     let left = 0;
     await page.route(/\/api\/v7\/(ledger|fees|trips)/, route => (left > 0 && left--
@@ -356,9 +356,9 @@ for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: gi�
     left = fails;
     await page.locator('.paste-write').click();
     if (fails === 3) {
-      await page.locator('.cn-toast .live-notice', { hasText: 'Không tải được sổ mới, nên chưa ghi gì' }).waitFor();
+      await page.locator('.cn-toast .live-notice', { hasText: 'Ghi được 0/2 giá rồi dừng' }).waitFor();
       assert.equal(pricePosts(w).length, 0);
-      await page.locator('.paste-review').waitFor({ state: 'detached' });   // sổ vẽ lại sau khi phụ phí bị từ chối nên khung đóng
+      await page.locator('.paste-review').waitFor({ state: 'detached' });
       await paste(page, 11, '45000000\n30000000');
       await page.locator('.paste-write').click();
     }

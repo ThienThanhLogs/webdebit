@@ -3,10 +3,12 @@
  * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
 globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
-  // Con trỏ đang ở đâu lúc câu hỏi hiện ra: hộp có thể hiện ngay dưới con trỏ, che ô người ta vừa bấm.
-  let pointer = null;
+  // Cú bấm đang làm ô mất tiêu điểm (tức là mở câu hỏi) nằm ở đâu: hộp có thể hiện ngay dưới con trỏ, che ô vừa bấm. Nghe mousedown vì
+  // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup.
+  let pressed = null;
   const spot = event => ({ x: event.clientX, y: event.clientY });
-  for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, event => { pointer = spot(event); }, { capture: true, passive: true });
+  document.addEventListener('mousedown', event => { pressed = spot(event); }, { capture: true, passive: true });
+  document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
   return (cell, options) => {
     const { root, question, place, onYes, onNo } = options;
     root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
@@ -26,8 +28,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     const back = () => { close(); onNo(); };
     no.addEventListener('click', back);
     // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
-    // được "Vẫn ghi". 10px là phần tay rung. Bấm bằng bàn phím (detail 0) không xét.
-    const from = pointer;
+    // được "Vẫn ghi". 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
+    const from = pressed;
     let moved = !from;
     const leave = event => { const now = spot(event); if (from && Math.hypot(now.x - from.x, now.y - from.y) > 10) moved = true; };
     for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal });

@@ -470,37 +470,69 @@ test('đơn giá lạ, băng "Thử lại" đẩy bảng xuống khi đang hỏi
   }), 8);
 }));
 
-// Máy chủ từ chối phụ phí rồi lượt đọc lại sổ cũng lỗi: màn còn giữ số máy chủ không nhận. Lệnh giá mang theo phụ phí, nên phải đọc
-// lại được sổ rồi mới ghi giá; chưa đọc được thì không ghi gì.
-test('phụ phí bị từ chối mà sổ không đọc lại được: chưa đọc lại được thì chưa ghi giá, đọc được rồi thì giá kèm phụ phí của sổ', async () => withPage(async ({ page, world }) => {
+// Máy chủ từ chối phụ phí rồi lượt đọc lại sổ cũng lỗi, sau đó sống lại: sổ về đúng số máy chủ gửi lần cuối, gõ tiếp bình thường.
+const refused = (world, act) => withPage(async ({ page }) => {
   let down = false;
   await page.route(/\/api\/v7\/(ledger|fees|trips)/, route => (down
     ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"UNAVAILABLE","message":"Máy chủ đang bận."}' }) : route.continue()));
-  await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]').click();
-  await page.locator('.fee-own-input').fill('700000');
+  const fee = id => page.locator(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="1"]`);
+  const type = async values => { for (const value of values) await press(page, [value, 'Enter']); };
+  await fee(11).click();
   down = true;
-  await page.keyboard.press('Enter');
+  await type(['700000']);
   await settled(page);
-  const cell = page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]');
-  await cell.focus();
-  await page.keyboard.type('45000000');
-  await page.keyboard.press('Enter');
-  await settled(page);
-  assert.match(await cell.locator('.cell-error').innerText(), /sổ đang đọc lại/);
-  assert.match(await page.locator('.cn-toast .live-notice').innerText(), /Không tải được sổ mới/);
-  await page.keyboard.press('Enter');
-  await settled(page);
-  assert.equal(await cell.locator('input').inputValue(), '45000000', 'số đang gõ còn nguyên');
   down = false;
-  await page.keyboard.press('Enter');   // lượt này đọc lại được sổ
+  assert.match(await page.locator('.cn-toast .live-notice').innerText(), /^Chưa lưu .*Máy chủ đang bận/);
+  await act({ page, fee, type });
   await settled(page);
-  assert.deepEqual(posts(world).map(([path]) => path).filter(path => path.endsWith('/price')), []);
+}, w => {
+  const [first] = w.trips, fees = world.fee ? { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: world.fee, note: null }], other_fee_vnd: world.fee, amount_vnd: '50200000' } : {};
+  w.feeColumns = [1];
+  w.todayMonth = '2026-09-01';
+  w.trips = [{ ...first, ...fees }, ...[12, 13, 14].map(id => ({ ...first, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}` }))];
+  world.now = w;
+});
+const saved = world => posts(world.now).filter(([path]) => /price|fees/.test(path)).map(([path, body]) => (path.endsWith('/price')
+  ? ['giá', body.trip_id, body.unit_price_vnd, body.other_fee_vnd] : ['phí', body.target.trip_id, body.amount_vnd]));
+
+test('phụ phí bị từ chối mà sổ không đọc lại được: ô về số cũ, giá gõ sau đó kèm phụ phí của sổ', async () => {
+  const world = { fee: '200000' };
+  await refused(world, async ({ page, fee, type }) => {
+    await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"]')?.textContent === '200.000');
+    assert.equal(await fee(11).innerText(), '200.000');
+    await page.locator('td.editable[data-trip="11"]').focus();
+    await type(['45000000']);
+  });
+  assert.deepEqual(saved(world), [['giá', 11, '45000000', '200000']]);
+});
+
+test('phụ phí bị từ chối mà sổ không đọc lại được: gõ phụ phí liền nhau xuống cột thì mỗi số vào đúng chuyến, không dính nhau', async () => {
+  const world = {};
+  await refused(world, async ({ fee, type }) => { await fee(11).click(); await type(['300000', '400000', '500000']); });
+  assert.deepEqual(saved(world), [['phí', 11, '300000'], ['phí', 12, '400000'], ['phí', 13, '500000']]);
+});
+
+test('phụ phí bị từ chối mà sổ không đọc lại được: gõ lại đúng số đó thì ghi được, một lần, kể cả khi đã gõ giá trước', async () => {
+  const world = {};
+  await refused(world, async ({ page, fee, type }) => {
+    await page.locator('td.editable[data-trip="11"]').focus();
+    await type(['45000000']);
+    await fee(11).click();
+    await type(['700000']);
+  });
+  assert.deepEqual(saved(world), [['giá', 11, '45000000', null], ['phí', 11, '700000']]);
+  assert.equal(world.now.trips[0].other_fee_vnd, '700000');
+});
+
+test('đơn giá lạ, câu hỏi mở bằng phím Enter lúc chuột đang nằm sẵn ở chỗ nút Vẫn ghi: bấm một lần là ghi', async () => withPage(async ({ page, world }) => {
+  const { cell } = await odd(page, TRIP, '800000');
   await page.keyboard.press('Enter');
+  const { x, y, width, height } = await page.locator('.price-yes').boundingBox();
+  await press(page, ['Escape', 'Escape']);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await cell.focus();
+  await press(page, ['800000', 'Enter']);
+  await page.mouse.click(x + width / 2, y + height / 2);
   await settled(page);
-  assert.deepEqual(posts(world).filter(([path]) => path.endsWith('/price')).map(([, body]) => [body.unit_price_vnd, body.other_fee_vnd]), [['45000000', '200000']]);
-}, world => {
-  const [first] = world.trips;
-  world.feeColumns = [1];
-  world.todayMonth = '2026-09-01';
-  world.trips = [{ ...first, fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' }];
+  assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['800000']);
 }));
