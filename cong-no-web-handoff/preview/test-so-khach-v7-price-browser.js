@@ -172,6 +172,17 @@ test('mở ra để đọc: không có ô gõ, mỗi đợt một khối có gi�
   assert.equal(await dialog.locator('.price-foot').isVisible(), false, 'đang đọc thì không có nút lưu');
   assert.deepEqual(await texts(page, '.pm-top'), ['Đang dùng từ 10/10', '15/09 – 09/10', '01/08 – 14/09']);
   assert.deepEqual(await texts(page, '.pm-kind'), Array(3).fill(['Giá khách', 'Giá TT']).flat(), 'đợt nào cũng đủ hai cột để nhìn dọc không lệch');
+  // Người dùng chọn bản tương phản mạnh (24/12/2026): chỉ đợt đang dùng có màu và chữ đậm, đợt cũ xám, chữ nhạt.
+  await page.mouse.move(2, 2);
+  const look = await page.evaluate(() => Object.fromEntries(['.khach.now', '.tt.now', '.khach.old', '.tt.old'].map(one => {
+    const css = getComputedStyle(document.querySelector(`.pm-view tbody .pm-cell${one}`)), [r, , b] = css.backgroundColor.match(/\d+/g).map(Number);
+    return [one, { weight: Number(css.fontWeight), size: parseFloat(css.fontSize), ink: css.color, tint: b - r }];
+  })));
+  for (const tier of ['.khach', '.tt']) {
+    const now = look[`${tier}.now`], old = look[`${tier}.old`];
+    assert.ok(now.weight >= 600 && old.weight === 400 && now.size > old.size && now.ink !== old.ink, `giá đang dùng nổi hơn giá cũ: ${JSON.stringify(look)}`);
+  }
+  assert.ok(look['.tt.now'].tint >= 40 && look['.tt.old'].tint <= 15, `giá TT đang dùng nền xanh rõ, giá TT cũ nền xám: ${JSON.stringify(look)}`);
   assert.deepEqual(await matrix(page), [
     ['DAK LAK', '', '67.000.000', '81.000.000', '65.000.000', '—', '65.000.000', '79.000.000'],
     ['DAK LAK', 'TÂN THANH', '69.000.000', 'Chưa có', '67.000.000', '—', '—', '—'],

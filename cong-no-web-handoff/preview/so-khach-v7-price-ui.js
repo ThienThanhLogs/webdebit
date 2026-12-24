@@ -409,8 +409,6 @@
   const icon = (path, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const PLUS = icon('M5 12h14M12 5v14', 16);
   const GAP = '<td class="pm-gap"></td>';
-  // Giá tròn nghìn: ba số 0 cuối nhạt hơn để mắt dừng ở phần khác nhau; vẫn đủ chữ số.
-  const priceHtml = value => fmt(value).replace(/\.000$/, '<i>.000</i>');
   const changeText = amount => (amount === 0n ? 'Không đổi' : `${amount > 0n ? 'Tăng' : 'Giảm'} ${fmt(String(amount < 0n ? -amount : amount))}`);
   const head = (title, action = '', step = false) => `<header>${step ? `<button type="button" class="pm-icon ${review ? 'price-review-back' : 'price-back'}" aria-label="Quay lại">${icon('m12 19-7-7 7-7M19 12H5')}</button>` : ''}
     <div><h2 class="price-grid-title" tabindex="-1">${escape(title)}</h2>${step ? '' : `<p>${escape(live.customerName?.(customerId) ?? 'Sổ khách')}</p>`}</div>${action}
@@ -474,7 +472,7 @@
     // (BANG-GIA-04), không phải thiếu.
     const cell = (row, block, tier) => {
       const text = block.text(row, tier), value = digits(text);
-      if (value != null) return priceHtml(value);
+      if (value != null) return fmt(value);
       if (text) return `<em class="pm-bad">${escape(text)}</em>`;
       return block.state === 'now' && (!keyOf(row.den) || TIERS.some(one => block.text(row, one))) ? '<em class="pm-miss">Chưa có</em>' : '—';
     };
@@ -544,7 +542,7 @@
       return `<tr><th class="pk" scope="row">${row.fresh ? field(row, 'kho', 'Tên nơi đi') : `<button type="button" class="pm-rename" data-row="${row.uid}" title="Bấm để đổi tên">${escape(row.kho)}</button>`}</th>
         ${ui.den ? `<td class="pn">${row.fresh ? field(row, 'den', 'Nơi đến') : escape(row.den)}</td>` : ''}${ui.tiers.map(tier => {
           const base = digits(form.base.get(cellKey(row, period))?.[tier]);
-          return `${GAP}${creating ? '' : `<td class="pm-was num">${base == null ? '—' : priceHtml(base)}</td>`}<td class="pm-will"><input class="pm-in num" data-row="${row.uid}" data-per="${period.uid}" data-tier="${tier}" value="${escape(cellOf(row, period)[tier])}"
+          return `${GAP}${creating ? '' : `<td class="pm-was num">${base == null ? '—' : fmt(base)}</td>`}<td class="pm-will"><input class="pm-in num" data-row="${row.uid}" data-per="${period.uid}" data-tier="${tier}" value="${escape(cellOf(row, period)[tier])}"
             placeholder="${creating ? '' : 'Chưa có'}" aria-label="${NAME[tier]} ${escape(label)}" autocomplete="off" spellcheck="false" inputmode="numeric"></td>${creating || !one ? '' : `<td class="pm-diff" data-row="${row.uid}" data-gia="${tier}"></td>`}`;
         }).join('')}</tr>`;
     }).join('');
@@ -855,7 +853,7 @@
       ['Chuyến đổi giá', repriced.length ? `${repriced.length} chuyến` : 'không có'], ['Khách còn nợ', delta === 0n ? 'không đổi' : `${changeText(delta).toLowerCase()} đ`],
       ...(kept.length ? [['Giữ nguyên giá', kept.join(', ')]] : []), ...(result.ready_count ? [['Chưa có giá', `${result.ready_count} chuyến điền được sau khi lưu`]] : [])])];
     const table = (cls, heads, rows) => `<table class="${cls}"><thead><tr>${heads.map(([text, num]) => `<th${num ? ' class="num"' : ''}>${text}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
-    const price = value => (value == null ? '—' : priceHtml(value));
+    const price = value => (value == null ? '—' : fmt(value));
     const anyWas = changes.rows.some(row => row.was != null), kind = tiers.size === 1 ? NAME[changes.rows[0].tier] : '';
     const priceRows = changes.rows.map((row, i) => `${starts.size > 1 && changes.rows[i - 1]?.from !== row.from ? `<tr class="rv-group"><th colspan="${anyWas ? 3 : 2}">Đợt từ ${escape(dmy(row.from))}</th></tr>` : ''}
       <tr><th scope="row">${escape(row.kho)}${row.den ? ` → ${escape(row.den)}` : ''}${tiers.size > 1 ? ` <small>${NAME[row.tier]}</small>` : ''}</th>${anyWas ? `<td class="num">${price(row.was)}</td>` : ''}<td class="num is-new">${price(row.is)}</td></tr>`).join('');

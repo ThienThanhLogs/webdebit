@@ -542,7 +542,6 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .price-table-panel.is-ships{--pm-min:480px}
 .price-table-panel>:not(.pm-scroll){flex:none;contain:inline-size}
 .price-table-panel *{box-sizing:border-box}
-.price-table-panel i{font-style:normal;font-weight:400;color:var(--ink-3)}
 .price-table-panel>header{display:flex;align-items:center;gap:12px;padding:20px 16px 16px var(--pm-pad)}
 .price-table-panel>header:has(.pm-icon+div){padding-left:14px}
 .price-table-panel>header>div{flex:1;min-width:0}
@@ -573,28 +572,34 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-scroll:has(+.pm-more){padding-bottom:4px}
 /* Hàng "So với trước" ghim đáy: chừa chỗ bằng margin, không thì các hàng dưới lộ ra ở khoảng đệm. */
 .pm-scroll:has(tfoot){margin-bottom:20px;padding-bottom:0}.pm-scroll:has(tfoot):has(+.pm-more){margin-bottom:0;padding-bottom:0}
-.pm-grid{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-.pm-grid :is(th,td){height:var(--pm-row);padding:0 14px 0 10px;border-top:1px solid var(--line);background:var(--surface);font-weight:400;text-align:left;white-space:nowrap}
+.pm-grid{--pm-line:#b9c4d1;--pm-grey:#e0e5eb;--pm-grey-2:#cbd2db;--pm-slate:#5f6f82;width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.pm-grid :is(th,td){height:var(--pm-row);padding:0 14px 0 10px;border-top:1px solid var(--pm-line);background:var(--surface);font-weight:400;text-align:left;white-space:nowrap}
 .pm-grid .num{text-align:right}
 .pm-grid thead{position:sticky;top:0;z-index:2}
 .pm-grid thead :is(th,td){height:auto;border-top:0}
 .pm-grid .pk{position:sticky;left:0;z-index:1;padding:0 12px 0 0;font-weight:600}
 .pm-grid thead :is(.pk,.pn){padding-bottom:8px;font-size:15px;font-weight:600;vertical-align:bottom}
 .pm-grid .pn{padding:0 12px 0 0}
-.pm-grid .pm-gap{width:10px;min-width:10px;padding:0;border:0;background:var(--surface)}
+.pm-grid .pm-gap{width:14px;min-width:14px;padding:0;border:0;background:var(--surface)}
 .pm-grid thead .pm-top{padding-top:9px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;font-weight:600;line-height:22px;text-align:center}
 .pm-view thead .pm-top{padding:0 4px}.pm-edit thead .pm-top{padding-bottom:7px}
 .pm-grid thead .pm-top:is(.now,.khach){background:var(--nav);color:#fff}.pm-edit thead .pm-top.tt{background:var(--accent-ink)}
-.pm-grid thead .pm-top.old{background:var(--line)}.pm-grid thead .pm-top:is(.future,.wrong){background:var(--ask)}
-.pm-grid thead .pm-kind{padding-top:6px;padding-bottom:6px;font-size:15px;font-weight:600}.pm-view .tt{background:var(--accent-soft)}.pm-view thead .tt{color:var(--accent-ink)}
+.pm-grid thead .pm-top.old{background:var(--pm-slate);color:#fff}.pm-grid thead .pm-top:is(.future,.wrong){background:var(--ask)}
+.pm-grid thead .pm-kind{padding-top:7px;padding-bottom:7px;background:var(--pm-grey);font-size:15px;font-weight:600}.pm-grid thead .pm-kind:is(.future,.wrong){background:var(--warning-soft)}
+.pm-grid thead .pm-kind.tt.now{background:var(--accent-ink);color:#fff}.pm-grid thead .pm-kind.old{color:var(--ink-2)}.pm-grid thead .pm-kind.tt.old{background:var(--pm-grey-2)}
+/* Chỉ đợt đang dùng có màu và chữ đậm; đợt cũ xám hẳn, chữ nhạt. Mỗi khối kẻ ô như Excel. */
+.pm-view :is(tbody,tfoot) .num{border-right:1px solid var(--pm-line)}.pm-view :is(tbody,tfoot) .pm-gap+.num{border-left:1px solid var(--pm-line)}
+.pm-view :is(tfoot,tbody:last-child) tr:last-child>:not(.pm-gap){border-bottom:1px solid var(--pm-line)}
+.pm-view :is(tbody,tfoot) .tt{background:var(--accent-soft)}.pm-view :is(tbody,tfoot) .tt.now{background:var(--heat-2)}
+.pm-view :is(tbody,tfoot) .old{background:var(--col-head);color:var(--ink-3)}.pm-view :is(tbody,tfoot) .tt.old{background:var(--pm-grey)}
 .price-table-panel .pm-period{width:100%;min-height:36px;padding:0 6px;border:0;background:none;color:inherit;font-size:15px;font-weight:400}
 .price-table-panel .pm-period:hover{background:none;text-decoration:underline}
 .price-table-panel thead .now .pm-period:focus-visible{outline-color:#fff;outline-offset:-3px}
 .pm-view .pm-cell{cursor:pointer}
-.pm-view tbody :is(.now,.future){font-size:18px;font-weight:600}
+.pm-view tbody .now{font-size:18px;font-weight:600}.pm-view tbody .old{font-size:15px}
 .pm-view tbody tr:hover>:not(.pm-gap){background:var(--ask)}
 .pm-view .pm-cell:hover{outline:2px solid var(--accent-ink);outline-offset:-2px}
-.pm-view tfoot{position:sticky;bottom:0;z-index:2}.pm-view tfoot :is(th,td){border-top:2px solid var(--line);font-size:14px}.pm-view tfoot .pm-gap{border-top:0}
+.pm-view tfoot{position:sticky;bottom:0;z-index:2}.pm-view tfoot :is(th,td){border-top:2px solid var(--pm-line);font-size:14px}.pm-view tfoot .pm-gap{border-top:0}
 .pm-view tfoot th{position:sticky;left:0;z-index:1;padding-left:0;color:var(--ink-2)}
 .pm-view tfoot .now{font-weight:600}
 .pm-more{display:flex;align-items:center;gap:4px;padding:4px var(--pm-pad) 12px calc(var(--pm-pad) - 10px)}
@@ -652,7 +657,7 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-when{margin-bottom:8px}.pm-edit tbody :is(th,td){height:40px}.price-table-panel :is(.pm-in,.pm-text[data-f],.pm-rename){height:34px;min-height:34px}
 .pm-more{padding-top:0;padding-bottom:4px}.price-foot{padding-top:8px;padding-bottom:8px}.pm-ships .pm-tick{min-height:40px}}
 @media (max-width:760px){.price-table-panel{--pm-pad:14px}
-.pm-grid :is(th,td){padding:0 5px 0 4px}.pm-grid .pm-gap{width:5px;min-width:5px}.pm-view tbody :is(.now,.future){font-size:16px}.pm-view tbody .old{font-size:15px}
+.pm-grid :is(th,td){padding:0 5px 0 4px}.pm-grid .pm-gap{width:8px;min-width:8px}.pm-view tbody .now{font-size:16px}
 .pm-grid :is(.pk,.pn){padding-right:6px}.price-table-panel .pm-period{padding:0 2px}
 .pm-edit .pm-was{min-width:0}.pm-edit .pm-will{width:122px;min-width:122px;padding:0 5px}.pm-edit thead .pm-will{padding-right:13px}.pm-edit .pm-diff{min-width:112px}
 .price-table-panel .pm-in{padding:0 7px;font-size:16px}.price-table-panel .pm-text[data-f]{width:120px;padding:0 8px}
