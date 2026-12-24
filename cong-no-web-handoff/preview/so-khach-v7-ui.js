@@ -601,8 +601,9 @@
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
     const unsaved = () => api.hasPending() || api.saving();
+    // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved()) return;
+      if (!unsaved() && !ctx.typedBoxes().length) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -666,7 +667,8 @@
     firstRead();
     // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
     // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
-    const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
+    // Ô đang đứng lấy theo activeElement, không theo ":focus": sang cửa sổ khác thì ":focus" thôi khớp mà ô vẫn mở với chữ gõ dở.
+    const BUSY_OPEN = '.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
       + '.void-prompt,.move-ask,.price-ask,.price-panel,.history-panel:not([hidden])';
     // NHAP-NHANH-01: bản sổ của hàng đợi ghi nền vẽ khi không đang gõ trong sổ và không đang nhấn chuột (vẽ lúc đó thay mất ô
     // vừa nhấn, cú bấm không tới). Khung đang mở (Lịch sử, chi tiết…) không chặn: lần đọc sau khi ghi vẫn vẽ ngay như trước.
@@ -680,11 +682,13 @@
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || root.querySelector('.price-ask')   // câu hỏi về giá vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+        || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+        || CongNoMenu.isOpen()   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }
-    const openInBook = () => root.querySelector(`${BUSY_OPEN},.fee-own-input`)
+    const inBox = () => { const now = document.activeElement; return Boolean(now && root.contains(now) && now.matches('input,textarea,select')); };
+    const openInBook = () => inBox() || root.querySelector(`${BUSY_OPEN},.fee-own-input`)
       || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
     const busy = () => api.hasPending() || api.saving?.() || ctx.busyChecks.some(check => check()) || openInBook();
     async function refresh(manual = false) {

@@ -233,6 +233,16 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
+// Sửa ngày, hình thức, ghi chú tại ô của phiếu (PHIEU-ROI-O-01): đổi ngày sang tháng khác thì phiếu theo tháng mới.
+BanThu.on('POST', '/api/v7/receipts/meta', body => {
+  const row = book.receipts.find(item => item.pid === body.pid);
+  if (!row) throw BanThu.fail(422, 'RECEIPT_NOT_FOUND', 'Không tìm thấy phiếu.');
+  for (const key of ['date', 'method']) if (body[key]) row[key] = body[key];
+  if (body.reference !== undefined) row.reference = String(body.reference ?? '').trim() || null;
+  row.allocations = receipt(row.id, row.date, row.amount_vnd).allocations;
+  book.version += 1;
+  return { pid: row.pid, version: book.version };
+});
 // Hộp VAT: `settings` là bộ khoản mới của từng tháng được đổi; `onward` là từ tháng đó trở đi.
 const SAMPLE_NOTE = { 5: 'đã gồm VAT' };
 const same = (a, b) => a.rate_pct === b.rate_pct && a.price === b.price && a.other === b.other && [...a.except].sort().join() === [...b.except].sort().join();

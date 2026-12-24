@@ -3189,7 +3189,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     let outcome = null;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
-    let queue = null, queueRun = null;
+    let queue = null, queueRun = null, refusals = 0;   // refusals: số lệnh ghi nền đã bị từ chối từ lúc mở trang
     // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ; `version` là của đúng nội dung đó
     // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
     // sẽ ghi luôn số đó. Không chặn lệnh sau, kể cả lúc sổ đang đọc lại: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn
@@ -3208,8 +3208,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       const row = (trip != null ? data.trips : legacy != null ? data.legacy_rows : null)?.find(item => String(item.id) === String(trip ?? legacy));
       return row ? JSON.stringify(row) : null;
     };
-    // Đúng ô nào: hai chuyến cùng số container có cùng `label`.
-    const cellOf = ({ label, intent }) => JSON.stringify([label, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_line_ids, intent.rows]);
+    // Đúng ô nào: hai chuyến cùng số container, hai phiếu cùng số tiền có cùng `label`.
+    const cellOf = ({ label, intent }) => JSON.stringify([label, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_line_ids, intent.rows]);
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -3289,13 +3289,21 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Sửa 13/11/2026: lệnh đang gửi (tới khi sổ đọc lại xong). Ai dựng số từ sổ (hộp Debit note) chờ settle() trước, để
     // bấm thẳng nút từ ô vừa gõ (ô lưu lúc mất tiêu điểm) vẫn thấy số vừa ghi.
     let inflight = null;
-    function send() {
+    // Lệnh mất mạng: ô đang khóa chờ đúng lệnh đó (PHIEU-ROI-O-01) nhận kết quả sau khi Thử lại xong. Không track(): có thể không ai bấm.
+    const awaited = new Map();
+    const afterRetry = sentKey => new Promise(resolve => { awaited.set(sentKey, resolve); });
+    function send(options) {
+      const sentKey = pending.body.idempotency_key;
       // Còn `pending` sau khi gửi xong = chưa rõ kết quả: vẽ lại băng đầu sổ để hiện nút Thử lại (sending() đã tắt).
-      const run = track(sendOnce().finally(() => { if (inflight === run) inflight = null; if (pending) onSaving(); }));
+      const run = track(sendOnce(options).finally(() => {
+        if (inflight === run) inflight = null;
+        if (pending) onSaving();
+        if (settled.has(sentKey)) { awaited.get(sentKey)?.(settled.get(sentKey)); awaited.delete(sentKey); }
+      }));
       inflight = run;
       return run;
     }
-    async function sendOnce() {
+    async function sendOnce({ gentle = false } = {}) {
       const sentKey = pending.body.idempotency_key;
       try {
         const response = await fetcher(pending.path, {
@@ -3318,8 +3326,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
-        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
-        const readBack = await reloadAfterSave();
+        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này. `gentle`: lệnh của một ô
+        // vừa rời (ngày cấn trừ), người dùng thường đã sang gõ ô khác nên vẽ khi rảnh.
+        const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
         pending = null;
@@ -3417,6 +3426,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             const lost = run.items.slice(run.index + 1), seen = confirmed;
             const tell = () => { backToConfirmed(); failed.hidden = false; onNotice(told()); };
             pending = queue = null;
+            refusals += 1;
             outcome = refused;
             if (failed && !retyped(run.items.slice(0, run.index))) failed.more += 1 + lost.length;
             else failed = { cell: cellOf(item), text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, more: lost.length };
@@ -3529,7 +3539,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       return await runSeries();
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
-    async function submitOffset(action, fields) {
+    async function submitOffset(action, fields, { gentle = false } = {}) {
       if (queueRun) await queueRun;
       outcome = null;
       if (running) throw Error(busyText);
@@ -3551,7 +3561,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         : { customer_id: customerId, expected_version: snapshot.version };
       pending = { path: route[0], body: { ...head, idempotency_key: key(), ...intent } };
       outcome = null;
-      await send();
+      await send({ gentle });
       return outcome ?? { status: 'unknown' };
     }
     // Đọc sổ khách khác chỉ để lấy version và mã phiếu phía bên kia của cặp; không đổi snapshot của sổ đang mở.
@@ -3626,10 +3636,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
     return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readVatPreview, previewDelete,
       readDebitConfig, readCompanyInfo,
-      lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
+      lastOutcome: () => outcome, afterRetry, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
-      hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(),
+      hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(), queueDone: () => Promise.resolve(queueRun), refusals: () => refusals,
       settle: () => Promise.allSettled([inflight, running, queueRun, reloading]).then(() => {}),
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình
@@ -3741,25 +3751,25 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
-    live: ['core', 'giá trị', 'debit edit entry head offset presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
+    root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay paycell phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset paycell phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset paycell pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    live: ['core', 'giá trị', 'debit edit entry head offset paycell presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset pin presence price ps sheet', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay paycell phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
     cell: ['core', 'hàm', 'trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
-    spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
-    dateText: ['core', 'hàm', 'ask edit entry history images month note offset pay pin price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
-    dayHtml: ['core', 'hàm', 'edit pay trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
+    spanOf: ['core', 'hàm', 'edit offset paycell sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
+    dateText: ['core', 'hàm', 'ask edit entry history images month note offset pay paycell pin price ps sheet trips', 'yyyy-mm-dd → dd/mm/yyyy'],
+    dayHtml: ['core', 'hàm', 'edit pay paycell trips', 'dd/mm/yyyy → chữ ô ngày ghi dd/mm; năm nằm trong ô mà không vẽ, ngày của năm khác tháng đang xem thì hiện cả năm'],
     sheetDay: ['core', 'hàm', 'month trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
-    dateInput: ['core', 'hàm', 'edit month offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
-    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay price ps sheet trips', 'ngày/tháng → "yyyy-mm"'],
-    monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay price ps sheet vat', '"yyyy-mm" → "7/2026"'],
+    dateInput: ['core', 'hàm', 'month offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
+    monthKey: ['core', 'hàm', 'ask cols edit entry history loc month pay paycell price ps sheet trips', 'ngày/tháng → "yyyy-mm"'],
+    monthLabel: ['core', 'hàm', 'ask cols debit edit entry history loc month pay paycell price ps sheet vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'month', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
-    methods: ['core', 'giá trị', 'edit entry', 'các hình thức thu'],
+    methods: ['core', 'giá trị', 'entry paycell', 'các hình thức thu'],
     fieldNames: ['core', 'giá trị', 'edit trips', 'tên ô chuyến cho nhãn đọc màn hình'],
     moved: ['core', 'giá trị', 'edit trips', 'Map dòng vừa đổi ngày sang tháng khác → tháng cũ (edit ghi nội dung)'],
     ghosts: ['core', 'giá trị', 'edit month', 'dòng mờ "đã chuyển sang tháng" ở tháng cũ (edit ghi nội dung)'],
@@ -3767,7 +3777,7 @@ const SoKhachV7Ctx = (() => {
     resolvableSheetFields: ['core', 'giá trị', 'sheet', 'cột lệch Sheet được lấy theo Sheet'],
     moneyText: ['core', 'hàm', 'edit entry', 'chữ gõ vào → chuỗi VND nguyên (qua model)'],
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Ghi chú của khung Ghi phiếu thu → { reference }'],
-    showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset pin price ps sheet view', 'băng thông báo trên sổ'],
+    showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset paycell pin price ps sheet view', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
     redraw: ['core', 'hàm', 'edit images month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
@@ -3783,7 +3793,7 @@ const SoKhachV7Ctx = (() => {
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11 và 17/12/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
-    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images note offset price ps sheet trips vat', 'bản GET đang vẽ'],
+    snapshot: ['core', 'đọc', 'ask cols debit edit entry fee formula history images note offset paycell price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
@@ -3811,10 +3821,10 @@ const SoKhachV7Ctx = (() => {
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
-    todayIso: ['offset', 'hàm', 'edit entry month sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
+    todayIso: ['offset', 'hàm', 'edit entry month paycell sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
     openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],
-    openOffsetReceipt: ['offset', 'hàm', 'act edit', 'mở hỏi hủy/sửa khoản cấn trừ'],
+    openOffsetReceipt: ['offset', 'hàm', 'act', 'mở hỏi hủy/sửa khoản cấn trừ'],
     // NUT-XOA-DONG-02: việc làm với dòng — ⋯ cuối dòng, ô tích ở cột STT, thanh việc làm, hộp hỏi giữa màn.
     askRows: ['ask', 'hàm', 'act entry sheet', 'hộp hỏi giữa màn trước khi xóa/hủy dòng: các dòng, số nợ tháng trước → sau do máy chủ tính thử'],
     rowInfo: ['ask', 'hàm', 'act', 'tên, ngày, số tiền một dòng của bản GET đang vẽ ("trip:12", "legacy:5", "adjustment:3", "receipt:pid")'],
@@ -3823,7 +3833,7 @@ const SoKhachV7Ctx = (() => {
     rowPicks: ['act', 'hàm', 'fee', 'các dòng đang tích; { fee: true } chỉ các chuyến thêm phụ phí được'],
     rowPicksClear: ['act', 'hàm', 'fee', 'bỏ tích mọi dòng (thêm phụ phí nhiều chuyến xong)'],
     openInfoEdit: ['edit', 'hàm', 'sheet', 'mở sửa một ô chuyến'],
-    openCell: ['edit', 'hàm', 'fee', 'gọi khi sắp mở một ô để gõ: bỏ câu "Chưa lưu …" của ô, trả nội dung ô để lúc đóng đặt lại'],
+    openCell: ['edit', 'hàm', 'fee paycell', 'gọi khi sắp mở một ô để gõ: bỏ câu "Chưa lưu …" của ô, trả nội dung ô để lúc đóng đặt lại'],
     editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
     markOf: ['edit', 'hàm', 'fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
     findMark: ['edit', 'hàm', 'fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
@@ -3832,6 +3842,8 @@ const SoKhachV7Ctx = (() => {
     notesOf: ['note', 'hàm', 'phone', 'mọi ghi chú của một dòng ("trip:12"): tên cột, nội dung, người ghi và ngày'],
     stepRow: ['edit', 'hàm', 'fee', 'tiêu điểm sang ô cùng cột ở hàng chuyến trên/dưới (SO-GON-04 L5)'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
+    typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
+    tellUnsaved: ['edit', 'hàm', 'paycell', 'ghi câu Chưa lưu kèm chữ đã gõ cạnh một ô vừa đóng, giữ qua các lần vẽ sau; không đè câu báo đang hiện'],
     focusBack: ['edit', 'hàm', 'core', 'trả tiêu điểm về ô đó sau khi vẽ lại (không rơi về BODY)'],
     entryButton: ['entry', 'hàm', 'core', 'nút "Ghi phiếu thu" ở đầu sổ (SO-GON-04)'],
     entryAfterRender: ['entry', 'hàm', 'core', 'băng kết quả phiếu vừa ghi và chỗ dán ảnh của khung Ghi phiếu thu, sau khi vẽ'],
@@ -3887,7 +3899,8 @@ const SoKhachV7Ctx = (() => {
     ['offset', 'so-khach-v7-offset-ui.js', []],
     ['ask', 'so-khach-v7-row-ask-ui.js', []],
     ['act', 'so-khach-v7-row-act-ui.js', []],
-    ['edit', 'so-khach-v7-edit-ui.js', ['reviewReasonText', 'todayIso', 'openOffsetReceipt']],
+    ['edit', 'so-khach-v7-edit-ui.js', ['reviewReasonText', 'todayIso']],
+    ['paycell', 'so-khach-v7-sua-phieu-ui.js', []],
     ['note', 'so-khach-v7-ghi-chu-ui.js', []],
     ['fee', 'so-khach-v7-fee-ui.js', []],
     ['cols', 'so-khach-v7-cot-phi-ui.js', []],
@@ -4964,32 +4977,14 @@ globalThis.LichSuCau = (() => {
       showOffsetDialog(row, offsetState.selected, plan.amountVnd, date);
       return true;
     }
-    // Bấm ngày trả hoặc số tiền của dòng cấn trừ (ở bên nào cũng được): đổi ngày hoặc hủy cả cặp.
+    // Hủy cấn trừ… ở nút ⋯ của dòng (ở bên nào cũng được): hủy cả cặp. Đổi ngày thì sửa tại ô (so-khach-v7-sua-phieu-ui.js).
     async function openOffsetReceipt(cellEl) {
-      const { pid, pair, other, otherName, field } = cellEl.dataset;
+      const { pid, pair, other, otherName } = cellEl.dataset;
       let otherLedger;
       try { otherLedger = await api.readOther(other); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
-      const rowEl = cellEl.closest('tr');
-      if (field === 'date') {
-        const original = cellEl.innerHTML;
-        cellEl.innerHTML = `<input class="saved-receipt-input" aria-label="Sửa ngày thu cấn trừ ${escape(pid)}" value="${escape(cellEl.textContent)}" inputmode="numeric"><span class="cell-error receipt-date-error" role="status"></span>`;
-        const input = cellEl.querySelector('input'); input.focus(); input.select();
-        input.addEventListener('keydown', async keyEvent => {
-          if (keyEvent.key === 'Escape') { cellEl.innerHTML = original; return; }
-          if (keyEvent.key !== 'Enter') return;
-          keyEvent.preventDefault();
-          const box = cellEl.querySelector('.receipt-date-error');
-          const date = dateInput(input.value.trim());
-          if (!validDate(date)) { box.textContent = model.offsetErrorMessage('INVALID_DATE'); return; }
-          if (date > todayIso()) { box.textContent = model.offsetErrorMessage('FUTURE_DATE'); return; }
-          box.textContent = '';
-          try {
-            const outcome = await api.submitOffset('offsetDate', { other_version: otherLedger.version, offset_pair_id: pair, date });
-            afterOffset(outcome, box, () => showNotice(`Đã đổi ngày cấn trừ ${pid} sang ${dateText(date)} ở cả hai sổ.`));
-          } catch (error) { box.textContent = CongNoNet.messageOf(error); }
-        });
-        return;
-      }
+      // Sổ có thể vừa vẽ lại lúc chờ đọc sổ kia: tìm lại dòng, không dùng nút cũ đã rời trang.
+      const rowEl = (cellEl.isConnected ? cellEl : root.querySelector(`.row-more[data-pair="${CSS.escape(pair)}"]`))?.closest('tr');
+      if (!rowEl) { showNotice(model.offsetErrorMessage('OFFSET_NOT_FOUND')); return; }
       closeOffsetVoid();
       const theirs = [...(otherLedger.receipts ?? []), ...(otherLedger.outgoing_offsets ?? [])].find(item => String(item.offset_pair_id) === pair);
       const both = `<strong>${escape(pid)}</strong> ở sổ <strong>${escape(ownName())}</strong> và <strong>${escape(theirs?.pid ?? '–')}</strong> ở sổ <strong>${escape(otherName)}</strong>`;
@@ -4997,7 +4992,7 @@ globalThis.LichSuCau = (() => {
       rowEl.closest('tbody').insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="void-prompt offset-void-prompt" data-pair="${escape(pair)}" data-other-version="${otherLedger.version}"><td colspan="${spanOf(rowEl)}"><div class="offset-void-head">Hủy cấn trừ ở cả hai sổ: ${both} — <strong>${escape((rowEl.querySelector('.receipt-sum') ?? cellEl).textContent.replace(/^[-\u2212]/, ''))}</strong></div><label>Lý do <input class="offset-void-reason" aria-label="Lý do hủy cấn trừ" aria-required="true" autocomplete="off"></label> <button type="button" class="cancel-void">Thôi</button> <button type="button" class="confirm-offset-void">Hủy cả hai dòng</button><span class="cell-error offset-void-error" role="alert"></span></td></tr></tbody>`);
       root.querySelector('.offset-void-reason').focus();
     }
-    function closeOffsetVoid() { root.querySelector('.pay-asking')?.remove(); }
+    function closeOffsetVoid() { root.querySelector('.offset-void-prompt')?.closest('.pay-asking').remove(); }
     async function confirmOffsetVoid(promptRow) {
       const reason = promptRow.querySelector('.offset-void-reason').value.trim();
       const box = promptRow.querySelector('.offset-void-error');
@@ -5420,7 +5415,8 @@ globalThis.LichSuCau = (() => {
 ;
 /* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
  * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
- * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó. */
+ * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó.
+ * Cách trả lời đó (`answers`) dùng chung với câu hỏi chuyển phiếu sang tháng khác ở so-khach-v7-sua-phieu-ui.js. */
 globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
   // Cú bấm đang làm ô mất tiêu điểm (tức là mở câu hỏi) nằm ở đâu: hộp có thể hiện ngay dưới con trỏ, che ô vừa bấm. Nghe mousedown vì
@@ -5429,7 +5425,27 @@ globalThis.SoKhachV7AskPrice = (() => {
   const spot = event => ({ x: event.clientX, y: event.clientY });
   document.addEventListener('mousedown', event => { pressed = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
-  return (cell, options) => {
+  // Hai nút của một câu hỏi: `back` là nút an toàn (nhận true khi cú bấm chỉ là bấm lại chỗ cũ), `agree` là đồng ý.
+  function answers(ask, { no, yes, back, agree }) {
+    // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
+    // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
+    const from = pressed, watching = new AbortController();
+    let moved = !from;
+    const leave = event => { const now = spot(event); if (Math.hypot(now.x - from.x, now.y - from.y) > 10) { moved = true; watching.abort(); } };
+    if (from) for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal: watching.signal });
+    const again = event => event.detail > 1 || event.detail === 1 && !moved;
+    no.addEventListener('click', event => back(again(event)));
+    // Bấm chuột đã dời tiêu điểm sang nút đồng ý: trả về nút an toàn, kẻo Enter theo đà lại ghi.
+    yes.addEventListener('click', event => { if (again(event)) no.focus(); else agree(); });
+    // Bấm vào chữ trong câu hỏi thì tiêu điểm vẫn ở nút an toàn.
+    ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
+    ask.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
+      if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
+      if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
+    });
+  }
+  const askPrice = (cell, options) => {
     const { root, question, place, onYes, onNo } = options;
     root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
       + '<button type="button" class="price-no">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
@@ -5446,41 +5462,25 @@ globalThis.SoKhachV7AskPrice = (() => {
     signal.addEventListener('abort', () => grown.disconnect());
     const close = () => { listening.abort(); ask.remove(); cell.classList.remove('price-odd'); };
     const back = () => { close(); onNo(); };
-    no.addEventListener('click', back);
-    // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
-    // được "Vẫn ghi". 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
-    const from = pressed;
-    let moved = !from;
-    const leave = event => { const now = spot(event); if (from && Math.hypot(now.x - from.x, now.y - from.y) > 10) moved = true; };
-    for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal });
-    yes.addEventListener('click', event => {
-      if (event.detail > 1 || event.detail === 1 && !moved) { no.focus(); return; }   // bấm chuột đã dời tiêu điểm sang nút này: trả về "Sửa lại", kẻo Enter theo đà lại ghi
-      if (input.value !== asked) { back(); return; }   // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi
-      close(); onYes();
-    });
-    // Bấm vào chữ trong hộp thì tiêu điểm vẫn ở "Sửa lại".
-    ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
+    // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi.
+    answers(ask, { no, yes, back, agree: () => { if (input.value !== asked) back(); else { close(); onYes(); } } });
     // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
     input.addEventListener('focus', back, { once: true, signal });
-    ask.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') return;   // bấm nút đang đứng
-      if (event.key === 'Escape') back(); else (event.key === 'ArrowRight' ? yes : no).focus();
-      if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
-    });
     cell.classList.add('price-odd');
     place(ask);
     no.focus({ preventScroll: true });
   };
+  return Object.assign(askPrice, { answers });
 })();
 ;
-/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
- * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
+/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến, chuyển tháng.
+ * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04), sửa ô của phiếu ở so-khach-v7-sua-phieu-ui.js; xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).edit = ctx => {
   'use strict';
-  const { root, model, api, live, escape, fmt, spanOf, dateText, dayHtml, dateInput, monthKey, monthLabel, methods, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, openOffsetReceipt, showNotice, redraw, submit } = ctx;
+  const { root, model, api, live, escape, fmt, spanOf, dateText, dayHtml, monthKey, monthLabel, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, showNotice, redraw, submit } = ctx;
     // CHỜ KIỂM (NEWTRIP-01): mở dòng kết luận ngay dưới chuyến, khuôn như hỏi lý do hủy phiếu.
     const closeReview = () => {
       root.querySelectorAll('.review-prompt').forEach(item => item.remove());
@@ -5628,8 +5628,9 @@ globalThis.SoKhachV7AskPrice = (() => {
         if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); restore(); td.focus(); return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
-      // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do.
-      input.addEventListener('blur', () => { save(); });
+      // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
+      // dùng chưa rời ô: chữ gõ dở ở lại (PHIEU-ROI-O-01).
+      input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
     }
     // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
     // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
@@ -5725,32 +5726,8 @@ globalThis.SoKhachV7AskPrice = (() => {
           if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ: tiêu điểm vừa sang câu hỏi, đừng để Tab trôi tiếp khỏi đó
         };
         input.addEventListener('keydown', save);
-        input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });
+        input.addEventListener('blur', () => { if (document.hasFocus() && editable.contains(input)) commit({ leaving: true, down: false }); });
         return;
-      }
-      // Ô ngày, hình thức, tham chiếu của phiếu: bấm để sửa tại chỗ. Hủy phiếu ở nút ⋯ cuối dòng (NUT-XOA-DONG-02, hộp giữa màn).
-      const receipt = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
-      if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !receipt.querySelector('input,select')) {
-        if (receipt.dataset.pair && receipt.dataset.field !== 'reference') { await openOffsetReceipt(receipt); return; }
-        // Mỗi lần chỉ một ô sửa: đóng các ô sửa phiếu đang mở dở trước khi mở ô mới.
-        root.querySelectorAll?.('.receipt-cancel-edit').forEach(open => open.dispatchEvent(new Event('cancel-edit')));
-        const original = receipt.innerHTML, field = receipt.dataset.field, pid = receipt.dataset.pid;
-        const saved = ctx.snapshot.receipts?.find(item => item.pid === pid);
-        receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa ghi chú" maxlength="500" value="${escape(CongNoFormat.receiptNote(saved?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày thu" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
-          `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option value="${method}"${method === saved?.method ? ' selected' : ''}>${CongNoFormat.methodLabel(method)}</option>`).join('')}</select>`;
-        const input = receipt.querySelector('.saved-receipt-input'); input.focus();
-        receipt.classList.add?.('receipt-cancel-edit');
-        receipt.addEventListener?.('cancel-edit', () => { receipt.innerHTML = original; receipt.classList.remove('receipt-cancel-edit'); }, { once: true });
-        input.addEventListener('keydown', async keyEvent => {
-          if (keyEvent.key === 'Escape') { receipt.innerHTML = original; receipt.classList.remove?.('receipt-cancel-edit'); receipt.focus?.(); return; }
-          if (keyEvent.key === 'Enter') {
-            keyEvent.preventDefault();
-            const value = field === 'date' ? dateInput(input.value)
-              : field === 'reference' ? CongNoFormat.receiptReference(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference, input.value) : input.value;
-            const result = await submit('receiptMeta', { pid, [field]: value });
-            if (field === 'date' && result?.message) receipt.querySelector('.receipt-date-error').textContent = result.message;
-          }
-        }); return;
       }
     });
     // GIA-O-01 (A): như Sheet, đứng ở ô Đơn giá gõ một chữ số là mở ô với chữ số đó, thay giá cũ. Enter vẫn mở với giá đang có.
@@ -6013,12 +5990,24 @@ globalThis.SoKhachV7AskPrice = (() => {
       unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
       return cell.innerHTML;
     }
+    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở. Ô một dòng tự bỏ dấu xuống dòng của ghi chú cũ, nên bỏ ở cả hai bên khi so.
+    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue.replace(/[\r\n]/g, ''));
+    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
+      .filter(input => input.value !== firstValue(input));
+    const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
+    const unsentAt = (cell, text) => ({ spot: markOf(cell), note: Object.assign(document.createElement('span'),
+      { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${text}"` }) });
+    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện. `html`: giá trị sổ đang
+    // giữ, đặt vào ô trước vì sổ có thể chưa vẽ bản mới; không thì lúc vẽ câu này bị gỡ như ô vừa nhận số khác.
+    function tellUnsaved(cell, text, html) {
+      const item = unsentAt(cell, text), shown = findMark(item.spot);
+      if (shown && !shown.querySelector('input,select')) shown.innerHTML = html;
+      focusBack({ lost: [item] });
+    }
     function focusMark() {
-      const unsent = [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input') ?? []]
-        .filter(input => !input.readOnly && input.value !== input.defaultValue);
-      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee'));
-      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
-        { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${input.value.trim()}"` }) }));
+      const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
+      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
+      const lost = unsent.map((input, index) => unsentAt(cells[index], typedText(input)));
       let el = document.activeElement;
       if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
@@ -6037,7 +6026,8 @@ globalThis.SoKhachV7AskPrice = (() => {
         if (!cell) { if (lost.includes(item)) showNotice(`${item.note.textContent}. Bấm ô để nhập lại.`); return true; }
         const number = cell.querySelector('.cell-tag') ? '' : cell.textContent;   // nhãn "Thiếu giá", "booking 45 tr" tự đổi chữ, không phải số của ô
         if (number !== (item.was ??= number)) return false;
-        cell.closest('td').append(item.note);
+        // Ô ngày, hình thức của phiếu hẹp: câu đứng cạnh ghi chú của chính phiếu đó.
+        (cell.closest('.pay-row')?.querySelector('.pay-note') ?? cell.closest('td')).append(item.note);
         return true;
       });
     }
@@ -6066,7 +6056,159 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
+};
+;
+/* Sổ khách V7 bản live — sửa tại ô của khối phiếu thu (PHIEU-ROI-O-01): ngày, hình thức, ghi chú của phiếu và ngày của khoản cấn trừ.
+ * Enter, Tab hay rời ô là lưu, Esc trả lại, như ô Đơn giá. Sang cửa sổ khác không phải rời ô: chữ gõ dở ở lại trong ô.
+ * Cùng tháng thì ô hiện ngay, lệnh ghi nền (NHAP-NHANH-01). Ngày sang tháng khác thì hỏi trước, rồi chờ máy chủ như ngày chuyến.
+ * Hủy phiếu ở nút ⋯ cuối dòng (NUT-XOA-DONG-02). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
+(window.SoKhachV7LiveParts ??= {}).paycell = ctx => {
+  'use strict';
+  const { root, model, api, live, escape, dateText, dayHtml, monthKey, monthLabel, methods, spanOf, showNotice } = ctx;
+  const { receiptNote, receiptReference, methodLabel } = CongNoFormat;
+
+  const dayOf = text => { try { return model.parseCellEdit('event_date', text, null); } catch { return ''; } };
+  function readDay(text) {
+    const day = dayOf(text);
+    if (!day) throw Error(model.offsetErrorMessage('INVALID_DATE'));
+    if (day > ctx.todayIso()) throw Error(model.offsetErrorMessage('FUTURE_DATE'));
+    return day;
+  }
+  const boxHtml = (field, value) => (field === 'method'
+    ? `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option value="${method}"${method === value ? ' selected' : ''}>${methodLabel(method)}</option>`).join('')}</select>`
+    : `<input class="saved-receipt-input" aria-label="${field === 'date' ? 'Sửa ngày thu' : 'Sửa ghi chú'}" value="${escape(value)}"${field === 'date' ? ' inputmode="numeric"' : ' maxlength="500"'}>`)
+    + '<span class="cell-error receipt-date-error" role="status"></span>';
+
+  function openReceiptCell(cell) {
+    const { pid, field, pair, other } = cell.dataset;
+    const saved = () => ctx.snapshot.receipts?.find(item => item.pid === pid);
+    const original = ctx.openCell(cell), dayText = cell.textContent;
+    const old = field === 'date' ? dayOf(dayText) : saved()?.[field] ?? '';
+    cell.innerHTML = boxHtml(field, field === 'date' ? dayText : field === 'method' ? old : receiptNote(old).text);
+    const input = cell.querySelector('.saved-receipt-input'), error = cell.querySelector('.cell-error'), start = input.value;
+    input.focus();
+    if (field === 'date') input.select();
+    const what = `${pair ? 'khoản cấn trừ' : 'phiếu'} ${cell.closest('tr').querySelector('.receipt-sum').textContent.replace(/^[-−]/, '')} đ`;
+    // Lệnh ghi nền bị từ chối thì ô đã đóng: câu báo nói lại đúng chữ vừa gõ để người dùng gõ lại được.
+    const label = () => (field === 'date' ? `ngày ${input.value.trim()} của ${what}`
+      : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
+    let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ máy chủ · 'done': ô đã đóng
+    let ask = null;
+    const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
+    function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
+      close();
+      if (field === 'date') cell.innerHTML = dayHtml(dateText(value));
+      else if (field === 'method') cell.querySelector('.pay-tag').textContent = methodLabel(value);
+      else {
+        const text = receiptNote(value, saved()?.date).label;
+        cell.textContent = text;
+        cell.classList.toggle('empty', !text);
+      }
+      cell.classList.add('is-saving');
+    }
+
+    function save() {
+      if (state !== 'editing') return;
+      if (input.value.trim() === start.trim()) { close(); return; }
+      error.textContent = '';
+      let value;
+      try { value = field === 'date' ? readDay(input.value) : field === 'method' ? input.value : receiptReference(old, input.value); }
+      catch (problem) { error.textContent = problem.message; return; }
+      if (value === old) { close(); return; }
+      if (field === 'date' && monthKey(value) !== monthKey(old)) { askMonth(value); return; }
+      if (pair) { api.track(saveAndWait(value)); return; }
+      // Vá đúng phiếu này. Ngày tới đây vẫn trong tháng cũ nên tiền từng tháng không đổi.
+      const patch = data => ({ ...data, receipts: data.receipts.map(row => (row.pid === pid ? { ...row, [field]: value || null } : row)) });
+      let done;
+      try { done = api.quick('receiptMeta', { pid, [field]: value }, { patch, label: label() }); }
+      catch (problem) { error.textContent = problem.message; return; }   // chỉ báo tại ô: vẽ lại băng đầu sổ lúc này là mất cú bấm Thử lại
+      show(value);
+      done.then(outcome => { if (outcome?.status === 'saved' && outcome.result?.duplicate_reference) showNotice('Đã lưu. Ghi chú trùng với phiếu khác trong sổ.'); });
+    }
+
+    // Phiếu nằm ở tháng của ngày thu (DA-THU-01), nên gõ nhầm tháng là tiền sang tháng khác. Hỏi, không chặn; tiêu điểm ở nút giữ nguyên.
+    function askMonth(value) {
+      state = 'asking';
+      const asked = api.refusals();
+      const to = `tháng ${monthLabel(monthKey(value))}`, list = cell.closest('tbody');
+      list.insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="move-ask"><td colspan="${spanOf(cell.closest('tr'))}">`
+        + `Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}? `
+        + `<button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang ${to}</button></td></tr></tbody>`);
+      ask = list.nextElementSibling;
+      const no = ask.querySelector('.move-no');
+      // Dải này hiện ngay dưới con trỏ khi rời ô bằng chuột: bấm lại chỗ cũ không phải câu trả lời, như câu hỏi về giá.
+      window.SoKhachV7AskPrice.answers(ask, { no, yes: ask.querySelector('.move-yes'),
+        back: again => { if (again || state !== 'asking') return; close(); cell.focus(); },
+        agree: () => { ask.remove(); ask = null; api.track(saveAndWait(value, asked)); } });
+      no.focus();
+    }
+
+    // Lệnh chờ máy chủ: sang tháng khác (dời dòng, đổi tiền tháng) và ngày cấn trừ (ghi cả hai sổ). Ô giữ chữ đã gõ tới khi có kết quả.
+    // asked: số lệnh đã bị từ chối lúc mở câu hỏi. Còn lệnh đang ghi thì đếm từ lúc đó, vì người dùng chưa kịp thấy câu từ chối.
+    async function saveAndWait(value, asked = api.refusals()) {
+      state = 'saving'; input.readOnly = true;
+      const seen = api.saving() ? asked : api.refusals();
+      const refused = message => {
+        if (!input.isConnected) { showNotice(`Chưa lưu ${label()}: ${message}`); return; }
+        state = 'editing'; input.readOnly = false; error.textContent = message;
+        if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+      };
+      let key;
+      try {
+        const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
+        while (api.saving()) await api.queueDone();
+        if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
+        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
+        // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
+        if (now && api.refusals() !== seen) {
+          close(); ctx.tellUnsaved(cell, input.value.trim(), dayHtml(dateText(now.date)));
+          return;
+        }
+        // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.
+        if (now?.date !== old) { showNotice(`Chưa lưu ${label()}: ${live.stale}`); close(); return; }
+        // Cấn trừ: sổ vẽ lại khi rảnh, vì rời ô này thường là đã sang gõ ô khác.
+        const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value }, { gentle: true })
+          : api.submit('receiptMeta', { pid, date: value });
+        key = api.pendingKey();
+        await sending;
+      } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
+      // Hỏi theo khóa của lệnh này: `lastOutcome` là của lệnh cuối, ô khác có thể vừa đổi nó.
+      // Chưa có kết quả là mất mạng: ô vẫn khóa tới khi Thử lại cho biết.
+      const known = api.outcomeOf(key);
+      if (known) finish(known); else api.afterRetry(key).then(finish);
+
+      function finish({ status, result }) {
+        if (status === 'error') {
+          refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
+        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        else {
+          if (input.isConnected) {
+            const held = document.activeElement === input;
+            show(value);
+            if (held) cell.focus();
+          }
+          showNotice(pair ? `Đã đổi ngày cấn trừ ${pid} sang ${dateText(value)} ở cả hai sổ.` : `Đã chuyển ${what} sang tháng ${monthLabel(monthKey(value))}.`);
+        }
+      }
+    }
+
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' && event.key !== 'Enter') return;
+      event.preventDefault(); event.stopPropagation();
+      if (event.key === 'Escape') close(); else save();
+      if (state === 'done') cell.focus();
+    });
+    input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
+    // Quay lại ô khi đang hỏi là sửa tiếp: bỏ câu hỏi của ngày cũ.
+    input.addEventListener('focus', () => { if (state === 'asking') { ask.remove(); ask = null; state = 'editing'; } });
+  }
+
+  root.addEventListener('click', event => {
+    const cell = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
+    if (cell && !cell.classList.contains('voided') && !cell.classList.contains('voided-method') && !cell.querySelector('input,select')) openReceiptCell(cell);
+  });
 };
 ;
 /* Sổ khách V7 bản live — ghi chú của từng ô ở bảng chuyến (GHI-CHU-CHUYEN-01, specs/ghi-chu-chuyen.md), cách dùng như Excel: bấm chuột phải vào ô
@@ -15536,8 +15678,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
     const unsaved = () => api.hasPending() || api.saving();
+    // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved()) return;
+      if (!unsaved() && !ctx.typedBoxes().length) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -15601,7 +15744,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     firstRead();
     // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
     // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
-    const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
+    // Ô đang đứng lấy theo activeElement, không theo ":focus": sang cửa sổ khác thì ":focus" thôi khớp mà ô vẫn mở với chữ gõ dở.
+    const BUSY_OPEN = '.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
       + '.void-prompt,.move-ask,.price-ask,.price-panel,.history-panel:not([hidden])';
     // NHAP-NHANH-01: bản sổ của hàng đợi ghi nền vẽ khi không đang gõ trong sổ và không đang nhấn chuột (vẽ lúc đó thay mất ô
     // vừa nhấn, cú bấm không tới). Khung đang mở (Lịch sử, chi tiết…) không chặn: lần đọc sau khi ghi vẫn vẽ ngay như trước.
@@ -15615,11 +15759,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || root.querySelector('.price-ask')   // câu hỏi về giá vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+        || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+        || CongNoMenu.isOpen()   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }
-    const openInBook = () => root.querySelector(`${BUSY_OPEN},.fee-own-input`)
+    const inBox = () => { const now = document.activeElement; return Boolean(now && root.contains(now) && now.matches('input,textarea,select')); };
+    const openInBook = () => inBox() || root.querySelector(`${BUSY_OPEN},.fee-own-input`)
       || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
     const busy = () => api.hasPending() || api.saving?.() || ctx.busyChecks.some(check => check()) || openInBook();
     async function refresh(manual = false) {

@@ -48,7 +48,7 @@ Bản sửa chỉ merge sau khi người dùng xem ở máy và đồng ý ([`GI
 
 Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi lên máy chủ hay dữ liệu đang có. Còn lại, chưa làm ở đây:
 
-- Đóng tab hay tải lại trang khi đang gõ dở thì số vẫn mất, như ô Đơn giá.
 - Số quá nhỏ (gõ 500 thay vì 500 nghìn) vẫn ghi không hỏi, như khi nhấn Enter: ô phụ phí gõ tay chưa có ngưỡng
   ([`GIA-DON-VI-01`](gia-don-vi-01.md)).
-- Các ô của khối phiếu thu chưa theo luật rời ô là lưu.
+
+Đóng tab khi đang gõ dở và các ô của khối phiếu thu làm ở [`PHIEU-ROI-O-01`](phieu-roi-o-01.md) (25/12/2026).
