@@ -322,3 +322,24 @@ test('dán giá vào tháng có VAT: nợ trước → sau theo phần đổi tr
   w.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }];
   Object.assign(w.trips[0], { amount_vnd: '54000000', vat_vnd: '4000000' });
 }));
+
+// Lệnh giá gửi kèm phụ phí của chuyến. Chuyến 11 có phụ phí 200.000; khung xem lại giá dán còn mở thì gõ phụ phí 700.000 rồi bấm thẳng Ghi:
+// phụ phí gửi kèm là số đang có trong sổ lúc ghi, không phải số lúc dán.
+const FEE_WHILE_PASTING = { 'phụ phí lưu được: giá kèm số mới': [null, '700000'],
+  'phụ phí bị máy chủ từ chối: giá kèm số sổ đang có': [{ error: 'INVALID', message: 'Không lưu được phụ phí.' }, '200000'] };
+for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
+  test(`dán giá, gõ phụ phí cùng chuyến khi khung xem lại còn mở, ${name}`, async () => withPage(async ({ page, world: w }) => {
+    await paste(page, 11, '45000000\n30000000');
+    await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]').click();
+    await page.locator('.fee-own-input').fill('700000');
+    w.failNext = refusal;
+    await page.locator('.paste-write').click();
+    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
+    assert.deepEqual(posts(w).filter(([path]) => /fees|trips\/price/.test(path)).map(([, body]) => body.amount_vnd ?? [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]),
+      ['700000', [11, '45000000', sentFee], [13, '30000000', null]]);
+    assert.equal(w.trips[0].other_fee_vnd, sentFee);
+  }, wb => {
+    feeWorld(wb, [1]);
+    Object.assign(wb.trips[0], { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' });
+  }));
+}

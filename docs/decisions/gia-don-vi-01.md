@@ -11,6 +11,7 @@ Mọi đường nhập **đơn giá chuyến** trên web hỏi lại tại chỗ
    Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số đã hỏi; dưới ô giá là câu hỏi chứ không phải nút "Vẫn ghi", để bấm hai lần ở ô giá hàng dưới không thành đồng ý; lần bấm thứ hai của cú bấm đúp không tính; quay lại ô thì câu hỏi đóng; câu hỏi còn mở thì sổ chưa vẽ lại, kể cả khi lệnh trước vừa ghi xong.
 3. Việc cần làm hiện đơn vị "triệu" cạnh ô nhập. Sổ khách bỏ nhãn "đồng, không phải triệu" từ 24/12/2026: câu hỏi ở (2) lo việc gõ nhầm đơn vị.
 4. Không đổi luật tiền phía máy chủ: máy chủ vẫn không chặn khoảng giá.
+5. Lệnh ghi giá ở Sổ khách mang theo phụ phí của chuyến. Phụ phí gửi kèm là số đang có trong sổ lúc ghi, không phải số lúc mở ô hay lúc dán (24/12/2026): câu hỏi giá hoặc khung xem lại giá dán còn mở mà gõ phụ phí cùng chuyến thì lưu giá không trả phụ phí về số cũ.
 
 Cùng đợt, mọi ô gõ số tiền (Thu chi "Số đúng", Chat Zalo "Đánh dấu", Sổ khách) đọc bằng một bộ đọc chặt (`CongNoFormat.readVnd`): chỉ chữ số hoặc nhóm ngăn nghìn đều; số lẻ như "1,5" bị từ chối, cả số có phẩy thập phân sau dấu chấm nghìn, không bỏ dấu rồi đọc thành số khác.
 
@@ -20,7 +21,7 @@ Cùng đợt, mọi ô gõ số tiền (Thu chi "Số đúng", Chat Zalo "Đánh
 
 ## Ngày / nguồn
 
-23/11/2026, audit frontend F1, F2 và yêu cầu sửa của người dùng. 24/12/2026: người dùng chê câu hỏi nhiều chữ ("i dont like a UI which is condense of text and description like this"), xem hai bản phác và chọn bản hỏi ngắn ("Short question"); bản kia cho chọn sẵn số nhân một triệu, không lấy vì máy đoán số tiền.
+23/11/2026, audit frontend F1, F2 và yêu cầu sửa của người dùng. 24/12/2026: người dùng chê câu hỏi nhiều chữ ("i dont like a UI which is condense of text and description like this"), xem hai bản phác và chọn bản hỏi ngắn ("Short question"); bản kia cho chọn sẵn số nhân một triệu, không lấy vì máy đoán số tiền. Mục (5): review bản hỏi ngắn trước khi đưa lên thấy phụ phí có thể về số cũ; người dùng xem nguyên nhân rồi bảo sửa ("Fix it"). Đếm chỉ đọc trong Lịch sử: chưa có lần sửa giá nào trả phụ phí về số trước đó.
 
 ## Hiệu lực và giới hạn
 

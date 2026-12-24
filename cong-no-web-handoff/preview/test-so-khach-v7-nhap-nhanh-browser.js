@@ -380,3 +380,48 @@ test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi r�
     assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38500000']);
   });
 });
+
+// Chuyến 11 có phụ phí 200.000; câu hỏi giá còn mở thì gõ phụ phí mới. Lệnh giá gửi kèm phụ phí, nên phải là số mới.
+const FEE_WHILE_ASKING = {
+  'phí lưu xong rồi bấm Vẫn ghi': async ({ page, fee, yes }) => {
+    await fee.press('Enter');
+    await settled(page);
+    await yes.click();
+    return '38';
+  },
+  'phí lưu xong rồi sửa lại giá': async ({ page, fee, cell }) => {
+    await fee.press('Enter');
+    await settled(page);
+    await cell.click();
+    await cell.locator('input').fill('45000000');
+    await page.keyboard.press('Enter');
+    return '45000000';
+  },
+  'gõ phí xong bấm thẳng Vẫn ghi': async ({ yes }) => {
+    await yes.click();
+    return '38';
+  },
+};
+for (const [name, act] of Object.entries(FEE_WHILE_ASKING)) {
+  test(`đơn giá lạ, gõ phụ phí cùng chuyến khi câu hỏi còn mở, ${name}: lưu giá không trả phụ phí về số cũ`, async () => withPage(async ({ page, world }) => {
+    const cell = page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]');
+    await cell.focus();
+    await page.keyboard.type('38');
+    await page.keyboard.press('Enter');
+    await page.locator('.price-ask').waitFor();
+    await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]').click();
+    const fee = page.locator('.fee-own-input');
+    await fee.fill('700000');
+    const price = await act({ page, fee, cell, yes: page.locator('.price-yes') });
+    await page.waitForFunction(() => !document.querySelector('.price-ask,td.editable input'));
+    await settled(page);
+    const sent = posts(world).filter(([path]) => path === '/api/v7/trips/price').map(([, body]) => [body.unit_price_vnd, body.other_fee_vnd]);
+    assert.deepEqual(sent, [[price, '700000']]);
+    assert.deepEqual([world.trips[0].unit_price_vnd, world.trips[0].other_fee_vnd], [price, '700000']);
+  }, world => {
+    const [first] = world.trips;
+    world.feeColumns = [1];
+    world.todayMonth = '2026-09-01';
+    world.trips = [{ ...first, fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' }];
+  }));
+}

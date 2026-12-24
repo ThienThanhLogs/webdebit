@@ -3454,13 +3454,15 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       return { notice: readBack ? `Đã ghi ${total} ${run.noun}.` : `Đã ghi ${total} ${run.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` };
     }
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
-    async function submitSeries(action, list, what) {
+    // `source`: danh sách lệnh, hoặc hàm trả danh sách khi lệnh mang theo số khác của sổ (giá kèm phụ phí): gọi sau khi hàng đợi ghi
+    // nền xong, để lấy số vừa lưu.
+    async function submitSeries(action, source, what) {
       if (queueRun) await queueRun;
       if (running) throw Error(busyText);
       if (pending || series) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       outcome = null;
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
-      const route = routes[action];
+      const route = routes[action], list = typeof source === 'function' ? source() : source;
       if (!route || !Array.isArray(list) || !list.length) throw Error('Thao tác không hợp lệ.');
       const items = list.map(fields => Object.fromEntries(route[1].filter(name => Object.hasOwn(fields, name)).map(name => [name, fields[name]])));
       for (const intent of items) for (const name of ['unit_price_vnd', 'other_fee_vnd']) {
@@ -5441,6 +5443,9 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       try { return api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label }); }
       catch (error) { showNotice(error.message); throw error; }
     };
+    // Lệnh giá gửi kèm phụ phí của chuyến. Phụ phí phải là số trong sổ lúc ghi, không phải số lúc mở ô hay lúc dán: câu hỏi giá
+    // hoặc khung xem lại còn mở thì vẫn gõ được phụ phí cùng chuyến, gửi số cũ là trả phụ phí vừa gõ về số cũ (GIA-DON-VI-01).
+    const tripNow = id => ctx.snapshot.trips.find(row => row.id === id);
     // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi trong hộp nhỏ cạnh ô, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
     // Hộp mở sang phải: dưới ô giá là câu hỏi, không phải nút "Vẫn ghi". Bấm sang ô giá hàng dưới mà hộp hiện che mất thì người ta bấm lại đúng chỗ đó.
@@ -5630,8 +5635,9 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
           // NHAP-NHANH-01: giá hiện ngay, lệnh ghi nền.
           try {
             const value = moneyText(input.value, true);
-            quickSave('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
-              other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd }, `Đơn giá chuyến ${trip.container || 'phí lẻ'}`);
+            const now = tripNow(trip.id) ?? trip;
+            quickSave('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : now.unit_price_vnd,
+              other_fee_vnd: field === 'other_fee_vnd' ? value : now.other_fee_vnd }, `Đơn giá chuyến ${trip.container || 'phí lẻ'}`);
             state = 'done';
             savedInPlace(editable, value === null ? '' : fmt(value), true);
           } catch (error) { editable.querySelector('.cell-error').textContent = error.message; return; }
@@ -5777,7 +5783,7 @@ globalThis.SoKhachV7AskPrice = (cell, options) => {
       const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
       const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
         : plan.fee ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
-        : plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: item.otherFeeVnd }));
+        : () => plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
       try { await api.submitSeries(action, list); }
       catch (error) {
         pasteWriting = false; pastePlan = plan;
