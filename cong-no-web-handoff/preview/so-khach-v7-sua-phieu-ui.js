@@ -95,9 +95,9 @@
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         let queued = false;
         while (api.saving()) { queued = true; await api.queueDone(); }
-        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Sổ vẽ lại ngay sau đây ghi "Chưa lưu …" cạnh phiếu.
+        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         if (queued && ['error', 'stale'].includes(api.lastOutcome()?.status)) {
-          state = 'editing'; input.readOnly = false; error.textContent = 'Chưa lưu. Ô sửa trước đó bị từ chối.';
+          close(); ctx.tellUnsaved(cell, input.value.trim());
           return;
         }
         // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.

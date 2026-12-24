@@ -3842,6 +3842,7 @@ const SoKhachV7Ctx = (() => {
     stepRow: ['edit', 'hàm', 'fee', 'tiêu điểm sang ô cùng cột ở hàng chuyến trên/dưới (SO-GON-04 L5)'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
+    tellUnsaved: ['edit', 'hàm', 'paycell', 'ghi câu Chưa lưu kèm chữ đã gõ cạnh một ô vừa đóng, giữ qua các lần vẽ sau; không đè câu báo đang hiện'],
     focusBack: ['edit', 'hàm', 'core', 'trả tiêu điểm về ô đó sau khi vẽ lại (không rơi về BODY)'],
     entryButton: ['entry', 'hàm', 'core', 'nút "Ghi phiếu thu" ở đầu sổ (SO-GON-04)'],
     entryAfterRender: ['entry', 'hàm', 'core', 'băng kết quả phiếu vừa ghi và chỗ dán ảnh của khung Ghi phiếu thu, sau khi vẽ'],
@@ -5993,11 +5994,14 @@ globalThis.SoKhachV7AskPrice = (() => {
     const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
       .filter(input => input.value !== firstValue(input));
     const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
+    const unsentAt = (cell, text) => ({ spot: markOf(cell), note: Object.assign(document.createElement('span'),
+      { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${text}"` }) });
+    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện.
+    const tellUnsaved = (cell, text) => focusBack({ lost: [unsentAt(cell, text)] });
     function focusMark() {
       const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
-      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
-        { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${typedText(input)}"` }) }));
+      const lost = unsent.map((input, index) => unsentAt(cells[index], typedText(input)));
       let el = document.activeElement;
       if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
@@ -6046,7 +6050,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes });
+    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
 };
 ;
 /* Sổ khách V7 bản live — sửa tại ô của khối phiếu thu (PHIEU-ROI-O-01): ngày, hình thức, ghi chú của phiếu và ngày của khoản cấn trừ.
@@ -6146,9 +6150,9 @@ globalThis.SoKhachV7AskPrice = (() => {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         let queued = false;
         while (api.saving()) { queued = true; await api.queueDone(); }
-        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Sổ vẽ lại ngay sau đây ghi "Chưa lưu …" cạnh phiếu.
+        // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         if (queued && ['error', 'stale'].includes(api.lastOutcome()?.status)) {
-          state = 'editing'; input.readOnly = false; error.textContent = 'Chưa lưu. Ô sửa trước đó bị từ chối.';
+          close(); ctx.tellUnsaved(cell, input.value.trim());
           return;
         }
         // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.

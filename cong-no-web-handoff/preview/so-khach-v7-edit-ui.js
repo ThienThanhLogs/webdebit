@@ -520,11 +520,14 @@
     const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
       .filter(input => input.value !== firstValue(input));
     const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
+    const unsentAt = (cell, text) => ({ spot: markOf(cell), note: Object.assign(document.createElement('span'),
+      { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${text}"` }) });
+    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện.
+    const tellUnsaved = (cell, text) => focusBack({ lost: [unsentAt(cell, text)] });
     function focusMark() {
       const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
       const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
-      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
-        { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${typedText(input)}"` }) }));
+      const lost = unsent.map((input, index) => unsentAt(cells[index], typedText(input)));
       let el = document.activeElement;
       if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
@@ -573,5 +576,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes });
+    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
 };
