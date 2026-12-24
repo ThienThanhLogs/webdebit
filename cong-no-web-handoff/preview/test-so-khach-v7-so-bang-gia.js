@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges, spansOf } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, ttForNobody, spansOf } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -32,6 +32,31 @@ test('bảng giá đổi gì: xóa một đợt và bỏ ngày kết thúc đề
   assert.deepEqual(spans(table(['2026-10-10', null]), table(['2026-11-10', null])), [['2026-10-10', '2026-11-09', '5000000', null]], 'dời ngày bắt đầu: nói đúng khoảng bị mất giá');
   assert.deepEqual(spans(table(['2026-09-01', '2026-10-09'], ['2026-10-10', null]), table(['2026-09-01', '2026-10-09', '6000000'], ['2026-10-10', null, '6000000'])),
     [['2026-09-01', null, '5000000', '6000000']], 'hai đợt liền ngày đổi như nhau thì một dòng');
+});
+
+test('giá TT không áp cho ai: chỉ giá TT bắt đầu hay đổi mà chưa có shipper nào; giá khách đổi, giá TT dừng hay nơi đi đổi tên thì không', () => {
+  const table = (tt_shippers, ...periods) => ({ tt_shippers, periods: periods.map(([valid_from, valid_to, ...rates]) => ({ valid_from, valid_to, rates: rates.map(([location, tier, unit_price_vnd, destination = '']) => ({ location, destination, tier, unit_price_vnd })) })) });
+  const now = [['NOI A', 'khach', '60'], ['NOI A', 'tt', '70']], old = table([], ['2026-10-10', null, ...now]);
+  const asks = (...periods) => ttForNobody(old, table([], ...periods));
+  assert.equal(asks(['2026-10-10', null, now[0], ['NOI A', 'tt', '66']]), true, 'đổi giá TT');
+  assert.equal(ttForNobody(old, table(['HOA SEN 88'], ['2026-10-10', null, now[0], ['NOI A', 'tt', '66']])), false, 'đã có shipper');
+  assert.equal(ttForNobody(null, table([], ['2026-10-10', null, ...now])), true, 'bảng đầu tiên có giá TT');
+  assert.equal(ttForNobody(null, table([], ['2026-10-10', null, now[0]])), false, 'bảng chỉ có giá khách');
+  assert.equal(asks(['2026-10-10', '2026-10-31', ...now], ['2026-11-01', null, ['NOI A', 'khach', '61'], now[1]]), false, 'đợt mới giữ nguyên giá TT');
+  assert.equal(asks(['2026-10-10', null, now[0]]), false, 'giá TT dừng');
+  assert.equal(asks(['2026-10-10', null, ['NOI B', 'khach', '60'], ['NOI B', 'tt', '70']]), false, 'đổi tên nơi đi');
+  assert.equal(asks(['2026-10-10', null, ['NOI B', 'khach', '60'], ['NOI B', 'tt', '66']]), true, 'đổi tên và đổi cả giá TT');
+  assert.equal(asks(['2026-10-10', null, ...now, ['NOI B', 'tt', '70']]), true, 'thêm nơi đi có giá TT bằng nơi cũ');
+  assert.equal(asks(['2026-09-01', '2026-10-09', now[1]], ['2026-10-10', null, now[0]]), true, 'giá TT dời sang ngày khác');
+  const two = (a, b) => table([], ['2026-10-10', null, ['NOI A', 'tt', a], ['NOI B', 'tt', b]]);
+  assert.equal(ttForNobody(two('70', '72'), two('72', '70')), true, 'hai nơi đổi giá TT cho nhau');
+  const one = (...rates) => table([], ['2026-10-10', null, ...rates]);
+  assert.equal(ttForNobody(two('70', '72'), one(['NOI B', 'tt', '70'])), true, 'bỏ một nơi, nơi đã có đổi sang đúng giá đó');
+  assert.equal(ttForNobody(one(...now, ['NOI B', 'khach', '50']), one(now[0], ['NOI B', 'khach', '50'], ['NOI B', 'tt', '70'])), true, 'dời giá TT sang nơi đã có trong bảng');
+  assert.equal(ttForNobody(old, one(now[0], ['NOI B', 'tt', '70'])), true, 'nơi cũ còn trong bảng thì không phải đổi tên');
+  assert.equal(asks(['2026-09-01', null, ['NOI B', 'khach', '60'], ['NOI B', 'tt', '70']]), true, 'đổi tên và dời ngày: giá TT có hiệu lực thêm ngày');
+  assert.equal(ttForNobody(table([], ['2026-10-10', '2026-10-31', ...now]), one(['NOI B', 'khach', '60'], ['NOI B', 'tt', '70'])), true, 'đổi tên và bỏ ngày kết thúc: cũng là có hiệu lực thêm ngày');
+  assert.equal(ttForNobody(one(...now, ['NOI A', 'tt', '75', 'KHO 1']), one(...now, ['NOI B', 'tt', '75', 'KHO 1'])), false, 'đổi tên hàng có nơi đến riêng, giá chung của nơi cũ còn nguyên');
 });
 
 test('bảng giá đổi gì: giá đang dùng bị dừng, giá đã hết hạn dùng lại, và ngày kết thúc đổi ở đợt trùng ngày bắt đầu đều phải nói ra', () => {
