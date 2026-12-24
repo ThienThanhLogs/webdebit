@@ -597,6 +597,12 @@ test('hỏi shipper giữa chừng không làm mất việc đang làm: đợt m
     await page.locator(`${D} .pm-period`).nth(1).click();
     await page.locator(`${D} .price-period-drop`).click();
     assert.equal(await title(page), 'Ai tính giá TT?');
+    await page.locator(`${D} .price-back`).last().click();
+    assert.equal(await foot(page), 'Bỏ thay đổi chưa lưu?');
+    await page.click(`${D} .price-discard`);
+    assert.deepEqual([await title(page), await page.locator(`${D} .pm-period`).count()], ['Bảng giá', 2], 'đợt vừa xóa không còn màn gõ để về: về màn đọc, đợt còn nguyên');
+    await page.locator(`${D} .pm-period`).nth(1).click();
+    await page.locator(`${D} .price-period-drop`).click();
     await pickShip(page).check();
     await saveAndWait(page);
     assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.map(period => period.valid_from)], [['HOA SEN 88'], ['2026-10-10']]);
@@ -748,6 +754,9 @@ test('ai tính giá TT: tích từng shipper, tên gần giống được nhắc
   const list = () => dialog.locator('.pm-ships li').evaluateAll(nodes => nodes.map(node => [node.querySelector('input').dataset.name, node.querySelector('input').checked, node.querySelector('.pm-count').textContent, node.querySelector('.pm-like')?.textContent ?? '']));
   const pick = name => dialog.locator(`.price-ship-tick[data-name="${name}"]`);
   assert.deepEqual(await list(), [['HOA SEN 88', true, '28 chuyến', ''], ['BIỂN XANH', false, '37 chuyến', ''], ['HOASEN 88', false, '4 chuyến', 'Gần giống HOA SEN 88']]);
+  await page.click(NEXT);
+  assert.deepEqual([await dialog.locator('h2').innerText(), world.requests.length], ['Bảng giá', 0], 'không đổi gì thì Tiếp tục chỉ là về màn đọc');
+  await dialog.locator('.price-ship-open').click();
   // Bằng phím: dấu cách tích, tiêu điểm và chỗ của tên giữ nguyên.
   await pick('HOASEN 88').focus();
   await page.keyboard.press('Space');
