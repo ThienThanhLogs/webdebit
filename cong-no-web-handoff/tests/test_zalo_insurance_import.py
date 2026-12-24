@@ -155,7 +155,7 @@ class ExtractTests(unittest.TestCase):
             return [{"sha256": documents[0]["sha256"], "cert_no": "FAKE-1", "container": "MAUU1000101",
                      "chat_bookings": sorted(chat.get("MAUU1000101", {}).get("bookings", ()))}]
 
-        parser = types.SimpleNamespace(classify=lambda _text: "certificate", parse_certificate=lambda _text, _cont: {},
+        parser = types.SimpleNamespace(classify=lambda _text: "certificate", parse_certificate=lambda _text, _cont: {"status": "ok"},
                                        CONT_TOKEN=re.compile(r"[A-Z]{4}\d{7}"), link=link)
         chat = {"MAUU1000101": {"bookings": {"BK100001"}}}
         with mock.patch.object(imp, "pymupdf", types.SimpleNamespace(open=lambda _path: document)), \
@@ -163,6 +163,62 @@ class ExtractTests(unittest.TestCase):
             rows = imp.extract(Path("MAUU1000101.pdf"), "a" * 64, chat)
         self.assertIs(linked[0], chat)
         self.assertEqual([(row["container"], row["bookings"]) for row in rows], [("MAUU1000101", ["BK100001", "BK200002"])])
+
+    def scan(self, readings):
+        """Run `extract` on a one-page scan whose OCR gives `readings[dpi]`; returns (resolutions read, rows)."""
+        read = []
+
+        def get_pixmap(dpi):
+            read.append(dpi)
+            return types.SimpleNamespace(tobytes=lambda _kind: str(dpi).encode())
+
+        def tesseract(_command, input, **_options):
+            return types.SimpleNamespace(stdout=input)
+
+        def link(documents, _chat):
+            cert = documents[0]["cert"]
+            return [{"sha256": documents[0]["sha256"], "cert_no": cert["cert_no"], "container": container,
+                     "amount_vnd": cert["total_vnd"], "status": cert["status"], "chat_bookings": []}
+                    for container in cert["containers"] or [None]]
+
+        document = mock.MagicMock()
+        document.__enter__.return_value = [types.SimpleNamespace(get_text=lambda: "", get_pixmap=get_pixmap)]
+        parser = types.SimpleNamespace(classify=lambda text: "certificate" if readings[int(text)] else "other",
+                                       parse_certificate=lambda text, _names: readings[int(text)],
+                                       CONT_TOKEN=re.compile(r"[A-Z]{4}\d{7}"), link=link)
+        with mock.patch.object(imp, "pymupdf", types.SimpleNamespace(open=lambda _path: document)), \
+                mock.patch.object(imp, "parser", parser), mock.patch.object(imp.subprocess, "run", tesseract):
+            rows = imp.extract(Path("scan.pdf"), "a" * 64, {})
+        return read, [(row["cert_no"], row["container"], row["amount_vnd"], row["status"]) for row in rows]
+
+    @staticmethod
+    def cert(total, status="ok", cert_no="FAKE-1", containers=("MAUU1000101",)):
+        return {"cert_no": cert_no, "containers": list(containers), "total_vnd": total, "status": status}
+
+    def test_scan_that_passes_its_checks_is_read_once(self):
+        # A second resolution misreads other scans: a reading that passed must never be replaced.
+        self.assertEqual(self.scan({200: self.cert(11000)}), ([200], [("FAKE-1", "MAUU1000101", 11000, "ok")]))
+
+    def test_scan_that_fails_its_checks_is_read_again_sharper(self):
+        for first in (self.cert(None, "review"), self.cert(11000, "review", containers=()),
+                      self.cert(None, "review", cert_no=None)):
+            with self.subTest(first=first):
+                self.assertEqual(self.scan({200: first, 300: self.cert(11000)}),
+                                 ([200, 300], [("FAKE-1", "MAUU1000101", 11000, "ok")]))
+
+    def test_second_reading_that_fails_too_leaves_the_first_for_a_person(self):
+        self.assertEqual(self.scan({200: self.cert(None, "review"), 300: self.cert(99, "review")}),
+                         ([200, 300], [("FAKE-1", "MAUU1000101", None, "review")]))
+
+    def test_second_reading_that_names_another_certificate_or_container_is_not_used(self):
+        for second in (self.cert(11000, cert_no="FAKE"), self.cert(11000, containers=("MAUU1000102",)),
+                       self.cert(11000, containers=("MAUU1000101", "MAUU1000102"))):
+            with self.subTest(second=second):
+                self.assertEqual(self.scan({200: self.cert(None, "review"), 300: second}),
+                                 ([200, 300], [("FAKE-1", "MAUU1000101", None, "review")]))
+
+    def test_pdf_that_is_not_a_certificate_is_read_once(self):
+        self.assertEqual(self.scan({200: None}), ([200], []))
 
 
 if __name__ == "__main__":

@@ -34,6 +34,9 @@ CONTAINER = re.compile(r"[A-Z]{4}\d{7}")
 BOOKING = re.compile(r"[A-Z0-9]{6,}")
 RETRY_SECONDS = 3600
 RETRY_LIMIT_SECONDS = 86400
+# Tesseract drops or swaps digits of clearly printed amounts, on different scans at each resolution: no single one reads
+# them all. A scan is read at the first; only a certificate that fails its own checks is read again at the second.
+OCR_DPI, SECOND_OCR_DPI = 200, 300
 
 
 def load_chat(paths):
@@ -57,7 +60,7 @@ def missing_bookings(rows, chat):
                    if booking not in (row.get("bookings") or [])})
 
 
-def extract(pdf, digest, chat):
+def read_text(pdf, dpi):
     runtime = Path.home() / "webdebit-insurance/text-runtime/usr"
     env = {**os.environ, "LD_LIBRARY_PATH": str(runtime / "lib/x86_64-linux-gnu"),
            "TESSDATA_PREFIX": str(runtime / "share/tesseract-ocr/5/tessdata"), "OMP_THREAD_LIMIT": "1"}
@@ -68,14 +71,25 @@ def extract(pdf, digest, chat):
             if len(text_layer.strip()) >= 80:
                 pages.append(text_layer)
             else:
-                image = page.get_pixmap(dpi=200).tobytes("png")
+                image = page.get_pixmap(dpi=dpi).tobytes("png")
                 pages.append(subprocess.run([runtime / "bin/tesseract", "stdin", "stdout", "-l", "vie+eng"],
                                             input=image, capture_output=True, env=env, timeout=120,
                                             check=True).stdout.decode("utf-8"))
-    text = "\n".join(pages)
+    return "\n".join(pages)
+
+
+def extract(pdf, digest, chat):
+    text = read_text(pdf, OCR_DPI)
     if parser.classify(text) != "certificate":
         return []
-    cert = parser.parse_certificate(text, parser.CONT_TOKEN.findall(pdf.name.upper()))
+    named = parser.CONT_TOKEN.findall(pdf.name.upper())
+    cert = parser.parse_certificate(text, named)
+    if cert["status"] != "ok":
+        second_text = read_text(pdf, SECOND_OCR_DPI)
+        second = parser.parse_certificate(second_text, named)
+        # It must pass every check itself and name the same certificate and containers; otherwise a person reads it.
+        if second["status"] == "ok" and all(not cert[key] or cert[key] == second[key] for key in ("cert_no", "containers")):
+            text, cert = second_text, second
     document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
     rows = parser.link([document], chat)
     # A bill of lading alone does not identify a booking. A printed booking
