@@ -463,6 +463,158 @@ test('bảng có giá TT mà chưa ai tính giá TT: chỉ đổi giá khách th
   assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [[], [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 70)]]);
 }, world => { world.priceTable = tableOf([['2026-10-10', null, [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]]], []); world.clock = NOW; }));
 
+// Bảng có giá TT mà chưa ai tính giá TT: giá đó không áp cho chuyến nào cho tới khi có shipper.
+const noShip = periods => world => { world.priceTable = tableOf(periods, []); world.clock = NOW; world.bookShippers = [{ name: 'HOA SEN 88', tier: 'khach', trip_count: 28 }]; };
+const OPEN = ['2026-10-10', null, [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)]];
+const pickShip = page => page.locator(`${D} .price-ship-tick[data-name="HOA SEN 88"]`);
+const title = page => page.locator(`${D} h2`).innerText();
+const reviewReady = page => page.locator(`${D} .price-review-save:not([disabled])`).waitFor();
+
+test('bảng có giá TT mà chưa ai tính giá TT: bỏ tích "Sửa cả giá TT" thì shipper vừa chọn cũng thôi; bỏ tích giá khách thì shipper còn nguyên', async () => {
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await editCell(page, 0, 0);
+    await price(page, 0).fill('61000000');
+    await page.locator(`${D} .price-tier-tick`).check();
+    await price(page, 0, 'tt').fill('66000000');
+    await page.click(NEXT);
+    await pickShip(page).check();
+    await page.click(NEXT);
+    await reviewReady(page);
+    assert.match(await page.locator(`${D} .rv-facts`).innerText(), /Sang giá TT\s+HOA SEN 88/);
+    await page.keyboard.press('Escape');
+    await page.locator(`${D} .price-back`).last().click();
+    await page.locator(`${D} .price-tier-tick`).uncheck();
+    await page.click(NEXT);
+    await reviewReady(page);
+    assert.doesNotMatch(await page.locator(`${D} .rv-facts`).innerText(), /Sang giá TT/);
+    await page.keyboard.press('Escape');
+    await saveAndWait(page);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods], [[], [{ valid_from: '2026-10-10', valid_to: null, rates: [rate('DAK LAK', 'khach', 61), rate('DAK LAK', 'tt', 70)] }]]);
+  }, noShip([OPEN]));
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await newPrice(page, '01/12/2026');
+    await price(page, 0, 'tt').fill('66000000');
+    await page.locator(`${D} .price-tier-tick`).check();
+    await price(page, 0).fill('61000000');
+    await page.click(NEXT);
+    await pickShip(page).check();
+    await page.locator(`${D} .price-back`).last().click();
+    await page.locator(`${D} .price-tier-tick`).uncheck();
+    await saveAndWait(page);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [['HOA SEN 88'], [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 66)]]);
+  }, noShip([OPEN]));
+});
+
+test('dán bảng có giá TT mà không có cột shipper: lưu thẳng hay sửa thêm giá khách rồi lưu đều hỏi ai tính giá TT; chưa chọn thì không đi tiếp, Hủy thì về đúng màn trước', async () => {
+  const PASTE = '10/10/2026\t\tDAK LAK\t60,000,000\t70,000,000\n';
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await pasteInto(page, `${D} .pm-paste`, PASTE);
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await page.click(NEXT);
+    assert.deepEqual([await title(page), await foot(page)], ['Ai tính giá TT?', 'Chọn ít nhất một shipper']);
+    await page.locator(`${D} .price-back`).last().click();
+    assert.deepEqual([await title(page), await matrix(page)], ['Bảng giá', [['DAK LAK', '60.000.000', '70.000.000']]], 'bảng vừa dán còn nguyên');
+    assert.equal(world.requests.length, 0);
+    await page.click(NEXT);
+    await pickShip(page).check();
+    await saveAndWait(page);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods], [['HOA SEN 88'], [{ valid_from: '2026-10-10', valid_to: null, rates: [rate('DAK LAK', 'khach', 60), rate('DAK LAK', 'tt', 70)] }]]);
+  }, noShip([]));
+  await withPage(async ({ page }) => {
+    await openTable(page);
+    await pasteInto(page, `${D} .pm-paste`, PASTE);
+    await editCell(page, 0, 0);
+    await price(page, 0).fill('61000000');
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await page.locator(`${D} .price-back`).last().click();
+    assert.equal(await price(page, 0).inputValue(), '61.000.000', 'về màn gõ giá, giá vừa gõ còn nguyên');
+  }, noShip([]));
+});
+
+test('giá TT dùng lại sau khi mọi đợt đã hết hạn, hay gõ xong rồi phải sang đợt khác sửa lỗi: vẫn hỏi ai tính giá TT', async () => {
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await newPrice(page, '05/11/2026');
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await pickShip(page).check();
+    await saveAndWait(page);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.at(-1).rates], [['HOA SEN 88'], OPEN[2]]);
+  }, noShip([['2026-10-10', '2026-10-31', OPEN[2]]]));
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await pasteInto(page, `${D} .pm-period`, '01/09/2026\t09/10/2026\tDAK LAK\t58tr\t\n');
+    await editCell(page, 0, 1);
+    await price(page, 0, 'tt').fill('66000000');
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Sửa đợt 01/09 – 09/10', 'lỗi ở đợt khác thì mở đợt đó');
+    await price(page, 0).fill('58000000');
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await pickShip(page).check();
+    await saveAndWait(page);
+    assert.deepEqual(saves(world)[0].price_table.tt_shippers, ['HOA SEN 88']);
+  }, noShip([OPEN]));
+});
+
+test('chỉ đổi tên nơi đi: giá TT sang tên mới, không phải giá mới, nên không bắt chọn shipper', async () => withPage(async ({ page, world }) => {
+  await openTable(page);
+  await editCell(page, 0, 0);
+  await page.locator(`${D} .pm-rename`).click();
+  await place(page, 0).fill('DAK NONG');
+  await saveAndWait(page);
+  assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods[0].rates], [[], [rate('DAK NONG', 'khach', 60), rate('DAK NONG', 'tt', 70)]]);
+}, noShip([OPEN])));
+
+test('hỏi shipper giữa chừng không làm mất việc đang làm: đợt mới gõ đúng ngày đợt đang dùng vẫn là đợt mới, đợt vừa bấm xóa vẫn bị xóa', async () => {
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await newPrice(page, '10/10/2026');
+    await price(page, 0, 'tt').fill('66000000');
+    await page.click(NEXT);
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await page.locator(`${D} .price-back`).last().click();
+    assert.equal(await title(page), 'Đổi giá TT');
+    await page.fill('#pm-from', '10/11/2026');
+    await page.press('#pm-from', 'Enter');
+    await page.click(NEXT);
+    await pickShip(page).check();
+    await saveAndWait(page);
+    assert.deepEqual(saves(world)[0].price_table.periods.map(period => [period.valid_from, period.valid_to, period.rates.at(-1).unit_price_vnd]),
+      [['2026-10-10', '2026-11-09', '70000000'], ['2026-11-10', null, '66000000']]);
+  }, noShip([OPEN]));
+  await withPage(async ({ page, world }) => {
+    await openTable(page);
+    await pasteInto(page, `${D} .pm-paste`, '01/09/2026\t09/10/2026\tDAK LAK\t58,000,000\t68,000,000\n10/10/2026\t\tDAK LAK\t60,000,000\t70,000,000\n');
+    await page.locator(`${D} .pm-period`).nth(1).click();
+    await page.locator(`${D} .price-period-drop`).click();
+    assert.equal(await title(page), 'Ai tính giá TT?');
+    await pickShip(page).check();
+    await saveAndWait(page);
+    assert.deepEqual([saves(world)[0].price_table.tt_shippers, saves(world)[0].price_table.periods.map(period => period.valid_from)], [['HOA SEN 88'], ['2026-10-10']]);
+  }, noShip([]));
+});
+
+test('đang đổi giá đúng ngày đợt đang dùng, sang đợt khác sửa lỗi rồi xóa đợt đó: quay lại từ bước xem lại thì đợt còn nguyên, màn không hỏng', async () => withPage(async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openTable(page);
+  await pasteInto(page, `${D} .pm-period`, '01/09/2026\t09/10/2026\tDAK LAK\t58tr\t\n');
+  await newPrice(page, '10/10/2026');
+  await price(page, 0, 'tt').fill('66000000');
+  await page.click(NEXT);
+  assert.equal(await title(page), 'Sửa đợt 01/09 – 09/10');
+  await page.locator(`${D} .price-period-drop`).click();
+  await reviewReady(page);
+  await page.keyboard.press('Escape');
+  assert.deepEqual([await title(page), errors], ['Sửa đợt 01/09 – 09/10', []]);
+}, world => { noShip([OPEN])(world); world.priceTable.tt_shippers = ['HOA SEN 88']; }));
+
 test('dán khối: có cột tên thì điền theo tên chứ không theo vị trí; vùng rộng hơn số cột đang hiện thì không dán gì', async () => withPage(async ({ page, world }) => {
   const dialog = await openTable(page);
   await newPrice(page, '01/12/2026');
