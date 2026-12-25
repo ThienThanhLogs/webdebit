@@ -8583,7 +8583,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
       URL.revokeObjectURL(item.url);
       const { status, result } = await send(pid, item);
       if (status === 'blocked') { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
-      if (status !== 'saved') {
+      const already = result?.error === 'IMAGE_DUPLICATE';   // đúng ảnh này đã nằm trong phiếu: không phải ảnh chưa lưu
+      if (status !== 'saved' && !already) {
         const lostLink = status === 'unknown', unsent = lostLink && rest ? `${rest} ảnh dán cùng lúc chưa gửi, dán lại sau. ` : '';
         if (unsent) showNotice(`${unsent}Ảnh trước đó chưa rõ đã lưu chưa.`);
         ctx.editImages?.(unsent);   // mất mạng: hộp Sửa phiếu thu mời Thử lại
@@ -8595,9 +8596,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
       refused.hashes.delete(item.sha256);
       const lost = refused.hashes.size;
       if (!rest) refused.hashes.clear();   // câu của ảnh giữa chừng bị câu của ảnh sau thay ngay, nên nhắc tới ảnh cuối
-      showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, result.duplicates?.length && matchText(result.duplicates)].filter(Boolean).join(' '));
+      showNotice([already ? result.message : `Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, result.duplicates?.length && matchText(result.duplicates)].filter(Boolean).join(' '));
       // Đang sửa đúng phiếu này trên máy tính: mở ảnh cạnh ô gõ để nhìn mà sửa, như lúc ghi phiếu mới.
-      if (ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
+      if (!already && ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
     }
   }
   // Một lệnh đính ảnh; trả { status, result } của đúng lệnh đó: saved | error, stale (submit đã hiện câu lỗi) | unknown (mất mạng) | blocked

@@ -550,6 +550,37 @@ test('dán ba ảnh một lúc rồi mất mạng ở ảnh đầu: hộp nói h
   await until('ảnh đầu đã lưu', () => world.images.length === 1);
 }));
 
+test('mất mạng ở ảnh đầu, Thử lại rồi dán lại cả ba: ảnh đã có trong phiếu không bị kể là chưa lưu', async () => withPage(async ({ page, world }) => {
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red', 'green', 'blue');
+  await box(page).locator('.entry-retry').click();
+  await until('ảnh đầu đã lưu', () => world.images.length === 1);
+  await settled(page);
+  await box(page).locator('.receipt-amount').focus();
+  await paste(page, 'red', 'green', 'blue');
+  await until('hai ảnh còn lại', () => world.images.length === 3);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001.');
+  await paste(page, 'red', 'green');
+  await until('câu của máy chủ', async () => (await notice(page)) === 'Ảnh này đã có trong phiếu.');
+  await settled(page);
+  assert.equal(await notice(page), 'Ảnh này đã có trong phiếu.');
+}));
+
+test('ảnh cuối đã có trong phiếu mà ảnh trước đó bị từ chối: câu báo vẫn nhắc ảnh chưa lưu, một lần', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  await paste(page, 'red');
+  await until('ảnh đầu', () => world.images.length === 1);
+  await settled(page);
+  world.failNext = { error: 'DB_UNAVAILABLE', message: 'Lý do thử.' };
+  await paste(page, 'green', 'red');
+  await until('còn nhắc ảnh giữa', async () => (await notice(page)) === 'Ảnh này đã có trong phiếu. 1 ảnh dán trước đó chưa lưu, dán lại ảnh đó.');
+  await settled(page);
+  await paste(page, 'red');
+  await until('nói rồi thì thôi', async () => (await notice(page)) === 'Ảnh này đã có trong phiếu.');
+}));
+
 // Giá ở sổ còn đang ghi, dán ảnh rồi bấm Lưu ngay: ba lệnh nối đuôi nhau.
 async function priceThenPhotoThenSave(page, photo) {
   const hold = later();

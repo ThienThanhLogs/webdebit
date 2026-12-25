@@ -30,7 +30,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Ảnh gặp lúc sổ vừa đổi ở nơi khác thì tự gửi lại một lần (ảnh không đổi số tiền nào). Ảnh hay thao tác trước đó mất mạng thì hộp có nút Thử lại
   của mình, vì nút ở đầu sổ nằm sau hộp.
 - Thử lại chạy xong không dời con trỏ khi người dùng đang ở một ô hay nút khác: dời giữa lúc gõ thì Enter lưu số còn thiếu chữ số. Giá ở sổ, ảnh và
-  phiếu gửi sát nhau thì chờ nhau. Dán nhiều ảnh một lúc thì câu cuối cùng đếm đủ ảnh chưa lưu.
+  phiếu gửi sát nhau thì chờ nhau. Dán nhiều ảnh một lúc thì câu cuối cùng đếm đủ ảnh chưa lưu;
+  ảnh đã có sẵn trong phiếu không tính là chưa lưu.
 - "Đã thu hôm nay" (bot Hỏi đáp đọc) theo số hiện tại của phiếu.
 - Máy chủ: lệnh `edit_receipt_meta` nhận thêm số tiền (không gửi là giữ nguyên). Bảng phiếu thu tự chặn mọi đường đổi số tiền khác: thiếu
   dòng Lịch sử ghi đúng số cũ và số mới thì không đổi được.
