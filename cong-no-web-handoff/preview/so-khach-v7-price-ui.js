@@ -130,9 +130,9 @@
     try { result = await response.json(); } catch { /* lỗi không có thân */ }
     return { ok: response.ok, result };
   }
+  const mustWait = () => { const text = api.notReady(); if (text) showNotice(text); return !!text; };   // HANG-DOI-GIU-SO-01: một cửa cho mọi lệnh
   async function writeApply(button) {
-    if (sending || !confirm) return;
-    if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
+    if (sending || !confirm || mustWait()) return;
     sending = true; button.disabled = true;
     const { ids, kind } = confirm;
     let outcome;
@@ -821,7 +821,7 @@
   }
   // Bước 2: lưu thật đúng bảng và phiên bản sổ đã xem; sổ đổi giữa chừng thì server trả STALE_LEDGER.
   async function save(button) {
-    if (sending || !review) return;
+    if (sending || !review || mustWait()) return;
     sending = true; button.disabled = true; review.saving = true;
     let outcome;
     try {

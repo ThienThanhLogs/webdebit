@@ -74,7 +74,7 @@
       list.insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="move-ask"><td colspan="${spanOf(cell.closest('tr'))}">`
         + `Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}? `
         + `<button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang ${to}</button></td></tr></tbody>`);
-      ask = list.nextElementSibling;
+      ask = Object.assign(list.nextElementSibling, { askedCell: cell });   // sổ vẽ lại thì dời cả ô lẫn câu hỏi sang bảng mới
       const no = ask.querySelector('.move-no');
       // Dải này hiện ngay dưới con trỏ khi rời ô bằng chuột: bấm lại chỗ cũ không phải câu trả lời, như câu hỏi về giá.
       window.SoKhachV7AskPrice.answers(ask, { no, yes: ask.querySelector('.move-yes'),
@@ -96,19 +96,18 @@
       let key;
       try {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
-        while (api.saving()) await api.queueDone();
+        const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
         const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
-        if (now && api.refusals() !== seen) {
+        if (now && !agreed) {
           close(); ctx.tellUnsaved(cell, input.value.trim(), dayHtml(dateText(now.date)));
           return;
         }
         // Người khác vừa đổi chính ngày này (hay hủy khoản này) trong lúc đang hỏi: không ghi đè.
         if (now?.date !== old) { showNotice(`Chưa lưu ${label()}: ${live.stale}`); close(); return; }
-        // Cấn trừ: sổ vẽ lại khi rảnh, vì rời ô này thường là đã sang gõ ô khác.
-        const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value }, { gentle: true })
+        const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value })
           : api.submit('receiptMeta', { pid, date: value });
         key = api.pendingKey();
         await sending;

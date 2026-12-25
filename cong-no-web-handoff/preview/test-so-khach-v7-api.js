@@ -1042,7 +1042,7 @@ test('A07: lệnh sau bị từ chối thì lệnh trước đã lưu vẫn tr�
   assert.equal((await stateOf(second)).status, 'stale');
   assert.deepEqual(await stateOf(third), { status: 'dropped' });
   assert.equal(posts.length, 2);
-  assert.match(notices.at(-1), /1 ô sửa sau đó cũng chưa lưu/);
+  assert.match(notices.at(-1), /Chưa lưu ô vừa sửa: nhập lại ô đó\./);
 });
 
 test('A07: lệnh không trả version mà đọc lại sổ lỗi thì lệnh đã lưu trả saved, lệnh chưa gửi trả dropped và được báo', async () => {
@@ -1054,7 +1054,7 @@ test('A07: lệnh không trả version mà đọc lại sổ lỗi thì lệnh �
   assert.deepEqual(await stateOf(first), { status: 'saved', result: {} });
   assert.deepEqual(await stateOf(second), { status: 'dropped' });
   assert.equal(posts.length, 1);
-  assert.equal(notices.at(-1), 'Đã lưu nhưng không tải lại được sổ. 1 ô sửa sau đó chưa lưu. Tải lại trang rồi kiểm tra.');
+  assert.equal(notices.at(-1), 'Chưa lưu ô vừa sửa: nhập lại ô đó. Ô khác đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.');
 });
 
 test('A07 đối chứng: hàng đợi ghi xong hết thì mọi lệnh trả saved với kết quả của chính nó', async () => {

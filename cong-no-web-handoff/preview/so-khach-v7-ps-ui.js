@@ -413,7 +413,7 @@
       return;
     }
     // Tách cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không tách trùng (server cũng chặn theo từng chuyến).
-    if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
+    if (api.notReady()) { showNotice(api.notReady()); return; }
     const ps = ctx.snapshot.ps_fees;
     psApproval ??= { customer_id: customerId, expected_version: ctx.snapshot.version,
       snapshot_sha256: ps.snapshot_sha256, idempotency_key: crypto.randomUUID() };
@@ -450,7 +450,7 @@
   root.addEventListener('click', api.tracked(async event => {
     const button = event.target.closest('.ps-keep');
     if (!button || button.disabled || !ctx.snapshot) return;
-    if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
+    if (api.notReady()) { showNotice(api.notReady()); return; }
     // Bỏ tick "trả lời luôn cho cont cùng khoản" thì chỉ trả lời chuyến đang mở.
     const wanted = (button.closest('.ps-pop-item')?.querySelector('.ps-group-pick')?.checked === false ? button.dataset.own : button.dataset.keys).split(' ');
     // Mỗi lần một câu: lệnh sau cần version của lần đọc sau lệnh trước, nên khóa mọi nút trả lời tới khi xong.
