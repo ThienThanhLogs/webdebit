@@ -283,6 +283,18 @@
     select.title = book ? `${text}. Đổi bằng nút VAT trên thanh bảng chuyến` : '';
     select.innerHTML = book ? `<option selected>${isWide() ? `VAT ${book.rate}% theo sổ` : text}</option>` : VAT_CHOICES.map(([value, label, short]) => `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${isWide() ? short : label}</option>`).join('');
   }
+  // DEBIT-NHIEU-THANG-01: gộp từ một tháng cũ hơn tới tháng đang chọn. Tháng cũ nhất còn nợ đứng đầu; sổ không có tháng cũ hơn thì ẩn ô.
+  function showFrom() {
+    const before = monthsOnBook().filter(key => key < open.monthKey).sort().reverse(), owing = DebitNoteNhieuThang.firstOwing(ctx.snapshot);
+    const months = [...before.filter(key => key === owing), ...before.filter(key => key !== owing)];
+    if (!months.includes(open.state.from)) open.state.from = null;
+    const box = dialog.querySelector('.dn4-from'), from = open.state.from;
+    box.hidden = !months.length;
+    box.classList.toggle('is-filter', from !== null);
+    box.querySelector('select').innerHTML = '<option value="">Chỉ tháng này</option>' + months.map(key =>
+      `<option value="${key}"${key === from ? ' selected' : ''}>Gộp từ tháng ${escape(monthLabel(key))}${key === owing ? ' · còn nợ từ đây' : ''}</option>`).join('');
+    dialog.querySelector('.dn4').classList.toggle('is-many', from !== null);
+  }
   const chosen = kind => pickOptions(kind).find(option => option.id === open.state[kind]) ?? pickOptions(kind)[0];
   const searchIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#3e5871" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
   const caret = '<svg class="dn4-caret" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
@@ -311,7 +323,7 @@
   }
   // ---- Màn rộng (DEBIT-THONG-TIN-IN-01, người dùng 24/12/2026): đầu hộp là phạm vi và nút xuất, ba khối thông tin sẽ in, bảng gọn. ----
   // Cùng một bộ ô chọn cho hai bố cục: điện thoại xếp thành cột như cũ.
-  const FORM_ORDER = ['.dn4-origin', '.dn4-scope', '.dn4-pick[data-kind="issuer"]', '.dn4-pick[data-kind="account"]', '.dn4-pick[data-kind="bill"]', '.dn4-warn', '.dn4-vat', '.dn4-status'];
+  const FORM_ORDER = ['.dn4-from', '.dn4-origin', '.dn4-scope', '.dn4-pick[data-kind="issuer"]', '.dn4-pick[data-kind="account"]', '.dn4-pick[data-kind="bill"]', '.dn4-warn', '.dn4-vat', '.dn4-status'];
   const isWide = () => Boolean(dialog.querySelector('.dn4.is-wide'));
   function arrange() {
     const panel = dialog.querySelector('.dn4'), part = name => panel.querySelector(name), wide = !narrow();
@@ -322,7 +334,7 @@
     const form = part('.dn4-form'), actions = part('.dn4-actions'), stop = part('.debit-checks'), [look, print, excel] = ['.dn4-look', '.debit-print', '.debit-excel'].map(part);
     if (wide) {
       part('.dn4-alerts').append(...[stop, part('.dn4-warn'), part('.dn4-scope')].filter(Boolean));
-      part('.dn4-bar').append(...['.dn4-when', '.dn4-origin', '.dn4-vat', '.dn4-status'].map(part));
+      part('.dn4-bar').append(...['.dn4-when', '.dn4-from', '.dn4-origin', '.dn4-vat', '.dn4-status'].map(part));
       actions.append(look, print, excel);
       part('header').insertBefore(actions, part('.debit-close'));
     } else {
@@ -345,10 +357,11 @@
       box.querySelector('small').innerHTML = item.detail;
     }
     const table = dialog.querySelector('.dn4-table'), at = table.scrollTop;
-    table.innerHTML = DebitNoteV4Bang.table(doc);
+    const view = many() ? DebitNoteNhieuThangBang : DebitNoteV4Bang;
+    table.innerHTML = view.table(doc);
     DebitNoteV4Bang.fit(table);
     table.scrollTop = at;   // đổi lựa chọn giữa chừng thì vẫn đứng ở dòng đang xem
-    dialog.querySelector('.dn4-foot').innerHTML = DebitNoteV4Bang.foot(doc, warnings);
+    dialog.querySelector('.dn4-foot').innerHTML = view.foot(doc, warnings);
   }
   // "Xem bản in": đúng tờ sẽ xuất thay chỗ bảng gọn, đầu hộp và ba khối đứng yên nên vẫn đổi lựa chọn được.
   function showPrint(on) {
@@ -458,11 +471,13 @@
     const rest = Math.max(1, (SHEET_PX - 88 - parts.reduce((sum, px) => sum + (px ?? 0), 0)) / Math.max(1, free));   // 88: lề hai bên 80 và 8px cuối dòng
     return parts.map(px => `minmax(${px ?? rest}px, ${px ?? rest}fr)`).join(' ');
   }
-  const fileName = () => `${DebitNoteV4Xlsx.baseName(open.doc)}.xlsx`;
+  const many = () => open.state.from !== null, writerV4 = () => (many() ? DebitNoteNhieuThangXlsx : DebitNoteV4Xlsx), sheetV4 = () => (many() ? DebitNoteNhieuThangIn : DebitNoteV4);
+  const fileName = () => `${writerV4().baseName(open.doc)}.xlsx`;
   // Dựng chứng từ theo lựa chọn, chia trang (đo trong khung xem trước) rồi vẽ; nút xuất chỉ khóa khi còn chặn.
   function refreshV4() {
     const s = open.state;
     showVat();
+    showFrom();
     if (isWide()) dialog.querySelector('.dn4-done').hidden = true;   // đổi lựa chọn thì lời nhắn vừa xuất đã cũ
     const account = accountsFor(open.directory, s.issuer).find(item => item.id === s.account) ?? null;
     const bill = customersOf(open.directory).find(item => item.pickLabel === s.bill) ?? null;
@@ -471,8 +486,9 @@
     const vat = bookVat() ? 'book' : s.vat.replace('10', ''), vatRate = bookVat()?.rate ?? (s.vat.endsWith('10') ? 10 : 8);
     const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, vatRate, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: s.nameEn, nameZh: s.nameZh, legal: billText(bill) } };
-    const draft = origin => DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form, origin });
-    const doc = draft(s.origin);
+    const source = { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form };
+    const draft = origin => DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { ...source, origin });
+    const doc = many() ? DebitNoteNhieuThang.fromLedger(ctx.snapshot ?? {}, { ...source, from: s.from, to: open.monthKey }) : draft(s.origin);
     const warehouse = dialog.querySelector('[name="origin"]');
     const origins = [...doc.origins].sort((a, b) => Number(!a.value) - Number(!b.value));   // nhóm chưa có kho đứng cuối
     warehouse.innerHTML = `<option value="all">${isWide() ? 'Mọi kho' : 'Tất cả'}</option>` + origins.map(item =>
@@ -486,7 +502,7 @@
     scope.classList.toggle('is-filter', s.origin !== null);
     dialog.querySelector('.dn4-origin').classList.toggle('is-filter', s.origin !== null);
     const blocks = [...(open.configError ? [{ text: `Không đọc được cấu hình debit note: ${open.configError}` }] : []),
-      ...DebitNoteV4.checks(doc).filter(item => item.level === 'block')];
+      ...(many() ? DebitNoteNhieuThang : DebitNoteV4).checks(doc).filter(item => item.level === 'block')];
     Object.assign(open, { doc, ready: blocks.length === 0 });
     const accountBox = dialog.querySelector('[name="accountStatus"]');
     const manualVat = Boolean(vat) && vat !== 'book';
@@ -500,15 +516,18 @@
     dialog.querySelector('.dn4-status').title = dialog.querySelector('.dn4-why').textContent.trim() || (isWide() ? 'In thêm khối ACCOUNT STATUS: nợ trước, kỳ này, đã thu, còn nợ' : '');
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
     // Xuất một kho: dòng chưa ghi kho không nằm trong file, nói số dòng để người xuất không sót tiền.
-    const noOrigin = s.origin ? draft('').rows.length : 0;
-    const warnings = [noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
+    const noOrigin = s.origin && !many() ? draft('').rows.length : 0;
+    const undated = many() ? doc.payments.filter(item => item.date === null).length : 0;
+    const warnings = [undated ? `${undated} lần trả không rõ ngày` : '', noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
       missing ? `${missing} chuyến chưa có giá` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
       doc.vesselMissing ? `${doc.vesselMissing} chuyến chưa đủ tên tàu, ETD, ETA` : '', doc.vesselUnread ? 'chưa đọc được tên tàu từ file booking' : ''].filter(Boolean);
     // Điện thoại: dòng tóm tắt dưới tên hộp. Màn rộng: chỉ cho trình đọc màn hình, mắt đọc ở dòng tổng và dòng chân của bảng.
-    dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');
+    dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, many() ? `còn nợ ${dotted(doc.outstanding)} đ` : `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');
     if (isWide()) drawWide(doc, bill, warnings);
+    else if (many()) dialog.querySelector('.dn4-table').innerHTML = DebitNoteNhieuThangBang.table(doc);   // điện thoại: phần tổng thay chỗ tờ in thu nhỏ
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
-    if (target) {
+    if (many() && !isWide()) fitPreview();   // điện thoại gộp tháng: không vẽ tờ thu nhỏ, bản in xem bằng nút PDF
+    else if (target) {
       if (!target.querySelector('.debit-root')) {
         target.open();
         target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${NO_INFLATE}html,body{margin:0;background:#e6e9ee}body{padding:12px}`
@@ -521,9 +540,11 @@
       // Màn rộng: một tờ liền như file Excel, PAYMENT ngay dưới dòng tổng. Chia trang A4 chỉ có khi in (printV4 tự chia lại).
       target.documentElement.classList.toggle('lien', isWide());
       // Màn rộng vẫn chạy, kể cả khi đang xem bảng gọn: split còn đo bề rộng cột cho file Excel (khung bị ẩn bằng visibility nên vẫn đo được).
-      const pages = DebitNoteV4.split(doc, target);
-      target.querySelector('.debit-root').innerHTML = DebitNoteV4.pagesHtml(doc, isWide() ? [{ kind: 'single', rows: doc.rows }] : pages);
-      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
+      // File nhiều tháng tự tính bề rộng cột nên chỉ cần đo cột cho tờ in, không chia trang (sổ dài tới vài trăm dòng).
+      if (many()) DebitNoteV4.fitColumns(doc, target);
+      const pages = many() ? DebitNoteNhieuThangIn.whole(doc) : DebitNoteV4.split(doc, target);
+      target.querySelector('.debit-root').innerHTML = sheetV4().pagesHtml(doc, isWide() && !many() ? [{ kind: 'single', rows: doc.rows }] : pages);
+      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-band], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
       fitPreview();
     }
     write(V4_CUSTOMER_KEY, { customer: { nameEn: s.nameEn, nameZh: s.nameZh }, issuer: s.issuer, account: s.account, bill: s.bill, accountStatus: s.accountStatus === true, vat: s.vat });
@@ -542,7 +563,7 @@
     const keep = (value, list, key) => (list.some(item => item[key] === value) ? value : '');
     const issuer = keep(remembered.issuer, companies, 'pickLabel');
     open = { v4: true, print: false, monthKey, opener, config, configError, directory, directoryError,
-      state: { origin: null, issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
+      state: { from: null, origin: null, issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
         accountStatus: remembered.accountStatus === true, vat: VAT_CHOICES.some(([value]) => value && value === remembered.vat) ? remembered.vat : '', nameEn: saved.nameEn || name.en, nameZh: saved.nameZh ?? name.zh } };
     picking = null;
     const months = [...new Set([monthKey, ...monthsOnBook()])].sort().reverse();
@@ -550,7 +571,7 @@
     dialog.innerHTML = `<div class="debit-panel dn4" tabindex="-1"><header><div class="dn4-head"><h2 title="${escape(defaultDisplay())}">Debit note · ${escape(defaultDisplay())}</h2><small class="debit-status" role="status"></small></div><div class="dn4-bar"></div>`
       + `<label class="dn4-when"><span>Tháng</span><select class="dn4-month" aria-label="Tháng công nợ">${months.map(key => `<option value="${key}"${key === monthKey ? ' selected' : ''}>Tháng ${escape(monthLabel(key))}</option>`).join('')}</select>${caret}</label>`
       + '<button type="button" class="debit-close" aria-label="Đóng"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>'
-      + `</header><div class="dn4-alerts"></div><div class="dn4-boxes">${boxesHtml()}</div><div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field dn4-origin"><span>Kho<span> / Nơi đóng hàng</span></span><select name="origin" title="Xuất theo kho" aria-describedby="dn4-scope"></select>${caret}</label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" role="status" hidden></div>`
+      + `</header><div class="dn4-alerts"></div><div class="dn4-boxes">${boxesHtml()}</div><div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field dn4-from"><span>Gộp nhiều tháng</span><select name="from" aria-label="Gộp nhiều tháng"></select>${caret}</label><label class="debit-field dn4-origin"><span>Kho<span> / Nơi đóng hàng</span></span><select name="origin" title="Xuất theo kho" aria-describedby="dn4-scope"></select>${caret}</label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" role="status" hidden></div>`
       + '<div class="dn4-actions"><p class="debit-checks" role="status" hidden></p><button type="button" class="debit-excel dn4-primary">Tải Excel</button><button type="button" class="debit-print">PDF</button><button type="button" class="dn4-look">Xem bản in</button></div></div>'
       + '<div class="dn4-table" tabindex="-1"></div><div class="debit-body"><iframe class="debit-preview" title="Xem trước debit note" tabindex="-1"></iframe></div></div><div class="dn4-foot"></div></div>';
     dialog.hidden = false;
@@ -570,7 +591,7 @@
   // Điện thoại: mở khung chia sẻ của máy (chọn Zalo, WeChat) nếu trình duyệt chia sẻ được file; không thì tải về như máy tính.
   async function sendV4() {
     if (!open.ready) return;
-    const bytes = DebitNoteV4Xlsx.xlsx(open.doc), name = fileName();
+    const bytes = writerV4().xlsx(open.doc), name = fileName();
     const file = narrow() && typeof File === 'function' ? new File([bytes], name, { type: blobOf(bytes).type }) : null;
     if (file && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); showDone(true); }
@@ -583,6 +604,13 @@
   // Xuất xong: tên file và lời nhắn Việt/Trung để dán kèm file vào Zalo/WeChat.
   function messageOf(doc) {
     const [year, month] = doc.monthKey.split('-').map(Number);
+    if (many()) {
+      const [firstYear, first] = doc.from.split('-').map(Number), one = firstYear === year, sum = doc.total.amount + doc.adjustments;
+      return `Gửi anh/chị bảng công nợ tháng ${first}${one ? '' : `/${firstYear}`} đến ${month}/${year}: ${doc.opening ? `nợ trước ${dotted(doc.opening)} đ, ` : ''}`
+        + `${doc.total.count} container, tổng ${dotted(sum)} đ, đã trả ${dotted(doc.paid)} đ, còn nợ ${dotted(doc.outstanding)} đ.\n`
+        + `您好，附上${firstYear}年${first}月至${one ? '' : `${year}年`}${month}月对账单：${doc.opening ? `期初余额${DebitNoteV4.money(doc.opening)}越南盾，` : ''}`
+        + `${doc.total.count}个柜，账单合计${DebitNoteV4.money(sum)}越南盾，已付款${DebitNoteV4.money(doc.paid)}越南盾，未结余额${DebitNoteV4.money(doc.outstanding)}越南盾。`;
+    }
     const scope = doc.originLabel ? ` (${doc.originLabel})` : '';
     return `Gửi anh/chị debit note tháng ${month}/${year}${scope}: ${doc.total.count} container, tổng ${dotted(doc.total.amount)} đ.\n`
       + `您好，附上${year}年${month}月账单${doc.originLabel ? ` (${DebitNoteV4.latin(doc.originLabel)})` : ''}：${doc.total.count}个柜，合计${DebitNoteV4.money(doc.total.amount)}越南盾。`;
@@ -627,10 +655,10 @@
     document.body.append(frame);
     const target = frame.contentDocument;
     target.open();
-    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(DebitNoteV4Xlsx.baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
+    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(writerV4().baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
     target.close();
-    const pages = DebitNoteV4.split(open.doc, target);
-    target.body.innerHTML = DebitNoteV4.pagesHtml(open.doc, pages);
+    const pages = sheetV4().split(open.doc, target);
+    target.body.innerHTML = sheetV4().pagesHtml(open.doc, pages);
     frame.contentWindow.focus();
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);
@@ -744,6 +772,7 @@
     if (open.v4) {
       if (event.target.name === 'accountStatus') { open.state.accountStatus = event.target.checked; refreshV4(); }
       else if (event.target.name === 'vat') { open.state.vat = event.target.value; refreshV4(); }
+      else if (event.target.name === 'from') { open.state.from = event.target.value || null; dialog.querySelector('.dn4-table').scrollTop = 0; refreshV4(); }
       else if (event.target.name === 'origin') { open.state.origin = event.target.value === 'all' ? null : JSON.parse(event.target.value); refreshV4(); }
       else if (event.target.matches('.dn4-month')) { Object.assign(open, { monthKey: event.target.value, top: null, was: null, rewind: open.print }); for (const page of scrollers()) page.scrollTop = 0; open.state.origin = null; if (!isWide()) hideDone(); refreshV4(); }
       return;

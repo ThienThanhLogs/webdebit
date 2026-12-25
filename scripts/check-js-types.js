@@ -19,6 +19,7 @@ const MONEY_MODELS = [
   "cong-no-format.js",
   "dashboard-v7-model.js",
   "debit-note-v4.js",
+  "debit-note-nhieu-thang.js",
   "doi-xe-model.js",
   "doi-xe-thu-model.js",
   "so-khach-v7-model.js",
