@@ -13332,10 +13332,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const slow = setTimeout(() => { button.textContent = 'Đang lưu…'; }, 500);
     let key;
     try {
-      // Ô ở sổ còn đang ghi, ảnh vừa dán chen vào trước: chờ hết. Không có await nào giữa lần hỏi cuối và lúc gửi, nên không ai chen được nữa.
-      while (api.saving() || api.sending()) await api.settle();
+      // Ô ở sổ còn đang ghi, ảnh vừa dán chen vào trước: chờ hết. Không dùng api.settle(): nó chờ cả lần đọc màu Sheet ở nền, có khi vài giây.
+      // Không có await nào giữa lần hỏi cuối và lúc gửi, nên không ai chen được nữa.
+      while (api.saving() || api.sending()) await new Promise(done => { setTimeout(done, 20); });
       if (stuck()) { lock('form'); offerRetry(); return; }
-      if (rebase()) { review(); return; }
+      if (!api.snapshot()) { lock('form'); error(UNREAD); return; }
+      // Sổ đọc lại trong lúc chờ có thể thêm câu phải hỏi (nơi khác vừa ghi phiếu giống), dù phiếu này không đổi.
+      if (rebase() || questions(diff).some(item => !agreed.has(item.key))) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();
       await sending;

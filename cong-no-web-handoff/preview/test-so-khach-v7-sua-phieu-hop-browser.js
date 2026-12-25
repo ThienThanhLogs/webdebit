@@ -593,6 +593,46 @@ test('đang chờ để lưu phiếu mà ảnh đi trước mất mạng: hộp 
   assert.equal(world.receipts[0].amount_vnd, '9000000');
 }));
 
+test('đang chờ để lưu mà nơi khác vừa ghi phiếu giống: hộp hỏi lại, chưa lưu', async () => withPage(async ({ page, world }) => {
+  await priceThenPhotoThenSave(page, async route => {
+    world.receipts.push({ ...world.receipts[0], id: 99, pid: 'PH-099', reference: 'nơi khác ghi', amount_vnd: '9000000' });
+    await route.fallback();
+  });
+  await asks(page).waitFor();
+  assert.match(await text(box(page).locator('.edit-asks')), /Vẫn lưu, đây là lần trả khác/);
+  assert.equal(world.receipts[0].amount_vnd, '7000000');
+  await asks(page).check();
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+}));
+
+test('Lưu không chờ lần đọc màu Sheet ở nền', async () => withPage(async ({ page, world }) => {
+  const sheet = later();
+  let held = 0;
+  await page.route(url => isBook(url) && !url.searchParams.has('book'), async route => { held += 1; await sheet.done; await route.fallback(); });
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('4500000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await until('đang đọc màu Sheet', () => held > 0);
+  await priceThenPhotoThenSave(page);
+  await gone(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+  sheet.release();
+  await settled(page);
+}));
+
+test('đang chờ để lưu mà sổ không đọc lại được: hộp bảo tải lại trang, chưa gửi phiếu', async () => withPage(async ({ page, world }) => {
+  await priceThenPhotoThenSave(page, async route => {
+    await page.route(isBook, book => book.abort('connectionreset'));
+    await route.fulfill({ status: 409, json: { error: 'STALE_LEDGER', message: 'Lý do thử.' } });
+  });
+  await said(page, 'Không tải được sổ mới nên chưa lưu. Tải lại trang rồi sửa lại phiếu.');
+  assert.deepEqual(sent(world).map(([path]) => path), ['trips/price']);
+}));
+
 test('đang gõ số lúc Thử lại chạy xong: con trỏ ở yên, Enter lưu đúng số đã gõ hết', async () => withPage(async ({ page, world }) => {
   const dialog = box(page), amount = dialog.locator('.receipt-amount'), hold = later();
   await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
