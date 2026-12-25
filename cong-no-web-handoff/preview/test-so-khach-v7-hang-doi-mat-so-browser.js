@@ -31,7 +31,6 @@ async function gate(page, path) {
   await page.route(url => url.pathname + url.search === path || url.pathname === path, async route => { come(); await held; await route.continue(); });
   return { open, arrived };
 }
-const BOOK = '/api/v7/ledger?customer=1&book=1';   // lượt đọc lại sổ ngay sau khi ghi
 async function key(page, text) { await page.keyboard.type(text); await page.keyboard.press('Enter'); }
 // Dán thật bằng Ctrl+V: khay nhớ của Chromium chạy ẩn tách khỏi khay nhớ của máy. `picture`: Excel trên Windows chép kèm ảnh các ô.
 async function paste(page, text, picture = false) {
