@@ -674,6 +674,25 @@ class LedgerApiTest(unittest.TestCase):
         self.assertIn("j->>'reference'", api.SQL["record_receipt"])
         self.assertIn("j->>'reference'", api.SQL["edit_receipt_meta"])
 
+    def test_receipt_edit_takes_an_optional_amount(self):
+        # SUA-PHIEU-01: ô không gửi thì giữ nguyên; số tiền theo đúng luật của phiếu mới.
+        base = self.common | {"pid": "PH-001"}
+        for change in ({"amount_vnd": "8500000"}, {"amount_vnd": "1", "date": "2026-10-21", "method": "KHÁC", "reference": "x"},
+                       {"amount_vnd": None, "reference": "x"}, {"date": "2026-10-21"}):
+            self.assertEqual(self.call("/api/v7/receipts/meta", base | change)[0], 200)
+            self.assertEqual(self.runner.calls[-1][1].get("amount_vnd"), change.get("amount_vnd"))
+        calls = len(self.runner.calls)
+        for value, code in ((8500000, "INVALID_VND"), ("-1", "INVALID_VND"), ("1.5", "INVALID_VND"), ("", "INVALID_VND"), ("01", "INVALID_VND"),
+                            (True, "INVALID_VND"), ("0", "INVALID_REQUEST"), ("1000000000001", "VND_TOO_LARGE")):
+            with self.subTest(amount=value), self.assertRaises(api.ApiError) as caught:
+                self.call("/api/v7/receipts/meta", base | {"amount_vnd": value})
+            self.assertEqual(caught.exception.code, code)
+        for empty in ({}, {"amount_vnd": None}):
+            with self.assertRaises(api.ApiError):
+                self.call("/api/v7/receipts/meta", base | empty)
+        self.assertEqual(len(self.runner.calls), calls)
+        self.assertTrue(api.SQL["edit_receipt_meta"].endswith("j->>'reference', (j->>'amount_vnd')::bigint) FROM b;"))
+
     def test_paste_booking_passes_boundary_but_client_status_does_not(self):
         row = {"booking": " b k 1 ", "container": "FAKE", "date": "10/01/2026",
                "carrier": "SHIP", "from": "A", "to": "B", "unitPriceVnd": "100", "otherFeeVnd": None}

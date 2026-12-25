@@ -393,7 +393,7 @@ COMMENT ON TABLE sokhach.receipt IS 'Một phiếu của một khách; hủy kh�
 COMMENT ON COLUMN sokhach.receipt.pid IS 'Mã phiếu do server cấp, duy nhất trong khách kể cả đã hủy.';
 COMMENT ON COLUMN sokhach.receipt.reference IS 'V7-CSM: optional text; duplicate warns only; blank stored as NULL.';
 COMMENT ON COLUMN sokhach.receipt.date IS 'Ngày phiếu; FIFO xếp theo ngày rồi pid.';
-COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu bất biến; phải bằng tổng dòng hiệu lực khi phiếu còn sống.';
+COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu, phải bằng tổng dòng hiệu lực khi phiếu còn sống; chỉ đổi kèm sự kiện receipt_edit ghi số cũ và số mới (SUA-PHIEU-01).';
 COMMENT ON COLUMN sokhach.receipt.void_reason IS 'Hủy bắt buộc lý do không rỗng.';
 
 CREATE TABLE sokhach.event (
@@ -905,29 +905,35 @@ CREATE TRIGGER opening_balance_immutable BEFORE UPDATE OR DELETE ON sokhach.open
 CREATE TRIGGER legacy_row_immutable BEFORE UPDATE OR DELETE ON sokhach.legacy_row
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
-CREATE FUNCTION sokhach.guard_receipt_change() RETURNS trigger
+CREATE OR REPLACE FUNCTION sokhach.guard_receipt_change() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, sokhach, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'receipt deletion forbidden';
     END IF;
-    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.amount_vnd, OLD.created_by_event)
-        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.amount_vnd, NEW.created_by_event)
+    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.created_by_event)
+        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.created_by_event)
         OR OLD.voided_on IS NOT NULL
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
             AND (OLD.date IS DISTINCT FROM NEW.date OR OLD.method IS DISTINCT FROM NEW.method OR OLD.reference IS DISTINCT FROM NEW.reference
+                 OR OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd
                  OR OLD.meta_changed_by_event IS DISTINCT FROM NEW.meta_changed_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
             AND ROW(OLD.void_reason, OLD.voided_by, OLD.voided_by_event)
                 IS DISTINCT FROM ROW(NEW.void_reason, NEW.voided_by, NEW.voided_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS NOT DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
-            AND NEW.voided_by_event IS NULL) THEN
+            AND NEW.voided_by_event IS NULL)
+        -- SUA-PHIEU-01: số tiền chỉ đổi khi Lịch sử đã có dòng sửa phiếu ghi đúng số cũ và số mới.
+        OR (OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd AND NOT EXISTS (
+            SELECT 1 FROM sokhach.event e WHERE e.id = NEW.meta_changed_by_event AND e.customer_id = NEW.customer_id
+              AND e.kind = 'receipt_edit' AND e."before"->>'receipt' = OLD.id::text
+              AND e."before"->>'amount_vnd' = OLD.amount_vnd::text AND e."after"->>'amount_vnd' = NEW.amount_vnd::text)) THEN
         RAISE EXCEPTION 'receipt change forbidden';
     END IF;
     RETURN NEW;
@@ -1096,7 +1102,7 @@ RESET ROLE;
 -- FUNCTION sokhach.adjust_trip(customer_id bigint, expected_version bigint, idempotency_key text, trip_id bigint, new_amount_vnd bigint, note text) RETURNS jsonb
 -- FUNCTION sokhach.adjust_month(customer_id bigint, expected_version bigint, idempotency_key text, debt_month date, amount_vnd bigint, note text) RETURNS jsonb
 -- FUNCTION sokhach.record_receipt(customer_id bigint, expected_version bigint, idempotency_key text, date date, method text, amount_vnd bigint, reference text DEFAULT NULL) RETURNS jsonb
--- FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL) RETURNS jsonb
+-- FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL, amount_vnd bigint DEFAULT NULL) RETURNS jsonb
 -- FUNCTION sokhach.void_receipt(customer_id bigint, expected_version bigint, idempotency_key text, pid text, reason text) RETURNS jsonb
 -- FUNCTION sokhach.set_month_lock(customer_id bigint, expected_version bigint, idempotency_key text, month date, locked boolean) RETURNS jsonb
 -- FUNCTION sokhach.set_customer_attributes(customer_id bigint, expected_version bigint, idempotency_key text, commodity_id bigint, transport_mode text, archived boolean) RETURNS jsonb

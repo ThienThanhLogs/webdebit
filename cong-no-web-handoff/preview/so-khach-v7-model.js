@@ -555,10 +555,10 @@ const SoKhachV7Model = (() => {
   }
 
   // Bước xem lại trước khi ghi một phiếu thu tay (SO-GON-04 H5): tổng còn nợ trước → sau; sau âm là khách dư (creditVnd).
-  // Phần trừ nợ từng tháng do server quyết định (record_receipt rồi phân bổ lại mọi phiếu), trang không tính trước.
-  function planReceiptPreview(totalOutstandingVnd, amountVnd) {
+  // Phần trừ nợ từng tháng do server quyết định, trang không tính trước. Sửa phiếu đã ghi (SUA-PHIEU-01) thì số cũ đã trừ được trả lại trước.
+  function planReceiptPreview(totalOutstandingVnd, amountVnd, oldAmountVnd = '0') {
     const beforeVnd = vnd(totalOutstandingVnd, true);
-    const afterVnd = beforeVnd - vnd(amountVnd);
+    const afterVnd = beforeVnd + vnd(oldAmountVnd) - vnd(amountVnd);
     return { beforeVnd, afterVnd, creditVnd: afterVnd < 0n ? -afterVnd : 0n };
   }
 

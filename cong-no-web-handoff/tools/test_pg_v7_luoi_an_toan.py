@@ -32,6 +32,7 @@ from pg_v7_harness import (
     NGUOI_QUA_KHOA_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
+    SUA_PHIEU_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
@@ -207,6 +208,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     # Migration 18/11 là bản cũ của get_safety_net (chưa có bảng băm): kiểm 5 báo tới khi chạy lại migration mới nhất.
     probe.expect("chạy lại migration cũ", "DB chưa trả bảng băm định nghĩa")
     pg.sql(AUDIT_SQL_MIGRATION.read_text(encoding="utf-8"))
+    pg.sql(SUA_PHIEU_MIGRATION.read_text(encoding="utf-8"))  # SUA-PHIEU-01: get_dashboard hiện hành
     pg.sql(DIEU_CHINH_THEO_GIA_MIGRATION.read_text(encoding="utf-8"))  # DIEU-CHINH-THEO-GIA-01: v_adjustment_current, schema_level hiện hành
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành

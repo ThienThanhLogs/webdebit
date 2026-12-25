@@ -535,6 +535,15 @@ test('SO-GON-04: xem lại phiếu thu tay — tổng còn nợ trước → sau
   assert.throws(() => model.planReceiptPreview('100', '-5'));        // số tiền phiếu là số dương
 });
 
+test('SUA-PHIEU-01: xem trước khi sửa số tiền phiếu — trả lại số cũ rồi trừ số mới, bằng BigInt', () => {
+  const change = (total, old, next) => model.planReceiptPreview(total, next, old).afterVnd;
+  assert.equal(change('80000000', '7000000', '12000000'), 75000000n);
+  assert.equal(change('80000000', '12000000', '7000000'), 85000000n);
+  assert.equal(change('1000000', '1000000', '5000000'), -3000000n);
+  assert.equal(change('0', '9007199254740993', '1'), 9007199254740992n);
+  for (const bad of ['', '-5', 5, null]) assert.throws(() => change('100', '5', bad), undefined, String(bad));
+});
+
 test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu loại, Thành tiền trước → sau khi tính lại', () => {
   const lines = [{ id: 1, fee_type_id: 1, amount_vnd: '1200000' }, { id: 2, fee_type_id: 1, amount_vnd: '300000' },
     { id: 3, fee_type_id: 7, amount_vnd: '800000' }, { id: 4, fee_type_id: 8, amount_vnd: '-500000' }];

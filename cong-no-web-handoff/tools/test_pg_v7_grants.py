@@ -107,7 +107,7 @@ WRITE = {
     'adjust_month(bigint,bigint,text,date,bigint,text)',
     'delete_month_adjustment(bigint,bigint,text,bigint)',
     'record_receipt(bigint,bigint,text,date,text,bigint,text)',
-    'edit_receipt_meta(bigint,bigint,text,text,date,text,text)',
+    'edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint)',
     'void_receipt(bigint,bigint,text,text,text)',
     'set_month_lock(bigint,bigint,text,date,boolean)',
     'review_trip(bigint,bigint,text,bigint,text,text)',
@@ -315,6 +315,9 @@ def check_api(pg):
     write('edit_receipt_meta', pid=receipt['pid'], date='2026-01-03', method='THU TIỀN', reference='FAKE EDIT')
     require(ledger()['receipts'][0]['reference'] == 'FAKE EDIT', 'app API lost edited reference')
     balance(1100)
+    invoke('edit_receipt_meta', customer_id=c, expected_version=ledger()['version'], idempotency_key='fake-receipt-amount',
+           pid=receipt['pid'], amount_vnd='60')   # SUA-PHIEU-01: role của app sửa được số tiền phiếu qua lệnh
+    balance(1090)
     write('void_receipt', pid=receipt['pid'], reason='fake')
     balance(1150)
     def offset(name, **payload):

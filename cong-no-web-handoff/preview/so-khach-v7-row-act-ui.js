@@ -58,14 +58,14 @@
     const row = button.closest('tr');
     const click = selector => () => row?.querySelector(selector)?.click();
     if (kind === 'receipt') {
-      const items = [];
-      // Tháng toàn phiếu "Thu tiền" không vẽ cột hình thức (so-khach-v7-pay-ui.js): mở cột ra rồi mới sửa được ô đó.
-      if (row?.querySelector('.pay-method.receipt-edit')) items.push({ label: 'Đổi hình thức', icon: 'edit', run: () => { row.closest('.pay-block')?.classList.remove('no-method'); click('.pay-method')(); } });
+      // SUA-PHIEU-01: mọi ô của phiếu sửa trong một hộp, gồm số tiền và ảnh.
+      if (!button.dataset.pair) return [{ label: 'Chỉnh sửa', icon: 'edit', run: () => ctx.editReceipt(id) },
+        { label: 'Hủy phiếu…', icon: 'void', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) }];
+      // Khoản cấn trừ nằm ở hai sổ: số tiền theo cặp nên không sửa được, muốn đổi thì hủy rồi ghi lại.
+      const items = [{ label: 'Đổi ngày', icon: 'edit', run: click('.pay-start') }];
       if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', icon: 'edit', run: click('.receipt-ref.empty') });
       if (row?.querySelector('.image-clip.none')) items.push({ label: 'Thêm ảnh chứng từ', icon: 'plus', run: click('.image-clip.none') });
-      items.push(button.dataset.pair
-        ? { label: 'Hủy cấn trừ…', icon: 'void', danger: true, run: () => ctx.openOffsetReceipt(button) }
-        : { label: 'Hủy phiếu…', icon: 'void', danger: true, run: () => ctx.askRows({ receipt: id }, { back: key }) });
+      items.push({ label: 'Hủy cấn trừ…', icon: 'void', danger: true, run: () => ctx.openOffsetReceipt(button) });
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', icon: 'plus', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];

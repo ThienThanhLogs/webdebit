@@ -200,7 +200,16 @@ BanThu.on('POST', '/api/v7/marks/images', body => {
   pictures.push({ id, content_type: body.content_type, data_base64: body.data_base64 });
   return { image_id: id };
 });
-BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
+// Ảnh chứng từ đính trong bản thử: giữ trong trang, tải lại trang là hết.
+const proofs = [];
+BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: proofs.map(({ id, pid, content_type }) => ({ id, pid, content_type, sha256: '' })) }));
+BanThu.on('GET', '/api/v7/receipt-image', (_, query) => proofs.find(row => row.id === Number(query.get('id'))));
+BanThu.on('GET', '/api/v7/receipt-images/find', () => ({ matches: [] }));
+BanThu.on('POST', '/api/v7/receipts/images', body => {
+  proofs.push({ id: 900 + proofs.length, pid: body.pid, content_type: body.content_type, data_base64: body.data_base64 });
+  book.version += 1;
+  return { image: { id: proofs.at(-1).id, pid: body.pid }, duplicates: [], version: book.version };
+});
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
   ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
@@ -233,11 +242,11 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
-// Sửa ngày, hình thức, ghi chú tại ô của phiếu (PHIEU-ROI-O-01): đổi ngày sang tháng khác thì phiếu theo tháng mới.
+// Sửa phiếu tại ô (PHIEU-ROI-O-01) và trong hộp Sửa phiếu thu (SUA-PHIEU-01): đổi ngày sang tháng khác thì phiếu theo tháng mới, đổi số tiền thì nợ theo số mới.
 BanThu.on('POST', '/api/v7/receipts/meta', body => {
   const row = book.receipts.find(item => item.pid === body.pid);
   if (!row) throw BanThu.fail(422, 'RECEIPT_NOT_FOUND', 'Không tìm thấy phiếu.');
-  for (const key of ['date', 'method']) if (body[key]) row[key] = body[key];
+  for (const key of ['date', 'method', 'amount_vnd']) if (body[key]) row[key] = body[key];
   if (body.reference !== undefined) row.reference = String(body.reference ?? '').trim() || null;
   row.allocations = receipt(row.id, row.date, row.amount_vnd).allocations;
   book.version += 1;

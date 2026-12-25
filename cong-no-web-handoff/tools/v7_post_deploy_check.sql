@@ -60,7 +60,7 @@ DECLARE
       'adjust_month(bigint,bigint,text,date,bigint,text)',
       'delete_month_adjustment(bigint,bigint,text,bigint)',
       'record_receipt(bigint,bigint,text,date,text,bigint,text)',
-      'edit_receipt_meta(bigint,bigint,text,text,date,text,text)',
+      'edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint)',
       'void_receipt(bigint,bigint,text,text,text)',
       'set_month_lock(bigint,bigint,text,date,boolean)',
       'review_trip(bigint,bigint,text,bigint,text,text)',

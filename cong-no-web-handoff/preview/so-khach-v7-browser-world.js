@@ -363,6 +363,23 @@ function apply(world, url, body) {
     return [200, { pid, receipt_id: world.receipts.length, version: world.version,
       allocations: world.receipts.at(-1).allocations }];
   }
+  // Sửa phiếu (edit_receipt_meta, SUA-PHIEU-01): ô không gửi thì giữ nguyên; ghi chú rỗng là bỏ; Lịch sử luôn ghi đủ bốn ô trước → sau.
+  if (url === '/api/v7/receipts/meta') {
+    const receipt = world.receipts.find(item => item.pid === body.pid && item.voided_by_event == null);
+    if (!receipt) return [422, { error: 'RECEIPT_NOT_FOUND', message: 'Không tìm thấy phiếu.' }];
+    if (receipt.offset_pair_id != null && (body.date || body.method || body.amount_vnd)) return [422, { error: 'OFFSET_PAIR_REQUIRED', message: 'Khoản cấn trừ phải sửa theo cặp.' }];
+    if (body.date > clock) return [422, { error: 'FUTURE_RECEIPT_DATE', message: 'Ngày phiếu không được sau hôm nay.' }];
+    const pick = row => ({ date: row.date, method: row.method, reference: row.reference ?? null, amount_vnd: row.amount_vnd });
+    const before = pick(receipt), after = { date: body.date ?? before.date, method: body.method ?? before.method, amount_vnd: body.amount_vnd ?? before.amount_vnd,
+      reference: body.reference === undefined ? before.reference : body.reference.trim() || null };
+    if (Object.keys(after).every(key => after[key] === before[key])) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    Object.assign(receipt, after, { allocations: [{ id: 1, month: monthOf(after.date), kind: 'debt', amount_vnd: after.amount_vnd, superseded_by_event: null }] });
+    if (world.total != null) world.total = String(BigInt(world.total) + BigInt(before.amount_vnd) - BigInt(after.amount_vnd));
+    event('receipt_edit', { pid: body.pid, ...before }, { pid: body.pid, ...after });
+    world.version += 1;
+    return [200, { pid: body.pid, version: world.version, duplicate_reference: Boolean(after.reference)
+      && world.receipts.some(row => row !== receipt && row.voided_by_event == null && row.reference === after.reference) }];
+  }
   // Hủy phiếu: phiếu và phần trừ nợ của nó bị thay bằng sự kiện hủy, như void_receipt.
   if (url === '/api/v7/receipts/void') {
     const receipt = world.receipts.find(item => item.pid === body.pid && item.voided_by_event == null);
