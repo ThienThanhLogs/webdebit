@@ -78,7 +78,7 @@ ROUTES = {
     # SUA-DC-THANG-01: sửa số/ghi chú điều chỉnh cả tháng = ghi dòng mới rồi xóa dòng cũ, một lệnh.
     "/api/v7/months/adjust/edit": ("edit_month_adjustment", {"adjustment_id", "amount_vnd", "note"}),
     "/api/v7/receipts": ("record_receipt", {"date", "method", "amount_vnd", "reference"}),
-    "/api/v7/receipts/meta": ("edit_receipt_meta", {"pid", "date", "method", "reference"}),
+    "/api/v7/receipts/meta": ("edit_receipt_meta", {"pid", "date", "method", "reference", "amount_vnd"}),   # SUA-PHIEU-01: ô không gửi thì giữ nguyên
     "/api/v7/receipts/void": ("void_receipt", {"pid", "reason"}),
     IMAGE_PATH: ("attach_receipt_image", {"pid", "content_type", "data_base64"}),
     "/api/v7/receipts/images/remove": ("remove_receipt_image", {"image_id", "reason"}),
@@ -335,7 +335,7 @@ ARGUMENTS = {
     "delete_month_adjustment": ("adjustment_id",),
     "edit_month_adjustment": ("adjustment_id", "amount_vnd", "note"),
     "record_receipt": ("date", "method", "amount_vnd", "reference"),
-    "edit_receipt_meta": ("pid", "date", "method", "reference"),
+    "edit_receipt_meta": ("pid", "date", "method", "reference", "amount_vnd"),
     "void_receipt": ("pid", "reason"),
     "remove_receipt_image": ("image_id", "reason"),
     "set_month_lock": ("month", "locked"),

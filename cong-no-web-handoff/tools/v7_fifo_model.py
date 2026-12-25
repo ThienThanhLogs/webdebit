@@ -226,11 +226,12 @@ class Book:
     def expect_receipt(self) -> str | None:
         return None if self.charge_months() else "NO_MONTH_FOR_RECEIPT"
 
-    def expect_receipt_edit(self, pid: str, day: str | None, method: str | None) -> str | None:
+    def expect_receipt_edit(self, pid: str, day: str | None, method: str | None, amount: int | None = None) -> str | None:
         receipt = self.receipts[pid]
         if receipt.voided:
             return "RECEIPT_NOT_FOUND"
-        return "NO_CHANGE" if (day or receipt.day, method or receipt.method) == (receipt.day, receipt.method) else None
+        new = (day or receipt.day, method or receipt.method, amount or receipt.amount)
+        return "NO_CHANGE" if new == (receipt.day, receipt.method, receipt.amount) else None
 
     def expect_void(self, pid: str) -> str | None:
         return "RECEIPT_ALREADY_VOID" if self.receipts[pid].voided else None
@@ -271,10 +272,10 @@ class Book:
         self.receipts[pid] = Receipt(pid, day, amount, method, lines=self.plan_receipt(amount))
         return self._done(self.reallocate())
 
-    def edit_receipt(self, pid: str, day: str | None, method: str | None) -> list[str]:
+    def edit_receipt(self, pid: str, day: str | None, method: str | None, amount: int | None = None) -> list[str]:
         receipt = self.receipts[pid]
-        moved = day is not None and day != receipt.day
-        receipt.day, receipt.method = day or receipt.day, method or receipt.method
+        moved = (day or receipt.day, amount or receipt.amount) != (receipt.day, receipt.amount)
+        receipt.day, receipt.method, receipt.amount = day or receipt.day, method or receipt.method, amount or receipt.amount
         return self._done(self.reallocate() if moved else [])
 
     def void(self, pid: str) -> int:
