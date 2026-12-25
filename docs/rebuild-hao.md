@@ -21,6 +21,10 @@ tối đa khoảng 5 phút
 thay vì 1 giờ 45 phút, và bước 14–17 thay bằng một lệnh phục hồi từ kho ngoài máy (nhánh PITR ở cuối mục D). Bản `pg_dump` vẫn là
 đường dự phòng: kho không đọc được (mất mật khẩu mã hóa, mất tài khoản R2) thì đi bước 14–17 như cũ.
 
+**Khi cả PC lẫn hai kho pgBackRest đều không dùng được:** lấy bản từ thư mục khóa `ban-khoa/` của bucket R2
+([O8 của runbook](v7-deploy-runbook.md#o8-bản-sao-khóa-trên-r2--timer-v7-backup-cloud-locked-ban-sao-khoa-01)): cùng loại gói như trên PC, giữ ít nhất 35 ngày (bản đầu 25/12/2026),
+bốn bản mỗi ngày. Vẫn cần khóa age.
+
 **Bao lâu (RTO):** lõi dữ liệu đo được 13 phút khi máy đã có OS. Ước cả máy thật, lần đầu theo trang này: cài OS 30–45 phút, lõi
 30 phút, Tailscale/DNS/GitHub/PC 30–60 phút có người dùng đăng nhập; khoảng 2–3 giờ.
 
@@ -177,7 +181,7 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới, máy canh
     Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; không bật `webdebit-sheet-prices`: runner giá Sheet sổ nợ gỡ 11/12/2026). **Đạt khi** bản chụp trong
     `/var/lib/webdebit-sheet-sync` mới dưới 15 phút.
-27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt. Đã cài
+27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`, `-cloud-locked`), chạy tay mỗi cái một lượt. Đã cài
     lưu WAL thì thêm `conf.d/wal-archive.conf` (đã về ở bước 13; chưa chạy stanza thì đẩy lỗi, bình thường), `pgbackrest
     --stanza=main check`, bản full mới ở cả hai kho và ba timer `webdebit-pgbackrest-full`, `-diff`, `webdebit-wal-status`
     theo L3–L4 của runbook.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bản xuất cả sổ trên PostgreSQL 18.6 dùng một lần (XUAT-SO-01, specs/v7-xuat-ca-so.md).
+"""Bản xuất cả sổ trên PostgreSQL dùng một lần (XUAT-SO-01, specs/v7-xuat-ca-so.md).
 
 Sổ giả qua lệnh ghi thật (hàm `sokhach.*` như API gọi): sổ nạp có dòng chuyến và dòng thu sổ gốc, sổ còn nợ có chuyến có giá và
 chưa giá, phiếu thu, phiếu hủy, điều chỉnh; sổ khách dư; sổ chưa có số dư đầu. Bản xuất đọc mọi sổ trong một giao dịch chỉ đọc
