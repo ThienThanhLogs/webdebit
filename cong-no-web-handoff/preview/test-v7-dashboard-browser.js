@@ -388,7 +388,7 @@ test('lọc còn/ngừng đi hàng và mặt hàng: mọi số trên trang theo 
 
 test('link của bản trước (?thang=, ?han=1, ?xep=tong) mở đúng số tương ứng; tham số lạ thì về mặc định', async () => {
   for (const [query, title] of [['?thang=2026-08', '1 khách có nợ T8'], ['?han=1', 'Không có khách nợ đến hạn 31/10'], ['?xep=tong', '4 khách đang nợ'], ['?muc=cao&moi=1', '3 khách có nợ quá hạn'],
-    ['?xem=2019-01', '3 khách có nợ quá hạn'], ['?xem=abc&di=x&mh=Kh%C3%B4ng%20c%C3%B3', '3 khách có nợ quá hạn']])
+    ['?xem=2019-01', '3 khách có nợ quá hạn'], ['?xem=constructor', '3 khách có nợ quá hạn'], ['?xem=abc&di=x&mh=Kh%C3%B4ng%20c%C3%B3', '3 khách có nợ quá hạn']])
     await withDashboard({ customers: NAMES_9 }, async page => {
       await page.locator('#h-list').getByText(title, { exact: true }).waitFor();
       assert.equal(await page.locator('#tong .cn-chip').count(), 0, query);

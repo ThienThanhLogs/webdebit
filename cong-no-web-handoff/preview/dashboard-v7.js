@@ -157,7 +157,7 @@
   };
   const MONEY = ['late', 'due', 'total', 'charges', 'paid', 'value'];
   const keyColumn = () => (monthView() ? 'value' : state.view);
-  const tone = () => (monthView() ? (state.view === M.OLDER ? 'late' : M.stateOfMonth(`${state.view}-01`, asOf(), state.debt.rule)) : state.view);
+  const tone = () => (monthView() ? (state.view === M.OLDER ? 'late' : M.stateOfMonth(`${state.view}-01`, asOf(), state.debt.rule)) : { late: 'late', due: 'due' }[state.view] ?? 'total');
 
   function tableHead() {
     const th = ([key, label]) => {
@@ -282,7 +282,7 @@
   const readUrl = () => {
     const query = new URLSearchParams(location.search), xem = query.get('xem') ?? '';
     // Link của bản trước (?thang=yyyy-mm, ?han=1, ?xep=tong) mở đúng số tương ứng; tham số khác của bản cũ thì bỏ.
-    state.view = VIEWS[xem] ?? (isMonth(xem) ? xem : MONTH.test(query.get('thang') ?? '') ? query.get('thang') : query.get('han') === '1' ? 'due' : query.get('xep') === 'tong' ? 'total' : 'late');
+    state.view = Object.hasOwn(VIEWS, xem) ? VIEWS[xem] : (isMonth(xem) ? xem : MONTH.test(query.get('thang') ?? '') ? query.get('thang') : query.get('han') === '1' ? 'due' : query.get('xep') === 'tong' ? 'total' : 'late');
     state.ship = Object.hasOwn(SHIP, query.get('di') ?? '') ? query.get('di') : null;
     state.com = query.get('mh') || null;
   };
