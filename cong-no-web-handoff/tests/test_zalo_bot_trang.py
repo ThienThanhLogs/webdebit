@@ -65,7 +65,7 @@ class ProtocolNameTests(unittest.TestCase):
 
 class InboxTests(unittest.TestCase):
     def setUp(self):
-        self.store = hop_thu.Store(Path(tempfile.mkdtemp()) / hop_thu.DIR_NAME)
+        self.store = hop_thu.Store(Path(self.enterContext(tempfile.TemporaryDirectory())) / hop_thu.DIR_NAME)
         self.now_ms = int(NOW * 1000)
 
     def test_keys_hide_zalo_ids(self):
@@ -103,7 +103,7 @@ class InboxTests(unittest.TestCase):
 
 class ServiceInboxTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.clock = [NOW]
         self.service = service_with(self.folder, lambda: self.clock[0])
         self.service.on_line(line(type="hello", kenh_version="0.5.0", own_id="999"))
@@ -158,7 +158,7 @@ class FakeWriter:
 
 class PageEventTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.clock = [NOW]
         self.service = service_with(self.folder, lambda: self.clock[0])
         self.service.kenh.set("online", None, NOW)

@@ -57,6 +57,29 @@ test('chuyến chưa có giá: nhãn "chờ điền giá" cùng dòng, áp cả 
     { trip_id: 12, unit_price_vnd: null, from_table: false, lookup: lookup('85000000', 'tt'), ready: true, differs: false }]);
 }));
 
+test('Điền giá theo bảng lúc đơn giá vừa gõ còn đang lưu: chưa gửi, nói chờ; lưu xong bấm lại thì điền', async () => withPage(async ({ page, world }) => {
+  let open, come;
+  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  await page.route('**/api/v7/trips/price', async route => { come(); await held; await route.fallback(); });
+  await page.click('.price-table-apply');
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').focus();
+  await page.keyboard.type('56000000');
+  await page.keyboard.press('Enter');
+  await arrived;
+  await page.keyboard.press('Escape');
+  await page.click('.price-table-write');
+  await page.locator('.live-notice', { hasText: 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.' }).waitFor({ timeout: 3000 });
+  assert.equal(posts(world).filter(([path]) => path === '/api/v7/price-table/apply').length, 0);
+  open();
+  await settled(page);
+  await page.click('.price-table-write');
+  await settled(page);
+  assert.deepEqual(posts(world).map(([path]) => path), ['/api/v7/trips/price', '/api/v7/price-table/apply']);
+}, world => {
+  world.trips.push({ ...missingTrip });
+  world.priceStatus = status([{ trip_id: 12, unit_price_vnd: null, from_table: false, lookup: lookup('85000000', 'tt'), ready: true, differs: false }]);
+}));
+
 test('bảng giá đổi: chuyến theo giá cũ của bảng có dải "Áp lại giá mới"; lý do không tra được hiện ở ô', async () => withPage(async ({ page, world }) => {
   await page.waitForSelector('.price-reapply-open');
   assert.match(await page.locator('.price-strip').innerText(), /1\s+chuyến đang ghi theo giá cũ của bảng/);

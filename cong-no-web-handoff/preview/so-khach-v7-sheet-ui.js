@@ -83,6 +83,7 @@
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         return;
       }
+      if (api.notReady()) { detailNotice(api.notReady()); return; }
       action.disabled = true;
       try {
         await CongNoNet.postJson('/api/v7/sheet/resolve', { customer_id: customerId, expected_version: ctx.snapshot.version,
@@ -103,7 +104,7 @@
       const button = event.target.closest('.sheet-row-approve');
       if (!button || button.disabled || !ctx.snapshot) return;
       const items = newRows(ctx.snapshot);
-      if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
+      if (api.notReady()) { showNotice(api.notReady()); return; }
       const sourceRow = Number(button.dataset.sourceRow);
       const item = items.find(entry => entry.source_row === sourceRow);
       if (!item) return;
@@ -175,6 +176,7 @@
       const request = keepRequests.get(item.trip_id) ?? { sending: false, body: { customer_id: customerId, expected_version: ctx.snapshot.version,
         idempotency_key: crypto.randomUUID(), task_kind: 'removed', target_kind: 'trip', target_id: item.trip_id, source_fingerprint: item.source_fingerprint } };
       if (request.sending) return;
+      if (api.notReady()) { showNotice(api.notReady()); return; }
       keepRequests.set(item.trip_id, request);   // mất mạng giữa chừng thì lần sau gửi lại đúng lệnh cũ
       request.sending = true;
       try {
@@ -244,7 +246,7 @@
         return;
       }
       if (roadAsk?.fingerprint !== item.source_fingerprint) return;
-      if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
+      if (api.notReady()) { showNotice(api.notReady()); return; }
       const book = item.candidate_books.find(entry => entry.id === roadAsk.target);
       button.disabled = true;
       let response, result;

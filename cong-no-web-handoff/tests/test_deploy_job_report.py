@@ -26,8 +26,7 @@ import v7_job_status as status  # noqa: E402
 @unittest.skipUnless(LINUX, "script trên hao chạy trên Linux (hao, CI ubuntu)")
 class JobReportScriptsTest(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.env = {**os.environ, "WEBDEBIT_JOB_REPORT_DIR": str(self.dir)}
 
     def receive(self, label, data):

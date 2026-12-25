@@ -57,7 +57,7 @@ class ProtocolGroupTests(unittest.TestCase):
 
 class ConfigGroupTests(unittest.TestCase):
     def setUp(self):
-        self.file = Path(tempfile.mkdtemp()) / "zalo-bot.json"
+        self.file = Path(self.enterContext(tempfile.TemporaryDirectory())) / "zalo-bot.json"
 
     def write(self, data):
         self.file.write_text(json.dumps(data), encoding="utf-8")
@@ -143,7 +143,7 @@ class FakeWriter:
 
 class ServiceGroupTests(unittest.TestCase):
     def test_group_question_is_answered_into_the_group_and_logged_with_group_and_sender(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                             release_link=folder / "current", model="claude-sonnet-5-5")
         asked = []

@@ -55,7 +55,7 @@ def run(service, raw: dict) -> dict:
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.store = loi_dan.Store(self.folder / loi_dan.FILE_NAME)
 
     def test_empty_until_saved_then_newest_first_and_same_text_adds_nothing(self):
@@ -98,7 +98,7 @@ class StoreTests(unittest.TestCase):
 
 class SocketTests(unittest.TestCase):
     def setUp(self):
-        self.service = make_service(Path(tempfile.mkdtemp()))
+        self.service = make_service(Path(self.enterContext(tempfile.TemporaryDirectory())))
 
     def test_read_then_write_returns_current_and_history(self):
         empty = run(self.service, {"type": "loi_dan", "login": BOSS})
@@ -132,7 +132,7 @@ class ApiTests(unittest.TestCase):
     """API thật nói chuyện với bộ não thật qua socket giả: `transport` chạy đúng `web.parse` và `loi_dan.handle`."""
 
     def setUp(self):
-        self.service = make_service(Path(tempfile.mkdtemp()))
+        self.service = make_service(Path(self.enterContext(tempfile.TemporaryDirectory())))
         self.sent = []
         patcher = patch.object(v7_hoi_loi_dan.v7_hoi, "HOI", NS(transport=self.transport))
         patcher.start()
@@ -193,7 +193,7 @@ class PromptTests(unittest.TestCase):
     def answer(self, notes):
         tools.reset_cache()
         client = FakeClient(final("Chào anh."))
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=budget.Budget(folder / "b.json", cap_usd=3),
                                   api=webapi.WebApi(opener=Opener()), clock=lambda: NOW, notes=notes)
         answerer.answer(ADMIN, "chào bot")
@@ -214,7 +214,7 @@ class PromptTests(unittest.TestCase):
     def test_note_and_group_asker_both_reach_the_old_answerer_by_name(self):
         tools.reset_cache()
         client = FakeClient(final("Chào."))
-        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                   api=webapi.WebApi(opener=Opener()), clock=lambda: NOW, notes=lambda: "Xưng em.")
         answerer.answer(ADMIN, "còn tháng trước?", [("[An] khách A?", "đáp\nSổ đã nói: Khách A (sổ 7)")], who="Bình")
         sent = client.requests[0]["messages"][0]["content"]
@@ -228,7 +228,7 @@ class PromptTests(unittest.TestCase):
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
         fake = FakeHermes(sessions, [([], "Dạ.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
                                          http=fake, notes=lambda: "Xưng em.")
         answerer.answer(ADMIN, "còn tháng trước?", [("[An] khách A?", "đáp\nSổ đã nói: Khách A (sổ 7)")], who="Bình")
@@ -241,7 +241,7 @@ class PromptTests(unittest.TestCase):
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
         fake = FakeHermes(sessions, [([], "Dạ, em chào anh.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
                                          http=fake, notes=lambda: "Xưng em.")
         self.assertEqual(answerer.answer(ADMIN, "chào bot", screens=True).outcome, "answered")
@@ -252,7 +252,7 @@ class PromptTests(unittest.TestCase):
         self.assertTrue(first["content"].startswith(f"Mã phiên: {fake.ticket}\nVai trò người hỏi: quản lý\n\nHôm nay: "))
 
     def test_brain_wires_one_file_for_page_and_answerers(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                             release_link=folder / "current", hermes_url="http://172.30.21.10:8642", hermes_key="k" * 32)
         cfg.state_dir.mkdir()

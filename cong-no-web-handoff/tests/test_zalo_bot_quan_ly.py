@@ -50,7 +50,7 @@ def finished(hoi, ma, login=LOGIN, admin=False):
 
 class BrainTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current", model="claude-sonnet-5-5")
         self.budget = budget.Budget(self.dir / "budget.json", cap_usd=10)

@@ -3,7 +3,7 @@
 - Trang đặt mã cho mỗi cuộc mới (16 hex) và gửi kèm từng câu (`cuoc` ở `web_ask`, `web_open`). Bộ não trả lời xong thì ghi lượt
   đó vào cuộc, trước khi gửi câu trả lời về: câu hỏi, chữ trả lời, dòng nguồn, link, màn, bước tra, đoạn nghĩ (đã che số). Trang
   đọc danh sách ngay sau khi nhận câu trả lời nên luôn thấy lượt vừa xong.
-- Ngữ cảnh câu sau (`HISTORY_TURNS` lượt đã trả lời, sau lần "câu mới" gần nhất) lấy từ chính cuộc đó, kể cả cuộc của hôm trước:
+- Ngữ cảnh câu sau (`HISTORY_TURNS` lượt đã trả lời hay hỏng, sau lần "câu mới" gần nhất) lấy từ chính cuộc đó, kể cả cuộc của hôm trước:
   hỏi tiếp cuộc cũ thì bot nhớ cuộc đó và không lẫn với cuộc khác. Số trong ngữ cảnh vẫn không lọt vào câu trả lời mới nếu không có
   trong kết quả tra mới (bộ kiểm số).
 - Mỗi login một file `cuoc/<băm login>.json` (0600, ghi nguyên tử) trong thư mục của bộ não, ngoài DB và schema `tien`; trong file
@@ -41,6 +41,9 @@ MAX_TURNS = 15                # trang giữ 30 dòng (câu hỏi và câu trả 
 MAX_CHAT_BYTES = 200_000      # một cuộc vừa một dòng socket (API đọc tối đa 320 KB); một lượt tối đa ~150 KB
 MAX_FILE_BYTES = 4_000_000
 KEEP_DAYS = 90
+# Câu hỏi của lượt hỏng vẫn là ngữ cảnh, câu đáp để rỗng, để người hỏi gõ thêm mã hay tên là tiếp được (25/12/2026). Câu bị từ chối và câu hết
+# hạn mức thì không giữ.
+UNANSWERED = frozenset({"not_sure", "too_slow", "error"})
 HISTORY_TURNS = 10            # như ngữ cảnh của kênh Zalo (brain.HISTORY_TURNS), không giới hạn giờ: cuộc là do người dùng chọn
 TITLE_CHARS = 80
 CHAT_ID = re.compile(r"^[0-9a-f]{16}$")
@@ -228,8 +231,8 @@ class Store:
             self._write(login, self._fresh(chats, now_ms))
 
     def history(self, login: str, chat_id: str) -> list[tuple[str, str]]:
-        """Ngữ cảnh cho câu tiếp: (câu hỏi, chữ trả lời) của các lượt `answered` sau lần "câu mới" gần nhất, tối đa
-        `HISTORY_TURNS`. Cuộc chưa có hay file hỏng thì rỗng (câu hỏi vẫn được trả lời, như cuộc mới)."""
+        """Ngữ cảnh cho câu tiếp: (câu hỏi, chữ trả lời) của các lượt `answered`, và (câu hỏi, "") của các lượt hỏng
+        (`UNANSWERED`), sau lần "câu mới" gần nhất, tối đa `HISTORY_TURNS`. Cuộc chưa có hay file hỏng thì rỗng (câu hỏi vẫn được trả lời, như cuộc mới)."""
         try:
             with self.lock:
                 chats = self._read(login)
@@ -237,7 +240,8 @@ class Store:
             return []
         turns = next((c["luot"] for c in chats if c["id"] == chat_id), [])
         cut = max((i for i, t in enumerate(turns) if t["ket_qua"] == RESET), default=-1)
-        return [(t["hoi"], t["tra_loi"]) for t in turns[cut + 1:] if t["ket_qua"] == "answered" and t["tra_loi"]][-HISTORY_TURNS:]
+        return [(t["hoi"], "" if t["ket_qua"] in UNANSWERED else t["tra_loi"]) for t in turns[cut + 1:]
+                if t["ket_qua"] in UNANSWERED or (t["ket_qua"] == "answered" and t["tra_loi"])][-HISTORY_TURNS:]
 
     def flag(self, login: str, ref: str) -> bool:
         """Nút Báo sai: đánh dấu lượt có mã `ref` để mở lại cuộc vẫn thấy "Đã báo". Không thấy hay không ghi được thì False."""
