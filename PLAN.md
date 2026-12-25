@@ -48,7 +48,7 @@ Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách ch
 
 ## Sau 1/12, không chặn
 
-- Máy Zalo (PC `anhhao` từ 23/12/2026, trước đó `msi`): cập nhật agent lên bản có Pillow 13 bằng `cong-no-web-handoff/tools/zalo_agent_release.ps1`, chạy trên chính `anhhao`.
+- Pillow 13.1.0 (dự kiến 2/1/2027) vá lỗi `ImageMath` mà Dependabot đang báo; mã của mình không dùng tới phần này. Merge PR nâng bản chỉ đổi file ghim, còn phải cài tay ở ba nơi: venv bot Zalo trên `hao` ([cách cài](docs/v7-deploy-runbook.md)), `agent-venv` và `ocr2-venv` trên PC `anhhao` ([lần trước](docs/deploys/2026-12-25-zalo-agent-pillow-13.md)). `zalo_agent_release.ps1` không cài gói Python.
 - Gỡ mã và giao diện theo Sheet sổ nợ sau khi tắt máy, không bắt buộc: chép giá, chép phiếu, đối soát so Sheet, [`KIEM-TONG-01`](docs/decisions/kiem-tong-01.md), audit chuyển hẳn. Từng đợt ở [spec](specs/go-ma-theo-sheet-so-no.md), sớm nhất 4/12.
 - Người dùng tự đi hết luồng trên `hao`: xuất debit note đối chiếu mẫu ([`DEBIT-NOTE-02`](docs/decisions/debit-note-02.md)), xóa một dòng điều chỉnh ([`XOA-DC-THANG-01`](docs/decisions/xoa-dc-thang-01.md)), kết luận CHỜ KIỂM, cấn trừ hai sổ.
 - 17 tháng cũ đang mở ở 9 sổ (đo 28/11): khóa lại.
