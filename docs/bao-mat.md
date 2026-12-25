@@ -40,11 +40,11 @@
 ## Đã chấp nhận, đừng tự "sửa"
 
 - **Không có người duyệt thứ hai cho việc nhập sổ.** Ai được vào thì sửa được mọi tháng; bù lại mọi lần sửa có trong Lịch sử ([`V6`](decisions/v6.md), [`BO-KHOA-THANG-01`](decisions/bo-khoa-thang-01.md)).
-- **Merge là tự lên web,** không có người bấm duyệt ([hao-auto-deploy](hao-auto-deploy.md)). Đổi giao diện và sửa lỗi tiền vẫn chờ người.
-- **Claude tự làm việc trên máy chủ** trong rào chắn của [`TU-LAM-01`](decisions/tu-lam-01.md).
-- **Hỏi đáp đi qua bên thứ ba.** Anthropic nhận câu hỏi và phần sổ cần để trả lời, có tên khách và số tiền; Zalo và WeChat giữ tin hỏi đáp; Gemini nhận tin của nhóm nội bộ và ảnh tiền mà máy đọc không chắc ([`ZALO-BOT-01`](decisions/zalo-bot-01.md), [`WECHAT-BOT-01`](decisions/wechat-bot-01.md), [`ANH-GEMINI-01`](decisions/anh-gemini-01.md)).
-- **Ai ở trong nhóm Zalo đã bật bot thì đọc được sổ** theo quyền của nhóm. Chủ sổ giữ ai được vào nhóm.
-- **Kênh Zalo dùng thư viện không chính thức.** Nick có thể bị khóa; hỏng thì mất đường hỏi qua Zalo, không mất sổ.
+- **Merge là tự lên web,** không có người bấm duyệt ([hao-auto-deploy](hao-auto-deploy.md)). Đổi giao diện và sửa lỗi tiền chờ người theo quy tắc, máy không chặn. Bản nâng nhỏ của thư viện tự merge khi `ci-ok` xanh, không ai xem ([`MERGE-QUEUE-01`](decisions/merge-queue-01.md)).
+- **Claude tự làm việc trên máy chủ, kể cả ghi sổ.** Rào chắn ở [`TU-LAM-01`](decisions/tu-lam-01.md) là quy tắc phải theo, không phải khóa kỹ thuật: bỏ bước sao lưu hay đối soát thì không có gì khác chặn lại.
+- **Hỏi đáp đi qua bên thứ ba.** Anthropic nhận câu hỏi và phần sổ cần để trả lời, có tên khách và số tiền; ảnh người dùng gửi cho bot đọc cũng sang Anthropic. Zalo và WeChat giữ tin hỏi đáp. Gemini nhận tin của nhóm nội bộ đã bật bot. Gửi ảnh tiền của nhóm Zalo sang Gemini đã được duyệt nhưng đang tắt (25/12/2026) ([`ZALO-BOT-01`](decisions/zalo-bot-01.md), [`HOI-MAN-01`](decisions/hoi-man-01.md), [`WECHAT-BOT-01`](decisions/wechat-bot-01.md), [`ANH-GEMINI-01`](decisions/anh-gemini-01.md)).
+- **Ai ở trong nhóm Zalo đã bật bot thì hỏi được sổ với quyền quản lý,** kể cả người không có login web. Chỉ bật nhóm nội bộ, không bao giờ bật nhóm có khách; chủ sổ giữ ai được vào nhóm.
+- **Kênh Zalo dùng thư viện không chính thức, chạy bằng nick làm việc.** Nick bị khóa thì mất đường hỏi bot, mất liên lạc với khách qua nick đó và dừng việc tự ghi phí bảo hiểm; sổ không mất.
 
 ## Khi review bảo mật
 
