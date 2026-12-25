@@ -31,3 +31,4 @@ Mức 8% theo Nghị quyết 204/2025/QH15 áp tới hết 31/12/2026. Tới 14/
 
 - Từ 1/1/2027, sổ có mốc 8% vẫn tính 8% cho tới khi người dùng đổi cột "Về sau". Lựa chọn 8% đã nhớ trên debit note cũng vậy.
 - Máy không hỏi khi người dùng gõ thêm khoản VAT tay vào chuyến của tháng đã tính VAT. ĐÃ CHỐT không làm 24/12/2026 (chat, "Drop it"): câu hỏi đã code thử ở [PR 1147](https://github.com/ThienThanhLogs/webdebit/pull/1147) rồi bỏ. Đếm chỉ đọc hôm đó: 271 khoản phụ phí ở các tháng có VAT, câu hỏi chỉ bật ở 1 khoản và khoản đó trông như phí thường trùng số.
+- Từ 25/12/2026, một chuyến bỏ VAT riêng được, xem [`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md) (chưa triển khai).

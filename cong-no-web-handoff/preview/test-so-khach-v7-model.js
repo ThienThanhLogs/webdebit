@@ -862,6 +862,23 @@ test('GHI-CHU-CHUYEN-01: ghi chú vá đúng ô của đúng dòng, ghi chú ô 
   assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => globalThis.LichSuCau.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
 });
 
+test('VAT-MOT-CHUYEN-01: bỏ VAT vá đúng dòng và chờ số máy chủ; dán giá, dán phí ở chuyến đó không nhắc VAT', () => {
+  const ledger = { vat: [{ from_month: '2026-09-01', base: 'row', rate_pct: 8, price: true, other: true, except: [] }], total_outstanding_vnd: '108',
+    trips: [{ id: 11, month: '2026-09-01', status: 'confirmed', container: 'DEMU1234567', unit_price_vnd: '100', other_fee_vnd: null, amount_vnd: '108', vat_vnd: '8', vat_skip: false, fee_lines: [] }],
+    legacy_rows: [{ id: 11, vat_vnd: '8', vat_skip: false, current: { container: 'C', counted_vnd: '100' } }] };
+  const before = structuredClone(ledger);
+  const web = phi.patchRowVat(ledger, { target: { trip_id: 11 }, skip: true });
+  assert.deepEqual([web.trips[0].vat_skip, web.trips[0].saving, web.trips[0].amount_vnd, web.legacy_rows[0].vat_skip], [true, true, '108', false]);
+  const old = phi.patchRowVat(ledger, { target: { legacy_row_id: 11 }, skip: true });
+  assert.deepEqual([old.legacy_rows[0].vat_skip, old.legacy_rows[0].saving, old.trips[0].vat_skip], [true, true, false]);
+  assert.equal(phi.patchRowVat(ledger, { target: { trip_id: 99 }, skip: true }), null);
+  assert.deepEqual(ledger, before);
+  const price = { mode: 'container', rows: [{ line: 1, container: 'DEMU1234567', priceVnd: '200' }] };
+  const skipped = { ...ledger, trips: [{ ...ledger.trips[0], vat_vnd: '0', amount_vnd: '100', vat_skip: true }] };
+  assert.deepEqual([ledger, skipped].map(data => model.planPricePaste(price, data).vatExcluded), [true, false]);
+  assert.deepEqual([ledger, skipped].map(data => model.planFeePaste(price, data, [], 3).vatExcluded), [true, false]);
+});
+
 test('THEO-BOOKING-01: Lịch sử nói ngày, booking cũ và mới khi máy lấy theo Sheet, và chuyển tháng nếu có', () => {
   globalThis.CongNoFormat ??= require('./cong-no-format.js');
   require('./so-khach-v7-lich-su-cau.js');
