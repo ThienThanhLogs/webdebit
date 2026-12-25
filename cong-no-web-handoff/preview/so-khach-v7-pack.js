@@ -5723,12 +5723,14 @@ globalThis.LichSuCau = (() => {
 ;
 /* Sổ khách V7 bản live — câu hỏi còn mở trong bảng ("Chuyển sang tháng…", "Giá chỉ 5 đ?") đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01).
  * Câu hỏi có thể mở rất lâu. Hoãn vẽ tới lúc trả lời thì người dùng đọc số nợ cũ mà không biết, nên vẫn vẽ: gỡ ô đang hỏi (còn chữ đã gõ) cùng
- * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa. */
+ * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa.
+ * Trả lời "Chuyển" rồi thì câu hỏi đóng nhưng ô còn đó, khóa lại, tới khi máy chủ trả lời: cũng đi qua lượt vẽ y như vậy. Mất ô thì màn hiện
+ * ngày cũ như chưa bấm gì, và Esc không còn ô nào để thôi. */
 globalThis.SoKhachV7OpenAsks = options => {
   'use strict';
   const { root, api, markOf, findMark, placeAtCell, say, paintLater } = options;
   let drawn = null;         // bản sổ đang hiện
-  let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở
+  let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở hay ô đang chờ
   // Câu hỏi giá và câu hỏi của phiếu nhớ sẵn ô của mình (askedCell); câu hỏi của chuyến là hàng ngay dưới dòng, khung khác có thể mở chen vào giữa.
   const list = () => [...root.querySelectorAll?.('.price-ask,.move-ask') ?? []].map(ask => {
     const node = ask.closest('.pay-asking') ?? ask;
@@ -5736,6 +5738,8 @@ globalThis.SoKhachV7OpenAsks = options => {
     while (row && !row.dataset.row) row = row.previousElementSibling;
     return { node, cell: node.askedCell ?? row?.querySelector('.info-edit[data-field="event_date"]') };
   }).filter(({ cell }) => cell?.querySelector('input'));
+  // Ô ngày đã đồng ý chuyển, đang chờ máy chủ (phiếu thu, cấn trừ, chuyến, dòng sổ gốc).
+  const waitingCells = () => [...root.querySelectorAll?.('.saved-receipt-input[readonly],.info-input[readonly]') ?? []].map(input => ({ cell: input.closest('.info-edit,.receipt[data-pid]') }));
   const rowKey = ({ cell: { dataset } }) => (dataset.kind ? `${dataset.kind}:${dataset.id}` : dataset.trip ? `trip:${dataset.trip}` : null);
   const rowOf = (data, { cell: { dataset } }) => {
     const row = (dataset.kind === 'legacy' ? data?.legacy_rows : data?.trips)?.find(item => String(item.id) === (dataset.id ?? dataset.trip));
@@ -5760,6 +5764,7 @@ globalThis.SoKhachV7OpenAsks = options => {
   }
   function putBack({ node, cell }, place) {
     place.replaceWith(cell);
+    if (!node) return;
     const row = cell.closest('tr'), wide = node.querySelector('td');
     if (wide) wide.colSpan = [...row.cells].reduce((sum, item) => sum + item.colSpan, 0);
     if (node.matches('tr')) row.after(node);
@@ -5767,24 +5772,26 @@ globalThis.SoKhachV7OpenAsks = options => {
     else { root.append(node); placeAtCell(node, cell); }
   }
   function draw(data, drawBook) {
-    const asks = list(), standing = document.activeElement, before = drawn;
+    const asks = list(), kept = [...asks, ...waitingCells()], standing = document.activeElement, before = drawn;
     if (asks.length) note(data, asks);
     api.shown?.(asks.map(rowKey));
-    const marks = asks.map(({ cell }) => markOf(cell));   // trước khi gỡ
-    for (const { node, cell } of asks) { node.remove(); cell.replaceWith(cell.cloneNode(false)); }   // ô rỗng giữ chỗ: các ô khác của dòng không lệch cột
+    const marks = kept.map(({ cell }) => markOf(cell));   // trước khi gỡ
+    for (const { node, cell } of kept) { node?.remove(); cell.replaceWith(cell.cloneNode(false)); }   // ô rỗng giữ chỗ: các ô khác của dòng không lệch cột
     drawBook(data);
     drawn = data;
-    drawnAsking = asks.length ? data : null;
-    asks.forEach((ask, index) => {
+    drawnAsking = kept.length ? data : null;
+    kept.forEach((ask, index) => {
       const place = findMark(marks[index]);
-      if (!place) { lose(ask, before); return; }
+      // Ô đang chờ mà dòng không còn (thường vì chính lệnh đó đã chuyển nó đi): nơi gửi lệnh tự báo kết quả.
+      if (!place) { if (ask.node) lose(ask, before); return; }
       putBack(ask, place);
-      if (ask.node.contains(standing)) standing.focus({ preventScroll: true });
+      if ((ask.node ?? ask.cell).contains(standing)) standing.focus({ preventScroll: true });
     });
-    if (asks.length) paintLater();
+    if (kept.length) paintLater();
   }
-  // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời. holds: ô nhập thuộc một câu hỏi, không cản lượt vẽ.
-  return { draw, note, wait: data => drawnAsking === data && list().length > 0, holds: input => list().some(({ cell }) => cell.contains(input)) };
+  // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời. holds: ô nhập đi theo được qua lượt vẽ, không cản nó.
+  const keptCells = () => [...list(), ...waitingCells()];
+  return { draw, note, wait: data => drawnAsking === data && keptCells().length > 0, holds: input => keptCells().some(({ cell }) => cell.contains(input)) };
 };
 ;
 /* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
@@ -6489,7 +6496,13 @@ globalThis.SoKhachV7AskPrice = (() => {
       : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
     let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ máy chủ · 'done': ô đã đóng
     let ask = null;
-    const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
+    const rowNow = () => [...ctx.snapshot?.receipts ?? [], ...ctx.snapshot?.outgoing_offsets ?? []].find(item => item.pid === pid);
+    // Ô ngày đi qua được lượt vẽ lại, nên người khác có thể đã đổi ngày này sau lúc mở ô: hiện ngày trong sổ. Lần mở sau lấy chữ của ô làm ngày cũ,
+    // để lại ngày lúc mở thì sửa tiếp là ghi đè ngày của họ.
+    const close = () => {
+      const now = field === 'date' && rowNow()?.date;
+      state = 'done'; ask?.remove(); ask = null; cell.innerHTML = now && now !== old ? dayHtml(dateText(now)) : original;
+    };
     function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
       close();
       if (field === 'date') cell.innerHTML = dayHtml(dateText(value));
@@ -6553,7 +6566,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
-        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        const now = rowNow();
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
         if (now && !agreed) {
@@ -6575,7 +6588,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       function finish({ status, result }) {
         if (status === 'error') {
           refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
-        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        } else if (status === 'stale') { showNotice(`Chưa lưu ${label()}: ${live.stale}`); if (input.isConnected) close(); }
         else {
           if (input.isConnected) {
             const held = document.activeElement === input;
