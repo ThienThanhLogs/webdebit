@@ -1068,8 +1068,7 @@ nhãn của nó trong `WEBDEBIT_OFFSITE_PULL_KEYS` (`/etc/webdebit/alert.env`) v
 ([làm ngày 10/12/2026](deploys/2026-12-10-thoi-keo-desktop.md)).
 
 Còn mở:
-- PC và `hao` cùng một nơi: cháy hoặc mất trộm cả nơi vẫn mất cả hai. Muốn chống thì thêm bản đã mã hóa lên mây (bản
-  Vaultwarden đang để trong OneDrive); người dùng quyết.
+- PC và `hao` cùng một nơi: đã có bản mã hóa trên R2, gồm kho pgBackRest (L) và bản khóa (O8).
 - Không có cảnh báo khi lượt lỗi ở cả hai phía; PC phải bật và chủ máy đăng nhập thì lịch mới chạy.
 - Bản khóa age thứ hai (USB/giấy) do chủ máy giữ; repo không có bằng chứng.
 
@@ -1151,6 +1150,90 @@ ngày không bị ảnh hưởng.
 
 Map kiểm: `v7_backup.offsite(hourly=True)` → `tests/test_v7_backup_offsite.py` (tên riêng, hai họ không xóa nhau, thư mục
 trong tar); `v7_offsite_pull --hourly` → `tests/test_v7_offsite_pull.py` (chỉ kéo họ giờ, không xóa `.partial` của họ khác).
+
+### O8. Bản sao khóa trên R2 — timer `v7-backup-cloud-locked` (BAN-SAO-KHOA-01)
+
+Đưa bản đã niêm trong hộp chờ lên thư mục `ban-khoa/` của bucket pgBackRest, nơi có luật khóa 35 ngày
+([`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)). Cần hộp chờ (O2, O7, K) và kho R2 trong `/etc/pgbackrest.conf` (L2) có trước.
+Không đổi DB, quyền hay tiền.
+
+**Cloudflare (chủ tài khoản đăng nhập và bấm):** R2, bucket của pgBackRest, tab Settings.
+
+| Mục | Điền |
+| --- | --- |
+| Bucket lock rules → Add rule | tên `ban-khoa-35-ngay`, prefix `ban-khoa/`, giữ 35 ngày |
+| Object lifecycle rules → Add rule | tên `ban-khoa-xoa-40-ngay`, prefix `ban-khoa/`, xóa đối tượng sau 40 ngày |
+
+Prefix phải đúng `ban-khoa/`. **Để trống prefix là khóa cả kho pgBackRest: bản nền kế tiếp sẽ lỗi**, xóa luật đó ngay.
+
+**`hao`:** chép `v7_backup_cloud_locked.py` vào bản ghim như B1 (cùng thư mục, 644 `root:root`, so hash). Hai unit
+`v7-backup-cloud-locked.service` và `.timer` theo mẫu dưới; `SupplementaryGroups` vì gói cấu hình trong hộp chờ là `root:<admin>` 640.
+
+```ini
+[Unit]
+Description=V7 locked cloud copy: newest sealed packages to the R2 folder with a bucket lock (v7_backup_cloud_locked.py)
+# Chỉ xếp thứ tự; không Requires/Wants để không kéo lượt sao lưu chạy theo.
+After=network-online.target v7-backup-offsite.service v7-backup-offsite-hourly.service v7-backup-config.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+SupplementaryGroups=<admin>
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python3 -I /opt/webdebit-backup/cong-no-web-handoff/tools/v7_backup_cloud_locked.py --outbox /srv/v7-backup-offsite
+TimeoutStartSec=60min
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+```
+
+```ini
+[Unit]
+Description=V7 locked cloud copy schedule (03:10, 12:30, 17:30, 22:30 Vietnam time)
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 Asia/Ho_Chi_Minh
+OnCalendar=*-*-* 12,17,22:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=v7-backup-cloud-locked.service
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemd-analyze verify` hai unit, `daemon-reload`, `systemctl start v7-backup-cloud-locked.service`. Đạt khi journal có JSON
+`"ok": true` và `"locked": true`; rồi `systemctl enable --now v7-backup-cloud-locked.timer`. `LUẬT KHÓA KHÔNG CÒN` là chưa có luật
+khóa hay prefix sai. Bật timer trước khi `Deploy hao` đưa máy canh mới lên, không thì máy canh báo timer thiếu.
+
+**Lấy bản về khi cần:** chủ tài khoản tải từ trang bucket (thư mục `ban-khoa/`) một bản dữ liệu, gói cấu hình gần giờ đó và hai file
+`.sha256`, rồi làm như bản trên PC (O5, [rebuild-hao.md](rebuild-hao.md) mục A). Rollback: mục Hoàn tác của quyết định.
+
+Map kiểm: `v7_backup_cloud_locked.upload/put/delete_refused/store` → `tests/test_v7_backup_cloud_locked.py` (kho giả trong bộ nhớ: đưa lên
+đúng cặp, lượt sau không đưa lại, chỉ xóa file thử, mất luật thì lỗi, không lộ khóa). Không chứng minh luật khóa thật: xem nhật ký.
 
 ## Gói cấu hình và globals — timer `v7-backup-config`
 
@@ -1656,7 +1739,7 @@ Chỉ tổng duyệt Docker với API loopback giả (không chứng minh Serve)
 python <release>/cong-no-web-handoff/tools/v7_reconcile_sheet.py --api http://127.0.0.1:<port> --sheet-dir <clean_dir> --out <new_outside_repo_dir> --brief
 ```
 
-`rehearse_v7_deploy.py` dùng PostgreSQL 18.6 pin digest, volume có label/run-id, `--network none`,
+`rehearse_v7_deploy.py` dùng ảnh PostgreSQL ghim digest của harness, volume có label/run-id, `--network none`,
 không host mount/port publish. Chỉ xóa tài nguyên trùng ID/name/labels/volume; không chạm container có sẵn.
 Giả lập legacy từ `pg_ledger_schema.sql` với vài dòng GIẢ; socket trong container; host API dùng
 `PsqlDirect(psql_command=["docker","exec","-i",<container>,"psql"])` và dev actor loopback.
@@ -2841,7 +2924,7 @@ không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại 
 ### Diễn tập phục hồi hằng tuần (bổ sung 8/12/2026) — task `Webdebit V7 Restore Drill`
 
 Quyết định: [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md) (ĐỀ XUẤT); spec: [v7-phuc-hoi-thu](../specs/v7-phuc-hoi-thu.md).
-PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL 18.6 dùng một lần trong
+PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL dùng một lần trong
 Docker, chạy checker, dọn sạch, gửi một dòng JSON lên `hao`. Máy canh đọc kết quả bằng `tools/v7_restore_watch.py` (lên bằng
 `Deploy hao`); thư mục kết quả chưa có thì im. Không đổi unit nào của `hao`, không chạy mã release dưới root.
 
@@ -4950,7 +5033,8 @@ cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file c
      gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
      lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
    - **(4) Release máy thật:** cùng gói, `webdebit-release.sh deploy <sha>`. Cổng `STAGING_CONF` đã bật thì máy thật chỉ nhận
-     SHA bản thử đang chạy (mã 6 nếu chưa).
+     SHA bản thử đang chạy (mã 6 nếu chưa). `main` có commit mới hơn `<sha>` thì `gh workflow run deploy-hao.yml -f sha=<SHA mới
+     nhất>`: lượt tự động của nó đã đỏ lúc chờ đợt này và không tự chạy lại.
 5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước) trên bản thử, release bản thử, rồi
    lần lượt trên máy thật, release máy thật.
 6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa

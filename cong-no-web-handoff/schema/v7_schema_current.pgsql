@@ -6,7 +6,7 @@
 -- Sửa SQL ở file nguồn + migration, rồi sinh lại:  python cong-no-web-handoff/tools/v7_schema_snapshot.py
 -- CI (job postgres-v7-backend) sinh lại và so với file này; lệch thì đỏ.
 -- File chỉ để đọc: thiếu vai trò, thứ tự phụ thuộc và dữ liệu, không phải đường triển khai.
--- Ảnh PostgreSQL: postgres:18.6
+-- Ảnh PostgreSQL: postgres:18.7
 -- ============================================================================================================
 
 -- ------------------------------------------------------------------------------------------------------------
