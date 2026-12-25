@@ -102,5 +102,7 @@ test("workflow: chỉ PR trong repo, chỉ hai quyền cần, khóa Claude chỉ
   assert.equal(text.match(/secrets\./g).length, 1);
   assert.match(text, /LINK_SHA: \$\{\{ github\.sha \}\}/);
   assert.match(text, /reopened, edited\]/);   // đổi tên PR thành "Lỗi tiền…" sau khi mở vẫn được đọc
+  assert.match(text, /^ {4}concurrency:/m);     // cấp job: sửa nội dung PR không hủy lượt đang đọc
+  assert.match(text, /outputs\.hong != 'true' && '--edit-last/);   // lượt hỏng không xóa mục lượt trước tìm thấy
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, ".github", "workflows", "test.yml"), "utf-8"), /claude-review/);
 });

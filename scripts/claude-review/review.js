@@ -92,7 +92,7 @@ function comment({ findings, not_checked }, { sha, linkSha = sha, repo, why }) {
 }
 
 const failed = (reason, { sha }) =>
-  [MARK, "### Claude đọc riêng (đang thử, không chặn merge)", `**Chưa review được** bản \`${sha.slice(0, 8)}\`: ${plain(reason).slice(0, 300)}`, "PR này chưa có lượt đọc riêng nào của máy."].join("\n\n");
+  [MARK, "### Claude đọc riêng (đang thử, không chặn merge)", `**Chưa review được** bản \`${sha.slice(0, 8)}\`: ${plain(reason).slice(0, 300)}`, "Bản này chưa có lượt đọc riêng của máy."].join("\n\n");
 
 // Kết quả của CLI: { result } khi dùng được, { error } kèm lý do khi không.
 function parse(run) {
@@ -157,6 +157,7 @@ function run({ root, out }) {
   // GitHub chỉ che bí mật trong log, không che trong nhận xét.
   if ((token && body.includes(token)) || body.includes("sk-ant-")) throw new Error("Nhận xét chứa khóa, không đăng.");
   fs.writeFileSync(path.join(out, "comment.md"), body);
+  setOutput("hong", !result);
   console.log(result ? `Số mục: ${result.findings.length}` : "Không có kết quả.");
 }
 

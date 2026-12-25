@@ -12,11 +12,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # Sửa tên hay nội dung PR nằm nhóm riêng, để không hủy lượt đang đọc.
-  group: claude-review-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && '-ten' || '' }}
-  cancel-in-progress: true
-
 jobs:
   review:
     # PR từ fork và PR của Dependabot không nhận được khóa, và cũng không nên: nội dung của họ là chữ của người lạ.
@@ -27,6 +22,10 @@ jobs:
       && (github.event.action != 'edited'
       || (startsWith(github.event.pull_request.title, 'Lỗi tiền') && github.event.changes.title.from
       && !startsWith(github.event.changes.title.from, 'Lỗi tiền')))
+    # Ở cấp job, không ở cấp workflow: lượt bị `if` bỏ qua (sửa nội dung PR) không hủy lượt đang đọc.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -64,11 +63,11 @@ jobs:
           fi
           node scripts/claude-review/review.js chay
           echo "xong=true" >> "$GITHUB_OUTPUT"
-      # Mỗi PR một nhận xét, đẩy bản mới thì sửa chính nhận xét đó.
+      # Mỗi PR một nhận xét, đẩy bản mới thì sửa chính nhận xét đó. Lượt hỏng thì ghi nhận xét mới, để các mục lượt trước còn nguyên.
       - name: Ghi nhận xét
         if: steps.chay.outputs.xong == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR" --body-file "$RUNNER_TEMP/claude-review/comment.md" --edit-last --create-if-none
+        run: gh pr comment "$PR" --body-file "$RUNNER_TEMP/claude-review/comment.md" ${{ steps.chay.outputs.hong != 'true' && '--edit-last --create-if-none' || '' }}

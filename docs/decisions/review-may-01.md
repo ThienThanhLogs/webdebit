@@ -34,11 +34,12 @@ Chọn bởi Claude, đổi lại được: diện review ở điểm 4, model `
 
 ## Đo lúc dựng (25/12/2026)
 
-Ba lượt thật, bốn mục, đối chiếu với code thì cả bốn đều đúng:
+Bốn lượt thật, bảy mục, đối chiếu với code thì cả bảy đều đúng:
 
 | Đọc gì | Thời gian | Kết quả |
 |---|---|---|
 | PR dựng lượt đọc này, trên GitHub | 66 giây | Hai lỗi trong chính workflow: link mở nhầm dòng, đổi tên PR thành "Lỗi tiền" thì không chạy. Đã sửa cùng PR |
+| Bản sửa của chính PR đó, trên GitHub | 66 giây | Ba lỗi hiếm: hai lượt đọc hủy hoặc đè nhau khi đổi tên PR, lượt hỏng xóa mục lượt trước tìm thấy. Đã sửa cùng PR |
 | Bản đầu của PR #1149 (`05903ffa`), mọi test đều xanh | 85 giây | Tìm đúng lỗi đã biết: phụ phí vừa gõ bị số cũ gửi kèm giá ghi đè, đúng nguyên nhân và đúng cách sửa |
 | Bản đã merge của PR #1149 (`5b6ee350`) | 139 giây | Một lỗi chưa ai biết: xóa chuyến lúc câu hỏi giá còn mở thì tổng trên màn đứng ở số cũ; dựng lại được trên trình duyệt. Không nhắc hai lỗi có từ trước PR đó mà PR #1154 sửa sau |
 
@@ -55,7 +56,7 @@ merge. Người dùng trả lời: "ok i want to try the reviewer, use my claude
 
 ## Trạng thái
 
-ĐÃ CHỐT 25/12/2026 cho lượt thử. Người dùng đã đặt khóa 25/12/2026, hết hạn sau một năm. ĐÃ KIỂM CHỨNG: ba lượt ở mục Đo lúc
+ĐÃ CHỐT 25/12/2026 cho lượt thử. Người dùng đã đặt khóa 25/12/2026, hết hạn sau một năm. ĐÃ KIỂM CHỨNG: bốn lượt ở mục Đo lúc
 dựng; mẫu còn nhỏ. CÒN MỞ: có cho chặn merge hay không.
 
 - [ ] Kiểm lại 2027-01-08: đếm các dòng `Review: đúng …; nhầm …` trên PR, số lượt "Chưa review được",
