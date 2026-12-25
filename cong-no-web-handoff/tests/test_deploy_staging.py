@@ -41,8 +41,7 @@ class StagingDeployTest(unittest.TestCase):
     """Hai máy trên cùng script: bản thử (cổng 8781) và máy thật (cổng 8780), mỗi máy conf, thư mục release, unit riêng."""
 
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         bin_dir = self.dir / "bin"
         bin_dir.mkdir()
         self.log = self.dir / "restart.log"
@@ -172,8 +171,7 @@ class StagingRefreshTest(unittest.TestCase):
     """runuser, psql, systemctl giả; công cụ phục hồi giả in như `v7_backup.py restore` (MATCH/MISMATCH, rồi từng dòng)."""
 
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         bin_dir = self.dir / "bin"
         bin_dir.mkdir()
         self.sql_log, self.ctl_log, self.tool_log = self.dir / "sql.log", self.dir / "ctl.log", self.dir / "tool.log"

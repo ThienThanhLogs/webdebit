@@ -7,7 +7,7 @@
   },
   "scripts": {
     "check": "node scripts/check.js",
-    "check:may": "node scripts/check.js --skip=test:browser",
+    "check:may": "node scripts/check.js --skip=test:browser --py-lien-quan",
     "check:ui:so-khach": "node scripts/kiem-ui.js so-khach",
     "lint": "node scripts/check.js --lint",
     "test": "npm run test:unit && npm run test:browser",

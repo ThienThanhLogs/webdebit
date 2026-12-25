@@ -89,6 +89,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến, xóa dòng, chuyển tháng |
 | `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
+| `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi còn mở trong bảng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-hoi-gia.js` | câu hỏi cạnh ô khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`); cách trả lời an toàn dùng chung (`answers`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-price-ui.js` | bảng giá theo ngày hiệu lực: khung Bảng giá (mở ra để đọc, đổi giá là màn riêng, `BANG-GIA-07`), điền giá theo bảng, chữ nhỏ ở ô Đơn giá |
@@ -143,13 +144,28 @@ chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một 
 lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR đổi mã (khoảng 5
 phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
 
-- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser`). Tổng kết in `CHƯA ĐỦ test:browser`: đúng ý,
-  không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
+- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser --py-lien-quan`). Tổng kết in `CHƯA ĐỦ` cho
+  `test:browser`, và cho `test:py` khi [chỉ chạy một phần](#test-trên-pc-thay-nhau-chạy): đúng ý, không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
 - Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
 - Máy khác (CI, máy dev không chạy việc khác) vẫn dùng `npm run check` đầy đủ. Không chuyển bộ test sang `hao` hay runner
   tự host.
 
-**Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
+### Test trên PC thay nhau chạy
+
+**Nguồn:** `scripts/luot-test.js`, `scripts/py-tests-lien-quan.js` ([`LUOT-TEST-01`](decisions/luot-test-01.md)). Không phải nhớ gì:
+gọi test như cũ, kể cả `node --test <file>`.
+
+- **Chờ lượt:** cả máy chạy tối đa 4 file test trình duyệt và 2 lượt cả bộ (unittest Python đủ bộ hay `run-tests.js unit`) cùng
+  lúc. Hết chỗ thì test in `Chờ lượt test (…)` rồi tự chạy khi có chỗ. Chưa thấy test chạy mà có dòng này thì chờ, đừng gọi lại.
+  Chờ quá 10 phút thì chạy luôn. Tiến trình bị kill thì hệ điều hành trả chỗ ngay, không có file khóa nào phải dọn.
+- **Không xếp hàng:** GitHub, lượt gọi thẳng `python -m unittest`, harness PostgreSQL, `flaky-repeat.js`. Cần chạy ngay một lượt khác:
+  đặt `WEBDEBIT_CO_LUOT=1` trước lệnh.
+- **`check:may` bớt phần thừa:** nhánh chỉ đổi `.js`, `.css`, `.html`, `.md` thì `test:py` chỉ chạy file test có đọc file vừa đổi.
+  Đổi loại file nào khác thì chạy đủ bộ. GitHub luôn chạy đủ. Muốn chạy đủ ở máy: `npm run check -- --skip=test:browser`.
+
+### Ba bẫy máy dev
+
+Từ 6/12/2026 lệnh tự chặn hoặc tự tránh ba bẫy dưới đây, không còn là việc phải nhớ:
 
 - `lint:git` đỏ khi còn file mới chưa `git add` (trừ file trong `.gitignore`): luật nghiệp vụ, quét secrets và test đường
   release chỉ quét file git đã biết, nên file mới từng lọt ở máy rồi đỏ trên CI. Câu báo liệt kê file.
@@ -157,6 +173,11 @@ phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trướ
   bản: ruff lệch bản báo lỗi ở file không ai sửa.
 - Trên Windows, mọi bước chạy với thư mục `bash` của Git đứng đầu PATH: từ PowerShell, `bash` vốn là trình khởi chạy WSL
   làm các test gọi shell đỏ giả.
+
+**Thư mục tạm của test phải tự dọn** (từ 26/12/2026; trước đó mỗi lượt test để lại khoảng 400 thư mục trong Temp): trong
+`cong-no-web-handoff/tests/`, `ruff` (TID251) cấm `tempfile.mkdtemp`, dùng `self.enterContext(tempfile.TemporaryDirectory())`.
+Test JS xóa ở `after`, không bọc `catch` rỗng: xóa không được thì phải đỏ. Test tạo repo git thử gọi git kèm
+`-c core.hooksPath=/dev/null`, vì hook riêng của máy có thể để tiến trình nền giữ thư mục.
 
 **Cỡ chữ** (từ 23/11/2026, audit giao diện F6): `check-font-size.js` đỏ khi CSS hay HTML giao diện trong
 `cong-no-web-handoff/preview/` có `font-size`/`font:` dưới 13px (px hoặc rem; pt của bản in debit note không xét). Thang chữ

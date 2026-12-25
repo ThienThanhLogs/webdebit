@@ -108,7 +108,7 @@ test('lệnh thứ hai bị từ chối: ô đó và ô gõ sau về số cũ, t
   }
   assert.deepEqual([await tripCell(page, 'origin').innerText(), await tripCell(page, 'destination').innerText()], ['Nơi X', 'Nơi Y']);
   release();
-  await page.waitForFunction(() => /Chưa lưu ô nơi đi của chuyến DEMU1234567: Thiếu thông tin chuyến\. 1 ô sửa sau đó cũng chưa lưu/.test(document.querySelector('.live-notice')?.textContent ?? ''));
+  await page.waitForFunction(() => /Chưa lưu ô nơi đi của chuyến DEMU1234567: Thiếu thông tin chuyến\. Chưa lưu ô nơi đến của chuyến DEMU1234567: nhập lại ô đó\./.test(document.querySelector('.live-notice')?.textContent ?? ''));
   await page.waitForFunction(() => document.querySelector('.info-edit[data-kind="trip"][data-field="origin"]')?.textContent === 'Nơi A');
   assert.equal(await tripCell(page, 'destination').innerText(), 'Nơi B', 'ô gõ sau ô lỗi không gửi, về số cũ');
   assert.equal(await tripCell(page, 'carrier').innerText(), 'Tàu 1', 'ô trước đã lưu');
