@@ -395,3 +395,71 @@ test('giá chuyến 11 mất mạng, gõ tiếp giá 12: đầu sổ nêu 12 cò
   await page.waitForTimeout(400);
   assert.match(await page.locator('.book-status').innerText(), /Chờ sau lệnh này, chưa lưu: Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\)\./);
 }));
+
+// ---- Đã lưu mà mất trả lời, Thử lại lại gặp sổ không truy cập được: không được coi là "chưa lưu" ----
+// Lượt 1: máy chủ giả ghi thật rồi mất trả lời. `downs` lượt sau: DB_UNAVAILABLE. Sau đó khóa cũ thì trả lại kết quả đã lưu, như _begin_command.
+async function savedButLost(page, path, downs = 2) {
+  const keys = [], saved = new Map();
+  await page.route(`**${path}`, async route => {
+    const { idempotency_key: sentKey } = route.request().postDataJSON();
+    keys.push(sentKey);
+    if (keys.length === 1) { const answer = await route.fetch(); saved.set(sentKey, await answer.json()); await route.abort(); return; }
+    if (keys.length <= 1 + downs) { await route.fulfill({ status: 503, json: { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' } }); return; }
+    if (saved.has(sentKey)) await route.fulfill({ json: saved.get(sentKey) }); else await route.continue();
+  });
+  return keys;
+}
+async function retryUntilSaved(page, keys) {
+  for (const turn of [2, 3]) {
+    await page.locator('.retry-command').click();
+    await settled(page);
+    assert.equal(keys.length, turn);
+    assert.match(await page.locator('#app').innerText(), /Sổ tạm thời không truy cập được\. Chưa rõ lệnh trước đã lưu chưa\. Chờ vài giây rồi bấm Thử lại\./);
+    assert.doesNotMatch(await page.locator('#app').innerText(), /Chưa lưu/);
+    assert.equal(await page.locator('.retry-command').isEnabled(), true, 'vẫn bấm Thử lại được');
+  }
+  await page.locator('.retry-command').click();
+  await page.waitForFunction(() => !document.querySelector('.retry-command'));
+  await settled(page);
+  assert.equal(new Set(keys).size, 1, 'mọi lượt gửi cùng một khóa');
+}
+test('phụ phí 500.000 đã lưu mà mất trả lời, Thử lại hai lần gặp sổ không truy cập được: vẫn chưa rõ, xong thì đúng một khoản', async () => withPage(async ({ page, world }) => {
+  const keys = await savedButLost(page, '/api/v7/trips/fees/add');
+  await page.locator('td.fee-other[data-fee-target="trip:12"]').click();
+  await key(page, '500000');
+  await page.locator('.retry-command').waitFor();
+  await page.keyboard.press('Escape');
+  await retryUntilSaved(page, keys);
+  assert.deepEqual(tripOf(world, 12).fee_lines.map(line => line.amount_vnd), ['500000']);
+  assert.match(await page.locator('td.fee-other[data-fee-target="trip:12"]').innerText(), /500\.000/);
+}));
+test('phiếu thu đã lưu mà mất trả lời, Thử lại hai lần gặp sổ không truy cập được: vẫn chưa rõ, xong thì đúng một phiếu', async () => withPage(async ({ page, world }) => {
+  const keys = await savedButLost(page, '/api/v7/receipts'), form = page.locator('.entry-drawer');
+  await page.locator('.entry-open').click();
+  await form.locator('.receipt-date').fill('10/09/2026');
+  await form.locator('.receipt-amount').fill('5000000');
+  await form.locator('.receipt-amount').press('Enter');
+  await form.locator('.receipt-save').click();
+  await form.locator('.entry-retry').waitFor();
+  await form.locator('.entry-close').click();
+  await retryUntilSaved(page, keys);
+  assert.deepEqual(world.receipts.map(row => row.amount_vnd), ['5000000']);
+}));
+// Chưa rõ mà sổ từ chối thật: hết chưa rõ, khung dùng lại được.
+test('phụ phí chưa tới máy chủ, Thử lại bị sổ từ chối: hết chưa rõ, ghi lại được một khoản', async () => withPage(async ({ page, world }) => {
+  await page.route('**/api/v7/trips/fees/add', route => route.abort(), { times: 1 });
+  await page.locator('td.fee-other[data-fee-target="trip:12"]').click();
+  await key(page, '500000');
+  await page.locator('.retry-command').waitFor();
+  await page.keyboard.press('Escape');
+  world.failNext = refused;
+  await page.locator('.retry-command').click();
+  await page.waitForFunction(() => !document.querySelector('.retry-command'));
+  await settled(page);
+  assert.deepEqual(tripOf(world, 12).fee_lines, []);
+  await page.locator('td.fee-other[data-fee-target="trip:12"]').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '500000');
+  await settled(page);
+  assert.deepEqual(tripOf(world, 12).fee_lines.map(line => line.amount_vnd), ['500000']);
+}));

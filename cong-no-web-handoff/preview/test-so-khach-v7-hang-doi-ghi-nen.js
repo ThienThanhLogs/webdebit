@@ -4,7 +4,7 @@ const { afterEach, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { create, idle } = require('./so-khach-v7-api.js');
 
-const reply = (status, body) => ({ ok: status === 200, json: async () => body });
+const reply = (status, body) => ({ ok: status === 200, status, json: async () => body });
 const ledger = (version, trips = [], legacy_rows = [], receipts = []) => ({ status: 'active', receipts, customer_id: 7, version, months: [], trips, legacy_rows, total_outstanding_vnd: '10' });
 // `answers`: câu trả lời cho từng lệnh POST theo thứ tự; sổ giả lên version theo câu trả lời nhận. `gate`: slow là đọc sổ ngay nhưng trả
 // về khi test gọi waiting[i](), hold là chưa đọc sổ tới khi free(), down: lượt đọc lỗi, version, trips và legacy: sổ giả đang có.
@@ -644,4 +644,56 @@ test('sửa phiếu mà người khác vừa đổi, màn chưa vẽ: hàng đ�
   await adjustThenOther(w, { receipts: [{ pid: 'PH-001', date: '2026-09-12' }] });
   await w.api.submit('receiptMeta', { pid: 'PH-001', date: '2026-09-15' });
   assert.deepEqual([w.posts.length, w.api.lastOutcome().status], [2, 'saved']);
+});
+
+// Lệnh đã mất trả lời một lần: có thể máy chủ đã ghi. Thử lại mà gặp câu không phải quyết định của sổ thì vẫn chưa rõ, giữ khóa cũ. Coi là
+// "chưa lưu" thì người dùng ghi lại bằng khóa mới, tiền vào hai lần.
+const UNDECIDED = {
+  'DB_UNAVAILABLE': () => reply(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' }),
+  'lỗi 500': () => reply(500, { error: 'INTERNAL', message: 'Máy chủ gặp lỗi. Báo quản trị kiểm.' }),
+  'ASSET_UNAVAILABLE': () => reply(503, { error: 'ASSET_UNAVAILABLE' }),
+  'hết giờ gửi': () => ({ ok: false, status: 408, json: async () => ({ error: 'REQUEST_TIMEOUT' }) }),
+  'không nhận ra người dùng': () => ({ ok: false, status: 403, json: async () => ({ error: 'IDENTITY_UNAVAILABLE' }) }),
+  'thân không đọc được': () => ({ ok: false, status: 502, json: async () => { throw Error('không phải JSON'); } }),
+};
+const SENDERS = {
+  'phụ phí': api => api.submit('feeAdd', { targets: [{ trip_id: 1 }], fee_type_id: 2, amount_vnd: '500000' }),
+  'phiếu thu': api => api.submit('receipt', { date: '2026-09-10', method: 'CK', amount_vnd: '5', reference: '' }),
+  'giá gõ ở ô': api => { api.quick('price', { trip_id: 1, unit_price_vnd: '6', other_fee_vnd: null }); return idle(); },
+  'chuỗi giá đã dán': api => api.submitSeries('price', [{ trip_id: 1, unit_price_vnd: '6', other_fee_vnd: null }]),
+  'cấn trừ': api => api.submitOffset('offsetDate', { other_version: 1, offset_pair_id: 4, date: '2026-09-10' }),
+};
+for (const [what, send] of Object.entries(SENDERS)) {
+  for (const [why, undecided] of Object.entries(UNDECIDED)) test(`${what} mất trả lời, Thử lại gặp ${why}: vẫn chưa rõ, Thử lại lần nữa gửi đúng khóa cũ`, async () => {
+    const w = world([cut, undecided, undecided, ok(2)]);
+    w.gate.trips = [two[0]];
+    await w.api.read();
+    await send(w.api);
+    assert.equal(w.api.lastOutcome().status, 'unknown');
+    await w.api.retry();
+    assert.deepEqual([w.api.lastOutcome().status, w.api.hasPending(), w.api.notSaved()], ['unknown', true, '']);
+    assert.match(w.notices.at(-1), /^(?:Sổ tạm thời không truy cập được\. |Máy chủ gặp lỗi\. Báo quản trị kiểm\. )?Chưa rõ lệnh .*[Tt]hử lại/);   // nói vì sao và làm gì
+    await w.api.retry();   // vẫn chưa rõ: bấm tiếp được, không kẹt
+    assert.deepEqual([w.api.lastOutcome().status, w.api.hasPending()], ['unknown', true]);
+    await w.api.retry();
+    await idle();
+    assert.deepEqual([w.api.lastOutcome().status, w.api.hasPending(), new Set(w.posts.map(post => post.idempotency_key)).size, w.posts.length], ['saved', false, 1, 4]);
+  });
+  test(`${what} mất trả lời, Thử lại bị sổ từ chối: hết chưa rõ, báo chưa lưu`, async () => {
+    const w = world([cut, () => ({ ok: false, status: 409, json: async () => ({ error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }) })]);
+    w.gate.trips = [two[0]];
+    await w.api.read();
+    await send(w.api);
+    await w.api.retry();
+    await idle();
+    assert.deepEqual([['error', 'stopped'].includes(w.api.lastOutcome().status), w.api.hasPending()], [true, false]);
+  });
+}
+// Chưa mất trả lời lần nào mà gặp DB_UNAVAILABLE: giữ như cũ, báo chưa lưu (còn mở trong HANG-DOI-GIU-SO-01).
+test('phụ phí gặp DB_UNAVAILABLE ngay lượt đầu: báo chưa lưu như trước', async () => {
+  const w = world([UNDECIDED.DB_UNAVAILABLE]);
+  w.gate.trips = [two[0]];
+  await w.api.read();
+  await SENDERS['phụ phí'](w.api);
+  assert.deepEqual([w.api.lastOutcome().status, w.api.hasPending()], ['error', false]);
 });

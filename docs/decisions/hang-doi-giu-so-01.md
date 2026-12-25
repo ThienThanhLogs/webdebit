@@ -36,6 +36,9 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
 - Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
 - Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
+- Lệnh đã mất trả lời một lần thì chỉ câu do sổ quyết định mới kết thúc được nó: đã lưu, hoặc từ chối nghiệp vụ (409, 422). Sổ không truy cập được,
+  lỗi 500, hết giờ thì vẫn "chưa rõ", giữ khóa cũ, bấm Thử lại tiếp được. Áp cho phụ phí, phiếu thu, giá, giá dán, cấn trừ (người dùng xem nguyên
+  nhân và chốt sửa 25/12/2026, [`SUA-LOI-01`](sua-loi-01.md)).
 - Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
   biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu …" giữ chữ đã gõ.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
@@ -59,9 +62,8 @@ Hướng sửa ĐÃ CHỐT 25/12/2026, các gạch đầu dòng ở trên là Đ
 người dùng xem ở máy rồi đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)). Không đổi máy chủ, SQL, quy tắc tiền hay phân bổ. Còn lại:
 
 - Lệnh đang chờ mà các ô trước đều lưu được, nhưng người khác đổi sổ ngay sau ô cuối, thì vẫn gửi trên sổ vừa đọc lại.
-- `DB_UNAVAILABLE` lúc ghi nền vẫn được coi là "chưa lưu", dù hiếm khi máy chủ có thể đã ghi.
-- Lệnh đã mất trả lời một lần, Thử lại gặp `DB_UNAVAILABLE` hay lỗi 500 thì cũng bị coi là "chưa lưu", nên ghi lại được lần hai (bản đang chạy cũng vậy).
-  Đụng tiền: chờ người dùng xem nguyên nhân gốc rồi mới sửa ([`SUA-LOI-01`](sua-loi-01.md) (2)).
+- `DB_UNAVAILABLE` ngay lượt gửi đầu vẫn được coi là "chưa lưu". Máy chủ không bảo đảm điều đó: `web/v7_psql.py` trả câu này cả khi đứt kết nối lúc
+  COMMIT hay không đọc được kết quả sau COMMIT.
 - Ô trước lưu xong, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở: ô đó vẫn gửi và ghi đè. Để việc riêng "người khác đổi lúc đang gõ".
 
 - [ ] Kiểm lại 2027-01-08: đếm trong log API (chỉ đọc) số câu "Chưa lưu …" và "Sổ đang bận …" từ ngày lên web, hỏi người nhập còn lần nào mất số không.

@@ -68,6 +68,7 @@
   // HANG-DOI-GIU-SO-01: máy chủ hết chỗ chạy (DB_BUSY) thì tự gửi lại đúng lệnh đó sau từng ấy mili giây; hết lượt thì dừng ở Thử lại.
   // Máy chủ đã tự chờ chỗ 10 giây mỗi lượt (v7_psql.py) nên không cần nhiều lượt.
   const busyWaits = [1000, 3000];
+  const stillUnsure = 'Chưa rõ lệnh trước đã lưu chưa. Chờ vài giây rồi bấm Thử lại.';
   const stillBusy = 'Sổ đang bận, lệnh chưa ghi xong. Chờ vài giây rồi bấm Thử lại.';
   const heldText = 'Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.';
   const heldSeries = 'Các số vừa dán chưa ghi vì sổ vừa đổi. Dán lại để xem theo số mới.';
@@ -449,15 +450,24 @@
     const afterRetry = sentKey => new Promise(resolve => { awaited.set(sentKey, resolve); });
     // Một lượt gửi lệnh đang chờ. Chỉ DB_BUSY được tự gửi lại: máy chủ trả câu đó trước khi chạy psql nên lệnh chưa tới DB. Gửi lại y nguyên thân,
     // cùng khóa và phiên bản, nên không ghi hai lần. Lỗi khác (kể cả DB_UNAVAILABLE) có thể đã chạm DB: không tự gửi lại.
+    // lost: câu báo khi chưa rõ lệnh đã lưu chưa, '' khi đã rõ. Mất trả lời một lần (unsure) rồi thì chỉ câu do sổ quyết định mới kết thúc được
+    // lệnh: đã lưu, hoặc từ chối nghiệp vụ (409, 422: _begin_command trả lại kết quả cũ của khóa trước khi xét gì khác). Sổ không truy cập được,
+    // lỗi 500, hết giờ… không nói gì về lượt trước. Coi là "chưa lưu" thì người dùng ghi lại bằng khóa mới, tiền vào hai lần.
     async function post() {
-      const { path, body } = pending;
-      for (let turn = 0; ; turn += 1) {
-        const response = await fetcher(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        const result = await response.json();
-        const full = !response.ok && result?.error === 'DB_BUSY';
-        if (!full || turn >= busyWaits.length) return { response, result, full };
-        await pause(busyWaits[turn]);
-      }
+      const sent = pending, { path, body } = sent;
+      try {
+        for (let turn = 0; ; turn += 1) {
+          const response = await fetcher(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          const result = await response.json();
+          const full = !response.ok && result?.error === 'DB_BUSY';
+          if (full && turn < busyWaits.length) { await pause(busyWaits[turn]); continue; }
+          let lost = '';
+          if (result?.error === 'RESULT_UNKNOWN') lost = unknown;
+          else if (sent.unsure && !response.ok && ![409, 422].includes(response.status)) lost = full ? stillBusy : `${result?.message ?? ''} ${stillUnsure}`.trim();
+          if (lost) sent.unsure = true;
+          return { response, result, full, lost };
+        }
+      } catch { sent.unsure = true; return { lost: unknown }; }
     }
     // Lệnh chặn đã có kết quả: gửi các ô gõ trong lúc đó. left: phiên bản sổ mà lệnh đó để lại. Sổ đã đi xa hơn là người khác vừa đổi:
     // chỉ gửi ô của dòng còn y như lúc gõ. Không đọc lại được sổ (confirmed còn kém left) thì giữ phiên bản cũ: máy chủ từ chối, không ghi
@@ -498,9 +508,10 @@
     async function sendOnce() {
       const sent = pending, { asked } = sent, sentKey = sent.body.idempotency_key;
       left = confirmed?.version ?? 0;
-      const lostLink = text => { sent.unsure = true; outcome = { status: 'unknown' }; onNotice(text); };
+      const lostLink = text => { outcome = { status: 'unknown' }; onNotice(text); };
       try {
-        const { response, result, full } = await post();
+        const { response, result, lost } = await post();
+        if (lost) { lostLink(lost); return; }
         if (!response.ok) {
           if (result.error === 'STALE_LEDGER') {
             outcome = remember(sentKey, { status: 'stale' });
@@ -511,9 +522,6 @@
             onNotice(stale);
             return;
           }
-          if (result.error === 'RESULT_UNKNOWN') { lostLink(unknown); return; }
-          // Lượt trước của đúng lệnh này mất mạng: chưa biết đã ghi hay chưa, nên giữ khóa cũ chứ không coi là bị từ chối.
-          if (full && sent.unsure) { lostLink(stillBusy); return; }
           outcome = remember(sentKey, { status: 'error', result });
           pending = null;
           onNotice(result.message || 'Không lưu được thao tác.');
@@ -652,11 +660,8 @@
         while (run.index < run.items.length) {
           const item = run.items[run.index];
           pending ??= { item, path: item.path, body: { customer_id: customerId, expected_version: run.version, idempotency_key: item.key, ...item.intent, ...item.carried?.(confirmed) } };
-          let sent;
-          try { sent = await post(); } catch { lostLink(unknown); return; }
-          const { response, result } = sent;
-          if (sent.full) { lostLink(stillBusy); return; }
-          if (!response.ok && result?.error === 'RESULT_UNKNOWN') { lostLink(unknown); return; }
+          const { response, result, full, lost: unclearText } = await post();
+          if (unclearText || full) { lostLink(unclearText || stillBusy); return; }
           if (!response.ok && result?.error !== 'NO_CHANGE') {
             const refused = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
@@ -727,11 +732,8 @@
       while (run.index < total) {
         pending ??= { path: run.path, body: { customer_id: customerId, expected_version: run.version, idempotency_key: key(), ...run.items[run.index] } };
         const lostLink = notice => { outcome = { status: 'unknown', done: run.index, total }; return { notice }; };
-        let sent;
-        try { sent = await post(); } catch { return lostLink(unknown); }
-        const { response, result } = sent;
-        if (sent.full) return lostLink(stillBusy);
-        if (!response.ok && result?.error === 'RESULT_UNKNOWN') return lostLink(unknown);
+        const { response, result, full, lost } = await post();
+        if (lost || full) return lostLink(lost || stillBusy);
         if (!response.ok || !Number.isSafeInteger(result?.version)) {
           pending = null;
           left = run.version;
