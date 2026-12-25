@@ -32,6 +32,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | Sao lưu cấu hình (`v7-backup-config`): Sao lưu đêm | `hao`, Mỗi đêm | không | sao lưu: timer tắt, lỗi, quá 26 giờ | `systemctl disable --now v7-backup-config.timer` | chạy |
 | Bản sao ngoài máy (`v7-backup-offsite`): Chuẩn bị bản kéo về | `hao`, Mỗi đêm | không | sao lưu: timer tắt, lỗi, quá 26 giờ | `systemctl disable --now v7-backup-offsite.timer` | chạy |
 | Bản giờ ra ngoài (`v7-backup-offsite-hourly`): Chuẩn bị bản giờ kéo về | `hao`, Mỗi giờ, 6–22 giờ | không | sao lưu: timer tắt, lỗi, quá 12 giờ | `systemctl disable --now v7-backup-offsite-hourly.timer` | chạy |
+| Bản sao khóa trên cloud (`v7-backup-cloud-locked`): đưa bản đã mã hóa mới nhất lên thư mục có luật khóa 35 ngày của R2, rồi thử xóa để chắc khóa còn. [`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md) | `hao`, 03:10, 12:30, 17:30, 22:30 | không | sao lưu: timer tắt, lỗi (gồm mất luật khóa), quá 12 giờ | `systemctl disable --now v7-backup-cloud-locked.timer` | chạy |
 | Đọc SMART ổ cứng (`webdebit-smart`): script `/usr/local/sbin/webdebit-smart-read`, ghi `/var/lib/webdebit-smart` | `hao`, mỗi giờ :50 | không | sao lưu: ổ tự báo hỏng, có sector đọc không được, sector đã thay hay lỗi của ổ tăng, kết quả cũ quá 3 giờ | `systemctl disable --now webdebit-smart.timer` | chạy |
 | Bản nền WAL đầy đủ (`webdebit-pgbackrest-full`): pgBackRest full vào kho 1 `/srv/pgbackrest` rồi kho 2 Cloudflare R2 (mã hóa trên `hao`). [`WAL-PITR-01`](decisions/wal-pitr-01.md), nhật ký [kho máy](deploys/2026-12-09-luu-wal.md), [kho R2](deploys/2026-12-10-wal-r2.md) | `hao`, Chủ nhật 04:00 | không | sao lưu: bản nền quá 26 giờ hay lỗi checksum | `systemctl disable --now webdebit-pgbackrest-full.timer` | chạy |
 | Bản nền WAL chênh lệch (`webdebit-pgbackrest-diff`): pgBackRest diff vào kho 1 `/srv/pgbackrest` rồi kho 2 R2 | `hao`, Thứ 2–7, 04:00 | không | sao lưu: bản nền quá 26 giờ hay lỗi checksum | `systemctl disable --now webdebit-pgbackrest-diff.timer` | chạy |
@@ -131,7 +132,8 @@ bật), ngoài giờ là bản ngày 02:40. Dựng lại theo [rebuild-hao.md](r
 khoảng 13 phút từ giải mã tới web đúng số; cả máy thật ước 2–3 giờ). Phần giải mã → DB đúng số → checker được diễn tập lại
 mỗi tuần trên PC ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)). Từ 9/12/2026 có lưu WAL vào kho trên máy ([`WAL-PITR-01`](decisions/wal-pitr-01.md)),
 từ 10/12/2026 thêm kho Cloudflare R2 ngoài máy (mã hóa trên `hao`): mất tối đa khoảng 5 phút và phục hồi được về một giờ cụ thể,
-kể cả khi mất máy hay ổ ([L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm), nhánh PITR của [rebuild-hao.md](rebuild-hao.md)). Web là sổ chính thức từ 25/11/2026
+kể cả khi mất máy hay ổ ([L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm), nhánh PITR của [rebuild-hao.md](rebuild-hao.md)). Đường cuối là bản khóa 35 ngày trên R2, khóa kho của `hao`
+không xóa được ([`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)), mất tối đa khoảng nửa ngày. Web là sổ chính thức từ 25/11/2026
 ([`WEB-CHINH-01`](decisions/web-chinh-01.md)). Tới hết 30/11 người nhập vẫn gõ Sheet: `hao` sập thì họ tiếp tục trên Sheet,
 máy theo lại sau khi `hao` chạy. Từ 1/12/2026 web là nơi nhập duy nhất: phần sau bản đã kéo phải nhập lại tay. Ghi tạm
 trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md](ghi-tam-khi-web-dung.md)
