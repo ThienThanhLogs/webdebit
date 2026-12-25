@@ -185,6 +185,7 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.deepEqual([await priceAt(page, 14).innerText(), await boxes(page), await reason(page)], ['99.000.000', [[row, '20/08/2026', false]], 'Lý do thử.']);
     await typePrice(page, 12, '45500000');
     assert.deepEqual([12, 14].map(id => world.trips.find(trip => trip.id === id).unit_price_vnd), ['45500000', '99000000']);
+    assert.ok(!(await page.locator('table.trip-list').allInnerTexts()).join(' ').includes('…'), 'ô thành tiền không đứng ở dấu …');
     assert.deepEqual(await boxes(page), [[row, '20/08/2026', false]]);
     await page.locator('.info-input').focus();
     await page.keyboard.press('Enter');

@@ -233,6 +233,44 @@ test('người khác đổi chuyến 12 lúc đang gõ giá chuyến 11: bấm t
   assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [['41000000', '52000000'], '52.000.000']);
   assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\): Sổ vừa thay đổi/);
 }));
+// Ô ghi nền cũng vậy: sổ đọc lại sau một giá vừa gõ mà màn chưa vẽ vì ô kế đang gõ dở.
+for (const [how, early] of [['bị từ chối vì người khác vừa đổi chuyến 12', true], ['lưu xong rồi người khác mới đổi chuyến 12', false]])
+  test(`giá chuyến 11 ${how}, lúc đó đang gõ dở giá chuyến 12: 12 không bị ghi đè, màn hiện số mới`, async () => withPage(async ({ page, world }) => {
+    const answer = await gate(page, '/api/v7/trips/price');
+    await price(page, 11).focus();
+    await key(page, '41000000');
+    await answer.arrived;
+    await price(page, 12).focus();
+    await page.keyboard.type('42');
+    if (early) colleague(world, 12, { unit_price_vnd: '52000000' });
+    else await page.route(url => url.pathname === '/api/v7/ledger', route => { colleague(world, 12, { unit_price_vnd: '52000000' }); return route.fallback(); }, { times: 1 });
+    answer.open();
+    await settled(page);
+    await page.keyboard.type('000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [[early ? '50000000' : '41000000', '52000000'], '52.000.000']);
+    assert.match(await said(page), /Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\).*Sổ vừa thay đổi/);
+  }));
+test('một mình gõ nhanh nhiều ô của một chuyến, sổ đọc lại giữa chừng mà chưa vẽ: ô nào cũng lưu, không câu báo nào', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/price');
+  await price(page, 12).focus();
+  await key(page, '41000000');
+  await answer.arrived;
+  await page.locator('tr[data-row="trip-12"] [data-field="carrier"]').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Hãng');
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  await page.keyboard.type(' mới');
+  await page.keyboard.press('Enter');
+  await price(page, 12).focus();
+  await key(page, '42000000');
+  await settled(page);
+  assert.deepEqual([tripOf(world, 12).carrier, tripOf(world, 12).unit_price_vnd, await said(page)], ['Hãng mới', '42000000', '']);
+}));
 test('điều chỉnh ghi xong lúc con trỏ còn ở dòng đó và chuột đang bấm giữ: dòng vẫn đóng, không gửi lần hai', async () => withPage(async ({ page, world }) => {
   const answer = await gate(page, '/api/v7/months/adjust');
   await COMMANDS['điều chỉnh cả tháng'][1](page);

@@ -77,6 +77,7 @@ người dùng xem ở máy rồi đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-di
 - Lệnh đang chờ mà các ô trước đều lưu được, nhưng người khác đổi sổ ngay sau ô cuối, thì vẫn gửi trên sổ vừa đọc lại.
 - `DB_UNAVAILABLE` ngay lượt gửi đầu vẫn được coi là "chưa lưu". Máy chủ không bảo đảm điều đó: `web/v7_psql.py` trả câu này cả khi đứt kết nối lúc
   COMMIT hay không đọc được kết quả sau COMMIT.
-- Ô trước lưu xong, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở: ô đó vẫn gửi và ghi đè. Để việc riêng "người khác đổi lúc đang gõ".
+- ĐÃ SỬA 26/12/2026 (PR 1193): ô trước lưu xong hay bị từ chối, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở mà màn chưa vẽ. Trước đó ô
+  đó vẫn gửi và ghi đè; nay bị từ chối, có câu "Chưa lưu …". Chỉ tính khi sổ mới hơn phiên bản các ô của chính mình đã đưa tới.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong log API (chỉ đọc) số câu "Chưa lưu …" và "Sổ đang bận …" từ ngày lên web, hỏi người nhập còn lần nào mất số không.

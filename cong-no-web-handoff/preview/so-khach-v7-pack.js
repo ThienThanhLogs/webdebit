@@ -3357,7 +3357,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
     // giữa lúc người dùng đang gõ xuống cột giá.
     const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
-    async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null } = {}) {
+    async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null, own = 0 } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
       const response = await (early ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}${book ? '&book=1' : ''}`, { cache: 'no-store' }));
@@ -3384,17 +3384,18 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       if (!paint && snapshot && packed === seenRaw && JSON.stringify(snapshot) === JSON.stringify(shown)) { onUnchanged(); return snapshot; }
       seenRaw = packed;
       snapshot = shown;
-      if (gentle && onPatched) { onPatched(snapshot); return next; }
-      const waiting = onSnapshot(snapshot, asked);
-      if (waiting === true && before && next.version > Math.max(blocker()?.to ?? 0, before.version)) noteUnseen(before, confirmed);
+      // Màn hoãn vẽ (đang gõ dở ô khác) thì ghi nhớ dòng người khác vừa đổi, kể cả lượt đọc sau một ô vừa gõ: onPatched luôn vẽ ở nhịp sau.
+      // own: phiên bản mà các ô của chính hàng đợi đã đưa sổ tới. Sổ chỉ mới tới đó thì không ai khác ghi, đừng chặn ô kế của người đang gõ.
+      const later = gentle && onPatched ? (onPatched(snapshot), true) : onSnapshot(snapshot, asked) === true;
+      if (later && before && next.version > Math.max(blocker()?.to ?? 0, own, before.version)) noteUnseen(before, confirmed);
       return next;
     }
     // Sau khi ghi: lệnh chỉ xong khi số sổ đã về và đã vẽ (`book=1`, không chiếu Sheet nên nhanh). Tới lúc đó lệnh khác vẫn bị
     // chặn, nên màn còn số cũ không gửi thêm được (Enter lần nữa ghi hai dòng điều chỉnh) và ô gõ dở bị vẽ đè không tự ghi.
     // Màu Sheet, phí và booking đọc sau ở nền. Trả false khi không đọc được số sổ: bản giữ vẫn mang phiên bản cũ.
     let reloading = null;
-    async function reloadAfterSave({ gentle = false, asked = null } = {}) {
-      try { await readLedger({ book: true, gentle, asked }); } catch { return false; }
+    async function reloadAfterSave({ gentle = false, asked = null, own = 0 } = {}) {
+      try { await readLedger({ book: true, gentle, asked, own }); } catch { return false; }
       const rest = track(readLedger({ background: true }).catch(() => { /* số sổ đã về; màu Sheet giữ nhịp trước */ }));
       reloading = Promise.allSettled([reloading, rest]).then(() => {});
       return true;
@@ -3677,7 +3678,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             notSaved(item, lost, why);
             tell();
             // Ô gõ trong lúc này vào hàng đợi mới, gửi khi sổ đọc xong; không đọc được thì vẫn gửi, từ bản đã xác nhận.
-            try { await read({ gentle: true }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
+            try { await read({ gentle: true, own: run.version }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
             if (refused.status === 'stale' || confirmed.version > run.version) strays += 1;
             if (queue) {
               const gone = sift(queue);
@@ -3699,7 +3700,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           else if (response.ok) {
             // Lệnh không trả version: đọc lại sổ lấy version trước khi gửi lệnh sau.
             try {
-              await read({ book: true, gentle: true });
+              await read({ book: true, gentle: true, own: run.version });
               const gone = sift(run);
               if (gone.length) { strays += 1; dropped(gone); }
             } catch {
@@ -3715,7 +3716,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             }
           }
         }
-        const readBack = await reloadAfterSave({ gentle: true });
+        const readBack = await reloadAfterSave({ gentle: true, own: run.version });
         if (run.index < run.items.length) continue;   // gõ thêm trong lúc đọc lại: ghi nốt rồi đọc lại lần nữa
         queue = null;
         outcome = { status: 'saved' };
