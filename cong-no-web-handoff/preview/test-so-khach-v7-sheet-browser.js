@@ -311,6 +311,32 @@ test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ
   await goneTag(page).waitFor();
 }, world => removedTrip(world)));
 
+// HANG-DOI-GIU-SO-01: nút gửi lệnh thẳng hỏi cùng một cửa với mọi lệnh khác.
+for (const [name, press, path] of [
+  ['Giữ chuyến', async page => (await goneMenu(page)).locator('[data-act="keep"]').click(), '/api/v7/sheet/tasks/keep'],
+  ['Duyệt', page => page.locator('tr.sheet-new .sheet-row-approve').click(), '/api/v7/sheet/approve'],
+]) test(`${name} lúc giá vừa gõ còn đang lưu: chưa gửi, nói chờ; lưu xong bấm lại thì gửi`, async () => withPage(async ({ page, world }) => {
+  let open, come;
+  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  await page.route('**/api/v7/trips/price', async route => { come(); await held; await route.fallback(); });
+  const sent = () => posts(world).filter(([url]) => url === path).length;
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').focus();
+  await page.keyboard.type('51000000');
+  await page.keyboard.press('Enter');
+  await arrived;
+  await page.keyboard.press('Escape');
+  await press(page);
+  await page.locator('.live-notice', { hasText: 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.' }).waitFor({ timeout: 3000 });
+  assert.equal(sent(), 0);
+  open();
+  await settled(page);
+  await press(page);
+  await settled(page);
+  assert.equal(sent(), 1);
+}, world => {
+  removedTrip(world);
+  Object.assign(world.sheetSync, { new_count: 1, items: [{ sync_state: 'NEW', source_row: 5, book_match: 'COMMODITY_UNKNOWN', event_date: '2026-09-20', container: 'NEWU1234567', carrier: 'WH', origin: 'A', destination: 'B' }] });
+}));
 test('Giữ chuyến mà mất mạng: gửi lại đúng lệnh cũ, không thành hai lệnh', async () => withPage(async ({ page, world }) => {
   const sent = [];
   await page.route('**/api/v7/sheet/tasks/keep', route => { sent.push(route.request().postDataJSON()); return sent.length === 1 ? route.abort() : route.fallback(); });

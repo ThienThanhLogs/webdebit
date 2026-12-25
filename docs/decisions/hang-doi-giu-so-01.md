@@ -29,10 +29,15 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   chạm DB, nên không tự gửi lại. Lệnh đã mất mạng một lần mà Thử lại gặp máy chủ bận thì vẫn là "chưa rõ", giữ khóa cũ, để không ghi hai lần.
 - Lệnh giá mang theo phụ phí của chuyến ([`GIA-DON-VI-01`](gia-don-vi-01.md) (5)). Gõ giá lúc khoản phụ phí của chính chuyến đó còn đang ghi thì số
   phụ phí gửi kèm lấy từ sổ lúc gửi, không phải lúc gõ. Sổ không đọc lại được thì gửi với phiên bản cũ để máy chủ từ chối, không ghi đè.
-- Lệnh kia bị từ chối, hoặc đã lưu mà người khác đổi sổ sau đó: các ô gõ trong lúc đó chỉ gửi khi dòng của ô còn y như lúc gõ; ô khác báo "Chưa lưu …".
-  So với bản sổ lúc gõ từng ô, không với bản màn đang giữ: hộp Xóa chuyến hay khung phụ phí PS đọc lại sổ giữa chừng thì bản đang giữ đã có số của
-  người khác. Bỏ một ô thì bỏ luôn các ô gõ sau của cùng dòng, vì ô đầu đứng che số mới trên màn.
-  Thử lại mới biết một ô đã lưu từ trước thì không vẽ số cũ của ô đó đè lên số người khác ghi sau.
+- **Mỗi ô chờ tự nói nó còn gửi được không**, chỉ từ hai điều nó nhớ lúc gõ: bản sổ lúc đó và lệnh nó đứng sau. Sau mỗi lần sổ có thể đã đọc lại, ô
+  chỉ gửi khi: sổ đang giữ đúng là phiên bản lúc gõ; hoặc dòng của ô còn y như lúc gõ; hoặc sổ chỉ đổi vì chính lệnh nó đứng sau (lệnh đó đã lưu và
+  sổ đang giữ đúng là bản lệnh đó để lại). Ô khác báo "Chưa lưu …". Không so với bản màn đang giữ: khung khác đọc lại sổ giữa chừng thì bản đó đã có
+  số của người khác. Bỏ một ô thì bỏ luôn các ô gõ sau của cùng dòng, vì ô đầu đứng che số mới trên màn.
+  Đã biết một ô đã lưu từ trước thì không vẽ số cũ của ô đó đè lên số người khác ghi sau, kể cả khi sổ không đọc lại được.
+- **Một cửa cho mọi lệnh không phải ô đang gõ** (`notReady`, `whenReady` trong `so-khach-v7-api.js`): không lệnh nào bắt đầu lúc lệnh khác đang gửi, đang
+  đọc lại sổ, chưa rõ kết quả, hay còn ô đã gõ mà chưa gửi. Lúc đó màn có số chưa lưu, lệnh mang số của màn đi (giá kèm phụ phí) là ghi luôn số ấy.
+  Lệnh vốn chờ thì chờ rồi xét lại; còn vướng thì từ chối, báo "Thao tác trước còn đang lưu. Chờ xong rồi bấm lại." Nút gửi lệnh thẳng (Tách phụ phí
+  PS, Giữ chuyến, Duyệt và chọn số ở Sheet, bảng giá) hỏi cùng cửa đó. Hộp Xóa chuyến mở lúc còn lệnh chưa rõ kết quả thì nhắc Thử lại, không tính trước.
 - Luật 3 chỉ cho số đang gõ. Nút xóa dòng, xóa khoản phí, bỏ VAT một chuyến ([`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md), câu người dùng đã duyệt) thì
   khi lệnh kia chưa rõ kết quả vẫn báo Thử lại trước: từ chối không mất số nào, còn nhận thì dòng biến mất như đã xóa xong.
 - Ô còn chờ sau Thử lại không được trông như đã lưu: đầu sổ thêm "Chờ sau lệnh này, chưa lưu: …", nêu tên từng ô.
@@ -59,6 +64,8 @@ giá đang gõ dở đóng lại, phần gõ nốt rơi ra ngoài; câu "Chưa l
 
 25/12/2026. Tái hiện trên máy chủ giả với dữ liệu bịa. Người dùng xem nguyên nhân gốc và đồng ý sửa (phiên điều phối chuyển lời, không phải nguyên văn);
 chọn "người khác vừa đổi thì từ chối và hiện cả hai số, không ghi đè lặng lẽ". Luật 5 và 6 thêm cùng ngày, sau khi một phiên riêng review bản đầu và tìm ra hai lỗi đó.
+Hai gạch đầu dòng "Mỗi ô chờ tự nói" và "Một cửa" thay hai biến dùng chung, sau lượt review thứ tư: cùng một câu hỏi mà mỗi nơi trả lời một kiểu thì cứ
+vá một thứ tự là hở thứ tự khác.
 
 ## Hiệu lực và giới hạn
 

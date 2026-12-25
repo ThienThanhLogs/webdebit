@@ -357,8 +357,8 @@ test('lệnh trước chưa rõ kết quả, bấm xóa dòng: hộp nói phải
   await loseReply(page);
   await page.locator('.row-more[data-more="trip:12"]').click();
   await page.getByRole('menuitem', { name: /Xóa/ }).click();
-  await page.locator('.row-ask-yes').click();
-  await page.locator('.row-ask', { hasText: REFUSED }).waitFor({ timeout: 3000 });
+  await page.locator('.row-ask', { hasText: REFUSED }).waitFor({ timeout: 3000 });   // nói ngay lúc mở, không đợi bấm nút đỏ
+  assert.deepEqual([await page.locator('.row-ask-yes').isDisabled(), body(world, 'rows/delete/preview').length], [true, 0]);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   assert.deepEqual([await page.locator('tr[data-row="trip-12"]').count(), body(world, 'rows/delete').length], [1, 0]);
@@ -468,9 +468,20 @@ test('phụ phí chưa tới máy chủ, Thử lại bị sổ từ chối: hế
   assert.deepEqual(tripOf(world, 12).fee_lines.map(line => line.amount_vnd), ['500000']);
 }));
 
-// ---- Ô chờ sau lệnh chưa rõ kết quả, người khác đổi đúng số đó, rồi một hộp khác đọc lại sổ trước khi bấm Thử lại ----
+// ---- Ô chờ sau lệnh chưa rõ kết quả, người khác đổi đúng số đó, rồi một khung khác đọc lại sổ trước khi bấm Thử lại ----
+// Bảng phụ phí PS đã đổi nên khung "Chưa tách chuyến nào" còn mở, nút Tải lại của nó đọc lại sổ lúc nào cũng được.
+const psRow = { key: 'DEMU0000012|2026-09-16', source_row: 3, container: 'DEMU0000012', date: '2026-09-16', bill_month: '09/2026', month: '2026-09', ps_source: 'PS T9', ps_total: null, web_total: null,
+  target_kind: 'trip', target_id: 12, status: 'READY', message: '', before: [{ id: 601, fee_type_id: 9, amount_vnd: '200000', note: null }], after: [{ fee_type_id: 2, amount_vnd: '200000', note: null }] };
+const psSheet = (world, more = {}) => {
+  Object.assign(world.trips[1], { other_fee_vnd: '200000', amount_vnd: '50200000', fee_lines: [{ id: 601, fee_type_id: 9, amount_vnd: '200000', note: null }] });
+  world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 1, review_count: 0, ready: [psRow], review: [], ...more };
+};
+const psStale = world => { psSheet(world); world.psStale = true; };
 // Chuyển tháng chuyến 13 mất mạng trước khi tới máy chủ (hoặc `saved`: đã ghi rồi mới mất trả lời); giá 60 triệu của chuyến 11 chờ sau nó.
 async function priceWaitsBehindMove(page, world, saved = false) {
+  await page.locator('.ps-approve').click();
+  await page.locator('.ps-write').click();
+  await page.locator('.ps-reload').waitFor();
   if (saved) await savedButLost(page, '/api/v7/trips/info', null, 0);
   else await page.route('**/api/v7/trips/info', route => route.abort(), { times: 1 });
   await info(page, 13, 'event_date').click();
@@ -484,11 +495,9 @@ async function priceWaitsBehindMove(page, world, saved = false) {
   Object.assign(tripOf(world, 11), { unit_price_vnd: '55000000', amount_vnd: '55700000' });
   world.version += 1;
   const reread = page.waitForResponse(answer => new URL(answer.url()).pathname === '/api/v7/ledger');
-  await page.locator('.row-more[data-more="trip:12"]').click();   // hộp Xóa chuyến thấy sổ vừa đổi nên đọc lại sổ
-  await page.getByRole('menuitem', { name: /Xóa/ }).click();
+  await page.locator('.ps-reload').click();
   await reread;
-  await page.locator('.row-ask', { hasText: /Sau khi xóa/ }).waitFor();
-  await page.locator('.row-ask-no').click();
+  await page.waitForFunction(() => !document.querySelector('.ps-panel.err'));
 }
 const retry = async page => {
   await page.locator('.retry-command').click();
@@ -496,13 +505,13 @@ const retry = async page => {
   await settled(page);
 };
 for (const saved of [false, true]) {
-  test(`giá chờ sau lệnh ${saved ? 'đã lưu mà mất trả lời' : 'chưa tới máy chủ'}, người khác đổi đúng giá đó, mở rồi thôi hộp Xóa chuyến, Thử lại: không ghi đè, câu báo giữ số đã gõ`, async () => withPage(async ({ page, world }) => {
+  test(`giá chờ sau lệnh ${saved ? 'đã lưu mà mất trả lời' : 'chưa tới máy chủ'}, người khác đổi đúng giá đó, bấm Tải lại ở khung PS, Thử lại: không ghi đè, câu báo giữ số đã gõ`, async () => withPage(async ({ page, world }) => {
     await priceWaitsBehindMove(page, world, saved);
     await retry(page);
     await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText === '55.000.000', null, { timeout: 3000 });
     assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world), tripOf(world, 13).event_date], ['55000000', [], saved ? '2026-10-05' : '2026-09-17']);
     assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi/);
-  }));
+  }, psStale));
 }
 test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, sửa tiếp thành 61 triệu: Thử lại không ghi số nào, câu báo nêu cả hai; giá chuyến 12 vẫn ghi', async () => withPage(async ({ page, world }) => {
   await priceWaitsBehindMove(page, world);
@@ -514,7 +523,88 @@ test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, s
   await retry(page);
   assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world)], ['55000000', [[12, '42000000']]]);
   assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi.*Chưa lưu Đơn giá chuyến DEMU0000011 \(61\.000\.000 đ\): nhập lại ô đó\./);
+}, psStale));
+
+// ---- Sổ đang đọc lại mà màn còn số cũ hay số chưa lưu ----
+const other = (page, id) => page.locator(`td.fee-other[data-fee-target="trip:${id}"]`);
+const openDelete = async (page, id) => { await page.locator(`.row-more[data-more="trip:${id}"]`).click(); await page.getByRole('menuitem', { name: /Xóa/ }).click(); };
+test('khoản phí 123.000 đã lưu mà sổ không đọc lại được, giá chuyến khác bị từ chối, gõ giá chuyến đó lúc sổ đang đọc lại: khoản phí còn, câu báo nêu cả hai giá', async () => withPage(async ({ page, world }) => {
+  let down = false, hold = null;
+  await page.route(url => url.pathname === '/api/v7/ledger', async route => {
+    if (down) { down = false; await route.fulfill({ status: 503, json: {} }); return; }
+    if (hold) await hold;
+    await route.fallback();
+  });
+  await other(page, 12).click();
+  await page.locator('.fee-drawer .fee-add-amount').fill('123000');
+  down = true;
+  await page.keyboard.press('Enter');
+  await toast(page).filter({ hasText: 'không tải lại được sổ' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  let open;
+  hold = new Promise(done => { open = done; });
+  await price(page, 11).focus();
+  await key(page, '60000000');
+  await toast(page).filter({ hasText: 'Chưa lưu Đơn giá chuyến DEMU0000011' }).waitFor();
+  await page.keyboard.press('Escape');
+  await price(page, 12).focus();
+  await key(page, '61000000');
+  await page.keyboard.press('Escape');
+  hold = null;
+  open();
+  await settled(page);
+  assert.deepEqual([tripOf(world, 12).fee_lines.map(line => line.amount_vnd), tripOf(world, 12).unit_price_vnd, prices(world).length], [['123000'], '50000000', 1]);
+  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\).*Đơn giá chuyến DEMU0000012 \(61\.000\.000 đ\)/);
 }));
+test('chuyển tháng bị từ chối, sổ đang đọc lại, phí Neo 777.000 còn chờ: mở rồi thôi hộp Xóa chuyến, Ghi 3 giá không gửi và không ghi kèm phí đó', async () => withPage(async ({ page, world }) => {
+  let hold = null, held = 0;
+  await page.route(url => url.pathname === '/api/v7/ledger', async route => { if (hold && !held++) await hold; await route.fallback(); });
+  const move = await gate(page, '/api/v7/trips/info');
+  await info(page, 13, 'event_date').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '05/10/2026');
+  await page.locator('.move-yes').click();
+  await move.arrived;
+  await neo(page, 11).click();
+  await key(page, '777000');
+  await page.keyboard.press('Escape');
+  tripOf(world, 11).origin = 'Nơi mới';
+  world.version += 1;
+  let open;
+  hold = new Promise(done => { open = done; });
+  move.open();
+  await page.waitForTimeout(300);
+  assert.equal(held, 1, 'lượt đọc của lệnh vừa bị từ chối đang chậm');
+  await openDelete(page, 12);
+  await page.waitForTimeout(500);
+  await page.locator('.row-ask-no').click();
+  await price(page, 11).focus();
+  await paste(page, '61000000\r\n62000000\r\n63000000');
+  await page.locator('.paste-write').click();
+  await toast(page).filter({ hasText: 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.' }).waitFor({ timeout: 3000 });
+  open();
+  await settled(page);
+  assert.deepEqual([prices(world), neos(world), tripOf(world, 11).other_fee_vnd, tripOf(world, 11).unit_price_vnd], [[], [], '700000', '50000000']);
+  assert.match(await said(page), /Chưa lưu Neo của DEMU0000011 \(777\.000 đ\): Sổ vừa thay đổi/);
+}));
+// Nút gửi lệnh thẳng, không qua hàng đợi: hỏi cùng một cửa trước khi gửi.
+test('tách phụ phí PS lúc giá vừa gõ còn đang lưu: chưa gửi, nói chờ; lưu xong bấm lại thì tách', async () => withPage(async ({ page, world }) => {
+  const saving = await gate(page, '/api/v7/trips/price');
+  await page.locator('.ps-approve').click();
+  await price(page, 11).focus();
+  await key(page, '61000000');
+  await page.keyboard.press('Escape');
+  await saving.arrived;
+  await page.locator('.ps-write').click();
+  assert.match(await said(page), /^Thao tác trước còn đang lưu\. Chờ xong rồi bấm lại\./);
+  assert.equal(body(world, 'ps/fees').length, 0);
+  saving.open();
+  await settled(page);
+  await page.locator('.ps-write').click();
+  await settled(page);
+  assert.deepEqual([body(world, 'ps/fees').length, tripOf(world, 11).unit_price_vnd], [1, '61000000']);
+}, psSheet));
 
 // Lệnh xóa khoản không nói khoản thuộc chuyến nào, nên màn còn một thay đổi chưa vẽ là phải từ chối.
 test('người khác sửa khoản phụ phí mà màn chưa vẽ (ô ngày gõ dở còn mở), xóa khoản đó: không xóa, câu báo nói chưa lưu', async () => withPage(async ({ page, world }) => {
