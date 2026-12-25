@@ -555,10 +555,10 @@ const SoKhachV7Model = (() => {
   }
 
   // Bước xem lại trước khi ghi một phiếu thu tay (SO-GON-04 H5): tổng còn nợ trước → sau; sau âm là khách dư (creditVnd).
-  // Phần trừ nợ từng tháng do server quyết định (record_receipt rồi phân bổ lại mọi phiếu), trang không tính trước.
-  function planReceiptPreview(totalOutstandingVnd, amountVnd) {
+  // Phần trừ nợ từng tháng do server quyết định, trang không tính trước. Sửa phiếu đã ghi (SUA-PHIEU-01) thì số cũ đã trừ được trả lại trước.
+  function planReceiptPreview(totalOutstandingVnd, amountVnd, oldAmountVnd = '0') {
     const beforeVnd = vnd(totalOutstandingVnd, true);
-    const afterVnd = beforeVnd - vnd(amountVnd);
+    const afterVnd = beforeVnd + vnd(oldAmountVnd) - vnd(amountVnd);
     return { beforeVnd, afterVnd, creditVnd: afterVnd < 0n ? -afterVnd : 0n };
   }
 
@@ -1102,7 +1102,7 @@ const SoKhachV7Model = (() => {
       const oldAmountVnd = oldPriceVnd === null ? 0n : vnd(row.amount_vnd ?? "0", true) - (row.vat_vnd == null ? 0n : vnd(String(row.vat_vnd), true));
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
-        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
+        vat: !row.vat_skip && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
         doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
@@ -1153,7 +1153,7 @@ const SoKhachV7Model = (() => {
       const counted = row.unit_price_vnd != null;
       // Loại phụ phí chịu VAT ở tháng đó thì VAT đổi theo; phần VAT đó do máy chủ tính.
       return { ...info, status: "write", tripId: row.id, oldVnd, counted, deltaVnd: counted ? amount - (oldVnd ?? 0n) : 0n,
-        vat: counted && vatTaxes(vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)), typeId),
+        vat: counted && !row.vat_skip && vatTaxes(vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)), typeId),
         doubt: feeDoubt(amount), overwrite: oldVnd !== null };
     });
     const matched = items.filter(item => item.status === "write" || item.status === "same");

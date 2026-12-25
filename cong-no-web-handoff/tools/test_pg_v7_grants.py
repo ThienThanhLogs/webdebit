@@ -86,6 +86,7 @@ WRITE = {
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
     'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
     'set_cell_note(bigint,bigint,text,jsonb,text,text)',  # GHI-CHU-CHUYEN-01: ghi chú một ô, app ghi
+    'set_row_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-MOT-CHUYEN-01: bỏ VAT của một chuyến, app ghi
     'set_customer_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-SO-01, VAT-SO-02, VAT-SO-03
     'preview_customer_vat(bigint,jsonb)',  # VAT-SO-02, VAT-SO-03: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
@@ -107,7 +108,7 @@ WRITE = {
     'adjust_month(bigint,bigint,text,date,bigint,text)',
     'delete_month_adjustment(bigint,bigint,text,bigint)',
     'record_receipt(bigint,bigint,text,date,text,bigint,text)',
-    'edit_receipt_meta(bigint,bigint,text,text,date,text,text)',
+    'edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint)',
     'void_receipt(bigint,bigint,text,text,text)',
     'set_month_lock(bigint,bigint,text,date,boolean)',
     'review_trip(bigint,bigint,text,bigint,text,text)',
@@ -175,6 +176,7 @@ KNOWN_FUNCTIONS.add('_trip_current_row')  # audit SQL 23/11/2026 (F4): một chu
 KNOWN_FUNCTIONS.update({'get_ledger_events', '_ledger_events'})  # MO-SO-NHANH-02
 KNOWN_FUNCTIONS.update({'_vat', '_trip_vat', '_trip_total', '_row_vat', 'set_customer_vat', 'preview_customer_vat'})  # VAT-SO-01, VAT-SO-02
 KNOWN_FUNCTIONS.update({'_vat_exempt_types', '_vat_set_at', '_vat_flip', '_vat_settings', '_vat_want', '_vat_by_set'})  # VAT-SO-03
+KNOWN_FUNCTIONS.update({'_vat_skip', 'set_row_vat'})  # VAT-MOT-CHUYEN-01
 KNOWN_FUNCTIONS.add('_trip_amount')  # gom nợ chuyến 30/11/2026: không cấp EXECUTE cho vai nào
 KNOWN_FUNCTIONS.update({'keep_sheet_task', 'apply_sheet_price', 'set_customer_commodity', 'set_customer_transport', 'assign_sheet_trip',
                         'undo_sheet_batch'})  # Việc cần làm xử lý tại dòng 2/11/2026
@@ -315,6 +317,9 @@ def check_api(pg):
     write('edit_receipt_meta', pid=receipt['pid'], date='2026-01-03', method='THU TIỀN', reference='FAKE EDIT')
     require(ledger()['receipts'][0]['reference'] == 'FAKE EDIT', 'app API lost edited reference')
     balance(1100)
+    invoke('edit_receipt_meta', customer_id=c, expected_version=ledger()['version'], idempotency_key='fake-receipt-amount',
+           pid=receipt['pid'], amount_vnd='60')   # SUA-PHIEU-01: role của app sửa được số tiền phiếu qua lệnh
+    balance(1090)
     write('void_receipt', pid=receipt['pid'], reason='fake')
     balance(1150)
     def offset(name, **payload):

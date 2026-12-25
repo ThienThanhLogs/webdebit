@@ -393,7 +393,7 @@ COMMENT ON TABLE sokhach.receipt IS 'Một phiếu của một khách; hủy kh�
 COMMENT ON COLUMN sokhach.receipt.pid IS 'Mã phiếu do server cấp, duy nhất trong khách kể cả đã hủy.';
 COMMENT ON COLUMN sokhach.receipt.reference IS 'V7-CSM: optional text; duplicate warns only; blank stored as NULL.';
 COMMENT ON COLUMN sokhach.receipt.date IS 'Ngày phiếu; FIFO xếp theo ngày rồi pid.';
-COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu bất biến; phải bằng tổng dòng hiệu lực khi phiếu còn sống.';
+COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu, phải bằng tổng dòng hiệu lực khi phiếu còn sống; chỉ đổi kèm sự kiện receipt_edit ghi số cũ và số mới (SUA-PHIEU-01).';
 COMMENT ON COLUMN sokhach.receipt.void_reason IS 'Hủy bắt buộc lý do không rỗng.';
 
 CREATE TABLE sokhach.event (
@@ -704,6 +704,18 @@ CREATE TABLE IF NOT EXISTS sokhach.cell_note_rev(
 CREATE INDEX IF NOT EXISTS cell_note_rev_latest ON sokhach.cell_note_rev(customer_id,trip_id,legacy_row_id,cell,id DESC);
 CREATE OR REPLACE TRIGGER cell_note_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.cell_note_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
+-- VAT-MOT-CHUYEN-01: chuyến web hoặc dòng sổ gốc người dùng bỏ VAT riêng. Chỉ thêm dòng (set_row_vat), dòng mới nhất của mỗi chuyến thắng.
+CREATE TABLE IF NOT EXISTS sokhach.vat_skip_rev(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL,trip_id bigint,legacy_row_id bigint,
+ skip boolean NOT NULL,created_by_event bigint NOT NULL,
+ CONSTRAINT vat_skip_rev_one_target CHECK((trip_id IS NOT NULL)<>(legacy_row_id IS NOT NULL)),
+ FOREIGN KEY(trip_id,customer_id) REFERENCES sokhach.trip(id,customer_id),
+ FOREIGN KEY(legacy_row_id,customer_id) REFERENCES sokhach.legacy_row(id,customer_id),
+ FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
+CREATE INDEX IF NOT EXISTS vat_skip_rev_trip ON sokhach.vat_skip_rev(trip_id,id DESC) WHERE trip_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS vat_skip_rev_legacy ON sokhach.vat_skip_rev(legacy_row_id,id DESC) WHERE legacy_row_id IS NOT NULL;
+CREATE OR REPLACE TRIGGER vat_skip_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.vat_skip_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
 -- GHI-CHU-KHACH-01: ảnh của giấy nhớ khách; không phải tiền. Dấu `note` có chữ, có ảnh hoặc cả hai. Cùng sổ dán lại đúng ảnh cũ thì dùng
 -- lại dòng cũ (customer_id, sha256). Chỉ thêm dòng: gỡ hay sửa tờ thì ảnh vẫn còn.
 CREATE TABLE IF NOT EXISTS sokhach.mark_image(
@@ -905,29 +917,35 @@ CREATE TRIGGER opening_balance_immutable BEFORE UPDATE OR DELETE ON sokhach.open
 CREATE TRIGGER legacy_row_immutable BEFORE UPDATE OR DELETE ON sokhach.legacy_row
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
-CREATE FUNCTION sokhach.guard_receipt_change() RETURNS trigger
+CREATE OR REPLACE FUNCTION sokhach.guard_receipt_change() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, sokhach, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'receipt deletion forbidden';
     END IF;
-    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.amount_vnd, OLD.created_by_event)
-        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.amount_vnd, NEW.created_by_event)
+    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.created_by_event)
+        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.created_by_event)
         OR OLD.voided_on IS NOT NULL
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
             AND (OLD.date IS DISTINCT FROM NEW.date OR OLD.method IS DISTINCT FROM NEW.method OR OLD.reference IS DISTINCT FROM NEW.reference
+                 OR OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd
                  OR OLD.meta_changed_by_event IS DISTINCT FROM NEW.meta_changed_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
             AND ROW(OLD.void_reason, OLD.voided_by, OLD.voided_by_event)
                 IS DISTINCT FROM ROW(NEW.void_reason, NEW.voided_by, NEW.voided_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS NOT DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
-            AND NEW.voided_by_event IS NULL) THEN
+            AND NEW.voided_by_event IS NULL)
+        -- SUA-PHIEU-01: số tiền chỉ đổi khi Lịch sử đã có dòng sửa phiếu ghi đúng số cũ và số mới.
+        OR (OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd AND NOT EXISTS (
+            SELECT 1 FROM sokhach.event e WHERE e.id = NEW.meta_changed_by_event AND e.customer_id = NEW.customer_id
+              AND e.kind = 'receipt_edit' AND e."before"->>'receipt' = OLD.id::text
+              AND e."before"->>'amount_vnd' = OLD.amount_vnd::text AND e."after"->>'amount_vnd' = NEW.amount_vnd::text)) THEN
         RAISE EXCEPTION 'receipt change forbidden';
     END IF;
     RETURN NEW;
@@ -1096,7 +1114,7 @@ RESET ROLE;
 -- FUNCTION sokhach.adjust_trip(customer_id bigint, expected_version bigint, idempotency_key text, trip_id bigint, new_amount_vnd bigint, note text) RETURNS jsonb
 -- FUNCTION sokhach.adjust_month(customer_id bigint, expected_version bigint, idempotency_key text, debt_month date, amount_vnd bigint, note text) RETURNS jsonb
 -- FUNCTION sokhach.record_receipt(customer_id bigint, expected_version bigint, idempotency_key text, date date, method text, amount_vnd bigint, reference text DEFAULT NULL) RETURNS jsonb
--- FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL) RETURNS jsonb
+-- FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL, amount_vnd bigint DEFAULT NULL) RETURNS jsonb
 -- FUNCTION sokhach.void_receipt(customer_id bigint, expected_version bigint, idempotency_key text, pid text, reason text) RETURNS jsonb
 -- FUNCTION sokhach.set_month_lock(customer_id bigint, expected_version bigint, idempotency_key text, month date, locked boolean) RETURNS jsonb
 -- FUNCTION sokhach.set_customer_attributes(customer_id bigint, expected_version bigint, idempotency_key text, commodity_id bigint, transport_mode text, archived boolean) RETURNS jsonb
@@ -1808,6 +1826,8 @@ BEGIN
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
         'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
         'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
+        -- VAT-MOT-CHUYEN-01: chuyến người dùng đã bỏ VAT, ở tháng có VAT.
+        'vat_skip',vat.rate_pct IS NOT NULL AND sokhach._vat_skip(t.id,NULL),
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -1866,6 +1886,7 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
+        'vat_skip',lv.legacy_row_id IS NOT NULL AND sokhach._vat_skip(NULL,l.id),
         -- CUOC-TAU-TRA-HO-01: cước nội địa để tách giá trọn gói, như domestic_vnd của chuyến web; không nằm trong phép cộng nợ nào.
         'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1),
         -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.

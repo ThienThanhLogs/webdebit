@@ -55,7 +55,7 @@ Mỗi lệnh có hàm dự đoán kết quả: thành công, hoặc mã lỗi th
 | `adjust_month` | tháng chưa có phát sinh; tháng khóa | có |
 | `delete_month_adjustment` | điều chỉnh đã xóa; tháng khóa | có |
 | `record_receipt` | sổ chưa có tháng phát sinh nào | có |
-| `edit_receipt_meta` | phiếu đã hủy; không đổi gì | chỉ khi đổi ngày |
+| `edit_receipt_meta` | phiếu đã hủy; không đổi gì | khi đổi ngày hoặc số tiền |
 | `void_receipt` | phiếu đã hủy | không |
 | `set_month_lock` | không | không |
 | Gửi lặp cùng khóa, cùng nội dung | không, trả đúng kết quả lần đầu | không |

@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
 // mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
+// Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT, bỏ VAT của một chuyến và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
 // không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
@@ -21,14 +21,14 @@ const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 
 const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
   origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed',
-  is_missing_price: price == null, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], cell_notes: {} });
+  is_missing_price: price == null, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], cell_notes: {}, vat_skip: false });
 const receipt = (id, date, amount, note = null) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: note,
   voided_by_event: null, void_reason: null,
   allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }] });
 
 // Ghi chú của từng ô (GHI-CHU-CHUYEN-01).
 const note = (text, by, date) => ({ text, by, at: `${date}T09:00:00+07:00` });
-const old = { id: 5, month: prev, kind: 'trip', editable: true, source_total_vnd: '9000000', vat_vnd: null, fee_lines: [], cell_notes: {},
+const old = { id: 5, month: prev, kind: 'trip', editable: true, source_total_vnd: '9000000', vat_vnd: null, vat_skip: false, fee_lines: [], cell_notes: {},
   display: { row: 5, stt: '1', container: 'DEMU1000005', carrier: 'Tàu thử', shipper: 'Chủ hàng thử', date: day(prev, 1), from: 'Nơi A', to: 'Nơi B',
     unit_price: '9000000', fee_vnd: '', flags: [] },
   current: { month: prev, event_date: day(prev, 1), container: 'DEMU1000005', carrier: 'Tàu thử', shipper: 'Chủ hàng thử', origin: 'Nơi A', destination: 'Nơi B',
@@ -63,22 +63,24 @@ const feeSum = (row, keep = () => true) => row.fee_lines.filter(keep).reduce((s,
 const rowVat = (row, set) => (row.unit_price_vnd == null ? null
   : vatOf((set.price ? BigInt(row.unit_price_vnd) : 0n) + feeSum(row, line => isTaxed(set, line.fee_type_id)), set.rate_pct));
 const withVat = row => {
-  const set = setAt(row.month), tax = rowVat(row, set);
+  const set = setAt(row.month), tax = row.vat_skip && row.unit_price_vnd != null ? 0n : rowVat(row, set);
   return tax === null ? row : { ...row, vat_vnd: isOn(set) ? String(tax) : null, amount_vnd: String(BigInt(row.unit_price_vnd) + feeSum(row) + tax) };
 };
 book.trips[0].cell_notes = { amount_vnd: note('Khách hẹn trả riêng chuyến này sau Tết.', 'Lan', day(prev, 4)) };
 book.trips[3].cell_notes = { 'fee:1': note('Đổi vỏ ở bãi khác, chờ hóa đơn.\nHỏi lại hãng tàu trước khi gửi debit.', 'Minh', cur), route: note('Khách dặn đi đường tránh.', 'Lan', cur) };
 
-// Dòng sổ gốc tính VAT cùng phép (VAT-SO-02).
-const asTrip = row => ({ month: row.month, unit_price_vnd: row.current.unit_price_vnd, fee_lines: row.fee_lines });
-const oldWithVat = row => { const { vat_vnd: tax = null, amount_vnd: total } = { amount_vnd: row.current.counted_vnd, ...withVat(asTrip(row)) }; return { ...row, vat_vnd: tax, current: { ...row.current, counted_vnd: total } }; };
+// Dòng sổ gốc tính VAT cùng phép (VAT-SO-02). Như máy chủ: counted_vnd chưa gồm VAT, màn tự cộng vat_vnd; oldTotal là số đã gồm VAT.
+const asTrip = row => ({ vat_skip: row.vat_skip, month: row.month, unit_price_vnd: row.current.unit_price_vnd, fee_lines: row.fee_lines });
+const oldWithVat = row => { const { vat_vnd: tax = null, amount_vnd: total } = { amount_vnd: row.current.counted_vnd, ...withVat(asTrip(row)) }; return { ...row, vat_vnd: tax, total }; };
+const oldTotal = row => oldWithVat(row).total;
+const oldShown = row => ({ ...row, vat_vnd: oldWithVat(row).vat_vnd });
 
 // Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu; còn nợ của
 // từng tháng là phần mọi phiếu chưa trả tới, tháng cũ trước.
 function months() {
   let prior = 0n, paid = book.receipts.filter(r => r.voided_by_event == null).reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
   return allMonths.map(month => {
-    const charges = [...book.trips.map(withVat).map(t => [t.month, t.amount_vnd]), ...book.legacy.map(oldWithVat).map(t => [t.month, t.current.counted_vnd])]
+    const charges = [...book.trips.map(withVat).map(t => [t.month, t.amount_vnd]), ...book.legacy.map(t => [t.month, oldTotal(t)])]
       .filter(([key]) => key === month).reduce((s, [, amount]) => s + BigInt(amount ?? 0), 0n);
     const received = book.receipts.filter(r => r.voided_by_event == null && `${r.date.slice(0, 7)}-01` === month)
       .reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
@@ -116,7 +118,7 @@ const ledger = () => {
     // Tháng trước khóa đối với máy; người vẫn sửa được (BO-KHOA-THANG-01).
     month_locks: allMonths.map(month => ({ month, locked: month !== cur })), vat, vat_exempt: EXEMPT, months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips.map(withVat), adjustments: [], opening: [], source_exceptions: [],
-    receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy.map(oldWithVat),
+    receipts: book.receipts, outgoing_offsets: [], legacy_rows: book.legacy.map(oldShown),
     ps_fees: { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], waived: [], review_count: asks.length, review: asks },
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: differing().length, items: differing(),
       // BOOKING-GACH-01: booking gạch ngang dòng của chuyến 5 (có tiền, để người) và 6 (chưa có tiền, máy tự xóa); bấm Xóa hay Giữ thì hết báo.
@@ -213,7 +215,16 @@ BanThu.on('POST', '/api/v7/marks/images', body => {
   pictures.push({ id, content_type: body.content_type, data_base64: body.data_base64 });
   return { image_id: id };
 });
-BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
+// Ảnh chứng từ đính trong bản thử: giữ trong trang, tải lại trang là hết.
+const proofs = [];
+BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: proofs.map(({ id, pid, content_type }) => ({ id, pid, content_type, sha256: '' })) }));
+BanThu.on('GET', '/api/v7/receipt-image', (_, query) => proofs.find(row => row.id === Number(query.get('id'))));
+BanThu.on('GET', '/api/v7/receipt-images/find', () => ({ matches: [] }));
+BanThu.on('POST', '/api/v7/receipts/images', body => {
+  proofs.push({ id: 900 + proofs.length, pid: body.pid, content_type: body.content_type, data_base64: body.data_base64 });
+  book.version += 1;
+  return { image: { id: proofs.at(-1).id, pid: body.pid }, duplicates: [], version: book.version };
+});
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
   ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
@@ -246,11 +257,11 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
-// Sửa ngày, hình thức, ghi chú tại ô của phiếu (PHIEU-ROI-O-01): đổi ngày sang tháng khác thì phiếu theo tháng mới.
+// Sửa phiếu tại ô (PHIEU-ROI-O-01) và trong hộp Sửa phiếu thu (SUA-PHIEU-01): đổi ngày sang tháng khác thì phiếu theo tháng mới, đổi số tiền thì nợ theo số mới.
 BanThu.on('POST', '/api/v7/receipts/meta', body => {
   const row = book.receipts.find(item => item.pid === body.pid);
   if (!row) throw BanThu.fail(422, 'RECEIPT_NOT_FOUND', 'Không tìm thấy phiếu.');
-  for (const key of ['date', 'method']) if (body[key]) row[key] = body[key];
+  for (const key of ['date', 'method', 'amount_vnd']) if (body[key]) row[key] = body[key];
   if (body.reference !== undefined) row.reference = String(body.reference ?? '').trim() || null;
   row.allocations = receipt(row.id, row.date, row.amount_vnd).allocations;
   book.version += 1;
@@ -374,6 +385,22 @@ BanThu.on('POST', '/api/v7/trips/info', body => {
   if (!['container', 'carrier', 'shipper', 'event_date', 'origin', 'destination'].includes(body.field)) throw BanThu.fail(422, 'INVALID_COMMAND', 'Bản thử không sửa được ô này.');
   row[body.field] = body.value || null; book.version += 1;
   if (body.field === 'event_date' && body.value) row.month = `${body.value.slice(0, 8)}01`;   // ngày sang tháng khác thì chuyến sang theo
+  return { version: book.version };
+});
+// Bỏ hay tính lại VAT của riêng một chuyến (VAT-MOT-CHUYEN-01).
+BanThu.on('POST', '/api/v7/trips/vat', body => {
+  const web = body?.target?.trip_id != null, id = body?.target?.trip_id ?? body?.target?.legacy_row_id;
+  const row = (web ? book.trips : book.legacy).find(item => item.id === id);
+  if (!row) throw BanThu.fail(404, 'ROW_NOT_FOUND', 'Không thấy chuyến này trong sổ.');
+  if (row.vat_skip === body.skip) throw BanThu.fail(409, 'NO_CHANGE', 'VAT của chuyến không đổi.');
+  if (body.skip && !isOn(setAt(row.month))) throw BanThu.fail(409, 'VAT_NOT_SET', 'Tháng này sổ không tính VAT nên không có gì để bỏ.');
+  const side = () => { const now = web ? withVat(row) : oldWithVat(row);
+    return { [web ? 'trip' : 'legacy']: { id, ...(web ? {} : { container: row.current.container, month: row.month }), field: 'vat_vnd', value: row.vat_skip ? null : now.vat_vnd,
+      vat_skip: row.vat_skip, amount_vnd: web ? now.amount_vnd : now.total } }; };
+  const before = side();
+  row.vat_skip = body.skip;
+  book.version += 1;
+  book.events.unshift({ id: book.version, kind: web ? 'trip_edit' : 'legacy_edit', actor: 'ban@example.test', actor_name: 'Bạn', at: `${vnDay.format(Date.now())}T09:00:00+07:00`, before, after: side() });
   return { version: book.version };
 });
 // Ghi chú của một ô: ghi, sửa, bỏ (chữ rỗng); số tiền không đổi, Lịch sử có chữ trước và sau. Tới khi máy chủ có đường này thì chỉ chạy ở bản thử.

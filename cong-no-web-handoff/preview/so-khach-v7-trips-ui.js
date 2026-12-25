@@ -86,7 +86,8 @@
   const feeEmpty = () => ctx.shownCols.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
   // VAT-SO-01/02: ô VAT lấy nguyên vat_vnd của GET, cả chuyến web lẫn dòng sổ gốc.
   function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
-  const vatValue = (row, shown) => !columns.vat() ? '' : shown && row.vat_vnd != null && !row.saving
+  // VAT-MOT-CHUYEN-01: dòng người dùng đã bỏ VAT ghi chữ, không ghi số 0 hay để trống: ô trống đọc như thiếu số.
+  const vatValue = (row, shown) => !columns.vat() ? '' : shown && row.vat_skip && !row.saving ? num('Không VAT', 'vat vat-off') : shown && row.vat_vnd != null && !row.saving
     ? num(fmt(row.vat_vnd), 'vat') : empty('num vat');
   const vatCell = trip => vatValue(trip, trip?.status === 'confirmed');
 

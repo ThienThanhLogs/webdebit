@@ -1,11 +1,12 @@
 name: Deploy hao
 
-# Deploy chỉ chạy sau Tests xanh trên đúng SHA của main. Hai đường (MERGE-QUEUE-01):
-# - push vào main: deploy ngay nếu merge queue đã chạy Tests xanh trên chính SHA này (sự kiện merge_group);
-#   commit hàng đợi đẩy lên main là commit đã kiểm, không chờ lượt Tests chạy lại thêm ~10 phút.
-# - workflow_run: sau lượt Tests trên push main (đường cũ, và đường dự phòng khi đường push lỗi hoặc không qua hàng đợi).
-# Hai đường cùng SHA không deploy hai lần (bước kiểm diff bỏ qua khi hao đã chạy SHA đó) và không deploy lùi
-# (bỏ qua khi SHA là tổ tiên của bản đang chạy).
+# Deploy chỉ chạy sau Tests xanh trên đúng SHA của main (MERGE-QUEUE-01): push vào main thì deploy ngay khi merge queue đã
+# chạy Tests xanh trên chính SHA này (sự kiện merge_group); commit hàng đợi đẩy lên main là commit đã kiểm.
+# Không thấy lượt xanh đó thì job đỏ, không im lặng bỏ qua: chạy tay bằng workflow_dispatch với SHA trên main.
+# Đường dự phòng workflow_run (sau lượt Tests chạy lại trên main) bỏ 25/12/2026: lượt của nó chen vào nhóm `deploy-hao` và
+# đẩy lượt push đang chờ ra khỏi hàng (15/12 và 18/12), bản mới lên trễ 8–12 phút.
+# Cùng SHA không deploy hai lần (bước kiểm diff bỏ qua khi hao đã chạy SHA đó), không deploy lùi (bỏ qua khi SHA là tổ
+# tiên của bản đang chạy).
 # GitHub-hosted runner vào tailnet bằng Tailscale; production `hao` chỉ nhận release qua forced-command SSH.
 # Mỗi lượt lên bản thử (staging, DB bản sao) trước; chỉ khi bản thử đạt mới lên máy thật.
 # Chỉ đổi release app. Migration/SQL/loader bị chặn ở bước kiểm diff và phải theo gate thủ công.
@@ -13,10 +14,6 @@ name: Deploy hao
 # Cài đặt: docs/hao-auto-deploy.md.
 on:
   push:
-    branches: [main]
-  workflow_run:
-    workflows: [Tests]
-    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -37,40 +34,39 @@ concurrency:
 
 jobs:
   # Đường push chỉ đi tiếp khi lượt Tests của merge queue trên đúng SHA này đã xanh. Job này không có secret.
+  # GitHub có lúc báo chậm (15/12/2026: lượt xanh xong 24 giây rồi mà hỏi chưa thấy), nên hỏi lại mỗi 10 giây, tối đa 3 phút.
   queue-checked:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read
-    outputs:
-      ok: ${{ steps.q.outputs.ok }}
     steps:
-      - id: q
+      - name: Chờ thấy lượt Tests xanh của merge queue
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          n=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=merge_group&status=success" \
-                --jq '[.workflow_runs[] | select(.name == "Tests")] | length')
-          echo "Lượt Tests merge_group xanh trên $SHA: $n"
-          if [[ $n -gt 0 ]]; then echo "ok=1" >> "$GITHUB_OUTPUT"
-          else echo "Không qua hàng đợi: chờ đường workflow_run sau lượt Tests trên main"; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          for i in $(seq 18); do
+            n=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=merge_group" \
+                  --jq '[.workflow_runs[] | select(.name == "Tests" and .conclusion == "success")] | length') || n=0
+            echo "Lần $i: lượt Tests merge_group xanh trên $SHA: $n"
+            if [[ $n -gt 0 ]]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Không thấy lượt Tests xanh của merge queue trên $SHA, chưa deploy. Kiểm Tests rồi chạy tay: Actions → Deploy hao → Run workflow, ô sha = $SHA"
+          exit 1
 
   deploy:
     needs: queue-checked
-    if: >-
-      always() && (
-        github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'push' && needs.queue-checked.outputs.ok == '1') ||
-        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'))
+    # Chạy tay thì job trên bị bỏ qua (skipped), nên phải có always(); đường push chỉ đi khi job trên xanh.
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.queue-checked.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: hao
     env:
-      SHA: ${{ github.event.inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      SHA: ${{ github.event.inputs.sha || github.sha }}
       EVENT: ${{ github.event_name }}
       BO_QUA_BAN_THU: ${{ github.event.inputs.bo_qua_ban_thu == 'true' }}
       SSH_TARGET: ${{ secrets.HAO_SSH_USER }}@${{ vars.HAO_SSH_HOST }}
