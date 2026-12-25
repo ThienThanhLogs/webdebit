@@ -256,6 +256,7 @@ const DebitNoteV4 = (() => {
       // VAT tự chọn khi sổ không cộng VAT: số của sổ không khớp chứng từ, nên không in khối này (VAT-DEBIT-01). VAT theo sổ
       // (VAT-SO-01): số sổ và chứng từ cùng gồm VAT, in được.
       showAccount: form.accountStatus !== false && (!vat || vat === 'book'), vat,
+      codes,   // thứ tự mọi cột tiền của sổ, kể cả cột không in: file nhiều tháng gộp cột của các tháng theo đây
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },

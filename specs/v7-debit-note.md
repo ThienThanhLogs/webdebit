@@ -99,6 +99,19 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 6. **Không có ô xác nhận, không chặn theo dữ liệu**: bảng có gì xuất nấy. Chuyến chưa có giá in ô Unit price và Amount trống; dòng Total cộng mọi ô đang in. Chỉ chặn khi không có chuyến, không đọc được cấu hình, hoặc phép kiểm cộng của chính chứng từ sai (lỗi code).
 7. Bỏ khỏi hộp: số debit note và ngày phát hành (số theo gợi ý; từ 29/11/2026 theo [VAT-DEBIT-01](../docs/decisions/vat-debit-01.md) đuôi số là số cuối tên sổ, không có thì `001`, và ngày phát hành là ngày xuất theo giờ VN; hộp có thêm ô chọn VAT, từ 23/12/2026 có mức 8% và 10%), tên khách Latin/Trung (lấy tên sổ hoặc giá trị đã nhớ), danh sách Chặn/Cảnh báo/Lưu ý.
 
+### Nhiều tháng, một trang (DEBIT-NHIEU-THANG-01)
+
+Ô **Gộp nhiều tháng** cạnh ô Tháng: "Chỉ tháng này" (mặc định, không nhớ), rồi các tháng cũ hơn, tháng cũ nhất còn nợ đứng đầu. Chọn thì hộp và file Excel thành bảng công nợ từ tháng đó tới tháng đang chọn; lý do và các điểm tự chọn ở [`DEBIT-NHIEU-THANG-01`](../docs/decisions/debit-nhieu-thang-01.md).
+
+| Trên file | Nguồn |
+| --- | --- |
+| Dòng container, cột phí, VAT của từng tháng | chứng từ một tháng của chính tháng đó, VAT theo sổ |
+| Opening balance | `months[].prior_months_vnd` của tháng đầu, chỉ in khi khác 0 |
+| Từng lần trả | `receipts[]`, `outgoing_offsets[]` chưa hủy theo ngày thu; dòng sổ gốc `kind='receipt'` theo tháng ghi sổ. Không in ghi chú phiếu |
+| Outstanding balance | `months[].end_of_month_vnd` của tháng cuối |
+
+Không cho tải khi: phép kiểm của một tháng sai; các lần trả của một tháng cộng lại khác `received_vnd`; nợ đầu + các tháng + điều chỉnh − đã trả khác còn nợ.
+
 ### Đối chiếu dữ liệu
 
 | Trên chứng từ | Nguồn |
@@ -126,6 +139,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | PDF bằng Chromium headless (dữ liệu mẫu, `--repeat`, `--long`) | `tools/debit-note-v4-pdf.js` | `test-debit-note-v4-browser.js` |
 | Cấu hình | `web/v7_debit_note_config.py`, route trong `web/v7_ledger_api.py` | `tests/test_v7_debit_note_config.py` |
 | Ba khối thông tin sẽ in, bảng gọn, dòng chân của hộp màn rộng | `preview/debit-note-v4-bang.js` | `test-debit-note-v4-bang.js` |
+| Nhiều tháng một trang: ghép tháng, từng lần trả, phép kiểm; file Excel; phần xem trong hộp | `preview/debit-note-nhieu-thang.js`, `preview/debit-note-nhieu-thang-xlsx.js`, `preview/debit-note-nhieu-thang-bang.js` | `test-debit-note-nhieu-thang.js`, `test-so-khach-v7-debit-v4-browser.js` |
 | Hộp v4, công tắc v3/v4 | `preview/so-khach-v7-debit-ui.js` | `test-so-khach-v7-debit-v4-browser.js` |
 
 ### Tiêu chí nghiệm thu (SPEC mục 9)

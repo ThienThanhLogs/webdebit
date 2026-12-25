@@ -6,6 +6,7 @@ declare function require(id: string): any;
 
 declare const CongNoFormat: typeof import("../cong-no-format.js");
 declare const DebitNoteV4: typeof import("../debit-note-v4.js");
+declare const DebitNoteNhieuThang: typeof import("../debit-note-nhieu-thang.js");
 declare const DebitNoteV4Chu: typeof import("../debit-note-v4-chu.js");
 declare const SoKhachV7ThuTu: typeof import("../so-khach-v7-thu-tu.js");
 declare const SoKhachV7Model: typeof import("../so-khach-v7-model.js");

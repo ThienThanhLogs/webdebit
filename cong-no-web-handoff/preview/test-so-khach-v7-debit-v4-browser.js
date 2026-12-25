@@ -746,3 +746,77 @@ test('Debit note trên iPhone 390×664: danh sách "Gửi cho" thấy trọn, ch
     header: { ...COMPANY.customers[0].header, name: `KHACH ${i + 1} CO.,LTD` } }));
   world.companyInfo = { ...COMPANY, customers: [...COMPANY.customers, ...many] };
 }));
+
+// DEBIT-NHIEU-THANG-01: tháng 8 còn nợ, tháng 9 đang mở; hai lần trả, một lần không rõ ngày; một dòng tháng 9 chưa ghi kho.
+const twoMonths = world => {
+  priced(world);
+  world.trips.push({ ...world.trips[0], id: 998, month: '2026-08-01', container: 'TSTU1000030', event_date: '2026-08-05', origin: 'Kho C', unit_price_vnd: '60000000', amount_vnd: '60000000' });
+  world.trips[0].origin = '';
+  const paid = (id, date, amount, reference) => ({ id, pid: `PH-${id}`, date, method: 'THU TIỀN', amount_vnd: amount, reference, voided_by_event: null, void_reason: null, allocations: [] });
+  world.receipts = [paid(1, '2026-08-20', '10000000', 'Chị Mẫu chuyển USD'), paid(2, '2026-09-30', '20000000', 'Không rõ ngày (ngày tượng trưng)')];
+  world.monthValues = { '2026-08-01': { outstanding_vnd: '30000000' }, '2026-09-01': { outstanding_vnd: '183000000' } };
+};
+const HIDDEN = ['.dn4-origin', '.dn4-vat', '.dn4-status', '.dn4-look', '.debit-print'];
+
+test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện từng tháng, từng lần trả, còn nợ; Excel và lời nhắn theo đúng số đó', async () => withPage(async ({ page }) => {
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), from = dialog.getByLabel('Gộp nhiều tháng');
+  // Mở hộp luôn là một tháng, như cũ.
+  assert.equal(await from.inputValue(), '');
+  assert.deepEqual(await from.locator('option').allTextContents(), ['Chỉ tháng này', 'Gộp từ tháng 8/2026 · còn nợ từ đây']);
+  assert.equal(await dialog.locator('.dn4-gop').count(), 0);
+  await dialog.locator('[name="origin"]').selectOption({ label: 'Nơi C' });
+  await openSheet(page);   // đang xem bản in mà gộp tháng thì về bảng: nhiều tháng chưa có bản in
+  await from.selectOption('2026-08');
+  for (const part of HIDDEN) assert.equal(await dialog.locator(part).isHidden(), true, part);
+  assert.equal(await dialog.locator('.debit-body').isHidden(), true);
+  const lines = locator => locator.locator('tr').evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.innerText.trim()).join('|')));
+  const tables = dialog.locator('.dn4-gop table');
+  assert.deepEqual(await lines(tables.nth(0)), ['Month|Containers|Charges', 'Aug 2026|1|60.000.000', 'Sep 2026|3|183.000.000', 'Total|4|243.000.000']);
+  // Ghi chú phiếu là ghi chú nội bộ: không tên người chuyển trên màn lẫn trong file.
+  assert.deepEqual(await lines(tables.nth(1)), ['Date|Payments and deductions|Amount', '20/08/2026|Payment received · 收款 · USD 美金|10.000.000',
+    'Không rõ ngày|Payment received · 收款|20.000.000', 'Total|30.000.000']);
+  assert.match(await dialog.locator('.dn4-con-no').innerText(), /213\.000\.000/);
+  assert.equal(await dialog.locator('.dn4-chuyen tr.is-month').count(), 2);
+  assert.equal(await dialog.locator('.dn4-foot strong').innerText(), '1 lần trả không rõ ngày');   // kho đã lọc trước đó không còn tác dụng, không nhắc
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.locator('.debit-excel').click()]);
+  assert.equal(download.suggestedFilename(), 'Statement-Khach-Thu-Sua-Aug-Sep.xlsx');
+  const xml = fs.readFileSync(await download.path()).toString('utf8');
+  for (const text of ['TSTU1000030', 'MAUU5500008', '<v>213000000</v>', 'Payment received']) assert.ok(xml.includes(text), text);
+  assert.doesNotMatch(xml, /Chị Mẫu|Chi Mau|tượng trưng/);
+  assert.match(await dialog.locator('.dn4-msg').innerText(), /^Gửi anh\/chị bảng công nợ tháng 8 đến 9\/2026: 4 container, tổng 243\.000\.000 đ, đã trả 30\.000\.000 đ, còn nợ 213\.000\.000 đ\.\n您好，附上2026年8月至9月对账单/);
+  // Quay về một tháng thì kho đã chọn và các ô cũ trở lại; đổi sang tháng cũ nhất thì không còn gì để gộp.
+  await from.selectOption('');
+  for (const part of HIDDEN) assert.equal(await dialog.locator(part).isVisible(), true, part);
+  assert.equal(await tableOf(page).locator('tbody tr').count(), 2);
+  await from.selectOption('2026-08');
+  await dialog.locator('.dn4-month').selectOption('2026-08');
+  assert.equal(await dialog.locator('.dn4-from').isHidden(), true);
+  assert.equal(await dialog.locator('.dn4-gop').count(), 0);
+}, twoMonths));
+
+test('Debit note nhiều tháng: số không khớp sổ thì không tải được và nói lệch bao nhiêu', async () => withPage(async ({ page }) => {
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog');
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('2026-08');
+  assert.equal(await dialog.locator('.debit-excel').isDisabled(), true);
+  assert.match(await dialog.locator('.debit-checks').innerText(), /243,000,000|213,000,000/);
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('');
+  assert.equal(await dialog.locator('.debit-excel').isDisabled(), false);
+}, world => { twoMonths(world); world.monthValues['2026-09-01'].end_of_month_vnd = '212000000'; }));
+
+test('Debit note nhiều tháng trên điện thoại: thấy còn nợ, từng tháng, từng lần trả thay chỗ tờ in; nút vẫn là Gửi Excel', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog');
+  await page.frameLocator('.debit-preview').locator('[data-page]').first().waitFor();
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('2026-08');
+  assert.equal(await dialog.locator('.debit-body').isHidden(), true);
+  assert.match(await dialog.locator('.dn4-con-no').innerText(), /213\.000\.000/);
+  assert.equal(await dialog.locator('.dn4-chuyen').isHidden(), true);
+  assert.match(await dialog.locator('.debit-status').innerText(), /^4 container · còn nợ 213\.000\.000 đ/);
+  assert.equal(await dialog.locator('.debit-excel').innerText(), 'Gửi Excel');
+  assert.equal(await page.evaluate(() => document.querySelector('.dn4').scrollWidth <= innerWidth), true);
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('');
+  assert.equal(await dialog.locator('.debit-body').isVisible(), true);
+}, twoMonths));

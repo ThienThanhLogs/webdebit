@@ -192,6 +192,10 @@
   .dn4 .debit-main{overflow:hidden}
   .dn4 .debit-body{order:-1;flex:none;height:170px;min-height:0;border-top:0;border-bottom:1px solid #c9d6e3}
   .dn4-side{width:auto;flex:1;border-right:0}
+  /* Nhiều tháng: phần tổng thay chỗ tờ in thu nhỏ, số còn nợ đứng đầu; từng container chỉ nằm trong file. */
+  .dn4.is-many .debit-body,.dn4-table .dn4-chuyen{display:none}
+  .dn4.is-many .dn4-table{display:block;order:-1;flex:none;max-height:45%;overflow:auto;border-bottom:1px solid var(--line)}
+  .dn4-gop{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}.dn4-gop :is(th,td){white-space:normal}.dn4-con-no{grid-column:1;order:-1;margin:0}
   .dn4-combo input{min-height:48px;font-size:16px}.dn4-opt{padding:11px 12px}
   .dn4-check{min-height:44px}.dn4-check input{width:22px;height:22px}
   .dn4-actions{padding:8px 12px 12px}.dn4-actions button{min-height:48px}
