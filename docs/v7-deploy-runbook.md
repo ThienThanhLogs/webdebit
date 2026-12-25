@@ -4232,6 +4232,26 @@ Release mới trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
 khác 8%: khi đó sửa tiến, không lùi.
 
+## Sửa mọi ô của phiếu thu, kể cả số tiền (SUA-PHIEU-01) — nâng DB đang có
+
+Người dùng chốt 25/12/2026 ([quyết định](decisions/sua-phieu-01.md)). Migration `cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql`:
+thay `edit_receipt_meta` (thêm tham số số tiền ở cuối, để trống là giữ nguyên), `guard_receipt_change` (đổi số tiền phải kèm dòng Lịch sử ghi
+đúng số cũ và số mới) và `get_dashboard` ("đã thu hôm nay" theo số hiện tại của phiếu). Không đổi bảng, view, quyền hay dữ liệu đang có; không
+tăng `schema_level`. Chạy lại được. Ai chạy lại `2026-11-23-v7-audit-sql.sql` (có `get_dashboard` cũ) thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, chưa có nút Chỉnh sửa; lưới an toàn báo ba hàm
+lệch bảng băm cho tới khi release mới vào, là chủ ý. Release mới trên DB cũ (đưa release trước, hoặc chỉ lùi DB): **mọi** lần sửa phiếu đều
+hỏng, cả ngày, hình thức, ghi chú, với câu "Sổ tạm thời không truy cập được."; không gì được ghi. `Deploy hao` dừng ở cổng SQL là chủ ý: đưa
+release tay.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ, số phiếu chưa hủy và tổng tiền phiếu như trước khi áp.
+3. **Kiểm triệu chứng**: ⋯ của một phiếu thu có "Chỉnh sửa", hộp mở ra đúng số đang lưu; không bấm Lưu trên sổ thật. Lần sửa số đầu tiên
+   của người nhập: đọc Lịch sử thấy số cũ → số mới, còn nợ đổi đúng phần chênh.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-26-v7-sua-phieu.rollback.sql` trả ba hàm cũ; phiếu đã sửa số giữ số mới và dòng Lịch sử. Lùi DB thì lùi code cùng lúc.
+
 ## Bỏ VAT của riêng một chuyến (VAT-MOT-CHUYEN-01) — nâng DB đang có
 
 [Quyết định](decisions/vat-mot-chuyen-01.md), [spec](../specs/v7-so-vat.md#bỏ-vat-của-riêng-một-chuyến-vat-mot-chuyen-01). Migration
