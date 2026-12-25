@@ -102,6 +102,7 @@ test('Tự cân cột: chữ mọi ô cách ô bên phải ít nhất 10px; DOCU
     await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
     await page.addScriptTag({ path: path.join(__dirname, 'cong-no-format.js') });
     await page.addScriptTag({ path: path.join(__dirname, 'debit-note-v4-chu.js') });
+    await page.addScriptTag({ path: path.join(__dirname, 'debit-note-chia-trang.js') });
     await page.addScriptTag({ path: path.join(__dirname, 'so-khach-v7-thu-tu.js') });
     await page.addScriptTag({ path: path.join(__dirname, 'debit-note-v4.js') });
     const result = await page.evaluate(({ data, config }) => {

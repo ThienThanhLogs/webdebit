@@ -233,6 +233,17 @@ def _idle_minutes(live: dict[str, Any], now: float) -> int | None:
     return int((now - max(marks)) // 60) if min(now, closes) - max(*marks, opens) > ZALO_IDLE else None
 
 
+def _photos(value: Any, reported: float) -> dict[str, Any] | None:
+    """Lượt gắn ảnh của Zalo audit viewer trên máy Zalo (tools/zalo_agent/viewer_photos.py): số lượt lỗi liền, số phút chờ một lượt xong.
+    Tính tới lúc máy báo (`reported`), không tới bây giờ: PC tắt thì số phút đứng yên, không tự thành lỗi. Agent cũ chưa ghi: None."""
+    if not isinstance(value, dict):
+        return None
+    error, last_ok = _code(value.get("error")), _aware(value.get("last_ok_at"))
+    return {"failures": _count(value.get("failures")), "error": error, "error_minutes": _error_minutes(value, error, reported),
+            "waited_minutes": _count(value.get("waited_seconds")) // 60,
+            "last_ok_at": last_ok.astimezone(VN).isoformat(timespec="seconds") if last_ok else None}
+
+
 def _error_minutes(item: dict[str, Any], error: str | None, now: float) -> int | None:
     """Lỗi đã kéo dài bao nhiêu phút: từ `error_since` (lúc lỗi bắt đầu); bản agent cũ chưa ghi thì từ `last_ok_at`. None khi không
     lỗi hoặc không có mốc nào (lỗi ngay từ đầu, chưa từng xong lần nào)."""
@@ -251,7 +262,8 @@ def zalo(now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     path = Path(os.getenv("WEBDEBIT_ZALO_AGENT_STATUS") or ZALO_STATUS)
     silent: dict[str, Any] = {"state": "silent", "at": None, "silent_minutes": None, "selected_groups": None, "identity": "unknown",
-                              "quiet_minutes": None, "idle_minutes": None, "processors": [], "push_error": None, "push_error_minutes": None, "latency": {}}
+                              "quiet_minutes": None, "idle_minutes": None, "processors": [], "push_error": None, "push_error_minutes": None, "latency": {},
+                              "photos": None}
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -311,7 +323,8 @@ def zalo(now: float | None = None) -> dict[str, Any]:
             "silent_minutes": int(silent_for // 60), "selected_groups": _count(data.get("selected_groups")), "identity": identity,
             # Số phút `identity` đã giữ giá trị hiện tại (`identity_since`); bản agent cũ chưa ghi thì lấy phút từ lần live-sync thấy thay đổi cuối.
             "quiet_minutes": quiet, "idle_minutes": _idle_minutes(live, now), "processors": rows, "push_error": _code(push.get("error")),
-            "push_error_minutes": _error_minutes(push, _code(push.get("error")), now), "latency": _latency(data.get("latency"))}
+            "push_error_minutes": _error_minutes(push, _code(push.get("error")), now), "latency": _latency(data.get("latency")),
+            "photos": _photos(data.get("photos"), at.timestamp())}
 
 
 ZALO_BRIEF = ("state", "at", "silent_minutes", "identity", "quiet_minutes", "idle_minutes")

@@ -20,10 +20,12 @@ viên vẫn thấy sáu mục như QUYEN-01, không có Quản trị.
 xe · Thông tin cty · Nhật ký · Người dùng. Thẻ của màn đang mở được tô. Bấm thẻ là sang màn đó.
 
 **Người dùng** (`/nguoi-dung.html`, chỉ quản lý). Bố cục làm lại 20/11/2026 theo trang canvas "Người dùng (Quản trị)"
-(người dùng chê bản đầu lộn xộn, chọn qua bốn vòng trên canvas): một trục căn trái theo dải thẻ, rộng tối đa 920px, hai
+(người dùng chê bản đầu lộn xộn, chọn qua bốn vòng trên canvas): một trục căn trái theo dải thẻ, rộng tối đa 1090px (920px tới
+25/12/2026, trước khi có cột Bot WeChat), hai
 thẻ cùng khuôn, từ trên xuống:
 
-1. **Thành viên** (đầu thẻ: số người · số quản lý, nút "Thêm người"). Cột cố định: Người | Vai trò 168px | ⋯ 44px.
+1. **Thành viên** (đầu thẻ: số người · số quản lý, nút "Thêm người"). Cột cố định: Người | Lần vào gần nhất 130px | Bot WeChat 230px
+   ([`WECHAT-BOT-01`](../docs/decisions/wechat-bot-01.md) mục 10, [spec](noi-wechat.md)) | Vai trò 168px | ⋯ 44px.
    - **Dòng xin vào** ở đầu thẻ (chỉ hiện khi có): login Tailscale đã thử mở sổ mà không có quyền, kể từ lần khởi động
      gần nhất của máy chủ, kèm số lần và lần cuối; hai nút "Bỏ qua" (chỉ ẩn trên trang) và "Cho vào" (làm Nhân viên).
    - **Mỗi người một dòng**: chữ cái đầu, tên gọi (không có thì phần trước @), login bên dưới. Vai trò đổi ngay ở ô
@@ -45,7 +47,7 @@ giây. Thay đổi có hiệu lực ngay ở yêu cầu tiếp theo, không cầ
 Quyết định: [`docs/decisions/lan-vao-01.md`](../docs/decisions/lan-vao-01.md), 3/12/2026. Người dùng hỏi "ai login web khi
 nào"; câu trả lời cần thấy ngay trên trang này, không phải nhờ người tra journal.
 
-- **Cột** giữa Người và Vai trò, rộng 150px, tiêu đề "Lần vào gần nhất". Lưới thành `1fr 150px 168px 44px`; dòng xin vào và
+- **Cột** giữa Người và Vai trò, tiêu đề "Lần vào gần nhất", rộng 130px (150px tới 25/12/2026); dòng xin vào và
   dòng hỏi bỏ quyền vẫn để nút về bên phải (từ cột 2 tới hết).
 - **Chữ**: "Đang mở" (đậm, màu nhấn) khi người đó có tab còn trong danh sách "đang xem" (hạn 90 giây). Nếu không: "Hôm nay
   14:02", "Hôm qua 21:07", "30/11 15:58", khác năm "30/11/2025". Không có thì `—`. Rê chuột thấy ngày giờ đủ. Ngày tính theo

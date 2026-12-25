@@ -303,6 +303,7 @@ Mốc nằm trong `pending.timing` của con trỏ `bundle` nên lượt đẩy 
   - một bộ xử lý hoặc `push` báo `error` liên tục quá 15 phút → "lỗi" kèm mã ngắn;
   - tin mới lên web chậm: `latency.hour.total` có ít nhất 3 lượt và p95 quá 5 phút (mục tiêu 30 giây) → "tin mới lên web chậm". Chặng `zalo` không xét: tin đọc bù sau khi máy tắt qua đêm luôn dài và không do agent;
   - hàng chờ đọc ảnh đứng: còn ảnh chờ, bộ xử lý không báo lỗi (lỗi đã có cảnh báo riêng), và quá 15 phút kể từ mốc muộn hơn trong (`pending_since`, `last_done_at`) không ảnh nào xong → "đọc ảnh chuyển khoản đứng". Bắt được tiến trình OCR chết lặp lại (bộ xử lý nghỉ tới 1 giờ mà không có mã lỗi).
+- Phép kiểm riêng `anhzalo` (25/12/2026), cả ngày đêm: lượt gắn ảnh của Zalo audit viewer (`photos` trong nhịp tim) lỗi liền từ 3 lượt và quá 15 phút, hoặc máy chạy đủ 24 giờ mà không lượt nào xong ([luật](../docs/decisions/canh-bao-01.md#bổ-sung-25122026-lượt-gắn-ảnh-của-zalo-audit-viewer)).
 - Báo qua kênh email có sẵn ([`CANH-BAO-01`](../docs/decisions/canh-bao-01.md)). Hết lỗi thì có email "đã ổn".
 
 #### Đứng tin khi vẫn `attached` (15/12/2026)
@@ -384,6 +385,7 @@ PR-1 (máy Zalo ghi) và PR-2 (`hao` đọc) code song song theo đúng mục n�
 - Bộ xử lý chưa có thì không có khóa; `hao` chỉ hiện các khóa có mặt.
 - `latency` (21/11/2026): `{"hour": {<chặng>: {"n", "p50", "p95"}}, "day": {…}}`, đủ năm chặng `zalo`, `agent`, `build`, `push`, `total` ([định nghĩa](#phần-6-nhịp-tim-từng-chặng)); `n` là số nguyên, `p50` và `p95` là giây (một chữ số thập phân), chưa có mẫu trong cửa sổ thì `n` 0 và hai số kia `null`. `hao` chỉ nhận cửa sổ và chặng đã biết, số hữu hạn từ 0 tới 10⁷; agent cũ chưa có khóa thì phép kiểm độ trễ im.
 - `processors.money_images.drain` (21/11/2026): `{"done_1h": <int>, "pending_since": <giờ hoặc null>, "last_done_at": <giờ hoặc null>}`; số ảnh chờ vẫn ở `counts.pending`. Thiếu `pending_since` (agent cũ) thì `hao` không tính hàng chờ đứng.
+- `photos` (25/12/2026): `{"failures": <int>, "error": <mã hoặc null>, "error_since": <giờ hoặc null>, "last_ok_at": <giờ hoặc null>, "waited_seconds": <int>}`, rút từ `media-worker.json` của viewer (`zalo_agent/viewer_photos.py`). `failures` là số lượt lỗi liền kể từ lượt xong gần nhất: viewer chạy lại đếm từ 0 hay file thiếu, hỏng thì giữ số cũ. `waited_seconds` chỉ cộng khi `identity` là `attached` và hai nhịp tim cách nhau tối đa 15 phút. `error` là câu lỗi cố định đã biết đổi thành mã, câu khác thì tên lớp lỗi. `hao` tính tới giờ `at` của nhịp tim, không tới lúc đọc, nên PC tắt không tự thành lỗi. Agent cũ không có khóa này: máy canh im.
 
 **Trang hỏi tin mới theo thứ tự đến** (thay `after=<timestamp>` của A3, chỉnh 20/11/2026 sau review PR-2): `GET /api/v7/zalo/messages?conversation=…&since=<token>` trả mọi dòng của hội thoại đến sau `token` (thêm, sửa, xóa) kèm `token` mới. `token` do server cấp (gắn với `bundle_sha256` và vị trí đã đọc trong delta); token của gói cũ thì trả `{reset: true}` và trang tải lại hội thoại. Lý do: khi máy Zalo mở lại sau một đêm, live-sync đọc bù hàng trăm tin có giờ gửi cũ hơn tin mới nhất trang đang hiện; lọc theo giờ gửi sẽ bỏ lỡ chúng.
 
