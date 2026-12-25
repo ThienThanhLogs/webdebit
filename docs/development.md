@@ -412,6 +412,24 @@ Thêm luật mới: ưu tiên biến một quy tắc nghiệp vụ đã chốt t
 có sẵn, ràng buộc SQL, hoặc một bước mới trong `scripts/check.js`. Luật chỉ nằm trong tài liệu thì
 mỗi lần review lại phải soi bằng mắt.
 
+### Lượt Claude đọc riêng trên PR
+
+**Nguồn:** `.github/workflows/claude-review.yml`, `scripts/claude-review/` ([`REVIEW-MAY-01`](decisions/review-may-01.md), đang
+thử). PR đụng tiền, database hay triển khai thì khoảng 1 tới 3 phút sau có một nhận xét "Claude đọc riêng". Không thuộc `ci-ok`.
+
+- **Phiên giữ PR làm gì:** job đang chạy thì chờ nó xong rồi mới merge. Mỗi mục trong nhận xét là một nghi vấn, không phải kết luận:
+  mở đúng dòng code để kiểm. Đúng thì sửa trong PR đó, gom vào một lần đẩy. Rồi trả lời một dòng để đếm: `Review: đúng 1; nhầm 2`
+  (kèm lý do nhầm). Mỗi lần đẩy là một lượt đọc mới: mục `vừa` hiếm gặp thì được để lại kèm lý do, không đẩy mãi cho tới khi trống.
+  Nhận xét ghi "Chưa review được" thì merge theo luật cũ.
+- **Đổi diện review hay lời dặn:** `AREAS` trong `review.js`, `prompt.md`. PR sửa hai file này chạy bằng chính bản mới nếu nó thuộc
+  diện (thêm một dòng vào workflow là thuộc diện).
+- **Thử ở máy trên một commit cũ** (cần `claude auth login`; `--goc` là bản code của commit đó, giải nén bằng `git archive`):
+  `node scripts/claude-review/review.js chon --tu <sha>~1 --den <sha> --ra <thư mục tạm>`, rồi
+  `node scripts/claude-review/review.js chay --goc <thư mục code> --ra <thư mục tạm>`; đọc `comment.md`.
+- **Khóa:** người dùng chạy `claude setup-token` rồi `gh secret set CLAUDE_CODE_OAUTH_TOKEN`; sống một năm. Không dán khóa vào chat.
+- **Tắt:** `gh workflow disable claude-review.yml`. Nâng bản CLI: sửa số trong `scripts/claude-review/package.json` rồi
+  `npm install --package-lock-only --ignore-scripts --prefix scripts/claude-review`.
+
 ### Job đêm tìm test chập chờn
 
 **Nguồn:** `.github/workflows/flaky-nightly.yml` (CHAP-CHON-01, 18/11/2026). Test trình duyệt chập chờn chỉ đỏ một
