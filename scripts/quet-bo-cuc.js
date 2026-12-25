@@ -51,7 +51,7 @@ const THEM_TRANG_THAI = {
   'lich-su-ghi-so': ['2-loc-mot-nguoi'],
   'loai-phu-phi': ['2-them-loai'],
   'may-chay': ['2-bang-viec', '3-kiem-booking'],
-  'noi-wechat': ['3-bat-nguoi'],
+  'noi-wechat': ['2-quet-ma', '4-da-noi'],
   'so-khach-v7-live': ['3-phieu-thu-xem-lai', '4-ghi-phieu-thu', '5-can-xu-ly', '7-hoi-phi'],
   'theo-doi-viec': ['2-bang-cot', '3-mo-the', '4-them-viec'],
   'thong-tin-cty': ['2-mo-mot-khach'],
@@ -64,7 +64,8 @@ const KICH_BAN_RIENG = {
     { name: '3-so-xe', steps: [{ waitFor: '[data-act="mo"][data-loai="xe"] >> nth=0' }, { click: '[data-act="mo"][data-loai="xe"] >> nth=0' }, { waitFor: '[data-act="ve-tong"]' }] }],
   'doi-xe-bang-ke': [{ name: '2-thang-da-gui', steps: [{ click: '[data-act="thang"][data-thang="2026-11-01"]' }, { waitFor: '.dxt-thang.on[data-thang="2026-11-01"]' }] },
     { name: '3-thang-da-doi-chieu', steps: [{ click: '[data-act="thang"][data-thang="2026-10-01"]' }, { waitFor: '.dxt-thang.on[data-thang="2026-10-01"]' }] }],
-  'nguoi-dung': [{ name: '2-them-nguoi', steps: [{ waitFor: '#add-open' }, { click: '#add-open' }, { waitFor: '#add-login' }] }],
+  'nguoi-dung': [{ name: '2-them-nguoi', steps: [{ waitFor: '#add-open' }, { click: '#add-open' }, { waitFor: '#add-login' }] },
+    { name: '3-tat-bot-wechat', steps: [{ waitFor: '[data-wx-act="gat"][data-ai="lan@mau.test"]' }, { click: '[data-wx-act="gat"][data-ai="lan@mau.test"]' }, { waitFor: '#users .hoi' }] }],
   'zalo-chat': [{ name: '2-mo-hoi-thoai', steps: [{ waitFor: '.conv >> nth=0' }, { click: '.conv >> nth=0' }, { waitFor: '.msg >> nth=0' }] }],
 };
 

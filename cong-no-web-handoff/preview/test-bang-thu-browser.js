@@ -553,7 +553,7 @@ test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Lị
   // MENU-NHAN-NGAN-01: tên đủ ở title như menu chung.
   assert.match(html, /<a href="\/cong-no-theo-thang\.html" title="Công nợ theo tháng">/);
   assert.match(html, /<a href="\/bao-cao-thang\.html" title="Báo cáo tháng">/);
-  assert.match(html, /<a href="\/noi-wechat\.html" title="Nối WeChat">/);
+  assert.match(html, /<a href="\/noi-wechat\.html" title="Bot WeChat">/);
   await page.goto(`${base}/test-fixture-none`);
   await page.setContent(`<!doctype html><link rel="stylesheet" href="${base}/so-khach-v7.css"><link rel="stylesheet" href="${base}/so-khach-v7-priority.css">${html.match(/<header class="topbar">.*?<\/header>/s)[0]}`);
   await page.waitForLoadState('load');

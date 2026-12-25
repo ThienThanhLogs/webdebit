@@ -7,6 +7,7 @@ const { launchShared, test } = require('./shared-browser.js');
 // QUYEN-02: trang Người dùng và dải thẻ Quản trị. Dữ liệu giả, máy chủ giả giữ trạng thái như v7_access (version, lịch sử).
 const BOSS = 'boss@example.test';
 const at = '2026-11-20T10:35:00+07:00';
+const NOBODY = { duoc: false, co_dinh: false, boi: null, luc: null, noi: null };
 function fresh(extra = {}) {
   return {
     configured: true, broken: false, version: 2,
@@ -60,6 +61,22 @@ function makeServer(state) {
       });
       return undefined;
     }
+    if (route === '/api/v7/admin/noi-wechat' && state.wechat) {
+      const list = () => ({ nguoi: [...state.data.users.map(user => ({ login: user.login, vao_web: true, ...NOBODY, ...state.wechat[user.login] })),
+        ...Object.keys(state.wechat).filter(login => !state.data.users.some(user => user.login === login)).map(login => ({ login, vao_web: false, ...NOBODY, ...state.wechat[login] }))],
+      kenh: true, tien_nano_usd: 120_000_000, tran_nano_usd: 1_000_000_000 });
+      if (request.method === 'GET') return out(list());
+      let raw = '';
+      request.on('data', chunk => { raw += chunk; });
+      request.on('end', () => {
+        const body = JSON.parse(raw);
+        state.posts.push(body);
+        if (state.wechatFails) return out({ error: 'BOT_WECHAT_TAT', message: 'Bot WeChat chưa chạy hoặc không trả lời.' }, 503);
+        if (body.bat) state.wechat[body.ai] = { duoc: true, boi: BOSS, luc: Date.parse(at) }; else delete state.wechat[body.ai];
+        return out(list());
+      });
+      return undefined;
+    }
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route === '/api/v7/inbox') return out({ state: 'ready', books: [{ customer_id: 7, trips_new: 2 }] });
     if (route === '/api/v7/dashboard') return out({ todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } });
@@ -88,7 +105,7 @@ async function withPage(options, fn, viewport = { width: 1265, height: 560 }) {
     page.on('pageerror', error => errors.push(error.message));
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}${options.page ?? '/nguoi-dung.html'}`);
-    await fn(page, state, base);
+    await fn(page, state, base, page.context());
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -246,7 +263,7 @@ test('Người dùng: cột Lần vào gần nhất ghi Đang mở, hôm nay, h�
   ];
   return withPage({ now: NOW, data: { users, denied: [] } }, async page => {
     await page.locator('#users .nd-row').first().waitFor();
-    assert.deepEqual(await page.locator('.nd-cols span').allInnerTexts(), ['Người', 'Lần vào gần nhất', 'Vai trò', '']);
+    assert.deepEqual(await page.locator('.nd-cols span').allInnerTexts(), ['Người', 'Lần vào gần nhất', 'Bot WeChat', 'Vai trò', '']);
     const texts = {};
     for (const { login } of users) texts[login] = await seenOf(rowOf(page, login));
     assert.deepEqual(texts, {
@@ -259,13 +276,94 @@ test('Người dùng: cột Lần vào gần nhất ghi Đang mở, hôm nay, h�
     assert.equal(await rowOf(page, 'dangmo@example.test').locator('.nd-seen.on').count(), 1);
     assert.equal(await page.locator('#seen-note').innerText(), 'Lần vào gần nhất tính từ 23/11/2026, theo lúc web còn mở trên máy (mở để đó cũng tính).');
     // Màn rộng: nhãn không chiếm chỗ; cột thẳng hàng giữa dòng khóa và dòng có ô chọn, nằm giữa Người và Vai trò.
-    assert.ok((await rowOf(page, 'sang@example.test').locator('.lbl').boundingBox()).width <= 1);
+    assert.ok((await rowOf(page, 'sang@example.test').locator('.nd-seen .lbl').boundingBox()).width <= 1);
     const xs = await page.locator('#users .nd-seen').evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().x)));
     assert.equal(new Set(xs).size, 1, JSON.stringify(xs));
     const head = await page.locator('.nd-cols span').nth(1).boundingBox();
     assert.ok(Math.abs(head.x - xs[0]) <= 1, `tiêu đề ${head.x} ô ${xs[0]}`);
     assert.ok(await noSideScroll(page));
     if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-lan-vao-1280.png') });
+  });
+});
+
+// WECHAT-BOT-01 mục 10: ai được dùng bot WeChat là một cột của trang này.
+const LAN = 'lan.ketoan@example.test', DAI = 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam@example-company-domain.test';
+const link = extra => ({ luc: Date.parse(at), co_dinh: false, tt: 'online', het_phien: false, tin_cuoi: Date.parse('2026-12-03T13:38:00+07:00'), ...extra });
+const people = () => ({
+  [BOSS]: { duoc: true, co_dinh: true, noi: link({ co_dinh: true }) },
+  [LAN]: { duoc: true, boi: BOSS, luc: Date.parse(at), noi: link({ tin_cuoi: Date.parse('2026-12-02T09:05:00+07:00') }) },
+  'cu@example.test': { duoc: true, noi: link({ het_phien: true, tt: 'login_required' }) },
+});
+const toggle = (page, name) => page.getByRole('switch', { name: `${name} được dùng bot WeChat` });
+const wxOf = row => row.locator('.nd-wx-st').innerText();
+
+test('Người dùng: cột Bot WeChat ghi ai đã nối, bật bằng một gạt, tắt người đang nối phải hỏi lại, dùng được bằng bàn phím', () => withPage({ now: NOW, wechat: people() }, async (page, state) => {
+  await toggle(page, 'Lan').waitFor();
+  assert.deepEqual([await wxOf(rowOf(page, BOSS)), await wxOf(rowOf(page, LAN)), await wxOf(rowOf(page, DAI))], ['Đã nối · 13:38', 'Đã nối · 02/12 09:05', '']);
+  // Cột thẳng hàng với tiêu đề, không tràn sang Vai trò.
+  const head = await page.locator('.nd-cols span').nth(2).boundingBox(), role = await rowOf(page, LAN).locator('select').boundingBox(), text = await rowOf(page, LAN).locator('.nd-wx-st').boundingBox();
+  assert.ok(text.x > head.x && text.x + text.width <= role.x, JSON.stringify([head, text, role]));
+  assert.ok(await noSideScroll(page));
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-wechat-1280.png') });
+  // Người trong cấu hình máy chủ: gạt mờ, bấm không gửi gì.
+  await toggle(page, 'boss').click({ force: true });
+  assert.equal(await toggle(page, 'boss').getAttribute('aria-disabled'), 'true');
+  // Người không còn vào được web vẫn hiện để tắt.
+  const old = page.locator('#wx-left .nd-row');
+  assert.match(await old.innerText(), /cu@example\.test · không còn vào được web[\s\S]*Cần quét lại/);
+  assert.match(await page.locator('#wx-foot').innerText(), /0,12 USD.*1 USD/);
+  assert.deepEqual(state.posts, []);
+
+  const long = toggle(page, 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam');
+  await long.focus();
+  await page.keyboard.press('Space');
+  await page.locator('#flash', { hasText: 'Đã bật bot WeChat cho mot-login' }).waitFor();
+  assert.deepEqual([await long.getAttribute('aria-checked'), await wxOf(rowOf(page, DAI))], ['true', 'Chờ nối']);
+  assert.equal(await long.evaluate(node => node === document.activeElement), true);   // vẽ lại không mất chỗ đứng
+  await long.click();                                                   // chưa nối: tắt luôn, không hỏi
+  await page.locator('#flash', { hasText: 'Đã tắt bot WeChat của mot-login' }).waitFor();
+
+  const ask = page.locator('#users .nd-row.hoi');
+  await toggle(page, 'Lan').focus();
+  await page.keyboard.press('Enter');
+  await ask.waitFor();
+  assert.match(await ask.innerText(), /Tắt bot WeChat của Lan\?/);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Thôi');   // Enter hai lần không tắt nhầm
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-wechat-tat.png') });
+  await page.keyboard.press('Escape');
+  assert.deepEqual([await ask.count(), await toggle(page, 'Lan').evaluate(node => node === document.activeElement)], [0, true]);
+  await toggle(page, 'Lan').click();
+  await ask.getByRole('button', { name: 'Tắt', exact: true }).click();
+  await page.locator('#flash', { hasText: 'Đã tắt bot WeChat của Lan.' }).waitFor();
+  assert.equal(await toggle(page, 'Lan').getAttribute('aria-checked'), 'false');
+  await toggle(page, 'cu').click();
+  await page.locator('#wx-left .hoi').getByRole('button', { name: 'Tắt', exact: true }).click();
+  await page.locator('#flash', { hasText: 'Đã tắt bot WeChat của cu.' }).waitFor();
+  assert.equal(await old.count(), 0);
+  assert.deepEqual(state.posts, [{ ai: DAI, bat: true }, { ai: DAI, bat: false }, { ai: LAN, bat: false }, { ai: 'cu@example.test', bat: false }]);
+}));
+
+test('Người dùng: bot WeChat không chạy thì cột ghi —, phần còn lại vẫn dùng được; lệnh hỏng giữ nguyên gạt; tên đang gõ không mất; chép được link', async () => {
+  await withPage({}, async page => {   // đường API trả 404
+    await page.locator('#wx-foot:not([hidden])').waitFor();
+    assert.match(await rowOf(page, LAN).locator('.nd-wx').innerText(), /—$/);
+    assert.deepEqual([await page.getByRole('switch').count(), await page.locator('#wx-link').isVisible(), await page.locator('#error').isHidden()], [0, false, true]);
+    await rowOf(page, LAN).locator('select').selectOption('admin');
+    await page.locator('#flash', { hasText: 'Đã đổi Lan thành Quản lý.' }).waitFor();
+  });
+  await withPage({ wechat: people(), wechatFails: true }, async (page, state, base, context) => {
+    await toggle(page, 'Lan').waitFor();
+    await openMenu(page, 'Lan');
+    await page.getByRole('menuitem', { name: 'Sửa tên gọi' }).click();
+    await page.locator('.nd-rename input').fill('Lan mới');
+    const long = toggle(page, 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam');
+    await long.click();
+    await page.locator('#error', { hasText: 'Bot WeChat chưa chạy' }).waitFor();
+    assert.deepEqual([await long.getAttribute('aria-checked'), await page.locator('.nd-rename input').inputValue()], ['false', 'Lan mới']);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    await page.getByRole('button', { name: 'Chép link mời nối' }).click();
+    await page.locator('#flash', { hasText: 'Đã chép link.' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${base}/noi-wechat.html`);
   });
 });
 
@@ -298,8 +396,9 @@ test('Người dùng: bản cũ thì đọc lại và nói rõ; đọc lỗi có
   });
 });
 
-test('Người dùng: điện thoại 390px không cuộn ngang, login dài xuống dòng, hộp thoại vừa màn', () => withPage({ now: NOW }, async page => {
-  await page.locator('#users .nd-row').first().waitFor();
+test('Người dùng: điện thoại 390px không cuộn ngang, login dài xuống dòng, hộp thoại vừa màn', () => withPage({ now: NOW, wechat: people() }, async page => {
+  await toggle(page, 'Lan').waitFor();
+  assert.match(await rowOf(page, LAN).locator('.nd-wx').innerText(), /^Bot WeChat:\s*Đã nối · 02\/12 09:05$/);
   assert.ok(await noSideScroll(page));
   // Màn hẹp không có dòng tiêu đề cột: Lần vào gần nhất xuống dòng riêng dưới tên, có nhãn.
   const lan = rowOf(page, 'lan.ketoan@example.test');

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nối WeChat: quét một mã để hỏi công nợ ngay trong WeChat; quản lý chọn ai được dùng.">
-  <title>Công nợ HTH · Nối WeChat</title>
+  <meta name="description" content="Bot WeChat: nối WeChat của mình bằng một mã QR để hỏi công nợ ngay trong WeChat.">
+  <title>Công nợ HTH · Bot WeChat</title>
   <link rel="stylesheet" href="cong-no-theme.css">
   <link rel="stylesheet" href="noi-wechat.css">
   <link rel="stylesheet" href="app-nav.css">
@@ -14,21 +14,10 @@
   <div id="demo-banner" hidden role="status"></div>
   <aside class="app-nav" data-active="wechat"></aside>
   <main class="page app-page">
-    <div class="page-head topbar"><h1>Nối WeChat</h1></div>
+    <div class="page-head topbar"><h1>Bot WeChat</h1></div>
     <div class="nwx-main">
       <div id="error" role="alert" hidden></div>
-      <section class="nwx-card" aria-labelledby="mine-title">
-        <div class="nwx-head"><h2 id="mine-title">WeChat của bạn</h2></div>
-        <div id="mine" class="nwx-body"><p class="nwx-note">Đang tải…</p></div>
-      </section>
-      <section class="nwx-card" id="people-card" aria-labelledby="people-title" hidden>
-        <div class="nwx-head">
-          <h2 id="people-title">Ai được dùng <span class="nwx-count" id="people-count"></span></h2>
-          <button type="button" class="nwx-btn" id="copy-link">Chép link trang này</button>
-        </div>
-        <div id="people"><p class="nwx-note pad">Đang tải…</p></div>
-        <p class="nwx-foot" id="people-foot" hidden></p>
-      </section>
+      <section class="nwx-card" id="mine" aria-label="WeChat của bạn"><div class="nwx-body"><p class="nwx-sub">Đang tải…</p></div></section>
     </div>
   </main>
   <p id="say" class="nwx-an" role="status"></p>

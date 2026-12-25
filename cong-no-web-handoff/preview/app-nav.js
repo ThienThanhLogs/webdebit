@@ -35,7 +35,7 @@ globalThis.AppNav = (() => {
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
     // WECHAT-BOT-01 mục 9 (25/12/2026, người dùng chốt "WeChat in the menu"): mọi login, thay chỗ mục Hỏi đáp; trang Hỏi đáp còn mở được bằng địa chỉ.
     // Hai bong bóng chat theo bộ Lucide "messages-square" (giấy phép ISC), không dùng logo WeChat.
-    ['wechat', '/noi-wechat.html', 'WeChat', ICON_WECHAT, 'Nối WeChat'],
+    ['wechat', '/noi-wechat.html', 'WeChat', ICON_WECHAT, 'Bot WeChat'],
     ...(isAdmin() ? [['quan-tri', '/viec-can-lam.html', 'Quản trị', ICON_QUAN_TRI]] : []),
   ];
   const ADMIN_TABS = [

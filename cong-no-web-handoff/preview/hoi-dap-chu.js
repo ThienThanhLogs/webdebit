@@ -6,7 +6,7 @@
  *   - dòng khác mỗi dòng một đoạn; dòng trống tạo khoảng cách lớn hơn trước đoạn sau.
  *   Trong mỗi dòng, số tiền ("1.234.567 đ", "0 đ", "1.000 đồng") và chữ bọc **…** thành đoạn in đậm.
  *   Kết quả chỉ là chữ và cờ: hoi-dap-chung.js gán bằng textContent, không bao giờ thành HTML.
- * GOI_Y: bốn câu gợi ý ở màn chào của trang Hỏi đáp; trang Nối WeChat lấy ba câu đầu làm ví dụ.
+ * GOI_Y: bốn câu gợi ý ở màn chào của trang Hỏi đáp; trang Bot WeChat lấy hai câu đầu làm ví dụ.
  * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. ngay(ms): "dd/mm/yyyy" theo giờ Việt Nam. ngaySo(ms): số
  *   thứ tự ngày theo giờ Việt Nam (UTC+7, không đổi giờ), để so "hôm nay", "hôm qua" (lịch sử cuộc hỏi, HOI-MAN-01 mục 7). */
 (() => {

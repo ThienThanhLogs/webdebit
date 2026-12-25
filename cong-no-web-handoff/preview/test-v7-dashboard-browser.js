@@ -557,7 +557,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   // MENU-NHAN-NGAN-01: nhãn một dòng, tên đủ ở title; ô tối thiểu 48px; mục đang mở có vạch 3px sát mép trái dải.
   const menu = await page.locator('.app-nav nav a').evaluateAll(links => links.map(a => ({ text: a.innerText.split('\n')[0], title: a.title,
     h: a.getBoundingClientRect().height })));
-  assert.deepEqual(menu.filter(item => item.title).map(item => [item.text, item.title]), [['Nợ tháng', 'Công nợ theo tháng'], ['Báo cáo', 'Báo cáo tháng'], ['WeChat', 'Nối WeChat']]);
+  assert.deepEqual(menu.filter(item => item.title).map(item => [item.text, item.title]), [['Nợ tháng', 'Công nợ theo tháng'], ['Báo cáo', 'Báo cáo tháng'], ['WeChat', 'Bot WeChat']]);
   assert.ok(menu.every(item => item.h >= 48), JSON.stringify(menu));
   assert.deepEqual(await page.locator('.app-nav nav a.active').evaluate(a => {
     const bar = getComputedStyle(a, '::before');
