@@ -778,6 +778,7 @@ test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện t�
     'Không rõ ngày|Payment received · 收款|20.000.000', 'Total|30.000.000']);
   assert.match(await dialog.locator('.dn4-con-no').innerText(), /213\.000\.000/);
   assert.equal(await dialog.locator('.dn4-chuyen tr.is-month').count(), 2);
+  assert.equal(await dialog.locator('.dn4-table').evaluate(pane => pane.scrollWidth - pane.clientWidth), 0);
   assert.equal(await dialog.locator('.dn4-foot strong').innerText(), '1 lần trả không rõ ngày');   // kho đã lọc trước đó không còn tác dụng, không nhắc
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.locator('.debit-excel').click()]);
   assert.equal(download.suggestedFilename(), 'Statement-Khach-Thu-Sua-Aug-Sep.xlsx');
@@ -820,3 +821,15 @@ test('Debit note nhiều tháng trên điện thoại: thấy còn nợ, từng 
   await dialog.getByLabel('Gộp nhiều tháng').selectOption('');
   assert.equal(await dialog.locator('.debit-body').isVisible(), true);
 }, twoMonths));
+
+// Sổ thật 25/12/2026: ghi chú điều chỉnh cả tháng dài tới 140 chữ kéo bảng rộng hơn hộp gần 400px.
+test('Debit note: dòng điều chỉnh cả tháng có ghi chú dài thì xuống dòng, bảng không tràn ngang', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await page.locator('#thang-2026-09 .debit-open').click();
+  await tableOf(page).waitFor();
+  assert.equal(await tableOf(page).locator('tr.is-extra').count(), 1);
+  assert.equal(await page.locator('.dn4-table').evaluate(pane => pane.scrollWidth - pane.clientWidth), 0);
+}, world => {
+  priced(world);
+  world.adjustments = [{ id: 71, month: '2026-09-01', trip_id: null, legacy_row_id: null, amount_vnd: '500000', note: 'Phi luu bai tinh them cho nhieu container cua ca thang, khach da dong y qua dien thoai '.repeat(2) }];
+}));
