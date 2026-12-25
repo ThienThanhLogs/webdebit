@@ -244,6 +244,13 @@ class WebChannelTests(unittest.TestCase):
         self.assertEqual(self.answerer.calls[2][2], [])
         self.assertNotIn(LOGIN, service._history)   # ngữ cảnh web khóa theo "web:<login>", không lẫn Zalo id
 
+    def test_a_failed_question_stays_in_context_and_a_refused_one_does_not(self):
+        service = self.service(model.Answer(model.NOT_SURE, "not_sure"), model.Answer(model.REFUSED, "refused"), answered())
+        self.ask(service, "951 chuoi còn nợ bao nhiêu")
+        self.ask(service, "chuyện khác")
+        self.ask(service, "951")
+        self.assertEqual(self.answerer.calls[2][2], [("951 chuoi còn nợ bao nhiêu", "")])
+
     def test_everyone_row_answers_any_login_with_its_own_identity(self):
         service = self.service(answered(), users={config.EVERYONE: config.User("", config.EVERYONE, "admin")})
         self.assertEqual(self.ask(service, login="nv@example.com")["outcome"], "answered")

@@ -797,12 +797,13 @@ Claude đọc nhật ký bot WeChat từ 15/12/2026 và báo ba lỗi; người 
 1. **Bộ kiểm số chặn hai kiểu số không phải số tiền,** nên câu đúng bị đổi thành "Chưa chắc số này. Xem trên web.":
    - ngày đầu của khoảng ngày: "Tuần này (21–25/12)". Nay qua khi là hai ngày tăng dần của một tháng; viết rời ("21 – 25/12", "21 đến 25/12")
      thì phải có "từ", "ngày" hay dấu mở ngoặc ngay trước;
-   - mã người hỏi vừa gõ, khi bot muốn nói không thấy tên đó: `Không có sổ nào khớp "907 chuối"`. Nay qua khi cả cụm nằm trong ngoặc kép và là
-     chữ người hỏi gõ nguyên văn. Lượt trả lại model dặn chép tên, mã người hỏi gõ trong ngoặc kép.
-2. **Số tiền vẫn kiểm như cũ.** Câu hỏi không bao giờ làm chứng cho một số tiền: hỏi "khách A nợ 900 đúng không" thì "Khách A còn nợ 900", kể cả
+   - mã người hỏi gõ, khi bot muốn nói không thấy tên đó: `Không có sổ nào khớp "907 chuối"`. Nay qua khi đủ cả ba: lần tìm tên đó chưa ra chắc sổ
+     nào, cả cụm trong ngoặc kép là chữ của tên đó, và câu trả lời không có số tiền nào. Tên gõ ở câu trước cũng được.
+2. **Số tiền vẫn kiểm như cũ.** Con số người hỏi gõ không thành số có nguồn: hỏi "khách A thiếu 900 đúng không" thì "Khách A đang thiếu 900", kể cả
    "900" trong ngoặc kép, vẫn bị chặn. Số có đơn vị, số nhóm chữ số, số từ 4 chữ số không qua hai cửa mới.
 3. **Lượt không trả lời được vẫn ở ngữ cảnh,** chỉ câu hỏi, câu đáp ghi "(bot chưa trả lời được câu này)". Trước đó bot bỏ hẳn lượt ấy, nên người hỏi gõ
-   thêm mã thì bot không biết đang hỏi gì. Áp cho Zalo, WeChat và trang Hỏi đáp. Câu bị từ chối và câu hết hạn mức thì không giữ. Đáp "đúng" vẫn
+   thêm mã thì bot không biết đang hỏi gì. Áp cho Zalo, WeChat và trang Hỏi đáp. Lượt hỏng thôi chờ khi chính người đó đã được đáp một câu
+   khác; trong nhóm, câu hỏng của người khác không chờ mình. Câu bị từ chối và câu hết hạn mức thì không giữ. Đáp "đúng" vẫn
    chọn sổ của lần bot hỏi lại gần nhất, không bị lượt hỏng chen vào.
 
 Hỏi thử trên `hao` trước khi merge, chỉ đọc, không gửi ai, hạn mức chấm riêng (Sonnet 5.5, bộ cũ), bản đang chạy lúc đó (chưa có
@@ -817,6 +818,11 @@ mục ngay trên) so với mã của nhánh:
 Gộp với mục ngay trên rồi hỏi lại 11 câu cùng cách: không câu nào "Chưa chắc"; mã kèm mặt hàng ra thẳng sổ, gõ mỗi mã sau lượt hỏng thì tiếp đúng câu đó, câu
 chưa rõ sổ đều hỏi lại. Còn hở: câu mới nói mặt hàng khác câu trước mà model bỏ qua chữ mới, tự tìm lại mặt hàng cũ, thì cổng chọn sổ cho qua (trước
 đây chỉ khi câu trước trả lời được, nay cả khi câu trước hỏng). Hai lần thử thì model đều tìm đúng chữ mới.
+
+**Phiên review 25/12/2026 bắt được bản đầu quá lỏng, đã sửa trước khi merge.** Bản đầu cho qua mọi mã trong ngoặc kép có trong câu hỏi, nên tìm
+không ra "907 chuối" mà model ghép tên đó với nợ của khách khác thì câu vẫn gửi đi (`main` chặn được, tình cờ, vì số 907). Cửa mở theo việc bot đang
+làm (hỏi lại tên), không theo dấu ngoặc kép. Đổi lại: câu hỏi hai khách, một tìm ra một không, mà bot vừa nêu nợ vừa nhắc lại mã thì vẫn "Chưa chắc"
+như trước. Khoảng ngày viết liền sau chữ tiền ("trả 21–25/12") thì cho qua: đó là ngày, và bộ kiểm xưa nay không kiểm ngày.
 
 Còn lại, không sửa ở đây: câu nhắc lại một số đếm người hỏi nêu ("không đủ 3") vẫn bị chặn, vì cho qua thì phải tin số trong câu hỏi. Hỏi "tuần này ai
 trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): `bang_thu` theo khoảng ngày không trả tên khách, model phải tra từng ngày.

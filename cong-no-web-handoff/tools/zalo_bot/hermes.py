@@ -276,6 +276,7 @@ class HermesAnswerer:
         `think`: gọi với từng đoạn chữ nghĩ (bản tóm tắt, chưa che số) Hermes gửi trong luồng.
         `extra`: kết quả kênh đã có trước (ảnh kèm đã đọc, `doc_anh`), vào phiên trước các sổ tra sẵn; kênh đã tự báo bước."""
         started = self.clock()
+        history = model.open_turns(history, who)
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
         ctx = tools.Context(self.api, asker, now=started, link_base=base, docs_root=self.docs_root)
@@ -365,7 +366,8 @@ class HermesAnswerer:
             draft = verify.strip_urls(_draft(reply)).strip()
             draft, listed, unread = ke_ds.expand(held.ctx if held is not None else None, draft, results, held.recipe if held is not None else [],
                                                   question=question, text_only=not screens)
-            text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None, question=question)
+            text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None,
+                                               unclear=held.gate.unclear if held is not None else ())
             problems = unread + problems
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = model.footer(listed, draft) if not problems else ""

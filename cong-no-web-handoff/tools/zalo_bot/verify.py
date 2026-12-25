@@ -73,7 +73,7 @@ RANK_RANGE_BEFORE = re.compile(r"(?<![a-z])(top|hang)\s*\d{1,3}\s*(?:[-–—]|d
 DAY_RANGE = re.compile(r"(?<![\w.,/:–—-])(\d{1,2})(\s*[-–—]\s*|\s+(?:den|toi)\s+(?:ngay\s+)?)(?=(\d{1,2})/(\d{1,2})(?!\d))")
 DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
 # Chữ ngay trước một số làm số đó thành số tiền dù không có đơn vị ("còn nợ 900").
-MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
+MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|thieu|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
                           r"toi|den|xap xi)\W*$")
 QUOTED = re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]')
 YEARS = range(2000, 2100)
@@ -416,11 +416,16 @@ def _day_ranges(masked: str) -> list[tuple[int, int]]:
     return found
 
 
-def _echoes(fold: str, question: str) -> list[tuple[int, int]]:
-    """Các cụm trong ngoặc kép mà người hỏi gõ nguyên văn (không kể dấu, hoa thường): 'không có sổ nào khớp "907 chuoi"'."""
-    asked = f" {' '.join(re.findall(r'\w+', ''.join(_fold_char(ch) for ch in question)))} "
+def _echoes(text: str, low: str, fold: str, unclear: Iterable[str]) -> list[tuple[int, int]]:
+    """Chỗ nhắc lại một tên tìm chưa ra sổ ('không có sổ nào khớp "907 chuoi"'): cả cụm trong ngoặc kép là chữ của tên đó, sau ngoặc không
+    phải đơn vị tiền. Câu trả lời có một số tiền, dù đúng nguồn, thì không chỗ nào: '"907 chuoi" còn nợ 5 triệu' là gán nợ của khách khác
+    cho tên không có sổ (phiên review 25/12/2026)."""
+    names = [set(re.findall(r"\w+", "".join(_fold_char(ch) for ch in name))) for name in unclear]
+    if not names or typed_amounts(re.sub("['’]", " ", text)):
+        return []
     return [match.span(1) for match in QUOTED.finditer(fold)
-            if (words := " ".join(re.findall(r"\w+", match.group(1)))) and f" {words} " in asked]
+            if (words := set(re.findall(r"\w+", match.group(1)))) and any(words <= name for name in names)
+            and not AMOUNT_AFTER.match(low, match.end())]
 
 
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:
@@ -486,9 +491,9 @@ def _numbers(low: str, fold: str) -> list[_Number]:
 
 def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set[int], *,
           signed: set[int] | None = None, percents: set[Decimal] | None = None,
-          names: Iterable[re.Pattern[str]] = (), question: str = "") -> list[Problem]:
+          names: Iterable[re.Pattern[str]] = (), unclear: Iterable[str] = ()) -> list[Problem]:
     """Các số gõ tay không có nguồn trong `text` đã điền, theo thứ tự xuất hiện. Rỗng là qua. `names`: tên sổ có chữ số
-    (`name_patterns`) được che như phần bot điền. `question`: câu người hỏi, chỉ để nhận ra chữ của họ được nhắc lại (`_echoes`)."""
+    (`name_patterns`) được che như phần bot điền. `unclear`: tên người hỏi gõ mà tìm chưa ra sổ, được nhắc lại (`_echoes`)."""
     low = _masked(text, spans)
     fold = "".join(_fold_char(ch) for ch in low)
     # Tên ngay trước đơn vị tiền ("KHO 402 đ") không che: số trong tên không được mượn làm số tiền.
@@ -506,7 +511,7 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
         found.extend((position, problem) for problem in problems)
 
     items = _numbers(low, fold)
-    echoes = _echoes(fold, question)
+    echoes = _echoes(text, low, fold, unclear)
     for word in SCALE_WORD.finditer(low):
         if not any(item.start <= word.start() < item.end for item in items):
             add(word.start(), [Problem("amount_in_words", text[max(word.start() - 24, 0):word.end()].strip())])
@@ -586,8 +591,8 @@ def typed_amounts(text: str) -> set[int]:
             if (item.currency or item.grouped) and item.value == item.value.to_integral_value()}
 
 
-def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object], question: str = "") -> list[Problem]:
+def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object], unclear: Iterable[str] = ()) -> list[Problem]:
     """Gọn cho model.py: gom giá trị từ kết quả công cụ rồi kiểm."""
     results = list(results)
     money, numbers, signed, percents = _collect(results)
-    return check(text, spans, money, numbers, signed=signed, percents=percents, names=name_patterns(results), question=question)
+    return check(text, spans, money, numbers, signed=signed, percents=percents, names=name_patterns(results), unclear=unclear)

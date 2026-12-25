@@ -123,6 +123,19 @@ class UnansweredTests(unittest.TestCase):
         self.assertIn(model.UNANSWERED_NOTE, text)
         self.assertNotIn(model.UNANSWERED_NOTE, model.with_history("951", [("a", "b")], NOW))
 
+    def test_only_the_askers_latest_failed_questions_still_wait(self):
+        """Khách A hỏng, khách B đã đáp, rồi "tháng trước thì sao" là hỏi khách B; trong nhóm, câu hỏng của người khác không chờ mình."""
+        a, b, more = ("khách A nợ?", ""), ("khách B nợ?", "đáp"), ("951", "")
+        an, binh, binh_done = ("[An] khách A nợ?", ""), ("[Bình] khách B nợ?", ""), ("[Bình] khách B nợ?", "đáp")
+        followed = (binh[0] + model.FOLLOW_MARK, "")
+        followed_done = (binh_done[0] + model.FOLLOW_MARK, "đáp")
+        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [a, more]), ([a, b, more], None, [b, more]),
+                                   ([an, binh_done], "An", [an, binh_done]), ([an, binh_done], "Bình", [binh_done]),
+                                   ([binh, an], "An", [an]), ([an, followed], "An", [an, followed]),   # trích câu hỏng của người khác
+                                   ([an, followed_done], "An", [followed_done]), ([], None, [])):
+            with self.subTest(turns=turns, asker=asker):
+                self.assertEqual(model.open_turns(turns, asker), want)
+
     def test_yes_still_answers_the_last_thing_the_bot_asked(self):
         """Bot hỏi lại "Sổ …?", người hỏi đáp "đúng", lượt đó hỏng: đáp "đúng" lần nữa vẫn chọn đúng sổ vừa được hỏi."""
         rows = [{"id": 7, "name": "SAO 泛星", "commodity": "Sầu riêng", "transport_mode": "CANG"},
