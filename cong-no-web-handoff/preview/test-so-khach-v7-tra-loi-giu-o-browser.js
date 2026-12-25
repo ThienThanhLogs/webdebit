@@ -3,7 +3,7 @@
  * không rời ô lúc nào. Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion } = require('./so-khach-v7-browser-world');
 
 const receipt = { id: 1, pid: 'PH-001', date: '2026-09-10', method: 'CK', amount_vnd: '2000000', reference: 'cũ', allocations: [], voided_by_event: null, void_reason: null };
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng; chuyến 11 có một khoản ở ô Khác; một phiếu thu đã ghi.
@@ -151,6 +151,7 @@ test('chuyển ngày chuyến sang tháng khác ghi xong lúc đang gõ dở gi�
   await page.locator('tr[data-row="trip-11"] [data-field="event_date"]').click();
   await page.keyboard.press('Control+A');
   await key(page, '20/08/2026');
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await answer.arrived;
   await typedThrough(page, world, answer);
@@ -281,9 +282,39 @@ test('câu hỏi chuyển tháng vẽ lại cùng sổ rồi bấm Chuyển: ghi
   await settled(page);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"] > td:last-child').innerText === '50.800.000', null, { timeout: 3000 });
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await settled(page);
   assert.equal(tripOf(world, 13).event_date, '2026-08-20');
+}));
+// Phụ phí của chuyến 11 còn trên đường gửi, câu hỏi của chuyến 13 đang mở, con trỏ ở Giữ ngày cũ, rồi máy chủ trả lời: sổ vẽ lại.
+const moves = world => posts(world).filter(([url]) => url === '/api/v7/trips/info').length;
+for (const [name, answer, date, sent] of [
+  ['Enter hai lần: giữ ngày cũ', async page => { await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); }, '2026-09-17', 0],
+  ['Esc: giữ ngày cũ', page => page.keyboard.press('Escape'), '2026-09-17', 0],
+  ['→ rồi Enter: chuyển đúng ngày đã gõ', async page => { await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); }, '2026-08-20', 1],
+  ['bấm lại vào ô ngày, gõ ngày khác: câu hỏi đóng, lưu ngày mới', async page => {
+    await page.locator('.info-input').click();
+    assert.equal(await page.locator('.move-ask').count(), 0);
+    await page.keyboard.press('Control+A');
+    await key(page, '20/09/2026');
+  }, '2026-09-20', 1],
+]) test(`sổ vẽ lại lúc đang hỏi chuyển tháng của chuyến, ${name}`, async () => withPage(async ({ page, world }) => {
+  const fee = await gate(page, '/api/v7/trips/fees/add');
+  await addFee(page);
+  await fee.arrived;
+  await page.keyboard.press('Escape');
+  await askMonth(page);
+  await page.evaluate(() => { window.oldRow = document.querySelector('tr[data-row="trip-11"]'); });
+  fee.open();
+  await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"] > td:last-child').innerText === '50.800.000', null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.oldRow.isConnected), false, 'sổ chưa vẽ lại');
+  assert.deepEqual([await page.locator('.move-ask').count(), await page.evaluate(() => document.activeElement.className), await page.locator('.info-input').inputValue()],
+    [1, 'move-no', '20/08/2026']);
+  await answer(page);
+  await settled(page);
+  await page.waitForTimeout(500);
+  assert.deepEqual([tripOf(world, 13).event_date, moves(world), await page.locator('.move-ask').count()], [date, sent, 0]);
 }));
 for (const [when, early] of [['trước khi câu hỏi hiện', true], ['lúc câu hỏi đang mở', false]]) {
   test(`người khác đổi ngày của chuyến ${when}: bấm Chuyển không ghi đè, màn hiện ngày mới, câu báo giữ ngày đã gõ`, async () => withPage(async ({ page, world }) => {
@@ -311,6 +342,7 @@ for (const [when, early] of [['trước khi câu hỏi hiện', true], ['lúc c�
       await settled(page);
       await page.keyboard.press('Escape');
     }
+    await readQuestion(page);
     await page.locator('.move-yes').click();
     await settled(page);
     await page.waitForTimeout(400);
@@ -321,6 +353,7 @@ for (const [when, early] of [['trước khi câu hỏi hiện', true], ['lúc c�
 }
 test('Hoàn tác chuyển tháng mà người khác vừa đổi ngày chuyến đó lần nữa: không ghi đè', async () => withPage(async ({ page, world }) => {
   await askMonth(page);
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await settled(page);
   await page.locator('.month-chip[data-month="2026-09-01"], .month-chip[data-month="2026-09"]').first().click();

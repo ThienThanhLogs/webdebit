@@ -66,7 +66,14 @@
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };
-  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
+  const RETRY = '<button type="button" class="entry-retry">Thử lại</button>';
+  // Lệnh khác (thường là ảnh vừa dán) mất mạng lúc hộp đang mở: câu báo và Thử lại ở đầu sổ nằm sau hộp, nên hộp có của mình.
+  const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
+  const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
+  const offerRetry = () => { tellStuck(); $('.entry-retry').focus(); };
+  const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
+  // Câu mời Thử lại còn đúng khi gõ tiếp, nên ở lại; các câu khác tắt.
+  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) if (!node.querySelector('.entry-retry')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
   // Như khung Ghi phiếu thu: phiếu nghi trùng (PHIEU-TRUNG-01) và số nghi nhầm đơn vị thì phải tích mới lưu. Chỉ hỏi điều do lần sửa này sinh ra:
@@ -100,6 +107,8 @@
     state = next;
     for (const node of box.querySelectorAll('.entry-form :is(input,button),.edit-close')) node.disabled = next !== 'form' && !(node.matches('.edit-close') && next !== 'sending');
     paint();
+    // Khóa ô làm con trỏ rơi ra ngoài hộp, Esc hết tác dụng: đưa về khung hộp, không về nút Lưu để Enter đang giữ không lưu luôn.
+    if (next !== 'sending' && document.activeElement === document.body) box.focus({ preventScroll: true });
   }
   // Sổ vừa đọc lại: ô chưa đụng tới theo số mới của phiếu, ô đang sửa giữ chữ đã gõ. Trả true khi phiếu đã khác bản đang so, để không ghi đè
   // điều người dùng chưa thấy.
@@ -133,14 +142,20 @@
     if (!Object.keys(diff).length) return;
     if (ask(diff)) return;
     if (!api.snapshot()) { error(UNREAD); return; }
+    if (stuck()) { offerRetry(); return; }
     if (api.hasPending()) { error('Còn thao tác khác chưa xong. Chờ xong rồi bấm Lưu.'); return; }
     const sent = { box, before: base, diff }, button = $('.receipt-save');
     lock('sending');
     const slow = setTimeout(() => { button.textContent = 'Đang lưu…'; }, 500);
     let key;
     try {
-      while (api.saving()) await api.queueDone();
-      if (rebase()) { review(); return; }
+      // Ô ở sổ còn đang ghi, ảnh vừa dán chen vào trước: chờ hết. Không dùng api.settle(): nó chờ cả lần đọc màu Sheet ở nền, có khi vài giây.
+      // Không có await nào giữa lần hỏi cuối và lúc gửi, nên không ai chen được nữa.
+      while (api.saving() || api.sending()) await new Promise(done => { setTimeout(done, 20); });
+      if (stuck()) { lock('form'); offerRetry(); return; }
+      if (!api.snapshot()) { lock('form'); error(UNREAD); return; }
+      // Sổ đọc lại trong lúc chờ có thể thêm câu phải hỏi (nơi khác vừa ghi phiếu giống), dù phiếu này không đổi.
+      if (rebase() || questions(diff).some(item => !agreed.has(item.key))) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();
       await sending;
@@ -150,7 +165,7 @@
     if (known) { finish(sent, known); return; }
     // Mất mạng: Thử lại gửi đúng lệnh cũ (cùng khóa), bấm ở đây hay ở đầu sổ đều được.
     lock('unknown');
-    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. <button type="button" class="entry-retry">Thử lại</button>';
+    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. ' + RETRY;
     $('.entry-retry').focus();
     api.afterRetry(key).then(result => finish(sent, result));
   }
@@ -175,7 +190,19 @@
     else if (status === 'stale') { rebase(); if (review()) return; }
     else if (result?.error === 'FUTURE_RECEIPT_DATE') { fieldError('date', 'Ngày thu không được sau hôm nay.'); return; }
     else error(why);
-    ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
+    focusActions();
+  }
+
+  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu. Trong lúc chờ, các ô vẫn gõ
+  // được: người dùng đã sang ô hay nút khác thì để yên con trỏ, không thì số đang gõ dở bị cắt và Enter lưu luôn số cụt đó.
+  function retried(key) {
+    const now = document.activeElement, idle = !now || now === document.body || now.matches('.entry-retry');
+    paint();
+    if (stuck()) { tellStuck(); if (idle) $('.entry-retry').focus(); return; }
+    const known = api.outcomeOf(key), failed = known && known.status !== 'saved';
+    if (failed) window.CongNoThongBao?.hide();
+    error(failed ? `Chưa lưu được: ${known.status === 'stale' ? live.stale : known.result?.message ?? 'máy chủ từ chối.'} Nếu là ảnh vừa dán thì dán lại.` : '');
+    if (idle) focusActions();
   }
 
   function editReceipt(pid) {
@@ -186,6 +213,7 @@
     theirs = new Set();
     box = document.createElement('div');
     box.className = 'entry-drawer edit-receipt';
+    box.tabIndex = -1;
     box.hidden = true;
     for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'edit-receipt-title']]) box.setAttribute(name, value);
     box.innerHTML = html();
@@ -194,6 +222,7 @@
     listen();
     lock('form');
     paintImages();
+    tellStuck();
     ctx.entryKit.showBox(box, true);
     $('.receipt-amount').focus();
     $('.receipt-amount').select();
@@ -219,9 +248,11 @@
         if (event.pointerType !== 'touch') $('.receipt-date').focus();
       }
       else if (button.matches('.entry-retry')) {
+        const key = api.pendingKey(), own = state === 'unknown', mine = box;
         button.disabled = true;
         await api.retry();
         if (button.isConnected) button.disabled = false;
+        if (!own && box === mine) retried(key);   // đóng hộp hay mở phiếu khác trong lúc chờ thì thôi
       }
     });
     box.addEventListener('keydown', event => {
@@ -257,6 +288,6 @@
 
   // Phiếu đang sửa và hộp của nó: ảnh dán lúc này vào đúng phiếu đó, ảnh xem lớn nằm trong hộp, cạnh ô gõ (so-khach-v7-images-ui.js).
   const editing = () => (box ? { pid: base.pid, box } : null);
-  const imagesChanged = () => { if (box) { paintImages(); paint(); } };
+  const imagesChanged = note => { if (box) { paintImages(); paint(); tellStuck(note); } };
   Object.assign(ctx, { editReceipt, editing, editImages: imagesChanged });
 };
