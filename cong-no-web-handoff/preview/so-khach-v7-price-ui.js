@@ -30,9 +30,9 @@
     fromEarly = false;
     if (data.status !== 'active' || data.version === loadedVersion) return;
     loadedVersion = data.version;
-    if (!first) loadStatus();
+    if (!first) api.track(loadStatus());
   };
-  if (early) loadStatus(early);
+  if (early) api.track(loadStatus(early));
   ctx.busyChecks.push(() => form !== null || confirm !== null);
   async function loadStatus(first = null) {
     try {
