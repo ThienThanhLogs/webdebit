@@ -9,7 +9,8 @@ lên PR. Đang thử, nên:
 
 1. **Chỉ ghi nhận xét.** Không duyệt, không chặn merge, không thuộc `ci-ok`. Không quyết định được gì về tiền hay triển khai:
    việc đó vẫn là của test, script và người dùng.
-2. **Không thay phiên riêng review** của [`SUA-LOI-01`](sua-loi-01.md) trong lúc thử. Bản sửa lỗi tiền vẫn cần phiên riêng như cũ.
+2. **Không thay phiên riêng review** của [`SUA-LOI-01`](sua-loi-01.md) trong lúc thử, và không ghi dấu `review-tien`. Mã tiền vẫn cần
+   phiên riêng như cũ.
 3. **Chạy bằng gói Claude của người dùng** qua Claude CLI, khóa `CLAUDE_CODE_OAUTH_TOKEN` do người dùng tự tạo và tự đặt.
 4. **Diện review** (`AREAS` trong [`scripts/claude-review/review.js`](../../scripts/claude-review/review.js)): tên PR bắt đầu
    bằng `Lỗi tiền`; migration, hàm SQL, công cụ migration và sao lưu; workflow và script triển khai; các file Sổ khách nơi giá,
@@ -20,7 +21,8 @@ Chọn bởi Claude, đổi lại được: diện review ở điểm 4, model `
 
 ## Vì sao
 
-`SUA-LOI-01` bắt phiên riêng review nhưng chỉ là lời dặn, GitHub không kiểm. Phiên riêng đã tìm ra lỗi mà test không thấy, ví dụ
+Phiên riêng review chỉ bắt buộc với mã tiền ([`DUYET-THEO-LOAI-01`](duyet-theo-loai-01.md)) và phải có người mở; lượt này tự chạy, gồm
+cả workflow và script triển khai mà cổng đó không tính. Phiên riêng đã tìm ra lỗi mà test không thấy, ví dụ
 đối tác xóa dòng đã gạch thì một giờ sau máy xóa cả chuyến lẫn tiền ([`MAY-XOA-CHUYEN-01`](may-xoa-chuyen-01.md) điểm 4).
 
 ## Rào an toàn
