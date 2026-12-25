@@ -261,7 +261,8 @@
   // onRedraw: trang vẽ lại từ bản đang có mà giữ ô đang gõ; thiếu thì vẽ lại bằng onSnapshot.
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
-  function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {},
+  // asking (HANG-DOI-GIU-SO-01 (6)): dòng hỏi đang gửi lệnh; onSnapshot nhận lại nó để đóng, và trả true khi hoãn vẽ vì có ô đang gõ dở.
+  function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {}, asking = () => null,
     onPatched = null, onSaving = () => {}, onUnchanged = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
     let snapshot = null;
     let pending = null;
@@ -291,6 +292,18 @@
       const row = (trip != null ? data.trips : legacy != null ? data.legacy_rows : null)?.find(item => String(item.id) === String(trip ?? legacy));
       return row ? JSON.stringify(row) : null;
     };
+    // Các dòng người khác vừa đổi mà màn chưa vẽ (hoãn vì có ô đang gõ dở): quick() từ chối ô của dòng đó. Màn vẽ xong thì bỏ (shown).
+    const unseen = new Set();
+    const rowKey = ({ target, ...fields }) => {
+      const { trip_id: trip, legacy_row_id: legacy, pid } = target ?? fields;
+      return trip != null ? `trip:${trip}` : legacy != null ? `legacy:${legacy}` : pid != null ? `pid:${pid}` : null;
+    };
+    const noteUnseen = (before, now) => {
+      for (const [list, id] of [['trips', row => ({ trip_id: row.id })], ['legacy_rows', row => ({ legacy_row_id: row.id })], ['receipts', row => ({ pid: row.pid })]]) {
+        const same = new Set((now[list] ?? []).map(row => JSON.stringify(row)));
+        for (const row of before[list] ?? []) if (!same.has(JSON.stringify(row))) unseen.add(rowKey(id(row)));
+      }
+    };
     // Lệnh giá mang cả đơn giá lẫn phụ phí của chuyến, người gõ chỉ đổi một. Gõ lúc lệnh khác còn đang ghi (blocked) thì số đi kèm có thể
     // đã cũ khi tới lượt: khoản phụ phí vừa thêm sẽ bị xóa (GIA-DON-VI-01). Trả hàm lấy số đi kèm từ một bản sổ.
     const tripIn = (data, id) => data.trips?.find(row => String(row.id) === String(id));
@@ -303,18 +316,41 @@
     // Đúng ô nào, bất kể ô đi lối nào (gõ, dán, chuyển tháng); `label` không đủ: hai chuyến cùng số container, hai phiếu cùng số tiền.
     const cellOf = ({ path, intent }) => JSON.stringify([path, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_type_id, intent.fee_line_ids, intent.rows,
       intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name))]);
-    // HANG-DOI-GIU-SO-01: các câu "Chưa lưu …" còn đúng, giữ qua mọi lệnh sau tới khi chính các ô đó lưu được hoặc người dùng bấm ×.
-    // { text, own: ô nói tên trong câu (null khi đã lưu được), rest: các ô đi kèm, counted: câu có đếm ô đi kèm không }.
+    // HANG-DOI-GIU-SO-01 (1): các ô chưa lưu được, giữ qua mọi lệnh sau tới khi chính ô đó lưu được hoặc người dùng bấm ×. Mỗi ô một mục
+    // { cell, name, why }; why null: ô gõ sau một ô bị từ chối nên bị bỏ theo. Lượt dán dừng giữa chừng là một câu { text, rest: các ô còn lại }.
     let unsaved = [];
-    const told = () => unsaved.flatMap(({ text, rest, counted }) => [text, counted && rest.length ? `${rest.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : '']).filter(Boolean).join(' ');
-    const notSaved = (item, others, why) => {
-      const own = cellOf(item), note = { text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, own, rest: others.map(cellOf), counted: true };
-      unsaved = [...unsaved.filter(old => old.own !== own || old.rest.length), note];
-      return note;
+    const NAMED = 3;   // nêu tên từng ấy ô, còn lại đếm
+    const listed = names => names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ` và ${names.length - NAMED} ô khác` : '');
+    const told = () => {
+      const items = unsaved.filter(item => item.cell), dropped = items.filter(item => item.why === null).map(item => item.name);
+      return [...unsaved.filter(item => !item.cell).map(item => item.text),
+        ...[...new Set(items.map(item => item.why))].filter(why => why !== null).map(why => `Chưa lưu ${listed(items.filter(item => item.why === why).map(item => item.name))}: ${why}`),
+        dropped.length ? `Chưa lưu ${listed(dropped)}: nhập lại ${dropped.length > 1 ? 'các ô' : 'ô'} đó.` : ''].filter(Boolean).join(' ');
     };
-    const savedNow = cell => {
-      for (const note of unsaved) { if (note.own === cell) note.own = null; note.rest = note.rest.filter(other => other !== cell); }
-      unsaved = unsaved.filter(note => note.own !== null || note.rest.length);
+    // Tên ô kèm số tiền vừa gõ: màn đã về số cũ nên câu này là chỗ duy nhất còn số đó.
+    const nameOf = ({ path, label, intent }) => {
+      const field = { [routes.price[0]]: 'unit_price_vnd', [routes.feeSet[0]]: 'amount_vnd', [routes.tripDomestic[0]]: 'domestic_vnd' }[path];
+      return `${label || 'ô vừa sửa'}${field && intent[field] != null ? ` (${F.money(BigInt(intent[field]), { unit: true })})` : ''}`;
+    };
+    // refused: ô bị máy chủ từ chối, kèm lý do (null: không có); dropped: các ô bị bỏ theo.
+    const notSaved = (refused, dropped, why) => {
+      const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])].map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason }));
+      unsaved = [...unsaved.filter(old => !fresh.some(item => item.cell === old.cell)), ...fresh];
+    };
+    // Các ô mà một lệnh vừa lưu đã nhận số. Thêm hay sửa khoản ở khung phụ phí là ghi cùng chuyến, cùng loại phí với ô cột phí riêng.
+    const cellsOf = ({ path, intent }) => {
+      const fee = target => cellOf({ path: routes.feeSet[0], intent: { target, fee_type_id: Number(intent.fee_type_id) } });
+      const holds = row => row.fee_lines?.some(line => String(line.id) === String(intent.fee_line_id));
+      const owner = () => {
+        const trip = confirmed?.trips?.find(holds), legacy = trip ? null : confirmed?.legacy_rows?.find(holds);
+        return trip ? [{ trip_id: Number(trip.id) }] : legacy ? [{ legacy_row_id: Number(legacy.id) }] : [];
+      };
+      return [cellOf({ path, intent }), ...(path === routes.feeAdd[0] ? intent.targets : path === routes.feeReplace[0] ? owner() : []).map(fee)];
+    };
+    const savedNow = command => {
+      const cells = cellsOf(command);
+      unsaved = unsaved.filter(item => !cells.includes(item.cell)).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
+        .filter(item => !item.rest || item.rest.length);
     };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
@@ -343,7 +379,7 @@
     // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
     // giữa lúc người dùng đang gõ xuống cột giá.
     const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
-    async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
+    async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
       const response = await (early ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}${book ? '&book=1' : ''}`, { cache: 'no-store' }));
@@ -363,21 +399,24 @@
       // Nhịp 60 giây: thân giống hệt (kể cả phần chiếu) và đúng bản đang hiện thì không dựng lại cả sổ.
       // Bản đang giữ đã vá (ô vừa gõ, lệnh vừa bị từ chối) thì vẫn cài lại thân máy chủ. `paint`: người dùng bấm Làm mới
       // hoặc Tải lại — dựng lại dù thân không đổi, để đóng khung lỗi và trả tiêu điểm.
+      const before = confirmed;
       confirmed = merged;
       const packed = JSON.stringify(merged);
       const shown = overlay(merged);
       if (!paint && snapshot && packed === seenRaw && JSON.stringify(snapshot) === JSON.stringify(shown)) { onUnchanged(); return snapshot; }
       seenRaw = packed;
       snapshot = shown;
-      if (gentle && onPatched) onPatched(snapshot); else onSnapshot(snapshot);
+      if (gentle && onPatched) { onPatched(snapshot); return next; }
+      const waiting = onSnapshot(snapshot, asked);
+      if (waiting === true && before && next.version > left) noteUnseen(before, confirmed);
       return next;
     }
     // Sau khi ghi: lệnh chỉ xong khi số sổ đã về và đã vẽ (`book=1`, không chiếu Sheet nên nhanh). Tới lúc đó lệnh khác vẫn bị
     // chặn, nên màn còn số cũ không gửi thêm được (Enter lần nữa ghi hai dòng điều chỉnh) và ô gõ dở bị vẽ đè không tự ghi.
     // Màu Sheet, phí và booking đọc sau ở nền. Trả false khi không đọc được số sổ: bản giữ vẫn mang phiên bản cũ.
     let reloading = null;
-    async function reloadAfterSave({ gentle = false } = {}) {
-      try { await readLedger({ book: true, gentle }); } catch { return false; }
+    async function reloadAfterSave({ gentle = false, asked = null } = {}) {
+      try { await readLedger({ book: true, gentle, asked }); } catch { return false; }
       const rest = track(readLedger({ background: true }).catch(() => { /* số sổ đã về; màu Sheet giữ nhịp trước */ }));
       reloading = Promise.allSettled([reloading, rest]).then(() => {});
       return true;
@@ -435,10 +474,10 @@
       queue = items.length ? { items, index: 0, version: confirmed.version } : null;
       return gone;
     }
-    function send(options) {
+    function send() {
       const sentKey = pending.body.idempotency_key;
       // Còn `pending` sau khi gửi xong = chưa rõ kết quả: vẽ lại băng đầu sổ để hiện nút Thử lại (sending() đã tắt).
-      const run = track(sendOnce(options).finally(() => {
+      const run = track(sendOnce().finally(() => {
         if (inflight === run) inflight = null;
         if (pending) onSaving();
         if (settled.has(sentKey)) { awaited.get(sentKey)?.(settled.get(sentKey)); awaited.delete(sentKey); }
@@ -447,8 +486,8 @@
       inflight = run;
       return run;
     }
-    async function sendOnce({ gentle = false } = {}) {
-      const sent = pending, sentKey = sent.body.idempotency_key;
+    async function sendOnce() {
+      const sent = pending, { asked } = sent, sentKey = sent.body.idempotency_key;
       left = confirmed?.version ?? 0;
       const lostLink = text => { sent.unsure = true; outcome = { status: 'unknown' }; onNotice(text); };
       try {
@@ -458,7 +497,7 @@
             outcome = remember(sentKey, { status: 'stale' });
             pending = null;
             // Vẽ lại dù thân không đổi, để dòng hỏi của lệnh này đóng. Bản đang giữ còn tới lúc đó: ô gõ trong lúc đọc vẫn nhận được.
-            try { await read({ paint: true }); } catch { snapshot = null; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
+            try { await read({ paint: true, asked }); } catch { snapshot = null; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
             outcome = settled.get(sentKey);
             onNotice(stale);
             return;
@@ -473,10 +512,8 @@
         }
         outcome = remember(sentKey, { status: 'saved', result });
         left = versionOf(result);
-        savedNow(cellOf({ path: sent.path, intent: sent.body }));
-        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này. `gentle`: lệnh của một ô
-        // vừa rời (ngày cấn trừ), người dùng thường đã sang gõ ô khác nên vẽ khi rảnh.
-        const readBack = await reloadAfterSave({ gentle });
+        savedNow({ path: sent.path, intent: sent.body });
+        const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
         pending = null;
@@ -493,19 +530,20 @@
       while (queueRun) await queueRun;
       return strays === before && (since === null || refusals === since);
     }
-    // Lệnh không gửi vì afterQueue: như bị STALE_LEDGER, mỗi nơi gọi xử lý sẵn. Vẽ ngay để dòng hỏi cũ đóng.
-    const held = (text = heldText) => { outcome = { status: 'stale' }; onSnapshot(snapshot); onNotice(text); return outcome; };
+    // Lệnh không gửi vì afterQueue: như bị STALE_LEDGER, mỗi nơi gọi xử lý sẵn. Vẽ để dòng hỏi cũ đóng.
+    const held = (asked = null, text = heldText) => { outcome = { status: 'stale' }; onSnapshot(snapshot, asked); onNotice(text); return outcome; };
     // Hợp đồng kết quả của submit (audit 19/11/2026, A02): giá trị trả về KHÔNG cho biết đã lưu — chỉ là thân lỗi khi máy chủ từ
     // chối (để hiện result.message, xét result.error), còn lại undefined (đã lưu, sổ đổi, chưa rõ). Đã lưu hay chưa: đọc
     // lastOutcome().status ('saved' | 'error' | 'stale' | 'unknown', null khi submit ném lỗi) ngay sau await, như mọi chỗ gọi.
     async function submit(action, fields) {
+      const asked = asking();
       outcome = null;   // trước mọi lần từ chối: kết quả của lệnh trước (hay chuỗi giá) không được đọc nhầm là của lệnh này
-      if (queueRun) { if (!await afterQueue()) { held(); return; } outcome = null; }   // NHAP-NHANH-01: lệnh khác chờ hàng đợi ghi nền xong
+      if (queueRun) { if (!await afterQueue()) { held(asked); return; } outcome = null; }   // NHAP-NHANH-01: lệnh khác chờ hàng đợi ghi nền xong
       if (running) throw Error(busyText);
       if (pending) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
       const [path, intent] = intentOf(action, fields);
-      pending = { path, body: { customer_id: customerId, expected_version: snapshot.version,
+      pending = { path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
         idempotency_key: key(), ...intent } };
       return await send();
     }
@@ -535,6 +573,16 @@
       outcome = null;
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
       const [path, intent] = intentOf(action, fields);
+      // Người khác đã đổi đúng dòng này trong lúc ô đang gõ dở mà màn chưa vẽ: người gõ chưa thấy số mới, nên từ chối chứ không ghi đè.
+      // Lệnh không chỉ dòng nào (xóa khoản phí) thì không so được: cũng từ chối, như sift().
+      if (unseen.size && (rowKey(intent) === null || unseen.has(rowKey(intent)))) {
+        refusals += 1;
+        notSaved({ path, intent, label }, [], stale);
+        outcome = { status: 'stale' };
+        backToConfirmed();
+        onNotice(told());
+        return Promise.resolve(outcome);
+      }
       const carried = blocked() ? carriedBy(path, intent) : null;
       if (carried && patch) {
         const typed = patch;   // bản vá cũng giữ số đi kèm của bản sổ nó vá lên
@@ -565,10 +613,9 @@
     // Audit 19/11/2026 (A07): hàng đợi dừng hẳn (lệnh bị từ chối, đã lưu mà không đọc lại được sổ) thì các lệnh đã ghi xong
     // trước đó cũng trả kết quả ngay — người gọi chờ để báo CHỜ KIỂM — không treo tới lượt hàng đợi sau.
     const settleSaved = run => { for (const item of run.items.slice(0, run.index)) item.resolve({ status: 'saved', result: item.result }); };
-    // run.note: vòng này chạy tiếp sau một ô bị từ chối; ô bị từ chối sau đó đếm thêm vào câu của ô ấy, không thêm câu mới.
+    const noReload = () => `${told()} ${unsaved.length ? 'Ô khác đã' : 'Đã'} lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.`.trim();
     async function loopQuick() {
       const run = queue, before = unsaved.length;
-      let note = run.note ?? null;
       const lostLink = text => { outcome = { status: 'unknown' }; onNotice(text); };
       for (;;) {
         while (run.index < run.items.length) {
@@ -587,7 +634,7 @@
             pending = queue = null;
             refusals += 1;
             outcome = refused;
-            if (unsaved.includes(note)) note.rest.push(...[item, ...lost].map(cellOf)); else note = notSaved(item, lost, why);
+            notSaved(item, lost, why);
             tell();
             // Ô gõ trong lúc này vào hàng đợi mới, gửi khi sổ đọc xong; không đọc được thì vẫn gửi, từ bản đã xác nhận.
             try { await read({ gentle: true }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
@@ -595,19 +642,17 @@
             if (queue && queue.version !== confirmed.version) {
               const gone = sift();
               if (!queue) outcome = refused;
-              if (gone.length) { lost.push(...gone); note.rest.push(...gone.map(cellOf)); tell(); }
+              if (gone.length) { lost.push(...gone); notSaved(null, gone); tell(); }
             }
             settleSaved(run);
             item.resolve(refused);
             for (const other of lost) other.resolve({ status: 'dropped' });
-            if (!queue) return;
-            queue.note = note;
-            return loopQuick();
+            return queue ? loopQuick() : undefined;
           }
           pending = null;
           item.result = response.ok ? result : null;
           saveCell(item, run.version, result?.version);
-          savedNow(cellOf(item));
+          savedNow(item);
           remember(item.key, { status: 'saved', result: item.result });
           run.index += 1;
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;
@@ -619,7 +664,8 @@
               queue = null;
               backToConfirmed();
               outcome = { status: 'unknown' };
-              onNotice(`${told()} Đã lưu nhưng không tải lại được sổ.${later.length ? ` ${later.length} ô sửa sau đó chưa lưu.` : ''} Tải lại trang rồi kiểm tra.`.trim());
+              notSaved(null, later);
+              onNotice(noReload());
               settleSaved(run);
               for (const other of later) other.resolve({ status: 'dropped' });
               return;
@@ -631,7 +677,7 @@
         queue = null;
         outcome = { status: 'saved' };
         for (const item of run.items) item.resolve({ status: 'saved', result: item.result });
-        if (!readBack) onNotice(`${told()} ${unsaved.length ? 'Ô khác đã' : 'Đã'} lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.`.trim());
+        if (!readBack) onNotice(noReload());
         else if (unsaved.length) onNotice(told());
         else if (!run.quiet || before) onNotice('Đã lưu.');
         return;
@@ -658,20 +704,19 @@
         if (!response.ok || !Number.isSafeInteger(result?.version)) {
           pending = null;
           left = run.version;
-          try { await read({ gentle: !!queue }); } catch { /* sổ không đọc lại được: câu báo dưới đây vẫn nói rõ đã ghi bao nhiêu */ }
+          try { await read(); } catch { /* sổ không đọc lại được: câu báo dưới đây vẫn nói rõ đã ghi bao nhiêu */ }
           series = null;
           outcome = { status: 'stopped', done: run.index, total, result };
           const rest = run.items.slice(run.index).map(intent => cellOf({ path: run.path, intent }));
           const notice = `Ghi được ${run.index}/${total} ${run.noun} rồi dừng: ${result?.message || 'không lưu được thao tác.'} ${run.noun === 'phiếu' ? 'Các dòng chưa ghi còn trong khung.' : 'Kiểm tra các chuyến còn lại.'}`;
-          unsaved = [...unsaved, { text: notice, own: null, rest, counted: false }];
+          unsaved = [...unsaved, { text: notice, rest }];
           return { notice: told() };
         }
-        savedNow(cellOf({ path: run.path, intent: run.items[run.index] }));
+        savedNow({ path: run.path, intent: run.items[run.index] });
         run.version = left = result.version; run.index += 1; pending = null;
       }
       // Chuỗi còn giữ (đang chạy) tới khi số sổ về: lệnh khác gửi vào lúc đó vẫn bị chặn, không đọc nhầm kết quả.
-      // Người dùng đã sang gõ ô khác thì vẽ khi rảnh: vẽ ngay là mất ô đang gõ dở.
-      const readBack = await reloadAfterSave({ gentle: !!queue });
+      const readBack = await reloadAfterSave();
       series = null;
       outcome = { status: 'saved', done: total, total };
       return { notice: readBack ? `Đã ghi ${total} ${run.noun}.` : `Đã ghi ${total} ${run.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` };
@@ -680,7 +725,7 @@
     // `source`: danh sách lệnh, hoặc hàm trả danh sách khi lệnh mang theo số khác của sổ (giá kèm phụ phí): gọi sau khi hàng đợi ghi
     // nền xong, để lấy số vừa lưu.
     async function submitSeries(action, source, what) {
-      if (queueRun && !await afterQueue()) return held(heldSeries);
+      if (queueRun && !await afterQueue()) return held(null, heldSeries);
       if (running) throw Error(busyText);
       if (pending || series) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       outcome = null;
@@ -695,8 +740,9 @@
       return await runSeries();
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
-    async function submitOffset(action, fields, { gentle = false } = {}) {
-      if (queueRun && !await afterQueue()) return held();
+    async function submitOffset(action, fields) {
+      const asked = asking();
+      if (queueRun && !await afterQueue()) return held(asked);
       outcome = null;
       if (running) throw Error(busyText);
       if (pending) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
@@ -715,9 +761,9 @@
       const head = route[2] === 'target'
         ? { target_customer_id: customerId, target_version: snapshot.version }
         : { customer_id: customerId, expected_version: snapshot.version };
-      pending = { path: route[0], body: { ...head, idempotency_key: key(), ...intent } };
+      pending = { path: route[0], asked, body: { ...head, idempotency_key: key(), ...intent } };
       outcome = null;
-      await send({ gentle });
+      await send();
       return outcome ?? { status: 'unknown' };
     }
     // Đọc sổ khách khác chỉ để lấy version và mã phiếu phía bên kia của cặp; không đổi snapshot của sổ đang mở.
@@ -797,6 +843,7 @@
       retry: async () => { if (series) await runSeries(); else if (inflight) await inflight; else if (pending && !pending.item) await send(); else if (queue) await runQueue(); },
       // Câu "Chưa lưu …" còn đúng ('' khi không có); người dùng bấm × thì bỏ.
       notSaved: told, forgetNotSaved: () => { unsaved = []; },
+      shown: () => unseen.clear(),   // màn vừa vẽ bản sổ mới nhất
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       // Ô xếp hàng sau lệnh chặn: lệnh đó còn chờ thì hasPending(), vừa xong mà hàng đợi chưa kịp chạy thì saving(). Rời trang lúc nào cũng được hỏi.

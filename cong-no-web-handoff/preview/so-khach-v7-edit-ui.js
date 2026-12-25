@@ -133,6 +133,8 @@
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
+        // Đang gõ dở ô khác thì sổ chưa vẽ lại: tự đóng ô này, không thì sổ chờ nó mãi (paintWhenFree).
+        if (td.isConnected) savedInPlace(td, shownValue(field, after ? rowValues(kind, after)[field] : null));
         if (kind === 'trip' && after?.status === 'pending_review' && before?.status !== 'pending_review')
           showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[after.review_reason] ?? 'nghi trùng'}.`);
         if (before && after && monthKey(before.month) !== monthKey(after.month)) {
@@ -144,8 +146,7 @@
             ghosts.push({ kind, id, month: monthKey(before.month), to: monthKey(after.month), container: rowValues(kind, after).container, oldIso });
             moved.set(rowKey, monthKey(before.month));
           }
-          redraw();
-          showRow(rowKey);
+          if (redraw()) showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
         if (down) goDown(findMark(spot));
       };
@@ -454,8 +455,7 @@
       ghosts.splice(ghosts.indexOf(ghost), 1);
       moved.delete(`${ghost.kind}-${ghost.id}`);
       showNotice('');
-      redraw();
-      showRow(`${ghost.kind}-${ghost.id}`);
+      if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);
     });
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.

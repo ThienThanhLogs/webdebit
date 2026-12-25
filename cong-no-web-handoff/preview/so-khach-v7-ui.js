@@ -407,11 +407,13 @@
     // Vẽ lại sổ từ bản đang có (không tải lại). Khung Ghi phiếu thu nằm ngoài #app (so-khach-v7-entry-ui.js) nên chữ đang gõ
     // ở đó không mất khi vẽ lại.
     // Vẽ lại thay cả #app: ô đang được chọn bằng phím (Enter/Tab/mũi tên dời tới, chưa mở để gõ) được chọn lại theo data-* của nó.
+    // Trả true khi đã vẽ, false khi hoãn vì đang gõ dở một ô (renderSnapshot).
     function redraw() {
-      if (!snapshot) return;
+      if (!snapshot) return false;
       const key = focusKey(document.activeElement);
-      renderSnapshot(snapshot);
+      if (renderSnapshot(snapshot)) return false;
       if (key) root.querySelector(key)?.focus({ preventScroll: true });
+      return true;
     }
     function focusKey(node) {
       if (!node || node === root || !root.contains(node) || typeof CSS === 'undefined') return null;
@@ -487,7 +489,15 @@
     }
     // Vẽ cả sổ từ một bản GET; mọi số tiền lấy nguyên từ GET, trang không cộng trừ tiền. Bảng tháng: so-khach-v7-month-ui.js
     // (bảng chuyến: trips-ui, phiếu thu: pay-ui); Lịch sử: history-ui; thanh ?loc: loc-ui; móc sau khi vẽ của các phần khác.
-    function renderSnapshot(data) {
+    // HANG-DOI-GIU-SO-01 (6): đang gõ dở một ô trong sổ thì không vẽ, dù ai gọi: giữ bản mới, vẽ khi rời ô (paintWhenFree).
+    // Trả true khi hoãn, false khi đã vẽ.
+    function renderSnapshot(data, asked = null) {
+      if (typingBox(asked)) { snapshot = data; paintWhenFree(); return true; }
+      drawSnapshot(data);
+      return false;
+    }
+    function drawSnapshot(data) {
+      api.shown?.();
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
       snapshot = data;
@@ -561,7 +571,7 @@
       for (let pass = 0; pass < 3; pass++) {
         const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
         if (!width || Math.abs(width - fitWidth) <= 1) break;
-        if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
+        if (!refitColumns(width, columnArgs)) { drawSnapshot(data); break; }
       }
       ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
@@ -599,7 +609,8 @@
     // Danh sách khách về sau sổ thì vẽ lại từ bản đang có, không xóa ô đang gõ dở hay dòng hỏi đang mở.
     // NHAP-NHANH-01: bản sổ vá ngay sau khi gõ và bản đọc lại của hàng đợi ghi nền vẽ khi rảnh (không đang gõ, không đang nhấn
     // chuột), để không thay #app giữa lúc mở ô kế tiếp; ô vừa lưu đã đổi chữ tại chỗ (so-khach-v7-edit-ui.js).
-    const api = live.create({ customerId, onSnapshot: renderSnapshot, onRedraw: () => redrawWhenFree(), onNotice: showNotice,
+    const api = live.create({ customerId, onSnapshot: showAnswer, onRedraw: () => redrawWhenFree(), onNotice: showNotice,
+      asking: () => { const now = document.activeElement; return now && root.contains(now) ? now.closest(ASK_ROWS) : null; },
       onUnchanged: () => { paintUpdated(); },
       // Hoãn một nhịp: Tab/Enter đang dời tiêu điểm sang ô kế, vẽ sau khi tiêu điểm đã tới để giữ đúng ô đó.
       // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì
@@ -687,14 +698,33 @@
       // Nhả chuột và click đi cùng một lượt của trình duyệt: không hẹn giờ nào chen giữa, gỡ cờ ngay là đủ.
       for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { pointerHeld = false; }, true);
     }
+    const midway = () => pointerHeld
+      || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
+      || CongNoMenu.isOpen();   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
     function paintWhenFree() {
       clearTimeout(paintWait);
       const now = document.activeElement;
-      const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
-        || CongNoMenu.isOpen()   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
+      const typing = midway() || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
         || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
+    }
+    // Ô đang gõ dở trong sổ. Không tính: ô khóa chờ máy chủ, ô của dòng vừa gửi lệnh (asked), ô tìm khách và dải Làm mới (dời nguyên sang bảng mới).
+    function typingBox(asked = null) {
+      const now = document.activeElement;
+      return now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select') && !now.readOnly
+        && !now.closest('#customer-picker,#live-controls') && !asked?.contains(now) ? now : null;
+    }
+    // Bản sổ về sau một lệnh. Vẽ ngay để dòng hỏi của lệnh đó đóng; người dùng đã sang ô khác thì chỉ đóng đúng dòng đó, sổ vẽ khi rời ô.
+    const ASK_ROWS = '.month-adjustment-input,.review-prompt,.void-prompt';
+    function showAnswer(data, asked) {
+      if (asked?.contains(document.activeElement) || (!typingBox(asked) && !midway())) return renderSnapshot(data, asked);
+      if (asked?.isConnected) {
+        if (asked.dataset.edit) asked.previousElementSibling.hidden = false;   // dòng điều chỉnh cũ bị ẩn trong lúc sửa
+        (asked.closest('.pay-asking') ?? asked).remove();
+      }
+      snapshot = data;
+      paintWhenFree();
+      return true;
     }
     const inBox = () => { const now = document.activeElement; return Boolean(now && root.contains(now) && now.matches('input,textarea,select')); };
     const openInBook = () => inBox() || root.querySelector(`${BUSY_OPEN},.fee-own-input`)

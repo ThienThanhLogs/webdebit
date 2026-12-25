@@ -422,20 +422,35 @@ test('đang gõ ghi chú phiếu mà bấm Làm mới: sổ chờ, chữ còn ng
   await settled(page);
   assert.deepEqual([sent(world), await page.locator('.saved-receipt-input').inputValue()], [[], 'CK gõ dở']);
 }));
-test('phiếu đang chuyển tháng, gõ ngay ghi chú phiếu khác: sổ vẽ lại thì ô ghi Chưa lưu kèm chữ đã gõ, mở lại ô thì hết', async () => withPage(async ({ page, world, shot }) => {
+test('phiếu đang chuyển tháng, gõ ngay ghi chú phiếu khác: chuyển xong thì ô còn nguyên, gõ nốt là lưu', async () => withPage(async ({ page, world }) => {
   await edit(page, { pid: 'PH-001', field: 'date', text: '11/08/2026' });
   await page.keyboard.press('Enter');
   const reply = world.hold = later();
   await question(page).locator('.move-yes').click();
-  await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK gõ dở' });
+  const box = await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK gõ ' });
+  reply.release();
+  await settled(page);
+  assert.equal(await box.inputValue(), 'CK gõ ');
+  await page.keyboard.type('nốt');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(sent(world).map(([, body]) => body.reference ?? body.date), ['2026-08-11', 'CK gõ nốt']);
+}));
+test('phiếu đang chuyển tháng, gõ sai ngày phiếu khác rồi rời ô: sổ vẽ lại thì ô ghi Chưa lưu kèm chữ đã gõ, mở lại ô thì hết', async () => withPage(async ({ page, world, shot }) => {
+  await edit(page, { pid: 'PH-001', field: 'date', text: '11/08/2026' });
+  await page.keyboard.press('Enter');
+  const reply = world.hold = later();
+  await question(page).locator('.move-yes').click();
+  await edit(page, { pid: 'PH-002', field: 'date', text: '99/99' });
+  await page.evaluate(() => document.activeElement.blur());
   reply.release();
   await settled(page);
   const tag = page.locator('.pay-row .unsaved');
-  assert.equal(await tag.innerText(), 'Chưa lưu "CK gõ dở"');
+  assert.equal(await tag.innerText(), 'Chưa lưu "99/99"');
   // Chữ phải nhìn thấy được, không nằm khuất sau dòng phiếu bên dưới.
   assert.equal(await tag.evaluate(node => { const box = node.getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === node; }), true);
   await shot('chua-luu');
-  await receipt(page, 'PH-002', 'reference').click();
+  await receipt(page, 'PH-002', 'date').click();
   assert.equal(await tag.count(), 0);
   assert.equal(sent(world).length, 1);
 }));

@@ -4,16 +4,21 @@
 
 ## Quyết định
 
-Sổ khách, bốn luật cho hàng đợi ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)):
+Sổ khách, sáu luật cho hàng đợi ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)):
 
 1. **Câu "Chưa lưu …" ở lại** tới khi người dùng bấm ×, hoặc gõ lại đúng ô đó và lưu được. Ô khác lưu được, lệnh khác ghi xong thì câu vẫn còn;
-   tin có nút Hoàn tác thay nó thì tin đó tắt là nó hiện lại. Câu "Ghi được 1/3 giá rồi dừng …" của lượt dán cũng vậy.
+   tin có nút Hoàn tác thay nó thì tin đó tắt là nó hiện lại. Câu "Ghi được 1/3 giá rồi dừng …" của lượt dán cũng vậy. Phí
+   ở cột riêng bị từ chối mà ghi được cùng loại phí cho chuyến đó bằng khung phụ phí thì cũng là lưu được.
 2. **Máy chủ bận thì không bỏ số nào.** Web tự gửi lại đúng lệnh đó, cùng khóa, tối đa hai lần (chờ 1 giây rồi 3 giây). Vẫn bận thì đầu sổ hiện
    Thử lại, mọi số vừa gõ còn nguyên trên màn và chờ sau nút đó.
 3. **Gõ được trong lúc một lệnh khác đang ghi** (giá vừa dán, điều chỉnh cả tháng, phiếu thu, cấn trừ…). Số hiện ngay, gửi sau khi lệnh kia có kết
    quả. Lệnh kia chưa rõ kết quả thì các số này chờ sau Thử lại, đúng thứ tự.
 4. **Không gửi lệnh trên sổ người dùng chưa xem.** Bấm một lệnh lúc ô trước còn đang lưu, ô đó bị từ chối và người khác đã đổi sổ, thì lệnh không gửi.
    Màn ghi "Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại."; giá vừa dán thì "… Dán lại để xem theo số mới."
+5. **Câu "Chưa lưu …" nêu tên từng ô còn chưa lưu**, kèm số tiền đã gõ, kể cả ô bị bỏ theo một ô bị từ chối. Quá ba ô thì nêu ba ô, còn lại đếm.
+   Ô nào lưu được thì chỉ tên ô đó rời câu.
+6. **Kết quả của một lệnh không bao giờ đóng, xóa hay dời con trỏ khỏi ô đang gõ dở**, dù là lệnh nào. Dòng hỏi của chính lệnh đó tự đóng; cả sổ vẽ
+   lại khi người dùng rời ô.
 
 Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
@@ -26,17 +31,20 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   phụ phí gửi kèm lấy từ sổ lúc gửi, không phải lúc gõ. Sổ không đọc lại được thì gửi với phiên bản cũ để máy chủ từ chối, không ghi đè.
 - Lệnh kia bị từ chối vì người khác đổi sổ: các ô gõ trong lúc đó chỉ gửi khi dòng của ô còn y như lúc gõ; ô khác báo "Chưa lưu …".
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
-- Ghi xong giá vừa dán mà người dùng đã sang gõ ô khác thì con trỏ ở yên, sổ vẽ lại khi rảnh.
+- Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
+- Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
+- Chuyến vừa đổi ngày sang tháng khác mà người dùng đang gõ ô khác thì màn không nhảy sang tháng kia; dòng mờ ở tháng cũ có nút Xem.
 
 ## Lý do
 
-Cả bốn đều làm mất số hoặc ghi nhầm mà người gõ không biết: câu "Chưa lưu" bị ô sau xóa mất; máy chủ bận một nhịp là bỏ cả dãy giá; ô bị chặn vẫn mở
-nên hai số gõ liền nhau dính thành một số; lệnh đồng ý trên số cũ tự ghi trên số mới.
+Đều là chỗ làm mất số hoặc ghi nhầm mà người gõ không biết: câu "Chưa lưu" bị ô sau xóa mất; máy chủ bận một nhịp là bỏ cả dãy giá; ô bị chặn vẫn mở
+nên hai số gõ liền nhau dính thành một số; lệnh đồng ý trên số cũ tự ghi trên số mới; khoản phí ghi xong là ô
+giá đang gõ dở đóng lại, phần gõ nốt rơi ra ngoài; câu "Chưa lưu" nói tên chuyến đã lưu mà không nói tên chuyến còn thiếu.
 
 ## Ngày / nguồn
 
 25/12/2026. Tái hiện trên máy chủ giả với dữ liệu bịa. Người dùng xem nguyên nhân gốc và đồng ý sửa (phiên điều phối chuyển lời, không phải nguyên văn);
-chọn "người khác vừa đổi thì từ chối và hiện cả hai số, không ghi đè lặng lẽ".
+chọn "người khác vừa đổi thì từ chối và hiện cả hai số, không ghi đè lặng lẽ". Luật 5 và 6 thêm cùng ngày, sau khi một phiên riêng review bản đầu và tìm ra hai lỗi đó.
 
 ## Hiệu lực và giới hạn
 
@@ -45,6 +53,6 @@ người dùng xem ở máy rồi đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-di
 
 - Lệnh đang chờ mà các ô trước đều lưu được, nhưng người khác đổi sổ ngay sau ô cuối, thì vẫn gửi trên sổ vừa đọc lại.
 - `DB_UNAVAILABLE` lúc ghi nền vẫn được coi là "chưa lưu", dù hiếm khi máy chủ có thể đã ghi.
-- Điều chỉnh cả tháng hay phiếu thu ghi xong đúng lúc đang gõ dở một ô: sổ vẽ lại ngay, ô đó đóng và ghi `Chưa lưu "…"` như trước.
+- Ô trước lưu xong, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở: ô đó vẫn gửi và ghi đè. Để việc riêng "người khác đổi lúc đang gõ".
 
 - [ ] Kiểm lại 2027-01-08: đếm trong log API (chỉ đọc) số câu "Chưa lưu …" và "Sổ đang bận …" từ ngày lên web, hỏi người nhập còn lần nào mất số không.

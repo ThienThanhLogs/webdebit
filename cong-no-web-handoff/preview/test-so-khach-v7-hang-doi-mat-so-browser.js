@@ -301,3 +301,44 @@ test('thêm một khoản phụ phí rồi gõ ngay giá chuyến đó: giá g�
   const sent = body(world, 'trips/price');
   assert.deepEqual(sent.map(item => [item.trip_id, item.unit_price_vnd, item.other_fee_vnd]), [[12, '42000000', '500000']]);
 }));
+
+// ---- Câu "Chưa lưu …" nói đúng ô còn chưa lưu ----
+test('giá chuyến 11 bị từ chối, chuyến 12 bị bỏ theo: câu nêu tên cả hai kèm số; gõ lại 11 lưu được thì chỉ còn 12', async () => withPage(async ({ page, world }) => {
+  const save = await gate(page, '/api/v7/trips/price');
+  await price(page, 11).focus();
+  await key(page, '41000000');
+  await save.arrived;
+  await key(page, '42000000');
+  world.failNext = refused;
+  save.open();
+  await settled(page);
+  assert.equal(await said(page), 'Chưa lưu Đơn giá chuyến DEMU0000011 (41.000.000 đ): Đơn giá không hợp lệ. Chưa lưu Đơn giá chuyến DEMU0000012 (42.000.000 đ): nhập lại ô đó.');
+  await price(page, 11).focus();
+  await key(page, '41500000');
+  await settled(page);
+  assert.equal(await said(page), 'Chưa lưu Đơn giá chuyến DEMU0000012 (42.000.000 đ): nhập lại ô đó.');
+  await price(page, 12).focus();
+  await key(page, '42000000');
+  await settled(page);
+  assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await said(page)], [['41500000', '42000000'], '']);
+}));
+for (const [name, first] of Object.entries({ 'thêm khoản': null, 'sửa khoản có sẵn': '200000' })) {
+  test(`phí Neo ở cột riêng bị từ chối, rồi ${name} Neo ở khung phụ phí: phí đã lưu thì câu tự tắt`, async () => withPage(async ({ page, world }) => {
+    world.failNext = { error: 'FEE_INVALID', message: 'Phụ phí không hợp lệ.' };
+    await neo(page, 12).click();
+    await key(page, '300000');
+    await settled(page);
+    assert.match(await said(page), /Chưa lưu Neo của .*DEMU0000012 \(300\.000 đ\): Phụ phí không hợp lệ\./);
+    await page.locator('td.fee-other[data-fee-target="trip:12"]').click();
+    if (first) {
+      await page.locator('.fee-drawer .fee-amt').first().click();
+      await page.keyboard.press('Control+A');
+    } else {
+      await page.locator('.fee-add-type').selectOption('1');
+      await page.locator('.fee-add-amount').focus();
+    }
+    await key(page, '300000');
+    await settled(page);
+    assert.deepEqual([tripOf(world, 12).fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), await said(page)], [[[1, '300000']], '']);
+  }, world => { if (first) Object.assign(tripOf(world, 12), { other_fee_vnd: first, fee_lines: [{ id: 601, fee_type_id: 1, amount_vnd: first, note: null }] }); }));
+}
