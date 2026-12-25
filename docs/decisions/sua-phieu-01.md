@@ -32,6 +32,9 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Thử lại chạy xong không dời con trỏ khi người dùng đang ở một ô hay nút khác: dời giữa lúc gõ thì Enter lưu số còn thiếu chữ số. Giá ở sổ, ảnh và
   phiếu gửi sát nhau thì chờ nhau. Dán nhiều ảnh một lúc thì câu cuối cùng đếm đủ ảnh chưa lưu;
   ảnh đã có sẵn trong phiếu không tính là chưa lưu.
+- Đóng tab hay tải lại trang lúc hộp này hoặc hộp Ghi phiếu thu đang mở và còn chữ chưa lưu thì trình duyệt hỏi trước, như ô sửa tại chỗ. Hộp đã
+  đóng thì không hỏi, kể cả khi hộp Ghi phiếu thu còn giữ nháp: chọn rời trang là mất nháp. Trừ khi hộp Ghi phiếu thu đóng lúc phiếu đang gửi hay
+  chưa rõ kết quả: phiếu chưa vào sổ, hay ảnh chưa đính, thì vẫn hỏi.
 - "Đã thu hôm nay" (bot Hỏi đáp đọc) theo số hiện tại của phiếu.
 - Máy chủ: lệnh `edit_receipt_meta` nhận thêm số tiền (không gửi là giữ nguyên). Bảng phiếu thu tự chặn mọi đường đổi số tiền khác: thiếu
   dòng Lịch sử ghi đúng số cũ và số mới thì không đổi được.
