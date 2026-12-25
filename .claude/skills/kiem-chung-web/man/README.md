@@ -37,7 +37,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 ### Hỏi sổ
 
 - [hoi-dap](hoi-dap.md): trang hỏi bot về sổ: gõ câu hỏi, đọc câu trả lời, xem màn bảng, biểu đồ, so sánh ở ngăn phải.
-- [noi-wechat](noi-wechat.md): mỗi người tự quét mã để hỏi bot từ WeChat của mình; quản lý chọn ai được dùng.
+- [noi-wechat](noi-wechat.md): mỗi người tự nối WeChat của mình với bot, dẫn từng bước một.
 
 ### Quản trị
 
