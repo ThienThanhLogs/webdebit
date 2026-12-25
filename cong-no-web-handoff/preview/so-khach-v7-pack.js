@@ -3028,6 +3028,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   const unclearText = 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.';
   const savingText = 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.';
   const unknown = 'Chưa rõ lệnh đã lưu. Thử lại bằng cùng yêu cầu.';
+  const sent = 'Đã gửi, chờ kết quả.';   // Esc ở ô mà lệnh đã đi: không rút lại được
   // HANG-DOI-GIU-SO-01: máy chủ hết chỗ chạy (DB_BUSY) thì tự gửi lại đúng lệnh đó sau từng ấy mili giây; hết lượt thì dừng ở Thử lại.
   // Máy chủ đã tự chờ chỗ 10 giây mỗi lượt (v7_psql.py) nên không cần nhiều lượt.
   const busyWaits = [1000, 3000];
@@ -3541,8 +3542,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const notReady = () => (running ? busyText : queueActive() ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
     // Chờ hàng đợi ghi nền xong rồi mới xét. start chạy ngay trong lượt xét, không có nhịp chờ nào ở giữa, nên hai lệnh cùng chờ không cùng
     // qua cửa. agreed: afterQueue().
-    async function whenReady(start) {
+    async function whenReady(start, wanted = () => true) {
       const agreed = !queueRun || await afterQueue(), busy = notReady();
+      if (!wanted()) return undefined;
       if (agreed && busy) throw Error(busy);
       return start(agreed);
     }
@@ -3557,7 +3559,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Hợp đồng kết quả của submit (audit 19/11/2026, A02): giá trị trả về KHÔNG cho biết đã lưu — chỉ là thân lỗi khi máy chủ từ
     // chối (để hiện result.message, xét result.error), còn lại undefined (đã lưu, sổ đổi, chưa rõ). Đã lưu hay chưa: đọc
     // lastOutcome().status ('saved' | 'error' | 'stale' | 'unknown', null khi submit ném lỗi) ngay sau await, như mọi chỗ gọi.
-    async function submit(action, fields) {
+    // Ô đứng chờ kết quả (ngày chuyến sang tháng khác) biết lệnh của mình đang ở đâu: wanted() trả false là thôi, hỏi lại sau khi chờ hàng đợi;
+    // onSend(key) gọi đúng lúc lệnh đi, từ đó không rút lại được.
+    async function submit(action, fields, { wanted, onSend } = {}) {
       const asked = asking();
       outcome = null;   // trước mọi lần từ chối: kết quả của lệnh trước (hay chuỗi giá) không được đọc nhầm là của lệnh này
       // Người khác vừa đổi đúng dòng này mà màn chưa vẽ, như quick(). Xét cả trước khi chờ hàng đợi: chờ xong thì sổ có thể vừa vẽ lại, người
@@ -3579,8 +3583,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         }
         pending = { path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
           idempotency_key: key(), ...intent } };
+        onSend?.(pending.body.idempotency_key);
         return send();
-      });
+      }, wanted);
     }
     // Lệnh sổ đã lọc trường và kiểm kiểu (chung cho submit và hàng đợi ghi nền).
     function intentOf(action, fields) {
@@ -3902,7 +3907,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // CHO-GHI-01: phần gửi lệnh thẳng (không qua submit) đăng ký việc của mình; tracked bọc trình nghe sự kiện async.
       track, tracked: handler => (...args) => track(handler(...args)) };
   }
-  const api = { create, stale, unknown, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
+  const api = { create, stale, unknown, sent, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
     showCustomers: () => showCustomers(), track, idle, busyCount: () => work.size };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
@@ -5934,7 +5939,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       const input = td.querySelector('input');
       input.focus(); input.select();
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
-      let state = 'editing', askRow = null;
+      let state = 'editing', askRow = null, sentKey = null;
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn. Trả lời như câu hỏi
@@ -5968,9 +5973,8 @@ globalThis.SoKhachV7AskPrice = (() => {
         const before = findRow(kind, id);
         if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
+        const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
-          const action = kind === 'trip' ? 'tripInfo' : 'legacyEdit';
-          const fields = kind === 'trip' ? { trip_id: Number(id), field, value } : { legacy_row_id: Number(id), field, value };
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
           try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
@@ -5990,11 +5994,13 @@ globalThis.SoKhachV7AskPrice = (() => {
           });
           return;
         }
+        // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
+        // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
         state = 'saving'; input.readOnly = true;
-        const result = kind === 'trip'
-          ? await submit('tripInfo', { trip_id: Number(id), field, value })
-          : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
+        let result = await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
+        if (state === 'done') return;
+        if (sentKey && !api.outcomeOf(sentKey)) { const known = await api.afterRetry(sentKey); if (known.status === 'error') result = known.result; }
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
         state = 'done';
@@ -6018,7 +6024,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         if (down) goDown(findMark(spot));
       };
       input.addEventListener('keydown', keyEvent => {
-        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); restore(); td.focus(); return; }
+        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent') td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
@@ -6493,7 +6499,7 @@ globalThis.SoKhachV7AskPrice = (() => {
     // Lệnh ghi nền bị từ chối thì ô đã đóng: câu báo nói lại đúng chữ vừa gõ để người dùng gõ lại được.
     const label = () => (field === 'date' ? `ngày ${input.value.trim()} của ${what}`
       : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
-    let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ máy chủ · 'done': ô đã đóng
+    let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ tới lượt gửi · 'sent': đã gửi, chờ kết quả · 'done': ô đã đóng
     let ask = null;
     const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
     function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
@@ -6571,6 +6577,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value })
           : api.submit('receiptMeta', { pid, date: value });
         key = api.pendingKey();
+        state = 'sent';   // từ đây Esc không rút lại được nữa
         await sending;
       } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
       // Hỏi theo khóa của lệnh này: `lastOutcome` là của lệnh cuối, ô khác có thể vừa đổi nó.
@@ -6596,7 +6603,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     input.addEventListener('keydown', event => {
       if (event.key !== 'Escape' && event.key !== 'Enter') return;
       event.preventDefault(); event.stopPropagation();
-      if (event.key === 'Escape') close(); else save();
+      // Lệnh đã đi mà đóng ô với ngày cũ là giấu một lần chuyển tiền: ô ở lại tới khi có kết quả.
+      if (event.key !== 'Escape') save(); else if (state === 'sent') error.textContent = live.sent; else close();
       if (state === 'done') cell.focus();
     });
     input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
@@ -17360,8 +17368,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       if (number > 9223372036854775807n) throw Error('Số tiền không hợp lệ.');
       return number.toString();
     };
-    async function submit(action, fields) {
-      try { return await api.submit(action, fields); }
+    async function submit(action, fields, options) {
+      try { return await api.submit(action, fields, options); }
       catch (error) { showNotice(error.message); }
     }
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).

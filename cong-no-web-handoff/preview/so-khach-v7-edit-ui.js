@@ -73,7 +73,7 @@
       const input = td.querySelector('input');
       input.focus(); input.select();
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
-      let state = 'editing', askRow = null;
+      let state = 'editing', askRow = null, sentKey = null;
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn. Trả lời như câu hỏi
@@ -107,9 +107,8 @@
         const before = findRow(kind, id);
         if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
+        const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
-          const action = kind === 'trip' ? 'tripInfo' : 'legacyEdit';
-          const fields = kind === 'trip' ? { trip_id: Number(id), field, value } : { legacy_row_id: Number(id), field, value };
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
           try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
@@ -129,11 +128,13 @@
           });
           return;
         }
+        // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
+        // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
         state = 'saving'; input.readOnly = true;
-        const result = kind === 'trip'
-          ? await submit('tripInfo', { trip_id: Number(id), field, value })
-          : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
+        let result = await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
+        if (state === 'done') return;
+        if (sentKey && !api.outcomeOf(sentKey)) { const known = await api.afterRetry(sentKey); if (known.status === 'error') result = known.result; }
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
         state = 'done';
@@ -157,7 +158,7 @@
         if (down) goDown(findMark(spot));
       };
       input.addEventListener('keydown', keyEvent => {
-        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); restore(); td.focus(); return; }
+        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent') td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người

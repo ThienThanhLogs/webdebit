@@ -30,6 +30,9 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.
 - Đang chuyển tháng mà mất mạng thì ô khóa, giữ ngày vừa gõ. Thử lại xong thì ô đóng, hoặc mở ra kèm lý do nếu bị từ chối.
+- **Bấm Chuyển rồi Esc: một luật cho ngày chuyến, ngày dòng sổ gốc, "Lấy theo Sheet", ngày phiếu và ngày cấn trừ** (26/12/2026, thẻ v395).
+  Lệnh chưa gửi, vì còn chờ ô trước lưu xong: Esc là thôi, không gửi gì. Lệnh đã gửi, kể cả đang mất mạng: không rút lại được, ô ở lại, ghi
+  "Đã gửi, chờ kết quả." rồi hiện đúng kết quả. Trước đó ô ngày chuyến hiện lại ngày cũ mà chuyến vẫn sang tháng kia, không câu báo nào.
 - Đồng ý chuyển tháng mà ô sửa trước đó bị từ chối, hay người khác vừa đổi đúng ngày này, thì không gửi lệnh chuyển và nói rõ là chưa lưu.
 - Máy chủ từ chối khi ô đã đóng thì câu báo nói lại đúng chữ vừa gõ. Sổ phải vẽ lại lúc đang gõ dở thì phiếu ghi `Chưa lưu "…"`.
 - Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác. Rời ô bằng cách bấm ⋯ thì sổ chờ menu đóng mới vẽ lại.

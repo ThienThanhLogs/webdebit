@@ -67,6 +67,7 @@
   const unclearText = 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.';
   const savingText = 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.';
   const unknown = 'Chưa rõ lệnh đã lưu. Thử lại bằng cùng yêu cầu.';
+  const sent = 'Đã gửi, chờ kết quả.';   // Esc ở ô mà lệnh đã đi: không rút lại được
   // HANG-DOI-GIU-SO-01: máy chủ hết chỗ chạy (DB_BUSY) thì tự gửi lại đúng lệnh đó sau từng ấy mili giây; hết lượt thì dừng ở Thử lại.
   // Máy chủ đã tự chờ chỗ 10 giây mỗi lượt (v7_psql.py) nên không cần nhiều lượt.
   const busyWaits = [1000, 3000];
@@ -580,8 +581,9 @@
     const notReady = () => (running ? busyText : queueActive() ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
     // Chờ hàng đợi ghi nền xong rồi mới xét. start chạy ngay trong lượt xét, không có nhịp chờ nào ở giữa, nên hai lệnh cùng chờ không cùng
     // qua cửa. agreed: afterQueue().
-    async function whenReady(start) {
+    async function whenReady(start, wanted = () => true) {
       const agreed = !queueRun || await afterQueue(), busy = notReady();
+      if (!wanted()) return undefined;
       if (agreed && busy) throw Error(busy);
       return start(agreed);
     }
@@ -596,7 +598,9 @@
     // Hợp đồng kết quả của submit (audit 19/11/2026, A02): giá trị trả về KHÔNG cho biết đã lưu — chỉ là thân lỗi khi máy chủ từ
     // chối (để hiện result.message, xét result.error), còn lại undefined (đã lưu, sổ đổi, chưa rõ). Đã lưu hay chưa: đọc
     // lastOutcome().status ('saved' | 'error' | 'stale' | 'unknown', null khi submit ném lỗi) ngay sau await, như mọi chỗ gọi.
-    async function submit(action, fields) {
+    // Ô đứng chờ kết quả (ngày chuyến sang tháng khác) biết lệnh của mình đang ở đâu: wanted() trả false là thôi, hỏi lại sau khi chờ hàng đợi;
+    // onSend(key) gọi đúng lúc lệnh đi, từ đó không rút lại được.
+    async function submit(action, fields, { wanted, onSend } = {}) {
       const asked = asking();
       outcome = null;   // trước mọi lần từ chối: kết quả của lệnh trước (hay chuỗi giá) không được đọc nhầm là của lệnh này
       // Người khác vừa đổi đúng dòng này mà màn chưa vẽ, như quick(). Xét cả trước khi chờ hàng đợi: chờ xong thì sổ có thể vừa vẽ lại, người
@@ -618,8 +622,9 @@
         }
         pending = { path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
           idempotency_key: key(), ...intent } };
+        onSend?.(pending.body.idempotency_key);
         return send();
-      });
+      }, wanted);
     }
     // Lệnh sổ đã lọc trường và kiểm kiểu (chung cho submit và hàng đợi ghi nền).
     function intentOf(action, fields) {
@@ -941,7 +946,7 @@
       // CHO-GHI-01: phần gửi lệnh thẳng (không qua submit) đăng ký việc của mình; tracked bọc trình nghe sự kiện async.
       track, tracked: handler => (...args) => track(handler(...args)) };
   }
-  const api = { create, stale, unknown, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
+  const api = { create, stale, unknown, sent, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
     showCustomers: () => showCustomers(), track, idle, busyCount: () => work.size };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;

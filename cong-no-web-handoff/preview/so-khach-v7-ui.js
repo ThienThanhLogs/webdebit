@@ -650,8 +650,8 @@
       if (number > 9223372036854775807n) throw Error('Số tiền không hợp lệ.');
       return number.toString();
     };
-    async function submit(action, fields) {
-      try { return await api.submit(action, fields); }
+    async function submit(action, fields, options) {
+      try { return await api.submit(action, fields, options); }
       catch (error) { showNotice(error.message); }
     }
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).
