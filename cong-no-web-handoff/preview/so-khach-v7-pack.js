@@ -3659,7 +3659,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(), queueDone: () => Promise.resolve(queueRun), refusals: () => refusals,
-      settle: () => Promise.allSettled([inflight, running, queueRun, reloading]).then(() => {}),
+      settle: ({ sheet = true } = {}) => Promise.allSettled([inflight, running, queueRun, sheet && reloading]).then(() => {}),   // sheet: false thì không chờ lần đọc màu Sheet ở nền
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình
       // Chuỗi đang ghi (không phải chưa rõ kết quả): đầu sổ báo tiến độ thay cho nút Thử lại.
@@ -8299,7 +8299,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
   // Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán
   // lại thì dễ mất ảnh.
   async function send(pid, item, again = true) {
-    while (api.saving() || api.sending() || api.progress()?.running) await api.settle();   // đang ghi lệnh khác: chờ xong rồi gửi
+    while (api.saving() || api.sending() || api.progress()?.running) await api.settle({ sheet: false });   // đang ghi lệnh khác: chờ xong rồi gửi
     if (api.hasPending()) return { status: 'blocked' };
     const sending = submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 }), key = api.pendingKey();
     await sending;
@@ -13292,6 +13292,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     state = next;
     for (const node of box.querySelectorAll('.entry-form :is(input,button),.edit-close')) node.disabled = next !== 'form' && !(node.matches('.edit-close') && next !== 'sending');
     paint();
+    // Khóa ô làm con trỏ rơi ra ngoài hộp, Esc hết tác dụng: đưa về khung hộp, không về nút Lưu để Enter đang giữ không lưu luôn.
+    if (next !== 'sending' && document.activeElement === document.body) box.focus({ preventScroll: true });
   }
   // Sổ vừa đọc lại: ô chưa đụng tới theo số mới của phiếu, ô đang sửa giữ chữ đã gõ. Trả true khi phiếu đã khác bản đang so, để không ghi đè
   // điều người dùng chưa thấy.
@@ -13396,6 +13398,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     theirs = new Set();
     box = document.createElement('div');
     box.className = 'entry-drawer edit-receipt';
+    box.tabIndex = -1;
     box.hidden = true;
     for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'edit-receipt-title']]) box.setAttribute(name, value);
     box.innerHTML = html();

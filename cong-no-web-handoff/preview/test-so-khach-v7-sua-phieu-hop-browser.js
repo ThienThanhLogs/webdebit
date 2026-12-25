@@ -608,7 +608,7 @@ test('đang chờ để lưu mà nơi khác vừa ghi phiếu giống: hộp h�
   assert.equal(world.receipts[0].amount_vnd, '9000000');
 }));
 
-test('Lưu không chờ lần đọc màu Sheet ở nền', async () => withPage(async ({ page, world }) => {
+test('Lưu và ảnh không chờ lần đọc màu Sheet ở nền', async () => withPage(async ({ page, world }) => {
   const sheet = later();
   let held = 0;
   await page.route(url => isBook(url) && !url.searchParams.has('book'), async route => { held += 1; await sheet.done; await route.fallback(); });
@@ -620,17 +620,22 @@ test('Lưu không chờ lần đọc màu Sheet ở nền', async () => withPage
   await priceThenPhotoThenSave(page);
   await gone(page);
   assert.equal(world.receipts[0].amount_vnd, '9000000');
+  await until('ảnh cũng không chờ', () => world.images.length === 1);
   sheet.release();
   await settled(page);
 }));
 
-test('đang chờ để lưu mà sổ không đọc lại được: hộp bảo tải lại trang, chưa gửi phiếu', async () => withPage(async ({ page, world }) => {
+test('đang chờ để lưu mà sổ không đọc lại được: hộp bảo tải lại trang, chưa gửi phiếu; Esc đóng được', async () => withPage(async ({ page, world }) => {
+  // Lần đọc màu Sheet của giá mà về sau lúc ảnh bị từ chối thì trả lại sổ cũ, hộp có sổ để gửi: chặn từ đầu cho ca này luôn như nhau.
+  await page.route(url => isBook(url) && !url.searchParams.has('book'), route => route.abort('connectionreset'));
   await priceThenPhotoThenSave(page, async route => {
     await page.route(isBook, book => book.abort('connectionreset'));
     await route.fulfill({ status: 409, json: { error: 'STALE_LEDGER', message: 'Lý do thử.' } });
   });
   await said(page, 'Không tải được sổ mới nên chưa lưu. Tải lại trang rồi sửa lại phiếu.');
   assert.deepEqual(sent(world).map(([path]) => path), ['trips/price']);
+  await page.keyboard.press('Escape');
+  await gone(page);
 }));
 
 test('đang gõ số lúc Thử lại chạy xong: con trỏ ở yên, Enter lưu đúng số đã gõ hết', async () => withPage(async ({ page, world }) => {

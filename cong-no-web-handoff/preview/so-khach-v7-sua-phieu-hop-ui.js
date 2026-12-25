@@ -107,6 +107,8 @@
     state = next;
     for (const node of box.querySelectorAll('.entry-form :is(input,button),.edit-close')) node.disabled = next !== 'form' && !(node.matches('.edit-close') && next !== 'sending');
     paint();
+    // Khóa ô làm con trỏ rơi ra ngoài hộp, Esc hết tác dụng: đưa về khung hộp, không về nút Lưu để Enter đang giữ không lưu luôn.
+    if (next !== 'sending' && document.activeElement === document.body) box.focus({ preventScroll: true });
   }
   // Sổ vừa đọc lại: ô chưa đụng tới theo số mới của phiếu, ô đang sửa giữ chữ đã gõ. Trả true khi phiếu đã khác bản đang so, để không ghi đè
   // điều người dùng chưa thấy.
@@ -211,6 +213,7 @@
     theirs = new Set();
     box = document.createElement('div');
     box.className = 'entry-drawer edit-receipt';
+    box.tabIndex = -1;
     box.hidden = true;
     for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'edit-receipt-title']]) box.setAttribute(name, value);
     box.innerHTML = html();

@@ -196,7 +196,7 @@
   // Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán
   // lại thì dễ mất ảnh.
   async function send(pid, item, again = true) {
-    while (api.saving() || api.sending() || api.progress()?.running) await api.settle();   // đang ghi lệnh khác: chờ xong rồi gửi
+    while (api.saving() || api.sending() || api.progress()?.running) await api.settle({ sheet: false });   // đang ghi lệnh khác: chờ xong rồi gửi
     if (api.hasPending()) return { status: 'blocked' };
     const sending = submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 }), key = api.pendingKey();
     await sending;
