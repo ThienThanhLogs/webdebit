@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho đối chiếu Sheet và Làm mới trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, viewMonth, reload, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, tripCell, posts, viewMonth, reload, settled } = require('./so-khach-v7-browser-world');
 test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ giá trống ngoài công nợ', async () => withPage(async ({ page, world, shot }) => {
   // Chuyến mới ở tháng hiện tại, dòng lệch ở tháng 9 (đang xem): mỗi tháng một màn (SO-GON-05).
   await viewMonth(page, clock);
@@ -205,6 +205,60 @@ test('BO-KHOA-THANG-01: lệch shipper ở tháng máy thấy khóa: Lấy Sheet
       origin: 'Nơi A', destination: 'Nơi B', existing_kind: 'trip', existing_id: 11, changed_fields: ['shipper'], existing_values: { shipper: null } },
   ] };
 }));
+// Chuyến còn khung "khác Sheet" đổi ngày sang tháng khác: tháng cũ giữ dòng mờ "đã chuyển sang tháng", và khung đó vẫn phải tìm đúng dòng
+// chuyến, không nhầm sang nút Xem của dòng mờ. Lệnh vừa lưu xong thì trang còn giữ bản đối chiếu cũ, nên chỉ lệch ngày cũng gặp.
+const moveTo8 = {
+  'gõ ngày ở ô': async page => {
+    await tripCell(page, 'event_date').click();
+    await page.locator('.info-input').fill('5/8/2026');
+    await page.keyboard.press('Enter');
+    await page.locator('.move-yes').click();
+  },
+  'Lấy theo Sheet': async page => {
+    await page.locator('[data-row="trip-11"] .sheet-diff').first().click();
+    await page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]').click();
+    await page.locator('.move-yes').click();
+  },
+};
+const sheetInMonth8 = (world, fields = ['event_date', 'booking']) => {
+  dateBookingConflict(world);
+  Object.assign(world.sheetSync.items[0], { event_date: '2026-08-05', changed_fields: fields });
+};
+for (const [how, fields] of [['gõ ngày ở ô', ['booking']], ['Lấy theo Sheet', ['event_date', 'booking']], ['Lấy theo Sheet', ['event_date']]]) {
+  test(`chuyến khác Sheet (${fields.join(', ')}) sang tháng khác bằng ${how}: sổ theo chuyến sang tháng mới, dòng vàng`, async () => withPage(async ({ page, world }) => {
+    await moveTo8[how](page);
+    await page.locator('#thang-2026-08 tr.moved[data-row="trip-11"]').waitFor();
+    await settled(page);
+    assert.deepEqual(posts(world).map(([path, body]) => [path, body.trip_id, body.field, body.value]), [['/api/v7/trips/info', 11, 'event_date', '2026-08-05']]);
+    assert.equal(await page.locator('.month-chip[aria-current="true"]').getAttribute('data-month'), '2026-08');
+    assert.equal(await page.locator('.live-notice').isVisible(), false);
+    // Về tháng cũ: dòng mờ vẽ đủ, nút Xem không bị tô như dòng khác Sheet và vẫn đưa tới chuyến.
+    await viewMonth(page, '2026-09');
+    assert.equal(await page.locator('.ghost .sheet-diff, .ghost .sheet-conflict').count(), 0);
+    await page.locator('#thang-2026-09 .ghost-go').click();
+    await page.locator('#thang-2026-08 tr.moved[data-row="trip-11"]').waitFor();
+  }, world => sheetInMonth8(world, fields)));
+}
+// Lần vẽ dừng giữa chừng thì khung Phụ phí (nằm ngoài bảng) không được vẽ lại: máy chủ từ chối xóa mà khung vẫn ghi như đã xóa.
+test('tháng cũ còn dòng mờ của chuyến khác Sheet: máy chủ từ chối xóa phụ phí thì khung Phụ phí hiện lại khoản đó', async () => withPage(async ({ page, world }) => {
+  await moveTo8['gõ ngày ở ô'](page);
+  await settled(page);
+  await viewMonth(page, '2026-09');
+  const amounts = () => page.locator('.fee-drawer .fee-amt').allInnerTexts();
+  await page.locator('td.fee-other[data-fee-target="trip:12"]').click();
+  assert.deepEqual(await amounts(), ['200.000']);
+  world.failNext = { error: 'INVALID_FEE', message: 'Máy chủ từ chối.' };
+  await page.locator('.fee-drawer .fee-del').click();
+  await settled(page);
+  assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu lệnh xóa Bảo hiểm của DEMU7654321/);
+  assert.deepEqual(world.trips.find(trip => trip.id === 12).fee_lines.map(line => line.amount_vnd), ['200000'], 'sổ vẫn còn khoản này');
+  assert.deepEqual(await amounts(), ['200.000']);
+}, world => {
+  sheetInMonth8(world, ['booking']);
+  world.trips.push({ ...world.trips[0], id: 12, container: 'DEMU7654321', event_date: '2026-09-16', booking: null, unit_price_vnd: '1000000', amount_vnd: '1200000',
+    fee_lines: [{ id: 599, fee_type_id: 4, amount_vnd: '200000', note: null }] });
+}));
+
 test('Làm mới đọc Sheet ngay: đang lấy → xong thì tải lại sổ; đang nhập thì không gửi; lỗi báo chưa lấy được', async () => withPage(async ({ page, world, shot }) => {
   const old = '2026-10-28T04:45:00Z', fresh = '2026-10-28T04:52:00Z';
   let state = 'idle';
@@ -311,6 +365,32 @@ test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ
   await goneTag(page).waitFor();
 }, world => removedTrip(world)));
 
+// HANG-DOI-GIU-SO-01: nút gửi lệnh thẳng hỏi cùng một cửa với mọi lệnh khác.
+for (const [name, press, path] of [
+  ['Giữ chuyến', async page => (await goneMenu(page)).locator('[data-act="keep"]').click(), '/api/v7/sheet/tasks/keep'],
+  ['Duyệt', page => page.locator('tr.sheet-new .sheet-row-approve').click(), '/api/v7/sheet/approve'],
+]) test(`${name} lúc giá vừa gõ còn đang lưu: chưa gửi, nói chờ; lưu xong bấm lại thì gửi`, async () => withPage(async ({ page, world }) => {
+  let open, come;
+  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  await page.route('**/api/v7/trips/price', async route => { come(); await held; await route.fallback(); });
+  const sent = () => posts(world).filter(([url]) => url === path).length;
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').focus();
+  await page.keyboard.type('51000000');
+  await page.keyboard.press('Enter');
+  await arrived;
+  await page.keyboard.press('Escape');
+  await press(page);
+  await page.locator('.live-notice', { hasText: 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.' }).waitFor({ timeout: 3000 });
+  assert.equal(sent(), 0);
+  open();
+  await settled(page);
+  await press(page);
+  await settled(page);
+  assert.equal(sent(), 1);
+}, world => {
+  removedTrip(world);
+  Object.assign(world.sheetSync, { new_count: 1, items: [{ sync_state: 'NEW', source_row: 5, book_match: 'COMMODITY_UNKNOWN', event_date: '2026-09-20', container: 'NEWU1234567', carrier: 'WH', origin: 'A', destination: 'B' }] });
+}));
 test('Giữ chuyến mà mất mạng: gửi lại đúng lệnh cũ, không thành hai lệnh', async () => withPage(async ({ page, world }) => {
   const sent = [];
   await page.route('**/api/v7/sheet/tasks/keep', route => { sent.push(route.request().postDataJSON()); return sent.length === 1 ? route.abort() : route.fallback(); });

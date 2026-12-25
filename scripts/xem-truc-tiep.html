@@ -155,7 +155,8 @@ async function refresh() {
   document.title = `Xem trực tiếp · ${info.branch}`;
 }
 
-function open(wanted) {
+// Không đặt tên `open`: trùng window.open của trình duyệt, CodeQL tưởng mã màn trên địa chỉ được mở như một đường link.
+function openScreen(wanted) {
   const [id, nguon] = wanted.split('/');
   fill(id);
   chosen.nguon = info.web && nguon !== 'gia' ? 'that' : 'gia';
@@ -171,19 +172,19 @@ for (const group of Object.keys(chosen)) {
   $(group).addEventListener('click', event => {
     const value = event.target.dataset.v;
     if (!value || value === chosen[group]) return;
-    if (group === 'nguon') return open(`${$('man').value}/${value}`);
+    if (group === 'nguon') return openScreen(`${$('man').value}/${value}`);
     chosen[group] = value;
     if (group === 'ban' && chosen.nguon === 'that' && frames[value]?.dataset.o !== here) load(value);
     draw();
   });
 }
-$('man').addEventListener('change', () => open(`${$('man').value}/${chosen.nguon}`));
-addEventListener('hashchange', () => open(location.hash.slice(1)));
+$('man').addEventListener('change', () => openScreen(`${$('man').value}/${chosen.nguon}`));
+addEventListener('hashchange', () => openScreen(location.hash.slice(1)));
 addEventListener('resize', draw);
 
 const lost = () => { $('tin').textContent = 'Mất kết nối với máy chủ xem thử'; };
 refresh().then(() => {
-  open(location.hash.slice(1));
+  openScreen(location.hash.slice(1));
   const source = new EventSource('/doi');
   // "sau": vừa lưu file ở máy. "web": web thật hay main vừa có bản mới, cả hai bản đều đổi.
   source.onmessage = event => refresh().then(() => {

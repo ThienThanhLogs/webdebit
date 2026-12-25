@@ -81,7 +81,7 @@ class FakeClient:
 class AnswererTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.budget = budget.Budget(self.dir / "budget.json", cap_usd=3)
 
     def answer(self, client, question="khách A còn nợ bao nhiêu", user=ADMIN, opener=None):
@@ -124,6 +124,24 @@ class AnswererTests(unittest.TestCase):
         self.assertIn("Hỏi: [An] khách A còn nợ?", sent)
         self.assertEqual(model.books_said(out.footer), "Sổ đã nói: Khách A (sổ 7) · số hiện tại")
         self.assertNotIn("350", model.books_said(out.footer))
+
+    def test_a_name_that_matches_no_ledger_is_said_back_but_never_with_an_amount(self):
+        """Chạy cả vòng: bộ kiểm chỉ biết tên nào tìm chưa ra qua cổng chọn sổ, nên đứt một mắt nối là câu thành "Chưa chắc"."""
+        ask, look = "951 chuoi còn nợ bao nhiêu", tool_use(("tim_khach", {"ten": "951 chuoi"}), ("danh_sach_khach", {"toi_da": 1}))
+        out = self.answer(FakeClient(look, final('Không có sổ nào khớp "951 chuối".')), ask)
+        self.assertEqual((out.outcome, out.body, out.problems), ("answered", 'Không có sổ nào khớp "951 chuối".', []))
+        other = '"951 chuối" còn nợ {t2.khach.0.no_vnd}.'
+        client = FakeClient(look, final(other), final(other))
+        self.assertEqual(self.answer(client, ask).outcome, "not_sure")
+        self.assertIn("không nêu số tiền nào", client.requests[-1]["messages"][-1]["content"])
+
+    def test_a_failed_question_already_left_behind_is_not_shown_as_waiting(self):
+        client = FakeClient(final("Bạn hỏi khách nào?"), final("Bạn hỏi khách nào?"))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                  link_base="https://web.example", clock=lambda: NOW)
+        for history, waits in (([("khách A nợ?", ""), ("khách B nợ?", "đáp")], False), ([("khách B nợ?", "đáp"), ("khách A nợ?", "")], True)):
+            answerer.answer(ADMIN, "tháng trước thì sao", history)
+            self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
 
     def test_typed_number_is_sent_back_once_then_fixed(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách nợ 351.000.000 đ."), final("Khách nợ {t1.no_vnd}."))
@@ -340,7 +358,7 @@ class FakeWriter:
 
 class ServiceAnswerTests(unittest.TestCase):
     def test_question_goes_to_the_answerer_and_reply_is_sent_and_logged(self):
-        base = Path(tempfile.mkdtemp())
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5")
         answerer = NS(answer=lambda user, text, history: model.Answer(f"Đã tra: {text}", "answered", tools=["no_khach"], cost_nano_usd=5))
@@ -363,7 +381,7 @@ class ServiceAnswerTests(unittest.TestCase):
 
     def test_queue_is_bounded_and_a_question_that_waited_too_long_is_not_answered(self):
         """F9: tối đa 3 câu chờ mỗi người, câu thứ tư được nhờ đợi; câu chờ quá 10 phút thì nhờ hỏi lại, không gọi model."""
-        base = Path(tempfile.mkdtemp())
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5")
         clock = [NOW]
@@ -396,7 +414,7 @@ class ServiceAnswerTests(unittest.TestCase):
         self.assertEqual((counts["busy"], counts["late_queued"]), (1, 1))
 
     def test_context_keeps_answered_turns_for_two_hours_and_moi_clears_it(self):
-        base = Path(tempfile.mkdtemp())
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5")
         calls = []
@@ -433,7 +451,7 @@ class ServiceAnswerTests(unittest.TestCase):
 
     def test_daily_tool_check_lists_broken_tools_in_status(self):
         tools.reset_cache()
-        base = Path(tempfile.mkdtemp())
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state", release_link=base / "cur")
         service = brain.Service(cfg, {"1111": ADMIN}, core.Memory(), clock=lambda: NOW)
         service.api = webapi.WebApi(opener=SelfCheckOpener())

@@ -2,7 +2,6 @@
 
 import http.client
 import os
-import shutil
 import socket
 import sys
 import tempfile
@@ -84,8 +83,7 @@ class InheritedSocketsTest(unittest.TestCase):
 @unittest.skipUnless(hasattr(socket, "send_fds") and hasattr(socket, "AF_UNIX"), "send_fds chỉ có trên Unix")
 class KeepInSystemdTest(unittest.TestCase):
     def notify_socket(self) -> tuple[socket.socket, str]:
-        folder = tempfile.mkdtemp()
-        self.addCleanup(lambda: shutil.rmtree(folder, ignore_errors=True))
+        folder = self.enterContext(tempfile.TemporaryDirectory())
         path = os.path.join(folder, "notify")
         receiver = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         receiver.bind(path)

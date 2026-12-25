@@ -24,12 +24,14 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 - Trang **không cộng trừ tiền**. Thành tiền và số tổng luôn lấy từ máy chủ. Trong lúc chờ, ô Thành tiền của dòng vừa sửa hiện "…", không tính tạm.
 - Một lệnh trong hàng đợi bị máy chủ từ chối (sổ vừa đổi, tháng khóa, sai dữ liệu…) thì hàng đợi dừng:
   - Các ô chưa lưu về ngay số máy chủ xác nhận lần cuối, rồi web đọc lại sổ.
-  - Web báo rõ ô nào chưa lưu và vì sao. Các ô đã gõ sau ô đó, trước khi máy chủ trả lời, cũng chưa lưu, và web nói rõ bao nhiêu ô.
-  - Ô gõ trong lúc sổ đang đọc lại vẫn nhận, gửi sau khi đọc xong; câu "Chưa lưu …" ở lại, không bị "Đã lưu." của các ô này che, và hiện lại sau khi mất mạng rồi Thử lại xong. Sổ đọc về do người khác vừa đổi thì chỉ gửi ô của dòng còn y như lúc gõ, ô còn lại đếm vào câu báo; lệnh xóa khoản phụ phí khi đó không gửi, các ô gõ sau nó cũng không ([`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md) (5)).
+  - Web báo rõ ô nào chưa lưu và vì sao. Các ô đã gõ sau ô đó, trước khi máy chủ trả lời, cũng chưa lưu, và web nêu tên từng ô kèm số tiền đã gõ (quá ba ô thì đếm phần còn lại).
+  - Ô gõ trong lúc sổ đang đọc lại vẫn nhận, gửi sau khi đọc xong; câu "Chưa lưu …" ở lại tới khi bấm × hoặc chính ô đó lưu được, kể cả qua các lượt ghi sau ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Sổ đọc về do người khác vừa đổi thì chỉ gửi ô của dòng còn y như lúc gõ, ô còn lại nêu trong câu báo; lệnh xóa khoản phụ phí khi đó không gửi, các ô gõ sau nó cũng không ([`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md) (5)).
 - Số phiên bản luôn đi cùng nội dung sổ: ô lưu xong thì bản đang giữ có cả ô đó lẫn phiên bản mới. Lượt đọc cũ hơn về muộn thì bỏ.
 - Mất mạng hoặc chưa rõ kết quả: giữ nguyên lệnh đó với cùng khóa idempotency, đầu sổ hiện nút "Thử lại thao tác vừa gửi". Thử lại sẽ gửi lại lệnh đó rồi đi tiếp phần còn lại, như chuỗi dán giá (GIA-O-01 B).
+- Máy chủ bận (`DB_BUSY`, lệnh chưa tới DB): tự gửi lại y nguyên lệnh đó, cùng khóa, tối đa hai lần; vẫn bận thì như mất mạng, giữ cả hàng đợi chờ Thử lại. Lỗi khác không tự gửi lại.
+- Lệnh không đi hàng đợi (dán giá, phiếu thu, điều chỉnh tháng, cấn trừ…) đang gửi: ô gõ lúc đó vẫn nhận và hiện ngay, gửi sau lệnh ấy với phiên bản nó để lại. Lệnh ấy chưa rõ kết quả thì các ô chờ sau Thử lại. Trong lúc chờ mà người khác đổi sổ thì chỉ gửi ô của dòng còn y như lúc gõ, kể cả khi màn đã đọc lại sổ giữa chừng (hộp Xóa chuyến, khung phụ phí PS).
 - Trong lúc hàng đợi còn lệnh, sổ không tự đọc lại mỗi 60 giây. Nếu một lần đọc lại xen vào, các ô chưa ghi xong vẫn giữ giá trị vừa gõ, không nháy về số cũ.
-- Thao tác khác (ghi phiếu thu, khóa tháng, dán giá…) chờ hàng đợi xong rồi mới gửi, không còn báo "Còn thao tác chưa rõ kết quả".
+- Thao tác khác (ghi phiếu thu, khóa tháng, dán giá…) chờ hàng đợi xong rồi mới gửi, không còn báo "Còn thao tác chưa rõ kết quả". Lệnh trước còn đang gửi hay sổ đang đọc lại sau lệnh đó, hoặc còn ô đã gõ mà chưa gửi, thì không lệnh nào bắt đầu: màn báo "Thao tác trước còn đang lưu. Chờ xong rồi bấm lại." Trong lúc chờ, một ô bị từ chối và sổ đã bị người khác đổi thì lệnh đó không gửi, màn nói rõ và người dùng bấm lại trên số mới; ô bị từ chối mà sổ không ai đổi thì vẫn gửi ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (4)). Một chỗ quyết định chung: `afterQueue` trong `so-khach-v7-api.js`.
 - Hộp Debit note chờ hàng đợi xong và sổ đọc lại rồi mới dựng chứng từ (nối với bản sửa #421).
 
 ## Ngoài phạm vi (giữ đường cũ: chờ máy chủ rồi mới hiện)
@@ -58,6 +60,7 @@ Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete
 - [x] Trình duyệt: mất mạng ở lệnh giữa thì có nút Thử lại; bấm thì ghi nốt, không trùng lệnh.
 - [x] Trình duyệt: Debit note mở trong lúc đang lưu thì ra số sau khi lưu (`test-so-khach-v7-go-la-sua-browser.js`, từ #421, nay chạy qua hàng đợi).
 - [x] Trình duyệt: ghi phiếu thu trong lúc hàng đợi còn lệnh thì chờ hàng đợi xong rồi gửi, không báo "chưa rõ kết quả".
+- [x] Trình duyệt và unit (`test-so-khach-v7-hang-doi-mat-so-browser.js`, `test-so-khach-v7-hang-doi-ghi-nen.js`; thao tác ngẫu nhiên, hạt cố định: `test-so-khach-v7-hang-doi-ngau-nhien.js`): các luật của `HANG-DOI-GIU-SO-01`, thêm mất mạng giữa chừng, bấm Thử lại hai lần, đóng trang lúc còn ô chờ, giá gõ lúc phụ phí cùng chuyến đang ghi. Luật 6 ở `test-so-khach-v7-tra-loi-giu-o-browser.js`: năm lệnh ghi xong lúc đang gõ dở bảy loại ô; câu hỏi chuyển tháng, giá lạ còn mở lúc sổ về; người khác đổi, xóa đúng chuyến đang hỏi.
 - [ ] `npm run check` xanh. Đo lại trên `hao` sau triển khai: thời gian từ Enter tới khi ô hiện số mới.
 
 ## Sửa mất hàng đợi khi rời trang (1/12/2026)

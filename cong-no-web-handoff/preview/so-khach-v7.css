@@ -101,12 +101,17 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-close:hover{background:var(--col-head)}.fee-del:is(:hover,:focus-visible){background:var(--critical-soft);color:var(--critical)}
 .fee-add td{height:44px}
 .fee-add button{display:block;width:100%;height:34px;padding:0;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
-.fee-add button:disabled{opacity:.5;cursor:wait}
 /* Ô gõ tên loại mới: mũi tên ở đúng chỗ mũi tên của danh sách, bấm là quay lại danh sách. */
 .fee-naming{position:relative;display:block}.fee-lines .fee-add-name{padding-right:28px}
 .fee-add .fee-add-back{position:absolute;inset:1px 1px 1px auto;display:grid;place-items:center;width:26px;height:auto;border:0;background:none;color:var(--ink)}
 .fee-add-back:hover{background:var(--col-head)}.fee-add-back svg{width:16px;height:16px;stroke-width:2.4}
 .fee-error{margin:4px 9px;color:var(--critical-ink);font-weight:600}.fee-error:empty{display:none}
+/* Khoản đã Enter: "đang lưu" ở chỗ thùng rác, chưa rõ đã lưu thì chỗ đó là nút Thử lại. Câu báo khoản không lưu được có × để bỏ. */
+.fee-wait{display:block;color:var(--ink-2);font-size:13px;text-align:center;white-space:nowrap}
+.fee-retry{display:block;width:64px;height:34px;padding:0;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.fee-retry:disabled{opacity:.5;cursor:wait}
+.fee-refused{display:flex;align-items:center;gap:4px}.fee-refused .fee-error{flex:1}
+.fee-dismiss{display:grid;place-items:center;width:40px;height:34px;margin-right:2px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}.fee-dismiss:hover{background:var(--col-head)}
 .fee-info{padding:8px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink);font-weight:600}
 .fee-muted{color:var(--ink-3);font-size:13px}
 .fee-confirm{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
@@ -229,7 +234,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-wide .dn4-table{display:block;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}.dn4-table:focus{outline:0}
 .dn4-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .dn4-table :is(th,td){height:34px;background:#fff;padding:0 clamp(8px,4vw - 44px,12px);border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}
-.dn4-table :is(th,td).cn-money{text-align:right}.dn4-table .is-long{min-width:150px;padding-block:4px;white-space:normal}
+.dn4-table :is(th,td).cn-money{text-align:right}.dn4-table .is-long{min-width:150px;padding-block:4px;white-space:normal}.dn4-table .is-extra td[colspan]{white-space:normal}
 .dn4-table :is(th,td):first-child{width:1%;padding-left:24px;color:var(--ink-3);text-align:right}.dn4-table :is(th,td):last-child{padding-right:24px}
 .dn4-table thead th{position:sticky;top:0;z-index:1;height:36px;border-color:var(--line);background:var(--col-head);color:var(--ink-2);font-size:13px;font-weight:600}.dn4-table thead .cn-money{white-space:normal}
 .dn4-table i{margin-left:6px;color:var(--ink-3);font-style:normal;white-space:nowrap}.dn4-table .is-extra td{background:var(--zebra)}
@@ -242,6 +247,17 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-thieu{padding:1px 8px;border:1px solid var(--warning-line);border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:400}
 .is-wide .dn4-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;min-height:40px;padding:8px 24px;border-top:1px solid var(--line);background:var(--zebra);color:var(--ink-2);font-size:13px}
 .dn4-foot b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.dn4-foot strong{margin-right:16px;color:var(--warning);font-weight:600}
+/* Nhiều tháng một trang (DEBIT-NHIEU-THANG-01): hai bảng tổng và ô còn nợ đứng trên bảng container, cùng cuộn. Chưa có bản in, chưa lọc kho. */
+.debit-panel .dn4-from[hidden],.debit-panel.is-many :is(.dn4-origin,.dn4-scope,.dn4-vat,.dn4-status){display:none}
+.is-wide .dn4-from.is-filter select{max-width:none}
+.dn4-gop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 48px;align-items:start;padding:12px 24px 16px}
+.dn4-gop :is(th,td){height:30px}.dn4-gop :is(th,td):is(:first-child,:last-child){position:static;width:auto;padding-inline:12px;color:var(--ink);text-align:left}
+.dn4-gop .cn-money:last-child{text-align:right}.dn4-gop thead th:is(:first-child,:last-child){color:var(--ink-2)}
+.dn4-gop tfoot td,.dn4-gop tfoot td:last-child{position:static;height:36px;border-top:1px solid var(--control-ink);color:var(--ink);font-size:14px;font-weight:600}
+.dn4-con-no{grid-column:2;display:flex;align-items:center;justify-content:space-between;margin:12px 0 0;padding:10px 12px;border-radius:var(--radius);background:var(--accent-soft);color:var(--control-ink);font-weight:600}
+.dn4-con-no b{font-size:22px;font-weight:700}
+.dn4-table .dn4-chuyen tfoot td:last-child{font-size:16px}
+.dn4-table .is-month td{border-color:var(--line);background:var(--zebra);color:var(--control-ink);font-weight:600}.dn4-table .is-month td:first-child{color:var(--control-ink);text-align:left}
 /* Tờ in: khi đang xem bảng gọn thì khung tờ vẫn được dựng (đo bề rộng cột cho file Excel) mà không hiện. */
 .is-wide .debit-body{position:absolute;top:0;left:0;flex:0 1 auto;width:1123px;height:300px;overflow:hidden;visibility:hidden;background:#fff}
 .is-wide.is-print .debit-body{position:static;width:auto;height:auto;min-height:0;visibility:visible}.is-wide .debit-preview{position:static;display:block}

@@ -5,7 +5,9 @@
  * (bị chặn, sổ vừa đổi) → cần xem. Cần xem và lỗi giữ tới khi bấm × hoặc Esc. Không lấy tiêu điểm khi hiện để không cắt ngang ô đang gõ.
  * Chữ nằm ở .live-notice (giữ tên cũ cho test và trình đọc màn hình); tắt chỉ ẩn, chữ còn tới lần báo sau.
  * COT-PHU-PHI-02 (4/12/2026): show(text, { action: { label, run }, onHide }) thêm một nút việc (Hoàn tác) trước nút ×; bấm nút
- * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay). */
+ * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay).
+ * HANG-DOI-GIU-SO-01: keep(text, onClose) giữ một câu còn đúng ("Chưa lưu …"): câu khác thay nó thì khi câu đó tắt nó hiện lại, tới khi
+ * người dùng bấm × (hay Esc) ở chính nó, lúc đó onClose chạy; keep('') thì thôi giữ. */
 (() => {
   'use strict';
   const ERROR = /^(Không|Chưa rõ|Lỗi)|không (lưu|tải|ghi|duyệt|đọc|giữ|đính|tách)[^.]* được|không hợp lệ/i;
@@ -17,7 +19,7 @@
     error: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
   };
   const svg = paths => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false, action = null, onHide = null;
+  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false, action = null, onHide = null, kept = null;
 
   function build() {
     if (host || typeof document.createElement !== 'function' || !document.body) return host;
@@ -31,9 +33,9 @@
       + '<span class="cn-toast-timer" aria-hidden="true"></span></div>';
     document.body.append(host);
     box = host.firstElementChild;
-    box.querySelector('.cn-toast-close').addEventListener('click', hide);
+    box.querySelector('.cn-toast-close').addEventListener('click', () => hide(true));
     box.querySelector('.cn-toast-action').addEventListener('click', () => { const run = action; hide(); run?.(); });
-    box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(); } });
+    box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(true); } });
     box.addEventListener('mouseenter', pause);
     box.addEventListener('mouseleave', resume);
     box.addEventListener('focusin', pause);
@@ -43,7 +45,7 @@
   function count(ms) {
     clearTimeout(timer);
     left = ms; started = Date.now();
-    timer = setTimeout(hide, ms);
+    timer = setTimeout(() => hide(), ms);
   }
   function pause() {
     if (paused || !left) return;
@@ -94,11 +96,26 @@
     onHide = null; action = null;
     done?.();
   }
-  function hide() {
+  const shown = () => (host && !host.hidden ? box.querySelector('.live-notice').textContent : '');
+  // byUser: người dùng tự tắt (×, Esc).
+  function hide(byUser = false) {
+    const onKept = kept !== null && shown() === kept.text;
     clearTimeout(timer);
     left = 0; paused = false;
     if (host) host.hidden = true;
     ended();
+    if (kept === null) return;
+    if (onKept && byUser) { const { onClose } = kept; kept = null; onClose?.(); } else showKept();
   }
-  window.CongNoThongBao = { show, hide, kindOf };
+  // Câu còn đúng thì không tự tắt, kể cả khi mở đầu bằng "Đã …".
+  const showKept = () => show(kept.text, { kind: kindOf(kept.text) === 'error' ? 'error' : 'warn' });
+  // Trả true khi câu vừa hiện ra; đang hiện đúng câu đó thì để yên, không nháy.
+  function keep(text, onClose = null) {
+    const value = String(text ?? '').trim();
+    kept = value ? { text: value, onClose } : null;
+    if (!kept || shown() === value) return false;
+    showKept();
+    return true;
+  }
+  window.CongNoThongBao = { show, hide, keep, kindOf };
 })();

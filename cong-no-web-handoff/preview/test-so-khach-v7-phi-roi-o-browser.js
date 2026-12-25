@@ -213,8 +213,8 @@ test('ô phí đang hiện số dự kiến của bảng PS: mở ra rồi rời
     before: [{ id: 701, ...line }], after: [{ ...line, fee_type_id: 4 }] }] };
 }));
 
-// Số chưa lưu được phải còn đọc được: trong ô khi ô còn mở, rồi ở câu "Chưa lưu …" khi sổ vẽ lại.
-test('rời ô phí lúc sổ chưa nhận lệnh: ô giữ số và nói lý do; sổ vẽ lại thì câu "Chưa lưu" ở lại, mở ô gõ lại là lưu', async () => withPage(async ({ page, world }) => {
+// HANG-DOI-GIU-SO-01: trước đây ô bị chặn, giữ số và phải gõ lại; nay số được nhận và ghi sau các giá.
+test('rời ô phí lúc đang ghi các giá vừa dán: số được nhận, ghi một lần sau các giá', async () => withPage(async ({ page, world }) => {
   let release;
   const gate = new Promise(done => { release = done; }), cell = fee(page, 'trip:12');
   await page.route(url => url.pathname === '/api/v7/trips/price', async route => { await gate; await route.continue(); });
@@ -224,18 +224,14 @@ test('rời ô phí lúc sổ chưa nhận lệnh: ô giữ số và nói lý do
     data.setData('text/plain', '45000000\n46000000');
     document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   });
-  await page.locator('.paste-write').click();   // đang ghi giá vừa dán: hàng đợi chưa nhận lệnh khác
+  await page.locator('.paste-write').click();
   await type(page, cell, '300000');
   await away(page);
-  assert.equal(await cell.locator('input').inputValue(), '300000');
-  assert.match(await cell.locator('.cell-error').innerText(), /Đang ghi các giá vừa dán/);
+  assert.deepEqual([await openBoxes(page), await cell.innerText(), sent(world)], [0, '300.000', []]);
   release();
   await settled(page);
-  assert.equal(await cell.locator('.unsaved').innerText(), 'Chưa lưu "300000"');
-  await type(page, cell, '300000');
-  await away(page);
-  await settled(page);
-  assert.deepEqual([sent(world).at(-1), await cell.innerText()], [['trips/fees/set', 12, '300000'], '300.000']);
+  assert.deepEqual([sent(world).filter(([path]) => path === 'trips/fees/set'), sent(world).at(-1), await cell.innerText()],
+    [[['trips/fees/set', 12, '300000']], ['trips/fees/set', 12, '300000'], '300.000']);
 }));
 
 test('chữ sai bỏ lại ở một ô phí: câu "Chưa lưu" còn đó qua các lần lưu ô khác, tới khi chính ô đó nhận số khác', async () => withPage(async ({ page, world }) => {

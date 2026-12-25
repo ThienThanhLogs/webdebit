@@ -9,6 +9,7 @@ const DebitNoteV4 = (() => {
   'use strict';
   const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const pager = typeof DebitNoteChiaTrang !== 'undefined' ? DebitNoteChiaTrang : require('./debit-note-chia-trang.js');
   const Order = typeof SoKhachV7ThuTu !== 'undefined' ? SoKhachV7ThuTu : require('./so-khach-v7-thu-tu.js');
 
   // ---- Số, ngày, chữ ----
@@ -256,6 +257,7 @@ const DebitNoteV4 = (() => {
       // VAT tự chọn khi sổ không cộng VAT: số của sổ không khớp chứng từ, nên không in khối này (VAT-DEBIT-01). VAT theo sổ
       // (VAT-SO-01): số sổ và chứng từ cùng gồm VAT, in được.
       showAccount: form.accountStatus !== false && (!vat || vat === 'book'), vat,
+      codes,   // thứ tự mọi cột tiền của sổ, kể cả cột không in: file nhiều tháng gộp cột của các tháng theo đây
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
@@ -451,10 +453,14 @@ const DebitNoteV4 = (() => {
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd "DEBIT-HTH419-NOV"), gạch nối liền không cách. Luôn một dòng để
     // đầu trang không đổi chiều cao (chia trang giữ nguyên): không vừa thì cắt "…" ở tên sổ, giữ DEBIT và tháng. Cỡ chữ như tên
     // công ty (người dùng 27/11/2026).
-    const title = `<span style="flex: none">DEBIT-</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">${esc(doc.book.toUpperCase())}</span>`
+    return topBlock(doc, 'DEBIT', second);
+  }
+  // Đầu trang dùng chung với chứng từ nhiều tháng (debit-note-nhieu-thang-in.js): tên công ty, tiêu đề "<loại>-<tên sổ>-<tháng>", một dòng nhỏ.
+  function topBlock(doc, kind, second) {
+    const title = `<span style="flex: none">${kind}-</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">${esc(doc.book.toUpperCase())}</span>`
       + `<span style="flex: none">-${esc(doc.monthShort.toUpperCase())}</span>`;
     return `<div data-blk="LH" style="flex: none; padding: 24px 40px 0; margin-bottom: -4.29px"><div style="display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 40px; align-items: baseline">`
-      + `<div style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; white-space: nowrap">${esc(shown(c.name, 'Company name'))}</div>`
+      + `<div style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; white-space: nowrap">${esc(shown(doc.company.name, 'Company name'))}</div>`
       + `<div data-title style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; display: flex; justify-content: flex-end; min-width: 0; white-space: nowrap">${title}</div>`
       + `<div style="grid-column: 1 / -1; ${LABEL}">${esc(second)}</div></div></div>`;
   }
@@ -499,7 +505,11 @@ const DebitNoteV4 = (() => {
       return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}${row.feeOnly ? `; background: ${EXTRA_BG}` : ''}">${lead}`
         + `${doc.columns.map(column => moneySpan(cellValue(row, column.code), column.memo ? MEMO : '')).join('')}${moneySpan(row.amount)}</div>`;
     };
-    const body = rows.map((row, index) => line(row, index === rows.length - 1)).join('');
+    // Dòng cộng của một tháng, đứng trên các chuyến của tháng đó (chứng từ nhiều tháng).
+    const band = month => `<div data-band style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 4px 8px 4px 0; border-bottom: 1px solid #B8C0CB; background: ${EXTRA_BG}; font-weight: 700">`
+      + `<span style="grid-column: 1 / ${texts.length + 1}; padding-left: 8px; color: #14304F">${esc(month.label)}</span>`
+      + `${doc.columns.map(column => moneySpan(month.total.cells[column.code], column.memo ? MEMO : '')).join('')}${moneySpan(month.total.amount, '; color: #14304F')}</div>`;
+    const body = rows.map((row, index) => (row.band ? band(row.band) : line(row, index === rows.length - 1))).join('');
     const total = withTotal
       ? `<div data-total style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 5px 8px 5px 0; border-top: 1px solid #14304F; border-bottom: 3px double #14304F; font-weight: 700">`
         + `<span style="grid-column: 1 / ${texts.length + 1}">Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}<span style="font-weight: 400"> · 合计</span></span>`
@@ -527,8 +537,9 @@ const DebitNoteV4 = (() => {
   }
 
   function footer(doc, last, page, pages) {
-    const left = last ? closingLine(doc)
-      : `Debit Note ${shown(doc.number, 'Debit note no.')} · Continued on next page · 续下页`;
+    return footLine(last ? closingLine(doc) : `Debit Note ${shown(doc.number, 'Debit note no.')} · Continued on next page · 续下页`, page, pages);
+  }
+  function footLine(left, page, pages) {
     return '<div style="flex: none; padding: 0 40px 24px"><div data-rule data-footer style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px solid #B8C0CB; font-size: 11px; line-height: 16px; color: #5F6B7A">'
       + `<span>${esc(left)}</span><span>Page ${page} of ${pages}</span></div></div>`;
   }
@@ -536,61 +547,26 @@ const DebitNoteV4 = (() => {
   // Một trang theo loại (SPEC mục 6): single | first | middle | last. measure = true: chiều cao tự nhiên để đo.
   function pageHtml(doc, kind, rows, page = 1, pages = 1, { measure = false } = {}) {
     const full = kind === 'single' || kind === 'first', last = kind === 'single' || kind === 'last';
-    const style = measure ? PAGE.replace('height: 210mm', 'height: auto') : PAGE;
-    return `<div data-page="${kind}" style="${style}"><div style="height: 6px; flex: none; background: #14304F"></div>${letterhead(doc, !full)}${GAP}${RULE}${GAP}`
-      + `${full ? `${info(doc)}${GAP}` : ''}${table(doc, rows, last)}${GROW}${last ? `${bottom(doc)}${GAP}` : ''}${footer(doc, last, page, pages)}</div>`;
+    return frame(kind, measure, `${letterhead(doc, !full)}${GAP}${RULE}${GAP}`
+      + `${full ? `${info(doc)}${GAP}` : ''}${table(doc, rows, last)}${GROW}${last ? `${bottom(doc)}${GAP}` : ''}${footer(doc, last, page, pages)}`);
   }
+  const frame = (kind, measure, body) => `<div data-page="${kind}" style="${measure ? PAGE.replace('height: 210mm', 'height: auto') : PAGE}"><div style="height: 6px; flex: none; background: #14304F"></div>${body}</div>`;
 
-  // ---- Chia trang theo chiều cao đo thật (SPEC mục 6) ----
-  // fits(kind, rows) → true khi trang loại kind với các dòng đó vừa một trang. Dòng Total luôn đi cùng ít nhất 3 dòng.
-  function paginate(rows, fits) {
-    if (fits('single', rows)) return [{ kind: 'single', rows }];
-    const pages = [];
-    let at = 0, kind = 'first';
-    for (;;) {
-      const rest = rows.slice(at);
-      if (kind !== 'first' && (rest.length <= 1 || fits('last', rest))) { pages.push({ kind: 'last', rows: rest }); break; }
-      const cand = rest.slice(0, Math.max(rest.length - 3, 1));
-      let low = 1, high = cand.length;   // số dòng lớn nhất vừa trang, tìm nhị phân; một dòng không vừa vẫn xếp một dòng
-      while (low < high) {
-        const mid = Math.ceil((low + high) / 2);
-        if (fits(kind, cand.slice(0, mid))) low = mid; else high = mid - 1;
-      }
-      pages.push({ kind, rows: rest.slice(0, low) });
-      at += low; kind = 'middle';
-    }
-    return pages;
-  }
-
-  // Đo trong một document thật (khung in hoặc trang Playwright): dựng trang ở chiều cao tự nhiên rồi so với 210mm.
-  function measurer(target) {
-    const box = target.createElement('div');
-    box.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
-    target.body.append(box);
-    box.innerHTML = '<div style="height: 210mm"></div>';
-    const limit = box.firstChild.getBoundingClientRect().height;
-    return {
-      fits(doc, kind, rows) {
-        box.innerHTML = pageHtml(doc, kind, rows, 99, 99, { measure: true });
-        return box.firstChild.getBoundingClientRect().height <= limit + 0.5;
-      },
-      done() { box.remove(); },
-    };
-  }
+  // Chia trang theo chiều cao đo thật (SPEC mục 6). Đo cột trước: chiều cao hàng (Shipper xuống dòng) phụ thuộc bề rộng cột.
   function split(doc, target) {
-    fitColumns(doc, target);   // đo cột trước: chiều cao hàng (Shipper xuống dòng) phụ thuộc bề rộng cột
-    const measure = measurer(target);
-    try { return paginate(doc.rows, (kind, rows) => measure.fits(doc, kind, rows)); } finally { measure.done(); }
+    fitColumns(doc, target);
+    return pager.split(doc, target, doc.rows, pageHtml);
   }
 
   const PRINT_CSS = '@page{size:A4 landscape;margin:0} html,body{margin:0;width:297mm} body{margin:0}'
     + ' [data-page]{break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden} [data-page]:last-child{break-after:auto}';
-  const pagesHtml = (doc, pages) => pages.map((page, index) => pageHtml(doc, page.kind, page.rows, index + 1, pages.length)).join('');
+  const pagesHtml = (doc, pages, render = pageHtml) => pages.map((page, index) => render(doc, page.kind, page.rows, index + 1, pages.length)).join('');
   // Cả tài liệu để in/xuất PDF: các trang đã chia, mỗi trang một tờ A4 ngang.
   const documentHtml = (doc, pages, title = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<style>${PRINT_CSS}</style></head><body>${pagesHtml(doc, pages)}</body></html>`;
 
-  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, extraLabel, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
-    PRINT_CSS, TEXT_COLUMNS };
+  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, extraLabel, rowTotal, pageHtml, paginate: pager.paginate, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
+    PRINT_CSS, TEXT_COLUMNS,
+    sheet: { frame, topBlock, footLine, table, section, pair, moneySpan, GAP, GROW, RULE } };   // mảnh của tờ in, cho debit-note-nhieu-thang-in.js
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4;

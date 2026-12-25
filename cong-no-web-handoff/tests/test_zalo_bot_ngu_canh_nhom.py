@@ -8,10 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import brain, config, core, model, protocol  # noqa: E402
+from zalo_bot import brain, config, core, model, protocol, tools  # noqa: E402
 
 NOW = 1_800_000_000.0
 OWNER = config.User("1111", "chu@example.com", "admin")
@@ -26,7 +27,7 @@ def message(msg_id, text, *, frm="3333", name=None, group=True, quote=None):
 
 
 def make_service(record):
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
 
@@ -59,6 +60,96 @@ class BooksSaidTests(unittest.TestCase):
         self.assertIn("Hỏi: [An] a", full)
         self.assertIn("do [An] hỏi", full)
         self.assertNotIn(model.FOLLOW_NOTE, full)   # chưa có lượt nào được hỏi tiếp: không nói "ưu tiên lượt cuối"
+
+
+class UnansweredTests(unittest.TestCase):
+    """Câu bot không trả lời được vẫn ở ngữ cảnh, để người hỏi gõ thêm mã hay tên là tiếp được (WeChat 25/12/2026)."""
+
+    def serve(self, *outcomes):
+        record, left = [], list(outcomes)
+        service = make_service(record)
+        good = service.answerer.answer
+
+        def answer(user, question, history, **kwargs):
+            out = good(user, question, history, **kwargs)
+            outcome = left.pop(0) if left else "answered"
+            if outcome == "raise":
+                raise RuntimeError("hỏng")
+            return out if outcome == "answered" else model.Answer("Câu cố định.", outcome)
+
+        service.answerer = NS(answer=answer)
+        return service, record
+
+    def test_the_question_is_kept_without_the_fixed_reply(self):
+        for outcome in ("not_sure", "too_slow", "error", "raise"):
+            with self.subTest(outcome=outcome):
+                service, record = self.serve(outcome)
+                ask(service, OWNER, message("p1", "chuối mẫu còn nợ bao nhiêu", frm="1111", group=False))
+                ask(service, OWNER, message("p2", "951", frm="1111", group=False))
+                self.assertEqual(record[1][1], [("chuối mẫu còn nợ bao nhiêu", "")])
+
+    def test_flagging_a_failed_reply_leaves_the_turn_open(self):
+        service, _record = self.serve("not_sure")
+        ask(service, OWNER, message("p1", "chuối mẫu còn nợ bao nhiêu", frm="1111", group=False))
+        service.mark_flagged("p1", "phải là sổ khác")
+        self.assertEqual(service.recent("1111", NOW), [("chuối mẫu còn nợ bao nhiêu", "")])
+
+    def test_refused_and_over_budget_questions_are_not_kept(self):
+        for outcome in ("refused", "over_budget"):
+            with self.subTest(outcome=outcome):
+                service, record = self.serve(outcome)
+                ask(service, OWNER, message("p1", "câu một", frm="1111", group=False))
+                ask(service, OWNER, message("p2", "câu hai", frm="1111", group=False))
+                self.assertEqual(record[1][1], [])
+
+    def test_what_a_turn_leaves_behind(self):
+        table = NS(rows=[1])
+        with mock.patch.object(model.anh_bang, "said", return_value="(bảng)"):
+            self.assertEqual(model.said_in_turn(model.Answer("x", "answered", body="b", footer=FOOTER, bang=table)),
+                             "b\n(bảng)\nSổ đã nói: Khách A (sổ 12) · tháng 11/2026")
+            self.assertEqual(model.said_in_turn(model.Answer(model.NOT_SURE, "not_sure", bang=table)), "")   # ảnh dựng dở không thành câu đáp
+        self.assertIsNone(model.said_in_turn(model.Answer(model.REFUSED, "refused")))
+        self.assertIsNone(model.said_in_turn(model.Answer("x", "answered")))
+
+    def test_group_turn_names_the_asker(self):
+        service, record = self.serve("not_sure")
+        ask(service, GROUP, message("m1", "nợ khách A?", name="An"))
+        ask(service, GROUP, message("m2", "951", name="An"))
+        self.assertEqual(record[1][1], [("[An] nợ khách A?", "")])
+
+    def test_the_model_is_told_the_question_is_still_open(self):
+        text = model.with_history("951", [("chuối mẫu còn nợ bao nhiêu", "")], NOW)
+        self.assertIn(f"Hỏi: chuối mẫu còn nợ bao nhiêu\nĐáp: {model.UNANSWERED}", text)
+        self.assertIn(model.UNANSWERED_NOTE, text)
+        self.assertNotIn(model.UNANSWERED_NOTE, model.with_history("951", [("a", "b")], NOW))
+
+    def test_only_the_askers_latest_failed_questions_still_wait(self):
+        """Khách A hỏng, khách B đã đáp, rồi "tháng trước thì sao" là hỏi khách B; trong nhóm, câu hỏng của người khác không chờ mình."""
+        a, b, more = ("khách A nợ?", ""), ("khách B nợ?", "đáp"), ("951", "")
+        an, binh, binh_done = ("[An] khách A nợ?", ""), ("[Bình] khách B nợ?", ""), ("[Bình] khách B nợ?", "đáp")
+        followed = (binh[0] + model.FOLLOW_MARK, "")
+        followed_done = (binh_done[0] + model.FOLLOW_MARK, "đáp")
+        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [a, more]), ([a, b, more], None, [b, more]),
+                                   ([an, binh_done], "An", [an, binh_done]), ([an, binh_done], "Bình", [binh_done]),
+                                   ([binh, an], "An", [an]), ([an, followed], "An", [an, followed]),   # trích câu hỏng của người khác
+                                   ([an, followed_done], "An", [followed_done]), ([], None, [])):
+            with self.subTest(turns=turns, asker=asker):
+                self.assertEqual(model.open_turns(turns, asker), want)
+
+    def test_yes_still_answers_the_last_thing_the_bot_asked(self):
+        """Bot hỏi lại "Sổ …?", người hỏi đáp "đúng", lượt đó hỏng: đáp "đúng" lần nữa vẫn chọn đúng sổ vừa được hỏi."""
+        rows = [{"id": 7, "name": "SAO 泛星", "commodity": "Sầu riêng", "transport_mode": "CANG"},
+                {"id": 8, "name": "DUONG BO SAO 泛星 956", "commodity": "Sầu riêng", "transport_mode": "BO"}]
+        asked = ("sao hn nợ nhiêu", "Không thấy đúng tên đó. Sổ SAO 泛星?")
+        for turns in ([asked], [asked, ("đúng", "")], [asked, ("đúng", ""), ("ừ", "")]):
+            with self.subTest(turns=len(turns)):
+                self.assertEqual(model.BookGate("đúng", turns).asked_name({"ten": "SAO"}, rows), {"ten": "SAO", tools.AGREED: 7})
+        self.assertNotIn(tools.AGREED, model.BookGate("đúng", [("đúng", "")]).asked_name({"ten": "SAO"}, rows))
+
+    def test_a_name_typed_in_a_failed_question_was_typed_by_the_asker(self):
+        rows = [{"id": 7, "name": "SAO 泛星", "commodity": "Sầu riêng", "transport_mode": "CANG"}]
+        self.assertNotIn(tools.GUESSED, model.BookGate("tháng này", [("sao nợ nhiêu", "")]).asked_name({"ten": "SAO"}, rows))
+        self.assertIn(tools.GUESSED, model.BookGate("tháng này", []).asked_name({"ten": "SAO"}, rows))
 
 
 class ContextTests(unittest.TestCase):

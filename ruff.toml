@@ -24,6 +24,7 @@ select = [
   "PLE", # pylint error
   "PLW", # pylint warning, gồm PLW1510 subprocess.run thiếu check=
   "RUF",
+  "TID251", # hàm bị cấm, khai ở [lint.flake8-tidy-imports.banned-api]
 ]
 
 ignore = [
@@ -39,3 +40,10 @@ ignore = [
 # (dọn container khi bị ngắt giữa chừng) đã gỡ 28/11/2026. Harness mới cần ngoại lệ
 # thì ghi riêng từng file kèm lý do, không dùng mẫu `test_pg_*.py`, để không file
 # nào tự rơi vào ngoại lệ.
+#
+# Riêng TID251 chỉ áp cho tests/: mã chạy thật dùng mkdtemp rồi tự xóa ở `finally`.
+"!cong-no-web-handoff/tests/*.py" = ["TID251"]
+
+# Test từng để lại hơn 300 nghìn thư mục trong Temp của PC (25/12/2026) vì mkdtemp không tự dọn.
+[lint.flake8-tidy-imports.banned-api]
+"tempfile.mkdtemp".msg = "Thư mục tạm phải tự dọn: self.enterContext(tempfile.TemporaryDirectory()); ngoài lớp test thì unittest.enterModuleContext(...)"

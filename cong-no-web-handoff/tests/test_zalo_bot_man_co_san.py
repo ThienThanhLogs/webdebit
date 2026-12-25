@@ -242,7 +242,7 @@ class HermesAnswerTests(unittest.TestCase):
         draft = "Quá hạn {t1.qua_han_vnd} ({t2.ti_le_phan_tram}% tổng nợ), trễ từ 3 tháng {t1.qua_han_lau_vnd}."
         fake = FakeHermes(sessions, [([("man_co_san", {"mau": "rui_ro"})], draft)], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=opener), model_name="claude-sonnet-5-5", clock=lambda: NOW, http=fake)
         out = answerer.answer(ADMIN, "rủi ro công nợ thế nào", link_base="", screens=True)
         self.assertEqual((out.outcome, out.tools, out.man["tieu_de"]), ("answered", ["man_co_san"], "Rủi ro công nợ"))

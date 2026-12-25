@@ -9,7 +9,6 @@ import contextlib
 import hashlib
 import io
 import json
-import shutil
 import sys
 import tempfile
 import unittest
@@ -118,8 +117,7 @@ class FakeDb(migrate.Db):
 
 class ApplyRefusalTest(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="v7_migrate_test_"))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="v7_migrate_test_")))
         self.name = "2026-12-20-v7-thu.sql"
         (self.root / self.name).write_bytes(b"BEGIN;\nSELECT 1;\nCOMMIT;\n")
         self.sha = hashlib.sha256(b"BEGIN;\nSELECT 1;\nCOMMIT;\n").hexdigest()
@@ -233,8 +231,7 @@ class StagingApplyTest(unittest.TestCase):
     """MIGRATION-BAN-THU-01: áp lên bản thử trước máy thật, ghi bảng của DB bản thử, không sao lưu, không đối soát tổng."""
 
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="v7_migrate_staging_"))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="v7_migrate_staging_")))
         self.name = "2026-12-20-v7-thu.sql"
         (self.root / self.name).write_bytes(b"BEGIN;\nSELECT 1;\nCOMMIT;\n")
         never = mock.Mock(side_effect=AssertionError("bản thử không sao lưu, không đối soát tổng khách"))

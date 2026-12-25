@@ -73,7 +73,7 @@ class ReasonTests(unittest.TestCase):
 
 class CollectTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.root / "u.json", socket=self.root / "s", state_dir=self.root / "zalo-bot",
                                  release_link=self.root / "r")
         self.lines = {"zalo-bot": [], "wechat-bot": []}
