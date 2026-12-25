@@ -20,7 +20,7 @@ DIGEST = re.compile(r"image: (nousresearch/hermes-agent@sha256:[0-9a-f]{64})")
 
 
 def fake_source(skills: dict[str, str]) -> Path:
-    source = Path(tempfile.mkdtemp())
+    source = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
     (source / "config.yaml").write_text("model: mới\n", encoding="utf-8")
     (source / "SOUL.md").write_text("Bạn là trợ lý.\n", encoding="utf-8")
     for name, text in skills.items():
@@ -31,7 +31,7 @@ def fake_source(skills: dict[str, str]) -> Path:
 
 class BootTests(unittest.TestCase):
     def test_repo_files_replace_the_volume_copies_and_skills_join_soul(self) -> None:
-        home = Path(tempfile.mkdtemp())
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (home / "config.yaml").write_text("model: cũ\n", encoding="utf-8")
         self.assertEqual(boot.install(WEB, home), ["config.yaml", "SOUL.md"])
         self.assertEqual((home / "config.yaml").read_bytes(), (WEB / "config.yaml").read_bytes())
@@ -67,7 +67,7 @@ class BootTests(unittest.TestCase):
         bad = {"khong-dau": "Làm A.\n", "ten-lech": "---\nname: ten-khac\ndescription: X.\n---\nLàm.\n",
                "thieu-mo-ta": "---\nname: thieu-mo-ta\n---\nLàm.\n", "qua-dai": "---\nname: qua-dai\ndescription: X.\n---\n" + "a" * 20_000}
         for name, text in bad.items():
-            home = Path(tempfile.mkdtemp())
+            home = Path(self.enterContext(tempfile.TemporaryDirectory()))
             (home / "config.yaml").write_text("model: cũ\n", encoding="utf-8")
             with self.assertRaises(ValueError, msg=name):
                 boot.install(fake_source({name: text}), home)
@@ -112,7 +112,7 @@ class BridgeWaitTests(unittest.TestCase):
             naps.append(seconds)
             now[0] += seconds
 
-        missing = str(Path(tempfile.mkdtemp()) / "khong-co.sock")
+        missing = str(Path(self.enterContext(tempfile.TemporaryDirectory())) / "khong-co.sock")
         with self.assertRaises(FileNotFoundError):
             so_bridge.connect(missing, 2, clock=lambda: now[0], sleep=sleep)
         self.assertEqual(len(naps), 4)

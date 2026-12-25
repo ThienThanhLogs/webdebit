@@ -156,6 +156,11 @@ phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trướ
 - Trên Windows, mọi bước chạy với thư mục `bash` của Git đứng đầu PATH: từ PowerShell, `bash` vốn là trình khởi chạy WSL
   làm các test gọi shell đỏ giả.
 
+**Thư mục tạm của test phải tự dọn** (từ 26/12/2026; trước đó mỗi lượt test để lại khoảng 400 thư mục trong Temp): trong
+`cong-no-web-handoff/tests/`, `ruff` (TID251) cấm `tempfile.mkdtemp`, dùng `self.enterContext(tempfile.TemporaryDirectory())`.
+Test JS xóa ở `after`, không bọc `catch` rỗng: xóa không được thì phải đỏ. Test tạo repo git thử gọi git kèm
+`-c core.hooksPath=/dev/null`, vì hook riêng của máy có thể để tiến trình nền giữ thư mục.
+
 **Cỡ chữ** (từ 23/11/2026, audit giao diện F6): `check-font-size.js` đỏ khi CSS hay HTML giao diện trong
 `cong-no-web-handoff/preview/` có `font-size`/`font:` dưới 13px (px hoặc rem; pt của bản in debit note không xét). Thang chữ
 theo mục 4.4 của [audit UX](ux-audit-2026-10-31.md#44-hệ-thống-thiết-kế-dùng-chung-mở-rộng-designmd-cho-cả-sáu-trang): chú thích 13px

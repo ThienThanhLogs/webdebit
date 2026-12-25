@@ -64,14 +64,9 @@ test("đọc kết quả CLI: chỉ nhận khi có danh sách; lỗi, hết gi�
 
 test("lệnh chon: ghi diff không có file sinh, báo cho workflow; hai đầu trùng nhau thì dừng", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claude-review-"));
-  t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-    } catch {
-      // Windows giữ file object chỉ đọc của git; thư mục tạm để hệ điều hành dọn.
-    }
-  });
-  const git = (...args) => assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", ...args], { cwd: dir }).status, 0, args.join(" "));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  // Không chạy hook git riêng của máy: hook để tiến trình nền đứng trong repo thử thì Windows không xóa được thư mục.
+  const git = (...args) => assert.equal(spawnSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", ...args], { cwd: dir }).status, 0, args.join(" "));
   const write = (name, text) => {
     fs.mkdirSync(path.join(dir, PREVIEW), { recursive: true });
     fs.writeFileSync(path.join(dir, PREVIEW, name), text);

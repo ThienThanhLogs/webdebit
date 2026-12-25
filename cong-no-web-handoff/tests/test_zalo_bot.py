@@ -93,7 +93,7 @@ class ProtocolTests(unittest.TestCase):
 
 class ConfigTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.file = self.dir / "zalo-bot.json"
 
     def write(self, data):
@@ -215,7 +215,7 @@ class FixedTextTests(unittest.TestCase):
 
 class StateTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_counters_restart_each_vietnam_day(self):
         counters = state.Counters()
@@ -262,7 +262,7 @@ class StateTests(unittest.TestCase):
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current")
         self.clock = [NOW]
@@ -295,7 +295,7 @@ class ServiceTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
 class SocketTests(unittest.TestCase):
     def test_kenh_round_trip_over_unix_socket(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state", release_link=base / "cur")
 
         async def scenario():
@@ -324,7 +324,7 @@ class SocketTests(unittest.TestCase):
 
 class HeartbeatReaderTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.file = self.dir / "status.json"
         patcher = patch.dict(os.environ, {"WEBDEBIT_ZALO_BOT_STATUS": str(self.file)})
         patcher.start()
