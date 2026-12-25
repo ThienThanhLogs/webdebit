@@ -15,8 +15,8 @@ Người dùng không xem hết mọi thay đổi trước khi lên web. Ai cho 
 
 1. **Không chắc loại nào thì lấy loại phải hỏi người dùng.** Một PR có hai loại thì theo loại nặng hơn, hoặc tách ra.
 2. **Người dùng nói bỏ một sửa nhỏ thì hoàn lại ngay** bằng PR revert, bàn sau. Sửa nhỏ vẫn gom vào một PR mỗi phiên.
-3. **Mọi PR đổi mã tiền phải được một phiên riêng review, dù thuộc loại nào**, kể cả khi gọi là chỉ đổi giao diện. Mã tiền là mã lưu, tính, xuất hay trả lời một số tiền, hoặc đưa chuyến và tiền vào sổ nào; danh sách file ở [`scripts/review-tien.js`](../../scripts/review-tien.js).
-4. **GitHub chặn, không chỉ dặn.** Phiên review ghi dấu lên đúng bản đã đọc (`node scripts/review-tien.js dat <PR> <SHA>`). Job `review-tien` ở hàng đợi merge không cho PR đổi mã tiền đi qua khi chưa có dấu, dấu ghi còn lỗi, hoặc mã tiền đã đổi sau bản được đọc. Gộp `main` vào nhánh thì dấu vẫn còn.
+3. **Mọi PR đổi mã tiền phải được một phiên riêng review, dù thuộc loại nào**, kể cả khi gọi là chỉ đổi giao diện. Mã tiền là mã lưu, tính, gửi, xuất hay trả lời một số tiền, hoặc đưa chuyến và tiền vào sổ nào. Máy coi mọi `.sql` và mọi file mã ở `web/`, `tools/`, `preview/` là mã tiền, trừ các file đã khai là không đụng tiền ở [`scripts/review-tien.js`](../../scripts/review-tien.js).
+4. **GitHub chặn, không chỉ dặn.** Phiên review ghi dấu lên đúng bản đã đọc (`node scripts/review-tien.js dat <PR> <SHA>`). Job `review-tien` ở hàng đợi merge không cho PR đổi mã tiền đi qua khi chưa có dấu, dấu ghi còn lỗi, hoặc mã tiền đã đổi sau bản được đọc. Gộp `main` vào nhánh thì dấu vẫn còn, trừ khi `main` đổi ngay sát dòng của PR: lúc đó phải đọc lại.
 
 ## Sửa phạm vi quyết định khác
 
@@ -32,13 +32,15 @@ Bằng chứng, đo từ PR đã merge:
 
 - Từ 23/12 tới 25/12/2026 có 55 PR, khoảng 32 PR nhìn thấy trên web: 22 việc mới, 6 sửa lỗi tiền, 4 sửa nhỏ.
 - Hai bước bắt hai loại lỗi khác nhau. Người dùng xem thì thấy bố cục khó dùng; phiên riêng review mới thấy số sai. Có PR người dùng đã xem và đồng ý mà phiên review vẫn tìm ra phụ phí bị ghi đè.
-- Danh sách file tiền thử trên 201 PR: bắt đủ mọi PR ghi là lỗi tiền; từ 23/12 bắt 30 trên 55 PR.
+- Bản đầu kê file đụng tiền. Phiên riêng review chặn vì danh sách sót chỗ máy tự thêm, xóa chuyến, màn Đội xe, file xuất Excel và vài công cụ của bot, nên đổi thành kê file không đụng tiền. Thử trên 200 PR gần nhất: bản kê cũ bắt 98, bản mới bắt 125 và không sót PR nào bản cũ bắt; từ 23/12 là 37 trên 64 PR.
 
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT, áp dụng từ khi PR này merge, vì cổng chặn đi cùng PR.
 
-- Mọi phiên dùng chung một tài khoản GitHub: cổng chặn được quên, không chặn được phiên cố tình tự chấm bài mình. Lệnh ghi dấu từ chối khi đang đứng ở chính nhánh của PR. Đổi chính cổng này (kể cả danh sách file) cũng tính là đổi mã tiền, nên phải có phiên khác đọc.
-- Danh sách file tiền viết tay. File mới của Sổ khách và mọi `.sql` tự tính là tiền; file mới ở `web/` và `tools/` phải thêm vào danh sách.
+- Mọi phiên dùng chung một tài khoản GitHub: cổng chặn được quên, không chặn được phiên cố tình tự chấm bài mình. Lệnh ghi dấu từ chối khi đang đứng ở chính nhánh của PR. Đổi chính cổng này (kể cả bản khai) cũng tính là đổi mã tiền, nên phải có phiên khác đọc.
+- File mới quên khai thì thừa một lượt review, không lọt. File đã khai mà về sau có trường tiền (`…_vnd`) thì test đỏ; tiền mang tên khác thì test không thấy.
+- Cổng chỉ xem `.sql` và file mã. File cấu hình `.json`, `.html`, `.css` không tính.
+- Mỗi PR trong hàng đợi phải có lượt kiểm riêng thì cổng mới đủ: cài đặt hàng đợi của GitHub giữ ở `ALLGREEN` ([`MERGE-QUEUE-01`](merge-queue-01.md)), nằm ngoài repo nên test không canh được.
 - Sửa nhỏ mà xấu thì có thể nằm trên web vài giờ trước khi người dùng thấy.
 - [ ] Kiểm lại 2027-01-08: đếm sửa nhỏ bị người dùng bảo bỏ, PR tiền bị cổng chặn đúng và chặn oan, số PR đang chờ người dùng xem; sửa nhỏ bị bỏ quá một phần tư thì đề xuất quay lại xem trước.

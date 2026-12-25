@@ -8,33 +8,40 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { isMoney, verdict, changedMoney, moneyId, queuedPr, MONEY_FILES, LEDGER_DISPLAY, APP } = require("./review-tien.js");
+const { isMoney, verdict, changedMoney, moneyId, queuedPr, ci, DECLARED, APP } = require("./review-tien.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const LEDGER_FILE = `${APP}/preview/so-khach-v7-edit-ui.js`;
 
-test("file đụng tiền: SQL ở đâu cũng tính, file Sổ khách mới chưa khai cũng tính, file chỉ trình bày và test thì không", () => {
-  for (const file of ["specs/v7-backend/schema-draft.sql", `${APP}/tools/migrations/2027-01-01-x.sql`, LEDGER_FILE, `${APP}/preview/so-khach-v7-phan-moi.js`,
-    `${APP}/preview/so-khach-v7-model.js`, `${APP}/web/v7_api_validate.py`, `${APP}/tools/zalo_bot/chon_so.py`, "scripts/review-tien.js"]) assert.equal(isMoney(file), true, file);
+test("file đụng tiền: SQL và mọi file mã chưa khai đều tính, kể cả file mới; file đã khai, test và dữ liệu giả thì không", () => {
+  for (const file of ["specs/v7-backend/schema-draft.sql", `${APP}/tools/migrations/2027-01-01-x.sql`, LEDGER_FILE, `${APP}/preview/so-khach-v7-model.js`,
+    `${APP}/preview/man-moi.js`, `${APP}/web/v7_viec_moi.py`, `${APP}/tools/thu-muc-moi/viec-moi.sh`, `${APP}/web/v7_inbox.py`, `${APP}/preview/doi-xe-ui.js`,
+    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, "scripts/review-tien.js"]) assert.equal(isMoney(file), true, file);
   for (const file of [`${APP}/preview/so-khach-v7-pack.js`, `${APP}/preview/so-khach-v7-image-zoom.js`, `${APP}/preview/so-khach-v7-phieu-thu.css`,
-    `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/tests/test_v7_api_validate.py`, "docs/decisions/v6.md", `${APP}/web/v7_presence.py`]) assert.equal(isMoney(file), false, file);
+    `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/preview/mockups/a/b.js`, `${APP}/tools/pg_v7_harness.py`, `${APP}/tools/zalo_bot/kenh/test-core.js`,
+    `${APP}/tests/test_v7_api_validate.py`, "docs/decisions/v6.md", `${APP}/web/v7_presence.py`]) assert.equal(isMoney(file), false, file);
 });
 
-// Đổi tên hay tách một file tiền mà quên danh sách thì cổng im lặng bỏ qua file mới.
-test("mọi file trong hai danh sách còn tồn tại", () => {
-  const listed = [...Object.entries(MONEY_FILES).flatMap(([dir, names]) => names.map((name) => `${APP}/${dir}/${name}`)),
-    ...LEDGER_DISPLAY.map((part) => `${APP}/preview/so-khach-v7-${part}.js`)];
-  assert.deepEqual(listed.filter((file) => !fs.existsSync(path.join(ROOT, file))), []);
+// File khai không đụng tiền mà về sau có thêm tiền thì cổng im lặng bỏ qua: bỏ file đó khỏi NOT_MONEY.
+test("file đã khai không đụng tiền thì còn tồn tại, và trong mã không có trường tiền nào", () => {
+  const files = [...DECLARED];
+  assert.ok(files.length > 100);
+  assert.deepEqual(files.filter((file) => !fs.existsSync(path.join(ROOT, file))), []);
+  assert.deepEqual(files.filter((file) => /_vnd(?![a-z])/i.test(fs.readFileSync(path.join(ROOT, file), "utf8"))), []);
 });
 
 test("phán quyết: dấu mới nhất quyết, chưa cho qua hay mã tiền đã đổi thì chặn", () => {
   const mark = (sha, state, at) => ({ sha: sha.repeat(40), state, at });
   const ask = (marks, same = true, money = [LEDGER_FILE]) => verdict({ money, marks, sameMoney: () => same });
+  const blocked = (result, why) => {
+    assert.equal(result.ok, false);
+    assert.match(result.why, why);
+  };
   assert.equal(ask([], true, []).ok, true);
-  assert.match(ask([]).why, /chưa phiên riêng nào review/);
+  blocked(ask([]), /chưa phiên riêng nào review/);
   assert.equal(ask([mark("a", "SUCCESS", "2027-01-01T01:00:00Z")]).ok, true);
-  assert.match(ask([mark("a", "SUCCESS", "2027-01-01T01:00:00Z")], false).why, /mã tiền đã đổi/);
-  assert.match(ask([mark("a", "SUCCESS", "2027-01-01T01:00:00Z"), mark("b", "FAILURE", "2027-01-01T02:00:00Z")]).why, /chưa cho qua/);
+  blocked(ask([mark("a", "SUCCESS", "2027-01-01T01:00:00Z")], false), /mã tiền đã đổi/);
+  blocked(ask([mark("a", "SUCCESS", "2027-01-01T01:00:00Z"), mark("b", "FAILURE", "2027-01-01T02:00:00Z")]), /chưa cho qua/);
   assert.equal(ask([mark("b", "FAILURE", "2027-01-01T01:00:00Z"), mark("a", "SUCCESS", "2027-01-01T02:00:00Z")]).ok, true);
 });
 
@@ -96,6 +103,26 @@ test("test.yml gọi cổng ở cả lượt PR lẫn hàng đợi, và đưa đ
   assert.match(job, /run: node scripts\/review-tien\.js ci\n/);
   for (const name of ["GH_TOKEN", "EVENT", "PR", "QUEUE_REF"]) assert.match(job, new RegExp(`^ +${name}: \\$\\{\\{ `, "m"), name);
   assert.doesNotMatch(job, /continue-on-error/);
+});
+
+test("thiếu review: hàng đợi thì chặn, lượt CI của PR chỉ nhắc; đủ review thì cả hai cho qua", () => {
+  const queue = { EVENT: "merge_group", PR: "", QUEUE_REF: `refs/heads/gh-readonly-queue/main/pr-1169-${"a".repeat(40)}` };
+  const pull = { EVENT: "pull_request", PR: "1169", QUEUE_REF: "" };
+  const asked = [];
+  const answer = (ok) => (number) => {
+    asked.push(number);
+    return { ok, why: "lý do", money: [LEDGER_FILE] };
+  };
+  const stopped = ci(queue, answer(false));
+  assert.equal(stopped.ok, false);
+  assert.match(stopped.text, /^::error::PR 1169 CHƯA merge được: lý do\..*so-khach-v7-edit-ui\.js.*review-tien\.js dat/);
+  const told = ci(pull, answer(false));
+  assert.equal(told.ok, true);
+  assert.match(told.text, /^::notice::PR 1169 CHƯA merge được/);
+  for (const env of [queue, pull]) assert.deepEqual(ci(env, answer(true)), { ok: true, text: `PR 1169 đủ điều kiện merge: lý do.\nFile đụng tiền: ${LEDGER_FILE}` });
+  assert.deepEqual(asked, ["1169", "1169", "1169", "1169"]);
+  assert.throws(() => ci({ ...queue, QUEUE_REF: "refs/heads/main" }, answer(true)), /Không đọc được số PR/);
+  assert.equal(ci({ EVENT: "push" }, () => assert.fail("push không hỏi review")).ok, true);
 });
 
 test("đọc số PR từ tên nhánh của hàng đợi", () => {
