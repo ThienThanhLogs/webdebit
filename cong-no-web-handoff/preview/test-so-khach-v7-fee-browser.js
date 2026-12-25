@@ -441,6 +441,12 @@ const askText = page => page.locator('.cn-dialog').evaluate(box => [box.querySel
   ...[...box.querySelectorAll('.cn-pair')].map(row => [...row.children].map(cell => cell.textContent).join(': '))]);
 const answer = (page, label) => page.locator('.cn-dialog-foot').getByRole('button', { name: label }).click();
 const activeText = page => page.evaluate(() => document.activeElement.textContent);
+// Cột đang sáng, đọc ngay trong trang lúc nó vừa sáng: chỉ sáng khoảng 2 giây nên gọi trước khi bấm, đợi bấm xong mới đọc thì có thể đã mờ.
+const litColumn = async page => (await page.waitForFunction(() => {
+  const cells = [...document.querySelectorAll('td.fee-col-lit')];
+  return cells.length ? { head: document.querySelector('.ledger-head th.fee-col-lit')?.textContent,
+    cells: cells.map(cell => ({ type: cell.dataset.feeType, target: cell.dataset.feeTarget, text: cell.innerText })) } : null;
+})).jsonValue();
 
 test('COT-PHU-PHI-02: tên cột phí mở menu "Áp dụng cho mọi sổ"; dời, ẩn (hỏi trước), thêm cột; Hoàn tác gửi lại bộ cũ', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-col-menu').first().waitFor();
@@ -455,15 +461,20 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "Áp dụng cho mọi sổ"; d�
   assert.equal(await neo.getAttribute('aria-expanded'), 'true');
   assert.equal(await activeText(page), 'Dời sang phải');
   assert.equal(await pop.getByRole('menuitem', { name: 'Quản lý loại phụ phí' }).getAttribute('href'), '/loai-phu-phi.html');
+  const moved = litColumn(page);
   await page.keyboard.press('Enter');
   await headsAre(page, ['Ghép', 'Neo', 'Khác']);
   await settled(page);
   assert.equal(await toastText(page), 'Đã dời cột Neo sang phải ở mọi sổ.');
   // Sổ vẽ lại sau khi lưu: tiêu điểm về tên cột vừa dời (nút mới), không rơi về đầu trang.
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.feeType), '1', 'tiêu điểm về tên cột vừa dời');
-  assert.equal(await page.locator('.ledger-head th.fee-col-lit').innerText(), 'Neo', 'cột vừa dời sáng lên');
-  assert.ok(await page.locator('td.fee-col-lit[data-fee-type="1"]').count() > 0);
-  // Hoàn tác: gửi lại bộ cũ, mang bộ đang thấy; cột thôi sáng.
+  const lit = await moved;
+  assert.equal(lit.head, 'Neo', 'cột vừa dời sáng lên');
+  assert.ok(lit.cells.length > 0 && lit.cells.every(cell => cell.type === '1'));
+  // Sáng khoảng 2 giây rồi thôi, trong khi thông báo và nút Hoàn tác còn đó; sổ vẽ lại không sáng lần nữa.
+  await page.waitForFunction(() => !document.querySelector('.fee-col-lit'));
+  assert.equal(await page.locator('.cn-toast-action').isVisible(), true, 'cột thôi sáng mà vẫn hoàn tác được');
+  // Hoàn tác: gửi lại bộ cũ, mang bộ đang thấy; cột không sáng.
   await page.locator('.cn-toast-action').click();
   await headsAre(page, ['Neo', 'Ghép', 'Khác']);
   await settled(page);
@@ -485,12 +496,13 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "Áp dụng cho mọi sổ"; d�
   assert.equal(world.catalogRequests.length, sent);
   await ghep.click();
   await pick(page, 'Ẩn cột…');
+  const hidden = litColumn(page);
   await answer(page, 'Ẩn ở mọi sổ');
   await headsAre(page, ['Neo', 'Khác']);
   await settled(page);
   assert.equal(await toastText(page), 'Đã ẩn cột Ghép ở mọi sổ. 500.000 đ của Ghép nay nằm trong cột Khác.');
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'fee-col-add', 'ẩn cột: tiêu điểm về dấu + cạnh cột Khác');
-  assert.equal(await page.locator('td.fee-other.fee-col-lit[data-fee-target="trip:11"]').innerText(), '700.000');
+  assert.equal((await hidden).cells.find(cell => cell.target === 'trip:11')?.text, '700.000', 'cột Khác vừa nhận tiền sáng lên');
   // Dấu + cạnh chữ Khác (COT-PHI-CANH-KHAC-01): thêm cột cho sổ này. Loại đang có tiền trong cột Khác đứng trước, nhiều tiền trước; loại chưa
   // có khoản nào là nút nhỏ; loại hệ thống (Khác, Giảm trừ, Phụ phí ban đầu) không có.
   await page.locator('.fee-col-add').click();
