@@ -333,3 +333,222 @@ test('khung phụ phí: thu cửa sổ cỡ điện thoại lúc đang lưu thì
   await settled(page);
   assert.deepEqual(added(world), ['500000', '450000']);
 }));
+
+// ---- Mất mạng giữa chừng (thẻ v360): chưa rõ đã lưu thì không nói "Chưa lưu", không gửi lệnh thứ hai, Thử lại xong khung tự theo ----
+
+// Lượt đầu tới `path` đứt mạng. `saved`: máy chủ đã kịp ghi. Khóa đã ghi thì trả lại kết quả cũ, không ghi nữa, như
+// sokhach._begin_command; máy chủ giả chung không làm vậy (trả STALE_LEDGER) nên che mất lỗi ghi hai lần.
+async function lose(page, path, { saved = true, times = 1 } = {}) {
+  const answers = new Map(), keys = [];
+  let lost = 0;
+  await page.route(url => url.pathname === path, async route => {
+    const sent = route.request().postDataJSON().idempotency_key;
+    keys.push(sent);
+    let answer = answers.get(sent);
+    if (!answer && (saved || lost >= times)) {
+      const response = await route.fetch();
+      answer = { status: response.status(), contentType: 'application/json', body: await response.text() };
+      if (response.ok()) answers.set(sent, answer);
+    }
+    if (lost < times) { lost += 1; return route.abort('failed'); }
+    await route.fulfill(answer);
+  });
+  return { keys, distinct: () => new Set(keys).size };
+}
+const feesOf = (world, id, amount) => world.trips.find(trip => trip.id === id).fee_lines.filter(line => line.amount_vnd === amount).length;
+const unsure = async page => {
+  const text = await box(page).error.innerText();
+  assert.match(text, /Chưa rõ/, 'khung nói chưa rõ');
+  assert.doesNotMatch(text, /Chưa lưu/, 'chưa rõ thì không nói chưa lưu');
+};
+const retries = [['nút Thử lại trong khung', page => page.locator('.fee-drawer .fee-retry').click()],
+  ['nút Thử lại ở đầu sổ', page => page.locator('.retry-command').click()]];
+async function batch(page) {
+  for (const id of [12, 13]) await page.locator(`tr[data-row="trip-${id}"] .row-pick`).check();
+  await page.locator('.fee-batch').click();
+  await box(page).amount.fill('500000');
+  await box(page).amount.press('Enter');
+  await settled(page);
+}
+
+for (const [name, retry] of retries) {
+  test(`mất mạng, thêm cho nhiều chuyến: Enter ba lần không gửi thêm; ${name} xong thì đóng khung, bỏ tích, mỗi chuyến một khoản`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, ADD);
+    await batch(page);
+    await unsure(page);
+    for (let turn = 0; turn < 3; turn += 1) await box(page).amount.press('Enter');
+    await page.locator('.fee-drawer .fee-add [type="submit"]').click({ force: true });
+    await settled(page);
+    assert.equal(net.keys.length, 1, 'chưa rõ thì không gửi lệnh thứ hai');
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).all.isHidden(), true);
+    assert.equal(await page.locator('.row-pick:checked').count(), 0);
+    assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 13, '500000'), net.distinct()], [1, 1, 1]);
+  }));
+
+  test(`mất mạng, thêm cho một chuyến: ${name} xong thì ô Số tiền trống, gõ khoản kế tiếp được ngay`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, ADD);
+    await other(page, 12).click();
+    await key(page, '500000');
+    await settled(page);
+    await unsure(page);
+    assert.equal(await box(page).amount.inputValue(), '500000', 'số đã gửi còn đó');
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).amount.inputValue(), '');
+    assert.equal((await box(page).error.textContent()).trim(), '');
+    await box(page).amount.click();
+    await key(page, '450000');
+    await settled(page);
+    assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.distinct()], [1, 1, 2]);
+  }));
+
+  test(`mất mạng, gõ số khác trong lúc chưa rõ: số đó ở lại, không tự gửi; ${name} vẫn bấm được`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, ADD);
+    await other(page, 12).click();
+    await key(page, '500000');
+    await settled(page);
+    await key(page, '450000');
+    await settled(page);
+    assert.equal(net.keys.length, 1);
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).all.isVisible(), true, 'khung còn mở');
+    assert.equal(await box(page).amount.inputValue(), '450000', 'số gõ thêm còn nguyên');
+    assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.keys.length, net.distinct()], [1, 0, 2, 1]);
+    await box(page).amount.press('Enter');
+    await settled(page);
+    assert.deepEqual([feesOf(world, 12, '450000'), net.distinct()], [1, 2]);
+  }));
+
+  test(`mất mạng, sửa số của một khoản: ${name} xong thì đóng ô sửa, hiện số mới`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, REPLACE);
+    await other(page, 11).click();
+    await box(page).lines.first().click();
+    await key(page, '350000');
+    await settled(page);
+    await unsure(page);
+    await box(page).line.press('Enter');   // Enter lại lúc chưa rõ: không gửi
+    await settled(page);
+    assert.equal(net.keys.length, 1);
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).line.count(), 0, 'ô sửa đã đóng');
+    assert.match((await shownLines(page))[0], /350\.000$/);
+    assert.equal((await box(page).error.textContent()).trim(), '');
+    assert.deepEqual([lineOf(world, 2).amount_vnd, net.distinct()], ['350000', 1]);
+  }));
+
+  test(`mất mạng, đang sửa số thì gõ số khác: ${name} xong thì ô sửa còn mở với số mới gõ, chưa gửi`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, REPLACE);
+    await other(page, 11).click();
+    await box(page).lines.first().click();
+    await key(page, '350000');
+    await settled(page);
+    await key(page, '360000');
+    await settled(page);
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).line.inputValue(), '360000');
+    assert.deepEqual([lineOf(world, 2).amount_vnd, net.keys.length, net.distinct()], ['350000', 2, 1]);
+    await box(page).line.press('Enter');
+    await settled(page);
+    assert.deepEqual([lineOf(world, 2).amount_vnd, net.distinct()], ['360000', 2]);
+  }));
+
+  test(`mất mạng, ghi chú của một khoản: ${name} xong thì ghi chú đã lưu, khung không còn câu báo`, async () => withPage(async ({ page, world }) => {
+    const net = await lose(page, REPLACE);
+    await other(page, 11).click();
+    await box(page).notes.first().click();
+    await key(page, 'chờ hóa đơn');
+    await settled(page);
+    await unsure(page);
+    await retry(page);
+    await settled(page);
+    assert.equal(await box(page).notes.first().inputValue(), 'chờ hóa đơn');
+    assert.equal((await box(page).error.textContent()).trim(), '');
+    assert.deepEqual([lineOf(world, 2).note, net.keys.length, net.distinct()], ['chờ hóa đơn', 2, 1]);
+  }));
+}
+
+test('mất mạng, đóng khung lúc chưa rõ: Thử lại ở đầu sổ vẫn lưu đúng một khoản; bị từ chối thì báo ở góc kèm số', async () => {
+  for (const refused of [false, true]) await withPage(async ({ page, world }) => {
+    const net = await lose(page, ADD, { saved: !refused });
+    await other(page, 12).click();
+    await key(page, '500000');
+    await settled(page);
+    await page.keyboard.press('Escape');
+    assert.equal(await box(page).all.isHidden(), true);
+    if (refused) refuse(world);
+    await page.locator('.retry-command').click();
+    await settled(page);
+    assert.equal(await box(page).all.isHidden(), true);
+    assert.deepEqual([feesOf(world, 12, '500000'), net.distinct()], [refused ? 0 : 1, 1]);
+    if (refused) assert.match(await page.locator('.cn-toast .live-notice').innerText(), /Chưa lưu.*500\.000.*Máy chủ không nhận số này/s);
+  });
+});
+
+test('mất mạng rồi Thử lại bị từ chối: khung nói "Chưa lưu" kèm lý do, giữ số, Enter gửi lại bằng khóa mới', async () => withPage(async ({ page, world }) => {
+  const net = await lose(page, ADD, { saved: false });
+  await other(page, 12).click();
+  await key(page, '500000');
+  await settled(page);
+  refuse(world);
+  await page.locator('.fee-drawer .fee-retry').click();
+  await settled(page);
+  assert.match(await box(page).error.innerText(), /Chưa lưu.*500\.000.*Máy chủ không nhận số này/s);
+  assert.equal(await box(page).amount.inputValue(), '500000');
+  await box(page).amount.press('Enter');
+  await settled(page);
+  assert.deepEqual([feesOf(world, 12, '500000'), net.distinct()], [1, 2]);
+}));
+
+test('mất mạng cả lượt Thử lại: khung vẫn nói chưa rõ, lần Thử lại sau vẫn đúng một khoản', async () => withPage(async ({ page, world }) => {
+  const net = await lose(page, ADD, { times: 2 });
+  await other(page, 12).click();
+  await key(page, '500000');
+  await settled(page);
+  await page.locator('.fee-drawer .fee-retry').click();
+  await settled(page);
+  await unsure(page);
+  await page.locator('.fee-drawer .fee-retry').click();
+  await settled(page);
+  assert.equal(await box(page).amount.inputValue(), '');
+  assert.deepEqual([feesOf(world, 12, '500000'), net.keys.length, net.distinct()], [1, 3, 1]);
+}));
+
+test('mất mạng: khoản đã xếp hàng sau lệnh chưa rõ thì không tự gửi, khung nói rõ', async () => withPage(async ({ page, world }) => {
+  const net = await lose(page, ADD);
+  let open, come;
+  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  await page.route(url => url.pathname === ADD, async route => { come(); await held; await route.fallback(); });   // giữ lại rồi chuyển cho lose()
+  await other(page, 12).click();
+  await key(page, '500000');
+  await arrived;
+  await key(page, '450000');   // gõ lúc lệnh đầu còn đang gửi: xếp hàng
+  open();
+  await settled(page);
+  assert.match(await box(page).error.innerText(), /Chưa gửi.*450\.000/s);
+  await page.locator('.fee-drawer .fee-retry').click();
+  await settled(page);
+  assert.equal(await box(page).amount.inputValue(), '450000');
+  assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.distinct()], [1, 0, 1]);
+}));
+
+test('mất mạng khi ô giá còn đang ghi nền: khung vẫn theo đúng lệnh phí của mình', async () => withPage(async ({ page, world }) => {
+  const net = await lose(page, ADD);
+  const slow = await gate(page, '/api/v7/trips/price');
+  await price(page, 13).focus();
+  await key(page, '41000000');
+  await slow.arrived;
+  await other(page, 12).click();
+  await key(page, '500000');
+  slow.open();
+  await settled(page);
+  await unsure(page);
+  await page.locator('.fee-drawer .fee-retry').click();
+  await settled(page);
+  assert.equal(await box(page).amount.inputValue(), '');
+  assert.deepEqual([feesOf(world, 12, '500000'), net.distinct()], [1, 1]);
+}));

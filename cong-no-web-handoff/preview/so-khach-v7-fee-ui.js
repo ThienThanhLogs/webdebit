@@ -29,7 +29,7 @@
     return element;
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
-  const box = window.SoKhachV7FeeBox(drawerEl);   // chữ đang gõ và lệnh đang gửi (so-khach-v7-khung-phi-gui.js)
+  const box = window.SoKhachV7FeeBox(drawerEl, ctx);   // chữ đang gõ và lệnh đang gửi (so-khach-v7-khung-phi-gui.js)
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
 
   const types = () => ctx.feeTypes ?? [];
@@ -103,17 +103,6 @@
     });
   }
 
-  const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
-  // Gửi một lệnh sổ; trả '' khi đã lưu, thông báo lỗi khi không.
-  async function send(action, fields) {
-    if (api.sending?.()) return waitText;   // gửi lúc này bị từ chối ngay, chưa tới máy chủ: đừng báo "Chưa lưu được"
-    const result = await submit(action, fields);
-    const outcome = api.lastOutcome();
-    if (outcome?.status === 'saved') return '';
-    return result?.message || outcome?.result?.message
-      || (outcome?.status === 'stale' ? 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.' : 'Chưa lưu được. Thử lại.');
-  }
-
   // ---- Ô cột riêng: bấm → gõ số → Enter, Tab hay rời ô là lưu (một lệnh "đặt loại = số"), Esc thôi; xóa trắng = bỏ mọi khoản loại đó. ----
   function openOwn(td) {
     const info = findTarget(td.dataset.feeTarget);
@@ -178,7 +167,7 @@
   // Trả '' khi đã xếp hàng; máy chủ từ chối thì hàng đợi báo và đọc lại sổ.
   const VOID_MAX = 500;   // giới hạn một lệnh của máy chủ (void_trip_fees)
   function queueVoids(items) {
-    if (api.sending?.()) return waitText;
+    if (api.sending?.()) return box.waitText;
     try {
       for (let from = 0; from < items.length; from += VOID_MAX) {
         const part = items.slice(from, from + VOID_MAX), [{ info, line }] = part;
@@ -253,7 +242,7 @@
   const head = title => `<header><h2>${title}</h2><button type="button" class="fee-close" aria-label="Đóng" title="Đóng">${CongNoMenu.icon('remove')}</button></header>`;
   const linesTable = (rows, foot) => `<table class="fee-lines"><colgroup><col><col><col><col></colgroup>${rows ? `<tbody>${rows}</tbody>` : ''}<tfoot>${foot}</tfoot></table>`;
   function drawerHtml() {
-    const error = `<p class="fee-error" role="alert">${escape(drawerError)}</p>`;
+    const error = `<p class="fee-error" role="alert">${box.unsureHtml()}${escape(drawerError)}</p>`;
     if (drawer.batch) {
       const targets = selected().map(findTarget).filter(Boolean);
       return `${head(`Thêm phụ phí cho ${targets.length} chuyến<small>${targets.map(info => escape(info.what)).join(', ')}</small>`)}
@@ -335,7 +324,7 @@
   function keepTyping() {
     if (!drawer || !unsaved()) return false;
     const typed = fields().find(box.unsaved), note = typed ? null : leftNote();
-    drawerError = `Chưa lưu ${note ? 'ghi chú' : 'số'} vừa gõ. Enter để lưu, Esc để bỏ.`;
+    drawerError = box.unsure() ? '' : `Chưa lưu ${note ? 'ghi chú' : 'số'} vừa gõ. Enter để lưu, Esc để bỏ.`;   // chưa rõ: câu đó đang hiện
     const spot = note ? `.fee-line-note[data-line="${note.dataset.line}"]`
       : typed.matches('.fee-line-amount') ? '.fee-line-amount' : '.fee-add-amount';
     renderDrawer();
@@ -351,6 +340,7 @@
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
     if (!drawer || drawer.batch || !confirmEl.hidden || drawerEl.contains(event.target)) return;
+    if (event.target.closest?.('.retry-command')) return;   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -363,6 +353,7 @@
   // Một lệnh của khung, đi lần lượt. `build` đọc sổ lúc gửi: { action, fields, items }, null là không còn gì để ghi, { error } là
   // không gửi được. `carry`: các ô có chữ đi theo lệnh. `what`: phần chưa lưu, nêu trong câu báo khi không lưu được.
   function drawerCommand(build, { carry = [], what, done = () => {}, home = false }) {
+    if (box.unsure()) return;   // lệnh trước chưa rõ: không gửi lệnh thứ hai; câu báo và nút Thử lại đang hiện
     const at = drawer, ticket = box.ticket();
     carry.forEach(node => box.carry(node, ticket));
     drawerError = '';
@@ -383,11 +374,16 @@
       if (job.error) return settle(job.error);
       if (!await confirmRecount(job.items)) { box.finish(ticket, false); renderDrawer(); return false; }
       if (job.action === 'feeReplace') box.expect(job.fields.fee_line_id, job.fields);
-      return settle(await send(job.action, job.fields));
+      const reply = await box.send(submit, job.action, job.fields);
+      if (!reply.key) return settle(reply.error);
+      drawerError = '';
+      box.hold(reply.key, `${what}${where}`, settle);   // chữ đã gửi ở lại trong ô tới khi Thử lại cho biết
+      if (drawer === at) renderDrawer(); else showNotice(`Chưa rõ ${what}${where} đã lưu chưa. Bấm Thử lại thao tác vừa gửi ở đầu sổ.`);
+      return false;
     }, () => {   // lệnh trước không lưu được: chữ của lệnh này ở lại, chờ người dùng Enter lại
       box.finish(ticket, false);
       if (drawer !== at) { showNotice(`Chưa lưu ${what}${where}.`); return; }
-      drawerError += ` Chưa gửi ${what}: Enter để lưu.`;
+      drawerError += ` Chưa gửi ${what}${box.unsure() ? '.' : ': Enter để lưu.'}`;
       renderDrawer();
     });
     ctx.live.track?.(run);
@@ -418,7 +414,7 @@
       const info = findTarget(drawer.target), line = lineOf(remove.dataset.line);
       if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }])) return;
       // Xóa khoản đang gõ dở là cố ý: không báo "chưa lưu" cho chữ của khoản đó. Đang có lệnh khác thì khoản chưa xóa, giữ chữ.
-      if (!api.sending?.()) drawerEl.querySelectorAll(`input[data-line="${line.id}"]`).forEach(input => { input.value = input.defaultValue; });
+      if (!api.sending?.() && !box.unsure()) drawerEl.querySelectorAll(`input[data-line="${line.id}"]`).forEach(input => { input.value = input.defaultValue; });
       drawerError = queueVoids([{ info, line }]);
       editingLine = null;
       renderDrawer();
@@ -433,6 +429,7 @@
       return;
     }
     if (!event.target.matches('.fee-line-type')) return;
+    if (box.unsure()) { renderDrawer(); return; }   // danh sách loại về lại loại của sổ
     const line = lineOf(event.target.dataset.line), typeId = Number(event.target.value);
     if (!line) return;
     try { model.parseFeeInput(String(line.amount_vnd), typeOf(typeId)?.sign); }
@@ -451,7 +448,7 @@
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const input = event.target, line = lineOf(input.dataset.line);
-    if (!line || box.carried(input)) return;   // số này đã gửi: Enter lặp không gửi lại
+    if (!line || box.carried(input) || box.unsure()) return;   // số này đã gửi: Enter lặp không gửi lại
     let amount;
     try { amount = model.parseFeeInput(input.value, model.feeSign(typeOf(line.fee_type_id))); }
     catch (problem) { drawerError = `${problem.message}${problem.message.startsWith('Nhập số') ? ' — muốn bỏ khoản thì bấm thùng rác' : ''}`; renderDrawer(); return; }
@@ -509,7 +506,7 @@
   let adding = false;   // đang thêm loại mới: Enter lặp không gửi hai lệnh
   drawerEl.addEventListener('submit', async event => {
     event.preventDefault();
-    if (adding) return;
+    if (adding || box.unsure()) return;
     const field = name => drawerEl.querySelector(`.fee-add-${name}`);
     if (box.carried(field('amount'))) return;   // số đang ở ô đã gửi: Enter lặp, bấm Thêm hai lần không thành hai khoản
     const note = field('note').value.trim();
@@ -534,6 +531,7 @@
         showNotice(`Đã thêm ${ctx.feeTypeName(typeId)} ${model.formatVnd(amount)} cho ${targets.length} chuyến.`);
         // Đang gõ khoản kế tiếp cho cùng các chuyến thì khung và các dòng tích ở lại.
         if (drawer === at) { if (unsaved()) return; drawer = null; }
+        else if (String(selected()) !== String(targets)) return;   // khung đã đóng, người dùng đã tích chuyến khác: để yên
         ctx.rowPicksClear();
       } });
     // Số đã gửi ở lại cho thấy đang lưu, được chọn cả: gõ khoản kế tiếp là thay.

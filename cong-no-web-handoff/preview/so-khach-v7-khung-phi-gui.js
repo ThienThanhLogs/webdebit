@@ -1,8 +1,9 @@
 /* Khung Chi tiết phụ phí: chữ đang gõ và lệnh đang gửi (KHUNG-PHU-PHI-01, SUA-LOI-01). Máy chủ trả lời lúc nào cũng được, nên:
  * câu trả lời chỉ đổi số, không thay chữ đang gõ và không kéo con trỏ đi; lệnh của khung đi lần lượt; khoản sửa xong đứng nguyên chỗ.
  * so-khach-v7-fee-ui.js dựng khung và lệnh. Nạp trước file đó. */
-window.SoKhachV7FeeBox = boxEl => {
+window.SoKhachV7FeeBox = (boxEl, ctx) => {
   'use strict';
+  const { api, escape } = ctx;
   const TYPING = '.fee-add-type,.fee-add-name,.fee-add-amount,.fee-add-note,.fee-line-amount,.fee-line-note';
   // Một ô của khung nhận ra bằng lớp đầu và id khoản (dòng thêm khoản không có id).
   const keyAt = (cls, line) => `.${cls}${line === undefined ? '' : `[data-line="${line}"]`}`;
@@ -103,6 +104,42 @@ window.SoKhachV7FeeBox = boxEl => {
       items: preview ? [{ info, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } }] : [] };
   }
 
+  // Mất mạng (thẻ v360): chưa rõ đã lưu thì không phải "chưa lưu". Khung giữ khóa lệnh của mình, hỏi đúng khóa đó và chờ Thử lại
+  // (trong khung hay ở đầu sổ). Còn chờ thì không gửi lệnh nào nữa: gửi lại bằng khóa mới là ghi hai lần.
+  const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
+  const errorOf = ({ status, result }) => {
+    if (status === 'saved') return '';
+    return status === 'stale' ? 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.' : result?.message || 'Chưa lưu được. Thử lại.';
+  };
+  let unsure = null;   // { key, what }
+  // Gửi một lệnh sổ. { error: '' } đã lưu, { error } không lưu, { key } chưa rõ.
+  async function send(submit, action, fields) {
+    const refused = api.refusals();
+    while (api.saving()) await api.queueDone();   // chờ ô đang ghi nền, để khóa đọc ngay dưới là khóa của lệnh này
+    if (api.refusals() !== refused) return { error: 'Một ô vừa sửa không lưu được. Xem lại số rồi làm lại.' };
+    if (api.sending?.()) return { error: waitText };   // gửi lúc này bị từ chối ngay, chưa tới máy chủ
+    if (api.hasPending()) return { error: 'Còn thao tác khác chưa xong hay chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi làm lại.' };
+    const sending = submit(action, fields), key = api.pendingKey();
+    const result = await sending;
+    const known = key ? api.outcomeOf(key) : null;
+    if (known) return { error: errorOf(known) };
+    if (key && api.pendingKey() === key) return { key };
+    return { error: result?.message || 'Chưa lưu được. Thử lại.' };
+  }
+  // Chờ lệnh `key` có kết quả rồi gọi done(câu lỗi, rỗng là đã lưu).
+  function hold(key, what, done) {
+    unsure = { key, what };
+    api.afterRetry(key).then(known => { unsure = null; done(errorOf(known)); });
+  }
+  const unsureHtml = () => (unsure ? `<span class="fee-unsure">Chưa rõ ${escape(unsure.what)} đã lưu chưa (mất kết nối). Bấm Thử lại: không bị ghi hai lần. <button type="button" class="fee-retry">Thử lại</button></span>` : '');
+  boxEl.addEventListener('click', async event => {
+    const button = event.target.closest?.('.fee-retry');
+    if (!button || !unsure || api.sending?.() || api.pendingKey() !== unsure.key) return;
+    button.disabled = true;
+    await api.retry();
+    if (button.isConnected) button.disabled = false;
+  });
+
   // Thay ruột khung bằng `fill`. `keep`: giữ chữ đang gõ và con trỏ. Lúc gỡ ô cũ trình duyệt bắn change, focusout: đó không phải
   // người dùng rời ô, nên drawing() cho bên nghe biết.
   let drawing = false;
@@ -138,6 +175,11 @@ window.SoKhachV7FeeBox = boxEl => {
     order,
     queue,
     busy: () => waiting > 0,
+    waitText,
+    send,
+    hold,
+    unsure: () => Boolean(unsure),
+    unsureHtml,
     expect: (id, want) => expected.set(Number(id), { ...want, note: (want.note ?? '').trim() }),
     ticket: () => (ticket += 1),
     // Chữ đang trong ô đi cùng lệnh `mine`: chưa gõ đè thì không tính là chưa lưu, Enter lặp không gửi lại.
