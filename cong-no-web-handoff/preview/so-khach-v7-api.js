@@ -573,6 +573,9 @@
     function quick(action, fields, { patch = null, label = '' } = {}) {
       outcome = null;
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
+      // Bấm bỏ VAT một chuyến (VAT-MOT-CHUYEN-01) là nút, không phải số đang gõ: từ chối chẳng mất gì, nên lệnh kia còn chưa rõ kết quả thì
+      // nhắc Thử lại trước như người dùng đã duyệt, không xếp hàng.
+      if (action === 'rowVat' && blocked() && !inflight && !running) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       const [path, intent] = intentOf(action, fields);
       // Người khác đã đổi đúng dòng này trong lúc ô đang gõ dở mà màn chưa vẽ: người gõ chưa thấy số mới, nên từ chối chứ không ghi đè.
       // Lệnh không chỉ dòng nào (xóa khoản phí) thì không so được: cũng từ chối, như sift().

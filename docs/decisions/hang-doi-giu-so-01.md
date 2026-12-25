@@ -30,6 +30,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Lệnh giá mang theo phụ phí của chuyến ([`GIA-DON-VI-01`](gia-don-vi-01.md) (5)). Gõ giá lúc khoản phụ phí của chính chuyến đó còn đang ghi thì số
   phụ phí gửi kèm lấy từ sổ lúc gửi, không phải lúc gõ. Sổ không đọc lại được thì gửi với phiên bản cũ để máy chủ từ chối, không ghi đè.
 - Lệnh kia bị từ chối vì người khác đổi sổ: các ô gõ trong lúc đó chỉ gửi khi dòng của ô còn y như lúc gõ; ô khác báo "Chưa lưu …".
+- Nút bỏ VAT một chuyến ([`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md)) không theo luật 3: lệnh kia chưa rõ kết quả thì vẫn báo Thử lại trước, như
+  người dùng đã duyệt. Đó là nút bấm, không nhận cũng không mất số nào.
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
 - Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
 - Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
