@@ -56,7 +56,7 @@ def item(question="khách A nợ bao nhiêu", outcome="answered", text="Khách A
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp()) / cuoc.DIR_NAME
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())) / cuoc.DIR_NAME
         self.store = cuoc.Store(self.folder)
         self.now = int(NOW * 1000)
 
@@ -184,7 +184,7 @@ class LineTests(unittest.TestCase):
 class WebChatTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                                  release_link=folder / "current", model="claude-haiku-5-5")
         self.clock = [NOW]

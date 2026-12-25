@@ -659,7 +659,7 @@ class ToolTests(unittest.TestCase):
         self.assertTrue(all(method == "GET" for method, _ in self.opener.calls))
 
     def docs(self):
-        root = Path(tempfile.mkdtemp())
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         files = {
             "docs/business-rules.md": "# Luật nghiệp vụ\n\nVND nguyên chính xác; NULL hay ô trống không phải 0.\n\n"
                                       "## Thu tiền\n\nThu mới theo nợ cũ trước; không phân bổ lại opening.",
@@ -714,7 +714,7 @@ class ToolTests(unittest.TestCase):
         with_docs = tools.Context(self.api, STAFF, now=NOW, docs_root=self.docs())
         self.assertEqual(tools.run(with_docs, "tra_tai_lieu", {"tu_khoa": "là của và"}), ({"loi": "tu_khoa_sai"}, True))
         self.assertEqual(tools.run(with_docs, "tra_tai_lieu", {"tu_khoa": 5}), ({"loi": "tu_khoa_sai"}, True))
-        no_docs = tools.Context(self.api, STAFF, now=NOW, docs_root=Path(tempfile.mkdtemp()))
+        no_docs = tools.Context(self.api, STAFF, now=NOW, docs_root=Path(self.enterContext(tempfile.TemporaryDirectory())))
         self.assertEqual(tools.run(no_docs, "tra_tai_lieu", {"tu_khoa": "công nợ"}), ({"loi": "khong_co_tai_lieu"}, True))
 
     def test_container_full_number_one_book_with_charged_amount_and_highlight_link(self):

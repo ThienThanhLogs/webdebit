@@ -27,7 +27,7 @@ def message(msg_id, text, *, frm="3333", name=None, group=True, quote=None):
 
 
 def make_service(record):
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
 

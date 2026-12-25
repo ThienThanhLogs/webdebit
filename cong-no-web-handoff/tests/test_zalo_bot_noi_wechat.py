@@ -81,7 +81,7 @@ class ProtocolTests(unittest.TestCase):
 
 class NoiTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.clock = [NOW]
         self.service = self.make()
         self.connect()
