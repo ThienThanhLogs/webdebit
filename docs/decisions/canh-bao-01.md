@@ -262,3 +262,22 @@ check riêng. ĐÃ TRIỂN KHAI trên `hao` cùng ngày ([nhật ký](../deploys
 mở thư mục 0751, nhóm riêng, ACL và thư mục trạng thái riêng, cách này cho đọc ít nhất, không đổi quyền file nào của bot, không cài gói, không khởi động lại bot.
 
 Cài và quay lại theo [runbook](../v7-deploy-runbook.md#bot-wechat-bổ-sung-23122026).
+
+## Bổ sung 25/12/2026: lượt gắn ảnh của Zalo audit viewer
+
+Từ 3/12 tới 25/12/2026 mọi lượt gắn ảnh của Zalo audit viewer trên PC đều lỗi mà không ai biết: viewer chỉ ghi lỗi vào file
+`media-worker.json` của nó. Phiên sửa lỗi đó giao việc này kèm luật gợi ý; Claude đặt chi tiết. Dùng đúng đường có sẵn (nhịp tim của
+agent Zalo, máy canh trên `hao`, email). Không đổi trang nào trên web, DB hay tiền.
+
+- **Báo khi** lỗi liền từ 3 lượt và đã quá 15 phút, hoặc PC chạy đủ 24 giờ (Zalo đang nối) mà không lượt nào xong.
+- **Không báo khi lượt chỉ chậm:** PC bận thì một lượt mất tới 45 phút. Giờ PC tắt, ngủ hay Zalo chưa mở không tính vào 24 giờ.
+  File trạng thái thiếu hay hỏng thì chờ theo luật 24 giờ.
+- **Một email khi bắt đầu lỗi, một email khi hết:** chỉ một lượt xong mới tính là hết lỗi; viewer chạy lại hay PC tắt thì không. Canh cả ngày
+  đêm, khác phần còn lại của nhóm Zalo (7:00–20:00), vì nghỉ lúc 20:00 thì một lỗi kéo dài thành hai email mỗi ngày.
+- **Chỉ gửi** mã lỗi, số đếm và giờ. Câu lỗi của Windows có thể chứa đường dẫn hay tên file nên chỉ lấy tên lớp lỗi.
+- Nhóm riêng `anhzalo`, link riêng `WEBDEBIT_ALERT_PING_URL_ANHZALO`; chưa có thì đi chung check Zalo.
+
+CÒN MỞ: chủ sổ có tạo check riêng không. Đi chung thì check Zalo đang đỏ sẵn vì việc khác sẽ che email của phần này, và ngược lại.
+
+Khuôn dữ liệu ở [spec máy Zalo](../../specs/zalo-agent.md#hợp-đồng-dữ-liệu-giữa-máy-zalo-và-hao), cài theo
+[runbook](../v7-deploy-runbook.md#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2), test ở `tests/test_zalo_viewer_photos.py`.
