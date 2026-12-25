@@ -284,7 +284,7 @@ test('đang gửi thì khóa cả Thôi: không quay về sửa số khi chưa b
 }));
 
 // Một cặp đã ghi, để hủy hoặc đổi ngày.
-async function recorded(page, srv) {
+async function recorded(page) {
   await fill(page);
   await confirm(page);
   await notice(page).filter({ hasText: /^Đã ghi PH-/ }).waitFor();
@@ -292,7 +292,7 @@ async function recorded(page, srv) {
 }
 
 test('hủy cấn trừ mà mất kết nối: dòng hủy nói chưa rõ; Thử lại xong thì báo đã hủy ở cả hai sổ', async () => withOffsets(async ({ page, srv }) => {
-  await recorded(page, srv);
+  await recorded(page);
   await page.locator('.row-more[data-pair]').last().click();
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
   await page.locator('.offset-void-reason').fill('nhập nhầm');
@@ -307,7 +307,7 @@ test('hủy cấn trừ mà mất kết nối: dòng hủy nói chưa rõ; Thử
 }));
 
 test('đổi ngày cấn trừ mà mất kết nối: Thử lại xong thì báo đã đổi ở cả hai sổ', async () => withOffsets(async ({ page, srv }) => {
-  await recorded(page, srv);
+  await recorded(page);
   const cell = page.locator('td.receipt[data-field="date"][data-pair]');
   await cell.click();
   await cell.locator('input').fill(viDate(`${clock.slice(0, 7)}-02`));
