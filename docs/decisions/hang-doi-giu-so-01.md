@@ -31,7 +31,7 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 ## Lý do
 
 Cả bốn đều làm mất số hoặc ghi nhầm mà người gõ không biết: câu "Chưa lưu" bị ô sau xóa mất; máy chủ bận một nhịp là bỏ cả dãy giá; ô bị chặn vẫn mở
-nên 300.000 rồi 400.000 dính thành 300.000.400.000; lệnh đồng ý trên số cũ tự ghi trên số mới.
+nên hai số gõ liền nhau dính thành một số; lệnh đồng ý trên số cũ tự ghi trên số mới.
 
 ## Ngày / nguồn
 
