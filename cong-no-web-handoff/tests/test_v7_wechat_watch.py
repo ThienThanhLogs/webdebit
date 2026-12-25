@@ -218,7 +218,7 @@ class StatusFileTests(Bot):
 
 class ChannelTests(Bot):
     def test_every_way_the_channel_stops_receiving(self):
-        cases = {("login_required", "session_expired"): "WeChat hết phiên hoặc chưa ai nối, phải quét lại QR ở trang Nối WeChat (session_expired, 15 phút)",
+        cases = {("login_required", "session_expired"): "WeChat hết phiên hoặc chưa ai nối, phải quét lại QR ở trang Bot WeChat (session_expired, 15 phút)",
                  ("offline", "http_error"): "kênh không nối được máy chủ WeChat (http_error, 15 phút)",
                  ("offline", None): "tiến trình kênh không nối với bộ não (15 phút)",
                  ("sandbox_missing", "api_reachable"): "kênh không chạy vì unit thiếu chặn mạng tới API (api_reachable, 15 phút)"}
