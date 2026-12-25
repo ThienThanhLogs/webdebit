@@ -13299,6 +13299,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     }
     const why = status === 'stale' ? live.stale : result?.message ?? 'Không lưu được thao tác.';
     if (!here) { showNotice(`Chưa sửa phiếu ${pid}: ${why}`); return; }
+    window.CongNoThongBao?.hide();   // hộp tự nói lý do; thông báo nổi cùng ý đó che nút Lưu, Thôi
     lock('form');
     error('');
     if (status === 'stale' && !api.snapshot()) error(UNREAD);
@@ -13387,7 +13388,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 
   // Phiếu đang sửa và hộp của nó: ảnh dán lúc này vào đúng phiếu đó, ảnh xem lớn nằm trong hộp, cạnh ô gõ (so-khach-v7-images-ui.js).
   const editing = () => (box ? { pid: base.pid, box } : null);
-  Object.assign(ctx, { editReceipt, editing, editImages: () => { if (box) { paintImages(); paint(); } } });
+  const imagesChanged = () => { if (box) { paintImages(); paint(); } };
+  Object.assign(ctx, { editReceipt, editing, editImages: imagesChanged });
 };
 ;
 /* Sổ khách V7 bản live — bảng chuyến bên trái của mỗi tháng (SO-GON-02): dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt

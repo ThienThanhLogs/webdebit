@@ -224,6 +224,7 @@ test('người khác vừa sửa đúng ghi chú, hình thức mình đang sửa
   await save(page);
   await said(page, 'Tích "Vẫn lưu đè"');
   await settled(page);
+  assert.equal(await page.locator('.live-notice').isVisible(), false, 'hộp đã nói lý do, thông báo nổi không che nút');
   assert.match(await text(dialog.locator('.edit-asks')), /hình thức .+ · ghi chú "CK của họ"$/);
   assert.equal(await dialog.locator('.receipt-reference').inputValue(), 'CK của mình');
   await save(page);
