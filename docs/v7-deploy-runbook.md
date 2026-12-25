@@ -1068,8 +1068,7 @@ nhãn của nó trong `WEBDEBIT_OFFSITE_PULL_KEYS` (`/etc/webdebit/alert.env`) v
 ([làm ngày 10/12/2026](deploys/2026-12-10-thoi-keo-desktop.md)).
 
 Còn mở:
-- PC và `hao` cùng một nơi: cháy hoặc mất trộm cả nơi vẫn mất cả hai. Muốn chống thì thêm bản đã mã hóa lên mây (bản
-  Vaultwarden đang để trong OneDrive); người dùng quyết.
+- PC và `hao` cùng một nơi: đã có bản mã hóa trên R2, gồm kho pgBackRest (L) và bản khóa (O8).
 - Không có cảnh báo khi lượt lỗi ở cả hai phía; PC phải bật và chủ máy đăng nhập thì lịch mới chạy.
 - Bản khóa age thứ hai (USB/giấy) do chủ máy giữ; repo không có bằng chứng.
 
@@ -1151,6 +1150,90 @@ ngày không bị ảnh hưởng.
 
 Map kiểm: `v7_backup.offsite(hourly=True)` → `tests/test_v7_backup_offsite.py` (tên riêng, hai họ không xóa nhau, thư mục
 trong tar); `v7_offsite_pull --hourly` → `tests/test_v7_offsite_pull.py` (chỉ kéo họ giờ, không xóa `.partial` của họ khác).
+
+### O8. Bản sao khóa trên R2 — timer `v7-backup-cloud-locked` (BAN-SAO-KHOA-01)
+
+Đưa bản đã niêm trong hộp chờ lên thư mục `ban-khoa/` của bucket pgBackRest, nơi có luật khóa 35 ngày
+([`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)). Cần hộp chờ (O2, O7, K) và kho R2 trong `/etc/pgbackrest.conf` (L2) có trước.
+Không đổi DB, quyền hay tiền.
+
+**Cloudflare (chủ tài khoản đăng nhập và bấm):** R2, bucket của pgBackRest, tab Settings.
+
+| Mục | Điền |
+| --- | --- |
+| Bucket lock rules → Add rule | tên `ban-khoa-35-ngay`, prefix `ban-khoa/`, giữ 35 ngày |
+| Object lifecycle rules → Add rule | tên `ban-khoa-xoa-40-ngay`, prefix `ban-khoa/`, xóa đối tượng sau 40 ngày |
+
+Prefix phải đúng `ban-khoa/`. **Để trống prefix là khóa cả kho pgBackRest: bản nền kế tiếp sẽ lỗi**, xóa luật đó ngay.
+
+**`hao`:** chép `v7_backup_cloud_locked.py` vào bản ghim như B1 (cùng thư mục, 644 `root:root`, so hash). Hai unit
+`v7-backup-cloud-locked.service` và `.timer` theo mẫu dưới; `SupplementaryGroups` vì gói cấu hình trong hộp chờ là `root:<admin>` 640.
+
+```ini
+[Unit]
+Description=V7 locked cloud copy: newest sealed packages to the R2 folder with a bucket lock (v7_backup_cloud_locked.py)
+# Chỉ xếp thứ tự; không Requires/Wants để không kéo lượt sao lưu chạy theo.
+After=network-online.target v7-backup-offsite.service v7-backup-offsite-hourly.service v7-backup-config.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+SupplementaryGroups=<admin>
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python3 -I /opt/webdebit-backup/cong-no-web-handoff/tools/v7_backup_cloud_locked.py --outbox /srv/v7-backup-offsite
+TimeoutStartSec=60min
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+```
+
+```ini
+[Unit]
+Description=V7 locked cloud copy schedule (03:10, 12:30, 17:30, 22:30 Vietnam time)
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 Asia/Ho_Chi_Minh
+OnCalendar=*-*-* 12,17,22:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=v7-backup-cloud-locked.service
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemd-analyze verify` hai unit, `daemon-reload`, `systemctl start v7-backup-cloud-locked.service`. Đạt khi journal có JSON
+`"ok": true` và `"locked": true`; rồi `systemctl enable --now v7-backup-cloud-locked.timer`. `LUẬT KHÓA KHÔNG CÒN` là chưa có luật
+khóa hay prefix sai. Bật timer trước khi `Deploy hao` đưa máy canh mới lên, không thì máy canh báo timer thiếu.
+
+**Lấy bản về khi cần:** chủ tài khoản tải từ trang bucket (thư mục `ban-khoa/`) một bản dữ liệu, gói cấu hình gần giờ đó và hai file
+`.sha256`, rồi làm như bản trên PC (O5, [rebuild-hao.md](rebuild-hao.md) mục A). Rollback: mục Hoàn tác của quyết định.
+
+Map kiểm: `v7_backup_cloud_locked.upload/put/delete_refused/store` → `tests/test_v7_backup_cloud_locked.py` (kho giả trong bộ nhớ: đưa lên
+đúng cặp, lượt sau không đưa lại, chỉ xóa file thử, mất luật thì lỗi, không lộ khóa). Không chứng minh luật khóa thật: xem nhật ký.
 
 ## Gói cấu hình và globals — timer `v7-backup-config`
 
