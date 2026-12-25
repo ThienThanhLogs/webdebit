@@ -437,7 +437,7 @@
     };
     root.addEventListener('click', async event => {
       const go = event.target.closest('.ghost-go');
-      if (go) { showRow(go.dataset.row); return; }
+      if (go) { showRow(go.dataset.goRow); return; }
       const undo = event.target.closest('.ghost-undo');
       if (!undo) return;
       const ghost = ghosts[Number(undo.dataset.ghost)];
