@@ -7013,8 +7013,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
  * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu chung (cong-no-menu.js; nội dung ở so-khach-v7-cot-phi-menu.js):
  * cột chung dời, ẩn ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng
  * dời, bỏ chỉ ở sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. Nút Thêm cột phí thêm cột cho sổ đang mở.
- * Ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước (MENU-COT-01). Xong thì thông báo có Hoàn tác, cột vừa đổi sáng lên tới khi thông báo
- * tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
+ * Ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước (MENU-COT-01). Xong thì thông báo có Hoàn tác, cột vừa đổi sáng khoảng 2 giây rồi mờ
+ * đi (so-khach-v7-cot-phi.css). Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
  * Danh mục (loại mới, đổi tên, chi hộ, ngừng dùng) ở Quản trị › Loại phụ phí. Hợp đồng ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).cols = ctx => {
   'use strict';
@@ -7132,7 +7132,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     light(lit);
     focusTarget = target;
     refocus();
-    window.CongNoThongBao?.show(text(sum), { kind: 'ok', onHide: unlight, action: { label: 'Hoàn tác', run: async () => {
+    window.CongNoThongBao?.show(text(sum), { kind: 'ok', onHide: () => { unlight(); focusTarget = null; }, action: { label: 'Hoàn tác', run: async () => {
       if (!await guarded(step.undo)) return;
       focusTarget = target;
       refocus();
@@ -7162,7 +7162,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
   function unlight() {
     for (const cell of root.querySelectorAll('.fee-col-lit')) cell.classList.remove('fee-col-lit');
     flash = null;
-    focusTarget = null;
   }
 
   // ---- Gắn vào sổ ----
@@ -7180,6 +7179,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     if (!button) return;
     if (CongNoMenu.isOpen(button)) CongNoMenu.close(); else openMenu(button);
   });
+  // Mờ xong thì thôi sáng, để sổ vẽ lại không sáng lần nữa. Cột chưa hiện thì không có gì mờ: thông báo tắt mới thôi (onHide).
+  root.addEventListener('animationend', event => { if (event.animationName === 'fee-col-lit') unlight(); });
   document.addEventListener('pointerdown', () => { focusTarget = null; }, true);
 };
 ;

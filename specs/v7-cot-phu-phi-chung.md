@@ -22,7 +22,7 @@ Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C"
    - mục cuối "Quản lý loại phụ phí" sang Quản trị › Loại phụ phí, chỉ quản lý có.
    Không còn loại nào để thêm thì menu ghi "Mọi loại phí đang dùng đã có cột".
 3. Dời và thêm cột thì đổi ngay; ẩn, bỏ cột và thêm cột Cước tàu thì hỏi trước. Đổi xong có thông báo góc dưới trái, ví dụ "Đã ẩn cột Neo ở mọi sổ. <số tiền> đ của Neo nay nằm trong cột Khác.", có nút **Hoàn tác** và nút đóng.
-   - Cột vừa thêm hoặc dời, hay cột Khác khi vừa ẩn cột có số, được tô nhạt tới khi đóng thông báo.
+   - Cột vừa thêm hoặc dời, hay cột Khác khi vừa ẩn cột có số, được tô nhạt khoảng 2 giây rồi mờ đi (từ 25/12/2026; trước đó tô tới khi đóng thông báo). Hoàn tác vẫn theo thông báo.
    - Khi tiền chuyển sang cột khác, bảng cuộn tới cột đó.
    - Sổ vẽ lại xong, focus về nút tên cột vừa đổi; ẩn cột thì về nút + Cột phí.
 4. Hoàn tác gửi lại bộ cột trước đó, thông báo đổi thành "Đã hoàn tác.", không còn nút Hoàn tác.

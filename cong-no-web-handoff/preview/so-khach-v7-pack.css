@@ -1457,7 +1457,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-noted>span:last-child{white-space:pre-line}.ph-noted small{display:block;color:var(--ink-2);font-size:13px}
 @media print{.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
- * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
+ * cột vừa đổi sáng lên một lúc. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
@@ -1477,9 +1477,11 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
 
-/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
-.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);color:var(--ink);transition:background-color .4s}
-@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
+/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng khoảng 2 giây rồi mờ về màu thường, như .vua-xem ở Tổng quan. Trước đây
+   sáng tới khi thông báo tắt (10 giây), người dùng tưởng cột bị màu lạ (25/12/2026). Bật giảm chuyển động thì giữ nền rồi đổi ngay. */
+@keyframes fee-col-lit{0%,80%{background-color:var(--hit);color:var(--ink)}}
+.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation:fee-col-lit 2.4s ease-out}
+@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation-timing-function:step-end}}
 @media print{.fee-col-menu::after{content:none}}
 
 /* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu chữ nhạt vì chỉ để xem; từ DV hải quan trở đi cộng ngang ra Thành tiền. Chuyến có
