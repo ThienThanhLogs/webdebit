@@ -26,14 +26,15 @@ globalThis.SoKhachV7ColMenu = (() => {
         { items: ocean ? [] : [{ label: 'Dùng cho mọi sổ', icon: 'share', act: 'share' }] }]
       : [{ label: 'Áp dụng cho mọi sổ', items: [...move, { label: 'Ẩn cột…', icon: 'hide', act: 'hide', ask: true }] }]), ...manage(admin)];
   }
-  // Menu "Thêm cột phí": loại đang dùng chưa có cột ở sổ này. Loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước), số ở mép phải.
-  function add({ money, types, admin }) {
-    const list = [...types].sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
-      || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
-    return [{ label: list.length ? 'Thêm cột cho sổ này' : 'Mọi loại phí đang dùng đã có cột',
-      aside: list.some(type => type.sum !== undefined) ? 'Ở cột Khác' : '',
-      items: list.map(type => ({ label: type.ocean ? `${type.name}…` : type.name, icon: 'plus', act: 'add', typeId: type.id, ask: type.ocean === true,
-        amount: type.sum === undefined ? '' : money(type.sum) })) }, ...manage(admin)];
+  // Menu của dấu + cạnh cột Khác (COT-PHI-CANH-KHAC-01): loại đang dùng chưa có cột ở sổ này. Loại đang có tiền trong cột Khác của tháng đang
+  // xem đứng trước, nhiều tiền trước, số ở mép phải; loại chưa có khoản nào là nút nhỏ, cuối cùng là gõ tên loại chưa có trong danh mục.
+  function add({ money, types }) {
+    const item = type => ({ label: type.ocean ? `${type.name}…` : type.name, icon: 'plus', act: 'add', typeId: type.id, ask: type.ocean === true,
+      amount: type.sum === undefined ? '' : money(type.sum) });
+    const list = [...types].sort((a, b) => (a.sum !== b.sum && a.sum !== undefined && b.sum !== undefined ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
+    const held = list.filter(type => type.sum !== undefined), blank = list.filter(type => type.sum === undefined);
+    return [...(held.length ? [{ label: 'Tách khỏi cột Khác', items: held.map(item) }] : []),
+      { label: 'Thêm cột trống', compact: true, items: [...blank.map(item), { label: '+ Loại mới…', icon: 'plus', act: 'new', plain: true }] }];
   }
   // Hộp hỏi: các cặp [nhãn, hậu quả, đậm]; chỉ dòng đụng tiền mới đậm. month: "12/2026" đang xem; sum: tiền loại đó của sổ trong tháng ấy.
   function ask({ act, name, month, sum, money }) {

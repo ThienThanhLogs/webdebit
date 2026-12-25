@@ -35,6 +35,8 @@ Từ 16/12/2026 loại hệ thống Cước tàu cũng làm cột riêng của s
 
 Sửa đổi 19/12/2026 bởi [MENU-COT-01](menu-cot-01.md): mục ở (2) thành "Bỏ cột…" và hỏi trước khi bỏ; menu chia nhóm "Chỉ sổ này" và Dùng cho mọi sổ.
 
+Sửa đổi 25/12/2026 bởi [COT-PHI-CANH-KHAC-01](cot-phi-canh-khac-01.md): nút + Cột phí ở (1) là dấu + cạnh chữ Khác trên hàng tên cột.
+
 Thay (1) "bộ cột riêng của từng sổ thôi dùng" và (2) "+ Cột phí thêm vào cuối bộ cột" của COT-PHU-PHI-02. Phần còn lại của COT-PHU-PHI-02 giữ nguyên.
 
 Lưu trữ:

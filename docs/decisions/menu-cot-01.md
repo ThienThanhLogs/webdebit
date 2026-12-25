@@ -26,6 +26,8 @@ Sửa:
 - [COT-PHU-PHI-02](cot-phu-phi-02.md) (2) và (3): menu thôi ghi tên cột, số tiền sang cột Khác; Ẩn cột hỏi trước. Hoàn tác giữ nguyên.
 - [COT-PHU-PHI-03](cot-phu-phi-03.md) (2): tên mục "Bỏ cột…", hỏi trước.
 
+Sửa đổi 25/12/2026 bởi [COT-PHI-CANH-KHAC-01](cot-phi-canh-khac-01.md): menu Thêm cột phí mở từ dấu + cạnh chữ Khác, chia nhóm theo việc.
+
 Mở rộng [CHUAN-GIAO-DIEN-01](chuan-giao-dien-01.md): menu là một thành phần chuẩn của bộ đó.
 
 Ngoài phạm vi: menu ⋯ ở đầu trang Sổ khách (chỉ còn Lịch sử) và menu "Thao tác" của trang Người dùng còn kiểu riêng. [Spec](../../specs/v7-menu-cot.md).

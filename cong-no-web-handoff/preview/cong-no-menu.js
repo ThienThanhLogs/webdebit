@@ -7,7 +7,7 @@
  *   - Việc chia nhóm theo phạm vi ảnh hưởng; nhãn nhóm (`label`) nói phạm vi đó, mục không nhắc lại.
  *   - Không có câu hướng dẫn, số tiền bị ảnh hưởng hay link gạch chân: hậu quả nằm ở hộp hỏi (CongNoModal, loại `hoi`).
  *
- * Bàn phím: mở ra thì đứng ở mục bật đầu tiên; mũi tên lên, xuống đi vòng và bỏ qua mục tắt; Home, End; Enter, Space chọn; Esc đóng,
+ * Bàn phím: mở ra thì đứng ở mục bật đầu tiên; mũi tên lên, xuống đi vòng và bỏ qua mục tắt (trong nhóm gọn, trái, phải cũng vậy); Home, End; Enter, Space chọn; Esc đóng,
  * về nút đã mở; Tab đóng rồi đi tiếp từ nút đó. Chuột rê tới mục nào thì tiêu điểm theo tới mục đó, nên không có hai mục cùng sáng.
  * Vị trí: dưới nút; thiếu chỗ thì lên trên; hai bên và trên dưới luôn cách mép màn 8px, dài quá thì cuộn trong menu. Cuộn trang thì
  * menu đi theo nút, nút bị che hay ra khỏi màn thì đóng. Cả trang mỗi lúc một menu. */
@@ -15,10 +15,12 @@ const CongNoMenu = (() => {
   'use strict';
 
   /** @typedef {'left'|'right'|'hide'|'remove'|'share'|'settings'|'plus'|'down'|'edit'|'trash'|'void'|'keep'} IconName */
-  /** Một việc. `act` ghi vào data-act (test và trang nhận ra mục); `amount` là số ở mép phải; `href` là mục sang trang khác.
-   *  @typedef {{ label: string, icon: IconName, act?: string, amount?: string, disabled?: boolean, danger?: boolean, href?: string, run?: () => void }} Item */
-  /** Một nhóm việc cùng phạm vi. `aside`: tên của cột số bên phải.
-   *  @typedef {{ label?: string, aside?: string, items: Item[] }} Group */
+  /** Một việc. `act` ghi vào data-act (test và trang nhận ra mục); `amount` là số ở mép phải; `href` là mục sang trang khác; `plain`: trong nhóm gọn,
+   *  mục là chữ xanh không viền (việc khác loại với các nút cạnh nó).
+   *  @typedef {{ label: string, icon: IconName, act?: string, amount?: string, disabled?: boolean, danger?: boolean, plain?: boolean, href?: string, run?: () => void }} Item */
+  /** Một nhóm việc cùng phạm vi. `compact`: nhóm gọn, mỗi mục là một nút nhỏ không hình, xếp ngang rồi
+   *  xuống dòng; cho danh sách tên dài mà ít khi dùng, đứng sau nhóm chính.
+   *  @typedef {{ label?: string, compact?: boolean, items: Item[] }} Group */
   /** `opener` tìm lại nút đã mở: trang vẽ lại thì nút cũ mất, nút mới thay chỗ; trả null thì menu đóng. `name`: tên cho trình đọc màn hình.
    *  `fromCell`: menu chuột phải của một ô, không phải của nút; bấm lại ô đó cũng là bấm ra ngoài nên menu đóng (nút thì tự đóng ở click của nó).
    *  @typedef {{ name: string, opener: () => HTMLElement | null, groups: Group[], align?: 'start' | 'end', fromCell?: boolean }} Options */
@@ -52,15 +54,15 @@ const CongNoMenu = (() => {
     if (text !== undefined) node.textContent = text;
     return node;
   }
-  /** @param {Item} item */
-  function row(item) {
-    const node = make(item.href ? 'a' : 'button', `cn-menu-item${item.danger ? ' is-danger' : ''}`);
+  /** @param {Item} item @param {boolean} [compact] */
+  function row(item, compact = false) {
+    const node = make(item.href ? 'a' : 'button', `cn-menu-item${item.danger ? ' is-danger' : ''}${item.plain ? ' is-plain' : ''}`);
     if (item.href) node.setAttribute('href', item.href); else node.setAttribute('type', 'button');
     node.setAttribute('role', 'menuitem');
     node.tabIndex = -1;
     if (item.act) node.dataset.act = item.act;
     if (item.disabled) node.setAttribute('aria-disabled', 'true');
-    node.innerHTML = icon(item.icon);
+    if (!compact) node.innerHTML = icon(item.icon);
     node.append(make('span', 'cn-menu-text', item.label));
     if (item.amount) node.append(make('span', 'cn-menu-amount cn-money', item.amount));
     node.addEventListener('click', event => {
@@ -81,11 +83,16 @@ const CongNoMenu = (() => {
       const label = make('div', 'cn-menu-label');
       label.id = `cn-menu-label-${index}`;
       label.append(make('span', '', group.label));
-      if (group.aside) label.append(make('span', '', group.aside));
       node.setAttribute('aria-labelledby', label.id);
       node.append(label);
     }
-    node.append(...group.items.map(row));
+    const rows = group.items.map(item => row(item, group.compact));
+    if (group.compact) {
+      const list = make('div', 'cn-menu-compact');
+      list.setAttribute('role', 'none');
+      list.append(...rows);
+      node.append(list);
+    } else node.append(...rows);
     return node;
   }
 
@@ -131,8 +138,9 @@ const CongNoMenu = (() => {
     if (!current) return;
     const list = enabled(current.el), at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
     const go = /** @param {number} index */ index => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
-    if (event.key === 'ArrowDown') go(at + 1);
-    else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    const flat = list[at]?.closest('.cn-menu-compact') != null;
+    if (event.key === 'ArrowDown' || (flat && event.key === 'ArrowRight')) go(at + 1);
+    else if (event.key === 'ArrowUp' || (flat && event.key === 'ArrowLeft')) go(at < 0 ? -1 : at - 1);
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(-1);
     else if (event.key === ' ' && list[at]?.matches('a')) { event.preventDefault(); list[at].click(); }
