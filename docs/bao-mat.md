@@ -1,6 +1,6 @@
 # Bảo mật: giữ cái gì, trước ai
 
-ĐỀ XUẤT 25/12/2026, chờ chủ sổ đọc và chốt. Trang này gom các quyết định đã có, không đặt luật mới; lệch nhau thì tin file quyết định.
+ĐÃ CHỐT 25/12/2026: chủ sổ đọc bản đã soát và đồng ý sáu điều ở mục "Đã chấp nhận" (chat). Trang này gom các quyết định đã có, không đặt luật mới; lệch nhau thì tin file quyết định.
 
 Đọc trước khi sửa đăng nhập, quyền, bot, đường ghi tiền, triển khai, hoặc khi được giao review bảo mật. Repo public: không ghi ở đây địa chỉ, cấu hình máy hay lỗ hổng chưa vá. Thấy lỗ hổng thì báo chủ sổ trong chat, không mở issue hay PR mô tả nó.
 
@@ -49,3 +49,5 @@
 ## Khi review bảo mật
 
 Xếp lỗi theo thứ tự ở mục "Giữ cái gì". Mỗi lỗi nói rõ ai làm được, từ đâu, mất gì; không chỉ ra được đường vào thì ghi là gợi ý, không phải lỗi. Đổi một trong các điều đã chấp nhận thì hỏi chủ sổ trước, rồi sửa trang này cùng PR.
+
+- [ ] Kiểm lại 2027-01-25: sáu điều đã chấp nhận còn đúng không (login, nhóm Zalo đang bật bot, dữ liệu gửi ra ngoài, nick của kênh Zalo); đếm số PR về quyền, bot hay triển khai có dùng trang này. Không ai dùng thì gộp vào `docs/van-hanh.md`.
