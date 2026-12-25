@@ -90,6 +90,7 @@ function vatRows(world) {
 }
 function rowVat(row, set) {
   if (row.pre === null) return null;
+  if ((row.trip ?? row.legacy).vat_skip) return 0n;   // VAT-MOT-CHUYEN-01
   const taxed = item => vatModel().vatTaxes(set, item), listed = row.lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
   // Phần không ghi vào đơn giá hay loại phí nào (dòng sổ gốc chép số cộng) theo "phụ phí nói chung".
   return vatOf((taxed('price') ? row.unit ?? 0n : 0n) + (set.other ? row.pre - (row.unit ?? 0n) - listed : 0n)
@@ -139,8 +140,8 @@ function ledger(world) {
       .map((column, index) => ({ ...column, position: index + 1 })),
     month_locks: world.locks, vat: fullVat(world), vat_exempt: vatExempt(world),
     months: world.months ?? monthsOf(world, keys, trips, legacy),
-    total_outstanding_vnd: world.total === undefined ? '0' : world.total, trips: trips.map(trip => ({ ...trip, fee_lines: trip.fee_lines ?? [] })), adjustments: world.adjustments, opening: [], source_exceptions: [], receipts: world.receipts, outgoing_offsets: world.outgoing ?? [],
-    legacy_rows: legacy.map(row => ({ ...row, month: row.current?.month ?? row.month, fee_lines: row.fee_lines ?? [],
+    total_outstanding_vnd: world.total === undefined ? '0' : world.total, trips: trips.map(trip => ({ vat_skip: false, ...trip, fee_lines: trip.fee_lines ?? [] })), adjustments: world.adjustments, opening: [], source_exceptions: [], receipts: world.receipts, outgoing_offsets: world.outgoing ?? [],
+    legacy_rows: legacy.map(row => ({ vat_skip: false, ...row, month: row.current?.month ?? row.month, fee_lines: row.fee_lines ?? [],
       counted_differs: row.current?.unit_price_vnd != null && BigInt(row.current.counted_vnd) !== BigInt(row.current.unit_price_vnd) + feeSum(row.fee_lines ?? []) })), sheet_sync: world.sheetSync,
     ...(world.psFees ? { ps_fees: world.psFees } : {}),
     ...(world.bookingMissing ? { booking_missing: world.bookingMissing } : {}), ...(world.sheetRoad ? { sheet_road: world.sheetRoad } : {}),
@@ -426,6 +427,16 @@ function apply(world, url, body) {
     const side = value => ({ [name]: { ...base, field: 'cell_note', cell: body.field, value } }), { [body.field]: old, ...others } = row.cell_notes;
     event(`${name}_edit`, side(old?.text ?? null), side(body.note || null));
     row.cell_notes = body.note ? { ...others, [body.field]: { text: body.note, by: 'nhap', at: '2026-10-02T03:00:00Z' } } : others;
+  } else if (url === '/api/v7/trips/vat') {   // VAT-MOT-CHUYEN-01: như set_row_vat, bỏ hay tính lại VAT của một chuyến
+    const { trip_id: tripId, legacy_row_id: legacyId } = body.target, name = tripId != null ? 'trip' : 'legacy';
+    const row = tripId != null ? world.trips.find(item => item.id === tripId) : world.legacy.find(item => item.id === legacyId);
+    if (body.skip && vatSetAt(world, row.month).base === 'none') return [409, { error: 'VAT_NOT_SET', message: 'Tháng này sổ không tính VAT nên không có gì để bỏ.' }];
+    const side = () => ({ [name]: { ...(tripId != null ? { id: tripId } : row.current), field: 'vat_vnd', value: row.vat_skip ? null : row.vat_vnd, vat_skip: Boolean(row.vat_skip),
+      amount_vnd: String(BigInt((tripId != null ? row.amount_vnd : row.current.counted_vnd) ?? 0) + (tripId != null ? 0n : BigInt(row.vat_vnd ?? 0))) } });
+    const before = side();
+    row.vat_skip = body.skip;
+    applyVat(world);
+    event(`${name}_edit`, before, side());
   } else if (url === '/api/v7/trips/delete') {
     const trip = world.trips.find(row => row.id === body.trip_id);
     event('trip_delete', { trip: { ...trip } }, { trip: { id: trip.id, deleted: true } });
