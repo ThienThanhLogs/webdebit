@@ -92,7 +92,7 @@ class AreaTest(unittest.TestCase):
 
     def test_file_rules(self):
         cases = {"cong-no-web-handoff/preview/so-khach-v7-tinh-hinh-model.js": "so-khach",   # tab Tình hình trong Sổ khách
-                 "cong-no-web-handoff/preview/debit-note-v4.js": "so-khach",
+                 "cong-no-web-handoff/preview/debit-note-v4.js": "so-khach", "cong-no-web-handoff/preview/debit-note-nhieu-thang.js": "so-khach",
                  "cong-no-web-handoff/preview/bao-cao-thang-ui.js": "bao-cao", "cong-no-web-handoff/web/v7_month_report.py": "bao-cao",
                  "cong-no-web-handoff/preview/dashboard-v7-model.js": "bao-cao",
                  "cong-no-web-handoff/preview/doi-xe-thu-ui.js": "doi-xe", "cong-no-web-handoff/web/v7_api_doixe.py": "doi-xe",
