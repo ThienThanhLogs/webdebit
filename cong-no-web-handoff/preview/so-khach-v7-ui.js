@@ -625,7 +625,7 @@
     const unsaved = () => api.hasPending() || api.saving();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved() && !ctx.typedBoxes().length) return;
+      if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -671,7 +671,7 @@
         redraw();
       }, keepFeeColumn: id => { keptFeeIds.add(Number(id)); }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
-      busyChecks: [] };
+      busyChecks: [], leaveChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
     const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
     // Đổi khổ màn qua một mốc (CHUAN-GIAO-DIEN-01) thì vẽ lại: bề rộng cột, chỗ của dòng Nợ cuối tháng và dòng tổng khác nhau theo khổ.

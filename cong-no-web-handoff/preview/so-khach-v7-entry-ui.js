@@ -29,6 +29,10 @@
   const active = () => ctx.snapshot?.status === 'active';
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
+  // Đóng tab: hỏi khi hộp đang mở mà đã gõ. Hộp tự tay đóng còn giữ nháp thì không hỏi, trừ khi đóng lúc phiếu đang gửi hay chưa rõ kết quả:
+  // người dùng tưởng đã ghi, mà phiếu có thể bị từ chối. Phiếu đó đã lưu nhờ Thử lại ở đầu sổ thì trong hộp chỉ còn ảnh là chưa lưu.
+  let sentAway = false;
+  ctx.leaveChecks.push(() => (isOpen() || sentAway) && (api.outcomeOf(own?.key)?.status === 'saved' ? hasImages() : hasDraft()));
 
   // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
   function showBox(box, on) {
@@ -72,8 +76,9 @@
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
   let kept = false;
   const method = () => $('.receipt-method:checked').value;
+  const hasImages = () => (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
   const hasDraft = () => ['.receipt-amount', '.receipt-reference', '.receipt-date'].some(box => $(box).value.trim())
-    || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
+    || $('.receipt-unknown').checked || method() !== methods[0] || hasImages();
   const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft() || !kept && $('.entry-from').hidden; paintMonthHint(); } };
   const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
   function showStep(next) {
@@ -150,6 +155,7 @@
     showBox(drawer, false);
     if (step === 'review' && !own && !saving) { review = null; showStep('form'); }   // phiếu đang gửi hay chưa rõ: giữ bước xem lại của đúng phiếu đó
     kept = hasDraft();
+    sentAway = saving || Boolean(own);
     focusOpener();
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
