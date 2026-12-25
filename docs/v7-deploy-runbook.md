@@ -1656,7 +1656,7 @@ Chỉ tổng duyệt Docker với API loopback giả (không chứng minh Serve)
 python <release>/cong-no-web-handoff/tools/v7_reconcile_sheet.py --api http://127.0.0.1:<port> --sheet-dir <clean_dir> --out <new_outside_repo_dir> --brief
 ```
 
-`rehearse_v7_deploy.py` dùng PostgreSQL 18.6 pin digest, volume có label/run-id, `--network none`,
+`rehearse_v7_deploy.py` dùng ảnh PostgreSQL ghim digest của harness, volume có label/run-id, `--network none`,
 không host mount/port publish. Chỉ xóa tài nguyên trùng ID/name/labels/volume; không chạm container có sẵn.
 Giả lập legacy từ `pg_ledger_schema.sql` với vài dòng GIẢ; socket trong container; host API dùng
 `PsqlDirect(psql_command=["docker","exec","-i",<container>,"psql"])` và dev actor loopback.
@@ -2841,7 +2841,7 @@ không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại 
 ### Diễn tập phục hồi hằng tuần (bổ sung 8/12/2026) — task `Webdebit V7 Restore Drill`
 
 Quyết định: [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md) (ĐỀ XUẤT); spec: [v7-phuc-hoi-thu](../specs/v7-phuc-hoi-thu.md).
-PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL 18.6 dùng một lần trong
+PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL dùng một lần trong
 Docker, chạy checker, dọn sạch, gửi một dòng JSON lên `hao`. Máy canh đọc kết quả bằng `tools/v7_restore_watch.py` (lên bằng
 `Deploy hao`); thư mục kết quả chưa có thì im. Không đổi unit nào của `hao`, không chạy mã release dưới root.
 
@@ -4951,7 +4951,8 @@ cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file c
      gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
      lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
    - **(4) Release máy thật:** cùng gói, `webdebit-release.sh deploy <sha>`. Cổng `STAGING_CONF` đã bật thì máy thật chỉ nhận
-     SHA bản thử đang chạy (mã 6 nếu chưa).
+     SHA bản thử đang chạy (mã 6 nếu chưa). `main` có commit mới hơn `<sha>` thì `gh workflow run deploy-hao.yml -f sha=<SHA mới
+     nhất>`: lượt tự động của nó đã đỏ lúc chờ đợt này và không tự chạy lại.
 5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước) trên bản thử, release bản thử, rồi
    lần lượt trên máy thật, release máy thật.
 6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa

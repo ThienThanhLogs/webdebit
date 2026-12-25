@@ -200,7 +200,7 @@ Ba bẫy dưới đây trước là ghi chú phải nhớ; từ 6/12/2026 `npm r
   và API thật bằng trình duyệt trên máy trong tailnet, cổng 8443; các cổng khác của `hao` là app khác. Chỉ đếm, không chép
   tên khách hay số tiền ra ngoài.
 - **PC không có Docker** thì không sinh được `v7_schema_current.pgsql` và manifest. Cách đã dùng: dựng DB thử từ dump trên
-  `hao` (PostgreSQL 18.6, cùng bản harness), áp migration, lấy `pg_get_functiondef` và dòng của hàm trong
+  `hao` (cùng bản PostgreSQL với harness), áp migration, lấy `pg_get_functiondef` và dòng của hàm trong
   `sokhach._catalog_manifest()` chèn vào hai file; đối chứng bằng một hàm cũ trùng manifest. Job `postgres-v7-backend`
   (`v7_schema_snapshot.py --check`) là cổng cuối.
 

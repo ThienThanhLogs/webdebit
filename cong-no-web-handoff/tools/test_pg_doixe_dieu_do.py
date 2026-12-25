@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Đội xe: điều độ, chặng sinh từ booking (DOI-XE-DIEU-DO-01, specs/doi-xe-dieu-do-01.md) trên PostgreSQL 18.6 dùng một lần.
+"""Đội xe: điều độ, chặng sinh từ booking (DOI-XE-DIEU-DO-01, specs/doi-xe-dieu-do-01.md) trên PostgreSQL dùng một lần.
 
 Dựng DB như harness V7, chạy bốn migration đội xe cũ rồi migration điều độ (lỗi giữa chừng thì quay lại; chạy lại được), nạp danh
 mục giả, rồi gọi thật các hàm `doixe.*` như API: phân xe (một chặng, người trả mặc định, tuyến chuyến khách), mã yêu cầu chống ghi
