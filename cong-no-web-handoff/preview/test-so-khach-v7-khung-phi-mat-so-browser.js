@@ -1358,6 +1358,71 @@ test('hai khoản giống nhau gõ liền, khoản đầu bị từ chối, kho�
   assert.deepEqual([feesOf(world, 11, '123000'), await named(page)], [1, [1, 1]]);
 }));
 
+test('hai khoản giống nhau bị từ chối, gõ lại cả hai khi khoản đầu chưa có trả lời, đều lưu được: không còn nêu khoản nào', async () => withPage(async ({ page, world }) => {
+  for (const refused of [true, false]) {
+    const add = await gate(page, ADD);
+    await addAndClose(page, 11, '123000', '123000');
+    await add.arrived;
+    if (refused) world.version += 1;
+    add.open();
+    await settled(page);
+    assert.deepEqual([feesOf(world, 11, '123000'), await named(page)], refused ? [0, [2, 2]] : [2, [0, 0]]);
+    await page.keyboard.press('Escape');
+  }
+}));
+
+// Cùng các chuyến mà tích theo thứ tự khác thì vẫn là các chuyến đó.
+const pickRow = (page, id) => page.locator(`tr[data-row="trip-${id}"] .row-pick`);
+test('nhiều chuyến bị từ chối, tích lại đúng các chuyến đó theo thứ tự khác rồi gõ lại, lưu được: góc và khung không còn nêu', async () => withPage(async ({ page, world }) => {
+  for (const ids of [[12, 13], [13, 12]]) {
+    const refused = ids[0] === 12;
+    if (!refused) await page.locator('.row-bar-clear').click();
+    for (const id of ids) await pickRow(page, id).check();
+    const add = await gate(page, ADD);
+    await batchAndClose(page);
+    await add.arrived;
+    if (refused) refuse(world);
+    add.open();
+    await settled(page);
+    assert.equal(await cornerSays(page), refused ? `Chưa lưu Khác 123.000 cho 2 chuyến: ${NO}` : 'Đã thêm Khác 123.000 cho 2 chuyến.');
+  }
+  assert.deepEqual([12, 13].map(id => feesOf(world, id, '123000')), [1, 1]);
+  await pickRow(page, 12).check();
+  await page.locator('.fee-batch').click();
+  assert.equal(await box(page).said(), '');
+}));
+
+test('khoản của hai chuyến bị từ chối, cùng số tiền cho hai chuyến khác lưu được: vẫn nêu khoản bị từ chối', async () => withPage(async ({ page, world }) => {
+  for (const ids of [[12, 13], [11, 12]]) {
+    if (ids[0] === 11) await page.locator('.row-bar-clear').click();
+    for (const id of ids) await pickRow(page, id).check();
+    const add = await gate(page, ADD);
+    await batchAndClose(page);
+    await add.arrived;
+    if (ids[0] === 12) refuse(world);
+    add.open();
+    await settled(page);
+  }
+  assert.deepEqual([11, 12, 13].map(id => feesOf(world, id, '123000')), [1, 1, 0]);
+  assert.equal(await cornerSays(page), `Chưa lưu Khác 123.000 cho 2 chuyến: ${NO}`);
+}));
+
+test('khoản nhiều chuyến đang lưu mà bỏ tích rồi tích lại một chuyến: bị từ chối thì số về lại ô, lưu được thì khung đóng và hết tích', async () => {
+  for (const refused of [true, false]) await withPage(async ({ page, world }) => {
+    const add = await gate(page, ADD);
+    for (const id of [12, 13]) await pickRow(page, id).check();
+    await page.locator('.fee-batch').click();
+    await key(page, '123000');
+    await add.arrived;
+    for (const act of ['uncheck', 'check']) await pickRow(page, 12)[act]();
+    if (refused) refuse(world);
+    add.open();
+    await settled(page);
+    assert.deepEqual([await box(page).all.isVisible(), await page.locator('.row-pick:checked').count()], refused ? [true, 2] : [false, 0]);
+    if (refused) assert.equal(await box(page).amount.inputValue(), '123000');
+  });
+});
+
 test('khoản sau còn đang lưu mà câu khác làm câu ở góc tắt, rồi gõ thêm một khoản: xong hết vẫn nêu khoản bị từ chối', async () => withPage(async ({ page, world }) => {
   const second = await gate(page, ADD);
   let open;

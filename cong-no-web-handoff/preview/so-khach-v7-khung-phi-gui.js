@@ -103,9 +103,11 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   const jobs = [];      // đi lần lượt, jobs[0] đang gửi hay chưa rõ
   let refused = [];     // việc không lưu được, còn nêu tên tới khi người dùng bấm × hay chính khoản đó lưu được
   let running = false;
+  // Danh sách chuyến theo thứ tự tích (khung và câu hỏi nêu tên chuyến theo thứ tự đó); cùng các chuyến thì tích trước sau thế nào cũng là một.
+  const sameTrips = (a, b) => String([...a].sort()) === String([...b].sort());
   const sameFee = (a, b) => a.where === b.where && (a.line
     ? Boolean(b.line) && now(a.line) === now(b.line) && Object.keys(a.change)[0] === Object.keys(b.change)[0]
-    : !b.line && a.what === b.what && String(a.targets) === String(b.targets));
+    : !b.line && a.what === b.what && sameTrips(a.targets, b.targets));
   // Câu ở góc cho khoản không lưu được khi khung của nó đã đóng. Góc chỉ có một câu, câu của lệnh sau (lời từ chối, "Đã lưu.") thay hay tắt
   // nó ngay, nên xong mỗi lượt thì nêu lại đủ các khoản chưa lưu của loạt đang gửi, và của loạt trước nếu câu cũ còn hiện.
   let missed = [], missedText = '';
@@ -251,7 +253,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
 
   return {
     redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
-    add, ready, send, agree, shifted, sameTotals, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
+    add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
     refused: where => refused.filter(job => job.where === where),
     dismiss: at => refused.splice(at, 1),
     busy: () => jobs.length > 0,

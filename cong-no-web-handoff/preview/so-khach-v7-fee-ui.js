@@ -373,7 +373,7 @@
   const isOpen = job => Boolean(drawer) && where() === job.where;
   // Biết kết quả của một việc. Chỉ đổi các dòng và câu báo; ô nhập chỉ nhận lại khoản không lưu được khi nó còn nguyên.
   function settled(job, { error }) {
-    const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || String(selected()) === String(job.targets);
+    const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
     if (drawerError === unsureText) drawerError = '';
     if (error && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
