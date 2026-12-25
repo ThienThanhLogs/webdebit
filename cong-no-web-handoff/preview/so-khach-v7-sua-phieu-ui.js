@@ -120,7 +120,7 @@
       function finish({ status, result }) {
         if (status === 'error') {
           refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
-        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        } else if (status === 'stale') { showNotice(`Chưa lưu ${label()}: ${live.stale}`); if (input.isConnected) close(); }
         else {
           if (input.isConnected) {
             const held = document.activeElement === input;

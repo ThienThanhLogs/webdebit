@@ -592,16 +592,47 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     assert.equal(sent(world).length, 1);
     assert.equal(await noticeText(page), 'Chưa lưu ghi chú "CK hai sửa" của phiếu 7.000.000 đ: Lý do thử.');
   }));
-  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu rồi Esc: chưa gửi thì thôi, ngày cũ còn nguyên`, async () => withPage(async ({ page, world }) => {
+  // Bấm Chuyển rồi thì con trỏ ở ngoài ô, nên lượt vẽ hẹn mỗi 300 ms chạy ngay trong lúc ô còn chờ: ô phải qua được lượt vẽ đó.
+  async function waitingToMove(page, world) {
     const reply = world.hold = later();
     await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK hai sửa' });
     await agreeToMove(page, pid);
     await arrived(world, 1);
+    await page.waitForFunction(() => document.querySelector('.pay-row .receipt[data-pid="PH-002"][data-field="reference"]:not(.is-saving)'), null, { timeout: 5000 });   // sổ đã vẽ lại
+    return reply;
+  }
+  const boxNow = page => box(page).evaluateAll(nodes => nodes.map(node => [node.value, node.readOnly]));
+  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu rồi Esc: chưa gửi thì thôi, ngày cũ còn nguyên`, async () => withPage(async ({ page, world }) => {
+    const reply = await waitingToMove(page, world);
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]], 'sổ vẽ lại mà ô còn nguyên ngày đã gõ');
     await box(page).focus();
     await page.keyboard.press('Escape');
+    assert.equal(await receipt(page, pid, 'date').textContent(), old);
     reply.release();
     await settled(page);
+    await page.waitForTimeout(700);
     assert.deepEqual([sent(world).length, await receipt(page, pid, 'date').textContent()], [1, old]);
+  }));
+  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu, không bấm gì nữa: ô chờ tới lượt, gửi một lần, sổ vẽ lại sạch`, async () => withPage(async ({ page, world }) => {
+    const reply = await waitingToMove(page, world);
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
+    reply.release();
+    await settled(page);
+    await page.waitForTimeout(700);
+    assert.deepEqual(sent(world), [['receipts/meta', { pid: 'PH-002', reference: 'CK hai sửa' }], want]);
+    assert.deepEqual([await receipt(page, pid, 'date').count(), await page.locator('.saved-receipt-input,.pay-row .is-saving,.pay-row .unsaved').count()], [0, 0]);
+    assert.match(await noticeText(page), done);
+  }));
+  test(`${name} đang chuyển mà mở Lịch sử: sổ vẽ lại, ô chờ không mất`, async () => withPage(async ({ page, world }) => {
+    const reply = world.hold = later();
+    await agreeToMove(page, pid);
+    assert.equal(await arrived(world, 1), 1);
+    await page.evaluate(() => document.querySelector('.history-toggle').click());
+    await page.locator('.history-panel:not([hidden])').waitFor();
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
+    reply.release();
+    await settled(page);
+    assert.deepEqual([sent(world), await receipt(page, pid, 'date').count()], [[want], 0]);
   }));
   test(`${name}: người khác vừa đổi đúng ngày này trong lúc đang hỏi, bấm Chuyển thì không ghi đè`, async () => withPage(async ({ page, world }) => {
     const reply = world.hold = later();

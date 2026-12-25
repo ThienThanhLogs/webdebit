@@ -285,6 +285,26 @@ test('câu hỏi chuyển tháng vẽ lại cùng sổ rồi bấm Chuyển: ghi
   await settled(page);
   assert.equal(tripOf(world, 13).event_date, '2026-08-20');
 }));
+// Bấm Chuyển lúc giá chuyến khác còn đang ghi: ô ngày chờ tới lượt, có thể rất lâu. Trước đây ô này giữ cả sổ ở số cũ, và mở Lịch sử là mất ô.
+test('đã bấm Chuyển mà còn chờ giá chuyến khác: sổ vẫn vẽ số mới, mở Lịch sử không mất ô ngày; giá xong thì chuyển một lần', async () => withPage(async ({ page, world }) => {
+  const held = await gate(page, '/api/v7/trips/price');
+  await price(page, 12).focus();
+  await key(page, '43000000');
+  await held.arrived;
+  await askMonth(page);
+  await page.locator('.move-yes').click();
+  const box = () => page.locator('.info-input').evaluateAll(nodes => nodes.map(node => [node.closest('tr').dataset.row, node.value, node.readOnly]));
+  const waiting = [['trip-13', '20/08/2026', true]];
+  await page.waitForFunction(() => document.querySelector('td.editable[data-trip="12"][data-field="unit_price_vnd"]:not(.is-saving)'), null, { timeout: 3000 });   // sổ đã vẽ lại
+  assert.deepEqual([await price(page, 12).innerText(), await box()], ['43.000.000', waiting]);
+  await page.evaluate(() => document.querySelector('.history-toggle').click());
+  await page.locator('.history-panel:not([hidden])').waitFor();
+  assert.deepEqual(await box(), waiting);
+  held.open();
+  await settled(page);
+  assert.deepEqual([tripOf(world, 12).unit_price_vnd, tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['43000000', '2026-08-20', 1]);
+  assert.equal(await page.locator('.info-input').count(), 0);
+}));
 for (const [when, early] of [['trước khi câu hỏi hiện', true], ['lúc câu hỏi đang mở', false]]) {
   test(`người khác đổi ngày của chuyến ${when}: bấm Chuyển không ghi đè, màn hiện ngày mới, câu báo giữ ngày đã gõ`, async () => withPage(async ({ page, world }) => {
     const change = () => { tripOf(world, 13).event_date = '2026-09-28'; world.version += 1; };
