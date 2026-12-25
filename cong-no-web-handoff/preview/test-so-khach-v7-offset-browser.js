@@ -81,11 +81,11 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old
   assert.equal(world.books[1].receipts[0].reference, null);
   await pay('FAKE USD/rate text');
   const reference = page.locator('.receipt[data-pid="PH-021"][data-field="reference"]');
-  // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → "Thêm ghi chú" (không còn chữ chỉ hiện khi rê chuột).
+  // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → Chỉnh sửa (SUA-PHIEU-01), không còn chữ chỉ hiện khi rê chuột.
   await page.locator('.row-more[data-more="receipt:PH-021"]').click();
-  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
-  await reference.locator('input').fill('FAKE USD/rate text');
-  await reference.locator('input').press('Enter');
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
+  await page.locator('.edit-receipt .receipt-reference').fill('FAKE USD/rate text');
+  await page.locator('.edit-receipt .receipt-save').click();
   await page.waitForFunction(() => /Ghi chú trùng/.test(document.querySelector('.live-notice')?.textContent ?? ''));
   assert.equal(world.books[1].receipts.length, 2);
   assert.equal(world.books[1].receipts[0].reference, 'FAKE USD/rate text');

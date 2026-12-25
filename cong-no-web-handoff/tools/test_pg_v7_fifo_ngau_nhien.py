@@ -98,9 +98,10 @@ def run_op(session: Session, op: str, data) -> str:
                                    draw(st.sampled_from(METHODS), "hình thức"))
         case "edit_receipt":
             pid = pick(book.receipts, "phiếu")
+            amount = draw(st.none() | st.integers(1, 2500), "tiền mới")   # SUA-PHIEU-01
             if draw(st.booleans(), "đổi ngày"):
-                return session.edit_receipt(pid, draw(RECEIPT_DAYS, "ngày mới"), None)
-            return session.edit_receipt(pid, None, draw(st.sampled_from(METHODS), "hình thức mới"))
+                return session.edit_receipt(pid, draw(RECEIPT_DAYS, "ngày mới"), None, amount)
+            return session.edit_receipt(pid, None, draw(st.sampled_from(METHODS), "hình thức mới"), amount)
         case "void":
             return session.void(pick(book.receipts, "phiếu"))
         case "lock":

@@ -38,9 +38,18 @@
     page.classList.toggle('cn-dialog-open', on);
     box.hidden = !on;
   }
-  // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô).
-  const methodRow = () => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${methods.map((method, index) =>
-    `<label><input type="radio" class="receipt-method" name="receipt-method" value="${escape(method)}"${index ? '' : ' checked'}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
+  // Bốn hình thức là một hàng chọn (nút tròn ẩn dưới mỗi ô). `name`: tên nhóm và lớp của các nút.
+  const methodRow = (name, picked = methods[0]) => `<div class="entry-methods" role="radiogroup" aria-label="Hình thức">${methods.map(method =>
+    `<label><input type="radio" class="${name}" name="${name}" value="${escape(method)}"${method === picked ? ' checked' : ''}>${escape(CongNoFormat.methodLabel(method))}</label>`).join('')}</div>`;
+  // Còn nợ trước → sau (hai số tính ở model). Khách dư: chữ "Khách dư" thay dấu trừ, như đầu sổ. Nợ không đổi thì một số.
+  const debtText = value => (String(value).startsWith('-') ? `Khách dư ${CongNoFormat.money(String(value).slice(1))}` : CongNoFormat.money(value));
+  const dueHtml = ({ beforeVnd, afterVnd }) => `<p class="entry-due"><span>Còn nợ hiện tại ${ctx.openTag(ctx.snapshot)}</span><span class="entry-change">`
+    + (beforeVnd === afterVnd ? '' : `${debtText(beforeVnd)}<span class="sr-only"> sau khi lưu: </span><i aria-hidden="true">→</i>`) + `<b>${debtText(afterVnd)}</b></span></p>`;
+  // Câu phải tích mới ghi được: phiếu nghi trùng, số nghi nhầm đơn vị.
+  const askHtml = (name, ticked, title, why) => `<label class="entry-ask ${name}"><input type="checkbox" class="${name}-ok"${ticked ? ' checked' : ''}><b>${title}</b><small>${escape(why)}</small></label>`;
+  const dupId = dup => (dup ? dup.pid ?? String(dup.id) : null);
+  const dupText = dup => `Đã có ${dupId(dup)} cùng số tiền, ngày ${[dateText(dup.date), dup.method && CongNoFormat.methodLabel(dup.method),
+    CongNoFormat.receiptNote(dup.reference, dup.date).label].filter(Boolean).join(' · ')}`;
   const TITLES = { form: 'Ghi phiếu thu', review: 'Xác nhận phiếu thu' };
   // Người dùng chốt 23/12/2026: bớt chữ ở bước nhập. Ô tự nói nó là gì (gợi ý trong ô, chữ "đ", dạng ngày) nên nhãn chỉ còn cho máy đọc
   // màn hình; bước xem lại vẫn gọi tên từng ô trước khi ghi.
@@ -49,7 +58,7 @@
       <p class="entry-note entry-from" hidden></p>
       <div class="entry-field"><label class="sr-only" for="entry-amount">Số tiền</label><div class="entry-cash"><input id="entry-amount" class="receipt-amount" placeholder="Số tiền" inputmode="numeric" autocomplete="off"></div>
         <div class="entry-notes"><span class="cell-error receipt-amount-error" role="status"></span><span class="entry-amount-hint" role="status"></span></div></div>
-      <div class="entry-field">${methodRow()}</div>
+      <div class="entry-field">${methodRow('receipt-method')}</div>
       <div class="offset-slot"></div>
       <div class="entry-field"><label class="entry-day-name sr-only" for="entry-day">Ngày thu</label><div class="entry-date"><input id="entry-day" class="receipt-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button>
         <select class="receipt-month" aria-label="Tháng thu" hidden></select><label class="entry-unknown"><input type="checkbox" class="receipt-unknown">Không rõ ngày</label></div>
@@ -195,25 +204,21 @@
   // Bước xem lại (H5): từng ô vừa điền, đứng đúng chỗ của nó ở bước trước; còn nợ trước → sau (từ model) ngay trên nút ghi. Phân bổ từng
   // tháng do server quyết định nên chỉ hiện sau khi ghi.
   function paintReview() {
-    const data = ctx.snapshot, credit = value => String(value).startsWith('-');
+    const data = ctx.snapshot;
     const plan = model.planReceiptPreview(data.total_outstanding_vnd, review.amount);
     const key = monthKey(review.date), images = ctx.imageEntryCount?.(KEY) ?? 0;
     // Phiếu nghi trùng (PHIEU-TRUNG-01): sổ đã có phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày. Tính lại mỗi lần vẽ (sổ đổi
     // dưới tay thì có thể có phiếu mới); "Vẫn ghi" gắn với đúng phiếu đã hiện, phiếu nghi trùng khác thì hỏi lại.
     const dup = model.nearReceipt(data.receipts ?? [], review.amount, review.date);
-    review.dup = dup ? dup.pid ?? String(dup.id) : null;
-    const dupFacts = dup ? [dateText(dup.date), dup.method && CongNoFormat.methodLabel(dup.method), CongNoFormat.receiptNote(dup.reference, dup.date).label].filter(Boolean) : [];
+    review.dup = dupId(dup);
     const fact = (name, value, cls = '') => `<div${cls}><dt>${name}</dt><dd>${value}</dd></div>`;
-    const ask = (name, ticked, title, why) => `<label class="entry-ask ${name}"><input type="checkbox" class="${name}-ok"${ticked ? ' checked' : ''}><b>${title}</b><small>${escape(why)}</small></label>`;
-    // Khách dư sau phiếu: chữ "Khách dư" thay dấu trừ, như đầu sổ.
-    const debt = value => credit(value) ? `Khách dư ${CongNoFormat.money(String(value).slice(1))}` : CongNoFormat.money(value);
     $('.entry-review').innerHTML = `<dl class="entry-sum" tabindex="-1">${fact('Số tiền', `${fmt(review.amount)} <small>đ</small>`, ' class="is-money"')}${fact('Hình thức', escape(CongNoFormat.methodLabel(review.method)))}`
       + fact('Ngày thu', `${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}${key === ctx.shownMonthKey(data) ? '' : ` · vào sổ T${monthLabel(key)}`}`)
       + `${review.reference ? fact('Ghi chú', escape(review.reference)) : ''}${images ? fact('Chứng từ', `${images} ảnh`) : ''}</dl>`
-      + (dup ? ask('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', `Đã có ${review.dup} cùng số tiền, ngày ${dupFacts.join(' · ')}`) : '')
+      + (dup ? askHtml('entry-dup', review.dupOk === review.dup, 'Vẫn ghi, đây là lần trả khác', dupText(dup)) : '')
       // Số nghi nhầm đơn vị (receiptDoubt): phải tích "Đúng số này" mới ghi.
-      + (model.receiptDoubt(review.amount) ? ask('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
-      + `<p class="cell-error entry-error" role="alert"></p><div class="entry-foot"><p class="entry-due"><span>Còn nợ hiện tại ${ctx.openTag(data)}</span><span class="entry-change">${debt(plan.beforeVnd)}<span class="sr-only"> sau phiếu này: </span><i aria-hidden="true">→</i><b>${debt(plan.afterVnd)}</b></span></p>`
+      + (model.receiptDoubt(review.amount) ? askHtml('entry-doubt', review.doubtOk, 'Đúng số này', model.receiptDoubtText(review.amount)) : '')
+      + `<p class="cell-error entry-error" role="alert"></p><div class="entry-foot">${dueHtml(plan)}`
       + '<div class="entry-actions"><button type="button" class="entry-back">Sửa lại</button><button type="button" class="receipt-save">Ghi phiếu</button></div></div>';
   }
 
@@ -352,15 +357,17 @@
     if (here) focusOpener();
   }
   // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện, cuộn vừa đủ. Cuộn tức thì: cuộn mượt thì lệnh cuộn sau đó mất tác dụng.
-  function markJustSaved() {
-    if (!highlightPid || typeof root.querySelector !== 'function') return;
-    const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
-    if (!row) return;
-    highlightPid = null;
+  function flashReceipt(pid) {
+    const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(pid)}"][data-field="date"]`)?.closest('tr');
+    if (!row) return false;
     ctx.openPays(row);
     row.classList.add('just-saved');
     row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
+    return true;
+  }
+  function markJustSaved() {
+    if (highlightPid && typeof root.querySelector === 'function' && flashReceipt(highlightPid)) highlightPid = null;
   }
 
   // Băng kết quả nổi ở đáy màn nên bảng không nhảy chỗ: phần trừ nợ lấy từ phiếu trong sổ vừa tải (đúng số server). Phiếu đã hủy thì băng
@@ -387,7 +394,7 @@
     const lines = (receipt ? receipt.allocations ?? [] : lastSaved.allocations ?? []).filter(line => line.superseded_by_event == null);
     const debt = lines.filter(line => line.kind !== 'advance').map(line => `T${monthLabel(monthKey(line.month))} ${fmt(line.amount_vnd)}`);
     const advance = lines.filter(line => line.kind === 'advance').map(line => `ứng trước ${fmt(line.amount_vnd)}`);
-    const text = [`Đã ghi phiếu${lastSaved.pid ? ` ${lastSaved.pid}` : ''}`, `${fmt(lastSaved.amount)} đ`, `ngày ${dateText(lastSaved.date)}`,
+    const text = [`Đã ghi phiếu${lastSaved.pid ? ` ${lastSaved.pid}` : ''}`, `${fmt(receipt?.amount_vnd ?? lastSaved.amount)} đ`, `ngày ${dateText(receipt?.date ?? lastSaved.date)}`,
       ...(debt.length ? [`trừ nợ ${debt.join(' · ')}`] : []), ...advance].join(' · ')
       + (lastSaved.duplicate ? '. Ghi chú trùng với phiếu khác trong sổ.' : '.') + (lastSaved.imageText ? ` ${lastSaved.imageText}` : '');
     root.querySelector('.book-bar')?.insertAdjacentHTML('afterend', `<div class="saved-strip" role="status"><span>${escape(text)}</span>`
@@ -541,5 +548,7 @@
     resetForm();
     if (isOpen()) showBox(drawer, false);   // Thử lại ở đầu sổ thì khung có thể đang đóng
   }
-  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, afterOffsetSaved, followOffset });
+  // Hộp Sửa phiếu thu (so-khach-v7-sua-phieu-hop-ui.js) dựng từ cùng các mảnh này.
+  const entryKit = { showBox, methodRow, dueHtml, askHtml, dupId, dupText, flashReceipt };
+  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, afterOffsetSaved, followOffset, entryKit });
 };

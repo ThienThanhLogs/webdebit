@@ -632,20 +632,23 @@ class Shadow:
             if kind == "edit_receipt":
                 day = None if op["k"] is None else self.day(op["k"])
                 method = op["method"]
-                new = (day or rec.day, method or rec.method)
-                old = (rec.day, rec.method)
+                amount = op.get("amount")   # SUA-PHIEU-01: None là giữ nguyên số
+                new = (day or rec.day, method or rec.method, rec.amount if amount is None else amount)
+                old = (rec.day, rec.method, rec.amount)
                 expect = ("OFFSET_PAIR_REQUIRED" if rec.pair is not None else "RECEIPT_NOT_FOUND" if rec.voided
-                          else "FUTURE_RECEIPT_DATE" if new[0] > today else "NO_CHANGE" if new == old else None)
+                          else "FUTURE_RECEIPT_DATE" if new[0] > today else "INVALID_RECEIPT" if new[2] <= 0
+                          else "NO_CHANGE" if new == old else None)
 
                 def apply():
-                    rec.day, rec.method = new
+                    rec.day, rec.method, rec.amount = new
 
-                touch(book.idx, "receipt_edit", lambda b, a: None if ((b.get("date"), b.get("method")),
-                                                                     (a.get("date"), a.get("method"))) == (old, new)
-                      else f"ghi {(b.get('date'), b.get('method'))} → {(a.get('date'), a.get('method'))}",
-                      realloc=new[0] != old[0])
-                plan.update(sql=self.call("edit_receipt_meta", book.id, book.version, self.tag("k"), pid, day, method),
-                            expect=expect, apply=apply, text=f"{name}: sửa ngày {day} hình thức {method}")
+                def meta(x):
+                    return x.get("date"), x.get("method"), int(x["amount_vnd"])
+
+                touch(book.idx, "receipt_edit", lambda b, a: None if (meta(b), meta(a)) == (old, new) else f"ghi {meta(b)} → {meta(a)}",
+                      realloc=(new[0], new[2]) != (old[0], old[2]))
+                plan.update(sql=self.call("edit_receipt_meta", book.id, book.version, self.tag("k"), pid, day, method, None, amount),
+                            expect=expect, apply=apply, text=f"{name}: sửa ngày {day} hình thức {method} tiền {amount}")
             else:
                 reason = op["reason"]
                 expect = ("OFFSET_PAIR_REQUIRED" if rec.pair is not None else "VOID_REASON_REQUIRED" if not reason.strip()
@@ -1063,7 +1066,8 @@ def gen_op(rng: random.Random, shadow: Shadow) -> dict:
             reason = rng.choice([" bat bien ", "", "  "]) if rng.random() < 0.15 else "khách chuyển nhầm"
             return {"op": "void", "b": b, "receipt": ref, "reason": reason}
         k = None if rng.random() < 0.3 else day_k(rng)
-        return {"op": "edit_receipt", "b": b, "receipt": ref, "k": k,
+        amount = None if rng.random() < 0.5 else 0 if rng.random() < 0.05 else rng.randint(1, 60) * 250
+        return {"op": "edit_receipt", "b": b, "receipt": ref, "k": k, "amount": amount,
                 "method": rng.choice(METHODS) if k is None or rng.random() < 0.3 else None}
     if name == "lock":
         return {"op": "lock", "b": b, "month": rng.randrange(WINDOW + 1), "locked": rng.random() < 0.55}

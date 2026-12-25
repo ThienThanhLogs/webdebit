@@ -1,4 +1,4 @@
-/* Sổ khách V7 — hộp Ghi phiếu thu (SO-KHACH-MOT-TO-01 (8), so-khach-v7-entry-ui.js): một khung giữa màn cho cả hai bước, đầu hộp và hàng nút đứng yên, phần giữa cuộn khi dài. Điện
+/* Sổ khách V7 — hộp Ghi phiếu thu (SO-KHACH-MOT-TO-01 (8), so-khach-v7-entry-ui.js) và hộp Sửa phiếu thu: một khung giữa màn cho cả hai bước, đầu hộp và hàng nút đứng yên, phần giữa cuộn khi dài. Điện
    thoại: tấm sát đáy màn. Bước nhập không có cột nhãn (ô tự nói nó là gì), bước xem lại có; ô có lời báo chừa sẵn một dòng bên dưới nên báo lỗi không đẩy ô khác, ô không
    có lời báo chỉ cách --row. --least là chiều cao bước nhập, giữ cho bước xem lại không làm hộp co lại. */
 .entry-drawer{--target:40px;--pad:20px;--name:92px;--row:12px;--cash:44px;--least:384px;--top:max(16px,50vh - 200px);
@@ -14,9 +14,9 @@
 .entry-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;padding:16px var(--pad) 0;overflow-y:auto;overscroll-behavior:contain}
 :is(.entry-form,.entry-review){display:flex;flex:1 0 auto;flex-direction:column}
 
-/* Nút trong hộp */
-.entry-drawer button{min-height:var(--target);padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;cursor:pointer}
-.entry-drawer button:hover:not(:disabled){background:var(--control-hover)}
+/* Nút trong hộp; nút của khung xem ảnh nằm trong hộp giữ kiểu riêng của nó (nấc phóng ảnh từng thành một dãy ô vuông). */
+.entry-drawer button:not(:where(.image-viewer *)){min-height:var(--target);padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;cursor:pointer}
+.entry-drawer button:hover:not(:disabled,:where(.image-viewer *)){background:var(--control-hover)}
 .entry-drawer header button{display:grid;flex:none;place-items:center;width:var(--target);padding:0;border-color:transparent}
 .entry-drawer :is(.entry-next,.receipt-save){margin-left:auto;padding:0 20px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:600}
 .entry-drawer :is(.entry-next,.receipt-save):hover:not(:disabled){border-color:var(--control-ink);background:var(--control-ink)}
@@ -101,11 +101,20 @@
 .entry-ask{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:0 10px;margin-top:8px;padding:8px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-control);background:var(--warning-soft);cursor:pointer}
 .entry-drawer .entry-ask input{margin-top:2px}.entry-ask b{font-weight:600}
 .entry-ask small{grid-column:2;color:var(--ink-2);font-size:13px;line-height:18px}
-.entry-review .entry-error{margin:8px 0 0;font-weight:600}.entry-review .entry-error:empty{display:none}
-.entry-review .entry-error button{margin-left:6px}
+.entry-drawer .entry-error{margin:8px 0 0;font-weight:600}.entry-drawer .entry-error:empty{display:none}
+.entry-error button{margin-left:6px}
 .entry-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;min-height:44px;margin:12px var(--pad) 16px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--col-head)}
 .entry-change{margin-left:auto;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .entry-change i{margin:0 6px;font-style:normal}.entry-change b{color:var(--ink);font-weight:600}
+
+/* Hộp Sửa phiếu thu (SUA-PHIEU-01, so-khach-v7-sua-phieu-hop-ui.js): cùng khung, một bước. */
+/* Dòng "Trước: …" ở lại suốt lúc sửa nên cách ô dưới 8px, không sát như câu lỗi. */
+.edit-receipt .entry-field:has(.entry-notes){padding-bottom:28px}
+.edit-receipt{--top:max(16px,50vh - 270px)}
+.entry-form .entry-due{margin-block:4px 12px}
+/* Câu phải tích và câu báo nằm ở phần đứng yên, ngay trên nút Lưu: màn thấp vẫn thấy vì sao chưa lưu. */
+.edit-receipt :is(.entry-ask,.entry-error){margin:0 var(--pad) 12px}
+.entry-drawer .image-clip{display:inline-flex;align-items:center;gap:4px;margin:0;padding:0 10px}
 
 /* Xác nhận cấn trừ hai sổ (CT-2SO, so-khach-v7-offset-ui.js): đè lên hộp phiếu thu, cùng cỡ chữ và nút. */
 .offset-backdrop{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
@@ -135,9 +144,9 @@
 .saved-strip button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 
 @media (min-width:761px){
-  /* Ảnh của phiếu đang nhập xem lớn: hộp dời sát phải, ảnh chiếm phần còn lại (so-khach-v7-images-ui.js). */
-  .entry-drawer:has(>.image-viewer.draft:not([hidden])){width:min(440px,50%);margin-right:0;border-radius:var(--radius) 0 0 var(--radius)}
-  .entry-drawer>.image-viewer.large.draft{right:min(440px,50%)}
+  /* Ảnh của phiếu đang nhập, đang sửa xem lớn: hộp dời sát phải, ảnh chiếm phần còn lại (so-khach-v7-images-ui.js). */
+  .entry-drawer:has(>.image-viewer.beside:not([hidden])){width:min(440px,50%);margin-right:0;border-radius:var(--radius) 0 0 var(--radius)}
+  .entry-drawer>.image-viewer.large.beside{right:min(440px,50%)}
   body:has(.saved-strip) .cn-toast-host{bottom:116px}
 }
 @media (min-width:761px) and (max-height:640px){
@@ -154,7 +163,7 @@
   .entry-field .entry-cash>input,.entry-sum .is-money dd{font-size:28px}
   .entry-date>:is(.receipt-date,.receipt-month){max-width:none}
   .entry-sum dd{padding-left:0}.entry-sum .is-money{display:block;margin-bottom:4px}
-  .entry-drawer>.image-viewer.large.draft{inset:0}
+  .entry-drawer>.image-viewer.large.beside{inset:0}
   .saved-strip{right:8px;bottom:calc(52px + env(safe-area-inset-bottom));left:8px;flex-wrap:wrap;max-width:none}
   .saved-strip span{flex:1 1 100%}
 }
