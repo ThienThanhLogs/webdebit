@@ -177,6 +177,6 @@ Ví dụ: chuyến có đơn giá 100 phần, VAT 8% thì Thành tiền 108 ph�
 
 - [x] Migration không đổi một đồng (`VAT_AMOUNT_CHANGED`); áp hai lần, lùi, áp lại đều đúng.
 - [x] Nợ giảm đúng số VAT của chuyến, dòng khác không đổi, phiếu thu phân bổ lại trong cùng lệnh; sửa giá, phụ phí, mức VAT sau đó vẫn không có VAT; 24 lượt bật tắt ngẫu nhiên khớp phép tính viết riêng (ca `VAT-SO.05`).
+- [x] Người dùng đồng ý bản chạy ở máy (chat 25/12/2026).
 - [x] Trình duyệt với máy chủ giả: chuột phải, menu ⋯, tính lại, dòng sổ gốc, tháng không VAT, máy chủ từ chối, Lịch sử, debit note (`test-so-khach-v7-vat-mot-chuyen-browser.js`).
 - [ ] Phiên riêng review.
-- [ ] Người dùng xem ở máy và đồng ý.

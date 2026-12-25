@@ -26,11 +26,11 @@ Không dùng phụ phí âm để trừ VAT: nợ ra đúng nhưng debit note v�
 
 25/12/2026, chat. Người nhập sổ hỏi bỏ được VAT của riêng một container không, vì khách trả riêng và không lấy hóa đơn. Claude đưa hai bản phác: chuột phải ở ô VAT, hoặc tích dòng rồi bấm nút ở thanh việc làm. Người dùng chọn: "Right-click VAT cell".
 
-Điểm 1 (chỗ bấm) người dùng chọn. Điểm 2–6 Claude nêu kèm bản phác, người dùng không phản đối nhưng chưa xác nhận từng điểm: ĐỀ XUẤT, chờ người dùng xem bản chạy ở máy.
+Điểm 1 (chỗ bấm) người dùng chọn. Điểm 2–6 và việc dấu bỏ VAT đi theo chuyến do Claude đề xuất. Cùng ngày Claude đưa bản chạy ở máy, hỏi có đồng ý với cách làm và các quy tắc này không; người dùng trả lời: "Yes, I agree".
 
 ## Hiệu lực và giới hạn
 
-Đã code 25/12/2026, migration `2026-12-25-v7-vat-mot-chuyen.sql`. CHƯA TRIỂN KHAI; còn chờ người dùng xem ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)) và một phiên riêng review vì đổi cách tính tiền.
+Đã code 25/12/2026, migration `2026-12-25-v7-vat-mot-chuyen.sql`. ĐÃ CHỐT điểm 1–6; người dùng đồng ý bản chạy ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). CHƯA TRIỂN KHAI; còn chờ một phiên riêng review vì đổi cách tính tiền.
 
 Giới hạn: mỗi lần một chuyến; điện thoại chỉ xem.
 
