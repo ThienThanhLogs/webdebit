@@ -16,7 +16,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from . import man, verify
+from . import cong_chon_so, man, verify
 
 NAME = "man_co_san"
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
@@ -404,6 +404,8 @@ def run(args: object, results: list[dict], look: Callable[[str, dict], tuple[int
     except Miss as miss:
         return None, None, {**miss.reply, "mau": mau, "goi_y": miss.reply.get("goi_y") or "sửa tham số, hay trả lời bằng kết quả đã có",
                             "ket_qua": _listing(seen)}
+    if any(cong_chon_so.CLOSED in result for _index, _name, result, _fresh in seen):   # rỗng vì đã đóng, không phải vì không có khách nào
+        return None, None, {"mau": mau, "da_dung": False, "goi_y": f"Không dùng được bảng này: {cong_chon_so.CLOSED_NOTE}.", "ket_qua": _listing(seen)}
     screen = used = None
     for candidate in candidates if screens else []:
         built, _reply = man.build(candidate, results)

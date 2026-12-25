@@ -347,8 +347,11 @@ def typed(name: object, question: object, *before: object, asked_before: tuple =
         return False   # câu hỏi nói "đưa": chữ "dừa" bot kể ở câu trước không phải lời người hỏi
     heard = [*asked, *(word for text in asked_before for word in tokens(text)), *(word for text in before for word in tokens(text, label=True))]
     whole = "".join(heard)
+    runs = {"".join(heard[at:at + size]) for size in range(1, MAX_JOIN + 1) for at in range(len(heard) - size + 1)}
+    # chữ của tên phải trọn một từ, hay viết liền với các chữ bên cạnh của chính tên đó: "HIEU" không nằm trong "nhiêu"
+    glued = {part for size in range(2, MAX_JOIN + 1) for at in range(len(parts) - size + 1) if "".join(parts[at:at + size]) in heard for part in parts[at:at + size]}
     own = [*_core(parts), *(re.sub(r"^[ht]th", "", part) for part in parts if not (part.isascii() and part.isalpha()))]
-    return all(part in whole for part in own) and _kinds(parts) <= _kinds(heard)
+    return all(part in runs | glued if part.isascii() and part.isalpha() else part in whole for part in own) and _kinds(parts) <= _kinds(heard)
 
 
 def _kinds(parts: list[str]) -> set[str]:

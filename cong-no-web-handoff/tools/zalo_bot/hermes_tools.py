@@ -29,6 +29,7 @@ from typing import Any
 import v7_office_mcp
 
 from . import calc, man, man_co_san, mo_cho, model, phieu_nhap, tools
+from .cong_chon_so import CLOSED
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -138,15 +139,12 @@ class Sessions:
                 return reply
             if name == phieu_nhap.NAME:
                 result, error = model.run_draft(args, session.results, session.calls, session.question,
-                                                tools._vn_today(session.ctx), session.viec)
+                                                tools._vn_today(session.ctx), session.viec, session.gate)
             else:
                 result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
             if error:
                 return result
-            session.results.append(result)
-            session.recipe.append((name, args))
-            session.gate.seen(name, result)
-            return {"ma": f"t{len(session.results)}", **result}
+            return session.gate.keep(name, args, result, session.results, session.recipe)
 
     def table(self) -> v7_office_mcp.Table:
         """Mọi công cụ của bot, `tinh`, `dung_man`, `man_co_san`, `phieu_thu_nhap` và `mo_dung_cho`. Công cụ quản lý vẫn liệt kê vì một Hermes
@@ -164,15 +162,13 @@ def _look(session: Session, name: str, args: dict) -> tuple[int, dict, bool]:
     model đã gọi) thì dùng lại; không thì chạy như một lần Hermes gọi (`model.run_tool`, trần số lần theo lần gọi `man_co_san`),
     nối vào kết quả và công thức của phiên. Lỗi ném `man_co_san.Miss`. Gọi khi đang giữ khóa của phiên."""
     for index, (done, done_args) in enumerate(session.recipe):
-        if done == name and done_args == args and index < len(session.results):
+        if done == name and done_args == args and index < len(session.results) and CLOSED not in session.results[index]:
             return index + 1, session.results[index], False
     result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
     if error:
         raise man_co_san.Miss(result)
-    session.results.append(result)
-    session.recipe.append((name, dict(args)))
-    session.gate.seen(name, result)
-    return len(session.results), result, True
+    session.gate.keep(name, dict(args), result, session.results, session.recipe)
+    return len(session.results), session.results[-1], True
 
 
 def _parse(line: bytes) -> dict | None:
