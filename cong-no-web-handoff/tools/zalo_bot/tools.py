@@ -341,11 +341,8 @@ def tim_khach(ctx: Context, args: dict) -> dict:
     sure = sure and not args.get(GUESSED)
     found = [{"khach_id": row["id"], "ten": _name(ctx, row["id"]), "mat_hang": row.get("commodity"), "van_chuyen": row.get("transport_mode"),
               "trang_thai": row.get("status"), "kieu_khop": match, "score": score} for row, match, score in picked]
-    near = bool(args.get(GUESSED)) or (bool(found) and all(item["kieu_khop"] not in ("exact", "full", "ma_so") for item in found))
-    tip = ("Không có sổ nào đủ các chữ này: nói không thấy đúng tên đó, rồi hỏi có phải một trong các sổ gần giống" if near else
-           "Nhiều sổ khớp: ghi tên từng sổ kèm mặt hàng, cảng/bộ và hỏi người dùng muốn sổ nào")
     return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:phan_trang.cap(10)],
-            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - phan_trang.cap(10)), **({"goi_y": tip} if found and not sure else {})}
+            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - phan_trang.cap(10)), **({} if sure else {"goi_y": chon_so.tip([kind for _, kind, _ in picked], bool(args.get(GUESSED)))})}
 
 
 def tong_quan(ctx: Context, args: dict) -> dict:

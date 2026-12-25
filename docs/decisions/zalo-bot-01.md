@@ -748,3 +748,29 @@ và khung Hỏi đáp trên web. Chữ từng câu là đề xuất của Claude
 Hỏi thử trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai (Sonnet 5.5, bộ cũ): 12 câu gồm câu chào, câu cảm ơn, câu gọi bot là
 "em", câu ngoài sổ đều không có lời xã giao. 10 tên khách gõ thiếu một chữ: bot hỏi lại cả 10; đáp "đúng" thì các câu chỉ nêu một sổ ra đúng sổ
 đó, các câu nêu nhiều sổ thì bot hỏi tiếp. Hermes chưa thử ở bước này vì container chỉ nhận lời dặn mới sau khi cài lại.
+
+### Tìm không ra tên thì hỏi lại, mã kèm mặt hàng là một tên — ĐÃ CHỐT 25/12/2026
+
+Người dùng gửi một câu trả lời thật trên Zalo (24/12/2026) và hỏi có tốt không. Số đúng, nhưng câu kể thêm phần không ai hỏi, mất 70 giây (trung vị
+các câu Zalo là 8 giây), và sổ do model tự chọn. Claude nêu ba nguyên nhân, người dùng: **"Fix all three"**. Cách làm là của Claude.
+
+1. **Mã ba số kèm mặt hàng ("907 sầu riêng") là chắc khi đúng một sổ có cả hai.** Trước đây chỉ nhận "HTH907 sầu riêng"; bỏ chữ HTH thì
+   `tim_khach` không ra sổ nào, kể cả khi model tìm riêng "907", vì `widen` thêm lại mặt hàng. Chỉ mã, mã sau chữ "sổ", hay còn sổ cùng mã chưa
+   ghi mặt hàng thì hỏi lại, kèm các sổ mang mã đó. "CÔNG NỢ" ở đầu không tính vào tên: câu gõ chữ hoa thì model đưa cả câu vào làm tên.
+2. **Tìm không ra thì không sổ nào được chọn.** `BookGate` trước đây bỏ qua kết quả rỗng, nên model lấy một sổ trong danh sách nợ rồi trả lời
+   như đã chắc. Nay sau một lần tìm rỗng, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay mã sổ người hỏi gõ.
+3. **Hỏi nợ thì chỉ nói nợ.** Kỹ năng Hermes `no-mot-khach` còn câu mẫu "nợ → quá hạn → lần trả cuối", trái mục [Siêu gọn](#siêu-gọn--đã-chốt-12122026).
+
+Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
+
+| Phép đo | Kết quả |
+| --- | --- |
+| Gõ mã kèm mặt hàng, cả 261 sổ (176 cặp) | Ra thẳng 155, không nhầm sổ nào, 21 hỏi lại; trước đây không cặp nào ra thẳng |
+| Gõ tên sổ theo sáu cách | Kết quả y như trước ở mọi sổ |
+| 1.185 cuộc hỏi Hermes còn lưu | 31 cuộc có lần tìm rỗng, chỉ câu này sau đó mở một sổ chưa ai xác nhận: chặn không vướng câu thường |
+| Hỏi lại đúng câu đó bằng bộ cũ (Sonnet 5.5) | 4/4 lần đúng sổ, một câu, 4–5 giây; tên không có thật thì hỏi lại cả 4 câu |
+
+Chưa chặn bằng code: sau khi tìm rỗng, model vẫn đọc được số ngay trong danh sách nợ mà không mở sổ; hiện chỉ có `goi_y` dặn không tự chọn. Phiếu thu nháp
+trên trang Hỏi đáp cũng vậy, nhưng người dùng xem lại tên sổ rồi mới bấm Ghi. Hermes chỉ nhận câu mẫu mới sau khi cài lại container.
+
+- [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu có `tim_khach` ra rỗng, xem câu nào bị chặn nhầm; không câu nào thì thôi.

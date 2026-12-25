@@ -13,13 +13,18 @@ CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich
 class BookGate:
     """F2: `tim_khach` chưa chắc sổ nào (`can_chon`) thì công cụ theo khách chỉ chạy cho sổ mà câu hỏi đã nêu: mã sổ, hay nguyên tên
     sổ và không sổ nào khác trong kết quả cũng chứa tên đó ("SAO" khi có cả "DUONG BO SAO": phải hỏi). Câu hỏi không nêu thì
-    bot không tra sổ nào trong số đó."""
+    bot không tra sổ nào trong số đó.
+
+    `tim_khach` không ra sổ nào thì cũng chưa sổ nào được chọn (25/12/2026): từ đó công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra
+    chắc, hay mã sổ người hỏi gõ. Trước đó cổng bỏ qua kết quả rỗng nên model tự lấy một sổ trong danh sách nợ rồi trả lời như đã chắc."""
 
     def __init__(self, question: str, history: list[tuple[str, str]] | tuple = ()):
         """`history`: các lượt trước (hỏi, đáp), để câu "đúng" chọn được sổ bot vừa hỏi lại và biết tên nào người hỏi đã nhắc."""
         self.raw, self.history = question, list(history)
         self.question = tools.fold(question)
         self.blocked: set[int] = set()
+        self.missed = False            # có lần `tim_khach` không ra sổ nào
+        self.sure: set[int] = set()    # sổ `tim_khach` tìm ra chắc
 
     def asked_name(self, args: object, rows: list[dict]) -> object:
         """Tham số của `tim_khach` với đủ chữ người hỏi gõ về khách (`chon_so.widen`), mã sổ người hỏi vừa xác nhận
@@ -38,6 +43,8 @@ class BookGate:
             return
         rows = [row for row in result.get("khach") or [] if isinstance(row, dict) and isinstance(row.get("khach_id"), int)]
         if len(rows) <= 1 and not result.get("can_chon"):
+            self.missed |= not rows
+            self.sure |= {row["khach_id"] for row in rows}
             return
         ids = {row["khach_id"] for row in rows}
         books = [{"id": row["khach_id"], "name": row.get("ten"), "commodity": row.get("mat_hang"), "transport_mode": row.get("van_chuyen")}
@@ -45,8 +52,21 @@ class BookGate:
         named = [row for row in rows if row.get("ten") and f" {tools.fold(row['ten'])} " in f" {self.question} "]
         longest = max((len(tools.fold(row["ten"])) for row in named), default=0)
         chosen = {row["khach_id"] for row in named if len(tools.fold(row["ten"])) == longest and chon_so.find(row["ten"], books)[1]}
-        chosen |= {ident for ident in ids if re.search(rf"\bso\s+(?:ma\s+)?{ident}(?!\d)", self.question)}
+        chosen |= {ident for ident in ids if self._typed_id(ident)}
         self.blocked |= ids - chosen if chosen else ids
 
+    def _typed_id(self, ident: object) -> bool:
+        return type(ident) is int and re.search(rf"\bso\s+(?:ma\s+)?{ident}(?!\d)", self.question) is not None
+
     def blocks(self, name: str, args: object) -> bool:
-        return name in CUSTOMER_TOOLS and isinstance(args, dict) and args.get("khach_id") in self.blocked
+        ident = args.get("khach_id") if isinstance(args, dict) else None
+        if name not in CUSTOMER_TOOLS or ident is None:
+            return False
+        return ident in self.blocked or (self.missed and ident not in self.sure and not self._typed_id(ident))
+
+    def refusal(self, args: object) -> dict:
+        """Kết quả của một lần gọi bị chặn (`blocks`)."""
+        if isinstance(args, dict) and args.get("khach_id") in self.blocked:
+            return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}
+        return {"loi": "chua_chon_so", "goi_y": "không thấy tên người hỏi gõ và sổ này do bạn tự chọn: nói không thấy tên đó, hỏi tên đầy đủ "
+                                                "hay mã HTH, không trả lời bằng số của sổ này"}

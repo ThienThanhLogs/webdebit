@@ -3,7 +3,8 @@
 Một sổ chỉ được coi là **chắc** khi đủ ba điều:
 1. Mọi từ người hỏi gõ đều có trong sổ đó: tên sổ, tên hiển thị, tên gọi khác, tên trên booking, mã HTH, mặt hàng, cảng/bộ.
    "mau linh hn" có chữ "hn" không sổ nào có thì chưa chắc; "trúc chuối" mà sổ Trúc là sổ dừa thì không phải sổ đó.
-2. Phần tên riêng của sổ (bỏ mã, mặt hàng, cảng/bộ) được gõ đủ: "gia" chưa đủ cho "GIA LỢI MẪU".
+2. Phần tên riêng của sổ (bỏ mã, mặt hàng, cảng/bộ) được gõ đủ: "gia" chưa đủ cho "GIA LỢI MẪU". Hoặc gõ mã ba số kèm mặt hàng, không
+   gõ tên ("907 sầu riêng", như "HTH907 sầu riêng"); chỉ mã, hay còn sổ cùng mã chưa ghi mặt hàng, thì chưa chắc.
 3. Không sổ nào khác cũng chứa hết các từ đó. Ngoại lệ: gõ đúng nguyên nhãn một sổ kèm mặt hàng, mã hay chữ Hán ("KK - DỪA").
 
 Không chắc thì trả các sổ gần giống, bot hỏi lại. `widen` thêm lại mã, mặt hàng, cảng/bộ đứng cạnh tên trong câu hỏi mà model bỏ
@@ -35,6 +36,7 @@ YES = frozenset(["đúng", "dung", "ừ", "ừm", "ờ", "u", "uh", "uhm", "um",
 # Chữ đi kèm câu xác nhận: "đúng rồi nha", "ừ xem giúp mình đi".
 ASIDE = frozenset(["rồi", "roi", "đó", "do", "đấy", "ấy", "vậy", "nhé", "nha", "nhe", "ạ", "a", "anh", "em", "bạn", "bot", "xem", "tra", "đi", "di",
                    "giúp", "mình", "cho"])
+CODE = re.compile(r"[0-9]{3}")   # số của mã HTH, người hỏi hay gõ trơn
 BOOK_ID = re.compile(r"(?:so|ma|ma so|so ma)\s+(\d{1,9})")
 MAX_JOIN = 4
 MAX_NEAR = 6
@@ -147,17 +149,33 @@ def _named(hits: list[str]) -> bool:
     return any(len(part) >= 2 and not part.isdigit() and part not in QUALIFIERS for part in hits)
 
 
+def _code_and_goods(asked: list[str]) -> str | None:
+    """Mã trong câu chỉ có một mã ba số và mặt hàng, không chữ tên riêng nào ("907 sầu riêng"); khác thì None. "sổ 907" có thể là mã sổ
+    của web nên không tính."""
+    codes = [part for part in asked if CODE.fullmatch(part)]
+    if len(codes) != 1 or "so" in asked or not set(_core(asked)) <= FILLERS or not _kinds(asked) - set(MODES):
+        return None
+    return codes[0]
+
+
 def find(query: object, rows: list[dict]) -> tuple[list[tuple[dict, str, int]], bool]:
     """(các sổ [(dòng, kiểu khớp, điểm)], chắc hay chưa). Chắc thì đúng một sổ; chưa chắc thì các sổ để hỏi lại, gần nhất trước."""
     asked = tokens(query)
+    if asked[:2] == ["cong", "no"]:   # "CONG NO 907 SAU RIENG": model đưa cả câu hỏi vào làm tên
+        asked = asked[2:]
+        query = " ".join(asked)
     if not asked:
         return [], False
     books = [Book(row) for row in rows]
+    code = _code_and_goods(asked)
     full: list[tuple[Book, list[str]]] = []
+    unknown: list[tuple[Book, list[str]]] = []   # sổ cùng mã chưa ghi mặt hàng: có thể là sổ người hỏi nói
     for book in books:
         hits = book.covers(asked)
-        if hits is not None and _named(hits):
+        if hits is not None and (code or _named(hits)):
             full.append((book, hits))
+        elif code in book.words and not _goods(book.row):
+            unknown.append((book, [code]))
     by_id = BOOK_ID.fullmatch(" ".join(asked))
     if by_id:
         full = [(book, [by_id[1]]) for book in books if book.row.get("id") == int(by_id[1])]
@@ -169,8 +187,8 @@ def find(query: object, rows: list[dict]) -> tuple[list[tuple[dict, str, int]], 
     if len(exact) == 1 and all(book is exact[0] for book, _ in full if book.alike(asked)):
         return [(exact[0].row, "exact", 100)], True
     if full:
-        sure = len(full) == 1 and full[0][0].whole(full[0][1])
-        ranked = sorted(full, key=lambda item: (asked not in item[0].labels, not item[0].whole(item[1]), item[0].row["id"]))
+        sure = len(full) == 1 and not unknown and (code is not None or full[0][0].whole(full[0][1]))
+        ranked = sorted(full + unknown, key=lambda item: (asked not in item[0].labels, not item[0].whole(item[1]), item[0].row["id"]))
         return [(book.row, "exact" if asked in book.labels else "full", 95 if book.whole(hits) else 85) for book, hits in ranked], sure
     return _near(query, asked, books), False
 
@@ -188,11 +206,23 @@ def _near(query: object, asked: list[str], books: list[Book]) -> list[tuple[dict
             score, kind = min(other, 80), other_kind
         if score:
             found.append((book.row, kind, score))
+    if not found:   # "907 xoài", "907 hn": không sổ nào đủ, đưa các sổ mang mã đó để hỏi
+        found = [(book.row, "partial", 50) for book in books if any(CODE.fullmatch(part) and part in book.words for part in words)]
     found.sort(key=lambda item: (-item[2], item[0]["id"]))
     # "mau linh hn": chỉ một sổ được gõ đủ tên riêng thì hỏi đúng sổ đó ("Sổ …?"), người hỏi chỉ cần đáp "đúng".
     typed = {book.row["id"] for book in books if book.whole([part for part in words if part in book.words])}
     best = [item for item in found if item[0]["id"] in typed]
     return best if len(best) == 1 else found[:MAX_NEAR]
+
+
+def tip(kinds: list[str], guessed: bool) -> str:
+    """Lời dặn model khi `find` chưa chắc. `kinds`: kiểu khớp của các sổ tìm ra; `guessed`: tên do model tự sửa."""
+    if not kinds:
+        return ("Không sổ nào có tên này. Người hỏi đang nói một khách thì nói không thấy tên đó, hỏi tên đầy đủ hay mã HTH; không tự chọn một sổ "
+                "trong danh sách")
+    if guessed or not set(kinds) & {"exact", "full", "ma_so"}:
+        return "Không có sổ nào đủ các chữ này: nói không thấy đúng tên đó, rồi hỏi có phải một trong các sổ gần giống"
+    return "Nhiều sổ khớp: ghi tên từng sổ kèm mặt hàng, cảng/bộ và hỏi người dùng muốn sổ nào"
 
 
 def _span(plain: list[str], name: object) -> tuple[int, int] | None:

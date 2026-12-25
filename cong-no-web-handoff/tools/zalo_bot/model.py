@@ -477,7 +477,7 @@ def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], c
     if calls > MAX_TOOL_CALLS:
         return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
     if gate is not None and gate.blocks(name, args):
-        return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}, True
+        return gate.refusal(args), True
     if gate is not None and name == "tim_khach":
         with contextlib.suppress(ApiError):   # `tim_khach` đọc cùng danh sách đó và tự báo lỗi
             args = gate.asked_name(args, list(tools._names(ctx).values()))

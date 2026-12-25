@@ -51,6 +51,12 @@ class BootTests(unittest.TestCase):
             self.assertEqual(name, path.parent.name)
             self.assertTrue(description and body and not body.startswith("# "), name)
 
+    def test_one_book_debt_answer_stays_on_the_question(self) -> None:
+        """ZALO-BOT-01 "Siêu gọn": hỏi nợ thì chỉ nói nợ. Câu mẫu cũ của kỹ năng dặn kể thêm quá hạn, lần trả cuối (câu Zalo 24/12/2026)."""
+        text = " ".join((WEB / "skills" / "no-mot-khach" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn('Hỏi nợ, công nợ: chỉ "{t2.ten} còn nợ **{t2.no_vnd}**.", không thêm quá hạn hay lần trả', text)
+        self.assertNotIn("nợ → quá hạn → lần trả cuối", text)
+
     def test_skills_in_name_order_without_their_title_line(self) -> None:
         source = fake_source({"b-hai": "---\nname: b-hai\ndescription: Thứ hai.\n---\n\n# Hai\n\nLàm B.\n",
                               "a-mot": "---\r\nname: a-mot\r\ndescription: Thứ nhất.\r\n---\r\n\r\nLàm A.\r\n"})
