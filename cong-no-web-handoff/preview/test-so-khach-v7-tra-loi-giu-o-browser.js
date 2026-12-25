@@ -300,13 +300,17 @@ test('đã bấm Chuyển mà còn chờ giá chuyến khác: sổ vẫn vẽ s�
   const waiting = [['trip-13', '20/08/2026', true]];
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="12"][data-field="unit_price_vnd"]:not(.is-saving)'), null, { timeout: 3000 });   // sổ đã vẽ lại
   assert.deepEqual([await price(page, 12).innerText(), await box()], ['43.000.000', waiting]);
+  await price(page, 11).focus();   // ô ngày đang khóa không cản sổ vẽ số gõ sau nó
+  await key(page, '44000000');
+  await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]:not(.is-saving)')?.innerText === '44.000.000', null, { timeout: 3000 });
+  assert.deepEqual(await box(), waiting);
   await page.evaluate(() => document.querySelector('.history-toggle').click());
   await page.locator('.history-panel:not([hidden])').waitFor();
   assert.deepEqual(await box(), waiting);
   held.open();
   await settled(page);
   assert.deepEqual([tripOf(world, 12).unit_price_vnd, tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['43000000', '2026-08-20', 1]);
-  assert.equal(await page.locator('.info-input').count(), 0);
+  assert.deepEqual([await page.locator('.info-input').count(), await said(page)], [0, ''], 'dòng rời bảng vì chính lệnh này: không báo Chưa lưu');
 }));
 // Phụ phí của chuyến 11 còn trên đường gửi, câu hỏi của chuyến 13 đang mở, con trỏ ở Giữ ngày cũ, rồi máy chủ trả lời: sổ vẽ lại.
 const moves = world => posts(world).filter(([url]) => url === '/api/v7/trips/info').length;

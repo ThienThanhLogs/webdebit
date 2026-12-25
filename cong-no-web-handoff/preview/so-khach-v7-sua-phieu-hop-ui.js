@@ -20,6 +20,8 @@
   const rowOf = pid => receipts().find(row => row.pid === pid);
   const boxOf = { amount_vnd: 'receipt-amount', date: 'receipt-date', reference: 'receipt-reference' };
   ctx.busyChecks.push(() => Boolean(box));   // tạm dừng tự cập nhật, để số trước → sau không đổi dưới tay
+  // Đóng tab: hỏi theo chữ trong ô, không theo nút Lưu. Nút còn tắt lúc đang gửi, và lúc bị từ chối mà sổ mới chưa đọc về.
+  ctx.leaveChecks.push(() => Boolean(box) && state !== 'gone' && unsaved());
 
   const html = () => `<header><div><h2 id="edit-receipt-title">Sửa phiếu thu</h2><p class="entry-who">${escape(live.customerName(customerId) ?? '')}</p></div>
       <button type="button" class="edit-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -52,6 +54,8 @@
     return { next, bad };
   }
   const changes = ({ next, bad }) => Object.fromEntries(FIELDS.filter(field => !bad[field] && next[field] !== (base[field] ?? '')).map(field => [field, next[field]]));
+  // Còn ô khác với phiếu trong sổ, kể cả ô chưa đọc được.
+  const unsaved = (typed = read()) => Object.keys({ ...changes(typed), ...typed.bad }).length > 0;
 
   function paint() {
     const typed = read(), diff = changes(typed), amount = $('.receipt-amount').value.trim(), shown = model.readMoneyInput(amount);
@@ -62,7 +66,7 @@
     // Tổng nợ và số cũ của phiếu lấy cùng một bản sổ: sổ có thể vừa đọc lại sau lúc mở hộp.
     const now = (rowOf(base.pid) ?? base).amount_vnd;
     $('.edit-due').innerHTML = ctx.entryKit.dueHtml(model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, diff.amount_vnd ?? now, now));
-    $('.receipt-save').disabled = state !== 'form' || !Object.keys({ ...diff, ...typed.bad }).length;
+    $('.receipt-save').disabled = state !== 'form' || !unsaved(typed);
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };

@@ -34,7 +34,13 @@
       : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
     let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ tới lượt gửi · 'sent': đã gửi, chờ kết quả · 'done': ô đã đóng
     let ask = null;
-    const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
+    const rowNow = () => [...ctx.snapshot?.receipts ?? [], ...ctx.snapshot?.outgoing_offsets ?? []].find(item => item.pid === pid);
+    // Ô ngày đi qua được lượt vẽ lại, nên người khác có thể đã đổi ngày này sau lúc mở ô: hiện ngày trong sổ. Lần mở sau lấy chữ của ô làm ngày cũ,
+    // để lại ngày lúc mở thì sửa tiếp là ghi đè ngày của họ.
+    const close = () => {
+      const now = field === 'date' && rowNow()?.date;
+      state = 'done'; ask?.remove(); ask = null; cell.innerHTML = now && now !== old ? dayHtml(dateText(now)) : original;
+    };
     function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
       close();
       if (field === 'date') cell.innerHTML = dayHtml(dateText(value));
@@ -98,7 +104,7 @@
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
-        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        const now = rowNow();
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
         if (now && !agreed) {
