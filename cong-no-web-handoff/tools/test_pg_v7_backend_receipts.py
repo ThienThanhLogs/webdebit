@@ -656,12 +656,13 @@ def check_sua_phieu(pg: Pg) -> None:
         reject_call(pg, "edit_receipt_meta", c, 8, key, *args, error=error)
     reject_call(pg, "edit_receipt_meta", c, 7, "sp-cu", "PH-001", None, None, None, 41, error="STALE_LEDGER")
     require(state() == before, "rejected edit changed the book")
-    # Không qua lệnh thì không đổi được số: thiếu dòng Lịch sử, dòng ghi sai số, dòng của phiếu khác, hoặc hủy kèm đổi số.
+    # Không qua lệnh thì không đổi được số: thiếu dòng Lịch sử, dòng ghi sai số, dòng của phiếu khác, dòng loại khác, hoặc hủy kèm đổi số.
     rid = f"(SELECT id FROM sokhach.receipt WHERE customer_id={c} AND pid='PH-001')"
     pg.rejects(f"UPDATE sokhach.receipt SET amount_vnd=41 WHERE id={rid}", message="receipt change forbidden")
-    for owner, old, new in (("PH-001", 40, 42), ("PH-001", 39, 41), ("PH-002", 40, 41)):
+    for owner, old, new, kind in (("PH-001", 40, 42, "receipt_edit"), ("PH-001", 39, 41, "receipt_edit"), ("PH-002", 40, 41, "receipt_edit"),
+                                  ("PH-001", 40, 41, "void")):
         pg.rejects("BEGIN; WITH e AS (INSERT INTO sokhach.event(customer_id,kind,actor,\"before\",\"after\",idempotency_key) "
-                   f"SELECT {c},'receipt_edit','x',jsonb_build_object('receipt',r.id,'amount_vnd','{old}'),"
+                   f"SELECT {c},'{kind}','x',jsonb_build_object('receipt',r.id,'amount_vnd','{old}'),"
                    f"jsonb_build_object('receipt',r.id,'amount_vnd','{new}'),'sp-gia' FROM sokhach.receipt r WHERE r.customer_id={c} AND r.pid='{owner}' "
                    f"RETURNING id) SELECT id AS gia FROM e \\gset\nUPDATE sokhach.receipt SET amount_vnd=41,meta_changed_by_event=:gia WHERE id={rid}",
                    message="receipt change forbidden")

@@ -20,12 +20,13 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
 - ⋯ của phiếu thường chỉ còn Chỉnh sửa và Hủy phiếu…. Bấm thẳng vào ô ngày, hình thức, ghi chú ở dòng phiếu vẫn sửa tại chỗ như trước
   ([`PHIEU-ROI-O-01`](phieu-roi-o-01.md)); bấm vào số tiền thì không mở gì.
-- Ô nào đổi thì ngay dưới ô ghi "Trước: …"; ngày sang tháng khác ghi thêm "phiếu sang T…"; còn nợ trước → sau đứng ngay trên nút Lưu. Vì
+- Đổi số tiền, ngày thu thì ngay dưới ô ghi "Trước: …"; ngày sang tháng khác ghi thêm "phiếu sang T…"; còn nợ trước → sau đứng ngay trên nút Lưu. Vì
   đã thấy hết trên một màn nên không có bước xem lại, và ngày sang tháng khác không hỏi thêm như ở ô sửa tại chỗ.
 - Số nghi gõ thiếu đơn vị và phiếu nghi trùng thì phải tích mới lưu, như lúc ghi phiếu mới; chỉ hỏi điều do lần sửa này sinh ra.
 - Enter ở ô là lưu. Esc, Thôi, ✕ bỏ chữ vừa gõ. Ảnh thì lưu ngay khi đính, không chờ nút Lưu, và mở cạnh ô gõ để nhìn ảnh mà sửa số.
 - Lưu xong màn ở lại tháng đang xem, câu báo nói số cũ → số mới và tháng mới của phiếu.
-- Người khác vừa sửa chính phiếu này thì chưa lưu: hộp hiện số mới của họ, giữ chữ đang gõ, bấm Lưu lần nữa mới ghi.
+- Người khác vừa sửa chính phiếu này thì chưa lưu: ô mình chưa đụng tới hiện nội dung mới của họ, bấm Lưu lần nữa mới ghi. Họ sửa đúng ô mình
+  đang sửa thì hộp nói họ đã ghi gì và phải tích "Vẫn lưu đè" mới lưu; họ sửa thêm lần nữa thì hỏi lại.
 - "Đã thu hôm nay" (bot Hỏi đáp đọc) theo số hiện tại của phiếu.
 - Máy chủ: lệnh `edit_receipt_meta` nhận thêm số tiền (không gửi là giữ nguyên). Bảng phiếu thu tự chặn mọi đường đổi số tiền khác: thiếu
   dòng Lịch sử ghi đúng số cũ và số mới thì không đổi được.
@@ -44,7 +45,7 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT 25/12/2026. Đổi quy tắc tiền nên chỉ merge sau khi có kết quả của phiên riêng review và người dùng xem ở máy rồi đồng ý
-([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)). Migration `2026-12-25-v7-sua-phieu.sql` chạy tay theo
+([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)). Migration `2026-12-26-v7-sua-phieu.sql` chạy tay theo
 [runbook](../v7-deploy-runbook.md); không đổi dữ liệu đang có.
 
 Không đổi: khóa tháng (phiếu thu không vướng khóa), quyền, luật hủy phiếu (bắt buộc lý do, không phân bổ lại phiếu khác), khoản thu của sổ gốc,

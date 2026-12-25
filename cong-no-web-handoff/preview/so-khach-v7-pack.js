@@ -3340,6 +3340,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
+        if (!readBack) outcome.unread = true;   // đã lưu mà màn còn số cũ: nơi tự viết câu báo phải nói ra
         pending = null;
         onNotice(!readBack ? 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.'
           : result.duplicate_reference ? 'Đã lưu. Ghi chú trùng với phiếu khác trong sổ.' : 'Đã lưu.');
@@ -8227,13 +8228,18 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     ctx.redraw();
     renderView();
   }
-  async function attachSaved(pid, files) {
+  // Lần đính sau chờ lần trước xong: dán ảnh thứ hai lúc ảnh đầu đang gửi thì không mất ảnh nào.
+  let attaching = Promise.resolve();
+  const attachSaved = (pid, files) => (attaching = attaching.catch(() => {}).then(() => attachNow(pid, files)));
+  async function attachNow(pid, files) {
     if (isVoided(receiptOf(pid))) { showNotice('Phiếu đã hủy, không đính thêm ảnh được.'); return; }
     for (const file of files) {
       if ((saved.get(pid)?.length ?? 0) >= MAX_IMAGES) { showNotice(`Phiếu ${pid} đã đủ ${MAX_IMAGES} ảnh.`); return; }
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
       URL.revokeObjectURL(item.url);
+      if (api.hasPending()) await api.settle();   // đang ghi lệnh khác (vừa bấm Lưu rồi dán ảnh): chờ xong rồi gửi
+      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); return; }
       const done = await send(pid, item);
       if (!done) return;
       showNotice(done.duplicates?.length ? `Đã đính ảnh vào phiếu ${pid}. ${matchText(done.duplicates)}` : `Đã đính ảnh vào phiếu ${pid}.`);
@@ -13124,7 +13130,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 };
 ;
 /* Sổ khách V7 bản live — hộp Sửa phiếu thu (SUA-PHIEU-01), mở từ ⋯ → Chỉnh sửa của phiếu: số tiền, hình thức, ngày, ghi chú và ảnh ở một chỗ,
- * cùng khung và cùng các mảnh với hộp Ghi phiếu thu (ctx.entryKit, so-khach-v7-entry-ui.js). Một bước: ô nào đổi thì ghi "Trước: …" ngay dưới ô,
+ * cùng khung và cùng các mảnh với hộp Ghi phiếu thu (ctx.entryKit, so-khach-v7-entry-ui.js). Một bước: đổi số tiền, ngày thì ghi "Trước: …" dưới ô,
  * còn nợ trước → sau đứng trên nút Lưu. Mọi ô đi trong một lệnh, chỉ gửi ô đã đổi; máy chủ phân bổ lại các phiếu theo nợ cũ trước. Ảnh thì lưu
  * ngay khi đính, như ở khung xem ảnh. Esc, Thôi, ✕ bỏ chữ vừa gõ, như Esc ở ô sửa tại chỗ (so-khach-v7-sua-phieu-ui.js).
  * Khoản cấn trừ hai sổ không vào đây: số tiền theo cặp, chỉ đổi ngày. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
@@ -13134,10 +13140,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const { receiptNote, receiptReference } = CongNoFormat;
   const FIELDS = ['amount_vnd', 'method', 'date', 'reference'];
   const CHANGED = 'Sổ vừa thay đổi. Xem lại số rồi bấm Lưu lần nữa.';
+  const UNREAD = 'Không tải được sổ mới nên chưa lưu. Tải lại trang rồi sửa lại phiếu.';
   let box = null;       // hộp đang mở
   let base = null;      // phiếu mà các ô đang so với: lúc mở hộp, hoặc bản mới nhất khi sổ vừa đổi
   let state = 'form';   // 'form' · 'sending': chờ máy chủ · 'unknown': mất mạng, chưa rõ đã lưu · 'gone': phiếu đã hủy ở nơi khác
-  let agreed = new Set();   // câu hỏi đã tích, gắn với đúng phiếu nghi trùng hay đúng số tiền đã hỏi
+  let agreed = new Set();   // câu hỏi đã tích, gắn với đúng phiếu nghi trùng, đúng số tiền hay đúng nội dung nơi khác vừa ghi
+  let theirs = new Set();   // ô đang sửa mà nơi khác cũng vừa sửa: phải cho thấy nội dung của họ rồi mới ghi đè
   const $ = selector => box.querySelector(selector);
   const receipts = () => ctx.snapshot?.receipts ?? [];
   const rowOf = pid => receipts().find(row => row.pid === pid);
@@ -13182,24 +13190,40 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     was('amount_vnd', [shown && shown !== amount && `Hiểu là ${shown} đ`, diff.amount_vnd && `Trước: ${fmt(base.amount_vnd)}`]);
     const month = diff.date && monthKey(diff.date);
     was('date', [diff.date && `Trước: ${dateText(base.date)}`, month && month !== monthKey(base.date) && `phiếu sang T${monthLabel(month)}`]);
-    $('.edit-due').innerHTML = ctx.entryKit.dueHtml(model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, diff.amount_vnd ?? base.amount_vnd, base.amount_vnd));
+    // Tổng nợ và số cũ của phiếu lấy cùng một bản sổ: sổ có thể vừa đọc lại sau lúc mở hộp.
+    const now = (rowOf(base.pid) ?? base).amount_vnd;
+    $('.edit-due').innerHTML = ctx.entryKit.dueHtml(model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, diff.amount_vnd ?? now, now));
     $('.receipt-save').disabled = state !== 'form' || !Object.keys({ ...diff, ...typed.bad }).length;
   }
-  const paintImages = () => { if (box) $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
+  const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };
   function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
   // Như khung Ghi phiếu thu: phiếu nghi trùng (PHIEU-TRUNG-01) và số nghi nhầm đơn vị thì phải tích mới lưu. Chỉ hỏi điều do lần sửa này sinh ra:
-  // hai phiếu vốn đã giống nhau thì sửa ghi chú, đổi ngày không bị hỏi lại.
+  // hai phiếu vốn đã giống nhau thì sửa ghi chú, đổi ngày không bị hỏi lại. Nơi khác vừa sửa đúng ô đang sửa thì cũng phải tích mới ghi đè.
   function questions(diff) {
-    if (!diff.amount_vnd && !diff.date) return [];
+    const list = [], clash = FIELDS.filter(field => field in diff && theirs.has(field)).map(field => said[field](base));
+    if (clash.length) list.push({ name: 'entry-over', key: `đè ${clash.join('|')}`, title: 'Vẫn lưu đè', why: `Phiếu vừa được sửa ở nơi khác: ${clash.join(' · ')}` });
+    if (!diff.amount_vnd && !diff.date) return list;
     const { dupId, dupText } = ctx.entryKit, others = receipts().filter(row => row.pid !== base.pid);
     const dup = model.nearReceipt(others, diff.amount_vnd ?? base.amount_vnd, diff.date ?? base.date);
-    const list = [];
     if (dup && dupId(dup) !== dupId(model.nearReceipt(others, base.amount_vnd, base.date))) list.push({ name: 'entry-dup', key: `dup ${dupId(dup)}`, title: 'Vẫn lưu, đây là lần trả khác', why: dupText(dup) });
     if (diff.amount_vnd && model.receiptDoubt(diff.amount_vnd)) list.push({ name: 'entry-doubt', key: `số ${diff.amount_vnd}`, title: 'Đúng số này', why: model.receiptDoubtText(diff.amount_vnd) });
     return list;
+  }
+  const said = { amount_vnd: row => `số tiền ${fmt(row.amount_vnd)}`, method: row => `hình thức ${CongNoFormat.methodLabel(row.method)}`, date: row => `ngày ${dateText(row.date)}`,
+    reference: row => (row.reference ? `ghi chú "${receiptNote(row.reference).text}"` : 'đã xóa ghi chú') };
+  // Còn câu chưa tích thì hiện ra và trả true. Tiêu điểm nằm ở ô tích, nên Enter bấm theo đà không lưu.
+  function ask(diff) {
+    const asks = questions(diff);
+    if (asks.every(item => agreed.has(item.key))) return false;
+    $('.edit-asks').innerHTML = asks.map(item => ctx.entryKit.askHtml(item.name, agreed.has(item.key), item.title, item.why)).join('');
+    box.querySelectorAll('.edit-asks input').forEach((input, index) => { input.dataset.key = asks[index].key; });
+    const first = $('.edit-asks input:not(:checked)');
+    error(`Tích "${first.nextElementSibling.textContent}" thì mới lưu được.`);
+    first.focus();
+    return true;
   }
 
   // Khóa các ô trong lúc gửi; chưa rõ kết quả thì vẫn đóng được hộp, câu báo và Thử lại còn ở đầu sổ.
@@ -13215,10 +13239,21 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (!now || now.voided_by_event != null) { lock('gone'); error('Phiếu này vừa bị hủy ở nơi khác. Đóng hộp rồi xem lại danh sách phiếu.'); return true; }
     const typed = read(), diff = changes(typed);
     const differs = FIELDS.some(field => (now[field] ?? '') !== (base[field] ?? ''));
+    for (const field of Object.keys(diff)) if ((now[field] ?? '') !== (base[field] ?? '')) theirs.add(field);
     base = now;
     for (const field of FIELDS) if (!(field in diff) && !typed.bad[field]) fill(field, now);
     paint();
     return differs;
+  }
+  // Sau rebase(): chưa lưu, nói cho người dùng biết phiếu vừa đổi. Trả true khi tiêu điểm đã đặt vào câu phải tích.
+  function review() {
+    if (state === 'gone') return false;
+    lock('form');
+    const diff = changes(read());
+    if (!Object.keys(diff).length) error('Phiếu đã có đúng nội dung này, không còn gì để lưu.');
+    else if (ask(diff)) return true;
+    else error(CHANGED);
+    return false;
   }
 
   async function save() {
@@ -13227,15 +13262,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const typed = read(), wrong = Object.keys(boxOf).find(field => typed.bad[field]), diff = changes(typed);
     if (wrong) { fieldError(wrong, typed.bad[wrong]); return; }
     if (!Object.keys(diff).length) return;
-    const asks = questions(diff);
-    if (asks.some(ask => !agreed.has(ask.key))) {
-      $('.edit-asks').innerHTML = asks.map(ask => ctx.entryKit.askHtml(ask.name, agreed.has(ask.key), ask.title, ask.why)).join('');
-      box.querySelectorAll('.edit-asks input').forEach((input, index) => { input.dataset.key = asks[index].key; });
-      const first = $('.edit-asks input:not(:checked)');
-      error(`Tích "${first.nextElementSibling.textContent}" thì mới lưu được.`);
-      first.focus();
-      return;
-    }
+    if (ask(diff)) return;
+    if (!api.snapshot()) { error(UNREAD); return; }
     if (api.hasPending()) { error('Còn thao tác khác chưa xong. Chờ xong rồi bấm Lưu.'); return; }
     const sent = { box, before: base, diff }, button = $('.receipt-save');
     lock('sending');
@@ -13243,7 +13271,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     let key;
     try {
       while (api.saving()) await api.queueDone();
-      if (rebase()) { if (state === 'sending') { lock('form'); error(CHANGED); } return; }
+      if (rebase()) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();
       await sending;
@@ -13258,13 +13286,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     api.afterRetry(key).then(result => finish(sent, result));
   }
 
-  function finish({ box: mine, before, diff }, { status, result }) {
+  function finish({ box: mine, before, diff }, { status, result, unread }) {
     const here = box === mine, { pid } = before;
     if (status === 'saved') {
       if (here) close();
       const moved = diff.date && monthKey(diff.date) !== monthKey(before.date);
       const facts = [diff.amount_vnd && `${fmt(before.amount_vnd)} → ${fmt(diff.amount_vnd)} đ`, moved && `chuyển sang tháng ${monthLabel(monthKey(diff.date))}`].filter(Boolean).join(' · ');
-      showNotice(`Đã sửa phiếu ${pid}${facts ? `: ${facts}` : ''}.${result?.duplicate_reference ? ' Ghi chú trùng với phiếu khác trong sổ.' : ''}`);
+      showNotice(`Đã sửa phiếu ${pid}${facts ? `: ${facts}` : ''}.${result?.duplicate_reference ? ' Ghi chú trùng với phiếu khác trong sổ.' : ''}`
+        + (unread ? ' Chưa tải lại được sổ nên màn còn số cũ. Tải lại trang rồi kiểm tra.' : ''));
       ctx.entryKit.flashReceipt(pid);
       return;
     }
@@ -13272,10 +13301,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (!here) { showNotice(`Chưa sửa phiếu ${pid}: ${why}`); return; }
     lock('form');
     error('');
-    if (status === 'stale') { rebase(); if (state === 'form') error(CHANGED); }
+    if (status === 'stale' && !api.snapshot()) error(UNREAD);
+    else if (status === 'stale') { rebase(); if (review()) return; }
     else if (result?.error === 'FUTURE_RECEIPT_DATE') { fieldError('date', 'Ngày thu không được sau hôm nay.'); return; }
     else error(why);
-    (state === 'form' ? $('.receipt-save') : $('.entry-actions .edit-close')).focus();
+    ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
   }
 
   function editReceipt(pid) {
@@ -13283,6 +13313,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (box || !row || row.voided_by_event != null || row.offset_pair_id != null || ctx.snapshot.status !== 'active') return;
     base = row;
     agreed = new Set();
+    theirs = new Set();
     box = document.createElement('div');
     box.className = 'entry-drawer edit-receipt';
     box.hidden = true;
@@ -13356,7 +13387,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 
   // Phiếu đang sửa và hộp của nó: ảnh dán lúc này vào đúng phiếu đó, ảnh xem lớn nằm trong hộp, cạnh ô gõ (so-khach-v7-images-ui.js).
   const editing = () => (box ? { pid: base.pid, box } : null);
-  Object.assign(ctx, { editReceipt, editing, editImages: paintImages });
+  Object.assign(ctx, { editReceipt, editing, editImages: () => { if (box) { paintImages(); paint(); } } });
 };
 ;
 /* Sổ khách V7 bản live — bảng chuyến bên trái của mỗi tháng (SO-GON-02): dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt

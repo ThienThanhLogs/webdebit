@@ -158,13 +158,18 @@
     ctx.redraw();
     renderView();
   }
-  async function attachSaved(pid, files) {
+  // Lần đính sau chờ lần trước xong: dán ảnh thứ hai lúc ảnh đầu đang gửi thì không mất ảnh nào.
+  let attaching = Promise.resolve();
+  const attachSaved = (pid, files) => (attaching = attaching.catch(() => {}).then(() => attachNow(pid, files)));
+  async function attachNow(pid, files) {
     if (isVoided(receiptOf(pid))) { showNotice('Phiếu đã hủy, không đính thêm ảnh được.'); return; }
     for (const file of files) {
       if ((saved.get(pid)?.length ?? 0) >= MAX_IMAGES) { showNotice(`Phiếu ${pid} đã đủ ${MAX_IMAGES} ảnh.`); return; }
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
       URL.revokeObjectURL(item.url);
+      if (api.hasPending()) await api.settle();   // đang ghi lệnh khác (vừa bấm Lưu rồi dán ảnh): chờ xong rồi gửi
+      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); return; }
       const done = await send(pid, item);
       if (!done) return;
       showNotice(done.duplicates?.length ? `Đã đính ảnh vào phiếu ${pid}. ${matchText(done.duplicates)}` : `Đã đính ảnh vào phiếu ${pid}.`);

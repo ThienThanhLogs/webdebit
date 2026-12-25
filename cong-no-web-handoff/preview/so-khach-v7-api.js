@@ -404,6 +404,7 @@
         const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
+        if (!readBack) outcome.unread = true;   // đã lưu mà màn còn số cũ: nơi tự viết câu báo phải nói ra
         pending = null;
         onNotice(!readBack ? 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.'
           : result.duplicate_reference ? 'Đã lưu. Ghi chú trùng với phiếu khác trong sổ.' : 'Đã lưu.');

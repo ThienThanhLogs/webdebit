@@ -811,12 +811,12 @@ def check_migration(pg: Pg) -> None:
     three = ("SELECT string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid))||coalesce(p.proacl::text,''),' ' ORDER BY p.proname,p.oid::regprocedure::text) "
              "FROM pg_proc p WHERE p.pronamespace='sokhach'::regnamespace AND p.proname IN ('edit_receipt_meta','guard_receipt_change','get_dashboard')")
     before_edit = copy.value(three)
-    sua_phieu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-sua-phieu.sql").read_text(encoding="utf-8")
+    sua_phieu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql").read_text(encoding="utf-8")
     copy.sql(sua_phieu)
     copy.sql(sua_phieu)
     require(copy.value(three) != before_edit and copy.value("SELECT count(*) FROM pg_proc WHERE proname='edit_receipt_meta'") == "1",
             "sua-phieu left the old command beside the new one")
-    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-sua-phieu.rollback.sql").read_text(encoding="utf-8"))
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.rollback.sql").read_text(encoding="utf-8"))
     require(copy.value(three) == before_edit, f"sua-phieu rollback did not restore the three functions: {before_edit} / {copy.value(three)}")
     copy.sql(sua_phieu)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.

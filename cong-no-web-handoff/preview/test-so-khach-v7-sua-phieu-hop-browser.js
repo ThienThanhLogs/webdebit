@@ -2,7 +2,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage: openPage, posts, settled, focused, viewMonth } = require('./so-khach-v7-browser-world');
+const { clock, todayMonth, withPage: openPage, posts, settled, focused, viewMonth, reload } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const box = page => page.locator('.edit-receipt');
@@ -16,14 +16,16 @@ async function open(page, pid = 'PH-001') {
   await page.getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
   await box(page).waitFor();
 }
-const paste = page => page.evaluate(async () => {
+const paste = (page, color = 'black') => page.evaluate(async color => {
   const canvas = document.createElement('canvas');
   canvas.width = 300; canvas.height = 600;
-  canvas.getContext('2d').fillRect(0, 0, 300, 600);
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = color;
+  pen.fillRect(0, 0, 300, 600);
   const data = new DataTransfer();
   data.items.add(new File([await new Promise(done => canvas.toBlob(done, 'image/png'))], 'anh-gia.png', { type: 'image/png' }));
   document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-});
+}, color);
 const save = page => box(page).locator('.receipt-save').click();
 const gone = page => box(page).waitFor({ state: 'detached' });
 
@@ -176,26 +178,215 @@ test('người khác vừa sửa phiếu này: chưa lưu, hộp hiện số m�
   assert.equal(world.receipts[0].amount_vnd, '6500000', 'không ghi đè số của người kia');
 }));
 
-test('hai người cùng sửa số tiền, sổ đọc lại lúc hộp đang mở: không ghi đè số của người kia khi chưa cho thấy', async () => withPage(async ({ page, world }) => {
+const later = () => { let release; const done = new Promise(resolve => { release = resolve; }); return { done, release }; };
+const until = async (what, ready) => { for (let turn = 0; turn < 80; turn++) { if (await ready()) return; await new Promise(done => setTimeout(done, 50)); } assert.fail(`chờ mãi không thấy: ${what}`); };
+const isBook = url => url.pathname === '/api/v7/ledger';
+// Người khác sửa phiếu trên máy chủ, trang đang mở chưa biết.
+const other = (world, change) => { Object.assign(world.receipts[0], change); world.version += 1; };
+const said = (page, words) => until(words, async () => (await box(page).locator('.entry-error').innerText()).includes(words));
+const asks = page => box(page).locator('.edit-asks input');
+
+test('hai người cùng sửa số tiền, sổ đọc lại lúc hộp đang mở: Enter hai lần liền không ghi đè, phải tích mới lưu', async () => withPage(async ({ page, world }) => {
   await open(page);
-  const dialog = box(page);
-  await dialog.locator('.receipt-amount').fill('9.000.000');
-  Object.assign(world.receipts[0], { amount_vnd: '6500000' });
-  world.version += 1;
+  const dialog = box(page), amount = dialog.locator('.receipt-amount');
+  await amount.fill('9.000.000');
+  other(world, { amount_vnd: '6500000' });
+  world.total = '80500000';
   const reads = world.reads;
   await paste(page);   // lệnh đính ảnh gặp sổ cũ nên trang đọc lại sổ
-  for (let turn = 0; turn < 40 && world.reads === reads; turn++) await new Promise(done => setTimeout(done, 50));
+  await until('đọc lại sổ', () => world.reads > reads);
   await settled(page);
   world.requests.length = 0;
-  await save(page);
-  assert.match(await dialog.locator('.entry-error').innerText(), /Sổ vừa thay đổi/);
-  assert.equal(await dialog.locator('[data-was="amount_vnd"]').innerText(), 'Trước: 6.500.000');
+  await amount.fill('9.100.000');
+  assert.equal(await text(dialog.locator('.entry-due')), 'Còn nợ hiện tại tạm tính 80.500.000 sau khi lưu: →77.900.000', 'tổng nợ và số cũ của phiếu cùng một bản sổ');
+  await amount.press('Enter');
+  await page.keyboard.press('Enter');
   await settled(page);
-  assert.deepEqual(sent(world), [], 'chưa gửi khi người dùng chưa thấy số mới');
+  assert.deepEqual(sent(world), [], 'chưa gửi khi người dùng chưa đồng ý ghi đè');
+  assert.match(await text(dialog.locator('.edit-asks')), /Vẫn lưu đè Phiếu vừa được sửa ở nơi khác: số tiền 6\.500\.000$/);
+  assert.equal(await dialog.locator('[data-was="amount_vnd"]').innerText(), 'Trước: 6.500.000');
+  assert.equal(await focused(asks(page)), true);
+  await save(page);
+  assert.deepEqual(sent(world), []);
+  await asks(page).check();
   await save(page);
   await gone(page);
   await settled(page);
-  assert.deepEqual(sent(world), [['receipts/meta', { pid: 'PH-001', amount_vnd: '9000000' }]]);
+  assert.deepEqual(sent(world), [['receipts/meta', { pid: 'PH-001', amount_vnd: '9100000' }]]);
+}));
+
+test('người khác vừa sửa đúng ghi chú, hình thức mình đang sửa: hộp nói nội dung của họ, phải tích mới ghi đè; họ sửa nữa thì hỏi lại', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  const dialog = box(page);
+  await dialog.locator('.receipt-reference').fill('CK của mình');
+  await dialog.getByText('Ứng trước', { exact: true }).click();
+  other(world, { reference: 'CK của họ', method: 'KHÁC' });
+  await save(page);
+  await said(page, 'Tích "Vẫn lưu đè"');
+  await settled(page);
+  assert.match(await text(dialog.locator('.edit-asks')), /hình thức .+ · ghi chú "CK của họ"$/);
+  assert.equal(await dialog.locator('.receipt-reference').inputValue(), 'CK của mình');
+  await save(page);
+  await settled(page);
+  assert.equal(world.receipts[0].reference, 'CK của họ', 'bấm Lưu lần nữa mà chưa tích thì chưa ghi');
+  await asks(page).check();
+  other(world, { reference: 'CK của họ lần hai' });
+  await save(page);
+  await until('câu hỏi mới', async () => /lần hai/.test(await dialog.locator('.edit-asks').innerText()));
+  await settled(page);
+  assert.deepEqual([world.receipts[0].reference, await asks(page).isChecked()], ['CK của họ lần hai', false], 'tích cho nội dung cũ không dùng cho nội dung mới');
+  await asks(page).check();
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.deepEqual([world.receipts[0].reference, world.receipts[0].method], ['CK của mình', 'ỨNG TRƯỚC']);
+}));
+
+test('sổ vừa đổi ô khác: bấm đúp hay giữ Enter không lưu luôn; người kia đã lưu đúng nội dung mình gõ thì nói không còn gì để lưu', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  const dialog = box(page), note = dialog.locator('.receipt-reference'), reads = () => world.reads;
+  for (const [turn, act] of [
+    // Câu báo hiện ra đẩy nút Lưu xuống, nên gửi thẳng hai lần bấm vào nút như khi chuột vẫn trúng nút.
+    () => dialog.locator('.receipt-save').evaluate(node => { for (const detail of [1, 2]) node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })); }),
+    async () => { await note.focus(); for (let press = 0; press < 4; press++) await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); }].entries()) {
+    await note.fill(`CK mình ${turn}`);
+    other(world, { amount_vnd: String(6500000 + turn * 1000) });
+    const before = reads();
+    await paste(page);
+    await until('đọc lại sổ', () => reads() > before);
+    await settled(page);
+    world.requests.length = 0;
+    await act();
+    await said(page, 'Sổ vừa thay đổi');
+    await settled(page);
+    assert.deepEqual(sent(world), [], `lần ${turn}`);
+  }
+  other(world, { reference: 'CK mình 1' });
+  await save(page);
+  await said(page, 'Phiếu đã có đúng nội dung này');
+  assert.equal(await dialog.locator('.receipt-save').isDisabled(), true);
+}));
+
+test('bấm Lưu lúc một ô ở sổ còn đang ghi: chờ sổ đọc lại rồi mới so, không ghi đè số người khác vừa sửa', async () => withPage(async ({ page, world }) => {
+  const reading = later();
+  await page.route(isBook, async route => { await reading.done; await route.fallback(); });
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('4500000');
+  await page.keyboard.press('Enter');
+  await until('giá đã ghi', () => sent(world).length === 1);
+  await page.keyboard.press('Escape');
+  await open(page);
+  await box(page).locator('.receipt-amount').fill('9.000.000');
+  other(world, { amount_vnd: '6500000' });
+  await save(page);
+  assert.equal(await box(page).locator('.receipt-amount').isDisabled(), true, 'đang chờ ô kia ghi xong');
+  reading.release();
+  await said(page, 'Tích "Vẫn lưu đè"');
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '6500000');
+  assert.equal(sent(world).some(([path]) => path === 'receipts/meta'), false);
+}));
+
+test('câu đã tích chỉ dùng cho đúng số tiền, đúng phiếu nghi trùng đó; đóng hộp mở lại thì hỏi lại', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), amount = dialog.locator('.receipt-amount');
+  const asked = async typed => { await amount.fill(typed); await save(page); return [await asks(page).count(), await asks(page).isChecked()]; };
+  await open(page);
+  assert.deepEqual(await asked('8500'), [1, false]);
+  await asks(page).check();
+  assert.deepEqual(await asked('8600'), [1, false], 'số khác');
+  assert.deepEqual(await asked('12000000'), [1, false], 'trùng PH-002');
+  await asks(page).check();
+  assert.deepEqual(await asked('15000000'), [1, false], 'trùng PH-003');
+  await dialog.getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  await open(page);
+  for (const typed of ['8500', '12000000']) assert.deepEqual(await asked(typed), [1, false], `mở lại, ${typed}`);
+  await settled(page);
+  assert.deepEqual(sent(world), []);
+}, world => { world.receipts[2] = { ...world.receipts[1], id: 3, pid: 'PH-003', date: '2026-09-15', amount_vnd: '15000000' }; }));
+
+test('mất mạng, đóng hộp rồi Thử lại ở đầu sổ mà máy chủ từ chối: câu báo nói đúng phiếu chưa sửa', async () => withPage(async ({ page, world }) => {
+  await page.route('**/api/v7/receipts/meta', route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await box(page).locator('.receipt-amount').fill('9000000');
+  await save(page);
+  await box(page).locator('.entry-retry').waitFor();
+  await box(page).getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  world.failNext = { error: 'INVALID_RECEIPT', message: 'Lý do thử.' };
+  await page.getByRole('button', { name: 'Thử lại' }).click();
+  await settled(page);
+  assert.equal(await page.locator('.live-notice').innerText(), 'Chưa sửa phiếu PH-001: Lý do thử.');
+  assert.equal(world.receipts[0].amount_vnd, '7000000');
+}));
+
+test('hộp đang mở thì sổ không tự làm mới', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  const before = world.reads;
+  await page.locator('#refresh-data').dispatchEvent('click');
+  await settled(page);
+  assert.equal(world.reads, before);
+  await box(page).getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  await page.locator('#refresh-data').click();
+  await until('đọc lại sổ', () => world.reads > before);
+}));
+
+test('đã lưu mà không đọc lại được sổ: câu báo vẫn bảo tải lại trang; sổ vừa đổi mà không đọc được thì chưa lưu và nói rõ', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), deaf = route => route.abort('connectionreset');
+  await open(page);
+  await dialog.locator('.receipt-amount').fill('9000000');
+  other(world, {});
+  await page.route(isBook, deaf);
+  await save(page);
+  await said(page, 'Không tải được sổ mới nên chưa lưu');
+  await save(page);
+  assert.match(await dialog.locator('.entry-error').innerText(), /Tải lại trang/);
+  assert.equal(world.receipts[0].amount_vnd, '7000000');
+  await dialog.getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  await page.unroute(isBook, deaf);
+  await reload(page);
+  await open(page);
+  await dialog.locator('.receipt-amount').fill('9000000');
+  await page.route(isBook, deaf);
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+  assert.match(await page.locator('.live-notice').innerText(), /^Đã sửa phiếu PH-001: 7\.000\.000 → 9\.000\.000 đ\..*Tải lại trang rồi kiểm tra\.$/);
+}));
+
+test('ảnh dán lúc đang lưu, hai ảnh dán liền nhau: không mất ảnh nào; bấm Lưu lúc ảnh đang gửi thì báo chờ', async () => withPage(async ({ page, world }) => {
+  let hold = later();
+  await page.route(/\/api\/v7\/receipts\/(meta|images)$/, async route => { await hold.done; await route.fallback(); });
+  await open(page);
+  const dialog = box(page);
+  await dialog.locator('.receipt-amount').fill('9000000');
+  await save(page);
+  await paste(page, 'red');
+  await paste(page, 'green');
+  await page.waitForTimeout(300);
+  assert.deepEqual(sent(world), []);
+  hold.release();
+  await gone(page);
+  await until('hai ảnh', () => world.images.length === 2);
+  await settled(page);
+  assert.deepEqual(sent(world).map(([path, body]) => [path, body.pid]), [['receipts/meta', 'PH-001'], ['receipts/images', 'PH-001'], ['receipts/images', 'PH-001']]);
+  hold = later();
+  await open(page, 'PH-002');
+  await dialog.locator('.receipt-amount').fill('11000000');
+  await paste(page, 'blue');
+  await until('ảnh đang gửi', () => page.evaluate(() => window.SoKhachV7Api.busyCount() > 0));
+  await save(page);
+  assert.match(await dialog.locator('.entry-error').innerText(), /Còn thao tác khác chưa xong/);
+  hold.release();
+  await until('ảnh thứ ba', () => world.images.length === 3);
+  await settled(page);
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[1].amount_vnd, '11000000');
 }));
 
 test('phiếu vừa bị hủy ở nơi khác: nói rõ, khóa hộp, chỉ còn đóng', async () => withPage(async ({ page, world }) => {

@@ -86,7 +86,7 @@ XOA_NHIEU_DONG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-
 # XOA-PHI-MOT-LENH-01 23/12/2026: void_trip_fees chỉ có ở migration này.
 XOA_NHIEU_PHI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql"
 # SUA-PHIEU-01 25/12/2026: bản chuẩn edit_receipt_meta, guard_receipt_change, get_dashboard.
-SUA_PHIEU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-sua-phieu.sql"
+SUA_PHIEU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql"
 # SUA-DC-THANG-01 8/12/2026: edit_month_adjustment chỉ có ở migration này.
 SUA_DC_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.sql"
 # TONG-NO-THANG-01 8/12/2026: get_month_end_totals chỉ có ở migration này.

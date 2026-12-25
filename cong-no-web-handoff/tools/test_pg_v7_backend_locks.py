@@ -248,7 +248,7 @@ def check_csm_migration(pg: Pg) -> None:
                      "2026-12-23-v7-ghi-chu-o.sql", "2026-12-23-v7-ghi-chu-khach-anh.sql",
                      "2026-12-23-v7-xoa-nhieu-phi.sql", "2026-12-23-v7-vat-tung-khoan.sql",
                      "2026-12-23-v7-giu-ghi-chu-phi.sql",
-                     "2026-12-23-v7-theo-booking.sql", "2026-12-25-v7-sua-phieu.sql"):
+                     "2026-12-23-v7-theo-booking.sql", "2026-12-26-v7-sua-phieu.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
