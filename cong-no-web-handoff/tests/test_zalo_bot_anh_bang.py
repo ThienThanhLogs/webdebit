@@ -200,10 +200,12 @@ class CellTests(unittest.TestCase):
         self.assertEqual([cell[:2] for cell in ve_bang._cells(table, False)], [("A", "chưa có"), ("B", "–"), ("–", "06/2026")])
 
     def test_every_colour_comes_from_the_overview_stylesheet(self):
+        # Ảnh của bot còn vẽ năm nhóm hạn trả và mức rủi ro; các màu này trang đã bỏ từ DASH-11, bot giữ riêng.
+        old = {"#0d2a4d", "#2f9e8a", "#9b1c1c", "#a9cdf5", "#e3e7ec", "#e8a33d", "#eef0f3", "#fdf0d8"}
         css = "".join((ROOT / "preview" / name).read_text(encoding="utf-8") for name in ("dashboard-v7.css", "cong-no-theme.css")).lower()
         drawn = set(re.findall(r'"(#[0-9a-f]{6})"', (ROOT / "tools" / "zalo_bot" / "ve_bang.py").read_text(encoding="utf-8")))
         self.assertGreater(len(drawn), 15)
-        self.assertEqual({color for color in drawn if color not in css and color != "#ffffff"}, set())
+        self.assertEqual({color for color in drawn if color not in css and color != "#ffffff"}, old)
 
     def test_wrap_cuts_only_what_does_not_fit(self):
         self.assertEqual(ve_bang.wrap("AA BB CC", len, 5), ["AA BB", "CC"])

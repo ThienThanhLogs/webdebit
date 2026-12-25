@@ -23,3 +23,5 @@ Spec: [`specs/v7-tong-quan-ra-soat-17-12.md`](../../specs/v7-tong-quan-ra-soat-1
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT. Chỉ đổi trang; không API, không migration, không đổi số tiền hay quyền. Trạng thái triển khai ghi theo lượt `Deploy hao`. PR frontend của [`DASH-06`](dash-06.md) sau này thay chip mức rủi ro thì giữ điểm 1, 3, 4. CÒN MỞ: người dùng tự đi lại luồng trên `hao`.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, bỏ tỷ lệ thu; quay lại đúng dòng và ghim tên cột giữ. Chờ người dùng xem.

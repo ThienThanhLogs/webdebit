@@ -20,3 +20,5 @@ Thay: thứ tự khối và đánh đổi ở [`DASH-07`](dash-07.md) điểm 5;
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT. Chỉ đổi trang; không API, không migration, không đổi cách tính hay quyền. Trạng thái triển khai ghi theo lượt `Deploy hao`. PR frontend của [`DASH-06`](dash-06.md) sau này giữ thứ tự khối và lưới này.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, thay bố cục này. Chờ người dùng xem.

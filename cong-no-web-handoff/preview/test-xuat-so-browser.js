@@ -44,7 +44,7 @@ async function withDashboard(reply, fn, viewport = { width: 1280, height: 720 })
   try {
     const page = await browser.newPage({ viewport, acceptDownloads: true });
     await page.goto(`http://127.0.0.1:${server.address().port}/dashboard-v7.html`);
-    await page.locator('.strip').waitFor();
+    await page.locator('.tren .pane').first().waitFor();
     await fn(page, state);
   } finally {
     await browser.close();
@@ -67,7 +67,7 @@ test('XUAT-SO-01: bấm Tải cả sổ thì đang xuất, khóa bấm lặp, t�
     const download = page.waitForEvent('download');
     await go.dblclick();   // lần bấm thứ hai rơi vào lúc nút đã khóa
     assert.equal(await page.locator('#export-books').isDisabled(), true);
-    assert.equal(await page.locator('#export-books span').innerText(), 'Đang xuất…');
+    assert.equal(await page.locator('#export-books').getAttribute('aria-busy'), 'true');
     assert.match(await status(page).innerText(), /^Đang xuất cả sổ… thường mất dưới một phút/);
     assert.equal(await status(page).getAttribute('class'), 'export-status is-busy');
     assert.equal((await download).suggestedFilename(), 'so-web-20261118-1030.xlsx');
@@ -130,7 +130,6 @@ test('XUAT-SO-01: điện thoại còn biểu tượng, tên nút vẫn đọc �
     await button(page).click();
     await download;
     await page.locator('#export-status.is-bad').waitFor();
-    // Chỉ đo phần nút này thêm: khối Quá hạn của dải đầu tự tràn ở màn hẹp với vài con số, là lỗi có từ trước.
     const line = await page.locator('#export-status').boundingBox();
     assert.ok(line.x >= 0 && line.x + line.width <= 390, JSON.stringify(line));
     assert.equal(await page.locator('#export-status').evaluate(node => node.scrollWidth <= node.clientWidth), true);

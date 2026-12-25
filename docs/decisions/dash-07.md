@@ -21,3 +21,5 @@ Không đổi API, không SQL: dữ liệu lấy từ `GET /api/v7/dashboard/deb
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT. Thêm vào trình bày của [`DASH-05`](dash-05.md); bỏ phễu mặt hàng của `DASH-05`. Quy tắc tính của [`DASH-03`](dash-03.md) không đổi. PR frontend của [`DASH-06`](dash-06.md) phải giữ khối này (vị trí theo [`DASH-10`](dash-10.md)), không đưa lại select mặt hàng. Bản xem dữ liệu giả: [`preview/mockups/tong-quan-mat-hang/`](../../cong-no-web-handoff/preview/mockups/tong-quan-mat-hang/index.html). Trạng thái triển khai ghi theo lượt `Deploy hao`. CÒN MỞ: người dùng tự xem trên `hao`; số nhóm thật trên `hao` hơn 8 thì khối vượt mép 560px.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, khối mặt hàng giữ, đổi cách vẽ. Chờ người dùng xem.
