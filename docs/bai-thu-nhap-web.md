@@ -61,7 +61,7 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 ## Bài 5 — Ghi một phiếu thu
 
 1. Trên Sổ khách bấm **+ Ghi phiếu thu**.
-2. Nhập số tiền, hình thức, ngày khách trả (điền sẵn hôm nay), ghi chú (mã giao dịch ngân hàng hoặc chữ như trên Sheet).
+2. Nhập số tiền, hình thức, ngày khách trả (ô để trống; khách trả hôm nay thì bấm "Hôm nay"), ghi chú (mã giao dịch ngân hàng hoặc chữ như trên Sheet).
 3. Bấm **Xem lại**: hiện nợ trước → sau; số tiền lạ (dưới 100 nghìn hoặc trên 1 tỷ) phải tích "Đúng số này". Bấm **Ghi phiếu**.
 4. Mở **Bảng thu** của tháng, thấy phiếu vừa ghi.
 5. Gõ cùng phiếu đó trên Sheet (cùng số tiền, cùng ngày).

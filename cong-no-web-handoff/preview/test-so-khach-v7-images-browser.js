@@ -41,6 +41,7 @@ for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng 
   await entry.locator('.receipt-amount').fill('50000000');
   await paste(page);
   await page.waitForSelector(`${section} .image-thumb`);
+  await entry.locator('.entry-today').click();
   await entry.locator('.entry-next').click();
   await entry.locator('.receipt-save').click();
   await strip.waitFor();
