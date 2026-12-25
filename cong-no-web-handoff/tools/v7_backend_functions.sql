@@ -107,12 +107,19 @@ RETURNS bigint LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
    WHEN p_other THEN sokhach._vat(p_pretax-CASE WHEN p_price THEN 0 ELSE coalesce(p_unit,0) END-p_flip,p_rate)
    ELSE sokhach._vat(CASE WHEN p_price THEN coalesce(p_unit,0) ELSE 0 END+p_flip,p_rate) END
 $$;
--- VAT một chuyến web: _row_vat với số trước thuế là _trip_amount.
+-- VAT-MOT-CHUYEN-01 (25/12/2026): dòng người dùng đã bỏ VAT (khách trả riêng, không lấy hóa đơn). Dòng mới nhất của vat_skip_rev thắng.
+-- Hỏi sau khi biết tháng có VAT, nên sổ không VAT không phải tra bảng này.
+CREATE OR REPLACE FUNCTION sokhach._vat_skip(p_trip bigint,p_legacy bigint) RETURNS boolean
+LANGUAGE sql STABLE PARALLEL SAFE AS $$
+ SELECT coalesce((SELECT s.skip FROM sokhach.vat_skip_rev s WHERE s.trip_id=p_trip OR s.legacy_row_id=p_legacy ORDER BY s.id DESC LIMIT 1),false)
+$$;
+-- VAT một chuyến web: _row_vat với số trước thuế là _trip_amount; chuyến bỏ VAT thì 0, chưa có giá thì vẫn NULL.
 CREATE OR REPLACE FUNCTION sokhach._trip_vat(p_unit bigint,p_fee bigint,p_container text,p_trip bigint,
     p_rate integer,p_price boolean,p_other boolean,p_except bigint[]) RETURNS bigint
 LANGUAGE sql STABLE PARALLEL SAFE AS $$
- SELECT sokhach._row_vat(p_unit,sokhach._trip_amount(p_unit,p_fee,p_container),
-   CASE WHEN p_except<>'{}' THEN sokhach._vat_flip(p_trip,NULL,p_except) ELSE 0 END,p_rate,p_price,p_other)
+ SELECT CASE WHEN p_rate IS NOT NULL AND sokhach._vat_skip(p_trip,NULL) THEN 0*sokhach._trip_amount(p_unit,p_fee,p_container)
+   ELSE sokhach._row_vat(p_unit,sokhach._trip_amount(p_unit,p_fee,p_container),
+     CASE WHEN p_except<>'{}' THEN sokhach._vat_flip(p_trip,NULL,p_except) ELSE 0 END,p_rate,p_price,p_other) END
 $$;
 -- Nợ một chuyến web = trước thuế + VAT. Mọi view và hàm cộng nợ chuyến gọi hàm này (v_adjustment_current chỉ cần biết chuyến có
 -- nợ hay không nên gọi _trip_amount).
@@ -122,6 +129,7 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $$
  SELECT sokhach._trip_amount(p_unit,p_fee,p_container)+sokhach._trip_vat(p_unit,p_fee,p_container,p_trip,p_rate,p_price,p_other,p_except)
 $$;
 REVOKE ALL ON FUNCTION sokhach._vat_exempt_types(), sokhach._vat_set_at(bigint,date), sokhach._vat_flip(bigint,bigint,bigint[]),
+  sokhach._vat_skip(bigint,bigint),
   sokhach._vat(bigint,integer), sokhach._row_vat(bigint,bigint,bigint,integer,boolean,boolean),
   sokhach._trip_vat(bigint,bigint,text,bigint,integer,boolean,boolean,bigint[]),
   sokhach._trip_total(bigint,bigint,text,bigint,integer,boolean,boolean,bigint[])
@@ -154,15 +162,17 @@ WHERE l.kind='trip' AND NOT (cur.data->>'deleted')::boolean;
 CREATE OR REPLACE VIEW sokhach.v_charge_computed AS
 SELECT r.customer_id,r.debt_month,r.trip_id,NULL::bigint AS legacy_row_id,x.vat_vnd,r.pre_tax_vnd+x.vat_vnd AS amount_vnd
 FROM sokhach.v_vat_row_web r LEFT JOIN LATERAL sokhach._vat_set_at(r.customer_id,r.debt_month) vat ON true
-CROSS JOIN LATERAL (SELECT sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
-    CASE WHEN vat.except_ids<>'{}' THEN sokhach._vat_flip(r.trip_id,NULL,vat.except_ids) ELSE 0 END,vat.rate_pct,vat.price,vat.other) AS vat_vnd) x
+CROSS JOIN LATERAL (SELECT CASE WHEN vat.rate_pct IS NOT NULL AND sokhach._vat_skip(r.trip_id,NULL) THEN 0*r.pre_tax_vnd
+    ELSE sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
+      CASE WHEN vat.except_ids<>'{}' THEN sokhach._vat_flip(r.trip_id,NULL,vat.except_ids) ELSE 0 END,vat.rate_pct,vat.price,vat.other) END AS vat_vnd) x
 UNION ALL
 SELECT r.customer_id,r.debt_month,NULL::bigint,r.legacy_row_id,x.vat_vnd,x.vat_vnd
 FROM (SELECT DISTINCT v.customer_id FROM sokhach.customer_vat v) m
 JOIN sokhach.v_vat_row_legacy r ON r.customer_id=m.customer_id
 JOIN LATERAL sokhach._vat_set_at(r.customer_id,r.debt_month) vat ON true
-CROSS JOIN LATERAL (SELECT sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
-    CASE WHEN vat.except_ids<>'{}' THEN sokhach._vat_flip(NULL,r.legacy_row_id,vat.except_ids) ELSE 0 END,vat.rate_pct,vat.price,vat.other) AS vat_vnd) x;
+CROSS JOIN LATERAL (SELECT CASE WHEN vat.rate_pct IS NOT NULL AND sokhach._vat_skip(NULL,r.legacy_row_id) THEN 0*r.pre_tax_vnd
+    ELSE sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
+      CASE WHEN vat.except_ids<>'{}' THEN sokhach._vat_flip(NULL,r.legacy_row_id,vat.except_ids) ELSE 0 END,vat.rate_pct,vat.price,vat.other) END AS vat_vnd) x;
 REVOKE ALL ON sokhach.v_vat_row_web, sokhach.v_vat_row_legacy, sokhach.v_charge_computed FROM PUBLIC, sokhach_app, sokhach_reader;
 
 -- Trip adjustments follow current information; pending/deleted trips contribute nothing.
@@ -1439,6 +1449,8 @@ BEGIN
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
         'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
         'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
+        -- VAT-MOT-CHUYEN-01: chuyến người dùng đã bỏ VAT, ở tháng có VAT.
+        'vat_skip',vat.rate_pct IS NOT NULL AND sokhach._vat_skip(t.id,NULL),
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -1497,6 +1509,7 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
+        'vat_skip',lv.legacy_row_id IS NOT NULL AND sokhach._vat_skip(NULL,l.id),
         -- CUOC-TAU-TRA-HO-01: cước nội địa để tách giá trọn gói, như domestic_vnd của chuyến web; không nằm trong phép cộng nợ nào.
         'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1),
         -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.
@@ -4702,6 +4715,8 @@ BEGIN
       WHERE x.customer_id=p_customer
     UNION ALL SELECT 'customer_vat', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.customer_vat x
       WHERE x.customer_id=p_customer
+    UNION ALL SELECT 'vat_skip_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.vat_skip_rev x
+      WHERE x.customer_id=p_customer
     UNION ALL SELECT 'book_fee_column', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.book_fee_column x
       WHERE x.customer_id=p_customer
     UNION ALL SELECT 'cutover', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.cutover x
@@ -4985,6 +5000,7 @@ WITH r AS (
     UNION ALL SELECT customer_id, 'month_state', month::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.month_state x
     UNION ALL SELECT customer_id, 'cutover_customer', cutover_id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.cutover_customer x
     UNION ALL SELECT customer_id, 'customer_vat', id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.customer_vat x
+    UNION ALL SELECT customer_id, 'vat_skip_rev', id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.vat_skip_rev x
 ), p AS (
     SELECT customer_id, jsonb_object_agg(part, h) AS parts FROM (
         SELECT customer_id, part, md5(string_agg(h, '' ORDER BY k COLLATE "C")) AS h FROM r GROUP BY customer_id, part) s
@@ -5369,11 +5385,12 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, sokhach, pg_temp AS $$
      WHERE m.customer_id=p_customer AND m.from_month<=p_month ORDER BY m.from_month DESC,m.id DESC LIMIT 1),
    '{"rate_pct":8,"price":false,"other":false,"except":[]}'::jsonb)
 $$;
--- VAT của một dòng theo một bộ khoản: đúng _row_vat mà mọi đường đọc dùng.
+-- VAT của một dòng theo một bộ khoản: đúng _row_vat mà mọi đường đọc dùng; dòng đã bỏ VAT thì 0 ở mọi bộ (VAT-MOT-CHUYEN-01).
 CREATE OR REPLACE FUNCTION sokhach._vat_by_set(p_set jsonb,p_unit bigint,p_pretax bigint,p_trip bigint,p_legacy bigint) RETURNS bigint
 LANGUAGE sql STABLE SET search_path = pg_catalog, sokhach, pg_temp AS $$
- SELECT sokhach._row_vat(p_unit,p_pretax,sokhach._vat_flip(p_trip,p_legacy,ARRAY(SELECT e::bigint FROM jsonb_array_elements_text(p_set->'except') e)),
-   (p_set->>'rate_pct')::integer,(p_set->>'price')::boolean,(p_set->>'other')::boolean)
+ SELECT CASE WHEN sokhach._vat_skip(p_trip,p_legacy) THEN 0*p_pretax ELSE
+   sokhach._row_vat(p_unit,p_pretax,sokhach._vat_flip(p_trip,p_legacy,ARRAY(SELECT e::bigint FROM jsonb_array_elements_text(p_set->'except') e)),
+     (p_set->>'rate_pct')::integer,(p_set->>'price')::boolean,(p_set->>'other')::boolean) END
 $$;
 REVOKE ALL ON FUNCTION sokhach._vat_settings(jsonb), sokhach._vat_want(bigint,jsonb,date), sokhach._vat_by_set(jsonb,bigint,bigint,bigint,bigint)
   FROM PUBLIC, sokhach_app, sokhach_reader;
@@ -5412,6 +5429,7 @@ BEGIN
         WHERE x.old<>x.new
     )
     SELECT count(*) FILTER (WHERE (c.new->>'price')::boolean AND NOT (c.old->>'price')::boolean AND r.unit_price_vnd<>0
+            AND NOT sokhach._vat_skip(r.trip_id,r.legacy_row_id)
             AND EXISTS (SELECT 1 FROM sokhach.trip_fee_line f WHERE f.voided_by_event IS NULL
                 AND (f.trip_id=r.trip_id OR f.legacy_row_id=r.legacy_row_id)
                 AND f.amount_vnd IN (sokhach._vat(r.unit_price_vnd,8),sokhach._vat(r.unit_price_vnd,10)))),
@@ -5489,6 +5507,59 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,jsonb,boolean) FROM PUBLIC, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,jsonb,boolean) TO sokhach_app;
+
+-- VAT-MOT-CHUYEN-01 (25/12/2026, người dùng chọn): bỏ hay tính lại VAT của riêng một chuyến web đã xác nhận hoặc một dòng chuyến sổ gốc,
+-- cả đơn giá lẫn phụ phí của dòng. Chỉ bỏ được ở tháng sổ có VAT. Dấu đi theo chuyến, nên đổi giá, phụ phí hay đổi mức VAT của tháng thì
+-- chuyến vẫn không VAT tới khi có người tính lại. Lịch sử ghi VAT và Thành tiền trước → sau, rồi phân bổ lại phiếu theo nợ cũ trước như
+-- khi sửa giá. Khóa tháng chỉ chặn máy.
+CREATE OR REPLACE FUNCTION sokhach.set_row_vat(customer_id bigint,expected_version bigint,idempotency_key text,
+ target jsonb,skip boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
+DECLARE v_payload jsonb:=jsonb_build_object('command','set_row_vat','target',target,'skip',skip);
+ v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_trip bigint; v_row bigint; v_month date; v_state jsonb; v_side text;
+ v_pre bigint; v_vat bigint; v_rate integer; v_with jsonb; v_without jsonb; v_event bigint; v_changes jsonb;
+BEGIN
+ v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
+ IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
+ PERFORM sokhach._baseline(customer_id);
+ IF jsonb_typeof(target) IS DISTINCT FROM 'object' OR skip IS NULL THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+ IF (SELECT count(*) FROM jsonb_object_keys(target))<>1 OR NOT (target ? 'trip_id' OR target ? 'legacy_row_id') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+ IF target ? 'trip_id' THEN
+   SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=(target->>'trip_id')::bigint AND v.customer_id=set_row_vat.customer_id AND NOT v.deleted;
+   IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+   IF t.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
+   v_trip:=t.id; v_side:='trip'; v_month:=t.debt_month;
+   v_state:=jsonb_build_object('id',t.id,'debt_month',t.debt_month,'status',t.status);
+ ELSE
+   SELECT sokhach._legacy_current(l.id)||jsonb_build_object('kind',l.kind) INTO v_state FROM sokhach.legacy_row l
+     JOIN sokhach.cutover_customer cc ON cc.customer_id=l.customer_id AND cc.cutover_id=l.cutover_id
+     JOIN sokhach.cutover c ON c.id=cc.cutover_id
+    WHERE l.id=(target->>'legacy_row_id')::bigint AND l.customer_id=set_row_vat.customer_id AND l.kind='trip' AND cc.status='active' AND c.status='active';
+   IF v_state IS NULL OR (v_state->>'deleted')::boolean THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
+   v_row:=(target->>'legacy_row_id')::bigint; v_side:='legacy'; v_month:=(v_state->>'month')::date;
+ END IF;
+ PERFORM sokhach._month_open(customer_id,v_month,clock_timestamp());
+ IF sokhach._vat_skip(v_trip,v_row)=skip THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+ -- VAT của dòng nếu có tính: cùng phép _row_vat với mọi đường đọc, chưa xét dấu bỏ VAT.
+ SELECT r.pre_tax_vnd,vat.rate_pct,sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,sokhach._vat_flip(v_trip,v_row,vat.except_ids),vat.rate_pct,vat.price,vat.other)
+   INTO v_pre,v_rate,v_vat
+   FROM (SELECT w.unit_price_vnd,w.pre_tax_vnd FROM sokhach.v_vat_row_web w WHERE w.customer_id=set_row_vat.customer_id AND w.trip_id=v_trip
+     UNION ALL SELECT g.unit_price_vnd,g.pre_tax_vnd FROM sokhach.v_vat_row_legacy g WHERE g.customer_id=set_row_vat.customer_id AND g.legacy_row_id=v_row) r
+   LEFT JOIN LATERAL sokhach._vat_set_at(set_row_vat.customer_id,v_month) vat ON true;
+ IF skip AND v_rate IS NULL THEN RAISE EXCEPTION 'VAT_NOT_SET'; END IF;
+ v_state:=v_state||jsonb_build_object('field','vat_vnd');
+ v_with:=v_state||jsonb_build_object('value',v_vat::text,'amount_vnd',(v_pre+v_vat)::text,'vat_skip',false);
+ v_without:=v_state||jsonb_build_object('value',NULL,'amount_vnd',v_pre::text,'vat_skip',true);
+ INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
+ VALUES(customer_id,v_side||'_edit',sokhach._actor(),jsonb_build_object(v_side,CASE WHEN skip THEN v_with ELSE v_without END),
+   jsonb_build_object(v_side,CASE WHEN skip THEN v_without ELSE v_with END),idempotency_key) RETURNING id INTO v_event;
+ INSERT INTO sokhach.vat_skip_rev(customer_id,trip_id,legacy_row_id,skip,created_by_event) VALUES(customer_id,v_trip,v_row,skip,v_event);
+ v_changes:=sokhach.reallocate(customer_id,idempotency_key);
+ RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,target||jsonb_build_object('skip',skip,'reallocated',v_changes));
+EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RAISE EXCEPTION 'INVALID_COMMAND';
+END $$;
+REVOKE ALL ON FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean) FROM PUBLIC, sokhach_reader;
+GRANT EXECUTE ON FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean) TO sokhach_app;
 
 -- NUT-XOA-DONG-02 (3/12/2026): xóa nhiều dòng của sổ trong một lệnh, tất cả hoặc không. Mỗi dòng đi đúng lệnh xóa một dòng
 -- (delete_trip, delete_legacy_trip, delete_month_adjustment) với khóa con "<khóa>#<thứ tự>" và phiên bản nối tiếp, nên điều
