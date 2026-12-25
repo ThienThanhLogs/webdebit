@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Đội xe DX-05 (DOI-XE-SAU-KHOA-01): ứng, đợt hoàn và hủy vào tháng đã khóa vẫn ghi, gắn cờ sau khóa, trên PostgreSQL 18.6 dùng một lần.
+"""Đội xe DX-05 (DOI-XE-SAU-KHOA-01): ứng, đợt hoàn và hủy vào tháng đã khóa vẫn ghi, gắn cờ sau khóa, trên PostgreSQL dùng một lần.
 
 Dựng DB như harness V7, chạy bảy migration đội xe cũ, ghi một lần ứng bằng hàm cũ, rồi `2026-11-24-v7-doi-xe-sau-khoa.sql` (lỗi
 giữa chừng thì quay lại; chạy lại được; chỉ thêm bốn cột, các hàm ngoài danh sách thay và quyền giữ nguyên; số dư không đổi; khoản

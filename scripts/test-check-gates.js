@@ -195,3 +195,26 @@ test("A09: ci-ok chạy cả khi job trước đỏ và gom mọi job của test
   const unknown = gate.needs.filter((name) => !jobs.has(name));
   assert.deepEqual(unknown, [], `needs của ci-ok có job không tồn tại: ${unknown.join(", ")}`);
 });
+
+// Bộ trình duyệt chia phần trên CI (25/12/2026): thiếu một phần thì nửa số test không chạy mà `ci-ok` vẫn xanh.
+function browserFiles(...args) {
+  return spawnSync(process.execPath, [path.join(__dirname, "run-tests.js"), "browser", "--list", ...args], { encoding: "utf-8" });
+}
+const listed = (run) => run.stdout.trim().split(/\r?\n/);
+
+test("chia bộ trình duyệt: các phần test.yml chạy ghép lại đủ mọi file, không file nào chạy hai lần", () => {
+  const ci = fs.readFileSync(path.join(ROOT, ".github", "workflows", "test.yml"), "utf-8");
+  const parts = JSON.parse(/phan='(\["1\/[^']+)'/.exec(ci)[1]);
+  const all = listed(browserFiles());
+  const ran = parts.flatMap((part) => listed(browserFiles(`--phan=${part}`)));
+  assert.ok(all.length > 50, `chỉ thấy ${all.length} file test trình duyệt`);
+  assert.deepEqual(ran.sort(), all.sort());
+});
+
+test("chia bộ trình duyệt: viết sai phần thì dừng với mã 2, không chạy thiếu mà báo xanh", () => {
+  for (const bad of ["--phan", "--phan=1", "--phan=0/2", "--phan=3/2", "--phan=1/0", "--phan=a/b", "--phan=999/999"]) {
+    const run = browserFiles(bad);
+    assert.equal(run.status, 2, bad);
+    assert.equal(run.stdout, "", bad);
+  }
+});

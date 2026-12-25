@@ -21,7 +21,7 @@ Trạng thái: ĐỀ XUẤT (Claude, 8/12/2026, [`PHUC-HOI-THU-01`](../docs/deci
 | `checksum` | Dòng `<hex>  <tên>` của `.sha256` | Hash khác, tên khác |
 | `decrypt` | `age --decrypt -i <khóa age của PC>` vào `%TEMP%\webdebit-restore-drill-*` | Sai khóa, bản hỏng |
 | `verify` | `v7_backup.verify` (SHA-256 từng file, cấu trúc `MANIFEST.json`), `v7_backup.verify_config`. Chỉ lấy `<stamp>/MANIFEST.json`, `<stamp>/sokhach.dump` từ tar dữ liệu; `globals.sql`, `databases.txt` từ gói cấu hình | Thiếu file, thừa thành viên lạ, hash lệch |
-| `docker` (dựng) | Ảnh ghim của harness (`pg_v7_harness.IMAGE`, PostgreSQL 18.6), `--network none`, `--tmpfs /var/lib/postgresql`, nhãn `codex.test=webdebit-restore-drill`, trust; chờ dòng `PostgreSQL init process complete` rồi `pg_isready` | Không lên trong 120 giây |
+| `docker` (dựng) | Ảnh ghim của harness (`pg_v7_harness.IMAGE`), `--network none`, `--tmpfs /var/lib/postgresql`, nhãn `codex.test=webdebit-restore-drill`, trust; chờ dòng `PostgreSQL init process complete` rồi `pg_isready` | Không lên trong 120 giây |
 | `globals` | `globals.sql` (`pg_dumpall --globals-only`) qua `psql`; bỏ qua đúng một lỗi `role "postgres" already exists` như rebuild-hao.md bước 14 | Lỗi khác |
 | `database` | Dòng của DB V7 trong `databases.txt`: chủ, mã hóa, locale libc, quyền DB (`datacl`); `REVOKE ALL … FROM PUBLIC` rồi cấp lại đúng từng mục | Thiếu dòng, locale ngoài libc, quyền lạ |
 | `restore` | `v7_backup.restore` (pg_restore, số dòng mọi bảng, tổng nợ từng khách so `MANIFEST.json`) | `MISMATCH`: log chỉ ghi số chỗ lệch, không id khách hay số tiền |

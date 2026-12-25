@@ -1,8 +1,12 @@
 name: Tests
 
 on:
+  # Không chạy lại trên `main` (MERGE-QUEUE-01, 25/12/2026): commit hàng đợi đẩy lên là đúng SHA lượt `merge_group` đã
+  # kiểm. Chỉ khi đổi phụ thuộc mới chạy, để ghi cache của `main` (npm, Chromium, uv): cache lưu ở lượt PR và lượt hàng
+  # đợi thì PR khác không đọc được, thiếu nó thì PR nào cũng tải lại Chromium (~3 phút trên Windows).
   push:
     branches: [main]
+    paths: [package-lock.json, 'requirements*.txt']
   pull_request:
   # Merge queue: hàng đợi chạy CI trên commit ghép PR lên main mới nhất; `ci-ok` phải báo cả ở sự kiện này
   # thì PR mới ra khỏi hàng (MERGE-QUEUE-01).
@@ -25,7 +29,8 @@ concurrency:
 
 jobs:
   # Lọc theo file đổi bằng git diff (không dùng action ngoài). Push lên main và chạy tay luôn chạy đủ.
-  # PR và lượt merge queue chỉ đổi tài liệu bỏ qua các job Postgres. Ba job sổ cũ trước V7 (`postgres-ledger`,
+  # PR và lượt merge queue chỉ đổi tài liệu bỏ qua các job Postgres và bộ test trình duyệt (không file nào của bộ đó đọc
+  # .md hay docs/); lint, unittest và test JS không cần trình duyệt vẫn chạy. Ba job sổ cũ trước V7 (`postgres-ledger`,
   # `postgres-m1-history-queries`, `pg18-versioned-approval-fixture`) đã gỡ 28/11/2026 cùng mã của chúng.
   # Lượt merge queue so main (base_sha) với commit ghép (head_sha), gồm mọi PR cùng một nhóm.
   changes:
@@ -33,6 +38,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       pg_v7: ${{ steps.f.outputs.pg_v7 }}
+      js_phan: ${{ steps.f.outputs.js_phan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,14 +48,18 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        # `js_phan`: các phần của job `javascript`. `1/2`, `2/2` là hai nửa bộ test trình duyệt; `khong` là không chạy bộ đó.
+        # `--no-renames`: dời file mã vào docs/ thì vẫn thấy tên cũ, không bị coi là chỉ đổi tài liệu.
         run: |
-          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then
-            echo "pg_v7=true" >> "$GITHUB_OUTPUT"; exit 0
+          code=true
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then
+            git diff --name-only --no-renames "$BASE...$HEAD" > changed.txt
+            cat changed.txt
+            grep -qvE '\.md$|^docs/|^contexte/|^livrables/' changed.txt || code=false
           fi
-          git diff --name-only "$BASE...$HEAD" > changed.txt
-          cat changed.txt
-          if grep -qvE '\.md$|^docs/|^contexte/|^livrables/' changed.txt; then v7=true; else v7=false; fi
-          echo "pg_v7=$v7" >> "$GITHUB_OUTPUT"
+          echo "pg_v7=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = true ]; then phan='["1/2","2/2"]'; else phan='["khong"]'; fi
+          echo "js_phan=$phan" >> "$GITHUB_OUTPUT"
 
   # unittest không cần DB: ubuntu với 3.12/3.13/3.14, thêm Windows với 3.14 (bản `hao` chạy) để giữ phép kiểm trên
   # Windows. Từ 3/12/2026 bản Windows chạy ở đây, song song với job `javascript`, thay vì nối đuôi trong `npm run check`
@@ -259,17 +269,20 @@ jobs:
           python cong-no-web-handoff/tools/test_pg_v7_backend_doc_pool.py
 
   javascript:
-    # CI gọi đúng `npm run check` như ở máy. Windows giữ lại vì người dùng chạy trên Windows.
+    # Các bước của `npm run check` như ở máy, chia hai phần chạy song song (25/12/2026): bộ trình duyệt chiếm ~5,5 trong
+    # ~7 phút của job này và là job chậm nhất của mọi lượt. Mỗi phần chạy một nửa bộ trình duyệt; phần 2/2 (nửa nhẹ hơn)
+    # kèm lint và test JS không cần trình duyệt. Windows giữ lại vì người dùng chạy trên Windows.
     # Chỉ Python 3.14 (bản `hao` chạy): không test JS nào gọi Python, Python ở đây chỉ để cài ruff.
-    # Cả hai bản bỏ `test:py`: job `python` đã chạy unittest trên ubuntu (3.12/3.13/3.14) và Windows (3.14).
-    name: javascript (${{ matrix.os }}, ${{ matrix.python }})
+    # `test:py` không chạy ở đây: job `python` đã chạy unittest trên ubuntu (3.12/3.13/3.14) và Windows (3.14).
+    needs: changes
+    name: javascript (${{ matrix.os }}, ${{ matrix.phan }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ['3.14']
+        phan: ${{ fromJSON(needs.changes.outputs.js_phan) }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
     steps:
@@ -309,14 +322,19 @@ jobs:
           exit 1
       # Gọi thẳng `node scripts/check.js` (chính là `npm run check`): trên
       # windows-latest, `uv run` không spawn được `npm` vì đó là file npm.cmd.
-      - name: ruff + luat nghiep vu + eslint + node --test + browser
+      - name: ruff + luat nghiep vu + eslint + node --test
+        if: matrix.phan != '1/2'
         env:
           # Danh sách tên khách cho mẫu customer-name của check-secrets; `scripts/check.js` chỉ đưa cho
           # bước lint:sec. PR từ fork và Dependabot không nhận secret: mẫu đó in BỎ QUA (docs/development.md).
           WEBDEBIT_TEN_KHACH: ${{ secrets.WEBDEBIT_TEN_KHACH }}
         run: >-
-          uv run --python ${{ matrix.python }} --with-requirements requirements.txt
-          --with-requirements requirements-dev.txt node scripts/check.js --skip=test:py
+          uv run --python 3.14 --with-requirements requirements.txt
+          --with-requirements requirements-dev.txt node scripts/check.js --skip=test:py,test:browser
+      # Chạy cả khi bước trên đỏ để một lượt thấy đủ hai kết quả.
+      - name: Test trình duyệt (phần ${{ matrix.phan }})
+        if: (success() || failure()) && matrix.phan != 'khong'
+        run: node scripts/run-tests.js browser --phan=${{ matrix.phan }}
 
   # Required check duy nhất của main. Job bị path-filter bỏ qua (skipped) vẫn tính là qua;
   # chỉ failure/cancelled mới chặn. Thêm job mới thì thêm vào `needs`, không phải sửa luật nhánh.
