@@ -53,8 +53,7 @@ const book = {
 // sau. `base` đi kèm để cột VAT và phiếu báo nợ biết tháng nào có VAT. Tròn từng chuyến.
 const EXEMPT = [5, 10];   // Cả chuyến mặc định trừ Bảo hiểm và Cước tàu trả hộ
 const NONE = { rate_pct: 8, price: false, other: false, except: [] };
-// Tháng trước có sẵn VAT 8% trên đơn giá để thử bỏ VAT của một chuyến (VAT-MOT-CHUYEN-01); tháng này không VAT.
-let vat = [{ ...NONE, from_month: prev, base: 'price', price: true }, { ...NONE, from_month: cur, base: 'none' }];
+let vat = [];
 // Sổ được đọc trước khi script của trang nạp nên không gọi model.
 const setAt = month => vat.filter(row => row.from_month <= month).sort((x, y) => x.from_month.localeCompare(y.from_month)).at(-1) ?? NONE;
 const isTaxed = (set, type) => set.other !== set.except.includes(type);
