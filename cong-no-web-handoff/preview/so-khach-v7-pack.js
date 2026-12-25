@@ -3244,8 +3244,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // sẽ gõ dính số kế tiếp vào (300.000 rồi 400.000 thành 300.000.400.000).
     let confirmed = null;
     // Ô vừa lưu. Lệnh gửi từ đúng bản này thì sổ lên `version` chỉ vì ô đó; không vá được hay lệch bản thì giữ version cũ, lệnh gửi từ
-    // bản này về sau bị máy chủ từ chối chứ không ghi đè điều chưa thấy.
+    // bản này về sau bị máy chủ từ chối chứ không ghi đè điều chưa thấy. Bản đang giữ đã mới bằng hoặc hơn `version` (Thử lại một ô đã lưu từ
+    // trước) thì đã có ô đó, và có thể có số người khác ghi sau: không vá.
     const saveCell = (item, sentFrom, version) => {
+      if (confirmed.version >= version) return;
       const next = item.patch?.(confirmed);
       if (next) confirmed = { ...next, version: Number.isSafeInteger(version) && next.version === sentFrom ? version : next.version };
     };
@@ -3379,7 +3381,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       snapshot = shown;
       if (gentle && onPatched) { onPatched(snapshot); return next; }
       const waiting = onSnapshot(snapshot, asked);
-      if (waiting === true && before && next.version > left) noteUnseen(before, confirmed);
+      if (waiting === true && before && next.version > Math.max(left, before.version)) noteUnseen(before, confirmed);
       return next;
     }
     // Sau khi ghi: lệnh chỉ xong khi số sổ đã về và đã vẽ (`book=1`, không chiếu Sheet nên nhanh). Tới lúc đó lệnh khác vẫn bị
@@ -3430,14 +3432,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         }
       } catch { sent.unsure = true; return { lost: unknown }; }
     }
-    // Lệnh chặn đã có kết quả: gửi các ô gõ trong lúc đó. left: phiên bản sổ mà lệnh đó để lại. Sổ đã đi xa hơn là người khác vừa đổi:
-    // chỉ gửi ô của dòng còn y như lúc gõ. Không đọc lại được sổ (confirmed còn kém left) thì giữ phiên bản cũ: máy chủ từ chối, không ghi
-    // đè điều chưa thấy.
-    let left = 0;
+    // Lệnh chặn đã có kết quả: gửi các ô gõ trong lúc đó mà dòng chưa ai đổi (sift). Không đọc lại được sổ (confirmed còn kém left) thì giữ
+    // phiên bản cũ: máy chủ từ chối, không ghi đè điều chưa thấy.
+    // base, left: lệnh chặn gần nhất đã đưa sổ từ phiên bản nào tới phiên bản nào; left 0 khi nó không ghi gì.
+    let left = 0, base = 0;
     const versionOf = result => [result?.version, Number(result?.source_customer_id) === customerId ? result?.source_version : result?.target_version].map(Number).find(value => Number.isSafeInteger(value) && value > 0) ?? left;
     function release() {
       if (!queue || queueRun || blocked()) return;
-      if (confirmed.version > left) {
+      if (confirmed.version >= left) {
         const gone = sift();
         if (gone.length) { refusals += 1; notSaved(gone[0], gone.slice(1), stale); backToConfirmed(); onNotice(`${outcome?.status === 'stale' ? stale : ''} ${told()}`.trim()); for (const item of gone) item.resolve({ status: 'dropped' }); }
         if (!queue) { onSaving(); return; }
@@ -3445,12 +3447,23 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       queue.quiet = true;   // câu báo của lệnh chặn ở lại, "Đã lưu." của các ô này không thay nó
       runQueue();
     }
-    // Hàng đợi chỉ còn ô của dòng y như lúc gõ, để không ghi đè số người gõ chưa thấy; trả các ô bị bỏ. Lệnh không chỉ dòng nào (xóa
-    // khoản phí) thì không so được: bỏ nó và mọi ô sau nó, vì giá gõ sau đó gửi kèm phụ phí đã trừ khoản ấy.
+    // Hàng đợi chỉ còn ô mà từ lúc gõ tới giờ không ai khác đổi dòng đó, để không ghi đè số người gõ chưa thấy; trả các ô bị bỏ. Mốc là bản sổ
+    // lúc gõ từng ô (seen), không phải bản đang giữ lúc gửi hay Thử lại: nhiều chỗ đọc lại sổ trong lúc chờ, bản đang giữ có thể đã mang số của
+    // người khác. Bỏ một ô thì bỏ luôn ô gõ sau của cùng dòng: ô đầu đứng che số mới trên màn. Lệnh không chỉ dòng nào (xóa khoản phí) thì
+    // không so được: bỏ nó và mọi ô sau nó, vì giá gõ sau đó gửi kèm phụ phí đã trừ khoản ấy.
     function sift() {
-      const blind = queue.items.findIndex(({ intent, seen }) => rowText(seen, intent) === null);
-      const items = queue.items.filter(({ intent, seen }, at) => (blind < 0 || at < blind) && rowText(seen, intent) === rowText(confirmed, intent));
-      const gone = queue.items.filter(waiting => !items.includes(waiting));
+      const gone = [], lost = new Set();
+      let blind = false;
+      const items = queue.items.filter(item => {
+        const { intent, seen } = item, row = rowKey(intent), text = rowText(seen, intent);
+        const mine = confirmed.version === left && seen.version >= base;   // sổ chỉ đổi vì chính lệnh chặn
+        const kept = mine || seen.version === confirmed.version || (text !== null && text === rowText(confirmed, intent));
+        if (kept && !blind && !lost.has(row) && (text !== null || !gone.length)) return true;
+        gone.push(item);
+        lost.add(row);
+        blind ||= text === null;
+        return false;
+      });
       queue = items.length ? { items, index: 0, version: confirmed.version } : null;
       return gone;
     }
@@ -3468,7 +3481,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     }
     async function sendOnce() {
       const sent = pending, { asked } = sent, sentKey = sent.body.idempotency_key;
-      left = confirmed?.version ?? 0;
+      left = 0;
       const lostLink = text => { outcome = { status: 'unknown' }; onNotice(text); };
       try {
         const { response, result, lost } = await post();
@@ -3490,6 +3503,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         }
         outcome = remember(sentKey, { status: 'saved', result });
         left = versionOf(result);
+        base = sent.body.expected_version ?? sent.body.target_version ?? left;
         savedNow({ path: sent.path, intent: sent.body });
         const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
@@ -3698,6 +3712,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         if (!response.ok || !Number.isSafeInteger(result?.version)) {
           pending = null;
           left = run.version;
+          base = run.from;
           try { await read(); } catch { /* sổ không đọc lại được: câu báo dưới đây vẫn nói rõ đã ghi bao nhiêu */ }
           series = null;
           outcome = { status: 'stopped', done: run.index, total, result };
@@ -3707,7 +3722,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           return { notice: told() };
         }
         savedNow({ path: run.path, intent: run.items[run.index] });
-        run.version = left = result.version; run.index += 1; pending = null;
+        run.version = left = result.version; base = run.from; run.index += 1; pending = null;
       }
       // Chuỗi còn giữ (đang chạy) tới khi số sổ về: lệnh khác gửi vào lúc đó vẫn bị chặn, không đọc nhầm kết quả.
       const readBack = await reloadAfterSave();
@@ -3730,7 +3745,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       for (const intent of items) for (const name of ['unit_price_vnd', 'other_fee_vnd']) {
         if (Object.hasOwn(intent, name) && intent[name] !== null && typeof intent[name] !== 'string') throw Error('Số tiền phải là chuỗi VND.');
       }
-      series = { path: route[0], items, index: 0, version: snapshot.version, noun: what ?? (action === 'feeSet' ? 'ô phụ phí' : 'giá') };
+      series = { path: route[0], items, index: 0, from: snapshot.version, version: snapshot.version, noun: what ?? (action === 'feeSet' ? 'ô phụ phí' : 'giá') };
       return await runSeries();
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
@@ -3842,7 +3857,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // Màn vừa vẽ bản sổ mới nhất. asked: dòng còn câu hỏi đang mở ('trip:13'), người dùng trả lời theo số lúc hỏi nên dòng đó vẫn coi là chưa thấy.
       shown: (asked = []) => { for (const row of [...unseen]) if (!asked.includes(row)) unseen.delete(row); },
       noteChanged: row => unseen.add(row),
-      lostCell: (action, fields, label) => notSaved(null, [{ path: routes[action][0], intent: fields, label }]),   // chữ đã gõ mà ô không còn trên màn
+      lostCell: (action, fields, label, why) => notSaved({ path: routes[action][0], intent: fields, label }, [], why),   // chữ đã gõ mà ô không còn trên màn
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       // Ô xếp hàng sau lệnh chặn: lệnh đó còn chờ thì hasPending(), vừa xong mà hàng đợi chưa kịp chạy thì saving(). Rời trang lúc nào cũng được hỏi.
@@ -5681,11 +5696,13 @@ globalThis.SoKhachV7OpenAsks = options => {
     }
   }
   // Dòng không còn trong bảng (người khác vừa xóa hay chuyển tháng, người dùng xem tháng khác): câu hỏi mất theo, chữ đã gõ nêu ở "Chưa lưu …".
+  // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn. Hai loại câu hỏi chỉ mở từ ô ngày và ô đơn giá.
   function lose(ask, before) {
     const { pid, kind, id, trip, field } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
     const [action, fields] = pid ? ['receiptMeta', { pid, date: text }] : kind === 'legacy' ? ['legacyEdit', { legacy_row_id: Number(id), field }]
       : kind ? ['tripInfo', { trip_id: Number(id), field }] : ['price', { trip_id: Number(trip) }];
-    api.lostCell(action, fields, `"${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`);
+    api.lostCell(action, fields, `${field === 'unit_price_vnd' ? 'đơn giá' : 'ngày'} "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`,
+      'dòng này không còn trong bảng đang hiện.');
     say('');
   }
   function putBack({ node, cell }, place) {

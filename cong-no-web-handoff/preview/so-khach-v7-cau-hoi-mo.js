@@ -26,11 +26,13 @@ globalThis.SoKhachV7OpenAsks = options => {
     }
   }
   // Dòng không còn trong bảng (người khác vừa xóa hay chuyển tháng, người dùng xem tháng khác): câu hỏi mất theo, chữ đã gõ nêu ở "Chưa lưu …".
+  // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn. Hai loại câu hỏi chỉ mở từ ô ngày và ô đơn giá.
   function lose(ask, before) {
     const { pid, kind, id, trip, field } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
     const [action, fields] = pid ? ['receiptMeta', { pid, date: text }] : kind === 'legacy' ? ['legacyEdit', { legacy_row_id: Number(id), field }]
       : kind ? ['tripInfo', { trip_id: Number(id), field }] : ['price', { trip_id: Number(trip) }];
-    api.lostCell(action, fields, `"${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`);
+    api.lostCell(action, fields, `${field === 'unit_price_vnd' ? 'đơn giá' : 'ngày'} "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`,
+      'dòng này không còn trong bảng đang hiện.');
     say('');
   }
   function putBack({ node, cell }, place) {

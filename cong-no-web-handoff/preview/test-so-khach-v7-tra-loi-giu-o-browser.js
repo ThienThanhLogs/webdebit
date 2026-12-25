@@ -348,7 +348,21 @@ for (const [what, change] of [['xóa chuyến', trip => { trip.deleted = true; }
     await settled(page);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.move-ask,tr[data-row="trip-13"]'), null, { timeout: 3000 });
-    assert.match(await said(page), /Chưa lưu "20\/08\/2026" của chuyến DEMU0000013: nhập lại ô đó\./);
+    assert.equal(await said(page), 'Chưa lưu ngày "20/08/2026" của chuyến DEMU0000013: dòng này không còn trong bảng đang hiện.');
     assert.equal(await total(page, 11).innerText(), '50.800.000');
   }));
 }
+test('người khác xóa chuyến lúc câu hỏi giá lạ của nó đang mở: câu báo nêu đơn giá đã gõ, không bảo nhập lại vào ô đã mất', async () => withPage(async ({ page, world }) => {
+  await price(page, 13).focus();
+  await key(page, '5');
+  await page.locator('.price-ask').waitFor();
+  const post = page.waitForResponse('**/api/v7/trips/fees/add');
+  await addFee(page);
+  await post;
+  tripOf(world, 13).deleted = true;
+  world.version += 1;
+  await settled(page);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.price-ask,tr[data-row="trip-13"]'), null, { timeout: 3000 });
+  assert.equal(await said(page), 'Chưa lưu đơn giá "5" của chuyến DEMU0000013: dòng này không còn trong bảng đang hiện.');
+}));

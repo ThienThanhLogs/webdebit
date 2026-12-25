@@ -22,7 +22,7 @@ function world(answers, onSnapshot) {
         urls.push(url);
         posts.push(JSON.parse(options.body));
         const answer = await answers.shift()();
-        if (answer.ok) gate.version = (await answer.json()).version ?? gate.version + 1;
+        if (answer.ok) gate.version = Math.max(gate.version, (await answer.json()).version ?? gate.version + 1);   // sổ không bao giờ lùi phiên bản
         return answer;
       }
       const early = ledger(gate.version, gate.trips, gate.legacy, gate.receipts);
@@ -454,6 +454,117 @@ test('lệnh chặn bị từ chối vì người khác đổi sổ: ô của d�
   await idle();
   assert.deepEqual(w.posts.slice(1).map(post => [post.value, post.expected_version]), [['A', 9]]);
   assert.match(w.api.notSaved(), /^Chưa lưu ô carrier 2: Sổ vừa thay đổi/);
+});
+
+// Lệnh chặn chưa rõ kết quả, một ô chờ sau nó, người khác đổi sổ, rồi màn đọc lại sổ trước khi bấm Thử lại (hộp Xóa chuyến, khung phụ phí PS…):
+// bản đang giữ đã mới, nhưng người gõ thì gõ trên bản cũ. So phiên bản với bản đang giữ là không thấy gì khác và ghi đè.
+const noDb = () => reply(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' });
+const typePlain = (api, id, amount) => api.quick('price', { trip_id: id, unit_price_vnd: amount, other_fee_vnd: null }, { label: `giá ${id}`, patch: setPrice(id, amount, null) });
+async function rereadThenRetry(start, answers, { trips = other, version = 2, then = () => [], turns = 1, down = false } = {}) {
+  const w = world([cut, ...answers]);
+  w.gate.trips = two;
+  await w.api.read();
+  await start(w.api);
+  const typed = [typePlain(w.api, 2, '9')];
+  Object.assign(w.gate, { version, trips });
+  await w.api.read();
+  typed.push(...then(w.api));
+  w.gate.down = down;
+  for (let turn = 0; turn < turns; turn += 1) await w.api.retry();
+  const results = await Promise.all(typed.map(item => Promise.race([item.then(done => done.status), new Promise(done => { setTimeout(done, 200, 'còn chờ'); })])));
+  await idle();
+  const sent = w.posts.slice(1 + turns).map(post => [post.trip_id, post.unit_price_vnd, post.expected_version]);
+  return { ...w, results, sent, said: w.api.notSaved() };
+}
+for (const [name, start] of Object.entries(BLOCKS)) {
+  const saved = version => () => reply(200, name === 'cấn trừ' ? { version, source_customer_id: 8, source_version: 5, target_version: version } : { version });
+  for (const [ending, answers, options] of [
+    ['bị từ chối vì sổ đã đổi', [staleAnswer], {}],
+    ['bị từ chối vì lý do khác', [locked], {}],
+    ['bị từ chối, sổ không đọc lại được', [staleAnswer], { down: true }],
+    ['gặp sổ không truy cập được hai lần rồi bị từ chối', [noDb, noDb, staleAnswer], { turns: 3 }],
+    ['hóa ra đã lưu từ lượt đầu', [saved(2)], { version: 3 }],
+    ['hóa ra đã lưu từ lượt đầu, sổ không đọc lại được', [saved(2)], { version: 3, down: true }],
+  ]) test(`${name} mất mạng, người khác đổi giá chuyến 2, màn đọc lại sổ, Thử lại ${ending}: giá chuyến 2 gõ trước đó không ghi đè`, async () => {
+    const { results, sent, said } = await rereadThenRetry(start, answers, options);
+    assert.deepEqual([results, sent], [['dropped'], []]);
+    assert.match(said, /Chưa lưu giá 2 \(9 đ\): Sổ vừa thay đổi/);
+  });
+  test(`${name} mất mạng, người khác đổi chuyến khác, màn đọc lại sổ, Thử lại bị từ chối: giá chuyến 2 vẫn ghi`, async () => {
+    const { results, sent, said } = await rereadThenRetry(start, [staleAnswer, ok(3)], { trips: [{ id: 1, unit_price_vnd: '6' }, two[1]] });
+    assert.deepEqual([results, sent], [['saved'], [[2, '9', 2]]]);
+    assert.doesNotMatch(said, /giá 2/);
+  });
+}
+test('phụ phí của chuyến 2 đã lưu mà mất trả lời, màn đọc lại sổ rồi Thử lại: dòng khác lúc gõ chỉ vì chính lệnh đó, giá chuyến 2 vẫn ghi', async () => {
+  const { results, posts, said } = await rereadThenRetry(api => api.submit('feeAdd', { targets: [{ trip_id: 2 }], fee_type_id: 1, amount_vnd: '4', note: '' }),
+    [ok(2), ok(3)], { trips: [two[0], { ...two[1], other_fee_vnd: '4', fee_lines: [{ id: 71, fee_type_id: 1, amount_vnd: '4', note: null }] }] });
+  assert.deepEqual([results, posts.slice(2).map(post => [post.unit_price_vnd, post.other_fee_vnd, post.expected_version]), said], [['saved'], [['9', '4', 2]], '']);
+});
+test('đang ghi điều chỉnh mà xóa khoản phí rồi gõ giá, điều chỉnh bị từ chối, sổ không ai đổi: cả hai vẫn được ghi', async () => {
+  const hold = later(), w = world([hold.then(locked), ok(2), ok(3)]);
+  w.gate.trips = two;
+  await w.api.read();
+  const main = adjust(w.api), typed = [w.api.quick('feeVoid', { fee_line_ids: [3] }, { label: 'xóa phí' }), typePlain(w.api, 1, '8')];
+  hold.open();
+  await main;
+  assert.deepEqual([(await Promise.all(typed)).map(item => item.status), w.api.notSaved()], [['saved', 'saved'], '']);
+  await idle();
+});
+test('ô đã lưu mà sổ đọc lại hỏng, lượt đọc sau về đúng phiên bản đó trong lúc màn hoãn vẽ: số khác chỉ vì máy chủ tính lại, không phải người khác đổi', async () => {
+  const w = world([ok(2), ok(3)], () => w.waits);
+  w.gate.trips = two;
+  await w.api.read();
+  w.gate.down = true;
+  await typePlain(w.api, 1, '8');
+  await idle();
+  Object.assign(w.gate, { down: false, trips: [{ id: 1, unit_price_vnd: '8', amount_vnd: '8' }, two[1]] });
+  w.waits = true;
+  await w.api.read();
+  assert.equal((await typePlain(w.api, 1, '9')).status, 'saved');
+  await idle();
+});
+test('người khác đổi giá chuyến 2, rồi một lệnh nữa ghi xong trước khi ô chờ được gửi: sổ đang ở bản lệnh đó để lại, giá chuyến 2 vẫn không ghi đè', async () => {
+  let second = null;
+  const w = world([staleAnswer, ok(10), ok(11)], data => { if (data.version === 9) second ??= adjust(w.api); });
+  w.gate.trips = two;
+  await w.api.read();
+  w.gate.hold = true;
+  const main = adjust(w.api);
+  await tick();
+  const typed = typePlain(w.api, 2, '9');
+  Object.assign(w.gate, { version: 9, trips: other });
+  free();
+  await main;
+  await second;
+  assert.equal((await Promise.race([typed, tick().then(tick)]))?.status, 'dropped');
+  await idle();
+  assert.deepEqual(w.posts.map(post => [post.unit_price_vnd, post.expected_version]), [[undefined, 1], [undefined, 9]]);
+});
+// Thử lại chỉ cho biết ô đã lưu từ trước. Số người khác ghi sau đó mới hơn, bản đang giữ đã có: vá số cũ đè lên thì màn hiện số cũ dưới phiên bản mới.
+test('giá chuyến 2 đã lưu mà mất trả lời, người khác đổi tiếp, màn đọc lại sổ rồi Thử lại: màn vẫn hiện số người khác ghi sau', async () => {
+  const shown = [], w = world([cut, ok(2), staleAnswer]);
+  w.gate.trips = two;
+  await w.api.read();
+  const typed = [typePlain(w.api, 2, '9'), cell(w.api, 1, 'A')];
+  await tick();
+  Object.assign(w.gate, { version: 3, trips: other });
+  await w.api.read();
+  w.gate.hold = true;   // ô sau bị từ chối, sổ đang đọc lại: lúc này gõ tiếp là gõ trên số đang hiện
+  const retried = w.api.retry();
+  await tick();
+  shown.push(w.api.snapshot().trips[1].unit_price_vnd, w.api.snapshot().version);
+  free();
+  await retried;
+  await idle();
+  assert.deepEqual([shown, (await Promise.all(typed)).map(item => item.status)], [['6', 3], ['saved', 'stale']]);
+});
+// Ô đầu của chuyến 2 còn che số người khác vừa ghi, nên số gõ sau đó cũng gõ mà chưa thấy số ấy, dù lúc đó bản đang giữ đã mới.
+test('hai ô chờ của cùng một chuyến, một ô gõ trước và một ô gõ sau khi màn đọc lại sổ: bỏ cả hai, nêu đủ tên; ô của chuyến khác vẫn ghi', async () => {
+  const { results, sent, posts, said } = await rereadThenRetry(BLOCKS['điều chỉnh cả tháng'], [staleAnswer, ok(3)],
+    { then: api => [typePlain(api, 2, '10'), cell(api, 2, 'B'), cell(api, 1, 'A')] });
+  assert.deepEqual([results, sent.length, posts[2].value], [['dropped', 'dropped', 'dropped', 'saved'], 1, 'A']);
+  assert.match(said, /Chưa lưu giá 2 \(9 đ\): Sổ vừa thay đổi.* Chưa lưu giá 2 \(10 đ\), ô carrier 2: nhập lại các ô đó\.$/);
 });
 
 test('chuỗi giá dừng giữa chừng: câu "Ghi được …" còn sau khi ô khác lưu được', async () => {

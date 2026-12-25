@@ -370,7 +370,7 @@ test('lệnh trước chưa rõ kết quả, xóa khoản phí bằng phím Dele
   await page.locator('.cn-hoi, [role="alertdialog"], [role="dialog"]').last().getByRole('button', { name: /Xóa/ }).click();
   await page.waitForTimeout(400);
   assert.match(`${await said(page)} ${await page.locator('.book-status').innerText()}`, REFUSED);
-  assert.deepEqual([await neo(page, 11).innerText(), body(world, 'trips/fees/void').length], ['300.000', 0]);
+  assert.deepEqual([await neo(page, 11).innerText(), body(world, 'trips/fees/void-many').length], ['300.000', 0]);
 }, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));
 test('lệnh trước chưa rõ kết quả, gõ tiếp nơi đi và giá: đầu sổ nêu tên hai ô còn chờ; Thử lại xong thì cả hai được ghi', async () => withPage(async ({ page, world }) => {
   await loseReply(page);
@@ -399,13 +399,13 @@ test('giá chuyến 11 mất mạng, gõ tiếp giá 12: đầu sổ nêu 12 cò
 }));
 
 // ---- Đã lưu mà mất trả lời, Thử lại lại gặp sổ không truy cập được: không được coi là "chưa lưu" ----
-// Lượt 1: máy chủ giả ghi thật rồi mất trả lời. `downs` lượt sau: DB_UNAVAILABLE. Sau đó khóa cũ thì trả lại kết quả đã lưu, như _begin_command.
-async function savedButLost(page, path, downs = 2) {
+// Lượt 1: máy chủ giả ghi thật rồi mất trả lời, hoặc trả `first`. `downs` lượt sau: DB_UNAVAILABLE. Sau đó khóa cũ thì trả lại kết quả đã lưu, như _begin_command.
+async function savedButLost(page, path, first = null, downs = 2) {
   const keys = [], saved = new Map();
   await page.route(`**${path}`, async route => {
     const { idempotency_key: sentKey } = route.request().postDataJSON();
     keys.push(sentKey);
-    if (keys.length === 1) { const answer = await route.fetch(); saved.set(sentKey, await answer.json()); await route.abort(); return; }
+    if (keys.length === 1) { const answer = await route.fetch(); saved.set(sentKey, await answer.json()); await (first ? route.fulfill({ status: 503, json: first }) : route.abort()); return; }
     if (keys.length <= 1 + downs) { await route.fulfill({ status: 503, json: { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' } }); return; }
     if (saved.has(sentKey)) await route.fulfill({ json: saved.get(sentKey) }); else await route.continue();
   });
@@ -435,18 +435,20 @@ test('phụ phí 500.000 đã lưu mà mất trả lời, Thử lại hai lần 
   assert.deepEqual(tripOf(world, 12).fee_lines.map(line => line.amount_vnd), ['500000']);
   assert.match(await page.locator('td.fee-other[data-fee-target="trip:12"]').innerText(), /500\.000/);
 }));
-test('phiếu thu đã lưu mà mất trả lời, Thử lại hai lần gặp sổ không truy cập được: vẫn chưa rõ, xong thì đúng một phiếu', async () => withPage(async ({ page, world }) => {
-  const keys = await savedButLost(page, '/api/v7/receipts'), form = page.locator('.entry-drawer');
-  await page.locator('.entry-open').click();
-  await form.locator('.receipt-date').fill('10/09/2026');
-  await form.locator('.receipt-amount').fill('5000000');
-  await form.locator('.receipt-amount').press('Enter');
-  await form.locator('.receipt-save').click();
-  await form.locator('.entry-retry').waitFor();
-  await form.locator('.entry-close').click();
-  await retryUntilSaved(page, keys);
-  assert.deepEqual(world.receipts.map(row => row.amount_vnd), ['5000000']);
-}));
+for (const [how, first] of [['mất trả lời', null], ['máy chủ báo chưa rõ kết quả', { error: 'RESULT_UNKNOWN', message: 'Chưa rõ kết quả.' }]]) {
+  test(`phiếu thu đã lưu mà ${how}, Thử lại hai lần gặp sổ không truy cập được: vẫn chưa rõ, xong thì đúng một phiếu`, async () => withPage(async ({ page, world }) => {
+    const keys = await savedButLost(page, '/api/v7/receipts', first), form = page.locator('.entry-drawer');
+    await page.locator('.entry-open').click();
+    await form.locator('.receipt-date').fill('10/09/2026');
+    await form.locator('.receipt-amount').fill('5000000');
+    await form.locator('.receipt-amount').press('Enter');
+    await form.locator('.receipt-save').click();
+    await form.locator('.entry-retry').waitFor();
+    await form.locator('.entry-close').click();
+    await retryUntilSaved(page, keys);
+    assert.deepEqual(world.receipts.map(row => row.amount_vnd), ['5000000']);
+  }));
+}
 // Chưa rõ mà sổ từ chối thật: hết chưa rõ, khung dùng lại được.
 test('phụ phí chưa tới máy chủ, Thử lại bị sổ từ chối: hết chưa rõ, ghi lại được một khoản', async () => withPage(async ({ page, world }) => {
   await page.route('**/api/v7/trips/fees/add', route => route.abort(), { times: 1 });
@@ -465,3 +467,74 @@ test('phụ phí chưa tới máy chủ, Thử lại bị sổ từ chối: hế
   await settled(page);
   assert.deepEqual(tripOf(world, 12).fee_lines.map(line => line.amount_vnd), ['500000']);
 }));
+
+// ---- Ô chờ sau lệnh chưa rõ kết quả, người khác đổi đúng số đó, rồi một hộp khác đọc lại sổ trước khi bấm Thử lại ----
+// Chuyển tháng chuyến 13 mất mạng trước khi tới máy chủ (hoặc `saved`: đã ghi rồi mới mất trả lời); giá 60 triệu của chuyến 11 chờ sau nó.
+async function priceWaitsBehindMove(page, world, saved = false) {
+  if (saved) await savedButLost(page, '/api/v7/trips/info', null, 0);
+  else await page.route('**/api/v7/trips/info', route => route.abort(), { times: 1 });
+  await info(page, 13, 'event_date').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '05/10/2026');
+  await page.locator('.move-yes').click();
+  await page.locator('.retry-command').waitFor();
+  await price(page, 11).focus();
+  await key(page, '60000000');
+  await page.keyboard.press('Escape');
+  Object.assign(tripOf(world, 11), { unit_price_vnd: '55000000', amount_vnd: '55700000' });
+  world.version += 1;
+  const reread = page.waitForResponse(answer => new URL(answer.url()).pathname === '/api/v7/ledger');
+  await page.locator('.row-more[data-more="trip:12"]').click();   // hộp Xóa chuyến thấy sổ vừa đổi nên đọc lại sổ
+  await page.getByRole('menuitem', { name: /Xóa/ }).click();
+  await reread;
+  await page.locator('.row-ask', { hasText: /Sau khi xóa/ }).waitFor();
+  await page.locator('.row-ask-no').click();
+}
+const retry = async page => {
+  await page.locator('.retry-command').click();
+  await page.waitForFunction(() => !document.querySelector('.retry-command'));
+  await settled(page);
+};
+for (const saved of [false, true]) {
+  test(`giá chờ sau lệnh ${saved ? 'đã lưu mà mất trả lời' : 'chưa tới máy chủ'}, người khác đổi đúng giá đó, mở rồi thôi hộp Xóa chuyến, Thử lại: không ghi đè, câu báo giữ số đã gõ`, async () => withPage(async ({ page, world }) => {
+    await priceWaitsBehindMove(page, world, saved);
+    await retry(page);
+    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText === '55.000.000', null, { timeout: 3000 });
+    assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world), tripOf(world, 13).event_date], ['55000000', [], saved ? '2026-10-05' : '2026-09-17']);
+    assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi/);
+  }));
+}
+test('giá 60 triệu còn chờ che giá 55 triệu người khác vừa ghi, sửa tiếp thành 61 triệu: Thử lại không ghi số nào, câu báo nêu cả hai; giá chuyến 12 vẫn ghi', async () => withPage(async ({ page, world }) => {
+  await priceWaitsBehindMove(page, world);
+  assert.equal(await price(page, 11).innerText(), '60.000.000', 'màn chưa cho thấy giá người khác ghi');
+  await price(page, 11).focus();
+  await key(page, '61000000');
+  await price(page, 12).focus();
+  await key(page, '42000000');
+  await retry(page);
+  assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world)], ['55000000', [[12, '42000000']]]);
+  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi.*Chưa lưu Đơn giá chuyến DEMU0000011 \(61\.000\.000 đ\): nhập lại ô đó\./);
+}));
+
+// Lệnh xóa khoản không nói khoản thuộc chuyến nào, nên màn còn một thay đổi chưa vẽ là phải từ chối.
+test('người khác sửa khoản phụ phí mà màn chưa vẽ (ô ngày gõ dở còn mở), xóa khoản đó: không xóa, câu báo nói chưa lưu', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/months/adjust');
+  await page.locator('.add-month-adjustment[data-month="2026-09-01"]').click();
+  await key(page, '+1000000');
+  await answer.arrived;
+  await info(page, 13, 'event_date').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '99/99');   // ngày sai: ô ở lại, sổ chưa vẽ được
+  Object.assign(tripOf(world, 11), { other_fee_vnd: '1300000', amount_vnd: '51300000' });
+  tripOf(world, 11).fee_lines[0].amount_vnd = '900000';
+  world.version += 1;
+  answer.open();
+  await settled(page);
+  assert.equal(await neo(page, 11).innerText(), '300.000', 'màn chưa vẽ số mới');
+  await neo(page, 11).focus();
+  await page.keyboard.press('Delete');
+  await page.locator('.cn-hoi, [role="alertdialog"], [role="dialog"]').last().getByRole('button', { name: /Xóa/ }).click();
+  await settled(page);
+  assert.deepEqual([tripOf(world, 11).fee_lines.map(line => line.amount_vnd), body(world, 'trips/fees/void-many').length], [['900000', '400000'], 0]);
+  assert.match(await said(page), /Chưa lưu lệnh xóa Neo của DEMU0000011: Sổ vừa thay đổi/);
+}, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));

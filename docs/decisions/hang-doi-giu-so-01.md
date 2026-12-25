@@ -29,7 +29,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   chạm DB, nên không tự gửi lại. Lệnh đã mất mạng một lần mà Thử lại gặp máy chủ bận thì vẫn là "chưa rõ", giữ khóa cũ, để không ghi hai lần.
 - Lệnh giá mang theo phụ phí của chuyến ([`GIA-DON-VI-01`](gia-don-vi-01.md) (5)). Gõ giá lúc khoản phụ phí của chính chuyến đó còn đang ghi thì số
   phụ phí gửi kèm lấy từ sổ lúc gửi, không phải lúc gõ. Sổ không đọc lại được thì gửi với phiên bản cũ để máy chủ từ chối, không ghi đè.
-- Lệnh kia bị từ chối vì người khác đổi sổ: các ô gõ trong lúc đó chỉ gửi khi dòng của ô còn y như lúc gõ; ô khác báo "Chưa lưu …".
+- Lệnh kia bị từ chối, hoặc đã lưu mà người khác đổi sổ sau đó: các ô gõ trong lúc đó chỉ gửi khi dòng của ô còn y như lúc gõ; ô khác báo "Chưa lưu …".
+  So với bản sổ lúc gõ từng ô, không với bản màn đang giữ: hộp Xóa chuyến hay khung phụ phí PS đọc lại sổ giữa chừng thì bản đang giữ đã có số của
+  người khác. Bỏ một ô thì bỏ luôn các ô gõ sau của cùng dòng, vì ô đầu đứng che số mới trên màn.
+  Thử lại mới biết một ô đã lưu từ trước thì không vẽ số cũ của ô đó đè lên số người khác ghi sau.
 - Luật 3 chỉ cho số đang gõ. Nút xóa dòng, xóa khoản phí, bỏ VAT một chuyến ([`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md), câu người dùng đã duyệt) thì
   khi lệnh kia chưa rõ kết quả vẫn báo Thử lại trước: từ chối không mất số nào, còn nhận thì dòng biến mất như đã xóa xong.
 - Ô còn chờ sau Thử lại không được trông như đã lưu: đầu sổ thêm "Chờ sau lệnh này, chưa lưu: …", nêu tên từng ô.
@@ -40,7 +43,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   lỗi 500, hết giờ thì vẫn "chưa rõ", giữ khóa cũ, bấm Thử lại tiếp được. Áp cho phụ phí, phiếu thu, giá, giá dán, cấn trừ (người dùng xem nguyên
   nhân và chốt sửa 25/12/2026, [`SUA-LOI-01`](sua-loi-01.md)).
 - Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
-  biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu …" giữ chữ đã gõ.
+  biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu ngày …" (hay
+  "đơn giá …") giữ chữ đã gõ và nói dòng này không còn trong bảng, không bảo nhập lại vào ô đã mất.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
   "Vẫn lưu đè" ([`SUA-PHIEU-01`](sua-phieu-01.md)), hàng đợi không chặn thêm.
 - Chuyến vừa đổi ngày sang tháng khác mà người dùng đang gõ ô khác thì màn không nhảy sang tháng kia; dòng mờ ở tháng cũ có nút Xem.
