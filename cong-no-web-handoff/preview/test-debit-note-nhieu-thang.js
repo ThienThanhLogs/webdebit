@@ -107,6 +107,23 @@ test('Lệch với sổ thì chặn: thiếu lần trả, còn nợ khác, máy 
   assert.match(texts(build(book({ trips: [] }))), /không có chuyến nào/);
 });
 
+test('Sổ có VAT: chuyến đã bỏ VAT (VAT-MOT-CHUYEN-01) in VAT 0, tổng VAT và còn nợ vẫn khớp sổ ở chứng từ, bản in và Excel', () => {
+  id = 0;
+  const taxed = (day, price, vat, skip = false) => trip(day, price, [], { vat_vnd: String(vat), vat_skip: skip, amount_vnd: String(price + vat) });
+  const doc = build(book({ vat: [{ from_month: '2026-10-01', base: 'row', rate_pct: 8, price: true, other: true, except: [] }], legacy_rows: [], outgoing_offsets: [],
+    months: [month('2026-10', 0, 146400000, 0, 116400000), month('2026-11', 146400000, 54000000, 30000000, 54000000)],
+    trips: [taxed('2026-10-02', 80000000, 6400000), taxed('2026-10-09', 60000000, 0, true), taxed('2026-11-03', 50000000, 4000000)],
+    receipts: [{ pid: 'P1', date: '2026-11-15', amount_vnd: '30000000', method: 'THU TIỀN', reference: '' }] }), '2026-10', '2026-11');
+  assert.deepEqual(nhieuThang.checks(doc), []);
+  assert.deepEqual(doc.columns.map(column => column.code), ['LUMP_SUM', 'VAT']);
+  assert.deepEqual(doc.rows.map(row => row.cells.VAT), [6400000n, 0n, 4000000n]);
+  assert.deepEqual([doc.total.amount, doc.paid, doc.outstanding], [200400000n, 30000000n, 170400000n]);
+  const counted = recount(read(excel.files(doc)['xl/worksheets/sheet1.xml']));
+  for (const item of counted) assert.equal(item.counted, item.written, `${item.ref} =${item.formula}`);
+  assert.equal(counted.find(item => item.formula.includes('-')).counted, 170400000n);
+  assert.ok(inAn.pagesHtml(doc, inAn.whole(doc)).includes('170,400,000'));
+});
+
 test('Phát sinh không nằm trên bảng container thành dòng Adjustments, chuyến chưa giá để trống Amount', () => {
   const ledger = book({ months: [month('2026-10', 0, 138000000, 0, 1), month('2026-11', 138000000, 80000000, 0, 1)],
     trips: [trip('2026-10-02', 70000000), trip('2026-10-09', 70000000), trip('2026-11-03', 80000000), trip('2026-11-04', null)], receipts: [], outgoing_offsets: [], legacy_rows: [] });
