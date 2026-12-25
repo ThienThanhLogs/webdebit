@@ -49,6 +49,7 @@ Trang vẽ sau khi tải dữ liệu, nên `a.js` chờ phần tử cần sửa 
 ## 4. Người dùng chọn rồi mới làm
 
 - Chưa có câu trả lời thì chưa sửa mã sản phẩm. Trong lúc chờ vẫn đọc và đo được.
+- Đã có ba việc mới đang code (cột Đang làm của `the_viec.py xem`, bỏ lỗi tiền và sửa nhỏ) thì gõ thẻ vào cột Sắp làm và nói cho người dùng biết; người dùng bảo làm luôn thì làm ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)).
 - Có rồi thì tạo nhánh, ghi lại, đúng nguyên văn (dấu ngoặc kép bên trong viết thành «…», không thì PowerShell cắt câu): `node scripts/ban-truoc-lam-sau.js chot "<mục tiêu>" "<lời người dùng>"`. Câu yêu cầu ban đầu không phải lời chọn. Quy tắc nghiệp vụ mới thì ghi thêm vào `docs/decisions/`; việc lớn thì có spec.
 - Làm tới khi xong, không hỏi vặt. Chi tiết đảo lại được thì tự chọn và ghi vào danh sách "chỗ mình tự chọn". Chỉ dừng khi đụng quy tắc tiền hay quyết định chưa chốt.
 - Giao cho phiên khác thì brief phải có mục tiêu và lời người dùng đã chọn; phiên nhận tự ghi lại bằng lệnh trên.

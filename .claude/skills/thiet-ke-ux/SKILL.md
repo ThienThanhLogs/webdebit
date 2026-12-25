@@ -98,6 +98,6 @@ Mỗi nhiệm vụ có bằng chứng ngắn cho ba giai đoạn:
 2. Sau khi làm: ảnh render (dữ liệu giả) và kết quả kiểm (`checks.md` của `ui-capture.js`).
 3. Bàn giao: thay đổi chính, lý do, giới hạn còn lại; ghi ĐỀ XUẤT / ĐÃ CHỐT / ĐÃ KIỂM CHỨNG theo `AGENTS.md`.
 
-Người dùng đã chọn bản phác, hoặc việc nhỏ đã rõ, thì làm tới khi xong, không xin duyệt từng bước. Trước khi merge thì dừng, kể cả sửa nhỏ: mời người dùng xem bản đã code xong ở máy, sửa nhỏ gom lại mời một lần ([`GIAO-DIEN-CHO-DUYET-01`](../../../docs/decisions/giao-dien-cho-duyet-01.md)). Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.
+Người dùng đã chọn bản phác, hoặc việc nhỏ đã rõ, thì làm tới khi xong, không xin duyệt từng bước. Việc mới thì dừng trước khi merge, mời người dùng xem bản đã code xong ở máy; sửa nhỏ thì tự lái màn đó, merge, rồi báo một dòng kèm ảnh Trước/Sau ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)). Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.
 
 **Điều cấm:** dùng dữ liệu khách thật trong bản xem hay ảnh chia sẻ; biến lựa chọn trên UI thành chính sách khi quy tắc còn CÒN MỞ; nhảy vào sửa CSS khi chưa qua bước 1–2 với thay đổi lớn.

@@ -25,7 +25,7 @@
 | Chữ và file do người ngoài viết: tin Zalo, WeChat, tên khách, ảnh, ô Sheet | Lừa bot làm theo; ghi sai tiền | Chữ là dữ liệu, không phải lệnh. Bot chỉ đọc, API từ chối lệnh ghi của bot. Máy tự ghi từ booking, phụ phí, giấy bảo hiểm phải qua luật khớp của quyết định riêng và ghi tên máy vào Lịch sử |
 | Repo public | Lộ dữ liệu khách hay khóa | Chỉ dùng dữ liệu giả; `check-secrets.js` trước commit; GitHub chặn push có khóa |
 | Mã hỏng hay thư viện bị cài mã xấu | Lên web thật | `main` chỉ nhận PR có `ci-ok` xanh; thư viện và action khóa bản; bản thử chạy trước máy thật |
-| Phiên AI làm nhầm | Xóa hay ghi sai dữ liệu | Sao lưu trước khi ghi, đối soát sau khi nạp ([`TU-LAM-01`](decisions/tu-lam-01.md)); bản sửa lỗi tiền chờ người xem và phiên khác review ([`SUA-LOI-01`](decisions/sua-loi-01.md)); một bản sao lưu bị khóa 35 ngày, máy chủ không xóa được ([`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)) |
+| Phiên AI làm nhầm | Xóa hay ghi sai dữ liệu | Sao lưu trước khi ghi, đối soát sau khi nạp ([`TU-LAM-01`](decisions/tu-lam-01.md)); PR đổi mã tiền phải được phiên khác review, GitHub chặn khi thiếu ([`DUYET-THEO-LOAI-01`](decisions/duyet-theo-loai-01.md)); một bản sao lưu bị khóa 35 ngày, máy chủ không xóa được ([`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)) |
 | Máy hỏng hay mất | Mất sổ | Bản sao mã hóa ngoài máy ([`WAL-PITR-01`](decisions/wal-pitr-01.md), [`BAN-SAO-KHOA-01`](decisions/ban-sao-khoa-01.md)), [dựng lại máy](rebuild-hao.md), [ghi tạm](ghi-tam-khi-web-dung.md) |
 
 ## Không được phá khi sửa mã

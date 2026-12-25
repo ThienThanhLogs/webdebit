@@ -4,6 +4,8 @@
 
 ## Quyết định
 
+**Sửa đổi 25/12/2026 ([`DUYET-THEO-LOAI-01`](duyet-theo-loai-01.md)):** chỉ còn áp dụng cho việc mới (màn mới, đổi các bước làm, bỏ nút, cột hay chức năng). Sửa nhỏ và sửa lỗi tiền không chờ người dùng xem trước nữa; mục 3 và mục 6 dưới đây hết hiệu lực.
+
 Mọi thay đổi người dùng nhìn thấy hay bấm được trên web, lớn hay nhỏ, phải chờ người dùng xem ở máy và nói đồng ý rồi mới merge, vì merge là lên web thật sau vài phút.
 
 1. **Phạm vi:** chữ, khoảng cách, màu, bố cục, nút, các bước làm, sửa lỗi hiện trên màn. Việc không nhìn thấy trên web (dọn mã, test, tài liệu, máy chủ, bot) merge như cũ. Không chắc thì coi là nhìn thấy.
