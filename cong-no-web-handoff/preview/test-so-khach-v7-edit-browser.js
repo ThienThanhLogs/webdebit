@@ -171,6 +171,82 @@ test('đổi ngày sang tháng khác: hỏi lại trước khi chuyển; Chuyể
   assert.equal(await page.locator('.ghost, tr.moved').count(), 0);
 }, world => { world.locks.push({ month: '2026-08-01', locked: false }); }));
 
+// PHIEU-ROI-O-01: cùng tháng thì Enter lưu rồi xuống hàng dưới, Enter nữa là mở ô kế, nên gõ theo đà là Enter hai lần. Câu hỏi
+// chuyển tháng phải chịu được nhịp đó: chỉ bấm nút Chuyển, hoặc phím → rồi Enter, mới là đồng ý.
+const DATES = { 'chuyến': { cell: page => tripCell(page, 'event_date'), old: '15/09/2026', sent: { trip_id: 11, field: 'event_date', value: '2026-08-05' } },
+  'dòng sổ gốc': { cell: page => legacyCell(page, 21, 'event_date'), old: '02/09/2026', sent: { legacy_row_id: 21, field: 'event_date', value: '2026-08-05' } } };
+const askMonth8 = async (page, cell, leave = 'Enter') => {
+  await cell(page).click();
+  await page.locator('.info-input').fill('5/8/2026');
+  if (leave) await page.keyboard.press(leave);
+};
+const sentDates = world => posts(world).map(([, body]) => Object.fromEntries(Object.entries(body).filter(([key]) => ['trip_id', 'legacy_row_id', 'field', 'value'].includes(key))));
+const focusClass = page => page.evaluate(() => document.activeElement.className);
+for (const [name, { cell, old, sent }] of Object.entries(DATES)) {
+  for (const keys of [['Enter', 'Enter'], ['Enter', 'Space'], ['Tab', 'Enter'], ['Enter', 'Tab', 'Enter'], ['Enter', '1', '6', 'Enter']]) {
+    test(`ngày ${name} sang tháng khác, gõ theo đà ${keys.join(', ')}: ngày cũ còn nguyên, không gửi lệnh`, async () => withPage(async ({ page, world }) => {
+      await askMonth8(page, cell, keys[0]);
+      await page.locator('.move-ask').waitFor();
+      assert.equal(await focusClass(page), 'move-no');
+      for (const key of keys.slice(1)) await page.keyboard.press(key);
+      await settled(page);
+      assert.deepEqual([sentDates(world), await page.locator('.move-ask').count(), await cell(page).textContent()], [[], 0, old]);
+      assert.ok(await focused(cell(page)), 'tiêu điểm về ô ngày');
+    }));
+  }
+  test(`ngày ${name} sang tháng khác, phím → rồi Enter: chuyển, gửi đúng một lệnh`, async () => withPage(async ({ page, world }) => {
+    await askMonth8(page, cell);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await page.locator('#thang-2026-08 tr.moved').waitFor();
+    await settled(page);
+    assert.deepEqual(sentDates(world), [sent]);
+  }));
+}
+// Dải hỏi hiện ngay dưới con trỏ khi rời ô bằng chuột: đo 25/12/2026, bấm hai lần một chỗ ở hàng dưới thì 16 trên 98 chỗ chuyển luôn chuyến.
+test('rời ô ngày chuyến bằng chuột, bấm lại đúng chỗ đó: không phải lời đồng ý; dời con trỏ rồi bấm mới chuyển', async () => withPage(async ({ page, world }) => {
+  const { cell, sent } = DATES['chuyến'];
+  await askMonth8(page, cell);
+  const box = await page.locator('.move-yes').boundingBox(), spot = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.keyboard.press('Escape');
+  await askMonth8(page, cell, null);
+  await page.mouse.click(...spot);
+  await page.locator('.move-ask').waitFor();
+  await page.mouse.click(...spot);
+  await page.mouse.click(...spot);
+  await settled(page);
+  assert.deepEqual([sentDates(world), await page.locator('.move-ask').count(), await focusClass(page)], [[], 1, 'move-no'], 'còn hỏi, chưa gửi gì');
+  await page.mouse.move(5, 5);
+  await page.locator('.move-yes').click();
+  await page.locator('#thang-2026-08 tr.moved').waitFor();
+  await settled(page);
+  assert.deepEqual(sentDates(world), [sent]);
+}));
+test('đang hỏi chuyển tháng mà quay lại ô ngày: câu hỏi đóng, gõ ngày khác thì hỏi lại theo ngày mới', async () => withPage(async ({ page, world }) => {
+  await askMonth8(page, DATES['chuyến'].cell);
+  await page.locator('.info-input').click();
+  assert.equal(await page.locator('.move-ask').count(), 0);
+  await page.locator('.info-input').fill('6/7/2026');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('.move-ask').innerText(), /Ngày 06\/07\/2026 thuộc tháng 7\/2026/);
+  await page.locator('.move-no').click();
+  await askMonth8(page, DATES['chuyến'].cell);
+  await page.locator('.info-input').click();
+  await page.locator('.info-input').fill('16/9/2026');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(sentDates(world), [{ trip_id: 11, field: 'event_date', value: '2026-09-16' }]);
+}));
+// Ctrl+Z vẫn đổi được chữ trong ô khi tiêu điểm ở nút: bấm Chuyển thì không được ghi một ngày mà câu hỏi chưa nói tới.
+test('ô ngày đổi trong lúc đang hỏi: bấm Chuyển thì hỏi lại theo ngày đang có, không ghi ngày chưa hỏi', async () => withPage(async ({ page, world }) => {
+  await askMonth8(page, DATES['chuyến'].cell);
+  await page.locator('.info-input').evaluate(input => { input.value = '6/7/2026'; });
+  await page.locator('.move-yes').click();
+  await settled(page);
+  assert.deepEqual(sentDates(world), []);
+  assert.match(await page.locator('.move-ask').innerText(), /thuộc tháng 7\/2026/);
+}));
+
 // NHAP-NHANH-01: ô đã hiện ngay và lệnh ghi nền; máy chủ từ chối thì sổ đọc lại (ô về số cũ) và tin báo nói ô nào chưa lưu.
 test('lỗi server: ô về số cũ, tin báo nói ô nào chưa lưu và vì sao', async () => withPage(async ({ page, world }) => {
   world.failNext = { error: 'INVALID_TRIP_INPUT', message: 'Thiếu thông tin chuyến.' };

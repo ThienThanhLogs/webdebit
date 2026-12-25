@@ -172,6 +172,18 @@ test('lệch ngày/booking cần người: Giữ web và Lấy Sheet ở cả ha
   assert.equal(world.requests.filter(item => item.path === '/api/v7/sheet/resolve' && item.body.field === 'event_date').length, 0);
 }, dateBookingConflict));
 
+// PHIEU-ROI-O-01: ngày của Sheet ở tháng khác đi chung câu hỏi với ngày gõ tay.
+test('Lấy ngày Sheet ở tháng khác: hỏi trước, Enter theo đà không chuyển chuyến', async () => withPage(async ({ page, world }) => {
+  const take = page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]');
+  await page.locator('[data-row="trip-11"] .sheet-diff').click();
+  await take.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'move-no');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([posts(world), await page.locator('.move-ask').count()], [[], 0]);
+}, world => { dateBookingConflict(world); world.sheetSync.items[0].event_date = '2026-08-05'; }));
+
 test('THEO-BOOKING-01: ngày, booking máy tự lấy thì khung không hỏi, không thành việc cần xử lý; Sheet để trống booking thì chỉ có Đã xem', async () => {
   await withPage(async ({ page }) => {
     const row = page.locator('[data-row="trip-11"]');

@@ -19,6 +19,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   Enter theo đà không chuyển phiếu; muốn chuyển bằng phím thì phím → rồi Enter. Dải hỏi hiện ngay dưới con trỏ nên bấm lại đúng chỗ vừa bấm
   cũng không tính (đo 25/12/2026: trước khi chặn, 30 trên 252 chỗ bấm chậm hai lần là chuyển luôn; sau khi chặn, 0). Bấm lại vào ô ngày thì
   câu hỏi đóng, gõ tiếp.
+- **Ngày chuyến, cả dòng sổ gốc và "Lấy theo Sheet", trả lời câu hỏi đổi tháng y như vậy** (người dùng chốt 25/12/2026, thẻ v349: "Make the
+  fix"). Trước đó tiêu điểm ở nút Chuyển. Đổi ngày cùng tháng thì Enter lưu rồi xuống hàng dưới, Enter nữa mở ô kế; cũng nhịp Enter hai lần
+  đó mà gõ nhầm tháng là chuyến sang tháng khác, tiền theo cùng (đo trên dữ liệu giả: bấm hai lần cùng một chỗ ở hàng dưới thì 16 trên 98 chỗ
+  cũng chuyển luôn). Ngày trong ô đổi trong lúc đang hỏi thì hỏi lại theo ngày mới, không ghi ngày chưa hỏi.
 - Ngày sai hay sau hôm nay báo ngay tại ô, không gửi lệnh; máy chủ vẫn kiểm như trước.
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.
@@ -50,11 +54,10 @@ Hướng sửa ĐÃ CHỐT 25/12/2026. Chỉ merge sau khi có kết quả của
 Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi lên máy chủ hay dữ liệu đang có. Còn lại, chưa làm ở đây:
 
 - Chữ gõ dở không được giữ qua lần đóng tab: chọn rời trang là mất.
-- Câu hỏi đổi tháng của ngày chuyến chưa có hai chốt trên: tiêu điểm ở nút Chuyển, Enter hai lần là chuyển.
 - Lệnh phải chờ máy chủ gửi ngay sau một ô vừa bị từ chối (sửa giá rồi chuyển ngày chuyến, hủy phiếu…) vẫn được gửi như trước; chỉ lệnh chuyển
   tháng của phiếu đã dừng lại.
 - Dòng Điều chỉnh cả tháng gõ dở vẫn mất khi ô khác vừa lưu và sổ vẽ lại, như trước. Giữ sổ lại không vẽ thì số bị từ chối đứng trên màn như đã
   lưu, nên không làm cách đó.
 - Khung Ghi phiếu thu giữ cách cũ: đóng khung thì còn nháp, tải lại trang thì mất.
 
-- [ ] Kiểm lại 2027-01-08: đếm trong Lịch sử (chỉ đọc) số lần sửa phiếu và số lần phiếu đổi sang tháng khác từ ngày lên web, hỏi người nhập có phiếu nào nằm sai tháng không.
+- [ ] Kiểm lại 2027-01-08: đếm trong Lịch sử (chỉ đọc) số lần sửa phiếu và số lần phiếu, chuyến đổi sang tháng khác từ ngày lên web, hỏi người nhập có phiếu hay chuyến nào nằm sai tháng không.
