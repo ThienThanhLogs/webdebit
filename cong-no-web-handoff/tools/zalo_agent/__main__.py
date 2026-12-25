@@ -22,14 +22,14 @@ if __package__ in (None, ""):   # chạy `python -I …\zalo_agent`: đưa thư 
 
 from zalo_agent import cursor as cursors
 from zalo_agent import latency as latencies
-from zalo_agent import ocr
+from zalo_agent import ocr, viewer_photos
 from zalo_agent import push as pusher
 from zalo_agent import status as status_file
 from zalo_agent.processors import wechat as wechat_source
 from zalo_agent.processors.bundle import BundleProcessor
 from zalo_agent.processors.insurance import InsuranceProcessor
 from zalo_agent.processors.money_images import MoneyImagesProcessor
-from zalo_agent.source import VN, LiveSync
+from zalo_agent.source import VN, LiveSync, read_json
 
 REPO = Path(__file__).resolve().parents[3]
 STATUS_EVERY = 60     # giây: nhịp tim tối thiểu khi không có gì đổi
@@ -139,10 +139,12 @@ class Agent:
         if not (force_status or changed or moved or now - self.last_status_at >= STATUS_EVERY):
             return None
         try:
-            status = status_file.compose(status_file.load(self.state), now, self.version, len(self.live.selection()), self.live,
+            previous = status_file.load(self.state)
+            status = status_file.compose(previous, now, self.version, len(self.live.selection()), self.live,
                                          results, self.push_ok_at, self.push_error,
                                          (identity, status_file.track_identity(self.state, identity, now, persist=not self.dry_run)),
-                                         latency=self.latency.summary(now))
+                                         latency=self.latency.summary(now),
+                                         photos=viewer_photos.track(read_json(self.live.dir / viewer_photos.FILE), previous, now, identity == "attached"))
             data = status_file.write(self.state, status, persist=not self.dry_run)
         except Exception as exc:  # noqa: BLE001  (file trạng thái bị giữ, ổ đĩa lỗi…: bỏ lượt này, không làm chết agent)
             self.log.error("status: %s", type(exc).__name__)

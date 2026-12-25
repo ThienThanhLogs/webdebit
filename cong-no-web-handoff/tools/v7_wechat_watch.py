@@ -41,7 +41,7 @@ MINUTES_ENV, MINUTES_DEFAULT, MINUTES_RANGE = "WEBDEBIT_ALERT_WECHAT_MINUTES", 1
 LOOP_MINUTES, FAILURES, RESTARTS = 60, 3, 12
 UNIT_FAILED, UNIT_RESTARTED = "d9b373ed55a64feb8242e02dbe79a49c", "5eb03494b6584870a536b337290809b3"   # mã tin cố định của systemd
 PAIRING_MINUTES = 15    # một lượt quét QR kéo tới 8 phút: đang có người quét thì chưa phải hỏng
-CHANNEL_TEXT = {"login_required": "WeChat hết phiên hoặc chưa ai nối, phải quét lại QR ở trang Nối WeChat",
+CHANNEL_TEXT = {"login_required": "WeChat hết phiên hoặc chưa ai nối, phải quét lại QR ở trang Bot WeChat",
                 "login_pending": "chờ quét QR mãi chưa xong", "offline": "kênh không nối được máy chủ WeChat",
                 "connecting": "kênh nối mãi chưa được", "error": "kênh báo lỗi",
                 "sandbox_missing": "kênh không chạy vì unit thiếu chặn mạng tới API"}

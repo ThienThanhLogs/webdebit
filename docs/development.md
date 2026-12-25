@@ -28,10 +28,10 @@ Nghiệp vụ chia sẻ ở `docs/`, spec ở `specs/`. Hồ sơ ngoài repo là
 Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/agent làm cùng lúc:
 
 1. **Mỗi việc một worktree mới từ `origin/main`**, PR nhỏ, merge trong ngày. Một nhóm file chỉ một người/agent giữ tại một thời điểm.
-2. **Merge qua hàng đợi** (từ 25/11/2026, [`MERGE-QUEUE-01`](decisions/merge-queue-01.md)): PR xanh thì `gh pr merge <số>` (không thêm `--squash`: hàng đợi tự squash; hoặc *Merge when ready*) đưa vào merge queue; PR chưa xanh thì `gh pr merge <số> --auto` để tự vào hàng khi xanh; hàng đợi tự ghép lên `main` mới nhất và chạy lại CI, không cần update-branch. Conflict văn bản thì gộp `origin/main` ở máy. Repo chỉ cho **squash merge**, lịch sử `main` thẳng; required check duy nhất là `ci-ok` ([CI](#ci-trên-runner-github)). PR xếp chồng: retarget PR con về `main` trước khi merge PR cha, rồi rebase PR con.
+2. **Merge qua hàng đợi** (từ 25/11/2026, [`MERGE-QUEUE-01`](decisions/merge-queue-01.md)): PR xanh thì `gh pr merge <số>` (không thêm `--squash`: hàng đợi tự squash; hoặc *Merge when ready*) đưa vào merge queue; PR chưa xanh thì `gh pr merge <số> --auto` để tự vào hàng khi xanh; hàng đợi tự ghép lên `main` mới nhất và chạy lại CI, không cần update-branch. Conflict văn bản thì gộp `origin/main` ở máy. Repo chỉ cho **squash merge**, lịch sử `main` thẳng; required check duy nhất là `ci-ok` ([CI](#ci-trên-runner-github)). PR đổi mã tiền mà chưa có phiên riêng review đúng bản đó thì job `review-tien` chặn ở hàng đợi; xem trước bằng `node scripts/review-tien.js <số>` ([`DUYET-THEO-LOAI-01`](decisions/duyet-theo-loai-01.md)). PR xếp chồng: retarget PR con về `main` trước khi merge PR cha, rồi rebase PR con.
 3. **Quyết định** ghi trong đúng file `docs/decisions/<id>.md` của nó; quyết định mới tạo file mới và thêm một dòng vào bảng của [`decisions.md`](decisions.md). Hai PR sửa hai quyết định khác nhau không còn đụng nhau.
 4. **Triển khai app không cần PR tài liệu riêng.** Merge vào `main` là tự triển khai lên `hao`; bằng chứng là lượt `Deploy hao` (bảng *Tóm tắt triển khai*: kết quả, SHA trước/sau, commit trong đợt) và tab *Environments → hao* trên GitHub. Trong PR của tính năng, file quyết định ghi "triển khai tự động khi merge qua `Deploy hao`", không ghi trước "ĐÃ TRIỂN KHAI". Lượt đỏ thì sửa và báo lại, không ghi là đã triển khai.
-5. **Triển khai tay** (gate SQL/migration/loader dừng `Deploy hao`; từ 29/10/2026 Claude tự chạy phần SQL/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md), từ 22/11/2026 cả loader/nạp dữ liệu theo [`TU-LAM-01`](decisions/tu-lam-01.md)): nhật ký mỗi đợt là một file mới trong [`docs/deploys/`](deploys/README.md), không chèn thêm mục vào [runbook](v7-deploy-runbook.md); runbook chỉ giữ quy trình. Đợt đó cập nhật trạng thái trong file quyết định liên quan ở cùng PR. **Gom nhật ký** (từ 18/12/2026; 8–17/12 có 25 trên 179 PR chỉ để ghi nhật ký, mỗi PR một lượt CI và hàng đợi): phiên còn việc kế tiếp (việc mới, PR sửa sau triển khai) thì commit nhật ký vào nhánh của việc đó; chỉ khi phiên hết việc mới mở PR nhật ký riêng, và một PR gom mọi file nhật ký phiên đó còn chưa merge. Trong lúc `main` có migration chưa chạy trên `hao`, mọi lượt `Deploy hao` sau đó cũng dừng ở bước kiểm diff (so với bản đang chạy) cho tới đợt triển khai tay.
+5. **Triển khai tay** (gate SQL/migration/loader dừng `Deploy hao`; từ 29/10/2026 Claude tự chạy phần SQL/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md), từ 22/11/2026 cả loader/nạp dữ liệu theo [`TU-LAM-01`](decisions/tu-lam-01.md)): nhật ký mỗi đợt là một file mới trong [`docs/deploys/`](deploys/README.md), không chèn thêm mục vào [runbook](v7-deploy-runbook.md); runbook chỉ giữ quy trình. Đợt đó cập nhật trạng thái trong file quyết định liên quan ở cùng PR. **Gom nhật ký** (từ 18/12/2026; 8–17/12 có 25 trên 179 PR chỉ để ghi nhật ký, mỗi PR một lượt CI và hàng đợi): phiên còn việc kế tiếp (việc mới, PR sửa sau triển khai) thì commit nhật ký vào nhánh của việc đó; chỉ khi phiên hết việc mới mở PR nhật ký riêng, và một PR gom mọi file nhật ký phiên đó còn chưa merge. Trong lúc `main` có migration chưa chạy trên `hao`, mọi lượt `Deploy hao` sau đó cũng dừng ở bước kiểm diff (so với bản đang chạy) cho tới đợt triển khai tay, và không tự chạy lại: xong đợt tay mà `main` có commit mới hơn thì chạy tay `Deploy hao` với SHA mới nhất.
 
 ### Nhiều phiên Claude Code cùng lúc
 
@@ -55,7 +55,7 @@ Phần giao diện của quy trình này (thiết kế, phản biện, đo, xem 
 5. **Chốt giao tiếp frontend–backend:** thống nhất request/response, validation, lỗi, quyền và trạng thái nghiệp vụ; bổ sung backend cần thiết cho luồng. Backend phải kiểm quyền và điều kiện ghi, không dựa vào nút bị ẩn trên UI.
 6. **Code và nối backend:** tái sử dụng thành phần hiện có, theo luồng trong spec. Có thể dùng fixture trước khi API sẵn sàng nhưng phải ghi rõ; chưa coi luồng tích hợp hoàn thành khi vẫn dùng fixture.
 7. **Kiểm trình duyệt và tích hợp:** chạy checks hiện có và kiểm bố cục, bàn phím/focus, nhập sai, tải chậm/mất mạng, bấm lặp, thiếu quyền theo phạm vi tác động. Kiểm luồng nối backend trên môi trường thử với dữ liệu giả; phân biệt bằng chứng fixture, tích hợp và live. Không thử ghi trên Sheet/DB thật từ quy trình này.
-8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền. Mọi thay đổi nhìn thấy trên web, kể cả sửa nhỏ: người dùng xem bản đã code xong ở máy và nói đồng ý **trước khi merge**, vì merge là lên web thật; trong lúc chờ PR để nháp ([`GIAO-DIEN-CHO-DUYET-01`](decisions/giao-dien-cho-duyet-01.md)).
+8. **Nghiệm thu và phát hành:** người dùng đi hết luồng trên môi trường thử, đối chiếu kết quả/nguồn. Ghi revision, môi trường, kết quả và khoảng trống; chỉ phát hành trong phạm vi được phép sau khi tiêu chí đạt. Duyệt mockup không thay nghiệm thu nghiệp vụ, chứng cứ hoặc quyền ghi tiền. Việc mới: người dùng xem bản đã code xong ở máy và nói đồng ý **trước khi merge**, vì merge là lên web thật; trong lúc chờ PR để nháp. Sửa nhỏ thì merge rồi báo kèm ảnh Trước/Sau ([`DUYET-THEO-LOAI-01`](decisions/duyet-theo-loai-01.md)).
 
 Giữ hồ sơ gọn trong spec/PR hiện có: thao tác → module/API → check → bằng chứng; kèm các gate còn mở. Không tạo thêm bộ tài liệu song song.
 
@@ -103,7 +103,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 
 **Thêm file preview chỉ sửa một chỗ: thẻ `<script>`/`<link>` trong trang HTML.** Server `web/v7_ledger_api.py` phục vụ đúng các file mà trang trong `PAGES` nạp (file khác vẫn 404), test unit `test-so-khach-v7-api.js` nạp theo thứ tự thẻ của `so-khach-v7-live.html`, test trình duyệt phục vụ cả thư mục, `Deploy hao` đóng gói cả `preview/`. Trang mới thì thêm vào `PAGES`. Test trình duyệt sổ khách dùng chung máy chủ giả `so-khach-v7-browser-world.js`.
 
-**Test sổ khách chờ lệnh ghi bằng `settled(page)`, không chờ chữ trên màn hay hẹn giờ (CHO-GHI-01).** Từ NHAP-NHANH-01 ô đổi chữ trước, lệnh ghi đi nền sau, nên chữ trên màn không cho biết lệnh đã tới máy chủ. `so-khach-v7-api.js` đếm việc ghi/đọc sổ đang chạy (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, nhịp vẽ bản đọc lại, trình nghe của phần gửi lệnh thẳng bọc bằng `api.tracked`/`api.track`); `SoKhachV7Api.idle()` xong khi không còn việc nào. Chỉ đếm, không đổi luồng người dùng. Trong test, gọi `settled(page)` trước khi đọc `posts(world)`/`world.requests` hay kiểm số sau lệnh ghi; phần mới gửi `fetch` POST thẳng thì bọc trình nghe bằng `api.tracked`. Muốn lộ chỗ còn chờ sai: `WEBDEBIT_TEST_WRITE_DELAY_MS=800` làm máy chủ giả trả lệnh ghi chậm.
+**Test sổ khách chờ lệnh ghi bằng `settled(page)`, không chờ chữ trên màn hay hẹn giờ (CHO-GHI-01).** Từ NHAP-NHANH-01 ô đổi chữ trước, lệnh ghi đi nền sau, nên chữ trên màn không cho biết lệnh đã tới máy chủ. `so-khach-v7-api.js` đếm việc ghi/đọc sổ đang chạy (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, nhịp vẽ bản đọc lại, ba lượt đọc phụ về muộn thì vẽ lại sổ: danh mục phụ phí, trạng thái giá, ảnh chứng từ; trình nghe của phần gửi lệnh thẳng bọc bằng `api.tracked`/`api.track`); `SoKhachV7Api.idle()` xong khi không còn việc nào. Chỉ đếm, không đổi luồng người dùng. `withPage` và `reload(page)` của `so-khach-v7-browser-world.js` chờ sẵn tín hiệu này; ca tự giữ một lượt đọc phụ thì đặt `world.holdsReads = true` rồi tự chờ. Trong test, gọi `settled(page)` trước khi đọc `posts(world)`/`world.requests` hay kiểm số sau lệnh ghi; phần mới gửi `fetch` POST thẳng thì bọc trình nghe bằng `api.tracked`. Muốn lộ chỗ còn chờ sai: `WEBDEBIT_TEST_WRITE_DELAY_MS=800` làm máy chủ giả trả lệnh ghi chậm.
 
 **Helper chuỗi dùng chung nằm ở `cong-no-format.js`** (`CongNoFormat`, từ 31/10/2026): thoát HTML `esc`; bỏ dấu `fold` (khóa tìm kiếm, gộp ký tự lạ thành khoảng trắng) và `foldText` (giữ dấu câu và độ dài, cùng quy tắc với `fold` của `web/v7_zalo_chat.py`); `transportText`/`commodityText`; `customerLabel`/`customerLabels` (khóa `String(id)`); nhãn tháng `monthLabel` "7/2026", `monthTitle` "Tháng 07/2026", `monthTag` "T7"/"T12/2025"; ngày `dateText` "22/10/2026"; số triệu không đơn vị `millions` cho bảng ghi "Đơn vị: triệu đồng" một lần (ma trận); câu lỗi tải trang `loadError` ("Không tải được … Kiểm tra mạng rồi bấm Thử lại.", trang đặt kèm nút "Thử lại"). Mọi trang nạp `cong-no-format.js` trước script khác rồi destructure hàm cần dùng; không định nghĩa lại trong file trang (tiền vẫn ở `so-khach-v7-model.js` theo ARCH-03).
 
@@ -140,8 +140,8 @@ các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, k
 
 Người dùng chốt 9/12/2026: agent làm trên PC của người dùng không chạy bộ test trình duyệt đầy đủ nữa. Lý do: `node --test`
 chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một lượt check ăn khoảng 3–4 GB RAM, hai phiên cùng chạy
-lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR (khoảng 5
-phút) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
+lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR đổi mã (khoảng 5
+phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
 
 - Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser`). Tổng kết in `CHƯA ĐỦ test:browser`: đúng ý,
   không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
@@ -423,14 +423,16 @@ chạy trên máy của GitHub (`ubuntu-latest`, `windows-latest`), thay cho run
 | Job | Runner | Chạy gì |
 |---|---|---|
 | `python` | `ubuntu-latest` và `windows-latest` | unittest `cong-no-web-handoff/tests` qua `uv`: ubuntu với Python 3.12, 3.13 và 3.14; Windows với 3.14 và thêm `requirements-dev.txt` (test cần Pillow chỉ chạy ở bản này). Từ 3/12/2026 bản Windows là job riêng chạy song song, không còn nối đuôi trong `npm run check` của job `javascript` |
-| `postgres-v7-backend`, `postgres-v7-p0`, `postgres-v7-grants-direct`, `postgres-v7-fifo`, `postgres-v7-bat-bien`, `postgres-v7-luoi-an-toan`, `postgres-doixe` | `ubuntu-latest` | harness V7, mỗi job một container PostgreSQL 18.6 dùng một lần; `postgres-v7-fifo` chạy chuỗi lệnh ghi tiền ngẫu nhiên so với mô hình tham chiếu ([spec](../specs/v7-fifo-ngau-nhien.md)), cần Hypothesis từ `requirements-dev.txt`; `postgres-v7-bat-bien` chạy chuỗi lệnh ghi tiền ngẫu nhiên seed cố định trên ba sổ giả và kiểm bất biến tiền sau mỗi lệnh ([spec](../specs/v7-bat-bien-tien.md)); `postgres-v7-luoi-an-toan` kiểm lưới an toàn của máy canh bằng vi phạm cố ý ([spec](../specs/v7-luoi-an-toan.md)); `postgres-doixe` kiểm schema đội xe `doixe` ([spec](../specs/chi-phi-xe-01.md)) |
-| `javascript` | `ubuntu-latest` và `windows-latest` | `npm run check` với Python 3.14 qua `uv` (bản `hao` chạy). Cả hai bản gọi `--skip=test:py` vì job `python` đã chạy unittest trên ubuntu và Windows. Không test JS nào gọi Python (đo 18/11/2026), nên một bản Python là đủ |
+| `postgres-v7-backend`, `postgres-v7-p0`, `postgres-v7-grants-direct`, `postgres-v7-fifo`, `postgres-v7-bat-bien`, `postgres-v7-luoi-an-toan`, `postgres-doixe` | `ubuntu-latest` | harness V7, mỗi job một container PostgreSQL dùng một lần, cùng bản với `hao` (`pg_v7_harness.IMAGE`); `postgres-v7-fifo` chạy chuỗi lệnh ghi tiền ngẫu nhiên so với mô hình tham chiếu ([spec](../specs/v7-fifo-ngau-nhien.md)), cần Hypothesis từ `requirements-dev.txt`; `postgres-v7-bat-bien` chạy chuỗi lệnh ghi tiền ngẫu nhiên seed cố định trên ba sổ giả và kiểm bất biến tiền sau mỗi lệnh ([spec](../specs/v7-bat-bien-tien.md)); `postgres-v7-luoi-an-toan` kiểm lưới an toàn của máy canh bằng vi phạm cố ý ([spec](../specs/v7-luoi-an-toan.md)); `postgres-doixe` kiểm schema đội xe `doixe` ([spec](../specs/chi-phi-xe-01.md)) |
+| `javascript` | `ubuntu-latest` và `windows-latest` | Các bước của `npm run check` với Python 3.14 qua `uv` (bản `hao` chạy), mỗi hệ điều hành chia hai phần chạy song song (từ 25/12/2026): `1/2` là nửa bộ test trình duyệt (`node scripts/run-tests.js browser --phan=1/2`), `2/2` là nửa còn lại kèm lint và test JS. PR chỉ đổi tài liệu thì còn một phần `khong`, không chạy bộ trình duyệt. Không chạy `test:py` vì job `python` đã chạy unittest trên ubuntu và Windows. Không test JS nào gọi Python (đo 18/11/2026), nên một bản Python là đủ |
+| `review-tien` | `ubuntu-latest` | `node scripts/review-tien.js ci`: PR đổi mã tiền phải có dấu của phiên riêng review trên đúng bản đang merge ([`DUYET-THEO-LOAI-01`](decisions/duyet-theo-loai-01.md)). Lượt CI của PR chỉ nhắc, hàng đợi merge mới chặn |
 | `ci-ok` | `ubuntu-latest` | gom kết quả mọi job trên; **required check duy nhất** của `main` |
 
 **Luật nhánh `main`** (từ 29/10/2026): required check chỉ còn `ci-ok`, chỉ cho squash merge và lịch sử thẳng.
 Từ 25/11/2026 ([`MERGE-QUEUE-01`](decisions/merge-queue-01.md)) repo thuộc org `ThienThanhLogs` và merge qua
 merge queue thay cho luật bắt nhánh theo kịp `main` (`strict`): workflow `Tests` chạy cả ở sự kiện `merge_group`,
-`ci-ok` của lượt hàng đợi quyết PR có vào `main` hay không. Thêm job mới vào workflow thì thêm vào `needs` của
+`ci-ok` của lượt hàng đợi quyết PR có vào `main` hay không. Từ 25/12/2026 `Tests` không chạy lại sau khi vào `main`, trừ push đổi
+`package-lock.json` hay `requirements*.txt` (ghi cache cho các PR sau). Thêm job mới vào workflow thì thêm vào `needs` của
 `ci-ok`; không cần sửa luật nhánh.
 
 Lý do bỏ runner tự host: `hao` là máy chạy DB thật `webdebit_ledger` và web xem sổ; với repo public,
@@ -457,6 +459,24 @@ mọi chuỗi tiếng Việt) và các ngoại lệ theo file.
 Thêm luật mới: ưu tiên biến một quy tắc nghiệp vụ đã chốt thành thứ máy kiểm được — luật ruff/eslint
 có sẵn, ràng buộc SQL, hoặc một bước mới trong `scripts/check.js`. Luật chỉ nằm trong tài liệu thì
 mỗi lần review lại phải soi bằng mắt.
+
+### Lượt Claude đọc riêng trên PR
+
+**Nguồn:** `.github/workflows/claude-review.yml`, `scripts/claude-review/` ([`REVIEW-MAY-01`](decisions/review-may-01.md), đang
+thử). PR đụng tiền, database hay triển khai thì khoảng 1 tới 3 phút sau có một nhận xét "Claude đọc riêng". Không thuộc `ci-ok`.
+
+- **Phiên giữ PR làm gì:** job đang chạy thì chờ nó xong rồi mới merge. Mỗi mục trong nhận xét là một nghi vấn, không phải kết luận:
+  mở đúng dòng code để kiểm. Đúng thì sửa trong PR đó, gom vào một lần đẩy. Rồi trả lời một dòng để đếm: `Review: đúng 1; nhầm 2`
+  (kèm lý do nhầm). Mỗi lần đẩy là một lượt đọc mới: mục `vừa` hiếm gặp thì được để lại kèm lý do, không đẩy mãi cho tới khi trống.
+  Nhận xét ghi "Chưa review được" thì merge theo luật cũ.
+- **Đổi diện review hay lời dặn:** `AREAS` trong `review.js`, `prompt.md`. PR sửa hai file này chạy bằng chính bản mới nếu nó thuộc
+  diện (thêm một dòng vào workflow là thuộc diện).
+- **Thử ở máy trên một commit cũ** (cần `claude auth login`; `--goc` là bản code của commit đó, giải nén bằng `git archive`):
+  `node scripts/claude-review/review.js chon --tu <sha>~1 --den <sha> --ra <thư mục tạm>`, rồi
+  `node scripts/claude-review/review.js chay --goc <thư mục code> --ra <thư mục tạm>`; đọc `comment.md`.
+- **Khóa:** người dùng chạy `claude setup-token` rồi `gh secret set CLAUDE_CODE_OAUTH_TOKEN`; sống một năm. Không dán khóa vào chat.
+- **Tắt:** `gh workflow disable claude-review.yml`. Nâng bản CLI: sửa số trong `scripts/claude-review/package.json` rồi
+  `npm install --package-lock-only --ignore-scripts --prefix scripts/claude-review`.
 
 ### Job đêm tìm test chập chờn
 

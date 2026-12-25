@@ -15,9 +15,10 @@ trên `hao` nhận gói mã, đổi symlink release, restart service, kiểm s�
 [bản thử](#bản-thử-staging) trước, bản thử đạt mới lên máy thật.
 
 Từ 25/11/2026 ([`MERGE-QUEUE-01`](decisions/merge-queue-01.md)) PR vào `main` qua merge queue, nên `Tests` đã xanh trên
-chính SHA đó ở sự kiện `merge_group`: `Deploy hao` chạy ngay khi push vào `main` (job `queue-checked` xác nhận lượt đó),
-không chờ lượt `Tests` chạy lại trên `main`. Lượt chạy lại vẫn còn và vẫn gọi `Deploy hao` (đường `workflow_run`), lúc đó
-bước kiểm diff thấy `hao` đã chạy SHA này nên bỏ qua; SHA cũ hơn bản đang chạy cũng bỏ qua, không deploy lùi.
+chính SHA đó ở sự kiện `merge_group`: `Deploy hao` chạy ngay khi push vào `main` (job `queue-checked` xác nhận lượt đó,
+hỏi lại mỗi 10 giây, tối đa 3 phút). Không thấy lượt xanh thì job **đỏ**, chưa deploy: kiểm `Tests` rồi chạy tay với SHA đó. SHA
+cũ hơn bản đang chạy thì bỏ qua, không deploy lùi. Lượt `Tests` chạy lại trên `main` và đường dự phòng `workflow_run` đã bỏ
+25/12/2026 ([lý do](decisions/merge-queue-01.md#bỏ-lượt-chạy-lại-trên-main-25122026)).
 
 Gói mã theo danh sách cho phép [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt) (từ 23/11/2026,
 audit vận hành O9): `web`, `preview` trừ test trình duyệt, các máy trong `tools` và module chúng nạp, `tools/zalo_bot`, cùng
@@ -36,6 +37,8 @@ Mỗi lượt ghi bảng *Tóm tắt triển khai* (kết quả, SHA trước/sa
 - Diff so với bản đang chạy có `specs/v7-backend/`, `tools/migrations/`, file `.sql` hoặc loader `v7_load*`
   → job **dừng**, phải triển khai tay theo runbook (backup, bản sao, gate). Job không chạy DDL, không nạp dữ liệu; Claude tự làm đợt tay cho SQL/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md).
   Sau khi nâng DB tay, đặt `.release-sha` của release đang chạy bằng SHA `main` vừa triển khai để lượt sau có mốc diff đúng.
+  Commit vào `main` trong lúc chờ đợt tay thì lượt của nó đã đỏ và không tự chạy lại: xong đợt tay, `main` có commit mới hơn thì
+  `gh workflow run deploy-hao.yml -f sha=<SHA mới nhất của main>`.
 - Không backup DB mỗi lượt vì không đụng DB.
 - Đạt: service active và `GET /healthz` loopback trả **200** trong 30 giây; không thì quay lại release cũ, job đỏ.
   `/healthz` (từ 31/10/2026, audit DevOps #6) chỉ nhận curl trên chính máy (Host loopback, không header `Tailscale-*`/`X-Forwarded-For`),

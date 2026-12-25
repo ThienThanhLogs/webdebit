@@ -60,7 +60,7 @@ DECLARE
       'adjust_month(bigint,bigint,text,date,bigint,text)',
       'delete_month_adjustment(bigint,bigint,text,bigint)',
       'record_receipt(bigint,bigint,text,date,text,bigint,text)',
-      'edit_receipt_meta(bigint,bigint,text,text,date,text,text)',
+      'edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint)',
       'void_receipt(bigint,bigint,text,text,text)',
       'set_month_lock(bigint,bigint,text,date,boolean)',
       'review_trip(bigint,bigint,text,bigint,text,text)',
@@ -78,6 +78,7 @@ DECLARE
       'set_book_fee_columns(bigint,bigint,text,jsonb)',  -- COT-PHU-PHI-03
       'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  -- COT-CUOC-TAU-01
       'set_cell_note(bigint,bigint,text,jsonb,text,text)', 'get_cell_notes(bigint)',  -- GHI-CHU-CHUYEN-01
+      'set_row_vat(bigint,bigint,text,jsonb,boolean)',  -- VAT-MOT-CHUYEN-01
       'set_customer_vat(bigint,bigint,text,jsonb,boolean)', 'preview_customer_vat(bigint,jsonb)', 'get_fee_types()',
       'attach_receipt_image(bigint,bigint,text,text,text,bytea)', 'remove_receipt_image(bigint,bigint,text,bigint,text)',
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',

@@ -78,7 +78,7 @@ ROUTES = {
     # SUA-DC-THANG-01: sửa số/ghi chú điều chỉnh cả tháng = ghi dòng mới rồi xóa dòng cũ, một lệnh.
     "/api/v7/months/adjust/edit": ("edit_month_adjustment", {"adjustment_id", "amount_vnd", "note"}),
     "/api/v7/receipts": ("record_receipt", {"date", "method", "amount_vnd", "reference"}),
-    "/api/v7/receipts/meta": ("edit_receipt_meta", {"pid", "date", "method", "reference"}),
+    "/api/v7/receipts/meta": ("edit_receipt_meta", {"pid", "date", "method", "reference", "amount_vnd"}),   # SUA-PHIEU-01: ô không gửi thì giữ nguyên
     "/api/v7/receipts/void": ("void_receipt", {"pid", "reason"}),
     IMAGE_PATH: ("attach_receipt_image", {"pid", "content_type", "data_base64"}),
     "/api/v7/receipts/images/remove": ("remove_receipt_image", {"image_id", "reason"}),
@@ -90,6 +90,8 @@ ROUTES = {
     "/api/v7/trips/domestic": ("set_trip_domestic", {"trip_id", "domestic_vnd"}),
     # GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến web hoặc dòng sổ gốc, không đổi tiền; chuỗi trống là bỏ.
     "/api/v7/trips/note": ("set_cell_note", {"target", "field", "note"}),
+    # VAT-MOT-CHUYEN-01: bỏ (skip true) hay tính lại VAT của riêng một chuyến web hoặc dòng sổ gốc.
+    "/api/v7/trips/vat": ("set_row_vat", {"target", "skip"}),
     "/api/v7/legacy/edit": ("edit_legacy_trip", {"legacy_row_id", "field", "value"}),
     "/api/v7/legacy/delete": ("delete_legacy_trip", {"legacy_row_id"}),
     "/api/v7/trips/fees/add": ("add_trip_fees", {"targets", "fee_type_id", "amount_vnd", "note"}),
@@ -147,6 +149,7 @@ ERRORS = {
     "RECEIPT_ALREADY_VOID": (409, "Phiếu đã hủy."),
     "NO_CHANGE": (409, "Nội dung không thay đổi."),
     "INVALID_VAT": (422, "Chưa đọc được phần chọn VAT. Mở lại hộp VAT rồi chọn tháng, mức 8% hoặc 10% và các khoản tính VAT."),
+    "VAT_NOT_SET": (409, "Tháng này sổ không tính VAT nên không có gì để bỏ."),
     "VAT_ALREADY_TYPED": (409, "Có dòng đã có khoản phụ phí đúng bằng VAT 8% hoặc 10%: bật VAT sẽ tính hai lần. Xem lại rồi xác nhận."),
     "CUSTOMER_NOT_FOUND": (422, "Không tìm thấy khách."),
     "INVALID_REMINDER": (422, "Dữ liệu nhắc nợ không hợp lệ."),
@@ -332,7 +335,7 @@ ARGUMENTS = {
     "delete_month_adjustment": ("adjustment_id",),
     "edit_month_adjustment": ("adjustment_id", "amount_vnd", "note"),
     "record_receipt": ("date", "method", "amount_vnd", "reference"),
-    "edit_receipt_meta": ("pid", "date", "method", "reference"),
+    "edit_receipt_meta": ("pid", "date", "method", "reference", "amount_vnd"),
     "void_receipt": ("pid", "reason"),
     "remove_receipt_image": ("image_id", "reason"),
     "set_month_lock": ("month", "locked"),
@@ -341,6 +344,7 @@ ARGUMENTS = {
     "delete_trip": ("trip_id",),
     "set_trip_domestic": ("trip_id", "domestic_vnd"),
     "set_cell_note": ("target", "field", "note"),
+    "set_row_vat": ("target", "skip"),
     "edit_legacy_trip": ("legacy_row_id", "field", "value"),
     "delete_legacy_trip": ("legacy_row_id",),
     "add_trip_fees": ("targets", "fee_type_id", "amount_vnd", "note"),
@@ -368,7 +372,7 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "target_customer_id": "bigint", "target_version": "bigint", "source_customer_id": "bigint", "source_version": "bigint",
         "customer_id": "bigint", "expected_version": "bigint", "other_version": "bigint", "offset_pair_id": "bigint",
         "unit_price_vnd": "bigint", "domestic_vnd": "bigint", "other_fee_vnd": "bigint", "new_amount_vnd": "bigint",
-        "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean",
+        "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean", "skip": "boolean",
         "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_line_ids": "jsonb", "fee_type_ids": "jsonb",
         "expected_fee_type_ids": "jsonb", "active": "boolean",
         "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",

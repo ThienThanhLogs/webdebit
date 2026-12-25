@@ -15,7 +15,7 @@
   "cong-no-web-handoff/tools/v7_watchdog.py": 1000,
   "cong-no-web-handoff/tools/zalo_agent/processors/money_images.py": 1000,
   "cong-no-web-handoff/tools/zalo_agent/processors/wechat.py": 1000,
-  "cong-no-web-handoff/tools/zalo_bot/tools.py": 1237,
+  "cong-no-web-handoff/tools/zalo_bot/tools.py": 1234,
   "cong-no-web-handoff/tools/zalo_web_bundle.py": 1000,
   "cong-no-web-handoff/web/v7_api_doixe.py": 1000,
   "cong-no-web-handoff/web/v7_api_sheet.py": 1000,

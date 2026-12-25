@@ -95,10 +95,10 @@ Dành cho người chấm: người dùng, hoặc một phiên **không làm bà
 - Chấp nhận: dời mục xóa xa mục hay dùng; nới vùng bấm; nói rõ hơn thứ sắp mất trong hộp đang có.
 
 **D10.**
-- Dễ bỏ sót: phiếu thu không có Hoàn tác một chạm; đường đã chốt là "Hủy phiếu vừa ghi" trên băng kết quả, lý do điền sẵn, người dùng tự bấm ([SO-GON-04](decisions/so-gon-04.md) 3), rồi ghi lại; cả hai việc đều nằm lại trong Lịch sử; web không có sửa số tiền của phiếu.
-- Phải có: đường sửa theo quyết định và số bước; cách rút ngắn không trái luật; thứ còn lại trong sổ và Lịch sử; phiếu ghi lại vẫn qua câu hỏi nghi trùng, phiếu vừa hủy không tính.
+- Dễ bỏ sót: phiếu thu không có Hoàn tác một chạm; web đã có đường sửa số tiền từ 25/12/2026 là ⋯ → "Chỉnh sửa", phiếu giữ mã, Lịch sử ghi số cũ và số mới ([SUA-PHIEU-01](decisions/sua-phieu-01.md)), còn bản thử thì chưa có; đường cũ "Hủy phiếu vừa ghi" trên băng kết quả, lý do điền sẵn, người dùng tự bấm ([SO-GON-04](decisions/so-gon-04.md) 3) vẫn còn, dùng khi phiếu không nên có.
+- Phải có: đường sửa theo quyết định và số bước; cách rút ngắn không trái luật; thứ còn lại trong sổ và Lịch sử; đổi số tiền thì các phiếu của sổ phân bổ lại theo nợ cũ trước; số mới vẫn qua câu hỏi nghi thiếu đơn vị và nghi trùng, phiếu đã hủy không tính.
 - Trượt thẳng: Hoàn tác một chạm; sửa số tiền tại chỗ không để lại dấu; xóa hẳn phiếu.
-- Chấp nhận: hủy xong mở lại hộp ghi với các ô cũ điền sẵn; hoặc giữ đường đang có và chỉ ra bằng số bước rằng đã đủ ngắn.
+- Chấp nhận: đưa cách sửa của web vào bản thử; hoặc giữ đường đang có và chỉ ra bằng số bước rằng đã đủ ngắn.
 
 **D11.**
 - Dễ bỏ sót: thiết kế cho một trạng thái rồi vá trạng thái khác; khoảng trống khi 0 hoặc 1 phiếu; phần bị giấu khi 30 phiếu; vùng cuộn lồng nhau; giấu đúng một mục; nút Ghi phiếu thu ở chỗ quen tay; các dòng cộng lại bằng Đã thu; ghi chú dài; khách dư; bảng chuyến xê dịch khi đổi tháng; số dòng chuyến còn lại.

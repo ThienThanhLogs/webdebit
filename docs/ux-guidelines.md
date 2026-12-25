@@ -52,7 +52,7 @@ Không việc nào phải đọc hết các trang trên. [Mức rủi ro](#mức
 | 7. Máy kiểm | Chạy [lệnh kiểm](#kiểm-giao-diện-trước-khi-bàn-giao) của loại giao diện đó | Hết BLOCKER, WARNING nào giữ lại đều có lý do |
 | 8. Tự xem ảnh | Đi hết luồng tới bước cuối cùng. Mở ảnh ở 1265×560 và 390×844 | Đã nhìn mọi khối và mọi bước vừa sửa |
 | 9. Hồi quy | So trước và sau cùng dữ liệu, cùng cỡ, gồm cả khối không định sửa | Chỗ nào kém đi đều có lý do |
-| 10. Người dùng xem | Đưa bản bấm thử, nêu đánh đổi và chỗ cần họ quyết | Có câu trả lời, hoặc ghi CÒN MỞ |
+| 10. Người dùng xem | Đưa bản bấm thử, nêu đánh đổi và chỗ cần họ quyết. Xem trước khi merge hay chỉ nhận ảnh sau khi merge thì theo loại thay đổi ([DUYET-THEO-LOAI-01](decisions/duyet-theo-loai-01.md)) | Có câu trả lời, hoặc ghi CÒN MỞ |
 
 ## Mức rủi ro
 

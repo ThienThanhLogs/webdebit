@@ -26,7 +26,7 @@ Dừng giữa chừng thì `dung`, ghi lý do và điều kiện làm lại. Có
 2. **Sửa nhỏ:** lỗi rõ, yêu cầu đã cụ thể. Làm luôn theo quy trình rút gọn.
 3. **Việc mới:** đủ năm bước. So mức ảnh hưởng, tần suất, bằng chứng và công sức; chưa chắc có giá trị thì ở lại bước Vấn đề, không tự gán điểm khi chưa có số.
 
-Việc người dùng đã tạm dừng thì chờ giao lại.
+Ai cho qua trước khi merge ở từng làn: [DUYET-THEO-LOAI-01](../docs/decisions/duyet-theo-loai-01.md). Việc người dùng đã tạm dừng thì chờ giao lại.
 
 ## Máy soi việc rơi
 

@@ -34,6 +34,8 @@ from pg_v7_harness import (
     SCHEMA,
     SHEET_MIGRATION,
     SYNC_MIGRATION,
+    VAT_MOT_CHUYEN_MIGRATION,
+    VAT_MOT_CHUYEN_ROLLBACK,
     VAT_TUNG_KHOAN_MIGRATION,
     VAT_TUNG_KHOAN_ROLLBACK,
     ZALO_GROUP_MIGRATION,
@@ -136,6 +138,8 @@ from test_pg_v7_backend_receipts import (
     check_negative_receipt,
     check_pid_order,
     check_snapshots,
+    check_sua_phieu,
+    check_sua_phieu_hom_nay,
     check_void,
     check_void_get,
 )
@@ -179,6 +183,10 @@ from test_pg_v7_backend_vat import (
     check_vat_tung_khoan,
     check_vat_tung_khoan_migration,
 )
+from test_pg_v7_backend_vat_mot_chuyen import (
+    check_vat_mot_chuyen,
+    check_vat_mot_chuyen_migration,
+)
 from test_pg_v7_backend_xoa_dong import check_delete_rows
 from test_pg_v7_backend_xoa_phi import check_void_trip_fees
 from test_pg_v7_backend_zalo_group import check_zalo_group
@@ -193,6 +201,8 @@ CASES = [
     # Ngay sau DASH.01, trước case trips tạo sổ giả MAX_BIGINT làm get_dashboard tràn số khi cộng tổng.
     case("DASH.03", "BEHAVIOR", "Debt overview: due tiers, risk, last receipt/trip, month flow equals get_ledger",
          check="dashboard_debt", functions=("get_dashboard_debt",)),
+    case("SUA-PHIEU.02", "BEHAVIOR", "Received today follows an edited receipt amount", check="sua_phieu_hom_nay",
+         functions=("get_dashboard", "edit_receipt_meta")),
     case("CSM.01", "BEHAVIOR", "Optional reference, edit, duplicate warning and idempotency", check="csm_reference", functions=("record_receipt", "edit_receipt_meta")),
     case("CSM.02", "BEHAVIOR", "Every month lock command has one atomic audit event", check="csm_locks", functions=("set_month_lock", "get_ledger")),
     case("CSM.03", "BEHAVIOR", "Atomic CSM migration preserves old rows and retries", check="csm_migration", functions=("record_receipt", "set_month_lock")),
@@ -275,6 +285,9 @@ CASES.append(case("XOA-DC-THANG.01", "BEHAVIOR", "Delete month adjustment: rever
 CASES.append(case("SUA-DC-THANG.01", "BEHAVIOR", "Edit month adjustment: add new then reverse old in one command, FIFO, audit, "
                   "same-key retry, no-op/zero/stale/locked rejected without writes, month with only that adjustment",
                   check="edit_month_adjustment", functions=("edit_month_adjustment", "adjust_month", "delete_month_adjustment", "get_ledger")))
+CASES.append(case("SUA-PHIEU.01", "BEHAVIOR", "Edit a saved receipt, amount included: same number, split again oldest debt first, one audit row "
+                  "old/new, image kept, same-key retry; no-op/zero/stale/voided/offset rejected without writes; guard blocks any other path",
+                  check="sua_phieu", functions=("edit_receipt_meta", "reallocate")))
 CASES.append(case("NUT-XOA-DONG.02", "BEHAVIOR", "Delete many rows in one command: all or nothing, sub-command audit, same-key retry; "
                   "preview equals the real delete and leaves no version, event, key or allocation; stale, locked, void preview",
                   check="delete_rows", functions=("delete_rows", "preview_delete_rows", "delete_trip", "delete_legacy_trip",
@@ -333,6 +346,9 @@ CASES.append(case("VAT-SO.02", "BEHAVIOR", "VAT on old Sheet rows: preview equal
 CASES.append(case("VAT-SO.04", "BEHAVIOR", "VAT per month and per fee at 8% or 10%: random settings on web and original-book rows match an independent "
                   "calculation, preview equals write, single months restore the next one, later fees follow the default (VAT-SO-03)",
                   check="vat_tung_khoan", functions=("preview_customer_vat", "set_customer_vat", "_vat_want", "get_ledger", "adjust_trip")))
+CASES.append(case("VAT-SO.05", "BEHAVIOR", "No VAT for one trip or one original-book row: every total, report and receipt allocation follows, other rows "
+                  "keep VAT, later price, fee and rate changes keep it off, undo restores the exact debt (VAT-MOT-CHUYEN-01)",
+                  check="vat_mot_chuyen", functions=("set_row_vat", "_vat_skip", "get_ledger", "preview_customer_vat", "get_trip_month")))
 CASES.append(case("VAT-SO.03", "BEHAVIOR", "PS fee split on a whole-row VAT book: moving a fee to or from the VAT-exempt type changes "
                   "month money, so the same command reallocates; no month over-allocated (SOAT-TIEN-01)",
                   check="ps_fee_vat_row", functions=("rewrite_trip_fees", "reallocate", "set_customer_vat")))
@@ -398,7 +414,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"theo_booking": check_theo_booking, "anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"vat_mot_chuyen": check_vat_mot_chuyen, "sua_phieu": check_sua_phieu, "sua_phieu_hom_nay": check_sua_phieu_hom_nay, "theo_booking": check_theo_booking, "anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "void_trip_fees": check_void_trip_fees, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -800,6 +816,29 @@ def check_migration(pg: Pg) -> None:
     copy.rejects("BEGIN; SET LOCAL session_replication_role=replica; INSERT INTO sokhach.trip_info_rev(trip_id,customer_id,debt_month,status,"
                  "created_by_event,booking) VALUES (1,1,'2026-01-01','confirmed',1,'FAKE'); SET LOCAL session_replication_role=origin; "
                  + bo_theo_booking.replace("BEGIN;", "", 1), message="BOOKING_REVISIONS_IN_USE")
+    # VAT-MOT-CHUYEN-01: bảng, lệnh bỏ VAT một chuyến và phép VAT mới; nâng hai lượt, rollback trả đúng mọi hàm và view, rồi nâng lại. Số tiền
+    # và lúc rollback phải dừng kiểm ở check_vat_mot_chuyen_migration.
+    mot_chuyen, bo_mot_chuyen = (path.read_text(encoding="utf-8") for path in (VAT_MOT_CHUYEN_MIGRATION, VAT_MOT_CHUYEN_ROLLBACK))
+    before_skip = copy.value(everything)
+    copy.sql(mot_chuyen)
+    copy.sql(mot_chuyen)
+    copy.sql(bo_mot_chuyen)
+    require(json.loads(copy.value(everything)) == json.loads(before_skip), "vat-mot-chuyen rollback did not restore the functions and views")
+    copy.true("to_regclass('sokhach.vat_skip_rev') IS NULL", "vat-mot-chuyen rollback left the table")
+    copy.sql(bo_mot_chuyen)
+    copy.sql(mot_chuyen)
+    # SUA-PHIEU-01: thay ba hàm (edit_receipt_meta thêm tham số cuối); nâng hai lượt, rollback trả đúng ba bản trước, rồi nâng lại.
+    three = ("SELECT string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid))||coalesce(p.proacl::text,''),' ' ORDER BY p.proname,p.oid::regprocedure::text) "
+             "FROM pg_proc p WHERE p.pronamespace='sokhach'::regnamespace AND p.proname IN ('edit_receipt_meta','guard_receipt_change','get_dashboard')")
+    before_edit = copy.value(three)
+    sua_phieu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql").read_text(encoding="utf-8")
+    copy.sql(sua_phieu)
+    copy.sql(sua_phieu)
+    require(copy.value(three) != before_edit and copy.value("SELECT count(*) FROM pg_proc WHERE proname='edit_receipt_meta'") == "1",
+            "sua-phieu left the old command beside the new one")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.rollback.sql").read_text(encoding="utf-8"))
+    require(copy.value(three) == before_edit, f"sua-phieu rollback did not restore the three functions: {before_edit} / {copy.value(three)}")
+    copy.sql(sua_phieu)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -862,6 +901,8 @@ def check_migration(pg: Pg) -> None:
     copy.sql(tra_ho)  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
     copy.sql(anh)  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
     copy.sql(vat_khoan)  # VAT-SO-03: phép VAT, bốn hàm đọc, xem trước và lệnh đặt VAT hiện hành
+    copy.sql(mot_chuyen)  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger, xem trước hiện hành
+    copy.sql(sua_phieu)  # SUA-PHIEU-01: get_dashboard hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
     check_migrate_tool(pg, db)
@@ -930,6 +971,7 @@ def check_migration(pg: Pg) -> None:
     # Mốc đã có từ VAT-SO-01: tháng khóa hoặc khoản đúng 8% đơn giá thì migration không được ghi.
     check_vat_so_goc_migration(copy)
     check_vat_tung_khoan_migration(copy)
+    check_vat_mot_chuyen_migration(copy)
 
 
 def main() -> int:

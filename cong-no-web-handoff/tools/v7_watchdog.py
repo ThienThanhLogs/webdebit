@@ -14,7 +14,8 @@ Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp c�
 hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`), bản thử
 còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd), máy PC còn báo và
 job của chúng, container Hermes còn chạy (JOB-01 phần 2, bổ sung 9/12/2026, `web/v7_job_status.py`), bot WeChat hỏi đáp còn chạy và
-còn nhận tin (WECHAT-BOT-01, bổ sung 23/12/2026, `v7_wechat_watch.py`; cả ngày đêm). Rồi báo về
+còn nhận tin (WECHAT-BOT-01, bổ sung 23/12/2026, `v7_wechat_watch.py`; cả ngày đêm), Zalo audit viewer trên PC còn gắn được ảnh mới
+(bổ sung 25/12/2026; cả ngày đêm). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
 tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
@@ -75,8 +76,9 @@ AUTO_FLAGS = tuple(flag.strip() for flag in (AUTO_FLAGS_SET or "text,trips,road,
 # Timer phải còn bật. Sao lưu có thêm số giờ tối đa từ lần chạy trước; các job 15 phút và đối soát đã có kiểm riêng theo kết quả.
 MONEY_TIMERS: dict[str, float | None] = {"v7-reconcile-auto": None, "webdebit-sheet-sync": None, "webdebit-ps-snapshot": None}
 # v7-backup-offsite-hourly (RPO 25/11/2026): bản giờ ra hộp chờ cho PC kéo; 6–22 giờ nên đêm trống 8 giờ, ngưỡng 12 như bản giờ.
+# v7-backup-cloud-locked (BAN-SAO-KHOA-01): bốn lượt mỗi ngày, trống lâu nhất 9 giờ 20; tự lỗi khi luật khóa trên kho không còn.
 BACKUP_TIMERS: dict[str, float | None] = {"v7-backup-hourly": 12, "v7-backup-daily": 26, "v7-backup-config": 26, "v7-backup-offsite": 26,
-                                          "v7-backup-offsite-hourly": 12}
+                                          "v7-backup-offsite-hourly": 12, "v7-backup-cloud-locked": 12}
 TIMERS: dict[str, float | None] = {**MONEY_TIMERS, **BACKUP_TIMERS}
 # WEB-CHINH-01: công tắc thôi dùng Sheet sổ nợ (`/etc/webdebit/debt-sheet-off`, `WEBDEBIT_ALERT_DEBT_SHEET`) gỡ khỏi máy canh ở đợt 3 của
 # specs/go-ma-theo-sheet-so-no.md (11/12/2026): bản chụp giá, timer giá và cờ `prices`, `headers` đã gỡ hẳn nên không còn gì để bật tắt.
@@ -94,6 +96,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "saoluu": ("WEBDEBIT_ALERT_PING_URL_SAOLUU",),
     "zalo": ("WEBDEBIT_ALERT_PING_URL_ZALO",),
     "baohiem": ("WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ZALO"),
+    # Ảnh của Zalo audit viewer (25/12/2026): canh cả ngày đêm, có thể đỏ nhiều ngày; chưa có check riêng thì đi chung check Zalo.
+    "anhzalo": ("WEBDEBIT_ALERT_PING_URL_ANHZALO", "WEBDEBIT_ALERT_PING_URL_ZALO"),
     # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
     # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
     "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
@@ -355,12 +359,17 @@ def check_staging_refresh(now: dt.datetime) -> list[str]:
     return v7_staging_watch.check(now.timestamp(), systemctl_show)
 
 
-def check_all_jobs(now: dt.datetime) -> list[str]:
-    """Máy PC còn báo và job của chúng còn chạy, container Hermes còn chạy (JOB-01 phần 2). Bộ đọc dùng chung với khối Mọi job của
-    tab Máy chạy (`web/v7_job_status.py`), import muộn như `check_zalo_bot`; thư mục báo chưa có thì im."""
+def use_web_tier() -> None:
+    """Cho phép import tầng web (tools dùng được tầng web, không có chiều ngược lại)."""
     web = str(Path(__file__).resolve().parents[1] / "web")
     if web not in sys.path:
         sys.path.insert(0, web)
+
+
+def check_all_jobs(now: dt.datetime) -> list[str]:
+    """Máy PC còn báo và job của chúng còn chạy, container Hermes còn chạy (JOB-01 phần 2). Bộ đọc dùng chung với khối Mọi job của
+    tab Máy chạy (`web/v7_job_status.py`), import muộn như `check_zalo_bot`; thư mục báo chưa có thì im."""
+    use_web_tier()
     import v7_job_status
     return v7_job_status.check(now.timestamp())
 
@@ -508,9 +517,7 @@ def check_zalo(now: dt.datetime) -> list[str]:
     tầng web, không có chiều ngược lại)."""
     if not ZALO_HOURS[0] <= now.hour < ZALO_HOURS[1]:
         return []
-    web = str(Path(__file__).resolve().parents[1] / "web")
-    if web not in sys.path:
-        sys.path.insert(0, web)
+    use_web_tier()
     import v7_machine
     view = v7_machine.zalo(now.timestamp())
     if view["state"] == "missing" or view["selected_groups"] == 0:
@@ -549,6 +556,29 @@ def check_zalo(now: dt.datetime) -> list[str]:
     return found
 
 
+# Lượt gắn ảnh của Zalo audit viewer (25/12/2026): lỗi suốt 22 ngày mà không ai biết. Một lượt lúc PC bận mất 45 phút nên chậm không phải
+# lỗi: báo khi lỗi liền từ 3 lượt và đã quá 15 phút, hoặc khi máy chạy đủ 24 giờ (Zalo đang nối) mà không lượt nào xong.
+PHOTO_FAILURES = 3
+PHOTO_WAIT_MINUTES = 24 * 60
+
+
+def check_zalo_photos(now: dt.datetime) -> list[str]:
+    """Ảnh mới còn được gắn vào tin trong Zalo audit viewer. Canh cả ngày đêm, khác `check_zalo`: im lúc 20:00 rồi báo lại lúc 7:00 thì một
+    lỗi kéo dài thành hai email mỗi ngày. PC tắt thì giữ kết luận của lần báo cuối. Agent cũ chưa báo phần này thì im."""
+    use_web_tier()
+    import v7_machine
+    photos = v7_machine.zalo(now.timestamp()).get("photos")
+    if not photos:
+        return []
+    last = f"lượt xong gần nhất {dt.datetime.fromisoformat(photos['last_ok_at']):%H:%M ngày %d/%m}" if photos["last_ok_at"] else "chưa thấy lượt nào xong"
+    lasted = photos["error_minutes"]
+    if photos["failures"] >= PHOTO_FAILURES and (lasted is None or lasted > v7_machine.ZALO_LATE // 60):
+        return [f"Zalo audit viewer: ảnh mới không gắn được vào tin, lỗi {photos['failures']} lượt liền ({photos['error']}), {last}."]
+    if photos["waited_minutes"] >= PHOTO_WAIT_MINUTES:
+        return [f"Zalo audit viewer: máy chạy {photos['waited_minutes'] // 60} giờ mà không lượt gắn ảnh nào xong, {last}."]
+    return []
+
+
 # ZALO-BOT-01: bot Zalo hỏi đáp chạy trên hao. Canh trong giờ làm việc như máy Zalo: bộ não im quá 15 phút, hoặc (khi cờ trả lời bật)
 # kênh không ở trạng thái nhận tin quá 15 phút. Chưa cài bot (không có file) thì im. Chưa cài kênh (unit `v7-zalo-kenh` không có,
 # chờ nick phụ; bổ sung 9/12/2026) thì không canh kênh: cờ trả lời bật cho ô chat web làm kênh "offline" suốt và báo nhầm mỗi ngày.
@@ -576,9 +606,7 @@ def zalo_kenh_installed() -> bool:
 def check_zalo_bot(now: dt.datetime) -> list[str]:
     """Bot Zalo hỏi đáp còn chạy và còn nhận tin (ZALO-BOT-01 Phần 6). Dùng chung bộ đọc với tab Máy chạy, import muộn như `check_zalo`.
     Bộ đếm hạn mức, "chưa chắc" và lỗi được xét cả ngoài giờ làm việc: bộ đếm về 0 lúc nửa đêm, đợi sáng thì mất."""
-    web = str(Path(__file__).resolve().parents[1] / "web")
-    if web not in sys.path:
-        sys.path.insert(0, web)
+    use_web_tier()
     import v7_machine
     view = v7_machine.zalo_bot(now.timestamp())
     if view["state"] == "missing":
@@ -625,11 +653,12 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
             all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs,
             wechat: Callable[[dt.datetime], list[str]] = check_wechat_bot,
-            wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily) -> list[str]:
+            wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily,
+            photos: Callable[[dt.datetime], list[str]] = check_zalo_photos) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
                             zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging,
-                            all_jobs=all_jobs, wechat=wechat, wechat_daily=wechat_daily)
+                            all_jobs=all_jobs, wechat=wechat, wechat_daily=wechat_daily, photos=photos)
     return [line for _, lines in groups for line in lines]
 
 
@@ -645,7 +674,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
                    all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs,
                    wechat: Callable[[dt.datetime], list[str]] = check_wechat_bot,
-                   wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily) -> list[tuple[str, list[str]]]:
+                   wechat_daily: Callable[[dt.datetime], list[str]] = check_wechat_daily,
+                   photos: Callable[[dt.datetime], list[str]] = check_zalo_photos) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     checks: tuple[tuple[str, str, Callable[[], list[str]]], ...] = (
@@ -663,6 +693,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("banthu", "làm mới bản thử", lambda: staging(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
+        ("anhzalo", "ảnh Zalo audit viewer", lambda: photos(now)),
         ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)), ("maypc", "mọi job", lambda: all_jobs(now)),
         ("wechat", "bot WeChat", lambda: wechat(now)), ("wechatdem", "bộ đếm bot WeChat", lambda: wechat_daily(now)))
     found: list[tuple[str, list[str]]] = []

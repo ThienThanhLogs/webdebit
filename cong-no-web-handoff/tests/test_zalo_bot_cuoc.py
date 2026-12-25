@@ -116,11 +116,17 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.delete(LOGIN, OTHER_CHAT, self.now), [])
         self.assertFalse(self.store.path(LOGIN).exists())
 
-    def test_history_is_answered_turns_after_the_last_reset(self):
+    def test_history_keeps_the_question_of_a_failed_answer_but_not_its_fixed_text(self):
+        """25/12/2026: hỏi "951 chuối nợ bao nhiêu", bot không trả lời được, gõ tiếp "951" thì bot không biết đang hỏi gì."""
+        for outcome in ("not_sure", "too_slow", "error", "refused", "over_budget", "busy"):
+            self.store.append(LOGIN, CHAT, item(f"câu {outcome}", outcome=outcome, text="Câu cố định."), self.now)
+        self.assertEqual(self.store.history(LOGIN, CHAT), [("câu not_sure", ""), ("câu too_slow", ""), ("câu error", "")])
+
+    def test_history_is_turns_after_the_last_reset(self):
         self.store.append(LOGIN, CHAT, item("câu 1", text="trả lời 1"), self.now)
         self.store.append(LOGIN, CHAT, item("câu lỗi", outcome="error", text="Chưa tra được."), self.now)
         self.store.append(LOGIN, CHAT, item("câu 2", text="trả lời 2"), self.now)
-        self.assertEqual(self.store.history(LOGIN, CHAT), [("câu 1", "trả lời 1"), ("câu 2", "trả lời 2")])
+        self.assertEqual(self.store.history(LOGIN, CHAT), [("câu 1", "trả lời 1"), ("câu lỗi", ""), ("câu 2", "trả lời 2")])
         self.store.append(LOGIN, CHAT, item("câu mới", outcome="reset", text=core.RESET_REPLY), self.now)
         self.store.append(LOGIN, CHAT, item("câu 3", text="trả lời 3"), self.now)
         self.assertEqual(self.store.history(LOGIN, CHAT), [("câu 3", "trả lời 3")])

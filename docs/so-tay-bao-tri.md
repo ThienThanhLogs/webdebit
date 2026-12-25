@@ -200,7 +200,7 @@ Ba bẫy dưới đây trước là ghi chú phải nhớ; từ 6/12/2026 `npm r
   và API thật bằng trình duyệt trên máy trong tailnet, cổng 8443; các cổng khác của `hao` là app khác. Chỉ đếm, không chép
   tên khách hay số tiền ra ngoài.
 - **PC không có Docker** thì không sinh được `v7_schema_current.pgsql` và manifest. Cách đã dùng: dựng DB thử từ dump trên
-  `hao` (PostgreSQL 18.6, cùng bản harness), áp migration, lấy `pg_get_functiondef` và dòng của hàm trong
+  `hao` (cùng bản PostgreSQL với harness), áp migration, lấy `pg_get_functiondef` và dòng của hàm trong
   `sokhach._catalog_manifest()` chèn vào hai file; đối chứng bằng một hàm cũ trùng manifest. Job `postgres-v7-backend`
   (`v7_schema_snapshot.py --check`) là cổng cuối.
 
@@ -267,8 +267,9 @@ Cần biết:
 - `CLAUDE.md` hiện cho Claude tự push, mở PR, merge (merge là lên `hao`), tự triển khai SQL
   ([`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md)), tự nạp dữ liệu, ghi Sheet, đổi quyền ngoài runbook
   ([`TU-LAM-01`](decisions/tu-lam-01.md)) mà không hỏi trước; vẫn hỏi trước khi đổi quy tắc tiền, force push hay xóa dữ
-  liệu không phải của việc; bản sửa lỗi đụng tiền thì chờ chủ sổ xem nguyên nhân gốc và một phiên riêng review
-  ([`SUA-LOI-01`](decisions/sua-loi-01.md)). Đó là ủy quyền của chủ cũ. Người nhận đọc rồi giữ, thu hẹp hay bỏ bằng cách sửa `CLAUDE.md` và
+  liệu không phải của việc; chủ sổ chỉ xem trước việc mới, sửa nhỏ thì
+  lên web rồi báo, mã tiền phải được một phiên riêng review và GitHub chặn khi thiếu
+  ([`DUYET-THEO-LOAI-01`](decisions/duyet-theo-loai-01.md)). Đó là ủy quyền của chủ cũ. Người nhận đọc rồi giữ, thu hẹp hay bỏ bằng cách sửa `CLAUDE.md` và
   quyết định tương ứng.
 
 ### Bằng dev

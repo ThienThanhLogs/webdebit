@@ -69,7 +69,8 @@ def check_sheet_keep(pg):
                      "2026-12-16-v7-nguoi-qua-khoa-thang.sql",   # BO-KHOA-THANG-01
                      "2026-12-17-v7-ngay-thu-goc.sql",   # NGAY-THU-GOC-01
                      "2026-12-18-v7-cuoc-tau-tra-ho.sql",   # CUOC-TAU-TRA-HO-01: get_ledger, _change_fee_type hiện hành
-                     "2026-12-23-v7-vat-tung-khoan.sql")]   # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
+                     "2026-12-23-v7-vat-tung-khoan.sql",   # VAT-SO-03: set_customer_vat hiện hành
+                     "2026-12-25-v7-vat-mot-chuyen.sql")]   # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     catalog = "SELECT pg_get_functiondef('sokhach.keep_sheet_task(bigint,bigint,text,text,text,bigint,text,jsonb)'::regprocedure)"
     original = pg.value(catalog)
     for _ in range(2):

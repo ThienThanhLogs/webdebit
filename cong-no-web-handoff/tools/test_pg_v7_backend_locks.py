@@ -248,7 +248,8 @@ def check_csm_migration(pg: Pg) -> None:
                      "2026-12-23-v7-ghi-chu-o.sql", "2026-12-23-v7-ghi-chu-khach-anh.sql",
                      "2026-12-23-v7-xoa-nhieu-phi.sql", "2026-12-23-v7-vat-tung-khoan.sql",
                      "2026-12-23-v7-giu-ghi-chu-phi.sql",
-                     "2026-12-23-v7-theo-booking.sql"):
+                     "2026-12-23-v7-theo-booking.sql", "2026-12-25-v7-vat-mot-chuyen.sql",
+                     "2026-12-26-v7-sua-phieu.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
@@ -473,6 +474,7 @@ def check_locks(pg: Pg) -> str:
             ("delete_trip", (current_trip,)),
             ("set_trip_domestic", (current_trip, 5)),
             ("set_cell_note", (json.dumps({"trip_id": current_trip}), "route", "fake")),   # GHI-CHU-CHUYEN-01: khóa chỉ chặn máy
+            ("set_row_vat", (json.dumps({"trip_id": current_trip}), True)),   # VAT-MOT-CHUYEN-01
             ("adjust_trip", (current_trip, 120, "fake")),
             ("adjust_month", (current, 5, "fake"))):
         reject_call(pg, name, c, 4, "locked-" + name, *args, error="MONTH_LOCKED")
