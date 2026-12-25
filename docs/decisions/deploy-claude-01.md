@@ -19,7 +19,7 @@ DB bản thử và release bản thử, cùng phiên; bản thử hỏng thì d�
 
 **Vẫn hỏi người dùng trước:** nạp dữ liệu hoặc bản mốc (`v7_load*`, cutover, nhập giao dịch), mọi ghi lên Google Sheet, mọi thao tác trên DB legacy `webdebit_ledger` (gồm rollback mức C), xóa dữ liệu, đổi role/quyền DB/pg_hba/Tailscale/systemd ngoài điều runbook đã ghi, force push, và đổi quy tắc tiền chưa chốt. Từ 22/11/2026, bốn việc đầu (nạp dữ liệu/mốc, ghi Google Sheet, DB legacy, đổi quyền ngoài runbook) không cần hỏi nữa, theo [`TU-LAM-01`](tu-lam-01.md); xóa dữ liệu, force push và đổi quy tắc tiền chưa chốt vẫn hỏi.
 
-**Từ 23/12/2026 ([`SUA-LOI-01`](sua-loi-01.md)):** bản sửa lỗi đụng tiền chờ người dùng xem nguyên nhân gốc và một phiên riêng review trước khi merge, kể cả khi có SQL/migration.
+**Từ 23/12/2026 ([`SUA-LOI-01`](sua-loi-01.md)):** bản sửa lỗi đụng tiền phải được một phiên riêng review trước khi merge, kể cả khi có SQL/migration; phải đổi quy tắc tiền hay chỉnh dữ liệu đã lưu thì chờ người dùng trước ([`DUYET-THEO-LOAI-01`](duyet-theo-loai-01.md)).
 
 ## Ngày / nguồn
 
