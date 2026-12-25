@@ -619,7 +619,7 @@
       onPatched: data => { snapshot = data; asks.note(data); live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
       onSaving: paintStatus,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
-    const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree(),
+    const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree(), fieldNames,
       placeAtCell: (box, cell) => ctx.placeAtCell?.(box, box, cell, 8, true) });
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
     const unsaved = () => api.hasPending() || api.saving();
@@ -707,7 +707,6 @@
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = midway() || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || [...root.querySelectorAll('.info-input')].some(input => input.value.trim() && !asks.holds(input))
         || asks.wait(snapshot);   // hỏi xong thì vẽ thêm lần nữa
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }

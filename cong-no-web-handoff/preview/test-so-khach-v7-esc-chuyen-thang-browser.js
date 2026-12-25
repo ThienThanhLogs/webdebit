@@ -59,6 +59,10 @@ async function esc(page) { await page.locator('.info-input').focus(); await page
 
 for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS)) {
   const moves = world => posts(world).filter(([url]) => url === path).length, waiting = [[row, '20/08/2026', true]];
+  const colleague = world => {
+    if (row.startsWith('trip')) world.trips.find(trip => trip.id === 13).event_date = '2026-09-25'; else world.legacy.find(item => item.id === 22).current.event_date = '2026-09-25';
+    world.version += 1;
+  };
   const done = async (page, world) => {
     await settled(page);
     await page.waitForTimeout(400);   // qua một nhịp vẽ hẹn lại
@@ -158,11 +162,72 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await settled(page);
     assert.match(await said(page), /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) .+: Lý do thử\.$/);
   }, setup));
-  // Người khác đổi đúng ngày này trước khi lệnh tới: ô hiện ngày của họ, câu báo nói ngày nào của dòng nào chưa lưu, như ngày phiếu.
-  const colleague = world => {
-    if (row.startsWith('trip')) world.trips.find(trip => trip.id === 13).event_date = '2026-09-25'; else world.legacy.find(item => item.id === 22).current.event_date = '2026-09-25';
+  // Ô ngày bị từ chối còn mở mà không có con trỏ: sổ vẫn vẽ số mới quanh nó. Trước đó sổ đứng số cũ tới khi đóng ô, và giá người khác vừa đổi bị ghi đè.
+  const priceAt = (page, id) => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`);
+  async function refusedBox(page, world) {
+    const move = await gate(page, path);
+    world.failNext = { error: 'INVALID', message: 'Lý do thử.' };
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    await priceAt(page, 12).focus();
+    move.open();
+    await settled(page);
+  }
+  async function typePrice(page, id, text) { await priceAt(page, id).focus(); await page.keyboard.type(text); await page.keyboard.press('Enter'); await settled(page); await page.waitForTimeout(400); }
+  const withThird = world => { setup?.(world); world.trips.push({ ...world.trips[0], id: 14, container: 'DEMU0000014', event_date: '2026-09-18' }); };
+  const reason = page => page.locator('.info-input + .cell-error').textContent();
+  test(`${name} bị từ chối còn mở, người khác đổi giá chuyến 14: sổ hiện giá mới, ô ngày còn nguyên chữ và lý do, vẫn sửa được`, async () => withPage(async ({ page, world }) => {
+    await refusedBox(page, world);
+    world.trips.find(trip => trip.id === 14).unit_price_vnd = '99000000';
     world.version += 1;
-  };
+    await typePrice(page, 12, '45500000');
+    assert.deepEqual([await priceAt(page, 14).innerText(), await boxes(page), await reason(page)], ['99.000.000', [[row, '20/08/2026', false]], 'Lý do thử.']);
+    await typePrice(page, 12, '45500000');
+    assert.deepEqual([12, 14].map(id => world.trips.find(trip => trip.id === id).unit_price_vnd), ['45500000', '99000000']);
+    assert.deepEqual(await boxes(page), [[row, '20/08/2026', false]]);
+    await page.locator('.info-input').focus();
+    await page.keyboard.press('Enter');
+    await agree(page);
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual([date(world), await page.locator('.info-input,.move-ask').count()], [NEW, 0]);
+  }, withThird));
+  test(`${name} bị từ chối còn mở, người khác đổi đúng ngày đó, sổ đã vẽ lại: gửi lại từ ô này thì không ghi đè`, async () => withPage(async ({ page, world }) => {
+    await refusedBox(page, world);
+    colleague(world);
+    await typePrice(page, 12, '45500000');
+    await typePrice(page, 12, '45500000');
+    assert.deepEqual(await boxes(page), [[row, '20/08/2026', false]]);
+    await page.locator('.info-input').focus();
+    await page.keyboard.press('Enter');
+    await agree(page);
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual([date(world), moves(world), await page.locator('.info-input,.move-ask').count()], ['2026-09-25', 1, 0]);
+    assert.equal(await cell(page, row).textContent(), '25/09/2026');
+    assert.match(await said(page), /Chưa lưu .*20\/08\/2026.*Sổ vừa thay đổi/);
+  }, withThird));
+  test(`${name} bị từ chối còn mở mà người khác xóa dòng đó: câu báo nói ngày nào chưa lưu`, async () => withPage(async ({ page, world }) => {
+    await refusedBox(page, world);
+    (row.startsWith('trip') ? world.trips.find(trip => trip.id === 13) : world.legacy.find(item => item.id === 22).current).deleted = true;
+    world.version += 1;
+    await typePrice(page, 12, '45500000');
+    assert.equal(await page.locator(`tr[data-row="${row}"]`).count(), 0);
+    assert.match(await said(page), /Chưa lưu ngày "20\/08\/2026" của \S.*: dòng này không còn trong bảng đang hiện\./);
+  }, withThird));
+  if (!setup) test(`${name} gõ sai còn mở, người khác đổi giá chuyến 14: sổ hiện giá mới, ô ngày còn nguyên chữ và lý do`, async () => withPage(async ({ page, world }) => {
+    await cell(page, row).click();
+    await page.locator('.info-input').fill('20/08/20260');
+    await priceAt(page, 12).focus();
+    const why = await reason(page);
+    world.trips.find(trip => trip.id === 14).unit_price_vnd = '99000000';
+    world.version += 1;
+    await typePrice(page, 12, '45500000');
+    assert.ok(why);
+    assert.deepEqual([await priceAt(page, 14).innerText(), await boxes(page), await reason(page)], ['99.000.000', [[row, '20/08/20260', false]], why]);
+  }, withThird));
+  // Người khác đổi đúng ngày này trước khi lệnh tới: ô hiện ngày của họ, câu báo nói ngày nào của dòng nào chưa lưu, như ngày phiếu.
   for (const lost of [false, true]) test(`${name}, ${lost ? 'chuyển mà mất mạng rồi Thử lại' : 'lệnh chuyển đang đi'} thì gặp sổ đã đổi: ô đóng, hiện ngày trong sổ, câu báo nói đúng ngày và dòng`, async () => withPage(async ({ page, world }) => {
     const move = lost ? null : await gate(page, path);
     if (lost) await page.route(`**${path}`, route => route.abort('failed'), { times: 1 });
