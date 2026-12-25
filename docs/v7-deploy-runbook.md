@@ -4226,6 +4226,27 @@ Release mới trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
 khác 8%: khi đó sửa tiến, không lùi.
 
+## Bỏ VAT của riêng một chuyến (VAT-MOT-CHUYEN-01) — nâng DB đang có
+
+[Quyết định](decisions/vat-mot-chuyen-01.md), [spec](../specs/v7-so-vat.md#bỏ-vat-của-riêng-một-chuyến-vat-mot-chuyen-01). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.sql`, chạy sau `2026-12-23-v7-vat-tung-khoan.sql` và `2026-12-23-v7-theo-booking.sql`:
+bảng `vat_skip_rev`, hàm `_vat_skip`, lệnh `set_row_vat` (`EXECUTE` cho `sokhach_app`), thay thân `_trip_vat`, `v_charge_computed`,
+`_vat_by_set`, `preview_customer_vat`, `get_ledger`, `get_ledger_stamp`, `_safety_fingerprints`.
+
+**Không đổi tiền.** Cuối file so từng dòng với số trước khi chạy, lệch thì cả lượt bị hủy (`VAT_AMOUNT_CHANGED`). Không phân bổ lại, không đổi
+version sổ, không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới chạy như cũ. Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): ghi lại tổng nợ và từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Đối soát**: tổng nợ và từng tháng của mọi sổ trùng trước và sau, tới từng đồng.
+4. **Kiểm từ PC** (chỉ đọc): chuột phải ở ô VAT của một chuyến trong tháng có VAT thì thấy mục "Không tính VAT chuyến này". Không bấm trên sổ thật.
+5. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số tiền.
+
+Rollback: `2026-12-25-v7-vat-mot-chuyen.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SKIP_IN_USE` khi đã có chuyến từng bỏ VAT:
+khi đó sửa tiến, không lùi.
+
 ## Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) — nâng DB đang có
 
 Người dùng chốt 23/12/2026 ([quyết định](decisions/giu-ghi-chu-phi-01.md)). Migration
