@@ -39,10 +39,10 @@ ASIDE = frozenset(["rồi", "roi", "đó", "do", "đấy", "ấy", "vậy", "nh�
 CODE = re.compile(r"[0-9]{3}")   # số của mã HTH, người hỏi hay gõ trơn
 BOOK_ID = re.compile(r"(?:so|ma|ma so|so ma)\s+(\d{1,9})")
 # Bỏ dấu thì "đưa", "nhận", "buổi" trùng "dừa", "nhãn", "bưởi". Gõ dấu khác thì không phải mặt hàng. Gõ không dấu thì chỉ tính là mặt hàng khi
-# hai chữ liền sau cho thấy rõ (`TWIN_GOODS`): hết ý, hỏi nợ, cảng/bộ. Chữ đi sau "đưa" thì vô kể ("dua 50tr chua", "dua ck chua"), nên còn lại
-# là chưa rõ và mang thêm dấu ' để không khớp vào mặt hàng (phiên review PR 1173, 25/12/2026).
+# chữ liền sau cho thấy rõ (`TWIN_GOODS`): hết ý hay hỏi nợ, có thể qua chữ cảng/bộ. Chữ đi sau "đưa" thì vô kể ("dua 50tr chua", "dua bo chung tu
+# chua", "dua di cang"), nên còn lại là chưa rõ và mang thêm dấu ' để không khớp vào mặt hàng (phiên review PR 1173, 25/12/2026).
 TWINS = {"dua": "dừa", "nhan": "nhãn", "buoi": "bưởi"}
-TWIN_GOODS = re.compile(r"$|no$|no (?:bao|nhieu)$|con (?:no|bao)$|(?:bo|cang)(?: |$)|(?:duong|di|hang) (?:bo|cang)$|duong bien$")
+TWIN_GOODS = re.compile(r"(?:(?:(?:duong )?(?:bo|cang)|duong bien)(?: |$))?(?:$|no$|(?:no|con) bao nhieu|no nhieu|con no)")
 BREAK = re.compile(r"[,;?!\n，。、；？！]|\.(?=\s|$)")   # hết một ý: chữ phía bên kia không thuộc tên
 # Chữ hỏi nợ model đưa cả vào làm tên ("CONG NO 907 SAU RIENG NO BAO NHIEU"), ở đầu và ở cuối; "bảo", "nở" là chữ của tên.
 ASK = {"cong": "công", "no": "nợ", "con": "còn", "bao": "bao", "nhieu": "nhiêu"}
@@ -54,14 +54,14 @@ MAX_NEAR = 6
 
 def _pairs(text: object, *, label: bool = False) -> list[tuple[str, str]]:
     """(từ bỏ dấu, từ như người hỏi gõ) theo thứ tự; từ, số, mã liền ("hth207") và cụm chữ Hán. "đưa" thành "dua'" (`TWINS`).
-    `label`: tên sổ hay câu của bot, không có "đưa", "nhận" gõ thiếu dấu."""
+    `label`: tên sổ hay câu của bot, không có "đưa", "nhận" gõ thiếu dấu; câu của người hỏi thì không dùng."""
     raw = unicodedata.normalize("NFC", str(text or "").lower())
     plain = "".join("d" if ch == "đ" else unicodedata.normalize("NFD", ch)[0] for ch in raw)   # mỗi ký tự một ký tự: giữ vị trí
     out = []
     for found in TOKEN.finditer(plain):
         word, typed = found[0], raw[found.start():found.end()]
         if word in TWINS and typed != TWINS[word]:
-            after = TOKEN.findall(BREAK.split(plain[found.end():], maxsplit=1)[0])[:2]
+            after = TOKEN.findall(BREAK.split(plain[found.end():], maxsplit=1)[0])[:5]
             if not typed.isascii() or not (label or after[:1] == [word] or TWIN_GOODS.match(" ".join(after))):
                 word += "'"
         out.append((word, typed))
@@ -203,7 +203,8 @@ def find(query: object, rows: list[dict]) -> tuple[list[tuple[dict, str, int]], 
     query = " ".join(typed for _, typed in kept)
     books = [Book(row) for row in rows]
     whole = tokens(query, label=True)
-    if any(whole in book.labels for book in books):   # gõ đúng nguyên một nhãn: chữ trong nhãn không phải "đưa", "nhận" thiếu dấu
+    # Gõ đúng nguyên một nhãn thì chữ trong nhãn không phải "đưa" thiếu dấu, trừ khi "đưa" đứng cuối vì "bao nhieu" vừa bị bỏ.
+    if not asked[-1].endswith("'") and any(whole in book.labels for book in books):
         asked = whole
     code = _code_and_goods(asked)
     full: list[tuple[Book, list[str]]] = []
@@ -338,13 +339,13 @@ def agreed(question: object, name: object, rows: list[dict], before: object, rep
     return found[0] if Book(row).covers(asked) is not None or _span(tokens(before), name) is not None else None
 
 
-def typed(name: object, question: object, *before: object) -> bool:
-    """Tên model đưa vào `tim_khach` có đủ trong câu hỏi hay các lượt trước (`before`) không: chữ tên riêng, mã, chữ Hán, và mặt hàng, cảng/bộ (viết khác cũng
-    được: "sr" là sầu riêng). Model tự sửa hay tự thêm chữ ("208" thành "207") thì không: sổ tìm ra phải hỏi lại."""
+def typed(name: object, question: object, *before: object, asked_before: tuple = ()) -> bool:
+    """Tên model đưa vào `tim_khach` có đủ trong câu hỏi hay các lượt trước (`before`: câu bot, `asked_before`: câu người hỏi) không: chữ tên riêng,
+    mã, chữ Hán, và mặt hàng, cảng/bộ (viết khác cũng được: "sr" là sầu riêng). Model tự sửa hay tự thêm chữ ("208" thành "207") thì không: sổ tìm ra phải hỏi lại."""
     parts, asked = tokens(name), tokens(question)
     if any(word in parts and f"{word}'" in asked and word not in asked for word in TWINS):
         return False   # câu hỏi nói "đưa": chữ "dừa" bot kể ở câu trước không phải lời người hỏi
-    heard = [*asked, *(word for text in before for word in tokens(text, label=True))]
+    heard = [*asked, *(word for text in asked_before for word in tokens(text)), *(word for text in before for word in tokens(text, label=True))]
     whole = "".join(heard)
     own = [*_core(parts), *(re.sub(r"^[ht]th", "", part) for part in parts if not (part.isascii() and part.isalpha()))]
     return all(part in whole for part in own) and _kinds(parts) <= _kinds(heard)

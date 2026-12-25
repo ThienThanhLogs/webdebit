@@ -36,7 +36,7 @@ class BookGate:
         picked = chon_so.agreed(self.raw, name, rows, *(self.history[-1] if self.history else ("", "")))
         if picked is not None:
             return {"ten": name, tools.AGREED: picked}
-        heard = chon_so.typed(name, self.raw, *(text for turn in self.history for text in turn))
+        heard = chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
         return {"ten": chon_so.widen(self.raw, name, rows)[:100], **({} if heard else {tools.GUESSED: True})}
 
     def seen(self, name: str, result: dict) -> None:

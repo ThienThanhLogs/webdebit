@@ -764,10 +764,11 @@ các câu Zalo là 8 giây), và sổ do model tự chọn. Claude nêu ba nguy�
    Kết quả rỗng cũng trả `can_chon` = true, vì lời dặn của bot coi false là "đã chắc, trả lời luôn".
 3. **Hỏi nợ thì chỉ nói nợ.** Kỹ năng Hermes `no-mot-khach` còn câu mẫu "nợ → quá hạn → lần trả cuối", trái mục [Siêu gọn](#siêu-gọn--đã-chốt-12122026).
 
-Phiên review riêng (`SUA-LOI-01`) chặn hai bản đầu. Bản một: "954 đưa bao nhiêu rồi" bị đọc là "954 dừa" và ra thẳng sổ dừa, vì tên so theo chữ
+Phiên review riêng (`SUA-LOI-01`) chặn ba bản đầu. Bản một: "954 đưa bao nhiêu rồi" bị đọc là "954 dừa" và ra thẳng sổ dừa, vì tên so theo chữ
 bỏ dấu. Trước đó chỉ mã thì không bao giờ chắc nên lỗi này không lộ; gõ tên khách kèm "đưa" thì `main` đã sai như vậy từ trước. Bản hai liệt kê các
-chữ đi sau "đưa", nhưng liệt kê không hết ("954 dua 50tr chua"). Nay làm ngược lại: "dua", "nhan", "buoi" gõ không dấu chỉ tính là mặt hàng ở vài chỗ
-chắc chắn, còn lại hỏi. Cũng không lấy mặt hàng bên kia dấu phẩy ("tổng nợ sầu riêng, 907 còn nợ bao nhiêu").
+chữ đi sau "đưa", nhưng liệt kê không hết ("954 dua 50tr chua"). Bản ba làm ngược lại: "dua", "nhan", "buoi" gõ không dấu chỉ tính là mặt hàng ở vài chỗ
+chắc chắn, còn lại hỏi; nhưng một chỗ chắc quá rộng: "bo" cũng là chữ đầu của "bộ chứng từ" ("955 nhan bo chung tu chua"). Nay sau cảng/bộ phải
+hết ý hay là chữ hỏi nợ. Cũng không lấy mặt hàng bên kia dấu phẩy ("tổng nợ sầu riêng, 907 còn nợ bao nhiêu").
 
 Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
 
@@ -775,9 +776,10 @@ chắc chắn, còn lại hỏi. Cũng không lấy mặt hàng bên kia dấu p
 | --- | --- |
 | Gõ mã kèm mặt hàng, cả 261 sổ (170 cặp) | Ra thẳng 155, không nhầm sổ nào, 15 hỏi lại; trước đây không cặp nào ra thẳng |
 | Tên hay mã kèm sáu kiểu câu "đưa", "nhận", "buổi", có dấu và không dấu (5.136 câu) | Không câu nào chắc hơn khi chỉ gõ tên hay mã đó |
-| Gõ tên sổ theo sáu cách | Y như trước, trừ một sổ: gõ cả tên lẫn mặt hàng thì nay hỏi lại. "TRUC DUA BAO NHIEU" (không có chữ "no") cũng hỏi lại |
+| Gõ tên sổ theo sáu cách | Không sổ nào nhầm thêm. Hai sổ đổi khi gõ cả tên lẫn mặt hàng: một nay hỏi lại, một vẫn hỏi lại nhưng gợi ý ít sổ hơn |
+| Tên có "dua", "nhan", "buoi" gõ không dấu, chữ sau không hỏi nợ ("TRUC DUA BAO NHIEU", "cong no truc dua thang nay") | Nay hỏi thừa một lần, lời hỏi còn nói chưa thấy đúng tên: phiên review đếm 13 trong 319 tên. Gõ có dấu hay thêm "no" thì trả lời luôn |
 | 1.185 cuộc hỏi Hermes còn lưu | 31 cuộc có lần tìm rỗng, chỉ câu này sau đó mở một sổ chưa ai xác nhận; 84 cuộc có lần tìm chưa chắc, không cuộc nào mở sổ ngoài kết quả: chặn không vướng câu thường |
-| Hỏi bằng bộ cũ (Sonnet 5.5), 14 câu | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
+| Hỏi bằng bộ cũ (Sonnet 5.5), 28 câu qua ba lượt | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
 
 Chưa chặn bằng code: sau khi tìm rỗng, model vẫn đọc được số ngay trong danh sách nợ mà không mở sổ; hiện chỉ có `goi_y` dặn không tự chọn. Phiếu thu nháp
 trên trang Hỏi đáp cũng vậy, nhưng người dùng xem lại tên sổ rồi mới bấm Ghi. Hermes chỉ nhận câu mẫu mới sau khi cài lại container.

@@ -181,7 +181,16 @@ class PaidIsNotCoconutTest(unittest.TestCase):
                                       ("954 dua em bao nhieu roi", ("954", "954 dua"), {18, 19}), ("954 dua ck chua", ("954", "954 dua"), {18, 19}),
                                       ("954 dua no chua", ("954", "954 dua"), {18, 19}), ("954 dua con thieu bao nhieu", ("954", "954 dua"), {18, 19}),
                                       ("955 nhan 3 cont", ("955", "955 nhan"), {20, 21}), ("961 buoi sang tra chua", ("961", "961 buoi"), {22, 23}),
-                                      ("961 buổi sáng trả chưa", ("961", "961 buổi", "961 bưởi"), {22, 23})):
+                                      ("961 buổi sáng trả chưa", ("961", "961 buổi", "961 bưởi"), {22, 23}),
+                                      # "bo", "cang" cũng là chữ đầu của "bộ chứng từ", "hàng cảng chưa" (review lần ba).
+                                      ("955 nhan bo chung tu chua", ("955", "955 nhan"), {20, 21}), ("955 nhan hang cang chua", ("955", "955 nhan"), {20, 21}),
+                                      ("954 dua bo chung tu chua, con no bao nhieu", ("954", "954 dua", "LUMA 954"), {18, 19}),
+                                      ("954 dua di cang chua", ("954", "954 dua"), {18, 19}), ("954 dua cang 2 cont", ("954", "954 dua"), {18, 19}),
+                                      ("954 dua hang cang bao nhieu cont", ("954", "954 dua"), {18, 19}), ("955 nhan duong bien chua", ("955", "955 nhan"), {20, 21}),
+                                      ("954 dua di cang, con no bao nhieu", ("954", "954 dua"), {18, 19}), ("955 nhan hang cang con no bao nhieu", ("955",), {20, 21}),
+                                      ("954 dua no bao gio", ("954", "954 dua"), {18, 19}), ("954 dua con bao em chua", ("954", "954 dua"), {18, 19}),
+                                      ("LUMA 954 DUA BAO NHIEU", ("LUMA 954", "LUMA 954 DUA", "LUMA 954 DUA BAO NHIEU"), {18, 19}),
+                                      ("LUMA 954 đưa bao nhiêu", ("LUMA 954", "LUMA 954 đưa bao nhiêu"), {18, 19})):
             for name in names:
                 with self.subTest(question=question, name=name):
                     found, sure = search(model.BookGate(question), name)
@@ -196,10 +205,18 @@ class PaidIsNotCoconutTest(unittest.TestCase):
                 self.assertFalse(search(model.BookGate(question, history), "954 dừa")[1])
         self.assertEqual(search(model.BookGate("cái dừa", history), "954 dừa"), ([18], True))
 
+    def test_paid_in_an_earlier_question_is_not_a_fruit_in_the_next_one(self):
+        """Câu trước hỏi "đã đưa 50 triệu chưa"; câu sau "còn nợ bao nhiêu" mà model đưa "954 dua" thì vẫn chưa rõ sổ nào."""
+        self.assertFalse(search(model.BookGate("con no bao nhieu", [("954 dua 50tr chua", "Sổ nào?")]), "954 dua")[1])
+        self.assertEqual(search(model.BookGate("con thang truoc", [("954 dua no bao nhieu", "Còn nợ 5 triệu.")]), "954 dua"), ([18], True))
+
     def test_a_ledger_named_with_plain_letters_is_still_found_by_its_whole_name(self):
         rows = [book(1, "KEPO -DUA 949", None, "Dừa"), book(2, "KEPO - SR", None, "Sầu riêng")]
         self.assertEqual([(row["id"], sure) for found, sure in [chon_so.find("KEPO -DUA 949", rows)] for row, _, _ in found], [(1, True)])
         self.assertEqual(chon_so.agreed("đúng", "KEPO", rows, "kepo hn", "Không thấy đúng tên đó. Sổ KEPO -DUA 949 (mã 1)?"), 1)
+        self.assertFalse(chon_so.find("KEPO đưa 949", rows)[1])
+        by_road = [book(1, "LUMA 954 - DỪA", "LUMA 954", "Dừa", "BO"), book(2, "LUMA 954 - SR", "LUMA 954", "Sầu riêng", "BO")]
+        self.assertTrue(chon_so.find("954 dua duong bo no bao nhieu", by_road)[1])
         rows = [book(1, "KEPO -DUA", None, "Dừa"), book(2, "KEPO - SR", None, "Sầu riêng")]
         self.assertTrue(chon_so.find("KEPO -DUA Dừa", rows)[1])   # tên sổ kèm mặt hàng: nói hai lần cùng một thứ
         # câu của bot: chữ sau tên sổ không làm "DUA" thành "đưa"
@@ -216,7 +233,8 @@ class PaidIsNotCoconutTest(unittest.TestCase):
         for question, name, ident in (("954 dừa bao nhiêu", "954", 18), ("954 DUA NO BAO NHIEU", "954", 18), ("CONG NO 954 DUA", "CONG NO 954 DUA", 18),
                                       ("955 nhãn nợ nhiêu", "955 nhãn", 20), ("955 nhan con no khong", "955", 20), ("luma dua no bao nhieu", "luma", 18),
                                       ("954 dua cang con bao nhieu", "954", 18), ("954 dua, 955 mit no bao nhieu", "954", 18), ("961 buoi", "961", 22),
-                                      ("954 dua duong bien no nhieu khong", "954", 18)):
+                                      ("954 dua duong bien no nhieu khong", "954", 18), ("954 dua cang", "954", 18),
+                                      ("954 dua duong bien no bao nhieu", "954", 18), ("954 dua cang con no thang nao", "954", 18), ("954 dua no", "954 dua no", 18)):
             with self.subTest(question=question):
                 self.assertEqual(search(model.BookGate(question), name), ([ident], True))
 
