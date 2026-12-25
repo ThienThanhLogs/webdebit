@@ -283,6 +283,20 @@ test('chạm màn: ngón tay đặt xuống nút Chuyển trước nửa giây, 
   await tap(1500, 1560);
   await movedTo8(page, world);
 }));
+test('chạm màn: ngón tay đã đặt xuống trước khi câu hỏi hiện, nhấc lên trên nút Chuyển: chưa phải lời đồng ý', async () => withPage(async ({ page, world }) => {
+  const [x, y] = await askOnClock(page), cdp = await page.context().newCDPSession(page);
+  await page.keyboard.press('Enter');   // đóng câu hỏi đầu, chỉ để biết chỗ nút
+  await askMonth8(page, DATES['chuyến'].cell, null);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.keyboard.press('Enter');
+  await page.locator('.move-ask').waitFor();
+  await page.evaluate(() => { window.taps = []; document.addEventListener('click', event => window.taps.push(event.target.className), true); });
+  await questionAge(page, 60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.taps.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.taps), ['move-yes'], 'cú chạm tới đúng nút Chuyển');
+  await stillAsking(page, world);
+}));
 test('đang hỏi chuyển tháng mà quay lại ô ngày: câu hỏi đóng, gõ ngày khác thì hỏi lại theo ngày mới', async () => withPage(async ({ page, world }) => {
   await askMonth8(page, DATES['chuyến'].cell);
   await page.locator('.info-input').click();

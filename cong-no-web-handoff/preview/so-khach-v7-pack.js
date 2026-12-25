@@ -5487,7 +5487,7 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (from) for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal: watching.signal });
     const again = event => event.detail > 1 || event.detail === 1 && !moved;
     const shown = performance.now();
-    let early = false;
+    let early = settle > 0;   // chưa đặt tay xuống chính nút này thì chưa phải lời đồng ý
     // pointerdown: trên màn chạm, mousedown chỉ tới lúc nhấc ngón tay.
     yes.addEventListener('pointerdown', event => { early = event.timeStamp - shown < settle; });
     no.addEventListener('click', event => back(again(event)));
