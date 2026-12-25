@@ -19,7 +19,7 @@ const SoKhachV7Ctx = (() => {
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay paycell phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
     model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset paycell phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images note offset paycell pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
-    live: ['core', 'giá trị', 'debit edit entry head offset paycell presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
+    live: ['core', 'giá trị', 'debit edit entry fee head offset paycell presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset pin presence price ps sheet', 'mã khách của sổ đang mở'],
     escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay paycell phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
