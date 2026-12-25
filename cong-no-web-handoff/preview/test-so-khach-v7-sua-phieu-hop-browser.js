@@ -764,3 +764,87 @@ test('mở hộp khi thao tác trước đang mất mạng: hộp nói ngay và 
   assert.notEqual(await text(box(page).locator('.edit-due')), due);
   assert.match(await text(box(page).locator('.edit-due')), /81\.500\.000 .*80\.500\.000/, 'Còn nợ theo sổ vừa đọc lại');
 }));
+
+// ---- Hàng đợi ghi nền (HANG-DOI-GIU-SO-01) nhận cả ô gõ lúc lệnh khác đang chạy: ảnh và Lưu phải chờ được cả lúc đó ----
+// Vòng chờ mà quay không nghỉ thì trang đứng hẳn: trang phải trả lời trong 3 giây.
+const alive = async page => assert.ok(await Promise.race([page.evaluate(() => new Promise(done => { setTimeout(() => done(true), 50); })), new Promise(done => { setTimeout(() => done(false), 3000); })]), 'trang đứng');
+const isAdjust = url => url.pathname === '/api/v7/months/adjust';
+const typePrice = async page => {
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('4500000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+};
+
+test('ảnh bị trả "sổ vừa đổi", giá đang chờ sau ảnh, bấm Lưu lúc sổ đang đọc lại: trang không đứng, đủ cả ba', async () => withPage(async ({ page, world }) => {
+  const photo = later(), book = later();
+  let sends = 0, reading = false;
+  await page.route(isImages, async route => { if (sends++) return route.fallback(); await photo.done; return route.fulfill({ status: 409, json: { error: 'STALE_LEDGER', message: 'Lý do thử.' } }); });
+  await open(page);
+  await paste(page, 'red');
+  await until('ảnh đang gửi', () => sends === 1);
+  await box(page).getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  await typePrice(page);
+  await open(page);
+  await box(page).locator('.receipt-amount').fill('9000000');
+  await page.route(isBook, async route => { reading = true; await book.done; await route.fallback(); }, { times: 1 });
+  photo.release();
+  await until('đang đọc lại sổ', () => reading);
+  await save(page);
+  await alive(page);
+  book.release();
+  await gone(page);
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  assert.deepEqual([world.trips.find(trip => trip.id === 11).unit_price_vnd, world.receipts[0].amount_vnd, sends], ['4500000', '9000000', 2]);
+}));
+
+for (const answer of ['lưu được', 'bị từ chối', 'mất mạng']) test(`dán ảnh lúc ô giá còn đứng chờ sau điều chỉnh tháng, điều chỉnh ${answer}: trang không đứng, không mất giá hay ảnh`, async () => withPage(async ({ page, world }) => {
+  const adjust = later();
+  let sends = 0;
+  await page.route(isAdjust, async route => {
+    if (sends++) return route.fallback();
+    await adjust.done;
+    if (answer === 'mất mạng') return route.abort('connectionreset');
+    return answer === 'bị từ chối' ? route.fulfill({ status: 422, json: { error: 'ADJUSTMENT_INVALID', message: 'Lý do thử.' } }) : route.fallback();
+  });
+  await page.locator('.add-month-adjustment[data-month="2026-09-01"]').click();
+  await page.keyboard.type('+1000000');
+  await page.keyboard.press('Enter');
+  await until('điều chỉnh đang gửi', () => sends === 1);
+  await typePrice(page);
+  await open(page);
+  await paste(page, 'red');
+  await alive(page);
+  assert.deepEqual([world.images.length, sent(world).length], [0, 0], 'giá và ảnh đứng chờ');
+  adjust.release();
+  await alive(page);
+  if (answer === 'mất mạng') {
+    await said(page, 'Ảnh vừa dán chưa đính.');
+    await box(page).locator('.entry-retry').click();
+    await until('giá đã lưu', () => world.trips.find(trip => trip.id === 11).unit_price_vnd === '4500000');
+    await settled(page);
+    await box(page).locator('.receipt-amount').focus();
+    await paste(page, 'red');
+  }
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  assert.equal(world.trips.find(trip => trip.id === 11).unit_price_vnd, '4500000');
+}));
+
+test('dán ảnh lúc sổ đang đọc lại sau khi lưu giá: chờ đọc xong rồi gửi, không báo oan', async () => withPage(async ({ page, world }) => {
+  const book = later();
+  let reading = false;
+  await page.route(isBook, async route => { reading = true; await book.done; await route.fallback(); }, { times: 1 });
+  await typePrice(page);
+  await until('đang đọc lại sổ', () => reading);
+  await open(page);
+  await paste(page, 'red');
+  await alive(page);
+  assert.equal(world.images.length, 0);
+  book.release();
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  assert.deepEqual(sent(world).map(([path]) => path), ['trips/price', 'receipts/images']);
+}));

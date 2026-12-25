@@ -30,9 +30,9 @@
     if (!data || data.version === loadedVersion) return;
     loadedVersion = data.version;
     if (fromEarly) { fromEarly = false; return; }
-    loadList();
+    api.track(loadList());
   };
-  if (early) loadList(early);
+  if (early) api.track(loadList(early));
   async function loadList(first = null) {
     try {
       const url = `/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`;
@@ -196,8 +196,10 @@
   // Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán
   // lại thì dễ mất ảnh.
   async function send(pid, item, again = true) {
-    while (api.saving() || api.sending() || api.progress()?.running) await api.settle({ sheet: false });   // đang ghi lệnh khác: chờ xong rồi gửi
-    if (api.hasPending()) return { status: 'blocked' };
+    // Đang ghi lệnh khác: chờ xong rồi gửi. queueDone() lo cả ô còn đứng chờ trong hàng đợi, settle() lo lệnh không qua hàng đợi.
+    do { await api.queueDone(); await api.settle({ sheet: false }); } while (api.saving() || api.sending() || api.progress()?.running);
+    // Từ câu hỏi này tới pendingKey() không được có await: lệnh khác chen vào thì không đọc được khóa của ảnh, ảnh đã lưu lại báo là chưa.
+    if (api.notReady()) return { status: 'blocked' };
     const sending = submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 }), key = api.pendingKey();
     await sending;
     const outcome = key ? api.outcomeOf(key) ?? { status: 'unknown' } : { status: 'error' };

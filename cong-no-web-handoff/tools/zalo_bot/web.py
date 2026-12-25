@@ -459,6 +459,8 @@ class WebChannel:
             if kept is not None:
                 keep_previous(service, user.login, ctx, kept)
             service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
+        elif event.chat is None and result.outcome in cuoc.UNANSWERED:
+            service._history.setdefault(key, []).append((now, event.text, ""))
         spent = result.cost_nano_usd + read_cost
         used = getattr(answerer, "model", None)
         used = used if isinstance(used, str) and used else service.cfg.model   # bản giả trong test không có model

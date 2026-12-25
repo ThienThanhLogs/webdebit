@@ -80,7 +80,7 @@ class FakeKenh:
 
 
 def make_service(clock=lambda: NOW, answer=None, doc=None, loc=None):
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
     service = brain.Service(cfg, {"1111": OWNER}, core.Memory(), clock=clock,
@@ -111,7 +111,7 @@ def inbox(service, key):
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        self.store = anh_luu.Store(Path(tempfile.mkdtemp()) / anh_luu.DIR_NAME)
+        self.store = anh_luu.Store(Path(self.enterContext(tempfile.TemporaryDirectory())) / anh_luu.DIR_NAME)
         self.ref = anh_luu.ref_of("u-1111", "m1")
 
     def test_ref_hides_zalo_ids_and_is_stable(self):

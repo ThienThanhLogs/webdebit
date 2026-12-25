@@ -63,9 +63,13 @@ class FakeBridge extends EventEmitter {
   }
 }
 
+const folders = [];
+test.after(() => folders.forEach((folder) => fs.rmSync(folder, { recursive: true, maxRetries: 3 })));
+
 // `saved`: tài khoản ở account.json; `second`: tài khoản ở account-2.json.
 function setup(net, { saved = account(), second = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wechat-kenh-"));
+  folders.push(dir);
   if (saved) fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify(saved));
   if (second) fs.writeFileSync(path.join(dir, "account-2.json"), JSON.stringify(second));
   const bridge = new FakeBridge();

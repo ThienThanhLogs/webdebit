@@ -319,6 +319,18 @@ class CollectTests(Base):
         self.assertEqual([item for item in groups if item[1]], [("wechat", ["Không kiểm được phần bot WeChat (ValueError)."]),
                                                                 ("wechatdem", ["Bot WeChat: hôm nay 5 câu."])])
 
+    def test_viewer_photos_are_their_own_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 25/12/2026: lượt gắn ảnh của Zalo audit viewer là nhóm riêng; phép kiểm hỏng chỉ thành một dòng."""
+        for name in ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks"):
+            item = patch.object(dog, name, return_value=[])
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {name: lambda now: [] for name in ("safety", "offsite", "zalo_bot", "disk", "restore", "wal", "insurance", "staging", "all_jobs")}
+        broken = {"photos": lambda now: (_ for _ in ()).throw(KeyError("photos")), "zalo": lambda now: ["Máy Zalo im lặng."]}
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root, **rest, **NO_WECHAT, **broken)
+        self.assertEqual([item for item in groups if item[1]], [("zalo", ["Máy Zalo im lặng."]),
+                                                                ("anhzalo", ["Không kiểm được phần ảnh Zalo audit viewer (KeyError)."])])
+
     def test_disk_health_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
         """Bổ sung 3/12/2026: ổ cứng (SMART) báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
@@ -877,7 +889,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS) - dog.OWN_CHECK_ONLY)
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "baohiem": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main", "wechat": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "anhzalo": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main", "wechat": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
 
@@ -892,6 +904,13 @@ class RouteTests(unittest.TestCase):
         self.assertEqual((routes["zalo"], routes["baohiem"]), ("https://hc/zalo", "https://hc/bh"))
         _main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_BAOHIEM": "https://hc/bh"})
         self.assertEqual(routes, {"baohiem": "https://hc/bh"})
+
+    def test_viewer_photos_follow_zalo_until_they_have_their_own_check(self):
+        """Bổ sung 25/12/2026: lượt gắn ảnh lỗi có thể đỏ nhiều ngày; chưa có link riêng thì đi chung check Zalo, không có cả hai thì về check chính."""
+        env = {"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_ZALO": "https://hc/zalo"}
+        self.assertEqual(dog.ping_routes(env)[1]["anhzalo"], "https://hc/zalo")
+        self.assertEqual(dog.ping_routes({**env, "WEBDEBIT_ALERT_PING_URL_ANHZALO": "https://hc/anh"})[1]["anhzalo"], "https://hc/anh")
+        self.assertEqual(dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main"})[1]["anhzalo"], "https://hc/main")
 
     def test_staging_refresh_follows_backups_until_it_has_its_own_check(self):
         """Bổ sung 9/12/2026: nhóm bản thử chưa có link riêng thì đi chung check sao lưu, không có cả hai thì về check chính."""
@@ -913,7 +932,7 @@ class RouteTests(unittest.TestCase):
 
 
 ENV_KEYS = ("WEBDEBIT_ALERT_PING_URL", "WEBDEBIT_ALERT_PING_URL_TIEN", "WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_SAOLUU",
-            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM",
+            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ANHZALO",
             "WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_MAYPC", "WEBDEBIT_ALERT_PING_URL_WECHAT", "WEBDEBIT_ALERT_PING_URL_WECHAT_DEM")
 GROUPED = [("tien", ["Web báo lỗi (503)."]), ("tien", []), ("saoluu", []), ("luoi", ["Lưới: 1 sổ lệch."]), ("zalo", [])]
 

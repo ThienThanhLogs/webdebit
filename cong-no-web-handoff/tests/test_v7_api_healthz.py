@@ -314,8 +314,7 @@ class DeployAliveTest(unittest.TestCase):
     SCRIPT = ROOT.parent / "scripts" / "deploy" / "hao-release.sh"
 
     def run_deploy(self, healthz_code, restart_new_exit=0, check_code=200, failed=(), previous=None):
-        directory = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, directory, True)
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         releases, stubs = directory / "releases", directory / "bin"
         releases.mkdir()
         stubs.mkdir()

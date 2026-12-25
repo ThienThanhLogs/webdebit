@@ -133,6 +133,8 @@
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
+        // Đang gõ dở ô khác thì sổ chưa vẽ lại: tự đóng ô này, không thì sổ chờ nó mãi (paintWhenFree).
+        if (td.isConnected) savedInPlace(td, shownValue(field, after ? rowValues(kind, after)[field] : null));
         if (kind === 'trip' && after?.status === 'pending_review' && before?.status !== 'pending_review')
           showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[after.review_reason] ?? 'nghi trùng'}.`);
         if (before && after && monthKey(before.month) !== monthKey(after.month)) {
@@ -144,8 +146,7 @@
             ghosts.push({ kind, id, month: monthKey(before.month), to: monthKey(after.month), container: rowValues(kind, after).container, oldIso });
             moved.set(rowKey, monthKey(before.month));
           }
-          redraw();
-          showRow(rowKey);
+          if (redraw()) showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
         if (down) goDown(findMark(spot));
       };
@@ -355,6 +356,9 @@
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
+      let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
+      const leave = () => { moved = true; };
+      root.addEventListener('focusin', leave);
       // Phụ phí: mỗi chuyến một lệnh "đặt loại = số" như gõ ô cột riêng (fee-ui), không đụng khoản loại khác.
       const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
       const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
@@ -366,13 +370,14 @@
         write.disabled = false; write.textContent = label;
         if (cancel) cancel.disabled = false;
         showNotice(error.message); return;
-      } finally { pasteWriting = false; }
+      } finally { pasteWriting = false; root.removeEventListener('focusin', leave); }
       // Xong, dừng hay chưa rõ: khung không còn việc gì (đọc lại sổ lỗi thì khung còn trong DOM, đóng nốt để không kẹt).
       // Chưa rõ kết quả: tiêu điểm tới "Thử lại thao tác vừa gửi" ở đầu sổ.
       closePaste(false);
       if (api.lastOutcome()?.status === 'unknown') { root.querySelector('.retry-command')?.focus(); return; }
-      // Sổ đã đọc lại và vẽ lại (khung xem lại mất theo): tiêu điểm về ô đã dán vào.
-      findMark(back)?.focus();
+      // Sổ đã đọc lại và vẽ lại (khung xem lại mất theo): tiêu điểm về ô đã dán vào. Đang gõ ở ô khác thì để yên: kéo
+      // về đây là phần gõ nốt rơi vào ô giá này.
+      if (!moved) findMark(back)?.focus();
     });
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target.closest?.('.paste-review')) { event.preventDefault(); closePaste(); }
@@ -437,7 +442,7 @@
     };
     root.addEventListener('click', async event => {
       const go = event.target.closest('.ghost-go');
-      if (go) { showRow(go.dataset.row); return; }
+      if (go) { showRow(go.dataset.goRow); return; }
       const undo = event.target.closest('.ghost-undo');
       if (!undo) return;
       const ghost = ghosts[Number(undo.dataset.ghost)];
@@ -450,8 +455,7 @@
       ghosts.splice(ghosts.indexOf(ghost), 1);
       moved.delete(`${ghost.kind}-${ghost.id}`);
       showNotice('');
-      redraw();
-      showRow(`${ghost.kind}-${ghost.id}`);
+      if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);
     });
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.

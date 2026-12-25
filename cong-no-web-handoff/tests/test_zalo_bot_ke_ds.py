@@ -203,7 +203,7 @@ class AnswerTests(unittest.TestCase):
         script = [NS(stop_reason="tool_use", usage=usage, content=[NS(type="tool_use", id="u", name="danh_sach_khach", input={"toi_da": 2})]),
                   NS(stop_reason="end_turn", usage=usage, content=[NS(type="text", text="Các khách nợ:\n[[ke t1.khach]] {ten}: {no_vnd}")])]
         client = NS(messages=NS(create=lambda **_kwargs: script.pop(0)))
-        answerer = model.Answerer(client, model="claude-sonnet-5-5", effort="medium", budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+        answerer = model.Answerer(client, model="claude-sonnet-5-5", effort="medium", budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                   api=Api(debtors(4)), clock=lambda: NOW)
         out = answerer.answer(USER, "khách nào nợ")
         self.assertEqual((out.outcome, out.problems), ("answered", []))

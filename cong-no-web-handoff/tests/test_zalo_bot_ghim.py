@@ -46,7 +46,7 @@ OTHER = "fedcba9876543210"
 class RecipeTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
 
     def test_bot_loop_records_each_lookup_after_the_previous_ones(self):
         fewer = {**TABLE, "cot": TABLE["cot"][:2]}
@@ -64,7 +64,7 @@ class RecipeTests(unittest.TestCase):
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
         fake = FakeHermes(sessions, [([("no_khach", {"khach_id": 7}), ("dung_man", CARDS)], "{t1.ten} còn nợ {t1.no_vnd}.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW, http=fake)
         out = answerer.answer(ADMIN, "khách A nợ bao nhiêu", link_base="", screens=True)
         self.assertEqual(out.recipe, [("no_khach", {"khach_id": 7})])
@@ -95,7 +95,7 @@ class RecipeTests(unittest.TestCase):
 class WebPinTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                                  release_link=folder / "current", model="claude-haiku-5-5")
         self.now = [NOW]

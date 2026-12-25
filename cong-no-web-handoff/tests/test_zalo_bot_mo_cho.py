@@ -127,7 +127,7 @@ class BuildTests(unittest.TestCase):
 class LoopTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
 
     def answerer(self, client):
         return model.Answerer(client, model="claude-sonnet-5-5", effort="medium", budget=self.budget,
@@ -171,7 +171,7 @@ class HermesTests(unittest.TestCase):
         calls = [("tim_khach", {"ten": "khách A"}), ("mo_dung_cho", {"cho": ["t1"]}), ("mo_dung_cho", {"cho": ["t1.khach.0"]})]
         fake = FakeHermes(sessions, [(calls, "Bấm nút bên dưới để mở sổ {t1.khach.0.ten}.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW, http=fake)
         out = answerer.answer(ADMIN, "mở sổ khách A", link_base="", screens=True)
         self.assertEqual(out.outcome, "answered", out.problems)
@@ -184,7 +184,7 @@ OPEN = {"nhan": "Sổ KHACH AN · tháng 11/2026 · chuyến DEMU1234567", "link
 
 class WebTests(unittest.TestCase):
     def service(self, *answers):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                             release_link=folder / "current", model="claude-haiku-5-5")
         self.calls = []

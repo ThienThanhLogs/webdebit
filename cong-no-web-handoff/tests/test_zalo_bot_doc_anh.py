@@ -64,7 +64,7 @@ class DecodeTests(unittest.TestCase):
 
 class ReadTests(unittest.TestCase):
     def setUp(self):
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         self.image = doc_anh.Image("image/jpeg", B64)
 
     def test_one_structured_call_becomes_a_lookup_with_a_checked_amount(self):
@@ -122,7 +122,7 @@ class NoteAndPinTests(unittest.TestCase):
     def test_a_screen_built_from_an_image_read_cannot_be_pinned(self):
         answer = model.Answer("", "answered", man={"loai": "bang", "tieu_de": "Ảnh"}, screen_args={"loai": "bang"},
                               results=[doc_anh.result_of(READ)], recipe=[(doc_anh.NAME, {})])
-        pins = ghim.Store(Path(tempfile.mkdtemp()) / "ghim.json", clock=lambda: NOW)
+        pins = ghim.Store(Path(self.enterContext(tempfile.TemporaryDirectory())) / "ghim.json", clock=lambda: NOW)
         pins.remember("an", "0" * 16, ghim.recipe_of(answer))
         with self.assertRaises(ghim.PinError) as raised:
             pins.pin("an", "0" * 16, NOW)
@@ -146,7 +146,7 @@ class Broken:
 
 class WebTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current", model="claude-sonnet-5-5")
         self.budget = budget.Budget(self.dir / "budget.json", cap_usd=10)

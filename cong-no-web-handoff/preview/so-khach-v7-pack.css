@@ -416,7 +416,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-wide .dn4-table{display:block;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}.dn4-table:focus{outline:0}
 .dn4-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .dn4-table :is(th,td){height:34px;background:#fff;padding:0 clamp(8px,4vw - 44px,12px);border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}
-.dn4-table :is(th,td).cn-money{text-align:right}.dn4-table .is-long{min-width:150px;padding-block:4px;white-space:normal}
+.dn4-table :is(th,td).cn-money{text-align:right}.dn4-table .is-long{min-width:150px;padding-block:4px;white-space:normal}.dn4-table .is-extra td[colspan]{white-space:normal}
 .dn4-table :is(th,td):first-child{width:1%;padding-left:24px;color:var(--ink-3);text-align:right}.dn4-table :is(th,td):last-child{padding-right:24px}
 .dn4-table thead th{position:sticky;top:0;z-index:1;height:36px;border-color:var(--line);background:var(--col-head);color:var(--ink-2);font-size:13px;font-weight:600}.dn4-table thead .cn-money{white-space:normal}
 .dn4-table i{margin-left:6px;color:var(--ink-3);font-style:normal;white-space:nowrap}.dn4-table .is-extra td{background:var(--zebra)}
@@ -429,6 +429,17 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-thieu{padding:1px 8px;border:1px solid var(--warning-line);border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:400}
 .is-wide .dn4-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;min-height:40px;padding:8px 24px;border-top:1px solid var(--line);background:var(--zebra);color:var(--ink-2);font-size:13px}
 .dn4-foot b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.dn4-foot strong{margin-right:16px;color:var(--warning);font-weight:600}
+/* Nhiều tháng một trang (DEBIT-NHIEU-THANG-01): hai bảng tổng và ô còn nợ đứng trên bảng container, cùng cuộn. Chưa có bản in, chưa lọc kho. */
+.debit-panel .dn4-from[hidden],.debit-panel.is-many :is(.dn4-origin,.dn4-scope,.dn4-vat,.dn4-status){display:none}
+.is-wide .dn4-from.is-filter select{max-width:none}
+.dn4-gop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 48px;align-items:start;padding:12px 24px 16px}
+.dn4-gop :is(th,td){height:30px}.dn4-gop :is(th,td):is(:first-child,:last-child){position:static;width:auto;padding-inline:12px;color:var(--ink);text-align:left}
+.dn4-gop .cn-money:last-child{text-align:right}.dn4-gop thead th:is(:first-child,:last-child){color:var(--ink-2)}
+.dn4-gop tfoot td,.dn4-gop tfoot td:last-child{position:static;height:36px;border-top:1px solid var(--control-ink);color:var(--ink);font-size:14px;font-weight:600}
+.dn4-con-no{grid-column:2;display:flex;align-items:center;justify-content:space-between;margin:12px 0 0;padding:10px 12px;border-radius:var(--radius);background:var(--accent-soft);color:var(--control-ink);font-weight:600}
+.dn4-con-no b{font-size:22px;font-weight:700}
+.dn4-table .dn4-chuyen tfoot td:last-child{font-size:16px}
+.dn4-table .is-month td{border-color:var(--line);background:var(--zebra);color:var(--control-ink);font-weight:600}.dn4-table .is-month td:first-child{color:var(--control-ink);text-align:left}
 /* Tờ in: khi đang xem bảng gọn thì khung tờ vẫn được dựng (đo bề rộng cột cho file Excel) mà không hiện. */
 .is-wide .debit-body{position:absolute;top:0;left:0;flex:0 1 auto;width:1123px;height:300px;overflow:hidden;visibility:hidden;background:#fff}
 .is-wide.is-print .debit-body{position:static;width:auto;height:auto;min-height:0;visibility:visible}.is-wide .debit-preview{position:static;display:block}
@@ -2022,6 +2033,10 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .dn4 .debit-main{overflow:hidden}
   .dn4 .debit-body{order:-1;flex:none;height:170px;min-height:0;border-top:0;border-bottom:1px solid #c9d6e3}
   .dn4-side{width:auto;flex:1;border-right:0}
+  /* Nhiều tháng: phần tổng thay chỗ tờ in thu nhỏ, số còn nợ đứng đầu; từng container chỉ nằm trong file. */
+  .dn4.is-many .debit-body,.dn4-table .dn4-chuyen{display:none}
+  .dn4.is-many .dn4-table{display:block;order:-1;flex:none;max-height:45%;overflow:auto;border-bottom:1px solid var(--line)}
+  .dn4-gop{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}.dn4-gop :is(th,td){white-space:normal}.dn4-con-no{grid-column:1;order:-1;margin:0}
   .dn4-combo input{min-height:48px;font-size:16px}.dn4-opt{padding:11px 12px}
   .dn4-check{min-height:44px}.dn4-check input{width:22px;height:22px}
   .dn4-actions{padding:8px 12px 12px}.dn4-actions button{min-height:48px}
