@@ -6,7 +6,15 @@ from unittest import mock
 import test_zalo_bot_giau_so_khach as base
 from test_zalo_bot_model import final, tool_use
 from test_zalo_bot_tools import DATA
-from zalo_bot import cong_chon_so, doc_anh, man_truoc, model, ten_chua_ra, ten_khach, tra_truoc
+from zalo_bot import (
+    cong_chon_so,
+    doc_anh,
+    man_truoc,
+    model,
+    ten_chua_ra,
+    ten_khach,
+    tra_truoc,
+)
 
 STARS = [{"id": 9, "name": "KHACH B", "status": "active", "commodity": "Dừa"}, {"id": 5, "name": "SAO", "status": "active", "commodity": "Dừa"},
          {"id": 6, "name": "DUONG BO SAO", "status": "active", "commodity": "Dừa"}]
