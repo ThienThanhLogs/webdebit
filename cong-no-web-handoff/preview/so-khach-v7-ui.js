@@ -578,17 +578,22 @@
     // Tin sau thao tác: nổi ở góc (THONG-BAO-01). Còn lệnh chưa rõ kết quả thì câu vào băng đầu sổ cạnh nút Thử lại, không
     // nổi, vì đó là tình trạng phải xử lý chứ không phải tin đã xong.
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
+    // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
     function showNotice(value) {
-      const message = ctx.presenceStale ? ctx.presenceStale(value) : value;
+      const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
+      const lost = api.notSaved?.() ?? '', own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
+      const message = named(lost && !own.includes(lost) ? `${own} ${lost}`.trim() : own);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
-      if (api.hasPending() && !api.saving?.()) { pendingText = message; toast?.hide(); log('status'); }
+      toast?.keep?.('');
+      if (api.hasPending() && !api.saving?.()) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }
       else {
         pendingText = '';
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
-        if (message === 'Đã lưu.') toast?.hide(); else { toast?.show(message); log('notice'); }
+        if (message === 'Đã lưu.') toast?.hide(); else if (!lost) { toast?.show(message); log('notice'); }
       }
+      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => api.forgetNotSaved()) && !pendingText) log('notice');
       paintStatus();
     }
     // Danh sách khách về sau sổ thì vẽ lại từ bản đang có, không xóa ô đang gõ dở hay dòng hỏi đang mở.

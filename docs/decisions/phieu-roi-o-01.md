@@ -51,8 +51,8 @@ Không đổi quy tắc tiền, phân bổ, quyền, khóa tháng, lệnh gửi 
 
 - Chữ gõ dở không được giữ qua lần đóng tab: chọn rời trang là mất.
 - Câu hỏi đổi tháng của ngày chuyến chưa có hai chốt trên: tiêu điểm ở nút Chuyển, Enter hai lần là chuyển.
-- Lệnh phải chờ máy chủ gửi ngay sau một ô vừa bị từ chối (sửa giá rồi chuyển ngày chuyến, hủy phiếu…) vẫn được gửi như trước; chỉ lệnh chuyển
-  tháng của phiếu đã dừng lại.
+- Lệnh phải chờ máy chủ gửi ngay sau một ô vừa bị từ chối (sửa giá rồi chuyển ngày chuyến, hủy phiếu…): đã làm chung cho mọi lệnh ở
+  [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md) (4); lệnh chuyển tháng của phiếu dùng cùng cách, vẫn dừng với mọi lý do từ chối.
 - Dòng Điều chỉnh cả tháng gõ dở vẫn mất khi ô khác vừa lưu và sổ vẽ lại, như trước. Giữ sổ lại không vẽ thì số bị từ chối đứng trên màn như đã
   lưu, nên không làm cách đó.
 - Khung Ghi phiếu thu giữ cách cũ: đóng khung thì còn nháp, tải lại trang thì mất.

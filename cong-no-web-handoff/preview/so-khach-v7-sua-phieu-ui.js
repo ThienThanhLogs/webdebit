@@ -96,12 +96,12 @@
       let key;
       try {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
-        while (api.saving()) await api.queueDone();
+        const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
         const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
-        if (now && api.refusals() !== seen) {
+        if (now && !agreed) {
           close(); ctx.tellUnsaved(cell, input.value.trim(), dayHtml(dateText(now.date)));
           return;
         }

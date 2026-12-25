@@ -626,15 +626,16 @@ test('ngày thu sang tháng khác mà sổ vừa đổi: ô về ngày cũ, câu
   assert.ok((await noticeText(page)).startsWith(`Chưa lưu ${ASK['ngày thu']}: `), await noticeText(page));
 }));
 
-test('lệnh chuyển tháng chưa rõ kết quả, đang gõ ghi chú phiếu khác thì bấm Thử lại: ăn ngay lần bấm đầu', async () => withPage(async ({ page, world }) => {
+test('lệnh chuyển tháng chưa rõ kết quả, đang gõ ghi chú phiếu khác thì bấm Thử lại: ăn ngay lần bấm đầu, ghi chú đi sau', async () => withPage(async ({ page, world }) => {
   await page.route('**/api/v7/receipts/meta', route => route.abort('failed'), { times: 1 });
   await agreeToMove(page, 'PH-001');
   await settled(page);
   await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK gõ dở' });
   await page.locator('.retry-command').click({ delay: 60 });
   await settled(page);
-  assert.deepEqual(sent(world), [MOVED['ngày thu'].sent]);
-  assert.equal(await page.locator('.pay-row .unsaved').innerText(), 'Chưa lưu "CK gõ dở"');
+  // Trước HANG-DOI-GIU-SO-01 ghi chú bị chặn, phải gõ lại; nay xếp hàng sau lệnh đang chờ.
+  assert.deepEqual(sent(world), [MOVED['ngày thu'].sent, ['receipts/meta', { pid: 'PH-002', reference: 'CK gõ dở' }]]);
+  assert.equal(await page.locator('.pay-row .unsaved').count(), 0);
 }));
 
 // ---- 7. Việc khác trên màn không được đóng câu hỏi hay menu đang mở ----
