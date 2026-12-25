@@ -18,7 +18,9 @@
    - phần trăm phải trùng một tỉ lệ trong kết quả công cụ (công cụ `tinh`).
    Phần bot vừa điền từ trường tiền và tên được che trước khi kiểm; ngày, giờ dạng dd/mm/yyyy, hh:mm(:ss), yyyy-mm-dd cũng được che.
    Tên sổ có chữ số mà model gõ lại đúng như trường tên trong kết quả công cụ cũng được che (`name_patterns`, 4/12/2026), và số
-   thứ tự đầu dòng ("1. ", "2) ") không phải số liệu.
+   thứ tự đầu dòng ("1. ", "2) ") không phải số liệu. Từ 25/12/2026 cũng qua: ngày đầu của khoảng ngày ("21–25/12", `_day_ranges`),
+   và số tới 3 chữ số trong ngoặc kép mà cả cụm là chữ người hỏi gõ (`_echoes`). Hai chỗ đó không áp cho số có đơn vị tiền, số nhóm
+   chữ số, số từ 4 chữ số, hay số đứng ngay sau chữ nói về tiền ("nợ", "trả", "thu"…).
 
 Giới hạn (spec Phần 4): bộ kiểm chặn số không có nguồn, không bắt được số thật đặt sai chỗ khi model chọn sai trường; dòng
 "Sổ: …" và "Kỳ: …" bot tự thêm (model.py) để người đọc thấy số đó của sổ nào, kỳ nào.
@@ -67,6 +69,13 @@ RANGE_AFTER = re.compile(r"\s*(?:[-–—]|den|toi)\s*\d{1,3}(?![\d.,])")
 COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo|mung|luc|\d\s*gio)\s*$")
 # "hạng 11–19", "top 11 - 19": số cuối khoảng thứ hạng (16/12/2026 số 19 bị bắt, câu thành "Chưa chắc số này"). Chỉ thứ hạng.
 RANK_RANGE_BEFORE = re.compile(r"(?<![a-z])(top|hang)\s*\d{1,3}\s*(?:[-–—]|den|toi)\s*$")
+# Ngày đầu của khoảng ngày viết gọn: "(21–25/12)", "từ 21 đến 25/12". Viết rời thì phải có chữ mở đầu: "nợ 12 – 25/12 trả" không phải.
+DAY_RANGE = re.compile(r"(?<![\w.,/:–—-])(\d{1,2})(\s*[-–—]\s*|\s+(?:den|toi)\s+(?:ngay\s+)?)(?=(\d{1,2})/(\d{1,2})(?!\d))")
+DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
+# Chữ ngay trước một số làm số đó thành số tiền dù không có đơn vị ("còn nợ 900").
+MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
+                          r"toi|den|xap xi)\W*$")
+QUOTED = re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]')
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 # Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
@@ -392,12 +401,35 @@ def _decimal(text: str) -> Decimal | None:
         return None
 
 
+def _day_ranges(masked: str) -> list[tuple[int, int]]:
+    """Chỗ của ngày đầu trong "21–25/12", "từ 21 đến 25/12/2026". Phải là hai ngày tăng dần của một tháng và không dính tới tiền."""
+    fold = "".join(_fold_char(ch) for ch in masked)
+    found = []
+    for match in DAY_RANGE.finditer(fold):
+        date = DATE.match(masked, match.end())
+        if date is None or AMOUNT_AFTER.match(masked, date.end()):
+            continue
+        if len(match.group(2)) > 1 and not DAY_LEAD.search(fold[max(match.start() - 12, 0):match.start()]):
+            continue
+        if 1 <= int(match.group(1)) < int(match.group(3)) <= 31 and 1 <= int(match.group(4)) <= 12:
+            found.append(match.span(1))
+    return found
+
+
+def _echoes(fold: str, question: str) -> list[tuple[int, int]]:
+    """Các cụm trong ngoặc kép mà người hỏi gõ nguyên văn (không kể dấu, hoa thường): 'không có sổ nào khớp "907 chuoi"'."""
+    asked = f" {' '.join(re.findall(r'\w+', ''.join(_fold_char(ch) for ch in question)))} "
+    return [match.span(1) for match in QUOTED.finditer(fold)
+            if (words := " ".join(re.findall(r"\w+", match.group(1)))) and f" {words} " in asked]
+
+
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:
     """Chữ thường, chữ số ASCII; thay phần bot vừa điền và các ngày, giờ bằng khoảng trắng cùng độ dài."""
     chars = [unicodedata.normalize("NFKC", ch).lower() if len(unicodedata.normalize("NFKC", ch)) == 1 else "_" for ch in text]
     for start, end in spans:
         chars[start:end] = " " * (end - start)
     masked = "".join(chars)
+    masked = _blank(masked, _day_ranges(masked))
     # Ngày ngay trước đơn vị tiền ("12/11 triệu") không phải ngày: để bộ kiểm thấy số.
     return DATE.sub(lambda m: m.group(0) if AMOUNT_AFTER.match(masked, m.end()) else " " * len(m.group(0)), masked)
 
@@ -454,9 +486,9 @@ def _numbers(low: str, fold: str) -> list[_Number]:
 
 def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set[int], *,
           signed: set[int] | None = None, percents: set[Decimal] | None = None,
-          names: Iterable[re.Pattern[str]] = ()) -> list[Problem]:
+          names: Iterable[re.Pattern[str]] = (), question: str = "") -> list[Problem]:
     """Các số gõ tay không có nguồn trong `text` đã điền, theo thứ tự xuất hiện. Rỗng là qua. `names`: tên sổ có chữ số
-    (`name_patterns`) được che như phần bot điền."""
+    (`name_patterns`) được che như phần bot điền. `question`: câu người hỏi, chỉ để nhận ra chữ của họ được nhắc lại (`_echoes`)."""
     low = _masked(text, spans)
     fold = "".join(_fold_char(ch) for ch in low)
     # Tên ngay trước đơn vị tiền ("KHO 402 đ") không che: số trong tên không được mượn làm số tiền.
@@ -474,6 +506,7 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
         found.extend((position, problem) for problem in problems)
 
     items = _numbers(low, fold)
+    echoes = _echoes(fold, question)
     for word in SCALE_WORD.finditer(low):
         if not any(item.start <= word.start() < item.end for item in items):
             add(word.start(), [Problem("amount_in_words", text[max(word.start() - 24, 0):word.end()].strip())])
@@ -496,6 +529,8 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
         if value is not None and value in numbers:
             continue
         if _list_mark(fold, item):
+            continue
+        if any(start <= item.start and item.end <= end for start, end in echoes) and not MONEY_BEFORE.search(fold[max(item.start - 12, 0):item.start]):
             continue
         span = RANGE_AFTER.match(fold, item.end)
         after = span.end() if span else item.end
@@ -551,8 +586,8 @@ def typed_amounts(text: str) -> set[int]:
             if (item.currency or item.grouped) and item.value == item.value.to_integral_value()}
 
 
-def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object]) -> list[Problem]:
+def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object], question: str = "") -> list[Problem]:
     """Gọn cho model.py: gom giá trị từ kết quả công cụ rồi kiểm."""
     results = list(results)
     money, numbers, signed, percents = _collect(results)
-    return check(text, spans, money, numbers, signed=signed, percents=percents, names=name_patterns(results))
+    return check(text, spans, money, numbers, signed=signed, percents=percents, names=name_patterns(results), question=question)

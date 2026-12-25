@@ -202,6 +202,9 @@ BOOK_NOTE = ("Dòng \"Sổ đã nói\" dưới một lượt là sổ (mã) và 
 GROUP_NOTE = ("Đây là nhóm nhiều người dùng chung; mỗi lượt ghi người hỏi trong [ ]. Câu hỏi mới do [{asker}] hỏi: \"khách đó\", "
               "\"như trên\" là khách trong lượt gần nhất của chính [{asker}].")
 FOLLOW_MARK = " (câu đang được hỏi tiếp)"
+UNANSWERED = "(bot chưa trả lời được câu này)"   # lượt lưu với câu đáp rỗng (cuoc.UNANSWERED)
+UNANSWERED_NOTE = (f"Lượt có \"{UNANSWERED}\" vẫn đang chờ: câu hỏi mới chỉ bổ sung cho câu đó (thêm một mã, một tên, một tháng) thì trả lời "
+                   "câu đó với phần bổ sung; câu hỏi mới là chuyện khác thì bỏ qua lượt ấy.")
 FOLLOW_NOTE = "Lượt đánh dấu \"(câu đang được hỏi tiếp)\" là câu trả lời người hỏi vừa trích: ưu tiên lượt đó."
 
 
@@ -236,7 +239,8 @@ def with_history(question: str, history: list[tuple[str, str]] | tuple, now: flo
     parts = [HISTORY_NOTE, *([BOOK_NOTE] if any(BOOK_MARK in said for _asked, said in history) else []),
              *([GROUP_NOTE.format(asker=asker)] if asker else []),
              *([FOLLOW_NOTE] if any(FOLLOW_MARK in asked for asked, _said in history) else []),
-             "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)] if history else []
+             *([UNANSWERED_NOTE] if any(not said for _asked, said in history) else []),
+             "\n\n".join(f"Hỏi: {asked}\nĐáp: {said or UNANSWERED}" for asked, said in history)] if history else []
     if previous is not None:
         parts.append(man_truoc.note(previous, len(ready)))
     if ready:
@@ -441,7 +445,7 @@ class Answerer:
                                               if getattr(block, "type", None) == "text")).strip()
             draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None)
+            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, question=question)
             problems = unread + problems + missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(listed, draft) if not problems else ""
@@ -465,7 +469,8 @@ class Answerer:
 def retry_note(problems: list[str]) -> str:
     """Lượt trả lại model khi bộ kiểm số chặn bản nháp (một lần)."""
     return ("Bộ kiểm số chặn bản nháp: " + "; ".join(problems) + ". Viết lại: mọi số tiền phải là chỗ trống {tN.truong_vnd} trỏ tới "
-            "kết quả công cụ có thật; nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó.")
+            "kết quả công cụ có thật; nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó. Nhắc lại tên hay mã người hỏi gõ thì chép nguyên văn "
+            "trong ngoặc kép.")
 
 
 def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], calls: int,
@@ -508,9 +513,9 @@ def run_open(args: object, results: list[dict], calls: int) -> tuple[list[dict] 
     return mo_cho.build(args, results)
 
 
-def check_draft(draft: str, results: list[dict], *, screen: bool = False) -> tuple[str, list[str]]:
+def check_draft(draft: str, results: list[dict], *, screen: bool = False, question: str = "") -> tuple[str, list[str]]:
     """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số. `screen`: có màn hay ảnh bảng đi kèm, nên "còn lại"
-    là số khách không lên bảng, không tính theo các khách kể trong chữ."""
+    là số khách không lên bảng, không tính theo các khách kể trong chữ. `question`: câu người hỏi, để mã họ gõ được nhắc lại trong ngoặc kép."""
     if not draft:
         return "", ["empty_draft"]
     if not screen:
@@ -519,7 +524,7 @@ def check_draft(draft: str, results: list[dict], *, screen: bool = False) -> tup
         text, spans = verify.fill(draft, results)
     except verify.FillError as error:
         return "", [f"cho_trong_sai {error}"]
-    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results)]
+    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, question)]
     problems += mixed_books(draft, results)
     if not problems and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
         problems.append("chua_trich_so")

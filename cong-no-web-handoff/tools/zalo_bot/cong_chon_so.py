@@ -27,7 +27,8 @@ class BookGate:
         if not isinstance(args, dict) or not isinstance(args.get("ten"), str):
             return args
         name = args["ten"]
-        picked = chon_so.agreed(self.raw, name, rows, *(self.history[-1] if self.history else ("", "")))
+        last = next((turn for turn in reversed(self.history) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
+        picked = chon_so.agreed(self.raw, name, rows, *last)
         if picked is not None:
             return {"ten": name, tools.AGREED: picked}
         heard = chon_so.typed(name, self.raw, *(text for turn in self.history for text in turn))

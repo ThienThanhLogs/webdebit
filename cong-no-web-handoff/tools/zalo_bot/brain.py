@@ -131,8 +131,8 @@ class Service:
         return self.answerer
 
     def recent(self, zalo_id: str, now: float, followed: str | None = None) -> list[tuple[str, str]]:
-        """Ngữ cảnh của một người (nhóm: chung cả nhóm): tối đa 10 lượt trả lời được trong 2 giờ qua, cũ trước mới sau. `followed`: mã
-        tin câu hỏi của câu trả lời đang được trích (hỏi tiếp); lượt đó (nếu còn trong 2 giờ) đứng cuối, kể cả khi đã có người hỏi chen."""
+        """Ngữ cảnh của một người (nhóm: chung cả nhóm): tối đa 10 lượt trong 2 giờ qua, cũ trước mới sau; lượt hỏng (`cuoc.UNANSWERED`)
+        có câu đáp rỗng. `followed`: mã tin câu hỏi của câu trả lời đang được trích (hỏi tiếp); lượt đó (nếu còn trong 2 giờ) đứng cuối, kể cả khi đã có người hỏi chen."""
         alive = [turn for turn in self._history.get(zalo_id, []) if now - turn[0] <= HISTORY_SECONDS]
         kept = alive[-HISTORY_TURNS:]
         self._history[zalo_id] = kept
@@ -143,10 +143,10 @@ class Service:
         return [(turn[1] + (model.FOLLOW_MARK if turn is target else ""), turn[2]) for turn in shown]
 
     def mark_flagged(self, question_msg_id: str, note: str) -> None:
-        """Câu trả lời bị báo sai vẫn ở ngữ cảnh, kèm dòng báo sai để câu hỏi tiếp không lặp lại chỗ sai."""
+        """Câu trả lời bị báo sai vẫn ở ngữ cảnh, kèm dòng báo sai để câu hỏi tiếp không lặp lại chỗ sai. Lượt hỏng không có gì để báo."""
         line = f"(Người hỏi báo câu trả lời này sai: {note[:core.FLAG_NOTE_IN_TURN]})"
         for key, turns in self._history.items():
-            self._history[key] = [(*turn[:2], f"{turn[2]}\n{line}", *turn[3:]) if len(turn) > 3 and turn[3] == question_msg_id else turn
+            self._history[key] = [(*turn[:2], f"{turn[2]}\n{line}", *turn[3:]) if len(turn) > 3 and turn[2] and turn[3] == question_msg_id else turn
                                   for turn in turns]
 
     def label(self, msg: protocol.Message) -> str:
@@ -356,8 +356,10 @@ class Service:
         self.counters.add(result.outcome, now)
         if answerer is self.hermes:
             self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
-        if result.outcome == "answered" and result.body:
-            said = "\n".join(line for line in (result.body, anh_bang.said(result.bang), model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
+        failed = result.outcome in cuoc.UNANSWERED
+        if failed or (result.outcome == "answered" and result.body):
+            said = "" if failed else "\n".join(
+                line for line in (result.body, anh_bang.said(result.bang), model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
             self._history.setdefault(user.zalo_id, []).append((now, f"[{who}] {question}" if who else question, said, msg.msg_id))
         drawn = await anh_bang.send(self, msg, result.bang) if result.bang and result.outcome == "answered" else None
         used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)

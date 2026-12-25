@@ -748,3 +748,33 @@ và khung Hỏi đáp trên web. Chữ từng câu là đề xuất của Claude
 Hỏi thử trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai (Sonnet 5.5, bộ cũ): 12 câu gồm câu chào, câu cảm ơn, câu gọi bot là
 "em", câu ngoài sổ đều không có lời xã giao. 10 tên khách gõ thiếu một chữ: bot hỏi lại cả 10; đáp "đúng" thì các câu chỉ nêu một sổ ra đúng sổ
 đó, các câu nêu nhiều sổ thì bot hỏi tiếp. Hermes chưa thử ở bước này vì container chỉ nhận lời dặn mới sau khi cài lại.
+
+### Thôi chặn oan, nhớ câu chưa trả lời được — ĐÃ CHỐT 25/12/2026
+
+Claude đọc nhật ký bot WeChat từ 15/12/2026 và báo ba lỗi; người dùng: **"Fix all three"**. Lỗi thứ nhất (mã kèm mặt hàng tìm không ra sổ) làm ở
+nhánh khác; mục này là hai lỗi còn lại. Cách làm là của Claude.
+
+1. **Bộ kiểm số chặn hai kiểu số không phải số tiền,** nên câu đúng bị đổi thành "Chưa chắc số này. Xem trên web.":
+   - ngày đầu của khoảng ngày: "Tuần này (21–25/12)". Nay qua khi là hai ngày tăng dần của một tháng; viết rời ("21 – 25/12", "21 đến 25/12")
+     thì phải có "từ", "ngày" hay dấu mở ngoặc ngay trước;
+   - mã người hỏi vừa gõ, khi bot muốn nói không thấy tên đó: `Không có sổ nào khớp "907 chuối"`. Nay qua khi cả cụm nằm trong ngoặc kép và là
+     chữ người hỏi gõ nguyên văn. Lượt trả lại model dặn chép tên, mã người hỏi gõ trong ngoặc kép.
+2. **Số tiền vẫn kiểm như cũ.** Câu hỏi không bao giờ làm chứng cho một số tiền: hỏi "khách A nợ 900 đúng không" thì "Khách A còn nợ 900", kể cả
+   "900" trong ngoặc kép, vẫn bị chặn. Số có đơn vị, số nhóm chữ số, số từ 4 chữ số không qua hai cửa mới.
+3. **Lượt không trả lời được vẫn ở ngữ cảnh,** chỉ câu hỏi, câu đáp ghi "(bot chưa trả lời được câu này)". Trước đó bot bỏ hẳn lượt ấy, nên người hỏi gõ
+   thêm mã thì bot không biết đang hỏi gì. Áp cho Zalo, WeChat và trang Hỏi đáp. Câu bị từ chối và câu hết hạn mức thì không giữ. Đáp "đúng" vẫn
+   chọn sổ của lần bot hỏi lại gần nhất, không bị lượt hỏng chen vào.
+
+Hỏi thử trên `hao` trước khi merge, chỉ đọc, không gửi ai, hạn mức chấm riêng (Sonnet 5.5, bộ cũ), bản đang chạy so với mã của nhánh:
+
+| Câu | Bản đang chạy | Nhánh |
+| --- | --- | --- |
+| Mã kèm mặt hàng mà bot tìm không ra (4 lần) | 3 lần "Chưa chắc số này" | 4 lần nói không thấy tên đó, hỏi lại |
+| Gõ tiếp mỗi mã sau lượt hỏng (2 lần) | 1 lần "Chưa chắc", 1 lần trả lời lạc đề | 2 lần hỏi đúng hai sổ mang mã đó |
+| Câu khác hẳn sau lượt hỏng (1 lần) | đúng | đúng, không nhắc lại câu hỏng |
+
+Còn lại, không sửa ở đây: câu nhắc lại một số đếm người hỏi nêu ("không đủ 3") vẫn bị chặn, vì cho qua thì phải tin số trong câu hỏi. Hỏi "tuần này ai
+trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): `bang_thu` theo khoảng ngày không trả tên khách, model phải tra từng ngày.
+
+- [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
+  đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.

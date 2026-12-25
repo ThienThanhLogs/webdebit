@@ -365,7 +365,7 @@ class HermesAnswerer:
             draft = verify.strip_urls(_draft(reply)).strip()
             draft, listed, unread = ke_ds.expand(held.ctx if held is not None else None, draft, results, held.recipe if held is not None else [],
                                                   question=question, text_only=not screens)
-            text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None)
+            text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None, question=question)
             problems = unread + problems
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = model.footer(listed, draft) if not problems else ""
