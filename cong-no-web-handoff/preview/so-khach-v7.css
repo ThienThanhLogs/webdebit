@@ -101,14 +101,17 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-close:hover{background:var(--col-head)}.fee-del:is(:hover,:focus-visible){background:var(--critical-soft);color:var(--critical)}
 .fee-add td{height:44px}
 .fee-add button{display:block;width:100%;height:34px;padding:0;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
-.fee-add button:disabled{opacity:.5;cursor:wait}
 /* Ô gõ tên loại mới: mũi tên ở đúng chỗ mũi tên của danh sách, bấm là quay lại danh sách. */
 .fee-naming{position:relative;display:block}.fee-lines .fee-add-name{padding-right:28px}
 .fee-add .fee-add-back{position:absolute;inset:1px 1px 1px auto;display:grid;place-items:center;width:26px;height:auto;border:0;background:none;color:var(--ink)}
 .fee-add-back:hover{background:var(--col-head)}.fee-add-back svg{width:16px;height:16px;stroke-width:2.4}
 .fee-error{margin:4px 9px;color:var(--critical-ink);font-weight:600}.fee-error:empty{display:none}
-.fee-unsure{display:block}
-.fee-unsure button{min-height:34px;margin-left:6px;padding:0 14px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;cursor:pointer}
+/* Khoản đã Enter: "đang lưu" ở chỗ thùng rác, chưa rõ đã lưu thì chỗ đó là nút Thử lại. Câu báo khoản không lưu được có × để bỏ. */
+.fee-wait{display:block;color:var(--ink-2);font-size:13px;text-align:center;white-space:nowrap}
+.fee-retry{display:block;width:64px;height:34px;padding:0;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.fee-retry:disabled{opacity:.5;cursor:wait}
+.fee-refused{display:flex;align-items:center;gap:4px}.fee-refused .fee-error{flex:1}
+.fee-dismiss{display:grid;place-items:center;width:40px;height:34px;margin-right:2px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}.fee-dismiss:hover{background:var(--col-head)}
 .fee-info{padding:8px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink);font-weight:600}
 .fee-muted{color:var(--ink-3);font-size:13px}
 .fee-confirm{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:var(--scrim)}

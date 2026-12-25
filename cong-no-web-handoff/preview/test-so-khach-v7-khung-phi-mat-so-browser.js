@@ -1,5 +1,5 @@
 /* Trình duyệt (Playwright): con trỏ và số, chữ vừa gõ ở Sổ khách khi máy chủ trả lời chậm hay có người khác đứng trên ô
- * (thẻ v338, v346; SUA-LOI-01). Máy chủ giả trả lời khi test cho phép, vì trả lời ngay thì các lỗi này không hiện ra.
+ * (thẻ v338, v346, v360; SUA-LOI-01). Máy chủ giả trả lời khi test cho phép, vì trả lời ngay thì các lỗi này không hiện ra.
  * Ca có hai vòng thì vòng đầu là đối chứng: cùng thao tác, bỏ điều gây lỗi, phải xanh.
  * Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
@@ -28,11 +28,15 @@ const active = page => page.evaluate(() => { const now = document.activeElement;
 const box = page => ({
   all: page.locator('.fee-drawer'), amount: page.locator('.fee-drawer .fee-add-amount'), note: page.locator('.fee-drawer .fee-add-note'),
   lines: page.locator('.fee-drawer .fee-amt'), line: page.locator('.fee-drawer .fee-line-amount'), notes: page.locator('.fee-drawer .fee-line-note'),
-  error: page.locator('.fee-drawer .fee-error'),
+  type: page.locator('.fee-drawer .fee-add-type'), retry: page.locator('.fee-drawer .fee-retry'),
+  said: async () => (await page.locator('.fee-drawer .fee-error').allInnerTexts()).filter(Boolean).join(' | '),   // mọi câu báo trong khung
 });
 // Cả sổ trong khung: từng dòng theo thứ tự đang hiện, "loại · số".
 const shownLines = page => page.locator('.fee-drawer tbody tr').evaluateAll(rows => rows.map(row =>
   `${row.querySelector('.fee-line-type option:checked')?.textContent} ${row.querySelector('.fee-amt').textContent.trim()}`));
+
+// Khoản mới đã Enter mà máy chủ chưa xác nhận: "loại · số".
+const waiting = page => page.locator('.fee-drawer tbody tr.fee-sent').evaluateAll(rows => rows.map(row => [...row.children].slice(0, 2).map(cell => cell.textContent.trim()).join(' ')));
 
 // Giữ mọi yêu cầu tới `path` tới khi test gọi open(); arrived xong khi yêu cầu đầu tiên đã rời trang.
 async function gate(page, path) {
@@ -270,7 +274,7 @@ test('khung phụ phí: thêm khoản bị từ chối thì câu báo hiện, s�
   refuse(world);
   await key(page, '500000');
   await settled(page);
-  assert.match(await drawer.error.innerText(), /Máy chủ không nhận số này/);
+  assert.match(await drawer.said(), /Chưa lưu Khác 500\.000: Máy chủ không nhận số này/);
   assert.deepEqual([await drawer.amount.inputValue(), await drawer.note.inputValue()], ['500000', 'lưu ca']);
   await drawer.amount.press('Enter');
   await settled(page);
@@ -278,25 +282,27 @@ test('khung phụ phí: thêm khoản bị từ chối thì câu báo hiện, s�
   assert.equal(world.trips[0].fee_lines.length, 3);
 }));
 
-test('khung phụ phí: sửa số bị từ chối thì ô còn mở với số đã gõ; khoản gõ sau đó chưa gửi và cũng còn nguyên', async () => withPage(async ({ page, world }) => {
+test('khung phụ phí: sửa số bị từ chối thì về số của sổ, câu báo nêu số chưa lưu; ghi chú gõ sau đó là lệnh riêng nên vẫn lưu', async () => withPage(async ({ page, world }) => {
   const replace = await gate(page, REPLACE), drawer = box(page);
   await other(page, 11).click();
   await drawer.lines.first().click();
   refuse(world);
   await key(page, '350000');
   await replace.arrived;
+  assert.deepEqual(await shownLines(page), ['Điện 350.000', 'Ghép 400.000'], 'số mới hiện ngay');
   await drawer.notes.nth(1).click();
   await page.keyboard.type('ghép chung');
   await page.keyboard.press('Tab');
   replace.open();
   await settled(page);
-  assert.match(await drawer.error.innerText(), /Máy chủ không nhận số này/);
-  assert.equal(await drawer.line.inputValue(), '350000');
-  assert.equal(await drawer.notes.nth(1).inputValue(), 'ghép chung');
-  assert.equal(body(world, 'trips/fees/replace').length, 1, 'lệnh xếp sau lệnh bị từ chối không tự gửi');
-  // Chưa lưu nên bấm ra ngoài không đóng khung.
-  await page.locator('.ledger-head th').first().click();
-  assert.equal(await drawer.all.isVisible(), true);
+  assert.match(await drawer.said(), /Chưa lưu Điện 350\.000: Máy chủ không nhận số này/);
+  assert.deepEqual(await shownLines(page), ['Điện 300.000', 'Ghép 400.000']);
+  assert.deepEqual([lineOf(world, 2).amount_vnd, lineOf(world, 3).note], ['300000', 'ghép chung']);
+  // Sửa lại đúng khoản đó và lưu được thì câu báo mất.
+  await drawer.lines.first().click();
+  await key(page, '340000');
+  await settled(page);
+  assert.deepEqual([lineOf(world, 2).amount_vnd, await drawer.said()], ['340000', '']);
 }));
 
 for (const [name, close] of [['Esc', page => page.keyboard.press('Escape')], ['nút ×', page => page.locator('.fee-drawer .fee-close').click()]]) {
@@ -357,8 +363,8 @@ async function lose(page, path, { saved = true, times = 1 } = {}) {
 }
 const feesOf = (world, id, amount) => world.trips.find(trip => trip.id === id).fee_lines.filter(line => line.amount_vnd === amount).length;
 const unsure = async page => {
-  const text = await box(page).error.innerText();
-  assert.match(text, /Chưa rõ/, 'khung nói chưa rõ');
+  const text = await box(page).all.innerText();
+  assert.match(text, /chưa rõ/i, 'khung nói chưa rõ');
   assert.doesNotMatch(text, /Chưa lưu/, 'chưa rõ thì không nói chưa lưu');
 };
 const retries = [['nút Thử lại trong khung', page => page.locator('.fee-drawer .fee-retry').click()],
@@ -393,11 +399,11 @@ for (const [name, retry] of retries) {
     await key(page, '500000');
     await settled(page);
     await unsure(page);
-    assert.equal(await box(page).amount.inputValue(), '500000', 'số đã gửi còn đó');
+    assert.equal(await box(page).amount.inputValue(), '', 'số đã gửi là một dòng, không còn ở ô nhập');
     await retry(page);
     await settled(page);
     assert.equal(await box(page).amount.inputValue(), '');
-    assert.equal((await box(page).error.textContent()).trim(), '');
+    assert.equal(await box(page).said(), '');
     await box(page).amount.click();
     await key(page, '450000');
     await settled(page);
@@ -411,11 +417,13 @@ for (const [name, retry] of retries) {
     await settled(page);
     await key(page, '450000');
     await settled(page);
+    assert.match(await box(page).said(), /Bấm Thử lại ở khoản chưa rõ trước/);
     assert.equal(net.keys.length, 1);
     await retry(page);
     await settled(page);
     assert.equal(await box(page).all.isVisible(), true, 'khung còn mở');
     assert.equal(await box(page).amount.inputValue(), '450000', 'số gõ thêm còn nguyên');
+    assert.equal(await box(page).said(), '', 'Thử lại xong thì hết câu nhắc');
     assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.keys.length, net.distinct()], [1, 0, 2, 1]);
     await box(page).amount.press('Enter');
     await settled(page);
@@ -429,14 +437,11 @@ for (const [name, retry] of retries) {
     await key(page, '350000');
     await settled(page);
     await unsure(page);
-    await box(page).line.press('Enter');   // Enter lại lúc chưa rõ: không gửi
-    await settled(page);
-    assert.equal(net.keys.length, 1);
+    assert.equal(await box(page).line.count(), 0, 'ô sửa đóng ngay lúc Enter');
     await retry(page);
     await settled(page);
-    assert.equal(await box(page).line.count(), 0, 'ô sửa đã đóng');
     assert.match((await shownLines(page))[0], /350\.000$/);
-    assert.equal((await box(page).error.textContent()).trim(), '');
+    assert.equal(await box(page).said(), '');
     assert.deepEqual([lineOf(world, 2).amount_vnd, net.distinct()], ['350000', 1]);
   }));
 
@@ -446,8 +451,10 @@ for (const [name, retry] of retries) {
     await box(page).lines.first().click();
     await key(page, '350000');
     await settled(page);
+    await box(page).lines.first().click();
     await key(page, '360000');
     await settled(page);
+    assert.equal(net.keys.length, 1, 'chưa rõ thì không gửi lệnh thứ hai');
     await retry(page);
     await settled(page);
     assert.equal(await box(page).line.inputValue(), '360000');
@@ -467,7 +474,7 @@ for (const [name, retry] of retries) {
     await retry(page);
     await settled(page);
     assert.equal(await box(page).notes.first().inputValue(), 'chờ hóa đơn');
-    assert.equal((await box(page).error.textContent()).trim(), '');
+    assert.equal(await box(page).said(), '');
     assert.deepEqual([lineOf(world, 2).note, net.keys.length, net.distinct()], ['chờ hóa đơn', 2, 1]);
   }));
 }
@@ -497,7 +504,7 @@ test('mất mạng rồi Thử lại bị từ chối: khung nói "Chưa lưu" k
   refuse(world);
   await page.locator('.fee-drawer .fee-retry').click();
   await settled(page);
-  assert.match(await box(page).error.innerText(), /Chưa lưu.*500\.000.*Máy chủ không nhận số này/s);
+  assert.match(await box(page).said(), /Chưa lưu.*500\.000.*Máy chủ không nhận số này/s);
   assert.equal(await box(page).amount.inputValue(), '500000');
   await box(page).amount.press('Enter');
   await settled(page);
@@ -518,7 +525,7 @@ test('mất mạng cả lượt Thử lại: khung vẫn nói chưa rõ, lần T
   assert.deepEqual([feesOf(world, 12, '500000'), net.keys.length, net.distinct()], [1, 3, 1]);
 }));
 
-test('mất mạng: khoản đã xếp hàng sau lệnh chưa rõ thì không tự gửi, khung nói rõ', async () => withPage(async ({ page, world }) => {
+test('mất mạng: khoản đã Enter trước lúc đứt vẫn hiện, đợi Thử lại xong mới gửi, mỗi khoản đúng một lần', async () => withPage(async ({ page, world }) => {
   const net = await lose(page, ADD);
   let open, come;
   const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
@@ -526,14 +533,14 @@ test('mất mạng: khoản đã xếp hàng sau lệnh chưa rõ thì không t�
   await other(page, 12).click();
   await key(page, '500000');
   await arrived;
-  await key(page, '450000');   // gõ lúc lệnh đầu còn đang gửi: xếp hàng
+  await key(page, '450000');
   open();
   await settled(page);
-  assert.match(await box(page).error.innerText(), /Chưa gửi.*450\.000/s);
-  await page.locator('.fee-drawer .fee-retry').click();
+  assert.equal(net.keys.length, 1, 'còn chưa rõ thì không gửi lệnh thứ hai');
+  assert.deepEqual(await waiting(page), ['Khác 500.000', 'Khác 450.000']);
+  await box(page).retry.click();
   await settled(page);
-  assert.equal(await box(page).amount.inputValue(), '450000');
-  assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.distinct()], [1, 0, 1]);
+  assert.deepEqual([feesOf(world, 12, '500000'), feesOf(world, 12, '450000'), net.distinct(), await waiting(page)], [1, 1, 2, []]);
 }));
 
 test('mất mạng khi ô giá còn đang ghi nền: khung vẫn theo đúng lệnh phí của mình', async () => withPage(async ({ page, world }) => {
@@ -552,3 +559,297 @@ test('mất mạng khi ô giá còn đang ghi nền: khung vẫn theo đúng l�
   assert.equal(await box(page).amount.inputValue(), '');
   assert.deepEqual([feesOf(world, 12, '500000'), net.distinct()], [1, 1]);
 }));
+
+// ---- Khoản đã Enter rời ô nhập ngay (review PR 1164): số, loại, ghi chú đang thấy trong ô đúng là thứ sắp gửi ----
+// Máy chủ trả lời ở ba lúc; con trỏ về ô Số tiền theo ba cách. Xem cái máy chủ giữ, không chỉ xem màn.
+const MOMENTS = ['trước chữ số kế tiếp', 'giữa số', 'sau Enter thứ hai'];
+const WAYS = [['con trỏ ở yên', async () => {}], ['bấm lại ô Số tiền', page => box(page).amount.click()],
+  ['Tab đi rồi quay lại', async page => { await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); }]];
+const linesOf = (world, id = 11) => world.trips.find(trip => trip.id === id).fee_lines.map(line => [line.fee_type_id, line.amount_vnd, line.note ?? null]);
+// Gõ `text` rồi Enter, mở cửa cho máy chủ trả lời đúng lúc `moment`.
+async function typeAround(page, held, moment, text, look = async () => {}) {
+  const answer = async () => { held.open(); await settled(page); };
+  if (moment === MOMENTS[0]) await answer();
+  await page.keyboard.type(text.slice(0, 3));
+  if (moment === MOMENTS[1]) await answer();
+  await page.keyboard.type(text.slice(3));
+  await look();
+  await page.keyboard.press('Enter');
+  if (moment === MOMENTS[2]) await answer();
+  await settled(page);
+}
+const inputs = async page => [await box(page).type.locator('option:checked').innerText(), await box(page).amount.inputValue(), await box(page).note.inputValue()];
+
+for (const [way, go] of WAYS) for (const moment of MOMENTS) {
+  test(`khoản thứ hai, ${way}, trả lời ${moment}: đúng số, đúng loại, không dính ghi chú khoản đầu`, async () => withPage(async ({ page, world }) => {
+    const add = await gate(page, ADD), drawer = box(page);
+    await other(page, 11).click();
+    await drawer.type.selectOption('2');
+    await drawer.note.fill('lưu ca');
+    await drawer.amount.focus();
+    await key(page, '500000');
+    assert.deepEqual([await inputs(page), await focused(drawer.amount)], [['Khác', '', ''], true], 'khoản đã gửi rời ô nhập ngay');
+    await add.arrived;
+    await go(page);
+    await typeAround(page, add, moment, '450000', async () => assert.deepEqual(await inputs(page), ['Khác', '450000', '']));
+    assert.deepEqual(linesOf(world).slice(2), [[2, '500000', 'lưu ca'], [7, '450000', null]]);
+    assert.deepEqual([await inputs(page), await focused(drawer.amount), await drawer.said()], [['Khác', '', ''], true, '']);
+  }));
+}
+
+for (const moment of MOMENTS) {
+  test(`sửa số hai lần liền, trả lời ${moment}: khoản giữ số gõ sau, không nối hai số`, async () => withPage(async ({ page, world }) => {
+    const replace = await gate(page, REPLACE), drawer = box(page);
+    await other(page, 11).click();
+    await drawer.lines.first().click();
+    await key(page, '350000');
+    await replace.arrived;
+    assert.deepEqual([await drawer.line.count(), (await shownLines(page))[0]], [0, 'Điện 350.000'], 'Enter là đóng ô, hiện số mới');
+    await drawer.lines.first().click();
+    assert.equal(await drawer.line.inputValue(), '', 'mở lại lúc đang lưu thì ô trống');
+    await drawer.line.click();
+    await typeAround(page, replace, moment, '360000', async () => assert.equal(await drawer.line.inputValue(), '360000'));
+    assert.deepEqual(linesOf(world).map(([type, amount]) => [type, amount]).sort(), [[2, '360000'], [3, '400000']]);
+    assert.deepEqual([await drawer.line.count(), await shownLines(page)], [0, ['Điện 360.000', 'Ghép 400.000']]);
+  }));
+
+  test(`nhiều chuyến, gõ tiếp khoản hai, trả lời ${moment}: không khoản nào sai số, sai loại hay thành hai lần`, async () => withPage(async ({ page, world }) => {
+    const add = await gate(page, ADD), drawer = box(page);
+    for (const id of [12, 13]) await page.locator(`tr[data-row="trip-${id}"] .row-pick`).check();
+    await page.locator('.fee-batch').click();
+    await drawer.type.selectOption('2');
+    await drawer.amount.focus();
+    await key(page, '500000');
+    await add.arrived;
+    assert.deepEqual(await waiting(page), ['Điện 500.000']);
+    await typeAround(page, add, moment, '450000');
+    // Trả lời trước khi gõ thì xong việc: khung đóng, bỏ tích, chữ gõ sau đó không vào đâu.
+    const want = moment === MOMENTS[0] ? [[2, '500000', null]] : [[2, '500000', null], [7, '450000', null]];
+    assert.deepEqual([linesOf(world, 12), linesOf(world, 13), prices(world)], [want, want, []]);
+    assert.deepEqual([await drawer.all.isHidden(), await page.locator('.row-pick:checked').count()], [true, 0]);
+  }));
+}
+
+test('khoản vừa Enter là một dòng "đang lưu" ngay, không sửa không xóa được; lưu xong thành dòng thường', async () => withPage(async ({ page }) => {
+  const add = await gate(page, ADD), row = page.locator('.fee-drawer tr.fee-sent');
+  await other(page, 11).click();
+  await box(page).note.fill('lưu ca');
+  await box(page).amount.focus();
+  await key(page, '500000');
+  await add.arrived;
+  assert.match((await row.innerText()).replace(/\s+/g, ' '), /Khác 500\.000 lưu ca đang lưu/);
+  assert.equal(await row.locator('input,select,button,[role="button"]').count(), 0);
+  // Đóng rồi mở lại lúc còn đang lưu: dòng vẫn ở đó.
+  await page.keyboard.press('Escape');
+  await other(page, 11).click();
+  assert.deepEqual(await waiting(page), ['Khác 500.000']);
+  add.open();
+  await settled(page);
+  assert.deepEqual([await row.count(), await box(page).lines.count()], [0, 3]);
+}));
+
+test('khoản đầu bị từ chối lúc khoản hai đang đợi: khoản hai vẫn lưu, câu báo khoản đầu còn tới khi bấm ×', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD), drawer = box(page);
+  await other(page, 11).click();
+  await key(page, '500000');
+  await add.arrived;
+  await key(page, '450000');
+  refuse(world);
+  add.open();
+  await settled(page);
+  assert.deepEqual(linesOf(world).slice(2), [[7, '450000', null]]);
+  assert.match(await drawer.said(), /Chưa lưu Khác 500\.000: Máy chủ không nhận số này/);
+  await key(page, '470000');   // việc khác lưu được không xóa câu báo
+  await settled(page);
+  await page.keyboard.press('Escape');
+  await other(page, 11).click();   // đóng mở khung cũng không
+  assert.match(await drawer.said(), /Chưa lưu Khác 500\.000/);
+  await page.locator('.fee-drawer .fee-dismiss').click();
+  assert.deepEqual([await drawer.said(), await drawer.all.isVisible()], ['', true]);
+}));
+
+test('hai khoản đều bị từ chối: câu báo nêu cả hai; gõ lại và lưu được khoản nào thì câu của khoản đó mất', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD), drawer = box(page);
+  await page.route(url => url.pathname === ADD, async route => { refuse(world); await route.fallback(); }, { times: 2 });
+  await other(page, 11).click();
+  await key(page, '500000');
+  await add.arrived;
+  await key(page, '450000');
+  await page.keyboard.type('4');   // ô không còn trống: để yên
+  add.open();
+  await settled(page);
+  assert.match(await drawer.said(), /Khác 500\.000.*Khác 450\.000/s);
+  assert.equal(await drawer.amount.inputValue(), '4');
+  await page.keyboard.press('Backspace');
+  await key(page, '500000');
+  await settled(page);
+  assert.match(await drawer.said(), /Chưa lưu Khác 450\.000/);
+  assert.doesNotMatch(await drawer.said(), /500\.000/);
+  assert.deepEqual(linesOf(world).slice(2), [[7, '500000', null]]);
+}));
+
+for (const [way, go] of WAYS) {
+  test(`bị từ chối: số, loại, ghi chú về lại ô; ${way} rồi gõ số khác thì thay số cũ, không nối vào`, async () => withPage(async ({ page, world }) => {
+    const drawer = box(page);
+    await other(page, 11).click();
+    await drawer.type.selectOption('2');
+    await drawer.note.fill('lưu ca');
+    await drawer.amount.focus();
+    refuse(world);
+    await key(page, '500000');
+    await settled(page);
+    assert.deepEqual(await inputs(page), ['Điện', '500000', 'lưu ca']);
+    await go(page);
+    await key(page, '450000');
+    await settled(page);
+    assert.deepEqual(linesOf(world).slice(2), [[2, '450000', 'lưu ca']]);
+    assert.match(await drawer.said(), /Chưa lưu Điện 500\.000/, 'số cũ chưa lưu thì vẫn nói');
+  }));
+}
+
+test('khoản số âm bị từ chối: về lại ô đúng số âm, Enter gửi lại được', async () => withPage(async ({ page, world }) => {
+  await other(page, 11).click();
+  await box(page).type.selectOption('8');
+  await box(page).amount.focus();
+  refuse(world);
+  await key(page, '-100000');
+  await settled(page);
+  assert.deepEqual(await inputs(page), ['Giảm trừ', '-100000', '']);
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([linesOf(world).slice(2), await box(page).said()], [[[8, '-100000', null]], '']);
+}));
+
+test('bấm Thêm hai lần, hay giữ Enter: một khoản, không báo thiếu số', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD);
+  await other(page, 11).click();
+  await page.keyboard.type('500000');
+  await page.locator('.fee-drawer .fee-add [type="submit"]').dblclick();
+  await page.keyboard.press('Enter');
+  add.open();
+  await settled(page);
+  assert.deepEqual([added(world), await box(page).said(), await focused(box(page).amount)], [['500000'], '', true]);
+}));
+
+test('bấm Thêm hai lần mà máy chủ trả lời giữa hai cú bấm: cú thứ hai trúng thùng rác của khoản vừa thêm cũng không xóa', async () => withPage(async ({ page, world }) => {
+  await other(page, 11).click();
+  await page.keyboard.type('500000');
+  const spot = await page.locator('.fee-drawer .fee-add [type="submit"]').boundingBox(), at = [spot.x + spot.width / 2, spot.y + spot.height / 2];
+  await page.mouse.click(...at);
+  await settled(page);
+  const bin = await page.locator('.fee-drawer .fee-del').last().boundingBox();
+  await page.mouse.move(bin.x + bin.width / 2, bin.y + bin.height / 2);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await settled(page);
+  assert.equal(feesOf(world, 11, '500000'), 1);
+}));
+
+test('dòng sổ gốc phải hỏi lại Thành tiền: bấm Thôi thì khoản về lại ô, không câu báo; Ghi thì lưu một khoản', async () => withPage(async ({ page, world }) => {
+  const legacy = page.locator('td.fee-other[data-fee-target="legacy:22"]'), ask = page.locator('.fee-confirm');
+  await legacy.click();
+  await key(page, '500000');
+  await ask.locator('.fee-no').click();
+  await settled(page);
+  assert.deepEqual([await box(page).amount.inputValue(), await box(page).said(), await waiting(page), added(world)], ['500000', '', [], []]);
+  assert.equal(await focused(box(page).amount), true);
+  await page.keyboard.press('Enter');
+  await ask.locator('.fee-yes').click();
+  await settled(page);
+  assert.deepEqual([added(world), await box(page).amount.inputValue()], [['500000'], '']);
+}, world => { world.legacy[1].current.counted_vnd = '95000000'; }));
+
+test('bị từ chối hai lần cùng một khoản: chỉ một câu báo', async () => withPage(async ({ page, world }) => {
+  await other(page, 11).click();
+  for (const text of ['500000', '']) { refuse(world); await key(page, text); await settled(page); }
+  assert.equal((await box(page).said()).match(/500\.000/g).length, 1);
+  assert.deepEqual([added(world), await box(page).amount.inputValue()], [['500000', '500000'], '500000']);
+}));
+
+test('đóng khung rồi khoản mới bị từ chối: báo ở góc, mở lại khung vẫn thấy câu báo', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD);
+  await other(page, 11).click();
+  await key(page, '500000');
+  await add.arrived;
+  await page.keyboard.press('Escape');
+  await other(page, 12).click();   // khung của chuyến khác: không nhận số của chuyến này
+  refuse(world);
+  add.open();
+  await settled(page);
+  assert.match(await page.locator('.cn-toast .live-notice').innerText(), /Chưa lưu Khác 500\.000 của DEMU0000011/);
+  assert.deepEqual([await box(page).said(), await box(page).amount.inputValue()], ['', '']);
+  await page.keyboard.press('Escape');
+  await other(page, 11).click();
+  assert.match(await box(page).said(), /Chưa lưu Khác 500\.000/);
+}));
+
+test('sổ vừa bị người khác đổi: khoản đang lưu và khoản đợi sau nó đều không ghi, câu báo nêu cả hai', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD);
+  await other(page, 11).click();
+  await key(page, '500000');
+  await add.arrived;
+  await key(page, '450000');
+  world.version += 1;
+  add.open();
+  await settled(page);
+  assert.deepEqual(linesOf(world).slice(2), []);
+  assert.match(await box(page).said(), /Khác 500\.000: Sổ vừa thay đổi.*Khác 450\.000: Sổ vừa thay đổi/s);
+  assert.deepEqual(await waiting(page), []);
+}));
+
+const TYPES = '/api/v7/fee-types';
+for (const refused of [false, true]) {
+  test(`loại mới đang thêm mà gõ tiếp khoản hai: ${refused ? 'loại bị từ chối thì chỉ khoản đầu chưa lưu, có câu báo' : 'cả hai được lưu, đúng loại'}`, async () => withPage(async ({ page, world }) => {
+    let open, come;
+    const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; }), drawer = box(page);
+    await page.route(url => url.pathname === TYPES, async route => { if (route.request().method() === 'POST') { come(); await held; } await route.fallback(); });
+    await other(page, 11).click();
+    await page.keyboard.type('500000');
+    await drawer.type.selectOption({ label: '+ Thêm loại mới…' });
+    await key(page, 'Phí cân lại');
+    await arrived;
+    assert.deepEqual([await waiting(page), await inputs(page), await focused(drawer.amount)], [['Phí cân lại 500.000'], ['Khác', '', ''], true]);
+    await page.keyboard.type('450');
+    if (refused) refuse(world);
+    open();
+    await settled(page);
+    await key(page, '000');
+    await settled(page);
+    const made = world.feeTypes.find(type => type.name === 'Phí cân lại')?.id;
+    assert.deepEqual(linesOf(world).slice(2), refused ? [[7, '450000', null]] : [[made, '500000', null], [7, '450000', null]]);
+    if (refused) assert.match(await drawer.said(), /Chưa lưu Phí cân lại 500\.000: Máy chủ không nhận số này/);
+    else assert.equal(await drawer.said(), '');
+  }));
+}
+
+test('loại mới không thêm được: tên và số về lại ô, Enter là thử lại', async () => withPage(async ({ page, world }) => {
+  const drawer = box(page), name = page.locator('.fee-drawer .fee-add-name');
+  await other(page, 11).click();
+  await page.keyboard.type('500000');
+  await drawer.type.selectOption({ label: '+ Thêm loại mới…' });
+  refuse(world);
+  await key(page, 'Phí cân lại');
+  await settled(page);
+  assert.deepEqual([await name.inputValue(), await drawer.amount.inputValue()], ['Phí cân lại', '500000']);
+  await drawer.amount.press('Enter');
+  await settled(page);
+  assert.deepEqual([linesOf(world).slice(2), await drawer.said()], [[[world.feeTypes.at(-1).id, '500000', null]], '']);
+}));
+
+test('nhiều chuyến bị từ chối: số về lại ô, các dòng tích còn nguyên; đã tích thêm chuyến thì không điền số', async () => {
+  for (const more of [false, true]) await withPage(async ({ page, world }) => {
+    const add = await gate(page, ADD), pick = id => page.locator(`tr[data-row="trip-${id}"] .row-pick`).check();
+    await pick(12);
+    await pick(13);
+    await page.locator('.fee-batch').click();
+    await key(page, '500000');
+    await add.arrived;
+    if (more) await page.locator('tr[data-row="trip-11"] .row-pick').evaluate(node => node.click());
+    refuse(world);
+    add.open();
+    await settled(page);
+    assert.match(await box(page).said(), /Chưa lưu Khác 500\.000 cho 2 chuyến/);
+    assert.deepEqual([await box(page).amount.inputValue(), await page.locator('.row-pick:checked').count()], more ? ['', 3] : ['500000', 2]);
+    assert.deepEqual([linesOf(world, 12), linesOf(world, 13)], [[], []]);
+  });
+});
