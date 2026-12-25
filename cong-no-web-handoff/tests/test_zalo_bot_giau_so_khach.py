@@ -20,6 +20,7 @@ from zalo_bot import (  # noqa: E402
     hermes_tools,
     man_truoc,
     model,
+    ten_chua_ra,
     ten_khach,
     tools,
     webapi,
@@ -59,12 +60,12 @@ class Case(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def answer(self, *script, question=ASK, history=(), pictures=False, screens=False):
+    def answer(self, *script, question=ASK, history=(), pictures=False, screens=False, extra=()):
         """(câu trả lời, tin cuối model được đọc: kết quả công cụ, hay lời trả lại bản nháp)."""
         client = FakeClient(*script)
         spend = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
         answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=spend, api=webapi.WebApi(opener=Opener()), clock=lambda: NOW)
-        out = answerer.answer(ADMIN, question, history, pictures=pictures, screens=screens)
+        out = answerer.answer(ADMIN, question, history, pictures=pictures, screens=screens, extra=extra)
         return out, client.requests[-1]["messages"][-1]["content"]
 
     def hermes(self, question, *calls, history=()):
@@ -330,8 +331,8 @@ class OpenTests(Case):
             gate.seen("tim_khach", result)
         missing = gate.missing([], [])
         self.assertEqual(list(missing), ["907 chuoi"])
-        self.assertEqual(model.unfound("907 sầu riêng còn nợ 5.000.000 đ. Không thấy 907 chuối.", missing), [])
-        self.assertTrue(model.unfound("907 sầu riêng còn nợ 5.000.000 đ.", missing))   # không nói gì về sổ kia
+        self.assertEqual(ten_chua_ra.check("907 sầu riêng còn nợ 5.000.000 đ. Không thấy 907 chuối.", missing), [])
+        self.assertTrue(ten_chua_ra.check("907 sầu riêng còn nợ 5.000.000 đ.", missing))   # không nói gì về sổ kia
         gate = model.BookGate("907 sau rieng va chuoi no bao nhieu")   # mã chỉ gõ một lần
         for ten, result in (("907 sau rieng", {"khach": [{"khach_id": 5, "ten": "HTH907"}], "can_chon": False}), ("907 chuoi", {"khach": []})):
             gate.asked_name({"ten": ten}, [])
@@ -362,8 +363,8 @@ class OpenTests(Case):
         """Tên chưa ra là Thắng, Nhung: chữ "tháng", "những" trong câu nói về khách đã rõ không phải là nhắc tên đó."""
         for name in ("Thắng", "Nhung", "Công", "Bảo"):
             text = f"Trong tháng này, những khoản công nợ của KHACH B còn nợ 5.000.000 đ, đã trả bao nhiêu thì xem sổ. Không thấy {name}."
-            self.assertEqual(model.unfound(text, {name: ten_khach.own_words(name)}), [])
-            self.assertTrue(model.unfound(f"{name} còn nợ 5.000.000 đ. Không thấy sổ nào khác.", {name: ten_khach.own_words(name)}))
+            self.assertEqual(ten_chua_ra.check(text, {name: ten_khach.own_words(name)}, [{"b"}]), [])
+            self.assertTrue(ten_chua_ra.check(f"{name} còn nợ 5.000.000 đ. Không thấy sổ nào khác.", {name: ten_khach.own_words(name)}))
 
     def test_words_of_the_question_given_as_a_name_close_nothing(self):
         """Model đưa cả cụm hỏi vào `tim_khach` rồi mới lấy danh sách (phiên review PR 1186)."""

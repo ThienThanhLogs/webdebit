@@ -369,8 +369,7 @@ class HermesAnswerer:
             draft, listed, unread = ke_ds.expand(held.ctx if held is not None else None, draft, results, held.recipe if held is not None else [],
                                                   question=question, text_only=not screens)
             text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None,
-                                               unclear=held.gate.unclear if held is not None else (),
-                                               missing=held.gate.missing(results, held.recipe) if held is not None else None)
+                                               gate=held.gate if held is not None else None, recipe=held.recipe if held is not None else ())
             problems = unread + problems
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = model.footer(listed, draft) if not problems else ""

@@ -848,9 +848,15 @@ và bộ kiểm số chặn mã người hỏi gõ, đã sửa ở điểm 1 m�
 4. **Chữ nào là tên khách: một luật chung (`ten_khach.py`).** Bỏ hết lời hỏi, mặt hàng, cảng/bộ mà còn thừa chữ thì chữ đó là tên. So có dấu khi người hỏi gõ có
    dấu, và chữ dễ nhầm chỉ tính trong cả cụm: "tuần này", "nhiều nhất" là lời hỏi, còn Tuấn, "tuan", Nhật là tên. Không chắc thì coi là tên: đoán thừa thì bot
    hỏi lại, đoán thiếu thì bot đưa số của khách khác.
-5. **Còn tên chưa ra mà câu trả lời có số tiền** (nợ của khách khác đã rõ, tổng công ty) thì câu phải nói không thấy tên đó, và chỗ nhắc tên không kèm số
-   (`cong_chon_so.unfound`). Thiếu thì trả lại model một lần, vẫn vậy thì "Chưa chắc số này".
+5. **Còn tên chưa ra mà câu trả lời có số tiền** (nợ của khách khác đã rõ, tổng công ty) thì câu phải nói tên đó chưa ra hay hỏi sổ nào, và không số tiền nào
+   đọc ra là của tên đó (`ten_chua_ra.py`). Một số tiền thuộc về tên ở cùng vế; không có thì tên nhắc gần nhất phía trước. "KHACH B còn nợ 5 triệu. SAO có 2 sổ: …,
+   bạn hỏi sổ nào?" là đúng. Sai thì trả lại model một lần, vẫn sai thì "Chưa chắc số này". Số đọc từ ảnh thì được đứng cạnh tên người chuyển có trong ảnh,
+   trừ khi câu nói người đó còn nợ số ấy.
 6. **Danh sách rỗng vì đã đóng không phải là "không có ai":** màn có sẵn (`man_co_san`) nói chưa dùng được và hỏi tên, không nói "không khách nào lỡ hẹn".
+7. **Người hỏi gõ thêm một chữ tên mà sổ gần giống không có thì là khách khác** (`ten_khach.typed_extra`): hỏi "Tuấn Kiệt" mà chỉ có sổ TUAN thì sổ TUAN không mở,
+   danh sách cũng đóng. Chữ dư do model tự thêm, cách xưng hô ("anh Tuấn"), mặt hàng, viết liền hay viết rời thì vẫn là khách đó. Tên chỉ trùng một mẩu của câu
+   (HIEU trong "nhiêu", CONG trong "công nợ") thì không phải người hỏi gõ.
+8. **Kết quả đọc ảnh giữ cho câu sau** (`man_truoc.keep`), dù các kết quả khác đã đóng: ảnh không lưu, bỏ đi thì người hỏi phải gửi lại ảnh.
 
 Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
 
@@ -865,6 +871,13 @@ và bộ kiểm số chặn mã người hỏi gõ, đã sửa ở điểm 1 m�
 Tên chưa có sổ nào mới là tên phải đóng: Tuấn, Thắng, Nhật, Bảo bỏ dấu thành "tuần", "tháng", "nhất", "bao" nên danh sách nợ vẫn mở. Bản đầu cũng coi mọi câu có
 chữ "nhất" là hỏi nhiều khách, làm sổ đã tìm ra chắc bị đóng khi một lần tìm sau gợi ý lại nó, và để `[[ke]]` in lại cả danh sách khi kết quả đang có chỉ còn sổ
 đã chọn. Nay có test cho cả lớp tên người, có dấu và không dấu.
+
+Bản sửa đầu của điểm 5 lại chặt quá: thấy tên chưa ra ở gần một số tiền là chặn, nên câu nêu đúng nợ của khách đã rõ rồi hỏi lại khách kia cũng bị bỏ số (máy đọc riêng
+trên PR, dựng lại được). Nay xét số đó của ai.
+
+Phiên review vòng hai chặn vì điểm 7: hỏi khách có tên dài hơn một sổ có thật thì bot đưa nợ của sổ tên ngắn. Đo lại trên `hao` (chỉ đọc) sau khi sửa: 261 sổ, thêm một
+chữ lạ vào tên thì không sổ nào mở và danh sách đóng hết; gõ đúng tên theo ba kiểu thì mở đúng 662 lần như trước, không mất lần nào. Chưa chặn được: model chỉ tìm
+"Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng).
 
 Còn lại: số của mặt hàng hay tháng chỉ có một khách vẫn hiện, không kèm tên. `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền. Cổng chỉ chạy khi
 model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu

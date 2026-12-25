@@ -1,0 +1,111 @@
+"""Người hỏi gõ thêm chữ mà sổ gần giống không có: là khách khác (phiên review PR 1186, vòng 2). Và các câu về nhiều khách không bị đóng oan. Dữ liệu giả."""
+
+import json
+import unittest
+from unittest import mock
+
+import test_zalo_bot_giau_so_khach as base
+from test_zalo_bot_tools import DATA
+from zalo_bot import chon_so, cong_chon_so, ten_khach, tools
+
+BOOKS = [{"id": 9, "name": "TUAN", "status": "active", "commodity": "Dừa"}, {"id": 7, "name": "Khách A", "status": "active", "commodity": "Sầu riêng"},
+         {"id": 6, "name": "HIEU", "status": "active", "commodity": "Dừa"}]
+DEBT = ("no_khach", {"khach_id": 9})
+
+
+class Books(base.Case):
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.dict(DATA, {"/api/v7/customers": {"customers": BOOKS}})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+
+class LongerNameTest(Books):
+    def test_the_book_of_a_shorter_name_is_not_opened(self):
+        for question, name in (("Tuấn Kiệt còn nợ bao nhiêu", "Tuấn Kiệt"), ("tuan kiet con no bao nhieu", "tuan kiet"), ("kiet tuan con no bao nhieu", "KIET TUAN"),
+                               ("ghi phiếu thu 5 triệu cho Tuấn Kiệt", "Tuấn Kiệt")):
+            with self.subTest(question=question):
+                (found, debt, listed), held = self.hermes(question, ("tim_khach", {"ten": name}), DEBT, base.LIST)
+                self.assertEqual(([row["khach_id"] for row in found["khach"]], found["can_chon"]), ([9], True))
+                self.assertEqual(debt.get("loi"), "chua_chon_so")
+                self.assertNotIn("350000000", json.dumps([listed, held.results]))
+                self.assertTrue(held.gate.closed_to(9))   # phiếu nháp, màn, nút mở của sổ đó cũng không
+
+    def test_the_book_that_is_named_whole_stays_open(self):
+        """Chữ dư do model tự thêm thì vẫn là khách đó; người hỏi nêu đúng tên sổ thì sổ mở dù lần tìm chưa chắc."""
+        (_found, debt), held = self.hermes("Tuấn còn nợ bao nhiêu", ("tim_khach", {"ten": "Tuấn Kiệt"}), DEBT)
+        self.assertNotIn("loi", debt)
+        self.assertEqual(held.gate.missing(held.results, held.recipe), {})   # câu trả lời không phải nói "không thấy Tuấn Kiệt"
+
+    def test_a_name_searched_together_with_a_chosen_book_is_still_missing(self):
+        """Lần tìm gộp hai khách ra sổ người hỏi đã nêu mã: khách kia vẫn chưa ra."""
+        (found, debt), held = self.hermes("sổ 9 và Zorbax nợ bao nhiêu", ("tim_khach", {"ten": "Tuan Zorbax"}), DEBT)
+        self.assertEqual(([row["khach_id"] for row in found["khach"]], debt.get("loi")), ([9], None))
+        self.assertEqual(held.gate.missing(held.results, held.recipe), {"Tuan Zorbax": {"zorbax"}})
+        for text, problems in (("TUAN còn nợ 350.000.000 đ, không thấy Zorbax.", 0), ("TUAN còn nợ 350.000.000 đ.", 1), ("Không thấy sổ này. Zorbax: 350.000.000 đ.", 1)):
+            self.assertEqual(len(held.gate.unfound(text, held.results, held.recipe)), problems, text)
+
+    def test_a_longer_name_after_the_shorter_one_was_found_is_another_customer(self):
+        for second in ("Tuấn Kiệt", "TUAN KIET dừa"):
+            with self.subTest(second=second):
+                (_first, _second, listed), held = self.hermes("Tuấn Kiệt còn nợ bao nhiêu", ("tim_khach", {"ten": "Tuấn"}), ("tim_khach", {"ten": second}), base.LIST)
+                self.assertNotIn("350000000", json.dumps([listed, held.results]))
+                self.assertEqual(len(held.gate.missing(held.results, held.recipe)), 1)
+        (_first, _second, listed), _held = self.hermes("tuan con no bao nhieu", ("tim_khach", {"ten": "tuan"}), ("tim_khach", {"ten": "zeta tuan"}), base.LIST)
+        self.assertIn("350000000", json.dumps(listed))   # "zeta" do model thêm
+
+    def test_only_a_word_of_the_name_itself_makes_another_customer(self):
+        """Cách xưng hô, mặt hàng, lời hỏi, hay viết liền viết rời thì vẫn là khách đó."""
+        for name, known, question in (("anh Tuấn", "TUAN", "anh Tuấn nợ bao nhiêu"), ("chu tuan", "TUAN", "chu tuan no bao nhieu"), ("cô Tuấn", "TUAN", "cô Tuấn nợ bao nhiêu"),
+                                      ("Tuấn dừa", "TUAN", "Tuấn dừa nợ bao nhiêu"), ("Tuấn tháng 11", "TUAN", "Tuấn tháng 11 nợ bao nhiêu"), ("Tuấn", "TUAN KIET", "Tuấn nợ bao nhiêu"),
+                                      ("MAULINH", "MAU LINH", "mau linh nợ bao nhiêu"), ("MAU LINH", "MAULINH", "maulinh nợ bao nhiêu"), ("907", "HTH907", "907 nợ bao nhiêu")):
+            self.assertFalse(ten_khach.typed_extra(name, known, question), (name, question))
+        for name, known, question in (("Tuấn Anh", "TUAN", "Tuấn Anh nợ bao nhiêu"), ("Chu Tuấn", "TUAN", "Chu Tuấn còn nợ bao nhiêu"), ("tuankiet", "TUAN", "tuankiet no bao nhieu"),
+                                      ("tuan kiet", "TUAN", "tuankiet no bao nhieu"), ("Tuấn Kiêt", "TUAN", "Tuấn Kiệt nợ nhiêu"), ("Tuấn K", "TUAN", "Tuấn K nợ bao nhiêu"),
+                                      ("Tuấn 907", "TUAN", "Tuấn 907 nợ bao nhiêu"), ("泛星二", "泛星", "泛星二欠多少")):
+            self.assertTrue(ten_khach.typed_extra(name, known, question), (name, question))
+        (_found, debt), _held = self.hermes("anh Tuấn còn nợ bao nhiêu", ("tim_khach", {"ten": "anh Tuấn"}), DEBT)
+        self.assertNotIn("loi", debt)
+
+    def test_a_name_made_of_question_words_was_not_typed(self):
+        """CONG là chữ của "công nợ", BAO là chữ của "bao nhiêu"."""
+        for name, question, history in (("CONG", "công nợ khách zorbax", ()), ("BAO", "zorbax con bao nhieu", ()), ("BAO CONG", "cong no zorbax bao nhieu", ()), ("CONG", "cong no congminh", ()),
+                                        ("CONG", "đúng rồi", (("công nợ zorbax", "Chưa thấy sổ nào tên này."),))):
+            self.assertFalse(self.heard(name, question, history), (name, question))
+        for name, question, history in (("CONG", "khách Công còn nợ bao nhiêu", ()), ("BẢO", "bảo còn nợ bao nhiêu", ()), ("BAO CONG", "baocong no bao nhieu", ()), ("BAOCONG", "bao cong no nhieu khong", ()),
+                                        ("CONG", "đúng rồi", (("khách Công trả chưa", "Bạn hỏi sổ nào?"),)), ("HTH907", "907 no bao nhieu", ()), ("泛星", "请问泛星还欠多少", ())):
+            self.assertTrue(self.heard(name, question, history), (name, question))
+
+    def heard(self, name, question, history):
+        return cong_chon_so.BookGate(question, history).asked_name({"ten": name}, BOOKS).get(tools.GUESSED) is None
+
+    def test_a_short_name_inside_another_word_was_not_typed(self):
+        """HIEU không nằm trong "bao nhiêu", HA không nằm trong "khách hàng"."""
+        for name, question in (("HIEU", "công nợ khách zorbax còn bao nhiêu"), ("HIEU", "zorbax no nhieu khong"), ("HA", "khach hang zorbax tra chua"), ("Nhi", "zorbax nợ nhiều không")):
+            self.assertFalse(chon_so.typed(name, question), (name, question))
+        for name, question in (("HIEU", "hiếu còn nợ bao nhiêu"), ("MAU LINH", "maulinh no bao nhieu"), ("MAULINH", "mau linh no bao nhieu"), ("KK - DỪA", "kk dua no bao nhieu"),
+                               ("HTH907", "907 no bao nhieu"), ("泛星", "泛星欠多少")):
+            self.assertTrue(chon_so.typed(name, question), (name, question))
+        (_listed, found, debt), held = self.hermes("công nợ khách zorbax còn bao nhiêu", base.LIST, ("tim_khach", {"ten": "HIEU"}), ("no_khach", {"khach_id": 6}))
+        self.assertEqual((found["can_chon"], debt.get("loi"), held.gate.shut), (True, "chua_chon_so", True))
+
+
+class WordsTest(Books):
+    def test_more_ways_to_ask_about_many_customers(self):
+        for question in ("công ty nào nợ nhiều nhất", "cty nào chưa trả", "đơn vị nào nợ lâu nhất", "bên nào nợ nhiều", "chủ hàng nào nợ nhiều nhất", "khách sầu riêng nào nợ nhiều nhất",
+                         "hiện tại ai nợ nhiều nhất", "nợ xấu có những ai", "cho biết ai còn nợ", "tuần này ai trả tiền", "trong tháng này những ai chưa trả", "nợ nhiều nhất là ai", "3 khách nợ nhiều"):
+            self.assertTrue(ten_khach.asks_many(question), question)
+        for question in ("Zorbax là ai, còn nợ bao nhiêu", "ai phụ trách zorbax", "lolo ai con no bao nhieu", "Zorbax có ai theo dõi", "Zorbax là bên nào", "lần trả gần nhất của zorbax"):
+            self.assertFalse(ten_khach.asks_many(question), question)
+
+    def test_more_words_of_a_question_are_not_a_name(self):
+        for text in ("trả chậm", "khách mới", "khách lớn", "nợ xấu", "có nợ", "cả công ty", "hàng khô", "nợ trên 100 triệu", "no duoi 50tr", "từ 100 tr", "客户排名", "nợ cao nhất", "no cao nhat", "hiện tại"):
+            self.assertFalse(ten_khach.is_name(text), text)
+        for text in ("Cao Nhật", "cao nhat", "Tống Công", "tong cong", "Trà Châm", "Xấu", "100", "907 tr", "hth100", "tu 100 tr", "hon 100 tr"):
+            self.assertTrue(ten_khach.is_name(text), text)
+        self.assertEqual((ten_khach.rest("HTH907"), ten_khach.rest("tháng 11"), ten_khach.rest("tháng 113")), (["907"], [], ["113"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
