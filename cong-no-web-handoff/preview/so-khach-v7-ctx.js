@@ -116,6 +116,7 @@ const SoKhachV7Ctx = (() => {
     entryAfterRender: ['entry', 'hàm', 'core', 'băng kết quả phiếu vừa ghi và chỗ dán ảnh của khung Ghi phiếu thu, sau khi vẽ'],
     entryImageKey: ['entry', 'hàm', 'images', 'khóa nháp ảnh của khung Ghi phiếu thu (mở khung nếu đang đóng); null khi chưa ghi được'],
     afterOffsetSaved: ['entry', 'hàm', 'offset', 'cấn trừ ghi xong: khung Ghi phiếu thu về trống và đóng'],
+    followOffset: ['entry', 'hàm', 'offset', 'cấn trừ chưa rõ đã ghi: khung khóa và chờ đúng lệnh đó, rồi gọi hàm đã lưu hay bị từ chối'],
     entryBox: ['entry', 'hàm', 'images', 'hộp Ghi phiếu thu: ảnh của phiếu đang nhập xem lớn nằm trong nó, cạnh ô gõ'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],

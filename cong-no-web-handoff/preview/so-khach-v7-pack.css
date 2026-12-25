@@ -1658,6 +1658,9 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .entry-drawer input[type="checkbox"]{flex:none;width:16px;height:16px;margin:0}
 .entry-month-hint{color:var(--warning);font-weight:600}
 .entry-note{margin:0 0 12px;padding:8px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-control);background:var(--warning-soft)}
+/* Cấn trừ chưa rõ đã ghi (followOffset): câu báo cạnh nút Thử lại, ô khóa mờ đi mà vẫn đọc được số. */
+.entry-offset-note{display:flex;align-items:center;justify-content:space-between;gap:12px}.entry-offset-note button{flex:none}
+.entry-form [inert]{opacity:.6}
 /* Cấn trừ: sổ lấy tiền là một hàng như các ô khác (so-khach-v7-offset-ui.js). */
 .offset-source-cell{position:relative;display:grid;align-items:center;padding-bottom:20px}
 .entry-drawer .offset-source-select{position:relative;padding:4px 30px 4px 10px;overflow:hidden;color:var(--ink);text-align:left;text-overflow:ellipsis;white-space:nowrap}
