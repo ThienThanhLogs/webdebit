@@ -185,4 +185,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { pickChanged, split, compare, countByFile, runPyright, CHECK_ALL_WHEN_CHANGED };
+module.exports = { changedSinceMain, pickChanged, split, compare, countByFile, runPyright, CHECK_ALL_WHEN_CHANGED };

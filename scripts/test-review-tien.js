@@ -16,7 +16,8 @@ const LEDGER_FILE = `${APP}/preview/so-khach-v7-edit-ui.js`;
 test("file đụng tiền: SQL và mọi file mã chưa khai đều tính, kể cả file mới; file đã khai, test và dữ liệu giả thì không", () => {
   for (const file of ["specs/v7-backend/schema-draft.sql", `${APP}/tools/migrations/2027-01-01-x.sql`, LEDGER_FILE, `${APP}/preview/so-khach-v7-model.js`,
     `${APP}/preview/man-moi.js`, `${APP}/web/v7_viec_moi.py`, `${APP}/tools/thu-muc-moi/viec-moi.sh`, `${APP}/web/v7_inbox.py`, `${APP}/preview/doi-xe-ui.js`,
-    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, `${APP}/tools/viec-moi.ps1`, `${APP}/tools/pg_v7_harness.py`,
+    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, `${APP}/tools/zalo_bot/ghim.py`,
+    `${APP}/tools/zalo_bot/cuoc.py`, `${APP}/tools/zalo_bot/protocol.py`, `${APP}/tools/viec-moi.ps1`, `${APP}/tools/pg_v7_harness.py`,
     `${APP}/tools/test_pg_v7_backend.py`, "scripts/review-tien.js", "scripts/test-review-tien.js"]) assert.equal(isMoney(file), true, file);
   for (const file of [`${APP}/preview/so-khach-v7-pack.js`, `${APP}/preview/so-khach-v7-image-zoom.js`, `${APP}/preview/so-khach-v7-phieu-thu.css`,
     `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/preview/mockups/a/b.js`, `${APP}/tools/test_pg_v7_backend_price.py`, `${APP}/tools/zalo_bot/kenh/test-core.js`,
