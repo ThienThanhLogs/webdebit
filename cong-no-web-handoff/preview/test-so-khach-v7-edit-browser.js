@@ -226,34 +226,66 @@ test('rời ô ngày chuyến bằng chuột, bấm lại đúng chỗ đó: kh�
   assert.deepEqual(sentDates(world), [sent]);
 }));
 // Cửa sổ 1280px: nút Chuyển hiện ra đè gần hết ô đơn giá của hàng dưới, chỗ người gõ bấm tiếp ngay sau Enter (đo 25/12/2026: 89% ô).
-// Lùi hay đẩy đồng hồ lúc câu hỏi hiện, không dựa vào test chạy nhanh: câu hỏi "vừa hiện" hoặc "đã hiện đúng nửa giây".
-const asksAt = (page, shift) => page.evaluate(ms => { const now = performance.now.bind(performance); performance.now = () => now() + ms; }, shift);
+// Đồng hồ của trang đứng yên từ lúc hỏi, tuổi câu hỏi do test đặt: đo đúng hai bên mốc nửa giây, không dựa vào máy chạy nhanh hay chậm.
+const questionAge = (page, ms) => page.evaluate(age => {
+  if (window.askedAt === undefined) {
+    const at = window.askedAt = performance.now();
+    performance.now = () => at;
+    Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at + window.askAge });
+  }
+  window.askAge = age;
+}, ms);
 const nextTrips = world => { for (const id of [12, 13]) world.trips.push({ ...world.trips[0], id, container: `DEMU00000${id}`, event_date: `2026-09-1${id - 6}` }); };
-test('Enter xong bấm ngay ô đơn giá hàng dưới, chỗ nút Chuyển vừa hiện: chưa phải lời đồng ý', async () => withPage(async ({ page, world }) => {
+// Hỏi bằng Enter, trả về chỗ giữa ô đơn giá hàng dưới: đúng chỗ nút Chuyển vừa hiện.
+const askOverPrice = async page => {
   const { cell } = DATES['chuyến'];
   await askMonth8(page, cell, null);
   const price = await cell(page).evaluate(td => { const box = td.closest('tr').nextElementSibling.querySelector('[data-field="unit_price_vnd"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
-  await asksAt(page, 60000);
+  await questionAge(page, 0);
   await page.keyboard.press('Enter');
   await page.locator('.move-ask').waitFor();
   assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).className, price), 'move-yes', 'nút nằm đúng chỗ ô giá');
-  await page.mouse.click(...price);
+  return price;
+};
+const stillAsking = async (page, world) => {
   await settled(page);
   assert.deepEqual([sentDates(world), await page.locator('.move-ask').count(), await focusClass(page)], [[], 1, 'move-no'], 'còn hỏi, chưa gửi gì');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await page.locator('#thang-2026-08 tr.moved').waitFor();
-  await settled(page);
-  assert.deepEqual(sentDates(world), [DATES['chuyến'].sent], 'phím → rồi Enter không phải chờ');
-}, nextTrips));
-test('câu hỏi chuyển tháng đã hiện nửa giây: bấm Chuyển một lần là chuyển', async () => withPage(async ({ page, world }) => {
-  await askMonth8(page, DATES['chuyến'].cell, null);
-  await asksAt(page, -500);
-  await page.keyboard.press('Enter');
-  await page.locator('.move-yes').click();
+};
+const movedTo8 = async (page, world) => {
   await page.locator('#thang-2026-08 tr.moved').waitFor();
   await settled(page);
   assert.deepEqual(sentDates(world), [DATES['chuyến'].sent]);
+};
+test('Enter xong bấm ngay ô đơn giá hàng dưới, chỗ nút Chuyển vừa hiện: chưa tới nửa giây thì chưa phải lời đồng ý', async () => withPage(async ({ page, world }) => {
+  const price = await askOverPrice(page);
+  await questionAge(page, 499);
+  await page.mouse.click(...price);
+  await stillAsking(page, world);
+  await page.keyboard.press('ArrowRight');   // phím → rồi Enter không phải chờ
+  await page.keyboard.press('Enter');
+  await movedTo8(page, world);
+}, nextTrips));
+test('câu hỏi chuyển tháng đã hiện nửa giây: bấm Chuyển một lần là chuyển', async () => withPage(async ({ page, world }) => {
+  const price = await askOverPrice(page);
+  await questionAge(page, 500);
+  await page.mouse.click(...price);
+  await movedTo8(page, world);
+}, nextTrips));
+test('chạm màn: ngón tay đặt xuống nút Chuyển trước nửa giây, nhấc lên sau đó: vẫn chưa phải lời đồng ý', async () => withPage(async ({ page, world }) => {
+  const [x, y] = await askOverPrice(page), cdp = await page.context().newCDPSession(page);
+  const tap = async (down, up) => {
+    await questionAge(page, down);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await questionAge(page, up);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await page.evaluate(() => { window.taps = 0; document.addEventListener('click', () => { window.taps += 1; }, true); });
+  await tap(499, 560);
+  await page.waitForFunction(() => window.taps === 1);
+  await stillAsking(page, world);
+  await page.waitForTimeout(700);   // chạm lại ngay thì trình duyệt tính là chạm đúp, câu hỏi cũng bỏ qua
+  await tap(1500, 1560);
+  await movedTo8(page, world);
 }, nextTrips));
 test('đang hỏi chuyển tháng mà quay lại ô ngày: câu hỏi đóng, gõ ngày khác thì hỏi lại theo ngày mới', async () => withPage(async ({ page, world }) => {
   await askMonth8(page, DATES['chuyến'].cell);

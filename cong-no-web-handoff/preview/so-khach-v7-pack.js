@@ -5480,7 +5480,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     const again = event => event.detail > 1 || event.detail === 1 && !moved;
     const shown = performance.now();
     let early = false;
-    yes.addEventListener('mousedown', event => { early = event.timeStamp - shown < settle; });
+    // pointerdown: trên màn chạm, mousedown chỉ tới lúc nhấc ngón tay.
+    yes.addEventListener('pointerdown', event => { early = event.timeStamp - shown < settle; });
     no.addEventListener('click', event => back(again(event)));
     // Bấm chuột đã dời tiêu điểm sang nút đồng ý: trả về nút an toàn, kẻo Enter theo đà lại ghi.
     // Phím → rồi Enter (detail 0) là cố ý, không phải chờ.
