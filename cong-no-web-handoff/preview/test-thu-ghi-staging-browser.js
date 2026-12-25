@@ -10,7 +10,7 @@ const chay = (opts, fn, setup = () => {}, trang = () => {}, sau = () => {}) => w
   const mo = { newContext: async options => { const context = await browser.newContext(options); await pinDate(context); await context.addInitScript(trang); const page = context.newPage.bind(context); context.newPage = async () => { await sau(context); return page(); }; return context; } };
   try { await fn(await thuGhi(mo, new URL(page.url()).origin, { so: 1, han: 3_000, ...opts }).catch(error => error), world, truoc); } finally { await browser.close(); }
 }, world => {
-  // Tháng hiện tại của test (ngày cố định ở shared-browser.js), vì phiếu thu điền sẵn ngày hôm nay. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
+  // Tháng hiện tại của test (ngày cố định ở shared-browser.js), vì lệnh bấm "Hôm nay" cho phiếu thu. Chuyến 11 có giá, chưa có phí; chuyến 12 chưa giá nên lệnh không được chọn.
   const day = { month: todayMonth, event_date: `${todayMonth.slice(0, 7)}-01`, fee_lines: [], other_fee_vnd: null }, [first] = world.trips;
   Object.assign(world, { month: null, feeColumns: [4], todayMonth, realCopy: true, trips: [{ ...first, ...day, amount_vnd: first.unit_price_vnd },
     { ...first, ...day, id: 12, container: 'DEMU1234568', is_missing_price: true, unit_price_vnd: null, amount_vnd: null }] });

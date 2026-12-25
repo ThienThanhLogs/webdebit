@@ -684,7 +684,7 @@
   function next() {
     ui.tried = true;
     bar = null;
-    if (ui.screen === 'ships' && !ui.asked && !typed()) { back(); return; }
+    if (ui.screen === 'ships') { addShips([$('#pm-ship-new').value]); if (!ui.asked && !typed()) { back(); return; } }   // tên gõ dở, chưa bấm "Thêm", cũng tính
     if (ui.screen === 'edit') {
       const { closes, fresh } = current(), again = fresh && !closes.length && form.rows.some(row => hasPrice(cellOf(row, current())));   // dùng lại giá đã hết hạn
       if (!check().size && !typed() && !again) { render(); setBar('bad', ui.before.periods.length ? 'Chưa đổi gì' : 'Chưa có giá nào'); return; }
@@ -915,8 +915,8 @@
     } else if (el.matches('.price-ship-tick')) {
       const { name } = el.dataset;
       if (el.checked) addShips([name]); else form.ships = form.ships.filter(ship => keyOf(ship) !== name);
-      bar = null;
-      render();
+      const typedName = $('#pm-ship-new').value;   // vẽ lại giữ tên đang gõ, trừ đúng tên ô vừa bấm: kẻo "Tiếp tục" thêm lại shipper vừa bỏ tích
+      bar = null; render(); $('#pm-ship-new').value = keyOf(typedName) === name ? '' : typedName;
       [...dialog.querySelectorAll('.price-ship-tick')].find(item => item.dataset.name === name)?.focus();
     }
   });
