@@ -17,8 +17,8 @@ description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả
   `watch` có quá hạn nhẹ hơn. Nói bằng lời ("cần chú ý", "nên theo dõi").
 - `ghi_chu_bot` "không có trong danh sách đang nợ": hết nợ hoặc đang dư, chỉ có `no_vnd`.
 
-Trả lời: nợ → quá hạn → lần trả cuối, ví dụ "{t2.ten} còn nợ **{t2.no_vnd}**, quá hạn **{t2.qua_han_vnd}**; trả lần cuối
-{t2.tra_lan_cuoi}." Nhiều tháng: mỗi tháng một dòng, tháng cũ trước, tối đa 12 dòng; `theo_thang_vnd` là bảng tháng → số
+Trả lời đúng phần được hỏi. Hỏi nợ, công nợ: chỉ "{t2.ten} còn nợ **{t2.no_vnd}**.", không thêm quá hạn hay lần trả; hỏi quá hạn,
+lần trả cuối thì nói phần đó. Nhiều tháng: mỗi tháng một dòng, tháng cũ trước, tối đa 12 dòng; `theo_thang_vnd` là bảng tháng → số
 (tháng 9 là `{t1.theo_thang_vnd.9}`). Số đó là phần nợ phát sinh tháng ấy còn chưa thu, không phải nợ cuối tháng: nói "nợ
 của tháng 9 còn …", không nói "cuối tháng 9 nợ …".
 
