@@ -1638,17 +1638,21 @@ BEGIN
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,v_result);
 END $$;
 
-CREATE FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint,
-    idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL)
+-- SUA-PHIEU-01 (25/12/2026): sửa được cả số tiền; tham số để trống (NULL) là giữ nguyên ô đó. Đổi ngày hoặc số tiền thì phân bổ lại mọi
+-- phiếu theo nợ cũ trước; Lịch sử (receipt_edit) giữ số cũ và số mới, guard_receipt_change không cho đổi số khi thiếu dòng đó.
+CREATE OR REPLACE FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint,
+    idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL,
+    amount_vnd bigint DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, sokhach, pg_temp AS $$
 DECLARE v_payload jsonb := jsonb_build_object('command','edit_receipt_meta','pid',pid,
         'date',date,'method',method)
-        || CASE WHEN reference IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reference',reference) END;
-        v_retry jsonb; v_receipt sokhach.receipt%ROWTYPE; v_date date; v_method text; v_reference text;
+        || CASE WHEN reference IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reference',reference) END
+        || CASE WHEN amount_vnd IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('amount_vnd',amount_vnd) END;
+        v_retry jsonb; v_receipt sokhach.receipt%ROWTYPE; v_date date; v_method text; v_reference text; v_amount bigint;
         v_event bigint; v_changes jsonb := '[]'::jsonb; v_before jsonb;
 BEGIN
-    IF (date IS NOT NULL OR method IS NOT NULL OR reference IS NULL) AND EXISTS (
+    IF (date IS NOT NULL OR method IS NOT NULL OR amount_vnd IS NOT NULL OR reference IS NULL) AND EXISTS (
         SELECT 1 FROM sokhach.offset_pair p JOIN sokhach.receipt r ON r.id=p.target_receipt_id
         WHERE r.customer_id=edit_receipt_meta.customer_id AND r.pid=edit_receipt_meta.pid)
     THEN RAISE EXCEPTION 'OFFSET_PAIR_REQUIRED'; END IF;
@@ -1665,19 +1669,21 @@ BEGIN
     IF v_method NOT IN ('THU TIỀN','CẤN TRỪ','ỨNG TRƯỚC','KHÁC')
        THEN RAISE EXCEPTION 'INVALID_METHOD'; END IF;
     v_reference := CASE WHEN reference IS NULL THEN v_receipt.reference ELSE nullif(btrim(reference),'') END;
-    IF (v_date,v_method,v_reference) IS NOT DISTINCT FROM (v_receipt.date,v_receipt.method,v_receipt.reference)
+    v_amount := coalesce(amount_vnd,v_receipt.amount_vnd);
+    IF v_amount <= 0 THEN RAISE EXCEPTION 'INVALID_RECEIPT'; END IF;
+    IF (v_date,v_method,v_reference,v_amount) IS NOT DISTINCT FROM (v_receipt.date,v_receipt.method,v_receipt.reference,v_receipt.amount_vnd)
        THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
     v_before := sokhach._lines(v_receipt.id);
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
     VALUES (customer_id,'receipt_edit',sokhach._actor(),
         jsonb_build_object('receipt',v_receipt.id,'pid',pid,'date',v_receipt.date,
-            'method',v_receipt.method,'reference',v_receipt.reference,'allocations',v_before),
+            'method',v_receipt.method,'amount_vnd',v_receipt.amount_vnd::text,'reference',v_receipt.reference,'allocations',v_before),
         jsonb_build_object('receipt',v_receipt.id,'pid',pid,'date',v_date,
-            'method',v_method,'reference',v_reference,'allocations',v_before),idempotency_key)
+            'method',v_method,'amount_vnd',v_amount::text,'reference',v_reference,'allocations',v_before),idempotency_key)
     RETURNING id INTO v_event;
-    UPDATE sokhach.receipt SET date=v_date,method=v_method,reference=v_reference,meta_changed_by_event=v_event
+    UPDATE sokhach.receipt SET date=v_date,method=v_method,reference=v_reference,amount_vnd=v_amount,meta_changed_by_event=v_event
     WHERE id=v_receipt.id;
-    IF v_date IS DISTINCT FROM v_receipt.date THEN
+    IF (v_date,v_amount) IS DISTINCT FROM (v_receipt.date,v_receipt.amount_vnd) THEN
         v_changes := sokhach.reallocate(customer_id,idempotency_key);
     ELSE
         PERFORM sokhach._check_allocations(customer_id);
@@ -2513,7 +2519,7 @@ BEGIN
                            FROM sokhach.booking_name b GROUP BY b.customer_id) bn ON bn.customer_id=c.id) q);
 END $$;
 
-CREATE FUNCTION sokhach.get_dashboard() RETURNS jsonb
+CREATE OR REPLACE FUNCTION sokhach.get_dashboard() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_temp AS $$
 DECLARE d date := (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date; m date := date_trunc('month', d)::date;
 BEGIN
@@ -2527,7 +2533,9 @@ BEGIN
     WHERE NOT t.deleted AND t.status='confirmed' AND z.unit_price_vnd IS NULL AND NOT ((t.container IS NULL OR t.container='') AND z.other_fee_vnd IS NOT NULL) GROUP BY t.customer_id),
   r AS (SELECT customer_id,count(*)::int n FROM sokhach.v_trip_current t JOIN a ON a.id=t.customer_id WHERE NOT t.deleted AND t.status='pending_review' GROUP BY customer_id),
   e AS (SELECT actor,coalesce(sum(jsonb_array_length(e."after"->'trips')) FILTER (WHERE kind='paste'),0)::int trips,count(*) FILTER (WHERE kind='receipt')::int receipts,
-    coalesce(sum((e."after"->>'amount_vnd')::bigint) FILTER (WHERE kind='receipt'),0)::bigint received,
+    -- SUA-PHIEU-01: phiếu sửa số thì "đã thu hôm nay" theo số hiện tại; dòng cấn trừ ở sổ chuyển đi không có phiếu nên lấy số của sự kiện.
+    coalesce(sum(coalesce((SELECT sum(r0.amount_vnd) FROM sokhach.receipt r0 WHERE r0.created_by_event=e.id),
+      (e."after"->>'amount_vnd')::bigint)) FILTER (WHERE kind='receipt'),0)::bigint received,
     count(*) FILTER (WHERE kind='void' AND EXISTS (SELECT 1 FROM sokhach.receipt z WHERE z.voided_by_event=e.id))::int voids
     FROM sokhach.event e WHERE e.at>=(d::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AND e.at<((d+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
       AND (kind IN ('paste','receipt') OR (kind='void' AND EXISTS (SELECT 1 FROM sokhach.receipt z WHERE z.voided_by_event=e.id))) GROUP BY actor),
@@ -3796,7 +3804,7 @@ GRANT EXECUTE ON FUNCTION sokhach.adjust_trip(bigint,bigint,text,bigint,bigint,t
 GRANT EXECUTE ON FUNCTION sokhach.adjust_month(bigint,bigint,text,date,bigint,text) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.delete_month_adjustment(bigint,bigint,text,bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.record_receipt(bigint,bigint,text,date,text,bigint,text) TO sokhach_app;
-GRANT EXECUTE ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text) TO sokhach_app;
+GRANT EXECUTE ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.void_receipt(bigint,bigint,text,text,text) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.review_trip(bigint,bigint,text,bigint,text,text) TO sokhach_app;

@@ -586,3 +586,93 @@ def check_edit_month_adjustment(pg: Pg) -> None:
     require(version(pg, c) == v and pg.value("SELECT count(*) FROM sokhach.event WHERE idempotency_key LIKE 'sdc-locked%'") == "0",
             "locked edit wrote")
     assert_allocations(pg, c)
+
+
+def check_sua_phieu_hom_nay(pg: Pg) -> None:
+    """SUA-PHIEU-01: "đã thu hôm nay" của Tổng quan (bot đọc) theo số đã sửa của phiếu, không theo số lúc mới ghi."""
+    def today() -> int:
+        return int(call(pg, "get_dashboard")["today"]["received_vnd"])
+    c, start = new_book(pg, ("2026-01-01", 200)), today()
+    call(pg, "record_receipt", c, 0, "sp-hn-1", "2026-03-01", "THU TIỀN", 70)
+    call(pg, "record_receipt", c, 1, "sp-hn-2", "2026-03-02", "THU TIỀN", 50)
+    require(today() == start + 120, "dashboard misses new receipts")
+    call(pg, "edit_receipt_meta", c, 2, "sp-hn-sua", "PH-002", None, None, None, 65)
+    require(today() == start + 135, f"dashboard still counts the old amount: {start} -> {today()}")
+
+
+def check_sua_phieu(pg: Pg) -> None:
+    """SUA-PHIEU-01: sửa số tiền phiếu đã lưu, cùng mã phiếu; chia lại theo nợ cũ trước, Lịch sử giữ số cũ và số mới, tất cả hoặc không."""
+    c = new_book(pg, ("2026-01-01", 100), ("2026-02-01", 100))
+    call(pg, "record_receipt", c, 0, "sp-r1", "2026-03-01", "THU TIỀN", 70, "FAKE SO SAI")
+    call(pg, "record_receipt", c, 1, "sp-r2", "2026-03-02", "THU TIỀN", 50)
+    png = "\\x89504e470d0a1a0a00"
+    call(pg, "attach_receipt_image", c, 2, "sp-anh", "PH-001", "image/png", png)
+
+    def owed() -> str:
+        return call(pg, "get_ledger", c)["total_outstanding_vnd"]
+
+    def state() -> tuple:
+        return (version(pg, c), owed(), allocations(pg, c, "PH-001"), allocations(pg, c, "PH-002"),
+                pg.value(f"SELECT count(*) FROM sokhach.event WHERE customer_id={c}"),
+                pg.value(f"SELECT string_agg(amount_vnd::text,',' ORDER BY pid) FROM sokhach.receipt WHERE customer_id={c}"))
+
+    def edits(key: str) -> list[dict]:
+        return json.loads(pg.value("SELECT coalesce(json_agg(json_build_object('actor',actor,'before',\"before\",'after',\"after\") ORDER BY id),'[]')::text "
+                                   f"FROM sokhach.event WHERE customer_id={c} AND kind='receipt_edit' AND idempotency_key={lit(key)}"))
+    require(owed() == "80" and allocations(pg, c, "PH-002") == [("2026-01-01", "debt", "30"), ("2026-02-01", "debt", "20")], "start state wrong")
+    # Tăng số: phiếu sau bị đẩy sang tháng sau, tổng nợ giảm đúng phần chênh. Người làm không có @, tháng 1-3 đang khóa: phiếu không vướng khóa.
+    first = call(pg, "edit_receipt_meta", c, 3, "sp-tang", "PH-001", None, None, None, 120)
+    require(first["pid"] == "PH-001" and version(pg, c) == 4 and owed() == "30", "raised amount not applied")
+    require(allocations(pg, c, "PH-001") == [("2026-01-01", "debt", "100"), ("2026-02-01", "debt", "20")]
+            and allocations(pg, c, "PH-002") == [("2026-02-01", "debt", "50")], "receipts not split again oldest debt first")
+    log = edits("sp-tang")
+    require(len(log) == 1 and (log[0]["before"]["amount_vnd"], log[0]["after"]["amount_vnd"]) == ("70", "120")
+            and log[0]["before"]["reference"] == log[0]["after"]["reference"] == "FAKE SO SAI", f"History lost old or new amount: {log}")
+    require(call(pg, "edit_receipt_meta", c, 3, "sp-tang", "PH-001", None, None, None, 120) == first and version(pg, c) == 4, "retry wrote twice")
+    reject_call(pg, "edit_receipt_meta", c, 4, "sp-tang", "PH-001", None, None, None, 121, error="IDEMPOTENCY_CONFLICT")
+    require(pg.value(f"SELECT count(*) FROM sokhach.receipt_image i JOIN sokhach.receipt r ON r.id=i.receipt_id WHERE r.customer_id={c} "
+                     "AND r.pid='PH-001' AND i.removed_by_event IS NULL") == "1", "edited receipt lost its image")
+    # Sửa cả bốn ô một lệnh: một dòng Lịch sử, một version; phiếu dời ra sau PH-002 nên thứ tự trừ nợ đổi.
+    call(pg, "edit_receipt_meta", c, 4, "sp-bon-o", "PH-001", "2026-03-05", "KHÁC", "FAKE SO DUNG", 40)
+    after = edits("sp-bon-o")
+    require(len(after) == 1 and version(pg, c) == 5 and owed() == "110", "four fields not saved as one command")
+    require({k: after[0]["after"][k] for k in ("date", "method", "reference", "amount_vnd")}
+            == {"date": "2026-03-05", "method": "KHÁC", "reference": "FAKE SO DUNG", "amount_vnd": "40"}, f"History misses a field: {after}")
+    require(allocations(pg, c, "PH-002") == [("2026-01-01", "debt", "50")] and allocations(pg, c, "PH-001") == [("2026-01-01", "debt", "40")],
+            "lowered amount kept old split")
+    # Trả dư: phần quá nợ thành ứng trước ở tháng cuối; rồi trả về số cũ, chỉ đổi ghi chú kèm số như cũ thì không chia lại.
+    call(pg, "edit_receipt_meta", c, 5, "sp-du", "PH-001", None, None, None, 500)
+    require(owed() == "-350" and allocations(pg, c, "PH-001")[-1] == ("2026-02-01", "advance", "350"), "overpayment not kept as advance")
+    call(pg, "edit_receipt_meta", c, 6, "sp-ve", "PH-001", None, None, None, 40)
+    same = call(pg, "edit_receipt_meta", c, 7, "sp-ghi-chu", "PH-001", None, None, "FAKE GHI CHU", 40)
+    require(same["reallocated"] == [] and owed() == "110", "note edit moved money")
+    assert_allocations(pg, c)
+    # Từ chối thì không ghi gì.
+    before = state()
+    for key, args, error in (("sp-nhu-cu", ("PH-001", None, None, None, 40), "NO_CHANGE"),
+                             ("sp-khong", ("PH-001", None, None, None, 0), "INVALID_RECEIPT"),
+                             ("sp-am", ("PH-001", None, None, None, -5), "INVALID_RECEIPT"),
+                             ("sp-la", ("PH-009", None, None, None, 5), "RECEIPT_NOT_FOUND")):
+        reject_call(pg, "edit_receipt_meta", c, 8, key, *args, error=error)
+    reject_call(pg, "edit_receipt_meta", c, 7, "sp-cu", "PH-001", None, None, None, 41, error="STALE_LEDGER")
+    require(state() == before, "rejected edit changed the book")
+    # Không qua lệnh thì không đổi được số: thiếu dòng Lịch sử, dòng ghi sai số, dòng của phiếu khác, dòng loại khác, hoặc hủy kèm đổi số.
+    rid = f"(SELECT id FROM sokhach.receipt WHERE customer_id={c} AND pid='PH-001')"
+    pg.rejects(f"UPDATE sokhach.receipt SET amount_vnd=41 WHERE id={rid}", message="receipt change forbidden")
+    for owner, old, new, kind in (("PH-001", 40, 42, "receipt_edit"), ("PH-001", 39, 41, "receipt_edit"), ("PH-002", 40, 41, "receipt_edit"),
+                                  ("PH-001", 40, 41, "void")):
+        pg.rejects("BEGIN; WITH e AS (INSERT INTO sokhach.event(customer_id,kind,actor,\"before\",\"after\",idempotency_key) "
+                   f"SELECT {c},'{kind}','x',jsonb_build_object('receipt',r.id,'amount_vnd','{old}'),"
+                   f"jsonb_build_object('receipt',r.id,'amount_vnd','{new}'),'sp-gia' FROM sokhach.receipt r WHERE r.customer_id={c} AND r.pid='{owner}' "
+                   f"RETURNING id) SELECT id AS gia FROM e \\gset\nUPDATE sokhach.receipt SET amount_vnd=41,meta_changed_by_event=:gia WHERE id={rid}",
+                   message="receipt change forbidden")
+    pg.rejects(f"UPDATE sokhach.receipt SET amount_vnd=41,void_reason='x',voided_on='2026-03-05',voided_by='x',"
+               f"voided_by_event=(SELECT max(id) FROM sokhach.event WHERE customer_id={c}) WHERE id={rid}", message="receipt change forbidden")
+    require(state() == before, "guard let a bare amount change through")
+    call(pg, "void_receipt", c, 8, "sp-huy", "PH-001", "sai")
+    reject_call(pg, "edit_receipt_meta", c, 9, "sp-da-huy", "PH-001", None, None, None, 77, error="RECEIPT_NOT_FOUND")
+    # Phiếu cấn trừ hai sổ: số tiền thuộc cả cặp, không sửa được ở một sổ.
+    source = new_book(pg, ("2026-01-01", -300))
+    pair = call(pg, "record_offset", c, 9, source, 0, "sp-cap", "2026-03-06", 25, "FAKE CAP")
+    reject_call(pg, "edit_receipt_meta", c, 10, "sp-cap-sua", pair["target_pid"], None, None, "FAKE CAP", 26, error="OFFSET_PAIR_REQUIRED")
+    assert_allocations(pg, c)
