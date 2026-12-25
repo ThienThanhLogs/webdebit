@@ -49,10 +49,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         # `js_phan`: các phần của job `javascript`. `1/2`, `2/2` là hai nửa bộ test trình duyệt; `khong` là không chạy bộ đó.
+        # `--no-renames`: dời file mã vào docs/ thì vẫn thấy tên cũ, không bị coi là chỉ đổi tài liệu.
         run: |
           code=true
           if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then
-            git diff --name-only "$BASE...$HEAD" > changed.txt
+            git diff --name-only --no-renames "$BASE...$HEAD" > changed.txt
             cat changed.txt
             grep -qvE '\.md$|^docs/|^contexte/|^livrables/' changed.txt || code=false
           fi
