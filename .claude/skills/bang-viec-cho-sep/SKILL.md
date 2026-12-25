@@ -14,7 +14,7 @@ description: Gõ thẻ lên màn Theo dõi việc cho sếp (THEO-DOI-01) bằng
 4. **Việc đổi giao diện, trước khi báo xong:** dựng bản thử và chụp ảnh bằng dữ liệu giả (sẵn ở `preview/ban-thu-du-lieu/` hoặc tự viết):
    - Trước: `node cong-no-web-handoff/preview/ban-thu.js --trang <trang>.html --du-lieu <dữ liệu giả> --tu origin/main --anh truoc.png`
    - Sau: cùng lệnh, bỏ `--tu`, thêm `--ra ban-thu.html --anh sau.png`; `--bam "<selector>"` để mở đúng chỗ.
-   - Gắn vào thẻ: `the_viec.py tep <mã> --truoc truoc.png --sau sau.png --ban-thu ban-thu.html`.
+   - Gắn vào thẻ: `the_viec.py tep <mã> --truoc truoc.png --sau sau.png --ban-thu ban-thu.html`. Sửa nhỏ lên web không chờ duyệt ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)) nên cặp ảnh này là chỗ duy nhất người dùng thấy mà nói bỏ: gắn trước khi merge.
 5. **Việc đã lên:** `the_viec.py sua <mã> --trang <trang>.html` (không gạch đầu: Git Bash đổi `/…` thành đường Windows).
 
 Với việc thuộc initiative, liên kết mã và hồ sơ initiative vào phần mô tả/chi tiết kỹ thuật của PR. Cột Đã lên web hiện suy từ merge; kiểm lượt triển khai và ai dùng riêng theo [Product Operating Model](../../../product/README.md).
