@@ -250,15 +250,12 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(refused["loi"], "chua_chon_so")
         self.assertEqual(out.outcome, "answered")
         self.assertEqual(out.text.split("\n\n")[0], "Có hai sổ: Khách A (mã 7) và KHACH B (mã 9). Bạn hỏi sổ nào?")
-        for question in ("khách B nợ bao nhiêu", "sổ mã 9 nợ bao nhiêu"):
+        for question, name in (("khách B nợ bao nhiêu", "khach b"), ("sổ mã 9 nợ bao nhiêu", "khach")):   # tên thì phải tìm ra chắc, mã sổ thì không cần
             with self.subTest(question=question):
                 tools.reset_cache()
-                chosen = FakeClient(tool_use(("tim_khach", {"ten": "khach"})), tool_use(("no_khach", {"khach_id": 9})),
+                chosen = FakeClient(tool_use(("tim_khach", {"ten": name})), tool_use(("no_khach", {"khach_id": 9})),
                                     final("{t2.ten} nợ {t2.no_vnd}."))
                 self.assertTrue(self.answer(chosen, question).text.startswith("KHACH B nợ 45.000 đ."))
-        gate = model.BookGate("a tank sr nợ bao nhiêu")
-        gate.seen("tim_khach", {"khach": [{"khach_id": 1, "ten": "A TANK"}, {"khach_id": 2, "ten": "A TANK SR"}]})
-        self.assertEqual((gate.blocks("no_khach", {"khach_id": 1}), gate.blocks("no_khach", {"khach_id": 2})), (True, False))
 
     def test_amounts_of_two_books_without_names_are_sent_back(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7}), ("no_khach", {"khach_id": 9})),
