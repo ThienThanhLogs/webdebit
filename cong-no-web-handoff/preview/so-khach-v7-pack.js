@@ -3773,7 +3773,7 @@ const SoKhachV7Ctx = (() => {
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee formula head history loc month note offset pay paycell payedit phone pin presence price ps sheet trips vat view', 'phần tử #app chứa cả sổ'],
     model: ['core', 'giá trị', 'act ask cols debit edit entry fee formula history loc month offset paycell payedit phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
     api: ['core', 'giá trị', 'act ask cols debit edit entry fee history images note offset paycell payedit pin price ps sheet vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
-    live: ['core', 'giá trị', 'debit edit entry head offset paycell payedit presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
+    live: ['core', 'giá trị', 'debit edit entry head images offset paycell payedit presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset payedit pin presence price ps sheet', 'mã khách của sổ đang mở'],
     escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head history images loc month note offset pay paycell payedit phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay payedit price trips', 'chuỗi VND nguyên → "1.234.567", số âm "−1.234.567" (CongNoFormat.money); trống → "—"'],
@@ -8106,7 +8106,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
  * Nạp trước so-khach-v7-ui.js, dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).images = ctx => {
   'use strict';
-  const { api, customerId, escape, dateText, showNotice, submit } = ctx;
+  const { api, live, customerId, escape, dateText, showNotice, submit } = ctx;
   const { icon, iconButton, zoomControl, thumbs, emptyBox, facts } = SoKhachV7ImageViewerHtml;
   const MAX_IMAGES = 5, MAX_EDGE = 2400, MAX_BYTES = 2 * 1024 * 1024;
   const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -8269,7 +8269,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
   async function attachNow(pid, files) {
     if (isVoided(receiptOf(pid))) { showNotice('Phiếu đã hủy, không đính thêm ảnh được.'); return; }
     if (refused.pid !== pid) refused = { pid, hashes: new Set() };
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
+      const rest = files.length - 1 - index;
       if ((saved.get(pid)?.length ?? 0) >= MAX_IMAGES) { showNotice(`Phiếu ${pid} đã đủ ${MAX_IMAGES} ảnh.`); return; }
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
@@ -8278,14 +8279,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
       if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
       const done = await send(pid, item);
       if (!done) {
-        ctx.editImages?.();   // mất mạng: hộp Sửa phiếu thu mời Thử lại
-        if (api.hasPending()) return;
+        const lostLink = api.hasPending(), unsent = lostLink && rest ? `${rest} ảnh dán cùng lúc chưa gửi, dán lại sau. ` : '';
+        if (unsent) showNotice(`${unsent}Ảnh trước đó chưa rõ đã lưu chưa.`);
+        ctx.editImages?.(unsent);   // mất mạng: hộp Sửa phiếu thu mời Thử lại
+        if (lostLink) return;
         refused.hashes.add(item.sha256);
+        if (!rest && refused.hashes.size > 1) showNotice(`${api.lastOutcome()?.result?.message ?? live.stale} Còn ${refused.hashes.size} ảnh vừa dán chưa lưu, dán lại các ảnh đó.`);
         continue;
       }
       refused.hashes.delete(item.sha256);
       const lost = refused.hashes.size;
-      refused.hashes.clear();
+      if (!rest) refused.hashes.clear();   // câu của ảnh giữa chừng bị câu của ảnh sau thay ngay, nên nhắc tới ảnh cuối
       showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, done.duplicates?.length && matchText(done.duplicates)].filter(Boolean).join(' '));
       // Đang sửa đúng phiếu này trên máy tính: mở ảnh cạnh ô gõ để nhìn mà sửa, như lúc ghi phiếu mới.
       if (ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
@@ -13248,7 +13252,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
   const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
   const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
-  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
+  // Câu mời Thử lại còn đúng khi gõ tiếp, nên ở lại; các câu khác tắt.
+  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) if (!node.querySelector('.entry-retry')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
   // Như khung Ghi phiếu thu: phiếu nghi trùng (PHIEU-TRUNG-01) và số nghi nhầm đơn vị thì phải tích mới lưu. Chỉ hỏi điều do lần sửa này sinh ra:
@@ -13322,7 +13327,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const slow = setTimeout(() => { button.textContent = 'Đang lưu…'; }, 500);
     let key;
     try {
-      while (api.saving()) await api.queueDone();
+      while (api.saving()) await api.settle();   // ô ở sổ còn đang ghi: chờ cả lệnh đứng trước hàng đợi, không chỉ hàng đợi
       if (rebase()) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();
@@ -13361,13 +13366,16 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     focusActions();
   }
 
-  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu.
+  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu. Trong lúc chờ, các ô vẫn gõ
+  // được: người dùng đã sang ô hay nút khác thì để yên con trỏ, không thì số đang gõ dở bị cắt và Enter lưu luôn số cụt đó.
   function retried(key) {
-    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
+    const now = document.activeElement, idle = !now || now === document.body || now.matches('.entry-retry');
+    paint();
+    if (stuck()) { tellStuck(); if (idle) $('.entry-retry').focus(); return; }
     const known = api.outcomeOf(key), failed = known && known.status !== 'saved';
     if (failed) window.CongNoThongBao?.hide();
     error(failed ? `Chưa lưu được: ${known.status === 'stale' ? live.stale : known.result?.message ?? 'máy chủ từ chối.'} Nếu là ảnh vừa dán thì dán lại.` : '');
-    focusActions();
+    if (idle) focusActions();
   }
 
   function editReceipt(pid) {

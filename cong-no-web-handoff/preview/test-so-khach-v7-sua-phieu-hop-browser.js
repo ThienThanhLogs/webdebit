@@ -16,16 +16,19 @@ async function open(page, pid = 'PH-001') {
   await page.getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
   await box(page).waitFor();
 }
-const paste = (page, color = 'black') => page.evaluate(async color => {
-  const canvas = document.createElement('canvas');
-  canvas.width = 300; canvas.height = 600;
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = color;
-  pen.fillRect(0, 0, 300, 600);
+// Nhiều màu là nhiều ảnh trong một lần dán.
+const paste = (page, ...colors) => page.evaluate(async colors => {
   const data = new DataTransfer();
-  data.items.add(new File([await new Promise(done => canvas.toBlob(done, 'image/png'))], 'anh-gia.png', { type: 'image/png' }));
+  for (const color of colors.length ? colors : ['black']) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300; canvas.height = 600;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, 300, 600);
+    data.items.add(new File([await new Promise(done => canvas.toBlob(done, 'image/png'))], 'anh-gia.png', { type: 'image/png' }));
+  }
   document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-}, color);
+}, colors);
 const save = page => box(page).locator('.receipt-save').click();
 const gone = page => box(page).waitFor({ state: 'detached' });
 
@@ -522,6 +525,76 @@ test('ảnh đầu bị máy chủ từ chối, ảnh sau lưu được: câu b�
   assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001.');
 }));
 
+test('dán ba ảnh một lúc, có ảnh bị từ chối: câu cuối cùng còn trên màn vẫn đếm đủ ảnh chưa lưu', async () => withPage(async ({ page, world }) => {
+  let turn = 0, refuse = [1];
+  await page.route(isImages, route => (refuse.includes(++turn)
+    ? route.fulfill({ status: 422, json: { error: 'IMAGE_LIMIT', message: 'Lý do thử.' } }) : route.fallback()));
+  await open(page);
+  await paste(page, 'red', 'green', 'blue');
+  await until('hai ảnh sau', () => world.images.length === 2);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001. 1 ảnh dán trước đó chưa lưu, dán lại ảnh đó.');
+  turn = 0; refuse = [1, 3];
+  await paste(page, 'red', 'orange', 'purple');
+  await until('ảnh giữa', () => world.images.length === 3 && turn === 3);
+  await settled(page);
+  assert.equal(await notice(page), 'Lý do thử. Còn 2 ảnh vừa dán chưa lưu, dán lại các ảnh đó.');
+}));
+
+test('dán ba ảnh một lúc rồi mất mạng ở ảnh đầu: hộp nói hai ảnh sau chưa gửi', async () => withPage(async ({ page, world }) => {
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red', 'green', 'blue');
+  await said(page, '2 ảnh dán cùng lúc chưa gửi, dán lại sau.');
+  await box(page).locator('.entry-retry').click();
+  await until('ảnh đầu đã lưu', () => world.images.length === 1);
+}));
+
+test('đang gõ số lúc Thử lại chạy xong: con trỏ ở yên, Enter lưu đúng số đã gõ hết', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), amount = dialog.locator('.receipt-amount'), hold = later();
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red');
+  await dialog.locator('.entry-retry').waitFor();
+  await page.route(isImages, async route => { await hold.done; await route.fallback(); }, { times: 1 });
+  await dialog.locator('.entry-retry').click();
+  await amount.click();
+  await amount.selectText();
+  await page.keyboard.type('900000');
+  hold.release();
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  await page.keyboard.type('0');
+  await page.keyboard.press('Enter');
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+}));
+
+test('đang ở nút Thôi lúc Thử lại vẫn mất mạng rồi chạy xong: con trỏ không nhảy sang nút khác', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), retry = dialog.locator('.entry-retry'), leave = dialog.getByRole('button', { name: 'Thôi' });
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red');
+  await retry.waitFor();
+  await dialog.locator('.receipt-amount').fill('9000000');
+  await save(page);
+  for (const answer of ['mất mạng', 'xong']) {
+    const hold = later();
+    await page.route(isImages, async route => { await hold.done; await (answer === 'xong' ? route.fallback() : route.abort('connectionreset')); }, { times: 1 });
+    await retry.click();
+    await leave.focus();
+    hold.release();
+    if (answer === 'xong') await until('ảnh đã lưu', () => world.images.length === 1);
+    else await until('mời Thử lại', async () => await retry.isVisible() && await retry.isEnabled());
+    await settled(page);
+    assert.equal(await focused(leave), true, answer);
+  }
+  await page.keyboard.press('Enter');
+  await gone(page);
+  assert.deepEqual(sent(world).filter(([path]) => path !== 'receipts/images'), [], 'Enter ở nút Thôi không lưu phiếu');
+}));
+
 test('ảnh mất mạng lúc hộp đang mở: hộp có Thử lại của mình, bấm xong thì lưu phiếu được', async () => withPage(async ({ page, world, shot }) => {
   const dialog = box(page), retry = dialog.locator('.entry-retry');
   await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
@@ -593,8 +666,13 @@ test('mở hộp khi thao tác trước đang mất mạng: hộp nói ngay và 
   await page.locator('.retry-command').waitFor();
   await page.keyboard.press('Escape');
   await open(page);
+  await box(page).locator('.receipt-amount').fill('8000000');
+  const due = await text(box(page).locator('.edit-due'));
+  world.total = '81500000';
   await box(page).locator('.entry-retry').click();
   await until('giá đã ghi', () => sent(world).some(([path]) => path === 'trips/price'));
   await settled(page);
   assert.equal(await box(page).locator('.entry-error').innerText(), '');
+  assert.notEqual(await text(box(page).locator('.edit-due')), due);
+  assert.match(await text(box(page).locator('.edit-due')), /81\.500\.000 .*80\.500\.000/, 'Còn nợ theo sổ vừa đọc lại');
 }));

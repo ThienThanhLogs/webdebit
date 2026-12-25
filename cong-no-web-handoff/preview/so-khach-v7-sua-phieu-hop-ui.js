@@ -71,7 +71,8 @@
   const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
   const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
   const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
-  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
+  // Câu mời Thử lại còn đúng khi gõ tiếp, nên ở lại; các câu khác tắt.
+  function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) if (!node.querySelector('.entry-retry')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
   // Như khung Ghi phiếu thu: phiếu nghi trùng (PHIEU-TRUNG-01) và số nghi nhầm đơn vị thì phải tích mới lưu. Chỉ hỏi điều do lần sửa này sinh ra:
@@ -145,7 +146,7 @@
     const slow = setTimeout(() => { button.textContent = 'Đang lưu…'; }, 500);
     let key;
     try {
-      while (api.saving()) await api.queueDone();
+      while (api.saving()) await api.settle();   // ô ở sổ còn đang ghi: chờ cả lệnh đứng trước hàng đợi, không chỉ hàng đợi
       if (rebase()) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();
@@ -184,13 +185,16 @@
     focusActions();
   }
 
-  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu.
+  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu. Trong lúc chờ, các ô vẫn gõ
+  // được: người dùng đã sang ô hay nút khác thì để yên con trỏ, không thì số đang gõ dở bị cắt và Enter lưu luôn số cụt đó.
   function retried(key) {
-    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
+    const now = document.activeElement, idle = !now || now === document.body || now.matches('.entry-retry');
+    paint();
+    if (stuck()) { tellStuck(); if (idle) $('.entry-retry').focus(); return; }
     const known = api.outcomeOf(key), failed = known && known.status !== 'saved';
     if (failed) window.CongNoThongBao?.hide();
     error(failed ? `Chưa lưu được: ${known.status === 'stale' ? live.stale : known.result?.message ?? 'máy chủ từ chối.'} Nếu là ảnh vừa dán thì dán lại.` : '');
-    focusActions();
+    if (idle) focusActions();
   }
 
   function editReceipt(pid) {
