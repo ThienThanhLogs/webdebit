@@ -764,4 +764,7 @@ async function settled(page, timeout = 5000) {
   finally { clearTimeout(timer); }
 }
 
-module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled };
+// Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
+const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
+
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion };
