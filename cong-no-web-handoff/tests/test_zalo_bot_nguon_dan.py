@@ -106,7 +106,7 @@ class LoopTests(unittest.TestCase):
 
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
 
     def test_bot_loop_adds_the_buttons_when_the_model_placed_none(self):
         calls = [tool_use(("no_khach", {"khach_id": 7})), tool_use(("no_khach", {"khach_id": 9}))]

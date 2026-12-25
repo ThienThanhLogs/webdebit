@@ -407,11 +407,13 @@
     // Vẽ lại sổ từ bản đang có (không tải lại). Khung Ghi phiếu thu nằm ngoài #app (so-khach-v7-entry-ui.js) nên chữ đang gõ
     // ở đó không mất khi vẽ lại.
     // Vẽ lại thay cả #app: ô đang được chọn bằng phím (Enter/Tab/mũi tên dời tới, chưa mở để gõ) được chọn lại theo data-* của nó.
+    // Trả true khi đã vẽ, false khi hoãn vì đang gõ dở một ô (renderSnapshot).
     function redraw() {
-      if (!snapshot) return;
+      if (!snapshot) return false;
       const key = focusKey(document.activeElement);
-      renderSnapshot(snapshot);
+      if (renderSnapshot(snapshot)) return false;
       if (key) root.querySelector(key)?.focus({ preventScroll: true });
+      return true;
     }
     function focusKey(node) {
       if (!node || node === root || !root.contains(node) || typeof CSS === 'undefined') return null;
@@ -455,11 +457,11 @@
     function statusRows(data) {
       const row = (text, extra = '', kind = '') => `<div class="book-status-row${kind ? ` is-${kind}` : ''}">${statusIcon}<span>${escape(text)}</span>${extra}</div>`;
       // GIA-O-01 (B): chuỗi giá đang ghi thì báo tiến độ, không đưa nút Thử lại (bấm vào giữa lúc đang ghi không có gì để thử lại).
-      const run = api.progress?.();
+      const run = api.progress?.(), waiting = api.waiting?.();
       return (run?.running ? row(`Đang ghi giá đã dán: ${Math.min(run.done + 1, run.total)}/${run.total}…`)
         : api.saving?.() ? row('Đang lưu…', '', 'saving')   // NHAP-NHANH-01: ô đã hiện, lệnh đang ghi nền
         // Lệnh đang gửi mà sổ vẽ lại (bản hoãn của hàng đợi ghi nền) thì chưa có gì để Thử lại.
-        : api.hasPending() && !api.sending?.() ? row(pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.', '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
+        : api.hasPending() && !api.sending?.() ? row(`${pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.'}${waiting ? ` Chờ sau lệnh này, chưa lưu: ${waiting}.` : ''}`, '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
         + (data?.sheet_sync?.unavailable ? row('Không đọc được chuyến mới từ Sheet.') : '')
         + (data && data.status !== 'active' ? row('Khách chưa có số dư đầu hiệu lực. Chưa thể ghi.') : '');
     }
@@ -487,7 +489,16 @@
     }
     // Vẽ cả sổ từ một bản GET; mọi số tiền lấy nguyên từ GET, trang không cộng trừ tiền. Bảng tháng: so-khach-v7-month-ui.js
     // (bảng chuyến: trips-ui, phiếu thu: pay-ui); Lịch sử: history-ui; thanh ?loc: loc-ui; móc sau khi vẽ của các phần khác.
-    function renderSnapshot(data) {
+    // HANG-DOI-GIU-SO-01 (6): đang gõ dở một ô trong sổ thì không vẽ, dù ai gọi: giữ bản mới, vẽ khi rời ô (paintWhenFree).
+    // Trả true khi hoãn, false khi đã vẽ.
+    function renderSnapshot(data, asked = null) {
+      if (typingBox(asked)) { snapshot = data; paintWhenFree(); return true; }
+      drawSnapshot(data);
+      return false;
+    }
+    // Câu hỏi còn mở (chuyển tháng, giá lạ) không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
+    const drawSnapshot = data => asks.draw(data, drawBook);
+    function drawBook(data) {
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
       snapshot = data;
@@ -561,7 +572,7 @@
       for (let pass = 0; pass < 3; pass++) {
         const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
         if (!width || Math.abs(width - fitWidth) <= 1) break;
-        if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
+        if (!refitColumns(width, columnArgs)) { drawBook(data); break; }
       }
       ctx.markCut(); ctx.psPlace?.(); ctx.focusBack(focus);   // sau lần vẽ cuối: đặt hộp phụ phí, trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
@@ -578,30 +589,38 @@
     // Tin sau thao tác: nổi ở góc (THONG-BAO-01). Còn lệnh chưa rõ kết quả thì câu vào băng đầu sổ cạnh nút Thử lại, không
     // nổi, vì đó là tình trạng phải xử lý chứ không phải tin đã xong.
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
+    // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
     function showNotice(value) {
-      const message = ctx.presenceStale ? ctx.presenceStale(value) : value;
+      const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
+      const lost = api.notSaved?.() ?? '', own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
+      const message = named(lost && !own.includes(lost) ? `${own} ${lost}`.trim() : own);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
-      if (api.hasPending() && !api.saving?.()) { pendingText = message; toast?.hide(); log('status'); }
+      toast?.keep?.('');
+      if (api.hasPending() && !api.saving?.()) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }
       else {
         pendingText = '';
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
-        if (message === 'Đã lưu.') toast?.hide(); else { toast?.show(message); log('notice'); }
+        if (message === 'Đã lưu.') toast?.hide(); else if (!lost) { toast?.show(message); log('notice'); }
       }
+      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => api.forgetNotSaved()) && !pendingText) log('notice');
       paintStatus();
     }
     // Danh sách khách về sau sổ thì vẽ lại từ bản đang có, không xóa ô đang gõ dở hay dòng hỏi đang mở.
     // NHAP-NHANH-01: bản sổ vá ngay sau khi gõ và bản đọc lại của hàng đợi ghi nền vẽ khi rảnh (không đang gõ, không đang nhấn
     // chuột), để không thay #app giữa lúc mở ô kế tiếp; ô vừa lưu đã đổi chữ tại chỗ (so-khach-v7-edit-ui.js).
-    const api = live.create({ customerId, onSnapshot: renderSnapshot, onRedraw: () => redrawWhenFree(), onNotice: showNotice,
+    const api = live.create({ customerId, onSnapshot: showAnswer, onRedraw: () => redrawWhenFree(), onNotice: showNotice,
+      asking: () => { const now = document.activeElement; return now && root.contains(now) ? now.closest(ASK_ROWS) : null; },
       onUnchanged: () => { paintUpdated(); },
       // Hoãn một nhịp: Tab/Enter đang dời tiêu điểm sang ô kế, vẽ sau khi tiêu điểm đã tới để giữ đúng ô đó.
       // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì
       // paintWhenFree tự hẹn lần sau, không giữ idle chờ.
-      onPatched: data => { snapshot = data; live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
+      onPatched: data => { snapshot = data; asks.note(data); live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
       onSaving: paintStatus,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
+    const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree(),
+      placeAtCell: (box, cell) => ctx.placeAtCell?.(box, box, cell, 8, true) });
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
     const unsaved = () => api.hasPending() || api.saving();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
@@ -682,14 +701,33 @@
       // Nhả chuột và click đi cùng một lượt của trình duyệt: không hẹn giờ nào chen giữa, gỡ cờ ngay là đủ.
       for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { pointerHeld = false; }, true);
     }
+    const midway = () => pointerHeld
+      || CongNoMenu.isOpen();   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
     function paintWhenFree() {
       clearTimeout(paintWait);
       const now = document.activeElement;
-      const typing = pointerHeld || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || root.querySelector('.price-ask,.move-ask')   // câu hỏi về giá, ngày vừa gõ: vẽ lại là mất câu hỏi trước khi người dùng trả lời
-        || CongNoMenu.isOpen()   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
-        || [...root.querySelectorAll('.info-input')].some(input => input.value.trim());
+      const typing = midway() || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
+        || [...root.querySelectorAll('.info-input')].some(input => input.value.trim() && !asks.holds(input))
+        || asks.wait(snapshot);   // hỏi xong thì vẽ thêm lần nữa
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
+    }
+    // Ô đang gõ dở trong sổ. Không tính: ô khóa chờ máy chủ, ô của dòng vừa gửi lệnh (asked), ô tìm khách và dải Làm mới (dời nguyên sang bảng mới).
+    function typingBox(asked = null) {
+      const now = document.activeElement;
+      return now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select') && !now.readOnly
+        && !now.closest('#customer-picker,#live-controls') && !asked?.contains(now) ? now : null;
+    }
+    // Bản sổ về sau một lệnh. Vẽ ngay để dòng hỏi của lệnh đó đóng; người dùng đã sang ô khác thì chỉ đóng đúng dòng đó, sổ vẽ khi rời ô.
+    const ASK_ROWS = '.month-adjustment-input,.review-prompt,.void-prompt';
+    function showAnswer(data, asked) {
+      if (asked?.contains(document.activeElement) || (!typingBox(asked) && !midway())) return renderSnapshot(data, asked);
+      if (asked?.isConnected) {
+        if (asked.dataset.edit) asked.previousElementSibling.hidden = false;   // dòng điều chỉnh cũ bị ẩn trong lúc sửa
+        (asked.closest('.pay-asking') ?? asked).remove();
+      }
+      snapshot = data;
+      paintWhenFree();
+      return true;
     }
     const inBox = () => { const now = document.activeElement; return Boolean(now && root.contains(now) && now.matches('input,textarea,select')); };
     const openInBook = () => inBox() || root.querySelector(`${BUSY_OPEN},.fee-own-input`)

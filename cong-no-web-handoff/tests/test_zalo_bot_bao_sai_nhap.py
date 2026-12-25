@@ -38,7 +38,7 @@ def ms(sec):
 
 class BaoSaiNhapTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.dir / "log").mkdir()
         self.cfg = config.Config(enabled=True, users_file=self.dir / "none.json", socket=self.dir / "s", state_dir=self.dir,
                                  release_link=self.dir / "r")

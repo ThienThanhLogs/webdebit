@@ -71,7 +71,7 @@ class LookupTests(unittest.TestCase):
 class BotLoopTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         self.opener = MissingOpener()
 
     def answerer(self, client):
@@ -150,7 +150,7 @@ class HermesTests(unittest.TestCase):
     def test_hermes_session_opens_with_the_lookup_and_answers_without_a_tool_call(self):
         fake = FakeHermes(self.sessions, [([], "Khách {t1.ten} còn nợ {t1.no_vnd}.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW, http=fake)
         seen = []
         out = answerer.answer(ADMIN, QUESTION, link_base="", screens=True, progress=seen.append)
@@ -175,7 +175,7 @@ class HermesTests(unittest.TestCase):
 
 class WebLogTests(unittest.TestCase):
     def test_web_log_counts_the_lookups_made_ahead(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                             release_link=folder / "current", model="claude-haiku-5-5")
         reply = model.Answer("a", "answered", body="a", tools=["no_khach"], results=[{"ten": "Khách A"}],

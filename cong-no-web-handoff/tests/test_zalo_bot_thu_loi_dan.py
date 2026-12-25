@@ -113,7 +113,7 @@ def finish(svc) -> dict:
 
 class TrialTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_both_notes_are_asked_and_scored_on_right_wrong_and_style(self):
         first = next(iter(good_answers()))
@@ -246,7 +246,7 @@ class ApiTests(unittest.TestCase):
     """API thật nói chuyện với bộ não thật qua socket giả: `transport` chạy đúng `web.parse` và `thu_loi_dan.handle`."""
 
     def setUp(self):
-        self.svc = make_service(Path(tempfile.mkdtemp()), Brain())
+        self.svc = make_service(Path(self.enterContext(tempfile.TemporaryDirectory())), Brain())
         self.sent = []
         patcher = patch.object(v7_hoi_loi_dan_thu.v7_hoi, "HOI", NS(transport=self.transport))
         patcher.start()

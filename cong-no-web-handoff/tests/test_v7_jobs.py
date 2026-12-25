@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
-import shutil
 import sys
 import tempfile
 import unittest
@@ -82,8 +81,7 @@ class ShapeTest(unittest.TestCase):
 
 class RenderTest(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.jobs_path, self.doc_path = self.folder / "jobs.json", self.folder / "doc.md"
         self.jobs_path.write_text(json.dumps({"jobs": [GOOD]}, ensure_ascii=False), encoding="utf-8")
         doc = f"# Vận hành\n\n{jobs_tool.BEGIN}\n{jobs_tool.END}\n\nĐoạn sau.\n"

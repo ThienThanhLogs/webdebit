@@ -57,8 +57,12 @@ function cloud(history, { size = 2, fail = null } = {}) {
   } };
 }
 
+const folders = [];
+test.after(() => folders.forEach((folder) => fs.rmSync(folder, { recursive: true, maxRetries: 3 })));
+
 function setup(server = files({ [FILE_URL]: PDF })) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-giay-"));
+  folders.push(root);
   const [stateDir, outDir] = ["state", "giay"].map((name) => path.join(root, name));
   fs.mkdirSync(stateDir);
   fs.mkdirSync(outDir);
