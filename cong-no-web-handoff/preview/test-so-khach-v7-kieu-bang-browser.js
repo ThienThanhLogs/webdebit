@@ -306,7 +306,9 @@ test('Về tháng này: viên tháng hiện tại có chữ "tháng này", bấm
 test('Ghi phiếu thu: ngày thu khác tháng đang xem thì nói ngay dưới ô ngày, không đợi Xem lại', async () => withPage(async ({ page, world }) => {
   const hint = page.locator('.entry-month-hint'), date = page.locator('.receipt-date');
   await page.locator('.entry-open:visible').click();
-  // SO-KHACH-MOT-TO-01 (8): ngày thu điền sẵn hôm nay, nên đang xem tháng cũ thì câu nói có ngay lúc mở khung.
+  // SO-KHACH-MOT-TO-01 (8), sửa đổi 25/12/2026: ô ngày mở ra trống; đang xem tháng cũ mà bấm "Hôm nay" thì câu nói có ngay.
+  assert.deepEqual([await date.inputValue(), await hint.textContent()], ['', '']);
+  await page.click('.entry-today');
   assert.deepEqual([await date.inputValue(), await hint.textContent()], ['19/10/2026', 'Phiếu vào T10/2026, đang xem T9/2026']);
   await date.fill('05/09/2026');
   assert.equal(await hint.textContent(), '', 'cùng tháng thì không nói gì');
