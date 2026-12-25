@@ -814,6 +814,10 @@ mục ngay trên) so với mã của nhánh:
 | Gõ tiếp mỗi mã sau lượt hỏng (2 lần) | 1 lần "Chưa chắc", 1 lần trả lời lạc đề | 2 lần hỏi đúng hai sổ mang mã đó |
 | Câu khác hẳn sau lượt hỏng (1 lần) | đúng | đúng, không nhắc lại câu hỏng |
 
+Gộp với mục ngay trên rồi hỏi lại 11 câu cùng cách: không câu nào "Chưa chắc"; mã kèm mặt hàng ra thẳng sổ, gõ mỗi mã sau lượt hỏng thì tiếp đúng câu đó, câu
+chưa rõ sổ đều hỏi lại. Còn hở: câu mới nói mặt hàng khác câu trước mà model bỏ qua chữ mới, tự tìm lại mặt hàng cũ, thì cổng chọn sổ cho qua (trước
+đây chỉ khi câu trước trả lời được, nay cả khi câu trước hỏng). Hai lần thử thì model đều tìm đúng chữ mới.
+
 Còn lại, không sửa ở đây: câu nhắc lại một số đếm người hỏi nêu ("không đủ 3") vẫn bị chặn, vì cho qua thì phải tin số trong câu hỏi. Hỏi "tuần này ai
 trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): `bang_thu` theo khoảng ngày không trả tên khách, model phải tra từng ngày.
 
