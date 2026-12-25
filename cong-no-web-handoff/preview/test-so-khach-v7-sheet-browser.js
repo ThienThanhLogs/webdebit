@@ -184,6 +184,28 @@ test('Lấy ngày Sheet ở tháng khác: hỏi trước, Enter theo đà không
   assert.deepEqual([posts(world), await page.locator('.move-ask').count()], [[], 0]);
 }, world => { dateBookingConflict(world); world.sheetSync.items[0].event_date = '2026-08-05'; }));
 
+// Khung đối chiếu (hay câu hỏi CHỜ KIỂM) mở ra ngay dưới dòng chuyến, chen vào giữa dòng đó và câu hỏi chuyển tháng.
+const BETWEEN = { 'khung khác Sheet': ['.sheet-diff', '.sheet-detail'], 'câu hỏi CHỜ KIỂM': ['.review-open', '.review-prompt'] };
+for (const [name, [button, panel]] of Object.entries(BETWEEN)) for (const [way, act] of [['Giữ ngày cũ', page => page.locator('.move-no').click()],
+  ['Esc', async page => { await page.locator('.move-no').focus(); await page.keyboard.press('Escape'); }]]) {
+  test(`đang hỏi chuyển tháng mà mở ${name} cùng dòng: ${way} vẫn đóng được câu hỏi`, async () => withPage(async ({ page, world }) => {
+    const cell = page.locator('td.info-edit[data-kind="trip"][data-id="11"][data-field="event_date"]');
+    await cell.click();
+    await page.locator('.info-input').fill('5/8/2026');
+    await page.keyboard.press('Enter');
+    await page.locator('.move-ask').waitFor();
+    await page.locator(`[data-row="trip-11"] ${button}`).first().click();
+    await page.locator(panel).waitFor();
+    await act(page);
+    await page.waitForFunction(() => !document.querySelector('.move-ask'));
+    await settled(page);
+    assert.deepEqual([posts(world), await cell.textContent()], [[], '15/09/2026']);
+  }, world => {
+    if (name === 'câu hỏi CHỜ KIỂM') world.trips[0].status = 'pending_review';
+    else { dateBookingConflict(world); Object.assign(world.sheetSync.items[0], { event_date: '2026-09-15', changed_fields: ['booking'] }); }
+  }));
+}
+
 test('THEO-BOOKING-01: ngày, booking máy tự lấy thì khung không hỏi, không thành việc cần xử lý; Sheet để trống booking thì chỉ có Đã xem', async () => {
   await withPage(async ({ page }) => {
     const row = page.locator('[data-row="trip-11"]');
