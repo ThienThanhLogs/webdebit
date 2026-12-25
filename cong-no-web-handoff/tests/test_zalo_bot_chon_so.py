@@ -36,6 +36,8 @@ ROWS = [
     book(19, "LUMA 954 - SR", "LUMA 954", "Sầu riêng", "CANG"),
     book(20, "TOPA 955 - NHÃN", "TOPA 955", "Nhãn", "CANG"),
     book(21, "TOPA 955 - MIT", "TOPA 955", "Mít", "CANG"),
+    book(22, "NAVI 961 - BƯỞI", "NAVI 961", "Bưởi", "CANG"),
+    book(23, "NAVI 961 - SR", "NAVI 961", "Sầu riêng", "CANG"),
 ]
 
 
@@ -69,7 +71,7 @@ class FindTest(unittest.TestCase):
     def test_anything_less_asks_back(self):
         """Hai sổ cùng khớp, một chữ không có ở sổ nào, mặt hàng khác, mới gõ một phần tên, hay chỉ một con số: không chắc."""
         for query, some in (("mau linh", {1, 2}), ("nebo xoài", {4, 5}), ("sao", {7, 8}), ("qq", {9, 10, 11}), ("qq dừa 902", {11}),
-                            ("mau linh hn", {1, 2}), ("mau linh 908", {1, 2}), ("trúc chuối", {3}), ("gia", {6}), ("998", {12}), ("sổ 907", {1, 907}), ("956 bộ", {8}), ("sổ 951 chuối", {15})):
+                            ("mau linh hn", {1, 2}), ("mau linh 908", {1, 2}), ("trúc chuối", {3}), ("gia", {6}), ("998", {12}), ("sổ 907", {1, 907}), ("956 bộ", {8}), ("956 đường bộ", {8}), ("sổ 951 chuối", {15})):
             with self.subTest(query=query):
                 found, sure = find(query)
                 self.assertFalse(sure)
@@ -85,14 +87,18 @@ class FindTest(unittest.TestCase):
         """Câu gõ chữ hoa "CONG NO 951 CHUOI": model đưa cả câu vào làm tên (hỏi thử 25/12/2026, 4/4 lần)."""
         for query, want in (("CONG NO 951 CHUOI", ([15], True)), ("công nợ trúc", ([3], True)), ("cong no", ([], False)),
                             ("951 CHUOI NO BAO NHIEU", ([15], True)), ("CONG NO TRUC CON BAO NHIEU", ([3], True)), ("no bao nhieu", ([], False)),
-                            ("công nợ a khang hn", ([13], False))):   # gợi ý gần giống cũng tính theo tên đã bỏ chữ hỏi
+                            ("NO 951 CHUOI", ([15], True)), ("CON NO TRUC", ([3], True)), ("TRUC NO NHIEU", ([3], True)),
+                            ("công nợ a khang hn", ([13], False)), ("CONG NO GLM", ([6], False))):   # gợi ý gần giống cũng theo tên đã bỏ chữ hỏi
             with self.subTest(query=query):
                 self.assertEqual(find(query), want)
+        for query, name in (("bảo long nợ bao nhiêu", "LONG"), ("BAO LONG NO BAO NHIEU", "LONG"), ("con cung", "CUNG"), ("nở long", "LONG"), ("trúc nhiều", "TRUC")):
+            with self.subTest(query=query):   # chữ của tên, không phải chữ hỏi nợ: tên đó chưa có sổ thì hỏi lại
+                self.assertFalse(chon_so.find(query, [book(1, name, None, "Chuối")])[1])
         self.assertEqual({*find("công nợ 951")[0]}, {15, 16})
 
     def test_a_code_without_enough_to_pick_one_book_asks_back_with_the_books(self):
         """Chỉ mã, mã kèm cảng, mã kèm mặt hàng không sổ nào có, hay mã kèm chữ lạ: đưa các sổ có mã đó để hỏi, không im."""
-        for query, some in (("951", {15, 16}), ("951 cảng", {15, 16}), ("951 957 chuối", {15, 16}), ("951 xoài", {15, 16}), ("951 hn", {15, 16})):
+        for query, some in (("951", {15, 16}), ("951 cảng", {15, 16}), ("951 957 chuối", {15, 16}), ("913 976 sầu riêng", {13}), ("951 xoài", {15, 16}), ("951 hn", {15, 16})):
             with self.subTest(query=query):
                 found, sure = find(query)
                 self.assertFalse(sure)
@@ -155,7 +161,8 @@ class WidenTest(unittest.TestCase):
     def test_goods_after_a_comma_belong_to_another_part_of_the_question(self):
         for question, name, want in (("tổng nợ sầu riêng, 951 còn nợ bao nhiêu", "951", "951"), ("951 chuối, 955 mít", "951", "951 chuoi"),
                                      ("951 chuối, 955 mít", "955", "955 mit"), ("trúc; dừa của ai", "trúc", "trúc"),
-                                     ("951 - chuối nợ", "951", "951 chuoi")):
+                                     ("951 - chuối nợ", "951", "951 chuoi"), ("951 nợ sao\nchuối thì sao", "951", "951"), ("hỏi 951. chuối đâu", "951", "951"),
+                                     ("951，chuối", "951", "951"), ("951\nchuối", "951", "951")):
             with self.subTest(question=question, name=name):
                 self.assertEqual(chon_so.widen(question, name, ROWS), want)
 
@@ -168,16 +175,48 @@ class PaidIsNotCoconutTest(unittest.TestCase):
                                       ("954 dua bao nhieu roi", ("954", "954 dua", "954 dua bao nhieu roi"), {18, 19}),
                                       ("955 nhận hàng chưa", ("955", "955 nhận", "955 nhãn"), {20, 21}),
                                       ("955 nhan hang chua", ("955", "955 nhan"), {20, 21}),
-                                      ("LUMA đưa bao nhiêu rồi", ("LUMA", "LUMA đưa", "LUMA dừa"), {18, 19})):
+                                      ("LUMA đưa bao nhiêu rồi", ("LUMA", "LUMA đưa", "LUMA dừa"), {18, 19}),
+                                      # Chữ sau "đưa" thì vô kể: không dấu mà không rõ là mặt hàng thì hỏi (review lần hai).
+                                      ("954 đưa 50tr chưa", ("954", "954 đưa", "954 dừa"), {18, 19}), ("954 dua 50tr chua", ("954", "954 dua"), {18, 19}),
+                                      ("954 dua em bao nhieu roi", ("954", "954 dua"), {18, 19}), ("954 dua ck chua", ("954", "954 dua"), {18, 19}),
+                                      ("954 dua no chua", ("954", "954 dua"), {18, 19}), ("954 dua con thieu bao nhieu", ("954", "954 dua"), {18, 19}),
+                                      ("955 nhan 3 cont", ("955", "955 nhan"), {20, 21}), ("961 buoi sang tra chua", ("961", "961 buoi"), {22, 23}),
+                                      ("961 buổi sáng trả chưa", ("961", "961 buổi", "961 bưởi"), {22, 23})):
             for name in names:
                 with self.subTest(question=question, name=name):
                     found, sure = search(model.BookGate(question), name)
                     self.assertFalse(sure, found)
                     self.assertTrue(set(found) & some, found)
 
+    def test_an_earlier_reply_naming_the_goods_does_not_make_paid_a_fruit(self):
+        """Bot vừa hỏi lại và kể tên hai sổ; câu sau gõ "đưa" thì chữ "dừa" trong câu bot không phải lời người hỏi."""
+        history = [("954 nợ nhiêu", "Sổ LUMA 954 - DỪA hay LUMA 954 - SR?")]
+        for question in ("954 dua 50tr chua", "954 đưa 50tr chưa"):
+            with self.subTest(question=question):
+                self.assertFalse(search(model.BookGate(question, history), "954 dừa")[1])
+        self.assertEqual(search(model.BookGate("cái dừa", history), "954 dừa"), ([18], True))
+
+    def test_a_ledger_named_with_plain_letters_is_still_found_by_its_whole_name(self):
+        rows = [book(1, "KEPO -DUA 949", None, "Dừa"), book(2, "KEPO - SR", None, "Sầu riêng")]
+        self.assertEqual([(row["id"], sure) for found, sure in [chon_so.find("KEPO -DUA 949", rows)] for row, _, _ in found], [(1, True)])
+        self.assertEqual(chon_so.agreed("đúng", "KEPO", rows, "kepo hn", "Không thấy đúng tên đó. Sổ KEPO -DUA 949 (mã 1)?"), 1)
+        rows = [book(1, "KEPO -DUA", None, "Dừa"), book(2, "KEPO - SR", None, "Sầu riêng")]
+        self.assertTrue(chon_so.find("KEPO -DUA Dừa", rows)[1])   # tên sổ kèm mặt hàng: nói hai lần cùng một thứ
+        # câu của bot: chữ sau tên sổ không làm "DUA" thành "đưa"
+        self.assertEqual(chon_so.agreed("đúng", "KEPO", rows, "kepo hn", "Không thấy đúng tên đó. Sổ KEPO -DUA (mã 1)?"), 1)
+        self.assertTrue(chon_so.typed("KEPO DUA", "cái đầu", "kepo nợ nhiêu", "Sổ KEPO -DUA hay KEPO - SR?"))
+
+    def test_a_person_named_like_a_fruit_is_part_of_the_name(self):
+        rows = [book(1, "KHOA NHÂN 962", None, "Mít"), book(2, "TOPA 963", None, "Nhãn")]
+        self.assertTrue(chon_so.find("khoa nhân 962", rows)[1])
+        self.assertFalse(chon_so.find("khoa 962", rows)[1])
+        self.assertTrue(chon_so.find(chon_so.widen("962 khoa nhân nợ nhiêu", "962", rows), rows)[1])
+
     def test_the_goods_themselves_still_pick_the_book(self):
         for question, name, ident in (("954 dừa bao nhiêu", "954", 18), ("954 DUA NO BAO NHIEU", "954", 18), ("CONG NO 954 DUA", "CONG NO 954 DUA", 18),
-                                      ("955 nhãn nợ nhiêu", "955 nhãn", 20), ("955 nhan con no khong", "955", 20), ("luma dua no bao nhieu", "luma", 18)):
+                                      ("955 nhãn nợ nhiêu", "955 nhãn", 20), ("955 nhan con no khong", "955", 20), ("luma dua no bao nhieu", "luma", 18),
+                                      ("954 dua cang con bao nhieu", "954", 18), ("954 dua, 955 mit no bao nhieu", "954", 18), ("961 buoi", "961", 22),
+                                      ("954 dua duong bien no nhieu khong", "954", 18)):
             with self.subTest(question=question):
                 self.assertEqual(search(model.BookGate(question), name), ([ident], True))
 
@@ -247,7 +286,7 @@ class GateTest(unittest.TestCase):
         self.assertFalse(gate.blocks("danh_sach_khach", {}))
         self.assertFalse(gate.blocks("bang_thu", {"thang": "2026-12"}))   # cả tháng, không theo sổ nào
         self.assertFalse(gate.blocks("no_khach", {"khach_id": 9}))
-        self.assertTrue(gate.blocks("no_khach", {"khach_id": True}))
+        self.assertTrue(gate.blocks("no_khach", {"khach_id": ".+"}))   # tham số lạ không được tính là mã sổ người hỏi gõ
         result, error = model.run_tool(context(), "no_khach", {"khach_id": 7}, [], 2, gate)
         self.assertTrue(error)
         self.assertEqual(result["loi"], "chua_chon_so")
@@ -263,6 +302,12 @@ class GateTest(unittest.TestCase):
         self.assertEqual([gate.blocks("no_khach", {"khach_id": ident}) for ident in (15, 16, 7, 3)], [True, True, True, False])
         self.assertIn("nhiều sổ khớp", gate.refusal({"khach_id": 15})["goi_y"])
         self.assertIn("do bạn tự chọn", gate.refusal({"khach_id": 7})["goi_y"])
+
+    def test_a_book_that_was_only_a_suggestion_stays_closed_in_that_question(self):
+        """Tìm "951" ra hai sổ rồi model tìm hẹp lại: vẫn hỏi người, không để model tự chọn giữa các sổ vừa gợi ý."""
+        gate = model.BookGate("951 hay 951 chuối nợ nhiêu")
+        self.assertEqual((search(gate, "951"), search(gate, "951 chuối")), (([15, 16], False), ([15], True)))
+        self.assertTrue(gate.blocks("no_khach", {"khach_id": 15}))
 
     def test_two_customers_split_by_a_comma_both_open(self):
         gate = model.BookGate("951 chuối, 955 mít nợ nhiêu")

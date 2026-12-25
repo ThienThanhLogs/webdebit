@@ -759,21 +759,23 @@ các câu Zalo là 8 giây), và sổ do model tự chọn. Claude nêu ba nguy�
    ghi mặt hàng hay cảng/bộ thì hỏi lại, kèm các sổ mang mã đó. "CÔNG NỢ", "NỢ BAO NHIÊU" ở hai đầu không tính vào tên: câu gõ chữ hoa thì
    model đưa cả câu vào làm tên.
 2. **Tìm chưa chắc thì không sổ nào được chọn.** `BookGate` trước đây bỏ qua kết quả rỗng, nên model lấy một sổ trong danh sách nợ rồi trả lời
-   như đã chắc. Nay sau một lần tìm rỗng hay chưa chắc, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu.
+   như đã chắc. Nay sau một lần tìm rỗng hay chưa chắc, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu;
+   sổ đã đưa ra để hỏi thì chặn tới hết câu đó, kể cả khi lần tìm sau ra chắc (thà hỏi thừa một lần).
    Kết quả rỗng cũng trả `can_chon` = true, vì lời dặn của bot coi false là "đã chắc, trả lời luôn".
 3. **Hỏi nợ thì chỉ nói nợ.** Kỹ năng Hermes `no-mot-khach` còn câu mẫu "nợ → quá hạn → lần trả cuối", trái mục [Siêu gọn](#siêu-gọn--đã-chốt-12122026).
 
-Phiên review riêng (`SUA-LOI-01`) chặn bản đầu: "954 đưa bao nhiêu rồi" bị đọc là "954 dừa" và ra thẳng sổ dừa, vì tên so theo chữ bỏ dấu.
-Trước đó chỉ mã thì không bao giờ chắc nên lỗi này không lộ; gõ tên khách kèm "đưa" thì `main` đã sai như vậy từ trước. Sửa cùng PR: "đưa", "nhận",
-"buổi" không tính là mặt hàng (gõ không dấu thì xét chữ liền sau), và không lấy mặt hàng bên kia dấu phẩy ("tổng nợ sầu riêng, 907 còn nợ bao nhiêu").
+Phiên review riêng (`SUA-LOI-01`) chặn hai bản đầu. Bản một: "954 đưa bao nhiêu rồi" bị đọc là "954 dừa" và ra thẳng sổ dừa, vì tên so theo chữ
+bỏ dấu. Trước đó chỉ mã thì không bao giờ chắc nên lỗi này không lộ; gõ tên khách kèm "đưa" thì `main` đã sai như vậy từ trước. Bản hai liệt kê các
+chữ đi sau "đưa", nhưng liệt kê không hết ("954 dua 50tr chua"). Nay làm ngược lại: "dua", "nhan", "buoi" gõ không dấu chỉ tính là mặt hàng ở vài chỗ
+chắc chắn, còn lại hỏi. Cũng không lấy mặt hàng bên kia dấu phẩy ("tổng nợ sầu riêng, 907 còn nợ bao nhiêu").
 
 Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
 
 | Phép đo | Kết quả |
 | --- | --- |
 | Gõ mã kèm mặt hàng, cả 261 sổ (170 cặp) | Ra thẳng 155, không nhầm sổ nào, 15 hỏi lại; trước đây không cặp nào ra thẳng |
-| Tên hay mã kèm "đưa", "nhận", "buổi", có dấu và không dấu (5.136 câu) | Không câu nào chắc hơn khi chỉ gõ tên hay mã đó |
-| Gõ tên sổ theo sáu cách | Kết quả y như trước ở mọi sổ |
+| Tên hay mã kèm sáu kiểu câu "đưa", "nhận", "buổi", có dấu và không dấu (5.136 câu) | Không câu nào chắc hơn khi chỉ gõ tên hay mã đó |
+| Gõ tên sổ theo sáu cách | Y như trước, trừ một sổ: gõ cả tên lẫn mặt hàng thì nay hỏi lại. "TRUC DUA BAO NHIEU" (không có chữ "no") cũng hỏi lại |
 | 1.185 cuộc hỏi Hermes còn lưu | 31 cuộc có lần tìm rỗng, chỉ câu này sau đó mở một sổ chưa ai xác nhận; 84 cuộc có lần tìm chưa chắc, không cuộc nào mở sổ ngoài kết quả: chặn không vướng câu thường |
 | Hỏi bằng bộ cũ (Sonnet 5.5), 14 câu | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
 

@@ -16,7 +16,7 @@ class BookGate:
     bot không tra sổ nào trong số đó.
 
     Một lần `tim_khach` chưa chắc, kể cả không ra sổ nào, thì sổ ngoài kết quả đó cũng chưa ai chọn (25/12/2026): từ đó công cụ theo khách
-    chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu. Trước đó cổng bỏ qua kết quả rỗng nên model tự lấy một sổ trong danh
+    chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu; sổ đã đưa ra để hỏi thì vẫn chặn tới hết câu. Trước đó cổng bỏ qua kết quả rỗng nên model tự lấy một sổ trong danh
     sách nợ rồi trả lời như đã chắc."""
 
     def __init__(self, question: str, history: list[tuple[str, str]] | tuple = ()):

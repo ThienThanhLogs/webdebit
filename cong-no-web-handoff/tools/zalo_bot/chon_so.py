@@ -38,28 +38,38 @@ ASIDE = frozenset(["rồi", "roi", "đó", "do", "đấy", "ấy", "vậy", "nh�
                    "giúp", "mình", "cho"])
 CODE = re.compile(r"[0-9]{3}")   # số của mã HTH, người hỏi hay gõ trơn
 BOOK_ID = re.compile(r"(?:so|ma|ma so|so ma)\s+(\d{1,9})")
-# Bỏ dấu thì "đưa", "nhận", "buổi" trùng "dừa", "nhãn", "bưởi". Gõ có dấu khác, hay không dấu mà chữ liền sau là của động từ ("dua bao nhieu
-# roi" là đã đưa bao nhiêu) thì không phải mặt hàng: mang thêm dấu ' để không khớp vào mặt hàng (phiên review PR 1173, 25/12/2026).
+# Bỏ dấu thì "đưa", "nhận", "buổi" trùng "dừa", "nhãn", "bưởi". Gõ dấu khác thì không phải mặt hàng. Gõ không dấu thì chỉ tính là mặt hàng khi
+# hai chữ liền sau cho thấy rõ (`TWIN_GOODS`): hết ý, hỏi nợ, cảng/bộ. Chữ đi sau "đưa" thì vô kể ("dua 50tr chua", "dua ck chua"), nên còn lại
+# là chưa rõ và mang thêm dấu ' để không khớp vào mặt hàng (phiên review PR 1173, 25/12/2026).
 TWINS = {"dua": "dừa", "nhan": "nhãn", "buoi": "bưởi"}
-VERB_NEXT = frozenset({"bao", "nhieu", "may", "tien", "hang", "cont", "xe", "chua", "roi", "xong", "du", "het", "them", "duoc", "truoc", "cho", "khi", "lan", "ngay"})
+TWIN_GOODS = re.compile(r"$|no$|no (?:bao|nhieu)$|con (?:no|bao)$|(?:bo|cang)(?: |$)|(?:duong|di|hang) (?:bo|cang)$|duong bien$")
 BREAK = re.compile(r"[,;?!\n，。、；？！]|\.(?=\s|$)")   # hết một ý: chữ phía bên kia không thuộc tên
-ASK = frozenset({"no", "con", "bao", "nhieu"})   # chữ hỏi nợ ở đầu, cuối câu model đưa cả vào làm tên
+# Chữ hỏi nợ model đưa cả vào làm tên ("CONG NO 907 SAU RIENG NO BAO NHIEU"), ở đầu và ở cuối; "bảo", "nở" là chữ của tên.
+ASK = {"cong": "công", "no": "nợ", "con": "còn", "bao": "bao", "nhieu": "nhiêu"}
+ASK_FRONT = (("cong", "no"), ("con", "no"), ("no",))
+ASK_END = (("con", "bao", "nhieu"), ("bao", "nhieu"), ("no", "nhieu"), ("con", "no"), ("no",))
 MAX_JOIN = 4
 MAX_NEAR = 6
 
 
-def _pairs(text: object) -> list[tuple[str, str]]:
-    """(từ bỏ dấu, từ như người hỏi gõ) theo thứ tự; từ, số, mã liền ("hth207") và cụm chữ Hán. "đưa" thành "dua'" (`TWINS`)."""
+def _pairs(text: object, *, label: bool = False) -> list[tuple[str, str]]:
+    """(từ bỏ dấu, từ như người hỏi gõ) theo thứ tự; từ, số, mã liền ("hth207") và cụm chữ Hán. "đưa" thành "dua'" (`TWINS`).
+    `label`: tên sổ hay câu của bot, không có "đưa", "nhận" gõ thiếu dấu."""
     raw = unicodedata.normalize("NFC", str(text or "").lower())
     plain = "".join("d" if ch == "đ" else unicodedata.normalize("NFD", ch)[0] for ch in raw)   # mỗi ký tự một ký tự: giữ vị trí
-    out = [(found[0], raw[found.start():found.end()]) for found in TOKEN.finditer(plain)]
-    after = [word for word, _ in out[1:]] + [""]
-    return [(f"{word}'" if word in TWINS and typed != TWINS[word] and (not typed.isascii() or then in VERB_NEXT) else word, typed)
-            for (word, typed), then in zip(out, after, strict=False)]   # câu trống: `after` dài hơn
+    out = []
+    for found in TOKEN.finditer(plain):
+        word, typed = found[0], raw[found.start():found.end()]
+        if word in TWINS and typed != TWINS[word]:
+            after = TOKEN.findall(BREAK.split(plain[found.end():], maxsplit=1)[0])[:2]
+            if not typed.isascii() or not (label or after[:1] == [word] or TWIN_GOODS.match(" ".join(after))):
+                word += "'"
+        out.append((word, typed))
+    return out
 
 
-def tokens(text: object) -> list[str]:
-    return [plain for plain, _ in _pairs(text)]
+def tokens(text: object, *, label: bool = False) -> list[str]:
+    return [plain for plain, _ in _pairs(text, label=label)]
 
 
 def _names(row: dict) -> list[str]:
@@ -92,14 +102,14 @@ class Book:
         self.cores: list[list[str]] = []
         self.labels: list[list[str]] = []
         for name in _names(row):
-            parts = tokens(name)
+            parts = tokens(name, label=True)
             self.labels.append(parts)
             for size in range(1, MAX_JOIN + 1):
                 for at in range(len(parts) - size + 1):
                     self.words.add("".join(parts[at:at + size]))
             self.words.update(found[0] for part in parts if (found := re.findall(r"(?<=[a-z])\d+$", part)))
             for piece in re.split(r"[/;]", name):   # "A KHANG 913 / A KHANG 976": một ô nhiều tên, mỗi tên tính riêng
-                if words := tokens(piece):
+                if words := tokens(piece, label=True):
                     self.cores.append(_core(words) or words[:1])   # tên chỉ có mã ("HTH998") hay chỉ có chữ Hán: lấy chữ đầu
         self.extra = _goods(row) | set(MODES.get(str(row.get("transport_mode") or ""), ()))
 
@@ -167,14 +177,14 @@ def _code_and_goods(asked: list[str]) -> str | None:
     return codes[0]
 
 
-def _bare(asked: list[str]) -> list[str]:
-    """Bỏ chữ hỏi nợ ở hai đầu: model hay đưa cả câu gõ chữ hoa vào làm tên ("CONG NO 907 SAU RIENG", "907 SAU RIENG NO BAO NHIEU")."""
-    low, high = 2 if asked[:2] == ["cong", "no"] else 0, len(asked)
-    while low < high and asked[low] in ASK:
-        low += 1
-    while low < high and asked[high - 1] in ASK:
-        high -= 1
-    return asked[low:high]
+def _bare(whole: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Bỏ chữ hỏi nợ ở hai đầu (`ASK_FRONT`, `ASK_END`)."""
+    words = tuple(word if typed in (word, ASK.get(word)) else "" for word, typed in whole)
+    low = next((len(front) for front in ASK_FRONT if words[:len(front)] == front), 0)
+    high = len(words)
+    while size := next((len(end) for end in ASK_END if words[low:high][-len(end):] == end), 0):
+        high -= size
+    return whole[low:high]
 
 
 def _maybe(row: dict, asked: list[str]) -> bool:
@@ -186,13 +196,15 @@ def _maybe(row: dict, asked: list[str]) -> bool:
 
 def find(query: object, rows: list[dict]) -> tuple[list[tuple[dict, str, int]], bool]:
     """(các sổ [(dòng, kiểu khớp, điểm)], chắc hay chưa). Chắc thì đúng một sổ; chưa chắc thì các sổ để hỏi lại, gần nhất trước."""
-    typed = tokens(query)
-    asked = _bare(typed)
-    if asked != typed:
-        query = " ".join(asked)
+    kept = _bare(_pairs(query))
+    asked = [word for word, _ in kept]
     if not asked:
         return [], False
+    query = " ".join(typed for _, typed in kept)
     books = [Book(row) for row in rows]
+    whole = tokens(query, label=True)
+    if any(whole in book.labels for book in books):   # gõ đúng nguyên một nhãn: chữ trong nhãn không phải "đưa", "nhận" thiếu dấu
+        asked = whole
     code = _code_and_goods(asked)
     full: list[tuple[Book, list[str]]] = []
     unknown: list[tuple[Book, list[str]]] = []   # sổ cùng mã còn để trống mặt hàng hay cảng/bộ
@@ -283,7 +295,8 @@ def widen(question: object, name: object, rows: list[dict] | tuple = ()) -> str:
         high += size
     while size := _qualifier(whole, low, cuts, forward=False):
         low -= size
-    return " ".join([*plain[low:span[0]], str(name), *plain[span[1]:high]])
+    back = [typed if word.endswith("'") else word for word, typed in whole]   # "nhân" giữ dấu để không thành nhãn
+    return " ".join([*back[low:span[0]], str(name), *back[span[1]:high]])
 
 
 def _qualifier(whole: list[tuple[str, str]], at: int, cuts: set[int], *, forward: bool) -> int:
@@ -311,11 +324,11 @@ def agreed(question: object, name: object, rows: list[dict], before: object, rep
     if not asked or not set(typed) & YES or not set(typed) <= YES | ASIDE:
         return None
     plain = re.sub(r'["“”][^"“”]*["“”]', " ", str(reply or ""))   # bỏ tên người hỏi gõ mà bot nhắc lại trong ngoặc kép
-    left, found = f" {' '.join(tokens(plain))} ", []
+    left, found = f" {' '.join(tokens(plain, label=True))} ", []
     if " hay " in left or " hoac " in left:
         return None
     for ident, shown in sorted(labels(rows).items(), key=lambda item: -len(item[1] or "")):   # nhãn dài trước: "SAO" không khớp trong "DUONG BO SAO"
-        spot = f" {' '.join(tokens(shown))} "
+        spot = f" {' '.join(tokens(shown, label=True))} "
         if spot.strip() and spot in left:
             found.append(ident)
             left = left.replace(spot, " | ")
@@ -325,10 +338,13 @@ def agreed(question: object, name: object, rows: list[dict], before: object, rep
     return found[0] if Book(row).covers(asked) is not None or _span(tokens(before), name) is not None else None
 
 
-def typed(name: object, *said: object) -> bool:
-    """Tên model đưa vào `tim_khach` có đủ trong câu hỏi hay các lượt trước không: chữ tên riêng, mã, chữ Hán, và mặt hàng, cảng/bộ (viết khác cũng
+def typed(name: object, question: object, *before: object) -> bool:
+    """Tên model đưa vào `tim_khach` có đủ trong câu hỏi hay các lượt trước (`before`) không: chữ tên riêng, mã, chữ Hán, và mặt hàng, cảng/bộ (viết khác cũng
     được: "sr" là sầu riêng). Model tự sửa hay tự thêm chữ ("208" thành "207") thì không: sổ tìm ra phải hỏi lại."""
-    parts, heard = tokens(name), [word for text in said for word in tokens(text)]
+    parts, asked = tokens(name), tokens(question)
+    if any(word in parts and f"{word}'" in asked and word not in asked for word in TWINS):
+        return False   # câu hỏi nói "đưa": chữ "dừa" bot kể ở câu trước không phải lời người hỏi
+    heard = [*asked, *(word for text in before for word in tokens(text, label=True))]
     whole = "".join(heard)
     own = [*_core(parts), *(re.sub(r"^[ht]th", "", part) for part in parts if not (part.isascii() and part.isalpha()))]
     return all(part in whole for part in own) and _kinds(parts) <= _kinds(heard)
