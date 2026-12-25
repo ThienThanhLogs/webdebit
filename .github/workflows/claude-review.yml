@@ -1,0 +1,67 @@
+name: Claude review
+
+# REVIEW-MAY-01: một lượt Claude đọc riêng cho PR đụng tiền, database hay triển khai. Đang thử: chỉ ghi nhận xét lên PR,
+# không thuộc `ci-ok` nên không chặn merge, không thay phiên riêng review của SUA-LOI-01.
+# Claude CLI chỉ có ba công cụ đọc file (scripts/claude-review/review.js), không chạy lệnh, không thấy khóa của GitHub.
+# `CLAUDE_CODE_OAUTH_TOKEN`: người dùng tự tạo bằng `claude setup-token`, sống một năm, tính vào gói Claude của người dùng.
+# Chưa có khóa thì job vẫn xanh và ghi "chưa có khóa". Cách đọc nhận xét, cách tắt: docs/development.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # PR từ fork và PR của Dependabot không nhận được khóa, và cũng không nên: nội dung của họ là chữ của người lạ.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      # Commit ghép thử của PR lên `main`: cha thứ nhất là `main`, nên cần hai commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - id: chon
+        run: node scripts/claude-review/review.js chon
+      - name: Cài Claude CLI (khóa hash)
+        if: steps.chon.outputs.can == 'true'
+        run: npm ci --ignore-scripts --prefix scripts/claude-review
+      - id: chay
+        name: Claude đọc
+        if: steps.chon.outputs.can == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::notice::Chưa có khóa CLAUDE_CODE_OAUTH_TOKEN nên chưa review."
+            exit 0
+          fi
+          node scripts/claude-review/review.js chay
+          echo "xong=true" >> "$GITHUB_OUTPUT"
+      # Mỗi PR một nhận xét, đẩy bản mới thì sửa chính nhận xét đó.
+      - name: Ghi nhận xét
+        if: steps.chay.outputs.xong == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --body-file "$RUNNER_TEMP/claude-review/comment.md" --edit-last --create-if-none

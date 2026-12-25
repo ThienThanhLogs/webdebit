@@ -44,6 +44,7 @@ function toolTests(folder = TOOLS) {
 
 const suites = {
   unit: () => [
+    "scripts/claude-review/test.js",
     "scripts/test-ban-truoc-lam-sau.js",
     "scripts/test-business-rules.js",
     "scripts/test-check-css-tokens.js",
