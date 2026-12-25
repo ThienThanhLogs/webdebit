@@ -189,6 +189,8 @@ class PaidIsNotCoconutTest(unittest.TestCase):
                                       ("954 dua hang cang bao nhieu cont", ("954", "954 dua"), {18, 19}), ("955 nhan duong bien chua", ("955", "955 nhan"), {20, 21}),
                                       ("954 dua di cang, con no bao nhieu", ("954", "954 dua"), {18, 19}), ("955 nhan hang cang con no bao nhieu", ("955",), {20, 21}),
                                       ("954 dua no bao gio", ("954", "954 dua"), {18, 19}), ("954 dua con bao em chua", ("954", "954 dua"), {18, 19}),
+                                      ("954 dua con nop bao nhieu", ("954", "954 dua"), {18, 19}), ("955 nhan con nop phi khong", ("955",), {20, 21}),
+                                      ("LUMA dua 954 bao nhieu", ("LUMA dua 954 bao nhieu",), {18, 19}),
                                       ("LUMA 954 DUA BAO NHIEU", ("LUMA 954", "LUMA 954 DUA", "LUMA 954 DUA BAO NHIEU"), {18, 19}),
                                       ("LUMA 954 đưa bao nhiêu", ("LUMA 954", "LUMA 954 đưa bao nhiêu"), {18, 19})):
             for name in names:

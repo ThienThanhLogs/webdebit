@@ -42,7 +42,7 @@ BOOK_ID = re.compile(r"(?:so|ma|ma so|so ma)\s+(\d{1,9})")
 # chữ liền sau cho thấy rõ (`TWIN_GOODS`): hết ý hay hỏi nợ, có thể qua chữ cảng/bộ. Chữ đi sau "đưa" thì vô kể ("dua 50tr chua", "dua bo chung tu
 # chua", "dua di cang"), nên còn lại là chưa rõ và mang thêm dấu ' để không khớp vào mặt hàng (phiên review PR 1173, 25/12/2026).
 TWINS = {"dua": "dừa", "nhan": "nhãn", "buoi": "bưởi"}
-TWIN_GOODS = re.compile(r"(?:(?:(?:duong )?(?:bo|cang)|duong bien)(?: |$))?(?:$|no$|(?:no|con) bao nhieu|no nhieu|con no)")
+TWIN_GOODS = re.compile(r"(?:(?:(?:duong )?(?:bo|cang)|duong bien)(?: |$))?(?:$|no$|(?:(?:no|con) bao nhieu|no nhieu|con no)\b)")
 BREAK = re.compile(r"[,;?!\n，。、；？！]|\.(?=\s|$)")   # hết một ý: chữ phía bên kia không thuộc tên
 # Chữ hỏi nợ model đưa cả vào làm tên ("CONG NO 907 SAU RIENG NO BAO NHIEU"), ở đầu và ở cuối; "bảo", "nở" là chữ của tên.
 ASK = {"cong": "công", "no": "nợ", "con": "còn", "bao": "bao", "nhieu": "nhiêu"}
