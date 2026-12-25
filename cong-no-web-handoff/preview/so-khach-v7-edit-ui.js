@@ -136,7 +136,13 @@
         if (state === 'done') return;
         if (sentKey && !api.outcomeOf(sentKey)) { const known = await api.afterRetry(sentKey); if (known.status === 'error') result = known.result; }
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
-        if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        if (result?.message) {
+          state = 'editing'; input.readOnly = false; box.textContent = result.message;
+          // Dòng không còn trong bảng thì câu của máy chủ đứng một mình, không ai biết nói về ô nào.
+          if (!td.isConnected) showNotice(`Chưa lưu ngày ${input.value.trim()} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${result.message}`);
+          else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+          return;
+        }
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -167,21 +173,13 @@
       // Quay lại ô khi đang hỏi chuyển tháng là sửa tiếp: bỏ câu hỏi của ngày cũ.
       input.addEventListener('focus', () => { if (state === 'asking') { closeAsk(); state = 'editing'; } });
     }
-    // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
-    // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
-    // trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
-    const setHistory = open => {
-      ctx.historyOpen = open;
-      root.querySelector('.page-more')?.removeAttribute('open');
-      if (ctx.snapshot) redraw();
-      root.querySelector('.page-more > summary')?.focus();
-    };
+    // Esc đóng bảng Lịch sử (audit UX 31/10/2026), trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !ctx.historyOpen || event.defaultPrevented) return;
       const inPanel = root.querySelector('.history-panel')?.contains(event.target);
       if (!inPanel && (event.target.matches?.('input,select,textarea') || event.target.closest?.('[role="dialog"],[aria-modal="true"],.fee-drawer,.image-viewer')
         || document.querySelector('[aria-modal="true"]:not([hidden]),.offset-backdrop'))) return;
-      setHistory(false);
+      ctx.setHistory(false);
     });
     root.addEventListener('click', async event => {
       const infoEdit = event.target.closest('.info-edit');
@@ -194,8 +192,8 @@
         if (event.target.closest('.review-confirm')) { await concludeReview(reviewRow, 'confirm'); return; }
         if (event.target.closest('.review-reject')) { await concludeReview(reviewRow, 'reject'); return; }
       }
-      if (event.target.closest('.history-toggle')) { setHistory(!ctx.historyOpen); return; }
-      if (event.target.closest('.history-close')) { setHistory(false); return; }
+      if (event.target.closest('.history-toggle')) { ctx.setHistory(!ctx.historyOpen); return; }
+      if (event.target.closest('.history-close')) { ctx.setHistory(false); return; }
       if (event.target.closest('.retry-command')) { await api.retry(); return; }
       // Ô tìm khách nằm trên đầu trang, trôi mất khi cuộn: nút ở thanh tiêu đề đưa về đó và mở danh sách.
       if (event.target.closest('.change-customer')) { window.scrollTo(0, 0); live.showCustomers(); return; }

@@ -1,8 +1,9 @@
-/* Trình duyệt (Playwright): bấm Chuyển (ngày sang tháng khác) rồi Esc ở Sổ khách (PHIEU-ROI-O-01). Một luật cho ngày chuyến, ngày dòng sổ gốc
+/* Trình duyệt (Playwright): bấm Chuyển (ngày sang tháng khác) rồi Esc, hay rồi gõ sang ô khác, ở Sổ khách (PHIEU-ROI-O-01). Một luật cho ngày chuyến, ngày dòng sổ gốc
  * và "Lấy theo Sheet"; ô ngày của phiếu thu, cấn trừ thử ở test-so-khach-v7-roi-o-doi-cua-so-browser.js.
  * - Lệnh chưa gửi: Esc là thôi, không gửi gì. Trước đó ô hiện lại ngày cũ mà chuyến vẫn sang tháng kia, không báo gì.
  * - Lệnh đã gửi, hay chưa rõ kết quả: không rút lại được, nên ô ở lại tới khi có kết quả thật, không hiện ngày cũ.
- * Ca nào sổ cũng vẽ lại một lần trong lúc ô đang chờ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
+ * Máy chủ từ chối thì lý do ở đúng ô ngày, không giành con trỏ của ô đang gõ.
+ * Ca Esc nào sổ cũng vẽ lại một lần trong lúc ô đang chờ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage: openPage, posts, settled, readQuestion } = require('./so-khach-v7-browser-world');
@@ -127,6 +128,35 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.deepEqual([await boxes(page), await cell(page, row).locator('.cell-error').innerText()], [waiting, SENT]);
     await retry(page);
     await done(page, world);
+  }, setup));
+  // Trước đó ô ngày giành con trỏ: ô giá lưu số gõ nửa chừng, mấy số còn lại rơi vào ô ngày.
+  test(`${name}, máy chủ từ chối lúc đang gõ giá chuyến khác: con trỏ ở yên, giá gửi một lần đủ số`, async () => withPage(async ({ page, world }) => {
+    const move = await gate(page, path), price = page.locator('td.editable[data-trip="12"][data-field="unit_price_vnd"]');
+    world.failNext = { error: 'INVALID', message: 'Lý do thử.' };
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    await price.focus();
+    await page.keyboard.type('4500000');
+    move.open();
+    await page.waitForFunction(key => document.querySelector(`tr[data-row="${key}"] .cell-error`)?.textContent === 'Lý do thử.', row, { timeout: 5000 });
+    await page.keyboard.type('0');
+    assert.deepEqual([await price.locator('input').inputValue(), await boxes(page)], ['45000000', [[row, '20/08/2026', false]]]);
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual(posts(world).filter(([url]) => url === '/api/v7/trips/price').map(([, body]) => body.unit_price_vnd), ['45000000']);
+    assert.deepEqual([date(world), await boxes(page)], [old, [[row, '20/08/2026', false]]]);
+  }, setup));
+  test(`${name}, máy chủ từ chối khi dòng không còn trong bảng: câu báo nói ngày nào của dòng nào chưa lưu`, async () => withPage(async ({ page, world }) => {
+    const move = await gate(page, path);
+    world.failNext = { error: 'INVALID', message: 'Lý do thử.' };
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    await page.evaluate(key => document.querySelector(`tr[data-row="${key}"]`).remove(), row);
+    move.open();
+    await settled(page);
+    assert.match(await said(page), /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) .+: Lý do thử\.$/);
   }, setup));
   test(`${name}, chuyển mà mất mạng rồi Thử lại gặp sổ đã đổi: ô đóng, hiện ngày trong sổ, không khóa mãi`, async () => withPage(async ({ page, world }) => {
     await page.route(`**${path}`, route => route.abort('failed'), { times: 1 });

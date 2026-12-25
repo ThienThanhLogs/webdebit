@@ -4038,7 +4038,7 @@ const SoKhachV7Ctx = (() => {
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Ghi chú của khung Ghi phiếu thu → { reference }'],
     showNotice: ['core', 'hàm', 'act ask cols copy edit entry fee images month offset paycell payedit pin price ps sheet view', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
-    redraw: ['core', 'hàm', 'edit images month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
+    redraw: ['core', 'hàm', 'edit history images month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     submit: ['core', 'hàm', 'ask edit entry fee images vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
@@ -4054,7 +4054,7 @@ const SoKhachV7Ctx = (() => {
     keepFeeColumn: ['core', 'hàm', 'cols', 'cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi hiện/ẩn cột phí trống cho mọi tháng của lần mở sổ này rồi vẽ lại (SO-GON-07)'],
     snapshot: ['core', 'đọc', 'act ask cols debit edit entry fee formula history images note offset paycell payedit price ps sheet trips vat', 'bản GET đang vẽ'],
-    historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
+    historyOpen: ['core+history', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note payedit pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     leaveChecks: ['core', 'danh sách', 'core entry payedit', 'hàm báo hộp phiếu thu còn chữ, ảnh chưa lưu → đóng tab thì hỏi trước'],
     // Phần vẽ vùng màn hình.
@@ -4081,6 +4081,7 @@ const SoKhachV7Ctx = (() => {
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
+    setHistory: ['history', 'hàm', 'edit', 'mở hay đóng khung Lịch sử rồi vẽ lại sổ'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
     todayIso: ['offset', 'hàm', 'edit entry month paycell payedit sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
@@ -4840,7 +4841,15 @@ globalThis.LichSuCau = (() => {
       panel.querySelectorAll('.history-filter button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       panel.querySelector('.history-none').hidden = panel.querySelectorAll(filter === 'all' ? '.history-items > li' : `.history-items > li[data-group="${filter}"]`).length > 0;
     });
-    Object.assign(ctx, { reviewReasonText, historyList });
+    // Mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯, không về mục nằm trong menu đã đóng
+    // (trình duyệt sẽ bỏ qua lệnh focus). Nút và phím gọi hàm này: so-khach-v7-edit-ui.js.
+    function setHistory(open) {
+      ctx.historyOpen = open;
+      root.querySelector('.page-more')?.removeAttribute('open');
+      if (ctx.snapshot) ctx.redraw();
+      root.querySelector('.page-more > summary')?.focus();
+    }
+    Object.assign(ctx, { reviewReasonText, historyList, setHistory });
 };
 ;
 /* Sổ khách V7 bản live — Đối chiếu chuyến theo Sheet: chuyến mới, ô khác Sheet, chuyến Sheet không còn, chuyến bộ chờ chọn sổ.
@@ -6003,7 +6012,13 @@ globalThis.SoKhachV7AskPrice = (() => {
         if (state === 'done') return;
         if (sentKey && !api.outcomeOf(sentKey)) { const known = await api.afterRetry(sentKey); if (known.status === 'error') result = known.result; }
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
-        if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        if (result?.message) {
+          state = 'editing'; input.readOnly = false; box.textContent = result.message;
+          // Dòng không còn trong bảng thì câu của máy chủ đứng một mình, không ai biết nói về ô nào.
+          if (!td.isConnected) showNotice(`Chưa lưu ngày ${input.value.trim()} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${result.message}`);
+          else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+          return;
+        }
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -6034,21 +6049,13 @@ globalThis.SoKhachV7AskPrice = (() => {
       // Quay lại ô khi đang hỏi chuyển tháng là sửa tiếp: bỏ câu hỏi của ngày cũ.
       input.addEventListener('focus', () => { if (state === 'asking') { closeAsk(); state = 'editing'; } });
     }
-    // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
-    // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
-    // trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
-    const setHistory = open => {
-      ctx.historyOpen = open;
-      root.querySelector('.page-more')?.removeAttribute('open');
-      if (ctx.snapshot) redraw();
-      root.querySelector('.page-more > summary')?.focus();
-    };
+    // Esc đóng bảng Lịch sử (audit UX 31/10/2026), trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !ctx.historyOpen || event.defaultPrevented) return;
       const inPanel = root.querySelector('.history-panel')?.contains(event.target);
       if (!inPanel && (event.target.matches?.('input,select,textarea') || event.target.closest?.('[role="dialog"],[aria-modal="true"],.fee-drawer,.image-viewer')
         || document.querySelector('[aria-modal="true"]:not([hidden]),.offset-backdrop'))) return;
-      setHistory(false);
+      ctx.setHistory(false);
     });
     root.addEventListener('click', async event => {
       const infoEdit = event.target.closest('.info-edit');
@@ -6061,8 +6068,8 @@ globalThis.SoKhachV7AskPrice = (() => {
         if (event.target.closest('.review-confirm')) { await concludeReview(reviewRow, 'confirm'); return; }
         if (event.target.closest('.review-reject')) { await concludeReview(reviewRow, 'reject'); return; }
       }
-      if (event.target.closest('.history-toggle')) { setHistory(!ctx.historyOpen); return; }
-      if (event.target.closest('.history-close')) { setHistory(false); return; }
+      if (event.target.closest('.history-toggle')) { ctx.setHistory(!ctx.historyOpen); return; }
+      if (event.target.closest('.history-close')) { ctx.setHistory(false); return; }
       if (event.target.closest('.retry-command')) { await api.retry(); return; }
       // Ô tìm khách nằm trên đầu trang, trôi mất khi cuộn: nút ở thanh tiêu đề đưa về đó và mở danh sách.
       if (event.target.closest('.change-customer')) { window.scrollTo(0, 0); live.showCustomers(); return; }
