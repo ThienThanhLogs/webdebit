@@ -4,6 +4,7 @@
   // CHO-GHI-01: việc ghi/đọc sổ đang chạy trên trang (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, lệnh các phần
   // gửi thẳng). Chỉ đếm, không đổi luồng: test trình duyệt chờ idle() — mọi lệnh đã có phản hồi và sổ đã đọc lại — thay vì
   // chờ chữ trên màn hay hẹn giờ. Lệnh kẹt vì mất mạng không còn chạy nên không giữ idle() chờ mãi.
+  // Tính cả ba lượt đọc phụ mà về muộn thì vẽ lại sổ: danh mục phụ phí, trạng thái giá, ảnh chứng từ.
   // Đọc phụ của sổ (sổ bên kia, danh mục, debit note): mất mạng hay thân hỏng thành câu tiếng
   // Việt thay cho "Failed to fetch" của trình duyệt (cong-no-net.js, audit giao diện 23/11/2026 F3). Lệnh ghi giữ đường riêng.
   const net = () => globalThis.CongNoNet ?? (typeof require === 'function' ? require('./cong-no-net.js') : null);

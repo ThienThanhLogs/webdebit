@@ -37,7 +37,10 @@ const DebitNoteV4Bang = (() => {
   const raw = (row, column) => (column.memo ? row.ocean : row.cells[column.code]) ?? null;
   const used = doc => doc.columns.filter(column => column.code === 'LUMP_SUM' || column.code === 'VAT' || doc.rows.some(row => (raw(row, column) ?? 0n) !== 0n));
   const day = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
-  function table(doc) {
+  const table = doc => { const part = parts(doc); return `<table>${part.head}<tbody>${doc.rows.map(part.line).join('')}</tbody>${part.foot}</table>`; };
+  /** Các mảnh của bảng: hàng tên cột, một dòng chuyến, dòng tổng; `sums` là các ô tiền của một dòng cộng và `span` là số cột chữ đứng
+   *  trước chúng, để bảng nhiều tháng chen dòng cộng của từng tháng (debit-note-nhieu-thang-bang.js). @param {any} doc */
+  function parts(doc) {
     const columns = used(doc), priced = columns.some(column => column.code === 'LUMP_SUM');
     const spot = item => `<td class="is-long">${esc(item.text)}${doc.showPlaceCn && item.cn ? `<i>${esc(item.cn)}</i>` : ''}</td>`;
     // Cột chữ: tên cột và ô của một dòng. Shipper, Consignee, Vessel, nơi đóng dài thì được xuống dòng như trên file (lớp is-long).
@@ -60,17 +63,19 @@ const DebitNoteV4Bang = (() => {
     const line = row => `<tr${row.feeOnly ? ' class="is-extra"' : ''}><td>${row.no ?? ''}</td>${row.feeOnly ? `<td colspan="${before.length}">${esc(v4.extraLabel(row))}</td>`
       : before.map(item => item.html(row)).join('')}${after.map(item => item.html(row)).join('')}${columns.map(column => cell(row, column)).join('')}${amount(row)}</tr>`;
     // Tổng của cột chưa dòng nào có số là "—" (file in "–"), không phải 0: cả tháng chưa có giá khác với tháng 0 đồng.
-    const sum = (value, has) => (doc.rows.some(has) ? value ?? null : null);
+    const sums = (rows, total) => { const sum = (value, has) => (rows.some(has) ? value ?? null : null);
+      return columns.map(column => moneyHtml(sum(total.cells[column.code], row => raw(row, column) !== null), { tag: 'td', cls: column.memo ? 'is-memo' : '' })).join('')
+        + moneyHtml(sum(total.amount, row => row.amount !== null), { tag: 'td' }); };
+    const span = 1 + before.length + after.length;
     const heads = columns.map(column => `<th class="cn-money${column.memo ? ' is-memo" title="Chỉ để đối chiếu, không cộng vào Amount' : ''}">${esc(column.en)}</th>`).join('');
-    return `<table><thead><tr><th>No.</th>${[...before, ...after].map(item => `<th>${item.name}</th>`).join('')}${heads}<th class="cn-money">Amount</th></tr></thead>`
-      + `<tbody>${doc.rows.map(line).join('')}</tbody><tfoot><tr><td colspan="${1 + before.length + after.length}">${doc.total.count} container</td>`
-      + `${columns.map(column => moneyHtml(sum(doc.total.cells[column.code], row => raw(row, column) !== null), { tag: 'td', cls: column.memo ? 'is-memo' : '' })).join('')}${moneyHtml(sum(doc.total.amount, row => row.amount !== null), { tag: 'td' })}</tr></tfoot></table>`;
+    return { line, sums, span, head: `<thead><tr><th>No.</th>${[...before, ...after].map(item => `<th>${item.name}</th>`).join('')}${heads}<th class="cn-money">Amount</th></tr></thead>`,
+      foot: `<tfoot><tr><td colspan="${span}">${doc.total.count} container</td>${sums(doc.rows, doc.total)}</tr></tfoot>` };
   }
 
   /** Bảng không vừa hộp (dòng nào phải xuống hàng, hay tràn ngang) thì chữ nhỏ và khít hơn; vẫn không vừa thì chữ dài xuống dòng, sau cùng mới cuộn ngang.
    *  @param {HTMLElement} pane */
   function fit(pane) {
-    const table = pane.querySelector('table');
+    const table = [...pane.querySelectorAll('table')].pop();   // bảng container; chứng từ nhiều tháng có hai bảng tổng đứng trên
     if (!table) return;
     table.classList.remove('is-dense');
     table.classList.toggle('is-dense', pane.scrollWidth > pane.clientWidth || [...table.tBodies[0].rows].some(row => row.offsetHeight > ONE_LINE));
@@ -84,6 +89,6 @@ const DebitNoteV4Bang = (() => {
     return `<span>${warnings.length ? `<strong>${esc(warnings.join(' · '))}</strong>` : ''}${esc(doc.number)}${hidden ? `<span class="dn4-hidden"> · File in thêm ${hidden} cột phí trống theo mẫu</span>` : ''}</span>`
       + (doc.showAccount ? `<span class="dn4-balance">Nợ trước ${bold(a.opening)} + kỳ này ${bold(a.thisNote)}${adjusted} − đã thu ${bold(a.payments)} = còn nợ ${bold(a.outstanding)}</span>` : '');
   }
-  return { blocks, table, fit, foot, grouped };
+  return { blocks, table, parts, fit, foot, grouped };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;

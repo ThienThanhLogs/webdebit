@@ -1,8 +1,9 @@
 /* Sổ khách V7 bản live — câu hỏi còn mở trong bảng ("Chuyển sang tháng…", "Giá chỉ 5 đ?") đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01).
  * Câu hỏi có thể mở rất lâu. Hoãn vẽ tới lúc trả lời thì người dùng đọc số nợ cũ mà không biết, nên vẫn vẽ: gỡ ô đang hỏi (còn chữ đã gõ) cùng
  * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa. */
-globalThis.SoKhachV7OpenAsks = ({ root, api, markOf, findMark, placeAtCell, say, paintLater }) => {
+globalThis.SoKhachV7OpenAsks = options => {
   'use strict';
+  const { root, api, markOf, findMark, placeAtCell, say, paintLater } = options;
   let drawn = null;         // bản sổ đang hiện
   let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở
   // Câu hỏi giá và câu hỏi của phiếu nhớ sẵn ô của mình (askedCell); câu hỏi của chuyến là hàng ngay dưới dòng, khung khác có thể mở chen vào giữa.

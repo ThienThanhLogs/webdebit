@@ -2965,6 +2965,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   // CHO-GHI-01: việc ghi/đọc sổ đang chạy trên trang (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, lệnh các phần
   // gửi thẳng). Chỉ đếm, không đổi luồng: test trình duyệt chờ idle() — mọi lệnh đã có phản hồi và sổ đã đọc lại — thay vì
   // chờ chữ trên màn hay hẹn giờ. Lệnh kẹt vì mất mạng không còn chạy nên không giữ idle() chờ mãi.
+  // Tính cả ba lượt đọc phụ mà về muộn thì vẽ lại sổ: danh mục phụ phí, trạng thái giá, ảnh chứng từ.
   // Đọc phụ của sổ (sổ bên kia, danh mục, debit note): mất mạng hay thân hỏng thành câu tiếng
   // Việt thay cho "Failed to fetch" của trình duyệt (cong-no-net.js, audit giao diện 23/11/2026 F3). Lệnh ghi giữ đường riêng.
   const net = () => globalThis.CongNoNet ?? (typeof require === 'function' ? require('./cong-no-net.js') : null);
@@ -5653,8 +5654,9 @@ globalThis.LichSuCau = (() => {
 /* Sổ khách V7 bản live — câu hỏi còn mở trong bảng ("Chuyển sang tháng…", "Giá chỉ 5 đ?") đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01).
  * Câu hỏi có thể mở rất lâu. Hoãn vẽ tới lúc trả lời thì người dùng đọc số nợ cũ mà không biết, nên vẫn vẽ: gỡ ô đang hỏi (còn chữ đã gõ) cùng
  * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa. */
-globalThis.SoKhachV7OpenAsks = ({ root, api, markOf, findMark, placeAtCell, say, paintLater }) => {
+globalThis.SoKhachV7OpenAsks = options => {
   'use strict';
+  const { root, api, markOf, findMark, placeAtCell, say, paintLater } = options;
   let drawn = null;         // bản sổ đang hiện
   let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở
   // Câu hỏi giá và câu hỏi của phiếu nhớ sẵn ô của mình (askedCell); câu hỏi của chuyến là hàng ngay dưới dòng, khung khác có thể mở chen vào giữa.
@@ -7266,8 +7268,8 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
     if (drawer) closeDrawer();
   });
   // Danh mục dùng tên cho cột riêng và ô chọn loại; đọc lỗi thì cột hiện "Loại #id" và khung báo lỗi, sổ vẫn dùng được.
-  api.loadFeeTypes().then(list => { ctx.feeTypes = list; typesError = ''; ctx.redrawWhenFree(); })
-    .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; });
+  api.track(api.loadFeeTypes().then(list => { ctx.feeTypes = list; typesError = ''; ctx.redrawWhenFree(); })
+    .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; }));
 };
 ;
 /* Sổ khách V7 bản live — nội dung menu cột phụ phí và hộp hỏi trước khi đổi (so-khach-v7-cot-phi-ui.js dùng; MENU-COT-01). Hàm thuần:
@@ -8385,9 +8387,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     if (!data || data.version === loadedVersion) return;
     loadedVersion = data.version;
     if (fromEarly) { fromEarly = false; return; }
-    loadList();
+    api.track(loadList());
   };
-  if (early) loadList(early);
+  if (early) api.track(loadList(early));
   async function loadList(first = null) {
     try {
       const url = `/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`;
@@ -9201,6 +9203,55 @@ const DebitNoteV4Chu = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Chu;
 ;
+/* Chia trang A4 ngang theo chiều cao đo thật (docs/debit-note-v4/SPEC.md mục 6), chung cho tờ in một tháng (debit-note-v4.js) và nhiều
+ * tháng (debit-note-nhieu-thang-in.js). Mỗi bên tự vẽ trang bằng `render(doc, kind, rows, page, pages, { measure })`. */
+const DebitNoteChiaTrang = (() => {
+  'use strict';
+  // fits(kind, rows) → true khi trang loại kind với các dòng đó vừa một trang. Dòng Total luôn đi cùng ít nhất 3 dòng.
+  // cut(rest, low): số dòng cuối cùng được giữ ở trang, để chứng từ nhiều tháng không ngắt ngay sau dòng tên tháng.
+  function paginate(rows, fits, cut = (rest, low) => low) {
+    if (fits('single', rows)) return [{ kind: 'single', rows }];
+    const pages = [];
+    let at = 0, kind = 'first';
+    for (;;) {
+      const rest = rows.slice(at);
+      if (kind !== 'first' && (rest.length <= 1 || fits('last', rest))) { pages.push({ kind: 'last', rows: rest }); break; }
+      const cand = rest.slice(0, Math.max(rest.length - 3, 1));
+      let low = 1, high = cand.length;   // số dòng lớn nhất vừa trang, tìm nhị phân; một dòng không vừa vẫn xếp một dòng
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        if (fits(kind, cand.slice(0, mid))) low = mid; else high = mid - 1;
+      }
+      low = cut(rest, low);
+      pages.push({ kind, rows: rest.slice(0, low) });
+      at += low; kind = 'middle';
+    }
+    return pages;
+  }
+
+  // Đo trong một document thật (khung in hoặc trang Playwright): dựng trang ở chiều cao tự nhiên rồi so với 210mm.
+  function measurer(target, render) {
+    const box = target.createElement('div');
+    box.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+    target.body.append(box);
+    box.innerHTML = '<div style="height: 210mm"></div>';
+    const limit = box.firstChild.getBoundingClientRect().height;
+    return {
+      fits(doc, kind, rows) {
+        box.innerHTML = render(doc, kind, rows, 99, 99, { measure: true });
+        return box.firstChild.getBoundingClientRect().height <= limit + 0.5;
+      },
+      done() { box.remove(); },
+    };
+  }
+  function split(doc, target, rows, render, cut) {
+    const measure = measurer(target, render);
+    try { return paginate(rows, (kind, part) => measure.fits(doc, kind, part), cut); } finally { measure.done(); }
+  }
+  return { paginate, split };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteChiaTrang;
+;
 // @ts-check
 /* DEBIT-NOTE-03: Debit Note mẫu v4 — một trang A4 ngang (docs/debit-note-v4/SPEC.md, trang mẫu docs/debit-note-v4/reference/).
  * Bốn khối: đầu trang + BILL TO | DOCUMENT, bảng container + dòng Total (ô Amount là số phải trả), PAYMENT INFORMATION |
@@ -9212,6 +9263,7 @@ const DebitNoteV4 = (() => {
   'use strict';
   const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   const { shown, contactLine, closingLine, estimate, twoLineWidth } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const pager = typeof DebitNoteChiaTrang !== 'undefined' ? DebitNoteChiaTrang : require('./debit-note-chia-trang.js');
   const Order = typeof SoKhachV7ThuTu !== 'undefined' ? SoKhachV7ThuTu : require('./so-khach-v7-thu-tu.js');
 
   // ---- Số, ngày, chữ ----
@@ -9459,6 +9511,7 @@ const DebitNoteV4 = (() => {
       // VAT tự chọn khi sổ không cộng VAT: số của sổ không khớp chứng từ, nên không in khối này (VAT-DEBIT-01). VAT theo sổ
       // (VAT-SO-01): số sổ và chứng từ cùng gồm VAT, in được.
       showAccount: form.accountStatus !== false && (!vat || vat === 'book'), vat,
+      codes,   // thứ tự mọi cột tiền của sổ, kể cả cột không in: file nhiều tháng gộp cột của các tháng theo đây
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
@@ -9654,10 +9707,14 @@ const DebitNoteV4 = (() => {
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd "DEBIT-HTH419-NOV"), gạch nối liền không cách. Luôn một dòng để
     // đầu trang không đổi chiều cao (chia trang giữ nguyên): không vừa thì cắt "…" ở tên sổ, giữ DEBIT và tháng. Cỡ chữ như tên
     // công ty (người dùng 27/11/2026).
-    const title = `<span style="flex: none">DEBIT-</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">${esc(doc.book.toUpperCase())}</span>`
+    return topBlock(doc, 'DEBIT', second);
+  }
+  // Đầu trang dùng chung với chứng từ nhiều tháng (debit-note-nhieu-thang-in.js): tên công ty, tiêu đề "<loại>-<tên sổ>-<tháng>", một dòng nhỏ.
+  function topBlock(doc, kind, second) {
+    const title = `<span style="flex: none">${kind}-</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">${esc(doc.book.toUpperCase())}</span>`
       + `<span style="flex: none">-${esc(doc.monthShort.toUpperCase())}</span>`;
     return `<div data-blk="LH" style="flex: none; padding: 24px 40px 0; margin-bottom: -4.29px"><div style="display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 40px; align-items: baseline">`
-      + `<div style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; white-space: nowrap">${esc(shown(c.name, 'Company name'))}</div>`
+      + `<div style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; white-space: nowrap">${esc(shown(doc.company.name, 'Company name'))}</div>`
       + `<div data-title style="font-size: 16px; line-height: 32px; font-weight: 700; color: #14304F; letter-spacing: 1px; display: flex; justify-content: flex-end; min-width: 0; white-space: nowrap">${title}</div>`
       + `<div style="grid-column: 1 / -1; ${LABEL}">${esc(second)}</div></div></div>`;
   }
@@ -9702,7 +9759,11 @@ const DebitNoteV4 = (() => {
       return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}${row.feeOnly ? `; background: ${EXTRA_BG}` : ''}">${lead}`
         + `${doc.columns.map(column => moneySpan(cellValue(row, column.code), column.memo ? MEMO : '')).join('')}${moneySpan(row.amount)}</div>`;
     };
-    const body = rows.map((row, index) => line(row, index === rows.length - 1)).join('');
+    // Dòng cộng của một tháng, đứng trên các chuyến của tháng đó (chứng từ nhiều tháng).
+    const band = month => `<div data-band style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 4px 8px 4px 0; border-bottom: 1px solid #B8C0CB; background: ${EXTRA_BG}; font-weight: 700">`
+      + `<span style="grid-column: 1 / ${texts.length + 1}; padding-left: 8px; color: #14304F">${esc(month.label)}</span>`
+      + `${doc.columns.map(column => moneySpan(month.total.cells[column.code], column.memo ? MEMO : '')).join('')}${moneySpan(month.total.amount, '; color: #14304F')}</div>`;
+    const body = rows.map((row, index) => (row.band ? band(row.band) : line(row, index === rows.length - 1))).join('');
     const total = withTotal
       ? `<div data-total style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 5px 8px 5px 0; border-top: 1px solid #14304F; border-bottom: 3px double #14304F; font-weight: 700">`
         + `<span style="grid-column: 1 / ${texts.length + 1}">Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}<span style="font-weight: 400"> · 合计</span></span>`
@@ -9730,8 +9791,9 @@ const DebitNoteV4 = (() => {
   }
 
   function footer(doc, last, page, pages) {
-    const left = last ? closingLine(doc)
-      : `Debit Note ${shown(doc.number, 'Debit note no.')} · Continued on next page · 续下页`;
+    return footLine(last ? closingLine(doc) : `Debit Note ${shown(doc.number, 'Debit note no.')} · Continued on next page · 续下页`, page, pages);
+  }
+  function footLine(left, page, pages) {
     return '<div style="flex: none; padding: 0 40px 24px"><div data-rule data-footer style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px solid #B8C0CB; font-size: 11px; line-height: 16px; color: #5F6B7A">'
       + `<span>${esc(left)}</span><span>Page ${page} of ${pages}</span></div></div>`;
   }
@@ -9739,62 +9801,27 @@ const DebitNoteV4 = (() => {
   // Một trang theo loại (SPEC mục 6): single | first | middle | last. measure = true: chiều cao tự nhiên để đo.
   function pageHtml(doc, kind, rows, page = 1, pages = 1, { measure = false } = {}) {
     const full = kind === 'single' || kind === 'first', last = kind === 'single' || kind === 'last';
-    const style = measure ? PAGE.replace('height: 210mm', 'height: auto') : PAGE;
-    return `<div data-page="${kind}" style="${style}"><div style="height: 6px; flex: none; background: #14304F"></div>${letterhead(doc, !full)}${GAP}${RULE}${GAP}`
-      + `${full ? `${info(doc)}${GAP}` : ''}${table(doc, rows, last)}${GROW}${last ? `${bottom(doc)}${GAP}` : ''}${footer(doc, last, page, pages)}</div>`;
+    return frame(kind, measure, `${letterhead(doc, !full)}${GAP}${RULE}${GAP}`
+      + `${full ? `${info(doc)}${GAP}` : ''}${table(doc, rows, last)}${GROW}${last ? `${bottom(doc)}${GAP}` : ''}${footer(doc, last, page, pages)}`);
   }
+  const frame = (kind, measure, body) => `<div data-page="${kind}" style="${measure ? PAGE.replace('height: 210mm', 'height: auto') : PAGE}"><div style="height: 6px; flex: none; background: #14304F"></div>${body}</div>`;
 
-  // ---- Chia trang theo chiều cao đo thật (SPEC mục 6) ----
-  // fits(kind, rows) → true khi trang loại kind với các dòng đó vừa một trang. Dòng Total luôn đi cùng ít nhất 3 dòng.
-  function paginate(rows, fits) {
-    if (fits('single', rows)) return [{ kind: 'single', rows }];
-    const pages = [];
-    let at = 0, kind = 'first';
-    for (;;) {
-      const rest = rows.slice(at);
-      if (kind !== 'first' && (rest.length <= 1 || fits('last', rest))) { pages.push({ kind: 'last', rows: rest }); break; }
-      const cand = rest.slice(0, Math.max(rest.length - 3, 1));
-      let low = 1, high = cand.length;   // số dòng lớn nhất vừa trang, tìm nhị phân; một dòng không vừa vẫn xếp một dòng
-      while (low < high) {
-        const mid = Math.ceil((low + high) / 2);
-        if (fits(kind, cand.slice(0, mid))) low = mid; else high = mid - 1;
-      }
-      pages.push({ kind, rows: rest.slice(0, low) });
-      at += low; kind = 'middle';
-    }
-    return pages;
-  }
-
-  // Đo trong một document thật (khung in hoặc trang Playwright): dựng trang ở chiều cao tự nhiên rồi so với 210mm.
-  function measurer(target) {
-    const box = target.createElement('div');
-    box.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
-    target.body.append(box);
-    box.innerHTML = '<div style="height: 210mm"></div>';
-    const limit = box.firstChild.getBoundingClientRect().height;
-    return {
-      fits(doc, kind, rows) {
-        box.innerHTML = pageHtml(doc, kind, rows, 99, 99, { measure: true });
-        return box.firstChild.getBoundingClientRect().height <= limit + 0.5;
-      },
-      done() { box.remove(); },
-    };
-  }
+  // Chia trang theo chiều cao đo thật (SPEC mục 6). Đo cột trước: chiều cao hàng (Shipper xuống dòng) phụ thuộc bề rộng cột.
   function split(doc, target) {
-    fitColumns(doc, target);   // đo cột trước: chiều cao hàng (Shipper xuống dòng) phụ thuộc bề rộng cột
-    const measure = measurer(target);
-    try { return paginate(doc.rows, (kind, rows) => measure.fits(doc, kind, rows)); } finally { measure.done(); }
+    fitColumns(doc, target);
+    return pager.split(doc, target, doc.rows, pageHtml);
   }
 
   const PRINT_CSS = '@page{size:A4 landscape;margin:0} html,body{margin:0;width:297mm} body{margin:0}'
     + ' [data-page]{break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden} [data-page]:last-child{break-after:auto}';
-  const pagesHtml = (doc, pages) => pages.map((page, index) => pageHtml(doc, page.kind, page.rows, index + 1, pages.length)).join('');
+  const pagesHtml = (doc, pages, render = pageHtml) => pages.map((page, index) => render(doc, page.kind, page.rows, index + 1, pages.length)).join('');
   // Cả tài liệu để in/xuất PDF: các trang đã chia, mỗi trang một tờ A4 ngang.
   const documentHtml = (doc, pages, title = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<style>${PRINT_CSS}</style></head><body>${pagesHtml(doc, pages)}</body></html>`;
 
-  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, extraLabel, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
-    PRINT_CSS, TEXT_COLUMNS };
+  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, extraLabel, rowTotal, pageHtml, paginate: pager.paginate, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
+    PRINT_CSS, TEXT_COLUMNS,
+    sheet: { frame, topBlock, footLine, table, section, pair, moneySpan, GAP, GROW, RULE } };   // mảnh của tờ in, cho debit-note-nhieu-thang-in.js
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4;
 ;
@@ -9855,27 +9882,31 @@ const DebitNoteV4Xlsx = (() => {
   for (const key of ['no', 'container', 'text', 'date', 'money', 'memo']) {
     for (const name of [key, `${key}End`]) XF[`${name}Extra`] = XF[name].map((value, index) => index === 2 ? 'extra' : value);
   }
-  const FONT_KEYS = Object.keys(FONTS), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(XF);
-  const S = Object.fromEntries(XF_KEYS.map((key, index) => [key, index]));
-  const fontXml = ([size, color, bold]) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><name val="${FONT}"/></font>`;
-  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  // Bảng kiểu của một file: `index` là số của từng kiểu ô, `xml` là styles.xml. File nhiều tháng thêm phông và kiểu riêng vào cuối.
+  function styleBook(fonts, xf) {
+    const FONT_KEYS = Object.keys(fonts), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(xf);
+    const fontXml = ([size, color, bold]) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><name val="${FONT}"/></font>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="${FMT.money}" formatCode="#,##0;(#,##0);&quot;–&quot;"/><numFmt numFmtId="${FMT.date}" formatCode="[$-409]dd mmm yyyy"/></numFmts>
-<fonts count="${FONT_KEYS.length}">${FONT_KEYS.map(key => fontXml(FONTS[key])).join('')}</fonts>
+<fonts count="${FONT_KEYS.length}">${FONT_KEYS.map(key => fontXml(fonts[key])).join('')}</fonts>
 <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${NAVY}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${HEAD}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${EXTRA}"/></patternFill></fill></fills>
 <borders count="${BORDER_KEYS.length}">${BORDER_KEYS.map(key => `<border>${BORDERS[key]}</border>`).join('')}</borders>
 <cellStyleXfs count="1"><xf/></cellStyleXfs>
 <cellXfs count="${XF_KEYS.length}">${XF_KEYS.map(key => {
-    const [font, border = 'none', fill = 'none', fmt = 0, horizontal, vertical, wrap, indent] = XF[key];
-    const align = horizontal || vertical || wrap ? `<alignment${horizontal ? ` horizontal="${horizontal}"` : ''}${vertical ? ` vertical="${vertical}"` : ''}${wrap ? ' wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}/>` : '';
-    return `<xf numFmtId="${fmt}" fontId="${FONT_KEYS.indexOf(font)}" fillId="${FILLS[fill]}" borderId="${BORDER_KEYS.indexOf(border)}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
-  }).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const [font, border = 'none', fill = 'none', fmt = 0, horizontal, vertical, wrap, indent] = xf[key];
+      const align = horizontal || vertical || wrap ? `<alignment${horizontal ? ` horizontal="${horizontal}"` : ''}${vertical ? ` vertical="${vertical}"` : ''}${wrap ? ' wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}/>` : '';
+      return `<xf numFmtId="${fmt}" fontId="${FONT_KEYS.indexOf(font)}" fillId="${FILLS[fill]}" borderId="${BORDER_KEYS.indexOf(border)}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
+    }).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return { index: Object.fromEntries(XF_KEYS.map((key, index) => [key, index])), xml: styles };
+  }
+  const { index: S, xml: STYLES } = styleBook(FONTS, XF);
   // Một đoạn chữ trong ô nhiều kiểu (chữ Anh đậm, chữ Trung thường) — như trang mẫu.
   const run = (text, [size, color, bold]) => `<r><rPr>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><rFont val="${FONT}"/></rPr><t xml:space="preserve">${xml(text)}</t></r>`;
 
   // ---- Lưới ô: ô ghi theo (hàng, cột), xuất theo thứ tự; gộp ô kèm kiểu cho mọi ô trong vùng gộp (để kẻ liền). ----
-  function grid() {
-    const rows = new Map(), heights = new Map(), merges = [];
+  function grid(S) {
+    const rows = new Map(), heights = new Map(), levels = new Map(), merges = [];
     const ref = (r, c) => `${colName(c)}${r}`;
     const put = (r, c, inner) => { if (!rows.has(r)) rows.set(r, new Map()); rows.get(r).set(c, inner); };
     const cell = {
@@ -9883,6 +9914,8 @@ const DebitNoteV4Xlsx = (() => {
       text: (r, c, value, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`),
       rich: (r, c, runs, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}" t="inlineStr"><is>${runs.join('')}</is></c>`),
       num: (r, c, value, style) => value === null || value === undefined ? cell.blank(r, c, style) : put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><v>${value.toString()}</v></c>`),
+      // Công thức kèm số đã tính: trình xem không tính lại (Zalo, điện thoại) vẫn thấy đúng số.
+      sum: (r, c, formula, value, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><f>${xml(formula)}</f><v>${value.toString()}</v></c>`),
       date: (r, c, iso, style) => base.serial(iso) === null ? cell.blank(r, c, style) : put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><v>${base.serial(iso)}</v></c>`),
     };
     // Vùng c1..c2 trên một hàng: ô đầu mang nội dung, các ô sau trống cùng kiểu; gộp khi nhiều hơn một ô.
@@ -9892,9 +9925,9 @@ const DebitNoteV4Xlsx = (() => {
       if (c2 > c1) merges.push(`${ref(r, c1)}:${ref(r, c2)}`);
     };
     const height = (r, value) => heights.set(r, value);
-    const sheetData = () => [...rows.keys()].sort((a, b) => a - b).map(r => `<row r="${r}"${heights.has(r) ? ` ht="${heights.get(r)}" customHeight="1"` : ''}>`
+    const sheetData = () => [...rows.keys()].sort((a, b) => a - b).map(r => `<row r="${r}"${heights.has(r) ? ` ht="${heights.get(r)}" customHeight="1"` : ''}${levels.has(r) ? ` outlineLevel="${levels.get(r)}"` : ''}>`
       + `${[...rows.get(r).keys()].sort((a, b) => a - b).map(c => rows.get(r).get(c)).join('')}</row>`).join('');
-    return { cell, span, height, merges, sheetData, last: () => Math.max(...rows.keys()) };
+    return { cell, span, height, merges, sheetData, level: (r, value) => levels.set(r, value), last: () => Math.max(...rows.keys()) };
   }
 
   // Hai khối cạnh nhau như trang mẫu: khối trái từ cột A, khối phải đếm cột từ mép phải vào (fromRight). Đủ cột (từ 11) thì tên
@@ -9933,14 +9966,18 @@ const DebitNoteV4Xlsx = (() => {
   function plan(doc) {
     const wide = planAt(doc, false);
     const { cols, ...lay } = totalOf(wide.cols) <= PAGE_UNITS ? wide : planAt(doc, true);
+    return { cols: spread(doc, cols), ...lay };
+  }
+  function spread(doc, cols) {
     const at = key => textColumns(doc).findIndex(column => column[0] === key);
     // Chỗ còn thiếu tới bề rộng trang cho Shipper (hay Vessel); có Consignee thì hai cột chia đôi (CONSIGNEE-01).
     const spare = Math.max(0, PAGE_UNITS - totalOf(cols));
     cols[at(doc.vessel ? 'vessel' : 'shipper')] += doc.consignee ? Math.ceil(spare / 2) : spare;
     if (doc.consignee) cols[at('consignee')] += Math.floor(spare / 2);
-    return { cols, ...lay };
+    return cols;
   }
-  function planAt(doc, compact) {
+  // Bề rộng các cột của bảng container (cột chữ, cột tiền, Amount).
+  function tableCols(doc, compact) {
     const texts = textColumns(doc), cols = texts.map(([key, en, , min]) => Math.max(compact && key === 'shipper' ? 0 : min, Math.ceil(headUnits(en) + 1)));
     const trips = doc.rows.filter(row => !row.feeOnly), fit = (key, width) => {
       const at = texts.findIndex(column => column[0] === key);
@@ -9961,7 +9998,10 @@ const DebitNoteV4Xlsx = (() => {
     for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => core.cellValue(row, column.code)), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
       core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
-
+    return cols;
+  }
+  function planAt(doc, compact) {
+    const cols = tableCols(doc, compact);
     const last = cols.length - 1, side = cols.length >= 11, leftField = side ? 2 : 0, leftValue = side ? 4 : 2, first = side ? 6 : 5;
     const block = (names, mins) => {
       const needs = side ? [longest(names, FONTS.section[0], true), ...mins] : mins, parts = fromRight(cols, needs, first);
@@ -9981,18 +10021,13 @@ const DebitNoteV4Xlsx = (() => {
   }
   const widths = doc => plan(doc).cols;
 
-  function sheet(doc) {
-    const g = grid(), { cell, span } = g;
-    const { cols, last, side, leftField, leftValue, payEnd, document, status: statusParts } = plan(doc), amountCol = last;
-    const c = doc.company, cust = doc.customer, p = doc.payment, a = doc.account ?? {};
-    const width = (from, to) => totalOf(cols.slice(from, to + 1));
-
-    // Thanh navy 6px, đầu trang, kẻ navy 2px.
+  // Đầu trang: thanh navy 6px, tên công ty | tiêu đề, dòng liên hệ, kẻ navy 2px (hàng 1–6).
+  function topOf(g, cols, c, titleText) {
+    const { cell, span } = g, last = cols.length - 1, width = (from, to) => totalOf(cols.slice(from, to + 1));
     for (let col = 0; col <= last; col++) cell.blank(1, col, 'band');
     g.height(1, 4.5); g.height(2, 12);
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" như bản in, cùng chữ với tên công ty (27/11/2026). Ô tiêu đề lùi trái tới khi đủ chỗ
     // cho chữ nhưng chừa đủ tên công ty.
-    const titleText = `DEBIT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`;
     const titleNeed = units(titleText, FONTS.company[0], true) + 1, companyNeed = units(shown(c.name, 'Company name'), FONTS.company[0], true) + 1;
     let titleFrom = last - 4;
     while (titleFrom > 1 && width(titleFrom, last) < titleNeed && width(0, titleFrom - 2) >= companyNeed) titleFrom--;
@@ -10004,6 +10039,48 @@ const DebitNoteV4Xlsx = (() => {
     g.height(4, 15);
     for (let col = 0; col <= last; col++) cell.blank(5, col, 'rule');
     g.height(5, 8); g.height(6, 12);
+  }
+  // Tên và địa chỉ của BILL TO, ngắt sẵn thành các hàng vừa `room`: hàng tên là các đoạn chữ (Latin đậm, chữ Hán thường), hàng địa chỉ là chuỗi.
+  function billLines(cust, room) {
+    const wrap = tokens => tokens.reduce((list, token) => {
+      const line = list.at(-1);
+      if (line.length && units([...line.map(item => item.text), token.text].join(' '), 10, token.bold) > room) list.push([token]); else line.push(token);
+      return list;
+    }, [[]]);
+    const tokens = (text, bold) => String(text).split(/\s+/).filter(Boolean).map(word => ({ text: word, bold }));
+    return [...wrap([...tokens(shown(cust.nameEn, 'Customer name'), true), ...tokens(cust.nameZh ?? '', false)])
+      .map(line => line.map((token, index) => run(`${index ? ' ' : ''}${token.text}`, token.bold ? FONTS.bold : FONTS.body))),
+    ...wrap(tokens(shown(cust.legal, 'Customer legal name & address'), false)).map(line => line.map(token => token.text).join(' '))];
+  }
+  // Hàng tên cột của bảng container, và một hàng chuyến (`end`: hàng cuối, không kẻ dưới).
+  function headRow(g, doc, cols, r) {
+    const texts = textColumns(doc), fee = texts.length;
+    const heads = [...texts.map(column => [column[1], column[2]]), ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
+    heads.forEach(([en, cn], col) => g.cell.rich(r, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= fee ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
+    // Hàng tiêu đề cao theo cột nhiều dòng nhất: tên Anh một hoặc hai dòng, tên Trung cũng vậy.
+    const lines = ([en, cn], col) => (headUnits(en) > cols[col] ? 2 : 1) + (cnUnits(cn) > cols[col] ? 2 : 1);
+    g.height(r, 12 * Math.max(...heads.map(lines)) + 6);
+  }
+  function tripRow(g, doc, r, item, end) {
+    const { cell } = g, texts = textColumns(doc), fee = texts.length, tail = `${end ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
+    texts.forEach(([key], col) => {
+      if (key === 'no') cell.num(r, col, item.feeOnly ? null : item.no, `no${tail}`);
+      else if (key === 'container') cell.text(r, col, item.feeOnly ? core.extraLabel(item) : item.container, `container${tail}`);
+      else if (DATES.includes(key)) cell.date(r, col, item[key], `date${tail}`);
+      else if (item.feeOnly) cell.blank(r, col, `text${tail}`);
+      else cell.text(r, col, PLACES.includes(key) ? placeText(doc, item[key]) : item[key] ?? '', `text${tail}`);
+    });
+    doc.columns.forEach((column, k) => cell.num(r, fee + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${tail}`));
+    cell.num(r, fee + doc.columns.length, item.amount, `money${tail}`);
+    g.height(r, 18);
+  }
+  function sheet(doc) {
+    const g = grid(S), { cell, span } = g;
+    const { cols, last, side, leftField, leftValue, payEnd, document, status: statusParts } = plan(doc), amountCol = last;
+    const c = doc.company, cust = doc.customer, p = doc.payment, a = doc.account ?? {};
+    const width = (from, to) => totalOf(cols.slice(from, to + 1));
+
+    topOf(g, cols, c, `DEBIT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`);
 
     // Khối có tên ở bên (side, trong các cột from..nameTo) hoặc ở hàng trên; trả về hàng bắt đầu ghi các dòng của khối.
     const blockStart = (row, from, nameTo, to, en, cn) => {
@@ -10026,24 +10103,10 @@ const DebitNoteV4Xlsx = (() => {
     const billRow = blockStart(row, 0, 1, billEnd, 'BILL TO', '客户'), docRow = blockStart(row, docFrom, document[0][1], last, 'DOCUMENT', '单据信息');
     // Tên và địa chỉ dài tự ngắt thành nhiều hàng cùng cao 15pt (không dùng ô xuống dòng): hàng của khối DOCUMENT bên cạnh
     // không bị kéo cao theo. Tên: phần Latin đậm, phần chữ Hán thường.
-    const room = width(leftField, billEnd);
-    const wrap = tokens => tokens.reduce((list, token) => {
-      const line = list.at(-1);
-      if (line.length && units([...line.map(item => item.text), token.text].join(' '), 10, token.bold) > room) list.push([token]); else line.push(token);
-      return list;
-    }, [[]]);
-    const tokens = (text, bold) => String(text).split(/\s+/).filter(Boolean).map(word => ({ text: word, bold }));
-    const nameLines = wrap([...tokens(shown(cust.nameEn, 'Customer name'), true), ...tokens(cust.nameZh ?? '', false)]);
-    const legalLines = wrap(tokens(shown(cust.legal, 'Customer legal name & address'), false));
     let at = billRow;
-    for (const line of nameLines) {
-      const runs = line.map((token, index) => run(`${index ? ' ' : ''}${token.text}`, token.bold ? FONTS.bold : FONTS.body));
+    for (const runs of billLines(cust, width(leftField, billEnd))) {
       const r = at++;
-      span(r, leftField, billEnd, col => cell.rich(r, col, runs, 'value'), 'value');
-    }
-    for (const line of legalLines) {
-      const r = at++;
-      span(r, leftField, billEnd, col => cell.text(r, col, line.map(token => token.text).join(' '), 'value'), 'value');
+      span(r, leftField, billEnd, col => (typeof runs === 'string' ? cell.text(r, col, runs, 'value') : cell.rich(r, col, runs, 'value')), 'value');
     }
     const docRows = [['Debit Note No. 账单号', col => cell.text(docRow, col, shown(doc.number, 'Debit note no.'), 'valueBold'), 'valueBold'],
       ['Issue Date 开单日期', col => doc.issueDate ? cell.date(docRow + 1, col, doc.issueDate, 'valueDate') : cell.text(docRow + 1, col, '[Issue date]', 'value'), doc.issueDate ? 'valueDate' : 'value'],
@@ -10054,26 +10117,9 @@ const DebitNoteV4Xlsx = (() => {
     g.height(row - 1, 12);
 
     // Bảng container: tiêu đề hai dòng (Anh đậm, Trung thường), không gộp ô.
-    const header = row;
-    const texts = textColumns(doc), fee = texts.length;
-    const heads = [...texts.map(column => [column[1], column[2]]), ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
-    heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= fee ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
-    // Hàng tiêu đề cao theo cột nhiều dòng nhất: tên Anh một hoặc hai dòng, tên Trung cũng vậy.
-    const lines = ([en, cn], col) => (headUnits(en) > cols[col] ? 2 : 1) + (cnUnits(cn) > cols[col] ? 2 : 1);
-    g.height(header, 12 * Math.max(...heads.map(lines)) + 6);
-    doc.rows.forEach((item, index) => {
-      const r = header + 1 + index, end = `${index === doc.rows.length - 1 ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
-      texts.forEach(([key], col) => {
-        if (key === 'no') cell.num(r, col, item.feeOnly ? null : item.no, `no${end}`);
-        else if (key === 'container') cell.text(r, col, item.feeOnly ? core.extraLabel(item) : item.container, `container${end}`);
-        else if (DATES.includes(key)) cell.date(r, col, item[key], `date${end}`);
-        else if (item.feeOnly) cell.blank(r, col, `text${end}`);
-        else cell.text(r, col, PLACES.includes(key) ? placeText(doc, item[key]) : item[key] ?? '', `text${end}`);
-      });
-      doc.columns.forEach((column, k) => cell.num(r, fee + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${end}`));
-      cell.num(r, amountCol, item.amount, `money${end}`);
-      g.height(r, 18);
-    });
+    const header = row, fee = textColumns(doc).length;
+    headRow(g, doc, cols, header);
+    doc.rows.forEach((item, index) => tripRow(g, doc, header + 1 + index, item, index === doc.rows.length - 1));
     const total = header + doc.rows.length + 1;
     span(total, 0, fee - 1, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
     doc.columns.forEach((column, k) => cell.num(total, fee + k, doc.total.cells[column.code], column.memo ? 'totalMemo' : 'totalMoney'));
@@ -10132,23 +10178,30 @@ const DebitNoteV4Xlsx = (() => {
     span(foot, last - 1, last, col => cell.blank(foot, col, 'footerRight'), 'footerRight');
     g.height(foot, 18);
 
-    return { lastRow: foot, header, lastData: total - 1, amountCol, xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    return { lastRow: foot, header, lastData: total - 1, amountCol, xml: worksheet(g, cols) };
+  }
+
+  // Trang tính quanh lưới ô: A4 ngang, vừa một trang ngang. `folds`: có hàng thu gọn được (dòng cộng ở trên); `links`: [ô, ô đích] trong cùng trang.
+  function worksheet(g, cols, { folds = false, links = [] } = {}) {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetPr>${folds ? '<outlinePr summaryBelow="0"/>' : ''}<pageSetUpPr fitToPage="1"/></sheetPr>
 <sheetViews><sheetView workbookViewId="0" showGridLines="0" zoomScale="90" zoomScaleNormal="90"/></sheetViews>
-<sheetFormatPr defaultRowHeight="15" customHeight="1"/>
+<sheetFormatPr defaultRowHeight="15" customHeight="1"${folds ? ' outlineLevelRow="1"' : ''}/>
 <cols>${cols.map((width, col) => `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${g.sheetData()}</sheetData>
 <mergeCells count="${g.merges.length}">${g.merges.map(range => `<mergeCell ref="${range}"/>`).join('')}</mergeCells>
-<printOptions horizontalCentered="1"/>
+${links.length ? `<hyperlinks>${links.map(([from, to]) => `<hyperlink ref="${from}" location="${xml(to)}"/>`).join('')}</hyperlinks>\n` : ''}<printOptions horizontalCentered="1"/>
 <pageMargins left="0.4" right="0.4" top="0.35" bottom="0.5" header="0.2" footer="0.25"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 <headerFooter><oddFooter>&amp;R&amp;"${FONT},Regular"&amp;9&amp;K5F6B7APage &amp;P of &amp;N</oddFooter></headerFooter>
-</worksheet>` };
+</worksheet>`;
   }
 
-  function files(doc) {
-    const out = sheet(doc), name = 'Debit Note', lastCol = colName(out.amountCol);
+  const files = doc => workbook('Debit Note', sheet(doc), STYLES);
+  // Các phần của file một trang tính. `out`: { xml, lastRow, header, amountCol } như sheet() trả.
+  function workbook(name, out, styles) {
+    const lastCol = colName(out.amountCol);
     return {
       '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
@@ -10158,7 +10211,7 @@ const DebitNoteV4Xlsx = (() => {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
       'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'${name}'!$A$1:$${lastCol}$${out.lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${name}'!$${out.header}:$${out.header}</definedName></definedNames></workbook>`,
-      'xl/styles.xml': STYLES,
+      'xl/styles.xml': styles,
       'xl/worksheets/sheet1.xml': out.xml,
     };
   }
@@ -10166,9 +10219,12 @@ const DebitNoteV4Xlsx = (() => {
   const xlsx = doc => base.zip(files(doc));
   // Tên file "Debit-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd Debit-HTH419-Nov): chữ không phải ASCII bỏ, khoảng trắng thành "-".
   // doc.book đã bỏ dấu (DebitNoteV4.latin); ở đây bỏ thêm chữ Hán và ký tự không hợp tên file.
-  const baseName = doc => `Debit-${doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach'}-${doc.monthShort}`
+  const bookSlug = doc => doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach';
+  const baseName = doc => `Debit-${bookSlug(doc)}-${doc.monthShort}`
     + (doc.originLabel ? `-${doc.originLabel.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'kho'}` : '');
-  return { xlsx, files, sheet, baseName, widths };
+  // `kit`: phần dựng dùng chung với file nhiều tháng (debit-note-nhieu-thang-xlsx.js).
+  const kit = { FONTS, XF, FMT, PAGE_UNITS, run, units, longest, totalOf, colName, styleBook, grid, tableCols, spread, textColumns, topOf, billLines, headRow, tripRow, worksheet, workbook, bookSlug };
+  return { xlsx, files, sheet, baseName, widths, kit };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 ;
@@ -10211,7 +10267,10 @@ const DebitNoteV4Bang = (() => {
   const raw = (row, column) => (column.memo ? row.ocean : row.cells[column.code]) ?? null;
   const used = doc => doc.columns.filter(column => column.code === 'LUMP_SUM' || column.code === 'VAT' || doc.rows.some(row => (raw(row, column) ?? 0n) !== 0n));
   const day = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
-  function table(doc) {
+  const table = doc => { const part = parts(doc); return `<table>${part.head}<tbody>${doc.rows.map(part.line).join('')}</tbody>${part.foot}</table>`; };
+  /** Các mảnh của bảng: hàng tên cột, một dòng chuyến, dòng tổng; `sums` là các ô tiền của một dòng cộng và `span` là số cột chữ đứng
+   *  trước chúng, để bảng nhiều tháng chen dòng cộng của từng tháng (debit-note-nhieu-thang-bang.js). @param {any} doc */
+  function parts(doc) {
     const columns = used(doc), priced = columns.some(column => column.code === 'LUMP_SUM');
     const spot = item => `<td class="is-long">${esc(item.text)}${doc.showPlaceCn && item.cn ? `<i>${esc(item.cn)}</i>` : ''}</td>`;
     // Cột chữ: tên cột và ô của một dòng. Shipper, Consignee, Vessel, nơi đóng dài thì được xuống dòng như trên file (lớp is-long).
@@ -10234,17 +10293,19 @@ const DebitNoteV4Bang = (() => {
     const line = row => `<tr${row.feeOnly ? ' class="is-extra"' : ''}><td>${row.no ?? ''}</td>${row.feeOnly ? `<td colspan="${before.length}">${esc(v4.extraLabel(row))}</td>`
       : before.map(item => item.html(row)).join('')}${after.map(item => item.html(row)).join('')}${columns.map(column => cell(row, column)).join('')}${amount(row)}</tr>`;
     // Tổng của cột chưa dòng nào có số là "—" (file in "–"), không phải 0: cả tháng chưa có giá khác với tháng 0 đồng.
-    const sum = (value, has) => (doc.rows.some(has) ? value ?? null : null);
+    const sums = (rows, total) => { const sum = (value, has) => (rows.some(has) ? value ?? null : null);
+      return columns.map(column => moneyHtml(sum(total.cells[column.code], row => raw(row, column) !== null), { tag: 'td', cls: column.memo ? 'is-memo' : '' })).join('')
+        + moneyHtml(sum(total.amount, row => row.amount !== null), { tag: 'td' }); };
+    const span = 1 + before.length + after.length;
     const heads = columns.map(column => `<th class="cn-money${column.memo ? ' is-memo" title="Chỉ để đối chiếu, không cộng vào Amount' : ''}">${esc(column.en)}</th>`).join('');
-    return `<table><thead><tr><th>No.</th>${[...before, ...after].map(item => `<th>${item.name}</th>`).join('')}${heads}<th class="cn-money">Amount</th></tr></thead>`
-      + `<tbody>${doc.rows.map(line).join('')}</tbody><tfoot><tr><td colspan="${1 + before.length + after.length}">${doc.total.count} container</td>`
-      + `${columns.map(column => moneyHtml(sum(doc.total.cells[column.code], row => raw(row, column) !== null), { tag: 'td', cls: column.memo ? 'is-memo' : '' })).join('')}${moneyHtml(sum(doc.total.amount, row => row.amount !== null), { tag: 'td' })}</tr></tfoot></table>`;
+    return { line, sums, span, head: `<thead><tr><th>No.</th>${[...before, ...after].map(item => `<th>${item.name}</th>`).join('')}${heads}<th class="cn-money">Amount</th></tr></thead>`,
+      foot: `<tfoot><tr><td colspan="${span}">${doc.total.count} container</td>${sums(doc.rows, doc.total)}</tr></tfoot>` };
   }
 
   /** Bảng không vừa hộp (dòng nào phải xuống hàng, hay tràn ngang) thì chữ nhỏ và khít hơn; vẫn không vừa thì chữ dài xuống dòng, sau cùng mới cuộn ngang.
    *  @param {HTMLElement} pane */
   function fit(pane) {
-    const table = pane.querySelector('table');
+    const table = [...pane.querySelectorAll('table')].pop();   // bảng container; chứng từ nhiều tháng có hai bảng tổng đứng trên
     if (!table) return;
     table.classList.remove('is-dense');
     table.classList.toggle('is-dense', pane.scrollWidth > pane.clientWidth || [...table.tBodies[0].rows].some(row => row.offsetHeight > ONE_LINE));
@@ -10258,9 +10319,391 @@ const DebitNoteV4Bang = (() => {
     return `<span>${warnings.length ? `<strong>${esc(warnings.join(' · '))}</strong>` : ''}${esc(doc.number)}${hidden ? `<span class="dn4-hidden"> · File in thêm ${hidden} cột phí trống theo mẫu</span>` : ''}</span>`
       + (doc.showAccount ? `<span class="dn4-balance">Nợ trước ${bold(a.opening)} + kỳ này ${bold(a.thisNote)}${adjusted} − đã thu ${bold(a.payments)} = còn nợ ${bold(a.outstanding)}</span>` : '');
   }
-  return { blocks, table, fit, foot, grouped };
+  return { blocks, table, parts, fit, foot, grouped };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
+;
+// @ts-check
+/* DEBIT-NHIEU-THANG-01: chứng từ nhiều tháng, một trang (docs/decisions/debit-nhieu-thang-01.md). Mỗi tháng là một chứng từ mẫu v4
+ * (debit-note-v4.js), nên dòng, cột phí và số của từng tháng giống hệt file một tháng; module này ghép các tháng, liệt kê từng lần trả và
+ * kiểm lại với số của sổ: nợ đầu + các tháng − các lần trả = còn nợ. Mọi số tiền là BigInt VND, không số nào nhập tay. */
+const DebitNoteNhieuThang = (() => {
+  'use strict';
+  const v4 = typeof DebitNoteV4 !== 'undefined' ? DebitNoteV4 : require('./debit-note-v4.js');
+  const { sheetDate, receiptNote } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+
+  const big = value => (value === null || value === undefined || value === '' ? null : BigInt(String(value)));
+  const sum = list => list.reduce((total, value) => total + value, 0n);
+  const monthOf = value => String(value ?? '').slice(0, 7);
+  const isoDay = value => (/^\d{4}-\d{2}-\d{2}/.test(String(value ?? '')) ? String(value).slice(0, 10) : null);
+  const monthsOf = ledger => [...(ledger?.months ?? [])].sort((a, b) => monthOf(a.month).localeCompare(monthOf(b.month)));
+
+  /** Tháng cũ nhất còn nợ ("yyyy-mm"), hoặc null khi không tháng nào còn nợ. @param {any} ledger */
+  const firstOwing = ledger => monthOf(monthsOf(ledger).find(row => (big(row.outstanding_vnd) ?? 0n) > 0n)?.month) || null;
+
+  // ---- Từng lần trả ----
+  // Ghi chú phiếu là ghi chú nội bộ (người chuyển, bên trả thay): không in cho khách, chỉ rút ra loại khoản.
+  const fold = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const PAID = 'Payment received · 收款', COMPENSATION = 'Compensation · 赔偿', OFFSET = 'Offset · 抵扣';
+  function payLabel(note, offset) {
+    const text = fold(note);
+    const what = /赔|boi thuong/.test(text) ? COMPENSATION : offset || /扣|can tru/.test(text) ? OFFSET : PAID;
+    return /usd|美金|美元/.test(text) ? `${what} · USD 美金` : what;
+  }
+  // Ngày thu của khoản sổ gốc: ngày đã sửa trên web, không thì ngày đọc được trong ô chữ. Ô kiểu số ngày mà rơi ngoài tháng thì Sheet
+  // có thể đã đảo ngày và tháng (cùng nghi ngờ với khối phiếu thu của Sổ khách): để trống, không đoán.
+  function oldDay(row) {
+    const known = isoDay(row.current?.event_date) ?? isoDay(row.display?.date);
+    if (known) return known;
+    const read = sheetDate(row.display?.raw_date), [day, month, year] = read.day.split('/');
+    if (!read.day || (read.serial && Number(day) <= 12 && day !== month && `${year}-${month}` !== monthOf(row.month))) return null;
+    return `${year}-${month}-${day}`;
+  }
+  function paymentsOf(ledger, keys) {
+    const inside = key => keys.includes(key);
+    const web = [...(ledger.receipts ?? []), ...(ledger.outgoing_offsets ?? [])]
+      .filter(row => inside(monthOf(row.date)) && row.voided_by_event == null && row.void_reason == null)
+      // Phiếu "ngày tượng trưng": ngày do máy đặt, không phải ngày tiền về.
+      .map(row => ({ monthKey: monthOf(row.date), date: receiptNote(row.reference, row.date).tail ? null : isoDay(row.date),
+        label: payLabel(row.reference, row.offset_pair_id != null), amount: big(row.amount_vnd) ?? 0n }));
+    const old = (ledger.legacy_rows ?? []).filter(row => row.kind === 'receipt' && !row.current?.deleted && inside(monthOf(row.month)))
+      .map(row => ({ monthKey: monthOf(row.month), date: oldDay(row), label: payLabel(`${row.display?.raw_date ?? ''} ${row.display?.note ?? ''}`, false),
+        amount: big(row.source_total_vnd) ?? 0n }));
+    // Xếp theo ngày trả; lần không rõ ngày đứng sau các lần có ngày của tháng ghi sổ.
+    const at = item => item.date ?? `${item.monthKey}-99`;
+    return [...old, ...web].sort((a, b) => at(a).localeCompare(at(b)));
+  }
+
+  // ---- Ghép các tháng ----
+  const shortMonth = key => v4.periodText(key).slice(0, 3);
+  function span(keys) {
+    const from = keys[0], to = keys[keys.length - 1], oneYear = from.slice(0, 4) === to.slice(0, 4);
+    const name = key => (oneYear ? shortMonth(key) : `${shortMonth(key)}${key.slice(0, 4)}`);
+    return { period: oneYear ? `${shortMonth(from)} – ${v4.periodText(to)}` : `${v4.periodText(from)} – ${v4.periodText(to)}`, monthShort: `${name(from)}-${name(to)}` };
+  }
+  /** @param {any} ledger bản GET đang vẽ
+   *  @param {{ from: string, to: string, model: any, feeTypes?: any[], feeColumnIds?: any[], config: any, form?: any }} options tháng đầu, tháng cuối "yyyy-mm" */
+  function fromLedger(ledger, { from, to, model, feeTypes = [], feeColumnIds = [], config, form = {} }) {
+    const keys = monthsOf(ledger).map(row => monthOf(row.month)).filter(key => key >= from && key <= to);
+    if (!keys.length) keys.push(to);
+    // VAT theo sổ của từng tháng (VAT-SO-03: mỗi tháng một mức); VAT tự chọn không dùng ở đây vì số dư của sổ không gồm nó.
+    const docs = keys.map(key => {
+      const vat = model.vatAt(ledger.vat, key);
+      return v4.fromLedger(ledger, key, /** @type {any} */ ({ model, feeTypes, feeColumnIds, config, form: { ...form, accountStatus: false, vat: vat.base === 'none' ? '' : 'book', vatRate: vat.rate } }));
+    });
+    const last = docs[docs.length - 1], shown = docs.filter(doc => doc.rows.length);
+    const columnOf = code => shown.flatMap(doc => doc.columns).find(column => column.code === code);
+    const raw = (row, code) => v4.cellValue(row, code) ?? 0n;
+    // Unit price và VAT in khi có tháng in; cột phí khác phải có số ở ít nhất một dòng.
+    const order = [...new Set(docs.flatMap(doc => doc.codes))].filter(code => code !== 'VAT').concat('VAT');
+    const columns = order.filter(code => columnOf(code) && (code === 'LUMP_SUM' || code === 'VAT' || shown.some(doc => doc.rows.some(row => raw(row, code) !== 0n)))).map(columnOf);
+    const vatNames = new Set(shown.flatMap(doc => doc.columns).filter(column => column.code === 'VAT').map(column => column.en));
+    const total = docs => ({ cells: Object.fromEntries(columns.map(({ code }) => [code, sum(docs.map(doc => doc.total.cells[code] ?? 0n))])),
+      amount: sum(docs.map(doc => doc.total.amount)), count: docs.reduce((count, doc) => count + doc.total.count, 0) });
+    const payments = paymentsOf(ledger, keys);
+    const accounts = docs.map(doc => doc.account), known = accounts.every(item => [item.opening, item.adjustments, item.payments, item.outstanding].every(value => value !== null));
+    const opening = accounts[0].opening ?? 0n, adjustments = sum(accounts.map(item => item.adjustments ?? 0n)), paid = sum(payments.map(item => item.amount));
+    return { ...last, ...span(keys), from: keys[0], to: keys[keys.length - 1],
+      columns: columns.map(column => (column.code === 'VAT' && vatNames.size > 1 ? { ...column, en: 'VAT' } : column)),
+      rows: shown.flatMap(doc => doc.rows), total: total(docs),
+      months: shown.map(doc => ({ key: doc.monthKey, label: doc.period, rows: doc.rows, total: total([doc]) })),
+      vessel: docs.some(doc => doc.vessel), oceanMissing: docs.reduce((count, doc) => count + doc.oceanMissing, 0),
+      vesselMissing: docs.some(doc => doc.vessel) ? shown.flatMap(doc => doc.rows).filter(row => !row.feeOnly && !(row.vessel && row.etd && row.eta)).length : 0,
+      showAccount: false, account: null, opening, adjustments, payments, paid, outstanding: last.account.outstanding, known,
+      received: accounts.map((item, index) => ({ key: keys[index], ledger: item.payments, listed: sum(payments.filter(row => row.monthKey === keys[index]).map(row => row.amount)) })),
+      docs };
+  }
+
+  // Các dòng của bảng tháng, chung cho file Excel và bản in: nợ đầu, từng tháng, điều chỉnh (chỉ khi khác 0).
+  const OPENING = 'Opening balance · 期初余额', ADJUSTMENTS = 'Adjustments · 本期调整';
+  /** @param {any} doc @returns {{ label: string, amount: bigint, month?: any }[]} */
+  const lines = doc => [...(doc.opening ? [{ label: OPENING, amount: doc.opening }] : []), ...doc.months.map(month => ({ label: month.label, month, amount: month.total.amount })),
+    ...(doc.adjustments ? [{ label: ADJUSTMENTS, amount: doc.adjustments }] : [])];
+
+  // ---- Kiểm trước khi xuất ----
+  /** Các câu chặn, rỗng là được xuất: phép kiểm của từng tháng (mẫu v4), rồi hai phép của file nhiều tháng. @param {any} doc */
+  function checks(doc) {
+    const out = [];
+    if (!doc.rows.length) return [{ level: 'block', text: 'Các tháng đã chọn không có chuyến nào để lập chứng từ.' }];
+    for (const month of doc.docs) if (month.rows.length) out.push(...v4.checks(month).filter(item => item.level === 'block').map(item => ({ ...item, text: `${month.period}: ${item.text}` })));
+    if (!doc.known) return [...out, { level: 'block', text: 'Máy chủ chưa trả đủ số nợ của các tháng đã chọn.' }];
+    for (const month of doc.received) {
+      if (month.ledger !== month.listed) out.push({ level: 'block', text: `${v4.periodText(month.key)}: các lần trả cộng lại ${v4.money(month.listed)}, sổ ghi đã thu ${v4.money(month.ledger)}.` });
+    }
+    const left = doc.opening + doc.total.amount + doc.adjustments - doc.paid;
+    if (left !== doc.outstanding) out.push({ level: 'block', text: `Nợ đầu + các tháng − đã trả = ${v4.money(left)}, sổ ghi còn nợ ${v4.money(doc.outstanding)}.` });
+    return out;
+  }
+  return { fromLedger, checks, firstOwing, paymentsOf, lines, OPENING, ADJUSTMENTS };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThang;
+;
+/* DEBIT-NHIEU-THANG-01: file Excel một trang của chứng từ nhiều tháng (debit-note-nhieu-thang.js). Từ trên xuống: từng tháng | từng lần trả,
+ * ô Outstanding balance, bảng container chia theo tháng (thu gọn được), tài khoản nhận tiền. Kiểu chữ, màu và hàng container lấy của file
+ * một tháng (debit-note-v4-xlsx.js, `kit`). Tổng là công thức kèm số đã tính, nên trình xem không tính lại vẫn hiện đúng. */
+const DebitNoteNhieuThangXlsx = (() => {
+  'use strict';
+  const core = typeof DebitNoteV4 !== 'undefined' ? DebitNoteV4 : require('./debit-note-v4.js');
+  const base = typeof DebitNoteXlsx !== 'undefined' ? DebitNoteXlsx : require('./debit-note-xlsx.js');
+  const { lines: monthLines, OPENING, ADJUSTMENTS } = typeof DebitNoteNhieuThang !== 'undefined' ? DebitNoteNhieuThang : require('./debit-note-nhieu-thang.js');
+  const { shown } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const { kit } = typeof DebitNoteV4Xlsx !== 'undefined' ? DebitNoteV4Xlsx : require('./debit-note-v4-xlsx.js');
+  const { FONTS, XF, FMT, PAGE_UNITS, run, longest, totalOf, colName, textColumns } = kit;
+
+  const NAVY = FONTS.company[1], SHEET = 'Statement';
+  const fonts = { ...FONTS, big: [12, NAVY, true], huge: [16, NAVY, true] };
+  const { index: S, xml: styles } = kit.styleBook(fonts, { ...XF,
+    metaText: ['body', 'none', 'none', 0, 'right', 'top'], metaDate: ['body', 'none', 'none', FMT.date, 'right', 'top'],
+    bigText: ['big', 'none', 'head', 0, 'left', 'center', false, 1], bigMoney: ['huge', 'none', 'head', FMT.money, 'right', 'center'],
+    bandText: ['navyBold', 'line', 'extra', 0, 'left', 'center'], bandMoney: ['bold', 'line', 'extra', FMT.money, 'right', 'center'],
+    bandMemo: ['fieldLabel', 'line', 'extra', FMT.money, 'right', 'center'], bandAmount: ['navyBold', 'line', 'extra', FMT.money, 'right', 'center'],
+    totalCount: ['bold', 'total', 'none', 0, 'right', 'center'] });
+
+  // Bảng tháng ở cột A–D, một cột trống, bảng các lần trả từ cột F tới hết: cột chữ của bảng container luôn đủ bảy cột trở lên.
+  const LEFT = { label: [0, 1], count: 2, amount: 3 }, RIGHT = 5;
+  function columnWidths(doc) {
+    const wide = kit.tableCols(doc, false), cols = totalOf(wide) <= PAGE_UNITS ? wide : kit.tableCols(doc, true), last = cols.length - 1;
+    const need = (from, to, min) => { const gap = min - totalOf(cols.slice(from, to + 1)); if (gap > 0) cols[to] += Math.ceil(gap); };
+    const moneyUnits = (values, pt) => longest(values.map(value => core.money(value)), pt, true) + 1;
+    const left = doc.opening + doc.total.amount + doc.adjustments;
+    need(...LEFT.label, longest([OPENING, ADJUSTMENTS]));
+    need(LEFT.count, LEFT.count, longest(['Containers'], FONTS.head[0], true) + 1);
+    need(LEFT.amount, LEFT.amount, moneyUnits([left, doc.opening], 10));
+    need(RIGHT, RIGHT, longest(['00 Mmm 0000']) + 1);
+    need(last, last, moneyUnits([doc.paid], 10));
+    need(RIGHT, last - 2, longest(['Outstanding balance  未结余额'], fonts.big[0], true) + 2);
+    need(last - 1, last, moneyUnits([doc.outstanding], fonts.huge[0]));
+    // Còn chỗ tới bề rộng trang thì các cột cùng giãn theo tỷ lệ.
+    const spare = PAGE_UNITS - totalOf(cols);
+    if (spare > 0) { const whole = totalOf(cols); return cols.map(width => width + Math.floor(spare * width / whole)); }
+    return cols;
+  }
+
+  function sheet(doc) {
+    const g = kit.grid(S), { cell, span } = g, cols = columnWidths(doc), last = cols.length - 1, fee = textColumns(doc).length;
+    const at = (col, r) => `${colName(col)}${r}`, two = (en, cn) => [run(en, FONTS.head), run(`\n${cn}`, FONTS.label)];
+    const width = (from, to) => totalOf(cols.slice(from, to + 1)), links = [];
+    kit.topOf(g, cols, doc.company, title(doc));
+
+    // BILL TO | Period, Issue date, Currency.
+    span(7, 0, last - 4, col => cell.rich(7, col, [run('BILL TO', FONTS.section), run(' · 客户', FONTS.label)], 'section'), 'section');
+    const bill = kit.billLines(doc.customer, width(0, last - 4));
+    bill.forEach((line, index) => span(8 + index, 0, last - 4, col => (typeof line === 'string' ? cell.text(8 + index, col, line, 'value') : cell.rich(8 + index, col, line, 'value')), 'value'));
+    [['Period 账单期间', col => cell.text(7, col, doc.period, 'metaText'), 'metaText'],
+      ['Issue Date 开单日期', col => (doc.issueDate ? cell.date(8, col, doc.issueDate, 'metaDate') : cell.text(8, col, '[Issue date]', 'metaText')), doc.issueDate ? 'metaDate' : 'metaText'],
+      ['Currency 币种', col => cell.text(9, col, doc.currency, 'metaText'), 'metaText']]
+      .forEach(([label, write, style], index) => {
+        span(7 + index, last - 3, last - 2, col => cell.text(7 + index, col, label, 'field'), 'field');
+        span(7 + index, last - 1, last, write, style);
+      });
+
+    // Hàng của từng tháng ở bảng container phải biết trước: bảng tháng ở trên lấy số từ đó.
+    const head = 8 + Math.max(bill.length, 2) + 1, first = head + 1;
+    const lines = monthLines(doc);
+    const end = first + Math.max(lines.length, doc.payments.length), out = end + 2, header = out + 2;
+    let next = header + 1;
+    const bands = doc.months.map(month => { const band = next; next += month.rows.length + 1; return { month, band, from: band + 1, to: next - 1 }; });
+    const total = next;
+    g.height(head - 1, 10);
+
+    // Từng tháng | từng lần trả. Hai dòng Total cùng một hàng để trừ ngang ra số còn nợ.
+    span(head, ...LEFT.label, col => cell.rich(head, col, two('Month', '月份'), 'head'), 'head');
+    cell.rich(head, LEFT.count, two('Containers', '柜数'), 'headNum'); cell.rich(head, LEFT.amount, two('Charges', '账单金额'), 'headNum');
+    cell.rich(head, RIGHT, two('Date', '日期'), 'head');
+    span(head, RIGHT + 1, last - 1, col => cell.rich(head, col, two('Payments and deductions', '付款 / 扣款'), 'head'), 'head');
+    cell.rich(head, last, two('Amount', '金额'), 'headNum');
+    g.height(head, 30);
+    lines.forEach((line, index) => {
+      const r = first + index, place = bands.find(item => item.month === line.month);
+      span(r, ...LEFT.label, col => cell.text(r, col, line.label, 'text'), 'text');
+      if (place) {
+        links.push([at(0, r), `'${SHEET}'!${at(0, place.band)}`]);
+        cell.sum(r, LEFT.count, `COUNT(${at(0, place.from)}:${at(0, place.to)})`, BigInt(line.month.total.count), 'no');
+        cell.sum(r, LEFT.amount, at(last, place.band), line.amount, 'money');
+      } else { cell.blank(r, LEFT.count, 'no'); cell.num(r, LEFT.amount, line.amount, 'money'); }
+    });
+    doc.payments.forEach((item, index) => {
+      const r = first + index;
+      cell.date(r, RIGHT, item.date, 'date');
+      span(r, RIGHT + 1, last - 1, col => cell.text(r, col, item.label, 'text'), 'text');
+      cell.num(r, last, item.amount, 'money');
+    });
+    for (let r = first; r < end; r++) { if (r - first >= lines.length && r - first >= doc.payments.length) cell.blank(r, 0, 'default'); g.height(r, 18); }
+    const totalRuns = [run('Total', FONTS.bold), run(' · 合计', FONTS.body)], sumOf = col => `SUM(${at(col, first)}:${at(col, end - 1)})`;
+    span(end, ...LEFT.label, col => cell.rich(end, col, totalRuns, 'totalText'), 'totalText');
+    cell.sum(end, LEFT.count, sumOf(LEFT.count), BigInt(doc.total.count), 'totalCount');
+    cell.sum(end, LEFT.amount, sumOf(LEFT.amount), doc.opening + doc.total.amount + doc.adjustments, 'totalAmount');
+    span(end, RIGHT, last - 1, col => cell.rich(end, col, totalRuns, 'totalText'), 'totalText');
+    cell.sum(end, last, sumOf(last), doc.paid, 'totalAmount');
+    g.height(end, 21); g.height(end + 1, 8);
+
+    // Còn nợ: số to nhất trang.
+    span(out, RIGHT, last - 2, col => cell.rich(out, col, [run('Outstanding balance', fonts.big), run('  未结余额', [11, FONTS.label[1]])], 'bigText'), 'bigText');
+    span(out, last - 1, last, col => cell.sum(out, col, `${at(LEFT.amount, end)}-${at(last, end)}`, doc.outstanding, 'bigMoney'), 'bigMoney');
+    g.height(out, 30); g.height(out + 1, 12);
+
+    // Bảng container: mỗi tháng một dòng cộng ở trên, các chuyến bên dưới thu gọn được.
+    kit.headRow(g, doc, cols, header);
+    // Cột tiền cộng vào Amount, trừ cột chỉ để đối chiếu (Cước tàu); các cột liền nhau viết thành một vùng.
+    const costs = doc.columns.flatMap((column, k) => (column.memo ? [] : [fee + k])).reduce((list, col) => {
+      if (list.length && list.at(-1)[1] === col - 1) list.at(-1)[1] = col; else list.push([col, col]);
+      return list;
+    }, []);
+    const amountOf = r => `SUM(${costs.map(([a, b]) => (a === b ? at(a, r) : `${at(a, r)}:${at(b, r)}`)).join(',')})`;
+    for (const { month, band, from, to } of bands) {
+      span(band, 0, fee - 1, col => cell.text(band, col, month.label, 'bandText'), 'bandText');
+      doc.columns.forEach((column, k) => cell.sum(band, fee + k, `SUM(${at(fee + k, from)}:${at(fee + k, to)})`, month.total.cells[column.code], column.memo ? 'bandMemo' : 'bandMoney'));
+      // Cộng ngang các cột tiền, không cộng dọc cột Amount: chuyến chưa có giá để trống Amount mà phí của nó vẫn nằm trong tổng.
+      cell.sum(band, last, amountOf(band), month.total.amount, 'bandAmount');
+      g.height(band, 20);
+      month.rows.forEach((item, index) => {
+        const r = from + index;
+        kit.tripRow(g, doc, r, item, false);
+        if (item.amount !== null) cell.sum(r, last, amountOf(r), item.amount, `money${item.feeOnly ? 'Extra' : ''}`);
+        g.level(r, 1);
+      });
+    }
+    const overall = col => bands.map(item => at(col, item.band)).join('+');
+    span(total, 0, fee - 1, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
+    doc.columns.forEach((column, k) => cell.sum(total, fee + k, overall(fee + k), doc.total.cells[column.code], column.memo ? 'totalMemo' : 'totalMoney'));
+    cell.sum(total, last, overall(last), doc.total.amount, 'totalAmount');
+    g.height(total, 21); g.height(total + 1, 14);
+
+    // PAYMENT INFORMATION.
+    const pay = total + 2, p = doc.payment ?? {};
+    span(pay, 0, last, col => cell.rich(pay, col, [run('PAYMENT INFORMATION', FONTS.section), run(' · 付款信息', FONTS.label)], 'section'), 'section');
+    [['Beneficiary 收款人', shown(p.beneficiary, 'Beneficiary'), 'value'], ['Bank 开户银行', shown(p.bank, 'Bank'), 'value'],
+      [`${p.accountLabelEn} ${p.accountLabelCn}`, shown(p.account, 'Account no.'), 'valueBold'], ['SWIFT Code SWIFT代码', shown(p.swift, 'SWIFT code'), 'value']]
+      .forEach(([label, value, style], index) => {
+        const r = pay + 1 + index;
+        span(r, ...LEFT.label, col => cell.text(r, col, label, 'field'), 'field');
+        span(r, LEFT.count, last, col => cell.text(r, col, value, style), style);
+      });
+    return { lastRow: pay + 4, header, amountCol: last, xml: kit.worksheet(g, cols, { folds: true, links }) };
+  }
+
+  const title = doc => `STATEMENT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`;
+  const files = doc => kit.workbook(SHEET, sheet(doc), styles);
+  const xlsx = doc => base.zip(files(doc));
+  const baseName = doc => `Statement-${kit.bookSlug(doc)}-${doc.monthShort}`;
+  return { xlsx, files, sheet, baseName, title };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThangXlsx;
+;
+/* DEBIT-NHIEU-THANG-01: phần xem trên màn của chứng từ nhiều tháng, cùng thứ tự với file Excel: từng tháng, từng lần trả, còn nợ, rồi mọi
+ * container chia theo tháng. Tên cột là tên trong file; dòng chân nói bằng tiếng Việt. */
+const DebitNoteNhieuThangBang = (() => {
+  'use strict';
+  const { esc, money, moneyHtml } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+  const bang = typeof DebitNoteV4Bang !== 'undefined' ? DebitNoteV4Bang : require('./debit-note-v4-bang.js');
+
+  const day = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '<span class="dn4-thieu">Không rõ ngày</span>');
+  const cash = value => moneyHtml(value, { tag: 'td' });
+  function summary(doc) {
+    const month = (label, count, value) => `<tr><td>${label}</td><td class="cn-money">${count}</td>${cash(value)}</tr>`;
+    const months = [doc.opening ? month('Opening balance', '', doc.opening) : '', ...doc.months.map(item => month(item.label, item.total.count, item.total.amount)),
+      doc.adjustments ? month('Adjustments', '', doc.adjustments) : ''].join('');
+    const paid = doc.payments.map(item => `<tr><td>${day(item.date)}</td><td>${esc(item.label)}</td>${cash(item.amount)}</tr>`).join('');
+    return `<div class="dn4-gop"><table><thead><tr><th>Month</th><th class="cn-money">Containers</th><th class="cn-money">Charges</th></tr></thead><tbody>${months}</tbody>`
+      + `<tfoot>${month('Total', doc.total.count, doc.opening + doc.total.amount + doc.adjustments)}</tfoot></table>`
+      + `<table><thead><tr><th>Date</th><th>Payments and deductions</th><th class="cn-money">Amount</th></tr></thead><tbody>${paid}</tbody>`
+      + `<tfoot><tr><td colspan="2">Total</td>${cash(doc.paid)}</tr></tfoot></table>`
+      + `<p class="dn4-con-no"><span>Outstanding balance</span>${moneyHtml(doc.outstanding, { tag: 'b' })}</p></div>`;
+  }
+  function table(doc) {
+    const part = bang.parts(doc);
+    const band = item => `<tr class="is-month"><td colspan="${part.span}">${item.label}</td>${part.sums(item.rows, item.total)}</tr>`;
+    return `${summary(doc)}<table class="dn4-chuyen">${part.head}<tbody>${doc.months.map(item => band(item) + item.rows.map(part.line).join('')).join('')}</tbody>${part.foot}</table>`;
+  }
+  function foot(doc, warnings = []) {
+    const bold = value => `<b>${money(value)}</b>`, adjusted = doc.adjustments ? ` ${doc.adjustments < 0n ? '−' : '+'} điều chỉnh ${bold(doc.adjustments < 0n ? -doc.adjustments : doc.adjustments)}` : '';
+    return `<span>${warnings.length ? `<strong>${esc(warnings.join(' · '))}</strong>` : ''}</span>`
+      + `<span class="dn4-balance">Nợ trước ${bold(doc.opening)} + ${doc.months.length} tháng ${bold(doc.total.amount)}${adjusted} − đã trả ${bold(doc.paid)} = còn nợ ${bold(doc.outstanding)}</span>`;
+  }
+  return { table, foot };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThangBang;
+;
+/* DEBIT-NHIEU-THANG-01: bản in (Xem bản in, PDF) của chứng từ nhiều tháng, A4 ngang, cùng thứ tự với file Excel: từng tháng | từng lần
+ * trả, còn nợ, bảng container chia theo tháng, tài khoản nhận tiền. Khung trang và bảng container lấy của mẫu v4
+ * (debit-note-v4.js), chia trang ở debit-note-chia-trang.js. Nhiều lần trả quá một trang thì phần tổng cũng sang trang, không dòng nào bị cắt. */
+const DebitNoteNhieuThangIn = (() => {
+  'use strict';
+  const v4 = typeof DebitNoteV4 !== 'undefined' ? DebitNoteV4 : require('./debit-note-v4.js');
+  const model = typeof DebitNoteNhieuThang !== 'undefined' ? DebitNoteNhieuThang : require('./debit-note-nhieu-thang.js');
+  const pager = typeof DebitNoteChiaTrang !== 'undefined' ? DebitNoteChiaTrang : require('./debit-note-chia-trang.js');
+  const { shown, contactLine } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
+  const { esc } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+  const { frame, topBlock, footLine, table, section, pair, moneySpan, GAP, GROW, RULE } = v4.sheet;
+
+  // Mọi thứ xếp được từ trên xuống, để chia trang: dòng của phần tổng, ô còn nợ, dòng tên tháng, chuyến.
+  const items = doc => [...Array(Math.max(model.lines(doc).length, doc.payments.length)).keys()].map(sum => ({ sum })).concat({ out: true },
+    ...doc.months.map(month => [{ band: month }, ...month.rows]));
+
+  function info(doc) {
+    const cust = doc.customer, meta = [['Period 账单期间', doc.period], ['Issue Date 开单日期', v4.dateText(doc.issueDate) ?? '[Issue date]'], ['Currency 币种', doc.currency]];
+    return '<div data-blk="INFO" style="flex: none; padding: 0 40px; margin-top: -5.43px; margin-bottom: -4.95px"><div style="display: grid; grid-template-columns: 1fr auto; column-gap: 40px; align-items: start">'
+      + section([{ text: 'BILL TO', bold: true }, { text: '客户' }], `<div style="font-weight: 700">${esc(shown(cust.nameEn, 'Customer name'))}${cust.nameZh ? `<span style="font-weight: 400"> ${esc(cust.nameZh)}</span>` : ''}</div>`
+        + `<div>${esc(shown(cust.legal, 'Customer legal name & address'))}</div>`)
+      + `<div style="display: grid; grid-template-columns: auto auto; column-gap: 16px; padding-right: 8px">${meta.map(([label, value]) => `<span style="color: #5F6B7A">${esc(label)}</span><span style="text-align: right">${esc(value)}</span>`).join('')}</div></div></div>`;
+  }
+
+  // Hai bảng tổng đứng cạnh nhau trên cùng một lưới, nên dòng của hai bên luôn thẳng hàng như trên file.
+  const TWO = 'display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 48px';
+  const LEFT = 'display: grid; grid-template-columns: 1fr 84px 120px; align-items: baseline; padding: 3px 8px', RIGHT = 'display: grid; grid-template-columns: 96px 1fr 120px; align-items: baseline; padding: 3px 8px';
+  const EDGE = '; border-bottom: 1px solid #B8C0CB', TOTAL = '; padding: 5px 8px; border-top: 1px solid #14304F; border-bottom: 3px double #14304F; font-weight: 700';
+  const both = (left, right) => `<div style="${TWO}"><div>${left}</div><div>${right}</div></div>`;
+  function summary(doc, parts) {
+    const lines = model.lines(doc), cn = (en, zh, num) => `<span${num ? ' style="text-align: right"' : ''}><span style="display: block; font-weight: 700">${en}</span><span style="display: block">${zh}</span></span>`;
+    const HEAD = '; background: #E6EBF2; font-size: 11px; line-height: 16px; color: #14304F; padding: 6px 8px';
+    const total = '<span>Total<span style="font-weight: 400"> · 合计</span></span>';
+    const line = at => {
+      const month = lines[at], paid = doc.payments[at];
+      return both(month ? `<div data-month style="${LEFT}${EDGE}"><span>${esc(month.label)}</span><span style="text-align: right">${month.month?.total.count ?? ''}</span>${moneySpan(month.amount)}</div>` : '',
+        paid ? `<div data-pay style="${RIGHT}${EDGE}"><span>${esc(v4.dateText(paid.date) ?? '')}</span><span>${esc(paid.label)}</span>${moneySpan(paid.amount)}</div>` : '');
+    };
+    const out = () => both(`<div style="${LEFT}${TOTAL}">${total}<span style="text-align: right">${doc.total.count}</span>${moneySpan(doc.opening + doc.total.amount + doc.adjustments)}</div>`,
+      `<div style="${RIGHT}${TOTAL}"><span style="grid-column: 1 / 3">Total<span style="font-weight: 400"> · 合计</span></span>${moneySpan(doc.paid)}</div>`)
+      + both('', `<div data-out style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding: 7px 8px; background: #E6EBF2; color: #14304F; font-weight: 700">`
+        + `<span style="font-size: 15px">Outstanding balance<span style="font-weight: 400; color: #5F6B7A"> 未结余额</span></span><span style="font-size: 20px; line-height: 24px">${v4.money(doc.outstanding)}</span></div>`);
+    return `<div data-blk="SUM" style="flex: none; padding: 0 40px">${both(`<div style="${LEFT}${HEAD}">${cn('Month', '月份')}${cn('Containers', '柜数', true)}${cn('Charges', '账单金额', true)}</div>`,
+      `<div style="${RIGHT}${HEAD}">${cn('Date', '日期')}${cn('Payments and deductions', '付款 / 扣款')}${cn('Amount', '金额', true)}</div>`)}${parts.map(item => (item.out ? out() : line(item.sum))).join('')}</div>`;
+  }
+
+  function payment(doc) {
+    const p = doc.payment ?? {};
+    return `<div data-blk="BOTTOM" style="flex: none; padding: 0 40px; margin-top: -5.43px; margin-bottom: -4.95px">${section([{ text: 'PAYMENT', bold: true }, { text: 'INFORMATION', bold: true }, { text: '付款信息' }],
+      pair('Beneficiary 收款人', shown(p.beneficiary, 'Beneficiary')) + pair('Bank 开户银行', shown(p.bank, 'Bank')) + pair(`${p.accountLabelEn} ${p.accountLabelCn}`, shown(p.account, 'Account no.'), true)
+      + pair('SWIFT Code SWIFT代码', shown(p.swift, 'SWIFT code')))}</div>`;
+  }
+
+  /** Một trang theo loại (single | first | middle | last) với các mục của `items`. */
+  function pageHtml(doc, kind, parts, page = 1, pages = 1, { measure = false } = {}) {
+    const full = kind === 'single' || kind === 'first', last = kind === 'single' || kind === 'last';
+    const sums = parts.filter(item => item.sum !== undefined || item.out), rows = parts.filter(item => !sums.includes(item));
+    const name = [shown(doc.customer.nameEn, 'Customer name'), doc.customer.nameZh].filter(Boolean).join(' ');
+    const second = full ? contactLine(doc.company) : `Bill to 客户 ${name} · Period 账单期间 ${doc.period} · Currency 币种 ${doc.currency}`;
+    const mail = String(doc.company.email ?? '').trim();
+    return frame(kind, measure, `${topBlock(doc, 'STATEMENT', second)}${GAP}${RULE}${GAP}${full ? `${info(doc)}${GAP}` : ''}`
+      + `${sums.length ? `${summary(doc, sums)}${GAP}` : ''}${rows.length || last ? table(doc, rows, last) : ''}${GROW}${last ? `${payment(doc)}${GAP}` : ''}`
+      + footLine(last ? `Statement ${doc.period}${mail ? ` · Billing queries 账单查询: ${mail}` : ''}` : `Statement ${doc.period} · Continued on next page · 续下页`, page, pages));
+  }
+
+  // Không ngắt trang ngay sau dòng tên tháng, cũng không để ô còn nợ sang trang một mình.
+  function cut(rest, low) {
+    let at = low;
+    while (at > 1 && (rest[at - 1].band || rest[at]?.out)) at--;
+    return at;
+  }
+  function split(doc, target) {
+    v4.fitColumns(doc, target);
+    return pager.split(doc, target, items(doc), pageHtml, cut);
+  }
+  const whole = doc => [{ kind: 'single', rows: items(doc) }];   // một tờ liền để xem trên màn
+  const pagesHtml = (doc, pages) => v4.pagesHtml(doc, pages, pageHtml);
+  return { split, whole, pagesHtml, items, cut };
+})();
+if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThangIn;
 ;
 /* Sổ khách V7 bản live — Debit Note theo tháng công nợ (DEBIT-NOTE-01, mẫu v3 DEBIT-NOTE-02, specs/v7-debit-note.md).
  * Nút "Debit note" ở tiêu đề tháng mở hộp: bên trái điền thông tin chứng từ (số, ngày, bên phát hành, khách, thanh toán,
@@ -10547,6 +10990,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     select.title = book ? `${text}. Đổi bằng nút VAT trên thanh bảng chuyến` : '';
     select.innerHTML = book ? `<option selected>${isWide() ? `VAT ${book.rate}% theo sổ` : text}</option>` : VAT_CHOICES.map(([value, label, short]) => `<option value="${value}"${open.state.vat === value ? ' selected' : ''}>${isWide() ? short : label}</option>`).join('');
   }
+  // DEBIT-NHIEU-THANG-01: gộp từ một tháng cũ hơn tới tháng đang chọn. Tháng cũ nhất còn nợ đứng đầu; sổ không có tháng cũ hơn thì ẩn ô.
+  function showFrom() {
+    const before = monthsOnBook().filter(key => key < open.monthKey).sort().reverse(), owing = DebitNoteNhieuThang.firstOwing(ctx.snapshot);
+    const months = [...before.filter(key => key === owing), ...before.filter(key => key !== owing)];
+    if (!months.includes(open.state.from)) open.state.from = null;
+    const box = dialog.querySelector('.dn4-from'), from = open.state.from;
+    box.hidden = !months.length;
+    box.classList.toggle('is-filter', from !== null);
+    box.querySelector('select').innerHTML = '<option value="">Chỉ tháng này</option>' + months.map(key =>
+      `<option value="${key}"${key === from ? ' selected' : ''}>Gộp từ tháng ${escape(monthLabel(key))}${key === owing ? ' · còn nợ từ đây' : ''}</option>`).join('');
+    dialog.querySelector('.dn4').classList.toggle('is-many', from !== null);
+  }
   const chosen = kind => pickOptions(kind).find(option => option.id === open.state[kind]) ?? pickOptions(kind)[0];
   const searchIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#3e5871" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
   const caret = '<svg class="dn4-caret" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
@@ -10575,7 +11030,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
   }
   // ---- Màn rộng (DEBIT-THONG-TIN-IN-01, người dùng 24/12/2026): đầu hộp là phạm vi và nút xuất, ba khối thông tin sẽ in, bảng gọn. ----
   // Cùng một bộ ô chọn cho hai bố cục: điện thoại xếp thành cột như cũ.
-  const FORM_ORDER = ['.dn4-origin', '.dn4-scope', '.dn4-pick[data-kind="issuer"]', '.dn4-pick[data-kind="account"]', '.dn4-pick[data-kind="bill"]', '.dn4-warn', '.dn4-vat', '.dn4-status'];
+  const FORM_ORDER = ['.dn4-from', '.dn4-origin', '.dn4-scope', '.dn4-pick[data-kind="issuer"]', '.dn4-pick[data-kind="account"]', '.dn4-pick[data-kind="bill"]', '.dn4-warn', '.dn4-vat', '.dn4-status'];
   const isWide = () => Boolean(dialog.querySelector('.dn4.is-wide'));
   function arrange() {
     const panel = dialog.querySelector('.dn4'), part = name => panel.querySelector(name), wide = !narrow();
@@ -10586,7 +11041,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     const form = part('.dn4-form'), actions = part('.dn4-actions'), stop = part('.debit-checks'), [look, print, excel] = ['.dn4-look', '.debit-print', '.debit-excel'].map(part);
     if (wide) {
       part('.dn4-alerts').append(...[stop, part('.dn4-warn'), part('.dn4-scope')].filter(Boolean));
-      part('.dn4-bar').append(...['.dn4-when', '.dn4-origin', '.dn4-vat', '.dn4-status'].map(part));
+      part('.dn4-bar').append(...['.dn4-when', '.dn4-from', '.dn4-origin', '.dn4-vat', '.dn4-status'].map(part));
       actions.append(look, print, excel);
       part('header').insertBefore(actions, part('.debit-close'));
     } else {
@@ -10609,10 +11064,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
       box.querySelector('small').innerHTML = item.detail;
     }
     const table = dialog.querySelector('.dn4-table'), at = table.scrollTop;
-    table.innerHTML = DebitNoteV4Bang.table(doc);
+    const view = many() ? DebitNoteNhieuThangBang : DebitNoteV4Bang;
+    table.innerHTML = view.table(doc);
     DebitNoteV4Bang.fit(table);
     table.scrollTop = at;   // đổi lựa chọn giữa chừng thì vẫn đứng ở dòng đang xem
-    dialog.querySelector('.dn4-foot').innerHTML = DebitNoteV4Bang.foot(doc, warnings);
+    dialog.querySelector('.dn4-foot').innerHTML = view.foot(doc, warnings);
   }
   // "Xem bản in": đúng tờ sẽ xuất thay chỗ bảng gọn, đầu hộp và ba khối đứng yên nên vẫn đổi lựa chọn được.
   function showPrint(on) {
@@ -10722,11 +11178,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     const rest = Math.max(1, (SHEET_PX - 88 - parts.reduce((sum, px) => sum + (px ?? 0), 0)) / Math.max(1, free));   // 88: lề hai bên 80 và 8px cuối dòng
     return parts.map(px => `minmax(${px ?? rest}px, ${px ?? rest}fr)`).join(' ');
   }
-  const fileName = () => `${DebitNoteV4Xlsx.baseName(open.doc)}.xlsx`;
+  const many = () => open.state.from !== null, writerV4 = () => (many() ? DebitNoteNhieuThangXlsx : DebitNoteV4Xlsx), sheetV4 = () => (many() ? DebitNoteNhieuThangIn : DebitNoteV4);
+  const fileName = () => `${writerV4().baseName(open.doc)}.xlsx`;
   // Dựng chứng từ theo lựa chọn, chia trang (đo trong khung xem trước) rồi vẽ; nút xuất chỉ khóa khi còn chặn.
   function refreshV4() {
     const s = open.state;
     showVat();
+    showFrom();
     if (isWide()) dialog.querySelector('.dn4-done').hidden = true;   // đổi lựa chọn thì lời nhắn vừa xuất đã cũ
     const account = accountsFor(open.directory, s.issuer).find(item => item.id === s.account) ?? null;
     const bill = customersOf(open.directory).find(item => item.pickLabel === s.bill) ?? null;
@@ -10735,8 +11193,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     const vat = bookVat() ? 'book' : s.vat.replace('10', ''), vatRate = bookVat()?.rate ?? (s.vat.endsWith('10') ? 10 : 8);
     const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, vatRate, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: s.nameEn, nameZh: s.nameZh, legal: billText(bill) } };
-    const draft = origin => DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form, origin });
-    const doc = draft(s.origin);
+    const source = { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form };
+    const draft = origin => DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { ...source, origin });
+    const doc = many() ? DebitNoteNhieuThang.fromLedger(ctx.snapshot ?? {}, { ...source, from: s.from, to: open.monthKey }) : draft(s.origin);
     const warehouse = dialog.querySelector('[name="origin"]');
     const origins = [...doc.origins].sort((a, b) => Number(!a.value) - Number(!b.value));   // nhóm chưa có kho đứng cuối
     warehouse.innerHTML = `<option value="all">${isWide() ? 'Mọi kho' : 'Tất cả'}</option>` + origins.map(item =>
@@ -10750,7 +11209,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     scope.classList.toggle('is-filter', s.origin !== null);
     dialog.querySelector('.dn4-origin').classList.toggle('is-filter', s.origin !== null);
     const blocks = [...(open.configError ? [{ text: `Không đọc được cấu hình debit note: ${open.configError}` }] : []),
-      ...DebitNoteV4.checks(doc).filter(item => item.level === 'block')];
+      ...(many() ? DebitNoteNhieuThang : DebitNoteV4).checks(doc).filter(item => item.level === 'block')];
     Object.assign(open, { doc, ready: blocks.length === 0 });
     const accountBox = dialog.querySelector('[name="accountStatus"]');
     const manualVat = Boolean(vat) && vat !== 'book';
@@ -10764,15 +11223,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     dialog.querySelector('.dn4-status').title = dialog.querySelector('.dn4-why').textContent.trim() || (isWide() ? 'In thêm khối ACCOUNT STATUS: nợ trước, kỳ này, đã thu, còn nợ' : '');
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
     // Xuất một kho: dòng chưa ghi kho không nằm trong file, nói số dòng để người xuất không sót tiền.
-    const noOrigin = s.origin ? draft('').rows.length : 0;
-    const warnings = [noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
+    const noOrigin = s.origin && !many() ? draft('').rows.length : 0;
+    const undated = many() ? doc.payments.filter(item => item.date === null).length : 0;
+    const warnings = [undated ? `${undated} lần trả không rõ ngày` : '', noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
       missing ? `${missing} chuyến chưa có giá` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
       doc.vesselMissing ? `${doc.vesselMissing} chuyến chưa đủ tên tàu, ETD, ETA` : '', doc.vesselUnread ? 'chưa đọc được tên tàu từ file booking' : ''].filter(Boolean);
     // Điện thoại: dòng tóm tắt dưới tên hộp. Màn rộng: chỉ cho trình đọc màn hình, mắt đọc ở dòng tổng và dòng chân của bảng.
-    dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');
+    dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, many() ? `còn nợ ${dotted(doc.outstanding)} đ` : `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');
     if (isWide()) drawWide(doc, bill, warnings);
+    else if (many()) dialog.querySelector('.dn4-table').innerHTML = DebitNoteNhieuThangBang.table(doc);   // điện thoại: phần tổng thay chỗ tờ in thu nhỏ
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
-    if (target) {
+    if (many() && !isWide()) fitPreview();   // điện thoại gộp tháng: không vẽ tờ thu nhỏ, bản in xem bằng nút PDF
+    else if (target) {
       if (!target.querySelector('.debit-root')) {
         target.open();
         target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${NO_INFLATE}html,body{margin:0;background:#e6e9ee}body{padding:12px}`
@@ -10785,9 +11247,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
       // Màn rộng: một tờ liền như file Excel, PAYMENT ngay dưới dòng tổng. Chia trang A4 chỉ có khi in (printV4 tự chia lại).
       target.documentElement.classList.toggle('lien', isWide());
       // Màn rộng vẫn chạy, kể cả khi đang xem bảng gọn: split còn đo bề rộng cột cho file Excel (khung bị ẩn bằng visibility nên vẫn đo được).
-      const pages = DebitNoteV4.split(doc, target);
-      target.querySelector('.debit-root').innerHTML = DebitNoteV4.pagesHtml(doc, isWide() ? [{ kind: 'single', rows: doc.rows }] : pages);
-      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
+      // File nhiều tháng tự tính bề rộng cột nên chỉ cần đo cột cho tờ in, không chia trang (sổ dài tới vài trăm dòng).
+      if (many()) DebitNoteV4.fitColumns(doc, target);
+      const pages = many() ? DebitNoteNhieuThangIn.whole(doc) : DebitNoteV4.split(doc, target);
+      target.querySelector('.debit-root').innerHTML = sheetV4().pagesHtml(doc, isWide() && !many() ? [{ kind: 'single', rows: doc.rows }] : pages);
+      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-band], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
       fitPreview();
     }
     write(V4_CUSTOMER_KEY, { customer: { nameEn: s.nameEn, nameZh: s.nameZh }, issuer: s.issuer, account: s.account, bill: s.bill, accountStatus: s.accountStatus === true, vat: s.vat });
@@ -10806,7 +11270,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     const keep = (value, list, key) => (list.some(item => item[key] === value) ? value : '');
     const issuer = keep(remembered.issuer, companies, 'pickLabel');
     open = { v4: true, print: false, monthKey, opener, config, configError, directory, directoryError,
-      state: { origin: null, issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
+      state: { from: null, origin: null, issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
         accountStatus: remembered.accountStatus === true, vat: VAT_CHOICES.some(([value]) => value && value === remembered.vat) ? remembered.vat : '', nameEn: saved.nameEn || name.en, nameZh: saved.nameZh ?? name.zh } };
     picking = null;
     const months = [...new Set([monthKey, ...monthsOnBook()])].sort().reverse();
@@ -10814,7 +11278,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     dialog.innerHTML = `<div class="debit-panel dn4" tabindex="-1"><header><div class="dn4-head"><h2 title="${escape(defaultDisplay())}">Debit note · ${escape(defaultDisplay())}</h2><small class="debit-status" role="status"></small></div><div class="dn4-bar"></div>`
       + `<label class="dn4-when"><span>Tháng</span><select class="dn4-month" aria-label="Tháng công nợ">${months.map(key => `<option value="${key}"${key === monthKey ? ' selected' : ''}>Tháng ${escape(monthLabel(key))}</option>`).join('')}</select>${caret}</label>`
       + '<button type="button" class="debit-close" aria-label="Đóng"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>'
-      + `</header><div class="dn4-alerts"></div><div class="dn4-boxes">${boxesHtml()}</div><div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field dn4-origin"><span>Kho<span> / Nơi đóng hàng</span></span><select name="origin" title="Xuất theo kho" aria-describedby="dn4-scope"></select>${caret}</label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" role="status" hidden></div>`
+      + `</header><div class="dn4-alerts"></div><div class="dn4-boxes">${boxesHtml()}</div><div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field dn4-from"><span>Gộp nhiều tháng</span><select name="from" aria-label="Gộp nhiều tháng"></select>${caret}</label><label class="debit-field dn4-origin"><span>Kho<span> / Nơi đóng hàng</span></span><select name="origin" title="Xuất theo kho" aria-describedby="dn4-scope"></select>${caret}</label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" role="status" hidden></div>`
       + '<div class="dn4-actions"><p class="debit-checks" role="status" hidden></p><button type="button" class="debit-excel dn4-primary">Tải Excel</button><button type="button" class="debit-print">PDF</button><button type="button" class="dn4-look">Xem bản in</button></div></div>'
       + '<div class="dn4-table" tabindex="-1"></div><div class="debit-body"><iframe class="debit-preview" title="Xem trước debit note" tabindex="-1"></iframe></div></div><div class="dn4-foot"></div></div>';
     dialog.hidden = false;
@@ -10834,7 +11298,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
   // Điện thoại: mở khung chia sẻ của máy (chọn Zalo, WeChat) nếu trình duyệt chia sẻ được file; không thì tải về như máy tính.
   async function sendV4() {
     if (!open.ready) return;
-    const bytes = DebitNoteV4Xlsx.xlsx(open.doc), name = fileName();
+    const bytes = writerV4().xlsx(open.doc), name = fileName();
     const file = narrow() && typeof File === 'function' ? new File([bytes], name, { type: blobOf(bytes).type }) : null;
     if (file && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); showDone(true); }
@@ -10847,6 +11311,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
   // Xuất xong: tên file và lời nhắn Việt/Trung để dán kèm file vào Zalo/WeChat.
   function messageOf(doc) {
     const [year, month] = doc.monthKey.split('-').map(Number);
+    if (many()) {
+      const [firstYear, first] = doc.from.split('-').map(Number), one = firstYear === year, sum = doc.total.amount + doc.adjustments;
+      return `Gửi anh/chị bảng công nợ tháng ${first}${one ? '' : `/${firstYear}`} đến ${month}/${year}: ${doc.opening ? `nợ trước ${dotted(doc.opening)} đ, ` : ''}`
+        + `${doc.total.count} container, tổng ${dotted(sum)} đ, đã trả ${dotted(doc.paid)} đ, còn nợ ${dotted(doc.outstanding)} đ.\n`
+        + `您好，附上${firstYear}年${first}月至${one ? '' : `${year}年`}${month}月对账单：${doc.opening ? `期初余额${DebitNoteV4.money(doc.opening)}越南盾，` : ''}`
+        + `${doc.total.count}个柜，账单合计${DebitNoteV4.money(sum)}越南盾，已付款${DebitNoteV4.money(doc.paid)}越南盾，未结余额${DebitNoteV4.money(doc.outstanding)}越南盾。`;
+    }
     const scope = doc.originLabel ? ` (${doc.originLabel})` : '';
     return `Gửi anh/chị debit note tháng ${month}/${year}${scope}: ${doc.total.count} container, tổng ${dotted(doc.total.amount)} đ.\n`
       + `您好，附上${year}年${month}月账单${doc.originLabel ? ` (${DebitNoteV4.latin(doc.originLabel)})` : ''}：${doc.total.count}个柜，合计${DebitNoteV4.money(doc.total.amount)}越南盾。`;
@@ -10891,10 +11362,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     document.body.append(frame);
     const target = frame.contentDocument;
     target.open();
-    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(DebitNoteV4Xlsx.baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
+    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(writerV4().baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
     target.close();
-    const pages = DebitNoteV4.split(open.doc, target);
-    target.body.innerHTML = DebitNoteV4.pagesHtml(open.doc, pages);
+    const pages = sheetV4().split(open.doc, target);
+    target.body.innerHTML = sheetV4().pagesHtml(open.doc, pages);
     frame.contentWindow.focus();
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);
@@ -11008,6 +11479,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Bang;
     if (open.v4) {
       if (event.target.name === 'accountStatus') { open.state.accountStatus = event.target.checked; refreshV4(); }
       else if (event.target.name === 'vat') { open.state.vat = event.target.value; refreshV4(); }
+      else if (event.target.name === 'from') { open.state.from = event.target.value || null; dialog.querySelector('.dn4-table').scrollTop = 0; refreshV4(); }
       else if (event.target.name === 'origin') { open.state.origin = event.target.value === 'all' ? null : JSON.parse(event.target.value); refreshV4(); }
       else if (event.target.matches('.dn4-month')) { Object.assign(open, { monthKey: event.target.value, top: null, was: null, rewind: open.print }); for (const page of scrollers()) page.scrollTop = 0; open.state.origin = null; if (!isWide()) hideDone(); refreshV4(); }
       return;
@@ -11172,9 +11644,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     fromEarly = false;
     if (data.status !== 'active' || data.version === loadedVersion) return;
     loadedVersion = data.version;
-    if (!first) loadStatus();
+    if (!first) api.track(loadStatus());
   };
-  if (early) loadStatus(early);
+  if (early) api.track(loadStatus(early));
   ctx.busyChecks.push(() => form !== null || confirm !== null);
   async function loadStatus(first = null) {
     try {
