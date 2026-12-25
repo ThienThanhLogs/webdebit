@@ -26,17 +26,19 @@ test('Ghi phiếu thu: một nút ở khối phiếu thu, Enter ra bước xem l
   const open = page.locator('.pay-foot .entry-open');
   assert.equal(await open.innerText(), '+ Ghi phiếu thu');
   await open.click();
-  // Mở hộp là gõ được số tiền ngay; ngày thu đã là hôm nay.
+  // Mở hộp là gõ được số tiền ngay; ngày thu để trống (người dùng chốt 25/12/2026).
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('receipt-amount')), true);
-  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), today);
+  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), '');
   assert.equal(await drawer(page).locator('#entry-title').innerText(), 'Ghi phiếu thu');
   // Bước nhập ít chữ (23/12/2026): không cột nhãn, nút phụ chỉ có hình; mỗi ô và nút vẫn có tên cho máy đọc màn hình.
   assert.deepEqual(await drawer(page).locator('.entry-form :is(label,span,button,summary)').evaluateAll(nodes => nodes.filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 1 && !node.closest('.entry-notes')).map(node => node.textContent.trim()).filter(Boolean)),
-    ['Thu tiền', 'Cấn trừ', 'Ứng trước', 'Khác', 'Không rõ ngày', '⋯', 'Xem lại']);
+    ['Thu tiền', 'Cấn trừ', 'Ứng trước', 'Khác', 'Hôm nay', 'Không rõ ngày', '⋯', 'Xem lại']);
   for (const name of ['Số tiền', 'Ngày thu', 'Ghi chú']) assert.equal(await drawer(page).getByRole('textbox', { name, exact: true }).count(), 1, name);
   for (const name of ['Đóng', 'Thêm ảnh chứng từ']) assert.equal(await drawer(page).getByRole('button', { name, exact: true }).count(), 1, name);
   assert.equal(await drawer(page).locator('.entry-more > summary').getAttribute('aria-label'), 'Thao tác khác');
   assert.deepEqual(await drawer(page).locator('.entry-more-menu button').allTextContents(), ['Cấn trừ từ sổ khác…']);
+  await drawer(page).getByRole('button', { name: 'Hôm nay', exact: true }).click();
+  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), today);
   await drawer(page).locator('.receipt-amount').fill('50.000.000');
   await drawer(page).locator('.receipt-reference').fill('CK 123');
   await drawer(page).locator('.receipt-reference').press('Enter');
@@ -83,6 +85,7 @@ test('Bấm đúp (hay chạm đúp) "Xem lại" chỉ sang bước xem lại, k
   for (const kind of ['chuột', 'chạm']) {
     await page.locator('.entry-open').click();
     await drawer(page).locator('.receipt-amount').fill('2.000.000');
+    await drawer(page).locator('.entry-today').click();
     const next = await drawer(page).locator('.entry-next').boundingBox();
     if (kind === 'chuột') await drawer(page).locator('.entry-next').dblclick();
     else await drawer(page).locator('.entry-next').evaluate(async node => {
@@ -196,6 +199,7 @@ test('PHIEU-WEB-01: không rõ ngày thu → chọn tháng, ghi ngày cuối th�
   await page.locator('.entry-open').click();
   await drawer(page).locator('.receipt-unknown').check();
   assert.equal(await drawer(page).locator('.receipt-date').isDisabled(), true, 'ô ngày tắt khi không rõ ngày');
+  assert.equal(await drawer(page).locator('.entry-today').isHidden(), true, 'nút Hôm nay đi cùng ô ngày');
   assert.equal(await drawer(page).locator('.receipt-month').inputValue(), '', 'tháng chưa chọn sẵn');
   assert.equal(await drawer(page).locator('.receipt-month option').count(), 13);
   // Chưa chọn tháng: chặn tại ô, không gửi.
@@ -229,7 +233,8 @@ test('PHIEU-WEB-01: không rõ ngày thu → chọn tháng, ghi ngày cuối th�
   await page.locator('.entry-open').click();
   assert.equal(await drawer(page).locator('.receipt-unknown').isChecked(), false);
   assert.equal(await drawer(page).locator('.receipt-date').isDisabled(), false);
-  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), today);
+  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), '');
+  assert.equal(await drawer(page).locator('.entry-today').isVisible(), true);
   assert.equal(await drawer(page).locator('.receipt-month').isHidden(), true);
   // Cấn trừ là tên hình thức như ba hình thức kia: không rõ ngày cũng sang bước xem lại được (CAN-TRU-NHAN-01).
   await drawer(page).locator('.receipt-unknown').check();
@@ -336,7 +341,7 @@ test('Kiểm thử 18/12/2026 (SK-5): Xem lại → Đóng → mở lại giữ 
   });
   await box.locator('.image-thumb').waitFor();
   await box.locator('.entry-clear').click();
-  assert.deepEqual(await box.locator('.receipt-date,.receipt-amount,.receipt-reference').evaluateAll(nodes => nodes.map(node => node.value)).then(values => values.sort()), ['', '', today], 'ngày thu về hôm nay, số tiền và ghi chú trống');
+  assert.deepEqual(await box.locator('.receipt-date,.receipt-amount,.receipt-reference').evaluateAll(nodes => nodes.map(node => node.value)).then(values => values.sort()), ['', '', ''], 'ngày thu, số tiền và ghi chú đều trống');
   assert.equal(await box.locator('.image-thumb').count(), 0);
   assert.equal(await box.locator('.entry-clear').isHidden(), true);
   assert.equal(await box.locator('.entry-kept').isHidden(), true);

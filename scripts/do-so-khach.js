@@ -80,7 +80,8 @@ function tayLai(trang, khung) {
   const bam = async sel => { const o = await toi(sel); await trang.mouse.click(o.x, o.y); await nghi(250); };
   const phim = async k => { await trang.keyboard.press(k); await nghi(300); };
   const go = chu => trang.keyboard.type(chu);
-  return { bam, go, phim,
+  const co = sel => khung.evaluate(s => Boolean(document.querySelector(s)), sel);
+  return { bam, go, phim, co,
     // Ô giá mở ra điền sẵn giá booking: trùng giá thật thì chỉ Enter, khác thì gõ đè.
     async goGia(tien) { if (await khung.evaluate(() => document.activeElement.value?.replace(/\D/g, "") ?? "") !== tien) await go(tien); await phim("Enter"); },
     thang: ym => `.month-chip[data-month="${ym}"]`,
@@ -100,8 +101,10 @@ const LAM = {
   "Gõ phụ phí": async (m, { cau: { lam: [x] } }) => { await m.bam(`tr[data-row="trip-${x.chuyen}"] [data-fee-type="${x.loai}"]`); await m.go(x.tien); await m.phim("Enter"); },
   "Ghi phiếu thu": async (m, { cau: { lam: [x] }, ban }) => {
     await m.bam(".entry-open");
-    if (ban === "cu") { await m.bam(".entry-today"); await m.bam(".receipt-amount"); }   // bản cũ: ô ngày trống đứng đầu; bản mới điền sẵn hôm nay, đứng ở ô tiền
+    if (ban === "cu") { await m.bam(".entry-today"); await m.bam(".receipt-amount"); }   // bản cũ: ô ngày trống đứng đầu
     await m.go(x.tien);
+    // Bản mới đứng ở ô tiền; ô Ngày thu để trống nên còn một cú bấm "Hôm nay" (bản 23–25/12/2026 điền sẵn thì không có nút).
+    if (ban === "moi" && await m.co(".entry-today")) await m.bam(".entry-today");
     await m.bam(".receipt-reference");
     await m.go(x.ghi);
     await m.phim("Enter");
