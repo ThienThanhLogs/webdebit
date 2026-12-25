@@ -4051,6 +4051,7 @@ const SoKhachV7Ctx = (() => {
     snapshot: ['core', 'đọc', 'act ask cols debit edit entry fee formula history images note offset paycell payedit price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note payedit pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    leaveChecks: ['core', 'danh sách', 'core entry payedit', 'hàm báo hộp đang mở còn chữ chưa lưu → đóng tab thì hỏi trước'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -13848,6 +13849,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const active = () => ctx.snapshot?.status === 'active';
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
+  // Đóng tab lúc hộp đang mở mà đã gõ thì hỏi. Hộp đã đóng còn giữ nháp thì không hỏi: người dùng đã chọn để đó.
+  ctx.leaveChecks.push(() => isOpen() && hasDraft());
 
   // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
   function showBox(box, on) {
@@ -14394,6 +14397,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const rowOf = pid => receipts().find(row => row.pid === pid);
   const boxOf = { amount_vnd: 'receipt-amount', date: 'receipt-date', reference: 'receipt-reference' };
   ctx.busyChecks.push(() => Boolean(box));   // tạm dừng tự cập nhật, để số trước → sau không đổi dưới tay
+  ctx.leaveChecks.push(() => Boolean(box) && !$('.receipt-save').disabled);   // Lưu sáng = còn chữ chưa lưu
 
   const html = () => `<header><div><h2 id="edit-receipt-title">Sửa phiếu thu</h2><p class="entry-who">${escape(live.customerName(customerId) ?? '')}</p></div>
       <button type="button" class="edit-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -17328,7 +17332,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     const unsaved = () => api.hasPending() || api.saving();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved() && !ctx.typedBoxes().length) return;
+      if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -17374,7 +17378,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         redraw();
       }, keepFeeColumn: id => { keptFeeIds.add(Number(id)); }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
-      busyChecks: [] };
+      busyChecks: [], leaveChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
     const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
     // Đổi khổ màn qua một mốc (CHUAN-GIAO-DIEN-01) thì vẽ lại: bề rộng cột, chỗ của dòng Nợ cuối tháng và dòng tổng khác nhau theo khổ.

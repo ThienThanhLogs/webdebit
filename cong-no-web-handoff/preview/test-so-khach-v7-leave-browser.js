@@ -116,5 +116,8 @@ test('phiếu thu đang gửi cũng cảnh báo; lỗi bị từ chối không g
     assert.equal(await unloadBlocked(page), true);
   } finally { release(); }
   await settled(page);
+  assert.equal(await unloadBlocked(page), true, 'phiếu bị từ chối còn nguyên trong hộp đang mở');
+  for (let step = 0; step < 2; step++) await page.keyboard.press('Escape');   // về bước nhập, rồi đóng hộp
+  assert.equal(await page.locator('.entry-drawer').isHidden(), true);
   assert.equal(await unloadBlocked(page), false);
 }));

@@ -29,6 +29,8 @@
   const active = () => ctx.snapshot?.status === 'active';
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
+  // Đóng tab lúc hộp đang mở mà đã gõ thì hỏi. Hộp đã đóng còn giữ nháp thì không hỏi: người dùng đã chọn để đó.
+  ctx.leaveChecks.push(() => isOpen() && hasDraft());
 
   // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
   function showBox(box, on) {

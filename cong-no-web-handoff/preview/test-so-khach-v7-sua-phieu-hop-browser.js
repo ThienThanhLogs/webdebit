@@ -879,3 +879,43 @@ test('dán ảnh lúc sổ đang đọc lại sau khi lưu giá: chờ đọc xo
   await settled(page);
   assert.deepEqual(sent(world).map(([path]) => path), ['trips/price', 'receipts/images']);
 }));
+
+// ---- Đóng tab, tải lại trang lúc hộp còn chữ chưa lưu ----
+const leaving = page => page.evaluate(() => {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+});
+test('đóng tab khi hộp còn chữ chưa lưu thì hỏi; chưa đổi gì, trả về như cũ, đã lưu hay đã đóng hộp thì không', async () => withPage(async ({ page }) => {
+  const amount = box(page).locator('.receipt-amount');
+  await open(page);
+  assert.equal(await leaving(page), false, 'mới mở');
+  await amount.fill('9000000');
+  assert.equal(await leaving(page), true, 'đã đổi số');
+  await amount.fill('7000000');
+  assert.equal(await leaving(page), false, 'trả về như cũ');
+  await amount.fill('chưa đọc được');
+  assert.equal(await leaving(page), true, 'chữ chưa đọc được cũng là chữ đã gõ');
+  await page.keyboard.press('Escape');
+  await gone(page);
+  assert.equal(await leaving(page), false, 'đã bỏ');
+  await open(page);
+  await amount.fill('9000000');
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(await leaving(page), false, 'đã lưu');
+}));
+
+test('tải lại trang lúc đang sửa phiếu: trình duyệt hỏi; ở lại thì hộp và chữ đã gõ còn nguyên', async () => withPage(async ({ page }) => {
+  await open(page);
+  await box(page).locator('.receipt-amount').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('9000000');
+  const asking = page.waitForEvent('dialog', { timeout: 5000 });
+  await page.evaluate(() => { setTimeout(() => location.reload()); });
+  const dialog = await asking;
+  assert.equal(dialog.type(), 'beforeunload');
+  await dialog.dismiss();
+  assert.equal((await box(page).locator('.receipt-amount').inputValue()).replace(/\D/g, ''), '9000000');
+}));

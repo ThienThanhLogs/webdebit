@@ -20,6 +20,7 @@
   const rowOf = pid => receipts().find(row => row.pid === pid);
   const boxOf = { amount_vnd: 'receipt-amount', date: 'receipt-date', reference: 'receipt-reference' };
   ctx.busyChecks.push(() => Boolean(box));   // tạm dừng tự cập nhật, để số trước → sau không đổi dưới tay
+  ctx.leaveChecks.push(() => Boolean(box) && !$('.receipt-save').disabled);   // Lưu sáng = còn chữ chưa lưu
 
   const html = () => `<header><div><h2 id="edit-receipt-title">Sửa phiếu thu</h2><p class="entry-who">${escape(live.customerName(customerId) ?? '')}</p></div>
       <button type="button" class="edit-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
