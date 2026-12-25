@@ -18,10 +18,11 @@ import time
 import uuid
 from pathlib import Path
 
+from pg_v7_harness import IMAGE
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "specs" / "v7-backend" / "schema-draft.sql"
 FUNCTIONS = ROOT / "cong-no-web-handoff" / "tools" / "v7_backend_functions.sql"
-IMAGE = "postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
 LABEL_TEST, LABEL_RUN, LABEL_VALUE = "codex.test", "codex.run", "webdebit-v7-backend"
 
 MATRIX_SQL = ""  # function is loaded from v7_backend_functions.sql under test
