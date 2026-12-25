@@ -81,7 +81,7 @@ select.nd-box{cursor:pointer}
 .nd-gat[aria-checked="true"] i::after{left:23px}
 .nd-gat[aria-disabled="true"]{cursor:default}
 .nd-gat[aria-disabled="true"] i{opacity:.45}
-.nd-wx-st{display:flex;align-items:center;gap:6px}
+.nd-wx-st{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .nd-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--warning)}
 .nd-dot.ok{background:var(--ok)}
 .nd-dot.bad{background:var(--critical)}
@@ -123,7 +123,7 @@ select.nd-box{cursor:pointer}
 
 /* Cửa sổ hẹp mà chưa tới khổ điện thoại: chữ tình trạng xuống dưới nút gạt, nhường chỗ cho tên. */
 @media (min-width:761px) and (max-width:1100px){
-  .nd-grid{grid-template-columns:minmax(0,1fr) 110px 130px 140px 44px}
+  .nd-grid{grid-template-columns:minmax(0,1fr) 106px 156px 130px 40px}
   .nd-wx{flex-wrap:wrap;gap:0}
   .nd-av{display:none}
   .nd-row.request .nd-who{grid-column:1 / 4}
@@ -139,6 +139,7 @@ select.nd-box{cursor:pointer}
   .nd-grid{grid-template-columns:minmax(0,1fr) 44px;row-gap:10px}
   .nd-grid > .nd-who,.nd-grid > .ask,.nd-grid > .nd-seen,.nd-grid > .nd-wx{grid-column:1 / -1}
   .nd-seen,.nd-wx{padding-left:50px}
+  .nd-wx{flex-wrap:wrap;row-gap:0}
   .nd-seen:empty,.nd-wx:empty{display:none}
   .nd-seen .lbl,.nd-wx .lbl{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
   .nd-row{padding:12px 8px 12px 14px}

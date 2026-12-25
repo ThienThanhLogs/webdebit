@@ -6,7 +6,7 @@
   const Net = CongNoNet, { esc } = CongNoFormat, Chu = globalThis.HoiDapChu, Qr = globalThis.QrWeb;
   const $ = id => document.getElementById(id);
   const MINE = '/api/v7/noi-wechat';
-  const SCAN_MS = 2000, FIRST_MS = 5000;   // đang quét; đã nối mà chưa nhắn câu nào (bước 3)
+  const SCAN_MS = 2000, FIRST_MS = 4000;   // đang quét; đã nối mà chưa nhắn câu nào (bước 3)
   const isAdmin = document.documentElement.dataset.role !== 'user';
   const STEPS = ['Quét mã', 'Xác nhận', 'Nhắn thử'];
   const SAMPLES = [...Chu.GOI_Y.slice(0, 2), 'Hôm qua có chuyến nào?'];   // nợ, tiền thu, chuyến

@@ -51,7 +51,7 @@ const THEM_TRANG_THAI = {
   'lich-su-ghi-so': ['2-loc-mot-nguoi'],
   'loai-phu-phi': ['2-them-loai'],
   'may-chay': ['2-bang-viec', '3-kiem-booking'],
-  'noi-wechat': ['2-quet-ma', '4-da-noi'],
+  'noi-wechat': ['2-quet-ma', '3-nhan-thu', '4-da-noi'],
   'so-khach-v7-live': ['3-phieu-thu-xem-lai', '4-ghi-phieu-thu', '5-can-xu-ly', '7-hoi-phi'],
   'theo-doi-viec': ['2-bang-cot', '3-mo-the', '4-them-viec'],
   'thong-tin-cty': ['2-mo-mot-khach'],

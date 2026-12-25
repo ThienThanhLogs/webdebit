@@ -36,7 +36,7 @@
 .nwx-acts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
 
 /* Ô mã giữ nguyên cỡ lúc chờ mã và lúc có mã; đường vào máy quét là ba nút của WeChat, không phải câu. */
-.nwx-qr{display:grid;place-items:center;width:224px;height:224px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-3)}
+.nwx-qr{display:grid;place-items:center;width:224px;height:224px;color:var(--ink-3)}
 .nwx-qr svg.ma{width:100%;height:100%;fill:var(--ink);stroke:none;shape-rendering:crispEdges}
 .nwx-way{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;color:var(--ink-2)}
 .nwx-way > svg{width:14px;height:14px;color:var(--ink-3)}
@@ -53,4 +53,7 @@
 @media (max-width:760px){
   .nwx .nwx-dt{display:block}
   .nwx-bar,.nwx-body{padding-left:14px;padding-right:14px}
+  .nwx-lead{font-size:18px}
+  .nwx-chat{padding:12px}
+  .nwx-chat li{max-width:100%;padding:9px 11px}
 }
