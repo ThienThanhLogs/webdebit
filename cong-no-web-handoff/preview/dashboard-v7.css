@@ -121,8 +121,8 @@ body.tq{--late:#d64541;--due:#1c5cab;--next:#4f94e4;--paid:#d3dae3;--red:#b42318
 
 /* Ba khối trên: vì sao đổi, đang ở hạn nào, tháng nào chưa thu xong. */
 .tren{display:grid;grid-template-columns:356px 312px minmax(0,1fr)}
-.pane{min-width:0;padding:4px 0}
-.pane+.pane{border-left:1px solid var(--edge)}
+.tren .pane{min-width:0;padding:4px 0}
+.tren .pane+.pane{border-left:1px solid var(--edge)}
 :is(.eq,.due){box-sizing:border-box;width:100%;min-height:40px;padding:0 14px}
 .eq{display:flex;align-items:center;gap:6px}
 .eq .op{flex:none;width:12px;color:var(--ink-l);text-align:center}
@@ -148,7 +148,7 @@ button.due{cursor:pointer}
 button.due:hover:not(:disabled),.col:hover{background:var(--zebra)}
 :is(.due,.col)[aria-pressed="true"]{background:var(--accent-soft)}
 /* Cột tháng: --h là chiều cao cột cao nhất, --p là phần trăm so với cột đó. */
-.chart{padding:0 8px 0}
+.tren .chart{padding:0 8px}
 .ch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:28px;padding:4px 6px 0}
 .ch-head h2{font-weight:400;color:var(--ink-m);white-space:nowrap}
 .ch-head .key{display:inline-flex;align-items:center;gap:6px;color:var(--ink-m);font-size:13px;white-space:nowrap}
@@ -273,9 +273,9 @@ button.due:hover:not(:disabled),.col:hover{background:var(--zebra)}
   #dashboard{padding:12px 0 0}
   .to{border-width:1px 0;border-radius:0}
   .tren{grid-template-columns:minmax(0,1fr)}
-  .pane+.pane{border-left:0;border-top:1px solid var(--edge)}
+  .tren .pane+.pane{border-left:0;border-top:1px solid var(--edge)}
   .tq :is(.eq,.due,.com-line,.loc h2){font-size:15px}
-  .chart{padding:0 6px}
+  .tren .chart{padding:0 6px}
   .plot i{width:72%}
   /* Tên bảng và Nợ tháng một hàng; hai viên còn/ngừng đi hàng chia đôi hàng dưới, tên trên, tiền dưới. */
   .loc h2{flex:1 1 auto;margin:0}

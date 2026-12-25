@@ -175,7 +175,7 @@ const DashboardModel = (() => {
    * Khách của bảng theo số đang xếp (`view`): 'late' quá hạn, 'due' đến hạn cuối tháng này, 'total' còn nợ, 'yyyy-mm' hoặc 'truoc' là phần
    * còn nợ của tháng đó. Tháng thì kèm phát sinh và đã trả của từng khách (`books` của /month-customers, cả sổ đã trả hết).
    */
-  function items(rows, view, { books = /** @type {any[]} */ ([]), first = '', customers = /** @type {any[]} */ ([]), coms = /** @type {any[]} */ ([]), filter = {} } = {}) {
+  function items(rows, view, { books = /** @type {any[]} */ ([]), first = '', customers = /** @type {any[]} */ ([]), coms = /** @type {any[]} */ ([]), filter = /** @type {{ com?: string | null, ship?: string | null }} */ ({}) } = {}) {
     if (['late', 'due', 'total'].includes(view)) {
       return scope(rows, filter).map(row => ({ row, value: view === 'late' ? row.overdue : view === 'due' ? row.due : row.total }));
     }

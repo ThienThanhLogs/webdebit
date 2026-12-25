@@ -1,6 +1,6 @@
 """Vẽ bảng của `anh_bang` thành PNG cho điện thoại (specs/bot-wechat.md "Ảnh bảng"), theo đúng màn Tổng quan ở khổ điện thoại:
-thanh tên, dải tổng có thanh hạn trả, rồi bảng khách. Mọi số đo dưới đây là px trong `preview/dashboard-v7.css` (phần `.tq`), ảnh vẽ
-gấp `S` lần cho nét; đổi màu hay cỡ ở file CSS đó thì đổi ở đây. Cần Pillow (venv của bot) và hai phông Noto trên `hao`; thiếu thì
+thanh tên, dải tổng có thanh hạn trả, rồi bảng khách. Mọi số đo dưới đây là px của Tổng quan trước DASH-11, ảnh vẽ
+gấp `S` lần cho nét; bot còn trả lời theo năm nhóm hạn trả và mức rủi ro nên giữ kiểu đó. Cần Pillow (venv của bot) và hai phông Noto trên `hao`; thiếu thì
 `available()` là False và bot trả lời bằng chữ."""
 
 from __future__ import annotations
