@@ -71,7 +71,7 @@ async function offsetServer(page, world) {
   return srv;
 }
 
-const withOffsets = fn => withPage(async ({ page, world, shot }) => fn({ page, world, shot, srv: await offsetServer(page, world) }), world => { world.total = '50000000'; });
+const withOffsets = (fn, setup = () => {}) => withPage(async ({ page, world, shot }) => fn({ page, world, shot, srv: await offsetServer(page, world) }), world => { world.total = '50000000'; setup(world); });
 
 async function openEntry(page) { if (await drawer(page).isHidden()) await page.locator('.entry-open').click(); }
 async function pick(page) {
@@ -246,9 +246,9 @@ test('bị từ chối khi Thử lại ở đầu sổ lúc khung đóng: mở k
   assert.equal(srv.distinct(), 2);
 }));
 
-test('Thử lại mà máy chủ hỏng, không nói được lệnh trước đã ghi chưa: không bảo là chưa ghi, xóa số khỏi khung', async () => withOffsets(async ({ page, srv }) => {
+test('Thử lại bị từ chối bằng mã lạ, không nói được lệnh trước đã ghi chưa: không bảo là chưa ghi, xóa số khỏi khung', async () => withOffsets(async ({ page, srv }) => {
   await lose(page, srv);
-  srv.plan.push({ status: 503, body: { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' } });
+  srv.plan.push({ status: 409, body: { error: 'MA_LA', message: 'Mã chưa có câu riêng.' } });
   await drawer(page).locator('.entry-retry').click();
   await note(page).filter({ hasText: 'Chưa biết kết quả cấn trừ vừa gửi' }).waitFor();
   assert.match(await note(page).innerText(), /Kiểm tra danh sách phiếu thu/);
@@ -257,6 +257,45 @@ test('Thử lại mà máy chủ hỏng, không nói được lệnh trước đ
   assert.equal(await page.locator('.offset-source-row').count(), 0);
   assert.deepEqual(srv.amounts(), ['20000000']);
 }));
+
+// Đã lưu mà sổ không đọc lại được: màn còn nợ cũ, câu báo phải nói ra.
+const OLD = ' Chưa tải lại được sổ nên màn còn số cũ. Tải lại trang rồi kiểm tra.';
+const unreadable = page => page.route(url => url.pathname === '/api/v7/ledger' && url.searchParams.get('customer') === '1',
+  route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+for (const first of [true, false]) test(`${first ? 'ghi xong ngay lần đầu' : 'Thử lại xong'} mà không tải lại được sổ: câu báo có mã phiếu và nói màn còn số cũ`, async () => withOffsets(async ({ page, srv }) => {
+  if (first) { await fill(page); await unreadable(page); await confirm(page); } else {
+    await lose(page, srv);
+    await unreadable(page);
+    await drawer(page).locator('.entry-retry').click();
+  }
+  await notice(page).filter({ hasText: /^Đã ghi PH-/ }).waitFor();
+  assert.equal((await notice(page).innerText()).trim(), `Đã ghi PH-021: cấn trừ 20.000.000 từ sổ Khách Thử Hai · sầu riêng (phiếu PH-013). Sổ đó còn −80.000.000.${OLD}`);
+  assert.equal(await drawer(page).isHidden(), true);
+  assert.deepEqual(srv.amounts(), ['20000000']);
+}));
+
+test('Thử lại ở đầu sổ xong lúc hộp Sửa phiếu thu đang mở: hộp đó ở lại, trang phía sau vẫn khóa cuộn', async () => withOffsets(async ({ page, srv }) => {
+  await viewMonth(page, day);
+  await lose(page, srv);
+  let release;
+  srv.plan.push({ cho: new Promise(done => { release = done; }) });
+  await drawer(page).locator('.entry-close').click();
+  await topRetry(page).click();
+  await page.locator('.row-more[data-more="receipt:PH-009"]').click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
+  await page.locator('.edit-receipt .receipt-amount').fill('8.000.000');
+  release();
+  await notice(page).filter({ hasText: /^Đã ghi PH-/ }).waitFor();
+  await settled(page);
+  const locked = () => page.evaluate(() => document.documentElement.classList.contains('cn-dialog-open'));
+  assert.equal(await page.locator('.edit-receipt .receipt-amount').inputValue(), '8.000.000');
+  assert.equal(await locked(), true);
+  await page.locator('.edit-receipt').getByRole('button', { name: 'Thôi' }).click();
+  await page.locator('.edit-receipt').waitFor({ state: 'detached' });
+  assert.equal(await locked(), false);
+  assert.deepEqual(srv.amounts(), ['20000000']);
+}, world => world.receipts.push({ id: 9, pid: 'PH-009', date: day, method: 'THU TIỀN', amount_vnd: '7000000', reference: null, voided_by_event: null, void_reason: null,
+  allocations: [{ id: 9, month: day, kind: 'debt', amount_vnd: '7000000', superseded_by_event: null }] })));
 
 test('phiếu thu thường ghi ngay sau khi Thử lại xong: một cặp cấn trừ, một phiếu', async () => withOffsets(async ({ page, world, srv }) => {
   await lose(page, srv);
@@ -304,6 +343,20 @@ test('hủy cấn trừ mà mất kết nối: dòng hủy nói chưa rõ; Thử
   assert.equal(await page.locator('.offset-void-prompt').count(), 0);
   assert.deepEqual(srv.amounts(), []);
   assert.equal(srv.distinct(), 2, 'một khóa ghi, một khóa hủy');
+}));
+
+test('hủy cấn trừ, Thử lại xong mà không tải lại được sổ: câu báo nói màn còn số cũ', async () => withOffsets(async ({ page, srv }) => {
+  await recorded(page);
+  await page.locator('.row-more[data-pair]').last().click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
+  await page.locator('.offset-void-reason').fill('nhập nhầm');
+  srv.plan.push('mat-sau');
+  await page.locator('.confirm-offset-void').click();
+  await page.locator('.offset-void-error').filter({ hasText: 'Chưa rõ đã hủy chưa' }).waitFor();
+  await unreadable(page);
+  await topRetry(page).click();
+  await notice(page).filter({ hasText: /^Đã hủy cấn trừ/ }).waitFor();
+  assert.equal((await notice(page).innerText()).trim(), `Đã hủy cấn trừ ở cả hai sổ.${OLD}`);
 }));
 
 test('đổi ngày cấn trừ mà mất kết nối: Thử lại xong thì báo đã đổi ở cả hai sổ', async () => withOffsets(async ({ page, srv }) => {

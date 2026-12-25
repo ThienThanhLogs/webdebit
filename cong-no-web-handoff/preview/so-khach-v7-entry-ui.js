@@ -266,7 +266,7 @@
     offsetNote(offsetLost);
     api.afterRetry(key).then(outcome => {
       own = null;
-      if (outcome.status === 'saved') { saved(outcome.result); return; }
+      if (outcome.status === 'saved') { saved(outcome); return; }
       const why = refused(outcome);
       if (!why) resetForm();
       offsetNote(why ? `Cấn trừ vừa gửi không ghi được: ${escape(why)}. Xem lại số rồi ghi lại.`
