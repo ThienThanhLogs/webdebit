@@ -84,7 +84,8 @@ def rest(text: object) -> list[str]:
     best: list[list[str]] = [[] for _ in range(len(parts) + 1)]   # best[i]: phần thừa ít nhất của parts[i:]
     for at in range(len(parts) - 1, -1, -1):
         plain, typed = parts[at]
-        best[at] = best[at + 1] if typed in _ACCENTED or re.fullmatch(r"20\d\d", plain) else [plain.rstrip("'"), *best[at + 1]]
+        year = at and parts[at - 1][0].isdigit() and re.fullmatch(r"20\d\d", plain)   # "10/2026"; "2000 chuối" thì là mã khách
+        best[at] = best[at + 1] if typed in _ACCENTED or year else [plain.rstrip("'"), *best[at + 1]]
         for unit in (*UNITS.get(plain.rstrip("'"), ()), *(UNITS["#"] if plain.isdigit() else ())):
             end = at + len(unit)
             if end <= len(parts) and len(best[end]) < len(best[at]) and _fits(parts[at:end], unit):

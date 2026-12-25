@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator
 
 from . import calc, chon_so, ten_chua_ra, ten_khach, tools
@@ -15,7 +16,7 @@ CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich
 OPEN = frozenset({"tim_khach", "doi_xe", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay", "nhat_ky_web",
                   "viec_web", "nguoi_dung_web", IMAGE})
 APART = frozenset({IMAGE, "doi_xe"})   # trong đó, kết quả có số tiền đi với tên của chính nó: người chuyển trong ảnh, tài xế
-COMPANY = frozenset({"tong_thang"})   # số của cả công ty nằm trong kết quả của một sổ (`bang_thu` theo khách)
+COMPANY = frozenset({"tong_thang", "cong_no_bang_ke_vnd"})   # số của cả công ty nằm trong kết quả được giữ: `bang_thu` theo khách, đội xe
 LEDGER_KEYS = ("khach_id", "customer_id", "book_id")
 STAMP = ("trang", "link", "du_lieu_luc", "as_of")
 CLOSED = "da_dong"   # khóa của một kết quả đã đóng; `anh_bang` không vẽ lại từ bản tra gốc
@@ -36,12 +37,18 @@ class BookGate:
         self.question = tools.fold(question)
         self.blocked: set[int] = set()
         self.unsure = False            # có lần `tim_khach` chưa chắc hay không ra sổ nào
-        self.sure: set[int] = set()    # sổ `tim_khach` tìm ra chắc
+        self.found: list[tuple[str, int]] = []   # (tên, mã sổ) của các lần `tim_khach` ra chắc
         self.name = self.given = ""    # tên của lần `tim_khach` gần nhất: đủ chữ người hỏi gõ, và như model đưa
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
         self._looking = ""             # tên của lần tìm đang chạy; rỗng khi model tự đặt tên
         self.lost: list[str] = []      # tên khách tìm chưa rõ sổ nào, kể cả tên model tự sửa
-        self.known: list[str] = []     # tên đã tìm ra chắc
+
+    @property
+    def _sure(self) -> list[tuple[str, int]]:
+        """Các lần tìm ra chắc, trừ tên chỉ là một mẩu của tên chưa rõ: hỏi "Tuấn Kiệt" mà model tìm thêm "Tuấn" thì sổ TUAN chưa phải khách đó, tìm trước
+        hay sau cũng vậy."""
+        return [(name, ident) for name, ident in self.found
+                if not any(ten_khach.typed_extra(lost, name, self.raw) and ten_khach.covers(lost, name, self.raw) for lost in self.lost)]
 
     @property
     def shut(self) -> bool:
@@ -73,17 +80,16 @@ class BookGate:
         rows = [row for row in result.get("khach") or [] if isinstance(row, dict) and isinstance(row.get("khach_id"), int)]
         ids = {row["khach_id"] for row in rows}
         if len(rows) == 1 and not result.get("can_chon"):
-            self.sure |= ids
-            self.known.append(self.name)
+            self.found.append((self.name, rows[0]["khach_id"]))
             return
         self.unsure = True
         if ten_khach.is_name(self.name) and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
         self.unclear += [self._looking] if self._looking else []
-        self.blocked |= {ident for ident in ids - self.sure if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
+        self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
 
     def _found_before(self, name: str) -> bool:
-        return any(ten_khach.covers(known, name, self.raw) for known in self.known)
+        return any(ten_khach.covers(known, name, self.raw) for known, _ident in self._sure)
 
     def _from_list(self, results: list[dict] | tuple) -> bool:
         """Model tra một tên nó vừa thấy trong danh sách để trả lời câu hỏi về nhiều khách, không phải tên người hỏi nói. Phải thấy tên đó ở một dòng có
@@ -93,7 +99,8 @@ class BookGate:
                 and any(own <= ten_khach.own_words(name) for _ident, name in _named_rows(list(results))))
 
     def _typed_id(self, ident: object) -> bool:
-        return type(ident) is int and re.search(rf"\bso\s+(?:ma\s+)?{ident}(?!\d)", self.question) is not None
+        """ "sổ 7", "so 7", không phải "phiếu số 7"."""
+        return type(ident) is int and re.search(rf"\bs[ổo]\s+(?:m[ãa]\s+)?{ident}(?!\d)", unicodedata.normalize("NFC", self.raw.lower())) is not None
 
     def blocks(self, name: str, args: object) -> bool:
         ident = args.get("khach_id") if isinstance(args, dict) else None
@@ -104,7 +111,7 @@ class BookGate:
         return self.shut and not self._chosen(ident)
 
     def _chosen(self, ident: object) -> bool:
-        return ident not in self.blocked and (not self.unsure or ident in self.sure or self._typed_id(ident))
+        return ident not in self.blocked and (not self.unsure or self._typed_id(ident) or any(ident == book for _name, book in self._sure))
 
     def keep(self, name: str, args: dict, result: dict, results: list[dict], recipe: list[tuple[str, dict]]) -> dict:
         """Ghi một lần tra vào câu hỏi → phần đưa model đọc (kèm mã tN). Còn tên khách chưa rõ (`shut`) thì đóng mọi kết quả của câu, cả cũ lẫn mới, trừ
@@ -115,8 +122,8 @@ class BookGate:
         self.seen(name, result, results[:-1])
         closed = []
         for index, item in enumerate(results if self.shut else ()):
-            made, given = recipe[index] if index < len(recipe) else ("", {})
-            if CLOSED in item or self._stays(made, given, item, was_shut):
+            made = recipe[index][0] if index < len(recipe) else ""
+            if CLOSED in item or self._stays(made, item, was_shut):
                 results[index] = {key: value for key, value in item.items() if key not in COMPANY or CLOSED in item}
             else:
                 results[index] = {**{key: item[key] for key in STAMP if key in item}, CLOSED: CLOSED_NOTE}
@@ -126,41 +133,41 @@ class BookGate:
             reply[CLOSED] = f"{', '.join(closed)}: {CLOSED_NOTE}, không dùng số đã đọc ở đó"
         return reply
 
-    def _stays(self, name: str, args: dict, result: dict, was_shut: bool) -> bool:
+    def _stays(self, name: str, result: dict, was_shut: bool) -> bool:
         if name == calc.NAME:
             return was_shut   # phép tính làm trước lần tìm chưa ra cộng từ số nay đã đóng
-        return name in OPEN or (name == "tim_container" and self._typed_cont(args)) or any(self._chosen(result[key]) for key in LEDGER_KEYS if type(result.get(key)) is int)
+        return name in OPEN or any(self._chosen(result[key]) for key in LEDGER_KEYS if type(result.get(key)) is int)
 
     def missing(self, results: list[dict], recipe: list[tuple[str, dict]]) -> dict[str, set[str]]:
-        """Tên người hỏi nói mà tới lúc trả lời vẫn chưa ra: không lần tìm nào khác ra chắc tên đó, cũng không phải số cont hay tài xế đã tra.
+        """Tên người hỏi nói mà tới lúc trả lời vẫn chưa ra: không lần tìm nào khác ra chắc tên đó, cũng không phải mã sổ hay tài xế đã tra.
         Kèm các chữ để nhận ra tên đó trong câu trả lời, không tính chữ của tên đã ra: rỗng khi trùng cả ("907 chuối" cạnh "907 sầu riêng")."""
         seen = []
-        for (made, given), result in zip(recipe, results, strict=False):
+        for (made, _given), result in zip(recipe, results, strict=False):
             ident = result.get("khach_id")
             if ident is not None and made not in OPEN and self._chosen(ident):
-                seen.append({str(ident), *ten_khach.own_words(result.get("ten"))})
-            elif made == "doi_xe" or (made == "tim_container" and self._typed_cont(given)):
+                seen.append({str(ident), *ten_khach.words(result.get("ten"))})
+            elif made == "doi_xe":
                 seen.append(set(chon_so.tokens(" ".join(ten_chua_ra.strings(result)))))
         out, clear = {}, self._clear(results)
         for name in self.lost:
             own = ten_khach.own_words(name)
-            if not self._found_before(name) and not any(own <= words for words in seen):
+            if not self._found_before(name) and not any(ten_khach.words(name) <= words for words in seen):   # kèm mặt hàng: sổ "907 sầu riêng" không phải "907 chuối"
                 out[name] = min((own - known for known in clear), key=len, default=own)
         return out
 
     def unfound(self, text: str, results: list[dict], recipe: list[tuple[str, dict]]) -> list[str]:
         """Lỗi của câu trả lời đã điền khi còn tên chưa ra (`ten_chua_ra`)."""
-        apart = [result for (made, given), result in zip(recipe, results, strict=False)
-                 if made in APART or (made == "tim_container" and self._typed_cont(given))]
+        apart = [result for (made, _given), result in zip(recipe, results, strict=False) if made in APART]
         return ten_chua_ra.check(text, self.missing(results, recipe), self._clear(results), apart)
+
+    def misnamed(self, screen: dict, results: list[dict], recipe: list[tuple[str, dict]]) -> bool:
+        """Màn mang tên chưa ra: số trên màn là của khách đã rõ, đặt dưới tên đó thì đọc thành của tên đó."""
+        return ten_chua_ra.named(screen, self.missing(results, recipe), self._clear(results))
 
     def _clear(self, results: list[dict]) -> list[set[str]]:
         """Chữ của tên các sổ đã chắc: tên đã tìm ra, và tên ở kết quả của sổ người hỏi gõ mã."""
-        names = (*self.known, *(name for ident, name in _named_rows(results) if self._chosen(ident)))
+        names = (*(name for name, _ident in self._sure), *(name for ident, name in _named_rows(results) if self._chosen(ident)))
         return [words for words in map(ten_khach.own_words, names) if words]
-
-    def _typed_cont(self, args: dict) -> bool:
-        return tools.cont_key(args.get("so")) in tools.cont_key(self.raw)
 
     def refusal(self, args: object) -> dict:
         """Kết quả của một lần gọi bị chặn (`blocks`)."""

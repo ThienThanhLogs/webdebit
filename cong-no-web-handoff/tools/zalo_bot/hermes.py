@@ -365,7 +365,7 @@ class HermesAnswerer:
             results = held.results if held is not None else []
             draft = verify.strip_urls(_draft(reply)).strip()
             if held is not None:
-                held.man, held.man_args, held.viec, held.mo_them = model.still_open(held.gate, results, held.man, held.man_args, held.viec, held.mo_them)
+                held.man, held.man_args, held.viec, held.mo_them = model.still_open(held.gate, results, held.man, held.man_args, held.viec, held.mo_them, held.recipe)
             draft, listed, unread = ke_ds.expand(held.ctx if held is not None else None, draft, results, held.recipe if held is not None else [],
                                                   question=question, text_only=not screens)
             text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None,

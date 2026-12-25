@@ -67,16 +67,34 @@ class WhoseAmountTest(unittest.TestCase):
                      "SAO: toàn bộ nợ 5.000.000 đ. Cho biết mã HTH.", "SAO: công ty còn nợ 5.000.000 đ. Cho biết mã HTH.", "SAO: tất cả còn nợ 5.000.000 đ. Cho biết mã HTH.",
                      "Khách này tổng nợ 5.000.000 đ. Cho mã HTH để xem chi tiết.", "Không thấy SAO. Khách này tổng nợ 5.000.000 đ.", "Không thấy SAO. Công ty này còn nợ 5.000.000 đ.",
                      "Không thấy SAO. Công nợ: 5.000.000 đ.", "Không thấy SAO.\n- Còn nợ: 5.000.000 đ", "Tổng nợ 5.000.000 đ. Bạn cần xem chi tiết sổ nào?",
-                     "Tổng nợ 5.000.000 đ. Không có khách nào quá hạn.", "Không thấy SAO.\nTổng nợ công ty 5.000.000 đ.", "Tháng 11 thu 5.000.000 đ. SAO có 2 sổ, bạn hỏi sổ nào?",
+                     "Tổng nợ 5.000.000 đ. Không có khách nào quá hạn.", "SAO (KHACH B) còn nợ 5.000.000 đ. Cho biết mã HTH.", "SAO và KHACH B nợ 5.000.000 đ. Cho biết mã HTH.", "SAO: KHACH B còn nợ 5.000.000 đ. Cho biết mã HTH.", "Không thấy SAO.\nTổng nợ công ty 5.000.000 đ.", "Tháng 11 thu 5.000.000 đ. SAO có 2 sổ, bạn hỏi sổ nào?",
                      f"{KNOWN}. Chưa thấy sổ nào tên này. Khách này còn nợ 5.000.000 đ.", f"{KNOWN}. Không thấy SAO. Quá hạn 5.000.000 đ."):
             with self.subTest(text=text):
                 self.assertTrue(check(text, "SAO"))
+
+    def test_a_claim_without_an_amount_still_has_to_say_the_name_was_not_found(self):
+        for text in ("SAO đã trả hết.", "SAO. Không thấy phiếu nào, còn nợ nhiều.", "SAO, KHACH B không thấy phiếu nào, còn nợ nhiều.", "SAO 未付款。", "SAO 没欠款。", "SAO không thấy nợ gì."):
+            with self.subTest(text=text):
+                self.assertTrue(check(text, "SAO"))
+        for text in ("SAO: chưa rõ, chưa xem được nợ.", "SAO thì cho tên đầy đủ để xem nợ.", "SAO thì cho mã HTH để xem nợ.", "SAO 不在名单里，所以查不了欠款。", "SAO là khách mới à? Đúng thì xem nợ."):
+            with self.subTest(text=text):
+                self.assertEqual(check(text, "SAO"), [])
 
     def test_the_amount_read_from_a_picture_may_stand_next_to_the_payer(self):
         ask = "Chưa thấy sổ nào tên này, tiền này của khách nào?"
         self.assertEqual(check(f"Ảnh ghi TRAN VAN ZET chuyển 5.000.000 đ ngày 02/11/2026. {ask}", "TRAN VAN ZET", apart=[PICTURE]), [])
         self.assertEqual(check("Ảnh chuyển 5.000.000 đ cho Zorbax nhưng chưa thấy sổ này.", "Zorbax", apart=[PICTURE]), [])
-        for text, name, images in ((f"TRAN VAN ZET còn nợ 5.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]), (f"TRAN VAN ZET chuyển 6.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]),
+        self.assertEqual(check("Ảnh ghi TRAN VAN ZET đã trả 5.000.000 đ.", "TRAN VAN ZET", apart=[PICTURE]), [])
+        for text in ("Không thấy Zorbax. Ảnh ghi 5.000.000 đ.", "Zorbax có 2 sổ: Zorbax (cảng), Zorbax (bộ). Ảnh ghi 5.000.000 đ.", "Ảnh ghi 5.000.000 đ. Zorbax là sổ nào?",
+                     "Cần biết Zorbax là sổ nào, ảnh ghi 5.000.000 đ."):
+            with self.subTest(text=text):
+                self.assertEqual(check(text, "Zorbax", apart=[PICTURE]), [])
+        for text in ("Công nợ Zorbax: 5.000.000 đ. Cho biết mã HTH.", "Zorbax:\n- Đã trả 5.000.000 đ\nCho biết mã HTH.", "Zorbax đã trả: 5.000.000 đ. Cho biết mã HTH.", "Zorbax chuyển 5.000.000 đ, cho biết mã HTH.",
+                     "Ảnh ghi 5.000.000 đ, người chuyển là Zorbax. Cho biết mã HTH."):
+            with self.subTest(text=text):
+                self.assertTrue(check(text, "Zorbax", apart=[PICTURE]))
+        for text, name, images in ((f"TRAN VAN ZET còn nợ 5.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]), (f"Công nợ TRAN VAN ZET: 5.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]),
+                                   (f"TRAN VAN ZET còn 5.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]), (f"TRAN VAN ZET chuyển 6.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]),
                                    (f"Zorbax đã trả 5.000.000 đ. {ask}", "Zorbax", [PICTURE]), (f"TRAN VAN ZET chuyển 5.000.000 đ. {ask}", "TRAN VAN ZET", [])):
             with self.subTest(text=text):
                 self.assertTrue(check(text, name, apart=images))
@@ -130,15 +148,17 @@ class AnswerTest(base.Case):
         self.assertEqual(gate.unfound(text, read, [(doc_anh.NAME, {})]), [])
         self.assertTrue(gate.unfound(text, read, [("nhat_ky_web", {})]))
 
-    def test_the_trip_of_a_typed_container_may_be_quoted_but_not_as_the_missing_customers(self):
-        """Chủ cont chưa ai tìm tên, nhưng người hỏi gõ đúng số cont nên giá chuyến đó vẫn trả lời được."""
-        gate = model.BookGate("cont TESU2000201 giá bao nhiêu, zorbax nợ bao nhiêu")
-        gate.asked_name({"ten": "zorbax"}, [])
-        gate.seen("tim_khach", {"khach": []})
-        trip, step = [{"chuyen": [{"so_cont": "TESU2000201", "khach": "KHACH B", "tien_chuyen_vnd": "3300000"}]}], ("tim_container", {"so": "TESU2000201"})
-        self.assertEqual(gate.unfound("Cont TESU2000201 của KHACH B, giá 3.300.000 đ. Không thấy Zorbax.", trip, [step]), [])
-        self.assertTrue(gate.unfound("Zorbax còn nợ 3.300.000 đ. Cho biết mã HTH.", trip, [step]))
-        self.assertTrue(gate.unfound("Cont TESU2000202 giá 3.300.000 đ. Không thấy Zorbax.", trip, [("tim_container", {"so": "TESU2000202"})]))
+    def test_the_drivers_amount_is_answered_but_not_as_the_unclear_names(self):
+        search, fleet, amount = ("tim_khach", {"ten": "tư"}), ("doi_xe", {}), "{t2.tai_xe.0.so_du_vnd}"
+        for name, out in self.both("tài xế tư ứng bao nhiêu", search, fleet, said=f"Tài xế Tư còn {amount}."):
+            with self.subTest(name):
+                self.assertEqual(out.body, "Tài xế Tư còn 5.000 đ.")
+        for said in (f"Công nợ Zorbax: {amount}.", f"Zorbax:\n- Ứng {amount}\nCho biết mã HTH.", f"Zorbax ứng {amount}. Cho biết mã HTH."):
+            for name, out in self.both("zorbax còn bao nhiêu", ("tim_khach", {"ten": "zorbax"}), fleet, said=said):
+                with self.subTest(name, said=said):
+                    self.assertEqual(out.body, base.AGAIN)
+        (_missed, seen), _held = self.hermes("zorbax còn bao nhiêu", ("tim_khach", {"ten": "zorbax"}), fleet)
+        self.assertNotIn("cong_no_bang_ke_vnd", seen)   # số của cả công ty
 
     def test_a_picture_whose_payer_has_no_book(self):
         said = "Ảnh ghi TRAN VAN ZET chuyển {t1.so_tien_vnd}. Chưa thấy sổ nào tên này, tiền này của khách nào?"

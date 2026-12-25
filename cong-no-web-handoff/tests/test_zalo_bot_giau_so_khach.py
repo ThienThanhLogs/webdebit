@@ -109,7 +109,7 @@ class HiddenTests(Case):
         for order in ((SEARCH, ("danh_sach_khach", {})), (("danh_sach_khach", {}), SEARCH)):
             at = f"t{order.index(('danh_sach_khach', {})) + 1}"
             for draft in (f"{{{at}.khach.0.ten}} còn nợ {{{at}.khach.0.no_vnd}}.", "Còn nợ 350.000.000 đ.", f"Còn nợ {{{at}.tong_no_khop_vnd}}.",
-                          f"[[ke {at}.khach]] {{ten}}: {{no_vnd}}", f"Các khách nợ:\n[[bang {at}]]"):
+                          f"[[ke {at}.khach]] {{ten}}: {{no_vnd}}", f"Các khách nợ:\n[[bang {at}]]", f"Các khách nợ:\n[[bang {at} | no_vnd>=1]]"):
                 with self.subTest(order=order[0][0], draft=draft):
                     out, _said = self.answer(*(tool_use(call) for call in order), final(draft), final(AGAIN), pictures=True)
                     self.assertEqual((out.outcome, out.body, out.bang), ("answered", AGAIN, None))
@@ -158,10 +158,10 @@ class HiddenTests(Case):
                 self.assertEqual(held.viec, [])
 
     def test_no_draft_receipt_for_the_owner_of_a_typed_container(self):
-        """Dòng số cont người hỏi gõ vẫn đọc được, nhưng tên khách chưa rõ thì chưa soạn phiếu cho chủ cont đó."""
+        """Số cont người hỏi gõ không nói chủ cont là khách chưa rõ kia."""
         seen, held = self.hermes("ghi phiếu thu 5 triệu cho 907 chuoi, cont TESU2000201", SEARCH, ("tim_container", {"so": "TESU2000201"}),
                                  ("phieu_thu_nhap", {"khach": "t2.chuyen.0", "so_tien": "5000000"}))
-        self.assertEqual((seen[-1]["loi"], held.viec), ("chua_chon_so", []))
+        self.assertEqual(("loi" in seen[-1], held.viec), (True, []))
 
     def test_what_was_made_before_the_failed_search_is_not_sent(self):
         for name, out in self.both("ghi phiếu thu 5 triệu cho 907 chuoi", LIST, SCREEN, DRAFT, BUTTON, SEARCH):
@@ -331,17 +331,20 @@ class OpenTests(Case):
             gate.seen("tim_khach", result)
         self.assertEqual((gate.shut, list(gate.missing([], []))), (True, ["907 chuoi"]))
 
-    def test_a_name_that_is_a_container_a_driver_or_a_book_number_was_found(self):
-        """Model tìm "TESU2000201", "Tư", "9" như tên khách trước: không ra, nhưng số cont, tài xế, mã sổ đó đã tra được thì trả lời bình thường."""
-        gate = model.BookGate("cont TESU2000201, tai xe Tu, so 9 bao nhieu")
-        for ten in ("TESU2000201", "Tư", "9"):
+    def test_a_name_that_is_a_driver_or_a_book_number_was_found(self):
+        """Model tìm "Tư", "9" như tên khách trước: không ra, nhưng tài xế, mã sổ đó đã tra được thì trả lời bình thường."""
+        gate = model.BookGate("tai xe Tu, so 9 bao nhieu")
+        for ten in ("Tư", "9"):
             gate.asked_name({"ten": ten}, [])
             gate.seen("tim_khach", {"khach": []})
-        self.assertEqual(list(gate.missing([], [])), ["TESU2000201", "Tư", "9"])
-        looked = [("tim_container", {"so": "TESU2000201"}), ("doi_xe", {}), ("no_khach", {"khach_id": 9})]
-        found = [{"chuyen": [{"container": "TESU2000201", "gia_vnd": "1000"}]}, {"tai_xe": [{"ten": "Tài xế Tư", "luong_vnd": "2000"}]}, {"khach_id": 9, "ten": "KHACH B"}]
+        self.assertEqual(list(gate.missing([], [])), ["Tư", "9"])
+        looked = [("doi_xe", {}), ("no_khach", {"khach_id": 9})]
+        found = [{"tai_xe": [{"ten": "Tài xế Tư", "luong_vnd": "2000"}]}, {"khach_id": 9, "ten": "KHACH B"}]
         self.assertEqual(gate.missing(found, looked), {})
-        self.assertEqual(list(gate.missing(found[:1], [("tim_container", {"so": "TESU2000202"})])), ["TESU2000201", "Tư", "9"])   # cont model tự đặt
+        gate = model.BookGate("sổ 5, 907 sầu riêng nợ bao nhiêu")
+        gate.asked_name({"ten": "907 sầu riêng"}, [])
+        gate.seen("tim_khach", {"khach": []})
+        self.assertEqual(gate.missing([{"khach_id": 5, "ten": "HTH907 SAU RIENG"}], [("no_khach", {"khach_id": 5})]), {})
 
     def test_a_search_that_is_not_a_name_closes_nothing(self):
         for question, words in (("tong no sau rieng bao nhieu", "sầu riêng"), ("khach sau rieng duong bo no bao nhieu", "khách sầu riêng đường bộ"),
@@ -438,11 +441,6 @@ class OpenTests(Case):
             with self.subTest(name):
                 self.assertEqual([draft["khach_id"] for draft in out.viec], [9])
                 self.assertEqual((out.man is not None, len(out.mo_them)), (True, 1))
-
-    def test_a_container_number_the_asker_typed_still_names_its_customer(self):
-        question = "907 chuoi cont TESU2000201 bao nhieu"
-        (_missed, seen), _held = self.hermes(question, SEARCH, ("tim_container", {"so": "TESU2000201"}))
-        self.assertEqual(seen["chuyen"][0]["tien_chuyen_vnd"], "3300000")
 
     def test_who_did_what_stays_when_a_staff_name_is_searched_as_a_customer(self):
         (_missed, seen), _held = self.hermes("nhan vien tu dang lam gi", ("tim_khach", {"ten": "tu"}), ("viec_da_lam", {}))
