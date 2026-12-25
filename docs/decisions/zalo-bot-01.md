@@ -777,7 +777,7 @@ hết ý hay là chữ hỏi nợ. Cũng không lấy mặt hàng bên kia dấu
 | Gõ mã kèm mặt hàng, cả 261 sổ (170 cặp) | Ra thẳng 155, không nhầm sổ nào, 15 hỏi lại; trước đây không cặp nào ra thẳng |
 | Tên hay mã kèm sáu kiểu câu "đưa", "nhận", "buổi", có dấu và không dấu (5.136 câu) | Không câu nào chắc hơn khi chỉ gõ tên hay mã đó |
 | Gõ tên sổ theo sáu cách | Không sổ nào nhầm thêm. Hai sổ đổi khi gõ cả tên lẫn mặt hàng: một nay hỏi lại, một vẫn hỏi lại nhưng gợi ý ít sổ hơn |
-| Tên có "dua", "nhan", "buoi" gõ không dấu, chữ sau không hỏi nợ ("TRUC DUA BAO NHIEU", "cong no truc dua thang nay") | Nay hỏi thừa một lần, lời hỏi còn nói chưa thấy đúng tên: phiên review đếm 13 trong 319 tên. Gõ có dấu hay thêm "no" thì trả lời luôn |
+| Tên có "dua", "nhan", "buoi" gõ không dấu, chữ sau không hỏi nợ ("TRUC DUA BAO NHIEU", "cong no truc dua thang nay") | Nay hỏi thừa một lần, lời hỏi còn nói chưa thấy đúng tên: phiên review đếm 13 trong 319 tên. Gõ có dấu, hay thêm "no bao nhieu" ngay sau tên, thì trả lời luôn |
 | 1.185 cuộc hỏi Hermes còn lưu | 31 cuộc có lần tìm rỗng, chỉ câu này sau đó mở một sổ chưa ai xác nhận; 84 cuộc có lần tìm chưa chắc, không cuộc nào mở sổ ngoài kết quả: chặn không vướng câu thường |
 | Hỏi bằng bộ cũ (Sonnet 5.5), 28 câu qua ba lượt | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
 
