@@ -50,7 +50,7 @@ from . import (
 )
 from .budget import Budget
 from .config import User
-from .cong_chon_so import CLOSED, CLOSED_NOTE, BookGate
+from .cong_chon_so import CLOSED, BookGate
 from .nguon_dan import _clock as _clock  # chân câu trả lời, dời sang nguon_dan.py
 from .nguon_dan import cited as cited
 from .nguon_dan import footer as footer
@@ -223,6 +223,18 @@ def books_said(footer: str) -> str:
     return "\n".join(out)
 
 
+def open_turns(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[tuple[str, str]]:
+    """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác, hay nó của người khác trong
+    nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi."""
+    kept, waiting = [], True
+    for asked, said in reversed(history):
+        mine = asker is None or asked.startswith(f"[{asker}] ") or asked.endswith(FOLLOW_MARK)
+        if said or (mine and waiting):
+            kept.append((asked, said))
+        waiting = waiting and not (said and mine)
+    return kept[::-1]
+
+
 def said_in_turn(result: Answer) -> str | None:
     """Câu đáp lưu vào ngữ cảnh của kênh chữ: thân câu trả lời kèm sổ đã tra, không kèm số tiền của chân. Lượt hỏng (`cuoc.UNANSWERED`) là
     chuỗi rỗng, kể cả khi đã dựng ảnh bảng; None thì không giữ lượt."""
@@ -358,6 +370,7 @@ class Answerer:
         `pictures`: kênh chỉ chữ nhưng gửi được ảnh: danh sách khách thành ảnh bảng (`out.bang`, `anh_bang`).
         `extra`: kết quả kênh đã có trước (ảnh kèm đã đọc, `doc_anh`), đứng trước các sổ tra sẵn; kênh đã tự báo bước của chúng."""
         started = self.clock()
+        history = open_turns(history, who)
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
         base = self.link_base if link_base is None else link_base
         ctx = tools.Context(self.api, user, now=started, link_base=base, docs_root=self.docs_root)
@@ -452,7 +465,7 @@ class Answerer:
             screen, screen_args, drafts, opens = still_open(gate, results, screen, screen_args, drafts, opens)
             draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, question=typed(question, history))
+            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, unclear=gate.unclear)
             problems = unread + problems + missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(listed, draft) if not problems else ""
@@ -476,8 +489,8 @@ class Answerer:
 def retry_note(problems: list[str]) -> str:
     """Lượt trả lại model khi bộ kiểm số chặn bản nháp (một lần)."""
     return ("Bộ kiểm số chặn bản nháp: " + "; ".join(problems) + ". Viết lại: mọi số tiền phải là chỗ trống {tN.truong_vnd} trỏ tới "
-            "kết quả công cụ có thật; nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó. Nhắc lại tên hay mã người hỏi gõ thì chép nguyên văn "
-            "trong ngoặc kép.")
+            "kết quả công cụ có thật; nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó. Tìm chưa ra sổ thì chỉ nói chưa thấy tên đó (chép "
+            "nguyên văn tên người hỏi gõ, trong ngoặc kép) và hỏi lại, không nêu số tiền nào.")
 
 
 def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], calls: int,
@@ -535,14 +548,9 @@ def still_open(gate: BookGate, results: list[dict], screen: dict | None, screen_
             [item for item, book in linked if book is None or not gate.closed_to(int(book.group(1)))])
 
 
-def typed(question: str, history: list[tuple[str, str]] | tuple) -> str:
-    """Mọi câu người hỏi đã gõ trong ngữ cảnh này: "còn tháng trước" vẫn nói về mã gõ ở câu trước."""
-    return "\n".join([*(asked for asked, _said in history), question])
-
-
-def check_draft(draft: str, results: list[dict], *, screen: bool = False, question: str = "") -> tuple[str, list[str]]:
+def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclear: list[str] | tuple = ()) -> tuple[str, list[str]]:
     """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số. `screen`: có màn hay ảnh bảng đi kèm, nên "còn lại"
-    là số khách không lên bảng, không tính theo các khách kể trong chữ. `question`: các câu người hỏi đã gõ (`typed`), để mã họ gõ được nhắc lại trong ngoặc kép."""
+    là số khách không lên bảng, không tính theo các khách kể trong chữ. `unclear`: tên tìm chưa ra sổ (`BookGate.unclear`), được nhắc lại."""
     if not draft:
         return "", ["empty_draft"]
     if not screen:
@@ -550,18 +558,13 @@ def check_draft(draft: str, results: list[dict], *, screen: bool = False, questi
     try:
         text, spans = verify.fill(draft, results)
     except verify.FillError as error:
-        return "", [f"cho_trong_sai {error}", *_closed(results)]
-    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, question)]
+        return "", [f"cho_trong_sai {error}"]
+    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, unclear)]
     problems += mixed_books(draft, results)
-    closed = _closed(results)   # đã đóng thì câu đúng là hỏi lại khách nào: không bắt trích một số
-    if not problems and not closed and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
+    asking = any(CLOSED in result for result in results)   # đã đóng thì câu đúng là hỏi lại khách nào: không bắt trích một số
+    if not problems and not asking and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
         problems.append("chua_trich_so")
-    return text, problems + closed if problems else []
-
-
-def _closed(results: list[dict]) -> list[str]:
-    """Bản nháp bị chặn khi có kết quả đã đóng (`BookGate.keep`): nói rõ vì sao, để lượt viết lại hỏi lại chứ không tìm số khác."""
-    return [f"chua_ro_so ({CLOSED_NOTE})"] if any(CLOSED in result for result in results) else []
+    return text, problems
 
 
 def _has_money_field(node: object) -> bool:

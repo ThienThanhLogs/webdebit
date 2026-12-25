@@ -115,7 +115,7 @@ class HiddenTests(Case):
     def test_the_sent_back_draft_says_to_ask_which_customer(self):
         for draft in ("Còn nợ {t1.khach.0.no_vnd}.", "Còn nợ 350.000.000 đ."):   # chỗ trống không còn, số không còn nguồn
             _out, sent_back = self.answer(tool_use(LIST), tool_use(SEARCH), final(draft), final(AGAIN))
-            self.assertIn("chua_ro_so", sent_back)
+            self.assertIn("Tìm chưa ra sổ", sent_back)
 
     def test_asking_whose_debt_is_the_answer(self):
         """Câu hỏi lại có chữ "nợ" mà không có số nào: là câu đúng, gửi luôn, không bắt model trích một số."""

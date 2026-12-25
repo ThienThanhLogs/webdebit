@@ -41,20 +41,25 @@ class BookGate:
         self.sure: set[int] = set()    # sổ `tim_khach` tìm ra chắc, hay câu hỏi đã nêu
         self.name = ""                 # tên của lần `tim_khach` gần nhất, đủ chữ người hỏi gõ
         self.shut = False              # có một tên khách chưa rõ sổ nào: số của khách khác đóng
+        self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
+        self._looking = ""             # tên của lần tìm đang chạy; rỗng khi model tự đặt tên
 
     def asked_name(self, args: object, rows: list[dict]) -> object:
         """Tham số của `tim_khach` với đủ chữ người hỏi gõ về khách (`chon_so.widen`), mã sổ người hỏi vừa xác nhận
         (`agreed`), hay dấu model tự sửa tên (`typed`): sổ tìm ra khi đó phải hỏi lại."""
+        self._looking = ""
         if not isinstance(args, dict) or not isinstance(args.get("ten"), str):
             return args
         name = args["ten"]
-        self.name = chon_so.widen(self.raw, name, rows)
+        self.name = name
         last = next((turn for turn in reversed(self.history) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
         picked = chon_so.agreed(self.raw, name, rows, *last)
         if picked is not None:
             return {"ten": name, tools.AGREED: picked}
         heard = chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
-        return {"ten": self.name[:100], **({} if heard else {tools.GUESSED: True})}
+        self.name = chon_so.widen(self.raw, name, rows)[:100]
+        self._looking = self.name if heard else ""
+        return {"ten": self.name, **({} if heard else {tools.GUESSED: True})}
 
     def seen(self, name: str, result: dict) -> None:
         if name != "tim_khach":
@@ -67,6 +72,7 @@ class BookGate:
         self.unsure = True
         from_list = MANY.search(chon_so.without_name(self.raw, self.name)) and not chon_so.typed(self.name, self.raw)   # model tra tên nó thấy trong danh sách
         self.shut = self.shut or (chon_so.is_name(self.name) and not from_list)
+        self.unclear += [self._looking] if self._looking else []
         books = [{"id": row["khach_id"], "name": row.get("ten"), "commodity": row.get("mat_hang"), "transport_mode": row.get("van_chuyen")}
                  for row in rows]
         named = [row for row in rows if row.get("ten") and f" {tools.fold(row['ten'])} " in f" {self.question} "]

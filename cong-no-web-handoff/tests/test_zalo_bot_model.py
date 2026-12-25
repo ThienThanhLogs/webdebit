@@ -125,6 +125,24 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(model.books_said(out.footer), "Sổ đã nói: Khách A (sổ 7) · số hiện tại")
         self.assertNotIn("350", model.books_said(out.footer))
 
+    def test_a_name_that_matches_no_ledger_is_said_back_but_never_with_an_amount(self):
+        """Chạy cả vòng: bộ kiểm chỉ biết tên nào tìm chưa ra qua cổng chọn sổ, nên đứt một mắt nối là câu thành "Chưa chắc"."""
+        ask, look = "951 chuoi còn nợ bao nhiêu", tool_use(("tim_khach", {"ten": "951 chuoi"}), ("danh_sach_khach", {"toi_da": 1}))
+        out = self.answer(FakeClient(look, final('Không có sổ nào khớp "951 chuối".')), ask)
+        self.assertEqual((out.outcome, out.body, out.problems), ("answered", 'Không có sổ nào khớp "951 chuối".', []))
+        other = '"951 chuối" còn nợ {t2.khach.0.no_vnd}.'
+        client = FakeClient(look, final(other), final(other))
+        self.assertEqual(self.answer(client, ask).outcome, "not_sure")
+        self.assertIn("không nêu số tiền nào", client.requests[-1]["messages"][-1]["content"])
+
+    def test_a_failed_question_already_left_behind_is_not_shown_as_waiting(self):
+        client = FakeClient(final("Bạn hỏi khách nào?"), final("Bạn hỏi khách nào?"))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                  link_base="https://web.example", clock=lambda: NOW)
+        for history, waits in (([("khách A nợ?", ""), ("khách B nợ?", "đáp")], False), ([("khách B nợ?", "đáp"), ("khách A nợ?", "")], True)):
+            answerer.answer(ADMIN, "tháng trước thì sao", history)
+            self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
+
     def test_typed_number_is_sent_back_once_then_fixed(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách nợ 351.000.000 đ."), final("Khách nợ {t1.no_vnd}."))
         out = self.answer(client)

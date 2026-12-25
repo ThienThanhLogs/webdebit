@@ -194,33 +194,42 @@ class CheckTests(unittest.TestCase):
             with self.subTest(draft=draft):
                 self.assertEqual(codes(draft), want)
 
-    def test_a_code_the_asker_typed_can_be_quoted_back(self):
-        """25/12/2026, WeChat: bot muốn nói không thấy tên khách, bị bắt ở chính mã người hỏi gõ (mã ở đây là giả)."""
-        ask = "951 chuoi còn nợ bao nhiêu"
-        for draft in ('Không có sổ nào khớp "951 chuoi".', "Không có sổ nào khớp “951 chuối”.", "Không có sổ nào khớp «951».",
-                      'Chưa tra được công nợ của "951 chuối".', 'Câu "951 chuoi còn nợ bao nhiêu" chưa rõ sổ nào.'):
+    def test_month_and_day_of_a_range_must_exist(self):
+        for draft in ("Tuần này 21–25/13.", "Tuần này 30–32/12.", "Tuần này 0–5/12."):
             with self.subTest(draft=draft):
-                self.assertEqual([p.code for p in verify.check_text(draft, [], RESULTS, ask)], [])
-                self.assertEqual(codes(draft), ["unknown_number"])   # không có trong câu hỏi thì vẫn chặn
+                self.assertEqual(codes(draft), ["unknown_number"])
 
-    def test_the_question_never_vouches_for_an_amount(self):
-        """Người hỏi gõ một con số không làm nó thành số có nguồn: chỉ mã nhắc lại nguyên văn mới qua."""
-        for ask, draft, want in (("Khách A nợ 900 đúng không", "Khách A còn nợ 900.", ["unknown_number"]),
-                                 ("Khách A nợ 900 đúng không", "Đúng, khách A nợ 900 đúng như bạn nói.", ["unknown_number"]),
-                                 ("Khách A nợ 900 đúng không", 'Khách A còn nợ "900".', ["unknown_number"]),
-                                 ("Khách A nợ 900 đúng không", 'Đúng là "khách A nợ 900".', ["unknown_number"]),
-                                 ("Khách A nợ khoảng 900 đúng không", 'Khách A nợ "khoảng 900".', ["unknown_number"]),
-                                 ("Khách A nợ hơn 900 à", 'Khách A nợ "hơn 900".', ["unknown_number"]),
-                                 ("951 chuối nợ sao", "Không có sổ nào khớp 951 chuối.", ["unknown_number"]),   # không ngoặc kép
-                                 ("Khách A nợ 900 triệu à", 'Khách A nợ "900 triệu".', ["unknown_amount"]),
-                                 ("Khách A nợ 900 đ à", "Khách A nợ «900 đ».", ["unknown_amount"]),
-                                 ("Khách A nợ 7.654.321 à", 'Khách A nợ "7.654.321".', ["unknown_number"]),
-                                 ("951 chuối nợ sao", 'Khách A nợ 951, tên "951 chuối".', ["unknown_number"]),
-                                 ("951 chuối nợ sao", 'Không có sổ nào khớp "952 chuối".', ["unknown_number"]),
-                                 ("1951 chuối nợ sao", 'Không có sổ nào khớp "951 chuối".', ["unknown_number"]),
-                                 ("hôm nay thu đủ 3 phiếu không", "Hôm nay không đủ 3.", ["unknown_number"])):
-            with self.subTest(ask=ask, draft=draft):
-                self.assertEqual([p.code for p in verify.check_text(draft, [], RESULTS, ask)], want)
+    def said(self, draft, *unclear, results=RESULTS):
+        text, spans = verify.fill(draft, results)
+        return [problem.code for problem in verify.check_text(text, spans, results, unclear)]
+
+    def test_a_name_the_search_could_not_settle_can_be_quoted_back(self):
+        """25/12/2026, WeChat: bot muốn nói không thấy tên khách, bị bắt ở chính mã người hỏi gõ (mã ở đây là giả)."""
+        for draft in ('Không có sổ nào khớp "951 chuoi".', "Không có sổ nào khớp “951 chuối”.", "Có 2 sổ khớp «951»: {t2.rows.0.ten}, {t2.rows.1.ten}.",
+                      'Chưa tra được công nợ của "951 chuối".'):
+            with self.subTest(draft=draft):
+                self.assertEqual(self.said(draft, "951 chuoi"), [])
+                self.assertEqual(self.said(draft), ["unknown_number"])          # tìm ra chắc, hay chưa tìm: vẫn chặn
+                self.assertEqual(self.said(draft, "952 chuoi"), ["unknown_number"])
+
+    def test_a_quoted_name_never_travels_with_an_amount(self):
+        """Phiên review 25/12/2026: tìm không ra "951 chuối" mà câu ghép tên đó với nợ của khách khác thì người đọc không thể biết."""
+        for draft in ('"951 chuối" còn nợ {t2.rows.0.no_vnd}.', 'Không có sổ "951 chuối". {t2.rows.0.ten} còn nợ {t2.rows.0.no_vnd}.',
+                      'Không có sổ "951 chuối".\nTổng nợ: {t1.tong_no_vnd}.', '"951 chuối" còn nợ khoảng 350 triệu.'):
+            with self.subTest(draft=draft):
+                self.assertEqual(self.said(draft, "951 chuoi"), ["unknown_number"])
+        self.assertIn("unknown_number", self.said('"951 chuối" còn nợ \'350.000.000 đ\'.', "951 chuoi"))
+
+    def test_only_the_searched_name_is_vouched_for(self):
+        """Số người hỏi gõ không thành số có nguồn, kể cả trong ngoặc kép: chỉ chữ của tên vừa tìm mới qua."""
+        for draft, want in (('Khách mẫu đang thiếu "900" tr.', ["unknown_number"]), ('Khách mẫu đang thiếu "900".', ["unknown_number"]),
+                            ('Chưa rõ sổ "khách mẫu 900".', ["unknown_number"]), ("Không có sổ nào khớp 951 chuối.", ["unknown_number"]),
+                            ('Không có sổ nào khớp "1951 chuối".', ["unknown_number"]), ('Khách mẫu 951, tên "951 chuối".', ["unknown_number"]),
+                            ('Khách mẫu còn nợ "951".', ["unknown_number"]), ('Khách mẫu thiếu "951".', ["unknown_number"]),
+                            ('Khách mẫu: "951" tr.', ["unknown_number"]), ('Khách mẫu: "951"k.', ["unknown_number"]),
+                            ('Khách mẫu nợ "951 triệu".', ["unknown_amount"]), ('Khách mẫu: "951" triệu.', ["unknown_number", "amount_in_words"])):
+            with self.subTest(draft=draft):
+                self.assertEqual(self.said(draft, "khách mẫu", "951 chuoi"), want)
 
     def test_every_bad_number_is_reported_in_text_order(self):
         _text, problems = run("Khách A nợ 999.999 đ và khách B nợ 7 triệu.")

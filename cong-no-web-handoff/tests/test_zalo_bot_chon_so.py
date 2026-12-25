@@ -225,6 +225,20 @@ class PaidIsNotCoconutTest(unittest.TestCase):
         self.assertEqual((set(found), sure), ({15, 16}, False))
         self.assertFalse(search(model.BookGate("951 xoài", failed), "951 xoài")[1])   # câu mới nói mặt hàng không sổ nào có
 
+    def test_the_gate_remembers_only_unsettled_names_the_asker_typed(self):
+        """Bộ kiểm số chỉ cho nhắc lại các tên này (`verify._echoes`)."""
+        failed = [("951 chuối còn nợ bao nhiêu", "")]
+        for question, history, name, want in (("500 chuoi nợ nhiêu", (), "500 chuoi", ["500 chuoi"]),      # không sổ nào
+                                              ("951 nợ nhiêu", (), "951", ["951"]),                        # nhiều sổ
+                                              ("951 chuối nợ nhiêu", (), "951 chuối", []),                 # chắc một sổ
+                                              ("500 chuoi nợ nhiêu", (), "501 chuoi", []),                 # model tự sửa mã
+                                              ("951", [("500 chuối nợ sao", "")], "500 chuối", ["500 chuối"]),   # gõ ở câu trước
+                                              ("951", failed, "951", ["951"])):
+            with self.subTest(question=question, name=name):
+                gate = model.BookGate(question, history)
+                search(gate, name)
+                self.assertEqual(gate.unclear, want)
+
     def test_a_ledger_named_with_plain_letters_is_still_found_by_its_whole_name(self):
         rows = [book(1, "KEPO -DUA 949", None, "Dừa"), book(2, "KEPO - SR", None, "Sầu riêng")]
         self.assertEqual([(row["id"], sure) for found, sure in [chon_so.find("KEPO -DUA 949", rows)] for row, _, _ in found], [(1, True)])
