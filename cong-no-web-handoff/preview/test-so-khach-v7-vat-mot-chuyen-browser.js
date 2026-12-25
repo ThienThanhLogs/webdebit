@@ -2,7 +2,7 @@
  * dòng, tính lại, dòng sổ gốc, Lịch sử, debit note, máy chủ từ chối. Máy chủ giả (cùng luật với SQL), dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, reload, settled, viewMonth } = require('./so-khach-v7-browser-world');
+const { clock, withPage, reload, settled, viewMonth } = require('./so-khach-v7-browser-world');
 const V4 = { ...require('./debit-note-config-thu.js'), template: 'v4' };
 
 // Tháng 9 tính VAT 8% trên đơn giá: chuyến web 11 (50.000.000), chuyến web 12 (50.000.000), dòng sổ gốc 22 (90.000.000 + 3.000.000).
@@ -72,6 +72,25 @@ test('Máy chủ từ chối: ô về số cũ và sổ nói chuyến nào chưa
   await menu(page).first().click();
   await settled(page);
   assert.match(await page.locator('body').innerText(), /Chưa lưu lệnh bỏ VAT của \S+: Tháng này sổ không tính VAT/);
+}, withVat));
+
+test('Còn phiếu thu chưa rõ kết quả: bấm bỏ VAT thì sổ nói phải Thử lại trước, không im lặng; số giữ nguyên, không gửi gì', async () => withPage(async ({ page, world }) => {
+  await viewMonth(page, '2026-09');
+  const entry = page.locator('.entry-drawer');
+  await page.locator('.entry-open').click();
+  await entry.locator('.receipt-date').fill(`${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`);
+  await entry.locator('.receipt-amount').fill('5000000');
+  await entry.locator('.receipt-amount').press('Enter');
+  await page.route('**/api/v7/receipts', route => route.abort(), { times: 1 });
+  await entry.locator('.receipt-save').click();
+  await entry.locator('.entry-retry').waitFor();
+  await entry.locator('.entry-close').click();
+  await entry.waitFor({ state: 'hidden' });
+  await rightClick(page, 'trip-11');
+  await menu(page).first().click();
+  await page.locator('.book-status', { hasText: 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(await read(page, 'trip-11'), ['4.000.000', '54.000.000']);
+  assert.deepEqual(sent(world), []);
 }, withVat));
 
 test('Lịch sử nói VAT và Thành tiền trước → sau', async () => withPage(async ({ page }) => {

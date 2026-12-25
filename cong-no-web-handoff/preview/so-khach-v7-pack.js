@@ -3795,7 +3795,7 @@ const SoKhachV7Ctx = (() => {
     resolvableSheetFields: ['core', 'giá trị', 'sheet', 'cột lệch Sheet được lấy theo Sheet'],
     moneyText: ['core', 'hàm', 'edit entry', 'chữ gõ vào → chuỗi VND nguyên (qua model)'],
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Ghi chú của khung Ghi phiếu thu → { reference }'],
-    showNotice: ['core', 'hàm', 'ask cols copy edit entry fee images month offset paycell pin price ps sheet view', 'băng thông báo trên sổ'],
+    showNotice: ['core', 'hàm', 'act ask cols copy edit entry fee images month offset paycell pin price ps sheet view', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
     redraw: ['core', 'hàm', 'edit images month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
@@ -5338,7 +5338,7 @@ globalThis.LichSuCau = (() => {
  * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
   'use strict';
-  const { root, api, model, escape } = ctx;
+  const { root, api, model, escape, showNotice } = ctx;
   const picked = new Set();   // dòng đang tích: "trip:12", "legacy:5", "adjustment:3", theo thứ tự tích
   const DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   const TRASH = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -5391,7 +5391,10 @@ globalThis.LichSuCau = (() => {
     const fields = { target: { [web ? 'trip_id' : 'legacy_row_id']: Number(id) }, skip: !row.vat_skip };
     const label = `${fields.skip ? 'lệnh bỏ' : 'lệnh tính lại'} VAT của ${(row.current ?? row).container || 'phí lẻ'}`;
     return { label: fields.skip ? 'Không tính VAT chuyến này' : 'Tính lại VAT chuyến này', icon: fields.skip ? 'void' : 'plus', act: 'row-vat',
-      run: api.tracked(async () => { await api.quick('rowVat', fields, { patch: data => model.patchRowVat(data, fields), label }); }) };
+      run: api.tracked(async () => {
+        try { await api.quick('rowVat', fields, { patch: data => model.patchRowVat(data, fields), label }); }
+        catch (error) { showNotice(error.message); }   // hàng đợi không nhận (còn lệnh chưa rõ kết quả, đang ghi giá đã dán)
+      }) };
   }
 
   // ---- Danh sách việc của một dòng: việc thêm, sửa trước; việc làm mất dòng khỏi tổng ở nhóm cuối ----

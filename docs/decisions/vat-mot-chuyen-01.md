@@ -32,7 +32,10 @@ Không dùng phụ phí âm để trừ VAT: nợ ra đúng nhưng debit note v�
 
 Đã code 25/12/2026, migration `2026-12-25-v7-vat-mot-chuyen.sql`. ĐÃ CHỐT điểm 1–6; người dùng đồng ý bản chạy ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). CHƯA TRIỂN KHAI; còn chờ một phiên riêng review vì đổi cách tính tiền.
 
-Giới hạn: mỗi lần một chuyến; điện thoại chỉ xem.
+Giới hạn:
+- Mỗi lần một chuyến; điện thoại chỉ xem.
+- Máy không biết VAT đã được trừ tay. Chuyến có phụ phí Giảm trừ hay điều chỉnh âm để bù VAT mà bấm bỏ VAT nữa thì nợ giảm hai lần: xóa khoản bù trước rồi mới bỏ VAT.
+- Dấu bỏ VAT đi theo chuyến. Xóa chuyến rồi nhập lại thì là chuyến mới, có VAT như tháng đó, phải bấm lại.
 
 - [ ] Kiểm lại 2027-01-15: đếm trên `hao` (chỉ đọc) số chuyến đã bỏ VAT (`vat_skip_rev`), trên bao nhiêu sổ; không ai dùng thì đề xuất bỏ.
 
