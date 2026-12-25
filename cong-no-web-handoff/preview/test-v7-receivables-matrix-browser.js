@@ -421,6 +421,8 @@ async function withMatrix(options, fn) {
   } finally { await browser.close(); app.close(); }
 }
 const names = page => page.locator('#heat-body td.khach a').allInnerTexts();
+// Hỏi thẳng trang. `page.url()` là bản sao phía Playwright, có lúc tới chậm vài ms sau history.replaceState (đo trên Linux: 1/250 lượt).
+const address = page => page.evaluate(() => location.href);
 
 test('NT-01: đi sang Sổ khách rồi Back về đúng năm, bộ lọc, thứ tự và ô đang mở; cả khi lọc tên còn một khách', async () => {
   const detail = month => month === `${last}-02-01` ? monthDetail(month, { outstanding_vnd: '-4150000', charges_vnd: '52350000', received_vnd: '56500000', opening: true }) : monthDetail(month);
@@ -457,9 +459,9 @@ test('NT-01: đi sang Sổ khách rồi Back về đúng năm, bộ lọc, thứ
     assert.equal(await page.locator('#drawer').isHidden(), true);
     // Đóng ngăn kéo rồi tải lại: không tự mở lại ô.
     await page.locator('.cell-btn').first().click();
-    assert.match(page.url(), /thang=1/);
+    assert.match(await address(page), /thang=1/);
     await page.keyboard.press('Escape');
-    assert.doesNotMatch(page.url(), /thang=/);
+    assert.doesNotMatch(await address(page), /thang=/);
   });
 });
 
@@ -470,7 +472,7 @@ test('NT-01: dòng vừa xem không còn khớp thì báo, giữ bộ lọc; s�
     await open('?mh=' + encodeURIComponent('Chuối · cảng') + '&khach=1&thang=1');
     assert.match(await page.locator('#seen-gone').innerText(), /^Mẫu An Phát vừa xem không còn khớp bộ lọc đang chọn\. Bộ lọc giữ nguyên\. Mở sổ khách ›$/);
     assert.deepEqual([await page.locator('#commodity').inputValue(), await page.locator('#drawer').isHidden(), await page.locator('#heat-body tr.focus').count()], ['Chuối · cảng', true, 0]);
-    assert.doesNotMatch(page.url(), /khach=|thang=/);
+    assert.doesNotMatch(await address(page), /khach=|thang=/);
     await page.locator('#only-open').check();
     assert.equal(await page.locator('#seen-gone').isHidden(), true, 'đổi bộ lọc thì bỏ câu báo');
     // Ngăn kéo đang mở: bấm Làm mới thì cả ô lẫn phép tính theo số mới; khách hết số dư thì đóng và báo.
@@ -533,7 +535,7 @@ test('NT-04: mặc định vẫn đủ khách mọi năm; lọc theo năm gồm 
   assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`Có số dư năm ${last}`));
   await page.locator('#only-year').check();
   assert.deepEqual(await names(page), ['Mẫu Hòa Bình', 'Mẫu Bình Minh', 'Mẫu Cửu Long']);
-  assert.match(page.url(), new RegExp(`nam=${last}.*trong-nam=1`));
+  assert.match(await address(page), new RegExp(`nam=${last}.*trong-nam=1`));
   await page.locator('#year-next').click();
   await page.waitForFunction(year => document.querySelector('#year-cur').textContent === String(year), currentYear);
   assert.equal((await names(page)).length, 5, 'đổi năm thì lọc theo năm mới');
@@ -553,7 +555,7 @@ test('AUDIT-UX-1217: mở từ Tổng quan với đúng các khách đang lọc 
   assert.equal((await names(page)).length, 2);
   await page.locator('#only-clear').click();
   assert.equal((await names(page)).length, 6);
-  assert.doesNotMatch(page.url(), /ds=|nhom=/);
+  assert.doesNotMatch(await address(page), /ds=|nhom=/);
   await open('?ds=1;drop&nhom=x');
   assert.equal((await names(page)).length, 6);
 }));
@@ -626,7 +628,7 @@ test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các �
   assert.equal(await page.locator('#heat-foot tr').count(), 0);
   assert.doesNotMatch(await page.locator('#recon').innerText(), /✓|Khớp/);
   await page.locator('#filter-clear').click();
-  assert.deepEqual([(await names(page)).length, await page.locator('#find').inputValue(), await page.locator('#commodity').inputValue(), new URL(page.url()).search], [6, '', '', '']);
+  assert.deepEqual([(await names(page)).length, await page.locator('#find').inputValue(), await page.locator('#commodity').inputValue(), new URL(await address(page)).search], [6, '', '', '']);
   // Ô lọc khớp như ô Tìm kiếm ở menu: chữ Hán, không dấu, tên khác của khách, mã sổ.
   for (const [text, want] of [['東亞', ['Mẫu Đông Á 東亞']], ['CUU LONG', ['Mẫu Cửu Long']], ['ttx', ['Mẫu Tân Thành']], ['6', ['Mẫu Bình Minh']]]) {
     await page.locator('#find').fill(text);

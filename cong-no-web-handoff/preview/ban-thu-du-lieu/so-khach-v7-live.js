@@ -75,17 +75,20 @@ const oldWithVat = row => { const { vat_vnd: tax = null, amount_vnd: total } = {
 const oldTotal = row => oldWithVat(row).total;
 const oldShown = row => ({ ...row, vat_vnd: oldWithVat(row).vat_vnd });
 
-// Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu.
+// Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu; còn nợ của
+// từng tháng là phần mọi phiếu chưa trả tới, tháng cũ trước.
 function months() {
-  let prior = 0n;
+  let prior = 0n, paid = book.receipts.filter(r => r.voided_by_event == null).reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
   return allMonths.map(month => {
     const charges = [...book.trips.map(withVat).map(t => [t.month, t.amount_vnd]), ...book.legacy.map(t => [t.month, oldTotal(t)])]
       .filter(([key]) => key === month).reduce((s, [, amount]) => s + BigInt(amount ?? 0), 0n);
     const received = book.receipts.filter(r => r.voided_by_event == null && `${r.date.slice(0, 7)}-01` === month)
       .reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
     const end = prior + charges - received;
+    const covered = paid < charges ? paid : charges;
+    paid -= covered;
     const row = { month, prior_months_vnd: String(prior), charges_vnd: String(charges), received_vnd: String(received),
-      end_of_month_vnd: String(end), outstanding_vnd: '0' };
+      end_of_month_vnd: String(end), outstanding_vnd: String(charges - covered) };
     prior = end;
     return row;
   });
@@ -152,7 +155,17 @@ BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
 const company = (name, row, account) => ({ name, company: `${name.toUpperCase()} CO.,LTD`, rows: [row, row + 5], shipper: '', invoice: '', bank: '',
   header: { name: `${name.toUpperCase()} CO.,LTD`, address: `${row} Đường Thử, Phường Thử, TP. Hồ Chí Minh`, tax_id: `00000000${row}`, tel: null, email: null },
   accounts: account ? [{ id: `tk-${row}`, currency: 'USD', beneficiary: `${name.toUpperCase()} CO.,LTD`, address: null, bank: 'NGAN HANG THU - CHI NHANH THU', bank_address: null, account, swift: 'THUTVNVX' }] : [] });
-BanThu.on('GET', '/api/v7/debit-note/config', () => ({ config: { template: 'v4', show_place_cn: true, fees: {}, payment: {},
+BanThu.on('GET', '/api/v7/debit-note/config', () => ({ config: { template: 'v4', show_place_cn: true, payment: { account_label_en: 'USD Account', account_label_cn: '美元账号' },
+  fees: { LUMP_SUM: { en: 'Unit price', cn: '单价', width: 78 },
+    STORAGE: { en: 'Storage', cn: '早装产生费用', width: 76 },
+    TRUCKING: { en: 'Trucking', cn: '拼柜', width: 68 },
+    GENSET: { en: 'Generator / electricity fee', cn: '发电机/电费', width: 129 },
+    OVERSTAY: { en: 'Overstay', cn: '押车', width: 68 },
+    HC_FEE: { en: 'HC fee', cn: '卫生证', width: 62 },
+    CANCELLATION: { en: 'Cancellation fee', cn: '取消订柜费', width: 104 },
+    AMENDMENT: { en: 'AMD fee', cn: '改单费', width: 68 },
+    INSURANCE: { en: 'Insurance', cn: '保险', width: 72 },
+    OTHER: { en: 'Other fees', cn: '其他费用', width: 76 } },
   company: { name: 'CONG TY THU CO.,LTD', address: '1 Duong Thu, Phuong Thu, Ho Chi Minh City, Vietnam', tax_id: '0000000001', tel: null, email: 'thu@example.test' } } }));
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: true, read_at: new Date(Date.now() - 1800000).toISOString(), counts: {},
   accounts: [{ id: 'tk-vnd', label: 'VND', currency: 'VND', beneficiary: 'CONG TY THU', address: null, bank: 'NGAN HANG THU', bank_address: null, account: '000111222', swift: null, title: '', lines: [] }],
@@ -202,7 +215,16 @@ BanThu.on('POST', '/api/v7/marks/images', body => {
   pictures.push({ id, content_type: body.content_type, data_base64: body.data_base64 });
   return { image_id: id };
 });
-BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
+// Ảnh chứng từ đính trong bản thử: giữ trong trang, tải lại trang là hết.
+const proofs = [];
+BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: proofs.map(({ id, pid, content_type }) => ({ id, pid, content_type, sha256: '' })) }));
+BanThu.on('GET', '/api/v7/receipt-image', (_, query) => proofs.find(row => row.id === Number(query.get('id'))));
+BanThu.on('GET', '/api/v7/receipt-images/find', () => ({ matches: [] }));
+BanThu.on('POST', '/api/v7/receipts/images', body => {
+  proofs.push({ id: 900 + proofs.length, pid: body.pid, content_type: body.content_type, data_base64: body.data_base64 });
+  book.version += 1;
+  return { image: { id: proofs.at(-1).id, pid: body.pid }, duplicates: [], version: book.version };
+});
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
 BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
   ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
@@ -235,11 +257,11 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
 });
-// Sửa ngày, hình thức, ghi chú tại ô của phiếu (PHIEU-ROI-O-01): đổi ngày sang tháng khác thì phiếu theo tháng mới.
+// Sửa phiếu tại ô (PHIEU-ROI-O-01) và trong hộp Sửa phiếu thu (SUA-PHIEU-01): đổi ngày sang tháng khác thì phiếu theo tháng mới, đổi số tiền thì nợ theo số mới.
 BanThu.on('POST', '/api/v7/receipts/meta', body => {
   const row = book.receipts.find(item => item.pid === body.pid);
   if (!row) throw BanThu.fail(422, 'RECEIPT_NOT_FOUND', 'Không tìm thấy phiếu.');
-  for (const key of ['date', 'method']) if (body[key]) row[key] = body[key];
+  for (const key of ['date', 'method', 'amount_vnd']) if (body[key]) row[key] = body[key];
   if (body.reference !== undefined) row.reference = String(body.reference ?? '').trim() || null;
   row.allocations = receipt(row.id, row.date, row.amount_vnd).allocations;
   book.version += 1;
