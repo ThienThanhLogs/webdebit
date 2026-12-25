@@ -59,13 +59,14 @@ test('chạy thật một lượt trên file mẫu: thoát mã 1, summary.json c
     const sample = path.join(dir, 'test-mau.js');
     fs.writeFileSync(sample, [
       "const { test } = require('./boc.js');",
-      "test('xanh', () => {});",
+      // Lượt đo không được đứng chờ lượt test: --test-timeout tính cả lúc chờ (LUOT-TEST-01).
+      "test('xanh', () => { if (!process.env.WEBDEBIT_CO_LUOT) throw new Error('sẽ phải chờ lượt'); });",
       "test('đỏ', () => { throw new Error('hỏng thật'); });",
       "test('bỏ qua', { skip: true }, () => {});",
     ].join('\n'));
     const out = path.join(dir, 'out');
     // Bỏ NODE_TEST_CONTEXT: còn biến này thì `node --test` con tưởng mình nằm trong test khác và không chạy file nào.
-    const { NODE_TEST_CONTEXT: _inTest, ...env } = process.env;
+    const { NODE_TEST_CONTEXT: _inTest, WEBDEBIT_CO_LUOT: _place, ...env } = process.env;
     const run = spawnSync(process.execPath, [path.join(__dirname, 'flaky-repeat.js'), '--rounds', '1', '--out', out, sample],
       { cwd: ROOT, encoding: 'utf8', env: { ...env, FLAKY_LABEL: 'mẫu' } });
     assert.equal(run.status, 1, run.stdout + run.stderr);
