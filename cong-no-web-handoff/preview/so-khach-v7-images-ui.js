@@ -29,9 +29,9 @@
     if (!data || data.version === loadedVersion) return;
     loadedVersion = data.version;
     if (fromEarly) { fromEarly = false; return; }
-    loadList();
+    api.track(loadList());
   };
-  if (early) loadList(early);
+  if (early) api.track(loadList(early));
   async function loadList(first = null) {
     try {
       const url = `/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`;
