@@ -759,7 +759,8 @@ các câu Zalo là 8 giây), và sổ do model tự chọn. Claude nêu ba nguy�
    ghi mặt hàng hay cảng/bộ thì hỏi lại, kèm các sổ mang mã đó. "CÔNG NỢ", "NỢ BAO NHIÊU" ở hai đầu không tính vào tên: câu gõ chữ hoa thì
    model đưa cả câu vào làm tên.
 2. **Tìm chưa chắc thì không sổ nào được chọn.** `BookGate` trước đây bỏ qua kết quả rỗng, nên model lấy một sổ trong danh sách nợ rồi trả lời
-   như đã chắc. Nay sau một lần tìm rỗng hay chưa chắc, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu;
+   như đã chắc. Nay sau một lần tìm rỗng hay chưa chắc, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu
+   (từ 26/12/2026: sổ người hỏi gõ mã, tên có trong câu hỏi không đủ, xem mục dưới);
    sổ đã đưa ra để hỏi thì chặn tới hết câu đó, kể cả khi lần tìm sau ra chắc (thà hỏi thừa một lần).
    Kết quả rỗng cũng trả `can_chon` = true, vì lời dặn của bot coi false là "đã chắc, trả lời luôn".
 3. **Hỏi nợ thì chỉ nói nợ.** Kỹ năng Hermes `no-mot-khach` còn câu mẫu "nợ → quá hạn → lần trả cuối", trái mục [Siêu gọn](#siêu-gọn--đã-chốt-12122026).
@@ -837,50 +838,41 @@ Claude báo chỗ còn hở ở mục [Tìm không ra tên thì hỏi lại](#t�
 được số của khách đó ngay trong danh sách nợ. Đề xuất: tìm tên không ra thì giữ lại số của khách khác, trừ câu hỏi về nhiều khách. Người dùng: **"Fix both"** (lỗi này
 và bộ kiểm số chặn mã người hỏi gõ, đã sửa ở điểm 1 mục ngay trên). Cách làm là của Claude.
 
-1. **Có tên khách chưa rõ sổ nào thì mọi kết quả của câu bỏ dòng của sổ chưa ai chọn** (`BookGate.keep`), kể cả kết quả tra trước lần tìm đó và phép tính từ
-   chúng. Danh sách nợ đóng cả số tổng, vì lọc còn một khách thì số tổng là số của khách đó. Số tổng của công ty, các sổ đưa ra để hỏi, sổ đã rõ trong cùng
-   câu, và chuyến của số cont người hỏi gõ thì giữ nguyên. Bỏ ở kết quả chứ không chặn từng đường: chỗ trống, số gõ tay, dòng máy in, ảnh, màn đều
-   lấy số từ đó. Công cụ thêm sau này tự đóng theo mã sổ trong dòng.
-2. **Phiếu thu nháp, màn, nút mở làm trước lần tìm đó** được soát lại lúc gửi (`model.still_open`): chỉ còn của sổ đã rõ.
-3. **Câu hỏi về nhiều khách không đóng** ("khách nào", "top 5", "ai còn nợ"…), khi đủ hai điều: tên model tìm nằm trong một danh sách đã tra ở câu đó, và người
+Ba bản đầu bị phiên review riêng chặn, mỗi lần vì một câu mà luật đọc chữ chưa nghĩ tới. Claude dừng vá, trình người dùng ngày 26/12/2026: bỏ hai lối tắt là nguồn của
+các lỗi đó (mở sổ vì câu hỏi có tên nó; vẫn dùng số cả công ty khi còn tên chưa rõ), đổi lại câu hỏi gộp thì bot hỏi tên trước rồi mới nói tổng công ty. Người dùng:
+**"Remove both"**. Luật hiện hành:
+
+1. **Sổ chỉ mở khi lần tìm ra chắc, hay người hỏi gõ mã sổ** (`BookGate`). Tên sổ có trong câu hỏi không đủ: chỉ có sổ Tuấn dừa mà hỏi "Tuấn chuối", "Tuấn Kiệt" là hỏi
+   khách khác; "bao nhiêu" có chữ BAO, "công nợ" có chữ CONG. Model thêm chữ hay đưa cả "anh Tuấn" thì bot hỏi lại một lần.
+2. **Còn một tên khách chưa rõ thì chỉ dùng số của sổ đã chắc** (`BookGate.keep`). Kết quả khác đóng nguyên cả kết quả, kể cả số tổng của công ty, kết quả tra trước lần tìm đó và
+   phép tính từ chúng. Không bỏ từng dòng: bỏ dòng thì dòng còn lại dồn lên, màn trỏ "dòng đầu" hiện số của khách khác, màn đã ghim thì tra lại đủ mọi khách. Giữ: các sổ để
+   hỏi lại, đội xe, ai làm gì, tài liệu, việc làm web, ảnh người hỏi gửi, chuyến của số cont người hỏi gõ. Công cụ thêm sau này mặc định đóng (`cong_chon_so.OPEN`).
+3. **Phiếu thu nháp, màn, nút mở làm trước lần tìm đó** được soát lại lúc gửi (`model.still_open`): chỉ còn của sổ đã chắc.
+4. **Câu hỏi về nhiều khách không đóng** ("khách nào", "top 5", "ai còn nợ"…), khi đủ hai điều: tên model tìm nằm trong một danh sách đã tra ở câu đó, và người
    hỏi không gõ tên ấy, kể cả gõ gần đúng. "Lần trả gần nhất", "ai phụ trách khách X" vẫn là hỏi một khách. "Khách nào nợ nhiều hơn 907 chuối" thì đóng: chưa
    biết 907 là ai thì chưa so được.
-4. **Chữ nào là tên khách: một luật chung (`ten_khach.py`).** Bỏ hết lời hỏi, mặt hàng, cảng/bộ mà còn thừa chữ thì chữ đó là tên. So có dấu khi người hỏi gõ có
+5. **Chữ nào là tên khách: một luật chung (`ten_khach.py`).** Bỏ hết lời hỏi, mặt hàng, cảng/bộ mà còn thừa chữ thì chữ đó là tên. So có dấu khi người hỏi gõ có
    dấu, và chữ dễ nhầm chỉ tính trong cả cụm: "tuần này", "nhiều nhất" là lời hỏi, còn Tuấn, "tuan", Nhật là tên. Không chắc thì coi là tên: đoán thừa thì bot
    hỏi lại, đoán thiếu thì bot đưa số của khách khác.
-5. **Còn tên chưa ra mà câu trả lời có số tiền** (nợ của khách khác đã rõ, tổng công ty) thì câu phải nói tên đó chưa ra hay hỏi sổ nào, và không số tiền nào
-   đọc ra là của tên đó (`ten_chua_ra.py`). Một số tiền thuộc về tên ở cùng vế; không có thì tên nhắc gần nhất phía trước. "KHACH B còn nợ 5 triệu. SAO có 2 sổ: …,
-   bạn hỏi sổ nào?" là đúng. Sai thì trả lại model một lần, vẫn sai thì "Chưa chắc số này". Số đọc từ ảnh thì được đứng cạnh tên người chuyển có trong ảnh,
-   trừ khi câu nói người đó còn nợ số ấy.
-6. **Danh sách rỗng vì đã đóng không phải là "không có ai":** màn có sẵn (`man_co_san`) nói chưa dùng được và hỏi tên, không nói "không khách nào lỡ hẹn".
-7. **Người hỏi gõ thêm một chữ tên mà sổ gần giống không có thì là khách khác** (`ten_khach.typed_extra`): hỏi "Tuấn Kiệt" mà chỉ có sổ TUAN thì sổ TUAN không mở,
-   danh sách cũng đóng. Chữ dư do model tự thêm, cách xưng hô ("anh Tuấn"), mặt hàng, viết liền hay viết rời thì vẫn là khách đó. Tên chỉ trùng một mẩu của câu
-   (HIEU trong "nhiêu", CONG trong "công nợ") thì không phải người hỏi gõ.
+6. **Câu vừa có khách đã rõ vừa có tên chưa ra** thì tên đứng gần mỗi số tiền nhất phải là tên khách đã rõ, và câu phải nhắc tới tên chưa ra (`ten_chua_ra.py`). "KHACH B còn nợ
+   5 triệu. SAO có 2 sổ: …, bạn hỏi sổ nào?" là đúng; "SAO và KHACH B nợ 5 triệu", "Không thấy SAO. Còn nợ 5 triệu" thì không. Chỉ nhận chỗ đã rõ, không đoán số đó của ai.
+   Sai thì trả lại model một lần, vẫn sai thì "Chưa chắc số này". Số đọc từ ảnh được đứng cạnh tên người chuyển có trong ảnh, trừ khi câu nói người đó còn nợ số ấy.
+7. **Kết quả đã đóng không phải là "không có ai":** màn có sẵn (`man_co_san`) nói chưa dùng được và hỏi tên, không nói "không khách nào lỡ hẹn".
 8. **Kết quả đọc ảnh giữ cho câu sau** (`man_truoc.keep`), dù các kết quả khác đã đóng: ảnh không lưu, bỏ đi thì người hỏi phải gửi lại ảnh.
 
-Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
+Đo trên `hao` ngày 26/12/2026 trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
 
 | Phép đo | Kết quả |
 | --- | --- |
-| Hỏi một mã không có, gọi 8 công cụ theo 12 cách, trước rồi sau lần tìm, đếm tên và mã sổ khác trong kết quả | Nhiều nhất 78 chỗ trước khi đóng, sau khi đóng 0 ở cả 24 lần |
-| 408 tên của 261 sổ có được nhận là tên khách | Đủ 408 |
-| 1.194 câu Hermes còn lưu, 82 câu có lần tìm chưa chắc | Năm câu có thêm công cụ nhiều khách: ba câu "nợ nhiều nhất" vẫn mở; một câu thử của Claude và một câu chạy lại thiếu ngữ cảnh thì đóng |
-| 185 câu trả lời đã lưu có tìm khách, soát lại bằng điểm 5 | Bị chặn một câu, là câu chạy lại thiếu ngữ cảnh ở trên |
+| Hỏi tên từng sổ (263 sổ) kèm một mặt hàng sổ đó không có | Bản trước mở sổ ở 215 câu; nay không câu nào mở nhầm |
+| Gõ tên trơn, và tên kèm mặt hàng, cảng/bộ, cả 263 sổ (526 câu) | 465 câu ra thẳng, bản trước 470. Năm câu nay hỏi lại một lần vì còn sổ khác cũng có đủ chữ đó, hay nhãn sổ lặp mặt hàng |
+| Hỏi một mã không có rồi gọi từng công cụ nhiều khách | Không kết quả nào còn ô tiền, trừ đội xe (tiền tài xế) |
+| Chạy lại 1.194 câu Hermes còn lưu, 185 câu có tìm khách | 69 câu còn tên chưa rõ. Không câu nào mất số tổng công ty; một câu không chạy lại được vì mã trang danh sách đã hết hạn |
+| Hỏi thử tám câu bằng model thật | Sai mặt hàng, "anh X", tên có hai sổ: hỏi lại. Hỏi gộp tổng công ty: hỏi tên trước. Tổng nợ, khách nợ nhiều nhất: trả lời như cũ. Hai khách, một tên lạ: nợ của khách đã rõ và hỏi tên kia |
 
-**Phiên review 25/12/2026 chặn bản đầu, đã sửa trước khi merge.** Bản đầu nhận tên khách bằng danh sách chữ thường gặp đã bỏ dấu, chỉ thử với tên các sổ đang có.
-Tên chưa có sổ nào mới là tên phải đóng: Tuấn, Thắng, Nhật, Bảo bỏ dấu thành "tuần", "tháng", "nhất", "bao" nên danh sách nợ vẫn mở. Bản đầu cũng coi mọi câu có
-chữ "nhất" là hỏi nhiều khách, làm sổ đã tìm ra chắc bị đóng khi một lần tìm sau gợi ý lại nó, và để `[[ke]]` in lại cả danh sách khi kết quả đang có chỉ còn sổ
-đã chọn. Nay có test cho cả lớp tên người, có dấu và không dấu.
+Các lỗi phiên review và máy đọc riêng trên PR tìm ra, nay đều có test: tên người bỏ dấu trùng chữ thường gặp (Tuấn, Thắng, Nhật, Bảo); câu có chữ "nhất" bị coi là hỏi nhiều khách; sổ đã
+chắc bị đóng vì một lần tìm sau gợi ý lại nó; `[[ke]]` in lại cả danh sách; tên dài hơn một sổ có thật; mặt hàng khác; màn đã ghim và màn dựng trước lần tìm.
 
-Bản sửa đầu của điểm 5 lại chặt quá: thấy tên chưa ra ở gần một số tiền là chặn, nên câu nêu đúng nợ của khách đã rõ rồi hỏi lại khách kia cũng bị bỏ số (máy đọc riêng
-trên PR, dựng lại được). Nay xét số đó của ai.
-
-Dòng có tên khách mà mã sổ rỗng (khách trên booking chưa khớp sổ nào, ở báo cáo tháng) cũng bỏ; chạy lại trên `hao` ngày 26/12 mới lộ ra.
-
-Phiên review vòng hai chặn vì điểm 7: hỏi khách có tên dài hơn một sổ có thật thì bot đưa nợ của sổ tên ngắn. Đo lại trên `hao` (chỉ đọc) sau khi sửa: 261 sổ, thêm một
-chữ lạ vào tên thì không sổ nào mở và danh sách đóng hết; gõ đúng tên theo ba kiểu thì mở đúng 662 lần như trước, không mất lần nào. Chưa chặn được: model chỉ tìm
-"Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng).
-
-Còn lại: số của mặt hàng hay tháng chỉ có một khách vẫn hiện, không kèm tên. `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền. Cổng chỉ chạy khi
-model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu
+Còn lại: model chỉ tìm "Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng). `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền. Cổng chỉ
+chạy khi model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu
 nêu một khách, và cả hai có sẵn mã sổ.

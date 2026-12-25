@@ -1,0 +1,149 @@
+"""Còn một tên khách chưa rõ thì bot chỉ dùng số của khách đã chắc (người dùng chốt 26/12/2026, "Remove both"): câu hỏi có tên một sổ không tự mở
+sổ đó, và số tổng của cả công ty cũng đóng. Các ca lấy từ phiên review vòng ba của PR 1186 và máy đọc riêng trên GitHub. Dữ liệu giả."""
+
+import json
+import unittest
+from unittest import mock
+
+import test_zalo_bot_giau_so_khach as base
+from test_zalo_bot_tools import DATA
+from zalo_bot import cong_chon_so, ghim, model, tools
+
+BOOKS = [{"id": 9, "name": "TUAN", "status": "active", "commodity": "Dừa", "transport_mode": "bộ"}, {"id": 7, "name": "HTH907", "status": "active", "commodity": "Sầu riêng"},
+         {"id": 8, "name": "BAO", "status": "active", "commodity": "Dừa"}, {"id": 6, "name": "CONG", "status": "active", "commodity": "Dừa"}]
+LOST, FOUND, DEBT = ("tim_khach", {"ten": "zorbax"}), ("tim_khach", {"ten": "khach b"}), ("no_khach", {"khach_id": 9})
+TOTAL = "1234567890"   # tổng nợ công ty trong DATA
+BOTH = "khach b va zorbax no bao nhieu"
+
+
+def debt(ident):
+    return ("no_khach", {"khach_id": ident})
+
+
+class NameInTheQuestionTest(base.Case):
+    """Lần tìm chưa chắc thì sổ không mở chỉ vì câu hỏi có tên nó."""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.dict(DATA, {"/api/v7/customers": {"customers": BOOKS}})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_book_of_other_goods_is_not_opened(self):
+        """Chỉ có sổ TUAN dừa mà hỏi "Tuấn chuối": là sổ khác, dù tên TUAN có trong câu hỏi."""
+        for question, name, ident in (("Tuấn chuối còn nợ bao nhiêu", "Tuấn chuối", 9), ("Tuấn chuối còn nợ bao nhiêu", "Tuấn", 9), ("hth907 chuoi con no bao nhieu", "hth907 chuoi", 7),
+                                      ("Tuấn cảng còn nợ bao nhiêu", "Tuấn cảng", 9), ("ghi phiếu thu 5 triệu cho Tuấn chuối", "Tuấn chuối", 9), ("Tuấn dưa hấu còn nợ bao nhiêu", "Tuấn dưa hấu", 9)):
+            with self.subTest(question=question, name=name):
+                (found, seen, draft), held = self.hermes(question, ("tim_khach", {"ten": name}), debt(ident), ("phieu_thu_nhap", {"khach": "t1.khach.0", "so_tien": "5000000"}))
+                self.assertEqual((found["can_chon"], seen.get("loi"), "loi" in draft, held.viec), (True, "chua_chon_so", True, []))
+                self.assertTrue(held.gate.shut)
+
+    def test_a_book_named_like_a_word_of_the_question_is_not_opened(self):
+        """BAO nằm trong "bao nhiêu", CONG trong "công nợ": model lấy tên đó ở danh sách thì vẫn là sổ model tự chọn."""
+        for question, name, ident in (("zorbax con bao nhieu", "BAO", 8), ("cong no zorbax con khong", "CONG", 6), ("tuan nay zorbax tra chua", "TUAN", 9)):
+            with self.subTest(question=question):
+                (_list, _lost, _found, seen), held = self.hermes(question, base.LIST, LOST, ("tim_khach", {"ten": name}), debt(ident))
+                self.assertEqual(seen.get("loi"), "chua_chon_so")
+                self.assertEqual([row for row in held.results if "no_vnd" in row], [])
+
+    def test_the_same_book_opens_when_the_search_is_certain(self):
+        for question, name, ident in (("Tuấn dừa còn nợ bao nhiêu", "Tuấn dừa", 9), ("tuan con no bao nhieu", "TUAN", 9), ("907 sau rieng no bao nhieu", "907 sau rieng", 7), ("sổ 9 nợ bao nhiêu", "sổ 9", 9)):
+            with self.subTest(question=question):
+                (_found, seen), held = self.hermes(question, ("tim_khach", {"ten": name}), debt(ident))
+                self.assertEqual((seen.get("loi"), seen.get("khach_id"), held.gate.closed_to(ident)), (None, ident, False))
+
+
+class CompanyTotalTest(base.Case):
+    def test_no_total_of_the_company_while_a_name_is_unclear(self):
+        """Trước hay sau lần tìm, công cụ nào không phải của khách đã chắc cũng không còn số tiền nào."""
+        for name, args in base.MANY:
+            for order in ((LOST, (name, args)), ((name, args), LOST)):
+                with self.subTest(name=name, args=args, first=order[0][0]):
+                    seen, held = self.hermes("tổng nợ công ty và zorbax nợ bao nhiêu", *order)
+                    at = order.index((name, args))
+                    self.assertNotIn("loi", seen[at])
+                    self.assertIn(cong_chon_so.CLOSED, held.results[at])
+                    self.assertFalse(model._has_money_field(held.results[at]), held.results[at])
+
+    def test_a_tool_the_gate_does_not_know_is_closed(self):
+        gate, results, recipe = model.BookGate("zorbax còn nợ bao nhiêu"), [], []
+        gate.asked_name({"ten": "zorbax"}, [])
+        for name, result in (("tim_khach", {"khach": [], "can_chon": True}), ("no_cuoi_thang", {"thang": [{"tong_vnd": TOTAL}]}), ("cong_cu_moi", {"trang": "Mới", "x_vnd": TOTAL}),
+                             ("bao_cao_thang", {"theo_khach": [{"owner": "KHACH LA", "book_id": None, "booking": 5}], "tong": 9})):   # khách trên booking chưa khớp sổ nào
+            gate.keep(name, {}, result, results, recipe)
+        self.assertEqual([sorted(result) for result in results[1:]], [["da_dong"], ["da_dong", "trang"], ["da_dong"]])
+
+    def test_a_result_of_the_certain_customer_stays_without_the_total_of_the_company(self):
+        seen, held = self.hermes(BOTH, FOUND, DEBT, LOST, ("bang_thu", {"khach_id": 9, "thang": "2026-11"}))
+        self.assertEqual((held.results[1]["khach_id"], held.results[1]["no_vnd"]), (9, "0"))
+        self.assertEqual(seen[-1]["khach_id"], 9)
+        self.assertIn("phieu_cua_khach", seen[-1])
+        self.assertNotIn("tong_thang", seen[-1])   # tiền thu cả công ty trong tháng
+        (_lost, _found, day), _held = self.hermes(BOTH, LOST, FOUND, ("bang_thu", {"khach_id": 9, "ngay": "2026-11-02"}))
+        self.assertFalse(model._has_money_field(day), "một ngày là của mọi khách, dù có mã sổ trong tham số")
+
+    def test_a_later_certain_search_does_not_open_what_was_closed(self):
+        """Một lần tìm chưa ra thì đóng tới hết câu, thà hỏi thừa một lần (như sổ đã đưa ra để hỏi, chốt 25/12/2026); sổ tìm ra chắc thì vẫn trả lời."""
+        question = "khach b no bao nhieu, ca cong ty bao nhieu"
+        seen, held = self.hermes(question, ("tim_khach", {"ten": "khach zeta b"}), FOUND, DEBT, ("tong_quan", {}))
+        self.assertEqual((seen[2].get("khach_id"), cong_chon_so.CLOSED in held.results[-1]), (9, True))
+        seen, held = self.hermes(question, FOUND, DEBT, ("tong_quan", {}))
+        self.assertIn(TOTAL, json.dumps(seen[-1]))
+
+    def test_the_total_alone_and_the_list_of_debtors_do_not_change(self):
+        for question, calls in (("tổng nợ công ty bao nhiêu", (("tong_quan", {}),)), ("khách nào nợ nhiều nhất", (("tong_quan", {}), ("tim_khach", {"ten": "Khách A"}))),
+                                ("tổng nợ sầu riêng bao nhiêu", (("tim_khach", {"ten": "sầu riêng"}), ("tong_quan", {})))):
+            with self.subTest(question=question):
+                _seen, held = self.hermes(question, *calls)
+                self.assertIn(TOTAL, json.dumps(held.results))
+
+    def test_the_bot_asks_for_the_name_before_giving_the_total(self):
+        for name, out in self.both("zorbax nợ bao nhiêu, và tổng nợ công ty", LOST, ("tong_quan", {}), said="Không thấy Zorbax. Tổng nợ {t2.tong_no_vnd}."):
+            with self.subTest(name):
+                self.assertEqual((out.outcome, out.body), ("answered", base.AGAIN))
+        # Đội xe, tài liệu không phải số của một khách nào: vẫn trả lời.
+        seen, _held = self.hermes("nhân viên tu đang làm gì", ("tim_khach", {"ten": "tu"}), ("viec_da_lam", {}))
+        self.assertNotIn(cong_chon_so.CLOSED, seen[-1])
+
+
+class ScreenTest(base.Case):
+    """Máy đọc riêng trên GitHub, 25/12/2026: dòng còn lại dồn lên vị trí 0 nên màn trỏ vị trí 0 hiện số của khách khác."""
+
+    ROW = ("dung_man", {"loai": "the_so", "tieu_de": "Khách B", "o": [{"cho": "t3.phieu_huy.0.amount_vnd", "nhan": "Khách B trả"}]})
+    TOP = ("dung_man", {"loai": "the_so", "tieu_de": "Nợ nhiều nhất", "o": [{"cho": "t1.khach_no_nhieu_nhat.0.outstanding_vnd", "nhan": "Nợ nhiều nhất"}]})
+
+    def test_no_screen_is_made_or_pinned_from_a_list_of_many_customers(self):
+        for name, out in self.both("hôm nay khách b và zorbax trả bao nhiêu", FOUND, LOST, ("bang_thu", {}), self.ROW):
+            with self.subTest(name):
+                self.assertEqual((out.outcome, out.man), ("answered", None))
+                self.assertIsNone(ghim.recipe_of(out))
+
+    def test_a_screen_made_before_the_search_is_not_filled_with_another_row(self):
+        rows = [{"customer_id": 7, "name": "Khách A", "outstanding_vnd": "350000000"}, {"customer_id": 9, "name": "KHACH B", "outstanding_vnd": "5000000"}]
+        gate, results, recipe = model.BookGate("khách nào nợ nhiều nhất, so với khách b và zorbax"), [], []
+        gate.keep("tong_quan", {}, {"khach_no_nhieu_nhat": rows}, results, recipe)
+        for ten, found in (("khach b", {"khach": [{"khach_id": 9, "ten": "KHACH B"}], "can_chon": False}), ("zorbax", {"khach": [], "can_chon": True})):
+            gate.asked_name({"ten": ten}, [])
+            gate.keep("tim_khach", {"ten": ten}, found, results, recipe)
+        self.assertEqual(model.still_open(gate, results, {"tieu_de": "Nợ nhiều nhất"}, self.TOP[1], [], [])[:2], (None, None))
+        self.assertNotIn("outstanding_vnd", json.dumps(results))
+
+    def test_a_screen_of_the_certain_customer_can_still_be_pinned(self):
+        screen = ("dung_man", {"loai": "the_so", "tieu_de": "Nợ", "o": [{"cho": "t2.no_vnd", "nhan": "Còn nợ"}]})
+        for name, out in self.both(BOTH, FOUND, DEBT, screen, LOST):
+            with self.subTest(name):
+                self.assertIsNotNone(out.man)
+                recipe = ghim.recipe_of(out)
+                self.assertEqual((recipe.calls[1], recipe.screen_args), (DEBT, screen[1]))
+
+
+class ToolListTest(unittest.TestCase):
+    def test_every_tool_that_stays_open_carries_no_money_of_a_customer(self):
+        """Công cụ mới mặc định đóng; chỉ các công cụ này được giữ khi còn tên chưa rõ. Thêm vào đây thì phải xem nó có tiền của khách không."""
+        names = {tool.name for tool in tools.TOOLS}
+        self.assertEqual(cong_chon_so.OPEN & names, {"tim_khach", "doi_xe", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay",
+                                                     "nhat_ky_web", "viec_web", "nguoi_dung_web"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -322,7 +322,8 @@ class GateTest(unittest.TestCase):
                 self.assertTrue(gate.shut)
 
     def test_a_name_contained_in_another_book_is_not_a_choice(self):
-        """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi."""
+        """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi. Câu có đủ tên một sổ cũng vậy: sổ chỉ mở khi lần tìm ra
+        chắc (người dùng chốt 26/12/2026)."""
         rows = [{"khach_id": 7, "ten": "SAO", "mat_hang": "Sầu riêng", "van_chuyen": "CANG"},
                 {"khach_id": 8, "ten": "DUONG BO SAO 956", "mat_hang": "Sầu riêng", "van_chuyen": "BO"}]
         gate = model.BookGate("sao nợ bao nhiêu")
@@ -331,7 +332,10 @@ class GateTest(unittest.TestCase):
         self.assertTrue(gate.blocks("so_cont_khach", {"khach_id": 8}))
         gate = model.BookGate("DUONG BO SAO 956 nợ bao nhiêu")
         gate.seen("tim_khach", {"khach": rows, "can_chon": True})
-        self.assertEqual((gate.blocks("no_khach", {"khach_id": 7}), gate.blocks("no_khach", {"khach_id": 8})), (True, False))
+        self.assertEqual((gate.blocks("no_khach", {"khach_id": 7}), gate.blocks("no_khach", {"khach_id": 8})), (True, True))
+        gate = model.BookGate("DUONG BO SAO 956 nợ bao nhiêu")
+        gate.seen("tim_khach", {"khach": rows[1:], "can_chon": False})
+        self.assertFalse(gate.blocks("no_khach", {"khach_id": 8}))
 
     def test_gate_gives_the_tool_the_full_name_the_asker_typed(self):
         gate = model.BookGate("trúc chuối còn nợ bao nhiêu")

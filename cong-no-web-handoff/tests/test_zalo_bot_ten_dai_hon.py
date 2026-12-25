@@ -32,11 +32,16 @@ class LongerNameTest(Books):
                 self.assertNotIn("350000000", json.dumps([listed, held.results]))
                 self.assertTrue(held.gate.closed_to(9))   # phiếu nháp, màn, nút mở của sổ đó cũng không
 
-    def test_the_book_that_is_named_whole_stays_open(self):
-        """Chữ dư do model tự thêm thì vẫn là khách đó; người hỏi nêu đúng tên sổ thì sổ mở dù lần tìm chưa chắc."""
-        (_found, debt), held = self.hermes("Tuấn còn nợ bao nhiêu", ("tim_khach", {"ten": "Tuấn Kiệt"}), DEBT)
-        self.assertNotIn("loi", debt)
-        self.assertEqual(held.gate.missing(held.results, held.recipe), {})   # câu trả lời không phải nói "không thấy Tuấn Kiệt"
+    def test_only_a_certain_search_opens_the_book(self):
+        """Model tự thêm chữ, hay đưa cả cách xưng hô, thì bot hỏi lại; tìm đúng tên thì sổ mở. Câu trả lời không phải nói "không thấy Tuấn Kiệt"."""
+        for question, wrong in (("Tuấn còn nợ bao nhiêu", "Tuấn Kiệt"), ("anh Tuấn còn nợ bao nhiêu", "anh Tuấn")):
+            (_found, debt), held = self.hermes(question, ("tim_khach", {"ten": wrong}), DEBT)
+            self.assertEqual((debt.get("loi"), held.gate.shut), ("chua_chon_so", True))
+            (_found, debt), held = self.hermes(question, ("tim_khach", {"ten": "Tuấn"}), DEBT)
+            self.assertEqual((debt.get("khach_id"), held.gate.shut), (9, False))
+            held.gate.asked_name({"ten": wrong}, BOOKS)
+            held.gate.seen("tim_khach", {"khach": []})
+            self.assertEqual((held.gate.shut, held.gate.missing(held.results, held.recipe)), (False, {}))
 
     def test_a_name_searched_together_with_a_chosen_book_is_still_missing(self):
         """Lần tìm gộp hai khách ra sổ người hỏi đã nêu mã: khách kia vẫn chưa ra."""
@@ -65,8 +70,6 @@ class LongerNameTest(Books):
                                       ("tuan kiet", "TUAN", "tuankiet no bao nhieu"), ("Tuấn Kiêt", "TUAN", "Tuấn Kiệt nợ nhiêu"), ("Tuấn K", "TUAN", "Tuấn K nợ bao nhiêu"),
                                       ("Tuấn 907", "TUAN", "Tuấn 907 nợ bao nhiêu"), ("泛星二", "泛星", "泛星二欠多少")):
             self.assertTrue(ten_khach.typed_extra(name, known, question), (name, question))
-        (_found, debt), _held = self.hermes("anh Tuấn còn nợ bao nhiêu", ("tim_khach", {"ten": "anh Tuấn"}), DEBT)
-        self.assertNotIn("loi", debt)
 
     def test_a_name_made_of_question_words_was_not_typed(self):
         """CONG là chữ của "công nợ", BAO là chữ của "bao nhiêu"."""

@@ -16,8 +16,8 @@ IMAGE = tra_truoc.Lookup({}, PICTURE, doc_anh.NAME)
 KNOWN = "KHACH B còn nợ 5.000.000 đ"
 
 
-def check(text, *names, images=()):
-    return ten_chua_ra.check(text, {name: ten_khach.own_words(name) for name in names}, [ten_khach.own_words("KHACH B")], images)
+def check(text, *names, apart=()):
+    return ten_chua_ra.check(text, {name: ten_khach.own_words(name) for name in names}, [ten_khach.own_words("KHACH B")], apart)
 
 
 class WhoseAmountTest(unittest.TestCase):
@@ -25,15 +25,17 @@ class WhoseAmountTest(unittest.TestCase):
         for text in (f"{KNOWN}. SAO có 2 sổ: SAO (cảng), DUONG BO SAO. Bạn hỏi sổ nào?", f"{KNOWN}.\nSAO khớp 2 sổ:\n- SAO (cảng)\n- DUONG BO SAO\nCho biết sổ nào.",
                      f"SAO có 2 sổ:\n- SAO (cảng)\n- DUONG BO SAO\n{KNOWN}.", f"{KNOWN}. Còn SAO: sổ SAO (Dừa) hay DUONG BO SAO (Dừa)?",
                      f"SAO là SAO (cảng) hay DUONG BO SAO? {KNOWN}.", f"{KNOWN}, SAO thì có nhiều sổ: SAO (cảng), DUONG BO SAO.",
-                     "Tổng nợ công ty 5.000.000 đ. SAO có 2 sổ: SAO (cảng), DUONG BO SAO. Bạn hỏi sổ nào?", "KHACH B:\n- Còn nợ 5.000.000 đ\nSAO có 2 sổ, bạn hỏi sổ nào?",
-                     f"{KNOWN}. Không thấy SAO.", "Tổng nợ công ty 5.000.000 đ, còn SAO có 2 sổ, bạn hỏi sổ nào?", "SAO có 2 sổ: SAO (cảng), DUONG BO SAO.\nTổng nợ công ty 5.000.000 đ.",
-                     "Không thấy SAO.\nTổng nợ 5.000.000 đ.", "Không thấy SAO. Nợ sầu riêng là 5.000.000 đ.", 'Không thấy "Sáo". Tổng nợ 5.000.000 đ.', "没找到 SAO。KHACH B còn nợ 5.000.000 đ。",
+                     "KHACH B:\n- Còn nợ 5.000.000 đ\nSAO có 2 sổ, bạn hỏi sổ nào?",
+                     f"{KNOWN}. Không thấy SAO.", 
+                     f'Không thấy "Sáo". {KNOWN}.', "没找到 SAO。KHACH B còn nợ 5.000.000 đ。",
                      f"Chưa rõ SAO là sổ nào, còn {KNOWN}.", f"Chưa rõ ngày trả và không thấy SAO. {KNOWN}.", f"没查到 SAO。{KNOWN}。", f"查不到 SAO。{KNOWN}。", f"没有这个客户 SAO。{KNOWN}。",
                      f"Chưa tìm được SAO. {KNOWN}.", f"Không tìm được sổ của SAO. {KNOWN}.", f"SAO không có trong sổ. {KNOWN}.", f"Không có SAO trong sổ. {KNOWN}.",
-                     f"SAO chưa có trong danh sách. {KNOWN}.", f"SAO not found. {KNOWN}.", f"Chưa thấy SAO còn {KNOWN}.", "Không thấy SAO. Tháng 11 thu 5.000.000 đ.", "Tháng 11 thu 5.000.000 đ, chưa rõ SAO là sổ nào.",
-                     "Không thấy SAO. Tổng nợ 5.000.000 đ, quá hạn 2.000.000 đ.", "Không thấy SAO. Sầu riêng nợ 5.000.000 đ, quá hạn 2.000.000 đ.",
-                     "Thu 5.000.000 đ, của KHACH B, không phải SAO. Bạn hỏi sổ nào?", "Tổng nợ công ty 5.000.000 đ. SAO: chưa thấy.", f"Cannot find SAO. {KNOWN}.",
-                     "Tháng 11 thu 5.000.000 đ. SAO có 2 sổ: SAO (cảng), DUONG BO SAO. Bạn hỏi sổ nào?"):
+                     f"SAO chưa có trong danh sách. {KNOWN}.", f"SAO not found. {KNOWN}.", f"Chưa thấy SAO còn {KNOWN}.", 
+                     
+                     "Thu 5.000.000 đ, của KHACH B, không phải SAO. Bạn hỏi sổ nào?", f"Cannot find SAO. {KNOWN}.",
+                     f"{KNOWN} nhưng chưa thấy SAO.", f"{KNOWN} và không thấy SAO.", f"{KNOWN}, quá hạn 2.000.000 đ, chưa rõ ngày trả. SAO thì chưa thấy sổ.",
+                     "KHACH B:\n- Nợ: 5.000.000 đ\n- Quá hạn: 2.000.000 đ\n- Chưa có hẹn trả\n- Trả gần nhất 1.000.000 đ\n\nChưa tra ra SAO.", f"{KNOWN}. SAO không tra được.",
+                     f"{KNOWN}. SAO chưa tồn tại trong hệ thống.", f"{KNOWN}. No book matches SAO.", f"{KNOWN}. I don't see SAO."):
             with self.subTest(text=text):
                 self.assertEqual(check(text, "SAO"), [])
 
@@ -51,18 +53,26 @@ class WhoseAmountTest(unittest.TestCase):
                      "Không thấy SAO. Còn 5.000.000 đ.", "Không thấy SAO. Hiện 5.000.000 đ chưa trả.", "Không thấy SAO. Khách còn phải trả 5.000.000 đ.", "找不到 SAO。欠 5.000.000 đ。",
                      "SAO không có phiếu thu trong sổ, tổng nợ 5.000.000 đ.", "SAO chưa thấy phiếu nào của khách, tổng nợ 5.000.000 đ.", "Chưa rõ khách này trả khi nào, tổng nợ 5.000.000 đ.",
                      "SAO không có nợ quá hạn, tổng nợ 5.000.000 đ.", "SAO nợ lâu chưa? Tổng nợ 5.000.000 đ.", "SAO, tổng nợ 5.000.000 đ, phải không?",
-                     "5.000.000 đ, của SAO. Bạn hỏi sổ nào?", "Còn nợ 5.000.000 đ, chưa rõ SAO là sổ nào."):
+                     "5.000.000 đ, của SAO. Bạn hỏi sổ nào?", "Còn nợ 5.000.000 đ, chưa rõ SAO là sổ nào.",
+                     # hai tên một số tiền, và câu đảo thứ tự
+                     "SAO và KHACH B còn nợ 5.000.000 đ.", "KHACH B và SAO còn nợ 5.000.000 đ.", "KHACH B, SAO còn nợ 5.000.000 đ.", f"{KNOWN}. SAO cũng vậy, 5.000.000 đ.",
+                     # phiên review vòng ba: nợ không nói của ai, hay của "công ty", đọc ra là của tên chưa ra. Số của cả công ty lúc này đã đóng
+                     "SAO: toàn bộ nợ 5.000.000 đ. Cho biết mã HTH.", "SAO: công ty còn nợ 5.000.000 đ. Cho biết mã HTH.", "SAO: tất cả còn nợ 5.000.000 đ. Cho biết mã HTH.",
+                     "Khách này tổng nợ 5.000.000 đ. Cho mã HTH để xem chi tiết.", "Không thấy SAO. Khách này tổng nợ 5.000.000 đ.", "Không thấy SAO. Công ty này còn nợ 5.000.000 đ.",
+                     "Không thấy SAO. Công nợ: 5.000.000 đ.", "Không thấy SAO.\n- Còn nợ: 5.000.000 đ", "Tổng nợ 5.000.000 đ. Bạn cần xem chi tiết sổ nào?",
+                     "Tổng nợ 5.000.000 đ. Không có khách nào quá hạn.", "Không thấy SAO.\nTổng nợ công ty 5.000.000 đ.", "Tháng 11 thu 5.000.000 đ. SAO có 2 sổ, bạn hỏi sổ nào?",
+                     f"{KNOWN}. Chưa thấy sổ nào tên này. Khách này còn nợ 5.000.000 đ.", f"{KNOWN}. Không thấy SAO. Quá hạn 5.000.000 đ."):
             with self.subTest(text=text):
                 self.assertTrue(check(text, "SAO"))
 
     def test_the_amount_read_from_a_picture_may_stand_next_to_the_payer(self):
         ask = "Chưa thấy sổ nào tên này, tiền này của khách nào?"
-        self.assertEqual(check(f"Ảnh ghi TRAN VAN ZET chuyển 5.000.000 đ ngày 02/11/2026. {ask}", "TRAN VAN ZET", images=[PICTURE]), [])
-        self.assertEqual(check("Ảnh chuyển 5.000.000 đ cho Zorbax nhưng chưa thấy sổ này.", "Zorbax", images=[PICTURE]), [])
+        self.assertEqual(check(f"Ảnh ghi TRAN VAN ZET chuyển 5.000.000 đ ngày 02/11/2026. {ask}", "TRAN VAN ZET", apart=[PICTURE]), [])
+        self.assertEqual(check("Ảnh chuyển 5.000.000 đ cho Zorbax nhưng chưa thấy sổ này.", "Zorbax", apart=[PICTURE]), [])
         for text, name, images in ((f"TRAN VAN ZET còn nợ 5.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]), (f"TRAN VAN ZET chuyển 6.000.000 đ. {ask}", "TRAN VAN ZET", [PICTURE]),
                                    (f"Zorbax đã trả 5.000.000 đ. {ask}", "Zorbax", [PICTURE]), (f"TRAN VAN ZET chuyển 5.000.000 đ. {ask}", "TRAN VAN ZET", [])):
             with self.subTest(text=text):
-                self.assertTrue(check(text, name, images=images))
+                self.assertTrue(check(text, name, apart=images))
 
     def test_one_code_with_two_goods_needs_the_missing_goods_named(self):
         """Mã đã ra ở sổ sầu riêng, "907 chuối" thì chưa: phải nói đúng cái chưa ra."""

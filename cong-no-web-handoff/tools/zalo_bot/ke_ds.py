@@ -230,7 +230,7 @@ def _block(ctx: tools.Context, found: re.Match, results: list[dict], recipe: lis
     index, path = int(found.group(1) or found.group(3)) - 1, "khach" if picture else found.group(2).strip(".")
     if not 0 <= index < len(results):
         raise MarkError(f"không có kết quả t{index + 1}, chỉ có t1 tới t{len(results)}")
-    if cong_chon_so.CLOSED in results[index]:   # `rows_of` chạy lại công cụ nên sẽ in cả các dòng đã bỏ
+    if cong_chon_so.CLOSED in results[index]:   # `rows_of` chạy lại công cụ nên sẽ in lại đủ danh sách
         raise MarkError(f"t{index + 1} {cong_chon_so.CLOSED_NOTE}")
     if not isinstance(_at(results[index], path), list):
         raise MarkError(f"t{index + 1} không có danh sách {path}, chỉ có {', '.join(_lists(results[index])) or 'kết quả một dòng'}")
