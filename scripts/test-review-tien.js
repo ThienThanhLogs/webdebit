@@ -60,14 +60,9 @@ test("phán quyết: dấu mới nhất quyết, chưa cho qua hay mã tiền đ
 
 function repo(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-tien-"));
-  t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-    } catch {
-      // Windows có lúc còn giữ file object chỉ đọc của git; thư mục tạm để hệ điều hành dọn.
-    }
-  });
-  const git = (args, input) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args],
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  // core.hooksPath: hook git riêng của máy (chạy nền sau mỗi commit) không được chạy ở repo thử, nó còn giữ thư mục lúc dọn.
+  const git = (args, input) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.hooksPath=khong-co", ...args],
     { cwd: dir, encoding: "utf8", input, stdio: ["pipe", "pipe", "ignore"] });
   const commit = (files) => {
     for (const [file, text] of Object.entries(files)) {

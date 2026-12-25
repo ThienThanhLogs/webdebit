@@ -49,17 +49,18 @@ function pickChanged(changed, roots, exists) {
 const split = (files, parts) =>
   Array.from({ length: parts }, (_, i) => files.filter((_file, n) => n % parts === i)).filter((part) => part.length);
 
-function gitList(args) {
-  const run = spawnSync("git", args, { cwd: ROOT, encoding: "utf-8" });
+function gitList(args, cwd = ROOT) {
+  const run = spawnSync("git", args, { cwd, encoding: "utf-8" });
   return run.error || run.status !== 0 ? null : run.stdout.split("\0").filter(Boolean);
 }
 
 // Đã commit trên nhánh + đang sửa + file mới. Không tìm được mốc origin/main (bản clone nông) thì kiểm đủ.
-function changedSinceMain() {
-  const base = spawnSync("git", ["merge-base", "HEAD", "origin/main"], { cwd: ROOT, encoding: "utf-8" });
+// `--no-renames`: file đổi tên thì thấy cả tên cũ, nên dời một file .py thành .md không bị coi là chỉ đổi tài liệu.
+function changedSinceMain(root = ROOT) {
+  const base = spawnSync("git", ["merge-base", "HEAD", "origin/main"], { cwd: root, encoding: "utf-8" });
   if (base.error || base.status !== 0) return null;
-  const edited = gitList(["diff", "--name-only", "-z", base.stdout.trim()]);
-  const added = gitList(["ls-files", "--others", "--exclude-standard", "-z"]);
+  const edited = gitList(["diff", "--name-only", "--no-renames", "-z", base.stdout.trim()], root);
+  const added = gitList(["ls-files", "--others", "--exclude-standard", "-z"], root);
   return edited && added ? [...edited, ...added] : null;
 }
 

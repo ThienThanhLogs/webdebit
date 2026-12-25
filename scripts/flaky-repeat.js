@@ -16,6 +16,7 @@
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { HELD } = require('./luot-test.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -166,7 +167,8 @@ function runRounds(options) {
       '--test-reporter=spec', `--test-reporter-destination=${log}`,
       '--test-reporter=./scripts/flaky-reporter.js', `--test-reporter-destination=${jsonl}`,
       ...files,
-    ], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], timeout: options.roundMinutes * 60_000, killSignal: 'SIGKILL' });
+      // Không qua hàng chờ lượt test (LUOT-TEST-01): --test-timeout tính cả lúc chờ, file khỏe mà chờ lâu sẽ đỏ oan.
+    ], { cwd: ROOT, env: { ...process.env, [HELD]: '1' }, stdio: ['ignore', 'inherit', 'inherit'], timeout: options.roundMinutes * 60_000, killSignal: 'SIGKILL' });
     const summary = {
       round,
       exit: run.status ?? 1,

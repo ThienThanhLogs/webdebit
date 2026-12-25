@@ -156,7 +156,8 @@ gọi test như cũ, kể cả `node --test <file>`.
 - **Chờ lượt:** cả máy chạy tối đa 4 file test trình duyệt và 2 lượt cả bộ (unittest Python đủ bộ hay `run-tests.js unit`) cùng
   lúc. Hết chỗ thì test in `Chờ lượt test (…)` rồi tự chạy khi có chỗ. Chưa thấy test chạy mà có dòng này thì chờ, đừng gọi lại.
   Chờ quá 10 phút thì chạy luôn. Tiến trình bị kill thì hệ điều hành trả chỗ ngay, không có file khóa nào phải dọn.
-- **Cần chạy ngay:** đặt `WEBDEBIT_CO_LUOT=1` trước lệnh. GitHub không xếp hàng.
+- **Không xếp hàng:** GitHub, lượt gọi thẳng `python -m unittest`, harness PostgreSQL, `flaky-repeat.js`. Cần chạy ngay một lượt khác:
+  đặt `WEBDEBIT_CO_LUOT=1` trước lệnh.
 - **`check:may` bớt phần thừa:** nhánh chỉ đổi `.js`, `.css`, `.html`, `.md` thì `test:py` chỉ chạy file test có đọc file vừa đổi.
   Đổi loại file nào khác thì chạy đủ bộ. GitHub luôn chạy đủ. Muốn chạy đủ ở máy: `npm run check -- --skip=test:browser`.
 
