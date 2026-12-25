@@ -117,7 +117,7 @@ const SoKhachV7PhiModel = (() => {
   }
 
   // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
-  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
+  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId hoặc lineIds}}.
   function feeTotalAfter(unitPriceVnd, lines, change) {
     let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: BigInt(String(line.amount_vnd)) })));
     if (change.set) {
@@ -126,7 +126,7 @@ const SoKhachV7PhiModel = (() => {
     }
     if (change.add) next.push({ type: Number(change.add.typeId), amount: change.add.amountVnd });
     if (change.replace) next = next.map(line => line.id === Number(change.replace.lineId) ? { ...line, amount: change.replace.amountVnd } : line);
-    if (change.void) next = next.filter(line => line.id !== Number(change.void.lineId));
+    if (change.void) next = next.filter(line => !(change.void.lineIds ?? [change.void.lineId]).map(Number).includes(line.id));
     return BigInt(String(unitPriceVnd)) + next.reduce((sum, line) => sum + line.amount, 0n);
   }
   // Hộp hỏi lại: Thành tiền trước → sau và phần chênh, khi lần sửa phí đầu tiên tính lại dòng sổ gốc.
