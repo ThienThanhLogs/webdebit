@@ -117,6 +117,20 @@ class HiddenTests(Case):
             _out, sent_back = self.answer(tool_use(LIST), tool_use(SEARCH), final(draft), final(AGAIN))
             self.assertIn("Tìm chưa ra sổ", sent_back)
 
+    def test_an_allowed_amount_is_not_given_to_the_name_that_was_not_found(self):
+        """Tổng nợ công ty, hay nợ của khách đã rõ trong cùng câu, là số có thật; gắn nó cho tên tìm chưa ra vẫn là trả lời sai khách."""
+        found, debt, lost = ("tim_khach", {"ten": "khach b"}), ("no_khach", {"khach_id": 9}), ("tim_khach", {"ten": "zorbax"})
+        for question, calls, said in (
+                (ASK, (SEARCH, ("tong_quan", {})), "Sổ 907 chuối còn nợ {t2.tong_no_vnd}."),
+                ("zorbax no bao nhieu", (lost, ("tong_quan", {})), "Zorbax còn nợ {t2.tong_no_vnd}."),
+                ("zorbax no bao nhieu", (lost, ("tong_quan", {})), "Zorbax:\n- Còn nợ {t2.tong_no_vnd}"),
+                ("khach b va zorbax no bao nhieu", (found, debt, lost), "{t2.ten} và Zorbax còn nợ {t2.no_vnd}."),
+                ("khach b va 907 no bao nhieu", (found, debt, ("tim_khach", {"ten": "907"})), "Sổ 907 còn nợ {t2.no_vnd}."),
+                ("zorbac no bao nhieu", (lost, ("tong_quan", {})), "Zorbax còn nợ {t2.tong_no_vnd}.")):   # tên model tự sửa
+            for name, out in self.both(question, *calls, said=said):
+                with self.subTest(name, said=said):
+                    self.assertEqual((out.outcome, out.body), ("answered", AGAIN))
+
     def test_asking_whose_debt_is_the_answer(self):
         """Câu hỏi lại có chữ "nợ" mà không có số nào: là câu đúng, gửi luôn, không bắt model trích một số."""
         for name, out in self.both(ASK, SEARCH, ("tong_quan", {}), said='Không có sổ "907 chuoi". Cần xem nợ của khách nào?'):
@@ -177,6 +191,46 @@ class OpenTests(Case):
             self.assertEqual((out.outcome, out.body), ("answered", f"Tổng nợ 1.234.567.890 đ. {AGAIN}"))
         (_missed, seen), _held = self.hermes(ASK, SEARCH, ("thu_chi", {}))
         self.assertIn("Tài xế Tư", json.dumps(seen, ensure_ascii=False))   # khoản của tài xế không phải của sổ khách
+
+    def test_the_known_part_is_answered_next_to_the_name_that_was_not_found(self):
+        found, debt, lost = ("tim_khach", {"ten": "khach b"}), ("no_khach", {"khach_id": 9}), ("tim_khach", {"ten": "zorbax"})
+        for question, calls, said, body in (
+                ("khach b va zorbax no bao nhieu", (found, debt, lost), "{t2.ten} còn nợ {t2.no_vnd}. Không thấy Zorbax, cho biết tên đầy đủ.",
+                 "KHACH B còn nợ 0 đ. Không thấy Zorbax, cho biết tên đầy đủ."),
+                ("tong no va zorbax", (lost, ("tong_quan", {})), "Không thấy Zorbax.\nTổng nợ {t2.tong_no_vnd}.", "Không thấy Zorbax.\nTổng nợ 1.234.567.890 đ."),
+                # tìm "b" chưa chắc rồi tìm đủ tên thì chắc: tên sổ do bot điền không bị coi là tên chưa ra
+                ("khach b no bao nhieu", (("tim_khach", {"ten": "khach zeta b"}), found, debt), "{t3.ten} còn nợ {t3.no_vnd}.", "KHACH B còn nợ 0 đ.")):
+            for name, out in self.both(question, *calls, said=said):
+                with self.subTest(name, said=said):
+                    self.assertEqual((out.outcome, out.body), ("answered", body))
+
+    def test_a_piece_of_a_name_already_found_is_not_another_name(self):
+        """Tìm ra "hth198" rồi model tìm thêm "hth": vẫn là khách đó (câu Hermes thật đã lưu, 25/12/2026)."""
+        found, piece, debt = ("tim_khach", {"ten": "khach b"}), ("tim_khach", {"ten": "hth"}), ("no_khach", {"khach_id": 9})
+        for calls, said in (((found, piece, debt, ("tong_quan", {})), "KHACH B còn nợ {t3.no_vnd}, cả công ty {t4.tong_no_vnd}."),
+                            ((piece, found, debt), "KHACH B còn nợ {t3.no_vnd}.")):
+            for name, out in self.both("khach b no bao nhieu", *calls, said=said):
+                with self.subTest(name, said=said):
+                    self.assertTrue(out.body.startswith("KHACH B còn nợ 0 đ"), out.body)
+        gate = model.BookGate("khach b no bao nhieu")
+        rows = {"khach": [{"khach_id": 9, "ten": "KHACH B"}], "can_chon": False}
+        for ten, result in (("khach b", rows), ("hth", {"khach": []})):
+            gate.asked_name({"ten": ten}, [])
+            gate.seen("tim_khach", result)
+        self.assertFalse(gate.shut)
+        gate.asked_name({"ten": "907"}, [])   # tên khác thì vẫn đóng
+        gate.seen("tim_khach", {"khach": []})
+        self.assertTrue(gate.shut)
+
+    def test_one_code_with_two_goods_where_only_one_is_found(self):
+        gate = model.BookGate("907 sau rieng va 907 chuoi no bao nhieu")
+        for ten, result in (("907 sau rieng", {"khach": [{"khach_id": 5, "ten": "HTH907"}], "can_chon": False}), ("907 chuoi", {"khach": []})):
+            gate.asked_name({"ten": ten}, [])
+            gate.seen("tim_khach", result)
+        missing = gate.missing([], [])
+        self.assertEqual(list(missing), ["907 chuoi"])
+        self.assertEqual(model.unfound("907 sầu riêng còn nợ 5.000.000 đ. Không thấy 907 chuối.", missing), [])
+        self.assertTrue(model.unfound("907 sầu riêng còn nợ 5.000.000 đ.", missing))   # không nói gì về sổ kia
 
     def test_a_search_that_is_not_a_name_closes_nothing(self):
         for question, words in (("tong no sau rieng bao nhieu", "sầu riêng"), ("khach sau rieng duong bo no bao nhieu", "khách sầu riêng đường bộ"),

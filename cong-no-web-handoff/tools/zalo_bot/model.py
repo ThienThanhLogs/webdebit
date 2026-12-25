@@ -50,7 +50,7 @@ from . import (
 )
 from .budget import Budget
 from .config import User
-from .cong_chon_so import CLOSED, BookGate
+from .cong_chon_so import CLOSED, BookGate, unfound
 from .nguon_dan import _clock as _clock  # chân câu trả lời, dời sang nguon_dan.py
 from .nguon_dan import cited as cited
 from .nguon_dan import footer as footer
@@ -465,7 +465,8 @@ class Answerer:
             screen, screen_args, drafts, opens = still_open(gate, results, screen, screen_args, drafts, opens)
             draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, unclear=gate.unclear)
+            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, unclear=gate.unclear,
+                                         missing=gate.missing(results, out.recipe))
             problems = unread + problems + missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(listed, draft) if not problems else ""
@@ -548,9 +549,11 @@ def still_open(gate: BookGate, results: list[dict], screen: dict | None, screen_
             [item for item, book in linked if book is None or not gate.closed_to(int(book.group(1)))])
 
 
-def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclear: list[str] | tuple = ()) -> tuple[str, list[str]]:
+def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclear: list[str] | tuple = (),
+                missing: dict[str, set[str]] | None = None) -> tuple[str, list[str]]:
     """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số. `screen`: có màn hay ảnh bảng đi kèm, nên "còn lại"
-    là số khách không lên bảng, không tính theo các khách kể trong chữ. `unclear`: tên tìm chưa ra sổ (`BookGate.unclear`), được nhắc lại."""
+    là số khách không lên bảng, không tính theo các khách kể trong chữ. `unclear`: tên tìm chưa ra sổ (`BookGate.unclear`), được nhắc lại.
+    `missing`: tên tới lúc trả lời vẫn chưa ra (`BookGate.missing`), không được gắn với số tiền nào."""
     if not draft:
         return "", ["empty_draft"]
     if not screen:
@@ -560,7 +563,7 @@ def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclea
     except verify.FillError as error:
         return "", [f"cho_trong_sai {error}"]
     problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, unclear)]
-    problems += mixed_books(draft, results)
+    problems += mixed_books(draft, results) + unfound(text, missing or {})
     asking = any(CLOSED in result for result in results)   # đã đóng thì câu đúng là hỏi lại khách nào: không bắt trích một số
     if not problems and not asking and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
         problems.append("chua_trich_so")

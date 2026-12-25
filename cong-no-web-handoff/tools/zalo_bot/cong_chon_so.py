@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import calc, chon_so, tools
+from . import calc, chon_so, tools, verify
 
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu",
                             "chi_tiet_viec", "so_cont_khach"})
@@ -17,6 +17,10 @@ CLOSED = "da_dong"   # khóa trong một kết quả đã bỏ dòng của khác
 CLOSED_NOTE = "đã bỏ số của từng khách vì chưa rõ người hỏi nói sổ nào: hỏi lại tên đầy đủ hay mã HTH"
 # Câu hỏi về nhiều khách. Khi đó model tra một tên người hỏi không gõ là tên nó vừa thấy trong danh sách: danh sách không đóng.
 MANY = re.compile(r"(?<![a-z])(?:ai|top|nhat|khach nao|so nao|(?:nhung|cac|moi|nhieu|tung|danh sach) (?:khach|so))(?![a-z])")
+# Câu trả lời nói chưa ra một tên ("không thấy", "chưa rõ sổ nào"), hay hỏi lại. "Không thấy phiếu thu" thì không phải.
+NOT_FOUND = re.compile(r"(?<![a-z])(?:(?:khong|chua) (?:tim )?(?:thay|ra|ro|khop|xac dinh|nhan ra)(?! (?:phieu|chuyen|khoan|giao dich|tien|no|gia)(?![a-z]))"
+                       r"|khong co (?:so|khach|ten|ai)|(?:so|khach|ben) nao|ten day du|ma hth)(?![a-z])|没|未|哪")
+CLAUSE = re.compile(r"[.,;:!?](?=\s|$)|[()\n。，；：！？]")
 
 
 class BookGate:
@@ -43,6 +47,8 @@ class BookGate:
         self.shut = False              # có một tên khách chưa rõ sổ nào: số của khách khác đóng
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
         self._looking = ""             # tên của lần tìm đang chạy; rỗng khi model tự đặt tên
+        self.lost: list[str] = []      # tên khách chưa rõ sổ nào, kể cả tên model tự sửa
+        self.known: list[str] = []     # tên đã tìm ra chắc
 
     def asked_name(self, args: object, rows: list[dict]) -> object:
         """Tham số của `tim_khach` với đủ chữ người hỏi gõ về khách (`chon_so.widen`), mã sổ người hỏi vừa xác nhận
@@ -68,10 +74,14 @@ class BookGate:
         ids = {row["khach_id"] for row in rows}
         if len(rows) == 1 and not result.get("can_chon"):
             self.sure |= ids
+            self.known.append(self.name)
             return
         self.unsure = True
         from_list = MANY.search(chon_so.without_name(self.raw, self.name)) and not chon_so.typed(self.name, self.raw)   # model tra tên nó thấy trong danh sách
-        self.shut = self.shut or (chon_so.is_name(self.name) and not from_list)
+        piece = any(chon_so.words(self.name) <= chon_so.words(name) for name in self.known)   # "hth" sau khi đã ra "hth907"
+        if chon_so.is_name(self.name) and not from_list and not piece:
+            self.shut = True
+            self.lost.append(self.name)
         self.unclear += [self._looking] if self._looking else []
         books = [{"id": row["khach_id"], "name": row.get("ten"), "commodity": row.get("mat_hang"), "transport_mode": row.get("van_chuyen")}
                  for row in rows]
@@ -80,6 +90,7 @@ class BookGate:
         chosen = {row["khach_id"] for row in named if len(tools.fold(row["ten"])) == longest and chon_so.find(row["ten"], books)[1]}
         chosen |= {ident for ident in ids if self._typed_id(ident)}
         self.sure |= chosen
+        self.known += [self.name] if chosen else []
         self.blocked |= ids - chosen
 
     def _typed_id(self, ident: object) -> bool:
@@ -115,9 +126,29 @@ class BookGate:
             reply[CLOSED] = f"{', '.join(closed)}: {CLOSED_NOTE}, không dùng số đã đọc ở đó"
         return reply
 
+    def missing(self, results: list[dict], recipe: list[tuple[str, dict]]) -> dict[str, set[str]]:
+        """Tên người hỏi nói mà tới lúc trả lời vẫn chưa ra: không lần tìm nào khác ra chắc tên đó, cũng không phải số cont hay tài xế đã tra.
+        Kèm các chữ để nhận ra tên đó trong câu trả lời; rỗng khi trùng một tên đã ra ("907 chuối" cạnh "907 sầu riêng")."""
+        found = [chon_so.words(name) for name in self.known]
+        seen = []
+        for (made, given), result in zip(recipe, results, strict=False):
+            ident = result.get("khach_id")
+            if ident is not None and made not in OPEN and self._chosen(ident):
+                seen.append({str(ident), *chon_so.own_words(result.get("ten"))})
+            elif made == "doi_xe" or (made == "tim_container" and self._typed_cont(given)):
+                seen.append(set(chon_so.tokens(" ".join(_strings(result)))))
+        out = {}
+        for name in self.lost:
+            asked, own = chon_so.words(name), chon_so.own_words(name)
+            if not any(asked <= words or words <= asked for words in found) and not any(own <= words for words in seen):
+                out[name] = set() if any(own <= words for words in found) else own
+        return out
+
+    def _typed_cont(self, args: dict) -> bool:
+        return tools.cont_key(args.get("so")) in tools.cont_key(self.raw)
+
     def _without_others(self, name: str, args: dict, result: dict) -> dict:
-        typed_cont = name == "tim_container" and tools.cont_key(args.get("so")) in tools.cont_key(self.raw)
-        if name in OPEN or typed_cont or CLOSED in result:
+        if name in OPEN or (name == "tim_container" and self._typed_cont(args)) or CLOSED in result:
             return result
         own = _ledgers({key: value for key, value in result.items() if key in LEDGER_KEYS})
         if name == "danh_sach_khach" or (own and not self._any_chosen(own)):   # lọc còn một khách thì số tổng cũng là số của khách đó
@@ -138,6 +169,36 @@ class BookGate:
             return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}
         return {"loi": "chua_chon_so", "goi_y": "sổ này do bạn tự chọn, không phải sổ tìm ra từ tên người hỏi gõ: nói chưa rõ sổ nào, hỏi tên đầy "
                                                 "đủ hay mã HTH, không trả lời bằng số của sổ này"}
+
+
+def unfound(text: str, missing: dict[str, set[str]]) -> list[str]:
+    """Số tiền trong câu trả lời khi còn tên chưa ra (`BookGate.missing`). Tổng nợ công ty hay nợ của khách khác đã rõ vẫn là số có thật, nên bộ
+    kiểm số cho qua; nhưng để trống thì người hỏi đọc nó là nợ của tên họ hỏi. Vậy câu phải nói chưa thấy tên đó, và chỗ nhắc tên không kèm số."""
+    amounts = verify.amounts(text) if missing else []
+    if not amounts:
+        return []
+    fold = "".join(verify._fold_char(ch) for ch in text)
+    for item in amounts:
+        fold = fold[:item.start] + "\0" * (item.end - item.start) + fold[item.end:]
+    clauses = [part for part in CLAUSE.split(fold) if part and part.strip(" -*•")]
+    untold = [NOT_FOUND.search(part) is None for part in clauses]
+    if all(untold):
+        return [f"chua_noi_khong_thay_ten «{name}»" for name in missing]
+    problems = []
+    for name, own in missing.items():
+        for at, part in enumerate(clauses):
+            if own and own <= chon_so.own_words(part) and ("\0" in part or (untold[at] and all(untold[at + 1:at + 2]))):
+                problems.append(f"so_tien_gan_ten_chua_thay «{name}»")
+                break
+    return problems
+
+
+def _strings(node: object) -> list[str]:
+    if isinstance(node, dict):
+        return [text for value in node.values() for text in _strings(value)]
+    if isinstance(node, list):
+        return [text for item in node for text in _strings(item)]
+    return [node] if isinstance(node, str) else []
 
 
 def _ledgers(row: object) -> set[int]:

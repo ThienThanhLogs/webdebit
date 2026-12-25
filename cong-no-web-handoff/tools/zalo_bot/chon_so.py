@@ -171,6 +171,18 @@ def is_name(text: object) -> bool:
     return not set(_core(parts)) <= NOT_NAMES or any(not (part.isascii() and part.rstrip("'").isalpha()) for part in parts)
 
 
+def words(text: object) -> set[str]:
+    """Các chữ của một tên, kể cả mặt hàng, không kể chữ hỏi nợ; "HTH907" và "907" là một."""
+    return {part.removeprefix("hth") for part in tokens(text)} - NOT_NAMES - {""}
+
+
+def own_words(text: object) -> set[str]:
+    """Phần chỉ một khách trong một tên hay một câu: tên riêng, số của mã, chữ Hán; bỏ mặt hàng, cảng/bộ và chữ hỏi nợ."""
+    parts = tokens(text)
+    return {word for word in {*_core(parts), *(part.removeprefix("hth") for part in parts if not part.rstrip("'").isalpha() or not part.isascii())}
+            if word not in NOT_NAMES}
+
+
 def without_name(question: str, name: str) -> str:
     """Câu hỏi bỏ các chữ của một tên khách: tên có chữ "ai", "nhất" không bị đọc thành câu hỏi về nhiều khách."""
     own = set(_core(tokens(name))) - FILLERS
