@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import dem_theo, phan_trang, tools, verify
+from . import cong_chon_so, dem_theo, phan_trang, tools, verify
 from .lookup import fold
 
 ALL_ROWS = 30        # tới chừng này dòng thì in hết, dài hơn in `FIRST_ROWS` dòng đầu, trừ khi người hỏi xin đủ hay xin đúng số dòng
@@ -230,6 +230,8 @@ def _block(ctx: tools.Context, found: re.Match, results: list[dict], recipe: lis
     index, path = int(found.group(1) or found.group(3)) - 1, "khach" if picture else found.group(2).strip(".")
     if not 0 <= index < len(results):
         raise MarkError(f"không có kết quả t{index + 1}, chỉ có t1 tới t{len(results)}")
+    if cong_chon_so.CLOSED in results[index]:   # `rows_of` chạy lại công cụ nên sẽ in cả các dòng đã bỏ
+        raise MarkError(f"t{index + 1} {cong_chon_so.CLOSED_NOTE}")
     if not isinstance(_at(results[index], path), list):
         raise MarkError(f"t{index + 1} không có danh sách {path}, chỉ có {', '.join(_lists(results[index])) or 'kết quả một dòng'}")
     rules, count, every, template = parse(found.group(4), found.group(5))

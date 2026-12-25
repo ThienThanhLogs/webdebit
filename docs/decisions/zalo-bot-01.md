@@ -782,10 +782,10 @@ cảng/bộ phải hết ý hay là chữ hỏi nợ, nhưng "con no" khớp c�
 | Hỏi bằng bộ cũ (Sonnet 5.5), 28 câu qua ba lượt | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
 
 Còn đọc được hai cách: "954 dua con no bao nhieu", "tien 954 dua, con no bao nhieu" gõ không dấu có thể là "đưa", mà bot hiểu là "dừa" và trả lời luôn.
-Câu trả lời có ghi tên sổ kèm mặt hàng để người hỏi thấy.
+Câu trả lời có dòng "Sổ: tên (mã)"; mặt hàng chỉ chắc chắn có trong tên khi hai sổ trùng tên hiển thị (`chon_so.labels`), sổ khác thì tùy tên sổ.
 
-Chưa chặn bằng code: sau khi tìm rỗng, model vẫn đọc được số ngay trong danh sách nợ mà không mở sổ; hiện chỉ có `goi_y` dặn không tự chọn. Phiếu thu nháp
-trên trang Hỏi đáp cũng vậy, nhưng người dùng xem lại tên sổ rồi mới bấm Ghi. Hermes chỉ nhận câu mẫu mới sau khi cài lại container.
+Chỗ còn hở lúc đó: sau khi tìm rỗng, model vẫn đọc được số ngay trong danh sách nợ mà không mở sổ, phiếu thu nháp cũng vậy. Đã chặn bằng code ở mục
+[Tìm không ra tên thì không đọc số của khách khác](#tìm-không-ra-tên-thì-không-đọc-số-của-khách-khác--đã-chốt-25122026). Hermes chỉ nhận câu mẫu mới sau khi cài lại container.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu có `tim_khach` ra rỗng hay chưa chắc, xem câu nào bị chặn nhầm; không câu nào thì thôi.
 
@@ -823,3 +823,29 @@ trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): 
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.
+
+### Tìm không ra tên thì không đọc số của khách khác — ĐÃ CHỐT 25/12/2026
+
+Claude báo chỗ còn hở ở mục [Tìm không ra tên thì hỏi lại](#tìm-không-ra-tên-thì-hỏi-lại-mã-kèm-mặt-hàng-là-một-tên--đã-chốt-25122026): model không mở được sổ tự chọn, nhưng vẫn lấy
+được số của khách đó ngay trong danh sách nợ. Đề xuất: tìm tên không ra thì giữ lại số của khách khác, trừ câu hỏi về nhiều khách. Người dùng: **"Fix both"** (lỗi này
+và bộ kiểm số chặn mã người hỏi gõ). Cách làm là của Claude.
+
+1. **Có tên khách chưa rõ sổ nào thì mọi kết quả của câu bỏ dòng của sổ chưa ai chọn** (`BookGate.keep`), kể cả kết quả tra trước lần tìm đó và phép tính từ
+   chúng. Danh sách nợ đóng cả số tổng, vì lọc còn một khách thì số tổng là số của khách đó. Số tổng của công ty, các sổ đưa ra để hỏi, sổ đã rõ trong cùng
+   câu, và chuyến của số cont người hỏi gõ thì giữ nguyên. Bỏ ở kết quả chứ không chặn từng đường: chỗ trống, số gõ tay, dòng máy in, ảnh, màn đều
+   lấy số từ đó. Công cụ thêm sau này tự đóng theo mã sổ trong dòng.
+2. **Phiếu thu nháp, màn, nút mở làm trước lần tìm đó** được soát lại lúc gửi (`model.still_open`): chỉ còn của sổ đã rõ.
+3. **Câu hỏi về nhiều khách không đóng:** "ai", "top", "nhất", "khách nào", "các khách"…, khi tên model tìm là tên nó thấy trong danh sách, không phải chữ
+   người hỏi gõ. Chữ tìm không chỉ một khách ("sầu riêng đường bộ", "khách nợ nhiều nhất") cũng không đóng. "Khách nào nợ nhiều hơn 907 chuối" thì đóng: chưa
+   biết 907 là ai thì chưa so được.
+4. **Mã người hỏi gõ ở câu trước cũng nhắc lại được trong ngoặc kép,** thêm vào điểm 1 mục ngay trên (chỉ xét câu đang hỏi).
+
+Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
+
+| Phép đo | Kết quả |
+| --- | --- |
+| Hỏi một mã không có, gọi 8 công cụ theo 12 cách, trước rồi sau lần tìm, đếm tên và mã sổ khác trong kết quả | Nhiều nhất 78 chỗ trước khi đóng, sau khi đóng 0 ở cả 24 lần |
+| 408 tên của 261 sổ có được nhận là tên khách | Đủ 408. Bản đầu sót một tên toàn chữ thường gặp, và đọc nhầm chữ "ai", "nhất" trong năm tên; đã sửa |
+| 1.189 câu Hermes còn lưu, 80 câu có lần tìm chưa chắc | Năm câu có thêm công cụ nhiều khách: ba câu "nợ nhiều nhất" vẫn mở; một câu thử của Claude và một câu chạy lại thiếu ngữ cảnh thì đóng |
+
+Còn lại: số của mặt hàng hay tháng chỉ có một khách vẫn hiện, không kèm tên. `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền.

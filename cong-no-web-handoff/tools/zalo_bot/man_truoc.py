@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from . import verify
+from .cong_chon_so import CLOSED
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 REUSE_SECONDS = 600          # như STALE_SECONDS của bộ não: số cũ hơn 10 phút thì tra lại
@@ -51,12 +52,13 @@ def usable(previous: Previous | None, now: float) -> Previous | None:
 
 def keep(results: list[dict], screen_args: dict | None, reused: int, previous: Previous | None, now: float,
          recipe: list | tuple = ()) -> Previous | None:
-    """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None."""
+    """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None. Có kết quả đã
+    đóng vì chưa rõ sổ nào (`BookGate.keep`) thì câu sau tra lại: khi đó người hỏi đã nói rõ, hay hỏi việc khác."""
     if not results:
         return None
     at = previous.at if reused and previous is not None else now
     kept = tuple(results)
-    if len(kept) > MAX_RESULTS or len(json.dumps(kept, ensure_ascii=False, default=str).encode("utf-8")) > MAX_KEEP_BYTES:
+    if len(kept) > MAX_RESULTS or any(CLOSED in item for item in kept) or len(json.dumps(kept, ensure_ascii=False, default=str).encode("utf-8")) > MAX_KEEP_BYTES:
         return Previous((), screen_args, at) if screen_args else None
     return Previous(kept, screen_args, at, tuple(recipe))
 

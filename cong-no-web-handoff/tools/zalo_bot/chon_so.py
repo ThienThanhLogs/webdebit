@@ -48,6 +48,8 @@ BREAK = re.compile(r"[,;?!\n，。、；？！]|\.(?=\s|$)")   # hết một ý:
 ASK = {"cong": "công", "no": "nợ", "con": "còn", "bao": "bao", "nhieu": "nhiêu"}
 ASK_FRONT = (("cong", "no"), ("con", "no"), ("no",))
 ASK_END = (("con", "bao", "nhieu"), ("bao", "nhieu"), ("no", "nhieu"), ("con", "no"), ("no",))
+# Chữ model hay đưa vào `tim_khach` mà không phải tên một khách ("khách nợ nhiều nhất", "công nợ hôm nay"). Không ghi chữ là tên người hay gặp.
+NOT_NAMES = FILLERS | {"no", "nhieu", "nhat", "it", "nao", "hom", "nay", "qua", "tuan", "thang", "top", "lau", "tre", "dang", "con", "bao", "tong", "bo"}
 MAX_JOIN = 4
 MAX_NEAR = 6
 
@@ -161,6 +163,18 @@ def _core(parts: list[str]) -> list[str]:
             out.append(parts[at])
         at += size or 1
     return out
+
+
+def is_name(text: object) -> bool:
+    """Chữ đưa vào `tim_khach` có phần chỉ một khách: tên riêng, mã, số, chữ Hán. "sầu riêng cảng", "khách nợ nhiều nhất" thì không."""
+    parts = " ".join(tokens(text)).replace("danh sach", "").split()
+    return not set(_core(parts)) <= NOT_NAMES or any(not (part.isascii() and part.rstrip("'").isalpha()) for part in parts)
+
+
+def without_name(question: str, name: str) -> str:
+    """Câu hỏi bỏ các chữ của một tên khách: tên có chữ "ai", "nhất" không bị đọc thành câu hỏi về nhiều khách."""
+    own = set(_core(tokens(name))) - FILLERS
+    return " ".join(part for part in tokens(question) if part not in own)
 
 
 def _named(hits: list[str]) -> bool:

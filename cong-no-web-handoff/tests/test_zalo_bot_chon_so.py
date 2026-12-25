@@ -272,7 +272,28 @@ class AgreedTest(unittest.TestCase):
                 self.assertIsNone(chon_so.agreed(question, name, ROWS, "sao hn nợ nhiêu", said))
 
 
+    def test_words_that_are_not_a_customer_name(self):
+        for text in ("sầu riêng", "khách sầu riêng đường bộ", "dừa cảng", "khách nợ nhiều nhất", "công nợ hôm nay", "danh sách khách nợ", "tổng nợ tháng này", ""):
+            self.assertFalse(chon_so.is_name(text), text)
+        for text in ("907", "907 chuối", "zeta", "khách zeta", "công sách", "sách", "泛星", "KH01", "dưa", "a", "B NHẤT - SR"):
+            self.assertTrue(chon_so.is_name(text), text)
+
+
 class GateTest(unittest.TestCase):
+    def test_a_customer_whose_name_has_a_list_word_is_still_one_customer(self):
+        """Tên sổ có chữ "ai", "nhất": model tìm tên đầy đủ hơn chữ người hỏi gõ thì câu vẫn hỏi một khách, không phải "ai", "nhiều nhất"."""
+        rows = [*ROWS, book(30, "LOLO AI TANK 905", None, "Dừa"), book(31, "B NHẤT HTH906", None, "Sầu riêng")]
+        for question, name, shut in (("lolo ai dua no bao nhieu", "LOLO AI TANK 905", True), ("b nhat no bao nhieu", "B NHẤT HTH906", True),
+                                     ("ai nợ nhiều nhất", "LOLO AI TANK 905", False), ("khách nào nợ nhiều nhất", "B NHẤT HTH906", False),
+                                     ("top 5 khách nợ", "B NHẤT HTH906", False)):
+            with self.subTest(question=question):
+                ctx = context()
+                ctx.memo[("customers", ())] = {"customers": rows}
+                gate = model.BookGate(question)
+                found, _ = model.run_tool(ctx, "tim_khach", {"ten": name}, [], 1, gate)
+                gate.seen("tim_khach", found)
+                self.assertEqual((found["can_chon"], gate.shut), (True, shut))
+
     def test_a_name_contained_in_another_book_is_not_a_choice(self):
         """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi."""
         rows = [{"khach_id": 7, "ten": "SAO", "mat_hang": "Sầu riêng", "van_chuyen": "CANG"},
