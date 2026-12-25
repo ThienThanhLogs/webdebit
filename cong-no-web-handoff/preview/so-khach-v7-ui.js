@@ -263,7 +263,8 @@
         + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: ${historyName}">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
-    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
+    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ, trước chữ là dấu + tách cột riêng
+    // (COT-PHI-CANH-KHAC-01, view.feeAdd).
     // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Chỉ sổ này".
     // COT-CUOC-TAU-01: DV hải quan, Nội địa là phần tách của Đơn giá: tên cột chỉ là chữ, không có menu cột phí. Cước tàu luôn đứng ngay
     // sau Đơn giá, nền của nhóm giá (price-cut).
@@ -273,12 +274,13 @@
       const typeId = part ? undefined : col, cut = typeId !== undefined && ownTypeIds[index - feeStart() + 1] === 'customs';
       const book = typeId !== undefined && bookOnly[index - feeStart()];
       // Tháng đang xem đã nói năm nên cột ngày hẹp, tên cột chỉ hiện "Ngày"; chữ đủ vẫn nằm trong ô (chép bảng, trình đọc màn hình).
-      const text = typeId === undefined ? live && label === 'Ngày chuyến' ? 'Ngày<span class="day-year"> chuyến</span>' : escape(label)
+      const other = fee && col === undefined;
+      const text = other ? `${view.feeAdd ?? ''}<span title="Phụ phí">${escape(label)}</span>` : typeId === undefined ? live && label === 'Ngày chuyến' ? 'Ngày<span class="day-year"> chuyến</span>' : escape(label)
         : `<button type="button" class="fee-col-menu${book ? ' is-book' : ''}" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -398,6 +400,7 @@
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
     const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
+    const keptFeeIds = new Set();   // cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
     let feeTypes = [];
     const feeTypeName = id => feeTypes.find(type => Number(type.id) === Number(id))?.name ?? `Loại #${id}`;
@@ -501,7 +504,7 @@
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? []);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         return cols;
       };
@@ -536,7 +539,7 @@
       const active = data.status === 'active';
       const head = headView(data, active);
       const { sections, chips } = monthSections(data, active);
-      renderShell({ ...head, sections, chips, sums: ctx.sumProbe(data), pageHead: ctx.pageHead(), history: historyList(data) });
+      renderShell({ ...head, sections, chips, feeAdd: ctx.feeColumnAdd?.() ?? '', sums: ctx.sumProbe(data), pageHead: ctx.pageHead(), history: historyList(data) });
       conflictsAfterRender(data);
       ctx.removedAfterRender?.(data, active);
       ctx.roadChoicesAfterRender?.(data, active);
@@ -645,8 +648,9 @@
       get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get shownCols() { return shownCols; }, get oceanId() { return oceanId; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {
         feeOverride = !feeShowAll;
+        keptFeeIds.clear();
         redraw();
-      }, get snapshot() { return snapshot; },
+      }, keepFeeColumn: id => { keptFeeIds.add(Number(id)); }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
       busyChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});

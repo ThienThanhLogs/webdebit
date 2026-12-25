@@ -43,11 +43,11 @@ const boxes = page => page.evaluate(() => {
 });
 
 for (const width of [390, 1280]) {
-  test(`mục nào cũng có hình 18px bên trái, chữ thẳng một cột, không gạch chân, cao đủ bấm (${width}px)`, async t => {
+  test(`mục nào của nhóm thường cũng có hình 18px bên trái, chữ thẳng một cột, không gạch chân, cao đủ bấm (${width}px)`, async t => {
     const page = await openPage(t, width);
     for (const id of ['menu-cot', 'menu-them', 'menu-dong']) {
       await page.click(`#${id}`);
-      const rows = await menu(page).locator('.cn-menu-item').evaluateAll(list => list.map(node => {
+      const rows = await menu(page).locator('.cn-menu-group > .cn-menu-item').evaluateAll(list => list.map(node => {
         const icon = node.querySelector('svg.cn-menu-icon'), text = node.querySelector('.cn-menu-text');
         const at = icon.getBoundingClientRect(), style = getComputedStyle(icon);
         return { role: node.getAttribute('role'), tab: node.tabIndex, height: node.getBoundingClientRect().height, line: getComputedStyle(node).textDecorationLine,
@@ -68,6 +68,29 @@ for (const width of [390, 1280]) {
     assert.deepEqual(await page.evaluate(() => { const el = document.querySelector('.cn-menu'), group = el.querySelector('[role="group"]');
       return [el.getAttribute('role'), el.getAttribute('aria-label'), document.getElementById(group.getAttribute('aria-labelledby')).textContent]; }),
     ['menu', 'Cột mẫu', 'Áp dụng cho mọi sổ']);
+  });
+}
+
+// Nhóm gọn (COT-PHI-CANH-KHAC-01): nút nhỏ xếp ngang rồi xuống dòng, đủ cao để bấm, không tràn menu; trái, phải cũng đi được.
+for (const width of [390, 1280]) {
+  test(`nhóm gọn: nút không hình, xếp ngang rồi xuống dòng, nằm trọn trong menu; mũi tên trái, phải chỉ có tác dụng trong nhóm đó (${width}px)`, async t => {
+    const page = await openPage(t, width);
+    await page.click('#menu-them');
+    const got = await menu(page).evaluate(el => { const box = el.getBoundingClientRect();
+      const list = [...el.querySelectorAll('.cn-menu-compact .cn-menu-item')].map(node => { const at = node.getBoundingClientRect(); return { top: Math.round(at.top), left: at.left, right: at.right, height: at.height, icons: node.querySelectorAll('svg').length, role: node.getAttribute('role'), lines: node.querySelector('.cn-menu-text').getClientRects().length }; });
+      return { list, left: box.left, right: box.right, scrolls: el.scrollWidth > el.clientWidth }; });
+    assert.equal(got.list.length, 5);
+    assert.ok(got.list.every(at => at.icons === 0 && at.role === 'menuitem' && at.height >= (width < 761 ? 44 : 36) && at.left > got.left && at.right < got.right && at.lines === 1), JSON.stringify(got));
+    assert.equal(got.scrolls, false);
+    const rows = new Set(got.list.map(at => at.top)).size;
+    assert.ok(rows > 1 && rows < got.list.length, `xếp ngang rồi xuống dòng: ${rows} hàng`);
+    assert.equal(await active(page), 'a');
+    for (const [key, at] of [['ArrowRight', 'a'], ['ArrowDown', 'b'], ['ArrowDown', 'c1'], ['ArrowRight', 'c2'], ['ArrowLeft', 'c1'], ['End', 'moi'], ['ArrowRight', 'a'], ['ArrowUp', 'moi']]) {
+      await page.keyboard.press(key);
+      assert.equal(await active(page), at, key);
+    }
+    await page.keyboard.press('Enter');
+    assert.deepEqual([await menu(page).count(), await result(page), await active(page)], [0, 'Đang gõ tên loại mới', 'menu-them']);
   });
 }
 

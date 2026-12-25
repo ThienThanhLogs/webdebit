@@ -37,8 +37,8 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     assert.equal(await page.locator('.pay-list tr.pay-row').first().locator('td').count(), 5);
     assert.deepEqual(await page.locator('.pay-list thead th').allTextContents(), ['Ngày thu', 'Hình thức', 'Số tiền', 'Ghi chú', 'Thao tác']);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
-    // Bảng giá, VAT, Debit Note | Thêm cột phí, Làm mới.
-    assert.equal(await page.locator('.trip-tools button').count(), 5);
+    // Bảng giá, VAT, Debit Note | Làm mới.
+    assert.equal(await page.locator('.trip-tools button').count(), 4);
     assert.equal(await page.locator('.todo-filter').innerText(), 'Cần xử lý (2)');
     assert.match(await page.locator('.month-chip.on').getAttribute('title'), /2 chuyến thiếu giá/);
     assert.equal(await page.locator('#demo-banner').isVisible(), true);
@@ -329,12 +329,12 @@ test('Kiểm thử 18/12/2026 (SK-3, SK-5): 800–1100px thấy đủ khối phi
       const slot = document.querySelector('.month-pay-slot'), edge = box(slot).right - parseFloat(getComputedStyle(slot).paddingRight);
       return { wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, scrolls: getComputedStyle(slot).overflowX, tools: document.querySelectorAll('.pay-list .row-more').length,
         out: [...document.querySelectorAll('.pay-list :is(.row-more, .image-clip, .receipt-sum)')].filter(el => box(el).right > edge + 0.5).map(el => el.className),
-        buttons: [...document.querySelectorAll('.trip-toolbar :is(.fee-cols-toggle, .fee-col-add)')].map(el => [el.getAttribute('aria-label'), Math.round(box(el).height)]),
+        buttons: [...document.querySelectorAll('.trip-toolbar :is(.fee-cols-toggle, #refresh-data)')].map(el => [el.getAttribute('aria-label'), Math.round(box(el).height)]),
         count: Math.round(box(document.querySelector('.trip-toolbar .trip-count')).height) };
     });
     const where = `${width}px: ${JSON.stringify(got)}`;
     assert.deepEqual([got.wide, got.scrolls, got.out, got.tools > 0], [0, 'visible', [], true], where);
-    assert.deepEqual(got.buttons.map(([text]) => text.replace(/\d+/, 'N')), ['Hiện N cột phí trống', 'Thêm cột phí'], where);
+    assert.deepEqual(got.buttons.map(([text]) => text.replace(/\d+/, 'N').replace(/ từ Sheet.*/, '')), ['Hiện N cột phí trống', 'Làm mới'], where);
     assert.ok(got.buttons.every(([, height]) => height === 39) && got.count <= 20, where);
   }
 }, world => { payWorld(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-10-01'; }));
@@ -703,7 +703,7 @@ test('Gói 8: nút hình không khung khi đứng yên, hai mép trái và mép 
         return Math.round(range.getBoundingClientRect().left);
       };
       const right = el => Math.round(el.getBoundingClientRect().right);
-      const quiet = ['.trip-tools button', '.fee-col-add', '.pay-list .row-more', '.trip-list .row-more'];
+      const quiet = ['.trip-tools button', '.ledger-head .fee-col-add', '.pay-list .row-more', '.trip-list .row-more'];
       return {
         quiet: quiet.map(selector => [selector, [...document.querySelectorAll(selector)].map(line).filter(color => color !== 'rgba(0, 0, 0, 0)')]),
         left: [textLeft(q('.customer-switch')), textLeft(q('.month-prior')), textLeft(q('.month-end')), textLeft(q('.ledger-head .columns th')),

@@ -165,9 +165,12 @@
           body: pair('Sổ này, tháng 12/2026', '<b>500.000 đ → cột Khác</b>') + pair('Tổng tiền, số nợ', '<span>Không đổi</span>'),
           actions: [{ label: 'Ẩn ở mọi sổ', primary: true, run: box => { box.close('xong'); did('Đã ẩn cột mẫu')(); } }] }) }] },
       { items: [{ label: 'Quản lý loại phụ phí', icon: 'settings', act: 'manage', href: '#h-menu' }] }] },
-    'menu-them': { name: 'Thêm cột phụ phí', groups: [{ label: 'Thêm cột cho sổ này', aside: 'Ở cột Khác', items: [
+    'menu-them': { name: 'Thêm cột phụ phí', groups: [{ label: 'Tách khỏi cột Khác', items: [
       { label: 'Loại mẫu A', icon: 'plus', act: 'a', amount: money('500000', { unit: true }), run: did('Đã thêm cột Loại mẫu A') },
-      { label: 'Loại mẫu B', icon: 'plus', act: 'b', run: did('Đã thêm cột Loại mẫu B') }] }] },
+      { label: 'Loại mẫu B', icon: 'plus', act: 'b', amount: money('200000', { unit: true }), run: did('Đã thêm cột Loại mẫu B') }] },
+    // Nhóm gọn: tên ít khi dùng là nút nhỏ xếp ngang; mục khác loại (plain) là chữ không viền.
+    { label: 'Thêm cột trống', compact: true, items: [...['Loại mẫu C', 'Loại mẫu D', 'Loại mẫu tên dài E', 'Loại mẫu G'].map((label, index) => (
+      { label, icon: 'plus', act: `c${index + 1}`, run: did(`Đã thêm cột ${label}`) })), { label: '+ Loại mới…', icon: 'plus', act: 'moi', plain: true, run: did('Đang gõ tên loại mới') }] }] },
     'menu-dong': { name: 'Việc của dòng chuyến 03', groups: [{ items: [{ label: 'Sửa chuyến', icon: 'edit', act: 'edit', run: did('Đang sửa chuyến 03') }] },
       { items: [{ label: 'Xóa chuyến…', icon: 'trash', act: 'trash', danger: true, run: () => $('open-hoi').click() }] }] },
   };

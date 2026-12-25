@@ -128,7 +128,12 @@ textarea.cn-input{min-height:72px;padding:8px 12px;resize:vertical}
 .cn-menu-item:not(.is-danger) .cn-menu-icon{color:var(--ink-2)}
 .cn-menu-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .cn-menu-amount{flex:none;padding-left:8px;color:var(--ink-2)}
-@media (max-width:760px){.cn-menu-item{min-height:44px}}
+/* Nhóm gọn (compact): tên ít khi dùng là nút nhỏ xếp ngang, không hình, để nhóm chính ở trên nổi hơn. */
+.cn-menu-compact{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 8px}
+.cn-menu-compact .cn-menu-item{width:auto;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);font-size:14px}
+.cn-menu-compact .cn-menu-item:is(:hover,:focus){border-color:var(--control-line)}
+.cn-menu-compact .cn-menu-item.is-plain{border-color:transparent;color:var(--accent-ink);font-weight:600}
+@media (max-width:760px){.cn-menu-item,.cn-menu-compact .cn-menu-item{min-height:44px}}
 @media print{.cn-menu{display:none}}
 
 /* ---- Hộp thoại (CongNoModal.open trong cong-no-modal.js). Ba loại: xem, nhập, hỏi. ----

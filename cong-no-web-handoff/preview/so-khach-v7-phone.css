@@ -116,7 +116,7 @@
   :is(.todo-filter,.note-filter){height:43px}:is(.todo-filter,.note-filter)::before{inset:calc(50% - 18px) 0}
   .trip-tools{gap:0;margin-left:auto}
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính. */
-  .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
+  .trip-toolbar :is(.fee-cols-toggle,.vat-settings-open,.tools-sep),.fee-col-add{display:none}
   /* Cont có phụ phí cần xem: cả dòng là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
   .trip-card.is-todo .todo-tools:not(:empty){order:9;flex:1 0 100%;height:44px;border-top:1px solid var(--line-soft)}
   .todo-tools .ps-strip{position:relative;flex:1 1 auto;justify-content:space-between}

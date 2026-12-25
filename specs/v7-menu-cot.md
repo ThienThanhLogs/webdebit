@@ -4,7 +4,7 @@ Trạng thái: ĐÃ CHỐT phạm vi (người dùng, 19/12/2026); câu chữ v�
 
 ## Người dùng và luồng
 
-Người nhập sổ bấm tên một cột phí để dời, ẩn hay bỏ cột; bấm Thêm cột phí để có thêm cột; bấm ⋯ ở cuối dòng để thêm phụ phí, ghi chú, sửa, xóa. Câu hỏi họ mang tới: việc này đổi sổ đang xem hay mọi sổ, và có đụng tới tiền không.
+Người nhập sổ bấm tên một cột phí để dời, ẩn hay bỏ cột; bấm dấu + cạnh chữ Khác để có thêm cột; bấm ⋯ ở cuối dòng để thêm phụ phí, ghi chú, sửa, xóa. Câu hỏi họ mang tới: việc này đổi sổ đang xem hay mọi sổ, và có đụng tới tiền không.
 
 | Bây giờ (trước 19/12/2026) | Nên là |
 | --- | --- |
@@ -20,9 +20,15 @@ Người nhập sổ bấm tên một cột phí để dời, ẩn hay bỏ cộ
 
 **Cột riêng của sổ** (nhãn "Chỉ sổ này"): Dời sang trái, Dời sang phải, Bỏ cột…; nhóm sau: Dùng cho mọi sổ. Cột Cước tàu đứng cố định nên chỉ có Bỏ cột….
 
-**Thêm cột phí** (nhãn "Thêm cột cho sổ này", bên phải "Ở cột Khác"): mỗi loại đang dùng chưa có cột một mục, số tiền của tháng đang xem ở mép phải; loại có tiền đứng trước, nhiều tiền trước. Không còn loại nào thì nhãn là "Mọi loại phí đang dùng đã có cột". "Cước tàu…" hỏi trước vì số gõ vào bị trừ khỏi Thành tiền.
+**Thêm cột phí** (dấu + cạnh chữ Khác, [COT-PHI-CANH-KHAC-01](../docs/decisions/cot-phi-canh-khac-01.md), thay nút trên thanh bảng chuyến từ 25/12/2026): các loại đang dùng chưa có cột ở sổ này, chia hai nhóm.
 
-Ba menu trên, với quản lý, có thêm nhóm cuối "Quản lý loại phụ phí" sang trang danh mục.
+- "Tách khỏi cột Khác": loại có tiền trong cột Khác của tháng đang xem, mỗi loại một dòng, số tiền ở mép phải, nhiều tiền trước. Không có loại nào thì không có nhóm này.
+- "Thêm cột trống": loại chưa có khoản nào, là nút nhỏ xếp ngang (nhóm gọn của `CongNoMenu`), xếp theo tên. Cuối nhóm là "+ Loại mới…", luôn có.
+- "Cước tàu…" hỏi trước vì số gõ vào bị trừ khỏi Thành tiền. Loại khác thêm ngay, có Hoàn tác.
+- "+ Loại mới…" mở hộp một ô "Tên loại phí". Enter hay Thêm cột: loại chưa có thì thêm vào danh mục dùng chung (`add_fee_type`, `service`) rồi thêm cột; tên chỉ khác dấu, chữ hoa, khoảng trắng với loại đã có thì dùng loại đó. Để trống, sổ đã có cột đó, loại đã ngừng dùng hay loại hệ thống không làm cột được thì báo ngay trong hộp, không gửi lệnh thêm cột.
+- Cột vừa thêm hiện ngay cả khi còn trống, ở mọi tháng, tới khi tải lại trang hoặc bấm nút cột phí trống. Bảng chật vì cột đó thì các cột trống khác tạm ẩn, thông báo nói bao nhiêu cột.
+
+Hai menu của cột, với quản lý, có thêm nhóm cuối "Quản lý loại phụ phí" sang trang danh mục.
 
 **⋯ của dòng**: các việc như trước, mỗi mục có hình; việc xóa hay hủy ở nhóm cuối, chữ đỏ, kết thúc bằng "…".
 
@@ -54,6 +60,7 @@ Ba menu trên, với quản lý, có thêm nhóm cuối "Quản lý loại phụ
 - [x] `node --test cong-no-web-handoff/preview/test-cong-no-menu-browser.js`: căn hình và chữ, rê chuột, mục tắt, bàn phím, bốn góc màn ở 360 và 1280px, menu dài, cuộn trang, mỗi lúc một menu.
 - [x] `test-so-khach-v7-fee-browser.js`: nội dung từng menu, hộp hỏi nói đúng số, Thôi và Esc không gửi gì, bảy cột đều đúng tên và chỉ bỏ đúng cột đã chọn, Hoàn tác.
 - [x] `test-so-khach-v7-cuoc-tau-browser.js`: Cước tàu hỏi trước, loại thường thì không.
+- [x] COT-PHI-CANH-KHAC-01, `test-so-khach-v7-fee-browser.js`: dấu + trong ô tên cột Khác, không đè chữ, menu nằm trong màn; cột trống vừa thêm luôn hiện ở 1280px và ở tháng cũ, Hoàn tác thì mất; "+ Loại mới…" thêm loại và cột, không đẻ loại trùng, báo lỗi trong hộp.
 - [ ] Người dùng tự đi hết luồng trên web.
 
 ## Ảnh chụp giao diện
@@ -64,7 +71,8 @@ Ba menu trên, với quản lý, có thêm nhóm cuối "Quản lý loại phụ
   "viewports": [[1280, 560], [1265, 560]],
   "states": [
     {"name": "1-cot-chung", "board": "menu cột", "note": "bấm tên cột chung", "steps": [{"click": ".fee-col-menu >> nth=0"}]},
-    {"name": "2-them-cot", "board": "menu cột", "note": "nút Thêm cột phí", "steps": [{"click": ".fee-col-add"}]},
+    {"name": "2-them-cot", "board": "menu cột", "note": "dấu + cạnh chữ Khác", "steps": [{"click": ".fee-col-add"}]},
+    {"name": "2b-loai-moi", "board": "menu cột", "note": "+ Loại mới: gõ tên loại", "steps": [{"click": ".fee-col-add"}, {"click": ".cn-menu-item[data-act='new']"}]},
     {"name": "3-hoi-an-cot", "board": "menu cột", "note": "hỏi trước khi ẩn", "steps": [{"click": ".fee-col-menu >> nth=0"}, {"click": ".cn-menu-item[data-act='hide']"}]},
     {"name": "4-menu-dong", "board": "menu cột", "note": "⋯ của chuyến", "steps": [{"click": ".row-more[data-more='trip:3']"}]}
   ]
