@@ -24,7 +24,7 @@
     monthAdjustDelete: ['/api/v7/months/adjust/delete', ['adjustment_id']],
     monthAdjustEdit: ['/api/v7/months/adjust/edit', ['adjustment_id', 'amount_vnd', 'note']],   // SUA-DC-THANG-01
     receipt: ['/api/v7/receipts', ['date', 'method', 'amount_vnd', 'reference']],
-    receiptMeta: ['/api/v7/receipts/meta', ['pid', 'date', 'method', 'reference']],
+    receiptMeta: ['/api/v7/receipts/meta', ['pid', 'date', 'method', 'reference', 'amount_vnd']],   // SUA-PHIEU-01: ô không gửi thì giữ nguyên
     receiptVoid: ['/api/v7/receipts/void', ['pid', 'reason']],
     // CHUNG-TU-01: ảnh chứng từ gắn phiếu đã ghi; ảnh gửi base64, không đổi số tiền.
     imageAttach: ['/api/v7/receipts/images', ['pid', 'content_type', 'data_base64']],
@@ -406,6 +406,7 @@
         const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
+        if (!readBack) outcome.unread = true;   // đã lưu mà màn còn số cũ: nơi tự viết câu báo phải nói ra
         pending = null;
         onNotice(!readBack ? 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.'
           : result.duplicate_reference ? 'Đã lưu. Ghi chú trùng với phiếu khác trong sổ.' : 'Đã lưu.');

@@ -16,6 +16,7 @@ from pg_v7_harness import (
     ROOT,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
+    SUA_PHIEU_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     VAT_MOT_CHUYEN_MIGRATION,
     VAT_SO_GOC_MIGRATION,
@@ -64,6 +65,7 @@ def _check_catalog(pg: Pg) -> None:
     migration = MIGRATION.read_text(encoding="utf-8")
     pg.sql(migration)
     pg.sql(migration)
+    pg.sql(SUA_PHIEU_MIGRATION.read_text(encoding="utf-8"))  # SUA-PHIEU-01: get_dashboard hiện hành
     pg.sql(DIEU_CHINH_THEO_GIA_MIGRATION.read_text(encoding="utf-8"))  # DIEU-CHINH-THEO-GIA-01: v_adjustment_current, schema_level hiện hành
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành
