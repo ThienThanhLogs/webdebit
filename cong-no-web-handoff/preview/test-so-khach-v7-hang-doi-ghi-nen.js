@@ -156,6 +156,19 @@ test('hai chuyến cùng số container: ô của chuyến kia lưu xong không 
   assert.equal(notices.at(-1), 'Chưa lưu Lưu bãi của DEMU1: Tháng đã khóa.');
 });
 
+test('hai phiếu thu cùng số tiền, gõ cùng một chữ: phiếu kia lưu xong không xóa câu "Chưa lưu"', async () => {
+  const { api, notices, gate } = world([locked, () => reply(200, { version: 2 })]);
+  await api.read();
+  const note = pid => api.quick('receiptMeta', { pid, reference: 'CK' }, { label: 'ghi chú "CK" của phiếu 9 đ' });
+  gate.hold = true;
+  const first = note('PH-1');
+  await tick();
+  const second = note('PH-2');
+  free();
+  assert.deepEqual((await Promise.all([first, second])).map(item => item.status), ['error', 'saved']);
+  assert.equal(notices.at(-1), 'Chưa lưu ghi chú "CK" của phiếu 9 đ: Tháng đã khóa.');
+});
+
 test('mất mạng sau một ô bị từ chối: Thử lại xong thì câu "Chưa lưu" hiện lại, không phải "Đã lưu."', async () => {
   const w = world([locked, () => { throw Error('mất mạng'); }, () => reply(200, { version: 2 })]);
   await w.api.read();

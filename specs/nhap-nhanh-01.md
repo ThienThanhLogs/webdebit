@@ -13,7 +13,7 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 
 ## Luồng người dùng
 
-1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì hỏi trước khi xóa; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)).
+1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì hỏi trước khi xóa; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)). Từ 25/12/2026 thêm ngày (cùng tháng), hình thức, ghi chú của phiếu thu; sang cửa sổ khác không phải rời ô, và đóng tab khi còn chữ gõ dở thì hỏi trước ([`PHIEU-ROI-O-01`](../docs/decisions/phieu-roi-o-01.md)).
 2. Ô hiện ngay giá trị mới. Thành tiền của dòng đó tạm hiện "…" (đang lưu). Tiêu điểm đi tiếp như hôm nay, và người nhập gõ tiếp được ngay.
 3. Các lệnh ghi đi lần lượt ở nền, mỗi lệnh dùng số phiên bản mà lệnh trước trả về. Đầu sổ hiện dòng "Đang lưu…".
 4. Khi mọi lệnh đã ghi xong, web đọc lại sổ **một lần**. Thành tiền, số tổng tháng và tổng còn nợ hiện số của máy chủ.
@@ -37,7 +37,7 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 - Đổi ngày sang tháng khác (hỏi trước, dòng chuyển tháng).
 - Sửa tiền ở tháng khóa (dòng điều chỉnh có ghi chú).
 - Phụ phí cần xác nhận "Thành tiền sẽ đổi", sau khi người dùng bấm Ghi.
-- Khung Chi tiết phụ phí (trừ xóa khoản, xem dưới), dán dòng mới, phiếu thu, cấn trừ.
+- Khung Chi tiết phụ phí (trừ xóa khoản, xem dưới), dán dòng mới, ghi và hủy phiếu thu, cấn trừ.
 
 Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete trên bảng) đi cùng hàng đợi này: khoản mất ngay, Thành tiền hiện "…". Người dùng báo xóa chậm; trước đó mỗi lần xóa chờ gửi lệnh rồi đọc lại cả sổ, bấm xóa tiếp trong lúc đó thì lệnh không được gửi và khung báo "Chưa lưu được".
 
@@ -88,7 +88,7 @@ cảnh báo đóng trang; đóng cưỡng bức tiến trình/mất điện nằ
 
 - Hàng đợi: `so-khach-v7-api.js`.
 - Hàm vá thuần: `so-khach-v7-model.js`.
-- Đường lưu ô: `so-khach-v7-edit-ui.js`, `so-khach-v7-fee-ui.js`.
+- Đường lưu ô: `so-khach-v7-edit-ui.js`, `so-khach-v7-fee-ui.js`, `so-khach-v7-sua-phieu-ui.js`.
 - Ô "…": `so-khach-v7-trips-ui.js`.
 - Dòng "Đang lưu…": `so-khach-v7-ui.js`.
 - Máy chủ giả và test.

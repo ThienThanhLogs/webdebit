@@ -1,11 +1,11 @@
-/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
- * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
+/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến, chuyển tháng.
+ * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04), sửa ô của phiếu ở so-khach-v7-sua-phieu-ui.js; xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).edit = ctx => {
   'use strict';
-  const { root, model, api, live, escape, fmt, spanOf, dateText, dayHtml, dateInput, monthKey, monthLabel, methods, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, openOffsetReceipt, showNotice, redraw, submit } = ctx;
+  const { root, model, api, live, escape, fmt, spanOf, dateText, dayHtml, monthKey, monthLabel, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, showNotice, redraw, submit } = ctx;
     // CHỜ KIỂM (NEWTRIP-01): mở dòng kết luận ngay dưới chuyến, khuôn như hỏi lý do hủy phiếu.
     const closeReview = () => {
       root.querySelectorAll('.review-prompt').forEach(item => item.remove());
@@ -153,8 +153,9 @@
         if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); restore(); td.focus(); return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
-      // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do.
-      input.addEventListener('blur', () => { save(); });
+      // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
+      // dùng chưa rời ô: chữ gõ dở ở lại (PHIEU-ROI-O-01).
+      input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
     }
     // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
     // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
@@ -250,32 +251,8 @@
           if (!leaving || state === 'asking') keyEvent.preventDefault();   // đang hỏi giá lạ: tiêu điểm vừa sang câu hỏi, đừng để Tab trôi tiếp khỏi đó
         };
         input.addEventListener('keydown', save);
-        input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });
+        input.addEventListener('blur', () => { if (document.hasFocus() && editable.contains(input)) commit({ leaving: true, down: false }); });
         return;
-      }
-      // Ô ngày, hình thức, tham chiếu của phiếu: bấm để sửa tại chỗ. Hủy phiếu ở nút ⋯ cuối dòng (NUT-XOA-DONG-02, hộp giữa màn).
-      const receipt = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
-      if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !receipt.querySelector('input,select')) {
-        if (receipt.dataset.pair && receipt.dataset.field !== 'reference') { await openOffsetReceipt(receipt); return; }
-        // Mỗi lần chỉ một ô sửa: đóng các ô sửa phiếu đang mở dở trước khi mở ô mới.
-        root.querySelectorAll?.('.receipt-cancel-edit').forEach(open => open.dispatchEvent(new Event('cancel-edit')));
-        const original = receipt.innerHTML, field = receipt.dataset.field, pid = receipt.dataset.pid;
-        const saved = ctx.snapshot.receipts?.find(item => item.pid === pid);
-        receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa ghi chú" maxlength="500" value="${escape(CongNoFormat.receiptNote(saved?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày thu" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
-          `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option value="${method}"${method === saved?.method ? ' selected' : ''}>${CongNoFormat.methodLabel(method)}</option>`).join('')}</select>`;
-        const input = receipt.querySelector('.saved-receipt-input'); input.focus();
-        receipt.classList.add?.('receipt-cancel-edit');
-        receipt.addEventListener?.('cancel-edit', () => { receipt.innerHTML = original; receipt.classList.remove('receipt-cancel-edit'); }, { once: true });
-        input.addEventListener('keydown', async keyEvent => {
-          if (keyEvent.key === 'Escape') { receipt.innerHTML = original; receipt.classList.remove?.('receipt-cancel-edit'); receipt.focus?.(); return; }
-          if (keyEvent.key === 'Enter') {
-            keyEvent.preventDefault();
-            const value = field === 'date' ? dateInput(input.value)
-              : field === 'reference' ? CongNoFormat.receiptReference(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference, input.value) : input.value;
-            const result = await submit('receiptMeta', { pid, [field]: value });
-            if (field === 'date' && result?.message) receipt.querySelector('.receipt-date-error').textContent = result.message;
-          }
-        }); return;
       }
     });
     // GIA-O-01 (A): như Sheet, đứng ở ô Đơn giá gõ một chữ số là mở ô với chữ số đó, thay giá cũ. Enter vẫn mở với giá đang có.
@@ -538,12 +515,24 @@
       unsaved = unsaved.filter(item => { if (item.cell === cell) item.note.remove(); return item.cell !== cell; });
       return cell.innerHTML;
     }
+    // Ô chọn không có defaultValue: lấy mục được chọn lúc mở. Ô một dòng tự bỏ dấu xuống dòng của ghi chú cũ, nên bỏ ở cả hai bên khi so.
+    const firstValue = input => (input.matches('select') ? ([...input.options].find(item => item.defaultSelected) ?? input.options[0])?.value : input.defaultValue.replace(/[\r\n]/g, ''));
+    const typedBoxes = () => [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input,.saved-receipt-input,.month-adjustment-input input') ?? []]
+      .filter(input => input.value !== firstValue(input));
+    const typedText = input => (input.matches('select') ? input.selectedOptions[0]?.textContent ?? '' : input.value).trim();
+    const unsentAt = (cell, text) => ({ spot: markOf(cell), note: Object.assign(document.createElement('span'),
+      { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${text}"` }) });
+    // Ô đã đóng mà chữ chưa gửi, kể cả khi sổ vừa vẽ lại thay mất ô: ghi câu cạnh ô, không đè câu báo đang hiện. `html`: giá trị sổ đang
+    // giữ, đặt vào ô trước vì sổ có thể chưa vẽ bản mới; không thì lúc vẽ câu này bị gỡ như ô vừa nhận số khác.
+    function tellUnsaved(cell, text, html) {
+      const item = unsentAt(cell, text), shown = findMark(item.spot);
+      if (shown && !shown.querySelector('input,select')) shown.innerHTML = html;
+      focusBack({ lost: [item] });
+    }
     function focusMark() {
-      const unsent = [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input') ?? []]
-        .filter(input => !input.readOnly && input.value !== input.defaultValue);
-      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee'));
-      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), note: Object.assign(document.createElement('span'),
-        { className: 'cell-error unsaved', role: 'status', textContent: `Chưa lưu "${input.value.trim()}"` }) }));
+      const unsent = typedBoxes().filter(input => !input.readOnly && !input.closest('.month-adjustment-input'));   // dòng điều chỉnh không phải một ô của sổ
+      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee,.receipt[data-pid]'));
+      const lost = unsent.map((input, index) => unsentAt(cells[index], typedText(input)));
       let el = document.activeElement;
       if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
@@ -562,7 +551,8 @@
         if (!cell) { if (lost.includes(item)) showNotice(`${item.note.textContent}. Bấm ô để nhập lại.`); return true; }
         const number = cell.querySelector('.cell-tag') ? '' : cell.textContent;   // nhãn "Thiếu giá", "booking 45 tr" tự đổi chữ, không phải số của ô
         if (number !== (item.was ??= number)) return false;
-        cell.closest('td').append(item.note);
+        // Ô ngày, hình thức của phiếu hẹp: câu đứng cạnh ghi chú của chính phiếu đó.
+        (cell.closest('.pay-row')?.querySelector('.pay-note') ?? cell.closest('td')).append(item.note);
         return true;
       });
     }
@@ -591,5 +581,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
 };

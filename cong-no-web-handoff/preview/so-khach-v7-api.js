@@ -262,7 +262,7 @@
     let outcome = null;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
-    let queue = null, queueRun = null;
+    let queue = null, queueRun = null, refusals = 0;   // refusals: số lệnh ghi nền đã bị từ chối từ lúc mở trang
     // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ; `version` là của đúng nội dung đó
     // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
     // sẽ ghi luôn số đó. Không chặn lệnh sau, kể cả lúc sổ đang đọc lại: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn
@@ -281,8 +281,8 @@
       const row = (trip != null ? data.trips : legacy != null ? data.legacy_rows : null)?.find(item => String(item.id) === String(trip ?? legacy));
       return row ? JSON.stringify(row) : null;
     };
-    // Đúng ô nào: hai chuyến cùng số container có cùng `label`.
-    const cellOf = ({ label, intent }) => JSON.stringify([label, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_line_ids, intent.rows]);
+    // Đúng ô nào: hai chuyến cùng số container, hai phiếu cùng số tiền có cùng `label`.
+    const cellOf = ({ label, intent }) => JSON.stringify([label, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_line_ids, intent.rows]);
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -362,13 +362,21 @@
     // Sửa 13/11/2026: lệnh đang gửi (tới khi sổ đọc lại xong). Ai dựng số từ sổ (hộp Debit note) chờ settle() trước, để
     // bấm thẳng nút từ ô vừa gõ (ô lưu lúc mất tiêu điểm) vẫn thấy số vừa ghi.
     let inflight = null;
-    function send() {
+    // Lệnh mất mạng: ô đang khóa chờ đúng lệnh đó (PHIEU-ROI-O-01) nhận kết quả sau khi Thử lại xong. Không track(): có thể không ai bấm.
+    const awaited = new Map();
+    const afterRetry = sentKey => new Promise(resolve => { awaited.set(sentKey, resolve); });
+    function send(options) {
+      const sentKey = pending.body.idempotency_key;
       // Còn `pending` sau khi gửi xong = chưa rõ kết quả: vẽ lại băng đầu sổ để hiện nút Thử lại (sending() đã tắt).
-      const run = track(sendOnce().finally(() => { if (inflight === run) inflight = null; if (pending) onSaving(); }));
+      const run = track(sendOnce(options).finally(() => {
+        if (inflight === run) inflight = null;
+        if (pending) onSaving();
+        if (settled.has(sentKey)) { awaited.get(sentKey)?.(settled.get(sentKey)); awaited.delete(sentKey); }
+      }));
       inflight = run;
       return run;
     }
-    async function sendOnce() {
+    async function sendOnce({ gentle = false } = {}) {
       const sentKey = pending.body.idempotency_key;
       try {
         const response = await fetcher(pending.path, {
@@ -391,8 +399,9 @@
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
-        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
-        const readBack = await reloadAfterSave();
+        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này. `gentle`: lệnh của một ô
+        // vừa rời (ngày cấn trừ), người dùng thường đã sang gõ ô khác nên vẽ khi rảnh.
+        const readBack = await reloadAfterSave({ gentle });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
         pending = null;
@@ -490,6 +499,7 @@
             const lost = run.items.slice(run.index + 1), seen = confirmed;
             const tell = () => { backToConfirmed(); failed.hidden = false; onNotice(told()); };
             pending = queue = null;
+            refusals += 1;
             outcome = refused;
             if (failed && !retyped(run.items.slice(0, run.index))) failed.more += 1 + lost.length;
             else failed = { cell: cellOf(item), text: `Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}`, more: lost.length };
@@ -602,7 +612,7 @@
       return await runSeries();
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
-    async function submitOffset(action, fields) {
+    async function submitOffset(action, fields, { gentle = false } = {}) {
       if (queueRun) await queueRun;
       outcome = null;
       if (running) throw Error(busyText);
@@ -624,7 +634,7 @@
         : { customer_id: customerId, expected_version: snapshot.version };
       pending = { path: route[0], body: { ...head, idempotency_key: key(), ...intent } };
       outcome = null;
-      await send();
+      await send({ gentle });
       return outcome ?? { status: 'unknown' };
     }
     // Đọc sổ khách khác chỉ để lấy version và mã phiếu phía bên kia của cặp; không đổi snapshot của sổ đang mở.
@@ -699,10 +709,10 @@
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
     return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readVatPreview, previewDelete,
       readDebitConfig, readCompanyInfo,
-      lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
+      lastOutcome: () => outcome, afterRetry, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
-      hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(),
+      hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(), queueDone: () => Promise.resolve(queueRun), refusals: () => refusals,
       settle: () => Promise.allSettled([inflight, running, queueRun, reloading]).then(() => {}),
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình

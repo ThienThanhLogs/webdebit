@@ -143,32 +143,14 @@
       showOffsetDialog(row, offsetState.selected, plan.amountVnd, date);
       return true;
     }
-    // Bấm ngày trả hoặc số tiền của dòng cấn trừ (ở bên nào cũng được): đổi ngày hoặc hủy cả cặp.
+    // Hủy cấn trừ… ở nút ⋯ của dòng (ở bên nào cũng được): hủy cả cặp. Đổi ngày thì sửa tại ô (so-khach-v7-sua-phieu-ui.js).
     async function openOffsetReceipt(cellEl) {
-      const { pid, pair, other, otherName, field } = cellEl.dataset;
+      const { pid, pair, other, otherName } = cellEl.dataset;
       let otherLedger;
       try { otherLedger = await api.readOther(other); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
-      const rowEl = cellEl.closest('tr');
-      if (field === 'date') {
-        const original = cellEl.innerHTML;
-        cellEl.innerHTML = `<input class="saved-receipt-input" aria-label="Sửa ngày thu cấn trừ ${escape(pid)}" value="${escape(cellEl.textContent)}" inputmode="numeric"><span class="cell-error receipt-date-error" role="status"></span>`;
-        const input = cellEl.querySelector('input'); input.focus(); input.select();
-        input.addEventListener('keydown', async keyEvent => {
-          if (keyEvent.key === 'Escape') { cellEl.innerHTML = original; return; }
-          if (keyEvent.key !== 'Enter') return;
-          keyEvent.preventDefault();
-          const box = cellEl.querySelector('.receipt-date-error');
-          const date = dateInput(input.value.trim());
-          if (!validDate(date)) { box.textContent = model.offsetErrorMessage('INVALID_DATE'); return; }
-          if (date > todayIso()) { box.textContent = model.offsetErrorMessage('FUTURE_DATE'); return; }
-          box.textContent = '';
-          try {
-            const outcome = await api.submitOffset('offsetDate', { other_version: otherLedger.version, offset_pair_id: pair, date });
-            afterOffset(outcome, box, () => showNotice(`Đã đổi ngày cấn trừ ${pid} sang ${dateText(date)} ở cả hai sổ.`));
-          } catch (error) { box.textContent = CongNoNet.messageOf(error); }
-        });
-        return;
-      }
+      // Sổ có thể vừa vẽ lại lúc chờ đọc sổ kia: tìm lại dòng, không dùng nút cũ đã rời trang.
+      const rowEl = (cellEl.isConnected ? cellEl : root.querySelector(`.row-more[data-pair="${CSS.escape(pair)}"]`))?.closest('tr');
+      if (!rowEl) { showNotice(model.offsetErrorMessage('OFFSET_NOT_FOUND')); return; }
       closeOffsetVoid();
       const theirs = [...(otherLedger.receipts ?? []), ...(otherLedger.outgoing_offsets ?? [])].find(item => String(item.offset_pair_id) === pair);
       const both = `<strong>${escape(pid)}</strong> ở sổ <strong>${escape(ownName())}</strong> và <strong>${escape(theirs?.pid ?? '–')}</strong> ở sổ <strong>${escape(otherName)}</strong>`;
@@ -176,7 +158,7 @@
       rowEl.closest('tbody').insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="void-prompt offset-void-prompt" data-pair="${escape(pair)}" data-other-version="${otherLedger.version}"><td colspan="${spanOf(rowEl)}"><div class="offset-void-head">Hủy cấn trừ ở cả hai sổ: ${both} — <strong>${escape((rowEl.querySelector('.receipt-sum') ?? cellEl).textContent.replace(/^[-\u2212]/, ''))}</strong></div><label>Lý do <input class="offset-void-reason" aria-label="Lý do hủy cấn trừ" aria-required="true" autocomplete="off"></label> <button type="button" class="cancel-void">Thôi</button> <button type="button" class="confirm-offset-void">Hủy cả hai dòng</button><span class="cell-error offset-void-error" role="alert"></span></td></tr></tbody>`);
       root.querySelector('.offset-void-reason').focus();
     }
-    function closeOffsetVoid() { root.querySelector('.pay-asking')?.remove(); }
+    function closeOffsetVoid() { root.querySelector('.offset-void-prompt')?.closest('.pay-asking').remove(); }
     async function confirmOffsetVoid(promptRow) {
       const reason = promptRow.querySelector('.offset-void-reason').value.trim();
       const box = promptRow.querySelector('.offset-void-error');
