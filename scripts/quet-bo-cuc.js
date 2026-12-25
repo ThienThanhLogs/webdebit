@@ -46,7 +46,7 @@ const KINDS = {
 // Chọn trạng thái đổi bố cục (mở nhóm, đang lọc, mở hộp thoại, màn khác của ngăn phải), không chọn các ca chỉ khác dữ liệu.
 const THEM_TRANG_THAI = {
   'bot-zalo': ['2-mo-nhom', '4-nhom-zalo'],
-  'dashboard-v7': ['2-mo-het', '3-loc-chong'],
+  'dashboard-v7': ['2-mo-het', '3-loc-chong', '4-mot-thang'],
   'hoi-dap': ['2-man-bang', '3-man-tong-hop', '4-man-so-sanh', '8-chon-khach'],
   'lich-su-ghi-so': ['2-loc-mot-nguoi'],
   'loai-phu-phi': ['2-them-loai'],
@@ -75,9 +75,6 @@ const THE_MAN = { click: '.hdt-the-man >> nth=0' };   // Hỏi đáp: ở màn h
 const hoiDapHep = steps => steps.flatMap(step => (!step.waitFor || /hdt-goi-y/.test(step.waitFor) ? [step]
   : /hien/.test(step.waitFor) ? [] : [{ waitFor: '.hdt-the-man >> nth=0' }, { waitFor: '.hdt-dap:not(.hien)' }, THE_MAN, step]));
 const BUOC_HEP = {
-  // Tổng quan ở màn hẹp: nhóm Quá hạn gập (bấm mới thấy ô 4), viên "bỏ lọc" nằm ở dải lọc ghim trên đầu (data-drop), không ở #chips.
-  'dashboard-v7#3-loc-chong': steps => steps.flatMap(step => (step.click === '.tile[data-tier="4"]' ? [{ click: '.brk .late' }, step]
-    : step.waitFor?.startsWith('#chips [data-clear=') ? [{ waitFor: step.waitFor.replace('#chips [data-clear=', '[data-drop=') }] : [step])),
   'hoi-dap#2-man-bang': hoiDapHep,
   'hoi-dap#3-man-tong-hop': hoiDapHep,
   'hoi-dap#4-man-so-sanh': hoiDapHep,

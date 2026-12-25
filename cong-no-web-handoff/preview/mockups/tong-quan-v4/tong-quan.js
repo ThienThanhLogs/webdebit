@@ -6,6 +6,18 @@
   'use strict';
   const F = CongNoFormat;
   const M = DashboardModel;
+  // Nhãn 5 nhóm hạn trả của Tổng quan trước DASH-11; trang thật nay chỉ còn ba nhóm nên bản xem cũ này giữ riêng.
+  const monthName = (asOf, back) => {
+    const at = new Date(Date.UTC(Number(asOf.slice(0, 4)), Number(asOf.slice(5, 7)) - 1 - back, 1));
+    return `T${at.getUTCMonth() + 1}${at.getUTCFullYear() === Number(asOf.slice(0, 4)) ? '' : `/${at.getUTCFullYear()}`}`;
+  };
+  const tierLabels = (asOf, rule) => {
+    const due = rule?.due_after_months ?? 1, end = M.dueDay(asOf);
+    const span = (from, to) => (from === to ? monthName(asOf, from) : `${monthName(asOf, from)}–${monthName(asOf, to)}`);
+    return [['Chưa đến hạn', 'Chưa đến hạn', `nợ ${span(due - 1, 0)}`], [`Đến hạn ${end}`, `Hạn ${end}`, `nợ ${monthName(asOf, due)}`],
+      ['Quá hạn 1–2 tháng', '1–2 tháng', `nợ ${span(due + 2, due + 1)}`], ['Quá hạn 3–6 tháng', '3–6 tháng', `nợ ${span(due + 6, due + 3)}`],
+      ['Quá hạn trên 6 tháng', '> 6 tháng', `nợ ${monthName(asOf, due + 7)} trở về trước`]].map(([label, tile, about]) => ({ label, tile, span: about }));
+  };
   const D = window.MOCK;
   const R = D.rule;
   const root = document.getElementById('dashboard');
@@ -28,7 +40,7 @@
   const year = Number(asOf.slice(0, 4));
   const tag = key => F.monthTag(`${key}-01`, year);
   const dayMonth = iso => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
-  const labels = M.tierLabels(asOf, R);
+  const labels = tierLabels(asOf, R);
 
   // Bốn tình trạng + Không quá hạn (DASH-06). Chưa trả lần nào tính là không trả; chưa có chuyến tính là không đi hàng.
   const GROUPS = [

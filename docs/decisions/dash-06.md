@@ -32,3 +32,5 @@ CÒN MỞ: có đổi luật "còn nợ cũ" ở điểm 1 không, trước PR b
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT bốn điểm trên. Thay mục 2 (mức rủi ro) và mục 4 (không so tháng trước) của DASH-03; hạn trả, 5 nhóm hạn trả, cách tính lần trả / đi hàng gần nhất và thu / phát sinh tháng này của DASH-03 giữ nguyên. Thay cách chia chip của DASH-05 điểm 1 (vẫn là chip bấm để lọc). Chưa code, chưa triển khai: cần thêm trường tình trạng và sổ lớn ở `get_dashboard_debt` và một hàm đọc 12 tháng cộng mọi sổ (spec, bước 5). Không đổi tiền, phân bổ, quyền ghi hay dữ liệu. Trạng thái triển khai ghi theo lượt `Deploy hao`.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, thay bốn tình trạng và mốc 30 ngày bằng còn hay ngừng đi hàng, mốc 90 ngày. Chờ người dùng xem.

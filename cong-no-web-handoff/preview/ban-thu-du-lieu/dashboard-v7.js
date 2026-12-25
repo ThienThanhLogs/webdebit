@@ -1,7 +1,7 @@
-// Dữ liệu giả cho bản bấm thử trang Tổng quan (DASH-05..08, KHACH-THANG-01/02, KHACH-MOI-01): số liệu đến 17/12/2026, 36 khách đang
-// nợ, ba khách mới, một khách dư ở nợ cũ, sổ đã hết nợ, sổ trả thừa. Nạp sau ban-thu-shim.js, trước script của trang. Tên khách, số tiền
-// đều bịa. Tổng, 5 nhóm hạn trả, `summary` và số từng tháng đều tính ra từ chính danh sách khách bên dưới, không gõ tay: trang khóa
-// bộ lọc khi các số lệch nhau (totalsMatch, riskMatches).
+// Dữ liệu giả cho bản bấm thử trang Tổng quan (DASH-11): số liệu đến 17/12/2026, 36 khách đang nợ. Hình dạng giống sổ thật đo 25/12/2026:
+// vài khách giữ phần lớn nợ quá hạn, hơn mười khách đã ngừng đi hàng, các tháng tới T8 gần thu xong còn T9–T12 còn nợ nhiều. Có ba khách
+// mới, sổ đã hết nợ, sổ trả thừa. Nạp sau ban-thu-shim.js, trước script của trang. Tên khách, số tiền đều bịa. Tổng, nhóm hạn trả, số
+// từng tháng đều tính ra từ chính danh sách khách bên dưới, không gõ tay: trang khóa bộ lọc khi các số lệch nhau (totalsMatch).
 (() => {
 'use strict';
 const AS_OF = '2026-12-17';
@@ -23,44 +23,42 @@ const sum = list => list.reduce((total, value) => total + value, 0);
 // `idle`: tháng gần đây không có chuyến lẫn tiền thu; `isNew`: sổ mới (first = ngày chuyến đầu, flag, unpaid = chuyến chưa trả đủ).
 const SR = 'Sầu riêng', TL = 'Thanh long';
 const DEBTORS = [
-  ['Mẫu An Phát', SR, 'CANG', { '2026-12': 200, '2026-11': 1200, '2026-10': 1600 }, 20, 3],
-  ['Mẫu Hòa Bình', SR, 'CANG', { '2026-12': 120, '2026-11': 600, '2026-09': 400, '2026-07': 350 }, 35, 6],
-  ['Mẫu Thành Đạt', SR, 'CANG', { '2026-12': 90, '2026-11': 260 }, 12, 5],
-  ['Mẫu Gia Hưng', SR, 'CANG', { '2026-11': 700, '2026-10': 300 }, 40, 10],
-  ['Mẫu Hải Đăng', SR, 'CANG', { '2026-12': 60, '2026-06': 210, '2026-03': 45 }, 81, 12],
-  ['Mẫu Bình Minh', SR, 'BO', { '2026-12': 100, '2026-11': 180 }, 15, 4],
-  ['Mẫu Tây Đô', SR, 'BO', { '2026-11': 480, '2026-10': 220 }, 70, 20],
-  ['Mẫu Long Vân', SR, 'BO', { '2026-12': 40, '2026-11': 120 }, 9, 7],
-  ['Mẫu Phương Nam', SR, 'BO', { '2026-10': 260 }, 25, 4],
-  ['Mẫu Đông Á', TL, null, { '2026-12': 150, '2026-11': 420, '2026-10': 330 }, 33, 6],
-  ['Mẫu Phú Quý', TL, null, { '2026-11': 200, '2026-09': 150, '2026-05': 80 }, 64, 15],
-  ['Mẫu Hồng Phúc', TL, null, { '2026-12': 50 }, 5, 2],
-  ['Mẫu Vĩnh Thịnh', TL, null, { '2026-09': 210, '2026-08': 120 }, 48, 33],
-  ['Mẫu Cửu Long', 'Mít', null, { '2026-12': 70, '2026-11': 300, '2026-08': 380 }, 52, 9],
-  ['Mẫu Sao Mai', 'Mít', null, { '2026-10': 240, '2026-06': 300, '2026-02': 120 }, 150, 130, { idle: true }],
-  ['Mẫu Nhật Quang', 'Mít', null, { '2026-12': 30, '2026-11': 200, '2026-08': 110 }, 72, 8],
-  ['Mẫu Minh Châu', 'Mít', null, { '2026-11': 150, '2026-10': 90 }, 66, 11],
+  ['Mẫu An Phát', SR, 'CANG', { '2026-12': 250, '2026-11': 600, '2026-10': 2400, '2026-09': 1750 }, 9, 2],
+  ['Mẫu Thiên Phú', 'Chuối', null, { '2026-04': 610, '2026-03': 370 }, 221, 226, { idle: true }],
+  ['Mẫu Hòa Bình', SR, 'CANG', { '2026-12': 120, '2026-11': 420, '2026-10': 520, '2026-07': 230 }, 33, 2],
+  ['Mẫu Đông Á', TL, null, { '2026-12': 180, '2026-11': 320, '2026-10': 470 }, 42, 1],
+  ['Mẫu Gia Hưng', SR, 'CANG', { '2026-12': 40, '2026-11': 130, '2026-10': 310 }, 26, 4],
+  ['Mẫu Sao Mai', 'Mít', null, { '2026-06': 150, '2026-05': 90 }, 136, 140, { idle: true }],
+  ['Mẫu Tây Đô', SR, 'BO', { '2026-12': 30, '2026-11': 90, '2026-10': 215 }, 74, 1],
+  ['Mẫu Cửu Long', 'Mít', null, { '2026-12': 260, '2026-11': 540, '2026-10': 205 }, 65, 2],
+  ['Mẫu Vĩnh Thịnh', TL, null, { '2026-10': 55, '2026-08': 120 }, 54, 5],
+  ['Mẫu Hải Đăng', SR, 'CANG', { '2026-06': 80, '2026-05': 45 }, 25, 121, { idle: true }],
+  ['Mẫu Thiên Ân', null, null, { '2025-07': 120 }, 520, 530, { idle: true }],
+  ['Mẫu Minh Châu', 'Mít', null, { '2025-01': 105 }, 760, 820, { idle: true }],
+  ['Mẫu Phú Quý', TL, null, { '2026-11': 200, '2026-10': 95 }, 18, 6],
+  ['Mẫu Kim Long', 'Dừa', null, { '2026-12': 60, '2026-11': 150, '2026-10': 88 }, 29, 3],
+  ['Mẫu Phương Nam', SR, 'BO', { '2026-10': 84 }, 25, 4],
+  ['Mẫu Nhật Quang', 'Mít', null, { '2026-12': 30, '2026-11': 110, '2026-10': 76 }, 71, 8],
+  ['Mẫu Vạn Lợi', 'Chuối', null, { '2026-12': 30, '2026-10': 70 }, 36, 14],
+  ['Mẫu Cổ Chiên', 'Dừa', null, { '2026-11': 90, '2026-10': 62 }, 31, 12],
+  ['Mẫu Ba Tri', 'Dừa', null, { '2026-07': 58 }, 155, 160, { idle: true }],
+  ['Mẫu Sơn Hà', 'Măng cụt', null, { '2026-08': 52 }, 110, 120, { idle: true }],
+  ['Mẫu Long Vân', SR, 'BO', { '2026-12': 40, '2026-11': 120, '2026-10': 45 }, 9, 7],
+  ['Mẫu Lộc Vừng', 'Dừa', null, { '2026-08': 40 }, 126, 131, { idle: true }],
+  ['Mẫu Hòa Thuận', TL, null, { '2026-05': 36 }, 190, 196, { idle: true }],
+  ['Mẫu Khởi Nghiệp', SR, 'BO', { '2026-12': 80, '2026-10': 34 }, null, 6, { isNew: { first: dayBefore(53), flag: 'no_pay', unpaid: dayBefore(53) } }],
+  ['Mẫu Nhỏ Một', 'Mít', null, { '2026-03': 28 }, 210, 220, { idle: true }],
+  ['Mẫu Nhỏ Hai', 'Chuối', null, { '2025-11': 21 }, 400, 410, { idle: true }],
+  ['Mẫu Nhỏ Ba', SR, 'CANG', { '2026-02': 17 }, 240, 250, { idle: true }],
+  ['Mẫu Nhỏ Bốn', 'Dừa', null, { '2026-01': 12 }, 300, 310, { idle: true }],
+  ['Mẫu Mới Phát', TL, null, { '2026-12': 60, '2026-10': 24 }, 14, 5, { isNew: { first: dayBefore(48), flag: 'slow', unpaid: dayBefore(48) } }],
+  ['Mẫu Thành Đạt', SR, 'CANG', { '2026-12': 90, '2026-11': 310 }, 12, 5],
+  ['Mẫu Bình Minh', SR, 'BO', { '2026-12': 100, '2026-11': 240 }, 15, 4],
   ['Mẫu Tân Thành', 'Chuối', null, { '2026-12': 80, '2026-11': 140 }, 10, 3],
-  ['Mẫu Vạn Lợi', 'Chuối', null, { '2026-12': 30, '2026-10': 180 }, 36, 14],
-  ['Mẫu Thiên Phú', 'Chuối', null, { '2026-11': 260, '2026-09': 170, '2026-04': 95 }, 77, 21],
+  ['Mẫu Dư Phú', 'Mít', null, { '2026-12': 60, '2026-11': 90 }, 22, 4],
+  ['Mẫu Hồng Phúc', TL, null, { '2026-12': 50 }, 5, 2],
   ['Mẫu Kiến Hưng', 'Chuối', null, { '2026-12': 25 }, 6, 6],
-  ['Mẫu Kim Long', 'Dừa', null, { '2026-12': 60, '2026-11': 240, '2026-03': 60 }, 45, 8],
-  ['Mẫu Cổ Chiên', 'Dừa', null, { '2026-11': 190, '2026-10': 70 }, 31, 12],
-  ['Mẫu Lộc Vừng', 'Dừa', null, { '2026-12': 20, '2026-11': 110 }, 14, 5],
-  ['Mẫu Ba Tri', 'Dừa', null, { '2026-09': 130 }, 55, 40],
-  ['Mẫu Sơn Hà', 'Măng cụt', null, { '2026-08': 90 }, 75, 120, { idle: true }],
-  ['Mẫu Thiên Ân', null, null, { '2026-10': 140, '2026-05': 60 }, null, 100],
-  ['Mẫu Nhỏ Một', 'Mít', null, { '2026-03': 8 }, 210, 220, { idle: true }],
-  ['Mẫu Nhỏ Hai', 'Chuối', null, { '2025-11': 5 }, 400, 410, { idle: true }],
-  ['Mẫu Nhỏ Ba', SR, 'CANG', { '2026-02': 12 }, 240, 250, { idle: true }],
-  ['Mẫu Nhỏ Bốn', 'Dừa', null, { '2026-01': 4.8 }, 300, 310, { idle: true }],
-  ['Mẫu Khởi Nghiệp', SR, 'BO', { '2026-12': 80, '2026-11': 210 }, null, 6,
-    { isNew: { first: dayBefore(53), flag: 'no_pay', unpaid: dayBefore(53) } }],
-  ['Mẫu Mới Phát', TL, null, { '2026-12': 60, '2026-10': 150 }, 14, 5,
-    { isNew: { first: dayBefore(48), flag: 'slow', unpaid: dayBefore(48) } }],
   ['Mẫu Tân Khai', 'Chuối', null, { '2026-12': 45 }, null, 12, { isNew: { first: dayBefore(12), flag: null, unpaid: null } }],
-  ['Mẫu Dư Phú', 'Mít', null, { '2025-09': -150, '2026-12': 210, '2026-11': 90 }, 22, 4],
-  ['Mẫu Hòa Thuận', TL, null, { '2026-12': 55, '2026-11': 130 }, 8, 3],
 ];
 
 const rows = DEBTORS.map(([name, commodity, mode, buckets, payDays, tripDays, extra = {}], index) => {
@@ -83,7 +81,7 @@ const rows = DEBTORS.map(([name, commodity, mode, buckets, payDays, tripDays, ex
       is_new: Boolean(fresh), first_trip_day: fresh?.first ?? null, new_flag: fresh?.flag ?? null, oldest_unpaid_trip_day: fresh?.unpaid ?? null } };
 });
 
-// Sổ đã hết nợ (101–103, có số trong tháng) và sổ trả thừa (104–106, tính riêng ngoài Còn phải thu). `flow` là phát sinh (c) và đã
+// Sổ đã hết nợ (101–103, có phát sinh các tháng trước) và sổ trả thừa (104–106, tính riêng ngoài Còn phải thu). `flow` là phát sinh (c) và đã
 // thu (r) của tháng 12, 11, 10; nợ cuối mỗi tháng suy ngược từ nợ hôm nay.
 const PAID = [
   { id: 101, name: 'Mẫu Bảo Ngọc', commodity: 'Chuối', mode: null, flow: { c12: 20, r12: 260, c11: 100, r11: 50, c10: 0, r10: 0 } },
@@ -128,7 +126,18 @@ const books = [
   ...PAID.map(book => ({ id: book.id, commodity: book.commodity, mode: book.mode,
     months: chain(0, Object.fromEntries(Object.entries(book.flow).map(([key, million]) => [key, vnd(million)]))) })),
 ];
-const monthBooks = key => books.map(book => ({ ...book, ...book.months[key] })).filter(book => book.charges > 0 || book.received > 0);
+// T10–T12 lấy từ chuỗi trên. T1–T9: phát sinh cả công ty (tỷ) bịa cho giống nhịp mùa vụ, trừ phần còn nợ rồi chia đều cho các sổ đang
+// đi hàng; phần đó coi là đã trả ngay trong tháng.
+const PAST = { '01': 5.4, '02': 5.6, '03': 9.8, '04': 8.8, '05': 9.5, '06': 8.1, '07': 12, '08': 11, '09': 8.7 };
+const paidEarly = key => {
+  const open = sum(rows.map(row => Math.max(0, row.months.find(([month]) => month === `2026-${key}`)?.[1] ?? 0)));
+  return round100k((PAST[key] * 1000 * MILLION - open) / (rows.length + PAID.length));
+};
+const monthBooks = key => (PAST[key] ? [...rows, ...PAID].map((book, i) => {
+  const open = Math.max(0, book.months?.find(([month]) => month === `2026-${key}`)?.[1] ?? 0);
+  const paid = paidEarly(key) * (i % 2 ? 0.5 : 1.5);
+  return { id: book.id, prior: 0, charges: open + paid, received: paid, end: open };
+}) : books.map(book => ({ ...book, ...book.months[key] })).filter(book => book.charges > 0 || book.received > 0));
 const monthBody = key => {
   const list = monthBooks(key);
   return { month: `2026-${key}-01`, charges_vnd: String(sum(list.map(book => book.charges))), received_vnd: String(sum(list.map(book => book.received))),
@@ -136,6 +145,7 @@ const monthBody = key => {
     customers: list.map(book => ({ customer_id: book.id, prior_months_vnd: String(book.prior), charges_vnd: String(book.charges),
       received_vnd: String(book.received), end_of_month_vnd: String(book.end), outstanding_vnd: String(book.end) })) };
 };
+const KEYS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 
 const total = sum(rows.map(row => row.total));
 const high = rows.filter(row => row.risk === 'high');
@@ -162,10 +172,11 @@ const customers = [...rows, ...PAID.map(book => ({ id: book.id, name: book.name,
 BanThu.on('GET', '/api/v7/dashboard', () => dashboard);
 BanThu.on('GET', '/api/v7/dashboard/debt', () => debt);
 BanThu.on('GET', '/api/v7/customers', () => ({ customers }));
-// Ba tháng gần nhất có khách; tháng khác không có ai (như máy chủ với tháng chưa có số).
+BanThu.on('GET', '/api/v7/month-end-totals', () => ({ months: KEYS.map(monthBody).map(({ customers: _, ...month }) => month) }));
+// Mười hai tháng của 2026 có khách; tháng khác không có ai (như máy chủ với tháng chưa có số).
 BanThu.on('GET', '/api/v7/month-customers', (_body, query) => {
   const month = query.get('month') ?? '';
-  const key = ['12', '11', '10'].find(item => month.startsWith(`2026-${item}`));
+  const key = KEYS.find(item => month.startsWith(`2026-${item}`));
   return key ? monthBody(key) : { month, charges_vnd: '0', received_vnd: '0', outstanding_vnd: '0', customers: [] };
 });
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox: { items: [] }, dashboard,

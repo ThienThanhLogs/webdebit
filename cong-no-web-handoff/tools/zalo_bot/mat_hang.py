@@ -1,12 +1,12 @@
 """Công nợ theo mặt hàng như khối "Công nợ theo mặt hàng" của Tổng quan (DASH-07), cho công cụ `tong_quan` của bot (ZALO-BOT-01).
 
-Số này trang tính trong trình duyệt (`preview/dashboard-v7-model.js`: `commodityKey`, `debtors`, `totalsMatch`, `risks`,
-`riskMatches`, `commodities`), không phải `by_commodity` của máy chủ: chỉ sầu riêng tách cảng/bộ; mặt hàng có tổng còn phải thu
+Số này trang tính trong trình duyệt (`preview/dashboard-v7-model.js`: `commodityKey`, `debtors`, `totalsMatch`, `commodities`),
+không phải `by_commodity` của máy chủ: chỉ sầu riêng tách cảng/bộ; mặt hàng có tổng còn phải thu
 dưới 1% tổng nợ gộp vào "Khác"; thiếu mặt hàng hoặc sầu riêng chưa ghi cảng/bộ là "Chưa phân loại". Theo luật ARCH-03, bản Python
 này chép đúng phép tính đó và có test so với chính model JS trên cùng dữ liệu giả (`tests/golden/tong-quan-mat-hang.json`).
 
-Như trang, khối chỉ có khi tổng từng khách khớp năm nhóm hạn trả và ba mức rủi ro khớp `summary` của máy chủ; không khớp (hoặc
-tiền trong API sai khuôn) thì trả None, bot không có số theo mặt hàng. Tiền là số nguyên VND, trả dạng chuỗi trong trường `*_vnd`.
+Như trang, khối chỉ có khi tổng từng khách khớp năm nhóm hạn trả; bot còn đòi ba mức rủi ro khớp `summary` của máy chủ, vì bot
+vẫn trả lời theo mức rủi ro (trang bỏ từ DASH-11). Không khớp (hoặc tiền trong API sai khuôn) thì trả None, bot không có số theo mặt hàng. Tiền là số nguyên VND, trả dạng chuỗi trong trường `*_vnd`.
 Thứ tự nhóm như trang: nhiều tiền trước, "Khác" rồi "Chưa phân loại" cuối; hai nhóm bằng tiền xếp theo tên đã bỏ dấu (trang xếp
 theo `localeCompare` tiếng Việt, có thể khác ở ca hiếm này, số không đổi).
 """
