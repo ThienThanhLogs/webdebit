@@ -983,7 +983,16 @@ test('COT-PHI-CANH-KHAC-01: dấu + nằm trong ô tên cột Khác, không đè
 
 test('COT-PHI-CANH-KHAC-01: cột trống vừa thêm luôn hiện, kể cả khi bảng chật phải ẩn các cột trống khác và ở tháng cũ; Hoàn tác thì cột mất', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-col-add').waitFor();
-  const before = await heads(page);
+  // Bề ngang vừa khít sáu cột trống tùy phông của máy (Ubuntu rộng hơn Windows): nới từng 20px tới khi vừa, thêm một cột (ít nhất 60px) là hết chỗ.
+  let before = await heads(page);
+  for (let width = 1300; before.length < 7 && width <= 1700; width += 20) {
+    await page.setViewportSize({ width, height: 720 });
+    await reload(page);
+    await page.locator('.fee-col-add').waitFor();
+    await settled(page);
+    before = await heads(page);
+  }
+  assert.equal(before.length, 7, 'sáu cột trống và cột Khác đang hiện đủ');
   await addMenu(page);
   await pick(page, 'Cân hàng');
   await page.locator('.fee-col-menu.is-book[data-fee-type="20"]').waitFor();
