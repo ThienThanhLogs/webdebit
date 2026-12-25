@@ -16,7 +16,8 @@ const LEDGER_FILE = `${APP}/preview/so-khach-v7-edit-ui.js`;
 test("file đụng tiền: SQL và mọi file mã chưa khai đều tính, kể cả file mới; file đã khai, test và dữ liệu giả thì không", () => {
   for (const file of ["specs/v7-backend/schema-draft.sql", `${APP}/tools/migrations/2027-01-01-x.sql`, LEDGER_FILE, `${APP}/preview/so-khach-v7-model.js`,
     `${APP}/preview/man-moi.js`, `${APP}/web/v7_viec_moi.py`, `${APP}/tools/thu-muc-moi/viec-moi.sh`, `${APP}/web/v7_inbox.py`, `${APP}/preview/doi-xe-ui.js`,
-    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, `${APP}/tools/viec-moi.ps1`, `${APP}/tools/pg_v7_harness.py`,
+    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, `${APP}/tools/zalo_bot/ghim.py`,
+    `${APP}/tools/zalo_bot/cuoc.py`, `${APP}/tools/zalo_bot/protocol.py`, `${APP}/tools/viec-moi.ps1`, `${APP}/tools/pg_v7_harness.py`,
     `${APP}/tools/test_pg_v7_backend.py`, "scripts/review-tien.js", "scripts/test-review-tien.js"]) assert.equal(isMoney(file), true, file);
   for (const file of [`${APP}/preview/so-khach-v7-pack.js`, `${APP}/preview/so-khach-v7-image-zoom.js`, `${APP}/preview/so-khach-v7-phieu-thu.css`,
     `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/preview/mockups/a/b.js`, `${APP}/tools/test_pg_v7_backend_price.py`, `${APP}/tools/zalo_bot/kenh/test-core.js`,
@@ -59,14 +60,9 @@ test("phán quyết: dấu mới nhất quyết, chưa cho qua hay mã tiền đ
 
 function repo(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-tien-"));
-  t.after(() => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-    } catch {
-      // Windows có lúc còn giữ file object chỉ đọc của git; thư mục tạm để hệ điều hành dọn.
-    }
-  });
-  const git = (args, input) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args],
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  // core.hooksPath: hook git riêng của máy (chạy nền sau mỗi commit) không được chạy ở repo thử, nó còn giữ thư mục lúc dọn.
+  const git = (args, input) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.hooksPath=khong-co", ...args],
     { cwd: dir, encoding: "utf8", input, stdio: ["pipe", "pipe", "ignore"] });
   const commit = (files) => {
     for (const [file, text] of Object.entries(files)) {

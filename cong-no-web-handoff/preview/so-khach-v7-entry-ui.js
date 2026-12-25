@@ -81,7 +81,7 @@
     if (next === 'review') reviewAt = performance.now();
     closeMenu();
     $('#entry-title').textContent = TITLES[next];
-    $('.entry-kept').hidden = !kept || next !== 'form';
+    $('.entry-kept').hidden = !kept || next !== 'form' || Boolean(own);
     for (const [name, selector] of [['form', '.entry-form'], ['review', '.entry-review']]) $(selector).hidden = next !== name;
     $('.entry-body').scrollTop = 0;
   }
@@ -90,13 +90,13 @@
     if (!drawer || !active()) return;
     // Phiếu chưa rõ đã có kết quả ở đầu sổ trong lúc khung đóng: xử lý trước (đã lưu thì hiện băng kết quả, không mở khung trống
     // rồi xóa mất phiếu người dùng gõ tiếp).
-    if (own && api.pendingKey() !== own.key && await resolveOwn()) return;
+    if (own && !own.offset && api.pendingKey() !== own.key && await resolveOwn()) return;
     if (!drawer.firstChild) drawer.innerHTML = formHtml();
     $('.entry-customer').textContent = live.customerName(customerId) ?? '';
     showBox(drawer, true);
     paintImages();
     showStep(step);
-    $(step === 'review' ? '.entry-sum' : '.receipt-amount').focus();
+    $(step === 'review' ? '.entry-sum' : own ? '.entry-retry' : '.receipt-amount').focus();
   }
   // Trả tiêu điểm về nút vừa mở hộp: nút cuối khối phiếu thu, hoặc nút ở dải tháng khi khối đó đã cuộn qua. Không cuộn trang.
   let opener = '.entry-open';
@@ -163,8 +163,7 @@
     if (!first.checked) { first.checked = true; first.dispatchEvent(new Event('change', { bubbles: true })); }
     review = null;
     kept = false;
-    showStep('form');
-    paintDraft();
+    offsetNote('');
   }
   const FUTURE_DAY = 'Ngày thu không được sau hôm nay.';
   function fieldError(field, text) {
@@ -174,6 +173,8 @@
 
   // Bước 1 → bước xem lại: kiểm số tiền rồi ngày, đúng thứ tự trên hộp; chưa gửi lệnh nào.
   async function next() {
+    if (own) { if (!retrying) offsetNote(offsetWaiting); return; }
+    $('.entry-offset-note')?.remove();
     const form = $('.entry-form'), how = method(), unknown = $('.receipt-unknown').checked;
     for (const box of form.querySelectorAll('.cell-error')) box.textContent = '';
     // Cấn trừ từ sổ khác (menu Thao tác khác): phần cấn trừ kiểm và mở hộp xác nhận của nó. Cấn trừ thường đi tiếp như mọi hình thức.
@@ -224,7 +225,7 @@
   // Phiếu của khung này "chưa rõ đã lưu" (mất mạng khi ghi): giữ khóa lệnh và nội dung phiếu đó. Khung chỉ cho Thử lại đúng
   // lệnh này; phiếu sửa lại hay phiếu mới không gửi khi lệnh còn chờ (gửi thì sổ từ chối, Thử lại sẽ ghi phiếu cũ mà báo phiếu
   // mới). Lệnh đã có kết quả ở chỗ khác (Thử lại ở đầu sổ) thì không gửi lại (khóa mới là hai phiếu): đóng khung, báo kiểm danh sách.
-  let own = null;   // { key, sent }
+  let own = null;   // { key, sent }, hay { key, offset: true } khi là cấn trừ từ sổ khác (followOffset)
   let retrying = false;
   const ownWaiting = 'Phiếu vừa gửi chưa rõ đã lưu chưa. Bấm Thử lại (phiếu không bị ghi hai lần) trước khi sửa hay ghi phiếu khác. <button type="button" class="entry-retry">Thử lại</button>';
   // Phiếu chưa rõ đã có kết quả ở chỗ khác (Thử lại ở đầu sổ): hỏi đúng kết quả của khóa lệnh đó. Đã lưu thì như ghi xong (ảnh
@@ -245,6 +246,32 @@
     $('.entry-error').textContent = result.status === 'stale' ? 'Phiếu vừa gửi không ghi được vì sổ vừa thay đổi. Xem lại số rồi bấm Ghi phiếu.'
       : `Phiếu vừa gửi không ghi được: ${result.result?.message || 'server từ chối'}. Xem lại rồi bấm Ghi phiếu.`;
     return false;
+  }
+  // Cấn trừ từ sổ khác (so-khach-v7-offset-ui.js) chưa rõ đã ghi: cũng là lệnh của khung, đứng ở bước nhập. Các ô khóa nhưng còn thấy số, chỉ
+  // cho Thử lại. Theo đúng khóa lệnh đó tới khi có kết quả, dù bấm Thử lại ở đây hay ở đầu sổ, khung đang mở hay đóng. `refused` trả lý
+  // do, hoặc null khi câu trả lời không cho biết lệnh đã ghi hay chưa: xóa số khỏi khung như resolveOwn.
+  const offsetLost = 'Chưa rõ cấn trừ đã lưu chưa (mất kết nối). Bấm Thử lại: cấn trừ không bị ghi hai lần. <button type="button" class="entry-retry">Thử lại</button>';
+  const offsetWaiting = 'Cấn trừ vừa gửi chưa rõ đã lưu chưa. Bấm Thử lại (không bị ghi hai lần) trước khi sửa hay ghi phiếu khác. <button type="button" class="entry-retry">Thử lại</button>';
+  function offsetNote(html) {
+    $('.entry-offset-note')?.remove();
+    if (html) $('.entry-form').insertAdjacentHTML('afterbegin', `<p class="entry-note entry-offset-note" role="alert">${html}</p>`);
+    for (const node of drawer.querySelectorAll('.entry-field,.offset-slot,.entry-more')) node.inert = Boolean(own);
+    showStep('form');
+    paintDraft();
+    if (html && isOpen()) $(own ? '.entry-retry' : '.receipt-amount').focus();
+  }
+  function followOffset(saved, refused) {
+    const key = api.pendingKey();
+    own = { key, offset: true };
+    offsetNote(offsetLost);
+    api.afterRetry(key).then(outcome => {
+      own = null;
+      if (outcome.status === 'saved') { saved(outcome); return; }
+      const why = refused(outcome);
+      if (!why) resetForm();
+      offsetNote(why ? `Cấn trừ vừa gửi không ghi được: ${escape(why)}. Xem lại số rồi ghi lại.`
+        : 'Chưa biết kết quả cấn trừ vừa gửi. Kiểm tra danh sách phiếu thu; chưa có thì nhập lại.');
+    });
   }
   async function save() {
     if (saving || !review) return;
@@ -421,11 +448,14 @@
       else if (button.matches('.entry-retry')) {
         // Lệnh đang chờ không còn là phiếu của khung (đã xong ở đầu sổ, hay là lệnh khác): không chạy lệnh đó từ đây.
         if (!own || retrying) return;
-        if (api.pendingKey() !== own.key) { await resolveOwn(); return; }
+        if (api.pendingKey() !== own.key) { if (!own.offset) await resolveOwn(); return; }   // cấn trừ: kết quả đang về (followOffset)
         retrying = true;
-        const sent = own.sent;
+        const { sent, offset } = own;
         for (const node of drawer.querySelectorAll('.entry-retry')) node.disabled = true;
-        try { await api.retry(); await settle(sent, undefined); } finally { retrying = false; }
+        try {
+          await api.retry();
+          if (!offset) await settle(sent, undefined); else if (own) offsetNote(offsetLost);   // vẫn chưa rõ
+        } finally { retrying = false; }
       }
     });
     drawer.addEventListener('keydown', async event => {
@@ -516,9 +546,9 @@
   function afterOffsetSaved() {
     if (!drawer?.firstChild) return;
     resetForm();
-    showBox(drawer, false);
+    if (isOpen()) showBox(drawer, false);   // Thử lại ở đầu sổ thì khung có thể đang đóng
   }
   // Hộp Sửa phiếu thu (so-khach-v7-sua-phieu-hop-ui.js) dựng từ cùng các mảnh này.
   const entryKit = { showBox, methodRow, dueHtml, askHtml, dupId, dupText, flashReceipt };
-  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, afterOffsetSaved, entryKit });
+  Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, entryBox, afterOffsetSaved, followOffset, entryKit });
 };

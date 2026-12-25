@@ -469,11 +469,13 @@
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
     // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi. data-tip* là chữ rê chuột: ghi chú của chuyến đổi thì đổi theo, nên bỏ qua.
-    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !name.startsWith('tip'));
+    // data-presence và lớp presence-* là dấu người khác đang đứng trên ô (so-khach-v7-presence-ui.js): họ tới, đi lúc nào cũng được,
+    // và ô vẽ lại chưa có dấu đó, nên không được tính vào việc nhận ra ô.
+    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !name.startsWith('tip') && name !== 'presence');
     function markOf(el) {
       const row = el.matches('td') && !dataOf(el).length ? el.closest('tr[data-row]') : null;
       if (row) return { row: row.dataset.row, index: el.cellIndex };
-      const mark = { tag: el.tagName.toLowerCase(), cls: el.classList[0] ?? '', data: dataOf(el) };
+      const mark = { tag: el.tagName.toLowerCase(), cls: [...el.classList].find(name => !name.startsWith('presence-')) ?? '', data: dataOf(el) };
       const same = sameAs(mark);
       return Object.assign(mark, { nth: same.indexOf(el), count: same.length });
     }

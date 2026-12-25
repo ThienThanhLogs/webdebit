@@ -16,6 +16,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { takeTurn } = require("./luot-test.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const PREVIEW = "cong-no-web-handoff/preview";
@@ -58,6 +59,8 @@ const suites = {
     "scripts/test-flaky-repeat.js",
     "scripts/test-keo-main-khi-mo-phien.js",
     "scripts/test-kiem-chung-web.js",
+    "scripts/test-luot-test.js",
+    "scripts/test-py-tests-lien-quan.js",
     "scripts/test-quet-bo-cuc.js",
     "scripts/test-review-tien.js",
     "scripts/test-soi-web-that.js",
@@ -92,5 +95,12 @@ if (process.argv.includes("--list")) {
   console.log(files.join("\n"));
   process.exit(0);
 }
-const run = spawnSync(process.execPath, ["--test", ...files], { cwd: ROOT, stdio: "inherit" });
-process.exit(run.status ?? 1);
+
+async function main() {
+  // Bộ trình duyệt không giữ chỗ ở đây: từng file tự xin chỗ của mình (preview/shared-browser.js).
+  const leave = process.argv[2] === "unit" ? await takeTurn("ca-bo") : () => {};
+  const run = spawnSync(process.execPath, ["--test", ...files], { cwd: ROOT, stdio: "inherit" });
+  leave();
+  process.exit(run.status ?? 1);
+}
+main();
