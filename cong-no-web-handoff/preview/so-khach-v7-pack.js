@@ -5964,7 +5964,7 @@ globalThis.SoKhachV7AskPrice = (() => {
     };
     root.addEventListener('click', async event => {
       const go = event.target.closest('.ghost-go');
-      if (go) { showRow(go.dataset.row); return; }
+      if (go) { showRow(go.dataset.goRow); return; }
       const undo = event.target.closest('.ghost-undo');
       if (!undo) return;
       const ghost = ghosts[Number(undo.dataset.ghost)];
@@ -14573,9 +14573,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const waitHead = count => (count ? `<tr class="wait-head"><td colspan="${columns.trip()}"><b>${count}</b> chuyến chờ vào sổ</td></tr>` : '');
 
   // Tháng cũ của dòng vừa đổi ngày sang tháng khác: một dòng mờ có Xem / Hoàn tác (ctx.ghosts, so-khach-v7-edit-ui.js).
+  // data-row chỉ đặt trên dòng chuyến thật: các phần khác tìm dòng bằng nó, nút Xem mang trùng thì bị nhận nhầm là dòng và lần vẽ dừng giữa chừng.
   const ghostRows = key => ghosts.map((ghost, index) => ghost.month !== key ? '' : `<tr class="ghost"><td colspan="${columns.count()}">`
     + `↪ ${escape(ghost.container || 'Chuyến')} (ngày cũ ${escape(dateText(ghost.oldIso))}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
-    + `<button type="button" class="ghost-go" data-row="${escape(`${ghost.kind}-${ghost.id}`)}">Xem</button>`
+    + `<button type="button" class="ghost-go" data-go-row="${escape(`${ghost.kind}-${ghost.id}`)}">Xem</button>`
     + `<button type="button" class="ghost-undo" data-ghost="${index}">Hoàn tác</button></td></tr>`).join('');
 
   // Dòng tổng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở số nợ của tháng và
