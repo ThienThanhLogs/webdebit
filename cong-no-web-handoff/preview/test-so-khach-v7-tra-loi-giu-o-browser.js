@@ -38,7 +38,9 @@ const said = async page => { const toast = page.locator('.cn-toast .live-notice'
 
 async function gate(page, path) {
   let open, come;
-  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  const held = new Promise(done => { open = done; });
+  const arrived = new Promise((done, fail) => { come = done; setTimeout(() => fail(Error(`Trang không gửi ${path} sau 20 giây`)), 20000).unref(); });
+  arrived.catch(() => {});   // ca không chờ arrived thì thôi, đừng báo lỗi không ai bắt
   await page.route(url => url.pathname === path, async route => { come(); await held; await route.fallback(); });
   return { open, arrived };
 }
@@ -161,6 +163,7 @@ test('hủy cấn trừ ghi xong lúc đang gõ dở giá: dòng hỏi đóng, �
   const answer = await gate(page, '/api/v7/offsets/void');
   await page.locator('.row-more[data-pair="9"]').click();
   await page.getByRole('menuitem', { name: /Hủy cấn trừ/ }).click();
+  await page.locator('.offset-void-prompt input:focus').waitFor();   // khung mở sau khi đọc xong sổ bên kia: gõ sớm là mất chữ
   await key(page, 'ghi nhầm sổ');
   await answer.arrived;
   await typedThrough(page, world, answer);

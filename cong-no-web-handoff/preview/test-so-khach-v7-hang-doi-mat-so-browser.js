@@ -27,7 +27,9 @@ const tripOf = (world, id) => world.trips.find(row => row.id === id);
 // Giữ mọi yêu cầu tới `path` tới khi test gọi open(); arrived xong khi yêu cầu đầu tiên đã rời trang.
 async function gate(page, path) {
   let open, come;
-  const held = new Promise(done => { open = done; }), arrived = new Promise(done => { come = done; });
+  const held = new Promise(done => { open = done; });
+  const arrived = new Promise((done, fail) => { come = done; setTimeout(() => fail(Error(`Trang không gửi ${path} sau 20 giây`)), 20000).unref(); });
+  arrived.catch(() => {});   // ca không chờ arrived thì thôi, đừng báo lỗi không ai bắt
   await page.route(url => url.pathname + url.search === path || url.pathname === path, async route => { come(); await held; await route.continue(); });
   return { open, arrived };
 }
