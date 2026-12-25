@@ -428,30 +428,37 @@
     renderDrawer();
     drawerEl.querySelector(on ? '.fee-add-name' : '.fee-add-type').focus({ preventScroll: true });
   }
-  // Thêm loại vào danh mục dùng chung mọi sổ rồi chọn nó cho khoản đang gõ; trả mã loại, 0 là chưa ghi khoản được. Tên chỉ khác dấu,
-  // chữ hoa hay khoảng trắng với loại đã có thì chọn loại đó và chờ Enter lần nữa, không đẻ thêm loại trùng.
+  // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
+  // là loại đó, không đẻ thêm loại trùng. Không được thì ném câu lỗi. Dấu + cạnh cột Khác cũng dùng (so-khach-v7-cot-phi-ui.js).
   const plain = text => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
   const named = name => types().find(type => plain(type.name) === plain(name));
+  async function typeNamed(text) {
+    const name = text.replace(/\s+/g, ' ').trim();
+    if (!name) throw Error('Nhập tên loại mới.');
+    const twin = named(name);
+    if (twin) return { type: twin, made: false };
+    const reply = await api.submitCatalog('feeTypeAdd', { name, kind: 'service' });
+    // Người khác vừa thêm đúng tên này thì dùng luôn loại đó.
+    if (reply.status !== 'saved' && reply.result?.error !== 'FEE_TYPE_DUPLICATE') throw Error(reply.result?.message || 'Chưa thêm được loại này. Thử lại.');
+    ctx.feeTypes = await api.loadFeeTypes();
+    const type = named(name);
+    if (!type) throw Error(`Không chọn được loại ${name}. Tải lại trang rồi thử lại.`);
+    return { type, made: true };
+  }
+  ctx.feeTypeNamed = typeNamed;
+  // Chọn loại vừa gõ tên cho khoản đang gõ; trả mã loại, 0 là chưa ghi khoản được. Loại đã có thì chọn nó và chờ Enter lần nữa.
   async function addType(text) {
-    const at = drawer, name = text.replace(/\s+/g, ' ').trim();
+    const at = drawer;
     const stop = (message, spot) => {
       if (drawer !== at) { showNotice(message); return 0; }
       drawerError = message; renderDrawer(); drawerEl.querySelector(spot)?.focus({ preventScroll: true });
       return 0;
     };
     const pick = type => { at.naming = false; at.typeId = Number(type.id); };
-    if (!name) return stop('Nhập tên loại mới.', '.fee-add-name');
-    const twin = named(name);
-    if (twin && !offered(twin)) return stop(`Loại ${twin.name} đã có nhưng không chọn được ở đây.`, '.fee-add-name');
-    if (twin) { pick(twin); return stop(`Đã có loại ${twin.name} nên chọn loại đó. Enter để lưu.`, '.fee-add-amount'); }
-    try {
-      const reply = await api.submitCatalog('feeTypeAdd', { name, kind: 'service' });
-      // Người khác vừa thêm đúng tên này thì dùng luôn loại đó.
-      if (reply.status !== 'saved' && reply.result?.error !== 'FEE_TYPE_DUPLICATE') return stop(reply.result?.message || 'Chưa thêm được loại này. Thử lại.', '.fee-add-name');
-      ctx.feeTypes = await api.loadFeeTypes();
-    } catch (problem) { return stop(problem.message, '.fee-add-name'); }
-    const type = named(name);
-    if (!type || !offered(type)) return stop(`Không chọn được loại ${name}. Tải lại trang rồi thử lại.`, '.fee-add-name');
+    let type, made;
+    try { ({ type, made } = await typeNamed(text)); } catch (problem) { return stop(problem.message, '.fee-add-name'); }
+    if (!offered(type)) return stop(`Loại ${type.name} đã có nhưng không chọn được ở đây.`, '.fee-add-name');
+    if (!made) { if (drawer === at) pick(type); return stop(`Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.`, '.fee-add-amount'); }
     if (drawer !== at) return stop(`Đã thêm loại ${type.name}, chưa ghi khoản nào.`);
     pick(type); renderDrawer();
     return Number(type.id);

@@ -228,6 +228,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 - **Nhóm theo phạm vi ảnh hưởng:** nhãn nhóm nói phạm vi ("Áp dụng cho mọi sổ", "Chỉ sổ này"), mục không nhắc lại. Việc xóa, hủy ở nhóm cuối, `danger: true`.
 - **Hậu quả ở bước hỏi:** mục mở hộp hỏi thì tên kết thúc bằng "…"; số tiền bị ảnh hưởng nằm ở hộp `hoi`, không nằm trong menu.
 - **Mục không dùng được lúc này** thì mờ (`disabled`), giữ nguyên chỗ; mục người dùng không có quyền thì không hiện.
+- `compact: true` ở một nhóm: mỗi mục là một nút nhỏ không hình, xếp ngang rồi xuống dòng. Dùng khi có nhiều tên ngắn ít khi bấm, đứng sau nhóm chính; không dùng cho việc cần đọc kỹ hay có số tiền. Mục khác loại trong nhóm ("+ Loại mới…") thêm `plain: true` để thành chữ không viền.
 - Bàn phím, rê chuột, tránh mép màn và đóng menu do thành phần lo; trang chỉ đưa `opener` là hàm tìm lại nút (trang vẽ lại thì nút mới thay nút cũ) và gọi `CongNoMenu.place()` sau khi vẽ lại.
 - Không dùng trong hộp thoại (hộp che menu), không dùng để chọn giá trị cho một ô nhập (dùng ô chọn).
 
@@ -235,14 +236,14 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 
 Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.js`). Máy chủ mới là nơi chặn (tháng khóa, sổ vừa đổi, thiếu quyền); các mẫu dưới chỉ chọn cách hỏi người trước khi gửi lệnh. Thêm mẫu mới thì viết đủ ba ý như dưới.
 
-1. **Sửa thẳng tại ô** (`so-khach-v7-edit-ui.js`)
+1. **Sửa thẳng tại ô** (`so-khach-v7-edit-ui.js`, phiếu thu ở `so-khach-v7-sua-phieu-ui.js`)
    - Dùng khi: sửa một ô chuyến hay phiếu trong tháng mở. Enter lưu luôn, không hỏi lại; Lịch sử ghi trước → sau.
    - Không dùng khi: tháng đã khóa (mở khóa trước, mẫu 2); xóa hay hủy cả dòng (mẫu 4).
-   - Bắt buộc: Esc trả giá trị cũ; Enter xong thì tiêu điểm xuống ô cùng cột ở hàng dưới; lỗi hiện ngay tại ô.
-2. **Câu hỏi tại chỗ** (`askPrice` trong `so-khach-v7-hoi-gia.js`: hộp nhỏ cạnh ô; `askMove`, `askLock`: dòng hỏi trong bảng)
+   - Bắt buộc: rời ô (Tab, bấm chỗ khác) là lưu, nhưng sang cửa sổ khác thì không (`document.hasFocus()`), chữ gõ dở ở lại và đóng tab phải hỏi (`PHIEU-ROI-O-01`); Esc trả giá trị cũ; Enter xong thì tiêu điểm xuống ô cùng cột ở hàng dưới (ô của phiếu thu thì ở lại ô); lỗi hiện ngay tại ô.
+2. **Câu hỏi tại chỗ** (`askPrice` trong `so-khach-v7-hoi-gia.js`: hộp nhỏ cạnh ô; `askMove`, `askLock`, `askMonth`: dòng hỏi trong bảng)
    - Dùng khi: máy nghi gõ nhầm nhưng có thể đúng (đơn giá ngoài khoảng 1 triệu đến 1 tỷ đ, ngày mới rơi sang tháng khác), hoặc một câu có/không trước việc đảo lại được (khóa, mở khóa tháng). Hỏi, không chặn.
    - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
-   - Bắt buộc: câu hỏi nằm ngay cạnh ô, dòng hay nút gây ra nó; một câu ngắn nêu giá trị hay hậu quả, không giải thích cách nhập; nút đồng ý nói đúng việc ("Vẫn ghi", "Chuyển sang tháng 3", "Khóa tháng 3") và không nằm ở chỗ người ta sắp bấm tiếp, nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
+   - Bắt buộc: câu hỏi nằm ngay cạnh ô, dòng hay nút gây ra nó; một câu ngắn nêu giá trị hay hậu quả, không giải thích cách nhập; nút đồng ý nói đúng việc ("Vẫn ghi", "Chuyển sang tháng 3", "Khóa tháng 3") và không nằm ở chỗ người ta sắp bấm tiếp, nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn, và phím gõ theo đà hay bấm lại đúng chỗ vừa bấm không phải lời đồng ý (`SoKhachV7AskPrice.answers`).
 3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
    - Dùng khi: tạo bản ghi tiền mới: phiếu thu, cấn trừ hai sổ.
    - Không dùng khi: sửa một ô đã có (mẫu 1).

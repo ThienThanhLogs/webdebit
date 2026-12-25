@@ -89,7 +89,7 @@ function hamDocCuaWeb(goc = path.resolve(__dirname, '..')) {
     { ten: 'Sổ khách, ô Đơn giá', o: 'so-khach-v7-model.js parseCellEdit', doc: s => { const v = SK.parseCellEdit('unit_price_vnd', s); return v === '' ? { trong: true } : { v: BigInt(v) }; } },
     { ten: 'Sổ khách, phiếu thu', o: 'so-khach-v7-model.js parsePositiveVnd', doc: tuBig(SK.parsePositiveVnd), khong0: true },
     { ten: 'Sổ khách, điều chỉnh tháng', o: 'so-khach-v7-model.js parseSignedVnd', doc: tuBig(SK.parseSignedVnd), khong0: true, tuyChon: ['dau'] },
-    { ten: 'Sổ khách, ô phụ phí', o: 'so-khach-v7-model.js parseFeeInput', doc: s => { const v = SK.parseFeeInput(s, 'positive', { allowBlank: true }); return v === null ? { trong: true } : { v }; }, khong0: true, tuyChon: ['dau', 'space'] },
+    { ten: 'Sổ khách, ô phụ phí', o: 'so-khach-v7-model.js parseFeeInput', doc: s => { const v = SK.parseFeeInput(s, 'positive', { allowBlank: true }); return v === null ? { trong: true } : { v }; }, khong0: true, tuyChon: ['dau'] },
     { ten: 'Thu chi, ô Số đúng', o: 'thu-chi-model.js parseAmount', doc: s => tuChuoi(TC.parseAmount(s)), khong0: true, tran: 10n ** 12n, tuyChon: ['space'] },
     { ten: 'Chat Zalo, ô Đánh dấu', o: 'zalo-chat.js gọi readVnd(space, unit)', doc: s => tuChuoi(F.readVnd(s, { space: true, unit: true })), tuyChon: ['space', 'unit'] },
     { ten: 'Đội xe, ô tiền', o: 'doi-xe-model.js docTien', doc: s => { const r = DX.docTien(s); return r.loi ? { loi: true } : r.v === null ? { trong: true } : { v: r.v }; }, tran: 10n ** 16n - 1n, tuyChon: ['unit', 'space'], ngoaiQD: true },

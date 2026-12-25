@@ -150,6 +150,7 @@ const VIEC = {
       await page.locator('.entry-open').first().click();
       await page.locator('.receipt-amount').fill(String(THU));
       await page.locator('.receipt-reference').fill(GHI_CHU);
+      await page.locator('.entry-today').click();   // ô Ngày thu để trống (SO-KHACH-MOT-TO-01)
       await page.locator('.entry-next').click();
       await page.locator('.receipt-save').click();
       await page.locator('.entry-review .receipt-save').waitFor({ state: 'hidden' });

@@ -1,11 +1,10 @@
 'use strict';
 // Gõ cùng một chuỗi vào bản thử và vào code của web đang chạy, rồi so: ghi số nào, hỏi lại, hay báo lỗi.
 //
-// Đáp án không viết sẵn mà do chính hàm của web trả ra, trừ một chỗ web lệch quyết định (`leCach` bên dưới): ở đó theo quyết định. Bản thử tự chép lại luật đọc số của web và đã chép sai (22/12/2026: "1.234,567" vào sổ
+// Đáp án không viết sẵn mà do chính hàm của web trả ra. Bản thử tự chép lại luật đọc số của web và đã chép sai (22/12/2026: "1.234,567" vào sổ
 // thành 1.234.567 đồng, giá 0 ghi luôn không hỏi), còn phép kiểm cũ chỉ thử những chuỗi người viết nghĩ ra nên vẫn xanh. Web đổi luật thì phép
 // này đỏ. Luật chỉ máy chủ giữ thì ghi nguồn ngay bên cạnh.
 const Web = require('../../cong-no-web-handoff/preview/so-khach-v7-model.js');
-const { readVnd } = require('../../cong-no-web-handoff/preview/cong-no-format.js');
 const { CHUOI } = require('../o-tien-doi-khang.js');   // chuỗi hiểm có đáp án viết tay theo quyết định; test của file đó giữ cho hàm của web khớp đáp án
 const { dat } = require('./so-khach-bo-cuc.js'), { thuSo } = require('./so-khach-luong.js');
 
@@ -16,11 +15,8 @@ const web = fn => s => { try { return fn(s); } catch { return 'lỗi'; } };
 
 const TIEN = ['', '0', '00', '45', '38500', '99999', '100000', '999999', '1000000', '38500000', '38.500.000', '38,500,000', ' 38500000 ', '1.234,567', '1,234.567', '12 34 567', '1 2 3', '1 234 567', '1.23.456', '0.123.456', '1.234.56', '007',
   '1,5', '1.5', '45.000.000,50', '12tr', '1,2tr', '650k', '-5000000', '\u22125000000', '+5000000', '5000000đ', '5e6', '999999999', '1000000000', '1000000001', '999999999999', '1000000000000', '1000000000001', 'mười triệu'];
-/* Ô phụ phí của web (parseFeeInput) bỏ hết khoảng trắng rồi mới đọc nên "12 34 567" thành 1.234.567. GIA-DON-VI-01 nói mọi ô tiền của Sổ khách chỉ nhận
-   nhóm ba đều, quyết định thắng web: khoảng trắng không chia đều nhóm ba thì đáp án là lỗi. Web sửa rồi thì bỏ `leCach`, kết quả không đổi. */
-const leCach = s => { const x = s.trim().replace(/^[-+\u2212]\s*/, ''); return /\s/.test(x) && readVnd(x, { space: true }) === null; };
-const phi = (dau, trong) => web(s => { if (leCach(s)) throw Error('GIA-DON-VI-01'); const v = Web.parseFeeInput(s, dau, { allowBlank: trong }); return v === null ? 'trống' : so(dau === 'subtract' ? -v : v); });
-/* Mỗi loại ô tiền: [tên, sổ giả, đáp án]. Ô giá và phiếu thu không nhận khoảng trắng hay dấu; ô phụ phí nhận khoảng trắng làm dấu ngăn nghìn, cấm số 0. */
+const phi = (dau, trong) => web(s => { const v = Web.parseFeeInput(s, dau, { allowBlank: trong }); return v === null ? 'trống' : so(dau === 'subtract' ? -v : v); });
+/* Mỗi loại ô tiền: [tên, sổ giả, đáp án]. Không ô nào nhận khoảng trắng giữa số; ô phụ phí nhận dấu đứng trước, cấm số 0 (PHI-ROI-O-01, PHU-PHI-01). */
 const O_TIEN = {
   price: ['Đơn giá', 'vua', web(s => { const v = Web.parseCellEdit('unit_price_vnd', s); return v === '' ? 'trống' : so(BigInt(v), Web.priceDoubt(v)); })],
   stor: ['Lưu bãi', 'vua', phi('positive', true)],

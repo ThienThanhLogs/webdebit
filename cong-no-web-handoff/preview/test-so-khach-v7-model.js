@@ -544,6 +544,15 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
     { own: [1500000n, 50n], otherVnd: 300000n });
   assert.deepEqual(model.feeColumnTotals([[]], [1]), { own: [null], otherVnd: null });
   assert.equal(model.parseFeeInput('1.200.000', 'positive'), 1200000n);
+  // Khoảng trắng đầu cuối (một ô Excel kết thúc bằng xuống dòng) và dấu cách ngay sau dấu − + vẫn đọc.
+  for (const text of ['  300000  ', '300000\r\n', '300.000', '300,000']) assert.equal(model.parseFeeInput(text, 'positive'), 300000n, JSON.stringify(text));
+  for (const text of ['- 1.200.000', '−\u00a01.200.000']) assert.equal(model.parseFeeInput(text, 'negative'), -1200000n, JSON.stringify(text));
+  // Còn khoảng trắng giữa hai ký tự thì từ chối, như ô Đơn giá: hai ô dán vào một ô không thành một số.
+  for (const text of ['300 000', '300\u00a0000', '300 000 200 000', '300 200', '300000\n200000', '300000\t200000', '300.000 200.000', '6 500 000 700 000', '300 000 đ'])
+    assert.throws(() => model.parseFeeInput(text, 'any'), { message: 'Số có dấu cách. Gõ như 300.000.' }, JSON.stringify(text));
+  assert.throws(() => model.parseFeeInput('abc', 'positive'), /không đọc được/);
+  // Dán cả cột phí: dòng có dấu cách thành lỗi của dòng đó, không bị bỏ lặng.
+  assert.deepEqual(model.parseFeePaste('300 000\n200.000', 'positive').errors, ['Dòng 1: “300 000” không đọc được thành số tiền.']);
   assert.equal(model.parseFeeInput('-200.000', 'negative'), -200000n);
   assert.equal(model.parseFeeInput('  ', 'positive', { allowBlank: true }), null);
   assert.throws(() => model.parseFeeInput('', 'positive'), /khác 0/);
@@ -621,6 +630,11 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, th�
   const paid = [...shared, ...own, { fee_type_id: 42, book: true }], types = [{ id: 42, name: 'Cước tàu trả hộ', system_key: null }];
   assert.deepEqual(phi.feeView(paid, [row([40])], true, null, types).shownCols, [40, 'customs', 'domestic', 41]);
   assert.deepEqual(phi.feeView(paid, [row([40, 42])], true, null, types).shownCols, [40, 'customs', 'domestic', 41, 42]);
+  // COT-PHI-CANH-KHAC-01: cột vừa thêm còn trống vẫn hiện ở mọi tháng và không tính là cột trống đang ẩn; loại không phải cột của sổ thì thôi.
+  const kept = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty } = phi.feeView(columns, rows, open, showAll, types, new Set([1, 42, 99])); return [shownCols, feeEmpty]; };
+  assert.deepEqual(kept(shared, [row([])], false), [[1], 1]);
+  assert.deepEqual(kept(shared, [row([])], true, false), [[1], 1]);
+  assert.deepEqual(kept(paid, [row([40])], true), [[40, 'customs', 'domestic', 1, 41, 42], 1]);
 });
 
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.

@@ -1,5 +1,5 @@
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
- * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
+ * cột vừa đổi sáng lên một lúc. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); dấu + ở tên cột Khác mở menu thêm cột (COT-PHI-CANH-KHAC-01). Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
@@ -19,10 +19,21 @@
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
 
-/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
-.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);color:var(--ink);transition:background-color .4s}
-@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
-@media print{.fee-col-menu::after{content:none}}
+/* COT-PHI-CANH-KHAC-01: dấu + đứng ở mép trái ô tên cột Khác, chữ vẫn thẳng mép phải với số của cột. */
+.ledger-head th:has(>.fee-col-add){position:relative}
+.fee-col-add{position:absolute;top:50%;left:2px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0;padding:0;transform:translateY(-50%);border:1px solid transparent;border-radius:var(--radius-md);background:transparent;color:inherit;cursor:pointer}
+.fee-col-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fee-col-add:hover{background:var(--nav-2)}
+.fee-col-lit .fee-col-add:hover{background:transparent}
+.fee-col-add[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+.fee-col-add:focus-visible{outline:2px solid var(--nav-active);outline-offset:-1px}
+
+/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng khoảng 2 giây rồi mờ về màu thường, như .vua-xem ở Tổng quan. Trước đây
+   sáng tới khi thông báo tắt (10 giây), người dùng tưởng cột bị màu lạ (25/12/2026). Bật giảm chuyển động thì giữ nền rồi đổi ngay. */
+@keyframes fee-col-lit{0%,80%{background-color:var(--hit);color:var(--ink)}}
+.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation:fee-col-lit 2.4s ease-out}
+@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation-timing-function:step-end}}
+@media print{.fee-col-menu::after{content:none}.fee-col-add{display:none}}
 
 /* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu chữ nhạt vì chỉ để xem; từ DV hải quan trở đi cộng ngang ra Thành tiền. Chuyến có
    giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */

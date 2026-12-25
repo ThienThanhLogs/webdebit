@@ -13,7 +13,7 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 
 ## Luồng người dùng
 
-1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì hỏi trước khi xóa; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)).
+1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì hỏi trước khi xóa; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)). Từ 25/12/2026 thêm ngày (cùng tháng), hình thức, ghi chú của phiếu thu; sang cửa sổ khác không phải rời ô, và đóng tab khi còn chữ gõ dở thì hỏi trước ([`PHIEU-ROI-O-01`](../docs/decisions/phieu-roi-o-01.md)).
 2. Ô hiện ngay giá trị mới. Thành tiền của dòng đó tạm hiện "…" (đang lưu). Tiêu điểm đi tiếp như hôm nay, và người nhập gõ tiếp được ngay.
 3. Các lệnh ghi đi lần lượt ở nền, mỗi lệnh dùng số phiên bản mà lệnh trước trả về. Đầu sổ hiện dòng "Đang lưu…".
 4. Khi mọi lệnh đã ghi xong, web đọc lại sổ **một lần**. Thành tiền, số tổng tháng và tổng còn nợ hiện số của máy chủ.
@@ -23,8 +23,10 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 
 - Trang **không cộng trừ tiền**. Thành tiền và số tổng luôn lấy từ máy chủ. Trong lúc chờ, ô Thành tiền của dòng vừa sửa hiện "…", không tính tạm.
 - Một lệnh trong hàng đợi bị máy chủ từ chối (sổ vừa đổi, tháng khóa, sai dữ liệu…) thì hàng đợi dừng:
-  - Web đọc lại sổ, nên các ô quay về số thật.
-  - Web báo rõ ô nào chưa lưu và vì sao. Các ô gõ sau ô đó cũng chưa lưu, và web nói rõ bao nhiêu ô.
+  - Các ô chưa lưu về ngay số máy chủ xác nhận lần cuối, rồi web đọc lại sổ.
+  - Web báo rõ ô nào chưa lưu và vì sao. Các ô đã gõ sau ô đó, trước khi máy chủ trả lời, cũng chưa lưu, và web nói rõ bao nhiêu ô.
+  - Ô gõ trong lúc sổ đang đọc lại vẫn nhận, gửi sau khi đọc xong; câu "Chưa lưu …" ở lại, không bị "Đã lưu." của các ô này che, và hiện lại sau khi mất mạng rồi Thử lại xong. Sổ đọc về do người khác vừa đổi thì chỉ gửi ô của dòng còn y như lúc gõ, ô còn lại đếm vào câu báo; lệnh xóa khoản phụ phí khi đó không gửi, các ô gõ sau nó cũng không ([`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md) (5)).
+- Số phiên bản luôn đi cùng nội dung sổ: ô lưu xong thì bản đang giữ có cả ô đó lẫn phiên bản mới. Lượt đọc cũ hơn về muộn thì bỏ.
 - Mất mạng hoặc chưa rõ kết quả: giữ nguyên lệnh đó với cùng khóa idempotency, đầu sổ hiện nút "Thử lại thao tác vừa gửi". Thử lại sẽ gửi lại lệnh đó rồi đi tiếp phần còn lại, như chuỗi dán giá (GIA-O-01 B).
 - Trong lúc hàng đợi còn lệnh, sổ không tự đọc lại mỗi 60 giây. Nếu một lần đọc lại xen vào, các ô chưa ghi xong vẫn giữ giá trị vừa gõ, không nháy về số cũ.
 - Thao tác khác (ghi phiếu thu, khóa tháng, dán giá…) chờ hàng đợi xong rồi mới gửi, không còn báo "Còn thao tác chưa rõ kết quả".
@@ -35,7 +37,7 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 - Đổi ngày sang tháng khác (hỏi trước, dòng chuyển tháng).
 - Sửa tiền ở tháng khóa (dòng điều chỉnh có ghi chú).
 - Phụ phí cần xác nhận "Thành tiền sẽ đổi", sau khi người dùng bấm Ghi.
-- Khung Chi tiết phụ phí (trừ xóa khoản, xem dưới), dán dòng mới, phiếu thu, cấn trừ.
+- Khung Chi tiết phụ phí (trừ xóa khoản, xem dưới), dán dòng mới, ghi và hủy phiếu thu, cấn trừ.
 
 Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete trên bảng) đi cùng hàng đợi này: khoản mất ngay, Thành tiền hiện "…". Người dùng báo xóa chậm; trước đó mỗi lần xóa chờ gửi lệnh rồi đọc lại cả sổ, bấm xóa tiếp trong lúc đó thì lệnh không được gửi và khung báo "Chưa lưu được".
 
@@ -86,7 +88,7 @@ cảnh báo đóng trang; đóng cưỡng bức tiến trình/mất điện nằ
 
 - Hàng đợi: `so-khach-v7-api.js`.
 - Hàm vá thuần: `so-khach-v7-model.js`.
-- Đường lưu ô: `so-khach-v7-edit-ui.js`, `so-khach-v7-fee-ui.js`.
+- Đường lưu ô: `so-khach-v7-edit-ui.js`, `so-khach-v7-fee-ui.js`, `so-khach-v7-sua-phieu-ui.js`.
 - Ô "…": `so-khach-v7-trips-ui.js`.
 - Dòng "Đang lưu…": `so-khach-v7-ui.js`.
 - Máy chủ giả và test.

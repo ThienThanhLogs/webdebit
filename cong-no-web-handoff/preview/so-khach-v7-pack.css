@@ -129,7 +129,12 @@ textarea.cn-input{min-height:72px;padding:8px 12px;resize:vertical}
 .cn-menu-item:not(.is-danger) .cn-menu-icon{color:var(--ink-2)}
 .cn-menu-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .cn-menu-amount{flex:none;padding-left:8px;color:var(--ink-2)}
-@media (max-width:760px){.cn-menu-item{min-height:44px}}
+/* Nhóm gọn (compact): tên ít khi dùng là nút nhỏ xếp ngang, không hình, để nhóm chính ở trên nổi hơn. */
+.cn-menu-compact{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 8px}
+.cn-menu-compact .cn-menu-item{width:auto;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);font-size:14px}
+.cn-menu-compact .cn-menu-item:is(:hover,:focus){border-color:var(--control-line)}
+.cn-menu-compact .cn-menu-item.is-plain{border-color:transparent;color:var(--accent-ink);font-weight:600}
+@media (max-width:760px){.cn-menu-item,.cn-menu-compact .cn-menu-item{min-height:44px}}
 @media print{.cn-menu{display:none}}
 
 /* ---- Hộp thoại (CongNoModal.open trong cong-no-modal.js). Ba loại: xem, nhập, hỏi. ----
@@ -450,9 +455,15 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger .voided{text-decoration:line-through;color:var(--ink-2)}.ledger .voided-method{font-weight:600;color:var(--critical-ink)}
 .void-prompt td,.void-trace td{background:var(--critical-soft);font-size:14px}.void-prompt input{min-height:28px;min-width:230px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.void-prompt button{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .receipt-status td{background:var(--ok-soft);color:var(--ok);font-size:14px;font-weight:600;min-height:38px}
-/* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang. */
-.trip-list td{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols))}
+/* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang hay đáy
+   trang. Trình duyệt tính chỗ chừa theo đúng phần tử nhận tiêu điểm, nên ô nhập, ô tích, nút ⋯ nằm trong ô cũng phải có. Đáy 44px:
+   dòng tổng .trip-foot cao 34px (33px cộng viền), cộng thanh cuộn ngang khi bảng rộng hơn khung. */
+:is(.trip-list td,.trip-card tr:not(.subtotal)>td),:is(.trip-list td,.trip-card tr:not(.subtotal)>td) *{
+  scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols));scroll-margin-bottom:44px}
 .trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
+/* Lỗi của ô phí đứng bên trái ô, cùng hàng (25/12/2026): treo dưới ô thì giữa ô phí dòng dưới là câu báo, bấm vào đó lại vào ô của
+   chuyến trên nên số gõ nhầm chuyến; ở dòng cuối thì câu dài bị thẻ cắt. */
+.trip-list td.fee.num:has(>input)>.cell-error:not(:empty,.unsaved){top:-1px;right:100%;left:auto}
 .ledger .info-edit{cursor:text}.ledger .info-edit:hover:not(:focus-within){outline:1px solid var(--accent);outline-offset:-1px}.ledger .info-edit:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .info-input{width:100%;min-width:0;font:inherit}
 .void-prompt button+button{margin-left:12px}
@@ -1154,10 +1165,10 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .saved-receipt-input:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
 /* Lỗi của ô đang sửa (ngày sai, máy chủ không nhận): thẻ nhỏ ngay dưới ô, đè lên dòng dưới chứ không đẩy dòng. Câu "Chưa lưu …" (.unsaved) ở lại lâu nên nằm
    trong ô: đè lên dòng dưới thì bấm ô phí của dòng dưới lại mở ô của dòng trên, số gõ vào nhầm chuyến (đo 23/12/2026). */
-.pay-list .cell-error:not(:empty),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty,.unsaved){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
+.pay-list .cell-error:not(:empty,.unsaved),.trip-list td:is(:has(>input),[data-field="event_date"])>.cell-error:not(:empty,.unsaved){position:absolute;top:calc(100% - 1px);left:-1px;z-index:25;box-sizing:border-box;width:max-content;max-width:300px;padding:1px 8px;border:1px solid var(--critical);border-radius:var(--radius-sm);background:var(--surface);color:var(--critical);font-size:13px;font-weight:400;line-height:20px;text-align:left}
 .trip-list td:is(:has(>input),[data-field="event_date"]):has(>.cell-error:not(:empty,.unsaved)){position:relative;overflow:visible}
 .trip-list td.num:has(>input)>.cell-error:not(:empty){right:-1px;left:auto}
-.trip-list .unsaved{font-size:13px;font-weight:400}
+:is(.trip-list,.pay-list) .unsaved{font-size:13px;font-weight:400}
 /* Hàng việc dưới danh sách: ghi phiếu, xem cả, phiếu đã hủy. Chữ xanh, không nền: nút của khối, không tranh chỗ với bảng chuyến. */
 .pay-foot{display:flex;align-items:center;gap:20px;height:32px}
 .pay-foot button{height:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;font-size:14px;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -1170,8 +1181,10 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Phiếu đã hủy: chữ nhạt dưới danh sách, không tính tiền. */
 .pay-list>.pay-voided{display:block}.pay-list .void-trace{display:block}
 .pay-list .void-trace>td{display:flex;align-items:center;gap:6px;box-sizing:border-box;height:auto;min-height:32px;padding:0;border:0;border-top:1px solid var(--line-soft);background:none;color:var(--ink-2);font-size:14px}
-/* Câu hỏi hủy cấn trừ: một hàng riêng dưới danh sách, hết bề ngang khối. Nút hủy đỏ như hộp "Hủy phiếu". */
-.pay-list>.pay-asking,.pay-list .offset-void-prompt{display:block}
+/* Câu hỏi hủy cấn trừ, chuyển phiếu sang tháng khác: một hàng riêng dưới danh sách, hết bề ngang khối. Nút hủy đỏ như hộp "Hủy phiếu". */
+.pay-list>.pay-asking,.pay-list :is(.offset-void-prompt,.move-ask){display:block}
+.pay-list .move-ask>td{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;white-space:normal}
+.pay-list .move-ask button{margin:0}
 .pay-list .offset-void-prompt>td{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-sizing:border-box;margin:4px 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--col-head);font-size:14px;white-space:normal}
 .offset-void-prompt :is(.offset-void-head,.offset-void-error:not(:empty)){flex:1 0 100%;margin:0;line-height:20px}
 .offset-void-prompt label{display:flex;flex:1 1 300px;align-items:center;gap:8px;color:var(--ink-2)}
@@ -1455,7 +1468,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-noted>span:last-child{white-space:pre-line}.ph-noted small{display:block;color:var(--ink-2);font-size:13px}
 @media print{.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
- * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
+ * cột vừa đổi sáng lên một lúc. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); dấu + ở tên cột Khác mở menu thêm cột (COT-PHI-CANH-KHAC-01). Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
@@ -1475,10 +1488,21 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
 
-/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
-.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);color:var(--ink);transition:background-color .4s}
-@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
-@media print{.fee-col-menu::after{content:none}}
+/* COT-PHI-CANH-KHAC-01: dấu + đứng ở mép trái ô tên cột Khác, chữ vẫn thẳng mép phải với số của cột. */
+.ledger-head th:has(>.fee-col-add){position:relative}
+.fee-col-add{position:absolute;top:50%;left:2px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0;padding:0;transform:translateY(-50%);border:1px solid transparent;border-radius:var(--radius-md);background:transparent;color:inherit;cursor:pointer}
+.fee-col-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fee-col-add:hover{background:var(--nav-2)}
+.fee-col-lit .fee-col-add:hover{background:transparent}
+.fee-col-add[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+.fee-col-add:focus-visible{outline:2px solid var(--nav-active);outline-offset:-1px}
+
+/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng khoảng 2 giây rồi mờ về màu thường, như .vua-xem ở Tổng quan. Trước đây
+   sáng tới khi thông báo tắt (10 giây), người dùng tưởng cột bị màu lạ (25/12/2026). Bật giảm chuyển động thì giữ nền rồi đổi ngay. */
+@keyframes fee-col-lit{0%,80%{background-color:var(--hit);color:var(--ink)}}
+.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation:fee-col-lit 2.4s ease-out}
+@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{animation-timing-function:step-end}}
+@media print{.fee-col-menu::after{content:none}.fee-col-add{display:none}}
 
 /* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu chữ nhạt vì chỉ để xem; từ DV hải quan trở đi cộng ngang ra Thành tiền. Chuyến có
    giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */
@@ -1624,7 +1648,8 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .entry-methods label:has(:checked){border-color:var(--control-line);background:var(--surface);color:var(--ink);font-weight:600}
 .entry-methods label:has(:focus-visible){outline:2px solid var(--accent-ink);outline-offset:1px}
 .entry-methods input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
-.entry-date{display:grid;grid-template-columns:144px max-content;align-items:center;gap:0 16px}
+.entry-date{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.entry-date>:is(.receipt-date,.receipt-month){flex:1 1 112px;max-width:144px}
 /* PHIEU-WEB-01: không rõ ngày thì ô ngày nhường chỗ cho ô chọn tháng. */
 .entry-field .receipt-month{padding-right:4px}
 .entry-unknown{display:flex;align-items:center;gap:8px;min-height:var(--target);color:var(--ink-2);cursor:pointer}
@@ -1725,7 +1750,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   .offset-dialog{padding:16px}.offset-cards{grid-template-columns:minmax(0,1fr)}.offset-actions button{min-height:44px}
   .entry-field :is(input:not([type="checkbox"],[type="radio"],[type="file"]),select),.offset-search{font-size:16px}
   .entry-field .entry-cash>input,.entry-sum .is-money dd{font-size:28px}
-  .entry-date{grid-template-columns:minmax(0,1fr) max-content}
+  .entry-date>:is(.receipt-date,.receipt-month){max-width:none}
   .entry-sum dd{padding-left:0}.entry-sum .is-money{display:block;margin-bottom:4px}
   .entry-drawer>.image-viewer.large.draft{inset:0}
   .saved-strip{right:8px;bottom:calc(52px + env(safe-area-inset-bottom));left:8px;flex-wrap:wrap;max-width:none}
@@ -1910,7 +1935,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   :is(.todo-filter,.note-filter){height:43px}:is(.todo-filter,.note-filter)::before{inset:calc(50% - 18px) 0}
   .trip-tools{gap:0;margin-left:auto}
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính. */
-  .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
+  .trip-toolbar :is(.fee-cols-toggle,.vat-settings-open,.tools-sep),.fee-col-add{display:none}
   /* Cont có phụ phí cần xem: cả dòng là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
   .trip-card.is-todo .todo-tools:not(:empty){order:9;flex:1 0 100%;height:44px;border-top:1px solid var(--line-soft)}
   .todo-tools .ps-strip{position:relative;flex:1 1 auto;justify-content:space-between}

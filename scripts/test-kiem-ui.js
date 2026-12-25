@@ -191,8 +191,8 @@ test("Sổ khách: đáp án đọc số lấy từ hàm của web, và đủ c�
   const web = (o, chu) => (O_TIEN[o] || O_CHU[o]).at(-1)(chu);
   for (const chu of ["0", "1.234,567", "12 34 567", "12tr", "1000000000001"]) assert.ok(TIEN.includes(chu), chu);
   assert.deepEqual(["0", "38500", "38.500.000", "1.234,567", "12 34 567", "12tr", "1000000000001", ""].map((x) => web("price", x)), ["hỏi 0", "hỏi 38500", "ghi 38500000", "lỗi", "lỗi", "lỗi", "lỗi", "trống"]);
-  // Khoảng trắng lẻ ở ô phụ phí: web còn nhận, GIA-DON-VI-01 thì không. Đáp án theo quyết định, chia đều nhóm ba vẫn nhận.
-  assert.deepEqual(["0", "12 34 567", "1 2 3", "1 234 567", " 650000 ", "-5000000", "+5000000"].map((x) => web("stor", x)), ["lỗi", "lỗi", "lỗi", "ghi 1234567", "ghi 650000", "lỗi", "ghi 5000000"]);
+  // Khoảng trắng giữa số ở ô phụ phí là lỗi, kể cả khi chia đều nhóm ba (PHI-ROI-O-01, 25/12/2026); đầu cuối thì bỏ qua.
+  assert.deepEqual(["0", "12 34 567", "1 2 3", "1 234 567", " 650000 ", "-5000000", "+5000000"].map((x) => web("stor", x)), ["lỗi", "lỗi", "lỗi", "lỗi", "ghi 650000", "lỗi", "ghi 5000000"]);
   assert.deepEqual([web("ocean", "-5000000"), web("phieu", "45"), web("date", "20/12"), web("date", "15/11")], ["ghi 5000000", "hỏi 45", "lỗi", "hỏi 2026-11-15"]);
   // Chuỗi ngẫu nhiên: lần nào cũng ra đúng dãy đó, và có đủ cả số đọc được lẫn số phải từ chối.
   const la = chuoiLa(3000), ra = la.map((x) => web("stor", x)); assert.deepEqual(chuoiLa(3000), la);

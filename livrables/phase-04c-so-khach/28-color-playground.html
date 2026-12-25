@@ -905,10 +905,10 @@ function money(s) {
   if (!/^\d+$/.test(x) && !/^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/.test(x)) return { e: `Chỉ gõ chữ số, ví dụ ${f(45e6)}` };
   const v = Number(x.replace(/[.,]/g, '')); return v > 1e12 ? { e: 'Quá một nghìn tỷ' } : { v };
 }
-/* Phụ phí: nhận thêm khoảng trắng làm dấu ngăn nghìn và dấu + đứng trước, không nhận 0 (PHU-PHI-01 mục 4: số âm chỉ ở loại Giảm trừ). Cước tàu là khoản trừ nên
-   gõ dấu trừ hay không cũng vậy. Khoảng trắng không chia đều nhóm ba ("12 34 567") là gõ sai theo GIA-DON-VI-01; web hiện còn nhận, bản mới thì không */
+/* Phụ phí: nhận thêm dấu + đứng trước, không nhận 0 (PHU-PHI-01 mục 4: số âm chỉ ở loại Giảm trừ). Cước tàu là khoản trừ nên gõ dấu trừ hay không cũng vậy.
+   Khoảng trắng giữa số là gõ sai, như web từ 25/12/2026 (PHI-ROI-O-01): hai ô dán vào một ô mà ghép lại thì thành số khác */
 function fee(s, k) {
-  const x = String(s ?? '').trim().replace(k === 'ocean' ? /^[-+\u2212]\s*(?=\S)/ : /^\+\s*(?=\S)/, ''), m = money(/^[1-9]\d{0,2}(\s)\d{3}(?:\1\d{3})*$/.test(x) ? x.replace(/\s/g, '') : x);
+  const x = String(s ?? '').trim().replace(k === 'ocean' ? /^[-+\u2212]\s*(?=\S)/ : /^\+\s*(?=\S)/, ''), m = money(x); if (m.e && /\s/.test(x)) return { e: `Số có dấu cách. Gõ như ${f(3e5)}` };
   return m.v === 0 ? { e: 'Nhập số tiền khác 0' } : m;
 }
 const readNum = (k, s) => k === 'price' ? money(s) : fee(s, k);

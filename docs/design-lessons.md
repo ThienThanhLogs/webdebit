@@ -34,8 +34,8 @@ Mỗi bài là một **loại** sai có thể lặp lại ở màn khác, kèm c
 - **Nguyên nhân:** bản chép tự bỏ khoảng trắng và nhận lẫn chấm với phẩy; điều kiện hỏi lại viết `v && …` nên số 0 lọt. Không có phép nào so bản chép với bản gốc.
 - **Nguyên tắc bị vi phạm:** [P8](design-principles.md#3-phán-đoán-thiết-kế) không đoán số; [GIA-DON-VI-01](decisions/gia-don-vi-01.md).
 - **Chặn bằng:** bậc 2 khi được (code web gọi `CongNoFormat.readVnd`); bản thử thì bậc 3: so từng chuỗi với hàm của web trong lệnh kiểm của bản thử. Bộ chuỗi dùng chung và đáp án theo quyết định: [`scripts/o-tien-doi-khang.js`](../scripts/o-tien-doi-khang.js), [`test-o-tien-doi-khang.js`](../cong-no-web-handoff/preview/test-o-tien-doi-khang.js).
-- **Màn khác có nguy cơ:** ô phụ phí Sổ khách (`parseFeeInput` nhận "12 34 567") lệch GIA-DON-VI-01; ô tiền Đội xe (`docTien` nhận "1.234,567") đọc lỏng cùng kiểu, nhưng quyết định đó không nêu tên Đội xe nên đây là ĐỀ XUẤT áp cùng luật; test ghim cả hai là CÒN MỞ; Bảng giá chưa có câu hỏi lại theo khoảng giá; mọi bản thử có ô nhập.
-- **Còn thiếu:** người dùng quyết có sửa ô phụ phí cho khớp quyết định không, có áp luật đó cho Đội xe không, và có cho gõ tắt "tr", "k" không.
+- **Màn khác có nguy cơ:** ô phụ phí Sổ khách từng lệch GIA-DON-VI-01 (`parseFeeInput` nhận "12 34 567"), web sửa ngày 25/12/2026 ([PHI-ROI-O-01](decisions/phi-roi-o-01.md)); ô tiền Đội xe (`docTien` nhận "1.234,567") đọc lỏng cùng kiểu, nhưng quyết định đó không nêu tên Đội xe nên đây là ĐỀ XUẤT áp cùng luật; test ghim Đội xe là CÒN MỞ; Bảng giá chưa có câu hỏi lại theo khoảng giá; mọi bản thử có ô nhập.
+- **Còn thiếu:** người dùng quyết có áp luật đó cho Đội xe không, và có cho gõ tắt "tr", "k" không.
 
 ## BH-02. Đáp án lấy từ chính thứ đang kiểm
 

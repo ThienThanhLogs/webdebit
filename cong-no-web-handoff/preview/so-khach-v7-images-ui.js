@@ -404,10 +404,13 @@
     addDrafts(month, files);
     return true;
   }
+  // Excel trên Windows chép ô kèm luôn ảnh của ô: đang đứng ở ô nhập mà khay nhớ có chữ thì người dùng muốn dán chữ.
+  const pastingText = event => Boolean(event.clipboardData?.getData?.('text/plain')?.trim())
+    && Boolean(document.activeElement?.matches?.('textarea,[contenteditable="true"],input:not([type="checkbox"],[type="radio"],[type="button"],[type="file"])'));
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('paste', event => {
       const files = [...(event.clipboardData?.files ?? [])];
-      if (!files.length) return;   // dán chữ vào ô nhập vẫn như thường
+      if (!files.length || pastingText(event)) return;   // dán chữ vào ô nhập vẫn như thường
       event.preventDefault();
       take(files, document.activeElement);
     });

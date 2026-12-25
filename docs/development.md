@@ -86,9 +86,10 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-head-ui.js` | phần trái đầu trang khách: tên khách ▾ (mở hộp đổi khách), mặt hàng; đưa ô tìm khách lên thanh trên (`TRANG-KHACH-01`, `BO-THE-KHACH-01`) |
 | `so-khach-v7-history-ui.js` | Lịch sử: diễn giải sự kiện, danh sách trong khung Lịch sử |
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
-| `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |
-| `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
-| `so-khach-v7-hoi-gia.js` | câu hỏi dưới dòng khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`) |
+| `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy cấn trừ |
+| `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến, xóa dòng, chuyển tháng |
+| `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
+| `so-khach-v7-hoi-gia.js` | câu hỏi cạnh ô khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`); cách trả lời an toàn dùng chung (`answers`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-price-ui.js` | bảng giá theo ngày hiệu lực: khung Bảng giá (mở ra để đọc, đổi giá là màn riêng, `BANG-GIA-07`), điền giá theo bảng, chữ nhỏ ở ô Đơn giá |
 | `so-khach-v7-so-bang-gia.js` | phần so sánh thuần của khung Bảng giá: tên nơi đi, tên shipper, hai bảng giá; không đụng trang |
@@ -124,7 +125,7 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 
 ## Lint và lệnh check
 
-`npm run check` ở gốc repo chạy mười bốn bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
+`npm run check` ở gốc repo chạy các bước sau theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
 (`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cấu trúc initiative (`scripts/check-product-initiatives.js`), cỡ chữ tối thiểu
 (`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, trần số dòng (`lint:len`), kiểu JavaScript (`lint:ts`), kiểu Python (`lint:pyr`), `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
@@ -133,7 +134,7 @@ Từ 19/11/2026 (audit kiến trúc, A11) thiếu Python hoặc chưa tải Chro
 README, không còn SKIP: trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test. Cố ý chạy thiếu thì bỏ bằng
 `--skip=<mã bước>` (`test:py`, `test:browser`...): bước đó in SKIP, mã thoát vẫn 0 nhưng tổng kết in dòng `CHƯA ĐỦ` kèm
 các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, không dùng làm bằng chứng đủ kiểm.
-`npm run lint` chạy riêng mười một bước lint khi đang sửa dở (bước kiểu Python khi đó chỉ kiểm file đã đổi).
+`npm run lint` chạy riêng các bước lint khi đang sửa dở (bước kiểu Python khi đó chỉ kiểm file đã đổi).
 
 ### Test trình duyệt chạy trên GitHub
 

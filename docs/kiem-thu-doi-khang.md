@@ -15,7 +15,7 @@ Ngày 22/12/2026 bộ tự kiểm của bản thử Sổ khách bắt được 5
 
 - **Đáp án của một ca thử viết từ nguồn 1, 2**, hoặc do một mô hình độc lập với thứ đang kiểm trả ra (bản thử thì so với hàm của web; SQL thì so với mô hình tham chiếu). Không chạy hàm đang kiểm rồi chép kết quả vào làm đáp án.
 - **Không mặc định web đúng.** Khi web, model và quyết định lệch nhau: ghi cả ba vế kèm `file:dòng`, nguồn có thẩm quyền là quyết định. Quyết định không nói tới thì hành vi của web chỉ là **mốc hồi quy**, không phải luật; đưa vào CÒN MỞ cho người dùng chốt. Không tự sửa code web khi việc đang làm không phải việc đó.
-- Ví dụ: ô phụ phí của Sổ khách trên web nhận "12 34 567" là một triệu hai, trong khi [GIA-DON-VI-01](decisions/gia-don-vi-01.md) nói ô gõ số tiền của Sổ khách đọc bằng bộ đọc chặt, nhóm ngăn nghìn phải đều. Phép soi ở mục 3 ghim hiện trạng này là CÒN MỞ; bản thử không được lấy đó làm chuẩn mà không nói ra.
+- Ví dụ: tới 25/12/2026 ô phụ phí của Sổ khách trên web nhận "12 34 567" là một triệu hai, trong khi [GIA-DON-VI-01](decisions/gia-don-vi-01.md) nói ô gõ số tiền của Sổ khách đọc bằng bộ đọc chặt, nhóm ngăn nghìn phải đều. Phép soi ở mục 3 ghim chỗ lệch là CÒN MỞ, bản thử theo quyết định chứ không theo web. Web sửa xong ([PHI-ROI-O-01](decisions/phi-roi-o-01.md)) thì phép soi đỏ, nhắc bỏ chỗ ghim và sửa bản thử theo.
 - Quyết định chỉ có hiệu lực ở chỗ nó nêu. Ô tiền của Đội xe cũng nhận "12 34 567" và "1.234,567", nhưng GIA-DON-VI-01 chỉ nêu tên Thu chi, Chat Zalo và Sổ khách. Áp cùng luật cho Đội xe là ĐỀ XUẤT, chờ người dùng chốt; AI không tự gọi đó là lệch quyết định.
 
 ## 2. Mười cách tìm lỗi

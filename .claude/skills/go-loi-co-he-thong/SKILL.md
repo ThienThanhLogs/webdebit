@@ -37,7 +37,7 @@ Là lỗi mà bản sửa làm đổi một số tiền web lưu, tính, hiện,
 
 `Deploy hao` xanh thì làm lại đúng việc người dùng đã báo, trên web thật, đúng màn và sổ đó, chỉ đọc. Phải bấm lệnh ghi mới thấy lỗi thì không tự bấm: nhờ người dùng thử, và báo "đã lên web, chờ kiểm". Còn lỗi thì quay lại bước tìm nguyên nhân gốc. Lỗi không có trên web (test, CI, công cụ) thì chạy lại ở đúng nơi nó đỏ.
 
-**Hoàn thành khi:** nêu được nguyên nhân gốc kèm bằng chứng (lệnh, output, dòng code); có test đỏ → xanh; `npm run check` xanh; triệu chứng ban đầu đã hết ở nơi nó xảy ra; lỗi đụng tiền có lời đồng ý của người dùng và kết quả của phiên review. Nếu kết luận là lỗi môi trường hoặc bên ngoài: ghi lại đã điều tra gì, xử lý phù hợp (thử lại, thông báo lỗi rõ) và nói thẳng là chưa sửa được gốc.
+**Hoàn thành khi:** nêu được nguyên nhân gốc kèm bằng chứng (lệnh, output, dòng code); có test đỏ → xanh; `npm run check:may` xanh ở máy và `ci-ok` xanh trên PR; triệu chứng ban đầu đã hết ở nơi nó xảy ra; lỗi đụng tiền có lời đồng ý của người dùng và kết quả của phiên review. Nếu kết luận là lỗi môi trường hoặc bên ngoài: ghi lại đã điều tra gì, xử lý phù hợp (thử lại, thông báo lỗi rõ) và nói thẳng là chưa sửa được gốc.
 
 **Điều cấm:** đề xuất sửa trước khi có nguyên nhân gốc; sửa nhiều chỗ cùng lúc rồi chạy test; tắt, skip hoặc nới test để cho xanh; tuyên bố đã sửa khi chưa chạy lại đúng triệu chứng ban đầu; merge bản sửa đụng tiền khi thiếu lời đồng ý hoặc thiếu review của phiên riêng.
 

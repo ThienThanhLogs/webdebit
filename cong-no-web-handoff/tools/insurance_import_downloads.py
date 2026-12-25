@@ -5,9 +5,11 @@ day before the next try and never holds back the others. A PDF that is not a cer
 once per PDF for each version of the reading code instead of every five minutes.
 
 Bookings come from the booking group's messages, as on the Windows job: the bot channel keeps the
-container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. A
-certificate already in the snapshot whose container has a booking its rows lack is read again once to take it.
+container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. The
+certificate itself adds the booking that its label or its bill of lading names. A certificate already in the snapshot
+whose container has a booking message its rows lack is read again once to take it.
 """
+import contextlib
 import hashlib
 import io
 import json
@@ -32,8 +34,12 @@ INBOX = Path("/srv/v7/zalo-giay")   # v7zalokenh writes, the aohanh group reads
 SEED = "webdebit-insurance/bookings-seed.json"
 CONTAINER = re.compile(r"[A-Z]{4}\d{7}")
 BOOKING = re.compile(r"[A-Z0-9]{6,}")
+BILL_OF_LADING = re.compile(r"[A-Z]{4}([A-Z0-9]{8,})")   # carrier code, then its number; a container has only 7 after it
 RETRY_SECONDS = 3600
 RETRY_LIMIT_SECONDS = 86400
+# Tesseract drops or swaps digits of clearly printed amounts, on different scans at each resolution: no single one reads
+# them all. A scan is read at the first; only a certificate that fails its own checks is read again at the second.
+OCR_DPI, SECOND_OCR_DPI = 200, 300
 
 
 def load_chat(paths):
@@ -57,7 +63,7 @@ def missing_bookings(rows, chat):
                    if booking not in (row.get("bookings") or [])})
 
 
-def extract(pdf, digest, chat):
+def read_text(pdf, dpi):
     runtime = Path.home() / "webdebit-insurance/text-runtime/usr"
     env = {**os.environ, "LD_LIBRARY_PATH": str(runtime / "lib/x86_64-linux-gnu"),
            "TESSDATA_PREFIX": str(runtime / "share/tesseract-ocr/5/tessdata"), "OMP_THREAD_LIMIT": "1"}
@@ -68,20 +74,45 @@ def extract(pdf, digest, chat):
             if len(text_layer.strip()) >= 80:
                 pages.append(text_layer)
             else:
-                image = page.get_pixmap(dpi=200).tobytes("png")
+                image = page.get_pixmap(dpi=dpi).tobytes("png")
                 pages.append(subprocess.run([runtime / "bin/tesseract", "stdin", "stdout", "-l", "vie+eng"],
                                             input=image, capture_output=True, env=env, timeout=120,
                                             check=True).stdout.decode("utf-8"))
-    text = "\n".join(pages)
+    return "\n".join(pages)
+
+
+def confirmed(first, second):
+    """Whether a second reading may replace one that failed its checks: it passes its own, makes and passes every check
+    the first failed, and contradicts nothing the first read. The certificate number keys the posted fee, so both must
+    have read the same one."""
+    return (second["status"] == "ok" and second["cert_no"] == first["cert_no"]
+            and first["containers"] in ([], second["containers"])
+            and first["total_vnd"] in (None, second["total_vnd"])
+            and all(second["checks"].get(name) for name, passed in first["checks"].items() if not passed))
+
+
+def extract(pdf, digest, chat):
+    text = read_text(pdf, OCR_DPI)
     if parser.classify(text) != "certificate":
         return []
-    cert = parser.parse_certificate(text, parser.CONT_TOKEN.findall(pdf.name.upper()))
+    named = parser.CONT_TOKEN.findall(pdf.name.upper())
+    cert = parser.parse_certificate(text, named)
+    if cert["status"] != "ok":
+        # Without a confirmed second reading the first goes to a person, as it is.
+        with contextlib.suppress(subprocess.SubprocessError):
+            second_text = read_text(pdf, SECOND_OCR_DPI)
+            second = parser.parse_certificate(second_text, named)
+            if confirmed(cert, second):
+                text, cert = second_text, second
     document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
     rows = parser.link([document], chat)
-    # A bill of lading alone does not identify a booking. A printed booking
-    # label counts as well; the posting worker independently checks the ledger match.
+    # A printed booking label counts as well, and so does a bill of lading that is the booking number behind the
+    # carrier's four letters. Neither identifies a trip alone: the web and the posting worker still ask for one trip
+    # with both this container and this booking, so a bill the carrier numbered on its own matches nothing.
     printed = {b.upper() for b in re.findall(
         r"(?im)\b(?:Booking|BKG)\s*(?:No\.?|number|#)\s*[:|]\s*([A-Z0-9][A-Z0-9-]{5,30})\b", text)}
+    if bill := BILL_OF_LADING.fullmatch(cert.get("bl_no") or ""):
+        printed.add(bill[1])
     for row in rows:
         row["chat_bookings"] = sorted(set(row["chat_bookings"]) | printed)
     return build_rows({"schema_version": 1, "rows": rows})
@@ -154,9 +185,11 @@ def run(now=time.time):
         counts["downloads"] += 1
         digest = hashlib.sha256(data).hexdigest()
         failure = state["failed"].get(digest)
-        # Already in the snapshot: read again only for bookings its rows lack, once for each set of them.
+        # Already in the snapshot: read again only for bookings its rows lack, once for each set of them, or when it
+        # still needs a person, once for each version of the reading code.
         missing = missing_bookings(known[digest], chat) if digest in known else []
-        if digest in known and (not missing or state["relinked"].get(digest) == missing):
+        unread = digest in known and any(row.get("status") == "review" for row in known[digest])
+        if digest in known and (not (missing or unread) or state["relinked"].get(digest) == missing):
             counts["known"] += 1
             continue
         if digest in state["other"]:

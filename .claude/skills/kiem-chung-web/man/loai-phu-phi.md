@@ -15,7 +15,7 @@ Danh mục loại phụ phí dùng chung cho mọi sổ ([`COT-PHU-PHI-02`](../.
 
 - Menu trái, nhóm Quản trị, thẻ Loại phụ phí; hoặc mở thẳng `/loai-phu-phi.html`.
 - Dời hay ẩn cột phụ phí không làm ở đây: bấm tên cột trên Sổ khách.
-- Thêm cột riêng cho một sổ: nút Thêm cột phí (hình cột và dấu cộng) trên Sổ khách.
+- Thêm cột riêng cho một sổ: dấu + cạnh chữ Khác trên hàng tên cột của Sổ khách (`.fee-col-add`).
 
 ## Ảnh chụp giao diện
 

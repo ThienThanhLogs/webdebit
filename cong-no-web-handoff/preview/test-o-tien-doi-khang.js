@@ -51,10 +51,9 @@ test('Ngưỡng hỏi lại và trần tiền: thử dưới một đơn vị, �
 });
 
 /* CÒN MỞ, chưa phải hành vi được duyệt: các hàm đọc dưới đây đọc khác bộ đọc chung (ghi nhận 22/12/2026, chờ người dùng quyết).
-   Ô phụ phí và Đội xe lỏng hơn (nhận chuỗi bộ đọc chung từ chối); Thu chi khắt hơn (từ chối "007"). GIA-DON-VI-01 không nêu tên Đội xe,
+   Đội xe lỏng hơn (nhận chuỗi bộ đọc chung từ chối); Thu chi khắt hơn (từ chối "007"). GIA-DON-VI-01 không nêu tên Đội xe,
    nên dòng Đội xe là ĐỀ XUẤT áp cùng luật, không phải lệch quyết định. Test ghim đúng hiện trạng: lệch THÊM là đỏ (lỗi mới); lệch BỚT cũng đỏ để nhắc xóa dòng ở đây. Sửa code web không nằm trong việc này. */
 const LECH_DA_BIET = {
-  'Sổ khách, ô phụ phí': ['12 34 567', '1 2 3'],
   'Thu chi, ô Số đúng': ['007'],
   'Đội xe, ô tiền': ['1.234,567', '1,234.567', '12 34 567', '1 2 3', '0.000', '0.123.456'],
 };

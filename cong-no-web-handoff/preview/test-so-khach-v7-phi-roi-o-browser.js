@@ -217,16 +217,18 @@ test('ô phí đang hiện số dự kiến của bảng PS: mở ra rồi rời
 test('rời ô phí lúc sổ chưa nhận lệnh: ô giữ số và nói lý do; sổ vẽ lại thì câu "Chưa lưu" ở lại, mở ô gõ lại là lưu', async () => withPage(async ({ page, world }) => {
   let release;
   const gate = new Promise(done => { release = done; }), cell = fee(page, 'trip:12');
-  await page.route(url => url.pathname === '/api/v7/ledger', async route => { await gate; await route.continue(); });
-  world.failNext = { error: 'INVALID_TRIP_INPUT', message: 'Số thử bị từ chối.' };
-  const reading = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v7/ledger');
-  await type(page, fee(page, 'trip:11'), '500000');
-  await page.keyboard.press('Enter');
-  await reading;   // lệnh đầu bị từ chối, sổ đang đọc lại: hàng đợi chưa nhận lệnh mới
+  await page.route(url => url.pathname === '/api/v7/trips/price', async route => { await gate; await route.continue(); });
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '45000000\n46000000');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await page.locator('.paste-write').click();   // đang ghi giá vừa dán: hàng đợi chưa nhận lệnh khác
   await type(page, cell, '300000');
   await away(page);
-  assert.deepEqual([await cell.locator('input').inputValue(), sent(world).length], ['300000', 1]);
-  assert.match(await cell.locator('.cell-error').innerText(), /sổ đang đọc lại/);
+  assert.equal(await cell.locator('input').inputValue(), '300000');
+  assert.match(await cell.locator('.cell-error').innerText(), /Đang ghi các giá vừa dán/);
   release();
   await settled(page);
   assert.equal(await cell.locator('.unsaved').innerText(), 'Chưa lưu "300000"');

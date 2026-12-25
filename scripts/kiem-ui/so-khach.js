@@ -67,7 +67,7 @@ const PHEP_KIEM = {
   'sua-lai': { nhom: 'Ghi tiền', ten: 'Sửa lại từ bước xác nhận không mất gì đã điền' },
   'khong-ghi-doi': { nhom: 'Ghi tiền', ten: 'Bấm đúp nút Ghi chỉ ra một phiếu' },
   'bao-da-ghi': { nhom: 'Ghi tiền', ten: 'Ghi xong báo đủ số nợ mới; muốn bỏ phiếu vừa ghi thì qua hộp hủy có lý do điền sẵn (SO-GON-04 H3)' },
-  'doc-tien-nhu-web': { nhom: 'Ghi tiền', ten: 'Gõ cùng một chuỗi, ô tiền nào cũng ra đúng kết quả của web: ghi số đó, hỏi lại, hay báo lỗi (khoảng trắng lẻ thì theo GIA-DON-VI-01)' },
+  'doc-tien-nhu-web': { nhom: 'Ghi tiền', ten: 'Gõ cùng một chuỗi, ô tiền nào cũng ra đúng kết quả của web: ghi số đó, hỏi lại, hay báo lỗi' },
   'doc-chu-nhu-web': { nhom: 'Dữ liệu', ten: 'Ô ngày, số container, hãng tàu, shipper nhận và từ chối đúng như web' },
   'doi-thang': { nhom: 'Ghi tiền', ten: 'Đổi ngày sang tháng khác: hỏi trước, chuyến về đúng chỗ, lấy lại được, không để lại lời báo trỏ vào chỗ trống' },
   'hoi-trung': { nhom: 'Ghi tiền', ten: 'Phiếu nghi trùng: nói mã, ngày, hình thức của phiếu đã có, hỏi "Vẫn ghi", chưa bấm thì không ghi (PHIEU-TRUNG-01)' },

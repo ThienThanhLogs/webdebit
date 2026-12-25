@@ -27,12 +27,18 @@ PSQL =["sudo", "-n", "-u", "v7app", "psql", "-XAtq", "-U", "v7_app", "-d", "webd
 def eligible(rows, lookup):
     numbers = Counter(str(r.get("cert_no") or "").strip().upper() for r in rows)
     files = Counter(r["sha256"] for r in rows)
-    for result in evaluate(rows, lookup, True):
+    results = evaluate(rows, lookup, True)
+    # A trip does not take two certificates, but a bill of lading names the booking for its own certificate only, so
+    # `evaluate` cannot pair it with another good certificate of the container that found no trip. When the container
+    # made one trip, both may be for it: a person chooses.
+    unplaced = {result["container"] for result in results if result["status"] in ("NO_BOOKING", "NOT_FOUND")}
+    for result in results:
         row = result["row"]
         number = str(row.get("cert_no") or "").strip().upper()
         amount = row.get("amount_vnd")
         if (result["status"] != "SHEET_MISSING" or result["match"] != "booking"
                 or result["same_amount"] or not number or numbers[number] != 1
+                or (result["container"] in unplaced and len(lookup(result["container"])) == 1)
                 or files[row["sha256"]] != 1 or row.get("containers_on_cert") != 1
                 or type(amount) is not int or amount <= 0 or amount != row.get("cert_total_vnd")
                 or type(row.get("cert_premium_vnd")) is not int or type(row.get("cert_vat_vnd")) is not int

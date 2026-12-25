@@ -25,6 +25,8 @@ Thanh "Chuyến trong tháng" của Sổ khách chỉ dùng nút hình, càng t�
 
 **Cập nhật 23/12/2026:** thứ tự nhóm nút (mục 2), hai nút Đối soát và Chi tiết, tên bảng (mục 5) thay bởi [`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md); nút chỉ có hình, cùng cỡ và đứng yên thì giữ.
 
+**Cập nhật 25/12/2026:** thêm cột phí rời thanh này, sang dấu + cạnh chữ Khác ([COT-PHI-CANH-KHAC-01](cot-phi-canh-khac-01.md)).
+
 Mục 1 người dùng chốt. Mục 2–7 là cách làm của Claude theo bản audit và câu trên; người dùng chưa xem trước.
 
 Thay các chi tiết cũ:

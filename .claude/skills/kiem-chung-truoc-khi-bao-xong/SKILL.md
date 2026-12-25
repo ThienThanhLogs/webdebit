@@ -3,19 +3,19 @@ name: kiem-chung-truoc-khi-bao-xong
 description: Có bằng chứng mới chạy rồi mới báo xong, đã sửa, đã xanh hay đã triển khai trong repo webdebit. Dùng ngay trước khi nói việc đã xong, trước commit, mở/merge PR, báo Deploy hao, hoặc khi nhận báo cáo "thành công" của subagent hay phiên khác.
 ---
 
-**Mục đích:** mọi câu báo trạng thái dựa trên output vừa chạy trong lượt này, không dựa vào lần chạy trước hay cảm giác "chắc ổn".
+**Mục đích:** mọi câu báo trạng thái dựa trên output đã chạy đúng trên bản đang báo, không dựa vào bản cũ hơn hay cảm giác "chắc ổn".
 
 **Phạm vi file:** chỉ chạy lệnh kiểm và đọc; không sửa.
 
 **Các bước (cổng trước mỗi câu báo trạng thái)**
 1. Xác định lệnh nào chứng minh câu định nói (bảng dưới).
-2. Chạy đủ lệnh đó, mới, trong lượt này.
+2. Chạy đủ lệnh đó một lần, trên bản cuối. Kết quả dùng được cho mọi câu báo sau tới khi có file đổi (sửa, gộp `main`, sinh lại file); đã xanh mà chưa file nào đổi thì không chạy lại. Đang sửa dở thì chỉ chạy test của phần vừa sửa. Kết quả nằm ngoài nhánh (`ci-ok`, `Deploy hao`, web thật) thì xem lại lúc báo. Lỗi đụng tiền, migration, lỗi khó tái hiện: kiểm thêm tới khi đủ chắc.
 3. Đọc hết output: mã thoát, số test hỏng, các bước SKIP.
 4. Output khớp thì báo kèm bằng chứng; không khớp thì báo trạng thái thật kèm bằng chứng.
 
 | Câu định nói | Bằng chứng cần | Chưa đủ |
 | --- | --- | --- |
-| Test/check xanh | `npm run check:may` thoát 0 ở máy (ghi rõ bước SKIP) và `ci-ok` xanh trên PR cho bộ test trình duyệt đầy đủ | Lần chạy trước, `npm run lint`, chạy một file test, chỉ một trong hai |
+| Test/check xanh | `npm run check:may` thoát 0 ở máy (ghi rõ bước SKIP) và `ci-ok` xanh trên PR cho bộ test trình duyệt đầy đủ | Lần chạy trước khi file đổi, `npm run lint`, chạy một file test, chỉ một trong hai |
 | Sạch secrets | `node scripts/check-secrets.js` thoát 0 | Đã đọc lướt diff |
 | Đã sửa lỗi | Test hồi quy đỏ khi bỏ bản sửa, xanh khi có; đúng triệu chứng ban đầu đã hết ở nơi nó xảy ra, lỗi trên web là web thật sau `Deploy hao` ([`SUA-LOI-01`](../../../docs/decisions/sua-loi-01.md)) | Code đã đổi, "chắc đúng"; chỉ hết ở bản thử; đã merge |
 | SQL/migration đúng | Harness `tools/test_pg_*.py` ở máy khi sửa SQL, schema, đường ghi tiền | Chỉ unittest |
