@@ -47,7 +47,7 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 | Đổi shipper giá TT | **Sửa** cạnh "Giá TT" → tích → **Tiếp tục** | Bước xem lại nói ai sang giá TT, ai về giá khách |
 | Tạo bảng giá | **Tạo bảng giá** | Điền sẵn nơi đi của các chuyến trong sổ, nhiều chuyến trước. Tích "Có shipper giá riêng (giá TT)" thì phải chọn shipper rồi mới xem lại |
 | Nạp cả bảng từ Sheet | Dán vùng Sheet vào ô dán (sổ chưa có bảng giá) hoặc vào khung đang mở | Cùng (Từ, Đến) thành một đợt, cùng (Nơi đi, Nơi đến) thành một hàng; ô cùng đợt cùng hàng bị thay. Hiện ở màn Xem để soát, "Chưa lưu" ở chân. Đang gõ dở thì không nhận, để không mất giá vừa gõ |
-| Dán vài ô | Đứng ở ô giá hoặc ô tên, Ctrl+V | Điền sang phải và xuống dưới theo các ô đang hiện. Có cột tên thì tìm hàng theo tên. Vùng rộng hơn số cột đang hiện thì không dán gì và nói rõ |
+| Dán vài ô | Đứng ở ô giá hoặc ô tên, Ctrl+V | Điền sang phải và xuống dưới theo các ô đang hiện. Có cột tên thì các dòng vừa dán đứng liền nhau từ hàng đang đứng, đúng thứ tự dán, nên dán tên và giá thành từng lượt cũng như dán cùng lúc; nơi đã có thì cả hàng dời theo. Dòng trống giữ chỗ; một nơi hai lần thì hai hàng và báo "có hai hàng". Vùng rộng hơn số cột đang hiện thì không dán gì và nói rõ |
 | Rời khi đã gõ | Hủy, mũi tên quay lại, × hoặc Esc (bấm ra ngoài không làm gì) | Chân khung hỏi "Bỏ N giá đã gõ?": **Ở lại** / **Bỏ** |
 
 ## Đối chiếu dữ liệu
@@ -136,6 +136,7 @@ Bố cục BANG-GIA-07 (24/12/2026):
 - [x] Đổi giá: chép giá, đợt cũ kết thúc ngày liền trước; bỏ tích loại giá thì giá vừa gõ ở cột đó không lưu ngầm; ngày sai không đóng đợt cũ; Hủy thì đợt cũ còn dùng.
 - [x] Không giá nào đổi ngầm (phiên review 24/12/2026): giá khách và giá TT bắt đầu khác ngày, mọi đợt đã hết hạn, vừa dán từ Sheet, gõ nhầm ngày rồi quay lại; bước xem lại liệt kê cả giá không hiện ở màn gõ.
 - [x] Dán: vùng Sheet, một cột, khối có tên điền theo tên; vùng rộng hơn số cột đang hiện thì không dán gì.
+- [x] Dán từng cột (26/12/2026): nơi đi, nơi đến, giá khách, giá TT dán thành nhiều lượt, thứ tự nào thì giá cũng đứng cạnh đúng nơi. Dán lại cột tên thì giá vừa dán đứng yên theo dòng, nơi bị đè lấy lại giá trước lúc dán; giá đã lưu ở mọi đợt và giá gõ tay đi theo nơi của nó. Giá thừa không rơi vào nơi ngoài danh sách vừa dán.
 - [x] Báo lỗi không đẩy hàng đang gõ; bảng vừa khung 1265×560 không cuộn ngang, hàng "So với trước" luôn thấy.
 - [x] Shipper: tích bằng chuột và phím; payload `tt_shippers` như cũ. Tạo bảng mới có giá TT thì phải chọn shipper.
 - [x] Xóa đợt qua bước xem lại, quay lại thì còn nguyên.

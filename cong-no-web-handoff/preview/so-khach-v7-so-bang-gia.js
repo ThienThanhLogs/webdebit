@@ -1,4 +1,4 @@
-/* Sổ khách V7 bản live — phần so sánh thuần của khung Bảng giá (so-khach-v7-price-ui.js): tên nơi đi, tên shipper, hai bảng giá.
+/* Sổ khách V7 bản live — phần thuần của khung Bảng giá (so-khach-v7-price-ui.js): so tên nơi đi, tên shipper, hai bảng giá; xếp hàng khi dán.
  * Không đụng trang, không gọi máy chủ, không tính tiền. */
 const SoKhachV7SoBangGia = (() => {
   'use strict';
@@ -86,7 +86,48 @@ const SoKhachV7SoBangGia = (() => {
       ranges: ranges.filter(item => item.from <= from && (!item.to || item.to >= from)).sort((a, b) => b.from.localeCompare(a.from)) }))
       .filter(span => span.ranges.length).reverse();
   }
-  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf };
+  // Ngày dạng d/m/yyyy hoặc dd/mm/yyyy (như Sheet hiện) → yyyy-mm-dd; sai thì null.
+  function isoOf(text) {
+    const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(String(text ?? '').trim());
+    if (!match) return null;
+    const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return date.toISOString().slice(0, 10);
+  }
+  // Dán cột tên (Nơi đi, Nơi đến) vào lưới từ hàng start; parts: mỗi dòng dán một { kho, den }, cột nào không dán thì không có khóa.
+  // Các dòng vừa dán thành một khối liền từ start, đúng thứ tự dán, để cột giá dán lượt sau (điền theo vị trí) đứng đúng nơi. Nơi đã
+  // có thì cả hàng dời theo, giá mọi đợt đi cùng tên. Mỗi dòng dán một hàng, kể cả dòng trống và nơi lặp lại: bớt hàng nào là giá dưới lệch.
+  // make: hàng mới; keep(row): hàng bị dán đè còn phải giữ; saved(row): hàng có từ trước khi sửa, giá của nó không đổi nơi đến. Trả { block: hàng của từng dòng dán, rows: cả lưới }.
+  function placeNames(rows, start, parts, { make, keep, saved }) {
+    const was = rows.slice(start, start + parts.length), taken = new Set();
+    const wanted = parts.map((part, k) => {
+      const kho = keyOf('kho' in part ? part.kho : was[k]?.kho);
+      if (parts.some(item => 'den' in item)) return { kho, den: keyOf(part.den) };
+      // Không dán Nơi đến: chỉ giữ nơi đến khi dán đúng tên cũ vào đúng hàng của nó. Nơi đi có nhiều nơi đến thì để trống, không đoán.
+      const only = kho && rows.filter(row => keyOf(row.kho) === kho).length === 1 && parts.filter(item => keyOf(item.kho) === kho).length === 1;
+      return { kho, den: only && keyOf(was[k]?.kho) === kho ? keyOf(was[k].den) : '' };
+    });
+    const found = wanted.map(({ kho, den }) => {
+      const row = kho && rows.find(item => !taken.has(item) && keyOf(item.kho) === kho && keyOf(item.den) === den);
+      if (row) taken.add(row);
+      return row;
+    });
+    const block = found.map((row, k) => {
+      if (row) return row;
+      if ('kho' in parts[k] || !was[k].fresh || saved(was[k]) || taken.has(was[k])) return Object.assign(make(), wanted[k]);
+      taken.add(was[k]);   // chỉ dán Nơi đến vào hàng còn gõ tên được: điền vào chính hàng đó
+      return Object.assign(was[k], { den: wanted[k].den });
+    });
+    // own: hàng người tự đưa vào (dán, hay bấm Thêm nơi đi); cột giá dán cho các hàng đó không tràn sang nơi máy điền sẵn, nơi đã lưu hay nơi
+    // bị dán đè. Hàng bị đè xuống sau các hàng own liền dưới, kẻo chen giữa danh sách của người đang dán.
+    const free = row => !taken.has(row), below = rows.slice(start + parts.length).filter(free), pushed = was.filter(row => free(row) && keep(row));
+    const run = below.findIndex(row => !row.own), cut = run < 0 ? below.length : run;
+    for (const row of block) row.own = true;
+    for (const row of pushed) row.own = false;
+    return { block, rows: [...rows.slice(0, start).filter(free), ...block, ...below.slice(0, cut), ...pushed, ...below.slice(cut)] };
+  }
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, placeNames };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;

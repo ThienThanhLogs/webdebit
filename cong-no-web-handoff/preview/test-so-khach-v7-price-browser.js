@@ -104,7 +104,8 @@ async function pasteInto(page, selector, text) {
   await page.evaluate(value => {
     const data = new DataTransfer();
     data.setData('text/plain', value);
-    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const taken = !document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    if (!taken) document.execCommand('insertText', false, value.replace(/[\r\n]+/g, ''));   // trang không nhận thì trình duyệt tự chèn vào ô một dòng
   }, text);
 }
 const D = '.price-table-dialog';
@@ -691,6 +692,211 @@ test('dán khối: có cột tên thì điền theo tên chứ không theo vị 
   await saveAndWait(page);
   assert.deepEqual(saves(world)[0].price_table.periods.at(-1).rates.slice(-4), [rate('LONG AN', 'khach', 53), rate('LONG AN', 'tt', 60), rate('CAN THO', 'khach', 54), rate('CAN THO', 'tt', 61)]);
 }, world => { world.priceTable = uneven; world.clock = NOW; }));
+
+// ---- Dán từng cột (thẻ v401): nơi đi một lượt, giá lượt sau. Giá phải đứng cạnh đúng nơi như khi dán cả hai cột cùng lúc ----
+const col = (...cells) => cells.join('\n');
+const tr = million => (million === '' ? '' : `${million},000,000`);
+const NAMES = 'input[data-f="kho"]', DENS = 'input[data-f="den"]', KHACH = 'input[data-tier="khach"]', TT = 'input[data-tier="tt"]';
+const pasteAt = (page, r, field, ...cells) => pasteInto(page, `${D} .pm-edit tbody tr:nth-child(${r + 1}) ${field}`, col(...cells));
+// Mỗi hàng của màn gõ: nơi đi (kèm nơi đến), rồi các giá đang hiện, tính bằng triệu.
+const grid = page => page.locator(`${D} .pm-edit tbody tr`).evaluateAll(nodes => nodes.map(node => {
+  const text = cell => (cell ? cell.querySelector('input')?.value ?? cell.innerText.trim() : '');
+  const [kho, den] = [text(node.querySelector('.pk')), text(node.querySelector('.pn'))];
+  return [den ? `${kho} → ${den}` : kho, ...[...node.querySelectorAll('input[data-tier]')].map(input => input.value.replace(/\.000\.000$/, ''))];
+}));
+const byPlace = list => list.map(item => [`${item.location}|${item.destination}|${item.tier}`, item.unit_price_vnd]).sort((a, b) => a[0].localeCompare(b[0]));
+const latest = world => saves(world).at(-1).price_table.periods.at(-1).rates;
+// Sổ chưa có bảng giá, chuyến đi từ ba nơi nên màn gõ điền sẵn ba nơi, nhiều chuyến đứng trước.
+const threePlaces = world => {
+  world.clock = NOW;
+  world.trips.splice(0, world.trips.length, ...['PHU YEN', 'PHU YEN', 'PHU YEN', 'KON TUM', 'KON TUM', 'GIA LAI'].map((origin, i) => ({ ...missingTrip, id: 21 + i, container: `FAKE${21 + i}`, origin })));
+};
+const create = async page => {
+  await openTable(page);
+  await page.click(`${D} .price-new-open`);
+  await page.click(`${D} .pm-day`);
+  assert.deepEqual(await names(page), ['PHU YEN', 'KON TUM', 'GIA LAI']);
+};
+
+test('dán cột nơi đi rồi dán cột giá: khác thứ tự trên màn, có nơi mới, giá vẫn đúng nơi và lưu y như dán cả hai cột cùng lúc', async () => {
+  const sent = [];
+  for (const together of [true, false]) await withPage(async ({ page, world }) => {
+    await create(page);
+    if (together) await pasteAt(page, 0, NAMES, 'GIA LAI\t51,000,000', 'LONG AN\t52,000,000', 'PHU YEN\t53,000,000', 'KON TUM\t54,000,000');
+    else {
+      await pasteAt(page, 0, NAMES, 'GIA LAI', 'LONG AN', 'PHU YEN', 'KON TUM');
+      assert.equal(await foot(page), 'Đã dán 4 dòng');
+      assert.equal(await page.evaluate(() => document.activeElement.value), 'GIA LAI', 'con trỏ về hàng đầu của khối vừa dán');
+      await pasteAt(page, 0, KHACH, tr(51), tr(52), tr(53), tr(54));
+      assert.deepEqual(await grid(page), [['GIA LAI', '51'], ['LONG AN', '52'], ['PHU YEN', '53'], ['KON TUM', '54']]);
+    }
+    await saveAndWait(page);
+    sent.push(byPlace(latest(world)));
+  }, threePlaces);
+  assert.deepEqual(sent[1], sent[0]);
+  assert.deepEqual(sent[0], byPlace([rate('GIA LAI', 'khach', 51), rate('LONG AN', 'khach', 52), rate('PHU YEN', 'khach', 53), rate('KON TUM', 'khach', 54)]));
+});
+
+test('dán từng cột có dòng trống ở giữa: dòng trống giữ chỗ nên các giá dưới nó không lệch', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await pasteAt(page, 0, NAMES, 'KON TUM', '', 'PHU YEN', 'LONG AN');
+  await pasteAt(page, 0, KHACH, tr(51), '', tr(53), tr(54));
+  assert.deepEqual(await grid(page), [['KON TUM', '51'], ['', ''], ['PHU YEN', '53'], ['LONG AN', '54'], ['GIA LAI', '']], 'nơi máy điền sẵn mà chưa dán thì xuống dưới');
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('KON TUM', 'khach', 51), rate('PHU YEN', 'khach', 53), rate('LONG AN', 'khach', 54)]);
+}, threePlaces));
+
+test('cột giá chỉ có số ở dòng cuối, các dòng trên trống: số vẫn ở đúng dòng cuối, không nhảy lên nơi đầu', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await pasteAt(page, 0, NAMES, 'KON TUM', 'LONG AN', 'PHU YEN');
+  await pasteAt(page, 0, KHACH, '', '', tr(53));
+  assert.deepEqual(await grid(page), [['KON TUM', ''], ['LONG AN', ''], ['PHU YEN', '53'], ['GIA LAI', '']]);
+  await pasteAt(page, 1, KHACH, tr(52), '');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await grid(page), [['KON TUM', ''], ['LONG AN', '52'], ['PHU YEN', '53'], ['GIA LAI', '']], 'chép một ô thì chỉ vào ô đang đứng');
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('LONG AN', 'khach', 52), rate('PHU YEN', 'khach', 53)]);
+}, threePlaces));
+
+test('dán từng cột có một nơi hai lần: mỗi dòng một hàng nên giá dưới nó không lệch, và phải bỏ một hàng mới lưu được', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await pasteAt(page, 0, NAMES, 'KON TUM', 'LONG AN', 'KON TUM', 'PHU YEN');
+  await pasteAt(page, 0, KHACH, tr(51), tr(52), tr(53), tr(54));
+  assert.deepEqual(await grid(page), [['KON TUM', '51'], ['LONG AN', '52'], ['KON TUM', '53'], ['PHU YEN', '54'], ['GIA LAI', '']]);
+  assert.equal(await foot(page), 'KON TUM có hai hàng');
+  await page.click(NEXT);
+  await settled(page);
+  assert.equal(world.requests.length, 0, 'hai giá cho một nơi thì không gửi giá nào');
+  await place(page, 2).fill('');
+  await price(page, 2).fill('');
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('KON TUM', 'khach', 51), rate('LONG AN', 'khach', 52), rate('PHU YEN', 'khach', 54)]);
+}, threePlaces));
+
+// Bảng đã lưu: đợt cũ và đợt đang dùng, hai loại giá; DAK LAK có hai nơi đến.
+const stored = tableOf([
+  ['2026-08-01', '2026-09-30', [rate('DAK LAK', 'khach', 31, 'CẢNG A'), rate('DAK LAK', 'khach', 32, 'CẢNG B'), rate('GIA LAI', 'khach', 33), rate('LONG AN', 'khach', 34), rate('LONG AN', 'tt', 44)]],
+  ['2026-10-01', null, [rate('DAK LAK', 'khach', 61, 'CẢNG A'), rate('DAK LAK', 'khach', 62, 'CẢNG B'), rate('GIA LAI', 'khach', 63), rate('LONG AN', 'khach', 64), rate('LONG AN', 'tt', 74)]]], ['HOA SEN 88']);
+const withStored = world => { world.priceTable = structuredClone(stored); world.clock = NOW; };
+
+test('bảng đã có giá: dán nơi đi, giá khách, giá TT ba lượt từ hàng mới ở cuối; nơi đã có đứng theo thứ tự vừa dán, giá đợt cũ và giá của nơi không dán còn nguyên', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-row-add').click();
+  const last = (await rowsOf(page).count()) - 1;
+  await pasteAt(page, last, NAMES, 'LONG AN', 'CAN THO', 'GIA LAI');
+  assert.deepEqual((await grid(page)).map(([name]) => name), ['DAK LAK → CẢNG A', 'DAK LAK → CẢNG B', 'LONG AN', 'CAN THO', 'GIA LAI']);
+  await pasteAt(page, 2, KHACH, tr(81), tr(82), tr(83));
+  await pasteAt(page, 2, TT, tr(91), tr(92), tr(93));
+  assert.deepEqual(await grid(page), [['DAK LAK → CẢNG A', '61', ''], ['DAK LAK → CẢNG B', '62', ''], ['LONG AN', '81', '91'], ['CAN THO', '82', '92'], ['GIA LAI', '83', '93']]);
+  await saveAndWait(page);
+  const { periods } = saves(world)[0].price_table;
+  assert.deepEqual(periods.map(item => [item.valid_from, item.valid_to]), [['2026-08-01', '2026-09-30'], ['2026-10-01', '2026-11-30'], ['2026-12-01', null]]);
+  assert.deepEqual(periods.slice(0, 2).map(item => byPlace(item.rates)), stored.periods.map(item => byPlace(item.rates)), 'đổi thứ tự hàng không dời giá đã lưu sang nơi khác');
+  assert.deepEqual(byPlace(periods[2].rates), byPlace([rate('DAK LAK', 'khach', 61, 'CẢNG A'), rate('DAK LAK', 'khach', 62, 'CẢNG B'), rate('LONG AN', 'khach', 81), rate('LONG AN', 'tt', 91),
+    rate('CAN THO', 'khach', 82), rate('CAN THO', 'tt', 92), rate('GIA LAI', 'khach', 83), rate('GIA LAI', 'tt', 93)]));
+}, withStored));
+
+test('đang hiện Nơi đến mà dán nơi đi không kèm nơi đến: một nơi có nhiều nơi đến thì đòi nơi đến, dán tiếp nơi đến rồi giá thì đúng hàng đã có', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-row-add').click();
+  await pasteAt(page, 4, NAMES, 'DAK LAK', 'LONG AN', 'DAK LAK', 'DAK LAK');
+  assert.deepEqual((await grid(page)).map(([name]) => name), ['DAK LAK → CẢNG A', 'DAK LAK → CẢNG B', 'GIA LAI', 'DAK LAK', 'LONG AN', 'DAK LAK', 'DAK LAK']);
+  assert.match(await foot(page), /^DAK LAK có hai hàng/);
+  await pasteAt(page, 3, DENS, 'CẢNG B', '', 'CẢNG C', 'CẢNG A');
+  assert.deepEqual((await grid(page)).map(([name]) => name), ['GIA LAI', 'DAK LAK → CẢNG B', 'LONG AN', 'DAK LAK → CẢNG C', 'DAK LAK → CẢNG A']);
+  await pasteAt(page, 1, KHACH, tr(81), tr(82), tr(83), tr(84));
+  assert.equal(await foot(page), 'Đã dán 4 dòng');
+  await saveAndWait(page);
+  const { periods } = saves(world)[0].price_table;
+  assert.deepEqual(periods.slice(0, 2).map(item => byPlace(item.rates)), stored.periods.map(item => byPlace(item.rates)));
+  assert.deepEqual(byPlace(periods[2].rates), byPlace([rate('GIA LAI', 'khach', 63), rate('DAK LAK', 'khach', 81, 'CẢNG B'), rate('LONG AN', 'khach', 82), rate('LONG AN', 'tt', 74),
+    rate('DAK LAK', 'khach', 83, 'CẢNG C'), rate('DAK LAK', 'khach', 84, 'CẢNG A')]));
+}, withStored));
+
+test('dán cột nơi đến đè lên nơi đã lưu đang mở tên để sửa: thành hàng mới, giá các đợt cũ không sang nơi đến khác', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-tier-tick').check();
+  await dialog.locator('.pm-rename', { hasText: 'GIA LAI' }).click();
+  await pasteAt(page, 2, DENS, 'CẢNG X', 'CẢNG Y');
+  await pasteAt(page, 2, KHACH, tr(81), tr(82), tr(83));
+  assert.equal(await foot(page), 'Đã dán 2 dòng, thừa 1 dòng vì hết nơi đi', 'giá thừa không rơi vào nơi đã lưu ở dưới');
+  await saveAndWait(page);
+  const { periods } = saves(world)[0].price_table;
+  assert.deepEqual(periods.slice(0, 2).map(item => byPlace(item.rates)), stored.periods.map(item => byPlace(item.rates)));
+  assert.deepEqual(byPlace(periods[2].rates), byPlace([...stored.periods[1].rates, rate('GIA LAI', 'khach', 81, 'CẢNG X'), rate('LONG AN', 'khach', 82, 'CẢNG Y')]));
+}, withStored));
+
+test('dán từ hàng thứ hai, giá nhiều hơn nơi đi: giá thừa không rơi vào nơi không có trong cột vừa dán', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await pasteAt(page, 1, NAMES, 'GIA LAI', 'LONG AN');
+  await pasteAt(page, 1, KHACH, tr(51), tr(52), tr(53));
+  assert.deepEqual(await grid(page), [['PHU YEN', ''], ['GIA LAI', '51'], ['LONG AN', '52'], ['KON TUM', '']]);
+  assert.equal(await foot(page), 'Đã dán 2 dòng, thừa 1 dòng vì hết nơi đi');
+  // Dán thêm một cột nơi đi ngay dưới thì cả bốn nơi là một dải: cột giá bốn dòng điền đủ.
+  await pasteAt(page, 3, NAMES, 'KON TUM', 'CAN THO');
+  await pasteAt(page, 1, KHACH, tr(61), tr(62), tr(63), tr(64));
+  assert.equal(await foot(page), 'Đã dán 4 dòng');
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('GIA LAI', 'khach', 61), rate('LONG AN', 'khach', 62), rate('KON TUM', 'khach', 63), rate('CAN THO', 'khach', 64)]);
+}, threePlaces));
+
+test('dán lại cột nơi đi sau khi sửa tên hay đổi thứ tự: giá đã dán đứng yên theo dòng, giá vừa sửa tay còn nguyên, tên sai không giữ giá nào', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await pasteAt(page, 0, NAMES, 'GIA LAI', 'LOGN AN', 'PHU YEN');
+  await pasteAt(page, 0, KHACH, tr(51), tr(52), tr(53));
+  await price(page, 2).fill('59000000');
+  await pasteAt(page, 0, NAMES, 'GIA LAI', 'LONG AN', 'PHU YEN');
+  assert.deepEqual(await grid(page), [['GIA LAI', '51'], ['LONG AN', '52'], ['PHU YEN', '59'], ['KON TUM', '']]);
+  await pasteAt(page, 0, NAMES, 'PHU YEN', 'LONG AN', 'GIA LAI');
+  assert.deepEqual(await grid(page), [['PHU YEN', '51'], ['LONG AN', '52'], ['GIA LAI', '59'], ['KON TUM', '']]);
+  await pasteAt(page, 0, KHACH, tr(71), tr(72), tr(73));
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('PHU YEN', 'khach', 71), rate('LONG AN', 'khach', 72), rate('GIA LAI', 'khach', 73)]);
+}, threePlaces));
+
+test('dán cột giá trước rồi mới dán cột nơi đi: giá đứng yên theo dòng; giá gõ tay thì đi theo nơi của nó', async () => withPage(async ({ page, world }) => {
+  await create(page);
+  await price(page, 2).fill('70000000');
+  await pasteAt(page, 0, KHACH, tr(51), tr(52));
+  await pasteAt(page, 0, NAMES, 'KON TUM', 'LONG AN');
+  assert.deepEqual(await grid(page), [['KON TUM', '51'], ['LONG AN', '52'], ['PHU YEN', ''], ['GIA LAI', '70']]);
+  await saveAndWait(page);
+  assert.deepEqual(latest(world), [rate('KON TUM', 'khach', 51), rate('LONG AN', 'khach', 52), rate('GIA LAI', 'khach', 70)]);
+}, threePlaces));
+
+test('dán lại nơi đi đè lên nơi đã có giá lưu: nơi bị thay lấy lại giá cũ của nó, giá vừa dán sang nơi mới', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-row-add').click();
+  await pasteAt(page, 4, NAMES, 'CAN THO', 'GIA LAI');
+  await pasteAt(page, 3, KHACH, tr(81), tr(82));
+  await pasteAt(page, 3, NAMES, 'CAN THO', 'VINH LONG');
+  assert.deepEqual((await grid(page)).map(row => row.slice(0, 2)), [['DAK LAK → CẢNG A', '61'], ['DAK LAK → CẢNG B', '62'], ['LONG AN', '64'], ['CAN THO', '81'], ['VINH LONG', '82'], ['GIA LAI', '63']]);
+  await pasteAt(page, 3, KHACH, tr(81), tr(82), tr(83));
+  assert.equal(await foot(page), 'Đã dán 2 dòng, thừa 1 dòng vì hết nơi đi', 'nơi đã bị thay không nhận giá thừa');
+  await saveAndWait(page);
+  assert.deepEqual(byPlace(latest(world)), byPlace([rate('DAK LAK', 'khach', 61, 'CẢNG A'), rate('DAK LAK', 'khach', 62, 'CẢNG B'), rate('GIA LAI', 'khach', 63), rate('LONG AN', 'khach', 64), rate('LONG AN', 'tt', 74),
+    rate('CAN THO', 'khach', 81), rate('VINH LONG', 'khach', 82)]));
+}, withStored));
+
+test('dán giá khách rồi bỏ tích giá khách, dán lại nơi đi: giá khách đã lưu của nơi này không sang nơi khác ở cột đang ẩn', async () => withPage(async ({ page, world }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-row-add').click();
+  await pasteAt(page, 4, NAMES, 'LONG AN', 'CAN THO');
+  await pasteAt(page, 3, KHACH, tr(81), tr(82));
+  await dialog.locator('.price-tier-tick').uncheck();
+  await pasteAt(page, 3, TT, tr(91), tr(92));
+  await dialog.locator('.pm-rename', { hasText: 'LONG AN' }).click();
+  await pasteAt(page, 3, NAMES, 'CAN THO', 'LONG AN');
+  await dialog.locator('.price-tier-tick').check();
+  assert.deepEqual((await grid(page)).slice(3), [['CAN THO', '', '91'], ['LONG AN', '64', '92']]);
+  await saveAndWait(page);
+  assert.deepEqual(byPlace(latest(world)), byPlace([...stored.periods[1].rates.filter(item => item.tier === 'khach'), rate('CAN THO', 'tt', 91), rate('LONG AN', 'tt', 92)]));
+}, withStored));
 
 test('ngày của giá mới: gõ dở chưa báo lỗi, bấm Tiếp tục mới báo; ngày trước đợt đang dùng thì chặn; đúng ngày bắt đầu của đợt đang dùng thì sửa chính đợt đó; Hủy thì đợt cũ vẫn còn dùng', async () => withPage(async ({ page, world }) => {
   const dialog = await openTable(page);

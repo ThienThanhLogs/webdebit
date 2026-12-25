@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges, ttForNobody, spansOf } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, placeNames } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -90,4 +90,46 @@ test('cắt trục ngày: mỗi đoạn mới nhất trước kèm các đợt p
   assert.deepEqual(cut([{ id: 'k', from: '2026-09-01', to: '' }, { id: 't', from: '2026-10-10', to: '2026-12-31' }]),
     [['2027-01-01', null, 'k'], ['2026-10-10', '2026-12-31', 'tk'], ['2026-09-01', '2026-10-09', 'k']]);
   assert.deepEqual(cut([{ id: 'a', from: '2026-01-01', to: '2026-02-28' }, { id: 'b', from: '2026-04-01', to: '2026-04-30' }]), [['2026-04-01', '2026-04-30', 'b'], ['2026-01-01', '2026-02-28', 'a']]);
+});
+
+// Xếp hàng khi dán cột tên: 'NƠI' hay 'NƠI>ĐẾN'; hàng trong saved có giá đã lưu (không phải ô gõ tên), hàng khác là hàng mới chưa giá.
+function place(rows, start, lines, { cols = 'kho', saved = [], keep = [], renamed = null } = {}) {
+  const split = text => { const [kho, den = ''] = text.split('>'); return { kho, den }; };
+  const show = row => (row.den ? `${row.kho}>${row.den}` : row.kho);
+  const grid = rows.map((text, i) => ({ ...split(text), id: i, fresh: i === renamed || !saved.includes(text), hint: keep.includes(text), own: !saved.includes(text) && !keep.includes(text) }));
+  const parts = lines.map(text => { const both = split(text); return cols === 'kho' ? { kho: text } : cols === 'den' ? { den: text } : both; });
+  const { block, rows: all } = placeNames(grid, start, parts, { make: () => ({ kho: '', den: '', fresh: true, own: true, id: 'mới' }), keep: row => !row.fresh || row.hint, saved: row => saved.includes(rows[row.id]) });
+  assert.ok(block.every((row, k) => row === all[all.indexOf(block[0]) + k]), 'khối vừa dán đứng liền nhau');
+  assert.equal(new Set(all).size, all.length, 'không hàng nào có hai chỗ');
+  return { all: all.map(show), ids: block.map(row => row.id), other: all.filter(row => !row.own).map(show) };
+}
+test('dán nơi đi: khối vừa dán liền nhau đúng thứ tự, nơi đã có dời cả hàng, dòng trống và nơi lặp lại mỗi dòng một hàng', () => {
+  assert.deepEqual(place(['A', 'B', 'C', ''], 3, ['C', 'X', 'A'], { saved: ['A', 'B', 'C'] }), { all: ['B', 'C', 'X', 'A'], ids: [2, 'mới', 0], other: ['B'] });
+  assert.deepEqual(place(['A', 'B'], 0, ['B', '', 'B', 'X'], { keep: ['A', 'B'] }), { all: ['B', '', 'B', 'X', 'A'], ids: [1, 'mới', 'mới', 'mới'], other: ['A'] });
+  assert.deepEqual(place(['A', ''], 1, ['X', '', 'A'], { saved: ['A'] }).all, ['X', '', 'A'], 'dòng trống nằm quá cuối bảng');
+  assert.deepEqual(place(['A', 'B', 'C'], 1, ['a ', ' x'], { keep: ['A', 'B', 'C'] }).all, ['A', 'X', 'B', 'C'], 'so tên như server: không phân biệt hoa thường, khoảng trắng');
+});
+test('dán nơi đi đè lên tên cũ: tên người vừa dán mà chưa có giá thì mất như Excel, nơi đã có giá hay máy điền sẵn thì xuống dưới', () => {
+  assert.deepEqual(place(['A', 'SAI', 'C'], 0, ['A', 'B', 'C']), { all: ['A', 'B', 'C'], ids: [0, 'mới', 2], other: [] });
+  assert.deepEqual(place(['A', 'B', 'C'], 0, ['X', 'Y', 'Z'], { saved: ['B'], keep: ['C'] }), { all: ['X', 'Y', 'Z', 'B', 'C'], ids: ['mới', 'mới', 'mới'], other: ['B', 'C'] });
+});
+test('sửa hai tên ở giữa danh sách vừa dán: phần dưới vẫn liền với khối, nơi bị đè mà còn giữ thì xuống sau cùng', () => {
+  assert.deepEqual(place(['A', 'B', 'C', 'D', 'E'], 1, ['X', 'Y'], { keep: ['B', 'E'] }), { all: ['A', 'X', 'Y', 'D', 'B', 'E'], ids: ['mới', 'mới'], other: ['B', 'E'] });
+});
+test('dán nơi đi mà không dán nơi đến: chỉ giữ nơi đến khi đúng tên cũ ở đúng hàng của nó; nơi có nhiều nơi đến thì để trống', () => {
+  assert.deepEqual(place(['A>1', 'B>2'], 0, ['A', 'X']), { all: ['A>1', 'X'], ids: [0, 'mới'], other: [] });
+  assert.deepEqual(place(['A>1', 'B>2'], 0, ['B', 'A'], { saved: ['A>1', 'B>2'] }).all, ['B', 'A', 'A>1', 'B>2'], 'khác hàng thì không đoán');
+  assert.deepEqual(place(['A>1', 'A>2'], 0, ['A', 'A'], { saved: ['A>1', 'A>2'] }).all, ['A', 'A', 'A>1', 'A>2']);
+  assert.deepEqual(place(['A>1', 'B'], 0, ['A', 'A']).all, ['A', 'A']);
+});
+test('dán nơi đến: tìm hàng đã có đúng cặp, chưa có thì điền vào hàng đang gõ; hàng đã lưu không bị đổi nơi đến', () => {
+  assert.deepEqual(place(['A>1', 'A>2', 'A', 'A'], 2, ['2', '3'], { cols: 'den', saved: ['A>1', 'A>2'] }), { all: ['A>1', 'A>2', 'A>3'], ids: [1, 3], other: ['A>1'] });
+  assert.deepEqual(place(['A', 'B>1'], 0, ['5', '6'], { cols: 'den', saved: ['B>1'] }), { all: ['A>5', 'B>6', 'B>1'], ids: [0, 'mới'], other: ['B>1'] });
+  assert.deepEqual(place(['A', 'B'], 0, ['5', ''], { cols: 'den', saved: ['A'], keep: ['A'], renamed: 0 }), { all: ['A>5', 'B', 'A'], ids: ['mới', 1], other: ['A'] }, 'đang mở tên để sửa cũng là hàng đã lưu: giá các đợt cũ không sang nơi đến khác');
+  assert.deepEqual(place(['A', 'B', 'C', 'D'], 0, ['5', '6'], { cols: 'den', saved: ['A', 'D'], keep: ['A'], renamed: 0 }), { all: ['A>5', 'B>6', 'C', 'A', 'D'], ids: ['mới', 1], other: ['A', 'D'] }, 'ô nơi đến cuối trống: hàng bị đè xuống sau hàng cuối của khối, không chen vào giữa');
+  assert.deepEqual(place(['A>1', 'A>2'], 0, ['2', '1'], { cols: 'den' }), { all: ['A>2', 'A>1'], ids: [1, 0], other: [] });
+  assert.deepEqual(place(['A>1', 'A>2', ''], 2, ['A>2', 'A>7', 'A>1'], { cols: 'both', saved: ['A>1', 'A>2'] }), { all: ['A>2', 'A>7', 'A>1'], ids: [1, 'mới', 0], other: [] });
+});
+test('ngày gõ hay dán: ngày/tháng/năm, ngày không có thật thì không nhận', () => {
+  assert.deepEqual(['1/9/2026', ' 09-10-2026 ', '31/02/2026', '2026-09-01', '', null].map(isoOf), ['2026-09-01', '2026-10-09', null, null, null, null]);
 });
