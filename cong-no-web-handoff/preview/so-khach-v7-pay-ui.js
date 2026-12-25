@@ -15,7 +15,7 @@
   const offsetLink = receipt => receipt.offset_pair_id == null ? ''
     : `<a class="offset-link" href="/so-khach-v7-live.html?customer=${encodeURIComponent(receipt.counterparty_customer_id)}">`
       + `${receipt.outgoing ? 'sang' : 'từ'} ${escape(receipt.counterparty_name)}</a>`;
-  // Phiếu có tham chiếu: chữ đọc được (receiptNote), không có mã máy, bấm để sửa. Chưa có: ô ẩn, mở bằng "Thêm ghi chú" trong
+  // Phiếu có tham chiếu: chữ đọc được (receiptNote), không có mã máy, bấm để sửa. Chưa có: ô ẩn, thêm bằng "Chỉnh sửa" trong
   // nút ⋯ của phiếu (NUT-XOA-DONG-02) — không còn nút chỉ hiện khi rê chuột.
   const referenceInline = receipt => {
     const { label } = receiptNote(receipt.reference, receipt.date);
@@ -52,7 +52,7 @@
       : `<td class="pay pay-method receipt receipt-edit" data-pid="${pid}" data-field="method" tabindex="0">${tag(methodText(receipt))}</td>`;
     const tip = paidTip(receipt, key);
     const amountCell = `<td class="pay num pay-amount"><span class="receipt-sum"${tip ? ` tabindex="0" data-tip="${escape(tip)}"` : ''}>${fmt(receipt.line.amount_vnd)}</span></td>`;
-    // Cột cuối: kẹp giấy (ảnh chứng từ) rồi ⋯ (NUT-XOA-DONG-02): Đổi hình thức, Thêm ghi chú, Thêm ảnh, Hủy phiếu… (hoặc Hủy cấn trừ…).
+    // Cột cuối: kẹp giấy (ảnh chứng từ) rồi ⋯ (NUT-XOA-DONG-02): Chỉnh sửa (SUA-PHIEU-01), Hủy phiếu…; khoản cấn trừ: Đổi ngày, Hủy cấn trừ…
     const what = `${receipt.offset_pair_id != null ? 'khoản cấn trừ' : 'phiếu'} ${receipt.pid}`;
     return `<tr class="pay-row">${dateCell}${methodCell}${amountCell}${receiptNoteCell(receipt)}`
       + `${toolsCell(`${ctx.imageClip?.(receipt) ?? ''}${rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${pid}"${offsetAttrs(receipt)}` })}`)}</tr>`;
