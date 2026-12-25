@@ -180,4 +180,4 @@ Ví dụ: chuyến có đơn giá 100 phần, VAT 8% thì Thành tiền 108 ph�
 - [x] Người dùng đồng ý bản chạy ở máy (chat 25/12/2026).
 - [x] Trình duyệt với máy chủ giả: chuột phải, menu ⋯, tính lại, dòng sổ gốc, tháng không VAT, máy chủ từ chối, Lịch sử, debit note (`test-so-khach-v7-vat-mot-chuyen-browser.js`).
 - [x] Phiên riêng review phần tính tiền (25/12/2026): không thấy sai tổng.
-- [ ] Người dùng xem câu báo khi bấm bỏ VAT lúc còn thao tác chưa rõ kết quả.
+- [x] Người dùng xem câu báo khi bấm bỏ VAT lúc còn thao tác chưa rõ kết quả và đồng ý (chat 25/12/2026).

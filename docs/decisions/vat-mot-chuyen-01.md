@@ -30,7 +30,7 @@ Không dùng phụ phí âm để trừ VAT: nợ ra đúng nhưng debit note v�
 
 ## Hiệu lực và giới hạn
 
-Đã code 25/12/2026, migration `2026-12-25-v7-vat-mot-chuyen.sql`. ĐÃ CHỐT điểm 1–6; người dùng đồng ý bản chạy ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Phiên riêng review cùng ngày: không thấy đường nào ra sai tổng; tìm ra một lỗi màn hình (bấm bỏ VAT khi còn thao tác chưa rõ kết quả thì không báo gì), đã sửa để hiện câu báo như các lệnh khác. CHƯA TRIỂN KHAI; còn chờ người dùng xem câu báo thêm sau khi đã đồng ý.
+Đã code 25/12/2026, migration `2026-12-25-v7-vat-mot-chuyen.sql`. ĐÃ CHỐT điểm 1–6; người dùng đồng ý bản chạy ở máy ([GIAO-DIEN-CHO-DUYET-01](giao-dien-cho-duyet-01.md)). Phiên riêng review cùng ngày: không thấy đường nào ra sai tổng; tìm ra một lỗi màn hình (bấm bỏ VAT khi còn thao tác chưa rõ kết quả thì không báo gì), đã sửa để hiện câu báo như các lệnh khác. Người dùng xem ảnh Trước/Sau của câu báo đó và đồng ý ("Message looks good"). CHƯA TRIỂN KHAI.
 
 Giới hạn:
 - Mỗi lần một chuyến; điện thoại chỉ xem.
