@@ -167,8 +167,16 @@ function fakeZca({ loginFails = 0, qr = null } = {}) {
   return { zca, made };
 }
 
+const folders = [];
+test.after(() => folders.forEach((folder) => fs.rmSync(folder, { recursive: true, maxRetries: 3 })));
+
+function stateFolder() {
+  folders.push(fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-")));
+  return folders.at(-1);
+}
+
 function harness(options = {}, { credentials = true } = {}) {
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-"));
+  const stateDir = stateFolder();
   if (credentials) fs.writeFileSync(path.join(stateDir, "credentials.json"), JSON.stringify({ imei: "i", cookie: [], userAgent: "UA" }));
   const { zca, made } = fakeZca(options);
   const timers = [];
@@ -562,7 +570,7 @@ test("0.5.0: tải ảnh vào RAM, không theo chuyển hướng; lỗi, quá c�
 });
 
 test("0.5.0: phiên trả ảnh của tin vừa nhận; tin lạ, tin không phải ảnh, nội dung không phải ảnh thì ok false", async () => {
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-"));
+  const stateDir = stateFolder();
   fs.writeFileSync(path.join(stateDir, "credentials.json"), JSON.stringify({ imei: "i", cookie: [], userAgent: "UA" }));
   const { zca, made } = fakeZca();
   let fetched = fakeFetch();
@@ -581,7 +589,7 @@ test("0.5.0: phiên trả ảnh của tin vừa nhận; tin lạ, tin không ph�
 });
 
 test("0.5.0: đăng nhập xong báo uid (kênh gửi lại hello)", () => {
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-"));
+  const stateDir = stateFolder();
   const session = new ZaloSession({ zca: fakeZca().zca, stateDir, setTimer: () => 1, clearTimer: () => {} });
   const seen = [];
   session.on("identity", () => seen.push(session.ownId));

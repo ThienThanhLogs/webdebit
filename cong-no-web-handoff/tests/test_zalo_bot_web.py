@@ -102,7 +102,7 @@ class WebLineTests(unittest.TestCase):
 
 class WebUsersTests(unittest.TestCase):
     def setUp(self):
-        self.file = Path(tempfile.mkdtemp()) / "zalo-bot.json"
+        self.file = Path(self.enterContext(tempfile.TemporaryDirectory())) / "zalo-bot.json"
 
     def write(self, data):
         self.file.write_text(json.dumps(data), encoding="utf-8")
@@ -146,7 +146,7 @@ class WebUsersTests(unittest.TestCase):
 
 class WebChannelTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current", model="claude-haiku-5-5")
         self.clock = [NOW]
@@ -243,6 +243,13 @@ class WebChannelTests(unittest.TestCase):
         self.ask(service, "khách B")
         self.assertEqual(self.answerer.calls[2][2], [])
         self.assertNotIn(LOGIN, service._history)   # ngữ cảnh web khóa theo "web:<login>", không lẫn Zalo id
+
+    def test_a_failed_question_stays_in_context_and_a_refused_one_does_not(self):
+        service = self.service(model.Answer(model.NOT_SURE, "not_sure"), model.Answer(model.REFUSED, "refused"), answered())
+        self.ask(service, "951 chuoi còn nợ bao nhiêu")
+        self.ask(service, "chuyện khác")
+        self.ask(service, "951")
+        self.assertEqual(self.answerer.calls[2][2], [("951 chuoi còn nợ bao nhiêu", "")])
 
     def test_everyone_row_answers_any_login_with_its_own_identity(self):
         service = self.service(answered(), users={config.EVERYONE: config.User("", config.EVERYONE, "admin")})
@@ -346,7 +353,7 @@ class WebChannelTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
 class WebSocketTests(unittest.TestCase):
     def test_ping_and_ask_round_trip_through_the_brain_and_the_api(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         (base / "web").mkdir()
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5", web_socket=base / "web" / "w.sock")
@@ -391,7 +398,7 @@ class WebSocketTests(unittest.TestCase):
         self.assertFalse(cfg.web_socket.exists())
 
     def test_brain_runs_without_web_channel_when_folder_is_missing(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", web_socket=base / "khong-co" / "w.sock")
 

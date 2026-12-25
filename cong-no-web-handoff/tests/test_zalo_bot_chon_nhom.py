@@ -75,7 +75,7 @@ class ProtocolTests(unittest.TestCase):
 
 class PicksTests(unittest.TestCase):
     def setUp(self):
-        self.path = Path(tempfile.mkdtemp()) / nhom_zalo.FILE_NAME
+        self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / nhom_zalo.FILE_NAME
 
     def test_missing_file_is_empty_and_set_persists_with_history(self):
         picks = nhom_zalo.Picks(self.path)
@@ -106,7 +106,7 @@ class PicksTests(unittest.TestCase):
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.clock = [NOW]
         self.service = make_service(self.folder, lambda: self.clock[0])
         self.service.kenh.set("online", None, NOW)

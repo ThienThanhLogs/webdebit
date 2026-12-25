@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho sửa/xóa tại ô (NHAP-SHEET-01) trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage, tripCell, legacyCell, posts, viewMonth, reload, settled, focused } = require('./so-khach-v7-browser-world');
+const { clock, todayMonth, withPage, tripCell, legacyCell, posts, viewMonth, reload, settled, focused, readQuestion } = require('./so-khach-v7-browser-world');
 
 // SO-GON-06: phiếu thu là khối riêng ở đầu tháng (ngay dưới thanh tháng, trên bảng chuyến); không chung hàng với chuyến;
 // tiêu đề cột không còn ba cột thu, bảng chuyến dùng hết bề ngang.
@@ -121,8 +121,6 @@ test('chuyến web tháng mở: sửa ô bằng Enter, Esc trả lại, Tab lưu
   await shot('sua-o-chuyen-web');
 }));
 
-// Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
-const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 test('đổi ngày sang tháng khác: hỏi lại trước khi chuyển; Chuyển → sổ theo dòng sang tháng mới (dòng vàng), tháng cũ có dòng mờ Xem / Hoàn tác', async () => withPage(async ({ page, world, shot }) => {
   await tripCell(page, 'event_date').click();
   await page.locator('.info-input').fill('31/02/2026');

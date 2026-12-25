@@ -160,15 +160,27 @@ class FakeHermes:
 class AnswererTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         self.sessions = hermes_tools.Sessions(clock=lambda: NOW)
 
-    def answer(self, turns, totals=(), fallback=None, user=ADMIN, screens=True):
+    def answer(self, turns, totals=(), fallback=None, user=ADMIN, screens=True, question="khách A còn nợ bao nhiêu", history=()):
         self.hermes = FakeHermes(self.sessions, turns, totals)
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5",
                                          link_base="https://web.example", clock=lambda: NOW, fallback=fallback, http=self.hermes)
-        return answerer.answer(user, "khách A còn nợ bao nhiêu", screens=screens)
+        return answerer.answer(user, question, history, screens=screens)
+
+    def test_a_name_that_matches_no_ledger_is_said_back_but_never_with_an_amount(self):
+        ask, look = "951 chuoi còn nợ bao nhiêu", [("tim_khach", {"ten": "951 chuoi"}), ("danh_sach_khach", {"toi_da": 1})]
+        out = self.answer([(look, 'Không có sổ nào khớp "951 chuối".')], [TOTALS], question=ask)
+        self.assertEqual((out.outcome, out.body, out.problems), ("answered", 'Không có sổ nào khớp "951 chuối".', []))
+        other = '"951 chuối" còn nợ {t2.khach.0.no_vnd}.'
+        self.assertEqual(self.answer([(look, other), ([], other)], [TOTALS, TOTALS], question=ask).outcome, "not_sure")
+
+    def test_a_failed_question_already_left_behind_is_not_shown_as_waiting(self):
+        for history, waits in (([("khách A nợ?", ""), ("khách B nợ?", "đáp")], False), ([("khách B nợ?", "đáp"), ("khách A nợ?", "")], True)):
+            self.answer([([], "Bạn hỏi khách nào?")], [TOTALS], history=history)
+            self.assertEqual(model.UNANSWERED in self.hermes.requests[0]["body"]["messages"][1]["content"], waits)
 
     def test_tools_then_filled_answer_with_bot_lines(self):
         out = self.answer([([("tim_khach", {"ten": "khach a"}), ("no_khach", {"khach_id": 7})], "Khách {t2.ten} còn nợ {t2.no_vnd}.")],
@@ -384,7 +396,7 @@ class SkillPlaceholderTests(unittest.TestCase):
 
 class WebChoiceTests(unittest.TestCase):
     def setUp(self):
-        base = Path(tempfile.mkdtemp())
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state",
                                  release_link=base / "current", model="claude-sonnet-5-5")
 
@@ -431,7 +443,7 @@ class WebChoiceTests(unittest.TestCase):
     def test_zalo_hermes_down_falls_back_to_bot_counts_and_logs_bo_bot(self):
         old = FakeAnswerer(answered())
         down = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=hermes_tools.Sessions(),
-                                     budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                     budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                      api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
                                      fallback=old, http=FakeHermes(hermes_tools.Sessions(), [hermes.HermesDown("x")]))
         people = {"1111": config.User("1111", ADMIN.login, "admin")}
@@ -473,7 +485,7 @@ class WebChoiceTests(unittest.TestCase):
 
 class ConfigTests(unittest.TestCase):
     def users_file(self, data):
-        path = Path(tempfile.mkdtemp()) / "u.json"
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "u.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         if os.name == "posix":
             path.chmod(0o600)
@@ -573,7 +585,7 @@ class HttpTests(unittest.TestCase):
 class SocketTests(unittest.TestCase):
     def test_mcp_round_trip_through_the_brain_socket(self):
         tools.reset_cache()
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         path = str(base / "so.sock")
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
         ticket = sessions.open(context(), "khách A nợ bao nhiêu")
@@ -599,7 +611,7 @@ class SocketTests(unittest.TestCase):
         self.assertEqual(json.loads(called["result"]["content"][0]["text"])["ma"], "t1")
 
     def test_brain_stops_while_hermes_holds_the_tool_socket(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         (base / "hw").mkdir()
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", hermes_socket=base / "hw" / "so.sock")

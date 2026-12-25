@@ -27,7 +27,7 @@ def ms(sec):
 
 class XemNhomTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.dir / "log").mkdir()
         self.store = hop_thu.Store(self.dir / hop_thu.DIR_NAME)
         self.cfg = config.Config(enabled=True, users_file=self.dir / "none.json", socket=self.dir / "s", state_dir=self.dir,

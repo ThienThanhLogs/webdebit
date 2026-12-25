@@ -115,7 +115,7 @@ class BudgetTests(unittest.TestCase):
             budget.cost("gpt-x", usage)
 
     def test_daily_cap_resets_each_vietnam_day_and_survives_restart(self):
-        path = Path(tempfile.mkdtemp()) / "budget.json"
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json"
         cap = budget.Budget(path, cap_usd=1)
         self.assertTrue(cap.allows(NOW))
         cap.add("claude-opus-5-5", {"output_tokens": 50_000}, NOW)          # 1 USD

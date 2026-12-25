@@ -51,6 +51,7 @@ function holdResponse(world, pattern) {
   let open;
   const gate = new Promise(resolve => { open = resolve; });
   let page = null;
+  world.holdsReads = true;
   world.beforeOpen = async opened => {
     page = opened;
     await opened.route(pattern, async route => { await gate; await route.continue(); });

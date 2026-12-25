@@ -127,8 +127,7 @@ class HermesEntriesTest(unittest.TestCase):
 
 class BuildTest(unittest.TestCase):
     def setUp(self):
-        # Git trên Windows có thể để tiến trình nền (fsmonitor) giữ thư mục repo thử một lúc: dọn không được thì bỏ qua.
-        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_broken_powershell_and_missing_code_still_report(self):
         jobs = [*JOBS, {"id": "code", "machine": "msi", "kind": "win-task", "ref": "X", "status": "on", "code": {"repo": "r", "path": str(self.dir / "khong-co"), "pin": "khong"}}]
@@ -139,7 +138,8 @@ class BuildTest(unittest.TestCase):
     def test_code_commit_and_dirty_files_from_git(self):
         repo = self.dir / "repo"
         repo.mkdir()
-        for args in (["init", "-q"], ["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "x"]):
+        # Không chạy hook git riêng của máy: hook để tiến trình nền đứng trong repo thử thì Windows không xóa được thư mục.
+        for args in (["init", "-q"], ["-c", "core.hooksPath=/dev/null", "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "x"]):
             subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
         (repo / "sua-tay.txt").write_text("x", encoding="utf-8")
         jobs = [{"id": "a", "code": {"path": str(repo)}}, {"id": "b", "code": {"path": str(repo)}}, {"id": "c", "code": {"path": "D:/x/releases/<sha>"}}]

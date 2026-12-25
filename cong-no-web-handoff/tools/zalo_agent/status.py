@@ -102,9 +102,11 @@ def day_counts(value: object) -> dict[str, int]:
 
 
 def compose(previous: dict | None, now: float, version: str, selected: int, live, results: dict[str, dict],
-            push_ok_at: str | None, push_error: str | None, identity: tuple[str, str], latency: dict | None = None) -> dict:
+            push_ok_at: str | None, push_error: str | None, identity: tuple[str, str], latency: dict | None = None,
+            photos: dict | None = None) -> dict:
     """`live`: LiveSync. `results`: kết quả `step()` từng bộ xử lý. `identity`: (giá trị, lúc đổi sang giá trị đó).
-    `last_ok_at` giữ giá trị lượt trước khi lượt này lỗi; `error_since` xem `error_since()`. `latency`: `Latency.summary()`."""
+    `last_ok_at` giữ giá trị lượt trước khi lượt này lỗi; `error_since` xem `error_since()`. `latency`: `Latency.summary()`.
+    `photos`: `viewer_photos.track()`."""
     before = (previous or {}).get("processors", {}) if isinstance((previous or {}).get("processors"), dict) else {}
     revision = live.revision()
     processors = {}
@@ -147,7 +149,7 @@ def compose(previous: dict | None, now: float, version: str, selected: int, live
             "processors": processors,
             "push": {"last_ok_at": push_ok_at or ((previous or {}).get("push") or {}).get("last_ok_at"), "error": push_failure,
                      "error_since": error_since((previous or {}).get("push"), push_failure, now)},
-            **({"latency": latency} if latency is not None else {})}
+            **({"latency": latency} if latency is not None else {}), **({"photos": photos} if photos is not None else {})}
 
 
 def write(state: Path, status: dict, persist: bool = True) -> bytes:

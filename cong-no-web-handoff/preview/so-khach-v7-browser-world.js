@@ -703,6 +703,7 @@ async function withPage(fn, setup = () => {}) {
     await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}`);
     await page.waitForSelector('.book-head');
     await customersLoaded(page);
+    if (!world.holdsReads) await settled(page, 30_000);   // ca tự giữ một lượt đọc phụ thì đặt world.holdsReads và tự chờ
     const shot = async name => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); } };
     await fn({ page, world, shot });
     assert.deepEqual(errors, []);
@@ -713,10 +714,13 @@ async function withPage(fn, setup = () => {}) {
 // vừa lấy khỏi DOM (rect = 0). Chờ nó xong (#customer-count có chữ) mới thao tác hay đo. Từ MO-SO-NHANH-01 GET sổ bắt đầu ở đầu
 // <head> nên sổ gần như luôn vẽ trước danh sách khách; CI windows 4/11/2026 đỏ đúng cửa sổ này sau page.reload() (tái hiện
 // tại máy khi /api/v7/customers chậm 30 ms). Vì vậy mọi test tải lại trang bằng reload() dưới đây, không gọi page.reload() thẳng.
+// Có danh sách khách rồi vẫn còn lần vẽ của nó (khung hình kế) và của danh mục phụ phí, trạng thái giá, ảnh chứng từ về muộn: chờ
+// settled() cho hết, kẻo lần vẽ đó chen giữa cú bấm và phép đo của test (công thức vừa mở đóng lại, CI windows 24/12/2026).
 const customersLoaded = page => page.waitForFunction(() => document.querySelector('#customer-count')?.textContent);
 async function reload(page) {
   await page.reload();
   await customersLoaded(page);
+  await settled(page, 30_000);
 }
 
 const tripCell = (page, field, id = 11) => page.locator(`.info-edit[data-kind="trip"][data-id="${id}"][data-field="${field}"]`);
@@ -760,4 +764,7 @@ async function settled(page, timeout = 5000) {
   finally { clearTimeout(timer); }
 }
 
-module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled };
+// Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
+const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
+
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion };

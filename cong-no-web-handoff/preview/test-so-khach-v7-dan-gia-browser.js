@@ -2,7 +2,7 @@
  * Máy chủ giả giữ phiên bản sổ như API thật (lệnh sai phiên bản → STALE_LEDGER, lệnh đúng trả phiên bản mới). Dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, posts, focused } = require('./so-khach-v7-browser-world');
+const { withPage, posts, focused, settled } = require('./so-khach-v7-browser-world');
 
 // Tháng 9/2026 (mở): sổ gốc 21, 22; chuyến web 11 (50 triệu), 13 (chưa giá), 15 (40 triệu), 14 (chờ kiểm). Tổng còn nợ 100 triệu.
 function world(w) {
@@ -142,7 +142,7 @@ test('chưa rõ giữa chừng: khung đóng, tiêu điểm tới Thử lại; G
   assert.match(await toast(page).innerText(), /Đã ghi 3 giá\./);
 }, world));
 
-test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi khóa, sửa ô khác bị chặn; ảnh Excel chép kèm không mở khung phiếu thu', async () => withPage(async ({ page, world: w }) => {
+test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi khóa, sửa ô khác thì ghi sau các giá; ảnh Excel chép kèm không mở khung phiếu thu', async () => withPage(async ({ page, world: w }) => {
   await price(page, 11).focus();
   await page.evaluate(() => {
     const data = new DataTransfer();
@@ -163,11 +163,13 @@ test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi kh
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /Đang ghi giá đã dán/.test(document.querySelector('.book-status')?.textContent ?? ''));
   assert.equal(await page.locator('.retry-command').count(), 0);
-  assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0, 'đang ghi chuỗi giá thì ô khác không gửi');
+  assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0, 'đang ghi chuỗi giá thì ô khác chờ');
   releasePrices();
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('42.000.000'));
+  await settled(page);
   assert.deepEqual(pricePosts(w).map(body => body.trip_id), [11, 13, 15]);
-  assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0);
+  // Trước HANG-DOI-GIU-SO-01 chữ gõ lúc này bị bỏ; nay đi sau giá cuối, với phiên bản giá đó để lại.
+  assert.deepEqual(posts(w).slice(-1).map(([path, body]) => [path, body.value, body.expected_version]), [['/api/v7/legacy/edit', 'Xe khác', 4]]);
 }, world));
 
 test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu bị chặn, không báo đã ghi phiếu; đọc lại lỗi thì khung đóng, không kẹt', async () => {
