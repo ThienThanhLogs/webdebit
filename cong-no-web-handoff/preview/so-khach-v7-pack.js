@@ -2911,7 +2911,7 @@ const SoKhachV7PhiModel = (() => {
   }
 
   // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
-  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
+  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId hoặc lineIds}}.
   function feeTotalAfter(unitPriceVnd, lines, change) {
     let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: BigInt(String(line.amount_vnd)) })));
     if (change.set) {
@@ -2920,7 +2920,7 @@ const SoKhachV7PhiModel = (() => {
     }
     if (change.add) next.push({ type: Number(change.add.typeId), amount: change.add.amountVnd });
     if (change.replace) next = next.map(line => line.id === Number(change.replace.lineId) ? { ...line, amount: change.replace.amountVnd } : line);
-    if (change.void) next = next.filter(line => line.id !== Number(change.void.lineId));
+    if (change.void) next = next.filter(line => !(change.void.lineIds ?? [change.void.lineId]).map(Number).includes(line.id));
     return BigInt(String(unitPriceVnd)) + next.reduce((sum, line) => sum + line.amount, 0n);
   }
   // Hộp hỏi lại: Thành tiền trước → sau và phần chênh, khi lần sửa phí đầu tiên tính lại dòng sổ gốc.
@@ -6472,15 +6472,11 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
 ;
 /* Khung Chi tiết phụ phí: lệnh đang gửi và chữ đang gõ (KHUNG-PHU-PHI-01, SUA-LOI-01). Enter là lệnh rời ô nhập ngay và thành một
  * việc trong `jobs`, khung vẽ nó thành dòng "đang lưu". Vì vậy chữ trong ô nhập luôn là thứ chưa gửi, và câu trả lời của máy chủ chỉ đổi
- * các dòng, không đụng ô đang gõ. so-khach-v7-fee-ui.js dựng khung và dựng lệnh; nạp trước file đó.
- * `hooks`: attempt(job) gửi một việc; settled(job, reply) khi biết kết quả; unsure(job) khi mất kết nối. */
+ * các dòng, không đụng ô đang gõ, không mở hộp nào, không lấy con trỏ. so-khach-v7-fee-ui.js dựng khung và dựng lệnh; nạp trước file đó.
+ * `hooks`: attempt(job) gửi một việc; settled(job, reply) khi biết kết quả; unsure(job) khi mất kết nối; back() đưa con trỏ về ô đang gõ. */
 window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   'use strict';
   const { api, escape } = ctx;
-  const TYPING = '.fee-add-type,.fee-add-name,.fee-add-amount,.fee-add-note,.fee-line-amount,.fee-line-note';
-  // Một ô của khung nhận ra bằng lớp đầu và id khoản (dòng thêm khoản không có id).
-  const keyAt = (cls, line) => `.${cls}${line === undefined ? '' : `[data-line="${line}"]`}`;
-  const partsOf = node => ({ cls: node.className.split(' ')[0], line: node.dataset.line });
 
   // Thay một khoản là hủy khoản cũ và ghi khoản mới (id mới, máy chủ trả khoản theo id), nên khung tự giữ thứ tự: khoản mới đứng
   // đúng chỗ khoản cũ, bấm lại chỗ đó vẫn là khoản đó.
@@ -6511,45 +6507,41 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   const initial = node => node.defaultValue.replace(/[\r\n]/g, '');
   const unsaved = node => node.value.trim() !== initial(node).trim();
 
-  // Chụp trước khi khung vẽ lại: chữ người dùng đã gõ (khác chữ lúc vẽ) và chỗ con trỏ. Ô không ai gõ thì nhận số mới.
-  function capture() {
-    const typed = [...boxEl.querySelectorAll(TYPING)].filter(node => !node.matches('select') && node.value !== initial(node))
-      .map(node => ({ ...partsOf(node), value: node.value }));
-    // Con trỏ ở nút, ô số tiền hay danh sách loại cũng giữ nguyên chỗ.
-    const at = boxEl.contains(document.activeElement) && document.activeElement.className ? document.activeElement : null;
-    const whole = at && at.selectionStart === 0 && at.selectionEnd === at.value.length;
-    return { typed, spot: at && { ...partsOf(at), from: at.selectionStart, to: at.selectionEnd, whole } };
+  // Khung đang mở thì vẽ lại là so với khung mới rồi chỉ sửa chỗ khác nhau, không dựng lại: ô nhập vẫn là chính nó nên con trỏ, chữ đang gõ, chữ
+  // tiếng Việt đang bỏ dấu và danh sách đang thả xuống ở yên. Ô không ai gõ thì nhận số mới.
+  // Hai nút là một khi cùng thẻ và lớp đầu; dòng của khoản có sẵn thì theo mã khoản.
+  const kind = node => (node.nodeType !== 1 ? '#' : node.dataset.khoan ? `khoản ${now(node.dataset.khoan)}` : `${node.nodeName} ${(node.getAttribute('class') ?? '').split(' ')[0]}`);
+  function sync(old, next) {
+    if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return; }
+    const typed = old.nodeName === 'INPUT' && old.value !== initial(old);
+    for (const { name } of [...old.attributes]) if (name !== 'style' && !next.hasAttribute(name)) old.removeAttribute(name);
+    for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+    syncInside(old, next);
+    if ((old.nodeName === 'SELECT' || old.nodeName === 'INPUT' && !typed) && old.value !== next.value) old.value = next.value;
   }
-  // Đặt lại sau khi vẽ. Trả chữ ghi chú hay số đang gõ của khoản không còn trong khung (người khác vừa đổi khoản đó).
-  function restore({ typed, spot }) {
-    const lineNow = item => (item.line === undefined ? undefined : now(item.line));
-    const find = item => boxEl.querySelector(keyAt(item.cls, lineNow(item)));
-    const lost = [];
-    for (const item of typed) {
-      const node = find(item);
-      if (node) node.value = item.value;
-      else if (item.line !== undefined && !boxEl.querySelector(`[data-line="${lineNow(item)}"]`)) lost.push(item.value);
-    }
-    const back = spot && find(spot);
-    if (back) {
-      back.focus({ preventScroll: true });
-      if (spot.whole && back.value) back.select();
-      else if (spot.from != null) back.setSelectionRange(spot.from, spot.to);
-    }
-    return lost;
+  function syncInside(old, next) {
+    const wants = [...next.childNodes], kinds = wants.map(kind);
+    let at = old.firstChild;
+    const drop = () => { const gone = at; at = at.nextSibling; gone.remove(); };
+    wants.forEach((want, index) => {
+      while (at && kind(at) !== kinds[index] && !kinds.includes(kind(at), index)) drop();
+      if (!at || kind(at) !== kinds[index]) { old.insertBefore(want, at); return; }
+      sync(at, want);
+      at = at.nextSibling;
+    });
+    while (at) drop();
   }
-  // Thay ruột khung bằng `fill`. `keep`: giữ chữ đang gõ và con trỏ. Lúc gỡ ô cũ trình duyệt bắn change, focusout: đó không phải
-  // người dùng rời ô, nên drawing() cho bên nghe biết.
+  // `keep`: khung đang mở; không thì thay cả ruột. Lúc gỡ ô cũ trình duyệt bắn change, focusout: đó không phải người dùng rời ô, nên drawing()
+  // cho bên nghe biết. Trả chữ ghi chú hay số đang gõ của khoản không còn trong khung (người khác vừa đổi khoản đó).
   let drawing = false;
-  function redraw(fill, keep) {
-    const held = keep ? capture() : null;
+  function redraw(html, keep) {
+    const typed = keep ? [...boxEl.querySelectorAll('input[data-line]')].filter(node => node.value !== initial(node)) : [];
     drawing = true;
-    fill();
+    if (keep) { const next = document.createElement('div'); next.innerHTML = html; syncInside(boxEl, next); } else boxEl.innerHTML = html;
     drawing = false;
-    return held ? restore(held) : [];
+    return typed.filter(node => !node.isConnected && !boxEl.querySelector(`[data-line="${now(node.dataset.line)}"]`)).map(node => node.value);
   }
-  // Ghi chú lưu khi rời ô hay Enter, không nghe `change`: trình duyệt bắn nó lúc khung bị vẽ lại (ghi nửa câu), và không bắn khi
-  // chữ do trang đặt lại (gõ xong rồi khung vẽ lại thì rời ô không lưu gì). Sang cửa sổ khác thì người dùng chưa rời ô.
+  // Ghi chú lưu khi rời ô hay Enter, không nghe `change`: trình duyệt bắn nó cả lúc ô bị gỡ (ghi nửa câu). Sang cửa sổ khác thì người dùng chưa rời ô.
   const onLeaveNote = save => boxEl.addEventListener('focusout', event => {
     if (!drawing && event.target.matches('.fee-line-note') && document.hasFocus()) save(event.target);
   });
@@ -6557,13 +6549,16 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Khoản không lưu được về lại ô nhập để Enter là gửi lại. Số được chọn cả, gõ số khác là thay chứ không nối vào; bấm vào nó cũng
   // chọn cả: để trình duyệt tự đặt con trỏ thì chữ số gõ tiếp nối vào số cũ.
   let returned = null;   // việc có số đang nằm trong ô, chưa ai gõ đè
-  function giveBack(job) {
+  function giveBack(job, here) {
     for (const [name, text] of [['name', job.name], ['amount', String(job.amount)], ['note', job.note]]) {
       const field = boxEl.querySelector(`.fee-add-${name}`);
       if (field) field.value = text;
     }
     returned = job;
-    if (document.activeElement.closest?.('.fee-add')) document.activeElement.select?.();
+    if (!here) return;   // con trỏ đang ở chỗ khác: để yên đó
+    const at = document.activeElement.closest?.('.fee-add') ? document.activeElement : boxEl.querySelector('.fee-add-amount');
+    at.focus({ preventScroll: true });
+    at.select?.();
   }
   boxEl.addEventListener('mousedown', event => {
     if (event.target.closest('.fee-sent') && !event.target.closest('button')) event.preventDefault();   // dòng chỉ xem: con trỏ ở yên trong ô
@@ -6575,7 +6570,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   boxEl.addEventListener('input', event => { if (event.target.matches('.fee-add-amount')) returned = null; });
 
   // ---- Việc đã Enter ----
-  // { where, targets, what, whose } và: khoản mới { typeId hoặc name, amount, note }, hay khoản có sẵn { line, change }.
+  // { where, targets, what, whose } và: khoản mới { typeId hoặc name, amount, note }, hay khoản có sẵn { line, change }; `agreed` ở agree().
   // `where`: khung nào hiện việc này (đích của chuyến, hoặc "batch"). Việc ở lại đây khi khung đóng, nên mở lại vẫn thấy.
   const jobs = [];      // đi lần lượt, jobs[0] đang gửi hay chưa rõ
   let refused = [];     // việc không lưu được, còn nêu tên tới khi người dùng bấm × hay chính khoản đó lưu được
@@ -6605,12 +6600,11 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     api.afterRetry(job.key).then(known => finish(answer(known)));
     hooks.unsure(job);
   }
-  // Một việc bị từ chối không giữ việc sau lại: mỗi việc là một khoản riêng. Riêng sổ vừa bị người khác đổi thì việc đang đợi cũng dừng,
-  // người gõ chưa thấy sổ mới.
+  // Một việc bị từ chối không giữ việc sau lại: mỗi việc là một khoản riêng. Riêng sổ vừa bị người khác đổi hay một ô vừa sửa không lưu được (`all`)
+  // thì mọi việc đang đợi cũng dừng, người gõ chưa thấy sổ mới.
   function finish(reply) {
-    for (const job of jobs.splice(0, reply.stale ? jobs.length : 1)) {
-      const saved = !reply.error && !reply.cancelled;
-      const before = job.again ?? (saved || job.line ? refused.find(item => sameFee(item, job)) : null);
+    for (const job of jobs.splice(0, reply.all ? jobs.length : 1)) {
+      const before = job.again ?? (!reply.error || job.line ? refused.find(item => sameFee(item, job)) : null);
       refused = refused.filter(item => item !== before);
       if (reply.error) refused.push(Object.assign(job, { error: reply.error, unsure: false }));
       hooks.settled(job, reply);
@@ -6618,21 +6612,21 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     running = false;
     next();
   }
-  const answer = ({ status, result }) => (status === 'saved' ? {} : status === 'stale'
-    ? { stale: true, error: 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.' } : { error: result?.message || 'Chưa lưu được. Thử lại.' });
-  // Chờ ô đang ghi nền, để khóa đọc ngay dưới là khóa của lệnh này. Trả false khi trong lúc chờ có ô bị từ chối. HANG-DOI-GIU-SO-01
-  // thay queueDone() bằng afterQueue(): chạy được với cả hai bản.
-  async function afterWaiting() {
-    const before = api.refusals();
-    if (api.afterQueue) return api.afterQueue(before);
-    while (api.saving()) await api.queueDone();
-    return api.refusals() === before;
-  }
-  // Gửi lệnh sổ của một việc: {} đã lưu, { error } không lưu, { unsure } chưa rõ.
-  async function send(job, submit, action, fields) {
-    if (!await afterWaiting()) return { error: 'Một ô vừa sửa không lưu được. Xem lại số rồi làm lại.' };
+  const staleText = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.';
+  const answer = ({ status, result }) => (status === 'saved' ? {} : status === 'stale' ? { all: true, error: staleText }
+    : { error: result?.message || 'Chưa lưu được. Thử lại.' });
+  // Trước khi gửi: chờ ô đang ghi nền, để số đọc sau đó là số của sổ và khóa đọc ở send() là khóa của lệnh này. Trả { error } khi không gửi được.
+  // `before`: số lần bị từ chối lúc việc tới lượt. HANG-DOI-GIU-SO-01 thay queueDone() bằng afterQueue(): chạy được với cả hai bản.
+  async function ready(before) {
+    let free = true;
+    if (api.afterQueue) free = await api.afterQueue(before); else while (api.saving()) await api.queueDone();
+    if (api.refusals() !== before) return { all: true, error: 'Một ô vừa sửa không lưu được. Xem lại số rồi làm lại.' };
+    if (!free) return { all: true, error: staleText };
     if (api.sending?.()) return { error: waitText };   // gửi lúc này bị từ chối ngay, chưa tới máy chủ
-    if (api.hasPending()) return { error: 'Còn thao tác khác chưa xong hay chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi làm lại.' };
+    return api.hasPending() ? { error: 'Còn thao tác khác chưa xong hay chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi làm lại.' } : null;
+  }
+  // Gửi lệnh sổ của một việc, ngay sau ready(): {} đã lưu, { error } không lưu, { unsure } chưa rõ.
+  async function send(job, submit, action, fields) {
     const sending = submit(action, fields);
     job.key = api.pendingKey();
     job.version = ctx.snapshot.version;
@@ -6643,9 +6637,34 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
   // Phần người dùng đã đổi ở khoản có sẵn mà máy chủ chưa xác nhận.
   const onLine = id => jobs.filter(job => job.line && now(job.line) === Number(id));
-  // Khoản mới chưa có trong sổ. Đã lưu và sổ đã đọc lại thì khoản thật đang hiện rồi.
-  const adding = where => jobs.filter(job => !job.line && job.where === where
-    && !(api.outcomeOf(job.key)?.status === 'saved' && ctx.snapshot.version > job.version));
+  // Việc sổ chưa có. Đã lưu và sổ đã đọc lại thì khoản thật đang hiện rồi.
+  const ahead = () => jobs.filter(job => !(api.outcomeOf(job.key)?.status === 'saved' && ctx.snapshot.version > job.version));
+  const adding = where => ahead().filter(job => !job.line && job.where === where);
+
+  // ---- Thành tiền người gõ đã đồng ý ----
+  // Lệnh phí của dòng sổ gốc luôn tính lại Thành tiền = đơn giá + các khoản. Dòng đang khác phép cộng đó thì hỏi lúc Enter (fee-ui, confirmRecount),
+  // trước khi việc vào danh sách; tới lượt thì chỉ so lại với số đã đồng ý, không hỏi: lúc đó người dùng có thể đang gõ ở ô khác.
+  // Các khoản của chuyến khi mọi việc đang đợi đã ghi xong.
+  const linesAfter = info => ahead().filter(job => job.targets.includes(info.target)).reduce((lines, job) => (job.line
+    ? lines.map(line => (line.id === now(job.line) ? { ...line, ...job.change } : line))
+    : [...lines, { id: null, fee_type_id: job.typeId, amount_vnd: String(job.amount) }]), info.lines);
+  // Dòng vừa bị xóa đơn giá thì không có Thành tiền: null, không trùng số nào đã đồng ý.
+  const totalOf = (info, lines, change) => (info.unitPrice == null ? null : ctx.model.feeTotalAfter(info.unitPrice, lines, change));
+  // Ghi vào việc Thành tiền sẽ có của từng dòng phải hỏi. Trả các dòng cần hỏi: dòng mà việc đang đợi trước đó đã hỏi thì thôi.
+  function agree(job, infos, change) {
+    const asked = infos.filter(info => info.countedDiffers);
+    const news = asked.filter(info => !ahead().some(other => other.agreed?.has(info.target)));
+    job.agreed = new Map(asked.map(info => [info.target, totalOf(info, linesAfter(info), change)]));
+    return news;
+  }
+  // Các Thành tiền của một câu hỏi; gọi hàm trả về thì được dòng giờ ra số khác (hoặc không còn trong sổ).
+  function sameTotals(items, find) {
+    const total = (info, change) => totalOf(info, linesAfter(info), change), seen = items.map(({ info, change }) => total(info, change));
+    return () => items.find(({ info, change }, at) => { const fresh = find(info.target); return !fresh || total(fresh, change) !== seen[at]; })?.info;
+  }
+  // Tới lượt gửi: dòng nào giờ ra số khác số đã đồng ý (người khác vừa đổi dòng, khoản gõ trước bị từ chối).
+  const shifted = (job, infos, change) => infos.find(info => (job.agreed.has(info.target)
+    ? totalOf(info, info.lines, change) !== job.agreed.get(info.target) : info.countedDiffers));
 
   // Lệnh thay khoản đang chờ tới lượt đọc sổ lúc gửi (lệnh trước có thể vừa thay khoản đó). `change` chỉ nêu phần người dùng đổi,
   // phần còn lại lấy từ khoản lúc gửi. null: không có gì đổi; { error }: khoản không còn.
@@ -6657,8 +6676,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const after = { ...before, ...change };
     if (Object.keys(before).every(name => before[name] === after[name])) return null;
     expected.set(line.id, { ...after, note: after.note.trim() });
-    return { action: 'feeReplace', fields: { fee_line_id: line.id, ...after },
-      items: 'amount_vnd' in change ? [{ info, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } }] : [] };
+    return { action: 'feeReplace', fields: { fee_line_id: line.id, ...after }, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
   }
 
   // ---- Dấu của việc, câu báo ----
@@ -6679,18 +6697,48 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const button = event.target.closest?.('.fee-retry');
     if (!button || !jobs[0]?.unsure || api.sending?.() || api.pendingKey() !== jobs[0].key) return;
     button.disabled = true;
+    hooks.back();   // ngay lúc bấm: nút này sắp mất, và câu trả lời tới sau không được đụng con trỏ
     await api.retry();
     if (button.isConnected) button.disabled = false;
   });
 
   return {
     redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
-    add, send, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
+    add, ready, send, agree, shifted, sameTotals, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
     refused: where => refused.filter(job => job.where === where),
     dismiss: at => refused.splice(at, 1),
     busy: () => jobs.length > 0,
     unsure: () => Boolean(jobs[0]?.unsure),
   };
+};
+
+/* Hộp hỏi một câu của phụ phí: trả true khi bấm nút ghi; Thôi hay Esc là false. Chỉ mở ngay sau thao tác của người dùng, vì hộp lấy con trỏ. */
+window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
+  'use strict';
+  return new Promise(resolve => {
+    confirmEl.innerHTML = `<div class="fee-confirm-box">${body}
+      <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">${yes}</button></div></div>`;
+    // cong-no-modal.js coi hộp aria-modal đứng sau cùng trong trang là hộp trên cùng, còn lại thành inert: đưa hộp hỏi xuống
+    // cuối <body> trước khi hiện, để hộp mở sau nó (khung khác) không làm nó bị inert.
+    if (confirmEl.isConnected) document.body.append(confirmEl);
+    confirmEl.hidden = false;
+    // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
+    setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
+    // GHI-CAU-BAO-01: ghi tiêu đề hộp và cách trả lời; click có detail 0 là do phím Enter/Space trên nút đang có tiêu điểm.
+    const title = confirmEl.querySelector('h2')?.textContent ?? 'Hộp hỏi phụ phí';
+    const close = (answer, how) => {
+      window.CongNoGhiCauBao?.report('ask', `${title} → ${how}`);
+      confirmEl.hidden = true; confirmEl.innerHTML = ''; confirmEl.onclick = null; confirmEl.onkeydown = null; resolve(answer);
+    };
+    const by = event => (event.detail === 0 ? 'phím' : 'chuột');
+    confirmEl.onclick = event => {
+      if (event.target.closest('.fee-yes')) close(true, `${yes} (${by(event)})`);
+      else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
+      // Hộp hỏi (CHUAN-GIAO-DIEN-01): bấm ra nền không làm gì.
+    };
+    // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
+    confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
+  });
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -6724,8 +6772,9 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     return element;
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
-  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
+  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
+  const ask = window.SoKhachV7FeeAsk(confirmEl);   // hộp hỏi một câu
 
   const types = () => ctx.feeTypes ?? [];
   const typeOf = id => types().find(type => Number(type.id) === Number(id));
@@ -6759,44 +6808,24 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       countedDiffers: row.counted_differs === true };
   }
 
-  // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: lần sửa phí đầu tiên tính lại Thành tiền — hỏi trước khi ghi.
-  function confirmRecount(items) {
+  // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: lần sửa phí đầu tiên tính lại Thành tiền — hỏi trước khi ghi, tính cả việc đang đợi trước nó.
+  function confirmRecount(items, what) {
     const changing = items.filter(item => item.info.countedDiffers);
     if (!changing.length) return Promise.resolve(true);
-    const rows = changing.map(({ info, change }) => recountItem(info, model.recountPreview(info.counted, info.unitPrice, info.lines, change))).join('');
-    return ask(`<h2>Thành tiền sẽ đổi</h2>
+    const rows = changing.map(({ info, change }) => recountItem(info, model.recountPreview(info.counted, info.unitPrice, box.linesAfter(info), change))).join('');
+    return askTotal(changing, what, `<h2>Thành tiền sẽ đổi</h2>
       <p>${changing.length > 1 ? `${changing.length} dòng có` : 'Dòng này có'} Thành tiền khác đơn giá + phụ phí. Sau lệnh này Thành tiền tính lại = đơn giá + các khoản phụ phí:</p>
       <ul>${rows}</ul><p class="fee-muted">Số dư đầu không đổi; phần chênh ghi ở Lịch sử.</p>`, 'Ghi', '.fee-yes');
   }
+  // Bấm nút ghi thì so lại với sổ: dòng nào giờ ra Thành tiền khác số trong câu hỏi thì không ghi và nói rõ. `what`: tên việc.
+  async function askTotal(items, what, ...question) {
+    const changed = box.sameTotals(items, findTarget), yes = await ask(...question), off = yes && changed();
+    if (off) showNotice(`Chưa lưu ${what}: ${shiftedText(off)}`);
+    return yes && !off;
+  }
+  const shiftedText = info => `Thành tiền của ${info.what} đã khác lúc nhập. Làm lại để xem số mới.`;
   const recountItem = (info, preview) => `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
     (${CongNoFormat.money(preview.deltaVnd, { sign: true })})</li>`;
-  // Hộp hỏi một câu: trả true khi bấm nút ghi; Thôi, Esc hoặc bấm ra nền là false.
-  function ask(body, yes, focus) {
-    return new Promise(resolve => {
-      confirmEl.innerHTML = `<div class="fee-confirm-box">${body}
-        <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">${yes}</button></div></div>`;
-      // cong-no-modal.js coi hộp aria-modal đứng sau cùng trong trang là hộp trên cùng, còn lại thành inert: đưa hộp hỏi xuống
-      // cuối <body> trước khi hiện, để hộp mở sau nó (khung khác) không làm nó bị inert.
-      if (confirmEl.isConnected) document.body.append(confirmEl);
-      confirmEl.hidden = false;
-      // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
-      setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
-      // GHI-CAU-BAO-01: ghi tiêu đề hộp và cách trả lời; click có detail 0 là do phím Enter/Space trên nút đang có tiêu điểm.
-      const title = confirmEl.querySelector('h2')?.textContent ?? 'Hộp hỏi phụ phí';
-      const close = (answer, how) => {
-        window.CongNoGhiCauBao?.report('ask', `${title} → ${how}`);
-        confirmEl.hidden = true; confirmEl.innerHTML = ''; confirmEl.onclick = null; confirmEl.onkeydown = null; resolve(answer);
-      };
-      const by = event => (event.detail === 0 ? 'phím' : 'chuột');
-      confirmEl.onclick = event => {
-        if (event.target.closest('.fee-yes')) close(true, `${yes} (${by(event)})`);
-        else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
-        // Hộp hỏi (CHUAN-GIAO-DIEN-01): bấm ra nền không làm gì.
-      };
-      // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
-      confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
-    });
-  }
 
   // ---- Ô cột riêng: bấm → gõ số → Enter, Tab hay rời ô là lưu (một lệnh "đặt loại = số"), Esc thôi; xóa trắng = bỏ mọi khoản loại đó. ----
   function openOwn(td) {
@@ -6820,8 +6849,13 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       let amount;
       try { amount = model.parseFeeInput(input.value, domestic ? 'domestic' : model.feeSign(typeOf(typeId)), { allowBlank: true }); }
       catch (problem) { td.querySelector('.cell-error').textContent = problem.message; return; }
-      const current = domestic ? model.priceParts(info.row).domestic : model.feeCells(info.lines, [typeId]).own[0];
-      if (current === amount) { close(); if (!leaving) down(); return; }
+      const valueOf = at => (domestic ? model.priceParts(at.row).domestic : model.feeCells(at.lines, [typeId]).own[0]);
+      const current = valueOf(info), latest = valueOf(findTarget(info.target) ?? info);
+      if (current === amount) {
+        // Gõ lại đúng số cũ mà sổ vừa có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ.
+        if (latest !== amount) showNotice(`Chưa lưu ${name} ${vndText(amount)} của ${info.what}: ô này vừa đổi thành ${vndText(latest)}. Xem lại rồi gõ lại.`);
+        close(); if (!leaving) down(); return;
+      }
       // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
       // Xóa trắng rồi rời ô có thể là lỡ tay nên hỏi như phím Delete (người dùng chốt 23/12/2026); Enter ở ô trắng là cố ý, xóa luôn.
@@ -6829,7 +6863,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       const cleared = leaving && amount === null;
       const question = domestic ? cleared && ask(`<h2>Xóa số ${escape(name)}?</h2><p><b>${escape(info.what)}</b> đang ghi <b>${model.formatVnd(current)}</b>. Lịch sử vẫn ghi.</p>`, 'Xóa', '.fee-no')
         : cleared ? askVoid(info.lines.filter(line => Number(line.fee_type_id) === typeId).map(line => ({ info, line })))
-          : info.countedDiffers && confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }]);
+          : info.countedDiffers && confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }], `${name} ${vndText(amount)}`);
       if (question && !await question) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
       const sent = amount === null ? null : amount.toString(), old = info.payload.legacy_row_id != null;
@@ -6877,12 +6911,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   function askVoid(items, blocked = new Map()) {
     const rows = [...new Map(items.map(item => [item.info.target, item.info])).values()];   // một dòng sổ có thể chọn nhiều ô
     const list = items.map(({ info, line }) => `<li><b>${escape(info.what)}</b> · ${escape(ctx.feeTypeName(line.fee_type_id))} ${vndText(line.amount_vnd)}</li>`).join('');
-    const recount = rows.filter(info => info.countedDiffers).map(info => {
-      const kept = info.lines.filter(line => !items.some(item => item.line === line));
-      return recountItem(info, model.recountPreview(info.counted, info.unitPrice, kept, {}));
-    }).join('');
+    const differing = rows.filter(info => info.countedDiffers).map(info => ({ info, change: { void: { lineIds: items.map(item => item.line.id) } } }));
+    const recount = differing.map(({ info, change }) => recountItem(info, model.recountPreview(info.counted, info.unitPrice, box.linesAfter(info), change))).join('');
     const total = model.feeCells(items.map(item => item.line), []).totalVnd;
-    return ask(`<h2>Xóa ${items.length} khoản phụ phí?</h2>
+    return askTotal(differing, `lệnh xóa ${items.length} khoản`, `<h2>Xóa ${items.length} khoản phụ phí?</h2>
       <p>${rows.length} dòng, tổng <b>${model.formatVnd(total)}</b>. Lịch sử vẫn ghi.</p><ul class="fee-voidlist">${list}</ul>
       ${recount ? `<p>Thành tiền tính lại = đơn giá + các khoản còn lại:</p><ul>${recount}</ul>` : ''}
       ${blocked.size ? `<p class="fee-info">${blocked.size} dòng không xóa được: ${escape([...new Set(blocked.values())].join(' '))}</p>` : ''}`,
@@ -6954,7 +6986,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       const amount = editing?.id === line.id
         ? `<input class="fee-line-amount" data-line="${line.id}" inputmode="numeric" ${editing.blank ? 'placeholder' : 'value'}="${vndText(line.amount_vnd)}" aria-label="Số tiền mới">`
         : vndText(line.amount_vnd);
-      return `<tr><td><select class="fee-line-type" data-line="${line.id}" aria-label="Loại">${options(line.fee_type_id, line.fee_type_id)}</select>${tag}</td>
+      return `<tr data-khoan="${line.id}"><td><select class="fee-line-type" data-line="${line.id}" aria-label="Loại">${options(line.fee_type_id, line.fee_type_id)}</select>${tag}</td>
         <td class="num fee-amt" data-line="${line.id}" tabindex="0" role="button" aria-label="Sửa số tiền ${vndText(line.amount_vnd)}">${amount}</td>
         <td><input class="fee-line-note" data-line="${line.id}" value="${escape(line.note ?? '')}" title="${escape(line.note ?? '')}" placeholder="Ghi chú" aria-label="Ghi chú" maxlength="2000">${box.unsureTag(job)}</td>
         <td>${job ? box.mark(job) : `<button type="button" class="fee-del" data-line="${line.id}" aria-label="Xóa khoản ${name} ${vndText(line.amount_vnd)}" title="Xóa khoản">${CongNoMenu.icon('trash')}</button>`}</td></tr>`;
@@ -6977,7 +7009,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   }
   // Khoản có sẵn như khung đang hiện: phần người dùng vừa đổi hiện ngay, máy chủ từ chối thì về số của sổ.
   const shownLine = line => Object.assign({}, line, ...box.onLine(line.id).map(job => job.change));
-  const lineOf = id => { const line = findTarget(drawer.target)?.lines.find(item => item.id === Number(id)); return line && shownLine(line); };
+  const lineOf = id => { const line = findTarget(drawer.target)?.lines.find(item => item.id === box.now(id)); return line && shownLine(line); };
   // Số, chữ đã gõ mà chưa gửi. Ghi chú đang có con trỏ không tính: rời ô là nó lưu.
   const fields = () => [...drawerEl.querySelectorAll('.fee-add-name,.fee-add-amount,.fee-add-note,.fee-line-amount')];
   const leftNote = () => [...drawerEl.querySelectorAll('.fee-line-note')].find(node => node !== document.activeElement && box.unsaved(node));
@@ -6986,16 +7018,14 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Dòng thêm khoản còn nguyên như lúc mới mở.
   const untouched = () => Boolean(adder('amount')) && !drawer.naming && drawer.typeId === undefined && !adder('amount').value.trim() && !adder('note').value.trim();
   const anchor = () => root.querySelector(drawer?.batch ? '.fee-batch' : `td.fee-other[data-fee-target="${drawer?.target}"]`);
-  // Vẽ lại lúc nào cũng được: chữ người dùng đang gõ và con trỏ ở yên (box.capture/restore), chỉ số của sổ đổi.
+  // Vẽ lại lúc nào cũng được: chữ người dùng đang gõ và con trỏ ở yên (box.redraw), chỉ số của sổ đổi.
   function renderDrawer({ fresh = false } = {}) {
     if (drawer && !drawer.batch && !findTarget(drawer.target)) drawer = null;
     if (drawer?.batch && !selected().length) drawer = null;
-    const lost = box.redraw(() => {
-      if (drawer?.target) box.order(drawer.target, findTarget(drawer.target).lines);
-      if (editing) editing.id = box.now(editing.id);   // khoản đang sửa vừa được thay bằng khoản mới
-      drawerEl.hidden = !drawer;
-      drawerEl.innerHTML = drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '';
-    }, !fresh && Boolean(drawer));
+    if (drawer?.target) box.order(drawer.target, findTarget(drawer.target).lines);
+    if (editing) editing.id = box.now(editing.id);   // khoản đang sửa vừa được thay bằng khoản mới
+    drawerEl.hidden = !drawer;
+    const lost = box.redraw(drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '', !fresh && Boolean(drawer));
     if (lost.length) showNotice(`Chưa lưu "${lost.join('", "')}": khoản này vừa đổi.`);
     root.querySelectorAll('.fee-other.open').forEach(cell => cell.classList.remove('open'));
     if (drawer?.target) anchor()?.classList.add('open');
@@ -7011,6 +7041,11 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   window.addEventListener?.('resize', placeDrawer);
   // Mở là gõ được số ngay; chuyến không sửa được thì đứng ở nút Đóng.
   const focusDrawer = () => (drawerEl.querySelector('.fee-add-amount') ?? drawerEl.querySelector('.fee-close'))?.focus({ preventScroll: true });
+  // Về ô còn chữ chưa gửi, không có thì ô Số tiền. Chỉ gọi khi người dùng vừa bấm, không gọi lúc máy chủ trả lời.
+  function focusTyped() {
+    const field = drawer && fields().find(box.unsaved);
+    if (field) field.focus({ preventScroll: true }); else focusDrawer();
+  }
   function openDrawer(next) {
     if (keepTyping()) return;
     drawer = next; drawerError = ''; editing = null;
@@ -7041,8 +7076,9 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu']) document.addEventListener(type, event => {
     const press = type === 'pointerdown', blocked = held;
     if (type !== 'mousedown') held = false;
-    if (!drawer || drawer.batch || !confirmEl.hidden || drawerEl.contains(event.target)) return;
-    if (event.target.closest?.('.retry-command')) return;   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
+    if (!drawer || !confirmEl.hidden || drawerEl.contains(event.target)) return;
+    const retry = event.target.closest?.('.retry-command');   // Thử lại ở đầu sổ: khung ở lại, theo kết quả
+    if (retry || drawer.batch) { if (retry && type === 'click') focusTyped(); return; }
     if (press ? unsaved() : blocked) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -7052,37 +7088,45 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       closeDrawer(false);
     }
   }, true);
-  // Gửi một việc khi tới lượt (box.add). Sổ đọc lúc gửi: việc trước có thể vừa đổi khoản này.
+  // Hỏi lại Thành tiền ngay lúc Enter, trước khi nhận việc. Trả false khi không có gì phải hỏi, còn lại là lời hứa của câu trả lời.
+  function askFirst(job, change) {
+    const news = box.agree(job, job.targets.map(findTarget).filter(Boolean), change);
+    return news.length > 0 && confirmRecount(news.map(info => ({ info, change })), job.what);
+  }
+  // Gửi một việc khi tới lượt (box.add): không hỏi, không đụng con trỏ. Sổ đọc lúc gửi: việc trước có thể vừa đổi khoản này.
   async function attempt(job) {
+    const before = api.refusals();
     if (job.name) {
       const { type, made } = await typeNamed(job.name);
       Object.assign(job, { name: '', typeId: Number(type.id) });
       // Người khác vừa thêm đúng tên này: như loại đã có sẵn, chờ người gõ xem lại.
       if (!made) return { error: `Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.` };
     }
+    const wait = await box.ready(before);
+    if (wait) return wait;
     const infos = job.targets.map(findTarget).filter(Boolean);
     if (infos.length !== job.targets.length) return { error: 'Có chuyến không còn trong sổ. Chọn lại rồi làm lại.' };
-    const command = job.line ? box.replaceLine(infos[0], job.line, job.change) : {
-      action: 'feeAdd', fields: { targets: infos.map(info => info.payload), fee_type_id: job.typeId, amount_vnd: job.amount.toString(), ...(job.note ? { note: job.note } : {}) },
-      items: infos.map(info => ({ info, change: { add: { typeId: job.typeId, amountVnd: job.amount } } })) };
+    const command = job.line ? box.replaceLine(infos[0], job.line, job.change) : { action: 'feeAdd', fields: { targets: infos.map(info => info.payload), fee_type_id: job.typeId, amount_vnd: job.amount.toString(), ...(job.note ? { note: job.note } : {}) },
+      change: { add: { typeId: job.typeId, amountVnd: job.amount } } };
     if (!command || command.error) return command ?? {};
-    const yes = await confirmRecount(command.items);
-    if (command.items.some(item => item.info.countedDiffers) && drawer && document.activeElement === document.body) focusDrawer();   // hộp hỏi vừa đóng
-    return yes ? box.send(job, submit, command.action, command.fields) : { cancelled: true };
+    const off = job.agreed && box.shifted(job, infos, command.change);
+    if (off) return { error: shiftedText(off) };
+    return box.send(job, submit, command.action, command.fields);
   }
   const isOpen = job => Boolean(drawer) && where() === job.where;
   // Biết kết quả của một việc. Chỉ đổi các dòng và câu báo; ô nhập chỉ nhận lại khoản không lưu được khi nó còn nguyên.
-  function settled(job, { error, cancelled }) {
+  function settled(job, { error }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || String(selected()) === String(job.targets);
     if (drawerError === unsureText) drawerError = '';
     if (error && !open) showNotice(`Chưa lưu ${job.what}${job.whose}: ${error}`);
-    if ((error || cancelled) && !job.line && open && sameTrips && untouched()) {
+    if (error && !job.line && open && sameTrips && untouched()) {
+      const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
       renderDrawer();
-      box.giveBack(job);
+      box.giveBack(job, here);
       return;
     }
-    if (batch && !error && !cancelled) {
+    if (batch && !error) {
       showNotice(`Đã thêm ${job.what}.`);
       if (open) drawer.done.push(job);
       // Hết việc với đúng các chuyến đang tích thì đóng khung, bỏ tích. Đang gõ khoản kế tiếp hay còn khoản không lưu được thì ở lại.
@@ -7104,14 +7148,14 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     return box.unsure();
   }
   const whose = () => (drawer.batch ? '' : ` của ${findTarget(drawer.target)?.what}`);
-  const changeLine = (line, change, what) => box.add({ where: drawer.target, targets: [drawer.target], line: line.id, change, what, whose: whose() });
+  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, change, what, whose: whose() });
   // Không vẽ lại ở đây: rời ô là do nhấn chuột vào chỗ khác trong khung, vẽ lại giữa cú bấm thì nút đang bấm biến mất.
   function saveNote(input) {
     if (!drawer || drawer.batch || !box.unsaved(input) || box.unsure()) return;
     const line = lineOf(input.dataset.line), note = input.value.trim();
     if (!line) return;
     input.defaultValue = input.value;   // chữ này đã gửi
-    changeLine(line, { note }, `ghi chú "${note}"`);
+    box.add(lineJob(line, { note }, `ghi chú "${note}"`));
   }
 
   drawerEl.addEventListener('click', async event => {
@@ -7134,8 +7178,8 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const remove = event.detail < 2 && event.target.closest('.fee-del');
     if (remove) {
       const info = findTarget(drawer.target), line = lineOf(remove.dataset.line);
-      if (line && box.onLine(line.id).length) { drawerError = box.waitText; renderDrawer(); return; }
-      if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }])) return;
+      if (line && (box.onLine(line.id).length || api.sending?.())) { drawerError = box.waitText; renderDrawer(); return; }
+      if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }], `lệnh xóa ${ctx.feeTypeName(line.fee_type_id)} ${vndText(line.amount_vnd)}`)) return;
       // Xóa khoản đang gõ dở là cố ý: không báo "chưa lưu" cho chữ của khoản đó. Đang có lệnh khác thì khoản chưa xóa, giữ chữ.
       if (!box.busy()) drawerEl.querySelectorAll(`input[data-line="${line.id}"]`).forEach(input => { input.value = input.defaultValue; });
       drawerError = queueVoids([{ info, line }]);
@@ -7159,10 +7203,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     catch (problem) { drawerError = problem.message; renderDrawer(); return; }
     // Đổi loại không đổi số tiền: Thành tiền giữ nguyên, không cần hỏi lại.
     drawerError = '';
-    changeLine(line, { fee_type_id: typeId }, `loại ${ctx.feeTypeName(typeId)}`);
+    box.add(lineJob(line, { fee_type_id: typeId }, `loại ${ctx.feeTypeName(typeId)}`));
     renderDrawer();
   });
-  drawerEl.addEventListener('keydown', event => {
+  drawerEl.addEventListener('keydown', async event => {
     if (event.key === 'Escape' && event.target.matches('.fee-add-name')) { event.preventDefault(); nameNew(false); return; }
     if (event.key === 'Escape' && !event.target.matches('.fee-line-amount')) { event.preventDefault(); closeDrawer(); return; }
     if (event.target.matches('.fee-amt') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.target.click(); return; }
@@ -7184,7 +7228,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     catch (problem) { drawerError = `${problem.message}${problem.message.startsWith('Nhập số') ? ' — muốn bỏ khoản thì bấm thùng rác' : ''}`; renderDrawer(); return; }
     if (amount !== BigInt(line.amount_vnd)) {
       if (mustRetry()) return;
-      changeLine(line, { amount_vnd: amount.toString() }, `${ctx.feeTypeName(line.fee_type_id)} ${model.formatVnd(amount)}`);
+      const job = lineJob(line, { amount_vnd: amount.toString() }, `${ctx.feeTypeName(line.fee_type_id)} ${model.formatVnd(amount)}`);
+      const asked = askFirst(job, { replace: { lineId: line.id, amountVnd: amount } });
+      if (asked && !await asked) { drawerEl.querySelector('.fee-line-amount')?.focus({ preventScroll: true }); return; }
+      box.add(job);
     }
     close();
   });
@@ -7221,7 +7268,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     Object.assign(drawer, { naming: false, typeId: Number(twin.id) });
     return stop(`Đã có loại ${twin.name} nên chọn loại đó. Enter để lưu.`, 'amount');
   }
-  drawerEl.addEventListener('submit', event => {
+  drawerEl.addEventListener('submit', async event => {
     event.preventDefault();
     if (untouched() && box.busy()) { focusDrawer(); return; }   // Enter lặp, bấm Thêm hai lần: khoản đã rời ô
     const typeId = Number(adder('type')?.value);
@@ -7233,13 +7280,13 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const targets = drawer.batch ? selected() : [drawer.target];
     const job = { where: where(), targets, typeId, name, amount, note: adder('note').value.trim(), whose: whose(),
       what: `${name || ctx.feeTypeName(typeId)} ${model.formatVnd(amount)}${drawer.batch ? ` cho ${targets.length} chuyến` : ''}` };
+    const asked = askFirst(job, { add: { typeId, amountVnd: amount } });
+    if (asked && !await asked) { adder('amount')?.focus({ preventScroll: true }); adder('amount')?.select(); return; }
     // Khoản rời ô nhập ngay và thành một dòng "đang lưu"; ô nhập về như lúc mới mở cho khoản kế tiếp.
     for (const field of [adder('amount'), adder('note')]) field.value = '';
     Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
-    box.add(job);
-    renderDrawer();
-    focusDrawer();
+    box.add(job); renderDrawer(); focusDrawer();
   });
 
   root.addEventListener('click', event => {
@@ -7280,7 +7327,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Đổi dòng tích: khung thêm một khoản cho nhiều chuyến vẽ lại (bỏ tích hết chuyến thì khung đóng).
   ctx.rowPicksChanged = () => {
     if (!drawer?.batch) return;
-    if (selected().length) renderDrawer(); else closeDrawer();
+    if (selected().length) renderDrawer(); else closeDrawer(drawerEl.contains(document.activeElement));
   };
   // Đang mở khung, hộp hỏi lại: tạm dừng tự tải lại sổ (còn dòng tích thì phần việc làm với dòng tự báo).
   ctx.busyChecks.push(() => Boolean(drawer) || !confirmEl.hidden || Boolean(root.querySelector?.('.fee-own-input')));
