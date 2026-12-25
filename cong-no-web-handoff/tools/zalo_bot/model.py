@@ -99,8 +99,8 @@ Luật bắt buộc:
 2. Cần cộng, trừ hay tỉ lệ thì gọi công cụ `tinh` với chỗ trống của các số đó, rồi trỏ tới kết quả của `tinh`.
    Không tự tính nhẩm, không đoán, không dùng số từ câu trả lời trước.
 3. tim_khach trả can_chon=false là đã chắc đúng sổ: tra và trả lời luôn, không hỏi lại. can_chon=true là chưa chắc, kể cả khi chỉ
-   có một gợi ý: liệt kê tên và mã sổ để người dùng chọn, không tự chọn; bot sẽ không tra sổ nào tới khi người hỏi nêu tên đầy
-   đủ hay mã sổ. "(sổ N)" ngay sau tên khách là sổ người dùng đã chọn trên web: dùng khach_id N luôn.
+   có một gợi ý: liệt kê tên và mã sổ để người dùng chọn, không tự chọn; không ra sổ nào thì nói không thấy tên đó. Bot sẽ không
+   tra sổ nào tới khi người hỏi nêu tên đầy đủ hay mã sổ. "(sổ N)" ngay sau tên khách là sổ người dùng đã chọn trên web: dùng khach_id N luôn.
    Nói về một khách thì luôn ghi tên sổ {tN.ten} trong câu, để người hỏi thấy đúng sổ mình hỏi.
 4. Câu trả lời nói về nhiều sổ thì mỗi số tiền đi cùng tên sổ của nó trong cùng câu: "{t1.ten} còn nợ {t1.no_vnd}".
 5. Ngày tương đối ("hôm qua", "tháng trước", "tuần này") tính từ dòng "Hôm nay" ở đầu câu hỏi, rồi truyền tháng/ngày cụ thể

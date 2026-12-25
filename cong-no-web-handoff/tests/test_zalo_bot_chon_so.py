@@ -32,7 +32,24 @@ ROWS = [
     # Một khách hai sổ cùng mã, tên hiển thị chung, mỗi mặt hàng một sổ (như câu Zalo 24/12/2026).
     book(15, "OMI 星 951", "HTH951 / RUBI 951", "Chuối", "CANG"),
     book(16, "RUBI 951", "HTH951 / RUBI 951", "Sầu riêng", "CANG"),
+    book(18, "LUMA 954 - DỪA", "LUMA 954", "Dừa", "CANG"),
+    book(19, "LUMA 954 - SR", "LUMA 954", "Sầu riêng", "CANG"),
+    book(20, "TOPA 955 - NHÃN", "TOPA 955", "Nhãn", "CANG"),
+    book(21, "TOPA 955 - MIT", "TOPA 955", "Mít", "CANG"),
 ]
+
+
+def context():
+    ctx = tools.Context(None, None, now=0)
+    ctx.memo[("customers", ())] = {"customers": ROWS}
+    return ctx
+
+
+def search(gate, name):
+    """Một lần model gọi `tim_khach`, đi đúng đường của bot."""
+    found, _ = model.run_tool(context(), "tim_khach", {"ten": name}, [], 1, gate)
+    gate.seen("tim_khach", found)
+    return [row["khach_id"] for row in found["khach"]], not found["can_chon"]
 
 
 def find(query):
@@ -66,14 +83,16 @@ class FindTest(unittest.TestCase):
 
     def test_asking_words_in_front_are_not_part_of_the_name(self):
         """Câu gõ chữ hoa "CONG NO 951 CHUOI": model đưa cả câu vào làm tên (hỏi thử 25/12/2026, 4/4 lần)."""
-        for query, want in (("CONG NO 951 CHUOI", ([15], True)), ("công nợ trúc", ([3], True)), ("cong no", ([], False))):
+        for query, want in (("CONG NO 951 CHUOI", ([15], True)), ("công nợ trúc", ([3], True)), ("cong no", ([], False)),
+                            ("951 CHUOI NO BAO NHIEU", ([15], True)), ("CONG NO TRUC CON BAO NHIEU", ([3], True)), ("no bao nhieu", ([], False)),
+                            ("công nợ a khang hn", ([13], False))):   # gợi ý gần giống cũng tính theo tên đã bỏ chữ hỏi
             with self.subTest(query=query):
                 self.assertEqual(find(query), want)
         self.assertEqual({*find("công nợ 951")[0]}, {15, 16})
 
     def test_a_code_without_enough_to_pick_one_book_asks_back_with_the_books(self):
         """Chỉ mã, mã kèm cảng, mã kèm mặt hàng không sổ nào có, hay mã kèm chữ lạ: đưa các sổ có mã đó để hỏi, không im."""
-        for query, some in (("951", {15, 16}), ("951 cảng", {15, 16}), ("951 xoài", {15, 16}), ("951 hn", {15, 16})):
+        for query, some in (("951", {15, 16}), ("951 cảng", {15, 16}), ("951 957 chuối", {15, 16}), ("951 xoài", {15, 16}), ("951 hn", {15, 16})):
             with self.subTest(query=query):
                 found, sure = find(query)
                 self.assertFalse(sure)
@@ -86,6 +105,10 @@ class FindTest(unittest.TestCase):
         """Sổ cùng mã chưa ghi mặt hàng có thể chính là sổ người hỏi nói: hỏi lại, kèm cả sổ đó."""
         rows, sure = chon_so.find("951 chuối", [*ROWS, book(17, "TOPA 951", None, None)])
         self.assertEqual(({row["id"] for row, _, _ in rows}, sure), ({15, 17}, False))
+        rows, sure = chon_so.find("951 chuối cảng", [*ROWS, book(17, "TOPA 951", None, "Chuối")])   # chưa ghi cảng/bộ cũng vậy
+        self.assertEqual(({row["id"] for row, _, _ in rows}, sure), ({15, 17}, False))
+        rows, sure = chon_so.find("951 chuối cảng", [*ROWS, book(17, "TOPA 951", None, "Mít")])
+        self.assertEqual(([row["id"] for row, _, _ in rows], sure), ([15], True))
 
     def test_one_book_with_its_whole_name_typed_is_the_only_suggestion(self):
         """"a khang hn": chữ "hn" lạ nên vẫn hỏi, nhưng hỏi đúng một sổ để người hỏi chỉ cần đáp "đúng"."""
@@ -127,6 +150,36 @@ class WidenTest(unittest.TestCase):
         self.assertEqual(chon_so.widen("gia lợi mau nợ", "loi mau", ROWS), "gia loi mau")
         self.assertEqual(chon_so.widen("khách trúc có nợ không", "trúc", ROWS), "trúc")
         self.assertEqual(chon_so.widen("sao linh tinh vậy", "sao", ROWS), "sao")   # "linh" thuộc sổ khác, không cùng sổ SAO
+
+
+    def test_goods_after_a_comma_belong_to_another_part_of_the_question(self):
+        for question, name, want in (("tổng nợ sầu riêng, 951 còn nợ bao nhiêu", "951", "951"), ("951 chuối, 955 mít", "951", "951 chuoi"),
+                                     ("951 chuối, 955 mít", "955", "955 mit"), ("trúc; dừa của ai", "trúc", "trúc"),
+                                     ("951 - chuối nợ", "951", "951 chuoi")):
+            with self.subTest(question=question, name=name):
+                self.assertEqual(chon_so.widen(question, name, ROWS), want)
+
+
+class PaidIsNotCoconutTest(unittest.TestCase):
+    """"đưa", "nhận", "buổi" bỏ dấu trùng "dừa", "nhãn", "bưởi" (phiên review PR 1173): không được chọn sổ theo mặt hàng đó."""
+
+    def test_paid_or_received_asks_which_book(self):
+        for question, names, some in (("954 đưa bao nhiêu rồi", ("954", "954 đưa", "954 dừa", "954 dua"), {18, 19}),
+                                      ("954 dua bao nhieu roi", ("954", "954 dua", "954 dua bao nhieu roi"), {18, 19}),
+                                      ("955 nhận hàng chưa", ("955", "955 nhận", "955 nhãn"), {20, 21}),
+                                      ("955 nhan hang chua", ("955", "955 nhan"), {20, 21}),
+                                      ("LUMA đưa bao nhiêu rồi", ("LUMA", "LUMA đưa", "LUMA dừa"), {18, 19})):
+            for name in names:
+                with self.subTest(question=question, name=name):
+                    found, sure = search(model.BookGate(question), name)
+                    self.assertFalse(sure, found)
+                    self.assertTrue(set(found) & some, found)
+
+    def test_the_goods_themselves_still_pick_the_book(self):
+        for question, name, ident in (("954 dừa bao nhiêu", "954", 18), ("954 DUA NO BAO NHIEU", "954", 18), ("CONG NO 954 DUA", "CONG NO 954 DUA", 18),
+                                      ("955 nhãn nợ nhiêu", "955 nhãn", 20), ("955 nhan con no khong", "955", 20), ("luma dua no bao nhieu", "luma", 18)):
+            with self.subTest(question=question):
+                self.assertEqual(search(model.BookGate(question), name), ([ident], True))
 
 
 class AgreedTest(unittest.TestCase):
@@ -184,30 +237,43 @@ class GateTest(unittest.TestCase):
     def test_a_name_no_book_has_opens_no_book(self):
         """Câu Zalo 24/12/2026: `tim_khach` trả rỗng ba lần rồi model tự lấy một sổ trong danh sách nợ. Tìm không ra thì chưa sổ nào
         được chọn: công cụ theo khách không chạy, trừ sổ tìm ra chắc sau đó hay mã sổ người hỏi gõ."""
-        ctx = tools.Context(None, None, now=0)
-        ctx.memo[("customers", ())] = {"customers": ROWS}
-
-        def search(gate, name):
-            found, error = model.run_tool(ctx, "tim_khach", {"ten": name}, [], 1, gate)
-            self.assertFalse(error)
-            gate.seen("tim_khach", found)
-            return found
-
         gate = model.BookGate("zzzzzz nợ nhiêu, trúc nợ nhiêu, sổ 9 nữa")
         self.assertFalse(gate.blocks("no_khach", {"khach_id": 7}))   # chưa tìm tên nào: sổ lấy từ danh sách vẫn tra được
-        missed = search(gate, "zzzzzz")
-        self.assertEqual((missed["so_ket_qua"], missed["can_chon"]), (0, False))
+        missed, _ = tools.run(context(), "tim_khach", {"ten": "zzzzzz"})
+        self.assertEqual((missed["so_ket_qua"], missed["can_chon"]), (0, True))   # lời dặn của bot: can_chon=false là đã chắc, trả lời luôn
         self.assertIn("không tự chọn", missed["goi_y"])
+        self.assertEqual(search(gate, "zzzzzz"), ([], False))
         self.assertTrue(gate.blocks("no_khach", {"khach_id": 7}))
         self.assertFalse(gate.blocks("danh_sach_khach", {}))
         self.assertFalse(gate.blocks("bang_thu", {"thang": "2026-12"}))   # cả tháng, không theo sổ nào
         self.assertFalse(gate.blocks("no_khach", {"khach_id": 9}))
-        result, error = model.run_tool(ctx, "no_khach", {"khach_id": 7}, [], 2, gate)
+        self.assertTrue(gate.blocks("no_khach", {"khach_id": True}))
+        result, error = model.run_tool(context(), "no_khach", {"khach_id": 7}, [], 2, gate)
         self.assertTrue(error)
         self.assertEqual(result["loi"], "chua_chon_so")
-        self.assertIn("không thấy tên", result["goi_y"])
-        self.assertFalse(search(gate, "trúc")["can_chon"])
+        self.assertIn("do bạn tự chọn", result["goi_y"])
+        self.assertEqual(search(gate, "trúc"), ([3], True))
         self.assertEqual((gate.blocks("no_khach", {"khach_id": 3}), gate.blocks("no_khach", {"khach_id": 7})), (False, True))
+
+    def test_an_unsure_name_opens_neither_the_suggestions_nor_another_book(self):
+        """"951 hn": bot đưa sổ 15, 16 để hỏi; sổ 7 model lấy ở chỗ khác cũng chưa ai chọn. Sổ khác tìm ra chắc thì vẫn tra."""
+        gate = model.BookGate("951 hn nợ nhiêu, trúc nợ nhiêu")
+        self.assertEqual(search(gate, "951 hn"), ([15, 16], False))
+        self.assertEqual(search(gate, "trúc"), ([3], True))
+        self.assertEqual([gate.blocks("no_khach", {"khach_id": ident}) for ident in (15, 16, 7, 3)], [True, True, True, False])
+        self.assertIn("nhiều sổ khớp", gate.refusal({"khach_id": 15})["goi_y"])
+        self.assertIn("do bạn tự chọn", gate.refusal({"khach_id": 7})["goi_y"])
+
+    def test_two_customers_split_by_a_comma_both_open(self):
+        gate = model.BookGate("951 chuối, 955 mít nợ nhiêu")
+        self.assertEqual((search(gate, "951"), search(gate, "955")), (([15], True), ([21], True)))
+        self.assertEqual([gate.blocks("no_khach", {"khach_id": ident}) for ident in (15, 21)], [False, False])
+
+    def test_the_hint_says_why_the_book_is_not_sure(self):
+        for name, guessed, words in (("mau linh", False, "Nhiều sổ khớp"), ("mau linh", True, "không thấy đúng tên đó"), ("a khang hn", False, "không thấy đúng tên đó")):
+            with self.subTest(name=name, guessed=guessed):
+                found, _ = tools.run(context(), "tim_khach", {"ten": name, **({tools.GUESSED: True} if guessed else {})})
+                self.assertIn(words, found["goi_y"])
 
     def test_yes_reaches_the_tool_as_the_confirmed_book(self):
         gate = model.BookGate("đúng", [("sao hn nợ nhiêu", AgreedTest.ASK)])
