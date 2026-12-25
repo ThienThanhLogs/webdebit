@@ -540,8 +540,9 @@
     const asked = askFirst(job, { add: { typeId, amountVnd: amount } });
     if (asked && !await asked) { adder('amount')?.focus({ preventScroll: true }); adder('amount')?.select(); return; }
     // Khoản rời ô nhập ngay và thành một dòng "đang lưu"; ô nhập về như lúc mới mở cho khoản kế tiếp.
-    for (const field of [adder('amount'), adder('note')]) field.value = '';
-    Object.assign(drawer, { naming: false, typeId: undefined });
+    // Khung đã đóng mất lúc đang hỏi thì khoản vẫn được ghi: người dùng đã bấm Ghi.
+    for (const field of [adder('amount'), adder('note')]) if (field) field.value = '';
+    if (drawer) Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
     box.add(job); renderDrawer(); focusDrawer();
   });

@@ -6723,7 +6723,10 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     // cuối <body> trước khi hiện, để hộp mở sau nó (khung khác) không làm nó bị inert.
     if (confirmEl.isConnected) document.body.append(confirmEl);
     confirmEl.hidden = false;
-    // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
+    // Hộp nhận bàn phím ngay: để con trỏ ở khung nằm dưới thì Esc bấm liền sau Enter đóng khung đó, còn câu hỏi trơ lại.
+    confirmEl.tabIndex = -1;
+    confirmEl.focus?.({ preventScroll: true });
+    // Nút thì nhận con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
     setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
     // GHI-CAU-BAO-01: ghi tiêu đề hộp và cách trả lời; click có detail 0 là do phím Enter/Space trên nút đang có tiêu điểm.
     const title = confirmEl.querySelector('h2')?.textContent ?? 'Hộp hỏi phụ phí';
@@ -7284,8 +7287,9 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     const asked = askFirst(job, { add: { typeId, amountVnd: amount } });
     if (asked && !await asked) { adder('amount')?.focus({ preventScroll: true }); adder('amount')?.select(); return; }
     // Khoản rời ô nhập ngay và thành một dòng "đang lưu"; ô nhập về như lúc mới mở cho khoản kế tiếp.
-    for (const field of [adder('amount'), adder('note')]) field.value = '';
-    Object.assign(drawer, { naming: false, typeId: undefined });
+    // Khung đã đóng mất lúc đang hỏi thì khoản vẫn được ghi: người dùng đã bấm Ghi.
+    for (const field of [adder('amount'), adder('note')]) if (field) field.value = '';
+    if (drawer) Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
     box.add(job); renderDrawer(); focusDrawer();
   });

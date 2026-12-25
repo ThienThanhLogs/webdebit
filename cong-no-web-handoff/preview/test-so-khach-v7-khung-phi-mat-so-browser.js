@@ -1202,3 +1202,53 @@ test('thêm cho nhiều chuyến mất mạng rồi bấm Thử lại ở đầu
   await page.locator('.retry-command').first().click();
   assert.equal(await focused(box(page).amount), true);
 }));
+
+// Trang chậm: nút của câu hỏi nhận con trỏ trễ (setTimeout 0 kéo dài ra). Phím bấm trong lúc đó thuộc câu hỏi, không thuộc khung nằm dưới.
+const slowFocus = page => page.evaluate(() => { const real = window.setTimeout; window.setTimeout = (run, wait, ...rest) => real(run, wait || 500, ...rest); });
+const openOld = async page => { await oldRow(page).click(); };
+// [tên, mở và Enter, ô phải còn số vừa gõ (null: chỗ không có khung), số đó, nút của câu hỏi]
+const QUICK = [['khoản mới', async page => { await openOld(page); await slowFocus(page); await key(page, '200000'); }, page => box(page).amount, '200000'],
+  ['sửa số một khoản', async page => { await openOld(page); await box(page).lines.first().click(); await slowFocus(page); await key(page, '2000000'); }, page => box(page).line, '2000000'],
+  ['nhiều chuyến', async page => {
+    for (const target of ['trip:12', 'legacy:22']) await page.locator(`.row-pick[data-row-target="${target}"]`).check();
+    await page.locator('.fee-batch').click(); await slowFocus(page); await key(page, '200000');
+  }, page => box(page).amount, '200000'],
+  ['thùng rác', async page => { await openOld(page); await slowFocus(page); await page.locator('.fee-drawer .fee-del').first().click(); }, page => box(page).amount, ''],
+  ['ô phí Neo', async page => { await slowFocus(page); await neoOld(page).click(); await key(page, '200000'); }, null],
+  ['phím Delete', async page => { await slowFocus(page); await oldRow(page).focus(); await page.keyboard.press('Delete'); }, null]];
+for (const [name, go, field, typed] of QUICK) {
+  test(`${name}: Esc ngay sau khi câu hỏi hiện là Thôi, khung ở lại, không ghi gì; Enter lặp không trả lời thay`, async () => {
+    for (const press of ['Escape', 'Enter']) await withPage(async ({ page, world }) => {
+      const problems = [];
+      page.on('pageerror', error => problems.push(error.message));
+      await go(page);
+      assert.equal(await question(page).isVisible(), true);
+      assert.equal(await question(page).locator('button:focus').count(), 0, 'nút chưa nhận con trỏ');
+      await page.keyboard.press(press);
+      if (press === 'Enter') {
+        await question(page).locator('button:focus').waitFor({ timeout: 3000 });
+        assert.deepEqual(legacyOf(world), UNTOUCHED);
+        await yes(page);
+        await settled(page);
+        assert.notDeepEqual(legacyOf(world), UNTOUCHED, 'bấm Ghi thì có ghi');
+      } else {
+        await settled(page);
+        assert.deepEqual([await question(page).isVisible(), legacyOf(world), await page.locator('.fee-drawer').isVisible()], [false, UNTOUCHED, Boolean(field)]);
+        if (field) assert.equal(await field(page).inputValue(), typed);
+      }
+      assert.deepEqual(problems, []);
+    }, differ);
+  });
+}
+
+test('khung nhiều chuyến đóng mất lúc câu hỏi đang mở: bấm Ghi vẫn ghi đủ các chuyến đã hỏi', async () => withPage(async ({ page, world }) => {
+  const picks = ['trip:12', 'legacy:22'].map(target => page.locator(`.row-pick[data-row-target="${target}"]`));
+  for (const pick of picks) await pick.check();
+  await page.locator('.fee-batch').click();
+  await key(page, '200000');
+  for (const pick of picks) await pick.evaluate(node => node.click());
+  assert.equal(await page.locator('.fee-drawer').isVisible(), false);
+  await yes(page);
+  await settled(page);
+  assert.deepEqual([linesOf(world, 12), legacyOf(world).fees], [[[7, '200000', null]], ['3000000', '200000']]);
+}, differ));
