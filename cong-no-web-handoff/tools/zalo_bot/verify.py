@@ -585,8 +585,7 @@ def result_money(results: Iterable[object]) -> set[int]:
 
 def amounts(text: str) -> list[_Number]:
     """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền."""
-    low = _masked(text, [])
-    return [item for item in _numbers(low, "".join(_fold_char(ch) for ch in low)) if item.currency or item.grouped]
+    return [item for item in _numbers(low := _masked(text, []), "".join(map(_fold_char, low))) if item.currency or item.grouped]
 
 
 def typed_amounts(text: str) -> set[int]:
