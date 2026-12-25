@@ -487,3 +487,114 @@ test('điện thoại 360: hộp sát đáy, không tràn ngang, nút đủ to, 
   await settled(page);
   assert.equal(world.receipts[1].amount_vnd, '9000000');
 }));
+
+// ---- Lỗi vặt thấy lúc review PR 1169 (25/12/2026) ----
+const isImages = url => url.pathname === '/api/v7/receipts/images';
+const notice = page => page.locator('.live-notice').innerText();
+test('sổ vừa đổi rồi dán hai ảnh liền nhau: ảnh đầu tự gửi lại, cả hai vào phiếu', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  other(world, { reference: 'CK của họ' });
+  await paste(page, 'red');
+  await paste(page, 'green');
+  await until('hai ảnh', () => world.images.length === 2);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001.');
+}));
+
+test('ảnh đầu bị máy chủ từ chối, ảnh sau lưu được: câu báo còn nói ảnh chưa lưu, một lần; dán lại đúng ảnh đó thì không nói', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  world.failNext = { error: 'DB_UNAVAILABLE', message: 'Lý do thử.' };
+  await paste(page, 'red');
+  await paste(page, 'green');
+  await until('ảnh sau', () => world.images.length === 1);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001. 1 ảnh dán trước đó chưa lưu, dán lại ảnh đó.');
+  await paste(page, 'blue');
+  await until('nói rồi thì thôi', () => world.images.length === 2);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001.');
+  world.failNext = { error: 'DB_UNAVAILABLE', message: 'Lý do thử.' };
+  await paste(page, 'red');
+  await until('lý do', async () => (await notice(page)) === 'Lý do thử.');
+  await paste(page, 'red');
+  await until('dán lại', () => world.images.length === 3);
+  await settled(page);
+  assert.equal(await notice(page), 'Đã đính ảnh vào phiếu PH-001.');
+}));
+
+test('ảnh mất mạng lúc hộp đang mở: hộp có Thử lại của mình, bấm xong thì lưu phiếu được', async () => withPage(async ({ page, world, shot }) => {
+  const dialog = box(page), retry = dialog.locator('.entry-retry');
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red');
+  await retry.waitFor();
+  assert.match(await dialog.locator('.entry-error').innerText(), /chưa rõ đã lưu chưa \(mất kết nối\)/);
+  assert.equal(await focused(dialog.locator('.receipt-amount')), true, 'câu báo tự hiện không kéo tiêu điểm khỏi ô đang gõ');
+  await shot('sua-phieu-anh-mat-mang');
+  await paste(page, 'green');
+  await said(page, 'Ảnh vừa dán chưa đính');
+  await dialog.locator('.receipt-amount').fill('9000000');
+  await save(page);
+  assert.equal(await focused(retry), true);
+  assert.deepEqual(sent(world), [], 'chưa gửi phiếu khi lệnh trước chưa rõ');
+  await retry.click();
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  assert.equal(await dialog.locator('.entry-error').innerText(), '');
+  assert.equal(await dialog.locator('.receipt-amount').inputValue(), '9.000.000');
+  assert.equal(await focused(dialog.locator('.receipt-save')), true);
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+}));
+
+test('ảnh mất mạng, Thử lại vẫn mất mạng hay bị từ chối: hộp nói đúng tình trạng', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), retry = dialog.locator('.entry-retry');
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 2 });
+  await open(page);
+  await paste(page, 'red');
+  await retry.click();
+  await settled(page);
+  assert.equal(await retry.isEnabled(), true, 'vẫn mất mạng thì bấm lại được');
+  world.failNext = { error: 'IMAGE_LIMIT', message: 'Lý do thử.' };
+  await retry.click();
+  await said(page, 'Lý do thử.');
+  await settled(page);
+  assert.equal(await dialog.locator('.entry-error').innerText(), 'Chưa lưu được: Lý do thử. Nếu là ảnh vừa dán thì dán lại.');
+  assert.equal(await page.locator('.live-notice').isVisible(), false, 'hộp đã nói lý do, thông báo nổi không che nút');
+  assert.equal(world.images.length, 0);
+}));
+
+test('Thử lại ảnh còn đang chạy mà đóng hộp, mở phiếu khác: kết quả không viết vào hộp mới', async () => withPage(async ({ page, world }) => {
+  const dialog = box(page), hold = later();
+  await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });
+  await open(page);
+  await paste(page, 'red');
+  await dialog.locator('.entry-retry').waitFor();
+  await page.route(isImages, async route => { await hold.done; await route.fallback(); }, { times: 1 });
+  world.failNext = { error: 'IMAGE_LIMIT', message: 'Lý do thử.' };
+  await dialog.locator('.entry-retry').click();
+  await dialog.getByRole('button', { name: 'Thôi' }).click();
+  await gone(page);
+  await open(page, 'PH-002');
+  await dialog.locator('.receipt-amount').fill('11000000');
+  hold.release();
+  await until('lý do', async () => (await notice(page)) === 'Lý do thử.');
+  await settled(page);
+  assert.equal(await dialog.locator('.entry-error').innerText(), '');
+}));
+
+test('mở hộp khi thao tác trước đang mất mạng: hộp nói ngay và có Thử lại', async () => withPage(async ({ page, world }) => {
+  await page.route('**/api/v7/trips/price', route => route.abort('connectionreset'), { times: 1 });
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('4500000');
+  await page.keyboard.press('Enter');
+  await page.locator('.retry-command').waitFor();
+  await page.keyboard.press('Escape');
+  await open(page);
+  await box(page).locator('.entry-retry').click();
+  await until('giá đã ghi', () => sent(world).some(([path]) => path === 'trips/price'));
+  await settled(page);
+  assert.equal(await box(page).locator('.entry-error').innerText(), '');
+}));

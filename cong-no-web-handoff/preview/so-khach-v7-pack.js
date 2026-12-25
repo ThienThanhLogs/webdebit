@@ -3896,7 +3896,7 @@ const SoKhachV7Ctx = (() => {
     imageEntryClear: ['images', 'móc', 'entry', 'nút Xóa nháp: bỏ mọi ảnh chưa ghi của phiếu đang nhập'],
     imageEntryCount: ['images', 'móc', 'entry', 'số ảnh chưa ghi của phiếu đang nhập (còn nháp hay không)'],
     closeDraftImage: ['images', 'móc', 'entry payedit', 'thu lại ảnh của phiếu đang nhập đang xem lớn; false khi không có ảnh nào đang mở'],
-    editImages: ['payedit', 'móc', 'images', 'danh sách ảnh vừa đổi: hộp Sửa phiếu thu vẽ lại kẹp giấy'],
+    editImages: ['payedit', 'móc', 'images', 'danh sách ảnh vừa đổi hay ảnh chưa đính được: hộp Sửa phiếu thu vẽ lại kẹp giấy, mời Thử lại khi mất mạng (tham số: câu đứng trước lời mời)'],
     priceOnSnapshot: ['price', 'móc', 'core', 'nạp trạng thái bảng giá khi có bản GET mới'],
     vatSetting: ['vat', 'móc', 'core', 'nút VAT trên thanh chuyến (cài đặt sổ), nền xanh khi tháng đang xem có tính VAT (VAT-SO-01)'],
     priceButtons: ['price', 'móc', 'core', 'nút của bảng giá ở đầu sổ: { task: Điền giá theo bảng (thanh việc), setting: nút Bảng giá trên thanh chuyến }'],
@@ -8264,26 +8264,39 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
   // Lần đính sau chờ lần trước xong: dán ảnh thứ hai lúc ảnh đầu đang gửi thì không mất ảnh nào.
   let attaching = Promise.resolve();
   const attachSaved = (pid, files) => (attaching = attaching.catch(() => {}).then(() => attachNow(pid, files)));
+  // Ảnh bị máy chủ từ chối, theo phiếu và mã băm: câu "Đã đính ảnh" của ảnh sau phải nói lại một lần; dán lại đúng ảnh đó thì thôi.
+  let refused = { pid: null, hashes: new Set() };
   async function attachNow(pid, files) {
     if (isVoided(receiptOf(pid))) { showNotice('Phiếu đã hủy, không đính thêm ảnh được.'); return; }
+    if (refused.pid !== pid) refused = { pid, hashes: new Set() };
     for (const file of files) {
       if ((saved.get(pid)?.length ?? 0) >= MAX_IMAGES) { showNotice(`Phiếu ${pid} đã đủ ${MAX_IMAGES} ảnh.`); return; }
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
       URL.revokeObjectURL(item.url);
       if (api.hasPending()) await api.settle();   // đang ghi lệnh khác (vừa bấm Lưu rồi dán ảnh): chờ xong rồi gửi
-      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); return; }
+      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
       const done = await send(pid, item);
-      if (!done) return;
-      showNotice(done.duplicates?.length ? `Đã đính ảnh vào phiếu ${pid}. ${matchText(done.duplicates)}` : `Đã đính ảnh vào phiếu ${pid}.`);
+      if (!done) {
+        ctx.editImages?.();   // mất mạng: hộp Sửa phiếu thu mời Thử lại
+        if (api.hasPending()) return;
+        refused.hashes.add(item.sha256);
+        continue;
+      }
+      refused.hashes.delete(item.sha256);
+      const lost = refused.hashes.size;
+      refused.hashes.clear();
+      showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, done.duplicates?.length && matchText(done.duplicates)].filter(Boolean).join(' '));
       // Đang sửa đúng phiếu này trên máy tính: mở ảnh cạnh ô gõ để nhìn mà sửa, như lúc ghi phiếu mới.
       if (ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
     }
   }
-  // Một lệnh đính ảnh; trả kết quả server khi đã lưu, null khi lỗi (submit đã hiện câu lỗi).
-  async function send(pid, item) {
+  // Một lệnh đính ảnh; trả kết quả server khi đã lưu, null khi lỗi (submit đã hiện câu lỗi). Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ
+  // mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán lại thì dễ mất ảnh.
+  async function send(pid, item, again = true) {
     await submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 });
     const outcome = api.lastOutcome();
+    if (outcome?.status === 'stale' && again && api.snapshot()) { window.CongNoThongBao?.hide(); return send(pid, item, false); }
     return outcome?.status === 'saved' ? outcome.result : null;
   }
 
@@ -13230,6 +13243,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };
+  const RETRY = '<button type="button" class="entry-retry">Thử lại</button>';
+  // Lệnh khác (thường là ảnh vừa dán) mất mạng lúc hộp đang mở: câu báo và Thử lại ở đầu sổ nằm sau hộp, nên hộp có của mình.
+  const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
+  const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
+  const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
   function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
@@ -13297,6 +13315,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (!Object.keys(diff).length) return;
     if (ask(diff)) return;
     if (!api.snapshot()) { error(UNREAD); return; }
+    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
     if (api.hasPending()) { error('Còn thao tác khác chưa xong. Chờ xong rồi bấm Lưu.'); return; }
     const sent = { box, before: base, diff }, button = $('.receipt-save');
     lock('sending');
@@ -13314,7 +13333,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (known) { finish(sent, known); return; }
     // Mất mạng: Thử lại gửi đúng lệnh cũ (cùng khóa), bấm ở đây hay ở đầu sổ đều được.
     lock('unknown');
-    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. <button type="button" class="entry-retry">Thử lại</button>';
+    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. ' + RETRY;
     $('.entry-retry').focus();
     api.afterRetry(key).then(result => finish(sent, result));
   }
@@ -13339,7 +13358,16 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     else if (status === 'stale') { rebase(); if (review()) return; }
     else if (result?.error === 'FUTURE_RECEIPT_DATE') { fieldError('date', 'Ngày thu không được sau hôm nay.'); return; }
     else error(why);
-    ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
+    focusActions();
+  }
+
+  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu.
+  function retried(key) {
+    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
+    const known = api.outcomeOf(key), failed = known && known.status !== 'saved';
+    if (failed) window.CongNoThongBao?.hide();
+    error(failed ? `Chưa lưu được: ${known.status === 'stale' ? live.stale : known.result?.message ?? 'máy chủ từ chối.'} Nếu là ảnh vừa dán thì dán lại.` : '');
+    focusActions();
   }
 
   function editReceipt(pid) {
@@ -13358,6 +13386,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     listen();
     lock('form');
     paintImages();
+    tellStuck();
     ctx.entryKit.showBox(box, true);
     $('.receipt-amount').focus();
     $('.receipt-amount').select();
@@ -13383,9 +13412,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         if (event.pointerType !== 'touch') $('.receipt-date').focus();
       }
       else if (button.matches('.entry-retry')) {
+        const key = api.pendingKey(), own = state === 'unknown', mine = box;
         button.disabled = true;
         await api.retry();
         if (button.isConnected) button.disabled = false;
+        if (!own && box === mine) retried(key);   // đóng hộp hay mở phiếu khác trong lúc chờ thì thôi
       }
     });
     box.addEventListener('keydown', event => {
@@ -13421,7 +13452,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
 
   // Phiếu đang sửa và hộp của nó: ảnh dán lúc này vào đúng phiếu đó, ảnh xem lớn nằm trong hộp, cạnh ô gõ (so-khach-v7-images-ui.js).
   const editing = () => (box ? { pid: base.pid, box } : null);
-  const imagesChanged = () => { if (box) { paintImages(); paint(); } };
+  const imagesChanged = note => { if (box) { paintImages(); paint(); tellStuck(note); } };
   Object.assign(ctx, { editReceipt, editing, editImages: imagesChanged });
 };
 ;

@@ -27,6 +27,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Lưu xong màn ở lại tháng đang xem, câu báo nói số cũ → số mới và tháng mới của phiếu.
 - Người khác vừa sửa chính phiếu này thì chưa lưu: ô mình chưa đụng tới hiện nội dung mới của họ, bấm Lưu lần nữa mới ghi. Họ sửa đúng ô mình
   đang sửa thì hộp nói họ đã ghi gì và phải tích "Vẫn lưu đè" mới lưu; họ sửa thêm lần nữa thì hỏi lại.
+- Ảnh gặp lúc sổ vừa đổi ở nơi khác thì tự gửi lại một lần (ảnh không đổi số tiền nào). Ảnh hay thao tác trước đó mất mạng thì hộp có nút Thử lại
+  của mình, vì nút ở đầu sổ nằm sau hộp.
 - "Đã thu hôm nay" (bot Hỏi đáp đọc) theo số hiện tại của phiếu.
 - Máy chủ: lệnh `edit_receipt_meta` nhận thêm số tiền (không gửi là giữ nguyên). Bảng phiếu thu tự chặn mọi đường đổi số tiền khác: thiếu
   dòng Lịch sử ghi đúng số cũ và số mới thì không đổi được.
@@ -44,7 +46,7 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 25/12/2026. Đổi quy tắc tiền nên chỉ merge sau khi có kết quả của phiên riêng review và người dùng xem ở máy rồi đồng ý
+ĐÃ CHỐT 25/12/2026; ĐÃ TRIỂN KHAI trên `hao` cùng ngày ([nhật ký](../deploys/2026-12-25-sua-phieu.md)). Đổi quy tắc tiền nên chỉ merge sau khi có kết quả của phiên riêng review và người dùng xem ở máy rồi đồng ý
 ([`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md)). Migration `2026-12-26-v7-sua-phieu.sql` chạy tay theo
 [runbook](../v7-deploy-runbook.md); không đổi dữ liệu đang có.
 

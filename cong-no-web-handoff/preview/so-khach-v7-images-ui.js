@@ -161,26 +161,39 @@
   // Lần đính sau chờ lần trước xong: dán ảnh thứ hai lúc ảnh đầu đang gửi thì không mất ảnh nào.
   let attaching = Promise.resolve();
   const attachSaved = (pid, files) => (attaching = attaching.catch(() => {}).then(() => attachNow(pid, files)));
+  // Ảnh bị máy chủ từ chối, theo phiếu và mã băm: câu "Đã đính ảnh" của ảnh sau phải nói lại một lần; dán lại đúng ảnh đó thì thôi.
+  let refused = { pid: null, hashes: new Set() };
   async function attachNow(pid, files) {
     if (isVoided(receiptOf(pid))) { showNotice('Phiếu đã hủy, không đính thêm ảnh được.'); return; }
+    if (refused.pid !== pid) refused = { pid, hashes: new Set() };
     for (const file of files) {
       if ((saved.get(pid)?.length ?? 0) >= MAX_IMAGES) { showNotice(`Phiếu ${pid} đã đủ ${MAX_IMAGES} ảnh.`); return; }
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
       URL.revokeObjectURL(item.url);
       if (api.hasPending()) await api.settle();   // đang ghi lệnh khác (vừa bấm Lưu rồi dán ảnh): chờ xong rồi gửi
-      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); return; }
+      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
       const done = await send(pid, item);
-      if (!done) return;
-      showNotice(done.duplicates?.length ? `Đã đính ảnh vào phiếu ${pid}. ${matchText(done.duplicates)}` : `Đã đính ảnh vào phiếu ${pid}.`);
+      if (!done) {
+        ctx.editImages?.();   // mất mạng: hộp Sửa phiếu thu mời Thử lại
+        if (api.hasPending()) return;
+        refused.hashes.add(item.sha256);
+        continue;
+      }
+      refused.hashes.delete(item.sha256);
+      const lost = refused.hashes.size;
+      refused.hashes.clear();
+      showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, done.duplicates?.length && matchText(done.duplicates)].filter(Boolean).join(' '));
       // Đang sửa đúng phiếu này trên máy tính: mở ảnh cạnh ô gõ để nhìn mà sửa, như lúc ghi phiếu mới.
       if (ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
     }
   }
-  // Một lệnh đính ảnh; trả kết quả server khi đã lưu, null khi lỗi (submit đã hiện câu lỗi).
-  async function send(pid, item) {
+  // Một lệnh đính ảnh; trả kết quả server khi đã lưu, null khi lỗi (submit đã hiện câu lỗi). Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ
+  // mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán lại thì dễ mất ảnh.
+  async function send(pid, item, again = true) {
     await submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 });
     const outcome = api.lastOutcome();
+    if (outcome?.status === 'stale' && again && api.snapshot()) { window.CongNoThongBao?.hide(); return send(pid, item, false); }
     return outcome?.status === 'saved' ? outcome.result : null;
   }
 

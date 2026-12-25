@@ -66,6 +66,11 @@
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };
+  const RETRY = '<button type="button" class="entry-retry">Thử lại</button>';
+  // Lệnh khác (thường là ảnh vừa dán) mất mạng lúc hộp đang mở: câu báo và Thử lại ở đầu sổ nằm sau hộp, nên hộp có của mình.
+  const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
+  const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
+  const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
   function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) node.textContent = ''; }
   function fieldError(field, text) { $(`.${boxOf[field]}-error`).textContent = text; $(`.${boxOf[field]}`).focus(); }
 
@@ -133,6 +138,7 @@
     if (!Object.keys(diff).length) return;
     if (ask(diff)) return;
     if (!api.snapshot()) { error(UNREAD); return; }
+    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
     if (api.hasPending()) { error('Còn thao tác khác chưa xong. Chờ xong rồi bấm Lưu.'); return; }
     const sent = { box, before: base, diff }, button = $('.receipt-save');
     lock('sending');
@@ -150,7 +156,7 @@
     if (known) { finish(sent, known); return; }
     // Mất mạng: Thử lại gửi đúng lệnh cũ (cùng khóa), bấm ở đây hay ở đầu sổ đều được.
     lock('unknown');
-    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. <button type="button" class="entry-retry">Thử lại</button>';
+    $('.entry-error').innerHTML = 'Chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại: phiếu không bị sửa hai lần. ' + RETRY;
     $('.entry-retry').focus();
     api.afterRetry(key).then(result => finish(sent, result));
   }
@@ -175,7 +181,16 @@
     else if (status === 'stale') { rebase(); if (review()) return; }
     else if (result?.error === 'FUTURE_RECEIPT_DATE') { fieldError('date', 'Ngày thu không được sau hôm nay.'); return; }
     else error(why);
-    ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
+    focusActions();
+  }
+
+  // Thử lại lệnh khác xong: còn mất mạng thì vẫn mời Thử lại; bị từ chối thì hộp nói lý do; xong thì về nút Lưu.
+  function retried(key) {
+    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
+    const known = api.outcomeOf(key), failed = known && known.status !== 'saved';
+    if (failed) window.CongNoThongBao?.hide();
+    error(failed ? `Chưa lưu được: ${known.status === 'stale' ? live.stale : known.result?.message ?? 'máy chủ từ chối.'} Nếu là ảnh vừa dán thì dán lại.` : '');
+    focusActions();
   }
 
   function editReceipt(pid) {
@@ -194,6 +209,7 @@
     listen();
     lock('form');
     paintImages();
+    tellStuck();
     ctx.entryKit.showBox(box, true);
     $('.receipt-amount').focus();
     $('.receipt-amount').select();
@@ -219,9 +235,11 @@
         if (event.pointerType !== 'touch') $('.receipt-date').focus();
       }
       else if (button.matches('.entry-retry')) {
+        const key = api.pendingKey(), own = state === 'unknown', mine = box;
         button.disabled = true;
         await api.retry();
         if (button.isConnected) button.disabled = false;
+        if (!own && box === mine) retried(key);   // đóng hộp hay mở phiếu khác trong lúc chờ thì thôi
       }
     });
     box.addEventListener('keydown', event => {
@@ -257,6 +275,6 @@
 
   // Phiếu đang sửa và hộp của nó: ảnh dán lúc này vào đúng phiếu đó, ảnh xem lớn nằm trong hộp, cạnh ô gõ (so-khach-v7-images-ui.js).
   const editing = () => (box ? { pid: base.pid, box } : null);
-  const imagesChanged = () => { if (box) { paintImages(); paint(); } };
+  const imagesChanged = note => { if (box) { paintImages(); paint(); tellStuck(note); } };
   Object.assign(ctx, { editReceipt, editing, editImages: imagesChanged });
 };

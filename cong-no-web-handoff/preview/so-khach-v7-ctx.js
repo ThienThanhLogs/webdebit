@@ -142,7 +142,7 @@ const SoKhachV7Ctx = (() => {
     imageEntryClear: ['images', 'móc', 'entry', 'nút Xóa nháp: bỏ mọi ảnh chưa ghi của phiếu đang nhập'],
     imageEntryCount: ['images', 'móc', 'entry', 'số ảnh chưa ghi của phiếu đang nhập (còn nháp hay không)'],
     closeDraftImage: ['images', 'móc', 'entry payedit', 'thu lại ảnh của phiếu đang nhập đang xem lớn; false khi không có ảnh nào đang mở'],
-    editImages: ['payedit', 'móc', 'images', 'danh sách ảnh vừa đổi: hộp Sửa phiếu thu vẽ lại kẹp giấy'],
+    editImages: ['payedit', 'móc', 'images', 'danh sách ảnh vừa đổi hay ảnh chưa đính được: hộp Sửa phiếu thu vẽ lại kẹp giấy, mời Thử lại khi mất mạng (tham số: câu đứng trước lời mời)'],
     priceOnSnapshot: ['price', 'móc', 'core', 'nạp trạng thái bảng giá khi có bản GET mới'],
     vatSetting: ['vat', 'móc', 'core', 'nút VAT trên thanh chuyến (cài đặt sổ), nền xanh khi tháng đang xem có tính VAT (VAT-SO-01)'],
     priceButtons: ['price', 'móc', 'core', 'nút của bảng giá ở đầu sổ: { task: Điền giá theo bảng (thanh việc), setting: nút Bảng giá trên thanh chuyến }'],
