@@ -2783,6 +2783,12 @@ Thử riêng check này: lệnh kiểm ở bước 6 của mục [giấy bảo h
 thay `--dry-run` bằng `--test-fail baohiem`, ra `"checks": 1` và chỉ check này có email thử; lượt timer kế gửi email hết lỗi
 khi job đang chạy đúng. Chưa có dòng này thì giấy bảo hiểm đi chung check Zalo. Rollback: xóa dòng.
 
+**Bổ sung 25/12/2026: ảnh của Zalo audit viewer** ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-25122026-lượt-gắn-ảnh-của-zalo-audit-viewer)).
+Merge xong `Deploy hao` đưa phần máy canh lên; trên PC chạy `zalo_agent_release.ps1 Deploy` để agent gửi thêm `photos`. Làm theo thứ tự nào cũng
+được: thiếu một bên thì phần này im. Kiểm: `status.json` trên `hao` có `photos`, lượt máy canh sau đó không có câu "Zalo audit viewer". Check riêng (tùy
+chủ sổ): tạo check `webdebit ảnh Zalo` như bước 1, thêm dòng `WEBDEBIT_ALERT_PING_URL_ANHZALO=…` như check giấy bảo hiểm, thử bằng `--test-fail anhzalo`.
+Chưa có dòng này thì đi chung check Zalo. Rollback: xóa dòng.
+
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
