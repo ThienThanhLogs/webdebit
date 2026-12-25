@@ -457,11 +457,11 @@
     function statusRows(data) {
       const row = (text, extra = '', kind = '') => `<div class="book-status-row${kind ? ` is-${kind}` : ''}">${statusIcon}<span>${escape(text)}</span>${extra}</div>`;
       // GIA-O-01 (B): chuỗi giá đang ghi thì báo tiến độ, không đưa nút Thử lại (bấm vào giữa lúc đang ghi không có gì để thử lại).
-      const run = api.progress?.();
+      const run = api.progress?.(), waiting = api.waiting?.();
       return (run?.running ? row(`Đang ghi giá đã dán: ${Math.min(run.done + 1, run.total)}/${run.total}…`)
         : api.saving?.() ? row('Đang lưu…', '', 'saving')   // NHAP-NHANH-01: ô đã hiện, lệnh đang ghi nền
         // Lệnh đang gửi mà sổ vẽ lại (bản hoãn của hàng đợi ghi nền) thì chưa có gì để Thử lại.
-        : api.hasPending() && !api.sending?.() ? row(pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.', '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
+        : api.hasPending() && !api.sending?.() ? row(`${pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.'}${waiting ? ` Chờ sau lệnh này, chưa lưu: ${waiting}.` : ''}`, '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
         + (data?.sheet_sync?.unavailable ? row('Không đọc được chuyến mới từ Sheet.') : '')
         + (data && data.status !== 'active' ? row('Khách chưa có số dư đầu hiệu lực. Chưa thể ghi.') : '');
     }

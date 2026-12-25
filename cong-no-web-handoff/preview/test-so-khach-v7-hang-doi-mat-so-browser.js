@@ -342,3 +342,56 @@ for (const [name, first] of Object.entries({ 'thêm khoản': null, 'sửa kho�
     assert.deepEqual([tripOf(world, 12).fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), await said(page)], [[[1, '300000']], '']);
   }, world => { if (first) Object.assign(tripOf(world, 12), { other_fee_vnd: first, fee_lines: [{ id: 601, fee_type_id: 1, amount_vnd: first, note: null }] }); }));
 }
+
+// ---- Lệnh trước mất mạng, chưa rõ kết quả: việc làm sau đó không được trông như đã lưu ----
+const REFUSED = /Còn thao tác chưa rõ kết quả\. Thử lại thao tác đó trước\./;
+async function loseReply(page) {   // điều chỉnh cả tháng mất mạng
+  await page.route('**/api/v7/months/adjust', route => route.abort(), { times: 1 });
+  await page.locator('.add-month-adjustment[data-month="2026-09-01"]').click();
+  await key(page, '+1000000');
+  await page.locator('.retry-command').waitFor();
+}
+test('lệnh trước chưa rõ kết quả, bấm xóa dòng: hộp nói phải Thử lại trước, dòng còn nguyên', async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  await page.locator('.row-more[data-more="trip:12"]').click();
+  await page.getByRole('menuitem', { name: /Xóa/ }).click();
+  await page.locator('.row-ask-yes').click();
+  await page.locator('.row-ask', { hasText: REFUSED }).waitFor({ timeout: 3000 });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  assert.deepEqual([await page.locator('tr[data-row="trip-12"]').count(), body(world, 'rows/delete').length], [1, 0]);
+}));
+test('lệnh trước chưa rõ kết quả, xóa khoản phí bằng phím Delete: nói phải Thử lại trước, khoản còn nguyên', async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  await neo(page, 11).focus();
+  await page.keyboard.press('Delete');
+  await page.locator('.cn-hoi, [role="alertdialog"], [role="dialog"]').last().getByRole('button', { name: /Xóa/ }).click();
+  await page.waitForTimeout(400);
+  assert.match(`${await said(page)} ${await page.locator('.book-status').innerText()}`, REFUSED);
+  assert.deepEqual([await neo(page, 11).innerText(), body(world, 'trips/fees/void').length], ['300.000', 0]);
+}, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));
+test('lệnh trước chưa rõ kết quả, gõ tiếp nơi đi và giá: đầu sổ nêu tên hai ô còn chờ; Thử lại xong thì cả hai được ghi', async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  await page.locator('tr[data-row="trip-12"] [data-field="origin"]').click();
+  await page.keyboard.press('Control+A');
+  await key(page, 'KHO MẪU');
+  await price(page, 13).focus();
+  await key(page, '43000000');
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('.book-status').innerText(), /Chờ sau lệnh này, chưa lưu: ô nơi đi của chuyến DEMU0000012, Đơn giá chuyến DEMU0000013 \(43\.000\.000 đ\)\./);
+  assert.deepEqual([prices(world), body(world, 'trips/info').length], [[], 0]);
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.deepEqual([tripOf(world, 12).origin, tripOf(world, 13).unit_price_vnd, await page.locator('.retry-command').count()], ['KHO MẪU', '43000000', 0]);
+  assert.doesNotMatch(await page.locator('.book-status').innerText(), /Chờ sau/);
+}));
+test('giá chuyến 11 mất mạng, gõ tiếp giá 12: đầu sổ nêu 12 còn chờ', async () => withPage(async ({ page }) => {
+  await page.route('**/api/v7/trips/price', route => route.abort(), { times: 1 });
+  await price(page, 11).focus();
+  await key(page, '41000000');
+  await page.locator('.retry-command').waitFor();
+  await price(page, 12).focus();
+  await key(page, '42000000');
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('.book-status').innerText(), /Chờ sau lệnh này, chưa lưu: Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\)\./);
+}));

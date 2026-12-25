@@ -3317,6 +3317,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
     const blocked = () => !!series || !!running || !!inflight || (!!pending && !pending.item);
+    // Có lệnh chưa rõ kết quả và không gì đang gửi: mọi thứ đứng chờ người dùng bấm Thử lại.
+    const unclear = () => (!!pending || !!series) && !inflight && !running && !queueRun;
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
     // lấy phản hồi đó (một lần, đúng mã khách) thay vì gọi lại. Lỗi hay đổi khách thì fetch như thường.
@@ -3534,9 +3536,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     function quick(action, fields, { patch = null, label = '' } = {}) {
       outcome = null;
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
-      // Bấm bỏ VAT một chuyến (VAT-MOT-CHUYEN-01) là nút, không phải số đang gõ: từ chối chẳng mất gì, nên lệnh kia còn chưa rõ kết quả thì
-      // nhắc Thử lại trước như người dùng đã duyệt, không xếp hàng.
-      if (action === 'rowVat' && blocked() && !inflight && !running) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
+      // Nút bấm (xóa dòng, xóa khoản phí, bỏ VAT một chuyến), không phải số đang gõ: từ chối chẳng mất gì, mà nhận thì dòng biến mất như đã xóa
+      // xong. Còn lệnh chưa rõ kết quả thì nhắc Thử lại trước, không xếp hàng.
+      if (['rowsDelete', 'feeVoid', 'rowVat'].includes(action) && unclear()) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
       const [path, intent] = intentOf(action, fields);
       // Người khác đã đổi đúng dòng này trong lúc ô đang gõ dở mà màn chưa vẽ: người gõ chưa thấy số mới, nên từ chối chứ không ghi đè.
       // Lệnh không chỉ dòng nào (xóa khoản phí) thì không so được: cũng từ chối, như sift().
@@ -3808,6 +3810,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       retry: async () => { if (series) await runSeries(); else if (inflight) await inflight; else if (pending && !pending.item) await send(); else if (queue) await runQueue(); },
       // Câu "Chưa lưu …" còn đúng ('' khi không có); người dùng bấm × thì bỏ.
       notSaved: told, forgetNotSaved: () => { unsaved = []; },
+      // Tên các ô đã hiện trên màn nhưng còn đứng sau lệnh chưa rõ kết quả ('' khi không có), để đầu sổ nói chúng chưa lưu.
+      waiting: () => (queue && unclear() ? listed(queue.items.slice(queue.index).filter(item => item !== pending?.item).map(nameOf)) : ''),
       shown: () => unseen.clear(),   // màn vừa vẽ bản sổ mới nhất
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
@@ -15779,11 +15783,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     function statusRows(data) {
       const row = (text, extra = '', kind = '') => `<div class="book-status-row${kind ? ` is-${kind}` : ''}">${statusIcon}<span>${escape(text)}</span>${extra}</div>`;
       // GIA-O-01 (B): chuỗi giá đang ghi thì báo tiến độ, không đưa nút Thử lại (bấm vào giữa lúc đang ghi không có gì để thử lại).
-      const run = api.progress?.();
+      const run = api.progress?.(), waiting = api.waiting?.();
       return (run?.running ? row(`Đang ghi giá đã dán: ${Math.min(run.done + 1, run.total)}/${run.total}…`)
         : api.saving?.() ? row('Đang lưu…', '', 'saving')   // NHAP-NHANH-01: ô đã hiện, lệnh đang ghi nền
         // Lệnh đang gửi mà sổ vẽ lại (bản hoãn của hàng đợi ghi nền) thì chưa có gì để Thử lại.
-        : api.hasPending() && !api.sending?.() ? row(pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.', '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
+        : api.hasPending() && !api.sending?.() ? row(`${pendingText || 'Chưa rõ thao tác vừa gửi đã lưu chưa.'}${waiting ? ` Chờ sau lệnh này, chưa lưu: ${waiting}.` : ''}`, '<button type="button" class="retry-command">Thử lại thao tác vừa gửi</button>', 'error') : '')
         + (data?.sheet_sync?.unavailable ? row('Không đọc được chuyến mới từ Sheet.') : '')
         + (data && data.status !== 'active' ? row('Khách chưa có số dư đầu hiệu lực. Chưa thể ghi.') : '');
     }
