@@ -550,6 +550,49 @@ test('dán ba ảnh một lúc rồi mất mạng ở ảnh đầu: hộp nói h
   await until('ảnh đầu đã lưu', () => world.images.length === 1);
 }));
 
+// Giá ở sổ còn đang ghi, dán ảnh rồi bấm Lưu ngay: ba lệnh nối đuôi nhau.
+async function priceThenPhotoThenSave(page, photo) {
+  const hold = later();
+  await page.evaluate(() => { window.saidAll = []; new MutationObserver(() => window.saidAll.push(document.querySelector('.live-notice')?.innerText ?? '')).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  await page.route('**/api/v7/trips/price', async route => { await hold.done; await route.fallback(); }, { times: 1 });
+  await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('4500000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await open(page);
+  if (photo) await page.route(isImages, photo, { times: 1 });
+  await paste(page, 'red');
+  await box(page).locator('.receipt-amount').fill('9000000');
+  await save(page);
+  hold.release();
+}
+
+test('giá, ảnh và phiếu gửi sát nhau: chờ nhau rồi lưu đủ cả ba, không báo oan là chưa rõ kết quả', async () => withPage(async ({ page, world }) => {
+  await priceThenPhotoThenSave(page);
+  await gone(page);
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+  assert.deepEqual(sent(world).map(([path]) => path).toSorted(), ['receipts/images', 'receipts/meta', 'trips/price']);
+  assert.doesNotMatch(await page.evaluate(() => window.saidAll.join(' | ')), /chưa lưu|chưa rõ|dán lại/, 'không câu nào nói oan là ảnh hay phiếu chưa lưu');
+}));
+
+test('đang chờ để lưu phiếu mà ảnh đi trước mất mạng: hộp mời Thử lại, chưa gửi phiếu, số đã gõ còn nguyên', async () => withPage(async ({ page, world }) => {
+  const retry = box(page).locator('.entry-retry');
+  await priceThenPhotoThenSave(page, route => route.abort('connectionreset'));
+  await retry.waitFor();
+  assert.equal(await focused(retry), true);
+  assert.equal(await box(page).locator('.receipt-amount').inputValue(), '9.000.000');
+  assert.deepEqual(sent(world).map(([path]) => path), ['trips/price']);
+  await retry.click();
+  await until('ảnh đã lưu', () => world.images.length === 1);
+  await settled(page);
+  await save(page);
+  await gone(page);
+  await settled(page);
+  assert.equal(world.receipts[0].amount_vnd, '9000000');
+}));
+
 test('đang gõ số lúc Thử lại chạy xong: con trỏ ở yên, Enter lưu đúng số đã gõ hết', async () => withPage(async ({ page, world }) => {
   const dialog = box(page), amount = dialog.locator('.receipt-amount'), hold = later();
   await page.route(isImages, route => route.abort('connectionreset'), { times: 1 });

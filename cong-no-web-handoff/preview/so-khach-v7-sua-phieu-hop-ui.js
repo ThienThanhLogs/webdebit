@@ -70,6 +70,7 @@
   // Lệnh khác (thường là ảnh vừa dán) mất mạng lúc hộp đang mở: câu báo và Thử lại ở đầu sổ nằm sau hộp, nên hộp có của mình.
   const stuck = () => api.hasPending() && !api.sending() && !api.progress()?.running;
   const tellStuck = (first = '') => { if (state === 'form' && stuck()) $('.entry-error').innerHTML = `${first}Ảnh hay thao tác vừa gửi chưa rõ đã lưu chưa (mất kết nối). Bấm Thử lại trước rồi làm tiếp. ${RETRY}`; };
+  const offerRetry = () => { tellStuck(); $('.entry-retry').focus(); };
   const focusActions = () => ($('.receipt-save').disabled ? $('.entry-actions .edit-close') : $('.receipt-save')).focus();
   // Câu mời Thử lại còn đúng khi gõ tiếp, nên ở lại; các câu khác tắt.
   function clearErrors() { for (const node of box.querySelectorAll('.cell-error')) if (!node.querySelector('.entry-retry')) node.textContent = ''; }
@@ -139,14 +140,16 @@
     if (!Object.keys(diff).length) return;
     if (ask(diff)) return;
     if (!api.snapshot()) { error(UNREAD); return; }
-    if (stuck()) { tellStuck(); $('.entry-retry').focus(); return; }
+    if (stuck()) { offerRetry(); return; }
     if (api.hasPending()) { error('Còn thao tác khác chưa xong. Chờ xong rồi bấm Lưu.'); return; }
     const sent = { box, before: base, diff }, button = $('.receipt-save');
     lock('sending');
     const slow = setTimeout(() => { button.textContent = 'Đang lưu…'; }, 500);
     let key;
     try {
-      while (api.saving()) await api.settle();   // ô ở sổ còn đang ghi: chờ cả lệnh đứng trước hàng đợi, không chỉ hàng đợi
+      // Ô ở sổ còn đang ghi, ảnh vừa dán chen vào trước: chờ hết. Không có await nào giữa lần hỏi cuối và lúc gửi, nên không ai chen được nữa.
+      while (api.saving() || api.sending()) await api.settle();
+      if (stuck()) { lock('form'); offerRetry(); return; }
       if (rebase()) { review(); return; }
       const sending = api.submit('receiptMeta', { pid: base.pid, ...diff });
       key = api.pendingKey();

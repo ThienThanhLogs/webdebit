@@ -172,33 +172,37 @@
       let item;
       try { item = await prepare(file); } catch (error) { showNotice(CongNoNet.messageOf(error)); return; }
       URL.revokeObjectURL(item.url);
-      if (api.hasPending()) await api.settle();   // đang ghi lệnh khác (vừa bấm Lưu rồi dán ảnh): chờ xong rồi gửi
-      if (api.hasPending()) { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
-      const done = await send(pid, item);
-      if (!done) {
-        const lostLink = api.hasPending(), unsent = lostLink && rest ? `${rest} ảnh dán cùng lúc chưa gửi, dán lại sau. ` : '';
+      const { status, result } = await send(pid, item);
+      if (status === 'blocked') { showNotice(`Ảnh chưa đính vào phiếu ${pid}: còn thao tác chưa rõ kết quả. Bấm Thử lại rồi dán lại ảnh.`); ctx.editImages?.('Ảnh vừa dán chưa đính. '); return; }
+      if (status !== 'saved') {
+        const lostLink = status === 'unknown', unsent = lostLink && rest ? `${rest} ảnh dán cùng lúc chưa gửi, dán lại sau. ` : '';
         if (unsent) showNotice(`${unsent}Ảnh trước đó chưa rõ đã lưu chưa.`);
         ctx.editImages?.(unsent);   // mất mạng: hộp Sửa phiếu thu mời Thử lại
         if (lostLink) return;
         refused.hashes.add(item.sha256);
-        if (!rest && refused.hashes.size > 1) showNotice(`${api.lastOutcome()?.result?.message ?? live.stale} Còn ${refused.hashes.size} ảnh vừa dán chưa lưu, dán lại các ảnh đó.`);
+        if (!rest && refused.hashes.size > 1) showNotice(`${status === 'stale' ? live.stale : result?.message ?? 'Không lưu được ảnh.'} Còn ${refused.hashes.size} ảnh vừa dán chưa lưu, dán lại các ảnh đó.`);
         continue;
       }
       refused.hashes.delete(item.sha256);
       const lost = refused.hashes.size;
       if (!rest) refused.hashes.clear();   // câu của ảnh giữa chừng bị câu của ảnh sau thay ngay, nên nhắc tới ảnh cuối
-      showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, done.duplicates?.length && matchText(done.duplicates)].filter(Boolean).join(' '));
+      showNotice([`Đã đính ảnh vào phiếu ${pid}.`, lost && `${lost} ảnh dán trước đó chưa lưu, dán lại ảnh đó.`, result.duplicates?.length && matchText(result.duplicates)].filter(Boolean).join(' '));
       // Đang sửa đúng phiếu này trên máy tính: mở ảnh cạnh ô gõ để nhìn mà sửa, như lúc ghi phiếu mới.
       if (ctx.editing()?.pid === pid && !narrow()) { await loadList(); view = { pid, index: (saved.get(pid)?.length ?? 1) - 1, zoom: 0 }; renderView(); }
     }
   }
-  // Một lệnh đính ảnh; trả kết quả server khi đã lưu, null khi lỗi (submit đã hiện câu lỗi). Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ
-  // mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán lại thì dễ mất ảnh.
+  // Một lệnh đính ảnh; trả { status, result } của đúng lệnh đó: saved | error, stale (submit đã hiện câu lỗi) | unknown (mất mạng) | blocked
+  // (chưa gửi, vì lệnh khác chưa rõ kết quả). Đọc theo khóa, không theo lệnh gần nhất: phiếu vừa bấm Lưu có thể đi ngay sau ảnh.
+  // Sổ vừa đổi ở nơi khác thì gửi lại một lần trên sổ mới đọc: ảnh không đổi số tiền nào nên không có gì để người dùng xem lại, mà bắt dán
+  // lại thì dễ mất ảnh.
   async function send(pid, item, again = true) {
-    await submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 });
-    const outcome = api.lastOutcome();
-    if (outcome?.status === 'stale' && again && api.snapshot()) { window.CongNoThongBao?.hide(); return send(pid, item, false); }
-    return outcome?.status === 'saved' ? outcome.result : null;
+    while (api.saving() || api.sending() || api.progress()?.running) await api.settle();   // đang ghi lệnh khác: chờ xong rồi gửi
+    if (api.hasPending()) return { status: 'blocked' };
+    const sending = submit('imageAttach', { pid, content_type: item.type, data_base64: item.b64 }), key = api.pendingKey();
+    await sending;
+    const outcome = key ? api.outcomeOf(key) ?? { status: 'unknown' } : { status: 'error' };
+    if (outcome.status === 'stale' && again && api.snapshot()) { window.CongNoThongBao?.hide(); return send(pid, item, false); }
+    return outcome;
   }
 
   // Ghi phiếu xong (so-khach-v7-entry-ui.js gọi): đính lần lượt các ảnh đã dán ở khung nhập; trả một câu cho băng kết quả.
@@ -212,11 +216,11 @@
     let stored = 0;
     const warnings = [];
     for (const item of list) {
-      const done = await send(pid, item);
+      const { status, result } = await send(pid, item);
       URL.revokeObjectURL(item.url);
-      if (!done) break;
+      if (status !== 'saved') break;
       stored += 1;
-      if (done.duplicates?.length) warnings.push(matchText(done.duplicates));
+      if (result.duplicates?.length) warnings.push(matchText(result.duplicates));
     }
     renderView();
     const missing = list.length - stored;
