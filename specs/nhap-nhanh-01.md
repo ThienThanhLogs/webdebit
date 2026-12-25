@@ -60,7 +60,7 @@ Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete
 - [x] Trình duyệt: mất mạng ở lệnh giữa thì có nút Thử lại; bấm thì ghi nốt, không trùng lệnh.
 - [x] Trình duyệt: Debit note mở trong lúc đang lưu thì ra số sau khi lưu (`test-so-khach-v7-go-la-sua-browser.js`, từ #421, nay chạy qua hàng đợi).
 - [x] Trình duyệt: ghi phiếu thu trong lúc hàng đợi còn lệnh thì chờ hàng đợi xong rồi gửi, không báo "chưa rõ kết quả".
-- [x] Trình duyệt và unit (`test-so-khach-v7-hang-doi-mat-so-browser.js`, `test-so-khach-v7-hang-doi-ghi-nen.js`): các luật của `HANG-DOI-GIU-SO-01`, thêm mất mạng giữa chừng, bấm Thử lại hai lần, đóng trang lúc còn ô chờ, giá gõ lúc phụ phí cùng chuyến đang ghi. Luật 6 ở `test-so-khach-v7-tra-loi-giu-o-browser.js`: năm lệnh ghi xong lúc đang gõ dở bảy loại ô.
+- [x] Trình duyệt và unit (`test-so-khach-v7-hang-doi-mat-so-browser.js`, `test-so-khach-v7-hang-doi-ghi-nen.js`): các luật của `HANG-DOI-GIU-SO-01`, thêm mất mạng giữa chừng, bấm Thử lại hai lần, đóng trang lúc còn ô chờ, giá gõ lúc phụ phí cùng chuyến đang ghi. Luật 6 ở `test-so-khach-v7-tra-loi-giu-o-browser.js`: năm lệnh ghi xong lúc đang gõ dở bảy loại ô; câu hỏi chuyển tháng, giá lạ còn mở lúc sổ về; người khác đổi, xóa đúng chuyến đang hỏi.
 - [ ] `npm run check` xanh. Đo lại trên `hao` sau triển khai: thời gian từ Enter tới khi ô hiện số mới.
 
 ## Sửa mất hàng đợi khi rời trang (1/12/2026)

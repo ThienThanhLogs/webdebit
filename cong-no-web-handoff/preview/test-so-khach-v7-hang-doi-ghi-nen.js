@@ -5,18 +5,18 @@ const assert = require('node:assert/strict');
 const { create, idle } = require('./so-khach-v7-api.js');
 
 const reply = (status, body) => ({ ok: status === 200, json: async () => body });
-const ledger = (version, trips = [], legacy_rows = []) => ({ status: 'active', customer_id: 7, version, months: [], trips, legacy_rows, total_outstanding_vnd: '10' });
+const ledger = (version, trips = [], legacy_rows = [], receipts = []) => ({ status: 'active', receipts, customer_id: 7, version, months: [], trips, legacy_rows, total_outstanding_vnd: '10' });
 // `answers`: câu trả lời cho từng lệnh POST theo thứ tự; sổ giả lên version theo câu trả lời nhận. `gate`: slow là đọc sổ ngay nhưng trả
 // về khi test gọi waiting[i](), hold là chưa đọc sổ tới khi free(), down: lượt đọc lỗi, version, trips và legacy: sổ giả đang có.
 let free = () => {};
 afterEach(() => free());   // test đỏ giữa chừng thì lượt đọc còn giữ làm idle() của test sau chờ mãi
-function world(answers) {
+function world(answers, onSnapshot) {
   const posts = [], notices = [], waiting = [], gate = { hold: false, slow: false, down: false, version: 1, trips: [], legacy: [], waiting };
   const wait = () => new Promise(resolve => waiting.push(resolve));
   free = () => { gate.hold = gate.slow = false; waiting.splice(0).forEach(done => done()); };
   const urls = [], pauses = [];
   let keys = 0;
-  const api = create({ customerId: 7, key: () => `j1-key-${keys++}`, onNotice: text => notices.push(text), pause: async ms => { pauses.push(ms); },
+  const api = create({ customerId: 7, onSnapshot, key: () => `j1-key-${keys++}`, onNotice: text => notices.push(text), pause: async ms => { pauses.push(ms); },
     fetcher: async (url, options) => {
       if (options?.method === 'POST') {
         urls.push(url);
@@ -25,10 +25,10 @@ function world(answers) {
         if (answer.ok) gate.version = (await answer.json()).version ?? gate.version + 1;
         return answer;
       }
-      const early = ledger(gate.version, gate.trips, gate.legacy);
+      const early = ledger(gate.version, gate.trips, gate.legacy, gate.receipts);
       if (gate.slow) { await wait(); return reply(200, early); }
       if (gate.hold) await wait();
-      return gate.down ? reply(503, { error: 'UNAVAILABLE' }) : reply(200, ledger(gate.version, gate.trips, gate.legacy));
+      return gate.down ? reply(503, { error: 'UNAVAILABLE' }) : reply(200, ledger(gate.version, gate.trips, gate.legacy, gate.receipts));
     } });
   return { api, posts, notices, gate, urls, pauses };
 }
@@ -574,4 +574,74 @@ for (const [name, target, action, fields, left] of [
   await w.api.quick('feeSet', { target, fee_type_id: 1, amount_vnd: '3' }, { label: 'Neo' });
   await w.api.submit(action, fields);
   assert.equal(w.api.notSaved(), left ? 'Chưa lưu Neo (3 đ): Tháng đã khóa.' : '');
+});
+
+// Hộp Sửa phiếu thu chờ bằng `while (api.saving()) await api.queueDone();`: queueDone chỉ xong khi saving() đã tắt, không thì vòng đó quay mãi
+// không nghỉ và trang đứng. Lệnh kia vừa bị từ chối, sổ còn đang đọc lại: có hàng đợi mà chưa ai chạy nó.
+test('queueDone chỉ xong khi saving() đã tắt, kể cả lúc hàng đợi có ô mà chưa chạy', async () => {
+  const w = world([staleAnswer, ok(10)]);
+  w.gate.trips = two;
+  await w.api.read();
+  const main = adjust(w.api), typed = cell(w.api, 1, 'A');
+  Object.assign(w.gate, { version: 9, hold: true });
+  await tick();
+  assert.deepEqual([w.api.saving(), w.api.hasPending(), w.posts.length], [true, false, 1], 'có hàng đợi, chưa chạy');
+  let done = false;
+  const waiting = w.api.queueDone().then(() => { done = true; });
+  await tick();
+  assert.equal(done, false, 'còn đang lưu mà đã báo xong');
+  free();
+  await waiting;
+  assert.deepEqual([w.api.saving(), (await typed).status, w.posts.length], [false, 'saved', 2]);
+  await main;
+  await w.api.queueDone();   // không có gì để chờ thì xong ngay
+});
+
+// Lệnh ghi thẳng lên một ô (chuyển chuyến sang tháng khác, Hoàn tác) sau khi ô trước vừa ghi xong: sổ đọc về kèm số người khác vừa đổi ở đúng ô đó.
+const moveDate = (api, trip_id, value) => api.submit('tripInfo', { trip_id, field: 'event_date', value });
+const dated = day => ({ id: 1, container: 'DEMU0000001', event_date: `2026-09-${day}` });
+test('chuyển ngày chuyến lúc ô khác còn đang lưu, người khác đổi đúng ngày đó: không ghi đè, câu báo giữ ngày đã gõ', async () => {
+  const hold = later(), w = world([hold.then(ok(2))]);
+  w.gate.trips = [dated('17')];
+  await w.api.read();
+  const first = cell(w.api, 2, 'A'), move = moveDate(w.api, 1, '2026-08-20');
+  w.gate.trips = [dated('28')];
+  hold.open();
+  await Promise.all([first, move]);
+  assert.deepEqual([w.posts.length, w.api.lastOutcome().status], [1, 'stale']);
+  assert.match(w.notices.at(-1), /Chưa lưu ô ngày của chuyến DEMU0000001 \(20\/08\/2026\)/);
+});
+test('chuyển ngày chuyến lúc ô khác còn đang lưu, không ai đổi ngày đó: vẫn ghi', async () => {
+  const w = world([ok(2), ok(3)]);
+  w.gate.trips = [dated('17')];
+  await w.api.read();
+  await Promise.all([cell(w.api, 2, 'A'), moveDate(w.api, 1, '2026-08-20')]);
+  assert.deepEqual([w.posts.length, w.api.lastOutcome().status, w.api.notSaved()], [2, 'saved', '']);
+});
+// Lệnh điều chỉnh vừa ghi xong thì người khác đổi sổ: lượt đọc lại đem về bản mới hơn.
+async function adjustThenOther(w, change) {
+  w.gate.hold = true;
+  const main = adjust(w.api);
+  await tick();
+  Object.assign(w.gate, { version: 3, ...change });
+  free();
+  await main;
+}
+test('chuyển ngày dòng sổ gốc mà người khác vừa đổi, màn chưa vẽ: không ghi đè', async () => {
+  const old = day => [{ id: 21, current: { container: 'OLDU0000001', event_date: `2026-09-${day}` } }], w = world([ok(2)], () => true);   // true: đang gõ dở nên hoãn vẽ
+  w.gate.legacy = old('02');
+  await w.api.read();
+  await adjustThenOther(w, { legacy: old('09') });
+  await w.api.submit('legacyEdit', { legacy_row_id: 21, field: 'event_date', value: '2026-08-20' });
+  assert.deepEqual([w.posts.length, w.api.lastOutcome().status], [1, 'stale']);
+  assert.match(w.api.notSaved(), /^Chưa lưu ô ngày của dòng OLDU0000001 \(20\/08\/2026\)/);
+});
+// Hộp Sửa phiếu thu tự so phiếu với bản mới rồi hỏi "Vẫn lưu đè": người dùng đã tích thì lệnh phải đi.
+test('sửa phiếu mà người khác vừa đổi, màn chưa vẽ: hàng đợi không chặn hộp Sửa phiếu', async () => {
+  const w = world([ok(2), ok(4)], () => true);
+  w.gate.receipts = [{ pid: 'PH-001', date: '2026-09-10' }];
+  await w.api.read();
+  await adjustThenOther(w, { receipts: [{ pid: 'PH-001', date: '2026-09-12' }] });
+  await w.api.submit('receiptMeta', { pid: 'PH-001', date: '2026-09-15' });
+  assert.deepEqual([w.posts.length, w.api.lastOutcome().status], [2, 'saved']);
 });

@@ -74,7 +74,7 @@
       list.insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="move-ask"><td colspan="${spanOf(cell.closest('tr'))}">`
         + `Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}? `
         + `<button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang ${to}</button></td></tr></tbody>`);
-      ask = list.nextElementSibling;
+      ask = Object.assign(list.nextElementSibling, { askedCell: cell });   // sổ vẽ lại thì dời cả ô lẫn câu hỏi sang bảng mới
       const no = ask.querySelector('.move-no');
       // Dải này hiện ngay dưới con trỏ khi rời ô bằng chuột: bấm lại chỗ cũ không phải câu trả lời, như câu hỏi về giá.
       window.SoKhachV7AskPrice.answers(ask, { no, yes: ask.querySelector('.move-yes'),

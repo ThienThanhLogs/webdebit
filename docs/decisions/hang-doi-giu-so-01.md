@@ -36,6 +36,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
 - Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
 - Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
+- Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
+  biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu …" giữ chữ đã gõ.
+- Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
+  "Vẫn lưu đè" ([`SUA-PHIEU-01`](sua-phieu-01.md)), hàng đợi không chặn thêm.
 - Chuyến vừa đổi ngày sang tháng khác mà người dùng đang gõ ô khác thì màn không nhảy sang tháng kia; dòng mờ ở tháng cũ có nút Xem.
 
 ## Lý do
@@ -56,6 +60,8 @@ người dùng xem ở máy rồi đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-di
 
 - Lệnh đang chờ mà các ô trước đều lưu được, nhưng người khác đổi sổ ngay sau ô cuối, thì vẫn gửi trên sổ vừa đọc lại.
 - `DB_UNAVAILABLE` lúc ghi nền vẫn được coi là "chưa lưu", dù hiếm khi máy chủ có thể đã ghi.
+- Lệnh đã mất trả lời một lần, Thử lại gặp `DB_UNAVAILABLE` hay lỗi 500 thì cũng bị coi là "chưa lưu", nên ghi lại được lần hai (bản đang chạy cũng vậy).
+  Đụng tiền: chờ người dùng xem nguyên nhân gốc rồi mới sửa ([`SUA-LOI-01`](sua-loi-01.md) (2)).
 - Ô trước lưu xong, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở: ô đó vẫn gửi và ghi đè. Để việc riêng "người khác đổi lúc đang gõ".
 
 - [ ] Kiểm lại 2027-01-08: đếm trong log API (chỉ đọc) số câu "Chưa lưu …" và "Sổ đang bận …" từ ngày lên web, hỏi người nhập còn lần nào mất số không.
