@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lưới an toàn trên PostgreSQL 18.6 dùng một lần (LUOI-AN-TOAN-01, specs/v7-luoi-an-toan.md).
+"""Lưới an toàn trên PostgreSQL dùng một lần (LUOI-AN-TOAN-01, specs/v7-luoi-an-toan.md).
 
 Sổ giả sạch qua nhiều lệnh ghi thật (hàm `sokhach.*` như API gọi) thì không báo gì; mỗi phép kiểm có một vi phạm cố ý làm nó đỏ,
 rồi chấp nhận thì hết. Hàm được gọi bằng role `v7_app` qua adapter thật (`Psql`, `read_only=True`) và so như máy canh

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Schema `doixe` (đội xe đợt 1, CHI-PHI-XE-01, specs/chi-phi-xe-01.md) trên PostgreSQL 18.6 dùng một lần.
+"""Schema `doixe` (đội xe đợt 1, CHI-PHI-XE-01, specs/chi-phi-xe-01.md) trên PostgreSQL dùng một lần.
 
 Dựng DB như harness V7 (`pg_v7_harness.disposable_database`), chạy migration đội xe hai lượt, nạp danh mục giả rồi gọi thật
 từng hàm `doixe.*` như API gọi: lưu chặng (lỗi theo dòng, trùng, ngày tương lai, nối chuyến khách), sửa ô (ghi đè, dòng điều
