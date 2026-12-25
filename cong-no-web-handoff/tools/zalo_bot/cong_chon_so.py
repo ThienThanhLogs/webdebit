@@ -11,12 +11,11 @@ from .tra_truoc import IMAGE
 
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu",
                             "chi_tiet_viec", "so_cont_khach"})
-# Kết quả không có tiền của khách nào, nên còn tên chưa rõ vẫn giữ: các sổ để hỏi lại, tiền của tài xế, ai làm gì, tài liệu, việc làm web, ảnh người hỏi gửi. Công cụ
+# Kết quả không có số tiền nào của web, nên còn tên chưa rõ vẫn giữ: các sổ để hỏi lại, ai làm gì, tài liệu, việc làm web, ảnh người hỏi gửi. Công cụ
 # khác, kể cả thêm sau này, chỉ giữ khi là của một sổ đã chắc.
-OPEN = frozenset({"tim_khach", "doi_xe", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay", "nhat_ky_web",
+OPEN = frozenset({"tim_khach", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay", "nhat_ky_web",
                   "viec_web", "nguoi_dung_web", IMAGE})
-APART = frozenset({IMAGE, "doi_xe"})   # trong đó, kết quả có số tiền đi với tên của chính nó: người chuyển trong ảnh, tài xế
-COMPANY = frozenset({"tong_thang", "cong_no_bang_ke_vnd"})   # số của cả công ty nằm trong kết quả được giữ: `bang_thu` theo khách, đội xe
+COMPANY = frozenset({"tong_thang"})   # số của cả công ty nằm trong kết quả của một khách (`bang_thu`)
 LEDGER_KEYS = ("khach_id", "customer_id", "book_id")
 STAMP = ("trang", "link", "du_lieu_luc", "as_of")
 CLOSED = "da_dong"   # khóa của một kết quả đã đóng; `anh_bang` không vẽ lại từ bản tra gốc
@@ -27,7 +26,7 @@ class BookGate:
     """F2: `tim_khach` chưa chắc sổ nào (`can_chon`), kể cả không ra sổ nào, thì công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc hay sổ
     người hỏi gõ mã; sổ đã đưa ra để hỏi thì chặn tới hết câu, thà hỏi thừa một lần. Tên sổ có trong câu hỏi không đủ để mở sổ: có sổ Tuấn dừa mà hỏi "Tuấn chuối" là hỏi khách khác (người dùng chốt 26/12/2026).
 
-    Còn một tên khách chưa rõ (`lost`) thì `keep` đóng mọi kết quả không phải của sổ đã chắc: danh sách nợ, Bảng thu, cả số tổng của công ty, kể cả kết quả
+    Còn một tên khách chưa rõ (`lost`) thì `keep` đóng mọi kết quả không phải của sổ đã chắc: danh sách nợ, Bảng thu, tiền của tài xế, cả số tổng của công ty, kể cả kết quả
     tra trước lần tìm đó. Đóng cả kết quả chứ không bỏ từng dòng, nên chỗ trống, số gõ tay, dòng máy in, ảnh, màn, màn đã ghim và phiếu nháp không còn đường
     nào tới số của khách khác; màn, phiếu, nút mở làm trước lần tìm đó thì `model.still_open` soát lại lúc gửi."""
 
@@ -138,16 +137,12 @@ class BookGate:
             return was_shut   # phép tính làm trước lần tìm chưa ra cộng từ số nay đã đóng
         return name in OPEN or any(self._chosen(result[key]) for key in LEDGER_KEYS if type(result.get(key)) is int)
 
-    def missing(self, results: list[dict], recipe: list[tuple[str, dict]]) -> dict[str, set[str]]:
-        """Tên người hỏi nói mà tới lúc trả lời vẫn chưa ra: không lần tìm nào khác ra chắc tên đó, cũng không phải mã sổ hay tài xế đã tra.
+    def missing(self, results: list[dict]) -> dict[str, set[str]]:
+        """Tên người hỏi nói mà tới lúc trả lời vẫn chưa ra: không lần tìm nào khác ra chắc tên đó, cũng không phải sổ người hỏi gõ mã.
         Kèm các chữ để nhận ra tên đó trong câu trả lời, không tính chữ của tên đã ra: rỗng khi trùng cả ("907 chuối" cạnh "907 sầu riêng")."""
-        seen = []
-        for (made, _given), result in zip(recipe, results, strict=False):
-            ident = result.get("khach_id")
-            if ident is not None and made not in OPEN and self._chosen(ident):
-                seen.append({str(ident), *ten_khach.words(result.get("ten"))})
-            elif made == "doi_xe":
-                seen.append(set(chon_so.tokens(" ".join(ten_chua_ra.strings(result)))))
+        goods = {row.get("khach_id"): row.get("mat_hang") for result in results for row in result.get("khach") or [] if isinstance(row, dict)}   # tên sổ thường không ghi mặt hàng
+        seen = [{str(result["khach_id"]), *ten_khach.words(f"{result.get('ten')} {goods.get(result['khach_id']) or ''}")}
+                for result in results if "khach_id" in result and self._chosen(result["khach_id"])]
         out, clear = {}, self._clear(results)
         for name in self.lost:
             own = ten_khach.own_words(name)
@@ -157,12 +152,12 @@ class BookGate:
 
     def unfound(self, text: str, results: list[dict], recipe: list[tuple[str, dict]]) -> list[str]:
         """Lỗi của câu trả lời đã điền khi còn tên chưa ra (`ten_chua_ra`)."""
-        apart = [result for (made, _given), result in zip(recipe, results, strict=False) if made in APART]
-        return ten_chua_ra.check(text, self.missing(results, recipe), self._clear(results), apart)
+        pictures = [result for (made, _given), result in zip(recipe, results, strict=False) if made == IMAGE]
+        return ten_chua_ra.check(text, self.missing(results), self._clear(results), pictures)
 
-    def misnamed(self, screen: dict, results: list[dict], recipe: list[tuple[str, dict]]) -> bool:
+    def misnamed(self, screen: dict, results: list[dict]) -> bool:
         """Màn mang tên chưa ra: số trên màn là của khách đã rõ, đặt dưới tên đó thì đọc thành của tên đó."""
-        return ten_chua_ra.named(screen, self.missing(results, recipe), self._clear(results))
+        return ten_chua_ra.named(screen, self.missing(results), self._clear(results))
 
     def _clear(self, results: list[dict]) -> list[set[str]]:
         """Chữ của tên các sổ đã chắc: tên đã tìm ra, và tên ở kết quả của sổ người hỏi gõ mã."""

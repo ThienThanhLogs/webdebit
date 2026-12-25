@@ -138,6 +138,51 @@ class ContainerTest(base.Case):
                     self.assertIn("KHACH A2, 3.300.000 đ", out.body)
 
 
+class FleetTest(base.Case):
+    """Phiên review vòng năm, 26/12/2026: tiền của tài xế là số ngoài sổ khách, nên cũng đóng khi còn tên khách chưa rõ. Trước đó tên khách ghép từ hai tài xế, hay trùng một bãi hạ, bị coi
+    là đã tra ra. 1.194 câu thật có một câu vừa tra đội xe vừa tìm khách."""
+
+    def test_the_drivers_money_does_not_answer_for_an_unclear_customer(self):
+        fleet = {**DATA["/api/v7/doixe?thang=2026-11-01"], "nguoi": [{"id": 3, "ten": "Tài xế Hùng", "vai": "tai_xe", "so_du_vnd": "5000"}, {"id": 5, "ten": "Tài xế Sơn", "vai": "tai_xe", "so_du_vnd": "6000"}]}
+        leg = {"id": 1, "ngay": "2026-11-03", "container": "MAUU7654321", "loai": "hang", "noi_lay": "KHO GIA", "noi_ha": "BAI LOLO MAN", "tong_vnd": "420000"}
+        one = {"nguoi": {"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe"}, "so_du_vnd": "5000", "chang": [leg], "ung": [], "dot": []}
+        everyone, driver = ("doi_xe", {}), ("doi_xe", {"loai": "nguoi", "id": 3, "thang": "2026-11"})
+        paths = {f"/api/v7/doixe/so?{query}": one for query in ("loai=nguoi&id=3&thang=2026-11-01", "id=3&loai=nguoi&thang=2026-11-01")}
+        with mock.patch.dict(DATA, {"/api/v7/doixe?thang=2026-11-01": fleet, **paths}):
+            for question, name, call, cell in (("hùng sơn còn nợ bao nhiêu", "hùng sơn", everyone, "tai_xe.0.so_du_vnd"), ("lolo man con no bao nhieu", "lolo man", driver, "so_du_vnd"),
+                                               ("lolo man con no bao nhieu", "lolo man", driver, "chang.0.tong_vnd"), ("zorbax con no bao nhieu", "zorbax", everyone, "cong_no_bang_ke_vnd")):
+                search = ("tim_khach", {"ten": name})
+                for calls, at in (((search, call), 2), ((call, search), 1)):
+                    for said in (f"{name.title()} còn nợ {{t{at}.{cell}}}.", f"{name.title()} ứng {{t{at}.{cell}}}. Cho biết mã HTH."):
+                        for who, out in self.both(question, *calls, said=said):
+                            with self.subTest(who, said=said):
+                                self.assertEqual(out.body, base.AGAIN)
+
+    def test_a_driver_question_is_answered(self):
+        for who, out in self.both("tài xế tư ứng bao nhiêu", ("doi_xe", {}), said="Tài xế Tư còn {t1.tai_xe.0.so_du_vnd}."):
+            with self.subTest(who):
+                self.assertEqual(out.body.splitlines()[0], "Tài xế Tư còn 5.000 đ.")
+
+
+class TypedBookAnswerTest(base.Case):
+    def test_the_book_number_answers_for_the_name_searched_again(self):
+        """Bot hỏi "mã 7 hay mã 8", người hỏi đáp "sổ 7", model tìm lại tên cũ: sổ 7 là câu trả lời, kể cả khi tên sổ không ghi mặt hàng."""
+        books = [{"id": 7, "name": "HTH907", "status": "active", "commodity": "Chuối"}, {"id": 8, "name": "HTH907 CANG", "status": "active", "commodity": "Chuối"}, {"id": 9, "name": "HTH907 BO", "status": "active", "commodity": "Sầu riêng"}]
+        history = (("907 chuối nợ bao nhiêu", "Có 2 sổ: HTH907 (mã 7), HTH907 CANG (mã 8). Bạn hỏi sổ nào?"),)
+        with mock.patch.dict(DATA, {"/api/v7/customers": {"customers": books}}):
+            for question, book, kept in (("sổ 7", 7, True), ("sổ 9", 9, False)):   # sổ 9 là sầu riêng, chưa phải "907 chuối"
+                for who, out in self.both(question, ("tim_khach", {"ten": "907 chuối"}), debt(book), said="{t2.ten} còn nợ {t2.no_vnd}.", history=history):
+                    with self.subTest(who, question=question):
+                        self.assertEqual(out.body.startswith("HTH907"), kept, out.body)
+
+
+    def test_a_suggested_book_does_not_answer_for_the_name(self):
+        gate = model.BookGate("907 chuối nợ bao nhiêu")
+        gate.asked_name({"ten": "907 chuối"}, [])
+        gate.seen("tim_khach", {"khach": [{"khach_id": 7, "ten": "907 CHUOI"}, {"khach_id": 8, "ten": "907 CHUOI CANG"}], "can_chon": True})
+        self.assertEqual(list(gate.missing([{"khach_id": 7, "ten": "907 CHUOI"}])), ["907 chuối"])
+
+
 class SaidWithoutAnAmountTest(base.Case):
     def test_an_unclear_customer_is_not_said_to_owe_nothing(self):
         """Kết quả đã đóng nên không còn số nào để soát, nhưng "Zorbax đã trả hết" vẫn là nói về nợ của một khách chưa rõ."""
@@ -223,13 +268,6 @@ class ScreenTest(base.Case):
                 with self.subTest(name, title=title):
                     self.assertIsNone(out.man)
 
-    def test_a_screen_named_after_a_driver_is_kept(self):
-        """"Tư" không phải khách nhưng là tài xế đã tra ra: màn mang tên đó là đúng."""
-        screen = ("dung_man", {"loai": "the_so", "tieu_de": "Tài xế Tư", "o": [{"cho": "t2.tai_xe.0.so_du_vnd", "nhan": "Còn giữ"}]})
-        for name, out in self.both("tài xế tư ứng bao nhiêu", ("tim_khach", {"ten": "tư"}), ("doi_xe", {}), screen, said="Tài xế Tư còn {t2.tai_xe.0.so_du_vnd}."):
-            with self.subTest(name):
-                self.assertIsNotNone(out.man)
-
     def test_one_code_with_two_goods_on_a_screen(self):
         gate, results, recipe = model.BookGate("907 sầu riêng và 907 chuối nợ bao nhiêu"), [], []
         for ten, found in (("907 sầu riêng", {"khach": [{"khach_id": 5, "ten": "HTH907 SAU RIENG"}], "can_chon": False}), ("907 chuối", {"khach": [], "can_chon": True})):
@@ -239,7 +277,7 @@ class ScreenTest(base.Case):
         for title, kept in (("907 sầu riêng", True), ("907 chuối", False)):
             made = ("dung_man", {"loai": "the_so", "tieu_de": title, "o": [{"cho": "t3.no_vnd", "nhan": "Còn nợ"}]})
             with self.subTest(title):
-                self.assertEqual(model.still_open(gate, results, {"tieu_de": title}, made[1], [], [], recipe)[0] is not None, kept)
+                self.assertEqual(model.still_open(gate, results, {"tieu_de": title}, made[1], [], [])[0] is not None, kept)
 
     def test_a_screen_of_the_certain_customer_can_still_be_pinned(self):
         screen = ("dung_man", {"loai": "the_so", "tieu_de": "Nợ", "o": [{"cho": "t2.no_vnd", "nhan": "Còn nợ"}]})
@@ -254,7 +292,7 @@ class ToolListTest(unittest.TestCase):
     def test_every_tool_that_stays_open_carries_no_money_of_a_customer(self):
         """Công cụ mới mặc định đóng; chỉ các công cụ này được giữ khi còn tên chưa rõ. Thêm vào đây thì phải xem nó có tiền của khách không."""
         names = {tool.name for tool in tools.TOOLS}
-        self.assertEqual(cong_chon_so.OPEN & names, {"tim_khach", "doi_xe", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay",
+        self.assertEqual(cong_chon_so.OPEN & names, {"tim_khach", "viec_da_lam", "lan_cuoi_noi_chuyen", "khoang_thoi_gian", "tra_tai_lieu", "loai_phu_phi", "may_chay",
                                                      "nhat_ky_web", "viec_web", "nguoi_dung_web"})
 
 

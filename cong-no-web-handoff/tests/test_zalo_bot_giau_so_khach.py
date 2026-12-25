@@ -199,7 +199,7 @@ class HiddenTests(Case):
                     gate.asked_name({"ten": ten}, [])
                     gate.seen("tim_khach", result)
                 self.assertTrue(gate.shut)
-                self.assertEqual(list(gate.missing([], [])), [name])
+                self.assertEqual(list(gate.missing([])), [name])
         lost = ("tim_khach", {"ten": "Tuấn"})
         for question, calls, said in (("Tuấn còn nợ bao nhiêu", (lost, LIST), "{t2.khach.0.ten} còn nợ {t2.khach.0.no_vnd}."),
                                       ("Tuấn còn nợ bao nhiêu", (lost, ("tong_quan", {})), "Tuấn còn nợ {t2.tong_no_vnd}."),
@@ -223,7 +223,7 @@ class HiddenTests(Case):
                         gate.asked_name({"ten": ten}, [])
                         gate.seen("tim_khach", found)
                 self.assertTrue(gate.shut)
-                self.assertEqual(list(gate.missing([], [])), [name])
+                self.assertEqual(list(gate.missing([])), [name])
 
     def test_a_question_about_one_customer_is_not_a_list_question(self):
         """ "lần trả gần nhất", "ai phụ trách": có chữ "nhất", "ai" mà vẫn hỏi một khách (phiên review PR 1186)."""
@@ -321,7 +321,7 @@ class OpenTests(Case):
         for ten, result in (("907 sau rieng", {"khach": [{"khach_id": 5, "ten": "HTH907"}], "can_chon": False}), ("907 chuoi", {"khach": []})):
             gate.asked_name({"ten": ten}, [])
             gate.seen("tim_khach", result)
-        missing = gate.missing([], [])
+        missing = gate.missing([])
         self.assertEqual(list(missing), ["907 chuoi"])
         self.assertEqual(ten_chua_ra.check("907 sầu riêng còn nợ 5.000.000 đ. Không thấy 907 chuối.", missing, [{"907"}]), [])
         self.assertTrue(ten_chua_ra.check("907 sầu riêng còn nợ 5.000.000 đ.", missing, [{"907"}]))   # không nói gì về sổ kia
@@ -329,22 +329,19 @@ class OpenTests(Case):
         for ten, result in (("907 sau rieng", {"khach": [{"khach_id": 5, "ten": "HTH907"}], "can_chon": False}), ("907 chuoi", {"khach": []})):
             gate.asked_name({"ten": ten}, [])
             gate.seen("tim_khach", result)
-        self.assertEqual((gate.shut, list(gate.missing([], []))), (True, ["907 chuoi"]))
+        self.assertEqual((gate.shut, list(gate.missing([]))), (True, ["907 chuoi"]))
 
-    def test_a_name_that_is_a_driver_or_a_book_number_was_found(self):
-        """Model tìm "Tư", "9" như tên khách trước: không ra, nhưng tài xế, mã sổ đó đã tra được thì trả lời bình thường."""
-        gate = model.BookGate("tai xe Tu, so 9 bao nhieu")
-        for ten in ("Tư", "9"):
-            gate.asked_name({"ten": ten}, [])
-            gate.seen("tim_khach", {"khach": []})
-        self.assertEqual(list(gate.missing([], [])), ["Tư", "9"])
-        looked = [("doi_xe", {}), ("no_khach", {"khach_id": 9})]
-        found = [{"tai_xe": [{"ten": "Tài xế Tư", "luong_vnd": "2000"}]}, {"khach_id": 9, "ten": "KHACH B"}]
-        self.assertEqual(gate.missing(found, looked), {})
+    def test_a_name_that_is_a_book_number_was_found(self):
+        """Model tìm "9" như tên khách trước: không ra, nhưng mã sổ đó đã tra được thì trả lời bình thường."""
+        gate = model.BookGate("so 9 bao nhieu")
+        gate.asked_name({"ten": "9"}, [])
+        gate.seen("tim_khach", {"khach": []})
+        self.assertEqual(list(gate.missing([])), ["9"])
+        self.assertEqual(gate.missing([{"khach_id": 9, "ten": "KHACH B"}]), {})
         gate = model.BookGate("sổ 5, 907 sầu riêng nợ bao nhiêu")
         gate.asked_name({"ten": "907 sầu riêng"}, [])
         gate.seen("tim_khach", {"khach": []})
-        self.assertEqual(gate.missing([{"khach_id": 5, "ten": "HTH907 SAU RIENG"}], [("no_khach", {"khach_id": 5})]), {})
+        self.assertEqual(gate.missing([{"khach_id": 5, "ten": "HTH907 SAU RIENG"}]), {})
 
     def test_a_search_that_is_not_a_name_closes_nothing(self):
         for question, words in (("tong no sau rieng bao nhieu", "sầu riêng"), ("khach sau rieng duong bo no bao nhieu", "khách sầu riêng đường bộ"),

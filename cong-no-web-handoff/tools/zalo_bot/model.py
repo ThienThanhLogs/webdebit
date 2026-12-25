@@ -462,7 +462,7 @@ class Answerer:
                 return out
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
-            screen, screen_args, drafts, opens = still_open(gate, results, screen, screen_args, drafts, opens, out.recipe)
+            screen, screen_args, drafts, opens = still_open(gate, results, screen, screen_args, drafts, opens)
             draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
             text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, gate=gate, recipe=out.recipe)
@@ -537,13 +537,13 @@ def run_open(args: object, results: list[dict], calls: int) -> tuple[list[dict] 
 
 
 def still_open(gate: BookGate, results: list[dict], screen: dict | None, screen_args: dict | None, drafts: list[dict],
-               opens: list[dict], recipe: list[tuple[str, dict]] | tuple = ()) -> tuple[dict | None, dict | None, list[dict], list[dict]]:
+               opens: list[dict]) -> tuple[dict | None, dict | None, list[dict], list[dict]]:
     """Màn, phiếu nháp, nút mở đi kèm câu trả lời. Có tên khách chưa rõ sổ nào (`gate.shut`) thì thứ làm trước lần tìm tên đó có thể của khách
     khác: màn dựng lại từ kết quả còn lại, phiếu và nút chỉ giữ của sổ người hỏi đã chọn. Dùng chung cho hai bộ trả lời."""
     if not gate.shut:
         return screen, screen_args, drafts, opens
     screen = man.build(screen_args, results)[0] if screen is not None else None
-    if screen is not None and gate.misnamed(screen, results, list(recipe)):
+    if screen is not None and gate.misnamed(screen, results):
         screen = None
     linked = [(item, re.search(r"[?&]customer=(\d+)", item["link"])) for item in opens]
     return (screen, screen_args if screen is not None else None, [item for item in drafts if not gate.closed_to(item["khach_id"])],

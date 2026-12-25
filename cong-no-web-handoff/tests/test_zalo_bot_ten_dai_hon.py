@@ -41,13 +41,13 @@ class LongerNameTest(Books):
             self.assertEqual((debt.get("khach_id"), held.gate.shut), (9, False))
             held.gate.asked_name({"ten": wrong}, BOOKS)
             held.gate.seen("tim_khach", {"khach": []})
-            self.assertEqual((held.gate.shut, held.gate.missing(held.results, held.recipe)), (False, {}))
+            self.assertEqual((held.gate.shut, held.gate.missing(held.results)), (False, {}))
 
     def test_a_name_searched_together_with_a_chosen_book_is_still_missing(self):
         """Lần tìm gộp hai khách ra sổ người hỏi đã nêu mã: khách kia vẫn chưa ra."""
         (found, debt), held = self.hermes("sổ 9 và Zorbax nợ bao nhiêu", ("tim_khach", {"ten": "Tuan Zorbax"}), DEBT)
         self.assertEqual(([row["khach_id"] for row in found["khach"]], debt.get("loi")), ([9], None))
-        self.assertEqual(held.gate.missing(held.results, held.recipe), {"Tuan Zorbax": {"zorbax"}})
+        self.assertEqual(held.gate.missing(held.results), {"Tuan Zorbax": {"zorbax"}})
         for text, problems in (("TUAN còn nợ 350.000.000 đ, không thấy Zorbax.", 0), ("TUAN còn nợ 350.000.000 đ.", 1), ("Không thấy sổ này. Zorbax: 350.000.000 đ.", 1)):
             self.assertEqual(len(held.gate.unfound(text, held.results, held.recipe)), problems, text)
 
@@ -56,7 +56,7 @@ class LongerNameTest(Books):
             with self.subTest(second=second):
                 (_first, _second, listed), held = self.hermes("Tuấn Kiệt còn nợ bao nhiêu", ("tim_khach", {"ten": "Tuấn"}), ("tim_khach", {"ten": second}), base.LIST)
                 self.assertNotIn("350000000", json.dumps([listed, held.results]))
-                self.assertEqual(len(held.gate.missing(held.results, held.recipe)), 1)
+                self.assertEqual(len(held.gate.missing(held.results)), 1)
         (_first, _second, listed), _held = self.hermes("tuan con no bao nhieu", ("tim_khach", {"ten": "tuan"}), ("tim_khach", {"ten": "zeta tuan"}), base.LIST)
         self.assertIn("350000000", json.dumps(listed))   # "zeta" do model thêm
 

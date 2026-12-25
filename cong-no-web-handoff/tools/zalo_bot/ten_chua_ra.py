@@ -8,6 +8,7 @@ thì cũng không được: chỉ nhận chỗ đã rõ, không đoán số đó
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from . import chon_so, ten_khach, verify
@@ -15,15 +16,20 @@ from . import chon_so, ten_khach, verify
 # Hết một vế: dấu câu, hay chữ nối sang ý khác ("KHACH B còn nợ 5 triệu nhưng chưa thấy SAO"). "KHACH B và SAO nợ 5 triệu" thì vẫn là một vế có cả hai tên.
 CLAUSE = re.compile(r"[.,;:!?](?=\s|$)|[()\n。，；：！？]|(?<!\w)(?=(?:nhưng|còn|and (?:no|not|cannot)|but|và (?:không|chưa)|也?没|但)(?:(?!\w)|(?<=[没但])))", re.IGNORECASE)
 ENDS = "\n.!?。！？"
-# Nói chưa ra mà không nhắc tên: "chưa thấy sổ nào tên này", "cho biết tên đầy đủ hay mã HTH", "tên này gần giống KHACH B, phải không?".
-UNFOUND = re.compile(r"(?<![a-z])(?:(?:khong|chua) (?:[a-z]+ ){1,3}(?:so|khach|ten)|(?:so|khach|ten|ben) nao|ten day du|ma hth|gan giong|phai khong|co phai|xac nhan|not found|(?:cannot|can't|couldn't|could not) find)(?![a-z])"
-                     r"|[找查]不到|(?:没|没有|未)[找查]到|没有这个|哪")
-# Nói chưa ra, ở vế nói về tên đó: "không tra ra SAO", "SAO: không tìm thấy", "SAO chưa có trong danh sách", "SAO có 2 sổ".
-DENY = re.compile(r"(?<![a-z])(?:khong|chua) (?:(?:tim|tra|nhin|nhan) )?(?:thay|ra|duoc|ro|khop|ton tai|xac dinh)(?![a-z])|(?<![a-z])(?:khong|chua) co (?:[a-z0-9]+ ){0,6}?(?:trong|so|khach|ten)(?![a-z])"
-                  r"|(?<![a-z])(?:co|khop|ra|thay) (?:\d+|hai|ba|nhieu|may) so(?![a-z])|(?<![a-z])(?:no (?:book|customer|ledger|match)|not (?:see|exist|in)|(?:don't|doesn't|can't|cannot) (?:see|exist|match))(?![a-z])|不在|不存在")
-OWES = re.compile(r"(?<![a-z])(?:no(?! (?:book|customer|ledger|match))|qua han|thieu|chua (?:tra|thu)(?! (?:ra|duoc|thay))|phai (?:tra|thu)|owes?|con(?= [\0\1]))(?![a-z])|欠")
-PAID = re.compile(r"(?<![a-z])(?:(?:da|chua) (?:tra|thanh toan)(?! (?:ra|duoc|thay))|(?:tra|thanh toan) (?:het|du|xong|roi)|paid)(?![a-z])|付清|[已未]付")   # nói về tiền mà không có số
-LEDGER, APART = "\0", "\1"   # chỗ một số tiền trong câu: của sổ, hay của kết quả không phải sổ khách (ảnh người hỏi gửi, đội xe)
+# Nói chưa ra mà không nhắc tên: "không thấy khách còn lại", "cho biết tên đầy đủ hay mã HTH", "tên này gần giống KHACH B, phải không?".
+UNFOUND = re.compile(r"(?<![a-z])(?:(?:khong|chua) (?:[a-z]+ ){1,3}(?:so|khach|ten)|(?:so|khach|ten|ben) nao|ten day du|ma hth|can (?:ro|biet)|gan giong|phai khong|co phai|xac nhan)(?![a-z])|哪")
+# Nói chưa ra, ở chỗ nói về tên đó. UNKNOWN: chưa tra được, nên cùng vế có chữ nợ cũng đúng ("chưa rõ SAO nợ bao nhiêu"). ABSENT: chỉ đúng khi thứ không có là
+# tên đó, không phải là nợ ("không có SAO", khác "SAO không có nợ").
+UNKNOWN = re.compile(r"(?<![a-z])(?:(?:khong|chua) (?:(?:(?:tim|tra) )?ra|ro|khop|ton tai|xac dinh|biet|(?:tim|tra|xem|noi|tra loi) duoc|(?:co|thay) (?:so|ket qua))|(?:co|khop|ra) (?:\d+|hai|ba|nhieu|may) so"
+                     r"|not found|no (?:book|customer)|(?:cannot|can't|don't) (?:find|see))(?![a-z])|[找查]不|[没有未][找查]到|不存在")
+ABSENT = re.compile(r"(?<![a-z])(?:khong|chua) (?:(?:tim )?thay|co|phai)(?![a-z])|没有|不在")
+OWES = re.compile(r"(?<![a-z])(?:no|qua han|thieu|(?:chua|phai) (?:pay|thu)|owes?|con(?= [\0\1]))(?![a-z])|欠")
+# Nói chắc về nợ của ai đó mà không cần số: còn nợ, hết nợ, đã trả, cũng vậy. Câu hỏi gián tiếp thì không ("còn nợ bao nhiêu", "đã trả chưa").
+FIRM = re.compile(r"(?<![a-z])(?:(?:khong|chua) (?:[a-z]+ ){0,5}(?:no|qua han)|(?:con|van|dang|sach|het|xong) no|(?:da|chua) (?:pay|thanh toan|chuyen)|(?:pay|toan|khoan) (?:het|du|xong|roi)|tat toan|(?:khong|chua) phai pay"
+                  r"|cung (?:vay|the|no)|owes?|paid)(?![a-z])|[付结]清|[已未]付|[没不还]欠|没有欠")
+INDIRECT = re.compile(r"(?<![a-z])(?:bao nhieu|(?:khong|chua)(?: thi|$))")
+OTHER = re.compile(r"(?<![a-z])(?:ten (?:nay|kia)|(?:khach|ben) kia)(?![a-z])")   # chỉ tên chưa ra mà không gọi tên
+LEDGER, APART = "\0", "\1"   # chỗ một số tiền trong câu: của sổ, hay của ảnh người hỏi gửi
 
 
 @dataclass
@@ -33,10 +39,11 @@ class Clause:
     asked: bool = False   # câu này kết bằng dấu hỏi
 
     def __post_init__(self) -> None:
-        self.fold = "".join(map(verify._fold_char, self.text))
+        self.fold = "".join(map(verify._fold_char, re.sub("trả(?! lời)", "pay", unicodedata.normalize("NFC", self.text.lower())))).strip()   # bỏ dấu thì "chưa trả được" thành "chưa tra được"
         self.names, self.words = ten_khach.own_words(self.text), ten_khach.words(self.text)
         self.unfound, self.owes = UNFOUND.search(self.fold) is not None, OWES.search(self.fold) is not None
-        self.claims = self.owes or (APART not in self.text and PAID.search(self.fold) is not None)
+        self.firm = APART not in self.text and FIRM.search(self.fold) is not None and not UNKNOWN.search(self.fold) and not INDIRECT.search(self.fold)
+        self.money = LEDGER in self.text or APART in self.text
 
 
 def _clauses(text: str) -> list[Clause]:
@@ -73,13 +80,13 @@ def _marked(text: str, apart: list[dict]) -> str:
 
 
 def check(text: str, missing: dict[str, set[str]], known: list[set[str]] | tuple = (), apart: list[dict] | tuple = ()) -> list[str]:
-    """Lỗi của câu trả lời đã điền. `missing`: tên chưa ra → các chữ của nó (rỗng khi trùng một tên đã ra); `known`: chữ của các tên đã ra; `apart`: kết quả
-    còn mở mà không phải của một sổ khách, có tên và số tiền của chính nó."""
+    """Lỗi của câu trả lời đã điền. `missing`: tên chưa ra → các chữ của nó (rỗng khi trùng một tên đã ra); `known`: chữ của các tên đã ra; `apart`: ảnh
+    người hỏi gửi, có tên và số tiền của chính nó."""
     clauses = _clauses(_marked(text, list(apart))) if missing else []
     said = {word for result in apart for word in chon_so.tokens(" ".join(strings(result)))}
     problems = []
     for name, own in missing.items():
-        problem = _problem(clauses, [_names(clause, name, own, known) for clause in clauses], known, bool(own) and own <= said)
+        problem = _problem(clauses, [_names(clause, name, own, known) or OTHER.search(clause.fold) is not None for clause in clauses], known, bool(own) and own <= said)
         problems += [f"{problem} «{name}»"] if problem else []
     return problems
 
@@ -100,29 +107,30 @@ def _names(clause: Clause, name: str, own: set[str], known: list[set[str]] | tup
 def _problem(clauses: list[Clause], mine: list[bool], known: list[set[str]] | tuple, in_apart: bool) -> str | None:
     clear = [not lost and any(words <= clause.names for words in known) for clause, lost in zip(clauses, mine, strict=True)]
     spots = range(len(clauses))
-    about: list[bool] = []   # vế nói về tên chưa ra: có tên đó, hay nối tiếp vế có tên đó trong cùng câu
+    about: list[bool] = []   # đang nói về tên chưa ra: từ vế có tên đó tới khi gọi tên một khách đã rõ
     for at in spots:
-        about.append(mine[at] or (not clear[at] and at > 0 and clauses[at - 1].sentence == clauses[at].sentence and about[at - 1]))
-    denied = [about[at] and (clause.asked or DENY.search(clause.fold) is not None)
-              and not any(about[one] and clauses[one].claims for one in range(at + 1) if clauses[one].sentence == clause.sentence) for at, clause in enumerate(clauses)]
-    told = [clause.unfound or no for clause, no in zip(clauses, denied, strict=True)]
+        about.append(mine[at] or (not clear[at] and at > 0 and about[at - 1]))
+    denied = [about[at] and (UNKNOWN.search(clause.fold) is not None or (ABSENT.search(clause.fold) is not None and not any(
+        near and one.owes for near, one in zip(about[:at + 1], clauses, strict=False) if one.sentence == clause.sentence))) for at, clause in enumerate(clauses)]
+    told = [no or clause.unfound or (clause.asked and not clause.money and (about[at] or clause.owes)) for at, (clause, no) in enumerate(zip(clauses, denied, strict=True))]
     claimed = not in_apart and any(APART in clauses[at].text and _is_claimed(at, clauses, mine, clear, told, denied) for at in spots)
-    if not claimed and not any(LEDGER in clause.text or clause.claims for clause in clauses):
+    firm = any(about[at] and clause.firm and not clause.asked for at, clause in enumerate(clauses))   # hỏi tên ở câu khác không làm "SAO đã trả hết" đúng lên
+    if not firm and not claimed and not any(LEDGER in clause.text or clause.owes for clause in clauses):
         return None
-    if not any(told):   # cả khi không có số nào: "SAO đã trả hết, không còn nợ"
+    if not any(told):
         return "chua_noi_khong_thay_ten"
     if claimed or any(_is_debt(at, clauses) and not _is_clear(at, clauses, mine, clear, told) for at in spots):
         return "so_tien_gan_ten_chua_thay"
-    return None
+    return "chua_noi_khong_thay_ten" if firm else None
 
 
 def _is_debt(at: int, clauses: list[Clause]) -> bool:
-    """Vế này có số tiền của sổ, hay số trong ảnh, số của tài xế mà câu nói là nợ ("Công nợ SAO: 5 triệu")."""
+    """Vế này có số tiền của sổ, hay số trong ảnh mà câu nói là nợ ("Công nợ SAO: 5 triệu")."""
     return LEDGER in clauses[at].text or (APART in clauses[at].text and any(one.owes for one in clauses[:at + 1] if one.sentence == clauses[at].sentence))
 
 
 def _is_claimed(at: int, clauses: list[Clause], mine: list[bool], clear: list[bool], told: list[bool], denied: list[bool]) -> bool:
-    """Số trong ảnh, số của tài xế đọc ra là của tên chưa rõ. "Ảnh ghi X chuyển 5 triệu" đúng khi X có trong ảnh; X không có ở đó thì câu gán tiền của người khác cho
+    """Số trong ảnh đọc ra là của tên chưa rõ. "Ảnh ghi X chuyển 5 triệu" đúng khi X có trong ảnh; X không có ở đó thì câu gán tiền của người khác cho
     X, trừ khi câu nói là chưa thấy X; chỉ hỏi mã thì chưa đủ. Tên đứng trên cả danh sách ("X:" rồi các dòng) cũng tính."""
     here = clauses[at].sentence
     if any(denied[one] for one in range(len(clauses)) if clauses[one].sentence == here):
