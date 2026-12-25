@@ -102,7 +102,7 @@ class WebLineTests(unittest.TestCase):
 
 class WebUsersTests(unittest.TestCase):
     def setUp(self):
-        self.file = Path(tempfile.mkdtemp()) / "zalo-bot.json"
+        self.file = Path(self.enterContext(tempfile.TemporaryDirectory())) / "zalo-bot.json"
 
     def write(self, data):
         self.file.write_text(json.dumps(data), encoding="utf-8")
@@ -146,7 +146,7 @@ class WebUsersTests(unittest.TestCase):
 
 class WebChannelTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current", model="claude-haiku-5-5")
         self.clock = [NOW]
@@ -353,7 +353,7 @@ class WebChannelTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
 class WebSocketTests(unittest.TestCase):
     def test_ping_and_ask_round_trip_through_the_brain_and_the_api(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         (base / "web").mkdir()
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5", web_socket=base / "web" / "w.sock")
@@ -398,7 +398,7 @@ class WebSocketTests(unittest.TestCase):
         self.assertFalse(cfg.web_socket.exists())
 
     def test_brain_runs_without_web_channel_when_folder_is_missing(self):
-        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", web_socket=base / "khong-co" / "w.sock")
 

@@ -223,7 +223,7 @@ class EvalTests(unittest.TestCase):
                 tools.reset_cache()
                 client = Client(*texts)
                 answerer = model.Answerer(client, model="claude-haiku-5-5", effort="low", api=webapi.WebApi(opener=Opener()),
-                                          budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", 1), clock=lambda: NOW)
+                                          budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", 1), clock=lambda: NOW)
                 report = bot_eval.run(answerer, ADMIN, [case], clock=lambda: NOW)
                 self.assertEqual(report["cases"][0]["score"], verdict)
                 self.assertNotIn("999", report["cases"][0]["answer"])

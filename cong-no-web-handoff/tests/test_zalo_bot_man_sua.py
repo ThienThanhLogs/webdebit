@@ -133,7 +133,7 @@ class CarryTests(unittest.TestCase):
 class BotLoopTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.budget = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
 
     def test_follow_up_rebuilds_the_screen_from_the_previous_results_without_a_lookup(self):
         fewer = {**TABLE, "cot": TABLE["cot"][:2], "xep": {"truong": "ten", "chieu": "tang"}}
@@ -164,7 +164,7 @@ class BotLoopTests(unittest.TestCase):
         fewer = {**TABLE, "cot": TABLE["cot"][:2]}
         fake = FakeHermes(sessions, [([("dung_man", fewer), ("no_khach", {"khach_id": 7})], "Đã bỏ cột thứ ba.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
-                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         budget=budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "b.json", cap_usd=3),
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW, http=fake)
         out = answerer.answer(ADMIN, "bỏ cột quá hạn", [("ai nợ nhiều nhất", "Ba khách.")], link_base="", screens=True,
                               previous=man_truoc.Previous((BOARD,), TABLE, NOW))
@@ -176,7 +176,7 @@ class BotLoopTests(unittest.TestCase):
 
 class WebChannelTests(unittest.TestCase):
     def test_web_channel_carries_results_to_the_next_question_until_stale_or_reset(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                             release_link=folder / "current", model="claude-haiku-5-5")
         now = [NOW]

@@ -193,7 +193,7 @@ class ThinkingHermes(FakeHermes):
 class AnswererTests(unittest.TestCase):
     def setUp(self):
         tools.reset_cache()
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.budget = budget.Budget(self.dir / "budget.json", cap_usd=3)
         self.sessions = hermes_tools.Sessions(clock=lambda: NOW)
 
@@ -253,7 +253,7 @@ class Writer:
 
 class WebThinkTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
                                  release_link=self.dir / "current", model="claude-haiku-5-5")
 
