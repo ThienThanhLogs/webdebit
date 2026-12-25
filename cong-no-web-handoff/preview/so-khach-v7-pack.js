@@ -6594,7 +6594,8 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   function add(job) {
     if (!running && missed.length && corner() !== missedText) missed = [];   // câu cũ đã tắt: người dùng đã đọc
     if (!job.line) {
-      if (returned && sameFee(returned, job)) job.again = returned;   // gửi lại đúng khoản đó: câu báo cũ hết khi có kết quả
+      // Đúng khoản đã bị từ chối là gửi lại khoản đó: có kết quả thì câu báo cũ hết. Khoản đó đã có việc khác gửi lại thì đây là khoản thứ hai.
+      job.again = refused.find(item => sameFee(item, job) && !jobs.some(other => other.again === item));
       returned = null;
     }
     jobs.push(job);
@@ -6618,7 +6619,8 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // thì mọi việc đang đợi cũng dừng, người gõ chưa thấy sổ mới.
   function finish(reply) {
     for (const job of jobs.splice(0, reply.all ? jobs.length : 1)) {
-      const before = job.again ?? (!reply.error || job.line ? refused.find(item => sameFee(item, job)) : null);
+      // Khoản mới chỉ thay câu báo của khoản nó gửi lại: hai khoản giống nhau gõ liền là hai khoản, khoản này lưu được thì khoản kia vẫn chưa lưu.
+      const before = job.line ? refused.find(item => sameFee(item, job)) : job.again;
       refused = refused.filter(item => item !== before);
       if (reply.error) {
         refused.push(Object.assign(job, { error: reply.error, unsure: false }));

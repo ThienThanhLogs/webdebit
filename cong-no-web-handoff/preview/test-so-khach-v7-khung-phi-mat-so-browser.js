@@ -1309,3 +1309,70 @@ test('khoản bị từ chối sau đó: câu cũ còn hiện thì nêu cả hai
     assert.equal(await cornerSays(page), `Chưa lưu ${seen === 'còn hiện' ? both : 'Khác 45.000 của DEMU0000012'}: ${NO}`, seen);
   });
 });
+
+// Gõ lại đúng khoản vừa bị từ chối là gửi lại khoản đó, không phải khoản thứ hai: lưu được rồi thì không chỗ nào còn nói "Chưa lưu" (thấy vậy mà
+// nhập lại là ghi hai lần).
+const batchAndClose = async page => { await page.locator('.fee-batch').click(); await key(page, '123000'); await page.keyboard.press('Escape'); };
+const AGAIN = [['một chuyến', async () => {}, page => addAndClose(page, 11, '123000'), 'Khác 123.000 của DEMU0000011', [11], ''],
+  ['nhiều chuyến', async page => { for (const id of [12, 13]) await page.locator(`tr[data-row="trip-${id}"] .row-pick`).check(); }, batchAndClose, 'Khác 123.000 cho 2 chuyến', [12, 13], 'Đã thêm Khác 123.000 cho 2 chuyến.']];
+for (const [name, pick, enter, fee, ids, done] of AGAIN) {
+  test(`${name}: một khoản bị từ chối hai lần lúc khung đã đóng thì nêu một lần; lần ba lưu được thì góc và khung không còn nêu`, async () => withPage(async ({ page, world }) => {
+    await pick(page);
+    for (const refused of [true, true, false]) {
+      const add = await gate(page, ADD);
+      await enter(page);
+      await add.arrived;
+      if (refused) refuse(world);
+      add.open();
+      await settled(page);
+      assert.equal(await cornerSays(page), refused ? `Chưa lưu ${fee}: ${NO}` : done);
+    }
+    assert.deepEqual(ids.map(id => feesOf(world, id, '123000')), ids.map(() => 1));
+    if (name === 'nhiều chuyến') { await pick(page); await page.locator('.fee-batch').click(); } else await other(page, 11).click();
+    assert.equal(await box(page).said(), '');
+  }));
+}
+
+const NAMED = 'Khác 123.000';
+const named = async page => [(await cornerSays(page)).split(NAMED).length - 1, await other(page, 11).click().then(() => box(page).said()).then(text => text.split(NAMED).length - 1)];
+test('hai khoản giống nhau gõ liền, đều bị từ chối: nêu hai lần; gõ lại một khoản lưu được thì còn nêu một', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD);
+  await addAndClose(page, 11, '123000', '123000');
+  await add.arrived;
+  world.version += 1;
+  add.open();
+  await settled(page);
+  assert.deepEqual(await named(page), [2, 2]);
+  await key(page, '123000');
+  await settled(page);
+  assert.deepEqual([feesOf(world, 11, '123000'), (await box(page).said()).split(NAMED).length - 1], [1, 1]);
+}));
+
+test('hai khoản giống nhau gõ liền, khoản đầu bị từ chối, khoản sau lưu được: vẫn nêu khoản đầu', async () => withPage(async ({ page, world }) => {
+  const add = await gate(page, ADD);
+  await addAndClose(page, 11, '123000', '123000');
+  await add.arrived;
+  refuse(world);
+  add.open();
+  await settled(page);
+  assert.deepEqual([feesOf(world, 11, '123000'), await named(page)], [1, [1, 1]]);
+}));
+
+test('khoản sau còn đang lưu mà câu khác làm câu ở góc tắt, rồi gõ thêm một khoản: xong hết vẫn nêu khoản bị từ chối', async () => withPage(async ({ page, world }) => {
+  const second = await gate(page, ADD);
+  let open;
+  const closed = new Promise(done => { open = done; });
+  await page.route(url => url.pathname === ADD, async route => { await closed; refuse(world); await route.continue(); }, { times: 1 });
+  await addAndClose(page, 11, '123000', '45000');
+  open();
+  await second.arrived;
+  await corner(page).filter({ hasText: 'Chưa lưu Khác 123.000' }).waitFor({ timeout: 3000 });
+  await price(page, 12).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Delete');   // phím này có câu báo riêng; lúc đang gửi thì câu nào tới cũng tắt câu ở góc
+  assert.equal(await cornerSays(page), '');
+  await addAndClose(page, 12, '67000');
+  second.open();
+  await settled(page);
+  assert.deepEqual([feesOf(world, 11, '45000'), feesOf(world, 12, '67000'), await cornerSays(page)], [1, 1, `Chưa lưu Khác 123.000 của DEMU0000011: ${NO}`]);
+}));
