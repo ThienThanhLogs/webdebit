@@ -822,7 +822,8 @@ chưa rõ sổ đều hỏi lại. Còn hở: câu mới nói mặt hàng khác 
 **Phiên review 25/12/2026 bắt được bản đầu quá lỏng, đã sửa trước khi merge.** Bản đầu cho qua mọi mã trong ngoặc kép có trong câu hỏi, nên tìm
 không ra "907 chuối" mà model ghép tên đó với nợ của khách khác thì câu vẫn gửi đi (`main` chặn được, tình cờ, vì số 907). Cửa mở theo việc bot đang
 làm (hỏi lại tên), không theo dấu ngoặc kép. Đổi lại: câu hỏi hai khách, một tìm ra một không, mà bot vừa nêu nợ vừa nhắc lại mã thì vẫn "Chưa chắc"
-như trước. Khoảng ngày viết liền sau chữ tiền ("trả 21–25/12") thì cho qua: đó là ngày, và bộ kiểm xưa nay không kiểm ngày.
+như trước. Hỏi lại 15 câu cùng cách sau khi sửa: không câu nào "Chưa chắc", không bản nháp nào bị trả lại; mã không có sổ thì bot nhắc lại mã rồi hỏi
+tên, không kèm số tiền; "tháng trước thì sao" đi theo câu vừa được đáp, không quay về câu hỏng trước đó. Khoảng ngày viết liền sau chữ tiền ("trả 21–25/12") thì cho qua: đó là ngày, và bộ kiểm xưa nay không kiểm ngày.
 
 Còn lại, không sửa ở đây: câu nhắc lại một số đếm người hỏi nêu ("không đủ 3") vẫn bị chặn, vì cho qua thì phải tin số trong câu hỏi. Hỏi "tuần này ai
 trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): `bang_thu` theo khoảng ngày không trả tên khách, model phải tra từng ngày.

@@ -19,8 +19,8 @@
    Phần bot vừa điền từ trường tiền và tên được che trước khi kiểm; ngày, giờ dạng dd/mm/yyyy, hh:mm(:ss), yyyy-mm-dd cũng được che.
    Tên sổ có chữ số mà model gõ lại đúng như trường tên trong kết quả công cụ cũng được che (`name_patterns`, 4/12/2026), và số
    thứ tự đầu dòng ("1. ", "2) ") không phải số liệu. Từ 25/12/2026 cũng qua: ngày đầu của khoảng ngày ("21–25/12", `_day_ranges`),
-   và số tới 3 chữ số trong ngoặc kép mà cả cụm là chữ người hỏi gõ (`_echoes`). Hai chỗ đó không áp cho số có đơn vị tiền, số nhóm
-   chữ số, số từ 4 chữ số, hay số đứng ngay sau chữ nói về tiền ("nợ", "trả", "thu"…).
+   và số tới 3 chữ số trong ngoặc kép nhắc lại tên người hỏi gõ mà tìm chưa ra sổ, khi câu không có số tiền nào (`_echoes`). Hai chỗ
+   đó không áp cho số có đơn vị tiền, số nhóm chữ số, số từ 4 chữ số.
 
 Giới hạn (spec Phần 4): bộ kiểm chặn số không có nguồn, không bắt được số thật đặt sai chỗ khi model chọn sai trường; dòng
 "Sổ: …" và "Kỳ: …" bot tự thêm (model.py) để người đọc thấy số đó của sổ nào, kỳ nào.
