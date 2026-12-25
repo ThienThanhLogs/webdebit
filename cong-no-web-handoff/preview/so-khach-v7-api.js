@@ -36,6 +36,7 @@
     legacyEdit: ['/api/v7/legacy/edit', ['legacy_row_id', 'field', 'value']],
     legacyDelete: ['/api/v7/legacy/delete', ['legacy_row_id']],
     cellNote: ['/api/v7/trips/note', ['target', 'field', 'note']],   // GHI-CHU-CHUYEN-01: ghi chú một ô của chuyến hoặc dòng sổ gốc, không tính nợ; rỗng là bỏ
+    rowVat: ['/api/v7/trips/vat', ['target', 'skip']],   // VAT-MOT-CHUYEN-01: bỏ hay tính lại VAT của riêng một chuyến hoặc dòng sổ gốc
     // NUT-XOA-DONG-02: xóa nhiều dòng (chuyến, dòng sổ gốc, điều chỉnh cả tháng) trong một lệnh, tất cả hoặc không dòng nào.
     rowsDelete: ['/api/v7/rows/delete', ['rows']],
     // PHU-PHI-01: khoản phụ phí theo chuyến ({trip_id}) hoặc dòng sổ gốc ({legacy_row_id}).

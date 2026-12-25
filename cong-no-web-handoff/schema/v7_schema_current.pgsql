@@ -6,7 +6,7 @@
 -- Sửa SQL ở file nguồn + migration, rồi sinh lại:  python cong-no-web-handoff/tools/v7_schema_snapshot.py
 -- CI (job postgres-v7-backend) sinh lại và so với file này; lệch thì đỏ.
 -- File chỉ để đọc: thiếu vai trò, thứ tự phụ thuộc và dữ liệu, không phải đường triển khai.
--- Ảnh PostgreSQL: postgres:18.6
+-- Ảnh PostgreSQL: postgres:18.7
 -- ============================================================================================================
 
 -- ------------------------------------------------------------------------------------------------------------
@@ -19,7 +19,7 @@ GRANT USAGE ON SCHEMA sokhach TO sokhach_reader;
 -- ALTER DEFAULT PRIVILEGES FOR ROLE sokhach_owner ON FUNCTIONS: ACL còn lại {sokhach_owner=X/sokhach_owner} (không có '=' đầu = PUBLIC bị thu)
 
 -- ------------------------------------------------------------------------------------------------------------
--- BẢNG (41)
+-- BẢNG (42)
 -- ------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE sokhach.adjustment (
@@ -969,6 +969,24 @@ CREATE TABLE sokhach.trip_price_source (
 ALTER TABLE sokhach.trip_price_source OWNER TO sokhach_owner;
 CREATE TRIGGER trip_price_source_immutable BEFORE DELETE OR UPDATE ON sokhach.trip_price_source FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
+CREATE TABLE sokhach.vat_skip_rev (
+    id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+    customer_id bigint NOT NULL,
+    trip_id bigint,
+    legacy_row_id bigint,
+    skip boolean NOT NULL,
+    created_by_event bigint NOT NULL,
+    CONSTRAINT vat_skip_rev_created_by_event_customer_id_fkey FOREIGN KEY (created_by_event, customer_id) REFERENCES sokhach.event(id, customer_id),
+    CONSTRAINT vat_skip_rev_legacy_row_id_customer_id_fkey FOREIGN KEY (legacy_row_id, customer_id) REFERENCES sokhach.legacy_row(id, customer_id),
+    CONSTRAINT vat_skip_rev_one_target CHECK (((trip_id IS NOT NULL) <> (legacy_row_id IS NOT NULL))),
+    CONSTRAINT vat_skip_rev_pkey PRIMARY KEY (id),
+    CONSTRAINT vat_skip_rev_trip_id_customer_id_fkey FOREIGN KEY (trip_id, customer_id) REFERENCES sokhach.trip(id, customer_id)
+);
+ALTER TABLE sokhach.vat_skip_rev OWNER TO sokhach_owner;
+CREATE INDEX vat_skip_rev_legacy ON sokhach.vat_skip_rev USING btree (legacy_row_id, id DESC) WHERE (legacy_row_id IS NOT NULL);
+CREATE INDEX vat_skip_rev_trip ON sokhach.vat_skip_rev USING btree (trip_id, id DESC) WHERE (trip_id IS NOT NULL);
+CREATE TRIGGER vat_skip_rev_immutable BEFORE DELETE OR UPDATE ON sokhach.vat_skip_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
 CREATE TABLE sokhach.zalo_link (
     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
     conversation_id text NOT NULL,
@@ -1031,11 +1049,15 @@ CREATE VIEW sokhach.v_charge_computed AS
     (r.pre_tax_vnd + x.vat_vnd) AS amount_vnd
    FROM ((sokhach.v_vat_row_web r
      LEFT JOIN LATERAL sokhach._vat_set_at(r.customer_id, r.debt_month) vat(rate_pct, price, other, except_ids) ON (true))
-     CROSS JOIN LATERAL ( SELECT sokhach._row_vat(r.unit_price_vnd, r.pre_tax_vnd,
+     CROSS JOIN LATERAL ( SELECT
                 CASE
-                    WHEN (vat.except_ids <> '{}'::bigint[]) THEN sokhach._vat_flip(r.trip_id, NULL::bigint, vat.except_ids)
-                    ELSE (0)::bigint
-                END, vat.rate_pct, vat.price, vat.other) AS vat_vnd) x)
+                    WHEN ((vat.rate_pct IS NOT NULL) AND sokhach._vat_skip(r.trip_id, NULL::bigint)) THEN (0 * r.pre_tax_vnd)
+                    ELSE sokhach._row_vat(r.unit_price_vnd, r.pre_tax_vnd,
+                    CASE
+                        WHEN (vat.except_ids <> '{}'::bigint[]) THEN sokhach._vat_flip(r.trip_id, NULL::bigint, vat.except_ids)
+                        ELSE (0)::bigint
+                    END, vat.rate_pct, vat.price, vat.other)
+                END AS vat_vnd) x)
 UNION ALL
  SELECT r.customer_id,
     r.debt_month,
@@ -1047,11 +1069,15 @@ UNION ALL
            FROM sokhach.customer_vat v) m
      JOIN sokhach.v_vat_row_legacy r ON ((r.customer_id = m.customer_id)))
      JOIN LATERAL sokhach._vat_set_at(r.customer_id, r.debt_month) vat(rate_pct, price, other, except_ids) ON (true))
-     CROSS JOIN LATERAL ( SELECT sokhach._row_vat(r.unit_price_vnd, r.pre_tax_vnd,
+     CROSS JOIN LATERAL ( SELECT
                 CASE
-                    WHEN (vat.except_ids <> '{}'::bigint[]) THEN sokhach._vat_flip(NULL::bigint, r.legacy_row_id, vat.except_ids)
-                    ELSE (0)::bigint
-                END, vat.rate_pct, vat.price, vat.other) AS vat_vnd) x);
+                    WHEN ((vat.rate_pct IS NOT NULL) AND sokhach._vat_skip(NULL::bigint, r.legacy_row_id)) THEN (0 * r.pre_tax_vnd)
+                    ELSE sokhach._row_vat(r.unit_price_vnd, r.pre_tax_vnd,
+                    CASE
+                        WHEN (vat.except_ids <> '{}'::bigint[]) THEN sokhach._vat_flip(NULL::bigint, r.legacy_row_id, vat.except_ids)
+                        ELSE (0)::bigint
+                    END, vat.rate_pct, vat.price, vat.other)
+                END AS vat_vnd) x);
 ALTER VIEW sokhach.v_charge_computed OWNER TO sokhach_owner;
 
 CREATE VIEW sokhach.v_month_chain AS
@@ -1273,7 +1299,7 @@ ALTER VIEW sokhach.v_vat_row_web OWNER TO sokhach_owner;
 
 
 -- ------------------------------------------------------------------------------------------------------------
--- HÀM (180), sắp theo tên + chữ ký
+-- HÀM (182), sắp theo tên + chữ ký
 -- ------------------------------------------------------------------------------------------------------------
 
 -- FUNCTION sokhach._actor()
@@ -2932,6 +2958,7 @@ WITH r AS (
     UNION ALL SELECT customer_id, 'month_state', month::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.month_state x
     UNION ALL SELECT customer_id, 'cutover_customer', cutover_id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.cutover_customer x
     UNION ALL SELECT customer_id, 'customer_vat', id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.customer_vat x
+    UNION ALL SELECT customer_id, 'vat_skip_rev', id::text, md5(jsonb_strip_nulls(to_jsonb(x))::text) FROM sokhach.vat_skip_rev x
 ), p AS (
     SELECT customer_id, jsonb_object_agg(part, h) AS parts FROM (
         SELECT customer_id, part, md5(string_agg(h, '' ORDER BY k COLLATE "C")) AS h FROM r GROUP BY customer_id, part) s
@@ -3054,8 +3081,9 @@ CREATE OR REPLACE FUNCTION sokhach._trip_vat(p_unit bigint, p_fee bigint, p_cont
  LANGUAGE sql
  STABLE PARALLEL SAFE
 AS $function$
- SELECT sokhach._row_vat(p_unit,sokhach._trip_amount(p_unit,p_fee,p_container),
-   CASE WHEN p_except<>'{}' THEN sokhach._vat_flip(p_trip,NULL,p_except) ELSE 0 END,p_rate,p_price,p_other)
+ SELECT CASE WHEN p_rate IS NOT NULL AND sokhach._vat_skip(p_trip,NULL) THEN 0*sokhach._trip_amount(p_unit,p_fee,p_container)
+   ELSE sokhach._row_vat(p_unit,sokhach._trip_amount(p_unit,p_fee,p_container),
+     CASE WHEN p_except<>'{}' THEN sokhach._vat_flip(p_trip,NULL,p_except) ELSE 0 END,p_rate,p_price,p_other) END
 $function$;
 ALTER FUNCTION sokhach._trip_vat(bigint,bigint,text,bigint,integer,boolean,boolean,bigint[]) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._trip_vat(bigint,bigint,text,bigint,integer,boolean,boolean,bigint[]) FROM PUBLIC;
@@ -3078,8 +3106,9 @@ CREATE OR REPLACE FUNCTION sokhach._vat_by_set(p_set jsonb, p_unit bigint, p_pre
  STABLE
  SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
 AS $function$
- SELECT sokhach._row_vat(p_unit,p_pretax,sokhach._vat_flip(p_trip,p_legacy,ARRAY(SELECT e::bigint FROM jsonb_array_elements_text(p_set->'except') e)),
-   (p_set->>'rate_pct')::integer,(p_set->>'price')::boolean,(p_set->>'other')::boolean)
+ SELECT CASE WHEN sokhach._vat_skip(p_trip,p_legacy) THEN 0*p_pretax ELSE
+   sokhach._row_vat(p_unit,p_pretax,sokhach._vat_flip(p_trip,p_legacy,ARRAY(SELECT e::bigint FROM jsonb_array_elements_text(p_set->'except') e)),
+     (p_set->>'rate_pct')::integer,(p_set->>'price')::boolean,(p_set->>'other')::boolean) END
 $function$;
 ALTER FUNCTION sokhach._vat_by_set(jsonb,bigint,bigint,bigint,bigint) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._vat_by_set(jsonb,bigint,bigint,bigint,bigint) FROM PUBLIC;
@@ -3152,6 +3181,17 @@ BEGIN
 END $function$;
 ALTER FUNCTION sokhach._vat_settings(jsonb) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._vat_settings(jsonb) FROM PUBLIC;
+
+-- FUNCTION sokhach._vat_skip(bigint,bigint)
+CREATE OR REPLACE FUNCTION sokhach._vat_skip(p_trip bigint, p_legacy bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE PARALLEL SAFE
+AS $function$
+ SELECT coalesce((SELECT s.skip FROM sokhach.vat_skip_rev s WHERE s.trip_id=p_trip OR s.legacy_row_id=p_legacy ORDER BY s.id DESC LIMIT 1),false)
+$function$;
+ALTER FUNCTION sokhach._vat_skip(bigint,bigint) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach._vat_skip(bigint,bigint) FROM PUBLIC;
 
 -- FUNCTION sokhach._vat_want(bigint,jsonb,date)
 CREATE OR REPLACE FUNCTION sokhach._vat_want(p_customer bigint, p_settings jsonb, p_month date)
@@ -4817,6 +4857,8 @@ BEGIN
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
         'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
         'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
+        -- VAT-MOT-CHUYEN-01: chuyến người dùng đã bỏ VAT, ở tháng có VAT.
+        'vat_skip',vat.rate_pct IS NOT NULL AND sokhach._vat_skip(t.id,NULL),
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -4875,6 +4917,7 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
+        'vat_skip',lv.legacy_row_id IS NOT NULL AND sokhach._vat_skip(NULL,l.id),
         -- CUOC-TAU-TRA-HO-01: cước nội địa để tách giá trọn gói, như domestic_vnd của chuyến web; không nằm trong phép cộng nợ nào.
         'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1),
         -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.
@@ -4991,6 +5034,8 @@ BEGIN
     UNION ALL SELECT 'month_state', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.month_state x
       WHERE x.customer_id=p_customer
     UNION ALL SELECT 'customer_vat', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.customer_vat x
+      WHERE x.customer_id=p_customer
+    UNION ALL SELECT 'vat_skip_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.vat_skip_rev x
       WHERE x.customer_id=p_customer
     UNION ALL SELECT 'book_fee_column', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.book_fee_column x
       WHERE x.customer_id=p_customer
@@ -6449,6 +6494,7 @@ BEGIN
         WHERE x.old<>x.new
     )
     SELECT count(*) FILTER (WHERE (c.new->>'price')::boolean AND NOT (c.old->>'price')::boolean AND r.unit_price_vnd<>0
+            AND NOT sokhach._vat_skip(r.trip_id,r.legacy_row_id)
             AND EXISTS (SELECT 1 FROM sokhach.trip_fee_line f WHERE f.voided_by_event IS NULL
                 AND (f.trip_id=r.trip_id OR f.legacy_row_id=r.legacy_row_id)
                 AND f.amount_vnd IN (sokhach._vat(r.unit_price_vnd,8),sokhach._vat(r.unit_price_vnd,10)))),
@@ -7653,6 +7699,60 @@ END $function$;
 ALTER FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) TO sokhach_app;
+
+-- FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean)
+CREATE OR REPLACE FUNCTION sokhach.set_row_vat(customer_id bigint, expected_version bigint, idempotency_key text, target jsonb, skip boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
+AS $function$
+DECLARE v_payload jsonb:=jsonb_build_object('command','set_row_vat','target',target,'skip',skip);
+ v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_trip bigint; v_row bigint; v_month date; v_state jsonb; v_side text;
+ v_pre bigint; v_vat bigint; v_rate integer; v_with jsonb; v_without jsonb; v_event bigint; v_changes jsonb;
+BEGIN
+ v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
+ IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
+ PERFORM sokhach._baseline(customer_id);
+ IF jsonb_typeof(target) IS DISTINCT FROM 'object' OR skip IS NULL THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+ IF (SELECT count(*) FROM jsonb_object_keys(target))<>1 OR NOT (target ? 'trip_id' OR target ? 'legacy_row_id') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+ IF target ? 'trip_id' THEN
+   SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=(target->>'trip_id')::bigint AND v.customer_id=set_row_vat.customer_id AND NOT v.deleted;
+   IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+   IF t.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
+   v_trip:=t.id; v_side:='trip'; v_month:=t.debt_month;
+   v_state:=jsonb_build_object('id',t.id,'debt_month',t.debt_month,'status',t.status);
+ ELSE
+   SELECT sokhach._legacy_current(l.id)||jsonb_build_object('kind',l.kind) INTO v_state FROM sokhach.legacy_row l
+     JOIN sokhach.cutover_customer cc ON cc.customer_id=l.customer_id AND cc.cutover_id=l.cutover_id
+     JOIN sokhach.cutover c ON c.id=cc.cutover_id
+    WHERE l.id=(target->>'legacy_row_id')::bigint AND l.customer_id=set_row_vat.customer_id AND l.kind='trip' AND cc.status='active' AND c.status='active';
+   IF v_state IS NULL OR (v_state->>'deleted')::boolean THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
+   v_row:=(target->>'legacy_row_id')::bigint; v_side:='legacy'; v_month:=(v_state->>'month')::date;
+ END IF;
+ PERFORM sokhach._month_open(customer_id,v_month,clock_timestamp());
+ IF sokhach._vat_skip(v_trip,v_row)=skip THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+ -- VAT của dòng nếu có tính: cùng phép _row_vat với mọi đường đọc, chưa xét dấu bỏ VAT.
+ SELECT r.pre_tax_vnd,vat.rate_pct,sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,sokhach._vat_flip(v_trip,v_row,vat.except_ids),vat.rate_pct,vat.price,vat.other)
+   INTO v_pre,v_rate,v_vat
+   FROM (SELECT w.unit_price_vnd,w.pre_tax_vnd FROM sokhach.v_vat_row_web w WHERE w.customer_id=set_row_vat.customer_id AND w.trip_id=v_trip
+     UNION ALL SELECT g.unit_price_vnd,g.pre_tax_vnd FROM sokhach.v_vat_row_legacy g WHERE g.customer_id=set_row_vat.customer_id AND g.legacy_row_id=v_row) r
+   LEFT JOIN LATERAL sokhach._vat_set_at(set_row_vat.customer_id,v_month) vat ON true;
+ IF skip AND v_rate IS NULL THEN RAISE EXCEPTION 'VAT_NOT_SET'; END IF;
+ v_state:=v_state||jsonb_build_object('field','vat_vnd');
+ v_with:=v_state||jsonb_build_object('value',v_vat::text,'amount_vnd',(v_pre+v_vat)::text,'vat_skip',false);
+ v_without:=v_state||jsonb_build_object('value',NULL,'amount_vnd',v_pre::text,'vat_skip',true);
+ INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
+ VALUES(customer_id,v_side||'_edit',sokhach._actor(),jsonb_build_object(v_side,CASE WHEN skip THEN v_with ELSE v_without END),
+   jsonb_build_object(v_side,CASE WHEN skip THEN v_without ELSE v_with END),idempotency_key) RETURNING id INTO v_event;
+ INSERT INTO sokhach.vat_skip_rev(customer_id,trip_id,legacy_row_id,skip,created_by_event) VALUES(customer_id,v_trip,v_row,skip,v_event);
+ v_changes:=sokhach.reallocate(customer_id,idempotency_key);
+ RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,target||jsonb_build_object('skip',skip,'reallocated',v_changes));
+EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RAISE EXCEPTION 'INVALID_COMMAND';
+END $function$;
+ALTER FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.set_row_vat(bigint,bigint,text,jsonb,boolean) TO sokhach_app;
 
 -- FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)
 CREATE OR REPLACE FUNCTION sokhach.set_trip_domestic(customer_id bigint, expected_version bigint, idempotency_key text, trip_id bigint, domestic_vnd bigint)

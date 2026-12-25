@@ -75,8 +75,9 @@ AUTO_FLAGS = tuple(flag.strip() for flag in (AUTO_FLAGS_SET or "text,trips,road,
 # Timer phải còn bật. Sao lưu có thêm số giờ tối đa từ lần chạy trước; các job 15 phút và đối soát đã có kiểm riêng theo kết quả.
 MONEY_TIMERS: dict[str, float | None] = {"v7-reconcile-auto": None, "webdebit-sheet-sync": None, "webdebit-ps-snapshot": None}
 # v7-backup-offsite-hourly (RPO 25/11/2026): bản giờ ra hộp chờ cho PC kéo; 6–22 giờ nên đêm trống 8 giờ, ngưỡng 12 như bản giờ.
+# v7-backup-cloud-locked (BAN-SAO-KHOA-01): bốn lượt mỗi ngày, trống lâu nhất 9 giờ 20; tự lỗi khi luật khóa trên kho không còn.
 BACKUP_TIMERS: dict[str, float | None] = {"v7-backup-hourly": 12, "v7-backup-daily": 26, "v7-backup-config": 26, "v7-backup-offsite": 26,
-                                          "v7-backup-offsite-hourly": 12}
+                                          "v7-backup-offsite-hourly": 12, "v7-backup-cloud-locked": 12}
 TIMERS: dict[str, float | None] = {**MONEY_TIMERS, **BACKUP_TIMERS}
 # WEB-CHINH-01: công tắc thôi dùng Sheet sổ nợ (`/etc/webdebit/debt-sheet-off`, `WEBDEBIT_ALERT_DEBT_SHEET`) gỡ khỏi máy canh ở đợt 3 của
 # specs/go-ma-theo-sheet-so-no.md (11/12/2026): bản chụp giá, timer giá và cờ `prices`, `headers` đã gỡ hẳn nên không còn gì để bật tắt.

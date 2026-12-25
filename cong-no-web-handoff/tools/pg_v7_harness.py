@@ -18,7 +18,10 @@ from docker_exec_channel import run_docker_exec, run_kept_psql
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "specs" / "v7-backend" / "schema-draft.sql"
 FUNCTIONS = ROOT / "cong-no-web-handoff" / "tools" / "v7_backend_functions.sql"
-IMAGE = "postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
+# Cùng bản với PostgreSQL trên `hao` (`dpkg-query -W postgresql-18`); `hao` tự nâng bản vá ban đêm, Dependabot không thấy dòng
+# này. Đổi ảnh thì đổi cả v7_restore_drill.IMAGE và chạy lại v7_schema_snapshot.py.
+IMAGE = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+IMAGE_VERSION = IMAGE.split(":")[1].split("@")[0]
 DATABASE = "webdebit_v7_test"
 LABEL_TEST = "codex.test"
 LABEL_RUN = "codex.run"
@@ -416,6 +419,10 @@ ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23
 # các hàm đó. VAT_TUNG_KHOAN_ROLLBACK phải chạy trước khi thử lại lệnh VAT bản cũ.
 VAT_TUNG_KHOAN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql"
 VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.rollback.sql"
+# VAT-MOT-CHUYEN-01 25/12/2026: bỏ VAT của riêng một chuyến; bản _trip_vat, v_charge_computed, get_ledger, _safety_fingerprints,
+# _vat_by_set, preview_customer_vat hiện hành; chạy sau mỗi lần chạy VAT_TUNG_KHOAN_MIGRATION hay một migration cũ của các hàm đó.
+VAT_MOT_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.sql"
+VAT_MOT_CHUYEN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.rollback.sql"
 # THEO-BOOKING-01 (23/12/2026): bản v_trip_current và resolve_sheet_conflict hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
 # KHOA_CHU_MIGRATION.
 THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql"
@@ -472,7 +479,7 @@ def wait_ready(name: str) -> None:
 
 @contextmanager
 def disposable_database(report: dict, *, socket_dir: Path | None = None):
-    """Một container PostgreSQL 18.6 dùng một lần, nạp schema + hàm chuẩn + migration Sheet như `test_pg_v7_backend.py`.
+    """Một container PostgreSQL dùng một lần, nạp schema + hàm chuẩn + migration Sheet như `test_pg_v7_backend.py`.
 
     Cùng nhãn, mạng `none` và các bước kiểm danh tính container/volume; luôn dọn đúng container và volume của lượt
     chạy, kể cả khi thân `with` lỗi hay bị ngắt. Ghi `run_id`, `container_id`, `postgres_version`, `cleanup` vào `report`.
