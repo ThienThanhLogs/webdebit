@@ -1252,3 +1252,60 @@ test('khung nhiều chuyến đóng mất lúc câu hỏi đang mở: bấm Ghi 
   await settled(page);
   assert.deepEqual([linesOf(world, 12), legacyOf(world).fees], [[[7, '200000', null]], ['3000000', '200000']]);
 }, differ));
+
+// Khung đã đóng thì câu ở góc là chỗ duy nhất nói khoản nào chưa lưu: phải nêu đủ, không chỉ khoản cuối (review PR 1164 lần ba).
+const corner = page => page.locator('.cn-toast .live-notice');
+const cornerSays = async page => (await corner(page).isVisible() ? (await corner(page).innerText()).trim() : '');
+const STALE = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.', NO = 'Máy chủ không nhận số này.';
+// Ghi `text` vào khung của chuyến `id` rồi đóng khung.
+const addAndClose = async (page, id, ...texts) => { await other(page, id).click(); for (const text of texts) await key(page, text); await page.keyboard.press('Escape'); };
+for (const [name, second, said] of [['cùng một chuyến', 11, `Chưa lưu Khác 123.000, Khác 45.000 của DEMU0000011: ${STALE}`],
+  ['hai chuyến', 12, `Chưa lưu Khác 123.000 của DEMU0000011; Khác 45.000 của DEMU0000012: ${STALE}`]]) {
+  test(`hai khoản của ${name} bị từ chối cùng lượt lúc khung đã đóng: câu ở góc nêu cả hai, đúng chuyến`, async () => withPage(async ({ page, world }) => {
+    const add = await gate(page, ADD);
+    await addAndClose(page, 11, ...(second === 11 ? ['123000', '45000'] : ['123000']));
+    if (second === 12) await addAndClose(page, 12, '45000');
+    await add.arrived;
+    world.version += 1;
+    add.open();
+    await settled(page);
+    assert.deepEqual([await cornerSays(page), linesOf(world).length, linesOf(world, 12)], [said, 2, []]);
+    await other(page, 11).click();
+    assert.match(await box(page).said(), /Khác 123\.000/);
+  }));
+}
+
+test('khoản đầu bị từ chối, khoản sau có kết quả riêng lúc khung đã đóng: câu ở góc vẫn nêu khoản đầu', async () => {
+  for (const [also, said] of [[false, `Chưa lưu Khác 123.000 của DEMU0000011: ${NO}`], [true, `Chưa lưu Khác 123.000, Khác 45.000 của DEMU0000011: ${NO}`]]) await withPage(async ({ page, world }) => {
+    const first = await gate(page, ADD);
+    await addAndClose(page, 11, '123000', '45000');
+    await first.arrived;
+    refuse(world);
+    let sent = 0;
+    await page.route(url => url.pathname === ADD, async route => { sent += 1; if (also) refuse(world); await route.fallback(); });
+    first.open();
+    await settled(page);
+    assert.deepEqual([sent, added(world), linesOf(world).length, await cornerSays(page)], [1, ['123000', '45000'], also ? 2 : 3, said], also ? 'khoản sau cũng bị từ chối' : 'khoản sau lưu được');
+  });
+});
+
+test('khoản bị từ chối sau đó: câu cũ còn hiện thì nêu cả hai, đã bấm × hay đã xem trong khung thì chỉ nêu khoản mới', async () => {
+  for (const seen of ['còn hiện', 'bấm ×', 'mở khung']) await withPage(async ({ page, world }) => {
+    for (const [id, text] of [[11, '123000'], [12, '45000']]) {
+      refuse(world);
+      const add = await gate(page, ADD);
+      await addAndClose(page, id, text);
+      await add.arrived;
+      add.open();
+      await settled(page);
+      if (id === 11 && seen === 'bấm ×') await page.locator('.cn-toast-close').click();
+      if (id === 11 && seen === 'mở khung') {
+        await other(page, 11).click();
+        await page.locator('.fee-drawer .fee-dismiss').click();
+        await page.keyboard.press('Escape');
+      }
+    }
+    const both = 'Khác 123.000 của DEMU0000011; Khác 45.000 của DEMU0000012';
+    assert.equal(await cornerSays(page), `Chưa lưu ${seen === 'còn hiện' ? both : 'Khác 45.000 của DEMU0000012'}: ${NO}`, seen);
+  });
+});

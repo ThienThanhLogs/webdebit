@@ -1,7 +1,7 @@
 /* Khung Chi tiết phụ phí: lệnh đang gửi và chữ đang gõ (KHUNG-PHU-PHI-01, SUA-LOI-01). Enter là lệnh rời ô nhập ngay và thành một
  * việc trong `jobs`, khung vẽ nó thành dòng "đang lưu". Vì vậy chữ trong ô nhập luôn là thứ chưa gửi, và câu trả lời của máy chủ chỉ đổi
  * các dòng, không đụng ô đang gõ, không mở hộp nào, không lấy con trỏ. so-khach-v7-fee-ui.js dựng khung và dựng lệnh; nạp trước file đó.
- * `hooks`: attempt(job) gửi một việc; settled(job, reply) khi biết kết quả; unsure(job) khi mất kết nối; back() đưa con trỏ về ô đang gõ. */
+ * `hooks`: attempt(job) gửi một việc; settled(job, reply) khi biết kết quả; isOpen(job) khung của việc đang mở; unsure(job) khi mất kết nối; back() đưa con trỏ về ô đang gõ. */
 window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   'use strict';
   const { api, escape } = ctx;
@@ -106,7 +106,20 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   const sameFee = (a, b) => a.where === b.where && (a.line
     ? Boolean(b.line) && now(a.line) === now(b.line) && Object.keys(a.change)[0] === Object.keys(b.change)[0]
     : !b.line && a.what === b.what && String(a.targets) === String(b.targets));
+  // Câu ở góc cho khoản không lưu được khi khung của nó đã đóng. Góc chỉ có một câu, câu của lệnh sau (lời từ chối, "Đã lưu.") thay hay tắt
+  // nó ngay, nên xong mỗi lượt thì nêu lại đủ các khoản chưa lưu của loạt đang gửi, và của loạt trước nếu câu cũ còn hiện.
+  let missed = [], missedText = '';
+  const corner = () => { const at = document.querySelector('.cn-toast .live-notice'); return at?.getClientRects().length ? at.textContent : ''; };
+  const each = (list, name) => [...new Set(list.map(job => job[name]))].map(value => [value, list.filter(job => job[name] === value)]);
+  function tellMissed() {
+    missed = missed.filter(job => refused.includes(job) && !hooks.isOpen(job));
+    if (!missed.length) return;
+    ctx.showNotice(each(missed, 'error').map(([error, same]) =>
+      `Chưa lưu ${each(same, 'whose').map(([whose, list]) => list.map(job => job.what).join(', ') + whose).join('; ')}: ${error}`).join(' '));
+    missedText = corner();
+  }
   function add(job) {
+    if (!running && missed.length && corner() !== missedText) missed = [];   // câu cũ đã tắt: người dùng đã đọc
     if (!job.line) {
       if (returned && sameFee(returned, job)) job.again = returned;   // gửi lại đúng khoản đó: câu báo cũ hết khi có kết quả
       returned = null;
@@ -134,9 +147,13 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     for (const job of jobs.splice(0, reply.all ? jobs.length : 1)) {
       const before = job.again ?? (!reply.error || job.line ? refused.find(item => sameFee(item, job)) : null);
       refused = refused.filter(item => item !== before);
-      if (reply.error) refused.push(Object.assign(job, { error: reply.error, unsure: false }));
+      if (reply.error) {
+        refused.push(Object.assign(job, { error: reply.error, unsure: false }));
+        if (!hooks.isOpen(job)) missed.push(job);
+      }
       hooks.settled(job, reply);
     }
+    tellMissed();
     running = false;
     next();
   }

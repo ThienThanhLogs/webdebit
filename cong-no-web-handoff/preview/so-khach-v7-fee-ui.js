@@ -29,7 +29,7 @@
     return element;
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
-  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
+  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped, isOpen: job => isOpen(job) });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
   const ask = window.SoKhachV7FeeAsk(confirmEl);   // hộp hỏi một câu
 
@@ -375,7 +375,6 @@
   function settled(job, { error }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || String(selected()) === String(job.targets);
     if (drawerError === unsureText) drawerError = '';
-    if (error && !open) showNotice(`Chưa lưu ${job.what}${job.whose}: ${error}`);
     if (error && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
