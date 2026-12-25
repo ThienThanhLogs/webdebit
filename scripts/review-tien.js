@@ -25,23 +25,22 @@ const NOT_MONEY = {
     "cong-no-ghi-cau-bao", "cong-no-menu", "cong-no-modal", "cong-no-thanh-phan", "cong-no-thong-bao", "data-tip", "hoi-dap-anh", "hoi-dap-cho-gui",
     "hoi-dap-cuoc", "hoi-dap-ghim", "hoi-dap-goi-lai", "hoi-dap-loi-dan", "hoi-dap-loi-dan-thu", "hoi-dap-nghi", "hoi-dap-quan-ly", "hoi-dap-trang",
     "may-chay-ui", "nguoi-dung-ui", "nhat-ky-cong-viec-ui", "nhat-ky-theme", "noi-wechat-qr", "noi-wechat-ui", "octicons-github", "presence",
-    "shared-browser", "so-khach-v7-chia-cot", "so-khach-v7-copy-ui", "so-khach-v7-cot-phi-menu", "so-khach-v7-cot-phi-ui", "so-khach-v7-ctx",
-    "so-khach-v7-dat-khoi", "so-khach-v7-ghi-chu-khach-ui", "so-khach-v7-head-ui", "so-khach-v7-history-ui", "so-khach-v7-image-zoom",
-    "so-khach-v7-images-ui", "so-khach-v7-kieu-bang-ui", "so-khach-v7-phone-ui", "so-khach-v7-prefetch", "so-khach-v7-presence-ui",
-    "so-khach-v7-thu-tu", "theo-doi-hom-nay", "theo-doi-hom-nay-chung", "theo-doi-hom-nay-dong-thoi-gian", "theo-doi-hom-nay-khoi-luong",
-    "theo-doi-hom-nay-so-lon", "theo-doi-man-truc", "theo-doi-tab", "theo-doi-viec-ui", "theo-doi-viec-xem", "thong-tin-cty-ui",
-    "tong-quan-chon-thang", "tong-quan-dien-thoai", "tong-quan-quay-lai"].map((name) => `${name}.js`),
-  web: ["v7_api_assets", "v7_api_restart", "v7_ban_web", "v7_bot_zalo", "v7_client_log", "v7_company_info", "v7_hoi", "v7_hoi_cuoc", "v7_hoi_ghim",
+    "shared-browser", "so-khach-v7-chia-cot", "so-khach-v7-cot-phi-menu", "so-khach-v7-ctx", "so-khach-v7-dat-khoi", "so-khach-v7-ghi-chu-khach-ui",
+    "so-khach-v7-head-ui", "so-khach-v7-history-ui", "so-khach-v7-image-zoom", "so-khach-v7-images-ui", "so-khach-v7-kieu-bang-ui",
+    "so-khach-v7-prefetch", "so-khach-v7-presence-ui", "so-khach-v7-thu-tu", "theo-doi-hom-nay", "theo-doi-hom-nay-chung",
+    "theo-doi-hom-nay-dong-thoi-gian", "theo-doi-hom-nay-khoi-luong", "theo-doi-hom-nay-so-lon", "theo-doi-man-truc", "theo-doi-tab",
+    "theo-doi-viec-ui", "theo-doi-viec-xem", "thong-tin-cty-ui", "tong-quan-chon-thang", "tong-quan-dien-thoai", "tong-quan-quay-lai"].map((name) => `${name}.js`),
+  web: ["v7_api_assets", "v7_api_restart", "v7_ban_web", "v7_bot_zalo", "v7_client_log", "v7_company_info", "v7_hoi_cuoc", "v7_hoi_ghim",
     "v7_hoi_loi_dan", "v7_hoi_loi_dan_thu", "v7_job_status", "v7_khu_viec", "v7_last_seen", "v7_machine", "v7_muc_phuc_tap", "v7_nhat_ky",
     "v7_noi_wechat", "v7_presence", "v7_theo_doi", "v7_theo_doi_pr", "v7_theo_doi_tep", "v7_theo_doi_tu_them", "v7_zalo_chat"].map((name) => `${name}.py`),
   tools: ["docker_exec_channel.py", "insurance_watch_copy.sh", "job_reporter.py", "the_viec.py", "v7_backup_cloud_locked.py", "v7_insurance_watch.py",
-    "v7_jobs.py", "v7_json_file.py", "v7_office_mcp.py", "v7_offsite_pull.py", "v7_offsite_watch.py", "v7_restore_watch.py", "v7_schema_snapshot.py",
+    "v7_jobs.py", "v7_json_file.py", "v7_offsite_pull.py", "v7_offsite_watch.py", "v7_restore_watch.py", "v7_schema_snapshot.py",
     "v7_smart_watch.py", "v7_staging_watch.py", "v7_wal_watch.py", "v7_watchdog.py", "v7_wechat_watch.py", "webdebit-wal-status.sh",
     "zalo_agent_release.ps1"],
-  "tools/zalo_agent": ["__init__", "__main__", "cursor", "latency", "ocr_child", "ocr_child_rapid", "push", "reads", "source", "status", "wechat_app",
+  "tools/zalo_agent": ["__init__", "cursor", "latency", "ocr_child", "ocr_child_rapid", "push", "reads", "source", "status", "wechat_app",
     "wechat_dat", "wechat_export"].map((name) => `${name}.py`),
-  "tools/zalo_bot": ["__init__", "anh_luu", "bao_sai_nhap", "brain", "budget", "cau_hong", "cham_hai_bo", "cham_lan", "cham_van_phong", "config", "cuoc",
-    "ghim", "hermes_luong", "hop_thu", "loc_gemini", "loc_nhom", "loi_dan", "nhom_zalo", "noi_wechat", "protocol", "so_loc", "so_loc_tin", "state",
+  "tools/zalo_bot": ["__init__", "anh_luu", "bao_sai_nhap", "budget", "cau_hong", "cham_hai_bo", "cham_lan", "cham_van_phong", "config", "cuoc",
+    "ghim", "hop_thu", "loc_gemini", "loc_nhom", "loi_dan", "nhom_zalo", "noi_wechat", "protocol", "so_loc", "so_loc_tin", "state",
     "tai_lieu", "thu_chay", "thu_loi_dan", "trang_zalo", "xem_nhom"].map((name) => `${name}.py`),
   "tools/zalo_bot/kenh": ["core.js", "kenh.js", "zalo.js"],
   "tools/zalo_bot/kenh_wechat": ["ilink.js", "kenh.js"],
@@ -49,12 +48,15 @@ const NOT_MONEY = {
 const DECLARED = new Set(Object.entries(NOT_MONEY).flatMap(([dir, names]) => names.map((name) => `${APP}/${dir}/${name}`)));
 const LIVE_CODE = new RegExp(`^${APP}/(preview|web|tools)/.+\\.(js|py|sh|ps1)$`);
 // Test, đồ dựng test, bản vẽ và dữ liệu giả không chạy trên dữ liệu thật. `pack` là file gói sinh từ các file nguồn đã được xét riêng.
-const NOT_LIVE = new RegExp("/(test[-_][^/]*|mockups/.*|ban-thu-du-lieu/.*|so-khach-v7-(pack|fixture|browser-world|handoff-world)\\.js"
-  + "|(pg_v7_harness|v7_live_demo|v7_fifo_model|v7_fifo_session|zalo_bot/eval|zalo_bot/cau_kho)\\.py)$");
+// `pg_v7_harness.py` và `test_pg_v7_backend.py` KHÔNG được miễn: công cụ nạp sổ thật mượn hàm gọi SQL của chúng.
+const NOT_LIVE = new RegExp("/(test[-_](?!pg_v7_backend\\.py)[^/]*|mockups/.*|ban-thu-du-lieu/.*|so-khach-v7-(pack|fixture|browser-world|handoff-world)\\.js"
+  + "|(v7_live_demo|v7_zalo_bot_eval|v7_fifo_model|v7_fifo_session|zalo_bot/eval|zalo_bot/cau_kho)\\.py)$");
 
-// Cổng này cũng tính là mã tiền: PR bị chặn mà tự khai file của mình vào danh sách trên thì vẫn phải có phiên khác đọc.
+// Cổng này và test của nó cũng tính là mã tiền: PR bị chặn mà tự khai file của mình vào danh sách trên thì vẫn phải có phiên khác đọc.
+const GATE = ["scripts/review-tien.js", "scripts/test-review-tien.js"];
+
 function isMoney(file) {
-  if (file.endsWith(".sql") || file === "scripts/review-tien.js") return true;
+  if (file.endsWith(".sql") || GATE.includes(file)) return true;
   return LIVE_CODE.test(file) && !NOT_LIVE.test(file) && !DECLARED.has(file);
 }
 
@@ -126,14 +128,17 @@ function report(number, { ok, why, money }) {
   return `PR ${number} ${ok ? "đủ điều kiện merge" : "CHƯA merge được"}: ${why}.${files}${ok ? "" : `\n${HOW}`}`;
 }
 
-function mark(state, number, sha) {
+// `world`: chỗ ra ngoài (đọc PR, tên nhánh đang đứng, gọi gh), tách ra để test không cần mạng.
+const WORLD = { read: readPr, branch: () => gitHere(["branch", "--show-current"]).trim(), send: (args) => run("gh", args) };
+
+function mark(state, number, sha, world = WORLD) {
   if (!/^\d+$/.test(number || "") || !/^[0-9a-f]{7,40}$/.test(sha || "")) throw new Error("Cần số PR và SHA của bản đã đọc: node scripts/review-tien.js dat 1234 abc1234");
-  const pr = readPr(number);
-  if (gitHere(["branch", "--show-current"]).trim() === pr.branch) throw new Error(`Đang ở chính nhánh ${pr.branch} của PR: phiên viết không tự chấm bài mình.`);
+  const pr = world.read(number);
+  if (world.branch() === pr.branch) throw new Error(`Đang ở chính nhánh ${pr.branch} của PR: phiên viết không tự chấm bài mình.`);
   const full = pr.shas.find((oid) => oid.startsWith(sha));
   if (!full) throw new Error(`PR ${number} không có commit ${sha}.`);
   const description = state === "success" ? "Phiên riêng đã đọc bản này, cho qua" : "Phiên riêng thấy còn lỗi, chưa cho qua";
-  run("gh", ["api", `repos/{owner}/{repo}/statuses/${full}`, "-f", `state=${state}`, "-f", `context=${CONTEXT}`, "-f", `description=${description}`]);
+  world.send(["api", `repos/{owner}/{repo}/statuses/${full}`, "-f", `state=${state}`, "-f", `context=${CONTEXT}`, "-f", `description=${description}`]);
   return `Đã ghi cho PR ${number}, bản ${full.slice(0, 8)}: ${description}.`;
 }
 
@@ -159,15 +164,19 @@ function main([action, ...rest]) {
   return { ok: result.ok, text: report(action, result) };
 }
 
+// GitHub chỉ nhìn mã thoát: khác 0 thì job đỏ và hàng đợi dừng PR.
+function finish({ ok, text }) {
+  console.log(text);
+  process.exitCode = ok ? 0 : 1;
+}
+
 if (require.main === module) {
   try {
-    const { ok, text } = main(process.argv.slice(2));
-    console.log(text);
-    process.exitCode = ok ? 0 : 1;
+    finish(main(process.argv.slice(2)));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
   }
 }
 
-module.exports = { isMoney, verdict, changedMoney, moneyId, queuedPr, ci, DECLARED, APP };
+module.exports = { isMoney, verdict, changedMoney, moneyId, queuedPr, ci, mark, finish, DECLARED, APP };

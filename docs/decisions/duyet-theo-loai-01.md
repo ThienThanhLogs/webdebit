@@ -32,14 +32,14 @@ Bằng chứng, đo từ PR đã merge:
 
 - Từ 23/12 tới 25/12/2026 có 55 PR, khoảng 32 PR nhìn thấy trên web: 22 việc mới, 6 sửa lỗi tiền, 4 sửa nhỏ.
 - Hai bước bắt hai loại lỗi khác nhau. Người dùng xem thì thấy bố cục khó dùng; phiên riêng review mới thấy số sai. Có PR người dùng đã xem và đồng ý mà phiên review vẫn tìm ra phụ phí bị ghi đè.
-- Bản đầu kê file đụng tiền. Phiên riêng review chặn vì danh sách sót chỗ máy tự thêm, xóa chuyến, màn Đội xe, file xuất Excel và vài công cụ của bot, nên đổi thành kê file không đụng tiền. Thử trên 200 PR gần nhất: bản kê cũ bắt 98, bản mới bắt 125 và không sót PR nào bản cũ bắt; từ 23/12 là 37 trên 64 PR.
+- Bản đầu kê file đụng tiền. Phiên riêng review chặn vì danh sách sót chỗ máy tự thêm, xóa chuyến, màn Đội xe, file xuất Excel và vài công cụ của bot, nên đổi thành kê file không đụng tiền. Thử trên 200 PR gần nhất: bản kê cũ bắt 97, bản mới bắt 129 và không sót PR nào bản cũ bắt; từ 23/12 là 40 trên 67 PR.
 
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT, áp dụng từ khi PR này merge, vì cổng chặn đi cùng PR.
 
-- Mọi phiên dùng chung một tài khoản GitHub: cổng chặn được quên, không chặn được phiên cố tình tự chấm bài mình. Lệnh ghi dấu từ chối khi đang đứng ở chính nhánh của PR. Đổi chính cổng này (kể cả bản khai) cũng tính là đổi mã tiền, nên phải có phiên khác đọc.
-- File mới quên khai thì thừa một lượt review, không lọt. File đã khai mà về sau có trường tiền (`…_vnd`) thì test đỏ; tiền mang tên khác thì test không thấy.
+- Mọi phiên dùng chung một tài khoản GitHub: cổng chặn được quên, không chặn được phiên cố tình tự chấm bài mình. Lệnh ghi dấu từ chối khi đang đứng ở chính nhánh của PR. Đổi chính cổng này (kể cả bản khai và test của nó) cũng tính là đổi mã tiền, nên phải có phiên khác đọc. Gỡ cổng khỏi `ci-ok` thì `scripts/test-check-gates.js` (A09) đỏ.
+- File mới quên khai thì thừa một lượt review, không lọt. File đã khai mà về sau có trường tiền (`…_vnd`) thì test đỏ; tiền mang tên khác thì test không thấy. Test và dữ liệu giả được miễn, nhưng công cụ thật mượn hàm của chúng thì test cũng đỏ.
 - Cổng chỉ xem `.sql` và file mã. File cấu hình `.json`, `.html`, `.css` không tính.
 - Mỗi PR trong hàng đợi phải có lượt kiểm riêng thì cổng mới đủ: cài đặt hàng đợi của GitHub giữ ở `ALLGREEN` ([`MERGE-QUEUE-01`](merge-queue-01.md)), nằm ngoài repo nên test không canh được.
 - Sửa nhỏ mà xấu thì có thể nằm trên web vài giờ trước khi người dùng thấy.

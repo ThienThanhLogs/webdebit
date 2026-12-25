@@ -3,12 +3,12 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { isMoney, verdict, changedMoney, moneyId, queuedPr, ci, DECLARED, APP } = require("./review-tien.js");
+const { isMoney, verdict, changedMoney, moneyId, queuedPr, ci, mark, finish, DECLARED, APP } = require("./review-tien.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const LEDGER_FILE = `${APP}/preview/so-khach-v7-edit-ui.js`;
@@ -16,9 +16,10 @@ const LEDGER_FILE = `${APP}/preview/so-khach-v7-edit-ui.js`;
 test("file đụng tiền: SQL và mọi file mã chưa khai đều tính, kể cả file mới; file đã khai, test và dữ liệu giả thì không", () => {
   for (const file of ["specs/v7-backend/schema-draft.sql", `${APP}/tools/migrations/2027-01-01-x.sql`, LEDGER_FILE, `${APP}/preview/so-khach-v7-model.js`,
     `${APP}/preview/man-moi.js`, `${APP}/web/v7_viec_moi.py`, `${APP}/tools/thu-muc-moi/viec-moi.sh`, `${APP}/web/v7_inbox.py`, `${APP}/preview/doi-xe-ui.js`,
-    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, "scripts/review-tien.js"]) assert.equal(isMoney(file), true, file);
+    `${APP}/web/v7_xlsx_writer.py`, `${APP}/tools/zalo_bot/ke_ds.py`, `${APP}/tools/viec-moi.ps1`, `${APP}/tools/pg_v7_harness.py`,
+    `${APP}/tools/test_pg_v7_backend.py`, "scripts/review-tien.js", "scripts/test-review-tien.js"]) assert.equal(isMoney(file), true, file);
   for (const file of [`${APP}/preview/so-khach-v7-pack.js`, `${APP}/preview/so-khach-v7-image-zoom.js`, `${APP}/preview/so-khach-v7-phieu-thu.css`,
-    `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/preview/mockups/a/b.js`, `${APP}/tools/pg_v7_harness.py`, `${APP}/tools/zalo_bot/kenh/test-core.js`,
+    `${APP}/preview/test-so-khach-v7-edit-browser.js`, `${APP}/preview/mockups/a/b.js`, `${APP}/tools/test_pg_v7_backend_price.py`, `${APP}/tools/zalo_bot/kenh/test-core.js`,
     `${APP}/tests/test_v7_api_validate.py`, "docs/decisions/v6.md", `${APP}/web/v7_presence.py`]) assert.equal(isMoney(file), false, file);
 });
 
@@ -28,6 +29,17 @@ test("file đã khai không đụng tiền thì còn tồn tại, và trong mã 
   assert.ok(files.length > 100);
   assert.deepEqual(files.filter((file) => !fs.existsSync(path.join(ROOT, file))), []);
   assert.deepEqual(files.filter((file) => /_vnd(?![a-z])/i.test(fs.readFileSync(path.join(ROOT, file), "utf8"))), []);
+});
+
+// Công cụ nạp sổ thật từng mượn hàm của một file test: file được miễn mà mã tiền dùng thì sửa nó là sửa đường ghi tiền.
+test("mã tiền không mượn hàm của file được miễn vì là test hay dữ liệu giả", () => {
+  const all = execFileSync("git", ["ls-files", `${APP}/web/*.py`, `${APP}/tools/*.py`], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+  const free = new Map(all.filter((file) => !isMoney(file) && !DECLARED.has(file)).map((file) => [path.basename(file, ".py"), file]));
+  assert.ok(free.has("v7_live_demo"));
+  const real = all.filter((file) => isMoney(file) && !path.basename(file).startsWith("test_"));
+  const borrowed = real.flatMap((file) => [...fs.readFileSync(path.join(ROOT, file), "utf8").matchAll(/^\s*(?:from\s+([\w.]+)\s+)?import\s+(\([^)]*\)|[^\n]*)/gm)]
+    .flatMap(([, from, names]) => [...(from ?? "").split("."), ...names.split(/\W+/)]).filter((name) => free.has(name)).map((name) => `${file} dùng ${name}`));
+  assert.deepEqual(borrowed, []);
 });
 
 test("phán quyết: dấu mới nhất quyết, chưa cho qua hay mã tiền đã đổi thì chặn", () => {
@@ -94,6 +106,35 @@ test("gộp main hay sửa tài liệu thì dấu review còn; đổi mã tiền
   const now = ["main thêm", "hai dòng", ...mine];
   assert.notEqual(moneyId(commit({ [LEDGER_FILE]: now.with(32, "  giá mới").join("\n") }), git), id);
   assert.notEqual(moneyId(commit({ [LEDGER_FILE]: now.join("\n"), [`${APP}/tools/migrations/2027-01-01-x.sql`]: "select 1;\n" }), git), id);
+});
+
+test("dời hay xóa file tiền cũng là đổi mã tiền", (t) => {
+  const { git, commit } = repo(t);
+  fs.mkdirSync(path.join(git(["rev-parse", "--show-toplevel"]).trim(), "docs"));
+  git(["mv", LEDGER_FILE, "docs/cu.md"]);
+  assert.deepEqual(changedMoney(commit({}), git).files, [LEDGER_FILE]);
+});
+
+test("ghi dấu: đúng commit của PR, và từ chối khi đang đứng ở chính nhánh của PR", () => {
+  const sha = "abc1234".padEnd(40, "0");
+  const sent = [];
+  const at = (branch) => ({ read: () => ({ branch: "claude/viec", shas: [sha] }), branch: () => branch, send: (args) => sent.push(args) });
+  assert.throws(() => mark("success", "12", "abc1234", at("claude/viec")), /không tự chấm bài mình/);
+  assert.throws(() => mark("success", "12", "fff9999", at("claude/khac")), /không có commit/);
+  assert.throws(() => mark("success", "12", "", at("claude/khac")), /Cần số PR và SHA/);
+  assert.deepEqual(sent, []);
+  assert.match(mark("failure", "12", "abc1234", at("claude/khac")), /PR 12, bản abc12340/);
+  assert.deepEqual(sent[0].slice(0, 6), ["api", `repos/{owner}/{repo}/statuses/${sha}`, "-f", "state=failure", "-f", "context=review-tien"]);
+});
+
+test("chặn thì thoát khác 0, cho qua thì thoát 0", () => {
+  const code = (ok) => spawnSync(process.execPath, ["-e", `require("./scripts/review-tien.js").finish({ ok: ${ok}, text: "x" })`], { cwd: ROOT }).status;
+  assert.equal(typeof finish, "function");
+  assert.equal(code(false), 1);
+  assert.equal(code(true), 0);
+  const run = (env) => spawnSync(process.execPath, ["scripts/review-tien.js", "ci"], { cwd: ROOT, env: { ...process.env, PR: "", QUEUE_REF: "", ...env } }).status;
+  assert.equal(run({ EVENT: "push" }), 0);
+  assert.equal(run({ EVENT: "merge_group" }), 1);
 });
 
 // `ci-ok` gom job này hay chưa thì scripts/test-check-gates.js (A09) kiểm.
