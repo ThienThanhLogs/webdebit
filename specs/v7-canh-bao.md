@@ -78,6 +78,8 @@ Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian c
 - [x] Bổ sung 23/12/2026 (bot WeChat, diễn tập trên WSL, systemd 259, không phải `hao`): unit và ba drop-in thật của `hao`, drop-in nguyên văn từ runbook. 200 lượt khởi động trong khi file bị thay khoảng 450 lần một giây: lượt nào cũng thấy bản mới nhất. Mọi dòng trong bảng tình huống, thứ tự triển khai và thứ tự quay lại ở runbook.
 - [x] Bổ sung 23/12/2026: chủ sổ duyệt cách cho máy canh đọc file trạng thái và hai check riêng ([`CANH-BAO-01`](../docs/decisions/canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)); cả hai đã có trên `hao` ([nhật ký](../docs/deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)).
 - [x] Bổ sung 23/12/2026: trên `hao`, sau bước quyền ở runbook, máy canh lượt thật không báo bot WeChat; dừng thử có hẹn từng unit thì email tới trong 35 phút (đo được 89 và 96 giây, vì dừng ngay trước lượt theo lịch), bật lại thì có email hết lỗi, và check Zalo không đổi trạng thái ([nhật ký](../docs/deploys/2026-12-23-bot-wechat-quyen-doc-hai-check.md)).
+- [x] Bổ sung 25/12/2026 (lượt gắn ảnh của Zalo audit viewer, code): `tests/test_zalo_viewer_photos.py` đi hết đường từ file của viewer tới câu báo: lỗi, hết lỗi, chậm mà vẫn ổn, thiếu hay hỏng file, viewer chạy lại, PC tắt, không lộ đường dẫn; `tests/test_v7_watchdog.py` (nhóm `anhzalo`, link riêng hay chung check Zalo).
+- [ ] Bổ sung 25/12/2026: nhịp tim trên `hao` có `photos` sau khi `Deploy` agent trên PC; máy canh lượt thật không báo phần này.
 
 ## Bot WeChat: bắt được gì, không bắt được gì
 

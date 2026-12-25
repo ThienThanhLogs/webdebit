@@ -3,9 +3,9 @@
   // QUYEN-02 (specs/quyen-02.md): trang Người dùng, chỉ quản lý. Đọc GET /api/v7/admin/users, ghi POST cùng đường với
   // `version` vừa đọc (lệch thì máy chủ trả STALE, trang đọc lại). Login cố định trên máy chủ và dòng của chính mình không
   // có ô đổi vai trò hay nút ⋯. Bố cục 20/11/2026: thẻ Thành viên (dòng xin vào ở đầu), thẻ Lịch sử, hộp thoại Thêm người.
-  // Cột Lần vào gần nhất từ 3/12/2026 (LAN-VAO-01).
+  // Cột Lần vào gần nhất từ 3/12/2026 (LAN-VAO-01); cột Bot WeChat từ 25/12/2026 (nguoi-dung-wechat.js, WECHAT-BOT-01 mục 10).
   const F = CongNoFormat;
-  const { esc } = F;
+  const { esc } = F, Wechat = globalThis.NguoiDungWechat;
   const $ = id => document.getElementById(id);
   const URL_USERS = '/api/v7/admin/users';
   const ROLE = { admin: 'Quản lý', user: 'Nhân viên' };
@@ -27,6 +27,10 @@
   const vn = at => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit',
     day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at).map(part => [part.type, part.value]));
   const dayOf = parts => `${parts.year}-${parts.month}-${parts.day}`;
+  const brief = ms => {   // giờ ngắn cho cột Bot WeChat: hôm nay chỉ giờ, ngày khác thêm ngày
+    const then = vn(ms);
+    return `${dayOf(then) === dayOf(vn(Date.now())) ? '' : `${then.day}/${then.month} `}${then.hour}:${then.minute}`;
+  };
   function seenCell(user) {
     const at = new Date(user.last_seen ?? '');
     const known = Boolean(user.last_seen) && !Number.isNaN(at.getTime());
@@ -104,7 +108,8 @@
     const admins = users.filter(user => user.role === 'admin').length;
     $('user-count').textContent = `${users.length} người · ${admins} quản lý`;
     $('users').innerHTML = users.length ? users.map(user => {
-      const login = esc(user.login);
+      const login = esc(user.login), asked = Wechat.ask(user.login, shown(user));
+      if (asked) return asked;
       if (confirming === user.login) {
         return `<div class="nd-grid nd-row confirm" data-login="${login}" role="group" aria-label="Xác nhận bỏ quyền vào">`
           + `<span class="ask">Bỏ quyền vào của ${esc(shown(user))} (${login})? Họ sẽ không mở được sổ nữa.</span>`
@@ -116,7 +121,7 @@
           + '<button type="button" class="nd-btn primary" data-act="save-name">Lưu</button><button type="button" class="nd-btn" data-act="cancel">Thôi</button></div>'
         : `<div class="text"><div class="name">${esc(shown(user))}${user.me ? '<span class="nd-me">Bạn</span>' : ''}</div><div class="sub">${login}</div></div>`;
       return `<div class="nd-grid nd-row" data-login="${login}"><div class="nd-who"><span class="nd-av" aria-hidden="true">${esc(initial(user))}</span>${body}</div>`
-        + `${seenCell(user)}${roleCell(user)}</div>`;
+        + `${seenCell(user)}${Wechat.cell(user.login, shown(user))}${roleCell(user)}</div>`;
     }).join('') : '<p class="nd-empty">Chưa có ai trong danh sách.</p>';
     const note = $('users-note');
     note.textContent = data.broken ? 'File danh sách trên máy chủ bị hỏng: đang chỉ dùng danh sách cố định, chưa sửa được trên web.'
@@ -169,6 +174,7 @@
       data = body;
       fail('');
       draw();
+      Wechat.load();   // không chờ: bot không trả lời thì trang vẫn dùng được
     } catch (error) {
       fail(CongNoNet.messageOf(error, 'Không đọc được danh sách người dùng.'), true);
       if (!data) $('users').innerHTML = '';
@@ -293,5 +299,10 @@
   });
   $('refresh-data').addEventListener('click', () => { flash(''); load(); });
 
+  Wechat.start({
+    time: brief, short, flash, fail,
+    name: login => { const user = data.users.find(item => item.login === login); return user ? shown(user) : short(login); },
+    redraw: () => { confirming = editing = menuFor = null; drawUsers(); },
+  });
   load();
 })();

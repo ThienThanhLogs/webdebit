@@ -36,7 +36,7 @@ SCANS = ("cho_ma", "cho_quet", "da_quet", "loi")
 REASONS = ("het_gio", "dong", "chua_duoc", "nick_khac", "ghi", "loi")
 DOWN = (503, "BOT_WECHAT_TAT", "Bot WeChat chưa chạy hoặc không trả lời. Bạn thử lại sau ít phút.")
 ERRORS = {
-    "chua_duoc": (403, "NOI_CHUA_DUOC", "Bạn chưa được bật bot WeChat. Nhờ quản lý bật ở trang Nối WeChat."),
+    "chua_duoc": (403, "NOI_CHUA_DUOC", "Bạn chưa được bật bot WeChat. Nhờ quản lý bật ở trang Người dùng."),
     "kenh": (503, "KENH_WECHAT_TAT", "Kênh WeChat đang không chạy, chưa tạo được mã. Bạn thử lại sau ít phút."),
     "dong": (409, "NOI_DONG", "Đang có nhiều người cùng quét mã. Đợi một phút rồi bấm lại."),
     "co_dinh": (409, "NOI_CO_DINH", "Người này được thêm trong cấu hình máy chủ, trang không đổi được."),

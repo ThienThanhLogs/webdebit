@@ -1,5 +1,5 @@
 /* QUYEN-02, làm lại 20/11/2026 theo canvas "Người dùng (Quản trị)": một trục căn trái theo dải thẻ, hai thẻ cùng khuôn
-   (Thành viên, Lịch sử thay đổi), cột cố định Người | Lần vào gần nhất 150px (LAN-VAO-01) | Vai trò 168px | ⋯ 44px, login xin vào là một dòng trong thẻ Thành
+   (Thành viên, Lịch sử thay đổi), cột cố định Người | Lần vào gần nhất 130px (LAN-VAO-01) | Bot WeChat 230px (WECHAT-BOT-01 mục 10) | Vai trò 168px | ⋯ 44px, login xin vào là một dòng trong thẻ Thành
    viên, Thêm người là hộp thoại. Hai màu chữ (--ink, chữ phụ #5f6b78); một màu nhấn cho nút chính; cam chỉ cho dòng xin
    vào, đỏ chỉ khi hỏi bỏ quyền. */
 html:has(body.nd){background:#eef1f5}
@@ -23,7 +23,7 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-icon:hover,.nd-icon[aria-expanded=true]{background:#edf0f4;color:var(--ink)}
 .nd-icon:disabled{opacity:.45;cursor:default}
 
-.nd-main{max-width:920px;display:flex;flex-direction:column;gap:20px}
+.nd-main{max-width:1090px;display:flex;flex-direction:column;gap:20px}
 .nd #error{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-radius:10px;background:var(--critical-soft);color:var(--critical);font-weight:600}
 .nd-card{background:#fff;border:1px solid #dde2e8;border-radius:12px}
 .nd-card-head{display:flex;align-items:center;gap:8px;min-height:64px;padding:12px 12px 12px 20px;border-bottom:1px solid #dde2e8}
@@ -34,13 +34,15 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-note.bad{color:var(--critical);font-weight:600}
 
 /* Dòng thành viên: cùng lưới cho tiêu đề cột, dòng xin vào, dòng hỏi bỏ quyền. */
-.nd-grid{display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 44px;align-items:center;column-gap:12px}
+.nd-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px 230px 168px 44px;align-items:center;column-gap:12px}
 .nd-cols{padding:8px 12px 8px 20px;background:#f7f9fb;border-bottom:1px solid #dde2e8;color:#5f6b78;font-size:13px;font-weight:600}
 .nd-row{min-height:68px;padding:12px 12px 12px 20px;border-top:1px solid #edf0f4}
 #denied .nd-row:first-child{border-top:0}
 #denied:empty + #users .nd-row:first-child{border-top:0}
 .nd-row.request{background:#fffaf0}
 .nd-row.confirm{background:var(--critical-soft)}
+.nd-row.hoi{background:var(--ask)}
+.nd-row.hoi .ask{font-weight:600;overflow-wrap:anywhere}
 .nd-row.confirm .ask{color:#8f1f1c;font-weight:600;overflow-wrap:anywhere}
 .nd-who{display:flex;align-items:center;gap:14px;min-width:0}
 .nd-av{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#e6ecf3;color:var(--nav);font-size:14px;font-weight:700}
@@ -48,13 +50,13 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-who .text{min-width:0}
 .nd-who .name{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
 .nd-who .sub{color:#5f6b78;font-size:14px;overflow-wrap:anywhere}
-.nd-me{padding:1px 8px;border-radius:999px;background:#edf0f4;color:#4a5562;font-size:13px;font-weight:600}
+.nd-me{flex:none;padding:1px 8px;border-radius:999px;background:#edf0f4;color:#4a5562;font-size:13px;font-weight:600}
 .nd-acts{grid-column:2 / -1;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 /* Lần vào gần nhất: chữ phụ; "Đang mở" đậm, màu nhấn. Nhãn chỉ hiện trên màn hẹp (không có dòng tiêu đề cột), màn rộng vẫn
    để trình đọc màn hình đọc được. */
 .nd-seen{color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
 .nd-seen.on{color:var(--accent-ink);font-weight:600}
-.nd-seen .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nd-seen .lbl,.nd-wx .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .nd-box{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:40px;padding:0 10px;border:1px solid #c3cbd4;border-radius:var(--radius-control);
   background:#fff;color:var(--ink);font:inherit;font-weight:600}
 select.nd-box{cursor:pointer}
@@ -69,6 +71,22 @@ select.nd-box{cursor:pointer}
 .nd-menu button:hover,.nd-menu button:focus-visible{background:#edf0f4}
 .nd-menu .red{color:var(--critical)}
 .nd-menu .red:hover,.nd-menu .red:focus-visible{background:var(--critical-soft)}
+
+/* Bot WeChat: nút gạt và tình trạng nối. Người khai trong cấu hình máy chủ thì gạt mờ. */
+.nd-wx{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
+.nd-gat{flex:none;display:inline-flex;align-items:center;justify-content:center;width:52px;height:40px;margin-left:-4px;padding:0;border:0;border-radius:var(--radius-control);background:transparent;cursor:pointer}
+.nd-gat i{position:relative;width:44px;height:24px;border-radius:999px;background:var(--ink-3);transition:background .15s}
+.nd-gat i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:left .15s}
+.nd-gat[aria-checked="true"] i{background:var(--accent-ink)}
+.nd-gat[aria-checked="true"] i::after{left:23px}
+.nd-gat[aria-disabled="true"]{cursor:default}
+.nd-gat[aria-disabled="true"] i{opacity:.45}
+.nd-wx-st{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.nd-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--warning)}
+.nd-dot.ok{background:var(--ok)}
+.nd-dot.bad{background:var(--critical)}
+.nd-wx-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:10px 12px 10px 20px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.nd-gat i,.nd-gat i::after{transition:none}}
 
 /* Lịch sử: câu ngắn bên trái, giờ bên phải. */
 .nd-hist{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;min-height:48px;padding:10px 20px;border-top:1px solid #edf0f4}
@@ -103,6 +121,14 @@ select.nd-box{cursor:pointer}
 .nd-toast{position:fixed;left:50%;bottom:24px;z-index:20;max-width:calc(100vw - 32px);margin:0;padding:10px 16px;border-radius:10px;transform:translateX(-50%);
   background:var(--nav);color:#fff;font-weight:600;box-shadow:0 8px 24px #1f293740}
 
+/* Cửa sổ hẹp mà chưa tới khổ điện thoại: chữ tình trạng xuống dưới nút gạt, nhường chỗ cho tên. */
+@media (min-width:761px) and (max-width:1100px){
+  .nd-grid{grid-template-columns:minmax(0,1fr) 106px 156px 130px 40px}
+  .nd-wx{flex-wrap:wrap;gap:0}
+  .nd-av{display:none}
+  .nd-row.request .nd-who{grid-column:1 / 4}
+  .nd-row.request .nd-acts{grid-column:4 / -1;flex-wrap:nowrap}
+}
 @media (max-width:760px){
   .nd .page.app-page{padding:12px 12px 32px}
   .nd .page.app-page > .page-head.topbar{margin:-12px -12px 12px}
@@ -111,9 +137,11 @@ select.nd-box{cursor:pointer}
   .nd-count{display:block;margin:2px 0 0;font-size:14px}
   .nd-cols{display:none}
   .nd-grid{grid-template-columns:minmax(0,1fr) 44px;row-gap:10px}
-  .nd-grid > .nd-who,.nd-grid > .ask,.nd-grid > .nd-seen{grid-column:1 / -1}
-  .nd-seen{padding-left:50px}
-  .nd-seen .lbl{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+  .nd-grid > .nd-who,.nd-grid > .ask,.nd-grid > .nd-seen,.nd-grid > .nd-wx{grid-column:1 / -1}
+  .nd-seen,.nd-wx{padding-left:50px}
+  .nd-wx{flex-wrap:wrap;row-gap:0}
+  .nd-seen:empty,.nd-wx:empty{display:none}
+  .nd-seen .lbl,.nd-wx .lbl{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
   .nd-row{padding:12px 8px 12px 14px}
   .nd-acts{grid-column:1 / -1}
   .nd-acts .nd-btn{flex:1}
