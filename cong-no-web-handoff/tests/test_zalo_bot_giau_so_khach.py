@@ -63,7 +63,7 @@ class Case(unittest.TestCase):
     def answer(self, *script, question=ASK, history=(), pictures=False, screens=False, extra=()):
         """(câu trả lời, tin cuối model được đọc: kết quả công cụ, hay lời trả lại bản nháp)."""
         client = FakeClient(*script)
-        spend = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        spend = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=spend, api=webapi.WebApi(opener=Opener()), clock=lambda: NOW)
         out = answerer.answer(ADMIN, question, history, pictures=pictures, screens=screens, extra=extra)
         return out, client.requests[-1]["messages"][-1]["content"]
@@ -81,7 +81,7 @@ class Case(unittest.TestCase):
         """Câu trả lời của hai bộ trả lời trên trang Hỏi đáp, khi model gọi `calls` rồi viết `said` (bị trả lại thì viết `AGAIN`)."""
         yield "claude", self.answer(*(tool_use(call) for call in calls), final(said), final(AGAIN), question=question, history=history, screens=True)[0]
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
-        spend = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        spend = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         answerer = hermes.HermesAnswerer("http://127.0.0.1:1", "k" * 32, sessions=sessions, budget=spend, api=webapi.WebApi(opener=Opener()),
                                          model_name="claude-sonnet-5-5", clock=lambda: NOW, http=FakeHermes(sessions, [(calls, said), ((), AGAIN)], [TOTALS, TOTALS]))
         yield "hermes", answerer.answer(ADMIN, question, history, screens=True)
@@ -284,6 +284,16 @@ class HiddenTests(Case):
 
 class OpenTests(Case):
     """Câu không nói một khách nào, hay khách đã rõ, thì không mất gì."""
+
+    def test_a_customer_without_a_book_yet_is_hidden_too(self):
+        """Báo cáo tháng có dòng khách trên booking chưa khớp sổ nào: có tên mà mã sổ rỗng. Dòng tổng không có mã sổ thì giữ."""
+        gate, results, recipe = model.BookGate("zorbax còn nợ bao nhiêu"), [], []
+        gate.asked_name({"ten": "zorbax"}, [])
+        for name, result in (("tim_khach", {"khach": [], "can_chon": True}),
+                             ("bao_cao_thang", {"theo_khach": [{"owner": "KHACH LA", "book_id": None, "booking": 5}], "theo_hang": [{"mat_hang": "Dừa", "so": 3}], "tong": 9})):
+            gate.keep(name, {"ten": "zorbax"}, result, results, recipe)
+        self.assertNotIn("KHACH LA", json.dumps(results))
+        self.assertEqual((results[1]["theo_hang"], results[1]["tong"], results[1]["theo_khach"]), ([{"mat_hang": "Dừa", "so": 3}], 9, []))
 
     def test_totals_of_the_company_stay(self):
         for calls in ((SEARCH, ("tong_quan", {})), (("tong_quan", {}), SEARCH)):

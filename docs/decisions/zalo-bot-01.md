@@ -875,6 +875,8 @@ chữ "nhất" là hỏi nhiều khách, làm sổ đã tìm ra chắc bị đó
 Bản sửa đầu của điểm 5 lại chặt quá: thấy tên chưa ra ở gần một số tiền là chặn, nên câu nêu đúng nợ của khách đã rõ rồi hỏi lại khách kia cũng bị bỏ số (máy đọc riêng
 trên PR, dựng lại được). Nay xét số đó của ai.
 
+Dòng có tên khách mà mã sổ rỗng (khách trên booking chưa khớp sổ nào, ở báo cáo tháng) cũng bỏ; chạy lại trên `hao` ngày 26/12 mới lộ ra.
+
 Phiên review vòng hai chặn vì điểm 7: hỏi khách có tên dài hơn một sổ có thật thì bot đưa nợ của sổ tên ngắn. Đo lại trên `hao` (chỉ đọc) sau khi sửa: 261 sổ, thêm một
 chữ lạ vào tên thì không sổ nào mở và danh sách đóng hết; gõ đúng tên theo ba kiểu thì mở đúng 662 lần như trước, không mất lần nào. Chưa chặn được: model chỉ tìm
 "Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng).

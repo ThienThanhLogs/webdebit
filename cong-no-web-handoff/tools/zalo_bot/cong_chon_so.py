@@ -174,7 +174,7 @@ class BookGate:
 
     def _rows(self, node: Any) -> Any:
         if isinstance(node, list):
-            return [self._rows(item) for item in node if not (books := _ledgers(item)) or self._any_chosen(books)]
+            return [self._rows(item) for item in node if self._any_chosen(_ledgers(item)) or not _is_ledger_row(item)]
         return {key: self._rows(value) for key, value in node.items()} if isinstance(node, dict) else node
 
     def _any_chosen(self, books: set[int]) -> bool:
@@ -192,6 +192,11 @@ def _has_ledger_rows(node: object) -> bool:
     if isinstance(node, list):
         return any(_ledgers(item) or _has_ledger_rows(item) for item in node)
     return isinstance(node, dict) and any(_has_ledger_rows(value) for value in node.values())
+
+
+def _is_ledger_row(row: object) -> bool:
+    """Dòng của một khách, kể cả khách trên booking chưa khớp sổ nào: có chỗ ghi mã sổ mà mã rỗng."""
+    return bool(_ledgers(row)) or (isinstance(row, dict) and any(key in row for key in LEDGER_KEYS))
 
 
 def _named_rows(node: object) -> Iterator[tuple[int, str]]:
