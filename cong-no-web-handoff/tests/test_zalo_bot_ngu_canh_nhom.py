@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -100,6 +101,15 @@ class UnansweredTests(unittest.TestCase):
                 ask(service, OWNER, message("p1", "câu một", frm="1111", group=False))
                 ask(service, OWNER, message("p2", "câu hai", frm="1111", group=False))
                 self.assertEqual(record[1][1], [])
+
+    def test_what_a_turn_leaves_behind(self):
+        table = NS(rows=[1])
+        with mock.patch.object(model.anh_bang, "said", return_value="(bảng)"):
+            self.assertEqual(model.said_in_turn(model.Answer("x", "answered", body="b", footer=FOOTER, bang=table)),
+                             "b\n(bảng)\nSổ đã nói: Khách A (sổ 12) · tháng 11/2026")
+            self.assertEqual(model.said_in_turn(model.Answer(model.NOT_SURE, "not_sure", bang=table)), "")   # ảnh dựng dở không thành câu đáp
+        self.assertIsNone(model.said_in_turn(model.Answer(model.REFUSED, "refused")))
+        self.assertIsNone(model.said_in_turn(model.Answer("x", "answered")))
 
     def test_group_turn_names_the_asker(self):
         service, record = self.serve("not_sure")

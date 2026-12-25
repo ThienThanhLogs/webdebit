@@ -356,10 +356,8 @@ class Service:
         self.counters.add(result.outcome, now)
         if answerer is self.hermes:
             self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
-        failed = result.outcome in cuoc.UNANSWERED
-        if failed or (result.outcome == "answered" and result.body):
-            said = "" if failed else "\n".join(
-                line for line in (result.body, anh_bang.said(result.bang), model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
+        said = model.said_in_turn(result)
+        if said is not None:
             self._history.setdefault(user.zalo_id, []).append((now, f"[{who}] {question}" if who else question, said, msg.msg_id))
         drawn = await anh_bang.send(self, msg, result.bang) if result.bang and result.outcome == "answered" else None
         used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)

@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 from . import (
     anh_bang,
     calc,
+    cuoc,
     dem_theo,
     ke_ds,
     loi_dan,
@@ -220,6 +221,16 @@ def books_said(footer: str) -> str:
         if found:
             out.append(f"{BOOK_MARK} {found.group(1)} (sổ {found.group(2)})" + (f" · {found.group(3)}" if found.group(3) else ""))
     return "\n".join(out)
+
+
+def said_in_turn(result: Answer) -> str | None:
+    """Câu đáp lưu vào ngữ cảnh của kênh chữ: thân câu trả lời kèm sổ đã tra, không kèm số tiền của chân. Lượt hỏng (`cuoc.UNANSWERED`) là
+    chuỗi rỗng, kể cả khi đã dựng ảnh bảng; None thì không giữ lượt."""
+    if result.outcome in cuoc.UNANSWERED:
+        return ""
+    if result.outcome != "answered" or not result.body:
+        return None
+    return "\n".join(line for line in (result.body, anh_bang.said(result.bang), books_said(result.footer)) if line)
 
 
 def today_line(now: float) -> str:
