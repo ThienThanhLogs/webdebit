@@ -414,7 +414,7 @@ mỗi lần review lại phải soi bằng mắt.
 ### Lượt Claude đọc riêng trên PR
 
 **Nguồn:** `.github/workflows/claude-review.yml`, `scripts/claude-review/` ([`REVIEW-MAY-01`](decisions/review-may-01.md), đang
-thử). PR đụng tiền, database hay triển khai thì vài phút sau có một nhận xét "Claude đọc riêng". Không thuộc `ci-ok`.
+thử). PR đụng tiền, database hay triển khai thì khoảng 1 tới 3 phút sau có một nhận xét "Claude đọc riêng". Không thuộc `ci-ok`.
 
 - **Phiên giữ PR làm gì:** job đang chạy thì chờ nó xong rồi mới merge. Mỗi mục trong nhận xét là một nghi vấn, không phải kết luận:
   mở đúng dòng code để kiểm. Đúng thì sửa trong PR đó. Rồi trả lời một dòng để đếm: `Review: đúng 1; nhầm 2` (kèm lý do nhầm).

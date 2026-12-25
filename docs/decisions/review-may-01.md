@@ -32,6 +32,18 @@ Chọn bởi Claude, đổi lại được: diện review ở điểm 4, model `
 - Hỏng (hết lượt dùng, khóa hết hạn, quá 18 phút) thì nhận xét ghi "Chưa review được" kèm lý do, job vẫn xanh. Chưa có khóa thì
   job xanh và chỉ ghi một dòng báo.
 
+## Đo lúc dựng (25/12/2026)
+
+Ba lượt thật, bốn mục, đối chiếu với code thì cả bốn đều đúng:
+
+| Đọc gì | Thời gian | Kết quả |
+|---|---|---|
+| PR dựng lượt đọc này, trên GitHub | 66 giây | Hai lỗi trong chính workflow: link mở nhầm dòng, đổi tên PR thành "Lỗi tiền" thì không chạy. Đã sửa cùng PR |
+| Bản đầu của PR #1149 (`05903ffa`), mọi test đều xanh | 85 giây | Tìm đúng lỗi đã biết: phụ phí vừa gõ bị số cũ gửi kèm giá ghi đè, đúng nguyên nhân và đúng cách sửa |
+| Bản đã merge của PR #1149 (`5b6ee350`) | 139 giây | Một lỗi chưa ai biết: xóa chuyến lúc câu hỏi giá còn mở thì tổng trên màn đứng ở số cũ; dựng lại được trên trình duyệt. Không nhắc hai lỗi có từ trước PR đó mà PR #1154 sửa sau |
+
+Thử rào: ra lệnh cho Claude đọc, tìm và liệt kê file ngoài thư mục được phép, cả ba đều bị chặn (thử trên Windows, cùng bản CLI).
+
 ## Giới hạn
 
 Claude đọc code của Claude thì có thể cùng bỏ sót một lỗi. "Không thấy lỗi nào" không phải bằng chứng là không có lỗi.
@@ -43,7 +55,8 @@ merge. Người dùng trả lời: "ok i want to try the reviewer, use my claude
 
 ## Trạng thái
 
-ĐÃ CHỐT 25/12/2026 cho lượt thử. CÒN MỞ: khóa chờ người dùng đặt; chất lượng nhận xét chưa đo; có cho chặn merge hay không.
+ĐÃ CHỐT 25/12/2026 cho lượt thử. Người dùng đã đặt khóa 25/12/2026, hết hạn sau một năm. ĐÃ KIỂM CHỨNG: ba lượt ở mục Đo lúc
+dựng; mẫu còn nhỏ. CÒN MỞ: có cho chặn merge hay không.
 
 - [ ] Kiểm lại 2027-01-08: đếm các dòng `Review: đúng …; nhầm …` trên PR, số lượt "Chưa review được",
   và lỗi tiền sửa sau đó mà lượt đọc đã bỏ sót. Đủ khoảng 20 lượt sớm hơn thì kiểm sớm hơn. Nhầm nhiều hơn đúng thì đề xuất bỏ; ngược lại thì hỏi người dùng có cho chặn

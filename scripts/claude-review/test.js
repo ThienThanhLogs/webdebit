@@ -42,6 +42,8 @@ test("nhận xét: có link tới dòng, không gọi tên ai, không nhúng ả
   assert.match(body, /\[`a\/b\.js:7`\]\(https:\/\/github\.com\/to-chuc\/kho\/blob\/0123456789abcdef\/a\/b\.js#L7\)/);
   assert.match(body, /Kịch bản: Bước 1 Bước 2/);
   assert.doesNotMatch(body, /<img|!\[|@ai/);
+  // Số dòng là của bản ghép thử, không phải của nhánh.
+  assert.match(comment({ findings: [finding], not_checked: "" }, { ...meta, linkSha: "ban-ghep" }), /Bản `01234567`[^]*\/blob\/ban-ghep\/a\/b\.js#L7/);
 });
 
 test("nhận xét: không thấy lỗi thì không nói là hết lỗi; review hỏng thì nói rõ là chưa review", () => {
@@ -98,5 +100,7 @@ test("workflow: chỉ PR trong repo, chỉ hai quyền cần, khóa Claude chỉ
   assert.match(text, /persist-credentials: false/);
   assert.doesNotMatch(text, /pull_request_target|: write-all|contents: write/);
   assert.equal(text.match(/secrets\./g).length, 1);
+  assert.match(text, /LINK_SHA: \$\{\{ github\.sha \}\}/);
+  assert.match(text, /reopened, edited\]/);   // đổi tên PR thành "Lỗi tiền…" sau khi mở vẫn được đọc
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, ".github", "workflows", "test.yml"), "utf-8"), /claude-review/);
 });

@@ -74,10 +74,10 @@ function cliArgs(outDir) {
 // Chữ do AI viết đi thẳng lên trang công khai: không gọi tên ai, không nhúng ảnh, không HTML.
 const plain = (text) => String(text).replace(/</g, "&lt;").replace(/!\[/g, "[").replace(/@/g, "@\u200b").replace(/\s*\n\s*/g, " ").trim();
 
-function comment({ findings, not_checked }, { sha, repo, why }) {
+function comment({ findings, not_checked }, { sha, linkSha = sha, repo, why }) {
   const at = (f) => {
     const file = String(f.file).replace(/[^\w./-]/g, "");
-    return repo ? `[\`${file}:${f.line}\`](https://github.com/${repo}/blob/${sha}/${file}#L${f.line})` : `\`${file}:${f.line}\``;
+    return repo ? `[\`${file}:${f.line}\`](https://github.com/${repo}/blob/${linkSha}/${file}#L${f.line})` : `\`${file}:${f.line}\``;
   };
   const items = findings.map((f, i) =>
     [`${i + 1}. **${f.severity}, ${f.certainty}: ${plain(f.title)}** ${at(f)}`, `   - Kịch bản: ${plain(f.scenario)}`, `   - Vì sao: ${plain(f.evidence)}`].join("\n"));
@@ -138,6 +138,7 @@ function select({ from, to, out }) {
 function run({ root, out }) {
   const meta = {
     sha: process.env.PR_SHA || "chay-thu",
+    linkSha: process.env.LINK_SHA,
     repo: process.env.GITHUB_REPOSITORY,
     why: fs.readFileSync(path.join(out, "why.txt"), "utf-8"),
   };

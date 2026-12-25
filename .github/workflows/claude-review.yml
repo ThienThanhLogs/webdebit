@@ -7,21 +7,26 @@ name: Claude review
 # Chưa có khóa thì job vẫn xanh và ghi "chưa có khóa". Cách đọc nhận xét, cách tắt: docs/development.md.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  # Sửa tên hay nội dung PR nằm nhóm riêng, để không hủy lượt đang đọc.
+  group: claude-review-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && '-ten' || '' }}
   cancel-in-progress: true
 
 jobs:
   review:
     # PR từ fork và PR của Dependabot không nhận được khóa, và cũng không nên: nội dung của họ là chữ của người lạ.
+    # Sửa PR (`edited`) chỉ chạy khi tên vừa đổi thành "Lỗi tiền…".
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login != 'dependabot[bot]'
+      && (github.event.action != 'edited'
+      || (startsWith(github.event.pull_request.title, 'Lỗi tiền') && github.event.changes.title.from
+      && !startsWith(github.event.changes.title.from, 'Lỗi tiền')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -29,6 +34,8 @@ jobs:
       pull-requests: write
     env:
       PR_SHA: ${{ github.event.pull_request.head.sha }}
+      # Claude đọc bản ghép thử nên số dòng là của bản đó; link tới bản của nhánh thì mở nhầm dòng.
+      LINK_SHA: ${{ github.sha }}
       PR_TITLE: ${{ github.event.pull_request.title }}
     steps:
       # Commit ghép thử của PR lên `main`: cha thứ nhất là `main`, nên cần hai commit.
