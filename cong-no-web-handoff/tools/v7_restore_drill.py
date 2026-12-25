@@ -36,8 +36,8 @@ import v7_backup as backup
 
 NO_WINDOW = backup.NO_WINDOW
 VN = backup.VN
-# Cùng ảnh PostgreSQL 18.6 ghim của harness (pg_v7_harness.IMAGE), nơi sinh bảng băm catalog; test giữ hai chỗ bằng nhau.
-IMAGE = "postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
+# Cùng ảnh PostgreSQL ghim của harness (pg_v7_harness.IMAGE), nơi sinh bảng băm catalog; test giữ hai chỗ bằng nhau.
+IMAGE = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
 DATA = re.compile(r"v7-(?:hourly-)?([0-9]{8}-[0-9]{6})\.tar\.age\Z")
 CONFIG = re.compile(r"v7-config-([0-9]{8}-[0-9]{6})\.tar\.age\Z")
 CHECKSUM = re.compile(r"([0-9a-f]{64})  (\S+)\n\Z")

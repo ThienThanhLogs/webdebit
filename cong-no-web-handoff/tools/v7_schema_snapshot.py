@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sinh trạng thái hiện hành của lược đồ V7 (`sokhach`) ra một file đọc được, thứ tự ổn định.
 
-Dựng PostgreSQL 18.6 dùng một lần đúng như harness (`pg_v7_harness.disposable_database`: `schema-draft.sql`,
+Dựng PostgreSQL dùng một lần đúng như harness (`pg_v7_harness.disposable_database`: `schema-draft.sql`,
 `v7_backend_functions.sql`, migration Sheet), rồi đọc catalog: kiểu, bảng (cột, ràng buộc, chỉ mục, trigger, chú
 thích, quyền), view, hàm (`pg_get_functiondef`, sắp theo tên + chữ ký, kèm quyền). Chuỗi migration lên `hao` cho cùng
 định nghĩa hàm/view/cột/ràng buộc: `test_pg_v7_backend.py --migration-test` đã so catalog hai đường.
