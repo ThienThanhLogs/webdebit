@@ -64,14 +64,24 @@
       Object.assign(offsetState, { selected: null, open: false, query: '', error: '' });
     }
     function closeDialog() { document.querySelector('.offset-backdrop')?.remove(); }
+    // Đã lưu mà không đọc lại được sổ (outcome.unread): màn còn nợ cũ, câu báo thay câu chung của api nên phải nói ra.
+    const oldNumbers = ({ unread }) => (unread ? ' Chưa tải lại được sổ nên màn còn số cũ. Tải lại trang rồi kiểm tra.' : '');
     // Kết quả lệnh cấn trừ: thành công thì gọi done; lỗi thì ghi câu tiếng Việt từ bảng mã lỗi vào errorBox.
     function afterOffset(outcome, errorBox, done) {
-      if (outcome.status === 'saved') { done(outcome.result); return; }
+      if (outcome.status === 'saved') { done(outcome); return; }
       if (outcome.status === 'error') {
         const code = outcome.result?.error;
         errorBox.textContent = model.offsetErrorMessage(code, outcome.result);
         if (code === 'OFFSET_EXCEEDS_CREDIT') refreshSources();
       }
+    }
+    // Cấn trừ Thử lại mà không lưu: trả lý do, đọc lại số dư và phiên bản sổ nguồn để ghi lại được ngay. Mã ngoài bảng câu cấn trừ (máy chủ
+    // hỏng, mất quyền…) không nói gì về lượt gửi trước, lượt đó có thể đã ghi: trả null.
+    function refusedOffset({ status, result }) {
+      const why = status === 'stale' ? 'sổ vừa thay đổi' : model.offsetErrorMessage(result?.error, result);
+      if (why === model.offsetErrorMessage()) return null;
+      refreshSources().then(renderSourceCell);
+      return why;
     }
     function showOffsetDialog(entryRow, source, amountVnd, date) {
       const preview = model.planOffsetPreview({ source, targetOutstandingVnd: BigInt(ctx.snapshot.total_outstanding_vnd), amountVnd });
@@ -95,24 +105,28 @@
       });
       box.querySelector('.offset-back').addEventListener('click', back);
       box.querySelector('.offset-confirm').addEventListener('click', async clickEvent => {
-        const button = clickEvent.currentTarget;
-        button.disabled = true;
+        const saved = outcome => {
+          const { result } = outcome;
+          let text = 'Đã ghi cấn trừ.';
+          try {
+            const done = model.parseOffsetResult(result);
+            text = `Đã ghi ${done.targetPid}: cấn trừ ${f(amountVnd)} từ sổ ${source.label} (phiếu ${done.sourcePid}). Sổ đó còn ${f(preview.source.afterVnd)}.`
+              + (done.overpaymentVnd > 0n ? ` Phần thừa ${f(done.overpaymentVnd)} thành ứng trước.` : '');
+          } catch { /* kết quả lạ: giữ câu chung, số liệu vẫn lấy từ sổ vừa tải */ }
+          closeDialog();
+          ctx.afterOffsetSaved?.();
+          showNotice(text + (result.target_receipt?.duplicate_reference ? ' Ghi chú trùng với phiếu khác trong sổ.' : '') + oldNumbers(outcome));
+        };
+        // Đang gửi thì khóa cả Thôi, như bước xem lại của phiếu thường: về sửa số lúc này thì khung không còn là lệnh đang chờ.
+        const buttons = clickEvent.currentTarget.parentElement.querySelectorAll('button');
+        for (const node of buttons) node.disabled = true;
         try {
           const outcome = await api.submitOffset('offset', { source_customer_id: source.customerId, source_version: source.version, date, amount_vnd: amountVnd.toString(), ...referenceFields(entryRow) });
-          afterOffset(outcome, box.querySelector('.offset-dialog-error'), result => {
-            let text = 'Đã ghi cấn trừ.';
-            try {
-              const done = model.parseOffsetResult(result);
-              text = `Đã ghi ${done.targetPid}: cấn trừ ${f(amountVnd)} từ sổ ${source.label} (phiếu ${done.sourcePid}). Sổ đó còn ${f(preview.source.afterVnd)}.`
-                + (done.overpaymentVnd > 0n ? ` Phần thừa ${f(done.overpaymentVnd)} thành ứng trước.` : '');
-            } catch { /* kết quả lạ: giữ câu chung, số liệu vẫn lấy từ sổ vừa tải */ }
-            closeDialog();
-            ctx.afterOffsetSaved?.();
-            showNotice(text + (result.target_receipt?.duplicate_reference ? ' Ghi chú trùng với phiếu khác trong sổ.' : ''));
-          });
+          afterOffset(outcome, box.querySelector('.offset-dialog-error'), saved);
           if (outcome.status === 'stale' || outcome.status === 'unknown') closeDialog();
+          if (outcome.status === 'unknown') ctx.followOffset(saved, refusedOffset);
         } catch (error) { showNotice(CongNoNet.messageOf(error)); closeDialog(); }
-        button.disabled = false;
+        for (const node of buttons) node.disabled = false;
       });
       // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
       box.querySelector('.offset-back').focus();
@@ -165,7 +179,11 @@
       if (!reason) { box.textContent = model.offsetErrorMessage('VOID_REASON_REQUIRED'); return; }
       try {
         const outcome = await api.submitOffset('offsetVoid', { other_version: promptRow.dataset.otherVersion, offset_pair_id: promptRow.dataset.pair, reason });
-        afterOffset(outcome, box, () => showNotice('Đã hủy cấn trừ ở cả hai sổ.'));
+        const done = result => afterOffset(result, box, () => showNotice(`Đã hủy cấn trừ ở cả hai sổ.${oldNumbers(result)}`));
+        done(outcome);
+        if (outcome.status !== 'unknown') return;
+        box.textContent = 'Chưa rõ đã hủy chưa (mất kết nối). Bấm "Thử lại thao tác vừa gửi" ở đầu sổ.';
+        api.afterRetry(api.pendingKey()).then(done);
       } catch (error) { box.textContent = CongNoNet.messageOf(error); }
     }
     // Ô chọn sổ nguồn nằm trong khung Ghi phiếu thu (ngoài #app): nghe ở document.
