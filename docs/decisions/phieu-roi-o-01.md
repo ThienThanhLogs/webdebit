@@ -23,6 +23,9 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   fix"). Trước đó tiêu điểm ở nút Chuyển. Đổi ngày cùng tháng thì Enter lưu rồi xuống hàng dưới, Enter nữa mở ô kế; cũng nhịp Enter hai lần
   đó mà gõ nhầm tháng là chuyến sang tháng khác, tiền theo cùng (đo trên dữ liệu giả: bấm hai lần cùng một chỗ ở hàng dưới thì 16 trên 98 chỗ
   cũng chuyển luôn). Ngày trong ô đổi trong lúc đang hỏi thì hỏi lại theo ngày mới, không ghi ngày chưa hỏi.
+- Riêng câu hỏi của ngày chuyến: **nửa giây đầu bấm nút Chuyển chưa tính** (người dùng chốt 25/12/2026: "Add the guard"). Cửa sổ 1280 và
+  1366px, nút hiện ra đè 89% ô đơn giá của hàng dưới, nên Enter xong bấm ngay vào ô giá đó là chuyển chuyến. Phím → rồi Enter không phải chờ.
+  Câu hỏi của phiếu thu và của giá chưa có luật này, chưa đo.
 - Ngày sai hay sau hôm nay báo ngay tại ô, không gửi lệnh; máy chủ vẫn kiểm như trước.
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.

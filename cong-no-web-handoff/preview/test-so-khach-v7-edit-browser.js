@@ -121,6 +121,8 @@ test('chuyến web tháng mở: sửa ô bằng Enter, Esc trả lại, Tab lưu
   await shot('sua-o-chuyen-web');
 }));
 
+// Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
+const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 test('đổi ngày sang tháng khác: hỏi lại trước khi chuyển; Chuyển → sổ theo dòng sang tháng mới (dòng vàng), tháng cũ có dòng mờ Xem / Hoàn tác', async () => withPage(async ({ page, world, shot }) => {
   await tripCell(page, 'event_date').click();
   await page.locator('.info-input').fill('31/02/2026');
@@ -145,6 +147,7 @@ test('đổi ngày sang tháng khác: hỏi lại trước khi chuyển; Chuyể
   await tripCell(page, 'event_date').click();
   await page.locator('.info-input').fill('5/8/2026');
   await page.keyboard.press('Enter');
+  await readQuestion(page);
   await page.locator('.move-ask .move-yes').click();
   // SO-GON-05 (một tháng trên màn hình): sổ theo dòng sang tháng mới, dòng vàng; tháng cũ giữ dòng mờ Xem / Hoàn tác.
   await page.locator('#thang-2026-08 tr.moved').waitFor();
@@ -211,7 +214,7 @@ test('rời ô ngày chuyến bằng chuột, bấm lại đúng chỗ đó: kh�
   await page.keyboard.press('Escape');
   await askMonth8(page, cell, null);
   await page.mouse.click(...spot);
-  await page.locator('.move-ask').waitFor();
+  await readQuestion(page);
   await page.mouse.click(...spot);
   await page.mouse.click(...spot);
   await settled(page);
@@ -222,6 +225,36 @@ test('rời ô ngày chuyến bằng chuột, bấm lại đúng chỗ đó: kh�
   await settled(page);
   assert.deepEqual(sentDates(world), [sent]);
 }));
+// Cửa sổ 1280px: nút Chuyển hiện ra đè gần hết ô đơn giá của hàng dưới, chỗ người gõ bấm tiếp ngay sau Enter (đo 25/12/2026: 89% ô).
+// Lùi hay đẩy đồng hồ lúc câu hỏi hiện, không dựa vào test chạy nhanh: câu hỏi "vừa hiện" hoặc "đã hiện đúng nửa giây".
+const asksAt = (page, shift) => page.evaluate(ms => { const now = performance.now.bind(performance); performance.now = () => now() + ms; }, shift);
+const nextTrips = world => { for (const id of [12, 13]) world.trips.push({ ...world.trips[0], id, container: `DEMU00000${id}`, event_date: `2026-09-1${id - 6}` }); };
+test('Enter xong bấm ngay ô đơn giá hàng dưới, chỗ nút Chuyển vừa hiện: chưa phải lời đồng ý', async () => withPage(async ({ page, world }) => {
+  const { cell } = DATES['chuyến'];
+  await askMonth8(page, cell, null);
+  const price = await cell(page).evaluate(td => { const box = td.closest('tr').nextElementSibling.querySelector('[data-field="unit_price_vnd"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; });
+  await asksAt(page, 60000);
+  await page.keyboard.press('Enter');
+  await page.locator('.move-ask').waitFor();
+  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).className, price), 'move-yes', 'nút nằm đúng chỗ ô giá');
+  await page.mouse.click(...price);
+  await settled(page);
+  assert.deepEqual([sentDates(world), await page.locator('.move-ask').count(), await focusClass(page)], [[], 1, 'move-no'], 'còn hỏi, chưa gửi gì');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.locator('#thang-2026-08 tr.moved').waitFor();
+  await settled(page);
+  assert.deepEqual(sentDates(world), [DATES['chuyến'].sent], 'phím → rồi Enter không phải chờ');
+}, nextTrips));
+test('câu hỏi chuyển tháng đã hiện nửa giây: bấm Chuyển một lần là chuyển', async () => withPage(async ({ page, world }) => {
+  await askMonth8(page, DATES['chuyến'].cell, null);
+  await asksAt(page, -500);
+  await page.keyboard.press('Enter');
+  await page.locator('.move-yes').click();
+  await page.locator('#thang-2026-08 tr.moved').waitFor();
+  await settled(page);
+  assert.deepEqual(sentDates(world), [DATES['chuyến'].sent]);
+}, nextTrips));
 test('đang hỏi chuyển tháng mà quay lại ô ngày: câu hỏi đóng, gõ ngày khác thì hỏi lại theo ngày mới', async () => withPage(async ({ page, world }) => {
   await askMonth8(page, DATES['chuyến'].cell);
   await page.locator('.info-input').click();
@@ -241,6 +274,7 @@ test('đang hỏi chuyển tháng mà quay lại ô ngày: câu hỏi đóng, g�
 test('ô ngày đổi trong lúc đang hỏi: bấm Chuyển thì hỏi lại theo ngày đang có, không ghi ngày chưa hỏi', async () => withPage(async ({ page, world }) => {
   await askMonth8(page, DATES['chuyến'].cell);
   await page.locator('.info-input').evaluate(input => { input.value = '6/7/2026'; });
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await settled(page);
   assert.deepEqual(sentDates(world), []);

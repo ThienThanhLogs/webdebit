@@ -85,7 +85,8 @@
         td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
         askRow = td.closest('tr').nextElementSibling;
         const no = askRow.querySelector('.move-no');
-        window.SoKhachV7AskPrice.answers(askRow, { no, yes: askRow.querySelector('.move-yes'),
+        // settle: ở màn 1280px nút Chuyển hiện đè ô đơn giá hàng dưới, chỗ bấm tiếp ngay sau Enter.
+        window.SoKhachV7AskPrice.answers(askRow, { no, yes: askRow.querySelector('.move-yes'), settle: 500,
           back: again => { if (again || state !== 'asking') return; restore(); td.focus(); },
           // Ctrl+Z vẫn đổi được ô khi đang hỏi: chỉ chuyển đúng ngày đã hỏi, chữ khác thì xét lại từ đầu.
           agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); } });

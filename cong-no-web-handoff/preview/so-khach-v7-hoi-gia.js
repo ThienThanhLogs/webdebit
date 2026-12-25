@@ -11,7 +11,8 @@ globalThis.SoKhachV7AskPrice = (() => {
   document.addEventListener('mousedown', event => { pressed = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
   // Hai nút của một câu hỏi: `back` là nút an toàn (nhận true khi cú bấm chỉ là bấm lại chỗ cũ), `agree` là đồng ý.
-  function answers(ask, { no, yes, back, agree }) {
+  // `settle`: câu hỏi vừa hiện chưa tới ngần này ms thì bấm nút đồng ý không tính. Cú bấm đó nhắm vào ô nằm ở đấy trước khi nút hiện ra.
+  function answers(ask, { no, yes, back, agree, settle = 0 }) {
     // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
     // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
     const from = pressed, watching = new AbortController();
@@ -19,9 +20,13 @@ globalThis.SoKhachV7AskPrice = (() => {
     const leave = event => { const now = spot(event); if (Math.hypot(now.x - from.x, now.y - from.y) > 10) { moved = true; watching.abort(); } };
     if (from) for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal: watching.signal });
     const again = event => event.detail > 1 || event.detail === 1 && !moved;
+    const shown = performance.now();
+    let early = false;
+    yes.addEventListener('mousedown', event => { early = event.timeStamp - shown < settle; });
     no.addEventListener('click', event => back(again(event)));
     // Bấm chuột đã dời tiêu điểm sang nút đồng ý: trả về nút an toàn, kẻo Enter theo đà lại ghi.
-    yes.addEventListener('click', event => { if (again(event)) no.focus(); else agree(); });
+    // Phím → rồi Enter (detail 0) là cố ý, không phải chờ.
+    yes.addEventListener('click', event => { if (again(event) || event.detail && early) no.focus(); else agree(); });
     // Bấm vào chữ trong câu hỏi thì tiêu điểm vẫn ở nút an toàn.
     ask.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); });
     ask.addEventListener('keydown', event => {
