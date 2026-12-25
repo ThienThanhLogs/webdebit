@@ -11,14 +11,23 @@
 //   node scripts/check.js --skip=test:py[,test:browser]
 //                                    bỏ bước theo mã (chữ đầu tên bước). CI dùng: job JS (ubuntu, Windows)
 //                                    bỏ test:py vì job `python` đã chạy unittest (ubuntu 3.12–3.14, Windows 3.14).
+//   node scripts/check.js --py-lien-quan
+//                                    nhánh không đổi mã Python, SQL hay cấu hình thì test:py chỉ chạy file test có đọc
+//                                    file vừa đổi (py-tests-lien-quan.js). `npm run check:may` dùng; GitHub chạy đủ bộ.
+//
+// Trên PC, test:py và test:js chờ tới lượt nếu nhiều phiên cùng chạy (luot-test.js, LUOT-TEST-01).
 //
 // Mã thoát khác 0 nếu bất kỳ bước nào hỏng. Thiếu công cụ bước cần (Python, Chromium) là hỏng, không
 // phải bỏ qua (audit 19/11/2026, A11): trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test.
-// Chỉ bước bỏ bằng `--skip` là bỏ có chủ đích: không làm hỏng, nhưng tổng kết in "CHƯA ĐỦ" kèm mã bước.
+// Chỉ bước bỏ bằng `--skip` là bỏ có chủ đích: không làm hỏng, nhưng tổng kết in "CHƯA ĐỦ" kèm mã bước. Bước chạy một phần
+// (`--py-lien-quan`) cũng vậy.
 
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { changedSinceMain } = require("./check-py-types.js");
+const { takeTurn } = require("./luot-test.js");
+const { relatedPythonTests } = require("./py-tests-lien-quan.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const HANDOFF = path.join(ROOT, "cong-no-web-handoff");
@@ -169,6 +178,21 @@ function eslintBin() {
 
 const PYTHON = pythonCommand();
 
+// Chạy vài file test theo tên module. Đưa `tests` vào đầu sys.path như `discover -s tests` vẫn làm: file test có import
+// lẫn nhau. Không dùng PYTHONPATH vì tiến trình con của test sẽ thừa hưởng.
+const RUN_SOME = "import sys, unittest; sys.path.insert(0, 'tests'); unittest.main(module=None, argv=['unittest', *sys.argv[1:]])";
+
+// Phần của test:py cần chạy với `--py-lien-quan`; null là chạy đủ bộ.
+function pythonPart(changed = changedSinceMain(), dir = path.join(HANDOFF, "tests")) {
+  const all = fs.readdirSync(dir).filter((name) => /^test_.+\.py$/.test(name)).sort();
+  const names = relatedPythonTests(changed, all.map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), "utf-8") })));
+  if (!names || !names.length) return null;
+  return {
+    args: PYTHON ? [...PYTHON.args, "-c", RUN_SOME, ...names.map((name) => name.replace(/\.py$/, ""))] : [],
+    note: `nhánh không đổi mã Python nên chỉ chạy ${names.length}/${all.length} file test có đọc file vừa đổi; GitHub chạy đủ`,
+  };
+}
+
 // Công cụ cài bằng npm mà bước cần. Thiếu thường là máy chưa `npm ci` lại sau khi package.json thêm gói.
 function npmPackageMissing(name) {
   try {
@@ -305,6 +329,8 @@ const steps = [
     args: PYTHON ? [...PYTHON.args, "-m", "unittest", "discover", "-s", "tests"] : [],
     cwd: HANDOFF,
     lint: false,
+    lane: "ca-bo",
+    part: pythonPart,
     // `missing()` trả câu báo thiếu gì và cách cài (theo README), hoặc false khi đủ công cụ.
     missing: () =>
       !PYTHON &&
@@ -354,12 +380,15 @@ function summarize(results) {
   if (skipped.length) {
     lines.push(`CHƯA ĐỦ: lượt này bỏ có chủ đích ${skipped.map(stepKey).join(", ")}; xanh chỉ nói về các bước đã chạy.`);
   }
+  const partial = results.filter((r) => r.partial);
+  if (partial.length) lines.push(`CHƯA ĐỦ: lượt này chỉ chạy một phần ${partial.map(stepKey).join(", ")}; đủ bộ do GitHub chạy.`);
   const failed = results.filter((r) => r.status === "FAIL");
   return { exitCode: failed.length ? 1 : 0, lines };
 }
 
-function main(argv) {
+async function main(argv) {
   const lintOnly = argv.includes("--lint");
+  const partOnly = argv.includes("--py-lien-quan");
   const skipKeys = parseSkipKeys(argv);
   // Mã gõ sai thì dừng hẳn: bỏ nhầm một bước mà vẫn báo xanh là đúng kiểu lỗi lệnh này sinh ra để chặn.
   const unknownSkip = skipKeys.filter((k) => !steps.some((step) => stepKey(step) === k));
@@ -384,19 +413,24 @@ function main(argv) {
       results.push({ name: step.name, status: "OK" });
       continue;
     }
+    const part = partOnly && step.part ? step.part() : null;
+    if (part) console.log(`${stepKey(step)}: ${part.note}\n`);
+    const env = { ...(step.names ? envWithNames : envWithoutNames) };
+    const leave = step.lane ? await takeTurn(step.lane, { env }) : () => {};
     // `npm` là npm.cmd trên Windows; file .cmd chỉ chạy được qua shell.
-    const r = spawnSync(step.cmd, (lintOnly && step.lintArgs) || step.args, {
+    const r = spawnSync(step.cmd, (part && part.args) || (lintOnly && step.lintArgs) || step.args, {
       cwd: step.cwd,
-      env: step.names ? envWithNames : envWithoutNames,
+      env,
       stdio: "inherit",
       shell: step.cmd === "npm" && process.platform === "win32",
     });
+    leave();
     if (r.error) {
       console.error(`không chạy được ${step.cmd}: ${r.error.message}`);
       results.push({ name: step.name, status: "FAIL", reason: `không chạy được ${step.cmd}` });
       continue;
     }
-    results.push({ name: step.name, status: r.status === 0 ? "OK" : "FAIL" });
+    results.push({ name: step.name, status: r.status === 0 ? "OK" : "FAIL", reason: part ? part.note : undefined, partial: Boolean(part) });
   }
 
   const { exitCode, lines } = summarize(results);
@@ -405,6 +439,6 @@ function main(argv) {
   return exitCode;
 }
 
-if (require.main === module) process.exit(main(process.argv.slice(2)));
+if (require.main === module) main(process.argv.slice(2)).then((code) => process.exit(code));
 
-module.exports = { planStep, summarize, stepKey, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst, venvRoots, sameDir };
+module.exports = { planStep, pythonPart, summarize, stepKey, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst, venvRoots, sameDir };
