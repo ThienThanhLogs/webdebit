@@ -166,7 +166,7 @@ Bản thử cục bộ ngày 19/10/2026 (ngoài repo, chạy trên **dữ liệu
 
 ## Còn mở — không chốt hộ
 
-1. **Sửa ngày hoặc hình thức của một phiếu đã lưu**: hiện phải hủy rồi ghi lại. Có cho sửa tại chỗ hai trường không-phải-tiền này không? **ĐÃ CHỐT (người dùng, 19/10/2026): cho sửa tại chỗ** ngày và hình thức của phiếu đã lưu (không sửa số tiền). CHƯA TRIỂN KHAI; cần vết trước → sau.
+1. **Sửa ngày hoặc hình thức của một phiếu đã lưu**: hiện phải hủy rồi ghi lại. Có cho sửa tại chỗ hai trường không-phải-tiền này không? **ĐÃ CHỐT (người dùng, 19/10/2026): cho sửa tại chỗ** ngày và hình thức của phiếu đã lưu (không sửa số tiền). Từ 25/12/2026 sửa được cả số tiền ([`SUA-PHIEU-01`](../docs/decisions/sua-phieu-01.md)); vết trước → sau ở Lịch sử.
 2. **Điều chỉnh cả tháng, không gắn chuyến** (V6 có): V7 chưa có lối vào. Đặt ở đâu — dòng `Cộng tháng`? **ĐÃ CHỐT (19/10/2026): xem điều 11.**
 3. **Lịch sử sửa** (ai · lúc nào · trước → sau): V7 mới ghi ngày trong nhãn dòng. Để riêng một ngăn như V6, hay in thẳng vào sổ? **ĐÃ CHỐT (19/10/2026): ngăn riêng, xem điều 12.**
 4. **Nhiều khách**: V7 là màn một khách. Màn Tổng của V6 giữ nguyên hay cũng đổi theo? **ĐÃ CHỐT (người dùng, 19/10/2026): V7 là màn một khách.** Màn Tổng của V6 chưa có quyết định.

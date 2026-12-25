@@ -6,6 +6,8 @@
 
 **Từ 16/12/2026 ổ khóa tháng chỉ chặn máy** ([`BO-KHOA-THANG-01`](bo-khoa-thang-01.md)): người sửa đè ở mọi tháng, Sổ khách không còn ổ khóa. Vế ổ khóa dưới đây giữ làm lịch sử.
 
+**Từ 25/12/2026 sửa được cả số tiền của phiếu đã lưu** ([`SUA-PHIEU-01`](sua-phieu-01.md)); vế "không sửa số tiền" dưới đây giữ làm lịch sử.
+
 **Hai vế dưới đây đã đổi:** tháng khóa không còn sửa bằng điều chỉnh mà phải mở khóa trước ([khóa tháng 24/10/2026](khoa-thang-2026-10-24.md)); mở/khóa tháng có ghi Lịch sử ([`V7-CSM`](v7-csm.md) (3)). Người dùng chốt màn sổ khách V7 theo tab sổ khách của Sheet đang dùng; V7 thay màn sổ khách của V6, không thay model tiền V6. V7 là màn một khách. **Ổ khóa từng tháng thay quy tắc ngày 5 của V6:** mặc định chỉ tháng hiện tại (giờ Việt Nam) mở, ai cũng mở/khóa được, mở/khóa không ghi Lịch sử. Tháng mở sửa đè trực tiếp; tháng khóa gõ số mới thì sinh dòng điều chỉnh theo hiệu số so với giá hiện hành. **Điều chỉnh không cần lý do**, tính tiền ngay, ghi chú tùy chọn, một chuyến được nhiều dòng điều chỉnh; có điều chỉnh cả tháng (số có dấu); cho phép tháng âm. Điều chỉnh, sửa giá, dán lô, đổi ngày phiếu thì phân bổ lại các phiếu chưa hủy theo nợ cũ trước (xếp theo ngày phiếu rồi mã phiếu). **Hủy phiếu bắt buộc lý do** và không phân bổ lại phiếu khác. Sửa tại chỗ ngày và hình thức của phiếu đã lưu, không sửa số tiền. Bốn hình thức thu: `THU TIỀN`, `CẤN TRỪ`, `ỨNG TRƯỚC`, `KHÁC`. Khách trả dư ghi trong sổ, hiện số âm. Ngăn Lịch sử riêng: thời điểm, người, loại thao tác, trước → sau
 
 ## Ngày / nguồn

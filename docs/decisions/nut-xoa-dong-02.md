@@ -40,6 +40,8 @@ nên mục trong ⋯ là lối thứ hai cho đúng một việc. Người dùng
 
 ## Trạng thái
 
+**Cập nhật 25/12/2026:** ⋯ của phiếu thu web chỉ còn "Chỉnh sửa" (một hộp cho mọi ô và ảnh) và "Hủy phiếu…"; "Đổi hình thức", "Thêm ghi chú", "Thêm ảnh chứng từ" vào hộp đó. Khoản cấn trừ hai sổ: "Đổi ngày", "Thêm ghi chú", "Thêm ảnh chứng từ", "Hủy cấn trừ…" ([`SUA-PHIEU-01`](sua-phieu-01.md)).
+
 **Cập nhật 23/12/2026:** hộp hỏi gọi "Khách trả" là "Đã thu", "Còn nợ cuối tháng" là "Nợ cuối tháng" như ở sổ; "Thêm ảnh chứng từ" trở lại ⋯ của phiếu thu chưa có ảnh, kẹp giấy chỉ hiện ở phiếu đã có ảnh ([`SO-KHACH-MOT-TO-01`](so-khach-mot-to-01.md)).
 
 ĐÃ CHỐT hướng 3/12/2026. Triển khai lên `hao` và kiểm chứng: ghi trong nhật ký triển khai ở `docs/deploys/` sau khi chạy

@@ -25,10 +25,11 @@ const paste = (page, { color = '#2a6', kind = 'image', width = 300, height = 600
   (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }, { color, kind, width, height });
 
-// Phiếu chưa có ảnh không vẽ kẹp giấy: mở khung ảnh từ nút ⋯ của phiếu (SO-KHACH-MOT-TO-01).
+// Phiếu chưa có ảnh không vẽ kẹp giấy: đính ở hộp Sửa phiếu thu, mở từ ⋯ của phiếu (SUA-PHIEU-01).
 async function addImages(page) {
   await page.locator('.pay-row .row-more').first().click();
-  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Thêm ảnh chứng từ' }).click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Chỉnh sửa' }).click();
+  await page.locator('.edit-receipt').waitFor();
 }
 
 // Phiếu đã vào sổ mà ảnh chưa lưu được: băng kết quả là chỗ duy nhất báo lại, nên phải chỉ đúng lối thêm ảnh (phiếu chưa có ảnh không vẽ kẹp
@@ -45,7 +46,7 @@ for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng 
   await entry.locator('.entry-next').click();
   await entry.locator('.receipt-save').click();
   await strip.waitFor();
-  assert.match(await strip.innerText(), lost ? /Phiếu đã ghi đúng số tiền, nhưng còn 1 ảnh chưa lưu: bấm ⋯ của phiếu PH-001, chọn "Thêm ảnh chứng từ" rồi dán lại ảnh\./ : /Kèm 1 ảnh\./);
+  assert.match(await strip.innerText(), lost ? /Phiếu đã ghi đúng số tiền, nhưng còn 1 ảnh chưa lưu: bấm ⋯ của phiếu PH-001, chọn Chỉnh sửa rồi dán lại ảnh\./ : /Kèm 1 ảnh\./);
   await settled(page);
   assert.deepEqual([world.receipts.length, world.images.length], [1, lost ? 0 : 1]);
   await page.mouse.move(640, 4);
@@ -54,12 +55,11 @@ for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng 
   await page.clock.fastForward(60_000);
   assert.equal(await strip.count(), lost ? 1 : 0);
   if (!lost) return;
-  // Làm đúng theo câu báo: ⋯ của phiếu có "Thêm ảnh chứng từ", dán lại là ảnh vào phiếu.
+  // Làm đúng theo câu báo: ⋯ của phiếu, Chỉnh sửa, dán lại là ảnh vào phiếu.
   await page.unroute(images);
   await strip.locator('.saved-close').click();
   assert.equal(await strip.count(), 0);
   await addImages(page);
-  await page.locator('.image-viewer').waitFor();
   await paste(page);
   await page.waitForFunction(() => document.querySelector('.image-clip:not(.none)')?.textContent === '1');
   assert.equal(world.images.length, 1);
@@ -78,7 +78,7 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
   // Ảnh vừa dán xem lớn ngay bên trái hộp Ghi phiếu thu: vừa nhìn ảnh vừa gõ số; lưu ý RMB ở nút ⓘ.
   const viewer = page.locator('.image-viewer');
   assert.equal(await viewer.isVisible(), true);
-  assert.deepEqual(await viewer.evaluate(node => ['large', 'draft'].map(name => node.classList.contains(name))), [true, true]);
+  assert.deepEqual(await viewer.evaluate(node => ['large', 'beside'].map(name => node.classList.contains(name))), [true, true]);
   assert.match(await viewer.innerText(), /Phiếu mới[\s\S]*Chưa lưu/);
   assert.match(await viewer.locator('.image-info').getAttribute('title'), /VND thực nhận/);
   const drawer = await entry.boundingBox(), view = await viewer.boundingBox();
@@ -146,9 +146,8 @@ test('ảnh đã đính ở sổ khác: cảnh báo, không chặn; mở khung p
   await page.locator('.entry-close').click();
   await viewMonth(page, todayMonth);   // phiếu PH-001 ở tháng hiện tại (SO-GON-05: mỗi tháng một màn)
   await addImages(page);
-  assert.match(await page.locator('.image-viewer').innerText(), /PH-001[\s\S]*kéo thả ảnh vào đây/);
   await paste(page, { color: '#25a' });
-  await page.waitForFunction(() => document.querySelectorAll('.image-viewer .image-thumb-pick').length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('.edit-receipt .image-viewer:not([hidden]) .image-thumb-pick').length === 1);
   await settled(page);
   assert.equal(world.requests.at(-1).path, '/api/v7/receipts/images');
   await settled(page);
@@ -167,7 +166,10 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; thanh phóng, kéo �
     return { img: img.offsetWidth, body: body.clientWidth, height: body.clientHeight, imgHeight: img.offsetHeight, left: body.scrollLeft, wide: body.scrollWidth };
   });
   await viewMonth(page, todayMonth);
-  await addImages(page);
+  // Phiếu cấn trừ hai sổ không có hộp Sửa phiếu thu nên ⋯ mở thẳng khung ảnh.
+  await page.locator('.pay-row .row-more').first().click();
+  await page.locator('.cn-menu').getByRole('menuitem', { name: 'Thêm ảnh chứng từ' }).click();
+  await viewer.locator('.image-empty').waitFor();
   // Chưa có ảnh: khung gọn chỉ còn ô dán ảnh (phím Ctrl + V, nút Chọn ảnh), không có nút phóng, tải hay xem lớn.
   assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), true);
   assert.ok((await viewer.boundingBox()).height < 300, 'khung trống không kéo dài hết màn');
@@ -227,7 +229,7 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; thanh phóng, kéo �
   assert.ok((await viewer.boundingBox()).width > 1100);
   assert.equal(await level(), '100%', 'đổi cỡ khung thì về vừa khung');
   assert.ok((await size()).img > fit.img, 'xem lớn: ảnh to hơn khung nhỏ');
-  assert.match(await viewer.locator('.image-facts').innerText(), /Số tiền trên phiếu[\s\S]*10 đ[\s\S]*Thu tiền[\s\S]*Nợ tháng/);
+  assert.match(await viewer.locator('.image-facts').innerText(), /Số tiền trên phiếu[\s\S]*10 đ[\s\S]*Cấn trừ[\s\S]*Nợ tháng/);
   await shot('xem-anh-xem-lon');
   // Xem lớn: bấm ảnh mới là phóng 200%; Esc thu về khung nhỏ (khung còn mở), Esc lần nữa mới đóng.
   const big = await viewer.locator('.image-viewer-body img').boundingBox();
@@ -276,6 +278,7 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; thanh phóng, kéo �
   await page.keyboard.press('Escape');
   assert.equal(await viewer.isVisible(), false);
 }, world => {
-  world.receipts.push({ id: 1, pid: 'PH-001', date: `${clock}`, method: 'THU TIỀN', amount_vnd: '10', reference: null, voided_by_event: null,
+  world.receipts.push({ id: 1, pid: 'PH-001', date: `${clock}`, method: 'CẤN TRỪ', amount_vnd: '10', reference: null, voided_by_event: null,
+    offset_pair_id: 5, counterparty_customer_id: 2, counterparty_name: 'Khách Thử Hai',
     void_reason: null, allocations: [{ id: 1, month: todayMonth, kind: 'debt', amount_vnd: '10', superseded_by_event: null }] });
 }));
