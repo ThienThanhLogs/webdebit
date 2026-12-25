@@ -65,6 +65,32 @@ for (const lost of [true, false]) test(lost ? 'ảnh chưa lưu được: băng 
   assert.equal(world.images.length, 1);
 }));
 
+test('sổ vừa đổi đúng lúc đính ảnh của phiếu mới: ảnh tự gửi lại một lần; sổ đổi liên tiếp thì thôi và nói ảnh chưa lưu', async () => withPage(async ({ page, world }) => {
+  const entry = page.locator(section), strip = page.locator('.saved-strip');
+  let sends = 0, changes = 1;
+  await page.route('**/api/v7/receipts/images', async route => { sends += 1; if (changes) { changes -= 1; world.version += 1; } await route.fallback(); });
+  const record = async color => {
+    await page.locator('.entry-open').click();
+    await entry.locator('.receipt-amount').fill('50000000');
+    await paste(page, { color });
+    await page.waitForSelector(`${section} .image-thumb`);
+    await entry.locator('.entry-today').click();
+    await entry.locator('.entry-next').click();
+    if (await entry.locator('.entry-dup-ok').count()) await entry.locator('.entry-dup-ok').check();
+    await entry.locator('.receipt-save').click();
+    await strip.waitFor();
+    await settled(page);
+  };
+  await record('red');
+  assert.match(await strip.innerText(), /Kèm 1 ảnh\./);
+  assert.deepEqual([sends, world.images.length], [2, 1]);
+  await strip.locator('.saved-close').click();
+  changes = 9;
+  await record('green');
+  assert.match(await strip.innerText(), /còn 1 ảnh chưa lưu/);
+  assert.deepEqual([sends, world.images.length], [4, 1], 'chỉ gửi lại một lần');
+}));
+
 test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ảnh sau; xem và gỡ ảnh có lý do', async () => withPage(async ({ page, world, shot }) => {
   const entry = page.locator(section);
   await page.locator('.entry-open').click();
