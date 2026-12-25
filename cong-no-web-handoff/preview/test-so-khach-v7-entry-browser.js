@@ -2,7 +2,7 @@
  * (SO-GON-04, SO-KHACH-MOT-TO-01 (8), specs/so-khach-mot-to.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, settled, leaving } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const thisMonth = `${Number(clock.slice(5, 7))}/${clock.slice(0, 4)}`;
@@ -418,12 +418,6 @@ for (const [width, height, had] of [[1280, 560, 4], [1280, 720, 4], [800, 600, 4
   }
 }, world => { for (let id = 1; id <= had; id++) world.receipts.push(oldReceipt(id, clock, String(id * 100000))); }));
 
-// Đóng tab hay tải lại trang: sự kiện có bị chặn không, tức là trình duyệt có hỏi trước không.
-const leaving = page => page.evaluate(() => {
-  const event = new Event('beforeunload', { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-});
 test('đóng tab khi hộp Ghi phiếu thu còn chữ thì hỏi, cả ở bước xem lại; hộp trống, đã ghi hay đã đóng thì không', async () => withPage(async ({ page }) => {
   await page.locator('.entry-open').click();
   assert.equal(await leaving(page), false, 'hộp trống');

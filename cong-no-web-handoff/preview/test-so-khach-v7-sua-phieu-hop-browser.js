@@ -2,7 +2,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage: openPage, posts, settled, focused, viewMonth, reload } = require('./so-khach-v7-browser-world');
+const { clock, todayMonth, withPage: openPage, posts, settled, focused, viewMonth, reload, leaving } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const box = page => page.locator('.edit-receipt');
@@ -402,6 +402,7 @@ test('phiếu vừa bị hủy ở nơi khác: nói rõ, khóa hộp, chỉ còn
   await save(page);
   await page.waitForFunction(() => /vừa bị hủy ở nơi khác/.test(document.querySelector('.edit-receipt .entry-error')?.textContent ?? ''));
   assert.equal(await dialog.locator('.receipt-save').isDisabled(), true);
+  assert.equal(await leaving(page), false, 'không còn gì lưu được thì đóng tab không hỏi');
   await dialog.getByRole('button', { name: 'Thôi' }).click();
   await gone(page);
 }));
@@ -881,11 +882,6 @@ test('dán ảnh lúc sổ đang đọc lại sau khi lưu giá: chờ đọc xo
 }));
 
 // ---- Đóng tab, tải lại trang lúc hộp còn chữ chưa lưu ----
-const leaving = page => page.evaluate(() => {
-  const event = new Event('beforeunload', { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-});
 test('đóng tab khi hộp còn chữ chưa lưu thì hỏi; chưa đổi gì, trả về như cũ, đã lưu hay đã đóng hộp thì không', async () => withPage(async ({ page }) => {
   const amount = box(page).locator('.receipt-amount');
   await open(page);
@@ -918,4 +914,19 @@ test('tải lại trang lúc đang sửa phiếu: trình duyệt hỏi; ở lạ
   assert.equal(dialog.type(), 'beforeunload');
   await dialog.dismiss();
   assert.equal((await box(page).locator('.receipt-amount').inputValue()).replace(/\D/g, ''), '9000000');
+}));
+
+test('bấm Lưu mà sổ vừa đổi ở nơi khác: trong lúc sổ đọc lại, đóng tab vẫn hỏi', async () => withPage(async ({ page, world }) => {
+  await open(page);
+  await box(page).locator('.receipt-amount').fill('9000000');
+  other(world, { reference: 'CK của họ' });
+  const reading = later(), asked = page.waitForRequest(request => isBook(new URL(request.url())));
+  await page.route(isBook, async route => { await reading.done; await route.fallback(); }, { times: 1 });
+  try {
+    await save(page);
+    await asked;   // máy chủ đã từ chối lệnh, sổ mới chưa về
+    assert.equal(await leaving(page), true);
+  } finally { reading.release(); }
+  await said(page, 'Sổ vừa thay đổi');
+  assert.equal(await leaving(page), true, 'chưa lưu, hộp còn mở');
 }));

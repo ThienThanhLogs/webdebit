@@ -4051,7 +4051,7 @@ const SoKhachV7Ctx = (() => {
     snapshot: ['core', 'đọc', 'act ask cols debit edit entry fee formula history images note offset paycell payedit price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note payedit pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
-    leaveChecks: ['core', 'danh sách', 'core entry payedit', 'hàm báo hộp đang mở còn chữ chưa lưu → đóng tab thì hỏi trước'],
+    leaveChecks: ['core', 'danh sách', 'core entry payedit', 'hàm báo hộp phiếu thu còn chữ, ảnh chưa lưu → đóng tab thì hỏi trước'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -13849,8 +13849,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const active = () => ctx.snapshot?.status === 'active';
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
-  // Đóng tab lúc hộp đang mở mà đã gõ thì hỏi. Hộp đã đóng còn giữ nháp thì không hỏi: người dùng đã chọn để đó.
-  ctx.leaveChecks.push(() => isOpen() && hasDraft());
+  // Đóng tab: hỏi khi hộp đang mở mà đã gõ. Hộp tự tay đóng còn giữ nháp thì không hỏi, trừ khi đóng lúc phiếu đang gửi hay chưa rõ kết quả:
+  // người dùng tưởng đã ghi, mà phiếu có thể bị từ chối. Phiếu đó đã lưu nhờ Thử lại ở đầu sổ thì trong hộp chỉ còn ảnh là chưa lưu.
+  let sentAway = false;
+  ctx.leaveChecks.push(() => (isOpen() || sentAway) && (api.outcomeOf(own?.key)?.status === 'saved' ? hasImages() : hasDraft()));
 
   // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
   function showBox(box, on) {
@@ -13894,8 +13896,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
   let kept = false;
   const method = () => $('.receipt-method:checked').value;
+  const hasImages = () => (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
   const hasDraft = () => ['.receipt-amount', '.receipt-reference', '.receipt-date'].some(box => $(box).value.trim())
-    || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
+    || $('.receipt-unknown').checked || method() !== methods[0] || hasImages();
   const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft() || !kept && $('.entry-from').hidden; paintMonthHint(); } };
   const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
   function showStep(next) {
@@ -13972,6 +13975,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     showBox(drawer, false);
     if (step === 'review' && !own && !saving) { review = null; showStep('form'); }   // phiếu đang gửi hay chưa rõ: giữ bước xem lại của đúng phiếu đó
     kept = hasDraft();
+    sentAway = saving || Boolean(own);
     focusOpener();
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
@@ -14397,7 +14401,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const rowOf = pid => receipts().find(row => row.pid === pid);
   const boxOf = { amount_vnd: 'receipt-amount', date: 'receipt-date', reference: 'receipt-reference' };
   ctx.busyChecks.push(() => Boolean(box));   // tạm dừng tự cập nhật, để số trước → sau không đổi dưới tay
-  ctx.leaveChecks.push(() => Boolean(box) && !$('.receipt-save').disabled);   // Lưu sáng = còn chữ chưa lưu
+  // Đóng tab: hỏi theo chữ trong ô, không theo nút Lưu. Nút còn tắt lúc đang gửi, và lúc bị từ chối mà sổ mới chưa đọc về.
+  ctx.leaveChecks.push(() => Boolean(box) && state !== 'gone' && unsaved());
 
   const html = () => `<header><div><h2 id="edit-receipt-title">Sửa phiếu thu</h2><p class="entry-who">${escape(live.customerName(customerId) ?? '')}</p></div>
       <button type="button" class="edit-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -14430,6 +14435,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     return { next, bad };
   }
   const changes = ({ next, bad }) => Object.fromEntries(FIELDS.filter(field => !bad[field] && next[field] !== (base[field] ?? '')).map(field => [field, next[field]]));
+  // Còn ô khác với phiếu trong sổ, kể cả ô chưa đọc được.
+  const unsaved = (typed = read()) => Object.keys({ ...changes(typed), ...typed.bad }).length > 0;
 
   function paint() {
     const typed = read(), diff = changes(typed), amount = $('.receipt-amount').value.trim(), shown = model.readMoneyInput(amount);
@@ -14440,7 +14447,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // Tổng nợ và số cũ của phiếu lấy cùng một bản sổ: sổ có thể vừa đọc lại sau lúc mở hộp.
     const now = (rowOf(base.pid) ?? base).amount_vnd;
     $('.edit-due').innerHTML = ctx.entryKit.dueHtml(model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, diff.amount_vnd ?? now, now));
-    $('.receipt-save').disabled = state !== 'form' || !Object.keys({ ...diff, ...typed.bad }).length;
+    $('.receipt-save').disabled = state !== 'form' || !unsaved(typed);
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };

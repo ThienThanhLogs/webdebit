@@ -1,13 +1,8 @@
 /* Rời Sổ khách khi còn lệnh ghi: dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, tripCell, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage, tripCell, posts, settled, leaving: unloadBlocked } = require('./so-khach-v7-browser-world');
 
-const unloadBlocked = page => page.evaluate(() => {
-  const event = new Event('beforeunload', { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-});
 const destination = page => page.locator('.topbar > nav a[href="/dashboard-v7.html"]');
 async function hold(page, path) {
   let release;
