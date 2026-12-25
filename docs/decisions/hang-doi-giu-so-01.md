@@ -50,6 +50,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
   biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu ngày …" (hay
   "đơn giá …") giữ chữ đã gõ và nói dòng này không còn trong bảng, không bảo nhập lại vào ô đã mất.
+  Bấm Chuyển rồi thì ô ngày đang chờ máy chủ cũng dời theo như vậy, tới khi có kết quả: mất ô thì màn hiện ngày cũ như chưa bấm gì, còn lệnh vẫn đi. Thôi giữa chừng thì ô ngày của phiếu
+  hiện ngày đang có trong sổ, không phải ngày lúc mở ô: người khác có thể vừa đổi, sửa tiếp trên ngày cũ là ghi đè ngày của họ.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
   "Vẫn lưu đè" ([`SUA-PHIEU-01`](sua-phieu-01.md)), hàng đợi không chặn thêm.
 - Nút Hoàn tác chuyển tháng mang tên dòng và tháng cũ của nó, không mang số thứ tự. Sổ hoãn vẽ lúc đang gõ dở thì nút cũ còn trên màn trong khi danh

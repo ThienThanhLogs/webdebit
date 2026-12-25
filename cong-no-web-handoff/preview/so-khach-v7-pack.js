@@ -4051,6 +4051,7 @@ const SoKhachV7Ctx = (() => {
     snapshot: ['core', 'đọc', 'act ask cols debit edit entry fee formula history images note offset paycell payedit price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note payedit pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    leaveChecks: ['core', 'danh sách', 'core entry payedit', 'hàm báo hộp phiếu thu còn chữ, ảnh chưa lưu → đóng tab thì hỏi trước'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -5722,12 +5723,14 @@ globalThis.LichSuCau = (() => {
 ;
 /* Sổ khách V7 bản live — câu hỏi còn mở trong bảng ("Chuyển sang tháng…", "Giá chỉ 5 đ?") đi qua một lần vẽ lại sổ (HANG-DOI-GIU-SO-01).
  * Câu hỏi có thể mở rất lâu. Hoãn vẽ tới lúc trả lời thì người dùng đọc số nợ cũ mà không biết, nên vẫn vẽ: gỡ ô đang hỏi (còn chữ đã gõ) cùng
- * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa. */
+ * câu hỏi ra, vẽ xong đặt lại đúng chỗ. Ô mang theo số cũ, nên hỏi xong lõi vẽ thêm lần nữa.
+ * Trả lời "Chuyển" rồi thì câu hỏi đóng nhưng ô còn đó, khóa lại, tới khi máy chủ trả lời: cũng đi qua lượt vẽ y như vậy. Mất ô thì màn hiện
+ * ngày cũ như chưa bấm gì, và Esc không còn ô nào để thôi. */
 globalThis.SoKhachV7OpenAsks = options => {
   'use strict';
   const { root, api, markOf, findMark, placeAtCell, say, paintLater } = options;
   let drawn = null;         // bản sổ đang hiện
-  let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở
+  let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở hay ô đang chờ
   // Câu hỏi giá và câu hỏi của phiếu nhớ sẵn ô của mình (askedCell); câu hỏi của chuyến là hàng ngay dưới dòng, khung khác có thể mở chen vào giữa.
   const list = () => [...root.querySelectorAll?.('.price-ask,.move-ask') ?? []].map(ask => {
     const node = ask.closest('.pay-asking') ?? ask;
@@ -5735,6 +5738,8 @@ globalThis.SoKhachV7OpenAsks = options => {
     while (row && !row.dataset.row) row = row.previousElementSibling;
     return { node, cell: node.askedCell ?? row?.querySelector('.info-edit[data-field="event_date"]') };
   }).filter(({ cell }) => cell?.querySelector('input'));
+  // Ô ngày đã đồng ý chuyển, đang chờ máy chủ (phiếu thu, cấn trừ, chuyến, dòng sổ gốc).
+  const waitingCells = () => [...root.querySelectorAll?.('.saved-receipt-input[readonly],.info-input[readonly]') ?? []].map(input => ({ cell: input.closest('.info-edit,.receipt[data-pid]') }));
   const rowKey = ({ cell: { dataset } }) => (dataset.kind ? `${dataset.kind}:${dataset.id}` : dataset.trip ? `trip:${dataset.trip}` : null);
   const rowOf = (data, { cell: { dataset } }) => {
     const row = (dataset.kind === 'legacy' ? data?.legacy_rows : data?.trips)?.find(item => String(item.id) === (dataset.id ?? dataset.trip));
@@ -5759,6 +5764,7 @@ globalThis.SoKhachV7OpenAsks = options => {
   }
   function putBack({ node, cell }, place) {
     place.replaceWith(cell);
+    if (!node) return;
     const row = cell.closest('tr'), wide = node.querySelector('td');
     if (wide) wide.colSpan = [...row.cells].reduce((sum, item) => sum + item.colSpan, 0);
     if (node.matches('tr')) row.after(node);
@@ -5766,24 +5772,26 @@ globalThis.SoKhachV7OpenAsks = options => {
     else { root.append(node); placeAtCell(node, cell); }
   }
   function draw(data, drawBook) {
-    const asks = list(), standing = document.activeElement, before = drawn;
+    const asks = list(), kept = [...asks, ...waitingCells()], standing = document.activeElement, before = drawn;
     if (asks.length) note(data, asks);
     api.shown?.(asks.map(rowKey));
-    const marks = asks.map(({ cell }) => markOf(cell));   // trước khi gỡ
-    for (const { node, cell } of asks) { node.remove(); cell.replaceWith(cell.cloneNode(false)); }   // ô rỗng giữ chỗ: các ô khác của dòng không lệch cột
+    const marks = kept.map(({ cell }) => markOf(cell));   // trước khi gỡ
+    for (const { node, cell } of kept) { node?.remove(); cell.replaceWith(cell.cloneNode(false)); }   // ô rỗng giữ chỗ: các ô khác của dòng không lệch cột
     drawBook(data);
     drawn = data;
-    drawnAsking = asks.length ? data : null;
-    asks.forEach((ask, index) => {
+    drawnAsking = kept.length ? data : null;
+    kept.forEach((ask, index) => {
       const place = findMark(marks[index]);
-      if (!place) { lose(ask, before); return; }
+      // Ô đang chờ mà dòng không còn (thường vì chính lệnh đó đã chuyển nó đi): nơi gửi lệnh tự báo kết quả.
+      if (!place) { if (ask.node) lose(ask, before); return; }
       putBack(ask, place);
-      if (ask.node.contains(standing)) standing.focus({ preventScroll: true });
+      if ((ask.node ?? ask.cell).contains(standing)) standing.focus({ preventScroll: true });
     });
-    if (asks.length) paintLater();
+    if (kept.length) paintLater();
   }
-  // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời. holds: ô nhập thuộc một câu hỏi, không cản lượt vẽ.
-  return { draw, note, wait: data => drawnAsking === data && list().length > 0, holds: input => list().some(({ cell }) => cell.contains(input)) };
+  // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời. holds: ô nhập đi theo được qua lượt vẽ, không cản nó.
+  const keptCells = () => [...list(), ...waitingCells()];
+  return { draw, note, wait: data => drawnAsking === data && keptCells().length > 0, holds: input => keptCells().some(({ cell }) => cell.contains(input)) };
 };
 ;
 /* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
@@ -6489,7 +6497,13 @@ globalThis.SoKhachV7AskPrice = (() => {
       : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
     let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ máy chủ · 'done': ô đã đóng
     let ask = null;
-    const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
+    const rowNow = () => [...ctx.snapshot?.receipts ?? [], ...ctx.snapshot?.outgoing_offsets ?? []].find(item => item.pid === pid);
+    // Ô ngày đi qua được lượt vẽ lại, nên người khác có thể đã đổi ngày này sau lúc mở ô: hiện ngày trong sổ. Lần mở sau lấy chữ của ô làm ngày cũ,
+    // để lại ngày lúc mở thì sửa tiếp là ghi đè ngày của họ.
+    const close = () => {
+      const now = field === 'date' && rowNow()?.date;
+      state = 'done'; ask?.remove(); ask = null; cell.innerHTML = now && now !== old ? dayHtml(dateText(now)) : original;
+    };
     function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
       close();
       if (field === 'date') cell.innerHTML = dayHtml(dateText(value));
@@ -6553,7 +6567,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
-        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        const now = rowNow();
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
         if (now && !agreed) {
@@ -6575,7 +6589,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       function finish({ status, result }) {
         if (status === 'error') {
           refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
-        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        } else if (status === 'stale') { showNotice(`Chưa lưu ${label()}: ${live.stale}`); if (input.isConnected) close(); }
         else {
           if (input.isConnected) {
             const held = document.activeElement === input;
@@ -13849,6 +13863,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const active = () => ctx.snapshot?.status === 'active';
   // Khung đang mở thì tạm dừng tự cập nhật, để số trước → sau ở bước xem lại không đổi dưới tay.
   ctx.busyChecks.push(isOpen);
+  // Đóng tab: hỏi khi hộp đang mở mà đã gõ. Hộp tự tay đóng còn giữ nháp thì không hỏi, trừ khi đóng lúc phiếu đang gửi hay chưa rõ kết quả:
+  // người dùng tưởng đã ghi, mà phiếu có thể bị từ chối. Phiếu đó đã lưu nhờ Thử lại ở đầu sổ thì trong hộp chỉ còn ảnh là chưa lưu.
+  let sentAway = false;
+  ctx.leaveChecks.push(() => (isOpen() || sentAway) && (api.outcomeOf(own?.key)?.status === 'saved' ? hasImages() : hasDraft()));
 
   // Mở, đóng hộp: trang phía sau đứng yên, chỗ thanh cuộn vẫn giữ nên bố cục không nhảy ngang (hai lớp của hộp chung, cong-no-modal.js).
   function showBox(box, on) {
@@ -13892,8 +13910,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // để xóa nên không hiện nút; phiếu điền sẵn từ Thu chi, Hỏi đáp thì có.
   let kept = false;
   const method = () => $('.receipt-method:checked').value;
+  const hasImages = () => (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
   const hasDraft = () => ['.receipt-amount', '.receipt-reference', '.receipt-date'].some(box => $(box).value.trim())
-    || $('.receipt-unknown').checked || method() !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
+    || $('.receipt-unknown').checked || method() !== methods[0] || hasImages();
   const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft() || !kept && $('.entry-from').hidden; paintMonthHint(); } };
   const closeMenu = () => { const menu = $('.entry-more[open]'); if (menu) menu.open = false; return Boolean(menu); };
   function showStep(next) {
@@ -13970,6 +13989,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     showBox(drawer, false);
     if (step === 'review' && !own && !saving) { review = null; showStep('form'); }   // phiếu đang gửi hay chưa rõ: giữ bước xem lại của đúng phiếu đó
     kept = hasDraft();
+    sentAway = saving || Boolean(own);
     focusOpener();
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô Lấy từ sổ tự ẩn).
@@ -14395,6 +14415,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   const rowOf = pid => receipts().find(row => row.pid === pid);
   const boxOf = { amount_vnd: 'receipt-amount', date: 'receipt-date', reference: 'receipt-reference' };
   ctx.busyChecks.push(() => Boolean(box));   // tạm dừng tự cập nhật, để số trước → sau không đổi dưới tay
+  // Đóng tab: hỏi theo chữ trong ô, không theo nút Lưu. Nút còn tắt lúc đang gửi, và lúc bị từ chối mà sổ mới chưa đọc về.
+  ctx.leaveChecks.push(() => Boolean(box) && state !== 'gone' && unsaved());
 
   const html = () => `<header><div><h2 id="edit-receipt-title">Sửa phiếu thu</h2><p class="entry-who">${escape(live.customerName(customerId) ?? '')}</p></div>
       <button type="button" class="edit-close" title="Đóng" aria-label="Đóng">${SoKhachV7ImageViewerHtml.icon('close')}</button></header>
@@ -14427,6 +14449,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     return { next, bad };
   }
   const changes = ({ next, bad }) => Object.fromEntries(FIELDS.filter(field => !bad[field] && next[field] !== (base[field] ?? '')).map(field => [field, next[field]]));
+  // Còn ô khác với phiếu trong sổ, kể cả ô chưa đọc được.
+  const unsaved = (typed = read()) => Object.keys({ ...changes(typed), ...typed.bad }).length > 0;
 
   function paint() {
     const typed = read(), diff = changes(typed), amount = $('.receipt-amount').value.trim(), shown = model.readMoneyInput(amount);
@@ -14437,7 +14461,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // Tổng nợ và số cũ của phiếu lấy cùng một bản sổ: sổ có thể vừa đọc lại sau lúc mở hộp.
     const now = (rowOf(base.pid) ?? base).amount_vnd;
     $('.edit-due').innerHTML = ctx.entryKit.dueHtml(model.planReceiptPreview(ctx.snapshot.total_outstanding_vnd, diff.amount_vnd ?? now, now));
-    $('.receipt-save').disabled = state !== 'form' || !Object.keys({ ...diff, ...typed.bad }).length;
+    $('.receipt-save').disabled = state !== 'form' || !unsaved(typed);
   }
   const paintImages = () => { $('.entry-images').innerHTML = ctx.imageEditBox?.(rowOf(base.pid) ?? base) ?? ''; };
   const error = text => { $('.entry-error').textContent = text; };
@@ -17330,7 +17354,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     const unsaved = () => api.hasPending() || api.saving();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved() && !ctx.typedBoxes().length) return;
+      if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -17376,7 +17400,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         redraw();
       }, keepFeeColumn: id => { keptFeeIds.add(Number(id)); }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
-      busyChecks: [] };
+      busyChecks: [], leaveChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
     const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
     // Đổi khổ màn qua một mốc (CHUAN-GIAO-DIEN-01) thì vẽ lại: bề rộng cột, chỗ của dòng Nợ cuối tháng và dòng tổng khác nhau theo khổ.

@@ -723,6 +723,13 @@ async function reload(page) {
   await settled(page, 30_000);
 }
 
+// Đóng tab hay tải lại trang ngay lúc này thì trình duyệt có hỏi trước không.
+const leaving = page => page.evaluate(() => {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+});
+
 const tripCell = (page, field, id = 11) => page.locator(`.info-edit[data-kind="trip"][data-id="${id}"][data-field="${field}"]`);
 const legacyCell = (page, id, field) => page.locator(`.info-edit[data-kind="legacy"][data-id="${id}"][data-field="${field}"]`);
 const posts = world => world.requests.map(item => [item.path, item.body]);
@@ -767,4 +774,4 @@ async function settled(page, timeout = 5000) {
 // Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
 const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 
-module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion };
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving };
