@@ -17,6 +17,7 @@
 
 const nodeTest = require('node:test');
 const { chromium } = require('playwright');
+const { takeTurn } = require('../../scripts/luot-test.js');
 
 const NO_BUFFER = 'ERR_NO_BUFFER_SPACE';
 
@@ -32,8 +33,16 @@ async function slowDown(page) {
   return page;
 }
 
+// Mỗi file test trình duyệt giữ một chỗ trong hàng chờ của máy từ trước ca đầu tới khi đóng trình duyệt (LUOT-TEST-01).
+// Chờ ở `before` của file nên không tính vào thời hạn của ca nào.
+let leave = () => {};
+nodeTest.before(async () => { leave = await takeTurn('trinh-duyet'); });
+
 let launched = null;
-nodeTest.after(() => launched?.then(browser => browser.close(), () => {}));
+nodeTest.after(async () => {
+  await launched?.then(browser => browser.close(), () => {});
+  leave();
+});
 
 // Request hỏng vì ERR_NO_BUFFER_SPACE trong lượt chạy hiện tại. Các ca trong một file chạy lần lượt nên một biến là đủ.
 let noBufferUrl = null;

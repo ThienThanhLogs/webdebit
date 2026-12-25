@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { pickChanged, split, compare, countByFile, runPyright } = require("./check-py-types.js");
+const { execFileSync } = require("node:child_process");
+const { changedSinceMain, pickChanged, split, compare, countByFile, runPyright } = require("./check-py-types.js");
 
 const ROOTS = ["cong-no-web-handoff/web", "cong-no-web-handoff/tools"];
 const there = () => true;
@@ -22,6 +23,25 @@ test("--changed: chỉ lấy file .py còn tồn tại trong phạm vi", () => {
     "cong-no-web-handoff/web/a.py",
   ]);
   assert.deepEqual(pickChanged(["README.md"], ROOTS, there), []);
+});
+
+test("file đã đổi so với origin/main: file đổi tên thì có cả tên cũ lẫn tên mới, file chưa add cũng có", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "py-types-git-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  // core.hooksPath: hook git riêng của máy (chạy nền sau mỗi commit) không được chạy ở repo thử, nó còn giữ thư mục lúc dọn.
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=khong-co", ...args], { cwd: dir });
+  git("init", "-q");
+  fs.writeFileSync(path.join(dir, "cu.py"), "x = 1\n".repeat(20));
+  git("add", ".");
+  git("commit", "-qm", "goc");
+  assert.equal(changedSinceMain(dir), null, "không có origin/main thì không đoán");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.deepEqual(changedSinceMain(dir), []);
+
+  git("mv", "cu.py", "moi.md");
+  git("commit", "-qm", "doi ten");
+  fs.writeFileSync(path.join(dir, "chua-add.js"), "");
+  assert.deepEqual(changedSinceMain(dir).sort(), ["chua-add.js", "cu.py", "moi.md"]);
 });
 
 test("--changed: đổi cấu hình, phiên bản hay mức trần thì kiểm đủ", () => {

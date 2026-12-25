@@ -142,13 +142,28 @@ chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một 
 lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR đổi mã (khoảng 5
 phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
 
-- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser`). Tổng kết in `CHƯA ĐỦ test:browser`: đúng ý,
-  không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
+- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser --py-lien-quan`). Tổng kết in `CHƯA ĐỦ` cho
+  `test:browser`, và cho `test:py` khi [chỉ chạy một phần](#test-trên-pc-thay-nhau-chạy): đúng ý, không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
 - Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
 - Máy khác (CI, máy dev không chạy việc khác) vẫn dùng `npm run check` đầy đủ. Không chuyển bộ test sang `hao` hay runner
   tự host.
 
-**Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
+### Test trên PC thay nhau chạy
+
+**Nguồn:** `scripts/luot-test.js`, `scripts/py-tests-lien-quan.js` ([`LUOT-TEST-01`](decisions/luot-test-01.md)). Không phải nhớ gì:
+gọi test như cũ, kể cả `node --test <file>`.
+
+- **Chờ lượt:** cả máy chạy tối đa 4 file test trình duyệt và 2 lượt cả bộ (unittest Python đủ bộ hay `run-tests.js unit`) cùng
+  lúc. Hết chỗ thì test in `Chờ lượt test (…)` rồi tự chạy khi có chỗ. Chưa thấy test chạy mà có dòng này thì chờ, đừng gọi lại.
+  Chờ quá 10 phút thì chạy luôn. Tiến trình bị kill thì hệ điều hành trả chỗ ngay, không có file khóa nào phải dọn.
+- **Không xếp hàng:** GitHub, lượt gọi thẳng `python -m unittest`, harness PostgreSQL, `flaky-repeat.js`. Cần chạy ngay một lượt khác:
+  đặt `WEBDEBIT_CO_LUOT=1` trước lệnh.
+- **`check:may` bớt phần thừa:** nhánh chỉ đổi `.js`, `.css`, `.html`, `.md` thì `test:py` chỉ chạy file test có đọc file vừa đổi.
+  Đổi loại file nào khác thì chạy đủ bộ. GitHub luôn chạy đủ. Muốn chạy đủ ở máy: `npm run check -- --skip=test:browser`.
+
+### Ba bẫy máy dev
+
+Từ 6/12/2026 lệnh tự chặn hoặc tự tránh ba bẫy dưới đây, không còn là việc phải nhớ:
 
 - `lint:git` đỏ khi còn file mới chưa `git add` (trừ file trong `.gitignore`): luật nghiệp vụ, quét secrets và test đường
   release chỉ quét file git đã biết, nên file mới từng lọt ở máy rồi đỏ trên CI. Câu báo liệt kê file.
