@@ -12,8 +12,8 @@ Mỗi người tự nối WeChat của mình với bot hỏi sổ ([`WECHAT-BOT-
 
 ## Vào bằng đường nào
 
-- Trang Hỏi đáp, chân thanh "Các cuộc hỏi", dòng Hỏi qua WeChat; hoặc mở thẳng `/noi-wechat.html` từ link quản lý gửi.
-- Không có mục riêng trên menu trái: mở trang thì mục Hỏi đáp sáng.
+- Mục WeChat trên menu trái (sau Lịch sử), mọi người thấy; trên trang này mục đó sáng. Hoặc mở thẳng `/noi-wechat.html` từ link quản lý gửi.
+- Trang Hỏi đáp (chỉ còn mở bằng địa chỉ) có dòng Hỏi qua WeChat ở chân thanh "Các cuộc hỏi".
 
 ## Ảnh chụp giao diện
 

@@ -26,7 +26,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 
 ## Vào bằng đường nào
 
-- Menu trái có mục Hỏi đáp (sau Lịch sử), trên trang này mục sáng. Hoặc mở thẳng `/hoi-dap.html`. Không còn khung hỏi nổi ở trang khác (17/12/2026, AUDIT-UX-1217). Rời trang giữa lúc tra rồi quay lại thì cuộc hỏi vẫn tiếp.
+- Mở thẳng `/hoi-dap.html`; menu trái không còn mục Hỏi đáp (25/12/2026, WECHAT-BOT-01 mục 9), trên trang này không mục nào sáng. Không còn khung hỏi nổi ở trang khác (17/12/2026, AUDIT-UX-1217). Rời trang giữa lúc tra rồi quay lại thì cuộc hỏi vẫn tiếp.
 - Màn ở ngăn phải: tự mở khi câu trả lời có màn (máy tính); từ 1100px trở xuống không tự mở, bấm thẻ trong cột chat thì màn phủ cột chat (điện thoại: phủ cả trang).
 - Chỉ tài khoản được bật hỏi đáp mới gõ được; chưa bật thì trang báo "chưa bật" và khóa ô gõ, không có thanh các cuộc hỏi.
 - Lời dặn cho bot: nút ở đáy thanh Các cuộc hỏi (trên điện thoại ở đáy ngăn kéo), chỉ quản lý.

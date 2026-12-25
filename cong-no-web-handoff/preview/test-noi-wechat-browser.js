@@ -119,6 +119,18 @@ test('Nối WeChat: bấm Nối, quét, xác nhận, rồi được nhắc nhắ
   assert.deepEqual(state.posts, [{ viec: 'bat_dau' }]);
 }));
 
+test('Nối WeChat: có mục WeChat trên menu, đang sáng, cho cả quản lý lẫn người dùng; menu lọt khung 560 (mục 9)', async () => {
+  for (const staff of [false, true]) {
+    await withPage({ staff }, async page => {
+      const here = page.locator('.app-nav nav a.active');
+      assert.deepEqual([await here.innerText(), await here.getAttribute('href'), await here.getAttribute('title')], ['WeChat', '/noi-wechat.html', 'Nối WeChat']);
+      assert.equal(await page.locator('.app-nav a[href="/hoi-dap.html"]').count(), 0);
+      const last = await page.locator('.app-nav nav a').last().boundingBox();
+      assert.ok(last.y + last.height <= 560, `mục cuối trong khung: ${JSON.stringify(last)}`);
+    });
+  }
+});
+
 test('Nối WeChat: Thôi bỏ lượt quét; lượt hỏng nói rõ vì sao và còn nút lấy mã mới', () => withPage({}, async (page, state) => {
   await button(page, 'Nối WeChat').click();
   await button(page, 'Thôi').click();

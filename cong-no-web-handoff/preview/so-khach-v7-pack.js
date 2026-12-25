@@ -1297,8 +1297,8 @@ globalThis.AppNav = (() => {
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
   const ICON_LICH_SU = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path>';
-  const ICON_HOI_DAP = '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>';
-  // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026, Hỏi đáp từ 6/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
+  const ICON_WECHAT = '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"></path><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"></path>';
+  // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026, WeChat từ 25/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
   // "sổ còn việc"), các màn quản lý chuyển nhau bằng dải thẻ ở đầu trang.
   // MENU-NHAN-NGAN-01 (11/12/2026): nhãn trên dải một dòng; tên đủ của trang ở phần tử thứ năm, hiện khi rê chuột (title).
   const PAGES = [
@@ -1310,9 +1310,9 @@ globalThis.AppNav = (() => {
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
-    // HOI-MAN-01 mục 3 (6/12/2026, người dùng chốt "thêm vào menu"): trang Hỏi đáp, mọi login; từ 17/12/2026 là lối vào duy nhất (bỏ khung chat nổi, AUDIT-UX-1217).
-    // Bong bóng chat theo bộ Lucide "message-circle" (giấy phép ISC).
-    ['hoi-dap', '/hoi-dap.html', 'Hỏi đáp', ICON_HOI_DAP],
+    // WECHAT-BOT-01 mục 9 (25/12/2026, người dùng chốt "WeChat in the menu"): mọi login, thay chỗ mục Hỏi đáp; trang Hỏi đáp còn mở được bằng địa chỉ.
+    // Hai bong bóng chat theo bộ Lucide "messages-square" (giấy phép ISC), không dùng logo WeChat.
+    ['wechat', '/noi-wechat.html', 'WeChat', ICON_WECHAT, 'Nối WeChat'],
     ...(isAdmin() ? [['quan-tri', '/viec-can-lam.html', 'Quản trị', ICON_QUAN_TRI]] : []),
   ];
   const ADMIN_TABS = [

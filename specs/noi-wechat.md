@@ -8,7 +8,7 @@ Trạng thái: ĐÃ CHỐT hướng làm (người dùng, 16/12/2026, "Làm đi"
 
 **Người được nối** (nhân viên có login web, ngồi máy tính, điện thoại trong tay, làm một lần):
 
-1. Mở `/noi-wechat.html` trên máy tính: từ link quản lý gửi, hoặc mục "Hỏi qua WeChat" ở trang Hỏi đáp. Web đã biết người đó là ai nên không phải khai gì.
+1. Mở `/noi-wechat.html` trên máy tính: bấm mục WeChat trên menu trái (từ 25/12/2026), hoặc từ link quản lý gửi. Web đã biết người đó là ai nên không phải khai gì.
 2. Bấm Nối WeChat, quét mã bằng WeChat trên điện thoại, bấm xác nhận. Mã hết hạn thì trang tự đổi mã.
 3. Trang báo Đã nối kèm ba câu hỏi mẫu. Người đó nhắn câu đầu tiên trong WeChat (bot không tự nhắn trước được).
 
