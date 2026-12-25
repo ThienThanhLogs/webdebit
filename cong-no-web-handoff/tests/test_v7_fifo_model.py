@@ -125,7 +125,7 @@ class FifoModelTest(unittest.TestCase):
         self.assertIsNone(book.expect_price(5, 10, None))  # có ngày thì được thêm đơn giá
         self.assertEqual(book.expect_price(4, None, -20), "NO_CHANGE")
 
-    def test_receipt_edit_reallocates_only_when_day_changes(self):
+    def test_receipt_edit_reallocates_only_when_day_or_amount_changes(self):
         book = Book({JAN: 100, FEB: 100})
         book.record_receipt("PH-001", "2026-01-10", 100, "THU TIỀN")
         book.record_receipt("PH-002", "2026-01-20", 50, "THU TIỀN")
@@ -133,6 +133,10 @@ class FifoModelTest(unittest.TestCase):
         self.assertEqual(book.edit_receipt("PH-002", None, "KHÁC"), [])
         self.assertEqual(book.edit_receipt("PH-002", "2026-01-05", None), ["PH-002", "PH-001"])
         self.assertEqual(book.receipts["PH-001"].lines, [(JAN, DEBT, 50), (FEB, DEBT, 50)])
+        # SUA-PHIEU-01: đổi số tiền cũng chia lại; số như cũ thì không có gì đổi.
+        self.assertEqual(book.expect_receipt_edit("PH-002", None, None, 50), "NO_CHANGE")
+        self.assertEqual(book.edit_receipt("PH-002", None, None, 80), ["PH-002", "PH-001"])
+        self.assertEqual(book.receipts["PH-001"].lines, [(JAN, DEBT, 20), (FEB, DEBT, 80)])
         book.void("PH-002")
         self.assertEqual(book.expect_receipt_edit("PH-002", None, "KHÁC"), "RECEIPT_NOT_FOUND")
         self.assertEqual(book.expect_void("PH-002"), "RECEIPT_ALREADY_VOID")

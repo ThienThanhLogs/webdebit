@@ -384,14 +384,15 @@ test('phiếu thu, xóa trắng ghi chú rồi bấm chỗ trống: lưu ghi ch�
   assert.deepEqual(sent(world), [['receipts/meta', { pid: 'PH-001', reference: '' }]]);
   assert.equal(await receipt(page, 'PH-001', 'reference').textContent(), '');
 }));
-for (const [item, field, box] of [['Đổi hình thức', 'method', 'select'], ['Thêm ghi chú', 'reference', 'input']]) {
-  test(`⋯ của phiếu, ${item}: mở ô và ô ở lại chờ gõ, chưa gửi gì`, async () => withPage(async ({ page, world }) => {
-    await page.locator('.pay-row [data-more="receipt:PH-002"]').click();
+// SUA-PHIEU-01: phiếu thường sửa ở hộp Chỉnh sửa; phiếu cấn trừ hai sổ không có hộp đó nên ⋯ vẫn mở từng ô.
+for (const [item, field, box] of [['Đổi ngày', 'date', 'input'], ['Thêm ghi chú', 'reference', 'input']]) {
+  test(`⋯ của phiếu cấn trừ, ${item}: mở ô và ô ở lại chờ gõ, chưa gửi gì`, async () => withPage(async ({ page, world }) => {
+    await page.locator('.pay-row [data-more="receipt:PH-003"]').click();
     await page.getByRole('menuitem', { name: item }).click();
     await settled(page);
-    assert.equal(await receipt(page, 'PH-002', field).locator(box).evaluate(node => node === document.activeElement), true);
+    assert.equal(await receipt(page, 'PH-003', field).locator(box).evaluate(node => node === document.activeElement), true);
     assert.deepEqual(sent(world), []);
-  }, world => { world.receipts.find(row => row.pid === 'PH-002').reference = null; }));
+  }));
 }
 
 // ---- 5. Không lưu được thì người dùng thấy lại đúng chữ đã gõ ----

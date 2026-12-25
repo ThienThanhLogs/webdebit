@@ -149,12 +149,12 @@ class Session:
             require(lines == canonical(self.book.receipts[pid].lines), f"record_receipt: dòng trả về {lines}")
         return f"ghi thu {amount} ngày {day} ({method}): {self._outcome(expected)}"
 
-    def edit_receipt(self, pid: str, day: str | None, method: str | None) -> str:
-        expected = self.book.expect_receipt_edit(pid, day, method)
-        result = self.command("edit_receipt_meta", [pid, day, method], expected)
+    def edit_receipt(self, pid: str, day: str | None, method: str | None, amount: int | None = None) -> str:
+        expected = self.book.expect_receipt_edit(pid, day, method, amount)
+        result = self.command("edit_receipt_meta", [pid, day, method, None, amount], expected)
         if result:
-            self._reallocated("edit_receipt_meta", result, self.book.edit_receipt(pid, day, method))
-        return f"sửa phiếu {pid} ngày={day} hình thức={method}: {self._outcome(expected)}"
+            self._reallocated("edit_receipt_meta", result, self.book.edit_receipt(pid, day, method, amount))
+        return f"sửa phiếu {pid} ngày={day} hình thức={method} tiền={amount}: {self._outcome(expected)}"
 
     def void(self, pid: str) -> str:
         expected = self.book.expect_void(pid)

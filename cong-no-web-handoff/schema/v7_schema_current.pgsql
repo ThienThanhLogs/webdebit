@@ -724,7 +724,7 @@ COMMENT ON TABLE sokhach.receipt IS 'Một phiếu của một khách; hủy kh�
 COMMENT ON COLUMN sokhach.receipt.pid IS 'Mã phiếu do server cấp, duy nhất trong khách kể cả đã hủy.';
 COMMENT ON COLUMN sokhach.receipt.date IS 'Ngày phiếu; FIFO xếp theo ngày rồi pid.';
 COMMENT ON COLUMN sokhach.receipt.reference IS 'V7-CSM: optional text; duplicate warns only; blank stored as NULL.';
-COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu bất biến; phải bằng tổng dòng hiệu lực khi phiếu còn sống.';
+COMMENT ON COLUMN sokhach.receipt.amount_vnd IS 'Tổng phiếu, phải bằng tổng dòng hiệu lực khi phiếu còn sống; chỉ đổi kèm sự kiện receipt_edit ghi số cũ và số mới (SUA-PHIEU-01).';
 COMMENT ON COLUMN sokhach.receipt.void_reason IS 'Hủy bắt buộc lý do không rỗng.';
 COMMENT ON COLUMN sokhach.receipt.created_by_event IS 'Event tạo phiếu; đổi ngày/hình thức/hủy phải có event tương ứng trước khi commit.';
 
@@ -4109,8 +4109,8 @@ ALTER FUNCTION sokhach.edit_offset_date(bigint,bigint,bigint,text,bigint,date) O
 REVOKE ALL ON FUNCTION sokhach.edit_offset_date(bigint,bigint,bigint,text,bigint,date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.edit_offset_date(bigint,bigint,bigint,text,bigint,date) TO sokhach_app;
 
--- FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text)
-CREATE OR REPLACE FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL::text)
+-- FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint)
+CREATE OR REPLACE FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expected_version bigint, idempotency_key text, pid text, date date, method text, reference text DEFAULT NULL::text, amount_vnd bigint DEFAULT NULL::bigint)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -4118,11 +4118,12 @@ CREATE OR REPLACE FUNCTION sokhach.edit_receipt_meta(customer_id bigint, expecte
 AS $function$
 DECLARE v_payload jsonb := jsonb_build_object('command','edit_receipt_meta','pid',pid,
         'date',date,'method',method)
-        || CASE WHEN reference IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reference',reference) END;
-        v_retry jsonb; v_receipt sokhach.receipt%ROWTYPE; v_date date; v_method text; v_reference text;
+        || CASE WHEN reference IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reference',reference) END
+        || CASE WHEN amount_vnd IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('amount_vnd',amount_vnd) END;
+        v_retry jsonb; v_receipt sokhach.receipt%ROWTYPE; v_date date; v_method text; v_reference text; v_amount bigint;
         v_event bigint; v_changes jsonb := '[]'::jsonb; v_before jsonb;
 BEGIN
-    IF (date IS NOT NULL OR method IS NOT NULL OR reference IS NULL) AND EXISTS (
+    IF (date IS NOT NULL OR method IS NOT NULL OR amount_vnd IS NOT NULL OR reference IS NULL) AND EXISTS (
         SELECT 1 FROM sokhach.offset_pair p JOIN sokhach.receipt r ON r.id=p.target_receipt_id
         WHERE r.customer_id=edit_receipt_meta.customer_id AND r.pid=edit_receipt_meta.pid)
     THEN RAISE EXCEPTION 'OFFSET_PAIR_REQUIRED'; END IF;
@@ -4139,19 +4140,21 @@ BEGIN
     IF v_method NOT IN ('THU TIỀN','CẤN TRỪ','ỨNG TRƯỚC','KHÁC')
        THEN RAISE EXCEPTION 'INVALID_METHOD'; END IF;
     v_reference := CASE WHEN reference IS NULL THEN v_receipt.reference ELSE nullif(btrim(reference),'') END;
-    IF (v_date,v_method,v_reference) IS NOT DISTINCT FROM (v_receipt.date,v_receipt.method,v_receipt.reference)
+    v_amount := coalesce(amount_vnd,v_receipt.amount_vnd);
+    IF v_amount <= 0 THEN RAISE EXCEPTION 'INVALID_RECEIPT'; END IF;
+    IF (v_date,v_method,v_reference,v_amount) IS NOT DISTINCT FROM (v_receipt.date,v_receipt.method,v_receipt.reference,v_receipt.amount_vnd)
        THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
     v_before := sokhach._lines(v_receipt.id);
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
     VALUES (customer_id,'receipt_edit',sokhach._actor(),
         jsonb_build_object('receipt',v_receipt.id,'pid',pid,'date',v_receipt.date,
-            'method',v_receipt.method,'reference',v_receipt.reference,'allocations',v_before),
+            'method',v_receipt.method,'amount_vnd',v_receipt.amount_vnd::text,'reference',v_receipt.reference,'allocations',v_before),
         jsonb_build_object('receipt',v_receipt.id,'pid',pid,'date',v_date,
-            'method',v_method,'reference',v_reference,'allocations',v_before),idempotency_key)
+            'method',v_method,'amount_vnd',v_amount::text,'reference',v_reference,'allocations',v_before),idempotency_key)
     RETURNING id INTO v_event;
-    UPDATE sokhach.receipt SET date=v_date,method=v_method,reference=v_reference,meta_changed_by_event=v_event
+    UPDATE sokhach.receipt SET date=v_date,method=v_method,reference=v_reference,amount_vnd=v_amount,meta_changed_by_event=v_event
     WHERE id=v_receipt.id;
-    IF v_date IS DISTINCT FROM v_receipt.date THEN
+    IF (v_date,v_amount) IS DISTINCT FROM (v_receipt.date,v_receipt.amount_vnd) THEN
         v_changes := sokhach.reallocate(customer_id,idempotency_key);
     ELSE
         PERFORM sokhach._check_allocations(customer_id);
@@ -4162,9 +4165,9 @@ BEGIN
                 WHERE r.customer_id=edit_receipt_meta.customer_id AND r.id<>v_receipt.id
                   AND r.reference=v_reference)));
 END $function$;
-ALTER FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text) OWNER TO sokhach_owner;
-REVOKE ALL ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text) TO sokhach_app;
+ALTER FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.edit_receipt_meta(bigint,bigint,text,text,date,text,text,bigint) TO sokhach_app;
 
 -- FUNCTION sokhach.edit_trip_info(bigint,bigint,text,bigint,text,text)
 CREATE OR REPLACE FUNCTION sokhach.edit_trip_info(customer_id bigint, expected_version bigint, idempotency_key text, trip_id bigint, field text, value text)
@@ -4499,7 +4502,9 @@ BEGIN
     WHERE NOT t.deleted AND t.status='confirmed' AND z.unit_price_vnd IS NULL AND NOT ((t.container IS NULL OR t.container='') AND z.other_fee_vnd IS NOT NULL) GROUP BY t.customer_id),
   r AS (SELECT customer_id,count(*)::int n FROM sokhach.v_trip_current t JOIN a ON a.id=t.customer_id WHERE NOT t.deleted AND t.status='pending_review' GROUP BY customer_id),
   e AS (SELECT actor,coalesce(sum(jsonb_array_length(e."after"->'trips')) FILTER (WHERE kind='paste'),0)::int trips,count(*) FILTER (WHERE kind='receipt')::int receipts,
-    coalesce(sum((e."after"->>'amount_vnd')::bigint) FILTER (WHERE kind='receipt'),0)::bigint received,
+    -- SUA-PHIEU-01: phiếu sửa số thì "đã thu hôm nay" theo số hiện tại; dòng cấn trừ ở sổ chuyển đi không có phiếu nên lấy số của sự kiện.
+    coalesce(sum(coalesce((SELECT sum(r0.amount_vnd) FROM sokhach.receipt r0 WHERE r0.created_by_event=e.id),
+      (e."after"->>'amount_vnd')::bigint)) FILTER (WHERE kind='receipt'),0)::bigint received,
     count(*) FILTER (WHERE kind='void' AND EXISTS (SELECT 1 FROM sokhach.receipt z WHERE z.voided_by_event=e.id))::int voids
     FROM sokhach.event e WHERE e.at>=(d::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AND e.at<((d+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
       AND (kind IN ('paste','receipt') OR (kind='void' AND EXISTS (SELECT 1 FROM sokhach.receipt z WHERE z.voided_by_event=e.id))) GROUP BY actor),
@@ -5921,23 +5926,29 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'receipt deletion forbidden';
     END IF;
-    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.amount_vnd, OLD.created_by_event)
-        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.amount_vnd, NEW.created_by_event)
+    IF ROW(OLD.id, OLD.customer_id, OLD.pid, OLD.created_by_event)
+        IS DISTINCT FROM ROW(NEW.id, NEW.customer_id, NEW.pid, NEW.created_by_event)
         OR OLD.voided_on IS NOT NULL
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
             AND (OLD.date IS DISTINCT FROM NEW.date OR OLD.method IS DISTINCT FROM NEW.method OR OLD.reference IS DISTINCT FROM NEW.reference
+                 OR OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd
                  OR OLD.meta_changed_by_event IS DISTINCT FROM NEW.meta_changed_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
             AND ROW(OLD.void_reason, OLD.voided_by, OLD.voided_by_event)
                 IS DISTINCT FROM ROW(NEW.void_reason, NEW.voided_by, NEW.voided_by_event))
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS NOT DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NULL
-            AND ROW(OLD.date, OLD.method, OLD.reference) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference)
+            AND ROW(OLD.date, OLD.method, OLD.reference, OLD.amount_vnd) IS NOT DISTINCT FROM ROW(NEW.date, NEW.method, NEW.reference, NEW.amount_vnd)
             AND NEW.meta_changed_by_event IS DISTINCT FROM OLD.meta_changed_by_event)
         OR (OLD.voided_on IS NULL AND NEW.voided_on IS NOT NULL
-            AND NEW.voided_by_event IS NULL) THEN
+            AND NEW.voided_by_event IS NULL)
+        -- SUA-PHIEU-01: số tiền chỉ đổi khi Lịch sử đã có dòng sửa phiếu ghi đúng số cũ và số mới.
+        OR (OLD.amount_vnd IS DISTINCT FROM NEW.amount_vnd AND NOT EXISTS (
+            SELECT 1 FROM sokhach.event e WHERE e.id = NEW.meta_changed_by_event AND e.customer_id = NEW.customer_id
+              AND e.kind = 'receipt_edit' AND e."before"->>'receipt' = OLD.id::text
+              AND e."before"->>'amount_vnd' = OLD.amount_vnd::text AND e."after"->>'amount_vnd' = NEW.amount_vnd::text)) THEN
         RAISE EXCEPTION 'receipt change forbidden';
     END IF;
     RETURN NEW;

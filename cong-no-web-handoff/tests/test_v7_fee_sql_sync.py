@@ -85,6 +85,8 @@ DAU_THEO_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-
 XOA_NHIEU_DONG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-03-v7-xoa-nhieu-dong.sql"
 # XOA-PHI-MOT-LENH-01 23/12/2026: void_trip_fees chỉ có ở migration này.
 XOA_NHIEU_PHI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-xoa-nhieu-phi.sql"
+# SUA-PHIEU-01 25/12/2026: bản chuẩn edit_receipt_meta, guard_receipt_change, get_dashboard.
+SUA_PHIEU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql"
 # SUA-DC-THANG-01 8/12/2026: edit_month_adjustment chỉ có ở migration này.
 SUA_DC_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.sql"
 # TONG-NO-THANG-01 8/12/2026: get_month_end_totals chỉ có ở migration này.
@@ -464,6 +466,18 @@ class FeeSqlSync(unittest.TestCase):
             with self.subTest(signature=block.split(" RETURNS")[0]):
                 self.assertIn(block, canonical)
                 self.assertIn(block, schema)
+
+    def test_sua_phieu_matches_canonical(self):
+        # SUA-PHIEU-01: ba hàm trong migration đúng bản đang dùng; guard nằm ở schema-draft, hai hàm kia ở file hàm.
+        canonical, schema = FUNCTIONS.read_text(encoding="utf-8"), SCHEMA.read_text(encoding="utf-8")
+        up, down = (SUA_PHIEU_MIGRATION.with_name(SUA_PHIEU_MIGRATION.name.replace(".sql", tail)).read_text(encoding="utf-8")
+                    for tail in (".sql", ".rollback.sql"))
+        for name, source in (("edit_receipt_meta", canonical), ("get_dashboard", canonical), ("guard_receipt_change", schema)):
+            with self.subTest(function=name):
+                self.assertEqual(definition(up, "FUNCTION", name), definition(source, "FUNCTION", name))
+                self.assertNotEqual(definition(down, "FUNCTION", name), definition(source, "FUNCTION", name))
+        comment = next(line for line in up.splitlines() if line.startswith("COMMENT ON COLUMN sokhach.receipt.amount_vnd"))
+        self.assertIn(comment, schema)
 
     def test_matrix_drawer_matches_canonical(self):
         migration = CAN_DU_MIGRATION.read_text(encoding="utf-8")

@@ -26,6 +26,9 @@ test('reference remains text; duplicate warning follows successful save and refr
   assert.equal(api.hasPending(), false);
   await api.submit('receiptMeta', { pid: 'PH-001', reference: '' });
   assert.equal(sent[1].reference, '');
+  assert.equal(Object.hasOwn(sent[1], 'amount_vnd'), false, 'không sửa số tiền thì lệnh không nhắc tới số tiền');
+  await api.submit('receiptMeta', { pid: 'PH-001', amount_vnd: '9007199254740993' });   // SUA-PHIEU-01
+  assert.deepEqual([sent[2].amount_vnd, Object.hasOwn(sent[2], 'reference')], ['9007199254740993', false]);
 });
 
 // MO-SO-NHANH-01: so-khach-v7-prefetch.js đã bắt đầu GET sổ lúc trang mở; lần đọc đầu dùng phản hồi đó một lần, đúng mã khách.
@@ -309,7 +312,7 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
     after: { trips: [{ trip_id: 4, container: 'FAKE<4>', unit_price_vnd: '85000000', rate: { tier: 'tt' } }] } }] });
   assert.match(priceApply.root.innerHTML, /Điền giá theo bảng[\s\S]*1 chuyến · FAKE&lt;4&gt;: — → 85\.000\.000/);
   const kinds = { paste: 'Dán lô chuyến', price_edit: 'Sửa giá', adjust_trip: 'Điều chỉnh chuyến',
-    adjust_month: 'Điều chỉnh cả tháng', receipt: 'Ghi phiếu thu', receipt_edit: 'Sửa thông tin phiếu', month_lock: 'Khóa tháng',
+    adjust_month: 'Điều chỉnh cả tháng', receipt: 'Ghi phiếu thu', receipt_edit: 'Sửa phiếu thu', month_lock: 'Khóa tháng',
     void: 'Hủy phiếu', reallocation: 'Phân bổ lại', import: 'Nhập số dư đầu', trip_review: 'Kết luận CHỜ KIỂM',
     receipt_image: 'Thêm ảnh chứng từ', receipt_image_remove: 'Gỡ ảnh chứng từ',
     price_table_edit: 'Sửa bảng giá', price_table_apply: 'Điền giá theo bảng',
@@ -367,6 +370,11 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
   assert.deepEqual(historyItems(named.root.innerHTML).map(item => item.line), [
     '20/10/2026 08:02 · Thu · Tên trên booking thêm CHU &lt;B&gt; · nợ không đổi',
     '20/10/2026 08:03 · Thu · Tên trên booking bỏ CHU &lt;B&gt; · nợ không đổi']);
+  // SUA-PHIEU-01: sửa số tiền phiếu thì Lịch sử nói số cũ → số mới.
+  const amount = await livePage({ ...ledger(1), events: [{ id: 1, kind: 'receipt_edit', actor: 'nguoi.thu@example.test', actor_name: 'Thu', at: '2026-10-20T01:02:00Z',
+    before: { receipt: 1, pid: 'PH-001', date: '2026-10-14', method: 'THU TIỀN', amount_vnd: '50000000', reference: null, allocations: [] },
+    after: { receipt: 1, pid: 'PH-001', date: '2026-10-14', method: 'KHÁC', amount_vnd: '5000000', reference: null, allocations: [] } }] });
+  assert.equal(historyItems(amount.root.innerHTML)[0].line, '20/10/2026 08:02 · Thu · Sửa phiếu thu PH-001: số tiền 50.000.000 đ → 5.000.000 đ · hình thức Thu tiền → Khác');
   const transport = await livePage({ ...ledger(1), events: [{ id: 1, kind: 'customer_attr', actor: 'nguoi.thu@example.test', actor_name: 'Thu', at: '2026-10-20T01:02:00Z',
     before: { customer: { id: 1, transport_mode: null } }, after: { customer: { id: 1, transport_mode: 'BO' }, transport_mode: 'BO' } }] });
   assert.equal(historyItems(transport.root.innerHTML)[0].line, '20/10/2026 08:02 · Thu · Gán mặt hàng Cảng/bộ: Bộ · nợ không đổi');

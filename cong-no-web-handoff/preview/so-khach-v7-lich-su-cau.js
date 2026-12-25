@@ -10,7 +10,7 @@ globalThis.LichSuCau = (() => {
   function create({ fmt, dateText, monthKey, monthLabel, model, feeTypeName, snapshot }) {
     const ctx = { get snapshot() { return snapshot(); }, feeTypeName };
     const eventLabels = { paste: 'Dán lô chuyến', price_edit: 'Sửa giá', adjust_trip: 'Điều chỉnh chuyến',
-      adjust_month: 'Điều chỉnh cả tháng', receipt: 'Ghi phiếu thu', receipt_edit: 'Sửa thông tin phiếu', month_lock: 'Mở/khóa tháng',
+      adjust_month: 'Điều chỉnh cả tháng', receipt: 'Ghi phiếu thu', receipt_edit: 'Sửa phiếu thu', month_lock: 'Mở/khóa tháng',
       void: 'Hủy phiếu', reallocation: 'Phân bổ lại', import: 'Nhập số dư đầu', trip_review: 'Kết luận CHỜ KIỂM',
       trip_edit: 'Sửa ô chuyến', trip_delete: 'Xóa chuyến', legacy_edit: 'Sửa dòng sổ gốc', legacy_delete: 'Xóa dòng sổ gốc',
       sheet_conflict_resolved: 'Đối chiếu Sheet', fee_migration: 'Tách phụ phí', customer_attr: 'Gán mặt hàng',
@@ -145,7 +145,8 @@ globalThis.LichSuCau = (() => {
       const alloc = allocText(after.allocations, String(after.date ?? '').slice(0, 4));
       return `${head}${after.method ? ` · ${CongNoFormat.methodLabel(after.method)}` : ''}${after.reference ? ` · ghi chú ${CongNoFormat.receiptNote(after.reference, after.date).label}` : ''}${alloc ? ` (${alloc})` : ''}`;
     }
-    const metaFields = [['date', 'ngày', day], ['method', 'hình thức', CongNoFormat.methodLabel], ['reference', 'ghi chú', value => CongNoFormat.receiptNote(value).label || CongNoFormat.BLANK]];
+    // Lịch sử trước SUA-PHIEU-01 không có amount_vnd ở cả hai vế: không nhắc tới số tiền.
+    const metaFields = [['amount_vnd', 'số tiền', value => `${fmt(value)} đ`], ['date', 'ngày', day], ['method', 'hình thức', CongNoFormat.methodLabel], ['reference', 'ghi chú', value => CongNoFormat.receiptNote(value).label || CongNoFormat.BLANK]];
     function receiptEditText(event) {
       const before = event.before ?? {}, after = event.after ?? {};
       const show = (value, format) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK : format(value);
