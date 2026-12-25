@@ -3,7 +3,7 @@
  * Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion } = require('./so-khach-v7-browser-world');
 
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng. Chuyến 11 có hai khoản ở ô Khác.
 const withPage = (run, setup = () => {}) => openPage(run, world => {
@@ -126,7 +126,7 @@ test('lỗi 7d: ô giá đang lưu nền bị từ chối vì sổ đã đổi t
     await page.locator('tr[data-row="trip-12"] [data-field="event_date"]').click();
     await page.keyboard.press('Control+A');
     await key(page, '20/08/2026');
-    await page.locator('.move-yes').waitFor();
+    await readQuestion(page);
     if (changed) colleague(world, trip => Object.assign(trip, { unit_price_vnd: '52000000', amount_vnd: '52000000' }));
     await page.locator('.move-yes').click();   // đồng ý chuyển tháng lúc màn còn ghi giá 50 triệu
     save.open();
@@ -487,6 +487,7 @@ async function priceWaitsBehindMove(page, world, saved = false) {
   await info(page, 13, 'event_date').click();
   await page.keyboard.press('Control+A');
   await key(page, '05/10/2026');
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await page.locator('.retry-command').waitFor();
   await price(page, 11).focus();
@@ -564,6 +565,7 @@ test('chuyển tháng bị từ chối, sổ đang đọc lại, phí Neo 777.00
   await info(page, 13, 'event_date').click();
   await page.keyboard.press('Control+A');
   await key(page, '05/10/2026');
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await move.arrived;
   await neo(page, 11).click();

@@ -1624,7 +1624,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   position:fixed;z-index:70;inset:var(--top) 0 auto;display:flex;flex-direction:column;width:min(440px,100%);
   min-height:min(var(--least),100vh - var(--top) - 16px);max-height:calc(100vh - var(--top) - 16px);margin:0 auto;overflow:hidden;
   border-radius:var(--radius);background:var(--surface);color:var(--ink);font-size:14px;line-height:20px;
-  box-shadow:0 0 0 100vmax var(--scrim),0 12px 32px var(--shadow-pop)}
+  box-shadow:0 0 0 100vmax var(--scrim),0 12px 32px var(--shadow-pop);outline:none}
 .entry-drawer[hidden],:is(.entry-form,.entry-review)[hidden]{display:none}
 .entry-drawer header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px var(--pad);border-bottom:1px solid var(--line)}
 .entry-drawer h2{margin:0;font-size:16px;font-weight:600;line-height:24px}

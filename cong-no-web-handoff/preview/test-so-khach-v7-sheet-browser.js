@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho đối chiếu Sheet và Làm mới trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, tripCell, posts, viewMonth, reload, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, tripCell, posts, viewMonth, reload, settled, readQuestion } = require('./so-khach-v7-browser-world');
 test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ giá trống ngoài công nợ', async () => withPage(async ({ page, world, shot }) => {
   // Chuyến mới ở tháng hiện tại, dòng lệch ở tháng 9 (đang xem): mỗi tháng một màn (SO-GON-05).
   await viewMonth(page, clock);
@@ -172,6 +172,40 @@ test('lệch ngày/booking cần người: Giữ web và Lấy Sheet ở cả ha
   assert.equal(world.requests.filter(item => item.path === '/api/v7/sheet/resolve' && item.body.field === 'event_date').length, 0);
 }, dateBookingConflict));
 
+// PHIEU-ROI-O-01: ngày của Sheet ở tháng khác đi chung câu hỏi với ngày gõ tay.
+test('Lấy ngày Sheet ở tháng khác: hỏi trước, Enter theo đà không chuyển chuyến', async () => withPage(async ({ page, world }) => {
+  const take = page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]');
+  await page.locator('[data-row="trip-11"] .sheet-diff').click();
+  await take.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'move-no');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual([posts(world), await page.locator('.move-ask').count()], [[], 0]);
+}, world => { dateBookingConflict(world); world.sheetSync.items[0].event_date = '2026-08-05'; }));
+
+// Khung đối chiếu (hay câu hỏi CHỜ KIỂM) mở ra ngay dưới dòng chuyến, chen vào giữa dòng đó và câu hỏi chuyển tháng.
+const BETWEEN = { 'khung khác Sheet': ['.sheet-diff', '.sheet-detail'], 'câu hỏi CHỜ KIỂM': ['.review-open', '.review-prompt'] };
+for (const [name, [button, panel]] of Object.entries(BETWEEN)) for (const [way, act] of [['Giữ ngày cũ', page => page.locator('.move-no').click()],
+  ['Esc', async page => { await page.locator('.move-no').focus(); await page.keyboard.press('Escape'); }]]) {
+  test(`đang hỏi chuyển tháng mà mở ${name} cùng dòng: ${way} vẫn đóng được câu hỏi`, async () => withPage(async ({ page, world }) => {
+    const cell = page.locator('td.info-edit[data-kind="trip"][data-id="11"][data-field="event_date"]');
+    await cell.click();
+    await page.locator('.info-input').fill('5/8/2026');
+    await page.keyboard.press('Enter');
+    await page.locator('.move-ask').waitFor();
+    await page.locator(`[data-row="trip-11"] ${button}`).first().click();
+    await page.locator(panel).waitFor();
+    await act(page);
+    await page.waitForFunction(() => !document.querySelector('.move-ask'));
+    await settled(page);
+    assert.deepEqual([posts(world), await cell.textContent()], [[], '15/09/2026']);
+  }, world => {
+    if (name === 'câu hỏi CHỜ KIỂM') world.trips[0].status = 'pending_review';
+    else { dateBookingConflict(world); Object.assign(world.sheetSync.items[0], { event_date: '2026-09-15', changed_fields: ['booking'] }); }
+  }));
+}
+
 test('THEO-BOOKING-01: ngày, booking máy tự lấy thì khung không hỏi, không thành việc cần xử lý; Sheet để trống booking thì chỉ có Đã xem', async () => {
   await withPage(async ({ page }) => {
     const row = page.locator('[data-row="trip-11"]');
@@ -212,11 +246,13 @@ const moveTo8 = {
     await tripCell(page, 'event_date').click();
     await page.locator('.info-input').fill('5/8/2026');
     await page.keyboard.press('Enter');
+    await readQuestion(page);
     await page.locator('.move-yes').click();
   },
   'Lấy theo Sheet': async page => {
     await page.locator('[data-row="trip-11"] .sheet-diff').first().click();
     await page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]').click();
+    await readQuestion(page);
     await page.locator('.move-yes').click();
   },
 };
