@@ -40,7 +40,8 @@ globalThis.LichSuCau = (() => {
       const legacy = event.before?.legacy;
       if (['legacy_edit', 'legacy_delete'].includes(event.kind) && legacy?.kind === 'receipt') return 'thu';
       if (event.kind === 'customer_attr' && event.after?.vat) return 'gia';
-      if (event.kind === 'legacy_edit' && ['unit_price_vnd', 'other_fee_vnd'].includes(legacy?.field)) return 'gia';
+      if (event.kind === 'legacy_edit' && ['unit_price_vnd', 'other_fee_vnd', 'vat_vnd'].includes(legacy?.field)) return 'gia';
+      if (event.kind === 'trip_edit' && event.after?.trip?.field === 'vat_vnd') return 'gia';
       return Object.keys(kindGroups).find(group => kindGroups[group].includes(event.kind)) ?? '';
     }
     const containerOf = id => id == null ? '' : (ctx.snapshot?.trips ?? []).find(trip => String(trip.id) === String(id))?.container || `#${id}`;
@@ -106,7 +107,7 @@ globalThis.LichSuCau = (() => {
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
-      destination: 'Nơi đến', booking: 'Số booking', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
+      destination: 'Nơi đến', booking: 'Số booking', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa', vat_vnd: 'VAT' };
     const cellText = (field, value) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.
@@ -127,7 +128,9 @@ globalThis.LichSuCau = (() => {
       // NGAY-THU-GOC-01: khoản thu sổ gốc chỉ sửa được ngày thu; nhận ra khoản bằng số tiền, vì khối phiếu thu không hiện container.
       if (paid) return `Khoản thu sổ gốc ${fmt(before.counted_vnd)} · Ngày thu: ${cellText(field, before.value)} → ${cellText(field, after.value)}`;
       const label = field === 'cell_note' ? `Ghi chú ô ${noteField(after.cell ?? before.cell, feeTypeName)}` : fieldLabels[field] ?? 'Ô';   // GHI-CHU-CHUYEN-01
-      const parts = [`${who} · ${label}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
+      const said = side => field === 'vat_vnd' && side.vat_skip ? 'Không VAT' : cellText(field, side.value);   // VAT-MOT-CHUYEN-01
+      const parts = [`${who} · ${label}: ${said(before)} → ${said(after)}`];
+      if (field === 'vat_vnd' && before.amount_vnd !== after.amount_vnd) parts.push(`Thành tiền: ${fmt(before.amount_vnd)} → ${fmt(after.amount_vnd)}`);
       const from = legacy ? before.month : event.after?.moved_from_month, to = legacy ? after.month : event.after?.moved_to_month;
       if (from && to && monthKey(from) !== monthKey(to)) parts.push(`Chuyển tháng ${monthLabel(monthKey(from))} → ${monthLabel(monthKey(to))}`);
       if (legacy && before.counted_vnd !== after.counted_vnd) parts.push(`Số tính: ${fmt(before.counted_vnd)} → ${fmt(after.counted_vnd)}`);

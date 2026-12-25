@@ -613,6 +613,19 @@ class LedgerApiTest(unittest.TestCase):
         for missing in ("target", "field", "note"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 self.call("/api/v7/trips/note", {k: v for k, v in note.items() if k != missing})
+        # VAT-MOT-CHUYEN-01: bỏ hay tính lại VAT của riêng một chuyến web hoặc dòng sổ gốc; đích lạ, skip không phải true/false bị chặn trước DB.
+        row_vat = self.common | {"target": {"trip_id": 7}, "skip": True}
+        for change in ({}, {"skip": False}, {"target": {"legacy_row_id": 8}}):
+            self.assertEqual(self.call("/api/v7/trips/vat", row_vat | change)[0], 200)
+            self.assertEqual(self.runner.calls[-1], ("set_row_vat", row_vat | change, "configured"))
+        self.assertIn("(j->'target')::jsonb,(j->>'skip')::boolean", api.SQL["set_row_vat"].replace(", ", ","))
+        for change in ({"skip": None}, {"skip": "true"}, {"skip": 1}, {"target": {}}, {"target": 7}, {"target": {"trip_id": "7"}},
+                       {"target": {"trip_id": 7, "legacy_row_id": 8}}, {"amount_vnd": "1"}):
+            with self.subTest(row_vat=change), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/vat", row_vat | change)
+        for missing in ("target", "skip"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/vat", {k: v for k, v in row_vat.items() if k != missing})
         # CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc đi đường sửa ô có sẵn; chữ trống là xóa ô; chuyến web không nhận ô này ở đường info.
         for value in ("13500000", ""):
             self.assertEqual(self.call("/api/v7/legacy/edit", self.common | {"legacy_row_id": 8, "field": "domestic_vnd", "value": value})[0], 200)

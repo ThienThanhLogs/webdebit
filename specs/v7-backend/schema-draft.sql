@@ -704,6 +704,18 @@ CREATE TABLE IF NOT EXISTS sokhach.cell_note_rev(
 CREATE INDEX IF NOT EXISTS cell_note_rev_latest ON sokhach.cell_note_rev(customer_id,trip_id,legacy_row_id,cell,id DESC);
 CREATE OR REPLACE TRIGGER cell_note_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.cell_note_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 
+-- VAT-MOT-CHUYEN-01: chuyến web hoặc dòng sổ gốc người dùng bỏ VAT riêng. Chỉ thêm dòng (set_row_vat), dòng mới nhất của mỗi chuyến thắng.
+CREATE TABLE IF NOT EXISTS sokhach.vat_skip_rev(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,customer_id bigint NOT NULL,trip_id bigint,legacy_row_id bigint,
+ skip boolean NOT NULL,created_by_event bigint NOT NULL,
+ CONSTRAINT vat_skip_rev_one_target CHECK((trip_id IS NOT NULL)<>(legacy_row_id IS NOT NULL)),
+ FOREIGN KEY(trip_id,customer_id) REFERENCES sokhach.trip(id,customer_id),
+ FOREIGN KEY(legacy_row_id,customer_id) REFERENCES sokhach.legacy_row(id,customer_id),
+ FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
+CREATE INDEX IF NOT EXISTS vat_skip_rev_trip ON sokhach.vat_skip_rev(trip_id,id DESC) WHERE trip_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS vat_skip_rev_legacy ON sokhach.vat_skip_rev(legacy_row_id,id DESC) WHERE legacy_row_id IS NOT NULL;
+CREATE OR REPLACE TRIGGER vat_skip_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.vat_skip_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
 -- GHI-CHU-KHACH-01: ảnh của giấy nhớ khách; không phải tiền. Dấu `note` có chữ, có ảnh hoặc cả hai. Cùng sổ dán lại đúng ảnh cũ thì dùng
 -- lại dòng cũ (customer_id, sha256). Chỉ thêm dòng: gỡ hay sửa tờ thì ảnh vẫn còn.
 CREATE TABLE IF NOT EXISTS sokhach.mark_image(
@@ -1814,6 +1826,8 @@ BEGIN
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
         'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
         'vat_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_vat(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.rate_pct,vat.price,vat.other,vat.except_ids)::text END,
+        -- VAT-MOT-CHUYEN-01: chuyến người dùng đã bỏ VAT, ở tháng có VAT.
+        'vat_skip',vat.rate_pct IS NOT NULL AND sokhach._vat_skip(t.id,NULL),
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -1872,6 +1886,7 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
+        'vat_skip',lv.legacy_row_id IS NOT NULL AND sokhach._vat_skip(NULL,l.id),
         -- CUOC-TAU-TRA-HO-01: cước nội địa để tách giá trọn gói, như domestic_vnd của chuyến web; không nằm trong phép cộng nợ nào.
         'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1),
         -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.
