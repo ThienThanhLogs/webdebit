@@ -2,7 +2,7 @@
  * chỉ được Thử lại đúng phiếu đó; đã có kết quả ở đầu sổ thì không gửi lại. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, settled, leaving } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const drawer = page => page.locator('.entry-drawer');
@@ -91,4 +91,52 @@ test('phiếu chưa rõ: Esc ở bước xem lại không về bước nhập; b
   await page.locator('.saved-strip').waitFor();
   assert.equal(world.receipts.length, 1);
   assert.deepEqual(errors, []);
+}));
+
+// Đóng khung lúc phiếu đang gửi là tưởng đã ghi, khác với tự đóng khung để nháp lại đó.
+test('đóng khung lúc phiếu đang gửi rồi bị từ chối: đóng tab thì hỏi; mở lại xem rồi tự đóng thì thôi', async () => withPage(async ({ page, world }) => {
+  await fill(page, today, '50000000');
+  world.failNext = { error: 'INVALID_AMOUNT', message: 'Lý do thử.' };
+  let release;
+  const gate = new Promise(done => { release = done; });
+  await page.route('**/api/v7/receipts', async route => { await gate; await route.fallback(); }, { times: 1 });
+  try {
+    await drawer(page).locator('.receipt-save').click();
+    await drawer(page).locator('.entry-close').click();
+    assert.equal(await leaving(page), true, 'đang gửi');
+  } finally { release(); }
+  await settled(page);
+  assert.equal(await drawer(page).isHidden(), true);
+  assert.equal(world.receipts.length, 0);
+  assert.equal(await leaving(page), true, 'phiếu chưa vào sổ');
+  await page.locator('.entry-open').click();
+  assert.match(await drawer(page).locator('.entry-error').innerText(), /Lý do thử/);
+  await drawer(page).locator('.entry-close').click();
+  assert.equal(await leaving(page), false, 'đã thấy lý do rồi tự đóng');
+}));
+
+for (const photo of [false, true]) test(`phiếu chưa rõ, đóng khung, Thử lại ở đầu sổ lưu được: đóng tab ${photo ? 'vẫn hỏi khi ảnh còn trong khung' : 'không hỏi nữa'}`, async () => withPage(async ({ page, world }) => {
+  await page.locator('.entry-open').click();
+  if (photo) {
+    await page.evaluate(async () => {
+      const canvas = document.createElement('canvas'), data = new DataTransfer();
+      canvas.width = 300; canvas.height = 600;
+      canvas.getContext('2d').fillRect(0, 0, 300, 600);
+      data.items.add(new File([await new Promise(done => canvas.toBlob(done, 'image/png'))], 'anh-gia.png', { type: 'image/png' }));
+      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await drawer(page).locator('.entry-images img').first().waitFor();
+  }
+  await unknownReceipt(page, '50000000');
+  await drawer(page).locator('.entry-close').click();
+  assert.equal(await leaving(page), true, 'chưa rõ kết quả');
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.equal(world.receipts.length, 1);
+  assert.equal(await leaving(page), photo);
+  await page.locator('.entry-open').click();   // mở khung: phiếu coi như ghi xong, ảnh đính vào đúng phiếu đó
+  await page.locator('.saved-strip').waitFor();
+  await settled(page);
+  assert.equal(world.images.length, photo ? 1 : 0);
+  assert.equal(await leaving(page), false);
 }));
