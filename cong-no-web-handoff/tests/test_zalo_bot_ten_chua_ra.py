@@ -6,7 +6,7 @@ from unittest import mock
 import test_zalo_bot_giau_so_khach as base
 from test_zalo_bot_model import final, tool_use
 from test_zalo_bot_tools import DATA
-from zalo_bot import doc_anh, man_truoc, model, ten_chua_ra, ten_khach, tra_truoc
+from zalo_bot import cong_chon_so, doc_anh, man_truoc, model, ten_chua_ra, ten_khach, tra_truoc
 
 STARS = [{"id": 9, "name": "KHACH B", "status": "active", "commodity": "Dừa"}, {"id": 5, "name": "SAO", "status": "active", "commodity": "Dừa"},
          {"id": 6, "name": "DUONG BO SAO", "status": "active", "commodity": "Dừa"}]
@@ -26,12 +26,11 @@ class WhoseAmountTest(unittest.TestCase):
                      f"SAO có 2 sổ:\n- SAO (cảng)\n- DUONG BO SAO\n{KNOWN}.", f"{KNOWN}. Còn SAO: sổ SAO (Dừa) hay DUONG BO SAO (Dừa)?",
                      f"SAO là SAO (cảng) hay DUONG BO SAO? {KNOWN}.", f"{KNOWN}, SAO thì có nhiều sổ: SAO (cảng), DUONG BO SAO.",
                      "KHACH B:\n- Còn nợ 5.000.000 đ\nSAO có 2 sổ, bạn hỏi sổ nào?",
-                     f"{KNOWN}. Không thấy SAO.", 
+                     f"{KNOWN}. Không thấy SAO.", f"{KNOWN}. Tên kia thì chưa thấy sổ nào, cho mã HTH.",
                      f'Không thấy "Sáo". {KNOWN}.', "没找到 SAO。KHACH B còn nợ 5.000.000 đ。",
                      f"Chưa rõ SAO là sổ nào, còn {KNOWN}.", f"Chưa rõ ngày trả và không thấy SAO. {KNOWN}.", f"没查到 SAO。{KNOWN}。", f"查不到 SAO。{KNOWN}。", f"没有这个客户 SAO。{KNOWN}。",
                      f"Chưa tìm được SAO. {KNOWN}.", f"Không tìm được sổ của SAO. {KNOWN}.", f"SAO không có trong sổ. {KNOWN}.", f"Không có SAO trong sổ. {KNOWN}.",
-                     f"SAO chưa có trong danh sách. {KNOWN}.", f"SAO not found. {KNOWN}.", f"Chưa thấy SAO còn {KNOWN}.", 
-                     
+                     f"SAO chưa có trong danh sách. {KNOWN}.", f"SAO not found. {KNOWN}.", f"Chưa thấy SAO còn {KNOWN}.",
                      "Thu 5.000.000 đ, của KHACH B, không phải SAO. Bạn hỏi sổ nào?", f"Cannot find SAO. {KNOWN}.",
                      f"{KNOWN} nhưng chưa thấy SAO.", f"{KNOWN} và không thấy SAO.", f"{KNOWN}, quá hạn 2.000.000 đ, chưa rõ ngày trả. SAO thì chưa thấy sổ.",
                      "KHACH B:\n- Nợ: 5.000.000 đ\n- Quá hạn: 2.000.000 đ\n- Chưa có hẹn trả\n- Trả gần nhất 1.000.000 đ\n\nChưa tra ra SAO.", f"{KNOWN}. SAO không tra được.",
@@ -49,7 +48,7 @@ class WhoseAmountTest(unittest.TestCase):
                      "Còn nợ 5.000.000 đ, chưa rõ ngày trả.", "Chưa rõ lý do trễ. Còn nợ 5.000.000 đ.", "Không rõ hạn trả, còn nợ 5.000.000 đ.",
                      "Không thấy hẹn trả. Khách này còn nợ 5.000.000 đ.", "Cần xem sổ nào nữa không? Còn nợ 5.000.000 đ.", "SAO 未付 5.000.000 đ.",
                      # đã nói chưa ra, rồi nêu nợ mà không nói của ai
-                     "Không thấy SAO. Còn nợ 5.000.000 đ.", "Chưa thấy sổ nào tên này. Khách này còn nợ 5.000.000 đ.", "SAO:\n- Tổng nợ 5.000.000 đ. Cho biết tên đầy đủ.",
+                     "Không thấy SAO. Còn nợ 5.000.000 đ.", f"{KNOWN}. Tên kia chưa thấy sổ nào, còn nợ 5.000.000 đ.", "Chưa thấy sổ nào tên này. Khách này còn nợ 5.000.000 đ.", "SAO:\n- Tổng nợ 5.000.000 đ. Cho biết tên đầy đủ.",
                      "Không thấy SAO. Còn 5.000.000 đ.", "Không thấy SAO. Hiện 5.000.000 đ chưa trả.", "Không thấy SAO. Khách còn phải trả 5.000.000 đ.", "找不到 SAO。欠 5.000.000 đ。",
                      "SAO không có phiếu thu trong sổ, tổng nợ 5.000.000 đ.", "SAO chưa thấy phiếu nào của khách, tổng nợ 5.000.000 đ.", "Chưa rõ khách này trả khi nào, tổng nợ 5.000.000 đ.",
                      "SAO không có nợ quá hạn, tổng nợ 5.000.000 đ.", "SAO nợ lâu chưa? Tổng nợ 5.000.000 đ.", "SAO, tổng nợ 5.000.000 đ, phải không?",
@@ -73,6 +72,11 @@ class WhoseAmountTest(unittest.TestCase):
                                    (f"Zorbax đã trả 5.000.000 đ. {ask}", "Zorbax", [PICTURE]), (f"TRAN VAN ZET chuyển 5.000.000 đ. {ask}", "TRAN VAN ZET", [])):
             with self.subTest(text=text):
                 self.assertTrue(check(text, name, apart=images))
+
+    def test_the_full_name_that_was_found_is_not_the_missing_short_one(self):
+        """Hỏi "mau linh và linh": LINH chưa ra, MAU LINH thì rõ. Mọi chữ của LINH đều nằm trong tên đã ra, nên phải phân biệt được hai tên."""
+        for text, problems in (("MAU LINH còn nợ 5.000.000 đ. Linh thì chưa thấy sổ.", 0), ("Linh còn nợ 5.000.000 đ. MAU LINH thì chưa thấy sổ nào khác.", 1)):
+            self.assertEqual(len(ten_chua_ra.check(text, {"linh": set()}, [{"mau", "linh"}])), problems, text)
 
     def test_one_code_with_two_goods_needs_the_missing_goods_named(self):
         """Mã đã ra ở sổ sầu riêng, "907 chuối" thì chưa: phải nói đúng cái chưa ra."""
@@ -118,6 +122,16 @@ class AnswerTest(base.Case):
         self.assertEqual(gate.unfound(text, read, [(doc_anh.NAME, {})]), [])
         self.assertTrue(gate.unfound(text, read, [("nhat_ky_web", {})]))
 
+    def test_the_trip_of_a_typed_container_may_be_quoted_but_not_as_the_missing_customers(self):
+        """Chủ cont chưa ai tìm tên, nhưng người hỏi gõ đúng số cont nên giá chuyến đó vẫn trả lời được."""
+        gate = model.BookGate("cont TESU2000201 giá bao nhiêu, zorbax nợ bao nhiêu")
+        gate.asked_name({"ten": "zorbax"}, [])
+        gate.seen("tim_khach", {"khach": []})
+        trip, step = [{"chuyen": [{"so_cont": "TESU2000201", "khach": "KHACH B", "tien_chuyen_vnd": "3300000"}]}], ("tim_container", {"so": "TESU2000201"})
+        self.assertEqual(gate.unfound("Cont TESU2000201 của KHACH B, giá 3.300.000 đ. Không thấy Zorbax.", trip, [step]), [])
+        self.assertTrue(gate.unfound("Zorbax còn nợ 3.300.000 đ. Cho biết mã HTH.", trip, [step]))
+        self.assertTrue(gate.unfound("Cont TESU2000202 giá 3.300.000 đ. Không thấy Zorbax.", trip, [("tim_container", {"so": "TESU2000202"})]))
+
     def test_a_picture_whose_payer_has_no_book(self):
         said = "Ảnh ghi TRAN VAN ZET chuyển {t1.so_tien_vnd}. Chưa thấy sổ nào tên này, tiền này của khách nào?"
         out, _last = self.answer(tool_use(("tim_khach", {"ten": "TRAN VAN ZET"})), final(said), question="ghi phiếu thu giúp ảnh này", extra=[IMAGE])
@@ -127,7 +141,7 @@ class AnswerTest(base.Case):
         """Ảnh không lưu: bỏ kết quả đọc ảnh thì người hỏi phải gửi lại ảnh. Kết quả khác tra lại được."""
         out, _last = self.answer(tool_use(base.LIST), tool_use(("tim_khach", {"ten": "Zorbax"})), final("Không thấy Zorbax. Cho biết tên đầy đủ."),
                                  question="ghi phiếu thu ảnh này cho Zorbax", extra=[IMAGE])
-        self.assertTrue(any(model.CLOSED in item for item in out.results))
+        self.assertTrue(any(cong_chon_so.CLOSED in item for item in out.results))
         kept = man_truoc.keep(out.results, None, 0, None, 1.0, out.recipe)
         self.assertEqual((kept.results, kept.recipe), ((PICTURE,), ((doc_anh.NAME, {}),)))
         self.assertEqual(man_truoc.keep(out.results, {"loai": "bang"}, 0, None, 1.0, out.recipe), kept)   # mã tN của màn cũ đã đổi

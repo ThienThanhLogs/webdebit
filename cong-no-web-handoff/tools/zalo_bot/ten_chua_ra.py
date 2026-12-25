@@ -85,7 +85,7 @@ def _names(clause: Clause, name: str, own: set[str], known: list[set[str]] | tup
 
 def _problem(clauses: list[Clause], mine: list[bool], known: list[set[str]] | tuple, in_apart: bool) -> str | None:
     clear = [not lost and any(words <= clause.names for words in known) for clause, lost in zip(clauses, mine, strict=True)]
-    told = {clause.sentence for clause, lost in zip(clauses, mine, strict=True) if clause.unfound or (lost and not clause.money)}
+    told = {clause.sentence for clause, lost in zip(clauses, mine, strict=True) if clause.unfound or lost}
     # "Ảnh ghi X chuyển 5 triệu" đúng khi X có trong ảnh; X không có ở đó thì câu gán tiền của người khác cho X, trừ khi câu nói là chưa thấy X.
     claimed = [APART in clause.text and lost and not in_apart and not any(other.unfound for other in clauses if other.sentence == clause.sentence)
                for clause, lost in zip(clauses, mine, strict=True)]
@@ -106,6 +106,6 @@ def _is_clear(at: int, clauses: list[Clause], mine: list[bool], clear: list[bool
                  *(one for one in before if clauses[one].sentence != here)):
         if mine[near] or clear[near]:
             return clear[near]
-        if clauses[near].unfound and clauses[near].sentence != here:
+        if clauses[near].unfound:
             return False   # "Chưa thấy sổ nào tên này. Còn nợ 5 triệu."
     return False

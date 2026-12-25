@@ -50,7 +50,7 @@ from . import (
 )
 from .budget import Budget
 from .config import User
-from .cong_chon_so import CLOSED, BookGate
+from .cong_chon_so import BookGate
 from .nguon_dan import _clock as _clock  # chân câu trả lời, dời sang nguon_dan.py
 from .nguon_dan import cited as cited
 from .nguon_dan import footer as footer
@@ -564,8 +564,7 @@ def check_draft(draft: str, results: list[dict], *, screen: bool = False, gate: 
         return "", [f"cho_trong_sai {error}"]
     problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, gate.unclear if gate else ())]
     problems += mixed_books(draft, results) + (gate.unfound(text, looked, list(recipe)) if gate else [])
-    asking = any(CLOSED in result for result in results)   # đã đóng thì câu đúng là hỏi lại khách nào: không bắt trích một số
-    if not problems and not asking and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
+    if not problems and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
         problems.append("chua_trich_so")
     return text, problems
 

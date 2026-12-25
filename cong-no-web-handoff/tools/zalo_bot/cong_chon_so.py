@@ -18,7 +18,7 @@ APART = frozenset({IMAGE, "doi_xe"})   # trong đó, kết quả có số tiền
 COMPANY = frozenset({"tong_thang"})   # số của cả công ty nằm trong kết quả của một sổ (`bang_thu` theo khách)
 LEDGER_KEYS = ("khach_id", "customer_id", "book_id")
 STAMP = ("trang", "link", "du_lieu_luc", "as_of")
-CLOSED = "da_dong"   # khóa của một kết quả đã đóng; `ke_ds`, `anh_bang` không in lại từ bản tra gốc
+CLOSED = "da_dong"   # khóa của một kết quả đã đóng; `anh_bang` không vẽ lại từ bản tra gốc
 CLOSED_NOTE = "đã đóng vì còn tên khách chưa rõ sổ nào: hỏi lại tên đầy đủ hay mã HTH trước, kể cả khi hỏi số của cả công ty"
 
 

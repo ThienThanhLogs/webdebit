@@ -854,7 +854,7 @@ các lỗi đó (mở sổ vì câu hỏi có tên nó; vẫn dùng số cả c�
 5. **Chữ nào là tên khách: một luật chung (`ten_khach.py`).** Bỏ hết lời hỏi, mặt hàng, cảng/bộ mà còn thừa chữ thì chữ đó là tên. So có dấu khi người hỏi gõ có
    dấu, và chữ dễ nhầm chỉ tính trong cả cụm: "tuần này", "nhiều nhất" là lời hỏi, còn Tuấn, "tuan", Nhật là tên. Không chắc thì coi là tên: đoán thừa thì bot
    hỏi lại, đoán thiếu thì bot đưa số của khách khác.
-6. **Câu vừa có khách đã rõ vừa có tên chưa ra** thì tên đứng gần mỗi số tiền nhất phải là tên khách đã rõ, và câu phải nhắc tới tên chưa ra (`ten_chua_ra.py`). "KHACH B còn nợ
+6. **Câu vừa có khách đã rõ vừa có tên chưa ra** thì tên đứng gần mỗi số tiền nhất phải là tên khách đã rõ, và câu phải nhắc tới tên chưa ra hay nói còn tên chưa thấy sổ (`ten_chua_ra.py`). "KHACH B còn nợ
    5 triệu. SAO có 2 sổ: …, bạn hỏi sổ nào?" là đúng; "SAO và KHACH B nợ 5 triệu", "Không thấy SAO. Còn nợ 5 triệu" thì không. Chỉ nhận chỗ đã rõ, không đoán số đó của ai.
    Sai thì trả lại model một lần, vẫn sai thì "Chưa chắc số này". Số đọc từ ảnh được đứng cạnh tên người chuyển có trong ảnh, trừ khi câu nói người đó còn nợ số ấy.
 7. **Kết quả đã đóng không phải là "không có ai":** màn có sẵn (`man_co_san`) nói chưa dùng được và hỏi tên, không nói "không khách nào lỡ hẹn".
@@ -866,12 +866,15 @@ các lỗi đó (mở sổ vì câu hỏi có tên nó; vẫn dùng số cả c�
 | --- | --- |
 | Hỏi tên từng sổ (263 sổ) kèm một mặt hàng sổ đó không có | Bản trước mở sổ ở 215 câu; nay không câu nào mở nhầm |
 | Gõ tên trơn, và tên kèm mặt hàng, cảng/bộ, cả 263 sổ (526 câu) | 465 câu ra thẳng, bản trước 470. Năm câu nay hỏi lại một lần vì còn sổ khác cũng có đủ chữ đó, hay nhãn sổ lặp mặt hàng |
+| Sáu kiểu hỏi nợ, cả 263 sổ (1.578 câu), so với `main` | 18 câu của năm sổ nay hỏi lại một lần (tên có đủ trong một sổ khác, hay có chữ "dua" gõ không dấu); không câu nào mở thêm |
 | Hỏi một mã không có rồi gọi từng công cụ nhiều khách | Không kết quả nào còn ô tiền, trừ đội xe (tiền tài xế) |
 | Chạy lại 1.194 câu Hermes còn lưu, 185 câu có tìm khách | 69 câu còn tên chưa rõ. Không câu nào mất số tổng công ty; một câu không chạy lại được vì mã trang danh sách đã hết hạn |
 | Hỏi thử tám câu bằng model thật | Sai mặt hàng, "anh X", tên có hai sổ: hỏi lại. Hỏi gộp tổng công ty: hỏi tên trước. Tổng nợ, khách nợ nhiều nhất: trả lời như cũ. Hai khách, một tên lạ: nợ của khách đã rõ và hỏi tên kia |
 
 Các lỗi phiên review và máy đọc riêng trên PR tìm ra, nay đều có test: tên người bỏ dấu trùng chữ thường gặp (Tuấn, Thắng, Nhật, Bảo); câu có chữ "nhất" bị coi là hỏi nhiều khách; sổ đã
 chắc bị đóng vì một lần tìm sau gợi ý lại nó; `[[ke]]` in lại cả danh sách; tên dài hơn một sổ có thật; mặt hàng khác; màn đã ghim và màn dựng trước lần tìm.
+
+Tên khách trùng chữ thường gặp ("nợ Cao", "khách Mới") thì bot hỏi lại một lần; chưa sổ nào có tên như vậy. "Khách VIP", "miền tây" cũng được coi là tên nên bot hỏi lại.
 
 Còn lại: model chỉ tìm "Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng). `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền. Cổng chỉ
 chạy khi model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu
