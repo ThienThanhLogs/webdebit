@@ -3506,7 +3506,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
             outcome = remember(sentKey, { status: 'stale' });
             pending = null;
             // Vẽ lại dù thân không đổi, để dòng hỏi của lệnh này đóng. Bản đang giữ còn tới lúc đó: ô gõ trong lúc đọc vẫn nhận được.
-            try { await read({ paint: true, asked }); } catch { snapshot = null; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
+            try { await read({ paint: true, asked }); } catch { snapshot = null; settled.get(sentKey).unread = true; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
             outcome = settled.get(sentKey);
             onNotice(stale);
             return;
@@ -6007,15 +6007,16 @@ globalThis.SoKhachV7AskPrice = (() => {
         // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
         // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
-        state = 'saving'; input.readOnly = true;
-        let result = await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
+        const tell = why => showNotice(`Chưa lưu ngày ${dateText(value)} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${why}`);
+        state = 'saving'; input.readOnly = true; sentKey = null;
+        await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
         if (state === 'done') return;
-        if (sentKey && !api.outcomeOf(sentKey)) { const known = await api.afterRetry(sentKey); if (known.status === 'error') result = known.result; }
+        const known = sentKey && (api.outcomeOf(sentKey) ?? await api.afterRetry(sentKey)), result = known?.status === 'error' ? known.result : null;
+        if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
-          // Dòng không còn trong bảng thì câu của máy chủ đứng một mình, không ai biết nói về ô nào.
-          if (!td.isConnected) showNotice(`Chưa lưu ngày ${input.value.trim()} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${result.message}`);
+          if (!td.isConnected) tell(result.message);
           else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
           return;
         }

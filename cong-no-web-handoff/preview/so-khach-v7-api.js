@@ -545,7 +545,7 @@
             outcome = remember(sentKey, { status: 'stale' });
             pending = null;
             // Vẽ lại dù thân không đổi, để dòng hỏi của lệnh này đóng. Bản đang giữ còn tới lúc đó: ô gõ trong lúc đọc vẫn nhận được.
-            try { await read({ paint: true, asked }); } catch { snapshot = null; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
+            try { await read({ paint: true, asked }); } catch { snapshot = null; settled.get(sentKey).unread = true; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
             outcome = settled.get(sentKey);
             onNotice(stale);
             return;

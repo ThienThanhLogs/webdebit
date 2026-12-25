@@ -625,11 +625,18 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     assert.match(await noticeText(page), done);
     assert.doesNotMatch(await noticeText(page), /Chưa lưu/, 'dòng rời bảng vì chính lệnh này, không phải mất chữ');
   }));
+  // Sổ chỉ vẽ sau khi ô đã khóa: không còn nhịp hẹn vẽ nào từ lúc hỏi, nên lượt vẽ đó phải tự hẹn lần sau. Vì vậy chờ sổ vẽ xong ghi chú rồi
+  // mới mở ô ngày, và vẽ bằng cách mở Lịch sử.
   test(`${name} đang chờ tới lượt gửi: sổ đứng yên, không vẽ đi vẽ lại; Esc thì vẽ thêm một lần cho đúng số mới`, async () => withPage(async ({ page, world }) => {
-    const reply = await waitingToMove(page, world), mark = () => page.evaluate(() => { window.markedList = document.querySelector('.pay-list'); });
-    await mark();
+    const reply = world.hold = later();
+    await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK hai sửa' });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.pay-row .receipt[data-pid="PH-002"][data-field="reference"]:not(.is-saving)')?.textContent === 'CK hai sửa', null, { timeout: 5000 });
+    await page.waitForTimeout(400);
+    await agreeToMove(page, pid);
+    await page.evaluate(() => { document.querySelector('.history-toggle').click(); window.markedList = document.querySelector('.pay-list'); });
     await page.waitForTimeout(1000);
-    assert.equal(await page.evaluate(() => window.markedList.isConnected), true);
+    assert.deepEqual([await page.evaluate(() => window.markedList.isConnected), await boxNow(page)], [true, [['11/08/2026', true]]]);
     await box(page).focus();
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.markedList.isConnected, null, { timeout: 3000 });

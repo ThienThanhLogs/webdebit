@@ -158,16 +158,34 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await settled(page);
     assert.match(await said(page), /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) .+: Lý do thử\.$/);
   }, setup));
-  test(`${name}, chuyển mà mất mạng rồi Thử lại gặp sổ đã đổi: ô đóng, hiện ngày trong sổ, không khóa mãi`, async () => withPage(async ({ page, world }) => {
-    await page.route(`**${path}`, route => route.abort('failed'), { times: 1 });
+  // Người khác đổi đúng ngày này trước khi lệnh tới: ô hiện ngày của họ, câu báo nói ngày nào của dòng nào chưa lưu, như ngày phiếu.
+  const colleague = world => {
+    if (row.startsWith('trip')) world.trips.find(trip => trip.id === 13).event_date = '2026-09-25'; else world.legacy.find(item => item.id === 22).current.event_date = '2026-09-25';
+    world.version += 1;
+  };
+  for (const lost of [false, true]) test(`${name}, ${lost ? 'chuyển mà mất mạng rồi Thử lại' : 'lệnh chuyển đang đi'} thì gặp sổ đã đổi: ô đóng, hiện ngày trong sổ, câu báo nói đúng ngày và dòng`, async () => withPage(async ({ page, world }) => {
+    const move = lost ? null : await gate(page, path);
+    if (lost) await page.route(`**${path}`, route => route.abort('failed'), { times: 1 });
     await open(page);
     await agree(page);
-    await settled(page);
-    world.version += 1;
-    await retry(page);
+    if (lost) await settled(page); else await move.arrived;
+    colleague(world);
+    if (lost) await page.locator('.retry-command').click(); else move.open();
     await settled(page);
     await page.waitForTimeout(400);
-    assert.deepEqual([date(world), await cell(page, row).textContent(), await page.locator('.info-input').count()], [old, shown(old), 0]);
-    assert.match(await said(page), /Chưa lưu|Sổ vừa thay đổi/);
+    assert.deepEqual([date(world), await cell(page, row).textContent(), await page.locator('.info-input').count()], ['2026-09-25', '25/09/2026', 0]);
+    assert.match(await said(page), /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) \S.*: Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/);
+  }, setup));
+  test(`${name}, sổ đã đổi mà không đọc lại được: câu bảo tải lại trang còn đó, không bị câu khác thay`, async () => withPage(async ({ page, world }) => {
+    const move = await gate(page, path);
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    colleague(world);
+    await page.route(url => url.pathname === '/api/v7/ledger', route => route.fulfill({ status: 503, json: {} }));
+    move.open();
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.match(await said(page), /Tải lại trang/);
   }, setup));
 }
