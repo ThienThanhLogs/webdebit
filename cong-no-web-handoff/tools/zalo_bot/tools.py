@@ -341,11 +341,8 @@ def tim_khach(ctx: Context, args: dict) -> dict:
     sure = sure and not args.get(GUESSED)
     found = [{"khach_id": row["id"], "ten": _name(ctx, row["id"]), "mat_hang": row.get("commodity"), "van_chuyen": row.get("transport_mode"),
               "trang_thai": row.get("status"), "kieu_khop": match, "score": score} for row, match, score in picked]
-    near = bool(args.get(GUESSED)) or (bool(found) and all(item["kieu_khop"] not in ("exact", "full", "ma_so") for item in found))
-    tip = ("Không có sổ nào đủ các chữ này: nói không thấy đúng tên đó, rồi hỏi có phải một trong các sổ gần giống" if near else
-           "Nhiều sổ khớp: ghi tên từng sổ kèm mặt hàng, cảng/bộ và hỏi người dùng muốn sổ nào")
     return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:phan_trang.cap(10)],
-            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - phan_trang.cap(10)), **({"goi_y": tip} if found and not sure else {})}
+            "can_chon": not sure, "so_khong_hien": max(0, len(found) - phan_trang.cap(10)), **({} if sure else {"goi_y": chon_so.tip([kind for _, kind, _ in picked], bool(args.get(GUESSED)))})}
 
 
 def tong_quan(ctx: Context, args: dict) -> dict:
@@ -1078,7 +1075,7 @@ TOOLS: tuple[Tool, ...] = (
          "Nêu khoảng đã dùng. Riêng trễ nợ dùng danh_sach_khach tre_thang/so_sanh, không dùng tuổi ngày chuyến.",
          {"cau": {"type": "string"}}, ("cau",), khoang_thoi_gian),
     Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu) hay mã sổ (\"sổ 12\"). Dùng trước mọi công cụ cần khach_id. Đưa đủ chữ người hỏi gõ về "
-         "khách: tên, mã HTH, mặt hàng, cảng/đường bộ. can_chon=false là chắc đúng sổ: trả lời luôn; can_chon=true thì hỏi lại.",
+         "khách: tên, mã HTH, mặt hàng, cảng/đường bộ. can_chon=false là chắc đúng sổ: trả lời luôn; can_chon=true (kể cả khi không ra sổ nào) thì hỏi lại.",
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
     Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, khách nào đang trả dư "
          "(trả nhiều hơn nợ; tên và số tiền ở viec_cho.credit), việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),

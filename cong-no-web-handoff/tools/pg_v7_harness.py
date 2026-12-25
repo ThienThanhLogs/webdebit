@@ -378,6 +378,9 @@ AUDIT_KIEN_TRUC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11
 # Audit SQL 23/11/2026 (F1, F2, F8, F9): bản paste_trips, edit_trip_info, _change_legacy, _begin_command, reallocate,
 # get_dashboard, get_safety_net hiện hành; chuỗi nào chạy lại migration cũ của các hàm đó thì chạy file này sau cùng.
 AUDIT_SQL_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-audit-sql.sql"
+# SUA-PHIEU-01 25/12/2026: bản edit_receipt_meta, guard_receipt_change, get_dashboard hiện hành; chạy sau mỗi lần chạy
+# AUDIT_SQL_MIGRATION hay DASHBOARD_MIGRATION.
+SUA_PHIEU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql"
 # DIEU-CHINH-THEO-GIA-01 23/11/2026: bản v_adjustment_current và schema_level hiện hành; chạy sau AUDIT_SQL_MIGRATION và sau
 # mọi lần chạy lại 2026-10-29-v7-xoa-dieu-chinh-thang.sql.
 DIEU_CHINH_THEO_GIA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-dieu-chinh-theo-gia.sql"
@@ -419,6 +422,10 @@ ANH_GIAY_NHO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23
 # các hàm đó. VAT_TUNG_KHOAN_ROLLBACK phải chạy trước khi thử lại lệnh VAT bản cũ.
 VAT_TUNG_KHOAN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.sql"
 VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-vat-tung-khoan.rollback.sql"
+# VAT-MOT-CHUYEN-01 25/12/2026: bỏ VAT của riêng một chuyến; bản _trip_vat, v_charge_computed, get_ledger, _safety_fingerprints,
+# _vat_by_set, preview_customer_vat hiện hành; chạy sau mỗi lần chạy VAT_TUNG_KHOAN_MIGRATION hay một migration cũ của các hàm đó.
+VAT_MOT_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.sql"
+VAT_MOT_CHUYEN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.rollback.sql"
 # THEO-BOOKING-01 (23/12/2026): bản v_trip_current và resolve_sheet_conflict hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
 # KHOA_CHU_MIGRATION.
 THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql"

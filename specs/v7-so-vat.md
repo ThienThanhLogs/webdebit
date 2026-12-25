@@ -160,3 +160,24 @@ file `.rollback.sql` bỏ bảng và hàm.
 - [x] Trình duyệt với máy chủ giả: kéo ô, mức 10%, bàn phím, nháp, mất mạng, debit note theo sổ (`test-so-khach-v7-vat-browser.js`).
 - [x] Diễn tập trên bản sao DB `hao` ngày 23/12/2026 (chỉ đếm): 260 sổ, nội dung sổ trước và sau migration trùng hoàn toàn, lùi rồi áp lại cũng trùng; đặt thử bộ ngẫu nhiên trên 30 sổ, tính lại riêng 3.392 dòng, không dòng nào lệch; 8 sổ đang có VAT chuyển 10% từ 1/2027 thì nợ tới nay không đổi. Cùng ngày, chạy API thật và màn thật trên bản sao: mở hộp ở 43 sổ, không lỗi; lưu 10% từ 1/2027 trên 8 sổ đó, đọc lại đúng, nợ không đổi.
 - [ ] Người dùng xem ở máy và đồng ý.
+
+## Bỏ VAT của riêng một chuyến (VAT-MOT-CHUYEN-01)
+
+[Quyết định](../docs/decisions/vat-mot-chuyen-01.md) 25/12/2026. **Vấn đề.** Trong một tháng có VAT, có container khách trả riêng, không lấy hóa đơn, nên không tính VAT. Hộp VAT đặt theo cả tháng, không tách được một chuyến.
+
+**Màn.** Chuột phải ở ô VAT hoặc menu ⋯ của dòng: "Không tính VAT chuyến này", bấm lại là "Tính lại VAT chuyến này". Ô VAT ghi "Không VAT" chữ mờ. Không có mục này ở tháng không VAT, chuyến chờ kiểm, và khi máy chủ chưa có phần này. Ghi nền như sửa đơn giá; bị từ chối thì ô về số cũ kèm câu báo.
+
+Ví dụ: chuyến có đơn giá 100 phần, VAT 8% thì Thành tiền 108 phần. Bỏ VAT thì Thành tiền còn 100, nợ của sổ giảm đúng 8.
+
+**Dữ liệu.** Bảng chỉ thêm `sokhach.vat_skip_rev` (chuyến web hoặc dòng sổ gốc, `skip`, sự kiện); dòng mới nhất có hiệu lực. `_vat_skip` là một chỗ đọc, dùng trong `_trip_vat`, `v_charge_computed`, `_vat_by_set`. Chuyến bỏ VAT có VAT bằng 0; chưa có giá thì vẫn NULL.
+
+**API.** `POST /api/v7/trips/vat` với `{target: {trip_id} | {legacy_row_id}, skip: true | false}`, gọi `set_row_vat`. `GET` sổ thêm `vat_skip` cho mỗi chuyến và dòng sổ gốc. Tháng không VAT trả `VAT_NOT_SET`; không đổi gì trả `NO_CHANGE`. Lịch sử là `trip_edit` hoặc `legacy_edit` với `field` là `vat_vnd`.
+
+**Tiêu chí**
+
+- [x] Migration không đổi một đồng (`VAT_AMOUNT_CHANGED`); áp hai lần, lùi, áp lại đều đúng.
+- [x] Nợ giảm đúng số VAT của chuyến, dòng khác không đổi, phiếu thu phân bổ lại trong cùng lệnh; sửa giá, phụ phí, mức VAT sau đó vẫn không có VAT; 24 lượt bật tắt ngẫu nhiên khớp phép tính viết riêng (ca `VAT-SO.05`).
+- [x] Người dùng đồng ý bản chạy ở máy (chat 25/12/2026).
+- [x] Trình duyệt với máy chủ giả: chuột phải, menu ⋯, tính lại, dòng sổ gốc, tháng không VAT, máy chủ từ chối, Lịch sử, debit note (`test-so-khach-v7-vat-mot-chuyen-browser.js`).
+- [x] Phiên riêng review phần tính tiền (25/12/2026): không thấy sai tổng.
+- [x] Người dùng xem câu báo khi bấm bỏ VAT lúc còn thao tác chưa rõ kết quả và đồng ý (chat 25/12/2026).

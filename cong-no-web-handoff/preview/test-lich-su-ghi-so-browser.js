@@ -237,11 +237,11 @@ if (process.argv.includes('--preview')) {
     assert.match(await page.locator('[data-act-group="chuyen"] tr:not(.act-group-head)').first().innerText(), /Mẫu An Phát[\s\S]*09:05[\s\S]*Máy[\s\S]*Dán lô chuyến[\s\S]*2 chuyến: MAUU0000002/);
   }, { width: 390, height: 844 }));
 
-  test('QUYEN-01: người dùng mở được trang, menu có mục Lịch sử và Hỏi đáp, không có Quản trị', async () => withPage({ role: 'user' }, async page => {
+  test('QUYEN-01: người dùng mở được trang, menu có mục Lịch sử và WeChat, không có Quản trị', async () => withPage({ role: 'user' }, async page => {
     await page.locator('.act-table').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
     assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-      ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
+      ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'WeChat']);
     assert.equal(await page.locator('.admin-tabs, #todo-badge').count(), 0);
   }));
 }

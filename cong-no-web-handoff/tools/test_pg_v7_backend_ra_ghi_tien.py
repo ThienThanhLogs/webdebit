@@ -23,8 +23,10 @@ from pg_v7_harness import (
     RA_GHI_TIEN_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
+    SUA_PHIEU_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     THEO_BOOKING_MIGRATION,
+    VAT_MOT_CHUYEN_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
     VAT_TUNG_KHOAN_MIGRATION,
@@ -64,6 +66,7 @@ def check_ra_ghi_tien(pg) -> str:
     pg.sql(KIEM_TAB_MIGRATION.read_text(encoding="utf-8"))  # KIEM-TAB-01 thay edit_trip_info/resolve_sheet_conflict sau KHOA-CHU-01
     pg.sql(AUDIT_KIEN_TRUC_MIGRATION.read_text(encoding="utf-8"))  # audit 19/11: bản edit_trip_info/record_mark hiện hành
     pg.sql(AUDIT_SQL_MIGRATION.read_text(encoding="utf-8"))  # audit SQL 23/11: bản paste_trips/edit_trip_info/_change_legacy hiện hành
+    pg.sql(SUA_PHIEU_MIGRATION.read_text(encoding="utf-8"))  # SUA-PHIEU-01: get_dashboard hiện hành
     pg.sql(DIEU_CHINH_THEO_GIA_MIGRATION.read_text(encoding="utf-8"))  # DIEU-CHINH-THEO-GIA-01: v_adjustment_current, schema_level hiện hành
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành
@@ -77,6 +80,7 @@ def check_ra_ghi_tien(pg) -> str:
     pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
     pg.sql(ANH_GIAY_NHO_MIGRATION.read_text(encoding="utf-8"))  # GHI-CHU-KHACH-01: _mark_json, record_mark hiện hành
     pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
+    pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     after = pg.value(CATALOG)
     require(after == fresh, f"ra-ghi-tien migration rerun changed function catalog: {[k for k in json.loads(after).keys() | json.loads(fresh).keys() if json.loads(after).get(k) != json.loads(fresh).get(k)]}")

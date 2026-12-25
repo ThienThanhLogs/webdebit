@@ -68,7 +68,7 @@ Chạy trên PostgreSQL thật **cô lập** theo harness của [next-task](p0-w
 - [ ] **Sổ cũ:** lệnh dựa trên phiên bản cũ bị từ chối.
 - [ ] **Hủy:** hủy cả phiếu nhiều tháng; không đổi phiếu khác; hủy hai lần bị từ chối; lý do rỗng bị từ chối.
 - [ ] **Điều chỉnh:** hai lần liên tiếp cùng chuyến → hai dòng, tổng phát sinh = giá cuối, không cộng trùng; tính tiền ngay.
-- [ ] **Không sửa đè:** không có đường nào làm đổi số tiền của dòng đã ghi (kể cả bằng quyền DB của ứng dụng).
+- [ ] **Không sửa đè:** không có đường nào làm đổi số tiền của dòng đã ghi (kể cả bằng quyền DB của ứng dụng). Từ 25/12/2026 (`SUA-PHIEU-01`) số tiền của phiếu đổi được bằng đúng một đường, `edit_receipt_meta`: bảng phiếu chặn khi thiếu dòng Lịch sử ghi đúng số cũ và số mới; dòng phân bổ cũ vẫn giữ, chỉ bị thay hiệu lực.
 - [ ] **Danh tính:** actor lấy từ phiên đăng nhập phía server; header/field tự khai bị bỏ qua (chỉ kiểm được sau khi Q01 chốt).
 - [ ] **Số liệu:** VND nguyên, không `float`; `NULL` giữ nguyên là chưa biết.
 - [ ] Người dùng tự đi lại các luồng trên bản nối backend **trên bản sao** và xác nhận.

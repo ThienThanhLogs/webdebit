@@ -535,6 +535,15 @@ test('SO-GON-04: xem lại phiếu thu tay — tổng còn nợ trước → sau
   assert.throws(() => model.planReceiptPreview('100', '-5'));        // số tiền phiếu là số dương
 });
 
+test('SUA-PHIEU-01: xem trước khi sửa số tiền phiếu — trả lại số cũ rồi trừ số mới, bằng BigInt', () => {
+  const change = (total, old, next) => model.planReceiptPreview(total, next, old).afterVnd;
+  assert.equal(change('80000000', '7000000', '12000000'), 75000000n);
+  assert.equal(change('80000000', '12000000', '7000000'), 85000000n);
+  assert.equal(change('1000000', '1000000', '5000000'), -3000000n);
+  assert.equal(change('0', '9007199254740993', '1'), 9007199254740992n);
+  for (const bad of ['', '-5', 5, null]) assert.throws(() => change('100', '5', bad), undefined, String(bad));
+});
+
 test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu loại, Thành tiền trước → sau khi tính lại', () => {
   const lines = [{ id: 1, fee_type_id: 1, amount_vnd: '1200000' }, { id: 2, fee_type_id: 1, amount_vnd: '300000' },
     { id: 3, fee_type_id: 7, amount_vnd: '800000' }, { id: 4, fee_type_id: 8, amount_vnd: '-500000' }];
@@ -860,6 +869,23 @@ test('GHI-CHU-CHUYEN-01: ghi chú vá đúng ô của đúng dòng, ghi chú ô 
   assert.equal(patch(ledger, { target: { trip_id: 99 }, field: 'route', note: 'x' }), null);
   assert.deepEqual(ledger, before);
   assert.deepEqual(['amount_vnd', 'fee:3', 'domestic'].map(field => globalThis.LichSuCau.noteField(field, id => `loại ${id}`)), ['Thành tiền', 'loại 3', 'Nội địa']);
+});
+
+test('VAT-MOT-CHUYEN-01: bỏ VAT vá đúng dòng và chờ số máy chủ; dán giá, dán phí ở chuyến đó không nhắc VAT', () => {
+  const ledger = { vat: [{ from_month: '2026-09-01', base: 'row', rate_pct: 8, price: true, other: true, except: [] }], total_outstanding_vnd: '108',
+    trips: [{ id: 11, month: '2026-09-01', status: 'confirmed', container: 'DEMU1234567', unit_price_vnd: '100', other_fee_vnd: null, amount_vnd: '108', vat_vnd: '8', vat_skip: false, fee_lines: [] }],
+    legacy_rows: [{ id: 11, vat_vnd: '8', vat_skip: false, current: { container: 'C', counted_vnd: '100' } }] };
+  const before = structuredClone(ledger);
+  const web = phi.patchRowVat(ledger, { target: { trip_id: 11 }, skip: true });
+  assert.deepEqual([web.trips[0].vat_skip, web.trips[0].saving, web.trips[0].amount_vnd, web.legacy_rows[0].vat_skip], [true, true, '108', false]);
+  const old = phi.patchRowVat(ledger, { target: { legacy_row_id: 11 }, skip: true });
+  assert.deepEqual([old.legacy_rows[0].vat_skip, old.legacy_rows[0].saving, old.trips[0].vat_skip], [true, true, false]);
+  assert.equal(phi.patchRowVat(ledger, { target: { trip_id: 99 }, skip: true }), null);
+  assert.deepEqual(ledger, before);
+  const price = { mode: 'container', rows: [{ line: 1, container: 'DEMU1234567', priceVnd: '200' }] };
+  const skipped = { ...ledger, trips: [{ ...ledger.trips[0], vat_vnd: '0', amount_vnd: '100', vat_skip: true }] };
+  assert.deepEqual([ledger, skipped].map(data => model.planPricePaste(price, data).vatExcluded), [true, false]);
+  assert.deepEqual([ledger, skipped].map(data => model.planFeePaste(price, data, [], 3).vatExcluded), [true, false]);
 });
 
 test('THEO-BOOKING-01: Lịch sử nói ngày, booking cũ và mới khi máy lấy theo Sheet, và chuyển tháng nếu có', () => {

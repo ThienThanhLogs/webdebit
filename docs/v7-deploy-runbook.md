@@ -2783,6 +2783,12 @@ Thử riêng check này: lệnh kiểm ở bước 6 của mục [giấy bảo h
 thay `--dry-run` bằng `--test-fail baohiem`, ra `"checks": 1` và chỉ check này có email thử; lượt timer kế gửi email hết lỗi
 khi job đang chạy đúng. Chưa có dòng này thì giấy bảo hiểm đi chung check Zalo. Rollback: xóa dòng.
 
+**Bổ sung 25/12/2026: ảnh của Zalo audit viewer** ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-25122026-lượt-gắn-ảnh-của-zalo-audit-viewer)).
+Merge xong `Deploy hao` đưa phần máy canh lên; trên PC chạy `zalo_agent_release.ps1 Deploy` để agent gửi thêm `photos`. Làm theo thứ tự nào cũng
+được: thiếu một bên thì phần này im. Kiểm: `status.json` trên `hao` có `photos`, lượt máy canh sau đó không có câu "Zalo audit viewer". Check riêng (tùy
+chủ sổ): tạo check `webdebit ảnh Zalo` như bước 1, thêm dòng `WEBDEBIT_ALERT_PING_URL_ANHZALO=…` như check giấy bảo hiểm, thử bằng `--test-fail anhzalo`.
+Chưa có dòng này thì đi chung check Zalo. Rollback: xóa dòng.
+
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
@@ -3589,9 +3595,9 @@ systemctl enable --now v7-wechat-bot v7-wechat-kenh
 journalctl -u v7-wechat-bot -u v7-wechat-kenh -n 20 --no-pager
 ```
 
-Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là thiếu bước tmpfiles: trang Nối WeChat báo bot chưa chạy. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
+Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là thiếu bước tmpfiles: trang Bot WeChat báo bot chưa chạy. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
 
-**Thêm, gỡ người hỏi trên web** (từ 16/12/2026, `WECHAT-BOT-01` mục 8; spec [`noi-wechat.md`](../specs/noi-wechat.md)). Quản lý mở `/noi-wechat.html`, bật tên người đó rồi gửi họ link trang; họ tự bấm Nối WeChat và quét. Gạt tắt là gỡ. Bộ não giữ danh sách này ở `/srv/v7/wechat-bot/noi.json` (0600), gộp với `users.json`; không phải khởi động lại. File hỏng thì journal bộ não ghi "noi.json hỏng" và chỉ người trong `users.json` còn dùng được: lấy lại từ bản lưu, hoặc xóa file rồi bật, nối lại từ trang. Ba đoạn dưới đây là cách làm tay, dùng khi web không mở được hay cho người cố định trong cấu hình.
+**Thêm, gỡ người hỏi trên web** (từ 16/12/2026, `WECHAT-BOT-01` mục 8; spec [`noi-wechat.md`](../specs/noi-wechat.md)). Quản lý mở Quản trị, Người dùng, gạt cột Bot WeChat của người đó rồi gửi họ link mời nối (nút Chép link mời nối); họ mở link trên máy tính, bấm Bắt đầu và quét. Gạt tắt là gỡ. Bộ não giữ danh sách này ở `/srv/v7/wechat-bot/noi.json` (0600), gộp với `users.json`; không phải khởi động lại. File hỏng thì journal bộ não ghi "noi.json hỏng" và chỉ người trong `users.json` còn dùng được: lấy lại từ bản lưu, hoặc xóa file rồi bật, nối lại từ trang. Ba đoạn dưới đây là cách làm tay, dùng khi web không mở được hay cho người cố định trong cấu hình.
 
 **Quét QR.** Mỗi người hỏi quét một lần bằng nick của mình và có bot riêng; các bot khác vẫn chạy trong lúc chờ quét. Hỏi người dùng trước: nick đang ghép bot khác (như Hermes) thì bot kia mất phiên (thấy một lần, 15/12/2026). Mã sống khoảng 2 phút nên chỉ tạo khi người quét đang cầm máy.
 
@@ -4225,6 +4231,47 @@ Release mới trên DB cũ: bảng băm hàm bắt thiếu.
 
 Rollback: `2026-12-23-v7-vat-tung-khoan.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SET_IN_USE` khi đã có mốc tự chọn khoản hoặc mức
 khác 8%: khi đó sửa tiến, không lùi.
+
+## Sửa mọi ô của phiếu thu, kể cả số tiền (SUA-PHIEU-01) — nâng DB đang có
+
+Người dùng chốt 25/12/2026 ([quyết định](decisions/sua-phieu-01.md)). Migration `cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.sql`:
+thay `edit_receipt_meta` (thêm tham số số tiền ở cuối, để trống là giữ nguyên), `guard_receipt_change` (đổi số tiền phải kèm dòng Lịch sử ghi
+đúng số cũ và số mới) và `get_dashboard` ("đã thu hôm nay" theo số hiện tại của phiếu). Không đổi bảng, view, quyền hay dữ liệu đang có; không
+tăng `schema_level`. Chạy lại được. Ai chạy lại `2026-11-23-v7-audit-sql.sql` (có `get_dashboard` cũ) thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, chưa có nút Chỉnh sửa; lưới an toàn báo ba hàm
+lệch bảng băm cho tới khi release mới vào, là chủ ý. Release mới trên DB cũ (đưa release trước, hoặc chỉ lùi DB): **mọi** lần sửa phiếu đều
+hỏng, cả ngày, hình thức, ghi chú, với câu "Sổ tạm thời không truy cập được."; không gì được ghi. `Deploy hao` dừng ở cổng SQL là chủ ý: đưa
+release tay.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Kiểm từ PC** (chỉ đọc): tổng nợ các sổ, số phiếu chưa hủy và tổng tiền phiếu như trước khi áp.
+3. **Kiểm triệu chứng**: ⋯ của một phiếu thu có "Chỉnh sửa", hộp mở ra đúng số đang lưu; không bấm Lưu trên sổ thật. Lần sửa số đầu tiên
+   của người nhập: đọc Lịch sử thấy số cũ → số mới, còn nợ đổi đúng phần chênh.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách hay số tiền.
+
+Rollback: `2026-12-26-v7-sua-phieu.rollback.sql` trả ba hàm cũ; phiếu đã sửa số giữ số mới và dòng Lịch sử. Lùi DB thì lùi code cùng lúc.
+
+## Bỏ VAT của riêng một chuyến (VAT-MOT-CHUYEN-01) — nâng DB đang có
+
+[Quyết định](decisions/vat-mot-chuyen-01.md), [spec](../specs/v7-so-vat.md#bỏ-vat-của-riêng-một-chuyến-vat-mot-chuyen-01). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.sql`, chạy sau `2026-12-23-v7-vat-tung-khoan.sql` và `2026-12-23-v7-theo-booking.sql`:
+bảng `vat_skip_rev`, hàm `_vat_skip`, lệnh `set_row_vat` (`EXECUTE` cho `sokhach_app`), thay thân `_trip_vat`, `v_charge_computed`,
+`_vat_by_set`, `preview_customer_vat`, `get_ledger`, `get_ledger_stamp`, `_safety_fingerprints`.
+
+**Không đổi tiền.** Cuối file so từng dòng với số trước khi chạy, lệch thì cả lượt bị hủy (`VAT_AMOUNT_CHANGED`). Không phân bổ lại, không đổi
+version sổ, không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới chạy như cũ. Release mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): ghi lại tổng nợ và từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Đối soát**: tổng nợ và từng tháng của mọi sổ trùng trước và sau, tới từng đồng.
+4. **Kiểm từ PC** (chỉ đọc): chuột phải ở ô VAT của một chuyến trong tháng có VAT thì thấy mục "Không tính VAT chuyến này". Không bấm trên sổ thật.
+5. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi số tiền.
+
+Rollback: `2026-12-25-v7-vat-mot-chuyen.rollback.sql`; lùi DB thì lùi code cùng lúc. Dừng với `VAT_SKIP_IN_USE` khi đã có chuyến từng bỏ VAT:
+khi đó sửa tiến, không lùi.
 
 ## Sửa số ở ô cột phụ phí giữ ghi chú (GIU-GHI-CHU-PHI-01) — nâng DB đang có
 

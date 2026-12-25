@@ -244,16 +244,22 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
         elif not money(body.get("new_amount_vnd")):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     for name in ("amount_vnd", "unit_price_vnd", "other_fee_vnd"):
+        if name == "amount_vnd" and function == "edit_receipt_meta" and body.get(name) is None:
+            continue   # SUA-PHIEU-01: không gửi số tiền là giữ nguyên số của phiếu
         if name in fields and (name not in body or not money(body[name], signed=(name == "amount_vnd" and function in ("adjust_month", "edit_month_adjustment")) or name == "other_fee_vnd",
                                                       nullable=name in ("unit_price_vnd", "other_fee_vnd"))):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     if function == "set_trip_domestic" and ("domestic_vnd" not in body or not money(body["domestic_vnd"], nullable=True)
                                             or body["domestic_vnd"] == "0"):
         bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
-    if function == "set_cell_note":   # GHI-CHU-CHUYEN-01
-        target, note = body.get("target"), body.get("note")
+    if function in ("set_cell_note", "set_row_vat"):   # GHI-CHU-CHUYEN-01, VAT-MOT-CHUYEN-01
+        target = body.get("target")
         if type(target) is not dict or set(target) not in ({"trip_id"}, {"legacy_row_id"}) or not positive_int(next(iter(target.values()))):
             bad()
+    if function == "set_row_vat" and type(body.get("skip")) is not bool:
+        bad()
+    if function == "set_cell_note":
+        note = body.get("note")
         if not isinstance(body.get("field"), str) or not NOTE_CELL.fullmatch(body["field"]):
             bad("INVALID_FIELD", ERRORS["INVALID_FIELD"][1])
         if not isinstance(note, str) or len(note) > 500 or any(ord(c) < 32 and c not in "\t\n\r" for c in note):
@@ -294,7 +300,7 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
     if function == "record_receipt" and (not isinstance(body.get("method"), str) or not body["method"] or body["amount_vnd"] == "0"):
         bad()
-    if function == "edit_receipt_meta" and not any(body.get(name) is not None for name in ("date", "method", "reference")):
+    if function == "edit_receipt_meta" and (body.get("amount_vnd") == "0" or all(body.get(name) is None for name in ("date", "method", "reference", "amount_vnd"))):
         bad()
     if function in ("edit_receipt_meta", "void_receipt") and not isinstance(body.get("pid"), str):
         bad()

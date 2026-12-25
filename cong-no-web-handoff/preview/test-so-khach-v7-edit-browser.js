@@ -639,8 +639,8 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await more.isVisible(), true);
   await more.click();
   const items = await page.locator('.cn-menu .cn-menu-item').allInnerTexts();
-  // Phiếu chưa có ảnh: thêm ảnh ở menu này; kẹp giấy chỉ hiện khi đã có ảnh, nên vẫn chỉ một lối vào (SO-KHACH-MOT-TO-01 (3)).
-  assert.deepEqual(items, ['Đổi hình thức', 'Thêm ghi chú', 'Thêm ảnh chứng từ', 'Hủy phiếu…']);
+  // SUA-PHIEU-01: mọi ô của phiếu, cả ảnh, sửa ở một hộp; kẹp giấy chỉ hiện ở dòng khi đã có ảnh.
+  assert.deepEqual(items, ['Chỉnh sửa', 'Hủy phiếu…']);
   assert.equal(await page.locator('.image-clip[data-pid="PH-002"]').isVisible(), false);
   await page.locator('.cn-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
   await askReady(page);

@@ -749,10 +749,50 @@ Hỏi thử trên `hao` trước khi merge, mã của nhánh, chỉ đọc, khô
 "em", câu ngoài sổ đều không có lời xã giao. 10 tên khách gõ thiếu một chữ: bot hỏi lại cả 10; đáp "đúng" thì các câu chỉ nêu một sổ ra đúng sổ
 đó, các câu nêu nhiều sổ thì bot hỏi tiếp. Hermes chưa thử ở bước này vì container chỉ nhận lời dặn mới sau khi cài lại.
 
+### Tìm không ra tên thì hỏi lại, mã kèm mặt hàng là một tên — ĐÃ CHỐT 25/12/2026
+
+Người dùng gửi một câu trả lời thật trên Zalo (24/12/2026) và hỏi có tốt không. Số đúng, nhưng câu kể thêm phần không ai hỏi, mất 70 giây (trung vị
+các câu Zalo là 8 giây), và sổ do model tự chọn. Claude nêu ba nguyên nhân, người dùng: **"Fix all three"**. Cách làm là của Claude.
+
+1. **Mã ba số kèm mặt hàng ("907 sầu riêng") là chắc khi đúng một sổ có cả hai.** Trước đây chỉ nhận "HTH907 sầu riêng"; bỏ chữ HTH thì
+   `tim_khach` không ra sổ nào, kể cả khi model tìm riêng "907", vì `widen` thêm lại mặt hàng. Chỉ mã, mã sau chữ "sổ", hay còn sổ cùng mã chưa
+   ghi mặt hàng hay cảng/bộ thì hỏi lại, kèm các sổ mang mã đó. "CÔNG NỢ", "NỢ BAO NHIÊU" ở hai đầu không tính vào tên: câu gõ chữ hoa thì
+   model đưa cả câu vào làm tên.
+2. **Tìm chưa chắc thì không sổ nào được chọn.** `BookGate` trước đây bỏ qua kết quả rỗng, nên model lấy một sổ trong danh sách nợ rồi trả lời
+   như đã chắc. Nay sau một lần tìm rỗng hay chưa chắc, công cụ theo khách chỉ chạy cho sổ một lần tìm khác ra chắc, hay sổ câu hỏi đã nêu;
+   sổ đã đưa ra để hỏi thì chặn tới hết câu đó, kể cả khi lần tìm sau ra chắc (thà hỏi thừa một lần).
+   Kết quả rỗng cũng trả `can_chon` = true, vì lời dặn của bot coi false là "đã chắc, trả lời luôn".
+3. **Hỏi nợ thì chỉ nói nợ.** Kỹ năng Hermes `no-mot-khach` còn câu mẫu "nợ → quá hạn → lần trả cuối", trái mục [Siêu gọn](#siêu-gọn--đã-chốt-12122026).
+
+Phiên review riêng (`SUA-LOI-01`) chặn bốn bản đầu. Bản một: "954 đưa bao nhiêu rồi" bị đọc là "954 dừa" và ra thẳng sổ dừa, vì tên so theo chữ
+bỏ dấu. Trước đó chỉ mã thì không bao giờ chắc nên lỗi này không lộ; gõ tên khách kèm "đưa" thì `main` đã sai như vậy từ trước. Bản hai liệt kê các
+chữ đi sau "đưa", nhưng liệt kê không hết ("954 dua 50tr chua"). Bản ba làm ngược lại: "dua", "nhan", "buoi" gõ không dấu chỉ tính là mặt hàng ở vài chỗ
+chắc chắn, còn lại hỏi; nhưng một chỗ chắc quá rộng: "bo" cũng là chữ đầu của "bộ chứng từ" ("955 nhan bo chung tu chua"). Bản bốn: sau
+cảng/bộ phải hết ý hay là chữ hỏi nợ, nhưng "con no" khớp cả "con nop" ("954 dua con nop bao nhieu"); nay phải đúng trọn chữ. Cũng không lấy mặt hàng bên kia dấu phẩy ("tổng nợ sầu riêng, 907 còn nợ bao nhiêu").
+
+Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai:
+
+| Phép đo | Kết quả |
+| --- | --- |
+| Gõ mã kèm mặt hàng, cả 261 sổ (170 cặp) | Ra thẳng 155, không nhầm sổ nào, 15 hỏi lại; trước đây không cặp nào ra thẳng |
+| Tên hay mã kèm sáu kiểu câu "đưa", "nhận", "buổi", có dấu và không dấu (5.136 câu) | Không câu nào chắc hơn khi chỉ gõ tên hay mã đó |
+| Gõ tên sổ theo sáu cách | Không sổ nào nhầm thêm. Hai sổ đổi khi gõ cả tên lẫn mặt hàng: một nay hỏi lại, một vẫn hỏi lại nhưng gợi ý ít sổ hơn |
+| Tên có "dua", "nhan", "buoi" gõ không dấu, chữ sau không hỏi nợ ("TRUC DUA BAO NHIEU", "cong no truc dua thang nay") | Nay hỏi thừa một lần, lời hỏi còn nói chưa thấy đúng tên: phiên review đếm 14 trong 319 tên. Gõ có dấu, hay thêm "no bao nhieu" ngay sau tên, thì trả lời luôn |
+| 1.185 cuộc hỏi Hermes còn lưu | 31 cuộc có lần tìm rỗng, chỉ câu này sau đó mở một sổ chưa ai xác nhận; 84 cuộc có lần tìm chưa chắc, không cuộc nào mở sổ ngoài kết quả: chặn không vướng câu thường |
+| Hỏi bằng bộ cũ (Sonnet 5.5), 28 câu qua ba lượt | Câu gốc đúng sổ, một câu, 5 giây; câu "đưa", tên không có thật thì hỏi lại; câu nợ nhiều nhất, tổng nợ một mặt hàng vẫn trả lời thẳng |
+
+Còn đọc được hai cách: "954 dua con no bao nhieu", "tien 954 dua, con no bao nhieu" gõ không dấu có thể là "đưa", mà bot hiểu là "dừa" và trả lời luôn.
+Câu trả lời có ghi tên sổ kèm mặt hàng để người hỏi thấy.
+
+Chưa chặn bằng code: sau khi tìm rỗng, model vẫn đọc được số ngay trong danh sách nợ mà không mở sổ; hiện chỉ có `goi_y` dặn không tự chọn. Phiếu thu nháp
+trên trang Hỏi đáp cũng vậy, nhưng người dùng xem lại tên sổ rồi mới bấm Ghi. Hermes chỉ nhận câu mẫu mới sau khi cài lại container.
+
+- [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu có `tim_khach` ra rỗng hay chưa chắc, xem câu nào bị chặn nhầm; không câu nào thì thôi.
+
 ### Thôi chặn oan, nhớ câu chưa trả lời được — ĐÃ CHỐT 25/12/2026
 
-Claude đọc nhật ký bot WeChat từ 15/12/2026 và báo ba lỗi; người dùng: **"Fix all three"**. Lỗi thứ nhất (mã kèm mặt hàng tìm không ra sổ) làm ở
-nhánh khác; mục này là hai lỗi còn lại. Cách làm là của Claude.
+Claude đọc nhật ký bot WeChat từ 15/12/2026 và báo ba lỗi; người dùng: **"Fix all three"**. Lỗi thứ nhất (mã kèm mặt hàng tìm không ra sổ) là
+điểm 1 của mục ngay trên; mục này là hai lỗi còn lại. Cách làm là của Claude.
 
 1. **Bộ kiểm số chặn hai kiểu số không phải số tiền,** nên câu đúng bị đổi thành "Chưa chắc số này. Xem trên web.":
    - ngày đầu của khoảng ngày: "Tuần này (21–25/12)". Nay qua khi là hai ngày tăng dần của một tháng; viết rời ("21 – 25/12", "21 đến 25/12")
@@ -765,7 +805,8 @@ nhánh khác; mục này là hai lỗi còn lại. Cách làm là của Claude.
    thêm mã thì bot không biết đang hỏi gì. Áp cho Zalo, WeChat và trang Hỏi đáp. Câu bị từ chối và câu hết hạn mức thì không giữ. Đáp "đúng" vẫn
    chọn sổ của lần bot hỏi lại gần nhất, không bị lượt hỏng chen vào.
 
-Hỏi thử trên `hao` trước khi merge, chỉ đọc, không gửi ai, hạn mức chấm riêng (Sonnet 5.5, bộ cũ), bản đang chạy so với mã của nhánh:
+Hỏi thử trên `hao` trước khi merge, chỉ đọc, không gửi ai, hạn mức chấm riêng (Sonnet 5.5, bộ cũ), bản đang chạy lúc đó (chưa có
+mục ngay trên) so với mã của nhánh:
 
 | Câu | Bản đang chạy | Nhánh |
 | --- | --- | --- |
