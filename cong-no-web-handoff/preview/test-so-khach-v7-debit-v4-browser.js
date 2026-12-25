@@ -756,7 +756,7 @@ const twoMonths = world => {
   world.receipts = [paid(1, '2026-08-20', '10000000', 'Chị Mẫu chuyển USD'), paid(2, '2026-09-30', '20000000', 'Không rõ ngày (ngày tượng trưng)')];
   world.monthValues = { '2026-08-01': { outstanding_vnd: '30000000' }, '2026-09-01': { outstanding_vnd: '183000000' } };
 };
-const HIDDEN = ['.dn4-origin', '.dn4-vat', '.dn4-status', '.dn4-look', '.debit-print'];
+const HIDDEN = ['.dn4-origin', '.dn4-vat', '.dn4-status'];
 
 test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện từng tháng, từng lần trả, còn nợ; Excel và lời nhắn theo đúng số đó', async () => withPage(async ({ page }) => {
   await page.locator('#thang-2026-09 .debit-open').click();
@@ -766,7 +766,6 @@ test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện t�
   assert.deepEqual(await from.locator('option').allTextContents(), ['Chỉ tháng này', 'Gộp từ tháng 8/2026 · còn nợ từ đây']);
   assert.equal(await dialog.locator('.dn4-gop').count(), 0);
   await dialog.locator('[name="origin"]').selectOption({ label: 'Nơi C' });
-  await openSheet(page);   // đang xem bản in mà gộp tháng thì về bảng: nhiều tháng chưa có bản in
   await from.selectOption('2026-08');
   for (const part of HIDDEN) assert.equal(await dialog.locator(part).isHidden(), true, part);
   assert.equal(await dialog.locator('.debit-body').isHidden(), true);
@@ -832,4 +831,34 @@ test('Debit note: dòng điều chỉnh cả tháng có ghi chú dài thì xuố
 }, world => {
   priced(world);
   world.adjustments = [{ id: 71, month: '2026-09-01', trip_id: null, legacy_row_id: null, amount_vnd: '500000', note: 'Phi luu bai tinh them cho nhieu container cua ca thang, khach da dong y qua dien thoai '.repeat(2) }];
+}));
+
+test('Debit note nhiều tháng: Xem bản in là đúng tờ sẽ gửi, PDF chia trang không mất dòng nào', async () => withPage(async ({ page, world }) => {
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), view = page.frameLocator('.debit-preview');
+  await openSheet(page);   // đang xem bản in một tháng mà gộp thì vẫn ở bản in, đổi sang tờ nhiều tháng
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('2026-08');
+  assert.equal(await view.locator('[data-title]').textContent(), 'STATEMENT-KHACH THU SUA-AUG-SEP');
+  assert.match(await view.locator('[data-out]').innerText(), /Outstanding balance 未结余额\s+213,000,000/);
+  assert.match(await view.locator('[data-blk="INFO"]').innerText(), /Aug – Sep 2026[\s\S]*VND/);
+  assert.deepEqual([await view.locator('[data-month]').count(), await view.locator('[data-pay]').count(), await view.locator('[data-band]').count(), await view.locator('[data-row]').count()], [2, 42, 2, 4]);
+  assert.doesNotMatch(await view.locator('body').innerText(), /Chi Mau|Chị Mẫu|tượng trưng/);
+  await page.evaluate(() => {
+    const original = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow').get;
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => {}; win.focus = () => {}; return win; } });
+  });
+  await dialog.locator('.debit-print').click();
+  const printed = page.frameLocator('.debit-print-frame'), sheets = printed.locator('[data-page]');
+  await sheets.first().waitFor({ state: 'attached' });
+  assert.equal(await page.locator('.debit-print-frame').evaluate(frame => frame.contentDocument.title), 'Statement-Khach-Thu-Sua-Aug-Sep');
+  // 42 lần trả dài hơn một trang: phần tổng sang trang, không trang nào tràn khổ giấy.
+  assert.ok(await sheets.count() >= 2);
+  assert.deepEqual(await sheets.evaluateAll(list => list.filter(sheet => sheet.scrollHeight > sheet.clientHeight + 1).length), 0);
+  assert.deepEqual([await printed.locator('[data-pay]').count(), await printed.locator('[data-out]').count(), await printed.locator('[data-row]').count(), await printed.locator('[data-total]').count()], [42, 1, 4, 1]);
+  await dialog.locator('.dn4-look').click();
+  assert.equal(await dialog.locator('.dn4-gop').isVisible(), true);
+  assert.equal(world.requests.length, 0);
+}, world => {
+  twoMonths(world);
+  for (let n = 0; n < 40; n++) world.receipts.push({ ...world.receipts[0], id: 100 + n, pid: `PH-${100 + n}`, date: '2026-09-10', amount_vnd: '0' });
 }));

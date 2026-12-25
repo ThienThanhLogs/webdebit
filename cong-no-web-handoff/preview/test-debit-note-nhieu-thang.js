@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const model = require('./so-khach-v7-model.js');
 const nhieuThang = require('./debit-note-nhieu-thang.js');
 const excel = require('./debit-note-nhieu-thang-xlsx.js');
+const inAn = require('./debit-note-nhieu-thang-in.js');
+const v4 = require('./debit-note-v4.js');
 const config = require('./debit-note-config-thu.js');
 
 const feeTypes = [{ id: 1, code: 'STORAGE' }, { id: 2, code: 'OVERSTAY' }, { id: 3, code: 'HC_FEE' }];
@@ -138,4 +140,25 @@ test('File Excel: tổng là công thức tính lại đúng, tháng thu gọn �
   for (const [, from, to] of links) assert.equal(cells[from].text, cells[to].text);
   assert.ok(!/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(Object.values(cells).map(cell => cell.text).join(' ')), 'không có chữ tiếng Việt');
   assert.equal(new Set(xml.match(/<mergeCell ref="[^"]+"/g)).size, xml.match(/<mergeCell ref="[^"]+"/g).length);
+});
+
+test('Bản in: tiêu đề, kỳ, loại tiền, từng tháng, từng lần trả, còn nợ và mọi container; ghi chú phiếu không in', () => {
+  const html = inAn.pagesHtml(build(book()), inAn.whole(build(book()))), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const part of ['STATEMENT-', 'Oct – Dec 2026', 'Currency 币种 VND', 'Opening balance · 期初余额 5,000,000', 'Offset · 抵扣', '268,000,000', 'Total, 5 containers', 'PAYMENT INFORMATION']) assert.ok(text.includes(part), part);
+  assert.equal(html.split('data-row').length - 1, 5);
+  assert.equal(html.split('data-band').length - 1, 3);
+  assert.doesNotMatch(text, /Anh Mẫu|Bà Mẫu|Debit Note No/);
+});
+
+test('Bản in chia trang: đủ mọi mục đúng một lần, không ngắt sau dòng tên tháng, ô còn nợ không sang trang một mình', () => {
+  const doc = build(book()), all = inAn.items(doc);
+  const seen = [];
+  for (let room = 1; room <= all.length; room++) {
+    const pages = v4.paginate(all, (kind, parts) => parts.length <= room - (kind === 'last' || kind === 'single' ? 1 : 0), inAn.cut);
+    assert.deepEqual(pages.flatMap(page => page.rows), all, `trang ${room} mục`);
+    if (room < 3) continue;   // trang chỉ vừa một, hai mục thì không còn chỗ để giữ
+    for (const page of pages) assert.ok(!page.rows.at(-1).band && !page.rows[0].out, `trang ${room} mục`);
+    seen.push(pages.length);
+  }
+  assert.equal(seen.at(-1), 2);
 });

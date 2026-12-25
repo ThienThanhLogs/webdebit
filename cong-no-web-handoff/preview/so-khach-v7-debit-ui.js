@@ -294,7 +294,6 @@
     box.querySelector('select').innerHTML = '<option value="">Chỉ tháng này</option>' + months.map(key =>
       `<option value="${key}"${key === from ? ' selected' : ''}>Gộp từ tháng ${escape(monthLabel(key))}${key === owing ? ' · còn nợ từ đây' : ''}</option>`).join('');
     dialog.querySelector('.dn4').classList.toggle('is-many', from !== null);
-    if (from !== null && open.print) showPrint(false);
   }
   const chosen = kind => pickOptions(kind).find(option => option.id === open.state[kind]) ?? pickOptions(kind)[0];
   const searchIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#3e5871" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>';
@@ -472,7 +471,7 @@
     const rest = Math.max(1, (SHEET_PX - 88 - parts.reduce((sum, px) => sum + (px ?? 0), 0)) / Math.max(1, free));   // 88: lề hai bên 80 và 8px cuối dòng
     return parts.map(px => `minmax(${px ?? rest}px, ${px ?? rest}fr)`).join(' ');
   }
-  const many = () => open.state.from !== null, writerV4 = () => (many() ? DebitNoteNhieuThangXlsx : DebitNoteV4Xlsx);
+  const many = () => open.state.from !== null, writerV4 = () => (many() ? DebitNoteNhieuThangXlsx : DebitNoteV4Xlsx), sheetV4 = () => (many() ? DebitNoteNhieuThangIn : DebitNoteV4);
   const fileName = () => `${writerV4().baseName(open.doc)}.xlsx`;
   // Dựng chứng từ theo lựa chọn, chia trang (đo trong khung xem trước) rồi vẽ; nút xuất chỉ khóa khi còn chặn.
   function refreshV4() {
@@ -527,7 +526,7 @@
     if (isWide()) drawWide(doc, bill, warnings);
     else if (many()) dialog.querySelector('.dn4-table').innerHTML = DebitNoteNhieuThangBang.table(doc);   // điện thoại: phần tổng thay chỗ tờ in thu nhỏ
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
-    if (many()) fitPreview();   // nhiều tháng chưa có bản in
+    if (many() && !isWide()) fitPreview();   // điện thoại gộp tháng: không vẽ tờ thu nhỏ, bản in xem bằng nút PDF
     else if (target) {
       if (!target.querySelector('.debit-root')) {
         target.open();
@@ -541,9 +540,11 @@
       // Màn rộng: một tờ liền như file Excel, PAYMENT ngay dưới dòng tổng. Chia trang A4 chỉ có khi in (printV4 tự chia lại).
       target.documentElement.classList.toggle('lien', isWide());
       // Màn rộng vẫn chạy, kể cả khi đang xem bảng gọn: split còn đo bề rộng cột cho file Excel (khung bị ẩn bằng visibility nên vẫn đo được).
-      const pages = DebitNoteV4.split(doc, target);
-      target.querySelector('.debit-root').innerHTML = DebitNoteV4.pagesHtml(doc, isWide() ? [{ kind: 'single', rows: doc.rows }] : pages);
-      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
+      // File nhiều tháng tự tính bề rộng cột nên chỉ cần đo cột cho tờ in, không chia trang (sổ dài tới vài trăm dòng).
+      if (many()) DebitNoteV4.fitColumns(doc, target);
+      const pages = many() ? DebitNoteNhieuThangIn.whole(doc) : DebitNoteV4.split(doc, target);
+      target.querySelector('.debit-root').innerHTML = sheetV4().pagesHtml(doc, isWide() && !many() ? [{ kind: 'single', rows: doc.rows }] : pages);
+      if (isWide()) for (const row of target.querySelectorAll('[data-reftop], [data-row], [data-band], [data-total]')) row.style.gridTemplateColumns = stretch(row.style.gridTemplateColumns);
       fitPreview();
     }
     write(V4_CUSTOMER_KEY, { customer: { nameEn: s.nameEn, nameZh: s.nameZh }, issuer: s.issuer, account: s.account, bill: s.bill, accountStatus: s.accountStatus === true, vat: s.vat });
@@ -654,10 +655,10 @@
     document.body.append(frame);
     const target = frame.contentDocument;
     target.open();
-    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(DebitNoteV4Xlsx.baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
+    target.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(writerV4().baseName(open.doc))}</title><style>${NO_INFLATE}${DebitNoteV4.PRINT_CSS}</style></head><body></body></html>`);
     target.close();
-    const pages = DebitNoteV4.split(open.doc, target);
-    target.body.innerHTML = DebitNoteV4.pagesHtml(open.doc, pages);
+    const pages = sheetV4().split(open.doc, target);
+    target.body.innerHTML = sheetV4().pagesHtml(open.doc, pages);
     frame.contentWindow.focus();
     frame.contentWindow.print();
     setTimeout(() => frame.remove(), 60000);

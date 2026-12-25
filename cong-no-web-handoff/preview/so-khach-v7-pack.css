@@ -428,7 +428,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .is-wide .dn4-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;min-height:40px;padding:8px 24px;border-top:1px solid var(--line);background:var(--zebra);color:var(--ink-2);font-size:13px}
 .dn4-foot b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.dn4-foot strong{margin-right:16px;color:var(--warning);font-weight:600}
 /* Nhiều tháng một trang (DEBIT-NHIEU-THANG-01): hai bảng tổng và ô còn nợ đứng trên bảng container, cùng cuộn. Chưa có bản in, chưa lọc kho. */
-.debit-panel .dn4-from[hidden],.debit-panel.is-many :is(.dn4-origin,.dn4-scope,.dn4-vat,.dn4-status,.dn4-look,.debit-print){display:none}
+.debit-panel .dn4-from[hidden],.debit-panel.is-many :is(.dn4-origin,.dn4-scope,.dn4-vat,.dn4-status){display:none}
 .is-wide .dn4-from.is-filter select{max-width:none}
 .dn4-gop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 48px;align-items:start;padding:12px 24px 16px}
 .dn4-gop :is(th,td){height:30px}.dn4-gop :is(th,td):is(:first-child,:last-child){position:static;width:auto;padding-inline:12px;color:var(--ink);text-align:left}

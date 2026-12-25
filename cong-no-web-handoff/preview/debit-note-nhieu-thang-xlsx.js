@@ -5,6 +5,7 @@ const DebitNoteNhieuThangXlsx = (() => {
   'use strict';
   const core = typeof DebitNoteV4 !== 'undefined' ? DebitNoteV4 : require('./debit-note-v4.js');
   const base = typeof DebitNoteXlsx !== 'undefined' ? DebitNoteXlsx : require('./debit-note-xlsx.js');
+  const { lines: monthLines, OPENING, ADJUSTMENTS } = typeof DebitNoteNhieuThang !== 'undefined' ? DebitNoteNhieuThang : require('./debit-note-nhieu-thang.js');
   const { shown } = typeof DebitNoteV4Chu !== 'undefined' ? DebitNoteV4Chu : require('./debit-note-v4-chu.js');
   const { kit } = typeof DebitNoteV4Xlsx !== 'undefined' ? DebitNoteV4Xlsx : require('./debit-note-v4-xlsx.js');
   const { FONTS, XF, FMT, PAGE_UNITS, run, longest, totalOf, colName, textColumns } = kit;
@@ -20,7 +21,6 @@ const DebitNoteNhieuThangXlsx = (() => {
 
   // Bảng tháng ở cột A–D, một cột trống, bảng các lần trả từ cột F tới hết: cột chữ của bảng container luôn đủ bảy cột trở lên.
   const LEFT = { label: [0, 1], count: 2, amount: 3 }, RIGHT = 5;
-  const OPENING = 'Opening balance · 期初余额', ADJUSTMENTS = 'Adjustments · 本期调整';
   function columnWidths(doc) {
     const wide = kit.tableCols(doc, false), cols = totalOf(wide) <= PAGE_UNITS ? wide : kit.tableCols(doc, true), last = cols.length - 1;
     const need = (from, to, min) => { const gap = min - totalOf(cols.slice(from, to + 1)); if (gap > 0) cols[to] += Math.ceil(gap); };
@@ -45,21 +45,21 @@ const DebitNoteNhieuThangXlsx = (() => {
     const width = (from, to) => totalOf(cols.slice(from, to + 1)), links = [];
     kit.topOf(g, cols, doc.company, title(doc));
 
-    // BILL TO | Period, Issue date.
+    // BILL TO | Period, Issue date, Currency.
     span(7, 0, last - 4, col => cell.rich(7, col, [run('BILL TO', FONTS.section), run(' · 客户', FONTS.label)], 'section'), 'section');
     const bill = kit.billLines(doc.customer, width(0, last - 4));
     bill.forEach((line, index) => span(8 + index, 0, last - 4, col => (typeof line === 'string' ? cell.text(8 + index, col, line, 'value') : cell.rich(8 + index, col, line, 'value')), 'value'));
     [['Period 账单期间', col => cell.text(7, col, doc.period, 'metaText'), 'metaText'],
-      ['Issue Date 开单日期', col => (doc.issueDate ? cell.date(8, col, doc.issueDate, 'metaDate') : cell.text(8, col, '[Issue date]', 'metaText')), doc.issueDate ? 'metaDate' : 'metaText']]
+      ['Issue Date 开单日期', col => (doc.issueDate ? cell.date(8, col, doc.issueDate, 'metaDate') : cell.text(8, col, '[Issue date]', 'metaText')), doc.issueDate ? 'metaDate' : 'metaText'],
+      ['Currency 币种', col => cell.text(9, col, doc.currency, 'metaText'), 'metaText']]
       .forEach(([label, write, style], index) => {
         span(7 + index, last - 3, last - 2, col => cell.text(7 + index, col, label, 'field'), 'field');
         span(7 + index, last - 1, last, write, style);
       });
 
     // Hàng của từng tháng ở bảng container phải biết trước: bảng tháng ở trên lấy số từ đó.
-    const head = 8 + Math.max(bill.length, 1) + 1, first = head + 1;
-    const lines = [...(doc.opening ? [{ label: OPENING, amount: doc.opening }] : []), ...doc.months.map(month => ({ label: month.label, month, amount: month.total.amount })),
-      ...(doc.adjustments ? [{ label: ADJUSTMENTS, amount: doc.adjustments }] : [])];
+    const head = 8 + Math.max(bill.length, 2) + 1, first = head + 1;
+    const lines = monthLines(doc);
     const end = first + Math.max(lines.length, doc.payments.length), out = end + 2, header = out + 2;
     let next = header + 1;
     const bands = doc.months.map(month => { const band = next; next += month.rows.length + 1; return { month, band, from: band + 1, to: next - 1 }; });

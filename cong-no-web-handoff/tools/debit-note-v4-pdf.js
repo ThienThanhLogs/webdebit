@@ -40,7 +40,7 @@ async function render(data, config, { pdfPath, pngPrefix, browser: shared } = {}
   try {
     const page = await browser.newPage({ viewport: { width: 1123, height: 794 }, deviceScaleFactor: 2 });
     await page.setContent('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body></body></html>');
-    for (const file of ['cong-no-format.js', 'debit-note-v4-chu.js', 'so-khach-v7-thu-tu.js', 'debit-note-v4.js']) await page.addScriptTag({ path: path.join(PREVIEW, file) });
+    for (const file of ['cong-no-format.js', 'debit-note-v4-chu.js', 'debit-note-chia-trang.js', 'so-khach-v7-thu-tu.js', 'debit-note-v4.js']) await page.addScriptTag({ path: path.join(PREVIEW, file) });
     const result = await page.evaluate(({ data, config }) => {
       const doc = DebitNoteV4.fromSample(data, config);
       const problems = DebitNoteV4.checks(doc).filter(item => item.level === 'block');

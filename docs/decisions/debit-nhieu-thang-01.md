@@ -16,7 +16,7 @@ Claude chọn (ĐỀ XUẤT):
 1. **Không in ghi chú phiếu thu.** Đó là ghi chú nội bộ (người chuyển, bên thứ ba trả thay). File chỉ ghi loại khoản: `Payment received · 收款`, `Compensation · 赔偿`, `Offset · 抵扣`, thêm `USD 美金` khi ghi chú có chữ USD hoặc 美金.
 2. Lần trả của sổ gốc không ghi ngày thì ô ngày để trống, chân hộp nhắc có mấy lần. Ô ngày trên Sheet có thể đã đảo ngày và tháng thì cũng để trống.
 3. Nợ trước tháng bắt đầu khác 0 thì có dòng `Opening balance · 期初余额` ở đầu bảng tháng. Phát sinh của tháng không nằm trên bảng container thì có dòng `Adjustments · 本期调整`, như [DEBIT-NOTE-05](debit-note-05.md).
-4. Khi chọn nhiều tháng: VAT theo sổ của từng tháng, không có Kho, không có VAT tự chọn, chưa có PDF và "Xem bản in"; các ô đó ẩn đi. Máy tính hiện đủ mọi dòng sẽ có trong file; điện thoại hiện từng tháng, từng lần trả và còn nợ, danh sách container thì xem trong file.
+4. Khi chọn nhiều tháng: VAT theo sổ của từng tháng, không có Kho, không có VAT tự chọn, không có Kèm số dư (số dư đã ở đầu trang); các ô đó ẩn đi. "Xem bản in" và PDF là đúng nội dung file Excel trên A4 ngang, dài thì sang trang. Máy tính hiện đủ mọi dòng sẽ có trong file; điện thoại hiện từng tháng, từng lần trả và còn nợ, danh sách container thì xem trong file hoặc PDF.
 5. Cột phí nào không tháng nào có số thì không in (mẫu một tháng vẫn in đủ bảy cột, [DEBIT-NOTE-04](debit-note-04.md)).
 6. Tổng trong file là công thức, sửa một ô thì tổng tự tính lại.
 7. Không nhớ lựa chọn nhiều tháng: mở hộp luôn là một tháng.
@@ -27,7 +27,7 @@ Người xuất vẫn tự ghép bảng nhiều tháng trên Google Sheet vì we
 
 ## Ngày / nguồn
 
-25/12/2026, người dùng, chat. Xem hai bản phác Excel (A một trang, B mỗi tháng một tab), Claude đề xuất A; người dùng trả lời "Mẫu một trang".
+25/12/2026, người dùng, chat. Xem hai bản phác Excel (A một trang, B mỗi tháng một tab), Claude đề xuất A; người dùng trả lời "Mẫu một trang". Cùng ngày xem bản đã code: "ko có bản in xem thử hả", nên có thêm Xem bản in và PDF.
 
 ## Hiệu lực và giới hạn
 

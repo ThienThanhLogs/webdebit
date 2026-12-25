@@ -89,6 +89,12 @@ const DebitNoteNhieuThang = (() => {
       docs };
   }
 
+  // Các dòng của bảng tháng, chung cho file Excel và bản in: nợ đầu, từng tháng, điều chỉnh (chỉ khi khác 0).
+  const OPENING = 'Opening balance · 期初余额', ADJUSTMENTS = 'Adjustments · 本期调整';
+  /** @param {any} doc @returns {{ label: string, amount: bigint, month?: any }[]} */
+  const lines = doc => [...(doc.opening ? [{ label: OPENING, amount: doc.opening }] : []), ...doc.months.map(month => ({ label: month.label, month, amount: month.total.amount })),
+    ...(doc.adjustments ? [{ label: ADJUSTMENTS, amount: doc.adjustments }] : [])];
+
   // ---- Kiểm trước khi xuất ----
   /** Các câu chặn, rỗng là được xuất: phép kiểm của từng tháng (mẫu v4), rồi hai phép của file nhiều tháng. @param {any} doc */
   function checks(doc) {
@@ -103,6 +109,6 @@ const DebitNoteNhieuThang = (() => {
     if (left !== doc.outstanding) out.push({ level: 'block', text: `Nợ đầu + các tháng − đã trả = ${v4.money(left)}, sổ ghi còn nợ ${v4.money(doc.outstanding)}.` });
     return out;
   }
-  return { fromLedger, checks, firstOwing, paymentsOf };
+  return { fromLedger, checks, firstOwing, paymentsOf, lines, OPENING, ADJUSTMENTS };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThang;
