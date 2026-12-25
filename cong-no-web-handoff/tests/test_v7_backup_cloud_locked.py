@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import v7_backup_cloud_locked as locked  # noqa: E402  (sys.path đặt ở trên)
 
-KEY, SECRET = "a1" * 16, "b2" * 32
+FAKE_A, FAKE_B = "a1" * 16, "b2" * 32   # hai giá trị giả, chỉ để kiểm tool không in chúng ra
 CONF = f"""[global]
 repo1-type=posix
 repo1-path=/srv/pgbackrest
@@ -26,8 +26,8 @@ repo2-type=s3
 repo2-s3-bucket=kho-thu
 repo2-s3-endpoint=tai-khoan.example.test
 repo2-s3-region=auto
-repo2-s3-key={KEY}
-repo2-s3-key-secret={SECRET}
+repo2-s3-key={FAKE_A}
+repo2-s3-key-secret={FAKE_B}
 repo2-cipher-pass=mat%khau+co/dau==
 [main]
 pg1-path=/var/lib/postgresql/18/main
@@ -45,7 +45,7 @@ class FakeR2:
     def __call__(self, argv, *, input, **_):
         self.argv.append(argv)
         config = input.decode("ascii")
-        assert f'user = "{KEY}:{SECRET}"' in config and 'aws-sigv4 = "aws:amz:auto:s3"' in config
+        assert f'user = "{FAKE_A}:{FAKE_B}"' in config and 'aws-sigv4 = "aws:amz:auto:s3"' in config
         key = re.search(r'^url = "https://tai-khoan\.example\.test/kho-thu/(.+)"$', config, re.M)[1]
         if re.search(r"^head$", config, re.M):
             data = self.files.get(key)
@@ -89,8 +89,8 @@ class LockedCopyTests(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(err):
             code = locked.main(["--outbox", str(self.outbox), "--config", str(self.conf)], run=r2)
         for text in (out.getvalue(), err.getvalue(), *(part for argv in r2.argv for part in argv)):
-            self.assertNotIn(KEY, text)
-            self.assertNotIn(SECRET, text)
+            self.assertNotIn(FAKE_A, text)
+            self.assertNotIn(FAKE_B, text)
         return code, out.getvalue(), err.getvalue()
 
     def test_newest_data_and_config_go_up_with_their_checksums(self):
@@ -143,7 +143,7 @@ class LockedCopyTests(unittest.TestCase):
         self.assertIn("curl lỗi 6", err)
 
     def test_bad_config_names_the_setting_never_its_value(self):
-        for text, expected in ((CONF.replace(SECRET, SECRET + '"\nurl'), "không đọc được"), (CONF.replace(SECRET, SECRET + '"'), "key-secret"),
+        for text, expected in ((CONF.replace(FAKE_B, FAKE_B + '"\nurl'), "không đọc được"), (CONF.replace(FAKE_B, FAKE_B + '"'), "key-secret"),
                                (CONF.replace("repo2-type=s3", "repo2-type=posix"), "đúng một kho s3"), ("", "không đọc được")):
             with self.subTest(expected=expected):
                 self.conf.write_text(text, encoding="utf-8")
