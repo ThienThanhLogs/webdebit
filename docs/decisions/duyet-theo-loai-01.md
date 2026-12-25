@@ -17,7 +17,6 @@ Người dùng không xem hết mọi thay đổi trước khi lên web. Ai cho 
 2. **Người dùng nói bỏ một sửa nhỏ thì hoàn lại ngay** bằng PR revert, bàn sau. Sửa nhỏ vẫn gom vào một PR mỗi phiên.
 3. **Mọi PR đổi mã tiền phải được một phiên riêng review, dù thuộc loại nào**, kể cả khi gọi là chỉ đổi giao diện. Mã tiền là mã lưu, tính, xuất hay trả lời một số tiền, hoặc đưa chuyến và tiền vào sổ nào; danh sách file ở [`scripts/review-tien.js`](../../scripts/review-tien.js).
 4. **GitHub chặn, không chỉ dặn.** Phiên review ghi dấu lên đúng bản đã đọc (`node scripts/review-tien.js dat <PR> <SHA>`). Job `review-tien` ở hàng đợi merge không cho PR đổi mã tiền đi qua khi chưa có dấu, dấu ghi còn lỗi, hoặc mã tiền đã đổi sau bản được đọc. Gộp `main` vào nhánh thì dấu vẫn còn.
-5. **Tối đa ba việc mới đang code cùng lúc**, tính mọi phiên. Đủ ba thì việc kế tiếp vào cột Sắp làm, vẫn bàn được; lỗi tiền và sửa nhỏ không tính. Người dùng nói làm luôn thì làm. Đây là giới hạn số việc dở, không phải đóng băng tính năng.
 
 ## Sửa phạm vi quyết định khác
 
@@ -27,7 +26,7 @@ Người dùng không xem hết mọi thay đổi trước khi lên web. Ai cho 
 
 ## Ngày / nguồn
 
-25/12/2026, người dùng, chat. Người dùng: "current process is bottleneck i think, i cant review all". Claude đưa hai bản: A duyệt theo loại, B một giờ xem cố định mỗi ngày. Người dùng: "A is ok, moreover i need a better flow for claude to work also". Bảng và hai điều kiện (GitHub chặn trước khi bỏ bước chờ, tối đa ba việc mới) nằm trong bản A người dùng đã xem; cách nhận mã tiền, cách ghi dấu và mục 1 là chi tiết Claude viết.
+25/12/2026, người dùng, chat. Người dùng: "current process is bottleneck i think, i cant review all". Claude đưa hai bản: A duyệt theo loại, B một giờ xem cố định mỗi ngày. Người dùng: "A is ok, moreover i need a better flow for claude to work also". Bảng và điều kiện GitHub chặn trước khi bỏ bước chờ nằm trong bản A người dùng đã xem. Bản đó còn đề xuất tối đa ba việc mới đang code cùng lúc; cùng ngày người dùng nói không chạy ít phiên hơn được ("cant run fewer session") nên bỏ; cách nhận mã tiền, cách ghi dấu và mục 1 là chi tiết Claude viết.
 
 Bằng chứng, đo từ PR đã merge:
 

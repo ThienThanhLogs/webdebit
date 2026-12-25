@@ -24,7 +24,7 @@ Dừng giữa chừng thì `dung`, ghi lý do và điều kiện làm lại. Có
 
 1. **Lỗi tiền** luôn đi trước. Thấy mà chưa sửa ngay thì gõ thẻ tên bắt đầu bằng `Lỗi tiền:` ngay lúc thấy, không đợi có PR; cách sửa theo [SUA-LOI-01](../docs/decisions/sua-loi-01.md).
 2. **Sửa nhỏ:** lỗi rõ, yêu cầu đã cụ thể. Làm luôn theo quy trình rút gọn.
-3. **Việc mới:** đủ năm bước. So mức ảnh hưởng, tần suất, bằng chứng và công sức; chưa chắc có giá trị thì ở lại bước Vấn đề, không tự gán điểm khi chưa có số. Tối đa ba việc mới đang code cùng lúc; đủ ba thì việc kế tiếp chờ ở Sắp làm, vẫn bàn được.
+3. **Việc mới:** đủ năm bước. So mức ảnh hưởng, tần suất, bằng chứng và công sức; chưa chắc có giá trị thì ở lại bước Vấn đề, không tự gán điểm khi chưa có số.
 
 Ai cho qua trước khi merge ở từng làn: [DUYET-THEO-LOAI-01](../docs/decisions/duyet-theo-loai-01.md). Việc người dùng đã tạm dừng thì chờ giao lại.
 
