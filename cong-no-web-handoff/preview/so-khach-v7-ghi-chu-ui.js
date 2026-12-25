@@ -155,8 +155,9 @@
     const items = [{ label: has ? 'Sửa ghi chú' : 'Thêm ghi chú', icon: 'edit', act: 'note', run: () => openNote(key, field) }];
     if (has) items.push({ label: 'Xóa ghi chú', icon: 'trash', act: 'note-clear', run: api.tracked(async () => { openNote(key, field); await save('', true); }) });
     for (const [other] of notesAt(row, field)) if (other !== field) items.push({ label: `Sửa ghi chú ${nameOf(other)}`, icon: 'edit', act: 'note-hidden', run: () => openNote(key, other) });
+    const vat = field === 'vat_vnd' ? ctx.rowVatItem(key) : null;   // VAT-MOT-CHUYEN-01: việc của ô VAT đứng trên ghi chú
     focusCell(cellOf(key, field));   // Esc ở menu thì về ô này
-    CongNoMenu.open({ name: `Ô ${nameOf(field)}, ${contOf(row)}`, opener: () => cellOf(key, field), fromCell: true, align, groups: [{ items }] });
+    CongNoMenu.open({ name: `Ô ${nameOf(field)}, ${contOf(row)}`, opener: () => cellOf(key, field), fromCell: true, align, groups: [...(vat ? [{ items: [vat] }] : []), { items }] });
   }
   const picksText = cell => { const picked = window.getSelection(); return !picked.isCollapsed && picked.containsNode(cell, true); };
   // Bấm chuột trái một cái là ô đã mở để sửa, nên người dùng thấy mình mới "đứng ở ô". Chưa gõ gì (chữ còn như lúc mở) thì chuột phải vẫn là

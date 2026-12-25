@@ -5,7 +5,7 @@
  * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
   'use strict';
-  const { root, model, escape } = ctx;
+  const { root, api, model, escape, showNotice } = ctx;
   const picked = new Set();   // dòng đang tích: "trip:12", "legacy:5", "adjustment:3", theo thứ tự tích
   const DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   const TRASH = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -47,6 +47,23 @@
     if (toolbar) toolbar.append(bar); else root.querySelector('.book-head')?.after(bar);
   }
 
+  // VAT-MOT-CHUYEN-01: bỏ hay tính lại VAT của riêng một chuyến; chung cho menu ⋯ và menu chuột phải ở ô VAT. null: dòng không có gì để bỏ
+  // (tháng không VAT, chuyến chờ kiểm, máy chủ chưa có phần này).
+  function rowVatItem(key) {
+    const [kind, id] = splitKey(key), web = kind === 'trip';
+    const row = (web ? ctx.snapshot?.trips : kind === 'legacy' ? ctx.snapshot?.legacy_rows : null)?.find(item => String(item.id) === id);
+    if (!row || !Object.hasOwn(row, 'vat_skip') || (web ? row.status !== 'confirmed' : row.kind !== 'trip')) return null;
+    const set = model.vatAt(ctx.snapshot.vat, String(row.month ?? '').slice(0, 7));
+    if (!row.vat_skip && !set.price && !set.other && !set.except.length) return null;
+    const fields = { target: { [web ? 'trip_id' : 'legacy_row_id']: Number(id) }, skip: !row.vat_skip };
+    const label = `${fields.skip ? 'lệnh bỏ' : 'lệnh tính lại'} VAT của ${(row.current ?? row).container || 'phí lẻ'}`;
+    return { label: fields.skip ? 'Không tính VAT chuyến này' : 'Tính lại VAT chuyến này', icon: fields.skip ? 'void' : 'plus', act: 'row-vat',
+      run: api.tracked(async () => {
+        try { await api.quick('rowVat', fields, { patch: data => model.patchRowVat(data, fields), label }); }
+        catch (error) { showNotice(error.message); }   // hàng đợi không nhận (còn lệnh chưa rõ kết quả, đang ghi giá đã dán)
+      }) };
+  }
+
   // ---- Danh sách việc của một dòng: việc thêm, sửa trước; việc làm mất dòng khỏi tổng ở nhóm cuối ----
   function menuGroups(button) {
     const items = menuItems(button);
@@ -69,6 +86,8 @@
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', icon: 'plus', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    const vat = rowVatItem(key);
+    if (vat) items.push(vat);
     // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js).
     if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', icon: 'edit', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
@@ -101,5 +120,5 @@
   };
   // Còn dòng tích hoặc menu đang mở (của dòng hay của cột phí): tạm dừng tự tải lại sổ.
   ctx.busyChecks.push(() => picked.size > 0 || CongNoMenu.isOpen());
-  Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear });
+  Object.assign(ctx, { rowPick, rowMore, rowPicks, rowPicksClear, rowVatItem });
 };
