@@ -2,7 +2,7 @@
  * specs/mo-so-nhanh-04.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { now, withPage, settled } = require('./so-khach-v7-browser-world');
+const { now, reload, withPage, settled } = require('./so-khach-v7-browser-world');
 
 // Đếm số lần #app được dựng lại cả sổ (gán innerHTML có .ledger-book), cài trước khi trang chạy.
 function countPaints() {
@@ -70,7 +70,8 @@ test('Ảnh, trạng thái giá, danh mục phí đọc song song với sổ: v�
 test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một lần ở khung hình kế', async () => {
   let release;
   await withPage(async ({ page }) => {
-    await settled(page);   // danh sách khách về sau sổ thì đã vẽ lại: đếm từ đây
+    // Chỉ còn ba lượt đọc phụ đang giữ, tức danh sách khách về sau sổ thì đã vẽ lại: đếm từ đây.
+    await page.waitForFunction(count => window.SoKhachV7Api.busyCount() === count, AUX.length);
     const before = await paints(page);
     // install() một mình vẫn để khung hình chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): ba phản hồi về lệch nhau 10–20 ms
     // là sổ vẽ hai lần. pauseAt mới dừng hẳn (ở một giờ phía trước, pauseAt không lùi giờ): khung hình chỉ chạy ở runFor, nên ba
@@ -85,6 +86,7 @@ test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một l�
     await auxShown(page);
   }, world => {
     withAuxData(world);
+    world.holdsReads = true;
     world.beforeOpen = async page => {
       await page.addInitScript(countPaints);
       await page.addInitScript(countAuxReads, AUX);
@@ -98,6 +100,16 @@ test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một l�
     };
   });
 });
+
+// Lần vẽ của dữ liệu phụ về muộn chen giữa cú bấm và phép đo thì công thức vừa mở đóng lại: job đêm Windows đỏ 1/10 lượt, 24/12/2026.
+test('Mở sổ hay tải lại trong test: chỉ trả về khi dữ liệu phụ về muộn đã vẽ', async () => withPage(async ({ page }) => {
+  await auxShown(page);
+  await reload(page);
+  await auxShown(page);
+}, world => {
+  withAuxData(world);
+  world.beforeOpen = page => page.route(isPath(AUX), async route => { await delay(300); await route.continue(); });
+}));
 
 test('Cột tính theo bề ngang vùng sổ ngay lần dựng đầu: cộng đủ bề ngang, mọi bảng cùng cột', async () => withPage(async ({ page }) => {
   await settled(page);

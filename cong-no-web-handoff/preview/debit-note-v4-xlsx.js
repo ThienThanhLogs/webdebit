@@ -55,27 +55,31 @@ const DebitNoteV4Xlsx = (() => {
   for (const key of ['no', 'container', 'text', 'date', 'money', 'memo']) {
     for (const name of [key, `${key}End`]) XF[`${name}Extra`] = XF[name].map((value, index) => index === 2 ? 'extra' : value);
   }
-  const FONT_KEYS = Object.keys(FONTS), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(XF);
-  const S = Object.fromEntries(XF_KEYS.map((key, index) => [key, index]));
-  const fontXml = ([size, color, bold]) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><name val="${FONT}"/></font>`;
-  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  // Bảng kiểu của một file: `index` là số của từng kiểu ô, `xml` là styles.xml. File nhiều tháng thêm phông và kiểu riêng vào cuối.
+  function styleBook(fonts, xf) {
+    const FONT_KEYS = Object.keys(fonts), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(xf);
+    const fontXml = ([size, color, bold]) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><name val="${FONT}"/></font>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="${FMT.money}" formatCode="#,##0;(#,##0);&quot;–&quot;"/><numFmt numFmtId="${FMT.date}" formatCode="[$-409]dd mmm yyyy"/></numFmts>
-<fonts count="${FONT_KEYS.length}">${FONT_KEYS.map(key => fontXml(FONTS[key])).join('')}</fonts>
+<fonts count="${FONT_KEYS.length}">${FONT_KEYS.map(key => fontXml(fonts[key])).join('')}</fonts>
 <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${NAVY}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${HEAD}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${EXTRA}"/></patternFill></fill></fills>
 <borders count="${BORDER_KEYS.length}">${BORDER_KEYS.map(key => `<border>${BORDERS[key]}</border>`).join('')}</borders>
 <cellStyleXfs count="1"><xf/></cellStyleXfs>
 <cellXfs count="${XF_KEYS.length}">${XF_KEYS.map(key => {
-    const [font, border = 'none', fill = 'none', fmt = 0, horizontal, vertical, wrap, indent] = XF[key];
-    const align = horizontal || vertical || wrap ? `<alignment${horizontal ? ` horizontal="${horizontal}"` : ''}${vertical ? ` vertical="${vertical}"` : ''}${wrap ? ' wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}/>` : '';
-    return `<xf numFmtId="${fmt}" fontId="${FONT_KEYS.indexOf(font)}" fillId="${FILLS[fill]}" borderId="${BORDER_KEYS.indexOf(border)}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
-  }).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const [font, border = 'none', fill = 'none', fmt = 0, horizontal, vertical, wrap, indent] = xf[key];
+      const align = horizontal || vertical || wrap ? `<alignment${horizontal ? ` horizontal="${horizontal}"` : ''}${vertical ? ` vertical="${vertical}"` : ''}${wrap ? ' wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}/>` : '';
+      return `<xf numFmtId="${fmt}" fontId="${FONT_KEYS.indexOf(font)}" fillId="${FILLS[fill]}" borderId="${BORDER_KEYS.indexOf(border)}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
+    }).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return { index: Object.fromEntries(XF_KEYS.map((key, index) => [key, index])), xml: styles };
+  }
+  const { index: S, xml: STYLES } = styleBook(FONTS, XF);
   // Một đoạn chữ trong ô nhiều kiểu (chữ Anh đậm, chữ Trung thường) — như trang mẫu.
   const run = (text, [size, color, bold]) => `<r><rPr>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><rFont val="${FONT}"/></rPr><t xml:space="preserve">${xml(text)}</t></r>`;
 
   // ---- Lưới ô: ô ghi theo (hàng, cột), xuất theo thứ tự; gộp ô kèm kiểu cho mọi ô trong vùng gộp (để kẻ liền). ----
-  function grid() {
-    const rows = new Map(), heights = new Map(), merges = [];
+  function grid(S) {
+    const rows = new Map(), heights = new Map(), levels = new Map(), merges = [];
     const ref = (r, c) => `${colName(c)}${r}`;
     const put = (r, c, inner) => { if (!rows.has(r)) rows.set(r, new Map()); rows.get(r).set(c, inner); };
     const cell = {
@@ -83,6 +87,8 @@ const DebitNoteV4Xlsx = (() => {
       text: (r, c, value, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`),
       rich: (r, c, runs, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}" t="inlineStr"><is>${runs.join('')}</is></c>`),
       num: (r, c, value, style) => value === null || value === undefined ? cell.blank(r, c, style) : put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><v>${value.toString()}</v></c>`),
+      // Công thức kèm số đã tính: trình xem không tính lại (Zalo, điện thoại) vẫn thấy đúng số.
+      sum: (r, c, formula, value, style) => put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><f>${xml(formula)}</f><v>${value.toString()}</v></c>`),
       date: (r, c, iso, style) => base.serial(iso) === null ? cell.blank(r, c, style) : put(r, c, `<c r="${ref(r, c)}" s="${S[style]}"><v>${base.serial(iso)}</v></c>`),
     };
     // Vùng c1..c2 trên một hàng: ô đầu mang nội dung, các ô sau trống cùng kiểu; gộp khi nhiều hơn một ô.
@@ -92,9 +98,9 @@ const DebitNoteV4Xlsx = (() => {
       if (c2 > c1) merges.push(`${ref(r, c1)}:${ref(r, c2)}`);
     };
     const height = (r, value) => heights.set(r, value);
-    const sheetData = () => [...rows.keys()].sort((a, b) => a - b).map(r => `<row r="${r}"${heights.has(r) ? ` ht="${heights.get(r)}" customHeight="1"` : ''}>`
+    const sheetData = () => [...rows.keys()].sort((a, b) => a - b).map(r => `<row r="${r}"${heights.has(r) ? ` ht="${heights.get(r)}" customHeight="1"` : ''}${levels.has(r) ? ` outlineLevel="${levels.get(r)}"` : ''}>`
       + `${[...rows.get(r).keys()].sort((a, b) => a - b).map(c => rows.get(r).get(c)).join('')}</row>`).join('');
-    return { cell, span, height, merges, sheetData, last: () => Math.max(...rows.keys()) };
+    return { cell, span, height, merges, sheetData, level: (r, value) => levels.set(r, value), last: () => Math.max(...rows.keys()) };
   }
 
   // Hai khối cạnh nhau như trang mẫu: khối trái từ cột A, khối phải đếm cột từ mép phải vào (fromRight). Đủ cột (từ 11) thì tên
@@ -133,14 +139,18 @@ const DebitNoteV4Xlsx = (() => {
   function plan(doc) {
     const wide = planAt(doc, false);
     const { cols, ...lay } = totalOf(wide.cols) <= PAGE_UNITS ? wide : planAt(doc, true);
+    return { cols: spread(doc, cols), ...lay };
+  }
+  function spread(doc, cols) {
     const at = key => textColumns(doc).findIndex(column => column[0] === key);
     // Chỗ còn thiếu tới bề rộng trang cho Shipper (hay Vessel); có Consignee thì hai cột chia đôi (CONSIGNEE-01).
     const spare = Math.max(0, PAGE_UNITS - totalOf(cols));
     cols[at(doc.vessel ? 'vessel' : 'shipper')] += doc.consignee ? Math.ceil(spare / 2) : spare;
     if (doc.consignee) cols[at('consignee')] += Math.floor(spare / 2);
-    return { cols, ...lay };
+    return cols;
   }
-  function planAt(doc, compact) {
+  // Bề rộng các cột của bảng container (cột chữ, cột tiền, Amount).
+  function tableCols(doc, compact) {
     const texts = textColumns(doc), cols = texts.map(([key, en, , min]) => Math.max(compact && key === 'shipper' ? 0 : min, Math.ceil(headUnits(en) + 1)));
     const trips = doc.rows.filter(row => !row.feeOnly), fit = (key, width) => {
       const at = texts.findIndex(column => column[0] === key);
@@ -161,7 +171,10 @@ const DebitNoteV4Xlsx = (() => {
     for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => core.cellValue(row, column.code)), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
       core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
-
+    return cols;
+  }
+  function planAt(doc, compact) {
+    const cols = tableCols(doc, compact);
     const last = cols.length - 1, side = cols.length >= 11, leftField = side ? 2 : 0, leftValue = side ? 4 : 2, first = side ? 6 : 5;
     const block = (names, mins) => {
       const needs = side ? [longest(names, FONTS.section[0], true), ...mins] : mins, parts = fromRight(cols, needs, first);
@@ -181,18 +194,13 @@ const DebitNoteV4Xlsx = (() => {
   }
   const widths = doc => plan(doc).cols;
 
-  function sheet(doc) {
-    const g = grid(), { cell, span } = g;
-    const { cols, last, side, leftField, leftValue, payEnd, document, status: statusParts } = plan(doc), amountCol = last;
-    const c = doc.company, cust = doc.customer, p = doc.payment, a = doc.account ?? {};
-    const width = (from, to) => totalOf(cols.slice(from, to + 1));
-
-    // Thanh navy 6px, đầu trang, kẻ navy 2px.
+  // Đầu trang: thanh navy 6px, tên công ty | tiêu đề, dòng liên hệ, kẻ navy 2px (hàng 1–6).
+  function topOf(g, cols, c, titleText) {
+    const { cell, span } = g, last = cols.length - 1, width = (from, to) => totalOf(cols.slice(from, to + 1));
     for (let col = 0; col <= last; col++) cell.blank(1, col, 'band');
     g.height(1, 4.5); g.height(2, 12);
     // Tiêu đề "DEBIT-<tên sổ>-<tháng>" như bản in, cùng chữ với tên công ty (27/11/2026). Ô tiêu đề lùi trái tới khi đủ chỗ
     // cho chữ nhưng chừa đủ tên công ty.
-    const titleText = `DEBIT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`;
     const titleNeed = units(titleText, FONTS.company[0], true) + 1, companyNeed = units(shown(c.name, 'Company name'), FONTS.company[0], true) + 1;
     let titleFrom = last - 4;
     while (titleFrom > 1 && width(titleFrom, last) < titleNeed && width(0, titleFrom - 2) >= companyNeed) titleFrom--;
@@ -204,6 +212,48 @@ const DebitNoteV4Xlsx = (() => {
     g.height(4, 15);
     for (let col = 0; col <= last; col++) cell.blank(5, col, 'rule');
     g.height(5, 8); g.height(6, 12);
+  }
+  // Tên và địa chỉ của BILL TO, ngắt sẵn thành các hàng vừa `room`: hàng tên là các đoạn chữ (Latin đậm, chữ Hán thường), hàng địa chỉ là chuỗi.
+  function billLines(cust, room) {
+    const wrap = tokens => tokens.reduce((list, token) => {
+      const line = list.at(-1);
+      if (line.length && units([...line.map(item => item.text), token.text].join(' '), 10, token.bold) > room) list.push([token]); else line.push(token);
+      return list;
+    }, [[]]);
+    const tokens = (text, bold) => String(text).split(/\s+/).filter(Boolean).map(word => ({ text: word, bold }));
+    return [...wrap([...tokens(shown(cust.nameEn, 'Customer name'), true), ...tokens(cust.nameZh ?? '', false)])
+      .map(line => line.map((token, index) => run(`${index ? ' ' : ''}${token.text}`, token.bold ? FONTS.bold : FONTS.body))),
+    ...wrap(tokens(shown(cust.legal, 'Customer legal name & address'), false)).map(line => line.map(token => token.text).join(' '))];
+  }
+  // Hàng tên cột của bảng container, và một hàng chuyến (`end`: hàng cuối, không kẻ dưới).
+  function headRow(g, doc, cols, r) {
+    const texts = textColumns(doc), fee = texts.length;
+    const heads = [...texts.map(column => [column[1], column[2]]), ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
+    heads.forEach(([en, cn], col) => g.cell.rich(r, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= fee ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
+    // Hàng tiêu đề cao theo cột nhiều dòng nhất: tên Anh một hoặc hai dòng, tên Trung cũng vậy.
+    const lines = ([en, cn], col) => (headUnits(en) > cols[col] ? 2 : 1) + (cnUnits(cn) > cols[col] ? 2 : 1);
+    g.height(r, 12 * Math.max(...heads.map(lines)) + 6);
+  }
+  function tripRow(g, doc, r, item, end) {
+    const { cell } = g, texts = textColumns(doc), fee = texts.length, tail = `${end ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
+    texts.forEach(([key], col) => {
+      if (key === 'no') cell.num(r, col, item.feeOnly ? null : item.no, `no${tail}`);
+      else if (key === 'container') cell.text(r, col, item.feeOnly ? core.extraLabel(item) : item.container, `container${tail}`);
+      else if (DATES.includes(key)) cell.date(r, col, item[key], `date${tail}`);
+      else if (item.feeOnly) cell.blank(r, col, `text${tail}`);
+      else cell.text(r, col, PLACES.includes(key) ? placeText(doc, item[key]) : item[key] ?? '', `text${tail}`);
+    });
+    doc.columns.forEach((column, k) => cell.num(r, fee + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${tail}`));
+    cell.num(r, fee + doc.columns.length, item.amount, `money${tail}`);
+    g.height(r, 18);
+  }
+  function sheet(doc) {
+    const g = grid(S), { cell, span } = g;
+    const { cols, last, side, leftField, leftValue, payEnd, document, status: statusParts } = plan(doc), amountCol = last;
+    const c = doc.company, cust = doc.customer, p = doc.payment, a = doc.account ?? {};
+    const width = (from, to) => totalOf(cols.slice(from, to + 1));
+
+    topOf(g, cols, c, `DEBIT-${doc.book.toUpperCase()}-${doc.monthShort.toUpperCase()}`);
 
     // Khối có tên ở bên (side, trong các cột from..nameTo) hoặc ở hàng trên; trả về hàng bắt đầu ghi các dòng của khối.
     const blockStart = (row, from, nameTo, to, en, cn) => {
@@ -226,24 +276,10 @@ const DebitNoteV4Xlsx = (() => {
     const billRow = blockStart(row, 0, 1, billEnd, 'BILL TO', '客户'), docRow = blockStart(row, docFrom, document[0][1], last, 'DOCUMENT', '单据信息');
     // Tên và địa chỉ dài tự ngắt thành nhiều hàng cùng cao 15pt (không dùng ô xuống dòng): hàng của khối DOCUMENT bên cạnh
     // không bị kéo cao theo. Tên: phần Latin đậm, phần chữ Hán thường.
-    const room = width(leftField, billEnd);
-    const wrap = tokens => tokens.reduce((list, token) => {
-      const line = list.at(-1);
-      if (line.length && units([...line.map(item => item.text), token.text].join(' '), 10, token.bold) > room) list.push([token]); else line.push(token);
-      return list;
-    }, [[]]);
-    const tokens = (text, bold) => String(text).split(/\s+/).filter(Boolean).map(word => ({ text: word, bold }));
-    const nameLines = wrap([...tokens(shown(cust.nameEn, 'Customer name'), true), ...tokens(cust.nameZh ?? '', false)]);
-    const legalLines = wrap(tokens(shown(cust.legal, 'Customer legal name & address'), false));
     let at = billRow;
-    for (const line of nameLines) {
-      const runs = line.map((token, index) => run(`${index ? ' ' : ''}${token.text}`, token.bold ? FONTS.bold : FONTS.body));
+    for (const runs of billLines(cust, width(leftField, billEnd))) {
       const r = at++;
-      span(r, leftField, billEnd, col => cell.rich(r, col, runs, 'value'), 'value');
-    }
-    for (const line of legalLines) {
-      const r = at++;
-      span(r, leftField, billEnd, col => cell.text(r, col, line.map(token => token.text).join(' '), 'value'), 'value');
+      span(r, leftField, billEnd, col => (typeof runs === 'string' ? cell.text(r, col, runs, 'value') : cell.rich(r, col, runs, 'value')), 'value');
     }
     const docRows = [['Debit Note No. 账单号', col => cell.text(docRow, col, shown(doc.number, 'Debit note no.'), 'valueBold'), 'valueBold'],
       ['Issue Date 开单日期', col => doc.issueDate ? cell.date(docRow + 1, col, doc.issueDate, 'valueDate') : cell.text(docRow + 1, col, '[Issue date]', 'value'), doc.issueDate ? 'valueDate' : 'value'],
@@ -254,26 +290,9 @@ const DebitNoteV4Xlsx = (() => {
     g.height(row - 1, 12);
 
     // Bảng container: tiêu đề hai dòng (Anh đậm, Trung thường), không gộp ô.
-    const header = row;
-    const texts = textColumns(doc), fee = texts.length;
-    const heads = [...texts.map(column => [column[1], column[2]]), ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
-    heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= fee ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
-    // Hàng tiêu đề cao theo cột nhiều dòng nhất: tên Anh một hoặc hai dòng, tên Trung cũng vậy.
-    const lines = ([en, cn], col) => (headUnits(en) > cols[col] ? 2 : 1) + (cnUnits(cn) > cols[col] ? 2 : 1);
-    g.height(header, 12 * Math.max(...heads.map(lines)) + 6);
-    doc.rows.forEach((item, index) => {
-      const r = header + 1 + index, end = `${index === doc.rows.length - 1 ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
-      texts.forEach(([key], col) => {
-        if (key === 'no') cell.num(r, col, item.feeOnly ? null : item.no, `no${end}`);
-        else if (key === 'container') cell.text(r, col, item.feeOnly ? core.extraLabel(item) : item.container, `container${end}`);
-        else if (DATES.includes(key)) cell.date(r, col, item[key], `date${end}`);
-        else if (item.feeOnly) cell.blank(r, col, `text${end}`);
-        else cell.text(r, col, PLACES.includes(key) ? placeText(doc, item[key]) : item[key] ?? '', `text${end}`);
-      });
-      doc.columns.forEach((column, k) => cell.num(r, fee + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${end}`));
-      cell.num(r, amountCol, item.amount, `money${end}`);
-      g.height(r, 18);
-    });
+    const header = row, fee = textColumns(doc).length;
+    headRow(g, doc, cols, header);
+    doc.rows.forEach((item, index) => tripRow(g, doc, header + 1 + index, item, index === doc.rows.length - 1));
     const total = header + doc.rows.length + 1;
     span(total, 0, fee - 1, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
     doc.columns.forEach((column, k) => cell.num(total, fee + k, doc.total.cells[column.code], column.memo ? 'totalMemo' : 'totalMoney'));
@@ -332,23 +351,30 @@ const DebitNoteV4Xlsx = (() => {
     span(foot, last - 1, last, col => cell.blank(foot, col, 'footerRight'), 'footerRight');
     g.height(foot, 18);
 
-    return { lastRow: foot, header, lastData: total - 1, amountCol, xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    return { lastRow: foot, header, lastData: total - 1, amountCol, xml: worksheet(g, cols) };
+  }
+
+  // Trang tính quanh lưới ô: A4 ngang, vừa một trang ngang. `folds`: có hàng thu gọn được (dòng cộng ở trên); `links`: [ô, ô đích] trong cùng trang.
+  function worksheet(g, cols, { folds = false, links = [] } = {}) {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetPr>${folds ? '<outlinePr summaryBelow="0"/>' : ''}<pageSetUpPr fitToPage="1"/></sheetPr>
 <sheetViews><sheetView workbookViewId="0" showGridLines="0" zoomScale="90" zoomScaleNormal="90"/></sheetViews>
-<sheetFormatPr defaultRowHeight="15" customHeight="1"/>
+<sheetFormatPr defaultRowHeight="15" customHeight="1"${folds ? ' outlineLevelRow="1"' : ''}/>
 <cols>${cols.map((width, col) => `<col min="${col + 1}" max="${col + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${g.sheetData()}</sheetData>
 <mergeCells count="${g.merges.length}">${g.merges.map(range => `<mergeCell ref="${range}"/>`).join('')}</mergeCells>
-<printOptions horizontalCentered="1"/>
+${links.length ? `<hyperlinks>${links.map(([from, to]) => `<hyperlink ref="${from}" location="${xml(to)}"/>`).join('')}</hyperlinks>\n` : ''}<printOptions horizontalCentered="1"/>
 <pageMargins left="0.4" right="0.4" top="0.35" bottom="0.5" header="0.2" footer="0.25"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 <headerFooter><oddFooter>&amp;R&amp;"${FONT},Regular"&amp;9&amp;K5F6B7APage &amp;P of &amp;N</oddFooter></headerFooter>
-</worksheet>` };
+</worksheet>`;
   }
 
-  function files(doc) {
-    const out = sheet(doc), name = 'Debit Note', lastCol = colName(out.amountCol);
+  const files = doc => workbook('Debit Note', sheet(doc), STYLES);
+  // Các phần của file một trang tính. `out`: { xml, lastRow, header, amountCol } như sheet() trả.
+  function workbook(name, out, styles) {
+    const lastCol = colName(out.amountCol);
     return {
       '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
@@ -358,7 +384,7 @@ const DebitNoteV4Xlsx = (() => {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
       'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'${name}'!$A$1:$${lastCol}$${out.lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${name}'!$${out.header}:$${out.header}</definedName></definedNames></workbook>`,
-      'xl/styles.xml': STYLES,
+      'xl/styles.xml': styles,
       'xl/worksheets/sheet1.xml': out.xml,
     };
   }
@@ -366,8 +392,11 @@ const DebitNoteV4Xlsx = (() => {
   const xlsx = doc => base.zip(files(doc));
   // Tên file "Debit-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd Debit-HTH419-Nov): chữ không phải ASCII bỏ, khoảng trắng thành "-".
   // doc.book đã bỏ dấu (DebitNoteV4.latin); ở đây bỏ thêm chữ Hán và ký tự không hợp tên file.
-  const baseName = doc => `Debit-${doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach'}-${doc.monthShort}`
+  const bookSlug = doc => doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach';
+  const baseName = doc => `Debit-${bookSlug(doc)}-${doc.monthShort}`
     + (doc.originLabel ? `-${doc.originLabel.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'kho'}` : '');
-  return { xlsx, files, sheet, baseName, widths };
+  // `kit`: phần dựng dùng chung với file nhiều tháng (debit-note-nhieu-thang-xlsx.js).
+  const kit = { FONTS, XF, FMT, PAGE_UNITS, run, units, longest, totalOf, colName, styleBook, grid, tableCols, spread, textColumns, topOf, billLines, headRow, tripRow, worksheet, workbook, bookSlug };
+  return { xlsx, files, sheet, baseName, widths, kit };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
