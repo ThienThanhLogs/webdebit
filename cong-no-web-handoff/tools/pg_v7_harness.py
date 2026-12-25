@@ -18,7 +18,10 @@ from docker_exec_channel import run_docker_exec, run_kept_psql
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "specs" / "v7-backend" / "schema-draft.sql"
 FUNCTIONS = ROOT / "cong-no-web-handoff" / "tools" / "v7_backend_functions.sql"
-IMAGE = "postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
+# Cùng bản với PostgreSQL trên `hao` (`dpkg-query -W postgresql-18`); `hao` tự nâng bản vá ban đêm, Dependabot không thấy dòng
+# này. Đổi ảnh thì đổi cả v7_restore_drill.IMAGE và chạy lại v7_schema_snapshot.py.
+IMAGE = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+IMAGE_VERSION = IMAGE.split(":")[1].split("@")[0]
 DATABASE = "webdebit_v7_test"
 LABEL_TEST = "codex.test"
 LABEL_RUN = "codex.run"
@@ -472,7 +475,7 @@ def wait_ready(name: str) -> None:
 
 @contextmanager
 def disposable_database(report: dict, *, socket_dir: Path | None = None):
-    """Một container PostgreSQL 18.6 dùng một lần, nạp schema + hàm chuẩn + migration Sheet như `test_pg_v7_backend.py`.
+    """Một container PostgreSQL dùng một lần, nạp schema + hàm chuẩn + migration Sheet như `test_pg_v7_backend.py`.
 
     Cùng nhãn, mạng `none` và các bước kiểm danh tính container/volume; luôn dọn đúng container và volume của lượt
     chạy, kể cả khi thân `with` lỗi hay bị ngắt. Ghi `run_id`, `container_id`, `postgres_version`, `cleanup` vào `report`.

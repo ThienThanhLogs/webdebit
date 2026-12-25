@@ -3,6 +3,7 @@
 | Tài liệu | Dùng để |
 | --- | --- |
 | [Vận hành](van-hanh.md) | Đọc đầu tiên khi phải trông hệ thống: cái gì chạy ở đâu trên `hao`, ai biết khi nó dừng, cách dừng mọi máy ghi tiền |
+| [Bảo mật](bao-mat.md) | Giữ cái gì, trước ai, đang chặn bằng gì, rủi ro nào đã chấp nhận; đọc trước khi sửa đăng nhập, quyền, bot, triển khai hoặc review bảo mật |
 | [Sổ tay bảo trì](so-tay-bao-tri.md) | Cho người nhận dự án (bàn giao 29/11/2026), làm tiếp bằng tay hay bằng Claude Code: kiến trúc một trang, cách làm việc hay gặp, bẫy đã gặp, thứ ngoài repo phải xin chủ dự án |
 | [Ngày 1/12: tắt máy theo Sheet](tat-may-theo-sheet-ngay-1-12.md) | Đã chạy xong 1/12/2026, không chạy lại; giữ làm hồ sơ từng lệnh và cách lùi lại |
 | [Product Operating Model](../product/README.md) | Cách AI phát triển sản phẩm, nguồn chính thức, discovery, delivery và validation |

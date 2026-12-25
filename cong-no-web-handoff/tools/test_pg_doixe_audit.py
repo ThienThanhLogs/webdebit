@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Đội xe: sửa lỗi audit 23/11/2026 (DX-01, DX-03, DX-04, DX-06) trên PostgreSQL 18.6 dùng một lần.
+"""Đội xe: sửa lỗi audit 23/11/2026 (DX-01, DX-03, DX-04, DX-06) trên PostgreSQL dùng một lần.
 
 Dựng DB như harness V7, chạy sáu migration đội xe cũ rồi `2026-11-23-v7-doi-xe-sua-audit.sql` (lỗi giữa chừng thì quay lại; chạy
 lại được; không đổi bảng, quyền, hàm ngoài danh sách thay), nạp danh mục giả rồi gọi thật các hàm `doixe.*` như API. Kiểm:

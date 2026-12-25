@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Đường đọc qua pool psycopg trên PostgreSQL 18.6 dùng một lần (DOC-POOL-01, specs/doc-pool-01.md).
+"""Đường đọc qua pool psycopg trên PostgreSQL dùng một lần (DOC-POOL-01, specs/doc-pool-01.md).
 
 Sổ giả qua lệnh ghi thật. Mỗi hàm trong `v7_db_pool.POOL_READS`, với cả ba kiểu đầu giao dịch (thường, `consistent`,
 `read_only`), chạy qua adapter thật hai lần: một lần qua pool, một lần qua psql. Hai chữ trả về phải trùng từng byte, và lỗi phải

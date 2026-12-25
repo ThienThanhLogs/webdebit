@@ -1,4 +1,4 @@
-"""Rehearse V7 deployment in an owned PostgreSQL 18.6 container; never live DBs."""
+"""Rehearse V7 deployment in an owned PostgreSQL container; never live DBs."""
 from __future__ import annotations
 
 import argparse
@@ -14,6 +14,7 @@ import uuid
 from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
+from pg_v7_harness import IMAGE_VERSION
 from test_pg_v7_backend import (
     FUNCTIONS,
     IMAGE,
@@ -228,14 +229,14 @@ class Rehearsal:
         self.start()
         with self.step('preflight'):
             version = self.sql('SHOW server_version', 'postgres')
-            require(version.startswith('18.6'), 'wrong PostgreSQL version')
+            require(version.startswith(IMAGE_VERSION), 'wrong PostgreSQL version')
             require(self.sql('SHOW listen_addresses', 'postgres') == '', 'TCP enabled')
             require('/var/run/postgresql' in self.sql('SHOW unix_socket_directories', 'postgres'), 'socket missing')
             require(self.sql("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'v7_%' OR rolname LIKE 'sokhach_%'", 'postgres') == '0', 'V7 roles present')
             require(self.sql("SELECT count(*) FROM pg_database WHERE datname='" + DB + "'", 'postgres') == '0', 'V7 DB present')
-            require('18.6' in run(self.pg.psql_command() + ['--version']).stdout, 'psql major mismatch')
+            require(IMAGE_VERSION in run(self.pg.psql_command() + ['--version']).stdout, 'psql major mismatch')
             for program in ('pg_dump', 'pg_restore'):
-                require(b'18.6' in self.program(program, '--version'), 'client major mismatch')
+                require(IMAGE_VERSION.encode() in self.program(program, '--version'), 'client major mismatch')
             available = self.program('df', '-Pk', '/var/lib/postgresql').decode().splitlines()[-1].split()[3]
             size = self.sql("SELECT pg_database_size('webdebit_ledger')", 'postgres')
             require(int(available) * 1024 >= 3 * int(size), 'insufficient disk')
