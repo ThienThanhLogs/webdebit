@@ -77,7 +77,7 @@
       + `<div class="nd-rename"><input class="lpp-name-input" type="text" maxlength="200" placeholder="Tên loại, ví dụ Nâng hạ" aria-label="Tên loại mới" value="${esc(pending.name ?? '')}">`
       + `${kindSelect(pending.value ?? 'service', 'Tính chất loại mới')}</div>`
       + '<div class="nd-acts"><button type="button" class="nd-btn" data-act="cancel">Thôi</button><button type="button" class="nd-btn primary" data-act="add-confirm">Thêm</button></div>'
-      + `<p class="lpp-ask-note">Loại mới cộng vào cột Khác; muốn có cột thì bấm nút Thêm cột phí trên Sổ khách.</p>${error()}</div>`;
+      + `<p class="lpp-ask-note">Loại mới cộng vào cột Khác; muốn có cột thì bấm dấu + cạnh chữ Khác trên Sổ khách.</p>${error()}</div>`;
   }
   // Một dòng Lịch sử: đổi danh mục (trước → sau của dòng loại) hay đổi bộ cột (bộ trước → bộ sau).
   function eventText(event) {
@@ -187,7 +187,7 @@
     else if (act === 'cancel') { pending = null; draw(); }
     else if (act === 'save') save(row, type);
     else if (act === 'off-confirm') update(type.id, { command: 'set_fee_type_active', active: false }, `Đã ngừng dùng ${type.name} ở mọi sổ.`);
-    else if (act === 'on') update(type.id, { command: 'set_fee_type_active', active: true }, `Đã dùng lại ${type.name}. Muốn có cột thì bấm nút Thêm cột phí trên Sổ khách.`);
+    else if (act === 'on') update(type.id, { command: 'set_fee_type_active', active: true }, `Đã dùng lại ${type.name}. Muốn có cột thì bấm dấu + cạnh chữ Khác trên Sổ khách.`);
     else if (act === 'add-confirm') {
       const name = typed(row), kind = row.querySelector('.lpp-kind').value;
       Object.assign(pending, { name, value: kind });

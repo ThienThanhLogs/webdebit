@@ -270,8 +270,7 @@
     const feeToggle = !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}" aria-label="Hiện ${ctx.feeEmpty} cột phí trống" data-tip="${ctx.feeShowAll ? 'Ẩn' : 'Hiện'} ${ctx.feeEmpty} cột phí trống">`
         + `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M9.2 5v14M14.8 5v14"/></svg>${ctx.feeShowAll ? '' : `<i class="tool-badge" aria-hidden="true">${ctx.feeEmpty}</i>`}</button>`;
-    // COT-PHU-PHI-03: nút Thêm cột phí thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
-    const toolbar = `<div class="trip-toolbar">${heading}<div class="trip-view">${ctx.viewButtons()}</div><div class="trip-tools">${feeToggle}${ctx.feeColumnAdd?.() ?? ''}</div></div>`;
+    const toolbar = `<div class="trip-toolbar">${heading}<div class="trip-view">${ctx.viewButtons()}</div><div class="trip-tools">${feeToggle}</div></div>`;
     const noTrips = count || sheetRows.length || missingRows.length ? '' : `<tr class="no-trips"><td colspan="${columns.trip()}">Tháng ${Number(key.slice(5))} chưa có chuyến</td></tr>`;
     const body = `<tr class="month-pay"><td colspan="${columns.count()}">${payBlock(key, { legacy, receipts })}</td></tr><tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`

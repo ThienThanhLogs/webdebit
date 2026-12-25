@@ -489,12 +489,12 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "Áp dụng cho mọi sổ"; d�
   await headsAre(page, ['Neo', 'Khác']);
   await settled(page);
   assert.equal(await toastText(page), 'Đã ẩn cột Ghép ở mọi sổ. 500.000 đ của Ghép nay nằm trong cột Khác.');
-  assert.equal(await page.evaluate(() => document.activeElement?.className), 'fee-col-add', 'ẩn cột: tiêu điểm về + Cột phí');
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'fee-col-add', 'ẩn cột: tiêu điểm về dấu + cạnh cột Khác');
   assert.equal(await page.locator('td.fee-other.fee-col-lit[data-fee-target="trip:11"]').innerText(), '700.000');
-  // + Cột phí (COT-PHU-PHI-03): thêm cột cho sổ này. Loại có tiền trong tháng đứng đầu, nhiều tiền trước; loại hệ thống
-  // (Khác, Giảm trừ, Phụ phí ban đầu) không có.
+  // Dấu + cạnh chữ Khác (COT-PHI-CANH-KHAC-01): thêm cột cho sổ này. Loại đang có tiền trong cột Khác đứng trước, nhiều tiền trước; loại chưa
+  // có khoản nào là nút nhỏ; loại hệ thống (Khác, Giảm trừ, Phụ phí ban đầu) không có.
   await page.locator('.fee-col-add').click();
-  assert.deepEqual(await menuGroups(page), [['Thêm cột cho sổ này | Ở cột Khác', 'Ghép | 500.000 đ', 'Bảo hiểm | 200.000 đ', 'Điện'], MANAGE]);
+  assert.deepEqual(await menuGroups(page), [['Tách khỏi cột Khác', 'Ghép | 500.000 đ', 'Bảo hiểm | 200.000 đ'], ['Thêm cột trống', 'Điện', '+ Loại mới…']]);
   await pick(page, /Bảo hiểm/);
   await headsAre(page, ['Neo', 'Bảo hiểm', 'Khác']);
   await settled(page);
@@ -631,7 +631,7 @@ test('COT-PHU-PHI-02: menu cột đi bằng phím, Esc trả về tên cột; th
   // QUYEN-01: người dùng thường đổi được cột nhưng không có lối sang danh mục ở Quản trị.
   await page.evaluate(() => { document.documentElement.dataset.role = 'user'; });
   await page.locator('.fee-col-add').click();
-  assert.deepEqual(await menuGroups(page), [['Thêm cột cho sổ này', 'Bảo hiểm']]);
+  assert.deepEqual(await menuGroups(page), [['Thêm cột trống', 'Bảo hiểm', '+ Loại mới…']]);
 }, world => {
   world.feeColumns = [1, 2, 3];
   world.todayMonth = '2026-10-01';
@@ -931,7 +931,7 @@ test('khung phụ phí: gõ tên đã có (khác dấu, chữ hoa) thì chọn l
   assert.equal(feePosts(world)[0][1].fee_type_id, world.feeTypes.find(item => item.name === 'Bảo hiểm').id);
 }, twoOther));
 
-test('khung phụ phí và menu Thêm cột phí: còn số chưa lưu thì menu không mở, Enter lưu khoản chứ không thêm cột; lưu rồi thì menu mở như thường', async () => withPage(async ({ page, world }) => {
+test('khung phụ phí và dấu + Thêm cột phí: còn số chưa lưu thì menu không mở, Enter lưu khoản chứ không thêm cột; lưu rồi thì menu mở như thường', async () => withPage(async ({ page, world }) => {
   const drawer = page.locator('.fee-drawer'), menu = page.locator('.cn-menu'), add = page.locator('.fee-col-add');
   await other(page, 'trip:11').click();
   await page.keyboard.type('300000');
@@ -954,6 +954,99 @@ test('khung phụ phí và menu Thêm cột phí: còn số chưa lưu thì menu
   await other(page, 'trip:11').click();
   assert.equal(await drawer.locator('tbody tr').count(), 2);
 }, twoOther));
+
+// COT-PHI-CANH-KHAC-01.
+const addMenu = async page => { await page.locator('.fee-col-add').click(); await page.locator('.cn-menu').waitFor(); };
+test('COT-PHI-CANH-KHAC-01: dấu + nằm trong ô tên cột Khác, không đè chữ, không còn nút ở thanh bảng; menu mở ngay dưới, thẳng mép phải, nằm trong màn', async () => withPage(async ({ page }) => {
+  await page.locator('.fee-col-menu').first().waitFor();
+  assert.equal(await page.locator('.trip-toolbar .fee-col-add').count(), 0);
+  assert.equal(await page.locator('.ledger-head th .fee-col-add').count(), 1);
+  assert.equal(await page.locator('.fee-col-add').getAttribute('aria-label'), 'Thêm cột phí');
+  // Giãn chữ trên Windows để giống phông DejaVu (rộng hơn Segoe UI) của máy CI Ubuntu.
+  if (process.platform === 'win32') await page.addStyleTag({ content: '.ledger-head th.fee-h{letter-spacing:1px}' });
+  const head = await page.locator('.ledger-head th:has(.fee-col-add)').evaluate(th => {
+    const box = node => { const { left, right, top, bottom, width, height } = node.getBoundingClientRect(); return { left, right, top, bottom, width, height }; };
+    return { text: th.textContent, th: box(th), add: box(th.querySelector('.fee-col-add')), icon: box(th.querySelector('svg')), word: box(th.querySelector('span')), next: th.nextElementSibling?.textContent };
+  });
+  assert.equal(head.text, 'Khác');
+  assert.ok(head.add.left >= head.th.left && head.add.top >= head.th.top && head.add.bottom <= head.th.bottom + 0.5, JSON.stringify(head));
+  assert.ok(head.icon.right <= head.word.left, `dấu + đè chữ Khác: ${JSON.stringify(head)}`);
+  assert.ok(head.add.width >= 28 && head.add.height >= 28, 'đủ chỗ bấm chuột');
+  await addMenu(page);
+  const at = await page.locator('.cn-menu').evaluate(el => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }; });
+  assert.ok(at.left >= 8 && at.right <= at.width - 8 && at.bottom <= at.height - 8, JSON.stringify(at));
+  assert.ok(Math.abs(at.top - head.add.bottom - 4) < 2 && Math.abs(at.right - head.add.right) < 2, `menu dưới dấu +: ${JSON.stringify([at, head.add])}`);
+  // Bấm lại dấu + thì đóng.
+  await page.locator('.fee-col-add').click();
+  assert.equal(await page.locator('.cn-menu').count(), 0);
+}, someFees));
+
+test('COT-PHI-CANH-KHAC-01: cột trống vừa thêm luôn hiện, kể cả khi bảng chật phải ẩn các cột trống khác và ở tháng cũ; Hoàn tác thì cột mất', async () => withPage(async ({ page, world }) => {
+  await page.locator('.fee-col-add').waitFor();
+  const before = await heads(page);
+  await addMenu(page);
+  await pick(page, 'Cân hàng');
+  await page.locator('.fee-col-menu.is-book[data-fee-type="20"]').waitFor();
+  await settled(page);
+  const after = await heads(page), hidden = before.filter(name => !after.includes(name)).length;
+  assert.ok(after.includes('Cân hàng'), after.join(', '));
+  assert.ok(hidden > 0, 'bài thử phải ở chỗ bảng hết chỗ');
+  assert.equal(await toastText(page), `Đã thêm cột Cân hàng cho sổ này. ${hidden} cột trống khác tạm ẩn cho vừa màn.`);
+  await page.getByRole('button', { name: `Hiện ${hidden} cột phí trống`, pressed: false }).waitFor();
+  // Cột vừa thêm nằm trong khung nhìn, không phải tự kéo ngang đi tìm.
+  assert.equal(await page.locator('.fee-col-menu[data-fee-type="20"]').evaluate(node => {
+    const at = node.closest('th').getBoundingClientRect(), box = node.closest('.trip-head-scroll')?.getBoundingClientRect() ?? { left: 0, right: document.documentElement.clientWidth };
+    return at.left >= box.left - 1 && at.right <= box.right + 1; }), true);
+  await page.locator('.cn-toast-action').click();
+  await page.locator('.fee-col-menu[data-fee-type="20"]').waitFor({ state: 'detached' });
+  await settled(page);
+  assert.deepEqual(bookPosts(world), [[20], []]);
+  // Tháng cũ ẩn cột trống: cột vừa thêm vẫn hiện, một mình.
+  world.todayMonth = '2026-10-01';
+  world.version += 1;
+  await reload(page);
+  await page.locator('.fee-col-add').waitFor();
+  assert.deepEqual(await heads(page), ['Khác']);
+  await addMenu(page);
+  await pick(page, 'Cân hàng');
+  await headsAre(page, ['Cân hàng', 'Khác']);
+  await settled(page);
+  assert.equal(await toastText(page), 'Đã thêm cột Cân hàng cho sổ này.');
+}, world => { world.feeColumns = [1, 2, 3, 4, 5, 6]; world.feeTypes.push({ id: 20, name: 'Cân hàng', kind: 'service', sign: 'positive', active: true, system_key: null }); }));
+
+test('COT-PHI-CANH-KHAC-01: + Loại mới: gõ tên rồi Enter là thêm loại và thêm cột; tên đã có thì dùng loại đó; trống hay đã có cột thì báo ngay trong hộp', async () => withPage(async ({ page, world }) => {
+  await page.locator('.fee-col-menu').first().waitFor();
+  const name = page.locator('.cn-dialog input[name="ten"]'), problem = page.locator('.cn-dialog .cn-error');
+  const catalog = () => world.catalogRequests.filter(body => 'name' in body).map(({ name: text, kind }) => [text, kind]);
+  await addMenu(page);
+  await pick(page, '+ Loại mới…');
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'ten');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /Nhập tên loại mới/.test(document.querySelector('.cn-dialog .cn-error')?.textContent ?? ''));
+  await name.fill('neo');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /Sổ này đã có cột Neo/.test(document.querySelector('.cn-dialog .cn-error')?.textContent ?? ''));
+  assert.deepEqual([catalog(), bookPosts(world)], [[], []], 'chưa gửi lệnh nào');
+  assert.equal(await problem.count(), 1);
+  await name.fill('  Phí  cân lại ');
+  await page.keyboard.press('Enter');
+  await page.locator('.cn-dialog').waitFor({ state: 'detached' });
+  await headsAre(page, ['Neo', 'Ghép', 'Phí cân lại', 'Khác']);
+  await settled(page);
+  const made = world.feeTypes.find(type => type.name === 'Phí cân lại');
+  assert.deepEqual([catalog(), bookPosts(world)], [[['Phí cân lại', 'service']], [[made.id]]]);
+  assert.equal(await toastText(page), 'Đã thêm cột Phí cân lại cho sổ này.');
+  // Khác dấu, chữ hoa với loại đã có: dùng loại đó, không đẻ loại trùng.
+  await addMenu(page);
+  await pick(page, '+ Loại mới…');
+  assert.equal(await name.inputValue(), '', 'thêm xong thì không giữ nháp');
+  await name.fill('BAO HIEM');
+  await page.locator('.cn-dialog-foot').getByRole('button', { name: 'Thêm cột' }).click();
+  await headsAre(page, ['Neo', 'Ghép', 'Phí cân lại', 'Bảo hiểm', 'Khác']);
+  await settled(page);
+  assert.equal(catalog().length, 1);
+  assert.deepEqual(bookPosts(world).at(-1), [made.id, 4]);
+}, someFees));
 
 test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh trước vừa lưu xong thì số đang gõ và con trỏ còn nguyên', async () => withPage(async ({ page, world }) => {
   const release = await holdVoid(page), drawer = page.locator('.fee-drawer');

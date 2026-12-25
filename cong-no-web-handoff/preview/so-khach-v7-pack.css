@@ -129,7 +129,12 @@ textarea.cn-input{min-height:72px;padding:8px 12px;resize:vertical}
 .cn-menu-item:not(.is-danger) .cn-menu-icon{color:var(--ink-2)}
 .cn-menu-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .cn-menu-amount{flex:none;padding-left:8px;color:var(--ink-2)}
-@media (max-width:760px){.cn-menu-item{min-height:44px}}
+/* Nhóm gọn (compact): tên ít khi dùng là nút nhỏ xếp ngang, không hình, để nhóm chính ở trên nổi hơn. */
+.cn-menu-compact{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 8px}
+.cn-menu-compact .cn-menu-item{width:auto;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);font-size:14px}
+.cn-menu-compact .cn-menu-item:is(:hover,:focus){border-color:var(--control-line)}
+.cn-menu-compact .cn-menu-item.is-plain{border-color:transparent;color:var(--accent-ink);font-weight:600}
+@media (max-width:760px){.cn-menu-item,.cn-menu-compact .cn-menu-item{min-height:44px}}
 @media print{.cn-menu{display:none}}
 
 /* ---- Hộp thoại (CongNoModal.open trong cong-no-modal.js). Ba loại: xem, nhập, hỏi. ----
@@ -1457,7 +1462,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-noted>span:last-child{white-space:pre-line}.ph-noted small{display:block;color:var(--ink-2);font-size:13px}
 @media print{.trip-list td.has-note:not(:empty)::before,.trip-list td.has-note:empty::after{display:none}}
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
- * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); nút Thêm cột phí ở so-khach-v7-thanh-chuyen.css. Màu và bo góc qua token của so-khach-v7-priority.css
+ * cột vừa đổi sáng lên. Menu và hộp hỏi là thành phần chung (.cn-menu, .cn-dialog); dấu + ở tên cột Khác mở menu thêm cột (COT-PHI-CANH-KHAC-01). Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
@@ -1477,10 +1482,19 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
 .fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
 
+/* COT-PHI-CANH-KHAC-01: dấu + đứng ở mép trái ô tên cột Khác, chữ vẫn thẳng mép phải với số của cột. */
+.ledger-head th:has(>.fee-col-add){position:relative}
+.fee-col-add{position:absolute;top:50%;left:2px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0;padding:0;transform:translateY(-50%);border:1px solid transparent;border-radius:var(--radius-md);background:transparent;color:inherit;cursor:pointer}
+.fee-col-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fee-col-add:hover{background:var(--nav-2)}
+.fee-col-lit .fee-col-add:hover{background:transparent}
+.fee-col-add[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+.fee-col-add:focus-visible{outline:2px solid var(--nav-active);outline-offset:-1px}
+
 /* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
 .ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);color:var(--ink);transition:background-color .4s}
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
-@media print{.fee-col-menu::after{content:none}}
+@media print{.fee-col-menu::after{content:none}.fee-col-add{display:none}}
 
 /* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu chữ nhạt vì chỉ để xem; từ DV hải quan trở đi cộng ngang ra Thành tiền. Chuyến có
    giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */
@@ -1912,7 +1926,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   :is(.todo-filter,.note-filter){height:43px}:is(.todo-filter,.note-filter)::before{inset:calc(50% - 18px) 0}
   .trip-tools{gap:0;margin-left:auto}
   /* Cột phí, VAT là việc của bảng đủ cột trên máy tính. */
-  .trip-toolbar :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
+  .trip-toolbar :is(.fee-cols-toggle,.vat-settings-open,.tools-sep),.fee-col-add{display:none}
   /* Cont có phụ phí cần xem: cả dòng là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
   .trip-card.is-todo .todo-tools:not(:empty){order:9;flex:1 0 100%;height:44px;border-top:1px solid var(--line-soft)}
   .todo-tools .ps-strip{position:relative;flex:1 1 auto;justify-content:space-between}

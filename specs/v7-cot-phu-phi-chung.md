@@ -127,7 +127,7 @@ Hoàn tác: `tools/migrations/2026-12-04-v7-cot-phu-phi-chung.rollback.sql` tr�
 ĐÃ CHỐT hướng (người dùng, 4/12/2026: "cái thêm cột thì chỉ thêm cho sổ đó thôi", chọn "Menu của cột riêng" và "Trả lại"); cách làm là ĐỀ XUẤT ([quyết định](../docs/decisions/cot-phu-phi-03.md)).
 
 **Luồng trên Sổ khách:**
-1. **+ Cột phí** mở menu "Thêm cột cho sổ này", danh sách, thứ tự và số ở cột Khác như luồng (2) ở trên. Bấm một loại thì loại đó thành cột riêng cuối cùng của sổ. Thông báo: "Đã thêm cột Bảo hiểm cho sổ này: <số tiền> đ tách khỏi cột Khác."
+1. **+ Cột phí** (từ 25/12/2026 là dấu + cạnh chữ Khác, [menu hai nhóm](v7-menu-cot.md#nội-dung-từng-menu)). Bấm một loại thì loại đó thành cột riêng cuối cùng của sổ. Thông báo: "Đã thêm cột Bảo hiểm cho sổ này: <số tiền> đ tách khỏi cột Khác."
 2. Cột riêng đứng sau bộ chung, tên có gạch chân đứt, chữ rê chuột "Cột X · chỉ sổ này: dời, bỏ, dùng cho mọi sổ".
 3. Bấm tên cột riêng: menu có nhãn nhóm "Chỉ sổ này":
    - Dời sang trái, Dời sang phải: chỉ trong các cột riêng (cột riêng đầu tiên không dời trái qua cột chung);

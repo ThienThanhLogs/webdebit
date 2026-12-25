@@ -228,6 +228,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 - **Nhóm theo phạm vi ảnh hưởng:** nhãn nhóm nói phạm vi ("Áp dụng cho mọi sổ", "Chỉ sổ này"), mục không nhắc lại. Việc xóa, hủy ở nhóm cuối, `danger: true`.
 - **Hậu quả ở bước hỏi:** mục mở hộp hỏi thì tên kết thúc bằng "…"; số tiền bị ảnh hưởng nằm ở hộp `hoi`, không nằm trong menu.
 - **Mục không dùng được lúc này** thì mờ (`disabled`), giữ nguyên chỗ; mục người dùng không có quyền thì không hiện.
+- `compact: true` ở một nhóm: mỗi mục là một nút nhỏ không hình, xếp ngang rồi xuống dòng. Dùng khi có nhiều tên ngắn ít khi bấm, đứng sau nhóm chính; không dùng cho việc cần đọc kỹ hay có số tiền. Mục khác loại trong nhóm ("+ Loại mới…") thêm `plain: true` để thành chữ không viền.
 - Bàn phím, rê chuột, tránh mép màn và đóng menu do thành phần lo; trang chỉ đưa `opener` là hàm tìm lại nút (trang vẽ lại thì nút mới thay nút cũ) và gọi `CongNoMenu.place()` sau khi vẽ lại.
 - Không dùng trong hộp thoại (hộp che menu), không dùng để chọn giá trị cho một ô nhập (dùng ô chọn).
 

@@ -72,7 +72,7 @@ test('Trạng thái dòng là nhãn chữ: "chờ kiểm" bấm mở dòng kết
   assert.equal(await page.locator('td.missing').first().innerText(), 'Thiếu giá');
 }, rich));
 
-test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; một nút ghi phiếu dưới danh sách phiếu; thanh chuyến: cài đặt sổ, Debit Note, cột phí, Làm mới', async () => withPage(async ({ page, world }) => {
+test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; một nút ghi phiếu dưới danh sách phiếu; thanh chuyến: cài đặt sổ, Debit Note, Làm mới', async () => withPage(async ({ page, world }) => {
   assert.equal(await page.locator('.topbar #refresh-data, .topbar .live-controls, .topbar .presence-toggle').count(), 0);
   const head = page.locator('.book-head');
   assert.deepEqual([await page.locator('.entry-open').count(), await page.locator('.pay-foot button.entry-open').count()], [1, 1]);
@@ -81,13 +81,13 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; một n
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
   // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ"
   // nằm thẳng trong menu ⋯.
-  // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút thêm cột phí.
+  // COT-PHU-PHI-02, COT-PHI-CANH-KHAC-01: thanh này không còn nút nào về loại phí; cột phí đổi ở tên cột, thêm ở dấu + cạnh chữ Khác.
   const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
     .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
-  // SO-KHACH-MOT-TO-01: ba việc của sổ (Bảng giá, VAT, Debit Note), vạch mờ, rồi cột phí và Làm mới.
-  assert.deepEqual(order, ['price-table-open', 'vat-settings-open', 'debit-open', 'tools-sep', 'fee-col-add', 'refresh-data']);
+  // SO-KHACH-MOT-TO-01: ba việc của sổ (Bảng giá, VAT, Debit Note), vạch mờ, rồi Làm mới.
+  assert.deepEqual(order, ['price-table-open', 'vat-settings-open', 'debit-open', 'tools-sep', 'refresh-data']);
   assert.equal(await page.locator('.fee-settings-open').count(), 0);
-  assert.equal(await page.locator('.trip-tools > .fee-col-add').isVisible(), true);
+  assert.equal(await page.locator('.ledger-head th > .fee-col-add').isVisible(), true);
   for (const name of ['Bảng giá']) {
     const button = page.locator('.trip-tools').getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);

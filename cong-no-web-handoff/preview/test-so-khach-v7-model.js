@@ -621,6 +621,11 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, th�
   const paid = [...shared, ...own, { fee_type_id: 42, book: true }], types = [{ id: 42, name: 'Cước tàu trả hộ', system_key: null }];
   assert.deepEqual(phi.feeView(paid, [row([40])], true, null, types).shownCols, [40, 'customs', 'domestic', 41]);
   assert.deepEqual(phi.feeView(paid, [row([40, 42])], true, null, types).shownCols, [40, 'customs', 'domestic', 41, 42]);
+  // COT-PHI-CANH-KHAC-01: cột vừa thêm còn trống vẫn hiện ở mọi tháng và không tính là cột trống đang ẩn; loại không phải cột của sổ thì thôi.
+  const kept = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty } = phi.feeView(columns, rows, open, showAll, types, new Set([1, 42, 99])); return [shownCols, feeEmpty]; };
+  assert.deepEqual(kept(shared, [row([])], false), [[1], 1]);
+  assert.deepEqual(kept(shared, [row([])], true, false), [[1], 1]);
+  assert.deepEqual(kept(paid, [row([40])], true), [[40, 'customs', 'domestic', 1, 41, 42], 1]);
 });
 
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.
