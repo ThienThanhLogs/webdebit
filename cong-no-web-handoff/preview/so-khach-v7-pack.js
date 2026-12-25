@@ -6543,11 +6543,17 @@ window.SoKhachV7FeeBox = (boxEl, ctx) => {
     return status === 'stale' ? 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.' : result?.message || 'Chưa lưu được. Thử lại.';
   };
   let unsure = null;   // { key, what }
+  // Chờ ô đang ghi nền, để khóa đọc ngay dưới là khóa của lệnh này. Trả false khi trong lúc chờ có ô bị từ chối. HANG-DOI-GIU-SO-01
+  // thay queueDone() bằng afterQueue(): chạy được với cả hai bản.
+  async function afterWaiting() {
+    const refused = api.refusals();
+    if (api.afterQueue) return api.afterQueue(refused);
+    while (api.saving()) await api.queueDone();
+    return api.refusals() === refused;
+  }
   // Gửi một lệnh sổ. { error: '' } đã lưu, { error } không lưu, { key } chưa rõ.
   async function send(submit, action, fields) {
-    const refused = api.refusals();
-    while (api.saving()) await api.queueDone();   // chờ ô đang ghi nền, để khóa đọc ngay dưới là khóa của lệnh này
-    if (api.refusals() !== refused) return { error: 'Một ô vừa sửa không lưu được. Xem lại số rồi làm lại.' };
+    if (!await afterWaiting()) return { error: 'Một ô vừa sửa không lưu được. Xem lại số rồi làm lại.' };
     if (api.sending?.()) return { error: waitText };   // gửi lúc này bị từ chối ngay, chưa tới máy chủ
     if (api.hasPending()) return { error: 'Còn thao tác khác chưa xong hay chưa rõ đã lưu. Xong việc đó (nút Thử lại ở đầu sổ) rồi làm lại.' };
     const sending = submit(action, fields), key = api.pendingKey();
