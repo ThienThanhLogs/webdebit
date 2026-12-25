@@ -592,16 +592,60 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     assert.equal(sent(world).length, 1);
     assert.equal(await noticeText(page), 'Chưa lưu ghi chú "CK hai sửa" của phiếu 7.000.000 đ: Lý do thử.');
   }));
-  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu rồi Esc: chưa gửi thì thôi, ngày cũ còn nguyên`, async () => withPage(async ({ page, world }) => {
+  // Bấm Chuyển rồi thì con trỏ ở ngoài ô, nên lượt vẽ hẹn mỗi 300 ms chạy ngay trong lúc ô còn chờ: ô phải qua được lượt vẽ đó.
+  async function waitingToMove(page, world) {
     const reply = world.hold = later();
     await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK hai sửa' });
     await agreeToMove(page, pid);
     await arrived(world, 1);
+    await page.waitForFunction(() => document.querySelector('.pay-row .receipt[data-pid="PH-002"][data-field="reference"]:not(.is-saving)'), null, { timeout: 5000 });   // sổ đã vẽ lại
+    return reply;
+  }
+  const boxNow = page => box(page).evaluateAll(nodes => nodes.map(node => [node.value, node.readOnly]));
+  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu rồi Esc: chưa gửi thì thôi, ngày cũ còn nguyên`, async () => withPage(async ({ page, world }) => {
+    const reply = await waitingToMove(page, world);
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]], 'sổ vẽ lại mà ô còn nguyên ngày đã gõ');
     await box(page).focus();
     await page.keyboard.press('Escape');
+    assert.equal(await receipt(page, pid, 'date').textContent(), old);
     reply.release();
     await settled(page);
+    await page.waitForTimeout(700);
     assert.deepEqual([sent(world).length, await receipt(page, pid, 'date').textContent()], [1, old]);
+  }));
+  test(`${name}: đồng ý chuyển khi ghi chú còn đang lưu, không bấm gì nữa: ô chờ tới lượt, gửi một lần, sổ vẽ lại sạch`, async () => withPage(async ({ page, world }) => {
+    const reply = await waitingToMove(page, world);
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
+    reply.release();
+    await settled(page);
+    await page.waitForTimeout(700);
+    assert.deepEqual(sent(world), [['receipts/meta', { pid: 'PH-002', reference: 'CK hai sửa' }], want]);
+    assert.deepEqual([await receipt(page, pid, 'date').count(), await page.locator('.saved-receipt-input,.pay-row .is-saving,.pay-row .unsaved').count()], [0, 0]);
+    assert.match(await noticeText(page), done);
+    assert.doesNotMatch(await noticeText(page), /Chưa lưu/, 'dòng rời bảng vì chính lệnh này, không phải mất chữ');
+  }));
+  test(`${name} đang chờ tới lượt gửi: sổ đứng yên, không vẽ đi vẽ lại; Esc thì vẽ thêm một lần cho đúng số mới`, async () => withPage(async ({ page, world }) => {
+    const reply = await waitingToMove(page, world), mark = () => page.evaluate(() => { window.markedList = document.querySelector('.pay-list'); });
+    await mark();
+    await page.waitForTimeout(1000);
+    assert.equal(await page.evaluate(() => window.markedList.isConnected), true);
+    await box(page).focus();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.markedList.isConnected, null, { timeout: 3000 });
+    reply.release();
+    await settled(page);
+    assert.equal(sent(world).length, 1);
+  }));
+  test(`${name} đang chuyển mà mở Lịch sử: sổ vẽ lại, ô chờ không mất`, async () => withPage(async ({ page, world }) => {
+    const reply = world.hold = later();
+    await agreeToMove(page, pid);
+    assert.equal(await arrived(world, 1), 1);
+    await page.evaluate(() => document.querySelector('.history-toggle').click());
+    await page.locator('.history-panel:not([hidden])').waitFor();
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
+    reply.release();
+    await settled(page);
+    assert.deepEqual([sent(world), await receipt(page, pid, 'date').count()], [[want], 0]);
   }));
   test(`${name}: người khác vừa đổi đúng ngày này trong lúc đang hỏi, bấm Chuyển thì không ghi đè`, async () => withPage(async ({ page, world }) => {
     const reply = world.hold = later();
@@ -619,6 +663,54 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     assert.equal(await receipt(page, pid, 'date').textContent(), '05/09/2026');
     assert.ok((await noticeText(page)).startsWith(`Chưa lưu ${ASK[name]}: `), await noticeText(page));
   }));
+  // Người khác đổi ngày này, sổ đã vẽ lại dưới ô còn mở, rồi người dùng thôi. Hiện lại ngày lúc mở ô là cho sửa tiếp trên số cũ: gõ ngày mới sẽ ghi
+  // đè ngày của người kia mà không báo. Bấm thôi rồi mở lại ô ngay trong một nhịp, trước lượt vẽ hẹn sau đó.
+  const colleague = world => { world.receipts.find(item => item.pid === pid).date = '2026-09-25'; world.version += 1; };
+  const stopAndReopen = (page, how) => page.evaluate(([id, act]) => {
+    const cell = document.querySelector(`.pay-row .receipt[data-pid="${id}"][data-field="date"]`), input = cell.querySelector('input');
+    if (act === 'Esc') input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    else document.querySelector('.pay-list .move-no').click();
+    const shown = cell.textContent;
+    cell.click();
+    return [input.readOnly, shown, cell.querySelector('input').value];
+  }, [pid, how]);
+  test(`${name}: người khác vừa đổi ngày này lúc đang hỏi, sổ vẽ lại, bấm Giữ ngày cũ: ô hiện và mở ra ngày mới của họ`, async () => withPage(async ({ page, world }) => {
+    const reply = world.hold = later();
+    world.refuse = { error: 'RECEIPT_NOT_FOUND', message: 'Lý do thử.' };
+    await edit(page, { pid: 'PH-002', field: 'reference', text: 'CK hai sửa' });
+    await edit(page, { pid, field: 'date', text: '11/08/2026' });
+    await page.keyboard.press('Enter');
+    await arrived(world, 1);
+    colleague(world);
+    reply.release();
+    await settled(page);
+    assert.deepEqual(await stopAndReopen(page, 'Giữ'), [false, '25/09/2026', '25/09/2026']);
+  }));
+  test(`${name}: người khác vừa đổi ngày này lúc ô chờ tới lượt gửi, sổ vẽ lại, Esc: ô hiện và mở ra ngày mới của họ`, async () => withPage(async ({ page, world }) => {
+    // Giá chuyến 11 bị từ chối làm sổ đọc lại; giá chuyến 14 gõ trong lúc đọc giữ hàng đợi chạy tiếp, nên lệnh ngày còn phải chờ.
+    const first = later(), second = later(), asked = later(), reading = later(), read = later(), priceOf = id => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`);
+    await page.route('**/api/v7/trips/price', async route => {
+      if (route.request().postDataJSON().trip_id === 14) { asked.release(); await second.done; return route.fallback(); }
+      await first.done;
+      return route.fulfill({ status: 422, json: { error: 'INVALID', message: 'Lý do thử.' } });
+    });
+    const type = async id => { await priceOf(id).focus(); await page.keyboard.type('50000000'); await page.keyboard.press('Enter'); };
+    await type(11);
+    await agreeToMove(page, pid);
+    colleague(world);
+    await page.route(url => url.pathname === '/api/v7/ledger' && url.searchParams.get('customer') !== '2', async route => { reading.release(); await read.done; await route.fallback(); }, { times: 1 });
+    first.release();
+    await reading.done;
+    await type(14);
+    read.release();
+    await Promise.race([asked.done, page.waitForTimeout(5000).then(() => assert.fail('giá chuyến 14 chưa gửi'))]);
+    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText === 'Thiếu giá', null, { timeout: 5000 });
+    assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
+    assert.deepEqual(await stopAndReopen(page, 'Esc'), [true, '25/09/2026', '25/09/2026']);
+    second.release();
+    await settled(page);
+    assert.deepEqual(sent(world).map(([path]) => path), ['trips/price'], 'thôi rồi thì không gửi lệnh ngày nào');
+  }, world => { world.trips.push({ ...world.trips[0], id: 14, container: 'DEMU1234575' }); }));
   test(`${name} đang chuyển tháng: ô khóa, gõ thêm không vào; Esc rồi mới bị từ chối thì câu báo nói đúng ô`, async () => withPage(async ({ page, world }) => {
     const reply = world.hold = later();
     world.refuse = { error: 'OFFSET_NOT_FOUND', message: 'Lý do thử.' };
