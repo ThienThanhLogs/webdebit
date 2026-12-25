@@ -584,12 +584,12 @@ def result_money(results: Iterable[object]) -> set[int]:
 
 
 def amounts(text: str) -> list[_Number]:
-    """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền."""
-    return [item for item in _numbers(low := _masked(text, []), "".join(map(_fold_char, low))) if item.currency or item.grouped]
+    """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền; `typed_amounts`: giá trị của chúng."""
+    low = _masked(text, [])
+    return [item for item in _numbers(low, "".join(map(_fold_char, low))) if item.currency or item.grouped]
 
 
 def typed_amounts(text: str) -> set[int]:
-    """Giá trị của `amounts`: dùng để chấm bộ câu hỏi mẫu, đọc số tiền trong câu hỏi."""
     return {int(item.value) for item in amounts(text) if item.value == item.value.to_integral_value()}
 
 

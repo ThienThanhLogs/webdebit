@@ -174,7 +174,7 @@ class BookGate:
 def unfound(text: str, missing: dict[str, set[str]]) -> list[str]:
     """Số tiền trong câu trả lời khi còn tên chưa ra (`BookGate.missing`). Tổng nợ công ty hay nợ của khách khác đã rõ vẫn là số có thật, nên bộ
     kiểm số cho qua; nhưng để trống thì người hỏi đọc nó là nợ của tên họ hỏi. Vậy câu phải nói chưa thấy tên đó, và chỗ nhắc tên không kèm số."""
-    amounts = verify.amounts(text) if missing else []
+    amounts = verify.amounts(re.sub("['’]", " ", text)) if missing else []   # số trong nháy đơn cũng là số tiền
     if not amounts:
         return []
     fold = "".join(verify._fold_char(ch) for ch in text)
