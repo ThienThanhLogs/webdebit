@@ -2948,6 +2948,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   // CHO-GHI-01: việc ghi/đọc sổ đang chạy trên trang (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, lệnh các phần
   // gửi thẳng). Chỉ đếm, không đổi luồng: test trình duyệt chờ idle() — mọi lệnh đã có phản hồi và sổ đã đọc lại — thay vì
   // chờ chữ trên màn hay hẹn giờ. Lệnh kẹt vì mất mạng không còn chạy nên không giữ idle() chờ mãi.
+  // Tính cả ba lượt đọc phụ mà về muộn thì vẽ lại sổ: danh mục phụ phí, trạng thái giá, ảnh chứng từ.
   // Đọc phụ của sổ (sổ bên kia, danh mục, debit note): mất mạng hay thân hỏng thành câu tiếng
   // Việt thay cho "Failed to fetch" của trình duyệt (cong-no-net.js, audit giao diện 23/11/2026 F3). Lệnh ghi giữ đường riêng.
   const net = () => globalThis.CongNoNet ?? (typeof require === 'function' ? require('./cong-no-net.js') : null);
@@ -7014,8 +7015,8 @@ window.SoKhachV7LiveParts.note.patch = (ledger, { target, field, note }) => {
     if (drawer) closeDrawer();
   });
   // Danh mục dùng tên cho cột riêng và ô chọn loại; đọc lỗi thì cột hiện "Loại #id" và khung báo lỗi, sổ vẫn dùng được.
-  api.loadFeeTypes().then(list => { ctx.feeTypes = list; typesError = ''; ctx.redrawWhenFree(); })
-    .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; });
+  api.track(api.loadFeeTypes().then(list => { ctx.feeTypes = list; typesError = ''; ctx.redrawWhenFree(); })
+    .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; }));
 };
 ;
 /* Sổ khách V7 bản live — nội dung menu cột phụ phí và hộp hỏi trước khi đổi (so-khach-v7-cot-phi-ui.js dùng; MENU-COT-01). Hàm thuần:
@@ -8133,9 +8134,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     if (!data || data.version === loadedVersion) return;
     loadedVersion = data.version;
     if (fromEarly) { fromEarly = false; return; }
-    loadList();
+    api.track(loadList());
   };
-  if (early) loadList(early);
+  if (early) api.track(loadList(early));
   async function loadList(first = null) {
     try {
       const url = `/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`;
@@ -11390,9 +11391,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     fromEarly = false;
     if (data.status !== 'active' || data.version === loadedVersion) return;
     loadedVersion = data.version;
-    if (!first) loadStatus();
+    if (!first) api.track(loadStatus());
   };
-  if (early) loadStatus(early);
+  if (early) api.track(loadStatus(early));
   ctx.busyChecks.push(() => form !== null || confirm !== null);
   async function loadStatus(first = null) {
     try {
