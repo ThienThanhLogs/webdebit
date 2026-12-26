@@ -849,15 +849,24 @@ Hỏi thử trên `hao` cùng cách, chỉ đọc, 19 câu bản đang chạy v�
 Hai bản nháp của nhánh sai, đã sửa trước khi merge: bản đầu còn 1 trong 15 lần "Chưa chắc" vì không cho thêm chữ "khách" trong ngoặc kép; bản sau chặn oan "907 nhãn", "907 bộ",
 "dừa 907" vì so tên có dấu với ngoặc kép đã bỏ dấu (máy đọc riêng PR tìm ra). Từ đó test chạy hết mặt hàng, cảng/bộ, trước và sau mã, có dấu và không dấu.
 
-**Sửa tiếp cùng ngày.** Hỏi lại trên `hao` sau khi merge thì thấy bản trên mới xong một nửa, và nới mất một chốt:
+**Sửa tiếp cùng ngày.** Bản trên đã lên `hao` rồi mới thấy hai chỗ sai, một chỗ do chính nó gây ra:
 
-- Bot hay hỏi lại bằng một danh sách ("Có 2 sổ khớp, chọn sổ nào:" rồi các dòng), không kết bằng dấu hỏi, nên câu hỏng vẫn bị quên: 5 trong 5 lần trả nợ hôm nay thay vì tháng 11.
-  Nay nhận thêm "sổ khớp", "sổ gần giống", "sổ nào:", "sổ nào?" ở bất cứ đâu trong câu. Đo trên 191 câu đáp đã lưu (web, Zalo, WeChat): 106 câu không có số tiền,
-  nhận đúng 14 câu hỏi lại trước đây và thêm 11 câu; đọc cả 11 thì đều là hỏi lại sổ nào.
-- Câu hỏng còn chờ thì khách của nó cũng được tính là người hỏi vừa nhắc. Hỏi 907 hỏng, gõ "951", bot hỏi sổ nào, gõ "chuối" mà model tìm nhầm lại 907 thì bot đọc nợ của
-  907; trước đó bot hỏi lại. Chưa thấy xảy ra với câu thật (phiên review thử 113 lần không gặp). Nay model vẫn thấy câu hỏng, còn cổng chọn sổ chỉ tính các lượt như trước (`open_turns(named=True)`).
+- **Đọc nợ của khách cũ (lỗi mới, do bản trên).** "907 tháng 10 nợ bao nhiêu" hỏng → "907" → bot hỏi sổ nào → "954" → bot hỏi sổ nào → "chuối": bot trả nợ tháng 10 của 907. Câu hỏng
+  vẫn chờ dù người hỏi đã gõ sang 954. Phiên review PR 1197 tìm ra; từ lúc lên tới lúc tìm ra chưa có người dùng nào hỏi như vậy. Nay câu hỏng thôi chờ khi chính người hỏi gõ
+  một khách khác (`_moved_on`); không chắc có phải khách khác không thì cũng thôi chờ, vì quên tháng vẫn hơn đọc nợ nhầm khách.
+- **Vẫn quên tháng.** Bot hay hỏi lại bằng một danh sách ("Có 2 sổ khớp, chọn sổ nào:" rồi các dòng), không kết bằng dấu hỏi. Nay nhận thêm "sổ khớp", "sổ gần giống", "sổ nào:",
+  "sổ nào?" ở bất cứ đâu trong câu. Đo trên 191 câu đáp đã lưu (web, Zalo, WeChat): 106 câu không có số tiền, luật cũ nhận 14 câu hỏi lại, luật mới thêm 11 câu; đọc cả 11 đều
+  là hỏi lại sổ nào.
 
-Hỏi thử mã của nhánh, chỉ đọc, 18 câu: đúng tháng 11 8 trong 8 lần (5 lần sau danh sách), đúng khách mới khi câu hỏng là của khách khác 8 trong 8 lần.
+Hỏi thử trên `hao` bằng model thật, chỉ đọc:
+
+| Câu | Bản đang chạy | Nhánh |
+| --- | --- | --- |
+| Đổi sang khách khác, bot hỏi lại kết bằng "?" | 8 trong 8 lần đọc nợ của khách cũ | 0 trong 8 |
+| Đổi sang khách khác, bot hỏi lại bằng danh sách | 0 trong 8 | 0 trong 8 |
+| Hai câu hỏng liền nhau, hai khách khác nhau | không thử | 0 trong 5 lần đọc nợ của khách trước |
+| Hỏi tháng 11 qua ba lượt, bot hỏi lại bằng danh sách | 5 trong 5 lần quên tháng 11 | 5 trong 5 lần đúng |
+| Hỏi tháng 11 qua ba lượt, bot hỏi lại kết bằng "?" | 4 trong 4 lần đúng | 4 trong 4 lần đúng |
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.

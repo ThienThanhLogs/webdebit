@@ -129,9 +129,9 @@ class UnansweredTests(unittest.TestCase):
         an, binh, binh_done = ("[An] khách A nợ?", ""), ("[Bình] khách B nợ?", ""), ("[Bình] khách B nợ?", "đáp")
         followed = (binh[0] + model.FOLLOW_MARK, "")
         followed_done = (binh_done[0] + model.FOLLOW_MARK, "đáp")
-        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [a, more]), ([a, b, more], None, [b, more]),
+        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [more]), ([a, b, more], None, [b, more]),
                                    ([an, binh_done], "An", [an, binh_done]), ([an, binh_done], "Bình", [binh_done]),
-                                   ([binh, an], "An", [an]), ([an, followed], "An", [an, followed]),   # trích câu hỏng của người khác
+                                   ([binh, an], "An", [an]), ([an, followed], "An", [followed]),   # trích câu hỏng của người khác về khách khác
                                    ([an, followed_done], "An", [followed_done]), ([], None, [])):
             with self.subTest(turns=turns, asker=asker):
                 self.assertEqual(model.open_turns(turns, asker), want)
@@ -153,13 +153,26 @@ class UnansweredTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 self.assertEqual(model.open_turns([failed, ("951", reply)]), [("951", reply)])
 
-    def test_a_customer_counts_as_named_only_until_the_bot_has_replied(self):
-        """Cổng chọn sổ (`named`) chặt hơn phần đưa model đọc: bot đã hỏi lại một câu sau thì khách của câu hỏng trước không còn là người hỏi vừa nhắc."""
-        failed, which = ("907 tháng 10 nợ?", ""), ("951", "Sổ nào?")
-        for turns, want in (([failed], [failed]), ([failed, which], [which]), ([which, failed], [which, failed]), ([failed, ("951", ""), which], [which])):
-            with self.subTest(turns=turns):
-                self.assertEqual(model.open_turns(turns, named=True), want)
-                self.assertEqual(model.open_turns(model.open_turns(turns), named=True), want)   # lọc chồng vẫn vậy
+    def test_a_failed_question_stops_waiting_once_the_asker_types_another_customer(self):
+        """907 tháng 10 hỏng → "907" → bot hỏi sổ nào → "954" → bot hỏi sổ nào → "chuối": hỏi 954, không được đọc nợ tháng 10 của 907 (phiên review PR 1197)."""
+        failed, names = ("907 tháng 10 nợ bao nhiêu", ""), ("Tuấn dừa tháng 9 nợ nhiêu", "")
+        for reply in ("Có 2 sổ khớp, chọn sổ nào:\n1. MẪU (Chuối)\n2. THỬ (Dừa)", "MẪU (Chuối) hay THỬ (Dừa)?"):
+            for turn, later, waits in ((failed, ["907", "954"], False), (failed, ["954"], False), (failed, ["Tuấn"], False), (failed, ["954", "907"], False),
+                                       (failed, ["907", "907 hợp"], True), (failed, ["tháng 11"], True), (failed, ["chuối"], True), (failed, ["HTH907"], True),
+                                       (("907 hợp tháng 10 nợ?", ""), ["907 bình"], False), (names, ["Tuấn"], True), (names, ["Tiến"], False), (names, ["907"], False), (("tháng 10 còn nợ bao nhiêu", ""), ["907"], True)):
+                after = [(asked, reply) for asked in later]
+                with self.subTest(turn=turn, later=later, reply=reply):
+                    self.assertEqual(model.open_turns([turn, *after]), [turn, *after] if waits else after)
+                    mine = [(f"[An] {asked}", said) for asked, said in (turn, *after)]
+                    self.assertEqual(model.open_turns(mine, "An"), mine if waits else mine[1:])
+                    others = [mine[0], *((f"[Bình] {asked}", said) for asked, said in after)]   # người khác gõ mã khác thì câu của An vẫn chờ
+                    self.assertEqual(model.open_turns(others, "An"), others)
+        second = ("954 tháng 9 nợ bao nhiêu", "")   # hai câu hỏng liền nhau: chỉ câu sau còn chờ
+        self.assertEqual(model.open_turns([failed, second]), [second])
+        followed = ("[Bình] 954 nợ?" + model.FOLLOW_MARK, "")
+        self.assertEqual(model.open_turns([("[An] 907 nợ?", ""), followed], "An"), [followed])
+        same = [("[An] 907 hợp tháng 10 nợ?", ""), ("[Bình] 907 nợ?" + model.FOLLOW_MARK, "")]   # trích câu của người khác về cùng khách
+        self.assertEqual(model.open_turns(same, "An"), same)
 
     def test_yes_still_answers_the_last_thing_the_bot_asked(self):
         """Bot hỏi lại "Sổ …?", người hỏi đáp "đúng", lượt đó hỏng: đáp "đúng" lần nữa vẫn chọn đúng sổ vừa được hỏi."""
