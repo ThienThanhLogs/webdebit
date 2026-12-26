@@ -95,33 +95,43 @@ const SoKhachV7SoBangGia = (() => {
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
     return date.toISOString().slice(0, 10);
   }
-  // Vùng chép từ Excel, Sheet → dòng, ô. Chỉ bỏ dấu xuống dòng kèm sau ô cuối: ô trống ở cuối cột vẫn là một ô.
-  const splitLines = text => String(text).replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t').map(cell => cell.trim()));
+  // Thứ tự các đợt: ngày bắt đầu, rồi ngày kết thúc (trống là còn dùng); ngày gõ sai xuống cuối.
+  const sortKey = period => [isoOf(period.from) ?? '9999-99-99', String(period.to).trim() ? (isoOf(period.to) ?? '9999-99-99') : '9999-12-31'];
+  function byDate(a, b) {
+    const [x, y] = [sortKey(a), sortKey(b)];
+    return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || a.uid - b.uid;
+  }
+  // Nhãn đợt: "từ 01/12", "21/11 – 30/11"; năm chỉ ghi khi khác năm nay (year), và ghi một lần nếu hai ngày cùng năm.
+  function labelOf({ from, to }, year, dmy) {
+    const start = isoOf(from), end = String(to).trim() ? isoOf(to) : '';
+    if (!start || end === null) return [from, to].map(text => String(text).trim()).filter(Boolean).join(' – ') || 'chưa có ngày';
+    const day = (iso, ...years) => years.includes(iso.slice(0, 4)) ? dmy(iso).slice(0, 5) : dmy(iso);
+    return end ? `${day(start, year, end.slice(0, 4))} – ${day(end, year)}` : `từ ${day(start, year)}`;
+  }
   // Dán cột tên (Nơi đi, Nơi đến) vào lưới từ hàng start; parts: mỗi dòng dán một { kho, den }, cột nào không dán thì không có khóa.
   // Các dòng vừa dán thành một khối liền từ start, đúng thứ tự dán, để cột giá dán lượt sau (điền theo vị trí) đứng đúng nơi. Nơi đã
   // có thì cả hàng dời theo, giá mọi đợt đi cùng tên. Mỗi dòng dán một hàng, kể cả dòng trống và nơi lặp lại: bớt hàng nào là giá dưới lệch.
-  // make: hàng mới; keep(row): hàng bị dán đè còn phải giữ; saved(row): hàng có từ trước khi sửa, giá của nó không đổi nơi đến. Trả { block: hàng của từng dòng dán, rows: cả lưới }.
-  function placeNames(rows, start, parts, { make, keep, saved }) {
-    const was = rows.slice(start, start + parts.length), taken = new Set();
-    const wanted = parts.map((part, k) => {
-      const kho = keyOf('kho' in part ? part.kho : was[k]?.kho);
-      if (parts.some(item => 'den' in item)) return { kho, den: keyOf(part.den) };
-      // Không dán Nơi đến thì cột đó đứng yên như Excel: dòng người tự đưa vào giữ nơi đến đang có, kẻo sửa một tên sai là mất nơi đến cả cột.
-      if (was[k]?.own && was[k].den) return { kho, den: keyOf(was[k].den) };
-      // Hàng khác (đã lưu, máy điền sẵn): chỉ giữ nơi đến khi dán đúng tên cũ vào đúng hàng của nó. Nơi đi có nhiều nơi đến thì để trống, không đoán.
-      const only = kho && rows.filter(row => keyOf(row.kho) === kho).length === 1 && parts.filter(item => keyOf(item.kho) === kho).length === 1;
-      return { kho, den: only && keyOf(was[k]?.kho) === kho ? keyOf(was[k].den) : '' };
-    });
-    const found = wanted.map(({ kho, den }) => {
-      const row = kho && rows.find(item => !taken.has(item) && keyOf(item.kho) === kho && keyOf(item.den) === den);
-      if (row) taken.add(row);
-      return row;
-    });
+  // make: hàng mới; keep(row): hàng bị dán đè còn phải giữ; saved(row): hàng có từ trước khi sửa, giá của nó không đổi nơi đến; clash(row, k): không
+  // dời hàng này vào dòng k. Trả { block: hàng của từng dòng dán, rows: cả lưới, stay: hàng người tự thêm bị đè mà còn giữ vì có giá }.
+  function placeNames(rows, start, parts, { make, keep, saved, clash = () => false }) {
+    const was = rows.slice(start, start + parts.length), taken = new Set(), found = parts.map(() => null);
+    const names = parts.map((part, k) => keyOf('kho' in part ? part.kho : was[k]?.kho)), dens = parts.some(part => 'den' in part);
+    const of = (list, kho) => list.filter(row => keyOf(row.kho) === kho), count = kho => names.filter(name => name === kho).length;
+    const take = (row, k) => { if (row && !found[k] && !taken.has(row) && (row === was[k] || !clash(row, k))) { taken.add(row); found[k] = row; } };
+    if (dens) names.forEach((kho, k) => { if (kho) take(of(rows, kho).find(row => !taken.has(row) && keyOf(row.den) === keyOf(parts[k].den)), k); });
+    else {
+      // Không dán Nơi đến: cả hàng dời theo tên. Nơi có nhiều nơi đến thì dò đúng thứ tự khi đủ số dòng, không thì dòng nào còn tên cũ giữ
+      // nguyên; còn lại để trống nơi đến, không đoán.
+      for (const kho of new Set(names)) { const same = of(was, kho); if (kho && same.length === count(kho)) { let n = 0; names.forEach((name, k) => { if (name === kho) take(same[n++], k); }); } }
+      names.forEach((kho, k) => { if (was[k] && keyOf(was[k].kho) === kho) take(was[k], k); });
+      names.forEach((kho, k) => { const same = of(rows, kho); if (kho) take(same.find(row => !taken.has(row) && !keyOf(row.den)) ?? (same.length === 1 && count(kho) === 1 ? same[0] : null), k); });
+    }
     const block = found.map((row, k) => {
       if (row) return row;
-      if ('kho' in parts[k] || !was[k].fresh || saved(was[k]) || taken.has(was[k])) return Object.assign(make(), wanted[k]);
-      taken.add(was[k]);   // chỉ dán Nơi đến vào hàng còn gõ tên được: điền vào chính hàng đó
-      return Object.assign(was[k], { den: wanted[k].den });
+      const old = was[k], open = old && !saved(old) && !taken.has(old);
+      if (open && old.fresh && !('kho' in parts[k])) { taken.add(old); return Object.assign(old, { den: keyOf(parts[k].den) }); }   // chỉ dán Nơi đến: điền vào chính hàng đó
+      // Sửa một tên ở hàng người tự thêm: nơi đến của dòng đó còn nguyên.
+      return Object.assign(make(), { kho: names[k], den: keyOf(dens ? parts[k].den : open && !old.hint && !names.includes(keyOf(old.kho)) ? old.den : '') });
     });
     // own: hàng người tự đưa vào (dán, hay bấm Thêm nơi đi); cột giá dán cho các hàng đó không tràn sang nơi máy điền sẵn, nơi đã lưu hay nơi
     // bị dán đè. Hàng bị đè xuống sau các hàng own liền dưới, kẻo chen giữa danh sách của người đang dán.
@@ -129,31 +139,9 @@ const SoKhachV7SoBangGia = (() => {
     const run = below.findIndex(row => !row.own), cut = run < 0 ? below.length : run;
     for (const row of block) row.own = true;
     for (const row of pushed) row.own = false;
-    return { block, rows: [...rows.slice(0, start).filter(free), ...block, ...below.slice(0, cut), ...pushed, ...below.slice(cut)] };
+    return { block, stay: pushed.filter(row => !row.hint && !saved(row)), rows: [...rows.slice(0, start).filter(free), ...block, ...below.slice(0, cut), ...pushed, ...below.slice(cut)] };
   }
-  // Cột giá dán riêng thuộc về dòng (form.laid, kèm giá trước lúc dán): dán lại cột tên thì giá đó sang tên mới, nơi cũ lấy lại giá trước.
-  // Giá đã lưu, giá gõ tay và giá dán cùng lượt với tên là giá của nơi: đi theo nơi, và giá dán riêng không đè lên hai loại sau (form.fixed).
-  // form(): bảng giá đang sửa (đổi bản khi mở lại); giá trị trong ô do price-ui giữ, ở đây chỉ nhớ giá nào thuộc về đâu.
-  function priceMarks({ form, cellKey, cellOf, setCell }) {
-    const priceKey = (row, period, tier) => `${cellKey(row, period)}|${tier}`;
-    function lay(row, period, tier, value) {
-      const key = priceKey(row, period, tier);
-      if (!form().laid.has(key)) form().laid.set(key, { was: cellOf(row, period)[tier], fixed: form().fixed.delete(key) });
-      setCell(row, period, tier, value);
-    }
-    function fix(row, period, tier, value) {
-      const key = priceKey(row, period, tier);
-      form().laid.delete(key); form().fixed.add(key);
-      setCell(row, period, tier, value);
-    }
-    function lift(row, period, tier) {
-      const key = priceKey(row, period, tier), { was, fixed } = form().laid.get(key);
-      form().laid.delete(key); if (fixed) form().fixed.add(key);
-      setCell(row, period, tier, was);
-    }
-    return { priceKey, lay, fix, lift };
-  }
-  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, splitLines, placeNames, priceMarks };
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, placeNames };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
