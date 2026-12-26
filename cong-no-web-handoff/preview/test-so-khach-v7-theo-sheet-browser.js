@@ -32,6 +32,15 @@ test('Tháng mới ghi chuyến từ đâu tới, tháng cũ ghi chuyến nào �
   assert.deepEqual(posts(world), []);
 }, world => { openAugust(world); machineMoves(world, '2026-08-05', LEFT); }));
 
+test('Tháng cũ không còn chuyến nào: viên tháng và dòng mờ vẫn còn, Xem thì tới tháng mới', async () => withPage(async ({ page, world }) => {
+  await viewMonth(page, '2026-09');
+  assert.equal(await page.locator('#thang-2026-09 [data-row]').count(), 0, 'tháng cũ đã trống');
+  assert.equal(await text(page.locator('#thang-2026-09 .ghost td')), '↪ DEMU1234567 · 15/09 · 5.000.000 đ đã sang T8, theo Sheet bookingXem');
+  await page.locator('#thang-2026-09 .ghost-go').click();
+  await page.locator('#thang-2026-08 tr.moved[data-row="trip-11"]').waitFor();
+  assert.deepEqual(posts(world), []);
+}, world => { openAugust(world); world.legacy = []; machineMoves(world, '2026-08-05', LEFT); }));
+
 test('Chuyến chưa có tiền, hay máy chủ bản cũ (không có sheet_moves), thì không có dấu nào', async () => withPage(async ({ page }) => {
   await viewMonth(page, '2026-08');
   assert.equal(await page.locator('[data-row="trip-11"]').count(), 1);
