@@ -412,7 +412,8 @@
       if (!snapshot) return false;
       const key = focusKey(document.activeElement);
       if (renderSnapshot(snapshot)) return false;
-      if (key) root.querySelector(key)?.focus({ preventScroll: true });
+      // Chỉ khi tiêu điểm đã rơi mất: data-* của ô chỉ đọc (chữ rê chuột, dấu bị cắt) có thể trùng ô của chuyến khác, nhảy sang đó là số gõ tiếp vào nhầm chuyến.
+      if (key && document.activeElement === document.body) root.querySelector(key)?.focus({ preventScroll: true });
       return true;
     }
     function focusKey(node) {

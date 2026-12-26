@@ -6557,8 +6557,9 @@ globalThis.SoKhachV7AskPrice = (() => {
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
     // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi. data-tip* là chữ rê chuột: ghi chú của chuyến đổi thì đổi theo, nên bỏ qua.
     // data-presence và lớp presence-* là dấu người khác đang đứng trên ô (so-khach-v7-presence-ui.js): họ tới, đi lúc nào cũng được,
-    // và ô vẽ lại chưa có dấu đó, nên không được tính vào việc nhận ra ô.
-    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !name.startsWith('tip') && name !== 'presence');
+    // và ô vẽ lại chưa có dấu đó, nên không được tính vào việc nhận ra ô. data-cut* cũng vậy: chữ, số đang bị cắt (so-khach-v7-kieu-bang-ui.js), vẽ lại
+    // là cột giãn ra, dấu mất; nhiều ô cùng mang một dấu.
+    const dataOf = el => Object.entries(el.dataset).filter(([name]) => !/^(tip|cut|presence)/.test(name));
     function markOf(el) {
       const row = el.matches('td') && !dataOf(el).length ? el.closest('tr[data-row]') : null;
       if (row) return { row: row.dataset.row, index: el.cellIndex };
@@ -17838,7 +17839,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       if (!snapshot) return false;
       const key = focusKey(document.activeElement);
       if (renderSnapshot(snapshot)) return false;
-      if (key) root.querySelector(key)?.focus({ preventScroll: true });
+      // Chỉ khi tiêu điểm đã rơi mất: data-* của ô chỉ đọc (chữ rê chuột, dấu bị cắt) có thể trùng ô của chuyến khác, nhảy sang đó là số gõ tiếp vào nhầm chuyến.
+      if (key && document.activeElement === document.body) root.querySelector(key)?.focus({ preventScroll: true });
       return true;
     }
     function focusKey(node) {

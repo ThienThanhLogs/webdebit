@@ -168,7 +168,8 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Giá của dữ liệu giả từ 9 đến 21 triệu: gõ từ 1.800.000 trở xuống, hay từ 75.000.000 trở lên, là thành giá chờ chứ không ghi ngay. Kịch bản cần ghi giá thì gõ quanh 12 triệu.
 - Khung ghi chú `.note-box` nằm ngoài `#app`: tìm từ `page`, không tìm trong `#app`. `.is-todo`, `.todo-row` nghĩa là "đang lọc", "hàng được hiện", dùng cho cả hai bộ lọc.
 - Chữ "tháng này" của viên tháng do CSS vẽ (`::after`), `innerText` chỉ có "T12"; ô ngày có cả năm trong `textContent` dù chỉ thấy dd/mm.
-- Đổi bề rộng cửa sổ qua 760, 1100 hay 1600px thì sổ vẽ lại sau một nhịp: đo xong phải chờ, đừng đo ngay sau khi đổi cỡ.
+- Đổi bề rộng cửa sổ, dù chỉ vài px, thì sổ vẽ lại sau một nhịp: đo xong phải chờ, đừng đo ngay sau khi đổi cỡ.
+- Cửa sổ hẹp, bảng cuộn ngang: ô có số hay chữ bị cắt mang `data-cut*`, sổ vẽ lại thì dấu có khi mất. Sửa con trỏ hay chỗ nhận ra ô (`markOf`, `findMark`) thì thử cả lúc đang đứng ở ô như vậy.
 - Sửa file nguồn của Sổ khách mà chưa chạy `node scripts/build-so-khach-pack.js` thì bản thử vẫn lái gói cũ.
 - Bản thử chỉ có lệnh ghi phiếu thu, sửa ngày, hình thức, ghi chú của phiếu, sửa đơn giá, ô chữ thêm, sửa, xóa phụ phí, đặt VAT và bỏ VAT của một chuyến; mọi lệnh sửa khác (điều chỉnh, xóa chuyến) trả câu "Bản thử không có dữ liệu cho mục này." Kiểm các lệnh đó bằng test trình duyệt của việc tương ứng.
 - Phiếu thu trong bản thử trừ nợ đúng tháng của ngày thu, không phân bổ theo nợ cũ trước như máy chủ. Đừng lấy số nợ sau khi ghi phiếu ở bản thử làm bằng chứng cho luật phân bổ; luật đó kiểm bằng harness PostgreSQL.

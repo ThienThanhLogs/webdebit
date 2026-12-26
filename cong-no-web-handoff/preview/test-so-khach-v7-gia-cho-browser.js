@@ -710,6 +710,48 @@ test('cửa sổ 800px và 900px, bảng cuộn ngang ở mọi mức: câu hỏ
   }, twoFees);
 });
 
+// Số dài hơn cột thì ô mang dấu "đang bị cắt"; sổ vẽ lại là cột giãn ra, dấu mất. Sổ từng nhận ô theo cả dấu đó nên con trỏ rơi khỏi bảng, số gõ tiếp mất.
+test('số chờ dài hơn cột: sổ vẽ lại lúc đang đứng ở ô, cột giãn ra mà con trỏ và câu hỏi vẫn ở đó, số gõ tiếp vào đúng ô', async () => withPage(async ({ page, world }) => {
+  const mouse = name => page.evaluate(event => { document.dispatchEvent(new PointerEvent(event, { bubbles: true })); }, name);
+  const state = async () => [await at(page), await ask(page).count(), await price(page, 16).getAttribute('data-cut-title')];
+  await page.setViewportSize({ width: 800, height: 900 });   // bảng cuộn ngang: cột chỉ rộng vừa số đang có
+  await settled(page);
+  await page.waitForTimeout(400);
+  await price(page, 16).focus();
+  await mouse('pointerdown');   // chuột còn giữ: sổ chưa vẽ lại, cột chưa giãn
+  await type(page, '999000000000', 'Enter', 'ArrowUp');
+  assert.deepEqual(await state(), ['trip-16 giá', 1, '1']);
+  await page.evaluate(() => { window.oldCard = document.querySelector('.trip-card'); });
+  await mouse('pointerup');
+  await page.waitForFunction(() => !window.oldCard.isConnected);
+  assert.deepEqual(await state(), ['trip-16 giá', 1, null]);
+  await type(page, '76000000', 'Enter');
+  await settled(page);
+  assert.deepEqual(sent(world), [[16, '76000000']]);
+}, twoFees));
+
+// Cửa sổ hẹp, cuộn ngang: cột ghim che một phần cả cột giá nên ô giá nào cũng mang cùng một dấu. Ô chỉ đọc không có dấu nào khác.
+test('đứng ở ô giá của chuyến chờ kiểm, bảng cuộn ngang, sổ vẽ lại: con trỏ không nhảy sang ô giá của chuyến khác, số gõ tiếp không đè giá chuyến nào', async () => withPage(async ({ page, world }) => {
+  const frame = page.locator('.trip-body-scroll'), resize = async width => { await page.setViewportSize({ width, height: 900 }); await settled(page); await page.waitForTimeout(400); };
+  await resize(800);
+  await price(page, 14).focus();
+  const covered = async left => { await frame.evaluate((box, to) => { box.scrollLeft = to; }, left); await frames(page); return price(page, 14).getAttribute('data-cut'); };
+  let left = 0;
+  while (!await covered(left)) { left += 6; assert.ok(left < 600, 'phải có chỗ cột ghim che một phần con số'); }
+  assert.ok(await price(page, 11).getAttribute('data-cut'), 'ô giá của chuyến khác cũng bị che');
+  await resize(794);
+  assert.equal(await at(page), 'trip-14 giá');
+  await type(page, '72000000', 'Enter');
+  await settled(page);
+  assert.deepEqual([sent(world), inBook(world)], [[], [1, 2, 3, 4, 5, 6].map(n => `7${n}500000`)]);
+  assert.match(await foot(page).locator('.odd-extra').getAttribute('title'), /Chưa ghi 72\.000\.000 \(dòng 4\)/);
+}, world => {
+  world.legacy = [];
+  world.feeColumns = [1, 2, 3, 4, 5];
+  world.trips = [before, ...[11, 12, 13, 14, 15, 16].map(id => priced(id, `7${id - 10}500000`, { fee_lines: world.feeColumns.map(type => ({ id: id * 100 + type, fee_type_id: type, amount_vnd: '1200000', note: null })) }))];
+  world.trips.find(row => row.id === 14).status = 'pending_review';
+}));
+
 test('số chờ dài 800.000.000 đọc trọn ở 1265px và 1280px, cả khi hiện hết cột phí; chữ đủ tương phản', async () => {
   for (const width of [1265, 1280]) await withPage(async ({ page }) => {
     await page.setViewportSize({ width, height: 620 });
