@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, placeNames } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, splitLines, placeNames } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -116,11 +116,12 @@ test('dán nơi đi đè lên tên cũ: tên người vừa dán mà chưa có g
 test('sửa hai tên ở giữa danh sách vừa dán: phần dưới vẫn liền với khối, nơi bị đè mà còn giữ thì xuống sau cùng', () => {
   assert.deepEqual(place(['A', 'B', 'C', 'D', 'E'], 1, ['X', 'Y'], { keep: ['B', 'E'] }), { all: ['A', 'X', 'Y', 'D', 'B', 'E'], ids: ['mới', 'mới'], other: ['B', 'E'] });
 });
-test('dán nơi đi mà không dán nơi đến: chỉ giữ nơi đến khi đúng tên cũ ở đúng hàng của nó; nơi có nhiều nơi đến thì để trống', () => {
-  assert.deepEqual(place(['A>1', 'B>2'], 0, ['A', 'X']), { all: ['A>1', 'X'], ids: [0, 'mới'], other: [] });
+test('dán nơi đi mà không dán nơi đến: hàng người tự đưa vào giữ nơi đến đang có; hàng đã lưu chỉ giữ khi đúng tên cũ ở đúng hàng của nó', () => {
+  assert.deepEqual(place(['A>1', 'B>2'], 0, ['A', 'X'], { saved: ['A>1', 'B>2'] }), { all: ['A>1', 'X', 'B>2'], ids: [0, 'mới'], other: ['B>2'] });
+  assert.deepEqual(place(['K>1', 'X>1', 'K>3', 'Y'], 1, ['N', 'K', 'Z'], { saved: ['K>1'] }), { all: ['K>1', 'N>1', 'K>3', 'Z'], ids: ['mới', 2, 'mới'], other: ['K>1'] }, 'sửa một tên sai: nơi đến của cả cột còn nguyên');
   assert.deepEqual(place(['A>1', 'B>2'], 0, ['B', 'A'], { saved: ['A>1', 'B>2'] }).all, ['B', 'A', 'A>1', 'B>2'], 'khác hàng thì không đoán');
   assert.deepEqual(place(['A>1', 'A>2'], 0, ['A', 'A'], { saved: ['A>1', 'A>2'] }).all, ['A', 'A', 'A>1', 'A>2']);
-  assert.deepEqual(place(['A>1', 'B'], 0, ['A', 'A']).all, ['A', 'A']);
+  assert.deepEqual(place(['A>1', 'B'], 0, ['A', 'A'], { saved: ['A>1', 'B'] }).all.slice(0, 2), ['A', 'A']);
 });
 test('dán nơi đến: tìm hàng đã có đúng cặp, chưa có thì điền vào hàng đang gõ; hàng đã lưu không bị đổi nơi đến', () => {
   assert.deepEqual(place(['A>1', 'A>2', 'A', 'A'], 2, ['2', '3'], { cols: 'den', saved: ['A>1', 'A>2'] }), { all: ['A>1', 'A>2', 'A>3'], ids: [1, 3], other: ['A>1'] });
@@ -132,4 +133,9 @@ test('dán nơi đến: tìm hàng đã có đúng cặp, chưa có thì điền
 });
 test('ngày gõ hay dán: ngày/tháng/năm, ngày không có thật thì không nhận', () => {
   assert.deepEqual(['1/9/2026', ' 09-10-2026 ', '31/02/2026', '2026-09-01', '', null].map(isoOf), ['2026-09-01', '2026-10-09', null, null, null, null]);
+});
+test('cắt vùng chép: bỏ đúng một dấu xuống dòng ở cuối, ô trống cuối cột còn nguyên', () => {
+  assert.deepEqual(splitLines('A\t51\r\n B \t\r\n'), [['A', '51'], ['B', '']]);
+  assert.deepEqual(splitLines('51\n\n'), [['51'], ['']]);
+  assert.deepEqual(splitLines('51'), [['51']]);
 });

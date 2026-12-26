@@ -6,13 +6,13 @@
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
-  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
+  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, splitLines, placeNames, priceMarks } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
   const TIER = { khach: 'giá khách', tt: 'giá TT' };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
   let confirm = null;           // { kind: 'ready'|'reapply', ids }
   let sending = false;
-  let form = null;              // bảng giá đang sửa trong khung { rows, periods, cells, base, laid, ships, aliases }; null = khung đóng
+  let form = null;              // bảng giá đang sửa trong khung { rows, periods, cells, base, laid, fixed, ships, aliases }; null = khung đóng
   let savedShape = '';
   let bar = null;               // câu báo ở chân khung { kind: 'info'|'ok'|'bad', text }
   let bookShippers = [];
@@ -232,7 +232,7 @@
   function fromServer(table) {
     const aliases = new Map((table?.locations ?? []).map(item => [keyOf(item.name), item.aliases ?? []]));
     const order = new Map((table?.locations ?? []).map((item, index) => [keyOf(item.name), index]));
-    const next = { rows: [], periods: [], cells: new Map(), base: new Map(), laid: new Map(), ships: [...new Set((table?.tt_shippers ?? []).map(keyOf).filter(Boolean))], aliases };
+    const next = { rows: [], periods: [], cells: new Map(), base: new Map(), laid: new Map(), fixed: new Set(), ships: [...new Set((table?.tt_shippers ?? []).map(keyOf).filter(Boolean))], aliases };
     const byPair = new Map();
     for (const item of [...(table?.periods ?? [])].sort((a, b) => String(a.valid_from).localeCompare(String(b.valid_from)))) {
       const period = { uid: nextUid++, from: dmy(item.valid_from), to: dmy(item.valid_to), fresh: false, closes: [] };
@@ -710,7 +710,6 @@
     form.periods.push(period);
     return period;
   }
-  const splitLines = text => String(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(line => line.split('\t').map(cell => cell.trim()));
   // Vùng Sheet phẳng (Từ · Đến · Nơi đi · [Nơi đến] · Giá khách · Giá TT, cột shipper sau một cột trống) → gộp vào ma trận:
   // cùng (Từ, Đến) là một đợt, cùng (Nơi đi, Nơi đến) là một hàng; ô cùng đợt cùng hàng bị thay.
   const looksFlat = text => splitLines(text).some(cells => cells.length >= 5 || isoOf(cells[0]));
@@ -743,30 +742,30 @@
   }
   // Dán một khối từ ô đang đứng sang phải và xuống dưới, theo đúng các ô đang hiện; rộng hơn số cột đang hiện thì không dán gì: không
   // đoán cột nào là giá nào. Có cột tên thì các dòng vừa dán đứng liền nhau đúng thứ tự dán (placeNames), để cột giá dán lượt sau đúng nơi.
-  // Giá dán thuộc về dòng: dán lại cột tên thì giá đó sang tên mới, nơi cũ lấy lại giá trước lúc dán (form.laid). Giá đã lưu, gõ tay đi theo nơi.
+  const { priceKey, lay, fix, lift } = priceMarks({ form: () => form, cellKey, cellOf, setCell });   // giá theo dòng hay theo nơi
   function fillBlock(el, text) {
     const fields = ['kho', ...(ui.den ? ['den'] : []), ...ui.tiers], at = fields.indexOf(el.dataset.tier ?? el.dataset.f);
-    const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), lines = splitLines(text);
-    const wide = Math.max(...lines.map(cells => cells.length)), key = (row, tier) => `${cellKey(row, period)}|${tier}`;
+    const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), lines = splitLines(text), byName = !TIERS.includes(fields[at]);
+    while (byName && lines.length > 1 && !lines.at(-1).some(Boolean)) lines.pop();   // cột tên: dòng trống ở cuối không thành nơi nào
+    const wide = Math.max(...lines.map(cells => cells.length));
     if (wide > fields.length - at) { setBar('bad', `Chưa dán: vùng chép có ${wide} cột, từ ô này chỉ còn ${fields.length - at} cột`); return; }
     let parts = lines.map(cells => Object.fromEntries(cells.map((cell, c) => [fields[at + c], cell])));
     let block = form.rows.slice(start, start + parts.length);
     const end = at ? block.findIndex(row => block[0].own && !row.own) : -1;   // cột giá dán cho các nơi người tự đưa vào thì không tràn sang nơi khác
     if (end >= 0) block = block.slice(0, end);
     if (at) parts = parts.slice(0, block.length);
-    const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(key(row, tier))).map(tier => ({ row, k, tier, value: cellOf(row, period)[tier] })));
-    const lay = (row, tier, value) => { if (!form.laid.has(key(row, tier))) form.laid.set(key(row, tier), cellOf(row, period)[tier]); setCell(row, period, tier, value); };
-    if (!TIERS.includes(fields[at])) {
-      for (const { row, tier } of laid) { setCell(row, period, tier, form.laid.get(key(row, tier))); form.laid.delete(key(row, tier)); }
+    const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(priceKey(row, period, tier))).map(tier => ({ row, k, tier, value: cellOf(row, period)[tier] })));
+    if (byName) {
+      for (const { row, tier } of laid) lift(row, period, tier);
       ({ block, rows: form.rows } = placeNames(form.rows, start, parts, { make: newRow, saved: row => ui.before.rows.some(was => was.uid === row.uid),
         keep: row => row.hint || form.periods.some(item => hasPrice(cellOf(row, item))) }));
-      for (const { k, tier, value } of laid) lay(block[k], tier, value);
+      for (const { k, tier, value } of laid) if (!form.fixed.has(priceKey(block[k], period, tier))) lay(block[k], period, tier, value);
     }
-    block.forEach((row, k) => { for (const tier of ui.tiers) if (tier in parts[k]) lay(row, tier, priceTidy(parts[k][tier])); });
+    block.forEach((row, k) => { for (const tier of ui.tiers) if (tier in parts[k]) (byName ? fix : lay)(row, period, tier, priceTidy(parts[k][tier])); });
     rerender();
-    if (!TIERS.includes(fields[at])) focusInput(`input[data-row="${block[0].uid}"]`);
-    const left = lines.length - block.length;
-    setBar(left ? 'bad' : 'ok', left ? `Đã dán ${block.length} dòng, thừa ${left} dòng vì hết nơi đi` : `Đã dán ${lines.length} dòng`);
+    if (byName) focusInput(`input[data-row="${block[0].uid}"]`);
+    const left = lines.slice(block.length).filter(cells => cells.some(Boolean)).length;
+    setBar(left ? 'bad' : 'ok', left ? `Đã dán ${block.length} dòng, thừa ${left} dòng vì hết nơi đi` : `Đã dán ${block.length} dòng`);
   }
   // Ngày của đợt. Đang gõ dở thì chưa báo sai; rời ô hay Enter mới báo. Giá mới: các đợt còn dùng kết thúc ngày liền trước,
   // ngày chưa dùng được thì chúng vẫn để còn dùng.
@@ -897,7 +896,8 @@
     if (!form || !(el.dataset.tier || el.dataset.f || el.dataset.pf)) return;
     bar = null; ui.ask = null;
     if (el.dataset.pf) { setDate(el, false); return; }
-    if (el.dataset.tier) setCell(rowOf(el), current(), el.dataset.tier, el.value); else rowOf(el)[el.dataset.f] = el.value;
+    if (el.dataset.tier) (keyOf(rowOf(el).kho) ? fix : lay)(rowOf(el), current(), el.dataset.tier, el.value);   // hàng chưa có tên: giá theo dòng
+    else rowOf(el)[el.dataset.f] = el.value;
     updateGrid();
   });
   dialog.addEventListener('change', event => {
@@ -908,7 +908,7 @@
     else if (el.dataset.pf) setDate(el, true);
     else if (el.matches('.price-tier-tick')) {
       // Bỏ tích thì loại giá đó về như lúc vào màn này: không để giá vừa gõ nằm ẩn mà vẫn lưu, cũng không bỏ giá vừa dán từ Sheet.
-      if (!el.checked) for (const row of form.rows) { const key = cellKey(row, current()); setCell(row, current(), ui.extra, (ui.before.cells.get(key) ?? form.base.get(key))?.[ui.extra] ?? ''); form.laid.delete(`${key}|${ui.extra}`); }
+      if (!el.checked) for (const row of form.rows) { const key = cellKey(row, current()); setCell(row, current(), ui.extra, (ui.before.cells.get(key) ?? form.base.get(key))?.[ui.extra] ?? ''); for (const held of [form.laid, form.fixed]) held.delete(`${key}|${ui.extra}`); }
       ui.tiers = TIERS.filter(tier => (tier === ui.extra ? el.checked : ui.tiers.includes(tier)));
       render();
       $('.price-tier-tick')?.focus();
@@ -925,7 +925,7 @@
     const el = event.target, text = event.clipboardData?.getData('text/plain') ?? '';
     if (!form || loading || failed || review) return;
     if (el.matches?.('.pm-paste') || (ui.screen !== 'ships' && /[\t\n]/.test(text.trim()) && looksFlat(text))) { event.preventDefault(); importFlat(text); return; }
-    if (!/[\t\n]/.test(text.replace(/[\r\n]+$/, ''))) return;   // một ô thì trình duyệt tự dán; dòng đầu trống vẫn là cả cột, cắt đi thì giá nhảy lên nơi đầu
+    if (!/[\t\n]/.test(text.replace(el.dataset?.tier ? /\r?\n$/ : /[\r\n]+$/, ''))) return;   // một ô thì trình duyệt tự dán; dòng đầu trống vẫn là cả cột, cắt đi thì giá nhảy lên nơi đầu
     if (el.dataset?.tier || el.dataset?.f) { event.preventDefault(); fillBlock(el, text); }
     else if (el.id === 'pm-ship-new') {
       event.preventDefault();

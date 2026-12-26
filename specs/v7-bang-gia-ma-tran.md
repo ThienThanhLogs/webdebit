@@ -136,7 +136,7 @@ Bố cục BANG-GIA-07 (24/12/2026):
 - [x] Đổi giá: chép giá, đợt cũ kết thúc ngày liền trước; bỏ tích loại giá thì giá vừa gõ ở cột đó không lưu ngầm; ngày sai không đóng đợt cũ; Hủy thì đợt cũ còn dùng.
 - [x] Không giá nào đổi ngầm (phiên review 24/12/2026): giá khách và giá TT bắt đầu khác ngày, mọi đợt đã hết hạn, vừa dán từ Sheet, gõ nhầm ngày rồi quay lại; bước xem lại liệt kê cả giá không hiện ở màn gõ.
 - [x] Dán: vùng Sheet, một cột, khối có tên điền theo tên; vùng rộng hơn số cột đang hiện thì không dán gì.
-- [x] Dán từng cột (26/12/2026): nơi đi, nơi đến, giá khách, giá TT dán thành nhiều lượt, thứ tự nào thì giá cũng đứng cạnh đúng nơi. Dán lại cột tên thì giá vừa dán đứng yên theo dòng, nơi bị đè lấy lại giá trước lúc dán; giá đã lưu ở mọi đợt và giá gõ tay đi theo nơi của nó. Giá thừa không rơi vào nơi ngoài danh sách vừa dán.
+- [x] Dán từng cột (26/12/2026): nơi đi, nơi đến, giá khách, giá TT dán thành nhiều lượt, thứ tự nào thì giá cũng đứng cạnh đúng nơi. Dán lại cột tên thì giá dán riêng một cột đứng yên theo dòng, nơi bị đè lấy lại giá trước lúc dán, nơi đến của các dòng người tự đưa vào còn nguyên; giá đã lưu ở mọi đợt, giá gõ tay và giá dán cùng lượt với tên đi theo nơi của nó, giá dán riêng không đè lên. Hàng chưa có tên thì giá nào cũng theo dòng. Ô giá trống trong cột dán, kể cả ở cuối, xóa giá đang có của dòng đó. Giá thừa không rơi vào nơi ngoài danh sách vừa dán.
 - [x] Báo lỗi không đẩy hàng đang gõ; bảng vừa khung 1265×560 không cuộn ngang, hàng "So với trước" luôn thấy.
 - [x] Shipper: tích bằng chuột và phím; payload `tt_shippers` như cũ. Tạo bảng mới có giá TT thì phải chọn shipper.
 - [x] Xóa đợt qua bước xem lại, quay lại thì còn nguyên.
