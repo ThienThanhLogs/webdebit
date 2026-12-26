@@ -86,9 +86,13 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến, xóa dòng, chuyển tháng |
+| `so-khach-v7-hoan-tac-ui.js` | nút Xem, Hoàn tác ở dòng mờ của chuyến vừa chuyển sang tháng khác |
 | `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
-| `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi còn mở trong bảng, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
-| `so-khach-v7-hoi-gia.js` | câu hỏi cạnh ô khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`); cách trả lời an toàn dùng chung (`answers`) |
+| `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
+| `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
+| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
+| `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời; hàm thuần, thử bằng một người gõ giả chỉ nhìn giấy (`test-so-khach-v7-con-tro.js`) |
+| `so-khach-v7-hoi-gia.js` | cách trả lời an toàn của câu hỏi đổi tháng (`answers`); hộp hỏi cạnh ô giá đang chờ (`beside`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-price-ui.js` | bảng giá theo ngày hiệu lực: khung Bảng giá (mở ra để đọc, đổi giá là màn riêng, `BANG-GIA-07`), điền giá theo bảng, chữ nhỏ ở ô Đơn giá |
 | `so-khach-v7-so-bang-gia.js` | phần so sánh thuần của khung Bảng giá: tên nơi đi, tên shipper, hai bảng giá; không đụng trang |
@@ -492,7 +496,10 @@ trang: `SoKhachV7Api.idle()` qua `settled(page)` (sổ khách), `ViecCanLam.idle
 chạy, vì lần sau chỉ đi khi lần trước đã vẽ) rồi mới kiểm, không đếm trong một cửa sổ giờ. Trang thiếu tín hiệu thì
 thêm tín hiệu chỉ đọc, không đổi hành vi. Đo bố cục (`boundingBox`) chỉ sau tín hiệu "hết đọc nền": phần tử đã hiện
 vẫn có thể bị lượt vẽ sau thay, và `boundingBox` tìm phần tử rồi mới đo nên trả `null` nếu lượt vẽ chen giữa (ca
-`undefined+undefined` ở `test-viec-can-lam-tong-browser.js`, 18/11). Đồng hồ giả: `page.clock.install()` một mình không
+`undefined+undefined` ở `test-viec-can-lam-tong-browser.js`, 18/11). `locator.evaluate` và `evaluateAll` cũng hai bước như
+vậy mà không báo gì: đọc phải phần tử đã rời trang thì chữ mất dấu cách, bề ngang bằng 0. Chỗ trang hay vẽ lại thì tìm và
+đọc trong một `page.evaluate` (`prices` ở `test-so-khach-v7-gia-cho-browser.js`, 26/12).
+Đồng hồ giả: `page.clock.install()` một mình không
 dừng giờ trang, hẹn giờ và `requestAnimationFrame` vẫn chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026); muốn giờ chỉ
 chạy ở `runFor`/`fastForward` thì thêm `pauseAt(Date.now() + 60_000)` (giờ phía trước vì `pauseAt` không lùi giờ; hẹn
 giờ tới hạn trong khoảng nhảy chạy một lần). Giờ đã dừng thì trang chỉ hẹn lượt kế khi xử lý xong phản hồi, mà phản hồi

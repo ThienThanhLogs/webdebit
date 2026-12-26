@@ -38,18 +38,21 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   đọc lại sổ, chưa rõ kết quả, hay còn ô đã gõ mà chưa gửi. Lúc đó màn có số chưa lưu, lệnh mang số của màn đi (giá kèm phụ phí) là ghi luôn số ấy.
   Lệnh vốn chờ thì chờ rồi xét lại; còn vướng thì từ chối, báo "Thao tác trước còn đang lưu. Chờ xong rồi bấm lại." Nút gửi lệnh thẳng (Tách phụ phí
   PS, Giữ chuyến, Duyệt và chọn số ở Sheet, bảng giá) hỏi cùng cửa đó. Hộp Xóa chuyến mở lúc còn lệnh chưa rõ kết quả thì nhắc Thử lại, không tính trước.
+  Đơn giá lạ đang chờ ở ô ([`GIA-DON-VI-01`](gia-don-vi-01.md) sửa đổi 26/12/2026) là ngoại lệ: chưa phải lệnh, không ô nào hay lệnh nào phải chờ nó.
 - Luật 3 chỉ cho số đang gõ. Nút xóa dòng, xóa khoản phí, bỏ VAT một chuyến ([`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md), câu người dùng đã duyệt) thì
   khi lệnh kia chưa rõ kết quả vẫn báo Thử lại trước: từ chối không mất số nào, còn nhận thì dòng biến mất như đã xóa xong.
 - Ô còn chờ sau Thử lại không được trông như đã lưu: đầu sổ thêm "Chờ sau lệnh này, chưa lưu: …", nêu tên từng ô.
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
-- Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
+- Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ. Số gõ dở ở chỗ sổ
+  không nhận (dòng tổng, chuyến chờ kiểm) cũng tính: ô thành nhận số giữa chừng là con số bị cắt đôi (từ 26/12/2026).
 - Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
 - Lệnh đã mất trả lời một lần thì chỉ câu do sổ quyết định mới kết thúc được nó: đã lưu, hoặc từ chối nghiệp vụ (409, 422). Sổ không truy cập được,
   lỗi 500, hết giờ thì vẫn "chưa rõ", giữ khóa cũ, bấm Thử lại tiếp được. Áp cho phụ phí, phiếu thu, giá, giá dán, cấn trừ (người dùng xem nguyên
   nhân và chốt sửa 25/12/2026, [`SUA-LOI-01`](sua-loi-01.md)).
-- Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
-  biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu ngày …" (hay
-  "đơn giá …") giữ chữ đã gõ và nói dòng này không còn trong bảng, không bảo nhập lại vào ô đã mất.
+- Câu hỏi "Chuyển sang tháng…" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
+  biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu ngày …" giữ chữ đã gõ và nói dòng này không còn trong bảng,
+  không bảo nhập lại vào ô đã mất. Đơn giá lạ đang chờ ở ô cũng qua được lượt vẽ, câu hỏi của nó mở lại với số mới của sổ; dòng không còn sửa được
+  thì câu "Chưa lưu đơn giá …" giữ số đã gõ (từ 26/12/2026).
   Bấm Chuyển rồi thì ô ngày đang chờ máy chủ cũng dời theo như vậy, tới khi có kết quả: mất ô thì màn hiện ngày cũ như chưa bấm gì, còn lệnh vẫn đi. Thôi giữa chừng thì ô ngày của phiếu
   hiện ngày đang có trong sổ, không phải ngày lúc mở ô: người khác có thể vừa đổi, sửa tiếp trên ngày cũ là ghi đè ngày của họ.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi

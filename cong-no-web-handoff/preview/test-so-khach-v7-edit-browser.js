@@ -174,8 +174,9 @@ test('đổi ngày sang tháng khác: hỏi lại trước khi chuyển; Chuyể
 
 // PHIEU-ROI-O-01: cùng tháng thì Enter lưu rồi xuống hàng dưới, Enter nữa là mở ô kế, nên gõ theo đà là Enter hai lần. Câu hỏi
 // chuyển tháng phải chịu được nhịp đó: chỉ bấm nút Chuyển, hoặc phím → rồi Enter, mới là đồng ý.
-const DATES = { 'chuyến': { cell: page => tripCell(page, 'event_date'), old: '15/09/2026', sent: { trip_id: 11, field: 'event_date', value: '2026-08-05' } },
-  'dòng sổ gốc': { cell: page => legacyCell(page, 21, 'event_date'), old: '02/09/2026', sent: { legacy_row_id: 21, field: 'event_date', value: '2026-08-05' } } };
+// price: ô giá bấm sang tiếp. Của dòng sổ gốc là chuyến nằm dưới dải hỏi: dải hiện ra đẩy nó xuống giữa lúc đang bấm.
+const DATES = { 'chuyến': { cell: page => tripCell(page, 'event_date'), old: '15/09/2026', sent: { trip_id: 11, field: 'event_date', value: '2026-08-05' }, row: 'trip-11', price: 'chính dòng đó' },
+  'dòng sổ gốc': { cell: page => legacyCell(page, 21, 'event_date'), old: '02/09/2026', sent: { legacy_row_id: 21, field: 'event_date', value: '2026-08-05' }, row: 'legacy-21', price: 'chuyến bên dưới' } };
 const askMonth8 = async (page, cell, leave = 'Enter') => {
   await cell(page).click();
   await page.locator('.info-input').fill('5/8/2026');
@@ -183,8 +184,8 @@ const askMonth8 = async (page, cell, leave = 'Enter') => {
 };
 const sentDates = world => posts(world).map(([, body]) => Object.fromEntries(Object.entries(body).filter(([key]) => ['trip_id', 'legacy_row_id', 'field', 'value'].includes(key))));
 const focusClass = page => page.evaluate(() => document.activeElement.className);
-for (const [name, { cell, old, sent }] of Object.entries(DATES)) {
-  for (const keys of [['Enter', 'Enter'], ['Enter', 'Space'], ['Tab', 'Enter'], ['Enter', 'Tab', 'Enter'], ['Enter', '1', '6', 'Enter']]) {
+for (const [name, { cell, old, sent, row, price }] of Object.entries(DATES)) {
+  for (const keys of [['Enter', 'Enter'], ['Enter', 'Space'], ['Enter', 'Tab', 'Enter'], ['Enter', '1', '6', 'Enter']]) {
     test(`ngày ${name} sang tháng khác, gõ theo đà ${keys.join(', ')}: ngày cũ còn nguyên, không gửi lệnh`, async () => withPage(async ({ page, world }) => {
       await askMonth8(page, cell, keys[0]);
       await page.locator('.move-ask').waitFor();
@@ -202,6 +203,31 @@ for (const [name, { cell, old, sent }] of Object.entries(DATES)) {
     await page.locator('#thang-2026-08 tr.moved').waitFor();
     await settled(page);
     assert.deepEqual(sentDates(world), [sent]);
+  }));
+  // Thẻ v411: câu hỏi từng kéo con trỏ về "Giữ ngày cũ" lúc người dùng đã sang ô khác: giá gõ tiếp không vào đâu, Enter bỏ luôn ngày vừa gõ.
+  test(`ngày ${name} sang tháng khác rồi bấm ô giá của ${price}, gõ giá: giá vào đúng ô đó; câu hỏi và ngày đã gõ còn nguyên, trả lời sau vẫn được`, async () => withPage(async ({ page, world }) => {
+    await askMonth8(page, cell, null);
+    await page.locator('tr[data-row="trip-11"] > td.unit-price').click();
+    await page.locator('.move-ask').waitFor();
+    await page.keyboard.type('72000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual(posts(world).map(([path, body]) => [path, body.trip_id, body.unit_price_vnd]), [['/api/v7/trips/price', 11, '72000000']]);
+    assert.deepEqual([await page.locator('.move-ask').count(), await page.locator('.info-input').inputValue()], [1, '5/8/2026']);
+    await readQuestion(page);
+    await page.locator('.move-yes').click();
+    await page.locator('#thang-2026-08 tr.moved').waitFor();
+    await settled(page);
+    assert.deepEqual(sentDates(world).at(-1), sent);
+  }));
+  test(`ngày ${name} sang tháng khác rồi Tab: con trỏ ở ô kế tiếp của dòng, Enter mở ô đó chứ không trả lời câu hỏi`, async () => withPage(async ({ page, world }) => {
+    await askMonth8(page, cell, 'Tab');
+    await page.locator('.move-ask').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.closest('tr[data-row]')?.dataset.row), row);
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual([sentDates(world), await page.locator('.move-ask').count(), await page.locator('td.info-edit .info-input, .route-cell .info-input').count()], [[], 1, 2]);
+    assert.equal(await page.evaluate(() => document.activeElement.matches('.info-input') && document.activeElement.value !== '5/8/2026'), true);
   }));
 }
 // Dải hỏi hiện ngay dưới con trỏ khi rời ô bằng chuột: đo 25/12/2026, bấm hai lần một chỗ ở hàng dưới thì 16 trên 98 chỗ chuyển luôn chuyến.

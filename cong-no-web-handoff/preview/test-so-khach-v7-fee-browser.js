@@ -283,7 +283,7 @@ test('ô cột riêng nhận bàn phím như ô Đơn giá: gõ số là mở v�
   assert.equal(feePosts(world).length, 2);
 }, world => { world.feeColumns = [1]; }));
 
-test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm; ô chỉ đọc (sổ gốc chưa đơn giá) không nhận tiêu điểm, gõ không mở gì', async () => withPage(async ({ page, world }) => {
+test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm; ô chỉ đọc (sổ gốc chưa đơn giá) gõ không mở, không gửi, dòng tổng nêu số đó', async () => withPage(async ({ page, world }) => {
   const discount = own(page, 'trip:11', 8);
   await discount.focus();
   await page.keyboard.press('-');
@@ -294,12 +294,11 @@ test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
     [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 8, amount_vnd: '-200000' }]]);
-  // Dòng sổ gốc 21 chưa có đơn giá: ô cột riêng chỉ đọc như trước (không tabindex), nên phím gõ không tới; không mở, không gửi.
-  const legacy = own(page, 'legacy:21', 1);
-  assert.equal(await legacy.getAttribute('tabindex'), null);
-  await legacy.focus();
+  // Dòng sổ gốc 21 chưa có đơn giá: ô cột riêng vẫn chỉ đọc, không mở, không gửi. Nó nhận tiêu điểm để số gõ theo đà không mất im lặng (GIA-DON-VI-01).
+  await own(page, 'legacy:21', 1).focus();
   await page.keyboard.press('7');
   assert.equal(await page.locator('.fee-own-input').count(), 0);
+  assert.match(await page.locator('.trip-foot .odd-extra').innerText(), /^Chưa ghi 7 \(dòng \d+\)$/);
   await settled(page);
   assert.equal(feePosts(world).length, 1);
 }, world => { world.feeColumns = [1, 8]; }));

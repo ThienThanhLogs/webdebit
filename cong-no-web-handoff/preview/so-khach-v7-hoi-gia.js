@@ -1,26 +1,31 @@
-/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
- * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
- * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó.
- * Cách trả lời đó (`answers`) dùng chung với câu hỏi chuyển phiếu (so-khach-v7-sua-phieu-ui.js), chuyển chuyến (so-khach-v7-edit-ui.js) sang tháng khác. */
+/* Sổ khách V7 bản live — cách trả lời một câu hỏi mở cạnh ô. Người gõ nhìn chứng từ, không nhìn màn, nên phím gõ theo đà không bao giờ là lời
+ * đồng ý: phải bấm chuột vào đúng nút, hoặc phím → rồi Enter liền sau đó.
+ * `answers`: hai câu "Chuyển sang tháng…" của chuyến (so-khach-v7-edit-ui.js) và của phiếu (so-khach-v7-sua-phieu-ui.js): tiêu điểm ở nút an toàn.
+ * `beside`: câu hỏi của đơn giá lạ đang chờ ở ô (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js): tiêu điểm ở lại ô, phím nào cũng vào ô. */
 globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
   // Cú bấm đang làm ô mất tiêu điểm (tức là mở câu hỏi) nằm ở đâu: hộp có thể hiện ngay dưới con trỏ, che ô vừa bấm. Nghe mousedown vì
-  // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup.
-  let pressed = null;
+  // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup. `last` còn giữ cả sau khi nhả chuột: trả lời câu này xong là con trỏ có thể
+  // tới ngay một ô chờ khác, câu hỏi mới hiện dưới đúng cú bấm vừa rồi.
+  let pressed = null, last = null;
   const spot = event => ({ x: event.clientX, y: event.clientY });
-  document.addEventListener('mousedown', event => { pressed = spot(event); }, { capture: true, passive: true });
+  document.addEventListener('mousedown', event => { pressed = last = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
-  // Hai nút của một câu hỏi: `back` là nút an toàn (nhận true khi cú bấm chỉ là bấm lại chỗ cũ), `agree` là đồng ý.
-  // `settle`: câu hỏi vừa hiện chưa tới ngần này ms thì bấm nút đồng ý không tính. Cú bấm đó nhắm vào ô nằm ở đấy trước khi nút hiện ra.
-  function answers(ask, { no, yes, back, agree, settle = 0 }) {
-    // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
-    // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
-    const from = pressed, watching = new AbortController();
+  document.addEventListener('keydown', () => { last = null; }, { capture: true, passive: true });
+  // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
+  // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
+  function pressAgain(from) {
+    const watching = new AbortController();
     let moved = !from;
     const leave = event => { const now = spot(event); if (Math.hypot(now.x - from.x, now.y - from.y) > 10) { moved = true; watching.abort(); } };
     if (from) for (const name of ['pointerdown', 'pointermove']) document.addEventListener(name, leave, { capture: true, passive: true, signal: watching.signal });
-    const again = event => event.detail > 1 || event.detail === 1 && !moved;
-    const shown = performance.now();
+    return event => event.detail > 1 || event.detail === 1 && !moved;
+  }
+
+  // Hai nút của một câu hỏi: `back` là nút an toàn (nhận true khi cú bấm chỉ là bấm lại chỗ cũ), `agree` là đồng ý.
+  // `settle`: câu hỏi vừa hiện chưa tới ngần này ms thì bấm nút đồng ý không tính. Cú bấm đó nhắm vào ô nằm ở đấy trước khi nút hiện ra.
+  function answers(ask, { no, yes, back, agree, settle = 0 }) {
+    const again = pressAgain(pressed), shown = performance.now();
     let early = settle > 0;   // chưa đặt tay xuống chính nút này thì chưa phải lời đồng ý
     // pointerdown: trên màn chạm, mousedown chỉ tới lúc nhấc ngón tay.
     yes.addEventListener('pointerdown', event => { early = event.timeStamp - shown < settle; });
@@ -36,30 +41,59 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (['Escape', 'Tab', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
     });
   }
-  const askPrice = (cell, options) => {
-    const { root, question, place, onYes, onNo } = options;
-    root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="alertdialog" aria-label="${question}"><span>${question}</span>`
-      + '<button type="button" class="price-no">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
-    const ask = Object.assign(root.lastElementChild, { askedCell: cell }), no = ask.querySelector('.price-no'), yes = ask.querySelector('.price-yes');
-    const input = cell.querySelector('input'), asked = input.value;
-    // Hộp đi theo ô khi cuộn. Sổ vẽ lại (đổi khách) thì hộp mất theo, lần cuộn sau tự thôi nghe.
-    const listening = new AbortController(), { signal } = listening;
-    const follow = () => { if (!ask.isConnected) listening.abort(); else if (cell.getClientRects().length) place(ask); };
+
+  // ---- Câu hỏi của đơn giá đang chờ ----
+  // Vừa đồng ý bằng chuột: hộp biến mất, cú bấm thứ hai của cùng một lần bấm đúp rơi xuống ô của chuyến khác nằm dưới nó. Bỏ cú đó.
+  let agreedAt = -Infinity;
+  for (const name of ['mousedown', 'mouseup', 'click', 'dblclick']) document.addEventListener(name, event => {
+    if (event.detail > 1 && performance.now() - agreedAt < 600) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+  // Bên phải ô, hết chỗ thì bên trái: hộp không che ô giá nào, kẻo cú bấm nhắm ô giá của chuyến khác lại rơi vào nút. Cửa sổ hẹp, không bên nào đủ `need`
+  // (bề ngang một hàng): bên rộng hơn, hai nút xuống hàng dưới; không lấn qua mép trái của bảng vì menu trái đè lên hộp. Ô trôi khỏi khung bảng thì hộp
+  // ẩn theo, nút của nó không nhận phím: không ai đồng ý được với một câu không thấy.
+  function seat(box, cell, need) {
+    const at = cell.getBoundingClientRect(), wide = document.documentElement.clientWidth, middle = at.top + at.height / 2, card = cell.closest('.trip-card');
+    const before = at.left - 10 - (card?.getBoundingClientRect().left ?? 8), after = wide - 8 - at.right - 10, right = after >= Math.min(need, before);
+    box.classList.toggle('is-narrow', (right ? after : before) < need);
+    const size = box.getBoundingClientRect(), top = Math.max(8, Math.min(middle - size.height / 2, innerHeight - size.height - 8));
+    box.dataset.side = right ? 'right' : 'left';
+    box.style.left = `${right ? at.right + 10 : at.left - 10 - size.width}px`;
+    box.style.top = `${top}px`;
+    box.style.setProperty('--tip-at', `${middle - top}px`);
+    const edge = (query, side, none) => card?.querySelector(query)?.getBoundingClientRect()[side] ?? none;
+    const frame = cell.closest('.trip-body-scroll')?.getBoundingClientRect() ?? { left: 0, right: wide }, across = at.left + at.width / 2;
+    box.classList.toggle('is-away', middle < edge('.ledger-head', 'bottom', 0) || middle > edge('.trip-foot', 'top', innerHeight) || across < frame.left || across > frame.right);
+  }
+  /** cell: ô giá đang chờ; text: câu hỏi; more: dòng nhỏ bên dưới, có thể trống; fix: "Sửa lại"; agree: "Vẫn ghi". */
+  function beside(cell, { root, text, more, fix, agree }) {
+    const { esc } = CongNoFormat, again = pressAgain(last);
+    root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="group" aria-label="${esc(text)}"><span>${esc(text)}${more ? `<small>${esc(more)}</small>` : ''}</span>`
+      + '<button type="button" class="price-no" tabindex="-1">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
+    const box = root.lastElementChild, yes = box.querySelector('.price-yes');
+    // Bấm chuột trong hộp không lấy tiêu điểm khỏi ô: Enter kế tiếp vẫn là của ô.
+    box.addEventListener('mousedown', event => event.preventDefault());
+    box.querySelector('.price-no').addEventListener('click', event => { if (!again(event)) fix(); });
+    yes.addEventListener('click', event => { if (again(event)) return; if (event.detail) agreedAt = performance.now(); agree(); });
+    // → đã đưa tiêu điểm tới "Vẫn ghi": Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
+    box.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { if (event.repeat) event.preventDefault(); return; }
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) return;
+      cell.focus({ preventScroll: true });
+      if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey) return;   // trình duyệt làm nốt, tính từ ô
+      event.preventDefault(); event.stopPropagation();
+      cell.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, bubbles: true, cancelable: true }));
+    });
+    // Hộp đi theo ô khi cuộn, đổi cỡ cửa sổ, hay băng báo đầu sổ đẩy bảng xuống mà không cuộn.
+    const listening = new AbortController(), { signal } = listening, need = box.offsetWidth, follow = () => { if (cell.isConnected) seat(box, cell, need); };
     document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
     window.addEventListener('resize', follow, { signal });
-    // Băng báo đầu sổ (Thử lại…) đẩy bảng xuống mà không cuộn: hộp cũng phải theo.
     const grown = new ResizeObserver(follow);
     grown.observe(root);
     signal.addEventListener('abort', () => grown.disconnect());
-    const close = () => { listening.abort(); ask.remove(); cell.classList.remove('price-odd'); };
-    const back = () => { close(); onNo(); };
-    // Ctrl+Z vẫn đổi được ô khi đang hỏi: nút chỉ ghi đúng số đã hỏi.
-    answers(ask, { no, yes, back, agree: () => { if (input.value !== asked) back(); else { close(); onYes(); } } });
-    // Quay lại ô là sửa tiếp: đóng câu hỏi, không để lại nút Ghi của số cũ.
-    input.addEventListener('focus', back, { once: true, signal });
-    cell.classList.add('price-odd');
-    place(ask);
-    no.focus({ preventScroll: true });
-  };
-  return Object.assign(askPrice, { answers });
+    follow();
+    return { box, close: () => { listening.abort(); box.remove(); },
+      // instant: trang cuộn mượt (so-khach-v7.css) thì ngay lúc này ô còn khuất, hộp còn ẩn, nút không nhận được tiêu điểm.
+      focusYes: () => { cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); follow(); yes.focus({ preventScroll: true }); } };
+  }
+  return { answers, beside };
 })();

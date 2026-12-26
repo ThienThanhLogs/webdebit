@@ -17,33 +17,13 @@ const SoKhachV7Model = (() => {
     return vnd(digits);
   }
 
-  // Đơn giá chuyến hợp lý nằm trong [1.000.000 đ, 1 tỷ đ]. Ngoài khoảng đó thường là nhầm đơn vị (gõ "45" ở ô đồng thay vì triệu,
-  // hay "45000000" ở ô triệu): mọi đường nhập giá hỏi lại tại chỗ trước khi gửi. Chỉ là câu hỏi; máy chủ không đổi luật tiền.
-  const PRICE_LOW = 1000000n;
-  const PRICE_HIGH = 1000000000n;
-  /** "small" | "large" | null cho một đơn giá (BigInt hoặc chuỗi chữ số). */
-  function priceDoubt(value) {
-    const amount = typeof value === "bigint" ? value : vnd(String(value));
-    if (amount < PRICE_LOW) return "small";
-    return amount > PRICE_HIGH ? "large" : null;
-  }
-  /** Câu hỏi hiện tại ô: nêu số đã đọc ra đồng và gợi ý đơn vị đúng. */
-  function priceDoubtText(value) {
-    const kind = priceDoubt(value);
-    if (!kind) return "";
-    const shown = formatVnd(typeof value === "bigint" ? value : vnd(String(value)));
-    return kind === "small"
-      ? `${shown} đ là dưới 1.000.000 đ: có thể gõ thiếu đơn vị (ô này tính bằng đồng, 45 triệu gõ 45.000.000).`
-      : `${shown} đ là trên 1 tỷ đ một chuyến: có thể gõ thừa số 0.`;
-  }
-
   // Phiếu thu hợp lý từ 100.000 đ tới 1 tỷ đ (review #676 lần 2: khoản trả lẻ dưới 1 triệu là thật). Ngoài khoảng đó thường là
   // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Chỉ hỏi, máy chủ không chặn.
-  const RECEIPT_LOW = 100000n;
+  const RECEIPT_LOW = 100000n, RECEIPT_HIGH = 1000000000n;
   function receiptDoubt(value) {
     const amount = typeof value === "bigint" ? value : vnd(String(value));
     if (amount < RECEIPT_LOW) return "small";
-    return amount > PRICE_HIGH ? "large" : null;
+    return amount > RECEIPT_HIGH ? "large" : null;
   }
   function receiptDoubtText(value) {
     const kind = receiptDoubt(value);
@@ -55,7 +35,7 @@ const SoKhachV7Model = (() => {
   }
 
   // Phụ phí một loại của một chuyến hợp lý từ 10.000 đ tới 100 triệu đ (trị tuyệt đối). Ngoài khoảng đó thường là nhầm đơn vị
-  // ("1,5" triệu gõ "15", hay thừa số 0). Như priceDoubt: chỉ hỏi (dán lô ghi cờ ở dòng xem lại), máy chủ không chặn.
+  // ("1,5" triệu gõ "15", hay thừa số 0). Như đơn giá: chỉ hỏi (dán lô ghi cờ ở dòng xem lại), máy chủ không chặn.
   const FEE_LOW = 10000n;
   const FEE_HIGH = 100000000n;
   function feeDoubt(value) {
@@ -1065,8 +1045,9 @@ const SoKhachV7Model = (() => {
   // Kế hoạch ghi từ chữ đã đọc. `order`: khóa dòng của bảng tháng từ dòng đang đứng trở xuống ("trip-11", "legacy-21").
   // Chỉ ghi chuyến web đã duyệt, có container, sửa được (tháng mở), chưa có giá hoặc giá khác. Dòng sổ gốc, chờ kiểm, đã loại,
   // phí lẻ, tháng khóa, container không có hoặc trùng, dòng dán thừa: nêu lý do, không ghi. Nợ trước → sau cộng đúng tiền từng
-  // chuyến (đơn giá mới + phụ phí đang có, trừ Thành tiền đang tính).
+  // chuyến (đơn giá mới + phụ phí đang có, trừ Thành tiền đang tính). `doubt`: giá lạ, luật chung ở so-khach-v7-gia-la.js.
   function planPricePaste(parsed, snapshot, order = []) {
+    const { oddAt } = typeof SoKhachV7GiaLa !== "undefined" ? SoKhachV7GiaLa : require("./so-khach-v7-gia-la.js");
     const trips = (snapshot?.trips ?? []).filter(trip => !trip.deleted);
     const legacy = (snapshot?.legacy_rows ?? []).filter(row => row.kind !== "receipt");
     const byKey = key => {
@@ -1103,7 +1084,7 @@ const SoKhachV7Model = (() => {
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
         vat: !row.vat_skip && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
-        doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
+        doubt: oddAt(snapshot, "trip", row.id, pasted.priceVnd), overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
     const matched = items.filter(item => item.status === "write" || item.status === "same");
@@ -1269,7 +1250,7 @@ const SoKhachV7Model = (() => {
   // THEO-BOOKING-01: ô máy tự lấy theo Sheet (`machine_fields`) không phải việc của người. Còn ô nào khác thì dòng vẫn cần người.
   const sheetNeedsPerson = item => !item.machine_fields?.length || item.changed_fields.some(field => !item.machine_fields.includes(field));
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage, priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,

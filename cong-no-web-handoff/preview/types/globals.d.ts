@@ -10,6 +10,8 @@ declare const DebitNoteNhieuThang: typeof import("../debit-note-nhieu-thang.js")
 declare const DebitNoteV4Chu: typeof import("../debit-note-v4-chu.js");
 declare const DebitNoteChiaTrang: typeof import("../debit-note-chia-trang.js");
 declare const SoKhachV7ThuTu: typeof import("../so-khach-v7-thu-tu.js");
+declare const SoKhachV7GiaLa: typeof import("../so-khach-v7-gia-la.js");
+declare const SoKhachV7ConTro: typeof import("../so-khach-v7-con-tro.js");
 declare const SoKhachV7Model: typeof import("../so-khach-v7-model.js");
 declare const DashboardModel: typeof import("../dashboard-v7-model.js");
 // `var`: model đội xe đọc nhau qua `root.DoiXeModel`.

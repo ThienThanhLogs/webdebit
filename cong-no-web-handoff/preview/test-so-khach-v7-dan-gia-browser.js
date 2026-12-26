@@ -60,6 +60,19 @@ test('một cột theo thứ tự: xem lại giá cũ → mới và nợ trướ
   assert.equal(await focused(price(page, 11)), true, 'ghi xong tiêu điểm về ô đã dán');
 }, world));
 
+test('GIA-DON-VI-01: khung xem lại nêu giá thiếu hay thừa một số 0 so với giá khác của sổ; bấm Ghi là đồng ý', async () => withPage(async ({ page, world: w }) => {
+  // Giá mốc của chuyến 13 (20/09): 50 và 90 triệu.
+  await paste(page, 13, '4.500.000\n450000000');
+  const text = await page.locator('.paste-review').innerText();
+  assert.match(text, /DEMU0000013 · 20\/09\/2026 · chưa có giá → 4\.500\.000 đ\s*giá thấp hơn từ 5 lần so với giá khác của sổ: nghi thiếu số 0/);
+  assert.match(text, /DEMU0000015 · 21\/09\/2026 · 40\.000\.000 đ → 450\.000\.000 đ\s*ghi đè giá đang có · giá cao hơn từ 5 lần so với giá khác của sổ: nghi thừa số 0/);
+  assert.match(text, /Lưu ý: 1 chuyến ghi đè giá đang có, 2 giá khác thường, nghi sai đơn vị hay số 0\./);
+  assert.equal(pricePosts(w).length, 0);
+  await page.locator('.paste-write').click();
+  await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('450.000.000'));
+  assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd]), [[13, '4500000'], [15, '450000000']]);
+}, world));
+
 test('hai cột theo container; chữ dán sai thì chặn, nêu dòng; đang gõ trong ô thì dán như chữ thường', async () => withPage(async ({ page, world: w }) => {
   await paste(page, 15, 'DEMU0000013\t31000000\nXXXU9999999\t1000000');
   const text = await page.locator('.paste-review').innerText();
