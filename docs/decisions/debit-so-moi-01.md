@@ -13,6 +13,7 @@ Hộp Debit note, cả mẫu v4 lẫn v3 ([hành vi đầy đủ](../../specs/v7
 Cách làm do Claude đặt, trong phạm vi hai câu trên:
 
 - Tháng bắt đầu hay kho đang chọn không còn chuyến, hoặc bản chính thức mẫu v3 có Chặn hay Cảnh báo chưa ai xem: dừng, không ra file, nói lý do.
+- Chỗ vừa sửa chưa vào được sổ (mất mạng chờ Thử lại, hay bị từ chối): dừng, không ra file, nói lý do.
 - Đổi chỗ không in trên giấy (tháng khác, phiếu thu khi không in ACCOUNT STATUS) thì không báo.
 - Không đọc được riêng tên tàu, consignee, thứ tự dòng từ file booking thì giữ bản đang có trong hộp. Tiền vẫn theo sổ mới.
 - Tên hiển thị mẫu v3 mà trình duyệt đã nhớ từ trước thì bỏ, vì không phân biệt được tên người lập gõ với tên sổ lúc đó. Ai từng gõ tên riêng thì gõ

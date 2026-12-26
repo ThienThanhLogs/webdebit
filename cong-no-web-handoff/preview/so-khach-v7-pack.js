@@ -11241,11 +11241,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThangIn;
   const defaultDisplay = () => open?.name ?? nameOf(live.customerRow?.(customerId));
 
   // ---- Xuất theo sổ lúc bấm (DEBIT-SO-MOI-01) ----
-  const bookNow = () => ({ book: ctx.snapshot ?? {}, feeTypes: ctx.feeTypes ?? [] });
+  const bookNow = () => ({ book: ctx.snapshot ?? {}, feeTypes: ctx.feeTypes ?? [], refusals: ctx.api.refusals() });
   const feeColumns = book => (book.fee_columns ?? []).map(column => Number(column.fee_type_id));
   // Đọc riêng cho hộp, không vẽ lại sổ phía sau (có thể còn chữ đang gõ dở ở đó).
   async function readNow() {
+    const mine = open;
     await ctx.api.settle?.({ sheet: false });   // ô vừa gõ còn đang lưu
+    // Chỗ vừa sửa chưa vào sổ (mất mạng, chờ Thử lại; hay vừa bị từ chối): sổ trên máy chủ không có nó, ra file là thiếu mà không ai biết.
+    if (ctx.api.notReady()) throw Error('Sổ còn chỗ vừa sửa chưa rõ đã lưu chưa. Đóng hộp này, bấm Thử lại ở đầu sổ, rồi xuất lại.');
+    if (ctx.api.refusals() !== mine.refusals) {
+      mine.refusals = ctx.api.refusals();
+      throw Error(`${ctx.api.notSaved() || 'Chỗ vừa sửa không lưu được.'} Bấm lần nữa thì file theo sổ, không có chỗ đó.`);
+    }
     const [book, feeTypes, people] = await Promise.all([CongNoNet.fetchJson(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}`, { what: 'sổ mới nhất' }),
       ctx.api.loadFeeTypes(), CongNoNet.customers({ fresh: true })]);
     if (Number(book?.customer_id) !== Number(customerId) || !Number.isSafeInteger(book.version)) throw Error('Máy chủ trả về sổ không hợp lệ. Bấm lại sau ít phút.');

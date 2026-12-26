@@ -226,6 +226,54 @@ test('Debit note: giá của chính người xuất còn đang lưu lúc bấm t
   assert.ok(xml.includes('<v>203000000</v>') && !xml.includes('<v>183000000</v>'));
 }, priced));
 
+const typePrice = async (page, value) => { await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click(); await page.keyboard.type(value); };
+const noPrice = base => world => { base(world); Object.assign(world.trips[0], { unit_price_vnd: null, amount_vnd: null }); };
+const STUCK = 'Chưa ra file. Sổ còn chỗ vừa sửa chưa rõ đã lưu chưa. Đóng hộp này, bấm Thử lại ở đầu sổ, rồi xuất lại.';
+for (const [name, world_, total] of [['', noPrice(priced), '.dn4-table tfoot td'], [' mẫu v3', noPrice(v3), null]]) test(`Debit note${name}: giá vừa gõ kẹt vì mất mạng thì không ra file thiếu giá đó, nhắc Thử lại; Thử lại xong thì file có giá`, async () => withPage(async ({ page, world }) => {
+  const made = await outputs(page);
+  await page.route('**/api/v7/trips/price', route => route.abort());
+  await typePrice(page, '70000000');
+  await page.keyboard.press('Enter');
+  await page.locator('.retry-command').waitFor();
+  await openNote(page);
+  if (total) assert.equal(await box(page).locator(total).last().innerText(), '203.000.000', 'hộp đang hiện giá vừa gõ');
+  const stop = box(page).locator('.debit-checks'), reads = world.reads;
+  for (const button of ['.debit-excel', '.debit-print']) {
+    await box(page).locator(button).click();
+    await stop.filter({ hasText: 'Chưa ra file' }).waitFor();
+    await settled(page);
+    assert.ok((await stop.innerText()).startsWith(STUCK), await stop.innerText());
+  }
+  assert.deepEqual([await made(), world.reads], [[0, 0], reads]);
+  if (total) assert.equal(await line(page).isHidden(), true, 'không nói "Sổ vừa đổi"');
+  await page.keyboard.press('Escape');
+  await page.unroute('**/api/v7/trips/price');
+  await page.locator('.retry-command').click();
+  await settled(page);
+  await openNote(page);
+  assert.ok((await excel(page)).xml.includes('70000000'));
+}, world_));
+
+test('Debit note: giá vừa gõ bị máy chủ từ chối lúc hộp đang mở thì dừng, nói giá nào chưa lưu; bấm lần nữa mới ra file theo sổ', async () => withPage(async ({ page }) => {
+  const made = await outputs(page);
+  let free;
+  const gate = new Promise(done => { free = done; });
+  await page.route('**/api/v7/trips/price', async route => { await gate; await route.fulfill({ status: 422, contentType: 'application/json', body: '{"error":"INPUT","message":"Giá không hợp lệ."}' }); });
+  await typePrice(page, '70000000');
+  const sent = page.waitForRequest('**/api/v7/trips/price');
+  await page.evaluate(() => document.querySelector('#thang-2026-09 .debit-open').click());   // Safari: ô giá chỉ lưu lúc hộp lấy tiêu điểm
+  await sent;
+  await box(page).locator('.debit-excel').click();
+  free();
+  const stop = box(page).locator('.debit-checks');
+  await stop.filter({ hasText: 'Chưa ra file' }).waitFor();
+  await settled(page);
+  assert.match(await stop.innerText(), /^Chưa ra file\. Chưa lưu .*TSTU1000024.*70\.000\.000 đ.*: Giá không hợp lệ\. Bấm lần nữa thì file theo sổ, không có chỗ đó\.$/);
+  assert.deepEqual(await made(), [0, 0]);
+  assert.ok((await excel(page)).has('183000000'));
+  assert.equal(await stop.isHidden(), true);
+}, priced));
+
 test('Debit note: tháng, tháng bắt đầu hay kho đang chọn không còn chuyến sau khi đọc lại thì dừng và nói, không lặng lẽ ra file khác', async () => withPage(async ({ page, world }) => {
   const made = await outputs(page);
   await openNote(page);

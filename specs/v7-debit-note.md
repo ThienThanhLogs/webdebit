@@ -109,6 +109,8 @@ Hộp đang mở thì trang ngừng tự cập nhật, nên bấm Tải Excel, G
 | Có số hay chữ sẽ in đã đổi | Hộp vẽ lại, file và lời nhắn theo bản mới, một dòng báo: "Sổ vừa đổi: tổng cũ → mới. File theo số mới." |
 | Không đọc được sổ | Không ra file, nói lý do; bấm lại là thử lại |
 | Ô vừa gõ còn đang lưu | Chờ lưu xong rồi mới đọc |
+| Chỗ vừa sửa chưa rõ đã lưu chưa (mất mạng, còn chờ Thử lại) | Không ra file, nhắc bấm Thử lại ở đầu sổ |
+| Chỗ vừa sửa bị máy chủ từ chối lúc hộp đang mở | Không ra file, nói chỗ nào và vì sao; bấm lần nữa thì file theo sổ |
 | Bấm liền nhiều lần, hoặc đóng hộp lúc đang đọc | Một file, hoặc không file nào |
 | Tháng bắt đầu hay kho đang chọn không còn chuyến | Không ra file, nói lý do |
 | Mẫu v3 bản chính thức mà sổ mới sinh Chặn hay Cảnh báo khác | Không ra file, bỏ tích xác nhận, chờ xem lại |
