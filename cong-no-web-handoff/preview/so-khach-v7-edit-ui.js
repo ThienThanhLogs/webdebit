@@ -1,6 +1,7 @@
 /* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến, chuyển tháng.
  * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04), sửa ô của phiếu ở so-khach-v7-sua-phieu-ui.js; xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
+ * Nút Xem, Hoàn tác của chuyến vừa chuyển tháng ở so-khach-v7-hoan-tac-ui.js.
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).edit = ctx => {
@@ -160,7 +161,7 @@
             ghosts.push({ kind, id, month: monthKey(before.month), to: monthKey(after.month), container: rowValues(kind, after).container, oldIso });
             moved.set(rowKey, monthKey(before.month));
           }
-          if (redraw()) showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
+          if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
         if (down) goDown(findMark(spot));
       };
@@ -439,33 +440,6 @@
         catch (error) { showNotice(error.message); }
       }
     });
-    // ---- Chuyển tháng: Xem / Hoàn tác ở dòng mờ của tháng cũ ----
-    const showRow = rowKey => {
-      // SO-GON-04: dòng nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
-      const split = rowKey.indexOf('-');
-      ctx.showMonth(monthKey(findRow(rowKey.slice(0, split), rowKey.slice(split + 1))?.month));
-      const row = root.querySelector(`tr[data-row="${rowKey}"]`);
-      row?.scrollIntoView({ block: 'center' });
-      return row;
-    };
-    root.addEventListener('click', async event => {
-      const go = event.target.closest('.ghost-go');
-      if (go) { showRow(go.dataset.goRow); return; }
-      const undo = event.target.closest('.ghost-undo');
-      if (!undo) return;
-      const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
-      if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
-      undo.disabled = true;
-      const result = ghost.kind === 'trip'
-        ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
-        : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
-      if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
-      const at = ghosts.indexOf(ghost);
-      if (at >= 0) ghosts.splice(at, 1);
-      moved.delete(`${ghost.kind}-${ghost.id}`);
-      showNotice('');
-      if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);
-    });
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
@@ -596,5 +570,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack, typedBoxes, tellUnsaved });
 };

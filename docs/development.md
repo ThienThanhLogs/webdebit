@@ -86,6 +86,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến, xóa dòng, chuyển tháng |
+| `so-khach-v7-hoan-tac-ui.js` | nút Xem, Hoàn tác ở dòng mờ của chuyến vừa chuyển sang tháng khác |
 | `so-khach-v7-sua-phieu-ui.js` | sửa tại ô ngày, hình thức, ghi chú của phiếu thu và ngày cấn trừ; hỏi trước khi phiếu sang tháng khác (`PHIEU-ROI-O-01`) |
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi còn mở trong bảng, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-hoi-gia.js` | câu hỏi cạnh ô khi đơn giá ngoài khoảng 1 triệu đến 1 tỷ (`GIA-DON-VI-01`); cách trả lời an toàn dùng chung (`answers`) |
