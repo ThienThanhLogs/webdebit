@@ -16,7 +16,7 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 - Bảng sổ là bảng chung (`cn-table`): tới 760px mỗi sổ một khối (tên, nút mở, rồi từng nhóm việc), 761–1100px cuộn ngang trong khung với cột Khách và nút mở ghim. Khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ, "Mở trong sổ" ngay dưới lời giải thích.
 - Số tiền ghi đủ đồng kèm "đ" (không còn triệu "tr"); khoản phụ phí chưa tính khách hiện nhạt, không dấu +. Ô giá vẫn gõ bằng triệu.
 - Khung xem lại giữ lý do đã gõ dở: bấm Thôi hay Esc rồi mở lại vẫn còn chữ, tới khi ghi xong.
-- Trong chi tiết sổ, gõ giá theo tuyến rồi ghi một lượt; Hoàn tác lần vừa ghi.
+- Trong chi tiết sổ, gõ giá theo tuyến rồi ghi một lượt; Hoàn tác lần vừa ghi. Giá lạ (cùng luật với Sổ khách, GIA-DON-VI-01: ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ, xét từng chuyến theo ngày của nó) thì đầu bước xem lại có câu "Kiểm lại đơn vị: …"; chỉ nói, không chặn.
 - Số trên menu Quản trị bằng số sổ còn việc ở đây.
 
 ## Vào bằng đường nào

@@ -4,9 +4,9 @@
 
 ## Quyết định
 
-Mọi đường nhập **đơn giá chuyến** trên web hỏi lại tại chỗ, trước khi gửi, khi giá nằm ngoài khoảng từ 1 triệu đến 1 tỷ đồng một chuyến (luật và cách hỏi ở Sổ khách sửa đổi 26/12/2026, cuối trang; trang đang chạy vẫn theo các mục dưới đây tới khi bản sửa lên web):
+Mọi đường nhập **đơn giá chuyến** trên web hỏi lại tại chỗ, trước khi gửi, khi giá nằm ngoài khoảng từ 1 triệu đến 1 tỷ đồng một chuyến (luật và cách hỏi ở Sổ khách sửa đổi 26/12/2026, cuối trang):
 
-1. Luật nằm ở model dùng chung (`priceDoubt` trong `so-khach-v7-model.js`); ô gõ ở Sổ khách, dán lô giá và ô triệu của Việc cần làm cùng gọi, không mỗi nơi một ngưỡng.
+1. Luật nằm ở một chỗ dùng chung (`so-khach-v7-gia-la.js`); ô gõ ở Sổ khách, dán lô giá và ô triệu của Việc cần làm cùng gọi, không mỗi nơi một ngưỡng.
 2. Chỉ là câu hỏi, không chặn: Sổ khách hỏi trong hộp nhỏ cạnh ô, "Giá chỉ <số> đ?" hay "Giá tới <số> đ?", với nút "Sửa lại" (lấy tiêu điểm) và "Vẫn ghi", không giải thích; dán lô ghi cờ vào dòng xem lại; Việc cần làm nêu "Kiểm lại đơn vị" ở đầu bước xem lại.
    Ở Sổ khách chỉ hành động cố ý mới là đồng ý (24/12/2026): phím nào không phải câu trả lời (Tab, chữ số…) cũng đưa về "Sửa lại"; muốn ghi thì bấm chuột, hoặc phím → rồi Enter; nút chỉ ghi đúng số đã hỏi; dưới ô giá là câu hỏi chứ không phải nút "Vẫn ghi", để bấm hai lần ở ô giá hàng dưới không thành đồng ý; bấm lại đúng chỗ vừa bấm, nhanh hay chậm, ở cột nào cũng không tính là đồng ý, con trỏ phải rời chỗ đó rồi mới bấm được "Vẫn ghi" (câu hỏi mở bằng phím thì không cần, chuột nằm sẵn ở nút vẫn bấm được); quay lại ô thì câu hỏi đóng; câu hỏi còn mở thì ô gõ trước vừa ghi xong không làm mất câu hỏi. Ghi phiếu thu hay thêm khoản trong khung Phụ phí thì sổ vẽ lại, câu hỏi đóng và giá chưa ghi.
 3. Việc cần làm hiện đơn vị "triệu" cạnh ô nhập. Sổ khách bỏ nhãn "đồng, không phải triệu" từ 24/12/2026: câu hỏi ở (2) lo việc gõ nhầm đơn vị.
@@ -25,13 +25,13 @@ Cùng đợt, mọi ô gõ số tiền (Thu chi "Số đúng", Chat Zalo "Đánh
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 23/11/2026, cách hỏi ở Sổ khách đổi 24/12/2026, sửa đổi 26/12/2026 chưa lên web. Bảng giá (so-khach-v7-price-ui.js) chưa dùng luật này. Ô phụ phí gõ tay chưa có ngưỡng. Dán cả cột phụ phí riêng ở Sổ khách (từ 25/11/2026, WEB-CHINH-01, ĐỀ XUẤT của Claude) ghi cờ "nghi sai đơn vị" ở dòng xem lại khi một ô ngoài 10.000 đ – 100 triệu đ (trị tuyệt đối, `feeDoubt`); cũng chỉ hỏi, không chặn.
+ĐÃ CHỐT 23/11/2026, cách hỏi ở Sổ khách đổi 24/12/2026, sửa đổi 26/12/2026 (thẻ v400). Bảng giá (so-khach-v7-price-ui.js) chưa dùng luật này. Ô phụ phí gõ tay chưa có ngưỡng. Dán cả cột phụ phí riêng ở Sổ khách (từ 25/11/2026, WEB-CHINH-01, ĐỀ XUẤT của Claude) ghi cờ "nghi sai đơn vị" ở dòng xem lại khi một ô ngoài 10.000 đ – 100 triệu đ (trị tuyệt đối, `feeDoubt`); cũng chỉ hỏi, không chặn.
 
 - [ ] Kiểm lại 2027-01-07: đếm trong Lịch sử (chỉ đọc) số đơn giá ghi ở Sổ khách ngoài khoảng 1 triệu đến 1 tỷ đồng từ khi bỏ nhãn đơn vị; có lần gõ nhầm lọt qua thì xem lại câu hỏi.
 
 ## Sửa đổi 26/12/2026: giá lạ chờ ở ô, so cả với giá của sổ
 
-ĐÃ CHỐT hướng làm, chưa có mã. Spec: [đơn giá lạ chờ ở ô](../../specs/v7-gia-la-cho-o.md).
+ĐÃ CHỐT hướng làm. Spec: [đơn giá lạ chờ ở ô](../../specs/v7-gia-la-cho-o.md).
 
 1. **Luật.** Giá lạ là giá ngoài khoảng 1 triệu đến 1 tỷ đồng, hoặc thấp hơn hay cao hơn từ 5 lần so với mọi giá khác của sổ trong 90 ngày tới ngày chuyến, chỉ so với chuyến đang được tính tiền. Sổ chưa có giá nào trong 90 ngày đó, hay chuyến chưa có ngày, thì chỉ còn khoảng cố định. Ô giá, dán cột giá và Việc cần làm cùng gọi một luật. Bảng giá, phụ phí và máy chủ vẫn ngoài luật.
 2. **Sổ khách không hỏi lúc đang gõ.** Giá lạ đứng chờ trong ô, chưa ghi, con trỏ đi tiếp như vừa lưu. Câu hỏi chỉ mở khi người dùng quay lại ô đó, con trỏ vẫn ở ô; trả lời xong thì con trỏ về đúng ô vừa rời, để số gõ tiếp không đè giá nào. Với đơn giá ở Sổ khách, các vế này của (2) không còn áp dụng: hỏi trước khi gửi; nút "Sửa lại" lấy tiêu điểm; phím không phải câu trả lời đưa về "Sửa lại"; quay lại ô thì câu hỏi đóng; sổ vẽ lại thì câu hỏi đóng. Còn nguyên: câu hỏi ngắn, hai nút; chỉ hành động cố ý là đồng ý (bấm lại đúng chỗ vừa bấm không tính, dùng phím thì → rồi Enter); máy không đoán giá.
