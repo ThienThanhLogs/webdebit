@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import model, verify  # noqa: E402
+from zalo_bot import model, ten_khach, verify  # noqa: E402
 
 RESULTS = [
     {"trang": "Tổng quan", "tong_no_vnd": "1234567890", "so_khach": 42},
@@ -211,6 +211,38 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(self.said(draft, "951 chuoi"), [])
                 self.assertEqual(self.said(draft), ["unknown_number"])          # tìm ra chắc, hay chưa tìm: vẫn chặn
                 self.assertEqual(self.said(draft, "952 chuoi"), ["unknown_number"])
+
+    def test_a_code_is_quoted_back_without_the_words_the_search_added(self):
+        """25/12/2026, web: người hỏi gõ "954 dua 50tr chua", model tìm "sổ 954" rồi hỏi lại '2 sổ khớp "954"' thì bị chặn."""
+        for name in ("sổ 954", "954 dừa", "HTH954", "khách 954", "954"):
+            with self.subTest(name=name):
+                self.assertEqual(self.said('2 sổ khớp "954": {t2.rows.0.ten} hay {t2.rows.1.ten}?', name), [])
+                self.assertEqual(self.said('"954" còn nợ {t2.rows.0.no_vnd}.', name), ["unknown_number"])
+        for draft in ('Không thấy "HTH954".', 'Không thấy khách tên "khách 954".', 'Không thấy sổ tên "954 dua".', 'Không thấy "sổ 954 dừa".'):   # hỏi thử trên hao 26/12/2026
+            self.assertEqual(self.said(draft, "sổ 954"), [])
+        for draft in ('Không thấy "nợ 954".', 'Khách mẫu: "còn 954".', 'Không thấy "954 k".', 'Không thấy "954 thử".', 'Không thấy "mẫu 954".', 'Không thấy "954 955".'):
+            with self.subTest(draft=draft):
+                self.assertIn(self.said(draft, "sổ 954")[:1], (["unknown_number"], ["unknown_amount"]))
+
+    def test_accents_do_not_change_whose_name_is_quoted(self):
+        """Máy đọc riêng PR 1195: "nhãn", "bộ", "cảng" bỏ dấu thì thành chữ của tên, nên nhắc đúng nguyên văn vẫn bị chặn."""
+        bo_dau = ten_khach._plain
+        around = [f"{goods}{mode}" for goods in (*ten_khach.GOODS, "nhãn", "khách", "sổ") for mode in ("", " bộ", " cảng")] + ["bộ", "cảng", "đường bộ", "đi cảng"]
+        pairs = [(name, name, bo_dau(name), "954") for words in around for name in (f"954 {words}", f"{words} 954")]
+        for name, *quotes in (*pairs, *((bo_dau(name), name) for name, *_ in pairs), ("Tuấn 954", "tuan 954", "TUẤN 954"), ("tuan 954", "Tuấn 954"), ("954 dua", "954 dưa"),
+                              ("954", "954 nhãn", "954 bộ", "dừa 954")):   # tìm mỗi mã, nhắc lại kèm mặt hàng
+            for quote in quotes:
+                with self.subTest(name=name, quote=quote):
+                    self.assertEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
+        for name, quote in (("Tuấn 954", "954"), ("Côn 954", "954"), ("Côn 954", "còn 954"), ("954 nhãn", "tổng 954"), ("954 nhãn", "954 tỷ")):   # "Côn" bỏ dấu trùng "còn"
+            with self.subTest(name=name, quote=quote):
+                self.assertNotEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
+
+    def test_a_bare_number_does_not_stand_for_a_longer_name(self):
+        """Phiên review 25/12/2026: "khách mẫu 900 đúng không" tìm không ra, câu '"Đúng, "900"' đọc thành xác nhận số tiền."""
+        for draft, want in (('Đúng, "900".', ["unknown_number"]), ('Không thấy "khách mẫu 900".', []), ('Không thấy "Mẫu 900".', [])):
+            with self.subTest(draft=draft):
+                self.assertEqual(self.said(draft, "khách mẫu 900"), want)
 
     def test_a_quoted_name_never_travels_with_an_amount(self):
         """Phiên review 25/12/2026: tìm không ra "951 chuối" mà câu ghép tên đó với nợ của khách khác thì người đọc không thể biết."""
