@@ -19,7 +19,7 @@ description: Có bằng chứng mới chạy rồi mới báo xong, đã sửa, 
 | Sạch secrets | `node scripts/check-secrets.js` thoát 0 | Đã đọc lướt diff |
 | Đã sửa lỗi | Test hồi quy đỏ khi bỏ bản sửa, xanh khi có; đúng triệu chứng ban đầu đã hết ở nơi nó xảy ra, lỗi trên web là web thật sau `Deploy hao` ([`SUA-LOI-01`](../../../docs/decisions/sua-loi-01.md)) | Code đã đổi, "chắc đúng"; chỉ hết ở bản thử; đã merge |
 | SQL/migration đúng | Harness `tools/test_pg_*.py` ở máy khi sửa SQL, schema, đường ghi tiền | Chỉ unittest |
-| Giao diện đúng | Đã render và xem ở 1280×720 (hoặc màn thấy 1280×560) | Test DOM xanh |
+| Giao diện đúng | [Lệnh kiểm](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao) của loại giao diện đó hết BLOCKER, đã đi hết luồng và mở ảnh ở 1265×560, 390×844, đã trả lời sáu câu | Test DOM xanh; chỉ xem trạng thái đầu; một cỡ màn; tính NOT TESTED là đạt |
 | PR merge được | Mọi check bắt buộc trên GitHub xanh (`gh pr checks`), và `node scripts/review-tien.js <PR>` thoát 0 | CI local xanh; `ci-ok` xanh mà mã tiền chưa có phiên riêng review (hàng đợi sẽ chặn) |
 | Đã triển khai `hao` | Job `Deploy hao` xanh; với migration: `v7_post_deploy_check.sql` và đối soát tổng khách | Đã merge |
 | Subagent/phiên khác xong | Tự xem diff, nhánh hoặc file nó để lại | Báo cáo "thành công" của nó |

@@ -44,7 +44,9 @@ Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/
 
 ## Quy trình frontend
 
-ĐÃ CHỐT bởi người dùng/chủ nghiệp vụ ngày 16/10/2026 trong chat; **sửa 29/10/2026** theo [`CLAUDE-ALL-01`](decisions/claude-all-01.md): Claude làm hết, bỏ bắt buộc mockup Penpot (bước 3–4 cũ). Áp dụng các bước dưới đây cho luồng frontend mới hoặc thay đổi đáng kể trong repo. Quy trình không tự cấp quyền triển khai hoặc ghi tiền. Phần thiết kế (bài toán, cấu trúc thông tin, thị giác, trạng thái, kiểm bản render) theo skill [`thiet-ke-ux`](../.claude/skills/thiet-ke-ux/SKILL.md).
+Phần giao diện của quy trình này (thiết kế, phản biện, đo, xem ảnh, bàn giao) theo [Hướng dẫn UX/UI](ux-guidelines.md), áp dụng cho mọi lần sửa, kể cả bản dựng HTML độc lập và lần sửa nhỏ (người dùng chốt 22/12/2026). Tám bước dưới đây lo phần nghiệp vụ, API và nghiệm thu.
+
+ĐÃ CHỐT bởi người dùng/chủ nghiệp vụ ngày 16/10/2026 trong chat; **sửa 29/10/2026** theo [`CLAUDE-ALL-01`](decisions/claude-all-01.md): Claude làm hết, bỏ bắt buộc mockup Penpot (bước 3–4 cũ). Áp dụng các bước dưới đây cho luồng frontend mới hoặc thay đổi đáng kể trong repo. Quy trình không tự cấp quyền triển khai hoặc ghi tiền.
 
 1. **Chốt kết quả nghiệp vụ:** xác định người thao tác, đầu vào, kết quả, điều kiện bị chặn và tiêu chí nghiệm thu. Quy tắc chưa chốt phải ghi CÒN MỞ, không biến lựa chọn trên UI thành chính sách.
 2. **Đối chiếu dữ liệu/backend:** đọc nguồn, trường dữ liệu và entry point/API hiện có; ghi phần dùng được, phần thiếu, dữ liệu thật và fixture. Không dựng trường tiền từ giả định.
@@ -364,6 +366,52 @@ Thông tin cty thật dài hơn 40 màn hình, tên khách rớt tới 6 dòng, 
   xem, không gắn vào thẻ việc hay PR; ảnh Trước/Sau vẫn lấy từ bản thử.
 - **Không thay bản thử và CI:** web thật không bấm được lệnh ghi, không có trạng thái lỗi hay trống theo ý muốn. Lệnh chỉ đo trang lúc vừa
   mở; hộp thoại và menu vẫn đo bằng bản đồ màn trên bản thử. Không chạy trong CI (runner không vào được web).
+
+### Chụp trước và sau của một trang
+
+Dùng khi sửa một trang của web: chụp và đo cùng trạng thái, cùng dữ liệu giả, ở bản trước (`origin/main`) và bản đang sửa. Chỉ dòng `MỚI` trong báo cáo là do lần sửa này.
+
+1. Trạng thái cần chụp khai ở mục `## Ảnh chụp giao diện` của spec (mẫu `specs/_template.md`). Sửa nhỏ không có spec thì viết riêng mục đó vào một file `.md` ở thư mục tạm. Khung nên có `[1265, 560]` và `[390, 844]`.
+2. Trang chưa có dữ liệu giả thì thêm vào `cong-no-web-handoff/preview/ban-thu-du-lieu/`, chỉ số bịa. Dữ liệu phải có dòng dài, dòng thiếu, tháng trống.
+3. Chạy từ gốc worktree, `$S` là thư mục tạm ngoài repo:
+
+   ```bash
+   P=cong-no-web-handoff/preview; D=$P/ban-thu-du-lieu/<trang>.js; mkdir -p "$S/truoc" "$S/sau"
+   node $P/ban-thu.js --trang <trang>.html --du-lieu $D --tu origin/main --ra "$S/truoc/trang.html"
+   node $P/ban-thu.js --trang <trang>.html --du-lieu $D --ra "$S/sau/trang.html"
+   node scripts/ui-capture.js --spec <spec.md> --root "$S/truoc" --out "$S/ui-before" --label before
+   node scripts/ui-capture.js --spec <spec.md> --root "$S/sau" --out "$S/ui-after" --label after --compare "$S/ui-before/report.json"
+   ```
+
+4. Đọc `$S/ui-after/checks.md`: cỡ chữ, tương phản, từ kỹ thuật lọt lên màn, vùng bấm, chữ rớt dòng, khối bị cắt, mép lệch 1–6px, thẻ lồng thẻ, hai hàng thẻ chia cột khác nhau. Còn dòng MỚI thì sửa, hoặc nói lý do giữ lại. Lệnh này luôn thoát 0, nên phải đọc báo cáo.
+5. Mở từng ảnh. Trạng thái không dựng được bằng dữ liệu giả thì ghi NOT TESTED.
+
+Kiểm thêm: lái màn bằng skill [`kiem-chung-web`](../.claude/skills/kiem-chung-web/SKILL.md), `node scripts/quet-bo-cuc.js --trang <tên>` ([quét bố cục](#quét-bố-cục-cả-web)), rồi [soi web thật](#soi-web-thật) với `--ban-sua` trước khi merge.
+
+### Kiểm giao diện Sổ khách
+
+Một lệnh cho bản thử Sổ khách ([`28-color-playground.html`](../livrables/phase-04c-so-khach/28-color-playground.html)), ai chạy cũng ra như nhau. Lệnh mở bản đang sửa ở sáu cỡ màn với mười sáu loại dữ liệu giả, đi luồng bằng chuột và bàn phím, rồi so với bản trước. Không gọi mạng, không đụng sổ thật. Kết quả nói về bản thử, không nói gì về web đang chạy.
+
+| Lúc nào | Lệnh |
+|---|---|
+| Đang sửa dở (hai cỡ màn, hơn 10 giây) | `npm run check:ui:so-khach -- --nhanh` |
+| Trước khi đưa người dùng xem (đủ sáu cỡ, khoảng 1 phút) | `npm run check:ui:so-khach -- --sua "Phiếu thu,Hộp thoại"` |
+| Sửa bộ kiểm, hoặc đổi tên lớp hay hàm của bản thử | `npm run check:ui:so-khach -- --tu-kiem` |
+
+- `--sua` là các khối định sửa; khối khác mà đổi thì báo. Tên khối: Menu trái, Đầu sổ, Dải tháng, Tổng kết tháng, Phiếu thu, Thanh bảng, Bảng chuyến, Hộp thoại. Không ghi thì phép kiểm này là NOT TESTED.
+- `--truoc` là bản để so: ref git, một file HTML, hoặc `khong`. Không ghi thì so với `HEAD`; đã commit rồi nên bản đang kiểm trùng `HEAD` thì lệnh tự lùi về bản ngay trước lần sửa file gần nhất, để trước và sau khi commit vẫn ra cùng kết quả. Bốn phép kiểm so bản trước đổi kết quả theo mốc này, nên đọc dòng "So với" ở đầu kết quả trước khi đối chiếu hai lần chạy.
+- Nhóm "như web" gõ cùng một chuỗi vào bản thử và vào code của web rồi so ([`so-khach-nhu-web.js`](../scripts/kiem-ui/so-khach-nhu-web.js)). Đỏ thì sửa bản thử, không sửa đáp án. Chỗ nào web lệch quyết định thì đáp án theo quyết định và ghi rõ trong file đó.
+- Báo cáo và ảnh nằm ở thư mục tạm ngoài repo, lệnh in đường dẫn ở dòng cuối; đổi chỗ bằng `--ra`. Repo public nên lệnh từ chối ghi vào trong repo.
+
+Bốn mức và cách xử lý theo [bảng chung](ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao). Mã thoát 1 là còn BLOCKER, 2 là lệnh không chạy được. Xanh rồi vẫn phải mở ảnh trong `bao-cao.html`: PASS chỉ nói đúng thứ phép kiểm đo.
+
+**Thêm một luật:** khai tên ở `PHEP_KIEM` trong [`scripts/kiem-ui/so-khach.js`](../scripts/kiem-ui/so-khach.js), viết phép đo, rồi thêm một lỗi cấy ở [`so-khach-cay-loi.js`](../scripts/kiem-ui/so-khach-cay-loi.js), kèm câu phép kiểm phải nói ra khi gặp lỗi đó. `--tu-kiem` chỉ tính là bắt được khi bản sạch đạt, bản có lỗi đo ra đúng câu đó; gãy giữa chừng, hết giờ chờ, không chạy hay đỏ vì chuyện khác đều không tính. Lượt chạy mà việc không tới cuối, trang ném lỗi JavaScript, hay một phép kiểm đi không hết luồng cũng không tính, kể cả khi phép kiểm đã nói đúng câu: luồng kiểm thấy lỗi thì dừng gọn, không đi tiếp vào bước không còn chạy được; lỗi cấy cố ý làm trang ném lỗi thì khai thêm `loi-js` trong `phai`. Lệnh chạy kèm năm đối chứng, như đổi vô hại hay nút không bấm được: cái nào bị tính là "bắt được" thì chính cách chấm đang hỏng. Thiếu lỗi cấy thì `scripts/test-kiem-ui.js` đỏ: phép kiểm chưa từng đỏ thì chưa biết nó có đo gì không. Người dùng hoặc mắt mình bắt được lỗi mà lệnh báo xanh thì thêm luật cùng lần sửa.
+
+**Thêm một màn:** viết `scripts/kiem-ui/<màn>.js` xuất đủ các tên như `so-khach.js`, một file lỗi cấy, một dòng ở `MAN` trong [`scripts/kiem-ui.js`](../scripts/kiem-ui.js) và một lệnh trong `package.json`. Hàm đo ở `do.js` và phần chấm, viết báo cáo ở `ket-qua.js` dùng chung. Trang của web thì dựng bản thử bằng `ban-thu.js` rồi trỏ `file` vào đó.
+
+**Không hạ ngưỡng cho xanh.** Mục tiêu số dòng ở `NGUONG` theo [bảng tra](ux-tra-cuu.md#số-dòng-chuyến-phải-thấy-trọn), dưới mục tiêu là BLOCKER. Người dùng nhận mức thấp hơn thì ghi mức đó và ngày chốt vào `SAN_DA_CHOT`; không tự điền số của bản đang làm.
+
+**Trên GitHub** bộ test trình duyệt chạy phần gõ số và ghi tiền ([`test-ban-thu-so-khach-browser.js`](../cong-no-web-handoff/preview/test-ban-thu-so-khach-browser.js), khoảng 20 giây) và hai file test của chính bộ kiểm. Bố cục, số dòng, ảnh vẫn chạy tay: chúng phụ thuộc phông chữ của máy.
 
 ### Gõ thử trên bản thử (staging)
 
