@@ -819,20 +819,28 @@ test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện t�
   assert.equal(await dialog.locator('.dn4-gop').count(), 0);
 }, twoMonths));
 
-test('Debit note nhiều tháng: giá lạ chờ ở ô của tháng nào thì chỉ nhắc khi file có tháng đó', async () => withPage(async ({ page }) => {
+// Dòng điều chỉnh cả tháng cũng là một dòng của chứng từ (DEBIT-NOTE-06): từng bị đếm nhầm thành giá chưa ghi (máy đọc PR bắt được, 26/12/2026).
+test('Debit note nhiều tháng: giá lạ chờ ở ô của tháng nào thì chỉ nhắc khi file có tháng đó; dòng điều chỉnh cả tháng không phải giá chưa ghi', async () => withPage(async ({ page }) => {
   const typeOdd = async (id, value) => { await page.locator(`tr[data-row="trip-${id}"] > td.unit-price`).click(); await page.keyboard.type(value); await page.keyboard.press('Enter'); await page.locator(`tr[data-row="trip-${id}"] > td.price-held`).waitFor(); };
-  await typeOdd(11, '5000000');
+  const dialog = page.locator('.debit-dialog'), foot = dialog.locator('.dn4-foot strong');
+  const openSeptember = async () => { await page.locator('#thang-2026-09 .debit-open').click(); await tableOf(page).waitFor(); };
   await page.locator('.month-chip[data-month="2026-08"]').click();
   await typeOdd(998, '600000');
   await page.locator('.month-chip[data-month="2026-09"]').click();
-  await page.locator('#thang-2026-09 .debit-open').click();
-  const dialog = page.locator('.debit-dialog'), foot = dialog.locator('.dn4-foot strong');
-  await tableOf(page).waitFor();
+  await openSeptember();
+  assert.equal(await tableOf(page).locator('tr.is-extra').count(), 2);
+  assert.doesNotMatch(await dialog.locator('.debit-status').innerText(), /giá chưa ghi/, 'giá chờ là của tháng 8');
+  await page.keyboard.press('Escape');
+  await typeOdd(11, '5000000');
+  await openSeptember();
   assert.match(await foot.innerText(), /(^| )1 giá chưa ghi/);
   await dialog.getByLabel('Gộp nhiều tháng').selectOption('2026-08');
   assert.match(await foot.innerText(), /(^| )2 giá chưa ghi/);
   assert.equal(await dialog.locator('.debit-excel').isDisabled(), false);
-}, twoMonths));
+}, world => {
+  twoMonths(world);
+  world.adjustments = [['2026-08-01', '300000'], ['2026-09-01', '500000'], ['2026-09-01', '-200000']].map(([month, amount], index) => ({ id: 71 + index, month, trip_id: null, legacy_row_id: null, amount_vnd: amount, note: null }));
+}));
 
 test('Debit note nhiều tháng: số không khớp sổ thì không tải được và nói lệch bao nhiêu', async () => withPage(async ({ page }) => {
   await page.locator('#thang-2026-09 .debit-open').click();

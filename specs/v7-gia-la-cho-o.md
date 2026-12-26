@@ -88,7 +88,8 @@ Một câu: **trả lời xong, con trỏ đứng đúng ô mà nó sẽ đứng
   - Đang gõ dở một số ở ô vừa rời: số đó được ghi như nay, chỗ về là ô mà Enter sẽ đưa tới (phụ phí của hàng cuối thì không ô nào).
   - Đi lên bằng nhiều lần ↑, hay ghé nhiều ô chờ liền nhau: chỗ về vẫn là ô đầu tiên đã rời.
   - Nút đếm mở tháng khác: về cả tháng cũ.
-  - Bấm sang một ô thường, hay tự đổi tháng: quên chỗ về, gõ tiếp từ đó. Ô đã rời không còn (chuyến vừa bị xóa) thì đi như đang đi xuôi.
+  - Bấm sang một ô thường, hay tự đổi tháng: quên chỗ về, gõ tiếp từ đó.
+  - Ô đã rời không còn (chuyến vừa bị người khác xóa hay dời sang tháng khác): tới ô dừng. Số gõ tiếp là của chuyến đó, nên không được vào chuyến khác; dòng tổng nêu số ấy.
 
 ### Hết chuyến, và chỗ sổ không nhận được số
 

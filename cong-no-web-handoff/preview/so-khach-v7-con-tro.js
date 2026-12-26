@@ -40,9 +40,9 @@ const SoKhachV7ConTro = (() => {
     const from = left ?? state.at, walk = how === 'up' ? state.walk ?? state.back ?? from : null;
     return { at: to, back: waiting && how !== 'on' ? state.back ?? walk ?? from : null, walk };
   }
-  /** Trả lời xong (Vẫn ghi, hay Enter ở ô đang sửa) thì tới đâu: chỗ đã rời; không có, hay ô đó không còn, thì chỗ Enter đưa tới.
-   * @param {State} state @param {Place} next @param {(place: Place) => boolean} [exists] @returns {Place} */
-  const answered = (state, next, exists = () => true) => (state.back && exists(state.back) ? state.back : next);
+  /** Trả lời xong (Vẫn ghi, hay Enter ở ô đang sửa) thì tới đâu: chỗ đã rời; không phải vừa quay lại thì chỗ Enter đưa tới. Chỗ đã rời không còn
+   * thì trang đưa tới ô dừng, không xuống hàng dưới: số gõ tiếp là của chuyến vừa mất. @param {State} state @param {Place} next @returns {Place} */
+  const answered = (state, next) => state.back ?? next;
   /** Hàng này đang được con trỏ hay chỗ về dùng tới: lọc Cần xử lý chưa được ẩn nó.
    * @param {State} state @param {string} month @param {string} row */
   const holds = (state, month, row) => [state.at, state.back, state.walk].some(place => place?.month === month && place.row === row);

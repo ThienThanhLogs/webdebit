@@ -57,8 +57,6 @@ test('quay lại: về đúng ô vừa rời, kể cả ô phụ phí, ô đã c
   for (const left of [at('d', 'fee-3'), at('d'), STOP]) {
     const state = conTro.arrive(from(left), at('b'), 'back', WAITS);
     assert.deepEqual(conTro.answered(state, at('c')), left);
-    // Ô đã rời không còn thì đi như đang đi xuôi.
-    assert.deepEqual(conTro.answered(state, at('c'), () => false), at('c'));
   }
 });
 
@@ -130,7 +128,8 @@ class Table {
     else if (edit.value !== null && this.isOdd(edit.value)) item.wait = edit.value;
     else { item.wait = null; item.price = edit.value ?? item.price; }
   }
-  answered() { this.arrive(this.rule.answered(this.state, this.below(this.at), place => place.row === null || !this.hidden(this.item(place))), 'on'); }
+  // Chỗ không tới được thì trang đưa tới ô dừng.
+  answered() { const to = this.rule.answered(this.state, this.below(this.at)); this.arrive(to.row !== null && this.hidden(this.item(to)) ? STOP : to, 'on'); }
   enter() {
     if (!this.edit && this.at.row !== null) { this.edit = { untouched: true }; return; }
     this.commit();
