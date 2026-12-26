@@ -324,9 +324,9 @@ def auto_enabled(kind: str) -> bool:
     return kind in {part.strip() for part in os.getenv("WEBDEBIT_AUTO_SHEET", "").split(",")}
 
 
-# THEO-BOOKING-01: lần máy lấy ngày hay booking theo Sheet mà DB từ chối vì chuyến thành nghi trùng hay chuyến đã có tiền sang tháng
-# khác, dạng (mã chuyến, ô, giá trị Sheet). Từ đó ô ấy là việc của người, máy không thử lại mỗi lượt. Chỉ ở RAM của API: khởi động
-# lại thì máy thử một lần nữa. Là một nguồn của bộ nhớ chiếu (v7_api_sheet.projection_sources).
+# THEO-BOOKING-01: lần máy lấy ngày hay booking theo Sheet mà DB từ chối vì chuyến thành nghi trùng, dạng (mã chuyến, ô, giá trị
+# Sheet). Từ đó ô ấy là việc của người, máy không thử lại mỗi lượt. Chỉ ở RAM của API: khởi động lại thì máy thử một lần nữa. Là một
+# nguồn của bộ nhớ chiếu (v7_api_sheet.projection_sources).
 MACHINE_REFUSED: set[tuple[int, str, str]] = set()
 
 
@@ -335,26 +335,13 @@ def _from_sheet(trip: dict[str, Any], note: str = SYNC_NOTE) -> bool:
     return trip.get("note") == note or (note == SYNC_NOTE and _source_row(trip.get("source_ref")) is not None)
 
 
-def _dates_by_person(ledger: dict[str, Any]) -> set[int]:
-    """Chuyến mà lần quyết ngày gần nhất là của người (login có `@`): sửa ô ngày, hoặc bấm Giữ web."""
-    latest: dict[Any, bool] = {}
-    for event in ledger.get("events") or []:   # get_ledger trả mới nhất trước
-        kind, after = event.get("kind"), event.get("after") or {}
-        row = (after.get("trip") if kind == "trip_edit" else after.get("target") if kind == "sheet_conflict_resolved" else None) or {}
-        field = row.get("field") if kind == "trip_edit" else after.get("field")
-        if field == "event_date" and (kind == "trip_edit" or row.get("kind") == "trip"):
-            person = "@" in str(event.get("actor") or "")
-            latest.setdefault(row.get("id"), person and (kind == "trip_edit" or after.get("decision") == "keep_web"))
-    return {trip_id for trip_id, person in latest.items() if person}
-
-
-def machine_fields(row: dict[str, Any], trip: dict[str, Any], ledger: dict[str, Any], by_person: set[int]) -> list[str]:
+def machine_fields(row: dict[str, Any], trip: dict[str, Any]) -> list[str]:
     """Trong hai ô ngày và booking, ô nào máy tự lấy theo Sheet khi khác sổ (THEO-BOOKING-01).
 
     Chỉ chuyến web vào sổ từ booking và ô Sheet có chữ, và dòng ấy chắc là chuyến này: cùng container, cùng số booking hoặc lệch ngày
-    không quá 3 ngày. Số dòng Sheet trùng thôi chưa đủ, vì dòng trên Sheet có thể xê dịch. Ngày thì thêm: ngày trên web không phải do
-    người gõ hay giữ, sang tháng khác chỉ khi chuyến chưa có tiền, và cả hai tháng từ BOOKING_COUNT_FROM (tháng cũ hơn sổ gốc là chuẩn,
-    máy không mở khóa, MAY-KHOA-01). DB từ chối cặp nào (`MACHINE_REFUSED`) thì cặp đó để người.
+    không quá 3 ngày. Số dòng Sheet trùng thôi chưa đủ, vì dòng trên Sheet có thể xê dịch. Ngày thì thêm: cả hai tháng từ
+    BOOKING_COUNT_FROM (tháng cũ hơn sổ gốc là chuẩn, máy không mở khóa, MAY-KHOA-01). Từ 26/12/2026 ngày người gõ trên web và chuyến đã
+    có tiền sang tháng khác cũng theo Sheet. DB từ chối cặp nào (`MACHINE_REFUSED`) thì cặp đó để người.
     """
     if not _from_sheet(trip) or _container(row.get("container")) != _container(trip.get("container")):
         return []
@@ -364,7 +351,7 @@ def machine_fields(row: dict[str, Any], trip: dict[str, Any], ledger: dict[str, 
         return []
     fields = ["booking"] if booking else []
     old, new = str(trip.get("event_date") or "")[:7], str(row.get("event_date") or "")[:7]
-    if min(old, new) >= BOOKING_COUNT_FROM and trip["id"] not in by_person and (old == new or not _has_money(trip, ledger)):
+    if min(old, new) >= BOOKING_COUNT_FROM:
         fields.append("event_date")
     return [field for field in fields if (trip["id"], field, str(row.get(field)).strip()) not in MACHINE_REFUSED]
 
@@ -386,7 +373,6 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
     """
     existing = []
     web_trips = {trip.get("id"): trip for trip in ledger.get("trips", [])}
-    by_person = _dates_by_person(ledger)
     for trip in ledger.get("trips", []):
         existing.append({"kind": "trip", "id": trip.get("id"), "container": trip.get("container"),
                          "event_date": trip.get("event_date"), "carrier": trip.get("carrier"), "shipper": trip.get("shipper"),
@@ -481,7 +467,7 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
                 changed.append("shipper_unavailable")
             # Một dòng nguồn, một chuyến: hai dòng nguồn cùng nhận một chuyến thì không biết theo dòng nào, để người.
             if machine and old["kind"] == "trip" and claims[("trip", old["id"])] == 1:
-                auto = machine_fields(row, web_trips[old["id"]], ledger, by_person)
+                auto = machine_fields(row, web_trips[old["id"]])
             # Sổ chưa có số booking mà Sheet nay đã có: máy điền thì hiện, còn lại thôi như trước (không hỏi người).
             if (old.get("booking") or "booking" in auto) and booking != _container(old.get("booking")):
                 changed.append("booking")

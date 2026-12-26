@@ -20,6 +20,7 @@ from pg_v7_harness import (
     SUA_PHIEU_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     THEO_BOOKING_MIGRATION,
+    THEO_BOOKING_TIEN_MIGRATION,
     VAT_MOT_CHUYEN_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
@@ -81,6 +82,7 @@ def check_khoa_chu(pg) -> str:
     pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
+    pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
     require(pg.value(CATALOG) == fresh, "khoa-chu migration rerun changed function catalog")
 
     c = new_book(pg, ("2026-01-01", 100))

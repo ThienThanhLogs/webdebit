@@ -29,6 +29,7 @@ from pg_v7_harness import (
     SUA_PHIEU_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     THEO_BOOKING_MIGRATION,
+    THEO_BOOKING_TIEN_MIGRATION,
     VAT_MOT_CHUYEN_MIGRATION,
     VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
@@ -392,6 +393,7 @@ def check_price_migration(pg):
     pg.sql(VAT_TUNG_KHOAN_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-03: phép VAT, get_ledger, set_customer_vat hiện hành
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
+    pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
     after = [pg.value(q) for q in (catalog, cols, constraints)]
     if after != fresh:
         diff = [k for k in json.loads(after[0]).keys() | json.loads(fresh[0]).keys()
@@ -449,7 +451,7 @@ def check_price_migration(pg):
                      "2026-12-23-v7-xoa-nhieu-phi.sql", "2026-12-23-v7-vat-tung-khoan.sql",
                      "2026-12-23-v7-giu-ghi-chu-phi.sql",
                      "2026-12-23-v7-theo-booking.sql", "2026-12-25-v7-vat-mot-chuyen.sql",
-                     "2026-12-26-v7-sua-phieu.sql"):
+                     "2026-12-26-v7-sua-phieu.sql", "2026-12-26-v7-theo-booking-co-tien.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):
         got = pg.sql(query, database=db).stdout.strip()
