@@ -799,7 +799,7 @@ Claude đọc nhật ký bot WeChat từ 15/12/2026 và báo ba lỗi; người 
    - ngày đầu của khoảng ngày: "Tuần này (21–25/12)". Nay qua khi là hai ngày tăng dần của một tháng; viết rời ("21 – 25/12", "21 đến 25/12")
      thì phải có "từ", "ngày" hay dấu mở ngoặc ngay trước;
    - mã người hỏi gõ, khi bot muốn nói không thấy tên đó: `Không có sổ nào khớp "907 chuối"`. Nay qua khi đủ cả ba: lần tìm tên đó chưa ra chắc sổ
-     nào, cả cụm trong ngoặc kép là chữ của tên đó, và câu trả lời không có số tiền nào. Tên gõ ở câu trước cũng được.
+     nào, ngoặc kép chỉ đúng khách đó, và câu trả lời không có số tiền nào. Tên gõ ở câu trước cũng được (chi tiết sau 26/12/2026 ở cuối mục).
 2. **Số tiền vẫn kiểm như cũ.** Con số người hỏi gõ không thành số có nguồn: hỏi "khách A thiếu 900 đúng không" thì "Khách A đang thiếu 900", kể cả
    "900" trong ngoặc kép, vẫn bị chặn. Số có đơn vị, số nhóm chữ số, số từ 4 chữ số không qua hai cửa mới.
 3. **Lượt không trả lời được vẫn ở ngữ cảnh,** chỉ câu hỏi, câu đáp ghi "(bot chưa trả lời được câu này)". Trước đó bot bỏ hẳn lượt ấy, nên người hỏi gõ
@@ -828,6 +828,24 @@ tên, không kèm số tiền; "tháng trước thì sao" đi theo câu vừa đ
 
 Còn lại, không sửa ở đây: câu nhắc lại một số đếm người hỏi nêu ("không đủ 3") vẫn bị chặn, vì cho qua thì phải tin số trong câu hỏi. Hỏi "tuần này ai
 trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): `bang_thu` theo khoảng ngày không trả tên khách, model phải tra từng ngày.
+
+**Bổ sung 26/12/2026, phần sót của "Fix all three".** Sau khi lên `hao`, 1 trong 22 câu hỏi xong vẫn "Chưa chắc số này"; phiên review còn chỉ ra câu hỏi bị quên:
+
+- Người hỏi gõ "907 dua 50tr chua", model tìm "sổ 907" hay "907 dừa" rồi hỏi lại `2 sổ khớp "907"`: bot coi tên đó là của model đặt nên chặn. Nay xét phần chỉ khách
+  (mã, tên riêng): phần đó do người hỏi gõ thì được nhắc lại, chữ "sổ", "khách", mặt hàng quanh nó không tính. Ngoặc kép phải có đúng phần ấy, nên tìm "khách mẫu
+  900" không ra thì `Đúng, "900"` bị chặn (bản trước cho qua).
+- "907 tháng 11 còn nợ bao nhiêu" hỏng, gõ "907", bot hỏi sổ nào, gõ "chuối": bot quên tháng 11, trả nợ hôm nay. Nay câu bot chỉ hỏi lại khách nào (không số tiền, kết
+  bằng dấu hỏi hay xin tên đầy đủ) không tính là đã đáp, câu hỏng vẫn chờ.
+
+Hỏi thử trên `hao` cùng cách, chỉ đọc, 19 câu bản đang chạy và 25 câu mã của nhánh:
+
+| Câu | Bản đang chạy | Nhánh |
+| --- | --- | --- |
+| Mã kèm "dua tien chua", "dua 50tr chua" | 1 trong 9 lần "Chưa chắc" | 12 lần đều đáp được |
+| Hỏi tháng 11 qua ba lượt như trên | 4 lần đều quên tháng 11 | 2 lần đều đúng tháng 11 (bản nháp trước đó: 4 lần) |
+| Câu hỏng của khách khác còn đứng trước | 4 lần đúng khách | 2 lần đúng khách (bản nháp trước đó: 4 lần) |
+
+Bản nháp đầu của nhánh còn 1 trong 15 lần "Chưa chắc" vì không cho thêm chữ "khách" trong ngoặc kép; bảng trên là bản đã sửa.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.
