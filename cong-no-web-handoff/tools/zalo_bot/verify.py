@@ -36,6 +36,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
+from .ten_khach import own_words
+
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 PLACEHOLDER = re.compile(r"\{t(\d{1,2})((?:\.[A-Za-z0-9_]{1,40}){1,6})\}")
 # Đơn vị lớn, viết trên chữ đã bỏ dấu: trđ → trd, tỷ → ty.
@@ -417,15 +419,13 @@ def _day_ranges(masked: str) -> list[tuple[int, int]]:
 
 
 def _echoes(text: str, low: str, fold: str, unclear: Iterable[str]) -> list[tuple[int, int]]:
-    """Chỗ nhắc lại một tên tìm chưa ra sổ ('không có sổ nào khớp "907 chuoi"'): cả cụm trong ngoặc kép là chữ của tên đó, sau ngoặc không
-    phải đơn vị tiền. Câu trả lời có một số tiền, dù đúng nguồn, thì không chỗ nào: '"907 chuoi" còn nợ 5 triệu' là gán nợ của khách khác
-    cho tên không có sổ (phiên review 25/12/2026)."""
-    names = [set(re.findall(r"\w+", "".join(_fold_char(ch) for ch in name))) for name in unclear]
+    """Chỗ nhắc lại một tên tìm chưa ra sổ ('không có sổ nào khớp "907 chuoi"'): ngoặc kép có đúng phần chỉ khách của tên đó ("900" không thay "khách mẫu
+    900"), sau ngoặc không phải đơn vị tiền. Câu có số tiền, dù đúng nguồn, thì không: '"907 chuoi" còn nợ 5 triệu' là gán nợ của khách khác."""
+    names = [own for name in unclear for form in (name, "".join(map(_fold_char, name))) if (own := own_words(form)) and own >= own_words(name)]   # "907 nhan" là 907 nhãn; "con 907" không là Côn 907
     if not names or typed_amounts(re.sub("['’]", " ", text)):
         return []
-    return [match.span(1) for match in QUOTED.finditer(fold)
-            if (words := set(re.findall(r"\w+", match.group(1)))) and any(words <= name for name in names)
-            and not AMOUNT_AFTER.match(low, match.end())]
+    return [found.span(1) for found in QUOTED.finditer(fold) if not AMOUNT_AFTER.match(low, found.end())
+            and (own_words(found[1]) in names or own_words(text[found.start(1):found.end(1)]) in names)]
 
 
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:

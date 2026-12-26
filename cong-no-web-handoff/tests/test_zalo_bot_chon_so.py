@@ -233,7 +233,11 @@ class PaidIsNotCoconutTest(unittest.TestCase):
                                               ("951 chuối nợ nhiêu", (), "951 chuối", []),                 # chắc một sổ
                                               ("500 chuoi nợ nhiêu", (), "501 chuoi", []),                 # model tự sửa mã
                                               ("951", [("500 chuối nợ sao", "")], "500 chuối", ["500 chuối"]),   # gõ ở câu trước
-                                              ("951", failed, "951", ["951"])):
+                                              ("951", failed, "951", ["951"]),
+                                              ("954 dua 50tr chua", (), "sổ 954", ["sổ 954"]),             # model thêm chữ "sổ", mặt hàng: mã vẫn do người hỏi gõ
+                                              ("954 dua 50tr chua", (), "954 dừa", ["954 dừa"]),
+                                              ("tháng này", [("954 dua 50tr chua", "")], "sổ 954", ["sổ 954"]),
+                                              ("1954 nợ nhiêu", (), "sổ 954", []), ("954 dua 50tr chua", (), "MẪU 954", [])):
             with self.subTest(question=question, name=name):
                 gate = model.BookGate(question, history)
                 search(gate, name)
