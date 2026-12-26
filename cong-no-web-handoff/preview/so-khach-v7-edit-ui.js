@@ -453,14 +453,15 @@
       if (go) { showRow(go.dataset.goRow); return; }
       const undo = event.target.closest('.ghost-undo');
       if (!undo) return;
-      const ghost = ghosts[Number(undo.dataset.ghost)];
-      if (!ghost) return;
+      const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
+      if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
       undo.disabled = true;
       const result = ghost.kind === 'trip'
         ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
         : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
       if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
-      ghosts.splice(ghosts.indexOf(ghost), 1);
+      const at = ghosts.indexOf(ghost);
+      if (at >= 0) ghosts.splice(at, 1);
       moved.delete(`${ghost.kind}-${ghost.id}`);
       showNotice('');
       if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);
