@@ -11,14 +11,22 @@
     "lint": "node scripts/check.js --lint",
     "test": "npm run test:unit && npm run test:browser",
     "test:unit": "node scripts/run-tests.js unit",
-    "test:browser": "node scripts/run-tests.js browser"
+    "test:browser": "node scripts/run-tests.js browser",
+    "storybook": "storybook dev -p 6006 --exact-port --host 127.0.0.1 --no-version-updates",
+    "build-storybook": "storybook build -o storybook-static",
+    "test:storybook": "npm run build-storybook && node scripts/test-storybook.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/html-vite": "11.0.7",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "playwright": "1.66.1",
     "pyright": "1.1.414",
-    "typescript": "7.1.2"
+    "storybook": "11.0.7",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
   }
 }

@@ -15,6 +15,7 @@
 | [Kiến trúc](architecture.md) | Đường đọc/test hiện có, ranh giới thiết kế nháp |
 | [Nguồn và phiên bản](source-register.md) | Truy nguyên bản tóm tắt tới hồ sơ gốc theo hash |
 | [Phát triển](development.md) | Checkout chính, thay đổi, review và đồng bộ |
+| [Storybook](storybook/README.md) | Xem và bấm thử từng thành phần giao diện với dữ liệu giả; kiểm kê thành phần, cách thêm story, kế hoạch |
 | [Kiểm chứng](verification.md) | Kết quả thực chạy và giới hạn |
 | [Spec](../specs/README.md) | Thay đổi cụ thể và tiêu chí nghiệm thu |
 | [Định dạng báo cáo M1](m1-report-format.md) | Count evidence và quy tắc phân biệt NULL với 0 |
