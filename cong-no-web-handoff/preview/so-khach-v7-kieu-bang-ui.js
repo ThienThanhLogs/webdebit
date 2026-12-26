@@ -35,6 +35,8 @@
     if (filter?.month !== month || done) filter = null;
     box.querySelectorAll('.todo-row').forEach(row => row.classList.remove('todo-row'));
     rows[filter?.kind ?? 'todo'].forEach(row => row.classList.add('todo-row'));
+    // Chuyến vừa hết việc mà con trỏ, hay chỗ con trỏ sẽ quay về, còn ở đó thì chưa ẩn: ẩn là phụ phí gõ tiếp cho nó không vào đâu. Không đếm vào nút.
+    if (filter?.kind === 'todo') box.querySelectorAll('.trip-list tr[data-row]').forEach(row => { if (ctx.cursorHolds(row.dataset.row)) row.classList.add('todo-row'); });
     for (const [kind, one] of Object.entries(FILTERS)) {
       const button = box.querySelector(one.button);
       button.hidden = !rows[kind].size;

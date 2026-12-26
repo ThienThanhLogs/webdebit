@@ -126,6 +126,7 @@ const SoKhachV7Ctx = (() => {
     heldPrices: ['held', 'hàm', 'core month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính và bề ngang cột'],
     enterFrom: ['held', 'hàm', 'edit fee', 'Enter ở một ô vừa ghi xong: xuống ô cùng cột hàng dưới, hay về chỗ đã rời khi vừa trả lời một giá chờ'],
     arrowFrom: ['held', 'hàm', 'edit', 'phím ↑ ↓ ở một ô: sang ô cùng cột; true khi có hàng để sang'],
+    cursorHolds: ['held', 'hàm', 'view', 'chuyến này đang có con trỏ, hay là chỗ con trỏ sẽ quay về: đang lọc thì chưa ẩn'],
     clearStop: ['held', 'hàm', 'view', 'Esc: bỏ câu "Hết chuyến…" ở dòng tổng; true khi có câu để bỏ'],
     heldDraw: ['held', 'hàm', 'core', 'bọc một lần vẽ lại cả sổ: giữ số chờ, con trỏ và câu hỏi đang mở'],
     heldAfterRender: ['held', 'hàm', 'core', 'vẽ lại số chờ vào ô và câu ở dòng tổng, sau nhãn bảng giá và trước khi đếm việc'],

@@ -128,6 +128,39 @@ test('đang lọc Cần xử lý, phía trên còn chuyến bỏ trống: Enter 
   assert.equal(await text(price(page, 13)), '800.000 ?');
 }, six));
 
+// Thẻ v412: giá vừa lưu là chuyến đủ việc, bộ lọc ẩn luôn hàng đang có con trỏ, phụ phí gõ tiếp không vào đâu.
+test('đang lọc Cần xử lý: giá, Tab, hai phụ phí, rồi giá chuyến kế: cả bốn số vào sổ, hàng đang gõ không biến mất dưới tay', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await price(page, 11).focus();
+  await type(page, '72000000', 'Tab');
+  await settled(page);
+  assert.deepEqual([await at(page), await page.locator('.todo-filter').innerText()], ['trip-11 phí 1', 'Cần xử lý (5)'], 'còn hiện nhưng không đếm vào việc');
+  await type(page, '300000', 'Tab');
+  await settled(page);
+  assert.equal(await at(page), 'trip-11 phí 2');
+  await type(page, '500000', 'Enter');
+  assert.equal(await at(page), 'trip-12 phí 2');
+  await settled(page);
+  assert.equal(await price(page, 11).isVisible(), false, 'con trỏ đi rồi thì hàng xong việc được ẩn');
+  await price(page, 12).click();
+  await type(page, '73000000', 'Enter');
+  await settled(page);
+  assert.deepEqual([sent(world), feesOf(world, 11), await at(page)], [[[11, '72000000'], [12, '73000000']], [[1, '300000'], [2, '500000']], 'trip-13 giá']);
+}, twoFees));
+test('đang lọc Cần xử lý: rời hàng vừa xong việc để trả lời giá chờ ở trên: hàng đó chưa bị ẩn, trả lời xong con trỏ về đúng ô phụ phí', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await price(page, 11).focus();
+  await type(page, '800000', 'Enter', '73000000', 'Tab');
+  await settled(page);
+  await price(page, 11).click();
+  await type(page, 'ArrowRight', 'Enter');
+  await settled(page);
+  assert.deepEqual([await at(page), await price(page, 12).isVisible(), await price(page, 11).isVisible()], ['trip-12 phí 1', true, false]);
+  await type(page, '300000', 'Enter');
+  await settled(page);
+  assert.deepEqual([sent(world), feesOf(world, 12)], [[[12, '73000000'], [11, '800000']], [[1, '300000']]]);
+}, twoFees));
+
 test('chuyến chờ kiểm giữa cột, dòng sổ gốc giá lạ gõ kèm phụ phí: giá sau vẫn đúng chuyến, hai số không ghi được nằm ở dòng tổng kèm số dòng', async () => withPage(async ({ page, world }) => {
   const old = page.locator('tr[data-row="legacy-21"]>td.unit-price');
   await old.focus();

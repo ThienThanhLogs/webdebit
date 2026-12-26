@@ -64,6 +64,7 @@
   }
   const after = from => (cellAt(from)?.querySelector('input') ? from : next(from));   // ô gõ sai nên còn mở thì chỗ đứng là chính ô đó
   const waits = place => place?.col === 'price' && held.has(place.row);
+  const cursorHolds = row => Move.holds(cursor, shownMonth(), row);   // đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js)
   const exists = place => place.row === null || (place.month === shownMonth() ? cellAt(place) !== null : find(ctx.snapshot, place.row) !== null);
 
   // Đưa con trỏ tới một chỗ; false khi trang không cho sang tháng đó (lý do đã báo).
@@ -301,7 +302,12 @@
     document.addEventListener('keydown', event => begin(event.key === 'ArrowUp' ? 'up' : event.key === 'Tab' && event.shiftKey ? 'back' : 'on'), true);
     document.addEventListener('input', event => typed.add(event.target), true);
     document.addEventListener('focusin', arrived);
-    document.addEventListener('focusout', () => { if (!drawing) setTimeout(() => { if (document.activeElement === document.body) { shut(); done(); paintFoot(); } }); });
+    document.addEventListener('focusout', () => { if (!drawing) setTimeout(() => {
+      if (document.activeElement !== document.body) return;
+      shut(); done();
+      if (cursor.at?.row !== null) cursor = Move.start();   // bấm ra ngoài: không đứng ở đâu nữa
+      paintFoot();
+    }); });
     root.addEventListener('keydown', heldKeys, true);
     root.addEventListener('keydown', deafKeys, true);
     root.addEventListener('click', countClick);
@@ -313,5 +319,5 @@
   const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
   const dropHeld = keys => keys.forEach(drop);
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || typing !== null);
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, dropHeld, heldValue, heldClick, heldPrices, heldText, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, dropHeld, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
 };

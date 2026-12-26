@@ -4223,6 +4223,7 @@ const SoKhachV7Ctx = (() => {
     heldPrices: ['held', 'hàm', 'core month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính và bề ngang cột'],
     enterFrom: ['held', 'hàm', 'edit fee', 'Enter ở một ô vừa ghi xong: xuống ô cùng cột hàng dưới, hay về chỗ đã rời khi vừa trả lời một giá chờ'],
     arrowFrom: ['held', 'hàm', 'edit', 'phím ↑ ↓ ở một ô: sang ô cùng cột; true khi có hàng để sang'],
+    cursorHolds: ['held', 'hàm', 'view', 'chuyến này đang có con trỏ, hay là chỗ con trỏ sẽ quay về: đang lọc thì chưa ẩn'],
     clearStop: ['held', 'hàm', 'view', 'Esc: bỏ câu "Hết chuyến…" ở dòng tổng; true khi có câu để bỏ'],
     heldDraw: ['held', 'hàm', 'core', 'bọc một lần vẽ lại cả sổ: giữ số chờ, con trỏ và câu hỏi đang mở'],
     heldAfterRender: ['held', 'hàm', 'core', 'vẽ lại số chờ vào ô và câu ở dòng tổng, sau nhãn bảng giá và trước khi đếm việc'],
@@ -6683,6 +6684,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
   const after = from => (cellAt(from)?.querySelector('input') ? from : next(from));   // ô gõ sai nên còn mở thì chỗ đứng là chính ô đó
   const waits = place => place?.col === 'price' && held.has(place.row);
+  const cursorHolds = row => Move.holds(cursor, shownMonth(), row);   // đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js)
   const exists = place => place.row === null || (place.month === shownMonth() ? cellAt(place) !== null : find(ctx.snapshot, place.row) !== null);
 
   // Đưa con trỏ tới một chỗ; false khi trang không cho sang tháng đó (lý do đã báo).
@@ -6920,7 +6922,12 @@ globalThis.SoKhachV7AskPrice = (() => {
     document.addEventListener('keydown', event => begin(event.key === 'ArrowUp' ? 'up' : event.key === 'Tab' && event.shiftKey ? 'back' : 'on'), true);
     document.addEventListener('input', event => typed.add(event.target), true);
     document.addEventListener('focusin', arrived);
-    document.addEventListener('focusout', () => { if (!drawing) setTimeout(() => { if (document.activeElement === document.body) { shut(); done(); paintFoot(); } }); });
+    document.addEventListener('focusout', () => { if (!drawing) setTimeout(() => {
+      if (document.activeElement !== document.body) return;
+      shut(); done();
+      if (cursor.at?.row !== null) cursor = Move.start();   // bấm ra ngoài: không đứng ở đâu nữa
+      paintFoot();
+    }); });
     root.addEventListener('keydown', heldKeys, true);
     root.addEventListener('keydown', deafKeys, true);
     root.addEventListener('click', countClick);
@@ -6932,7 +6939,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
   const dropHeld = keys => keys.forEach(drop);
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || typing !== null);
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, dropHeld, heldValue, heldClick, heldPrices, heldText, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, dropHeld, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
 };
 ;
 /* Sổ khách V7 bản live — chuyến vừa đổi ngày sang tháng khác: nút Xem, Hoàn tác ở dòng mờ của tháng cũ.
@@ -16436,6 +16443,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (filter?.month !== month || done) filter = null;
     box.querySelectorAll('.todo-row').forEach(row => row.classList.remove('todo-row'));
     rows[filter?.kind ?? 'todo'].forEach(row => row.classList.add('todo-row'));
+    // Chuyến vừa hết việc mà con trỏ, hay chỗ con trỏ sẽ quay về, còn ở đó thì chưa ẩn: ẩn là phụ phí gõ tiếp cho nó không vào đâu. Không đếm vào nút.
+    if (filter?.kind === 'todo') box.querySelectorAll('.trip-list tr[data-row]').forEach(row => { if (ctx.cursorHolds(row.dataset.row)) row.classList.add('todo-row'); });
     for (const [kind, one] of Object.entries(FILTERS)) {
       const button = box.querySelector(one.button);
       button.hidden = !rows[kind].size;
