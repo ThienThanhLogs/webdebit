@@ -12605,7 +12605,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     else if (ui.screen === 'view' ? dirty() : typed() || shapeOf(ui.before) !== savedShape) ask(closeDialog);
     else closeDialog();
   }
-  // Hủy hay mũi tên quay lại: về màn trước. Ở màn đọc (bảng vừa dán, chưa lưu) là bỏ phần đã dán.
+  // Hủy hay mũi tên quay lại: về màn trước.
   function back() {
     if (ui.screen === 'ships' && ui.asked === 'edit') {   // hủy câu hỏi là bỏ câu trả lời; máy chỉ hỏi khi chưa có shipper nào
       form.ships = [];
@@ -12640,7 +12640,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   }
 
   // Màn đọc: mỗi khối là một khoảng ngày mà không giá nào đổi. at: đợt đang giữ giá của một ô; ô trống thì đợt mới nhất phủ khoảng đó.
-  // Đợt có ngày sai (vừa dán) đứng đầu, thành khối riêng. Giá y hệt cũng không gộp khối: gộp thì sửa một đợt mà tưởng cả hai.
+  // Đợt có ngày sai đứng đầu, thành khối riêng. Giá y hệt cũng không gộp khối: gộp thì sửa một đợt mà tưởng cả hai.
   function blocksOf() {
     const dated = [], blocks = [];
     const add = (from, to, state, periods) => {
@@ -12722,13 +12722,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     return `<div class="pm-outside" role="status"><span>${total} chuyến chưa có giá vì nơi đi ngoài bảng: ${shown}${origins.length > 5 ? `, và ${origins.length - 5} nơi đi khác` : ''}.</span>
       <button type="button" class="price-outside-add">Thêm ${origins.length} nơi đi này</button></div>`;
   }
-  const SHEET_PICTURE = `<table class="price-sheet" aria-hidden="true"><tr><td class="s">EFFECTIVE FROM</td><td class="s">EFFECTIVE TO</td><td class="s">LOCATION</td><td class="s">… PRICE</td><td class="s r">TT PRICE</td><td class="g"></td><td class="o">SHIPPER ÁP GIÁ TT</td></tr>
-      <tr><td class="s">15/09/2026</td><td class="s">09/10/2026</td><td class="s">LONG AN</td><td class="s n">58,000,000</td><td class="s r n">72,000,000</td><td class="g"></td><td class="o">TÊN SHIPPER</td></tr>
-      <tr><td class="s">10/10/2026</td><td class="s"></td><td class="s">LONG AN</td><td class="s n">58,000,000</td><td class="s r n">66,000,000</td><td class="g"></td><td class="o"></td></tr></table>`;
   function helpBox() {
-    return `<div class="price-help"><p>Sổ này chưa có bảng giá</p><button type="button" class="price-new-open primary">Tạo bảng giá</button>
-      <div class="pm-sheet"><label for="pm-paste-main">Hoặc chép vùng như hình trên Sheet rồi dán vào đây</label>
-        <textarea class="pm-paste" id="pm-paste-main" rows="2" placeholder="Bấm vào đây rồi Ctrl+V" spellcheck="false"></textarea>${SHEET_PICTURE}</div></div>`;
+    return '<div class="price-help"><p>Sổ này chưa có bảng giá</p><button type="button" class="price-new-open primary">Tạo bảng giá</button></div>';
   }
 
   // Màn gõ giá: một đợt, giá trước ở nền xám, giá mới trong ô. Mặc định chỉ loại giá hay đổi; loại kia bật bằng ô tích.
@@ -12788,7 +12783,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (ui.ask) html = `${say(ui.ask.text, 'ask', 'alert')}<button type="button" class="price-stay">Ở lại</button><button type="button" class="price-discard primary">Bỏ</button>`;
     else {
       const first = errors.list[0];
-      if (first) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
+      if (first && !bar?.ahead) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
       else if (bar) html = say(bar.text, bar.kind, bar.kind === 'bad' ? 'alert' : 'status');
       else if (draft || n) html = say(draft ? 'Chưa lưu' : `${ui.before.periods.length ? 'Đổi ' : ''}${n} giá`, '');
       if (ui.screen !== 'view' || draft) html += `${html ? '' : '<span class="price-dirty"></span>'}<button type="button" class="price-back">Hủy</button><button type="button" class="price-table-save primary">Tiếp tục</button>`;
@@ -12817,13 +12812,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     renderFoot(errors);
   }
 
-  // Vẽ lại cả khung, giữ con trỏ ở ô đang đứng.
-  function rerender() {
-    const d = document.activeElement?.dataset ?? {}, id = document.activeElement?.id;
-    const key = !dialog.contains(document.activeElement) ? '' : d.tier ? `input[data-row="${d.row}"][data-tier="${d.tier}"]` : d.f ? `input[data-row="${d.row}"][data-f="${d.f}"]` : id ? `#${id}` : '';
-    render();
-    if (key) $(key)?.focus();
-  }
   function focusInput(selector) {
     const input = $(selector);
     input?.focus();
@@ -12909,73 +12897,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     }
     return added;
   }
-  function rowFor(kho, den) {
-    let row = form.rows.find(item => keyOf(item.kho) === kho && keyOf(item.den) === den);
-    if (row) return row;
-    row = { uid: nextUid++, kho, den };
-    // Hàng có nơi đến riêng đứng ngay sau các hàng cùng nơi đi.
-    let at = -1;
-    form.rows.forEach((item, index) => { if (keyOf(item.kho) === kho) at = index; });
-    if (at < 0) { at = form.rows.length; while (at > 0 && !used(form.rows[at - 1])) at -= 1; } else at += 1;
-    form.rows.splice(at, 0, row);
-    return row;
-  }
-  function periodFor(from, to) {
-    const found = form.periods.find(period => dateTidy(period.from) === from && dateTidy(period.to) === to);
-    if (found) return found;
-    const period = { uid: nextUid++, from, to, fresh: false, closes: [] };
-    form.periods.push(period);
-    return period;
-  }
-  const splitLines = text => String(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(line => line.split('\t').map(cell => cell.trim()));
-  // Vùng Sheet phẳng (Từ · Đến · Nơi đi · [Nơi đến] · Giá khách · Giá TT, cột shipper sau một cột trống) → gộp vào ma trận:
-  // cùng (Từ, Đến) là một đợt, cùng (Nơi đi, Nơi đến) là một hàng; ô cùng đợt cùng hàng bị thay.
-  const looksFlat = text => splitLines(text).some(cells => cells.length >= 5 || isoOf(cells[0]));
-  function importFlat(text) {
-    if (ui.screen !== 'view') {
-      if (typed()) { setBar('bad', 'Đang đổi giá dở. Bấm Hủy rồi dán lại.'); return; }
-      form = ui.before;
-    }
-    const names = [], periods = new Set();
-    let count = 0;
-    for (const cells of splitLines(text)) {
-      const withDestination = cells.length === 6 || cells.length >= 8;
-      const shipperColumn = cells.length >= 8 ? 7 : 6;
-      if (cells[shipperColumn]) names.push(cells[shipperColumn]);
-      if (cells[0] && !/\d/.test(cells[0])) continue;   // dòng tiêu đề
-      const [from, to, kho, den, khach, tt] = withDestination ? cells : [cells[0], cells[1], cells[2], '', cells[3], cells[4]];
-      if (![from, to, kho, den, khach, tt].some(Boolean)) continue;
-      const period = periodFor(dateTidy(from), dateTidy(to));
-      const row = rowFor(keyOf(kho), keyOf(den));
-      setCell(row, period, 'khach', priceTidy(khach));
-      setCell(row, period, 'tt', priceTidy(tt));
-      periods.add(period.uid);
-      count += 1;
-    }
-    const added = addShips(names);
-    bar = count || added ? { kind: 'ok', text: `Đã dán ${[count ? `${count} dòng giá vào ${periods.size} đợt` : '', added ? `${added} shipper giá TT` : ''].filter(Boolean).join(' và ')}` }
-      : { kind: 'bad', text: 'Không thấy dòng giá nào. Trên Sheet chọn từ cột EFFECTIVE FROM tới TT PRICE rồi dán lại.' };
-    ui.showAll = true;
-    showView();
-  }
-  // Dán một khối từ ô đang đứng sang phải và xuống dưới, theo đúng các ô đang hiện. Có cột tên thì tìm hàng theo tên, chưa có
-  // thì thêm hàng, kẻo giá rơi vào nơi khác. Khối rộng hơn số cột đang hiện thì không dán gì: không đoán cột nào là giá nào.
-  function fillBlock(el, text) {
-    const fields = ['kho', ...(ui.den ? ['den'] : []), ...ui.tiers], at = fields.indexOf(el.dataset.tier ?? el.dataset.f);
-    const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), lines = splitLines(text);
-    const wide = Math.max(...lines.map(cells => cells.length));
-    if (wide > fields.length - at) { setBar('bad', `Chưa dán: vùng chép có ${wide} cột, từ ô này chỉ còn ${fields.length - at} cột`); return; }
-    let left = 0;
-    lines.forEach((cells, k) => {
-      const part = Object.fromEntries(cells.map((cell, c) => [fields[at + c], cell])), byName = 'kho' in part;
-      let row = !byName ? form.rows[start + k] : form.rows.find(item => keyOf(item.kho) === keyOf(part.kho) && keyOf(item.den) === keyOf(part.den)) ?? form.rows.find(item => item.fresh && !keyOf(item.kho));
-      if (!row && byName) form.rows.push(row = newRow());
-      if (!row) { left += 1; return; }
-      for (const [field, value] of Object.entries(part)) if (TIERS.includes(field)) setCell(row, period, field, priceTidy(value)); else if (row.fresh) row[field] = keyOf(value);
-    });
-    rerender();
-    setBar(left ? 'bad' : 'ok', left ? `Đã dán ${lines.length - left} dòng, thừa ${left} dòng vì hết nơi đi` : `Đã dán ${lines.length} dòng`);
-  }
   // Ngày của đợt. Đang gõ dở thì chưa báo sai; rời ô hay Enter mới báo. Giá mới: các đợt còn dùng kết thúc ngày liền trước,
   // ngày chưa dùng được thì chúng vẫn để còn dùng.
   function setDate(el, final) {
@@ -13005,7 +12926,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       foldSameDay(freshOne());
     }
     const body = { customer_id: customerId, expected_version: ctx.snapshot.version, price_table: payload() };
-    // Hỏi ở đây vì mọi đường lưu đều qua đây: gõ, dán, dùng lại giá đã hết hạn, sửa lỗi ở đợt khác. Vừa xóa đợt thì đợt đó vẫn xóa.
+    // Hỏi ở đây vì mọi đường lưu đều qua đây: gõ, dùng lại giá đã hết hạn, sửa lỗi ở đợt khác. Vừa xóa đợt thì đợt đó vẫn xóa.
     if (ttForNobody(original, body.price_table)) {
       if (!dropped) restore?.();
       if (ui.screen === 'ships') setBar('bad', 'Chọn ít nhất một shipper'); else openShips(ui.screen === 'edit' && !dropped ? 'edit' : 'view');
@@ -13115,7 +13036,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     else if (el.dataset.f) { rowOf(el)[el.dataset.f] = el.value = keyOf(el.value); updateGrid(); }
     else if (el.dataset.pf) setDate(el, true);
     else if (el.matches('.price-tier-tick')) {
-      // Bỏ tích thì loại giá đó về như lúc vào màn này: không để giá vừa gõ nằm ẩn mà vẫn lưu, cũng không bỏ giá vừa dán từ Sheet.
+      // Bỏ tích thì loại giá đó về như lúc vào màn này: không để giá vừa gõ nằm ẩn mà vẫn lưu.
       if (!el.checked) for (const row of form.rows) { const key = cellKey(row, current()); setCell(row, current(), ui.extra, (ui.before.cells.get(key) ?? form.base.get(key))?.[ui.extra] ?? ''); }
       ui.tiers = TIERS.filter(tier => (tier === ui.extra ? el.checked : ui.tiers.includes(tier)));
       render();
@@ -13129,19 +13050,24 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     }
   });
   dialog.addEventListener('focusin', event => { if (event.target.dataset?.tier) event.target.select(); });
-  dialog.addEventListener('paste', event => {
+  // BO-DAN-BANG-GIA-01: mỗi lần dán một ô vào một ô (Excel để một dấu xuống dòng ở cuối), do trình duyệt tự làm. Nhiều ô thì không nhận gì:
+  // để trình duyệt dán thì nó dồn hết vào một ô, hai nơi đi thành một tên sai. Nghe ở document vì màn đọc có thể không có ô nào đang đứng;
+  // nghe trước mọi chỗ khác vì Excel chép kèm ảnh các ô, phần ảnh chứng từ sẽ nhận ảnh đó.
+  if (typeof document.addEventListener === 'function') document.addEventListener('paste', event => {
     const el = event.target, text = event.clipboardData?.getData('text/plain') ?? '';
-    if (!form || loading || failed || review) return;
-    if (el.matches?.('.pm-paste') || (ui.screen !== 'ships' && /[\t\n]/.test(text.trim()) && looksFlat(text))) { event.preventDefault(); importFlat(text); return; }
-    if (!/[\t\n]/.test(text.trim())) return;
-    if (el.dataset?.tier || el.dataset?.f) { event.preventDefault(); fillBlock(el, text); }
-    else if (el.id === 'pm-ship-new') {
-      event.preventDefault();
-      const added = addShips(text.split(/\r?\n/).map(line => line.split('\t')[0]));
+    if (!form || loading || failed || review || !/[\t\r\n]/.test(text.trim()) || !(dialog.contains(el) || el === document.body)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (el.id === 'pm-ship-new') {
+      const added = addShips(text.split(/\r\n?|\n/).map(line => line.split('\t')[0]));
       render();
       setBar('ok', `Đã thêm ${added} shipper giá TT`);
+      return;
     }
-  });
+    bar = { kind: 'bad', text: 'Chưa dán: mỗi lần chỉ dán một ô', ahead: true };   // nói trước lỗi có sẵn của bảng, kẻo tưởng đã dán
+    if (!el.closest('.price-foot')) ui.ask = null;   // như gõ tiếp: thôi hỏi bỏ hay giữ, thứ đã gõ còn nguyên
+    renderFoot();
+  }, true);
   function move(el, step) {
     const at = form.rows.findIndex(row => row.uid === Number(el.dataset.row));
     const target = form.rows[at + step];
