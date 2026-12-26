@@ -36,8 +36,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Máy chủ từ chối lệnh chuyển lúc người dùng đã sang gõ ô khác: lý do hiện ở ô ngày, con trỏ ở yên ô đang gõ (26/12/2026, thẻ v399). Trước đó ô ngày
   chuyến giành con trỏ, ô giá lưu số mới gõ nửa chừng. Dòng không còn trong bảng, hay người khác vừa đổi đúng ngày đó, thì câu báo
   nêu ngày và dòng chưa lưu.
-- Ô của chuyến hay dòng sổ gốc còn mở mà không có con trỏ (bị từ chối, gõ sai): sổ vẫn vẽ số mới, ô đi theo cùng chữ và lý do. Trước đó cả sổ đứng số
-  cũ tới khi đóng ô.
+- Ô ngày của chuyến hay dòng sổ gốc còn mở mà không có con trỏ (bị từ chối, gõ sai): sổ vẫn vẽ số mới, ô đi theo cùng chữ và lý do. Ô khác gõ sai thì
+  đóng, ghi `Chưa lưu "…"` tại ô như ô giá. Trước đó cả sổ đứng số cũ tới khi đóng ô.
 - Đồng ý chuyển tháng mà ô sửa trước đó bị từ chối, hay người khác vừa đổi đúng ngày này, thì không gửi lệnh chuyển và nói rõ là chưa lưu.
 - Máy chủ từ chối khi ô đã đóng thì câu báo nói lại đúng chữ vừa gõ. Sổ phải vẽ lại lúc đang gõ dở thì phiếu ghi `Chưa lưu "…"`.
 - Lượt tự cập nhật của sổ không vẽ đè ô đang mở khi cửa sổ web nằm cạnh cửa sổ khác. Rời ô bằng cách bấm ⋯ thì sổ chờ menu đóng mới vẽ lại.

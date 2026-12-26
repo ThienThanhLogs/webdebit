@@ -255,3 +255,19 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.match(await said(page), /Tải lại trang/);
   }, setup));
 }
+
+// Chỉ ô ngày đi theo qua lượt vẽ. Ô giá gõ sai thì đóng, ghi "Chưa lưu …" ngay tại ô như trước nay, và cũng không giữ cả sổ ở số cũ.
+test('đơn giá dòng sổ gốc gõ sai còn mở, người khác đổi giá chuyến 14: sổ hiện giá mới, ô ghi Chưa lưu "45x"', async () => withPage(async ({ page, world }) => {
+  const legacy = page.locator('tr[data-row="legacy-22"] [data-field="unit_price_vnd"]');
+  const priceAt = id => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`);
+  await legacy.click();
+  await page.locator('.info-input').fill('45x');
+  await priceAt(12).focus();
+  world.trips.find(trip => trip.id === 14).unit_price_vnd = '99000000';
+  world.version += 1;
+  await page.keyboard.type('45500000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await legacy.getByText('Chưa lưu "45x"').waitFor({ timeout: 3000 });
+  assert.deepEqual([await priceAt(14).innerText(), await page.locator('.info-input').count()], ['99.000.000', 0]);
+}, world => { world.trips.push({ ...world.trips[0], id: 14, container: 'DEMU0000014', event_date: '2026-09-18' }); }));

@@ -5,7 +5,7 @@
  * ngày cũ như chưa bấm gì, và Esc không còn ô nào để thôi. */
 globalThis.SoKhachV7OpenAsks = options => {
   'use strict';
-  const { root, api, markOf, findMark, placeAtCell, say, paintLater, fieldNames } = options;
+  const { root, api, markOf, findMark, placeAtCell, say, paintLater } = options;
   let drawn = null;         // bản sổ đang hiện
   let drawnAsking = null;   // bản đã vẽ trong lúc còn câu hỏi mở hay ô đang chờ
   // Câu hỏi giá và câu hỏi của phiếu nhớ sẵn ô của mình (askedCell); câu hỏi của chuyến là hàng ngay dưới dòng, khung khác có thể mở chen vào giữa.
@@ -15,9 +15,9 @@ globalThis.SoKhachV7OpenAsks = options => {
     while (row && !row.dataset.row) row = row.previousElementSibling;
     return { node, cell: node.askedCell ?? row?.querySelector('.info-edit[data-field="event_date"]') };
   }).filter(({ cell }) => cell?.querySelector('input'));
-  // Ô còn mở mà không kèm câu hỏi: ô ngày đang chờ máy chủ (phiếu thu, cấn trừ, chuyến, dòng sổ gốc), và ô của chuyến hay dòng sổ gốc bị từ
-  // chối, gõ sai, mà người dùng đã sang ô khác. Chờ đóng ô mới vẽ thì cả sổ đứng số cũ.
-  const openCells = (asks = list()) => [...root.querySelectorAll?.('.saved-receipt-input[readonly],.info-input') ?? []]
+  // Ô ngày còn mở mà không kèm câu hỏi: đang chờ máy chủ (phiếu thu, cấn trừ, chuyến, dòng sổ gốc), hay bị từ chối, gõ sai mà người dùng đã sang ô
+  // khác (chuyến, dòng sổ gốc). Chờ đóng ô mới vẽ thì cả sổ đứng số cũ. Ô loại khác gõ sai thì đóng, ghi "Chưa lưu …" tại ô như ô giá (focusMark).
+  const openCells = (asks = list()) => [...root.querySelectorAll?.('.saved-receipt-input[readonly],[data-field="event_date"]>.info-input') ?? []]
     .filter(input => !asks.some(({ cell }) => cell.contains(input))).map(input => ({ cell: input.closest('.info-edit,.receipt[data-pid]'), locked: input.readOnly }));
   const opened = new WeakMap();   // ô còn sửa được → số của sổ lúc ô mở
   const rowKey = ({ cell: { dataset } }) => (dataset.kind ? `${dataset.kind}:${dataset.id}` : dataset.trip ? `trip:${dataset.trip}` : null);
@@ -33,12 +33,12 @@ globalThis.SoKhachV7OpenAsks = options => {
     }
   }
   // Dòng không còn trong bảng (người khác vừa xóa hay chuyển tháng, người dùng xem tháng khác): câu hỏi mất theo, chữ đã gõ nêu ở "Chưa lưu …".
-  // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn.
+  // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn. Chỉ ô ngày và ô đơn giá đi tới đây.
   function lose(ask, before) {
     const { pid, kind, id, trip, field } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
     const [action, fields] = pid ? ['receiptMeta', { pid, date: text }] : kind === 'legacy' ? ['legacyEdit', { legacy_row_id: Number(id), field }]
       : kind ? ['tripInfo', { trip_id: Number(id), field }] : ['price', { trip_id: Number(trip) }];
-    api.lostCell(action, fields, `${trip ? 'đơn giá' : pid || field === 'event_date' ? 'ngày' : fieldNames[field]} "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`,
+    api.lostCell(action, fields, `${field === 'unit_price_vnd' ? 'đơn giá' : 'ngày'} "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`,
       'dòng này không còn trong bảng đang hiện.');
     say('');
   }
