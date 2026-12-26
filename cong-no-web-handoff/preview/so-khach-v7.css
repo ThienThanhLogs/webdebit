@@ -177,9 +177,10 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-opt{padding:7px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer}.dn4-opt b{display:block}.dn4-opt span{display:block;font-size:13px;color:var(--ink-2)}
 .dn4-opt[aria-selected="true"]{background:var(--accent-soft)}.dn4-opt.is-active,.dn4-opt:hover{background:var(--accent-soft)}.dn4-empty{padding:10px 12px;font-size:13px;color:var(--ink-2)}
 .dn4-note{display:block;margin-top:3px;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
-.dn4-warn{margin:12px 0 0;padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--warning);font-size:13px}
+.dn4-warn,.dn4-moi,.dn4-done-moi{margin:12px 0 0;padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--warning);font-size:13px}
 .dn4-check{display:flex;align-items:center;gap:8px;min-height:32px;margin-top:16px}.dn4-check input{width:18px;height:18px;margin:0}
 .dn4-actions{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 12px;border-top:1px solid var(--line);background:#fff}
+.dn4-actions .dn4-moi{flex:1 1 100%;margin:0}
 .dn4-actions .debit-checks{flex:1 1 100%;margin:0;padding:6px 10px;border-radius:var(--radius-sm);background:var(--critical-soft);color:var(--critical-ink)}.dn4-actions .debit-checks[hidden]{display:none}
 .dn4-actions button{min-height:44px;border-radius:var(--radius-control);font:inherit;font-weight:600;cursor:pointer}
 .dn4-actions .dn4-primary{flex:1;border:1px solid var(--control-ink);background:var(--control-ink);color:#fff;font-size:15px}
@@ -187,6 +188,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .dn4-actions button:disabled{cursor:not-allowed;border-color:var(--line);background:var(--col-head);color:var(--ink-3)}
 .dn4-done-title{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--ok);font-weight:700;font-size:16px}
 .dn4-file{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:#fff;font-family:Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.dn4-done .dn4-done-moi{margin:0 0 10px}
 .dn4-msg{margin:0 0 12px;padding:8px 10px;border-radius:var(--radius-md);background:var(--accent-soft);white-space:pre-line}
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:var(--control-ink);background:var(--control-ink);color:#fff;font-weight:600}
