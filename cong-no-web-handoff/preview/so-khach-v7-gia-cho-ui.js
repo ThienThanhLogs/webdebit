@@ -177,14 +177,14 @@
       const number = row && rowAt(row)?.cells[0].textContent.match(/\d+/)?.[0];
       return `${/\d/.test(value) ? fmt(value) : value}${number ? ` (dòng ${number})` : ''}`;
     });
-    const start = list.some(item => item.row === null) ? 'Hết chuyến · chưa ghi' : 'Chưa ghi';
-    return { text: `${start} ${told.slice(0, LIMIT).join(', ')}${told.length > LIMIT ? ` và ${told.length - LIMIT} số khác` : ''}`, full: `${start} ${told.join(', ')}` };
+    const why = list.some(item => item.row === null) ? 'Hết chuyến · ' : '', start = why ? 'chưa ghi' : 'Chưa ghi';
+    return { why, text: `${start} ${told.slice(0, LIMIT).join(', ')}${told.length > LIMIT ? ` và ${told.length - LIMIT} số khác` : ''}`, full: `${why}${start} ${told.join(', ')}` };
   }
   function paintFoot() {
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
     const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
-    const html = `${said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${escape(said.text)}</span>` : ''}${held.size ? `<button type="button" class="odd-count">${held.size} giá chưa ghi</button>` : ''}`;
+    const html = `${said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.text)}</span>` : ''}${held.size ? `<button type="button" class="odd-count">${held.size} giá chưa ghi</button>` : ''}`;
     const old = note.querySelector('.odd-end');
     if ((old?.source ?? '') !== html) {   // không đổi thì để yên: nút đang được chọn không mất tiêu điểm
       old?.remove();

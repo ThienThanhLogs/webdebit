@@ -104,7 +104,10 @@
       if (shown.left >= right - 1 || shown.right <= left + 1) return '';   // khuất hẳn (1px sai số)
       return shown.right > right + 1 ? 'right' : shown.left < left - 1 ? 'left' : '';
     });
+    // Ô chữ của dòng tổng trôi một đoạn qua mép trái: "chưa ghi…" và nút đếm (so-khach-v7-gia-cho-ui.js) đứng ở đoạn còn thấy.
+    const note = root.querySelector('.trip-foot.is-over .subtotal-note'), hidden = note ? openSpan(note.parentElement).left - note.getBoundingClientRect().left : 0;
     cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
+    note?.style.setProperty('--note-cut', `${Math.max(0, hidden)}px`);
   }
   // SK-N5: chữ bị cắt "…" (Tuyến, Shipper, Hãng tàu, kể cả ở dòng chờ vào sổ; ghi chú phiếu) có chữ rê chuột đủ chữ; chỗ đã có chữ rê chuột riêng thì giữ. Tuyến ghép "nơi đi →
   // nơi đến". data-cut-title đánh dấu chỗ đang bị cắt ("own": chữ rê chuột có sẵn) để Tab, chạm cũng đọc được; chỗ chỉ để xem thì Tab dừng được ở đó.
@@ -147,8 +150,8 @@
     const end = Math.max(box.right, td.matches('.num') ? textBox(td)?.right ?? 0 : 0);
     td.closest('.trip-body-scroll').scrollLeft += Math.max(0, end - right) || Math.min(0, box.left - left);
   });
-  // Sự kiện cuộn không nổi lên, nghe ở pha bắt.
-  root.addEventListener('scroll', event => { if (event.target.matches?.('.trip-body-scroll')) markCutNumbers(); }, { capture: true, passive: true });
+  // Sự kiện cuộn không nổi lên, nghe ở pha bắt. Nghe cả dòng tổng: thân bảng cuộn trước, dòng tổng theo sau một nhịp (so-khach-v7-dat-khoi.js).
+  root.addEventListener('scroll', event => { if (event.target.matches?.('.trip-body-scroll,.trip-foot')) markCutNumbers(); }, { capture: true, passive: true });
 
   // Chú thích nút Làm mới đọc câu trạng thái của Sheet ngay lúc rê chuột hay Tab tới: thanh hẹp cắt câu báo lỗi thì ở đây vẫn đủ chữ.
   for (const type of ['pointerover', 'focusin']) root.addEventListener(type, event => {

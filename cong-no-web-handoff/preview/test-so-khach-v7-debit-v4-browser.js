@@ -47,6 +47,27 @@ async function pick(page, kind, typed, text) {
   await box(page, kind).locator('.dn4-opt', { hasText: text }).first().dispatchEvent('mousedown');
 }
 
+// GIA-DON-VI-01 sửa đổi 26/12/2026: giá lạ chờ ở ô chưa vào sổ nên không vào file; không chặn xuất, chỉ nói ra.
+test('Debit note v4: còn giá lạ chờ ở ô thì dòng chân nói "1 giá chưa ghi", không chặn; file mang số trong sổ; lọc kho khác thì không nhắc', async () => withPage(async ({ page }) => {
+  await page.locator('tr[data-row="trip-11"] > td.unit-price').click();
+  await page.keyboard.type('5000000');
+  await page.keyboard.press('Enter');
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), foot = dialog.locator('.dn4-foot strong');
+  await tableOf(page).waitFor();
+  assert.equal(await foot.innerText(), '1 chuyến chưa có giá · 1 giá chưa ghi');
+  assert.match(await dialog.locator('.debit-status').innerText(), /143\.000\.000 đ · 1 chuyến chưa có giá · 1 giá chưa ghi/);
+  assert.equal(await dialog.locator('.debit-excel').isDisabled(), false);
+  assert.match(await tableOf(page).locator('tr', { hasText: 'DEMU1234567' }).innerText(), /50\.000\.000/);
+  await dialog.locator('[name="origin"]').selectOption({ label: 'Nơi C' });
+  assert.doesNotMatch(await foot.innerText(), /giá chưa ghi/, 'giá chờ là của kho Nơi A');
+  await dialog.locator('[name="origin"]').selectOption({ label: 'Nơi A' });
+  assert.match(await foot.innerText(), /1 giá chưa ghi/);
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.locator('.debit-excel').click()]);
+  const xml = fs.readFileSync(await download.path()).toString('utf8');
+  assert.deepEqual([xml.includes('<v>50000000</v>'), xml.includes('<v>5000000</v>')], [true, false]);
+}, world => { world.debitConfig = config; }));
+
 test('Debit note v4: bảng có gì xuất nấy — chuyến chưa có giá không chặn, in trống; không ô xác nhận; Tải Excel xong hiện tên file và lời nhắn', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09 .debit-open').click();
   const dialog = page.locator('.debit-dialog');
@@ -796,6 +817,21 @@ test('Debit note nhiều tháng: chọn tháng bắt đầu thì hộp hiện t�
   await dialog.locator('.dn4-month').selectOption('2026-08');
   assert.equal(await dialog.locator('.dn4-from').isHidden(), true);
   assert.equal(await dialog.locator('.dn4-gop').count(), 0);
+}, twoMonths));
+
+test('Debit note nhiều tháng: giá lạ chờ ở ô của tháng nào thì chỉ nhắc khi file có tháng đó', async () => withPage(async ({ page }) => {
+  const typeOdd = async (id, value) => { await page.locator(`tr[data-row="trip-${id}"] > td.unit-price`).click(); await page.keyboard.type(value); await page.keyboard.press('Enter'); await page.locator(`tr[data-row="trip-${id}"] > td.price-held`).waitFor(); };
+  await typeOdd(11, '5000000');
+  await page.locator('.month-chip[data-month="2026-08"]').click();
+  await typeOdd(998, '600000');
+  await page.locator('.month-chip[data-month="2026-09"]').click();
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const dialog = page.locator('.debit-dialog'), foot = dialog.locator('.dn4-foot strong');
+  await tableOf(page).waitFor();
+  assert.match(await foot.innerText(), /(^| )1 giá chưa ghi/);
+  await dialog.getByLabel('Gộp nhiều tháng').selectOption('2026-08');
+  assert.match(await foot.innerText(), /(^| )2 giá chưa ghi/);
+  assert.equal(await dialog.locator('.debit-excel').isDisabled(), false);
 }, twoMonths));
 
 test('Debit note nhiều tháng: số không khớp sổ thì không tải được và nói lệch bao nhiêu', async () => withPage(async ({ page }) => {

@@ -1620,17 +1620,22 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Dấu hỏi nằm ở lề phải của ô: chữ số vẫn thẳng cột với các giá khác. */
 .ledger .trip-list td.price-held{position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
 .ledger .trip-list td.price-held:focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
-.price-held>.odd-q{position:absolute;right:1px;font-size:13px;font-style:normal;font-weight:400}
+.price-held>.odd-q{position:absolute;right:2px;font-size:13px;font-style:normal;font-weight:400}
 
 /* Câu hỏi: một hàng, bên phải hay bên trái ô. Khung, bóng và nút chung với hộp phụ phí (so-khach-v7-ps.css). */
 .price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}.price-ask.is-away{visibility:hidden}
 .price-ask>span{margin-right:8px;font-weight:600}.price-ask small{display:block;color:var(--ink-2);font-size:13px;font-weight:400;line-height:18px}
 .price-ask button{flex:none;padding:0 16px;font-weight:400}.price-ask button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 
-/* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ. */
+.price-ask.is-narrow{flex-wrap:wrap;width:232px;padding-left:8px}.price-ask.is-narrow>span{flex:0 0 100%;box-sizing:border-box;margin:0;padding:0 8px}.price-ask.is-narrow button{flex:1}
+
+/* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ.
+   Bảng cuộn ngang: chỉ lấy đoạn còn thấy của ô (--note-cut là phần khuất, so-khach-v7-kieu-bang-ui.js); chật thì bỏ "Hết chuyến ·", rồi nút đếm, giữ con số. */
 .trip-foot .subtotal-note{position:relative}
-.odd-end{position:absolute;inset:0 6px 0 8px;display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
-.subtotal-note:has(>.tam-tinh)>.odd-end{left:70px}
+.odd-end{position:absolute;inset:0 6px 0 max(var(--note-start,8px),calc(var(--note-cut,0px) + 8px));container-type:inline-size;display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.subtotal-note:has(>.tam-tinh)>.odd-end{--note-start:70px}
+@container (max-width:340px){.odd-why{display:none}}
+@container (max-width:260px){.odd-extra+.odd-count{display:none}}
 .odd-extra{min-width:0;overflow:hidden;color:var(--critical-ink);font-weight:600;text-overflow:ellipsis}
 .odd-count{position:relative;flex:none;box-sizing:border-box;height:26px;padding:0 9px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
 .odd-count::before{content:"";position:absolute;inset:-5px -6px}

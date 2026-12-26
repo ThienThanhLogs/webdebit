@@ -453,7 +453,9 @@ const covers = page => page.evaluate(() => {
   if (!box) return null;
   const seen = getComputedStyle(box).visibility === 'visible', at = box.getBoundingClientRect(), cell = document.activeElement.closest('td').getBoundingClientRect();
   const hits = [...document.querySelectorAll('td.unit-price,td.unit-total')].filter(one => { const its = one.getBoundingClientRect(); return its.left < at.right && at.left < its.right && its.top < at.bottom && at.top < its.bottom; }).length;
-  return { seen, hits, inside: at.left >= 0 && at.right <= document.documentElement.clientWidth && at.top >= 0 && at.bottom <= innerHeight, level: at.top <= cell.bottom && at.bottom >= cell.top };
+  // Trọn trong màn và không thứ gì đè lên hộp (menu trái, cột ghim): bốn góc đều là của hộp.
+  const own = [[at.left + 6, at.top + 6], [at.right - 6, at.top + 6], [at.left + 6, at.bottom - 6], [at.right - 6, at.bottom - 6]].every(([x, y]) => box.contains(document.elementFromPoint(x, y)));
+  return { seen, hits, inside: own && at.left >= 0 && at.right <= document.documentElement.clientWidth && at.top >= 0 && at.bottom <= innerHeight, level: at.top <= cell.bottom && at.bottom >= cell.top };
 });
 test('câu hỏi không che ô giá nào và nằm trọn trong màn: chuyến đầu, giữa, cuối, sau khi cuộn, ở 1265×560, 1280×560 và 1920×900', async () => {
   for (const [width, height] of [[1265, 560], [1280, 560], [1920, 900]]) await withPage(async ({ page }) => {
@@ -471,6 +473,53 @@ test('câu hỏi không che ô giá nào và nằm trọn trong màn: chuyến �
     const after = await covers(page);
     assert.deepEqual([after.hits, after.inside || !after.seen], [0, true], `${width} sau khi cuộn`);
   }, many);
+});
+
+// Câu và nút đếm đang hiện ở dòng tổng: [chữ, đọc trọn không] (không cắt "…", hai đầu nằm trong khung, không bị cột ghim hay ô dừng đè).
+const footParts = page => page.evaluate(() => {
+  const frame = document.querySelector('.trip-foot').getBoundingClientRect(), stop = document.querySelector('td.unit-total').getBoundingClientRect();
+  return [...document.querySelectorAll('.odd-extra,.odd-count')].filter(el => el.getClientRects().length).map(el => {
+    const words = document.createRange(); words.selectNodeContents(el);
+    const at = el.getBoundingClientRect(), its = words.getBoundingClientRect(), y = at.top + at.height / 2;
+    return [el.innerText.trim(), its.left >= at.left - 1 && its.right <= at.right + 1 && at.left >= frame.left && at.right <= stop.left && [at.left + 2, at.right - 2].every(x => el.contains(document.elementFromPoint(x, y)))];
+  });
+});
+test('1265px: đủ chỗ thì cả câu lẫn nút đếm; hiện hết cột phí thì chật hơn, con số gõ dư vẫn đọc trọn', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1265, height: 620 });
+  await price(page, 16).focus();
+  await type(page, '800000', 'Enter', '77000000', 'Enter');
+  await settled(page);
+  assert.deepEqual(await footParts(page), [['Hết chuyến · chưa ghi 77.000.000', true], ['1 giá chưa ghi', true]]);
+  await page.locator('.fee-cols-toggle').click();
+  await settled(page);
+  assert.equal(await page.locator('tr[data-row="trip-11"]>td.fee.own').count(), 5, 'đủ năm cột phí');
+  const [[said, whole]] = await footParts(page);
+  assert.match(said, /chưa ghi 77\.000\.000$/);
+  assert.equal(whole, true, said);
+}, world => { twoFees(world); world.feeColumns = [1, 2, 3, 4, 5]; }));
+
+// Cửa sổ hẹp, bảng cuộn ngang: cuộn tới đâu thì hộp vẫn trọn (menu trái đè lên mọi hộp nổi), số gõ dư vẫn đọc đủ ở đoạn còn thấy của dòng tổng.
+test('cửa sổ 800px và 900px, bảng cuộn ngang ở mọi mức: câu hỏi nằm trọn, không che ô giá; số gõ dư và nút đếm ở dòng tổng đọc trọn', async () => {
+  for (const width of [800, 900]) await withPage(async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    await price(page, 16).focus();
+    await type(page, '800000', 'Enter', '77000000', 'Enter');
+    await settled(page);
+    const frame = page.locator('.trip-body-scroll'), end = await frame.evaluate(box => box.scrollWidth - box.clientWidth);
+    assert.ok(end > 20, `${width}: bảng phải rộng hơn khung`);
+    const slide = async left => { await frame.evaluate((box, to) => { box.scrollLeft = to; }, left); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))); };
+    const steps = [0.4, 0.55, 0.7, 0.85, 1].map(part => Math.round(end * part));
+    // Chật thì giữ con số; bỏ câu rồi (Esc) thì nút đếm về lại.
+    for (const left of steps) { await slide(left); assert.deepEqual(await footParts(page), [['chưa ghi 77.000.000', true]], `${width}, cuộn ${left}/${end}`); }
+    await page.keyboard.press('Escape');
+    for (const left of steps) { await slide(left); assert.deepEqual(await footParts(page), [['1 giá chưa ghi', true]], `${width}, cuộn ${left}/${end}, đã bỏ câu`); }
+    await price(page, 16).focus();
+    for (const left of steps) {
+      await slide(left);
+      assert.deepEqual(await covers(page), { seen: true, hits: 0, inside: true, level: true }, `${width}, cuộn ${left}/${end}`);
+    }
+  }, twoFees);
 });
 
 test('số chờ dài 800.000.000 đọc trọn ở 1265px và 1280px, cả khi hiện hết cột phí; chữ đủ tương phản', async () => {

@@ -48,17 +48,19 @@ globalThis.SoKhachV7AskPrice = (() => {
   for (const name of ['mousedown', 'mouseup', 'click', 'dblclick']) document.addEventListener(name, event => {
     if (event.detail > 1 && performance.now() - agreedAt < 600) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
-  // Bên phải ô, hết chỗ thì bên trái: hộp không che ô giá nào, kẻo cú bấm nhắm ô giá của chuyến khác lại rơi vào nút. Ô trôi khỏi khung bảng thì hộp
+  // Bên phải ô, hết chỗ thì bên trái: hộp không che ô giá nào, kẻo cú bấm nhắm ô giá của chuyến khác lại rơi vào nút. Cửa sổ hẹp, không bên nào đủ `need`
+  // (bề ngang một hàng): bên rộng hơn, hai nút xuống hàng dưới; không lấn qua mép trái của bảng vì menu trái đè lên hộp. Ô trôi khỏi khung bảng thì hộp
   // ẩn theo, nút của nó không nhận phím: không ai đồng ý được với một câu không thấy.
-  function seat(box, cell) {
-    const at = cell.getBoundingClientRect(), size = box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
-    const right = at.right + 10 + size.width <= wide - 8, middle = at.top + at.height / 2;
-    const top = Math.max(8, Math.min(middle - size.height / 2, innerHeight - size.height - 8));
+  function seat(box, cell, need) {
+    const at = cell.getBoundingClientRect(), wide = document.documentElement.clientWidth, middle = at.top + at.height / 2, card = cell.closest('.trip-card');
+    const before = at.left - 10 - (card?.getBoundingClientRect().left ?? 8), after = wide - 8 - at.right - 10, right = after >= Math.min(need, before);
+    box.classList.toggle('is-narrow', (right ? after : before) < need);
+    const size = box.getBoundingClientRect(), top = Math.max(8, Math.min(middle - size.height / 2, innerHeight - size.height - 8));
     box.dataset.side = right ? 'right' : 'left';
-    box.style.left = `${right ? at.right + 10 : Math.max(8, at.left - 10 - size.width)}px`;
+    box.style.left = `${right ? at.right + 10 : at.left - 10 - size.width}px`;
     box.style.top = `${top}px`;
     box.style.setProperty('--tip-at', `${middle - top}px`);
-    const card = cell.closest('.trip-card'), edge = (query, side, none) => card?.querySelector(query)?.getBoundingClientRect()[side] ?? none;
+    const edge = (query, side, none) => card?.querySelector(query)?.getBoundingClientRect()[side] ?? none;
     const frame = cell.closest('.trip-body-scroll')?.getBoundingClientRect() ?? { left: 0, right: wide }, across = at.left + at.width / 2;
     box.classList.toggle('is-away', middle < edge('.ledger-head', 'bottom', 0) || middle > edge('.trip-foot', 'top', innerHeight) || across < frame.left || across > frame.right);
   }
@@ -82,7 +84,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (event.key !== ' ') cell.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, bubbles: true, cancelable: true }));
     });
     // Hộp đi theo ô khi cuộn, đổi cỡ cửa sổ, hay băng báo đầu sổ đẩy bảng xuống mà không cuộn.
-    const listening = new AbortController(), { signal } = listening, follow = () => { if (cell.isConnected) seat(box, cell); };
+    const listening = new AbortController(), { signal } = listening, need = box.offsetWidth, follow = () => { if (cell.isConnected) seat(box, cell, need); };
     document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
     window.addEventListener('resize', follow, { signal });
     const grown = new ResizeObserver(follow);
