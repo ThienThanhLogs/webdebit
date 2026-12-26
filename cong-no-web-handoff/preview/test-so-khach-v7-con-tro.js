@@ -44,30 +44,34 @@ test('cột phụ phí: Enter xuống hàng kế cùng cột; qua hàng cuối t
 });
 
 /* Đi một chuỗi bước trên bảng a … h: 'c' là bấm vào ô giá c, 'c:fee-1' ô phí; '⏎' là gõ một số rồi Enter; '⇥' gõ rồi Tab sang ô phí; '↓' '↑' một
-   hàng; '…' gõ dở (rời ô ở bước sau); 'ra' bấm ra ngoài; 'Enter' là không gõ gì. filled, waiting: ô nào đã có số, đang chờ lúc đầu. */
-const NAMES = [...'abcdefgh'];
+   hàng; '…' gõ dở (rời ô ở bước sau); 'ra' bấm ra ngoài; 'Enter' là không gõ gì; 'dán:c-e' dán vào c, d, e, 'ghép:c-e' là dán theo số container. filled, waiting: ô nào đã có số, đang chờ lúc đầu. */
+const NAMES = [...'abcdefgh'], under = place => ({ ...place, row: NAMES[NAMES.indexOf(place.row) + 1] ?? null });
 function walk(steps, { filled = '', waiting = '', state = conTro.start() } = {}) {
   const kinds = new Map([...filled.split(' ').map(name => [name, 'filled']), ...waiting.split(' ').map(name => [name, 'waiting'])]);
   const id = place => (place.col === 'price' ? place.row : `${place.row}:${place.col}`), kindOf = place => (place.row === null ? 'blank' : kinds.get(id(place)) ?? 'blank');
-  const beside = (place, delta) => ({ ...place, row: NAMES[NAMES.indexOf(place.row) + delta] ?? null });
   let half = null;
   const go = (to, how, typed) => {
-    if (half) { state = conTro.arrive(state, beside(half, 1), 'on', kindOf, true); half = null; }
-    state = to ? conTro.arrive(state, to, how, kindOf, typed) : conTro.leave(state);
+    if (half) { state = conTro.arrive(state, under(half), 'on', kindOf, under, true); half = null; }
+    state = to ? conTro.arrive(state, to, how, kindOf, under, typed) : conTro.leave(state);
   };
   for (const step of steps.split(' ')) {
     const here = state.at;
     if ('⏎⇥…'.includes(step) && here.row !== null) kinds.set(id(here), 'filled');
-    if (step === '⏎') go(beside(here, 1), 'on', true);
+    if (step === '⏎') go(under(here), 'on', true);
     else if (step === '⇥') go({ ...here, col: 'fee-1' }, 'on', true);
-    else if (step === 'Enter') go(beside(here, 1), 'on');
+    else if (step === 'Enter') go(under(here), 'on');
     else if (step === '…') half = here;
-    else if (step === '↓') go(beside(here, 1), 'down');
-    else if (step === '↑') go(beside(here, -1), 'up');
+    else if (step === '↓') go(under(here), 'down');
+    else if (step === '↑') go({ ...here, row: NAMES.at(here.row === null ? -1 : NAMES.indexOf(here.row) - 1) }, 'up');
     else if (step === 'ra') go(null);
-    else { const [name, col] = step.split(':'); go(name === 'dừng' ? STOP : at(name, col), 'back'); }
+    else if (/^(dán|ghép):/.test(step)) {
+      const [way, [from, , to], col] = step.split(':'), places = NAMES.filter(name => name >= from && name <= to).map(name => at(name, col));
+      state = conTro.pasted(state, places, way === 'dán' ? under(places.at(-1)) : null, kindOf, under);
+      for (const place of places) kinds.set(id(place), 'filled');
+      go(places[0], 'back');   // dán xong trang đưa con trỏ về ô đã dán vào
+    } else { const [name, col] = step.split(':'); go(name === 'dừng' ? STOP : at(name, col), 'back'); }
   }
-  const back = (typed, next = beside(state.at, 1)) => { const to = conTro.answered(state, next, kindOf, typed); return to.row === null ? `dừng${to.col === 'price' ? '' : ` ${to.col}`}` : id(to); };
+  const back = typed => { const to = conTro.answered(state, under(state.at), kindOf, typed); return to.row === null ? `dừng${to.col === 'price' ? '' : ` ${to.col}`}` : id(to); };
   return { state, kindOf, agreed: back(false), retyped: back(true) };
 }
 const answers = (steps, more) => { const { agreed, retyped } = walk(steps, more); return agreed === retyped ? agreed : [agreed, retyped]; };
@@ -94,7 +98,7 @@ test('ghé nhiều giá chờ, bấm lại đúng ô chờ đang đứng, ra ngo
   assert.equal(answers('d ⏎ ra b', { waiting: 'a b' }), 'e');
   // Chỗ đang gõ dở là chính ô chờ đó thì trả lời xong đi tiếp, như Enter: từng đứng lại, mọi giá gõ sau đè lên đúng một chuyến.
   assert.equal(answers('a ⏎ a … b', { waiting: 'b' }), 'c');
-  assert.equal(answers('a ⏎ c b', { waiting: 'b c' }), 'c');
+  assert.equal(answers('a ⏎ a … b', { waiting: 'b', filled: 'c' }), 'c');
 });
 
 test('xem hay sửa một ô đã có số thì chỗ đang gõ dở ở yên; gõ hai số liền nhau bằng Enter là gõ lại cả cột, chỗ đó dời theo', () => {
@@ -112,6 +116,8 @@ test('bấm vào một ô còn trống thì gõ từ đó; lấp xong đoạn b�
   assert.equal(answers('f ⏎ c ⏎ b', some), 'g');
   assert.equal(answers('f ⏎ c … b', some), 'g');
   assert.equal(answers('f ⏎ h c ⏎ b', some), 'g', 'ô trống chỉ bấm vào mà chưa gõ gì thì không tính là chỗ bỏ dở');
+  assert.equal(answers('f ⏎ ↑ ↑ ↑ ↑ b', { filled: 'a e', waiting: 'b' }), 'g', 'đi ngang qua bằng ↑ thì chưa');
+  assert.equal(answers('f ⏎ ↑ ↑ ↑ ↑ ⏎ b', { filled: 'a e', waiting: 'b' }), 'd', 'lên bằng ↑ rồi gõ thì cũng là lấp');
   // Bỏ sót c d bằng cách bấm thẳng xuống e; lấp xong c d thì số kế tiếp là của g.
   for (const way of ['c', '↑ ↑ ↑ ↑']) assert.equal(answers(`c e ⏎ ⏎ ${way} ⏎ ⏎ b`, { filled: 'a', waiting: 'b' }), 'g', way);
   assert.equal(answers('c ⏎ ⏎ g ⏎ e ⏎ b', { filled: 'a f', waiting: 'b' }), 'h', 'mới nhất trước');
@@ -133,28 +139,80 @@ test('đang gõ dở cột giá: một ô phí không giành chỗ, hai số li�
   assert.equal(answers('dừng a:fee-1 ⏎ ⏎ c ⏎ ⏎ b', all), 'dừng', 'cột giá đã gõ tới ô dừng rồi thì về đó, không đè giá của e');
 });
 
-test('đi xuôi tới giá chờ: trả lời xong xuống hàng dưới; hàng dưới đã có số mà chỗ đang gõ dở ở nơi khác thì về đó', () => {
-  assert.equal(answers('a ⏎', { waiting: 'b' }), 'c');
-  assert.equal(answers('a ⏎', { waiting: 'b', filled: 'c' }), 'c', 'chỗ đang gõ dở chính là ô chờ');
-  assert.equal(answers('f ⏎ a ⏎', { waiting: 'b', filled: 'd e' }), 'c', 'hàng dưới còn trống');
-  // Gõ lại ngay sau một số khác thì là đang gõ lại cả cột: cứ xuống.
-  assert.deepEqual(answers('f ⏎ a ⏎', { waiting: 'b', filled: 'c d e' }), ['g', 'c']);
-  assert.equal(answers('f ⏎ a Enter', { waiting: 'b', filled: 'a c d e' }), 'g', 'Enter không gõ gì');
-  assert.equal(walk('f ⏎ a ⏎', { waiting: 'b', filled: 'c d e' }).state.back, null, 'Esc thì đứng lại ở ô chờ');
+test('Enter đưa tới giá chờ thì trả lời xong cũng về chỗ đang gõ dở, hàng dưới còn trống hay đang chờ cũng vậy; gõ lại hai số liền nhau là gõ lại cả cột: cứ xuống', () => {
+  for (const [waiting, filled] of [['b', 'a c d e'], ['b', 'a d e'], ['b c', 'a d e'], ['b c d', 'a']]) {
+    assert.deepEqual(answers('f ⏎ a ⏎', { waiting, filled }), ['g', 'c'], `sửa a; chờ ${waiting}, có giá ${filled}`);
+    assert.equal(answers('f ⏎ a Enter', { waiting, filled }), 'g', `Enter không gõ gì; chờ ${waiting}, có giá ${filled}`);
+  }
+  // Ở ô thường thì Enter xuống hàng dưới như mọi bảng, chỗ đang gõ dở ở đâu cũng vậy.
+  for (const filled of ['a b c d e', 'a b']) assert.equal(answers('f ⏎ c', { filled }), 'd', filled);
+  // Chỗ đang gõ dở chính là ô chờ, hay chưa biết là chỗ nào, thì xuống hàng dưới.
+  assert.equal(answers('a ⏎', { waiting: 'b', filled: 'c' }), 'c');
+  // Esc cũng về đó, chỉ đứng yên khi ô chờ chính là chỗ đang gõ dở.
+  for (const [steps, more, want] of [['f ⏎ a ⏎', { waiting: 'b', filled: 'a c d e' }, true], ['f ⏎ a Enter', { waiting: 'b c', filled: 'a d e' }, true], ['a ⏎', { waiting: 'b' }, true],
+    ['a ⏎', { waiting: 'b', filled: 'c' }, false], ['b', { waiting: 'b' }, false]]) assert.equal(conTro.away(walk(steps, more).state), want, steps);
 });
 
-test('chưa gõ gì, hay vừa dán cả cột: không biết số kế tiếp là của ai thì xuống hàng dưới', () => {
+test('cột giá đã gõ hết: Vẫn ghi xong xuống giá chờ ngay dưới để trả lời luôn; gõ lại, hay dưới không phải giá chờ, thì về ô dừng', () => {
+  const all = { filled: 'a f g h', waiting: 'b c d' };   // e là chuyến giấy không có giá
+  assert.deepEqual(answers('h ⏎ a ⏎', all), 'c', 'sửa giá đầu rồi đi xuống');
+  assert.deepEqual(answers('h ⏎ b', all), ['c', 'dừng'], 'tự bấm vào cũng vậy; gõ lại một số thì có thể còn gõ tiếp');
+  assert.deepEqual(answers('h ⏎ b Enter', all), ['d', 'dừng']);
+  assert.equal(answers('h ⏎ d', all), 'dừng', 'dưới là chuyến trống');
+  assert.equal(answers('h ⏎ d', { ...all, filled: 'a e f g h' }), 'dừng', 'dưới đã có số');
+});
+
+test('lấp chuyến bỏ sót gặp giá chờ ở dưới: số đó đã gõ rồi nên bỏ qua, sau nó còn trống thì lấp tiếp ở đó, đã có số thì trở lại chỗ bỏ dở', () => {
+  assert.equal(answers('a ⏎', { waiting: 'b' }), 'c');
+  assert.equal(answers('f ⏎ a ⏎', { waiting: 'b', filled: 'd e' }), 'c');
+  assert.deepEqual(answers('f ⏎ a ⏎', { waiting: 'b c', filled: 'e' }), ['d', 'c'], 'gõ lại b thì tới c, để nguyên b thì tới d');
+  assert.deepEqual(answers('f ⏎ a ⏎', { waiting: 'b c', filled: 'd e' }), ['g', 'c']);
+  assert.equal(answers('f ⏎ c ⏎ b', { waiting: 'b d', filled: 'a' }), 'e');
+  assert.equal(answers('a ⏎ c b', { waiting: 'b c' }), 'd', 'rẽ sang mấy giá chờ cũng vậy');
+  assert.equal(answers('c ⏎ g ⏎ b', { waiting: 'b h' }), 'dừng', 'dưới giá chờ là hết chuyến: như vừa gõ chuyến cuối');
+});
+
+test('chưa gõ gì thì không biết số kế tiếp là của ai: xuống hàng dưới', () => {
   assert.equal(answers('b', { waiting: 'b' }), 'c');
   assert.equal(answers('d b', { waiting: 'b', filled: 'd' }), 'c', 'ô đầu tiên bấm vào đã có số');
-  const { state } = walk('d ⏎ g ⏎', {});
-  assert.equal(answers('b', { waiting: 'b', state: conTro.forget(state) }), 'c');
-  assert.deepEqual([conTro.forget(state).rest, state.rest], [[], [at('e')]]);
+});
+
+test('dán một cột số là gõ liền từng ấy số: số kế tiếp là của ô ngay sau; chỉ dán đè số đã có, hay dán phí lúc đang gõ giá, thì chỗ đang gõ dở ở yên', () => {
+  const b = { waiting: 'b' };
+  assert.equal(answers('dán:c-e b', b), 'f', 'chưa gõ gì');
+  assert.equal(answers('dán:c-d b', { ...b, filled: 'e f' }), 'e', 'gõ tiếp đè lên giá cũ thì cũng từ ô ngay sau, không đè giá vừa dán');
+  assert.equal(answers('c ⏎ dán:c-e b', b), 'f', 'dán trùm lên chỗ đang gõ dở');
+  assert.equal(answers('c ⏎ dán:c-d b', { ...b, filled: 'c d e' }), 'e', 'chỗ đó đã có số cũng vậy');
+  assert.equal(answers('f ⏎ dán:h-h b', b), 'dừng', 'hết chuyến');
+  assert.equal(answers('dán:c-d b', { waiting: 'b e' }), 'f', 'e đang chờ là đã gõ rồi');
+  assert.equal(answers('g ⏎ dán:c-d b', { waiting: 'b e', filled: 'f' }), 'h');
+  assert.equal(answers('dán:c-e d ⏎ b', b), 'f', 'sửa một giá vừa dán');
+  // Dán đè vài giá đã có rồi về gõ tiếp: vẫn là chỗ cũ, kể cả khi chỗ cũ đã có số.
+  assert.equal(answers('f ⏎ dán:c-d b', { ...b, filled: 'c d e' }), 'g');
+  assert.equal(answers('f ⏎ dán:c-d g ⏎ b', { ...b, filled: 'c d e g h' }), 'h');
+  assert.equal(answers('dán:c-d b', { ...b, filled: 'c d e f' }), 'e', 'chưa biết chỗ nào thì ô ngay sau');
+  // Dán vào chuyến bỏ sót: lấp xong thì trở lại chỗ bỏ dở; đã dán vào chỗ bỏ dở thì thôi không về đó nữa.
+  assert.equal(answers('f ⏎ dán:c-d b', { ...b, filled: 'e' }), 'g');
+  assert.equal(answers('f ⏎ dán:c-d b', { ...b, filled: 'd e' }), 'g', 'có ô trống lẫn ô đã có số');
+  assert.equal(answers('d ⏎ g ⏎ dán:e-e c ⏎ b', { ...b, filled: 'd e h' }), 'h', 'e đã bỏ dở, nay dán xong');
+  // Cột phụ phí không giành chỗ của cột giá, như lúc gõ một số.
+  assert.equal(answers('d ⏎ dán:c-f:fee-1 b', b), 'e');
+  assert.equal(answers('h ⏎ dán:c-e:fee-1 b', b), 'f:fee-1');
+  assert.equal(answers('c:fee-1 ⏎ dán:d-e:fee-1 b', b), 'f:fee-1');
+  assert.equal(answers('c:fee-1 ⏎ dán:d-e b', b), 'f', 'dán giá thì giành được chỗ của cột phí');
+  // Ghép theo số container: các dòng rải rác, không biết giấy tới đâu. Trùng chỗ đang gõ dở thì quên chỗ đó, không thì ở yên.
+  assert.equal(answers('f ⏎ ghép:d-e b', b), 'g');
+  assert.equal(answers('f ⏎ ghép:g-h b', b), 'c');
+  assert.equal(answers('ghép:d-e b', b), 'c');
+  // Đang gõ dở ở tháng khác thì chỗ đó đã cũ.
+  const old = conTro.arrive(conTro.arrive(conTro.start(), at('c', 'price', '2026-11'), 'back', () => 'blank', under), at('d', 'price', '2026-11'), 'on', () => 'blank', under, true);
+  assert.equal(answers('dán:c-d b', { ...b, filled: 'c d e f', state: old }), 'e');
 });
 
 test('chỗ đang gõ dở nhớ cả tháng: nút đếm sang tháng khác thì về được; tự đổi tháng rồi mới vào ô thì quên', () => {
-  const kindOf = place => (place.month === M ? 'waiting' : 'blank'), typed = conTro.arrive(conTro.arrive(conTro.start(), at('c', 'price', '2026-11'), 'back', kindOf), at('d', 'price', '2026-11'), 'on', kindOf, true);
-  assert.deepEqual(conTro.answered(conTro.arrive(typed, at('b'), 'back', kindOf), at('c'), kindOf), at('d', 'price', '2026-11'));
-  assert.deepEqual(conTro.answered(conTro.arrive(conTro.leave(typed), at('b'), 'back', kindOf), at('c'), kindOf), at('c'));
+  const kindOf = place => (place.month === M ? 'waiting' : 'blank'), typed = conTro.arrive(conTro.arrive(conTro.start(), at('c', 'price', '2026-11'), 'back', kindOf, under), at('d', 'price', '2026-11'), 'on', kindOf, under, true);
+  assert.deepEqual(conTro.answered(conTro.arrive(typed, at('b'), 'back', kindOf, under), at('c'), kindOf), at('d', 'price', '2026-11'));
+  assert.deepEqual(conTro.answered(conTro.arrive(conTro.leave(typed), at('b'), 'back', kindOf, under), at('c'), kindOf), at('c'));
   assert.equal(conTro.same(at('d'), at('d', 'price', '2026-11')), false);
   assert.equal(conTro.same(at('d'), at('d')), true);
   assert.equal(conTro.same(at('d'), at('d', 'fee-3')), false);
@@ -191,7 +249,7 @@ const COLS = ['price', 'fee-1', 'fee-2'];
 class Table {
   constructor(rule, rows, todo) {
     Object.assign(this, { rule, todo, state: rule.start(), came: null, picked: false, moves: 0, edit: null, lost: [], rows: rows.map(item => ({ ...item })) });
-    this.kind = this.kind.bind(this);
+    this.kind = this.kind.bind(this); this.below = this.below.bind(this);
   }
   get at() { return this.state.at; }
   item(place) { return this.rows.find(item => item.name === place?.row); }
@@ -213,8 +271,8 @@ class Table {
     const other = from && !(to && how === 'on');
     if (to && conTro.same(to, this.at)) return;
     this.picked = how === 'back' || how === 'up' || this.picked && to?.row === this.at?.row;   // hàng do người gõ chọn, không phải Enter, Tab hay ↓ đưa tới
-    if (other) this.state = this.rule.arrive(this.state, this.onward(from), 'on', this.kind, true);
-    this.state = to ? this.rule.arrive(this.state, to, how, this.kind, Boolean(from) && !other) : this.rule.leave(this.state);
+    if (other) this.state = this.rule.arrive(this.state, this.onward(from), 'on', this.kind, this.below, true);
+    this.state = to ? this.rule.arrive(this.state, to, how, this.kind, this.below, Boolean(from) && !other) : this.rule.leave(this.state);
     this.came = how; this.moves += 1;
   }
   type(value) { this.edit = { value }; }
@@ -236,7 +294,7 @@ class Table {
     this.go(this.rule.answered(this.state, this.onward(place, from !== null), this.kind, from !== null), 'on', from);
   }
   accept() { const item = this.item(this.at); Object.assign(item, { price: item.wait, wait: null }); this.go(this.rule.answered(this.state, this.below(this.at), this.kind), 'on'); }
-  escape() { if (this.edit) this.edit = null; else if (this.state.back) this.go(this.state.back, 'on'); }
+  escape() { if (this.edit) this.edit = null; else if (this.rule.away(this.state)) this.go(this.state.work, 'on'); }
   tab(delta) {
     const { row: name, col } = this.at, from = this.commit(), to = at(name, COLS[COLS.indexOf(col) + delta]);
     this.go(delta > 0 && from && this.rule.unsure(this.state, this.list(), from) ? STOP : to, delta > 0 ? 'on' : 'back', from);
@@ -250,11 +308,16 @@ class Table {
     if (!this.at) this.state = { ...this.state, at: this.state.work, chosen: true };
     this.go(at(list[((this.kind(this.at) === 'waiting' ? list.indexOf(this.at.row) : -1) + 1) % list.length]), 'back');
   }
-  paste(values) {
-    const { row: name } = this.at, from = this.rows.findIndex(item => item.name === name);
-    this.state = this.rule.forget(this.rule.leave(this.state));
-    values.forEach((value, i) => { const item = this.rows[from + i]; if (item && !item.readOnly && !item.doubt && !item.loose) Object.assign(item, { price: value, wait: null }); });
-    this.edit = null; this.go(at(name), 'back');
+  pastes(row) { const { readOnly, doubt, loose, old } = this.item(at(row)); return !readOnly && !doubt && !loose && !old; }   // trang chỉ dán vào chuyến web đã duyệt
+  // Dán một cột số từ ô name xuống các hàng đang thấy. by: dán theo số container, trang không biết giấy tới đâu.
+  paste(name, col, values, by) {
+    const rows = this.list().filter(item => item.shown).map(item => item.row), order = rows.slice(rows.indexOf(name), rows.indexOf(name) + values.length);
+    const took = order.filter(row => this.pastes(row));
+    this.edit = null; this.go(null, 'back');
+    this.state = this.rule.pasted(this.state, took.map(row => at(row, col)), by ? null : this.below(at(order.at(-1), col)), this.kind, this.below);
+    order.forEach((row, i) => { if (took.includes(row)) Object.assign(this.item(at(row)), col === 'price' ? { price: values[i], wait: null } : { [col]: values[i] }); });
+    this.go(at(name, col), 'back');
+    return { order, took };
   }
 }
 
@@ -318,9 +381,15 @@ class Typist {
   passed(to, wasBlank) {
     this.begun = true;
     if (this.inRow > 1 && this.next.col === 'price') this.rest = this.rest.filter(item => item.col === 'price');   // gõ hai giá liền: phí để sau
-    const back = wasBlank && !this.isBlank(to) && to.col === this.next.col ? this.rest.pop() : null;
-    this.next = back ?? to;
+    const fills = wasBlank && to.col === this.next.col, on = fills ? this.beyond(to) : to;
+    this.next = fills && !this.isBlank(on) && this.rest.pop() || on;
     this.rest = this.rest.filter(item => !conTro.same(item, this.next));
+  }
+  // Đang gõ các ô trống mà hàng kế là một giá chờ: số của nó đã gõ rồi, mắt sang hàng sau nữa. Hàng đó còn trống, hay hết hàng, thì là chỗ gõ tiếp.
+  beyond(to) {
+    let place = to;
+    while (place.col === 'price' && this.waits().includes(place.row)) place = this.under(place);
+    return this.isBlank(place) ? place : to;
   }
   get here() { return conTro.same(this.table.at, this.next); }
 
@@ -345,8 +414,14 @@ class Typist {
   jump() {
     const list = this.shown(name => this.isBlank(at(name)) && !conTro.same(at(name), this.table.at));
     if (!list.length) return false;
-    const place = at(this.pick(list));
-    this.say(`sang ${place.row}`); this.table.click(place); this.leaveFor(place);
+    const place = at(this.pick(list)), { table } = this, climb = table.at?.col === 'price' && !table.edit?.value && (table.at.row === null || Number(place.row) < Number(table.at.row));
+    if (climb && this.chance(.3)) {   // lên bằng ↑ thì gõ rồi mới tính
+      this.say(`↑ tới ${place.row}`); table.edit = null;
+      while (table.at.row !== place.row && table.arrow('up'));
+      this.leaveFor(place); this.typeNext();
+      return true;
+    }
+    this.say(`sang ${place.row}`); table.click(place); this.leaveFor(place);
     return true;
   }
   // Gõ lại vài giá liền nhau từ một chuyến đã có giá, hay gõ một cột phí: từ số thứ hai thì giấy đi theo cột đó.
@@ -367,11 +442,27 @@ class Typist {
       if (this.here && !atOnce && !i) return;   // rơi đúng ô của số kế tiếp: gõ tiếp như thường
     }
   }
-  paste() {
-    const values = Array.from({ length: 1 + Math.floor(this.random() * 3) }, () => ++this.value), from = Number(this.next.row) - 1;
-    this.say(`dán ${values.length} giá`); this.table.paste(values);
-    values.forEach((value, i) => { const own = this.want.get(String(from + i + 1)); if (own && !own.readOnly && !own.doubt && !own.loose) Object.assign(own, { price: value, wait: null }); });
-    Object.assign(this, { next: null, rest: [], begun: false });   // giấy đã qua các số vừa dán: gõ tiếp ở đâu thì bấm vào đó
+  // Dán một tới ba số từ hàng name. Có ô còn trống, hay trùng ô của số kế tiếp trên giấy, thì là gõ tiếp theo giấy bằng cách dán. Chỉ dán đè số đã có là
+  // sửa: số kế tiếp vẫn của next. Cột phí cũng vậy lúc đang gõ dở cột giá. Dán theo số container trùng next thì người gõ phải tự bấm chỗ gõ tiếp.
+  paste(name, col = 'price', by = false) {
+    if (!name || this.table.edit?.value || !this.table.pastes(name)) return;
+    const values = Array.from({ length: 1 + Math.floor(this.random() * 3) }, () => ++this.value), isNext = row => conTro.same(at(row, col), this.next);
+    const empty = new Map([...this.want.keys()].map(row => [row, this.isBlank(at(row, col))]));
+    const { order, took } = this.table.paste(name, col, values, by), after = this.under(at(order.at(-1), col));
+    this.say(`${by ? 'ghép' : 'dán'} ${order[0]}…${order.at(-1)}${col === 'price' ? '' : `:${col}`}`);
+    order.forEach((row, i) => { if (took.includes(row)) Object.assign(this.want.get(row), col === 'price' ? { price: values[i], wait: null } : { [col]: values[i] }); });
+    const goesOn = took.some(row => empty.get(row) || isNext(row)), aside = col !== 'price' && this.next?.col === 'price' && this.next.row !== null;
+    if (by && took.some(isNext)) { Object.assign(this, { next: null, rest: [], begun: false }); return; }
+    if (!by && goesOn && !aside) {
+      if (this.next && (this.begun || this.next.row === null)) this.rest.push(this.next);
+      if (col === 'price') this.rest = this.rest.filter(item => item.col === 'price');
+    }
+    this.rest = this.rest.filter(item => !took.some(row => conTro.same(at(row, col), item)));
+    if (by || !goesOn || aside) return;
+    // Lấp xong một đoạn bỏ sót (ô kế đã có số) thì về chỗ bỏ dở gần nhất.
+    const fills = took.some(row => empty.get(row)), on = fills ? this.beyond(after) : after;
+    this.next = fills && !this.isBlank(on) && this.rest.pop() || on;
+    this.begun = true; this.rest = this.rest.filter(item => !conTro.same(item, this.next));
   }
 
   // ---- việc rẽ ngang: xong thì số kế tiếp trên giấy vẫn là của next ----
@@ -428,12 +519,13 @@ class Typist {
       else this.put(act === 'gõ lại' ? ++this.value : -(++this.value));
       if (act.startsWith('gõ lại')) this.enter(); else table.enter();
     }
-    // Đi xuôi tới (Enter từ ô trên): xuống hàng dưới, trừ khi hàng dưới đã có giá mà next ở nơi khác. Vừa gõ lại ngay sau một số khác: đang gõ cả cột.
+    // Tới đây bằng cách nào thì số kế tiếp trên giấy cũng là của next. Vừa gõ lại ngay sau một số khác: đang gõ cả cột, giấy sang hàng dưới.
     const number = act.startsWith('gõ lại'), to = number && astray ? STOP : this.under(place);
     if (mine && number || onward && number && row) { this.leaveFor(place); this.passed(to, false); return this.stands(this.next); }
-    if (onward && act === 'Esc') return this.stands(place);
-    if (mine && act !== 'Esc') this.next = to;
-    else if (onward && (this.isBlank(to) || this.waits().includes(to.row))) return this.stands(to);
+    if (mine && act === 'Esc') return this.stands(place);
+    if (mine) this.next = to;
+    // Gõ hết cột giá rồi, không còn số nào: trả lời xong là trả lời luôn giá chờ ngay dưới. Esc thì thôi.
+    else if (!number && act !== 'Esc' && conTro.same(this.next, STOP) && this.waits().includes(to.row)) return this.stands(to);
     this.rest = this.rest.filter(item => !conTro.same(item, this.next));
     return this.stands(this.next);
   }
@@ -451,8 +543,9 @@ class Typist {
       else if (canType && !table.edit?.value && this.next.row !== null && this.astray(this.next) && this.chance(.4)) why = this.pass();
       else if (canType && this.chance(.6)) { if (this.typeNext(this.chance(.15))) why = this.waits().length ? this.answer() : (table.outside(), null); }
       else if (this.waits().length && this.chance(.45)) why = this.answer();
-      else if (canType && !table.edit?.value && this.next.col === 'price' && this.next.row !== null && this.chance(.25)) { if (!this.todo && this.chance(.3)) this.paste(); else this.skip(); }
+      else if (canType && !table.edit?.value && this.next.col === 'price' && this.next.row !== null && this.chance(.25)) { if (this.chance(.3)) this.paste(this.next.row); else this.skip(); }
       else if (this.chance(.36)) { if (this.chance(.55)) this.jump(); else this.column(this.pick(['price', 'fee-1'])); }
+      else if (this.chance(.15)) this.paste(this.pick(this.shown(() => true)), this.pick(['price', 'price', 'fee-1']), this.chance(.2));
       else if (this.chance(.6)) this.aside();
       else if (this.next.row !== null || this.next.col === 'price') { this.say('về chỗ gõ dở'); if (!this.here) table.click(this.next); }
       if (why) return why;

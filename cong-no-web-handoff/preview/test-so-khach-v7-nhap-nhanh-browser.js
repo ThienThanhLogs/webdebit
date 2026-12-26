@@ -456,17 +456,16 @@ const fourTrips = world => {
   world.todayMonth = '2026-09-01';
   world.trips = [first, ...[12, 13, 14].map(id => ({ ...first, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}` }))];
 };
-// Trả lời xong câu này thì con trỏ tới ngay ô chờ của chuyến dưới: câu hỏi mới hiện dưới đúng cú bấm vừa rồi. Bấm lại chỗ đó (bấm đúp, hay bấm chậm vì tưởng
+// Gõ hết cột rồi quay lên thì trả lời xong câu này, con trỏ tới ngay ô chờ của chuyến dưới: câu hỏi mới hiện dưới đúng cú bấm vừa rồi. Bấm lại chỗ đó (bấm đúp, hay bấm chậm vì tưởng
 // chưa ăn) không phải đồng ý. Thử mọi góc của nút. page.mouse.click luôn là một cú bấm rời (detail 1), như người bấm chậm.
 test('hai chuyến liền nhau có giá chờ, bấm hai lần chậm ở bất kỳ chỗ nào của nút Vẫn ghi: chuyến dưới không ghi theo; đưa chuột đi rồi quay lại bấm thì ghi', async () => {
   for (const width of [1280, 1920]) for (const [px, py] of [[0.5, 0.5], [0.1, 0.9], [0.9, 0.9], [0.5, 0.97]]) await withPage(async ({ page, world }) => {
     await page.setViewportSize({ width, height: 800 });
     const cell = id => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`), name = `${width} ${px} ${py}`;
     await cell(12).focus();
-    await press(page, ['38', 'Enter', '39', 'Enter']);
+    await press(page, ['38', 'Enter', '39', 'Enter', '51000000', 'Enter']);
     await settled(page);
-    await cell(11).focus();
-    await press(page, ['Enter', 'Enter']);   // đi xuôi bằng Enter: trả lời xong thì xuống hàng dưới, cũng là ô chờ
+    await cell(12).click();
     await page.locator('.price-yes').waitFor();
     const box = await page.locator('.price-yes').boundingBox(), at = [box.x + box.width * px, box.y + box.height * py];
     await page.mouse.click(...at);
@@ -474,14 +473,14 @@ test('hai chuyến liền nhau có giá chờ, bấm hai lần chậm ở bất 
     await page.waitForTimeout(700);
     await page.mouse.click(at[0] + 3, at[1] + 2);   // tay không đứng yên hẳn
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38'], name);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['51000000', '38'], name);
     await cell(14).focus();
     await cell(13).click();
     const next = await page.locator('.price-yes').boundingBox();
     await page.mouse.move(next.x, next.y - 200);
     await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
     await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38', '39'], `${name}: bấm có chủ ý`);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['51000000', '38', '39'], `${name}: bấm có chủ ý`);
   }, fourTrips);
 });
 

@@ -84,8 +84,7 @@
       const input = td.querySelector('input');
       input.focus(); input.select();
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
-      let state = 'editing', askRow = null, sentKey = null, typed = false;
-      input.addEventListener('input', () => { typed = true; });
+      let state = 'editing', askRow = null, sentKey = null;
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn (PHIEU-ROI-O-01). Lưu bằng
@@ -108,7 +107,7 @@
       // down: lưu bằng Enter thì xong tiêu điểm xuống ô cùng cột ở hàng dưới (SO-GON-04, L5); Tab/rời ô thì tiêu điểm đã đi.
       const save = async (confirmedMove = false, down = false) => {
         if (state !== 'editing') return;
-        if (input.value.trim() === start.trim() && !(typed && waiting !== null)) { restore(); if (down) goDown(td); return; }
+        if (input.value.trim() === start.trim() && !(waiting !== null && ctx.typedIn(input))) { restore(); if (down) goDown(td); return; }
         const box = td.querySelector('.cell-error');
         let value;
         try { value = model.parseCellEdit(field, input.value, todayIso()); } catch (error) { box.textContent = error.message; return; }
@@ -229,7 +228,7 @@
         const original = openCell(editable), waiting = field === 'unit_price_vnd' ? ctx.heldValue(editable) : null;   // giá lạ đang chờ, như openInfoEdit
         const start = waiting !== null ? fmt(waiting) : trip[field] === null ? '' : fmt(trip[field]);
         // GIA-BOOKING-01: chuyến chưa giá có giá booking đọc chắc thì ô mở ra đã điền sẵn giá đó, chọn cả để gõ đè. Chỉ Enter mới ghi
-        // (giá lạ thì chờ ở ô như giá gõ); rời ô mà chưa sửa gì thì không ghi, vì người chưa xác nhận giá gợi ý.
+        // (giá lạ thì chờ ở ô như giá gõ); rời ô mà chưa gõ gì thì không ghi, vì người chưa xác nhận giá gợi ý. Tự gõ đúng số đó thì là đã xác nhận.
         const booking = waiting === null && field === 'unit_price_vnd' && trip.is_missing_price ? model.bookingHint(ctx.snapshot, trip) : null;
         const suggested = booking?.unit ? fmt(booking.unit) : '';
         const note = suggested ? `<span class="cell-unit booking-note">giá booking, đồng · Enter để ghi${booking.fee != null ? ` · phụ phí ${escape(fmt(booking.fee))} gõ ở cột phụ phí` : ''}</span>` : '';
@@ -239,11 +238,11 @@
         // ngay, không hẹn nhịp sau: ô nhập cũ còn nằm lại thì người quay lại ô này gõ mất chữ số đầu.
         // Sửa 13/11/2026 (NHAP-SHEET-01: rời ô là lưu): bấm chuột ra ngoài ô cũng lưu như ô chữ; trước đây số gõ nằm lại trong ô
         // nhập mà không gửi đi. `state` chặn lưu hai lần (Enter/Tab rồi tới lúc mất tiêu điểm) và lưu sau Esc.
-        let state = 'editing', typed = false;
-        input.addEventListener('input', () => { typed = true; });
+        let state = 'editing';
         const commit = async ({ leaving, down }) => {
           if (state !== 'editing') return;
-          if (input.value.trim() === start && !(typed && waiting !== null) || leaving && suggested && input.value.trim() === suggested) {
+          const text = input.value.trim(), typed = ctx.typedIn(input);
+          if (text === start && !(waiting !== null && typed) || leaving && suggested && text === suggested && !typed) {
             state = 'done'; editable.innerHTML = original;
             if (down) goDown(editable);
             return;
@@ -364,7 +363,9 @@
       }
       closePaste(false);
       pasteFrom = cell;
-      pastePlan = plan?.writes.length ? { ...plan, fee } : null;
+      // last: dòng cuối của bảng mà lượt dán có số; ghép theo số container thì các dòng không liền nhau nên không có.
+      const last = plan && parsed.mode !== 'container' ? order.filter((key, index) => (plan.items[index]?.status ?? 'empty') !== 'empty').at(-1) : null;
+      pastePlan = plan?.writes.length ? { ...plan, fee, last } : null;
       cell.closest('tr').insertAdjacentHTML('afterend', `<tr class="paste-review"><td colspan="${spanOf(cell.closest('tr'))}">${pasteHtml(plan, parsed, fee)}</td></tr>`);
       root.querySelector('.paste-review .paste-cancel')?.focus();
     });
@@ -377,7 +378,8 @@
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
-      const dropOld = ctx.heldBefore();
+      ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
+        .map(item => ({ key: `trip-${item.tripId}`, value: String(plan.fee ? item.amountVnd : item.priceVnd), fee: plan.fee?.typeId ?? null })), pasteFrom, plan.last);
       let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
       const leave = () => { moved = true; };
       root.addEventListener('focusin', leave);
@@ -395,8 +397,7 @@
       } finally { pasteWriting = false; root.removeEventListener('focusin', leave); }
       // Xong, dừng hay chưa rõ: khung không còn việc gì (đọc lại sổ lỗi thì khung còn trong DOM, đóng nốt để không kẹt).
       closePaste(false);
-      // Giá vừa dán đã vào sổ thì thay số chờ có từ trước ở ô đó; dán dừng giữa chừng thì chuyến chưa ghi giữ số chờ.
-      if (!plan.fee) dropOld(plan.writes.filter(item => String(tripNow(item.tripId)?.unit_price_vnd) === String(item.priceVnd)).map(item => `trip-${item.tripId}`));
+      ctx.heldLanded();   // đang gõ dở ô khác thì sổ chưa vẽ lại: giá chờ nào vừa có giá dán thay thì vẫn bỏ ngay
       // Đang gõ ở ô khác thì để yên: lấy tiêu điểm lúc này là phần gõ nốt rơi vào ô khác hay mất. Không thì về ô đã dán vào (sổ đã vẽ lại, khung
       // xem lại mất theo), hoặc tới "Thử lại thao tác vừa gửi" ở đầu sổ khi chưa rõ kết quả.
       if (!moved) (api.lastOutcome()?.status === 'unknown' ? root.querySelector('.retry-command') : findMark(back))?.focus();
