@@ -196,7 +196,11 @@ const SoKhachV7SoBangGia = (() => {
     });
     return placed;
   }
-  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames, pasteNames };
+  // Mở cột Nơi đến: từ đây một nơi là cả nơi đi lẫn nơi đến, nên giá đã dán ở các hàng này (nơi đã lưu) lại thành chưa rõ là của nơi nào.
+  function unsettle(rows, { tiers, laid, key, was, changed }) {
+    for (const row of rows) for (const tier of tiers) if (changed(row, tier) && !laid.has(key(row, tier))) laid.set(key(row, tier), was(row, tier));
+  }
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames, pasteNames, unsettle };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;

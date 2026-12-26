@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames, pasteNames } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames, pasteNames, unsettle } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -197,4 +197,10 @@ test('giá nào của nơi nào khi dán cột tên: chỉ hàng chưa có tên 
   assert.equal(run(['K=2'], [{ kho: 'M' }], { saved: [0], laid: [['0', '100']] }), 'khach');
   assert.deepEqual(run(['>1=5'], [{ kho: 'M', den: '2' }], {}).rows, ['M>2=5'], 'dán cả nơi đến thì theo nơi đến vừa dán, không theo nơi đến đang đứng đó');
   assert.deepEqual(run(['=5', 'K>1=100'], [{ kho: 'K' }], { saved: [1] }), { rows: ['K>1=5'], marks: ['1'] }, 'nơi đã lưu nhận giá theo dòng: chưa rõ cho tới khi dán nơi đến');
+});
+
+test('mở cột Nơi đến: chỉ ô có giá đã đổi thành chưa rõ; ô đang chưa rõ sẵn thì nhớ giá đứng ngay trước lúc dán, không phải giá lúc mở bảng', () => {
+  const laid = new Map([['K', '5']]);
+  unsettle(['K', 'Q', 'H'], { tiers: ['khach'], laid, key: row => row, was: () => '100', changed: row => row !== 'H' });
+  assert.deepEqual([...laid], [['K', '5'], ['Q', '100']]);
 });

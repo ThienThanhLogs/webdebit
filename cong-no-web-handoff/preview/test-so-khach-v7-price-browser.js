@@ -1160,6 +1160,56 @@ test('nơi đã lưu nhận giá dán riêng rồi mới dán nơi đến khác:
   });
 });
 
+test('mở cột Nơi đến sau khi đã dán tên và giá: giá dán ở nơi đã lưu lại thành chưa rõ, giá gõ tay thì vẫn là của nơi đó', async () => {
+  for (const steps of [
+    [[NAMES, 'M', 'K'], [KHACH, tr(1), tr(2)]], [[KHACH, tr(1), tr(2)], [NAMES, 'M', 'K']], [[NAMES, 'M', 'K'], [KHACH, tr(1), tr(2)], [NAMES, 'M', 'K']],
+    [[NAMES, `M\t${tr(1)}`, `K\t${tr(2)}`]], [[NAMES, 'M', 'K'], ['gõ', '9000000'], [NAMES, `M\t${tr(1)}`, `K\t${tr(2)}`]]]) await withPage(async ({ page, world }) => {
+    const dialog = await openTable(page), top = async name => (await grid(page)).findIndex(([place]) => place === name);
+    await newPrice(page, '01/12/2026');
+    for (let i = 0; i < 2; i += 1) await dialog.locator('.price-row-add').click();
+    let at = 2;
+    for (const [field, ...cells] of steps) {
+      if (field === 'gõ') await price(page, at + 1).fill(cells[0]); else await pasteAt(page, at, field, ...cells);
+      if (field === NAMES) at = await top('M');
+    }
+    await dialog.locator('.pm-den-add').click();
+    const before = await grid(page);
+    for (const [field, ...cells] of [[DENS, 'CẢNG A', 'CẢNG B'], [NAMES, 'M\tCẢNG A', 'K\tCẢNG B']]) {
+      await pasteAt(page, at, field, ...cells);
+      assert.equal(await foot(page), UNSURE(DEN3));
+      assert.deepEqual(await grid(page), before);
+    }
+    await pasteAt(page, at, NAMES, `M\tCẢNG A\t${tr(1)}`, `K\tCẢNG B\t${tr(2)}`);
+    assert.deepEqual((await grid(page)).filter(([name]) => name && name !== 'Q').map(row => row.slice(0, 2)), [['M → CẢNG A', '1'], ['K → CẢNG B', '2'], ['K', '100']]);
+    await saveAndWait(page);
+    assert.deepEqual(byPlace(latest(world)), byPlace([rate('K', 'khach', 100), rate('Q', 'khach', 110), rate('M', 'khach', 1, 'CẢNG A'), rate('K', 'khach', 2, 'CẢNG B')]));
+  }, twoSaved());
+  for (const byHand of ['giá', 'tên']) await withPage(async ({ page }) => {
+    const dialog = await openTable(page);
+    await newPrice(page, '01/12/2026');
+    await dialog.locator('.price-row-add').click();
+    if (byHand === 'tên') { await dialog.locator('.pm-rename', { hasText: 'K' }).click(); await place(page, 0).fill('K9'); }
+    await pasteAt(page, 0, KHACH, tr(7), tr(8));
+    if (byHand === 'giá') await price(page, 0).fill('5000000');
+    await dialog.locator('.pm-den-add').click();
+    if (byHand === 'giá') await dialog.locator('.pm-rename', { hasText: 'K' }).click();
+    await pasteAt(page, 0, NAMES, 'M\tCẢNG A');
+    const [name, khach] = byHand === 'giá' ? ['K', '5'] : ['K9', '7'];
+    assert.equal(await foot(page), `Đã dán 1 dòng. Còn ${name} ở dưới vì đã có giá`);
+    assert.equal((await grid(page)).find(([place]) => place === name)[1], khach);
+  }, twoSaved());
+  await withPage(async ({ page }) => {   // nơi người tự thêm: giá đã rõ là của nơi đó, mở cột Nơi đến không đổi
+    const dialog = await openTable(page);
+    await newPrice(page, '01/12/2026');
+    await dialog.locator('.price-row-add').click();
+    await pasteAt(page, 2, NAMES, 'M', 'N');
+    await pasteAt(page, 2, KHACH, tr(1), tr(2));
+    await dialog.locator('.pm-den-add').click();
+    await pasteAt(page, 2, NAMES, 'X', 'M', 'N');
+    assert.deepEqual((await grid(page)).slice(2, 5).map(row => row.slice(0, 2)), [['X', ''], ['M', '1'], ['N', '2']]);
+  }, twoSaved());
+});
+
 test('hàng người đã đặt tên, có giá, rồi mới điền nơi đến: giá là của nơi đó, dán tên khác lên thì nó xuống dưới cùng giá', async () => withColumns('', async ({ page, shown }) => {
   await pasteAt(page, 2, NAMES, 'M', 'N');
   await pasteAt(page, 2, KHACH, tr(1), tr(2));
