@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from . import verify
+from .cong_chon_so import CLOSED
+from .tra_truoc import IMAGE
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 REUSE_SECONDS = 600          # như STALE_SECONDS của bộ não: số cũ hơn 10 phút thì tra lại
@@ -51,10 +53,17 @@ def usable(previous: Previous | None, now: float) -> Previous | None:
 
 def keep(results: list[dict], screen_args: dict | None, reused: int, previous: Previous | None, now: float,
          recipe: list | tuple = ()) -> Previous | None:
-    """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None."""
+    """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None. Có kết quả đã
+    đóng vì chưa rõ sổ nào (`BookGate.keep`) thì câu sau tra lại: khi đó người hỏi đã nói rõ, hay hỏi việc khác. Riêng kết quả đọc ảnh thì giữ,
+    vì ảnh không lưu nên không đọc lại được."""
     if not results:
         return None
     at = previous.at if reused and previous is not None else now
+    if any(CLOSED in item for item in results):
+        images = [(result, step) for result, step in zip(results, recipe, strict=False) if step[0] == IMAGE]
+        if images or screen_args is None:   # mã tN đổi rồi nên tham số màn cũ không dùng được nữa
+            return Previous(tuple(result for result, _step in images), None, at, tuple(step for _result, step in images)) if images else None
+        return Previous((), screen_args, at)
     kept = tuple(results)
     if len(kept) > MAX_RESULTS or len(json.dumps(kept, ensure_ascii=False, default=str).encode("utf-8")) > MAX_KEEP_BYTES:
         return Previous((), screen_args, at) if screen_args else None
