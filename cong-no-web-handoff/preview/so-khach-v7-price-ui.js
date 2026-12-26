@@ -6,7 +6,7 @@
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
-  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
+  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, fillsDen, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
   const TIER = { khach: 'giá khách', tt: 'giá TT' }, COLS = { kho: 'nơi đi', den: 'nơi đến', ...TIER };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
@@ -744,7 +744,7 @@
       // Nơi đã lưu vừa được dán giá riêng mà cột tên đẩy nó sang dòng khác: không biết giá là của tên đang thấy hay tên sắp dán, nên không dán gì.
       const unsure = TIERS.findLast(tier => !parts.some(part => part[tier]) && form.rows.some(row => saved(row) && form.laid.has(key(row, tier)) && movesPlace(form.rows, start, parts, row)));
       if (unsure) { setBar('bad', `Chưa dán: không rõ giá vừa dán là của nơi nào. Chép đủ các cột ${fields.slice(0, fields.indexOf(unsure) + 1 || fields.length).map(name => COLS[name]).join(', ')}, dán cùng một lần`, true); return; }
-      const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(key(row, tier)) || (!keyOf(row.kho) && String(cellOf(row, period)[tier]).trim()))
+      const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(key(row, tier)) || ((!keyOf(row.kho) || fillsDen(form.rows.slice(start, start + parts.length), parts, k, saved)) && String(cellOf(row, period)[tier]).trim()))
         .map(tier => ({ row, k, tier, value: cellOf(row, period)[tier] })));
       for (const { row, tier } of laid) { setCell(row, period, tier, form.laid.get(key(row, tier)) ?? ''); form.laid.delete(key(row, tier)); }
       // Nơi ở chỗ khác đang có giá chưa lưu mà dòng này cũng mang giá: để thành hai hàng cho người dùng thấy, không đè mất giá nào.

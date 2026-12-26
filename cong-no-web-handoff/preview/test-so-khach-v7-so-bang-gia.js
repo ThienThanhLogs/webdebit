@@ -167,3 +167,15 @@ test('cột tên có đẩy một nơi sang dòng khác không: tên và nơi đ
   assert.deepEqual([moves(0, 0, { kho: 'A' }, { kho: 'A' }), moves(1, 0, { kho: 'A' }, { kho: 'A' })], [false, false]);
   assert.deepEqual([moves(0, 0, { kho: 'A', den: '2' }, { kho: 'A', den: '1' }), moves(0, 0, { kho: 'A', den: '1' }, { kho: 'A', den: '2' }), moves(0, 0, { den: '2' }, { den: '1' })], [true, false, true]);
 });
+test('dán nơi đến: hàng còn thiếu nơi đến nhận nơi đến của chính dòng nó, dòng khác không lấy; đổi chỗ các cặp đã có thì dò theo cặp', () => {
+  const dens = (rows, list, saved = []) => { const { block } = placeNames(rows, 0, list.map(den => ({ den })), { make: () => ({ kho: '', den: '', id: 'mới' }), keep: () => true, saved: row => saved.includes(row.id) }); return block.map(row => [`${row.kho}>${row.den}`, row.id]); };
+  const own = (...list) => list.map((text, id) => { const [kho, den] = text.split('>'); return { kho, den, id, fresh: true, own: true }; });
+  assert.deepEqual(dens(own('A>', 'A>', 'B>'), ['1', '', '2']), [['A>1', 0], ['A>', 1], ['B>2', 2]]);
+  assert.deepEqual(dens(own('A>', 'A>', 'A>'), ['', '1', '']), [['A>', 0], ['A>1', 1], ['A>', 2]]);
+  assert.deepEqual(dens(own('A>', 'A>1'), ['1', '']), [['A>1', 1], ['A>', 0]]);
+  assert.deepEqual(dens(own('A>', 'B>', 'A>1'), ['1', '2'], [2]), [['A>1', 2], ['B>2', 1]], 'cặp đã lưu ở ngoài khối thì dùng hàng đó');
+  assert.deepEqual(dens(own('A>', 'A>2'), ['1', '']), [['A>1', 0], ['A>', 1]], 'dòng xin nơi đến trống không lấy hàng đang chờ của dòng trên');
+  const both = placeNames(own('A>', 'B>'), 0, [{ kho: 'A', den: '1' }, { kho: 'C', den: '2' }], { make: () => ({ kho: '', den: '', id: 'mới' }), keep: () => true, saved: () => false });
+  assert.deepEqual(both.rows.map(row => [`${row.kho}>${row.den}`, row.id]), [['A>1', 0], ['C>2', 'mới'], ['B>', 1]], 'tên kèm nơi đến: còn đúng tên thì điền vào chính hàng đó, tên khác thì hàng mới');
+  assert.deepEqual(dens(own('A>', 'B>'), ['1', '2'], [0]), [['A>1', 'mới'], ['B>2', 1]], 'hàng đã lưu không đổi nơi đến');
+});

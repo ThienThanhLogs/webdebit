@@ -119,6 +119,13 @@ const SoKhachV7SoBangGia = (() => {
     const at = rows.indexOf(row) - start;
     return !here(parts[at], at) && parts.some(here);
   }
+  // Dòng k còn đúng tên, hàng của nó người dùng thêm chưa ghi nơi đến: nơi đến vừa dán điền vào chính hàng đó, giá ở lại dòng. Cặp đó đã đứng
+  // sẵn trong khối thì là đổi chỗ các cặp, không phải điền thêm.
+  function fillsDen(was, parts, k, saved) {
+    const row = was[k], part = parts[k], kho = keyOf(row?.kho), den = keyOf(part.den);
+    return Boolean(kho && !keyOf(row.den) && !saved(row) && (!('kho' in part) || keyOf(part.kho) === kho)
+      && !was.some(item => keyOf(item.kho) === kho && keyOf(item.den) === den));
+  }
   // Dán cột tên (Nơi đi, Nơi đến) vào lưới từ hàng start; parts: mỗi dòng dán một { kho, den }, cột nào không dán thì không có khóa.
   // Các dòng vừa dán thành một khối liền từ start, đúng thứ tự dán, để cột giá dán lượt sau (điền theo vị trí) đứng đúng nơi. Nơi đã
   // có thì cả hàng dời theo, giá mọi đợt đi cùng tên. Mỗi dòng dán một hàng, kể cả dòng trống và nơi lặp lại: bớt hàng nào là giá dưới lệch.
@@ -129,8 +136,11 @@ const SoKhachV7SoBangGia = (() => {
     const names = parts.map((part, k) => keyOf('kho' in part ? part.kho : was[k]?.kho)), dens = parts.some(part => 'den' in part);
     const of = (list, kho) => list.filter(row => keyOf(row.kho) === kho), count = kho => names.filter(name => name === kho).length;
     const take = (row, k) => { if (row && !found[k] && !taken.has(row) && (row === was[k] || !clash(row, k))) { taken.add(row); found[k] = row; } };
-    if (dens) names.forEach((kho, k) => { if (kho) take(of(rows, kho).find(row => !taken.has(row) && keyOf(row.den) === keyOf(parts[k].den)), k); });
-    else {
+    if (dens) {
+      const waiting = new Set(was.filter((row, k) => fillsDen(was, parts, k, saved)));   // chờ nơi đến của chính dòng nó: dòng khác không lấy
+      const pairs = k => (names[k] ? of(rows, names[k]).filter(row => !taken.has(row) && !waiting.has(row) && keyOf(row.den) === keyOf(parts[k].den)) : []);
+      names.forEach((kho, k) => take(pairs(k)[0], k));
+    } else {
       // Không dán Nơi đến: cả hàng dời theo tên. Nơi có nhiều nơi đến thì dò đúng thứ tự khi đủ số dòng, không thì dòng nào còn tên cũ giữ
       // nguyên; còn lại để trống nơi đến, không đoán.
       for (const kho of new Set(names)) { const same = of(was, kho); if (kho && same.length === count(kho)) { let n = 0; names.forEach((name, k) => { if (name === kho) take(same[n++], k); }); } }
@@ -140,7 +150,7 @@ const SoKhachV7SoBangGia = (() => {
     const block = found.map((row, k) => {
       if (row) return row;
       const old = was[k], open = old && !saved(old) && !taken.has(old);
-      if (open && old.fresh && !('kho' in parts[k])) { taken.add(old); return Object.assign(old, { den: keyOf(parts[k].den) }); }   // chỉ dán Nơi đến: điền vào chính hàng đó
+      if (open && old.fresh && (!('kho' in parts[k]) || fillsDen(was, parts, k, saved))) { taken.add(old); return Object.assign(old, { den: keyOf(parts[k].den) }); }   // điền nơi đến vào chính hàng đó
       // Sửa một tên ở hàng người tự thêm: nơi đến của dòng đó còn nguyên.
       return Object.assign(make(), { kho: names[k], den: keyOf(dens ? parts[k].den : open && !old.hint && !names.includes(keyOf(old.kho)) ? old.den : '') });
     });
@@ -152,7 +162,7 @@ const SoKhachV7SoBangGia = (() => {
     for (const row of pushed) row.own = false;
     return { block, stay: pushed.filter(row => !row.hint && !saved(row)), rows: [...rows.slice(0, start).filter(free), ...block, ...below.slice(0, cut), ...pushed, ...below.slice(cut)] };
   }
-  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames };
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, fillsDen, placeNames };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
