@@ -1,7 +1,7 @@
 /* So tên và so hai bảng giá của khung Bảng giá (so-khach-v7-so-bang-gia.js). Tên và giá đều giả. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, byDate, labelOf, placeNames } = require('./so-khach-v7-so-bang-gia.js');
+const { keyOf, lookalike, tableChanges, ttForNobody, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames } = require('./so-khach-v7-so-bang-gia.js');
 
 test('tên gần giống: khác khoảng trắng, dấu chấm hay tới 2 ký tự; tên ngắn hoặc khác hẳn thì không', () => {
   assert.equal(keyOf('  hoa   sen 88 '), 'HOA SEN 88');
@@ -154,4 +154,16 @@ test('thứ tự và nhãn của các đợt', () => {
   assert.deepEqual([period(1, '01/12/2026', ''), period(2, 'gõ dở', ''), period(3, '01/10/2026', '30/11/2026'), period(4, '01/10/2026', '')].sort(byDate).map(item => item.uid), [3, 4, 1, 2]);
   assert.deepEqual([period(1, '01/12/2026', ''), period(1, '21/11/2026', '30/11/2026'), period(1, '01/02/2025', '28/02/2025'), period(1, '', '')].map(item => labelOf(item, '2026', dmy)),
     ['từ 01/12', '21/11 – 30/11', '01/02 – 28/02/2025', 'chưa có ngày']);
+});
+test('trạng thái của đợt theo ngày hôm nay', () => {
+  const at = (from, to) => stateAt({ from, to }, '2026-11-15');
+  assert.deepEqual([at('01/12/2026', ''), at('01/10/2026', '14/11/2026'), at('01/10/2026', '15/11/2026'), at('15/11/2026', '')], ['future', 'old', 'now', 'now']);
+});
+test('cột tên có đẩy một nơi sang dòng khác không: tên và nơi đến, dòng ngoài khối, nơi đứng yên, nơi không có trong cột', () => {
+  const rows = ['A>1', 'A>2', 'B', 'C'].map(text => { const [kho, den = ''] = text.split('>'); return { kho, den }; });
+  const moves = (i, start, ...parts) => movesPlace(rows, start, parts, rows[i]);
+  assert.deepEqual([moves(2, 0, { kho: 'X' }, { kho: 'B' }), moves(2, 2, { kho: 'B' }, { kho: 'X' }), moves(2, 2, { kho: 'X' }, { kho: 'Y' })], [true, false, false]);
+  assert.deepEqual([moves(3, 0, { kho: 'X' }, { kho: 'C' }), moves(0, 2, { kho: 'X' }, { kho: 'A' })], [true, true], 'hàng nằm ngoài khối đang dán');
+  assert.deepEqual([moves(0, 0, { kho: 'A' }, { kho: 'A' }), moves(1, 0, { kho: 'A' }, { kho: 'A' })], [false, false]);
+  assert.deepEqual([moves(0, 0, { kho: 'A', den: '2' }, { kho: 'A', den: '1' }), moves(0, 0, { kho: 'A', den: '1' }, { kho: 'A', den: '2' }), moves(0, 0, { den: '2' }, { den: '1' })], [true, false, true]);
 });

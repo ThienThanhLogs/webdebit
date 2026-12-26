@@ -6,8 +6,8 @@
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
-  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
-  const TIER = { khach: 'giá khách', tt: 'giá TT' };
+  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
+  const TIER = { khach: 'giá khách', tt: 'giá TT' }, COLS = { kho: 'nơi đi', den: 'nơi đến', ...TIER };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
   let confirm = null;           // { kind: 'ready'|'reapply', ids }
@@ -208,11 +208,7 @@
   const current = () => form.periods.find(period => period.uid === ui.period);
   const shortDate = period => isoOf(period.from) ? dmy(isoOf(period.from)) : period.from.trim() || 'mới';
   const periodLabel = period => labelOf(period, today().slice(0, 4), dmy);
-  // future: chưa tới ngày; old: đã hết hạn; còn lại là đang dùng. Chỉ để đọc, không phải luật tra giá.
-  function stateOf({ from, to }) {
-    const now = today(), end = String(to).trim() ? isoOf(to) : '';
-    return isoOf(from) > now ? 'future' : end && end < now ? 'old' : 'now';
-  }
+  const stateOf = period => stateAt(period, today());
   // Đợt đang làm việc: đợt đang dùng mới nhất, không có thì đợt cuối.
   const mainPeriod = () => { const all = sorted().reverse(); return all.find(period => stateOf(period) === 'now') ?? all[0]; };
   const digits = text => { try { return priceOf(text); } catch { return null; } };
@@ -561,7 +557,7 @@
     if (ui.ask) html = `${say(ui.ask.text, 'ask', 'alert')}<button type="button" class="price-stay">Ở lại</button><button type="button" class="price-discard primary">Bỏ</button>`;
     else {
       const first = errors.list[0];
-      if (first) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
+      if (first && !bar?.refused) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
       else if (bar) html = say(bar.text, bar.kind, bar.kind === 'bad' ? 'alert' : 'status');
       else if (draft || n) html = say(draft ? 'Chưa lưu' : `${ui.before.periods.length ? 'Đổi ' : ''}${n} giá`, '');
       if (ui.screen !== 'view' || draft) html += `${html ? '' : '<span class="price-dirty"></span>'}<button type="button" class="price-back">Hủy</button><button type="button" class="price-table-save primary">Tiếp tục</button>`;
@@ -570,7 +566,7 @@
     foot.hidden = !html;
     if (foot.shown !== html) { foot.innerHTML = html; foot.shown = html; }   // không đổi thì để nguyên, kẻo mất nút đang bấm
   }
-  const setBar = (kind, text) => { bar = { kind, text }; renderFoot(); };
+  const setBar = (kind, text, refused = false) => { bar = { kind, text, refused }; renderFoot(); };   // refused: vừa dán mà không dán gì, nói trước lỗi có sẵn trong bảng
   // Đang gõ: cập nhật màu ô, "Tăng/Giảm …", ô ngày và chân khung tại chỗ, không vẽ lại ô nhập.
   function updateGrid() {
     const errors = check();
@@ -738,20 +734,24 @@
     const fields = ['kho', ...(ui.den ? ['den'] : []), ...ui.tiers], at = fields.indexOf(el.dataset.tier ?? el.dataset.f), byName = !TIERS.includes(fields[at]);
     const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), all = splitLines(text);
     const wide = Math.max(...all.map(cells => cells.length)), key = (row, tier) => `${cellKey(row, period)}|${tier}`;
-    if (wide > fields.length - at) { setBar('bad', `Chưa dán: vùng chép có ${wide} cột, từ ô này chỉ còn ${fields.length - at} cột`); return; }
+    if (wide > fields.length - at) { setBar('bad', `Chưa dán: vùng chép có ${wide} cột, từ ô này chỉ còn ${fields.length - at} cột`, true); return; }
     const lines = all.slice(0, all.findLastIndex(cells => cells.some(Boolean)) + 1);   // ô trống sau dòng cuối là chép dư: không xóa giá đang có
     if (!lines.length) return;
     const parts = lines.map(cells => Object.fromEntries(cells.map((cell, c) => [fields[at + c], cell])));
     const saved = row => ui.before.rows.some(was => was.uid === row.uid);
     let block = form.rows.slice(start, start + parts.length), left = '';
     if (byName) {
+      // Nơi đã lưu vừa được dán giá riêng mà cột tên đẩy nó sang dòng khác: không biết giá là của tên đang thấy hay tên sắp dán, nên không dán gì.
+      const unsure = TIERS.findLast(tier => !parts.some(part => part[tier]) && form.rows.some(row => saved(row) && form.laid.has(key(row, tier)) && movesPlace(form.rows, start, parts, row)));
+      if (unsure) { setBar('bad', `Chưa dán: không rõ giá vừa dán là của nơi nào. Chép đủ các cột ${fields.slice(0, fields.indexOf(unsure) + 1 || fields.length).map(name => COLS[name]).join(', ')}, dán cùng một lần`, true); return; }
       const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(key(row, tier)) || (!keyOf(row.kho) && String(cellOf(row, period)[tier]).trim()))
         .map(tier => ({ row, k, tier, value: cellOf(row, period)[tier] })));
       for (const { row, tier } of laid) { setCell(row, period, tier, form.laid.get(key(row, tier)) ?? ''); form.laid.delete(key(row, tier)); }
       // Nơi ở chỗ khác đang có giá chưa lưu mà dòng này cũng mang giá: để thành hai hàng cho người dùng thấy, không đè mất giá nào.
-      const clash = (row, k) => laid.some(item => item.k === k && editedCell(row, period, item.tier) && String(cellOf(row, period)[item.tier]).trim());
+      const clash = (row, k) => laid.some(item => item.k === k && !parts[k][item.tier] && editedCell(row, period, item.tier) && String(cellOf(row, period)[item.tier]).trim());
       const placed = placeNames(form.rows, start, parts, { make: newRow, saved, clash, keep: row => row.hint || form.periods.some(item => hasPrice(cellOf(row, item))) });
       ({ block, rows: form.rows } = placed);
+      for (const row of block) for (const tier of TIERS) form.laid.delete(key(row, tier));   // đã dán tên: giá là của nơi đó
       for (const { k, tier, value } of laid) setCell(block[k], period, tier, value);
       if (placed.stay.length) left = `. Còn ${placed.stay.map(row => keyOf(row.kho)).join(', ')} ở dưới vì đã có giá`;
     } else {

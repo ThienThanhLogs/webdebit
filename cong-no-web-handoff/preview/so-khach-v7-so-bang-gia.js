@@ -108,6 +108,17 @@ const SoKhachV7SoBangGia = (() => {
     const day = (iso, ...years) => years.includes(iso.slice(0, 4)) ? dmy(iso).slice(0, 5) : dmy(iso);
     return end ? `${day(start, year, end.slice(0, 4))} – ${day(end, year)}` : `từ ${day(start, year)}`;
   }
+  // Đợt giá so với hôm nay (iso): future chưa tới ngày, old đã hết hạn, còn lại đang dùng. Chỉ để đọc, không phải luật tra giá.
+  function stateAt({ from, to }, now) {
+    const end = String(to).trim() ? isoOf(to) : '';
+    return isoOf(from) > now ? 'future' : end && end < now ? 'old' : 'now';
+  }
+  // Cột tên sắp dán có đẩy nơi của hàng này sang dòng khác dòng nó đang đứng không.
+  function movesPlace(rows, start, parts, row) {
+    const here = (part, k) => part && keyOf('kho' in part ? part.kho : rows[start + k]?.kho) === keyOf(row.kho) && (!('den' in part) || keyOf(part.den) === keyOf(row.den));
+    const at = rows.indexOf(row) - start;
+    return !here(parts[at], at) && parts.some(here);
+  }
   // Dán cột tên (Nơi đi, Nơi đến) vào lưới từ hàng start; parts: mỗi dòng dán một { kho, den }, cột nào không dán thì không có khóa.
   // Các dòng vừa dán thành một khối liền từ start, đúng thứ tự dán, để cột giá dán lượt sau (điền theo vị trí) đứng đúng nơi. Nơi đã
   // có thì cả hàng dời theo, giá mọi đợt đi cùng tên. Mỗi dòng dán một hàng, kể cả dòng trống và nơi lặp lại: bớt hàng nào là giá dưới lệch.
@@ -141,7 +152,7 @@ const SoKhachV7SoBangGia = (() => {
     for (const row of pushed) row.own = false;
     return { block, stay: pushed.filter(row => !row.hint && !saved(row)), rows: [...rows.slice(0, start).filter(free), ...block, ...below.slice(0, cut), ...pushed, ...below.slice(cut)] };
   }
-  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, placeNames };
+  return { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, placeNames };
 })();
 
 if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
