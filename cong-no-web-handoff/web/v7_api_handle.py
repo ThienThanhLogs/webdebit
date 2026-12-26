@@ -20,6 +20,7 @@ from v7_api_sheet import sheet_queue, with_display_names
 from v7_api_validate import ApiError, bad, validate, validate_get
 from v7_normalize import readable_legacy_row
 from v7_psql import Psql
+from v7_sheet_moves import sheet_moves
 
 # Kết quả đọc được gắn cờ demo/real_copy để giao diện ghi rõ nguồn dữ liệu.
 
@@ -67,9 +68,12 @@ def public_ledger(ledger: dict) -> dict:
     """MO-SO-NHANH-02: thân GET sổ không có Lịch sử (nạp riêng khi mở khung) và ô Sheet thô `display.cells` (không màn nào đọc).
 
     Chỉ cắt ở tầng HTTP, sau khi chiếu hàng chờ: `sheet_projection` cần `events`, công cụ đọc `cells` qua runner. Không sửa dict vào.
-    Cùng chỗ này, ô chữ của dòng sổ gốc còn dạng "3.0E11" hiện đủ chữ số (`readable_legacy_row`), cho trang và debit note.
+    Cùng chỗ này, ô chữ của dòng sổ gốc còn dạng "3.0E11" hiện đủ chữ số (`readable_legacy_row`), cho trang và debit note, và chuyến
+    sang tháng khác theo Sheet có thêm `sheet_moves` (các tháng đã rời), vì sau đây không còn `events` để biết.
     """
     body = {key: value for key, value in ledger.items() if key != "events"}
+    if moves := sheet_moves(ledger):
+        body["trips"] = [{**trip, "sheet_moves": moves[trip["id"]]} if isinstance(trip, dict) and trip.get("id") in moves else trip for trip in ledger["trips"]]
     rows = ledger.get("legacy_rows")
     if isinstance(rows, list):
         body["legacy_rows"] = [{**row, "display": {key: value for key, value in row["display"].items() if key != "cells"}}

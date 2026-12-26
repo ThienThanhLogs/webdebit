@@ -3,7 +3,7 @@
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).trips = ctx => {
   'use strict';
-  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, feeTypeName, rowPick, rowMore, monthKey } = ctx;
+  const { root, model, escape, fmt, cell, num, empty, columns, dateText, dayHtml, sheetDay, fieldNames, moved, ghosts, feeTypeName, rowPick, rowMore, monthKey } = ctx;
   const { shipperCell, consigneeCell } = columns;
   // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); sổ gốc và dòng Sheet để trống.
   // Chỉ xem, không sửa trên web: sửa ở file booking. Chữ dài bị cắt "…", rê chuột xem đủ.
@@ -22,7 +22,7 @@
   // tiền không đổi dù chọn bên nào: màu trung tính. Còn lại (ngày, số container, chưa nối được) có thể đổi tháng hay đổi
   // chuyến: cần người chọn, màu cảnh báo. Màu đỏ để dành cho lệch tiền đã xác minh, bảng đối chiếu này không có loại đó.
   const INFO_FIELDS = ['carrier', 'shipper', 'shipper_unavailable', 'origin', 'destination', 'booking'];
-  // Ngày máy tự lấy theo Sheet (THEO-BOOKING-01) cũng là loại này: người không phải chọn.
+  // Ngày máy tự lấy theo Sheet (THEO-BOOKING-01) cũng là loại này: người không phải chọn. Riêng ngày sang tháng khác thì tiền đi theo (bản 26/12/2026).
   const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => INFO_FIELDS.includes(field) || row.machine_fields?.includes(field));
   // Ô mang khung "khác Sheet": đúng các ô ghi khác. Khác ở chỗ bảng không có cột (số booking, chưa nối được) thì khung ở Số container.
   const DIFF_AT = { carrier: () => 2, shipper: () => (columns.shipper() ? 3 : -1), shipper_unavailable: () => (columns.shipper() ? 3 : -1), event_date: () => columns.unitPrice() - 2 };
@@ -37,9 +37,15 @@
   // NHAP-SHEET-01: mọi ô chuyến (web và sổ gốc) sửa đè tại ô, ở mọi tháng. Xóa hẳn: nút ⋯ cuối dòng hoặc tích ô ở cột STT
   // rồi "Xóa N dòng" (NUT-XOA-DONG-02, so-khach-v7-row-act-ui.js).
   // Đổi ngày sang tháng khác (góp ý 23/10/2026): dòng vừa chuyển tô vàng ở tháng mới (ctx.moved, so-khach-v7-edit-ui.js).
-  const movedTag = rowKey => moved.has(rowKey)
-    ? `<tr class="moved-note"><td colspan="${columns.trip()}"><span class="moved-tag">↪ Vừa chuyển từ T${Number(moved.get(rowKey).slice(5))}</span></td></tr>`
-    : '';
+  // Chuyến có tiền sang tháng khác vì Sheet booking đổi ngày (THEO-BOOKING-01, bản 26/12/2026) có nhãn riêng, đọc từ `sheet_moves` của GET nên còn
+  // sau khi tải lại trang. Máy cũng đổi cả ngày người vừa chuyển tay: nhãn "Vừa chuyển" chỉ đúng khi chuyến còn ở tháng người chuyển tới.
+  const movedText = (rowKey, trip = null) => {
+    if (moved.has(rowKey) && (!trip || ghosts.some(ghost => `${ghost.kind}-${ghost.id}` === rowKey && ghost.to === monthKey(trip.month))))
+      return `Vừa chuyển từ T${Number(moved.get(rowKey).slice(5))}`;
+    const left = trip?.sheet_moves?.[0];
+    return left ? `Từ T${Number(left.month.slice(5, 7))} (ngày cũ ${dayHtml(dateText(left.date))}), theo Sheet booking` : '';
+  };
+  const movedTag = text => text ? `<tr class="moved-note"><td colspan="${columns.trip()}"><span class="moved-tag">↪ ${text}</span></td></tr>` : '';
   const infoCell = (kind, id, field, text, classes = '', html = field === 'event_date' ? dayHtml(text) : escape(text)) => {
     const tag = ['origin', 'destination'].includes(field) ? 'span' : 'td';
     return `<${tag} class="info-edit ${classes}" data-kind="${kind}" data-id="${escape(id)}" `
@@ -121,7 +127,8 @@
     const unitText = cur?.unit_price_vnd != null ? fmt(cur.unit_price_vnd) : moneyCell(t.unit_price);
     const tripCells = cur ? legacyEditable(trip, cur, t, stt, unitText) : legacySheet(trip, t, stt);
     const rowKey = trip.id != null ? `legacy-${trip.id}` : '';
-    return `<tr class="legacy${moved.has(rowKey) ? ' moved' : ''}"${rowKey ? ` data-row="${escape(rowKey)}"` : ''}>${tripCells}</tr>${movedTag(rowKey)}`;
+    const note = movedText(rowKey);
+    return `<tr class="legacy${note ? ' moved' : ''}"${rowKey ? ` data-row="${escape(rowKey)}"` : ''}>${tripCells}</tr>${movedTag(note)}`;
   }
 
   // Chuyến web; `number` như `stt` ở trên.
@@ -157,12 +164,13 @@
         : trip.saving ? savingCell()
           : lacksOcean(trip, feeEditable) ? `<td class="num amount-over" title="Chưa trừ cước tàu, đang cao hơn số phải thu">${fmt(trip.amount_vnd)}</td>`
             : num(fmt(trip.amount_vnd)), more);
-    return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${moved.has(rowKey) ? ' class="moved"' : ''}>${stt}
+    const note = movedText(rowKey, trip);
+    return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${note ? ' class="moved"' : ''}>${stt}
             ${infoCells}
             ${price}
             ${trip ? feeCells(`trip:${trip.id}`, what, trip.fee_lines, feeEditable, trip) + vatCell(trip) : feeEmpty()}
             ${amount}
-            </tr>${movedTag(rowKey)}`;
+            </tr>${movedTag(note)}`;
   }
 
   // Chuyến chưa vào sổ (dòng Sheet mới, lệch chưa nối được dòng nào trong sổ, chờ tab Sheet, booking có mà sổ chưa có): một hàng như chuyến đang
@@ -222,7 +230,7 @@
     (data.sheet_sync?.items ?? []).forEach(row => {
       const target = row.sync_state === 'CONFLICT' && row.existing_id ? root.querySelector(`[data-row="${row.existing_kind}-${row.existing_id}"]`) : null;
       if (!target) return;
-      const info = conflictInfo(row), what = conflictFields(row), byMachine = !model.sheetNeedsPerson(row);   // by-machine: không phải việc cần xử lý
+      const info = conflictInfo(row), same = info && !ctx.sheetToMonth(row), what = conflictFields(row), byMachine = !model.sheetNeedsPerson(row);   // by-machine: không phải việc cần xử lý
       target.classList.add('sheet-conflict');
       target.classList.toggle('sheet-info', info);
       for (const spot of diffSpots(target, row.changed_fields ?? [])) {
@@ -231,8 +239,8 @@
         button.append(...spot.childNodes);
         const shown = button.textContent.trim();
         if (!shown) button.textContent = CongNoFormat.BLANK;
-        Object.assign(button.dataset, { diff: ctx.sheetDiffKey(row), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${info ? ' Tiền không đổi.' : ''}`,
-          note: byMachine ? `Sheet ghi khác ở: ${what}. Máy tự lấy theo Sheet.` : info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
+        Object.assign(button.dataset, { diff: ctx.sheetDiffKey(row), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${same ? ' Tiền không đổi.' : ''}`,
+          note: byMachine ? `Sheet ghi khác ở: ${what}. Máy tự lấy theo Sheet.` : same ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', `${shown || 'Ô trống'}, khác Sheet: ${what}. Xem hai bên`);
         spot.append(button);

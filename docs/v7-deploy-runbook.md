@@ -4316,6 +4316,31 @@ Thứ tự với release: chạy migration trước, release ngay sau. Release c
 Muốn dừng máy mà không lùi gì: bỏ `text` khỏi `WEBDEBIT_AUTO_SHEET` (dừng luôn việc lấy ô chữ). Rollback:
 `2026-12-23-v7-theo-booking.rollback.sql`; dừng với `BOOKING_REVISIONS_IN_USE` khi đã có số booking sửa theo Sheet. Lùi code không cần lùi DB.
 
+### Bản 26/12/2026: chuyến có tiền cũng sang tháng theo Sheet
+
+Migration `cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien.sql`, chạy sau `2026-12-23-v7-theo-booking.sql`: chỉ thay thân
+`resolve_sheet_conflict` (bỏ `SHEET_DATE_HAS_MONEY`, phân bổ lại phiếu thu, ghi `moved_vnd` vào Lịch sử). Không đổi bảng, view, quyền, dữ liệu;
+không tăng `schema_level`. Chạy lại được. Ai chạy lại file 23/12 thì chạy file này sau.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước (máy không gửi các ngày đó). Release mới trên DB cũ:
+DB từ chối, các ngày đó thành việc của người và máy nhớ tới khi API khởi động lại, nên nâng DB sau thì phải khởi động lại API.
+
+**Khác các lần nâng trước: lượt đọc Sheet đầu tiên sau release đổi nợ của tháng.**
+
+1. **Trước khi áp** (chỉ đọc): đếm các ô ngày đang lệch mà máy sẽ lấy (cách đếm ở trên), tách số chuyến có tiền sang tháng khác; người dùng xem số đó
+   và đồng ý rồi mới áp. **Đếm bằng `machine_fields` của bản sắp lên**, không bằng mã đang chạy: mã cũ không coi chuyến có tiền sang tháng khác là việc
+   của máy nên luôn đếm ra 0. Thử cách đếm trên một chuyến giả có giá, 30/11 thành 1/12, phải ra 1, rồi mới tin số đếm được. Ghi lại tổng nợ, Phát
+   sinh (`charges_vnd`) và nợ từng tháng của mọi sổ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật. Ngay sau khi áp, tổng nợ và nợ từng tháng phải trùng.
+3. **Sau release và một lượt máy:** tổng nợ từng sổ trùng, trừ sổ có hai tháng đặt VAT khác nhau; số của từng tháng chỉ lệch ở đúng các sổ đã đếm. So phần
+   lệch bằng **Phát sinh** của từng tháng, không bằng nợ còn lại: nợ còn lại phụ thuộc phiếu thu, chuyến 500 đã trả đủ thì trước sau đều còn 0. Mỗi tháng,
+   phần lệch bằng tiền các chuyến đến trừ `moved_vnd` các chuyến đi. Chuyến đến tính bằng `moved_vnd`, tháng mới đặt VAT khác thì tính lại theo VAT tháng
+   mới. Ví dụ số giả: 500 đi và 300 đến cùng một tháng thì tháng đó giảm 200, không phải 800. Số lỗi của máy bằng 0, không tháng nào máy mở mà chưa khóa lại.
+4. Ghi nhật ký trong `docs/deploys/`: số đếm, không ghi tên khách, container hay số tiền.
+
+Rollback: `2026-12-26-v7-theo-booking-co-tien.rollback.sql` trả hàm bản 23/12. Chuyến đã sang tháng thì ở nguyên; muốn trả về tháng cũ thì sửa ngày ở
+Sheet. Lùi code không cần lùi DB; code cũ không vẽ dấu ở hai tháng.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

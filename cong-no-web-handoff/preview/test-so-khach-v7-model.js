@@ -898,6 +898,8 @@ test('THEO-BOOKING-01: Lịch sử nói ngày, booking cũ và mới khi máy l�
   assert.equal(said('event_date', '2026-11-29', '2026-11-30'), 'Ngày chuyến: 29/11/2026 → 30/11/2026 · Lấy Sheet');
   assert.equal(said('event_date', '2026-11-30', '2026-12-01', { moved_from_month: '2026-11-01', moved_to_month: '2026-12-01' }),
     'Ngày chuyến: 30/11/2026 → 01/12/2026 · Chuyển tháng 11/2026 → 12/2026 · Lấy Sheet');
+  assert.equal(said('event_date', '2026-11-30', '2026-12-01', { moved_from_month: '2026-11-01', moved_to_month: '2026-12-01', moved_vnd: '5000000' }),
+    'Ngày chuyến: 30/11/2026 → 01/12/2026 · Chuyển tháng 11/2026 → 12/2026 · 5000000 đ đi theo · Lấy Sheet');
 });
 
 test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; chỉ lệnh tiền đánh dấu đang lưu; lệnh khác hay dòng không có thì null', () => {
