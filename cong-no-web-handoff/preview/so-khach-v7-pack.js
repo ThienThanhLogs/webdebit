@@ -12354,7 +12354,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (base !== undefined) { const old = form.base.get(key) ?? { khach: '', tt: '' }; old[tier] = base; form.base.set(key, old); }
   }
   const sorted = () => [...form.periods].sort(byDate);
-  const newRow = (kho = '') => ({ uid: nextUid++, kho, den: '', fresh: true, own: !kho, hint: Boolean(kho) });   // fresh: hàng mới, tên là ô gõ; hint: nơi máy điền sẵn; own: người tự đưa vào
+  const newRow = (kho = '') => ({ uid: nextUid++, kho, den: '', fresh: true, own: !kho, hint: Boolean(kho) });   // fresh: hàng mới, tên là ô gõ; hint: nơi máy điền sẵn; own: người tự đưa vào; named: người đã gõ tên
   const freshOne = () => form.periods.find(period => period.fresh);   // giá mới đang nhập, mỗi lúc một đợt
   const current = () => form.periods.find(period => period.uid === ui.period);
   const shortDate = period => isoOf(period.from) ? dmy(isoOf(period.from)) : period.from.trim() || 'mới';
@@ -12911,7 +12911,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (more) left = `, thừa ${more} dòng vì ${end < 0 ? 'hết nơi đi' : 'các nơi ở dưới không có trong cột nơi đi vừa dán'}`;
       if (end >= 0) block = block.slice(0, end);
       const pasted = TIERS.filter(tier => parts.some(part => tier in part));
-      for (const row of block.filter(item => !item.own && (item.hint || saved(item)))) for (const tier of pasted) if (!form.laid.has(key(row, tier))) form.laid.set(key(row, tier), cellOf(row, period)[tier]);
+      for (const row of block.filter(item => !item.own && !item.named && (item.hint || saved(item)))) for (const tier of pasted) if (!form.laid.has(key(row, tier))) form.laid.set(key(row, tier), cellOf(row, period)[tier]);
     }
     block.forEach((row, k) => { for (const tier of ui.tiers) if (tier in parts[k]) setCell(row, period, tier, priceTidy(parts[k][tier])); });
     rerender();
@@ -13048,7 +13048,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     bar = null; ui.ask = null;
     if (el.dataset.pf) { setDate(el, false); return; }
     for (const tier of el.dataset.tier ? [el.dataset.tier] : TIERS) form.laid.delete(`${cellKey(rowOf(el), current())}|${tier}`);   // gõ tay giá hay tên: giá là của nơi đó
-    if (el.dataset.tier) setCell(rowOf(el), current(), el.dataset.tier, el.value); else Object.assign(rowOf(el), { [el.dataset.f]: el.value, hint: false });
+    if (el.dataset.tier) setCell(rowOf(el), current(), el.dataset.tier, el.value); else Object.assign(rowOf(el), { [el.dataset.f]: el.value, hint: false, named: true });
     updateGrid();
   });
   dialog.addEventListener('change', event => {

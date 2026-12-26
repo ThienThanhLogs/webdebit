@@ -993,6 +993,31 @@ test('gõ đổi tên một hàng máy điền sẵn rồi mới dán cột giá
   assert.deepEqual((await grid(page)).slice(0, 2), [['CAN THO', ''], ['TAY NINH', '51']]);
 }, threePlaces));
 
+test('gõ đổi tên một nơi đã lưu rồi mới dán cột giá: giá ở lại tên vừa gõ khi dán danh sách tên dài hơn', async () => withPage(async ({ page }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-tier-tick').check();
+  await dialog.locator('.pm-rename', { hasText: 'GIA LAI' }).click();
+  await place(page, 2).fill('CAN THO');
+  await pasteAt(page, 2, KHACH, tr(81), '', '');
+  await pasteAt(page, 2, NAMES, 'VINH LONG', 'CAN THO');
+  assert.deepEqual((await grid(page)).slice(2).map(row => row.slice(0, 2)), [['VINH LONG', ''], ['CAN THO', '81'], ['LONG AN', '64']]);
+}, withStored));
+
+test('dán cột giá lên các nơi đã lưu rồi dán danh sách tên có thêm một nơi ở đầu: giá theo dòng, nơi bị đẩy lấy lại giá cũ, bước xem lại liệt kê từng giá đổi', async () => withPage(async ({ page }) => {
+  const dialog = await openTable(page);
+  await newPrice(page, '01/12/2026');
+  await dialog.locator('.price-tier-tick').check();
+  await pasteAt(page, 2, KHACH, tr(81), tr(82));
+  await dialog.locator('.pm-rename', { hasText: 'GIA LAI' }).click();
+  await pasteAt(page, 2, NAMES, 'CAN THO', 'GIA LAI', 'LONG AN');
+  assert.deepEqual((await grid(page)).slice(2).map(row => row.slice(0, 2)), [['CAN THO', '81'], ['GIA LAI', '82'], ['LONG AN', '64']]);
+  await page.click(NEXT);
+  await settled(page);
+  const review = await dialog.innerText();
+  for (const part of ['CAN THO', '81.000.000', 'GIA LAI', '63.000.000', '82.000.000']) assert.ok(review.includes(part), `${part}: ${review}`);
+}, withStored));
+
 test('chép dư ô trống dưới cột giá: giá các nơi bên dưới còn nguyên; ô trống giữa hai giá vẫn xóa; "51, trống" rồi dán tên thì 51 vào tên đầu', async () => withPage(async ({ page, world }) => {
   const dialog = await openTable(page);
   await newPrice(page, '01/12/2026');
