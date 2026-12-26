@@ -87,6 +87,7 @@ test('Debit note: đủ thông tin thì hết chặn; cảnh báo cần xác nh�
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => { window.__printed++; }; return win; } });
   });
   await dialog.locator('.debit-print').click();
+  await settled(page);
   assert.equal(await page.evaluate(() => window.__printed), 1);
   const printed = await page.evaluate(() => { const target = document.querySelector('.debit-print-frame').contentDocument;
     return { rows: target.querySelectorAll('.dn-items tbody tr:not(.dn-total)').length, title: target.title, draft: target.querySelectorAll('.dn-draft').length,
