@@ -129,50 +129,23 @@ class UnansweredTests(unittest.TestCase):
         an, binh, binh_done = ("[An] khách A nợ?", ""), ("[Bình] khách B nợ?", ""), ("[Bình] khách B nợ?", "đáp")
         followed = (binh[0] + model.FOLLOW_MARK, "")
         followed_done = (binh_done[0] + model.FOLLOW_MARK, "đáp")
-        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [more]), ([a, b, more], None, [b, more]),
+        for turns, asker, want in (([a, b], None, [b]), ([b, a], None, [b, a]), ([a, more], None, [a, more]), ([a, b, more], None, [b, more]),
                                    ([an, binh_done], "An", [an, binh_done]), ([an, binh_done], "Bình", [binh_done]),
-                                   ([binh, an], "An", [an]), ([an, followed], "An", [followed]),   # trích câu hỏng của người khác về khách khác
+                                   ([binh, an], "An", [an]), ([an, followed], "An", [an, followed]),   # trích câu hỏng của người khác
                                    ([an, followed_done], "An", [followed_done]), ([], None, [])):
             with self.subTest(turns=turns, asker=asker):
                 self.assertEqual(model.open_turns(turns, asker), want)
 
-    def test_asking_which_ledger_does_not_close_the_question(self):
-        """ "951 tháng 11 còn nợ bao nhiêu" hỏng → "951" → bot hỏi sổ nào → "chuối": vẫn là câu hỏi tháng 11."""
-        failed, an = ("951 tháng 11 còn nợ bao nhiêu", ""), ("[An] 951 tháng 11?", "")
-        for reply in ("Có 2 sổ khớp «951»: MẪU 951 (Chuối) hay THỬ 951 (Dừa)?", "Có 2 sổ khớp. Sổ nào？", "Không thấy khách tên \"951\". Cho tên đầy đủ, mã HTH hoặc mã sổ.",
-                      "Có 2 sổ khớp \"951\", chọn sổ nào:\n1. MẪU 951 (Chuối) – sổ 176\n2. THỬ 951 (Dừa) – sổ 256",   # danh sách ở cuối, không kết bằng dấu hỏi (đo trên câu đáp thật 26/12/2026)
-                      "Có hai sổ khớp, chưa rõ là sổ nào.", "Có 2 sổ gần giống tên đã gõ:\n1. MẪU 951\n2. THỬ 951\n\nNếu là số cont thì gõ đủ số.",
-                      "Muốn xem sổ nào?\n\n1. MẪU 951\n2. THỬ 951", "Khách nào: MẪU 951 hay THỬ 951.", "MẪU 951 hay THỬ 951?", "MẪU 951 hay THỬ 951？"):
-            with self.subTest(reply=reply):
-                self.assertEqual(model.open_turns([failed, ("951", reply)]), [failed, ("951", reply)])
-                self.assertEqual(model.open_turns([an, ("[An] 951", reply)], "An"), [an, ("[An] 951", reply)])
-                self.assertEqual(model.open_turns([an, ("[An] 951", reply)], "Bình"), [("[An] 951", reply)])
-                self.assertEqual(model.open_turns([failed, ("951", reply), ("chuối", "Còn nợ 5 triệu.")]), [("951", reply), ("chuối", "Còn nợ 5 triệu.")])
-        for reply in ("MẪU 951 còn nợ 5.000.000 đ. Xem tháng nào?", "MẪU 951 đã hết nợ. Xem tháng nào?\nSổ đã nói: MẪU 951 (sổ 15)", "Tháng này chưa khách nào trả.", "Mã HTH của khách đó là HTH951.",
-                      "Không có sổ nào trong 5 sổ này có chuyến.", "Tháng 11 không có khách nào khác ghi số."):
-            with self.subTest(reply=reply):
-                self.assertEqual(model.open_turns([failed, ("951", reply)]), [("951", reply)])
-
-    def test_a_failed_question_stops_waiting_once_the_asker_types_another_customer(self):
-        """907 tháng 10 hỏng → "907" → bot hỏi sổ nào → "954" → bot hỏi sổ nào → "chuối": hỏi 954, không được đọc nợ tháng 10 của 907 (phiên review PR 1197)."""
-        failed, names = ("907 tháng 10 nợ bao nhiêu", ""), ("Tuấn dừa tháng 9 nợ nhiêu", "")
-        for reply in ("Có 2 sổ khớp, chọn sổ nào:\n1. MẪU (Chuối)\n2. THỬ (Dừa)", "MẪU (Chuối) hay THỬ (Dừa)?"):
-            for turn, later, waits in ((failed, ["907", "954"], False), (failed, ["954"], False), (failed, ["Tuấn"], False), (failed, ["954", "907"], False),
-                                       (failed, ["907", "907 hợp"], True), (failed, ["tháng 11"], True), (failed, ["chuối"], True), (failed, ["HTH907"], True),
-                                       (("907 hợp tháng 10 nợ?", ""), ["907 bình"], False), (names, ["Tuấn"], True), (names, ["Tiến"], False), (names, ["907"], False), (("tháng 10 còn nợ bao nhiêu", ""), ["907"], True)):
-                after = [(asked, reply) for asked in later]
-                with self.subTest(turn=turn, later=later, reply=reply):
-                    self.assertEqual(model.open_turns([turn, *after]), [turn, *after] if waits else after)
-                    mine = [(f"[An] {asked}", said) for asked, said in (turn, *after)]
-                    self.assertEqual(model.open_turns(mine, "An"), mine if waits else mine[1:])
-                    others = [mine[0], *((f"[Bình] {asked}", said) for asked, said in after)]   # người khác gõ mã khác thì câu của An vẫn chờ
-                    self.assertEqual(model.open_turns(others, "An"), others)
-        second = ("954 tháng 9 nợ bao nhiêu", "")   # hai câu hỏng liền nhau: chỉ câu sau còn chờ
-        self.assertEqual(model.open_turns([failed, second]), [second])
-        followed = ("[Bình] 954 nợ?" + model.FOLLOW_MARK, "")
-        self.assertEqual(model.open_turns([("[An] 907 nợ?", ""), followed], "An"), [followed])
-        same = [("[An] 907 hợp tháng 10 nợ?", ""), ("[Bình] 907 nợ?" + model.FOLLOW_MARK, "")]   # trích câu của người khác về cùng khách
-        self.assertEqual(model.open_turns(same, "An"), same)
+    def test_a_failed_question_never_outlives_the_bots_next_reply(self):
+        """Câu hỏng → gõ khách khác → bot hỏi sổ nào → "chuối": còn giữ câu hỏng thì bot đọc nợ của khách cũ (đã xảy ra với bản PR 1195, 26/12/2026)."""
+        for reply in ("Có 2 sổ khớp, chọn sổ nào:\n1. MẪU (Chuối)\n2. THỬ (Dừa)", "MẪU (Chuối) hay THỬ (Dừa)?", "Cho tên đầy đủ hoặc mã HTH của khách."):
+            for asked, later in (("907 tháng 10 nợ?", ["907", "954"]), ("907 tháng 10 nợ?", ["954"]), ("Tuấn Kiệt tháng 10 nợ?", ["Kiệt"]),
+                                 ("Tuấn tháng 10 nợ?", ["Tuấn", "Tuấn Kiệt"]), ("907 tháng 10 nợ?", ["907"])):
+                after = [(text, reply) for text in later]
+                with self.subTest(asked=asked, later=later, reply=reply):
+                    self.assertEqual(model.open_turns([(asked, ""), *after]), after)
+                    group = [(f"[An] {text}", said) for text, said in after]
+                    self.assertEqual(model.open_turns([(f"[An] {asked}", ""), *group], "An"), group)
 
     def test_yes_still_answers_the_last_thing_the_bot_asked(self):
         """Bot hỏi lại "Sổ …?", người hỏi đáp "đúng", lượt đó hỏng: đáp "đúng" lần nữa vẫn chọn đúng sổ vừa được hỏi."""

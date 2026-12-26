@@ -44,7 +44,6 @@ from . import (
     nghi,
     nguon_dan,
     phieu_nhap,
-    ten_khach,
     tools,
     tra_truoc,
     verify,
@@ -225,33 +224,18 @@ def books_said(footer: str) -> str:
 
 
 def open_turns(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[tuple[str, str]]:
-    """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác (bot chỉ hỏi lại sổ nào thì chưa
-    phải đáp: `_asks_back`) hay đã gõ sang khách khác (`_moved_on`), hay nó của người khác trong nhóm (`asker`: tên người đang hỏi). Lượt đang được trích
-    (`FOLLOW_MARK`) tính là của người đang hỏi. `BookGate` dùng cùng danh sách này: khách của câu hỏng đã bỏ thì model tìm lại là bot hỏi lại."""
-    kept, waiting, later = [], True, []
+    """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác, hay nó của người khác trong
+    nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi.
+
+    Bot chỉ hỏi lại sổ nào cũng là đã đáp, dù khi đó quên tháng đang hỏi: thử giữ câu hỏng chờ tiếp (PR 1195, 26/12/2026) thì người hỏi gõ sang khách khác rồi
+    chọn "chuối" là bot đọc nợ của khách cũ, và so chữ để biết đã đổi khách thì không đủ chắc ("Kiệt" nằm trong "Tuấn Kiệt")."""
+    kept, waiting = [], True
     for asked, said in reversed(history):
         mine = asker is None or asked.startswith(f"[{asker}] ") or asked.endswith(FOLLOW_MARK)
-        if said or (mine and waiting and not any(_moved_on(asked, turn) for turn in later)):
+        if said or (mine and waiting):
             kept.append((asked, said))
-        later += [asked] if mine else []
-        waiting = waiting and not (said and mine and not _asks_back(said))
+        waiting = waiting and not (said and mine)
     return kept[::-1]
-
-
-def _moved_on(asked: str, later: str) -> bool:
-    """Câu sau nói khách khác câu trước: phần chỉ khách (`own_words`) của câu này không gồm hết câu kia. "907 tháng 10?" rồi "907", "907 hợp", "tháng 11", "chuối" thì
-    vẫn là khách đó. Không chắc thì coi là khách khác: quên tháng đang hỏi vẫn hơn đọc nợ của khách cũ."""
-    first, second = (ten_khach.own_words(re.sub(r"^\[[^\]]*\] ", "", text.removesuffix(FOLLOW_MARK))) for text in (asked, later))
-    return not (first <= second or second <= first)
-
-
-ASKS_BACK = re.compile(r"sổ (?:khớp|gần giống)|(?:sổ|khách) nào\s*[:?？]|tên đầy đủ|[?？]\s*$", re.IGNORECASE)
-
-
-def _asks_back(said: str) -> bool:
-    """Bot chưa đáp mà hỏi lại khách nào: không số tiền, và kết bằng dấu hỏi (đã tra sổ nào thì sau câu còn dòng `BOOK_MARK`), "2 sổ khớp", "chọn sổ nào:"
-    rồi liệt kê, hay xin tên đầy đủ. Câu hỏng trước nó còn chờ, trừ khi đã gõ sang khách khác (`_moved_on`)."""
-    return not verify.amounts(said) and ASKS_BACK.search(said) is not None
 
 
 def said_in_turn(result: Answer) -> str | None:

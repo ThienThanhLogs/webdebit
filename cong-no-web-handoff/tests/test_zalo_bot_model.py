@@ -155,7 +155,7 @@ class AnswererTests(unittest.TestCase):
 
     def test_a_customer_left_behind_is_asked_again_not_answered(self):
         """Khách A hỏng → "khách B" → bot hỏi sổ nào → "chuối": model tìm nhầm lại khách A thì phải hỏi lại, không đọc nợ khách A."""
-        which = "Có 2 sổ khớp, chọn sổ nào:"
+        which = "Có 2 sổ khớp. Sổ nào?"
         for before, who, outcome in ((("khách B", which), None, "not_sure"), (("khách A", which), None, "answered"),
                                      (("[An] khách B", which), "An", "not_sure"), (("[Bình] khách B", which), "An", "answered")):   # người khác hỏi xen vào thì không tính
             asked = f"[{who}] khách A tháng 10 nợ?" if who else "khách A tháng 10 nợ?"
@@ -167,7 +167,7 @@ class AnswererTests(unittest.TestCase):
             with self.subTest(before=before):
                 self.assertEqual(out.outcome, outcome)
                 self.assertEqual("350.000.000" in out.text, outcome == "answered")
-                self.assertEqual(model.UNANSWERED in client.requests[0]["messages"][0]["content"], outcome == "answered")   # đã sang khách B thì câu tháng 10 thôi chờ
+                self.assertEqual(model.UNANSWERED in client.requests[0]["messages"][0]["content"], (who, before[0]) == ("An", "[Bình] khách B"))
 
     def test_typed_number_is_sent_back_once_then_fixed(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách nợ 351.000.000 đ."), final("Khách nợ {t1.no_vnd}."))
