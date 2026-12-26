@@ -130,6 +130,8 @@ class AnswererTests(unittest.TestCase):
         ask, look = "951 chuoi còn nợ bao nhiêu", tool_use(("tim_khach", {"ten": "951 chuoi"}), ("danh_sach_khach", {"toi_da": 1}))
         out = self.answer(FakeClient(look, final('Không có sổ nào khớp "951 chuối".')), ask)
         self.assertEqual((out.outcome, out.body, out.problems), ("answered", 'Không có sổ nào khớp "951 chuối".', []))
+        added = FakeClient(tool_use(("tim_khach", {"ten": "sổ 951"})), final('Không có sổ nào khớp "951".'))   # model thêm chữ "sổ"
+        self.assertEqual(self.answer(added, "951 dua 50tr chua").outcome, "answered")
         other = '"951 chuối" còn nợ {t2.khach.0.no_vnd}.'
         client = FakeClient(look, final(other), final(other))
         self.assertEqual(self.answer(client, ask).outcome, "not_sure")
@@ -141,6 +143,14 @@ class AnswererTests(unittest.TestCase):
                                   link_base="https://web.example", clock=lambda: NOW)
         for history, waits in (([("khách A nợ?", ""), ("khách B nợ?", "đáp")], False), ([("khách B nợ?", "đáp"), ("khách A nợ?", "")], True)):
             answerer.answer(ADMIN, "tháng trước thì sao", history)
+            self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
+
+    def test_in_a_group_only_the_askers_own_failed_question_waits(self):
+        client = FakeClient(final("Bạn hỏi khách nào?"), final("Bạn hỏi khách nào?"))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                  link_base="https://web.example", clock=lambda: NOW)
+        for who, waits in (("An", True), ("Bình", False)):
+            answerer.answer(ADMIN, "tháng trước thì sao", [("[An] khách A nợ?", "")], who=who)
             self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
 
     def test_typed_number_is_sent_back_once_then_fixed(self):

@@ -224,15 +224,20 @@ def books_said(footer: str) -> str:
 
 
 def open_turns(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[tuple[str, str]]:
-    """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác, hay nó của người khác trong
-    nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi."""
+    """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác (bot chỉ hỏi lại sổ nào thì chưa
+    phải đáp: `_asks_back`), hay nó của người khác trong nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi."""
     kept, waiting = [], True
     for asked, said in reversed(history):
         mine = asker is None or asked.startswith(f"[{asker}] ") or asked.endswith(FOLLOW_MARK)
         if said or (mine and waiting):
             kept.append((asked, said))
-        waiting = waiting and not (said and mine)
+        waiting = waiting and not (said and mine and not _asks_back(said))
     return kept[::-1]
+
+
+def _asks_back(said: str) -> bool:
+    """Bot chưa đáp mà hỏi lại khách nào: không số tiền, kết bằng dấu hỏi (đã tra sổ nào thì sau câu còn dòng `BOOK_MARK`) hay xin tên đầy đủ."""
+    return not verify.amounts(said) and re.search(r"[?？]\s*$|tên đầy đủ", said) is not None
 
 
 def said_in_turn(result: Answer) -> str | None:

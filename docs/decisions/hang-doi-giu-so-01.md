@@ -54,6 +54,13 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   hiện ngày đang có trong sổ, không phải ngày lúc mở ô: người khác có thể vừa đổi, sửa tiếp trên ngày cũ là ghi đè ngày của họ.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
   "Vẫn lưu đè" ([`SUA-PHIEU-01`](sua-phieu-01.md)), hàng đợi không chặn thêm.
+- Nút Hoàn tác chuyển tháng mang tên dòng và tháng cũ của nó, không mang số thứ tự. Sổ hoãn vẽ lúc đang gõ dở thì nút cũ còn trên màn trong khi danh
+  sách dòng vừa chuyển đã đổi: theo số thứ tự thì Hoàn tác chuyến này lại đưa chuyến khác về (thẻ v394, sửa 26/12/2026). Dòng đã đổi ngày thêm lần
+  nữa thì nút không làm gì và nói ra.
+- Nút và khung khác Sheet cũng vậy: mang tên dòng trong sổ và dòng Sheet, không mang số thứ tự (thẻ v398, sửa 26/12/2026). Trước đó một người làm một
+  mình cũng gặp: xử lý xong chuyến trên rồi gõ giá ô khác, bấm Lấy Sheet ở khung chuyến dưới thì ngày của chuyến kế nó bị đổi. Khung nhớ chữ
+  đang hiện; lúc bấm chọn mà Sheet đã ghi khác đi, hoặc dòng đã hết khác, thì không gửi gì, câu báo nói tên chuyến. Còn hở: đồng nghiệp vừa đổi chữ
+  bên Web lúc khung đang mở thì lựa chọn có khi vẫn đi (đúng chuyến), vì lượt đọc ngay sau khi lưu không kèm danh sách khác Sheet mới.
 - Chuyến vừa đổi ngày sang tháng khác mà người dùng đang gõ ô khác thì màn không nhảy sang tháng kia; dòng mờ ở tháng cũ có nút Xem.
 
 ## Lý do
