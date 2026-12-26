@@ -6134,21 +6134,22 @@ globalThis.SoKhachV7AskPrice = (() => {
       input.addEventListener('input', () => { typed = true; });
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
-      // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn. Trả lời như câu hỏi
-      // về giá và ngày phiếu (PHIEU-ROI-O-01): tiêu điểm ở Giữ ngày cũ, vì Enter lần nữa ở bảng này là nhịp mở ô hàng dưới.
-      function askMove(value, before) {
+      // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn (PHIEU-ROI-O-01). Lưu bằng
+      // Enter (down) thì tiêu điểm ở Giữ ngày cũ, vì Enter lần nữa ở bảng này là nhịp mở ô hàng dưới. Rời ô bằng Tab hay chuột thì con trỏ đã
+      // ở ô khác: để yên đó, vì số gõ tiếp là của ô ấy.
+      function askMove(value, before, down) {
         state = 'asking';
         const asked = input.value, to = monthKey(value);
         const what = `${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}`;
-        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
+        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}"><span role="alert">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}?</span> <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
         askRow = td.closest('tr').nextElementSibling;
         const no = askRow.querySelector('.move-no');
         // settle: ở màn 1280px nút Chuyển hiện đè ô đơn giá hàng dưới, chỗ bấm tiếp ngay sau Enter.
         window.SoKhachV7AskPrice.answers(askRow, { no, yes: askRow.querySelector('.move-yes'), settle: 500,
           back: again => { if (again || state !== 'asking') return; restore(); td.focus(); },
           // Ctrl+Z vẫn đổi được ô khi đang hỏi: chỉ chuyển đúng ngày đã hỏi, chữ khác thì xét lại từ đầu.
-          agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); } });
-        no.focus();
+          agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); askRow?.querySelector('.move-no').focus(); } });
+        if (down) no.focus();
       }
       // down: lưu bằng Enter thì xong tiêu điểm xuống ô cùng cột ở hàng dưới (SO-GON-04, L5); Tab/rời ô thì tiêu điểm đã đi.
       const save = async (confirmedMove = false, down = false) => {
@@ -6163,7 +6164,7 @@ globalThis.SoKhachV7AskPrice = (() => {
           state = 'editing';
         }
         const before = findRow(kind, id);
-        if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before); return; }
+        if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before, down); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
         const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
@@ -7024,7 +7025,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       cell.classList.add('is-saving');
     }
 
-    function save() {
+    function save(enter = false) {
       if (state !== 'editing') return;
       if (input.value.trim() === start.trim()) { close(); return; }
       error.textContent = '';
@@ -7032,7 +7033,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       try { value = field === 'date' ? readDay(input.value) : field === 'method' ? input.value : receiptReference(old, input.value); }
       catch (problem) { error.textContent = problem.message; return; }
       if (value === old) { close(); return; }
-      if (field === 'date' && monthKey(value) !== monthKey(old)) { askMonth(value); return; }
+      if (field === 'date' && monthKey(value) !== monthKey(old)) { askMonth(value, enter); return; }
       if (pair) { api.track(saveAndWait(value)); return; }
       // Vá đúng phiếu này. Ngày tới đây vẫn trong tháng cũ nên tiền từng tháng không đổi.
       const patch = data => ({ ...data, receipts: data.receipts.map(row => (row.pid === pid ? { ...row, [field]: value || null } : row)) });
@@ -7043,13 +7044,14 @@ globalThis.SoKhachV7AskPrice = (() => {
       done.then(outcome => { if (outcome?.status === 'saved' && outcome.result?.duplicate_reference) showNotice('Đã lưu. Ghi chú trùng với phiếu khác trong sổ.'); });
     }
 
-    // Phiếu nằm ở tháng của ngày thu (DA-THU-01), nên gõ nhầm tháng là tiền sang tháng khác. Hỏi, không chặn; tiêu điểm ở nút giữ nguyên.
-    function askMonth(value) {
+    // Phiếu nằm ở tháng của ngày thu (DA-THU-01), nên gõ nhầm tháng là tiền sang tháng khác. Hỏi, không chặn. Lưu bằng Enter thì tiêu điểm ở nút giữ
+    // nguyên; rời ô bằng Tab hay chuột thì con trỏ đã ở ô khác, để yên đó: số gõ tiếp là của ô ấy.
+    function askMonth(value, enter) {
       state = 'asking';
       const asked = api.refusals();
       const to = `tháng ${monthLabel(monthKey(value))}`, list = cell.closest('tbody');
       list.insertAdjacentHTML('afterend', `<tbody class="pay-asking"><tr class="move-ask"><td colspan="${spanOf(cell.closest('tr'))}">`
-        + `Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}? `
+        + `<span role="alert">Ngày ${escape(dateText(value))} thuộc ${to}. Chuyển ${escape(what)} sang ${to}${pair ? ' ở cả hai sổ' : ''}?</span> `
         + `<button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang ${to}</button></td></tr></tbody>`);
       ask = Object.assign(list.nextElementSibling, { askedCell: cell });   // sổ vẽ lại thì dời cả ô lẫn câu hỏi sang bảng mới
       const no = ask.querySelector('.move-no');
@@ -7057,7 +7059,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       window.SoKhachV7AskPrice.answers(ask, { no, yes: ask.querySelector('.move-yes'),
         back: again => { if (again || state !== 'asking') return; close(); cell.focus(); },
         agree: () => { ask.remove(); ask = null; api.track(saveAndWait(value, asked)); } });
-      no.focus();
+      if (enter) no.focus();
     }
 
     // Lệnh chờ máy chủ: sang tháng khác (dời dòng, đổi tiền tháng) và ngày cấn trừ (ghi cả hai sổ). Ô giữ chữ đã gõ tới khi có kết quả.
@@ -7114,7 +7116,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (event.key !== 'Escape' && event.key !== 'Enter') return;
       event.preventDefault(); event.stopPropagation();
       // Lệnh đã đi mà đóng ô với ngày cũ là giấu một lần chuyển tiền: ô ở lại tới khi có kết quả.
-      if (event.key !== 'Escape') save(); else if (state === 'sent') error.textContent = live.sent; else close();
+      if (event.key !== 'Escape') save(true); else if (state === 'sent') error.textContent = live.sent; else close();
       if (state === 'done') cell.focus();
     });
     input.addEventListener('blur', () => { if (document.hasFocus()) save(); });

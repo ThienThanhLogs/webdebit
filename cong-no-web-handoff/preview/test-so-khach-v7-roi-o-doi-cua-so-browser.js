@@ -277,21 +277,40 @@ const MOVED = {
   'ngày cấn trừ': { pid: 'PH-003', what: 'khoản cấn trừ 7.000.000 đ', both: ' ở cả hai sổ', old: '13/09/2026', sent: ['offsets/date', { offset_pair_id: 9, date: '2026-08-11' }], done: /Đã đổi ngày cấn trừ PH-003 sang 11\/08\/2026/ },
 };
 const question = page => page.locator('.pay-list .move-ask');
+// Chỉ Enter đưa con trỏ tới Giữ ngày cũ. Rời ô bằng Tab hay chuột thì con trỏ ở yên chỗ người dùng vừa tới: số gõ tiếp là của chỗ đó (thẻ v411).
+const standing = page => page.evaluate(() => {
+  const el = document.activeElement;
+  return el === document.body ? 'không ô nào' : el.matches('.move-no') ? 'Giữ ngày cũ' : el.closest('.pay-row') ? 'ô kế của phiếu'
+    : el.closest('td[data-trip]') ? 'ô giá' : el.matches('.month-chip') ? 'viên tháng' : el.className;
+});
+const STANDS = { Enter: 'Giữ ngày cũ', Tab: 'ô kế của phiếu', 'bấm chỗ trống': 'không ô nào', 'bấm ô giá của chuyến': 'ô giá', 'bấm sang tháng khác': 'viên tháng' };
 for (const [name, { pid, what, both, old, sent: want, done }] of Object.entries(MOVED)) {
   const moveTo8 = page => edit(page, { pid, field: 'date', text: '11/08/2026' });
   const LEAVES = { ...LEAVE, Enter: page => page.keyboard.press('Enter') };
-  for (const way of ['Enter', 'Tab', 'bấm chỗ trống', 'bấm ô giá của chuyến', 'bấm sang tháng khác']) {
-    test(`${name} sang tháng khác rồi ${way}: hỏi trước, chưa gửi gì, tiêu điểm ở nút giữ ngày cũ`, async () => withPage(async ({ page, world }) => {
+  for (const [way, stands] of Object.entries(STANDS)) {
+    test(`${name} sang tháng khác rồi ${way}: hỏi trước, chưa gửi gì, con trỏ ở: ${stands}`, async () => withPage(async ({ page, world }) => {
       await moveTo8(page);
       await LEAVES[way](page);
       await settled(page);
       assert.equal((await question(page).innerText()).replace(/\s+/g, ' ').trim(),
         `Ngày 11/08/2026 thuộc tháng 8/2026. Chuyển ${what} sang tháng 8/2026${both}? Giữ ngày cũ (${old}) Chuyển sang tháng 8/2026`);
       assert.deepEqual(sent(world), []);
-      assert.equal(await page.evaluate(() => document.activeElement.className), 'move-no');
+      assert.equal(await standing(page), stands);
       assert.equal(await receipt(page, pid, 'date').locator('.saved-receipt-input').inputValue(), '11/08/2026');
     }));
   }
+  test(`${name} sang tháng khác rồi bấm ô giá của chuyến, gõ giá: giá được ghi; câu hỏi và ngày đã gõ còn nguyên, trả lời sau vẫn được`, async () => withPage(async ({ page, world }) => {
+    await moveTo8(page);
+    await LEAVE['bấm ô giá của chuyến'](page);
+    await page.keyboard.type('72000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    assert.deepEqual(sent(world), [['trips/price', { trip_id: 11, unit_price_vnd: '72000000', other_fee_vnd: null }]]);
+    assert.deepEqual([await question(page).count(), await receipt(page, pid, 'date').locator('.saved-receipt-input').inputValue()], [1, '11/08/2026']);
+    await question(page).locator('.move-yes').click();
+    await settled(page);
+    assert.deepEqual(sent(world).at(-1), want);
+  }));
   for (const [way, act] of [['Giữ ngày cũ', page => question(page).locator('.move-no').click()], ['Esc', page => page.keyboard.press('Escape')],
     ['Enter lần nữa theo đà', page => page.keyboard.press('Enter')]]) {
     test(`${name} sang tháng khác, trả lời ${way}: ngày cũ còn nguyên, không gửi lệnh`, async () => withPage(async ({ page, world }) => {
@@ -356,7 +375,7 @@ test('rời ô ngày bằng chuột, bấm lại đúng chỗ đó: không phả
 }));
 test('đang hỏi đổi tháng, gõ phím theo đà: Tab, chữ đều ở nút giữ ngày cũ; phải → rồi Enter mới chuyển', async () => withPage(async ({ page, world }) => {
   await edit(page, { pid: 'PH-001', field: 'date', text: '11/08/2026' });
-  for (const key of ['Tab', 'Tab', 'Tab', '5', 'Shift+Tab']) await page.keyboard.press(key);
+  for (const key of ['Enter', 'Tab', 'Tab', '5', 'Shift+Tab']) await page.keyboard.press(key);
   assert.equal(await page.evaluate(() => document.activeElement.className), 'move-no');
   assert.deepEqual(sent(world), []);
   await page.keyboard.press('ArrowRight');
