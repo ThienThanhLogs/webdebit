@@ -6,7 +6,7 @@
 (window.SoKhachV7LiveParts ??= {}).price = ctx => {
   'use strict';
   const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, showNotice } = ctx;
-  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, movesPlace, fillsDen, placeNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
+  const { keyOf, lookalike, tableChanges, ttForNobody, addDays, spansOf, isoOf, byDate, labelOf, stateAt, pasteNames } = SoKhachV7SoBangGia;   // phần thuần: so-khach-v7-so-bang-gia.js
   const TIER = { khach: 'giá khách', tt: 'giá TT' }, COLS = { kho: 'nơi đi', den: 'nơi đến', ...TIER };
   let status = null;            // GET /api/v7/price-table/status của phiên bản sổ đang vẽ
   let loadedVersion = null;
@@ -557,7 +557,7 @@
     if (ui.ask) html = `${say(ui.ask.text, 'ask', 'alert')}<button type="button" class="price-stay">Ở lại</button><button type="button" class="price-discard primary">Bỏ</button>`;
     else {
       const first = errors.list[0];
-      if (first && !bar?.refused) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
+      if (first && !bar?.ahead) html = `${say(`${first.text}${errors.size > 1 ? ` (và ${errors.size - 1} lỗi khác)` : ''}`, 'bad', 'alert')}<button type="button" class="pm-goto">Sửa</button>`;
       else if (bar) html = say(bar.text, bar.kind, bar.kind === 'bad' ? 'alert' : 'status');
       else if (draft || n) html = say(draft ? 'Chưa lưu' : `${ui.before.periods.length ? 'Đổi ' : ''}${n} giá`, '');
       if (ui.screen !== 'view' || draft) html += `${html ? '' : '<span class="price-dirty"></span>'}<button type="button" class="price-back">Hủy</button><button type="button" class="price-table-save primary">Tiếp tục</button>`;
@@ -566,7 +566,7 @@
     foot.hidden = !html;
     if (foot.shown !== html) { foot.innerHTML = html; foot.shown = html; }   // không đổi thì để nguyên, kẻo mất nút đang bấm
   }
-  const setBar = (kind, text, refused = false) => { bar = { kind, text, refused }; renderFoot(); };   // refused: vừa dán mà không dán gì, nói trước lỗi có sẵn trong bảng
+  const setBar = (kind, text, ahead = false) => { bar = { kind, text, ahead }; renderFoot(); };   // ahead: nói trước lỗi có sẵn trong bảng (vừa dán mà không dán gì, hay còn nơi giữ giá ở dưới)
   // Đang gõ: cập nhật màu ô, "Tăng/Giảm …", ô ngày và chân khung tại chỗ, không vẽ lại ô nhập.
   function updateGrid() {
     const errors = check();
@@ -696,7 +696,7 @@
     form.periods.push(period);
     return period;
   }
-  const splitLines = text => String(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(line => line.split('\t').map(cell => cell.trim()));
+  const splitLines = (text, end = /[\r\n]+$/) => String(text).replace(end, '').replace(/\r\n?/g, '\n').split('\n').map(line => line.split('\t').map(cell => cell.trim()));
   // Vùng Sheet phẳng (Từ · Đến · Nơi đi · [Nơi đến] · Giá khách · Giá TT, cột shipper sau một cột trống) → gộp vào ma trận:
   // cùng (Từ, Đến) là một đợt, cùng (Nơi đi, Nơi đến) là một hàng; ô cùng đợt cùng hàng bị thay.
   const looksFlat = text => splitLines(text).some(cells => cells.length >= 5 || isoOf(cells[0]));
@@ -728,44 +728,39 @@
     showView();
   }
   // Dán một khối từ ô đang đứng sang phải và xuống dưới, theo đúng các ô đang hiện; rộng hơn số cột đang hiện thì không dán gì.
-  // Giá thuộc về nơi đứng cạnh nó: dán tên chỉ dời cả hàng vào đúng thứ tự dán (placeNames). Ngoại lệ duy nhất, chỉ một lần: cột giá dán riêng lên nơi
-  // máy điền sẵn hay đã lưu (form.laid), hoặc giá ở hàng chưa có tên, thì dán tên đè lên là giá sang tên mới theo từng dòng, nơi cũ lấy lại giá trước đó.
+  // Luật giá của ai khi dán tên: pasteNames. form.laid: giá trước đó của ô vừa được dán giá riêng.
   function fillBlock(el, text) {
     const fields = ['kho', ...(ui.den ? ['den'] : []), ...ui.tiers], at = fields.indexOf(el.dataset.tier ?? el.dataset.f), byName = !TIERS.includes(fields[at]);
-    const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), all = splitLines(text);
+    const start = form.rows.findIndex(row => row.uid === Number(el.dataset.row)), period = current(), all = splitLines(text, /\r\n$/);   // Excel kết thúc vùng chép bằng CRLF, Google Sheet thì không
     const wide = Math.max(...all.map(cells => cells.length)), key = (row, tier) => `${cellKey(row, period)}|${tier}`;
     if (wide > fields.length - at) { setBar('bad', `Chưa dán: vùng chép có ${wide} cột, từ ô này chỉ còn ${fields.length - at} cột`, true); return; }
-    const lines = all.slice(0, all.findLastIndex(cells => cells.some(Boolean)) + 1);   // ô trống sau dòng cuối là chép dư: không xóa giá đang có
+    // Ô trống sau dòng cuối là chép dư: không xóa giá đang có. Riêng cột Nơi đến, ở hàng người tự đưa vào thì ô trống nghĩa là nơi đó không có nơi đến.
+    const blankDen = k => wide === 1 && fields[at] === 'den' && form.rows[start + k]?.own;
+    const lines = all.slice(0, all.findLastIndex((cells, k) => cells.some(Boolean) || blankDen(k)) + 1);
     if (!lines.length) return;
     const parts = lines.map(cells => Object.fromEntries(cells.map((cell, c) => [fields[at + c], cell])));
     const saved = row => ui.before.rows.some(was => was.uid === row.uid);
-    let block = form.rows.slice(start, start + parts.length), left = '';
+    let block = form.rows.slice(start, start + parts.length), left = '', stay = [];
     if (byName) {
-      // Nơi đã lưu vừa được dán giá riêng mà cột tên đẩy nó sang dòng khác: không biết giá là của tên đang thấy hay tên sắp dán, nên không dán gì.
-      const unsure = TIERS.findLast(tier => !parts.some(part => part[tier]) && form.rows.some(row => saved(row) && form.laid.has(key(row, tier)) && movesPlace(form.rows, start, parts, row)));
-      if (unsure) { setBar('bad', `Chưa dán: không rõ giá vừa dán là của nơi nào. Chép đủ các cột ${fields.slice(0, fields.indexOf(unsure) + 1 || fields.length).map(name => COLS[name]).join(', ')}, dán cùng một lần`, true); return; }
-      const laid = block.flatMap((row, k) => TIERS.filter(tier => form.laid.has(key(row, tier)) || ((!keyOf(row.kho) || fillsDen(form.rows.slice(start, start + parts.length), parts, k, saved)) && String(cellOf(row, period)[tier]).trim()))
-        .map(tier => ({ row, k, tier, value: cellOf(row, period)[tier] })));
-      for (const { row, tier } of laid) { setCell(row, period, tier, form.laid.get(key(row, tier)) ?? ''); form.laid.delete(key(row, tier)); }
-      // Nơi ở chỗ khác đang có giá chưa lưu mà dòng này cũng mang giá: để thành hai hàng cho người dùng thấy, không đè mất giá nào.
-      const clash = (row, k) => laid.some(item => item.k === k && !parts[k][item.tier] && editedCell(row, period, item.tier) && String(cellOf(row, period)[item.tier]).trim());
-      const placed = placeNames(form.rows, start, parts, { make: newRow, saved, clash, keep: row => row.hint || form.periods.some(item => hasPrice(cellOf(row, item))) });
+      const unsaved = (row, tier) => editedCell(row, period, tier) && String(cellOf(row, period)[tier]).trim();
+      const placed = pasteNames(form.rows, start, parts, { tiers: TIERS, showDen: ui.den, saved, make: newRow, laid: form.laid, key, keep: row => row.hint || form.periods.some(item => hasPrice(cellOf(row, item))),
+        get: (row, tier) => cellOf(row, period)[tier], set: (row, tier, value) => setCell(row, period, tier, value), unsaved });
+      if (placed.unsure) { setBar('bad', `Chưa dán: không rõ giá vừa dán là của nơi nào. Chép đủ các cột ${fields.slice(0, fields.indexOf(placed.unsure) + 1 || fields.length).map(name => COLS[name]).join(', ')}, dán cùng một lần`, true); return; }
       ({ block, rows: form.rows } = placed);
-      for (const row of block) for (const tier of TIERS) form.laid.delete(key(row, tier));   // đã dán tên: giá là của nơi đó
-      for (const { k, tier, value } of laid) setCell(block[k], period, tier, value);
-      if (placed.stay.length) left = `. Còn ${placed.stay.map(row => keyOf(row.kho)).join(', ')} ở dưới vì đã có giá`;
+      stay = placed.pushed.filter(row => TIERS.some(tier => unsaved(row, tier)));
+      if (stay.length) left = `. Còn ${stay.map(row => `${keyOf(row.kho)}${keyOf(row.den) && ` → ${keyOf(row.den)}`}`).join(', ')} ở dưới vì đã có giá`;
     } else {
       const end = block.findIndex(row => block[0].own && !row.own);   // cột giá dán cho các nơi người tự đưa vào thì không tràn sang nơi khác
       const more = lines.length - (end < 0 ? block.length : end);
       if (more) left = `, thừa ${more} dòng vì ${end < 0 ? 'hết nơi đi' : 'các nơi ở dưới không có trong cột nơi đi vừa dán'}`;
       if (end >= 0) block = block.slice(0, end);
       const pasted = TIERS.filter(tier => parts.some(part => tier in part));
-      for (const row of block.filter(item => !item.own && !item.named && (item.hint || saved(item)))) for (const tier of pasted) if (!form.laid.has(key(row, tier))) form.laid.set(key(row, tier), cellOf(row, period)[tier]);
+      for (const row of block.filter(item => !item.named && (saved(item) || (item.hint && !item.own)))) for (const tier of pasted) if (!form.laid.has(key(row, tier))) form.laid.set(key(row, tier), cellOf(row, period)[tier]);
     }
     block.forEach((row, k) => { for (const tier of ui.tiers) if (tier in parts[k]) setCell(row, period, tier, priceTidy(parts[k][tier])); });
     rerender();
     if (byName) focusInput(`input[data-row="${block[0].uid}"]`);
-    setBar(left ? 'bad' : 'ok', `Đã dán ${block.length} dòng${left}`);
+    setBar(left ? 'bad' : 'ok', `Đã dán ${block.length} dòng${left}`, stay.length > 0);
   }
   // Ngày của đợt. Đang gõ dở thì chưa báo sai; rời ô hay Enter mới báo. Giá mới: các đợt còn dùng kết thúc ngày liền trước,
   // ngày chưa dùng được thì chúng vẫn để còn dùng.
@@ -925,7 +920,7 @@
     const el = event.target, text = event.clipboardData?.getData('text/plain') ?? '';
     if (!form || loading || failed || review) return;
     if (el.matches?.('.pm-paste') || (ui.screen !== 'ships' && /[\t\n]/.test(text.trim()) && looksFlat(text))) { event.preventDefault(); importFlat(text); return; }
-    if (!/[\t\n]/.test(text.replace(el.dataset?.tier ? /\r?\n$/ : /[\r\n]+$/, ''))) return;   // một ô thì trình duyệt tự dán; dòng đầu trống vẫn là cả cột, cắt đi thì giá nhảy lên nơi đầu
+    if (!/[\t\n]/.test(text.replace(el.dataset?.tier ? /\r?\n$/ : el.dataset?.f === 'den' ? /\r\n$/ : /[\r\n]+$/, ''))) return;   // một ô thì trình duyệt tự dán; dòng đầu trống vẫn là cả cột, cắt đi thì giá nhảy lên nơi đầu
     if (el.dataset?.tier || el.dataset?.f) { event.preventDefault(); fillBlock(el, text); }
     else if (el.id === 'pm-ship-new') {
       event.preventDefault();
