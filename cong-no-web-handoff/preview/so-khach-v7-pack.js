@@ -1531,6 +1531,73 @@ const SoKhachV7ThuTu = (() => {
 if (typeof module !== 'undefined') module.exports = SoKhachV7ThuTu;
 ;
 // @ts-check
+/* Luật đơn giá lạ (GIA-DON-VI-01 sửa đổi 26/12/2026, specs/v7-gia-la-cho-o.md): gõ thiếu hay thừa một số 0 thì giá lệch hẳn so với các giá
+   khác của sổ. Chung cho ô giá và khung dán cột giá ở Sổ khách, và Việc cần làm. Chỉ để hỏi lại: máy không tự sửa, máy chủ không chặn.
+   Hàm thuần: nhận bản sổ của GET /api/v7/ledger, không đụng trang. */
+const SoKhachV7GiaLa = (() => {
+  'use strict';
+  const Fmt = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+  // Khoảng cố định cho một chuyến, dùng cả khi sổ chưa có giá nào để so: ngoài đó thường là nhầm đơn vị (gõ "45" ở ô tính bằng đồng).
+  const LOW = 1000000n, HIGH = 1000000000n;
+  // Giá mốc: giá trong 90 ngày tới ngày chuyến. Đo 26/12/2026 trên các giá đã có: cửa sổ này bắt nhiều lần thiếu số 0 nhất.
+  const TIMES = 5n, DAYS = 90;
+  /** small, large: ngoài khoảng cố định. low, high: lệch từ 5 lần so với mọi giá mốc của sổ. @typedef {'small' | 'large' | 'low' | 'high'} Odd */
+
+  /** @param {bigint | number | string} value @returns {bigint} */
+  function vnd(value) {
+    if (typeof value === 'bigint') return value;
+    if (!/^\d+$/.test(String(value))) throw new Error('Invalid VND amount');
+    return BigInt(value);
+  }
+  const isDay = (/** @type {any} */ text) => /^\d{4}-\d\d-\d\d$/.test(String(text ?? ''));
+  /** Ngày và giá đang có trong sổ: dòng sổ gốc theo số đã sửa trên web, dòng chỉ đọc theo cột Sheet đã đọc. @param {'trip' | 'legacy'} kind @param {any} row */
+  const now = (kind, row) => (kind === 'trip' ? { day: row.event_date, price: row.unit_price_vnd }
+    : row.editable && row.current ? { day: row.current.event_date, price: row.current.unit_price_vnd } : { day: row.display?.date, price: row.display?.unit_price });
+
+  /** Giá mốc thấp nhất và cao nhất cho một chuyến ("trip", mã) hay dòng sổ gốc ("legacy", mã): giá lớn hơn 0 của các dòng khác đang được tính
+   * tiền trong 90 ngày tới ngày của dòng đó. null khi dòng chưa có ngày hay chưa có giá nào để so.
+   * @param {any} ledger @param {'trip' | 'legacy'} kind @param {number | string} id @returns {{ low: bigint, high: bigint } | null} */
+  function marksFor(ledger, kind, id) {
+    const trips = ledger?.trips ?? [], legacy = ledger?.legacy_rows ?? [];
+    const own = (kind === 'trip' ? trips : legacy).find((/** @type {any} */ row) => String(row.id) === String(id));
+    const to = own ? now(kind, own).day : null, at = isDay(to) ? Date.parse(to) : NaN;
+    if (Number.isNaN(at)) return null;
+    const from = new Date(at - DAYS * 864e5).toISOString().slice(0, 10);
+    /** @type {{ low: bigint, high: bigint } | null} */
+    let marks = null;
+    const add = (/** @type {'trip' | 'legacy'} */ of, /** @type {any} */ row) => {
+      const { day, price } = now(of, row);
+      if (row === own || !(day >= from && day <= to) || !isDay(day) || !/^\d+$/.test(String(price ?? ''))) return;
+      const amount = BigInt(price);
+      if (amount > 0n) marks = { low: !marks || amount < marks.low ? amount : marks.low, high: !marks || amount > marks.high ? amount : marks.high };
+    };
+    for (const row of trips) if (row.status === 'confirmed' && !row.deleted) add('trip', row);
+    for (const row of legacy) if (row.kind === 'trip' && !row.current?.deleted) add('legacy', row);
+    return marks;
+  }
+  /** Giá này lạ ở điểm nào; null khi không lạ. @param {bigint | number | string} value @param {{ low: bigint, high: bigint } | null} [marks] @returns {Odd | null} */
+  function odd(value, marks = null) {
+    const amount = vnd(value);
+    if (amount < LOW) return 'small';
+    if (amount > HIGH) return 'large';
+    if (!marks) return null;
+    return amount * TIMES <= marks.low ? 'low' : amount >= marks.high * TIMES ? 'high' : null;
+  }
+  /** Như odd, tự tìm giá mốc cho đúng dòng đang ghi giá.
+   * @param {any} ledger @param {'trip' | 'legacy'} kind @param {number | string} id @param {bigint | number | string} value */
+  const oddAt = (ledger, kind, id, value) => odd(value, marksFor(ledger, kind, id));
+
+  const money = (/** @type {bigint | number | string} */ value) => Fmt.money(vnd(value));
+  /** Câu hỏi cạnh ô ở Sổ khách. Số đang chờ mà không còn lạ (sổ có thêm giá mốc) thì chỉ nói là chưa ghi. @param {bigint | number | string} value @param {Odd | null} kind */
+  const question = (value, kind) => (kind ? `Giá ${kind === 'small' || kind === 'low' ? 'chỉ' : 'tới'} ${money(value)} đ?` : `Giá ${money(value)} đ chưa ghi.`);
+  // Lý do ở các bước xem lại (dán cột giá, Việc cần làm).
+  const REASONS = { small: 'dưới 1.000.000 đ: nghi sai đơn vị', large: 'trên 1 tỷ đ: nghi thừa số 0',
+    low: 'thấp hơn từ 5 lần so với giá khác của sổ: nghi thiếu số 0', high: 'cao hơn từ 5 lần so với giá khác của sổ: nghi thừa số 0' };
+  return { marksFor, odd, oddAt, question, REASONS };
+})();
+if (typeof module !== 'undefined') module.exports = SoKhachV7GiaLa;
+;
+// @ts-check
 /* Pure V7 customer ledger money model. Plans describe changes; caller applies them. */
 const SoKhachV7Model = (() => {
   function vnd(value, signed = false) {
@@ -1549,33 +1616,13 @@ const SoKhachV7Model = (() => {
     return vnd(digits);
   }
 
-  // Đơn giá chuyến hợp lý nằm trong [1.000.000 đ, 1 tỷ đ]. Ngoài khoảng đó thường là nhầm đơn vị (gõ "45" ở ô đồng thay vì triệu,
-  // hay "45000000" ở ô triệu): mọi đường nhập giá hỏi lại tại chỗ trước khi gửi. Chỉ là câu hỏi; máy chủ không đổi luật tiền.
-  const PRICE_LOW = 1000000n;
-  const PRICE_HIGH = 1000000000n;
-  /** "small" | "large" | null cho một đơn giá (BigInt hoặc chuỗi chữ số). */
-  function priceDoubt(value) {
-    const amount = typeof value === "bigint" ? value : vnd(String(value));
-    if (amount < PRICE_LOW) return "small";
-    return amount > PRICE_HIGH ? "large" : null;
-  }
-  /** Câu hỏi hiện tại ô: nêu số đã đọc ra đồng và gợi ý đơn vị đúng. */
-  function priceDoubtText(value) {
-    const kind = priceDoubt(value);
-    if (!kind) return "";
-    const shown = formatVnd(typeof value === "bigint" ? value : vnd(String(value)));
-    return kind === "small"
-      ? `${shown} đ là dưới 1.000.000 đ: có thể gõ thiếu đơn vị (ô này tính bằng đồng, 45 triệu gõ 45.000.000).`
-      : `${shown} đ là trên 1 tỷ đ một chuyến: có thể gõ thừa số 0.`;
-  }
-
   // Phiếu thu hợp lý từ 100.000 đ tới 1 tỷ đ (review #676 lần 2: khoản trả lẻ dưới 1 triệu là thật). Ngoài khoảng đó thường là
   // nhầm đơn vị ("50" thay vì 50 triệu) hay thừa số 0. Chỉ hỏi, máy chủ không chặn.
-  const RECEIPT_LOW = 100000n;
+  const RECEIPT_LOW = 100000n, RECEIPT_HIGH = 1000000000n;
   function receiptDoubt(value) {
     const amount = typeof value === "bigint" ? value : vnd(String(value));
     if (amount < RECEIPT_LOW) return "small";
-    return amount > PRICE_HIGH ? "large" : null;
+    return amount > RECEIPT_HIGH ? "large" : null;
   }
   function receiptDoubtText(value) {
     const kind = receiptDoubt(value);
@@ -1587,7 +1634,7 @@ const SoKhachV7Model = (() => {
   }
 
   // Phụ phí một loại của một chuyến hợp lý từ 10.000 đ tới 100 triệu đ (trị tuyệt đối). Ngoài khoảng đó thường là nhầm đơn vị
-  // ("1,5" triệu gõ "15", hay thừa số 0). Như priceDoubt: chỉ hỏi (dán lô ghi cờ ở dòng xem lại), máy chủ không chặn.
+  // ("1,5" triệu gõ "15", hay thừa số 0). Như đơn giá: chỉ hỏi (dán lô ghi cờ ở dòng xem lại), máy chủ không chặn.
   const FEE_LOW = 10000n;
   const FEE_HIGH = 100000000n;
   function feeDoubt(value) {
@@ -2597,8 +2644,9 @@ const SoKhachV7Model = (() => {
   // Kế hoạch ghi từ chữ đã đọc. `order`: khóa dòng của bảng tháng từ dòng đang đứng trở xuống ("trip-11", "legacy-21").
   // Chỉ ghi chuyến web đã duyệt, có container, sửa được (tháng mở), chưa có giá hoặc giá khác. Dòng sổ gốc, chờ kiểm, đã loại,
   // phí lẻ, tháng khóa, container không có hoặc trùng, dòng dán thừa: nêu lý do, không ghi. Nợ trước → sau cộng đúng tiền từng
-  // chuyến (đơn giá mới + phụ phí đang có, trừ Thành tiền đang tính).
+  // chuyến (đơn giá mới + phụ phí đang có, trừ Thành tiền đang tính). `doubt`: giá lạ, luật chung ở so-khach-v7-gia-la.js.
   function planPricePaste(parsed, snapshot, order = []) {
+    const { oddAt } = typeof SoKhachV7GiaLa !== "undefined" ? SoKhachV7GiaLa : require("./so-khach-v7-gia-la.js");
     const trips = (snapshot?.trips ?? []).filter(trip => !trip.deleted);
     const legacy = (snapshot?.legacy_rows ?? []).filter(row => row.kind !== "receipt");
     const byKey = key => {
@@ -2635,7 +2683,7 @@ const SoKhachV7Model = (() => {
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
         vat: !row.vat_skip && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)).price,
-        doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
+        doubt: oddAt(snapshot, "trip", row.id, pasted.priceVnd), overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
     const matched = items.filter(item => item.status === "write" || item.status === "same");
@@ -2801,7 +2849,7 @@ const SoKhachV7Model = (() => {
   // THEO-BOOKING-01: ô máy tự lấy theo Sheet (`machine_fields`) không phải việc của người. Còn ô nào khác thì dòng vẫn cần người.
   const sheetNeedsPerson = item => !item.machine_fields?.length || item.changed_fields.some(field => !item.machine_fields.includes(field));
 
-  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, BOOKING_FIELDS, sheetNeedsPerson, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, bookingLabel, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage, priceTableChange, planReceiptPreview, feeCells, feeColumnTotals, unitPriceTotal, vatAt, vatTaxes, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyPriceMissing, legacyShown, planPsFees, psOddText, psFeePreview, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
@@ -5831,7 +5879,7 @@ globalThis.SoKhachV7OpenAsks = options => {
   return { draw, note, wait: data => drawnAsking === data && list().length + openCells().length > 0 };
 };
 ;
-/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi model.priceDoubt.
+/* Sổ khách V7 bản live — câu hỏi "đơn giá này có đúng không" trong hộp nhỏ cạnh ô (GIA-DON-VI-01); so-khach-v7-edit-ui.js gọi khi giá lạ (so-khach-v7-gia-la.js).
  * Hỏi chứ không chặn, nhưng chỉ hành động cố ý mới là đồng ý. Người gõ cả hàng theo đà "giá, Tab, phí, Tab, phí, Enter" mà mắt nhìn chứng từ,
  * nên phím nào không phải câu trả lời cũng đưa về "Sửa lại". Muốn ghi: bấm chuột, hoặc phím → rồi Enter liền sau đó.
  * Cách trả lời đó (`answers`) dùng chung với câu hỏi chuyển phiếu (so-khach-v7-sua-phieu-ui.js), chuyển chuyến (so-khach-v7-edit-ui.js) sang tháng khác. */
@@ -5945,11 +5993,11 @@ globalThis.SoKhachV7AskPrice = (() => {
     // Lệnh giá gửi kèm phụ phí của chuyến. Phụ phí phải là số trong sổ lúc ghi, không phải số lúc mở ô hay lúc dán: câu hỏi giá
     // hoặc khung xem lại còn mở thì vẫn gõ được phụ phí cùng chuyến, gửi số cũ là trả phụ phí vừa gõ về số cũ (GIA-DON-VI-01).
     const tripNow = id => ctx.snapshot.trips.find(row => row.id === id);
-    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (model.priceDoubt): hỏi trong hộp nhỏ cạnh ô, trước khi gửi (so-khach-v7-hoi-gia.js).
+    // Đơn giá ngoài [1.000.000 đ, 1 tỷ đ] (so-khach-v7-gia-la.js): hỏi trong hộp nhỏ cạnh ô, trước khi gửi (so-khach-v7-hoi-gia.js).
     // Ô tính bằng đồng nhưng trang Việc cần làm nhập triệu: "45" ở đây là 45 đồng, không phải 45 triệu.
     // Hộp mở sang phải: dưới ô giá là câu hỏi, không phải nút "Vẫn ghi". Bấm sang ô giá hàng dưới mà hộp hiện che mất thì người ta bấm lại đúng chỗ đó.
     const askPrice = (cell, value, onYes, onNo) => window.SoKhachV7AskPrice(cell, { root, onYes, onNo,
-      question: escape(`Giá ${model.priceDoubt(value) === 'small' ? 'chỉ' : 'tới'} ${fmt(value)} đ?`), place: box => ctx.placeAtCell(box, box, cell, 8, true) });
+      question: escape(SoKhachV7GiaLa.question(value, SoKhachV7GiaLa.odd(value))), place: box => ctx.placeAtCell(box, box, cell, 8, true) });
     const shownValue = (field, value) => (value === null || value === undefined ? ''
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value));
     function savedInPlace(cell, text, money = cell.dataset?.field?.endsWith('_vnd')) {
@@ -5999,7 +6047,7 @@ globalThis.SoKhachV7AskPrice = (() => {
         const box = td.querySelector('.cell-error');
         let value;
         try { value = model.parseCellEdit(field, input.value, todayIso()); } catch (error) { box.textContent = error.message; return; }
-        if (field === 'unit_price_vnd' && value && !sure && model.priceDoubt(value)) {
+        if (field === 'unit_price_vnd' && value && !sure && SoKhachV7GiaLa.odd(value)) {
           state = 'asking';
           askPrice(td, value, () => { state = 'editing'; save(false, down, true); }, () => { state = 'editing'; input.focus(); input.select(); });
           return;
@@ -6135,7 +6183,7 @@ globalThis.SoKhachV7AskPrice = (() => {
           if (field === 'unit_price_vnd' && !sure) {
             let probe = null;
             try { probe = moneyText(input.value, true); } catch { /* chữ sai: nhánh dưới báo lỗi như cũ */ }
-            if (probe !== null && model.priceDoubt(probe)) {
+            if (probe !== null && SoKhachV7GiaLa.odd(probe)) {
               state = 'asking';
               askPrice(editable, probe, () => { state = 'editing'; commit({ leaving: false, down, sure: true }); }, () => { state = 'editing'; input.focus(); input.select(); });
               return;
@@ -6200,10 +6248,9 @@ globalThis.SoKhachV7AskPrice = (() => {
       const rest = [same ? `${same} chuyến ${fee ? 'số' : 'giá'} như đang có` : '', blank ? `${blank} dòng trống` : ''].filter(Boolean).join(', ');
       const before = item => (fee ? feeText(item.oldVnd) : priceText(item.oldPriceVnd));
       const after = item => (fee ? feeText(item.amountVnd) : priceText(item.priceVnd));
-      const doubtText = { small: fee ? 'dưới 10.000 đ: nghi sai đơn vị' : 'giá dưới 1.000.000 đ: nghi sai đơn vị',
-        large: fee ? 'trên 100 triệu đ: nghi thừa số 0' : 'giá trên 1 tỷ đ: nghi thừa số 0' };
+      const doubtText = fee ? { small: 'dưới 10.000 đ: nghi sai đơn vị', large: 'trên 100 triệu đ: nghi thừa số 0' } : SoKhachV7GiaLa.REASONS;
       const notes = item => [item.overwrite ? `ghi đè ${fee ? 'số' : 'giá'} đang có` : '', fee && !item.counted ? 'chuyến chưa có giá: chưa cộng vào nợ' : '',
-        doubtText[item.doubt] ?? ''].filter(Boolean);
+        item.doubt ? `${fee ? '' : 'giá '}${doubtText[item.doubt]}` : ''].filter(Boolean);
       // "Dòng N" theo dòng đã dán để đối chiếu với nguồn chép.
       const list = [...writes.map(item => `<li><div class="what">Dòng ${item.line} · ${escape(item.container)} · ${escape(dateText(item.date))} · ${escape(before(item))} → <strong>${escape(after(item))}</strong>`
           + `${notes(item).length ? `<small>${notes(item).map(escape).join(' · ')}</small>` : ''}</div></li>`),
@@ -6219,7 +6266,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       const how = parsed.mode === 'container' ? 'Ghép theo số container.' : 'Theo thứ tự dòng, từ chuyến đang đứng trở xuống.';
       const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length;
       const flags = [overwrite ? `${overwrite} chuyến ghi đè ${fee ? 'số' : 'giá'} đang có` : '',
-        doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : ''].filter(Boolean).join(', ');
+        doubt ? `${doubt} ${fee ? 'số ngoài khoảng thường gặp, nghi sai đơn vị' : 'giá khác thường, nghi sai đơn vị hay số 0'}` : ''].filter(Boolean).join(', ');
       const label = fee ? `Ghi ${writes.length} ô ${fee.name}` : `Ghi ${writes.length} giá`;
       return `<div class="price-panel confirm" role="region" aria-label="Xem lại ${escape(noun)} dán"><p><strong>Ghi ${escape(noun)} cho ${writes.length} chuyến?</strong> ${how} Tổng còn nợ `
         + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>${plan.vatExcluded ? ` ${model.VAT_PREVIEW_NOTE}` : ''}.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`

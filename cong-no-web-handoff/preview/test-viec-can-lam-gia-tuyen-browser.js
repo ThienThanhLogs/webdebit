@@ -319,6 +319,27 @@ if (process.argv.includes('--preview')) {
     await groupButton(page).click();
     assert.match(await page.locator('.pending-action .detail-description').innerText(), /^Công ty Mẫu Minh Châu 明珠 · KHO MẪU A → CẢNG MẪU 1 · SHIP MẪU\nGhi 1 chuyến 47\.000\.000 đ · 1 chuyến 46\.000\.000 đ \(tuyến có 4 chuyến\) · nợ /);
   }));
+  test('GIA-DON-VI-01: giá thiếu hay thừa một số 0 so với giá khác của sổ nêu ở đầu bước xem lại, xét từng chuyến theo ngày của nó', async () => {
+    const world = makeWorld();
+    world.trips.push(trip(13, '2026-10-01'));   // trước mọi giá của sổ: chưa có giá nào để so, chỉ còn khoảng cố định
+    await withPage({ world }, async page => {
+      const said = async () => { const text = await page.locator('.pending-action .detail-description').innerText(); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.pending-action')); return text; };
+      await groupInput(page).fill('4,5');
+      assert.equal(await groupButton(page).innerText(), 'Ghi giá 5 chuyến');
+      await groupButton(page).click();
+      assert.match(await said(), /\nKiểm lại đơn vị: 4\.500\.000 đ \(4 chuyến\) thấp hơn từ 5 lần so với giá khác của sổ, nghi thiếu số 0\. Ghi 5 chuyến 4\.500\.000 đ/);
+      for (const [id, value] of [[1, '450'], [2, '450'], [3, '45'], [4, '0,5'], [13, '45']]) await page.locator(`[data-manual-price="${id}"]`).fill(value);
+      await groupButton(page).click();
+      const text = await said();
+      assert.match(text, /Kiểm lại đơn vị: 450\.000\.000 đ \(MAUU0000001, MAUU0000002\) cao hơn từ 5 lần so với giá khác của sổ, nghi thừa số 0\. /);
+      assert.match(text, /Kiểm lại đơn vị: 500\.000 đ \(MAUU0000004\) dưới 1\.000\.000 đ, nghi sai đơn vị\. /);
+      assert.equal(text.match(/Kiểm lại đơn vị/g).length, 2, 'giá thường không bị nêu');
+      // Ghi một chuyến: không cần nêu số container.
+      await page.locator('[data-manual-price="7"]').fill('4,5');
+      await page.locator('[data-command="price"][data-trip="7"]').click();
+      assert.match(await said(), /Kiểm lại đơn vị: 4\.500\.000 đ thấp hơn từ 5 lần so với giá khác của sổ, nghi thiếu số 0\. /);
+    });
+  });
   test('bàn phím: Enter ở ô tuyến mở xem lại, Esc bỏ không gửi', async () => {
     const posted = [];
     await withPage({ posted }, async page => {
