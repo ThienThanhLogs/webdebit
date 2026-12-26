@@ -505,6 +505,58 @@ test('Booking đã bỏ mà còn mang nhãn "Tính 2 lần?": đủ chỗ thì h
 }, world => { removedTrip(world, { has_money: true, machine_deletes: false }); world.trips.push({ ...world.trips.find(trip => trip.id === 11), id: 12, fee_lines: [] });
   world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));
 
+// HANG-DOI-GIU-SO-01: đang gõ dở thì sổ hoãn vẽ, nút và khung khác Sheet cũ còn trên màn trong khi danh sách lệch đã đổi.
+// Ba chuyến 11, 12, 13 cùng khác Sheet ở ngày và nơi đi; con trỏ đang ở ô giá chuyến 14 lúc sổ đọc lại.
+const threeDiffs = world => {
+  const [first] = world.trips;
+  world.todayMonth = '2026-09-01';
+  world.trips = [11, 12, 13, 14].map(id => ({ ...first, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}`, fee_lines: [], cell_notes: {} }));
+  world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 3, items: [11, 12, 13].map(id => ({ sync_state: 'CONFLICT', source_row: 100 + id,
+    event_date: `2026-09-${id + 14}`, container: `DEMU00000${id}`, carrier: 'Tàu thử', origin: `Kho ${id}`, destination: 'Nơi B', existing_kind: 'trip', existing_id: id,
+    changed_fields: ['event_date', 'origin'], existing_values: { event_date: `2026-09-${id + 4}`, origin: 'Nơi A' } })) };
+};
+// Mở khung của một chuyến, sang ô giá chuyến 14, rồi cho sổ đọc lại bản đã đổi (change) mà chưa được vẽ.
+async function changeWhileTyping({ page, world }, opened, change) {
+  let answer; const held = new Promise(done => { answer = done; });
+  await page.route('**/api/v7/trips/price', async route => { await held; await route.fallback(); }, { times: 1 });
+  const price = id => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`);
+  await price(13).focus();
+  await page.keyboard.type('43000000'); await page.keyboard.press('Enter');
+  if (opened) await page.locator(`[data-row="trip-${opened}"] .sheet-diff`).first().click();
+  await price(14).click();
+  world.version += 1;
+  world.sheetSync = { ...world.sheetSync, items: change(structuredClone(world.sheetSync.items)) };
+  answer();
+  await settled(page);
+  assert.equal(await page.locator('[data-row="trip-11"] .sheet-diff').count(), 2, 'sổ chưa vẽ lại: nút của chuyến 11 còn trên màn');
+}
+const sheetSends = world => posts(world).filter(([path]) => /trips\/info|sheet\/resolve/.test(path)).map(([path, body]) => [path, body.trip_id ?? body.target_id, body.value ?? body.source_row]);
+const without11 = items => items.slice(1);
+const take = (page, field) => page.locator(`.sheet-detail [data-sheet-field="${field}"][data-sheet-decision="use_sheet"]`);
+
+for (const [field, sent] of [['event_date', ['/api/v7/trips/info', 12, '2026-09-26']], ['origin', ['/api/v7/sheet/resolve', 12, 112]]]) {
+  test(`chuyến trên vừa hết khác Sheet lúc đang gõ: Lấy Sheet (${field}) ở khung chuyến 12 đổi đúng chuyến 12`, async () => withPage(async tools => {
+    await changeWhileTyping(tools, 12, without11);
+    await take(tools.page, field).click();
+    await settled(tools.page);
+    assert.deepEqual(sheetSends(tools.world), [sent]);
+  }, threeDiffs));
+}
+test('chuyến trên vừa hết khác Sheet lúc đang gõ: bấm khung chuyến 12 hiện đúng chuyến 12', async () => withPage(async tools => {
+  await changeWhileTyping(tools, null, without11);
+  await tools.page.locator('[data-row="trip-12"] .sheet-diff').first().dispatchEvent('click');   // không rời ô giá, để sổ chưa vẽ lại lúc đọc khung
+  assert.match(await tools.page.locator('.sheet-detail').innerText(), /DEMU0000012[\s\S]*Sheet: 26\/09\/2026/);
+}, threeDiffs));
+for (const [name, change] of [['dòng đó vừa hết khác Sheet', without11], ['Sheet vừa ghi ngày khác', items => { items[0].event_date = '2026-09-28'; return items; }]]) {
+  test(`${name} lúc khung còn mở: Lấy Sheet không gửi gì, câu báo nói tên chuyến`, async () => withPage(async tools => {
+    await changeWhileTyping(tools, 11, change);
+    await take(tools.page, 'event_date').click();
+    await settled(tools.page);
+    assert.match(await tools.page.locator('.cn-toast .live-notice').innerText(), /Chưa đổi gì ở chuyến DEMU0000011: /);
+    assert.deepEqual(sheetSends(tools.world), []);
+  }, threeDiffs));
+}
+
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');
   assert.match(await strip.innerText(), /Chuyến bộ chờ chọn sổ:\s*1/);
