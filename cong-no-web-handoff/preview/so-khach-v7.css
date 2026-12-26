@@ -494,8 +494,6 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 /* Sổ chưa có bảng giá */
 .price-help{display:grid;justify-items:center;gap:16px;padding:24px var(--pm-pad) 32px}
 .price-help>p{margin:0;color:var(--ink-2);font-size:18px}
-.pm-sheet{display:grid;gap:8px;width:min(560px,100%);margin-top:16px;padding-top:20px;border-top:1px solid var(--line);overflow-x:auto}
-.pm-paste{width:100%;min-height:64px;padding:8px 10px;border:2px dashed var(--accent);border-radius:var(--radius-control);background:var(--col-head);color:var(--ink);font:inherit;resize:vertical}
 @media (max-height:700px){.price-table-panel{--pm-row:34px}
 .price-table-panel>header{padding-top:12px;padding-bottom:10px}.pm-who{display:flex;gap:28px;margin-bottom:8px}.pm-who div{min-width:0}.pm-who dt{width:auto}
 .pm-when{margin-bottom:8px}.pm-edit tbody :is(th,td){height:40px}.price-table-panel :is(.pm-in,.pm-text[data-f],.pm-rename){height:34px;min-height:34px}
@@ -506,12 +504,6 @@ tr:not(.sheet-info)>td .sheet-diff,.sheet-diff:is(:hover,[aria-expanded="true"])
 .pm-edit .pm-was{min-width:0}.pm-edit .pm-will{width:122px;min-width:122px;padding:0 5px}.pm-edit thead .pm-will{padding-right:13px}.pm-edit .pm-diff{min-width:112px}
 .price-table-panel .pm-in{padding:0 7px;font-size:16px}.price-table-panel .pm-text[data-f]{width:120px;padding:0 8px}
 .price-table-panel .pm-date{width:124px}.price-table-panel .price-foot button{padding:0 14px}.rv-facts{font-size:15px}.rv-facts dt{width:128px}}
-.price-sheet{border-collapse:collapse;font:13px/1.2 Arial,sans-serif;background:#fff}
-.price-sheet td{border:1px solid var(--line);padding:4px 7px;white-space:nowrap;color:var(--ink)}
-.price-sheet tr:first-child td{font-weight:600}.price-sheet td.s{background:var(--accent-soft)}.price-sheet td.n{text-align:right}
-.price-sheet tr td.s:first-child{border-left:2px solid var(--accent)}.price-sheet td.s.r{border-right:2px solid var(--accent)}
-.price-sheet tr:first-child td.s{border-top:2px solid var(--accent)}.price-sheet tr:last-child td.s{border-bottom:2px solid var(--accent)}
-.price-sheet td.o{border:1px dashed var(--accent)}.price-sheet td.g{border-color:transparent;background:none}
 .ledger tr.from-sheet td{background:var(--warning-soft)}
 .sheet-price{font-style:italic;color:var(--warning)}.sheet-price small{display:block;font-size:14px;font-style:normal}
 .moved-tag{color:var(--warning);font-size:14px;font-weight:600}.ledger tr.moved-note td{height:24px;padding:2px 8px;background:var(--warning-soft)}
