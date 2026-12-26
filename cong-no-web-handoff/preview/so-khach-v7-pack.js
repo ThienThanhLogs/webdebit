@@ -6995,7 +6995,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (drawing) return;
     const el = event.target, from = left;
     left = null;
-    if (el.closest?.('.price-ask,.odd-count')) { if (from) stand(null, 'back', from); return; }   // chưa phải một chỗ đứng khác
+    // Chưa phải một chỗ đứng khác, nhưng số đang gõ dở thì xong rồi: để dở là sổ hoãn vẽ, nút đếm không sang được tháng khác.
+    if (el.closest?.('.price-ask,.odd-count')) { done(); if (from) stand(null, 'back', from); return; }
     // Tab sau khi gõ theo đà một số ở hàng mà giấy có thể không có: cũng dừng như Enter, phụ phí gõ tiếp không vào hàng đó.
     if (from && moving === null && gesture === 'on' && unsure(from)) { left = from; stop(from.col); return; }
     const to = placeOf(el), editing = el.matches?.('input') === true;

@@ -1004,7 +1004,8 @@ test('dừng giữa chừng rồi đi trả lời giá chờ ở chuyến cuối
   assert.match(await text(foot(page)), /Chưa ghi 74\.000\.000 \(dòng 3\), 75\.000\.000/);
   await price(page, 14).click();
   await type(page, '74000000', 'Enter', '75000000', 'Enter', '76000000', 'Enter', '77000000', 'Enter');
-  assert.match(await text(foot(page)), /Hết chuyến · chưa ghi 74\.000\.000 \(dòng 3\), 77\.000\.000/);
+  // Đọc cả câu ở lời nhắc: câu dài thế này, phông rộng hơn (máy Ubuntu) thì trên màn bỏ bớt "Hết chuyến ·".
+  assert.match(await foot(page).locator('.odd-extra').getAttribute('title'), /Hết chuyến · chưa ghi 74\.000\.000 \(dòng 3\), 77\.000\.000/);
   await settled(page);
   assert.deepEqual(sent(world), [[12, '72000000'], [16, '800000'], [14, '74000000'], [15, '75000000'], [16, '76000000']]);
 }, waitingReview(13)));
@@ -1205,6 +1206,28 @@ test('ô chưa nhận số thành ô nhận số lúc đang gõ dở: sổ chờ
     assert.match(await text(foot(page)), /Chưa ghi 350\.000 \(dòng \d\)/);
     assert.equal(posts(world).some(([path]) => path.includes('fee')), false);
   }, world => { const old = world.legacy[0]; twoFees(world); world.legacy = [old]; });
+});
+
+// Từng như nút hỏng: số gõ dở chưa tính là gõ xong nên sổ hoãn vẽ, tháng kia không hiện. Lát sau sổ mới nhảy tháng, giữa lúc đang gõ ở ô khác.
+test('đang gõ dở một số ở ô dừng hay ở chuyến chờ kiểm mà bấm nút đếm, giá chờ ở tháng khác: sang tháng đó ngay, trả lời xong về gõ tiếp, dòng tổng nêu đủ các số', async () => {
+  const click = page => page.locator('.odd-count').click(), keys = page => type(page, 'Shift+Tab', 'Enter');
+  for (const [name, press, first, words] of [['ô dừng', click, 16, /Hết chuyến · chưa ghi 740, 75\.000\.000/], ['ô dừng, bằng phím', keys, 16, /Hết chuyến · chưa ghi 740, 75\.000\.000/],
+    ['chuyến chờ kiểm', click, 12, /Chưa ghi 740 \(dòng 3\), 75\.000\.000/]]) await withPage(async ({ page, world }) => {
+    await viewMonth(page, '2026-08');
+    await price(page, 91).focus();
+    await type(page, '800000', 'Enter');
+    await viewMonth(page, '2026-09');
+    await price(page, first).click();
+    await type(page, '72000000', 'Enter', '740');
+    await press(page);
+    assert.deepEqual([await at(page), await ask(page).count()], ['trip-91 giá', 1], name);
+    await type(page, ...yes);
+    assert.equal(await at(page), 'ô dừng', name);
+    await type(page, '75000000', 'Enter');
+    await settled(page);
+    assert.match(await text(foot(page)), words, name);
+    assert.deepEqual(sent(world), [[first, '72000000'], [91, '800000']], name);
+  }, world => { six(world); world.trips.splice(1, 0, trip(91, { month: '2026-08-01', event_date: '2026-08-21' })); world.trips.find(row => row.id === 13).status = 'pending_review'; });
 });
 
 // Rời ô đang gõ thì số đếm đổi giữa lúc nhấn và nhả chuột: từng thay luôn cái nút nên trình duyệt bỏ cú bấm, con trỏ không ở ô nào.
