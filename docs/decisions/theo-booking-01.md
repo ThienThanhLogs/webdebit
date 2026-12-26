@@ -32,8 +32,10 @@ Cách làm do Claude đặt (ĐỀ XUẤT, trong phạm vi bảng trên):
 2. **"Giữ web"** là chọn giữa đúng hai ngày đang lệch, nên còn giữ tới khi Sheet hoặc web đổi ngày lần nữa. Người gõ ô Ngày thì không giữ:
    lượt đọc Sheet kế tiếp máy đổi lại.
 3. **Đổi tháng thì tiền đi theo như người sửa tay:** giá, phụ phí, điều chỉnh của chuyến sang tháng mới, phiếu thu phân bổ lại theo nợ cũ trước,
-   số tiền rời tháng cũ ghi vào Lịch sử. Tổng nợ không đổi, trừ khi hai tháng đặt VAT khác nhau: chuyến theo VAT của tháng mới. Trong cùng
-   tháng thì không đổi tiền. Giá trị mới làm chuyến trùng một chuyến khác trong sổ thì lệnh từ chối (đưa vào CHỜ KIỂM là rút khỏi nợ), ô đó
+   số tiền rời tháng cũ ghi vào Lịch sử. **Tổng nợ không đổi, trừ khi hai tháng đặt VAT khác nhau: chuyến theo VAT của tháng mới.** Ví dụ số
+   giả: chuyến giá 1000, tháng cũ VAT 8% là 1080, sang tháng mới VAT 10% là 1100, tổng nợ của khách tăng 20; dòng mờ ở tháng cũ vẫn ghi 1080,
+   là số đã rời tháng đó. Ca này gặp nhiều nhất ở ngày 31/12 và 1/1, khi sổ có VAT đổi mức từ 1/1/2027
+   ([`VAT-SO-03`](vat-so-03.md)). Trong cùng tháng thì không đổi tiền. Giá trị mới làm chuyến trùng một chuyến khác trong sổ thì lệnh từ chối (đưa vào CHỜ KIỂM là rút khỏi nợ), ô đó
    thành việc của người, máy không thử lại mỗi lượt.
 4. **Ngày sau hôm nay** thì chờ tới ngày đó. **Tháng trước 10/2026** để người, như [`MAY-KHOA-01`](may-khoa-01.md); tháng khóa từ 10/2026
    thì máy mở, ghi, khóa lại.
