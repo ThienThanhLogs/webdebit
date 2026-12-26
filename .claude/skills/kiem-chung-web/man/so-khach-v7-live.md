@@ -164,7 +164,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 ## Chỗ hay lừa
 
 - Bộ lọc "Cần xử lý" ẩn dòng bằng CSS: dòng ẩn vẫn còn trong DOM, đếm dòng đang thấy bằng `offsetHeight` hay `:visible`. Chuyến vừa làm xong rời danh sách ở lần vẽ kế tiếp sau khi con trỏ đã đi khỏi hàng đó.
-- Ô giá chờ: `innerText` là số, xuống dòng, rồi `?`, gộp khoảng trắng trước khi so. Cú bấm đầu vào ô chỉ mở câu hỏi, chưa mở ô. Số chờ chỉ ở trong tab: tải lại trang là mất, trình duyệt hỏi trước.
+- Ô giá chờ: `innerText` là số, xuống dòng, rồi `?`, gộp khoảng trắng trước khi so. Cú bấm đầu vào ô chỉ mở câu hỏi, chưa mở ô. Vừa bấm Vẫn ghi hay Sửa lại thì bấm nữa ở đúng chỗ đó trong 1,5 giây không ăn (bấm đúp tính một lần): dời chuột hay gõ một phím trước. Số chờ chỉ ở trong tab: tải lại trang là mất, trình duyệt hỏi trước.
 - Giá của dữ liệu giả từ 9 đến 21 triệu: gõ từ 1.800.000 trở xuống, hay từ 75.000.000 trở lên, là thành giá chờ chứ không ghi ngay. Kịch bản cần ghi giá thì gõ quanh 12 triệu.
 - Khung ghi chú `.note-box` nằm ngoài `#app`: tìm từ `page`, không tìm trong `#app`. `.is-todo`, `.todo-row` nghĩa là "đang lọc", "hàng được hiện", dùng cho cả hai bộ lọc.
 - Chữ "tháng này" của viên tháng do CSS vẽ (`::after`), `innerText` chỉ có "T12"; ô ngày có cả năm trong `textContent` dù chỉ thấy dd/mm.

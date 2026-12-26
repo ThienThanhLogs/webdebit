@@ -8,10 +8,11 @@ globalThis.SoKhachV7AskPrice = (() => {
   // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup. `last` còn giữ cả sau khi nhả chuột: trả lời câu này xong là con trỏ có thể
   // tới ngay một ô chờ khác, câu hỏi mới hiện dưới đúng cú bấm vừa rồi.
   let pressed = null, last = null;
+  let replied = null;   // vừa trả lời câu hỏi của giá chờ bằng chuột: { x, y, at }
   const spot = event => ({ x: event.clientX, y: event.clientY });
   document.addEventListener('mousedown', event => { pressed = last = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
-  document.addEventListener('keydown', () => { last = null; }, { capture: true, passive: true });
+  document.addEventListener('keydown', () => { last = replied = null; }, { capture: true, passive: true });
   // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
   // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
   function pressAgain(from) {
@@ -43,10 +44,11 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
 
   // ---- Câu hỏi của đơn giá đang chờ ----
-  // Vừa đồng ý bằng chuột: hộp biến mất, cú bấm thứ hai của cùng một lần bấm đúp rơi xuống ô của chuyến khác nằm dưới nó. Bỏ cú đó.
-  let agreedAt = -Infinity;
+  // Bấm một trong hai nút là hộp biến mất, cú bấm sau ở đúng chỗ đó (bấm đúp, tay rung, hay bấm lại vì tưởng chưa ăn) rơi xuống ô nằm dưới hộp: ô phụ
+  // phí của chuyến khác mở ra, giá gõ tiếp thành phụ phí mà không ai hỏi. Bỏ các cú đó trong 1,5 giây, trừ khi chuột đã dời chỗ hay đã gõ phím.
   for (const name of ['mousedown', 'mouseup', 'click', 'dblclick']) document.addEventListener(name, event => {
-    if (event.detail > 1 && performance.now() - agreedAt < 600) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if (!replied || !event.detail || performance.now() - replied.at > 1500 || Math.hypot(event.clientX - replied.x, event.clientY - replied.y) > 10) return;
+    event.preventDefault(); event.stopImmediatePropagation();
   }, true);
   // Bên phải ô, hết chỗ thì bên trái: hộp không che ô giá nào, kẻo cú bấm nhắm ô giá của chuyến khác lại rơi vào nút. Cửa sổ hẹp, không bên nào đủ `need`
   // (bề ngang một hàng): bên rộng hơn, hai nút xuống hàng dưới; không lấn qua mép trái của bảng vì menu trái đè lên hộp. Ô trôi khỏi khung bảng thì hộp
@@ -72,8 +74,11 @@ globalThis.SoKhachV7AskPrice = (() => {
     const box = root.lastElementChild, yes = box.querySelector('.price-yes');
     // Bấm chuột trong hộp không lấy tiêu điểm khỏi ô: Enter kế tiếp vẫn là của ô.
     box.addEventListener('mousedown', event => event.preventDefault());
-    box.querySelector('.price-no').addEventListener('click', event => { if (!again(event)) fix(); });
-    yes.addEventListener('click', event => { if (again(event)) return; if (event.detail) agreedAt = performance.now(); agree(); });
+    for (const [button, act] of [[box.querySelector('.price-no'), fix], [yes, agree]]) button.addEventListener('click', event => {
+      if (again(event)) return;
+      if (event.detail) replied = { ...spot(event), at: performance.now() };
+      act();
+    });
     // → đã đưa tiêu điểm tới "Vẫn ghi": Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
     box.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { if (event.repeat) event.preventDefault(); return; }

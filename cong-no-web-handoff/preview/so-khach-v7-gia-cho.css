@@ -1,7 +1,8 @@
 /* Sổ khách V7 bản live — đơn giá lạ đang chờ ở ô, câu hỏi cạnh ô và phần "chưa ghi" ở dòng tổng (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js). */
 /* Dấu hỏi nằm ở lề phải của ô: chữ số vẫn thẳng cột với các giá khác. */
 .ledger .trip-list td.price-held{position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
-.ledger .trip-list td.price-held:focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
+/* Trả lời bằng chuột thì trang tự đưa con trỏ về chỗ đang gõ dở: khung của ô đó hiện như lúc tới bằng phím (:focus-visible thì không). */
+.ledger .trip-list td:is(.unit-price,.fee-edit):not([tabindex="-1"]):focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .price-held>.odd-q{position:absolute;right:2px;font-size:13px;font-style:normal;font-weight:400}
 
 /* Câu hỏi: một hàng, bên phải hay bên trái ô. Khung, bóng và nút chung với hộp phụ phí (so-khach-v7-ps.css). */

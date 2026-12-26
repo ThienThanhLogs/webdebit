@@ -1605,20 +1605,23 @@ const SoKhachV7ConTro = (() => {
   'use strict';
   /** Một chỗ đứng: tháng, khóa hàng ("trip-11") và cột ('price' là Đơn giá). row null là đã qua hàng cuối: ở cột giá là ô dừng (ô Đơn giá của
    * dòng tổng), ở cột phí thì không ô nào cả. @typedef {{ month: string, row: string | null, col: string }} Place */
-  /** Một hàng của bảng, theo thứ tự trên màn. shown: đang thấy; empty: sổ chưa có giá; waiting: có giá chờ; work: còn việc khác ngoài giá.
-   * doubt: tờ giấy có thể không có hàng này (chuyến chờ kiểm, đã loại, vừa bị người khác xóa); loose: dòng phí lẻ, giấy không có giá của nó.
+  /** Một hàng của bảng, theo thứ tự trên màn. shown: đang thấy; empty: sổ chưa có giá; waiting: có giá chờ, hay giá vừa dán còn đang ghi; work: còn việc khác ngoài giá.
+   * doubt: tờ giấy có thể không có hàng này (chuyến chờ kiểm, đã loại, vừa được duyệt mà màn chưa vẽ, vừa bị người khác xóa); loose: dòng phí lẻ, giấy không có giá của nó.
    * @typedef {{ row: string, shown: boolean, empty: boolean, waiting: boolean, work: boolean, doubt?: boolean, loose?: boolean }} Row */
   /** Một ô lúc này: sổ chưa có số, đang có giá chờ, hay sổ đã có số. @typedef {'blank' | 'waiting' | 'filled'} Kind */
   /** at: ô đang đứng; kind: ô đó lúc vừa tới; chosen: hàng đó do chính người gõ chọn (chuột, ↑, ⇧Tab), không phải Enter, Tab hay ↓ đưa
-   * tới; run: tới bằng Enter hay Tab ngay sau khi gõ một số (ghé sửa rồi về lại chỗ gõ dở thì không tính); work: chỗ đang gõ dở; idle: chỗ đó mới bấm vào,
-   * chưa gõ gì; rest: các chỗ khác còn bỏ dở, mới nhất ở cuối.
-   * @typedef {{ at: Place | null, kind: Kind | null, chosen: boolean, run: boolean, work: Place | null, idle: boolean, rest: Place[] }} State */
+   * tới; run: tới bằng Enter hay Tab ngay sau khi gõ một số (ghé sửa rồi về lại chỗ gõ dở thì không tính); work: chỗ đang gõ dở; then: work là ô phí mà Tab từ
+   * giá vừa gõ đưa tới, xong phí của hàng đó thì số kế tiếp trên giấy là của ô then, thường là giá chuyến sau; idle: chỗ đó mới bấm vào, chưa gõ gì; rest: các
+   * chỗ khác còn bỏ dở, mới nhất ở cuối.
+   * @typedef {{ at: Place | null, kind: Kind | null, chosen: boolean, run: boolean, work: Place | null, then: Place | null, idle: boolean, rest: Place[] }} State */
   /** kindOf: ô đó lúc này ra sao; under: Enter ở ô đó thì xuống ô nào. @typedef {(place: Place) => Kind} KindOf @typedef {(place: Place) => Place} Under */
 
   /** @returns {State} */
-  const start = () => ({ at: null, kind: null, chosen: false, run: false, work: null, idle: false, rest: [] });
+  const start = () => ({ at: null, kind: null, chosen: false, run: false, work: null, then: null, idle: false, rest: [] });
   /** @param {Place | null} a @param {Place | null} b */
   const same = (a, b) => a === b || (!!a && !!b && a.month === b.month && a.row === b.row && a.col === b.col);
+  /** Cột giá còn dở: chỗ đang gõ dở là một ô giá, hay là ô phí mà xong hàng đó thì tới một ô giá. @param {Pick<State, 'work' | 'then'>} state */
+  const pricing = ({ work, then }) => { const open = then ?? work; return open?.col === 'price' && open.row !== null; };
 
   /** Hàng kế tiếp cùng cột theo phím Enter, ↓ hay ↑; null khi hết hàng. todo: đang lọc Cần xử lý. Lúc lọc, giá chờ được coi như đã ghi: đi
    * xuống thì bỏ qua hàng chỉ còn hiện vì nó, Enter ở cột giá thì bỏ qua mọi chuyến đã có giá.
@@ -1635,72 +1638,95 @@ const SoKhachV7ConTro = (() => {
     return null;
   }
   /** Enter đưa con trỏ tới đâu. Hết hàng thì qua hàng cuối rồi đứng đó. @param {Row[]} rows @param {Place} from @param {boolean} [todo] @returns {Place} */
-  const below = (rows, from, todo = false) => (from.row === null ? from : { ...from, row: step(rows, from, 'enter', todo) });
+  const below = (rows, from, todo = false) => ({ ...from, row: step(rows, from, 'enter', todo) });
   /** Vừa gõ theo đà một số ở hàng mà giấy có thể không có: số đó của hàng này hay của hàng sau thì trang không biết, nên con trỏ tới ô dừng, các số
    * gõ tiếp cũng chỉ được nêu ra. Đi tiếp hay bỏ qua hàng đó đều là đoán, đoán sai thì mọi giá sau lệch một chuyến. Người gõ tự chọn hàng đó thì
    * biết: đi tiếp như thường. @param {State} state @param {Row[]} rows @param {Place} from */
   const unsure = (state, rows, from) => !state.chosen && rows.some(item => item.row === from.row && (item.doubt === true || item.loose === true && from.col === 'price'));
 
-  /** Vừa gõ hay dán vào ô còn trống, ô ngay sau là to: số kế tiếp trên giấy là của ô nào. Giá chờ là số đã gõ rồi nên giấy qua nó luôn. Sau đó còn trống
-   * (hay hết hàng) thì là ô đó; đã có số là vừa lấp xong một đoạn bỏ sót: trở lại chỗ bỏ dở gần nhất, bớt khỏi rest.
-   * @param {Place} to @param {Place[]} rest @param {KindOf} kindOf @param {Under} under @returns {Place} */
+  /** Vừa gõ, dán hay bỏ sót một ô còn trống, ô ngay sau là to: số kế tiếp trên giấy là của ô nào. Giá chờ là số đã gõ rồi nên giấy qua nó luôn. Sau đó
+   * còn trống (hay hết hàng) thì là ô đó; đã có số là vừa xong một đoạn bỏ sót: trở lại chỗ bỏ dở gần nhất, bớt khỏi rest. null: không còn chỗ nào trống.
+   * @param {Place} to @param {Place[]} rest @param {KindOf} kindOf @param {Under} under @returns {Place | null} */
   function follow(to, rest, kindOf, under) {
     let place = to;
     while (place.row !== null && kindOf(place) === 'waiting') place = under(place);
-    return kindOf(place) === 'blank' ? place : rest.pop() || to;
+    return kindOf(place) === 'blank' ? place : rest.pop() || null;
   }
 
   /** Con trỏ vừa tới một ô. how: 'on' là Enter, Tab hay trang tự đưa tới; 'down' là ↓; 'up' là ↑; 'back' là chuột, nút đếm, Shift+Tab.
    * typed: ô vừa rời có gõ một số. Rời ô còn số gõ dở bằng cách khác thì trang gọi hai lần: như Enter ('on', typed), rồi mới đi.
-   * Chỗ đang gõ dở dời đi khi: gõ một số ở chính nó, ở một ô còn trống, hay hai số liền nhau (gõ lại cả cột); đi tiếp từ nó bằng Enter, Tab, ↓;
-   * bấm vào một ô còn trống. Xem hay sửa một ô đã có số thì nó ở yên.
+   * Chỗ đang gõ dở dời đi khi: gõ một số ở chính nó, ở một ô còn trống, hay hai số liền nhau (gõ lại cả cột); bỏ sót nó bằng Enter, ↓, không gõ gì;
+   * bấm vào một ô còn trống. Xem hay sửa một ô đã có số thì nó ở yên. Bỏ sót mà không còn chỗ nào trống cũng vậy: số gõ tiếp ở ô dưới là đè giá của ô đó.
+   * Gõ theo hàng (giá, Tab, phụ phí) mà xong hàng thì nó là giá kế tiếp, như Enter ngay ở ô giá, dù con trỏ đang ở ô phí của hàng dưới.
    * @param {State} state @param {Place} to @param {'on' | 'down' | 'up' | 'back'} how @param {KindOf} kindOf @param {Under} under @param {boolean} [typed] @returns {State} */
   function arrive(state, to, how, kindOf, under, typed = false) {
     const from = state.at || state.work?.month === to.month ? state : start();   // ra ngoài rồi vào lại ở tháng khác: quên chỗ cũ
     const { at } = from, kind = kindOf(to), own = !!at && same(at, from.work);
-    let { work, idle, rest } = from;
-    // Đang gõ dở cột giá thì ô phí, ô chữ không giành chỗ: phí lạc vào ô giá còn bị hỏi vì quá nhỏ, giá lạc vào ô phí thì ghi luôn không ai hỏi.
-    const takes = (/** @type {Place} */ place) => place.col === 'price' || work?.col !== 'price' || work.row === null;
-    const take = (/** @type {Place} */ place) => { if (same(work, place)) return; if (work && !idle) rest = [...rest, work]; work = place; idle = true; };
+    let { work, then, idle } = from, rest = [...from.rest];
+    const inRow = (/** @type {Place} */ place) => !!then && place.row === work?.row && place.col !== 'price';   // ô phí của hàng đang gõ phí
+    // Đang gõ dở cột giá thì ô phí, ô chữ không giành chỗ, gõ mấy số ở đó cũng vậy: phí lạc vào ô giá còn bị hỏi vì quá nhỏ, giá lạc vào ô phí thì ghi luôn.
+    const takes = (/** @type {Place} */ place) => place.col === 'price' || inRow(place) || !pricing({ work, then });
+    const take = (/** @type {Place} */ place) => {   // từ nay gõ ở đây; chỗ cũ đang gõ dở mà còn trống thì nhớ để trở lại
+      if (same(work, place)) return;
+      if (!inRow(place)) {
+        const left = then ?? work;
+        if (left && !idle && kindOf(left) === 'blank') rest = [...rest, left];
+        then = null; idle = true;
+      }
+      work = place;
+    };
     const done = (/** @type {Place | null} */ place) => { rest = rest.filter(item => !same(item, place)); };
-    const took = typed && !!at && (own || from.run || from.kind === 'blank' && takes(at));   // số vừa gõ là gõ tiếp theo giấy, không phải ghé sửa một ô
+    // Số vừa gõ là gõ tiếp theo giấy, không phải ghé sửa một ô. Gõ lại một giá chờ lúc cột giá còn dở là trả lời nó.
+    const took = typed && !!at && (own || takes(at) && (from.kind === 'blank' || from.run && !(from.kind === 'waiting' && pricing(from))));
+    if (took && at) { take(at); idle = false; } else if (typed && then && at?.col !== 'price') { work = then; then = null; }   // gõ phí ở hàng khác: phí của hàng đang gõ coi như xong
+    if (typed && from.run && at?.col === 'price') { rest = rest.filter(item => item.col === 'price'); idle = false; }   // gõ hai giá liền là đang gõ cột giá: quên các ô phí bỏ dở
     if (typed) done(at);
-    if (took && at) {
-      take(at); idle = false;
-      if (from.run && at.col === 'price') rest = rest.filter(item => item.col === 'price');   // gõ hai giá liền là đang gõ cột giá: quên các ô phí bỏ dở
-      work = from.kind === 'blank' && at.col === to.col ? follow(to, rest, kindOf, under) : to;
-    } else if (own && (how === 'on' || how === 'down')) work = to;
-    if (work ? how === 'back' && kind === 'blank' && takes(to) : kind !== 'filled') take(to);
+    // Vừa gõ ở chỗ đó, hay bỏ sót nó: giấy sang ô sau. Tab mà chưa gõ giá thì chưa phải bỏ sót: giá của chuyến đó còn chờ gõ.
+    if (at && (took || own && (how === 'on' || how === 'down') && (then || takes(to)))) {
+      const next = (/** @type {Place} */ place) => (from.kind === 'blank' ? follow(place, rest, kindOf, under) : place);
+      const across = to.row === at.row && to.col !== 'price', after = across && at.col === 'price' ? next(under(at)) : to.col === 'price' ? null : then;
+      if (after && !same(after, to)) [work, then] = across ? [to, after] : [after, null];
+      else [work, then] = [(at.col === to.col ? next(to) : to) || (took ? to : work), null];
+    }
+    if (kind === 'blank' && (!work || how === 'back') && takes(to)) take(to);
     done(work);
     if (work?.row === null) idle = false;   // ô dừng thì lúc nào cũng nhớ: về đó không đè số nào
-    const chosen = how === 'back' || how === 'up' || from.chosen && at?.month === to.month && at.row === to.row;
-    return { at: to, kind, chosen, run: typed && (took || !same(to, from.work)), work, idle, rest };
+    const chosen = how === 'back' || how === 'up' || from.chosen && at?.row === to.row;
+    const run = typed && (took || !same(to, from.work)) && from.kind !== 'waiting';   // gõ lại một giá chờ là trả lời nó, chưa phải gõ lại cả cột
+    return { at: to, kind, chosen, run, work, then, idle, rest };
   }
   /** Con trỏ ra khỏi bảng: chỗ đang gõ dở vẫn nhớ. @param {State} state @returns {State} */
-  const leave = state => ({ ...state, at: null, kind: null, run: false });
+  const leave = state => ({ ...state, at: null, kind: null });
   /** Vừa dán một cột số vào các ô này. after: ô ngay sau các số đó; null khi ghép theo số container, không biết giấy tới đâu.
    * Dán vào ô còn trống hay vào đúng chỗ đang gõ dở là gõ tiếp theo giấy, nên số kế tiếp tính như lúc gõ (arrive). Chỉ dán đè số đã có, hay dán cột phí
-   * lúc đang gõ dở cột giá, là việc ghé ngang: chỗ đang gõ dở ở yên.
+   * lúc đang gõ dở cột giá, là việc ghé ngang: chỗ đang gõ dở ở yên. Ghép theo số container cũng vậy, trừ khi trùng chỗ đang gõ dở: giấy sang ô sau các số ấy.
    * @param {State} state @param {Place[]} places @param {Place | null} after @param {KindOf} kindOf lúc chưa dán @param {Under} under @returns {State} */
   function pasted(state, places, after, kindOf, under) {
-    const [{ month, col }] = places, out = state.work?.month === month ? state : start(), { work, idle } = out;
-    const blank = places.some(place => kindOf(place) === 'blank'), left = (/** @type {Place | null} */ item) => !!item && !places.some(place => same(place, item));
+    const [{ month, col }] = places, out = state.work?.month === month ? state : start(), { idle } = out, work = out.then ?? out.work;   // đang gõ phí của một hàng mà dán: hàng đó xong
+    const blank = places.some(place => kindOf(place) === 'blank'), left = (/** @type {Place} */ item) => !places.some(place => same(place, item));
     const rest = out.rest.filter(left);
-    if (work && left(work) && (!after || !blank || col !== 'price' && work.col === 'price' && work.row !== null)) return { ...out, rest };
-    if (!after) return start();
-    const open = [...rest, ...work && left(work) && !idle ? [work] : []].filter(item => col !== 'price' || item.col === 'price');   // đang ở cột giá thì quên ô phí bỏ dở
-    return { ...out, work: blank ? follow(after, open, kindOf, under) : after, idle: false, rest: open };
+    if (work && left(work) && (!after || !blank || col !== 'price' && pricing(out))) return { ...out, work, then: null, rest };
+    let to = after ?? work;
+    if (!to) return out;
+    while (!left(to)) to = under(to);
+    const open = [...rest, ...work && left(work) && !idle && kindOf(work) === 'blank' ? [work] : []].filter(item => col !== 'price' || item.col === 'price');   // đang ở cột giá thì quên ô phí bỏ dở
+    const now = (/** @type {Place} */ place) => (left(place) ? kindOf(place) : 'waiting');   // ô vừa dán: giấy qua nó luôn
+    return { ...out, work: (blank || !after) && follow(to, open, now, under) || to, then: null, idle: false, rest: open };
   }
   /** Chỗ đang gõ dở ở một ô khác ô đang đứng. Esc ở câu hỏi mà vậy thì giá đó chờ tiếp, con trỏ về chỗ đó; không vậy thì đứng yên. @param {State} state */
   const away = state => !!state.work && !same(state.work, state.at);
-  /** Trả lời xong (Vẫn ghi, hay Enter ở ô đang sửa) thì tới đâu. next: chỗ Enter đưa tới. Tới giá chờ này bằng cách nào thì cũng về chỗ đang gõ dở: số kế
-   * tiếp trên giấy là của nó. Chưa biết chỗ nào, hay chính là ô này, thì xuống hàng dưới. typed: vừa gõ lại chứ không phải Vẫn ghi; đang gõ lại cả cột (run)
-   * thì cứ xuống. Chỗ đó không còn thì trang đưa tới ô dừng: số gõ tiếp là của chuyến vừa mất, không được vào chuyến khác.
-   * @param {State} state @param {Place} next @param {KindOf} kindOf @param {boolean} [typed] @returns {Place} */
-  function answered(state, next, kindOf, typed = false) {
-    if (!state.work || !away(state) || state.kind !== 'waiting' || typed && state.run) return next;
-    // Cột giá đã gõ hết, giấy không còn số nào: Vẫn ghi xong thì trả lời luôn giá chờ ngay dưới. Giá đầu của sổ thiếu số 0 là cả cột sau đó phải chờ.
-    return state.work.row === null && state.work.col === 'price' && !typed && kindOf(next) === 'waiting' ? next : state.work;
+  /** Trả lời xong (Vẫn ghi, hay Enter ở ô đang sửa) thì tới đâu. Ngay dưới cũng là giá chờ thì xuống đó, trả lời một mạch: mấy giá chờ liền nhau thường cùng một
+   * cớ (giá đầu của sổ thiếu số 0 thì các giá đúng sau đó đều phải chờ), và Enter ở bảng nào cũng xuống. Không thì về chỗ đang gõ dở, tới giá chờ này bằng cách
+   * nào cũng vậy: số kế tiếp trên giấy là của nó. Chưa biết chỗ nào, hay chính là ô này, thì xuống hàng dưới. Chỗ đó không còn thì trang đưa tới ô dừng: số gõ
+   * tiếp là của chuyến vừa mất, không được vào chuyến khác. next: chỗ Enter đưa tới; near: hàng ngay dưới đang thấy, lúc lọc Cần xử lý thì Enter bỏ qua giá chờ
+   * nên khác next. typed: vừa gõ lại chứ không phải Vẫn ghi.
+   * @param {State} state @param {Place} next @param {Place} near @param {KindOf} kindOf @param {boolean} [typed] @returns {Place} */
+  function answered(state, next, near, kindOf, typed = false) {
+    const { work } = state;
+    if (state.kind === 'waiting' && kindOf(near) === 'waiting') return near;
+    if (!work || same(work, state.at) || state.kind !== 'waiting') return next;
+    // Gõ lại hai giá liền nhau (run) mà cột giá không còn dở: đang gõ lại cả cột, cứ xuống.
+    return typed && state.run && !pricing(state) ? next : work;
   }
   /** Hàng này đang được con trỏ hay chỗ đang gõ dở dùng tới: lọc Cần xử lý chưa được ẩn nó.
    * @param {State} state @param {string} month @param {string} row */
@@ -4281,8 +4307,7 @@ const SoKhachV7Ctx = (() => {
     numberPlaced: ['held', 'hàm', 'fee', 'phụ phí của ô vừa ghi: bỏ đúng số đó của đúng dòng đó khỏi câu "chưa ghi" ở dòng tổng'],
     midNumber: ['held', 'hàm', 'core', 'đang gõ dở một số ở chỗ sổ không nhận: như đang gõ trong ô nhập, chưa được vẽ lại sổ'],
     typedIn: ['held', 'hàm', 'edit', 'ô nhập này đã được gõ thật, kể cả khi chữ gõ ra đúng như lúc mở; Ctrl+Z về như lúc mở thì coi như chưa gõ'],
-    heldPaste: ['held', 'hàm', 'edit', 'bắt đầu ghi các số vừa dán, [{ key, value, fee }], ô đã dán vào, dòng cuối có số: chỗ đang gõ dở đi theo như gõ liền từng ấy số; sổ có đúng số dán lúc nào thì bỏ giá chờ có từ trước ở dòng đó và số ấy trong câu "chưa ghi"'],
-    heldLanded: ['held', 'hàm', 'edit', 'lượt dán vừa xong hay dừng: bỏ ngay các giá chờ đã có giá dán thay, không đợi sổ vẽ lại'],
+    heldPaste: ['held', 'hàm', 'edit', 'bắt đầu ghi các số vừa dán, [{ key, value, fee }], ô đã dán vào, dòng cuối có số: chỗ đang gõ dở đi theo như gõ liền từng ấy số; sổ có đúng số dán lúc nào thì bỏ giá chờ có từ trước ở dòng đó và số ấy trong câu "chưa ghi". Trả về hàm gọi khi lượt dán xong, dừng hay chưa rõ; gọi với false là chưa lệnh nào đi được, coi như chưa dán'],
     heldValue: ['held', 'hàm', 'edit', 'số đang chờ của một ô giá, để mở ô với đúng số đó; null khi không có'],
     heldClick: ['held', 'hàm', 'edit', 'cú bấm chuột này vừa đưa con trỏ tới ô chờ: chỉ mở câu hỏi, chưa mở ô sửa'],
     heldText: ['held', 'hàm', 'copy', 'giá trong sổ của một ô đang chờ, chữ số liền; trống khi sổ chưa có giá'],
@@ -4310,7 +4335,7 @@ const SoKhachV7Ctx = (() => {
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     goneActions: ['sheet', 'móc', 'phone', 'hai việc Giữ, Xóa của chuyến booking đã hủy hay đã xóa; null khi chuyến không thuộc loại đó (BOOKING-GACH-01)'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
-    feeTarget: ['fee', 'hàm', 'formula ps', 'chuyến hay dòng sổ gốc của một đích phụ phí ("trip:12", "legacy:5"): đơn giá, Thành tiền, các khoản; null khi không có'],
+    feeTarget: ['fee', 'hàm', 'formula ps held', 'chuyến hay dòng sổ gốc của một đích phụ phí ("trip:12", "legacy:5"): đơn giá, Thành tiền, các khoản, blocked (vì sao chưa nhận phụ phí, trống là nhận được); null khi không có'],
     feeTypeNamed: ['fee', 'hàm', 'cols', 'tên gõ tay → { type, made }: loại đã có tên đó hoặc loại vừa thêm vào danh mục; không được thì ném câu lỗi'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
     colsAfterRender: ['cols', 'móc', 'core', 'cột phí vừa đổi sáng lại và menu cột bám lại nút của nó sau khi vẽ (COT-PHU-PHI-02)'],
@@ -6033,10 +6058,11 @@ globalThis.SoKhachV7AskPrice = (() => {
   // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup. `last` còn giữ cả sau khi nhả chuột: trả lời câu này xong là con trỏ có thể
   // tới ngay một ô chờ khác, câu hỏi mới hiện dưới đúng cú bấm vừa rồi.
   let pressed = null, last = null;
+  let replied = null;   // vừa trả lời câu hỏi của giá chờ bằng chuột: { x, y, at }
   const spot = event => ({ x: event.clientX, y: event.clientY });
   document.addEventListener('mousedown', event => { pressed = last = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
-  document.addEventListener('keydown', () => { last = null; }, { capture: true, passive: true });
+  document.addEventListener('keydown', () => { last = replied = null; }, { capture: true, passive: true });
   // Bấm lại đúng chỗ vừa bấm (bấm đúp, hay bấm chậm vì tưởng ô chưa mở) không phải lời đồng ý: con trỏ phải rời chỗ cũ rồi mới bấm
   // được nút đồng ý. 10px là phần tay rung. Câu hỏi mở bằng phím thì không có cú bấm nào để lặp lại: chuột nằm sẵn ở nút vẫn bấm được.
   function pressAgain(from) {
@@ -6068,10 +6094,11 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
 
   // ---- Câu hỏi của đơn giá đang chờ ----
-  // Vừa đồng ý bằng chuột: hộp biến mất, cú bấm thứ hai của cùng một lần bấm đúp rơi xuống ô của chuyến khác nằm dưới nó. Bỏ cú đó.
-  let agreedAt = -Infinity;
+  // Bấm một trong hai nút là hộp biến mất, cú bấm sau ở đúng chỗ đó (bấm đúp, tay rung, hay bấm lại vì tưởng chưa ăn) rơi xuống ô nằm dưới hộp: ô phụ
+  // phí của chuyến khác mở ra, giá gõ tiếp thành phụ phí mà không ai hỏi. Bỏ các cú đó trong 1,5 giây, trừ khi chuột đã dời chỗ hay đã gõ phím.
   for (const name of ['mousedown', 'mouseup', 'click', 'dblclick']) document.addEventListener(name, event => {
-    if (event.detail > 1 && performance.now() - agreedAt < 600) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if (!replied || !event.detail || performance.now() - replied.at > 1500 || Math.hypot(event.clientX - replied.x, event.clientY - replied.y) > 10) return;
+    event.preventDefault(); event.stopImmediatePropagation();
   }, true);
   // Bên phải ô, hết chỗ thì bên trái: hộp không che ô giá nào, kẻo cú bấm nhắm ô giá của chuyến khác lại rơi vào nút. Cửa sổ hẹp, không bên nào đủ `need`
   // (bề ngang một hàng): bên rộng hơn, hai nút xuống hàng dưới; không lấn qua mép trái của bảng vì menu trái đè lên hộp. Ô trôi khỏi khung bảng thì hộp
@@ -6097,8 +6124,11 @@ globalThis.SoKhachV7AskPrice = (() => {
     const box = root.lastElementChild, yes = box.querySelector('.price-yes');
     // Bấm chuột trong hộp không lấy tiêu điểm khỏi ô: Enter kế tiếp vẫn là của ô.
     box.addEventListener('mousedown', event => event.preventDefault());
-    box.querySelector('.price-no').addEventListener('click', event => { if (!again(event)) fix(); });
-    yes.addEventListener('click', event => { if (again(event)) return; if (event.detail) agreedAt = performance.now(); agree(); });
+    for (const [button, act] of [[box.querySelector('.price-no'), fix], [yes, agree]]) button.addEventListener('click', event => {
+      if (again(event)) return;
+      if (event.detail) replied = { ...spot(event), at: performance.now() };
+      act();
+    });
     // → đã đưa tiêu điểm tới "Vẫn ghi": Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
     box.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { if (event.repeat) event.preventDefault(); return; }
@@ -6488,8 +6518,8 @@ globalThis.SoKhachV7AskPrice = (() => {
       }
       closePaste(false);
       pasteFrom = cell;
-      // last: dòng cuối của bảng mà lượt dán có số; ghép theo số container thì các dòng không liền nhau nên không có.
-      const last = plan && parsed.mode !== 'container' ? order.filter((key, index) => (plan.items[index]?.status ?? 'empty') !== 'empty').at(-1) : null;
+      // last: dòng cuối của bảng mà lượt dán có số (chữ dán đã bỏ các dòng trống ở cuối); ghép theo số container thì các dòng không liền nhau nên không có.
+      const last = plan && parsed.mode !== 'container' ? order[Math.min(order.length, plan.items.length) - 1] : null;
       pastePlan = plan?.writes.length ? { ...plan, fee, last } : null;
       cell.closest('tr').insertAdjacentHTML('afterend', `<tr class="paste-review"><td colspan="${spanOf(cell.closest('tr'))}">${pasteHtml(plan, parsed, fee)}</td></tr>`);
       root.querySelector('.paste-review .paste-cancel')?.focus();
@@ -6503,7 +6533,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
-      ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
+      const over = ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
         .map(item => ({ key: `trip-${item.tripId}`, value: String(plan.fee ? item.amountVnd : item.priceVnd), fee: plan.fee?.typeId ?? null })), pasteFrom, plan.last);
       let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
       const leave = () => { moved = true; };
@@ -6515,14 +6545,13 @@ globalThis.SoKhachV7AskPrice = (() => {
         : () => plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
       try { await api.submitSeries(action, list); }
       catch (error) {
-        pasteWriting = false; pastePlan = plan;
+        over(false); pasteWriting = false; pastePlan = plan;
         write.disabled = false; write.textContent = label;
         if (cancel) cancel.disabled = false;
         showNotice(error.message); return;
       } finally { pasteWriting = false; root.removeEventListener('focusin', leave); }
       // Xong, dừng hay chưa rõ: khung không còn việc gì (đọc lại sổ lỗi thì khung còn trong DOM, đóng nốt để không kẹt).
-      closePaste(false);
-      ctx.heldLanded();   // đang gõ dở ô khác thì sổ chưa vẽ lại: giá chờ nào vừa có giá dán thay thì vẫn bỏ ngay
+      closePaste(false); over(true);
       // Đang gõ ở ô khác thì để yên: lấy tiêu điểm lúc này là phần gõ nốt rơi vào ô khác hay mất. Không thì về ô đã dán vào (sổ đã vẽ lại, khung
       // xem lại mất theo), hoặc tới "Thử lại thao tác vừa gửi" ở đầu sổ khi chưa rõ kết quả.
       if (!moved) (api.lastOutcome()?.status === 'unknown' ? root.querySelector('.retry-command') : findMark(back))?.focus();
@@ -6712,7 +6741,8 @@ globalThis.SoKhachV7AskPrice = (() => {
   const held = new Map();     // khóa dòng ("trip-11") → { value, name, html, label }; html, label: ô theo sổ, để trả lại khi bỏ số chờ
   let extra = [];             // số gõ ở chỗ sổ không nhận được: { month, row (null: ở ô dừng), col, value, end (ở ô dừng vì hết chuyến) }
   let typing = null;          // số đang gõ dở ở một chỗ như vậy
-  let pasted = [];            // số vừa dán mà sổ chưa có: { key, value, fee: loại phụ phí, null là đơn giá; old: giá chờ có từ trước ở ô đó }
+  let pasted = [];            // số vừa dán mà sổ chưa có: { key, value, fee: loại phụ phí, null là đơn giá; old, told: giá chờ ở ô đó và các số đã nêu từ trước }
+  let going = [], writing = false;   // các số của lượt dán còn trên đường vào sổ; writing: đang ghi (mất mạng, chờ Thử lại thì hỏi api.progress)
   let halt = { col: 'price', end: true };   // con trỏ tới ô dừng từ cột nào, vì hết chuyến hay dừng giữa chừng
   let cursor = Move.start();  // con trỏ đang ở đâu và chỗ đang gõ dở
   let ask = null;             // câu hỏi đang mở: { key, now: giá của sổ lúc hỏi, said: lời hỏi, was: lời tả cũ của ô (ghi chú), close, focusYes }
@@ -6729,6 +6759,8 @@ globalThis.SoKhachV7AskPrice = (() => {
   const takesPrice = item => Boolean(item) && (item.kind === 'trip' ? !item.row.deleted && !['pending_review', 'rejected'].includes(item.row.status)
     : item.row.editable === true && Boolean(item.row.current) && !item.now.deleted);
   const priceOf = item => String(item?.now.unit_price_vnd ?? '');   // '' là sổ chưa có giá
+  // Sổ đã có đúng số đó ở ô ấy. fee: loại phụ phí, "domestic" là Nội địa; null là Đơn giá.
+  const has = (item, fee, value) => Boolean(item) && (fee === null ? priceOf(item) : String(model.feeOf(item.row, fee) ?? '')) === value;
   // Hàng mà tờ giấy có thể không có: chuyến chờ kiểm (nghi trùng), đã loại, hay người khác vừa xóa mà màn chưa kịp vẽ.
   const isDoubt = item => !item || (item.kind === 'trip' ? !takesPrice(item) : item.now.deleted === true);
   // Dòng phí lẻ: không container, không đơn giá, mà cũng không phải chuyến thiếu giá.
@@ -6760,8 +6792,11 @@ globalThis.SoKhachV7AskPrice = (() => {
   const rows = () => {
     const missing = new Set(ctx.missingPrice(ctx.snapshot).map(item => item.key)), all = !card()?.matches('.is-todo');
     return [...root.querySelectorAll('.trip-list tr[data-row]')].map(tr => {
-      const { row } = tr.dataset, item = find(ctx.snapshot, row), doubt = isDoubt(item);
-      return { row, shown: all || tr.matches('.todo-row'), empty: doubt ? priceOf(item) === '' : missing.has(row) && takesPrice(item), waiting: held.has(row), work: ctx.rowWork(tr),
+      const { row } = tr.dataset, item = find(ctx.snapshot, row);
+      // Vừa được duyệt mà màn chưa vẽ lại: ô giá còn chỉ đọc nên số gõ ở đó chưa vào sổ, vẫn là hàng chưa chắc.
+      const doubt = isDoubt(item) || item.kind === 'trip' && !tr.querySelector(':scope>td.unit-price.editable');
+      return { row, shown: all || tr.matches('.todo-row'), empty: doubt ? priceOf(item) === '' : missing.has(row) && takesPrice(item), work: ctx.rowWork(tr),
+        waiting: held.has(row) || coming({ row, col: 'price' }),
         doubt, loose: isLoose(item) };
     });
   };
@@ -6780,9 +6815,13 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
   const after = from => (cellAt(from)?.querySelector('input') ? from : onward(from, true));   // ô gõ sai nên còn mở thì chỗ đứng là chính ô đó
   const waits = place => place?.col === 'price' && held.has(place.row);
+  // Ô vừa dán mà số còn trên đường vào sổ: màn chưa hiện số đó, nhưng giấy đã qua nó rồi.
+  const feeOf = col => (col === 'price' ? null : col.startsWith('fee:') ? Number(col.slice(4)) : col);
+  const coming = ({ row, col }) => (writing || api.progress() !== null) && going.some(item => item.key === row && item.fee === feeOf(col));
   // Ô giá thì hỏi bản sổ đang giữ, đã có cả số vừa gõ: chữ trong ô còn có nhãn "Thiếu giá", "booking 45 tr".
   function kindOf(place) {
     if (waits(place)) return 'waiting';
+    if (coming(place)) return 'filled';
     if (place.row === null || place.col === 'price') return priceOf(find(ctx.snapshot, place.row)) ? 'filled' : 'blank';
     const cell = cellAt(place);
     return (cell?.querySelector('input')?.defaultValue ?? cell?.firstChild?.textContent ?? '').trim() ? 'filled' : 'blank';
@@ -6816,9 +6855,9 @@ globalThis.SoKhachV7AskPrice = (() => {
   function stop(col) { halt = { col, end: false }; go(stopOf(shownMonth()), 'on'); }
   // Không tới được chỗ đó (chuyến vừa bị xóa, dời tháng) thì tới ô dừng: số gõ tiếp là của chuyến đó, không được vào chuyến khác.
   const goOrStop = place => { if (!go(place, 'on')) stop(place.col); };
-  // Ghi xong bằng Enter thì xuống hàng dưới; trả lời xong một giá chờ thì về chỗ đang gõ dở (Move.answered).
+  // Ghi xong bằng Enter thì xuống hàng dưới; trả lời xong một giá chờ thì xuống giá chờ ngay dưới, không có thì về chỗ đang gõ dở (Move.answered).
   function moveOn(from) {
-    const why = halt, given = left !== null, to = onward(from, given), place = Move.answered(cursor, to, kindOf, given);
+    const why = halt, given = left !== null, to = onward(from, given), near = unsure(from) ? to : Move.below(rows(), from), place = Move.answered(cursor, to, near, kindOf, given);
     if (place !== to) halt = why;   // về ô dừng đã đứng trước đó: lý do dừng vẫn là lý do cũ
     goOrStop(place);
     return to;
@@ -6827,7 +6866,7 @@ globalThis.SoKhachV7AskPrice = (() => {
     const from = placeOf(cell);
     if (!from) { cell?.focus(); return; }
     const to = moveOn(from);
-    if (todo() && from.col === 'price' && from.row !== null && to.row === null && !rows().some(item => item.empty && !item.doubt || item.waiting)) showNotice(`Đã đủ giá tháng ${Number(from.month.slice(-2))}.`);
+    if (todo() && from.col === 'price' && from.row !== null && to.row === null && !rows().some(item => item.empty && takesPrice(find(ctx.snapshot, item.row)) || item.waiting)) showNotice(`Đã đủ giá tháng ${Number(from.month.slice(-2))}.`);
   }
   // ↑ ↓: true khi có hàng để sang.
   function arrowFrom(cell, way) {
@@ -6869,8 +6908,9 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
   // Số vừa vào một chuyến thì rời câu ở dòng tổng: số gõ sau chuyến cuối thì chuyến nào nhận cũng được, số gõ ở một dòng thì chính dòng đó phải nhận.
   // Nhiều chuyến cùng một giá là chuyện thường: chuyến khác nhận số ấy thì chưa nói được gì về dòng này.
-  function placed(key, value, price) {
-    const at = value === null ? -1 : extra.findIndex(item => (item.col === 'price') === price && item.value === String(value) && (item.row ?? key) === key);
+  // told: các số đã nêu trước lúc dán; số nêu sau đó mà trùng giá dán là một số khác.
+  function placed(key, value, price, told = extra) {
+    const at = value === null ? -1 : extra.findIndex(item => told.includes(item) && (item.col === 'price') === price && item.value === String(value) && (item.row ?? key) === key);
     if (at >= 0) extra.splice(at, 1);
     return at >= 0;
   }
@@ -6914,7 +6954,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
 
   // ---- dòng tổng: câu "Hết chuyến…" và nút đếm ----
-  const LIMIT = 3;   // nêu từng ấy số, còn lại đếm; rê chuột đọc đủ. Chỗ chật thì nêu ít hơn (texts), để vẫn biết còn bao nhiêu số chưa ghi
+  const LIMIT = 3;   // nêu từng ấy số, còn lại đếm; rê chuột đọc đủ. Chỗ chật thì nêu ít hơn, chật nữa thì chỉ đếm (texts): vẫn biết còn bao nhiêu số chưa ghi
   function sentence(list) {
     const told = list.map(({ row, value }) => {
       const first = row && rowAt(row)?.cells[0].textContent, number = first?.match(/\d+/)?.[0];   // dòng phí lẻ không có số thứ tự
@@ -6922,9 +6962,10 @@ globalThis.SoKhachV7AskPrice = (() => {
     });
     const why = list.some(item => item.row === null && item.end) ? 'Hết chuyến · ' : '', start = why ? 'chưa ghi' : 'Chưa ghi';
     const naming = some => `${start} ${told.slice(0, some).join(', ')}${told.length > some ? ` và ${told.length - some} số khác` : ''}`;
-    return { why, texts: [LIMIT, 2, 1].filter(some => some === LIMIT || some < told.length - 1).map(naming), full: `${why}${start} ${told.join(', ')}` };
+    const texts = [LIMIT, 2, 1].filter(some => some === LIMIT || some < told.length - 1).map(naming);
+    return { why, texts: [...texts, told.length > 1 ? `${start} ${told.length} số` : texts[0].replace(/ \(.*/, '')], full: `${why}${start} ${told.join(', ')}` };
   }
-  // Ô chữ chật thì bỏ "Hết chuyến ·" trước, rồi nút đếm, rồi nêu bớt số; ít nhất một số giữ tới cùng. Đo chữ thật: phông của máy, cỡ chữ và số dài ngắn mỗi lúc mỗi khác.
+  // Ô chữ chật thì bỏ "Hết chuyến ·" trước, rồi nút đếm, rồi nêu bớt số, sau cùng chỉ đếm (có một số thì giữ số đó, bỏ số dòng). Đo chữ thật: phông của máy, cỡ chữ và số dài ngắn mỗi lúc mỗi khác.
   const fit = typeof ResizeObserver === 'function' ? new ResizeObserver(([{ target }]) => {
     const said = target.querySelector('.odd-extra'), words = document.createRange(), cut = () => words.getBoundingClientRect().width > said.getBoundingClientRect().width + 0.1;
     target.classList.remove('no-why', 'no-count');
@@ -6985,8 +7026,8 @@ globalThis.SoKhachV7AskPrice = (() => {
         const [action, fields] = kind === 'trip' ? ['price', { trip_id: Number(id) }] : ['legacyEdit', { legacy_row_id: Number(id), field: 'unit_price_vnd' }];
         api.lostCell(action, fields, `đơn giá "${fmt(value)}" của ${name ? `chuyến ${name}` : 'dòng phí lẻ'}`, 'dòng này không còn sửa được trong sổ.');
       }
-      // Số nêu ở dòng tổng kèm số dòng mà nay sổ đã có đúng số đó ở dòng ấy (người khác vừa ghi): thôi nói "chưa ghi".
-      extra = extra.filter(({ row, col, value }) => !row || col !== 'price' || priceOf(find(data, row)) !== value);
+      // Số nêu ở dòng tổng kèm số dòng mà nay sổ đã có đúng số đó ở ô ấy (người khác vừa ghi): thôi nói "chưa ghi".
+      extra = extra.filter(({ row, col, value }) => !row || !has(find(data, row), feeOf(col), value));
       draw();
     } finally { drawing = false; }
     if (lost) showNotice('');
@@ -7004,7 +7045,7 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (typeof root.querySelectorAll !== 'function') return;
     for (const [key, item] of held) {
       const cell = priceCell(key);
-      if (cell && !cell.querySelector('input')) { item.html = cell.innerHTML; item.label = cell.getAttribute('aria-label'); paint(key); }
+      if (cell) { item.html = cell.innerHTML; item.label = cell.getAttribute('aria-label'); paint(key); }
     }
     paintFoot();
   }
@@ -7012,20 +7053,20 @@ globalThis.SoKhachV7AskPrice = (() => {
   // ---- phím và chuột ----
   // Trước khi tiêu điểm đổi: người dùng đi tiếp (Tab) hay sang chỗ khác, và ô sắp rời có vừa được gõ một số không. Enter và ↑ ↓ thì trang tự đưa
   // con trỏ đi (go).
-  // Gõ rồi xóa lại như cũ, hay xóa trắng ô, thì không tính. Gõ lại đúng số đang chờ hay đúng giá booking gợi ý, hay Enter ở giá gợi ý, thì có.
+  // Xóa trắng ô, hay Ctrl+Z về như cũ, thì không tính. Gõ lại đúng số ô đang có, đang chờ hay booking gợi ý, hay Enter ở giá gợi ý, thì có.
   function begin(how, enter = false) {
     outside();
     const at = document.activeElement, box = at?.matches?.('input'), place = box || typing ? placeOf(at) : null;
     const given = typing ? /\d/.test(typing.value) : box && at.value.trim() !== '' && (at.value !== at.defaultValue
-      || place?.col === 'price' && (typed.has(at) && kindOf(place) !== 'filled' || enter && kindOf(place) === 'blank'));
+      || place?.col === 'price' && (typed.has(at) || enter && kindOf(place) === 'blank'));
     gesture = how;
     left = given ? place : null;
   }
-  // Vừa bấm ra ngoài bảng: con trỏ không ở ô nào nữa (trừ khi nó đã qua hàng cuối của cột phí), số gõ dở tính như đã Enter. Xem lại ở phím hay cú
-  // bấm kế tiếp vì ô vừa lưu thay luôn ô nhập, trình duyệt không báo rời ô ấy.
+  // Vừa bấm ra ngoài bảng: con trỏ không ở ô nào nữa, số gõ dở tính như đã Enter. Xem lại ở phím hay cú bấm kế tiếp vì ô vừa lưu thay luôn ô nhập,
+  // trình duyệt không báo rời ô ấy.
   function outside() {
     if (document.activeElement && document.activeElement !== document.body) return;
-    if (cursor.at?.row !== null) stand(null, 'back', left);
+    stand(null, 'back', left);
     left = null;
   }
   function arrived(event) {
@@ -7043,8 +7084,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     const to = placeOf(el), editing = el.matches?.('input') === true;
     if (to && Move.same(to, cursor.at)) { if (editing) shut(); else if (waits(to) && ask?.key !== to.row) open(to.row); return; }
     shut(); done();
-    if (to?.row === null && moving === null) halt = { col: 'price', end: false };   // tự bấm vào ô dừng: chưa chắc đã hết chuyến
     stand(to, moving ?? gesture, from);
+    if (to?.row === null && moving === null) halt = { col: 'price', end: false };   // tự bấm vào ô dừng: chưa chắc đã hết chuyến, và số gõ tiếp là giá
     if (waits(to) && !editing) { opened = press; open(to.row); }
     paintFoot();
   }
@@ -7081,7 +7122,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   // Nút đếm: giá chờ đầu tiên của tháng đang xem, đang đứng ở một giá chờ thì giá kế tiếp; tháng này không có thì sang tháng có.
   function countClick(event) {
     if (!event.target.closest?.('.odd-count')) return;
-    const list = () => rows().filter(item => item.waiting).map(item => item.row);
+    const list = () => rows().map(item => item.row).filter(row => held.has(row));
     let shown = list();
     if (!shown.length) {
       const [month] = heldPrices(ctx.snapshot).map(item => item.month).sort();
@@ -7111,20 +7152,32 @@ globalThis.SoKhachV7AskPrice = (() => {
   const heldValue = cell => held.get(keyOf(cell))?.value ?? null;
   const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
   // Bắt đầu ghi một cột số vừa dán vào ô from. list: { key, value, fee }; last: dòng cuối có số, null khi ghép theo số container. Sổ có đúng số dán lúc nào
-  // (ngay lúc này, lượt dán xong, hay mất mạng rồi Thử lại) thì lúc đó giá chờ có từ trước ở ô ấy bỏ, câu "chưa ghi" ở dòng tổng bớt số ấy. Giá lạ gõ sau lúc
-  // này là một mục khác nên vẫn chờ.
+  // (lượt dán xong, hay mất mạng rồi Thử lại) thì lúc đó giá chờ có từ trước ở ô ấy bỏ, câu "chưa ghi" ở dòng tổng bớt số ấy. Giá lạ gõ sau lúc này là một
+  // mục khác nên vẫn chờ. Trả về hàm gọi khi lượt dán đã xong, dừng hay chưa rõ; sent false là chưa lệnh nào đi được.
   function heldPaste(list, from, last) {
-    const place = placeOf(from), to = row => ({ ...place, row });
+    const place = placeOf(from), to = row => ({ ...place, row }), was = cursor, before = going;
+    const mine = list.map(item => ({ ...item, told: [...extra], old: item.fee === null ? held.get(item.key) : undefined }));
+    const covered = pasted.filter(item => mine.some(({ key, fee }) => item.key === key && item.fee === fee));
     cursor = Move.pasted(cursor, list.map(({ key }) => to(key)), last && next(to(last)), kindOf, next);
-    pasted = list.map(item => ({ ...item, old: item.fee === null ? held.get(item.key) : undefined }));
-    heldLanded();
+    const { work } = cursor;
+    // Lượt dán trước còn chưa vào sổ (mất mạng, đang chờ Thử lại) thì vẫn nhớ, trừ ô vừa dán lại.
+    pasted = [...pasted.filter(item => !covered.includes(item)), ...mine];
+    going = mine; writing = true;
+    return sent => {
+      writing = false;
+      if (!sent) {   // như chưa dán. Trong lúc đợi mà đã gõ tiếp ở ô khác thì chỗ đang gõ dở là của lúc gõ, không trả lại
+        going = before; pasted = [...pasted.filter(item => !mine.includes(item)), ...covered];
+        if (cursor.work === work) cursor = { ...cursor, work: was.work, then: was.then, idle: was.idle, rest: was.rest };
+      }
+      for (const key of landed(ctx.snapshot)) drop(key, true);   // đang gõ dở ô khác thì sổ chưa vẽ lại: giá chờ nào vừa có giá dán thay thì vẫn bỏ ngay
+      paintFoot();
+    };
   }
-  function heldLanded() { for (const key of landed(ctx.snapshot)) drop(key, true); paintFoot(); }
   // Các số dán nay đã nằm trong sổ; trả về các ô còn giá chờ có từ trước lúc dán.
   function landed(data) {
-    const done = pasted.filter(({ key, value, fee }) => { const item = find(data, key); return item && (fee === null ? priceOf(item) : String(model.feeOf(item.row, fee) ?? '')) === value; });
+    const done = pasted.filter(({ key, value, fee }) => has(find(data, key), fee, value));
     pasted = pasted.filter(item => !done.includes(item));
-    for (const { key, value, fee } of done) placed(key, value, fee === null);
+    for (const { key, value, fee, told } of done) placed(key, value, fee === null, told);
     return done.filter(({ key, old }) => old && held.get(key) === old).map(({ key }) => key);
   }
   // Đang gõ dở một số ở chỗ sổ không nhận: sổ chưa được vẽ lại. Chuyến vừa hết chờ kiểm hay dòng vừa có giá thì ô đó gõ được, vẽ giữa chừng là
@@ -7132,7 +7185,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   const midNumber = () => typing !== null;
   const typedIn = input => typed.has(input);
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, heldLanded, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
 };
 ;
 /* Sổ khách V7 bản live — chuyến vừa đổi ngày sang tháng khác: nút Xem, Hoàn tác ở dòng mờ của tháng cũ.

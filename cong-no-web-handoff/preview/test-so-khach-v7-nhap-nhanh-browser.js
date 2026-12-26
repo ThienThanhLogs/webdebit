@@ -164,6 +164,7 @@ test('ghi phiếu thu trong lúc hàng đợi còn lệnh: chờ hàng đợi xo
 // F1 audit 23/11: ô Đơn giá tính bằng đồng, Việc cần làm nhập triệu: "45" ở đây là 45 đồng. Số chờ ở ô, quay lại thì hỏi (GIA-DON-VI-01).
 const CELL = 'td.editable[data-trip="11"]';
 const shown = async (page, spot = CELL) => (await page.locator(spot).innerText()).replace(/\s+/g, ' ').trim();   // dấu hỏi đứng riêng ở lề ô
+const here = page => page.evaluate(spot => document.querySelector(spot) === document.activeElement, CELL);   // con trỏ ở ô đó; tìm và xem trong một bước
 test('đơn giá gõ 45 (dưới 1.000.000 đ): số chờ ở ô, chưa gửi; quay lại thì hỏi ngắn cạnh ô, Sửa lại mở ô với số đã gõ', async () => withPage(async ({ page, world }) => {
   const cell = page.locator(CELL);
   await cell.focus();
@@ -173,15 +174,16 @@ test('đơn giá gõ 45 (dưới 1.000.000 đ): số chờ ở ô, chưa gửi; 
   const ask = page.locator('.price-ask');
   assert.deepEqual([await shown(page), await ask.count()], ['45 ?', 0], 'không hộp nào mở ra lúc đang gõ');
   await cell.click();
-  assert.deepEqual(await ask.evaluate(box => [...box.children].map(part => part.innerText.replace(/\s+/g, ' '))), ['Giá chỉ 45 đ? Sổ đang có 50.000.000 đ', 'Sửa lại', 'Vẫn ghi']);
+  // Đọc trong một bước: sổ vẽ lại giữa lúc tìm và lúc đọc thì hộp cũ đã rời trang, chữ của nó dính liền.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelector('.price-ask').children].map(part => part.innerText.replace(/\s+/g, ' '))), ['Giá chỉ 45 đ? Sổ đang có 50.000.000 đ', 'Sửa lại', 'Vẫn ghi']);
   // Hộp nổi: bảng không nhảy, và không che ô giá nào: cú bấm nhắm ô giá của chuyến khác không rơi vào nút.
-  assert.deepEqual(await cell.evaluate(td => {
-    const box = document.querySelector('.price-ask').getBoundingClientRect();
+  assert.deepEqual(await page.evaluate(spot => {
+    const td = document.querySelector(spot), box = document.querySelector('.price-ask').getBoundingClientRect();
     const over = [...document.querySelectorAll('td.unit-price')].filter(one => { const at = one.getBoundingClientRect(); return at.left < box.right && box.left < at.right && at.top < box.bottom && box.top < at.bottom; });
     return { row: Math.round(td.closest('tr').getBoundingClientRect().height), over: over.length, held: td.classList.contains('price-held') };
-  }), { row: 35, over: 0, held: true });
+  }, CELL), { row: 35, over: 0, held: true });
   assert.equal(writes(world).length, 0, 'chưa gửi lệnh nào');
-  assert.equal(await cell.evaluate(td => td === document.activeElement), true, 'con trỏ ở lại ô');
+  assert.equal(await here(page), true, 'con trỏ ở lại ô');
   await page.locator('.price-no').click();
   assert.equal(await page.locator('.price-ask,.price-held > .odd-q').count(), 0);
   assert.equal(await cell.locator('input').inputValue(), '45', 'ô mở với số đã gõ');
@@ -227,7 +229,7 @@ test('lệnh trước ghi xong lúc đang hỏi giá lạ: câu hỏi còn nguy�
     release();
     await reread;
     await page.waitForTimeout(400);   // hơn một nhịp hẹn vẽ lại (300 ms)
-    assert.deepEqual([await ask.count(), await cell.evaluate(td => td === document.activeElement)], [1, true]);
+    assert.deepEqual([await ask.count(), await here(page)], [1, true]);
     if (agree) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     if (!agree) {
@@ -346,11 +348,11 @@ test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là s�
 });
 
 // Hộp hỏi đứng ngang giữa ô, bên trái hoặc bên phải.
-const beside = page => page.locator(CELL).evaluate(td => {
-  const at = td.getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect();
+const beside = page => page.evaluate(spot => {
+  const at = document.querySelector(spot).getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect();
   return { top: at.top, off: Math.round(box.top + box.height / 2 - at.top - at.height / 2), gap: Math.round(Math.max(box.left - at.right, at.left - box.right)), inside: box.left >= 0 && box.right <= innerWidth,
     seen: getComputedStyle(document.querySelector('.price-ask')).visibility === 'visible' };
-});
+}, CELL);
 const frames = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 test('đơn giá lạ, cuộn trang: hộp hỏi đi theo ô, ẩn khi ô trôi khỏi bảng; đổi cỡ cửa sổ vẫn nằm trong màn', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
