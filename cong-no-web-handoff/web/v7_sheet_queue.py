@@ -391,8 +391,8 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
                          "origin": current.get("origin") or display.get("from"),
                          "destination": current.get("destination") or display.get("to"),
                          "debt_month": current.get("debt_month") or legacy.get("month")})
-    resolved = {}
-    for event in ledger.get("events", []):
+    resolved: dict[tuple[str, int, str], tuple[Any, Any]] = {}
+    for event in ledger.get("events", []):   # get_ledger trả mới nhất trước: lần quyết mới nhất tính, lần cũ hơn không ghi đè
         if event.get("kind") != "sheet_conflict_resolved":
             continue
         after = event.get("after") or {}
@@ -401,7 +401,7 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
         if field and target.get("kind") in ("trip", "legacy") and type(target.get("id")) is int:
             # Keyed on target + field, not the Sheet row number: the source tab changed on 30/10/2026
             # (WEBDEBIT_EXPORT -> CONT_NGUON) and row numbers moved while decisions still hold.
-            resolved[(target["kind"], target["id"], field)] = (after.get("target_value"), after.get("sheet_value"))
+            resolved.setdefault((target["kind"], target["id"], field), (after.get("target_value"), after.get("sheet_value")))
     visible, waiting = [], []
     matched = []
     # HIEU-NANG-03: dòng sổ theo khóa container, giữ thứ tự của `existing`. Vòng ghép dưới chỉ xét dòng cùng container, nên đi

@@ -1245,6 +1245,16 @@ class MachineFieldTests(unittest.TestCase):
             with self.subTest(events=events):
                 self.assertEqual(self.one(web=web, events=events), (["event_date"], ["event_date"]))
         self.assertEqual(self.project(web=web, events=[choice(self.PERSON, "keep_web")]), [])
+        # Nhiều lần quyết (get_ledger trả mới nhất trước): lần mới nhất tính. Máy hay người từng quyết trước đó không làm mất lần Giữ web sau cùng,
+        # kể cả chuyến có tiền sang tháng khác; lần Giữ web cũ thì không giữ hộ khi sau đó người đã quyết với một ngày Sheet khác.
+        kept = choice(self.PERSON, "keep_web")
+        for older in (choice(self.MACHINE, "use_sheet", "2026-11-10", "2026-11-10"), choice(self.PERSON, "keep_web", sheet="2026-11-11")):
+            with self.subTest(older=older):
+                self.assertEqual(self.project(web=web, events=[kept, older]), [])
+                self.assertEqual(self.one(web=web, events=[older, kept]), (["event_date"], ["event_date"]))
+        paid = {"event_date": "2026-11-30", "unit_price_vnd": "100"}
+        events = [choice(self.PERSON, "keep_web", "2026-11-30", "2026-12-01"), choice(self.MACHINE, "use_sheet", "2026-11-30", "2026-11-30")]
+        self.assertEqual(self.project({"event_date": "2026-12-01"}, paid, events), [])
 
     def test_old_dismissal_no_longer_hides_a_new_booking(self):
         seen = {"kind": "sheet_conflict_resolved", "actor": self.PERSON,

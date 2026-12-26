@@ -29,8 +29,8 @@ Cách làm do Claude đặt (ĐỀ XUẤT, trong phạm vi bảng trên):
 1. **Chỉ chuyến web vào sổ từ booking, và chắc là cùng một chuyến:** đúng một dòng Sheet nhận đúng một chuyến, cùng container, và cùng số
    booking hoặc lệch ngày không quá 3 ngày. Trùng số dòng Sheet thôi chưa đủ. Dòng sổ gốc giữ nguyên cách cũ
    ([`CHUYEN-KHONG-HOI-01`](chuyen-khong-hoi-01.md)).
-2. **"Giữ web"** là chọn giữa đúng hai ngày đang lệch, nên còn giữ tới khi Sheet hoặc web đổi ngày lần nữa. Người gõ ô Ngày thì không giữ:
-   lượt đọc Sheet kế tiếp máy đổi lại.
+2. **"Giữ web"** là chọn giữa đúng hai ngày đang lệch, nên còn giữ tới khi Sheet hoặc web đổi ngày lần nữa. Một ô quyết nhiều lần thì lần mới
+   nhất tính. Người gõ ô Ngày thì không giữ: lượt đọc Sheet kế tiếp máy đổi lại.
 3. **Đổi tháng thì tiền đi theo như người sửa tay:** giá, phụ phí, điều chỉnh của chuyến sang tháng mới, phiếu thu phân bổ lại theo nợ cũ trước,
    số tiền rời tháng cũ ghi vào Lịch sử. **Tổng nợ không đổi, trừ khi hai tháng đặt VAT khác nhau: chuyến theo VAT của tháng mới.** Ví dụ số
    giả: chuyến giá 1000, tháng cũ VAT 8% là 1080, sang tháng mới VAT 10% là 1100, tổng nợ của khách tăng 20; dòng mờ ở tháng cũ vẫn ghi 1080,
