@@ -144,7 +144,7 @@ Bố cục BANG-GIA-07 (24/12/2026):
 - [ ] Người dùng xem bản đã code xong ở máy và đồng ý.
 
 Bỏ dán nhiều ô (`BO-DAN-BANG-GIA-01`, 26/12/2026):
-- [x] Nhiều giá, nhiều tên, tên kèm giá, cả vùng Sheet, ở mọi ô, cả màn đọc và sổ chưa có bảng giá: không đổi gì, có câu báo. Ảnh Excel chép kèm không rơi vào chứng từ của phiếu thu.
+- [x] Nhiều giá, nhiều tên, tên kèm giá, cả vùng Sheet, ở mọi ô, cả màn đọc và sổ chưa có bảng giá: không đổi gì, có câu báo. Ảnh Excel chép kèm, cả khi chỉ một ô, không rơi vào phiếu thu lúc khung đang mở.
 - [x] Một ô từ Excel hay Google Sheet vào được ô giá, tên, nơi đến, ngày. Danh sách shipper vẫn dán được.
 - [x] Gõ để tạo hay đổi bảng thì lệnh gửi đi như trước.
 - [ ] Người dùng xem bản đã code xong ở máy và đồng ý.

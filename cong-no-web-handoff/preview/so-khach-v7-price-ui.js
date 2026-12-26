@@ -847,9 +847,10 @@
   // nghe trước mọi chỗ khác vì Excel chép kèm ảnh các ô, phần ảnh chứng từ sẽ nhận ảnh đó.
   if (typeof document.addEventListener === 'function') document.addEventListener('paste', event => {
     const el = event.target, text = event.clipboardData?.getData('text/plain') ?? '';
-    if (!form || loading || failed || review || !/[\t\r\n]/.test(text.trimEnd()) || !(dialog.contains(el) || el === document.body)) return;
+    if (!form || !(dialog.contains(el) || el === document.body)) return;
+    event.stopPropagation();   // khung đang mở: ảnh chép kèm, cả khi chỉ một ô, không đi tiếp tới phần ảnh chứng từ
+    if (loading || failed || review || !/[\t\r\n]/.test(text.trimEnd())) return;   // chỉ bỏ phần trống ở cuối: ô trống ở đầu cũng là một ô
     event.preventDefault();
-    event.stopPropagation();
     if (el.id === 'pm-ship-new') {
       const added = addShips(text.split(/\r\n?|\n/).map(line => line.split('\t')[0]));
       render();

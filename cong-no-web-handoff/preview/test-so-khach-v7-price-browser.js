@@ -519,6 +519,18 @@ async function pasteKeys(page, text) {
   await page.keyboard.press('Control+c');
   await page.keyboard.press('Control+v');
 }
+// Như Excel: chữ kèm ảnh của ô. Trả về ảnh có đi tiếp tới các chỗ nghe khác của trang (phần ảnh chứng từ) không.
+const pastePicture = (page, text) => page.evaluate(value => {
+  let leaked = false;
+  const spy = () => { leaked = true; };
+  document.addEventListener('paste', spy);
+  const data = new DataTransfer();
+  data.setData('text/plain', value);
+  data.items.add(new File([new Uint8Array(8)], 'image.png', { type: 'image/png' }));
+  document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  document.removeEventListener('paste', spy);
+  return leaked;
+}, text);
 const inputs = page => page.locator(`${D} input`).evaluateAll(nodes => nodes.map(node => (node.type === 'checkbox' ? node.checked : node.value)));
 
 test('sổ chưa có bảng giá: chỉ có nút Tạo bảng giá; dán bảng chép từ Sheet thì báo mỗi lần một ô, không tạo gì', async () => withPage(async ({ page, world, shot }) => {
@@ -530,17 +542,6 @@ test('sổ chưa có bảng giá: chỉ có nút Tạo bảng giá; dán bảng 
     await pasteKeys(page, SHEET);
     assert.equal(await foot(page), ONE, focus);
   }
-  // Excel chép kèm ảnh các ô: không để phần ảnh chứng từ nhận ảnh đó.
-  const leaked = await page.evaluate(value => {
-    let seen = 0;
-    document.addEventListener('paste', () => { seen += 1; }, { once: true });
-    const data = new DataTransfer();
-    data.setData('text/plain', value);
-    data.items.add(new File([new Uint8Array(8)], 'image.png', { type: 'image/png' }));
-    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-    return seen;
-  }, SHEET);
-  assert.deepEqual([leaked, await foot(page)], [0, ONE]);
   assert.equal(await dialog.locator('.price-help').count(), 1);
   await dialog.locator('.price-new-open').click();
   assert.deepEqual([await dialog.locator('h2').innerText(), await foot(page), world.requests.length], ['Tạo bảng giá', '', 0], 'câu báo không theo sang màn sau');
@@ -593,6 +594,29 @@ test('dán nhiều ô lúc bảng đang có lỗi: vẫn nói là chưa dán; g�
   await price(page, 3, 'tt').focus();
   await pasteKeys(page, MANY[0]);
   assert.deepEqual([await foot(page), await price(page, 0, 'tt').inputValue(), await price(page, 3, 'tt').inputValue()], [ONE, '66tr', '55.000.000']);
+}, world => { world.priceTable = uneven; world.clock = NOW; }));
+
+test('Excel chép kèm ảnh của ô: khung Bảng giá đang mở thì ảnh không rơi vào phiếu thu, dù không đứng ở ô nào; khung đóng thì dán ảnh như cũ', async () => withPage(async ({ page }) => {
+  const dialog = await openTable(page), receipt = () => page.locator('.entry-drawer').isVisible();
+  const nowhere = () => page.evaluate(() => document.activeElement.blur());
+  for (const text of ['7,000,000\r\n', SHEET]) {
+    await nowhere();
+    assert.equal(await pastePicture(page, text), false, 'màn đọc, không đứng ở đâu');
+    await dialog.locator('.price-new-open').focus();
+    assert.equal(await pastePicture(page, text), false, 'màn đọc, đứng ở nút');
+  }
+  await newPrice(page, '01/12/2026');
+  for (const target of ['.price-back', '.price-tier-tick', 'input[data-tier]']) {
+    await dialog.locator(target).last().focus();
+    assert.equal(await pastePicture(page, '7,000,000\r\n'), false, target);
+  }
+  await page.click(`${D} .price-back >> nth=-1`);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await receipt(), false, 'hộp Ghi phiếu thu không mở ở phía sau');
+  await nowhere();
+  assert.equal(await pastePicture(page, '7,000,000\r\n'), true, 'khung đóng');
+  await page.locator('.entry-drawer').waitFor();
 }, world => { world.priceTable = uneven; world.clock = NOW; }));
 
 test('dán một ô vào một ô vẫn được: giá, nơi đi, nơi đến, ngày, chép từ Excel (có dấu xuống dòng ở cuối), Google Sheet hay ô gộp (có ô trống ở sau)', async () => {
