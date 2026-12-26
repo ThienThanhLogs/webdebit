@@ -39,7 +39,7 @@ class BookGate:
         self.found: list[tuple[str, int]] = []   # (tên, mã sổ) của các lần `tim_khach` ra chắc
         self.name = self.given = ""    # tên của lần `tim_khach` gần nhất: đủ chữ người hỏi gõ, và như model đưa
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
-        self._looking = ""             # tên của lần tìm đang chạy; rỗng khi model tự đặt tên
+        self._looking = ""             # tên của lần tìm đang chạy; rỗng khi phần chỉ khách (`own_words`) không do người hỏi gõ
         self.lost: list[str] = []      # tên khách tìm chưa rõ sổ nào, kể cả tên model tự sửa
 
     @property
@@ -69,7 +69,8 @@ class BookGate:
         heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
                  and ten_khach.left_in(name, self.raw, *(text for turn in self.history for text in turn[:2])))
         self.name = chon_so.widen(self.raw, name, rows)[:100]
-        self._looking = self.name if heard else ""
+        spoken = {word for text in (self.raw, *(turn[0] for turn in self.history)) for word in ten_khach.rest(text)}
+        self._looking = self.name if heard or ten_khach.own_words(self.name) <= spoken else ""   # "sổ 907", "907 dừa" khi người hỏi gõ "907 dua 50tr chua"
         return {"ten": self.name, **({} if heard else {tools.GUESSED: True})}
 
     def seen(self, name: str, result: dict, results: list[dict] | tuple = ()) -> None:

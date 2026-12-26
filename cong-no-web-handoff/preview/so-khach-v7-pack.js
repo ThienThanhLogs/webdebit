@@ -4119,6 +4119,7 @@ const SoKhachV7Ctx = (() => {
     editReceipt: ['payedit', 'hàm', 'act', 'mở hộp Sửa phiếu thu của một phiếu (SUA-PHIEU-01)'],
     editing: ['payedit', 'hàm', 'images', 'phiếu đang sửa trong hộp: { pid, box }, không thì null'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
+    sheetDiffKey: ['sheet', 'hàm', 'trips', 'tên một dòng khác Sheet (dòng trong sổ và dòng Sheet), nút khung mang theo thay cho số thứ tự (HANG-DOI-GIU-SO-01)'],
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     goneActions: ['sheet', 'móc', 'phone', 'hai việc Giữ, Xóa của chuyến booking đã hủy hay đã xóa; null khi chuyến không thuộc loại đó (BOOKING-GACH-01)'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
@@ -4871,10 +4872,16 @@ globalThis.LichSuCau = (() => {
       markOpen(row, false);
       if (back) row.querySelector('.sheet-diff')?.focus({ preventScroll: true });
     };
+    // HANG-DOI-GIU-SO-01: đang gõ dở thì sổ hoãn vẽ, nút và khung cũ còn trên màn trong khi danh sách lệch đã đổi. Nút mang tên dòng, không mang số
+    // thứ tự; khung nhớ dòng lệch người dùng đang nhìn (seenIn) để lúc chọn thì so lại.
+    const sheetDiffKey = item => `${item.existing_kind}-${item.existing_id}-${item.source_row}`;   // hai dòng Sheet có thể cùng nhận một chuyến
+    const diffOf = key => (ctx.snapshot?.sheet_sync?.items ?? []).find(item => item.sync_state === 'CONFLICT' && sheetDiffKey(item) === key);
+    const seenIn = new WeakMap();
     const openSheetDetail = button => {
-      const trip = ctx.snapshot.sheet_sync.items[Number(button.dataset.index)];
       const tableRow = button.closest('tr');
       if (tableRow.nextElementSibling?.classList.contains('sheet-detail')) { closeSheetDetail(tableRow.nextElementSibling); return; }
+      const trip = diffOf(button.dataset.diff);
+      if (!trip) { showNotice('Dòng vừa bấm đã hết khác Sheet, không còn gì để chọn.'); return; }
       // Ô khác nhau đứng trước, mỗi ô đặt chữ trên web cạnh chữ trên Sheet; các ô giống nhau gom một dòng chữ nhạt bên dưới.
       const changedFields = [], sameFields = [];
       for (const field of ['carrier', 'shipper', 'event_date', 'origin', 'destination', 'booking']) {
@@ -4896,6 +4903,7 @@ globalThis.LichSuCau = (() => {
       const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>${heading}</strong><span>${escape(trip.container)}</span><button type="button" class="sheet-detail-close">Đóng</button></div>`
         + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
+      seenIn.set(tableRow.nextElementSibling, trip);
       markOpen(tableRow, true);
     };
     root.addEventListener('click', event => {
@@ -4916,18 +4924,21 @@ globalThis.LichSuCau = (() => {
       const action = event.target.closest('[data-sheet-decision]');
       if (!action) return;
       const detail = action.closest('.sheet-detail');
-      const row = detail?.previousElementSibling;
-      const index = Number(row?.querySelector('.sheet-diff')?.dataset.index);
-      const trip = ctx.snapshot.sheet_sync.items[index];
-      if (!trip || action.disabled) return;
-      const rowKey = `${trip.existing_kind}-${trip.existing_id}`;
+      const seen = seenIn.get(detail);
+      if (!seen || action.disabled) return;
+      const rowKey = `${seen.existing_kind}-${seen.existing_id}`;
       // Báo ngay trong khung: băng thông báo đầu trang thường nằm ngoài màn hình khi đang ở dòng dưới.
       const detailNotice = text => {
         showNotice(text);
         const status = detail.isConnected && detail.querySelector('.sheet-detail-status');
         if (status) { status.textContent = text; status.hidden = false; }
       };
-      if (action.dataset.sheetField === 'event_date' && action.dataset.sheetDecision === 'use_sheet') {
+      const field = action.dataset.sheetField, trip = diffOf(sheetDiffKey(seen));
+      if (!trip?.changed_fields?.includes(field) || trip[field] !== seen[field] || trip.existing_values?.[field] !== seen.existing_values?.[field]) {
+        detailNotice(`Chưa đổi gì ở chuyến ${seen.container}: chỗ khác Sheet vừa thay đổi. Xem lại dòng đó rồi chọn.`);   // sổ vẽ lại ngay sau đó, khung đóng theo: câu phải tự đủ
+        return;
+      }
+      if (field === 'event_date' && action.dataset.sheetDecision === 'use_sheet') {
         // Lấy ngày Sheet = sửa ô ngày như gõ tay: hỏi khi sang tháng khác.
         const dateCell = root.querySelector(`td.info-edit[data-kind="${CSS.escape(trip.existing_kind)}"][data-id="${CSS.escape(String(trip.existing_id))}"][data-field="event_date"]`);
         if (!dateCell) { detailNotice('Dòng này không sửa được ngày ở đây.'); return; }
@@ -4943,7 +4954,7 @@ globalThis.LichSuCau = (() => {
       try {
         await CongNoNet.postJson('/api/v7/sheet/resolve', { customer_id: customerId, expected_version: ctx.snapshot.version,
           snapshot_sha256: ctx.snapshot.sheet_sync.snapshot_sha256, source_row: trip.source_row,
-          target_kind: trip.existing_kind, target_id: trip.existing_id, field: action.dataset.sheetField,
+          target_kind: trip.existing_kind, target_id: trip.existing_id, field,
           decision: action.dataset.sheetDecision, idempotency_key: crypto.randomUUID() }, { what: 'quyết định đối chiếu' });
         await api.read();
         const nextButton = root.querySelector(`[data-row="${CSS.escape(rowKey)}"] .sheet-diff`);
@@ -5115,7 +5126,7 @@ globalThis.LichSuCau = (() => {
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { removedAfterRender: decorateGone, goneActions, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { sheetDiffKey, removedAfterRender: decorateGone, goneActions, roadChoicesAfterRender: decorateRoad });
 };
 ;
 /* Sổ khách V7 bản live — Cấn trừ hai sổ (CT-2SO).
@@ -14937,7 +14948,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // Dòng trong sổ mà Sheet ghi khác: chữ ở ô khác thành nút có khung, bấm mở hai bên để chọn (so-khach-v7-sheet-ui.js). Dòng không cao thêm; khác
   // ở ô nào, tiền có đổi không thì ở chữ rê chuột. data-why, data-note là chữ cho điện thoại (so-khach-v7-phone-ui.js).
   function conflictsAfterRender(data) {
-    (data.sheet_sync?.items ?? []).forEach((row, index) => {
+    (data.sheet_sync?.items ?? []).forEach(row => {
       const target = row.sync_state === 'CONFLICT' && row.existing_id ? root.querySelector(`[data-row="${row.existing_kind}-${row.existing_id}"]`) : null;
       if (!target) return;
       const info = conflictInfo(row), what = conflictFields(row), byMachine = !model.sheetNeedsPerson(row);   // by-machine: không phải việc cần xử lý
@@ -14949,7 +14960,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         button.append(...spot.childNodes);
         const shown = button.textContent.trim();
         if (!shown) button.textContent = CongNoFormat.BLANK;
-        Object.assign(button.dataset, { index: String(index), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${info ? ' Tiền không đổi.' : ''}`,
+        Object.assign(button.dataset, { diff: ctx.sheetDiffKey(row), why: `khác Sheet: ${what}`, tip: `Khác Sheet: ${what}\nBấm xem hai bên.${info ? ' Tiền không đổi.' : ''}`,
           note: byMachine ? `Sheet ghi khác ở: ${what}. Máy tự lấy theo Sheet.` : info ? `Sheet ghi khác ở: ${what}. Tiền không đổi.` : `Sheet ghi khác ở: ${what}. Sổ vẫn tính theo số đang hiện.` });
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', `${shown || 'Ô trống'}, khác Sheet: ${what}. Xem hai bên`);
