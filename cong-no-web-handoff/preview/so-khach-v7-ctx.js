@@ -123,6 +123,7 @@ const SoKhachV7Ctx = (() => {
     editReceipt: ['payedit', 'hàm', 'act', 'mở hộp Sửa phiếu thu của một phiếu (SUA-PHIEU-01)'],
     editing: ['payedit', 'hàm', 'images', 'phiếu đang sửa trong hộp: { pid, box }, không thì null'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
+    sheetDiffKey: ['sheet', 'hàm', 'trips', 'tên một dòng khác Sheet (dòng trong sổ và dòng Sheet), nút khung mang theo thay cho số thứ tự (HANG-DOI-GIU-SO-01)'],
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     goneActions: ['sheet', 'móc', 'phone', 'hai việc Giữ, Xóa của chuyến booking đã hủy hay đã xóa; null khi chuyến không thuộc loại đó (BOOKING-GACH-01)'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
