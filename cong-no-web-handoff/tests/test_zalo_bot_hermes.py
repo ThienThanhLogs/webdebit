@@ -187,6 +187,17 @@ class AnswererTests(unittest.TestCase):
             self.answer([([], "Bạn hỏi khách nào?")], [TOTALS], history=[("[An] khách A nợ?", "")], who=who)
             self.assertEqual(model.UNANSWERED in self.hermes.requests[0]["body"]["messages"][1]["content"], waits)
 
+    def test_a_customer_left_behind_is_asked_again_not_answered(self):
+        which = "Có 2 sổ khớp. Sổ nào?"
+        for before, who, outcome in ((("khách B", which), None, "not_sure"), (("khách A", which), None, "answered"),
+                                     (("[An] khách B", which), "An", "not_sure"), (("[Bình] khách B", which), "An", "answered")):   # người khác hỏi xen vào thì không tính
+            asked = f"[{who}] khách A tháng 10 nợ?" if who else "khách A tháng 10 nợ?"
+            draft, look = "Khách {t2.ten} còn nợ {t2.no_vnd}.", [("tim_khach", {"ten": "khách A"}), ("no_khach", {"khach_id": 7})]
+            out = self.answer([(look, draft), ([], draft)], [TOTALS, TOTALS], question="chuối", who=who, history=[(asked, ""), before])
+            with self.subTest(before=before):
+                self.assertEqual((out.outcome, "350.000.000" in out.text), (outcome, outcome == "answered"))
+                self.assertEqual(model.UNANSWERED in self.hermes.requests[0]["body"]["messages"][1]["content"], (who, before[0]) == ("An", "[Bình] khách B"))
+
     def test_tools_then_filled_answer_with_bot_lines(self):
         out = self.answer([([("tim_khach", {"ten": "khach a"}), ("no_khach", {"khach_id": 7})], "Khách {t2.ten} còn nợ {t2.no_vnd}.")],
                           [TOTALS])
