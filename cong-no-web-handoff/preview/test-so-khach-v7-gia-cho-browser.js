@@ -13,7 +13,8 @@ const six = world => { world.legacy = []; world.trips = [before, ...[11, 12, 13,
 
 const price = (page, id) => page.locator(`tr[data-row="trip-${id}"]>td.unit-price`);
 const type = async (page, ...keys) => { for (const key of keys) await (/^-?\d+$/.test(key) ? page.keyboard.type(key) : page.keyboard.press(key)); };
-const prices = page => page.locator('.trip-list tr[data-row]>td.unit-price').evaluateAll(cells => cells.map(cell => cell.innerText.replace(/\s+/g, ' ').trim()));
+// Tìm ô và đọc ô trong một bước. locator.evaluateAll là hai bước: sổ vẽ lại ở giữa thì đọc phải ô đã rời trang, "830.000 ?" ra "830.000?".
+const prices = page => page.evaluate(() => [...document.querySelectorAll('.trip-list tr[data-row]>td.unit-price')].map(cell => cell.innerText.replace(/\s+/g, ' ').trim()));
 const sent = world => posts(world).filter(([path]) => path.endsWith('/price')).map(([, body]) => [body.trip_id, body.unit_price_vnd]);
 const text = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();   // dấu hỏi nằm riêng ở lề ô nên innerText chèn xuống dòng
 const foot = page => page.locator('.trip-foot .subtotal-note');
@@ -581,6 +582,16 @@ const covers = page => page.evaluate(() => {
   const its = words.getBoundingClientRect(), whole = its.left >= at.left && its.right <= at.right && its.top >= at.top && its.bottom <= at.bottom;   // chữ không thò khỏi hộp
   return { seen, hits, inside: own && whole && at.left >= 0 && at.right <= document.documentElement.clientWidth && at.top >= 0 && at.bottom <= innerHeight, level: at.top <= cell.bottom && at.bottom >= cell.top };
 });
+// Đổi bề ngang cửa sổ thì khoảng 0,2 giây sau sổ mới vẽ lại: chờ bảng cũ bị thay rồi mới đo, kẻo đo phải khung đã rời trang.
+const resize = async (page, width, height) => {
+  const changed = page.viewportSize().width !== width;
+  await page.evaluate(() => { window.oldCard = document.querySelector('.trip-card'); });
+  await page.setViewportSize({ width, height });
+  if (changed) await page.waitForFunction(() => !window.oldCard.isConnected);
+};
+// Bảng cuộn ngang: còn cuộn được bao xa, và cuộn tới `left`. Làm trong một bước như `prices`.
+const slideRoom = page => page.evaluate(() => { const box = document.querySelector('.trip-body-scroll'); return box.scrollWidth - box.clientWidth; });
+const slideTo = async (page, left) => { await page.evaluate(to => { document.querySelector('.trip-body-scroll').scrollLeft = to; }, left); await frames(page); };
 const frames = page => page.evaluate(() => new Promise(done => { let left = 3; const next = () => (left-- ? requestAnimationFrame(next) : done()); next(); }));
 // Trang cuộn mượt (html{scroll-behavior:smooth}): chờ ô đang đứng nằm yên sáu khung hình rồi mới đo.
 const still = page => page.evaluate(() => new Promise(done => {
@@ -649,9 +660,9 @@ const footParts = page => page.evaluate(() => {
 // Phông nào của máy cũng vậy (Ubuntu không có Segoe UI, chữ rộng hơn một phần năm): thu hẹp chính ô chữ từng 20px, như khi bảng cuộn ngang.
 test('dòng tổng hẹp dần: bỏ "Hết chuyến ·" trước, rồi nút đếm, còn con số; phần nào đang hiện cũng đọc trọn. Một số hay hai số, hiện đủ năm cột phí cũng vậy', async () => withPage(async ({ page }) => {
   const narrow = async numbers => {
-    const ways = [], room = await foot(page).evaluate(note => note.clientWidth);
+    const ways = [], room = await page.evaluate(() => document.querySelector('.trip-foot .subtotal-note').clientWidth);
     for (let cut = 0; cut < room - 80; cut += 20) {
-      await foot(page).evaluate((note, left) => note.style.setProperty('--note-cut', `${left}px`), cut);
+      await page.evaluate(left => document.querySelector('.trip-foot .subtotal-note').style.setProperty('--note-cut', `${left}px`), cut);
       await frames(page);
       const parts = await footParts(page), [[said]] = parts, way = `${said.startsWith('Hết chuyến · ') ? 'câu ' : ''}số${parts.length > 1 ? ' nút' : ''}`;
       const roomy = await page.evaluate(() => { const words = document.createRange(); words.selectNodeContents(document.querySelector('.odd-extra')); return words.getBoundingClientRect().width <= document.querySelector('.odd-end').clientWidth; });
@@ -661,7 +672,7 @@ test('dòng tổng hẹp dần: bỏ "Hết chuyến ·" trước, rồi nút đ
     }
     return ways;
   };
-  await page.setViewportSize({ width: 1920, height: 620 });
+  await resize(page, 1920, 620);
   await price(page, 16).focus();
   await type(page, '800000', 'Enter', '77000000', 'Enter');
   await settled(page);
@@ -670,7 +681,7 @@ test('dòng tổng hẹp dần: bỏ "Hết chuyến ·" trước, rồi nút đ
   assert.deepEqual(await narrow('77.000.000, 75.000.000'), ['câu số nút', 'số nút', 'số']);
   await page.keyboard.press('Escape');
   await type(page, '77000000', 'Enter');
-  await page.setViewportSize({ width: 1265, height: 620 });
+  await resize(page, 1265, 620);
   await page.locator('.fee-cols-toggle').click();
   await settled(page);
   assert.equal(await page.locator('tr[data-row="trip-11"]>td.fee.own').count(), 5, 'đủ năm cột phí');
@@ -686,25 +697,23 @@ test('dòng tổng hẹp dần: bỏ "Hết chuyến ·" trước, rồi nút đ
 test('cửa sổ 800px và 900px, bảng cuộn ngang ở mọi mức: câu hỏi nằm trọn, không che ô giá; số gõ dư và nút đếm ở dòng tổng đọc trọn', async () => {
   // Số dài nhất còn nhận (gần một nghìn tỷ) làm câu hỏi dài nhất: chỉ xét hộp.
   for (const [width, value] of [[800, '800000'], [900, '800000'], [800, '999000000000']]) await withPage(async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await settled(page);
+    await resize(page, width, 900);
     await price(page, 16).focus();
     await type(page, value, 'Enter', '77000000', 'Enter');
     await settled(page);
-    const frame = page.locator('.trip-body-scroll'), end = await frame.evaluate(box => box.scrollWidth - box.clientWidth);
+    const end = await slideRoom(page);
     assert.ok(end > 20, `${width}: bảng phải rộng hơn khung`);
-    const slide = async left => { await frame.evaluate((box, to) => { box.scrollLeft = to; }, left); await frames(page); };
     const steps = [0.4, 0.55, 0.7, 0.85, 1].map(part => Math.round(end * part));
     // Chật thì giữ con số; bỏ câu rồi (Esc) thì nút đếm về lại.
     if (value === '800000') {
-      for (const left of steps) { await slide(left); assert.deepEqual(await footParts(page), [['chưa ghi 77.000.000', true]], `${width}, cuộn ${left}/${end}`); }
+      for (const left of steps) { await slideTo(page, left); assert.deepEqual(await footParts(page), [['chưa ghi 77.000.000', true]], `${width}, cuộn ${left}/${end}`); }
       await page.keyboard.press('Escape');
-      for (const left of steps) { await slide(left); assert.deepEqual(await footParts(page), [['1 giá chưa ghi', true]], `${width}, cuộn ${left}/${end}, đã bỏ câu`); }
+      for (const left of steps) { await slideTo(page, left); assert.deepEqual(await footParts(page), [['1 giá chưa ghi', true]], `${width}, cuộn ${left}/${end}, đã bỏ câu`); }
     }
     await price(page, 16).focus();
     await still(page);
     for (const left of steps) {
-      await slide(left);
+      await slideTo(page, left);
       assert.deepEqual(await covers(page), { seen: true, hits: 0, inside: true, level: true }, `${width}, ${value}, cuộn ${left}/${end}`);
     }
   }, twoFees);
@@ -714,9 +723,7 @@ test('cửa sổ 800px và 900px, bảng cuộn ngang ở mọi mức: câu hỏ
 test('số chờ dài hơn cột: sổ vẽ lại lúc đang đứng ở ô, cột giãn ra mà con trỏ và câu hỏi vẫn ở đó, số gõ tiếp vào đúng ô', async () => withPage(async ({ page, world }) => {
   const mouse = name => page.evaluate(event => { document.dispatchEvent(new PointerEvent(event, { bubbles: true })); }, name);
   const state = async () => [await at(page), await ask(page).count(), await price(page, 16).getAttribute('data-cut-title')];
-  await page.setViewportSize({ width: 800, height: 900 });   // bảng cuộn ngang: cột chỉ rộng vừa số đang có
-  await settled(page);
-  await page.waitForTimeout(400);
+  await resize(page, 800, 900);   // bảng cuộn ngang: cột chỉ rộng vừa số đang có
   await price(page, 16).focus();
   await mouse('pointerdown');   // chuột còn giữ: sổ chưa vẽ lại, cột chưa giãn
   await type(page, '999000000000', 'Enter', 'ArrowUp');
@@ -732,14 +739,13 @@ test('số chờ dài hơn cột: sổ vẽ lại lúc đang đứng ở ô, c�
 
 // Cửa sổ hẹp, cuộn ngang: cột ghim che một phần cả cột giá nên ô giá nào cũng mang cùng một dấu. Ô chỉ đọc không có dấu nào khác.
 test('đứng ở ô giá của chuyến chờ kiểm, bảng cuộn ngang, sổ vẽ lại: con trỏ không nhảy sang ô giá của chuyến khác, số gõ tiếp không đè giá chuyến nào', async () => withPage(async ({ page, world }) => {
-  const frame = page.locator('.trip-body-scroll'), resize = async width => { await page.setViewportSize({ width, height: 900 }); await settled(page); await page.waitForTimeout(400); };
-  await resize(800);
+  await resize(page, 800, 900);
   await price(page, 14).focus();
-  const covered = async left => { await frame.evaluate((box, to) => { box.scrollLeft = to; }, left); await frames(page); return price(page, 14).getAttribute('data-cut'); };
+  const covered = async left => { await slideTo(page, left); return price(page, 14).getAttribute('data-cut'); };
   let left = 0;
   while (!await covered(left)) { left += 6; assert.ok(left < 600, 'phải có chỗ cột ghim che một phần con số'); }
   assert.ok(await price(page, 11).getAttribute('data-cut'), 'ô giá của chuyến khác cũng bị che');
-  await resize(794);
+  await resize(page, 794, 900);
   assert.equal(await at(page), 'trip-14 giá');
   await type(page, '72000000', 'Enter');
   await settled(page);
@@ -754,7 +760,7 @@ test('đứng ở ô giá của chuyến chờ kiểm, bảng cuộn ngang, sổ
 
 test('số chờ dài 800.000.000 đọc trọn ở 1265px và 1280px, cả khi hiện hết cột phí; chữ đủ tương phản', async () => {
   for (const width of [1265, 1280]) await withPage(async ({ page }) => {
-    await page.setViewportSize({ width, height: 620 });
+    await resize(page, width, 620);
     await price(page, 11).focus();
     await type(page, '800000000', 'Enter');
     await settled(page);
