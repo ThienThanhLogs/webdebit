@@ -3,7 +3,7 @@
  * không rời ô lúc nào. Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, viewMonth } = require('./so-khach-v7-browser-world');
 
 const receipt = { id: 1, pid: 'PH-001', date: '2026-09-10', method: 'CK', amount_vnd: '2000000', reference: 'cũ', allocations: [], voided_by_event: null, void_reason: null };
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng; chuyến 11 có một khoản ở ô Khác; một phiếu thu đã ghi.
@@ -395,6 +395,60 @@ test('Hoàn tác chuyển tháng mà người khác vừa đổi ngày chuyến 
   await settled(page);
   assert.deepEqual([tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['2026-08-25', 1]);
 }));
+// Đang gõ dở thì sổ hoãn vẽ, nên nút Hoàn tác cũ còn trên màn trong khi danh sách chuyến vừa chuyển đã đổi: nút phải nhớ chuyến của nó.
+const dateOfRow = (world, key) => { const [kind, id] = key.split('-'); return kind === 'trip' ? tripOf(world, Number(id)).event_date : world.legacy.find(row => row.id === Number(id)).current.event_date; };
+const undoOf = (page, container) => page.locator('tr.ghost', { hasText: container }).locator('.ghost-undo');
+async function moveRow(page, key, date) {
+  await page.locator(`tr[data-row="${key}"] [data-field="event_date"]`).click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(date);
+  await page.keyboard.press('Enter');
+  await readQuestion(page);
+  await page.locator('.move-yes').click();
+}
+async function typeWhileSaving(page, path, command) {
+  const answer = await gate(page, path);
+  await command();
+  await answer.arrived;
+  await price(page, 14).focus();
+  await page.keyboard.type('41');
+  answer.open();
+  await page.waitForFunction(() => window.SoKhachV7Api.busyCount() === 0);
+  assert.equal(await page.locator('#app td input.money-input').inputValue(), '41', 'sổ đã vẽ lại, ca này không còn đo lúc hoãn vẽ');
+}
+const fourth = world => { world.trips.push({ ...structuredClone(world.trips[2]), id: 14, container: 'DEMU0000014', event_date: '2026-09-18' }); };
+for (const [name, rows] of [
+  ['ba chuyến', [['trip-11', 'DEMU0000011'], ['trip-12', 'DEMU0000012'], ['trip-13', 'DEMU0000013']]],
+  ['hai chuyến', [['trip-11', 'DEMU0000011'], ['trip-12', 'DEMU0000012']]],
+  ['dòng sổ gốc lẫn chuyến', [['legacy-21', 'OLDU0000001'], ['legacy-22', 'OLDU0000002'], ['trip-13', 'DEMU0000013']]],
+]) test(`vừa chuyển tháng ${name}, Hoàn tác dòng đầu rồi gõ ngay ô khác, Hoàn tác dòng thứ hai: đúng dòng đó về, dòng khác ở yên`, async () => withPage(async ({ page, world }) => {
+  const old = Object.fromEntries(rows.map(([key]) => [key, dateOfRow(world, key)]));
+  for (const [key] of rows) { await viewMonth(page, '2026-09'); await moveRow(page, key, '20/08/2026'); await settled(page); }
+  await viewMonth(page, '2026-09');
+  const [[first, firstName], [second, secondName], ...rest] = rows;
+  await typeWhileSaving(page, first.startsWith('trip') ? '/api/v7/trips/info' : '/api/v7/legacy/edit', () => undoOf(page, firstName).click());
+  await undoOf(page, secondName).click();
+  await settled(page);
+  assert.deepEqual(Object.fromEntries(rows.map(([key]) => [key, dateOfRow(world, key)])),
+    { [first]: old[first], [second]: old[second], ...Object.fromEntries(rest.map(([key]) => [key, '2026-08-20'])) });
+}, fourth));
+// Sửa tay ngày của một chuyến đã chuyển cũng đổi danh sách đó.
+for (const [name, date, saved] of [['về lại tháng cũ', '15/09/2026', '2026-09-15'], ['sang tháng thứ ba', '10/07/2026', '2026-07-10']]) {
+  test(`sửa tay chuyến vừa chuyển ${name} rồi gõ ngay ô khác, Hoàn tác một chuyến khác: đúng chuyến đó về`, async () => withPage(async ({ page, world }) => {
+    await moveRow(page, 'trip-11', '20/08/2026');
+    await settled(page);
+    for (const key of ['trip-12', 'trip-13']) { await viewMonth(page, '2026-08'); await moveRow(page, key, '20/07/2026'); await settled(page); }
+    await viewMonth(page, '2026-08');
+    await typeWhileSaving(page, '/api/v7/trips/info', () => moveRow(page, 'trip-11', date));
+    await undoOf(page, 'DEMU0000012').click();
+    await settled(page);
+    assert.deepEqual([11, 12, 13].map(id => tripOf(world, id).event_date), [saved, '2026-08-16', '2026-07-20']);
+  }, world => {
+    fourth(world);
+    for (const id of [12, 13, 14]) Object.assign(tripOf(world, id), { month: '2026-08-01', event_date: `2026-08-${id + 4}` });
+    world.locks.push({ month: '2026-08-01', locked: false }, { month: '2026-07-01', locked: false });
+  }));
+}
 for (const [what, change] of [['xóa chuyến', trip => { trip.deleted = true; }], ['chuyển chuyến sang tháng 10', trip => { Object.assign(trip, { event_date: '2026-10-02', month: '2026-10-01' }); }]]) {
   test(`người khác ${what} lúc câu hỏi chuyển tháng của nó đang mở: câu hỏi mất theo dòng, câu báo giữ ngày đã gõ`, async () => withPage(async ({ page, world }) => {
     await askMonth(page);
