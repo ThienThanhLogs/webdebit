@@ -19,6 +19,11 @@
     // HANG-DOI-GIU-SO-01: đang gõ dở thì sổ hoãn vẽ, nút và khung cũ còn trên màn trong khi danh sách lệch đã đổi. Nút mang tên dòng, không mang số
     // thứ tự; khung nhớ dòng lệch người dùng đang nhìn (seenIn) để lúc chọn thì so lại.
     const sheetDiffKey = item => `${item.existing_kind}-${item.existing_id}-${item.source_row}`;   // hai dòng Sheet có thể cùng nhận một chuyến
+    // Máy sắp lấy ngày sang tháng khác: tiền của chuyến (nếu có) đi theo, nên không ghi "tiền không đổi" (THEO-BOOKING-01, bản 26/12/2026).
+    const sheetToMonth = item => {
+      const month = monthKey(item.event_date);
+      return item.machine_fields?.includes('event_date') && month !== monthKey(item.existing_values?.event_date) ? month : '';
+    };
     const diffOf = key => (ctx.snapshot?.sheet_sync?.items ?? []).find(item => item.sync_state === 'CONFLICT' && sheetDiffKey(item) === key);
     const seenIn = new WeakMap();
     const openSheetDetail = button => {
@@ -43,7 +48,9 @@
         else sameFields.push(`<span>${escape(sheetFieldLabel(field))}: ${escape(value)}</span>`);
       }
       const info = tableRow.classList.contains('sheet-info');
-      const heading = !model.sheetNeedsPerson(trip) ? 'Không cần chọn, tiền không đổi' : info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
+      const toMonth = sheetToMonth(trip);
+      const heading = !model.sheetNeedsPerson(trip) ? (toMonth ? `Không cần chọn, máy tự chuyển sang tháng ${monthLabel(toMonth)}` : 'Không cần chọn, tiền không đổi')
+        : info && !toMonth ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
       const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>${heading}</strong><span>${escape(trip.container)}</span><button type="button" class="sheet-detail-close">Đóng</button></div>`
         + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
@@ -270,5 +277,5 @@
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { sheetDiffKey, removedAfterRender: decorateGone, goneActions, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { sheetDiffKey, sheetToMonth, removedAfterRender: decorateGone, goneActions, roadChoicesAfterRender: decorateRoad });
 };
