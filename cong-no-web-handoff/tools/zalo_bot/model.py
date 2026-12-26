@@ -223,21 +223,27 @@ def books_said(footer: str) -> str:
     return "\n".join(out)
 
 
-def open_turns(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[tuple[str, str]]:
+def open_turns(history: list[tuple[str, str]] | tuple, asker: str | None = None, *, named: bool = False) -> list[tuple[str, str]]:
     """Các lượt trước, bỏ lượt hỏng (câu đáp rỗng) không còn chờ: sau nó chính người hỏi đã được đáp câu khác (bot chỉ hỏi lại sổ nào thì chưa
-    phải đáp: `_asks_back`), hay nó của người khác trong nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi."""
+    phải đáp: `_asks_back`), hay nó của người khác trong nhóm (`asker`: tên người đang hỏi). Lượt đang được trích (`FOLLOW_MARK`) tính là của người đang hỏi.
+    `named`: các lượt cho `BookGate` biết người hỏi vừa nhắc khách nào. Bot đã hỏi lại một câu sau thì khách của câu hỏng trước thôi tính: hỏi 907 hỏng, gõ
+    "951", bot hỏi sổ nào, "chuối" mà model tìm lại 907 thì phải hỏi lại chứ không đọc nợ của 907."""
     kept, waiting = [], True
     for asked, said in reversed(history):
         mine = asker is None or asked.startswith(f"[{asker}] ") or asked.endswith(FOLLOW_MARK)
         if said or (mine and waiting):
             kept.append((asked, said))
-        waiting = waiting and not (said and mine and not _asks_back(said))
+        waiting = waiting and not (said and mine and (named or not _asks_back(said)))
     return kept[::-1]
 
 
+ASKS_BACK = re.compile(r"sổ (?:khớp|gần giống)|(?:sổ|khách) nào\s*[:?？]|tên đầy đủ|[?？]\s*$", re.IGNORECASE)
+
+
 def _asks_back(said: str) -> bool:
-    """Bot chưa đáp mà hỏi lại khách nào: không số tiền, kết bằng dấu hỏi (đã tra sổ nào thì sau câu còn dòng `BOOK_MARK`) hay xin tên đầy đủ."""
-    return not verify.amounts(said) and re.search(r"[?？]\s*$|tên đầy đủ", said) is not None
+    """Bot chưa đáp mà hỏi lại khách nào: không số tiền, và kết bằng dấu hỏi (đã tra sổ nào thì sau câu còn dòng `BOOK_MARK`), "2 sổ khớp", "chọn sổ nào:"
+    rồi liệt kê, hay xin tên đầy đủ. Chỉ để model còn thấy câu đang chờ; khách nào người hỏi đã nhắc thì `BookGate` không dựa vào đây."""
+    return not verify.amounts(said) and ASKS_BACK.search(said) is not None
 
 
 def said_in_turn(result: Answer) -> str | None:
@@ -396,7 +402,7 @@ class Answerer:
         note = loi_dan.block(self.notes()) if self.notes is not None else ""
         turn = with_history(question, history, started, previous, ready, note=note, asker=who)
         messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + (anh_bang.LINE if pictures else "") + turn}]
-        gate = BookGate(question, history)
+        gate = BookGate(question, open_turns(history, who, named=True))
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
         screen: dict | None = None
