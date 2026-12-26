@@ -134,7 +134,7 @@
         return;
       }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
-      td.textContent = amount === null ? '' : model.formatVnd(amount); ctx.numberPlaced(amount);
+      td.textContent = amount === null ? '' : model.formatVnd(amount); ctx.numberPlaced(td, amount);
       td.classList.add('is-saving');
       const total = td.closest('tr[data-row]')?.lastElementChild;
       if (total && total !== td && !domestic) { total.textContent = '…'; total.classList.add('is-saving'); }

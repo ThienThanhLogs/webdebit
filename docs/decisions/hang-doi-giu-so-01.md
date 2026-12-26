@@ -43,7 +43,8 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   khi lệnh kia chưa rõ kết quả vẫn báo Thử lại trước: từ chối không mất số nào, còn nhận thì dòng biến mất như đã xóa xong.
 - Ô còn chờ sau Thử lại không được trông như đã lưu: đầu sổ thêm "Chờ sau lệnh này, chưa lưu: …", nêu tên từng ô.
 - Đóng trang hay bấm link lúc còn ô chờ thì hỏi như khi đang lưu.
-- Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ.
+- Luật 6 đặt ở một chỗ, `renderSnapshot` trong `so-khach-v7-ui.js`: đang gõ dở thì mọi lượt vẽ sổ đều hoãn, nơi gọi không phải tự nhớ. Số gõ dở ở chỗ sổ
+  không nhận (dòng tổng, chuyến chờ kiểm) cũng tính: ô thành nhận số giữa chừng là con số bị cắt đôi (từ 26/12/2026).
 - Trong lúc hoãn vẽ mà sổ đọc về có dòng người khác vừa đổi, thì ô gõ trên dòng đó không gửi: màn hiện số mới, câu "Chưa lưu …" giữ số đã gõ.
 - Lệnh đã mất trả lời một lần thì chỉ câu do sổ quyết định mới kết thúc được nó: đã lưu, hoặc từ chối nghiệp vụ (409, 422). Sổ không truy cập được,
   lỗi 500, hết giờ thì vẫn "chưa rõ", giữ khóa cũ, bấm Thử lại tiếp được. Áp cho phụ phí, phiếu thu, giá, giá dán, cấn trừ (người dùng xem nguyên

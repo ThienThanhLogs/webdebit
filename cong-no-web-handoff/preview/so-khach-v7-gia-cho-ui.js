@@ -11,10 +11,10 @@
   const held = new Map();     // khóa dòng ("trip-11") → { value, name, html, label }; html, label: ô theo sổ, để trả lại khi bỏ số chờ
   let extra = [];             // số gõ ở chỗ sổ không nhận được: { month, row (null: sau chuyến cuối), col, value }
   let typing = null;          // số đang gõ dở ở một chỗ như vậy
-  let cursor = Move.start();  // con trỏ đang ở đâu và chỗ về
+  let cursor = Move.start();  // con trỏ đang ở đâu và chỗ đang gõ dở
   let ask = null;             // câu hỏi đang mở: { key, now: giá của sổ lúc hỏi, said: lời hỏi, close, focusYes }
   let drawing = false;        // đang vẽ lại cả sổ: tiêu điểm đổi lúc này không phải do người dùng
-  let gesture = 'on', moving = null, left = null;   // phím hay chuột gần nhất; trang đang tự đưa con trỏ; ô vừa rời còn số gõ dở
+  let gesture = 'back', moving = null, left = null;   // Tab ('on') hay phím khác, chuột; trang đang tự đưa con trỏ (Enter, ↑ ↓); ô sắp rời vừa được gõ một số
   let press = 0, opened = 0;  // cú bấm chuột thứ mấy, và cú nào vừa mở câu hỏi
   const typed = new WeakSet();   // các ô gõ đã có phím gõ thật
 
@@ -64,20 +64,34 @@
   }
   const after = from => (cellAt(from)?.querySelector('input') ? from : next(from));   // ô gõ sai nên còn mở thì chỗ đứng là chính ô đó
   const waits = place => place?.col === 'price' && held.has(place.row);
+  // Ô giá thì hỏi bản sổ đang giữ, đã có cả số vừa gõ: chữ trong ô còn có nhãn "Thiếu giá", "booking 45 tr".
+  function kindOf(place) {
+    if (waits(place)) return 'waiting';
+    if (place.row === null || place.col === 'price') return priceOf(find(ctx.snapshot, place.row)) ? 'filled' : 'blank';
+    const cell = cellAt(place);
+    return (cell?.querySelector('input')?.defaultValue ?? cell?.firstChild?.textContent ?? '').trim() ? 'filled' : 'blank';
+  }
   const cursorHolds = row => Move.holds(cursor, shownMonth(), row);   // đang lọc thì chưa được ẩn hàng này (so-khach-v7-kieu-bang-ui.js)
 
+  // Con trỏ vừa tới một chỗ (null: ra khỏi bảng). from: ô vừa rời mới được gõ một số; rời nó không phải bằng Enter hay Tab thì tính như đã Enter trước.
+  function stand(to, how, from) {
+    const other = from && !(to && how === 'on');
+    if (other) cursor = Move.arrive(cursor, after(from), 'on', kindOf, true);
+    cursor = to ? Move.arrive(cursor, to, how, kindOf, Boolean(from) && !other) : Move.leave(cursor);
+  }
   // Đưa con trỏ tới một chỗ; false khi trang không cho sang tháng đó (lý do đã báo), hay hàng đó không còn ở đấy.
   function go(place, how) {
     if (place.month !== shownMonth() && (!ctx.goMonth(place.month) || place.month !== shownMonth())) return false;
     const cell = cellAt(place);
     if (!cell && place.row !== null) return false;
     if (!cell) {   // qua hàng cuối của cột phí: không ô nào nhận phím, gõ theo đà không ghi đè chuyến cuối
-      shut(); cursor = { ...Move.start(), at: place };
+      shut(); stand(place, 'on', left); left = null;
       if (root.contains(document.activeElement)) document.activeElement.blur();
       paintFoot(); return true;
     }
     if (place.row === null) card().classList.add('has-stop'); else if (card().matches('.is-todo')) cell.closest('tr').classList.add('todo-row');
-    const target = cell.querySelector('input:not([readonly],[type="checkbox"])') ?? cell;
+    // Ô còn mở vì gõ sai thì vào ô nhập. Ô mở ra mà chưa gõ gì thì đang tự đóng, một nhịp sau khi rời: vào ô nhập đó là rơi ra ngoài bảng.
+    const box = cell.querySelector('input:not([readonly],[type="checkbox"])'), target = box && box.value !== box.defaultValue ? box : cell;
     if (target === cell && !cell.hasAttribute('tabindex')) cell.tabIndex = -1;
     target.scrollIntoView({ block: 'nearest', behavior: 'instant' });   // cuộn trước, cuộn xong ngay: tiêu điểm tới ô chờ là câu hỏi mở theo chỗ ô đang nằm
     moving = how; target.focus({ preventScroll: true }); moving = null;
@@ -85,10 +99,10 @@
   }
   // Như trên; không tới được (chuyến vừa bị xóa, dời tháng) thì tới ô dừng: số gõ tiếp là của chuyến đó, không được vào chuyến khác.
   const goOrStop = place => { if (!go(place, 'on')) go({ month: shownMonth(), row: null, col: 'price' }, 'on'); };
-  // Ghi xong bằng Enter, hay trả lời xong một giá chờ: về chỗ đã rời nếu vừa quay lại, không thì xuống hàng dưới.
+  // Ghi xong bằng Enter thì xuống hàng dưới; trả lời xong một giá chờ thì về chỗ đang gõ dở (Move.answered).
   function moveOn(from) {
     const to = next(from);
-    goOrStop(Move.answered(cursor, to));
+    goOrStop(Move.answered(cursor, to, kindOf, left !== null));
     return to;
   }
   function enterFrom(cell) {
@@ -100,7 +114,7 @@
   // ↑ ↓: true khi có hàng để sang.
   function arrowFrom(cell, way) {
     const from = placeOf(cell), row = from && Move.step(rows(), from, way, todo());
-    return row ? go({ ...from, row }, way === 'up' ? 'up' : 'on') : false;
+    return row ? go({ ...from, row }, way) : false;
   }
 
   // ---- số chờ ----
@@ -129,26 +143,28 @@
     if (!item || value === null || !Rule.oddAt(ctx.snapshot, item.kind, item.id, value)) return false;
     if (same) { cell.innerHTML = original; return true; }
     held.set(key, { value: String(value), name: item.now.container, html: old?.html ?? original, label: old ? old.label : cell.getAttribute('aria-label') });
-    placed(value, true); paint(key); changed();
+    placed(key, value, true); paint(key); changed();
     return true;
   }
-  // Số vừa vào một chuyến thì rời câu ở dòng tổng.
-  function placed(value, price) {
-    const at = value === null ? -1 : extra.findIndex(item => (item.col === 'price') === price && item.value === String(value));
+  // Số vừa vào một chuyến thì rời câu ở dòng tổng: số gõ sau chuyến cuối thì chuyến nào nhận cũng được, số gõ ở một dòng thì chính dòng đó phải nhận.
+  // Nhiều chuyến cùng một giá là chuyện thường: chuyến khác nhận số ấy thì chưa nói được gì về dòng này.
+  function placed(key, value, price) {
+    const at = value === null ? -1 : extra.findIndex(item => (item.col === 'price') === price && item.value === String(value) && (item.row ?? key) === key);
     if (at >= 0) extra.splice(at, 1);
     return at >= 0;
   }
   function priceSaved(cell, value) {
-    const key = keyOf(cell), old = held.get(key), gone = placed(value, true);
+    const key = keyOf(cell), old = held.get(key), gone = placed(key, value, true);
     if (old) { held.delete(key); unmark(cell, old); }
     if (old || gone) changed();
   }
-  const numberPlaced = value => { if (placed(value, false)) paintFoot(); };   // phụ phí (so-khach-v7-fee-ui.js)
+  const numberPlaced = (cell, value) => { if (placed(keyOf(cell), value, false)) paintFoot(); };   // phụ phí (so-khach-v7-fee-ui.js)
 
   // ---- câu hỏi ----
   function open(key) {
     shut();
     const cell = priceCell(key), { value } = held.get(key), item = find(ctx.snapshot, key), now = priceOf(item);
+    if (!item) return;   // người khác vừa xóa chuyến này, màn chưa kịp vẽ
     const text = Rule.question(value, Rule.oddAt(ctx.snapshot, item.kind, item.id, value)), more = now ? `Sổ đang có ${fmt(now)} đ` : '';
     cell.setAttribute('aria-description', [text, more, 'Enter để sửa, mũi tên phải rồi Enter để vẫn ghi.'].filter(Boolean).join(' '));
     ask = { key, now, said: `${text} ${more}`, ...window.SoKhachV7AskPrice.beside(cell, { root, text, more, fix: () => { cell.focus({ preventScroll: true }); cell.click(); }, agree: accept }) };
@@ -196,14 +212,23 @@
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
     const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
-    const html = `${said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.text)}</span>` : ''}${held.size ? `<button type="button" class="odd-count">${held.size} giá chưa ghi</button>` : ''}`;
-    const old = note.querySelector('.odd-end');
-    if ((old?.source ?? '') !== html) {   // không đổi thì để yên: nút đang được chọn không mất tiêu điểm
-      old?.remove(); fit?.disconnect();
-      if (html) { note.insertAdjacentHTML('beforeend', `<span class="odd-end">${html}</span>`); note.lastElementChild.source = html; fit?.observe(note.lastElementChild); }
+    const words = said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.text)}</span>` : '';
+    const count = held.size ? `${held.size} giá chưa ghi` : '', now = words + count;
+    let end = note.querySelector('.odd-end');
+    if ((end?.source ?? '') !== now) {
+      fit?.disconnect();
+      if (!end) { note.insertAdjacentHTML('beforeend', '<span class="odd-end"></span>'); end = note.lastElementChild; }
+      // Nút đếm giữ nguyên, chỉ đổi chữ ngay trong nút chữ của nó: bấm nút lúc còn số gõ dở thì số đếm đổi giữa lúc nhấn và nhả chuột, thay nút (hay
+      // nút chữ) lúc đó là trình duyệt bỏ cú bấm.
+      const button = end.querySelector('.odd-count');
+      end.querySelector('.odd-extra')?.remove(); end.insertAdjacentHTML('afterbegin', words);
+      if (button && count) button.firstChild.data = count; else button?.remove();
+      if (!button && count) end.insertAdjacentHTML('beforeend', `<button type="button" class="odd-count">${count}</button>`);
+      end.source = now;
+      if (now) fit?.observe(end); else end.remove();
     }
     // Đang lọc thì dòng tổng ẩn; có chuyện để nói, hay con trỏ đứng ở ô dừng, thì hiện riêng phần đó (CSS).
-    box.classList.toggle('has-stop', html !== '' || cursor.at?.row === null && cursor.at.col === 'price' && cursor.at.month === month);
+    box.classList.toggle('has-stop', now !== '' || cursor.at?.row === null && cursor.at.col === 'price' && cursor.at.month === month);
   }
   // Rời chỗ sổ không nhận: số gõ ở đó thành một mục của câu.
   function done() {
@@ -220,6 +245,7 @@
   // ---- quanh một lần vẽ lại cả sổ ----
   function heldDraw(data, draw) {
     const again = ask?.key ?? null, said = ask?.said, agreeing = Boolean(again && document.activeElement?.closest?.('.price-ask'));
+    const month = shownMonth(), at = agreeing || Move.same(placeOf(document.activeElement), cursor.at) ? cursor.at : null;   // ô người dùng đang đứng
     let lost = false;
     drawing = true;
     try {
@@ -235,6 +261,8 @@
       draw();
     } finally { drawing = false; }
     if (lost) showNotice('');
+    // Chuyến đang đứng vừa bị người khác xóa hay dời tháng: về chỗ đang gõ dở, không có thì ô dừng. Số gõ tiếp không mất, cũng không vào chuyến khác.
+    if (at && shownMonth() === month && !cellAt(at)) { goOrStop(cursor.back ?? at); return; }
     if (!again || !held.has(again) || document.activeElement !== priceCell(again)) return;
     open(again);
     // Đang đứng ở "Vẫn ghi" mà lệnh trước vừa ghi xong nên sổ vẽ lại: câu hỏi y nguyên thì đứng yên đó, Enter kế tiếp vẫn là trả lời nó. Câu hỏi đổi (người
@@ -252,22 +280,33 @@
   }
 
   // ---- phím và chuột ----
-  // Trước khi tiêu điểm đổi: người dùng đang quay lại (chuột, Shift+Tab), đi lên (↑) hay đi xuôi, và ô sắp rời có số gõ dở không.
-  function begin(how) {
-    const at = document.activeElement;
+  // Trước khi tiêu điểm đổi: người dùng đi tiếp (Tab) hay sang chỗ khác, và ô sắp rời có vừa được gõ một số không. Enter và ↑ ↓ thì trang tự đưa
+  // con trỏ đi (go).
+  // Gõ rồi xóa lại như cũ, hay xóa trắng ô, thì không tính. Gõ lại đúng số đang chờ, hay Enter ở giá booking gợi ý, thì có.
+  function begin(how, enter = false) {
+    outside();
+    const at = document.activeElement, box = at?.matches?.('input'), place = box || typing ? placeOf(at) : null;
+    const given = typing ? /\d/.test(typing.value) : box && at.value.trim() !== '' && (at.value !== at.defaultValue
+      || place?.col === 'price' && (typed.has(at) && waits(place) || enter && kindOf(place) === 'blank'));
     gesture = how;
-    left = at?.matches?.('input') && (typed.has(at) || at.value !== at.defaultValue) ? placeOf(at) : null;
-    if ((!at || at === document.body) && cursor.at?.row !== null) cursor = Move.start();   // không đứng ở đâu; trừ khi vừa ra khỏi hàng cuối
+    left = given ? place : null;
+  }
+  // Vừa bấm ra ngoài bảng: con trỏ không ở ô nào nữa (trừ khi nó đã qua hàng cuối của cột phí), số gõ dở tính như đã Enter. Xem lại ở phím hay cú
+  // bấm kế tiếp vì ô vừa lưu thay luôn ô nhập, trình duyệt không báo rời ô ấy.
+  function outside() {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (cursor.at?.row !== null) stand(null, 'back', left);
+    left = null;
   }
   function arrived(event) {
     if (drawing) return;
     const el = event.target, from = left;
     left = null;
-    if (el.closest?.('.price-ask,.odd-count')) { if (from) cursor = { ...cursor, at: after(from) }; return; }   // chưa phải một chỗ đứng khác
+    if (el.closest?.('.price-ask,.odd-count')) { if (from) stand(null, 'back', from); return; }   // chưa phải một chỗ đứng khác
     const to = placeOf(el), editing = el.matches?.('input') === true;
     if (to && Move.same(to, cursor.at)) { if (editing) shut(); else if (waits(to) && ask?.key !== to.row) open(to.row); return; }
     shut(); done();
-    cursor = to ? Move.arrive(cursor, to, moving ?? gesture, { waiting: waits(to), left: from ? after(from) : undefined }) : Move.start();
+    stand(to, moving ?? gesture, from);
     if (waits(to) && !editing) { opened = press; open(to.row); }
     paintFoot();
   }
@@ -275,17 +314,18 @@
   function heldKeys(event) {
     const cell = event.target, key = keyOf(cell);
     if (!cell.matches?.('td.price-held') || !held.has(key) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'ArrowRight' && !event.shiftKey) { if (!ask) open(key); ask.focusYes(); }
+    if (event.key === 'ArrowRight' && !event.shiftKey) { if (!ask) open(key); ask?.focusYes(); }
     else if (event.key === 'Escape' && ask) { shut(); if (cursor.back) goOrStop(cursor.back); }
     else if (event.key === 'Delete' || event.key === 'Backspace') { shut(); drop(key); }
     else return;
     event.preventDefault(); event.stopImmediatePropagation();
   }
-  // Chỗ sổ không nhận được số: vẫn nghe phím số để nói ra ở dòng tổng.
+  // Chỗ sổ không nhận được số, kể cả hàng người khác vừa xóa mà màn chưa kịp vẽ: vẫn nghe phím số để nói ra ở dòng tổng.
   const DEAF = 'td.unit-total,td.unit-price:not(.editable,.info-edit),td.fee.own:not(.fee-edit)';
+  const deaf = cell => cell.matches?.(DEAF) || cell.matches?.('td.unit-price,td.fee.own') && !find(ctx.snapshot, keyOf(cell));
   function deafKeys(event) {
     const cell = event.target;
-    if (!cell.matches?.(DEAF) || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (!deaf(cell) || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const at = placeOf(cell), value = typing?.value ?? '';
     if (!at) return;
     if (/^[0-9]$/.test(event.key)) typing = { ...at, value: value + event.key };
@@ -293,6 +333,7 @@
     else if (event.key === 'Backspace' && value) typing = value.length > 1 ? { ...at, value: value.slice(0, -1) } : null;
     else if (event.key === 'Escape' && value) typing = null;
     else if (event.key === 'Enter') { done(); enterFrom(cell); }
+    else if (event.key === 'Tab' && !event.shiftKey && value && at.row === null) done();   // ô dừng: sau nó không còn ô nào của bảng, số gõ tiếp sẽ mất
     else if (!value || !/^[.,\s]$/.test(event.key)) return;
     event.preventDefault(); event.stopImmediatePropagation();
     paintFoot();
@@ -307,18 +348,17 @@
       if (!month || !ctx.goMonth(month)) return;
       shown = list();
     }
+    if (!cursor.at) cursor = { ...cursor, at: cursor.work };   // đang ở ngoài bảng: như đứng ở chỗ đang gõ dở, kể cả khi nút dẫn sang tháng khác
     if (shown.length) go({ month: shownMonth(), row: shown[((waits(cursor.at) ? shown.indexOf(cursor.at.row) : -1) + 1) % shown.length], col: 'price' }, 'back');
   }
   if (typeof root.querySelectorAll === 'function') {
     document.addEventListener('pointerdown', () => { press += 1; begin('back'); }, true);
-    document.addEventListener('keydown', event => begin(event.key === 'ArrowUp' ? 'up' : event.key === 'Tab' && event.shiftKey ? 'back' : 'on'), true);
+    document.addEventListener('keydown', event => begin(event.key === 'Tab' && !event.shiftKey ? 'on' : 'back', event.key === 'Enter'), true);
     document.addEventListener('input', event => typed.add(event.target), true);
     document.addEventListener('focusin', arrived);
     document.addEventListener('focusout', () => { if (!drawing) setTimeout(() => {
       if (document.activeElement !== document.body) return;
-      shut(); done();
-      if (cursor.at?.row !== null) cursor = Move.start();   // bấm ra ngoài: không đứng ở đâu nữa
-      paintFoot();
+      shut(); done(); outside(); paintFoot();
     }); });
     root.addEventListener('keydown', heldKeys, true);
     root.addEventListener('keydown', deafKeys, true);
@@ -329,7 +369,12 @@
   const heldPrices = data => [...held].flatMap(([key, { value }]) => { const item = find(data, key); return item ? [{ key, month: monthKey(item.row.month), value }] : []; });
   const heldValue = cell => held.get(keyOf(cell))?.value ?? null;
   const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
-  const dropHeld = keys => keys.forEach(key => drop(key, true));
-  ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || typing !== null);
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, dropHeld, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
+  // Bắt đầu ghi một cột số vừa dán: quên chỗ đang gõ dở, nhớ các số đang chờ. Hàm trả về bỏ các số đó ở các dòng vừa có giá mới; số gõ sau lúc này là
+  // một mục khác nên vẫn chờ.
+  const heldBefore = () => { const then = new Map(held); cursor = Move.forget(cursor); return keys => keys.forEach(key => { if (held.get(key) === then.get(key)) drop(key, true); }); };
+  // Đang gõ dở một số ở chỗ sổ không nhận: sổ chưa được vẽ lại. Chuyến vừa hết chờ kiểm hay dòng vừa có giá thì ô đó gõ được, vẽ giữa chừng là
+  // con số bị cắt đôi: phần đầu ở dòng tổng, phần đuôi vào sổ như một số khác.
+  const midNumber = () => typing !== null;
+  ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldBefore, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
 };

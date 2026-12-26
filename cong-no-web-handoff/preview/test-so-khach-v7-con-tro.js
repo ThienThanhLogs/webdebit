@@ -1,5 +1,5 @@
 // Luật con trỏ khi gõ giá (GIA-DON-VI-01 sửa đổi 26/12/2026, specs/v7-gia-la-cho-o.md): từng câu của mục "Con trỏ sau khi trả lời",
-// rồi một người gõ ngẫu nhiên trên hai bảng song song.
+// rồi một người gõ ngẫu nhiên theo giấy, không nhìn màn.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const conTro = require('./so-khach-v7-con-tro.js');
@@ -43,214 +43,392 @@ test('cột phụ phí: Enter xuống hàng kế cùng cột; qua hàng cuối t
   assert.equal(conTro.same(at(null, 'fee-3'), STOP), false);
 });
 
-const from = (place, more = {}) => ({ ...conTro.start(), at: place, ...more });
-const WAITS = { waiting: true };
-
-test('đi xuôi tới giá chờ, hay tới từ ngoài bảng: không có chỗ về, trả lời xong thì xuống hàng dưới', () => {
-  for (const state of [conTro.arrive(from(at('a')), at('b'), 'on', WAITS), conTro.arrive(conTro.start(), at('b'), 'back', WAITS)]) {
-    assert.equal(state.back, null);
-    assert.deepEqual(conTro.answered(state, at('c')), at('c'));
+/* Đi một chuỗi bước trên bảng a … h: 'c' là bấm vào ô giá c, 'c:fee-1' ô phí; '⏎' là gõ một số rồi Enter; '⇥' gõ rồi Tab sang ô phí; '↓' '↑' một
+   hàng; '…' gõ dở (rời ô ở bước sau); 'ra' bấm ra ngoài; 'Enter' là không gõ gì. filled, waiting: ô nào đã có số, đang chờ lúc đầu. */
+const NAMES = [...'abcdefgh'];
+function walk(steps, { filled = '', waiting = '', state = conTro.start() } = {}) {
+  const kinds = new Map([...filled.split(' ').map(name => [name, 'filled']), ...waiting.split(' ').map(name => [name, 'waiting'])]);
+  const id = place => (place.col === 'price' ? place.row : `${place.row}:${place.col}`), kindOf = place => (place.row === null ? 'blank' : kinds.get(id(place)) ?? 'blank');
+  const beside = (place, delta) => ({ ...place, row: NAMES[NAMES.indexOf(place.row) + delta] ?? null });
+  let half = null;
+  const go = (to, how, typed) => {
+    if (half) { state = conTro.arrive(state, beside(half, 1), 'on', kindOf, true); half = null; }
+    state = to ? conTro.arrive(state, to, how, kindOf, typed) : conTro.leave(state);
+  };
+  for (const step of steps.split(' ')) {
+    const here = state.at;
+    if ('⏎⇥…'.includes(step) && here.row !== null) kinds.set(id(here), 'filled');
+    if (step === '⏎') go(beside(here, 1), 'on', true);
+    else if (step === '⇥') go({ ...here, col: 'fee-1' }, 'on', true);
+    else if (step === 'Enter') go(beside(here, 1), 'on');
+    else if (step === '…') half = here;
+    else if (step === '↓') go(beside(here, 1), 'down');
+    else if (step === '↑') go(beside(here, -1), 'up');
+    else if (step === 'ra') go(null);
+    else { const [name, col] = step.split(':'); go(name === 'dừng' ? STOP : at(name, col), 'back'); }
   }
+  const back = (typed, next = beside(state.at, 1)) => { const to = conTro.answered(state, next, kindOf, typed); return to.row === null ? `dừng${to.col === 'price' ? '' : ` ${to.col}`}` : id(to); };
+  return { state, kindOf, agreed: back(false), retyped: back(true) };
+}
+const answers = (steps, more) => { const { agreed, retyped } = walk(steps, more); return agreed === retyped ? agreed : [agreed, retyped]; };
+
+test('quay lại một giá chờ rồi trả lời: về chỗ đang gõ dở, ô mà Enter, Tab hay ↓ vừa đưa tới', () => {
+  const b = { waiting: 'b' };
+  assert.equal(answers('c ⏎ ⏎ b', b), 'e', 'bấm vào ô chờ hay bấm nút đếm');
+  assert.equal(answers('c ⏎ ⏎ ↑ ↑ ↑', b), 'e', '↑ lên tới ô chờ');
+  assert.equal(answers('c ⏎ ⏎ ↑ ↑ ↑ ↑ ↓', b), 'e', '↑ quá rồi ↓ lại');
+  assert.equal(answers('c ⏎ ↓ b', b), 'e', '↓ là bỏ sót chuyến đó');
+  assert.equal(answers('c ⇥ b', b), 'c:fee-1', 'Tab sang ô phí thì về ô phí');
+  assert.equal(answers('h ⏎ b', b), 'dừng', 'hết chuyến: số gõ tiếp nêu ở dòng tổng');
+  assert.equal(answers('h:fee-1 ⏎ b', { ...b, filled: 'a c d e f g h' }), 'dừng fee-1', 'qua hàng cuối của cột phí thì không ô nào');
 });
 
-test('quay lại: về đúng ô vừa rời, kể cả ô phụ phí, ô đã có số, ô dừng', () => {
-  for (const left of [at('d', 'fee-3'), at('d'), STOP]) {
-    const state = conTro.arrive(from(left), at('b'), 'back', WAITS);
-    assert.deepEqual(conTro.answered(state, at('c')), left);
-  }
+test('rời ô còn số gõ dở: chỗ đang gõ dở là ô mà Enter sẽ đưa tới; gõ dở ngay ở ô chờ khác cũng vậy', () => {
+  assert.equal(answers('c ⏎ … b', { waiting: 'b' }), 'e');
+  assert.equal(answers('c ⏎ … ra b', { waiting: 'b' }), 'e', 'bấm ra ngoài trước cũng vậy, không thì số sau đè lên số vừa gõ');
+  assert.equal(answers('c ⏎ a … b', { waiting: 'a b' }), 'd');
 });
 
-test('ô vừa rời còn số gõ dở: chỗ về là ô mà Enter sẽ đưa tới', () => {
-  const state = conTro.arrive(from(at('d')), at('b'), 'back', { waiting: true, left: at('e') });
-  assert.deepEqual(state.back, at('e'));
-  // Phụ phí của hàng cuối: Enter ở đó không vào ô nào nữa, nên trả lời xong cũng vậy, số gõ sau không đè giá của chuyến nào.
-  const last = at(null, 'fee-3');
-  assert.deepEqual(conTro.answered(conTro.arrive(from(at('d', 'fee-3')), at('b'), 'back', { waiting: true, left: last }), at('c')), last);
+test('ghé nhiều giá chờ, bấm lại đúng ô chờ đang đứng, ra ngoài bảng: vẫn về chỗ đang gõ dở', () => {
+  assert.equal(answers('d ⏎ a b a', { waiting: 'a b' }), 'e');
+  assert.equal(answers('d ⏎ ra b', { waiting: 'a b' }), 'e');
+  // Chỗ đang gõ dở là chính ô chờ đó thì trả lời xong đi tiếp, như Enter: từng đứng lại, mọi giá gõ sau đè lên đúng một chuyến.
+  assert.equal(answers('a ⏎ a … b', { waiting: 'b' }), 'c');
+  assert.equal(answers('a ⏎ c b', { waiting: 'b c' }), 'c');
 });
 
-test('↑ nhiều lần, ghé nhiều giá chờ: chỗ về vẫn là ô đầu tiên đã rời', () => {
-  let state = conTro.arrive(from(STOP), at('d'), 'up');
-  assert.equal(state.back, null, 'ô thường thì chưa có gì để trả lời');
-  state = conTro.arrive(state, at('c'), 'up', WAITS);
-  assert.deepEqual(state.back, STOP);
-  state = conTro.arrive(state, at('b'), 'up');
-  state = conTro.arrive(state, at('a'), 'up', WAITS);
-  assert.deepEqual(state.back, STOP, 'đi qua ô thường ở giữa');
-  assert.deepEqual(conTro.arrive(state, at('c'), 'back', WAITS).back, STOP, 'bấm sang giá chờ khác');
+test('xem hay sửa một ô đã có số thì chỗ đang gõ dở ở yên; gõ hai số liền nhau bằng Enter là gõ lại cả cột, chỗ đó dời theo', () => {
+  const some = { filled: 'a c d e', waiting: 'b' };
+  assert.equal(answers('f ⏎ a b', some), 'g', 'xem');
+  assert.equal(answers('f ⏎ d ⏎ b', some), 'g', 'sửa rồi Enter');
+  assert.equal(answers('f ⏎ d … b', some), 'g', 'sửa rồi bấm đi');
+  assert.equal(answers('f ⏎ c ⏎ ⏎ b', some), 'e');
+  assert.equal(answers('f ⏎ c ⏎ … b', some), 'e');
 });
 
-test('bấm sang ô thường hay đi xuống: quên chỗ về', () => {
-  const state = conTro.arrive(from(STOP), at('b'), 'back', WAITS);
-  assert.equal(conTro.arrive(state, at('c'), 'back').back, null);
-  assert.equal(conTro.arrive(state, at('c'), 'on', WAITS).back, null);
-  const walked = conTro.arrive(conTro.arrive(from(STOP), at('d'), 'up'), at('c'), 'back');
-  assert.equal(walked.walk, null, 'bấm chuột giữa chừng thì lượt ↑ sau tính lại từ ô vừa bấm');
+test('bấm vào một ô còn trống thì gõ từ đó; lấp xong đoạn bỏ sót (ô dưới đã có số) thì trở lại chỗ bỏ dở gần nhất', () => {
+  const some = { filled: 'a d e', waiting: 'b' };
+  assert.equal(answers('f ⏎ c b', some), 'c');
+  assert.equal(answers('f ⏎ c ⏎ b', some), 'g');
+  assert.equal(answers('f ⏎ c … b', some), 'g');
+  assert.equal(answers('f ⏎ h c ⏎ b', some), 'g', 'ô trống chỉ bấm vào mà chưa gõ gì thì không tính là chỗ bỏ dở');
+  // Bỏ sót c d bằng cách bấm thẳng xuống e; lấp xong c d thì số kế tiếp là của g.
+  for (const way of ['c', '↑ ↑ ↑ ↑']) assert.equal(answers(`c e ⏎ ⏎ ${way} ⏎ ⏎ b`, { filled: 'a', waiting: 'b' }), 'g', way);
+  assert.equal(answers('c ⏎ ⏎ g ⏎ e ⏎ b', { filled: 'a f', waiting: 'b' }), 'h', 'mới nhất trước');
+  assert.equal(answers('f ⏎ c ⇥ b', { ...some, filled: 'a d e c:fee-1' }), 'c:fee-1', 'Tab sang ô phí không phải là lấp xong');
 });
 
-test('chỗ về nhớ cả tháng; hàng có con trỏ hay là chỗ về thì chưa được ẩn', () => {
-  const november = at('d', 'price', '2026-11'), state = conTro.arrive(from(november), at('b'), 'back', WAITS);
-  assert.deepEqual(conTro.answered(state, at('c')), november);
-  assert.equal(conTro.same(at('d'), november), false);
+test('đang gõ dở cột giá: một ô phí không giành chỗ, hai số liền nhau thì có; hết cột giá rồi thì ô phí nào cũng có', () => {
+  const b = { waiting: 'b' };
+  assert.equal(answers('c ⏎ e:fee-1 b', b), 'd', 'bấm vào');
+  assert.equal(answers('c ⏎ e:fee-1 ⏎ b', b), 'd', 'thêm một phí lẻ');
+  assert.equal(answers('c ⏎ e:fee-1 ⏎ ⏎ b', b), 'g:fee-1');
+  assert.equal(answers('h ⏎ e:fee-1 b', b), 'e:fee-1');
+  // Đang gõ cột phí mà lấp một giá thì về cột phí; gõ hai giá liền là đang gõ cột giá: giá rơi vào ô phí thì ghi luôn, không ai hỏi.
+  const all = { filled: 'a e f g h', waiting: 'b' };
+  assert.equal(answers('dừng a:fee-1 ⏎ ⏎ d ⏎ b', all), 'c:fee-1');
+  assert.equal(answers('dừng a:fee-1 ⏎ ⏎ c ⏎ ⏎ b', all), 'e');
+});
+
+test('đi xuôi tới giá chờ: trả lời xong xuống hàng dưới; hàng dưới đã có số mà chỗ đang gõ dở ở nơi khác thì về đó', () => {
+  assert.equal(answers('a ⏎', { waiting: 'b' }), 'c');
+  assert.equal(answers('a ⏎', { waiting: 'b', filled: 'c' }), 'c', 'chỗ đang gõ dở chính là ô chờ');
+  assert.equal(answers('f ⏎ a ⏎', { waiting: 'b', filled: 'd e' }), 'c', 'hàng dưới còn trống');
+  // Gõ lại ngay sau một số khác thì là đang gõ lại cả cột: cứ xuống.
+  assert.deepEqual(answers('f ⏎ a ⏎', { waiting: 'b', filled: 'c d e' }), ['g', 'c']);
+  assert.equal(answers('f ⏎ a Enter', { waiting: 'b', filled: 'a c d e' }), 'g', 'Enter không gõ gì');
+  assert.equal(walk('f ⏎ a ⏎', { waiting: 'b', filled: 'c d e' }).state.back, null, 'Esc thì đứng lại ở ô chờ');
+});
+
+test('chưa gõ gì, hay vừa dán cả cột: không biết số kế tiếp là của ai thì xuống hàng dưới', () => {
+  assert.equal(answers('b', { waiting: 'b' }), 'c');
+  assert.equal(answers('d b', { waiting: 'b', filled: 'd' }), 'c', 'ô đầu tiên bấm vào đã có số');
+  const { state } = walk('d ⏎ g ⏎', {});
+  assert.equal(answers('b', { waiting: 'b', state: conTro.forget(state) }), 'c');
+  assert.deepEqual([conTro.forget(state).rest, state.rest], [[], [at('e')]]);
+});
+
+test('chỗ đang gõ dở nhớ cả tháng: nút đếm sang tháng khác thì về được; tự đổi tháng rồi mới vào ô thì quên', () => {
+  const kindOf = place => (place.month === M ? 'waiting' : 'blank'), typed = conTro.arrive(conTro.arrive(conTro.start(), at('c', 'price', '2026-11'), 'back', kindOf), at('d', 'price', '2026-11'), 'on', kindOf, true);
+  assert.deepEqual(conTro.answered(conTro.arrive(typed, at('b'), 'back', kindOf), at('c'), kindOf), at('d', 'price', '2026-11'));
+  assert.deepEqual(conTro.answered(conTro.arrive(conTro.leave(typed), at('b'), 'back', kindOf), at('c'), kindOf), at('c'));
+  assert.equal(conTro.same(at('d'), at('d', 'price', '2026-11')), false);
   assert.equal(conTro.same(at('d'), at('d')), true);
   assert.equal(conTro.same(at('d'), at('d', 'fee-3')), false);
   assert.equal(conTro.same(null, null), true);
   assert.equal(conTro.same(null, STOP), false);
-  assert.equal(conTro.holds(state, M, 'b'), true);
-  assert.equal(conTro.holds(state, '2026-11', 'd'), true);
-  assert.equal(conTro.holds(state, M, 'd'), false);
-  assert.equal(conTro.holds(conTro.arrive(from(at('d')), at('c'), 'up'), M, 'd'), true, 'đang đi lên');
 });
 
-/* Hai bảng song song. Bảng ĐỐI CHỨNG: giá nào cũng được nhận, người gõ không bao giờ quay lại. Bảng THẬT: giá dưới 20 là lạ nên đứng chờ,
-   người gõ quay lại trả lời lúc bất kỳ. Luật đúng khi mỗi lần gõ tiếp, con trỏ hai bảng ở cùng một ô; mỗi chuyến mang đúng giá và đúng giá chờ
-   mà người gõ muốn; số nào sổ không nhận được thì có nêu ra. Bảng chỉ giữ số và ô đang sửa: con trỏ đi đâu là do file luật. */
+test('hàng có con trỏ hay là chỗ đang gõ dở thì chưa được ẩn', () => {
+  const { state } = walk('c ⏎ b', { waiting: 'b' });
+  for (const [month, name, want] of [[M, 'b', true], [M, 'd', true], ['2026-11', 'd', false], [M, 'c', false]]) assert.equal(conTro.holds(state, month, name), want, name);
+  assert.equal(conTro.holds(conTro.leave(state), M, 'd'), false, 'ra ngoài thì ẩn được: quay lại thì trang cho hàng đó hiện ra');
+});
+
+/* Một người gõ theo giấy, không nhìn màn. Số kế tiếp trên giấy là của ô nào thì chính họ biết (next): họ quyết định gõ tới đâu, bỏ sót chuyến nào,
+   lúc nào quay lên lấp, ô nào chỉ xem hay sửa lại. Trang thì chỉ thấy phím và chuột. Luật đúng khi trả lời xong một giá chờ, con trỏ đứng ở next;
+   cuối buổi ô nào cũng mang đúng số của nó, số sổ không nhận được thì có nêu ra. Bảng làm như trang (so-khach-v7-gia-cho-ui.js), kể cả chỗ trang
+   không làm gì khi con trỏ đứng sẵn ở ô đó. Số nào cũng khác nhau; số âm là giá lạ nên đứng chờ. */
 const COLS = ['price', 'fee-1', 'fee-2'];
 class Table {
-  constructor(rule, rows, todo, isOdd) {
-    Object.assign(this, { rule, todo, isOdd, state: rule.start(), edit: null, unsaved: [], rows: rows.map(item => ({ ...item, wait: null, fees: {} })) });
+  constructor(rule, rows, todo) {
+    Object.assign(this, { rule, todo, state: rule.start(), came: null, moves: 0, edit: null, lost: [], rows: rows.map(item => ({ ...item })) });
+    this.kind = this.kind.bind(this);
   }
   get at() { return this.state.at; }
   item(place) { return this.rows.find(item => item.name === place?.row); }
-  waiting(place) { return place?.col === 'price' && place.row !== null && this.item(place).wait !== null; }
+  kind(place) {
+    const item = this.item(place);
+    if (place?.col === 'price' && item && item.wait !== null) return 'waiting';
+    return !item || item[place.col] === null ? 'blank' : 'filled';
+  }
+  takes(place) { const item = this.item(place); return Boolean(item) && (place.col === 'price' ? !item.readOnly : !item.old || item.price !== null); }
   hidden(item) { return this.todo && item.price !== null && item.wait === null && !item.work && !this.rule.holds(this.state, M, item.name); }
-  list() { return this.rows.map(item => ({ row: item.name, shown: !this.hidden(item), empty: item.price === null, waiting: item.wait !== null, work: item.work })); }
+  list() { return this.rows.map(item => ({ row: item.name, shown: !this.hidden(item), empty: item.price === null && !item.readOnly, waiting: item.wait !== null, work: item.work })); }
   below(place) { return this.rule.below(this.list(), place, this.todo); }
-  arrive(to, how, left) { this.state = this.rule.arrive(this.state, to, how, { waiting: this.waiting(to), left }); this.edit = null; }
-  leave() { this.state = this.rule.start(); this.edit = null; }
+  // stand() và arrived() của trang. from: ô vừa rời mới được gõ một số.
+  go(to, how, from = null) {
+    const other = from && !(to && how === 'on');
+    if (to && conTro.same(to, this.at)) return;
+    if (other) this.state = this.rule.arrive(this.state, this.below(from), 'on', this.kind, true);
+    this.state = to ? this.rule.arrive(this.state, to, how, this.kind, Boolean(from) && !other) : this.rule.leave(this.state);
+    this.came = how; this.moves += 1;
+  }
   type(value) { this.edit = { value }; }
-  // Rời hay Enter một ô đang sửa: ghi số vừa gõ, như trang. Xóa trắng (null) thì bỏ số chờ.
+  // Rời hay Enter ở ô đang gõ: số vào sổ, đứng chờ, hay nêu ra. Trả về ô đó nếu vừa gõ một số. Xóa trắng (null) thì bỏ số chờ.
   commit() {
-    const place = this.at, edit = this.edit, item = this.item(place);
+    const place = this.at, item = this.item(place), value = this.edit?.value;
     this.edit = null;
-    if (!edit || edit.untouched) return;
-    if (!item || (place.col === 'price' ? item.readOnly : item.old && item.price === null)) this.unsaved.push(edit.value);
-    else if (place.col !== 'price') item.fees[place.col] = edit.value;
-    else if (edit.value !== null && this.isOdd(edit.value)) item.wait = edit.value;
-    else { item.wait = null; item.price = edit.value ?? item.price; }
+    if (value === undefined) return null;
+    if (!this.takes(place)) this.lost.push(value);
+    else if (place.col !== 'price') item[place.col] = value;
+    else { item.wait = value < 0 ? value : null; if (value > 0) item.price = value; }
+    return value === null ? null : place;
   }
-  // Chỗ không tới được thì trang đưa tới ô dừng.
-  answered() { const to = this.rule.answered(this.state, this.below(this.at)); this.arrive(to.row !== null && this.hidden(this.item(to)) ? STOP : to, 'on'); }
   enter() {
-    if (!this.edit && this.at.row !== null) { this.edit = { untouched: true }; return; }
-    this.commit();
-    this.answered();
+    const place = this.at;
+    if (!this.edit && this.takes(place)) { this.edit = {}; return; }   // Enter đầu mở ô
+    const from = this.commit();
+    this.go(this.rule.answered(this.state, this.below(place), this.kind, from !== null), 'on', from);
   }
-  accept() { const item = this.item(this.at); item.price = item.wait; item.wait = null; this.answered(); }
-  escape() { if (this.edit) this.edit = null; else if (this.state.back) this.arrive(this.state.back, 'on'); }
-  tab() { const next = at(this.at.row, COLS[COLS.indexOf(this.at.col) + 1]); this.commit(); this.arrive(next, 'on'); }
-  arrow(way) { const name = this.rule.step(this.list(), this.at, way, this.todo); if (name !== null) this.arrive(at(name, this.at.col), way === 'up' ? 'up' : 'on'); }
-  click(to) {
-    const place = this.at, half = this.edit && !this.edit.untouched;
-    if (place) this.commit();
-    if (!conTro.same(place, to)) this.arrive(to, 'back', half ? this.below(place) : undefined);
+  accept() { const item = this.item(this.at); Object.assign(item, { price: item.wait, wait: null }); this.go(this.rule.answered(this.state, this.below(this.at), this.kind), 'on'); }
+  escape() { if (this.edit) this.edit = null; else if (this.state.back) this.go(this.state.back, 'on'); }
+  tab(delta) { const { row: name, col } = this.at, from = this.commit(); this.go(at(name, COLS[COLS.indexOf(col) + delta]), delta > 0 ? 'on' : 'back', from); }
+  arrow(way) { const name = this.rule.step(this.list(), this.at, way, this.todo); if (name !== null) this.go(at(name, this.at.col), way); return name !== null; }
+  click(to) { this.go(to, 'back', this.commit()); this.edit = this.takes(to) && this.kind(to) !== 'waiting' ? {} : null; }
+  outside() { const from = this.commit(); if (this.at?.row !== null) this.go(null, 'back', from); }
+  count() {
+    const from = this.commit(), list = this.rows.filter(item => item.wait !== null).map(item => item.name);
+    if (from) this.go(null, 'back', from);
+    if (!this.at) this.state = { ...this.state, at: this.state.work };
+    this.go(at(list[((this.kind(this.at) === 'waiting' ? list.indexOf(this.at.row) : -1) + 1) % list.length]), 'back');
+  }
+  paste(values) {
+    const { row: name } = this.at, from = this.rows.findIndex(item => item.name === name);
+    this.state = this.rule.forget(this.rule.leave(this.state));
+    values.forEach((value, i) => { const item = this.rows[from + i]; if (item && !item.readOnly) Object.assign(item, { price: value, wait: null }); });
+    this.edit = null; this.go(at(name), 'back');
   }
 }
 
-const isOdd = value => value < 20, rightPrice = name => 70 + Number(name);
-/** Một buổi gõ; trả câu nói chỗ hỏng, không hỏng thì null. */
-function session(number, rule) {
-  let seed = number * 7919 + 13;
-  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const pick = list => list[Math.floor(random() * list.length)], chance = share => random() < share;
-  for (let i = 0; i < 4; i++) random();
-  const todo = chance(.45), book = ['1', '2', '3', '4', '5', '6', '7'].map(name => {
-    const readOnly = chance(.04);
-    return { name, price: !readOnly && chance(todo ? .1 : .25) ? 100 + Number(name) : null, readOnly, old: chance(.1), work: chance(.15) };
-  });
-  const real = new Table(rule, book, todo, isOdd), shadow = new Table(conTro, book, todo, () => false), said = [];
-  const both = act => { act(real); act(shadow); };
-  // Người gõ muốn gì ở từng chuyến: giá trong sổ, giá đang chờ.
-  const meant = new Map(book.map(item => [item.name, { price: item.price, wait: null }]));
-  const mean = (name, value) => { const own = meant.get(name); own.wait = value !== null && isOdd(value) ? value : null; if (value !== null && !isOdd(value)) own.price = value; };
-  const waits = () => real.rows.filter(item => item.wait !== null).map(item => item.name);
-  const where = place => (!place ? 'ngoài bảng' : `${place.row === null ? 'qua hàng cuối' : `chuyến ${place.row}`} ${place.col}`);
-
-  // Quay lại một hay hai giá chờ, chỉ ở bảng thật. half: đang gõ dở một số thì bấm sang; bảng đối chứng coi như vừa Enter.
-  function visit(half) {
-    if (half) shadow.enter();
-    for (let left = chance(.35) ? 2 : 1; left > 0; left--) {
-      const list = waits().filter(name => !conTro.same(real.at, at(name)));
-      if (!list.length) break;
-      const name = pick(list), climb = real.at?.col === 'price' && !real.edit && (real.at.row === null || Number(name) < Number(real.at.row));
-      if (climb && chance(.4)) {
-        said.push(`↑→${name}`);
-        for (let i = 0; i < 9 && real.at.row !== name; i++) real.arrow('up');
-        if (real.at.row !== name) return '↑ không tới được giá chờ';
-      } else { real.click(at(name)); said.push(`bấm→${name}`); }
-      if (left > 1 && chance(.6)) { if (chance(.5)) { said.push('gõ dở'); real.type(rightPrice(name)); mean(name, rightPrice(name)); } continue; }
-      const act = pick(['Vẫn ghi', 'gõ lại', 'gõ lại vẫn lạ', 'mở rồi đóng', 'xóa trắng', 'Esc']);
-      said.push(`[${act}]`);
-      if (act === 'Vẫn ghi') { Object.assign(meant.get(name), { price: real.item(real.at).wait, wait: null }); real.accept(); }
-      else if (act === 'Esc') real.escape();
-      else {
-        const value = { 'gõ lại': rightPrice(name), 'gõ lại vẫn lạ': 3, 'xóa trắng': null }[act];
-        real.enter();
-        if (value !== undefined) { real.type(value); mean(name, value); }
-        if (value === null) shadow.item(at(name)).price = real.item(at(name)).price;
-        real.enter();
-      }
-      left = 0;
-    }
-    if (real.edit) real.enter(); else if (real.waiting(real.at)) real.escape();
-    // Tới từ ngoài bảng thì không có chỗ về: hai bảng cùng gõ tiếp từ ô con trỏ đang đứng.
-    if (!shadow.at && real.at) { if (real.waiting(real.at)) real.leave(); else shadow.arrive(real.at, 'back'); }
-    return null;
+class Typist {
+  constructor(number, rule) {
+    let seed = number * 7919 + 13;
+    this.random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < 4; i++) this.random();
+    this.todo = this.chance(.4);
+    const rows = '12345678'.split('').map(name => {
+      const readOnly = this.chance(.04), full = !readOnly && this.chance(this.todo ? .15 : .3);
+      return { name, price: full ? 9000 + Number(name) : null, wait: null, 'fee-1': this.chance(.15) ? 9100 + Number(name) : null, 'fee-2': null, readOnly, old: this.chance(.1), work: readOnly || this.chance(.2) };
+    });
+    // next: ô của số kế tiếp trên giấy. rest: các chỗ còn bỏ dở, mới nhất ở cuối. begun: đã gõ gì ở next chưa. inRow: số vừa gõ là số thứ mấy
+    // gõ liền nhau, ô này Enter hay Tab sang ô kia; straight: lần dời gần nhất như vậy.
+    Object.assign(this, { table: new Table(rule, rows, this.todo), want: new Map(rows.map(item => [item.name, { ...item }])), next: null, rest: [], begun: false, inRow: 0, straight: -1, value: 0, named: [], log: [] });
   }
-  // Bấm sang ô giá của một chuyến khác để gõ tiếp từ đó, không phải để trả lời giá chờ.
-  function jump() {
-    const seen = table => table.list().filter(item => item.shown).map(item => item.row), list = seen(shadow).filter(name => seen(real).includes(name) && !waits().includes(name));
+  chance(share) { return this.random() < share; }
+  pick(list) { return list[Math.floor(this.random() * list.length)]; }
+  say(text) { this.log.push(text); }
+  isBlank(place) { return place.row === null || this.want.get(place.row)[place.col] === null && (place.col !== 'price' || this.want.get(place.row).wait === null); }
+  waits() { return [...this.want.values()].filter(own => own.wait !== null).map(own => own.name); }
+  shown(test) { return this.table.list().filter(item => item.shown).map(item => item.row).filter(test); }
+  // Ô dưới theo giấy. Đang lọc thì giấy giá chỉ có các chuyến còn thiếu giá.
+  under(place) {
+    if (place.row === null) return place;
+    if (this.todo && place.col !== 'price') return this.table.below(place);
+    const below = [...this.want.values()].slice(Number(place.row)).find(own => !this.todo || !own.readOnly && this.isBlank(at(own.name)));
+    return at(below?.name ?? null, place.col);
+  }
+  // Gõ một số vào ô đang đứng.
+  put(value = (this.table.at.col === 'price' && this.table.at.row !== null && this.chance(.35) ? -1 : 1) * ++this.value) {
+    const place = this.table.at, own = this.want.get(place.row);
+    this.inRow = this.table.moves === this.straight ? this.inRow + 1 : 1;
+    this.table.type(value);
+    if (!this.table.takes(place)) this.named.push(value);
+    else if (place.col !== 'price') own[place.col] = value;
+    else { own.wait = value < 0 ? value : null; if (value > 0) own.price = value; }
+    this.rest = this.rest.filter(item => !conTro.same(item, place));
+    this.say(`${place.row ?? 'dừng'}${place.col === 'price' ? '' : `:${place.col}`}=${value}`);
+  }
+  // Enter hay Tab ngay sau khi gõ một số. Về lại next từ nơi khác thì số sau đó không tính là liền.
+  enter(tab = false) {
+    const mine = this.here;
+    this.say(tab ? '⇥' : '⏎');
+    if (tab) this.table.tab(1); else this.table.enter();
+    this.straight = this.here && !mine ? -1 : this.table.moves;
+  }
+  // Từ đây gõ tiếp ở một chỗ khác; chỗ đang gõ thì để dở đó.
+  leaveFor(place) {
+    if (conTro.same(place, this.next)) return;
+    if (this.next && this.begun) this.rest.push(this.next);
+    this.rest = this.rest.filter(item => !conTro.same(item, place));
+    Object.assign(this, { next: place, begun: false });
+  }
+  // Số vừa gõ ở next (lúc đó ô còn trống hay đã có số): số kế tiếp là của ô to, trừ khi vừa lấp xong một đoạn bỏ sót.
+  passed(to, wasBlank) {
+    if (this.next.row !== null) this.begun = true;
+    if (this.inRow > 1 && this.next.col === 'price') this.rest = this.rest.filter(item => item.col === 'price');   // gõ hai giá liền: phí để sau
+    const back = wasBlank && !this.isBlank(to) && to.col === this.next.col ? this.rest.pop() : null;
+    this.next = back ?? to;
+    this.rest = this.rest.filter(item => !conTro.same(item, this.next));
+  }
+  get here() { return conTro.same(this.table.at, this.next); }
+
+  // ---- gõ tiếp theo giấy ----
+  // Trả về true nếu rời đi lúc số còn gõ dở.
+  typeNext(half = false) {
+    const wasBlank = this.isBlank(this.next), { row: name, col } = this.next;
+    this.put();
+    const tab = !half && name !== null && col !== 'fee-2' && this.chance(.25), to = tab ? at(name, COLS[COLS.indexOf(col) + 1]) : this.under(this.next);
+    if (!half) this.enter(tab);
+    this.passed(to, wasBlank);
+    return half;
+  }
+  skip() { this.table.edit = null; this.say('↓'); if (this.table.arrow('down')) { this.next = this.table.at; this.rest = this.rest.filter(item => !conTro.same(item, this.next)); } }
+  jump() {
+    const list = this.shown(name => this.isBlank(at(name)) && !conTro.same(at(name), this.table.at));
     if (!list.length) return false;
-    const name = pick(list);
-    both(table => table.click(at(name)));
-    said.push(`bấm ${name}`);
+    const place = at(this.pick(list));
+    this.say(`sang ${place.row}`); this.table.click(place); this.leaveFor(place);
     return true;
   }
-  function play() {
-    if (!jump()) return null;
-    for (let turn = 0; turn < 14; turn++) {
-      const place = shadow.at, name = place?.row, priceCell = place?.col === 'price';
-      if (!conTro.same(real.at, place)) return `lệch ô: đáng lẽ ở ${where(place)}, con trỏ ở ${where(real.at)}`;
-      let wrong = null;
-      if (!name && !priceCell) { if (chance(.5)) wrong = visit(false); if (!wrong && !jump()) return null; }
-      else if (name && priceCell && chance(.12)) { both(table => table.arrow('down')); said.push('↓'); }
-      else if (chance(.05)) { both(table => { table.commit(); table.leave(); }); said.push('ra ngoài'); }
-      else {
-        const value = !name || !priceCell ? 900 + turn : chance(.35) ? 7 : rightPrice(name);
-        both(table => table.type(value));
-        said.push(`${name ?? 'ô dừng'}${priceCell ? '' : ' phí'}:${value}`);
-        if (name && priceCell && !real.item(place).readOnly) mean(name, value);
-        if (name && chance(.1) && waits().some(other => other !== name)) { said.push('…'); wrong = visit(true); }
-        else if (name && place.col !== COLS[2] && chance(.3)) { both(table => table.tab()); said.push('⇥'); }
-        else { both(table => table.enter()); said.push('⏎'); }
-        if (value >= 900 && !real.unsaved.includes(value) && real.item(place)?.fees[place.col] !== value) return `số ${value} không vào sổ mà cũng không được nêu ra`;
-        if (!wrong && chance(.3)) wrong = visit(false);
-        if (!wrong && conTro.same(real.at, shadow.at) && real.at?.col !== 'price' && chance(.4)) jump();
-      }
-      if (wrong) return wrong;
+  // Gõ lại vài giá liền nhau từ một chuyến đã có giá, hay gõ một cột phí: từ số thứ hai thì giấy đi theo cột đó.
+  column(col) {
+    const list = this.shown(name => (col === 'price' ? !this.isBlank(at(name)) && !this.waits().includes(name) : this.isBlank(at(name, col))));
+    const place = list.length && at(this.pick(list), col);
+    if (!place || conTro.same(place, this.next) || conTro.same(place, this.table.at)) return;
+    this.say(`${col === 'price' ? 'gõ lại từ' : 'cột phí từ'} ${place.row}`); this.table.click(place);
+    // Hết cột giá rồi thì ô phí nào cũng là chỗ gõ tiếp, ngay từ số đầu.
+    const atOnce = col !== 'price' && (this.next === null || this.next.col !== 'price' || this.next.row === null);
+    if (atOnce) this.leaveFor(place);
+    for (let i = 0; i < 2 && this.table.at.row !== null; i++) {
+      const from = this.table.at, wasBlank = this.isBlank(from);
+      this.put();
+      const to = this.under(from);
+      this.enter();
+      if (i || atOnce) { this.leaveFor(from); this.passed(to, wasBlank); }
+      if (this.here && !atOnce && !i) return;   // rơi đúng ô của số kế tiếp: gõ tiếp như thường
     }
-    if (real.edit) both(table => table.enter());
-    const lost = real.rows.find(item => item.price !== meant.get(item.name).price || item.wait !== meant.get(item.name).wait);
-    return lost ? `chuyến ${lost.name} mang giá ${lost.price}, chờ ${lost.wait}; người gõ muốn ${JSON.stringify(meant.get(lost.name))}` : null;
   }
-  const why = play();
-  return why && `${why} | ${todo ? 'đang lọc' : 'bảng đủ'} | ${said.join(' ')}`;
+  paste() {
+    const values = Array.from({ length: 1 + Math.floor(this.random() * 3) }, () => ++this.value), from = Number(this.next.row) - 1;
+    this.say(`dán ${values.length} giá`); this.table.paste(values);
+    values.forEach((value, i) => { const own = this.want.get(String(from + i + 1)); if (own && !own.readOnly) Object.assign(own, { price: value, wait: null }); });
+    Object.assign(this, { next: null, rest: [], begun: false });   // giấy đã qua các số vừa dán: gõ tiếp ở đâu thì bấm vào đó
+  }
+
+  // ---- việc rẽ ngang: xong thì số kế tiếp trên giấy vẫn là của next ----
+  aside() {
+    const { table } = this, act = this.pick(['xem', 'sửa', 'sửa', 'phí', 'ra', '↑', '↓']);
+    const filled = this.shown(name => !this.isBlank(at(name)) && !this.waits().includes(name)).filter(name => !conTro.same(at(name), table.at) && !conTro.same(at(name), this.next));
+    if (act === 'ra') { this.say('ra ngoài'); table.outside(); }
+    else if (act === '↑' || act === '↓') {
+      if (!table.at || table.edit?.value) return;   // đang gõ trong ô thì ↑ ↓ không làm gì
+      table.edit = null;
+      for (let i = this.pick([1, 2, 3]); i > 0; i--) { if (act === '↓' && this.here) break; this.say(act); table.arrow(act === '↑' ? 'up' : 'down'); }
+    } else if (act === 'phí') {
+      const list = this.next.col === 'price' && this.next.row !== null ? this.shown(name => this.isBlank(at(name, 'fee-2')) && !conTro.same(at(name, 'fee-2'), table.at)) : [];
+      if (!list.length) return;
+      table.click(at(this.pick(list), 'fee-2')); this.put();
+      if (this.chance(.6)) this.enter();
+    } else if (filled.length) {
+      const name = this.pick(filled);
+      this.say(`${act} ${name}`); table.click(at(name));
+      if (act === 'sửa') { this.put(); if (this.chance(.6)) this.enter(); }
+    }
+  }
+  // ---- quay lại trả lời giá chờ; xong thì con trỏ phải ở next ----
+  answer() {
+    const { table } = this;
+    for (let left = this.chance(.3) ? 2 : 1; left > 0; left--) {
+      const list = this.waits().filter(name => !conTro.same(at(name), table.at));
+      if (!list.length && table.edit?.value) { table.outside(); return null; }
+      if (!list.length || !table.edit?.value && table.kind(table.at) === 'waiting' && this.chance(.5)) break;   // đang đứng sẵn ở một giá chờ: trả lời luôn
+      const name = this.pick(list), here = table.at, climb = !table.edit && here?.col === 'price' && (here.row === null || Number(name) < Number(here.row));
+      const beside = !table.edit?.value && here?.col === 'fee-1' && list.includes(here.row);
+      if (climb && this.chance(.4)) {
+        this.say(`↑→${name}`);
+        while (table.at.row !== name) if (!table.arrow('up')) return this.fail('↑ không tới được giá chờ');
+        // ↑ quá một hàng rồi ↓ lại. Đang lọc thì ↓ bỏ qua giá chờ; hàng đó là chỗ đang gõ dở thì ↓ nghĩa là bỏ sót nó.
+        if (!this.todo && !conTro.same(at(String(name - 1)), this.next) && this.chance(.3) && table.arrow('up')) { this.say('↑↓'); table.arrow('down'); }
+      } else if (beside && this.chance(.6)) { this.say('⇧⇥'); table.tab(-1); }
+      else if (this.chance(.4)) { this.say('đếm'); table.count(); }
+      else { this.say(`→${name}`); table.click(at(name)); }
+      if (table.kind(table.at) !== 'waiting') return this.fail('không tới được giá chờ');
+      if (left > 1 && this.waits().length > 1) { this.say('xem rồi thôi'); continue; }
+      left = 0;
+    }
+    if (!table.at || table.kind(table.at) !== 'waiting') return null;
+    const { at: place } = table, own = this.want.get(place.row), mine = conTro.same(place, this.next);
+    const act = this.pick(['Vẫn ghi', 'gõ lại', 'gõ lại vẫn lạ', 'mở rồi đóng', 'xóa trắng', 'Esc']);
+    const onward = table.came === 'on', row = table.moves === this.straight;   // Enter đưa tới đây; ngay sau khi gõ một số
+    this.say(`[${act}]`);
+    if (act === 'Vẫn ghi') { Object.assign(own, { price: own.wait, wait: null }); table.accept(); }
+    else if (act === 'Esc') table.escape();
+    else {
+      if (act === 'xóa trắng') { table.enter(); table.type(null); own.wait = null; }
+      else if (act === 'mở rồi đóng') table.enter();
+      else this.put(act === 'gõ lại' ? ++this.value : -(++this.value));
+      if (act.startsWith('gõ lại')) this.enter(); else table.enter();
+    }
+    // Đi xuôi tới (Enter từ ô trên): xuống hàng dưới, trừ khi hàng dưới đã có giá mà next ở nơi khác. Vừa gõ lại ngay sau một số khác: đang gõ cả cột.
+    const to = this.under(place), number = act.startsWith('gõ lại');
+    if (mine && number || onward && number && row) { this.leaveFor(place); this.passed(to, false); return this.stands(this.next); }
+    if (onward && act === 'Esc') return this.stands(place);
+    if (mine && act !== 'Esc') this.next = to;
+    else if (onward && (this.isBlank(to) || this.waits().includes(to.row))) return this.stands(to);
+    this.rest = this.rest.filter(item => !conTro.same(item, this.next));
+    return this.stands(this.next);
+  }
+  stands(place) { return conTro.same(this.table.at, place) ? null : this.fail(`đáng lẽ ở ${where(place)}, con trỏ ở ${where(this.table.at)}`); }
+  fail(why) { return `${why} | ${this.todo ? 'đang lọc' : 'bảng đủ'} | ${this.log.join(' ')}`; }
+
+  // Một buổi gõ: câu nói chỗ hỏng, không hỏng thì null.
+  play() {
+    const { table } = this;
+    for (let turn = 0; turn < 22; turn++) {
+      const own = table.item(this.next), canType = this.next && this.here && (this.next.row !== null || this.next.col === 'price');
+      if (table.at && own && table.hidden(own)) return this.fail(`chuyến ${own.name} đang gõ dở mà bị ẩn`);
+      let why = null;
+      if (!this.next) { if (!this.jump()) return null; }
+      else if (canType && this.chance(.6)) { if (this.typeNext(this.chance(.15))) why = this.waits().length ? this.answer() : (table.outside(), null); }
+      else if (this.waits().length && this.chance(.45)) why = this.answer();
+      else if (canType && !table.edit?.value && this.next.col === 'price' && this.next.row !== null && this.chance(.25)) { if (!this.todo && this.chance(.3)) this.paste(); else this.skip(); }
+      else if (this.chance(.36)) { if (this.chance(.55)) this.jump(); else this.column(this.pick(['price', 'fee-1'])); }
+      else if (this.chance(.6)) this.aside();
+      else if (this.next.row !== null || this.next.col === 'price') { this.say('về chỗ gõ dở'); if (!this.here) table.click(this.next); }
+      if (why) return why;
+    }
+    table.commit();
+    for (const item of table.rows) for (const key of ['wait', ...COLS]) {
+      const mine = this.want.get(item.name)[key];
+      if (item[key] !== mine) return this.fail(`chuyến ${item.name} ${key} mang ${item[key]}, người gõ muốn ${mine}`);
+    }
+    return String(table.lost) === String(this.named) ? null : this.fail(`nêu ra ${table.lost}, đáng lẽ ${this.named}`);
+  }
 }
-const firstWrong = (rule, sessions) => { for (let i = 1; i <= sessions; i++) { const why = session(i, rule); if (why) return `buổi ${i}: ${why}`; } return null; };
+const where = place => (!place ? 'ngoài bảng' : `${place.row === null ? 'qua hàng cuối' : `chuyến ${place.row}`} ${place.col}`);
+const firstWrong = (rule, sessions) => { for (let i = 1; i <= sessions; i++) { const why = new Typist(i, rule).play(); if (why) return `buổi ${i}: ${why}`; } return null; };
 
-test('hai bảng song song, 20.000 buổi gõ ngẫu nhiên: con trỏ luôn ở ô mà nó sẽ đứng nếu không ai quay lại', () => {
+test('20.000 buổi gõ ngẫu nhiên theo giấy: trả lời xong một giá chờ, con trỏ luôn ở ô của số kế tiếp trên giấy', () => {
   assert.equal(firstWrong(conTro, 20000), null);
-});
-
-test('bỏ một luật bất kỳ thì hai bảng lệch nhau: phép thử trên bắt được', () => {
-  const broken = {
-    'hàng là chỗ về bị ẩn lúc lọc': { holds: (state, ...rest) => conTro.holds({ ...state, back: null, walk: null }, ...rest) },
-    'lúc lọc, giá chờ vẫn nằm trên đường đi xuống': { below: (rows, ...rest) => conTro.below(rows.map(item => ({ ...item, waiting: false })), ...rest) },
-    'số gõ dở: về ô vừa rời thay vì ô kế': { arrive: (state, to, how, more) => conTro.arrive(state, to, how, { ...more, left: undefined }) },
-    '↑ chỉ nhớ một bước': { arrive: (state, ...rest) => conTro.arrive({ ...state, walk: null }, ...rest) },
-    'ghé giá chờ thứ hai thì quên ô đầu': { arrive: (state, ...rest) => conTro.arrive({ ...state, back: null }, ...rest) },
-    'đi xuôi cũng coi là quay lại': { arrive: (state, to, how, more) => conTro.arrive(state, to, how === 'on' ? 'back' : how, more) },
-    'trả lời xong luôn xuống hàng dưới': { answered: (state, next) => next },
-    'hết chuyến thì đứng lại ở chuyến cuối': { below: (rows, place, todo) => { const next = conTro.below(rows, place, todo); return next.row === null ? place : next; } },
-  };
-  for (const [name, change] of Object.entries(broken)) assert.notEqual(firstWrong({ ...conTro, ...change }, 20000), null, name);
 });

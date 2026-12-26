@@ -91,7 +91,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
 | `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
-| `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời; hàm thuần, thử bằng hai bảng chạy song song (`test-so-khach-v7-con-tro.js`) |
+| `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời; hàm thuần, thử bằng một người gõ giả chỉ nhìn giấy (`test-so-khach-v7-con-tro.js`) |
 | `so-khach-v7-hoi-gia.js` | cách trả lời an toàn của câu hỏi đổi tháng (`answers`); hộp hỏi cạnh ô giá đang chờ (`beside`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-price-ui.js` | bảng giá theo ngày hiệu lực: khung Bảng giá (mở ra để đọc, đổi giá là màn riêng, `BANG-GIA-07`), điền giá theo bảng, chữ nhỏ ở ô Đơn giá |

@@ -73,8 +73,8 @@
       return field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     }
     function openInfoEdit(td) {
-      if (td.querySelector('input')) return;
       const { kind, id, field } = td.dataset;
+      if (td.querySelector('input') || !findRow(kind, id)) return;   // dòng người khác vừa xóa, màn chưa kịp vẽ
       const original = openCell(td), spot = markOf(td);
       // Giá lạ đang chờ ở ô (so-khach-v7-gia-cho-ui.js): ô mở ra với số chờ. Chưa gõ gì mà đóng thì số vẫn chờ, gõ lại đúng số đó là một lần gõ mới.
       const waiting = field === 'unit_price_vnd' ? ctx.heldValue(td) : null;
@@ -223,7 +223,8 @@
       }
       const editable = event.target.closest('td.editable');
       if (editable && !editable.querySelector('input') && !ctx.heldClick(event, editable)) {
-        const trip = ctx.snapshot.trips.find(row => row.id === Number(editable.dataset.trip));
+        const trip = tripNow(Number(editable.dataset.trip));
+        if (!trip) return;   // như trên
         const field = editable.dataset.field;
         const original = openCell(editable), waiting = field === 'unit_price_vnd' ? ctx.heldValue(editable) : null;   // giá lạ đang chờ, như openInfoEdit
         const start = waiting !== null ? fmt(waiting) : trip[field] === null ? '' : fmt(trip[field]);
@@ -376,6 +377,7 @@
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
+      const dropOld = ctx.heldBefore();
       let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
       const leave = () => { moved = true; };
       root.addEventListener('focusin', leave);
@@ -394,8 +396,8 @@
       // Xong, dừng hay chưa rõ: khung không còn việc gì (đọc lại sổ lỗi thì khung còn trong DOM, đóng nốt để không kẹt).
       // Chưa rõ kết quả: tiêu điểm tới "Thử lại thao tác vừa gửi" ở đầu sổ.
       closePaste(false);
-      // Giá vừa dán đã vào sổ thì thay số đang chờ ở ô đó; dán dừng giữa chừng thì chuyến chưa ghi giữ số chờ.
-      if (!plan.fee) ctx.dropHeld(plan.writes.filter(item => String(tripNow(item.tripId)?.unit_price_vnd) === String(item.priceVnd)).map(item => `trip-${item.tripId}`));
+      // Giá vừa dán đã vào sổ thì thay số chờ có từ trước ở ô đó; dán dừng giữa chừng thì chuyến chưa ghi giữ số chờ.
+      if (!plan.fee) dropOld(plan.writes.filter(item => String(tripNow(item.tripId)?.unit_price_vnd) === String(item.priceVnd)).map(item => `trip-${item.tripId}`));
       if (api.lastOutcome()?.status === 'unknown') { root.querySelector('.retry-command')?.focus(); return; }
       // Sổ đã đọc lại và vẽ lại (khung xem lại mất theo): tiêu điểm về ô đã dán vào. Đang gõ ở ô khác thì để yên: kéo
       // về đây là phần gõ nốt rơi vào ô giá này.

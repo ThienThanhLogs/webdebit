@@ -74,14 +74,14 @@ globalThis.SoKhachV7AskPrice = (() => {
     box.addEventListener('mousedown', event => event.preventDefault());
     box.querySelector('.price-no').addEventListener('click', event => { if (!again(event)) fix(); });
     yes.addEventListener('click', event => { if (again(event)) return; if (event.detail) agreedAt = performance.now(); agree(); });
-    // → đã đưa tiêu điểm tới "Vẫn ghi": chỉ Enter ngay sau đó là đồng ý. Phím khác về ô và làm đúng việc của nó ở ô.
+    // → đã đưa tiêu điểm tới "Vẫn ghi": Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
     box.addEventListener('keydown', event => {
-      if (event.key === 'Enter') { if (event.repeat) event.preventDefault(); return; }
+      if (event.key === 'Enter' || event.key === ' ') { if (event.repeat) event.preventDefault(); return; }
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) return;
       cell.focus({ preventScroll: true });
       if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey) return;   // trình duyệt làm nốt, tính từ ô
       event.preventDefault(); event.stopPropagation();
-      if (event.key !== ' ') cell.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, bubbles: true, cancelable: true }));
+      cell.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, bubbles: true, cancelable: true }));
     });
     // Hộp đi theo ô khi cuộn, đổi cỡ cửa sổ, hay băng báo đầu sổ đẩy bảng xuống mà không cuộn.
     const listening = new AbortController(), { signal } = listening, need = box.offsetWidth, follow = () => { if (cell.isConnected) seat(box, cell, need); };
