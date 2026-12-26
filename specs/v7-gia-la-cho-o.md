@@ -1,0 +1,262 @@
+# Sổ khách: đơn giá lạ chờ ở ô, không lấy con trỏ
+
+<!-- du-lieu-gia: 72.000.000 74.000.000 75.000.000 7.100.000 71.000.000 76.000.000 77.000.000 80.000.000 800.000.000 -->
+
+Trạng thái: ĐÃ CHỐT hướng làm (người dùng chọn bản A trong hai bản phác của thẻ v400, 26/12/2026). Chưa có mã. Điểm ghi *(tự chọn)* là ĐỀ XUẤT của Claude, người dùng xem cùng bản chạy được.
+
+Initiative: [SK-001](../product/initiatives/sk-001.md). Quyết định: [`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md), phần sửa đổi 26/12/2026.
+
+## Bài toán và bằng chứng
+
+Người nhập gõ giá theo tờ giấy, mắt không ở trên màn; hai giá liền nhau cách nhau khoảng 2,6 giây (chốt tháng 11, SK-001). Đường chính là Enter đi xuống cột: từ 20/10 tới 26/12/2026, Lịch sử có 255 lần giá rồi giá chuyến kế, 54 lần phụ phí rồi phụ phí chuyến kế, 3 lần giá rồi phụ phí cùng chuyến (chỉ đếm, cách nhau tối đa 25 giây).
+
+Ba chỗ hỏng dưới đây đều dựng lại được trên trang đang chạy (số bịa, Chromium, 26/12/2026; chạy lại sau khi PR 1193 vào `main` vẫn vậy).
+
+**1. Câu hỏi lấy mất con trỏ.** Gõ liền sáu giá, mỗi giá một Enter, hai giá gõ thiếu số 0:
+
+| Chuyến | Trên giấy | Gõ | Trang hôm nay | Bản đã chọn |
+| --- | --- | --- | --- | --- |
+| 1 | 72.000.000 | 72.000.000 | 72.000.000 | 72.000.000 |
+| 2 | 80.000.000 | 800.000 | 75.000.000 | `800.000 ?`, chưa ghi |
+| 3 | 74.000.000 | 74.000.000 | 7.100.000 | 74.000.000 |
+| 4 | 75.000.000 | 75.000.000 | 76.000.000 | 75.000.000 |
+| 5 | 71.000.000 | 7.100.000 | Thiếu giá | `7.100.000 ?`, chưa ghi |
+| 6 | 76.000.000 | 76.000.000 | Thiếu giá | 76.000.000 |
+
+Trang hôm nay để ba chuyến mang giá của chuyến khác, mất hẳn giá 74.000.000, không câu báo nào.
+
+**2. Thiếu hay thừa một số 0 hầu như không bị hỏi.** Khoảng đang dùng là 1 triệu đến 1 tỷ đồng. Đo chỉ đọc trên web thật 26/12/2026, chỉ đếm, 10.052 giá có ngày của 239 sổ, thử làm sai từng giá:
+
+| | Khoảng đang dùng | Thêm luật 5 lần |
+| --- | --- | --- |
+| Gõ thiếu một số 0 thì bị hỏi | 8,4% | 94,3% |
+| Gõ thừa một số 0 thì bị hỏi | 1,9% | 97,7% |
+| Gõ thiếu hai số 0 thì bị hỏi | 97,8% | 99,7% |
+| Giá đúng mà vẫn bị hỏi | 3 giá | 6 giá |
+
+**3. Gõ dư một giá sau chuyến cuối thì đè lên chuyến cuối.** Chuyến cuối vừa ghi 76.000.000, gõ thêm 77.000.000 rồi Enter: sổ còn 77.000.000, không câu báo.
+
+Kết quả cần có: giá gõ sau một giá lạ vẫn vào đúng chuyến; giá lạ không vào nợ khi chưa ai xác nhận; gõ dư không đè giá nào.
+
+## Yêu cầu đã thống nhất
+
+- 24/12/2026, giữ nguyên (`GIA-DON-VI-01` (2)): một câu hỏi ngắn, hai nút; chỉ hành động cố ý là đồng ý; máy không đoán giá đúng.
+- 26/12/2026: người dùng xem ảnh Bây giờ, A, B và trang gõ thử, rồi trả lời "Pass on all four" cho bốn thẻ cùng lúc, trong đó v400 là A: "The odd price waits in its cell, and the prices you type next go to the right trips".
+- Điểm yếu của A đã nói trước khi chọn: số chờ chỉ ở trong tab đang mở, người khác không thấy, đóng tab thì mất (trình duyệt hỏi trước); xác nhận một giá tốn hai lần bấm; gõ sai dưới 5 lần không bị hỏi; sổ mới chỉ có khoảng cố định.
+- Không chọn B (ghi luôn rồi đánh dấu để xem lại): giá sai nằm trong nợ tới khi có người trả lời, và phải thêm dữ liệu ở máy chủ.
+
+## Người dùng và luồng
+
+Người nhập sổ, trên máy tính, dồn vào lúc chốt tháng. Điện thoại không đổi: bảng chuyến ở đó chỉ xem.
+
+1. Gõ giá rồi Enter, Tab hoặc bấm sang ô khác, như nay. Giá thường thì lưu như nay.
+2. Giá lạ: ô hiện `800.000 ?` trên nền vàng, chưa gửi gì. Con trỏ đi tiếp y như vừa lưu. Không hộp nào mở ra.
+3. Dòng tổng hiện nút "1 giá chưa ghi".
+4. Người nhập quay lại ô đó, hoặc bấm nút đếm: câu hỏi mở cạnh ô, con trỏ đứng ở ô.
+5. Sửa lại, hoặc "Vẫn ghi". Con trỏ về đúng ô vừa rời.
+
+### Đứng ở ô giá chờ
+
+| Thao tác | Kết quả |
+| --- | --- |
+| Con trỏ tới ô, bằng cách nào cũng vậy | Câu hỏi "Giá chỉ 800.000 đ?" (hoặc "Giá tới …") mở cạnh ô, con trỏ ở ô. Số không còn lạ thì câu là "Giá 71.000.000 đ chưa ghi." Sổ đang có giá cho chuyến này thì thêm dòng "Sổ đang có 75.000.000 đ" *(tự chọn)*. Cú bấm chuột đầu tiên chỉ mở câu hỏi, chưa mở ô |
+| Gõ chữ số | Câu hỏi đóng, ô mở, chữ số đó thay số chờ, như mọi ô giá |
+| Enter, bấm ô lần nữa, hoặc "Sửa lại" | Câu hỏi đóng, ô mở để sửa, có sẵn số chờ |
+| Bấm "Vẫn ghi", hoặc phím → rồi Enter liền sau đó | Ghi số chờ vào sổ, qua hàng đợi như giá gõ thường. Sau → mà nhấn phím khác thì con trỏ về ô và phím đó chạy như đang ở ô |
+| Esc | Câu hỏi đóng, số vẫn chờ |
+| Esc trong ô đang sửa | Bỏ chữ đang gõ, ô về số chờ |
+| Delete, Backspace | Bỏ số chờ, ô về số của sổ ("Thiếu giá" hay giá cũ). Giá trong sổ không bị xóa |
+| Đi chỗ khác | Câu hỏi đóng, số vẫn chờ |
+
+Ô chờ đang mở để sửa mà Enter, Tab hay rời ô:
+
+| Trong ô | Kết quả |
+| --- | --- |
+| Chưa gõ gì | Vẫn chờ, kể cả khi số không còn lạ |
+| Để trống, hay gõ đúng bằng giá trong sổ | Bỏ số chờ, không gửi gì |
+| Một giá thường | Ghi |
+| Một giá lạ khác | Thành số chờ mới |
+
+Chỉ hai việc ghi được giá: "Vẫn ghi", hoặc gõ một giá thường. Enter bao nhiêu lần cũng không ghi một số chờ.
+
+### Con trỏ sau khi trả lời
+
+Một câu: **trả lời xong, con trỏ đứng đúng ô mà nó sẽ đứng nếu chưa từng quay lại.** Trả lời là "Vẫn ghi", hoặc Enter ở ô chờ đang sửa.
+
+- **Đang đi xuôi** (tới ô chờ bằng Enter, Tab, ↓, hay bấm vào từ ngoài bảng): ô chờ như ô thường. Trả lời xong thì xuống hàng dưới như mọi lần Enter; Esc thì đứng yên.
+- **Quay lại** (chuột, nút đếm, ↑, Shift+Tab): trang nhớ ô vừa rời, kể cả ô phụ phí, ô đã có số, ô dừng. Trả lời xong hay Esc thì về đúng ô đó.
+  - Đang gõ dở một số ở ô vừa rời: số đó được ghi như nay, chỗ về là ô mà Enter sẽ đưa tới.
+  - Đi lên bằng nhiều lần ↑, hay ghé nhiều ô chờ liền nhau: chỗ về vẫn là ô đầu tiên đã rời.
+  - Nút đếm mở tháng khác: về cả tháng cũ.
+  - Bấm sang một ô thường, hay tự đổi tháng: quên chỗ về, gõ tiếp từ đó. Ô đã rời không còn (chuyến vừa bị xóa) thì đi như đang đi xuôi.
+
+### Hết chuyến, và chỗ sổ không nhận được số
+
+- Enter ở ô Đơn giá của chuyến cuối đưa con trỏ xuống ô Đơn giá của dòng tổng, gọi là **ô dừng**. Số gõ ở đó không vào chuyến nào, không gửi đi. Enter, Tab hay rời ô thì dòng tổng ghi `Hết chuyến · chưa ghi 77.000.000`; gõ thêm số nữa thì hiện cả hai. Quá ba số thì nêu ba số, còn lại đếm; rê chuột đọc đủ.
+- Câu đó, và số đang gõ dở ở ô dừng, còn nguyên khi sổ vẽ lại, ô khác lưu xong, hay đổi tháng rồi quay lại. Số nào sau đó được ghi vào một chuyến thì rời câu; Esc ở ô dừng thì câu hết. Rời trang lúc còn câu này thì trình duyệt hỏi, như với giá chờ.
+- ↑ ở ô dừng về chuyến cuối. ↓ ở chuyến cuối đứng yên như nay.
+- Hai chỗ khác sổ cũng không nhận được số *(tự chọn)*: ô giá chỉ đọc của chuyến chờ kiểm, và phụ phí của dòng sổ gốc còn chờ giá (máy chủ chỉ nhận phụ phí khi dòng đã có giá). Con trỏ đi qua như ô thường; số gõ ở đó không gửi đi, dòng tổng ghi `Chưa ghi 300.000 (dòng 5)`. Nay ở ô giá chỉ đọc, Enter không đi tiếp nên số đó và mọi giá gõ sau đều mất, không câu báo (thử 26/12/2026).
+- Đang lọc "Cần xử lý" *(tự chọn)*: Enter tới chuyến chưa có giá kế tiếp ở dưới, hết thì tới ô dừng, không vòng lên đầu. Enter và ↓ đều bỏ qua giá đang chờ, vì trên giấy chuyến đó đã gõ rồi. Nay Enter vòng lên chuyến đã bỏ qua ở trên, nên số gõ dư rơi vào chuyến đó. Hàng có con trỏ, hay là chỗ về, thì chưa bị ẩn (thẻ v412: nay gõ giá rồi Tab thì hàng biến mất, phụ phí gõ tiếp mất). Dòng tổng lúc lọc chỉ hiện ô dừng, câu "Hết chuyến" và nút đếm. Bộ lọc "Ghi chú" đi như bảng đủ, rồi tới ô dừng.
+- Mỗi lần Esc đóng một thứ (`SO-KHACH-MOT-TO-01`): câu hỏi, câu "Hết chuyến", rồi mới tới bộ lọc.
+- Cột phụ phí không cần ô dừng: Enter ở hàng cuối thì con trỏ rời bảng, số gõ dư không đè ô nào (thử 26/12/2026).
+
+### Nút đếm
+
+"n giá chưa ghi" ở dòng tổng, đếm cả sổ, bằng 0 thì ẩn. Bấm: con trỏ tới giá chờ đầu tiên của tháng đang xem, đang đứng ở một giá chờ thì tới giá kế tiếp; tháng này không có thì trang sang tháng có.
+
+## Luật giá lạ
+
+Một đơn giá là lạ khi có một trong hai điều:
+
+1. Dưới 1 triệu hoặc trên 1 tỷ đồng, như nay.
+2. Chuyến có ngày, sổ có ít nhất một **giá mốc**, và giá đang gõ bằng hay dưới 1/5 giá mốc thấp nhất, hoặc bằng hay trên 5 lần giá mốc cao nhất.
+
+Giá mốc là đơn giá lớn hơn 0 của mọi dòng khác trong cùng sổ, có ngày từ 90 ngày trước tới đúng ngày của chuyến đang gõ: chuyến web đang được tính tiền và dòng sổ gốc chưa xóa. Không tính chuyến chờ kiểm, chuyến bị loại, phiếu thu. Giá và ngày lấy theo số đang có trong sổ sau khi sửa, không theo chữ gốc của Sheet. Giá vừa gõ mà lệnh còn đang gửi cũng là mốc. Số đang chờ, số trong khung xem lại chưa phải mốc. Giá đã "Vẫn ghi" là giá thường, là mốc.
+
+- So bằng số nguyên, nhân chứ không chia.
+- Chuyến chưa có ngày, hay sổ chưa có giá mốc: chỉ còn điều 1.
+- Luật chạy lúc người dùng ghi ô. Sổ có thêm giá mốc thì số đang chờ vẫn chờ: máy không ghi hộ.
+- Cửa sổ 90 ngày trước ngày chuyến bắt được nhiều lần thiếu số 0 nhất trong ba cách đã đo: 94,3%, so với 91,2% (90 ngày cả hai phía) và 87,7% (cả sổ).
+
+## Nơi áp dụng
+
+| Đường nhập giá | Giá lạ thì |
+| --- | --- |
+| Ô Đơn giá của chuyến web, của dòng sổ gốc | Chờ ở ô |
+| Bấm gợi ý "booking … tr" rồi Enter | Chờ ở ô |
+| Dán cột Đơn giá | Đánh dấu ở khung xem lại như nay, thêm lý do: "thấp hơn từ 5 lần so với giá khác của sổ: nghi thiếu số 0", "cao hơn từ 5 lần …: nghi thừa số 0". Câu đếm ở đầu khung nói được cả hai luật. Bấm "Ghi n giá" là đồng ý |
+| Việc cần làm: một giá, giá theo tuyến | Câu "Kiểm lại đơn vị" ở bước xem lại như nay, cùng luật, xét từng chuyến theo ngày của nó. Giá theo tuyến thì nêu tối đa ba số container, nhiều hơn thì nêu số chuyến |
+| Bảng giá và các nút của nó ("Điền giá theo bảng", "Áp lại giá mới"), phụ phí, Hoàn tác, máy điền giá, máy chủ | Không đổi, ngoài luật này |
+
+## Khi sổ đổi lúc còn giá chờ
+
+| Chuyện xảy ra | Số chờ |
+| --- | --- |
+| Sổ vẽ lại, tự cập nhật, lưu ô khác, đổi tháng, bật tắt lọc | Giữ nguyên. Câu hỏi đang mở thì mở lại ở đúng ô, con trỏ ở yên |
+| Chuyến đổi phụ phí, ngày, nơi đi… | Giữ nguyên. "Vẫn ghi" gửi phụ phí đang có trong sổ lúc đó |
+| Người khác, Bảng giá, máy hay Hoàn tác đổi giá của chuyến | Giữ nguyên, câu hỏi có dòng "Sổ đang có …". Giá mới đúng bằng số chờ thì bỏ, không báo |
+| Chính người dùng gõ giá thường cho chuyến đó, hay dán giá và giá dán đã nằm trong sổ | Bỏ, không báo. Lượt dán dừng giữa chừng thì chuyến chưa ghi được vẫn giữ số chờ |
+| Chuyến bị xóa, bị loại, hay không còn sửa được | Bỏ, và nói ở câu "Chưa lưu …" đang có, kèm số đã gõ |
+| "Vẫn ghi" mà trang chưa nhận lệnh (người khác vừa đổi dòng đó, sổ chưa đọc xong) | Vẫn chờ, kèm lý do |
+| Máy chủ từ chối sau khi trang đã nhận lệnh | Như giá gõ thường: ô về số của sổ, câu "Chưa lưu …" |
+| Đóng tab, tải lại, sang khách khác | Trình duyệt hỏi trước. Vẫn đi thì số chờ mất |
+
+Số chờ không khóa việc nào của sổ: tự cập nhật, "Làm mới", ghi phiếu thu, sửa ô khác chạy như thường. Câu hỏi giá đang mở không còn tính là đang bận.
+
+## Chỗ khác của màn
+
+- Thành tiền, tổng tháng, còn nợ theo số trong sổ, không cộng số chờ.
+- Chuyến có giá chờ nằm trong "Cần xử lý", trong chấm của tháng và làm số nợ mang nhãn "tạm tính", kể cả khi chuyến đang có giá cũ. "Đã đủ giá tháng …" chỉ hiện khi không còn ô thiếu giá và không còn giá chờ.
+- Debit note không chặn, theo [`DEBIT-NOTE-03`](../docs/decisions/debit-note-03.md) ("Bảng có gì xuất nấy"): file lấy số trong sổ. Cạnh câu "n chuyến chưa có giá" thêm "1 giá chưa ghi" *(tự chọn)*, vì người xuất vừa gõ số đó nên tưởng đã có trong file.
+- Số chờ hiện đủ chữ số như giá đã ghi: cột Đơn giá rộng theo cả số chờ (bản phác cắt mất đuôi của 800.000.000), dài quá nữa thì rê chuột đọc đủ. Gợi ý của Bảng giá trong ô ẩn khi ô có số chờ.
+- Câu hỏi mở bên phải ô, thiếu chỗ thì bên trái; không che ô giá nào, đi theo ô khi cuộn, ẩn khi ô ra khỏi khung bảng.
+- Luật bấm của 24/12 giữ nguyên: bấm lại đúng chỗ vừa bấm không phải là đồng ý, con trỏ phải rời chỗ đó trước. Thêm: bấm đúp vào "Vẫn ghi" tính là một lần, cú thứ hai không rơi xuống ô nằm dưới hộp vừa đóng.
+- Chép ô chờ ra số của sổ (thiếu giá thì trống), câu báo chép thêm "còn n giá chưa ghi" *(tự chọn)*. Trình đọc màn hình đọc "Đơn giá 800.000, chưa ghi" rồi đọc câu hỏi.
+
+## Giới hạn
+
+- Giá đầu tiên của sổ chưa có mốc (208 trong 10.052 giá, 2%) mà gõ thiếu một số 0 thì không bị hỏi, và các giá đúng gõ sau đó trong tháng đều phải chờ, vì đang so với số sai. Sửa giá đầu rồi thì từng ô chờ vẫn cần "Vẫn ghi" hay gõ lại.
+- Lượt dán đang ghi: giá chưa ghi xong chưa là mốc trong vài giây đó.
+- Tắt nóng trình duyệt hay mất điện thì số chờ mất, không hỏi được.
+- Người khác mở cùng sổ thấy "Thiếu giá" hay giá cũ, không thấy số chờ. Thanh công thức cũng theo số của sổ.
+
+## Đối chiếu dữ liệu và code hiện có
+
+Mọi thứ cần cho luật đã có trong bản sổ trang đang giữ (`GET /api/v7/ledger`): giá, ngày, trạng thái chuyến, loại dòng, dòng đã xóa. Tên file trong `cong-no-web-handoff/preview/`.
+
+| Phần | Hôm nay | Đổi |
+| --- | --- | --- |
+| Ô giá chuyến web, dòng sổ gốc | `so-khach-v7-edit-ui.js`: gặp `priceDoubt` thì gọi `askPrice` | Giữ số ở ô, đi tiếp bằng `goDown` |
+| Luật giá | `priceDoubt`, `priceDoubtText`, `planPricePaste` ở `so-khach-v7-model.js`, file đang đúng mức trần | Hai hàm đầu sang file luật mới; `planPricePaste` nhận hàm xét giá làm tham số |
+| Câu hỏi | `so-khach-v7-hoi-gia.js`: `SoKhachV7AskPrice` lấy tiêu điểm | Câu hỏi mới không lấy tiêu điểm. Hàm `answers` giữ nguyên vì câu hỏi chuyển tháng của chuyến và của phiếu thu đang dùng |
+| Giữ câu hỏi qua lần vẽ lại | `so-khach-v7-cau-hoi-mo.js` mang cả câu hỏi giá; `BUSY_OPEN` (`so-khach-v7-ui.js`) coi nó là đang bận | Bỏ phần giá ở cả hai: câu hỏi mở lại từ số chờ |
+| Vẽ ô khi số chờ đổi | `paintWhenFree` (`so-khach-v7-ui.js`), chưa khai trong `ctx` | Đổi ô tại chỗ, phần còn lại vẽ qua `paintWhenFree`; khai thêm vào `ctx` |
+| Hàng cuối, bộ lọc | `goDown` đứng lại; `nextPrice` vòng lên đầu, `viewAfterRender` ẩn hàng vừa đủ giá (`so-khach-v7-kieu-bang-ui.js`) | Tới ô dừng; giữ hàng có con trỏ |
+| Việc còn lại của tháng | `todoList`, `openTrips` (`so-khach-v7-month-ui.js`), `MARKS` (`so-khach-v7-kieu-bang-ui.js`) | Thêm giá chờ |
+| Rời trang, câu "Chưa lưu …" | `ctx.leaveChecks`, `api.lostCell` | Dùng lại |
+| Dán cột giá | `pasteHtml` (`so-khach-v7-edit-ui.js`) | Thêm lý do của luật 5 lần |
+| Việc cần làm | `viec-can-lam.js`, hai chỗ gọi `priceDoubt`, chỉ giữ giá chứ chưa giữ chuyến; trang nạp model riêng | Gọi luật chung theo từng chuyến; nạp thêm file luật |
+| Debit note, chép ô | `so-khach-v7-debit-ui.js`: câu cảnh báo; `so-khach-v7-copy-ui.js`: `clean`, câu báo chép | Thêm số giá chưa ghi; ô chờ trả số của sổ |
+
+## Giao tiếp frontend–backend
+
+Không đổi API, SQL, quyền, schema. "Vẫn ghi" gửi đúng lệnh ghi giá đang có. Máy chủ vẫn không kiểm khoảng giá (`GIA-DON-VI-01` (4)).
+
+## Nguồn quyết định
+
+- [`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md): luật giá lạ, cách hỏi, phụ phí gửi kèm.
+- [`SO-KHACH-MOT-TO-01`](../docs/decisions/so-khach-mot-to-01.md) (6): "Cần xử lý", gõ giá xong Enter sang chuyến kế tiếp; mỗi lần Esc đóng một thứ.
+- [Ô giá như Sheet](v7-o-gia-nhu-sheet.md), [nhập kiểu Sheet](v7-nhap-kieu-sheet.md): gõ chữ số là mở ô, Enter lưu rồi xuống ô cùng cột hàng dưới. Giữ nguyên, cả ở cột phụ phí.
+- [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md), [`PHIEU-ROI-O-01`](../docs/decisions/phieu-roi-o-01.md): câu "Chưa lưu …", hỏi trước khi đóng tab. Số chờ là ngoại lệ của "Một cửa cho mọi lệnh": nó chưa phải lệnh, nên không nằm trong hàng đợi và không lệnh nào phải chờ nó.
+- [`DEBIT-NOTE-03`](../docs/decisions/debit-note-03.md): không chặn xuất vì dữ liệu.
+- [`NHAP-NHANH-01`](nhap-nhanh-01.md): giá gõ xong hiện ngay, ghi nền theo hàng đợi.
+
+## Hành vi và bất biến
+
+1. Giá lạ không bao giờ được gửi khi chưa có lời đồng ý ở đúng ô đó, trừ hai nơi có bước xem lại (dán cột, Việc cần làm).
+2. Không hộp nào lấy tiêu điểm lúc đang gõ: số gõ sau vào đúng ô con trỏ đang đứng.
+3. Máy không tự ghi, không tự sửa, không tự đoán số chờ.
+4. Số đã gõ ở cột Đơn giá không bao giờ mất im lặng: được ghi, đang chờ ở ô, nằm trong câu "Hết chuyến" hay "Chưa lưu …", hoặc chính người dùng bỏ hay thay. Rời trang thì trình duyệt hỏi trước.
+5. VND nguyên. Số chờ không vào tổng nào, không vào file nào, không lệnh nào khác mang nó theo.
+6. Câu hỏi chuyển tháng của chuyến và của phiếu thu không đổi (lỗi lấy con trỏ của hai câu đó ở thẻ v411).
+
+## Tiêu chí nghiệm thu
+
+Unit cho luật giá:
+
+- [ ] Mốc ở ngày 0, 90, 91 và ngày sau; đúng 5 lần, và lệch 1 đồng so với 5 lần, cả hai phía.
+- [ ] Không có mốc; chuyến không ngày; giá 0, dòng đã xóa, chuyến chờ kiểm, chuyến bị loại, phiếu thu không là mốc; dòng sổ gốc theo giá và ngày đã sửa, giá đang gửi là mốc.
+
+Unit cho luật con trỏ, viết thành một phần thuần tách khỏi màn:
+
+- [ ] Hai bảng chạy song song, người gõ ngẫu nhiên: một bảng nhận mọi giá và không ai quay lại, một bảng có giá lạ và người gõ quay lại lúc bất kỳ. Con trỏ hai bảng trùng nhau ở mọi lần gõ tiếp, giá nào cũng đúng chuyến, số nào không ghi được cũng được nêu ra. Bỏ từng luật ở mục "Con trỏ sau khi trả lời" thì test đỏ.
+
+Trình duyệt, máy chủ giả, ca nào cũng đếm lệnh gửi đi, gõ thêm một số sau cùng rồi đọc lại sổ:
+
+- [ ] Sáu giá ở bảng đầu trang ra đúng cột "Bản đã chọn", đúng bốn lệnh, không hộp nào mở.
+- [ ] Giá đầu gõ thiếu một số 0 nên năm giá sau phải chờ; sửa giá đầu rồi đi xuống cột, chỗ gõ lại, chỗ "Vẫn ghi": mỗi giá đúng chuyến của nó.
+- [ ] Giá lạ, Tab, hai phụ phí; quay lại bấm "Vẫn ghi"; gõ tiếp một số: số vào đúng ô phụ phí đang gõ dở, giá vừa ghi giữ nguyên. Bản phác hỏng ca này.
+- [ ] Gõ dư sau chuyến cuối, ở bảng đủ, khi lọc "Cần xử lý" mà phía trên còn chuyến bỏ trống, và khi lọc "Ghi chú": không lệnh nào gửi, dòng tổng nêu số đó, cả sau khi giá cuối lưu xong và sổ vẽ lại.
+- [ ] Đang lọc: giá, Tab, hai phụ phí, Enter, rồi giá chuyến kế ở ô giá của nó: cả bốn số vào sổ (thẻ v412).
+- [ ] Giữa cột có một chuyến chờ kiểm, và một dòng sổ gốc giá lạ gõ kèm phụ phí: các giá sau đúng chuyến, hai số không ghi được nằm ở dòng tổng.
+- [ ] Từng dòng của hai bảng ở "Đứng ở ô giá chờ" và bảng "Khi sổ đổi lúc còn giá chờ". Có ca hai tháng, ca lượt dán dừng giữa chừng, ca "Vẫn ghi" mà trang chưa nhận.
+- [ ] Phím → rồi chữ số; → rồi sổ vẽ lại rồi Enter; Enter nhiều lần liền; xóa trắng rồi Tab; Esc khi đang lọc: không lần nào ghi hay bỏ nhầm.
+- [ ] Bấm đúp "Vẫn ghi" rồi gõ tiếp: một lệnh, số gõ tiếp không đè giá nào. Bấm đúp ô chờ, bấm đúp nút đếm: không ghi. Gõ giá lạ rồi bấm thẳng sang ô giá khác và gõ liền: số vào ô vừa bấm.
+- [ ] Phụ phí gõ trước khi "Vẫn ghi": lệnh giá mang phụ phí mới.
+- [ ] Từng đường ở bảng "Nơi áp dụng"; Debit note có câu "1 giá chưa ghi", vẫn xuất được, file mang số trong sổ.
+- [ ] Số chờ 800.000.000 đọc đủ ở 1265px và 1280px, kể cả sổ hiện đủ cột phí. Câu hỏi không che ô giá nào ở hàng đầu, hàng cuối, khi cuộn ở 1265×560.
+- [ ] Chỉ bằng phím đi hết luồng; trình đọc màn hình; tương phản từ 4,5:1; điện thoại không đổi.
+- [ ] Test nói luật cũ đổi theo luật mới, không bỏ ca nào: `test-so-khach-v7-nhap-nhanh-browser.js`, `test-so-khach-v7-tra-loi-giu-o-browser.js`, `test-so-khach-v7-xoa-khi-dang-hoi-browser.js`, `test-so-khach-v7-roi-o-doi-cua-so-browser.js`, `test-so-khach-v7-kieu-bang-browser.js`, `test-so-khach-v7-model.js`. Hai file gõ giá nhỏ hơn mốc của dữ liệu giả từ 5 lần thì đổi số gõ: `test-so-khach-v7-sua-phieu-hop-browser.js`, `test-so-khach-v7-doi-soat-browser.js`. Trước khi viết mã, rà mọi test có gõ giá.
+- [ ] `npm run check:may` và `ci-ok` xanh; bộ quét bố cục không có dòng mới.
+
+Trước và sau khi lên web:
+
+- [ ] Một phiên riêng review diff (đổi cách lưu giá).
+- [ ] Người dùng gõ thử bản chạy ở máy, xem cả các điểm *(tự chọn)*, và đồng ý.
+- [ ] Kiểm lại 2027-02-22: đếm trong Lịch sử (chỉ đọc), từ ngày lên web tới hết đợt chốt tháng 1, số giá ghi lệch từ 5 lần so với giá mốc và số giá như vậy bị sửa lại sau đó; hỏi người nhập có lần nào mất giá chờ vì đóng tab. Giá đúng bị hỏi quá 1 trong 500 giá thì xem lại mức 5 lần.
+
+## Thứ tự làm và phạm vi file
+
+1. PR 1193 (Esc khi đang chờ chuyển ngày) đã vào `main` 26/12/2026. Chờ PR 1194 (dán bảng nhiều cột), rồi đọc lại bản cuối của cả hai: cùng đụng ô giá, khung dán và câu hỏi đang mở.
+2. Dời khối "Xem / Hoàn tác" khỏi `so-khach-v7-edit-ui.js` sang file riêng, không đổi hành vi: file này đang đúng mức trần 600 dòng.
+3. Luật giá lạ: một file thuần có unit test; Sổ khách, dán cột và Việc cần làm cùng gọi. Khai ở danh sách gói, `viec-can-lam.html`, `types/globals.d.ts`.
+4. Luật con trỏ: một file thuần có test hai bảng song song.
+5. Giá chờ, câu hỏi, ô dừng, nút đếm: một phần mới của trang, khai trong hợp đồng `so-khach-v7-ctx.js` và danh sách gói.
+6. Câu cảnh báo của Debit note, sau khi PR 1198 (đọc lại sổ lúc xuất) vào `main`.
+
+Cùng PR: bản đồ màn `man/so-khach-v7-live.md` và `man/viec-can-lam.md`, bảng file ở `docs/development.md`, mẫu 1 và 2 ở `preview/mockups/DESIGN.md`, chỗ nhắc câu hỏi giá và "Một cửa cho mọi lệnh" ở `HANG-DOI-GIU-SO-01`, `PHIEU-ROI-O-01`. Không đổi máy chủ, SQL, dữ liệu.
+
+## Hoàn tác
+
+Revert PR. Không có dữ liệu, API hay schema phải trả lại; giá đã "Vẫn ghi" là giá thường trong sổ.
+
+## Bằng chứng
+
+- Bản phác, số bịa, 26/12/2026: 15 ca gõ đạt ở bản A. Thử thêm thì hỏng hai ca, đã thành tiêu chí ở trên: trả lời sau khi gõ bằng Tab, và số chờ dài bị cắt.
+- Luật con trỏ, mô hình hai bảng ngoài repo, 26/12/2026: 600.000 buổi gõ ngẫu nhiên, 4,5 triệu số, 854 nghìn lần quay lại, không lần nào lệch ô. Bỏ bất kỳ luật nào thì mô hình báo lệch. Cách viết trước của spec này (về ô trống gần nhất thay vì đúng ô vừa rời) sai ở khoảng 1 trong 5 buổi.
+- Luật giá: đo chỉ đọc trên web thật, chỉ in số đếm. Lúc đo có 1.104 chuyến web, đều đang được tính tiền; không ô giá nào chỉ đọc; 277 dòng sổ gốc chưa có giá.
+- Chưa có mã sản phẩm, chưa chạy với người nhập thật.
+
+## Câu hỏi mở
+
+- Không có câu nào phải trả lời trước khi viết mã.
