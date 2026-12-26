@@ -511,7 +511,8 @@ test('hỏi shipper giữa chừng không làm mất việc đang làm: đợt m
 // BO-DAN-BANG-GIA-01: bảng giá chỉ gõ tay, hay dán một ô vào một ô. Nhiều ô thì không nhận gì.
 const ONE = 'Chưa dán: mỗi lần chỉ dán một ô';
 const SHEET = 'EFFECTIVE FROM\tEFFECTIVE TO\tLOCATION\tKHÁCH PRICE\tTT PRICE\n11/09/2026\t9/10/2026\tDAK LAK\t75,000,000\t95,000,000\n10/10/2026\t\tDAK LAK\t75,000,000\t85,000,000';
-const MANY = ['70,000,000\r\n82,000,000\r\n', '70,000,000\n82,000,000', '70,000,000\t82,000,000\r\n', 'LONG AN\r\nCAN THO\r\n', 'LONG AN\t53,000,000', SHEET];
+const MANY = ['70,000,000\r\n82,000,000\r\n', '70,000,000\n82,000,000', '70,000,000\t82,000,000\r\n', 'LONG AN\r\nCAN THO\r\n', 'LONG AN\t53,000,000', SHEET,
+  '\r\n82,000,000\r\n', '\t82,000,000\r\n'];   // ô trống rồi tới giá: nhận thì giá vào hàng của ô trống
 // Chép rồi dán bằng Ctrl+C, Ctrl+V thật: trình duyệt tự đưa chữ vào ô, như người dùng.
 async function pasteKeys(page, text) {
   await page.evaluate(value => document.addEventListener('copy', event => { event.clipboardData.setData('text/plain', value); event.preventDefault(); }, { once: true }), text);
@@ -594,8 +595,8 @@ test('dán nhiều ô lúc bảng đang có lỗi: vẫn nói là chưa dán; g�
   assert.deepEqual([await foot(page), await price(page, 0, 'tt').inputValue(), await price(page, 3, 'tt').inputValue()], [ONE, '66tr', '55.000.000']);
 }, world => { world.priceTable = uneven; world.clock = NOW; }));
 
-test('dán một ô vào một ô vẫn được: giá, nơi đi, nơi đến, ngày, chép từ Excel (có dấu xuống dòng ở cuối) hay Google Sheet', async () => {
-  for (const end of ['\r\n', '', '\n']) await withPage(async ({ page, world }) => {
+test('dán một ô vào một ô vẫn được: giá, nơi đi, nơi đến, ngày, chép từ Excel (có dấu xuống dòng ở cuối), Google Sheet hay ô gộp (có ô trống ở sau)', async () => {
+  for (const end of ['\r\n', '', '\n', '\t\r\n']) await withPage(async ({ page, world }) => {
     const dialog = await openTable(page), into = async (target, text) => { await target.focus(); await pasteKeys(page, text + end); };
     await dialog.locator('.price-new-open').click();
     await into(dialog.locator('#pm-from'), '1/12/2026');

@@ -48,8 +48,8 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 | Bỏ một nơi đi khỏi một đợt | Xóa trắng giá của nơi đó | Ô trống là chưa có giá |
 | Đổi shipper giá TT | **Sửa** cạnh "Giá TT" → tích → **Tiếp tục** | Bước xem lại nói ai sang giá TT, ai về giá khách |
 | Tạo bảng giá | **Tạo bảng giá** | Điền sẵn nơi đi của các chuyến trong sổ, nhiều chuyến trước. Tích "Có shipper giá riêng (giá TT)" thì phải chọn shipper rồi mới xem lại |
-| Dán một ô | Đứng ở ô giá, ô tên hay ô ngày, Ctrl+V | Như gõ. Excel để một dấu xuống dòng ở cuối vẫn nhận |
-| Dán nhiều ô (có dấu tab hay xuống dòng giữa các giá trị) | Ctrl+V ở bất kỳ đâu trong khung, trừ ô thêm tên shipper | Không đổi gì. Chân khung: "Chưa dán: mỗi lần chỉ dán một ô", hiện cả khi bảng đang có lỗi khác; gõ tiếp thì mất |
+| Dán một ô | Đứng ở ô giá, ô tên hay ô ngày, Ctrl+V | Như gõ. Ô trống hay dấu xuống dòng ở cuối (Excel luôn để) thì bỏ qua |
+| Dán nhiều ô (có dấu tab hay xuống dòng trước một giá trị, kể cả ô trống đứng trước) | Ctrl+V ở bất kỳ đâu trong khung, trừ ô thêm tên shipper | Không đổi gì. Chân khung: "Chưa dán: mỗi lần chỉ dán một ô", hiện cả khi bảng đang có lỗi khác; gõ tiếp thì mất |
 | Rời khi đã gõ | Hủy, mũi tên quay lại, × hoặc Esc (bấm ra ngoài không làm gì) | Chân khung hỏi "Bỏ N giá đã gõ?": **Ở lại** / **Bỏ** |
 
 ## Đối chiếu dữ liệu

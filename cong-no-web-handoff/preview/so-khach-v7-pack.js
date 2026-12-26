@@ -13050,12 +13050,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     }
   });
   dialog.addEventListener('focusin', event => { if (event.target.dataset?.tier) event.target.select(); });
-  // BO-DAN-BANG-GIA-01: mỗi lần dán một ô vào một ô (Excel để một dấu xuống dòng ở cuối), do trình duyệt tự làm. Nhiều ô thì không nhận gì:
+  // BO-DAN-BANG-GIA-01: mỗi lần dán một ô vào một ô (ô trống ở cuối thì bỏ qua: Excel luôn để một dấu xuống dòng), do trình duyệt tự làm. Nhiều ô thì không nhận gì:
   // để trình duyệt dán thì nó dồn hết vào một ô, hai nơi đi thành một tên sai. Nghe ở document vì màn đọc có thể không có ô nào đang đứng;
   // nghe trước mọi chỗ khác vì Excel chép kèm ảnh các ô, phần ảnh chứng từ sẽ nhận ảnh đó.
   if (typeof document.addEventListener === 'function') document.addEventListener('paste', event => {
     const el = event.target, text = event.clipboardData?.getData('text/plain') ?? '';
-    if (!form || loading || failed || review || !/[\t\r\n]/.test(text.trim()) || !(dialog.contains(el) || el === document.body)) return;
+    if (!form || loading || failed || review || !/[\t\r\n]/.test(text.trimEnd()) || !(dialog.contains(el) || el === document.body)) return;
     event.preventDefault();
     event.stopPropagation();
     if (el.id === 'pm-ship-new') {
