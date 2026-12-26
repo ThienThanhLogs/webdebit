@@ -444,20 +444,15 @@ class Answerer:
                                         "content": json.dumps(reply, ensure_ascii=False)})
                         continue
                     if screens and block.name == phieu_nhap.NAME:
-                        result, error = run_draft(block.input, results, calls, question, tools._vn_today(ctx), drafts)
+                        result, error = run_draft(block.input, results, calls, question, tools._vn_today(ctx), drafts, gate)
                         if not error:
-                            results.append(result)
-                            out.recipe.append((block.name, dict(block.input)))
-                            result = {"ma": f"t{len(results)}", **result}
+                            result = gate.keep(block.name, dict(block.input), result, results, out.recipe)
                         replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": error,
                                         "content": json.dumps(result, ensure_ascii=False)})
                         continue
                     result, error = run_tool(ctx, block.name, block.input, results, calls, gate)
                     if not error:
-                        results.append(result)
-                        out.recipe.append((block.name, dict(block.input)))
-                        gate.seen(block.name, result)
-                        result = {"ma": f"t{len(results)}", **result}
+                        result = gate.keep(block.name, dict(block.input), result, results, out.recipe)
                     replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": error,
                                     "content": json.dumps(result, ensure_ascii=False)})
                 messages.append({"role": "user", "content": replies})
@@ -467,9 +462,10 @@ class Answerer:
                 return out
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
+            screen, screen_args, drafts, opens = still_open(gate, results, screen, screen_args, drafts, opens)
             draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, unclear=gate.unclear)
+            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None, gate=gate, recipe=out.recipe)
             problems = unread + problems + missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(listed, draft) if not problems else ""
@@ -521,11 +517,14 @@ def run_screen(args: object, results: list[dict], calls: int) -> tuple[dict | No
     return man.build(args, results)
 
 
-def run_draft(args: object, results: list[dict], calls: int, question: str, today, drafts: list[dict]) -> tuple[dict, bool]:
-    """Một lần gọi `phieu_thu_nhap` (HOI-LAM-01 mục 1): cùng trần số lần với công cụ khác. Dùng chung cho vòng model của bot và
-    công cụ của Hermes web."""
+def run_draft(args: object, results: list[dict], calls: int, question: str, today, drafts: list[dict], gate: BookGate) -> tuple[dict, bool]:
+    """Một lần gọi `phieu_thu_nhap` (HOI-LAM-01 mục 1): cùng trần số lần với công cụ khác; tên khách chưa rõ sổ nào thì không soạn cho sổ
+    model tự lấy. Dùng chung cho vòng model của bot và công cụ của Hermes web."""
     if calls > MAX_TOOL_CALLS:
         return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
+    draft, _reply = phieu_nhap.build(args, results, question, today)
+    if draft is not None and gate.closed_to(draft["khach_id"]):
+        return gate.refusal(draft), True
     return phieu_nhap.run(args, results, question, today, drafts)
 
 
@@ -537,9 +536,26 @@ def run_open(args: object, results: list[dict], calls: int) -> tuple[list[dict] 
     return mo_cho.build(args, results)
 
 
-def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclear: list[str] | tuple = ()) -> tuple[str, list[str]]:
+def still_open(gate: BookGate, results: list[dict], screen: dict | None, screen_args: dict | None, drafts: list[dict],
+               opens: list[dict]) -> tuple[dict | None, dict | None, list[dict], list[dict]]:
+    """Màn, phiếu nháp, nút mở đi kèm câu trả lời. Có tên khách chưa rõ sổ nào (`gate.shut`) thì thứ làm trước lần tìm tên đó có thể của khách
+    khác: màn dựng lại từ kết quả còn lại, phiếu và nút chỉ giữ của sổ người hỏi đã chọn. Dùng chung cho hai bộ trả lời."""
+    if not gate.shut:
+        return screen, screen_args, drafts, opens
+    screen = man.build(screen_args, results)[0] if screen is not None else None
+    if screen is not None and gate.misnamed(screen, results):
+        screen = None
+    linked = [(item, re.search(r"[?&]customer=(\d+)", item["link"])) for item in opens]
+    return (screen, screen_args if screen is not None else None, [item for item in drafts if not gate.closed_to(item["khach_id"])],
+            [item for item, book in linked if book is None or not gate.closed_to(int(book.group(1)))])
+
+
+def check_draft(draft: str, results: list[dict], *, screen: bool = False, gate: BookGate | None = None,
+                recipe: list[tuple[str, dict]] | tuple = ()) -> tuple[str, list[str]]:
     """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số. `screen`: có màn hay ảnh bảng đi kèm, nên "còn lại"
-    là số khách không lên bảng, không tính theo các khách kể trong chữ. `unclear`: tên tìm chưa ra sổ (`BookGate.unclear`), được nhắc lại."""
+    là số khách không lên bảng, không tính theo các khách kể trong chữ. `gate`, `recipe`: tên tìm chưa ra sổ thì được nhắc lại
+    (`BookGate.unclear`), nhưng không được gắn với số tiền nào (`BookGate.unfound`)."""
+    looked = results   # `recipe` ứng với các kết quả này
     if not draft:
         return "", ["empty_draft"]
     if not screen:
@@ -548,8 +564,8 @@ def check_draft(draft: str, results: list[dict], *, screen: bool = False, unclea
         text, spans = verify.fill(draft, results)
     except verify.FillError as error:
         return "", [f"cho_trong_sai {error}"]
-    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, unclear)]
-    problems += mixed_books(draft, results)
+    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results, gate.unclear if gate else ())]
+    problems += mixed_books(draft, results) + (gate.unfound(text, looked, list(recipe)) if gate else [])
     if not problems and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
         problems.append("chua_trich_so")
     return text, problems

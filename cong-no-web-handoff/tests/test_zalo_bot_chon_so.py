@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "tools"))
 
-from zalo_bot import chon_so, model, tools
+from zalo_bot import chon_so, model, ten_khach, tools
 
 
 def book(ident, name, shown=None, goods=None, mode=None, aliases=None, booking=None):
@@ -286,9 +286,44 @@ class AgreedTest(unittest.TestCase):
                 self.assertIsNone(chon_so.agreed(question, name, ROWS, "sao hn nợ nhiêu", said))
 
 
+    def test_words_that_are_not_a_customer_name(self):
+        for text in ("sầu riêng", "khách sầu riêng đường bộ", "dừa cảng", "khách nợ nhiều nhất", "công nợ hôm nay", "danh sách khách nợ", "tổng nợ tháng này", "dua hau", ""):
+            self.assertFalse(ten_khach.is_name(text), text)
+        for text in ("907", "907 chuối", "zeta", "khách zeta", "công sách", "sách", "泛星", "KH01", "dưa", "a", "B NHẤT - SR"):
+            self.assertTrue(ten_khach.is_name(text), text)
+        self.assertEqual(chon_so.ALL_GOODS - {ten_khach._plain(goods) for goods in ten_khach.GOODS}, {"nhan"})   # "nhan" không dấu có thể là Nhân
+
+    def test_personal_names_are_names_with_or_without_accents(self):
+        """Tên chưa có sổ nào là tên phải đóng, nên thử cả lớp tên người, không chỉ tên trong sổ (phiên review PR 1186)."""
+        names = ["An", "Bảo", "Bình", "Cang", "Chi", "Công", "Cường", "Danh", "Dũng", "Đăng", "Đặng", "Đức", "Giang", "Hà", "Hải", "Hân", "Hàn", "Hạnh", "Hiếu", "Hoa", "Hòa", "Hùng", "Khang", "Kim", "Lâu", "Lan", "Lễ", "Linh", "Long", "Mai", "Mây", "Minh", "Mười", "Năm", "Nga", "Nhàn", "Nhân", "Nhật", "Nhi", "Nhung", "Như", "Phi", "Phú", "Quế", "Sáu", "Sơn", "Tám", "Tâm", "Thanh", "Thắng", "Thu", "Thương", "Tiên", "Tín", "Tống", "Trà", "Trí", "Tú", "Tuân", "Tuấn", "Tý", "Út", "Vân", "Ái", "Ba", "Lý", "Ngô"]
+        for name in names:
+            bare = ten_khach._plain(name)
+            for text in (name, bare, f"khách {name}", f"anh {bare}", f"cty {name} Bảo", f"{name} dừa", f"{bare} sr"):
+                self.assertTrue(ten_khach.is_name(text), text)
+
+
 class GateTest(unittest.TestCase):
+    def test_a_customer_whose_name_has_a_list_word_is_still_one_customer(self):
+        """Tên sổ có chữ "ai", "nhất": model tìm tên đầy đủ hơn chữ người hỏi gõ thì câu vẫn hỏi một khách, không phải "ai", "nhiều nhất". Câu về nhiều
+        khách thì tên phải thấy được trong danh sách đã tra mới là tên lấy từ danh sách."""
+        rows = [*ROWS, book(30, "LOLO AI TANK 905", None, "Dừa"), book(31, "B NHẤT HTH906", None, "Sầu riêng")]
+        for question, name, shut in (("lolo ai dua no bao nhieu", "LOLO AI TANK 905", True), ("b nhat no bao nhieu", "B NHẤT HTH906", True),
+                                     ("ai nợ nhiều nhất", "LOLO AI TANK 905", False), ("khách nào nợ nhiều nhất", "B NHẤT HTH906", False),
+                                     ("top 5 khách nợ", "B NHẤT HTH906", False)):
+            with self.subTest(question=question):
+                ctx = context()
+                ctx.memo[("customers", ())] = {"customers": rows}
+                gate = model.BookGate(question)
+                found, _ = model.run_tool(ctx, "tim_khach", {"ten": name}, [], 1, gate)
+                listed = {"khach": [{"khach_id": 30, "ten": name, "no_vnd": "1000"}]}
+                gate.seen("tim_khach", found, [listed])
+                self.assertEqual((found["can_chon"], gate.shut), (True, shut))
+                gate.seen("tim_khach", found, [{"khach": [{"khach_id": 32, "ten": "ZETA"}]}])   # tên không ở danh sách nào: của người hỏi
+                self.assertTrue(gate.shut)
+
     def test_a_name_contained_in_another_book_is_not_a_choice(self):
-        """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi."""
+        """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi. Câu có đủ tên một sổ cũng vậy: sổ chỉ mở khi lần tìm ra
+        chắc (người dùng chốt 26/12/2026)."""
         rows = [{"khach_id": 7, "ten": "SAO", "mat_hang": "Sầu riêng", "van_chuyen": "CANG"},
                 {"khach_id": 8, "ten": "DUONG BO SAO 956", "mat_hang": "Sầu riêng", "van_chuyen": "BO"}]
         gate = model.BookGate("sao nợ bao nhiêu")
@@ -297,7 +332,10 @@ class GateTest(unittest.TestCase):
         self.assertTrue(gate.blocks("so_cont_khach", {"khach_id": 8}))
         gate = model.BookGate("DUONG BO SAO 956 nợ bao nhiêu")
         gate.seen("tim_khach", {"khach": rows, "can_chon": True})
-        self.assertEqual((gate.blocks("no_khach", {"khach_id": 7}), gate.blocks("no_khach", {"khach_id": 8})), (True, False))
+        self.assertEqual((gate.blocks("no_khach", {"khach_id": 7}), gate.blocks("no_khach", {"khach_id": 8})), (True, True))
+        gate = model.BookGate("DUONG BO SAO 956 nợ bao nhiêu")
+        gate.seen("tim_khach", {"khach": rows[1:], "can_chon": False})
+        self.assertFalse(gate.blocks("no_khach", {"khach_id": 8}))
 
     def test_gate_gives_the_tool_the_full_name_the_asker_typed(self):
         gate = model.BookGate("trúc chuối còn nợ bao nhiêu")
