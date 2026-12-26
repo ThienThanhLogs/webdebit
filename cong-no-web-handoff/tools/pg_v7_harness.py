@@ -426,9 +426,12 @@ VAT_TUNG_KHOAN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-2
 # _vat_by_set, preview_customer_vat hiện hành; chạy sau mỗi lần chạy VAT_TUNG_KHOAN_MIGRATION hay một migration cũ của các hàm đó.
 VAT_MOT_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.sql"
 VAT_MOT_CHUYEN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-25-v7-vat-mot-chuyen.rollback.sql"
-# THEO-BOOKING-01 (23/12/2026): bản v_trip_current và resolve_sheet_conflict hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
+# THEO-BOOKING-01 (23/12/2026): bản v_trip_current hiện hành; chạy sau mỗi lần chạy KIEM_TAB_MIGRATION hay
 # KHOA_CHU_MIGRATION.
 THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking.sql"
+# Bản 26/12/2026: resolve_sheet_conflict hiện hành (chuyến có tiền cũng sang tháng theo Sheet); chạy sau mỗi lần chạy THEO_BOOKING_MIGRATION.
+THEO_BOOKING_TIEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien.sql"
+THEO_BOOKING_TIEN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien.rollback.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

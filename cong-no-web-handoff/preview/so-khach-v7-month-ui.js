@@ -6,7 +6,7 @@
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).month = ctx => {
   'use strict';
-  const { root, model, escape, fmt, num, dateText, sheetDay, dateInput, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
+  const { root, model, escape, fmt, num, dateText, dayHtml, sheetDay, dateInput, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, todayIso,
     legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payBlock, rowPick, rowMore } = ctx;
   const { short } = CongNoFormat, Order = SoKhachV7ThuTu;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
@@ -50,7 +50,7 @@
       if (!groups.some(group => monthKey(group.month) === key)) groups.push({ month: `${key}-01`, placeholder: true });
     }
     // Đổi ngày sang tháng khác: chuyến/dòng sổ gốc tự sang bảng tháng đó, chưa có bảng thì bảng tự hiện.
-    for (const row of [...(data.trips ?? []), ...(data.legacy_rows ?? []), ...ghosts,
+    for (const row of [...(data.trips ?? []), ...(data.legacy_rows ?? []), ...ghosts, ...(data.trips ?? []).flatMap(trip => trip.sheet_moves ?? []),
       ...(data.receipts ?? []).map(item => ({ month: item.date })),
       ...(data.sheet_sync?.items ?? []).filter(sheetPending).map(item => ({ month: item.event_date })),
       ...(data.booking_missing?.items ?? []).map(item => ({ month: item.date }))]) {
@@ -223,13 +223,21 @@
   // Đầu nhóm các chuyến chưa vào sổ (Sheet chờ duyệt, booking sổ chưa có), đứng sau các chuyến đang tính.
   const waitHead = count => (count ? `<tr class="wait-head"><td colspan="${columns.trip()}"><b>${count}</b> chuyến chờ vào sổ</td></tr>` : '');
 
+  // THEO-BOOKING-01 (bản 26/12/2026): chuyến có tiền rời tháng này vì Sheet booking đổi ngày để lại một dòng mờ, kèm số tiền đã đi theo. Đọc từ
+  // `sheet_moves` của GET nên còn sau khi tải lại trang. Không có Hoàn tác: ngày theo Sheet, muốn đổi thì sửa ở Sheet.
+  const sheetGhostRows = (trips, key) => trips.flatMap(trip => (trip.sheet_moves ?? []).filter(left => monthKey(left.month) === key).map(left =>
+    `<tr class="ghost by-sheet"><td colspan="${columns.count()}">↪ ${escape(trip.container || 'Chuyến')} · ${dayHtml(dateText(left.date))} · <b>${fmt(left.amount_vnd)} đ</b> `
+    + `đã sang T${Number(monthKey(trip.month).slice(5))}, theo Sheet booking<button type="button" class="ghost-go" data-go-row="${escape(`trip-${trip.id}`)}">Xem</button></td></tr>`)).join('');
+
   // Tháng cũ của dòng vừa đổi ngày sang tháng khác: một dòng mờ có Xem / Hoàn tác (ctx.ghosts, so-khach-v7-edit-ui.js).
   // data-row chỉ đặt trên dòng chuyến thật: các phần khác tìm dòng bằng nó, nút Xem mang trùng thì bị nhận nhầm là dòng và lần vẽ dừng giữa chừng.
   // Nút Hoàn tác mang tên dòng và tháng cũ, không mang số thứ tự: đang gõ dở thì sổ hoãn vẽ, nút cũ còn trên màn khi danh sách đã đổi.
-  const ghostRows = key => ghosts.map(ghost => ghost.month !== key ? '' : `<tr class="ghost"><td colspan="${columns.count()}">`
+  // Sau lần chuyển tay mà máy đổi ngày theo Sheet thì chuyến không còn ở tháng `to`: dòng này hết đúng, không vẽ.
+  const stillThere = (ghost, trips) => ghost.kind !== 'trip' || monthKey(trips.find(trip => String(trip.id) === String(ghost.id))?.month) === ghost.to;
+  const ghostRows = (trips, key) => ghosts.map(ghost => ghost.month !== key || !stillThere(ghost, trips) ? '' : `<tr class="ghost"><td colspan="${columns.count()}">`
     + `↪ ${escape(ghost.container || 'Chuyến')} (ngày cũ ${escape(dateText(ghost.oldIso))}) đã chuyển sang tháng ${monthLabel(ghost.to)}`
     + `<button type="button" class="ghost-go" data-go-row="${escape(`${ghost.kind}-${ghost.id}`)}">Xem</button>`
-    + `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button></td></tr>`).join('');
+    + `<button type="button" class="ghost-undo" data-ghost="${escape(`${ghost.kind}-${ghost.id}-${ghost.month}`)}">Hoàn tác</button></td></tr>`).join('') + sheetGhostRows(trips, key);
 
   // Dòng tổng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở số nợ của tháng và
   // khối phiếu thu (SO-GON-06). Không có chữ "Cộng" (SO-KHACH-MOT-TO-01 (7)): dòng đậm dưới cột số tự nói là tổng.
@@ -287,7 +295,7 @@
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
     monthBar(data, item, key, totals),
-    `${body}${waitHead(sheetRows.length + missingRows.length)}${sheetPendingRows(sheetRows, machineLocks.get(key) ?? key !== openKey)}${bookingMissingRows(missingRows)}${adjustmentRows(adjustments, active)}${ghostRows(key)}`,
+    `${body}${waitHead(sheetRows.length + missingRows.length)}${sheetPendingRows(sheetRows, machineLocks.get(key) ?? key !== openKey)}${bookingMissingRows(missingRows)}${adjustmentRows(adjustments, active)}${ghostRows(data.trips ?? [], key)}`,
     `${subtotalRow(item, { active, feeTotalCells, totals, open: openTrips(data).has(key) })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 
