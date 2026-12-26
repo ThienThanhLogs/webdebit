@@ -832,7 +832,7 @@ trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): 
 **Bổ sung 26/12/2026, phần sót của "Fix all three".** Sau khi lên `hao`, 1 trong 22 câu hỏi xong vẫn "Chưa chắc số này"; phiên review còn chỉ ra câu hỏi bị quên:
 
 - Người hỏi gõ "907 dua 50tr chua", model tìm "sổ 907" hay "907 dừa" rồi hỏi lại `2 sổ khớp "907"`: bot coi tên đó là của model đặt nên chặn. Nay xét phần chỉ khách
-  (mã, tên riêng): phần đó do người hỏi gõ thì được nhắc lại, chữ "sổ", "khách", mặt hàng quanh nó không tính. Ngoặc kép phải có đúng phần ấy, nên tìm "khách mẫu
+  (mã, tên riêng): phần đó do người hỏi gõ thì được nhắc lại, chữ "sổ", "khách", mặt hàng, cảng/bộ quanh nó không tính, có dấu hay không dấu. Ngoặc kép phải có đúng phần ấy, nên tìm "khách mẫu
   900" không ra thì `Đúng, "900"` bị chặn (bản trước cho qua).
 - "907 tháng 11 còn nợ bao nhiêu" hỏng, gõ "907", bot hỏi sổ nào, gõ "chuối": bot quên tháng 11, trả nợ hôm nay. Nay câu bot chỉ hỏi lại khách nào (không số tiền, kết
   bằng dấu hỏi hay xin tên đầy đủ) không tính là đã đáp, câu hỏng vẫn chờ.

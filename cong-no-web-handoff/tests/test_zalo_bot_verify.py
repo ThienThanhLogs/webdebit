@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import model, verify  # noqa: E402
+from zalo_bot import model, ten_khach, verify  # noqa: E402
 
 RESULTS = [
     {"trang": "Tổng quan", "tong_no_vnd": "1234567890", "so_khach": 42},
@@ -223,6 +223,20 @@ class CheckTests(unittest.TestCase):
         for draft in ('Không thấy "nợ 954".', 'Khách mẫu: "còn 954".', 'Không thấy "954 k".', 'Không thấy "954 thử".', 'Không thấy "mẫu 954".', 'Không thấy "954 955".'):
             with self.subTest(draft=draft):
                 self.assertIn(self.said(draft, "sổ 954")[:1], (["unknown_number"], ["unknown_amount"]))
+
+    def test_accents_do_not_change_whose_name_is_quoted(self):
+        """Máy đọc riêng PR 1195: "nhãn", "bộ", "cảng" bỏ dấu thì thành chữ của tên, nên nhắc đúng nguyên văn vẫn bị chặn."""
+        bo_dau = ten_khach._plain
+        around = [f"{goods}{mode}" for goods in (*ten_khach.GOODS, "nhãn", "khách", "sổ") for mode in ("", " bộ", " cảng")] + ["bộ", "cảng", "đường bộ", "đi cảng"]
+        pairs = [(name, name, bo_dau(name), "954") for words in around for name in (f"954 {words}", f"{words} 954")]
+        for name, *quotes in (*pairs, *((bo_dau(name), name) for name, *_ in pairs), ("Tuấn 954", "tuan 954", "TUẤN 954"), ("tuan 954", "Tuấn 954"), ("954 dua", "954 dưa"),
+                              ("954", "954 nhãn", "954 bộ", "dừa 954")):   # tìm mỗi mã, nhắc lại kèm mặt hàng
+            for quote in quotes:
+                with self.subTest(name=name, quote=quote):
+                    self.assertEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
+        for name, quote in (("Tuấn 954", "954"), ("Côn 954", "954"), ("Côn 954", "còn 954"), ("954 nhãn", "tổng 954"), ("954 nhãn", "954 tỷ")):   # "Côn" bỏ dấu trùng "còn"
+            with self.subTest(name=name, quote=quote):
+                self.assertNotEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
 
     def test_a_bare_number_does_not_stand_for_a_longer_name(self):
         """Phiên review 25/12/2026: "khách mẫu 900 đúng không" tìm không ra, câu '"Đúng, "900"' đọc thành xác nhận số tiền."""
