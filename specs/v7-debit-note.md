@@ -13,7 +13,7 @@ Người nhập (trên 40 tuổi, màn 1280×720) cuối tháng gửi khách deb
 5. **In / Lưu PDF** mở hộp in trình duyệt (chọn "Lưu dưới dạng PDF"; tên file gợi ý theo tiêu đề). **Tải Excel** tải file đối chiếu.
 6. **Đóng** (hoặc Esc) về lại sổ, con trỏ trở về nút vừa bấm.
 
-Tháng không có chuyến thì không hiện nút. Chứng từ chỉ đọc dữ liệu sổ đang hiện, không ghi DB.
+Tháng không có chuyến thì không hiện nút. Chứng từ chỉ đọc sổ, không ghi DB; file ra theo sổ lúc bấm nút xuất ([Số và tên lúc xuất](#số-và-tên-lúc-xuất-debit-so-moi-01)).
 
 ## Đầu ra
 
@@ -97,7 +97,27 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 4. Nút chính **Tải Excel**; trên điện thoại (dưới 760px) là **Gửi Excel**: trình duyệt hỗ trợ chia sẻ file thì mở khung chia sẻ của máy (chọn Zalo/WeChat), không thì tải về. Nút phụ **PDF** mở hộp in như trước.
 5. Xuất xong: cột trái hiện tên file, lời nhắn hai thứ tiếng (Việt, Trung) với tháng, số container, tổng tiền, nút **Copy lời nhắn** và **Sửa lại**.
 6. **Không có ô xác nhận, không chặn theo dữ liệu**: bảng có gì xuất nấy. Chuyến chưa có giá in ô Unit price và Amount trống; dòng Total cộng mọi ô đang in. Chỉ chặn khi không có chuyến, không đọc được cấu hình, hoặc phép kiểm cộng của chính chứng từ sai (lỗi code).
-7. Bỏ khỏi hộp: số debit note và ngày phát hành (số theo gợi ý; từ 29/11/2026 theo [VAT-DEBIT-01](../docs/decisions/vat-debit-01.md) đuôi số là số cuối tên sổ, không có thì `001`, và ngày phát hành là ngày xuất theo giờ VN; hộp có thêm ô chọn VAT, từ 23/12/2026 có mức 8% và 10%), tên khách Latin/Trung (lấy tên sổ hoặc giá trị đã nhớ), danh sách Chặn/Cảnh báo/Lưu ý.
+7. Bỏ khỏi hộp: số debit note và ngày phát hành (số theo gợi ý; từ 29/11/2026 theo [VAT-DEBIT-01](../docs/decisions/vat-debit-01.md) đuôi số là số cuối tên sổ, không có thì `001`, và ngày phát hành là ngày xuất theo giờ VN; hộp có thêm ô chọn VAT, từ 23/12/2026 có mức 8% và 10%), tên khách Latin/Trung (luôn lấy tên hiện tại của sổ), danh sách Chặn/Cảnh báo/Lưu ý.
+
+### Số và tên lúc xuất (DEBIT-SO-MOI-01)
+
+Hộp đang mở thì trang ngừng tự cập nhật, nên bấm Tải Excel, Gửi Excel hay PDF (cả hai mẫu) là đọc lại sổ, loại phụ phí và tên khách rồi mới dựng file. Người xuất vẫn bấm một lần.
+
+| Lúc bấm | Kết quả |
+| --- | --- |
+| Sổ không đổi, hoặc chỉ đổi chỗ không in trên giấy | Ra file, không báo gì |
+| Có số hay chữ sẽ in đã đổi | Hộp vẽ lại, file và lời nhắn theo bản mới, một dòng báo: "Sổ vừa đổi: tổng cũ → mới. File theo số mới." |
+| Không đọc được sổ | Không ra file, nói lý do; bấm lại là thử lại |
+| Ô vừa gõ còn đang lưu | Chờ lưu xong rồi mới đọc |
+| Chỗ vừa sửa chưa rõ đã lưu chưa (mất mạng, còn chờ Thử lại) | Không ra file, nhắc bấm Thử lại ở đầu sổ |
+| Chỗ vừa sửa bị máy chủ từ chối lúc hộp đang mở | Không ra file, nói chỗ nào và vì sao; bấm lần nữa thì file theo sổ |
+| Bấm liền nhiều lần, hoặc đóng hộp lúc đang đọc | Một file, hoặc không file nào |
+| Tháng bắt đầu hay kho đang chọn không còn chuyến | Không ra file, nói lý do |
+| Mẫu v3 bản chính thức mà sổ mới sinh Chặn hay Cảnh báo khác | Không ra file, bỏ tích xác nhận, chờ xem lại |
+
+Không đọc được riêng tên tàu, consignee hay thứ tự dòng từ file booking thì giữ bản đang có trong hộp.
+
+BILL TO của mẫu v4 luôn là tên hiện tại của sổ, trình duyệt không nhớ tên nữa. Mẫu v3 có ô Tên hiển thị gõ được: chỉ nhớ khi người lập gõ khác tên sổ. Các lựa chọn khác vẫn nhớ như cũ.
 
 ### Nhiều tháng, một trang (DEBIT-NHIEU-THANG-01)
 
@@ -141,6 +161,7 @@ Không cho tải khi: phép kiểm của một tháng sai; các lần trả củ
 | Ba khối thông tin sẽ in, bảng gọn, dòng chân của hộp màn rộng | `preview/debit-note-v4-bang.js` | `test-debit-note-v4-bang.js` |
 | Nhiều tháng một trang: ghép tháng, từng lần trả, phép kiểm; file Excel; phần xem trong hộp | `preview/debit-note-nhieu-thang.js`, `preview/debit-note-nhieu-thang-xlsx.js`, `preview/debit-note-nhieu-thang-bang.js`; bản in `preview/debit-note-nhieu-thang-in.js` | `test-debit-note-nhieu-thang.js`, `test-so-khach-v7-debit-v4-browser.js` |
 | Hộp v4, công tắc v3/v4 | `preview/so-khach-v7-debit-ui.js` | `test-so-khach-v7-debit-v4-browser.js` |
+| Đọc lại sổ, tên khách lúc bấm xuất (cả v3) | `preview/so-khach-v7-debit-ui.js` `exportFresh` | `test-so-khach-v7-debit-so-moi-browser.js` |
 
 ### Tiêu chí nghiệm thu (SPEC mục 9)
 
@@ -148,6 +169,8 @@ Không cho tải khi: phép kiểm của một tháng sai; các lần trả củ
 - [x] Chia trang 16 → 1, 17 → 14 + 3, 30 → 20 + 10, 60 → 20 + 23 + 17; khách tên/địa chỉ dài 15 container một trang.
 - [x] PDF A4 ngang (841.9 × 595.0 pt như PDF chuẩn của gói), không trang trắng, font serif đã nhúng.
 - [x] 6 phép kiểm chặn ca cố tình sai; phép sai thì không ra PDF.
+- [x] Hộp mở sẵn mà người khác sửa giá, ghi phiếu hay đổi tên khách: file, bản in, lời nhắn theo sổ lúc bấm; không đọc được sổ thì không ra file (26/12/2026).
+- [ ] Khung chia sẻ của điện thoại thật sau khi đọc lại sổ (CÒN MỞ; mới kiểm bằng khung giả).
 - [ ] Hộp luồng D: khách quen mở hộp rồi bấm Tải Excel là xong; người dùng tự đi hết luồng trên `hao` (CÒN MỞ).
 - [ ] So ảnh trên dữ liệu thật và team duyệt mẫu (CÒN MỞ); bật `"template": "v4"` trên `hao`.
 
