@@ -837,15 +837,17 @@ trả" có lúc bot chỉ nói tổng (5 trong 22 lần thử, cả hai bản): 
 - "907 tháng 11 còn nợ bao nhiêu" hỏng, gõ "907", bot hỏi sổ nào, gõ "chuối": bot quên tháng 11, trả nợ hôm nay. Nay câu bot chỉ hỏi lại khách nào (không số tiền, kết
   bằng dấu hỏi hay xin tên đầy đủ) không tính là đã đáp, câu hỏng vẫn chờ.
 
-Hỏi thử trên `hao` cùng cách, chỉ đọc, 19 câu bản đang chạy và 25 câu mã của nhánh:
+Hỏi thử trên `hao` cùng cách, chỉ đọc, 19 câu bản đang chạy và 26 câu bản cuối của nhánh:
 
 | Câu | Bản đang chạy | Nhánh |
 | --- | --- | --- |
-| Mã kèm "dua tien chua", "dua 50tr chua" | 1 trong 9 lần "Chưa chắc" | 12 lần đều đáp được |
-| Hỏi tháng 11 qua ba lượt như trên | 4 lần đều quên tháng 11 | 2 lần đều đúng tháng 11 (bản nháp trước đó: 4 lần) |
-| Câu hỏng của khách khác còn đứng trước | 4 lần đúng khách | 2 lần đúng khách (bản nháp trước đó: 4 lần) |
+| Mã kèm "dua tien chua", "dua 50tr chua" | 1 trong 9 lần "Chưa chắc" | 7 lần đều đáp được |
+| Mã không có sổ kèm "nhãn", "dừa", "bộ" có dấu | không thử | 9 lần đều nhắc lại đủ tên rồi hỏi lại |
+| Hỏi tháng 11 qua ba lượt như trên | 4 lần đều quên tháng 11 | 4 lần đều đúng tháng 11 |
+| Câu hỏng của khách khác còn đứng trước | 4 lần đúng khách | 3 lần đúng khách |
 
-Bản nháp đầu của nhánh còn 1 trong 15 lần "Chưa chắc" vì không cho thêm chữ "khách" trong ngoặc kép; bảng trên là bản đã sửa.
+Hai bản nháp của nhánh sai, đã sửa trước khi merge: bản đầu còn 1 trong 15 lần "Chưa chắc" vì không cho thêm chữ "khách" trong ngoặc kép; bản sau chặn oan "907 nhãn", "907 bộ",
+"dừa 907" vì so tên có dấu với ngoặc kép đã bỏ dấu (máy đọc riêng PR tìm ra). Từ đó test chạy hết mặt hàng, cảng/bộ, trước và sau mã, có dấu và không dấu.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.
