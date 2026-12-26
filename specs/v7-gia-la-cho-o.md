@@ -150,8 +150,8 @@ Số chờ không khóa việc nào của sổ: tự cập nhật, "Làm mới",
 - Chuyến có giá chờ nằm trong "Cần xử lý", trong chấm của tháng và làm số nợ mang nhãn "tạm tính", kể cả khi chuyến đang có giá cũ. "Đã đủ giá tháng …" chỉ hiện khi không còn ô thiếu giá và không còn giá chờ.
 - Debit note không chặn, theo [`DEBIT-NOTE-03`](../docs/decisions/debit-note-03.md) ("Bảng có gì xuất nấy"): file lấy số trong sổ. Cạnh câu "n chuyến chưa có giá" thêm "1 giá chưa ghi" *(tự chọn)*, vì người xuất vừa gõ số đó nên tưởng đã có trong file.
 - Số chờ hiện đủ chữ số như giá đã ghi: cột Đơn giá rộng theo cả số chờ (bản phác cắt mất đuôi của 800.000.000), dài quá nữa thì rê chuột đọc đủ. Gợi ý của Bảng giá trong ô ẩn khi ô có số chờ.
-- Câu hỏi mở bên phải ô, thiếu chỗ thì bên trái; không che ô giá nào, đi theo ô khi cuộn, ẩn khi ô ra khỏi khung bảng. Cửa sổ hẹp, hai bên đều thiếu chỗ: bên rộng hơn, hai nút xuống hàng dưới.
-- Dòng tổng chật (sổ hiện hết cột phí, cửa sổ hẹp): bỏ chữ `Hết chuyến ·`, rồi nút đếm, giữ con số. Bảng cuộn ngang thì phần này đứng ở đoạn còn thấy.
+- Câu hỏi mở bên phải ô, thiếu chỗ thì bên trái; không che ô giá nào, đi theo ô khi cuộn, ẩn khi ô ra khỏi khung bảng. Cửa sổ hẹp, hai bên đều thiếu chỗ: bên rộng hơn, hai nút xuống hàng dưới. Con trỏ sang ô đang khuất, hay → từ một ô đã trôi khỏi màn, thì trang tới đó ngay, không cuộn mượt: câu hỏi hiện liền và nút nhận được phím.
+- Dòng tổng chật (sổ hiện hết cột phí, cửa sổ hẹp): bỏ chữ `Hết chuyến ·`, rồi nút đếm, giữ con số. Trang đo chữ thật chứ không theo mốc px: phông và cỡ chữ mỗi máy một khác, số dư có khi một, có khi hai ba. Bảng cuộn ngang thì phần này đứng ở đoạn còn thấy.
 - Luật bấm của 24/12 giữ nguyên: bấm lại đúng chỗ vừa bấm không phải là đồng ý, con trỏ phải rời chỗ đó trước. Thêm: bấm đúp vào "Vẫn ghi" tính là một lần, cú thứ hai không rơi xuống ô nằm dưới hộp vừa đóng.
 - Chép ô chờ ra số của sổ (thiếu giá thì trống), câu báo chép thêm "còn n giá chưa ghi" *(tự chọn)*. Trình đọc màn hình đọc "Đơn giá 800.000, chưa ghi" rồi đọc câu hỏi.
 

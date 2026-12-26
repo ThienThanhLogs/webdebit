@@ -92,7 +92,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     signal.addEventListener('abort', () => grown.disconnect());
     follow();
     return { box, close: () => { listening.abort(); box.remove(); },
-      focusYes: () => { cell.scrollIntoView({ block: 'nearest', inline: 'nearest' }); follow(); yes.focus({ preventScroll: true }); } };
+      // instant: trang cuộn mượt (so-khach-v7.css) thì ngay lúc này ô còn khuất, hộp còn ẩn, nút không nhận được tiêu điểm.
+      focusYes: () => { cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); follow(); yes.focus({ preventScroll: true }); } };
   }
   return { answers, beside };
 })();

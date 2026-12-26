@@ -1627,15 +1627,15 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .price-ask>span{margin-right:8px;font-weight:600}.price-ask small{display:block;color:var(--ink-2);font-size:13px;font-weight:400;line-height:18px}
 .price-ask button{flex:none;padding:0 16px;font-weight:400}.price-ask button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 
-.price-ask.is-narrow{flex-wrap:wrap;width:232px;padding-left:8px}.price-ask.is-narrow>span{flex:0 0 100%;box-sizing:border-box;margin:0;padding:0 8px}.price-ask.is-narrow button{flex:1}
+.price-ask.is-narrow{flex-wrap:wrap;width:232px;padding-left:8px}.price-ask.is-narrow>span{flex:0 0 100%;box-sizing:border-box;margin:0;padding:0 8px;white-space:normal}.price-ask.is-narrow button{flex:1}
 
 /* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ.
-   Bảng cuộn ngang: chỉ lấy đoạn còn thấy của ô (--note-cut là phần khuất, so-khach-v7-kieu-bang-ui.js); chật thì bỏ "Hết chuyến ·", rồi nút đếm, giữ con số. */
+   Bảng cuộn ngang: chỉ lấy đoạn còn thấy của ô (--note-cut là phần khuất, so-khach-v7-kieu-bang-ui.js). Chật thì bỏ "Hết chuyến ·" (.no-why), rồi nút đếm (.no-count),
+   giữ con số: so-khach-v7-gia-cho-ui.js đo chữ thật rồi đặt hai lớp đó. */
 .trip-foot .subtotal-note{position:relative}
-.odd-end{position:absolute;inset:0 6px 0 max(var(--note-start,8px),calc(var(--note-cut,0px) + 8px));container-type:inline-size;display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.odd-end{position:absolute;inset:0 6px 0 max(var(--note-start,8px),calc(var(--note-cut,0px) + 8px));display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
 .subtotal-note:has(>.tam-tinh)>.odd-end{--note-start:70px}
-@container (max-width:340px){.odd-why{display:none}}
-@container (max-width:260px){.odd-extra+.odd-count{display:none}}
+.no-why .odd-why,.no-count>.odd-count{display:none}
 .odd-extra{min-width:0;overflow:hidden;color:var(--critical-ink);font-weight:600;text-overflow:ellipsis}
 .odd-count{position:relative;flex:none;box-sizing:border-box;height:26px;padding:0 9px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
 .odd-count::before{content:"";position:absolute;inset:-5px -6px}

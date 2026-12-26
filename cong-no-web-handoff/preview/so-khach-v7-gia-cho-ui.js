@@ -79,7 +79,7 @@
     if (place.row === null) card().classList.add('has-stop'); else if (card().matches('.is-todo')) cell.closest('tr').classList.add('todo-row');
     const target = cell.querySelector('input:not([readonly],[type="checkbox"])') ?? cell;
     if (target === cell && !cell.hasAttribute('tabindex')) cell.tabIndex = -1;
-    target.scrollIntoView({ block: 'nearest' });   // cuộn trước: tiêu điểm tới ô chờ là câu hỏi mở theo chỗ ô đang nằm
+    target.scrollIntoView({ block: 'nearest', behavior: 'instant' });   // cuộn trước, cuộn xong ngay: tiêu điểm tới ô chờ là câu hỏi mở theo chỗ ô đang nằm
     moving = how; target.focus({ preventScroll: true }); moving = null;
     return true;
   }
@@ -180,6 +180,14 @@
     const why = list.some(item => item.row === null) ? 'Hết chuyến · ' : '', start = why ? 'chưa ghi' : 'Chưa ghi';
     return { why, text: `${start} ${told.slice(0, LIMIT).join(', ')}${told.length > LIMIT ? ` và ${told.length - LIMIT} số khác` : ''}`, full: `${why}${start} ${told.join(', ')}` };
   }
+  // Ô chữ chật thì bỏ "Hết chuyến ·" trước, rồi nút đếm; con số giữ tới cùng. Đo chữ thật: phông của máy, cỡ chữ và số dài ngắn mỗi lúc mỗi khác.
+  const fit = typeof ResizeObserver === 'function' ? new ResizeObserver(([{ target }]) => {
+    const said = target.querySelector('.odd-extra'), words = document.createRange();
+    target.classList.remove('no-why', 'no-count');
+    if (!said) return;
+    words.selectNodeContents(said);
+    for (const name of ['no-why', 'no-count']) if (words.getBoundingClientRect().width > said.getBoundingClientRect().width + 0.1) target.classList.add(name);
+  }) : null;
   function paintFoot() {
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
@@ -187,8 +195,8 @@
     const html = `${said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.text)}</span>` : ''}${held.size ? `<button type="button" class="odd-count">${held.size} giá chưa ghi</button>` : ''}`;
     const old = note.querySelector('.odd-end');
     if ((old?.source ?? '') !== html) {   // không đổi thì để yên: nút đang được chọn không mất tiêu điểm
-      old?.remove();
-      if (html) { note.insertAdjacentHTML('beforeend', `<span class="odd-end">${html}</span>`); note.lastElementChild.source = html; }
+      old?.remove(); fit?.disconnect();
+      if (html) { note.insertAdjacentHTML('beforeend', `<span class="odd-end">${html}</span>`); note.lastElementChild.source = html; fit?.observe(note.lastElementChild); }
     }
     // Đang lọc thì dòng tổng ẩn; có chuyện để nói, hay con trỏ đứng ở ô dừng, thì hiện riêng phần đó (CSS).
     box.classList.toggle('has-stop', html !== '' || cursor.at?.row === null && cursor.at.col === 'price' && cursor.at.month === month);
