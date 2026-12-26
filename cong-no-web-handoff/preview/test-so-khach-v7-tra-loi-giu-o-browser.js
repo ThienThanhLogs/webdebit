@@ -233,6 +233,44 @@ test('người khác đổi chuyến 12 lúc đang gõ giá chuyến 11: bấm t
   assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [['41000000', '52000000'], '52.000.000']);
   assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\): Sổ vừa thay đổi/);
 }));
+// Ô ghi nền cũng vậy: sổ đọc lại sau một giá vừa gõ mà màn chưa vẽ vì ô kế đang gõ dở.
+for (const [how, early] of [['bị từ chối vì người khác vừa đổi chuyến 12', true], ['lưu xong rồi người khác mới đổi chuyến 12', false]])
+  test(`giá chuyến 11 ${how}, lúc đó đang gõ dở giá chuyến 12: 12 không bị ghi đè, màn hiện số mới`, async () => withPage(async ({ page, world }) => {
+    const answer = await gate(page, '/api/v7/trips/price');
+    await price(page, 11).focus();
+    await key(page, '41000000');
+    await answer.arrived;
+    await price(page, 12).focus();
+    await page.keyboard.type('42');
+    if (early) colleague(world, 12, { unit_price_vnd: '52000000' });
+    else await page.route(url => url.pathname === '/api/v7/ledger', route => { colleague(world, 12, { unit_price_vnd: '52000000' }); return route.fallback(); }, { times: 1 });
+    answer.open();
+    await settled(page);
+    await page.keyboard.type('000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [[early ? '50000000' : '41000000', '52000000'], '52.000.000']);
+    assert.match(await said(page), /Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\).*Sổ vừa thay đổi/);
+  }));
+test('một mình gõ nhanh nhiều ô của một chuyến, sổ đọc lại giữa chừng mà chưa vẽ: ô nào cũng lưu, không câu báo nào', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/price');
+  await price(page, 12).focus();
+  await key(page, '41000000');
+  await answer.arrived;
+  await page.locator('tr[data-row="trip-12"] [data-field="carrier"]').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Hãng');
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  await page.keyboard.type(' mới');
+  await page.keyboard.press('Enter');
+  await price(page, 12).focus();
+  await key(page, '42000000');
+  await settled(page);
+  assert.deepEqual([tripOf(world, 12).carrier, tripOf(world, 12).unit_price_vnd, await said(page)], ['Hãng mới', '42000000', '']);
+}));
 test('điều chỉnh ghi xong lúc con trỏ còn ở dòng đó và chuột đang bấm giữ: dòng vẫn đóng, không gửi lần hai', async () => withPage(async ({ page, world }) => {
   const answer = await gate(page, '/api/v7/months/adjust');
   await COMMANDS['điều chỉnh cả tháng'][1](page);
@@ -432,6 +470,61 @@ for (const [name, rows] of [
   assert.deepEqual(Object.fromEntries(rows.map(([key]) => [key, dateOfRow(world, key)])),
     { [first]: old[first], [second]: old[second], ...Object.fromEntries(rest.map(([key]) => [key, '2026-08-20'])) });
 }, fourth));
+// Sau một ô giá, sổ đọc lại rồi nhớ dòng người khác vừa đổi mà màn chưa vẽ (HANG-DOI-GIU-SO-01). Nút Hoàn tác đi qua cùng chỗ chặn đó:
+// chỉ mình mình ghi thì không bao giờ bị chặn, người khác vừa đổi dòng ấy thì bị chặn cho tới khi màn hiện số mới.
+for (const [kind, row, container, path] of [['chuyến', 'trip-13', 'DEMU0000013', '/api/v7/trips/info'], ['dòng sổ gốc', 'legacy-22', 'OLDU0000002', '/api/v7/legacy/edit']]) {
+  const moveThenPrice = async (page, world) => {
+    const old = dateOfRow(world, row);
+    await moveRow(page, row, '20/08/2026');
+    await settled(page);
+    await viewMonth(page, '2026-09');
+    const answer = await gate(page, '/api/v7/trips/price');
+    await price(page, 12).focus();
+    await key(page, '43000000');
+    await answer.arrived;
+    return { old, answer };
+  };
+  const sentUndo = world => posts(world).filter(([url, sent]) => url === path && sent.field === 'event_date').length - 1;
+  for (const [when, press] of [
+    ['giá lưu xong', async (page, answer) => { answer.open(); await settled(page); await undoOf(page, container).click(); }],
+    ['giá còn đang lưu', async (page, answer) => { await undoOf(page, container).click(); answer.open(); }],
+    ['giá lưu xong mà đang gõ dở ô khác', async (page, answer) => {
+      await price(page, 14).focus();
+      await page.keyboard.type('41000000');
+      answer.open();
+      await settled(page);
+      await undoOf(page, container).click();
+    }],
+  ]) test(`một mình chuyển tháng ${kind}, sửa giá chuyến khác, bấm Hoàn tác lúc ${when}: dòng về ngày cũ, không câu báo nào`, async () => withPage(async ({ page, world }) => {
+    const { old, answer } = await moveThenPrice(page, world);
+    await press(page, answer);
+    await settled(page);
+    await page.waitForFunction(() => !document.querySelector('tr.ghost'), null, { timeout: 3000 });
+    assert.deepEqual([dateOfRow(world, row), sentUndo(world), tripOf(world, 12).unit_price_vnd, await said(page)], [old, 1, '43000000', '']);
+  }, fourth));
+  for (const [what, change, kept] of [
+    ['ngày', cells => { cells.event_date = '2026-08-25'; }, '2026-08-25'],
+    ['nơi đi', cells => { cells.origin = 'KHO CỦA HỌ'; }, '2026-08-20'],
+  ]) test(`chuyển tháng ${kind}, sửa giá chuyến khác, lúc đó người khác đổi ${what} của dòng ấy mà màn chưa vẽ: Hoàn tác bị từ chối, nói ngày nào; màn vẽ xong bấm lại được`, async () => withPage(async ({ page, world }) => {
+    const { old, answer } = await moveThenPrice(page, world);
+    await price(page, 14).focus();
+    await page.keyboard.type('41000000');
+    await page.route(url => url.pathname === '/api/v7/ledger', route => {
+      change(row.startsWith('trip') ? tripOf(world, 13) : world.legacy.find(item => item.id === 22).current);
+      world.version += 1;
+      return route.fallback();
+    }, { times: 1 });
+    answer.open();
+    await settled(page);
+    await undoOf(page, container).click();
+    await settled(page);
+    assert.deepEqual([dateOfRow(world, row), sentUndo(world)], [kept, 0]);
+    assert.match(await said(page), new RegExp(`ô ngày của ${kind === 'chuyến' ? 'chuyến' : 'dòng'} ${container} \\(\\d\\d/09/2026\\)`));
+    await undoOf(page, container).click();
+    await settled(page);
+    assert.deepEqual([dateOfRow(world, row), sentUndo(world), await page.locator('tr.ghost').count()], [old, 1, 0]);
+  }, fourth));
+}
 // Sửa tay ngày của một chuyến đã chuyển cũng đổi danh sách đó.
 for (const [name, date, saved] of [['về lại tháng cũ', '15/09/2026', '2026-09-15'], ['sang tháng thứ ba', '10/07/2026', '2026-07-10']]) {
   test(`sửa tay chuyến vừa chuyển ${name} rồi gõ ngay ô khác, Hoàn tác một chuyến khác: đúng chuyến đó về`, async () => withPage(async ({ page, world }) => {

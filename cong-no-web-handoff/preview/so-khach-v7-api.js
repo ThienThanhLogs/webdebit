@@ -67,6 +67,7 @@
   const unclearText = 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.';
   const savingText = 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.';
   const unknown = 'Chưa rõ lệnh đã lưu. Thử lại bằng cùng yêu cầu.';
+  const sent = 'Đã gửi, chờ kết quả.';   // Esc ở ô mà lệnh đã đi: không rút lại được
   // HANG-DOI-GIU-SO-01: máy chủ hết chỗ chạy (DB_BUSY) thì tự gửi lại đúng lệnh đó sau từng ấy mili giây; hết lượt thì dừng ở Thử lại.
   // Máy chủ đã tự chờ chỗ 10 giây mỗi lượt (v7_psql.py) nên không cần nhiều lượt.
   const busyWaits = [1000, 3000];
@@ -395,7 +396,7 @@
     // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
     // giữa lúc người dùng đang gõ xuống cột giá.
     const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
-    async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null } = {}) {
+    async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null, own = 0 } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
       const response = await (early ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}${book ? '&book=1' : ''}`, { cache: 'no-store' }));
@@ -422,17 +423,18 @@
       if (!paint && snapshot && packed === seenRaw && JSON.stringify(snapshot) === JSON.stringify(shown)) { onUnchanged(); return snapshot; }
       seenRaw = packed;
       snapshot = shown;
-      if (gentle && onPatched) { onPatched(snapshot); return next; }
-      const waiting = onSnapshot(snapshot, asked);
-      if (waiting === true && before && next.version > Math.max(blocker()?.to ?? 0, before.version)) noteUnseen(before, confirmed);
+      // Màn hoãn vẽ (đang gõ dở ô khác) thì ghi nhớ dòng người khác vừa đổi, kể cả lượt đọc sau một ô vừa gõ: onPatched luôn vẽ ở nhịp sau.
+      // own: phiên bản mà các ô của chính hàng đợi đã đưa sổ tới. Sổ chỉ mới tới đó thì không ai khác ghi, đừng chặn ô kế của người đang gõ.
+      const later = gentle && onPatched ? (onPatched(snapshot), true) : onSnapshot(snapshot, asked) === true;
+      if (later && before && next.version > Math.max(blocker()?.to ?? 0, own, before.version)) noteUnseen(before, confirmed);
       return next;
     }
     // Sau khi ghi: lệnh chỉ xong khi số sổ đã về và đã vẽ (`book=1`, không chiếu Sheet nên nhanh). Tới lúc đó lệnh khác vẫn bị
     // chặn, nên màn còn số cũ không gửi thêm được (Enter lần nữa ghi hai dòng điều chỉnh) và ô gõ dở bị vẽ đè không tự ghi.
     // Màu Sheet, phí và booking đọc sau ở nền. Trả false khi không đọc được số sổ: bản giữ vẫn mang phiên bản cũ.
     let reloading = null;
-    async function reloadAfterSave({ gentle = false, asked = null } = {}) {
-      try { await readLedger({ book: true, gentle, asked }); } catch { return false; }
+    async function reloadAfterSave({ gentle = false, asked = null, own = 0 } = {}) {
+      try { await readLedger({ book: true, gentle, asked, own }); } catch { return false; }
       const rest = track(readLedger({ background: true }).catch(() => { /* số sổ đã về; màu Sheet giữ nhịp trước */ }));
       reloading = Promise.allSettled([reloading, rest]).then(() => {});
       return true;
@@ -544,7 +546,7 @@
             outcome = remember(sentKey, { status: 'stale' });
             pending = null;
             // Vẽ lại dù thân không đổi, để dòng hỏi của lệnh này đóng. Bản đang giữ còn tới lúc đó: ô gõ trong lúc đọc vẫn nhận được.
-            try { await read({ paint: true, asked }); } catch { snapshot = null; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
+            try { await read({ paint: true, asked }); } catch { snapshot = null; settled.get(sentKey).unread = true; onNotice('Không tải được sổ mới. Tải lại trang rồi kiểm tra.'); return; }
             outcome = settled.get(sentKey);
             onNotice(stale);
             return;
@@ -580,8 +582,9 @@
     const notReady = () => (running ? busyText : queueActive() ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
     // Chờ hàng đợi ghi nền xong rồi mới xét. start chạy ngay trong lượt xét, không có nhịp chờ nào ở giữa, nên hai lệnh cùng chờ không cùng
     // qua cửa. agreed: afterQueue().
-    async function whenReady(start) {
+    async function whenReady(start, wanted = () => true) {
       const agreed = !queueRun || await afterQueue(), busy = notReady();
+      if (!wanted()) return undefined;
       if (agreed && busy) throw Error(busy);
       return start(agreed);
     }
@@ -596,7 +599,9 @@
     // Hợp đồng kết quả của submit (audit 19/11/2026, A02): giá trị trả về KHÔNG cho biết đã lưu — chỉ là thân lỗi khi máy chủ từ
     // chối (để hiện result.message, xét result.error), còn lại undefined (đã lưu, sổ đổi, chưa rõ). Đã lưu hay chưa: đọc
     // lastOutcome().status ('saved' | 'error' | 'stale' | 'unknown', null khi submit ném lỗi) ngay sau await, như mọi chỗ gọi.
-    async function submit(action, fields) {
+    // Ô đứng chờ kết quả (ngày chuyến sang tháng khác) biết lệnh của mình đang ở đâu: wanted() trả false là thôi, hỏi lại sau khi chờ hàng đợi;
+    // onSend(key) gọi đúng lúc lệnh đi, từ đó không rút lại được.
+    async function submit(action, fields, { wanted, onSend } = {}) {
       const asked = asking();
       outcome = null;   // trước mọi lần từ chối: kết quả của lệnh trước (hay chuỗi giá) không được đọc nhầm là của lệnh này
       // Người khác vừa đổi đúng dòng này mà màn chưa vẽ, như quick(). Xét cả trước khi chờ hàng đợi: chờ xong thì sổ có thể vừa vẽ lại, người
@@ -618,8 +623,9 @@
         }
         pending = { path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
           idempotency_key: key(), ...intent } };
+        onSend?.(pending.body.idempotency_key);
         return send();
-      });
+      }, wanted);
     }
     // Lệnh sổ đã lọc trường và kiểm kiểu (chung cho submit và hàng đợi ghi nền).
     function intentOf(action, fields) {
@@ -711,7 +717,7 @@
             notSaved(item, lost, why);
             tell();
             // Ô gõ trong lúc này vào hàng đợi mới, gửi khi sổ đọc xong; không đọc được thì vẫn gửi, từ bản đã xác nhận.
-            try { await read({ gentle: true }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
+            try { await read({ gentle: true, own: run.version }); } catch { /* câu báo trên vẫn nói ô nào chưa lưu */ }
             if (refused.status === 'stale' || confirmed.version > run.version) strays += 1;
             if (queue) {
               const gone = sift(queue);
@@ -733,7 +739,7 @@
           else if (response.ok) {
             // Lệnh không trả version: đọc lại sổ lấy version trước khi gửi lệnh sau.
             try {
-              await read({ book: true, gentle: true });
+              await read({ book: true, gentle: true, own: run.version });
               const gone = sift(run);
               if (gone.length) { strays += 1; dropped(gone); }
             } catch {
@@ -749,7 +755,7 @@
             }
           }
         }
-        const readBack = await reloadAfterSave({ gentle: true });
+        const readBack = await reloadAfterSave({ gentle: true, own: run.version });
         if (run.index < run.items.length) continue;   // gõ thêm trong lúc đọc lại: ghi nốt rồi đọc lại lần nữa
         queue = null;
         outcome = { status: 'saved' };
@@ -941,7 +947,7 @@
       // CHO-GHI-01: phần gửi lệnh thẳng (không qua submit) đăng ký việc của mình; tracked bọc trình nghe sự kiện async.
       track, tracked: handler => (...args) => track(handler(...args)) };
   }
-  const api = { create, stale, unknown, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
+  const api = { create, stale, unknown, sent, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
     showCustomers: () => showCustomers(), track, idle, busyCount: () => work.size };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
