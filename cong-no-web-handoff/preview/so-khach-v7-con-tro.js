@@ -7,15 +7,16 @@ const SoKhachV7ConTro = (() => {
   /** Một chỗ đứng: tháng, khóa hàng ("trip-11") và cột ('price' là Đơn giá). row null là đã qua hàng cuối: ở cột giá là ô dừng (ô Đơn giá của
    * dòng tổng), ở cột phí thì không ô nào cả. @typedef {{ month: string, row: string | null, col: string }} Place */
   /** Một hàng của bảng, theo thứ tự trên màn. shown: đang thấy; empty: sổ chưa có giá; waiting: có giá chờ; work: còn việc khác ngoài giá.
-   * @typedef {{ row: string, shown: boolean, empty: boolean, waiting: boolean, work: boolean }} Row */
+   * doubt: tờ giấy có thể không có hàng này (chuyến chờ kiểm, đã loại, vừa bị người khác xóa); loose: dòng phí lẻ, giấy không có giá của nó.
+   * @typedef {{ row: string, shown: boolean, empty: boolean, waiting: boolean, work: boolean, doubt?: boolean, loose?: boolean }} Row */
   /** Một ô lúc này: sổ chưa có số, đang có giá chờ, hay sổ đã có số. @typedef {'blank' | 'waiting' | 'filled'} Kind */
-  /** at: ô đang đứng; kind: ô đó lúc vừa tới; run: tới bằng Enter hay Tab ngay sau khi gõ một số (về lại chỗ gõ dở thì không
-   * tính); work: chỗ đang gõ dở; idle: chỗ đó mới bấm vào, chưa gõ gì; rest: các chỗ khác còn bỏ dở, mới nhất ở cuối; back: ở ô này trả lời xong
-   * hay Esc thì về đây.
-   * @typedef {{ at: Place | null, kind: Kind | null, run: boolean, work: Place | null, idle: boolean, rest: Place[], back: Place | null }} State */
+  /** at: ô đang đứng; kind: ô đó lúc vừa tới; chosen: hàng đó do chính người gõ chọn (chuột, ↑, ⇧Tab), không phải Enter, Tab hay ↓ đưa
+   * tới; run: tới bằng Enter hay Tab ngay sau khi gõ một số (về lại chỗ gõ dở thì không tính); work: chỗ đang gõ dở; idle: chỗ đó mới bấm vào,
+   * chưa gõ gì; rest: các chỗ khác còn bỏ dở, mới nhất ở cuối; back: ở ô này trả lời xong hay Esc thì về đây.
+   * @typedef {{ at: Place | null, kind: Kind | null, chosen: boolean, run: boolean, work: Place | null, idle: boolean, rest: Place[], back: Place | null }} State */
 
   /** @returns {State} */
-  const start = () => ({ at: null, kind: null, run: false, work: null, idle: false, rest: [], back: null });
+  const start = () => ({ at: null, kind: null, chosen: false, run: false, work: null, idle: false, rest: [], back: null });
   /** @param {Place | null} a @param {Place | null} b */
   const same = (a, b) => a === b || (!!a && !!b && a.month === b.month && a.row === b.row && a.col === b.col);
 
@@ -35,6 +36,10 @@ const SoKhachV7ConTro = (() => {
   }
   /** Enter đưa con trỏ tới đâu. Hết hàng thì qua hàng cuối rồi đứng đó. @param {Row[]} rows @param {Place} from @param {boolean} [todo] @returns {Place} */
   const below = (rows, from, todo = false) => (from.row === null ? from : { ...from, row: step(rows, from, 'enter', todo) });
+  /** Vừa gõ theo đà một số ở hàng mà giấy có thể không có: số đó của hàng này hay của hàng sau thì trang không biết, nên con trỏ tới ô dừng, các số
+   * gõ tiếp cũng chỉ được nêu ra. Đi tiếp hay bỏ qua hàng đó đều là đoán, đoán sai thì mọi giá sau lệch một chuyến. Người gõ tự chọn hàng đó thì
+   * biết: đi tiếp như thường. @param {State} state @param {Row[]} rows @param {Place} from */
+  const unsure = (state, rows, from) => !state.chosen && rows.some(item => item.row === from.row && (item.doubt === true || item.loose === true && from.col === 'price'));
 
   /** Con trỏ vừa tới một ô. how: 'on' là Enter, Tab hay trang tự đưa tới; 'down' là ↓; 'up' là ↑; 'back' là chuột, nút đếm, Shift+Tab.
    * typed: ô vừa rời có gõ một số. Rời ô còn số gõ dở bằng cách khác thì trang gọi hai lần: như Enter ('on', typed), rồi mới đi.
@@ -60,7 +65,9 @@ const SoKhachV7ConTro = (() => {
     } else if (own && (how === 'on' || how === 'down')) work = to;
     if (work ? how === 'back' && kind === 'blank' && takes(to) : kind !== 'filled') take(to);
     done(work);
-    return { at: to, kind, run: typed && (own || !same(to, from.work)), work, idle, rest, back: kind === 'waiting' && how !== 'on' && work && !same(work, to) ? work : null };
+    if (work?.row === null) idle = false;   // ô dừng thì lúc nào cũng nhớ: về đó không đè số nào
+    const chosen = how === 'back' || how === 'up' || from.chosen && at?.month === to.month && at.row === to.row;
+    return { at: to, kind, chosen, run: typed && (own || !same(to, from.work)), work, idle, rest, back: kind === 'waiting' && how !== 'on' && work && !same(work, to) ? work : null };
   }
   /** Con trỏ ra khỏi bảng: chỗ đang gõ dở vẫn nhớ. @param {State} state @returns {State} */
   const leave = state => ({ ...state, at: null, kind: null, run: false, back: null });
@@ -79,6 +86,6 @@ const SoKhachV7ConTro = (() => {
    * @param {State} state @param {string} month @param {string} row */
   const holds = (state, month, row) => !!state.at && [state.at, state.work].some(place => place?.month === month && place.row === row);
 
-  return { start, same, step, below, arrive, leave, forget, answered, holds };
+  return { start, same, step, below, unsure, arrive, leave, forget, answered, holds };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ConTro;

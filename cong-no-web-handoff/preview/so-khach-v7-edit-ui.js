@@ -235,7 +235,8 @@
         const note = suggested ? `<span class="cell-unit booking-note">giá booking, đồng · Enter để ghi${booking.fee != null ? ` · phụ phí ${escape(fmt(booking.fee))} gõ ở cột phụ phí` : ''}</span>` : '';
         editable.innerHTML = `<input class="money-input" aria-label="${field === 'unit_price_vnd' ? 'Đơn giá mới' : 'Phụ phí mới'}" value="${escape(suggested || start)}">${note}<span class="cell-error" role="status"></span>`;
         const input = editable.querySelector('input'); input.focus(); input.select();
-        // SO-GON-04 (L5): Enter lưu rồi xuống ô cùng cột hàng dưới; Tab rời ô cũng lưu như ô chữ. Không đổi gì thì chỉ đóng ô nhập — với Tab thì đóng sau khi tiêu điểm đã sang ô kế.
+        // SO-GON-04 (L5): Enter lưu rồi xuống ô cùng cột hàng dưới; Tab rời ô cũng lưu như ô chữ. Không đổi gì thì chỉ đóng ô nhập, và đóng
+        // ngay, không hẹn nhịp sau: ô nhập cũ còn nằm lại thì người quay lại ô này gõ mất chữ số đầu.
         // Sửa 13/11/2026 (NHAP-SHEET-01: rời ô là lưu): bấm chuột ra ngoài ô cũng lưu như ô chữ; trước đây số gõ nằm lại trong ô
         // nhập mà không gửi đi. `state` chặn lưu hai lần (Enter/Tab rồi tới lúc mất tiêu điểm) và lưu sau Esc.
         let state = 'editing', typed = false;
@@ -243,9 +244,8 @@
         const commit = async ({ leaving, down }) => {
           if (state !== 'editing') return;
           if (input.value.trim() === start && !(typed && waiting !== null) || leaving && suggested && input.value.trim() === suggested) {
-            state = 'done';
-            if (leaving) setTimeout(() => { if (editable.contains(input)) editable.innerHTML = original; });
-            else { editable.innerHTML = original; if (down) goDown(editable); }
+            state = 'done'; editable.innerHTML = original;
+            if (down) goDown(editable);
             return;
           }
           // NHAP-NHANH-01: giá hiện ngay, lệnh ghi nền.
@@ -394,14 +394,12 @@
         showNotice(error.message); return;
       } finally { pasteWriting = false; root.removeEventListener('focusin', leave); }
       // Xong, dừng hay chưa rõ: khung không còn việc gì (đọc lại sổ lỗi thì khung còn trong DOM, đóng nốt để không kẹt).
-      // Chưa rõ kết quả: tiêu điểm tới "Thử lại thao tác vừa gửi" ở đầu sổ.
       closePaste(false);
       // Giá vừa dán đã vào sổ thì thay số chờ có từ trước ở ô đó; dán dừng giữa chừng thì chuyến chưa ghi giữ số chờ.
       if (!plan.fee) dropOld(plan.writes.filter(item => String(tripNow(item.tripId)?.unit_price_vnd) === String(item.priceVnd)).map(item => `trip-${item.tripId}`));
-      if (api.lastOutcome()?.status === 'unknown') { root.querySelector('.retry-command')?.focus(); return; }
-      // Sổ đã đọc lại và vẽ lại (khung xem lại mất theo): tiêu điểm về ô đã dán vào. Đang gõ ở ô khác thì để yên: kéo
-      // về đây là phần gõ nốt rơi vào ô giá này.
-      if (!moved) findMark(back)?.focus();
+      // Đang gõ ở ô khác thì để yên: lấy tiêu điểm lúc này là phần gõ nốt rơi vào ô khác hay mất. Không thì về ô đã dán vào (sổ đã vẽ lại, khung
+      // xem lại mất theo), hoặc tới "Thử lại thao tác vừa gửi" ở đầu sổ khi chưa rõ kết quả.
+      if (!moved) (api.lastOutcome()?.status === 'unknown' ? root.querySelector('.retry-command') : findMark(back))?.focus();
     });
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target.closest?.('.paste-review')) { event.preventDefault(); closePaste(); }

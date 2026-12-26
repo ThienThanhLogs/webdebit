@@ -259,8 +259,8 @@ test('đơn giá lạ, gõ theo đà không ghi: Tab, Enter, phím cách, gõ ti
   const runs = [['38', 'Tab', 'Enter'], ['0', 'Tab', 'Enter'], ['45000000000000', 'Tab', 'Enter'], ['38', 'Tab', 'Space'], ['38', 'Shift+Tab', 'Escape'],
     ['38', 'Tab', 'Tab', 'Enter'], ['38', 'Tab', 'Tab', 'Space'], ['38', 'Enter', 'Tab', 'Enter'], ['38', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Escape'],
     ['38', 'Tab', '500000', 'Tab', '300000', 'Enter']];
-  // Sau khi quay lại ô chờ; phím nào không phải → rồi Enter ngay thì không phải câu trả lời.
-  const answers = [['Enter', 'Enter'], ['Enter', 'Tab'], ['Space', 'Enter', 'Escape'], ['ArrowRight', 'Space', 'Enter', 'Escape'], ['ArrowRight', 'Tab', 'Enter'], ['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'],
+  // Sau khi quay lại ô chờ: chỉ → rồi Enter hay phím cách ngay sau đó mới là câu trả lời, các cách dưới đây thì không.
+  const answers = [['Enter', 'Enter'], ['Enter', 'Tab'], ['Space', 'Enter', 'Escape'], ['ArrowRight', 'ArrowUp', 'Enter', 'Escape'], ['ArrowRight', 'Tab', 'Enter'], ['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'],
     ['ArrowRight', 'Escape', 'Enter']];
   for (const spot of [TRIP, LEGACY]) for (const [index, [typed, ...keys]] of runs.entries()) await withPage(async ({ page, world }) => {
     const { cell, errors, old } = await odd(page, spot, typed), again = answers[index % answers.length], name = `${spot} ${typed} ${keys.join(' ')} | ${again.join(' ')}`;
@@ -466,7 +466,7 @@ test('hai chuyến liền nhau có giá chờ, bấm hai lần chậm ở bất 
     await press(page, ['38', 'Enter', '39', 'Enter']);
     await settled(page);
     await cell(11).focus();
-    await press(page, ['ArrowDown']);   // đi xuôi: trả lời xong thì xuống hàng dưới, cũng là ô chờ
+    await press(page, ['Enter', 'Enter']);   // đi xuôi bằng Enter: trả lời xong thì xuống hàng dưới, cũng là ô chờ
     await page.locator('.price-yes').waitFor();
     const box = await page.locator('.price-yes').boundingBox(), at = [box.x + box.width * px, box.y + box.height * py];
     await page.mouse.click(...at);
