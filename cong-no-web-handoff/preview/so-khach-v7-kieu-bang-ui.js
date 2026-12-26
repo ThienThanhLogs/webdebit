@@ -1,13 +1,16 @@
 /* Sổ khách V7 bản live — nút lọc "Cần xử lý (n)" (SO-KHACH-MOT-TO-01 (6)), "Ghi chú (n)" (GHI-CHU-CHUYEN-01) của bảng chuyến và lời nhắc của ô: chữ bị cắt "…", số bị cột ghim che.
- * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, có thể tính 2 lần, booking đã bỏ, chờ vào sổ. Chỉ
- * ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc. */
+ * Mỗi lúc một bộ lọc. Cần xử lý lọc bảng còn các dòng có dấu việc: thiếu giá, giá chưa ghi, thiếu cước tàu, chờ kiểm, phụ phí cần xem, khác Sheet, có thể tính 2 lần, booking đã bỏ, chờ
+ * vào sổ. Chỉ ẩn bằng CSS nên ô, số cộng và các phần tìm dòng không đổi; dòng tổng ẩn theo để không đọc nhầm là tổng của các dòng đang lọc, chỉ hiện phần giá
+ * chưa ghi và ô dừng khi có (so-khach-v7-gia-cho-ui.js). */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
 
   // Dấu của một việc phải làm, ngay ở ô phải làm. Dòng khác Sheet mà chưa nối được thì không có dấu ở ô.
-  const MARKS = 'td.missing,td.fee-ask,.review-open,.ps-mark,.sheet-diff:not(.by-machine),.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
+  const WORK = 'td.fee-ask,.review-open,.ps-mark,.sheet-diff:not(.by-machine),.gone-tag,.twice-mark,.sheet-row-approve,.booking-missing-go';
+  const MARKS = `td.missing,td.price-held,${WORK}`;
+  const rowWork = row => row.querySelector(WORK) !== null;   // còn việc khác ngoài giá
   let filter = null;   // { month, kind }: khối tháng (id) đang lọc và bộ lọc nào; sang tháng khác thì về đủ bảng
   const card = () => root.querySelector?.('.trip-card') ?? null;
   const viewButtons = () => '<button type="button" class="todo-filter" aria-pressed="false" hidden></button><button type="button" class="note-filter" aria-pressed="false" hidden></button><span class="todo-tools"></span>';
@@ -62,26 +65,16 @@
     const box = card();
     if (box) { filter = { month: box.closest('section').id, kind: 'todo' }; viewAfterRender(); }
   }
-  // Đang lọc mà vừa ghi giá xong (Enter): sang ô thiếu giá kế tiếp, hết bảng thì quay lại từ đầu; không còn ô nào thì báo. Trả về true khi đã
-  // lo xong tiêu điểm (so-khach-v7-edit-ui.js).
-  function nextPrice(cell) {
-    const box = card();
-    if (filter?.kind !== 'todo' || !cell?.matches('td.unit-price') || !box) return false;
-    const cells = [...box.querySelectorAll('.trip-list td.unit-price')].filter(td => seen(td) && (td === cell || td.matches('.missing.editable,.missing.info-edit')));
-    const at = cells.indexOf(cell), next = cells[at + 1] ?? cells[0];
-    if (next === cell) { cell.focus({ preventScroll: true }); showNotice(`Đã đủ giá tháng ${Number(filter.month.slice(-2))}.`); return true; }
-    next.focus({ preventScroll: true });
-    next.scrollIntoView({ block: 'nearest' });
-    return true;
-  }
   root.addEventListener('click', event => {
     const kind = Object.keys(FILTERS).find(name => event.target.closest(FILTERS[name].button));
     if (kind) setFilter(filter?.kind === kind ? null : kind);
   });
-  // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
+  // Esc bỏ câu "Hết chuyến…" ở dòng tổng, rồi mới về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
   const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.price-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || filter === null || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
+    if (ctx.clearStop()) { event.preventDefault(); return; }
+    if (filter === null) return;
     event.preventDefault();
     setFilter(null);
   });
@@ -160,5 +153,5 @@
     const refresh = event.target.closest?.('#refresh-data');
     if (refresh) refresh.dataset.tip = `Làm mới từ Sheet\n${document.querySelector('#updated-at')?.textContent ?? ''}`;
   });
-  Object.assign(ctx, { viewButtons, viewAfterRender, keepTodo, nextPrice, markCut });
+  Object.assign(ctx, { viewButtons, viewAfterRender, keepTodo, rowWork, markCut });
 };

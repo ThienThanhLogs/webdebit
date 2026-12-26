@@ -61,8 +61,10 @@
   const feeCells = (target, what, lines, editable, trip = null) => {
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
     const parts = trip && ctx.oceanId ? model.priceParts(trip, ctx.oceanId) : { customs: null, domestic: null };
+    // Dòng sổ gốc chưa có giá thì chưa nhận phụ phí, nhưng Tab từ ô giá vẫn dừng ở đây: số gõ theo đà được nêu ở dòng tổng (so-khach-v7-gia-cho-ui.js).
+    const passed = trip && target.startsWith('legacy') ? ' tabindex="0"' : '';
     const ownCell = (key, name, value, edit, extra = '', hint = '') => `<td class="num fee own${edit ? ' fee-edit' : ''}${extra}" data-fee-target="${target}" `
-      + `data-fee-type="${key}"${edit ? ` tabindex="0" role="button" aria-label="Sửa ${escape(name)} ${escape(what)}${hint}"` : ''}>`
+      + `data-fee-type="${key}"${edit ? ` tabindex="0" role="button" aria-label="Sửa ${escape(name)} ${escape(what)}${hint}"` : passed}>`
       + `${value === null ? '' : model.formatVnd(value)}</td>`;
     const own = ctx.shownCols.map(col => {
       if (col === 'customs') return customsCell(parts.customs);

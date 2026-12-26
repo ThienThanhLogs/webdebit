@@ -2,7 +2,7 @@
  * Lệnh ghi bị giữ tới khi test cho đi, để thấy ô hiện trước khi máy chủ trả lời. Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, tripCell, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage, tripCell, posts, settled, focused } = require('./so-khach-v7-browser-world');
 
 const WRITES = /\/api\/v7\/(trips\/(info|price|delete)|legacy\/(edit|delete)|rows\/delete)$/;   // rows/delete/preview không ghi
 // CHO-GHI-01: giữ mọi lệnh ghi tới khi test gọi hàm trả về. Trước đây là chậm cố định 400 ms: máy bận gõ ba ô lâu hơn thế thì
@@ -161,47 +161,52 @@ test('ghi phiếu thu trong lúc hàng đợi còn lệnh: chờ hàng đợi xo
   assert.doesNotMatch(await page.locator('.book-status').innerText(), /chưa rõ/i);
 }));
 
-// F1 audit 23/11: ô Đơn giá tính bằng đồng, Việc cần làm nhập triệu: "45" ở đây là 45 đồng. Hỏi tại chỗ trước khi gửi.
-test('đơn giá gõ 45 (dưới 1.000.000 đ): hỏi ngắn cạnh ô, chưa gửi; Sửa lại giữ ô với số đã gõ', async () => withPage(async ({ page, world }) => {
-  const cell = page.locator('td.editable[data-trip="11"]');
+// F1 audit 23/11: ô Đơn giá tính bằng đồng, Việc cần làm nhập triệu: "45" ở đây là 45 đồng. Số chờ ở ô, quay lại thì hỏi (GIA-DON-VI-01).
+const CELL = 'td.editable[data-trip="11"]';
+const shown = async (page, spot = CELL) => (await page.locator(spot).innerText()).replace(/\s+/g, ' ').trim();   // dấu hỏi đứng riêng ở lề ô
+test('đơn giá gõ 45 (dưới 1.000.000 đ): số chờ ở ô, chưa gửi; quay lại thì hỏi ngắn cạnh ô, Sửa lại mở ô với số đã gõ', async () => withPage(async ({ page, world }) => {
+  const cell = page.locator(CELL);
   await cell.focus();
   await page.keyboard.type('45');
   assert.equal(await cell.innerText(), '', 'đang gõ thì cạnh ô không có chữ nhắc nào');
   await page.keyboard.press('Enter');
   const ask = page.locator('.price-ask');
-  await ask.waitFor();
-  assert.deepEqual(await ask.evaluate(box => [...box.children].map(part => part.textContent)), ['Giá chỉ 45 đ?', 'Sửa lại', 'Vẫn ghi']);
-  // Hộp nổi: bảng không nhảy. Dưới ô giá là câu hỏi, không phải nút "Vẫn ghi".
+  assert.deepEqual([await shown(page), await ask.count()], ['45 ?', 0], 'không hộp nào mở ra lúc đang gõ');
+  await cell.click();
+  assert.deepEqual(await ask.evaluate(box => [...box.children].map(part => part.innerText.replace(/\s+/g, ' '))), ['Giá chỉ 45 đ? Sổ đang có 50.000.000 đ', 'Sửa lại', 'Vẫn ghi']);
+  // Hộp nổi: bảng không nhảy, và không che ô giá nào: cú bấm nhắm ô giá của chuyến khác không rơi vào nút.
   assert.deepEqual(await cell.evaluate(td => {
-    const at = td.getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect(), yes = document.querySelector('.price-yes').getBoundingClientRect();
-    return { row: Math.round(td.closest('tr').getBoundingClientRect().height), below: box.top >= at.bottom, near: box.top - at.bottom < 12, yesAside: yes.left >= at.right, odd: td.classList.contains('price-odd') };
-  }), { row: 35, below: true, near: true, yesAside: true, odd: true });
+    const box = document.querySelector('.price-ask').getBoundingClientRect();
+    const over = [...document.querySelectorAll('td.unit-price')].filter(one => { const at = one.getBoundingClientRect(); return at.left < box.right && box.left < at.right && at.top < box.bottom && box.top < at.bottom; });
+    return { row: Math.round(td.closest('tr').getBoundingClientRect().height), over: over.length, held: td.classList.contains('price-held') };
+  }), { row: 35, over: 0, held: true });
   assert.equal(writes(world).length, 0, 'chưa gửi lệnh nào');
-  assert.equal(await page.evaluate(() => document.activeElement?.className), 'price-no', 'nút an toàn lấy tiêu điểm');
+  assert.equal(await cell.evaluate(td => td === document.activeElement), true, 'con trỏ ở lại ô');
   await page.locator('.price-no').click();
-  assert.equal(await page.locator('.price-ask,.price-odd').count(), 0);
-  assert.equal(await cell.locator('input').inputValue(), '45', 'ô vẫn mở với số đã gõ');
+  assert.equal(await page.locator('.price-ask,.price-held > .odd-q').count(), 0);
+  assert.equal(await cell.locator('input').inputValue(), '45', 'ô mở với số đã gõ');
   assert.equal(writes(world).length, 0);
   await page.keyboard.press('End');
   await page.keyboard.type('000000');
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('.price-ask').count(), 0, '45.000.000 nằm trong khoảng, không hỏi');
+  assert.equal(await page.locator('.price-ask,.price-held').count(), 0, '45.000.000 là giá thường, không hỏi');
   await settled(page);
   assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45000000']]);
 }));
 
 test('đơn giá gõ 45 rồi chọn Vẫn ghi: lệnh gửi đúng 45; trên 1 tỷ cũng hỏi', async () => withPage(async ({ page, world }) => {
-  const cell = page.locator('td.editable[data-trip="11"]');
+  const cell = page.locator(CELL);
   await cell.focus();
   await page.keyboard.type('45000000000000');
   await page.keyboard.press('Enter');
+  await cell.click();
   assert.match(await page.locator('.price-ask').innerText(), /^Giá tới 45\.000\.000\.000\.000 đ\?/);
   assert.equal(writes(world).length, 0);
   await page.locator('.price-no').click();
   await page.keyboard.press('Control+a');
   await page.keyboard.type('45');
   await page.keyboard.press('Enter');
-  await page.locator('.price-ask').waitFor();
+  await cell.click();
   await page.locator('.price-yes').click();
   await settled(page);
   assert.deepEqual(writes(world).map(([path, body]) => [path, body.unit_price_vnd]), [['/api/v7/trips/price', '45']]);
@@ -210,19 +215,19 @@ test('đơn giá gõ 45 rồi chọn Vẫn ghi: lệnh gửi đúng 45; trên 1 
 // Lệnh trước ghi xong thì sổ vẽ lại. Trước 24/12/2026 lần vẽ đó xóa luôn câu hỏi về giá vừa gõ, tiêu điểm rơi ra ngoài bảng.
 test('lệnh trước ghi xong lúc đang hỏi giá lạ: câu hỏi còn nguyên; Enter theo đà về ô đang gõ, đồng ý thì ghi đúng một lần', async () => {
   for (const agree of [false, true]) await withPage(async ({ page, world }) => {
-    const release = await hold(page), cell = page.locator('td.editable[data-trip="11"]'), ask = page.locator('.price-ask');
+    const release = await hold(page), cell = page.locator(CELL), ask = page.locator('.price-ask');
     await tripCell(page, 'carrier').click();
     await page.locator('.info-input').fill('Tàu 1');
     await page.keyboard.press('Enter');
     await cell.focus();
     await page.keyboard.type('38');
     await page.keyboard.press('Enter');
-    await ask.waitFor();
+    await cell.click();
     const reread = page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/v7/ledger');
     release();
     await reread;
     await page.waitForTimeout(400);   // hơn một nhịp hẹn vẽ lại (300 ms)
-    assert.deepEqual([await ask.count(), await page.evaluate(() => document.activeElement?.className)], [1, 'price-no']);
+    assert.deepEqual([await ask.count(), await cell.evaluate(td => td === document.activeElement)], [1, true]);
     if (agree) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     if (!agree) {
@@ -230,16 +235,15 @@ test('lệnh trước ghi xong lúc đang hỏi giá lạ: câu hỏi còn nguy�
       await page.keyboard.press('Escape');
     }
     await settled(page);
-    await page.waitForFunction(() => !document.querySelector('.price-ask,td.editable input'));
+    await page.waitForFunction(() => !document.querySelector('td.editable input'));
     assert.deepEqual(writes(world).map(([path, body]) => [path.split('/').at(-1), body.value ?? body.unit_price_vnd, body.expected_version]),
       [['info', 'Tàu 1', 1], ...(agree ? [['price', '38', 2]] : [])]);
-    assert.match(await cell.innerText(), agree ? /^38$/ : /^50\.000\.000$/);
+    assert.equal(await shown(page), agree ? '38' : '38 ?');
   });
 });
 
-// Câu hỏi giá lạ chỉ nhận lời đồng ý cố ý. Tab, Enter là đà gõ cả hàng (giá, phí, phí…), nên không được chạm tới nút Ghi.
-const TRIP = 'td.editable[data-trip="11"]', LEGACY = '.info-edit[data-kind="legacy"][data-id="21"][data-field="unit_price_vnd"]';
-const focused = page => page.evaluate(() => document.activeElement?.className);
+// Giá lạ chỉ vào sổ bằng lời đồng ý cố ý. Tab, Enter là đà gõ cả hàng (giá, phí, phí…), nên không được chạm tới nút Ghi.
+const TRIP = CELL, LEGACY = '.info-edit[data-kind="legacy"][data-id="21"][data-field="unit_price_vnd"]';
 async function odd(page, spot, typed = '38') {
   const cell = page.locator(spot), errors = [], old = await cell.innerText();
   page.on('pageerror', error => errors.push(error.message));
@@ -248,113 +252,130 @@ async function odd(page, spot, typed = '38') {
   return { cell, errors, old };
 }
 const press = async (page, keys) => { for (const key of keys) await (/^\d+$/.test(key) ? page.keyboard.type(key) : page.keyboard.press(key)); };
+const inCell = (page, spot) => focused(page.locator(spot));
+const closed = page => page.waitForFunction(() => !document.querySelector('.trip-list td input:not([type="checkbox"])'));   // Tab: ô đóng sau khi con trỏ đã sang ô kế
 
-test('đơn giá lạ, gõ theo đà không ghi: Tab, Enter, phím cách, gõ tiếp hai ô phí; Esc về ô với số đã gõ, Esc nữa trả giá cũ', async () => {
-  const runs = [['38', 'Tab', 'Enter'], ['0', 'Tab', 'Enter'], ['45000000000000', 'Tab', 'Enter'], ['38', 'Tab', 'Space'], ['38', 'Shift+Tab', 'Enter'],
-    ['38', 'Tab', 'Tab', 'Enter'], ['38', 'Tab', 'Tab', 'Space'], ['38', 'Enter', 'Tab', 'Enter'], ['38', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Enter'],
-    ['38', 'Tab', '500000', 'Tab', '300000', 'Enter'],
-    // phím → để về cuối số rồi gõ nốt sáu số 0: phím nào không phải câu trả lời thì về lại "Sửa lại"
-    ['38', 'Enter', 'ArrowRight', '000000', 'Enter'], ['38', 'Tab', 'ArrowRight', 'Tab', 'Enter'], ['38', 'Enter', 'ArrowRight', 'Backspace', 'Enter']];
-  for (const spot of [TRIP, LEGACY]) for (const [typed, ...keys] of runs) await withPage(async ({ page, world }) => {
-    const { cell, errors, old } = await odd(page, spot, typed), name = `${spot} ${typed} ${keys.join(' ')}`;
-    await press(page, keys.slice(0, -1));
-    assert.equal(await focused(page), 'price-no', name);
-    await press(page, keys.slice(-1));
-    assert.equal(await page.locator('.price-ask').count(), 0, name);
-    assert.equal(await cell.locator('input').inputValue(), typed, name);
-    await press(page, ['Enter', 'Escape']);
-    assert.equal(await cell.locator('input').inputValue(), typed, `${name}: Esc ở câu hỏi về lại ô`);
-    await press(page, ['Escape']);
+test('đơn giá lạ, gõ theo đà không ghi: Tab, Enter, phím cách, gõ tiếp hai ô phí, ở ô lẫn ở câu hỏi; số vẫn chờ, Delete mới bỏ và trả giá cũ', async () => {
+  const runs = [['38', 'Tab', 'Enter'], ['0', 'Tab', 'Enter'], ['45000000000000', 'Tab', 'Enter'], ['38', 'Tab', 'Space'], ['38', 'Shift+Tab', 'Escape'],
+    ['38', 'Tab', 'Tab', 'Enter'], ['38', 'Tab', 'Tab', 'Space'], ['38', 'Enter', 'Tab', 'Enter'], ['38', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Escape'],
+    ['38', 'Tab', '500000', 'Tab', '300000', 'Enter']];
+  // Sau khi quay lại ô chờ; phím nào không phải → rồi Enter ngay thì không phải câu trả lời.
+  const answers = [['Enter', 'Enter'], ['Enter', 'Tab'], ['Space', 'Enter', 'Escape'], ['ArrowRight', 'Space', 'Enter', 'Escape'], ['ArrowRight', 'Tab', 'Enter'], ['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'],
+    ['ArrowRight', 'Escape', 'Enter']];
+  for (const spot of [TRIP, LEGACY]) for (const [index, [typed, ...keys]] of runs.entries()) await withPage(async ({ page, world }) => {
+    const { cell, errors, old } = await odd(page, spot, typed), again = answers[index % answers.length], name = `${spot} ${typed} ${keys.join(' ')} | ${again.join(' ')}`;
+    const waits = `${Number(typed).toLocaleString('vi-VN')} ?`;
+    await press(page, keys);
+    await press(page, ['Escape', 'Escape']);   // đóng khung phụ phí mà Enter hay phím cách ở ô Khác vừa mở
+    await closed(page);
+    assert.equal(await shown(page, spot), waits, name);
+    await tripCell(page, 'carrier').focus();   // Shift+Tab từ ô đang gõ dừng ở chính ô đó: đứng chỗ khác trước rồi mới bấm vào
+    await cell.click();
+    assert.equal(await page.locator('.price-ask').count(), 1, name);
+    await press(page, [...again, 'Escape']);
+    await closed(page);
+    assert.equal(await shown(page, spot), waits, name);
+    await cell.focus();
+    await press(page, ['Delete']);
     assert.equal(await cell.innerText(), old, name);
     await settled(page);
     assert.deepEqual([writes(world).length, errors], [0, []], name);
   });
 });
 
-test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là đóng câu hỏi, bấm đúp trúng nút Vẫn ghi, bấm hai lần chậm ở ô giá hàng dưới hay Tab vào câu hỏi không ghi', async () => {
+test('đơn giá lạ, chuột và đổi cửa sổ: bấm lại vào ô là sửa số, bấm đúp hay bấm hai lần chậm ở ô khác, Ctrl+Z, Tab qua câu hỏi, sang cửa sổ khác đều không ghi', async () => {
   const ways = {
-    'bấm lại vào ô rồi gõ thêm': async (page, cell) => {
+    'bấm lại vào ô rồi gõ thêm': async (page, cell, spot) => {
       await page.keyboard.press('Enter');
-      await cell.locator('input').click();
+      await cell.click();
+      await cell.click();
       assert.equal(await page.locator('.price-ask').count(), 0);
       await press(page, ['Control+a', '5', 'Tab']);
-      assert.match(await page.locator('.price-ask').innerText(), /^Giá chỉ 5 đ\?/, 'hỏi lại theo số mới, không còn nút Ghi số cũ');
+      assert.equal(await shown(page, spot), '5 ?', 'số mới thay số cũ');
+      await cell.click();
+      assert.match(await page.locator('.price-ask').innerText(), /^Giá chỉ 5 đ\?/, 'hỏi theo số mới, không còn nút Ghi số cũ');
     },
-    'bấm lại vào ô rồi Esc': async (page, cell) => {
+    'bấm lại vào ô rồi Esc': async (page, cell, spot) => {
       await page.keyboard.press('Enter');
-      await cell.locator('input').click();
+      await cell.click();
+      await cell.click();
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('.price-ask').count(), 0);
+      assert.equal(await shown(page, spot), '38 ?');
     },
-    'bấm đúp chỗ nút Ghi sắp hiện': async page => {
+    'bấm đúp ô chờ': async (page, cell) => {
       await page.keyboard.press('Enter');
-      const box = await page.locator('.price-yes').boundingBox();
-      await press(page, ['Escape']);
-      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-      assert.equal(await page.locator('.price-ask').count(), 1);
+      await cell.dblclick();
+      assert.equal(await cell.locator('input').inputValue(), '38', 'cú thứ hai mở ô để sửa');
+      await page.keyboard.press('Escape');
     },
-    // Hộp hiện dưới con trỏ và che ô vừa bấm: người ta bấm lại đúng chỗ đó, không nhanh như bấm đúp.
-    'bấm sang ô giá hàng dưới, chờ rồi bấm lại': async (page, cell) => {
+    'bấm sang ô giá hàng dưới, chờ rồi bấm lại': async (page, cell, spot) => {
       const box = await cell.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height * 1.5 + 8;
       await page.mouse.click(x, y);
       await page.waitForTimeout(700);
       await page.mouse.click(x, y);
-      assert.deepEqual([await page.locator('.price-ask').count(), await focused(page)], [1, 'price-no']);
+      assert.deepEqual([await shown(page, spot), await page.locator('.price-ask').count()], ['38 ?', 0]);
+      await page.keyboard.press('Escape');
     },
-    'đổi cửa sổ rồi quay lại gõ tiếp': async (page, cell) => {
-      await cell.locator('input').evaluate(input => input.dispatchEvent(new FocusEvent('blur')));
-      await press(page, ['000000', 'Tab', 'Enter']);
-    },
-    'Ctrl+Z khi đang hỏi rồi bấm Ghi: số trong ô không còn là số đã hỏi': async (page, cell) => {
-      await press(page, ['Escape', '38', 'Enter', 'Control+z']);   // gõ đè lên ô đang đứng: chữ số đầu do trang điền nên hoàn tác còn lại "3"
-      assert.notEqual(await cell.locator('input').inputValue(), '38', 'lượt hoàn tác có tác dụng thật');
-      await page.locator('.price-yes').click();
-    },
-    'Tab từ bảng vào câu hỏi': async page => {
+    'sang cửa sổ khác lúc câu hỏi đang mở rồi quay lại': async (page, cell, spot) => {
       await page.keyboard.press('Enter');
-      await page.locator('.price-ask').evaluate(ask => [...document.querySelectorAll('button,a[href],input,[tabindex="0"]')]
-        .filter(el => el.getClientRects().length && ask.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING).at(-1).focus());
+      await cell.click();
+      await page.evaluate(() => { document.hasFocus = () => false; window.dispatchEvent(new FocusEvent('blur')); });
+      await page.evaluate(() => { delete document.hasFocus; window.dispatchEvent(new FocusEvent('focus')); });
+      assert.deepEqual([await page.locator('.price-ask').count(), await inCell(page, spot)], [1, true]);
+    },
+    'mở ô chờ, gõ số khác rồi Ctrl+Z, rời ô': async (page, cell) => {
+      await press(page, ['Enter']);
+      await cell.click();
+      await press(page, ['Enter', '9', 'Control+z']);
+      assert.equal(await cell.locator('input').inputValue(), '38', 'lượt hoàn tác có tác dụng thật');
+      await press(page, ['Tab']);
+    },
+    'Tab từ ô chờ đi tiếp, không dừng ở nút của câu hỏi': async (page, cell) => {
+      await page.keyboard.press('Enter');
+      await cell.click();
       await page.keyboard.press('Tab');
-      assert.equal(await focused(page), 'price-no');
-      await press(page, ['Escape']);
-      assert.notEqual(await focused(page), 'price-yes');
+      assert.deepEqual([await page.locator('.price-ask').count(), await page.evaluate(() => Boolean(document.activeElement.closest('td')))], [0, true]);
     },
   };
   for (const spot of [TRIP, LEGACY]) for (const [name, act] of Object.entries(ways)) await withPage(async ({ page, world }) => {
     const { cell, errors } = await odd(page, spot);
-    await act(page, cell);
+    await act(page, cell, spot);
     await settled(page);
     assert.deepEqual([writes(world).length, errors], [0, []], `${spot} ${name}`);
   });
 });
 
-test('đơn giá lạ, cuộn trang: hộp hỏi đi theo ô; đổi cỡ cửa sổ vẫn nằm trong màn', async () => withPage(async ({ page }) => {
+// Hộp hỏi đứng ngang giữa ô, bên trái hoặc bên phải.
+const beside = page => page.locator(CELL).evaluate(td => {
+  const at = td.getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect();
+  return { top: at.top, off: Math.round(box.top + box.height / 2 - at.top - at.height / 2), gap: Math.round(Math.max(box.left - at.right, at.left - box.right)), inside: box.left >= 0 && box.right <= innerWidth,
+    seen: getComputedStyle(document.querySelector('.price-ask')).visibility === 'visible' };
+});
+const frames = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+test('đơn giá lạ, cuộn trang: hộp hỏi đi theo ô, ẩn khi ô trôi khỏi bảng; đổi cỡ cửa sổ vẫn nằm trong màn', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
-  const { cell } = await odd(page, TRIP);
+  const { cell } = await odd(page, TRIP), scroll = async top => { await page.evaluate(by => window.scrollBy({ top: by, behavior: 'instant' }), top); await frames(page); };
   await page.keyboard.press('Enter');
-  const seen = () => cell.evaluate(td => {
-    const at = td.getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect();
-    return { top: at.top, gap: Math.round(Math.min(Math.abs(box.top - at.bottom), Math.abs(at.top - box.bottom))), inside: box.left >= 0 && box.right <= innerWidth };
-  });
-  const before = await seen();
-  await page.evaluate(() => window.scrollBy({ top: 60, behavior: 'instant' }));
-  await page.waitForFunction(top => document.querySelector('.price-odd').getBoundingClientRect().top !== top, before.top);
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-  const after = await seen();
+  await cell.click();
+  const before = await beside(page);
+  await scroll(20);
+  const after = await beside(page);
+  assert.notEqual(after.top, before.top);
   await page.setViewportSize({ width: 1000, height: 420 });
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-  assert.deepEqual([before.gap, after.gap, before.inside, (await seen()).inside], [8, 8, true, true]);
-}));
+  await frames(page);
+  const small = await beside(page);
+  assert.deepEqual([before, after, small].map(({ off, gap, inside, seen }) => [off, gap, inside, seen]), [[0, 10, true, true], [0, 10, true, true], [0, 10, true, true]]);
+}, world => { world.trips.push(...[31, 32, 33, 34, 35, 36, 37, 38].map(id => ({ ...world.trips[0], id, container: `DEMU00000${id}`, event_date: '2026-09-28' }))); }));
 
-test('đơn giá lạ, sang sửa ô chữ khác cùng hàng rồi thôi: câu hỏi còn đó, quay lại ô sửa đúng giá thì lưu được', async () => {
+test('đơn giá lạ, sang sửa ô chữ khác cùng hàng rồi thôi: số vẫn chờ, quay lại ô sửa đúng giá thì lưu được', async () => {
   for (const [spot, other] of [[TRIP, 'tr[data-row="trip-11"] .info-edit[data-field="carrier"]'], [LEGACY, '.info-edit[data-kind="legacy"][data-id="21"][data-field="container"]']])
     await withPage(async ({ page, world }) => {
       const { cell, errors } = await odd(page, spot);
       await page.locator(other).click();
       await page.locator(`${other} input`).press('Escape');
-      assert.equal(await page.locator('.price-ask').count(), 1, `${spot}: ô khác đóng thì không kéo theo câu hỏi về giá`);
-      await cell.locator('input').click();
-      await press(page, ['Control+a', '38000000', 'Enter']);
+      assert.equal(await shown(page, spot), '38 ?', `${spot}: ô khác đóng thì không kéo theo số chờ`);
+      await cell.click();
+      await press(page, ['38000000', 'Enter']);
       await settled(page);
       assert.deepEqual([writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), errors], [['38000000'], []], spot);
     });
@@ -362,11 +383,13 @@ test('đơn giá lạ, sang sửa ô chữ khác cùng hàng rồi thôi: câu h
 
 test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi rồi Enter; giá thường rồi Tab vẫn lưu ngay và sang ô kế', async () => {
   for (const spot of [TRIP, LEGACY]) await withPage(async ({ page, world }) => {
-    await odd(page, spot);
-    await press(page, ['Tab', 'ArrowRight', 'ArrowRight']);
-    assert.equal(await focused(page), 'price-yes', 'giữ phím → vẫn đứng ở nút Ghi, không nhảy qua lại');
+    const { cell } = await odd(page, spot);
+    await press(page, ['Tab']);
+    await cell.focus();
+    await press(page, ['ArrowRight', 'ArrowRight']);
+    assert.equal(await page.evaluate(() => document.activeElement?.className), 'price-yes', 'giữ phím → vẫn đứng ở nút Ghi, không nhảy qua lại');
     await press(page, ['ArrowLeft']);
-    assert.equal(await focused(page), 'price-no');
+    assert.equal(await inCell(page, spot), true, 'phím khác thì về ô');
     await press(page, ['ArrowRight', 'Enter']);
     await settled(page);
     assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), ['38'], spot);
@@ -381,11 +404,12 @@ test('đơn giá lạ, cố ý ghi bằng bàn phím: phím → sang nút Ghi r�
   });
 });
 
-// Chuyến 11 có phụ phí 200.000; câu hỏi giá còn mở thì gõ phụ phí mới. Lệnh giá gửi kèm phụ phí, nên phải là số mới.
-const FEE_WHILE_ASKING = {
-  'phí lưu xong rồi bấm Vẫn ghi': async ({ page, fee, yes }) => {
+// Chuyến 11 có phụ phí 200.000; giá còn chờ thì gõ phụ phí mới. Lệnh giá gửi kèm phụ phí, nên phải là số mới.
+const FEE_WHILE_WAITING = {
+  'phí lưu xong rồi bấm Vẫn ghi': async ({ page, fee, cell, yes }) => {
     await fee.press('Enter');
     await settled(page);
+    await cell.click();
     await yes.click();
     return '38';
   },
@@ -393,27 +417,27 @@ const FEE_WHILE_ASKING = {
     await fee.press('Enter');
     await settled(page);
     await cell.click();
-    await cell.locator('input').fill('45000000');
+    await page.keyboard.type('45000000');
     await page.keyboard.press('Enter');
     return '45000000';
   },
-  'gõ phí xong bấm thẳng Vẫn ghi': async ({ yes }) => {
+  'gõ phí xong bấm thẳng ô giá rồi Vẫn ghi': async ({ cell, yes }) => {
+    await cell.click();
     await yes.click();
     return '38';
   },
 };
-for (const [name, act] of Object.entries(FEE_WHILE_ASKING)) {
-  test(`đơn giá lạ, gõ phụ phí cùng chuyến khi câu hỏi còn mở, ${name}: lưu giá không trả phụ phí về số cũ`, async () => withPage(async ({ page, world }) => {
+for (const [name, act] of Object.entries(FEE_WHILE_WAITING)) {
+  test(`đơn giá lạ, gõ phụ phí cùng chuyến khi giá còn chờ, ${name}: lưu giá không trả phụ phí về số cũ`, async () => withPage(async ({ page, world }) => {
     const cell = page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]');
     await cell.focus();
     await page.keyboard.type('38');
     await page.keyboard.press('Enter');
-    await page.locator('.price-ask').waitFor();
     await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]').click();
     const fee = page.locator('.fee-own-input');
     await fee.fill('700000');
     const price = await act({ page, fee, cell, yes: page.locator('.price-yes') });
-    await page.waitForFunction(() => !document.querySelector('.price-ask,td.editable input'));
+    await page.waitForFunction(() => !document.querySelector('.price-ask,.price-held,td.editable input'));
     await settled(page);
     const sent = posts(world).filter(([path]) => path === '/api/v7/trips/price').map(([, body]) => [body.unit_price_vnd, body.other_fee_vnd]);
     assert.deepEqual(sent, [[price, '700000']]);
@@ -426,56 +450,49 @@ for (const [name, act] of Object.entries(FEE_WHILE_ASKING)) {
   }));
 }
 
-// Hộp hỏi có thể hiện ngay dưới con trỏ, che ô vừa bấm (cột phí hàng dưới ở màn 1280 và 1920): bấm lại đúng chỗ đó để mở ô thì trúng nút "Vẫn ghi".
-// Thử mọi góc của nút nên phủ mọi ô nằm dưới nó. page.mouse.click luôn là một cú bấm rời (detail 1), như người bấm chậm.
-test('đơn giá lạ, bấm hai lần chậm ở bất kỳ chỗ nào nút Vẫn ghi sắp hiện: không ghi, Enter sau đó về lại ô; đưa chuột đi rồi quay lại bấm thì ghi', async () => {
-  for (const [width, spot] of [[1280, TRIP], [1920, TRIP], [1280, LEGACY]]) await withPage(async ({ page, world }) => {
-    await page.setViewportSize({ width, height: 800 });
-    const { cell, errors, old } = await odd(page, spot);
-    await page.keyboard.press('Enter');
-    const { x, y, width: wide, height: tall } = await page.locator('.price-yes').boundingBox();
-    await press(page, ['Escape', 'Escape']);
-    for (const [px, py] of [[0.5, 0.5], [0.1, 0.15], [0.9, 0.15], [0.1, 0.85], [0.9, 0.85]]) {
-      await cell.focus();
-      await page.keyboard.type('38');
-      const at = [x + wide * px, y + tall * py], name = `${width} ${spot} ${px} ${py}`;
-      await page.mouse.click(...at);
-      await page.mouse.click(at[0] + 3, at[1] + 2);   // tay không đứng yên hẳn
-      assert.deepEqual([await page.locator('.price-ask').count(), await focused(page)], [1, 'price-no'], name);
-      await press(page, ['Enter']);
-      assert.equal(await cell.locator('input').inputValue(), '38', name);
-      await press(page, ['Escape']);
-      assert.equal(await cell.innerText(), old, name);
-    }
-    await settled(page);
-    assert.deepEqual([writes(world).length, errors], [0, []], `${width} ${spot}`);
-    await cell.focus();
-    await page.keyboard.type('38');
-    await page.mouse.click(x + wide / 2, y + tall / 2);
-    await page.mouse.move(x + wide / 2, y + tall * 3);
-    await page.mouse.click(x + wide / 2, y + tall / 2);
-    await settled(page);
-    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd ?? body.value), ['38'], `${width} ${spot}: bấm có chủ ý`);
-  });
-});
-
-test('đơn giá lạ, băng "Thử lại" đẩy bảng xuống khi đang hỏi: hộp hỏi đi theo ô', async () => withPage(async ({ page }) => {
-  const { cell } = await odd(page, TRIP);
-  await page.keyboard.press('Enter');
-  await page.locator('#app').evaluate(root => { const band = document.createElement('div'); band.style.height = '56px'; root.prepend(band); });
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-  assert.equal(await cell.evaluate(td => {
-    const at = td.getBoundingClientRect(), box = document.querySelector('.price-ask').getBoundingClientRect();
-    return Math.round(Math.min(Math.abs(box.top - at.bottom), Math.abs(at.top - box.bottom)));
-  }), 8);
-}));
-
 const fourTrips = world => {
   const [first] = world.trips;
   world.feeColumns = [1];
   world.todayMonth = '2026-09-01';
   world.trips = [first, ...[12, 13, 14].map(id => ({ ...first, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}` }))];
 };
+// Trả lời xong câu này thì con trỏ tới ngay ô chờ của chuyến dưới: câu hỏi mới hiện dưới đúng cú bấm vừa rồi. Bấm lại chỗ đó (bấm đúp, hay bấm chậm vì tưởng
+// chưa ăn) không phải đồng ý. Thử mọi góc của nút. page.mouse.click luôn là một cú bấm rời (detail 1), như người bấm chậm.
+test('hai chuyến liền nhau có giá chờ, bấm hai lần chậm ở bất kỳ chỗ nào của nút Vẫn ghi: chuyến dưới không ghi theo; đưa chuột đi rồi quay lại bấm thì ghi', async () => {
+  for (const width of [1280, 1920]) for (const [px, py] of [[0.5, 0.5], [0.1, 0.9], [0.9, 0.9], [0.5, 0.97]]) await withPage(async ({ page, world }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const cell = id => page.locator(`td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`), name = `${width} ${px} ${py}`;
+    await cell(12).focus();
+    await press(page, ['38', 'Enter', '39', 'Enter']);
+    await settled(page);
+    await cell(11).focus();
+    await press(page, ['ArrowDown']);   // đi xuôi: trả lời xong thì xuống hàng dưới, cũng là ô chờ
+    await page.locator('.price-yes').waitFor();
+    const box = await page.locator('.price-yes').boundingBox(), at = [box.x + box.width * px, box.y + box.height * py];
+    await page.mouse.click(...at);
+    assert.deepEqual([await focused(cell(13)), await page.locator('.price-ask').count()], [true, 1], name);
+    await page.waitForTimeout(700);
+    await page.mouse.click(at[0] + 3, at[1] + 2);   // tay không đứng yên hẳn
+    await settled(page);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38'], name);
+    await cell(14).focus();
+    await cell(13).click();
+    const next = await page.locator('.price-yes').boundingBox();
+    await page.mouse.move(next.x, next.y - 200);
+    await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
+    await settled(page);
+    assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['38', '39'], `${name}: bấm có chủ ý`);
+  }, fourTrips);
+});
+
+test('đơn giá lạ, băng "Thử lại" đẩy bảng xuống khi đang hỏi: hộp hỏi đi theo ô', async () => withPage(async ({ page }) => {
+  const { cell } = await odd(page, TRIP);
+  await page.keyboard.press('Enter');
+  await cell.click();
+  await page.locator('#app').evaluate(root => { const band = document.createElement('div'); band.style.height = '56px'; root.prepend(band); });
+  await frames(page);
+  assert.equal((await beside(page)).off, 0);
+}));
 
 // Máy chủ từ chối phụ phí rồi lượt đọc lại sổ cũng lỗi, sau đó sống lại: sổ về đúng số máy chủ gửi lần cuối, gõ tiếp bình thường.
 const refused = (world, act) => withPage(async ({ page }) => {
@@ -578,14 +595,14 @@ test('phụ phí bị từ chối mà sổ không đọc lại được: gõ l�
   assert.equal(world.now.trips[0].other_fee_vnd, '700000');
 });
 
-test('đơn giá lạ, câu hỏi mở bằng phím Enter lúc chuột đang nằm sẵn ở chỗ nút Vẫn ghi: bấm một lần là ghi', async () => withPage(async ({ page, world }) => {
+test('đơn giá lạ, câu hỏi mở bằng phím lúc chuột đang nằm sẵn ở chỗ nút Vẫn ghi: bấm một lần là ghi', async () => withPage(async ({ page, world }) => {
   const { cell } = await odd(page, TRIP, '800000');
   await page.keyboard.press('Enter');
+  await cell.click();
   const { x, y, width, height } = await page.locator('.price-yes').boundingBox();
-  await press(page, ['Escape', 'Escape']);
+  await press(page, ['Escape']);
   await page.mouse.move(x + width / 2, y + height / 2);
   await cell.focus();
-  await press(page, ['800000', 'Enter']);
   await page.mouse.click(x + width / 2, y + height / 2);
   await settled(page);
   assert.deepEqual(writes(world).map(([, body]) => body.unit_price_vnd), ['800000']);

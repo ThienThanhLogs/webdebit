@@ -1,0 +1,27 @@
+/* Sổ khách V7 bản live — đơn giá lạ đang chờ ở ô, câu hỏi cạnh ô và phần "chưa ghi" ở dòng tổng (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js). */
+/* Dấu hỏi nằm ở lề phải của ô: chữ số vẫn thẳng cột với các giá khác. */
+.ledger .trip-list td.price-held{position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
+.ledger .trip-list td.price-held:focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.price-held>.odd-q{position:absolute;right:1px;font-size:13px;font-style:normal;font-weight:400}
+
+/* Câu hỏi: một hàng, bên phải hay bên trái ô. Khung, bóng và nút chung với hộp phụ phí (so-khach-v7-ps.css). */
+.price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}.price-ask.is-away{visibility:hidden}
+.price-ask>span{margin-right:8px;font-weight:600}.price-ask small{display:block;color:var(--ink-2);font-size:13px;font-weight:400;line-height:18px}
+.price-ask button{flex:none;padding:0 16px;font-weight:400}.price-ask button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+
+/* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ. */
+.trip-foot .subtotal-note{position:relative}
+.odd-end{position:absolute;inset:0 6px 0 8px;display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.subtotal-note:has(>.tam-tinh)>.odd-end{left:70px}
+.odd-extra{min-width:0;overflow:hidden;color:var(--critical-ink);font-weight:600;text-overflow:ellipsis}
+.odd-count{position:relative;flex:none;box-sizing:border-box;height:26px;padding:0 9px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
+.odd-count::before{content:"";position:absolute;inset:-5px -6px}
+.odd-count:hover{border-color:var(--warning)}.odd-count:focus-visible{outline:3px solid var(--accent-ink);outline-offset:0}
+.ledger tr.subtotal td.unit-total:focus{outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
+
+/* Đang lọc: dòng tổng vẫn ẩn số, chỉ hiện ô dừng và phần chưa ghi khi có. */
+@media (min-width:761px){
+.trip-card.is-todo.has-stop :is(.trip-foot,tr.subtotal){display:revert}
+.trip-card.is-todo tr.subtotal td:not(.subtotal-note){background:var(--col-head);color:transparent}
+.trip-card.is-todo tr.subtotal :is(.add-month-adjustment,.tam-tinh){visibility:hidden}
+}

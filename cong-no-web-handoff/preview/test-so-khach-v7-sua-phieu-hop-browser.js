@@ -275,7 +275,7 @@ test('bấm Lưu lúc một ô ở sổ còn đang ghi: chờ sổ đọc lại 
   const reading = later();
   await page.route(isBook, async route => { await reading.done; await route.fallback(); });
   await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await page.keyboard.press('Enter');
   await until('giá đã ghi', () => sent(world).length === 1);
   await page.keyboard.press('Escape');
@@ -588,7 +588,7 @@ async function priceThenPhotoThenSave(page, photo) {
   await page.evaluate(() => { window.saidAll = []; new MutationObserver(() => window.saidAll.push(document.querySelector('.live-notice')?.innerText ?? '')).observe(document.body, { childList: true, subtree: true, characterData: true }); });
   await page.route('**/api/v7/trips/price', async route => { await hold.done; await route.fallback(); }, { times: 1 });
   await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await open(page);
@@ -645,7 +645,7 @@ test('Lưu và ảnh không chờ lần đọc màu Sheet ở nền', async () =
   let held = 0;
   await page.route(url => isBook(url) && !url.searchParams.has('book'), async route => { held += 1; await sheet.done; await route.fallback(); });
   await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await until('đang đọc màu Sheet', () => held > 0);
@@ -781,7 +781,7 @@ test('Thử lại ảnh còn đang chạy mà đóng hộp, mở phiếu khác: 
 test('mở hộp khi thao tác trước đang mất mạng: hộp nói ngay và có Thử lại', async () => withPage(async ({ page, world }) => {
   await page.route('**/api/v7/trips/price', route => route.abort('connectionreset'), { times: 1 });
   await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await page.keyboard.press('Enter');
   await page.locator('.retry-command').waitFor();
   await page.keyboard.press('Escape');
@@ -803,7 +803,7 @@ const alive = async page => assert.ok(await Promise.race([page.evaluate(() => ne
 const isAdjust = url => url.pathname === '/api/v7/months/adjust';
 const typePrice = async page => {
   await page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
 };
@@ -829,7 +829,7 @@ test('ảnh bị trả "sổ vừa đổi", giá đang chờ sau ảnh, bấm L�
   await gone(page);
   await until('ảnh đã lưu', () => world.images.length === 1);
   await settled(page);
-  assert.deepEqual([world.trips.find(trip => trip.id === 11).unit_price_vnd, world.receipts[0].amount_vnd, sends], ['4500000', '9000000', 2]);
+  assert.deepEqual([world.trips.find(trip => trip.id === 11).unit_price_vnd, world.receipts[0].amount_vnd, sends], ['45000000', '9000000', 2]);
 }));
 
 for (const answer of ['lưu được', 'bị từ chối', 'mất mạng']) test(`dán ảnh lúc ô giá còn đứng chờ sau điều chỉnh tháng, điều chỉnh ${answer}: trang không đứng, không mất giá hay ảnh`, async () => withPage(async ({ page, world }) => {
@@ -855,14 +855,14 @@ for (const answer of ['lưu được', 'bị từ chối', 'mất mạng']) test
   if (answer === 'mất mạng') {
     await said(page, 'Ảnh vừa dán chưa đính.');
     await box(page).locator('.entry-retry').click();
-    await until('giá đã lưu', () => world.trips.find(trip => trip.id === 11).unit_price_vnd === '4500000');
+    await until('giá đã lưu', () => world.trips.find(trip => trip.id === 11).unit_price_vnd === '45000000');
     await settled(page);
     await box(page).locator('.receipt-amount').focus();
     await paste(page, 'red');
   }
   await until('ảnh đã lưu', () => world.images.length === 1);
   await settled(page);
-  assert.equal(world.trips.find(trip => trip.id === 11).unit_price_vnd, '4500000');
+  assert.equal(world.trips.find(trip => trip.id === 11).unit_price_vnd, '45000000');
 }));
 
 test('dán ảnh lúc sổ đang đọc lại sau khi lưu giá: chờ đọc xong rồi gửi, không báo oan', async () => withPage(async ({ page, world }) => {

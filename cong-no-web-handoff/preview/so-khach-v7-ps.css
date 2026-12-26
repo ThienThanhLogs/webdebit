@@ -38,6 +38,7 @@
 :is(.ps-pop,.fee-drawer,.price-ask)::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
 :is(.ps-pop,.fee-drawer,.price-ask)[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
 :is(.ps-pop,.fee-drawer,.price-ask)[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
+.price-ask[data-side="right"]::before{top:calc(var(--tip-at) - 6px);left:-7px;border-width:0 0 1px 1px}
 .ps-pop-body{position:relative;box-sizing:border-box;overflow-y:auto;padding:16px;border-radius:var(--radius)}
 .ps-close{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
 .ps-close:hover{background:var(--col-head)}
@@ -57,10 +58,6 @@
 .ps-pop-actions{display:flex;gap:8px;margin:16px 0 0}.ps-list-actions{display:flex;gap:6px}
 :is(.ps-pop-actions,.ps-list-actions,.price-ask) button{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .ps-list-actions button{flex:1 1 0;font-size:14px}
-/* Câu hỏi giá lạ (GIA-DON-VI-01, so-khach-v7-hoi-gia.js): một hàng, ô đang hỏi tô vàng. */
-.price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}
-.price-ask span{margin-right:8px;font-weight:600}.price-ask button{flex:none;padding:0 16px;font-weight:400}
-.ledger .trip-list td.price-odd{background:var(--warning-soft);color:var(--warning);font-weight:600}.price-odd>.cell-unit{display:none}
 :is(.ps-pop-actions,.ps-list-actions,.price-ask) button:hover{background:var(--control-hover)}
 .ps-pop-actions button.primary{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
 .ps-pop-actions button.primary:hover{background:var(--col-price-ink)}

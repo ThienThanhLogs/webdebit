@@ -563,7 +563,7 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
       if (them) {
         await page.waitForTimeout(200);
         await price(page).click();
-        await page.keyboard.type('4500000');
+        await page.keyboard.type('45000000');
         await page.keyboard.press('Enter');
         reading.release();
       }
@@ -842,7 +842,7 @@ test('điều chỉnh cả tháng đang gõ dở, giá gõ sau đó bị từ ch
   await page.locator('.add-month-adjustment').first().click();
   await page.keyboard.type('50');
   await price(page).click();
-  await page.keyboard.type('4500000');
+  await page.keyboard.type('45000000');
   await LEAVE['bấm chỗ trống'](page);
   await settled(page);
   await page.waitForTimeout(700);

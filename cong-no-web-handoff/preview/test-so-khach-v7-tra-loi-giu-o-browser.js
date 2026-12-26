@@ -299,7 +299,6 @@ async function askMonth(page, date = '20/08/2026') {
 }
 for (const [name, ask, box, text, close] of [
   ['chuyển chuyến sang tháng khác', page => askMonth(page), '.info-input', '20/08/2026', '.move-ask .move-no'],
-  ['giá lạ', async page => { await price(page, 13).focus(); await key(page, '5'); await page.locator('.price-ask').waitFor(); }, 'td.editable input', '5', null],
   ['chuyển phiếu sang tháng khác', async page => { await pay('date')(page); await page.keyboard.press('Control+A'); await key(page, '20/08/2026'); await page.locator('.move-ask').waitFor(); },
     '.saved-receipt-input', '20/08/2026', '.move-ask .move-no'],
 ]) test(`câu hỏi ${name} còn mở mà phụ phí vừa ghi xong: bảng hiện số mới, câu hỏi và chữ đã gõ còn nguyên`, async () => withPage(async ({ page }) => {
@@ -308,11 +307,28 @@ for (const [name, ask, box, text, close] of [
   await settled(page);
   await page.keyboard.press('Escape');   // đóng khung phụ phí
   await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"] > td:last-child').innerText === '50.800.000', null, { timeout: 3000 });
-  assert.deepEqual([await page.locator('.move-ask,.price-ask').count(), await page.locator(box).inputValue()], [1, text]);
-  if (!close) { await page.locator('.price-no').click(); assert.equal(await page.evaluate(() => document.activeElement.value), '5'); await page.keyboard.press('Escape'); }
-  else await page.locator(close).click();
+  assert.deepEqual([await page.locator('.move-ask').count(), await page.locator(box).inputValue()], [1, text]);
+  await page.locator(close).click();
   await page.waitForTimeout(500);
-  assert.deepEqual([await page.locator('.move-ask,.price-ask,#app td input.money-input,.info-input,.saved-receipt-input').count(), await said(page)], [0, '']);
+  assert.deepEqual([await page.locator('.move-ask,#app td input.money-input,.info-input,.saved-receipt-input').count(), await said(page)], [0, '']);
+}));
+test('giá lạ đang chờ mà phụ phí chuyến khác vừa ghi xong: bảng hiện số mới, số chờ còn nguyên, quay lại vẫn hỏi', async () => withPage(async ({ page }) => {
+  await price(page, 13).focus();
+  await key(page, '5');
+  await price(page, 13).click();
+  await page.locator('.price-ask').waitFor();
+  await addFee(page);
+  await settled(page);
+  await page.keyboard.press('Escape');   // đóng khung phụ phí
+  await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"] > td:last-child').innerText === '50.800.000', null, { timeout: 3000 });
+  assert.match(await price(page, 13).innerText(), /^5\s*\?$/);
+  await price(page, 13).click();
+  await page.locator('.price-no').click();
+  assert.equal(await page.evaluate(() => document.activeElement.value), '5');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(500);
+  assert.deepEqual([await page.locator('.price-ask,.price-held,#app td input.money-input').count(), await said(page)], [0, '']);
 }));
 test('câu hỏi chuyển tháng vẽ lại cùng sổ rồi bấm Chuyển: ghi đúng ngày đã gõ', async () => withPage(async ({ page, world }) => {
   await askMonth(page);
@@ -557,10 +573,10 @@ for (const [what, change] of [['xóa chuyến', trip => { trip.deleted = true; }
     assert.equal(await total(page, 11).innerText(), '50.800.000');
   }));
 }
-test('người khác xóa chuyến lúc câu hỏi giá lạ của nó đang mở: câu báo nêu đơn giá đã gõ, không bảo nhập lại vào ô đã mất', async () => withPage(async ({ page, world }) => {
+test('người khác xóa chuyến lúc giá lạ của nó đang chờ: câu báo nêu đơn giá đã gõ, không bảo nhập lại vào ô đã mất', async () => withPage(async ({ page, world }) => {
   await price(page, 13).focus();
   await key(page, '5');
-  await page.locator('.price-ask').waitFor();
+  await page.locator('.price-held').waitFor();
   const post = page.waitForResponse('**/api/v7/trips/fees/add');
   await addFee(page);
   await post;
@@ -568,6 +584,6 @@ test('người khác xóa chuyến lúc câu hỏi giá lạ của nó đang m�
   world.version += 1;
   await settled(page);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('.price-ask,tr[data-row="trip-13"]'), null, { timeout: 3000 });
-  assert.equal(await said(page), 'Chưa lưu đơn giá "5" của chuyến DEMU0000013: dòng này không còn trong bảng đang hiện.');
+  await page.waitForFunction(() => !document.querySelector('.price-held,tr[data-row="trip-13"]'), null, { timeout: 3000 });
+  assert.equal(await said(page), 'Chưa lưu đơn giá "5" của chuyến DEMU0000013: dòng này không còn sửa được trong sổ.');
 }));
