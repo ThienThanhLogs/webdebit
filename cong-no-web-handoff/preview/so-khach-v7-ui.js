@@ -650,8 +650,8 @@
       if (number > 9223372036854775807n) throw Error('Số tiền không hợp lệ.');
       return number.toString();
     };
-    async function submit(action, fields) {
-      try { return await api.submit(action, fields); }
+    async function submit(action, fields, options) {
+      try { return await api.submit(action, fields, options); }
       catch (error) { showNotice(error.message); }
     }
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).
@@ -707,7 +707,6 @@
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = midway() || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || [...root.querySelectorAll('.info-input')].some(input => input.value.trim() && !asks.holds(input))
         || asks.wait(snapshot);   // hỏi xong thì vẽ thêm lần nữa
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }

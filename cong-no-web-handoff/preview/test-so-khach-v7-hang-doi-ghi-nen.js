@@ -10,13 +10,13 @@ const ledger = (version, trips = [], legacy_rows = [], receipts = []) => ({ stat
 // về khi test gọi waiting[i](), hold là chưa đọc sổ tới khi free(), down: lượt đọc lỗi, version, trips và legacy: sổ giả đang có.
 let free = () => {};
 afterEach(() => free());   // test đỏ giữa chừng thì lượt đọc còn giữ làm idle() của test sau chờ mãi
-function world(answers, onSnapshot) {
+function world(answers, onSnapshot, onPatched) {
   const posts = [], notices = [], waiting = [], gate = { hold: false, slow: false, down: false, version: 1, trips: [], legacy: [], waiting };
   const wait = () => new Promise(resolve => waiting.push(resolve));
   free = () => { gate.hold = gate.slow = false; waiting.splice(0).forEach(done => done()); };
   const urls = [], pauses = [];
   let keys = 0;
-  const api = create({ customerId: 7, onSnapshot, key: () => `j1-key-${keys++}`, onNotice: text => notices.push(text), pause: async ms => { pauses.push(ms); },
+  const api = create({ customerId: 7, onSnapshot, onPatched, key: () => `j1-key-${keys++}`, onNotice: text => notices.push(text), pause: async ms => { pauses.push(ms); },
     fetcher: async (url, options) => {
       if (options?.method === 'POST') {
         urls.push(url);
@@ -32,6 +32,43 @@ function world(answers, onSnapshot) {
     } });
   return { api, posts, notices, gate, urls, pauses };
 }
+
+// Màn chưa vẽ bản đọc lại (đang gõ dở ô kế): dòng người khác vừa đổi thì từ chối, dòng chỉ mình vừa sửa thì nhận, kể cả lệnh không vá được sổ
+// (patch trả null) nên bản đang giữ còn số cũ của chính mình.
+for (const [how, more] of [['ô trước lưu xong', []], ['ô sau nó bị từ chối', [() => reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' })]]])
+  for (const patch of [null, data => ({ ...data, trips: data.trips.map(row => (row.id === 1 ? { ...row, carrier: 'A' } : row)) })])
+    for (const colleague of [false, true])
+      test(`${how}, lệnh ${patch ? 'vá được' : 'không vá được'} sổ, ${colleague ? 'người khác vừa đổi dòng 2: chỉ dòng 2 bị từ chối' : 'không ai khác ghi: dòng 2 vẫn nhận'}`, async () => {
+        const w = world([() => reply(200, { version: 2 }), ...more, () => reply(200, { version: colleague ? 4 : 3 })], undefined, () => {});   // màn không vẽ lần nào
+        w.gate.trips = [{ id: 1, carrier: 'cũ' }, { id: 2, carrier: 'cũ' }];
+        await w.api.read();
+        w.gate.hold = true;
+        const send = (trip_id, field, value, fix = null) => w.api.quick('tripInfo', { trip_id, field, value }, { patch: fix, label: `ô ${field}` });
+        const first = [send(1, 'carrier', 'A', patch), ...more.map(() => send(1, 'shipper', 'S'))];
+        await tick();
+        w.gate.trips = [{ id: 1, carrier: 'A' }, { id: 2, carrier: colleague ? 'của họ' : 'cũ' }];
+        if (colleague) w.gate.version = 3;
+        free();
+        await Promise.all(first);
+        await idle();
+        const two = await send(2, 'origin', 'B');
+        assert.equal(two.status, colleague ? 'stale' : 'saved');
+      });
+for (const refusedNext of [false, true]) test(`lệnh không vá được sổ đã lưu${refusedNext ? ', ô kế bị từ chối' : ''}, không ai khác ghi, màn chưa vẽ: sửa tiếp chính dòng đó vẫn nhận`, async () => {
+  const w = world([() => reply(200, { version: 2 }), ...refusedNext ? [() => reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' })] : [], () => reply(200, { version: 3 })], undefined, () => {});
+  w.gate.trips = [{ id: 1, carrier: 'cũ' }];
+  await w.api.read();
+  w.gate.hold = true;
+  const send = (field, value) => w.api.quick('tripInfo', { trip_id: 1, field, value }, { patch: () => null, label: `ô ${field}` });
+  const first = [send('carrier', 'A'), ...refusedNext ? [send('shipper', 'S')] : []];
+  await tick();
+  w.gate.trips = [{ id: 1, carrier: 'A' }];
+  free();
+  await Promise.all(first);
+  await idle();
+  assert.equal((await send('origin', 'B')).status, 'saved');
+  assert.deepEqual(w.posts.at(-1).expected_version, 2);
+});
 
 // Lệnh bị từ chối thì sổ đọc lại, có khi cả giây. Ô chặn ở lúc đó vẫn mở và giữ số, người gõ xuống cột không nhìn gõ dính số kế tiếp
 // vào: 300.000 rồi 400.000 thành 300.000.400.000. Nên ô nào cũng nhận, gửi sau khi sổ đọc xong.
