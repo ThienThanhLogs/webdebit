@@ -1,0 +1,97 @@
+"""Bot hỏi "sổ nào" rồi người hỏi đáp ngắn: chỉ mở sổ vừa đưa ra, không mở sổ của khách hỏi trước đó (cho_chon.py, thẻ v410). Dữ liệu giả."""
+
+import json
+import unittest
+from unittest import mock
+
+import test_zalo_bot_giau_so_khach as base
+from test_zalo_bot_tools import DATA
+from zalo_bot import cho_chon, model
+from zalo_bot.cong_chon_so import BookGate
+
+OLD = {"id": 9, "name": "TUAN KIET", "status": "active", "commodity": "Chuối", "transport_mode": "CANG"}
+BOOKS = [OLD, {"id": 7, "name": "KIET", "status": "active", "commodity": "Chuối", "transport_mode": "CANG"},
+         {"id": 8, "name": "KIET", "status": "active", "commodity": "Dừa", "transport_mode": "CANG"}, {"id": 6, "name": "LAN", "status": "active", "commodity": "Dừa"}]
+FIRST = ("Tuấn Kiệt còn nợ bao nhiêu", "TUAN KIET còn nợ.\nSổ đã nói: TUAN KIET (sổ 9) · tháng 11/2026")
+ASKED = ("Kiệt còn nợ bao nhiêu", "Có 2 sổ, sổ nào?\n1. KIET (Chuối)\n2. KIET (Dừa)\n" + cho_chon.line([
+    {"khach_id": 7, "ten": "KIET (Chuối)", "mat_hang": "Chuối", "van_chuyen": "CANG"}, {"khach_id": 8, "ten": "KIET (Dừa)", "mat_hang": "Dừa", "van_chuyen": "CANG"}]))
+
+
+def debt(ident):
+    return "no_khach", {"khach_id": ident}
+
+
+class PickTest(base.Case):
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.dict(DATA, {"/api/v7/customers": {"customers": BOOKS}, "/api/v7/ledger?customer=6": DATA["/api/v7/ledger?customer=9"]})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def opened(self, question, *calls, history=(FIRST, ASKED), asker=None):
+        """Sổ nào ra số trong các lần gọi, và phiên."""
+        with mock.patch("zalo_bot.model.BookGate", lambda q, h=(), who=None: BookGate(q, h, asker)):
+            replies, held = self.hermes(question, *calls, history=history)
+        return [reply.get("khach_id") for reply in replies if "loi" not in reply and "khach_id" in reply], replies, held
+
+    def test_a_short_answer_never_opens_the_customer_asked_before(self):
+        for question in ("chuối", "chuoi", "sổ chuối", "cái đầu", "1", "đúng", "tháng này", "ừ", "cả hai"):
+            for calls in ((debt(9),), (("tim_khach", {"ten": "Tuấn Kiệt"}), debt(9)), (("tim_khach", {"ten": "TUAN KIET chuối"}), debt(9))):
+                with self.subTest(question=question, calls=calls):
+                    ids, replies, held = self.opened(question, *calls)
+                    self.assertEqual((ids, replies[-1].get("loi"), held.gate.closed_to(9)), ([], "chua_chon_so", True))
+                    self.assertIn("KIET (Dừa)", replies[-1]["goi_y"])   # model biết phải chọn trong sổ nào
+
+    def test_the_books_just_offered_open(self):
+        for question, ident in (("chuối", 7), ("dừa", 8), ("1", 7), ("cái thứ hai", 8), ("sổ 8", 8), ("đúng", 7)):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, debt(ident))[0], [ident])
+        self.assertEqual(self.opened("cả hai", debt(7), debt(8))[0], [7, 8])
+
+    def test_the_word_typed_must_fit_the_book(self):
+        """Đáp "chuối" thì sổ dừa trong hai sổ vừa đưa cũng không mở; tìm lại "Kiệt" chưa chắc cũng không khóa sổ đã chọn."""
+        self.assertEqual(self.opened("chuối", debt(8))[0], [])
+        self.assertEqual(self.opened("xoài", debt(7), debt(8))[0], [])
+        self.assertEqual(self.opened("chuối", ("tim_khach", {"ten": "Kiệt"}), debt(7))[0], [7])
+
+    def test_a_customer_named_or_numbered_now_opens(self):
+        for question, given, ident in (("Lan nợ bao nhiêu", "Lan", 6), ("thôi xem Tuấn Kiệt đi", "Tuấn Kiệt", 9), ("sổ 9", None, 9)):
+            with self.subTest(question=question):
+                calls = [("tim_khach", {"ten": given})] if given else []
+                self.assertEqual(self.opened(question, *calls, debt(ident))[0], [ident])
+
+    def test_a_question_about_many_customers_or_no_open_question_is_as_before(self):
+        self.assertEqual(self.opened("khách nào nợ nhiều nhất", debt(9))[0], [9])
+        self.assertEqual(self.opened("tháng trước thì sao", debt(9), history=(FIRST,))[0], [9])
+        self.assertEqual(self.opened("tháng trước thì sao", debt(7), history=(FIRST, ASKED, ("chuối", "KIET còn nợ.\nSổ đã nói: KIET (Chuối) (sổ 7)")))[0], [7])
+        self.assertEqual(self.opened("chuối", debt(9), history=(FIRST, ASKED, ("chuối", "")))[0], [])   # lượt hỏng: câu hỏi lại vẫn đang chờ
+
+    def test_a_group_member_does_not_answer_for_another(self):
+        an, binh = ("[An] " + ASKED[0], ASKED[1]), ("[Bình] Tuấn Kiệt nợ bao nhiêu", FIRST[1])
+        self.assertEqual(self.opened("tháng trước thì sao", debt(9), history=(binh, an), asker="Bình")[0], [9])
+        self.assertEqual(self.opened("chuối", debt(9), history=(an, binh), asker="An")[0], [])
+        self.assertEqual(self.opened("chuối", debt(7), history=(an, binh), asker="An")[0], [7])
+
+    def test_what_the_bot_offered_is_kept_with_the_turn(self):
+        """Đi hết đường của cả hai bộ trả lời: câu hỏi lại nêu sổ nào thì lượt lưu mang sổ đó, câu sau đọc lại được."""
+        search = ("tim_khach", {"ten": "Kiệt"})
+        for name, answer in self.both("Kiệt còn nợ bao nhiêu", search, said="Có 2 sổ, sổ nào: KIET (Chuối), KIET (Dừa)?"):
+            with self.subTest(name=name):
+                said = model.said_in_turn(answer)
+                self.assertEqual(sorted(item.ident for item in cho_chon.waiting([("Kiệt còn nợ bao nhiêu", said)])), [7, 8])
+                self.assertNotIn("Đang hỏi", answer.text)
+        for name, answer in self.both("Zorbax còn nợ bao nhiêu", ("tim_khach", {"ten": "Zorbax"}), said=base.AGAIN):
+            with self.subTest(name=name):   # chưa đưa sổ nào: "chuối" cũng không phải khách hỏi trước đó
+                self.assertEqual(self.opened("chuối", debt(9), history=(FIRST, ("Zorbax còn nợ bao nhiêu", model.said_in_turn(answer))))[0], [])
+        for name, answer in self.both("tổng nợ bao nhiêu", ("tong_quan", {}), said="Tổng nợ {t1.tong_no_vnd}."):
+            with self.subTest(name=name):
+                self.assertIsNone(cho_chon.waiting([("tổng nợ bao nhiêu", model.said_in_turn(answer))]))
+
+    def test_the_line_is_not_read_as_words_of_the_bot(self):
+        gate = BookGate("đúng", [ASKED])
+        self.assertNotIn(cho_chon.MARK, json.dumps(gate.history, ensure_ascii=False))
+        self.assertIn(cho_chon.MARK, model.with_history("chuối", [ASKED]))   # model vẫn thấy
+
+
+if __name__ == "__main__":
+    unittest.main()
