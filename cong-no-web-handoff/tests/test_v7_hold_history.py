@@ -59,13 +59,14 @@ class HoldHistoryTests(unittest.TestCase):
         self.assertEqual(day["missing"], {TAB: ["HOLD - NHẢ", "ETA"]})
 
     def test_typed_eta_is_kept_when_the_machine_cannot_use_it(self):
-        ship = {"ship": "TAU THU 01N", "eta": gia.serial("2027-02-20")}
+        ship = {"ship": "TAU THU 01N", "eta": gia.Shown(gia.serial("2027-02-20"), "20.2")}
         day = read({TAB: [gia.NEW_HEADER,
-                          line(container="FAKU1000001", etd=gia.serial("2027-02-01"), **ship),   # tàu dời quá 21 ngày sau ngày đóng
+                          line(container="FAKU1000001", etd=gia.Shown(gia.serial("2027-02-01"), "1.2"), **ship),   # tàu dời quá 21 ngày sau ngày đóng
                           line(container="FAKU1000002"),
-                          line(container="FAKU1000003", ship="TAU THU 02N", eta="chờ hãng báo")]})
+                          line(container="FAKU1000003", ship="TAU THU 02N", eta="chờ hãng báo"),
+                          line(container="FAKU1000004", ship="TAU THU 03N", eta=28.12)]})   # gõ "28.12" mà Sheet hiểu là số
         self.assertEqual([(row["eta"], row["eta_raw"], row["etd_raw"]) for row in day["rows"]],
-                         [("2027-02-20", "20/02/2027", "01/02/2027"), ("", "", ""), ("", "chờ hãng báo", "")])
+                         [("2027-02-20", "20.2", "1.2"), ("", "", ""), ("", "chờ hãng báo", ""), ("1900-01-27", "28.12", "")])
 
     def test_the_day_is_the_vietnam_day_and_an_empty_file_stops(self):
         tabs = {TAB: [gia.NEW_HEADER, line(container="FAKU1000001")]}

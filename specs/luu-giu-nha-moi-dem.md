@@ -18,7 +18,7 @@ Mỗi ngày (giờ VN) một file `giu-nha/YYYY-MM-DD.json.gz` trong thư mục 
 - Lưu chữ gốc, không lưu kết luận. Nghĩa người dùng đã xác nhận 27/12/2026: `HOLD - NHẢ` là đã giữ rồi nhả, `HOLD PHY + CO` nền đỏ là đang giữ. Bước đọc sau mới áp nghĩa này.
 - Ô trống là `""`; tab không có cột là `null`. Hai thứ khác nhau: một bên là không ai ghi, một bên là không biết.
 - Không lưu tên khách và giá: nối lại với sổ bằng số container và ngày đóng.
-- ETA máy đọc được có thể trống dù ô có chữ (gõ sai dạng, tàu dời quá xa ngày đóng), nên luôn lưu kèm chữ gốc.
+- ETA máy đọc được có thể trống dù ô có chữ (gõ sai dạng, tàu dời quá xa ngày đóng), hoặc ra năm 1900 khi ô là số chứ không phải ngày, nên luôn lưu kèm chữ hiện trên ô.
 - Chạy 21:30, 22:30 và 23:30; lượt sau thay file của ngày đó. Lượt sau lỗi, hoặc thiếu tab hay cột mà lượt trước có, thì giữ file của lượt trước. Đọc lỗi hay không có dòng nào thì không ghi, file cũ giữ nguyên.
 - Lỗi thì máy canh báo nhóm riêng `giunha` (chưa có check riêng thì đi chung check sao lưu): quá 26 giờ không có file mới, file hỏng, hoặc tab thiếu cột. Chưa cài thì im.
 

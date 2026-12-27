@@ -7,9 +7,9 @@ File booking chỉ có trạng thái hôm nay và bản chụp 15 phút bị ghi
 lần. Mỗi ngày (giờ VN) một file `YYYY-MM-DD.json.gz`; chạy lại trong ngày thì thay file của ngày đó, file ngày khác không đụng tới.
 
 Chỉ đọc Google Sheets, không mở DB, không suy ra đang giữ hay đã nhả: lưu chữ người ta gõ, nghĩa để bước đọc sau quyết.
-- `hold`, `eta_raw`, `etd_raw` là chữ của chính ô đó; "" là ô trống, null là tab không có cột (không biết).
+- `hold`, `eta_raw`, `etd_raw` là chữ hiện ở chính ô đó trên Sheet ("28.12", không có năm); "" là ô trống, null là tab không có cột (không biết).
 - `eta`, `etd` là ngày máy đọc được, lấy theo nhóm cùng tàu như bản chụp (`follow_ship`); "" có thể là chữ không đọc ra ngày hay tàu dời
-  quá xa ngày đóng, nên phải xem cùng hai cột chữ gốc.
+  quá xa ngày đóng, năm 1900 là ô gõ số chứ không phải ngày, nên phải xem cùng hai cột chữ gốc.
 - Chạy ba lượt mỗi tối: lượt sau lỗi, hay thiếu tab hoặc cột mà lượt trước có, thì giữ file của lượt trước và thoát mã 1.
 - Tab thiếu cột thì vẫn lưu phần đọc được, ghi vào `missing` và thoát mã 1; máy canh đọc `missing` để báo.
 - Không đọc được file, hay không có dòng nào, thì không ghi gì và thoát mã 1.
@@ -41,7 +41,7 @@ HOLD_HEADER = "HOLD - NHẢ"
 COPIED = ("container", "booking", "vessel")
 
 
-def tab_rows(tab: str, grid: list[list[str]], struck: list[int]) -> tuple[list[dict[str, Any]], list[str]]:
+def tab_rows(tab: str, grid: list[list[str]], shown: list[list[Any]], struck: list[int]) -> tuple[list[dict[str, Any]], list[str]]:
     """Dòng có số cont hoặc booking của một tab tháng, và tên các cột cần lưu mà tab không có."""
     parsed, _ = booking.parse_month_rows(tab, grid, struck)
     if not parsed:
@@ -50,7 +50,7 @@ def tab_rows(tab: str, grid: list[list[str]], struck: list[int]) -> tuple[list[d
     missing = [name for name in (HOLD_HEADER, "ETD", "ETA") if name not in header]
 
     def typed(line: int, name: str) -> str | None:
-        return None if name in missing else booking.cell_text(booking._cell(grid, line - 1, header.index(name)))
+        return None if name in missing else booking.cell_text(booking._cell(shown, line - 1, header.index(name)))
 
     rows = []
     for row in parsed:
@@ -71,11 +71,11 @@ def read_day(booking_id: str, access_token: str, now: dt.datetime,
     tabs = booking.month_tabs(booking.sheet_titles(booking_id, access_token, opener))
     if not tabs:
         raise ValueError("booking month tabs missing")
-    grids, struck, _ = booking.read_grids(booking_id, access_token, opener, tabs, booking.MONTH_RANGE)
+    grids, struck, (shown, *_) = booking.read_grids(booking_id, access_token, opener, tabs, booking.MONTH_RANGE)
     rows: list[dict[str, Any]] = []
     missing: dict[str, list[str]] = {}
-    for tab, grid, lines in zip(tabs, grids, struck, strict=True):
-        found, absent = tab_rows(tab, grid, lines)
+    for tab, grid, cells, lines in zip(tabs, grids, shown, struck, strict=True):
+        found, absent = tab_rows(tab, grid, cells, lines)
         rows += found
         if absent:
             missing[tab.strip()] = absent
