@@ -22,7 +22,6 @@ import datetime as dt
 import functools
 import os
 import signal
-import stat
 import sys
 import time
 from collections.abc import Callable
@@ -32,6 +31,7 @@ from . import (
     anh_bang,
     anh_luu,
     anh_zalo,
+    co_gi_moi,
     config,
     core,
     cuoc,
@@ -47,6 +47,7 @@ from . import (
     model,
     nhom_zalo,
     noi_wechat,
+    o_cam,
     protocol,
     state,
     tools,
@@ -110,6 +111,7 @@ class Service:
         self.listing = nhom_zalo.Listing()                             # mọi nhóm nick đang ở, lượt kênh trả gần nhất
         nhom_zalo.merge(self)
         self.noi = noi_wechat.Noi(self)                                # người nối WeChat từ web, gộp vào `users` (WECHAT-BOT-01 mục 8)
+        self.co_gi_moi = co_gi_moi.CoGiMoi(self)                       # tin "Có gì mới" sau câu trả lời (WECHAT-BOT-01 mục 11)
         self._albums: dict[tuple[str, str], list[protocol.Message]] = {}   # loạt ảnh đang gom của (cuộc, người gửi), anh_zalo
         self._images: dict[str, asyncio.Future] = {}                       # mã tin → chờ kênh trả dòng `image`
         self.album_wait = anh_zalo.ALBUM_WAIT
@@ -196,6 +198,8 @@ class Service:
                 self.names[hop_thu.file_key(True, event.thread_id)] = event.name
             return []
         if isinstance(event, protocol.Sent):
+            if self.co_gi_moi.on_sent(event):
+                return []
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
             if event.ok and event.msg_id and event.ref not in self.waiting:
                 # Mã tin bot vừa trả lời (kênh 0.5.0; không tính tin quản lý gõ trên trang): trích lại tin này là gọi thẳng bot.
@@ -368,6 +372,8 @@ class Service:
                         "latency_ms": int((now - started) * 1000), "context_turns": len(history), "replies": len(commands),
                         **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}),
                         **({"anh_bang": drawn} if drawn else {}), **group}, now)
+        if result.outcome == "answered" and complete:
+            await self.co_gi_moi.after_answer(msg)
 
     def _admin(self) -> config.User | None:
         return next((user for user in self.users.values() if user.role == "admin"), None)
@@ -402,6 +408,7 @@ class Service:
             self.writer.close()
         self.writer = writer
         self.kenh.attach(now)
+        self.co_gi_moi.on_attach()
         anh_luu.attach(self, now)   # lệnh tải ảnh gửi qua kết nối cũ: gửi lại
         try:
             while True:
@@ -458,17 +465,6 @@ class Service:
                 await asyncio.wait_for(self.stop.wait(), HEARTBEAT)
 
 
-def _clear_socket(path: os.PathLike) -> None:
-    """Socket cũ của lượt chạy trước còn sót thì xóa; file khác cùng tên thì không đụng (lỗi cấu hình)."""
-    try:
-        mode = os.lstat(path).st_mode
-    except FileNotFoundError:
-        return
-    if not stat.S_ISSOCK(mode):
-        raise config.ConfigError("socket_path_not_socket")
-    os.unlink(path)
-
-
 def make_answerer(cfg: config.Config) -> model.Answerer | None:
     """Có model trong cấu hình thì dựng vòng gọi model (cần venv có SDK và ANTHROPIC_API_KEY), không thì trả câu cố định."""
     if not cfg.model:
@@ -491,30 +487,6 @@ def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.H
                                  docs_root=cfg.docs_root, fallback=answerer, notes=answerer.notes)
 
 
-async def _serve_hermes(service: Service, path: os.PathLike | None) -> hermes_tools.ToolSocket | None:
-    """Socket công cụ sổ cho container hermes-web, chỉ khi có Hermes web và thư mục socket đã cài theo runbook."""
-    if service.hermes is None or path is None:
-        return None
-    if not os.path.isdir(os.path.dirname(path)):
-        print("zalo-bot: chưa có thư mục socket công cụ Hermes web, Hermes web không tra được sổ", file=sys.stderr)
-        return None
-    _clear_socket(path)
-    return await hermes_tools.ToolSocket(service.hermes.sessions).start(str(path))
-
-
-async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.AbstractServer | None:
-    """Socket kênh web (HOI-WEB-01), chỉ khi thư mục của nó đã được cài theo runbook (nhóm của API, setgid)."""
-    if path is None:
-        return None
-    if not os.path.isdir(os.path.dirname(path)):
-        print("zalo-bot: chưa có thư mục socket kênh web, không mở ô chat trên web", file=sys.stderr)
-        return None
-    _clear_socket(path)
-    server = await asyncio.start_unix_server(service.web.handle, path=str(path), limit=web.MAX_LINE + 1)   # dòng có ảnh kèm dài
-    os.chmod(path, 0o660)
-    return server
-
-
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
@@ -523,11 +495,11 @@ async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Cal
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
     service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
                       hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc, groups=groups, loc=loc)
-    _clear_socket(cfg.socket)
+    o_cam.clear(cfg.socket)
     server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_IMAGE_LINE + 1)   # dòng ảnh dài
     os.chmod(cfg.socket, 0o660)
-    web_server = await _serve_web(service, cfg.web_socket)
-    hermes_server = await _serve_hermes(service, cfg.hermes_socket)
+    web_server = await o_cam.serve_web(service, cfg.web_socket)
+    hermes_server = await o_cam.serve_hermes(service, cfg.hermes_socket)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, service.stop.set)

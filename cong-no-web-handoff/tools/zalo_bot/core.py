@@ -190,6 +190,14 @@ class Brain:
         ref = self._ref()
         return ref, protocol.send_image(ref, msg.thread_id, data, group=msg.group)
 
+    def note(self, thread_id: str, text: str, now: float) -> tuple[str, bytes] | None:
+        """Lệnh gửi một tin không trả lời câu nào (`co_gi_moi`), kèm mã lệnh; "sai" nhắn sau đó vẫn gắn vào câu trả lời trước nó. None: hết
+        lượt gửi trong phút này."""
+        if not self._allow(thread_id, now):
+            return None
+        ref = self._ref()
+        return ref, protocol.send(ref, thread_id, text)
+
     def room(self, thread_id: str, now: float) -> int:
         """Số tin còn gửi được vào cuộc này trong phút hiện tại (nhịp chặn 6 tin/phút)."""
         times = self._sent[thread_id]

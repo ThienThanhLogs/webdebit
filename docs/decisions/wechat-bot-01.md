@@ -19,6 +19,11 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
     - Trang `/noi-wechat.html` nay tên **Bot WeChat**: một thẻ giữa trang, mỗi lúc một bước (quét mã, xác nhận, nhắn thử) và một nút chính. Nối rồi thì là trạng thái, ba câu hỏi mẫu và hai nút Đổi WeChat, Gỡ. Chữ bỏ hết câu giải thích, trừ hai điều người dùng phải biết: quét bằng WeChat của chính mình (bot trả lời theo quyền xem sổ của login đang mở trang) và bot khác trên nick đó có thể mất kết nối.
     - Trang Người dùng (Quản trị) có cột **Bot WeChat**: nút gạt và tình trạng nối của từng người, tiền bot hôm nay, nút chép link mời nối. Người không còn vào được web mà bot còn giữ vẫn hiện để tắt. Bot không chạy thì cột ghi `—`, phần còn lại của trang vẫn dùng được.
     - Luật quyền, API, hạn mức không đổi: vẫn chỉ quản lý bật, tắt; tắt người đang nối vẫn hỏi lại.
+11. **Tin "Có gì mới"** (27/12/2026). Có bản tin mới thì mỗi người nhận một lần, thành tin riêng ngay sau câu trả lời kế tiếp của bot. Chỉ WeChat, chỉ chat riêng.
+    - Không gửi đồng loạt lúc lên bản mới: WeChat chỉ cho bot nhắn người vừa nhắn nó. Ai không hỏi bot thì không thấy bản tin.
+    - Văn phong ghi chú phát hành của sản phẩm: tên tính năng một dòng, dưới là một, hai câu ngắn bắt đầu bằng động từ và chỗ bấm. Không xưng hô, không chào. Lỗi nhỏ gộp vào một mục "Sửa lỗi"; lỗi có thể đã cho người dùng thấy số sai thì ghi riêng, kèm điều cần xem lại.
+    - Chỉ ghi điều người dùng thấy được, tối đa bốn mục, khoảng một tuần một lần; không tên khách, số tiền. Người dùng duyệt chữ từng bản trước khi gửi.
+    - Cách chạy và cách ra bản mới: [spec](../../specs/bot-wechat.md#tin-có-gì-mới).
 
 ## Rủi ro đã nêu
 
@@ -44,10 +49,13 @@ Mục 9: 25/12/2026, chat. Người dùng nói người dùng hỏi trên WeChat
 
 Mục 10: cùng ngày, người dùng xem trang và nói "ai dc dùng thì đưa vào quản trị, rồi phần onboard người dùng thì làm chuyên nghiệp hơn, UI đẹp hơn, wording lại luôn". Claude đưa hai bản phác: A cả ba bước trong một khung, mã QR bên phải; B mỗi lúc một bước; danh sách ai được dùng là một cột ở trang Người dùng trong cả hai. Người dùng chọn B ("One step at a time"). Đặt danh sách thành cột thay vì một thẻ Quản trị riêng, hai câu cảnh báo giữ lại và tên trang là cách làm do Claude đặt, là ĐỀ XUẤT.
 
+Mục 11: 27/12/2026, chat. Người dùng nêu ý tưởng: mỗi lần cập nhật thì gửi người dùng bot một tin như phần "có gì mới" trên App Store. Claude đưa hai cách gửi (A sau câu trả lời kế tiếp, B 8:00 cho người còn trong hạn nhắn), đề xuất A. Người dùng chê hai bản chữ đầu ("con guong gao, AI qua", rồi "kieu van phong chuyen nghiep giong nguoi ta ghi tren may san pham chuyen nghiep"); xem bản thứ ba, kèm câu sẽ làm theo cách A và duyệt chữ từng bản, thì trả lời "Build it". Giữ bản tin 30 ngày, chỉ gửi bản mới nhất và chỉ gửi lại khi chắc chắn chưa gửi là cách làm do Claude đặt, là ĐỀ XUẤT.
+
 ## Hiệu lực và giới hạn
 
 Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)); thư viện vẽ của mục 7 cài cùng ngày ([nhật ký](../deploys/2026-12-15-bot-wechat-anh-bang.md)); trang Nối WeChat của mục 8 chạy từ 16/12/2026 ([nhật ký](../deploys/2026-12-16-noi-wechat.md)), người đầu tiên ngoài chủ sổ tự nối qua trang và hỏi được ngày 25/12/2026 (đếm trong nhật ký bot, chỉ đọc).
 
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` (chỉ đọc) câu hỏi trên web (`kenh` là `web`) và câu WeChat từ 26/12/2026, mỗi bên mấy người; web không ai hỏi thì đề xuất xóa trang Hỏi đáp. Khi xóa: giữ `hoi-dap-chu.js` (trang Bot WeChat dùng) và socket kênh web của bộ não (trang Bot WeChat, Bot Zalo, bộ chấm dùng); nút Lời dặn cho bot chỉ có ở trang đó.
+- [ ] Kiểm lại 2027-01-10: xem `co-gi-moi.json` của bot trên `hao` (chỉ đọc, chỉ đếm) mấy người đã nhận bản tin, và hỏi người dùng có ai dùng thử tính năng nhờ bản tin không; không ai nhắc tới thì đề xuất bỏ.
 
 CÒN MỞ: nối khi chỉ có điện thoại, nâng hạn mức khi đông người, đọc ảnh người hỏi gửi, ảnh bảng trên Zalo, nhóm, báo đang gõ. Máy canh đã canh bot từ 23/12/2026 ([`CANH-BAO-01`](canh-bao-01.md#bổ-sung-23122026-bot-wechat-hỏi-đáp)).

@@ -1,0 +1,14 @@
+Có gì mới
+27/12/2026
+
+Chỉnh sửa phiếu thu
+Sửa mọi thông tin của phiếu đã lưu, kể cả số tiền. Chọn ⋯ > Chỉnh sửa.
+
+Debit note nhiều tháng
+Xuất công nợ nhiều tháng trong một file Excel.
+
+Bỏ VAT theo chuyến
+Áp dụng cho chuyến không lấy hóa đơn. Bấm chuột phải vào ô VAT > Không tính VAT chuyến này.
+
+Sửa lỗi
+Khắc phục một số lỗi khi nhập liệu ở Sổ khách.
