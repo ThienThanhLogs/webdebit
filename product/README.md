@@ -67,4 +67,4 @@ Chi tiết kỹ thuật đảo lại được thì AI tự chọn và ghi giả 
 
 `npm run check` có bước `lint:product` kiểm hồ sơ initiative (mã, bước, ngày, mục, bằng chứng, hẹn kiểm lại) và mọi dòng hẹn kiểm lại trong tài liệu. Bước này kiểm cấu trúc, không thay việc đối chiếu bằng chứng thật.
 
-Hồ sơ hiện có: [SK-001 · Hiệu quả sử dụng Sổ khách](initiatives/sk-001.md), [BCT-001 · Báo cáo tháng trả lời được hai câu hỏi](initiatives/bct-001.md).
+Hồ sơ hiện có: [SK-001 · Hiệu quả sử dụng Sổ khách](initiatives/sk-001.md), [BCT-001 · Báo cáo tháng trả lời được hai câu hỏi](initiatives/bct-001.md), [CRD-001 · Kiểm soát rủi ro công nợ và giữ, nhả chứng từ](initiatives/crd-001.md).
