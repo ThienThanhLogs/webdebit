@@ -498,7 +498,10 @@
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
+    const drawSnapshot = data => {
+      ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
+      if (!api.hasPending()) stillHeld.drawn(data);
+    };
     function drawBook(data) {
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
@@ -593,10 +596,14 @@
     // nổi, vì đó là tình trạng phải xử lý chứ không phải tin đã xong.
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
     // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
+    // Câu chuyến còn CHỜ KIỂM sau khi sửa (so-khach-v7-con-cho-kiem.js) cũng ở lại như vậy, tới khi có người kết luận chuyến.
+    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', notice: showNotice });
     function showNotice(value) {
       const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
-      const lost = api.notSaved?.() ?? '', own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
-      const message = named(lost && !own.includes(lost) ? `${own} ${lost}`.trim() : own);
+      const stay = stillHeld.stay(snapshot), lost = stay.join(' ');
+      const own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
+      const message = named([own, ...stay.filter(text => !own.includes(text))].join(' ').trim());
+      stillHeld.shown(message, own);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
@@ -607,7 +614,7 @@
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
         if (message === 'Đã lưu.') toast?.hide(); else if (!lost) { toast?.show(message); log('notice'); }
       }
-      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => api.forgetNotSaved()) && !pendingText) log('notice');
+      if (lost && toast?.keep?.(pendingText ? named(lost) : message, () => { api.forgetNotSaved(); stillHeld.forget(); }) && !pendingText) log('notice');
       paintStatus();
     }
     // Danh sách khách về sau sổ thì vẽ lại từ bản đang có, không xóa ô đang gõ dở hay dòng hỏi đang mở.
@@ -617,7 +624,7 @@
       asking: () => { const now = document.activeElement; return now && root.contains(now) ? now.closest(ASK_ROWS) : null; },
       onUnchanged: () => { paintUpdated(); },
       onPatched: data => { snapshot = data; asks.note(data); paintSoon(); },
-      onSaving: paintStatus,
+      onSaving: paintStatus, onTripEdited: stillHeld.edited,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     // Hoãn một nhịp: Tab/Enter đang dời tiêu điểm sang ô kế, vẽ sau khi tiêu điểm đã tới để giữ đúng ô đó.
     // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì

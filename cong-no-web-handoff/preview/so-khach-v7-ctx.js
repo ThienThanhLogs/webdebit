@@ -89,7 +89,7 @@ const SoKhachV7Ctx = (() => {
     // Phần tính năng: hàm cho phần khác.
     missingPrice: ['loc', 'hàm', 'held month', 'các chuyến chưa có đơn giá của cả sổ: [{ key, month, counted }], chung cho chấm việc, nhãn tạm tính và ?loc=thieu-gia'],
     setHistory: ['history', 'hàm', 'edit', 'mở hay đóng khung Lịch sử rồi vẽ lại sổ'],
-    reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
+    reviewReasonText: ['history', 'giá trị', 'core edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
     todayIso: ['offset', 'hàm', 'edit entry month paycell payedit sheet', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu cấn trừ từ sổ khác và mở hộp xác nhận; false khi là phiếu Cấn trừ thường'],
     openOffsetSource: ['offset', 'hàm', 'entry', 'hiện ô Lấy từ sổ của khung Ghi phiếu thu (menu Cấn trừ từ sổ khác…)'],

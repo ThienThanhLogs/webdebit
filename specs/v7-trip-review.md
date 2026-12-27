@@ -48,3 +48,21 @@ Theo quy trình frontend, luồng mới cần người dùng duyệt trước; n
 3. Chuyến đã loại: ô thành tiền ghi **ĐÃ LOẠI**, chữ gạch ngang, không sửa được.
 
 Đã làm sẵn trong nhánh này (chỉ hiển thị, không đổi luồng): Lịch sử hiện dòng "Kết luận CHỜ KIỂM", nội dung "Chuyến <container>: tính vào sổ/loại, không tính" và lý do ở ô "Ghi chú/lý do".
+
+## Chuyến sửa lại mà còn CHỜ KIỂM (người dùng chốt bản B 27/12/2026, thẻ v404)
+
+Vấn đề: gõ nhầm số container hay ngày thành trông như trùng thì máy chủ giữ chuyến, tiền ra khỏi nợ. Gõ lại đúng thì chuyến **vẫn** bị giữ (`edit_trip_info` chỉ xét trùng cho chuyến đang tính), mà câu báo cũ tắt ngay lúc đó: nợ thiếu tiền chuyến ấy và trên màn không câu nào nói.
+
+- Quy tắc giữ nguyên ([`NEWTRIP-01`](../docs/decisions/newtrip-01.md)): máy không tự tính lại, người bấm **Tính vào sổ**. Không có nút hay bước mới.
+- Lưu xong một lần sửa **số container** hay **ngày** mà chuyến còn CHỜ KIỂM thì một câu nêu chuyến nào, bao nhiêu tiền: `Chuyến <số container> (<ngày>) vẫn CHỜ KIỂM: <số tiền> đ chưa tính vào nợ. Bấm "chờ kiểm" ở dòng đó để tính lại.` Lần sửa làm chuyến bị giữ thì câu đó nói vì sao. Nhiều chuyến thì một câu, cộng tiền. Đi lối nào cũng vậy: gõ ở ô, chuyển tháng, Hoàn tác, Lấy theo Sheet, Thử lại sau khi mất mạng.
+- Số tiền là số sẽ thêm vào nợ khi tính vào sổ, chưa gồm VAT (ghi rõ khi chuyến có khoản chịu VAT); chưa có giá thì không nêu số.
+- Câu đứng qua mọi lần lưu sau, cạnh tin khác và câu "Chưa lưu …". Nó hết khi: có người kết luận hay xóa chuyến (cả ở máy khác, lúc sổ đọc lại), hoặc người dùng bấm × (sửa chuyến lần nữa thì báo lại). Nó hết mà cạnh nó còn tin khác thì tin đó ở lại. Tải lại trang thì câu không còn; nhãn "chờ kiểm" ở dòng và số ở "Cần xử lý" vẫn đó.
+- Không lấy con trỏ khi hiện, khi tắt, hay khi bấm × bằng chuột: số đang gõ vẫn vào đúng ô. Hộp phiếu thu đang mở thì câu thu vào bên trái hộp, không đè nút Thôi.
+- Chuyến bị giữ từ lúc dán mà chưa ai sửa container hay ngày thì như cũ, không có câu này.
+
+| Thao tác | Module | Kiểm |
+| --- | --- | --- |
+| Nhớ chuyến nào vừa sửa mà còn bị giữ, viết câu, tắt câu | `so-khach-v7-con-cho-kiem.js`; gọi từ `onTripEdited` (`so-khach-v7-api.js`), ghép tin ở `showNotice` (`so-khach-v7-ui.js`) | `test-so-khach-v7-con-cho-kiem-browser.js` |
+| Số tiền chưa tính | `heldAmount` (`so-khach-v7-model.js`) | `test-so-khach-v7-model.js` |
+
+- [ ] Kiểm lại 2027-01-25: trên `hao`, chỉ đọc, sau đợt chốt tháng 12: đếm chuyến web còn CHỜ KIỂM mà lần sửa cuối là container hay ngày, và số ngày từ lần sửa đó tới lúc kết luận; còn chuyến nằm quá 7 ngày thì câu báo chưa đủ, bàn lại với người dùng.

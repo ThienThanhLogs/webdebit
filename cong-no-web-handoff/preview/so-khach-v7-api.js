@@ -267,9 +267,10 @@
   // onRedraw: trang vẽ lại từ bản đang có mà giữ ô đang gõ; thiếu thì vẽ lại bằng onSnapshot.
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
+  // onTripEdited(lệnh, trả lời): một lệnh sửa ô chữ hay ngày của chuyến vừa lưu xong, đi lối nào cũng vậy (cả Thử lại); gọi trước khi đọc lại sổ.
   // asking (HANG-DOI-GIU-SO-01 (6)): dòng hỏi đang gửi lệnh; onSnapshot nhận lại nó để đóng, và trả true khi hoãn vẽ vì có ô đang gõ dở.
   function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {}, asking = () => null,
-    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
+    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, onTripEdited = () => {}, isBusy = () => false, pause = ms => new Promise(done => { setTimeout(done, ms); }) }) {
     let snapshot = null;
     let pending = null;
     let outcome = null;
@@ -360,7 +361,8 @@
       };
       return [cellOf({ path, intent }), ...(path === routes.feeAdd[0] ? intent.targets : path === routes.feeReplace[0] ? owner() : []).map(fee)];
     };
-    const savedNow = command => {
+    const savedNow = (command, result = null) => {
+      if (command.path === routes.tripInfo[0]) onTripEdited(command.intent, result);
       const cells = cellsOf(command);
       unsaved = unsaved.filter(item => !cells.includes(item.cell)).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
@@ -558,7 +560,7 @@
         }
         outcome = remember(sentKey, { status: 'saved', result });
         if ('expected_version' in sent.body || 'target_version' in sent.body) sent.to = versionOf(result);   // lệnh danh mục không đổi phiên bản sổ
-        savedNow({ path: sent.path, intent: sent.body });
+        savedNow({ path: sent.path, intent: sent.body }, result);
         const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
@@ -732,7 +734,7 @@
           pending = null;
           item.result = response.ok ? result : null;
           saveCell(item, run.version, result?.version);
-          savedNow(item);
+          savedNow(item, item.result);
           remember(item.key, { status: 'saved', result: item.result });
           run.index += 1;
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;

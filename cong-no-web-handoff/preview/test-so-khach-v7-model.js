@@ -1053,3 +1053,17 @@ test('Lịch sử VAT (VAT-SO-03): khoảng tháng, mức và tên khoản; các
     'Không → Trên cả chuyến · từ tháng 9/2026');
   assert.equal(cau.labelOf({ kind: 'customer_attr', after: { vat: {} } }), 'VAT');
 });
+
+test('heldAmount: tiền chuyến chờ kiểm sẽ thêm vào nợ, như _trip_amount của máy chủ', () => {
+  const trip = { month: '2026-09-01', container: 'DEMU0000013', unit_price_vnd: '3000000', other_fee_vnd: null, fee_lines: [] };
+  const vat = [{ from_month: '2026-09-01', rate_pct: 8, price: true, other: false, except: [] }];
+  assert.deepEqual(model.heldAmount(trip, []), { amountVnd: 3000000n, vat: false });
+  assert.equal(model.heldAmount({ ...trip, other_fee_vnd: '-500000' }, []).amountVnd, 2500000n, 'cước tàu là phụ phí âm');
+  assert.equal(model.heldAmount({ ...trip, unit_price_vnd: null, other_fee_vnd: '200000', is_missing_price: true }, []).amountVnd, null, 'chưa có giá thì chưa thêm gì, không phải 0');
+  assert.equal(model.heldAmount(trip, vat).vat, true);
+  assert.equal(model.heldAmount({ ...trip, vat_skip: true }, vat).vat, false, 'chuyến bỏ VAT');
+  assert.equal(model.heldAmount({ ...trip, month: '2026-08-01' }, vat).vat, false, 'tháng chưa có VAT');
+  const feeOnly = [{ ...vat[0], price: false, except: [4] }], line = { fee_type_id: 4, amount_vnd: '200000' };
+  assert.equal(model.heldAmount({ ...trip, other_fee_vnd: '200000', fee_lines: [line] }, feeOnly).vat, true, 'chỉ một loại phí chịu VAT');
+  assert.equal(model.heldAmount({ ...trip, other_fee_vnd: '200000', fee_lines: [{ ...line, fee_type_id: 5 }] }, feeOnly).vat, false);
+});
