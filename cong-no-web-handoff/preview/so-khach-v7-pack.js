@@ -8109,11 +8109,10 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
-    // SO-GON-04 (L5): Enter, ↓, ↑ lưu rồi tiêu điểm sang ô cùng cột hàng kế; Esc/Thôi về lại chính ô này.
+    // SO-GON-04 (L5): way ('enter', 'down', 'up') là phím lưu rồi đưa tiêu điểm sang hàng kế; trống là Tab hay chuột. ↓ ↑ tính là rời ô. Esc/Thôi về lại ô này.
     const goOn = way => ctx.leaveFrom(ctx.findMark(spot), way);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    // way: phím đưa con trỏ sang hàng khác ('enter', 'down', 'up'); không có là Tab hay chuột, tiêu điểm đã đi. Chỉ Enter là cố ý ghi; ↓ ↑ là rời ô.
     const save = async way => {
       if (!editing) return;
       const leaving = way !== 'enter';
@@ -8158,8 +8157,7 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }
-      else if (event.key === 'Enter') { event.preventDefault(); save('enter'); }
-      else if (ctx.arrowOf(event)) { event.preventDefault(); save(ctx.arrowOf(event)); }
+      else if (event.key === 'Enter' || ctx.arrowOf(event)) { event.preventDefault(); save(ctx.arrowOf(event) ?? 'enter'); }
     });
     // Tab hay bấm ra ngoài: lưu như ô đơn giá (SO-GON-08 (4)). Sang cửa sổ khác thì trang mất tiêu điểm chứ người dùng chưa rời ô: số gõ dở ở lại.
     input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
