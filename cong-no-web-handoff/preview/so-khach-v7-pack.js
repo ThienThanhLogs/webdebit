@@ -1620,6 +1620,9 @@ const SoKhachV7ConTro = (() => {
   const start = () => ({ at: null, kind: null, chosen: false, run: false, work: null, then: null, idle: false, rest: [] });
   /** @param {Place | null} a @param {Place | null} b */
   const same = (a, b) => a === b || (!!a && !!b && a.month === b.month && a.row === b.row && a.col === b.col);
+  /** Ô mà đứng ở đó gõ số là số vào luôn: Đơn giá và các cột phụ phí riêng. Ô Khác, ô chữ thì phải mở ra trước, gõ thẳng là mất số: không bao giờ là chỗ
+   * đang gõ dở. @param {Place} place */
+  const direct = ({ col }) => /^(price$|domestic$|fee)/.test(col);
   /** Cột giá còn dở: chỗ đang gõ dở là một ô giá, hay là ô phí mà xong hàng đó thì tới một ô giá. @param {Pick<State, 'work' | 'then'>} state */
   const pricing = ({ work, then }) => { const open = then ?? work; return open?.col === 'price' && open.row !== null; };
 
@@ -1657,7 +1660,7 @@ const SoKhachV7ConTro = (() => {
    * typed: ô vừa rời có gõ một số. Rời ô còn số gõ dở bằng cách khác thì trang gọi hai lần: như Enter ('on', typed), rồi mới đi.
    * Chỗ đang gõ dở dời đi khi: gõ một số ở chính nó, ở một ô còn trống, hay hai số liền nhau (gõ lại cả cột); bỏ sót nó bằng Enter, ↓, không gõ gì;
    * bấm vào một ô còn trống. Xem hay sửa một ô đã có số thì nó ở yên. Bỏ sót mà không còn chỗ nào trống cũng vậy: số gõ tiếp ở ô dưới là đè giá của ô đó.
-   * Gõ theo hàng (giá, Tab, phụ phí) mà xong hàng thì nó là giá kế tiếp, như Enter ngay ở ô giá, dù con trỏ đang ở ô phí của hàng dưới.
+   * Gõ theo hàng (giá, Tab, phụ phí) mà xong hàng thì nó là giá kế tiếp, như Enter ngay ở ô giá, dù con trỏ đang ở ô phí của hàng dưới. Tab tới ô Khác là xong hàng.
    * @param {State} state @param {Place} to @param {'on' | 'down' | 'up' | 'back'} how @param {KindOf} kindOf @param {Under} under @param {boolean} [typed] @returns {State} */
   function arrive(state, to, how, kindOf, under, typed = false) {
     const from = state.at || state.work?.month === to.month ? state : start();   // ra ngoài rồi vào lại ở tháng khác: quên chỗ cũ
@@ -1665,7 +1668,7 @@ const SoKhachV7ConTro = (() => {
     let { work, then, idle } = from, rest = [...from.rest];
     const inRow = (/** @type {Place} */ place) => !!then && place.row === work?.row && place.col !== 'price';   // ô phí của hàng đang gõ phí
     // Đang gõ dở cột giá thì ô phí, ô chữ không giành chỗ, gõ mấy số ở đó cũng vậy: phí lạc vào ô giá còn bị hỏi vì quá nhỏ, giá lạc vào ô phí thì ghi luôn.
-    const takes = (/** @type {Place} */ place) => place.col === 'price' || inRow(place) || !pricing({ work, then });
+    const takes = (/** @type {Place} */ place) => direct(place) && (place.col === 'price' || inRow(place) || !pricing({ work, then }));
     const take = (/** @type {Place} */ place) => {   // từ nay gõ ở đây; chỗ cũ đang gõ dở mà còn trống thì nhớ để trở lại
       if (same(work, place)) return;
       if (!inRow(place)) {
@@ -1684,9 +1687,10 @@ const SoKhachV7ConTro = (() => {
     // Vừa gõ ở chỗ đó, hay bỏ sót nó: giấy sang ô sau. Tab mà chưa gõ giá thì chưa phải bỏ sót: giá của chuyến đó còn chờ gõ.
     if (at && (took || own && (how === 'on' || how === 'down') && (then || takes(to)))) {
       const next = (/** @type {Place} */ place) => (from.kind === 'blank' ? follow(place, rest, kindOf, under) : place);
-      const across = to.row === at.row && to.col !== 'price', after = across && at.col === 'price' ? next(under(at)) : to.col === 'price' ? null : then;
-      if (after && !same(after, to)) [work, then] = across ? [to, after] : [after, null];
-      else [work, then] = [(at.col === to.col ? next(to) : to) || (took ? to : work), null];
+      const into = direct(to) ? to : under(at), across = into.row === at.row && into.col !== 'price';   // Tab tới ô Khác thì như Enter
+      const after = across && at.col === 'price' ? next(under(at)) : into.col === 'price' ? null : then;
+      if (after && !same(after, into)) [work, then] = across ? [into, after] : [after, null];
+      else [work, then] = [(at.col === into.col ? next(into) : into) || (took ? into : work), null];
     }
     if (kind === 'blank' && (!work || how === 'back') && takes(to)) take(to);
     done(work);
@@ -1732,7 +1736,7 @@ const SoKhachV7ConTro = (() => {
    * @param {State} state @param {string} month @param {string} row */
   const holds = (state, month, row) => !!state.at && [state.at, state.work].some(place => place?.month === month && place.row === row);
 
-  return { start, same, step, below, unsure, arrive, leave, pasted, away, answered, holds };
+  return { start, same, direct, step, below, unsure, arrive, leave, pasted, away, answered, holds };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ConTro;
 ;
@@ -7053,14 +7057,15 @@ globalThis.SoKhachV7AskPrice = (() => {
   // ---- phím và chuột ----
   // Trước khi tiêu điểm đổi: người dùng đi tiếp (Tab) hay sang chỗ khác, và ô sắp rời có vừa được gõ một số không. Enter và ↑ ↓ thì trang tự đưa
   // con trỏ đi (go).
-  // Xóa trắng ô, hay Ctrl+Z về như cũ, thì không tính. Gõ lại đúng số ô đang có, đang chờ hay booking gợi ý, hay Enter ở giá gợi ý, thì có.
+  // Xóa trắng ô, hay Ctrl+Z về như cũ, thì không tính. Gõ lại đúng số ô đang có, đang chờ hay booking gợi ý, hay Enter ở giá gợi ý, thì có. Sửa một ô chữ không
+  // phải là gõ một số: sửa nơi đến, Tab rồi gõ lại giá của chuyến đó là sửa một giá, chưa phải gõ lại cả cột.
   function begin(how, enter = false) {
     outside();
     const at = document.activeElement, box = at?.matches?.('input'), place = box || typing ? placeOf(at) : null;
     const given = typing ? /\d/.test(typing.value) : box && at.value.trim() !== '' && (at.value !== at.defaultValue
       || place?.col === 'price' && (typed.has(at) || enter && kindOf(place) === 'blank'));
     gesture = how;
-    left = given ? place : null;
+    left = given && place && Move.direct(place) ? place : null;
   }
   // Vừa bấm ra ngoài bảng: con trỏ không ở ô nào nữa, số gõ dở tính như đã Enter. Xem lại ở phím hay cú bấm kế tiếp vì ô vừa lưu thay luôn ô nhập,
   // trình duyệt không báo rời ô ấy.

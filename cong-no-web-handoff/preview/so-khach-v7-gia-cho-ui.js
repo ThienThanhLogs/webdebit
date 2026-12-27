@@ -324,14 +324,15 @@
   // ---- phím và chuột ----
   // Trước khi tiêu điểm đổi: người dùng đi tiếp (Tab) hay sang chỗ khác, và ô sắp rời có vừa được gõ một số không. Enter và ↑ ↓ thì trang tự đưa
   // con trỏ đi (go).
-  // Xóa trắng ô, hay Ctrl+Z về như cũ, thì không tính. Gõ lại đúng số ô đang có, đang chờ hay booking gợi ý, hay Enter ở giá gợi ý, thì có.
+  // Xóa trắng ô, hay Ctrl+Z về như cũ, thì không tính. Gõ lại đúng số ô đang có, đang chờ hay booking gợi ý, hay Enter ở giá gợi ý, thì có. Sửa một ô chữ không
+  // phải là gõ một số: sửa nơi đến, Tab rồi gõ lại giá của chuyến đó là sửa một giá, chưa phải gõ lại cả cột.
   function begin(how, enter = false) {
     outside();
     const at = document.activeElement, box = at?.matches?.('input'), place = box || typing ? placeOf(at) : null;
     const given = typing ? /\d/.test(typing.value) : box && at.value.trim() !== '' && (at.value !== at.defaultValue
       || place?.col === 'price' && (typed.has(at) || enter && kindOf(place) === 'blank'));
     gesture = how;
-    left = given ? place : null;
+    left = given && place && Move.direct(place) ? place : null;
   }
   // Vừa bấm ra ngoài bảng: con trỏ không ở ô nào nữa, số gõ dở tính như đã Enter. Xem lại ở phím hay cú bấm kế tiếp vì ô vừa lưu thay luôn ô nhập,
   // trình duyệt không báo rời ô ấy.

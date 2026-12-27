@@ -1266,12 +1266,13 @@ test('lọc Ghi chú: Enter ở chuyến có ghi chú cuối cùng tới ô dừ
 }));
 
 // Người gõ nhìn giấy, không nhìn màn: trả lời xong một giá chờ thì số kế tiếp trên giấy phải vào đúng chuyến của nó, dù đã đi đường nào tới ô chờ.
-// Bước là số: bấm ô giá của chuyến đó; 'đếm': bấm nút "n giá chưa ghi"; 'ra ngoài': bấm ra ngoài bảng; 'dán rồi thôi': dán hai giá ở chuyến 12
-// rồi Esc ở khung xem lại; còn lại là phím.
+// Bước là số: bấm ô giá của chuyến đó; [số, cột]: bấm ô chữ của chuyến đó; 'đếm': bấm nút "n giá chưa ghi"; 'ra ngoài': bấm ra ngoài bảng; 'dán rồi thôi':
+// dán hai giá ở chuyến 12 rồi Esc ở khung xem lại; còn lại là phím.
 const yes = ['ArrowRight', 'Enter'];
 const steps = async (page, list) => {
   for (const step of list) {
     if (typeof step === 'number') await price(page, step).click();
+    else if (Array.isArray(step)) await page.locator(`.info-edit[data-id="${step[0]}"][data-field="${step[1]}"]`).click();
     else if (step === 'đếm') await page.locator('.odd-count').click();
     else if (step === 'ra ngoài') { await page.mouse.click(4, 4); await page.waitForFunction(() => document.activeElement === document.body); }
     else if (step === 'dán rồi thôi') { await drop(page, 12, '66000000\n67000000'); await type(page, 'Escape'); }
@@ -1318,6 +1319,42 @@ test('đi đường nào tới giá chờ thì trả lời xong con trỏ cũng 
     await settled(page);
     assert.deepEqual(inBook(world), want, name);
   }, world => { six(world); for (const row of world.trips) row.cell_notes = {}; });
+});
+
+// Ô Khác và ô chữ không nhận số gõ thẳng. Trả lời xong mà con trỏ về đó thì giá gõ tiếp mất, Enter mở khung phụ phí nên giá sau nữa thành phụ phí. Sửa chữ mà tính
+// là gõ một số thì sửa nơi đến, Tab, gõ lại giá là "hai số liền nhau": con trỏ về chuyến dưới, giá gõ tiếp đè giá đã có của nó, không ai hỏi.
+test('ghé ô Khác (gõ phụ phí trong khung hay không), xem hay sửa một ô chữ, rồi trả lời giá chờ ở trên: con trỏ về ô của số kế tiếp trên giấy, số gõ tiếp vào đúng đó', async () => {
+  const start = ['7200000', 'Enter', '74000000'], box = ['Enter', '300000', 'Enter', 'Escape'], all = [...start, 'Enter', '75000000', 'Enter', '76000000', 'Enter', '77000000', 'Enter', '78000000'];
+  const ways = {
+    'chỉ có cột Khác': {
+      'giá, Tab, phụ phí trong khung': [[...start, 'Tab', ...box, 11, ...yes], 'trip-13 giá'],
+      'giá, Tab, phụ phí trong khung, trả lời bằng cách gõ lại': [[...start, 'Tab', ...box, 11, '72000000', 'Enter'], 'trip-13 giá'],
+      'giá, Tab rồi thôi': [[...start, 'Tab', 11, ...yes], 'trip-13 giá'],
+      'giá, Tab, ↓': [[...start, 'Tab', 'ArrowDown', 11, ...yes], 'trip-13 giá'],
+      'Tab ngay từ giá lạ, phụ phí trong khung, ⇧Tab về trả lời': [['7200000', 'Tab', ...box, 'Shift+Tab', ...yes], 'trip-12 giá'],
+      'chuyến cuối, phụ phí trong khung': [[...all, 'Tab', ...box, 11, ...yes], 'ô dừng'],
+      'sửa nơi đến, Tab, gõ lại giá của chuyến đó': [[...start, 'Enter', '75000000', 'Enter', [12, 'destination'], 'C', 'Tab', '74500000', 'Enter', 11, ...yes], 'trip-14 giá'],
+      'hết chuyến, xem ô hãng tàu còn trống': [[...all, 'Enter', [12, 'carrier'], 'Escape', 11, ...yes], 'ô dừng'],
+    },
+    'hai cột phí riêng': {
+      'giá, hai phí, rồi phụ phí trong khung': [[...start, 'Tab', '300000', 'Tab', '400000', 'Tab', ...box, 11, ...yes], 'trip-13 giá'],
+      'giá, Tab, xem ô hãng tàu còn trống': [[...start, 'Tab', [12, 'carrier'], 'Escape', 11, ...yes], 'trip-12 phí 1'],
+      'giá, Tab, sửa nơi đến': [[...start, 'Tab', [12, 'destination'], 'C', 'Enter', 11, ...yes], 'trip-12 phí 1'],
+    },
+  };
+  for (const [kind, list] of Object.entries(ways)) for (const [name, [keys, back]] of Object.entries(list)) await withPage(async ({ page, world }) => {
+    await price(page, 11).focus();
+    await steps(page, keys);
+    assert.equal(await at(page), back, `${kind}: ${name}`);
+    await settled(page);
+    const want = inBook(world), fees = () => [11, 12, 13].map(id => feesOf(world, id)), lines = fees();
+    if (back.endsWith('giá')) want[Number(back.match(/\d+/)[0]) - 11] = '61000000';
+    else if (back !== 'ô dừng') lines[Number(back.match(/\d+/)[0]) - 11].push([1, '61000000']);
+    await type(page, '61000000', 'Enter');
+    await settled(page);
+    assert.deepEqual([inBook(world), fees()], [want, lines], `${kind}: ${name}`);
+    assert.equal(await footSays(page), back === 'ô dừng' ? 'Hết chuyến · chưa ghi 61.000.000' : '', `${kind}: ${name}`);
+  }, world => { (kind === 'hai cột phí riêng' ? twoFees : six)(world); for (const row of world.trips) row.carrier = ''; });
 });
 
 test('đang gõ phụ phí mà quay lại trả lời giá: gõ rồi xóa thì con trỏ về đúng ô phí đó, không xuống một hàng; ⇧Tab hai lần cũng vậy', async () => {
