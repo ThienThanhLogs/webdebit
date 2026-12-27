@@ -866,8 +866,10 @@ CÒN MỞ: dòng cuối bảng. Muốn nhớ tháng mà không nhầm khách th�
 **Bổ sung 27/12/2026, hai chỗ bộ kiểm số không thấy số bịa** (thẻ v389, v408; luật "số phải có nguồn" giữ nguyên):
 
 - Số đứng ngay sau dấu nháy đơn, dấu gạch dưới, dấu ba chấm (cả cụm số tiền nằm trong nháy) hay dính liền sau chữ (`nợ900 triệu`, chữ VND viết liền trước số) nay được kiểm như
-  số thường. Số dính sau chữ là tiền hay mã thì xét chữ đứng TRƯỚC: chữ có dấu, chữ Hán, chữ nói về tiền là lời văn nên số bị kiểm khi có đơn vị, dấu nhóm hoặc từ 4 chữ số; còn lại là
-  mã ("T10", "KH402", số cont), chỉ kiểm khi có dấu nhóm. Chữ đứng sau không đủ để xét: bỏ dấu thì "Đồng Nai", "đóng hàng", "ngân hàng" giống "đồng", "ngàn" (phiên review riêng chỉ ra).
+  số thường. Số dính sau chữ là tiền hay mã thì xét chữ đứng TRƯỚC: chữ nói về tiền ("nợ", "hạn", "phí"…) thì kiểm khi có đơn vị, dấu nhóm hoặc từ 4 chữ số; chữ có dấu hay chữ Hán
+  khác thì kiểm khi có đơn vị hoặc dấu nhóm; còn lại là mã ("T10", "KH402", số cont), chỉ kiểm khi có dấu nhóm, hoặc mã chữ thường kèm "triệu", "tỷ". Chữ đứng sau không đủ để xét: bỏ
+  dấu thì "Đồng Nai", "đóng hàng", "ngân hàng" giống "đồng", "ngàn".
+- Dấu cách sau số dính liền chữ không nối số đó với số sau: "hth907 500tr" là mã hth907 và 500 triệu, không phải 907,5 triệu. Phiếu thu nháp cũng đọc số tiền người hỏi gõ bằng bộ này.
 - Điểm khớp tên của `tim_khach` (`score`) không còn là "số có trong sổ" (`loai_truong.NOT_FIGURES`): trước đó có điểm khớp 50 thì "còn nợ 50" đi qua.
 - Chạy lại chỉ đọc trên `hao`, 1.616 câu còn lưu (1.202 là bản nháp Hermes): ý đầu không làm câu nào có thêm hay mất số bị soi, nên chưa thấy lỗi đó xảy ra thật và không câu cũ
   nào bị chặn oan vì nó. Ý điểm khớp tên chỉ có test, chưa đo trên câu cũ.

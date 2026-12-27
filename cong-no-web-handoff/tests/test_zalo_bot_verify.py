@@ -385,6 +385,7 @@ class AuditProbeTests(unittest.TestCase):
                 ("Khách A nợ-555 triệu", "unknown_amount"),
                 ("Khách A, sổ A-555 triệu", "unknown_amount"),
                 ("Khách A nợ…555.000.000 đ", "unknown_amount"),
+                ("còn nợ 900… khách A trả đủ", "unknown_number"),
                 ("Khách A nợ _555.000.000 đ_", "unknown_amount")):
             with self.subTest(draft=draft):
                 self.assertIn(code, codes(draft, PROBE))
@@ -398,6 +399,7 @@ class AuditProbeTests(unittest.TestCase):
         for draft in ("Cont ABCU1234567 đã về", "Xe chạy T10, T11", "Chuyến T10 tỉ lệ trễ thấp", "Sổ A2 trả đủ", "Kho B5 Đồng Nai",
                       "Khách KH402 đang có hàng", "Cont XYZU7654321 Đồng Nai, đã giao", "Chưa thấy cont XYZU7654321 đóng ngày 3/10", "HTH1234 đồng ý trả", "KH402 đông khách",
                       "T10 ngân hàng báo có", "booking BK1234567 đóng hàng", "Cont XYZU7654321 dong hang", "XYZU7654321 đ.Nguyễn Huệ", "HTH908 k thấy", "hth1234 dong y",
+                      "t10 ngân hàng báo có", "HĐ1234 đã ký", "booking THU12345 đã về", "sổ402 đồng nai", "khách907 k trả", "没有找到柜号XYZU7654321", "客户HTH1234欠款",
                       "Khách KH402 trả đủ"):
             with self.subTest(draft=draft):
                 self.assertEqual(codes(draft, PROBE), [])
@@ -414,6 +416,14 @@ class AuditProbeTests(unittest.TestCase):
                 self.assertEqual(verify.check_text(f"Không có sổ {quote}.", [], PROBE, ["907 nhãn"]), [])
                 self.assertTrue(verify.check_text(f"Không có sổ {quote}, còn nợ 5 triệu.", [], PROBE, ["907 nhãn"]))
         self.assertTrue(verify.check_text("Không có sổ '908 nhãn'.", [], PROBE, ["907 nhãn"]))
+
+    def test_a_code_before_an_amount_is_not_part_of_it(self):
+        """"hth907 500tr" là mã hth907 rồi 500 triệu: gộp thành 907,5 triệu thì phiếu thu nháp nhận sai số tiền."""
+        for question, amount in (("ghi phiếu thu hth907 500tr", 500_000_000), ("HTH907 500tr", 500_000_000), ("hth907 500 triệu", 500_000_000),
+                                 ("khách907 500.000", 500_000), ("sổ907 500.000 đ", 500_000), ("hth907 500 000 đ", 500_000), ("thu907 500tr", 500_000_000),
+                                 ("hth907 1.500.000", 1_500_000)):
+            with self.subTest(question=question):
+                self.assertEqual(verify.typed_amounts(question), {amount})
 
     def test_the_match_score_of_a_name_search_is_not_a_figure(self):
         """`tim_khach` trả điểm khớp tên (`score`): số của máy, không phải số trong sổ."""

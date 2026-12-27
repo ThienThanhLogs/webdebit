@@ -89,6 +89,7 @@ DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
 MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|thieu|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
                           r"toi|den|xap xi)\W*$")
 GLUED_WORDS = {"han", "phi", "gia", "cuoc", "lai"}   # thêm cho `_glued_amount`: "qua han555k", "phi50k" gõ không dấu
+HAN = "\u2e80"   # từ đây trở đi là chữ Hán, Nhật, Hàn
 QUOTED = (re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]'), re.compile(r"(?<![^\W_])['‘’]([^'‘’\n]{1,80})['’](?![^\W_])"))
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
@@ -381,7 +382,7 @@ def _echoes(text: str, low: str, fold: str, unclear: Iterable[str]) -> list[tupl
 
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:
     """Chữ thường, chữ số ASCII; thay phần bot vừa điền và các ngày, giờ bằng khoảng trắng cùng độ dài."""
-    text = text.replace("…", " ")   # NFKC tách thành ba dấu chấm
+    text = text.replace("…", ";")   # NFKC tách thành ba dấu chấm; để cách thì "900… khách" thành "900 khách"
     chars = [unicodedata.normalize("NFKC", ch).lower() if len(unicodedata.normalize("NFKC", ch)) == 1 else "_" for ch in text]
     for start, end in spans:
         chars[start:end] = " " * (end - start)
@@ -407,17 +408,23 @@ class _Number:
 
 def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
     """Số dính liền sau chữ là số tiền ("nợ555 triệu", "VND555.000") hay chỉ là chữ số của một mã ("T10", "HTH1234", số cont). Xét chữ đứng trước, vì chữ
-    đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ có dấu, chữ Hán, hay chữ nói về tiền thì là lời văn; còn lại là mã, chỉ tính khi số có dấu nhóm."""
-    start = match.start()
-    while start and low[start - 1].isalpha():
+    đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ về tiền thì là tiền; chữ có dấu, chữ Hán thì cần đơn vị hay dấu nhóm; còn lại là mã, chỉ tính khi có dấu nhóm."""
+    start, han = match.start(), low[match.start() - 1] >= HAN
+    while start and low[start - 1].isalpha() and (low[start - 1] >= HAN) == han:   # "柜号ABCU": chữ đứng trước là ABCU
         start -= 1
-    word, plain, sep, unit = text[start:match.start()], fold[start:match.start()], match.group(3), match.group(4)
+    word, plain, number, sep, unit = text[start:match.start()], fold[start:match.start()], match.group(2), match.group(3), match.group(4)
+    if sep == " " and number.split(" ")[1] != "000":   # "hth907 500tr": mã rồi mới tới tiền; "nợ555 000 000" thì là một số
+        return False
     if plain.endswith("vnd"):
         return True
-    unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None)
-    if not word.isascii() or plain in GLUED_WORDS or MONEY_BEFORE.search(plain):
-        return bool(sep) or unit_said or len(match.group(2)) >= 4 or (unit is None and CURRENCY.match(low, match.end()) is not None)
-    return sep in tuple(".,'’") or (unit_said and unit not in ("k", "m", "b") and not word.isupper())
+    money = plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
+    end = match.end()
+    unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None) and (money or unit not in ("k", "m", "b"))
+    if money and not (word.isascii() and word.isupper()):   # "THU12345" là booking
+        return bool(sep) or unit_said or len(number) >= 4 or (unit is None and CURRENCY.match(low, end) is not None)
+    if not word.isascii():
+        return bool(sep) or unit_said or (unit is None and not low[end:end + 1].isspace() and CURRENCY.match(low, end) is not None)
+    return sep in tuple(".,'’") or (unit_said and not word.isupper())
 
 
 def _numbers(text: str, low: str, fold: str) -> list[_Number]:
