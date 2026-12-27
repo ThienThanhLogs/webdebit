@@ -21,7 +21,7 @@ _ASKING = (
     "như thế nào", "thế nào", "ra sao", "làm sao", "vì sao", "tại sao", "sao", "so sánh", "so với", "thay đổi", "tăng", "giảm", "tình hình", "tình trạng", "kiểm tra", "cụ thể", "chi tiết",
     "hỏi", "tính", "tìm", "báo", "gửi", "in", "mở", "ghi", "sửa", "gì", "ở", "đâu", "khi", "lúc", "bao giờ", "được", "không", "nhỉ", "ơi", "hay", "hoặc", "thì", "mà", "để", "giá", "bảng giá",
     "phiếu", "chuyến", "container", "booking", "debit", "debit note", "note", "số", "dư", "đầu kỳ", "cuối kỳ", "phát sinh", "sẽ", "vẫn", "cũng", "lại", "này", "kia", "về", "từ", "đến", "tới", "trong", "theo",
-    "bên", "phí", "phụ phí", "cước", "đợt", "kỳ", "quý", "hẹn", "hứa", "ai", "người", "phụ trách", "thanh toán", "cập nhật", "lần cuối", "nay", "giúp mình", "giùm mình", "dùm mình", "tuổi nợ", *sorted(chon_so.ASIDE - {"a", "do"}))
+    "bên", "phí", "phụ phí", "cước", "đợt", "kỳ", "quý", "hẹn", "hứa", "ai", "người", "phụ trách", "thanh toán", "chuyển khoản", "chuyển", "đóng", "thiếu", "check", "lịch sử", "đối chiếu", "cập nhật", "lần cuối", "nay", "giúp mình", "giùm mình", "dùm mình", "tuổi nợ", *sorted(chon_so.ASIDE - {"a", "do"}))
 # Lời hỏi mà bỏ dấu thì hay là tên người: Minh, Gia, Quy, Trọng, Lai... Gõ thiếu dấu trong câu có dấu thì là tên.
 _NAMES = frozenset({"minh", "gia", "quy", "ky", "trong", "tinh", "thi", "du", "lai", "tu", "cung", "tra", "nha", "hua", "ma", "de", "luc", "sao", "ban", "bao", "phi", "toi", "dau", "ai", "van", "khi", "in"})
 # Các chữ của `chon_so.COMMON` khi gõ đủ dấu. Gõ dấu khác thì là tên: "bảo", "hòa", "thắng".

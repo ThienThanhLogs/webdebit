@@ -50,11 +50,21 @@ class PickTest(base.Case):
         self.assertEqual(self.opened("cả hai", debt(7), debt(8))[0], [7, 8])
 
     def test_the_word_typed_must_fit_the_book(self):
-        """Đáp "chuối" thì sổ dừa trong hai sổ vừa đưa cũng không mở; tìm lại "Kiệt" chưa chắc cũng không khóa sổ đã chọn."""
+        """Đáp "chuối" thì sổ dừa trong hai sổ vừa đưa cũng không mở."""
         self.assertEqual(self.opened("chuối", debt(8))[0], [])
         self.assertEqual(self.opened("xoài", debt(7), debt(8))[0], [])
-        self.assertEqual(self.opened("chuối", ("tim_khach", {"ten": "Kiệt"}), debt(7))[0], [7])
+        self.assertEqual(self.opened("không phải chuối", debt(8))[0], [8])
+        self.assertEqual(self.opened("bỏ qua cái đó, nợ bao nhiêu", debt(7), debt(8))[0], [7, 8])   # "bỏ" không phải hàng bộ
 
+    def test_waiting_for_a_choice_never_opens_a_book_the_gate_would_close(self):
+        """Tìm lại mà vẫn chưa chắc sổ nào thì hỏi lại, người hỏi đáp gì cũng vậy (phiên review PR 1203, vòng 4)."""
+        again = ("tim_khach", {"ten": "Kiệt"})
+        for question in ("tháng trước thì sao", "nợ bao nhiêu", "không phải sổ đó", "Kiệt nợ bao nhiêu", "ừ", "cả hai", "1", "thôi", "xem giúp"):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, again, debt(7), debt(8), debt(9))[0], [])
+        both = [("Kiệt nợ bao nhiêu", "TUAN KIET hay LAN?\n" + cho_chon.line([{"khach_id": 9, "ten": "TUAN KIET", "mat_hang": "Chuối", "van_chuyen": "CANG"},
+                                                                              {"khach_id": 6, "ten": "LAN", "mat_hang": "Dừa", "van_chuyen": ""}]))]
+        self.assertEqual(self.opened("Kiệt chuối còn nợ bao nhiêu", ("tim_khach", {"ten": "Kiệt chuối"}), debt(9), debt(7), history=both)[0], [])   # có cả KIET (Chuối) ngoài các sổ vừa đưa: chưa rõ, hỏi lại
     def offered(self, *books):
         return [FIRST, (ASKED[0], "Có 2 sổ, sổ nào?\n" + cho_chon.line([{"khach_id": ident, "ten": name, "mat_hang": goods, "van_chuyen": mode} for ident, name, goods, mode in books]))]
 
@@ -128,11 +138,16 @@ class PickTest(base.Case):
         for question in ("Kiệt nợ bao nhiêu", "Kiệt tháng trước nợ bao nhiêu", "nợ của kiệt"):
             with self.subTest(question=question):
                 self.assertEqual(self.opened(question, again, debt(7), debt(8))[0], [])
-        self.assertEqual(self.opened("Kiệt chuối nợ bao nhiêu", again, debt(8), debt(7))[0], [7])
+        self.assertEqual(self.opened("Kiệt chuối nợ bao nhiêu", debt(8), debt(7))[0], [7])
         one = [("Tuấn nợ bao nhiêu", "Có phải sổ TUAN KIET không?\n" + cho_chon.line([{"khach_id": 9, "ten": "TUAN KIET", "mat_hang": "Chuối", "van_chuyen": "CANG"}]))]
         for question, calls in (("không, Tuấn cơ", (("tim_khach", {"ten": "Tuấn"}),)), ("không", ()), ("không phải", ()), ("ko", ())):
             with self.subTest(question=question):
                 self.assertEqual(self.opened(question, *calls, debt(9), history=one)[0], [])
+
+    def test_yes_opens_the_book_the_bot_named_when_the_saved_line_has_none(self):
+        """Dòng lưu không có sổ nào mà câu hỏi lại có nêu một sổ: đáp "đúng" vẫn mở đúng sổ đó, không mở sổ khác."""
+        history = [("Lan nợ bao nhiêu", "Có phải sổ LAN không?\n" + cho_chon.line([]))]
+        self.assertEqual(self.opened("đúng", ("tim_khach", {"ten": "Lan"}), debt(6), debt(9), history=history)[0], [6])
 
     def test_all_of_them_is_not_the_road_book(self):
         """ "toàn bộ" là cả hai sổ, không phải hàng đi bộ."""

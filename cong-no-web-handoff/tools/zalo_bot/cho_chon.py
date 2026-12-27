@@ -20,6 +20,7 @@ NOTE = (f"Lượt cuối có dòng \"{MARK}\" nghĩa là bot còn chờ người
         "hỏi trước đó. Chưa rõ sổ nào thì hỏi lại.")
 _ITEM = re.compile(r"(?P<ten>.+) \(sổ (?P<id>\d+)\)(?: · (?P<hang>[^·]*) ·(?P<di>[^·]*))?")   # phần cuối trống khi sổ chưa ghi cảng/bộ
 ALL_OF_THEM = re.compile(r"\bto[àa]n\s+b[ộo]\b|\bbỏ\b")   # "toàn bộ", "bỏ": không phải hàng đi bộ
+NOT_THIS = re.compile(r"\b(?:không|khong|ko|k)\s+(?:phải|phai)\b")
 REFUSED = re.compile(r"\s*(?:không|khong|ko|k|sai)(?:\s+(?:phải|phai|đúng|dung))?\s*(?:[,.!;]|$)")
 QUOTED = re.compile(r'["“”][^"“”]*["“”]')
 _SAID = re.compile(r"Sổ đã nói: .+ \(sổ (\d+)\)")
@@ -53,12 +54,13 @@ def fitting(choices: list[Choice], kinds: set[str]) -> set[int]:
     return {item.ident for item in whole or fits}
 
 
-def picked(choices: list[Choice], question: str) -> tuple[set[str], set[int]]:
-    """(mặt hàng, cảng/bộ người hỏi vừa gõ, mã các sổ vừa đưa ra còn hợp). Bot chỉ nêu một sổ mà người hỏi đáp "không" thì không sổ nào."""
+def picked(choices: list[Choice], question: str) -> set[int]:
+    """Mã các sổ vừa đưa ra còn hợp với câu vừa gõ. Bot chỉ nêu một sổ mà người hỏi đáp "không" thì không sổ nào; "không phải chuối" thì chưa rõ chọn sổ nào
+    trong các sổ còn lại nên không lọc."""
     raw = unicodedata.normalize("NFC", question.lower())
-    kinds = chon_so._kinds(chon_so.tokens(ALL_OF_THEM.sub(" ", raw)))
-    refused = len([item for item in choices if item.name]) == 1 and REFUSED.match(raw) is not None
-    return kinds, set() if refused else fitting(choices, kinds)
+    if len([item for item in choices if item.name]) == 1 and REFUSED.match(raw):
+        return set()
+    return fitting(choices, set() if NOT_THIS.search(raw) else chon_so._kinds(chon_so.tokens(ALL_OF_THEM.sub(" ", raw))))
 
 
 def line(rows: list[dict]) -> str:
