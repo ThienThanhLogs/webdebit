@@ -405,12 +405,6 @@ class _Number:
     negative: bool
 
 
-def about_money(word: str) -> bool:
-    """Chữ dính liền trước số là chữ nói về tiền ("nợ", "thu", "VND"), không phải mã ("hth", "khách")."""
-    plain = "".join(map(_fold_char, word))
-    return plain.endswith("vnd") or plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
-
-
 def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
     """Số dính liền sau chữ là số tiền ("nợ555 triệu", "VND555.000") hay chỉ là chữ số của một mã ("T10", "HTH1234", số cont). Xét chữ đứng trước, vì chữ
     đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ về tiền thì là tiền; chữ có dấu, chữ Hán thì cần đơn vị hay dấu nhóm; còn lại là mã, chỉ tính khi có dấu nhóm."""
@@ -422,7 +416,7 @@ def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
         return False
     if plain.endswith("vnd"):
         return True
-    money = about_money(word)
+    money = plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
     end = match.end()
     unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None) and (money or unit not in ("k", "m", "b"))
     if money and not (word.isascii() and word.isupper()):   # "THU12345" là booking
@@ -432,12 +426,12 @@ def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
     return sep in tuple(".,'’") or (unit_said and not word.isupper())
 
 
-def _numbers(text: str, low: str, fold: str) -> list[_Number]:
-    """`text`: chữ gốc, còn chữ hoa; cùng độ dài với `low`, `fold`."""
+def _numbers(text: str, low: str, fold: str, glued: bool = True) -> list[_Number]:
+    """`text`: chữ gốc, còn chữ hoa; cùng độ dài với `low`, `fold`. `glued` False: bỏ mọi số dính liền sau chữ."""
     found, at = [], 0
     while (match := NUMBER.search(fold, at)) is not None:
         at = match.end()
-        if match.start() and low[match.start() - 1].isalpha() and not _glued_amount(text, low, fold, match):
+        if match.start() and low[match.start() - 1].isalpha() and not (glued and _glued_amount(text, low, fold, match)):
             at = match.start() + len(re.split(r"\D", match.group(2))[0])   # "KH402 555.000.000": bỏ 402, vẫn xét số sau
             continue
         sign, raw, sep, unit_word, tail = match.group(1), match.group(2), match.group(3), match.group(4), match.group(5)
@@ -569,14 +563,14 @@ def result_money(results: Iterable[object]) -> set[int]:
     return _collect(list(results))[0]
 
 
-def amounts(text: str) -> list[_Number]:
+def amounts(text: str, *, glued: bool = True) -> list[_Number]:
     """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền; `typed_amounts`: giá trị của chúng."""
     low = _masked(text, [])
-    return [item for item in _numbers(text, low, "".join(map(_fold_char, low))) if item.currency or item.grouped]
+    return [item for item in _numbers(text, low, "".join(map(_fold_char, low)), glued) if item.currency or item.grouped]
 
 
-def typed_amounts(text: str) -> set[int]:
-    return {int(item.value) for item in amounts(text) if item.value == item.value.to_integral_value()}
+def typed_amounts(text: str, *, glued: bool = True) -> set[int]:
+    return {int(item.value) for item in amounts(text, glued=glued) if item.value == item.value.to_integral_value()}
 
 
 def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object], unclear: Iterable[str] = ()) -> list[Problem]:
