@@ -863,6 +863,18 @@ bot hỏi lại sổ nào cũng là đã đáp. Phần nhắc lại mã người
 
 CÒN MỞ: dòng cuối bảng. Muốn nhớ tháng mà không nhầm khách thì bot phải ghi lại đang hỏi gì và đã đưa ra những sổ nào, không đoán lại từ chữ của lượt trước.
 
+**Bổ sung 27/12/2026, hai chỗ bộ kiểm số không thấy số bịa** (thẻ v389, v408; luật "số phải có nguồn" giữ nguyên):
+
+- Số đứng ngay sau dấu nháy đơn, dấu gạch dưới, dấu ba chấm (cả cụm số tiền nằm trong nháy) hay dính liền sau chữ (`nợ900 triệu`, chữ VND viết liền trước số) nay được kiểm như
+  số thường. Số dính sau chữ là tiền hay mã thì xét chữ đứng TRƯỚC: chữ nói về tiền ("nợ", "hạn", "phí"…) thì kiểm khi có đơn vị, dấu nhóm hoặc từ 4 chữ số; chữ có dấu hay chữ Hán
+  khác thì kiểm khi có đơn vị hoặc dấu nhóm; còn lại là mã ("T10", "KH402", số cont), chỉ kiểm khi có dấu nhóm, hoặc mã chữ thường kèm "triệu", "tỷ". Chữ đứng sau không đủ để xét: bỏ
+  dấu thì "Đồng Nai", "đóng hàng", "ngân hàng" giống "đồng", "ngàn".
+- Số dính liền sau chữ chỉ được thấy khi kiểm câu trả lời, nơi thấy số là để chặn. Phiếu thu nháp đọc số người hỏi gõ bằng cùng bộ đọc nhưng bỏ các số đó (`glued=False`), vì ở đó
+  thấy một số là cho phép soạn phiếu với số đó. Mã khách đứng trước cách một dấu cách ("hth907 500tr") thì không gộp vào số tiền ở cả hai nơi.
+- Điểm khớp tên của `tim_khach` (`score`) không còn là "số có trong sổ" (`loai_truong.NOT_FIGURES`): trước đó có điểm khớp 50 thì "còn nợ 50" đi qua.
+- Chạy lại chỉ đọc trên `hao`, 1.616 câu còn lưu (1.202 là bản nháp Hermes): ý đầu không làm câu nào có thêm hay mất số bị soi, nên chưa thấy lỗi đó xảy ra thật và không câu cũ
+  nào bị chặn oan vì nó. Ý điểm khớp tên chỉ có test, chưa đo trên câu cũ.
+
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.
 
@@ -920,3 +932,13 @@ Tên khách trùng chữ thường gặp ("nợ Cao", "khách Mới") thì bot h
 Còn lại: model chỉ tìm "Tuấn" mà bỏ "Kiệt" thì cổng không biết còn thiếu một chữ (có từ trước, tách thành việc riêng). `viec_da_lam` vẫn nói ai ghi sổ khách nào, không có số tiền. Cổng chỉ
 chạy khi model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu
 nêu một khách, và cả hai có sẵn mã sổ.
+
+**Bổ sung 27/12/2026, model tìm nửa tên thì bot tìm đủ tên** (thẻ v392; tên giả):
+
+- Hỏi "Tuấn Kiệt" mà model chỉ tìm "Tuấn" thì bot tìm đủ "Tuấn Kiệt" (`ten_bo_sot.py`), không ra sổ nào chắc thì hỏi lại. Chữ đứng sát tên tính là tên khi viết hoa giữa câu,
+  hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa.
+- "Minh" không phải "mình", "Anh" đứng sau tên là tên, chữ nằm giữa tên và mặt hàng cũng là tên ("Tuấn Kiệt dừa"), "Tuấn/Hiếu" là hai khách. Chữ của tên có thêm chỗ khác trong câu mà ở đó
+  chỉ là lời hỏi ("Bảo Ngọc nợ bao nhiêu") thì tính đúng chỗ của tên (`ten_khach.rest_at`). "Dạ", "ừ", "ok", "vâng" đứng cạnh tên không phải tên.
+- Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ"), kể cả trong chú thích ảnh, bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
+- Chưa hết: câu gõ không dấu mà chữ của tên trùng lời hỏi ("gia tuan", "gia bao") thì vẫn đọc là lời hỏi.
+- Tách riêng (thẻ v410): bot vừa hỏi "sổ nào" mà người hỏi đáp gọn "chuối" thì model vẫn có lúc dùng mã sổ của khách hỏi trước đó.

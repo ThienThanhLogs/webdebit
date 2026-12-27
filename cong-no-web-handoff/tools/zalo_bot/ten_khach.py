@@ -80,17 +80,22 @@ def _fits(words: list[tuple[str, str]], unit: tuple[tuple[str, str], ...]) -> bo
 def rest(text: object) -> list[str]:
     """Các chữ còn lại sau khi bỏ lời hỏi, mặt hàng, cảng/bộ, theo thứ tự: tên riêng, mã ("HTH907" là "907"), số, chữ Hán. Rỗng là không nói tên
     khách nào."""
+    return [word for _at, word in rest_at(text)]
+
+
+def rest_at(text: object) -> list[tuple[int, str]]:
+    """`rest` kèm chỗ của từng chữ (từ thứ mấy của `chon_so._pairs`): "Bảo" trong "Bảo nợ bao nhiêu" là chữ đầu, không phải chữ trong "bao nhiêu"."""
     parts = chon_so._pairs(text)
-    best: list[list[str]] = [[] for _ in range(len(parts) + 1)]   # best[i]: phần thừa ít nhất của parts[i:]
+    best: list[list[tuple[int, str]]] = [[] for _ in range(len(parts) + 1)]   # best[i]: phần thừa ít nhất của parts[i:]
     for at in range(len(parts) - 1, -1, -1):
         plain, typed = parts[at]
         year = at and parts[at - 1][0].isdigit() and re.fullmatch(r"20\d\d", plain)   # "10/2026"; "2000 chuối" thì là mã khách
-        best[at] = best[at + 1] if typed in _ACCENTED or year else [plain.rstrip("'"), *best[at + 1]]
+        best[at] = best[at + 1] if typed in _ACCENTED or year else [(at, plain.rstrip("'")), *best[at + 1]]
         for unit in (*UNITS.get(plain.rstrip("'"), ()), *(UNITS["#"] if plain.isdigit() else ())):
             end = at + len(unit)
             if end <= len(parts) and len(best[end]) < len(best[at]) and _fits(parts[at:end], unit):
                 best[at] = best[end]
-    return [left for word in best[0] if (left := _HAN.sub("", re.sub(r"^[ht]th(?=\d)", "", word)))]
+    return [(at, left) for at, word in best[0] if (left := _HAN.sub("", re.sub(r"^[ht]th(?=\d)", "", word)))]
 
 
 def is_name(text: object) -> bool:

@@ -224,7 +224,7 @@ class OrderTest(base.Case):
                     self.assertEqual(out.viec, [])
 
     def test_the_model_is_told_that_the_draft_was_not_made(self):
-        (_piece, _whole, draft), held = self.hermes("ghi thu 5 triệu cho khach b zorbax", ("tim_khach", {"ten": "khach b"}), ("tim_khach", {"ten": "khach b zorbax"}),
+        (_piece, _whole, draft), held = self.hermes("ghi thu 5 triệu cho khach b zorbax alpha omega", ("tim_khach", {"ten": "khach b"}), ("tim_khach", {"ten": "khach b zorbax alpha omega"}),
                                                     ("phieu_thu_nhap", {"khach": "t1.khach.0", "so_tien": "5000000"}))
         self.assertEqual((draft.get("loi"), held.viec), ("chua_chon_so", []))
 
