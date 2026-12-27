@@ -244,9 +244,17 @@ class ContextTest(ListCase):
                 self.service._history.clear()
                 self.clock[0] += 60
                 listed, _read = self.say(question, tool_use(find("Kiệt")), final(ASKS), final(ASKS))
-                self.assertTrue(listed.startswith('Tên "Kiệt" khớp 3 sổ.'), listed)   # "Kiệt trước" không biến thành tên không có
+                self.assertIn('"Kiệt"', listed.split("\n")[0])   # dòng đầu nêu tên model tìm, không nêu "Kiệt trước"
                 _reply, read = self.answered(self.number(listed, "KIET (Chuối)"), debt(7))
                 self.assertIn(f"Câu hỏi mới: {again}", read)
+
+    def test_a_name_typed_without_accents_still_gets_the_book_right_after_it(self):
+        def again(question, typed):
+            return chon_danh_sach.asked_again(chon_danh_sach.Pending(NOW, "m0", question, typed, (7,), ("q", "a"), (7,), ("KIET",)), 7)
+
+        self.assertEqual(again("so no kiet voi lan", "Kiệt"), "so no kiet (sổ 7) voi lan")
+        self.assertEqual(again("lần trước Lan nợ", "Lan"), "lần trước Lan (sổ 7) nợ")   # đúng dấu thắng: "lần" không phải tên
+        self.assertEqual(again("no dinh va lan", "Đinh"), "no dinh (sổ 7) va lan")   # "đ" không tách dấu được như chữ khác
 
     def test_a_name_that_is_not_in_one_place_gets_the_book_at_the_end(self):
         pending = chon_danh_sach.Pending(NOW, "m0", "Kiệt hay Kiệt dừa", "Kiệt", (7,), ("q", "a"), (7,), ("KIET",))
@@ -284,7 +292,7 @@ class MisspeltTest(ListCase):
 
     def test_the_misspelt_name_becomes_the_picked_books_name(self):
         listed, _read = self.say("mau lin còn nợ bao nhiêu", tool_use(find("mau lin")), final("Sổ MAU LINH?"), final("Sổ MAU LINH?"))
-        self.assertTrue(listed.startswith('Không thấy đúng tên "mau lin". Gần giống:\n1. MAU LINH'), listed)
+        self.assertTrue(listed.startswith('Không có sổ nào đúng hẳn tên bạn gõ. Gần với "mau lin":\n1. MAU LINH'), listed)
         self.assertTrue(listed.endswith("Đúng thì gõ 1."), listed)
         reply, read = self.say("1", tool_use(find("MAU LINH")), final("{t1.ten} còn nợ {t1.no_vnd}."), final("x"))
         self.assertIn("Câu hỏi mới: MAU LINH (sổ 7) còn nợ bao nhiêu", read)
@@ -293,6 +301,25 @@ class MisspeltTest(ListCase):
     def test_no_list_when_every_book_on_it_is_already_open(self):
         reply, _read = self.say("sổ 7 mau lin còn nợ không", tool_use(find("mau lin")), final("Bạn muốn xem gì?"), final("Bạn muốn xem gì?"))
         self.assertEqual(reply, "Bạn muốn xem gì?")
+
+
+class ShortenedNameTest(ListCase):
+    books = ({"id": 7, "name": "TUAN", "status": "active", "commodity": "Dừa"},)
+
+    def test_the_list_never_says_a_shortened_name_was_found(self):
+        """Model tìm "Tuấn" cho "Tuấn Khoa": không có khách đó, danh sách không được nói "Tuấn khớp 1 sổ"."""
+        listed, _read = self.say("Tuấn Khoa nợ bao nhiêu", tool_use(find("Tuấn")), final("Không thấy Tuấn Khoa."), final("Không thấy Tuấn Khoa."))
+        self.assertTrue(listed.startswith('Không có sổ nào đúng hẳn tên bạn gõ. Gần với "Tuấn":\n1. TUAN'), listed)
+
+
+class TwoMisspeltTest(ListCase):
+    books = ({"id": 7, "name": "MAU LINH", "status": "active", "commodity": "Dừa"}, {"id": 8, "name": "MAU LIEN", "status": "active", "commodity": "Chuối"})
+
+    def test_the_second_line_brings_its_own_name(self):
+        listed, _read = self.say("mau li còn nợ bao nhiêu", tool_use(find("mau li")), final("Sổ nào?"), final("Sổ nào?"))
+        second = listed.split("\n")[2].partition(". ")[2].split(" · ")[0]
+        _reply, read = self.say("2", final("Đã tra {t1.ten}."), final("x"))
+        self.assertIn(f"Câu hỏi mới: {second} (sổ ", read)
 
 
 class PickedTest(unittest.TestCase):

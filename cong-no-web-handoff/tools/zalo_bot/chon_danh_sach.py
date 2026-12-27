@@ -53,8 +53,10 @@ def holds(row: dict, typed: str) -> bool:
 
 
 def listing(typed: str, rows: list[dict], hidden: int) -> str:
-    near = not any(row.get("kieu_khop") in SURE_KINDS or holds(row, typed) for row in rows)
-    head = f'Không thấy đúng tên "{typed}". Gần giống:' if near else f'Tên "{typed}" khớp {len(rows) + hidden} sổ. Sổ nào?'
+    # Chỉ kết quả tìm mới nói được là thấy hay không. `typed` là tên model tìm, có thể ngắn hơn tên người hỏi gõ ("Tuấn" của "Tuấn Khoa"): không sổ nào chắc
+    # thì không được nói tên đó "khớp", cũng không nói chính nó "không thấy".
+    near = not any(row.get("kieu_khop") in SURE_KINDS for row in rows)
+    head = f'Không có sổ nào đúng hẳn tên bạn gõ. Gần với "{typed}":' if near else f'Tên "{typed}" khớp {len(rows) + hidden} sổ. Sổ nào?'
     lines = [line_of(row) for row in rows]
     lines = [f"{line} (mã {row['khach_id']})" if lines.count(line) > 1 else line for line, row in zip(lines, rows, strict=True)]
     more = [f"Còn {hidden} sổ nữa: gõ tên đầy đủ hơn."] if hidden else []
@@ -68,15 +70,23 @@ def picked(reply: str, books: tuple[int, ...]) -> int | None:
     return books[int(number[1]) - 1] if number is not None and 0 < int(number[1]) <= len(books) else None
 
 
+def plain(text: str) -> str:
+    """Chữ thường không dấu, giữ đúng số ký tự để vị trí tìm được dùng cho câu gốc."""
+    return "".join(unicodedata.normalize("NFD", char)[0] for char in text.lower()).replace("đ", "d")
+
+
 def asked_again(pending: Pending, ident: int) -> str:
     """Câu đang chờ, thêm "(sổ N)" ngay sau tên đã tìm: đứng cuối câu thì "Kiệt với Lan (sổ 7)" gán sổ cho Lan. Chỉ khi sổ đó không mang đủ chữ của tên (gõ sai) mới thay đúng tên đó
     bằng tên sổ; chữ khác của câu ("trước", "sau", "trừ") giữ nguyên. Tên không nằm đúng một chỗ thì chỉ thêm "(sổ N)" cuối câu."""
-    text = unicodedata.normalize("NFC", pending.question)
-    found = list(re.finditer(rf"(?<!\w){re.escape(unicodedata.normalize('NFC', pending.typed))}(?!\w)", text, re.IGNORECASE))
+    text, typed = unicodedata.normalize("NFC", pending.question), unicodedata.normalize("NFC", pending.typed)
+    found = list(re.finditer(rf"(?<!\w){re.escape(typed)}(?!\w)", text, re.IGNORECASE))
+    if not found:   # người hỏi gõ không dấu mà model tìm tên có dấu; chỉ dò không dấu khi không chỗ nào đúng dấu ("lần" không phải "Lan")
+        found = list(re.finditer(rf"(?<!\w){re.escape(plain(typed))}(?!\w)", plain(text)))
     if len(found) != 1:
         return f"{pending.question} (sổ {ident})"
-    name = found[0][0] if ident in pending.holding else pending.names[pending.books.index(ident)]
-    return f"{text[:found[0].start()]}{name} (sổ {ident}){text[found[0].end():]}"
+    start, end = found[0].span()
+    name = text[start:end] if ident in pending.holding else pending.names[pending.books.index(ident)]
+    return f"{text[:start]}{name} (sổ {ident}){text[end:]}"
 
 
 def bare(text: str) -> str:

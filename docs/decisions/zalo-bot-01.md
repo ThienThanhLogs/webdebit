@@ -946,6 +946,7 @@ nêu một khách, và cả hai có sẵn mã sổ.
 **Bổ sung 28/12/2026, chat riêng: tên khớp nhiều sổ thì máy đưa danh sách đánh số** (thẻ v410; người dùng chọn bản phác "Numbered list" 27/12/2026, rồi 28/12/2026 chọn chỉ làm ở chat riêng; tên giả):
 
 - Model chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào: câu "sổ nào?" do máy viết (`chon_danh_sach.py`), đánh số từng sổ kèm mặt hàng, cảng/bộ; câu model viết bị bỏ.
+- Không sổ nào đúng hẳn thì dòng đầu nói vậy, kể cả khi tên model tìm ngắn hơn tên người hỏi gõ ("Tuấn" của "Tuấn Khoa" không được thành "Tuấn khớp 1 sổ").
 - Tin kế là một số ("1", "số 2", "sổ 2" đều là dòng trong danh sách): máy hỏi lại câu đầu cho sổ đã chọn, "(sổ N)" ngay sau tên, chữ khác của câu giữ nguyên; gõ sai tên thì tên đó thành tên sổ. Các lượt trước giữ lại nhưng bỏ mã sổ.
 - **Máy chỉ tự làm theo số.** Chữ ("chuối", "bỏ", "đúng", tên khách) không tự mở sổ: là câu mới cho model, ngữ cảnh chỉ còn lượt hỏi sổ nào.
 - Danh sách chỉ dùng cho tin ngay sau nó, kể cả tin ảnh, trong 2 giờ; "câu mới" bỏ luôn. Trích một tin khác, hay số gõ trước khi danh sách hiện ra, thì không coi là chọn.
