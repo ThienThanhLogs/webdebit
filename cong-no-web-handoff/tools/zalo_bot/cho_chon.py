@@ -10,14 +10,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import chon_so
+from . import chon_so, ten_khach
 
 MARK = "Đang hỏi chọn sổ:"
 FOLLOW_MARK = " (câu đang được hỏi tiếp)"
 NONE = "chưa đưa ra sổ nào"
 NOTE = (f"Lượt cuối có dòng \"{MARK}\" nghĩa là bot còn chờ người hỏi chọn sổ: câu hỏi mới ngắn là chọn trong đúng các sổ đó cho câu vừa hỏi, không phải khách "
         "hỏi trước đó. Chưa rõ sổ nào thì hỏi lại.")
-_ITEM = re.compile(r"(?P<ten>.+) \(sổ (?P<id>\d+)\)(?: · (?P<hang>[^·]*) · (?P<di>[^·]*))?")
+_ITEM = re.compile(r"(?P<ten>.+) \(sổ (?P<id>\d+)\)(?: · (?P<hang>[^·]*) ·(?P<di>[^·]*))?")   # phần cuối trống khi sổ chưa ghi cảng/bộ
 _SAID = re.compile(r"Sổ đã nói: .+ \(sổ (\d+)\)")
 
 
@@ -28,11 +28,25 @@ class Choice:
     goods: str = ""
     mode: str = ""
 
+    @property
+    def goods_said(self) -> set[str]:
+        return chon_so._kinds(chon_so.tokens(f"{self.name} {self.goods}", label=True)) - set(chon_so.MODES)
+
     def fits(self, kinds: set[str]) -> bool:
-        """Mặt hàng, cảng/bộ người hỏi vừa gõ có hợp với sổ này không; sổ chưa ghi thì coi là hợp."""
-        mine = chon_so._kinds(chon_so.tokens(f"{self.name} {self.goods}", label=True)) - set(chon_so.MODES)
-        goods, modes = kinds - set(chon_so.MODES), kinds & set(chon_so.MODES)
-        return (not goods or not mine or goods <= mine) and (not modes or not self.mode or modes == {self.mode})
+        """Sổ này có hợp với mặt hàng, cảng/bộ vừa nhắc không: khớp một trong các mặt hàng và một trong cảng/bộ là đủ ("chuối và dừa" là hai sổ); sổ chưa
+        ghi thì coi là hợp."""
+        mine, modes = self.goods_said, kinds & set(chon_so.MODES)
+        goods = kinds - modes
+        return (not goods or not mine or bool(goods & mine)) and (not modes or not self.mode or self.mode in modes)
+
+
+def fitting(choices: list[Choice], kinds: set[str]) -> set[int]:
+    """Mã các sổ hợp với chữ người hỏi vừa gõ. Nhắc nhiều mặt hàng mà có sổ mang đủ thì chỉ sổ đó. Sổ không có tên là sổ đã trả lời trong lượt trước: chỉ
+    mở lại khi câu đáp không nhắc mặt hàng, cảng/bộ."""
+    fits = [item for item in choices if (item.fits(kinds) if item.name else not kinds)]
+    goods = kinds - set(chon_so.MODES)
+    whole = [item for item in fits if len(goods) > 1 and goods <= item.goods_said]
+    return {item.ident for item in whole or fits}
 
 
 def line(rows: list[dict]) -> str:
@@ -43,9 +57,16 @@ def line(rows: list[dict]) -> str:
 
 def asked(body: str, rows: list[dict], *, lost: bool, answered: bool) -> str:
     """Dòng của một câu trả lời, rỗng khi câu đó không hỏi lại sổ nào. `rows`: các sổ đưa ra để hỏi; `lost`: còn tên chưa rõ sổ nào; `answered`: câu đã có số
-    của một sổ đã chắc. Câu trả lời nêu tên vài sổ thì chỉ lấy các sổ đó."""
-    words = f" {' '.join(chon_so.tokens(body, label=True))} "
-    named = [row for row in rows if f" {' '.join(chon_so.tokens(row.get('ten'), label=True))} " in words]
+    của một sổ đã chắc. Câu trả lời nêu tên vài sổ thì chỉ lấy các sổ đó, kể cả khi hỏi gọn: "KIET: Chuối hay Dừa?" là hai sổ."""
+    said = f" {' '.join(chon_so.tokens(body, label=True))} "
+    labels = {row["khach_id"]: chon_so.tokens(row.get("ten"), label=True) for row in rows}
+    whole = {ident for ident, label in labels.items() if f" {' '.join(label)} " in said}
+    rest = said
+    for ident in whole:
+        rest = rest.replace(f" {' '.join(labels[ident])} ", " | ")
+    loose = chon_so._kinds(rest.split())   # mặt hàng, cảng/bộ nhắc rời, không nằm trong nhãn của sổ nào: "hay Dừa?"
+    named = [row for row in rows if row["khach_id"] in whole
+             or (chon_so._kinds(labels[row["khach_id"]]) & loose and ten_khach.own_words(row.get("ten")) <= set(said.split()))]
     asks = "?" in body
     if not (named and asks if answered else named or lost or (rows and asks)):
         return ""

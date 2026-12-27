@@ -54,6 +54,36 @@ class PickTest(base.Case):
         self.assertEqual(self.opened("xoài", debt(7), debt(8))[0], [])
         self.assertEqual(self.opened("chuối", ("tim_khach", {"ten": "Kiệt"}), debt(7))[0], [7])
 
+    def offered(self, *books):
+        return [FIRST, (ASKED[0], "Có 2 sổ, sổ nào?\n" + cho_chon.line([{"khach_id": ident, "ten": name, "mat_hang": goods, "van_chuyen": mode} for ident, name, goods, mode in books]))]
+
+    def test_a_book_without_goods_or_transport_is_still_offered(self):
+        """Sổ chưa ghi cảng/bộ hay mặt hàng thì dòng lưu có phần trống: đọc lại vẫn phải thấy đủ sổ."""
+        books = ((7, "KIET (Chuối)", "Chuối", None), (8, "KIET", None, None), (6, "KIET (bộ)", None, "BO"))
+        self.assertEqual([(item.ident, item.goods, item.mode) for item in cho_chon.waiting(self.offered(*books))], [(7, "Chuối", ""), (8, "", ""), (6, "", "BO")])
+        for question, ident in (("chuối", 7), ("1", 7), ("sổ chưa ghi mặt hàng", 8), ("bộ", 6)):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, debt(ident), history=self.offered(*books))[0], [ident])
+
+    def test_two_goods_or_both_transports_open_both_books(self):
+        for question in ("chuối và dừa", "cả chuối lẫn dừa", "chuoi, dua"):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, debt(7), debt(8), debt(9))[0], [7, 8])
+        roads = self.offered((7, "KIET (cảng)", "Chuối", "CANG"), (8, "KIET (bộ)", "Chuối", "BO"))
+        for question, idents in (("cảng và bộ", [7, 8]), ("chuối cảng và chuối bộ", [7, 8]), ("cảng", [7]), ("đi bộ", [8])):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, debt(7), debt(8), debt(9), history=roads)[0], idents)
+
+    def test_a_short_question_back_still_offers_every_book_in_it(self):
+        """ "KIET: Chuối hay Dừa?" chỉ có nguyên nhãn của sổ đầu, nhưng hỏi cả hai."""
+        rows = [{"khach_id": 7, "ten": "KIET (Chuối)", "mat_hang": "Chuối", "van_chuyen": "CANG"}, {"khach_id": 8, "ten": "KIET (Dừa)", "mat_hang": "Dừa", "van_chuyen": "CANG"},
+                {"khach_id": 5, "ten": "KIET (Xoài)", "mat_hang": "Xoài", "van_chuyen": "CANG"}, {"khach_id": 6, "ten": "LAN (Dừa)", "mat_hang": "Dừa", "van_chuyen": "CANG"}]
+        for body, idents in (("Có 2 sổ KIET: Chuối hay Dừa?", [7, 8]), ("KIET dừa hay KIET chuối?", [7, 8]), ("KIET (Chuối), đúng không?", [7]), ("KIET (Chuối · cảng) hay LAN (Dừa)?", [7, 6]),
+                             ("Chuối hay dừa?", [7, 8, 5, 6])):
+            with self.subTest(body=body):
+                line = cho_chon.asked(body, rows, lost=True, answered=False)
+                self.assertEqual([item.ident for item in cho_chon.waiting([("Kiệt nợ bao nhiêu", line)])], idents)
+
     def test_a_customer_named_or_numbered_now_opens(self):
         for question, given, ident in (("Lan nợ bao nhiêu", "Lan", 6), ("thôi xem Tuấn Kiệt đi", "Tuấn Kiệt", 9), ("sổ 9", None, 9)):
             with self.subTest(question=question):

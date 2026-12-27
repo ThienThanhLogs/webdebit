@@ -35,7 +35,7 @@ class BookGate:
         self.raw, self.history = question, [(asked, cho_chon.plain(said)) for asked, said in history]
         self.choices = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn trong các sổ này; None là không hỏi lại
         kinds = chon_so._kinds(chon_so.tokens(question))
-        self._offered = {item.ident for item in self.choices or () if (item.fits(kinds) if item.name else not kinds)}
+        self._offered = cho_chon.fitting(self.choices or [], kinds)
         self._agreed: set[int] = set()
         self.asking: list[dict] = []   # các sổ `tim_khach` của câu này đưa ra để hỏi lại
         self.question = tools.fold(question)

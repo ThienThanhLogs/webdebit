@@ -927,5 +927,7 @@ nêu một khách, và cả hai có sẵn mã sổ.
   hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa.
 - Bot hỏi "sổ nào" thì lượt đó lưu các sổ vừa đưa ra (`cho_chon.py`, chỉ ở ngữ cảnh). Câu kế tiếp chỉ mở sổ trong các sổ đó và hợp mặt hàng, cảng/bộ vừa gõ, hay sổ người hỏi
   vừa gõ tên, gõ mã; sổ của khách hỏi trước đó thì không, dù model gọi thẳng mã sổ. Câu hỏi về nhiều khách thì như cũ. Trong nhóm, chỉ tính lượt của chính người đó.
+- Câu đáp nhắc nhiều mặt hàng hay cả cảng lẫn bộ ("chuối và dừa") thì mở mọi sổ vừa đưa ra khớp một trong số đó. Bot hỏi gọn "KIET: Chuối hay Dừa?" là đưa ra cả hai sổ.
+  Sổ chưa ghi cảng/bộ vẫn nằm trong các sổ đưa ra.
 - Mất đi, biết trước: bot vừa hỏi lại về khách B mà người hỏi quay về khách A bằng "tháng trước thì sao" thì bot hỏi lại khách nào.
 - Chưa làm: trang Hỏi đáp trên web lưu câu trả lời theo khuôn khác nên chưa mang dòng này; Zalo và WeChat có. Danh sách nhiều khách vẫn mở lúc đang chờ chọn sổ.
