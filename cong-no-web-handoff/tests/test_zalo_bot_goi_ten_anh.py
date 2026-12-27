@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
@@ -126,7 +127,7 @@ class GroupTests(unittest.TestCase):
 
     def test_the_name_of_the_channel_is_not_part_of_the_question(self):
         """ "@Trợ Lý Tuấn còn nợ": tên nick dính vào tên khách thì bot tìm khách "Trợ Lý Tuấn"."""
-        for text, at, asked in (("@Trợ Lý Tuấn còn nợ bao nhiêu", 0, "Tuấn còn nợ bao nhiêu"), ("Tuấn @Trợ Lý còn nợ\nbao nhiêu", 5, "Tuấn còn nợ\nbao nhiêu"), ("@Trợ Lý", 0, "@Trợ Lý")):
+        for text, at, asked in (("@Trợ Lý Tuấn còn nợ bao nhiêu", 0, "Tuấn còn nợ bao nhiêu"), ("Tuấn @Trợ Lý còn nợ\nbao nhiêu", 5, "Tuấn còn nợ\nbao nhiêu"), ("@Trợ Lý", 0, "@Trợ Lý"), ("Tuấn\n@Trợ Lý\nHiếu nợ bao nhiêu", 5, "Tuấn\n\nHiếu nợ bao nhiêu")):
             with self.subTest(text=text):
                 self.assertEqual(core.without_own_name(msg(text=text, mentions=[protocol.Mention(BOT, at, 7)]), BOT), asked)
         everyone = msg("k9", text="@All Tuấn còn nợ", mentions=[protocol.Mention(core.ALL, 0, 4)])
@@ -540,6 +541,15 @@ class FilterServiceTests(unittest.TestCase):
                          [("bo_qua", "chuyen_phiem", 90), ("lien_quan", "hoi_bot", 90), ("answered", None, 0)])
         self.assertNotIn("ăn cơm", json.dumps(rows[0], ensure_ascii=False))   # tin bỏ qua: nhật ký không có chữ tin
         self.assertEqual(rows[0]["model"], "claude-haiku-5-5")
+
+    def test_a_photo_caption_loses_the_name_of_the_channel_too(self):
+        service, _cfg = make_service(lambda *_args, **_kw: model.Answer("", "answered"))
+        service.brain.own_id = BOT
+        for text, asked in (("@Chủ Tuấn chuyển khoản", "Tuấn chuyển khoản"), (None, None)):
+            photo = msg(kind="image", text=text, mentions=[protocol.Mention(BOT, 0, 4)] if text else [])
+            with self.subTest(text=text), unittest.mock.patch.object(anh_zalo, "start") as start:
+                service.ask(GROUP, photo, text, [], NOW)
+                self.assertEqual(start.call_args.args[3], asked)
 
     def test_the_log_names_the_model_its_certainty_and_why_haiku_stepped_in(self):
         verdicts = iter([loc_nhom.Verdict(False, "chuyen_phiem", 90, "gemini-decision-2", 0.12),

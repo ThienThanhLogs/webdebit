@@ -60,12 +60,12 @@ class Case(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def answer(self, *script, question=ASK, history=(), pictures=False, screens=False, extra=()):
+    def answer(self, *script, question=ASK, history=(), pictures=False, screens=False, extra=(), who=None):
         """(câu trả lời, tin cuối model được đọc: kết quả công cụ, hay lời trả lại bản nháp)."""
         client = FakeClient(*script)
         spend = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=spend, api=webapi.WebApi(opener=Opener()), clock=lambda: NOW)
-        out = answerer.answer(ADMIN, question, history, pictures=pictures, screens=screens, extra=extra)
+        out = answerer.answer(ADMIN, question, history, pictures=pictures, screens=screens, extra=extra, who=who)
         return out, client.requests[-1]["messages"][-1]["content"]
 
     def hermes(self, question, *calls, history=()):
@@ -77,14 +77,14 @@ class Case(unittest.TestCase):
         return [table[name][2]({**args, "phien": ticket}) for name, args in calls], sessions.get(ticket)
 
 
-    def both(self, question, *calls, said=AGAIN, history=()):
+    def both(self, question, *calls, said=AGAIN, history=(), who=None):
         """Câu trả lời của hai bộ trả lời trên trang Hỏi đáp, khi model gọi `calls` rồi viết `said` (bị trả lại thì viết `AGAIN`)."""
-        yield "claude", self.answer(*(tool_use(call) for call in calls), final(said), final(AGAIN), question=question, history=history, screens=True)[0]
+        yield "claude", self.answer(*(tool_use(call) for call in calls), final(said), final(AGAIN), question=question, history=history, screens=True, who=who)[0]
         sessions = hermes_tools.Sessions(clock=lambda: NOW)
         spend = budget.Budget(Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.json", cap_usd=3)
         answerer = hermes.HermesAnswerer("http://127.0.0.1:1", "k" * 32, sessions=sessions, budget=spend, api=webapi.WebApi(opener=Opener()),
                                          model_name="claude-sonnet-5-5", clock=lambda: NOW, http=FakeHermes(sessions, [(calls, said), ((), AGAIN)], [TOTALS, TOTALS]))
-        yield "hermes", answerer.answer(ADMIN, question, history, screens=True)
+        yield "hermes", answerer.answer(ADMIN, question, history, screens=True, who=who)
 
 
 class HiddenTests(Case):

@@ -8,6 +8,7 @@ gõ tên, hay sổ gõ mã. Dòng này chỉ ở ngữ cảnh, không gửi cho 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from . import chon_so, ten_khach
@@ -18,6 +19,8 @@ NONE = "chưa đưa ra sổ nào"
 NOTE = (f"Lượt cuối có dòng \"{MARK}\" nghĩa là bot còn chờ người hỏi chọn sổ: câu hỏi mới ngắn là chọn trong đúng các sổ đó cho câu vừa hỏi, không phải khách "
         "hỏi trước đó. Chưa rõ sổ nào thì hỏi lại.")
 _ITEM = re.compile(r"(?P<ten>.+) \(sổ (?P<id>\d+)\)(?: · (?P<hang>[^·]*) ·(?P<di>[^·]*))?")   # phần cuối trống khi sổ chưa ghi cảng/bộ
+ALL_OF_THEM = re.compile(r"\bto[àa]n\s+b[ộo]\b|\bbỏ\b")   # "toàn bộ", "bỏ": không phải hàng đi bộ
+REFUSED = re.compile(r"\s*(?:không|khong|ko|k|sai)(?:\s+(?:phải|phai|đúng|dung))?\s*(?:[,.!;]|$)")
 QUOTED = re.compile(r'["“”][^"“”]*["“”]')
 _SAID = re.compile(r"Sổ đã nói: .+ \(sổ (\d+)\)")
 
@@ -48,6 +51,14 @@ def fitting(choices: list[Choice], kinds: set[str]) -> set[int]:
     goods = kinds - set(chon_so.MODES)
     whole = [item for item in fits if len(goods) > 1 and goods <= item.goods_said]
     return {item.ident for item in whole or fits}
+
+
+def picked(choices: list[Choice], question: str) -> tuple[set[str], set[int]]:
+    """(mặt hàng, cảng/bộ người hỏi vừa gõ, mã các sổ vừa đưa ra còn hợp). Bot chỉ nêu một sổ mà người hỏi đáp "không" thì không sổ nào."""
+    raw = unicodedata.normalize("NFC", question.lower())
+    kinds = chon_so._kinds(chon_so.tokens(ALL_OF_THEM.sub(" ", raw)))
+    refused = len([item for item in choices if item.name]) == 1 and REFUSED.match(raw) is not None
+    return kinds, set() if refused else fitting(choices, kinds)
 
 
 def line(rows: list[dict]) -> str:

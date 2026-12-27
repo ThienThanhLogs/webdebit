@@ -9,6 +9,7 @@ from test_zalo_bot_tools import DATA
 from zalo_bot import cho_chon, model
 from zalo_bot.cong_chon_so import BookGate
 
+CUSTOMERS = DATA["/api/v7/customers"]
 OLD = {"id": 9, "name": "TUAN KIET", "status": "active", "commodity": "Chuối", "transport_mode": "CANG"}
 BOOKS = [OLD, {"id": 7, "name": "KIET", "status": "active", "commodity": "Chuối", "transport_mode": "CANG"},
          {"id": 8, "name": "KIET", "status": "active", "commodity": "Dừa", "transport_mode": "CANG"}, {"id": 6, "name": "LAN", "status": "active", "commodity": "Dừa"}]
@@ -110,6 +111,54 @@ class PickTest(base.Case):
                 with self.subTest(question=question, before=len(before)):
                     self.assertEqual(self.opened(question, ("tim_khach", {"ten": "Lan"}), debt(6), history=before, asker="Bình")[0], [])
                     self.assertEqual(self.opened(question, ("tim_khach", {"ten": "Lan"}), debt(6), history=before, asker="An")[0], [6])
+
+    def test_both_answerers_tell_the_gate_who_is_asking(self):
+        """Trong nhóm: cổng phải biết ai đang hỏi, không thì "đúng" của Bình mở sổ bot hỏi An."""
+        an = ("[An] Lan còn nợ bao nhiêu", "Có phải sổ LAN không?\n" + cho_chon.line([{"khach_id": 6, "ten": "LAN", "mat_hang": "Dừa", "van_chuyen": ""}]))
+        for who, opened in (("An", True), ("Bình", False)):
+            made = []
+            with mock.patch("zalo_bot.model.BookGate", lambda *args, made=made: made.append(BookGate(*args)) or made[-1]):
+                answers = [answer for _name, answer in self.both("đúng", ("tim_khach", {"ten": "Lan"}), debt(6), history=(an,), who=who)]
+            with self.subTest(who=who):
+                self.assertEqual(([gate.closed_to(6) for gate in made], len(answers)), ([not opened] * 2, 2))
+
+    def test_typing_the_same_unclear_name_again_is_not_a_choice(self):
+        """Nhận xét tự động trên PR 1203: bot hỏi KIET Chuối hay Dừa, người hỏi chỉ gõ lại "Kiệt": chưa chọn sổ nào. "không, Tuấn cơ" cũng không phải chọn TUAN KIET."""
+        again = ("tim_khach", {"ten": "Kiệt"})
+        for question in ("Kiệt nợ bao nhiêu", "Kiệt tháng trước nợ bao nhiêu", "nợ của kiệt"):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, again, debt(7), debt(8))[0], [])
+        self.assertEqual(self.opened("Kiệt chuối nợ bao nhiêu", again, debt(8), debt(7))[0], [7])
+        one = [("Tuấn nợ bao nhiêu", "Có phải sổ TUAN KIET không?\n" + cho_chon.line([{"khach_id": 9, "ten": "TUAN KIET", "mat_hang": "Chuối", "van_chuyen": "CANG"}]))]
+        for question, calls in (("không, Tuấn cơ", (("tim_khach", {"ten": "Tuấn"}),)), ("không", ()), ("không phải", ()), ("ko", ())):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, *calls, debt(9), history=one)[0], [])
+
+    def test_all_of_them_is_not_the_road_book(self):
+        """ "toàn bộ" là cả hai sổ, không phải hàng đi bộ."""
+        roads = self.offered((7, "KIET (cảng)", "Chuối", "CANG"), (8, "KIET (bộ)", "Chuối", "BO"))
+        for question in ("toàn bộ", "xem toàn bộ đi", "toan bo", "Toàn bộ"):
+            for history in (roads, (FIRST, ASKED)):
+                with self.subTest(question=question):
+                    self.assertEqual(self.opened(question, debt(7), debt(8), history=history)[0], [7, 8])
+        self.assertEqual(self.opened("toàn bộ hàng bộ", debt(7), debt(8), history=roads)[0], [8])
+
+    def test_a_listed_name_the_model_looked_up_is_not_a_question_back(self):
+        """Bot trả lời xong "khách nào nợ nhiều nhất": không đang chờ chọn sổ nào, câu sau tra như thường."""
+        with mock.patch.dict(DATA, {"/api/v7/customers": CUSTOMERS}):
+            answers = list(self.both("khách nào nợ nhiều nhất", ("danh_sach_khach", {}), ("tim_khach", {"ten": "Khách A"}), said="Khách A nợ nhiều nhất: {t1.khach.0.no_vnd}."))
+        for name, answer in answers:
+            with self.subTest(name=name):
+                self.assertIn("Khách A nợ nhiều nhất", answer.text)
+                self.assertIsNone(cho_chon.waiting([("khách nào nợ nhiều nhất", model.said_in_turn(answer))]))
+
+    def test_a_container_typed_now_opens_its_owner(self):
+        """Đang chờ chọn sổ mà người hỏi gõ số cont: chủ cont là sổ người hỏi vừa chỉ."""
+        find = {"query": "TESU2000201", "more": False, "items": [{"customer_id": 6, "debt_month": "2026-11-01", "date": "2026-11-05", "container": "TESU2000201", "source": "web"}]}
+        with mock.patch.dict(DATA, {"/api/v7/containers/find?q=TESU2000201": find}):
+            for question, ids in (("cont TESU2000201 còn nợ bao nhiêu", [6, 6]), ("cont tesu 200020-1 của ai", [6, 6]), ("chuối", [6])):
+                with self.subTest(question=question):   # "chuối": model tự tra cont không ai gõ thì sổ đó không mở
+                    self.assertEqual(self.opened(question, ("tim_container", {"so": "TESU2000201"}), debt(6))[0], ids)
 
     def test_a_short_name_inside_a_longer_one_was_not_offered(self):
         rows = [{"khach_id": ident, "ten": name, "mat_hang": goods, "van_chuyen": ""} for ident, name, goods in

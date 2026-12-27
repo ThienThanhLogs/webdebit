@@ -86,7 +86,7 @@ def without_own_name(msg: protocol.Message, own_id: str | None) -> str:
     text = msg.text or ""
     for item in sorted(msg.mentions, key=lambda mention: mention.pos, reverse=True):
         if own_id and item.uid == own_id:
-            text = f"{text[:item.pos].rstrip()} {text[item.pos + item.length:].lstrip()}".strip()
+            text = f"{text[:item.pos].rstrip(' ')} {text[item.pos + item.length:].lstrip(' ')}".replace("\n ", "\n").replace(" \n", "\n").strip()
     return text or msg.text or ""
 
 

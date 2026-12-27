@@ -35,8 +35,7 @@ class BookGate:
         self.raw, self.history = question, [(asked, cho_chon.plain(said)) for asked, said in history]
         self.own = cho_chon.own(self.history, asker)   # trong nhóm: "đúng" là đáp câu bot hỏi chính người đó
         self.choices = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn trong các sổ này; None là không hỏi lại
-        kinds = chon_so._kinds(chon_so.tokens(question))
-        self._offered = cho_chon.fitting(self.choices or [], kinds)
+        self._kinds, self._offered = cho_chon.picked(self.choices or [], question)
         self._agreed: set[int] = set()
         self.asking: list[dict] = []   # các sổ `tim_khach` của câu này đưa ra để hỏi lại
         self.question = tools.fold(question)
@@ -92,9 +91,10 @@ class BookGate:
             self.found.append((self.name, rows[0]["khach_id"]))
             return
         self.unsure = True
-        self.asking += [row for row in rows if row["khach_id"] not in {kept["khach_id"] for kept in self.asking}]
+        listed = self._from_list(results)
+        self.asking += [row for row in rows if not listed and row["khach_id"] not in {kept["khach_id"] for kept in self.asking}]
         known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
-        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
+        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not listed:
             self.lost.append(self.name)
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
@@ -125,7 +125,8 @@ class BookGate:
         """Bot vừa hỏi sổ nào (`cho_chon`): chỉ mở sổ trong các sổ vừa đưa ra hợp với chữ vừa gõ, sổ người hỏi vừa gõ mã, vừa đáp "đúng", hay vừa gõ tên ngay
         trong câu này. Mã sổ của khách hỏi trước đó còn trong ngữ cảnh thì không."""
         offered = {word for item in self.choices or () for word in ten_khach.own_words(item.name)}
-        other = any(ten_khach.said(lost, self.raw) and not ten_khach.own_words(lost) <= offered for lost in self.lost)   # vừa gõ một khách khác chưa rõ sổ nào
+        narrowed = bool(self._kinds) and len(self._offered) == 1   # gõ lại đúng cái tên chưa rõ ("Kiệt nợ bao nhiêu") mà không thêm mặt hàng thì chưa chọn sổ nào
+        other = any(ten_khach.said(lost, self.raw) and not (narrowed and ten_khach.own_words(lost) <= offered) for lost in self.lost)
         return (self._typed_id(ident) or ident in self._agreed or (ident in self._offered and not other)
                 or (ident not in self.blocked and any(ident == book and ten_khach.said(name, self.raw) for name, book in self._sure)))
 
@@ -146,6 +147,8 @@ class BookGate:
         results.append(result)
         recipe.append((name, args))
         was_shut = self.shut
+        if name == "tim_container" and type(result.get("khach_id")) is int and tools.cont_key(result.get("tim")) in re.sub(r"[^0-9A-Z]", "", self.raw.upper()):
+            self._agreed.add(result["khach_id"])   # người hỏi gõ số cont: chủ cont là sổ vừa được chỉ
         self.seen(name, result, results[:-1])
         closed = []
         for index, item in enumerate(results if self.shut else ()):
