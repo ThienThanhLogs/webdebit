@@ -36,6 +36,16 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
+from .loai_truong import (
+    COUNT_FIELDS,
+    MONTH_FIELDS,
+    NAME_FIELDS,
+    NOT_FIGURES,
+    field_kind,
+    placeholder_kind,
+)
+from .ten_khach import own_words
+
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 PLACEHOLDER = re.compile(r"\{t(\d{1,2})((?:\.[A-Za-z0-9_]{1,40}){1,6})\}")
 # Đơn vị lớn, viết trên chữ đã bỏ dấu: trđ → trd, tỷ → ty.
@@ -47,10 +57,13 @@ ABOVE = ("hơn", "hon", "trên", "tren")
 BELOW = ("gần", "gan", "dưới", "duoi")
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:\d{2}|Z)?)?\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
                   r"|\b\d{1,2}/\d{4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{4}-\d{2}\b")
+# Dấu nháy đơn trước số chỉ là ngoặc: số trong nháy vẫn là số phải kiểm. Số dính liền sau chữ cũng được thấy, rồi `_glued_amount` xét là tiền hay mã.
 NUMBER = re.compile(
-    r"(?<![\w.,'’])(-\s?)?"
+    r"(?:(?<![^\W_])(?<!\w_)(?<![.,])(-\s?)?|(?<=[^\W\d_]))"
     r"(\d{1,3}(?:([.,'’ ])\d{3})(?:\3\d{3})*(?![\d])|\d+(?:[.,]\d+)?)"     # nhóm 3 chữ số cùng một dấu, hoặc số trơn/thập phân
     r"(?:\s*(nghin|ngan|trieu|trd|tr|ty|ti|k|m|b)(?:(\d{1,3})(?![\d.,])|(?![a-z])))?")
+# Đơn vị viết đúng, so trên chữ còn dấu: "ngân hàng", "tỉ lệ", "đóng" không phải ngàn, tỉ, đồng.
+UNIT_MARKED = re.compile(r"\s*(?:nghìn|nghin|ngàn|ngan(?! hang)|triệu|trieu|trđ|trd|tr|tỷ|ty(?! le)|tỉ(?! lệ)|ti(?! le)|k|m|b)(?![a-zà-ỹđ])")
 CURRENCY = re.compile(r"\s*(đồng|vnđ|vnd|đ|dong|d)(?![a-zà-ỹđ0-9])")
 AMOUNT_AFTER = re.compile(r"\s*(triệu|trieu|tỷ|tỉ|ty|nghìn|ngàn|nghin|tr|k|đồng|đ|vnd)(?![a-zà-ỹđ])")
 # Số tiền viết bằng chữ ("năm trăm triệu"): đơn vị lớn có dấu đứng một mình, không sau chữ số. "tỉ lệ" không phải tiền.
@@ -75,46 +88,13 @@ DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
 # Chữ ngay trước một số làm số đó thành số tiền dù không có đơn vị ("còn nợ 900").
 MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|thieu|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
                           r"toi|den|xap xi)\W*$")
-QUOTED = re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]')
+GLUED_WORDS = {"han", "phi", "gia", "cuoc", "lai"}   # thêm cho `_glued_amount`: "qua han555k", "phi50k" gõ không dấu
+QUOTED = (re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]'), re.compile(r"(?<![^\W_])['‘’]([^'‘’\n]{1,80})['’](?![^\W_])"))
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 # Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
 LIST_MARK = re.compile(r"[.)][ \t]")
 LIST_BULLET = " \t-*•"
-
-# Trường trích được qua chỗ trống (theo tên khóa cuối của đường dẫn).
-NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_hang", "van_chuyen",
-                         # Q5 nới 5/12/2026: chữ nghiệp vụ do web, booking hay người nhập đặt (người làm, tài xế, xe, chuyến). Trích
-                         # được qua chỗ trống; chép đúng như kết quả thì chữ số trong đó (biển số, số booking) không là số liệu.
-                         "actor_name", "ten_day_du", "tai_xe", "bien_so", "so_xe", "container", "cont", "booking", "origin",
-                         "destination", "shipper", "carrier", "noi_lay", "noi_ha", "kho", "khach",
-                         # nơi của một dòng giá trong bảng giá (`bang_gia`); 7/12/2026 màn bảng giá báo «location» không lên màn được
-                         "location",
-                         # tên sổ ở từng thao tác của Lịch sử ghi sổ (`viec_da_lam`); 7/12/2026: 3 lần bản nháp bị trả lại vì thiếu
-                         "customer",
-                         # hình thức phiếu thu (THU TIỀN, CẤN TRỪ, ỨNG TRƯỚC, KHÁC): chữ cố định của web, lên được màn bot dựng
-                         "method",
-                         # chữ cố định do bot đặt (6/12/2026): cột và khu của thẻ việc (viec_web), vai trò người dùng (nguoi_dung_web),
-                         # dịch vụ hay chi hộ của loại phụ phí (loai_phu_phi, 7/12/2026)
-                         "cot", "khu", "vai_tro", "loai", "ly_do_xu_ly", "cach_hieu"})
-# `last`, `next`: lượt chạy trước, sau của việc định kỳ (`may_chay`); 11/12/2026 bộ chấm thấy bot không nói được giờ lượt kiểm booking.
-MONTH_FIELDS = frozenset({"thang", "month", "den_thang_no", "thang_no_cu_nhat"})   # cùng các trường `*_month`; giá trị có thể là ngày mùng 1
-# `started`, `ended`: lần chạy của việc định kỳ (`may_chay`); `valid_from`, `valid_to`: hiệu lực dòng bảng giá (`bang_gia`). 12/12/2026: bản
-# nháp trỏ các trường này bị trả lại "không trích được", Hermes phải viết lại lần hai.
-DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
-                         "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next",
-                         "started", "ended", "valid_from", "valid_to",
-                         # ngày hủy phiếu thu (`bang_thu` `phieu_huy`, `so_khach_thang`): audit bot 18/12/2026
-                         "voided_on"})
-# Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
-# trỏ `tong_thang.customers`, `hom_nay.trips` bị trả lại "không trích được", Hermes phải viết lại lần hai. Số chuyến theo booking, Sheet,
-# web, số thiếu, số việc của Báo cáo tháng (`bao_cao_thang` `tong.ALL.web`): 11/12/2026 bộ chấm thấy bot không nói được số chuyến tháng.
-COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "ma_dong_goc", "count", "total", "ready_count", "reapply_count",
-                          "customers", "trips", "receipts", "voids", "booking", "sheet", "web", "thieu", "issues",
-                          # các cột còn lại của tổng Báo cáo tháng (`v7_month_report.summary`), đều là số chuyến (12/12/2026)
-                          "khong_booking", "lech_ngay", "khong_ngay", "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web",
-                          # số dòng chưa đưa ra ở cuối danh sách đã cắt (`tools.compact`)
-                          "con_lai"})
 
 
 class FillError(ValueError):
@@ -136,33 +116,6 @@ def format_vnd(value: int) -> str:
 def strip_urls(text: str) -> str:
     """Bỏ link model tự viết: link duy nhất trong câu trả lời là dòng "Mở:" bot thêm từ kết quả công cụ."""
     return URL.sub("", text)
-
-
-def field_kind(key: str) -> str | None:
-    """Loại trường được trích qua chỗ trống: money | name | date | count | percent; None là không được trích."""
-    if key.endswith("_vnd"):
-        return "money"
-    if key.startswith("tong_so_"):   # tổng của một số đếm (`so_cont_khach.tong_so_cont`)
-        return "count"
-    if key in NAME_FIELDS:
-        return "name"
-    if key in DATE_FIELDS or key.endswith(("_luc", "_at", "_date", "_month")) or key.startswith("ngay_"):
-        return "date"
-    if key.startswith("ti_le") or key.endswith("_pct"):
-        return "percent"
-    if key in COUNT_FIELDS or key.startswith(("so_", "dem_")) or key.endswith(("_count", "_days", "_so")):
-        return "count"
-    return None
-
-
-def placeholder_kind(path: list[str]) -> str | None:
-    """Loại trường của một chỗ trống theo đường dẫn. Phần tử của danh sách hay bảng tiền (`theo_han_vnd.3`, `theo_thang_vnd.11`)
-    là tiền, như ô màn bot dựng (`man_khoi`); phần tử dưới khóa loại khác thì không trích được, để chữ trong một danh sách tên
-    không đi qua chỗ trống mà né bộ kiểm số."""
-    if path[-1].isdigit():
-        key = next((part for part in reversed(path) if not part.isdigit()), "")
-        return "money" if field_kind(key) == "money" else None
-    return field_kind(path[-1])
 
 
 def _lookup(result: object, path: list[str]) -> object:
@@ -329,7 +282,7 @@ def _collect(results: Iterable[object]) -> tuple[set[int], set[int], set[int], s
                 if month:
                     numbers.add(int(month.group(1)))
             value = _as_vnd(node)
-            if value is None:
+            if value is None or key in NOT_FIGURES:
                 return
             numbers.add(abs(value))
             if key.endswith("_vnd"):
@@ -417,19 +370,18 @@ def _day_ranges(masked: str) -> list[tuple[int, int]]:
 
 
 def _echoes(text: str, low: str, fold: str, unclear: Iterable[str]) -> list[tuple[int, int]]:
-    """Chỗ nhắc lại một tên tìm chưa ra sổ ('không có sổ nào khớp "907 chuoi"'): cả cụm trong ngoặc kép là chữ của tên đó, sau ngoặc không
-    phải đơn vị tiền. Câu trả lời có một số tiền, dù đúng nguồn, thì không chỗ nào: '"907 chuoi" còn nợ 5 triệu' là gán nợ của khách khác
-    cho tên không có sổ (phiên review 25/12/2026)."""
-    names = [set(re.findall(r"\w+", "".join(_fold_char(ch) for ch in name))) for name in unclear]
+    """Chỗ nhắc lại một tên tìm chưa ra sổ ('không có sổ nào khớp "907 chuoi"'): ngoặc kép có đúng phần chỉ khách của tên đó ("900" không thay "khách mẫu
+    900"), sau ngoặc không phải đơn vị tiền. Câu có số tiền, dù đúng nguồn, thì không: '"907 chuoi" còn nợ 5 triệu' là gán nợ của khách khác."""
+    names = [own for name in unclear for form in (name, "".join(map(_fold_char, name))) if (own := own_words(form)) and own >= own_words(name)]   # "907 nhan" là 907 nhãn; "con 907" không là Côn 907
     if not names or typed_amounts(re.sub("['’]", " ", text)):
         return []
-    return [match.span(1) for match in QUOTED.finditer(fold)
-            if (words := set(re.findall(r"\w+", match.group(1)))) and any(words <= name for name in names)
-            and not AMOUNT_AFTER.match(low, match.end())]
+    return [found.span(1) for quoted in QUOTED for found in quoted.finditer(fold) if not AMOUNT_AFTER.match(low, found.end())
+            and (own_words(found[1]) in names or own_words(text[found.start(1):found.end(1)]) in names)]
 
 
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:
     """Chữ thường, chữ số ASCII; thay phần bot vừa điền và các ngày, giờ bằng khoảng trắng cùng độ dài."""
+    text = text.replace("…", ";")   # NFKC tách thành ba dấu chấm; để cách thì "900… khách" thành "900 khách"
     chars = [unicodedata.normalize("NFKC", ch).lower() if len(unicodedata.normalize("NFKC", ch)) == 1 else "_" for ch in text]
     for start, end in spans:
         chars[start:end] = " " * (end - start)
@@ -453,9 +405,35 @@ class _Number:
     negative: bool
 
 
-def _numbers(low: str, fold: str) -> list[_Number]:
-    found = []
-    for match in NUMBER.finditer(fold):
+def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
+    """Số dính liền sau chữ là số tiền ("nợ555 triệu", "VND555.000") hay chỉ là chữ số của một mã ("T10", "HTH1234", số cont). Xét chữ đứng trước, vì chữ
+    đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ về tiền thì là tiền; chữ có dấu, chữ Hán thì cần đơn vị hay dấu nhóm; còn lại là mã, chỉ tính khi có dấu nhóm."""
+    start = match.start()
+    while start and low[start - 1].isalpha():
+        start -= 1
+    word, plain, number, sep, unit = text[start:match.start()], fold[start:match.start()], match.group(2), match.group(3), match.group(4)
+    if sep == " " and number.split(" ")[1] != "000":   # "hth907 500tr": mã rồi mới tới tiền; "nợ555 000 000" thì là một số
+        return False
+    if plain.endswith("vnd"):
+        return True
+    money = plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
+    end = match.end()
+    unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None) and (money or unit not in ("k", "m", "b"))
+    if money and not (word.isascii() and word.isupper()):   # "THU12345" là booking
+        return bool(sep) or unit_said or len(number) >= 4 or (unit is None and CURRENCY.match(low, end) is not None)
+    if not word.isascii():
+        return bool(sep) or unit_said or (unit is None and not low[end:end + 1].isspace() and CURRENCY.match(low, end) is not None)
+    return sep in tuple(".,'’") or (unit_said and not word.isupper())
+
+
+def _numbers(text: str, low: str, fold: str, glued: bool = True) -> list[_Number]:
+    """`text`: chữ gốc, còn chữ hoa; cùng độ dài với `low`, `fold`. `glued` False: bỏ mọi số dính liền sau chữ."""
+    found, at = [], 0
+    while (match := NUMBER.search(fold, at)) is not None:
+        at = match.end()
+        if match.start() and low[match.start() - 1].isalpha() and not (glued and _glued_amount(text, low, fold, match)):
+            at = match.start() + len(re.split(r"\D", match.group(2))[0])   # "KH402 555.000.000": bỏ 402, vẫn xét số sau
+            continue
         sign, raw, sep, unit_word, tail = match.group(1), match.group(2), match.group(3), match.group(4), match.group(5)
         unit = UNITS[unit_word] if unit_word else 1
         if unit_word and sep and raw.count(sep) == 1:
@@ -478,6 +456,8 @@ def _numbers(low: str, fold: str) -> list[_Number]:
         after = CURRENCY.match(low, end)
         if after and not unit_word:
             currency, end = True, after.end()
+        elif not unit_word and fold.endswith("vnd", 0, match.start()):   # "VND900.000.000"
+            currency = True
         elif after and unit_word:
             end = after.end()
         else:
@@ -510,7 +490,7 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
     def add(position: int, problems: list[Problem]) -> None:
         found.extend((position, problem) for problem in problems)
 
-    items = _numbers(low, fold)
+    items = _numbers(text, low, fold)
     echoes = _echoes(text, low, fold, unclear)
     for word in SCALE_WORD.finditer(low):
         if not any(item.start <= word.start() < item.end for item in items):
@@ -583,12 +563,14 @@ def result_money(results: Iterable[object]) -> set[int]:
     return _collect(list(results))[0]
 
 
-def typed_amounts(text: str) -> set[int]:
-    """Số tiền gõ tay (có đơn vị tiền hoặc nhóm chữ số) trong câu trả lời đã điền: dùng để chấm bộ câu hỏi mẫu."""
+def amounts(text: str, *, glued: bool = True) -> list[_Number]:
+    """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền; `typed_amounts`: giá trị của chúng."""
     low = _masked(text, [])
-    fold = "".join(_fold_char(ch) for ch in low)
-    return {int(item.value) for item in _numbers(low, fold)
-            if (item.currency or item.grouped) and item.value == item.value.to_integral_value()}
+    return [item for item in _numbers(text, low, "".join(map(_fold_char, low)), glued) if item.currency or item.grouped]
+
+
+def typed_amounts(text: str, *, glued: bool = True) -> set[int]:
+    return {int(item.value) for item in amounts(text, glued=glued) if item.value == item.value.to_integral_value()}
 
 
 def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object], unclear: Iterable[str] = ()) -> list[Problem]:

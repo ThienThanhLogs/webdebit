@@ -297,9 +297,12 @@ class FeeSqlSync(unittest.TestCase):
         theo, bo_theo = ((ROOT / f"cong-no-web-handoff/tools/migrations/2026-12-23-v7-theo-booking{tail}.sql").read_text(encoding="utf-8") for tail in ("", ".rollback"))
         self.assertEqual(definition(bo_theo, "FUNCTION", "resolve_sheet_conflict"), definition(chuan_hoa, "FUNCTION", "resolve_sheet_conflict"))
         self.assertEqual(definition(theo, "VIEW", "v_trip_current"), definition(SCHEMA.read_text(encoding="utf-8"), "VIEW", "v_trip_current"))
+        # Bản 26/12/2026 (chuyến có tiền cũng sang tháng) thay resolve_sheet_conflict lần nữa; hoàn tác trả đúng bản 23/12.
+        co_tien, bo_co_tien = ((ROOT / f"cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien{tail}.sql").read_text(encoding="utf-8") for tail in ("", ".rollback"))
+        self.assertEqual(definition(bo_co_tien, "FUNCTION", "resolve_sheet_conflict"), definition(theo, "FUNCTION", "resolve_sheet_conflict"))
         for name in ("edit_trip_info", "resolve_sheet_conflict"):
             with self.subTest(name=name):
-                latest = audit_sql if name == "edit_trip_info" else theo
+                latest = audit_sql if name == "edit_trip_info" else co_tien
                 self.assertEqual(definition(latest, "FUNCTION", name), definition(canonical, "FUNCTION", name))
                 self.assertNotEqual(definition(khoa_chu, "FUNCTION", name), definition(canonical, "FUNCTION", name))   # bản KHOA-CHU-01 đã bị thay
         self.assertNotEqual(definition(chuan_hoa, "FUNCTION", "edit_trip_info"),

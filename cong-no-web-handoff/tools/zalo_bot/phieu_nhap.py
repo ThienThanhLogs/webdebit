@@ -96,8 +96,9 @@ def _book(path: object, results: list[dict]) -> tuple[int, str]:
 
 
 def _typed(question: str) -> set[int]:
-    """Số tiền người hỏi gõ trong câu: có đơn vị hay nhóm chữ số (bộ kiểm số đọc), hoặc số trơn từ 4 chữ số."""
-    return verify.typed_amounts(question) | {int(raw) for raw in BARE.findall(question)}
+    """Số tiền người hỏi gõ trong câu: có đơn vị hay nhóm chữ số (bộ kiểm số đọc), hoặc số trơn từ 4 chữ số. Bỏ số dính sau chữ ("hth907,500tr"): ở đây
+    thấy một số là cho phép soạn phiếu với số đó, ngược với bộ kiểm câu trả lời, thấy là để chặn."""
+    return verify.typed_amounts(question, glued=False) | {int(raw) for raw in BARE.findall(question)}
 
 
 def _amount(raw: object, results: list[dict], question: str) -> tuple[int, dict | None]:

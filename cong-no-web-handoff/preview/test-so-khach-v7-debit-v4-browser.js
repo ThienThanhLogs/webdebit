@@ -113,6 +113,7 @@ test('Debit note v4: đủ giá; In PDF dựng trang A4 ngang; ACCOUNT STATUS t�
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => { window.__printed++; }; win.focus = () => {}; return win; } });
   });
   await dialog.locator('.debit-print').click();
+  await settled(page);
   assert.equal(await page.evaluate(() => window.__printed), 1);
   const printed = await page.evaluate(() => { const target = document.querySelector('.debit-print-frame').contentDocument;
     return { pages: target.querySelectorAll('[data-page]').length, kind: target.querySelector('[data-page]').dataset.page, title: target.title,
@@ -381,6 +382,7 @@ test('Debit note màn rộng: ba khối hiện trọn thông tin sẽ in, bấm 
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => {}; win.focus = () => {}; return win; } });
   });
   await page.locator('.debit-print').click();
+  await settled(page);
   assert.equal(await page.evaluate(() => document.querySelector('.debit-print-frame').contentDocument.querySelectorAll('button, select, input, table, [class*="dn4"]').length), 0);
   // Tờ liền chỉ có trên màn: bản in vẫn chia trang A4, trang nào cũng có số trang.
   assert.deepEqual(await page.evaluate(() => [...document.querySelector('.debit-print-frame').contentDocument.querySelectorAll('[data-page]')].map(item => [item.style.width, item.style.height, /Page \d of 2/.test(item.textContent)])),
@@ -686,6 +688,7 @@ test('Debit note trên điện thoại 390px: xem trước ở trên vừa khung
   assert.ok(await dialog.locator('.dn4-origin > span').evaluate(el => el.innerText === 'Kho / Nơi đóng hàng' && el.offsetHeight < 28));   // nhãn trọn một dòng
   await shot('debit-note-dien-thoai-390');
   await dialog.locator('.debit-excel').click();
+  await settled(page);
   assert.deepEqual(await page.evaluate(() => window.__shared), [[['Debit-Khach-Thu-Sua-Sep.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true]]]);
   assert.match(await dialog.locator('.dn4-done').innerText(), /Đã mở khung gửi file/);
   await dialog.locator('.dn4-back').click();
@@ -848,6 +851,7 @@ test('Debit note nhiều tháng: Xem bản in là đúng tờ sẽ gửi, PDF ch
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { const win = original.call(this); win.print = () => {}; win.focus = () => {}; return win; } });
   });
   await dialog.locator('.debit-print').click();
+  await settled(page);
   const printed = page.frameLocator('.debit-print-frame'), sheets = printed.locator('[data-page]');
   await sheets.first().waitFor({ state: 'attached' });
   assert.equal(await page.locator('.debit-print-frame').evaluate(frame => frame.contentDocument.title), 'Statement-Khach-Thu-Sua-Aug-Sep');

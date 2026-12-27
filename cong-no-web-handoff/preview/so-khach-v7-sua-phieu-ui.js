@@ -32,9 +32,15 @@
     // Lệnh ghi nền bị từ chối thì ô đã đóng: câu báo nói lại đúng chữ vừa gõ để người dùng gõ lại được.
     const label = () => (field === 'date' ? `ngày ${input.value.trim()} của ${what}`
       : field === 'method' ? `hình thức ${methodLabel(input.value)} của ${what}` : `ghi chú "${input.value.trim()}" của ${what}`);
-    let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ máy chủ · 'done': ô đã đóng
+    let state = 'editing';   // 'asking': đang hỏi đổi tháng · 'saving': chờ tới lượt gửi · 'sent': đã gửi, chờ kết quả · 'done': ô đã đóng
     let ask = null;
-    const close = () => { state = 'done'; ask?.remove(); ask = null; cell.innerHTML = original; };
+    const rowNow = () => [...ctx.snapshot?.receipts ?? [], ...ctx.snapshot?.outgoing_offsets ?? []].find(item => item.pid === pid);
+    // Ô ngày đi qua được lượt vẽ lại, nên người khác có thể đã đổi ngày này sau lúc mở ô: hiện ngày trong sổ. Lần mở sau lấy chữ của ô làm ngày cũ,
+    // để lại ngày lúc mở thì sửa tiếp là ghi đè ngày của họ.
+    const close = () => {
+      const now = field === 'date' && rowNow()?.date;
+      state = 'done'; ask?.remove(); ask = null; cell.innerHTML = now && now !== old ? dayHtml(dateText(now)) : original;
+    };
     function show(value) {   // đóng ô với giá trị mới; sổ vẽ lại sau đó lấy từ bản đã vá hay bản đọc lại
       close();
       if (field === 'date') cell.innerHTML = dayHtml(dateText(value));
@@ -98,7 +104,7 @@
         const theirs = pair ? await api.readOther(other) : null;   // phiên bản sổ bên kia đọc ngay trước khi ghi
         const agreed = await api.afterQueue(seen);
         if (state !== 'saving') return;   // Esc trong lúc chờ: chưa gửi gì
-        const now = [...ctx.snapshot.receipts ?? [], ...ctx.snapshot.outgoing_offsets ?? []].find(item => item.pid === pid);
+        const now = rowNow();
         // Ô sửa trước đó vừa bị từ chối: lời đồng ý là cho sổ lúc chưa đọc lại, nên thôi. Câu từ chối ở lại, phiếu này ghi "Chưa lưu …".
         // Đếm số lần từ chối, không đọc `lastOutcome`: ô gõ sau đó lưu được thì kết quả cuối là "đã lưu".
         if (now && !agreed) {
@@ -110,6 +116,7 @@
         const sending = pair ? api.submitOffset('offsetDate', { other_version: theirs.version, offset_pair_id: pair, date: value })
           : api.submit('receiptMeta', { pid, date: value });
         key = api.pendingKey();
+        state = 'sent';   // từ đây Esc không rút lại được nữa
         await sending;
       } catch (problem) { refused(CongNoNet.messageOf(problem)); return; }
       // Hỏi theo khóa của lệnh này: `lastOutcome` là của lệnh cuối, ô khác có thể vừa đổi nó.
@@ -120,7 +127,7 @@
       function finish({ status, result }) {
         if (status === 'error') {
           refused(pair ? model.offsetErrorMessage(result?.error, result) : result?.message ?? 'Không lưu được thao tác.');
-        } else if (status === 'stale') showNotice(`Chưa lưu ${label()}: ${live.stale}`);
+        } else if (status === 'stale') { showNotice(`Chưa lưu ${label()}: ${live.stale}`); if (input.isConnected) close(); }
         else {
           if (input.isConnected) {
             const held = document.activeElement === input;
@@ -135,7 +142,8 @@
     input.addEventListener('keydown', event => {
       if (event.key !== 'Escape' && event.key !== 'Enter') return;
       event.preventDefault(); event.stopPropagation();
-      if (event.key === 'Escape') close(); else save();
+      // Lệnh đã đi mà đóng ô với ngày cũ là giấu một lần chuyển tiền: ô ở lại tới khi có kết quả.
+      if (event.key !== 'Escape') save(); else if (state === 'sent') error.textContent = live.sent; else close();
       if (state === 'done') cell.focus();
     });
     input.addEventListener('blur', () => { if (document.hasFocus()) save(); });

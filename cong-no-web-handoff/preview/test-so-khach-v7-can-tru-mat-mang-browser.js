@@ -2,7 +2,7 @@
  * nó tới khi biết kết quả, dù Thử lại ở khung hay ở đầu sổ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, settled, viewMonth } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, settled, viewMonth, leaving } = require('./so-khach-v7-browser-world');
 
 const viDate = iso => iso.split('-').reverse().join('/');
 const day = `${clock.slice(0, 7)}-01`;
@@ -236,6 +236,7 @@ test('bị từ chối khi Thử lại ở đầu sổ lúc khung đóng: mở k
   await topRetry(page).click();
   await settled(page);
   assert.equal(await drawer(page).isHidden(), true, 'khung đang đóng thì không tự mở');
+  assert.equal(await leaving(page), true, 'đóng khung lúc tưởng đã gửi: đóng tab thì hỏi');
   await openEntry(page);
   assert.match(await note(page).innerText(), /Cấn trừ vừa gửi không ghi được: Sổ lấy tiền chỉ còn dư 4\.000\.000/);
   assert.equal(await drawer(page).locator('.entry-kept').innerText(), 'Nháp chưa ghi');

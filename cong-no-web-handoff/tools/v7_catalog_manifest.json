@@ -460,7 +460,7 @@
   "remove_receipt_image(bigint,bigint,text,bigint,text)": "5c9c64c8f4296d555cfe00ffa3ad4ecf",
   "rename_fee_type(text,bigint,text)": "77b768c614e00310f0cbfb51fe808831",
   "replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text)": "92629172263d6ae6f28d15105a1a17c1",
-  "resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text)": "4fb03cc9d1c33cb13b2fb9fa67afb10f",
+  "resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text)": "e05041803894cf31fe509d94d8f384af",
   "review_trip(bigint,bigint,text,bigint,text,text)": "10a71793c0d594ef9f283a7d333ceea5",
   "rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)": "d1945fecc832f9b2afe7145593b23abb",
   "save_price_table(bigint,bigint,text,jsonb)": "21b3d4c34d43cba0aa7a9bab49ea5283",

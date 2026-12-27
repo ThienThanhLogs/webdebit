@@ -2,13 +2,15 @@
 
 Từ 24/12/2026 bố cục theo [`BANG-GIA-07`](../docs/decisions/bang-gia-07.md): mở ra là một bảng để đọc, đổi giá là màn riêng. Mục Bố cục, Luồng, Lỗi, Trạng thái dưới đây đã viết lại theo đó; phần còn lại (đối chiếu dữ liệu, bước xem lại, dải nơi đi ngoài bảng, bằng chứng tháng 11) giữ nguyên.
 
+Từ 26/12/2026 khung không nhận dán nhiều ô ([`BO-DAN-BANG-GIA-01`](../docs/decisions/bo-dan-bang-gia-01.md)): bảng giá chỉ gõ, hoặc dán một ô vào một ô.
+
 Trạng thái ban đầu: bố cục **ĐÃ CHỐT** ở [`BANG-GIA-05`](../docs/decisions/bang-gia-05.md) (người dùng chọn "Làm phương án B" trong chat 13/11/2026 sau khi xem 3 phương án trên canvas). Chi tiết hành vi dưới đây là **ĐỀ XUẤT** của Claude theo [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md). Không đổi luật tiền: [`BANG-GIA-01`](../docs/decisions/bang-gia-01.md) … [`BANG-GIA-04`](../docs/decisions/bang-gia-04.md) giữ nguyên, hợp đồng `GET/POST /api/v7/price-table` giữ nguyên ([spec gốc](v7-bang-gia-hieu-luc.md#giao-tiếp-frontendbackend-giai-đoạn-1-đã-code)).
 
 ## Bài toán (bước 1)
 
-- **Người dùng:** người nhập trên 40 tuổi, màn 1280×720 nhưng Chrome chỉ thấy khoảng 1280×560 có thanh cuộn dọc 15px. Mở Bảng giá vài lần một tháng: khi khách báo giá mới (đổi đợt), khi nạp lần đầu từ Sheet, khi thấy chuyến "ngoài bảng giá".
+- **Người dùng:** người nhập trên 40 tuổi, màn 1280×720 nhưng Chrome chỉ thấy khoảng 1280×560 có thanh cuộn dọc 15px. Mở Bảng giá vài lần một tháng: khi khách báo giá mới (đổi đợt), khi tạo bảng lần đầu, khi thấy chuyến "ngoài bảng giá".
 - **Câu hỏi mang tới, theo thứ tự:** (1) giá đang dùng của nơi đi X là bao nhiêu; (2) đợt mới khác đợt cũ ở đâu; (3) lưu thì chuyến nào trong sổ đổi tiền; (4) shipper nào đang lấy giá TT, có tên viết lệch không.
-- **Hành động chính:** đổi giá từ ngày (thêm đợt) và Lưu. Phụ: dán từ Sheet, sửa một ô, thêm nơi đi, khai shipper TT.
+- **Hành động chính:** đổi giá từ ngày (thêm đợt) và Lưu. Phụ: sửa một ô, thêm nơi đi, khai shipper TT.
 - **Vấn đề của lưới phẳng (bằng chứng):** mỗi dòng lặp Từ ngày/Đến ngày, dòng hết hạn trộn với dòng đang dùng; "Đổi giá từ ngày…" chép cả khối xuống cuối bảng nên không thấy giá mới khác giá cũ ở đâu; lỗi tô đỏ cả ô theo dòng, chữ lỗi ở cột Tình trạng tận bên phải; danh sách "shipper trong sổ đang lấy giá khách" (`book_shippers`) không còn trên màn dù spec gốc yêu cầu; lưu là tiền đổi ngay, chỉ báo sau khi đã ghi.
 - **Hình dạng dữ liệu thật** (đo 13/11/2026 bằng `GET /api/v7/price-table` chỉ đọc trên `hao`, chỉ ghi số tổng hợp): 3 sổ có bảng giá; mỗi sổ 1–3 đợt, 1–14 cặp nơi đi/nơi đến; mỗi đợt có một cặp (Từ, Đến) chung cho mọi nơi đi trong đợt; phủ không đều (trong một sổ 10 cặp có ở cả 3 đợt, 2 cặp ở 2 đợt, 1–2 cặp chỉ ở 1 đợt); chưa sổ nào dùng Nơi đến; có đợt chỉ có giá TT cho một nơi đi; tên nơi đi dài nhất 20 ký tự, chưa có chữ Hán; tên khác (alias) chưa dùng.
 
@@ -20,18 +22,18 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 
 - **Hàng** = một cặp Nơi đi · Nơi đến; cột đầu dính trái khi cuộn ngang. Cột Nơi đến chỉ hiện khi sổ có dùng; trống là giá chung của nơi đi (`BANG-GIA-04`), hàng có nơi đến riêng nằm ngay dưới hàng giá chung.
 - **Khối cột** = một đợt giá, mới nhất trước; giữa hai khối là khe trắng. Đầu khối: xanh đậm "Đang dùng từ 01/12", vàng "Sắp dùng …", xám đậm là đợt cũ, chỉ ghi ngày. Trong khối là Giá khách rồi Giá TT. Chỉ đợt đang dùng có màu và chữ đậm: cột giá TT nền xanh rõ, đầu cột xanh; đợt cũ cả khối xám, chữ nhạt, cột giá TT xám đậm hơn một bậc; đợt sắp dùng chữ thường, giá TT nền xanh nhạt. Mỗi khối kẻ ô như Excel. Loại giá không có giá nào trong cả bảng thì không có cột; bảng không có giá TT thì không nhắc tới giá TT.
-- **Khoảng ngày của khối:** trục ngày cắt ở mọi chỗ có đợt `(valid_from, valid_to)` bắt đầu hay kết thúc (`spansOf`), nên giá khách và giá TT đổi khác ngày nhau thì khối nào cũng hiện đủ hai giá đang có hiệu lực. Hai khối liền ngày giá y hệt vẫn là hai khối: gộp thì sửa một đợt mà tưởng cả hai. Mặc định ba khối gần nhất (màn từ 760px trở xuống mà có hai loại giá thì hai), luôn có khối đang dùng; "Xem N đợt cũ hơn" mở hết. Đợt có ngày sai (vừa dán) đứng đầu, đầu khối vàng, ghi nguyên chữ đã dán.
+- **Khoảng ngày của khối:** trục ngày cắt ở mọi chỗ có đợt `(valid_from, valid_to)` bắt đầu hay kết thúc (`spansOf`), nên giá khách và giá TT đổi khác ngày nhau thì khối nào cũng hiện đủ hai giá đang có hiệu lực. Hai khối liền ngày giá y hệt vẫn là hai khối: gộp thì sửa một đợt mà tưởng cả hai. Mặc định ba khối gần nhất (màn từ 760px trở xuống mà có hai loại giá thì hai), luôn có khối đang dùng; "Xem N đợt cũ hơn" mở hết.
 - **Ô**: giá đang dùng đậm và to hơn. Trống là "—" (NULL không phải 0). "Chưa có" màu vàng chỉ khi không đợt đang dùng nào giữ giá đó. Bấm một số là mở màn sửa đúng đợt đang giữ số đó, đúng ô; bấm đầu khối là sửa cả đợt (hai giá đến từ hai đợt khác ngày thì chỉ loại giá của đợt mới hơn).
 - **Hàng "So với trước"** ghim đáy bảng: mọi nơi cùng một mức thì "Giảm N", không thì "Đổi 4 nơi", "Không đổi". So từng nơi với giá liền trước của chính nơi đó.
 - **Chú thích** trên bảng: "Giá khách · Mọi shipper", "Giá TT · Riêng A, B", nút **Sửa** mở màn 3.
 
 **2. Đổi giá / Sửa đợt / Tạo bảng giá.** Một đợt mỗi lúc. Trên cùng là Từ ngày với hai nút "Hôm nay" và ngày đầu tháng sau; đợt đã có thì thêm Đến ngày và **Xóa đợt này**. Bảng: giá trước nền xám, giá mới trong ô viền; ô đã đổi nền vàng, cạnh nó "Giảm N". Chỉ hiện giá TT (sổ có giá TT) hoặc giá khách; ô tích dưới bảng bật loại kia, bỏ tích thì loại đó về như lúc vào màn. Không đợt nào còn dùng thì hiện cả hai loại, không có ô tích. "+ Thêm nơi đi" ở cuối; "+ Cột nơi đến" hiện sau khi đã thêm nơi đi. Tên nơi đi là chữ, bấm vào mới sửa được.
 
-**3. Ai tính giá TT?** Mỗi shipper một ô tích, kèm số chuyến; tên gần giống một shipper giá TT thì có dòng "Gần giống …". Lúc mở giá TT trước, rồi nhiều chuyến trước; tích thì tên đứng yên. Dưới cùng là ô thêm tên chưa có trong sổ. Màn này mở bằng nút **Sửa** ở màn 1, hoặc máy tự hỏi khi bấm **Tiếp tục** mà có giá TT bắt đầu hay đổi trong khi chưa shipper nào tính giá TT (giá đó không áp cho chuyến nào): gõ, dán từ Sheet, dùng lại giá đã hết hạn, sửa lỗi ở đợt khác đều hỏi, phải chọn ít nhất một shipper mới đi tiếp. Chỉ đổi giá khách hay đổi tên nơi đi thì không hỏi. Hủy câu hỏi thì về màn trước và shipper vừa tích cũng thôi: đổi ý không dùng giá TT mới nữa thì không shipper nào bị sang giá TT.
+**3. Ai tính giá TT?** Mỗi shipper một ô tích, kèm số chuyến; tên gần giống một shipper giá TT thì có dòng "Gần giống …". Lúc mở giá TT trước, rồi nhiều chuyến trước; tích thì tên đứng yên. Dưới cùng là ô thêm tên chưa có trong sổ, dán được cả danh sách tên. Màn này mở bằng nút **Sửa** ở màn 1, hoặc máy tự hỏi khi bấm **Tiếp tục** mà có giá TT bắt đầu hay đổi trong khi chưa shipper nào tính giá TT (giá đó không áp cho chuyến nào): gõ hay dùng lại giá đã hết hạn đều hỏi, phải chọn ít nhất một shipper mới đi tiếp. Chỉ đổi giá khách hay đổi tên nơi đi thì không hỏi. Hủy câu hỏi thì về màn trước và shipper vừa tích cũng thôi: đổi ý không dùng giá TT mới nữa thì không shipper nào bị sang giá TT.
 
 **4. Lưu thay đổi này?** Xem mục Bước xem lại.
 
-**Chân khung** của màn 2 và 3: một câu (lỗi, câu báo, "Đổi N giá" hoặc câu hỏi), **Hủy**, **Tiếp tục**. Để ở chân vì hiện hay tắt đều không được đẩy hàng đang gõ. Màn 1 không có chân, trừ khi vừa dán từ Sheet mà chưa lưu.
+**Chân khung** của màn 2 và 3: một câu (lỗi, câu báo, "Đổi N giá" hoặc câu hỏi), **Hủy**, **Tiếp tục**. Để ở chân vì hiện hay tắt đều không được đẩy hàng đang gõ. Màn 1 không có chân, trừ khi vừa dán nhiều ô mà không nhận.
 
 ## Luồng người dùng
 
@@ -46,8 +48,8 @@ Bốn màn trong cùng một khung, vẽ từ cùng một bảng đang giữ ở
 | Bỏ một nơi đi khỏi một đợt | Xóa trắng giá của nơi đó | Ô trống là chưa có giá |
 | Đổi shipper giá TT | **Sửa** cạnh "Giá TT" → tích → **Tiếp tục** | Bước xem lại nói ai sang giá TT, ai về giá khách |
 | Tạo bảng giá | **Tạo bảng giá** | Điền sẵn nơi đi của các chuyến trong sổ, nhiều chuyến trước. Tích "Có shipper giá riêng (giá TT)" thì phải chọn shipper rồi mới xem lại |
-| Nạp cả bảng từ Sheet | Dán vùng Sheet vào ô dán (sổ chưa có bảng giá) hoặc vào khung đang mở | Cùng (Từ, Đến) thành một đợt, cùng (Nơi đi, Nơi đến) thành một hàng; ô cùng đợt cùng hàng bị thay. Hiện ở màn Xem để soát, "Chưa lưu" ở chân. Đang gõ dở thì không nhận, để không mất giá vừa gõ |
-| Dán vài ô | Đứng ở ô giá hoặc ô tên, Ctrl+V | Điền sang phải và xuống dưới theo các ô đang hiện. Có cột tên thì tìm hàng theo tên. Vùng rộng hơn số cột đang hiện thì không dán gì và nói rõ |
+| Dán một ô | Đứng ở ô giá, ô tên hay ô ngày, Ctrl+V | Như gõ. Ô trống hay dấu xuống dòng ở cuối (Excel luôn để) thì bỏ qua |
+| Dán nhiều ô (có dấu tab hay xuống dòng trước một giá trị, kể cả ô trống đứng trước) | Ctrl+V ở bất kỳ đâu trong khung, trừ ô thêm tên shipper | Không đổi gì. Chân khung: "Chưa dán: mỗi lần chỉ dán một ô", hiện cả khi bảng đang có lỗi khác; gõ tiếp thì mất |
 | Rời khi đã gõ | Hủy, mũi tên quay lại, × hoặc Esc (bấm ra ngoài không làm gì) | Chân khung hỏi "Bỏ N giá đã gõ?": **Ở lại** / **Bỏ** |
 
 ## Đối chiếu dữ liệu
@@ -79,7 +81,7 @@ Kiểm ở trang như server để chặn trước khi gửi; server vẫn kiể
 ## Trạng thái
 
 - **Đang tải:** tên khung và "Đang đọc bảng giá…"; chưa hiện bảng để không gõ vào bảng sắp bị thay.
-- **Sổ chưa có bảng giá:** nút "Tạo bảng giá", bên dưới là ô dán và hình vùng Sheet.
+- **Sổ chưa có bảng giá:** một câu và nút "Tạo bảng giá".
 - **Lỗi server khi lưu:** về màn đang gõ, giá giữ nguyên, câu lỗi ở chân khung; `NO_CHANGE` → "Bảng giá không có gì thay đổi"; `STALE_LEDGER` → "Sổ vừa thay đổi ở nơi khác nên chưa lưu…"; mất mạng → "Chưa rõ đã lưu chưa…".
 - **Esc:** rời bước xem lại, rồi câu hỏi, rồi màn sửa, rồi mới đóng khung. Đang ghi thì không đóng được.
 - **Màn hẹp:** từ 1265px ba đợt hai loại giá vừa khung, 655px hai đợt vừa khung; mở thêm đợt cũ hay xem trên điện thoại thì cuộn ngang, cột tên đứng yên.
@@ -110,8 +112,8 @@ Người dùng trả lời trong chat 13/11/2026 câu hỏi có làm hai thứ n
 
 PR (a) — lưới ma trận, không đổi backend:
 - [x] Mở bảng đã lưu: đợt thành cột, nơi đi thành hàng, đợt không đều để trống "—", tên khác giữ nguyên khi lưu; payload giữ hình dạng.
-- [x] Dán vùng Sheet có tiêu đề, ô trống, số có dấu phẩy, ngày một chữ số, cột shipper sau một cột trống → gộp đúng đợt/hàng, báo số dòng và số đợt.
-- [x] Dán một cột giá vào cột đợt mới điền xuống từ hàng đang đứng.
+- (bỏ 26/12/2026) Dán vùng Sheet có tiêu đề, ô trống, số có dấu phẩy, ngày một chữ số, cột shipper sau một cột trống → gộp đúng đợt/hàng, báo số dòng và số đợt.
+- (bỏ 26/12/2026) Dán một cột giá vào cột đợt mới điền xuống từ hàng đang đứng.
 - [x] Đổi giá từ ngày: thêm cột, chép giá, đợt cũ kết thúc ngày liền trước; sửa ngày đợt mới thì ngày kết thúc đi theo; ô sửa tô vàng.
 - [x] Lỗi ngày ở đầu cột, giá sai ở ô, trùng ngày ở hai cột, bằng chữ; Lưu bị chặn, không gửi gì.
 - [x] Sửa ngày một đợt, bỏ một đợt, thêm/bỏ nơi đi (từ `BANG-GIA-07`: bỏ là xóa trắng giá của nơi đó); Tìm nơi đi lọc hàng.
@@ -134,11 +136,17 @@ Bố cục BANG-GIA-07 (24/12/2026):
 - [x] Mở ra không có ô gõ; mỗi đợt một khối, giá khách và giá TT cạnh nhau, đổi khác ngày vẫn đúng giá của từng khoảng ngày; đợt mới nhất trước, đợt cũ hơn mở hết được; "Chưa có" chỉ khi thật sự thiếu giá đang dùng; hàng "So với trước" đúng theo từng nơi.
 - [x] Bấm một số hay một ngày là sửa đúng đợt, đúng ô.
 - [x] Đổi giá: chép giá, đợt cũ kết thúc ngày liền trước; bỏ tích loại giá thì giá vừa gõ ở cột đó không lưu ngầm; ngày sai không đóng đợt cũ; Hủy thì đợt cũ còn dùng.
-- [x] Không giá nào đổi ngầm (phiên review 24/12/2026): giá khách và giá TT bắt đầu khác ngày, mọi đợt đã hết hạn, vừa dán từ Sheet, gõ nhầm ngày rồi quay lại; bước xem lại liệt kê cả giá không hiện ở màn gõ.
-- [x] Dán: vùng Sheet, một cột, khối có tên điền theo tên; vùng rộng hơn số cột đang hiện thì không dán gì.
+- [x] Không giá nào đổi ngầm (phiên review 24/12/2026): giá khách và giá TT bắt đầu khác ngày, mọi đợt đã hết hạn, gõ nhầm ngày rồi quay lại; bước xem lại liệt kê cả giá không hiện ở màn gõ.
+- (bỏ 26/12/2026) Dán: vùng Sheet, một cột, khối có tên điền theo tên; vùng rộng hơn số cột đang hiện thì không dán gì.
 - [x] Báo lỗi không đẩy hàng đang gõ; bảng vừa khung 1265×560 không cuộn ngang, hàng "So với trước" luôn thấy.
 - [x] Shipper: tích bằng chuột và phím; payload `tt_shippers` như cũ. Tạo bảng mới có giá TT thì phải chọn shipper.
 - [x] Xóa đợt qua bước xem lại, quay lại thì còn nguyên.
+- [ ] Người dùng xem bản đã code xong ở máy và đồng ý.
+
+Bỏ dán nhiều ô (`BO-DAN-BANG-GIA-01`, 26/12/2026):
+- [x] Nhiều giá, nhiều tên, tên kèm giá, cả vùng Sheet, ở mọi ô, cả màn đọc và sổ chưa có bảng giá: không đổi gì, có câu báo. Ảnh Excel chép kèm, cả khi chỉ một ô, không rơi vào phiếu thu lúc khung đang mở.
+- [x] Một ô từ Excel hay Google Sheet vào được ô giá, tên, nơi đến, ngày. Danh sách shipper vẫn dán được.
+- [x] Gõ để tạo hay đổi bảng thì lệnh gửi đi như trước.
 - [ ] Người dùng xem bản đã code xong ở máy và đồng ý.
 
 ## Phạm vi file

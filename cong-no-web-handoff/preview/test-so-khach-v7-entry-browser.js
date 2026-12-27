@@ -2,7 +2,7 @@
  * (SO-GON-04, SO-KHACH-MOT-TO-01 (8), specs/so-khach-mot-to.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, settled, leaving } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const thisMonth = `${Number(clock.slice(5, 7))}/${clock.slice(0, 4)}`;
@@ -417,3 +417,19 @@ for (const [width, height, had] of [[1280, 560, 4], [1280, 720, 4], [800, 600, 4
     }), true, 'đủ chỗ thì dòng phiếu mới cũng trong màn');
   }
 }, world => { for (let id = 1; id <= had; id++) world.receipts.push(oldReceipt(id, clock, String(id * 100000))); }));
+
+test('đóng tab khi hộp Ghi phiếu thu còn chữ thì hỏi, cả ở bước xem lại; hộp trống, đã ghi hay đã đóng thì không', async () => withPage(async ({ page }) => {
+  await page.locator('.entry-open').click();
+  assert.equal(await leaving(page), false, 'hộp trống');
+  await drawer(page).locator('.receipt-reference').fill('CK đang gõ');
+  assert.equal(await leaving(page), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await leaving(page), false, 'đã đóng, nháp vẫn giữ trong hộp');
+  await fill(page, today, '50000000');
+  await drawer(page).locator('.entry-review').waitFor();
+  assert.equal(await leaving(page), true, 'bước xem lại');
+  await drawer(page).locator('.receipt-save').click();
+  await page.locator('.saved-strip').waitFor();
+  await settled(page);
+  assert.equal(await leaving(page), false, 'đã ghi');
+}));

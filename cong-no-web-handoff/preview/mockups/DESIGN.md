@@ -1,10 +1,18 @@
 # DESIGN — token thiết kế dùng chung cho webdebit
 
-Cập nhật 24/10/2026 sau vòng duyệt mockup (v3 chi tiết · v4 nhìn nhanh · danh sách đòi nợ heat map).
-Trạng thái: **người dùng đã duyệt hướng qua mockup HTML** (dashboard-tong-quan-v3, dashboard-tong-quan-v4,
-danh-sach-doi-no); chưa qua Penpot — nếu cần quy trình Penpot chuẩn thì chuyển sau, nội dung không đổi.
 Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn, hết tình trạng mỗi trang một tông.
-Bảng màu và bo góc viết lại 9/12/2026 theo `cong-no-theme.css` ([SO-GON-08](../../../docs/decisions/so-gon-08.md)); bộ tên cũ của vòng mockup (`--bg`, `--card`, `--ink2`, `--muted`, `--brand`, `--bad`…) không trang nào dùng nữa.
+
+## Đọc trước
+
+**Hai chỗ nói khác nhau thì chỗ đứng trên thắng:**
+
+1. Luật tiền và quyết định đã chốt ([`AGENTS.md`](../../../AGENTS.md), [`docs/decisions.md`](../../../docs/decisions.md)).
+2. Token trong `cong-no-theme.css` và thành phần chung đang chạy (mục [Thành phần chuẩn](#thành-phần-chuẩn)).
+3. Chữ trong file này. Đã có token hay mẫu ở màn khác thì dùng lại, không chế cái mới.
+
+**Hỏi trước khi làm:** màn mới, đổi các bước làm, bỏ nút, cột hay chức năng ([`BAN-TRUOC-01`](../../../docs/decisions/ban-truoc-01.md), [`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)).
+
+**Không làm:** danh sách [Những thứ bỏ](../../../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md#những-thứ-bỏ-trừ-khi-nói-được-lý-do-nghiệp-vụ), trừ khi nói được lý do nghiệp vụ.
 
 ## Nguyên tắc
 
@@ -12,7 +20,7 @@ Bảng màu và bo góc viết lại 9/12/2026 theo `cong-no-theme.css` ([SO-GON
 - Tiền là chuỗi VND nguyên; hiển thị `font-variant-numeric: tabular-nums`, nhóm nghìn `vi-VN`, đơn vị "đ".
 - **Kỷ luật màu**: xám + MỘT xanh navy; đỏ chỉ dành cho cảnh báo thật (nợ quá hạn, số đếm việc). Không màu trang trí.
 - **Ngôn ngữ thường ngày**: nhãn là câu nói tự nhiên ("Khách đang nợ mình", "Nợ bao lâu rồi?", "Thu có theo kịp nợ mới không?"); không thuật ngữ kế toán khi có cách nói thường ("trả thừa" thay "dư"/"ứng trước" trên nhãn; thuật ngữ nghiệp vụ giữ ở drawer/sổ chi tiết). Giải thích chỉ xuất hiện khi bấm vào (drawer), không rải chú thích trên màn hình.
-- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; vùng bấm và cao dòng theo [Chuẩn đo](../../../docs/ux-guidelines.md#chuẩn-đo); focus ring 2px navy.
+- Hover/focus 120–150ms; tôn trọng `prefers-reduced-motion`; focus ring 2px navy. Vùng bấm và cao dòng theo [Chuẩn đo](../../../docs/ux-guidelines.md#chuẩn-đo).
 
 ## Màu (CSS custom properties)
 
@@ -121,19 +129,14 @@ Theo dõi việc và Nhật ký công việc giữ 6px cả trang theo kiểu Gi
 
 ## Biểu diễn dữ liệu (chốt theo research 24/10/2026)
 
-| Dạng | Dùng cho | Trang |
-| --- | --- | --- |
-| Thanh ngang từng nhóm (scale theo nhóm lớn nhất, già nhất trên cùng) | Aging tại một thời điểm | v3, v4 |
-| Cột xếp lớp theo tháng | Cơ cấu aging theo thời gian; tổng cột ghi trên đỉnh | v4 |
-| Cột kép (xám vs navy) | Nợ mới vs đã thu từng tháng | v4 |
-| Đường + vùng nhạt | Tổng nợ theo tháng (đặt cạnh số hero) | v4 |
-| Hàng ưu tiên + dải tháng (sort mặc định theo tiền quá hạn; 1 mini-bar/tháng, đỏ = đã quá 3 tháng) | Danh sách đòi nợ — chọn trong 3 phương án ngày 24/10/2026 | danh-sach-doi-no |
-| Heat map (khách × tháng) | Đã thử và thay bằng hướng trên sau feedback (mất hierarchy, phải đọc ô từng ô) | — |
-| Không dùng | donut/pie cho aging; stacked bar cho so sánh một thời điểm | — |
-
-## Thành phần dùng chung
-
-Drawer chi tiết khách (mẫu history-panel của sổ V7: tổng nợ, nợ theo độ già, phiếu thu gần đây, việc phải xử lý, nút mở sổ) · chip "X tháng chưa trả" (đỏ ≥6, xám 3–5, nhạt <3) · KPI viền trái 3px màu semantic · bảng sort được (aria-sort khi code thật).
+| Dạng | Dùng cho |
+| --- | --- |
+| Thanh ngang từng nhóm (scale theo nhóm lớn nhất, già nhất trên cùng) | Aging tại một thời điểm |
+| Cột xếp lớp theo tháng | Cơ cấu aging theo thời gian; tổng cột ghi trên đỉnh |
+| Cột kép (xám vs navy) | Nợ mới vs đã thu từng tháng |
+| Đường + vùng nhạt | Tổng nợ theo tháng (đặt cạnh số hero) |
+| Hàng ưu tiên + dải tháng (sort mặc định theo tiền quá hạn; 1 mini-bar/tháng, đỏ = đã quá 3 tháng) | Danh sách đòi nợ |
+| Không dùng | donut/pie cho aging; stacked bar cho so sánh một thời điểm; heat map khách × tháng cho danh sách đòi nợ (đã thử: mất thứ bậc, phải đọc từng ô) |
 
 ## Thành phần chuẩn
 
@@ -281,12 +284,6 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Không dùng khi: mỗi ô lưu ngay và gõ cả ngày (mẫu 1); tạo một bản ghi tiền (mẫu 3).
    - Bắt buộc: lúc mở không có ô gõ, chỉ một nút chính; bấm vào một số là tới đúng ô sửa của số đó; màn gõ để giá trước cạnh ô mới, ô đã đổi nền vàng; hai nhóm số dễ lẫn thì khác màu ở đầu cột và có chú thích cùng màu; lỗi, câu hỏi, câu báo ở chân hộp, hiện hay tắt đều không đẩy hàng đang gõ (hộp ghim mép trên); nút đi tiếp dẫn tới bước xem lại; rời khi đã gõ thì hỏi.
 
-## Cấu trúc 3 trang (đề xuất)
-
-1. **Nhìn nhanh** (`dashboard-tong-quan-v4`): hero tổng nợ + đường 12 tháng → aging thanh ngang → nợ mới vs đã thu → cơ cấu aging theo tháng → khách nợ nhiều nhất (hàng thanh) → việc cần làm (đếm) → 2 khối đề xuất.
-2. **Chi tiết** (`dashboard-tong-quan-v3`): dải 4 KPI → aging → khách nợ nhiều nhất → theo mặt hàng → hôm nay → việc cần làm → 2 khối đề xuất.
-3. **Đòi nợ** (`danh-sach-doi-no`): heat map khách × nhóm tuổi + bảng khách cần chú ý.
-
 ## Áp dụng
 
-Token sống ở `cong-no-theme.css`; trang thật nạp file đó, riêng Sổ khách chép biến vào `so-khach-v7-priority.css` (xem mục Màu). Màu viết thẳng còn sót được `lint:tok` giữ mức trần, chỉ được giảm. Mockup tham chiếu sống trong `preview/mockups/` (serve bằng `python -m http.server` từ thư mục mockups).
+Token sống ở `cong-no-theme.css`; trang thật nạp file đó, riêng Sổ khách chép biến vào `so-khach-v7-priority.css` (xem mục Màu). Màu viết thẳng còn sót được `lint:tok` giữ mức trần, chỉ được giảm.

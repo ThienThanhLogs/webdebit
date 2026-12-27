@@ -130,6 +130,8 @@ class AnswererTests(unittest.TestCase):
         ask, look = "951 chuoi còn nợ bao nhiêu", tool_use(("tim_khach", {"ten": "951 chuoi"}), ("danh_sach_khach", {"toi_da": 1}))
         out = self.answer(FakeClient(look, final('Không có sổ nào khớp "951 chuối".')), ask)
         self.assertEqual((out.outcome, out.body, out.problems), ("answered", 'Không có sổ nào khớp "951 chuối".', []))
+        added = FakeClient(tool_use(("tim_khach", {"ten": "sổ 951"})), final('Không có sổ nào khớp "951".'))   # model thêm chữ "sổ"
+        self.assertEqual(self.answer(added, "951 dua 50tr chua").outcome, "answered")
         other = '"951 chuối" còn nợ {t2.khach.0.no_vnd}.'
         client = FakeClient(look, final(other), final(other))
         self.assertEqual(self.answer(client, ask).outcome, "not_sure")
@@ -142,6 +144,30 @@ class AnswererTests(unittest.TestCase):
         for history, waits in (([("khách A nợ?", ""), ("khách B nợ?", "đáp")], False), ([("khách B nợ?", "đáp"), ("khách A nợ?", "")], True)):
             answerer.answer(ADMIN, "tháng trước thì sao", history)
             self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
+
+    def test_in_a_group_only_the_askers_own_failed_question_waits(self):
+        client = FakeClient(final("Bạn hỏi khách nào?"), final("Bạn hỏi khách nào?"))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                  link_base="https://web.example", clock=lambda: NOW)
+        for who, waits in (("An", True), ("Bình", False)):
+            answerer.answer(ADMIN, "tháng trước thì sao", [("[An] khách A nợ?", "")], who=who)
+            self.assertEqual(model.UNANSWERED in client.requests[-1]["messages"][0]["content"], waits)
+
+    def test_a_customer_left_behind_is_asked_again_not_answered(self):
+        """Khách A hỏng → "khách B" → bot hỏi sổ nào → "chuối": model tìm nhầm lại khách A thì phải hỏi lại, không đọc nợ khách A."""
+        which = "Có 2 sổ khớp. Sổ nào?"
+        for before, who, outcome in ((("khách B", which), None, "not_sure"), (("khách A", which), None, "answered"),
+                                     (("[An] khách B", which), "An", "not_sure"), (("[Bình] khách B", which), "An", "answered")):   # người khác hỏi xen vào thì không tính
+            asked = f"[{who}] khách A tháng 10 nợ?" if who else "khách A tháng 10 nợ?"
+            draft = final("Khách {t2.ten} còn nợ {t2.no_vnd}.")
+            client = FakeClient(tool_use(("tim_khach", {"ten": "khách A"})), tool_use(("no_khach", {"khach_id": 7})), draft, draft)
+            answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                      link_base="https://web.example", clock=lambda: NOW)
+            out = answerer.answer(ADMIN, "chuối", [(asked, ""), before], who=who)
+            with self.subTest(before=before):
+                self.assertEqual(out.outcome, outcome)
+                self.assertEqual("350.000.000" in out.text, outcome == "answered")
+                self.assertEqual(model.UNANSWERED in client.requests[0]["messages"][0]["content"], (who, before[0]) == ("An", "[Bình] khách B"))
 
     def test_typed_number_is_sent_back_once_then_fixed(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách nợ 351.000.000 đ."), final("Khách nợ {t1.no_vnd}."))
@@ -250,15 +276,12 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(refused["loi"], "chua_chon_so")
         self.assertEqual(out.outcome, "answered")
         self.assertEqual(out.text.split("\n\n")[0], "Có hai sổ: Khách A (mã 7) và KHACH B (mã 9). Bạn hỏi sổ nào?")
-        for question in ("khách B nợ bao nhiêu", "sổ mã 9 nợ bao nhiêu"):
+        for question, name in (("khách B nợ bao nhiêu", "khach b"), ("sổ mã 9 nợ bao nhiêu", "khach")):   # tên thì phải tìm ra chắc, mã sổ thì không cần
             with self.subTest(question=question):
                 tools.reset_cache()
-                chosen = FakeClient(tool_use(("tim_khach", {"ten": "khach"})), tool_use(("no_khach", {"khach_id": 9})),
+                chosen = FakeClient(tool_use(("tim_khach", {"ten": name})), tool_use(("no_khach", {"khach_id": 9})),
                                     final("{t2.ten} nợ {t2.no_vnd}."))
                 self.assertTrue(self.answer(chosen, question).text.startswith("KHACH B nợ 45.000 đ."))
-        gate = model.BookGate("a tank sr nợ bao nhiêu")
-        gate.seen("tim_khach", {"khach": [{"khach_id": 1, "ten": "A TANK"}, {"khach_id": 2, "ten": "A TANK SR"}]})
-        self.assertEqual((gate.blocks("no_khach", {"khach_id": 1}), gate.blocks("no_khach", {"khach_id": 2})), (True, False))
 
     def test_amounts_of_two_books_without_names_are_sent_back(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7}), ("no_khach", {"khach_id": 9})),

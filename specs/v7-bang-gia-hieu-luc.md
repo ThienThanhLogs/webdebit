@@ -27,13 +27,13 @@ Công thức Sheet hiện có mấy chỗ dễ sai, web phải tránh (đọc c�
 
 **Người thao tác:** người nhập (trên 40 tuổi, màn 1280×720, [UX](../docs/ux-guidelines.md)); người sửa bảng giá: mọi người vào được app (Q1). Theo `V7-ID`, mọi lần ghi mang tên người bấm.
 
-**Bối cảnh:** chỉ vài khách có bảng giá; mỗi bảng khoảng 10–30 dòng; giá đổi theo đợt (ví dụ đợt mới hiệu lực từ ngày 10), đợt cũ được đóng bằng ngày "hiệu lực đến". Bảng giá hiện nằm trên Sheet nên cách nhập quen thuộc nhất là **dán**.
+**Bối cảnh:** chỉ vài khách có bảng giá; mỗi bảng khoảng 10–30 dòng; giá đổi theo đợt (ví dụ đợt mới hiệu lực từ ngày 10), đợt cũ được đóng bằng ngày "hiệu lực đến". Bảng giá hiện nằm trên Sheet nên lúc đầu làm cách nhập bằng **dán**; bỏ từ 26/12/2026 ([`BO-DAN-BANG-GIA-01`](../docs/decisions/bo-dan-bang-gia-01.md)).
 
 | Việc | Thao tác | Số thao tác |
 | --- | --- | --- |
 | Mở bảng giá của sổ | Đầu sổ khách → **Bảng giá** | 1 |
-| Nạp bảng giá lần đầu | Copy vùng bảng giá trên Sheet → dán vào bảng giá web → xem trước → **Lưu** | 3 |
-| Thêm đợt giá mới | **Thêm đợt giá** → gõ "hiệu lực từ" → dán hoặc gõ giá từng kho → **Lưu**. Web hỏi "Đóng đợt cũ ngày …?" (ngày trước ngày mới một ngày) | 4 |
+| Tạo bảng giá lần đầu | **Tạo bảng giá** → gõ giá từng nơi đi → xem lại → **Lưu** (dán vùng Sheet bỏ 26/12/2026, [`BO-DAN-BANG-GIA-01`](../docs/decisions/bo-dan-bang-gia-01.md)) | 3, thêm số giá phải gõ |
+| Thêm đợt giá mới | **Thêm đợt giá** → gõ "hiệu lực từ" → gõ giá từng kho → **Lưu**. Web hỏi "Đóng đợt cũ ngày …?" (ngày trước ngày mới một ngày) | 4 |
 | Khai shipper của TT | Bảng giá → khu **Shipper áp giá TT** → thêm tên. Ngay dưới có danh sách "Shipper trong sổ đang lấy giá khách" để soát tên viết lệch | 2 |
 | Nhập/dán chuyến | Như [`v7-nhap-kieu-sheet.md`](v7-nhap-kieu-sheet.md). Ô Đơn giá trống thì web **tự điền giá theo bảng**, chữ nghiêng kèm nhãn "theo bảng" cho đến khi Lưu | 0 thêm |
 | Áp giá cho chuyến đã có mà chưa có giá | Đầu sổ: "**Áp giá theo bảng cho N chuyến**" → khung xác nhận dưới đầu sổ (số chuyến, tổng tăng, tháng bị ảnh hưởng) → **Ghi** | 2 |
@@ -77,7 +77,7 @@ Công thức Sheet hiện có mấy chỗ dễ sai, web phải tránh (đọc c�
 | Phụ phí | `PHU-PHI-01`, dòng phụ phí theo loại | Ngoài phạm vi: bảng giá chỉ cho đơn giá |
 | Ghi giá từ Sheet | `v7_price_queue.py`, `POST /api/v7/sheet/prices` | Thêm so với giá theo bảng (giai đoạn 2) |
 | Nhập kiểu Sheet | Đã bỏ bảng nhập ([`NHAP-SHEET-02`](../docs/decisions.md#nhap-sheet-02), 29/10/2026); chuyến mới lấy từ Sheet | Không còn chỗ tự điền khi nhập tay |
-| Bảng giá trên Sheet | Vùng cột phải của tab khách, nằm ngang khối tháng; vị trí khác nhau giữa các tab | Không dựng bộ đọc tự động vị trí; người nhập dán vùng đó (luồng "Nạp bảng giá") |
+| Bảng giá trên Sheet | Vùng cột phải của tab khách, nằm ngang khối tháng; vị trí khác nhau giữa các tab | Không dựng bộ đọc tự động vị trí; người nhập gõ (luồng "Tạo bảng giá lần đầu") |
 
 Dữ liệu mockup: dùng tên kho thật (tỉnh), giá và tên shipper **giả**. Không đưa tên khách, tên shipper hay giá thật vào repo.
 

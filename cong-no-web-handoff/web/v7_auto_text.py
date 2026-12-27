@@ -1,7 +1,8 @@
-"""Máy lấy theo Sheet các ô không đụng tiền của chuyến đã có trong sổ, bằng đúng lệnh người bấm "Lấy Sheet" (decision use_sheet).
+"""Máy lấy theo Sheet các ô của chuyến đã có trong sổ, bằng đúng lệnh người bấm "Lấy Sheet" (decision use_sheet).
 
 - Ô chữ: hãng tàu, shipper, nơi đi, nơi đến (HANG-CHO-01 Q1, KHOA-CHU-01).
-- Số booking và ngày của chuyến web: `machine_fields` của hàng chờ (THEO-BOOKING-01); ngày sau hôm nay thì chờ tới ngày đó.
+- Số booking và ngày của chuyến web: `machine_fields` của hàng chờ (THEO-BOOKING-01); ngày sau hôm nay thì chờ tới ngày đó. Ngày sang tháng
+  khác thì tiền của chuyến đi theo (bản 26/12/2026).
 - Ngày của dòng sổ gốc không ngày, cùng tháng nợ (MAY-KHOA-01 việc A), sửa bằng `edit_legacy_trip`.
 
 Còn lại để người quyết. Bật bằng `WEBDEBIT_AUTO_SHEET` có `text`. Nhịp chạy, mở và khóa lại tháng ở v7_inbox.
@@ -18,7 +19,8 @@ from v7_api_validate import ApiError
 from v7_sheet_queue import MACHINE_REFUSED
 
 AUTO_FIELDS = {"carrier", "shipper", "origin", "destination"}
-# DB trả hai mã này là câu trả lời, không phải lỗi máy: ô ấy thành việc của người (MACHINE_REFUSED), không thử lại mỗi lượt.
+# DB trả hai mã này là câu trả lời, không phải lỗi máy: ô ấy thành việc của người (MACHINE_REFUSED), không thử lại mỗi lượt. Mã thứ hai chỉ
+# còn ở DB chưa nâng (2026-12-26-v7-theo-booking-co-tien.sql).
 REFUSALS = {"SHEET_DUPLICATE_TRIP", "SHEET_DATE_HAS_MONEY"}
 
 
@@ -35,7 +37,8 @@ def take(runner, customer_id: int, ledger: dict[str, Any], projection: dict[str,
     """Lấy mọi ô máy được lấy của một sổ; trả (ô đã ghi, (bước, lỗi) nếu dừng giữa chừng).
 
     Ngày gom theo tháng: tháng khóa chỉ mở rồi khóa lại một lần cho mọi dòng của tháng đó. Mỗi ô một khóa chống ghi trùng cố định theo
-    (bản chụp, dòng Sheet, đích, ô, giá trị Sheet).
+    (bản chụp, dòng Sheet, đích, ô, giá trị Sheet). Khóa của ngày thêm phiên bản sổ: người gõ lại ngày cũ khi Sheet chưa đổi thì khóa cố
+    định trả lại câu trả lời lần trước, không ghi gì mà máy vẫn tưởng đã ghi, và mở rồi khóa lại tháng ở mọi lượt.
     """
     written: list[dict[str, Any]] = []
     digest, version = projection.get("snapshot_sha256"), int(ledger["version"])
@@ -49,6 +52,8 @@ def take(runner, customer_id: int, ledger: dict[str, Any], projection: dict[str,
         """Một ô lấy theo Sheet. DB từ chối vì phải để người thì ghi nhớ và giữ nguyên phiên bản sổ."""
         value, target_value = item[field], (item.get("existing_values") or {}).get(field)
         key = f"auto:{digest}:{item.get('source_row')}:{item['existing_kind']}:{item.get('existing_id')}:{field}:{value}"
+        if field == "event_date":
+            key += f":{at}"
         try:
             at = command("resolve_sheet_conflict", at, key, {
                 "snapshot_sha256": digest, "source_row": item.get("source_row"), "target_kind": item["existing_kind"],

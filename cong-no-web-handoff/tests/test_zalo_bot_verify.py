@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import model, verify  # noqa: E402
+from zalo_bot import model, ten_khach, verify  # noqa: E402
 
 RESULTS = [
     {"trang": "Tổng quan", "tong_no_vnd": "1234567890", "so_khach": 42},
@@ -212,6 +212,38 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(self.said(draft), ["unknown_number"])          # tìm ra chắc, hay chưa tìm: vẫn chặn
                 self.assertEqual(self.said(draft, "952 chuoi"), ["unknown_number"])
 
+    def test_a_code_is_quoted_back_without_the_words_the_search_added(self):
+        """25/12/2026, web: người hỏi gõ "954 dua 50tr chua", model tìm "sổ 954" rồi hỏi lại '2 sổ khớp "954"' thì bị chặn."""
+        for name in ("sổ 954", "954 dừa", "HTH954", "khách 954", "954"):
+            with self.subTest(name=name):
+                self.assertEqual(self.said('2 sổ khớp "954": {t2.rows.0.ten} hay {t2.rows.1.ten}?', name), [])
+                self.assertEqual(self.said('"954" còn nợ {t2.rows.0.no_vnd}.', name), ["unknown_number"])
+        for draft in ('Không thấy "HTH954".', 'Không thấy khách tên "khách 954".', 'Không thấy sổ tên "954 dua".', 'Không thấy "sổ 954 dừa".'):   # hỏi thử trên hao 26/12/2026
+            self.assertEqual(self.said(draft, "sổ 954"), [])
+        for draft in ('Không thấy "nợ 954".', 'Khách mẫu: "còn 954".', 'Không thấy "954 k".', 'Không thấy "954 thử".', 'Không thấy "mẫu 954".', 'Không thấy "954 955".'):
+            with self.subTest(draft=draft):
+                self.assertIn(self.said(draft, "sổ 954")[:1], (["unknown_number"], ["unknown_amount"]))
+
+    def test_accents_do_not_change_whose_name_is_quoted(self):
+        """Máy đọc riêng PR 1195: "nhãn", "bộ", "cảng" bỏ dấu thì thành chữ của tên, nên nhắc đúng nguyên văn vẫn bị chặn."""
+        bo_dau = ten_khach._plain
+        around = [f"{goods}{mode}" for goods in (*ten_khach.GOODS, "nhãn", "khách", "sổ") for mode in ("", " bộ", " cảng")] + ["bộ", "cảng", "đường bộ", "đi cảng"]
+        pairs = [(name, name, bo_dau(name), "954") for words in around for name in (f"954 {words}", f"{words} 954")]
+        for name, *quotes in (*pairs, *((bo_dau(name), name) for name, *_ in pairs), ("Tuấn 954", "tuan 954", "TUẤN 954"), ("tuan 954", "Tuấn 954"), ("954 dua", "954 dưa"),
+                              ("954", "954 nhãn", "954 bộ", "dừa 954")):   # tìm mỗi mã, nhắc lại kèm mặt hàng
+            for quote in quotes:
+                with self.subTest(name=name, quote=quote):
+                    self.assertEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
+        for name, quote in (("Tuấn 954", "954"), ("Côn 954", "954"), ("Côn 954", "còn 954"), ("954 nhãn", "tổng 954"), ("954 nhãn", "954 tỷ")):   # "Côn" bỏ dấu trùng "còn"
+            with self.subTest(name=name, quote=quote):
+                self.assertNotEqual(self.said(f'Không có sổ nào khớp "{quote}".', name), [])
+
+    def test_a_bare_number_does_not_stand_for_a_longer_name(self):
+        """Phiên review 25/12/2026: "khách mẫu 900 đúng không" tìm không ra, câu '"Đúng, "900"' đọc thành xác nhận số tiền."""
+        for draft, want in (('Đúng, "900".', ["unknown_number"]), ('Không thấy "khách mẫu 900".', []), ('Không thấy "Mẫu 900".', [])):
+            with self.subTest(draft=draft):
+                self.assertEqual(self.said(draft, "khách mẫu 900"), want)
+
     def test_a_quoted_name_never_travels_with_an_amount(self):
         """Phiên review 25/12/2026: tìm không ra "951 chuối" mà câu ghép tên đó với nợ của khách khác thì người đọc không thể biết."""
         for draft in ('"951 chuối" còn nợ {t2.rows.0.no_vnd}.', 'Không có sổ "951 chuối". {t2.rows.0.ten} còn nợ {t2.rows.0.no_vnd}.',
@@ -324,6 +356,80 @@ class AuditProbeTests(unittest.TestCase):
                 ("Khách A còn nợ 999.999.999 đ", "unknown_amount")):
             with self.subTest(draft=draft):
                 self.assertIn(code, codes(draft, PROBE))
+
+    def test_a_quote_or_a_glued_word_does_not_hide_an_amount(self):
+        """Số đứng ngay sau dấu nháy đơn hay dính liền sau chữ từng không được thấy, nên số bịa đi qua."""
+        for draft, code in (
+                ("Khách A còn nợ '555.000.000 đ'", "unknown_amount"),
+                ("Khách A còn nợ ’555.000.000 đ’", "unknown_amount"),
+                ("Khách A còn nợ '555 triệu'", "unknown_amount"),
+                ("Khách A còn nợ '555.000.000'", "unknown_number"),
+                ("Khách A còn nợ VND555.000.000", "unknown_amount"),
+                ("Khách A còn nợ vnđ555", "unknown_amount"),
+                ("Khách A còn nợ555.000.000 đ", "unknown_amount"),
+                ("Khách A còn nợ555000000 đồng", "unknown_amount"),
+                ("Khách A còn nợ555 triệu", "unknown_amount"),
+                ("Khách A còn nợ1tỷ2", "unknown_amount"),
+                ("Khách A quá hạn555k", "unknown_amount"),
+                ("Khách A quá hạn555 đồng", "unknown_amount"),
+                ("Khách A nợ555đ", "unknown_amount"),
+                ("KHÁCH A NỢ555K", "unknown_amount"),
+                ("khach a con no555 dong", "unknown_amount"),
+                ("khach a qua han555k", "unknown_amount"),
+                ("Khách A nợ5m", "unknown_amount"),
+                ("Khách A nợ555 000 000", "unknown_number"),
+                ("Tổng khoan555 trieu", "unknown_amount"),
+                ("Khách A欠款555.000.000", "unknown_number"),
+                ("客户欠款555.000.000 đ", "unknown_amount"),
+                ("Khách A nợ555000000", "unknown_number"),
+                ("Khách A nợ-555 triệu", "unknown_amount"),
+                ("Khách A, sổ A-555 triệu", "unknown_amount"),
+                ("Khách A nợ…555.000.000 đ", "unknown_amount"),
+                ("còn nợ 900… khách A trả đủ", "unknown_number"),
+                ("Khách A nợ _555.000.000 đ_", "unknown_amount")):
+            with self.subTest(draft=draft):
+                self.assertIn(code, codes(draft, PROBE))
+
+    def test_real_amounts_in_quotes_or_after_the_currency_still_pass(self):
+        for draft in ("KHACH A còn nợ '123.456.789 đ'", "KHACH A còn nợ VND123.456.789", "KHACH A còn nợ 123'456'789 đ"):
+            with self.subTest(draft=draft):
+                self.assertEqual(codes(draft, PROBE), [])
+
+    def test_codes_with_letters_are_not_amounts(self):
+        for draft in ("Cont ABCU1234567 đã về", "Xe chạy T10, T11", "Chuyến T10 tỉ lệ trễ thấp", "Sổ A2 trả đủ", "Kho B5 Đồng Nai",
+                      "Khách KH402 đang có hàng", "Cont XYZU7654321 Đồng Nai, đã giao", "Chưa thấy cont XYZU7654321 đóng ngày 3/10", "HTH1234 đồng ý trả", "KH402 đông khách",
+                      "T10 ngân hàng báo có", "booking BK1234567 đóng hàng", "Cont XYZU7654321 dong hang", "XYZU7654321 đ.Nguyễn Huệ", "HTH908 k thấy", "hth1234 dong y",
+                      "t10 ngân hàng báo có", "HĐ1234 đã ký", "booking THU12345 đã về", "sổ402 đồng nai", "khách907 k trả", "没有找到柜号XYZU7654321", "客户HTH1234欠款",
+                      "Khách KH402 trả đủ"):
+            with self.subTest(draft=draft):
+                self.assertEqual(codes(draft, PROBE), [])
+
+    def test_a_number_right_after_a_code_is_still_checked(self):
+        """"KH402 555.000.000" không được gộp thành một số "402 555" rồi bỏ qua."""
+        for draft in ("KH402 555.000.000 đ", "KH402 555 triệu", "Cont XYZU7654321 555.000.000"):
+            with self.subTest(draft=draft):
+                self.assertTrue(codes(draft, PROBE))
+
+    def test_a_name_that_was_not_found_can_be_quoted_with_either_mark(self):
+        for quote in ('"907 nhãn"', "'907 nhãn'", "‘907 nhãn’"):
+            with self.subTest(quote=quote):
+                self.assertEqual(verify.check_text(f"Không có sổ {quote}.", [], PROBE, ["907 nhãn"]), [])
+                self.assertTrue(verify.check_text(f"Không có sổ {quote}, còn nợ 5 triệu.", [], PROBE, ["907 nhãn"]))
+        self.assertTrue(verify.check_text("Không có sổ '908 nhãn'.", [], PROBE, ["907 nhãn"]))
+
+    def test_a_code_before_an_amount_is_not_part_of_it(self):
+        """"hth907 500tr" là mã hth907 rồi 500 triệu: gộp thành 907,5 triệu thì phiếu thu nháp nhận sai số tiền."""
+        for question, amount in (("ghi phiếu thu hth907 500tr", 500_000_000), ("HTH907 500tr", 500_000_000), ("hth907 500 triệu", 500_000_000),
+                                 ("khách907 500.000", 500_000), ("sổ907 500.000 đ", 500_000), ("hth907 500 000 đ", 500_000), ("thu907 500tr", 500_000_000),
+                                 ("hth907 1.500.000", 1_500_000)):
+            with self.subTest(question=question):
+                self.assertEqual(verify.typed_amounts(question), {amount})
+
+    def test_the_match_score_of_a_name_search_is_not_a_figure(self):
+        """`tim_khach` trả điểm khớp tên (`score`): số của máy, không phải số trong sổ."""
+        search = [{"trang": "Tìm khách", "so_ket_qua": 1, "khach": [{"khach_id": 7, "ten": "KHACH A", "kieu_khop": "partial", "score": 50}]}]
+        self.assertEqual(codes("KHACH A còn nợ 50.", search), ["unknown_number"])
+        self.assertEqual(codes("Có {t1.so_ket_qua} sổ khớp: {t1.khach.0.ten}.", search), [])
 
     def test_zero_is_blocked_even_when_a_tool_returned_zero(self):
         self.assertEqual(codes("Khách B quá hạn 0 đ", PROBE), ["zero_typed"])

@@ -72,19 +72,25 @@
       td.innerHTML = `<input class="info-input${field.endsWith('_vnd') ? ' money-input' : ''}" aria-label="${escape(fieldNames[field][0].toUpperCase() + fieldNames[field].slice(1))} mới" value="${escape(start)}"${hint}><span class="cell-error" role="status"></span>`;
       const input = td.querySelector('input');
       input.focus(); input.select();
-      let state = 'editing';
-      const askRow = () => td.closest('tr')?.nextElementSibling?.matches('.move-ask') ? td.closest('tr').nextElementSibling : null;
-      const restore = () => { state = 'done'; askRow()?.remove(); td.innerHTML = original; };
-      // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn.
+      // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
+      let state = 'editing', askRow = null, sentKey = null;
+      const closeAsk = () => { askRow?.remove(); askRow = null; };
+      const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
+      // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn. Trả lời như câu hỏi
+      // về giá và ngày phiếu (PHIEU-ROI-O-01): tiêu điểm ở Giữ ngày cũ, vì Enter lần nữa ở bảng này là nhịp mở ô hàng dưới.
       function askMove(value, before) {
         state = 'asking';
-        const to = monthKey(value);
+        const asked = input.value, to = monthKey(value);
         const what = `${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}`;
-        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
-        const row = askRow();
-        row.querySelector('.move-yes').addEventListener('click', () => { row.remove(); state = 'editing'; save(true); });
-        row.querySelector('.move-no').addEventListener('click', () => { restore(); td.focus(); });
-        row.querySelector('.move-yes').focus();
+        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
+        askRow = td.closest('tr').nextElementSibling;
+        const no = askRow.querySelector('.move-no');
+        // settle: ở màn 1280px nút Chuyển hiện đè ô đơn giá hàng dưới, chỗ bấm tiếp ngay sau Enter.
+        window.SoKhachV7AskPrice.answers(askRow, { no, yes: askRow.querySelector('.move-yes'), settle: 500,
+          back: again => { if (again || state !== 'asking') return; restore(); td.focus(); },
+          // Ctrl+Z vẫn đổi được ô khi đang hỏi: chỉ chuyển đúng ngày đã hỏi, chữ khác thì xét lại từ đầu.
+          agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); } });
+        no.focus();
       }
       // down: lưu bằng Enter thì xong tiêu điểm xuống ô cùng cột ở hàng dưới (SO-GON-04, L5); Tab/rời ô thì tiêu điểm đã đi.
       const save = async (confirmedMove = false, down = false, sure = false) => {
@@ -101,9 +107,8 @@
         const before = findRow(kind, id);
         if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
+        const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
-          const action = kind === 'trip' ? 'tripInfo' : 'legacyEdit';
-          const fields = kind === 'trip' ? { trip_id: Number(id), field, value } : { legacy_row_id: Number(id), field, value };
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
           try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
@@ -123,13 +128,22 @@
           });
           return;
         }
+        // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
+        // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
-        state = 'saving'; input.readOnly = true;
-        const result = kind === 'trip'
-          ? await submit('tripInfo', { trip_id: Number(id), field, value })
-          : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
+        const tell = why => showNotice(`Chưa lưu ngày ${dateText(value)} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${why}`);
+        state = 'saving'; input.readOnly = true; sentKey = null;
+        await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
+        if (state === 'done') return;
+        const known = sentKey && (api.outcomeOf(sentKey) ?? await api.afterRetry(sentKey)), result = known?.status === 'error' ? known.result : null;
+        if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
-        if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        if (result?.message) {
+          state = 'editing'; input.readOnly = false; box.textContent = result.message;
+          if (!td.isConnected) tell(result.message);
+          else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+          return;
+        }
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -151,28 +165,22 @@
         if (down) goDown(findMark(spot));
       };
       input.addEventListener('keydown', keyEvent => {
-        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); restore(); td.focus(); return; }
+        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent') td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
       // dùng chưa rời ô: chữ gõ dở ở lại (PHIEU-ROI-O-01).
       input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
+      // Quay lại ô khi đang hỏi chuyển tháng là sửa tiếp: bỏ câu hỏi của ngày cũ.
+      input.addEventListener('focus', () => { if (state === 'asking') { closeAsk(); state = 'editing'; } });
     }
-    // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
-    // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
-    // trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
-    const setHistory = open => {
-      ctx.historyOpen = open;
-      root.querySelector('.page-more')?.removeAttribute('open');
-      if (ctx.snapshot) redraw();
-      root.querySelector('.page-more > summary')?.focus();
-    };
+    // Esc đóng bảng Lịch sử (audit UX 31/10/2026), trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !ctx.historyOpen || event.defaultPrevented) return;
       const inPanel = root.querySelector('.history-panel')?.contains(event.target);
       if (!inPanel && (event.target.matches?.('input,select,textarea') || event.target.closest?.('[role="dialog"],[aria-modal="true"],.fee-drawer,.image-viewer')
         || document.querySelector('[aria-modal="true"]:not([hidden]),.offset-backdrop'))) return;
-      setHistory(false);
+      ctx.setHistory(false);
     });
     root.addEventListener('click', async event => {
       const infoEdit = event.target.closest('.info-edit');
@@ -185,8 +193,8 @@
         if (event.target.closest('.review-confirm')) { await concludeReview(reviewRow, 'confirm'); return; }
         if (event.target.closest('.review-reject')) { await concludeReview(reviewRow, 'reject'); return; }
       }
-      if (event.target.closest('.history-toggle')) { setHistory(!ctx.historyOpen); return; }
-      if (event.target.closest('.history-close')) { setHistory(false); return; }
+      if (event.target.closest('.history-toggle')) { ctx.setHistory(!ctx.historyOpen); return; }
+      if (event.target.closest('.history-close')) { ctx.setHistory(false); return; }
       if (event.target.closest('.retry-command')) { await api.retry(); return; }
       // Ô tìm khách nằm trên đầu trang, trôi mất khi cuộn: nút ở thanh tiêu đề đưa về đó và mở danh sách.
       if (event.target.closest('.change-customer')) { window.scrollTo(0, 0); live.showCustomers(); return; }
@@ -445,14 +453,15 @@
       if (go) { showRow(go.dataset.goRow); return; }
       const undo = event.target.closest('.ghost-undo');
       if (!undo) return;
-      const ghost = ghosts[Number(undo.dataset.ghost)];
-      if (!ghost) return;
+      const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
+      if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
       undo.disabled = true;
       const result = ghost.kind === 'trip'
         ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
         : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
       if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
-      ghosts.splice(ghosts.indexOf(ghost), 1);
+      const at = ghosts.indexOf(ghost);
+      if (at >= 0) ghosts.splice(at, 1);
       moved.delete(`${ghost.kind}-${ghost.id}`);
       showNotice('');
       if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);

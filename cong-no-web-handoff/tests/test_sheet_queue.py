@@ -1222,28 +1222,39 @@ class MachineFieldTests(unittest.TestCase):
         self.assertEqual(self.one(sheet={"event_date": "2026-09-12"}, web={"event_date": "2026-09-10"}), (["event_date"], []))
         self.assertEqual(self.one(sheet={"event_date": "2026-09-30"}, web={"event_date": "2026-10-01"}), (["event_date"], []))
 
-    def test_another_month_only_while_the_trip_has_no_money(self):
+    def test_another_month_is_followed_with_or_without_money(self):
+        """Bản 26/12/2026: chuyến đã có tiền sang tháng khác cũng theo Sheet."""
         sheet, web = {"event_date": "2026-12-01"}, {"event_date": "2026-11-30"}
-        self.assertEqual(self.one(sheet, web), (["event_date"], ["event_date"]))
-        self.assertEqual(self.one(sheet, web | {"unit_price_vnd": "100"}), (["event_date"], []))
-        self.assertEqual(self.one(sheet, web | {"other_fee_vnd": "100"}), (["event_date"], []))
+        for money in ({}, {"unit_price_vnd": "100"}, {"other_fee_vnd": "100"}, {"unit_price_vnd": "0", "fee_lines": [{"id": 1}]}):
+            with self.subTest(money):
+                self.assertEqual(self.one(sheet, web | money), (["event_date"], ["event_date"]))
+        self.assertEqual(self.one(sheet, web | {"unit_price_vnd": "100"}, adjustments=[{"trip_id": 9}]), (["event_date"], ["event_date"]))
 
-    def test_a_date_a_person_decided_is_kept(self):
+    def test_a_date_a_person_typed_follows_the_sheet_but_an_explicit_keep_holds(self):
+        """Bản 26/12/2026: ngày người gõ trên web cũng theo Sheet. "Giữ web" là chọn giữa đúng hai ngày đó, nên còn giữ tới khi Sheet đổi lần nữa."""
         def edit(actor, field="event_date"):
             return {"kind": "trip_edit", "actor": actor, "after": {"trip": {"id": 9, "field": field}}}
 
-        def choice(actor, decision, trip_id=9, kind="trip"):
+        def choice(actor, decision, web="2026-11-10", sheet="2026-11-12", trip_id=9, kind="trip"):
             return {"kind": "sheet_conflict_resolved", "actor": actor,
-                    "after": {"field": "event_date", "decision": decision, "target": {"kind": kind, "id": trip_id}}}
+                    "after": {"field": "event_date", "decision": decision, "target": {"kind": kind, "id": trip_id}, "target_value": web, "sheet_value": sheet}}
         web = {"event_date": "2026-11-10"}
-        for events, person in (([edit(self.PERSON)], True), ([choice(self.PERSON, "keep_web")], True),
-                               ([edit(self.MACHINE)], False), ([choice(self.MACHINE, "use_sheet")], False),
-                               ([edit(self.PERSON, "container")], False), ([choice(self.PERSON, "keep_web", 10)], False),
-                               ([choice(self.PERSON, "keep_web", kind="legacy")], False),
-                               ([choice(self.MACHINE, "use_sheet"), edit(self.PERSON)], False),   # mới nhất trước: máy lấy sau người
-                               ([edit(self.PERSON), choice(self.MACHINE, "use_sheet")], True)):
+        for events in ([edit(self.PERSON)], [edit(self.MACHINE)], [edit(self.PERSON), choice(self.MACHINE, "use_sheet", "2026-11-12")],
+                       [choice(self.PERSON, "keep_web", sheet="2026-11-11")],   # Sheet đã đổi sau lần Giữ web
+                       [choice(self.PERSON, "keep_web", trip_id=10)], [choice(self.PERSON, "keep_web", kind="legacy")]):
             with self.subTest(events=events):
-                self.assertEqual(self.one(web=web, events=events), (["event_date"], [] if person else ["event_date"]))
+                self.assertEqual(self.one(web=web, events=events), (["event_date"], ["event_date"]))
+        self.assertEqual(self.project(web=web, events=[choice(self.PERSON, "keep_web")]), [])
+        # Nhiều lần quyết (get_ledger trả mới nhất trước): lần mới nhất tính. Máy hay người từng quyết trước đó không làm mất lần Giữ web sau cùng,
+        # kể cả chuyến có tiền sang tháng khác; lần Giữ web cũ thì không giữ hộ khi sau đó người đã quyết với một ngày Sheet khác.
+        kept = choice(self.PERSON, "keep_web")
+        for older in (choice(self.MACHINE, "use_sheet", "2026-11-10", "2026-11-10"), choice(self.PERSON, "keep_web", sheet="2026-11-11")):
+            with self.subTest(older=older):
+                self.assertEqual(self.project(web=web, events=[kept, older]), [])
+                self.assertEqual(self.one(web=web, events=[older, kept]), (["event_date"], ["event_date"]))
+        paid = {"event_date": "2026-11-30", "unit_price_vnd": "100"}
+        events = [choice(self.PERSON, "keep_web", "2026-11-30", "2026-12-01"), choice(self.MACHINE, "use_sheet", "2026-11-30", "2026-11-30")]
+        self.assertEqual(self.project({"event_date": "2026-12-01"}, paid, events), [])
 
     def test_old_dismissal_no_longer_hides_a_new_booking(self):
         seen = {"kind": "sheet_conflict_resolved", "actor": self.PERSON,

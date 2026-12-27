@@ -511,6 +511,20 @@ class AutoDateBookingTests(unittest.TestCase):
         self.assertEqual(calls, [("set_month_lock", "2026-11-01"), ("resolve_sheet_conflict", ("event_date", "2026-12-01")),
                                  ("set_month_lock", "2026-11-01")])
 
+    def test_a_date_typed_back_on_the_web_is_written_again_not_answered_from_memory(self):
+        """Người gõ lại ngày cũ khi Sheet chưa đổi: cùng mã lệnh thì DB trả câu trả lời lần trước mà không ghi, máy tưởng đã xong, lặp mãi."""
+        keys, run = [], self.runner.run
+
+        def spy(function, payload, actor):
+            if function == "resolve_sheet_conflict":
+                keys.append((payload["field"], payload["idempotency_key"]))
+            return run(function, payload, actor)
+        self.runner.run = spy
+        self.run_once(self.both())
+        self.run_once(self.both())   # sổ đã sang phiên bản khác, Sheet và ô vẫn y nguyên
+        days = [key for field, key in keys if field == "event_date"]
+        self.assertEqual((len(days), len(set(days))), (2, 2))
+
     def test_future_date_waits_while_the_booking_is_taken(self):
         self.assertEqual(self.run_once(self.both(event_date="2026-12-25")), [("resolve_sheet_conflict", ("booking", "BK-2"))])
         self.assertEqual(self.run_once(self.both(event_date="2026-12-23"))[1:], [("resolve_sheet_conflict", ("event_date", "2026-12-23"))])

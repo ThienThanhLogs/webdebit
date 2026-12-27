@@ -34,6 +34,8 @@ from pg_v7_harness import (
     SCHEMA,
     SHEET_MIGRATION,
     SYNC_MIGRATION,
+    THEO_BOOKING_TIEN_MIGRATION,
+    THEO_BOOKING_TIEN_ROLLBACK,
     VAT_MOT_CHUYEN_MIGRATION,
     VAT_MOT_CHUYEN_ROLLBACK,
     VAT_TUNG_KHOAN_MIGRATION,
@@ -368,8 +370,8 @@ CASES.append(case("GIAY-NHO.01", "BEHAVIOR", "Customer note pictures: stored onc
                   "oversize; money and book versions unchanged",
                   check="anh_giay_nho", functions=("add_mark_image", "get_mark_image", "record_mark")))
 # THEO-BOOKING-01: migration của nó là bản mới nhất của v_trip_current/resolve_sheet_conflict.
-CASES.append(case("THEO-BOOKING.01", "BEHAVIOR", "A web trip takes the Sheet booking or date with History; money, allocations and review status "
-                  "unchanged; a paid month move, a new duplicate, a blank or future value is refused whole",
+CASES.append(case("THEO-BOOKING.01", "BEHAVIOR", "A web trip takes the Sheet booking or date with History; a paid trip moves month like a hand move, "
+                  "receipts reallocated; a new duplicate, a blank or future value is refused whole",
                   check="theo_booking", functions=("resolve_sheet_conflict", "edit_trip_info", "review_trip")))
 # Sổ của ca này có VAT, nên chạy sau CAN-DU.01, KHOA-CHU.01: các ca đó chạy lại migration cũ, bản view chưa biết VAT.
 CASES.append(case("XOA-PHI-MOT-LENH.01", "BEHAVIOR", "Void many fee lines in one command: same money as one by one (VAT, legacy row, FIFO), one "
@@ -839,6 +841,15 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-sua-phieu.rollback.sql").read_text(encoding="utf-8"))
     require(copy.value(three) == before_edit, f"sua-phieu rollback did not restore the three functions: {before_edit} / {copy.value(three)}")
     copy.sql(sua_phieu)
+    # THEO-BOOKING-01, bản 26/12/2026: chỉ thay resolve_sheet_conflict; nâng hai lượt, rollback trả đúng mọi hàm và view, rồi nâng lại.
+    co_tien, bo_co_tien = (path.read_text(encoding="utf-8") for path in (THEO_BOOKING_TIEN_MIGRATION, THEO_BOOKING_TIEN_ROLLBACK))
+    before_money = copy.value(everything)
+    copy.sql(co_tien)
+    copy.sql(co_tien)
+    require(copy.value(everything) != before_money, "theo-booking-co-tien did not change the Sheet command")
+    copy.sql(bo_co_tien)
+    require(json.loads(copy.value(everything)) == json.loads(before_money), "theo-booking-co-tien rollback did not restore the functions and views")
+    copy.sql(co_tien)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

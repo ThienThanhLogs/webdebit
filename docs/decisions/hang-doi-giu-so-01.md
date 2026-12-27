@@ -50,8 +50,17 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Câu hỏi "Chuyển sang tháng…", "Giá chỉ 5 đ?" còn mở thì sổ vẫn vẽ số mới, câu hỏi và chữ đã gõ dời theo; không để người dùng đọc số nợ cũ mà không
   biết. Dòng đang hỏi bị người khác xóa hay chuyển đi thì câu hỏi đóng, câu "Chưa lưu ngày …" (hay
   "đơn giá …") giữ chữ đã gõ và nói dòng này không còn trong bảng, không bảo nhập lại vào ô đã mất.
+  Bấm Chuyển rồi thì ô ngày đang chờ máy chủ cũng dời theo như vậy, tới khi có kết quả: mất ô thì màn hiện ngày cũ như chưa bấm gì, còn lệnh vẫn đi. Thôi giữa chừng thì ô ngày của phiếu
+  hiện ngày đang có trong sổ, không phải ngày lúc mở ô: người khác có thể vừa đổi, sửa tiếp trên ngày cũ là ghi đè ngày của họ.
 - Chuyển chuyến sang tháng khác và Hoàn tác cũng theo luật "người khác vừa đổi thì từ chối, hiện cả hai số". Phiếu thu thì hộp Sửa phiếu tự hỏi
   "Vẫn lưu đè" ([`SUA-PHIEU-01`](sua-phieu-01.md)), hàng đợi không chặn thêm.
+- Nút Hoàn tác chuyển tháng mang tên dòng và tháng cũ của nó, không mang số thứ tự. Sổ hoãn vẽ lúc đang gõ dở thì nút cũ còn trên màn trong khi danh
+  sách dòng vừa chuyển đã đổi: theo số thứ tự thì Hoàn tác chuyến này lại đưa chuyến khác về (thẻ v394, sửa 26/12/2026). Dòng đã đổi ngày thêm lần
+  nữa thì nút không làm gì và nói ra.
+- Nút và khung khác Sheet cũng vậy: mang tên dòng trong sổ và dòng Sheet, không mang số thứ tự (thẻ v398, sửa 26/12/2026). Trước đó một người làm một
+  mình cũng gặp: xử lý xong chuyến trên rồi gõ giá ô khác, bấm Lấy Sheet ở khung chuyến dưới thì ngày của chuyến kế nó bị đổi. Khung nhớ chữ
+  đang hiện; lúc bấm chọn mà Sheet đã ghi khác đi, hoặc dòng đã hết khác, thì không gửi gì, câu báo nói tên chuyến. Còn hở: đồng nghiệp vừa đổi chữ
+  bên Web lúc khung đang mở thì lựa chọn có khi vẫn đi (đúng chuyến), vì lượt đọc ngay sau khi lưu không kèm danh sách khác Sheet mới.
 - Chuyến vừa đổi ngày sang tháng khác mà người dùng đang gõ ô khác thì màn không nhảy sang tháng kia; dòng mờ ở tháng cũ có nút Xem.
 
 ## Lý do
@@ -75,6 +84,10 @@ người dùng xem ở máy rồi đồng ý ([`GIAO-DIEN-CHO-DUYET-01`](giao-di
 - Lệnh đang chờ mà các ô trước đều lưu được, nhưng người khác đổi sổ ngay sau ô cuối, thì vẫn gửi trên sổ vừa đọc lại.
 - `DB_UNAVAILABLE` ngay lượt gửi đầu vẫn được coi là "chưa lưu". Máy chủ không bảo đảm điều đó: `web/v7_psql.py` trả câu này cả khi đứt kết nối lúc
   COMMIT hay không đọc được kết quả sau COMMIT.
-- Ô trước lưu xong, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở: ô đó vẫn gửi và ghi đè. Để việc riêng "người khác đổi lúc đang gõ".
+- ĐÃ SỬA 26/12/2026 (PR 1193): ô trước lưu xong hay bị từ chối, sổ đọc về kèm số người khác vừa đổi ở đúng dòng đang gõ dở mà màn chưa vẽ. Trước đó ô
+  đó vẫn gửi và ghi đè; nay bị từ chối, có câu "Chưa lưu …". Chỉ tính khi sổ mới hơn phiên bản các ô của chính mình đã đưa tới.
+- Còn từ chối thừa: vừa lưu giá một chuyến, người khác đổi một chuyến KHÁC trước khi sổ kịp đọc lại, rồi gõ tiếp ở chuyến vừa lưu thì bị từ chối. Bản
+  web tự sửa của dòng vừa lưu thiếu các số máy chủ tính, nên luôn khác bản đọc về. Phải gõ lại một ô, không ghi đè số của ai. So đúng một ô thay vì cả
+  dòng thì hết (thẻ v346).
 
 - [ ] Kiểm lại 2027-01-08: đếm trong log API (chỉ đọc) số câu "Chưa lưu …" và "Sổ đang bận …" từ ngày lên web, hỏi người nhập còn lần nào mất số không.

@@ -34,4 +34,6 @@ Mục 1–5 người dùng ĐÃ CHỐT qua bản bấm thử G, cách nhóm theo
 
 Không làm ô "Giá TT = giá khách + N": người dùng đã bỏ "Cộng đều +N" ngày 13/11/2026 (`BANG-GIA-05`).
 
+**Cập nhật 26/12/2026:** dán vùng Sheet và dán nhiều ô bỏ theo [`BO-DAN-BANG-GIA-01`](bo-dan-bang-gia-01.md); phần còn lại giữ nguyên.
+
 - [ ] Kiểm lại 2027-01-14: đếm trong Lịch sử số lần lưu bảng giá (`price_table_edit`), số sổ và số người từ ngày lên web, và nút "+ Cột nơi đến" có thêm sổ nào dùng không; không ai dùng thì đề xuất bỏ.

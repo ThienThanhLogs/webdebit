@@ -625,7 +625,7 @@
     const unsaved = () => api.hasPending() || api.saving();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
-      if (!unsaved() && !ctx.typedBoxes().length) return;
+      if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -650,8 +650,8 @@
       if (number > 9223372036854775807n) throw Error('Số tiền không hợp lệ.');
       return number.toString();
     };
-    async function submit(action, fields) {
-      try { return await api.submit(action, fields); }
+    async function submit(action, fields, options) {
+      try { return await api.submit(action, fields, options); }
       catch (error) { showNotice(error.message); }
     }
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).
@@ -671,7 +671,7 @@
         redraw();
       }, keepFeeColumn: id => { keptFeeIds.add(Number(id)); }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
-      busyChecks: [] };
+      busyChecks: [], leaveChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
     const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
     // Đổi khổ màn qua một mốc (CHUAN-GIAO-DIEN-01) thì vẽ lại: bề rộng cột, chỗ của dòng Nợ cuối tháng và dòng tổng khác nhau theo khổ.
@@ -707,7 +707,6 @@
       clearTimeout(paintWait);
       const now = document.activeElement;
       const typing = midway() || (now && root.contains(now) && now.matches('input:not([type="checkbox"]),textarea,select'))
-        || [...root.querySelectorAll('.info-input')].some(input => input.value.trim() && !asks.holds(input))
         || asks.wait(snapshot);   // hỏi xong thì vẽ thêm lần nữa
       if (typing) paintWait = setTimeout(paintWhenFree, 300); else redraw();
     }

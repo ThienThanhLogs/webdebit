@@ -7040,7 +7040,7 @@ DECLARE v_payload jsonb := jsonb_build_object('command','resolve_sheet_conflict'
         'sheet_value',sheet_value,'decision',decision);
     v_retry jsonb; v_trip sokhach.v_trip_current%ROWTYPE; v_legacy jsonb;
     v_event bigint; v_before text; v_after text;
-    v_date date; v_month date; v_cutover bigint; v_container text; v_moved jsonb:='{}';
+    v_date date; v_month date; v_cutover bigint; v_container text; v_moved jsonb:='{}'; v_money bigint; v_changes jsonb:='[]';
 BEGIN
     v_retry := sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
     IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
@@ -7076,8 +7076,8 @@ BEGIN
     END IF;
     v_after:=CASE WHEN decision='use_sheet' THEN btrim(sheet_value) ELSE v_before END;
     -- KHOA-CHU-01 (1/11/2026): lấy theo Sheet cho bốn ô chữ mô tả không cần tháng mở; booking cũng là ô chữ (THEO-BOOKING-01).
-    -- THEO-BOOKING-01: lệnh này không bao giờ đổi tiền. Ngày sang tháng khác thì chuyến chưa được có tiền; ngày hay booking mới làm
-    -- chuyến đang tính nợ thành nghi trùng thì từ chối, không tự đưa sang CHỜ KIỂM như edit_trip_info. Người quyết hai ca đó.
+    -- THEO-BOOKING-01, bản 26/12/2026: ngày sang tháng khác thì tiền của chuyến đi theo, phiếu thu phân bổ lại, như edit_trip_info. Ngày
+    -- hay booking mới làm chuyến đang tính nợ thành nghi trùng thì từ chối, không tự đưa sang CHỜ KIỂM: người quyết.
     IF decision='use_sheet' AND target_kind='trip' AND field IN ('event_date','booking') THEN
       v_date:=v_trip.event_date; v_month:=v_trip.debt_month;
       IF field='event_date' THEN
@@ -7085,12 +7085,11 @@ BEGIN
         PERFORM sokhach._month_open(customer_id,v_trip.debt_month,clock_timestamp());
         IF v_month<>v_trip.debt_month THEN
           PERFORM sokhach._month_open(customer_id,v_month,clock_timestamp());
-          IF EXISTS (SELECT 1 FROM (SELECT p.unit_price_vnd,p.other_fee_vnd FROM sokhach.trip_price_rev p WHERE p.trip_id=v_trip.id
-                ORDER BY p.id DESC LIMIT 1) x WHERE x.unit_price_vnd IS NOT NULL OR x.other_fee_vnd IS NOT NULL)
-             OR EXISTS (SELECT 1 FROM sokhach.trip_fee_line l WHERE l.trip_id=v_trip.id AND l.voided_by_event IS NULL)
-             OR EXISTS (SELECT 1 FROM sokhach.adjustment a WHERE a.trip_id=v_trip.id AND NOT a.fee_absorbed)
-          THEN RAISE EXCEPTION 'SHEET_DATE_HAS_MONEY'; END IF;
-          v_moved:=jsonb_build_object('moved_from_month',v_trip.debt_month,'moved_to_month',v_month);
+          -- Số tiền rời tháng cũ (Thành tiền gồm VAT và điều chỉnh của chuyến), để màn ghi được ở cả hai tháng. Chuyến chưa có tiền thì không ghi.
+          SELECT sum(x.amount_vnd)::bigint INTO v_money FROM (
+            SELECT c.amount_vnd FROM sokhach.v_charge_computed c WHERE c.customer_id=v_trip.customer_id AND c.trip_id=v_trip.id
+            UNION ALL SELECT a.amount_vnd FROM sokhach.v_adjustment_current a WHERE a.customer_id=v_trip.customer_id AND a.trip_id=v_trip.id) x;
+          v_moved:=jsonb_strip_nulls(jsonb_build_object('moved_from_month',v_trip.debt_month,'moved_to_month',v_month,'moved_vnd',v_money::text));
         END IF;
       END IF;
       IF v_trip.status='confirmed' AND coalesce(v_trip.container,'')<>'' THEN
@@ -7136,8 +7135,9 @@ BEGIN
           false,(v_legacy->>'counted_vnd')::bigint,v_event);
       END IF;
     END IF;
+    IF v_moved<>'{}' THEN v_changes:=sokhach.reallocate(customer_id,idempotency_key); END IF;
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,
-      jsonb_build_object('resolved',true,'field',field,'decision',decision));
+      jsonb_build_object('resolved',true,'field',field,'decision',decision,'reallocated',v_changes));
 END $function$;
 ALTER FUNCTION sokhach.resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach.resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text) FROM PUBLIC;

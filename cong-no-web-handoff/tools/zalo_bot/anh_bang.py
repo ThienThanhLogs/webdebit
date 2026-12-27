@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from . import (
+    cong_chon_so,
     ke_ds,
     man_co_san,
     man_khoi,
@@ -160,7 +161,7 @@ def split(ctx: tools.Context, draft: str, results: list[dict], recipe: list[tupl
     clean, mark = MARK.sub("", draft).strip(), marks[-1]
     index = int(mark.group(1)) - 1
     try:
-        if not 0 <= index < len(results) or recipe[index][0] != TOOL:
+        if not 0 <= index < len(results) or recipe[index][0] != TOOL or cong_chon_so.CLOSED in results[index]:
             raise man_khoi.ManError("khong_phai_danh_sach")
         rules, count, _every, _template = ke_ds.parse(mark.group(2), "")
         return clean, table(ctx, results[index], recipe[index][1], count, rules), []

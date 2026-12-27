@@ -3,7 +3,7 @@
  * Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, viewMonth } = require('./so-khach-v7-browser-world');
 
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng. Chuyến 11 có hai khoản ở ô Khác.
 const withPage = (run, setup = () => {}) => openPage(run, world => {
@@ -126,7 +126,7 @@ test('lỗi 7d: ô giá đang lưu nền bị từ chối vì sổ đã đổi t
     await page.locator('tr[data-row="trip-12"] [data-field="event_date"]').click();
     await page.keyboard.press('Control+A');
     await key(page, '20/08/2026');
-    await page.locator('.move-yes').waitFor();
+    await readQuestion(page);
     if (changed) colleague(world, trip => Object.assign(trip, { unit_price_vnd: '52000000', amount_vnd: '52000000' }));
     await page.locator('.move-yes').click();   // đồng ý chuyển tháng lúc màn còn ghi giá 50 triệu
     save.open();
@@ -487,6 +487,7 @@ async function priceWaitsBehindMove(page, world, saved = false) {
   await info(page, 13, 'event_date').click();
   await page.keyboard.press('Control+A');
   await key(page, '05/10/2026');
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await page.locator('.retry-command').waitFor();
   await price(page, 11).focus();
@@ -508,6 +509,10 @@ for (const saved of [false, true]) {
   test(`giá chờ sau lệnh ${saved ? 'đã lưu mà mất trả lời' : 'chưa tới máy chủ'}, người khác đổi đúng giá đó, bấm Tải lại ở khung PS, Thử lại: không ghi đè, câu báo giữ số đã gõ`, async () => withPage(async ({ page, world }) => {
     await priceWaitsBehindMove(page, world, saved);
     await retry(page);
+    if (saved) {   // chuyến 13 đã sang tháng 10 thật: màn theo chuyến như mọi lần chuyển tháng, câu báo của ô giá vẫn còn
+      await page.locator('tr.moved[data-row="trip-13"]').waitFor();
+      await viewMonth(page, '2026-09');
+    }
     await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText === '55.000.000', null, { timeout: 3000 });
     assert.deepEqual([tripOf(world, 11).unit_price_vnd, prices(world), tripOf(world, 13).event_date], ['55000000', [], saved ? '2026-10-05' : '2026-09-17']);
     assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\): Sổ vừa thay đổi/);
@@ -564,6 +569,7 @@ test('chuyển tháng bị từ chối, sổ đang đọc lại, phí Neo 777.00
   await info(page, 13, 'event_date').click();
   await page.keyboard.press('Control+A');
   await key(page, '05/10/2026');
+  await readQuestion(page);
   await page.locator('.move-yes').click();
   await move.arrived;
   await neo(page, 11).click();

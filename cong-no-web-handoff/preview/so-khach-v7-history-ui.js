@@ -75,5 +75,13 @@
       panel.querySelectorAll('.history-filter button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       panel.querySelector('.history-none').hidden = panel.querySelectorAll(filter === 'all' ? '.history-items > li' : `.history-items > li[data-group="${filter}"]`).length > 0;
     });
-    Object.assign(ctx, { reviewReasonText, historyList });
+    // Mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯, không về mục nằm trong menu đã đóng
+    // (trình duyệt sẽ bỏ qua lệnh focus). Nút và phím gọi hàm này: so-khach-v7-edit-ui.js.
+    function setHistory(open) {
+      ctx.historyOpen = open;
+      root.querySelector('.page-more')?.removeAttribute('open');
+      if (ctx.snapshot) ctx.redraw();
+      root.querySelector('.page-more > summary')?.focus();
+    }
+    Object.assign(ctx, { reviewReasonText, historyList, setHistory });
 };
