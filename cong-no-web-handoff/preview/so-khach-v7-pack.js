@@ -4392,7 +4392,7 @@ const SoKhachV7Ctx = (() => {
     heldPrices: ['held', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
     arrowOf: ['held', 'hàm', 'edit fee', "phím ↓ ↑ trơn của một keydown: 'down', 'up'; phím khác, có phím kèm hay bộ gõ đang ghép chữ thì null"],
     arrowFrom: ['held', 'hàm', 'edit', 'phím ↑ ↓ ở một ô: sang ô cùng cột; true khi có hàng để sang'],
-    leaveFrom: ['held', 'hàm', 'edit fee', "ô vừa ghi xong đưa con trỏ đi: 'enter' xuống hàng dưới (vừa trả lời một giá chờ thì về chỗ đang gõ dở, không chắc là ô nào thì tới ô dừng); 'down', 'up' như arrowFrom, hết hàng thì ở lại ô"],
+    leaveFrom: ['held', 'hàm', 'edit fee', "ô tiền vừa đóng đưa con trỏ đi: 'enter', 'down' xuống hàng dưới (vừa trả lời một giá chờ thì về chỗ đang gõ dở, không chắc là ô nào thì tới ô dừng); 'up' lên một hàng, ở hàng đầu thì ở lại ô"],
     cursorHolds: ['held', 'hàm', 'view', 'chuyến này đang có con trỏ, hay có thể là chỗ đang gõ dở: đang lọc thì chưa ẩn'],
     clearStop: ['held', 'hàm', 'view', 'Esc: bỏ câu "Hết chuyến…" ở dòng tổng; true khi có câu để bỏ'],
     heldDraw: ['held', 'hàm', 'core', 'bọc một lần vẽ lại cả sổ: giữ số chờ, con trỏ và câu hỏi đang mở'],
@@ -6338,8 +6338,8 @@ globalThis.SoKhachV7AskPrice = (() => {
           agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); askRow?.querySelector('.move-no').focus(); } });
         if (down) no.focus();
       }
-      // way: lưu bằng Enter ('enter'), hay ở ô Đơn giá bằng ↓ ↑ ('down', 'up'), thì xong tiêu điểm sang ô cùng cột ở hàng kế (SO-GON-04, L5); Tab/rời ô
-      // thì không có way, tiêu điểm đã đi.
+      // way: lưu bằng Enter ('enter'), hay ở ô Đơn giá bằng ↓ ↑ ('down', 'up'), thì xong tiêu điểm sang ô cùng cột ở hàng khác (SO-GON-04, L5): ctx.leaveFrom.
+      // Tab/rời ô thì không có way, tiêu điểm đã đi.
       const save = async (confirmedMove = false, way = null) => {
         if (state !== 'editing') return;
         if (input.value.trim() === start.trim() && !(waiting !== null && ctx.typedIn(input))) { restore(); if (way) ctx.leaveFrom(td, way); return; }
@@ -6961,11 +6961,12 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (way === 'up' && from.row === null && heldAtStop(from.month)) { done(); paintFoot(); return true; }
     if (left && way === 'down' && unsure(from)) { stop(from.col); return true; }
     const row = Move.step(rows(), from, way, todo());
-    return row ? go({ ...from, row }, left && way === 'down' ? 'on' : way) : false;   // vừa gõ một số rồi ↓: chỗ đang gõ dở đi theo như Enter
+    return row ? go({ ...from, row }, way) : false;
   }
-  // Ô tiền vừa đóng: Enter hay mũi tên đưa con trỏ sang hàng kế. Hết hàng để đi theo mũi tên thì ở lại đúng ô đó.
+  // Ô tiền vừa đóng: ↓ đi đúng chỗ Enter đi, vì người gõ nhìn giấy: số gõ tiếp không được rơi vào ô vừa ghi hay ô đã có giá. ↑ lên một hàng; ở hàng đầu
+  // thì ở lại ô đó.
   function leaveFrom(cell, way) {
-    if (way === 'enter') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
+    if (way !== 'up') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
   }
 
   // ---- số chờ ----
@@ -8109,7 +8110,7 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
-    // SO-GON-04 (L5): way ('enter', 'down', 'up') là phím lưu rồi đưa tiêu điểm sang hàng kế; trống là Tab hay chuột. ↓ ↑ tính là rời ô. Esc/Thôi về lại ô này.
+    // SO-GON-04 (L5): way ('enter', 'down', 'up') là phím lưu rồi đưa tiêu điểm đi (ctx.leaveFrom); trống là Tab hay chuột. ↓ ↑ tính là rời ô. Esc/Thôi về lại ô này.
     const goOn = way => ctx.leaveFrom(ctx.findMark(spot), way);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };

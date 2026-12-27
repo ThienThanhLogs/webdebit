@@ -1,4 +1,5 @@
-/* Trình duyệt (Playwright): đang gõ một số ở ô Đơn giá hay ô cột phụ phí mà bấm ↓ ↑ thì số vào sổ một lần rồi con trỏ sang hàng kế (SO-GON-04, specs/v7-gia-la-cho-o.md).
+/* Trình duyệt (Playwright): đang gõ một số ở ô Đơn giá hay ô cột phụ phí mà bấm ↓ ↑ thì số vào sổ một lần; ↓ đưa con trỏ tới đúng chỗ Enter đưa tới,
+ * ↑ lên một hàng (SO-GON-04, specs/v7-gia-la-cho-o.md).
  * Trước đó ↓ không làm gì, số gõ tiếp dính vào số trước: 500000 ↓ 300000 thành 500000300000. Ca nào cũng đếm lệnh gửi đi và chuyến nhận. Dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
@@ -56,18 +57,29 @@ for (const [name, { cell, col, rows, world: setup, numbers }] of Object.entries(
     }, setup));
   }
 
-  test(`${name}: ↓ rồi Enter nối nhau đúng hàng; ↓ ở hàng cuối, ↑ ở hàng đầu thì lưu rồi đứng lại ở ô đó, đã đóng`, async () => withPage(async ({ page, world }) => {
+  test(`${name}: ↓ rồi Enter nối nhau đúng hàng; ↑ ở hàng đầu thì lưu rồi đứng lại ở ô đó, đã đóng`, async () => withPage(async ({ page, world }) => {
     await cell(page, rows[0]).focus();
     await type(page, numbers[0], 'ArrowUp');
     assert.equal(await at(page), `${rows[0]} ${col}`);
     await cell(page, rows[1]).focus();
     await type(page, numbers[1], 'ArrowDown', numbers[2], 'Enter');
-    assert.equal(await at(page), `${rows[3]} ${col}`);
-    await type(page, numbers[0], 'ArrowDown');
-    assert.equal(await at(page), `${rows[3]} ${col}`);
     await settled(page);
-    assert.deepEqual([await at(page), sent(world)], [`${rows[3]} ${col}`, [[rows[0], numbers[0]], [rows[1], numbers[1]], [rows[2], numbers[2]], [rows[3], numbers[0]]]]);
+    assert.deepEqual([await at(page), sent(world)], [`${rows[3]} ${col}`, [[rows[0], numbers[0]], [rows[1], numbers[1]], [rows[2], numbers[2]]]]);
   }, setup));
+
+  // Giấy còn dư một số: người gõ không nhìn màn, số đó không được thay số vừa ghi ở hàng cuối.
+  test(`${name}: ↓ ở hàng cuối rồi gõ thêm một số, như Enter: hàng cuối giữ số của nó, số dư không vào sổ`, async () => {
+    for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
+      await cell(page, rows[3]).focus();
+      await type(page, numbers[0], key);
+      assert.equal(await at(page), col === 'giá' ? 'ô dừng' : 'không ô nào', key);
+      await type(page, numbers[1], 'Enter');
+      await settled(page);
+      assert.deepEqual(sent(world), [[rows[3], numbers[0]]], key);
+      assert.equal(await shown(cell(page, rows[3])), Number(numbers[0]).toLocaleString('vi-VN'), key);
+      assert.equal(await foot(page), col === 'giá' ? 'Hết chuyến · chưa ghi 73.000.000' : '', key);
+    }, setup);
+  });
 
   test(`${name}: mở ra, chưa gõ gì mà ↓ ↑ thì sang hàng kế, không gửi gì; chữ không đọc được thì ô còn mở kèm lý do, không đi`, async () => withPage(async ({ page, world }) => {
     await cell(page, rows[1]).focus();
@@ -190,19 +202,34 @@ test('ô Nội địa, ô Cước tàu: gõ xuống cột bằng ↓ cũng mỗi
   world.bookColumns = [40];
 }));
 
-test('Enter và ↓ cho cùng kết quả: cùng dãy số, cùng chỗ con trỏ về sau khi trả lời một giá chờ', async () => {
-  const seen = {};
-  for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
-    await priceOf(page, 'trip-11').focus();
-    await type(page, '800000', key, '72000000', key, '810000', key);
-    seen[key] = [];
-    for (const id of [11, 13]) {
-      await priceOf(page, `trip-${id}`).click();
-      await type(page, 'ArrowRight', 'Enter');
-      seen[key].push(await at(page));
-    }
-    await settled(page);
-    seen[key].push(sent(world), await foot(page));
-  }, unpriced);
-  assert.deepEqual(seen.ArrowDown, seen.Enter);
-});
+// Mỗi ca là một dãy phím, '⏎' là phím đang so; số là bấm chuột vào ô giá của chuyến đó. yes: Vẫn ghi.
+const yes = ['ArrowRight', 'Enter'], three = ['800000', '⏎', '72000000', '⏎', '73000000', '⏎'];
+const SAME = {
+  'trả lời hai giá chờ bằng Vẫn ghi': ['800000', '⏎', '72000000', '⏎', '810000', '⏎', 11, ...yes, 13, ...yes],
+  'gõ lại một giá chờ rồi gõ tiếp': [...three, 11, '71000000', '⏎', '74000000', '⏎'],
+  'mở một giá chờ ra xem rồi gõ tiếp': [...three, 11, 'Enter', '⏎', '74000000', '⏎'],
+  'gõ dư sau chuyến cuối': [14, '74000000', '⏎', '75000000', '⏎'],
+  'chuyến cuối chỉ mở ra xem': [14, '74000000', 'Enter', 14, '⏎', '75000000', '⏎'],
+};
+for (const [name, keys] of Object.entries(SAME)) for (const todo of [false, true]) {
+  if (todo && name === 'chuyến cuối chỉ mở ra xem') continue;   // đang lọc thì chuyến vừa có giá đã ẩn, không bấm lại được
+  test(`Enter và ↓ cho cùng kết quả${todo ? ', đang lọc Cần xử lý' : ''}: ${name}`, async () => {
+    const seen = {};
+    for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
+      const places = seen[key] = [];
+      if (todo) await page.locator('.todo-filter').click();
+      await priceOf(page, 'trip-11').focus();
+      for (const step of keys) {
+        if (typeof step === 'number') await priceOf(page, `trip-${step}`).click();
+        else await type(page, step === '⏎' ? key : step);
+        if (step === '⏎' || step === 'Enter') places.push(await at(page));
+      }
+      await settled(page);
+      places.push(sent(world), await foot(page));
+      // Chuyến nào cũng chỉ nhận giá một lần: không số nào đè giá vừa ghi của chuyến khác.
+      const trips = sent(world).map(([row]) => row);
+      assert.equal(new Set(trips).size, trips.length, `${key}: ${JSON.stringify(sent(world))}`);
+    }, unpriced);
+    assert.deepEqual(seen.ArrowDown, seen.Enter);
+  });
+}

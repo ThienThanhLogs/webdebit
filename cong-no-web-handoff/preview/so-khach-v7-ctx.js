@@ -128,7 +128,7 @@ const SoKhachV7Ctx = (() => {
     heldPrices: ['held', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
     arrowOf: ['held', 'hàm', 'edit fee', "phím ↓ ↑ trơn của một keydown: 'down', 'up'; phím khác, có phím kèm hay bộ gõ đang ghép chữ thì null"],
     arrowFrom: ['held', 'hàm', 'edit', 'phím ↑ ↓ ở một ô: sang ô cùng cột; true khi có hàng để sang'],
-    leaveFrom: ['held', 'hàm', 'edit fee', "ô vừa ghi xong đưa con trỏ đi: 'enter' xuống hàng dưới (vừa trả lời một giá chờ thì về chỗ đang gõ dở, không chắc là ô nào thì tới ô dừng); 'down', 'up' như arrowFrom, hết hàng thì ở lại ô"],
+    leaveFrom: ['held', 'hàm', 'edit fee', "ô tiền vừa đóng đưa con trỏ đi: 'enter', 'down' xuống hàng dưới (vừa trả lời một giá chờ thì về chỗ đang gõ dở, không chắc là ô nào thì tới ô dừng); 'up' lên một hàng, ở hàng đầu thì ở lại ô"],
     cursorHolds: ['held', 'hàm', 'view', 'chuyến này đang có con trỏ, hay có thể là chỗ đang gõ dở: đang lọc thì chưa ẩn'],
     clearStop: ['held', 'hàm', 'view', 'Esc: bỏ câu "Hết chuyến…" ở dòng tổng; true khi có câu để bỏ'],
     heldDraw: ['held', 'hàm', 'core', 'bọc một lần vẽ lại cả sổ: giữ số chờ, con trỏ và câu hỏi đang mở'],

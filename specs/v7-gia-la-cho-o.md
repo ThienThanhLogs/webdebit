@@ -136,14 +136,14 @@ Trước đây ô tiền đang mở chỉ biết Enter, Tab, Esc: gõ 72.000.000
 
 | Đang gõ mà bấm ↓ hay ↑ | Kết quả |
 | --- | --- |
-| Một số thường | Ghi một lần như khi rời ô, con trỏ sang ô cùng cột ở hàng dưới hay hàng trên. Chỗ đang gõ dở đi theo như khi Enter |
+| Một số thường | Ghi một lần như khi rời ô. ↓ đưa con trỏ tới đúng chỗ Enter đưa tới; ↑ lên ô cùng cột ở hàng trên |
 | Một giá lạ | Chờ ở ô như khi Enter, con trỏ đi tiếp |
-| Chưa gõ gì, kể cả giá booking gợi ý | Không ghi, con trỏ đi |
-| Xóa trắng ô phụ phí, hay Thành tiền của dòng sổ gốc sẽ đổi | Hỏi trước, con trỏ chưa đi. Đồng ý rồi mới sang hàng kế; Thôi thì ở lại ô |
+| Chưa gõ gì, kể cả giá booking gợi ý | Không ghi, con trỏ đi như trên. Khác Enter ở đúng chỗ này: Enter ghi giá booking gợi ý |
+| Xóa trắng ô phụ phí, hay Thành tiền của dòng sổ gốc sẽ đổi | Hỏi trước, con trỏ chưa đi. Đồng ý rồi mới đi; Thôi thì ở lại ô |
 | Chữ không đọc được | Ô còn mở kèm lý do, con trỏ không đi |
-| ↓ ở hàng cuối, ↑ ở hàng đầu | Ghi rồi đứng lại ở ô đó, đã đóng. Khác Enter: không xuống ô dừng, nên gõ thêm một số thì số đó thay số vừa ghi |
-| Gõ lại một giá chờ | Sang đúng hàng kế, không về chỗ đang gõ dở như Enter |
-| Giữ phím | Chỉ đi tiếp, không ghi thêm |
+| ↓ ở hàng cuối, hay vừa gõ lại một giá chờ | Như Enter: cột giá hết chuyến thì tới ô dừng, cột phụ phí thì ra khỏi bảng, giá chờ thì về chỗ đang gõ dở. Giấy còn dư một số thì số đó không thay số nào |
+| ↑ ở hàng đầu | Ghi rồi đứng lại ở ô đó, đã đóng. Giới hạn: gõ thêm một số ở đó thì số đó thay số vừa ghi |
+| Giữ phím | Chỉ đi tiếp, không ghi thêm. Từ ô đã đóng thì ↓ như nay: xuống một hàng, ở chuyến cuối đứng yên |
 | Kèm Shift, Ctrl, Alt, hay bộ gõ đang ghép chữ | Như cũ, thuộc ô nhập |
 
 ### Hết chuyến, và chỗ sổ không nhận được số
@@ -315,7 +315,7 @@ Trình duyệt, máy chủ giả, ca nào cũng đếm lệnh gửi đi, gõ th�
 - [x] Phụ phí gõ trước khi "Vẫn ghi": lệnh giá mang phụ phí mới.
 - [x] Đang gõ giá mà mất mạng lúc ghi cột giá vừa dán: con trỏ ở yên, các giá gõ tiếp đúng chuyến, bấm "Thử lại" thì vào sổ hết. Nay trang kéo con trỏ tới nút "Thử lại", số đang gõ bị cắt đôi (phiên review thấy).
 - [x] Máy bận nên phím tới trước các việc hẹn giờ: mở một ô giá rồi rời đi (trả lời giá chờ, bấm ô khác, Tab), quay lại gõ thì con số vào đủ. Nay ô nhập cũ chưa kịp đóng nuốt chữ số đầu (78.000.000 thành 8.000.000) hay cả số, không câu báo; người gõ ngẫu nhiên trên trang thật thấy.
-- [x] ↓ và ↑ lúc đang gõ: ba số liền nhau ở ô phụ phí, Đơn giá chuyến web, Đơn giá dòng sổ gốc, mỗi số đúng hàng và một lệnh; giá lạ, hàng đầu, hàng cuối, giá booking chưa gõ, xóa trắng, giữ phím, đang lọc; gõ bằng ↓ và bằng Enter cho cùng kết quả (`test-so-khach-v7-mui-ten-browser.js`).
+- [x] ↓ và ↑ lúc đang gõ: ba số liền nhau ở ô phụ phí, Đơn giá chuyến web, Đơn giá dòng sổ gốc, mỗi số đúng hàng và một lệnh; gõ dư sau hàng cuối, hàng đầu, giá lạ, giá booking chưa gõ, xóa trắng, giữ phím; gõ bằng ↓ và bằng Enter cho cùng kết quả khi trả lời, gõ lại hay chỉ xem một giá chờ và khi gõ dư, cả lúc đang lọc (`test-so-khach-v7-mui-ten-browser.js`).
 - [x] Sổ vẽ lại lúc con trỏ đứng ở ô có số hay chữ đang bị cắt (số dài hơn cột, cột ghim che một phần, cửa sổ vừa đổi cỡ): con trỏ và câu hỏi ở lại đúng ô. Nay con trỏ rơi khỏi bảng, số gõ tiếp mất; có lúc nhảy sang ô giá của chuyến khác, số gõ tiếp đè giá đang có mà không ai hỏi. Một test đỏ trên GitHub làm lộ ra.
 - [x] Enter ở một giá trên đưa tới giá chờ, rồi Esc, "Vẫn ghi" hay gõ lại: chỉ mở giá trên ra xem thì con trỏ về chỗ đang gõ dở; đã sửa nó thì tới ô dừng. Trước khi sửa, hai giá gõ tiếp vào nhầm chuyến và đè một giá đã lưu (lượt kiểm riêng thấy).
 - [x] Bỏ sót, lấp lại, thêm phụ phí, gõ lại một giá, ⇧Tab từ ô còn mở, đang lọc: 13 chuỗi phím do phiên review dò ra, mỗi chuỗi từng cho một giá vào nhầm chuyến, đè giá đã lưu hay thành phụ phí. Nay số gõ tiếp vào đúng chuyến hay chỉ được nêu ra.

@@ -152,11 +152,12 @@
     if (way === 'up' && from.row === null && heldAtStop(from.month)) { done(); paintFoot(); return true; }
     if (left && way === 'down' && unsure(from)) { stop(from.col); return true; }
     const row = Move.step(rows(), from, way, todo());
-    return row ? go({ ...from, row }, left && way === 'down' ? 'on' : way) : false;   // vừa gõ một số rồi ↓: chỗ đang gõ dở đi theo như Enter
+    return row ? go({ ...from, row }, way) : false;
   }
-  // Ô tiền vừa đóng: Enter hay mũi tên đưa con trỏ sang hàng kế. Hết hàng để đi theo mũi tên thì ở lại đúng ô đó.
+  // Ô tiền vừa đóng: ↓ đi đúng chỗ Enter đi, vì người gõ nhìn giấy: số gõ tiếp không được rơi vào ô vừa ghi hay ô đã có giá. ↑ lên một hàng; ở hàng đầu
+  // thì ở lại ô đó.
   function leaveFrom(cell, way) {
-    if (way === 'enter') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
+    if (way !== 'up') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
   }
 
   // ---- số chờ ----

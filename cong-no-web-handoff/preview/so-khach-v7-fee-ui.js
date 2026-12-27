@@ -95,7 +95,7 @@
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
-    // SO-GON-04 (L5): way ('enter', 'down', 'up') là phím lưu rồi đưa tiêu điểm sang hàng kế; trống là Tab hay chuột. ↓ ↑ tính là rời ô. Esc/Thôi về lại ô này.
+    // SO-GON-04 (L5): way ('enter', 'down', 'up') là phím lưu rồi đưa tiêu điểm đi (ctx.leaveFrom); trống là Tab hay chuột. ↓ ↑ tính là rời ô. Esc/Thôi về lại ô này.
     const goOn = way => ctx.leaveFrom(ctx.findMark(spot), way);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };

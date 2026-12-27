@@ -104,8 +104,8 @@
           agree: () => { closeAsk(); state = 'editing'; save(input.value === asked); askRow?.querySelector('.move-no').focus(); } });
         if (down) no.focus();
       }
-      // way: lưu bằng Enter ('enter'), hay ở ô Đơn giá bằng ↓ ↑ ('down', 'up'), thì xong tiêu điểm sang ô cùng cột ở hàng kế (SO-GON-04, L5); Tab/rời ô
-      // thì không có way, tiêu điểm đã đi.
+      // way: lưu bằng Enter ('enter'), hay ở ô Đơn giá bằng ↓ ↑ ('down', 'up'), thì xong tiêu điểm sang ô cùng cột ở hàng khác (SO-GON-04, L5): ctx.leaveFrom.
+      // Tab/rời ô thì không có way, tiêu điểm đã đi.
       const save = async (confirmedMove = false, way = null) => {
         if (state !== 'editing') return;
         if (input.value.trim() === start.trim() && !(waiting !== null && ctx.typedIn(input))) { restore(); if (way) ctx.leaveFrom(td, way); return; }
