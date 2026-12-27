@@ -96,7 +96,7 @@ class Service:
         self._pending: dict[str, int] = {}
         self._history: dict[str, list[tuple]] = {}        # (lúc, câu hỏi, câu đáp[, mã tin câu hỏi]); Zalo có mã tin, web không
         self._askers: dict[str, dict[str, str]] = {}      # nhóm → từ id → tên trong ngữ cảnh (`label`)
-        self._lists: dict[str, dict] = {}                 # cuộc → người hỏi → danh sách sổ đang chờ chọn (`chon_danh_sach`)
+        self._lists: dict[str, chon_danh_sach.Pending] = {}                 # chat riêng → danh sách sổ đang chờ chọn (`chon_danh_sach`)
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME, clock)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
         self.chats = cuoc.Store(cfg.state_dir / cuoc.DIR_NAME)   # kênh web: lịch sử cuộc hỏi (HOI-MAN-01 mục 7)
@@ -220,7 +220,7 @@ class Service:
             user = outcome.ask
             if event.kind == "image" and anh_zalo.join(self, event, outcome.question):
                 return []   # ảnh kế trong loạt đang gom: không báo gõ thêm
-            if outcome.check and event.kind != "image" and not chon_danh_sach.waiting(self, user, event):
+            if outcome.check and event.kind != "image":
                 self._spawn(loc_nhom.run(self, user, event, outcome.question or ""))   # tin nhóm không gọi bot: lọc trước
                 return []
             commands = self.ask(user, event, outcome.question, outcome.commands, now, check=outcome.check)
@@ -346,7 +346,7 @@ class Service:
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = self.clock()
-        result, listed = chon_danh_sach.offer(self, user, msg, who, question, result, now, tag=listed, skip=bool(extra))
+        result, listed = chon_danh_sach.offer(self, user, msg, question, result, now, tag=listed, skip=bool(extra))
         text = result.text
         if extra and result.outcome == "answered":
             text = "\n\n".join([text, *notes, doc_anh.NOTE])   # số đọc từ ảnh là máy đọc: nhắc đối chiếu

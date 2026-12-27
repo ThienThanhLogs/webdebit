@@ -41,7 +41,7 @@ class BookGate:
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
         self._looking = ""             # tên của lần tìm đang chạy; rỗng khi phần chỉ khách (`own_words`) không do người hỏi gõ
         self.lost: list[str] = []      # tên khách tìm chưa rõ sổ nào, kể cả tên model tự sửa
-        self.offer: tuple[str, list[dict], int] | None = None   # (tên người hỏi gõ, các sổ, số sổ không hiện) của lần chưa chắc đầu tiên
+        self.offer: tuple[str, list[dict], int] | None = None   # (tên model tìm nếu người hỏi có gõ, các sổ, số sổ không hiện) của lần chưa chắc đầu tiên
 
     @property
     def _sure(self) -> list[tuple[str, int]]:
@@ -88,7 +88,7 @@ class BookGate:
         if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
             if rows and self.offer is None:
-                self.offer = (self._looking, rows, int(result.get("so_khong_hien") or 0))
+                self.offer = (self.given if self._looking else "", rows, int(result.get("so_khong_hien") or 0))
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
 
