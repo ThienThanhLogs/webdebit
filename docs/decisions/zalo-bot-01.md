@@ -942,3 +942,13 @@ nêu một khách, và cả hai có sẵn mã sổ.
 - Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ"), kể cả trong chú thích ảnh, bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
 - Chưa hết: câu gõ không dấu mà chữ của tên trùng lời hỏi ("gia tuan", "gia bao") thì vẫn đọc là lời hỏi.
 - Tách riêng (thẻ v410): bot vừa hỏi "sổ nào" mà người hỏi đáp gọn "chuối" thì model vẫn có lúc dùng mã sổ của khách hỏi trước đó.
+
+**Bổ sung 27/12/2026, tên khớp nhiều sổ thì máy đưa danh sách đánh số** (thẻ v410; người dùng chọn bản phác "Numbered list"; tên giả):
+
+- Model chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào: câu "sổ nào?" do máy viết (`chon_danh_sach.py`), đánh số từng sổ kèm mặt hàng, cảng/bộ; câu model viết bị bỏ. Ngữ cảnh trước đó của cuộc cũng bỏ, nên mã sổ của
+  khách hỏi trước không còn để model mượn.
+- Câu kế của chính người đó là một số ("1", "số 2"), hay chữ khớp đúng một dòng ("chuối" khi chỉ một sổ chuối): máy hỏi lại nguyên câu đầu cho sổ đã chọn. Máy không đoán nghĩa câu nói.
+- Mọi câu khác là câu mới, ngữ cảnh chỉ còn lượt hỏi sổ nào. Danh sách chỉ dùng cho câu ngay sau nó, trong 2 giờ; "câu mới" bỏ luôn. Trong nhóm mỗi người một danh sách.
+- Câu đã đọc số của sổ khác trong cùng lượt thì giữ nguyên câu model viết. Chỉ Zalo và WeChat; trang Hỏi đáp trên web không đổi. Cổng chọn sổ (F2) không đổi.
+- [ ] Kiểm lại 2027-01-10: đếm trong nhật ký bot Zalo và WeChat các dòng có `ds` là `hoi` (đưa danh sách), `chon` (chọn được) và `bo` (đáp câu khác); `bo` nhiều hơn `chon` thì cách nhận câu chọn quá chặt.
+

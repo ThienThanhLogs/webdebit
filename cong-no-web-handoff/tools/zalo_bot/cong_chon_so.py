@@ -41,6 +41,7 @@ class BookGate:
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
         self._looking = ""             # tên của lần tìm đang chạy; rỗng khi phần chỉ khách (`own_words`) không do người hỏi gõ
         self.lost: list[str] = []      # tên khách tìm chưa rõ sổ nào, kể cả tên model tự sửa
+        self.offer: tuple[str, list[dict], int] | None = None   # (tên người hỏi gõ, các sổ, số sổ không hiện) của lần chưa chắc đầu tiên
 
     @property
     def _sure(self) -> list[tuple[str, int]]:
@@ -86,8 +87,16 @@ class BookGate:
         known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
         if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
+            if rows and self.offer is None:
+                self.offer = (self._looking, rows, int(result.get("so_khong_hien") or 0))
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
+
+    def choices(self, called: list[tuple[str, dict]]) -> tuple[str, list[dict], int] | None:
+        """Các sổ để máy đưa danh sách (`chon_danh_sach`): model chỉ tìm khách (`called`), chưa đọc số nào, và còn sổ chưa được mở."""
+        if self.offer is None or any(made not in ("tim_khach", "khoang_thoi_gian") for made, _given in called):
+            return None
+        return self.offer if any(not self._chosen(row["khach_id"]) for row in self.offer[1]) else None
 
     def _found_before(self, name: str) -> bool:
         return any(ten_khach.covers(known, name, self.raw) for known, _ident in self._sure)

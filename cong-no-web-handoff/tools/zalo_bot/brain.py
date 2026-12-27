@@ -32,6 +32,7 @@ from . import (
     anh_bang,
     anh_luu,
     anh_zalo,
+    chon_danh_sach,
     config,
     core,
     cuoc,
@@ -95,6 +96,7 @@ class Service:
         self._pending: dict[str, int] = {}
         self._history: dict[str, list[tuple]] = {}        # (lúc, câu hỏi, câu đáp[, mã tin câu hỏi]); Zalo có mã tin, web không
         self._askers: dict[str, dict[str, str]] = {}      # nhóm → từ id → tên trong ngữ cảnh (`label`)
+        self._lists: dict[str, dict] = {}                 # cuộc → người hỏi → danh sách sổ đang chờ chọn (`chon_danh_sach`)
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME, clock)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
         self.chats = cuoc.Store(cfg.state_dir / cuoc.DIR_NAME)   # kênh web: lịch sử cuộc hỏi (HOI-MAN-01 mục 7)
@@ -309,11 +311,10 @@ class Service:
             commands, _complete = self.brain.reply(msg, core.LATE, started) if self.brain.fixed_ok(msg, started) else ([], True)
             await self.send(commands)
             self.counters.add("late_queued", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued", **spent, **group},
-                           started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued", **spent, **group}, started)
             return
         if tools.fold(question).strip(" .!?") in RESET_WORDS:
-            self._history.pop(user.zalo_id, None)
+            chon_danh_sach.forget(self, user)
             commands, _complete = self.brain.reply(msg, RESET_REPLY, started)
             await self.send(commands)
             self.counters.add("reset", started)
@@ -322,12 +323,12 @@ class Service:
         if self.brain.room(msg.thread_id, started) <= 0:
             # Hết lượt gửi (6 tin/phút): không gọi model, vì câu trả lời không gửi được mà vẫn tốn tiền.
             self.counters.add("rate_limited", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "rate_limited", "replies": 0,
-                            **spent, **group}, started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "rate_limited", "replies": 0, **spent, **group}, started)
             return
         quoted = msg.quote.msg_id if msg.quote is not None else None
         history = self.recent(user.zalo_id, started, self.brain.memory.bot_asks.get(quoted) if quoted else None)
         who = self.label(msg) if msg.group else None
+        question, history, listed = chon_danh_sach.take(self, user, msg, question, history, started, skip=bool(extra))
         # Zalo chỉ hiện chữ: Hermes chạy với `screens=False` (không màn, phiếu nháp, nút mở; công cụ đó báo lỗi trong phiên).
         answerer = self.web_answerer(user.login)
         ask = answerer.answer
@@ -345,13 +346,12 @@ class Service:
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = self.clock()
+        result, listed = chon_danh_sach.offer(self, user, msg, who, question, result, now, tag=listed, skip=bool(extra))
         text = result.text
         if extra and result.outcome == "answered":
             text = "\n\n".join([text, *notes, doc_anh.NOTE])   # số đọc từ ảnh là máy đọc: nhắc đối chiếu
-        if msg.group and result.outcome in FIXED_OUTCOMES and not self.brain.fixed_ok(msg, now):
-            commands, complete = [], True   # nhóm: câu hết hạn mức, lỗi, quá giờ tối đa một lần mỗi 10 phút, còn lại im
-        else:
-            commands, complete = self.brain.reply(msg, text, now)
+        silent = msg.group and result.outcome in FIXED_OUTCOMES and not self.brain.fixed_ok(msg, now)   # nhóm: câu hết hạn mức, lỗi, quá giờ 10 phút một lần
+        commands, complete = ([], True) if silent else self.brain.reply(msg, text, now)
         await self.send(commands)
         self.counters.add(result.outcome, now)
         if answerer is self.hermes:
@@ -367,7 +367,7 @@ class Service:
                         "cost_nano_usd": result.cost_nano_usd + read_cost, "steps": result.steps,
                         "latency_ms": int((now - started) * 1000), "context_turns": len(history), "replies": len(commands),
                         **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}),
-                        **({"anh_bang": drawn} if drawn else {}), **group}, now)
+                        **({"anh_bang": drawn} if drawn else {}), **({"ds": listed} if listed else {}), **group}, now)
 
     def _admin(self) -> config.User | None:
         return next((user for user in self.users.values() if user.role == "admin"), None)
