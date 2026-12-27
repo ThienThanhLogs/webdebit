@@ -378,8 +378,7 @@
             feeNote = ` + phụ phí ${vnd(booked)}`;
             feeText = `Đơn giá ${F.full(body.unit_price_vnd)}, phụ phí ${F.full(booked)} theo giá booking. `;
           }
-          // Ô nhập bằng triệu: "45000000" thành 45 nghìn tỷ đồng, "0,5" chỉ 500 nghìn. Ngoài [1 triệu, 1 tỷ] thì nêu đầu câu hỏi.
-          if (SoKhachV7Model.priceDoubt(body.unit_price_vnd)) warn = `Kiểm lại đơn vị: ${SoKhachV7Model.priceDoubtText(body.unit_price_vnd)} `;
+          warn = oddWarning(ledger, [{ row, price: body.unit_price_vnd }]);
           next = SoKhachV7Model.tripAmount({ unitPriceVnd: body.unit_price_vnd, otherFeeVnd: body.other_fee_vnd, container: row.container, status: row.status }).amountVnd.toString();
           lines = otherBookings(ledger, [{ row, price: body.unit_price_vnd, fee: booked }]);
           title = `Ghi đơn giá ${F.full(body.unit_price_vnd)}${booked != null ? ` và phụ phí ${F.full(booked)}` : ''} cho ${row.container}`;
@@ -408,6 +407,19 @@
   // GIA-TUYEN-01: một lần xem lại cho cả tuyến; mỗi chuyến vẫn là một lệnh ghi giá đang có (Lịch sử, phân bổ lại như ghi từng chuyến).
   // Khóa lệnh 64 ký tự hex để "Hoàn tác" của Việc cần làm (/sheet/batch/undo) nhận được các lần ghi giá này.
   const hexKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+  // GIA-DON-VI-01: ô nhập bằng triệu, nên "45000000" thành 45 nghìn tỷ đồng và "0,5" chỉ 500 nghìn. Giá lạ thì nêu ở đầu bước xem lại, xét từng
+  // chuyến theo ngày của nó. Lệch so với giá khác của sổ thì nêu chuyến: cùng một giá, chuyến khác ngày có thể không lạ.
+  function oddWarning(ledger, items) {
+    const { oddAt, REASONS } = SoKhachV7GiaLa, found = new Map();
+    for (const { row, price } of items) {
+      const kind = oddAt(ledger, 'trip', row.id, price), key = `${price}|${kind}`;
+      if (kind) found.set(key, { price, kind, rows: [...(found.get(key)?.rows ?? []), row] });
+    }
+    return [...found.values()].map(({ price, kind, rows }) => {
+      const which = items.length < 2 ? '' : rows.length > 3 ? ` (${rows.length} chuyến)` : ` (${rows.map(row => row.container).join(', ')})`;
+      return `Kiểm lại đơn vị: ${vnd(price)}${which} ${REASONS[kind].replace(':', ',')}. `;
+    }).join('');
+  }
   // QT-06: chuyến mà booking ghi khác giá sắp ghi (đơn giá khác, hoặc có phụ phí mà lệnh không kèm) thì nêu ra trước khi xác nhận.
   function otherBookings(ledger, items) {
     const T = globalThis.InboxTable;
@@ -445,7 +457,7 @@
     const prices = new Set(items.map(({ price }) => price));
     const last = group.last, lastDate = last?.date ? ` (${F.dateText(last.date)})` : '';
     const differ = last && [...prices].some(price => price !== last.price);
-    const priceWarn = [...prices].filter(price => SoKhachV7Model.priceDoubt(price)).map(price => `Kiểm lại đơn vị: ${SoKhachV7Model.priceDoubtText(price)} `).join('');
+    const priceWarn = oddWarning(ledger, items);
     inbox.action = { id: inbox.open, rowKey: `price-group:${key}`, groupKey: key, route: group.label, priceBatch: true, path: '/api/v7/trips/price', count: items.length,
       groupTrips: group.trips.map(r => String(r.id)),
       before, after, title: `Ghi giá ${items.length} chuyến ${group.label}`, lines: otherBookings(ledger, items),
