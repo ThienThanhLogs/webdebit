@@ -869,7 +869,9 @@ CÒN MỞ: dòng cuối bảng. Muốn nhớ tháng mà không nhầm khách th�
   số thường. Số dính sau chữ là tiền hay mã thì xét chữ đứng TRƯỚC: chữ nói về tiền ("nợ", "hạn", "phí"…) thì kiểm khi có đơn vị, dấu nhóm hoặc từ 4 chữ số; chữ có dấu hay chữ Hán
   khác thì kiểm khi có đơn vị hoặc dấu nhóm; còn lại là mã ("T10", "KH402", số cont), chỉ kiểm khi có dấu nhóm, hoặc mã chữ thường kèm "triệu", "tỷ". Chữ đứng sau không đủ để xét: bỏ
   dấu thì "Đồng Nai", "đóng hàng", "ngân hàng" giống "đồng", "ngàn".
-- Dấu cách sau số dính liền chữ không nối số đó với số sau: "hth907 500tr" là mã hth907 và 500 triệu, không phải 907,5 triệu. Phiếu thu nháp cũng đọc số tiền người hỏi gõ bằng bộ này.
+- Mã khách không được gộp vào số tiền đứng sau nó: "hth907 500tr" là mã hth907 và 500 triệu, không phải 907,5 triệu. Phiếu thu nháp cũng đọc số người hỏi gõ, và ở đó đọc thừa
+  một số là cho phép soạn phiếu với số đó, nên có thêm bước tách riêng (`phieu_nhap._apart`): "khách 907 500tr", "hth907,500tr" chỉ nhận 500 triệu; "907 500tr" không có chữ "khách"
+  thì không nhận số nào, bot hỏi lại.
 - Điểm khớp tên của `tim_khach` (`score`) không còn là "số có trong sổ" (`loai_truong.NOT_FIGURES`): trước đó có điểm khớp 50 thì "còn nợ 50" đi qua.
 - Chạy lại chỉ đọc trên `hao`, 1.616 câu còn lưu (1.202 là bản nháp Hermes): ý đầu không làm câu nào có thêm hay mất số bị soi, nên chưa thấy lỗi đó xảy ra thật và không câu cũ
   nào bị chặn oan vì nó. Ý điểm khớp tên chỉ có test, chưa đo trên câu cũ.

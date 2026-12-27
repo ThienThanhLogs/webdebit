@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 
 from . import verify
 
@@ -32,6 +33,11 @@ PATH = re.compile(r"^t(\d{1,2})((?:\.[A-Za-z0-9_]{1,40}){0,6})$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DIGITS = re.compile(r"^[1-9]\d{0,12}$")
 BARE = re.compile(r"(?<![\d.,])\d{4,13}(?![\d.,])")   # số trơn người hỏi gõ, "thu 5000000"
+# Mã khách không được dính vào số tiền đứng sau nó (`_apart`).
+CODE = re.compile(r"(?<!\w)([^\W\d_]+)\d+(?:[.,]\s*|\s+)(?=\d)")   # "hth907,500tr", "khách907 500.000"
+UNIT = r"(?:tr(?:iệu|ieu|đ|d)?|t[ỷy]|t[ỉi]|ngh[ìi]n|ng[àa]n|k|m|b)(?![^\W\d_])"
+PAIR = re.compile(rf"(?<![\w.,/])(\d{{1,3}}) (?=\d{{3}}(?:(?P<nhom>[.,]\d{{3}})|(?P<cach>(?: \d{{3}})+(?!\d))|(?P<don_vi>\s*{UNIT})))", re.IGNORECASE)
+WHO = re.compile(r"(?<!\w)(?:kh[áa]ch(?:\s+h[àa]ng)?|kh|s[ổốo]|m[ãa](?:\s+s[ốo])?|ng[àa]y|th[áa]ng)\s*$", re.IGNORECASE)
 NAME_KEYS = ("ten", "display_name", "name", "customer_name")
 ID_KEYS = ("khach_id", "customer_id")
 REFERENCE_KEYS = ("noi_dung", "ma_giao_dich")
@@ -95,8 +101,24 @@ def _book(path: object, results: list[dict]) -> tuple[int, str]:
     return book, name[:200]
 
 
+def _apart(question: str) -> str:
+    """Câu người hỏi với mã khách tách khỏi số tiền đứng sau. Ở đây đọc thừa một số là cho phép soạn phiếu với số đó (khác bộ kiểm câu trả lời, đọc thừa
+    chỉ chặn), nên chỗ không chắc thì bỏ cả hai số để bot hỏi lại: "907 500tr" có thể là khách 907 hay 1.500 triệu viết cách."""
+    text = unicodedata.normalize("NFC", question)
+    text = CODE.sub(lambda m: m[0] if verify.about_money(m[1]) else f"{m[1]} ; ", text)
+
+    def split(match: re.Match[str]) -> str:
+        named = WHO.search(text, 0, match.start()) is not None
+        if match["cach"] and (not named or text.startswith("000", match.end())):
+            return match[0]   # "thu 907 500 000", "khách 500 000 000": một số viết cách
+        return f"{match[1]} ; " if named or match["nhom"] else f"{match[1]} ; X"   # X dính vào số sau: thành mã, không phải tiền
+
+    return PAIR.sub(split, text)
+
+
 def _typed(question: str) -> set[int]:
     """Số tiền người hỏi gõ trong câu: có đơn vị hay nhóm chữ số (bộ kiểm số đọc), hoặc số trơn từ 4 chữ số."""
+    question = _apart(question)
     return verify.typed_amounts(question) | {int(raw) for raw in BARE.findall(question)}
 
 

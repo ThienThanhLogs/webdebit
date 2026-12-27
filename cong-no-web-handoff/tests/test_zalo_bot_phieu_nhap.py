@@ -57,6 +57,32 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(bare["so_tien_vnd"], "5000000")
         self.assertEqual(v7_hoi_viec.clean_viec([DRAFT]), [DRAFT], "khuôn bộ não soạn phải qua bộ kiểm của API")
 
+    def test_a_customer_code_never_joins_the_amount_after_it(self):
+        """"khách 907 500tr", "hth907,500tr" là mã 907 rồi 500 triệu: chỉ 500 triệu soạn được phiếu, 907,5 triệu thì không."""
+        for typed, right, wrong in (("khách 907 500tr", 500_000_000, 907_500_000), ("sổ 907 500 triệu", 500_000_000, 907_500_000),
+                                    ("kh 907 500k", 500_000, 907_500), ("khách 907 500.000", 500_000, 907_500), ("907 500.000 đ", 500_000, 907_500),
+                                    ("khách 907 500 000 đ", 500_000, 907_500_000), ("ngày 12 500tr", 500_000_000, 12_500_000),
+                                    ("hth907 500tr", 500_000_000, 907_500_000), ("hth907,500tr", 500_000_000, 907_500_000),
+                                    ("hth907.500tr", 500_000_000, 907_500_000), ("khách907,500tr", 500_000_000, 907_500_000),
+                                    ("HTH907, 500tr", 500_000_000, 907_500_000), ("hth907,500.000", 500_000, 907_500_000)):
+            with self.subTest(typed=typed):
+                self.assertEqual(phieu_nhap._typed(f"ghi phiếu thu {typed}") & {right, wrong}, {right})
+                self.assertIsNone(build({"khach": "t1.khach.0", "so_tien": str(wrong)}, question=f"ghi phiếu thu {typed}")[0])
+
+    def test_two_numbers_that_could_be_one_make_no_draft(self):
+        """Không có chữ "khách" thì "907 500tr" không biết là mã rồi số tiền hay một số: không nhận số nào, bot hỏi lại."""
+        for typed in ("907 500tr", "1 500 triệu"):
+            with self.subTest(typed=typed):
+                self.assertEqual(phieu_nhap._typed(f"ghi phiếu thu {typed}"), set())
+
+    def test_usual_ways_to_type_an_amount_still_work(self):
+        for typed, amount in (("thu 907 500 000 đ", 907_500_000), ("thu 907,500tr", 907_500_000), ("thu 1,5 tỷ của khách 907", 1_500_000_000), ("khách A 25tr500", 25_500_000),
+                              ("khách A 1tỷ2", 1_200_000_000), ("hth907 5tr", 5_000_000), ("khách 907 5 triệu", 5_000_000), ("khách 907: 500tr", 500_000_000),
+                              ("khách 907 1.500.000", 1_500_000), ("khách 500 000 000 đ", 500_000_000), ("thu500tr khách A", 500_000_000), ("VND5.000.000", 5_000_000),
+                              ("thu5000000", 5_000_000), ("KH907 5000000", 5_000_000), ("khách 1.500.000 đ", 1_500_000), ("付款5000000", 5_000_000)):
+            with self.subTest(typed=typed):
+                self.assertIn(amount, phieu_nhap._typed(typed))
+
     def test_amount_date_and_reference_come_from_the_image(self):
         draft, reply = build({"khach": "t2.khach.0", "so_tien": "t1.so_tien_vnd", "ngay": "t1.ngay"}, [IMAGE, FOUND], "ghi giúp ảnh này")
         self.assertEqual(draft, {"loai": "phieu_thu", "khach_id": 7, "ten": "KHACH AN", "so_tien_vnd": "12500000", "ngay": "2026-11-20",

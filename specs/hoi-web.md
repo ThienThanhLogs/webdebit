@@ -221,7 +221,7 @@ Người dùng chọn 8/12/2026 bốn việc bot làm được theo cách bot ch
 
 - **Công cụ `phieu_thu_nhap`** (`tools/zalo_bot/phieu_nhap.py`): chỉ kênh web có (`Answerer.answer(..., screens=True)`, Hermes web luôn có). Tham số:
   - `khach`: chỗ `tN.<đường>` tới một mục có `khach_id` (hay `customer_id`) và tên. Kết quả gốc có `can_chon: true` thì từ chối (`chua_chon_so`).
-  - `so_tien`: chỗ một trường `…_vnd` (số nguyên hay chuỗi chữ số dương), hoặc chữ số đúng một số tiền người hỏi đã gõ trong câu. Bộ kiểm số đọc số có đơn vị hay nhóm chữ số ("5 triệu", "5.000.000", "5tr"); số trơn từ 4 chữ số cũng nhận. Số ngoài câu: `so_tien_khong_co_trong_cau`. Phải dương, không quá một nghìn tỷ đồng.
+  - `so_tien`: chỗ một trường `…_vnd` (số nguyên hay chuỗi chữ số dương), hoặc chữ số đúng một số tiền người hỏi đã gõ trong câu. Bộ kiểm số đọc số có đơn vị hay nhóm chữ số ("5 triệu", "5.000.000", "5tr"); mã khách đứng trước không gộp vào số tiền ("khách 907 500tr" là 500 triệu), không rõ thì không nhận số nào; số trơn từ 4 chữ số cũng nhận. Số ngoài câu: `so_tien_khong_co_trong_cau`. Phải dương, không quá một nghìn tỷ đồng.
   - `ngay` (tùy chọn): chỗ một trường ngày (`verify.field_kind` là ngày), `YYYY-MM-DD`, không sau hôm nay giờ VN.
   - Tham chiếu tự lấy khi số tiền đọc từ ảnh (`doc_anh`): `noi_dung · ma_giao_dich (ảnh Hỏi đáp)`, tối đa 200 ký tự; ảnh không có hai trường đó thì "Ảnh Hỏi đáp"; số gõ tay thì trống.
   - Sai thì trả `{"loi", "goi_y"}` cho model sửa hay hỏi lại. Mỗi lần gọi tính vào trần 8 lần công cụ.

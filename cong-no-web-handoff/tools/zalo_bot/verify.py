@@ -89,7 +89,6 @@ DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
 MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|thieu|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
                           r"toi|den|xap xi)\W*$")
 GLUED_WORDS = {"han", "phi", "gia", "cuoc", "lai"}   # thêm cho `_glued_amount`: "qua han555k", "phi50k" gõ không dấu
-HAN = "\u2e80"   # từ đây trở đi là chữ Hán, Nhật, Hàn
 QUOTED = (re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]'), re.compile(r"(?<![^\W_])['‘’]([^'‘’\n]{1,80})['’](?![^\W_])"))
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
@@ -406,18 +405,24 @@ class _Number:
     negative: bool
 
 
+def about_money(word: str) -> bool:
+    """Chữ dính liền trước số là chữ nói về tiền ("nợ", "thu", "VND"), không phải mã ("hth", "khách")."""
+    plain = "".join(map(_fold_char, word))
+    return plain.endswith("vnd") or plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
+
+
 def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
     """Số dính liền sau chữ là số tiền ("nợ555 triệu", "VND555.000") hay chỉ là chữ số của một mã ("T10", "HTH1234", số cont). Xét chữ đứng trước, vì chữ
     đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ về tiền thì là tiền; chữ có dấu, chữ Hán thì cần đơn vị hay dấu nhóm; còn lại là mã, chỉ tính khi có dấu nhóm."""
-    start, han = match.start(), low[match.start() - 1] >= HAN
-    while start and low[start - 1].isalpha() and (low[start - 1] >= HAN) == han:   # "柜号ABCU": chữ đứng trước là ABCU
+    start = match.start()
+    while start and low[start - 1].isalpha():
         start -= 1
     word, plain, number, sep, unit = text[start:match.start()], fold[start:match.start()], match.group(2), match.group(3), match.group(4)
     if sep == " " and number.split(" ")[1] != "000":   # "hth907 500tr": mã rồi mới tới tiền; "nợ555 000 000" thì là một số
         return False
     if plain.endswith("vnd"):
         return True
-    money = plain in GLUED_WORDS or MONEY_BEFORE.search(plain) is not None
+    money = about_money(word)
     end = match.end()
     unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None) and (money or unit not in ("k", "m", "b"))
     if money and not (word.isascii() and word.isupper()):   # "THU12345" là booking
