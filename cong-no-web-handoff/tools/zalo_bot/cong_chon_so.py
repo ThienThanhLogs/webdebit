@@ -6,7 +6,7 @@ import re
 import unicodedata
 from collections.abc import Iterator
 
-from . import calc, chon_so, ten_bo_sot, ten_chua_ra, ten_khach, tools
+from . import calc, cho_chon, chon_so, ten_bo_sot, ten_chua_ra, ten_khach, tools
 from .tra_truoc import IMAGE
 
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu",
@@ -30,9 +30,14 @@ class BookGate:
     tra trước lần tìm đó. Đóng cả kết quả chứ không bỏ từng dòng, nên chỗ trống, số gõ tay, dòng máy in, ảnh, màn, màn đã ghim và phiếu nháp không còn đường
     nào tới số của khách khác; màn, phiếu, nút mở làm trước lần tìm đó thì `model.still_open` soát lại lúc gửi."""
 
-    def __init__(self, question: str, history: list[tuple[str, str]] | tuple = ()):
-        """`history`: các lượt trước (hỏi, đáp), để câu "đúng" chọn được sổ bot vừa hỏi lại và biết tên nào người hỏi đã nhắc."""
-        self.raw, self.history = question, list(history)
+    def __init__(self, question: str, history: list[tuple[str, str]] | tuple = (), asker: str | None = None):
+        """`history`: các lượt trước (hỏi, đáp), để câu "đúng" chọn được sổ bot vừa hỏi lại và biết tên nào người hỏi đã nhắc. `asker`: tên người hỏi trong nhóm."""
+        self.raw, self.history = question, [(asked, cho_chon.plain(said)) for asked, said in history]
+        self.own = cho_chon.own(self.history, asker)   # trong nhóm: "đúng" là đáp câu bot hỏi chính người đó
+        self.waiting = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn sổ; None là không hỏi lại
+        self._pointed: set[int] = set()     # sổ người hỏi vừa đáp "đúng", hay chủ của số cont vừa gõ
+        self.offered: list[int] = []        # các sổ những lần tìm chưa chắc của câu này đưa ra
+        self._asks = False                  # có lần tìm chưa chắc cho một tên không lấy từ danh sách
         self.question = tools.fold(question)
         self.blocked: set[int] = set()
         self.unsure = False            # có lần `tim_khach` chưa chắc hay không ra sổ nào
@@ -62,12 +67,15 @@ class BookGate:
             return args
         name = args["ten"]
         self.name = self.given = name
-        last = next((turn for turn in reversed(self.history) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
+        last = next((turn for turn in reversed(self.own) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
         picked = chon_so.agreed(self.raw, name, rows, *last)
         if picked is not None:
+            self._pointed.add(picked)
             return {"ten": name, tools.AGREED: picked}
-        heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
-                 and ten_khach.left_in(name, self.raw, *(text for turn in self.history for text in turn[:2])))
+        bare = {raw for _plain, raw in chon_so._pairs(self.raw)} <= chon_so.YES | chon_so.ASIDE   # chỉ "đúng rồi": không nói khách nào, nên tên phải là của chính người đó
+        turns = self.own if bare else self.history
+        heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in turns), asked_before=tuple(turn[0] for turn in turns))
+                 and ten_khach.left_in(name, self.raw, *(text for turn in turns for text in turn[:2])))
         self.name = ten_bo_sot.restore(self.raw, chon_so.widen(self.raw, name, rows))[:100]
         spoken = {word for text in (self.raw, *(turn[0] for turn in self.history)) for word in ten_khach.rest(text)}
         self._looking = self.name if heard or ten_khach.own_words(self.name) <= spoken else ""   # "sổ 907", "907 dừa" khi người hỏi gõ "907 dua 50tr chua"
@@ -82,10 +90,12 @@ class BookGate:
         if len(rows) == 1 and not result.get("can_chon"):
             self.found.append((self.name, rows[0]["khach_id"]))
             return
-        self.unsure = True
+        self.unsure, listed = True, self._from_list(results)
         known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
-        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
+        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not listed:
             self.lost.append(self.name)
+        self.offered += [] if listed else [row["khach_id"] for row in rows if row["khach_id"] not in self.offered]
+        self._asks = self._asks or not listed
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
 
@@ -108,11 +118,28 @@ class BookGate:
         return name in CUSTOMER_TOOLS and ident is not None and not self._chosen(ident)
 
     def closed_to(self, ident: object) -> bool:
-        """Có tên khách chưa rõ sổ nào, và sổ này không phải sổ người hỏi đã chọn."""
-        return self.shut and not self._chosen(ident)
+        """Có tên khách chưa rõ sổ nào hay bot đang chờ chọn sổ, và sổ này không phải sổ người hỏi đã chọn."""
+        return (self.shut or self.waiting is not None) and not self._chosen(ident)
 
     def _chosen(self, ident: object) -> bool:
-        return ident not in self.blocked and (not self.unsure or self._typed_id(ident) or any(ident == book for _name, book in self._sure))
+        """Đang chờ chọn sổ thì thêm điều kiện `_answers` chứ không thay điều kiện thường: lượt chờ chỉ làm cổng chặt hơn, không mở sổ mà bình thường cổng chặn."""
+        sure = ident not in self.blocked and (not self.unsure or self._typed_id(ident) or any(ident == book for _name, book in self._sure))
+        return sure and self._answers(ident)
+
+    def _answers(self, ident: object) -> bool:
+        """Đang chờ chọn sổ: sổ lượt hỏi lại vừa đưa ra, sổ người hỏi vừa chỉ, hay sổ tìm ra chắc từ một tên người hỏi gõ kể từ lúc bot hỏi lại. Mã sổ của khách hỏi trước đó
+        còn trong ngữ cảnh thì không."""
+        waiting = self.waiting
+        return waiting is None or (ident in waiting.offered or ident in self._pointed or self._typed_id(ident)
+                                   or any(ident == book and ten_khach.said(name, text) for name, book in self._sure for text in (self.raw, *waiting.asked)))
+
+    def still_asking(self, results: list[dict]) -> str:
+        """Dòng lưu cùng lượt khi câu này chưa ra sổ người hỏi cần (`cho_chon.line`), rỗng khi đã ra. Đang chờ mà câu này không tìm lại thì vẫn chờ."""
+        done = any(type(result.get("khach_id")) is int and self._chosen(result["khach_id"]) for result in results)
+        left = any(not self._found_before(name) for name in self.lost)
+        if left or (not done and (self._asks or self.waiting is not None)):
+            return cho_chon.line([ident for ident in self.offered if not any(ident == book for _name, book in self._sure)])
+        return ""
 
     def keep(self, name: str, args: dict, result: dict, results: list[dict], recipe: list[tuple[str, dict]]) -> dict:
         """Ghi một lần tra vào câu hỏi → phần đưa model đọc (kèm mã tN). Còn tên khách chưa rõ (`shut`) thì đóng mọi kết quả của câu, cả cũ lẫn mới, trừ
@@ -120,6 +147,8 @@ class BookGate:
         results.append(result)
         recipe.append((name, args))
         was_shut = self.shut
+        if name == "tim_container" and type(result.get("khach_id")) is int and tools.cont_key(result.get("tim")) in re.sub(r"[^0-9A-Z]", "", self.raw.upper()):
+            self._pointed.add(result["khach_id"])   # người hỏi gõ số cont: chủ cont là sổ vừa được chỉ
         self.seen(name, result, results[:-1])
         closed = []
         for index, item in enumerate(results if self.shut else ()):
@@ -168,6 +197,9 @@ class BookGate:
 
     def refusal(self, args: object) -> dict:
         """Kết quả của một lần gọi bị chặn (`blocks`)."""
+        if self.waiting is not None and isinstance(args, dict) and args.get("khach_id") not in self.blocked:
+            return {"loi": "chua_chon_so", "goi_y": "bot vừa hỏi sổ nào, sổ này không phải sổ người hỏi vừa chọn: tìm lại bằng tim_khach với tên ở câu đang chờ kèm chữ vừa gõ "
+                                                    "(mặt hàng, cảng/bộ); chưa rõ thì hỏi lại, không lấy sổ của khách hỏi trước đó"}
         if isinstance(args, dict) and args.get("khach_id") in self.blocked:
             return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}
         return {"loi": "chua_chon_so", "goi_y": "sổ này do bạn tự chọn, không phải sổ tìm ra từ tên người hỏi gõ: nói chưa rõ sổ nào, hỏi tên đầy "

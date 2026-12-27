@@ -22,10 +22,11 @@ _ASKING = (
     "hỏi", "tính", "tìm", "báo", "gửi", "in", "mở", "ghi", "sửa", "gì", "ở", "đâu", "khi", "lúc", "bao giờ", "được", "không", "nhỉ", "ơi", "hay", "hoặc", "thì", "mà", "để", "giá", "bảng giá",
     "phiếu", "chuyến", "container", "booking", "debit", "debit note", "note", "số", "dư", "đầu kỳ", "cuối kỳ", "phát sinh", "sẽ", "vẫn", "cũng", "lại", "này", "kia", "về", "từ", "đến", "tới", "trong", "theo",
     "bên", "phí", "phụ phí", "cước", "đợt", "kỳ", "quý", "hẹn", "hứa", "ai", "người", "phụ trách", "thanh toán", "chuyển khoản", "chuyển", "đóng", "thiếu", "check", "lịch sử", "đối chiếu", "cập nhật", "lần cuối", "nay", "giúp mình", "giùm mình", "dùm mình", "tuổi nợ", "nữa", "luôn", "thôi", "thêm", "tiếp", "nào", "hả", "à", "alo", "hello", "chào", "thế", "á", "nhá", "giờ", "bây giờ",
-    *sorted(chon_so.YES - {"chuẩn"}), *sorted(chon_so.ASIDE - {"a", "do"}))
+    "cơ", "ck", "bn", "nhiu", "hiện", "hiện tại", "mới", "vừa", "vat", "cấn trừ",
+    *sorted(chon_so.YES - {"chuẩn", "dung"}), *sorted(chon_so.ASIDE - {"a", "do"}))
 # Lời hỏi mà bỏ dấu thì hay là tên người: Minh, Gia, Quy, Trọng, Lai... Gõ thiếu dấu trong câu có dấu thì là tên.
-_NAMES = frozenset({"minh", "gia", "quy", "ky", "trong", "tinh", "thi", "du", "lai", "tu", "cung", "tra", "nha", "hua", "ma", "de", "luc", "sao", "ban", "bao", "phi", "toi", "dau", "ai", "van", "khi", "in", "dung", "vang", "thoi", "them", "chao", "ha"})
-_EITHER = frozenset({"minh", "dung", "vang", "ha"})   # câu không dấu cũng không đoán: tên khách hay "mình", "đúng", "vâng", "hả" thì hỏi lại
+_NAMES = frozenset({"minh", "gia", "quy", "ky", "trong", "tinh", "thi", "du", "lai", "tu", "cung", "tra", "nha", "hua", "ma", "de", "luc", "sao", "ban", "bao", "phi", "toi", "dau", "ai", "van", "khi", "in", "dung", "vang", "thoi", "them", "chao", "ha", "hien", "moi", "vua"})
+_EITHER = frozenset({"minh", "dung", "vang", "ha", "hien", "moi", "vua"})   # câu không dấu cũng không đoán: tên khách hay "mình", "đúng", "hiện" thì hỏi lại
 # Các chữ của `chon_so.COMMON` khi gõ đủ dấu. Gõ dấu khác thì là tên: "bảo", "hòa", "thắng".
 _COMMON = frozenset({"còn", "nợ", "chị", "chỉ", "có", "cô", "chú", "chủ", "bác", "ông", "bà", "của", "và", "với", "trả", "tiền", "năm", "ngày", "tháng", "chưa", "rồi", "nhiêu", "nhiều", "là",
                      "đã", "đi", "hóa", "hoá", "hàng", "đường", "bộ", "bỏ", "khách", "số", "sổ", "công", "cộng", "tỷ", "triệu"})

@@ -941,4 +941,14 @@ nêu một khách, và cả hai có sẵn mã sổ.
   chỉ là lời hỏi ("Bảo Ngọc nợ bao nhiêu") thì tính đúng chỗ của tên (`ten_khach.rest_at`). "Dạ", "ừ", "ok", "vâng" đứng cạnh tên không phải tên.
 - Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ"), kể cả trong chú thích ảnh, bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
 - Chưa hết: câu gõ không dấu mà chữ của tên trùng lời hỏi ("gia tuan", "gia bao") thì vẫn đọc là lời hỏi.
-- Tách riêng (thẻ v410): bot vừa hỏi "sổ nào" mà người hỏi đáp gọn "chuối" thì model vẫn có lúc dùng mã sổ của khách hỏi trước đó.
+- "Dung" (cả "Dũng" gõ không dấu) đứng cạnh tên là tên khách, không phải "đúng".
+
+**Bổ sung 27/12/2026, bot đang hỏi "sổ nào" thì không lấy sổ của khách hỏi trước đó** (thẻ v410; tên giả):
+
+- Lượt hỏi lại lưu thêm một dòng chỉ ở ngữ cảnh (`cho_chon.py`): bot đang chờ, và mã các sổ lần tìm của lượt đó đưa ra. Mã lấy từ kết quả tìm, không đọc lại từ câu bot viết.
+- Câu kế tiếp chỉ mở sổ trong các mã đó, sổ người hỏi vừa gõ mã, vừa đáp "đúng", chủ của số cont vừa gõ, hay sổ tìm ra chắc từ một tên người hỏi gõ kể từ lúc bot hỏi lại. Sổ khác thì
+  model phải tìm lại; mã sổ của khách hỏi trước đó còn trong ngữ cảnh thì không dùng được.
+- Đây là điều kiện thêm vào cổng, không thay điều kiện thường: lượt chờ chỉ làm cổng chặt hơn. Câu hỏi về nhiều khách ("khách nào nợ nhiều nhất") thì như cũ.
+- Trong nhóm chỉ tính lượt của chính người hỏi; "đúng" chỉ đáp câu bot hỏi chính người đó.
+- Còn lại như trước: đáp "chuối" mà model lấy sổ Dừa trong các sổ vừa đưa ra thì cổng không chặn. Trang Hỏi đáp trên web lưu câu trả lời theo khuôn khác nên chưa có dòng này; Zalo và WeChat có.
+- [ ] Kiểm lại 2027-01-10: đếm trong lịch sử phiên Hermes (`state.db`) trên `hao` số lượt có dòng "Đang hỏi lại", và bao nhiêu lượt kế tiếp vẫn phải hỏi lại; hỏi lại nhiều hơn một lần liền nhau là quá chặt.
