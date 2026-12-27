@@ -126,10 +126,10 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.equal(await page.locator('.price-unit').first().innerText(), 'triệu');
     const input = page.locator('[data-manual-price]').first();
     await input.fill('45000000'); await page.locator('[data-command="price"]').first().click();
-    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 45\.000\.000\.000\.000 đ là trên 1 tỷ đ/);
+    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 45\.000\.000\.000\.000 đ trên 1 tỷ đ, nghi thừa số 0\./);
     await page.locator('[data-action-cancel]').first().click();
     await input.fill('0,5'); await page.locator('[data-command="price"]').first().click();
-    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 500\.000 đ là dưới 1\.000\.000 đ/);
+    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 500\.000 đ dưới 1\.000\.000 đ, nghi sai đơn vị\./);
     await page.locator('[data-action-cancel]').first().click();
     await input.fill('9,2'); await page.locator('[data-command="price"]').first().click();
     assert.doesNotMatch(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị/);

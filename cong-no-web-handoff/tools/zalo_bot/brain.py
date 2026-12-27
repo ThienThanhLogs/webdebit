@@ -247,7 +247,7 @@ class Service:
         if event.kind == "image":
             anh_zalo.start(self, user, event, question, check=check)   # loạt ảnh của một người: gom rồi trả lời một lần
         else:
-            self._spawn(self.answer(user, dataclasses.replace(event, text=question)))
+            self._spawn(self.answer(user, dataclasses.replace(event, text=core.without_own_name(event, self.brain.own_id))))
         return commands
 
     def note_inbox(self, key: str, item: dict) -> None:

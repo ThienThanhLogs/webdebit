@@ -51,7 +51,7 @@ test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi
   assert.match(await text(bar), /^1 chuyến thiếu đơn giá ở T9\/2026/);
   await page.locator('tr[data-row="trip-12"] td.missing').click();
   const input = page.locator('tr[data-row="trip-12"] input').last();
-  await input.fill('4000000');
+  await input.fill('40000000');
   await page.keyboard.press('Enter');
   await settled(page);
   await page.waitForFunction(() => /không còn/.test(document.querySelector('.loc-bar')?.innerText ?? ''));

@@ -124,6 +124,15 @@ class GroupTests(unittest.TestCase):
         everyone = msg("m10", text="@All khách A còn nợ bao nhiêu", mentions=[protocol.Mention(core.ALL, 0, 4)])
         self.assertEqual(self.brain.on_message(everyone, NOW).counter, "loc")
 
+    def test_the_name_of_the_channel_is_not_part_of_the_question(self):
+        """ "@Trợ Lý Tuấn còn nợ": tên nick dính vào tên khách thì bot tìm khách "Trợ Lý Tuấn"."""
+        for text, at, asked in (("@Trợ Lý Tuấn còn nợ bao nhiêu", 0, "Tuấn còn nợ bao nhiêu"), ("Tuấn @Trợ Lý còn nợ\nbao nhiêu", 5, "Tuấn còn nợ\nbao nhiêu"), ("@Trợ Lý", 0, "@Trợ Lý"), ("Tuấn\n@Trợ Lý\nHiếu nợ bao nhiêu", 5, "Tuấn\n\nHiếu nợ bao nhiêu")):
+            with self.subTest(text=text):
+                self.assertEqual(core.without_own_name(msg(text=text, mentions=[protocol.Mention(BOT, at, 7)]), BOT), asked)
+        everyone = msg("k9", text="@All Tuấn còn nợ", mentions=[protocol.Mention(core.ALL, 0, 4)])
+        self.assertEqual(core.without_own_name(everyone, BOT), "@All Tuấn còn nợ")
+        self.assertEqual(core.without_own_name(msg(text="@Trợ Lý Tuấn còn nợ", mentions=[protocol.Mention(BOT, 0, 7)]), None), "@Trợ Lý Tuấn còn nợ")   # chưa biết uid nick
+
     def test_rule_3_other_text_waits_for_the_filter_without_greeting_or_typing(self):
         for i, text in enumerate(("ăn cơm chưa", "🔁 Container đổi tàu", "khách A còn nợ bao nhiêu")):
             out = self.brain.on_message(msg(f"m{i}", text=text), NOW)
@@ -522,7 +531,7 @@ class FilterServiceTests(unittest.TestCase):
         kenh = FakeKenh(service, {})
         run(service, kenh, [group_line("m1", "ăn cơm chưa")])
         run(service, kenh, [group_line("m2", "@Chủ khách A còn nợ bao nhiêu", mentions=[{"uid": BOT, "pos": 0, "len": 4}])])
-        self.assertEqual(asked, ["@Chủ khách A còn nợ bao nhiêu"])
+        self.assertEqual(asked, ["khách A còn nợ bao nhiêu"])   # bộ lọc đọc nguyên tin, bộ trả lời thì không có tên nick
         self.assertEqual(judged[0][2], False)
         self.assertEqual(judged[1], ("@Chủ khách A còn nợ bao nhiêu", [("Người khác", "ăn cơm chưa")], True))
         self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], ["Còn nợ."])
@@ -531,6 +540,23 @@ class FilterServiceTests(unittest.TestCase):
                          [("bo_qua", "chuyen_phiem", 90), ("lien_quan", "hoi_bot", 90), ("answered", None, 0)])
         self.assertNotIn("ăn cơm", json.dumps(rows[0], ensure_ascii=False))   # tin bỏ qua: nhật ký không có chữ tin
         self.assertEqual(rows[0]["model"], "claude-haiku-5-5")
+
+    def test_a_photo_caption_loses_the_name_of_the_channel_too(self):
+        """Chú thích ở ảnh đầu hay ảnh sau của loạt đều bỏ tên nick."""
+        for at in (0, 1):
+            asked = []
+
+            def answer(user, question, history, extra=(), who=None, asked=asked):
+                asked.append(question)
+                return model.Answer("Đã xem.", "answered", body="Đã xem.")
+
+            service, _cfg = make_service(answer, doc=lambda image: (NS(name="doc_anh"), 0))
+            service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+            photos = [image_line(f"a{i}", thread="7777", frm="3333", thread_type="group", text="@Chủ Tuấn chuyển khoản" if i == at else None, quote={"msg_id": BOT_MSG, "owner_id": BOT},
+                                 **({"mentions": [{"uid": BOT, "pos": 0, "len": 4}]} if i == at else {})) for i in range(2)]
+            run(service, FakeKenh(service, {"a0": JPEG, "a1": JPEG}), photos)
+            with self.subTest(at=at):
+                self.assertEqual(asked, ["Tuấn chuyển khoản"])
 
     def test_the_log_names_the_model_its_certainty_and_why_haiku_stepped_in(self):
         verdicts = iter([loc_nhom.Verdict(False, "chuyen_phiem", 90, "gemini-decision-2", 0.12),
