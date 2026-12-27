@@ -1,5 +1,5 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
-// Một sổ bịa: tháng trước có một dòng sổ gốc, ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
+// Một sổ bịa: tháng trước có hai dòng sổ gốc (dòng sau là phí lẻ, không số container), ba chuyến (một chuyến có phụ phí chưa tính khách, một chuyến thiếu giá) và hai phiếu thu, tháng này
 // mười một chuyến (chín chuyến có phụ phí), chưa có phiếu. Chuyến đầu của tháng trước và chuyến đầu của tháng này có ghi chú. Tên, số cont, số tiền đều giả.
 // Ghi phiếu thu, sửa đơn giá, ô chữ, phụ phí (thêm, sửa, xóa, cả thêm loại mới), đặt VAT, bỏ VAT của một chuyến và ghi chú chuyến chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác
 // không có (shim trả câu báo bản thử).
@@ -33,8 +33,14 @@ const old = { id: 5, month: prev, kind: 'trip', editable: true, source_total_vnd
     unit_price: '9000000', fee_vnd: '', flags: [] },
   current: { month: prev, event_date: day(prev, 1), container: 'DEMU1000005', carrier: 'Tàu thử', shipper: 'Chủ hàng thử', origin: 'Nơi A', destination: 'Nơi B',
     unit_price_vnd: '9000000', other_fee_vnd: null, counted_vnd: '9000000', deleted: false } };
+// Dòng phí lẻ: chỉ có phụ phí, giá gõ vào đây thì chờ ở ô (GIA-DON-VI-01).
+const loose = { id: 7, month: prev, kind: 'trip', editable: true, source_total_vnd: '350000', vat_vnd: null, vat_skip: false, cell_notes: {},
+  fee_lines: [{ id: 51, fee_type_id: 7, amount_vnd: '350000', note: 'lưu ca' }],
+  display: { row: 7, stt: '', container: '', carrier: '', shipper: '', date: day(prev, 26), from: '', to: '', unit_price: '', fee_vnd: '350000', flags: [] },
+  current: { month: prev, event_date: day(prev, 26), container: null, carrier: null, shipper: null, origin: null, destination: null,
+    unit_price_vnd: null, other_fee_vnd: '350000', counted_vnd: '350000', deleted: false } };
 const book = {
-  version: 1, legacy: [old], events: [],
+  version: 1, legacy: [old, loose], events: [],
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'), trip(4, prev, 21, 'DEMU1000004', null),
     { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), other_fee_vnd: '800000', amount_vnd: '13800000',
       fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }, { id: 32, fee_type_id: 5, amount_vnd: '300000', note: null }] },

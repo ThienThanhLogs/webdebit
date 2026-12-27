@@ -94,7 +94,10 @@
     const list = [];
     const add = (month, row, what) => list.push({ month: monthKey(month), row, what });
     const trips = (data.trips ?? []).filter(trip => !trip.deleted);
-    for (const item of ctx.missingPrice(data)) add(item.month, item.key, 'chuyến thiếu giá');
+    // Giá lạ đang chờ ở ô (GIA-DON-VI-01): kể riêng, chuyến đó thôi nằm trong số thiếu giá.
+    const held = ctx.heldPrices(data);
+    for (const item of held) add(item.month, item.key, 'giá chưa ghi');
+    for (const item of ctx.missingPrice(data)) if (!held.some(one => one.key === item.key)) add(item.month, item.key, 'chuyến thiếu giá');
     for (const trip of trips) {
       if (trip.status === 'pending_review') add(trip.month, `trip-${trip.id}`, 'chuyến chờ kiểm');
       if (lacksOcean(data, trip)) add(trip.month, `trip-${trip.id}`, 'chuyến thiếu cước tàu');
@@ -128,13 +131,14 @@
   // Chuyến Sheet chưa vào sổ của một tháng: chờ duyệt, lệch chưa nối, chờ tab Sheet (chỉ để xem, CHUYEN-KHONG-HOI-01).
   const sheetOf = (data, key) => [...(data.sheet_sync?.items ?? []).filter(row => monthKey(row.event_date) === key && sheetPending(row)),
     ...(data.sheet_sync?.waiting_items ?? []).filter(row => monthKey(row.event_date) === key)];
-  // Chuyến chưa tính đủ vào nợ (chưa có giá, chờ kiểm, chưa trừ cước tàu), theo tháng: { "2026-12": 2 }. Số nợ từ tháng đó trở đi là số
-  // tạm tính (SO-KHACH-MOT-TO-01 (2)). Dòng sổ gốc thiếu đơn giá mà Sheet ghi sẵn Thành tiền thì đã nằm trong nợ.
+  // Chuyến chưa tính đủ vào nợ (chưa có giá, có giá chưa ghi, chờ kiểm, chưa trừ cước tàu), theo tháng: { "2026-12": 2 }. Số nợ từ tháng đó trở đi
+  // là số tạm tính (SO-KHACH-MOT-TO-01 (2)). Dòng sổ gốc thiếu đơn giá mà Sheet ghi sẵn Thành tiền thì đã nằm trong nợ.
   function openTrips(data) {
+    const open = new Map();   // khóa dòng → tháng: chuyến có hai lý do vẫn đếm một
+    for (const { key, month } of [...ctx.missingPrice(data).filter(item => !item.counted), ...ctx.heldPrices(data)]) open.set(key, monthKey(month));
+    for (const trip of data.trips ?? []) if (!trip.deleted && (trip.status === 'pending_review' || lacksOcean(data, trip))) open.set(`trip-${trip.id}`, monthKey(trip.month));
     const months = new Map();
-    const add = month => months.set(monthKey(month), (months.get(monthKey(month)) ?? 0) + 1);
-    ctx.missingPrice(data).filter(item => !item.counted).forEach(item => add(item.month));
-    (data.trips ?? []).filter(trip => !trip.deleted && (trip.status === 'pending_review' || lacksOcean(data, trip))).forEach(trip => add(trip.month));
+    for (const month of open.values()) months.set(month, (months.get(month) ?? 0) + 1);
     return months;
   }
   // Nhãn "tạm tính" cạnh một số nợ, lời nhắc ghi tháng nào còn mấy chuyến; `until` là tháng cuối nằm trong số đó. Đủ số thì không có nhãn.
@@ -246,7 +250,8 @@
     return `<tr class="subtotal" aria-label="Tổng tháng ${number}"><td colspan="2" class="subtotal-act">`
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled '}aria-label="Điều chỉnh cả tháng ${number}" data-tip="Điều chỉnh cả tháng ${number}">Điều chỉnh…</button>`
       + `</td><td colspan="${columns.unitPrice() - 2}" class="subtotal-note">${open ? '<span class="tam-tinh">tạm tính</span>' : ''}</td>`
-      + `<td class="num unit-total" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
+      // Ô dừng của cột giá: Enter ở chuyến cuối tới đây, nên số gõ tiếp theo đà không đè lên chuyến nào (so-khach-v7-gia-cho-ui.js).
+      + `<td class="num unit-total" tabindex="-1" data-stop="price" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr>`;
   }
 
