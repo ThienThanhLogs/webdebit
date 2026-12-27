@@ -34,7 +34,6 @@ from zoneinfo import ZoneInfo
 from . import (
     anh_bang,
     calc,
-    cho_chon,
     cuoc,
     dem_theo,
     ke_ds,
@@ -50,7 +49,6 @@ from . import (
     verify,
 )
 from .budget import Budget
-from .cho_chon import FOLLOW_MARK
 from .config import User
 from .cong_chon_so import BookGate
 from .nguon_dan import _clock as _clock  # chân câu trả lời, dời sang nguon_dan.py
@@ -165,7 +163,6 @@ class Answer:
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
     bang: dict | None = None     # bảng khách gửi thành ảnh (`anh_bang`), chỉ khi kênh gửi được ảnh
-    hoi_so: str = ""             # các sổ vừa đưa ra khi hỏi lại sổ nào (`cho_chon`): chỉ lưu vào ngữ cảnh
     prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại
 
 
@@ -205,6 +202,7 @@ BOOK_NOTE = ("Dòng \"Sổ đã nói\" dưới một lượt là sổ (mã) và 
              "(khach_id), không tìm lại theo tên.")
 GROUP_NOTE = ("Đây là nhóm nhiều người dùng chung; mỗi lượt ghi người hỏi trong [ ]. Câu hỏi mới do [{asker}] hỏi: \"khách đó\", "
               "\"như trên\" là khách trong lượt gần nhất của chính [{asker}].")
+FOLLOW_MARK = " (câu đang được hỏi tiếp)"
 UNANSWERED = "(bot chưa trả lời được câu này)"   # lượt lưu với câu đáp rỗng (cuoc.UNANSWERED)
 UNANSWERED_NOTE = (f"Lượt có \"{UNANSWERED}\" vẫn đang chờ: câu hỏi mới chỉ bổ sung cho câu đó (thêm một mã, một tên, một tháng) thì trả lời "
                    "câu đó với phần bổ sung; câu hỏi mới là chuyện khác thì bỏ qua lượt ấy.")
@@ -247,7 +245,7 @@ def said_in_turn(result: Answer) -> str | None:
         return ""
     if result.outcome != "answered" or not result.body:
         return None
-    return "\n".join(line for line in (result.body, anh_bang.said(result.bang), books_said(result.footer), result.hoi_so) if line)
+    return "\n".join(line for line in (result.body, anh_bang.said(result.bang), books_said(result.footer)) if line)
 
 
 def today_line(now: float) -> str:
@@ -265,7 +263,6 @@ def with_history(question: str, history: list[tuple[str, str]] | tuple, now: flo
     if not history and previous is None and not ready:
         return f"{head}{question}"
     parts = [HISTORY_NOTE, *([BOOK_NOTE] if any(BOOK_MARK in said for _asked, said in history) else []),
-             *([cho_chon.NOTE] if cho_chon.waiting(history, asker) is not None else []),
              *([GROUP_NOTE.format(asker=asker)] if asker else []),
              *([FOLLOW_NOTE] if any(FOLLOW_MARK in asked for asked, _said in history) else []),
              *([UNANSWERED_NOTE] if any(not said for _asked, said in history) else []),
@@ -397,7 +394,7 @@ class Answerer:
         note = loi_dan.block(self.notes()) if self.notes is not None else ""
         turn = with_history(question, history, started, previous, ready, note=note, asker=who)
         messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + (anh_bang.LINE if pictures else "") + turn}]
-        gate = BookGate(question, history, who)
+        gate = BookGate(question, history)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
         screen: dict | None = None
@@ -477,7 +474,7 @@ class Answerer:
                 tail = footer(listed, draft) if not problems else ""
                 out.money = sorted(verify.result_money(listed))   # dòng máy in có thể không nằm trong `results` (phần đã cắt)
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
-                out.footer, out.hoi_so = tail, gate.offer(text, results)
+                out.footer = tail
                 out.problems = problems
                 out.man, out.screen_args = screen, screen_args
                 out.viec, out.mo_them = drafts, opens or (nguon_dan.opens(listed, draft) if screens else [])

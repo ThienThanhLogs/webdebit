@@ -162,7 +162,7 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
     if not lookups:
         await _short(service, first, core.IMAGE_UNREAD, base, "anh_khong_doc", cost, started)
         return
-    caption = next((msg.text for msg in events if msg.text), None)
+    caption = next((core.without_own_name(msg, service.brain.own_id) for msg in events if msg.text), None)
     question = caption or (core.IMAGE_QUESTION if len(events) == 1 else core.IMAGES_QUESTION)
     skipped = len(events) - MAX_IMAGES
     notes = (f"Đã đọc {MAX_IMAGES} ảnh đầu; {skipped} ảnh sau chưa đọc, gửi riêng nếu cần.",) if skipped > 0 else ()

@@ -241,7 +241,7 @@ class Service:
         if event.group:
             self.brain.answering_to(event, now)   # cầu dao 20 câu/giờ mỗi người gửi; mở 2 phút cho ảnh theo sau tin chữ
         if event.kind == "image":
-            anh_zalo.start(self, user, event, question and core.without_own_name(event, self.brain.own_id), check=check)   # loạt ảnh của một người: gom rồi trả lời một lần
+            anh_zalo.start(self, user, event, question, check=check)   # loạt ảnh của một người: gom rồi trả lời một lần
         else:
             self._spawn(self.answer(user, dataclasses.replace(event, text=core.without_own_name(event, self.brain.own_id))))
         return commands

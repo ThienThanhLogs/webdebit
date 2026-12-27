@@ -14,7 +14,6 @@ import tempfile
 import threading
 import time
 import unittest
-import unittest.mock
 from pathlib import Path
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
@@ -543,13 +542,21 @@ class FilterServiceTests(unittest.TestCase):
         self.assertEqual(rows[0]["model"], "claude-haiku-5-5")
 
     def test_a_photo_caption_loses_the_name_of_the_channel_too(self):
-        service, _cfg = make_service(lambda *_args, **_kw: model.Answer("", "answered"))
-        service.brain.own_id = BOT
-        for text, asked in (("@Chủ Tuấn chuyển khoản", "Tuấn chuyển khoản"), (None, None)):
-            photo = msg(kind="image", text=text, mentions=[protocol.Mention(BOT, 0, 4)] if text else [])
-            with self.subTest(text=text), unittest.mock.patch.object(anh_zalo, "start") as start:
-                service.ask(GROUP, photo, text, [], NOW)
-                self.assertEqual(start.call_args.args[3], asked)
+        """Chú thích ở ảnh đầu hay ảnh sau của loạt đều bỏ tên nick."""
+        for at in (0, 1):
+            asked = []
+
+            def answer(user, question, history, extra=(), who=None, asked=asked):
+                asked.append(question)
+                return model.Answer("Đã xem.", "answered", body="Đã xem.")
+
+            service, _cfg = make_service(answer, doc=lambda image: (NS(name="doc_anh"), 0))
+            service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+            photos = [image_line(f"a{i}", thread="7777", frm="3333", thread_type="group", text="@Chủ Tuấn chuyển khoản" if i == at else None, quote={"msg_id": BOT_MSG, "owner_id": BOT},
+                                 **({"mentions": [{"uid": BOT, "pos": 0, "len": 4}]} if i == at else {})) for i in range(2)]
+            run(service, FakeKenh(service, {"a0": JPEG, "a1": JPEG}), photos)
+            with self.subTest(at=at):
+                self.assertEqual(asked, ["Tuấn chuyển khoản"])
 
     def test_the_log_names_the_model_its_certainty_and_why_haiku_stepped_in(self):
         verdicts = iter([loc_nhom.Verdict(False, "chuyen_phiem", 90, "gemini-decision-2", 0.12),

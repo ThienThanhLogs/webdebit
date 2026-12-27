@@ -933,21 +933,12 @@ Còn lại: model chỉ tìm "Tuấn" mà bỏ "Kiệt" thì cổng không biế
 chạy khi model gọi `tim_khach`: model bỏ qua bước đó, hay chỉ tìm mặt hàng mà bỏ tên, thì chỉ có lời dặn giữ. Trong 490 câu đã lưu mở danh sách mà không tìm tên, chỉ hai câu
 nêu một khách, và cả hai có sẵn mã sổ.
 
-**Bổ sung 27/12/2026, hai đường còn lại dẫn tới sổ của khách khác** (thẻ v392, v410; tên giả):
+**Bổ sung 27/12/2026, model tìm nửa tên thì bot tìm đủ tên** (thẻ v392; tên giả):
 
 - Hỏi "Tuấn Kiệt" mà model chỉ tìm "Tuấn" thì bot tìm đủ "Tuấn Kiệt" (`ten_bo_sot.py`), không ra sổ nào chắc thì hỏi lại. Chữ đứng sát tên tính là tên khi viết hoa giữa câu,
-  hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa. Phiên review thêm: "Minh" không phải "mình",
-  "Anh" đứng sau tên là tên, chữ nằm giữa tên và mặt hàng ("Tuấn Kiệt dừa"), "Tuấn/Hiếu" là hai khách. Chữ của tên có thêm chỗ khác trong câu
-  mà ở đó chỉ là lời hỏi ("Bảo Ngọc nợ bao nhiêu") thì tính đúng chỗ của tên (`ten_khach.rest_at`). Câu không dấu mà chữ trùng lời hỏi ("gia tuan", "lai tuan") thì vẫn đọc là lời hỏi.
-- Trong nhóm, "đúng" chỉ đáp câu bot hỏi chính người đó. Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ") bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
-- Bot hỏi "sổ nào" thì lượt đó lưu các sổ vừa đưa ra (`cho_chon.py`, chỉ ở ngữ cảnh). Câu kế tiếp chỉ mở sổ trong các sổ đó và hợp mặt hàng, cảng/bộ vừa gõ, hay sổ người hỏi
-  vừa gõ tên, gõ mã; sổ của khách hỏi trước đó thì không, dù model gọi thẳng mã sổ. Câu hỏi về nhiều khách thì như cũ. Trong nhóm, chỉ tính lượt của chính người đó.
-- Câu đáp nhắc nhiều mặt hàng hay cả cảng lẫn bộ ("chuối và dừa") thì mở mọi sổ vừa đưa ra khớp một trong số đó. Bot hỏi gọn "KIET: Chuối hay Dừa?" là đưa ra cả hai sổ.
-  Sổ chưa ghi cảng/bộ vẫn nằm trong các sổ đưa ra.
-- Lượt chờ chọn sổ chỉ thêm điều kiện vào cổng, không thay điều kiện thường: nó làm cổng chặt hơn, không bao giờ mở sổ mà bình thường cổng chặn. Câu đáp mà bot
-  tìm lại tên vẫn chưa chắc thì hỏi lại.
-- Đang chờ chọn sổ của khách B mà bot hỏi "Có phải A không?" thì các sổ chờ chọn nay là sổ của A. Hỏi sang khách C mà lượt đó hỏng thì "thử lại" vẫn mở được sổ của C.
-- Đang chờ chọn sổ thì không phải là chọn: gõ lại đúng cái tên chưa rõ ("Kiệt nợ bao nhiêu"), hay đáp "không" khi bot chỉ nêu một sổ. "Toàn bộ" là mọi sổ vừa đưa ra, không phải hàng bộ.
-  Gõ một số cont thì chủ cont mở được. Tên bot tự tra từ danh sách khách nợ không phải là bot đang hỏi sổ nào.
-- Mất đi, biết trước: bot vừa hỏi lại về khách B mà người hỏi quay về khách A bằng "tháng trước thì sao" thì bot hỏi lại khách nào.
-- Chưa làm: trang Hỏi đáp trên web lưu câu trả lời theo khuôn khác nên chưa mang dòng này; Zalo và WeChat có. Danh sách nhiều khách vẫn mở lúc đang chờ chọn sổ.
+  hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa.
+- "Minh" không phải "mình", "Anh" đứng sau tên là tên, chữ nằm giữa tên và mặt hàng cũng là tên ("Tuấn Kiệt dừa"), "Tuấn/Hiếu" là hai khách. Chữ của tên có thêm chỗ khác trong câu mà ở đó
+  chỉ là lời hỏi ("Bảo Ngọc nợ bao nhiêu") thì tính đúng chỗ của tên (`ten_khach.rest_at`). "Dạ", "ừ", "ok", "vâng" đứng cạnh tên không phải tên.
+- Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ"), kể cả trong chú thích ảnh, bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
+- Chưa hết: câu gõ không dấu mà chữ của tên trùng lời hỏi ("gia tuan", "gia bao") thì vẫn đọc là lời hỏi.
+- Tách riêng (thẻ v410): bot vừa hỏi "sổ nào" mà người hỏi đáp gọn "chuối" thì model vẫn có lúc dùng mã sổ của khách hỏi trước đó.
