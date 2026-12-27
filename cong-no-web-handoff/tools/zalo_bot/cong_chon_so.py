@@ -33,6 +33,7 @@ class BookGate:
     def __init__(self, question: str, history: list[tuple[str, str]] | tuple = (), asker: str | None = None):
         """`history`: các lượt trước (hỏi, đáp), để câu "đúng" chọn được sổ bot vừa hỏi lại và biết tên nào người hỏi đã nhắc. `asker`: tên người hỏi trong nhóm."""
         self.raw, self.history = question, [(asked, cho_chon.plain(said)) for asked, said in history]
+        self.own = cho_chon.own(self.history, asker)   # trong nhóm: "đúng" là đáp câu bot hỏi chính người đó
         self.choices = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn trong các sổ này; None là không hỏi lại
         kinds = chon_so._kinds(chon_so.tokens(question))
         self._offered = cho_chon.fitting(self.choices or [], kinds)
@@ -67,13 +68,15 @@ class BookGate:
             return args
         name = args["ten"]
         self.name = self.given = name
-        last = next((turn for turn in reversed(self.history) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
+        last = next((turn for turn in reversed(self.own) if turn[1]), ("", ""))   # lượt bot chưa trả lời được không hỏi lại sổ nào
         picked = chon_so.agreed(self.raw, name, rows, *last)
         if picked is not None:
             self._agreed.add(picked)
             return {"ten": name, tools.AGREED: picked}
-        heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
-                 and ten_khach.left_in(name, self.raw, *(text for turn in self.history for text in turn[:2])))
+        bare = {raw for _plain, raw in chon_so._pairs(self.raw)} <= chon_so.YES | chon_so.ASIDE   # chỉ "đúng rồi": không nói khách nào, nên tên phải là của chính người đó
+        turns = self.own if bare else self.history
+        heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in turns), asked_before=tuple(turn[0] for turn in turns))
+                 and ten_khach.left_in(name, self.raw, *(text for turn in turns for text in turn[:2])))
         self.name = ten_bo_sot.restore(self.raw, chon_so.widen(self.raw, name, rows))[:100]
         spoken = {word for text in (self.raw, *(turn[0] for turn in self.history)) for word in ten_khach.rest(text)}
         self._looking = self.name if heard or ten_khach.own_words(self.name) <= spoken else ""   # "sổ 907", "907 dừa" khi người hỏi gõ "907 dua 50tr chua"

@@ -124,6 +124,15 @@ class GroupTests(unittest.TestCase):
         everyone = msg("m10", text="@All khách A còn nợ bao nhiêu", mentions=[protocol.Mention(core.ALL, 0, 4)])
         self.assertEqual(self.brain.on_message(everyone, NOW).counter, "loc")
 
+    def test_the_name_of_the_channel_is_not_part_of_the_question(self):
+        """ "@Trợ Lý Tuấn còn nợ": tên nick dính vào tên khách thì bot tìm khách "Trợ Lý Tuấn"."""
+        for text, at, asked in (("@Trợ Lý Tuấn còn nợ bao nhiêu", 0, "Tuấn còn nợ bao nhiêu"), ("Tuấn @Trợ Lý còn nợ\nbao nhiêu", 5, "Tuấn còn nợ\nbao nhiêu"), ("@Trợ Lý", 0, "@Trợ Lý")):
+            with self.subTest(text=text):
+                self.assertEqual(core.without_own_name(msg(text=text, mentions=[protocol.Mention(BOT, at, 7)]), BOT), asked)
+        everyone = msg("k9", text="@All Tuấn còn nợ", mentions=[protocol.Mention(core.ALL, 0, 4)])
+        self.assertEqual(core.without_own_name(everyone, BOT), "@All Tuấn còn nợ")
+        self.assertEqual(core.without_own_name(msg(text="@Trợ Lý Tuấn còn nợ", mentions=[protocol.Mention(BOT, 0, 7)]), None), "@Trợ Lý Tuấn còn nợ")   # chưa biết uid nick
+
     def test_rule_3_other_text_waits_for_the_filter_without_greeting_or_typing(self):
         for i, text in enumerate(("ăn cơm chưa", "🔁 Container đổi tàu", "khách A còn nợ bao nhiêu")):
             out = self.brain.on_message(msg(f"m{i}", text=text), NOW)
@@ -522,7 +531,7 @@ class FilterServiceTests(unittest.TestCase):
         kenh = FakeKenh(service, {})
         run(service, kenh, [group_line("m1", "ăn cơm chưa")])
         run(service, kenh, [group_line("m2", "@Chủ khách A còn nợ bao nhiêu", mentions=[{"uid": BOT, "pos": 0, "len": 4}])])
-        self.assertEqual(asked, ["@Chủ khách A còn nợ bao nhiêu"])
+        self.assertEqual(asked, ["khách A còn nợ bao nhiêu"])   # bộ lọc đọc nguyên tin, bộ trả lời thì không có tên nick
         self.assertEqual(judged[0][2], False)
         self.assertEqual(judged[1], ("@Chủ khách A còn nợ bao nhiêu", [("Người khác", "ăn cơm chưa")], True))
         self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], ["Còn nợ."])

@@ -6,7 +6,7 @@ from unittest import mock
 
 import test_zalo_bot_giau_so_khach as base
 from test_zalo_bot_tools import DATA
-from zalo_bot import chon_so, cong_chon_so, ten_khach, tools
+from zalo_bot import chon_so, cong_chon_so, ten_bo_sot, ten_khach, tools
 
 BOOKS = [{"id": 9, "name": "TUAN", "status": "active", "commodity": "Dừa"}, {"id": 7, "name": "Khách A", "status": "active", "commodity": "Sầu riêng"},
          {"id": 6, "name": "HIEU", "status": "active", "commodity": "Dừa"}]
@@ -108,11 +108,34 @@ class DroppedWordTest(Books):
                 self.assertEqual((found["can_chon"], debt.get("loi"), held.gate.closed_to(9)), (True, "chua_chon_so", True))
                 self.assertNotIn("350000000", json.dumps([listed, held.results]))
 
+    def test_a_middle_name_or_a_name_like_a_common_word_is_still_a_name(self):
+        """Phiên review PR 1203: "Minh" không phải "mình", chữ nằm giữa tên và mặt hàng, "Anh" đứng sau tên."""
+        for question, given in (("Minh Tuấn còn nợ bao nhiêu", "Tuấn"), ("minh tuấn còn nợ bao nhiêu", "tuấn"), ("minh tuan con no bao nhieu", "tuan"), ("MINH TUẤN NỢ BAO NHIÊU", "TUẤN"),
+                                ("nợ của Minh Tuấn", "Tuấn"), ("Quy Tuấn còn nợ bao nhiêu", "Tuấn"), ("Tuấn Kiệt dừa còn nợ bao nhiêu", "Tuấn dừa"), ("tuan kiet dua no bao nhieu", "tuan dua"),
+                                ("Tuấn Kiệt còn nợ bao nhiêu", "Tuấn dừa"), ("TUẤN ANH NỢ BAO NHIÊU", "TUẤN"), ("Tuấn anh còn nợ bao nhiêu", "Tuấn"), ("tuan anh con no bao nhieu", "tuan"),
+                                ("Tuấn Anh dừa nợ bao nhiêu", "Tuấn dừa"), ("kiệt tuấn trả chưa", "tuấn"), ("TUẤN PHÁT TRẢ CHƯA", "TUẤN"),
+                                ("ghi phiếu thu 5 triệu cho tuấn kiệt", "tuấn"), ("so sánh tuấn kiệt và hiếu", "tuấn"), ("tuấn minh kiệt, hiếu nợ bao nhiêu", "tuấn")):
+            with self.subTest(question=question, given=given):
+                (found, debt, listed), held = self.hermes(question, ("tim_khach", {"ten": given}), DEBT, base.LIST)
+                self.assertEqual((found["can_chon"], debt.get("loi"), held.gate.closed_to(9)), (True, "chua_chon_so", True))
+                self.assertNotIn("350000000", json.dumps([listed, held.results]))
+
+    def test_two_customers_joined_by_a_sign_are_two_names(self):
+        for question in ("Tuấn/Hiếu nợ bao nhiêu", "Tuấn & Hiếu nợ bao nhiêu", "Tuấn + Hiếu nợ bao nhiêu", "tuan/hieu no bao nhieu"):
+            with self.subTest(question=question):
+                (_one, _two, debt), held = self.hermes(question, ("tim_khach", {"ten": "Tuấn"}), ("tim_khach", {"ten": "Hiếu"}), DEBT)
+                self.assertEqual((debt.get("khach_id"), held.gate.closed_to(6), held.gate.shut), (9, False, False))
+
+    def test_a_name_that_also_stands_alone_is_searched_as_typed(self):
+        """ "Tuấn Kiệt và Tuấn" là hai khách: tìm "Tuấn" thì đúng là Tuấn."""
+        for question, given, wanted in (("Tuấn Kiệt và Tuấn nợ bao nhiêu", "Tuấn", "Tuấn"), ("mau linh va linh no bao nhieu", "linh", "linh"), ("Tuấn Kiệt nợ bao nhiêu", "Tuấn", "tuấn kiệt")):
+            self.assertEqual(ten_bo_sot.restore(question, given), wanted, question)
+
     def test_words_of_the_question_next_to_a_name_are_not_its_name(self):
         """Câu thật hay hỏi (dạng câu lấy từ nhật ký bot, tên giả): sổ vẫn mở ngay, không hỏi thừa."""
         for question in ("Tuấn còn nợ bao nhiêu", "anh Tuấn còn nợ bao nhiêu", "Anh Tuấn nợ bao nhiêu", "chị Tuấn trả chưa", "Tuổi nợ của Tuấn thế nào", "So sánh Tuấn và Hiếu", "Vì sao nợ của Tuấn thay đổi trong tháng 11",
                          "tình hình nợ của Tuấn thế nào", "Tuấn dừa nợ bao nhiêu", "Tuấn, Hiếu nợ bao nhiêu", "Tuấn hứa trả khi nào", "Tuấn có mấy chuyến tháng này", "bảng giá Tuấn", "Mở sổ Tuấn", "Xem Tuấn", "Nợ Tuấn",
-                         "Khách Tuấn đang làm ăn ra sao", "gửi debit note Tuấn", "Kiểm tra Tuấn giúp mình", "Tuấn nợ nhiều nhất phải không", "tuan dua 100 no bao nhieu", "tuan T 2026 no dau ky bao nhieu", "tuấn nợ nhiêu z"):
+                         "Khách Tuấn đang làm ăn ra sao", "gửi debit note Tuấn", "Kiểm tra Tuấn giúp mình", "Tuấn nợ nhiều nhất phải không", "xem giúp mình Tuấn", "xem giup minh tuan no bao nhieu", "cho mình hỏi Tuấn nợ bao nhiêu", "Tuấn the nao", "dừa của Tuấn nợ bao nhiêu", "tuan dua 100 no bao nhieu", "tuan T 2026 no dau ky bao nhieu", "tuấn nợ nhiêu z"):
             with self.subTest(question=question):
                 (_found, debt), held = self.hermes(question, ("tim_khach", {"ten": "Tuấn"}), DEBT)
                 self.assertEqual((debt.get("khach_id"), held.gate.shut), (9, False))

@@ -924,7 +924,9 @@ nêu một khách, và cả hai có sẵn mã sổ.
 **Bổ sung 27/12/2026, hai đường còn lại dẫn tới sổ của khách khác** (thẻ v392, v410; tên giả):
 
 - Hỏi "Tuấn Kiệt" mà model chỉ tìm "Tuấn" thì bot tìm đủ "Tuấn Kiệt" (`ten_bo_sot.py`), không ra sổ nào chắc thì hỏi lại. Chữ đứng sát tên tính là tên khi viết hoa giữa câu,
-  hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa.
+  hay khi câu gõ thường còn không quá hai chữ lạ. Chạy lại chỉ đọc 101 lần tìm ra chắc đã lưu trên `hao`: không lần nào bị hỏi thừa. Phiên review thêm: "Minh" không phải "mình",
+  "Anh" đứng sau tên là tên, chữ nằm giữa tên và mặt hàng ("Tuấn Kiệt dừa"), "Tuấn/Hiếu" là hai khách. Câu không dấu mà chữ trùng lời hỏi ("gia tuan", "lai tuan") thì vẫn đọc là lời hỏi.
+- Trong nhóm, "đúng" chỉ đáp câu bot hỏi chính người đó. Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ") bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
 - Bot hỏi "sổ nào" thì lượt đó lưu các sổ vừa đưa ra (`cho_chon.py`, chỉ ở ngữ cảnh). Câu kế tiếp chỉ mở sổ trong các sổ đó và hợp mặt hàng, cảng/bộ vừa gõ, hay sổ người hỏi
   vừa gõ tên, gõ mã; sổ của khách hỏi trước đó thì không, dù model gọi thẳng mã sổ. Câu hỏi về nhiều khách thì như cũ. Trong nhóm, chỉ tính lượt của chính người đó.
 - Câu đáp nhắc nhiều mặt hàng hay cả cảng lẫn bộ ("chuối và dừa") thì mở mọi sổ vừa đưa ra khớp một trong số đó. Bot hỏi gọn "KIET: Chuối hay Dừa?" là đưa ra cả hai sổ.

@@ -102,6 +102,24 @@ class PickTest(base.Case):
         self.assertEqual(self.opened("chuối", debt(9), history=(an, binh), asker="An")[0], [])
         self.assertEqual(self.opened("chuối", debt(7), history=(an, binh), asker="An")[0], [7])
 
+    def test_a_yes_from_another_member_does_not_open_the_book(self):
+        """Bot hỏi An "có phải sổ LAN không?", Bình đáp "đúng": không phải Bình chọn, dù model tìm tên An đã gõ."""
+        an = ("[An] Lan còn nợ bao nhiêu", "Có phải sổ LAN không?\n" + cho_chon.line([{"khach_id": 6, "ten": "LAN", "mat_hang": "Dừa", "van_chuyen": ""}]))
+        for question in ("đúng", "ừ", "đúng rồi nha"):
+            for before in ((an,), (("[Bình] Kiệt nợ bao nhiêu", "KIET còn nợ.\nSổ đã nói: KIET (Dừa) (sổ 8)"), an)):
+                with self.subTest(question=question, before=len(before)):
+                    self.assertEqual(self.opened(question, ("tim_khach", {"ten": "Lan"}), debt(6), history=before, asker="Bình")[0], [])
+                    self.assertEqual(self.opened(question, ("tim_khach", {"ten": "Lan"}), debt(6), history=before, asker="An")[0], [6])
+
+    def test_a_short_name_inside_a_longer_one_was_not_offered(self):
+        rows = [{"khach_id": ident, "ten": name, "mat_hang": goods, "van_chuyen": ""} for ident, name, goods in
+                ((1, "TUAN", ""), (2, "TUAN VU", ""), (3, "SAO", ""), (4, "SAO MAI", ""), (5, "SAO BO", ""), (7, "KIET (Chuối)", "Chuối"), (8, "KIET (Dừa)", "Dừa"))]
+        for body, idents in (("Có phải TUAN VU không?", [2]), ("TUAN VU hay TUAN?", [1, 2]), ("Có phải SAO MAI không?", [4]), ("SAO MAI hay SAO BO?", [4, 5]),
+                             ('Không thấy "Kiệt dừa". Có phải KIET (Chuối)?', [7]), ('Có phải "KIET (Chuối)" không?', [7])):
+            with self.subTest(body=body):
+                line = cho_chon.asked(body, rows, lost=True, answered=False)
+                self.assertEqual([item.ident for item in cho_chon.waiting([("nợ bao nhiêu", line)])], idents)
+
     def test_what_the_bot_offered_is_kept_with_the_turn(self):
         """Đi hết đường của cả hai bộ trả lời: câu hỏi lại nêu sổ nào thì lượt lưu mang sổ đó, câu sau đọc lại được."""
         search = ("tim_khach", {"ten": "Kiệt"})

@@ -18,6 +18,7 @@ NONE = "chưa đưa ra sổ nào"
 NOTE = (f"Lượt cuối có dòng \"{MARK}\" nghĩa là bot còn chờ người hỏi chọn sổ: câu hỏi mới ngắn là chọn trong đúng các sổ đó cho câu vừa hỏi, không phải khách "
         "hỏi trước đó. Chưa rõ sổ nào thì hỏi lại.")
 _ITEM = re.compile(r"(?P<ten>.+) \(sổ (?P<id>\d+)\)(?: · (?P<hang>[^·]*) ·(?P<di>[^·]*))?")   # phần cuối trống khi sổ chưa ghi cảng/bộ
+QUOTED = re.compile(r'["“”][^"“”]*["“”]')
 _SAID = re.compile(r"Sổ đã nói: .+ \(sổ (\d+)\)")
 
 
@@ -58,12 +59,16 @@ def line(rows: list[dict]) -> str:
 def asked(body: str, rows: list[dict], *, lost: bool, answered: bool) -> str:
     """Dòng của một câu trả lời, rỗng khi câu đó không hỏi lại sổ nào. `rows`: các sổ đưa ra để hỏi; `lost`: còn tên chưa rõ sổ nào; `answered`: câu đã có số
     của một sổ đã chắc. Câu trả lời nêu tên vài sổ thì chỉ lấy các sổ đó, kể cả khi hỏi gọn: "KIET: Chuối hay Dừa?" là hai sổ."""
-    said = f" {' '.join(chon_so.tokens(body, label=True))} "
     labels = {row["khach_id"]: chon_so.tokens(row.get("ten"), label=True) for row in rows}
-    whole = {ident for ident, label in labels.items() if f" {' '.join(label)} " in said}
-    rest = said
-    for ident in whole:
-        rest = rest.replace(f" {' '.join(labels[ident])} ", " | ")
+    for text in (QUOTED.sub(" | ", body), body):   # tên người hỏi gõ, bot nhắc lại trong ngoặc kép, không phải sổ đưa ra; trừ khi tên sổ chỉ có ở đó
+        rest = said = f" {' '.join(chon_so.tokens(text, label=True))} "
+        whole: set[int] = set()
+        for label in sorted({" ".join(label) for label in labels.values() if label}, key=len, reverse=True):   # nhãn dài trước: "SAO" không khớp trong "SAO MAI"
+            if f" {label} " in rest:
+                whole |= {ident for ident, own in labels.items() if " ".join(own) == label}
+                rest = rest.replace(f" {label} ", " | ")
+        if whole:
+            break
     loose = chon_so._kinds(rest.split())   # mặt hàng, cảng/bộ nhắc rời, không nằm trong nhãn của sổ nào: "hay Dừa?"
     named = [row for row in rows if row["khach_id"] in whole
              or (chon_so._kinds(labels[row["khach_id"]]) & loose and ten_khach.own_words(row.get("ten")) <= set(said.split()))]
@@ -82,11 +87,15 @@ def plain(said: str) -> str:
     return "\n".join(part for part in said.split("\n") if not part.startswith(MARK))
 
 
+def own(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[tuple[str, str]]:
+    """Các lượt của chính người đang hỏi (`asker`: tên trong nhóm), kể cả lượt đang được trích. Không phải nhóm thì là mọi lượt."""
+    return [turn for turn in history if asker is None or turn[0].startswith(f"[{asker}] ") or turn[0].endswith(FOLLOW_MARK)]
+
+
 def waiting(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[Choice] | None:
     """Các sổ người hỏi đang được chọn: của lượt được đáp gần nhất của chính người đó (`asker`: tên trong nhóm) hay lượt đang được
     trích, kèm sổ đã trả lời trong cùng lượt (tên trống). None là bot không đang hỏi lại."""
-    said = next((said for question, said in reversed(history)
-                 if said and (asker is None or question.startswith(f"[{asker}] ") or question.endswith(FOLLOW_MARK))), "")
+    said = next((said for _question, said in reversed(own(history, asker)) if said), "")
     found = _lines(said)
     if not found:
         return None

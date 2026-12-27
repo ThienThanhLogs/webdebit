@@ -80,6 +80,16 @@ def flag_words(msg: protocol.Message) -> bool:
     return bool(FLAG_SAI.match(text) or FLAG_WRONG.match(text) or (unaccented(text) and FLAG_WRONG_PLAIN.match(text)))
 
 
+def without_own_name(msg: protocol.Message, own_id: str | None) -> str:
+    """Chữ tin bỏ chỗ nhắc tên nick kênh: "@Trợ Lý Tuấn còn nợ" là hỏi Tuấn, không phải khách "Trợ Lý Tuấn". Tin chỉ có tên nick thì giữ nguyên.
+    Bộ lọc nhóm vẫn đọc nguyên tin: tên nick cho biết người nhắn gọi ai."""
+    text = msg.text or ""
+    for item in sorted(msg.mentions, key=lambda mention: mention.pos, reverse=True):
+        if own_id and item.uid == own_id:
+            text = f"{text[:item.pos].rstrip()} {text[item.pos + item.length:].lstrip()}".strip()
+    return text or msg.text or ""
+
+
 def sender(msg: protocol.Message) -> str:
     """Khóa (nhóm, người gửi) cho các mục nhớ theo người trong nhóm."""
     return f"{msg.thread_id}:{msg.from_id}"
