@@ -49,6 +49,60 @@ class PickTest(base.Case):
             with self.subTest(question=question):
                 self.assertEqual(self.opened(question, *map(debt, ids))[0], ids)
 
+    def test_the_book_the_bot_asks_about_is_the_one_saved(self):
+        """Nhận xét tự động trên PR 1207: tìm "Kiệt" chưa chắc rồi "Kiệt chuối" ra chắc sổ 7 nhưng còn bị chặn: dòng lưu ghi sổ 7, không phải sổ 8."""
+        books = [book for book in BOOKS if book["id"] != 9]
+        with mock.patch.dict(DATA, {"/api/v7/customers": {"customers": books}}):
+            for question in ("chuối", "Kiệt nợ bao nhiêu, chuối nhé"):
+                with self.subTest(question=question):
+                    _ids, _replies, held = self.opened(question, find("Kiệt"), find("Kiệt chuối"), history=(ASKED,))
+                    said = "Sổ KIET (chuối) phải không?\n" + held.gate.still_asking(held.results)
+                    after = (ASKED, (question, said))
+                    self.assertEqual(self.opened("đúng", debt(8), history=after)[0], [])
+                    self.assertEqual(self.opened("đúng", debt(7), history=after)[0], [7])
+                    self.assertEqual(self.opened("đúng", debt(7), history=after)[0], [7])
+
+    def test_the_model_looking_up_the_previous_customer_does_not_narrow_the_line_to_it(self):
+        """Đang chờ chọn sổ Kiệt, model tìm "Kiệt" rồi "Tuấn Kiệt" (khách hỏi trước): dòng lưu không được thu về sổ 9."""
+        _ids, _replies, held = self.opened("chuối", find("Kiệt"), find("Tuấn Kiệt"))
+        self.assertEqual(cho_chon.waiting([("chuối", held.gate.still_asking(held.results))]).offered, {7, 8, 9})
+
+    def test_a_copied_old_line_does_not_win_over_the_real_one(self):
+        said = "Sổ nào ạ?\n" + cho_chon.line([9]) + "\n" + cho_chon.line([7, 8])
+        self.assertEqual(cho_chon.waiting([("Kiệt nợ bao nhiêu", said)]).offered, {7, 8})
+
+    def test_the_group_name_of_the_person_asking_is_not_a_customer_they_typed(self):
+        """Người trong nhóm tên "Lan" hỏi về Kiệt: chữ "[Lan]" không mở sổ khách LAN."""
+        history = (("[Lan] Kiệt nợ bao nhiêu", ASKED[1]),)
+        self.assertEqual(self.opened("chuối", find("Lan"), debt(6), history=history, asker="Lan")[0], [])
+
+    def test_a_refused_call_while_waiting_says_why(self):
+        _ids, replies, _held = self.opened("chuối", debt(9))
+        self.assertIn("bot vừa hỏi sổ nào", replies[-1]["goi_y"])
+
+    def test_picking_all_the_books_is_not_a_question_about_many_customers(self):
+        """Nhận xét tự động trên PR 1207: "cả 2 sổ" là đáp câu "sổ nào?", sổ của khách hỏi trước đó vẫn đóng."""
+        for question in ("cả 2 sổ", "2 sổ luôn", "tất cả các sổ", "toàn bộ sổ", "sổ nào cũng được", "cả 2 so", "ca hai so", "các sổ đó", "ai cũng được"):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, debt(9))[0], [])
+                self.assertEqual(self.opened(question, debt(7), debt(8))[0], [7, 8])
+                _ids, _replies, held = self.opened(question)
+                self.assertIn(cho_chon.MARK, held.gate.still_asking(held.results))   # bot hỏi lại mà không tra: vẫn đang chờ
+
+    def test_a_list_question_answered_from_a_list_ends_the_wait(self):
+        listed = {"/api/v7/customers": {"customers": [{**book, "status": "active"} for book in BOOKS]}}
+        with mock.patch.dict(DATA, listed):
+            for question in ("khách nào nợ nhiều nhất", "tất cả khách nợ", "top 5 khách", "ai nợ nhiều nhất"):
+                with self.subTest(question=question):
+                    ids, _replies, held = self.opened(question, ("danh_sach_khach", {}), debt(7), debt(9))   # danh sách chỉ có sổ 7
+                    self.assertEqual((ids, held.gate.still_asking(held.results)), ([7], ""))
+            self.assertEqual(self.opened("chuối", ("danh_sach_khach", {}), debt(9))[0], [])
+            eight = (FIRST, ("Kiệt nợ bao nhiêu", "Sổ nào?\n" + cho_chon.line([8])))
+            self.assertEqual(self.opened("khách nào nợ nhiều nhất", ("danh_sach_khach", {}), debt(7), history=eight)[0], [7])   # sổ 7 mở nhờ có trong danh sách
+            _ids, _replies, held = self.opened("khách nào nợ nhiều nhất", ("danh_sach_khach", {}))
+            self.assertEqual(held.gate.still_asking(held.results), "")   # trả lời bằng danh sách, không tra sổ nào: hết chờ
+            self.assertEqual(self.opened("chuối", ("danh_sach_khach", {}), debt(7), history=(FIRST, ("Kiệt nợ bao nhiêu", "Sổ nào?\n" + cho_chon.line([8]))))[0], [])   # "chuối" không hỏi nhiều khách: danh sách không mở thêm sổ
+
     def test_yes_opens_the_book_the_question_back_named(self):
         """Câu trước không có tên khách nào: đáp "đúng" vẫn mở sổ bot vừa nêu, và chỉ sổ đó."""
         history = (("còn sổ kia thì sao", "Có phải sổ LAN không?\n" + cho_chon.line([])),)
@@ -115,7 +169,6 @@ class PickTest(base.Case):
     def test_the_wait_ends_when_a_book_is_answered_or_many_customers_are_asked(self):
         self.assertEqual(self.opened("tháng trước thì sao", debt(9), history=(ASKED, FIRST))[0], [9])
         self.assertEqual(self.opened("chuối", debt(9), history=(FIRST, ASKED, ("chuối", "")))[0], [])   # lượt hỏng: vẫn đang chờ
-        self.assertIsNone(self.opened("khách nào nợ nhiều nhất")[2].gate.waiting)
         _ids, _replies, held = self.opened("chuối", debt(7))
         self.assertEqual(held.gate.still_asking(held.results), "")
 

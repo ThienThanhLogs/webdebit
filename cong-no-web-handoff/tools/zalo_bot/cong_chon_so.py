@@ -34,10 +34,10 @@ class BookGate:
         """`history`: các lượt trước (hỏi, đáp), để câu "đúng" chọn được sổ bot vừa hỏi lại và biết tên nào người hỏi đã nhắc. `asker`: tên người hỏi trong nhóm."""
         self.raw, self.history = question, [(asked, cho_chon.plain(said)) for asked, said in history]
         self.own = cho_chon.own(self.history, asker)   # trong nhóm: "đúng" là đáp câu bot hỏi chính người đó
-        self.waiting = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn sổ; None là không hỏi lại
+        self.waiting = cho_chon.waiting(history, asker)   # bot đang chờ chọn sổ; None là không hỏi lại
+        self._many, self._listed = ten_khach.asks_many(question), set()   # hỏi nhiều khách; mã sổ trong danh sách model đã tra
         self._pointed: set[int] = set()     # sổ người hỏi vừa đáp "đúng", hay chủ của số cont vừa gõ
         self.offered: list[int] = []        # các sổ những lần tìm chưa chắc của câu này đưa ra
-        self._asks = False                  # có lần tìm chưa chắc cho một tên không lấy từ danh sách
         self.question = tools.fold(question)
         self.blocked: set[int] = set()
         self.unsure = False            # có lần `tim_khach` chưa chắc hay không ra sổ nào
@@ -94,8 +94,7 @@ class BookGate:
         known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
         if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not listed:
             self.lost.append(self.name)
-        self.offered += [] if listed else [row["khach_id"] for row in rows if row["khach_id"] not in self.offered]
-        self._asks = self._asks or not listed
+        self.offered += [row["khach_id"] for row in rows if row["khach_id"] not in self.offered]
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
 
@@ -130,15 +129,19 @@ class BookGate:
         """Đang chờ chọn sổ: sổ lượt hỏi lại vừa đưa ra, sổ người hỏi vừa chỉ, hay sổ tìm ra chắc từ một tên người hỏi gõ kể từ lúc bot hỏi lại. Mã sổ của khách hỏi trước đó
         còn trong ngữ cảnh thì không."""
         waiting = self.waiting
-        return waiting is None or (ident in waiting.offered or ident in self._pointed or self._typed_id(ident)
+        return waiting is None or (ident in waiting.offered or ident in self._pointed or self._typed_id(ident) or (self._many and ident in self._listed)
                                    or any(ident == book and ten_khach.said(name, text) for name, book in self._sure for text in (self.raw, *waiting.asked)))
 
     def still_asking(self, results: list[dict]) -> str:
         """Dòng lưu cùng lượt khi câu này chưa ra sổ người hỏi cần (`cho_chon.line`), rỗng khi đã ra. Đang chờ mà câu này không tìm lại thì vẫn chờ."""
         done = any(type(result.get("khach_id")) is int and self._chosen(result["khach_id"]) for result in results)
+        done = done or (self._many and bool(self._listed))   # đã trả lời bằng danh sách: người hỏi sang câu khác
         left = any(not self._found_before(name) for name in self.lost)
-        if left or (not done and (self._asks or self.waiting is not None)):
-            return cho_chon.line([ident for ident in self.offered if not any(ident == book for _name, book in self._sure)])
+        if left or (not done and (self.unsure or self.waiting is not None)):
+            left_over = [ident for ident in self.offered if not self._chosen(ident)]
+            # Sổ lần tìm sau đã ra chắc mà còn bị chặn là sổ bot đang hỏi ("Kiệt" rồi "Kiệt chuối"): chỉ lưu sổ đó, không lưu sổ còn lại.
+            found = [ident for ident in left_over if self._answers(ident) and any(ident == book for _name, book in self._sure)]
+            return cho_chon.line(found or left_over)
         return ""
 
     def keep(self, name: str, args: dict, result: dict, results: list[dict], recipe: list[tuple[str, dict]]) -> dict:
@@ -149,6 +152,8 @@ class BookGate:
         was_shut = self.shut
         if name == "tim_container" and type(result.get("khach_id")) is int and tools.cont_key(result.get("tim")) in re.sub(r"[^0-9A-Z]", "", self.raw.upper()):
             self._pointed.add(result["khach_id"])   # người hỏi gõ số cont: chủ cont là sổ vừa được chỉ
+        if name not in CUSTOMER_TOOLS | {"tim_khach", "tim_container"}:
+            self._listed |= {ident for ident, _name in _named_rows(result)}
         self.seen(name, result, results[:-1])
         closed = []
         for index, item in enumerate(results if self.shut else ()):

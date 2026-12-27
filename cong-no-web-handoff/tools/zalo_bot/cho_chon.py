@@ -42,7 +42,7 @@ def waiting(history: list[tuple[str, str]] | tuple, asker: str | None = None) ->
     asked: list[str] = []
     offered: frozenset[int] | None = None
     for question, said in reversed(own(history, asker)):
-        found = next((match for part in said.split("\n") if (match := _LINE.fullmatch(part))), None)
+        found = next((match for part in reversed(said.split("\n")) if (match := _LINE.fullmatch(part))), None)   # dòng của máy đứng cuối; model chép lại dòng cũ thì không tính
         if said and found is None:
             break
         asked.append(re.sub(r"^\[[^\]]*\] ", "", question.removesuffix(FOLLOW_MARK)))

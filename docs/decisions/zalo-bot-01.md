@@ -945,10 +945,10 @@ nêu một khách, và cả hai có sẵn mã sổ.
 
 **Bổ sung 27/12/2026, bot đang hỏi "sổ nào" thì không lấy sổ của khách hỏi trước đó** (thẻ v410; tên giả):
 
-- Lượt hỏi lại lưu thêm một dòng chỉ ở ngữ cảnh (`cho_chon.py`): bot đang chờ, và mã các sổ lần tìm của lượt đó đưa ra. Mã lấy từ kết quả tìm, không đọc lại từ câu bot viết.
+- Lượt hỏi lại lưu thêm một dòng chỉ ở ngữ cảnh (`cho_chon.py`): bot đang chờ, và mã các sổ lần tìm của lượt đó đưa ra. Mã lấy từ kết quả tìm, không đọc lại từ câu bot viết. Một lần tìm sau đã ra chắc một sổ còn bị chặn ("Kiệt" rồi "Kiệt chuối") thì chỉ lưu sổ đó.
 - Câu kế tiếp chỉ mở sổ trong các mã đó, sổ người hỏi vừa gõ mã, vừa đáp "đúng", chủ của số cont vừa gõ, hay sổ tìm ra chắc từ một tên người hỏi gõ kể từ lúc bot hỏi lại. Sổ khác thì
   model phải tìm lại; mã sổ của khách hỏi trước đó còn trong ngữ cảnh thì không dùng được.
-- Đây là điều kiện thêm vào cổng, không thay điều kiện thường: lượt chờ chỉ làm cổng chặt hơn. Câu hỏi về nhiều khách ("khách nào nợ nhiều nhất") thì như cũ.
+- Đây là điều kiện thêm vào cổng, không thay điều kiện thường: lượt chờ chỉ làm cổng chặt hơn. Câu hỏi về nhiều khách ("khách nào nợ nhiều nhất") mà model tra danh sách thì khách trong danh sách mở được và lượt chờ hết; đáp "cả 2 sổ", "sổ nào cũng được" mà không tra danh sách thì vẫn đang chờ.
 - Trong nhóm chỉ tính lượt của chính người hỏi; "đúng" chỉ đáp câu bot hỏi chính người đó.
 - Còn lại như trước: đáp "chuối" mà model lấy sổ Dừa trong các sổ vừa đưa ra thì cổng không chặn. Trang Hỏi đáp trên web lưu câu trả lời theo khuôn khác nên chưa có dòng này; Zalo và WeChat có.
 - [ ] Kiểm lại 2027-01-10: đếm trong lịch sử phiên Hermes (`state.db`) trên `hao` số lượt có dòng "Đang hỏi lại", và bao nhiêu lượt kế tiếp vẫn phải hỏi lại; hỏi lại nhiều hơn một lần liền nhau là quá chặt.
