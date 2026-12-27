@@ -56,7 +56,9 @@ class LongerNameTest(Books):
             with self.subTest(second=second):
                 (_first, _second, listed), held = self.hermes("Tuấn Kiệt còn nợ bao nhiêu", ("tim_khach", {"ten": "Tuấn"}), ("tim_khach", {"ten": second}), base.LIST)
                 self.assertNotIn("350000000", json.dumps([listed, held.results]))
-                self.assertEqual(len(held.gate.missing(held.results)), 1)
+                self.assertEqual({frozenset(ten_khach.own_words(name)) for name in held.gate.missing(held.results)}, {frozenset({"tuan", "kiet"})})
+                self.assertEqual(held.gate.unfound("Không thấy sổ nào tên Tuấn Kiệt.", held.results, held.recipe), [])
+                self.assertEqual(len(held.gate.unfound("Tuấn Kiệt còn nợ 350.000.000 đ.", held.results, held.recipe)) > 0, True)
         (_first, _second, listed), _held = self.hermes("tuan con no bao nhieu", ("tim_khach", {"ten": "tuan"}), ("tim_khach", {"ten": "zeta tuan"}), base.LIST)
         self.assertIn("350000000", json.dumps(listed))   # "zeta" do model thêm
 
@@ -92,6 +94,28 @@ class LongerNameTest(Books):
             self.assertTrue(chon_so.typed(name, question), (name, question))
         (_listed, found, debt), held = self.hermes("công nợ khách zorbax còn bao nhiêu", base.LIST, ("tim_khach", {"ten": "HIEU"}), ("no_khach", {"khach_id": 6}))
         self.assertEqual((found["can_chon"], debt.get("loi"), held.gate.shut), (True, "chua_chon_so", True))
+
+
+class DroppedWordTest(Books):
+    """Model chỉ tìm một phần tên người hỏi gõ, sổ gần giống ra "chắc": phải tìm đủ tên rồi hỏi lại (27/12/2026)."""
+
+    def test_the_book_of_half_the_name_is_not_opened(self):
+        for question, given in (("Tuấn Kiệt còn nợ bao nhiêu", "Tuấn"), ("tuan kiet con no bao nhieu", "tuan"), ("TUẤN KIỆT NỢ BAO NHIÊU", "TUẤN"), ("Kiệt Tuấn còn nợ bao nhiêu", "Tuấn"),
+                                ("Tuấn Anh nợ bao nhiêu", "Tuấn"), ("nợ của Tuấn Kiệt thế nào", "Tuấn"), ("Tuấn Kiệt", "Tuấn"), ("Tuấn Minh Kiệt còn nợ bao nhiêu", "Tuấn"),
+                                ("ghi phiếu thu 5 triệu cho Tuấn Kiệt", "Tuấn"), ("so sánh Tuấn Kiệt và Hiếu", "Tuấn"), ("Tuấn Nhân còn nợ bao nhiêu", "Tuấn")):
+            with self.subTest(question=question):
+                (found, debt, listed), held = self.hermes(question, ("tim_khach", {"ten": given}), DEBT, base.LIST)
+                self.assertEqual((found["can_chon"], debt.get("loi"), held.gate.closed_to(9)), (True, "chua_chon_so", True))
+                self.assertNotIn("350000000", json.dumps([listed, held.results]))
+
+    def test_words_of_the_question_next_to_a_name_are_not_its_name(self):
+        """Câu thật hay hỏi (dạng câu lấy từ nhật ký bot, tên giả): sổ vẫn mở ngay, không hỏi thừa."""
+        for question in ("Tuấn còn nợ bao nhiêu", "anh Tuấn còn nợ bao nhiêu", "Anh Tuấn nợ bao nhiêu", "chị Tuấn trả chưa", "Tuổi nợ của Tuấn thế nào", "So sánh Tuấn và Hiếu", "Vì sao nợ của Tuấn thay đổi trong tháng 11",
+                         "tình hình nợ của Tuấn thế nào", "Tuấn dừa nợ bao nhiêu", "Tuấn, Hiếu nợ bao nhiêu", "Tuấn hứa trả khi nào", "Tuấn có mấy chuyến tháng này", "bảng giá Tuấn", "Mở sổ Tuấn", "Xem Tuấn", "Nợ Tuấn",
+                         "Khách Tuấn đang làm ăn ra sao", "gửi debit note Tuấn", "Kiểm tra Tuấn giúp mình", "Tuấn nợ nhiều nhất phải không", "tuan dua 100 no bao nhieu", "tuan T 2026 no dau ky bao nhieu", "tuấn nợ nhiêu z"):
+            with self.subTest(question=question):
+                (_found, debt), held = self.hermes(question, ("tim_khach", {"ten": "Tuấn"}), DEBT)
+                self.assertEqual((debt.get("khach_id"), held.gate.shut), (9, False))
 
 
 class WordsTest(Books):
