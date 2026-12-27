@@ -90,13 +90,28 @@ class HoldHistoryTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_exit_code_and_output_have_counts_only(self):
-        row = {"container": "FAKU1000001", "hold": "HOLD PHY + CO", "eta": "2026-12-28"}
+        row = {"tab": TAB, "container": "FAKU1000001", "hold": "HOLD PHY + CO", "eta": "2026-12-28"}
         day = {"day": "2026-12-27", "missing": {}, "rows": [row, {**row, "hold": None, "eta": None}]}
         code, out, _ = self.run_main(day)
         self.assertEqual((code, json.loads(out)["rows"], json.loads(out)["hold"], json.loads(out)["eta"]), (0, 2, 1, 1))
         self.assertNotIn("FAKU", out)
-        self.assertEqual(self.run_main({**day, "missing": {TAB: ["ETA"]}})[0], 1)   # vẫn lưu, nhưng unit báo lỗi
-        self.assertEqual(self.saved()["missing"], {TAB: ["ETA"]})
+        code, _, _ = self.run_main({**day, "day": "2026-12-28", "missing": {TAB: ["ETA"]}})
+        self.assertEqual((code, self.saved("2026-12-28")["missing"]), (1, {TAB: ["ETA"]}))   # vẫn lưu, nhưng unit báo lỗi
+
+    def test_a_later_run_that_knows_less_never_replaces_the_fuller_file(self):
+        rows = [{"tab": tab, "container": "FAKU1000001", "hold": "", "eta": ""} for tab in ("THÁNG 11/2026", TAB)]
+        full = {"day": "2026-12-27", "missing": {}, "rows": rows}
+        partial = {**full, "missing": {TAB: ["ETA"]}}
+        self.assertEqual(self.run_main(partial)[0], 1)
+        self.assertEqual(self.run_main(full)[0], 0)                       # đủ hơn thì thay
+        for less in (partial, {**full, "rows": rows[1:]}):                # mất cột, mất cả tab
+            code, _, err = self.run_main(less)
+            self.assertEqual((code, self.saved()), (1, full))
+            self.assertIn("giữ file lượt trước", err)
+        more = {**full, "rows": [*rows, {**rows[0], "tab": "THÁNG 01/2027"}]}
+        self.assertEqual((self.run_main(more)[0], self.saved()), (0, more))
+        (self.root / "2026-12-27.json.gz").write_bytes(b"hong")           # file hỏng thì thay
+        self.assertEqual((self.run_main(full)[0], self.saved()), (0, full))
 
     def test_a_failed_read_keeps_the_file_already_saved(self):
         history.write_day({"day": "2026-12-27", "missing": {}, "rows": []}, self.root)

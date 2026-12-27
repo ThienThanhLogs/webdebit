@@ -10,7 +10,7 @@ Chỉ đọc Google Sheets, không mở DB, không suy ra đang giữ hay đã n
 - `hold`, `eta_raw`, `etd_raw` là chữ của chính ô đó; "" là ô trống, null là tab không có cột (không biết).
 - `eta`, `etd` là ngày máy đọc được, lấy theo nhóm cùng tàu như bản chụp (`follow_ship`); "" có thể là chữ không đọc ra ngày hay tàu dời
   quá xa ngày đóng, nên phải xem cùng hai cột chữ gốc.
-- Chạy ba lượt mỗi tối: lượt cuối lỗi thì còn file của lượt trước.
+- Chạy ba lượt mỗi tối: lượt sau lỗi, hay thiếu tab hoặc cột mà lượt trước có, thì giữ file của lượt trước và thoát mã 1.
 - Tab thiếu cột thì vẫn lưu phần đọc được, ghi vào `missing` và thoát mã 1; máy canh đọc `missing` để báo.
 - Không đọc được file, hay không có dòng nào, thì không ghi gì và thoát mã 1.
 File có số container: ngoài Git, mode 600; không có tên khách, không có giá. Stdout chỉ có số đếm.
@@ -26,6 +26,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -84,6 +85,21 @@ def read_day(booking_id: str, access_token: str, now: dt.datetime,
     return {"version": 1, "day": local.date().isoformat(), "read_at": local.isoformat(timespec="seconds"), "missing": missing, "rows": rows}
 
 
+def known(day: dict[str, Any]) -> set[tuple[str, str]]:
+    """Các cặp (tab, cột) mà bản lưu đọc được."""
+    return {(tab, name) for tab in {row["tab"] for row in day["rows"]} for name in (HOLD_HEADER, "ETD", "ETA")
+            if name not in day["missing"].get(tab, ())}
+
+
+def poorer(day: dict[str, Any], folder: Path) -> bool:
+    """Bản mới thiếu tab hay cột mà file cùng ngày đang có: đè lên là mất hẳn phần đó."""
+    try:
+        saved = json.loads(gzip.decompress((folder / f"{day['day']}.json.gz").read_bytes()))
+        return bool(known(saved) - known(day))
+    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, zlib.error):
+        return False   # chưa có file, hay file hỏng thì cứ thay
+
+
 def write_day(day: dict[str, Any], folder: Path) -> Path:
     """Ghi nguyên một lần: máy canh và gói sao lưu không bao giờ gặp file dở."""
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -114,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         day = runner.with_timeout_retry(
             lambda: read_day(args.booking_id, runner.exchange_token(credentials), dt.datetime.now(dt.UTC)))
+        if poorer(day, args.output_dir):
+            raise ValueError("thiếu tab hoặc cột mà lượt trước trong ngày có, giữ file lượt trước")
         target = write_day(day, args.output_dir)
     except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
         print(f"giu-nha: không lưu được ngày hôm nay: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
