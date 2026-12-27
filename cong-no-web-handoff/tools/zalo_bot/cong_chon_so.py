@@ -6,7 +6,7 @@ import re
 import unicodedata
 from collections.abc import Iterator
 
-from . import calc, chon_so, ten_chua_ra, ten_khach, tools
+from . import calc, chon_so, ten_bo_sot, ten_chua_ra, ten_khach, tools
 from .tra_truoc import IMAGE
 
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu",
@@ -68,7 +68,7 @@ class BookGate:
             return {"ten": name, tools.AGREED: picked}
         heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
                  and ten_khach.left_in(name, self.raw, *(text for turn in self.history for text in turn[:2])))
-        self.name = chon_so.widen(self.raw, name, rows)[:100]
+        self.name = ten_bo_sot.restore(self.raw, chon_so.widen(self.raw, name, rows))[:100]
         spoken = {word for text in (self.raw, *(turn[0] for turn in self.history)) for word in ten_khach.rest(text)}
         self._looking = self.name if heard or ten_khach.own_words(self.name) <= spoken else ""   # "sổ 907", "907 dừa" khi người hỏi gõ "907 dua 50tr chua"
         return {"ten": self.name, **({} if heard else {tools.GUESSED: True})}
@@ -83,7 +83,8 @@ class BookGate:
             self.found.append((self.name, rows[0]["khach_id"]))
             return
         self.unsure = True
-        if ten_khach.is_name(self.name) and not self._found_before(self.name) and not self._from_list(results):
+        known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
+        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
