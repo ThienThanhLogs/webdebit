@@ -95,14 +95,16 @@
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
-    // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
-    const down = () => ctx.enterFrom(ctx.findMark(spot));
+    // SO-GON-04 (L5): Enter, ↓, ↑ lưu rồi tiêu điểm sang ô cùng cột hàng kế; Esc/Thôi về lại chính ô này.
+    const goOn = way => ctx.leaveFrom(ctx.findMark(spot), way);
     let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    const save = async leaving => {
+    // way: phím đưa con trỏ sang hàng khác ('enter', 'down', 'up'); không có là Tab hay chuột, tiêu điểm đã đi. Chỉ Enter là cố ý ghi; ↓ ↑ là rời ô.
+    const save = async way => {
       if (!editing) return;
+      const leaving = way !== 'enter';
       // Rời ô mà chưa gõ gì thì không ghi: ô có thể đang hiện số dự kiến (đối soát phụ phí), chưa phải số của sổ.
-      if (leaving && input.value === input.defaultValue) { close(); return; }
+      if (leaving && input.value === input.defaultValue) { close(); if (way) goOn(way); return; }
       let amount;
       try { amount = model.parseFeeInput(input.value, domestic ? 'domestic' : model.feeSign(typeOf(typeId)), { allowBlank: true }); }
       catch (problem) { td.querySelector('.cell-error').textContent = problem.message; return; }
@@ -111,7 +113,7 @@
       if (current === amount) {
         // Gõ lại đúng số cũ mà sổ vừa có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ.
         if (latest !== amount) showNotice(`Chưa lưu ${name} ${vndText(amount)} của ${info.what}: ô này vừa đổi thành ${vndText(latest)}. Xem lại rồi gõ lại.`);
-        close(); if (!leaving) down(); return;
+        close(); if (way) goOn(way); return;
       }
       // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
@@ -138,14 +140,15 @@
       td.classList.add('is-saving');
       const total = td.closest('tr[data-row]')?.lastElementChild;
       if (total && total !== td && !domestic) { total.textContent = '…'; total.classList.add('is-saving'); }
-      if (!leaving) down(); else if (question) td.focus();
+      if (way) goOn(way); else if (question) td.focus();
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }
-      else if (event.key === 'Enter') { event.preventDefault(); save(false); }
+      else if (event.key === 'Enter') { event.preventDefault(); save('enter'); }
+      else if (ctx.arrowOf(event)) { event.preventDefault(); save(ctx.arrowOf(event)); }
     });
     // Tab hay bấm ra ngoài: lưu như ô đơn giá (SO-GON-08 (4)). Sang cửa sổ khác thì trang mất tiêu điểm chứ người dùng chưa rời ô: số gõ dở ở lại.
-    input.addEventListener('blur', () => { if (document.hasFocus()) save(true); });
+    input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
   }
 
   // ---- Xóa khoản: mất ngay trên sổ, lệnh đi ở nền như ô cột riêng (NHAP-NHANH-01) ----

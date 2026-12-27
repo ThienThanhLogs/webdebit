@@ -143,6 +143,8 @@
     const to = moveOn(from);
     if (todo() && from.col === 'price' && from.row !== null && to.row === null && !rows().some(item => item.empty && takesPrice(find(ctx.snapshot, item.row)) || item.waiting)) showNotice(`Đã đủ giá tháng ${Number(from.month.slice(-2))}.`);
   }
+  // ↓ hay ↑ trơn: 'down', 'up'; phím khác, có phím kèm, hay bộ gõ đang ghép chữ: null.
+  const arrowOf = event => (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ? null : { ArrowDown: 'down', ArrowUp: 'up' }[event.key] ?? null);
   // ↑ ↓: true khi có hàng để sang.
   function arrowFrom(cell, way) {
     const from = placeOf(cell);
@@ -150,7 +152,11 @@
     if (way === 'up' && from.row === null && heldAtStop(from.month)) { done(); paintFoot(); return true; }
     if (left && way === 'down' && unsure(from)) { stop(from.col); return true; }
     const row = Move.step(rows(), from, way, todo());
-    return row ? go({ ...from, row }, way) : false;
+    return row ? go({ ...from, row }, left && way === 'down' ? 'on' : way) : false;   // vừa gõ một số rồi ↓: chỗ đang gõ dở đi theo như Enter
+  }
+  // Ô tiền vừa đóng: Enter hay mũi tên đưa con trỏ sang hàng kế. Hết hàng để đi theo mũi tên thì ở lại đúng ô đó.
+  function leaveFrom(cell, way) {
+    if (way === 'enter') enterFrom(cell); else if (!arrowFrom(cell, way)) cell?.focus();
   }
 
   // ---- số chờ ----
@@ -498,5 +504,5 @@
   const midNumber = () => typing !== null;
   const typedIn = input => typed.has(input);
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender });
+  Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, arrowOf, arrowFrom, leaveFrom, clearStop, heldDraw, heldAfterRender });
 };

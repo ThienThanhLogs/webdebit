@@ -128,6 +128,24 @@ Vài chỗ trang vẫn chọn một cách hiểu *(tự chọn)*, vì dừng ở
 | Esc ở câu hỏi: để giá đó chờ, làm tiếp | Muốn gõ lại chính ô đó mà không nhìn màn: gõ thẳng, không cần Esc |
 | Cột giá gõ hết rồi, trả lời giá trên trong dãy giá chờ: số gõ tiếp là lời sửa cho giá ngay dưới | Giấy còn dư một số: số đó thay số đang chờ ở dưới; câu hỏi của nó đang mở ngay cạnh |
 
+### ↓ ↑ lúc đang gõ một số (ĐỀ XUẤT, thẻ v425, chờ người dùng gõ thử)
+
+Trước đây ô tiền đang mở chỉ biết Enter, Tab, Esc: gõ 72.000.000, bấm ↓, gõ 73.000.000 thì hai số dính thành một. Ở ô giá thì số dính thành giá chờ, các giá sau lệch một chuyến; ở cột phụ phí thì ghi luôn, không ai hỏi (dựng lại 28/12/2026, số bịa).
+
+Áp dụng cho ô Đơn giá (chuyến web, dòng sổ gốc) và mọi ô cột phụ phí riêng, kể cả Cước tàu, Nội địa. Ô chữ, ô ngày, khung ô Khác, phiếu thu, điều chỉnh tháng: mũi tên vẫn thuộc ô nhập.
+
+| Đang gõ mà bấm ↓ hay ↑ | Kết quả |
+| --- | --- |
+| Một số thường | Ghi một lần như khi rời ô, con trỏ sang ô cùng cột ở hàng dưới hay hàng trên. Chỗ đang gõ dở đi theo như khi Enter |
+| Một giá lạ | Chờ ở ô như khi Enter, con trỏ đi tiếp |
+| Chưa gõ gì, kể cả giá booking gợi ý | Không ghi, con trỏ đi |
+| Xóa trắng ô phụ phí, hay Thành tiền của dòng sổ gốc sẽ đổi | Hỏi trước, con trỏ chưa đi. Đồng ý rồi mới sang hàng kế; Thôi thì ở lại ô |
+| Chữ không đọc được | Ô còn mở kèm lý do, con trỏ không đi |
+| ↓ ở hàng cuối, ↑ ở hàng đầu | Ghi rồi đứng lại ở ô đó, đã đóng. Khác Enter: không xuống ô dừng, nên gõ thêm một số thì số đó thay số vừa ghi |
+| Gõ lại một giá chờ | Sang đúng hàng kế, không về chỗ đang gõ dở như Enter |
+| Giữ phím | Chỉ đi tiếp, không ghi thêm |
+| Kèm Shift, Ctrl, Alt, hay bộ gõ đang ghép chữ | Như cũ, thuộc ô nhập |
+
 ### Hết chuyến, và chỗ sổ không nhận được số
 
 - Enter ở ô Đơn giá của chuyến cuối đưa con trỏ xuống ô Đơn giá của dòng tổng, gọi là **ô dừng**. Số gõ ở đó không vào chuyến nào, không gửi đi. Enter, Tab hay rời ô thì dòng tổng ghi `Hết chuyến · chưa ghi 77.000.000`; Enter và Tab ở lại ô dừng, gõ thêm số nữa thì hiện cả hai. ⇧Tab chỉ tới nút "giá chưa ghi", không có nút thì đứng yên; Tab hay ⇧Tab ở nút đó thì về ô dừng. Chữ số gõ trên một nút ở hàng chuyến hay dòng tổng quay về ô dừng; nút của một câu hỏi thì để yên. Quá ba số thì nêu ba số, còn lại đếm; rê chuột đọc đủ. Dán một cột số ở ô dừng cũng nêu như gõ; ảnh Excel chép kèm không sang phiếu thu (từng mở khung phiếu, con trỏ nhảy vào ô số tiền).
@@ -297,6 +315,7 @@ Trình duyệt, máy chủ giả, ca nào cũng đếm lệnh gửi đi, gõ th�
 - [x] Phụ phí gõ trước khi "Vẫn ghi": lệnh giá mang phụ phí mới.
 - [x] Đang gõ giá mà mất mạng lúc ghi cột giá vừa dán: con trỏ ở yên, các giá gõ tiếp đúng chuyến, bấm "Thử lại" thì vào sổ hết. Nay trang kéo con trỏ tới nút "Thử lại", số đang gõ bị cắt đôi (phiên review thấy).
 - [x] Máy bận nên phím tới trước các việc hẹn giờ: mở một ô giá rồi rời đi (trả lời giá chờ, bấm ô khác, Tab), quay lại gõ thì con số vào đủ. Nay ô nhập cũ chưa kịp đóng nuốt chữ số đầu (78.000.000 thành 8.000.000) hay cả số, không câu báo; người gõ ngẫu nhiên trên trang thật thấy.
+- [x] ↓ và ↑ lúc đang gõ: ba số liền nhau ở ô phụ phí, Đơn giá chuyến web, Đơn giá dòng sổ gốc, mỗi số đúng hàng và một lệnh; giá lạ, hàng đầu, hàng cuối, giá booking chưa gõ, xóa trắng, giữ phím, đang lọc; gõ bằng ↓ và bằng Enter cho cùng kết quả (`test-so-khach-v7-mui-ten-browser.js`).
 - [x] Sổ vẽ lại lúc con trỏ đứng ở ô có số hay chữ đang bị cắt (số dài hơn cột, cột ghim che một phần, cửa sổ vừa đổi cỡ): con trỏ và câu hỏi ở lại đúng ô. Nay con trỏ rơi khỏi bảng, số gõ tiếp mất; có lúc nhảy sang ô giá của chuyến khác, số gõ tiếp đè giá đang có mà không ai hỏi. Một test đỏ trên GitHub làm lộ ra.
 - [x] Enter ở một giá trên đưa tới giá chờ, rồi Esc, "Vẫn ghi" hay gõ lại: chỉ mở giá trên ra xem thì con trỏ về chỗ đang gõ dở; đã sửa nó thì tới ô dừng. Trước khi sửa, hai giá gõ tiếp vào nhầm chuyến và đè một giá đã lưu (lượt kiểm riêng thấy).
 - [x] Bỏ sót, lấp lại, thêm phụ phí, gõ lại một giá, ⇧Tab từ ô còn mở, đang lọc: 13 chuỗi phím do phiên review dò ra, mỗi chuỗi từng cho một giá vào nhầm chuyến, đè giá đã lưu hay thành phụ phí. Nay số gõ tiếp vào đúng chuyến hay chỉ được nêu ra.

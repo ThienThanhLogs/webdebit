@@ -1,0 +1,208 @@
+/* Trình duyệt (Playwright): đang gõ một số ở ô Đơn giá hay ô cột phụ phí mà bấm ↓ ↑ thì số vào sổ một lần rồi con trỏ sang hàng kế (SO-GON-04, specs/v7-gia-la-cho-o.md).
+ * Trước đó ↓ không làm gì, số gõ tiếp dính vào số trước: 500000 ↓ 300000 thành 500000300000. Ca nào cũng đếm lệnh gửi đi và chuyến nhận. Dữ liệu giả. */
+const { test } = require('./shared-browser.js');
+const assert = require('node:assert/strict');
+const { withPage, posts, settled } = require('./so-khach-v7-browser-world');
+
+const trip = (id, more = {}) => ({ id, month: '2026-09-01', container: `DEMU10000${id}`, carrier: 'Tàu thử', event_date: `2026-09-${String(id).padStart(2, '0')}`, origin: 'Nơi A', destination: 'Nơi B',
+  unit_price_vnd: null, other_fee_vnd: null, amount_vnd: null, status: 'confirmed', is_missing_price: true, is_fee_only: false, editable: true, info_editable: true, deleted: false, ...more });
+const priced = (id, price, more = {}) => trip(id, { unit_price_vnd: price, amount_vnd: price, is_missing_price: false, ...more });
+const before = priced(90, '70000000', { month: '2026-08-01', event_date: '2026-08-20' });   // giá mốc
+// Hai cột phụ phí; chuyến cuối có sẵn khoản ở cả hai, vì cột trống tự ẩn khi bảng không vừa màn.
+const fees = world => { world.feeColumns = [1, 2]; world.trips.at(-1).fee_lines = [1, 2].map(id => ({ id: 800 + id, fee_type_id: id, amount_vnd: '100000', note: null })); };
+const unpriced = world => { world.todayMonth = '2026-09-01'; world.legacy = []; world.trips = [before, ...[11, 12, 13, 14].map(id => trip(id))]; fees(world); };
+const full = world => { unpriced(world); world.trips = [before, ...[11, 12, 13, 14].map(id => priced(id, '70000000'))]; fees(world); };
+const oldRows = (price, count = '0') => world => {
+  const [old] = world.legacy;
+  unpriced(world);
+  world.trips = [before];
+  world.legacy = [31, 32, 33, 34].map(id => ({ ...structuredClone(old), id, fee_lines: [], source_total_vnd: '0',
+    display: { ...old.display, row: id, container: `OLDU10000${id}`, date: `2026-09-${id - 10}`, unit_price: price ?? '', fee_vnd: '' },
+    current: { ...old.current, container: `OLDU10000${id}`, event_date: `2026-09-${id - 10}`, unit_price_vnd: price, other_fee_vnd: null, counted_vnd: count } }));
+  world.legacy.at(-1).fee_lines = [1, 2].map(id => ({ id: 800 + id, fee_type_id: id, amount_vnd: '100000', note: null }));
+};
+
+const priceOf = (page, row) => page.locator(`tr[data-row="${row}"]>td.unit-price`);
+const feeOf = (page, row, type = 1) => page.locator(`tr[data-row="${row}"] td.fee.own[data-fee-type="${type}"]`);
+const type = async (page, ...keys) => { for (const key of keys) await (/^\d+$/.test(key) ? page.keyboard.type(key) : page.keyboard.press(key)); };
+// Mọi lệnh đã gửi, gọn thành [dòng, số].
+const sent = world => posts(world).map(([, body]) => { const { trip_id: id, legacy_row_id: old } = body.target ?? body; return [id ? `trip-${id}` : `legacy-${old}`, body.amount_vnd ?? body.unit_price_vnd ?? body.domestic_vnd ?? body.value ?? null]; });
+const at = page => page.evaluate(() => {
+  const el = document.activeElement, cell = el?.closest?.('td');
+  if (!cell) return !el || el === document.body ? 'không ô nào' : el.className || el.textContent;
+  const column = cell.matches('.unit-price') ? 'giá' : cell.matches('.unit-total') ? 'ô dừng' : cell.dataset.feeType ? `phí ${cell.dataset.feeType}` : 'ô khác';
+  return `${cell.closest('tr').dataset.row ?? ''} ${column}${el.matches('input') ? ' đang gõ' : ''}`.trim();
+});
+const shown = async cell => (await cell.innerText()).replace(/\s+/g, ' ').trim();
+const foot = page => page.evaluate(() => [...document.querySelectorAll('.trip-foot .odd-end>*')].map(el => el.title || el.textContent).join(' ').replace(/\s+/g, ' ').trim());
+
+// Ba loại ô: phụ phí, đơn giá chuyến web, đơn giá dòng sổ gốc. row: bốn hàng từ trên xuống.
+const CELLS = {
+  'ô phụ phí': { cell: feeOf, col: 'phí 1', rows: [11, 12, 13, 14].map(id => `trip-${id}`), world: full, numbers: ['500000', '300000', '200000'] },
+  'Đơn giá chuyến web': { cell: priceOf, col: 'giá', rows: [11, 12, 13, 14].map(id => `trip-${id}`), world: unpriced, numbers: ['72000000', '73000000', '74000000'] },
+  'Đơn giá dòng sổ gốc': { cell: priceOf, col: 'giá', rows: [31, 32, 33, 34].map(id => `legacy-${id}`), world: oldRows(null), numbers: ['72000000', '73000000', '74000000'] },
+};
+for (const [name, { cell, col, rows, world: setup, numbers }] of Object.entries(CELLS)) {
+  for (const [key, order] of [['ArrowDown', rows], ['ArrowUp', [...rows].reverse()]]) {
+    test(`${name}: ba số liền nhau, mỗi số một ${key === 'ArrowDown' ? '↓' : '↑'}: ba lệnh, mỗi số đúng hàng của nó`, async () => withPage(async ({ page, world }) => {
+      await cell(page, order[0]).focus();
+      for (const [index, number] of numbers.entries()) {
+        await type(page, number, key);
+        assert.equal(await at(page), `${order[index + 1]} ${col}`, number);
+      }
+      await settled(page);
+      assert.deepEqual(sent(world), numbers.map((number, index) => [order[index], number]));
+      assert.equal(await at(page), `${order[3]} ${col}`, 'sổ vẽ lại xong con trỏ vẫn ở đó');
+    }, setup));
+  }
+
+  test(`${name}: ↓ rồi Enter nối nhau đúng hàng; ↓ ở hàng cuối, ↑ ở hàng đầu thì lưu rồi đứng lại ở ô đó, đã đóng`, async () => withPage(async ({ page, world }) => {
+    await cell(page, rows[0]).focus();
+    await type(page, numbers[0], 'ArrowUp');
+    assert.equal(await at(page), `${rows[0]} ${col}`);
+    await cell(page, rows[1]).focus();
+    await type(page, numbers[1], 'ArrowDown', numbers[2], 'Enter');
+    assert.equal(await at(page), `${rows[3]} ${col}`);
+    await type(page, numbers[0], 'ArrowDown');
+    assert.equal(await at(page), `${rows[3]} ${col}`);
+    await settled(page);
+    assert.deepEqual([await at(page), sent(world)], [`${rows[3]} ${col}`, [[rows[0], numbers[0]], [rows[1], numbers[1]], [rows[2], numbers[2]], [rows[3], numbers[0]]]]);
+  }, setup));
+
+  test(`${name}: mở ra, chưa gõ gì mà ↓ ↑ thì sang hàng kế, không gửi gì; chữ không đọc được thì ô còn mở kèm lý do, không đi`, async () => withPage(async ({ page, world }) => {
+    await cell(page, rows[1]).focus();
+    await type(page, 'Enter', 'ArrowDown');
+    assert.equal(await at(page), `${rows[2]} ${col}`);
+    await type(page, 'Enter', 'ArrowUp');
+    assert.equal(await at(page), `${rows[1]} ${col}`);
+    await type(page, 'Enter');
+    await page.keyboard.type('mười');
+    await type(page, 'ArrowDown', 'ArrowDown', 'ArrowUp');
+    assert.equal(await at(page), `${rows[1]} ${col} đang gõ`);
+    assert.equal(await cell(page, rows[1]).locator('input').inputValue(), 'mười');
+    assert.notEqual(await cell(page, rows[1]).locator('.cell-error').innerText(), '');
+    await settled(page);
+    assert.deepEqual(sent(world), []);
+    await type(page, 'Control+a', numbers[0], 'ArrowDown');
+    await settled(page);
+    assert.deepEqual([await at(page), sent(world)], [`${rows[2]} ${col}`, [[rows[1], numbers[0]]]]);
+  }, setup));
+
+  test(`${name}: giữ phím ↓ sau khi gõ thì chỉ đi xuống, số chỉ gửi một lần; Shift, Ctrl, Alt kèm mũi tên và lúc bộ gõ đang ghép chữ thì ở lại ô`, async () => withPage(async ({ page, world }) => {
+    await cell(page, rows[0]).focus();
+    await type(page, numbers[0]);
+    for (const keys of ['Shift+ArrowDown', 'Shift+ArrowUp', 'Control+ArrowDown', 'Alt+ArrowUp']) {
+      await type(page, keys);
+      assert.equal(await at(page), `${rows[0]} ${col} đang gõ`, keys);
+    }
+    await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, isComposing: true })));
+    assert.equal(await at(page), `${rows[0]} ${col} đang gõ`, 'đang ghép chữ');
+    for (let step = 0; step < 6; step++) await page.keyboard.down('ArrowDown');   // từ lần hai là phím lặp
+    await page.keyboard.up('ArrowDown');
+    assert.equal(await at(page), `${rows[3]} ${col}`);
+    await settled(page);
+    assert.deepEqual(sent(world), [[rows[0], numbers[0]]]);
+  }, setup));
+}
+
+test('giá lạ rồi ↓: số chờ ở ô, giá gõ tiếp vào chuyến dưới; ↑ về ô chờ thì câu hỏi mở', async () => {
+  for (const [rows, setup] of [[CELLS['Đơn giá chuyến web'].rows, unpriced], [CELLS['Đơn giá dòng sổ gốc'].rows, oldRows(null)]]) await withPage(async ({ page, world }) => {
+    await priceOf(page, rows[0]).focus();
+    await type(page, '800000', 'ArrowDown');
+    assert.deepEqual([await shown(priceOf(page, rows[0])), await at(page), await page.locator('.price-ask').count()], ['800.000 ?', `${rows[1]} giá`, 0]);
+    await type(page, '73000000', 'ArrowDown', '74000000', 'ArrowDown');
+    await settled(page);
+    assert.deepEqual(sent(world), [[rows[1], '73000000'], [rows[2], '74000000']]);
+    // Trả lời giá chờ: con trỏ về đúng ô đang gõ dở, như khi gõ bằng Enter.
+    await priceOf(page, rows[0]).click();
+    await type(page, 'ArrowRight', 'Enter');
+    assert.equal(await at(page), `${rows[3]} giá`);
+    await settled(page);
+    assert.deepEqual(sent(world).at(-1), [rows[0], '800000']);
+    await type(page, '800000000', 'ArrowUp', 'ArrowDown');
+    assert.deepEqual([await at(page), await page.locator('.price-ask').count()], [`${rows[3]} giá`, 1]);
+  }, setup);
+});
+
+test('đang lọc Cần xử lý: gõ giá rồi ↓ tới hàng kế đang hiện, hàng vừa gõ không giữ con trỏ', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await priceOf(page, 'trip-11').focus();
+  await type(page, '72000000', 'ArrowDown');
+  assert.equal(await at(page), 'trip-13 giá', 'chuyến 12 đã có giá nên đang ẩn');
+  await type(page, '800000', 'ArrowDown', '74000000', 'ArrowDown');
+  await settled(page);
+  assert.deepEqual(sent(world), [['trip-11', '72000000'], ['trip-14', '74000000']]);
+}, world => { unpriced(world); world.trips[2] = priced(12, '71000000'); }));
+
+test('giá booking gợi ý: chưa gõ gì mà ↓ thì không ghi; tự gõ đúng số đó rồi ↓ thì ghi', async () => withPage(async ({ page, world }) => {
+  await priceOf(page, 'trip-12').focus();
+  await type(page, 'Enter', 'ArrowDown');
+  await settled(page);
+  assert.deepEqual([await at(page), sent(world)], ['trip-13 giá', []]);
+  assert.match(await shown(priceOf(page, 'trip-12')), /booking/);
+  await priceOf(page, 'trip-12').focus();
+  await type(page, '45000000', 'ArrowDown');
+  await settled(page);
+  assert.deepEqual([await at(page), sent(world)], ['trip-13 giá', [['trip-12', '45000000']]]);
+}, world => { unpriced(world); world.sheetSync.booking_prices = { 12: { text: '45 tr', unit_price_vnd: '45000000' } }; }));
+
+test('xóa trắng ô phụ phí rồi ↓: hỏi trước, chưa đi; Thôi thì số còn nguyên và ở lại ô, Xóa thì xóa một lần rồi mới đi', async () => withPage(async ({ page, world }) => {
+  const fee = feeOf(page, 'trip-13'), dialog = page.locator('.fee-confirm:not([hidden])');
+  await fee.focus();
+  await type(page, 'Enter', 'Delete', 'ArrowDown');
+  assert.match(await page.locator('.fee-no:visible').innerText(), /Thôi/);
+  assert.deepEqual(sent(world), []);
+  await type(page, 'ArrowDown');                              // phím lặp trong lúc hỏi
+  await page.locator('.fee-no:visible').click();
+  assert.deepEqual([await at(page), await shown(fee)], ['trip-13 phí 1', '100.000']);
+  await type(page, 'Enter', 'Delete', 'ArrowDown');
+  await page.locator('.fee-yes:visible').click();
+  assert.equal(await at(page), 'trip-14 phí 1');
+  await settled(page);
+  assert.deepEqual([posts(world).length, await shown(fee), await dialog.count()], [1, '', 0]);
+}, world => { full(world); world.trips[3].fee_lines = [{ id: 700, fee_type_id: 1, amount_vnd: '100000', note: null }]; }));
+
+test('phụ phí dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: ↓ thì hỏi trước, Ghi rồi mới xuống hàng, như Enter', async () => {
+  for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
+    await feeOf(page, 'legacy-31').focus();
+    await type(page, '500000', key);
+    await page.locator('.fee-yes:visible').waitFor();
+    assert.deepEqual(sent(world), [], key);
+    await page.locator('.fee-yes:visible').click();
+    assert.equal(await at(page), 'legacy-32 phí 1', key);
+    await settled(page);
+    assert.deepEqual(sent(world), [['legacy-31', '500000']], key);
+  }, oldRows('70000000', '69000000'));
+});
+
+test('ô Nội địa, ô Cước tàu: gõ xuống cột bằng ↓ cũng mỗi số một chuyến', async () => withPage(async ({ page, world }) => {
+  await feeOf(page, 'trip-11', 'domestic').focus();
+  await type(page, '13500000', 'ArrowDown', '14500000', 'ArrowDown');
+  assert.equal(await at(page), 'trip-13 phí domestic');
+  await feeOf(page, 'trip-11', 40).focus();
+  await type(page, '20000000', 'ArrowDown', '21000000', 'ArrowDown');
+  assert.equal(await at(page), 'trip-13 phí 40');
+  await settled(page);
+  assert.deepEqual(sent(world), [['trip-11', '13500000'], ['trip-12', '14500000'], ['trip-11', '-20000000'], ['trip-12', '-21000000']]);
+}, world => {
+  full(world);
+  world.feeTypes.push({ id: 40, name: 'Cước tàu', kind: 'service', sign: 'negative', system_key: 'ocean', active: true, sort: 103 });
+  world.bookColumns = [40];
+}));
+
+test('Enter và ↓ cho cùng kết quả: cùng dãy số, cùng chỗ con trỏ về sau khi trả lời một giá chờ', async () => {
+  const seen = {};
+  for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
+    await priceOf(page, 'trip-11').focus();
+    await type(page, '800000', key, '72000000', key, '810000', key);
+    seen[key] = [];
+    for (const id of [11, 13]) {
+      await priceOf(page, `trip-${id}`).click();
+      await type(page, 'ArrowRight', 'Enter');
+      seen[key].push(await at(page));
+    }
+    await settled(page);
+    seen[key].push(sent(world), await foot(page));
+  }, unpriced);
+  assert.deepEqual(seen.ArrowDown, seen.Enter);
+});
