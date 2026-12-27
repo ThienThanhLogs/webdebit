@@ -57,6 +57,14 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(bare["so_tien_vnd"], "5000000")
         self.assertEqual(v7_hoi_viec.clean_viec([DRAFT]), [DRAFT], "khuôn bộ não soạn phải qua bộ kiểm của API")
 
+    def test_a_number_glued_to_a_word_never_makes_a_draft(self):
+        """Bộ kiểm câu trả lời thấy số dính sau chữ để chặn; ở phiếu nháp thấy số là cho phép, nên không được nhận, cả một phần của số đó."""
+        for typed, amounts in (("hth907 500tr", {500_000_000}), ("hth907,500tr", set()), ("hth907.500tr", set()), ("khách907 500.000", {500_000}),
+                               ("hth907 ck5.500.000", set()), ("nộp15.500.000", set()), ("chuyển5,5tr", set()), ("nợ555 triệu", set()), ("VND555.000", set()),
+                               ("25tr500 2 cont", {25_500_000}), ("25 tr500 2 cont", {25_500_000}), ("1tỷ2", {1_200_000_000}), ("12 500 000 đ", {12_500_000})):
+            with self.subTest(typed=typed):
+                self.assertEqual(phieu_nhap._typed(f"thu {typed}"), amounts)
+
     def test_amount_date_and_reference_come_from_the_image(self):
         draft, reply = build({"khach": "t2.khach.0", "so_tien": "t1.so_tien_vnd", "ngay": "t1.ngay"}, [IMAGE, FOUND], "ghi giúp ảnh này")
         self.assertEqual(draft, {"loai": "phieu_thu", "khach_id": 7, "ten": "KHACH AN", "so_tien_vnd": "12500000", "ngay": "2026-11-20",
