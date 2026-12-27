@@ -23,7 +23,7 @@ ALL_OF_THEM = re.compile(r"\bto[àa]n\s+b[ộo]\b|\bbỏ\b")   # "toàn bộ", "
 NOT_THIS = re.compile(r"\b(?:không|khong|ko|k)\s+(?:phải|phai)\b")
 REFUSED = re.compile(r"\s*(?:không|khong|ko|k|sai)(?:\s+(?:phải|phai|đúng|dung))?\s*(?:[,.!;]|$)")
 QUOTED = re.compile(r'["“”][^"“”]*["“”]')
-_SAID = re.compile(r"Sổ đã nói: .+ \(sổ (\d+)\)")
+_SAID = re.compile(r"Sổ đã nói: (.+) \(sổ (\d+)\)")
 
 
 @dataclass(frozen=True)
@@ -105,6 +105,21 @@ def own(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> lis
     return [turn for turn in history if asker is None or turn[0].startswith(f"[{asker}] ") or turn[0].endswith(FOLLOW_MARK)]
 
 
+def unanswered(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[str]:
+    """Các câu của chính người hỏi mà bot chưa trả lời được, từ sau lượt được đáp gần nhất: "thử lại" là hỏi lại các câu đó."""
+    out: list[str] = []
+    for question, said in reversed(own(history, asker)):
+        if said:
+            break
+        out.append(re.sub(r"^\[[^\]]*\] ", "", question))
+    return out
+
+
+def spoken(history: list[tuple[str, str]] | tuple) -> list[dict]:
+    """Các sổ bot đã trả lời ở các lượt trước (dòng "Sổ đã nói")."""
+    return [{"khach_id": int(ident), "ten": name} for _question, said in history for name, ident in _SAID.findall(said)]
+
+
 def waiting(history: list[tuple[str, str]] | tuple, asker: str | None = None) -> list[Choice] | None:
     """Các sổ người hỏi đang được chọn: của lượt được đáp gần nhất của chính người đó (`asker`: tên trong nhóm) hay lượt đang được
     trích, kèm sổ đã trả lời trong cùng lượt (tên trống). None là bot không đang hỏi lại."""
@@ -114,4 +129,4 @@ def waiting(history: list[tuple[str, str]] | tuple, asker: str | None = None) ->
         return None
     items = [match for part in found[-1][len(MARK):].split(" | ") if (match := _ITEM.fullmatch(part.strip()))]
     return [*(Choice(int(item["id"]), item["ten"], (item["hang"] or "").strip(), (item["di"] or "").strip()) for item in items),
-            *(Choice(int(ident), "") for ident in _SAID.findall(said))]
+            *(Choice(int(ident), "") for _name, ident in _SAID.findall(said))]

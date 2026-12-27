@@ -946,6 +946,7 @@ nêu một khách, và cả hai có sẵn mã sổ.
   Sổ chưa ghi cảng/bộ vẫn nằm trong các sổ đưa ra.
 - Lượt chờ chọn sổ chỉ thêm điều kiện vào cổng, không thay điều kiện thường: nó làm cổng chặt hơn, không bao giờ mở sổ mà bình thường cổng chặn. Câu đáp mà bot
   tìm lại tên vẫn chưa chắc thì hỏi lại.
+- Đang chờ chọn sổ của khách B mà bot hỏi "Có phải A không?" thì các sổ chờ chọn nay là sổ của A. Hỏi sang khách C mà lượt đó hỏng thì "thử lại" vẫn mở được sổ của C.
 - Đang chờ chọn sổ thì không phải là chọn: gõ lại đúng cái tên chưa rõ ("Kiệt nợ bao nhiêu"), hay đáp "không" khi bot chỉ nêu một sổ. "Toàn bộ" là mọi sổ vừa đưa ra, không phải hàng bộ.
   Gõ một số cont thì chủ cont mở được. Tên bot tự tra từ danh sách khách nợ không phải là bot đang hỏi sổ nào.
 - Mất đi, biết trước: bot vừa hỏi lại về khách B mà người hỏi quay về khách A bằng "tháng trước thì sao" thì bot hỏi lại khách nào.

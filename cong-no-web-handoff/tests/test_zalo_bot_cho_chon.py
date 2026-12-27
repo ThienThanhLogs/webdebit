@@ -149,6 +149,28 @@ class PickTest(base.Case):
         history = [("Lan nợ bao nhiêu", "Có phải sổ LAN không?\n" + cho_chon.line([]))]
         self.assertEqual(self.opened("đúng", ("tim_khach", {"ten": "Lan"}), debt(6), debt(9), history=history)[0], [6])
 
+    def test_asking_about_another_book_offers_that_book(self):
+        """Đang chờ chọn sổ KIET, người hỏi gõ "tháng trước thì sao", bot hỏi "Có phải TUAN KIET không?": sổ chờ chọn nay là TUAN KIET, "đúng" mở sổ đó."""
+        for calls in ((), (("tim_khach", {"ten": "Tuấn Kiệt"}),)):
+            for body, ident in (("Có phải sổ TUAN KIET không?", 9), ("Sổ nào ạ?", None), ("KIET (Chuối) hay KIET (Dừa)?", None)):
+                with self.subTest(calls=calls, body=body):
+                    _ids, _replies, held = self.opened("tháng trước thì sao", *calls)
+                    said = held.gate.offer(body, held.results)
+                    history = (FIRST, ASKED, ("tháng trước thì sao", f"{body}\n{said}"))
+                    self.assertEqual(self.opened("đúng", debt(9), debt(7), debt(8), history=history)[0], [9] if ident else [7, 8])
+
+    def test_a_customer_typed_in_a_turn_that_failed_is_still_the_one_asked(self):
+        """Đang chờ chọn sổ KIET, hỏi sang Lan nhưng lượt đó hỏng, gõ "thử lại": Lan mở được. Khách model tự tìm thì không."""
+        lan, old = ("tim_khach", {"ten": "Lan"}), ("tim_khach", {"ten": "Tuấn Kiệt"})
+        failed = (FIRST, ASKED, ("Lan nợ bao nhiêu", ""))
+        for question in ("thử lại", "tháng 11 thôi"):
+            with self.subTest(question=question):
+                self.assertEqual(self.opened(question, lan, debt(6), history=failed)[0], [6])
+                self.assertEqual(self.opened(question, old, debt(9), history=failed)[0], [])
+                self.assertEqual(self.opened(question, lan, debt(6), history=(FIRST, ("Lan nợ bao nhiêu", ""), ASKED))[0], [])   # lượt hỏng trước lúc hỏi lại
+        group = (("[An] " + ASKED[0], ASKED[1]), ("[Bình] Lan nợ bao nhiêu", ""), ("[An] nợ bao nhiêu", ""))
+        self.assertEqual(self.opened("thử lại", lan, debt(6), history=group, asker="An")[0], [])   # Bình gõ, không phải An
+
     def test_all_of_them_is_not_the_road_book(self):
         """ "toàn bộ" là cả hai sổ, không phải hàng đi bộ."""
         roads = self.offered((7, "KIET (cảng)", "Chuối", "CANG"), (8, "KIET (bộ)", "Chuối", "BO"))

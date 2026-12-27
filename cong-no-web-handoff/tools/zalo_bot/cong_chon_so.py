@@ -36,6 +36,7 @@ class BookGate:
         self.own = cho_chon.own(self.history, asker)   # trong nhóm: "đúng" là đáp câu bot hỏi chính người đó
         self.choices = None if ten_khach.asks_many(question) else cho_chon.waiting(history, asker)   # bot đang chờ chọn trong các sổ này; None là không hỏi lại
         self._offered = cho_chon.picked(self.choices or [], question)
+        self._typed = [question, *cho_chon.unanswered(history, asker)]   # câu này, và các câu vừa hỏng mà "thử lại" hỏi lại
         self._agreed: set[int] = set()
         self.asking: list[dict] = []   # các sổ `tim_khach` của câu này đưa ra để hỏi lại
         self.question = tools.fold(question)
@@ -125,12 +126,15 @@ class BookGate:
         """Bot vừa hỏi sổ nào (`cho_chon`): chỉ sổ trong các sổ vừa đưa ra hợp với chữ vừa gõ, sổ người hỏi vừa gõ mã hay số cont, vừa đáp "đúng", hay vừa gõ tên
         ngay trong câu này. Mã sổ của khách hỏi trước đó còn trong ngữ cảnh thì không."""
         return (self._typed_id(ident) or ident in self._agreed or ident in self._offered
-                or any(ident == book and ten_khach.said(name, self.raw) for name, book in self._sure))
+                or any(ident == book and ten_khach.said(name, text) for name, book in self._sure for text in self._typed))
 
     def offer(self, body: str, results: list[dict]) -> str:
         """Dòng lưu cùng lượt khi câu trả lời hỏi lại sổ nào (`cho_chon.asked`); hỏi lại lần nữa mà không tìm lại thì vẫn là các sổ lần trước."""
         done = {result["khach_id"] for result in results if type(result.get("khach_id")) is int and self._chosen(result["khach_id"])}
         rows = self.asking or [{"khach_id": item.ident, "ten": item.name, "mat_hang": item.goods, "van_chuyen": item.mode} for item in self.choices or () if item.name]
+        if not self.asking and self.choices is not None:   # "Có phải TUAN KIET không?" khi đang chờ chọn sổ KIET: nay chờ sổ vừa nêu
+            known = {row["khach_id"]: row for row in cho_chon.spoken(self.history) if row["khach_id"] not in {kept["khach_id"] for kept in rows}}
+            rows += list(known.values()) if cho_chon.asked(body, list(known.values()), lost=False, answered=True) else []
         return cho_chon.asked(body, [row for row in rows if row["khach_id"] not in done], lost=self.shut, answered=bool(done))
 
     def _chosen(self, ident: object) -> bool:
