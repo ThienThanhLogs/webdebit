@@ -84,6 +84,10 @@ class BookGate:
             self.found.append((self.name, rows[0]["khach_id"]))
             return
         self.unsure = True
+        # Sổ người hỏi vừa chọn giải quyết luôn tên dẫn tới nó (gõ sai tên vẫn đọc được sổ đã chọn). Một lần chọn chỉ cho tên tìm đầu tiên.
+        mine = None if self.found else next((ident for ident in ids if self._was_picked(ident)), None)
+        if mine is not None:
+            self.found.append((self.name, mine))
         known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
         if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
@@ -94,7 +98,7 @@ class BookGate:
 
     def choices(self, called: list[tuple[str, dict]]) -> tuple[str, list[dict], int] | None:
         """Các sổ để máy đưa danh sách (`chon_danh_sach`): model chỉ tìm khách (`called`), chưa đọc số nào, và còn sổ chưa được mở."""
-        if self.offer is None or any(made not in ("tim_khach", "khoang_thoi_gian") for made, _given in called):
+        if self.offer is None or not self.offer[0] or any(made not in ("tim_khach", "khoang_thoi_gian") for made, _given in called):
             return None
         return self.offer if any(not self._chosen(row["khach_id"]) for row in self.offer[1]) else None
 
@@ -111,6 +115,10 @@ class BookGate:
     def _typed_id(self, ident: object) -> bool:
         """ "sổ 7", "so 7", không phải "phiếu số 7"."""
         return type(ident) is int and re.search(rf"\bs[ổo]\s+(?:m[ãa]\s+)?{ident}(?!\d)", unicodedata.normalize("NFC", self.raw.lower())) is not None
+
+    def _was_picked(self, ident: int) -> bool:
+        """Câu kết bằng "(sổ N)": người hỏi vừa chọn sổ đó trong danh sách đánh số (`chon_danh_sach`), hay bằng "@" ở cuối câu trên web."""
+        return re.search(rf"\(s[ổo] {ident}\)\s*$", unicodedata.normalize("NFC", self.raw.lower())) is not None
 
     def blocks(self, name: str, args: object) -> bool:
         ident = args.get("khach_id") if isinstance(args, dict) else None

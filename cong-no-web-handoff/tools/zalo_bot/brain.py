@@ -220,7 +220,7 @@ class Service:
             user = outcome.ask
             if event.kind == "image" and anh_zalo.join(self, event, outcome.question):
                 return []   # ảnh kế trong loạt đang gom: không báo gõ thêm
-            if outcome.check and event.kind != "image":
+            if outcome.check and event.kind != "image" and not chon_danh_sach.waiting(self, user, event):
                 self._spawn(loc_nhom.run(self, user, event, outcome.question or ""))   # tin nhóm không gọi bot: lọc trước
                 return []
             commands = self.ask(user, event, outcome.question, outcome.commands, now, check=outcome.check)
@@ -351,7 +351,7 @@ class Service:
         if extra and result.outcome == "answered":
             text = "\n\n".join([text, *notes, doc_anh.NOTE])   # số đọc từ ảnh là máy đọc: nhắc đối chiếu
         silent = msg.group and result.outcome in FIXED_OUTCOMES and not self.brain.fixed_ok(msg, now)   # nhóm: câu hết hạn mức, lỗi, quá giờ 10 phút một lần
-        commands, complete = ([], True) if silent else self.brain.reply(msg, text, now)
+        commands, complete = ([], True) if silent else self.brain.reply(dataclasses.replace(msg, text=question) if listed == "chon" else msg, text, now)   # "chính xác" ở câu đầu vẫn tính
         await self.send(commands)
         self.counters.add(result.outcome, now)
         if answerer is self.hermes:

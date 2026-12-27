@@ -1,9 +1,11 @@
-"""Tên khách khớp nhiều sổ: máy đưa danh sách đánh số và tự đọc câu chọn, model không dính vào (thẻ v410; người dùng chọn bản phác "Numbered list", 27/12/2026). Chỉ kênh Zalo, WeChat.
+"""Tên khách khớp nhiều sổ: máy đưa danh sách đánh số và tự đọc số người hỏi gõ, model không dính vào (thẻ v410; người dùng chọn bản phác "Numbered list",
+27/12/2026). Chỉ kênh Zalo, WeChat.
 
 Trước đây model viết câu "sổ nào?" và tự hiểu câu đáp, nên đáp "chuối" có lúc đọc nợ của khách hỏi trước đó. Nay:
-- Câu chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào (`BookGate.choices`): câu của model bị thay bằng danh sách, ngữ cảnh trước đó bỏ, nên không còn mã sổ của khách cũ.
-- Câu kế của chính người đó là một số, hay chữ khớp đúng một dòng: hỏi lại nguyên câu trước kèm "(sổ N)": bot tra sẵn sổ đó trước khi gọi model (`tra_truoc`), cổng nhận mã người hỏi chọn như cũ.
-- Câu khác: là câu mới, ngữ cảnh chỉ còn lượt hỏi sổ nào.
+- Câu chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào (`BookGate.choices`): câu của model bị thay bằng danh sách.
+- Câu kế của chính người đó là một số: hỏi lại nguyên câu trước kèm "(sổ N)": bot tra sẵn sổ đó trước khi gọi model (`tra_truoc`).
+- Máy chỉ tự làm theo số. Chữ ("chuối", "bỏ", tên khách) không bao giờ tự mở sổ: là câu mới cho model, ngữ cảnh chỉ còn lượt hỏi sổ nào.
+- Còn tên khách chưa rõ thì mã sổ trong các lượt trước của người hỏi bị xóa (giữ tên, tháng, câu hỏi): model không còn mã của khách cũ để mượn.
 """
 
 from __future__ import annotations
@@ -21,16 +23,18 @@ if TYPE_CHECKING:
 KEEP_SECONDS = 7200   # bằng tuổi ngữ cảnh: quá đó thì "1" không còn là chọn
 SURE_KINDS = {"exact", "full", "ma_so"}
 TRANSPORT = {"BO": "đường bộ", "CANG": "cảng"}
-NUMBER = re.compile(r"(?:(?:số|so|cái|cai|thứ|thu|chọn|chon)\s+)*(\d{1,2})(?:\s+(?:nhé|nhe|nha|ạ|a|đi|di))?[\s.!?]*")
-FILLER = frozenset(["so", "cai", "con", "chon", "lay", "cua", "ben", "nhe", "nha", "a", "di", "em", "anh", "chi", "oi", "la", "roi", "xem", "hang", "duong"])
+# "sổ 2" sau danh sách đánh số là dòng 2, không phải sổ mã 2. Số lớn hơn số dòng thì là câu mới (người hỏi gõ mã sổ).
+NUMBER = re.compile(r"(?:(?:số|so|sổ|cái|cai|thứ|thu|chọn|chon)\s+)*(\d{1,2})(?:\s+(?:nhé|nhe|nha|ạ|a|đi|di))?[\s.!?]*")
+BOOK_ID = re.compile(r"\s*\((?:s[ổo]|m[ãa])\s+\d+\)|\bs[ổo]\s+(?:m[ãa]\s+)?\d+(?!\d)", re.IGNORECASE)
 
 
 @dataclasses.dataclass(frozen=True)
 class Pending:
     at: float
-    question: str                          # câu đang chờ chọn sổ
-    turn: tuple[str, str]                  # lượt hỏi sổ nào, ngữ cảnh duy nhất của câu kế
-    books: tuple[tuple[int, str], ...]     # (mã sổ, dòng đã hiện), đúng thứ tự đánh số
+    msg_id: str                 # tin câu hỏi mà danh sách trả lời, để biết tin trích có phải danh sách này không
+    question: str               # câu đang chờ chọn sổ
+    turn: tuple[str, str]       # lượt hỏi sổ nào
+    books: tuple[int, ...]      # mã sổ, đúng thứ tự đánh số
 
 
 def line_of(row: dict) -> str:
@@ -42,28 +46,24 @@ def line_of(row: dict) -> str:
 
 
 def listing(typed: str, rows: list[dict], hidden: int) -> str:
-    quoted = f' "{typed}"' if typed else ""
     near = not any(row.get("kieu_khop") in SURE_KINDS for row in rows)
-    head = f"Không thấy đúng tên{quoted}. Gần giống:" if near else f"Tên{quoted} khớp {len(rows) + hidden} sổ. Sổ nào?"
+    head = f'Không thấy đúng tên "{typed}". Gần giống:' if near else f'Tên "{typed}" khớp {len(rows) + hidden} sổ. Sổ nào?'
+    lines = [line_of(row) for row in rows]
+    lines = [f"{line} (mã {row['khach_id']})" if lines.count(line) > 1 else line for line, row in zip(lines, rows, strict=True)]
     more = [f"Còn {hidden} sổ nữa: gõ tên đầy đủ hơn."] if hidden else []
-    return "\n".join([head, *(f"{number}. {line_of(row)}" for number, row in enumerate(rows, 1)), *more, "Gõ số để chọn."])
+    ending = "Đúng thì gõ 1." if len(rows) == 1 else "Gõ số để chọn."
+    return "\n".join([head, *(f"{number}. {line}" for number, line in enumerate(lines, 1)), *more, ending])
 
 
-def picked(reply: str, books: tuple[tuple[int, str], ...]) -> int | None:
-    """Mã sổ câu đáp chọn: số thứ tự, hay chữ khớp đúng một dòng ("chuối"). Không chắc thì None, coi như câu mới."""
+def picked(reply: str, books: tuple[int, ...]) -> int | None:
+    """Mã sổ câu đáp chọn bằng số thứ tự; câu khác thì None, coi như câu mới."""
     number = NUMBER.fullmatch(unicodedata.normalize("NFC", str(reply).strip().lower()))
-    if number is not None:
-        return books[int(number[1]) - 1][0] if 0 < int(number[1]) <= len(books) else None
-    words = set(chon_so.tokens(reply))
-    yes, aside = (set(chon_so.tokens(" ".join(some))) for some in (chon_so.YES, chon_so.ASIDE))
-    if len(books) == 1 and words & yes and words <= yes | aside:   # "đúng rồi" cho danh sách một dòng
-        return books[0][0]
-    shown = [(ident, set(chon_so.tokens(line, label=True))) for ident, line in books]
-    words -= FILLER - set().union(*(line for _ident, line in shown))
-    if not words:
-        return None
-    fits = [ident for ident, line in shown if line == words] or [ident for ident, line in shown if words <= line]
-    return fits[0] if len(fits) == 1 else None
+    return books[int(number[1]) - 1] if number is not None and 0 < int(number[1]) <= len(books) else None
+
+
+def bare(text: str) -> str:
+    """Chữ của một lượt trước, bỏ mã sổ."""
+    return BOOK_ID.sub("", text)
 
 
 def _keys(user: config.User, msg: protocol.Message) -> tuple[str, str]:
@@ -77,31 +77,50 @@ def forget(service: brain.Service, user: config.User) -> None:
     service._lists.pop(user.zalo_id, None)
 
 
+def waiting(service: brain.Service, user: config.User, msg: protocol.Message) -> bool:
+    """Tin này là số người đó đang chọn trong danh sách của mình: trả lời luôn, nhóm không qua bộ lọc (bộ lọc dễ coi "1" là chuyện phiếm)."""
+    chat, asker = _keys(user, msg)
+    pending = service._lists.get(chat, {}).get(asker)
+    return pending is not None and service.clock() - pending.at <= KEEP_SECONDS and picked(msg.text or "", pending.books) is not None
+
+
 def take(service: brain.Service, user: config.User, msg: protocol.Message, question: str, history: list, now: float, *, skip: bool) -> tuple[str, list, str]:
     """Trước khi gọi model: người này đang chờ chọn thì đọc câu đáp → (câu hỏi, ngữ cảnh, nhãn nhật ký "chon" | "bo" | "").
-    `skip`: lượt có ảnh, không đọc câu đáp."""
+    Danh sách chỉ dùng cho tin ngay sau nó, kể cả tin ảnh (`skip`: không đọc câu đáp)."""
     chat, asker = _keys(user, msg)
-    pending = None if skip else service._lists.get(chat, {}).pop(asker, None)
-    if pending is None or now - pending.at > KEEP_SECONDS:
+    held = service._lists.get(chat, {}).get(asker)
+    if held is not None and msg.ts_ms / 1000 < held.at:
+        return question, history, ""   # gõ trước khi danh sách này hiện ra: không phải chọn từ nó, danh sách giữ cho tin kế
+    pending = service._lists.get(chat, {}).pop(asker, None)
+    if pending is None or skip or now - pending.at > KEEP_SECONDS:
         return question, history, ""
+    quoted = msg.quote.msg_id if msg.quote is not None else None
+    if msg.quote is not None and (quoted is None or service.brain.memory.bot_asks.get(quoted) != pending.msg_id):
+        return question, history, "bo"   # đang hỏi tiếp một tin khác: ngữ cảnh giữ như thường
     ident = picked(msg.text or "", pending.books)
     if ident is None:
         return question, [pending.turn], "bo"
-    return f"{pending.question} (sổ {ident})", [pending.turn], "chon"   # đúng dạng "(sổ N)": `tra_truoc` tra sẵn sổ đó trước khi gọi model
+    # Đúng dạng "(sổ N)" ở cuối câu: `tra_truoc` tra sẵn sổ đó, cổng coi tên dẫn tới nó là đã rõ. Ngữ cảnh giữ lại để câu "còn Kiệt thì sao" còn nghĩa.
+    return f"{pending.question} (sổ {ident})", [(bare(asked), bare(said)) for asked, said in history], "chon"
 
 
 def offer(service: brain.Service, user: config.User, msg: protocol.Message, who: str | None, question: str, result: model.Answer, now: float, *,
           tag: str, skip: bool) -> tuple[model.Answer, str]:
     """Sau khi model trả lời: câu chỉ hỏi lại sổ nào thì thay bằng danh sách của máy → (câu trả lời, nhãn nhật ký; "hoi" là vừa đưa danh sách).
-    `tag`: nhãn `take` trả; vừa chọn xong ("chon") thì không đưa danh sách lần nữa."""
+    `tag`: nhãn `take` trả. Lượt vừa chọn đã có số tra sẵn nên `choices` không đưa danh sách lần nữa."""
     chat, asker = _keys(user, msg)
-    gate = None if skip or tag == "chon" or result.outcome not in ("answered", "not_sure") else result.cong
-    found = gate.choices(result.recipe[result.reused + result.prefetched:]) if gate is not None else None
+    gate = None if skip else result.cong
+    if gate is not None and gate.shut and chat in service._history:
+        # Nhóm: chỉ lượt của chính người hỏi; ngữ cảnh của người khác giữ nguyên.
+        service._history[chat] = [turn if who and not turn[1].startswith(f"[{who}] ") else (turn[0], bare(turn[1]), bare(turn[2]), *turn[3:])
+                                  for turn in service._history[chat]]
+    if gate is None or result.outcome not in ("answered", "not_sure"):
+        return result, tag
+    found = gate.choices(result.recipe[result.reused:])
     if found is None:
         return result, tag
     typed, rows, hidden = found
     text = listing(typed, rows, hidden)
-    service._history.pop(chat, None)   # mã sổ của khách hỏi trước không còn để mượn
-    books = tuple((row["khach_id"], line_of(row)) for row in rows)
-    service._lists.setdefault(chat, {})[asker] = Pending(now, question, (f"[{who}] {question}" if who else question, text), books)
+    asked = bare(f"[{who}] {question}" if who else question)
+    service._lists.setdefault(chat, {})[asker] = Pending(now, msg.msg_id, question, (asked, text), tuple(row["khach_id"] for row in rows))
     return dataclasses.replace(result, text=text, body=text, footer="", outcome="answered", bang=None), "hoi"
