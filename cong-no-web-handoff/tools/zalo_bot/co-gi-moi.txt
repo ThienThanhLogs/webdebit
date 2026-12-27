@@ -1,6 +1,19 @@
 Có gì mới
 27/12/2026
 
+BOT CÔNG NỢ
+
+Danh sách khách nợ bằng ảnh
+Gửi bảng có tổng nợ từng khách. Ví dụ: khách nào trễ từ 3 tháng.
+
+Xác nhận đúng sổ
+Hỏi lại khi tên khớp nhiều sổ hoặc chưa rõ khách nào.
+
+Báo sai
+Nhắn "sai" kèm lý do ngay sau câu trả lời.
+
+WEB
+
 Chỉnh sửa phiếu thu
 Sửa mọi thông tin của phiếu đã lưu, kể cả số tiền. Chọn ⋯ > Chỉnh sửa.
 

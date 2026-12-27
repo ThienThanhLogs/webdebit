@@ -22,7 +22,7 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 11. **Tin "Có gì mới"** (27/12/2026). Có bản tin mới thì mỗi người nhận một lần, thành tin riêng ngay sau câu trả lời kế tiếp của bot. Chỉ WeChat, chỉ chat riêng.
     - Không gửi đồng loạt lúc lên bản mới: WeChat chỉ cho bot nhắn người vừa nhắn nó. Ai không hỏi bot thì không thấy bản tin.
     - Văn phong ghi chú phát hành của sản phẩm: tên tính năng một dòng, dưới là một, hai câu ngắn bắt đầu bằng động từ và chỗ bấm. Không xưng hô, không chào. Lỗi nhỏ gộp vào một mục "Sửa lỗi"; lỗi có thể đã cho người dùng thấy số sai thì ghi riêng, kèm điều cần xem lại.
-    - Chỉ ghi điều người dùng thấy được, tối đa bốn mục, khoảng một tuần một lần; không tên khách, số tiền. Người dùng duyệt chữ từng bản trước khi gửi.
+    - Hai phần BOT CÔNG NỢ và WEB, tên phần viết hoa vì WeChat không có chữ đậm; phần nào không có gì mới thì bỏ. Chỉ ghi điều người dùng thấy được, mỗi phần tối đa ba tính năng, khoảng một tuần một lần; không tên khách, số tiền. Người dùng duyệt chữ từng bản trước khi gửi.
     - Cách chạy và cách ra bản mới: [spec](../../specs/bot-wechat.md#tin-có-gì-mới).
 
 ## Rủi ro đã nêu
@@ -49,7 +49,7 @@ Mục 9: 25/12/2026, chat. Người dùng nói người dùng hỏi trên WeChat
 
 Mục 10: cùng ngày, người dùng xem trang và nói "ai dc dùng thì đưa vào quản trị, rồi phần onboard người dùng thì làm chuyên nghiệp hơn, UI đẹp hơn, wording lại luôn". Claude đưa hai bản phác: A cả ba bước trong một khung, mã QR bên phải; B mỗi lúc một bước; danh sách ai được dùng là một cột ở trang Người dùng trong cả hai. Người dùng chọn B ("One step at a time"). Đặt danh sách thành cột thay vì một thẻ Quản trị riêng, hai câu cảnh báo giữ lại và tên trang là cách làm do Claude đặt, là ĐỀ XUẤT.
 
-Mục 11: 27/12/2026, chat. Người dùng nêu ý tưởng: mỗi lần cập nhật thì gửi người dùng bot một tin như phần "có gì mới" trên App Store. Claude đưa hai cách gửi (A sau câu trả lời kế tiếp, B 8:00 cho người còn trong hạn nhắn), đề xuất A. Người dùng chê hai bản chữ đầu ("con guong gao, AI qua", rồi "kieu van phong chuyen nghiep giong nguoi ta ghi tren may san pham chuyen nghiep"); xem bản thứ ba, kèm câu sẽ làm theo cách A và duyệt chữ từng bản, thì trả lời "Build it". Giữ bản tin 30 ngày, chỉ gửi bản mới nhất và chỉ gửi lại khi chắc chắn chưa gửi là cách làm do Claude đặt, là ĐỀ XUẤT.
+Mục 11: 27/12/2026, chat. Người dùng nêu ý tưởng: mỗi lần cập nhật thì gửi người dùng bot một tin như phần "có gì mới" trên App Store. Claude đưa hai cách gửi (A sau câu trả lời kế tiếp, B 8:00 cho người còn trong hạn nhắn), đề xuất A. Người dùng chê hai bản chữ đầu ("con guong gao, AI qua", rồi "kieu van phong chuyen nghiep giong nguoi ta ghi tren may san pham chuyen nghiep"); xem bản thứ ba, kèm câu sẽ làm theo cách A và duyệt chữ từng bản, thì trả lời "Build it". Xem bản đã code, người dùng thêm "may cai update cua phat trien bot nua", nên có phần BOT CÔNG NỢ. Giữ bản tin 30 ngày, chỉ gửi bản mới nhất và chỉ gửi lại khi chắc chắn chưa gửi là cách làm do Claude đặt, là ĐỀ XUẤT.
 
 ## Hiệu lực và giới hạn
 
