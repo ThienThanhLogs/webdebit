@@ -10,7 +10,7 @@ File booking chỉ cho biết trạng thái hôm nay; bản chụp 15 phút trê
 
 ## Đầu ra
 
-Mỗi ngày (giờ VN) một file `giu-nha/YYYY-MM-DD.json.gz` trong thư mục trạng thái trên `hao`, ngoài Git, mode 600: ngày, giờ đọc, tab thiếu cột, và mỗi dòng có số container hoặc booking gồm tab, số dòng, số container, booking, tàu, ngày đóng, ETD, ETA, chữ gốc của cột `HOLD - NHẢ`, dòng có bị gạch không.
+Mỗi ngày (giờ VN) một file `giu-nha/YYYY-MM-DD.json.gz` trong thư mục trạng thái trên `hao`, ngoài Git, mode 600: ngày, giờ đọc, tab thiếu cột, và mỗi dòng có số container hoặc booking gồm tab, số dòng, số container, booking, tàu, ngày đóng, ETD và ETA máy đọc được, chữ gốc của ba ô ETD, ETA, `HOLD - NHẢ`, dòng có bị gạch không.
 
 ## Hành vi và bất biến
 
@@ -18,8 +18,9 @@ Mỗi ngày (giờ VN) một file `giu-nha/YYYY-MM-DD.json.gz` trong thư mục 
 - Lưu chữ gốc, không lưu kết luận. Nghĩa người dùng đã xác nhận 27/12/2026: `HOLD - NHẢ` là đã giữ rồi nhả, `HOLD PHY + CO` nền đỏ là đang giữ. Bước đọc sau mới áp nghĩa này.
 - Ô trống là `""`; tab không có cột là `null`. Hai thứ khác nhau: một bên là không ai ghi, một bên là không biết.
 - Không lưu tên khách và giá: nối lại với sổ bằng số container và ngày đóng.
-- Chạy lại trong ngày thì thay file của ngày đó. Đọc lỗi hay không có dòng nào thì không ghi, file cũ giữ nguyên.
-- Lỗi thì máy canh báo nhóm sao lưu: quá 26 giờ không có file mới, file hỏng, hoặc tab thiếu cột. Chưa cài thì im.
+- ETA máy đọc được có thể trống dù ô có chữ (gõ sai dạng, tàu dời quá xa ngày đóng), nên luôn lưu kèm chữ gốc.
+- Chạy 21:30, 22:30 và 23:30; lượt sau thay file của ngày đó, lượt lỗi thì còn file của lượt trước. Đọc lỗi hay không có dòng nào thì không ghi, file cũ giữ nguyên.
+- Lỗi thì máy canh báo nhóm riêng `giunha` (chưa có check riêng thì đi chung check sao lưu): quá 26 giờ không có file mới, file hỏng, hoặc tab thiếu cột. Chưa cài thì im.
 
 ## Giới hạn
 
@@ -27,7 +28,7 @@ Mỗi ngày (giờ VN) một file `giu-nha/YYYY-MM-DD.json.gz` trong thư mục 
 - Chỉ lưu chữ, không lưu màu nền: đổi màu mà không đổi chữ thì không thấy.
 - Ô gộp dọc trong cột giữ, nhả chỉ có chữ ở dòng đầu, các dòng dưới thành trống. Đo 27/12/2026: cả file có 2 ô gộp như vậy.
 - Lịch sử bắt đầu từ ngày bật, không có phần trước đó. Chuyến bộ không có ETA nên không lưu.
-- Dung lượng đo 27/12/2026: khoảng 100 KB một ngày, tăng dần khi thêm tab tháng; một năm cỡ 40 MB và nằm trong mỗi gói sao lưu cấu hình (hôm nay 6,5 MB).
+- Dung lượng đo 27/12/2026: khoảng 110 KB một ngày, tăng dần khi thêm tab tháng; một năm cỡ 40 MB và nằm trong mỗi gói sao lưu cấu hình (hôm nay 6,5 MB).
 
 ## Tiêu chí nghiệm thu
 

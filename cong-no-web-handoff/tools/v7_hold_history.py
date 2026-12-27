@@ -7,7 +7,10 @@ File booking chỉ có trạng thái hôm nay và bản chụp 15 phút bị ghi
 lần. Mỗi ngày (giờ VN) một file `YYYY-MM-DD.json.gz`; chạy lại trong ngày thì thay file của ngày đó, file ngày khác không đụng tới.
 
 Chỉ đọc Google Sheets, không mở DB, không suy ra đang giữ hay đã nhả: lưu chữ người ta gõ, nghĩa để bước đọc sau quyết.
-- `hold` là chữ gốc của ô; "" là ô trống, null là tab không có cột (không biết). `eta`, `etd` cũng vậy.
+- `hold`, `eta_raw`, `etd_raw` là chữ của chính ô đó; "" là ô trống, null là tab không có cột (không biết).
+- `eta`, `etd` là ngày máy đọc được, lấy theo nhóm cùng tàu như bản chụp (`follow_ship`); "" có thể là chữ không đọc ra ngày hay tàu dời
+  quá xa ngày đóng, nên phải xem cùng hai cột chữ gốc.
+- Chạy ba lượt mỗi tối: lượt cuối lỗi thì còn file của lượt trước.
 - Tab thiếu cột thì vẫn lưu phần đọc được, ghi vào `missing` và thoát mã 1; máy canh đọc `missing` để báo.
 - Không đọc được file, hay không có dòng nào, thì không ghi gì và thoát mã 1.
 File có số container: ngoài Git, mode 600; không có tên khách, không có giá. Stdout chỉ có số đếm.
@@ -44,7 +47,10 @@ def tab_rows(tab: str, grid: list[list[str]], struck: list[int]) -> tuple[list[d
         return [], []
     header = [booking.header_name(cell) for cell in grid[0]]
     missing = [name for name in (HOLD_HEADER, "ETD", "ETA") if name not in header]
-    hold = header.index(HOLD_HEADER) if HOLD_HEADER in header else None
+
+    def typed(line: int, name: str) -> str | None:
+        return None if name in missing else booking.cell_text(booking._cell(grid, line - 1, header.index(name)))
+
     rows = []
     for row in parsed:
         if not (row["container"] or row["booking"]):
@@ -53,7 +59,7 @@ def tab_rows(tab: str, grid: list[list[str]], struck: list[int]) -> tuple[list[d
         rows.append({
             "tab": tab.strip(), "line": line, **{field: row[field] for field in COPIED}, "date": row["event_date"],
             "etd": None if "ETD" in missing else row["etd"], "eta": None if "ETA" in missing else row["eta"],
-            "hold": None if hold is None else booking.cell_text(booking._cell(grid, line - 1, hold)),
+            "etd_raw": typed(line, "ETD"), "eta_raw": typed(line, "ETA"), "hold": typed(line, HOLD_HEADER),
             "struck": bool(row.get("struck")),
         })
     return rows, missing

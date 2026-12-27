@@ -2394,14 +2394,14 @@ ReadWritePaths=/var/lib/webdebit-sheet-sync
 TimeoutStartSec=300
 ```
 
-   Chép drop-in `50-hardening.conf` của `webdebit-ps-snapshot.service.d` sang `webdebit-hold-history.service.d`. `/etc/systemd/system/webdebit-hold-history.timer` (trước gói sao lưu cấu hình 02:50):
+   Chép drop-in `50-hardening.conf` của `webdebit-ps-snapshot.service.d` sang `webdebit-hold-history.service.d`. `/etc/systemd/system/webdebit-hold-history.timer` (ba lượt mỗi tối, lượt sau thay file lượt trước, nên một lượt lỗi không mất ngày; trước gói sao lưu cấu hình 02:50):
 
 ```ini
 [Unit]
 Description=V7 luu ETA va giu, nha moi dem
 
 [Timer]
-OnCalendar=*-*-* 23:30:00 Asia/Ho_Chi_Minh
+OnCalendar=*-*-* 21..23:30:00 Asia/Ho_Chi_Minh
 Persistent=true
 
 [Install]
@@ -2410,8 +2410,9 @@ WantedBy=timers.target
 
 2. **Bật:** `systemd-analyze verify` hai file, `daemon-reload`, `systemctl start webdebit-hold-history.service`; journal có một dòng số đếm với `tabs_missing_columns` bằng 0. Rồi `systemctl enable --now webdebit-hold-history.timer`.
 3. **Sao lưu:** gói cấu hình chạy từ bản ghim tay `/opt/webdebit-backup`, `Deploy hao` không cập nhật: chép `v7_backup.py` mới sang đó, không thì lịch sử không vào gói. Chạy `v7-backup-config.service` một lượt, `missing` không có dòng `giu-nha`.
-4. **Ghi trạng thái:** đổi `status` của job `luu-giu-nha` trong `web/v7_jobs.json` thành `on`, bỏ `reason`, chạy `tools/v7_jobs.py render`.
-5. **Tắt:** `systemctl disable --now webdebit-hold-history.timer`, rồi đổi tên thư mục `giu-nha` (ví dụ `giu-nha-dung`): còn thư mục tên cũ thì máy canh báo quá 26 giờ. Không xóa: file cũ không lấy lại được.
+4. **Cảnh báo:** tạo check riêng trên healthchecks.io, đặt `WEBDEBIT_ALERT_PING_URL_GIUNHA` trong `/etc/webdebit/alert.env`. Chưa đặt thì đi chung check sao lưu: một tab thiếu cột làm check đó đỏ kéo dài và che lỗi sao lưu thật.
+5. **Ghi trạng thái:** đổi `status` của job `luu-giu-nha` trong `web/v7_jobs.json` thành `on`, bỏ `reason`, chạy `tools/v7_jobs.py render`.
+6. **Tắt:** `systemctl disable --now webdebit-hold-history.timer`, rồi đổi tên thư mục `giu-nha` thành `giu-nha-dung`: còn thư mục tên cũ thì máy canh báo quá 26 giờ; tên mới vẫn phải bắt đầu bằng `giu-nha` để còn trong gói sao lưu. Không xóa: file cũ không lấy lại được.
 
 ## Log sửa Sheet (SHEET-LOG-01)
 

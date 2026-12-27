@@ -39,7 +39,7 @@
      "ref": "webdebit-company-info", "every": "mỗi giờ :20, hoặc khi bấm", "late_after": 7200, "writes_money": false, "alert": "khong", "alert_when": "chỉ chữ trên trang",
      "stop": "`systemctl disable --now webdebit-company-info.timer`", "status": "on"},
     {"id": "luu-giu-nha", "name": "Lưu ETA và giữ, nhả", "does": "lưu ETA và chữ cột giữ, nhả của file booking, mỗi ngày một file", "note": "[spec](../specs/luu-giu-nha-moi-dem.md)",
-     "machine": "hao", "kind": "systemd-timer", "ref": "webdebit-hold-history", "every": "mỗi đêm 23:30", "late_after": 93600, "writes_money": false,
+     "machine": "hao", "kind": "systemd-timer", "ref": "webdebit-hold-history", "every": "mỗi tối 21:30, 22:30, 23:30", "late_after": 93600, "writes_money": false,
      "alert": "sao-luu", "alert_when": "quá 26 giờ không có file mới; tab thiếu cột", "stop": "`systemctl disable --now webdebit-hold-history.timer`",
      "code": {"repo": "webdebit", "path": "/srv/v7/auto-releases/current", "pin": "deploy-hao"}, "status": "off", "reason": "chưa cài, chờ người dùng cho bật"},
     {"id": "giu-mo-thang", "name": "Giữ tháng 11 mở", "does": "mở lại tháng 11 ở sổ còn chuyến chưa giá", "note": "[`WEB-CHINH-01`](decisions/web-chinh-01.md), [nhật ký](deploys/2026-11-25-giu-mo-thang-11.md)",

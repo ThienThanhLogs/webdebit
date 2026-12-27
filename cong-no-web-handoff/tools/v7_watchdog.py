@@ -57,7 +57,7 @@ SNAPSHOT_DIR = "/var/lib/webdebit-sheet-sync"
 SNAPSHOTS = ("snapshot.json", "road.json", "ps.json")
 SNAPSHOT_MAX_MINUTES = 60   # runner 15 phút một lần, lỗi lẻ tự lành ở lượt sau (audit DevOps #14: 5 lần trong 2 ngày)
 HOLD_HISTORY = "giu-nha"        # mỗi đêm một file ETA và chữ giữ, nhả (CRD-001, tools/v7_hold_history.py)
-HOLD_HISTORY_MAX_HOURS = 26     # chạy 23:30 mỗi ngày; lỡ một đêm là mất hẳn ngày đó
+HOLD_HISTORY_MAX_HOURS = 26     # chạy ba lượt mỗi tối; lỡ cả ba là mất hẳn ngày đó
 SHEET_WATCH = "sheet-watch.json"   # trạng thái máy canh Sheet (CANH-SHEET-01)
 SHEET_WATCH_MAX_MINUTES = 10       # hỏi 30 giây một lần: lỗi mạng lẻ tự lành trong vài lượt
 # Nguồn chuyến: tab tháng mới chưa vào nguồn thì bản chụp vẫn mới mà không thêm chuyến. Đo 18/11/2026 từ 1/5/2026: cả hai nguồn chưa
@@ -105,6 +105,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
     # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
     "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
+    # Lưu ETA và giữ, nhả mỗi đêm (CRD-001): thiếu cột thì đỏ tới khi đối tác sửa file, nên có chỗ cho check riêng để khỏi che lỗi sao lưu.
+    "giunha": ("WEBDEBIT_ALERT_PING_URL_GIUNHA", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
     # Mọi job (JOB-01 phần 2, bổ sung 9/12/2026): máy PC im 7–20 giờ, job `alert: may-pc` trên PC tắt/lỗi/trễ, container Hermes
     # trên hao dừng. Check riêng theo JOB-01; chưa có thì về check chính.
     "maypc": ("WEBDEBIT_ALERT_PING_URL_MAYPC",),
@@ -711,7 +713,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("tien", "hộp việc", lambda: check_inbox(healthz)), ("tien", "timer", lambda: check_units(show, moment, MONEY_TIMERS)),
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("saoluu", "ổ cứng", lambda: disk(now)),
-        ("saoluu", "lưu giữ, nhả", lambda: check_hold_history(snapshots / HOLD_HISTORY, moment)),
+        ("giunha", "lưu giữ, nhả", lambda: check_hold_history(snapshots / HOLD_HISTORY, moment)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("banthu", "làm mới bản thử", lambda: staging(now)),

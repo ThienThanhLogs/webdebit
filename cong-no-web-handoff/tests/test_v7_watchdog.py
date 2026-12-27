@@ -889,7 +889,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS) - dog.OWN_CHECK_ONLY)
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "baohiem": "https://hc/main", "anhzalo": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main", "wechat": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "anhzalo": "https://hc/main", "banthu": "https://hc/main", "giunha": "https://hc/main", "maypc": "https://hc/main", "wechat": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
 
@@ -933,7 +933,7 @@ class RouteTests(unittest.TestCase):
 
 ENV_KEYS = ("WEBDEBIT_ALERT_PING_URL", "WEBDEBIT_ALERT_PING_URL_TIEN", "WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_SAOLUU",
             "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ANHZALO",
-            "WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_MAYPC", "WEBDEBIT_ALERT_PING_URL_WECHAT", "WEBDEBIT_ALERT_PING_URL_WECHAT_DEM")
+            "WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_GIUNHA", "WEBDEBIT_ALERT_PING_URL_MAYPC", "WEBDEBIT_ALERT_PING_URL_WECHAT", "WEBDEBIT_ALERT_PING_URL_WECHAT_DEM")
 GROUPED = [("tien", ["Web báo lỗi (503)."]), ("tien", []), ("saoluu", []), ("luoi", ["Lưới: 1 sổ lệch."]), ("zalo", [])]
 
 

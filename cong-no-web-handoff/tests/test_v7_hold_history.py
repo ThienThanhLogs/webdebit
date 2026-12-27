@@ -55,8 +55,17 @@ class HoldHistoryTests(unittest.TestCase):
     def test_a_missing_column_is_unknown_not_blank(self):
         header = [name for name in gia.NEW_HEADER if name not in ("HOLD - NHẢ", "ETA")]
         day = read({"THÁNG 11/2026": [gia.NEW_HEADER, line(container="FAKU1000001")], TAB: [header, line(header, container="FAKU1000002")]})
-        self.assertEqual([(row["hold"], row["eta"], row["etd"]) for row in day["rows"]], [("", "", ""), (None, None, "")])
+        self.assertEqual([(row["hold"], row["eta"], row["eta_raw"], row["etd_raw"]) for row in day["rows"]], [("", "", "", ""), (None, None, None, "")])
         self.assertEqual(day["missing"], {TAB: ["HOLD - NHẢ", "ETA"]})
+
+    def test_typed_eta_is_kept_when_the_machine_cannot_use_it(self):
+        ship = {"ship": "TAU THU 01N", "eta": gia.serial("2027-02-20")}
+        day = read({TAB: [gia.NEW_HEADER,
+                          line(container="FAKU1000001", etd=gia.serial("2027-02-01"), **ship),   # tàu dời quá 21 ngày sau ngày đóng
+                          line(container="FAKU1000002"),
+                          line(container="FAKU1000003", ship="TAU THU 02N", eta="chờ hãng báo")]})
+        self.assertEqual([(row["eta"], row["eta_raw"], row["etd_raw"]) for row in day["rows"]],
+                         [("2027-02-20", "20/02/2027", "01/02/2027"), ("", "", ""), ("", "chờ hãng báo", "")])
 
     def test_the_day_is_the_vietnam_day_and_an_empty_file_stops(self):
         tabs = {TAB: [gia.NEW_HEADER, line(container="FAKU1000001")]}
@@ -126,14 +135,17 @@ class HoldHistoryWatchTests(unittest.TestCase):
             os.utime(target, (LATE.timestamp() - 3600,) * 2)
             self.assertIn("không đọc được", self.check()[0])
 
-    def test_the_watchdog_runs_it_in_the_backup_group(self):
+    def test_the_watchdog_runs_it_in_its_own_group_that_falls_back_to_the_backup_check(self):
         self.save("2026-12-25", 48)
         names = ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")
         quiet = {name: lambda now: [] for name in ("safety", "offsite", "zalo", "zalo_bot", "disk", "restore", "wal", "insurance", "staging",
                                                    "all_jobs", "wechat", "wechat_daily", "photos")}
         self.enterContext(patch.multiple(dog, **{name: lambda *args, **more: [] for name in names}))
         groups = dog.collect_groups(LATE, healthz="", reconcile=self.root / "reconcile.json", snapshots=self.root.parent, **quiet)
-        self.assertEqual([(group, len(lines)) for group, lines in groups if any("giữ, nhả" in text for text in lines)], [("saoluu", 1)])
+        self.assertEqual([(group, len(lines)) for group, lines in groups if any("giữ, nhả" in text for text in lines)], [("giunha", 1)])
+        env = {"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_SAOLUU": "https://hc/saoluu"}
+        self.assertEqual(dog.ping_routes(env)[1]["giunha"], "https://hc/saoluu")
+        self.assertEqual(dog.ping_routes({**env, "WEBDEBIT_ALERT_PING_URL_GIUNHA": "https://hc/giunha"})[1]["giunha"], "https://hc/giunha")
 
 
 if __name__ == "__main__":
