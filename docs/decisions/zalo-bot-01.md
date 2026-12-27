@@ -947,11 +947,11 @@ nêu một khách, và cả hai có sẵn mã sổ.
 
 - Model chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào: câu "sổ nào?" do máy viết (`chon_danh_sach.py`), đánh số từng sổ kèm mặt hàng, cảng/bộ; câu model viết bị bỏ. Ngữ cảnh trước đó của cuộc cũng bỏ, nên mã sổ của
   khách hỏi trước không còn để model mượn.
-- Câu kế của chính người đó là một số ("1", "số 2", "sổ 2" đều là dòng trong danh sách): máy hỏi lại nguyên câu đầu cho sổ đã chọn, các lượt trước giữ lại nhưng bỏ mã sổ.
+- Câu kế của chính người đó là một số ("1", "số 2", "sổ 2" đều là dòng trong danh sách): máy hỏi lại câu đầu cho sổ đã chọn, tên đã gõ thay bằng tên sổ đó ("mau lin còn nợ" thành "MAU LINH còn nợ (sổ 7)"), các lượt trước giữ lại nhưng bỏ mã sổ.
 - **Máy chỉ tự làm theo số.** Chữ ("chuối", "bỏ", "đúng", tên khách) không tự mở sổ (phiên review PR 1209: chữ mất dấu trùng nhau, "bỏ" mở sổ đường bộ, tên khách khác mở sổ đang hiện): là câu mới cho model, ngữ cảnh chỉ còn lượt hỏi sổ nào.
-- Danh sách chỉ dùng cho tin ngay sau nó của người đó, kể cả tin ảnh, trong 2 giờ; "câu mới" bỏ luôn. Trích một tin khác, hay số gõ trước khi danh sách hiện ra, thì không coi là chọn. Trong nhóm mỗi người một danh sách, và số người đó gõ không qua bộ lọc tin nhóm.
+- Danh sách chỉ dùng cho tin ngay sau nó của người đó, kể cả tin ảnh, trong 2 giờ; "câu mới" bỏ luôn. Trích một tin khác, hay số gõ trước khi danh sách hiện ra, thì không coi là chọn. Trong nhóm mỗi người một danh sách; số người đó gõ không qua bộ lọc tin nhóm, tin khác của họ thì bỏ danh sách.
 - Còn tên khách chưa rõ thì mã sổ trong các lượt trước của người hỏi bị xóa (nhóm: chỉ lượt của người đó), tên và tháng giữ nguyên.
-- Cổng chọn sổ (F2) thêm một điều: câu kết bằng "(sổ N)" (vừa chọn, hay "@" ở cuối câu trên web) thì sổ đó giải quyết tên tìm đầu tiên, nên tên gõ sai vẫn đọc được sổ đã chọn.
+- Cổng chọn sổ (F2) không đổi. Bản từng cho "(sổ N)" giải quyết tên tìm đầu tiên bị phiên review bỏ: nợ của một khách nằm dưới tên khách khác.
 - Đã đọc số trong cùng lượt thì giữ nguyên câu model viết. Danh sách chỉ có ở Zalo và WeChat.
 - [ ] Kiểm lại 2027-01-10: đếm trong nhật ký bot Zalo và WeChat các dòng có `ds` là `hoi` (đưa danh sách), `chon` (chọn được) và `bo` (đáp câu khác); `bo` nhiều hơn `chon` thì cách nhận câu chọn quá chặt.
 
