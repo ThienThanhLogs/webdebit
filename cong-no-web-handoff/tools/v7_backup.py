@@ -68,6 +68,8 @@ CONFIG_PATHS = (
     # 5/12/2026: bảng Theo dõi việc (thẻ gõ tay chỉ có ở file này) và bản hỏng đã giữ lại `theo-doi.hong-<giờ>.json`; một mẫu
     # cho cả hai để `missing` không có dòng thừa. Ảnh và bản thử của thẻ (`theo-doi-tep/`) không vào gói.
     "/var/lib/webdebit-sheet-sync/nhat-ky/theo-doi*.json",
+    # CRD-001: ETA và chữ giữ, nhả từng ngày; file booking không giữ lịch sử nên mất là không dựng lại được. Khoảng 100 KB mỗi ngày.
+    "/var/lib/webdebit-sheet-sync/giu-nha/*.json.gz",
     "/etc/apt/sources.list", "/etc/apt/sources.list.d", "/var/spool/cron/crontabs",
     # RPO/RTO 25/11/2026: cổng 8445 (chứng chỉ Let's Encrypt, khóa DNS Cloudflare, cấu hình gia hạn, hook chép sang
     # /etc/webdebit/tailnet-tls), mốc của lưới an toàn, script quản trị và compose của app Docker cùng máy. Unit có

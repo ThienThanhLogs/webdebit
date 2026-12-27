@@ -2365,6 +2365,54 @@ WantedBy=timers.target
 5. **Kiểm:** `/thong-tin-cty.html` trả 200; `GET /api/v7/company-info` có `available: true` và số đếm bằng journal (chỉ đọc số đếm, không chép nội dung ra ngoài).
 6. **Tắt:** `systemctl disable --now webdebit-company-info.timer`; xóa `company-info.json` thì trang về "Chưa có bản đọc".
 
+## Lưu ETA và giữ, nhả mỗi đêm (CRD-001) — timer `webdebit-hold-history`
+
+**CHƯA CÀI: chỉ cài khi người dùng nói đồng ý.** Không có SQL, không ghi DB, không ghi Sheet ([spec](../specs/luu-giu-nha-moi-dem.md)). Merge chỉ đưa mã lên; chưa có timer thì không có gì chạy và máy canh im.
+
+1. **Unit** `/etc/systemd/system/webdebit-hold-history.service`:
+
+```ini
+[Unit]
+Description=V7 luu ETA va chu giu, nha cua file booking (read-only Sheets API, CRD-001)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=v7app
+Group=v7app
+EnvironmentFile=/etc/webdebit/sheet-sync.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/srv/v7/auto-releases/current
+ExecStart=/usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_hold_history.py --output-dir /var/lib/webdebit-sheet-sync/giu-nha
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/webdebit-sheet-sync
+TimeoutStartSec=300
+```
+
+   Chép drop-in `50-hardening.conf` của `webdebit-ps-snapshot.service.d` sang `webdebit-hold-history.service.d`. `/etc/systemd/system/webdebit-hold-history.timer` (trước gói sao lưu cấu hình 02:50):
+
+```ini
+[Unit]
+Description=V7 luu ETA va giu, nha moi dem
+
+[Timer]
+OnCalendar=*-*-* 23:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+2. **Bật:** `systemd-analyze verify` hai file, `daemon-reload`, `systemctl start webdebit-hold-history.service`; journal có một dòng số đếm với `tabs_missing_columns` bằng 0. Rồi `systemctl enable --now webdebit-hold-history.timer`.
+3. **Sao lưu:** gói cấu hình chạy từ bản ghim tay `/opt/webdebit-backup`, `Deploy hao` không cập nhật: chép `v7_backup.py` mới sang đó, không thì lịch sử không vào gói. Chạy `v7-backup-config.service` một lượt, `missing` không có dòng `giu-nha`.
+4. **Ghi trạng thái:** đổi `status` của job `luu-giu-nha` trong `web/v7_jobs.json` thành `on`, bỏ `reason`, chạy `tools/v7_jobs.py render`.
+5. **Tắt:** `systemctl disable --now webdebit-hold-history.timer`, rồi đổi tên thư mục `giu-nha` (ví dụ `giu-nha-dung`): còn thư mục tên cũ thì máy canh báo quá 26 giờ. Không xóa: file cũ không lấy lại được.
+
 ## Log sửa Sheet (SHEET-LOG-01)
 
 **Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `v7_sheet_log.py` và `scripts/sheet-capture/` đã xóa; biến `WEBDEBIT_EDIT_LOG_ID` không còn ai đọc. Apps Script đã gắn trên file Sheet (nếu còn) nằm ngoài repo, không tự gỡ.
