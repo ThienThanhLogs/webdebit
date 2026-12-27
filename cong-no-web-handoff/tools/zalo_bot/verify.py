@@ -57,15 +57,13 @@ ABOVE = ("hơn", "hon", "trên", "tren")
 BELOW = ("gần", "gan", "dưới", "duoi")
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:\d{2}|Z)?)?\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
                   r"|\b\d{1,2}/\d{4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{4}-\d{2}\b")
-# Số dính liền sau chữ ("nợ900.000.000", "nợ900 triệu") là số tiền khi có nhóm chữ số, đơn vị lớn, hay từ 4 chữ số kèm đồng; còn lại
-# ("T10", "KH402", số cont) là mã. "ty le", "ti le" là tỉ lệ.
-GLUED_AMOUNT = (r"\d{1,3}(?:[.,'’]\d{3})+(?!\d)|\d+(?:ty|ti|tr)\d|\d+(?:[.,]\d+)?\s*(?:trieu|trd|tr|nghin|ngan|t[yi](?! le))(?![a-z])"
-                r"|\d{4,}\s*(?:dong|vnd|d)(?![a-z0-9])")
-# Dấu nháy đơn trước số chỉ là ngoặc: "'900.000.000 đ'" vẫn là số phải kiểm.
+# Dấu nháy đơn trước số chỉ là ngoặc: số trong nháy vẫn là số phải kiểm. Số dính liền sau chữ cũng được thấy, rồi `_glued_amount` xét là tiền hay mã.
 NUMBER = re.compile(
-    rf"(?:(?<![\w.,])|(?<=vnd)(?=\d)|(?<=[a-z])(?={GLUED_AMOUNT}))(-\s?)?"
+    r"(?:(?<![^\W_])(?<!\w_)(?<![.,])(-\s?)?|(?<=[^\W\d_]))"
     r"(\d{1,3}(?:([.,'’ ])\d{3})(?:\3\d{3})*(?![\d])|\d+(?:[.,]\d+)?)"     # nhóm 3 chữ số cùng một dấu, hoặc số trơn/thập phân
     r"(?:\s*(nghin|ngan|trieu|trd|tr|ty|ti|k|m|b)(?:(\d{1,3})(?![\d.,])|(?![a-z])))?")
+# Đơn vị viết đúng, so trên chữ còn dấu: "ngân hàng", "tỉ lệ", "đóng" không phải ngàn, tỉ, đồng.
+UNIT_MARKED = re.compile(r"\s*(?:nghìn|nghin|ngàn|ngan(?! hang)|triệu|trieu|trđ|trd|tr|tỷ|ty(?! le)|tỉ(?! lệ)|ti(?! le)|k|m|b)(?![a-zà-ỹđ])")
 CURRENCY = re.compile(r"\s*(đồng|vnđ|vnd|đ|dong|d)(?![a-zà-ỹđ0-9])")
 AMOUNT_AFTER = re.compile(r"\s*(triệu|trieu|tỷ|tỉ|ty|nghìn|ngàn|nghin|tr|k|đồng|đ|vnd)(?![a-zà-ỹđ])")
 # Số tiền viết bằng chữ ("năm trăm triệu"): đơn vị lớn có dấu đứng một mình, không sau chữ số. "tỉ lệ" không phải tiền.
@@ -90,7 +88,8 @@ DAY_LEAD = re.compile(r"(?:\(|(?<![a-z])(?:tu|ngay))\s*$")
 # Chữ ngay trước một số làm số đó thành số tiền dù không có đơn vị ("còn nợ 900").
 MONEY_BEFORE = re.compile(r"(?<![a-z])(?:no|thieu|tra|thu|con|tien|du|ung|am|la|tong|bang|het|them|duoc|khoang|chung|tam|gan|hon|tren|duoi|"
                           r"toi|den|xap xi)\W*$")
-QUOTED = re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]')
+GLUED_WORDS = {"han", "phi", "gia", "cuoc", "lai"}   # thêm cho `_glued_amount`: "qua han555k", "phi50k" gõ không dấu
+QUOTED = (re.compile(r'["“”«]([^"“”«»\n]{1,80})["“”»]'), re.compile(r"(?<![^\W_])['‘’]([^'‘’\n]{1,80})['’](?![^\W_])"))
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 # Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
@@ -376,12 +375,13 @@ def _echoes(text: str, low: str, fold: str, unclear: Iterable[str]) -> list[tupl
     names = [own for name in unclear for form in (name, "".join(map(_fold_char, name))) if (own := own_words(form)) and own >= own_words(name)]   # "907 nhan" là 907 nhãn; "con 907" không là Côn 907
     if not names or typed_amounts(re.sub("['’]", " ", text)):
         return []
-    return [found.span(1) for found in QUOTED.finditer(fold) if not AMOUNT_AFTER.match(low, found.end())
+    return [found.span(1) for quoted in QUOTED for found in quoted.finditer(fold) if not AMOUNT_AFTER.match(low, found.end())
             and (own_words(found[1]) in names or own_words(text[found.start(1):found.end(1)]) in names)]
 
 
 def _masked(text: str, spans: list[tuple[int, int]]) -> str:
     """Chữ thường, chữ số ASCII; thay phần bot vừa điền và các ngày, giờ bằng khoảng trắng cùng độ dài."""
+    text = text.replace("…", " ")   # NFKC tách thành ba dấu chấm
     chars = [unicodedata.normalize("NFKC", ch).lower() if len(unicodedata.normalize("NFKC", ch)) == 1 else "_" for ch in text]
     for start, end in spans:
         chars[start:end] = " " * (end - start)
@@ -405,9 +405,29 @@ class _Number:
     negative: bool
 
 
-def _numbers(low: str, fold: str) -> list[_Number]:
-    found = []
-    for match in NUMBER.finditer(fold):
+def _glued_amount(text: str, low: str, fold: str, match: re.Match[str]) -> bool:
+    """Số dính liền sau chữ là số tiền ("nợ555 triệu", "VND555.000") hay chỉ là chữ số của một mã ("T10", "HTH1234", số cont). Xét chữ đứng trước, vì chữ
+    đứng sau không đủ: "ABCU1234567 Đồng Nai". Chữ có dấu, chữ Hán, hay chữ nói về tiền thì là lời văn; còn lại là mã, chỉ tính khi số có dấu nhóm."""
+    start = match.start()
+    while start and low[start - 1].isalpha():
+        start -= 1
+    word, plain, sep, unit = text[start:match.start()], fold[start:match.start()], match.group(3), match.group(4)
+    if plain.endswith("vnd"):
+        return True
+    unit_said = unit is not None and (match.group(5) is not None or UNIT_MARKED.match(low, match.end(2)) is not None)
+    if not word.isascii() or plain in GLUED_WORDS or MONEY_BEFORE.search(plain):
+        return bool(sep) or unit_said or len(match.group(2)) >= 4 or (unit is None and CURRENCY.match(low, match.end()) is not None)
+    return sep in tuple(".,'’") or (unit_said and unit not in ("k", "m", "b") and not word.isupper())
+
+
+def _numbers(text: str, low: str, fold: str) -> list[_Number]:
+    """`text`: chữ gốc, còn chữ hoa; cùng độ dài với `low`, `fold`."""
+    found, at = [], 0
+    while (match := NUMBER.search(fold, at)) is not None:
+        at = match.end()
+        if match.start() and low[match.start() - 1].isalpha() and not _glued_amount(text, low, fold, match):
+            at = match.start() + len(re.split(r"\D", match.group(2))[0])   # "KH402 555.000.000": bỏ 402, vẫn xét số sau
+            continue
         sign, raw, sep, unit_word, tail = match.group(1), match.group(2), match.group(3), match.group(4), match.group(5)
         unit = UNITS[unit_word] if unit_word else 1
         if unit_word and sep and raw.count(sep) == 1:
@@ -464,7 +484,7 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
     def add(position: int, problems: list[Problem]) -> None:
         found.extend((position, problem) for problem in problems)
 
-    items = _numbers(low, fold)
+    items = _numbers(text, low, fold)
     echoes = _echoes(text, low, fold, unclear)
     for word in SCALE_WORD.finditer(low):
         if not any(item.start <= word.start() < item.end for item in items):
@@ -540,7 +560,7 @@ def result_money(results: Iterable[object]) -> set[int]:
 def amounts(text: str) -> list[_Number]:
     """Mọi số tiền trong câu trả lời đã điền (có đơn vị tiền hoặc nhóm chữ số), gõ tay hay bot điền; `typed_amounts`: giá trị của chúng."""
     low = _masked(text, [])
-    return [item for item in _numbers(low, "".join(map(_fold_char, low))) if item.currency or item.grouped]
+    return [item for item in _numbers(text, low, "".join(map(_fold_char, low))) if item.currency or item.grouped]
 
 
 def typed_amounts(text: str) -> set[int]:
