@@ -942,3 +942,15 @@ nêu một khách, và cả hai có sẵn mã sổ.
 - Tên nick bot được nhắc ("@Trợ Lý Tuấn còn nợ"), kể cả trong chú thích ảnh, bị bỏ khỏi câu hỏi trước khi tra; bộ lọc nhóm vẫn đọc nguyên tin.
 - Chưa hết: câu gõ không dấu mà chữ của tên trùng lời hỏi ("gia tuan", "gia bao") thì vẫn đọc là lời hỏi.
 - Tách riêng (thẻ v410): bot vừa hỏi "sổ nào" mà người hỏi đáp gọn "chuối" thì model vẫn có lúc dùng mã sổ của khách hỏi trước đó.
+
+**Bổ sung 28/12/2026, chat riêng: tên khớp nhiều sổ thì máy đưa danh sách đánh số** (thẻ v410; người dùng chọn bản phác "Numbered list" 27/12/2026, rồi 28/12/2026 chọn chỉ làm ở chat riêng; tên giả):
+
+- Model chỉ tìm khách mà chưa chắc sổ, chưa đọc số nào: câu "sổ nào?" do máy viết (`chon_danh_sach.py`), đánh số từng sổ kèm mặt hàng, cảng/bộ; câu model viết bị bỏ.
+- Không sổ nào đúng hẳn thì dòng đầu nói vậy, kể cả khi tên model tìm ngắn hơn tên người hỏi gõ ("Tuấn" của "Tuấn Khoa" không được thành "Tuấn khớp 1 sổ").
+- Tin kế là một số ("1", "số 2", "sổ 2" đều là dòng trong danh sách): máy hỏi lại câu đầu cho sổ đã chọn, "(sổ N)" ngay sau tên, chữ khác của câu giữ nguyên; gõ sai tên thì tên đó thành tên sổ. Các lượt trước giữ lại nhưng bỏ mã sổ.
+- **Máy chỉ tự làm theo số.** Chữ ("chuối", "bỏ", "đúng", tên khách) không tự mở sổ: là câu mới cho model, ngữ cảnh chỉ còn lượt hỏi sổ nào.
+- Danh sách chỉ dùng cho tin ngay sau nó, kể cả tin ảnh, trong 2 giờ; "câu mới" bỏ luôn. Trích một tin khác, hay số gõ trước khi danh sách hiện ra, thì không coi là chọn.
+- Còn tên khách chưa rõ thì mã sổ trong các lượt trước bị xóa, tên và tháng giữ nguyên.
+- Đã đọc số trong cùng lượt thì giữ nguyên câu model viết. Cổng chọn sổ (F2) và trang Hỏi đáp trên web không đổi.
+- **Nhóm Zalo chạy như cũ, lỗi gốc ở nhóm còn đó** (thẻ riêng): một số gõ trong nhóm không biết đang đáp ai; ba lượt review liền (PR 1209) lần nào cũng tìm ra đường mở nhầm sổ ở nhóm.
+- [ ] Kiểm lại 2027-01-11: đếm trong nhật ký bot Zalo và WeChat các dòng có `ds` là `hoi` (đưa danh sách), `chon` (chọn được) và `bo` (đáp câu khác); `bo` nhiều hơn `chon` thì cách nhận câu chọn quá chặt.
