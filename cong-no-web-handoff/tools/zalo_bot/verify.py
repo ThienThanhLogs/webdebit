@@ -36,6 +36,14 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
+from .loai_truong import (
+    COUNT_FIELDS,
+    MONTH_FIELDS,
+    NAME_FIELDS,
+    NOT_FIGURES,
+    field_kind,
+    placeholder_kind,
+)
 from .ten_khach import own_words
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -49,8 +57,13 @@ ABOVE = ("hơn", "hon", "trên", "tren")
 BELOW = ("gần", "gan", "dưới", "duoi")
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:\d{2}|Z)?)?\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
                   r"|\b\d{1,2}/\d{4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{4}-\d{2}\b")
+# Số dính liền sau chữ ("nợ900.000.000", "nợ900 triệu") là số tiền khi có nhóm chữ số, đơn vị lớn, hay từ 4 chữ số kèm đồng; còn lại
+# ("T10", "KH402", số cont) là mã. "ty le", "ti le" là tỉ lệ.
+GLUED_AMOUNT = (r"\d{1,3}(?:[.,'’]\d{3})+(?!\d)|\d+(?:ty|ti|tr)\d|\d+(?:[.,]\d+)?\s*(?:trieu|trd|tr|nghin|ngan|t[yi](?! le))(?![a-z])"
+                r"|\d{4,}\s*(?:dong|vnd|d)(?![a-z0-9])")
+# Dấu nháy đơn trước số chỉ là ngoặc: "'900.000.000 đ'" vẫn là số phải kiểm.
 NUMBER = re.compile(
-    r"(?<![\w.,'’])(-\s?)?"
+    rf"(?:(?<![\w.,])|(?<=vnd)(?=\d)|(?<=[a-z])(?={GLUED_AMOUNT}))(-\s?)?"
     r"(\d{1,3}(?:([.,'’ ])\d{3})(?:\3\d{3})*(?![\d])|\d+(?:[.,]\d+)?)"     # nhóm 3 chữ số cùng một dấu, hoặc số trơn/thập phân
     r"(?:\s*(nghin|ngan|trieu|trd|tr|ty|ti|k|m|b)(?:(\d{1,3})(?![\d.,])|(?![a-z])))?")
 CURRENCY = re.compile(r"\s*(đồng|vnđ|vnd|đ|dong|d)(?![a-zà-ỹđ0-9])")
@@ -84,40 +97,6 @@ URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 LIST_MARK = re.compile(r"[.)][ \t]")
 LIST_BULLET = " \t-*•"
 
-# Trường trích được qua chỗ trống (theo tên khóa cuối của đường dẫn).
-NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_hang", "van_chuyen",
-                         # Q5 nới 5/12/2026: chữ nghiệp vụ do web, booking hay người nhập đặt (người làm, tài xế, xe, chuyến). Trích
-                         # được qua chỗ trống; chép đúng như kết quả thì chữ số trong đó (biển số, số booking) không là số liệu.
-                         "actor_name", "ten_day_du", "tai_xe", "bien_so", "so_xe", "container", "cont", "booking", "origin",
-                         "destination", "shipper", "carrier", "noi_lay", "noi_ha", "kho", "khach",
-                         # nơi của một dòng giá trong bảng giá (`bang_gia`); 7/12/2026 màn bảng giá báo «location» không lên màn được
-                         "location",
-                         # tên sổ ở từng thao tác của Lịch sử ghi sổ (`viec_da_lam`); 7/12/2026: 3 lần bản nháp bị trả lại vì thiếu
-                         "customer",
-                         # hình thức phiếu thu (THU TIỀN, CẤN TRỪ, ỨNG TRƯỚC, KHÁC): chữ cố định của web, lên được màn bot dựng
-                         "method",
-                         # chữ cố định do bot đặt (6/12/2026): cột và khu của thẻ việc (viec_web), vai trò người dùng (nguoi_dung_web),
-                         # dịch vụ hay chi hộ của loại phụ phí (loai_phu_phi, 7/12/2026)
-                         "cot", "khu", "vai_tro", "loai", "ly_do_xu_ly", "cach_hieu"})
-# `last`, `next`: lượt chạy trước, sau của việc định kỳ (`may_chay`); 11/12/2026 bộ chấm thấy bot không nói được giờ lượt kiểm booking.
-MONTH_FIELDS = frozenset({"thang", "month", "den_thang_no", "thang_no_cu_nhat"})   # cùng các trường `*_month`; giá trị có thể là ngày mùng 1
-# `started`, `ended`: lần chạy của việc định kỳ (`may_chay`); `valid_from`, `valid_to`: hiệu lực dòng bảng giá (`bang_gia`). 12/12/2026: bản
-# nháp trỏ các trường này bị trả lại "không trích được", Hermes phải viết lại lần hai.
-DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
-                         "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next",
-                         "started", "ended", "valid_from", "valid_to",
-                         # ngày hủy phiếu thu (`bang_thu` `phieu_huy`, `so_khach_thang`): audit bot 18/12/2026
-                         "voided_on"})
-# Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
-# trỏ `tong_thang.customers`, `hom_nay.trips` bị trả lại "không trích được", Hermes phải viết lại lần hai. Số chuyến theo booking, Sheet,
-# web, số thiếu, số việc của Báo cáo tháng (`bao_cao_thang` `tong.ALL.web`): 11/12/2026 bộ chấm thấy bot không nói được số chuyến tháng.
-COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "ma_dong_goc", "count", "total", "ready_count", "reapply_count",
-                          "customers", "trips", "receipts", "voids", "booking", "sheet", "web", "thieu", "issues",
-                          # các cột còn lại của tổng Báo cáo tháng (`v7_month_report.summary`), đều là số chuyến (12/12/2026)
-                          "khong_booking", "lech_ngay", "khong_ngay", "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web",
-                          # số dòng chưa đưa ra ở cuối danh sách đã cắt (`tools.compact`)
-                          "con_lai"})
-
 
 class FillError(ValueError):
     """Chỗ trống trỏ tới trường không có hay không được trích. `str(error)` là chỗ trống đó (kèm lý do), để trả lại model sửa."""
@@ -138,33 +117,6 @@ def format_vnd(value: int) -> str:
 def strip_urls(text: str) -> str:
     """Bỏ link model tự viết: link duy nhất trong câu trả lời là dòng "Mở:" bot thêm từ kết quả công cụ."""
     return URL.sub("", text)
-
-
-def field_kind(key: str) -> str | None:
-    """Loại trường được trích qua chỗ trống: money | name | date | count | percent; None là không được trích."""
-    if key.endswith("_vnd"):
-        return "money"
-    if key.startswith("tong_so_"):   # tổng của một số đếm (`so_cont_khach.tong_so_cont`)
-        return "count"
-    if key in NAME_FIELDS:
-        return "name"
-    if key in DATE_FIELDS or key.endswith(("_luc", "_at", "_date", "_month")) or key.startswith("ngay_"):
-        return "date"
-    if key.startswith("ti_le") or key.endswith("_pct"):
-        return "percent"
-    if key in COUNT_FIELDS or key.startswith(("so_", "dem_")) or key.endswith(("_count", "_days", "_so")):
-        return "count"
-    return None
-
-
-def placeholder_kind(path: list[str]) -> str | None:
-    """Loại trường của một chỗ trống theo đường dẫn. Phần tử của danh sách hay bảng tiền (`theo_han_vnd.3`, `theo_thang_vnd.11`)
-    là tiền, như ô màn bot dựng (`man_khoi`); phần tử dưới khóa loại khác thì không trích được, để chữ trong một danh sách tên
-    không đi qua chỗ trống mà né bộ kiểm số."""
-    if path[-1].isdigit():
-        key = next((part for part in reversed(path) if not part.isdigit()), "")
-        return "money" if field_kind(key) == "money" else None
-    return field_kind(path[-1])
 
 
 def _lookup(result: object, path: list[str]) -> object:
@@ -331,7 +283,7 @@ def _collect(results: Iterable[object]) -> tuple[set[int], set[int], set[int], s
                 if month:
                     numbers.add(int(month.group(1)))
             value = _as_vnd(node)
-            if value is None:
+            if value is None or key in NOT_FIGURES:
                 return
             numbers.add(abs(value))
             if key.endswith("_vnd"):
@@ -478,6 +430,8 @@ def _numbers(low: str, fold: str) -> list[_Number]:
         after = CURRENCY.match(low, end)
         if after and not unit_word:
             currency, end = True, after.end()
+        elif not unit_word and fold.endswith("vnd", 0, match.start()):   # "VND900.000.000"
+            currency = True
         elif after and unit_word:
             end = after.end()
         else:

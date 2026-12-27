@@ -863,6 +863,13 @@ bot hỏi lại sổ nào cũng là đã đáp. Phần nhắc lại mã người
 
 CÒN MỞ: dòng cuối bảng. Muốn nhớ tháng mà không nhầm khách thì bot phải ghi lại đang hỏi gì và đã đưa ra những sổ nào, không đoán lại từ chữ của lượt trước.
 
+**Bổ sung 27/12/2026, hai chỗ bộ kiểm số không thấy số bịa** (thẻ v389, v408; luật "số phải có nguồn" giữ nguyên):
+
+- Số đứng ngay sau dấu nháy đơn (cả cụm số tiền nằm trong nháy) hay dính liền sau chữ (`nợ900 triệu`, chữ VND viết liền trước số) nay được kiểm như số thường. Số dính sau chữ chỉ tính là tiền
+  khi có nhóm chữ số, đơn vị lớn, hay từ 4 chữ số kèm "đồng"; "T10", "KH402", số cont vẫn là mã.
+- Điểm khớp tên của `tim_khach` (`score`) không còn là "số có trong sổ" (`loai_truong.NOT_FIGURES`): trước đó có điểm khớp 50 thì "còn nợ 50" đi qua.
+- Chạy lại chỉ đọc trên `hao`, 1.202 bản nháp Hermes còn lưu: ý đầu không làm bản nháp nào có thêm hay mất số bị soi, nên chưa thấy lỗi đó xảy ra thật và không câu cũ nào bị chặn oan vì nó. Ý điểm khớp tên chỉ có test, chưa đo trên câu cũ.
+
 - [ ] Kiểm lại 2027-01-08: đếm trong nhật ký bot trên `hao` các câu `not_sure` có `unknown_number` từ 25/12/2026 (trước đó 9 câu trong tháng 12), và
   đọc các câu ngay sau lượt hỏng xem bot có trả lời lẫn sang câu cũ không.
 
