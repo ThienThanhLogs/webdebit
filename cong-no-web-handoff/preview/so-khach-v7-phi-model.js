@@ -123,7 +123,7 @@ const SoKhachV7PhiModel = (() => {
     const amount = text([...rows.map(row => whole(row.amount_vnd ?? row.current?.counted_vnd ?? row.source_total_vnd)), ...vat]), charges = text([whole(view.chargesVnd)]);
     const price = [text(rows.map(row => whole(row.unit_price_vnd ?? row.current?.unit_price_vnd ?? row.display?.unit_price))), ...(view.waiting ?? []).map(value => `${M.formatVnd(BigInt(value))} ?`)];
     return { price: price.reduce((long, one) => (one.length > long.length ? one : long)),
-      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)]))),
+      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null))),
       other: text(cells.map(cell => cell.otherVnd)), vat: text(vat), amount: charges.length > amount.length ? charges : amount };
   }
 

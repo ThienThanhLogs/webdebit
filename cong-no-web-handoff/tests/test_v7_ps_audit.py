@@ -49,6 +49,20 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             origin.parse(TAB, "T8_PLUS", [[], cells()], {})
 
+    def test_inline_hints(self):
+        t = trip(booking="BK")
+        row = cells(E=t["container"], I="03/10/2026", C="BK", G="CHU HANG A 101", Q="123000")
+        rows = origin.parse(TAB, "T8_PLUS", [[], HEAD, [], row], {})
+        data = {"tabs": {"10": {"tab": TAB, "rows": rows, "layout": "T8_PLUS"}}}
+        hints = audit.ledger_hints(data, ps.snapshot([], ALIASES), Reader([t]), ledger([t]), "test", {})
+        self.assertEqual(len(hints), 1)
+        self.assertFalse(hints[0]["verify"])
+        self.assertEqual(hints[0]["pending_fees"][0]["amount"], "123000")
+
+        for cont, count in [(t["container"], 0), ("OTHER000000", 1)]:
+            snap = ps.snapshot([ps_row(container=cont, booking="BK", neo="123000")], ALIASES)
+            self.assertEqual(len(audit.ledger_hints(data, snap, Reader([t]), ledger([t]), "test", {})), count)
+
     def test_july(self):
         head = cells(E="CONT", G="CHỦ HÀNG", N="SWAP", O="SỬA", P="DEM", Q="ĐIỆN", R="NHIỆT",
                      S="HEALTH", T="KIỂM ĐỊNH", U="NEO", V="GHÉP", W="ĐIỆN")

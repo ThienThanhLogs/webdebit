@@ -3202,7 +3202,7 @@ const SoKhachV7PhiModel = (() => {
     const amount = text([...rows.map(row => whole(row.amount_vnd ?? row.current?.counted_vnd ?? row.source_total_vnd)), ...vat]), charges = text([whole(view.chargesVnd)]);
     const price = [text(rows.map(row => whole(row.unit_price_vnd ?? row.current?.unit_price_vnd ?? row.display?.unit_price))), ...(view.waiting ?? []).map(value => `${M.formatVnd(BigInt(value))} ?`)];
     return { price: price.reduce((long, one) => (one.length > long.length ? one : long)),
-      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)]))),
+      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null))),
       other: text(cells.map(cell => cell.otherVnd)), vat: text(vat), amount: charges.length > amount.length ? charges : amount };
   }
 
@@ -14654,6 +14654,44 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       bar.insertAdjacentElement('afterend', block);
     });
   }
+  function markHints(hints) {
+    const groups = new Map();
+    for (const hint of hints) {
+      const row = root.querySelector(`[data-row="${CSS.escape(rowKey(hint))}"]`);
+      const part = hint.pending_fees[0];
+      const cell = row?.querySelector(part.fee_type_id ? `td.fee[data-fee-type="${Number(part.fee_type_id)}"]`
+        : `td[data-ps-col="${CSS.escape(part.name)}"]`);
+      if (!cell) continue;
+      if (!groups.has(cell)) groups.set(cell, []);
+      groups.get(cell).push(hint);
+    }
+    for (const [cell, items] of groups) {
+      const part = items[0].pending_fees[0], verify = items.length > 1 || items[0].verify;
+      const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+      const detail = items.map(h => [h.source, h.pending_fees[0].amount == null ? 'Chưa rõ số tiền' :
+        CongNoFormat.full(h.pending_fees[0].amount), ...h.reasons].join(' · ')).join('\n');
+      const button = document.createElement('button');
+      const occupied = cell.querySelector('.ps-mark') || cell.textContent.trim() && !cell.querySelector('.fee-dash');
+      button.type = 'button'; button.className = 'fee-dash ps-hint' + (verify ? ' verify' : '') + (occupied ? ' corner' : '');
+      button.textContent = occupied ? '?' : items.length > 1 ? items.length + ' nguồn' :
+        part.amount == null ? '?' : vnd(BigInt(part.amount));
+      button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
+      button.onclick = event => {
+        event.stopPropagation(); const dialog = document.createElement('dialog');
+        dialog.className = 'ps-hint-detail';
+        dialog.innerHTML = `<strong>${label} · ${escape(part.name)}</strong><p>${escape(items[0].container)}</p>
+          <p>${escape(detail)}</p><p>Chỉ đối chiếu, chưa cộng vào công nợ. Kiểm tra sổ và nguồn trước khi ghi phí.</p>
+          <form method="dialog"><button class="btn">Đóng</button></form>`;
+        if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
+          dialog.querySelector('form').insertAdjacentHTML('afterbegin', '<button class="btn" value="edit">Mở ô nhập phí</button>');
+        }
+        document.body.append(dialog);
+        dialog.onclose = () => { dialog.remove(); if (dialog.returnValue === 'edit' && cell.isConnected) cell.click(); };
+        dialog.showModal();
+      };
+      cell.append(button);
+    }
+  }
   function psAfterRender(data, active) {
     const ps = active ? data.ps_fees ?? {} : {};
     const ready = ps.ready ?? [];
@@ -14674,6 +14712,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);
+    if (ps.hints_unavailable) bar.insertAdjacentHTML('afterend', '<div class="price-panel">Chưa tải đủ phụ phí bổ sung. Kiểm tra lại nguồn.</div>');
+    if (psView !== 'confirm') markHints(ps.hints ?? []);
     let anchor = bar;
     while (anchor.nextElementSibling?.matches('.price-panel')) anchor = anchor.nextElementSibling;
     const placed = review.filter(item => item.target_kind).length;
@@ -15747,6 +15787,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const own = ctx.shownCols.map(col => {
       if (col === 'customs') return customsCell(parts.customs);
       if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
+      if (String(col).startsWith('ps:')) return `<td class="num fee" data-ps-col="${escape(String(col).slice(3))}"></td>`;
       const value = cells.own[ctx.shownFeeIds.indexOf(col)];
       const ask = col === ctx.oceanId && lacksOcean(trip, editable);
       return ownCell(col, feeTypeName(col), value, editable, `${col === ctx.oceanId ? ' price-cut' : ''}${ask ? ' fee-ask' : ''}`, ask ? ', chưa nhập' : '');
@@ -16238,7 +16279,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (lacksOcean(data, trip)) add(trip.month, `trip-${trip.id}`, 'chuyến thiếu cước tàu');
     }
     const monthOf = (kind, id) => (kind === 'legacy' ? data.legacy_rows ?? [] : trips).find(row => String(row.id) === String(id))?.month;
-    for (const item of data.ps_fees?.review ?? []) {
+    for (const item of [...(data.ps_fees?.review ?? []), ...(data.ps_fees?.hints ?? [])]) {
       if (item.target_kind) add(monthOf(item.target_kind, item.target_id), `${item.target_kind}-${item.target_id}`, 'chuyến có phí cần xem');
     }
     const sheet = data.sheet_sync?.items ?? [];
@@ -16429,7 +16470,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const feeTotals = model.feeColumnTotals(counted.map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
     const partTotals = ctx.oceanId ? model.pricePartTotals(counted, ctx.oceanId) : null;
-    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
+    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : (feeTotals.own[ctx.shownFeeIds.indexOf(col)] ?? null)), feeTotals.otherVnd]
       .map((value, index) => num(value === null ? '' : model.formatVnd(value), ctx.oceanId && ctx.shownCols[index] === ctx.oceanId ? 'fee price-cut' : 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
@@ -18011,7 +18052,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part && model.PART_TITLES[col] ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -18129,7 +18170,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // tải lại thì về mặc định; không nhớ theo trình duyệt để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
-    const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
+    const columnName = col => String(col).startsWith('ps:') ? String(col).slice(3) : model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     const keptFeeIds = new Set();   // cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
@@ -18246,10 +18287,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      const pending = (data.ps_fees?.review ?? []).filter(ask => monthKey(ask.month) === shownKey);
+      const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
+      const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
+      const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
         const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
+        if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
       };
       const cols = pickCols(feeOverride);

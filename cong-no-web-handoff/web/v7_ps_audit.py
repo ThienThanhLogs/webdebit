@@ -145,3 +145,69 @@ def audit(parts, runner, actor):
                          outside=sum(any(p["field"] == "outside" for p in r["parts"]) for r, _ in pairs))
     resolve(pairs, snapshot, runner, actor)
     return 200, dict(result, tab=item["tab"], rows=item["rows"], orphan=orphan)
+
+def add_hints(report, runner, ledger, actor, path):
+    """Read-only projection. Never replace the approval queue on audit failure."""
+    try:
+        file = Path(path).with_suffix(".audit.json")
+        status = json.loads(Path(path).with_suffix(".audit-status.json").read_text("utf8"))
+        if status.get("error"):
+            report["hints_unavailable"] = True
+            return
+        data = json.loads(file.read_text("utf8"))
+        age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(data["created"])).total_seconds()
+        snapshot = ps.load_ps_snapshot(path)
+        if data["digest"] != report["snapshot_sha256"] or snapshot["sha256"] != data["digest"] or age > 3600:
+            report["hints_unavailable"] = True
+            return
+        report["hints"] = ledger_hints(data, snapshot, runner, ledger, actor, report)
+    except Exception:  # noqa: BLE001 separate optional read
+        report["hints_unavailable"] = True
+
+
+def ledger_hints(data, snapshot, runner, ledger, actor, report):
+    targets = {(t["kind"], t["id"]): t["container"] for t in ps.pool(ledger)}
+    containers = set(targets.values()) - {""}
+    linked = {}
+    for master in snapshot["rows"]:
+        linked.setdefault(master.get("ps_source"), []).append(master)
+    pairs = []
+    for tab in data["tabs"].values():
+        if tab.get("error"):
+            report["hints_unavailable"] = True
+            continue
+        for row in tab["rows"]:
+            if ps.container_key(row["container"]) not in containers:
+                continue
+            matches = linked.get(f"{tab['tab']} · dòng {row['num']}", [])
+            if row["parts"]:
+                item = {**row, "issues": [], "tab": tab["tab"], "has_booking": tab["layout"] != "T5_T6"}
+                pairs.append((item, matches[0] if len(matches) == 1 and not is_external(item) else None))
+    if not pairs:
+        return []
+    resolve(pairs, snapshot, runner, actor)
+    ids = ps.fee_type_ids(runner.run("get_fee_types", {}, actor)["fee_types"])
+    busy = {(r["target_kind"], r["target_id"]) for key in ("review", "ready", "waived")
+            for r in report.get(key, []) if r.get("target_kind")}
+    hints = []
+    for row, _ in pairs:
+        if row["state"] == "missing" or "Danh sách chuyến chưa đầy đủ" in row["issues"]:
+            report["hints_unavailable"] = True
+        for match in row.get("candidates", [row]):
+            target = match.get("kind"), match.get("target")
+            if match.get("customer") != ledger["customer_id"] or targets.get(target) != ps.container_key(row["container"]):
+                continue
+            for part in row["parts"]:
+                field = part["field"]
+                if field != "outside" and row["state"] not in ("recovered", "candidate"):
+                    continue
+                name = "Chưa rõ loại" if part.get("unverified") else ps.FEE_NAMES.get(field, part["name"])
+                type_id = ids.get(field) if field not in ("khac", "outside") else None
+                verify = (not row.get("recovered") or bool(match.get("fees")) or target in busy
+                          or field == "outside" or part["amount"] is None)
+                hints.append({"target_kind": target[0], "target_id": target[1], "month": match["month"],
+                                  "verify": verify, "reasons": match.get("reasons", []) + row["issues"], "container": row["container"],
+                                  "source": f"{row['tab']} · {part['col']}{row['num']} · {part['name']}",
+                                  "pending_fees": [{"fee_type_id": type_id, "name": name,
+                                                     "amount": None if part["amount"] is None else str(part["amount"])}]})
+    return hints

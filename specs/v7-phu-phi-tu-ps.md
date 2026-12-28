@@ -203,3 +203,6 @@ Giảm trừ nhận diện theo khóa hệ thống discount. Tách khỏi phép 
 Trong Việc cần làm, Đối soát phụ phí đọc thêm X đến AA của mẫu tháng 7 và X của mẫu từ tháng 8. Giữ nguyên tên cột gốc. Chỉ cộng số hợp lệ ở cột đã nhận diện. Ô chưa rõ tiêu đề hiện số để tra soát nhưng loại khỏi tổng. Không đưa những ô này vào PS_DATA, phép so CONT_MASTER hay hàng chờ tự tách.
 
 Nếu chưa ghép được, tìm cont trong các sổ rồi đọc lại chuyến còn hiệu lực. Chỉ báo tìm được khi có một chuyến, khớp ngày, sổ theo chủ hàng, booking khi mẫu có booking và không chờ kiểm. Nếu chưa đủ điều kiện thì nêu lý do theo từng ứng viên. Thiếu cont thì giữ cảnh báo tại dòng nguồn. Liên kết từ màn đối soát mở chuyến kèm thông tin nguồn chỉ đọc. Không thay đổi tiền, lịch sử hay câu trả lời giữ sổ.
+
+### Gợi ý ngay trong sổ khách
+Khi mở sổ, chiếu thêm nguồn chưa ghép và ngoài vùng theo chuyến, tháng sổ, loại phí. Ô vàng để xem phí chờ duyệt, cam để kiểm tra nguồn. Nhiều nguồn cùng ô phải xem từng khoản. Tên chưa có trong danh mục dùng cột tạm chỉ đọc. Không đổi tiền, không đưa vào lệnh tách, giữ hoặc lịch sử. Kiểm bằng test_v7_ps_audit.py và test-so-khach-v7-ps-browser.js.

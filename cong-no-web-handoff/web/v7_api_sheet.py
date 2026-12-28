@@ -835,9 +835,7 @@ PROJECTION_PARTS = (
     ("ship_order", "ship_order_projection", None),
 )
 
-
 def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool]:
-    """Chiếu mọi phần của PROJECTION_PARTS. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
     shared = SharedReads(runner)
     with ThreadPoolExecutor(max_workers=len(PROJECTION_PARTS)) as pool:
         futures = [(key, pool.submit(globals()[name], shared, ledger, actor), empty)
@@ -847,14 +845,15 @@ def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool
     for key, future, empty in futures:
         try:
             result[key] = future.result()
+            if key == "ps_fees" and isinstance(runner, _LedgersThroughCache):
+                from v7_ps_audit import add_hints
+                add_hints(result[key], shared, ledger, actor, PS_SNAPSHOT_PATH)
         except Exception as exc:  # noqa: BLE001  phần phụ hỏng kiểu nào cũng chỉ đánh dấu thiếu: sổ vẫn phải mở được
             if not isinstance(exc, (ValueError, ApiError)):   # lỗi lạ là lỗi mã: một dòng journal chỉ có tên phần và kiểu lỗi
                 print(f"V7 API: phần chiếu {key} dừng vì lỗi {type(exc).__name__}", file=sys.stderr, flush=True)
             result[key] = empty
             failed = True
     return result, failed
-
-
 _PROJECTION_FAILED = "_projection_failed"
 
 
@@ -876,7 +875,7 @@ def projection_sources() -> tuple:
     cờ "đã đọc đủ mọi sổ" của bảng tra bảo hiểm trong RAM."""
     paths = [
         SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, INSURANCE_SNAPSHOT_PATH,
-        ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH,
+        ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH, *[str(Path(PS_SNAPSHOT_PATH).with_suffix(x)) for x in (".audit.json", ".audit-status.json")],
         str(v7_booking_view.web_path()),
     ]
     if CUSTOMER_NAME_MAPPING_PATH:
@@ -888,7 +887,7 @@ def projection_sources() -> tuple:
         except OSError:
             found.append((path, None))
         else:
-            found.append((path, stat.st_mtime_ns, stat.st_size))
+            found.append((path, stat.st_mtime_ns, stat.st_size, str(path).endswith(".audit.json") and time.time() - stat.st_mtime > 3600))
     found.append(("insurance_index_complete", INSURANCE_INDEX.complete))
     found.append(("machine_refused", len(MACHINE_REFUSED)))   # THEO-BOOKING-01: ô máy thử mà DB từ chối thành việc của người
     return tuple(found)
@@ -970,7 +969,7 @@ def attach_projections(runner: Psql, ledger: dict, actor: str, reads, stamp: str
             return {**ledger, **json.loads(shared)} if shared is not None else _project(runner, ledger, actor)
     try:
         body = ledger_projections(runner, ledger, actor)
-        failed = body.pop(_PROJECTION_FAILED, False)
+        failed = body.pop(_PROJECTION_FAILED, False) or (body.get("ps_fees") or {}).get("hints_unavailable")
     except BaseException as exc:
         if owner and flight is not None and key is not None:
             with PROJECTIONS.lock:
