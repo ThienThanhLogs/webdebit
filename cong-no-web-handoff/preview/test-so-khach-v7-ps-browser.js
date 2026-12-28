@@ -364,3 +364,20 @@ test('AUDIT-UX-1217: điện thoại, cont cần xem nằm ở hai tháng: bấm
     keepable: true, source_fingerprint: print.repeat(64), message: 'PS đánh dấu Health cert — nhập giá tay' });
   world.psFees = { ...world.psFees, ready: [], ready_count: 0, review_count: 2, review: [ask('DEMU1234567', 11, '2026-09', 'e'), ask('DEMU1000012', 12, '2026-08', 'd')] };
 }));
+
+test('phí chờ duyệt tách theo cột, không cộng vào tiền đã thu', async () => withPage(async ({ page }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  await row.locator('.ps-mark').first().waitFor();
+  assert.equal(await row.locator('td[data-fee-type="1"] .ps-suggest').innerText(), '1.500.000');
+  assert.equal(await row.locator('td[data-fee-type="2"] .ps-suggest').innerText(), '450.000');
+  assert.equal(await row.locator('.fee-other .ps-mark').count(), 0);
+  await row.locator('td[data-fee-type="2"] .ps-mark').click();
+  assert.match(await page.locator('.ps-pop').innerText(), /Neo\s*1\.500\.000 đ\s*Điện\s*450\.000 đ/);
+  assert.doesNotMatch(await page.locator('.ledger tr.subtotal').first().innerText(), /1\.950\.000/);
+}, world => {
+  world.feeColumns = [1];   // Điện chưa có trong cấu hình sổ.
+  world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
+    item({ container: 'ABCU1000099', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09', status: 'WEB_NO_FEE', keepable: true,
+      pending_fees: [{ name: 'Neo', fee_type_id: 1, amount: '1500000' }, { name: 'Điện', fee_type_id: 2, amount: '450000' }],
+      ps_total: '1950000', source_fingerprint: 'f'.repeat(64), message: 'PS ghi 1.950.000 đ phụ phí, sổ khách chưa thu' })] };
+}));

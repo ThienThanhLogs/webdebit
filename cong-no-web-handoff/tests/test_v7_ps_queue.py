@@ -168,6 +168,7 @@ class QueueTest(unittest.TestCase):
         row, book = ps_row(neo="1500000"), ledger([trip()])
         item = project([row], book)["review"][0]
         self.assertEqual((item["status"], item["keepable"], item["source_fingerprint"]), ("WEB_NO_FEE", True, ps_identity(row)))
+        self.assertEqual(item["pending_fees"], [{"name": "Neo", "fee_type_id": 4, "amount": "1500000"}])
         book["events"] = [{"id": 1, "kind": "sheet_conflict_resolved", "after": {
             "field": "task_ps", "target": {"kind": "trip", "id": 11}, "sheet_value": ps_identity(row),
             "target_value": {"unit_price_vnd": "1000000", "other_fee_vnd": None}, "decision": "keep_web"}}]

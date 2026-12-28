@@ -14260,7 +14260,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     AMBIGUOUS: 'Container khớp nhiều chuyến nên máy không biết chuyến nào: phân loại tay ở đúng chuyến.',
     FEE_TYPE_MISSING: 'Thêm loại đó trong Cài đặt phụ phí.',
   };
-  const groupKey = item => `${item.status}|${item.message}`;
+  const groupKey = item => `${item.status}|${item.message}|${JSON.stringify(item.pending_fees ?? [])}`;
   function months(items) {
     const keys = [...new Set(items.map(item => monthKey(item.month)).filter(Boolean))].sort();
     return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
@@ -14313,7 +14313,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
       case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', todo: 'phí chưa tính', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
-        title: 'Phụ phí chưa tính khách', rows: [['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
+        title: 'Phụ phí chưa tính khách', rows: [...(item.pending_fees ?? []).map(part => [escape(part.name), strong(`${vnd(big(part.amount))} đ`)]), ['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
         note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
       case 'TOTAL_DIFF': {
         if (ps === null) return null;
@@ -14353,7 +14353,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   let listOpen = false;
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
-  const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
+  let opener = null;
+  const markOf = key => opener?.isConnected && opener.dataset.psRow === key ? opener : key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
   const ASKS = '.ps-mark';
   function decorateAsks(review) {
     const groups = new Map();
@@ -14370,16 +14371,27 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     for (const [key, items] of byRow) {
       const row = root.querySelector(`[data-row="${CSS.escape(key)}"]`);
       // Tháng khác: hiện khi xem tháng đó. Chuyến chưa xác nhận không có ô Khác bấm được thì dùng ô phí cuối.
-      const cell = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
-      if (!cell) continue;
+      const fallback = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
+      if (!fallback) continue;
+      const parts = items.find(item => item.status === 'WEB_NO_FEE')?.pending_fees ?? [];
+      const amounts = new Map();
+      for (const part of parts) {
+        const target = row.querySelector(`td.fee[data-fee-type="${Number(part.fee_type_id)}"]`) ?? fallback;
+        amounts.set(target, (amounts.get(target) ?? 0n) + big(part.amount));
+      }
+      if (!amounts.size) amounts.set(fallback, null);
+      for (const [cell, amount] of amounts) markCell(cell, amount, items, key);
+    }
+  }
+  function markCell(cell, amount, items, key) {
       const views = items.map(explain);
       const tip = views.length > 1 ? `${views.length} câu: ${views.map(view => lower(view.short)).join(', ')}` : views[0].tip;
       if (!cell.textContent) cell.insertAdjacentHTML('beforeend', `<span class="fee-dash" aria-hidden="true">${CongNoFormat.BLANK}</span>`);
       // Sổ chưa có số nào mà bảng chi phí có đúng một khoản: hiện luôn số đó, mờ, thay dấu "—". Vẫn là .fee-dash nên không lẫn vào số
       // chép ra, bản điện thoại hay dòng Cộng.
       const dash = cell.querySelector('.fee-dash');
-      if (dash && items.length === 1 && items[0].status === 'WEB_NO_FEE') {
-        dash.textContent = views[0].sum;
+      if (dash && (amount !== null || (items.length === 1 && items[0].status === 'WEB_NO_FEE'))) {
+        dash.textContent = amount === null ? views[0].sum : vnd(amount);
         dash.classList.add('ps-suggest');
       }
       cell.removeAttribute('title');   // chữ "Phụ phí khác (n khoản)" của ô sẽ hiện chồng lên chú thích của dấu
@@ -14389,7 +14401,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         + `data-why="${escape([...new Set(views.map(view => view.todo))].join(' · '))}" data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK || items[0].status === 'TYPED_CONFLICT' ? '' : views[0].sum)}" `
         + `data-sub="${escape(views.length > 1 ? tip : ['TOTAL_DIFF', 'TYPED_CONFLICT'].includes(items[0].status) ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
-    }
   }
   // Khoản đã trả lời "Không tính": ô Khác còn trống thì ghi "không tính", để phân biệt với chuyến không có khoản nào.
   function markWaived(waived) {
@@ -14458,7 +14469,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     psPlace();
   }
-  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button.dataset.psRow === openKey)));
+  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button === markOf(openKey))));
   // Lõi gọi lại sau khi vẽ xong: bề ngang cột chỉ có từ lúc đó.
   function psPlace() {
     if (!openKey) return;
@@ -14473,7 +14484,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (over > 0) box.scrollLeft += over;
   }
   // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.
-  function openPop(key) {
+  function openPop(key, button = null) {
+    opener = button;
     openKey = key;
     uncover(markOf(key));
     renderPop();
@@ -14533,7 +14545,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (mark && root.contains(mark)) {
       event.stopPropagation();
       event.preventDefault();
-      if (openKey === mark.dataset.psRow) closePop(); else openPop(mark.dataset.psRow);
+      if (mark === markOf(openKey)) closePop(); else openPop(mark.dataset.psRow, mark);
       return;
     }
     if (openKey && !inside('.ps-pop')) closePop(document.activeElement === document.body);
@@ -18172,8 +18184,26 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      // Khoản chờ duyệt giữ cột hiện cả trong tháng cũ, không thêm vào tiền đã thu.
+      const visibleFees = new Set(keptFeeIds), suggested = new Set();
+      for (const ask of data.ps_fees?.review ?? []) {
+        if (monthKey(ask.month) !== shownKey) continue;
+        for (const part of ask.pending_fees ?? []) {
+          const id = Number(part.fee_type_id);
+          if (!id || part.name === 'Khác') continue;
+          visibleFees.add(id);
+          suggested.add(id);
+        }
+      }
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], visibleFees);
+        // Chỉ thêm vào phần hiển thị, không ghi cấu hình cột của sổ.
+        for (const id of suggested) {
+          cols.usedTypes.add(id);
+          if (cols.shownFeeIds.includes(id)) continue;
+          cols.shownFeeIds = [...cols.shownFeeIds, id];
+          cols.shownCols = [...cols.shownCols, id];
+        }
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         return cols;
       };

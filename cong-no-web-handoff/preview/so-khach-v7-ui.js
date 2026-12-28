@@ -515,8 +515,26 @@
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      // Khoản chờ duyệt giữ cột hiện cả trong tháng cũ, không thêm vào tiền đã thu.
+      const visibleFees = new Set(keptFeeIds), suggested = new Set();
+      for (const ask of data.ps_fees?.review ?? []) {
+        if (monthKey(ask.month) !== shownKey) continue;
+        for (const part of ask.pending_fees ?? []) {
+          const id = Number(part.fee_type_id);
+          if (!id || part.name === 'Khác') continue;
+          visibleFees.add(id);
+          suggested.add(id);
+        }
+      }
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], visibleFees);
+        // Chỉ thêm vào phần hiển thị, không ghi cấu hình cột của sổ.
+        for (const id of suggested) {
+          cols.usedTypes.add(id);
+          if (cols.shownFeeIds.includes(id)) continue;
+          cols.shownFeeIds = [...cols.shownFeeIds, id];
+          cols.shownCols = [...cols.shownCols, id];
+        }
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         return cols;
       };
