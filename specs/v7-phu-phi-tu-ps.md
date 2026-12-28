@@ -206,3 +206,8 @@ Nếu chưa ghép được, tìm cont trong các sổ rồi đọc lại chuyế
 
 ### Gợi ý ngay trong sổ khách
 Khi mở sổ, chiếu thêm nguồn chưa ghép và ngoài vùng theo chuyến, tháng sổ, loại phí. Ô vàng để xem phí chờ duyệt, cam để kiểm tra nguồn. Nhiều nguồn cùng ô phải xem từng khoản. Tên chưa có trong danh mục dùng cột tạm chỉ đọc. Không đổi tiền, không đưa vào lệnh tách, giữ hoặc lịch sử. Kiểm bằng test_v7_ps_audit.py và test-so-khach-v7-ps-browser.js.
+
+### Duyệt từng ô bổ sung
+Người dùng bấm ô vàng để chọn Tính khách hoặc Không tính. Ô cam bắt buộc xác nhận đúng chuyến trước cả hai lựa chọn. Loại phí chưa có trong danh mục cần chọn loại ghi sổ. Sheet thiếu tiền thì không tính khách. Khi số cũ khác đơn giá cộng phụ phí, xác nhận thành tiền trước và sau. Không mở khóa tháng cho máy.
+
+POST /api/v7/ps/decision kiểm phiên bản sổ, nguồn, chuyến và loại phí. Máy chủ đọc lại tiền. Lệnh thêm dùng add_trip_fees, bỏ qua dùng keep_sheet_task phạm vi nguồn PS, riêng từng ô để không thay câu trả lời task_ps. Khóa giao dịch theo tab, cont, ngày và cột. Nếu nhiều dòng cùng khóa, hiển thị từng dòng nhưng dừng duyệt cho đến khi phân biệt được nguồn. Ô dịch dòng vẫn giữ quyết định. So lại các sổ qua lịch sử trước khi ghi, chỉ một quyết định cho một nguồn. Thay đổi định danh chuyến hoặc đổi tab/cột cần người dùng đối chiếu lại. Kiểm bằng test_v7_ps_audit.py và test-so-khach-v7-ps-browser.js.
