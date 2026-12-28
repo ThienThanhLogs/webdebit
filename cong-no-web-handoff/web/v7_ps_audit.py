@@ -5,11 +5,12 @@ import re
 from pathlib import Path
 
 import v7_ps_queue as ps
-from v7_api_sheet import PS_SNAPSHOT_PATH, named_rows
-from v7_api_validate import bad
+from v7_api_sheet import PS_SNAPSHOT_PATH, named_rows, ps_projection
+from v7_api_validate import ApiError, bad, money, no_duplicates, positive_int, validate
 from v7_booking_name_match import Matcher
 from v7_booking_name_split import Routes
 from v7_ps_compare import is_external, recover
+from v7_sheet_task_keep import fingerprint
 
 STATUS = {"WEB_NO_FEE": "wait", "DONE": "done", "READY": "split"}
 NOTES = {"TOTAL_DIFF": "Lệch tổng", "TYPED_CONFLICT": "Khác loại phí", "AMBIGUOUS": "Trùng chuyến hoặc dòng",
@@ -38,7 +39,7 @@ def compare(row, master):
             issues.append("Lệch cờ " + name)
 
 
-def resolve(rows, snapshot, runner, actor):
+def resolve(rows, snapshot, runner, actor, decisions=None):
     customers = named_rows(runner.run("list_customers", {}, actor)["customers"])
     types = runner.run("get_fee_types", {}, actor)["fee_types"]
     aliases = {**{ps._name(k): v for k, v in snapshot["customer_aliases"].items()}, **ps.web_aliases(customers)}
@@ -50,6 +51,8 @@ def resolve(rows, snapshot, runner, actor):
     def book(i):
         if i not in cache:
             ledger = runner.run("get_ledger", {"customer_id": i}, actor)
+            if decisions is not None:
+                decisions[i] = answered(ledger)
             report = ps.project_ps(snapshot, ledger, customers, types)
             cache[i] = ps.pool(ledger), report
         return cache[i]
@@ -172,6 +175,7 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
     for master in snapshot["rows"]:
         linked.setdefault(master.get("ps_source"), []).append(master)
     pairs = []
+    occurrences = {}
     for tab in data["tabs"].values():
         if tab.get("error"):
             report["hints_unavailable"] = True
@@ -181,11 +185,12 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
                 continue
             matches = linked.get(f"{tab['tab']} · dòng {row['num']}", [])
             if row["parts"]:
-                item = {**row, "issues": [], "tab": tab["tab"], "has_booking": tab["layout"] != "T5_T6"}
+                item = {**row, "parts": [dict(p) for p in row["parts"]], "issues": [], "tab": tab["tab"], "has_booking": tab["layout"] != "T5_T6"}
                 pairs.append((item, matches[0] if len(matches) == 1 and not is_external(item) else None))
     if not pairs:
         return []
-    resolve(pairs, snapshot, runner, actor)
+    decisions = {}
+    resolve(pairs, snapshot, runner, actor, decisions)
     ids = ps.fee_type_ids(runner.run("get_fee_types", {}, actor)["fee_types"])
     busy = {(r["target_kind"], r["target_id"]) for key in ("review", "ready", "waived")
             for r in report.get(key, []) if r.get("target_kind")}
@@ -193,7 +198,14 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
     for row, _ in pairs:
         if row["state"] == "missing" or "Danh sách chuyến chưa đầy đủ" in row["issues"]:
             report["hints_unavailable"] = True
-        for match in row.get("candidates", [row]):
+        matches = row.get("candidates", [row])
+        for part in row["parts"]:
+            # The sheet has no row UUID. Count repeated columns within a trip, independent of blank rows.
+            key = fingerprint({"source": [row["tab"], ps.container_key(row["container"]), row["date"], part["col"]]})
+            occurrences[key] = occurrences.get(key, 0) + 1
+            part["anchor"] = fingerprint({"ps_cell": key, "index": occurrences[key]})
+        seen = set().union(*(decisions.get(m.get("customer"), set()) for m in matches))
+        for match in matches:
             target = match.get("kind"), match.get("target")
             if match.get("customer") != ledger["customer_id"] or targets.get(target) != ps.container_key(row["container"]):
                 continue
@@ -205,9 +217,114 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
                 type_id = ids.get(field) if field not in ("khac", "outside") else None
                 verify = (not row.get("recovered") or bool(match.get("fees")) or target in busy
                           or field == "outside" or part["amount"] is None)
-                hints.append({"target_kind": target[0], "target_id": target[1], "month": match["month"],
+                token = fingerprint({"ps_hint": [row.get(k) for k in ("tab", "num", "container", "date", "owner", "booking")],
+                                     "part": part})
+                if part["anchor"] in seen:
+                    continue
+                hints.append({"source_id": token, "book": match["book"], "date": row["date"], "booking": row["booking"],
+                              "anchor": part["anchor"], "target_kind": target[0], "target_id": target[1], "month": match["month"],
                                   "verify": verify, "reasons": match.get("reasons", []) + row["issues"], "container": row["container"],
                                   "source": f"{row['tab']} · {part['col']}{row['num']} · {part['name']}",
                                   "pending_fees": [{"fee_type_id": type_id, "name": name,
                                                      "amount": None if part["amount"] is None else str(part["amount"])}]})
+    for h in hints:
+        if sum(other["target_id"] == h["target_id"] and other["target_kind"] == h["target_kind"]
+               and other["pending_fees"][0]["name"] == h["pending_fees"][0]["name"] for other in hints) > 1:
+            h["verify"] = True
+        h["recount"] = recount(ledger, h)
     return hints
+
+
+def recount(ledger, hint):
+    amount = hint["pending_fees"][0]["amount"]
+    if hint["target_kind"] != "legacy" or not amount:
+        return None
+    row = next(r for r in ledger["legacy_rows"] if r["id"] == hint["target_id"])
+    cur = row["current"]
+    if cur.get("unit_price_vnd") is None:
+        return None
+    total = int(cur["unit_price_vnd"]) + sum(int(line["amount_vnd"]) for line in row.get("fee_lines") or [])
+    before = int(cur.get("counted_vnd") or 0)
+    if before != total or row.get("counted_differs"):
+        return {"before": str(before), "after": str(total + int(amount))}
+    return None
+
+
+def answered(ledger):
+    """One answer per source cell, independent of other cells or later edits to fee notes."""
+    result = set()
+    for event in ledger.get("events", []):
+        after = event.get("after") or {}
+        if (event.get("kind") == "sheet_conflict_resolved" and after.get("field") == "task_source"
+                and (after.get("target") or {}).get("scope") == "ps"):
+            result.add(after.get("sheet_value"))
+        if event.get("kind") == "add_trip_fees":
+            for target in after.get("targets", []):
+                for line in target.get("fee_lines", []):
+                    match = re.search(r"\[PS:([a-f0-9]{64})\]$", line.get("note") or "")
+                    if match:
+                        result.add(match[1])
+    return result
+
+
+def decide(raw, runner, actor):
+    try:
+        req = json.loads(raw.decode("utf8"), object_pairs_hook=no_duplicates)
+    except (ValueError, RecursionError):
+        bad()
+    fields = {"customer_id", "expected_version", "source_id", "target_kind", "target_id", "decision", "confirmed", "fee_type_id", "recount"}
+    if (not isinstance(req, dict) or set(req) != fields or not positive_int(req["customer_id"])
+            or type(req["expected_version"]) is not int or req["expected_version"] < 0
+            or not isinstance(req["source_id"], str) or not re.fullmatch("[a-f0-9]{64}", req["source_id"])
+            or req["target_kind"] not in ("legacy", "trip") or not positive_int(req["target_id"])
+            or req["decision"] not in ("bill", "waive") or type(req["confirmed"]) is not bool
+            or (req["decision"] == "bill" and not positive_int(req["fee_type_id"]))
+            or (req["decision"] == "waive" and req["fee_type_id"] is not None)):
+        bad()
+    return apply_decision(req, runner, actor)
+
+
+def apply_decision(req, runner, actor):
+    customer, source = req["customer_id"], req["source_id"]
+    ledger = runner.run("get_ledger", {"customer_id": customer}, actor)
+    if ledger["version"] != req["expected_version"]:
+        raise ApiError(409, "STALE_LEDGER", "Sổ đã đổi. Tải lại trước khi duyệt.")
+    report = ps_projection(runner, ledger, actor)
+    add_hints(report, runner, ledger, actor, PS_SNAPSHOT_PATH)
+    found = [h for h in report.get("hints", []) if all(h[k] == req[k] for k in ("target_kind", "target_id", "source_id"))]
+    if len(found) != 1 or report.get("hints_unavailable"):
+        raise ApiError(409, "STALE_SHEET", "Nguồn đã đổi, đã xử lý hoặc chưa đọc đủ. Tải lại để kiểm tra.")
+    hint = found[0]
+    if hint["verify"] and not req["confirmed"]:
+        bad("CONFIRM_TRIP", "Cần xác nhận đúng chuyến trước khi duyệt.")
+    source = hint["anchor"]
+    common = {"customer_id": customer, "expected_version": ledger["version"], "idempotency_key": "ps-cell-" + source}
+    if req["decision"] == "waive":
+        return guarded_write(runner, "keep_sheet_task", {**common, "task_kind": "source", "source_fingerprint": source,
+                              "target_kind": None, "target_id": None, "web_value": {"scope": "ps"}}, actor)
+    if req["recount"] != hint["recount"]:
+        bad("CONFIRM_TOTAL", "Cần xác nhận lại thành tiền trước và sau.")
+    if hint["target_kind"] == "legacy":
+        row = next(r for r in ledger["legacy_rows"] if r["id"] == hint["target_id"])
+        if row["current"].get("unit_price_vnd") is None:
+            bad("MISSING_PRICE", "Cần đơn giá trước khi tính phí.")
+    part = hint["pending_fees"][0]
+    chosen = req["fee_type_id"]
+    types = runner.run("get_fee_types", {}, actor)["fee_types"]
+    if (part["fee_type_id"] and chosen != part["fee_type_id"]) or not any(
+            t["id"] == chosen and t["active"] and t.get("system_key") in (None, "other") and t.get("sign") != "negative" for t in types):
+        bad("FEE_TYPE_INVALID", "Kiểm tra lại loại phí.")
+    if not money(part["amount"]) or part["amount"] == "0":
+        bad("FEE_AMOUNT_INVALID", "Sheet chưa có số tiền hợp lệ.")
+    field = "trip_id" if hint["target_kind"] == "trip" else "legacy_row_id"
+    body = {**common, "targets": [{field: hint["target_id"]}], "fee_type_id": chosen,
+            "amount_vnd": part["amount"], "note": f"{hint['source']} [PS:{source}]"}
+    function, payload = validate("/api/v7/trips/fees/add", json.dumps(body).encode())
+    return guarded_write(runner, function, payload, actor)
+
+
+def guarded_write(runner, function, payload, actor):
+    result = runner.run("ps_cell_" + function, payload, actor)
+    if result.get("already_decided"):
+        raise ApiError(409, "PS_ALREADY_DECIDED", "Ô nguồn này đã được xử lý. Kiểm tra lịch sử trước khi tiếp tục.")
+    return 200, result

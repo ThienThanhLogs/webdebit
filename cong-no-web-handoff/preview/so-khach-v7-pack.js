@@ -4324,7 +4324,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history note ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee ps', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee formula month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
@@ -8012,6 +8012,88 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
     confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
   });
+};
+
+// Khoản ngoài bảng tổng hợp không đi qua lệnh tách PS. Mỗi lần chỉ trả lời một ô nguồn.
+window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
+  'use strict';
+  const { api, customerId, escape, showNotice, snapshot } = ctx;
+  const first = items[0], info = ctx.feeTarget(first.target_kind + ':' + first.target_id);
+  if (!info) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ps-hint-detail';
+  const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+  const types = (feeTypes ?? []).filter(t => t.active && (!t.system_key || t.system_key === 'other') && t.sign !== 'negative');
+  const options = types.map(t => `<option value="${Number(t.id)}">${escape(t.name)}</option>`).join('');
+  const trip = [first.book, first.container, info.date, info.row.current?.booking ?? info.row.booking].filter(Boolean).join(' · ');
+  const existing = info.lines.map(l => ctx.feeTypeName(l.fee_type_id) + ' ' + CongNoFormat.full(l.amount_vnd)).join(', ');
+  const sections = items.map((h, i) => {
+    const part = h.pending_fees[0];
+    const reason = info.blocked ||
+      (!/^[1-9]\d*$/.test(part.amount) ? 'Cần sửa số tiền trên sheet trước khi tính khách.' : '');
+    return `<section data-index="${i}"><b>${escape(h.source)}</b>
+      <p>${escape([h.date, h.booking, part.amount == null ? 'Chưa rõ số tiền' : CongNoFormat.full(part.amount)].filter(Boolean).join(' · '))}</p>
+      <p class="muted">${escape(h.reasons.join(' · '))}</p>
+      ${reason ? `<p>${escape(reason)}</p>` : ''}
+      ${verify ? '<label><input type="checkbox"> Xác nhận đúng chuyến này</label>' : ''}
+      <fieldset ${verify ? 'disabled' : ''}>
+      ${part.fee_type_id || reason ? '' : `<label>Loại phí ghi sổ <select><option value="">Chọn loại phí</option>${options}</select></label>`}
+      <div class="ps-pop-actions"><button class="btn" data-choice="waive">Không tính</button>
+      <button class="btn primary" data-choice="bill" ${reason || !part.fee_type_id ? 'disabled' : ''}>Tính khách</button></div>
+      </fieldset></section>`;
+  });
+  dialog.innerHTML = `<strong>${label} · ${escape(first.pending_fees[0].name)}</strong><p>Sổ · ${escape(trip)}</p>
+    ${existing ? `<p>Đã ghi trên chuyến · ${escape(existing)}</p>` : ''}
+    ${sections.join('')}<p role="alert"></p><button class="btn" data-close>Đóng</button>`;
+  const cell = opener.closest('td');
+  if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
+    dialog.querySelector('[data-close]').insertAdjacentHTML('beforebegin', '<button class="btn" data-edit>Mở ô nhập phí</button> ');
+  }
+  const alert = dialog.querySelector('[role="alert"]');
+  let busy = false;
+  dialog.oncancel = e => { if (busy) e.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  dialog.onchange = e => {
+    const section = e.target.closest('section');
+    if (e.target.matches('input')) section.querySelector('fieldset').disabled = !e.target.checked;
+    if (e.target.matches('select')) section.querySelector('[data-choice="bill"]').disabled = !e.target.value;
+  };
+  dialog.onclick = api.tracked(async e => {
+    const button = e.target.closest('button');
+    if (!button || busy || button.disabled) return;
+    if (button.hasAttribute('data-edit')) { dialog.close(); if (cell.isConnected) cell.click(); return; }
+    if (button.hasAttribute('data-close')) { dialog.close(); return; }
+    const section = button.closest('section'), h = items[Number(section.dataset.index)];
+    const confirmed = !!section.querySelector('input')?.checked;
+    if (verify && !confirmed) return;
+    if (!opener.isConnected || ctx.snapshot.version !== snapshot.version || api.notReady()) {
+      alert.textContent = api.notReady() || 'Sổ đã đổi. Đóng và mở lại ô phí.'; return;
+    }
+    const decision = button.dataset.choice, part = h.pending_fees[0];
+    const fee = decision === 'bill' ? part.fee_type_id || Number(section.querySelector('select')?.value) : null;
+    const total = h.recount ? `\nThành tiền sẽ tính lại từ ${CongNoFormat.full(h.recount.before)} thành ${CongNoFormat.full(h.recount.after)} (đơn giá + tất cả phụ phí).` : '';
+    if (decision === 'bill' && (!fee || !window.confirm(`Ghi phí ${CongNoFormat.full(part.amount)} · ${ctx.feeTypeName(fee)} cho ${trip}?\n${h.source}${total}`))) return;
+    busy = true;
+    dialog.querySelectorAll('fieldset').forEach(el => { el.disabled = true; });
+    dialog.querySelectorAll('input').forEach(el => { el.disabled = true; });
+    alert.textContent = 'Đang lưu…';
+    let saved = false;
+    try {
+      const response = await fetch('/api/v7/ps/decision', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({customer_id: customerId, expected_version: snapshot.version, decision, confirmed,
+          source_id: h.source_id, recount: h.recount ?? null, target_kind: h.target_kind, target_id: h.target_id, fee_type_id: fee}) });
+      const result = await response.json();
+      if (!response.ok) { alert.textContent = result.message || 'Chưa lưu. Tải lại sổ để kiểm tra.'; return; }
+      saved = true;
+      await api.read();
+      dialog.close();
+      showNotice(fee ? 'Đã tính khách ' + CongNoFormat.full(part.amount) + '.' : 'Đã chọn Không tính. Công nợ giữ nguyên.');
+    } catch {
+      alert.textContent = (saved ? 'Đã lưu.' : 'Chưa rõ kết quả.') + ' Tải lại sổ để kiểm tra.';
+    } finally { busy = false; }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -14677,17 +14759,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         part.amount == null ? '?' : vnd(BigInt(part.amount));
       button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
       button.onclick = event => {
-        event.stopPropagation(); const dialog = document.createElement('dialog');
-        dialog.className = 'ps-hint-detail';
-        dialog.innerHTML = `<strong>${label} · ${escape(part.name)}</strong><p>${escape(items[0].container)}</p>
-          <p>${escape(detail)}</p><p>Chỉ đối chiếu, chưa cộng vào công nợ. Kiểm tra sổ và nguồn trước khi ghi phí.</p>
-          <form method="dialog"><button class="btn">Đóng</button></form>`;
-        if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
-          dialog.querySelector('form').insertAdjacentHTML('afterbegin', '<button class="btn" value="edit">Mở ô nhập phí</button>');
-        }
-        document.body.append(dialog);
-        dialog.onclose = () => { dialog.remove(); if (dialog.returnValue === 'edit' && cell.isConnected) cell.click(); };
-        dialog.showModal();
+        event.stopPropagation();
+        window.SoKhachV7HintDialog(ctx, items, verify, button, ctx.feeTypes);
       };
       cell.append(button);
     }

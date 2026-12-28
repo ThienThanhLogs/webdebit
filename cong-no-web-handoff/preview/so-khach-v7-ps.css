@@ -93,3 +93,8 @@
 .trip-list td>.ps-hint.corner{right:auto;bottom:auto;padding:0 3px;font-weight:700}
 .ps-hint-detail{max-width:min(420px,90vw);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);white-space:pre-line}
 .ps-hint-detail::backdrop{background:var(--ps-dim)}
+.ps-hint-detail{white-space:normal;width:min(420px,90vw);max-height:85vh;overflow:auto}
+.ps-hint-detail section{border:1px solid var(--line);border-radius:var(--radius-control);padding:12px;margin:10px 0}
+.ps-hint-detail fieldset{border:0;margin:0;padding:0}
+.ps-hint-detail label{display:block;margin:10px 0}
+.ps-hint-detail button:disabled{opacity:.55;cursor:not-allowed}

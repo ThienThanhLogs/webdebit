@@ -154,3 +154,105 @@ class AuditTests(unittest.TestCase):
                     self.assertIn("Lệch cờ Health", report["rows"][0]["issues"])
                 ps.write(ps.snapshot([], {}), path)
                 self.assertTrue(audit.audit(urlsplit("/"), None, "test")[1]["unavailable"])
+
+
+class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        import v7_api_sheet
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "ps.json"
+        for module in (audit, v7_api_sheet):
+            self.enterContext(patch.object(module, "PS_SNAPSHOT_PATH", path))
+        self.trips = [trip(booking="BK")]
+        self.writes = []
+        self.book = ledger(self.trips)
+        self.book["events"] = []
+        row = cells(E=self.trips[0]["container"], I="03/10/2026", C="OTHER", G="CHU HANG A 101", Q="123000", R="410000")
+        source = origin.parse(TAB, "T8_PLUS", [[], HEAD, [], row], {})
+        snap = ps.snapshot([], ALIASES)
+        ps.write(snap, path)
+        tabs = {"2026-10": {"tab": TAB, "rows": source, "layout": "T8_PLUS"}}
+        ps.write({"tabs": tabs, "digest": snap["sha256"], "created": snap["runner"]["created_at"]}, path.with_suffix(".audit.json"))
+        ps.write({"error": ""}, path.with_suffix(".audit-status.json"))
+        self.path = path
+        self.runner = Reader(self.trips)
+        read = self.runner.run
+
+        def run(key, payload, actor):
+            if key == "get_ledger":
+                return self.book
+            if key.startswith("ps_cell_"):
+                key = key.removeprefix("ps_cell_")
+                self.writes.append((key, payload))
+                return {"version": 4}
+            return read(key, payload, actor)
+
+        self.runner.run = run
+        self.source = self.hints()[0]["source_id"]
+
+    def hints(self):
+        report = audit.ps_projection(self.runner, self.book, "test")
+        audit.add_hints(report, self.runner, self.book, "test", self.path)
+        return report["hints"]
+
+    def send(self, **changes):
+        import json
+        body = {"customer_id": 7, "expected_version": 3, "source_id": self.source, "confirmed": True, "recount": None,
+                "target_kind": "trip", "target_id": 11, "decision": "bill", "fee_type_id": 4}
+        return audit.decide(json.dumps(body | changes).encode(), self.runner, "test")
+
+    def test_bill_only_one_cell_from_server(self):
+        self.send()
+        [(command, body)] = self.writes
+        self.assertEqual((command, body["amount_vnd"], body["fee_type_id"], body["targets"]),
+                         ("add_trip_fees", "123000", 4, [{"trip_id": 11}]))
+        self.book["events"].append({"kind": command, "after": {"targets": [{"fee_lines": [{"note": body["note"]}]}]}})
+        self.assertEqual(len(self.hints()), 1)
+        with self.assertRaises(audit.ApiError):
+            self.send()
+        self.assertEqual(len(self.writes), 1)
+
+    def test_waive_keeps_previous_decisions(self):
+        self.send(decision="waive", fee_type_id=None)
+        [(command, body)] = self.writes
+        self.assertEqual((command, body["task_kind"]), ("keep_sheet_task", "source"))
+        self.book["events"].append({"kind": "sheet_conflict_resolved", "after": {
+            "target": {"scope": "ps"}, "field": "task_source", "sheet_value": body["source_fingerprint"]}})
+        self.assertEqual(len(self.hints()), 1)
+        with self.assertRaises(audit.ApiError):
+            self.send()
+
+    def test_reject_stale_unconfirmed_incorrect(self):
+        for changes in [{"confirmed": False}, {"confirmed": False, "decision": "waive", "fee_type_id": None},
+                        {"amount_vnd": "999"}, {"fee_type_id": 5}, {"target_id": 12},
+                        {"source_id": "f"*64}, {"expected_version": 1}]:
+            with self.assertRaises(audit.ApiError):
+                self.send(**changes)
+        self.book["month_locks"][0]["locked"] = True
+        with self.assertRaises(audit.ApiError):
+            self.send(recount={"after": "1"})
+        self.assertEqual(self.writes, [])
+
+    def test_moving_billed_row_does_not_bill_it_twice(self):
+        import json
+        self.send()
+        [(command, body)] = self.writes
+        self.book["events"].append({"kind": command, "after": {"targets": [{"fee_lines": [{"note": body["note"]}]}]}})
+        path = self.path.with_suffix(".audit.json")
+        data = json.loads(path.read_text("utf8"))
+        data["tabs"]["2026-10"]["rows"][0]["num"] += 1
+        ps.write(data, path)
+        self.assertEqual([h["pending_fees"][0]["name"] for h in self.hints()], ["Ghép"])
+
+    def test_legacy_recount_must_match(self):
+        self.book["trips"] = []
+        self.book["legacy_rows"] = [{"id": 21, "kind": "trip", "month": "2026-10-01", "fee_lines": [], "current": {
+            "container": self.trips[0]["container"], "event_date": "2026-10-03", "unit_price_vnd": "1000000",
+            "counted_vnd": "1500000", "month": "2026-10-01", "deleted": False}}]
+        args = {"target_kind": "legacy", "target_id": 21}
+        with self.assertRaises(audit.ApiError):
+            self.send(**args)
+        self.assertEqual(self.writes, [])
+        self.send(**args, recount={"before": "1500000", "after": "1123000"})
+        self.assertEqual(self.writes[0][1]["targets"], [{"legacy_row_id": 21}])

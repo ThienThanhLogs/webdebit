@@ -426,3 +426,32 @@ test('nguồn bổ sung hiện ngay theo cột và không ghi sổ', async () =>
   world.psFees.hints = [1, null].map(id => ({target_kind:'trip', target_id:11, month:'2026-09', verify:!id,
     source:'T9 · Z11', container:'TEST', reasons:[], pending_fees:[{fee_type_id:id,name:id?'Neo':'RỆP',amount:'123000'}]}));
 }));
+
+for (const decision of ['bill','waive']) test('duyệt ô nguồn riêng sau xác minh ' + decision, async () => withPage(async ({ page }) => {
+  const calls = [];
+  await page.route('**/api/v7/ps/decision', route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({json:{version:4}});
+  });
+  await page.locator('[data-row="trip-11"] .ps-hint').click({timeout:6000});
+  const dlg = page.locator('.ps-hint-detail');
+  const bill = dlg.locator('[data-choice="bill"]'), waive = dlg.locator('[data-choice="waive"]');
+  assert.ok(await bill.isDisabled() && await waive.isDisabled());
+  await dlg.locator('input').check();
+  assert.ok(await bill.isDisabled() && await waive.isEnabled());
+  if (decision === 'bill') {
+    await dlg.locator('select').selectOption('1');
+    page.once('dialog', d => d.accept());
+    await bill.click();
+  } else await waive.click();
+  await dlg.waitFor({state:'detached',timeout:5000});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].decision, decision);
+  assert.equal(calls[0].confirmed, true);
+  assert.equal(calls[0].fee_type_id, decision === 'bill' ? 1 : null);
+  assert.ok(!('amount_vnd' in calls[0]));
+}, world => {
+  setup(world);
+  world.psFees.hints = [{target_kind:'trip', target_id:11, month:'2026-09', verify:true, source_id:'a'.repeat(64),
+    source:'T9 · Z11', container:'TEST', reasons:[], pending_fees:[{fee_type_id:null,name:'RỆP',amount:'123000'}]}];
+}));

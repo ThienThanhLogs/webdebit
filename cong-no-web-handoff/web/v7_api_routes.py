@@ -127,6 +127,7 @@ POST_HANDLERS = {
     "/api/v7/sheet/approve": approve_sheet,
     "/api/v7/sheet/resolve": resolve_sheet_conflict,
     "/api/v7/ps/fees": approve_ps_fees,
+    "/api/v7/ps/decision": v7_ps_audit.decide,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
     "/api/v7/reminders": handle_reminder,
     "/api/v7/zalo/link": v7_api_zalo.handle_link,

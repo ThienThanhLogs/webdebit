@@ -425,17 +425,8 @@
         part.amount == null ? '?' : vnd(BigInt(part.amount));
       button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
       button.onclick = event => {
-        event.stopPropagation(); const dialog = document.createElement('dialog');
-        dialog.className = 'ps-hint-detail';
-        dialog.innerHTML = `<strong>${label} · ${escape(part.name)}</strong><p>${escape(items[0].container)}</p>
-          <p>${escape(detail)}</p><p>Chỉ đối chiếu, chưa cộng vào công nợ. Kiểm tra sổ và nguồn trước khi ghi phí.</p>
-          <form method="dialog"><button class="btn">Đóng</button></form>`;
-        if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
-          dialog.querySelector('form').insertAdjacentHTML('afterbegin', '<button class="btn" value="edit">Mở ô nhập phí</button>');
-        }
-        document.body.append(dialog);
-        dialog.onclose = () => { dialog.remove(); if (dialog.returnValue === 'edit' && cell.isConnected) cell.click(); };
-        dialog.showModal();
+        event.stopPropagation();
+        window.SoKhachV7HintDialog(ctx, items, verify, button, ctx.feeTypes);
       };
       cell.append(button);
     }

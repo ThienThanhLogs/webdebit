@@ -977,6 +977,11 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .trip-list td>.ps-hint.corner{right:auto;bottom:auto;padding:0 3px;font-weight:700}
 .ps-hint-detail{max-width:min(420px,90vw);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);white-space:pre-line}
 .ps-hint-detail::backdrop{background:var(--ps-dim)}
+.ps-hint-detail{white-space:normal;width:min(420px,90vw);max-height:85vh;overflow:auto}
+.ps-hint-detail section{border:1px solid var(--line);border-radius:var(--radius-control);padding:12px;margin:10px 0}
+.ps-hint-detail fieldset{border:0;margin:0;padding:0}
+.ps-hint-detail label{display:block;margin:10px 0}
+.ps-hint-detail button:disabled{opacity:.55;cursor:not-allowed}
 /* Khung Sổ khách "một tờ" (SO-KHACH-MOT-TO-01, specs/so-khach-mot-to.md): đầu sổ, dải tháng, thanh bảng chuyến, tiêu đề cột và dòng tổng
  * đứng yên khi cuộn; chỉ khối tháng và các dòng chuyến trôi. Bốn chiều cao dưới đây là chỗ dính của các phần đó, mọi file CSS của trang
  * và so-khach-v7-ui.js đều tính từ đây. */
