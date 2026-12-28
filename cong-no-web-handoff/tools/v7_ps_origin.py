@@ -19,6 +19,10 @@ HEAD = {"neo": "NEO", "ghep": "GHÉP", "dien": "ĐIỆN", "combined": "HEALH"}
 FIELDS = ("neo", "dien", "ghep", "combined", "khac")
 
 
+class TabError(ValueError):
+    """Tên tab công khai, không đưa mã file hay lỗi HTTP vào phản hồi."""
+
+
 def cell(row, col):
     i = ord(col) - 65
     return row[i] if i < len(row) else ""
@@ -55,10 +59,6 @@ def parse(tab, layout, values, imported):
     for num, row in enumerate(values[first-1:], first):
         parts, issues = [], []
         for k, field in zip(cols, fields.split(), strict=True):
-            if layout == "T7" and k == "W" and cell(row, "Q") != "":
-                if cell(row, "W"):
-                    issues.append("Hai cột Điện, PS_DATA ưu tiên Q")
-                continue
             value, error = ps.amount(cell(row, k))
             if value is not None or error:
                 parts.append({"col": k, "name": labels[k], "field": field, "amount": value})
@@ -68,7 +68,11 @@ def parse(tab, layout, values, imported):
         if not parts and not any(marks):
             continue
         container = "".join(ps.text(cell(row, cont)).upper().split())
-        totals = {key: sum(p["amount"] or 0 for p in parts if p["field"] == key) for key in FIELDS}
+        compared = parts
+        if layout == "T7" and cell(row, "Q") != "" and any(p["col"] == "W" for p in parts):
+            issues.append("Hai cột Điện, PS_DATA ưu tiên Q")
+            compared = [p for p in parts if p["col"] != "W"]
+        totals = {key: sum(p["amount"] or 0 for p in compared if p["field"] == key) for key in FIELDS}
         matches = imported.get((tab, str(num)), [])
         if len(matches) != 1:
             issues.append("Thiếu hoặc trùng ở PS_DATA")
@@ -105,8 +109,8 @@ def collect(book, token):
     for item, lines in zip(tabs.values(), values, strict=True):
         try:
             item["rows"] = parse(item["tab"], item["layout"], lines, imported)
-        except (ValueError, IndexError):
-            item["error"] = "Kiểm tra tiêu đề và sơ đồ cột"
+        except (ValueError, IndexError) as exc:
+            raise TabError("Kiểm tra tiêu đề và sơ đồ cột " + item["tab"]) from exc
     return tabs
 
 
@@ -123,6 +127,7 @@ def record(output: Path, snapshot, book, credentials):
     except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
         # Bản nguồn cũ vẫn đọc được. Lỗi chẩn đoán không được làm hỏng bộ lập bill.
         reason = "CONT_MASTER" if snapshot is None else type(exc).__name__
+        if isinstance(exc, TabError):
+            reason = str(exc)
         ps.write({"attempt": now, "error": reason}, status)
         print(json.dumps({"ps_audit_error": reason}))
-

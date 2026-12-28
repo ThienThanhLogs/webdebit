@@ -8,7 +8,7 @@
   const states = { wait: 'Chờ duyệt', done: 'Đã khớp', missing: 'Chưa ghép', check: 'Cần kiểm tra', waived: 'Không tính', split: 'Chờ tách' };
   const columns = { neo: 'Neo', dien: 'Điện', ghep: 'Ghép', khac: 'Khác', combined: 'Health + KĐ' };
   const clock = value => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'chưa có';
-  const total = rows => rows.reduce((s, r) => s + r.parts.reduce((a, p) => a + BigInt(p.amount ?? 0), 0n), 0n);
+  const total = rows => CongNoFormat.sum(rows.flatMap(r => r.parts.map(p => String(p.amount ?? 0))));
   const money = rows => full(String(total(rows)));
   const grouped = r => r.parts.some(p => p.field === 'khac');
   let data, filter = 'all', query = '', seq = 0;
@@ -94,4 +94,3 @@
   setInterval(() => { if (!document.hidden && !panel.open) load(); }, 300000);
   load();
 })();
-

@@ -123,6 +123,9 @@ def audit(parts, runner, actor):
         source.setdefault(master.get("ps_source"), []).append(master)
     pairs = []
     for row in item["rows"]:
+        for part in row["parts"]:
+            if part["amount"] is not None:
+                part["amount"] = str(part["amount"])
         row["has_booking"] = item["layout"] != "T5_T6"
         matches = source.pop(f"{item['tab']} · dòng {row['num']}", [])
         if len(matches) > 1:
@@ -133,4 +136,3 @@ def audit(parts, runner, actor):
         return 200, dict(result, absent=sum(not m for _, m in pairs), count=len(pairs))
     resolve(pairs, snapshot, runner, actor)
     return 200, dict(result, tab=item["tab"], rows=item["rows"], orphan=orphan)
-

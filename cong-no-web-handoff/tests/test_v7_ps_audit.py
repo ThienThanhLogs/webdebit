@@ -53,6 +53,26 @@ class AuditTests(unittest.TestCase):
         rows = origin.parse(TAB, "T7", [[], head, cells(N=450000, Q=100000, W=200000)], {})
         self.assertEqual((rows[0]["totals"]["khac"], rows[0]["totals"]["dien"]), (450000, 100000))
 
+        self.assertEqual([p["amount"] for p in rows[0]["parts"]], [450000, 100000, 200000])
+        zero = origin.parse(TAB, "T7", [[], head, cells(Q=0, W=200000)], {})
+        self.assertEqual(zero[0]["parts"][0]["amount"], 200000)
+        self.assertEqual(zero[0]["totals"]["dien"], 0)
+        self.assertTrue(zero[0]["issues"])
+
+    def test_bad_header_preserves_last_good(self):
+        conf = [[] for _ in range(12)]
+        conf[4] = ["", "test"]
+        conf[11] = cells(F=46204, G="T7", I="T7")
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "ps.json"
+            old = path.with_suffix(".audit.json")
+            old.write_text("previous", encoding="utf8")
+            with patch.object(ps.runner, "load_credentials"), patch.object(ps.runner, "exchange_token"), \
+                    patch.object(origin, "ranges", side_effect=[(conf, []), [[[], cells()]]]):
+                origin.record(path, {"sha256": "x"}, "book", "credentials")
+            self.assertEqual(old.read_text("utf8"), "previous")
+            self.assertIn("T7", path.with_suffix(".audit-status.json").read_text("utf8"))
+
     def test_audit(self):
         row = cells(E="FAKEU0000001", G="CHU HANG A 101", C="BK", I="03/10/2026", Q=123000, O="Có")
         imported = {(TAB, "4"): [cells(B=row[4], C=123000, G=True)]}
@@ -72,4 +92,3 @@ class AuditTests(unittest.TestCase):
                     self.assertIn("Lệch cờ Health", report["rows"][0]["issues"])
                 ps.write(ps.snapshot([], {}), path)
                 self.assertTrue(audit.audit(urlsplit("/"), None, "test")[1]["unavailable"])
-
