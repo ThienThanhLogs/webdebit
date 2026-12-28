@@ -380,6 +380,13 @@ class MissingReasonTests(unittest.TestCase):
         self.assertEqual(sorted((call.args[2], call.args[3]) for call in project.call_args_list), [(1, False), (2, True)],
                          "mỗi sổ chiếu một lần")
 
+    def test_empty_queue_does_not_imply_another_date(self):
+        trip = {"container": "TEST1000001", "event_date": "2026-12-21"}
+        for trips in ([], [trip]):
+            with self.subTest(trips=trips):
+                reason = missing._from_projection({"trips": trips}, {"items": []}, trip["container"], trip["event_date"])
+                self.assertEqual(reason, "NOT_IN_QUEUE")
+
     def test_a_trip_someone_dismissed_is_not_asked_again(self):
         ledger = MISS_LEDGER[1]
         for state in ({"sync_state": "NEW"}, {"sync_state": "CONFLICT", "sync_reason": "AMBIGUOUS_MATCH"}):

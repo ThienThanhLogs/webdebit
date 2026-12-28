@@ -92,7 +92,7 @@ const BaoCaoThangModel = (() => {
     MONTH_LOCKED: ['Tháng cũ, máy không tự thêm', 'person'],
     DISMISSED: ['Đã có người bấm "Đã xem, hết báo"', 'done'],
     NEXT_RUN: ['Đủ điều kiện; máy đưa vào ở lượt tới', 'machine'],
-    IN_BOOK_OTHER_DATE: ['Sổ đã có chuyến này ở ngày khác', 'book'],
+    NOT_IN_QUEUE: ['Không tìm thấy chuyến trong hàng chờ. Kiểm tra sổ trước khi nhập thêm', 'book'],
     FUTURE: ['Ngày chuyến sau hôm nay', 'machine'],
     NOT_IN_SOURCE: ['Không còn trong bản chụp booking mới nhất', 'machine'],
     SOURCE_INCOMPLETE: ['Dòng booking thiếu thông tin', 'sheet'],
