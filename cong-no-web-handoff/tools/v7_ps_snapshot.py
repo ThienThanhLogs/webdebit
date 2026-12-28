@@ -26,6 +26,7 @@ from collections.abc import Callable
 from typing import Any
 
 import sheet_sync_runner as runner
+import v7_sheet_http
 import webdebit_export_connector as connector
 
 API = "https://sheets.googleapis.com/v4/spreadsheets/"
@@ -123,8 +124,7 @@ def fetch(spreadsheet_id: str, token: str, opener: Callable[..., Any] = urllib.r
              ("dateTimeRenderOption", "SERIAL_NUMBER"), ("majorDimension", "ROWS")]
     url = API + urllib.parse.quote(spreadsheet_id) + "/values:batchGet?" + urllib.parse.urlencode(query)
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with opener(request, timeout=60) as response:
-        ranges = json.loads(response.read().decode("utf-8")).get("valueRanges", [])
+    ranges = v7_sheet_http.read_json(request, opener, "master_mapping").get("valueRanges", [])
     if len(ranges) != 2:
         raise ValueError("Sheets API returned a different number of ranges")
     return [value_range.get("values", []) for value_range in ranges]
@@ -140,6 +140,10 @@ def snapshot(rows: list[dict], aliases: dict[str, str]) -> dict:
 
 def build(spreadsheet_id: str, credentials_path: str, token_exchange=runner.exchange_token, opener=None) -> dict:
     token = token_exchange(runner.load_credentials(credentials_path))
+    return from_token(spreadsheet_id, token, opener)
+
+
+def from_token(spreadsheet_id, token, opener=None):
     master, mapping = fetch(spreadsheet_id, token, **({"opener": opener} if opener else {}))
     return snapshot(parse_rows(master), connector.parse_review_mapping(mapping))
 
@@ -158,6 +162,7 @@ def write(result: dict, output: pathlib.Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+@v7_sheet_http.budget(270)  # systemd stops this service at 300 seconds
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spreadsheet-id", default=os.getenv("WEBDEBIT_PS_SHEET_ID") or os.getenv("WEBDEBIT_SHEET_ID"))
@@ -167,17 +172,20 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if not args.spreadsheet_id or not args.credentials:
         parser.error("set --spreadsheet-id/WEBDEBIT_PS_SHEET_ID and --credentials/WEBDEBIT_GOOGLE_CREDENTIALS")
+    token = None
+
     def audit(snapshot):
         if output.name == "ps.json":
             try:
                 from v7_ps_origin import record
-                record(output, snapshot, args.spreadsheet_id, args.credentials)
+                record(output, snapshot, args.spreadsheet_id, args.credentials, token=token)
             except Exception as exc:  # noqa: BLE001 - đối soát phụ không được làm hỏng lần đọc PS
                 print(json.dumps({"ps_audit_error": type(exc).__name__}))
 
     output = args.output
     try:
-        result = build(args.spreadsheet_id, args.credentials)
+        token = runner.exchange_token(runner.load_credentials(args.credentials))
+        result = from_token(args.spreadsheet_id, token)
     except (OSError, ValueError, KeyError) as exc:
         print(json.dumps({"ok": False, "reason": type(exc).__name__}))
         audit(None)

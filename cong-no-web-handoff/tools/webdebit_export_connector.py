@@ -14,6 +14,8 @@ import urllib.request
 from collections.abc import Callable, Collection
 from typing import Any
 
+import v7_sheet_http
+
 EXPORT_RANGE = "WEBDEBIT_EXPORT!A1:E20000"
 BOOKING_RANGE = "BOOKING_DATA!A1:O20000"
 MAPPING_RANGE = "WEB_GHEP_KHACH!A1:F1000"
@@ -369,8 +371,11 @@ def _fetch_values(spreadsheet_id: str, access_token: str, opener: Callable[..., 
     encoded_range = urllib.parse.quote(range_a1, safe="!:$")
     url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{encoded_range}"
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
-    with opener(request, timeout=20) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    if range_a1 == MAPPING_RANGE:
+        payload = v7_sheet_http.read_json(request, opener, "customer_mapping")
+    else:
+        with opener(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
     values = payload.get("values")
     if not isinstance(values, list):
         raise ValueError("Google Sheets response missing values")
