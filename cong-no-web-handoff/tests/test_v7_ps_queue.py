@@ -204,6 +204,14 @@ class QueueTest(unittest.TestCase):
             self.assertEqual(result["ready"], [])
             self.assertEqual([p["delta"] for p in result["review"][0]["comparison"]], deltas)
 
+    def test_partial_split_cannot_duplicate_neo_already_on_two_lines(self):
+        lines = [line(1, 4, 300000), line(2, 4, 300000), line(3, 1, 1600000)]
+        result = project([ps_row(neo="600000", dien="900000")], ledger([trip(lines=lines)]))
+        self.assertEqual(result["ready"], [])
+        item = result["review"][0]
+        self.assertEqual(item["after"], [])
+        self.assertEqual([p["delta"] for p in item["comparison"]], ["0", "900000"])
+
     def test_discount_only_keeps_pending_column_and_no_automatic_write(self):
         result = project([ps_row(neo="600000")], ledger([trip(lines=[line(1, 2, -900000)])]))
         self.assertEqual(result["ready"], [])

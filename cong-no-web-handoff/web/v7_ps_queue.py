@@ -179,11 +179,16 @@ def plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
     typed_mismatch = any(p["delta"] != "0" and p["web"] != "0"
                          and p["fee_type_id"] not in ids["unclassified"] for p in parts)
     if status == "READY" and not typed_mismatch:
-        return status, info
+        # A partial split matches individual lines. Several lines can already cover
+        # one Sheet cell, so verify the proposed totals before allowing a write.
+        proposed = compare_types(fees, info["after"], ids, LABELS)
+        if all(p["delta"] == "0" or p["fee_type_id"] == ids["khac"] for p in proposed):
+            return status, info
     if status in ("READY", "DONE"):
         status = "TOTAL_DIFF"
     if any(p["delta"] != "0" for p in parts):
-        info["outside"] = sum(int(x["amount_vnd"]) for x in lines if x["fee_type_id"] not in {p["fee_type_id"] for p in parts})
+        compared = {p["fee_type_id"] for p in parts}
+        info["outside"] = sum(int(x["amount_vnd"]) for x in lines if x["fee_type_id"] not in compared)
         info.update(comparison=parts, web_total=sum(int(p["web"]) for p in parts), after=[], fill=False)
     return status, info
 
