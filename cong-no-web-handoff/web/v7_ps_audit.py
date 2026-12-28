@@ -9,6 +9,7 @@ from v7_api_sheet import PS_SNAPSHOT_PATH, named_rows
 from v7_api_validate import bad
 from v7_booking_name_match import Matcher
 from v7_booking_name_split import Routes
+from v7_ps_compare import is_external, recover
 
 STATUS = {"WEB_NO_FEE": "wait", "DONE": "done", "READY": "split"}
 NOTES = {"TOTAL_DIFF": "Lệch tổng", "TYPED_CONFLICT": "Khác loại phí", "AMBIGUOUS": "Trùng chuyến hoặc dòng",
@@ -53,20 +54,25 @@ def resolve(rows, snapshot, runner, actor):
             cache[i] = ps.pool(ledger), report
         return cache[i]
 
+    def owner_ids(owner):
+        ids = routes.split_books(owner)
+        if ids:
+            return ids
+        i = ps.customer_of(owner, aliases, names)
+        if i is None and owner:
+            key = ps._name(owner)
+            variant = matcher.variant_book(ps._name(aliases.get(key, owner)))
+            i = variant["id"] if variant else None
+        return [i] if i is not None else []
+
     for row, master in rows:
         row["state"] = "missing"
+        if is_external(row):
+            continue
         compare(row, master)
         if not master or not row["container"] or row["container"] != master["container"] or not master.get("date"):
             continue
-        owner = master["owner"]
-        ids = routes.split_books(owner)
-        if not ids:
-            i = ps.customer_of(owner, aliases, names)
-            if i is None and owner:
-                key = ps._name(owner)
-                variant = matcher.variant_book(ps._name(aliases.get(key, owner)))
-                i = variant["id"] if variant else None
-            ids = [i] if i is not None else []
+        ids = owner_ids(master["owner"])
         hits = [(i, t, basis) for i in ids for found, basis in [ps.match(master, book(i)[0])] for t in found]
         if len(hits) != 1:
             row["issues"].append("Nhiều chuyến" if hits else "Chưa khớp chuyến" if ids else "Chưa khớp khách")
@@ -93,6 +99,8 @@ def resolve(rows, snapshot, runner, actor):
         if row["issues"] and any(n not in ("Health chưa có giá", "Kiểm định chưa có giá", "Lệch cờ Health",
                                             "Lệch cờ kiểm định") for n in row["issues"]):
             row["state"] = "check"
+
+    recover(rows, runner, actor, customers, types, book, owner_ids)
 
 
 def audit(parts, runner, actor):
@@ -127,12 +135,13 @@ def audit(parts, runner, actor):
             if part["amount"] is not None:
                 part["amount"] = str(part["amount"])
         row["has_booking"] = item["layout"] != "T5_T6"
-        matches = source.pop(f"{item['tab']} · dòng {row['num']}", [])
+        matches = [] if is_external(row) else source.pop(f"{item['tab']} · dòng {row['num']}", [])
         if len(matches) > 1:
             row["issues"].append("Trùng ở CONT_MASTER")
         pairs.append((row, matches[0] if len(matches) == 1 else None))
     orphan = [key for key in source if key and key.startswith(item["tab"] + " ·")]
     if parts.query == "status":
-        return 200, dict(result, absent=sum(not m for _, m in pairs), count=len(pairs))
+        return 200, dict(result, absent=sum(not m and not is_external(r) for r, m in pairs), count=len(pairs),
+                         outside=sum(any(p["field"] == "outside" for p in r["parts"]) for r, _ in pairs))
     resolve(pairs, snapshot, runner, actor)
     return 200, dict(result, tab=item["tab"], rows=item["rows"], orphan=orphan)

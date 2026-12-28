@@ -15,7 +15,9 @@
 #ps-report td:last-child{white-space:normal;min-width:180px}
 #ps-report td.ps-money{text-align:right;font-weight:600}
 #ps-report a{color:var(--accent-ink);font-weight:600}
-#ps-report .ps-wait{color:var(--warning)}
+#ps-report .ps-option + .ps-option{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+#ps-report .ps-recovered{color:var(--accent-ink)}
+#ps-report .ps-candidate,#ps-report .ps-wait{color:var(--warning)}
 #ps-report .ps-done{color:var(--ok)}
 #ps-audit .ps-alert,#ps-report .ps-missing,#ps-report .ps-check{color:var(--critical);font-weight:600}
 #ps-report .ps-alert:not(:empty){background:var(--warning-soft);padding:10px}

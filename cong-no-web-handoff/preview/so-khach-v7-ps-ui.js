@@ -374,6 +374,34 @@
     const other = row.querySelector('td.fee-other');
     if (other) other.innerHTML = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span><small>${cells.otherCount} khoản</small>` : '';
   }
+  // Link từ bảng đối soát chỉ mang tọa độ. Kiểm lại chuyến đích khi lấy số từ máy chủ.
+  const opened = new URLSearchParams(location.search);
+  const sourceKey = /^(\d{4}-\d{2})\/([1-9]\d{0,6})$/.exec(opened.get('psSource') ?? '');
+  const sourceTrip = opened.get('chuyen');
+  let sourceRead;
+  function showSource(bar) {
+    if (!sourceKey || !sourceTrip || !/^g?\d+$/.test(sourceTrip)) return;
+    const [, month, num] = sourceKey;
+    const key = sourceTrip.startsWith('g') ? 'legacy-' + sourceTrip.slice(1) : 'trip-' + sourceTrip;
+    const row = root.querySelector('[data-row="' + key + '"]');
+    if (!row) return;
+    sourceRead ??= fetch('/api/v7/ps/audit?month=' + month, { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null).catch(() => null);
+    sourceRead.then(d => {
+      if (!bar.isConnected || !row.isConnected || root.querySelector('.ps-origin-note')) return;
+      const r = d?.rows?.find(x => x.num === Number(num));
+      const found = r && (r.candidates ?? [r]).find(x => x.customer === customerId &&
+        (x.kind === 'legacy' ? 'g' : '') + x.target === sourceTrip);
+      const block = document.createElement('div');
+      block.className = 'price-panel ps-origin-note';
+      block.setAttribute('role', 'status');
+      block.textContent = !found || d.stale || d.error || d.unavailable ? 'Cần tải lại đối soát để kiểm tra nguồn phí.' :
+        [r.candidates ? 'Chuyến gợi ý, chưa gán phí' : 'Chỉ đối chiếu, chưa ghi thêm phí', r.container, d.tab,
+          ...r.parts.map(p => p.col + r.num + ' ' + p.name + ' ' + (p.amount == null ? 'cần kiểm tra' : CongNoFormat.full(p.amount)) +
+            (p.unverified ? ' (chưa xác nhận)' : '')), ...(found.reasons ?? [])].join(' · ');
+      bar.insertAdjacentElement('afterend', block);
+    });
+  }
   function psAfterRender(data, active) {
     const ps = active ? data.ps_fees ?? {} : {};
     const ready = ps.ready ?? [];
@@ -390,6 +418,7 @@
     // SO-GON-04 (L7): nút việc chờ nằm ở dải ngay dưới đầu sổ, cùng các nút ghi từ Sheet.
     const bar = root.querySelector('.book-bar');
     if (!bar) return;
+    if (active) showSource(bar);
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);

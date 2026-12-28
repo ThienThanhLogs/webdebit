@@ -87,6 +87,9 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
   test('Đối soát nguồn PS hiện dòng trống cont và tên phí trước khi gộp, không ghi sổ', async () => {
     const posted = [];
     const audit = { month: '2026-10', months: ['2026-10'], tab: 'T10', orphan: [], rows: [
+      { num: 8, container: 'FAKEU0000008', issues: [], state: 'candidate', marks: [], outside: true,
+        candidates: [{ customer: 7, book: 'Sổ thử', month: '2026-10', kind: 'trip', target: 8, reasons: ['Khác ngày'], fees: [] }],
+        parts: [{ col: 'X', field: 'outside', name: 'Chưa có tiêu đề', unverified: true, amount: '9900000' }] },
       { num: 5, container: '', issues: ['Thiếu cont'], state: 'missing', marks: [], parts: [{ col: 'Q', field: 'neo', name: 'Neo', amount: 123000 }] },
       { num: 6, container: 'FAKEU0000001', owner: '<b>KH</b>', book: 'Sổ mẫu', customer: 7, target: 11, month: '2026-09',
         issues: [], state: 'wait', marks: [], parts: [{ col: 'V', field: 'khac', name: 'Rệp', amount: 450000 }] }] };
@@ -95,6 +98,12 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       const body = page.locator('#ps-report tbody');
       await body.waitFor();
       assert.match(await body.innerText(), /Q5 Neo/);
+      await page.locator('#ps-report [data-filter="outside"]').click();
+      assert.match(await body.innerText(), /Khác ngày/);
+      assert.match(await body.innerText(), /X8 Chưa có tiêu đề/);
+      assert.match(await body.locator('a').getAttribute('href'), /psSource=2026-10%2F8/);
+      assert.doesNotMatch(await page.locator('#ps-report .ps-count').innerText(), /9\.900\.000/);
+      await page.locator('#ps-report [data-filter="all"]').click();
       assert.match(await body.innerText(), /V6 Rệp → Khác/);
       assert.match(await body.innerText(), /<b>KH<\/b>/);
       await page.locator('#ps-report [data-filter="missing"]').click();

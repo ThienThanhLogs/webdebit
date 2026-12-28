@@ -28,6 +28,8 @@ class Reader:
         self.trips = trips
 
     def run(self, key, payload, actor):
+        if key == "find_container":
+            return {"items": [{"customer_id": 7, "container": payload["q"]}], "more": False}
         return {"list_customers": {"customers": CUSTOMERS}, "get_fee_types": {"fee_types": TYPES},
                 "get_ledger": ledger(self.trips)}[key]
 
@@ -59,6 +61,52 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(zero[0]["totals"]["dien"], 0)
         self.assertTrue(zero[0]["issues"])
 
+    def test_july_outside_and_unlabelled_august(self):
+        head = cells(E="CONT", G="CHỦ HÀNG", N="SWAP", O="SỬA", P="DEM", R="NHIỆT", Q="ĐIỆN",
+                     S="HEALTH", T="KIỂM ĐỊNH", U="NEO", V="GHÉP", W="ĐIỆN")
+        head += ["CLOSINGTIME", "DÁN LẠI TEM", "RỆP", "KÉO HÀNG RA KHỎI CẢNG"]
+        rows = origin.parse(TAB, "T7", [[], head, cells() + [123000, "", 234000, 345000]], {})
+        self.assertEqual([p["col"] for p in rows[0]["parts"]], ["X", "Z", "AA"])
+        self.assertTrue(all(not p["unverified"] for p in rows[0]["parts"]))
+        self.assertEqual(rows[0]["totals"]["khac"], 0)
+        mixed = origin.parse(TAB, "T7", [[], head, cells(N=111000) + [222000]], {})
+        self.assertEqual(mixed[0]["totals"]["khac"], 111000)
+        rows = origin.parse(TAB, "T8_PLUS", [[], HEAD, cells() + [123000], cells() + ["note"]], {})
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["parts"][0]["unverified"])
+
+    def test_recovery_requires_unique_consistent_trip_and_keeps_ledger(self):
+        for changes, state in [({}, "recovered"), ({"booking": "OTHER"}, "candidate"),
+                               ({"date": "2026-10-07"}, "candidate"), ({"status": "pending_review"}, "candidate")]:
+            target = trip(**({"booking": "BK", "lines": [line(94, 2, -120000)]} | changes))
+            row = cells(E=target["container"], I="03/10/2026", C="BK", G="CHU HANG A 101")
+            record = origin.parse(TAB, "T8_PLUS", [[], HEAD, row + [432000]], {})[0]
+            record["has_booking"] = True
+            audit.resolve([(record, None)], ps.snapshot([], ALIASES), Reader([target]), "test")
+            self.assertEqual(record["state"], state)
+            self.assertTrue(record["outside"])
+            self.assertEqual("customer" in record, state == "recovered")
+            self.assertEqual(target["fee_lines"], [line(94, 2, -120000)])
+            self.assertNotIn("keepable", record)
+
+    def test_extra_never_borrows_paid_or_waived_status(self):
+        for state in ("done", "waived", "wait", "split"):
+            row = {"state": state, "customer": 7, "issues": [], "parts": [
+                {"field": "neo", "amount": "123000"},
+                {"field": "outside", "amount": "222000", "unverified": False}]}
+            audit.recover([(row, None)], None, "test", [], [], None, None)
+            self.assertEqual(row["state"], "check")
+            self.assertEqual(row["primary_state"], state)
+
+    def test_no_master_wrong_owner_never_assigned(self):
+        row = cells(E="FAKEU0000001", I="03/10/2026", C="BK", G="CHU HANG B", Q=123000)
+        record = origin.parse(TAB, "T8_PLUS", [[], HEAD, row], {})[0]
+        record["has_booking"] = True
+        audit.resolve([(record, None)], ps.snapshot([], ALIASES), Reader([trip(booking="BK")]), "test")
+        self.assertEqual(record["state"], "candidate")
+        self.assertNotIn("customer", record)
+        self.assertIn("Chưa xác nhận chủ hàng", record["candidates"][0]["reasons"])
+
     def test_bad_header_preserves_last_good(self):
         conf = [[] for _ in range(12)]
         conf[4] = ["", "test"]
@@ -86,7 +134,7 @@ class AuditTests(unittest.TestCase):
             ps.write({"error": ""}, path.with_suffix(".audit-status.json"))
             with patch.object(audit, "PS_SNAPSHOT_PATH", path):
                 for trips, state in [([trip()], "wait"), ([trip(lines=[line(8, 4, 123000)])], "done"),
-                                     ([], "missing"), ([trip(), trip(12)], "missing")]:
+                                     ([], "missing"), ([trip(), trip(12)], "candidate")]:
                     _, report = audit.audit(urlsplit("/?month=2026-10"), Reader(trips), "test")
                     self.assertEqual(report["rows"][0]["state"], state)
                     self.assertIn("Lệch cờ Health", report["rows"][0]["issues"])
