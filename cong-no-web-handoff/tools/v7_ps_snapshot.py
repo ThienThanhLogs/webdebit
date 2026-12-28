@@ -167,12 +167,23 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if not args.spreadsheet_id or not args.credentials:
         parser.error("set --spreadsheet-id/WEBDEBIT_PS_SHEET_ID and --credentials/WEBDEBIT_GOOGLE_CREDENTIALS")
+    def audit(snapshot):
+        if output.name == "ps.json":
+            try:
+                from v7_ps_origin import record
+                record(output, snapshot, args.spreadsheet_id, args.credentials)
+            except Exception as exc:  # noqa: BLE001 - đối soát phụ không được làm hỏng lần đọc PS
+                print(json.dumps({"ps_audit_error": type(exc).__name__}))
+
+    output = args.output
     try:
         result = build(args.spreadsheet_id, args.credentials)
     except (OSError, ValueError, KeyError) as exc:
         print(json.dumps({"ok": False, "reason": type(exc).__name__}))
+        audit(None)
         return 2
     write(result, args.output)
+    audit(result)
     print(json.dumps({"ok": True, "row_count": result["row_count"], "sha256": result["sha256"]}))
     return 0
 
