@@ -3,7 +3,7 @@
 specs/v7-phu-phi-tu-ps.md. One CONT_MASTER row of the bill workbook points at one web trip or
 original-book row of the same customer by the price queue's rule (container, exact date, then
 within 3 days; a different booking never matches). A split only reclassifies: READY requires the
-PS total to equal the web fee total and at least one unclassified line (Khác, Giảm trừ, Phụ phí
+PS total to equal the web fee total and at least one unclassified line (Khác, Phụ phí
 ban đầu). Money never comes from PS; every other case is listed for review or left out.
 
 MAY-PS-01: the Health+KĐ cell is one more fee of the combined type. A `fill` is the one case where lines may grow:
@@ -20,10 +20,11 @@ from typing import Any
 from v7_book_match import DATE_WINDOW_DAYS, container_key, iso, targets
 from v7_booking_name_match import Matcher
 from v7_booking_name_split import Routes
+from v7_ps_compare import compare_types, describe
 from v7_sheet_queue import _name, read_snapshot, web_aliases
 from v7_sheet_task_keep import kept, ps_identity, ps_web_value, source_kept
 
-UNCLASSIFIED = ("other", "discount", "initial")
+UNCLASSIFIED = ("other", "initial")
 # The fee migration (2026-10-28) stamped these on every "Phụ phí ban đầu" line; nobody typed them, and the event keeps them.
 # PHU-PHI-BU-01: công cụ bù ghi GAP_NOTE trên phần thiếu so với TOTAL; máy PS vẫn được tách các khoản này.
 GAP_NOTE = "Theo TOTAL Sheet: cột không tiêu đề"
@@ -63,6 +64,7 @@ def fee_type_ids(fee_types: list[dict]) -> dict:
     # bảng PS nói tới.
     ids["freight"] = {t["id"] for t in fee_types if isinstance(t, dict)
                       and (t.get("system_key") == "ocean" or (not t.get("system_key") and _name(t.get("name")) == _name("Cước tàu trả hộ")))}
+    ids["discounts"] = {t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") == "discount"}
     ids["unclassified"] = {t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") in UNCLASSIFIED}
     return ids
 
@@ -151,6 +153,47 @@ def plan_part(fees: dict, lines: list[dict], target: dict, ids: dict, info: dict
 
 
 def plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
+    """Keep the existing split rules for unclassified amounts. Discounts never fund a split."""
+    excluded = ids["discounts"] | ids["freight"]
+    lines = [x for x in target["lines"] if x["fee_type_id"] not in excluded]
+    discounts = [x for x in target["lines"] if x["fee_type_id"] in ids["discounts"]]
+    discount = sum(int(x["amount_vnd"]) for x in discounts)
+    net = target.get("counted_fee")
+    base = {**target, "lines": [x for x in target["lines"] if x not in discounts],
+            "counted_fee": None if net is None else net - discount}
+    status, info = split_plan(row, base, ids)
+    if discounts:
+        info.update(discount_vnd=str(discount), before=target["lines"], after=[], fill=False)
+        if status == "READY":
+            status = "TOTAL_DIFF"
+    if status not in ("DONE", "TOTAL_DIFF", "TYPED_CONFLICT", "READY"):
+        return status, info
+    fees = {k: int(v) for k, v in row_fees(row).items() if v is not None}
+    parts = compare_types(fees, lines, ids, LABELS)
+    if not parts or len(parts) != len(fees):
+        return status, info
+    # A legacy TOTAL can include amounts that have not yet been assigned to lines.
+    consistent = target["kind"] != "legacy" or net == sum(int(x["amount_vnd"]) for x in target["lines"])
+    if all(p["delta"] == "0" for p in parts) and consistent:
+        return "DONE", {**info, "after": []}
+    typed_mismatch = any(p["delta"] != "0" and p["web"] != "0"
+                         and p["fee_type_id"] not in ids["unclassified"] for p in parts)
+    if status == "READY" and not typed_mismatch:
+        # A partial split matches individual lines. Several lines can already cover
+        # one Sheet cell, so verify the proposed totals before allowing a write.
+        proposed = compare_types(fees, info["after"], ids, LABELS)
+        if all(p["delta"] == "0" or p["fee_type_id"] == ids["khac"] for p in proposed):
+            return status, info
+    if status in ("READY", "DONE"):
+        status = "TOTAL_DIFF"
+    if any(p["delta"] != "0" for p in parts):
+        compared = {p["fee_type_id"] for p in parts}
+        info["outside"] = sum(int(x["amount_vnd"]) for x in lines if x["fee_type_id"] not in compared)
+        info.update(comparison=parts, web_total=sum(int(p["web"]) for p in parts), after=[], fill=False)
+    return status, info
+
+
+def split_plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
     """`_plan` without the ocean freight lines (COT-CUOC-TAU-01, CUOC-TAU-TRA-HO-01): not PS fees, and a split must write them back."""
     ocean = [line for line in target["lines"] if line["fee_type_id"] in ids.get("freight", ())]
     if not ocean:
@@ -273,11 +316,17 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
         parts = [{"name": LABELS[field], "fee_type_id": ids.get(field), "amount": str(value)}
                  for field, value in row_fees(row).items() if value is not None and int(value) != 0
                  ] if status == "WEB_NO_FEE" else []
-        return {"pending_fees": parts, "ps_field": LABELS.get(problem.get("field")) if problem else None,
+        comparison = info.get("comparison", []) if status in ("TOTAL_DIFF", "TYPED_CONFLICT") else []
+        detail = describe(comparison, info.get("discount_vnd"), vnd_text) if comparison else ""
+        outside = str(info["outside"]) if comparison and info.get("outside") else None
+        if outside:
+            detail += " · Khoản khác trên sổ " + vnd_text(int(outside))
+        return {"outside_vnd": outside, "comparison": comparison, "discount_vnd": info.get("discount_vnd"),
+                "pending_fees": parts, "ps_field": LABELS.get(problem.get("field")) if problem else None,
                 "ps_value": None if problem.get("value") is None else str(problem["value"]),"key": row.get("key"), "source_row": row.get("source_row"), "container": row.get("container"),
                 "date": row.get("date"), "bill_month": row.get("bill_month"), "ps_source": row.get("ps_source"),
                 "target_kind": target["kind"] if target else "", "target_id": target["id"] if target else "",
-                "month": info["month"], "status": status, "message": message(status, row, info),
+                "month": info["month"], "status": status, "message": detail or message(status, row, info),
                 "ps_total": None if info["ps_total"] is None else str(info["ps_total"]),
                 "web_total": None if info["web_total"] is None else str(info["web_total"]),
                 "before": info["before"], "after": info["after"], "fill": bool(info.get("fill")),

@@ -191,3 +191,9 @@ Spec: revert commit. Khi đã code: tắt timer runner PS (sổ trả `unavailab
 5. **14 dòng PS có tiền không vào `CONT_MASTER`** (tháng 5–6): web không thấy các khoản này. Nếu chúng là phí thật thì phải sửa trong bộ lập bill (khớp booking), không sửa ở web.
 
 <!-- du-lieu-gia: 1.500.000 2.000.000 -->
+
+## Đối soát theo loại phí (28/12/2026)
+
+Quy tắc này thay phần xử lý Giảm trừ và so tổng ở trên. Cộng các dòng cùng loại trên sổ rồi so riêng với từng cột có tiền trên PS. Hiện chênh lệch bằng số Sheet trừ số sổ. Các khoản ngoài cột đối chiếu được nêu riêng. Hai chênh lệch bù nhau vẫn cần kiểm tra.
+
+Giảm trừ nhận diện theo khóa hệ thống discount. Tách khỏi phép so và giữ nguyên trên sổ, kể cả ghi chú. Không tự tách phí trên chuyến có giảm trừ. Nếu chỉ có giảm trừ, phí từ PS vẫn chờ duyệt. Cước tàu vẫn theo quy tắc riêng. Giữ cơ chế tách số chưa phân loại khi an toàn, không dùng khoản chưa phân loại để tự bù một loại đã có số khác Sheet. Mở đối soát không ghi tiền.

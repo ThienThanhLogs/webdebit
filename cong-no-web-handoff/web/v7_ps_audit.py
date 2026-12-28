@@ -81,7 +81,7 @@ def resolve(rows, snapshot, runner, actor):
         row.update(book=name, customer=i, kind=target["kind"], target=target["id"], month=target["month"])
         questions = [z for z in report["review"] + report["ready"] if z["source_row"] == master["source_row"]]
         status = next((z["status"] for z in questions if z["status"] not in ("NEED_HEALTH", "NEED_KD")), None)
-        row["issues"].extend(NOTES[z["status"]] for z in questions if z["status"] in NOTES)
+        row["issues"].extend((z["message"] if z.get("comparison") else NOTES[z["status"]]) for z in questions if z["status"] in NOTES)
         if status is None and any(z["target_kind"] == target["kind"] and z["target_id"] == target["id"] for z in report["waived"]):
             row["state"] = "waived"
         elif status is None and not master.get("problems") and row["parts"]:

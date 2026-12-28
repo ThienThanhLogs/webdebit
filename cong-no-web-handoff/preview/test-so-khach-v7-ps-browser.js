@@ -381,3 +381,27 @@ test('phí chờ duyệt tách theo cột, không cộng vào tiền đã thu', 
       pending_fees: [{ name: 'Neo', fee_type_id: 1, amount: '1500000' }, { name: 'Điện', fee_type_id: 2, amount: '450000' }],
       ps_total: '1950000', source_fingerprint: 'f'.repeat(64), message: 'PS ghi 1.950.000 đ phụ phí, sổ khách chưa thu' })] };
 }));
+
+test('đối chiếu Neo riêng, giữ giảm trừ và số trên sổ', async () => withPage(async ({ page, world }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  const cell = row.locator('td[data-fee-type="1"]');
+  await cell.locator('.ps-mark').click({ timeout: 8000 });
+  assert.match(await cell.innerText(), /1\.000\.000/);
+  assert.match(await row.innerText(), /50\.700\.000/);
+  const text = await page.locator('.ps-pop').innerText();
+  assert.match(text, /Neo · Sheet\s*1\.500\.000 đ/);
+  assert.match(text, /Sổ thấp hơn\s*500\.000 đ/);
+  assert.match(text, /Giảm trừ riêng\s*−300\.000 đ/);
+  assert.equal(await row.locator('.fee-other .ps-mark').count(), 0);
+  assert.equal(posts(world).length, 0);
+}, world => {
+  world.feeColumns = [1];
+  world.trips[0].fee_lines = [{ id: 600, fee_type_id: 1, amount_vnd: '1000000', note: null },
+    { id: 601, fee_type_id: 8, amount_vnd: '-300000', note: 'giữ' }];
+  Object.assign(world.trips[0], { other_fee_vnd: '700000', amount_vnd: '50700000' });
+  world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
+    item({ container: 'DEMU1234567', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09',
+      status: 'TOTAL_DIFF', keepable: true, ps_total: '1500000', web_total: '1000000', discount_vnd: '-300000',
+      comparison: [{ name: 'Neo', fee_type_id: 1, sheet: '1500000', web: '1000000', delta: '500000' }],
+      source_fingerprint: 'd'.repeat(64), message: 'Lệch Neo' })] };
+}));

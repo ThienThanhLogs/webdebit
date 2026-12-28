@@ -221,7 +221,7 @@ globalThis.InboxTable = (() => {
     const psAt = r => r.target_kind ? { [r.target_kind === 'legacy' ? 'legacy' : 'trip']: r.target_id, month: r.month, mo: 'ps' } : { cont: r.container, month: r.event_date ?? r.date, mo: 'ps' };
     const psButtons = r => `${r.closable ? closeBtn('ps', r.source_fingerprint) : ''}${link('Mở trong sổ', psAt(r))}`;
     const psKey = (r, i) => r.closable ? `source:${r.source_fingerprint}` : `ps:${r.status ?? 'READY'}:${r.target_kind ?? ''}:${r.target_id ?? i}`;
-    const psText = r => ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null
+    const psText = r => r.comparison?.length ? r.message : ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null
       ? `${r.status === 'WEB_NO_FEE' ? 'Chưa tính khách' : 'Lệch phụ phí'} · bảng chi phí ${F.full(r.ps_total)}, sổ ${F.full(r.web_total ?? '0')}`
       : String(r.message || 'Cần xem').replace(/\bPS\b/g, 'bảng chi phí');
     const psReady = (ledger.ps_fees?.ready ?? []).map((r, i) => {
@@ -230,8 +230,9 @@ globalThis.InboxTable = (() => {
     });
     // Dấu + chỉ cho khoản lệch (sổ thiếu so với bảng chi phí); khoản chưa tính khách thì số là cả khoản, hiện chữ nhạt không dấu +, như Sổ khách (CHUAN-GIAO-DIEN-01).
     const psReview = (ledger.ps_fees?.review ?? []).map((r, i) => item(r.container || 'Dòng phụ phí', r.event_date ?? r.date, psText(r),
-      ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null ? (BigInt(r.ps_total) - BigInt(r.web_total ?? 0)).toString() : null, psButtons(r), psKey(r, i),
-      { signed: r.status === 'TOTAL_DIFF', pending: r.status === 'WEB_NO_FEE' }));
+      r.comparison?.length ? (r.comparison.filter(p => p.delta !== '0').length === 1 ? r.comparison.find(p => p.delta !== '0').delta : null)
+        : ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null ? (BigInt(r.ps_total) - BigInt(r.web_total ?? 0)).toString() : null, psButtons(r), psKey(r, i),
+      { signed: r.status === 'TOTAL_DIFF' || !!r.comparison?.length, pending: r.status === 'WEB_NO_FEE' }));
     const setup = [book.baseline ? item('Số dư đầu kỳ', null, 'Chưa có · đối chiếu sổ gốc rồi nhập', null, link('Mở sổ để nhập')) : '', book.commodity ? item('Mặt hàng', null, 'Chưa gán mặt hàng chính của sổ', null, `<select class="inline-price" data-commodity="${book.customer_id}" aria-label="Mặt hàng của sổ"><option value="">Chọn mặt hàng</option>${['Sầu riêng', 'Thanh long', 'Chuối', 'Mít', 'Dừa'].map(name => `<option>${name}</option>`).join('')}</select>${btn('Lưu', 'data-save-commodity')}`, 'commodity') : '',
       book.transport ? item('Cảng/bộ', null, 'Sổ sầu riêng chưa rõ đi cảng hay đi bộ', null, `<select class="inline-price" data-transport="${book.customer_id}" aria-label="Cảng hay bộ của sổ"><option value="">Chọn cảng/bộ</option><option value="CANG">Cảng</option><option value="BO">Bộ</option></select>${btn('Lưu', 'data-save-transport')}`, 'transport') : ''].filter(Boolean);
     // ponytail: phụ phí và số dư đầu chưa có lệnh xử lý tại dòng; hai nhóm này mở đúng chỗ trong sổ thật.
