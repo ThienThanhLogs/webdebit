@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import v7_ps_snapshot as ps
+import v7_sheet_http
 
 # Sơ đồ CAU_HINH. Tháng 7 có hai cột Điện, PS_DATA ưu tiên Q rồi W.
 LAYOUT = {
@@ -33,8 +34,8 @@ def ranges(book, areas, token):
         raise ValueError("book")
     query = urllib.parse.urlencode({"ranges": areas, "valueRenderOption": "UNFORMATTED_VALUE"}, doseq=True)
     req = urllib.request.Request(ps.API + book + "/values:batchGet?" + query, headers={"Authorization": "Bearer " + token})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        result = json.load(response)["valueRanges"]
+    stage = "config_data" if areas[0].startswith("CAU_HINH!") else "monthly_tabs"
+    result = v7_sheet_http.read_json(req, urllib.request.urlopen, stage)["valueRanges"]
     if len(result) != len(areas):
         raise ValueError("missing range")
     return [r.get("values", []) for r in result]
@@ -114,13 +115,13 @@ def collect(book, token):
     return tabs
 
 
-def record(output: Path, snapshot, book, credentials):
+def record(output: Path, snapshot, book, credentials, *, token=None):
     status = output.with_suffix(".audit-status.json")
     now = dt.datetime.now(dt.UTC).isoformat()
     try:
         if snapshot is None:
             raise ValueError("master")
-        token = ps.runner.exchange_token(ps.runner.load_credentials(credentials))
+        token = token or ps.runner.exchange_token(ps.runner.load_credentials(credentials))
         tabs = collect(book, token)
         ps.write({"tabs": tabs, "created": now, "digest": snapshot["sha256"]}, output.with_suffix(".audit.json"))
         ps.write({"attempt": now, "error": ""}, status)
