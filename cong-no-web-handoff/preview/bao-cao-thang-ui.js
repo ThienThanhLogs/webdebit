@@ -90,7 +90,7 @@
     const LINK = {
       khach: () => (isAdmin() ? '<a href="/khach.html">Mở trang Khách</a>' : 'Quản lý gán ở trang Khách'),
       viec: () => (isAdmin() ? `<a href="/viec-can-lam.html?so=${encodeURIComponent(go.book)}&amp;nhom=${go.group}">Mở Việc cần làm</a>` : 'Quản lý xử lý'),
-      so: () => (go.book === group.book ? '' : `<a href="${ledgerHref(go.book)}">Mở sổ có chuyến này</a>`),
+      so: () => (go.book === group.book ? '' : `<a href="${ledgerHref(go.book)}">Mở sổ để kiểm tra</a>`),
     };
     // Sổ đoán theo tên có thể khác tên trên booking: nêu tên booking để người xem tìm đúng dòng.
     const owner = trip.owner && F.foldText(trip.owner).trim() !== F.foldText(group.name).trim() ? `<span class="mute">Booking ghi «${esc(trip.owner)}».</span> ` : '';
