@@ -36,6 +36,7 @@ import v7_month_report
 import v7_nhat_ky
 import v7_noi_wechat
 import v7_presence
+import v7_ps_audit
 import v7_role
 import v7_theo_doi
 import v7_theo_doi_tep
@@ -261,6 +262,7 @@ GetRoute = Callable[[SplitResult, Psql, str], tuple[int, Any]]   # (parts, runne
 GET_HANDLERS: dict[str, GetRoute] = {
     "/api/v7/sheet/refresh": _sheet_refresh_status,
     "/api/v7/presence": lambda parts, runner, actor: (200, {"people": v7_api_state.PRESENCE.view(actor, presence_tab(parts.query))}),
+    "/api/v7/ps/audit": v7_ps_audit.audit,
     "/api/v7/inbox": _no_query(lambda runner, actor: v7_api_state.INBOX.view(runner)),
     # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
