@@ -66,12 +66,30 @@
   // hộp trả lời; note là câu cho khung chi tiết trên điện thoại; todo là chữ trên nhãn việc cạnh Thành tiền (Đối soát, điện thoại), phần
   // trước dấu phẩy đứng một mình vẫn đủ nghĩa. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
   // Khoản chưa vào nợ ghi "chưa tính" và số trơn, dấu + chỉ đứng sau chữ "lệch" (soát UX 17/12/2026 mục 2).
+  function separateRows(item) {
+    const rows = [];
+    if (item.outside_vnd != null) rows.push(['Khoản khác trên sổ', vnd(big(item.outside_vnd)) + ' đ']);
+    if (item.discount_vnd != null) rows.push(['Giảm trừ riêng', vnd(big(item.discount_vnd)) + ' đ']);
+    return rows;
+  }
   function explain(item) {
+    const changes = item.comparison?.filter(p => p.delta !== '0') ?? [];
+    if (changes.length) {
+      const rows = changes.flatMap(part => [
+        [part.name + ' · Sheet', vnd(big(part.sheet)) + ' đ'],
+        [part.name + ' · Sổ khách', vnd(big(part.web)) + ' đ'],
+        [big(part.delta) > 0n ? 'Sổ thấp hơn' : 'Sổ cao hơn', strong(vnd(big(part.delta) < 0n ? -big(part.delta) : big(part.delta)) + ' đ'), 'ps-diff'],
+      ]);
+      const names = changes.map(p => p.name).join(', ');
+      return { short: 'Lệch ' + names, todo: 'lệch ' + names, sub: item.message, sum: vnd(big(item.ps_total)),
+        tip: item.message, title: 'Đối chiếu từng loại phí', rows: [...rows, ...separateRows(item)],
+        note: item.message, no: 'Giữ như sổ', fee: 'Xem phụ phí…' };
+    }
     const ps = big(item.ps_total), web = big(item.web_total) ?? 0n;
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
       case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', todo: 'phí chưa tính', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
-        title: 'Phụ phí chưa tính khách', rows: [...(item.pending_fees ?? []).map(part => [escape(part.name), strong(`${vnd(big(part.amount))} đ`)]), ['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
+        title: 'Phụ phí chưa tính khách', rows: [...(item.pending_fees ?? []).map(part => [escape(part.name), strong(`${vnd(big(part.amount))} đ`)]), ['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...separateRows(item), ...afterRow(item, 'Thành tiền nếu tính')],
         note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
       case 'TOTAL_DIFF': {
         if (ps === null) return null;
@@ -136,6 +154,11 @@
       for (const part of parts) {
         const target = row.querySelector(`td.fee[data-fee-type="${Number(part.fee_type_id)}"]`) ?? fallback;
         amounts.set(target, (amounts.get(target) ?? 0n) + big(part.amount));
+      }
+      for (const part of items.flatMap(item => item.comparison ?? [])) {
+        if (part.delta === '0') continue;
+        const target = row.querySelector('td.fee[data-fee-type="' + Number(part.fee_type_id) + '"]') ?? fallback;
+        amounts.set(target, null);
       }
       if (!amounts.size) amounts.set(fallback, null);
       for (const [cell, amount] of amounts) markCell(cell, amount, items, key);

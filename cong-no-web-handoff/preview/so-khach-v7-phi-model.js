@@ -91,7 +91,7 @@ const SoKhachV7PhiModel = (() => {
     // Giữ cột chờ duyệt trong tháng cũ, không đổi cấu hình sổ hoặc cộng tiền.
     const extra = new Set();
     for (const ask of pending) {
-      for (const part of ask.pending_fees ?? []) {
+      for (const part of [...(ask.pending_fees ?? []), ...(ask.comparison ?? []).filter(p => p.delta !== "0")]) {
         const id = Number(part.fee_type_id);
         if (!id || part.name === 'Khác') continue;
         usedTypes.add(id);
