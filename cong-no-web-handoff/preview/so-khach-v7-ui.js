@@ -515,8 +515,9 @@
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      const pending = (data.ps_fees?.review ?? []).filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         return cols;
       };
