@@ -64,7 +64,7 @@ def transient(exc):
     return isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead))
 
 
-def read_json(request, opener, stage):
+def read_json(request, opener, stage) -> dict:
     request.add_header("Accept-Encoding", "gzip")
     request.add_header("User-Agent", "WebDebit (gzip)")
     end = DEADLINE.get() or time.monotonic() + 185
@@ -81,7 +81,10 @@ def read_json(request, opener, stage):
                     metrics["bytes"] = len(data)
                     if getattr(response, "headers", {}).get("Content-Encoding") == "gzip":
                         data = gzip.decompress(data)
-                return json.loads(data)
+                payload = json.loads(data)
+                if not isinstance(payload, dict):
+                    raise SheetReadError(stage)
+                return payload
         except (OSError, http.client.IncompleteRead, EOFError) as exc:
             metrics["error"] = type(exc).__name__
             if isinstance(exc, urllib.error.HTTPError):
@@ -96,3 +99,4 @@ def read_json(request, opener, stage):
             print(json.dumps(metrics), file=sys.stderr, flush=True)
         # Release the shared book during backoff so another reader can proceed.
         time.sleep(min(5, remaining(end)))
+    raise SheetReadError(stage)

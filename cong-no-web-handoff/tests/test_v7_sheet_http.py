@@ -67,6 +67,10 @@ class SheetReads(unittest.TestCase):
                 origin.ranges("x"*25, ["CAU_HINH!A1:J100"], "secret")
             self.assertEqual(get.call_count, 3)
 
+    def test_null_response_cannot_replace_snapshot(self):
+        with self.assertRaises(http.SheetReadError):
+            ps.fetch("x"*25, "token", Mock(return_value=io.BytesIO(b"null")))
+
     def test_audit_uses_remaining_budget(self):
         with http.budget(0), patch.object(origin.urllib.request, "urlopen") as get:
             with self.assertRaises(http.SheetReadError):
