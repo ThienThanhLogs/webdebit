@@ -75,6 +75,7 @@
     const own = ctx.shownCols.map(col => {
       if (col === 'customs') return customsCell(parts.customs);
       if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
+      if (String(col).startsWith('ps:')) return `<td class="num fee" data-ps-col="${escape(String(col).slice(3))}"></td>`;
       const value = cells.own[ctx.shownFeeIds.indexOf(col)];
       const ask = col === ctx.oceanId && lacksOcean(trip, editable);
       return ownCell(col, feeTypeName(col), value, editable, `${col === ctx.oceanId ? ' price-cut' : ''}${ask ? ' fee-ask' : ''}`, ask ? ', chưa nhập' : '');

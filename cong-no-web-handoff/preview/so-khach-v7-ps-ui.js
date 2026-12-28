@@ -402,6 +402,44 @@
       bar.insertAdjacentElement('afterend', block);
     });
   }
+  function markHints(hints) {
+    const groups = new Map();
+    for (const hint of hints) {
+      const row = root.querySelector(`[data-row="${CSS.escape(rowKey(hint))}"]`);
+      const part = hint.pending_fees[0];
+      const cell = row?.querySelector(part.fee_type_id ? `td.fee[data-fee-type="${Number(part.fee_type_id)}"]`
+        : `td[data-ps-col="${CSS.escape(part.name)}"]`);
+      if (!cell) continue;
+      if (!groups.has(cell)) groups.set(cell, []);
+      groups.get(cell).push(hint);
+    }
+    for (const [cell, items] of groups) {
+      const part = items[0].pending_fees[0], verify = items.length > 1 || items[0].verify;
+      const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+      const detail = items.map(h => [h.source, h.pending_fees[0].amount == null ? 'Chưa rõ số tiền' :
+        CongNoFormat.full(h.pending_fees[0].amount), ...h.reasons].join(' · ')).join('\n');
+      const button = document.createElement('button');
+      const occupied = cell.querySelector('.ps-mark') || cell.textContent.trim() && !cell.querySelector('.fee-dash');
+      button.type = 'button'; button.className = 'fee-dash ps-hint' + (verify ? ' verify' : '') + (occupied ? ' corner' : '');
+      button.textContent = occupied ? '?' : items.length > 1 ? items.length + ' nguồn' :
+        part.amount == null ? '?' : vnd(BigInt(part.amount));
+      button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
+      button.onclick = event => {
+        event.stopPropagation(); const dialog = document.createElement('dialog');
+        dialog.className = 'ps-hint-detail';
+        dialog.innerHTML = `<strong>${label} · ${escape(part.name)}</strong><p>${escape(items[0].container)}</p>
+          <p>${escape(detail)}</p><p>Chỉ đối chiếu, chưa cộng vào công nợ. Kiểm tra sổ và nguồn trước khi ghi phí.</p>
+          <form method="dialog"><button class="btn">Đóng</button></form>`;
+        if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
+          dialog.querySelector('form').insertAdjacentHTML('afterbegin', '<button class="btn" value="edit">Mở ô nhập phí</button>');
+        }
+        document.body.append(dialog);
+        dialog.onclose = () => { dialog.remove(); if (dialog.returnValue === 'edit' && cell.isConnected) cell.click(); };
+        dialog.showModal();
+      };
+      cell.append(button);
+    }
+  }
   function psAfterRender(data, active) {
     const ps = active ? data.ps_fees ?? {} : {};
     const ready = ps.ready ?? [];
@@ -422,6 +460,8 @@
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);
+    if (ps.hints_unavailable) bar.insertAdjacentHTML('afterend', '<div class="price-panel">Chưa tải đủ phụ phí bổ sung. Kiểm tra lại nguồn.</div>');
+    if (psView !== 'confirm') markHints(ps.hints ?? []);
     let anchor = bar;
     while (anchor.nextElementSibling?.matches('.price-panel')) anchor = anchor.nextElementSibling;
     const placed = review.filter(item => item.target_kind).length;

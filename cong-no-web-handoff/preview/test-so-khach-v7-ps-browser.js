@@ -413,3 +413,16 @@ test('đối chiếu Neo riêng, giữ giảm trừ và số trên sổ', async 
       comparison: [{ name: 'Neo', fee_type_id: 1, sheet: '1500000', web: '1000000', delta: '500000' }],
       source_fingerprint: 'd'.repeat(64), message: 'Lệch Neo' })] };
 }));
+
+test('nguồn bổ sung hiện ngay theo cột và không ghi sổ', async () => withPage(async ({ page, world }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  await row.locator('.ps-hint.verify').click({timeout:5000});
+  assert.match(await page.locator('.ps-hint-detail').innerText(), /Cần xác minh.*RỆP/);
+  await page.keyboard.press('Escape');
+  assert.match(await row.locator('td[data-fee-type="1"] .ps-hint').innerText(), /123.000/);
+  assert.equal(posts(world).length, 0);
+}, world => {
+  setup(world);
+  world.psFees.hints = [1, null].map(id => ({target_kind:'trip', target_id:11, month:'2026-09', verify:!id,
+    source:'T9 · Z11', container:'TEST', reasons:[], pending_fees:[{fee_type_id:id,name:id?'Neo':'RỆP',amount:'123000'}]}));
+}));
