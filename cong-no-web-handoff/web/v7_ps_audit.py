@@ -194,16 +194,17 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
     ids = ps.fee_type_ids(runner.run("get_fee_types", {}, actor)["fee_types"])
     busy = {(r["target_kind"], r["target_id"]) for key in ("review", "ready", "waived")
             for r in report.get(key, []) if r.get("target_kind")}
+    # Source rows can move. An ordinal cannot distinguish a new duplicate from a billed cell.
+    for row, _ in pairs:
+        for part in row["parts"]:
+            key = fingerprint({"ps_cell": [row["tab"], ps.container_key(row["container"]), row["date"], part["col"]]})
+            occurrences[key] = occurrences.get(key, 0) + 1
+            part["anchor"] = key
     hints = []
     for row, _ in pairs:
         if row["state"] == "missing" or "Danh sách chuyến chưa đầy đủ" in row["issues"]:
             report["hints_unavailable"] = True
         matches = row.get("candidates", [row])
-        for part in row["parts"]:
-            # The sheet has no row UUID. Count repeated columns within a trip, independent of blank rows.
-            key = fingerprint({"source": [row["tab"], ps.container_key(row["container"]), row["date"], part["col"]]})
-            occurrences[key] = occurrences.get(key, 0) + 1
-            part["anchor"] = fingerprint({"ps_cell": key, "index": occurrences[key]})
         seen = set().union(*(decisions.get(m.get("customer"), set()) for m in matches))
         for match in matches:
             target = match.get("kind"), match.get("target")
@@ -219,11 +220,12 @@ def ledger_hints(data, snapshot, runner, ledger, actor, report):
                           or field == "outside" or part["amount"] is None)
                 token = fingerprint({"ps_hint": [row.get(k) for k in ("tab", "num", "container", "date", "owner", "booking")],
                                      "part": part})
-                if part["anchor"] in seen:
+                ambiguous = occurrences[part["anchor"]] > 1
+                if not ambiguous and part["anchor"] in seen:
                     continue
                 hints.append({"source_id": token, "book": match["book"], "date": row["date"], "booking": row["booking"],
                               "anchor": part["anchor"], "target_kind": target[0], "target_id": target[1], "month": match["month"],
-                                  "verify": verify, "reasons": match.get("reasons", []) + row["issues"], "container": row["container"],
+                                  "ambiguous": ambiguous, "verify": verify or ambiguous, "reasons": match.get("reasons", []) + row["issues"], "container": row["container"],
                                   "source": f"{row['tab']} · {part['col']}{row['num']} · {part['name']}",
                                   "pending_fees": [{"fee_type_id": type_id, "name": name,
                                                      "amount": None if part["amount"] is None else str(part["amount"])}]})
@@ -295,6 +297,8 @@ def apply_decision(req, runner, actor):
     if len(found) != 1 or report.get("hints_unavailable"):
         raise ApiError(409, "STALE_SHEET", "Nguồn đã đổi, đã xử lý hoặc chưa đọc đủ. Tải lại để kiểm tra.")
     hint = found[0]
+    if hint["ambiguous"]:
+        bad("PS_DUPLICATE_SOURCE", "Các dòng cùng chuyến trùng cột phí. Kiểm tra nguồn trước khi duyệt.")
     if hint["verify"] and not req["confirmed"]:
         bad("CONFIRM_TRIP", "Cần xác nhận đúng chuyến trước khi duyệt.")
     source = hint["anchor"]

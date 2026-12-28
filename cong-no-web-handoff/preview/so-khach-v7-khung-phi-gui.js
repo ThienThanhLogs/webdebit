@@ -314,8 +314,9 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
       <p>${escape([h.date, h.booking, part.amount == null ? 'Chưa rõ số tiền' : CongNoFormat.full(part.amount)].filter(Boolean).join(' · '))}</p>
       <p class="muted">${escape(h.reasons.join(' · '))}</p>
       ${reason ? `<p>${escape(reason)}</p>` : ''}
-      ${verify ? '<label><input type="checkbox"> Xác nhận đúng chuyến này</label>' : ''}
-      <fieldset ${verify ? 'disabled' : ''}>
+      ${h.ambiguous ? '<p role="note">Có nhiều dòng cùng ngày, container và cột phí trong tab này. Kiểm tra lại sheet trước khi duyệt để tránh tính trùng.</p>' : ''}
+      ${verify && !h.ambiguous ? '<label><input type="checkbox"> Xác nhận đúng chuyến này</label>' : ''}
+      <fieldset ${verify || h.ambiguous ? 'disabled' : ''}>
       ${part.fee_type_id || reason ? '' : `<label>Loại phí ghi sổ <select><option value="">Chọn loại phí</option>${options}</select></label>`}
       <div class="ps-pop-actions"><button class="btn" data-choice="waive">Không tính</button>
       <button class="btn primary" data-choice="bill" ${reason || !part.fee_type_id ? 'disabled' : ''}>Tính khách</button></div>
@@ -350,7 +351,7 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
     }
     const decision = button.dataset.choice, part = h.pending_fees[0];
     const fee = decision === 'bill' ? part.fee_type_id || Number(section.querySelector('select')?.value) : null;
-    const total = h.recount ? `\nThành tiền sẽ tính lại từ ${CongNoFormat.full(h.recount.before)} thành ${CongNoFormat.full(h.recount.after)} (đơn giá + tất cả phụ phí).` : '';
+    const total = h.recount ? `\nThành tiền trước VAT sẽ tính lại từ ${CongNoFormat.full(h.recount.before)} thành ${CongNoFormat.full(h.recount.after)} (đơn giá + tất cả phụ phí).` : '';
     if (decision === 'bill' && (!fee || !window.confirm(`Ghi phí ${CongNoFormat.full(part.amount)} · ${ctx.feeTypeName(fee)} cho ${trip}?\n${h.source}${total}`))) return;
     busy = true;
     dialog.querySelectorAll('fieldset').forEach(el => { el.disabled = true; });

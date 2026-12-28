@@ -256,3 +256,21 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(self.writes, [])
         self.send(**args, recount={"before": "1500000", "after": "1123000"})
         self.assertEqual(self.writes[0][1]["targets"], [{"legacy_row_id": 21}])
+
+    def test_insert_before_answered_cell_cannot_shift_decision(self):
+        import json
+        self.send()
+        [(command, body)] = self.writes
+        self.book["events"].append({"kind": command, "after": {"targets": [{"fee_lines": [{"note": body["note"]}]}]}})
+        path = self.path.with_suffix(".audit.json")
+        data = json.loads(path.read_text("utf8"))
+        rows = data["tabs"]["2026-10"]["rows"]
+        rows.append(dict(rows[0], num=5))
+        rows[0]["parts"] = [{**rows[0]["parts"][0], "amount": 999000}]
+        ps.write(data, path)
+        repeated = [h for h in self.hints() if h["ambiguous"]]
+        self.assertEqual(len(repeated), 2)
+        for hint in repeated:
+            with self.assertRaises(audit.ApiError):
+                self.send(source_id=hint["source_id"])
+        self.assertEqual(len(self.writes), 1)
