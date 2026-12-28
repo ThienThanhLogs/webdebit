@@ -9,7 +9,7 @@ from v7_api_sheet import PS_SNAPSHOT_PATH, named_rows
 from v7_api_validate import bad
 from v7_booking_name_match import Matcher
 from v7_booking_name_split import Routes
-from v7_ps_recovery import is_external, recover
+from v7_ps_compare import is_external, recover
 
 STATUS = {"WEB_NO_FEE": "wait", "DONE": "done", "READY": "split"}
 NOTES = {"TOTAL_DIFF": "Lệch tổng", "TYPED_CONFLICT": "Khác loại phí", "AMBIGUOUS": "Trùng chuyến hoặc dòng",

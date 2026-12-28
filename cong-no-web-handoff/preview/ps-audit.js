@@ -36,6 +36,7 @@
       ' · ' + (p.amount == null ? 'Không đọc được' : full(String(p.amount))) + '</div>').join('');
     const flags = [r.marks[0] && 'Health', r.marks[1] && 'Kiểm định'].filter(Boolean).join(' · ');
     const note = [...r.issues];
+    if (r.primary_state) note.unshift('Phần trong bảng tổng hợp: ' + states[r.primary_state]);
     if (r.month && r.month !== data.month) note.push('Sổ ' + monthLabel(r.month));
     return '<tr><td>' + r.num + '</td><td><b>' + esc(r.container || 'Thiếu cont') + '</b><small>' +
       esc([r.date && dateText(r.date), r.booking].filter(Boolean).join(' · ')) + '</small></td><td>' + book + '<small>' + esc(r.owner) +

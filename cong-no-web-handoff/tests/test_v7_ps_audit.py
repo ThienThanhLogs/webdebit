@@ -89,6 +89,15 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(target["fee_lines"], [line(94, 2, -120000)])
             self.assertNotIn("keepable", record)
 
+    def test_extra_never_borrows_paid_or_waived_status(self):
+        for state in ("done", "waived", "wait", "split"):
+            row = {"state": state, "customer": 7, "issues": [], "parts": [
+                {"field": "neo", "amount": "123000"},
+                {"field": "outside", "amount": "222000", "unverified": False}]}
+            audit.recover([(row, None)], None, "test", [], [], None, None)
+            self.assertEqual(row["state"], "check")
+            self.assertEqual(row["primary_state"], state)
+
     def test_no_master_wrong_owner_never_assigned(self):
         row = cells(E="FAKEU0000001", I="03/10/2026", C="BK", G="CHU HANG B", Q=123000)
         record = origin.parse(TAB, "T8_PLUS", [[], HEAD, row], {})[0]
