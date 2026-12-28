@@ -25,7 +25,7 @@ class TabError(ValueError):
 
 
 def cell(row, col):
-    i = ord(col) - 65
+    i = 26 if col == "AA" else ord(col) - 65
     return row[i] if i < len(row) else ""
 
 
@@ -43,6 +43,23 @@ def ranges(book, areas, token):
 
 def money(raw):
     return ps.amount(raw)[0] or 0
+
+
+def extra_cells(layout, header, row):
+    """Các cột ngoài PS_DATA chỉ dùng để kiểm tra, không tham gia phép so tiền."""
+    expected = {"X": "CLOSINGTIME", "Y": "DÁN LẠI TEM", "Z": "RỆP", "AA": "KÉO HÀNG RA KHỎI CẢNG"}
+    cols = expected.keys() if layout == "T7" else ("X",) if layout == "T8_PLUS" else ()
+    result = []
+    for col in cols:
+        raw = cell(row, col)
+        amount, error = ps.amount(raw)
+        title = ps.text(cell(header, col))
+        known = title.upper() == expected[col]
+        if amount is None and (not error or not ps.text(raw) or not known):
+            continue
+        result.append({"col": col, "name": title or "Chưa có tiêu đề", "amount": amount,
+                       "field": "outside", "unverified": not known})
+    return result
 
 
 def parse(tab, layout, values, imported):
@@ -66,7 +83,8 @@ def parse(tab, layout, values, imported):
                 if error:
                     issues.append(f"{k}{num} sai số tiền")
         marks = [ps.flag(cell(row, k)) for k in flags] if flags else [False, False]
-        if not parts and not any(marks):
+        extra = extra_cells(layout, header, row)
+        if not parts and not any(marks) and not extra:
             continue
         container = "".join(ps.text(cell(row, cont)).upper().split())
         compared = parts
@@ -75,7 +93,9 @@ def parse(tab, layout, values, imported):
             compared = [p for p in parts if p["col"] != "W"]
         totals = {key: sum(p["amount"] or 0 for p in compared if p["field"] == key) for key in FIELDS}
         matches = imported.get((tab, str(num)), [])
-        if len(matches) != 1:
+        if not parts and not any(marks):
+            pass  # Không có cột thuộc PS_DATA để so.
+        elif len(matches) != 1:
             issues.append("Thiếu hoặc trùng ở PS_DATA")
         else:
             line = matches[0]
@@ -84,7 +104,7 @@ def parse(tab, layout, values, imported):
                     or [ps.flag(cell(line, k)) for k in "GH"] != marks):
                 issues.append("Lệch PS_DATA")
         rows.append({"num": num, "container": container, "booking": ps.text(cell(row, "C")) if first == 3 else "",
-                         "owner": ps.text(cell(row, "G")), "date": ps.day(cell(row, "I")), "parts": parts,
+                         "owner": ps.text(cell(row, "G")), "date": ps.day(cell(row, "I")), "parts": parts + extra,
                          "marks": marks, "totals": totals, "issues": issues})
     return rows
 
@@ -105,7 +125,8 @@ def collect(book, token):
         tabs[date[:7]] = {"tab": tab, "layout": layout}
     if not tabs:
         raise ValueError("empty config")
-    areas = ["'" + x["tab"].replace("'", "''") + "'!A1:W" for x in tabs.values()]
+    end = {"T7": "AA", "T8_PLUS": "X", "T5_T6": "W"}
+    areas = ["'" + x["tab"].replace("'", "''") + "'!A1:" + end[x["layout"]] for x in tabs.values()]
     values = ranges(config[4][1], areas, token)
     for item, lines in zip(tabs.values(), values, strict=True):
         try:

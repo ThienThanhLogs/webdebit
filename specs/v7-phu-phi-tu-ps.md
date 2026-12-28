@@ -197,3 +197,9 @@ Spec: revert commit. Khi đã code: tắt timer runner PS (sổ trả `unavailab
 Quy tắc này thay phần xử lý Giảm trừ và so tổng ở trên. Cộng các dòng cùng loại trên sổ rồi so riêng với từng cột có tiền trên PS. Hiện chênh lệch bằng số Sheet trừ số sổ. Các khoản ngoài cột đối chiếu được nêu riêng. Hai chênh lệch bù nhau vẫn cần kiểm tra.
 
 Giảm trừ nhận diện theo khóa hệ thống discount. Tách khỏi phép so và giữ nguyên trên sổ, kể cả ghi chú. Không tự tách phí trên chuyến có giảm trừ. Nếu chỉ có giảm trừ, phí từ PS vẫn chờ duyệt. Cước tàu vẫn theo quy tắc riêng. Giữ cơ chế tách số chưa phân loại khi an toàn, không dùng khoản chưa phân loại để tự bù một loại đã có số khác Sheet. Mở đối soát không ghi tiền.
+
+## Bổ sung nguồn ngoài bảng tổng và tra cứu chuyến (28/12/2026)
+
+Trong Việc cần làm, Đối soát phụ phí đọc thêm X đến AA của mẫu tháng 7 và X của mẫu từ tháng 8. Giữ nguyên tên cột gốc. Chỉ cộng số hợp lệ ở cột đã nhận diện. Ô chưa rõ tiêu đề hiện số để tra soát nhưng loại khỏi tổng. Không đưa những ô này vào PS_DATA, phép so CONT_MASTER hay hàng chờ tự tách.
+
+Nếu chưa ghép được, tìm cont trong các sổ rồi đọc lại chuyến còn hiệu lực. Chỉ báo tìm được khi có một chuyến, khớp ngày, sổ theo chủ hàng, booking khi mẫu có booking và không chờ kiểm. Nếu chưa đủ điều kiện thì nêu lý do theo từng ứng viên. Thiếu cont thì giữ cảnh báo tại dòng nguồn. Liên kết từ màn đối soát mở chuyến kèm thông tin nguồn chỉ đọc. Không thay đổi tiền, lịch sử hay câu trả lời giữ sổ.

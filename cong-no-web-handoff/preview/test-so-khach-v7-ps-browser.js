@@ -382,6 +382,14 @@ test('phí chờ duyệt tách theo cột, không cộng vào tiền đã thu', 
       ps_total: '1950000', source_fingerprint: 'f'.repeat(64), message: 'PS ghi 1.950.000 đ phụ phí, sổ khách chưa thu' })] };
 }));
 
+test('xem nguồn ngoài bảng tổng ở đúng chuyến, không ghi sổ', async () => withPage(async ({ page, world }) => {
+  await page.route('**/api/v7/ps/audit?*', route => route.fulfill({ json: { tab: 'Tab thử', rows: [
+    { num: 9, customer: 1, target: 11, kind: 'trip', container: 'DEMU1234567', parts: [{ name: 'Rệp', col: 'Z', amount: '123000' }] }] } }));
+  await page.goto(new URL('/so-khach-v7-live.html?customer=1&month=2026-09&chuyen=11&psSource=2026-09%2F9', page.url()).href);
+  assert.match(await page.locator('.ps-origin-note').innerText({ timeout: 8000 }), /Z9 Rệp 123\.000/);
+  assert.deepEqual(posts(world), []);
+}));
+
 test('đối chiếu Neo riêng, giữ giảm trừ và số trên sổ', async () => withPage(async ({ page, world }) => {
   const row = page.locator('[data-row="trip-11"]');
   const cell = row.locator('td[data-fee-type="1"]');
