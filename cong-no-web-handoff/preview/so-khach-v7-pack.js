@@ -3161,16 +3161,26 @@ const SoKhachV7PhiModel = (() => {
    * `keep`: cột người dùng vừa thêm, còn trống vẫn hiện (COT-PHI-CANH-KHAC-01), không tính là cột trống đang ẩn.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes] @param {Set<number>} [keep]
    */
-  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set()) {
+  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set(), pending = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
     const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
+    // Giữ cột chờ duyệt trong tháng cũ, không đổi cấu hình sổ hoặc cộng tiền.
+    const extra = new Set();
+    for (const ask of pending) {
+      for (const part of ask.pending_fees ?? []) {
+        const id = Number(part.fee_type_id);
+        if (!id || part.name === 'Khác') continue;
+        usedTypes.add(id);
+        if (!ids.includes(id)) extra.add(id);
+      }
+    }
     const rare = feeTypes.filter(paidOcean).map(type => Number(type.id));
     const used = ids.filter(id => usedTypes.has(id) || keep.has(id) || (oceanId && open && bookFeeIds.includes(id) && !rare.includes(id)));
     const feeShowAll = showAll ?? (open && !oceanId);
-    const shownFeeIds = feeShowAll ? ids : used;
+    const shownFeeIds = [...(feeShowAll ? ids : used), ...extra];
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,
       shownCols: oceanId && shownFeeIds.includes(oceanId) ? [oceanId, 'customs', 'domestic', ...shownFeeIds.filter(id => id !== oceanId)] : shownFeeIds };
   }
@@ -18184,26 +18194,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      // Khoản chờ duyệt giữ cột hiện cả trong tháng cũ, không thêm vào tiền đã thu.
-      const visibleFees = new Set(keptFeeIds), suggested = new Set();
-      for (const ask of data.ps_fees?.review ?? []) {
-        if (monthKey(ask.month) !== shownKey) continue;
-        for (const part of ask.pending_fees ?? []) {
-          const id = Number(part.fee_type_id);
-          if (!id || part.name === 'Khác') continue;
-          visibleFees.add(id);
-          suggested.add(id);
-        }
-      }
+      const pending = (data.ps_fees?.review ?? []).filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], visibleFees);
-        // Chỉ thêm vào phần hiển thị, không ghi cấu hình cột của sổ.
-        for (const id of suggested) {
-          cols.usedTypes.add(id);
-          if (cols.shownFeeIds.includes(id)) continue;
-          cols.shownFeeIds = [...cols.shownFeeIds, id];
-          cols.shownCols = [...cols.shownCols, id];
-        }
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         return cols;
       };
