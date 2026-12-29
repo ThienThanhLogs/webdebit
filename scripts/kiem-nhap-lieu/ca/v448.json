@@ -1,0 +1,85 @@
+{
+ "the": "v448",
+ "ten": "Đang chuyển ngày mà đổi tiếp ngày khác ở đúng ô đó: ô bị khóa, lần đổi sau bị bỏ, màn không nói",
+ "mong": [
+  {
+   "loai": "SO-CU-DE-MOI",
+   "o": "16:ngay",
+   "so": "2026-08-21"
+  }
+ ],
+ "vung": [
+  {
+   "co": [
+    "doi-ngay-lai"
+   ],
+   "loai": [
+    "MAT-IM",
+    "SO-CU-DE-MOI"
+   ],
+   "o": [
+    "ngay"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": 3045,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-20",
+    "tra": "chuyen"
+   },
+   {
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-21",
+    "tra": "chuyen"
+   }
+  ]
+ }
+}

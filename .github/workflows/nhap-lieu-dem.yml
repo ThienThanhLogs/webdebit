@@ -2,7 +2,8 @@ name: Nhập liệu đêm
 
 # Bộ sâu của kiểm nhập liệu Sổ khách (specs/kiem-nhap-lieu.md): mỗi đêm một dải seed mới, tìm kiểu lỗi chưa ai biết, rồi cài lỗi ngược để chắc
 # bộ kiểm còn bắt được lỗi. Bộ nhanh chạy ở mỗi PR nằm trong test.yml (test-nhap-lieu-kiem.js, test-nhap-lieu-browser.js).
-# Dữ liệu giả, máy chủ giả. Đỏ là có lỗi ngoài baseline: chuỗi đã rút gọn nằm ở artifact, phát lại bằng `chay.js --lai <file>`.
+# Dữ liệu giả, máy chủ giả. Đỏ là có lỗi ngoài baseline, hoặc chính bộ kiểm hỏng; phần Summary nói rõ là loại nào và kể từng bước. Chuỗi ở
+# artifact, phát lại bằng `chay.js --lai <file>`.
 
 on:
   schedule:
@@ -66,12 +67,15 @@ jobs:
           done
           exit 1
       - name: Cài lỗi ngược
+        timeout-minutes: 20
         run: node scripts/kiem-nhap-lieu/dot-bien.js
       - name: Tìm lỗi mới
         if: ${{ !cancelled() }}
+        # Rút gọn được thêm tối đa 10 phút sau giờ tìm. Quá hạn này thì chỉ bước này đỏ, bước sau vẫn đưa được chuỗi đã lưu lên.
+        timeout-minutes: 32
         run: node scripts/kiem-nhap-lieu/chay.js --phut "$PHUT" --hat "$HAT" --ra "$RUNNER_TEMP/loi-moi" --json "$RUNNER_TEMP/loi-moi/tong-ket.json"
       - name: Upload chuỗi gây lỗi
-        if: ${{ !cancelled() }}
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nhap-lieu-${{ github.run_number }}

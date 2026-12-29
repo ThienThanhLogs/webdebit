@@ -4,25 +4,35 @@
  "mong": [
   {
    "loai": "SAI-O",
-   "o": "21:gia"
+   "o": "21:gia",
+   "so": "41020000"
   },
   {
    "loai": "SAI-O",
-   "o": "13:gia"
+   "o": "13:gia",
+   "so": "41030000"
   },
   {
    "loai": "MAT-IM",
-   "o": "13:gia"
+   "o": "13:gia",
+   "so": "41020000"
   },
   {
    "loai": "MAT-IM",
-   "o": "14:gia"
+   "o": "14:gia",
+   "so": "41030000"
   }
  ],
  "vung": [
   {
    "co": [
     "chen"
+   ],
+   "loai": [
+    "SAI-O",
+    "MAT-IM",
+    "SO-LA",
+    "SO-CU-DE-MOI"
    ],
    "o": [
     "gia",

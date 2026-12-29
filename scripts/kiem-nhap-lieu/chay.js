@@ -8,19 +8,22 @@
 //   thêm: --tat chen,dan  bỏ vài nhóm thao tác      --ra <thư mục>  lưu chuỗi đã rút gọn của lỗi mới
 //         --goc <preview> chạy trên bản mã khác     --khong-rut     không rút gọn (nhanh, khi chỉ cần biết có lỗi hay không)
 //         --json <file>   ghi tổng kết cho máy đọc
-//   node scripts/kiem-nhap-lieu/chay.js --xanh                    chỉ các chuỗi xanh của bộ nhanh (dot-bien.js gọi)
+//         --lap 5         (với --lai) phát lại nhiều lần, so nhật ký từng chữ      --ban-goc  (với --lai) chuỗi trước khi rút gọn
+//   node scripts/kiem-nhap-lieu/chay.js --nhanh                   cả bộ nhanh, dừng ở lỗi mới đầu tiên (dot-bien.js gọi)
 //   node scripts/kiem-nhap-lieu/chay.js --chon-xanh 24            tìm các seed chạy đúng hết trên bản này, để đưa vào nhanh.js
 //
-// Thoát 1 khi có lỗi ngoài mọi vùng đã khai ở ca/ (lỗi mới). Lỗi trong vùng của một thẻ thì đếm và nêu dấu hiệu, không làm đỏ.
+// Thoát 1 khi có lỗi ngoài mọi vùng đã khai ở ca/ (lỗi mới), hoặc khi chính bộ kiểm hỏng; câu cuối nói rõ là loại nào. Lỗi trong vùng của
+// một thẻ thì đếm và nêu dấu hiệu, không làm đỏ. Mỗi file ở --ra tự đủ để phát lại: chuỗi rút gọn, chuỗi gốc, nhật ký, seed, bản mã.
 
 "use strict";
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { sinh, rutGon, dauHieu, chuDau, ke } = require("./chuoi.js");
 const { choi, PREVIEW } = require("./nguoi-go.js");
-const { docCa, caCua } = require("./ca.js");
-const { chayXanh } = require("./nhanh.js");
+const { docCa, xepLoai, cungLoi, cungKieu } = require("./ca.js");
+const { chayNhanh } = require("./nhanh.js");
 const { test } = require("../../cong-no-web-handoff/preview/shared-browser.js");
 
 const doi = process.argv.slice(2);
@@ -30,54 +33,84 @@ const hat = Number(lay("--hat", 1)), phut = Number(lay("--phut", 0)), soChuoi = 
 const tat = lay("--tat", "").split(",").filter(Boolean);
 const giay = (t) => Math.round((Date.now() - t) / 1000);
 
+const MAY = `${process.platform}, Node ${process.version}`;
+const banMa = () => process.env.GITHUB_SHA ?? spawnSync("git", ["rev-parse", "HEAD"], { cwd: __dirname, encoding: "utf8" }).stdout?.trim() ?? null;
+const keBuoc = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`);
+
+// --lap: phát lại nhiều lần và so nhật ký từng chữ, để biết một lỗi có ổn định không trước khi đi tìm nguyên nhân.
 async function phatLai(file) {
-  const noiDung = JSON.parse(fs.readFileSync(file, "utf8")), chuoi = noiDung.chuoi ?? noiDung;
-  chuoi.buoc.forEach((b, i) => console.log(`  ${i + 1}. ${ke(b)}`));
+  const noiDung = JSON.parse(fs.readFileSync(file, "utf8")), chuoi = doi.includes("--ban-goc") ? noiDung.banGoc : noiDung.chuoi ?? noiDung;
+  console.log(keBuoc(chuoi).join("\n"));
   const kq = await choi(chuoi, { goc });
   console.log(`\nNhật ký:\n${kq.vet.map((d) => `  ${d}`).join("\n")}\n\nLỗi: ${kq.loi.map((x) => `\n  [${x.loai}, ${x.luat}] ${x.ke}`).join("") || "không"}`);
+  if (kq.hong) throw new Error(`bộ kiểm không chạy hết được chuỗi, chưa kết luận gì về web: ${kq.hong}`);
   if (kq.coBao.length) console.log(`Không lưu được nhưng màn có nêu: ${kq.coBao.map((x) => `${x.so} (${x.o})`).join(", ")}`);
+  const lap = Number(lay("--lap", 1)), chu = (k) => JSON.stringify([k.loi, k.vet, k.hong]);
+  let khac = 0;
+  for (let i = 1; i < lap; i += 1) if (chu(await choi(chuoi, { goc })) !== chu(kq)) khac += 1;
+  if (lap > 1) console.log(`Phát lại ${lap} lần: ${khac ? `${khac} lần khác lần đầu` : "lần nào cũng giống từng chữ"}.`);
+  if (khac) throw new Error("phát lại không ổn định");
 }
 
 async function tim() {
-  const batDau = Date.now(), daCo = docCa(), gap = new Map();
-  let chay = 0, hut = 0, coBao = 0;
-  while (chay < soChuoi && (!phut || Date.now() - batDau < phut * 60_000)) {
-    const chuoi = sinh(hat * 1000 + chay, { tat });
-    chay += 1;
-    const kq = await choi(chuoi, { goc });
-    hut += kq.hut;
-    coBao += kq.coBao.length;
-    // Lỗi đầu tiên thường kéo theo lỗi ở các ô sau, nên mỗi chuỗi chỉ xét lỗi đầu. Lỗi thứ hai độc lập, nếu có, sẽ tự đứng đầu ở chuỗi khác:
-    // mỗi chuỗi chỉ dùng vài nhóm thao tác (chuoi.js).
-    for (const loi of kq.loi.slice(0, 1)) {
-      const conLoi = async (c) => (await choi(c, { goc })).loi.some((x) => cung(x, loi));
-      let the = (await caCua(chuoi, loi, daCo, conLoi))?.the, nho = { chuoi, lan: 0 };
-      // Không thuộc riêng thẻ nào: lỗi mới, hoặc hai lỗi cũ cùng gây ra nên bỏ một thứ thì chưa hết. Rút gọn rồi hỏi lại lần nữa.
-      if (!the && !doi.includes("--khong-rut")) {
-        nho = await rutGon(chuoi, conLoi);
-        the = (await caCua(nho.chuoi, loi, daCo, conLoi))?.the;
-      }
-      const cuoi = (await choi(nho.chuoi, { goc })).loi.find((x) => cung(x, loi)) ?? loi, dau = the ? `${the} ${loi.loai} ${loi.o?.split(":")[1] ?? "-"}` : chuDau(dauHieu(nho.chuoi, cuoi));
-      const muc = gap.get(dau);
-      if (muc) { muc.lan += 1; continue; }
-      gap.set(dau, { lan: 1, the, hat: chuoi.hat, loi: cuoi, chuoi: nho.chuoi });
-      if (the) continue;
-      console.log(`\nLỖI MỚI [${dau}] hạt ${chuoi.hat}, giây ${giay(batDau)}, rút gọn ${nho.lan} lần\n  ${cuoi.ke}`);
-      nho.chuoi.buoc.forEach((b, i) => console.log(`  ${i + 1}. ${ke(b)}`));
-      const ra = lay("--ra");
-      if (ra) {
-        fs.mkdirSync(ra, { recursive: true });
-        fs.writeFileSync(path.join(ra, `${dau.replace(/[^\w-]+/g, "_")}.json`), `${JSON.stringify({ the: null, ten: "", vung: [], mong: [{ loai: cuoi.loai, o: cuoi.o }], chuoi: nho.chuoi }, null, 1)}\n`);
+  const batDau = Date.now(), daCo = docCa(), gap = new Map(), hong = [], ra = lay("--ra"), rut = !doi.includes("--khong-rut");
+  // Rút gọn được thêm từng ấy phút sau khi hết giờ tìm, để cả lượt vẫn xong trong hạn của job và còn lưu được kết quả.
+  const hanRut = batDau + (phut || 60) * 60_000 + 10 * 60_000;
+  let chay = 0, hut = 0, chuoiHut = 0, coBao = 0, daGhi = 0, chayLaiMoiXong = 0;
+  const luu = (ten, noiDung) => {
+    if (!ra) return;
+    fs.mkdirSync(ra, { recursive: true });
+    fs.writeFileSync(path.join(ra, `${ten.replace(/[^\w-]+/g, "_")}.json`), `${JSON.stringify(noiDung, null, 1)}\n`);
+  };
+  const tongKet = () => ({ banMa: banMa(), may: MAY, hatDau: hat * 1000, chay, giay: giay(batDau), hut, chuoiHut, coBao, daGhi, chayLaiMoiXong, hong, gap: [...gap] });
+  // Bộ kiểm hỏng giữa chừng thì thử lại một lần: máy nghẽn thì lần sau chạy hết, còn hỏng lần nữa là hỏng thật.
+  const choiChac = async (c) => { const k = await choi(c, { goc }); if (!k.hong) return k; const lai = await choi(c, { goc }); if (!lai.hong) chayLaiMoiXong += 1; return lai; };
+  try {
+    while (chay < soChuoi && (!phut || Date.now() - batDau < phut * 60_000)) {
+      const chuoi = sinh(hat * 1000 + chay, { tat }), kq = await choiChac(chuoi), nho = new Map();
+      chay += 1;
+      hut += kq.hut;
+      chuoiHut += kq.hut ? 1 : 0;
+      coBao += kq.coBao.length;
+      daGhi += kq.lenh.filter((x) => x.status === 200).length;
+      if (kq.hong) { hong.push({ hat: chuoi.hat, cau: kq.hong }); luu(`bo-kiem-hong_${chuoi.hat}`, { hong: kq.hong, hat: chuoi.hat, banMa: banMa(), may: MAY, vet: kq.vet, chuoi }); continue; }
+      const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) nho.set(k, (await choiChac(c)).loi); return nho.get(k); };
+      for (const { loi, the } of await xepLoai(chuoi, kq.loi, daCo, loiCua)) {
+        const dem = (dau, them) => { const m = gap.get(dau); if (m) { m.lan += 1; if (m.cacHat.length < 50) m.cacHat.push(chuoi.hat); return false; } gap.set(dau, { lan: 1, cacHat: [chuoi.hat], ...them }); return true; };
+        const dauCu = (t) => `${t} ${loi.loai} ${loi.o?.split(":")[1] ?? "-"}`;
+        if (the) { dem(dauCu(the), { the, hat: chuoi.hat, loi }); continue; }
+        // Lưu chuỗi gốc ngay, trước khi rút gọn: rút gọn mất nhiều phút, job bị dừng giữa chừng vẫn còn thứ để phát lại.
+        const goc0 = { the: null, ten: "", vung: [], hat: chuoi.hat, banMa: banMa(), may: MAY, loi, banGoc: chuoi }, tam = `chua-rut_${chuoi.hat}_${loi.loai}_${loi.o ?? ""}`;
+        luu(tam, { ...goc0, rutGon: "chưa", mong: kq.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: kq.vet, chuoi });
+        // Không thuộc riêng thẻ nào: lỗi mới, hoặc hai lỗi cũ cùng gây ra nên bỏ một thứ thì chưa hết. Rút gọn rồi hỏi lại lần nữa.
+        const nhoLai = rut ? await rutGon(chuoi, async (c) => (await loiCua(c)).some((x) => cungLoi(x, loi)), { han: Math.min(hanRut, Date.now() + 5 * 60_000) }) : { chuoi, lan: 0, het: false };
+        const cuoi = await choiChac(nhoLai.chuoi), dung = cuoi.loi.find((x) => cungLoi(x, loi));
+        const theSau = dung && (await xepLoai(nhoLai.chuoi, cuoi.loi, daCo, loiCua)).find((x) => cungKieu(x.loi, loi))?.the;
+        const bo = () => { if (ra) fs.rmSync(path.join(ra, `${tam.replace(/[^\w-]+/g, "_")}.json`), { force: true }); };
+        if (theSau) { dem(dauCu(theSau), { the: theSau, hat: chuoi.hat, loi }); bo(); continue; }
+        const dau = `${chuDau(dauHieu(nhoLai.chuoi, loi))}${dung ? "" : " | không ổn định"}`;
+        const laDau = dem(dau, { the: null, hat: chuoi.hat, loi: dung ?? loi, chuoi: nhoLai.chuoi, banGoc: chuoi });
+        if (dung) { luu(laDau ? dau : `${dau}_${chuoi.hat}`, { ...goc0, rutGon: nhoLai.het ? "tới cùng" : "dừng giữa chừng", mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: nhoLai.chuoi }); bo(); }
+        if (laDau) console.log(`\nLỖI MỚI [${dau}] hạt ${chuoi.hat}, giây ${giay(batDau)}, rút gọn ${nhoLai.lan} lần\n  ${loi.ke}\n${keBuoc(nhoLai.chuoi).join("\n")}`);
       }
     }
+  } finally {
+    if (lay("--json")) { fs.mkdirSync(path.dirname(path.resolve(lay("--json"))), { recursive: true }); fs.writeFileSync(lay("--json"), JSON.stringify(tongKet(), null, 1)); }
   }
   const moi = [...gap].filter(([, m]) => !m.the), cu = [...gap].filter(([, m]) => m.the);
-  const dong = [`${chay} chuỗi, ${giay(batDau)} giây (hạt ${hat}), ${hut} lần bấm hụt, ${coBao} số không lưu được nhưng màn có nêu.`,
-    `Trong vùng đã khai: ${cu.map(([d, m]) => `${d} × ${m.lan}`).join("; ") || "không gặp"}.`, `Lỗi mới: ${moi.map(([d, m]) => `${d} × ${m.lan}, hạt ${m.hat}`).join("; ") || "không"}.`];
+  // Chuỗi bấm hụt nhiều, hay không lệnh nào tới sổ, là bộ kiểm không còn gõ được gì: "không có lỗi mới" lúc đó vô nghĩa.
+  const mu = chay >= 10 && (chuoiHut / chay > 0.5 || daGhi < chay) ? `${chuoiHut}/${chay} chuỗi bấm hụt, chỉ ${daGhi} lệnh được ghi: bộ kiểm không còn gõ được như người` : null;
+  const dong = [`${chay} chuỗi, ${giay(batDau)} giây (hạt ${hat * 1000} trở đi), ${daGhi} lệnh vào sổ, ${chuoiHut} chuỗi có bấm hụt, ${coBao} số không lưu được nhưng màn có nêu.`,
+    `Lỗi mới: ${moi.map(([d, m]) => `${d} × ${m.lan}, hạt ${m.hat}`).join("; ") || "không"}.`,
+    `Lỗi đã biết gặp lại: ${cu.map(([d, m]) => `${d} × ${m.lan}`).join("; ") || "không gặp"}.`,
+    `Bộ kiểm hỏng: ${[...hong.map((x) => `hạt ${x.hat}: ${x.cau}`), ...(mu ? [mu] : [])].join("; ") || "không"}${chayLaiMoiXong ? `; ${chayLaiMoiXong} lượt phải chạy lại mới xong` : ""}.`];
   console.log(`\n${dong.join("\n")}`);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Bộ kiểm nhập liệu\n\n${dong.map((d) => `- ${d}`).join("\n")}\n`);
-  if (lay("--json")) { fs.mkdirSync(path.dirname(path.resolve(lay("--json"))), { recursive: true }); fs.writeFileSync(lay("--json"), JSON.stringify({ chay, giay: giay(batDau), hut, coBao, gap: [...gap] }, null, 1)); }
-  if (moi.length) throw new Error(`${moi.length} lỗi mới chưa có trong scripts/kiem-nhap-lieu/ca/`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const chiTiet = moi.map(([d, m]) => `\n#### Lỗi mới: ${d}\n\n${m.loi.ke}\n\n\`\`\`text\n${keBuoc(m.chuoi).join("\n")}\n\`\`\`\n\nBản mã ${banMa()}, hạt ${m.cacHat.join(", ")}. Tải artifact rồi chạy \`node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 3\`.\n`);
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Bộ kiểm nhập liệu\n\n${dong.map((d) => `- ${d}`).join("\n")}\n${chiTiet.join("")}`);
+  }
+  const vi = [...(moi.length ? [`${moi.length} lỗi mới chưa có trong scripts/kiem-nhap-lieu/ca/`] : []), ...(hong.length || mu ? ["bộ kiểm hỏng, phần đó chưa kết luận gì về web"] : [])];
+  if (vi.length) throw new Error(vi.join("; "));
 }
 // Seed xanh có ích là seed làm được nhiều loại việc: bỏ chuỗi bấm hụt hay quá ít số, và mỗi seed phải thêm một tổ hợp nhóm thao tác mới.
 async function chonXanh(can) {
@@ -85,8 +118,8 @@ async function chonXanh(can) {
   for (let h = hat * 1000; lay.length < can; h += 1) {
     const chuoi = sinh(h), dau = chuDau(dauHieu(chuoi, { loai: "" }));
     if (daCo.has(dau) || (JSON.stringify(chuoi).match(/"so":"/g) ?? []).length < 6) continue;
-    const { loi, hut } = await choi(chuoi, { goc });
-    if (loi.length || hut) continue;
+    const { loi, hut, hong } = await choi(chuoi, { goc });
+    if (loi.length || hut || hong) continue;
     daCo.add(dau);
     lay.push(h);
     console.log(h, dau);
@@ -94,12 +127,12 @@ async function chonXanh(can) {
   console.log(JSON.stringify(lay));
 }
 
-async function xanh() {
-  const kq = await chayXanh({ goc });
+async function nhanh() {
+  const kq = await chayNhanh({ goc });
   if (lay("--json")) fs.writeFileSync(lay("--json"), JSON.stringify(kq));
-  if (kq.loi.length) throw new Error(`hạt ${kq.hat}: ${kq.loi[0].ke}`);
+  if (kq.hong) throw new Error(`bộ kiểm hỏng ở ${kq.hat}: ${kq.hong}`);
+  if (kq.loi.length) throw new Error(`${kq.hat}: ${kq.loi[0].ke}`);
 }
-const cung = (a, b) => a.loai === b.loai && a.o?.split(":")[1] === b.o?.split(":")[1];
 
-const viec = lay("--lai") ? () => phatLai(lay("--lai")) : doi.includes("--xanh") ? xanh : doi.includes("--chon-xanh") ? () => chonXanh(Number(lay("--chon-xanh"))) : tim;
+const viec = lay("--lai") ? () => phatLai(lay("--lai")) : doi.includes("--nhanh") ? nhanh : doi.includes("--chon-xanh") ? () => chonXanh(Number(lay("--chon-xanh"))) : tim;
 test("bộ kiểm nhập liệu Sổ khách", { timeout: 3 * 3_600_000 }, viec);

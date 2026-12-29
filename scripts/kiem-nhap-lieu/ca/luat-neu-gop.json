@@ -1,21 +1,23 @@
 {
- "the": "moi-1",
- "ten": "Sổ vừa đổi thì mọi giá đang chờ bị bỏ, câu báo nêu ba ô rồi chỉ đếm phần còn lại (đúng HANG-DOI-GIU-SO-01, yếu hơn I2)",
+ "the": "luat-neu-gop",
+ "ten": "Sổ vừa đổi thì mọi giá đang chờ bị bỏ, câu báo nêu ba ô rồi chỉ đếm phần còn lại (đúng HANG-DOI-GIU-SO-01 (5), yếu hơn I2)",
  "mong": [
   {
-   "loai": "NEU-THIEU",
-   "o": "15:gia"
+   "loai": "NEU-GOP",
+   "o": "15:gia",
+   "so": "41050000"
   },
   {
-   "loai": "NEU-THIEU",
-   "o": "16:gia"
+   "loai": "NEU-GOP",
+   "o": "16:gia",
+   "so": "41060000"
   }
  ],
  "vung": [
   {
    "co": [],
    "loai": [
-    "NEU-THIEU"
+    "NEU-GOP"
    ]
   }
  ],

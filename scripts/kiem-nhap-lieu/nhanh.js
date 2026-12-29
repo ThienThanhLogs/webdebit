@@ -11,22 +11,25 @@
 
 const { sinh } = require("./chuoi.js");
 const { choi } = require("./nguoi-go.js");
-const { docCa } = require("./ca.js");
+const { docCa, soVoiMong } = require("./ca.js");
 
-const HAT_XANH = [50004, 50005, 50008, 50014, 50022, 50052, 50097, 50098];
+const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148];
 
-/** Chạy mọi chuỗi phải đúng trên bản mã ở `goc`; dừng ở lỗi đầu tiên. Trả { hat, loi, lan }: hat là seed hay tên file ca, loi rỗng là đúng hết. */
-async function chayXanh({ goc } = {}) {
+/** Chạy cả bộ nhanh trên bản mã ở `goc`; dừng ở lỗi mới đầu tiên. Trả { hat, loi, lan, hong, het }: hat là seed hay tên file ca; loi rỗng là
+ * không có lỗi mới; hong: bộ kiểm không chạy hết được chuỗi đó; het: các lỗi đã khai mà không còn ra. */
+async function chayNhanh({ goc } = {}) {
   let lan = 0;
-  const viec = [...docCa().filter((ca) => !ca.mong.length).map((ca) => [ca.file, ca.chuoi]), ...HAT_XANH.map((h) => [h, sinh(h)])];
-  for (const [hat, chuoi] of viec) {
+  const het = [], viec = [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []])];
+  for (const [hat, chuoi, mong] of viec) {
     lan += 1;
-    const { loi, hut } = await choi(chuoi, { goc });
+    const { loi, hut, hong } = await choi(chuoi, { goc }), so = soVoiMong(loi, mong);
+    if (hong) return { hat, loi: [], lan, hong, het };
+    het.push(...so.het.map((x) => `${hat}: ${x}`));
     // Bấm hụt thì số của lượt đó chưa hề được gõ: không ra lỗi nào cũng không được tính là đúng.
-    if (hut) loi.push({ loai: "HUT", luat: null, o: null, ke: `bấm hụt ${hut} lần nên chưa kiểm đủ` });
-    if (loi.length) return { hat, loi, lan };
+    if (hut) so.loiMoi.push({ loai: "HUT", luat: null, o: null, so: null, ke: `bấm hụt ${hut} lần nên chưa kiểm đủ` });
+    if (so.loiMoi.length) return { hat, loi: so.loiMoi, lan, hong: null, het };
   }
-  return { hat: null, loi: [], lan };
+  return { hat: null, loi: [], lan, hong: null, het };
 }
 
-module.exports = { HAT_XANH, chayXanh };
+module.exports = { HAT_XANH, chayNhanh };

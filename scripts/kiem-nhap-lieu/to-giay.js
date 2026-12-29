@@ -14,11 +14,16 @@ const LUAT = {
   "SAI-O": "I1", // số vào ô khác ô người gõ định
   "SO-LA": "I1", // sổ nhận một số không ai gõ (hai số nối vào nhau, số cũ được gửi lại…)
   "MAT-IM": "I2", // số đã gõ không ở trong sổ mà màn không nói gì
-  "NEU-THIEU": "I2", // màn có nói chưa lưu nhưng không nêu số hay ô ("và N ô khác", "Lệnh vừa bấm chưa ghi"): người gõ không biết phải gõ lại số nào
+  "NEU-THIEU": "I2", // màn có nói chưa lưu nhưng gộp ô này vào "và N ô khác" khi chưa nêu đủ ba ô: người gõ không biết phải gõ lại số nào
+  "NEU-GOP": "I2", // câu báo nêu tên ba ô rồi đếm phần còn lại: đúng HANG-DOI-GIU-SO-01 (5), yếu hơn I2
+  "NEU-LENH": "I2", // câu báo chỉ nói "Lệnh vừa bấm chưa ghi": đúng HANG-DOI-GIU-SO-01 (4), yếu hơn I2
+  "GHI-SO-BO": "I2", // người gõ đã bỏ số bằng Esc mà nó vẫn vào sổ
+  "XOA-ROI": "I2", // người gõ bảo xóa mà sổ vẫn giữ, màn không nói
   "XOA-LA": "I2", // số đang có trong sổ bị bỏ mà không ai bảo xóa hay thay
   "SO-CU-DE-MOI": "I3", // số gõ trước nằm lại, số gõ sau ở cùng ô mất
   "MAN-LUI": "I3", // số đã vào sổ rồi mà màn quay lại hiện số cũ, lúc trang không còn việc gì đang chờ
-  "BAO-SAI": "I4", // màn nói chưa lưu mà sổ đã có
+  "BAO-SAI": "I4", // màn nói chưa lưu (hay mãi "đang lưu") mà sổ đã có
+  "BAO-DA-LUU": "I4", // màn nói đã lưu mà sổ không có
   "MAN-KHAC-SO": "I4", // màn yên rồi mà ô vẫn hiện khác sổ, không đánh dấu là đang chờ
   "BAO-ROI-MAT": "I4", // câu "chưa lưu" có hiện nhưng tự mất trong khi số vẫn chưa vào sổ
   "DE-NGUOI-KHAC": "I5", // đè số người khác vừa lưu mà người gõ chưa thấy
@@ -40,21 +45,25 @@ function toGiay() {
   const xoa = []; // { o, luc }: người dùng bảo xóa ô
   const nguoiKhac = []; // { so, o, luc }
   const vao = []; // { so, o, luc }: số vào sổ do lệnh của trang
+  let lanDan = 0;
   const loi = [];
   let luc = 0;
-  const them = (loai, o, ke) => {
-    if (!loi.some((x) => x.loai === loai && x.o === o && x.ke === ke)) loi.push({ loai, luat: LUAT[loai], o, ke });
+  // `so`: số của người gõ mà lỗi này nói tới. Rút gọn bám theo nó để không trượt sang một lỗi khác cùng loại (ca.js).
+  const them = (loai, o, ke, so = null) => {
+    if (!loi.some((x) => x.loai === loai && x.o === o && x.ke === ke)) loi.push({ loai, luat: LUAT[loai], o, so, ke });
   };
 
   return {
     loi,
     daGo: (so) => go.some((x) => x.so === so),
-    // `cum`: số nằm trong một lượt dán. Lượt dán dừng giữa chừng thì màn nói "Ghi được 1/3 giá rồi dừng", đủ để biết từ số nào trở đi chưa vào.
+    // `cum`: số nằm trong một lượt dán (số của lượt, lấy ở lanDan). Lượt dán dừng giữa chừng thì màn nói "Ghi được 1/3 giá rồi dừng", đủ để biết từ số nào trở đi chưa vào.
     // `nut`: việc chốt bằng một nút (Chuyển, Hoàn tác). Câu "Lệnh vừa bấm chưa ghi" nói về việc này, không nói về số gõ tay.
-    dinhGo(o, so, thay, { cum = false, nut = false } = {}) { go.push({ so, o, thay: thay ?? [], cum, nut, luc: ++luc }); },
+    dinhGo(o, so, thay, { cum = 0, nut = false } = {}) { go.push({ so, o, thay: thay ?? [], cum, nut, luc: ++luc }); },
     // Người gõ tự bỏ số đang gõ dở (Esc khi chưa rời ô): không vào sổ là đúng ý họ.
     tuBo(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.bo = true; },
-    dinhXoa(o) { xoa.push({ o, luc: ++luc }); },
+    lanDan: () => ++lanDan,
+    // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
+    dinhXoa(o, chac = []) { xoa.push({ o, chac, luc: ++luc }); },
     nguoiKhacGhi(o, so) { nguoiKhac.push({ so, o, luc: ++luc }); },
 
     // Một lệnh của trang vừa làm ô `o` trong sổ đổi từ `truoc` sang `sau`.
@@ -65,17 +74,18 @@ function toGiay() {
       for (const so of moi) {
         nguon = go.findLast((x) => x.so === so && x.o === o) ?? null;
         const khac = go.find((x) => x.so === so);
-        if (!nguon && khac) them("SAI-O", o, `${so} gõ cho ${khac.o} mà vào ${o}`);
-        else if (!nguon) them("SO-LA", o, `${o} nhận ${so}, số không ai gõ`);
-        else if (vao.some((x) => x.so === so && x.o === o)) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} hơn một lần`);
+        if (!nguon && khac) them("SAI-O", o, `${so} gõ cho ${khac.o} mà vào ${o}`, so);
+        else if (!nguon) them("SO-LA", o, `${o} nhận ${so}, số không ai gõ`, so);
+        else if (nguon.bo) them("GHI-SO-BO", o, `${so} đã bỏ bằng Esc mà vẫn vào ${o}`, so);
+        else if (vao.some((x) => x.so === so && x.o === o)) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} hơn một lần`, so);
         vao.push({ so, o, luc });
       }
       const daBaoXoa = xoa.some((x) => x.o === o);
-      if (mat.length && !moi.length && !daBaoXoa) them("XOA-LA", o, `${o} mất ${mat.join(", ")}, không ai bảo xóa`);
+      if (mat.length && !moi.length && !daBaoXoa) them("XOA-LA", o, `${o} mất ${mat.join(", ")}, không ai bảo xóa`, mat[0]);
       if (!nguon) return;
       for (const so of mat) {
         const ho = nguoiKhac.findLast((x) => x.so === so && x.o === o);
-        if (ho && !nguon.thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so} đè ${so} của người khác; lúc gõ màn còn hiện ${nguon.thay.join(", ") || "trống"}`);
+        if (ho && !nguon.thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so} đè ${so} của người khác; lúc gõ màn còn hiện ${nguon.thay.join(", ") || "trống"}`, nguon.so);
       }
     },
 
@@ -84,22 +94,33 @@ function toGiay() {
     nhinGiua({ so, man }) {
       for (const [o, thay] of man) {
         const x = vao.findLast((v) => v.o === o), sau = [...go, ...xoa].filter((v) => v.o === o).sort((a, b) => a.luc - b.luc).at(-1);
-        if (x && sau?.so === x.so && !thay.cho && so(o).includes(x.so) && !thay.hien.includes(x.so)) them("MAN-LUI", o, `${o}: sổ đã có ${x.so} mà màn hiện lại ${thay.hien.join(", ") || "trống"}`);
+        if (thay.tong) continue; // ô hiện tổng nhiều khoản: chỉ so ở cuối
+        if (x && sau?.so === x.so && !thay.cho && so(o).includes(x.so) && !thay.hien.includes(x.so)) them("MAN-LUI", o, `${o}: sổ đã có ${x.so} mà màn hiện lại ${thay.hien.join(", ") || "trống"}`, x.so);
       }
     },
 
-    // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man(o)`: { hien: [...], cho: bool } hoặc null khi ô không ở trên màn.
-    // `cau`: các câu đang hiện; `cauChuaLuu`: phần đang nói "chưa lưu"; `daNoi`: mọi câu từng hiện; `dangMo`: chữ trong ô còn mở hay đang chờ.
-    xet({ so, man, cau, cauChuaLuu, daNoi, dangMo, congDon = () => false }) {
-      const noi = new Set(soTrong(cau)), tung = new Set(soTrong(daNoi)), mo = soTrong(dangMo);
-      const dungCum = (chu) => /Ghi được \d+\/\d+ .*dừng|Các số vừa dán chưa ghi/.test(chu);
+    // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man`: ô → { hien, cho, dangLuu, tong }; `tong`: ô hiện tổng các khoản.
+    // `cau`: các câu đang hiện, `daNoi`: mọi câu từng hiện, mỗi câu một phần tử. `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
+    // `ten(o)`: chữ mà màn dùng để gọi dòng của ô.
+    xet({ so, man, cau, daNoi, dangMo = [], congDon = () => false, ten = () => null }) {
+      const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
+      // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
+      const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(daNoi.filter(khoeLuu)), tung = lay(daNoi.filter((c) => !khoeLuu(c)));
+      const cum = (id) => go.filter((x) => x.cum === id), daGhi = (id) => cum(id).filter((x) => vao.some((v) => v.so === x.so && v.o === x.o)).length;
+      const dem = (c) => { const m = /Ghi được (\d+)\/(\d+) .*dừng/.exec(c); return m && { ghi: Number(m[1]), tong: Number(m[2]) }; };
+      const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c) || dem(c)?.tong === cum(x.cum).length && dem(c).ghi === daGhi(x.cum));
       // Câu nói gộp "và 2 ô khác" chỉ đủ cho hai số, "Lệnh vừa bấm chưa ghi" chỉ nói về nút bấm sau cùng. Số rơi nhiều hơn thế vẫn là mất im.
-      let gop = Math.max(0, ...[...cauChuaLuu.matchAll(/và (\d+) (?:ô|giá|số) khác/g)].map((m) => Number(m[1])));
+      const gopLai = chuaLuu.flatMap((c) => [...c.matchAll(/Chưa lưu:? ?([^:]*?) ?và (\d+) (?:ô|giá|số) khác/g)].map(([, neu, con]) => ({ neu: (neu.match(/\(\d/g) ?? []).length, con: Number(con) })));
       const nutCuoi = go.findLast((x) => x.nut);
       // Hoàn tác bị từ chối thì câu đứng một mình "Sổ vừa thay đổi. Kiểm tra…"; sau dấu hai chấm thì nó là lý do của ô đã nêu tên.
-      const cauNut = (chu) => /Lệnh vừa bấm chưa ghi|(?<!: )Sổ vừa thay đổi\. Kiểm tra/.test(chu);
-      const noiGop = (x) => (x === nutCuoi && cauNut(cau)) || gop-- > 0;
+      const cauNut = (ds) => ds.some((c) => /Lệnh vừa bấm chưa ghi|(?<!: )Sổ vừa thay đổi\. Kiểm tra/.test(c));
       const coBao = [];
+      for (const c of cau) {
+        const m = dem(c);
+        if (!m) continue;
+        const cac = [...new Set(go.map((x) => x.cum).filter(Boolean))].filter((id) => cum(id).length === m.tong), sai = cac.at(-1);
+        if (sai && !cac.some((id) => daGhi(id) === m.ghi)) them(m.ghi > daGhi(sai) ? "BAO-DA-LUU" : "BAO-SAI", cum(sai)[0].o, `màn nói ghi được ${m.ghi}/${m.tong} số vừa dán, sổ nhận ${daGhi(sai)}`);
+      }
       for (const o of new Set(go.map((x) => x.o))) {
         const cua = go.filter((x) => x.o === o && !x.bo), giu = so(o), xoaSau = xoa.findLast((x) => x.o === o)?.luc ?? 0;
         // Ô cộng dồn (cột Khác): mỗi số là một khoản riêng, số nào cũng phải có mặt. Ô thường: chỉ số gõ sau cùng.
@@ -108,19 +129,32 @@ function toGiay() {
           // Đã vào sổ rồi người khác mới sửa tiếp: số của người gõ đã có kết quả đúng.
           const daVao = vao.findLast((v) => v.so === x.so && v.o === o);
           if (daVao && nguoiKhac.some((h) => h.o === o && h.luc > daVao.luc && giu.includes(h.so))) continue;
-          if (noi.has(x.so) || x.cum && dungCum(cau) || mo.some((chu) => chu.includes(x.so))) { coBao.push({ o, so: x.so }); continue; }
-          if (noiGop(x)) { them("NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`); continue; }
+          if (khoe.has(x.so) && !daVao) { them("BAO-DA-LUU", o, `màn nói đã lưu ${x.so} (${o}), sổ giữ ${giu.join(", ") || "trống"}`, x.so); continue; }
+          // Còn nằm trong ô đang mở thì phải đúng ô và đúng cả số: "441.010.000" không phải là 41.010.000 còn đó.
+          const mo = dangMo.find((m) => soTrong(m.chu).includes(x.so));
+          if (mo && mo.o !== o) { them("SAI-O", mo.o, `${x.so} gõ cho ${o} mà nằm ở ô đang mở của ${mo.o}`, x.so); continue; }
+          if (mo || noi.has(x.so) || dungCum(cau, x)) { coBao.push({ o, so: x.so }); continue; }
+          if (x === nutCuoi && cauNut(cau)) { them("NEU-LENH", o, `${x.so} (${o}) không vào sổ, màn chỉ nói lệnh vừa bấm chưa ghi`, x.so); continue; }
+          const gop = gopLai.find((g) => g.con > 0);
+          if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`, x.so); continue; }
           const cu = cua.find((c) => c.luc < x.luc && giu.includes(c.so));
-          if (cu) them("SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}`);
-          else if (tung.has(x.so) || x.cum && dungCum(daNoi) || x === nutCuoi && cauNut(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`);
-          else them("MAT-IM", o, `${x.so} (${o}) không vào sổ, màn không nói; sổ giữ ${giu.join(", ") || "trống"}`);
+          if (cu) them("SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}`, x.so);
+          else if (tung.has(x.so) || dungCum(daNoi, x) || x === nutCuoi && cauNut(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`, x.so);
+          else them("MAT-IM", o, `${x.so} (${o}) không vào sổ, màn không nói; sổ giữ ${giu.join(", ") || "trống"}`, x.so);
         }
       }
-      const chuaLuu = new Set(soTrong(cauChuaLuu));
-      for (const x of go) if (chuaLuu.has(x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`);
+      for (const x of xoa) {
+        const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);
+        const daNeu = chuaLuu.some((c) => ten(x.o) && c.includes(ten(x.o)));
+        if (con.length && !viecSau && !daNeu) them("XOA-ROI", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn không nói`, con[0]);
+      }
+      const noiChua = lay(chuaLuu);
+      for (const x of go) if (noiChua.has(x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`, x.so);
+      const cong = (ds) => (ds.length ? String(ds.reduce((t, x) => t + BigInt(x), 0n)) : "");
       for (const [o, thay] of man) {
+        if (thay.dangLuu) { them("BAO-SAI", o, `${o}: trang hết việc mà ô vẫn báo đang lưu`); continue; }
         if (thay.cho) continue;
-        const a = [...thay.hien].sort().join("+"), b = [...so(o)].sort().join("+");
+        const [a, b] = thay.tong ? [cong(thay.hien), cong(so(o))] : [[...thay.hien].sort().join("+"), [...so(o)].sort().join("+")];
         if (a !== b) them("MAN-KHAC-SO", o, `${o}: màn hiện ${a || "trống"}, sổ là ${b || "trống"}`);
       }
       return { loi, coBao };

@@ -20,16 +20,18 @@ const GIU = /^\/api\/v7\/(trips\/|ledger$|legacy|months)/;
 
 // ---- Đọc sổ giả theo ô của tờ giấy ----
 // Phụ phí là các khoản. Lệnh giá mang theo tổng phụ phí; tổng đó lệch với các khoản thì Thành tiền tính theo tổng, nên coi như ô đã đổi.
-function phiCua({ fee_lines: khoan = [], other_fee_vnd: tong }) {
-  const cong = khoan.reduce((t, k) => t + BigInt(k.amount_vnd), 0n);
-  return BigInt(tong ?? 0) === cong ? khoan.map((k) => String(k.amount_vnd)) : tong == null ? [] : [String(tong)];
+// Sổ có cột Neo riêng thì "phi" chỉ là các khoản Neo; khoản loại khác là một ô khác ("phikhac"), số gõ cho Neo mà vào đó là sai ô.
+function phiCua({ fee_lines: khoan = [], other_fee_vnd: tong }, rieng) {
+  const cong = khoan.reduce((t, k) => t + BigInt(k.amount_vnd), 0n), so = (ds) => ds.map((k) => String(k.amount_vnd));
+  if (BigInt(tong ?? 0) !== cong) return { phi: tong == null ? [] : [String(tong)], phikhac: [] };
+  return { phi: so(khoan.filter((k) => !rieng || k.fee_type_id === NEO)), phikhac: so(khoan.filter((k) => rieng && k.fee_type_id !== NEO)) };
 }
-const oCua = (chuyen) => ({
-  [`${chuyen.id}:gia`]: chuyen.unit_price_vnd == null ? [] : [String(chuyen.unit_price_vnd)],
-  [`${chuyen.id}:phi`]: phiCua(chuyen),
-  [`${chuyen.id}:ngay`]: [chuyen.event_date],
-});
-const chupSo = (world) => Object.assign({}, ...world.trips.filter((t) => !t.deleted).map(oCua));
+const oCua = (chuyen, rieng) => {
+  const { phi, phikhac } = phiCua(chuyen, rieng), { id } = chuyen;
+  return { [`${id}:gia`]: chuyen.unit_price_vnd == null ? [] : [String(chuyen.unit_price_vnd)], [`${id}:phi`]: phi, [`${id}:phikhac`]: phikhac, [`${id}:ngay`]: [chuyen.event_date] };
+};
+const chupSo = (world) => Object.assign({}, ...world.trips.filter((t) => !t.deleted).map((t) => oCua(t, world.feeColumns.includes(NEO))));
+const tenDong = (id) => `DEMU00000${id}`;
 
 function dungSo(mau) {
   return (world) => {
@@ -40,7 +42,7 @@ function dungSo(mau) {
     world.trips = mau.chuyen.map(({ id, ngay, gia, phi }) => {
       const khoan = phi.map((so, i) => ({ id: 500 + id * 10 + i, fee_type_id: NEO, amount_vnd: so, note: null }));
       const tong = phi.reduce((t, so) => t + BigInt(so), 0n);
-      return { ...goc, id, container: `DEMU00000${id}`, event_date: ngay, fee_lines: khoan, other_fee_vnd: phi.length ? String(tong) : null, unit_price_vnd: gia, amount_vnd: String(BigInt(gia) + tong) };
+      return { ...goc, id, container: tenDong(id), event_date: ngay, fee_lines: khoan, other_fee_vnd: phi.length ? String(tong) : null, unit_price_vnd: gia, amount_vnd: String(BigInt(gia) + tong) };
     });
     world.beforeOpen = async (page) => {
       await page.clock.install({ time: Date.now() });
@@ -56,25 +58,29 @@ function dungSo(mau) {
   };
 }
 
-/** Chạy một chuỗi. Trả { loi, coBao, hut, vet, lenh }. */
+/** Chạy một chuỗi. Trả { loi, coBao, hut, vet, lenh, hong }. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
+ * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. */
 async function choi(chuoi, { goc = PREVIEW } = {}) {
   const { withPage } = require(path.join(goc, "so-khach-v7-browser-world.js"));
-  let ket = null;
-  const giay = toGiay(), vet = [];
+  let ket = null, hong = null;
+  const giay = toGiay(), vet = [], loiTrang = [];
   try {
-    await withPage(async ({ page, world }) => { ket = await dien(page, world, chuoi, giay, vet); }, dungSo(chuoi.mau));
+    await withPage(async ({ page, world }) => { ket = await dien(page, world, chuoi, giay, vet, loiTrang); }, dungSo(chuoi.mau));
   } catch (loi) {
     const dong = stripVTControlCharacters(String(loi?.message ?? loi)).split("\n"), che = dong.find((d) => d.includes("intercepts pointer"));
     const cau = [...dong.slice(0, 3), ...(che ? [che.trim()] : [])].join(" ");
-    // Trang ném lỗi JS (withPage tự kiểm) hay bộ kiểm hỏng: không phải bất biến nào nhưng không được bỏ qua.
+    // Trang tự ném lỗi JS là lỗi của web. Còn lại (hết giờ chờ, không bấm được, trang không yên) là bộ kiểm chưa làm xong việc: báo riêng,
+    // để không ai đi tìm lỗi web từ một lượt chạy hỏng, và cũng không ai coi lượt đó là xanh.
+    if (loiTrang.length) giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, so: null, ke: loiTrang[0].slice(0, 200) });
+    else hong = cau;
     ket ??= { coBao: [], hut: 0, lenh: [] };
-    giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, ke: cau });
   }
-  return { ...ket, loi: giay.loi, vet };
+  return { ...ket, loi: giay.loi, vet, hong };
 }
 
-async function dien(page, world, chuoi, giay, vet) {
+async function dien(page, world, chuoi, giay, vet, loiTrang) {
   page.setDefaultTimeout(4000);
+  page.on("pageerror", (e) => loiTrang.push(e.message));
   const { cot } = chuoi.mau, cong = cot === "khac";
   const ghiVet = (...x) => vet.push(x.join(" "));
   const cho = [], traLoi = new Map(), lenh = [];
@@ -97,7 +103,8 @@ async function dien(page, world, chuoi, giay, vet) {
     if (khoa && r.ok()) traLoi.set(khoa, viec.dap);
     lenh.push({ duong: viec.duong, than, status: viec.dap.status });
     ghiVet("máy chủ", viec.duong, JSON.stringify(than), viec.dap.status, viec.dap.body.error ?? "");
-    for (const o of Object.keys(sau)) if (String(truoc[o]) !== String(sau[o])) giay.trangGhi(o, truoc[o] ?? [], sau[o]);
+    // Cả hai phía: lệnh làm mất luôn một dòng thì mọi số của dòng đó là số bị bỏ.
+    for (const o of Object.keys({ ...truoc, ...sau })) if (String(truoc[o] ?? []) !== String(sau[o] ?? [])) giay.trangGhi(o, truoc[o] ?? [], sau[o] ?? []);
   }
   async function traLai(viec, cach) {
     cho.splice(cho.indexOf(viec), 1);
@@ -136,19 +143,30 @@ async function dien(page, world, chuoi, giay, vet) {
   const oGia = (id) => `td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`;
   const oPhi = (id) => (cong ? `td.fee-other[data-fee-target="trip:${id}"]` : `td.fee.own[data-fee-target="trip:${id}"][data-fee-type="${NEO}"]`);
   const oTren = (o) => { const [id, c] = o.split(":"); return c === "gia" ? oGia(id) : c === "phi" ? oPhi(id) : `tr[data-row="trip-${id}"] [data-field="event_date"]`; };
-  // Cả bảng đang hiện: ô → các số, và ô nào đang đánh dấu là chưa ghi (giá chờ "?", ô còn mở, ô "đang lưu").
+  // Cả bảng đang hiện: ô → các số; `cho`: ô đang đánh dấu là chưa ghi (giá chờ "?", ô còn mở, ô "đang lưu"); `dangLuu`: riêng dấu "đang lưu".
+  // Ô Khác hiện tổng các khoản (`tong`). Khung phụ phí còn mở thì ô của nó coi như đang chờ.
   const nhin = async () => new Map(await page.evaluate(({ neo, congDon }) => {
-    const ra = [], so = (n) => { const b = n.cloneNode(true); b.querySelectorAll(".cell-unit,.cell-error,button").forEach((x) => x.remove()); return b.innerText ?? b.textContent; };
-    for (const td of document.querySelectorAll('.trip-list td.editable[data-field="unit_price_vnd"]')) {
-      const mo = td.querySelector("input"), chu = mo ? mo.value : td.textContent;
-      ra.push([`${td.dataset.trip}:gia`, { hien: (chu.match(/\d[\d.]*/g) ?? []).map((x) => x.replaceAll(".", "")), cho: Boolean(mo) || td.matches(".price-held,.is-saving") }]);
-    }
-    if (!congDon) for (const td of document.querySelectorAll(`.trip-list td.fee.own[data-fee-type="${neo}"]`)) {
-      const mo = td.querySelector("input"), chu = mo ? mo.value : so(td);
-      ra.push([`${td.dataset.feeTarget.split(":")[1]}:phi`, { hien: (chu.match(/\d[\d.]*/g) ?? []).map((x) => x.replaceAll(".", "")), cho: Boolean(mo) || td.matches(".is-saving") }]);
+    const ra = [], so = (chu) => (chu.match(/\d[\d.]*/g) ?? []).map((x) => x.replaceAll(".", ""));
+    const chuCua = (n) => { const b = n.cloneNode(true); b.querySelectorAll(".cell-unit,.cell-error,button").forEach((x) => x.remove()); return b.textContent; };
+    const them = (td, o, doc, chuThem = {}) => {
+      const mo = td.querySelector("input"), dangLuu = td.matches(".is-saving");
+      ra.push([o, { hien: doc(mo ? mo.value : chuCua(td)), cho: Boolean(mo) || dangLuu || td.matches(".price-held"), dangLuu: dangLuu && !mo, ...chuThem }]);
+    };
+    for (const td of document.querySelectorAll('.trip-list td.editable[data-field="unit_price_vnd"]')) them(td, `${td.dataset.trip}:gia`, so);
+    const ngay = (chu) => { const m = /(\d\d)\/(\d\d)\/(\d{4})/.exec(chu); return m ? [`${m[3]}-${m[2]}-${m[1]}`] : [chu.trim()]; };
+    for (const td of document.querySelectorAll('.trip-list tr[data-row^="trip-"] [data-field="event_date"]')) them(td, `${td.closest("tr").dataset.row.slice(5)}:ngay`, ngay);
+    const khung = document.querySelector(".fee-drawer:not([hidden])");
+    for (const td of document.querySelectorAll(congDon ? ".trip-list td.fee-other[data-fee-target^='trip:']" : `.trip-list td.fee.own[data-fee-type="${neo}"]`)) {
+      them(td, `${td.dataset.feeTarget.split(":")[1]}:phi`, so, congDon ? { tong: true, ...(khung && { cho: true }) } : {});
     }
     return ra;
   }, { neo: NEO, congDon: cong }));
+  // Ô nhập còn mở và giá đang chờ, kèm ô nó thuộc về.
+  const dangMoODau = () => page.evaluate(() => [...document.querySelectorAll(".trip-list input,.fee-drawer:not([hidden]) input,.price-held")].map((n) => {
+    const khung = n.closest(".fee-drawer"), td = khung ? document.querySelector("td.fee-other.open") : n.closest("td"), dong = td?.closest("tr[data-row]")?.dataset.row ?? "";
+    const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : td?.matches(".fee") ? "phi" : "?";
+    return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent };
+  }));
   async function veThang9() {
     if (await page.locator("#thang-2026-09 .month-body").count()) return;
     const nut = page.locator('.month-chip[data-month="2026-09"]');
@@ -210,11 +228,14 @@ async function dien(page, world, chuoi, giay, vet) {
         if (v.phim) await phim(v.phim);
       }
     },
-    async xoa({ o }) {
-      if (!await bamO(o)) return;
-      giay.dinhXoa(o);
+    async xoa({ o, phim: chot = null }) {
+      const thay = await bamO(o);
+      if (!thay) return;
+      giay.dinhXoa(o, chot ? thay.get(o)?.hien ?? [] : []);
       await phim("Control+A");
       await phim("Delete");
+      if (chot) await phim(chot);
+      ghiVet("xóa", o, chot ?? "");
     },
     async dan({ tu, so }) {
       const thay = await bamO(tu);
@@ -232,22 +253,24 @@ async function dien(page, world, chuoi, giay, vet) {
       const xem = await page.evaluate(() => [...document.querySelectorAll(".paste-review .paste-list .what")].map((n) => n.innerText));
       const thayODong = (i) => soTrong(xem.find((d) => d.startsWith(`Dòng ${i + 1} `)) ?? "");
       if (!await bam(page.locator(".paste-write").first())) { hut += 1; ghiVet("hụt dán"); await phim("Escape"); return; }
-      for (const [i, x] of so.entries()) { const o = `${thuTu[thuTu.indexOf(Number(dau)) + i]}:gia`; giay.dinhGo(o, x, [...(thay.get(o)?.hien ?? []), ...thayODong(i)], { cum: true }); }
+      const cum = giay.lanDan();
+      for (const [i, x] of so.entries()) { const o = `${thuTu[thuTu.indexOf(Number(dau)) + i]}:gia`; giay.dinhGo(o, x, [...(thay.get(o)?.hien ?? []), ...thayODong(i)], { cum }); }
       ghiVet("dán", so.join(","), "từ", tu);
       await chay(50);
       await lang();
     },
     async "doi-ngay"({ dong, ngay, tra }) {
       const o = `${dong}:ngay`;
-      if (!await bamO(o)) return;
-      const cu = world.trips.find((t) => t.id === dong).event_date, [y, m, d] = ngay.split("-");
+      const thay = await bamO(o);
+      if (!thay) return;
+      const cu = thay.get(o)?.hien ?? [], [y, m, d] = ngay.split("-");
       await phim("Control+A");
       for (const chu of `${d}/${m}/${y}`) { await page.keyboard.press(chu); await chay(chuoi.nhip); }
       await phim("Enter");
-      if (!await page.locator(".move-ask").count()) { giay.dinhGo(o, ngay, [cu]); ghiVet("đổi ngày", o, ngay, "không sang tháng khác nên không hỏi"); return; }
+      if (!await page.locator(".move-ask").count()) { giay.dinhGo(o, ngay, cu); ghiVet("đổi ngày", o, ngay, "không sang tháng khác nên không hỏi"); return; }
       await chay(600); // nút Chuyển chỉ nhận bấm sau nửa giây
       if (!await bam(page.locator(tra === "chuyen" ? ".move-yes" : ".move-no").first())) { hut += 1; ghiVet("hụt", tra); await phim("Escape"); return; }
-      if (tra === "chuyen") giay.dinhGo(o, ngay, [cu], { nut: true });
+      if (tra === "chuyen") giay.dinhGo(o, ngay, cu, { nut: true });
       ghiVet("đổi ngày", o, ngay, tra);
       await chay(50);
       await lang();
@@ -281,7 +304,7 @@ async function dien(page, world, chuoi, giay, vet) {
     },
     async chen({ truoc }) {
       const cho0 = world.trips.findIndex((t) => t.id === truoc), sau = world.trips[cho0], id = 21 + world.trips.filter((t) => t.id > 20 && t.id < 30).length;
-      world.trips.splice(cho0, 0, { ...sau, id, container: `DEMU00000${id}`, event_date: world.trips[Math.max(0, cho0 - 1)].event_date, unit_price_vnd: null, amount_vnd: null, other_fee_vnd: null, fee_lines: [], is_missing_price: true });
+      world.trips.splice(cho0, 0, { ...sau, id, container: tenDong(id), event_date: world.trips[Math.max(0, cho0 - 1)].event_date, unit_price_vnd: null, amount_vnd: null, other_fee_vnd: null, fee_lines: [], is_missing_price: true });
       world.version += 1;
       ghiVet("chuyến mới", id, "trước", truoc);
     },
@@ -338,15 +361,15 @@ async function dien(page, world, chuoi, giay, vet) {
     cuoi = true;
     await LAM.tin();
   }
-  if (cho.length || await banRon()) giay.loi.push({ loai: "TREO", luat: "I4", o: null, ke: "trang không bao giờ hết việc" });
+  if (cho.length || await banRon()) giay.loi.push({ loai: "TREO", luat: "I4", o: null, so: null, ke: "trang không bao giờ hết việc" });
   await chay(1000);
   await lang();
   const cau = await cauBao(), man = await nhin();
-  const dangMo = await page.evaluate(() => [...document.querySelectorAll(".trip-list input,.fee-drawer:not([hidden]) input,.price-held")].map((n) => n.value ?? n.textContent).join(" | "));
+  const dangMo = await dangMoODau();
   // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
   const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input,.move-ask,.fee-confirm:not([hidden]),.price-panel")));
   const so = chupSo(world);
-  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau: cau.join(" "), cauChuaLuu: cau.filter((c) => /chưa (lưu|ghi)/i.test(c)).join(" "), daNoi: [...noi].join(" "), dangMo, congDon: (o) => cong && o.endsWith(":phi") });
+  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, daNoi: [...noi], dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
   return { coBao, hut, lenh };

@@ -1,19 +1,21 @@
 {
- "the": "moi-6",
- "ten": "Câu báo chưa lưu của lượt dán hay của ngày biến mất khi một giá khác lưu xong",
+ "the": "v446",
+ "ten": "Dán giá lúc còn lệnh chưa rõ kết quả: lượt dán bị trả lại, bấm Thử lại xong thì câu báo mất theo",
  "mong": [
   {
-   "loai": "BAO-ROI-MAT",
-   "o": "13:gia"
+   "loai": "MAT-IM",
+   "o": "14:gia",
+   "so": "41040000"
   }
  ],
  "vung": [
   {
    "co": [
-    "dan"
+    "dan",
+    "mat-sau"
    ],
    "loai": [
-    "BAO-ROI-MAT"
+    "MAT-IM"
    ],
    "o": [
     "gia"
@@ -21,19 +23,20 @@
   },
   {
    "co": [
-    "doi-ngay"
+    "dan",
+    "mat-truoc"
    ],
    "loai": [
-    "BAO-ROI-MAT"
+    "MAT-IM"
    ],
    "o": [
-    "ngay"
+    "gia"
    ]
   }
  ],
  "chuoi": {
   "phien": 1,
-  "hat": 2126,
+  "hat": 6021,
   "mau": {
    "cot": "khac",
    "chuyen": [
@@ -79,46 +82,25 @@
   "buoc": [
    {
     "lam": "luot",
-    "tu": "13:gia",
+    "tu": "12:gia",
     "viec": [
      {
-      "so": "41020000",
-      "o": "13:gia",
+      "so": "41010000",
+      "o": "12:gia",
       "phim": "Enter"
-     },
-     {
-      "lam": "nguoi-khac",
-      "o": "11:gia",
-      "so": "61030000"
      }
     ]
    },
    {
     "lam": "mang",
-    "viec": "xong",
-    "thu": 2
-   },
-   {
-    "lam": "dan",
-    "tu": "13:gia",
-    "so": [
-     "41050000"
-    ]
-   },
-   {
-    "lam": "mang",
-    "viec": "xong",
+    "viec": "mat-sau",
     "thu": 0
    },
    {
-    "lam": "luot",
+    "lam": "dan",
     "tu": "14:gia",
-    "viec": [
-     {
-      "so": "41090000",
-      "o": "14:gia",
-      "phim": "Enter"
-     }
+    "so": [
+     "41040000"
     ]
    }
   ]

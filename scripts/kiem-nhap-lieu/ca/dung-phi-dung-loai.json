@@ -1,43 +1,29 @@
 {
- "the": "moi-5",
- "ten": "Đang chuyển ngày mà đổi tiếp ngày khác ở đúng ô đó: ô bị khóa, lần đổi sau bị bỏ, màn không nói",
- "mong": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "16:ngay"
-  }
- ],
- "vung": [
-  {
-   "co": [
-    "doi-ngay-lai"
-   ],
-   "loai": [
-    "MAT-IM",
-    "SO-CU-DE-MOI"
-   ],
-   "o": [
-    "ngay"
-   ]
-  }
- ],
+ "the": null,
+ "ten": "Gõ phụ phí liền ba chuyến ở cột Neo: đúng loại phí, đúng từng chữ số",
+ "mong": [],
+ "vung": [],
  "chuoi": {
   "phien": 1,
-  "hat": 3045,
+  "hat": null,
   "mau": {
-   "cot": "khac",
+   "cot": "rieng",
    "chuyen": [
     {
      "id": 11,
      "ngay": "2026-09-15",
      "gia": "50000000",
-     "phi": []
+     "phi": [
+      "250000"
+     ]
     },
     {
      "id": 12,
      "ngay": "2026-09-16",
      "gia": "50000000",
-     "phi": []
+     "phi": [
+      "250000"
+     ]
     },
     {
      "id": 13,
@@ -68,16 +54,30 @@
   "nhip": 60,
   "buoc": [
    {
-    "lam": "doi-ngay",
-    "dong": 16,
-    "ngay": "2026-08-20",
-    "tra": "chuyen"
+    "lam": "luot",
+    "tu": "11:phi",
+    "viec": [
+     {
+      "so": "301000",
+      "o": "11:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "302000",
+      "o": "12:phi",
+      "phim": "Enter"
+     },
+     {
+      "so": "303000",
+      "o": "13:phi",
+      "phim": "Enter"
+     }
+    ]
    },
    {
-    "lam": "doi-ngay",
-    "dong": 16,
-    "ngay": "2026-08-21",
-    "tra": "chuyen"
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
    }
   ]
  }

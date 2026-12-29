@@ -9,7 +9,8 @@
 // Bước:
 //   luot         bấm ô `tu` rồi gõ liền không nhìn màn; `viec` là các số { so, o, phim } xen với bước mạng, người khác, chờ.
 //                phim null: gõ xong không nhấn gì, cú bấm chuột của bước sau mới rời ô
-//   xoa          bấm ô, chọn cả, Delete (chưa rời ô)         dan        dán `so` từ ô `tu` trở xuống rồi bấm Ghi
+//   xoa          bấm ô, chọn cả, Delete; `phim` Enter là chốt xóa, không có thì chưa rời ô
+//   dan        dán `so` từ ô `tu` trở xuống rồi bấm Ghi
 //   doi-ngay     đổi ngày, trả lời câu hỏi chuyển tháng      hoan-tac   bấm Hoàn tác của dòng mờ
 //   esc          nhấn Esc                                     nguoi-khac người khác ghi `so` vào `o`
 //   chen         chuyến mới xuất hiện trước chuyến `truoc`   tin        trang nhận tin có thay đổi và tự đọc lại sổ
@@ -90,7 +91,7 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
       const o = `${DONG[tu]}:gia`;
       buoc.push({ lam: "luot", tu: o, viec: [{ so: gia(), o, phim: "Enter" }] }, ...chungQuanh(), { lam: "luot", tu: o, viec: [{ so: gia(), o, phim: "Enter" }] });
     }
-    if (k === "xoa-phi") buoc.push({ lam: "xoa", o: `${chon([11, 12])}:phi` }, luot("gia", tu, dem));
+    if (k === "xoa-phi") buoc.push({ lam: "xoa", o: `${chon([11, 12])}:phi`, ...(r() < 0.4 && { phim: "Enter" }) }, luot("gia", tu, dem));
     if (k === "dan") {
       const so = Array.from({ length: Math.min(dem + 1, DONG.length - tu) }, gia);
       buoc.push({ lam: "dan", tu: `${DONG[tu]}:gia`, so });
@@ -98,7 +99,10 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
     }
     if (k === "doi-ngay") buoc.push({ lam: "doi-ngay", dong: 16, ngay: `2026-08-${20 + i}`, tra: r() < 0.75 ? "chuyen" : "giu" }, ...chungQuanh(), luot("gia", Math.min(tu, 2), dem));
     if (k === "hoan-tac") buoc.push({ lam: "hoan-tac", thu: 0 });
-    if (k === "esc") buoc.push({ lam: "esc" });
+    if (k === "esc") {   // phần lớn là bỏ một số đang gõ dở
+      if (r() < 0.7) { const go = luot("gia", tu, 1); go.viec = [{ ...go.viec[0], phim: null }]; buoc.push(go); }
+      buoc.push({ lam: "esc" });
+    }
     buoc.push(...chungQuanh());
   }
   return { phien: PHIEN, hat, mau: mauSo(cot), nhip: chon([20, 60, 60, 120]), buoc };
@@ -131,19 +135,20 @@ function* nhoHon(chuoi) {
   if (chuoi.nhip !== 60) yield { ...chuoi, nhip: 60 };
 }
 
-/** Bỏ dần tới khi không bỏ thêm được gì mà `conLoi(chuỗi)` vẫn đúng. Trả { chuoi, lan }: số lần đã thử. */
-async function rutGon(chuoi, conLoi, tran = 400) {
+/** Bỏ dần tới khi không bỏ thêm được gì mà `conLoi(chuỗi)` vẫn đúng. Trả { chuoi, lan, het }: số lần đã thử, và đã rút tới cùng hay
+ * phải dừng vì hết lượt (`tran`) hay hết giờ (`han`, mốc Date.now()). */
+async function rutGon(chuoi, conLoi, { tran = 400, han = Infinity } = {}) {
   let lan = 0, tot = chuoi, tiep = true;
   while (tiep) {
     tiep = false;
     for (const nho of nhoHon(tot)) {
       if (!nho.buoc.length) continue;
-      if (lan >= tran) return { chuoi: tot, lan };
+      if (lan >= tran || Date.now() > han) return { chuoi: tot, lan, het: false };
       lan += 1;
       if (await conLoi(nho)) { tot = nho; tiep = true; break; }
     }
   }
-  return { chuoi: tot, lan };
+  return { chuoi: tot, lan, het: true };
 }
 
 // ---- Bỏ đúng một thứ ----
@@ -195,7 +200,7 @@ function ke(b) {
   if (!b.lam) return `gõ ${tien(b.so)} (giấy: ${b.o})${b.giua ? `, sau ${b.giua.sau} chữ số thì ${ke(b.giua)}` : ""}, ${b.phim ? `nhấn ${b.phim}` : "để đó, chưa nhấn gì"}`;
   switch (b.lam) {
     case "luot": return `bấm ô ${b.tu}, rồi không nhìn màn: ${b.viec.map(ke).join("; ")}`;
-    case "xoa": return `bấm ô ${b.o}, xóa trắng, chưa rời ô`;
+    case "xoa": return `bấm ô ${b.o}, xóa trắng, ${b.phim ? `nhấn ${b.phim}` : "chưa rời ô"}`;
     case "dan": return `dán ${b.so.map(tien).join(", ")} từ ô ${b.tu} xuống, bấm Ghi`;
     case "doi-ngay": return `đổi ngày chuyến ${b.dong} thành ${b.ngay}, chọn ${b.tra === "chuyen" ? "Chuyển" : "Giữ ngày cũ"}`;
     case "hoan-tac": return `bấm Hoàn tác thứ ${b.thu + 1}`;
