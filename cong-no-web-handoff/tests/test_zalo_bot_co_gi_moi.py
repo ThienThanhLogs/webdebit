@@ -107,6 +107,14 @@ class NoteTests(unittest.TestCase):
             with self.subTest(days=days):
                 self.assertEqual(len(self.channel.notes), sent)
 
+    def test_waits_while_the_bot_asks_which_book(self):
+        channel, real = self.start(), brain.chon_danh_sach.offer
+        with mock.patch.object(brain.chon_danh_sach, "offer", lambda *args, **options: (real(*args, **options)[0], "hoi")):
+            self.ask(AN)                                          # danh sách sổ đánh số: bản tin không được chen trước câu chọn
+        self.assertEqual(channel.texts, [(AN, "Còn nợ.")])
+        self.ask(AN)
+        self.assertEqual(channel.notes, [AN])
+
     def test_not_after_a_failed_answer_nor_a_fixed_reply(self):
         for outcome in ("not_sure", "error", "over_budget"):
             self.start(outcome=outcome)

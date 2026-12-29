@@ -60,7 +60,7 @@ Chưa có ảnh: khách trả dư, container, phiếu thu, so sánh hai khách.
 
 Quyết định: `WECHAT-BOT-01` mục 11. Code: `tools/zalo_bot/co_gi_moi.py`; chữ: `tools/zalo_bot/co-gi-moi.txt`.
 
-1. Bot trả lời xong một câu trong chat riêng WeChat thì gửi thêm bản tin nếu người đó chưa nhận. Câu trả lời hỏng, chưa chắc hay câu cố định thì chưa gửi, để câu sau.
+1. Bot trả lời xong một câu trong chat riêng WeChat thì gửi thêm bản tin nếu người đó chưa nhận. Câu trả lời hỏng, chưa chắc, câu cố định, hay danh sách sổ đánh số chờ người hỏi chọn thì chưa gửi, để câu sau.
 2. File chữ gửi nguyên văn, WeChat không có chữ đậm. Dòng hai là ngày `dd/mm/yyyy`, cũng là mã của bản tin: sửa lỗi chính tả mà giữ ngày thì không ai nhận lại. Ngày chưa tới hay đã quá 30 ngày thì không gửi.
 3. Ai đã nhận ghi ở `<state_dir>/co-gi-moi.json`, nên bot chạy lại (mỗi lần lên bản mới) không gửi lại.
 4. Kênh báo chắc chắn chưa gửi (`refused`, `no_thread`, `session_expired`, `ilink_error`) thì gửi lại sau câu trả lời kế tiếp. Quá giờ hay đứt mạng thì coi như đã nhận, để không gửi hai lần.

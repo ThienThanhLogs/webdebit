@@ -3161,16 +3161,26 @@ const SoKhachV7PhiModel = (() => {
    * `keep`: cột người dùng vừa thêm, còn trống vẫn hiện (COT-PHI-CANH-KHAC-01), không tính là cột trống đang ẩn.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes] @param {Set<number>} [keep]
    */
-  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set()) {
+  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set(), pending = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
     const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
+    // Giữ cột chờ duyệt trong tháng cũ, không đổi cấu hình sổ hoặc cộng tiền.
+    const extra = new Set();
+    for (const ask of pending) {
+      for (const part of [...(ask.pending_fees ?? []), ...(ask.comparison ?? []).filter(p => p.delta !== "0")]) {
+        const id = Number(part.fee_type_id);
+        if (!id || part.name === 'Khác') continue;
+        usedTypes.add(id);
+        if (!ids.includes(id)) extra.add(id);
+      }
+    }
     const rare = feeTypes.filter(paidOcean).map(type => Number(type.id));
     const used = ids.filter(id => usedTypes.has(id) || keep.has(id) || (oceanId && open && bookFeeIds.includes(id) && !rare.includes(id)));
     const feeShowAll = showAll ?? (open && !oceanId);
-    const shownFeeIds = feeShowAll ? ids : used;
+    const shownFeeIds = [...(feeShowAll ? ids : used), ...extra];
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,
       shownCols: oceanId && shownFeeIds.includes(oceanId) ? [oceanId, 'customs', 'domestic', ...shownFeeIds.filter(id => id !== oceanId)] : shownFeeIds };
   }
@@ -3192,7 +3202,7 @@ const SoKhachV7PhiModel = (() => {
     const amount = text([...rows.map(row => whole(row.amount_vnd ?? row.current?.counted_vnd ?? row.source_total_vnd)), ...vat]), charges = text([whole(view.chargesVnd)]);
     const price = [text(rows.map(row => whole(row.unit_price_vnd ?? row.current?.unit_price_vnd ?? row.display?.unit_price))), ...(view.waiting ?? []).map(value => `${M.formatVnd(BigInt(value))} ?`)];
     return { price: price.reduce((long, one) => (one.length > long.length ? one : long)),
-      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)]))),
+      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null))),
       other: text(cells.map(cell => cell.otherVnd)), vat: text(vat), amount: charges.length > amount.length ? charges : amount };
   }
 
@@ -4314,7 +4324,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history note ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee ps', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee formula month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
@@ -8002,6 +8012,89 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
     confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
   });
+};
+
+// Khoản ngoài bảng tổng hợp không đi qua lệnh tách PS. Mỗi lần chỉ trả lời một ô nguồn.
+window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
+  'use strict';
+  const { api, customerId, escape, showNotice, snapshot } = ctx;
+  const first = items[0], info = ctx.feeTarget(first.target_kind + ':' + first.target_id);
+  if (!info) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ps-hint-detail';
+  const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+  const types = (feeTypes ?? []).filter(t => t.active && (!t.system_key || t.system_key === 'other') && t.sign !== 'negative');
+  const options = types.map(t => `<option value="${Number(t.id)}">${escape(t.name)}</option>`).join('');
+  const trip = [first.book, first.container, info.date, info.row.current?.booking ?? info.row.booking].filter(Boolean).join(' · ');
+  const existing = info.lines.map(l => ctx.feeTypeName(l.fee_type_id) + ' ' + CongNoFormat.full(l.amount_vnd)).join(', ');
+  const sections = items.map((h, i) => {
+    const part = h.pending_fees[0];
+    const reason = info.blocked ||
+      (!/^[1-9]\d*$/.test(part.amount) ? 'Cần sửa số tiền trên sheet trước khi tính khách.' : '');
+    return `<section data-index="${i}"><b>${escape(h.source)}</b>
+      <p>${escape([h.date, h.booking, part.amount == null ? 'Chưa rõ số tiền' : CongNoFormat.full(part.amount)].filter(Boolean).join(' · '))}</p>
+      <p class="muted">${escape(h.reasons.join(' · '))}</p>
+      ${reason ? `<p>${escape(reason)}</p>` : ''}
+      ${h.ambiguous ? '<p role="note">Có nhiều dòng cùng ngày, container và cột phí trong tab này. Kiểm tra lại sheet trước khi duyệt để tránh tính trùng.</p>' : ''}
+      ${verify && !h.ambiguous ? '<label><input type="checkbox"> Xác nhận đúng chuyến này</label>' : ''}
+      <fieldset ${verify || h.ambiguous ? 'disabled' : ''}>
+      ${part.fee_type_id || reason ? '' : `<label>Loại phí ghi sổ <select><option value="">Chọn loại phí</option>${options}</select></label>`}
+      <div class="ps-pop-actions"><button class="btn" data-choice="waive">Không tính</button>
+      <button class="btn primary" data-choice="bill" ${reason || !part.fee_type_id ? 'disabled' : ''}>Tính khách</button></div>
+      </fieldset></section>`;
+  });
+  dialog.innerHTML = `<strong>${label} · ${escape(first.pending_fees[0].name)}</strong><p>Sổ · ${escape(trip)}</p>
+    ${existing ? `<p>Đã ghi trên chuyến · ${escape(existing)}</p>` : ''}
+    ${sections.join('')}<p role="alert"></p><button class="btn" data-close>Đóng</button>`;
+  const cell = opener.closest('td');
+  if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
+    dialog.querySelector('[data-close]').insertAdjacentHTML('beforebegin', '<button class="btn" data-edit>Mở ô nhập phí</button> ');
+  }
+  const alert = dialog.querySelector('[role="alert"]');
+  let busy = false;
+  dialog.oncancel = e => { if (busy) e.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  dialog.onchange = e => {
+    const section = e.target.closest('section');
+    if (e.target.matches('input')) section.querySelector('fieldset').disabled = !e.target.checked;
+    if (e.target.matches('select')) section.querySelector('[data-choice="bill"]').disabled = !e.target.value;
+  };
+  dialog.onclick = api.tracked(async e => {
+    const button = e.target.closest('button');
+    if (!button || busy || button.disabled) return;
+    if (button.hasAttribute('data-edit')) { dialog.close(); if (cell.isConnected) cell.click(); return; }
+    if (button.hasAttribute('data-close')) { dialog.close(); return; }
+    const section = button.closest('section'), h = items[Number(section.dataset.index)];
+    const confirmed = !!section.querySelector('input')?.checked;
+    if (verify && !confirmed) return;
+    if (!opener.isConnected || ctx.snapshot.version !== snapshot.version || api.notReady()) {
+      alert.textContent = api.notReady() || 'Sổ đã đổi. Đóng và mở lại ô phí.'; return;
+    }
+    const decision = button.dataset.choice, part = h.pending_fees[0];
+    const fee = decision === 'bill' ? part.fee_type_id || Number(section.querySelector('select')?.value) : null;
+    const total = h.recount ? `\nThành tiền trước VAT sẽ tính lại từ ${CongNoFormat.full(h.recount.before)} thành ${CongNoFormat.full(h.recount.after)} (đơn giá + tất cả phụ phí).` : '';
+    if (decision === 'bill' && (!fee || !window.confirm(`Ghi phí ${CongNoFormat.full(part.amount)} · ${ctx.feeTypeName(fee)} cho ${trip}?\n${h.source}${total}`))) return;
+    busy = true;
+    dialog.querySelectorAll('fieldset').forEach(el => { el.disabled = true; });
+    dialog.querySelectorAll('input').forEach(el => { el.disabled = true; });
+    alert.textContent = 'Đang lưu…';
+    let saved = false;
+    try {
+      const response = await fetch('/api/v7/ps/decision', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({customer_id: customerId, expected_version: snapshot.version, decision, confirmed,
+          source_id: h.source_id, recount: h.recount ?? null, target_kind: h.target_kind, target_id: h.target_id, fee_type_id: fee}) });
+      const result = await response.json();
+      if (!response.ok) { alert.textContent = result.message || 'Chưa lưu. Tải lại sổ để kiểm tra.'; return; }
+      saved = true;
+      await api.read();
+      dialog.close();
+      showNotice(fee ? 'Đã tính khách ' + CongNoFormat.full(part.amount) + '.' : 'Đã chọn Không tính. Công nợ giữ nguyên.');
+    } catch {
+      alert.textContent = (saved ? 'Đã lưu.' : 'Chưa rõ kết quả.') + ' Tải lại sổ để kiểm tra.';
+    } finally { busy = false; }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -14260,7 +14353,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     AMBIGUOUS: 'Container khớp nhiều chuyến nên máy không biết chuyến nào: phân loại tay ở đúng chuyến.',
     FEE_TYPE_MISSING: 'Thêm loại đó trong Cài đặt phụ phí.',
   };
-  const groupKey = item => `${item.status}|${item.message}`;
+  const groupKey = item => `${item.status}|${item.message}|${JSON.stringify(item.pending_fees ?? [])}`;
   function months(items) {
     const keys = [...new Set(items.map(item => monthKey(item.month)).filter(Boolean))].sort();
     return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
@@ -14308,12 +14401,30 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // hộp trả lời; note là câu cho khung chi tiết trên điện thoại; todo là chữ trên nhãn việc cạnh Thành tiền (Đối soát, điện thoại), phần
   // trước dấu phẩy đứng một mình vẫn đủ nghĩa. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
   // Khoản chưa vào nợ ghi "chưa tính" và số trơn, dấu + chỉ đứng sau chữ "lệch" (soát UX 17/12/2026 mục 2).
+  function separateRows(item) {
+    const rows = [];
+    if (item.outside_vnd != null) rows.push(['Khoản khác trên sổ', vnd(big(item.outside_vnd)) + ' đ']);
+    if (item.discount_vnd != null) rows.push(['Giảm trừ riêng', vnd(big(item.discount_vnd)) + ' đ']);
+    return rows;
+  }
   function explain(item) {
+    const changes = item.comparison?.filter(p => p.delta !== '0') ?? [];
+    if (changes.length) {
+      const rows = changes.flatMap(part => [
+        [part.name + ' · Sheet', vnd(big(part.sheet)) + ' đ'],
+        [part.name + ' · Sổ khách', vnd(big(part.web)) + ' đ'],
+        [big(part.delta) > 0n ? 'Sổ thấp hơn' : 'Sổ cao hơn', strong(vnd(big(part.delta) < 0n ? -big(part.delta) : big(part.delta)) + ' đ'), 'ps-diff'],
+      ]);
+      const names = changes.map(p => p.name).join(', ');
+      return { short: 'Lệch ' + names, todo: 'lệch ' + names, sub: item.message, sum: vnd(big(item.ps_total)),
+        tip: item.message, title: 'Đối chiếu từng loại phí', rows: [...rows, ...separateRows(item)],
+        note: item.message, no: 'Giữ như sổ', fee: 'Xem phụ phí…' };
+    }
     const ps = big(item.ps_total), web = big(item.web_total) ?? 0n;
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
       case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', todo: 'phí chưa tính', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
-        title: 'Phụ phí chưa tính khách', rows: [['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
+        title: 'Phụ phí chưa tính khách', rows: [...(item.pending_fees ?? []).map(part => [escape(part.name), strong(`${vnd(big(part.amount))} đ`)]), ['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...separateRows(item), ...afterRow(item, 'Thành tiền nếu tính')],
         note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
       case 'TOTAL_DIFF': {
         if (ps === null) return null;
@@ -14353,7 +14464,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   let listOpen = false;
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
-  const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
+  let opener = null;
+  const markOf = key => opener?.isConnected && opener.dataset.psRow === key ? opener : key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
   const ASKS = '.ps-mark';
   function decorateAsks(review) {
     const groups = new Map();
@@ -14370,16 +14482,32 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     for (const [key, items] of byRow) {
       const row = root.querySelector(`[data-row="${CSS.escape(key)}"]`);
       // Tháng khác: hiện khi xem tháng đó. Chuyến chưa xác nhận không có ô Khác bấm được thì dùng ô phí cuối.
-      const cell = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
-      if (!cell) continue;
+      const fallback = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
+      if (!fallback) continue;
+      const parts = items.find(item => item.status === 'WEB_NO_FEE')?.pending_fees ?? [];
+      const amounts = new Map();
+      for (const part of parts) {
+        const target = row.querySelector(`td.fee[data-fee-type="${Number(part.fee_type_id)}"]`) ?? fallback;
+        amounts.set(target, (amounts.get(target) ?? 0n) + big(part.amount));
+      }
+      for (const part of items.flatMap(item => item.comparison ?? [])) {
+        if (part.delta === '0') continue;
+        const target = row.querySelector('td.fee[data-fee-type="' + Number(part.fee_type_id) + '"]') ?? fallback;
+        amounts.set(target, null);
+      }
+      if (!amounts.size) amounts.set(fallback, null);
+      for (const [cell, amount] of amounts) markCell(cell, amount, items, key);
+    }
+  }
+  function markCell(cell, amount, items, key) {
       const views = items.map(explain);
       const tip = views.length > 1 ? `${views.length} câu: ${views.map(view => lower(view.short)).join(', ')}` : views[0].tip;
       if (!cell.textContent) cell.insertAdjacentHTML('beforeend', `<span class="fee-dash" aria-hidden="true">${CongNoFormat.BLANK}</span>`);
       // Sổ chưa có số nào mà bảng chi phí có đúng một khoản: hiện luôn số đó, mờ, thay dấu "—". Vẫn là .fee-dash nên không lẫn vào số
       // chép ra, bản điện thoại hay dòng Cộng.
       const dash = cell.querySelector('.fee-dash');
-      if (dash && items.length === 1 && items[0].status === 'WEB_NO_FEE') {
-        dash.textContent = views[0].sum;
+      if (dash && (amount !== null || (items.length === 1 && items[0].status === 'WEB_NO_FEE'))) {
+        dash.textContent = amount === null ? views[0].sum : vnd(amount);
         dash.classList.add('ps-suggest');
       }
       cell.removeAttribute('title');   // chữ "Phụ phí khác (n khoản)" của ô sẽ hiện chồng lên chú thích của dấu
@@ -14389,7 +14517,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         + `data-why="${escape([...new Set(views.map(view => view.todo))].join(' · '))}" data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK || items[0].status === 'TYPED_CONFLICT' ? '' : views[0].sum)}" `
         + `data-sub="${escape(views.length > 1 ? tip : ['TOTAL_DIFF', 'TYPED_CONFLICT'].includes(items[0].status) ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
-    }
   }
   // Khoản đã trả lời "Không tính": ô Khác còn trống thì ghi "không tính", để phân biệt với chuyến không có khoản nào.
   function markWaived(waived) {
@@ -14458,7 +14585,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     psPlace();
   }
-  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button.dataset.psRow === openKey)));
+  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button === markOf(openKey))));
   // Lõi gọi lại sau khi vẽ xong: bề ngang cột chỉ có từ lúc đó.
   function psPlace() {
     if (!openKey) return;
@@ -14473,7 +14600,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (over > 0) box.scrollLeft += over;
   }
   // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.
-  function openPop(key) {
+  function openPop(key, button = null) {
+    opener = button;
     openKey = key;
     uncover(markOf(key));
     renderPop();
@@ -14533,7 +14661,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (mark && root.contains(mark)) {
       event.stopPropagation();
       event.preventDefault();
-      if (openKey === mark.dataset.psRow) closePop(); else openPop(mark.dataset.psRow);
+      if (mark === markOf(openKey)) closePop(); else openPop(mark.dataset.psRow, mark);
       return;
     }
     if (openKey && !inside('.ps-pop')) closePop(document.activeElement === document.body);
@@ -14581,6 +14709,63 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const other = row.querySelector('td.fee-other');
     if (other) other.innerHTML = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span><small>${cells.otherCount} khoản</small>` : '';
   }
+  // Link từ bảng đối soát chỉ mang tọa độ. Kiểm lại chuyến đích khi lấy số từ máy chủ.
+  const opened = new URLSearchParams(location.search);
+  const sourceKey = /^(\d{4}-\d{2})\/([1-9]\d{0,6})$/.exec(opened.get('psSource') ?? '');
+  const sourceTrip = opened.get('chuyen');
+  let sourceRead;
+  function showSource(bar) {
+    if (!sourceKey || !sourceTrip || !/^g?\d+$/.test(sourceTrip)) return;
+    const [, month, num] = sourceKey;
+    const key = sourceTrip.startsWith('g') ? 'legacy-' + sourceTrip.slice(1) : 'trip-' + sourceTrip;
+    const row = root.querySelector('[data-row="' + key + '"]');
+    if (!row) return;
+    sourceRead ??= fetch('/api/v7/ps/audit?month=' + month, { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null).catch(() => null);
+    sourceRead.then(d => {
+      if (!bar.isConnected || !row.isConnected || root.querySelector('.ps-origin-note')) return;
+      const r = d?.rows?.find(x => x.num === Number(num));
+      const found = r && (r.candidates ?? [r]).find(x => x.customer === customerId &&
+        (x.kind === 'legacy' ? 'g' : '') + x.target === sourceTrip);
+      const block = document.createElement('div');
+      block.className = 'price-panel ps-origin-note';
+      block.setAttribute('role', 'status');
+      block.textContent = !found || d.stale || d.error || d.unavailable ? 'Cần tải lại đối soát để kiểm tra nguồn phí.' :
+        [r.candidates ? 'Chuyến gợi ý, chưa gán phí' : 'Chỉ đối chiếu, chưa ghi thêm phí', r.container, d.tab,
+          ...r.parts.map(p => p.col + r.num + ' ' + p.name + ' ' + (p.amount == null ? 'cần kiểm tra' : CongNoFormat.full(p.amount)) +
+            (p.unverified ? ' (chưa xác nhận)' : '')), ...(found.reasons ?? [])].join(' · ');
+      bar.insertAdjacentElement('afterend', block);
+    });
+  }
+  function markHints(hints) {
+    const groups = new Map();
+    for (const hint of hints) {
+      const row = root.querySelector(`[data-row="${CSS.escape(rowKey(hint))}"]`);
+      const part = hint.pending_fees[0];
+      const cell = row?.querySelector(part.fee_type_id ? `td.fee[data-fee-type="${Number(part.fee_type_id)}"]`
+        : `td[data-ps-col="${CSS.escape(part.name)}"]`);
+      if (!cell) continue;
+      if (!groups.has(cell)) groups.set(cell, []);
+      groups.get(cell).push(hint);
+    }
+    for (const [cell, items] of groups) {
+      const part = items[0].pending_fees[0], verify = items.length > 1 || items[0].verify;
+      const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+      const detail = items.map(h => [h.source, h.pending_fees[0].amount == null ? 'Chưa rõ số tiền' :
+        CongNoFormat.full(h.pending_fees[0].amount), ...h.reasons].join(' · ')).join('\n');
+      const button = document.createElement('button');
+      const occupied = cell.querySelector('.ps-mark') || cell.textContent.trim() && !cell.querySelector('.fee-dash');
+      button.type = 'button'; button.className = 'fee-dash ps-hint' + (verify ? ' verify' : '') + (occupied ? ' corner' : '');
+      button.textContent = occupied ? '?' : items.length > 1 ? items.length + ' nguồn' :
+        part.amount == null ? '?' : vnd(BigInt(part.amount));
+      button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
+      button.onclick = event => {
+        event.stopPropagation();
+        window.SoKhachV7HintDialog(ctx, items, verify, button, ctx.feeTypes);
+      };
+      cell.append(button);
+    }
+  }
   function psAfterRender(data, active) {
     const ps = active ? data.ps_fees ?? {} : {};
     const ready = ps.ready ?? [];
@@ -14597,9 +14782,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // SO-GON-04 (L7): nút việc chờ nằm ở dải ngay dưới đầu sổ, cùng các nút ghi từ Sheet.
     const bar = root.querySelector('.book-bar');
     if (!bar) return;
+    if (active) showSource(bar);
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);
+    if (ps.hints_unavailable) bar.insertAdjacentHTML('afterend', '<div class="price-panel">Chưa tải đủ phụ phí bổ sung. Kiểm tra lại nguồn.</div>');
+    if (psView !== 'confirm') markHints(ps.hints ?? []);
     let anchor = bar;
     while (anchor.nextElementSibling?.matches('.price-panel')) anchor = anchor.nextElementSibling;
     const placed = review.filter(item => item.target_kind).length;
@@ -15673,6 +15861,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const own = ctx.shownCols.map(col => {
       if (col === 'customs') return customsCell(parts.customs);
       if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
+      if (String(col).startsWith('ps:')) return `<td class="num fee" data-ps-col="${escape(String(col).slice(3))}"></td>`;
       const value = cells.own[ctx.shownFeeIds.indexOf(col)];
       const ask = col === ctx.oceanId && lacksOcean(trip, editable);
       return ownCell(col, feeTypeName(col), value, editable, `${col === ctx.oceanId ? ' price-cut' : ''}${ask ? ' fee-ask' : ''}`, ask ? ', chưa nhập' : '');
@@ -16164,7 +16353,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (lacksOcean(data, trip)) add(trip.month, `trip-${trip.id}`, 'chuyến thiếu cước tàu');
     }
     const monthOf = (kind, id) => (kind === 'legacy' ? data.legacy_rows ?? [] : trips).find(row => String(row.id) === String(id))?.month;
-    for (const item of data.ps_fees?.review ?? []) {
+    for (const item of [...(data.ps_fees?.review ?? []), ...(data.ps_fees?.hints ?? [])]) {
       if (item.target_kind) add(monthOf(item.target_kind, item.target_id), `${item.target_kind}-${item.target_id}`, 'chuyến có phí cần xem');
     }
     const sheet = data.sheet_sync?.items ?? [];
@@ -16355,7 +16544,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const feeTotals = model.feeColumnTotals(counted.map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
     const partTotals = ctx.oceanId ? model.pricePartTotals(counted, ctx.oceanId) : null;
-    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
+    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : (feeTotals.own[ctx.shownFeeIds.indexOf(col)] ?? null)), feeTotals.otherVnd]
       .map((value, index) => num(value === null ? '' : model.formatVnd(value), ctx.oceanId && ctx.shownCols[index] === ctx.oceanId ? 'fee price-cut' : 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
@@ -17937,7 +18126,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part && model.PART_TITLES[col] ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -18055,7 +18244,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // tải lại thì về mặc định; không nhớ theo trình duyệt để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
-    const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
+    const columnName = col => String(col).startsWith('ps:') ? String(col).slice(3) : model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     const keptFeeIds = new Set();   // cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
@@ -18172,9 +18361,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
+      const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
+      const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
+        if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
       };
       const cols = pickCols(feeOverride);

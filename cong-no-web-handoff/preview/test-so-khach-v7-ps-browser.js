@@ -364,3 +364,94 @@ test('AUDIT-UX-1217: điện thoại, cont cần xem nằm ở hai tháng: bấm
     keepable: true, source_fingerprint: print.repeat(64), message: 'PS đánh dấu Health cert — nhập giá tay' });
   world.psFees = { ...world.psFees, ready: [], ready_count: 0, review_count: 2, review: [ask('DEMU1234567', 11, '2026-09', 'e'), ask('DEMU1000012', 12, '2026-08', 'd')] };
 }));
+
+test('phí chờ duyệt tách theo cột, không cộng vào tiền đã thu', async () => withPage(async ({ page }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  await row.locator('.ps-mark').first().waitFor();
+  assert.equal(await row.locator('td[data-fee-type="1"] .ps-suggest').innerText(), '1.500.000');
+  assert.equal(await row.locator('td[data-fee-type="2"] .ps-suggest').innerText(), '450.000');
+  assert.equal(await row.locator('.fee-other .ps-mark').count(), 0);
+  await row.locator('td[data-fee-type="2"] .ps-mark').click();
+  assert.match(await page.locator('.ps-pop').innerText(), /Neo\s*1\.500\.000 đ\s*Điện\s*450\.000 đ/);
+  assert.doesNotMatch(await page.locator('.ledger tr.subtotal').first().innerText(), /1\.950\.000/);
+}, world => {
+  world.feeColumns = [1];   // Điện chưa có trong cấu hình sổ.
+  world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
+    item({ container: 'ABCU1000099', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09', status: 'WEB_NO_FEE', keepable: true,
+      pending_fees: [{ name: 'Neo', fee_type_id: 1, amount: '1500000' }, { name: 'Điện', fee_type_id: 2, amount: '450000' }],
+      ps_total: '1950000', source_fingerprint: 'f'.repeat(64), message: 'PS ghi 1.950.000 đ phụ phí, sổ khách chưa thu' })] };
+}));
+
+test('xem nguồn ngoài bảng tổng ở đúng chuyến, không ghi sổ', async () => withPage(async ({ page, world }) => {
+  await page.route('**/api/v7/ps/audit?*', route => route.fulfill({ json: { tab: 'Tab thử', rows: [
+    { num: 9, customer: 1, target: 11, kind: 'trip', container: 'DEMU1234567', parts: [{ name: 'Rệp', col: 'Z', amount: '123000' }] }] } }));
+  await page.goto(new URL('/so-khach-v7-live.html?customer=1&month=2026-09&chuyen=11&psSource=2026-09%2F9', page.url()).href);
+  assert.match(await page.locator('.ps-origin-note').innerText({ timeout: 8000 }), /Z9 Rệp 123\.000/);
+  assert.deepEqual(posts(world), []);
+}));
+
+test('đối chiếu Neo riêng, giữ giảm trừ và số trên sổ', async () => withPage(async ({ page, world }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  const cell = row.locator('td[data-fee-type="1"]');
+  await cell.locator('.ps-mark').click({ timeout: 8000 });
+  assert.match(await cell.innerText(), /1\.000\.000/);
+  assert.match(await row.innerText(), /50\.700\.000/);
+  const text = await page.locator('.ps-pop').innerText();
+  assert.match(text, /Neo · Sheet\s*1\.500\.000 đ/);
+  assert.match(text, /Sổ thấp hơn\s*500\.000 đ/);
+  assert.match(text, /Giảm trừ riêng\s*−300\.000 đ/);
+  assert.equal(await row.locator('.fee-other .ps-mark').count(), 0);
+  assert.equal(posts(world).length, 0);
+}, world => {
+  world.feeColumns = [1];
+  world.trips[0].fee_lines = [{ id: 600, fee_type_id: 1, amount_vnd: '1000000', note: null },
+    { id: 601, fee_type_id: 8, amount_vnd: '-300000', note: 'giữ' }];
+  Object.assign(world.trips[0], { other_fee_vnd: '700000', amount_vnd: '50700000' });
+  world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
+    item({ container: 'DEMU1234567', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09',
+      status: 'TOTAL_DIFF', keepable: true, ps_total: '1500000', web_total: '1000000', discount_vnd: '-300000',
+      comparison: [{ name: 'Neo', fee_type_id: 1, sheet: '1500000', web: '1000000', delta: '500000' }],
+      source_fingerprint: 'd'.repeat(64), message: 'Lệch Neo' })] };
+}));
+
+test('nguồn bổ sung hiện ngay theo cột và không ghi sổ', async () => withPage(async ({ page, world }) => {
+  const row = page.locator('[data-row="trip-11"]');
+  await row.locator('.ps-hint.verify').click({timeout:5000});
+  assert.match(await page.locator('.ps-hint-detail').innerText(), /Cần xác minh.*RỆP/);
+  await page.keyboard.press('Escape');
+  assert.match(await row.locator('td[data-fee-type="1"] .ps-hint').innerText(), /123.000/);
+  assert.equal(posts(world).length, 0);
+}, world => {
+  setup(world);
+  world.psFees.hints = [1, null].map(id => ({target_kind:'trip', target_id:11, month:'2026-09', verify:!id,
+    source:'T9 · Z11', container:'TEST', reasons:[], pending_fees:[{fee_type_id:id,name:id?'Neo':'RỆP',amount:'123000'}]}));
+}));
+
+for (const decision of ['bill','waive']) test('duyệt ô nguồn riêng sau xác minh ' + decision, async () => withPage(async ({ page }) => {
+  const calls = [];
+  await page.route('**/api/v7/ps/decision', route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({json:{version:4}});
+  });
+  await page.locator('[data-row="trip-11"] .ps-hint').click({timeout:6000});
+  const dlg = page.locator('.ps-hint-detail');
+  const bill = dlg.locator('[data-choice="bill"]'), waive = dlg.locator('[data-choice="waive"]');
+  assert.ok(await bill.isDisabled() && await waive.isDisabled());
+  await dlg.locator('input').check();
+  assert.ok(await bill.isDisabled() && await waive.isEnabled());
+  if (decision === 'bill') {
+    await dlg.locator('select').selectOption('1');
+    page.once('dialog', d => d.accept());
+    await bill.click();
+  } else await waive.click();
+  await dlg.waitFor({state:'detached',timeout:5000});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].decision, decision);
+  assert.equal(calls[0].confirmed, true);
+  assert.equal(calls[0].fee_type_id, decision === 'bill' ? 1 : null);
+  assert.ok(!('amount_vnd' in calls[0]));
+}, world => {
+  setup(world);
+  world.psFees.hints = [{target_kind:'trip', target_id:11, month:'2026-09', verify:true, source_id:'a'.repeat(64),
+    source:'T9 · Z11', container:'TEST', reasons:[], pending_fees:[{fee_type_id:null,name:'RỆP',amount:'123000'}]}];
+}));

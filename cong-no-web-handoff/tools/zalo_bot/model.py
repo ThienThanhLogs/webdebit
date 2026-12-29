@@ -164,6 +164,7 @@ class Answer:
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
     bang: dict | None = None     # bảng khách gửi thành ảnh (`anh_bang`), chỉ khi kênh gửi được ảnh
     prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại
+    cong: BookGate | None = None   # cổng chọn sổ của câu này: máy đưa danh sách khi chưa rõ sổ (`chon_danh_sach`)
 
 
 def presentation_answer(question: str, previous: man_truoc.Previous | None, now: float) -> Answer | None:
@@ -394,7 +395,7 @@ class Answerer:
         note = loi_dan.block(self.notes()) if self.notes is not None else ""
         turn = with_history(question, history, started, previous, ready, note=note, asker=who)
         messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + (anh_bang.LINE if pictures else "") + turn}]
-        gate = BookGate(question, history)
+        gate = out.cong = BookGate(question, history)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
         screen: dict | None = None

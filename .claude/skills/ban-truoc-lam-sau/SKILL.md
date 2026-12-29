@@ -13,11 +13,11 @@ Tự hỏi: **hai người giỏi cùng làm theo lời này có thể ra hai th
 
 | Trả lời | Ví dụ | Làm gì |
 |---|---|---|
-| Không, đã rõ | đổi chữ, ẩn cột trống, chỉnh tiếp bản đã chọn | Nói một câu sẽ đổi gì, rồi làm luôn |
+| Không, đã rõ | đổi chữ, ẩn cột trống, chỉnh tiếp bản đã chọn | Chờ xác nhận phạm vi theo AGENTS.md rồi làm |
 | Không, là lỗi | số sai, nút bấm không được | Skill [`go-loi-co-he-thong`](../go-loi-co-he-thong/SKILL.md) |
 | Có | màn, báo cáo, bước làm mới; đổi cách dùng; lời chê chưa rõ muốn gì | Các bước 2 tới 6 |
 
-Phân vân thì coi là "có": một lượt chọn rẻ hơn một lượt làm lại. Người dùng bảo "làm luôn đi" thì theo lời đó.
+Phân vân thì coi là "có": một lượt chọn rẻ hơn một lượt làm lại. Nếu người dùng trả lời “làm luôn đi” cho phạm vi đã hỏi thì tiếp tục trong phạm vi đó.
 
 ## 2. Tự tìm hiểu trước, chỉ đọc
 
@@ -30,9 +30,9 @@ Mẫu này đã chạy thật ngày 23/12/2026: người dùng chọn xong sau h
 1. **Mình hiểu là:** hai, ba câu. Ai dùng, lúc nào, đang vướng gì, làm xong thì thấy gì. Mời sửa nếu sai.
 2. **Hình:** Bây giờ, A, B. A và B khác nhau ở **cách tổ chức** (cái gì nằm cạnh cái gì, mấy lần bấm), không phải khác màu. Phác nhanh về nội dung nhưng dùng đúng màu, chữ, thành phần của web: bản cẩu thả sẽ bị chê vì xấu chứ không vì sai.
 3. **Đề xuất một bản:** vì sao, và điểm yếu của nó. Trái với điều người dùng từng nói thì nói ra. Thấy không cần làm, hoặc có cách rẻ hơn nhiều, thì nói thẳng.
-4. **Câu hỏi:** chỉ câu mà trả lời khác đi thì kết quả khác đi, tối đa ba, câu nào cũng kèm câu trả lời đề xuất. Kết tin bằng đúng một câu: "A hay B?".
+4. **Câu hỏi:** Mỗi lượt một câu kèm đề xuất theo [quy trình hỏi](../../../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment). Khi đủ thông tin mới hỏi chọn A hay B.
 
-Chưa rõ mục tiêu tới mức không vẽ được thì tin đầu chỉ có mục 1 và 4. Không quá hai lượt hỏi trước khi có hình. Viết cho người đọc trên điện thoại: ngắn, lời thường, không tên file, không mã quyết định.
+Chưa rõ mục tiêu tới mức không vẽ được thì tin đầu chỉ có mục 1 và 4. Viết cho người đọc trên điện thoại: ngắn, lời thường, không tên file, không mã quyết định.
 
 **Vẽ trên màn thật mà không sửa repo:** đặt CSS/JS phác chồng lên bản thử, mỗi bản mất vài giây.
 

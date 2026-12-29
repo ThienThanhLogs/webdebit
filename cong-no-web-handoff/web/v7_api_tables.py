@@ -454,3 +454,18 @@ SQL["doixe_get_bang_gia"] = "SELECT doixe.get_bang_gia('hth');"
 SQL["doixe_get_lich_su_thu"] = "SELECT doixe.get_lich_su_thu();"
 # /healthz: chỉ chứng minh đường psql của app tới DB còn chạy (audit DevOps 31/10, #6); không đọc sổ.
 SQL["healthz"] = "SELECT 1;"
+
+# One source can have candidates across books. Serialize only decisions on that source. The second
+# statement takes a fresh read-committed snapshot after the lock. No separate marker transaction.
+for _command in ("keep_sheet_task", "add_trip_fees"):
+    SQL["ps_cell_" + _command] = """
+SELECT pg_advisory_xact_lock(hashtextextended(:'payload'::jsonb->>'idempotency_key', 0));
+WITH token AS (SELECT right(:'payload'::jsonb->>'idempotency_key', 64) AS id)
+SELECT CASE WHEN EXISTS (
+  SELECT 1 FROM jsonb_array_elements(sokhach.list_customers()->'customers') AS c,
+    LATERAL jsonb_array_elements(sokhach.get_ledger_events((c->>'id')::bigint)->'events') AS e
+  WHERE (e->>'kind'='sheet_conflict_resolved' AND e#>>'{after,field}'='task_source'
+         AND e#>>'{after,target,scope}'='ps' AND e#>>'{after,sheet_value}'=token.id)
+     OR (e->>'kind'='add_trip_fees' AND strpos((e->'after')::text, '[PS:'||token.id||']')>0)
+) THEN '{"already_decided":true}'::jsonb ELSE (
+""" + SQL[_command].removesuffix(";") + ") END FROM token;"

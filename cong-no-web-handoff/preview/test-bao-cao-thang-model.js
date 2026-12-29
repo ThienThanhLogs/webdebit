@@ -122,6 +122,9 @@ test('chỗ xử lý một chuyến web chưa có: gán tên, Việc cần làm,
   assert.deepEqual(at('COMMODITY_MISMATCH'), { to: 'viec', book: 7, group: 'new' });
   assert.deepEqual(at('MONTH_LOCKED'), { to: 'so', book: 7 }, 'nút Duyệt nằm ở hàng chờ của sổ, ai cũng bấm được');
   assert.deepEqual(at('CONTAINER_REUSED_OR_CHANGED'), { to: 'so', book: 7 });
+  assert.deepEqual(at('NOT_IN_QUEUE'), { to: 'so', book: 7 });
+  assert.match(M.reasonOf('NOT_IN_QUEUE').text, /hàng chờ/);
+  assert.doesNotMatch(M.reasonOf('NOT_IN_QUEUE').text, /ngày khác|đã có chuyến/);
   for (const code of ['NEXT_RUN', 'FUTURE', 'UNKNOWN']) assert.equal(at(code), null);
   assert.equal(at('MONTH_LOCKED', null), null);
 });
