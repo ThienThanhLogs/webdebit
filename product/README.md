@@ -23,7 +23,7 @@ Dừng giữa chừng thì `dung`, ghi lý do và điều kiện làm lại. Có
 ## Ba làn
 
 1. **Lỗi tiền** luôn đi trước. Thấy mà chưa sửa ngay thì gõ thẻ tên bắt đầu bằng `Lỗi tiền:` ngay lúc thấy, không đợi có PR; cách sửa theo [SUA-LOI-01](../docs/decisions/sua-loi-01.md).
-2. **Sửa nhỏ:** lỗi rõ, yêu cầu đã cụ thể. Làm luôn theo quy trình rút gọn.
+2. **Sửa nhỏ:** lỗi rõ, yêu cầu đã cụ thể. Sau câu xác nhận, theo quy trình rút gọn.
 3. **Việc mới:** đủ năm bước. So mức ảnh hưởng, tần suất, bằng chứng và công sức; chưa chắc có giá trị thì ở lại bước Vấn đề, không tự gán điểm khi chưa có số.
 
 Ai cho qua trước khi merge ở từng làn: [DUYET-THEO-LOAI-01](../docs/decisions/duyet-theo-loai-01.md). Việc người dùng đã tạm dừng thì chờ giao lại.
@@ -52,7 +52,10 @@ Không giữ bản sao của spec hay quyết định. Bằng chứng nhạy c�
 
 AI dẫn dắt phần này. Đọc hiện trạng từ code, dữ liệu được phép đọc và quyết định đã chốt trước, rồi xác định: người dùng muốn giải quyết gì và vì sao lúc này; ai làm tác vụ đó, đang vướng gì; luồng nào bị tác động, giới hạn dữ liệu, quyền, tiền nào; khi nào coi là đạt; giả định nào thiếu bằng chứng và điều gì chỉ chủ nghiệp vụ chốt được.
 
-- **Hỏi** phần còn mơ hồ mà trả lời khác đi thì mục tiêu, phạm vi, luồng hay chính sách khác đi. Hỏi nhóm ngắn, lời nghiệp vụ, kèm câu trả lời đề xuất. Tự tìm được thì không hỏi; đã chốt thì không hỏi lại.
+- **Hỏi từng câu** theo [BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md). Tự tra điều repo trả lời được. Mỗi lượt hỏi một quyết định, đề xuất một hướng và giải thích ngắn vì sao. Chờ câu trả lời trước khi sửa, ghi dữ liệu, push hoặc phát hành. Im lặng không phải đồng ý.
+  - Việc nhỏ đã rõ thì xác nhận phạm vi một lần. Ví dụ “Mình đề xuất chỉ đổi nhãn ở Báo cáo tháng để giữ cách gọi ở Sổ khách. Phạm vi đó đúng ý bạn chứ?”
+  - Việc mơ hồ thì hỏi tình huống gần nhất, rồi dựa vào câu trả lời để làm rõ kết quả đúng, ngoại lệ và cách nghiệm thu. Ví dụ “Mình đề xuất xem lần chốt tháng gần nhất. Khi đó nhân viên phải dừng lại ở bước nào?”
+  - Khi đã thống nhất, tiếp tục trong phạm vi đó, không hỏi lại cho từng bước kỹ thuật. Duyệt bản mới, đổi luật tiền, chỉnh dữ liệu và review tiền vẫn theo các quyết định tương ứng.
 - **Nói lại cách hiểu** (playback) bằng lời thường trước khi chọn giải pháp cho việc lớn còn mơ hồ. Điều có ảnh hưởng đáng kể phải có câu trả lời rồi mới làm phần phụ thuộc; phần khác vẫn đọc, đo, so phương án. Ghi điều đã thống nhất vào spec hoặc initiative.
 - **Bàn trước, làm sau** ([BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md)): việc mới thì kèm hai bản phác trên màn thật, người dùng chọn rồi mới sửa mã. Mẫu tin nhắn ở skill [`ban-truoc-lam-sau`](../.claude/skills/ban-truoc-lam-sau/SKILL.md).
 - **Quy tắc nghiệp vụ, tiền, quyền còn mở:** chủ nghiệp vụ chốt trước, không đặt bằng giả định.
