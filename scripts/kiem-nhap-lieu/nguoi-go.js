@@ -58,7 +58,7 @@ function dungSo(mau) {
   };
 }
 
-/** Chạy một chuỗi. Trả { loi, coBao, hut, vet, lenh, hong }. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
+/** Chạy một chuỗi. Trả { loi, coBao, hut, hutViec, vet, lenh, hong }. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
  * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. */
 async function choi(chuoi, { goc = PREVIEW } = {}) {
   const { withPage } = require(path.join(goc, "so-khach-v7-browser-world.js"));
@@ -73,7 +73,7 @@ async function choi(chuoi, { goc = PREVIEW } = {}) {
     // để không ai đi tìm lỗi web từ một lượt chạy hỏng, và cũng không ai coi lượt đó là xanh.
     if (loiTrang.length) giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, so: null, ke: loiTrang[0].slice(0, 200) });
     else hong = cau;
-    ket ??= { coBao: [], hut: 0, lenh: [] };
+    ket ??= { coBao: [], hut: 0, hutViec: {}, lenh: [] };
   }
   return { ...ket, loi: giay.loi, vet, hong };
 }
@@ -193,9 +193,10 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
   async function bamO(o, { mu = false } = {}) {
     await veThang9();
-    goDo = null;
     const thay = await nhin();
+    // Bấm hụt thì con trỏ chưa đi đâu, số đang gõ dở vẫn ở ô cũ: quên nó thì lượt sau gõ nối vào và đổ lỗi cho web.
     if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o); return null; }
+    goDo = null;
     await chay(50);
     await lang();
     const vao = await page.evaluate((chon) => {
@@ -288,6 +289,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
       await dong.click();
       await chay(50);
       await lang();
+      if (d && (await cauBao()).some((c) => c.includes("Chưa hoàn tác gì"))) { giay.tuBo(`${id}:ngay`, `${y}-${m}-${d}`); ghiVet("hoàn tác bị từ chối", id); }
     },
     async esc() { await phim("Escape"); },
     async "nguoi-khac"({ o, so }) {
@@ -331,9 +333,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   await LAM.mang({ viec: "het" });
   await lang();
   vet.length = 0;
+  const hutViec = {}; // bước nào có bấm hụt, đếm theo loại
   const banRon = () => page.evaluate(() => window.SoKhachV7Api.busyCount());
   for (const b of chuoi.buoc) {
+    const truoc = hut;
     await LAM[b.lam](b);
+    if (hut > truoc) hutViec[b.lam] = (hutViec[b.lam] ?? 0) + 1;
     // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
     if (cho.length || await banRon() || await page.locator(".retry-command").count()) continue;
     await chay(50);
@@ -372,7 +377,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, daNoi: [...noi], dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
-  return { coBao, hut, lenh };
+  return { coBao, hut, hutViec, lenh };
 }
 
 module.exports = { choi, PREVIEW };

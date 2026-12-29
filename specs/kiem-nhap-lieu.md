@@ -69,10 +69,18 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Lỗi đã biết | `ca/*.json`, `ca.js` | Mỗi file một lỗi hoặc một việc phải giữ đúng |
 | Bộ nhanh | `nhanh.js` | Phần chạy mỗi PR |
 | Tìm và phát lại | `chay.js` | Dòng lệnh |
-| Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do |
-| Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật |
+| Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do. Tiến trình con có hạn giờ; bị giết, quá hạn hay bộ kiểm hỏng thì không tính là bắt được |
+| Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật. Con trỏ phải ở đâu, ô phải hiện số nào được tính riêng từ phím đã bấm và gói tin đã tới, không hỏi lõi |
 
 **Bộ kiểm hỏng khác lỗi web.** Chuỗi không chạy hết (hết giờ chờ, không bấm được) thì không kết luận gì về web: báo riêng là "bộ kiểm hỏng", vẫn đỏ. Chỉ khi trang tự ném lỗi mới tính là lỗi web.
+
+**Đối chiếu có hai kết luận: "xong" kèm danh sách lỗi, hoặc "unknown".** Unknown khi bộ kiểm hỏng giữa chừng, hay bấm hụt nhiều hơn chuỗi gốc nên có số chưa hề được gõ. Unknown không mang danh sách lỗi nào, nên không ai đọc nhầm thành "không lỗi": nó không được dùng để gán lỗi cho thẻ cũ, không được báo "không còn lỗi" để đóng thẻ, và chuỗi rút gọn rơi vào đó thì bị bỏ. Tổng kết lượt tìm in số lần unknown.
+
+**Phủ thật.** Tổng kết cũng in đã làm trọn bao nhiêu bước phải bấm, gõ bao nhiêu số trên số định gõ, và hụt ở loại thao tác nào. "Không có lỗi mới" chỉ nói về phần đã làm.
+
+**Tên ô không kèm số.** `HANG-DOI-GIU-SO-01` (5) đòi câu báo nêu tên ô kèm số đã gõ. Tên không kèm số chỉ được tính là đã nêu khi chính ô đó (đúng chuyến, đúng cột) vừa bị xóa trắng, và mỗi lần xóa chỉ đỡ cho một tên. Ví dụ ba tên rồi "và 1 ô khác": có "Neo của …" vừa xóa thì đúng luật (`NEU-GOP`); cũng câu đó mà ô Neo có số, hay tên thiếu số là đơn giá, thì là nêu thiếu (`NEU-THIEU`).
+
+**Hoàn tác.** Mỗi lần bấm là một yêu cầu. Đổi ngày rồi Hoàn tác, hai lượt, thì ngày cũ vào sổ hai lần là đúng; ghi nhiều hơn số lần bấm mới là `GHI-HAI-LAN`. Nút báo "Chưa hoàn tác gì" thì lần bấm đó coi như bỏ, mà vẫn ghi là `GHI-SO-BO`.
 
 **Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL. `--lap 5` phát lại năm lần và so nhật ký từng chữ; một test ở mỗi PR cũng so hai lượt.
 
@@ -97,13 +105,15 @@ Khi đỏ:
 - **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong`, `vung` của ca đó về `[]`.
 - **"bộ kiểm hỏng"**: chưa biết gì về web. Đọc câu lỗi kèm theo; file `bo-kiem-hong_…` ở artifact có chuỗi để chạy lại.
+- **"chưa biết mới hay cũ"**: lỗi có thật, nhưng lượt đối chiếu với thẻ cũ là unknown. Phát lại rồi so bằng tay, đừng coi là thẻ cũ.
+- **"BỘ KIỂM HỎNG ở …"** (cài lỗi ngược): tiến trình con không tự chạy xong, chưa biết lỗi cài có bị bắt không. Chạy lại riêng lỗi đó.
 - **"KHÔNG CÀI ĐƯỢC"**: mã web ở chỗ cài lỗi đã đổi. Tìm chỗ mới tương ứng trong `dot-bien.js`.
 
 ## 6. CI
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 15 lỗi cài vào mô hình, tình huống viết tay của tờ giấy; 24 ca và 11 chuỗi trộn trên trình duyệt, một lượt so hai lần phát lại | dưới 1 giây + 41 giây |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 26 ca và 11 chuỗi trộn trên trình duyệt, một lượt so hai lần phát lại | 4 giây + 30 giây |
 | Đêm | 03:10 mỗi đêm, chạy tay, và PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
 
 Bộ nhanh không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -197,6 +207,7 @@ Không bật đường nhập mới trong kỳ chốt tháng 12 (tới khoảng 
 - Tờ giấy không nạp mã web, nhưng người gõ dựa vào web ở ba chỗ: `busyCount()` để biết trang đã hết việc, lớp `is-saving` và `price-held` để biết ô nào đang chờ. Web khai sai ở đó thì bộ kiểm có thể nhìn sai lúc.
 - Lượt đêm xanh không có nghĩa là không có lỗi mới: 15 phút vẫn có thể không gặp một lỗi cần đúng thứ tự hiếm ([mục 12](#12-nghiệm-thu-chặng-0)).
 - Câu báo nêu đúng số nhưng sai tên chuyến thì chưa bị bắt.
+- Lượt tìm ngẫu nhiên vẫn hụt khoảng một phần tư số lần đổi ngày: chỉ chuyến 16 được đổi ngày, mà sau lần chuyển đầu dòng đó nằm ở tháng khác đang thu gọn. Đổi ngày nhiều lần liền chỉ được canh bằng ca cố định (v448, `dung-hoan-tac-hai-luot`).
 - Máy chủ giả có thể khác máy chủ thật. Chặng 5 cần thêm test PostgreSQL.
 
 ## 12. Nghiệm thu chặng 0
@@ -220,12 +231,31 @@ Bằng chứng chạy lại được:
 | Câu hỏi | Kết quả |
 | --- | --- |
 | Phát lại có ổn định không | 29 chuỗi × 4 lượt: nhật ký giống từng chữ; vẫn giống khi CPU chậm 4 lần, đổi múi giờ, đổi ngày máy (+4, +40, +400 ngày). Đo trên bản đầu; bản này có test so hai lượt ở mỗi PR và `--lap` |
-| Lỗi cài đỏ vì chính nó không | đối chứng chạy cùng 35 chuỗi trên bản chép chưa hỏng: không có lỗi ngoài baseline. Hai chuỗi do lượt tìm tự rút gọn trên bản hỏng: phát lại đỏ trên bản hỏng, sạch trên bản thật |
+| Lỗi cài đỏ vì chính nó không | đối chứng chạy cùng 37 chuỗi trên bản chép chưa hỏng: không có lỗi ngoài baseline. Hai chuỗi do lượt tìm tự rút gọn trên bản hỏng: phát lại đỏ trên bản hỏng, sạch trên bản thật |
 | Riêng lượt tìm ngẫu nhiên có thấy lỗi cài không | thử 8 lỗi, mỗi lỗi 70 chuỗi cùng seed, so với đối chứng: thấy 7. **Không thấy** lỗi giá chờ gửi kèm phụ phí cũ làm mất khoản phí vừa ghi; lỗi đó chỉ có ca cố định `dung-phi-roi-gia` bắt |
-| Lượt tìm có đỏ giả không | 70 chuỗi (hạt 7770) trên web hiện nay: không có lỗi mới |
-| Linux | hai file test xanh trong WSL Ubuntu, 82 ca |
+| Lượt tìm có đỏ giả không | 110 chuỗi (hạt 4) trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào, 3 lượt đối chiếu unknown |
+| Trong 110 chuỗi đó, bao nhiêu việc được làm thật | trọn 522/547 bước phải bấm, gõ 902/920 số. **Hụt:** đổi ngày 15/56, Hoàn tác 4/22, dán 3/26, gõ liền 3/437. Phần hụt chưa được kiểm, "không có lỗi mới" không nói gì về nó |
+| Linux | hai file test xanh trong WSL Ubuntu, 110 ca |
 
-Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/chay.js --chuoi 70 --hat 7770`; `node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 5`.
+Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/chay.js --chuoi 110 --hat 4`; `node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 5`.
+
+### Sau `2773c3ce`: bảy chỗ sai của bộ kiểm, không chỗ nào là lỗi web
+
+CI trên `2773c3ce` đỏ ở "Tìm lỗi nhập liệu" (seed 3008). Lần theo thì ra bộ kiểm chấm sai. Đọc máy trên PR, một phiên Claude khác và lượt review độc lập của Codex tìm thêm các chỗ còn lại:
+
+| Chỗ sai | Ai thấy | Bây giờ |
+| --- | --- | --- |
+| Tên ô vừa xóa trắng, không có số để kèm, bị chấm là nêu thiếu | CI, seed 3008 | nhận đúng, theo quy tắc ở mục 4; ca `luat-neu-gop-o-vua-xoa` |
+| Lượt đối chiếu hỏng trả danh sách rỗng, lỗi mới bị gán cho thẻ cũ | đọc máy trên PR | unknown, mục 4 |
+| Hoàn tác hai lần bị chấm là một lần ghi hai lần | đọc máy trên PR | đếm theo số lần bấm; ca `dung-hoan-tac-hai-luot` |
+| Bấm hụt giữa lúc gõ dở thì người gõ giả quên số đang gõ, gõ số sau nối vào | phiên Claude khác, seed 4100 | nhớ tới khi con trỏ thật sự rời ô; có test trình duyệt |
+| Chuẩn của mô hình lấy con trỏ và số đang hiện từ chính lõi: lõi đổi mọi cú bấm sang dòng khác vẫn xanh 4.000 seed | Codex | tính riêng; 11 lõi sai mà tự nhất quán đều phải đỏ |
+| Cài lỗi ngược tính "bắt được" cả khi tiến trình con bị giết hay bộ kiểm hỏng, và không có hạn giờ | Codex | chỉ tính khi con tự chạy xong, thoát 1 vì đúng lỗi nó ghi ra; hạn 5 phút; file cài lỗi luôn được trả lại |
+| Lượt tìm nói "không có lỗi mới" mà không nói phần bấm hụt; đếm ra thì Hoàn tác hụt 19/19 lần ở hạt 3 và 16/19 ở hạt 4, vì bộ sinh cho bấm Hoàn tác khi chưa chuyến nào được chuyển | Codex hỏi về số lần hụt | tổng kết in phần phủ thật; bộ sinh chuyển chuyến trước đã, Hoàn tác hụt còn 4/22 |
+
+Chuẩn tính riêng vừa bật đã thấy một lỗi thật của **mô hình** (mã đặc tả, trang không nạp): bản sổ mới có số người khác đã tới, rồi câu trả lời "đã lưu" cũ hơn tới sau, ô hiện lùi về số của mình. Đã sửa ở `mo-hinh.js`, giữ lại thành lỗi cài `tra-loi-cu-de`. Lõi thật ở chặng 2 phải tránh đúng chỗ này.
+
+Mỗi chỗ sửa đều được phá thử: 22 cách làm hỏng bộ kiểm (trả unknown thành danh sách rỗng, nới hay siết quy tắc nêu tên, bỏ hạn giờ, bỏ xem `hong`…) đều làm `test-nhap-lieu-kiem.js` đỏ, từ một đối chứng xanh. Con trỏ sai bị canh ở ba lớp, nên phải phá cả ba mới lọt.
 
 **Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
 
@@ -237,4 +267,4 @@ Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/
 - Bảng máy chạy nền ở `docs/van-hanh.md` chưa kể tên `nhap-lieu-dem`: bảng đó sinh từ `web/v7_jobs.json`, file có trong gói phát hành, nên PR này không đụng.
 - `flaky-nightly.yml` chạy thêm file test trình duyệt mới, mỗi lượt khoảng 41 giây.
 
-**Người review độc lập nên soi trước:** `xet` ở `to-giay.js` (có chỗ nào tha nhầm không), `vungCua` và `xepLoai` ở `ca.js` (có gán lỗi mới cho thẻ cũ không), danh sách `loai` của v416, v417, v418, v425 (vùng rộng nhất), rồi tự cài vài lỗi chưa có trong `dot-bien.js`.
+**Người review độc lập nên soi trước:** `neuDu` và `goi` ở `to-giay.js` (có tha nhầm tên thiếu số không), hàm `nguoi` ở `thu-mo-hinh.js` (còn chỗ nào lấy chuẩn từ lõi không), `ketLuan` ở `dot-bien.js`; rồi `xet` ở `to-giay.js` (có chỗ nào tha nhầm không), `vungCua` và `xepLoai` ở `ca.js` (có gán lỗi mới cho thẻ cũ không), danh sách `loai` của v416, v417, v418, v425 (vùng rộng nhất), rồi tự cài vài lỗi chưa có trong `dot-bien.js`.

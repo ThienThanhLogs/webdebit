@@ -98,7 +98,11 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
       if (r() < 0.5) buoc.push(...chungQuanh(), luot("gia", tu, 1));
     }
     if (k === "doi-ngay") buoc.push({ lam: "doi-ngay", dong: 16, ngay: `2026-08-${20 + i}`, tra: r() < 0.75 ? "chuyen" : "giu" }, ...chungQuanh(), luot("gia", Math.min(tu, 2), dem));
-    if (k === "hoan-tac") buoc.push({ lam: "hoan-tac", thu: 0 });
+    if (k === "hoan-tac") {   // chưa chuyến nào sang tháng khác thì không có nút Hoàn tác để bấm
+      const soLan = (lam) => buoc.filter((b) => b.lam === lam && b.tra !== "giu").length;
+      if (soLan("doi-ngay") <= soLan("hoan-tac")) buoc.push({ lam: "doi-ngay", dong: 16, ngay: `2026-08-${20 + i}`, tra: "chuyen" }, { lam: "mang", viec: "het", thu: 0 }, ...(r() < 0.5 ? [luot("gia", Math.min(tu, 2), dem)] : []));
+      buoc.push({ lam: "hoan-tac", thu: 0 });
+    }
     if (k === "esc") {   // phần lớn là bỏ một số đang gõ dở
       if (r() < 0.7) { const go = luot("gia", tu, 1); go.viec = [{ ...go.viec[0], phim: null }]; buoc.push(go); }
       buoc.push({ lam: "esc" });
@@ -215,4 +219,19 @@ function ke(b) {
   }
 }
 
-module.exports = { PHIEN, DONG, NHOM, ngauNhien, mauSo, sinh, nhoHon, rutGon, boThu, dauHieu, chuDau, ke };
+const VIEC_BAM = { luot: "gõ liền", xoa: "xóa", dan: "dán", "doi-ngay": "đổi ngày", "hoan-tac": "Hoàn tác" };
+/** Cộng vào `tong` phần chuỗi định làm và phần đã làm thật: bước phải bấm (theo loại), số phải gõ. Bấm hụt thì các số của lượt đó không được gõ,
+ * nên "không có lỗi mới" chỉ nói về phần đã làm. */
+function doPhu(tong, chuoi, { hutViec, vet }) {
+  for (const b of chuoi.buoc) if (VIEC_BAM[b.lam]) (tong.viec[b.lam] ??= { dinh: 0, hut: 0 }).dinh += 1;
+  for (const [lam, n] of Object.entries(hutViec)) tong.viec[lam].hut += n;
+  tong.soDinh += chuoi.buoc.reduce((n, b) => n + (b.lam === "dan" ? b.so.length : b.lam === "luot" ? b.viec.filter((v) => !v.lam).length : 0), 0);
+  tong.soGo += vet.reduce((n, d) => n + (/^gõ /.test(d) ? 1 : /^dán /.test(d) ? d.split(" ")[1].split(",").length : 0), 0);
+  return tong;
+}
+const kePhu = ({ viec, soDinh, soGo }) => {
+  const ds = Object.entries(viec), dinh = ds.reduce((n, [, x]) => n + x.dinh, 0), hut = ds.reduce((n, [, x]) => n + x.hut, 0);
+  return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}.`;
+};
+
+module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, ngauNhien, mauSo, sinh, nhoHon, rutGon, boThu, dauHieu, chuDau, ke };

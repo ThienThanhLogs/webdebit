@@ -9,7 +9,7 @@
 "use strict";
 
 const khoa = (o) => `${o.row}|${o.col}`;
-const LOI_CAI = ["mat-con-tro", "mui-ten-bi-nuot", "o-diec", "hop-nuot-so", "so-chui-duoi-hop", "nhap-theo-vi-tri", "ve-de-nhap", "nhan-ban-cu", "so-luc-gui", "khong-so", "bao-som", "bao-tat-som", "bo-ca-hang", "bo-theo", "khoa-moi"];
+const LOI_CAI = ["mat-con-tro", "mui-ten-bi-nuot", "o-diec", "hop-nuot-so", "so-chui-duoi-hop", "nhap-theo-vi-tri", "ve-de-nhap", "nhan-ban-cu", "so-luc-gui", "khong-so", "bao-som", "bao-tat-som", "bo-ca-hang", "bo-theo", "khoa-moi", "tra-loi-cu-de"];
 
 function taoLoi({ order, cells, version }, sai = "") {
   const s = { order: [...order], active: null, draft: null, outbox: [], so: { version, cells: new Map(cells) }, notices: [], loose: "", saved: new Set(), dialog: false };
@@ -73,8 +73,11 @@ function taoLoi({ order, cells, version }, sai = "") {
       s.outbox.splice(s.outbox.indexOf(c), 1);
       if (r.ok) {
         s.saved.add(id);
-        s.so.version = Math.max(s.so.version, r.version);
-        s.so.cells.set(khoa(c.addr), c.value);
+        // Bản sổ mới hơn đã tới trước câu trả lời này thì nó đã gồm lượt ghi, có khi gồm cả số người khác ghi sau: không đè lại số của mình lên.
+        if (r.version > s.so.version || sai === "tra-loi-cu-de") {
+          s.so.version = Math.max(s.so.version, r.version);
+          s.so.cells.set(khoa(c.addr), c.value);
+        }
         if (sai === "bao-tat-som") s.notices = [];
         return;
       }

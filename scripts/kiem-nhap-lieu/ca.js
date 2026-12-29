@@ -30,34 +30,44 @@ function soVoiMong(gap, mong) {
   return { moi: a.filter((x) => !b.includes(x)), het: b.filter((x) => !a.includes(x)), loiMoi: gap.filter((x) => !b.includes(ten(x))) };
 }
 
-/** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả các lỗi. */
+/** Kết luận của một lượt đối chiếu: { trangThai: "xong", loi } hoặc { trangThai: "unknown", vi }. Unknown khi bộ kiểm hỏng giữa chừng, hay bấm hụt
+ * nhiều hơn chuỗi gốc nên có số chưa hề được gõ. Danh sách lỗi lúc đó rỗng cũng không nói gì: coi là "hết lỗi" thì một lỗi mới bị nhận là lỗi
+ * cũ và lượt tìm xanh oan. */
+const doiChieu = (kq, hutGoc) => (kq.hong || kq.hut > hutGoc ? { trangThai: "unknown", vi: kq.hong ?? `bấm hụt ${kq.hut} lần, chuỗi gốc ${hutGoc}` } : { trangThai: "xong", loi: kq.loi });
+const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => cungKieu(y, loi));
+
+/** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). */
 async function vungCua(chuoi, loi, ds, loiCua) {
   const co = new Set(dauHieu(chuoi, loi).co);
   for (const ca of ds) {
     for (const v of ca.vung) {
       if ((v.loai && !v.loai.includes(loi.loai)) || (v.o && !v.o.includes(cot(loi))) || (v.cot && v.cot !== chuoi.mau.cot) || !v.co.every((x) => co.has(x))) continue;
       let dung = true;
-      for (const x of v.co) dung = dung && !(await loiCua(boThu(chuoi, x))).some((y) => cungKieu(y, loi));
+      for (const x of v.co) dung = dung && daHet(await loiCua(boThu(chuoi, x)), loi);
       if (dung) return { ca, vung: v };
     }
   }
   return undefined;
 }
 
-/** Xếp mọi kiểu lỗi của một chuỗi: [{ loi, the }], `the` null là lỗi lạ. Không chỉ xét lỗi đầu: lỗi cũ đứng trước không được che lỗi mới.
+/** Xếp mọi kiểu lỗi của một chuỗi: [{ loi, the }], `the` null là lỗi lạ; thêm `chuaRo` khi có lượt đối chiếu unknown nên chưa biết mới hay cũ. Không chỉ xét lỗi đầu: lỗi cũ đứng trước không được che lỗi mới.
  * Lỗi đầu hay kéo theo lỗi khác (con trỏ lệch thì mọi số sau đều lệch): lỗi không thuộc riêng vùng nào mà hết khi bỏ thao tác của một thẻ
  * đã nhận trong chính chuỗi này thì là hậu quả của thẻ đó. */
 async function xepLoai(chuoi, cacLoi, ds, loiCua) {
   const kieu = cacLoi.filter((x, i) => cacLoi.findIndex((y) => cungKieu(x, y)) === i), ra = [];
-  for (const loi of kieu) { const v = await vungCua(chuoi, loi, ds, loiCua); ra.push({ loi, the: v?.ca.the ?? null, vung: v?.vung }); }
+  let unknown;
+  const hoi = async (c) => { const k = await loiCua(c); if (k.trangThai !== "xong") unknown = true; return k; };
+  for (const loi of kieu) { unknown = false; const v = await vungCua(chuoi, loi, ds, hoi); ra.push({ loi, the: v?.ca.the ?? null, vung: v?.vung, chuaRo: unknown }); }
   const daNhan = ra.filter((x) => x.the && x.vung.co.length);
   for (const x of ra.filter((y) => !y.the)) {
+    unknown = x.chuaRo;
     for (const { the, vung } of daNhan) {
       const bo = vung.co.reduce(boThu, chuoi);
-      if (!(await loiCua(bo)).some((y) => cungKieu(y, x.loi))) { x.the = the; break; }
+      if (daHet(await hoi(bo), x.loi)) { x.the = the; break; }
     }
+    x.chuaRo = unknown;
   }
-  return ra.map(({ loi, the }) => ({ loi, the }));
+  return ra.map(({ loi, the, chuaRo }) => ({ loi, the, ...(!the && chuaRo && { chuaRo }) }));
 }
 
-module.exports = { docCa, vungCua, xepLoai, soVoiMong, cungLoi, cungKieu, THU_MUC };
+module.exports = { docCa, vungCua, xepLoai, doiChieu, soVoiMong, cungLoi, cungKieu, THU_MUC };

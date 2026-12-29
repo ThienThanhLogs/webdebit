@@ -7,6 +7,9 @@
 //   node scripts/kiem-nhap-lieu/dot-bien.js sai-o …    chỉ vài lỗi
 //
 // Thoát 1 khi một lỗi cài lọt lưới, bị bắt vì lý do khác, đối chứng đỏ, hoặc mã nguồn đã đổi nên chỗ cài không còn (sửa `tim` theo mã mới).
+//
+// "Bắt được" chỉ tính khi tiến trình con tự chạy xong, thoát đúng mã 1 vì đúng lỗi nó ghi ra, và lỗi đó thuộc loại đã đoán trước. Con bị giết, quá
+// hạn, không ghi được kết quả, hay chính bộ kiểm hỏng giữa chừng thì là BỘ KIỂM HỎNG, dù trước đó nó đã kịp ghi ra đúng loại lỗi: vẫn thoát 1.
 
 "use strict";
 
@@ -75,42 +78,84 @@ function thuVien() {
   return path.dirname(path.dirname(lay));
 }
 
-function chay(thuMuc) {
-  const goi = spawnSync(process.execPath, [path.join(thuMuc, "scripts/build-so-khach-pack.js")], { encoding: "utf8" });
-  if (goi.status !== 0) throw new Error(`không dựng được gói trang: ${goi.stderr}`);
+// Hạn cho từng tiến trình con. Cả bộ nhanh mất khoảng 40 giây trên PC.
+const HAN_GOI = 60_000, HAN_NHANH = 5 * 60_000;
+
+/** Chạy một tiến trình Node có hạn giờ. `hong`: câu nói vì sao nó không tự chạy tới cuối, null khi tự thoát. */
+function chayCon(doiSo, { han, env = process.env, spawn = spawnSync }) {
+  const r = spawn(process.execPath, doiSo, { encoding: "utf8", env, timeout: han, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 });
+  const hong = r.error?.code === "ETIMEDOUT" ? `quá hạn ${han / 1000} giây` : r.error ? `không chạy được: ${r.error.message}` : r.signal ? `bị dừng bởi ${r.signal}` : null;
+  return { ma: r.status, hong, chu: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
+}
+
+/** Đọc một lượt chạy của bộ nhanh: { kieu: "xanh" | "do", loi, het, lan, hat }, hoặc { kieu: "hong", vi } khi chưa kết luận được gì.
+ * `chuJson`: nội dung file kết quả, null khi không có file. Mã thoát và file phải nói cùng một chuyện. */
+function ketLuan({ ma, hong, chu }, chuJson) {
+  const bo = (vi) => ({ kieu: "hong", vi });
+  if (hong) return bo(hong);
+  if (ma !== 0 && ma !== 1) return bo(`thoát mã ${ma}`);
+  if (chuJson === null) return bo(`thoát ${ma} mà không ghi kết quả: ${chu.trim().slice(-600)}`);
+  let kq;
+  try { kq = JSON.parse(chuJson); } catch (loi) { return bo(`file kết quả không đọc được: ${loi.message}`); }
+  if (!Array.isArray(kq?.loi) || !Array.isArray(kq.het) || !("hong" in kq)) return bo("file kết quả thiếu phần");
+  if (kq.hong !== null) return bo(`ở chuỗi ${kq.hat}: ${kq.hong}`);
+  if (ma === 0) return kq.loi.length ? bo("thoát 0 mà file kết quả có lỗi") : { ...kq, kieu: "xanh" };
+  if (!kq.loi.length) return bo(`thoát 1 mà file kết quả không có lỗi nào: ${chu.trim().slice(-600)}`);
+  if (!chu.includes(kq.loi[0].ke)) return bo("thoát 1 vì lý do khác lỗi trong file kết quả");
+  return { ...kq, kieu: "do" };
+}
+
+/** Làm hỏng một file trong lúc `lam` chạy, rồi luôn trả lại nguyên văn. */
+function voiLoiCai(file, cho, lam) {
+  const goc = fs.readFileSync(file, "utf8"), chu = goc.replaceAll("\r\n", "\n");
+  if (cho.some(([tim]) => chu.split(tim).length !== 2)) return null;
+  try {
+    fs.writeFileSync(file, cho.reduce((t, [tim, thay]) => t.replace(tim, () => thay), chu));
+    return lam();
+  } finally { fs.writeFileSync(file, goc); }
+}
+
+function chay(thuMuc, spawn) {
+  const goi = chayCon([path.join(thuMuc, "scripts/build-so-khach-pack.js")], { han: HAN_GOI, spawn });
+  if (goi.hong || goi.ma !== 0) return { kieu: "hong", vi: `không dựng được gói trang: ${goi.hong ?? goi.chu.trim().slice(-600)}` };
   const ra = path.join(thuMuc, "ket-qua.json");
   fs.rmSync(ra, { force: true });
-  const r = spawnSync(process.execPath, [path.join(__dirname, "chay.js"), "--nhanh", "--goc", path.join(thuMuc, UNG_DUNG), "--json", ra], { encoding: "utf8", env: { ...process.env, NODE_PATH: thuVien() } });
-  if (!fs.existsSync(ra)) throw new Error(`bộ nhanh không chạy được:\n${r.stdout}\n${r.stderr}`);
-  return JSON.parse(fs.readFileSync(ra, "utf8"));
+  const con = chayCon([path.join(__dirname, "chay.js"), "--nhanh", "--goc", path.join(thuMuc, UNG_DUNG), "--json", ra], { han: HAN_NHANH, env: { ...process.env, NODE_PATH: thuVien() }, spawn });
+  return ketLuan(con, fs.existsSync(ra) ? fs.readFileSync(ra, "utf8") : null);
 }
 
-function main(chon) {
+/** `spawn`, `chep` chỉ để test thay tiến trình con và bản chép. */
+function main(chon, { spawn = spawnSync, chep = chepWeb } = {}) {
   const la = chon.filter((ten) => !LOI_CAI.some((x) => x.ten === ten));
   if (la.length) throw new Error(`không có lỗi cài tên ${la.join(", ")}`);
-  const thuMuc = chepWeb(), dong = [];
+  const thuMuc = chep(), dong = [];
   let hong = 0;
   try {
-    const doiChung = chay(thuMuc);
-    if (doiChung.hong) throw new Error(`bộ kiểm hỏng ngay ở đối chứng (${doiChung.hat}): ${doiChung.hong}`);
+    const doiChung = chay(thuMuc, spawn);
+    if (doiChung.kieu === "hong") throw new Error(`bộ kiểm hỏng ngay ở đối chứng: ${doiChung.vi}`);
+    if (doiChung.kieu === "do") throw new Error(`đối chứng đỏ, chưa cài lỗi nào mà đã có lỗi: ${doiChung.loi[0].ke}`);
     if (doiChung.het.length) throw new Error(`đối chứng không còn ra lỗi đã khai: ${doiChung.het.join("; ")}`);
-    if (doiChung.loi.length) throw new Error(`đối chứng đỏ, chưa cài lỗi nào mà đã có lỗi: ${doiChung.loi[0].ke}`);
     console.log(`đối chứng: ${doiChung.lan} chuỗi, không lỗi nào ngoài các lỗi đã khai`);
     for (const x of LOI_CAI.filter(({ ten }) => !chon.length || chon.includes(ten))) {
-      const file = path.join(thuMuc, UNG_DUNG, x.file), goc = fs.readFileSync(file, "utf8"), chu = goc.replaceAll("\r\n", "\n");
-      const cho = x.sua ?? [[x.tim, x.thay]];
-      if (cho.some(([tim]) => chu.split(tim).length !== 2)) { hong += 1; dong.push(`KHÔNG CÀI ĐƯỢC ${x.ten}: mã ${x.file} đã đổi, sửa lại chỗ cài`); console.log(dong.at(-1)); continue; }
-      fs.writeFileSync(file, cho.reduce((t, [tim, thay]) => t.replace(tim, () => thay), chu));
-      const batDau = Date.now(), { loi, lan, hat, hong: hongKiem } = chay(thuMuc), dung = loi.find((l) => x.loai.includes(l.loai));
-      fs.writeFileSync(file, goc);
+      const batDau = Date.now(), kq = voiLoiCai(path.join(thuMuc, UNG_DUNG, x.file), x.sua ?? [[x.tim, x.thay]], () => chay(thuMuc, spawn));
+      const dung = kq?.kieu === "do" && kq.loi.find((l) => x.loai.includes(l.loai));
       if (!dung) hong += 1;
-      dong.push(`${dung ? "bắt được" : hongKiem ? `BỘ KIỂM HỎNG (${hongKiem.slice(0, 120)}) ở` : loi.length ? "SAI LÝ DO" : "LỌT LƯỚI"} ${x.ten} (${x.nhom}: ${x.ke})${loi.length ? `; chuỗi thứ ${lan} (${hat}), ${(dung ?? loi[0]).loai} ${(dung ?? loi[0]).ke}` : ""}; ${Math.round((Date.now() - batDau) / 1000)} giây`);
+      if (!kq) dong.push(`KHÔNG CÀI ĐƯỢC ${x.ten}: mã ${x.file} đã đổi, sửa lại chỗ cài`);
+      else {
+        const loi = dung || kq.loi?.[0], dau = dung ? "bắt được" : { hong: "BỘ KIỂM HỎNG ở", do: "SAI LÝ DO", xanh: "LỌT LƯỚI" }[kq.kieu];
+        dong.push(`${dau} ${x.ten} (${x.nhom}: ${x.ke})${kq.vi ? `; ${kq.vi}` : loi ? `; chuỗi thứ ${kq.lan} (${kq.hat}), ${loi.loai} ${loi.ke}` : ""}; ${Math.round((Date.now() - batDau) / 1000)} giây`);
+      }
       console.log(dong.at(-1));
     }
-  } finally { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  } finally {
+    // Trình duyệt của lượt vừa bị giết có khi còn giữ file một lúc: không xóa được thì nói ra, không để câu đó che mất lỗi thật.
+    try { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (loi) { console.error(`Chưa xóa được thư mục tạm ${thuMuc}: ${loi.message}`); }
+  }
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Lỗi cài sẵn\n\n${dong.map((d) => `- ${d}`).join("\n")}\n`);
   if (hong) process.exitCode = 1;
+  return { hong, dong };
 }
 
-if (require.main === module) main(process.argv.slice(2));
-module.exports = { LOI_CAI, UNG_DUNG };
+// Xin lượt test một lần ở đây, các tiến trình con thừa hưởng: để con tự xếp hàng thì giờ chờ máy bị tính vào hạn của nó.
+if (require.main === module) require("../luot-test.js").takeTurn("trinh-duyet").then((tra) => { try { main(process.argv.slice(2)); } finally { tra(); } });
+module.exports = { LOI_CAI, UNG_DUNG, chayCon, ketLuan, voiLoiCai, main };

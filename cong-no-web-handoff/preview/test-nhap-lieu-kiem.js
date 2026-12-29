@@ -5,14 +5,17 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
-const { sinh, rutGon, boThu, dauHieu, mauSo, NHOM } = require(path.join(BO, "chuoi.js"));
-const { docCa, soVoiMong, vungCua, xepLoai, cungLoi } = require(path.join(BO, "ca.js"));
-const { LOI_CAI } = require(path.join(BO, "mo-hinh.js"));
+const { sinh, rutGon, boThu, dauHieu, mauSo, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
+const { docCa, soVoiMong, vungCua, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
+const { chayNhanh } = require(path.join(BO, "nhanh.js"));
+const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
+const dotBien = require(path.join(BO, "dot-bien.js"));
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -30,6 +33,32 @@ test("mô hình lõi: mỗi lỗi cài sẵn đều bị bắt", () => {
   }
 });
 
+// Lõi sai một cách nhất quán: tự báo con trỏ, tự báo số đang hiện, khớp với chính nó. Chuẩn mà hỏi lõi thì mọi ca dưới đây đều xanh (review PR 1227).
+const vietLai = (lam) => (dau) => { const loi = taoLoi(dau); lam(loi, loi.on, loi.s); return loi; };
+const kia = (row) => (row === "a" ? "b" : "a");
+const LOI_NHAT_QUAN = [
+  ["bấm ô này, con trỏ sang ô khác", ["I1"], (loi, on) => { const cu = on.click; on.click = (o) => cu({ ...o, row: kia(o.row) }); }],
+  ["Enter xuống hai dòng", ["I1"], (loi, on) => { const cu = on.enter; on.enter = () => { cu(); if (!loi.s.dialog) cu(); }; }],
+  ["mũi tên xuống không đi", ["I1"], (loi, on, s) => { const cu = on.enter; on.down = () => { const o = s.active; cu(); s.active = o; }; }],
+  ["dán lệch sang dòng khác", ["I1"], (loi, on) => { const cu = on.paste; on.paste = (o, v) => cu({ ...o, row: kia(o.row) }, v); }],
+  ["bản sổ mới về thì con trỏ nhảy", ["I1"], (loi, on, s) => { const cu = on.snapshot; on.snapshot = (...x) => { cu(...x); if (s.active) s.active = { ...s.active, row: kia(s.active.row) }; }; }],
+  ["con trỏ báo đúng mà số dính vào ô khác", ["I1"], (loi, on, s) => { const cu = on.digit; on.digit = (chu) => { const moi = !s.draft; cu(chu); if (moi && s.draft) s.draft.addr = { ...s.draft.addr, row: kia(s.draft.addr.row) }; }; }],
+  ["màn đúng hết mà lệnh ghi vào ô khác", ["I1"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, addr: { ...m.addr, row: kia(m.addr.row) } } : m; }; }],
+  ["ô hiện số không có thật", ["I3"], (loi) => { const cu = loi.shown; loi.shown = (o) => (cu(o) === null ? null : `${cu(o)}0`); }],
+  ["màn hiện đúng mà lệnh khai số đã thấy khác đi", ["I5"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, saw: "khac" } : m; }; }],
+  ["câu báo chưa lưu nêu sai ô", ["I4"], (loi, on, s) => { const cu = on.reply; on.reply = (...x) => { const n = s.notices.length; cu(...x); for (const t of s.notices.slice(n)) t.addr = { ...t.addr, row: kia(t.addr.row) }; }; }],
+  ["Esc không bỏ số đang gõ", ["I2"], (loi, on, s) => { on.esc = () => { const o = s.active; s.dialog = false; on.enter(); s.active = o; }; }],
+];
+test("mô hình lõi: lõi sai mà tự nhất quán vẫn bị bắt, đúng bất biến", () => {
+  for (const [ten, luat, lam] of LOI_NHAT_QUAN) {
+    const bat = new Set();
+    for (let hat = 1; hat <= 300; hat += 1) {
+      try { chayChuoi(hat, "", 60, vietLai(lam)); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; bat.add(loi.luat); }
+    }
+    assert.ok(luat.every((x) => bat.has(x)), `${ten}: chờ ${luat}, bắt được ${[...bat].join(", ") || "không gì"}`);
+  }
+});
+
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
   for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
   assert.doesNotMatch(fs.readFileSync(path.join(BO, "thu-mo-hinh.js"), "utf8"), /require\((?!"\.\/(mo-hinh|chuoi)\.js"\))/);
@@ -44,6 +73,9 @@ function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {} 
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
 const goVao = (o, so, vao = o, truoc = ["1000"]) => (g) => { g.dinhGo(o, so, ["1000"]); g.trangGhi(vao, truoc, [so]); };
+const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
+const daXoa = (...o) => (g) => { for (const x of o) g.dinhXoa(x, []); g.dinhGo(A, "41010000"); };
+const doiRoiHoanTac = (g, moi) => { g.dinhGo(RA_NGAY, moi, [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], [moi]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.trangGhi(RA_NGAY, [moi], ["2026-09-20"]); };
 const GIAY = [
   ["gõ gì vào nấy", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] } }],
   ["số vào ô khác", ["MAT-IM", "SAI-O"], { lam: goVao(A, "41010000", B), so: { [A]: ["1000"], [B]: ["41010000"] } }],
@@ -79,6 +111,24 @@ GIAY.push(
   ["số còn trong ô đang mở nhưng là ô khác", ["SAI-O"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, mo: [{ o: B, chu: "41.010.000" }] }],
   ["màn nêu ba ô rồi đếm phần còn lại", ["NEU-GOP"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), giá Y (2.000 đ), giá Z (3.000 đ) và 1 ô khác: Sổ vừa thay đổi." }],
   ["màn nêu hai ô rồi đếm phần còn lại", ["NEU-THIEU"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), giá Y (2.000 đ) và 1 ô khác: Sổ vừa thay đổi." }],
+  // HANG-DOI-GIU-SO-01 (5): câu báo nêu tên từng ô kèm số đã gõ. Ô bị xóa trắng không có số nào để nêu; mọi ô khác thiếu số là nêu thiếu.
+  ["ô vừa xóa không kèm số tiền vẫn là một ô đã nêu tên", ["NEU-GOP"], { lam: daXoa("12:phi"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), Neo của XE-12, giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["nêu hai ô, một ô vừa xóa, rồi đếm phần còn lại", ["NEU-THIEU"], { lam: daXoa("12:phi"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), Neo của XE-12 và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["ô không ai xóa mà câu báo thiếu số", ["NEU-THIEU"], { lam: (g) => { g.dinhGo("12:phi", "301000"); g.dinhGo(A, "41010000"); }, so: { [A]: ["1000"], "12:phi": ["301000"] }, cau: "Chưa lưu giá X (1.000 đ), Neo của XE-12, giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["giá thiếu số, cùng chuyến với khoản phí vừa xóa", ["NEU-THIEU"], { lam: daXoa("12:phi"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), Đơn giá chuyến XE-12, giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["xóa ở chuyến này không đỡ cho tên thiếu số ở chuyến khác", ["NEU-THIEU"], { lam: daXoa("12:phi"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), Neo của XE-13, giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["một lần xóa chỉ đỡ cho một tên thiếu số", ["NEU-THIEU"], { lam: daXoa("12:phi"), so: { [A]: ["1000"] }, cau: "Chưa lưu Neo của XE-12, Neo của XE-12, giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["ô còn số tiền được nêu tên mà không nêu số", ["MAT-IM"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Chưa lưu Đơn giá chuyến XE-11: Sổ vừa thay đổi.", ten: XE }],
+  ["bảo xóa mà sổ còn, màn chỉ nêu giá của cùng chuyến", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, cau: "Chưa lưu Đơn giá chuyến XE-11 (41.010.000 đ): Sổ vừa thay đổi.", ten: XE }],
+  ["bảo xóa mà sổ còn, màn nêu đủ ba ô rồi đếm ô này", ["NEU-GOP"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, cau: "Chưa lưu giá X (1.000 đ), giá Y (2.000 đ), giá Z (3.000 đ) và 1 ô khác: nhập lại các ô đó.", ten: XE }],
+  ["tên ô thiếu số thì chưa phải là đã nêu", ["NEU-THIEU"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Chưa lưu giá X (1.000 đ), giá Y, giá Z (3.000 đ) và 1 ô khác: Sổ vừa thay đổi." }],
+  // Mỗi lần bấm Hoàn tác là một yêu cầu. Dòng đã đổi ngày thêm lần nữa thì nút không làm gì và nói ra (HANG-DOI-GIU-SO-01).
+  ["đổi ngày rồi Hoàn tác, hai lượt liền", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); doiRoiHoanTac(g, "2026-08-22"); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["hai lượt Hoàn tác mà ngày cũ vào sổ ba lần, đè cả ngày người khác sửa", ["DE-NGUOI-KHAC", "GHI-HAI-LAN"], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); doiRoiHoanTac(g, "2026-08-22"); g.nguoiKhacGhi(RA_NGAY, "2026-08-25"); g.trangGhi(RA_NGAY, ["2026-08-25"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["Hoàn tác lần hai mà ngày không về, màn im", ["SO-CU-DE-MOI"], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
+  ["Hoàn tác lần hai bị nút từ chối vì ngày đã đổi thêm", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
+  ["nút nói chưa hoàn tác gì mà vẫn ghi, làm mất ngày vừa đổi", ["GHI-SO-BO", "MAT-IM"], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-01"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); g.trangGhi(RA_NGAY, ["2026-08-22"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
+  ["bấm Hoàn tác một lần mà ghi hai lần", ["GHI-HAI-LAN"], { lam: (g) => { g.dinhGo("11:ngay", "2026-09-20", [], { nut: true }); for (const x of [1, 2]) g.trangGhi("11:ngay", [`2026-08-0${x}`], ["2026-09-20"]); }, so: { "11:ngay": ["2026-09-20"] } }],
   ["đã bỏ bằng Esc mà vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.tuBo(A, "41010000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["không vào sổ mà màn nói đã lưu", ["BAO-DA-LUU"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Đã lưu Đơn giá (41.010.000 đ)" }],
   ["vào sổ và màn nói đã lưu", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Đã lưu Đơn giá (41.010.000 đ)" }],
@@ -86,7 +136,7 @@ GIAY.push(
   ["dán dừng giữa chừng, màn đếm thừa", ["BAO-DA-LUU", "MAT-IM"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 2/2 giá rồi dừng: sổ vừa đổi." }],
   ["dán dừng giữa chừng, màn đếm thiếu", ["BAO-SAI", "MAT-IM"], { lam: DAN([A, "41010000"]), so: { [A]: ["41010000"], [B]: ["1000"] }, cau: "Ghi được 0/2 giá rồi dừng: sổ vừa đổi." }],
   ["bảo xóa rồi Enter mà sổ còn, màn im", ["XOA-ROI"], { lam: (g) => g.dinhXoa(A, ["1000"]), so: { [A]: ["1000"] } }],
-  ["bảo xóa mà sổ còn, màn có nêu đúng dòng", [], { lam: (g) => g.dinhXoa(A, ["1000"]), so: { [A]: ["1000"] }, cau: "Chưa lưu phụ phí chuyến XE-11: sổ vừa đổi.", ten: () => "XE-11" }],
+  ["bảo xóa mà sổ còn, màn có nêu đúng ô", [], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, cau: "Chưa lưu Neo của XE-11: sổ vừa đổi.", ten: XE }],
   ["trang hết việc mà ô vẫn báo đang lưu", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cho: { cho: true, dangLuu: true } }],
 );
 const GIUA = [
@@ -164,12 +214,14 @@ test("baseline: mỗi ca khai đủ, lỗi đã sửa thì không còn vùng nà
   }
 });
 
+const xong = (loi) => ({ trangThai: "xong", loi });
+
 test("lỗi chỉ thuộc thẻ cũ khi bỏ đúng thao tác của thẻ đó thì lỗi hết", async () => {
   const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ lam: "chen", truoc: 13 }, { lam: "esc" }] };
   const ds = [{ the: "cu", vung: [{ co: ["chen"], loai: ["SAI-O"], o: ["gia"] }] }], loi = { loai: "SAI-O", o: "13:gia" };
-  const coChen = (c) => c.buoc.some((b) => b.lam === "chen"), canChen = async (c) => (coChen(c) ? [loi] : []);
+  const coChen = (c) => c.buoc.some((b) => b.lam === "chen"), canChen = async (c) => xong(coChen(c) ? [loi] : []);
   assert.equal((await vungCua(chuoi, loi, ds, canChen))?.ca.the, "cu");
-  assert.equal(await vungCua(chuoi, loi, ds, async () => [loi]), undefined, "bỏ chen mà lỗi vẫn còn: lỗi khác");
+  assert.equal(await vungCua(chuoi, loi, ds, async () => xong([loi])), undefined, "bỏ chen mà lỗi vẫn còn: lỗi khác");
   assert.equal(await vungCua(chuoi, { loai: "MAT-IM", o: "13:gia" }, ds, canChen), undefined, "khác loại");
   assert.equal(await vungCua(chuoi, { loai: "SAI-O", o: "13:phi" }, ds, canChen), undefined, "khác cột");
 });
@@ -178,8 +230,55 @@ test("lỗi cũ đứng trước không che lỗi mới trong cùng chuỗi", as
   const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ lam: "chen", truoc: 13 }, { lam: "esc" }] };
   const ds = [{ the: "cu", vung: [{ co: ["chen"], loai: ["SAI-O"], o: ["gia"] }] }];
   const cu = { loai: "SAI-O", o: "13:gia" }, keoTheo = { loai: "SO-LA", o: "14:phi" }, moi = { loai: "BAO-SAI", o: "15:gia" };
-  const loiCua = async (c) => (c.buoc.some((b) => b.lam === "chen") ? [cu, keoTheo, moi] : [moi]);
-  assert.deepEqual(await xepLoai(chuoi, await loiCua(chuoi), ds, loiCua), [{ loi: cu, the: "cu" }, { loi: keoTheo, the: "cu" }, { loi: moi, the: null }]);
+  const loiCua = async (c) => (c.buoc.some((b) => b.lam === "chen") ? xong([cu, keoTheo, moi]) : xong([moi]));
+  assert.deepEqual(await xepLoai(chuoi, (await loiCua(chuoi)).loi, ds, loiCua), [{ loi: cu, the: "cu" }, { loi: keoTheo, the: "cu" }, { loi: moi, the: null }]);
+});
+
+test("kiểm tra không hoàn tất trả unknown, không trả danh sách lỗi rỗng", () => {
+  assert.deepEqual(doiChieu({ loi: [], hong: "hết giờ chờ", hut: 0 }, 0), { trangThai: "unknown", vi: "hết giờ chờ" });
+  const hut = doiChieu({ loi: [], hong: null, hut: 2 }, 1);
+  assert.equal(hut.trangThai, "unknown", "bấm hụt thêm: có số chưa hề được gõ");
+  assert.equal("loi" in hut, false, "không có danh sách lỗi nào để ai đó đọc nhầm là hết lỗi");
+  assert.deepEqual(doiChieu({ loi: [], hong: null, hut: 1 }, 1), { trangThai: "xong", loi: [] });
+});
+
+test("unknown không được coi là hết lỗi: lỗi không bị gán cho thẻ cũ", async () => {
+  const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ lam: "chen", truoc: 13 }, { lam: "esc" }] };
+  const ds = [{ the: "cu", vung: [{ co: ["chen"], loai: ["SAI-O"], o: ["gia"] }] }], loi = { loai: "SAI-O", o: "13:gia" }, keoTheo = { loai: "SO-LA", o: "14:phi" };
+  const hong = { trangThai: "unknown", vi: "hết giờ chờ" };
+  assert.deepEqual(await xepLoai(chuoi, [loi], ds, async () => xong([])), [{ loi, the: "cu" }], "đối chứng: chạy đủ và hết lỗi thì mới là thẻ cũ");
+  assert.deepEqual(await xepLoai(chuoi, [loi], ds, async () => hong), [{ loi, the: null, chuaRo: true }]);
+  // Vùng nhận được lỗi thứ nhất, nhưng lượt đối chiếu cho lỗi kéo theo thì hỏng: lỗi đó vẫn là lỗi lạ.
+  let lan = 0;
+  assert.deepEqual(await xepLoai(chuoi, [loi, keoTheo], ds, async () => ((lan += 1) === 1 ? xong([]) : hong)), [{ loi, the: "cu" }, { loi: keoTheo, the: null, chuaRo: true }]);
+});
+
+test("bộ sinh: Hoàn tác luôn có một lần chuyển tháng đứng trước, không thì chẳng có nút nào để bấm", () => {
+  let lan = 0;
+  for (let hat = 1; hat <= 1000; hat += 1) {
+    let choHoanTac = 0;
+    for (const b of sinh(hat).buoc) {
+      if (b.lam === "doi-ngay" && b.tra === "chuyen") choHoanTac += 1;
+      if (b.lam === "hoan-tac") { lan += 1; assert.ok(choHoanTac > 0, `hạt ${hat}`); choHoanTac -= 1; }
+    }
+  }
+  assert.ok(lan > 100, `chỉ ${lan} lần Hoàn tác`);
+});
+
+test("tổng kết nói phần nào chưa được gõ, không coi bước hụt là đã kiểm", () => {
+  const go = { lam: "luot", tu: A, viec: [{ o: A, so: "1", phim: "Enter" }, { lam: "nguoi-khac", o: B, so: "9" }, { o: B, so: "2", phim: null }] }, tong = { viec: {}, soDinh: 0, soGo: 0 };
+  doPhu(tong, { buoc: [go, go, { lam: "dan", tu: A, so: ["3", "4"] }, { lam: "doi-ngay" }, { lam: "mang" }] }, { hutViec: { luot: 1, "doi-ngay": 1 }, vet: ["gõ 1 cho 11:gia Enter", "gõ 2 cho 12:gia ", "hụt 11:gia", "dán 3,4 từ 11:gia", "hụt dán"] });
+  assert.equal(kePhu(tong), "Đã làm trọn 2/4 bước phải bấm, gõ 4/6 số. Hụt: gõ liền 1/2, đổi ngày 1/1.");
+});
+
+test("unknown không được dùng để đóng thẻ: bộ nhanh không báo lỗi cũ đã hết", async () => {
+  // Chỉ hỏng ở ca có lỗi đã khai: đó là chỗ duy nhất có thẻ để đóng nhầm.
+  const coThe = docCa().filter((ca) => ca.mong.length).map((ca) => JSON.stringify(ca.chuoi));
+  const voi = (kq) => chayNhanh({ chay: async (chuoi) => ({ loi: [], hut: 0, hong: null, ...(coThe.includes(JSON.stringify(chuoi)) && kq) }) });
+  assert.ok((await voi({})).het.length > 0, "đối chứng: chạy đủ mà không còn lỗi thì có báo đã hết");
+  const hong = await voi({ hong: "hết giờ chờ" }), hut = await voi({ hut: 1 });
+  assert.deepEqual([hong.het, hong.hong], [[], "hết giờ chờ"]);
+  assert.deepEqual([hut.het, hut.loi.map((x) => x.loai)], [[], ["HUT"]]);
 });
 
 test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab bỏ theo, việc khác giữ nguyên", () => {
@@ -193,3 +292,94 @@ test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab bỏ theo, v
   assert.deepEqual(dauHieu(hai, { loai: "MAT-IM" }).co, ["doi-ngay", "doi-ngay-lai"]);
   assert.deepEqual(boThu(hai, "doi-ngay-lai").buoc, [doi(15, "2026-08-22"), doi(16, "2026-08-23")]);
 });
+
+// Cài lỗi ngược chỉ được nói "bắt được" khi tiến trình con tự chạy xong và đỏ đúng vì lỗi đã đoán. Các tiến trình ở đây là tiến trình thật.
+const LOI_DUNG = { loai: "SAI-O", luat: "I1", o: "13:gia", so: "1", ke: "41020000 gõ cho 12:gia mà vào 13:gia" };
+const SAI_O = dotBien.LOI_CAI.find((x) => x.ten === "sai-o");
+const ketQua = (them) => ({ hat: "x", loi: [], lan: 1, hong: null, het: [], ...them });
+function voiThuMuc(lam) {
+  const thuMuc = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-dot-bien-"));
+  try { return lam(thuMuc); } finally { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+const chayMa = (ma, { json, han = 20_000 } = {}) => voiThuMuc((thuMuc) => {
+  const ra = path.join(thuMuc, "kq.json"), ghi = json === undefined ? "" : `require("fs").writeFileSync(${JSON.stringify(ra)}, ${JSON.stringify(typeof json === "string" ? json : JSON.stringify(json))});`;
+  const con = dotBien.chayCon(["-e", `${ghi}${ma}`], { han });
+  return dotBien.ketLuan(con, fs.existsSync(ra) ? fs.readFileSync(ra, "utf8") : null);
+});
+const thoatVi = (cau) => `console.error(${JSON.stringify(cau)}); process.exit(1)`, NEM = thoatVi(LOI_DUNG.ke);
+
+test("cài lỗi ngược: tiến trình con phải tự chạy xong và nói khớp với file kết quả", () => {
+  assert.equal(chayMa("", { json: ketQua() }).kieu, "xanh");
+  const dung = chayMa(NEM, { json: ketQua({ loi: [LOI_DUNG] }) });
+  assert.deepEqual([dung.kieu, dung.loi], ["do", [LOI_DUNG]]);
+  // Mọi ca dưới đây đều có thể đã ghi ra đúng loại lỗi đang chờ, vẫn không được tính là bắt được.
+  const coLoi = ketQua({ loi: [LOI_DUNG] });
+  for (const [ten, ma, them, vi] of [
+    ["treo", "setTimeout(() => {}, 6000)", { json: coLoi, han: 1500 }, /quá hạn 1.5 giây/],
+    // Trên Windows, tiến trình bị giết thoát mã 1 và không có signal, y như test đỏ thật: chỉ câu lỗi nó in ra mới phân biệt được.
+    ["bị giết", 'process.kill(process.pid, "SIGKILL")', { json: coLoi }, /bị dừng bởi|lý do khác/],
+    ["mã thoát lạ", "process.exit(7)", { json: coLoi }, /thoát mã 7/],
+    ["chết trước khi ghi", NEM, {}, /không ghi kết quả/],
+    ["thoát 0 mà không ghi", "", {}, /không ghi kết quả/],
+    ["file ghi dở", NEM, { json: JSON.stringify(coLoi).slice(0, 40) }, /không đọc được/],
+    ["file thiếu phần", NEM, { json: { loi: [LOI_DUNG] } }, /thiếu phần/],
+    ["bộ kiểm hỏng sau khi đã thấy lỗi", NEM, { json: ketQua({ loi: [LOI_DUNG], hong: "hết giờ chờ" }) }, /hết giờ chờ/],
+    ["thoát 0 mà có lỗi", "", { json: coLoi }, /thoát 0/],
+    ["đỏ mà không có lỗi nào", NEM, { json: ketQua() }, /không có lỗi nào/],
+    ["đỏ vì chuyện khác", thoatVi("chuyện khác"), { json: coLoi }, /lý do khác/],
+  ]) {
+    const kl = chayMa(ma, them);
+    assert.equal(kl.kieu, "hong", ten);
+    assert.match(kl.vi, vi, ten);
+  }
+  assert.equal(dotBien.ketLuan(dotBien.chayCon([], { han: 1000, spawn: () => ({ status: null, signal: null, error: new Error("ENOENT") }) }), JSON.stringify(coLoi)).kieu, "hong");
+});
+
+test("cài lỗi ngược: con bị dừng hay bộ kiểm hỏng thì cả lượt đỏ, không nói bắt được", (t) => {
+  t.mock.method(console, "log", () => {});
+  const tomTat = process.env.GITHUB_STEP_SUMMARY;
+  delete process.env.GITHUB_STEP_SUMMARY; // kết quả giả không được lẫn vào trang tổng kết của CI
+  const luot = (...cacLan) => {
+    let lan = 0;
+    const spawn = (lenh, doiSo) => {
+      if (doiSo[0].endsWith("build-so-khach-pack.js")) return { status: 0, stdout: "", stderr: "" };
+      const [kq, thoat] = cacLan[lan++];
+      fs.writeFileSync(doiSo.at(-1), JSON.stringify(kq));
+      return { status: kq.loi.length ? 1 : 0, signal: null, stdout: kq.loi[0]?.ke ?? "", stderr: "", ...thoat };
+    };
+    // Bản chép chỉ cần đúng file sẽ bị cài lỗi.
+    const chep = () => {
+      const thuMuc = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-dot-bien-")), dich = path.join(thuMuc, dotBien.UNG_DUNG, SAI_O.file);
+      fs.mkdirSync(path.dirname(dich), { recursive: true });
+      fs.copyFileSync(path.join(__dirname, SAI_O.file), dich);
+      return thuMuc;
+    };
+    const maCu = process.exitCode;
+    try { return { ...dotBien.main(["sai-o"], { spawn, chep }), ma: process.exitCode }; } finally { process.exitCode = maCu; }
+  };
+  const chet = { status: null, signal: "SIGTERM", error: new Error("child terminated") }, coLoi = ketQua({ loi: [LOI_DUNG] });
+  try {
+    const dung = luot([ketQua()], [coLoi]);
+    assert.deepEqual([dung.hong, dung.ma ?? 0], [0, 0]);
+    assert.match(dung.dong[0], /^bắt được sai-o/);
+    for (const lan of [[coLoi, chet], [ketQua({ loi: [LOI_DUNG], hong: "hỏng sau khi thấy lỗi" }), {}], [ketQua({ loi: [LOI_DUNG], hong: "hỏng sau khi thấy lỗi" }), chet]]) {
+      const kq = luot([ketQua()], lan);
+      assert.deepEqual([kq.hong, kq.ma], [1, 1]);
+      assert.match(kq.dong[0], /^BỘ KIỂM HỎNG ở sai-o/);
+    }
+    assert.match(luot([ketQua()], [ketQua()]).dong[0], /^LỌT LƯỚI/);
+    assert.match(luot([ketQua()], [ketQua({ loi: [{ ...LOI_DUNG, loai: "MAT-IM" }] })]).dong[0], /^SAI LÝ DO/);
+    assert.throws(() => luot([ketQua(), chet]), /hỏng ngay ở đối chứng/);
+    assert.throws(() => luot([coLoi]), /đối chứng đỏ/);
+    assert.throws(() => luot([ketQua({ het: ["v417: SAI-O"] })]), /không còn ra lỗi đã khai/);
+  } finally { if (tomTat !== undefined) process.env.GITHUB_STEP_SUMMARY = tomTat; }
+});
+
+test("cài lỗi ngược: file bị cài lỗi luôn được trả lại nguyên văn", () => voiThuMuc((thuMuc) => {
+  const file = path.join(thuMuc, "a.js"), goc = "mot\r\nhai\r\n";
+  fs.writeFileSync(file, goc);
+  let luc = null;
+  assert.throws(() => dotBien.voiLoiCai(file, [["hai", "ba"]], () => { luc = fs.readFileSync(file, "utf8"); throw new Error("con chết"); }), /con chết/);
+  assert.deepEqual([luc, fs.readFileSync(file, "utf8")], ["mot\nba\n", goc]);
+  assert.equal(dotBien.voiLoiCai(file, [["khong co", "x"]], () => assert.fail("không được chạy")), null);
+}));

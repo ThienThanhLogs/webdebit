@@ -40,6 +40,9 @@ const bot = (tu, di) => {
   return con;
 };
 
+// Tên ô như màn gọi thuộc cột nào: "Đơn giá chuyến …", "ô ngày của …", "Neo của …"; còn lại là loại phí khác.
+const cotCuaTen = (t) => (/^đơn giá/i.test(t) ? "gia" : /(?:^|\s)ngày\s/i.test(t) ? "ngay" : /\bNeo\b/.test(t) ? "phi" : "phikhac");
+
 function toGiay() {
   const go = []; // { so, o, thay, luc }: số người dùng định đưa vào ô `o`, lúc nhìn màn ô đó đang là `thay`
   const xoa = []; // { o, luc }: người dùng bảo xóa ô
@@ -59,7 +62,8 @@ function toGiay() {
     // `cum`: số nằm trong một lượt dán (số của lượt, lấy ở lanDan). Lượt dán dừng giữa chừng thì màn nói "Ghi được 1/3 giá rồi dừng", đủ để biết từ số nào trở đi chưa vào.
     // `nut`: việc chốt bằng một nút (Chuyển, Hoàn tác). Câu "Lệnh vừa bấm chưa ghi" nói về việc này, không nói về số gõ tay.
     dinhGo(o, so, thay, { cum = 0, nut = false } = {}) { go.push({ so, o, thay: thay ?? [], cum, nut, luc: ++luc }); },
-    // Người gõ tự bỏ số đang gõ dở (Esc khi chưa rời ô): không vào sổ là đúng ý họ.
+    // Số không còn là việc phải làm, nên không vào sổ là đúng: người gõ tự bỏ (Esc khi chưa rời ô), hay nút Hoàn tác nói "Chưa hoàn tác gì"
+    // vì ngày của dòng đã đổi thêm lần nữa (HANG-DOI-GIU-SO-01). Đã bỏ mà vẫn ghi là GHI-SO-BO.
     tuBo(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.bo = true; },
     lanDan: () => ++lanDan,
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
@@ -76,8 +80,9 @@ function toGiay() {
         const khac = go.find((x) => x.so === so);
         if (!nguon && khac) them("SAI-O", o, `${so} gõ cho ${khac.o} mà vào ${o}`, so);
         else if (!nguon) them("SO-LA", o, `${o} nhận ${so}, số không ai gõ`, so);
-        else if (nguon.bo) them("GHI-SO-BO", o, `${so} đã bỏ bằng Esc mà vẫn vào ${o}`, so);
-        else if (vao.some((x) => x.so === so && x.o === o)) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} hơn một lần`, so);
+        else if (nguon.bo) them("GHI-SO-BO", o, `${so} đã bỏ mà vẫn vào ${o}`, so);
+        // Đếm theo số lần người dùng yêu cầu: đổi ngày rồi Hoàn tác, hai lượt như vậy, là hai lần bấm về cùng một ngày cũ.
+        else if (vao.filter((x) => x.so === so && x.o === o).length >= go.filter((x) => x.so === so && x.o === o).length) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} nhiều hơn số lần người dùng yêu cầu`, so);
         vao.push({ so, o, luc });
       }
       const daBaoXoa = xoa.some((x) => x.o === o);
@@ -101,7 +106,7 @@ function toGiay() {
 
     // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man`: ô → { hien, cho, dangLuu, tong }; `tong`: ô hiện tổng các khoản.
     // `cau`: các câu đang hiện, `daNoi`: mọi câu từng hiện, mỗi câu một phần tử. `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
-    // `ten(o)`: chữ mà màn dùng để gọi dòng của ô.
+    // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container).
     xet({ so, man, cau, daNoi, dangMo = [], congDon = () => false, ten = () => null }) {
       const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
@@ -110,7 +115,12 @@ function toGiay() {
       const dem = (c) => { const m = /Ghi được (\d+)\/(\d+) .*dừng/.exec(c); return m && { ghi: Number(m[1]), tong: Number(m[2]) }; };
       const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c) || dem(c)?.tong === cum(x.cum).length && dem(c).ghi === daGhi(x.cum));
       // Câu nói gộp "và 2 ô khác" chỉ đủ cho hai số, "Lệnh vừa bấm chưa ghi" chỉ nói về nút bấm sau cùng. Số rơi nhiều hơn thế vẫn là mất im.
-      const gopLai = chuaLuu.flatMap((c) => [...c.matchAll(/Chưa lưu:? ?([^:]*?) ?và (\d+) (?:ô|giá|số) khác/g)].map(([, neu, con]) => ({ neu: (neu.match(/\(\d/g) ?? []).length, con: Number(con) })));
+      const goi = (o, t) => Boolean(ten(o)) && t.includes(ten(o)) && cotCuaTen(t) === o.split(":")[1];
+      // Luật (5) đòi nêu tên ô kèm số đã gõ. Tên không kèm số chỉ đủ khi chính ô đó vừa bị xóa trắng (không có số nào để nêu), và mỗi lần xóa chỉ
+      // đỡ cho một tên. Giá thiếu số ở cùng dòng với khoản phí vừa xóa vẫn là nêu thiếu.
+      const neuDu = (cacTen) => { const conXoa = [...xoa]; return cacTen.filter((t) => { if (/\(\d/.test(t)) return true; const i = conXoa.findIndex((x) => goi(x.o, t)); if (i >= 0) conXoa.splice(i, 1); return i >= 0; }).length; };
+      const daGoi = chuaLuu.flatMap((c) => [...c.matchAll(/Chưa lưu:? ?([^:]*)/g)].map(([, doan]) => { const m = /^(.*?) ?và (\d+) (?:ô|giá|số) khác/.exec(doan); return { ten: (m ? m[1] : doan).split(", "), con: Number(m?.[2] ?? 0) }; }));
+      const gopLai = daGoi.filter((g) => g.con).map((g) => ({ neu: neuDu(g.ten), con: g.con }));
       const nutCuoi = go.findLast((x) => x.nut);
       // Hoàn tác bị từ chối thì câu đứng một mình "Sổ vừa thay đổi. Kiểm tra…"; sau dấu hai chấm thì nó là lý do của ô đã nêu tên.
       const cauNut = (ds) => ds.some((c) => /Lệnh vừa bấm chưa ghi|(?<!: )Sổ vừa thay đổi\. Kiểm tra/.test(c));
@@ -145,8 +155,10 @@ function toGiay() {
       }
       for (const x of xoa) {
         const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);
-        const daNeu = chuaLuu.some((c) => ten(x.o) && c.includes(ten(x.o)));
-        if (con.length && !viecSau && !daNeu) them("XOA-ROI", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn không nói`, con[0]);
+        if (!con.length || viecSau || daGoi.some((g) => g.ten.some((t) => goi(x.o, t)))) continue;
+        const gop = gopLai.find((g) => g.con > 0);
+        if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn chỉ nói chung là có ô chưa lưu`, con[0]); continue; }
+        them("XOA-ROI", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn không nói`, con[0]);
       }
       const noiChua = lay(chuaLuu);
       for (const x of go) if (noiChua.has(x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`, x.so);

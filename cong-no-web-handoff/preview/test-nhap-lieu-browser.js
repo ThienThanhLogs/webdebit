@@ -14,7 +14,7 @@ const { test } = require("./shared-browser.js");
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { docCa, soVoiMong } = require(path.join(BO, "ca.js"));
 const { choi } = require(path.join(BO, "nguoi-go.js"));
-const { sinh, ke } = require(path.join(BO, "chuoi.js"));
+const { sinh, ke, mauSo } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH } = require(path.join(BO, "nhanh.js"));
 
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
@@ -53,4 +53,12 @@ test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng k
   const { loi, hong } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
   assert.deepEqual(loi, []);
   assert.match(hong, /\S/);
+});
+
+// Bấm trượt thì con trỏ còn ở ô đang gõ dở. Người gõ giả từng quên điều đó, gõ số sau nối vào số trước rồi đổ lỗi cho web.
+test("nhập liệu: bấm hụt giữa lúc gõ dở thì số sau thay số trước, không gõ nối", async () => {
+  const go = (so, phim = null) => ({ lam: "luot", tu: "12:gia", viec: [{ o: "12:gia", so, phim }] }), chuyen = (ngay) => ({ lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" }), het = { lam: "mang", viec: "het" };
+  const { loi, hut, hong, lenh } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [chuyen("2026-08-20"), het, go("41040000"), chuyen("2026-08-23"), go("41070000", "Enter"), het] });
+  assert.deepEqual([loi, hut, hong], [[], 1, null], "chuyến 16 đã sang tháng khác nên lần bấm thứ hai vào ngày của nó phải hụt");
+  assert.deepEqual(lenh.filter((x) => x.duong === "trips/price").map((x) => x.than.unit_price_vnd), ["41070000"]);
 });
