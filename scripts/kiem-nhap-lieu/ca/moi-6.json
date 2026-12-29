@@ -1,0 +1,126 @@
+{
+ "the": "moi-6",
+ "ten": "Câu báo chưa lưu của lượt dán hay của ngày biến mất khi một giá khác lưu xong",
+ "mong": [
+  {
+   "loai": "BAO-ROI-MAT",
+   "o": "13:gia"
+  }
+ ],
+ "vung": [
+  {
+   "co": [
+    "dan"
+   ],
+   "loai": [
+    "BAO-ROI-MAT"
+   ],
+   "o": [
+    "gia"
+   ]
+  },
+  {
+   "co": [
+    "doi-ngay"
+   ],
+   "loai": [
+    "BAO-ROI-MAT"
+   ],
+   "o": [
+    "ngay"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": 2126,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41020000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "11:gia",
+      "so": "61030000"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 2
+   },
+   {
+    "lam": "dan",
+    "tu": "13:gia",
+    "so": [
+     "41050000"
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 0
+   },
+   {
+    "lam": "luot",
+    "tu": "14:gia",
+    "viec": [
+     {
+      "so": "41090000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -19,4 +19,4 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 
 - Chưa đổi luật nào đang chạy. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md), [`PHI-ROI-O-01`](phi-roi-o-01.md) giữ nguyên.
 - CÒN MỞ: ba câu ở mục 10 của spec. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
-- Tên file, số chuỗi, giờ chạy đêm, và việc xếp `moi-2`, `moi-3` vào chặng 1 là Claude đề xuất.
+- Tên file, số chuỗi, giờ chạy đêm, và việc xếp `moi-2` tới `moi-5` vào chặng 1 là Claude đề xuất.

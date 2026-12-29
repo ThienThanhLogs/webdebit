@@ -55,6 +55,9 @@ const GIAY = [
   ["màn nói gộp một ô mà rơi hai số", ["MAT-IM", "NEU-THIEU"], { lam: (g) => { g.dinhGo(A, "41010000"); g.dinhGo(B, "41020000"); }, so: { [A]: ["1000"], [B]: ["1000"] }, cau: "Chưa lưu: giá khác và 1 ô khác" }],
   ["màn nói lệnh vừa bấm chưa ghi", ["NEU-THIEU"], { lam: (g) => g.dinhGo(A, "41010000", [], { nut: true }), so: { [A]: ["1000"] }, cau: "Lệnh vừa bấm chưa ghi vì sổ vừa đổi." }],
   ["câu của nút bấm không nói về số gõ tay", ["MAT-IM"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Lệnh vừa bấm chưa ghi vì sổ vừa đổi." }],
+  ["Hoàn tác bị từ chối, màn chỉ nói sổ vừa thay đổi", ["NEU-THIEU"], { lam: (g) => g.dinhGo("11:ngay", "2026-09-20", [], { nut: true }), so: { "11:ngay": ["2026-08-21"] }, cau: "Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại." }],
+  ["lý do của một ô khác không nói về nút vừa bấm", ["MAT-IM"], { lam: (g) => g.dinhGo("11:ngay", "2026-08-21", [], { nut: true }), so: { "11:ngay": ["2026-09-20"] }, cau: "Chưa lưu Đơn giá (41.990.000 đ): Sổ vừa thay đổi. Kiểm tra dữ liệu mới." }],
+  ["câu lệnh vừa bấm hiện rồi tự mất", ["BAO-ROI-MAT"], { lam: (g) => g.dinhGo("11:ngay", "2026-08-21", [], { nut: true }), so: { "11:ngay": ["2026-09-20"] }, daNoi: "Lệnh vừa bấm chưa ghi vì sổ vừa đổi." }],
   ["câu báo hiện rồi tự mất", ["BAO-ROI-MAT"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, daNoi: "Chưa lưu 41.010.000" }],
   ["màn nêu đúng ngày chưa lưu", [], { lam: (g) => g.dinhGo("11:ngay", "2026-08-22"), so: { "11:ngay": ["2026-09-20"] }, cau: "Chưa lưu ngày 22/08/2026" }],
   ["cả lượt dán bị trả lại, màn bảo dán lại", [], { lam: (g) => g.dinhGo(A, "41010000", [], { cum: true }), so: { [A]: ["1000"] }, cau: "Các số vừa dán chưa ghi vì sổ vừa đổi." }],
@@ -147,4 +150,7 @@ test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab bỏ theo, v
   assert.equal(boThu(chuoi, "mui-ten").buoc[0].viec.at(-1).phim, "Enter");
   assert.equal(boThu(chuoi, "mat-sau").buoc[0].viec[1].viec, "xong");
   assert.deepEqual(boThu(chuoi, "tin").buoc.length, 1);
+  const doi = (dong, ngay) => ({ lam: "doi-ngay", dong, ngay, tra: "chuyen" }), hai = { mau: { cot: "rieng" }, buoc: [doi(16, "2026-08-21"), doi(15, "2026-08-22"), doi(16, "2026-08-23")] };
+  assert.deepEqual(dauHieu(hai, { loai: "MAT-IM" }).co, ["doi-ngay", "doi-ngay-lai"]);
+  assert.deepEqual(boThu(hai, "doi-ngay-lai").buoc, [doi(15, "2026-08-22"), doi(16, "2026-08-23")]);
 });

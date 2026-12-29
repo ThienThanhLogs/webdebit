@@ -150,6 +150,8 @@ async function rutGon(chuoi, conLoi, tran = 400) {
 // Cùng chuỗi, không còn thao tác hay sự cố `thu`. Phím Tab và mũi tên thì thay bằng Enter, số phụ phí gõ sau Tab bỏ theo, để con trỏ và giấy
 // vẫn khớp; các việc khác vẫn nguyên.
 function boThu(chuoi, thu) {
+  // Đổi ngày cùng một chuyến nhiều lần: chỉ giữ lần sau cùng.
+  if (thu === "doi-ngay-lai") return { ...chuoi, buoc: chuoi.buoc.filter((b, i) => b.lam !== "doi-ngay" || !chuoi.buoc.slice(i + 1).some((x) => x.lam === "doi-ngay" && x.dong === b.dong)) };
   const bo = (b) => {
     if (b.lam === "mang" && b.viec === thu) return [{ ...b, viec: "xong" }];
     if (b.lam === thu) return [];
@@ -174,7 +176,8 @@ const viecCon = (chuoi) => chuoi.buoc.flatMap((b) => (b.lam === "luot" ? [b, ...
 
 /** Dấu hiệu của một lỗi trong chuỗi đã rút gọn: loại lỗi, cột bị, kiểu sổ, và đúng những thứ còn phải có mới ra lỗi. */
 function dauHieu(chuoi, loi) {
-  const co = new Set();
+  const co = new Set(), doiNgay = chuoi.buoc.filter((b) => b.lam === "doi-ngay").map((b) => b.dong);
+  if (new Set(doiNgay).size < doiNgay.length) co.add("doi-ngay-lai");
   for (const v of viecCon(chuoi)) {
     if (v.lam === "luot") {
       const so = v.viec.filter((x) => x.so && !x.lam);

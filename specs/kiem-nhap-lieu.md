@@ -72,7 +72,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do |
 | Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật |
 
-**Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây.
+**Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL.
 
 **Baseline.** `mong` là đúng các lỗi ca đó phải ra hôm nay. Thừa một lỗi là đỏ; thiếu một lỗi cũng đỏ, để người sửa phải ghi nhận bằng cách đặt `mong` và `vung` về `[]`. Từ đó ca ấy canh lỗi không quay lại.
 
@@ -90,6 +90,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 Khi đỏ:
 
 - **"lỗi mới"**: phát lại, đọc nhật ký. Web sai thì sửa web, hoặc lập thẻ rồi thêm file vào `ca/`. Bộ kiểm chấm sai thì sửa `to-giay.js` kèm tình huống viết tay ở `test-nhap-lieu-kiem.js`, rồi chạy lại `dot-bien.js`. Không xóa phép kiểm, không nới vùng cho xanh.
+- **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong`, `vung` của ca đó về `[]`.
 - **"KHÔNG CÀI ĐƯỢC"**: mã web ở chỗ cài lỗi đã đổi. Tìm chỗ mới tương ứng trong `dot-bien.js`.
 
@@ -97,7 +98,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 15 lỗi cài vào mô hình, tình huống viết tay của tờ giấy; 14 ca và 8 chuỗi trộn trên trình duyệt | dưới 1 giây + 22 giây |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 15 lỗi cài vào mô hình, tình huống viết tay của tờ giấy; 17 ca và 8 chuỗi trộn trên trình duyệt | dưới 1 giây + 22 giây |
 | Đêm | 03:10 mỗi đêm, chạy tay, và PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 9 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới | 50 giây + 15 phút, khoảng 25 chuỗi mỗi phút |
 
 Bộ nhanh không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -117,10 +118,10 @@ Không ghép vào `flaky-nightly.yml`: workflow đó tự chạy 10 lượt trê
 | Gõ theo hàng: giá, Tab, phí, Enter | Nhanh | I1, I2 (v418) |
 | Phím mũi tên lúc đang gõ | Nhanh | I1, I2 (v425) |
 | Xóa trắng phụ phí, hộp hỏi | Nhanh | I1, I2 (v416) |
-| Dán một cột giá | Nhanh | I3 (v415), I2 khi còn lệnh chưa rõ kết quả (`moi-3`) |
+| Dán một cột giá | Nhanh | I3 (v415), I2 khi còn lệnh chưa rõ kết quả (`moi-3`), I4 khi sổ vừa đổi (`moi-6`) |
 | Gõ sửa cùng một ô | Nhanh | không |
 | Bấm chuột rời ô, Esc | Nhanh | không |
-| Đổi ngày, chuyển tháng | Nhanh | I2 (v405), I2 khi đang ghi giá vừa dán (`moi-2`) |
+| Đổi ngày, chuyển tháng | Nhanh | I2 (v405), I2 khi đang ghi giá vừa dán (`moi-2`) hay còn lệnh chưa rõ kết quả (`moi-4`), I3 khi đổi hai lần liền (`moi-5`), I4 (`moi-6`) |
 | Hoàn tác chuyển tháng | Nhanh | I5 (v384) |
 | Người khác sửa cùng lúc | Nhanh | I2 nêu thiếu (`moi-1`, xem dưới) |
 | Mất mạng trước, sau khi ghi; máy chủ bận; trả lời đảo thứ tự | Nhanh | không |
@@ -136,7 +137,7 @@ Thẻ đã biết:
 | --- | --- |
 | Có chuỗi phát lại trong `ca/` | v384, v403, v405, v415, v416, v417, v418, v425 |
 | Luật cũ yếu hơn I2, không phải web chạy sai | `moi-1`: sổ vừa đổi thì các số đang chờ bị bỏ, câu báo nêu ba ô rồi đếm "và 2 ô khác", đúng [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (4), (5) |
-| Bộ kiểm tự tìm ra, chưa có thẻ | `moi-2`: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ. `moi-3`: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. Cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên |
+| Bộ kiểm tự tìm ra, chưa có thẻ | `moi-2`: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ. `moi-3`: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. `moi-4`: như `moi-3` nhưng là bấm Chuyển ngày. Ba lỗi này cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên. `moi-5`: đổi ngày một chuyến sang tháng khác, bấm Chuyển, đổi tiếp ngày khác ở đúng ô đó khi lệnh trước chưa xong thì lần đổi sau bị bỏ, sổ giữ ngày trước (ô khóa mà không báo). `moi-6`: câu "chưa ghi" của lượt dán hay của ngày mất khi một giá khác lưu xong, cùng kiểu v403 |
 | Chưa tái hiện | v406 |
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
@@ -160,7 +161,7 @@ Chốt có giá trị nhất vẫn là bộ nhanh: nó bắt hậu quả, dù m�
 | Chặng | Việc | Tình trạng |
 | --- | --- | --- |
 | 0 | Bộ kiểm và tài liệu này | Đang làm |
-| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, `moi-2`, `moi-3`; phụ phí lạ thì hỏi | Chờ giao |
+| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, `moi-2` tới `moi-5`; phụ phí lạ thì hỏi | Chờ giao |
 | 2 | Lõi chạy bóng: nhận sự kiện, so kết quả, không ghi | |
 | 3 | Đơn giá và cột phí riêng chạy qua lõi, có công tắc | |
 | 4 | Ô Khác, dán, xóa, Hoàn tác, chuyển tháng (v384, v403, v405, v415) | |

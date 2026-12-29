@@ -11,7 +11,8 @@
 "use strict";
 
 const path = require("node:path");
-const { toGiay } = require("./to-giay.js");
+const { stripVTControlCharacters } = require("node:util");
+const { toGiay, soTrong } = require("./to-giay.js");
 
 const PREVIEW = path.resolve(__dirname, "../../cong-no-web-handoff/preview");
 const NEO = 1;
@@ -63,7 +64,8 @@ async function choi(chuoi, { goc = PREVIEW } = {}) {
   try {
     await withPage(async ({ page, world }) => { ket = await dien(page, world, chuoi, giay, vet); }, dungSo(chuoi.mau));
   } catch (loi) {
-    const cau = String(loi?.message ?? loi).split("\n").slice(0, 3).join(" ");
+    const dong = stripVTControlCharacters(String(loi?.message ?? loi)).split("\n"), che = dong.find((d) => d.includes("intercepts pointer"));
+    const cau = [...dong.slice(0, 3), ...(che ? [che.trim()] : [])].join(" ");
     // Trang ném lỗi JS (withPage tự kiểm) hay bộ kiểm hỏng: không phải bất biến nào nhưng không được bỏ qua.
     ket ??= { coBao: [], hut: 0, lenh: [] };
     giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, ke: cau });
@@ -152,13 +154,30 @@ async function dien(page, world, chuoi, giay, vet) {
     const nut = page.locator('.month-chip[data-month="2026-09"]');
     if (await nut.count()) { await nut.click(); await chay(50); await lang(); }
   }
+  // Bấm chuột như người: chỗ định bấm bị che thì cuộn nó ra giữa màn rồi bấm; vẫn bị che hay không còn đó thì trả false. Xét thẳng trên trang,
+  // không chờ hết giờ: máy chậm không được biến một cú bấm thành "hụt". Bấm được mà vẫn lỗi thì để lỗi ném ra.
+  async function bam(cho) {
+    if (!await cho.count()) return false;
+    const trong = await cho.evaluate((n) => {
+      const thay = () => {
+        const r = n.getBoundingClientRect(), t = r.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return Boolean(t && (n.contains(t) || t.contains(n) && t.closest("button,td") === n.closest("button,td")));
+      };
+      if (n.disabled) return false; // nút đang tắt ("Đang ghi…"): trang chưa cho bấm
+      if (thay()) return true;
+      n.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      return thay();
+    });
+    if (trong) await cho.click();
+    return trong;
+  }
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
   async function bamO(o, { mu = false } = {}) {
     await veThang9();
     goDo = null;
-    const td = page.locator(oTren(o)), thay = await nhin();
-    try { await td.click({ timeout: 700 }); } catch { hut += 1; ghiVet("hụt", o); return null; }
+    const thay = await nhin();
+    if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o); return null; }
     await chay(50);
     await lang();
     const vao = await page.evaluate((chon) => {
@@ -209,8 +228,11 @@ async function dien(page, world, chuoi, giay, vet) {
       }, so.join("\n"));
       await chay(50);
       await lang();
-      try { await page.locator(".paste-write").click({ timeout: 700 }); } catch { hut += 1; ghiVet("hụt dán"); await phim("Escape"); return; }
-      for (const [i, x] of so.entries()) { const o = `${thuTu[thuTu.indexOf(Number(dau)) + i]}:gia`; giay.dinhGo(o, x, thay.get(o)?.hien, { cum: true }); }
+      // Trước khi bấm Ghi, người dán đọc khung xem lại: dòng "Dòng 2 · … 61.090.000 đ → 41.110.000 đ, ghi đè giá đang có" là đã thấy số đang có.
+      const xem = await page.evaluate(() => [...document.querySelectorAll(".paste-review .paste-list .what")].map((n) => n.innerText));
+      const thayODong = (i) => soTrong(xem.find((d) => d.startsWith(`Dòng ${i + 1} `)) ?? "");
+      if (!await bam(page.locator(".paste-write").first())) { hut += 1; ghiVet("hụt dán"); await phim("Escape"); return; }
+      for (const [i, x] of so.entries()) { const o = `${thuTu[thuTu.indexOf(Number(dau)) + i]}:gia`; giay.dinhGo(o, x, [...(thay.get(o)?.hien ?? []), ...thayODong(i)], { cum: true }); }
       ghiVet("dán", so.join(","), "từ", tu);
       await chay(50);
       await lang();
@@ -224,9 +246,9 @@ async function dien(page, world, chuoi, giay, vet) {
       await phim("Enter");
       if (!await page.locator(".move-ask").count()) { giay.dinhGo(o, ngay, [cu]); ghiVet("đổi ngày", o, ngay, "không sang tháng khác nên không hỏi"); return; }
       await chay(600); // nút Chuyển chỉ nhận bấm sau nửa giây
+      if (!await bam(page.locator(tra === "chuyen" ? ".move-yes" : ".move-no").first())) { hut += 1; ghiVet("hụt", tra); await phim("Escape"); return; }
       if (tra === "chuyen") giay.dinhGo(o, ngay, [cu], { nut: true });
       ghiVet("đổi ngày", o, ngay, tra);
-      await page.locator(tra === "chuyen" ? ".move-yes" : ".move-no").first().click();
       await chay(50);
       await lang();
     },
@@ -289,7 +311,8 @@ async function dien(page, world, chuoi, giay, vet) {
   const banRon = () => page.evaluate(() => window.SoKhachV7Api.busyCount());
   for (const b of chuoi.buoc) {
     await LAM[b.lam](b);
-    if (cho.length || await banRon()) continue;
+    // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
+    if (cho.length || await banRon() || await page.locator(".retry-command").count()) continue;
     await chay(50);
     const so = chupSo(world);
     giay.nhinGiua({ so: (o) => so[o] ?? [], man: await nhin() });

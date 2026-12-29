@@ -96,7 +96,9 @@ function toGiay() {
       // Câu nói gộp "và 2 ô khác" chỉ đủ cho hai số, "Lệnh vừa bấm chưa ghi" chỉ nói về nút bấm sau cùng. Số rơi nhiều hơn thế vẫn là mất im.
       let gop = Math.max(0, ...[...cauChuaLuu.matchAll(/và (\d+) (?:ô|giá|số) khác/g)].map((m) => Number(m[1])));
       const nutCuoi = go.findLast((x) => x.nut);
-      const noiGop = (x) => (x === nutCuoi && /Lệnh vừa bấm chưa ghi/.test(cauChuaLuu)) || gop-- > 0;
+      // Hoàn tác bị từ chối thì câu đứng một mình "Sổ vừa thay đổi. Kiểm tra…"; sau dấu hai chấm thì nó là lý do của ô đã nêu tên.
+      const cauNut = (chu) => /Lệnh vừa bấm chưa ghi|(?<!: )Sổ vừa thay đổi\. Kiểm tra/.test(chu);
+      const noiGop = (x) => (x === nutCuoi && cauNut(cau)) || gop-- > 0;
       const coBao = [];
       for (const o of new Set(go.map((x) => x.o))) {
         const cua = go.filter((x) => x.o === o && !x.bo), giu = so(o), xoaSau = xoa.findLast((x) => x.o === o)?.luc ?? 0;
@@ -110,7 +112,7 @@ function toGiay() {
           if (noiGop(x)) { them("NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`); continue; }
           const cu = cua.find((c) => c.luc < x.luc && giu.includes(c.so));
           if (cu) them("SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}`);
-          else if (tung.has(x.so) || x.cum && dungCum(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`);
+          else if (tung.has(x.so) || x.cum && dungCum(daNoi) || x === nutCuoi && cauNut(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`);
           else them("MAT-IM", o, `${x.so} (${o}) không vào sổ, màn không nói; sổ giữ ${giu.join(", ") || "trống"}`);
         }
       }

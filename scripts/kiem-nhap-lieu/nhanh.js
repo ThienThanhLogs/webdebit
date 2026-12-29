@@ -21,7 +21,9 @@ async function chayXanh({ goc } = {}) {
   const viec = [...docCa().filter((ca) => !ca.mong.length).map((ca) => [ca.file, ca.chuoi]), ...HAT_XANH.map((h) => [h, sinh(h)])];
   for (const [hat, chuoi] of viec) {
     lan += 1;
-    const { loi } = await choi(chuoi, { goc });
+    const { loi, hut } = await choi(chuoi, { goc });
+    // Bấm hụt thì số của lượt đó chưa hề được gõ: không ra lỗi nào cũng không được tính là đúng.
+    if (hut) loi.push({ loai: "HUT", luat: null, o: null, ke: `bấm hụt ${hut} lần nên chưa kiểm đủ` });
     if (loi.length) return { hat, loi, lan };
   }
   return { hat: null, loi: [], lan };
