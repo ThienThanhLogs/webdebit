@@ -58,7 +58,8 @@ function dungSo(mau) {
   };
 }
 
-/** Chạy một chuỗi. Trả { loi, coBao, hut, hutViec, vet, lenh, hong }. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
+/** Chạy một chuỗi. Trả { loi, coBao, hut, vetBuoc, vet, lenh, hong }. `vetBuoc`: từng bước { ma, lam, hut }, để biết đúng bước nào không làm được;
+ * null khi chuỗi không chạy hết, kể cả vì trang tự ném lỗi. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
  * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. */
 async function choi(chuoi, { goc = PREVIEW } = {}) {
   const { withPage } = require(path.join(goc, "so-khach-v7-browser-world.js"));
@@ -73,7 +74,7 @@ async function choi(chuoi, { goc = PREVIEW } = {}) {
     // để không ai đi tìm lỗi web từ một lượt chạy hỏng, và cũng không ai coi lượt đó là xanh.
     if (loiTrang.length) giay.loi.push({ loai: "TRANG-LOI", luat: null, o: null, so: null, ke: loiTrang[0].slice(0, 200) });
     else hong = cau;
-    ket ??= { coBao: [], hut: 0, hutViec: {}, lenh: [] };
+    ket ??= { coBao: [], hut: 0, vetBuoc: null, lenh: [] };
   }
   return { ...ket, loi: giay.loi, vet, hong };
 }
@@ -333,12 +334,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   await LAM.mang({ viec: "het" });
   await lang();
   vet.length = 0;
-  const hutViec = {}; // bước nào có bấm hụt, đếm theo loại
+  const vetBuoc = [];
   const banRon = () => page.evaluate(() => window.SoKhachV7Api.busyCount());
   for (const b of chuoi.buoc) {
     const truoc = hut;
     await LAM[b.lam](b);
-    if (hut > truoc) hutViec[b.lam] = (hutViec[b.lam] ?? 0) + 1;
+    vetBuoc.push({ ma: b.ma, lam: b.lam, hut: hut > truoc });
     // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
     if (cho.length || await banRon() || await page.locator(".retry-command").count()) continue;
     await chay(50);
@@ -377,7 +378,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, daNoi: [...noi], dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
-  return { coBao, hut, hutViec, lenh };
+  return { coBao, hut, vetBuoc, lenh };
 }
 
 module.exports = { choi, PREVIEW };

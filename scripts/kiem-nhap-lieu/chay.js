@@ -76,7 +76,7 @@ async function tim() {
       daGhi += kq.lenh.filter((x) => x.status === 200).length;
       if (kq.hong) { hong.push({ hat: chuoi.hat, cau: kq.hong }); luu(`bo-kiem-hong_${chuoi.hat}`, { hong: kq.hong, hat: chuoi.hat, banMa: banMa(), may: MAY, vet: kq.vet, chuoi }); continue; }
       doPhu(phu, chuoi, kq);
-      const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) { const x = doiChieu(await choiChac(c), kq.hut); nho.set(k, x); if (x.trangThai !== "xong") unknown.push({ hat: chuoi.hat, vi: x.vi }); } return nho.get(k); };
+      const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) { const x = doiChieu(await choiChac(c), kq); nho.set(k, x); if (x.trangThai !== "xong") unknown.push({ hat: chuoi.hat, vi: x.vi }); } return nho.get(k); };
       for (const { loi, the } of await xepLoai(chuoi, kq.loi, daCo, loiCua)) {
         const dem = (dau, them) => { const m = gap.get(dau); if (m) { m.lan += 1; if (m.cacHat.length < 50) m.cacHat.push(chuoi.hat); return false; } gap.set(dau, { lan: 1, cacHat: [chuoi.hat], ...them }); return true; };
         const dauCu = (t) => `${t} ${loi.loai} ${loi.o?.split(":")[1] ?? "-"}`;

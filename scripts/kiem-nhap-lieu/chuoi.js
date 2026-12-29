@@ -109,7 +109,8 @@ function sinh(hat, { tat = [], doDai = 4 } = {}) {
     }
     buoc.push(...chungQuanh());
   }
-  return { phien: PHIEN, hat, mau: mauSo(cot), nhip: chon([20, 60, 60, 120]), buoc };
+  // `ma` theo bước suốt lúc rút gọn hay bỏ bớt thao tác, để so hai lượt chạy theo từng bước (doiChieu ở ca.js).
+  return { phien: PHIEN, hat, mau: mauSo(cot), nhip: chon([20, 60, 60, 120]), buoc: buoc.map((b, ma) => ({ ma, ...b })) };
 }
 
 // ---- Rút gọn ----
@@ -222,9 +223,13 @@ function ke(b) {
 const VIEC_BAM = { luot: "gõ liền", xoa: "xóa", dan: "dán", "doi-ngay": "đổi ngày", "hoan-tac": "Hoàn tác" };
 /** Cộng vào `tong` phần chuỗi định làm và phần đã làm thật: bước phải bấm (theo loại), số phải gõ. Bấm hụt thì các số của lượt đó không được gõ,
  * nên "không có lỗi mới" chỉ nói về phần đã làm. */
-function doPhu(tong, chuoi, { hutViec, vet }) {
-  for (const b of chuoi.buoc) if (VIEC_BAM[b.lam]) (tong.viec[b.lam] ??= { dinh: 0, hut: 0 }).dinh += 1;
-  for (const [lam, n] of Object.entries(hutViec)) tong.viec[lam].hut += n;
+function doPhu(tong, chuoi, { vetBuoc, vet }) {
+  const xong = new Set((vetBuoc ?? []).filter((b) => !b.hut).map((b) => b.ma));
+  for (const b of chuoi.buoc.filter((x) => VIEC_BAM[x.lam])) {
+    const dem = tong.viec[b.lam] ??= { dinh: 0, hut: 0 };
+    dem.dinh += 1;
+    if (!xong.has(b.ma)) dem.hut += 1;
+  }
   tong.soDinh += chuoi.buoc.reduce((n, b) => n + (b.lam === "dan" ? b.so.length : b.lam === "luot" ? b.viec.filter((v) => !v.lam).length : 0), 0);
   tong.soGo += vet.reduce((n, d) => n + (/^gõ /.test(d) ? 1 : /^dán /.test(d) ? d.split(" ")[1].split(",").length : 0), 0);
   return tong;

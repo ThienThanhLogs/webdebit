@@ -74,7 +74,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 
 **Bộ kiểm hỏng khác lỗi web.** Chuỗi không chạy hết (hết giờ chờ, không bấm được) thì không kết luận gì về web: báo riêng là "bộ kiểm hỏng", vẫn đỏ. Chỉ khi trang tự ném lỗi mới tính là lỗi web.
 
-**Đối chiếu có hai kết luận: "xong" kèm danh sách lỗi, hoặc "unknown".** Unknown khi bộ kiểm hỏng giữa chừng, hay bấm hụt nhiều hơn chuỗi gốc nên có số chưa hề được gõ. Unknown không mang danh sách lỗi nào, nên không ai đọc nhầm thành "không lỗi": nó không được dùng để gán lỗi cho thẻ cũ, không được báo "không còn lỗi" để đóng thẻ, và chuỗi rút gọn rơi vào đó thì bị bỏ. Tổng kết lượt tìm in số lần unknown.
+**Đối chiếu có hai kết luận: "xong" kèm danh sách lỗi, hoặc "unknown".** "Xong" chỉ khi mọi bước còn lại đều làm được hay bấm hụt **y như ở chuỗi gốc**, so theo số riêng của từng bước (`ma`). Còn lại là unknown: bộ kiểm hỏng hay trang chết giữa chừng, một bước hụt thêm, hoặc một bước chuỗi gốc hụt mà nay làm được (nó có thể đè mất dấu vết của lỗi). So tổng số lần hụt là không đủ: chuỗi gốc hụt Hoàn tác, lượt đối chiếu hụt đúng số cần kiểm, hai tổng vẫn bằng nhau. Unknown không mang danh sách lỗi nào, nên không ai đọc nhầm thành "không lỗi": nó không được dùng để gán lỗi cho thẻ cũ, không được báo "không còn lỗi" để đóng thẻ, và chuỗi rút gọn rơi vào đó thì bị bỏ. Tổng kết lượt tìm in số lần unknown.
 
 **Phủ thật.** Tổng kết cũng in đã làm trọn bao nhiêu bước phải bấm, gõ bao nhiêu số trên số định gõ, và hụt ở loại thao tác nào. "Không có lỗi mới" chỉ nói về phần đã làm.
 
@@ -233,13 +233,13 @@ Bằng chứng chạy lại được:
 | Phát lại có ổn định không | 29 chuỗi × 4 lượt: nhật ký giống từng chữ; vẫn giống khi CPU chậm 4 lần, đổi múi giờ, đổi ngày máy (+4, +40, +400 ngày). Đo trên bản đầu; bản này có test so hai lượt ở mỗi PR và `--lap` |
 | Lỗi cài đỏ vì chính nó không | đối chứng chạy cùng 37 chuỗi trên bản chép chưa hỏng: không có lỗi ngoài baseline. Hai chuỗi do lượt tìm tự rút gọn trên bản hỏng: phát lại đỏ trên bản hỏng, sạch trên bản thật |
 | Riêng lượt tìm ngẫu nhiên có thấy lỗi cài không | thử 8 lỗi, mỗi lỗi 70 chuỗi cùng seed, so với đối chứng: thấy 7. **Không thấy** lỗi giá chờ gửi kèm phụ phí cũ làm mất khoản phí vừa ghi; lỗi đó chỉ có ca cố định `dung-phi-roi-gia` bắt |
-| Lượt tìm có đỏ giả không | 110 chuỗi (hạt 4) trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào, 3 lượt đối chiếu unknown |
+| Lượt tìm có đỏ giả không | 110 chuỗi (hạt 4) trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào, 9 lượt đối chiếu unknown (3 khi còn so tổng số lần hụt) |
 | Trong 110 chuỗi đó, bao nhiêu việc được làm thật | trọn 522/547 bước phải bấm, gõ 902/920 số. **Hụt:** đổi ngày 15/56, Hoàn tác 4/22, dán 3/26, gõ liền 3/437. Phần hụt chưa được kiểm, "không có lỗi mới" không nói gì về nó |
-| Linux | hai file test xanh trong WSL Ubuntu, 110 ca |
+| Linux | hai file test xanh trong WSL Ubuntu, 113 ca |
 
 Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/chay.js --chuoi 110 --hat 4`; `node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 5`.
 
-### Sau `2773c3ce`: bảy chỗ sai của bộ kiểm, không chỗ nào là lỗi web
+### Sau `2773c3ce`: tám chỗ sai của bộ kiểm, không chỗ nào là lỗi web
 
 CI trên `2773c3ce` đỏ ở "Tìm lỗi nhập liệu" (seed 3008). Lần theo thì ra bộ kiểm chấm sai. Đọc máy trên PR, một phiên Claude khác và lượt review độc lập của Codex tìm thêm các chỗ còn lại:
 
@@ -252,10 +252,11 @@ CI trên `2773c3ce` đỏ ở "Tìm lỗi nhập liệu" (seed 3008). Lần theo
 | Chuẩn của mô hình lấy con trỏ và số đang hiện từ chính lõi: lõi đổi mọi cú bấm sang dòng khác vẫn xanh 4.000 seed | Codex | tính riêng; 11 lõi sai mà tự nhất quán đều phải đỏ |
 | Cài lỗi ngược tính "bắt được" cả khi tiến trình con bị giết hay bộ kiểm hỏng, và không có hạn giờ | Codex | chỉ tính khi con tự chạy xong, thoát 1 vì đúng lỗi nó ghi ra; hạn 5 phút; file cài lỗi luôn được trả lại |
 | Lượt tìm nói "không có lỗi mới" mà không nói phần bấm hụt; đếm ra thì Hoàn tác hụt 19/19 lần ở hạt 3 và 16/19 ở hạt 4, vì bộ sinh cho bấm Hoàn tác khi chưa chuyến nào được chuyển | Codex hỏi về số lần hụt | tổng kết in phần phủ thật; bộ sinh chuyển chuyến trước đã, Hoàn tác hụt còn 4/22 |
+| Đối chiếu chỉ so tổng số lần hụt: hụt Hoàn tác đổi thành hụt gõ thì tổng vẫn bằng, lỗi mới bị gán cho thẻ cũ | Codex, lượt review `eb1c8c8b` | so từng bước, mục 4; test hoán đổi bước hụt, kể cả hai bước cùng loại |
 
 Chuẩn tính riêng vừa bật đã thấy một lỗi thật của **mô hình** (mã đặc tả, trang không nạp): bản sổ mới có số người khác đã tới, rồi câu trả lời "đã lưu" cũ hơn tới sau, ô hiện lùi về số của mình. Đã sửa ở `mo-hinh.js`, giữ lại thành lỗi cài `tra-loi-cu-de`. Lõi thật ở chặng 2 phải tránh đúng chỗ này.
 
-Mỗi chỗ sửa đều được phá thử: 22 cách làm hỏng bộ kiểm (trả unknown thành danh sách rỗng, nới hay siết quy tắc nêu tên, bỏ hạn giờ, bỏ xem `hong`…) đều làm `test-nhap-lieu-kiem.js` đỏ, từ một đối chứng xanh. Con trỏ sai bị canh ở ba lớp, nên phải phá cả ba mới lọt.
+Mỗi chỗ sửa đều được phá thử: 28 cách làm hỏng bộ kiểm (trả unknown thành danh sách rỗng, nới hay siết quy tắc nêu tên, bỏ hạn giờ, bỏ xem `hong`…) đều làm `test-nhap-lieu-kiem.js` đỏ, từ một đối chứng xanh. Con trỏ sai bị canh ở ba lớp, nên phải phá cả ba mới lọt.
 
 **Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
 

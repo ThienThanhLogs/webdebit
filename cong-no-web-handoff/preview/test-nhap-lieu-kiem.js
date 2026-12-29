@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
-const { sinh, rutGon, boThu, dauHieu, mauSo, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
+const { sinh, rutGon, boThu, dauHieu, mauSo, nhoHon, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
 const { docCa, soVoiMong, vungCua, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
 const { chayNhanh } = require(path.join(BO, "nhanh.js"));
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
@@ -234,12 +234,53 @@ test("lỗi cũ đứng trước không che lỗi mới trong cùng chuỗi", as
   assert.deepEqual(await xepLoai(chuoi, (await loiCua(chuoi)).loi, ds, loiCua), [{ loi: cu, the: "cu" }, { loi: keoTheo, the: "cu" }, { loi: moi, the: null }]);
 });
 
+// Vết của một lượt chạy: từng bước, số của nó trong chuỗi gốc, làm được hay bấm hụt. `v(0, "luot", "hut")`.
+const v = (ma, lam, hut) => ({ ma, lam, hut: hut === "hut" });
+const luotChay = (vetBuoc, them) => ({ loi: [], hong: null, hut: vetBuoc.filter((b) => b.hut).length, vetBuoc, ...them });
+
 test("kiểm tra không hoàn tất trả unknown, không trả danh sách lỗi rỗng", () => {
-  assert.deepEqual(doiChieu({ loi: [], hong: "hết giờ chờ", hut: 0 }, 0), { trangThai: "unknown", vi: "hết giờ chờ" });
-  const hut = doiChieu({ loi: [], hong: null, hut: 2 }, 1);
+  const goc = luotChay([v(0, "luot"), v(1, "hoan-tac", "hut"), v(2, "luot")]);
+  assert.deepEqual(doiChieu(luotChay([], { hong: "hết giờ chờ" }), goc), { trangThai: "unknown", vi: "hết giờ chờ" });
+  const hut = doiChieu(luotChay([v(0, "luot", "hut"), v(1, "hoan-tac", "hut"), v(2, "luot")]), goc);
   assert.equal(hut.trangThai, "unknown", "bấm hụt thêm: có số chưa hề được gõ");
   assert.equal("loi" in hut, false, "không có danh sách lỗi nào để ai đó đọc nhầm là hết lỗi");
-  assert.deepEqual(doiChieu({ loi: [], hong: null, hut: 1 }, 1), { trangThai: "xong", loi: [] });
+  assert.deepEqual(doiChieu(luotChay([v(0, "luot"), v(1, "hoan-tac", "hut")]), goc), { trangThai: "xong", loi: [] }, "bước còn lại làm và hụt y như chuỗi gốc");
+});
+
+test("cùng số lần hụt mà hụt bước khác thì vẫn là unknown", () => {
+  const goc = luotChay([v(0, "hoan-tac", "hut"), v(1, "luot"), v(2, "luot")]);
+  for (const [ten, vet] of [
+    ["hụt Hoàn tác đổi thành hụt gõ", [v(0, "hoan-tac"), v(1, "luot", "hut"), v(2, "luot")]],
+    ["bỏ bước Hoàn tác, hụt gõ", [v(1, "luot", "hut"), v(2, "luot")]],
+    ["bước chuỗi gốc bấm hụt nay lại làm được, có khi đè mất dấu vết của lỗi", [v(0, "hoan-tac"), v(1, "luot"), v(2, "luot")]],
+    ["bước không có trong chuỗi gốc", [v(9, "luot")]],
+    ["bước không có số", [v(undefined, "luot")]],
+  ]) assert.equal(doiChieu(luotChay(vet), goc).trangThai, "unknown", ten);
+  const cungLoai = luotChay([v(0, "luot", "hut"), v(1, "luot")]);
+  assert.equal(doiChieu(luotChay([v(0, "luot"), v(1, "luot", "hut")]), cungLoai).trangThai, "unknown", "cùng loại bước, khác bước");
+  assert.equal(doiChieu({ loi: [], hong: null, hut: 0 }, goc).trangThai, "unknown", "không có vết thì không biết đã làm gì");
+  // Trang tự ném lỗi giữa chừng là lỗi web, không phải bộ kiểm hỏng, nhưng phần sau của chuỗi vẫn chưa chạy.
+  assert.equal(doiChieu({ loi: [{ loai: "TRANG-LOI", o: null }], hong: null, hut: 0, vetBuoc: null }, goc).trangThai, "unknown", "trang chết giữa chừng");
+  assert.equal(doiChieu(luotChay([v(1, "luot")]), { hut: 0 }).trangThai, "unknown", "chuỗi gốc không có vết");
+});
+
+test("hoán đổi bước hụt không biến lỗi mới thành lỗi của thẻ cũ", async () => {
+  const buoc = [{ ma: 0, lam: "hoan-tac", thu: 0 }, { ma: 1, lam: "chen", truoc: 13 }, { ma: 2, lam: "luot", tu: A, viec: [{ o: A, so: "41010000", phim: "Enter" }] }];
+  const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc }, loi = { loai: "SAI-O", o: B };
+  const ds = [{ the: "cu", vung: [{ co: ["chen"], loai: ["SAI-O"], o: ["gia"] }] }], chay = (c, hut) => luotChay(c.buoc.map((b) => v(b.ma, b.lam, b.lam === hut && "hut")));
+  const goc = chay(chuoi, "hoan-tac"), xep = (hut) => xepLoai(chuoi, [loi], ds, async (c) => doiChieu(chay(c, hut), goc));
+  assert.deepEqual(await xep("hoan-tac"), [{ loi, the: "cu" }], "đối chứng: gõ đủ, chỉ hụt đúng bước chuỗi gốc đã hụt");
+  assert.deepEqual(await xep("luot"), [{ loi, the: null, chuaRo: true }], "cũng hụt một lần, nhưng là số cần kiểm");
+});
+
+test("mỗi bước mang số riêng, bỏ bớt bước thì số không đổi", async () => {
+  for (let hat = 1; hat <= 300; hat += 1) {
+    const chuoi = sinh(hat), ma = chuoi.buoc.map((b) => b.ma), goc = new Map(chuoi.buoc.map((b) => [b.ma, b]));
+    assert.equal(new Set(ma).size, ma.length);
+    assert.ok(ma.every(Number.isInteger));
+    const { co } = dauHieu(chuoi, { loai: "" });
+    for (const con of [...co.map((x) => boThu(chuoi, x)), ...[...nhoHon(chuoi)].slice(0, 30)]) for (const b of con.buoc) assert.equal(goc.get(b.ma)?.lam, b.lam, `hạt ${hat}`);
+  }
 });
 
 test("unknown không được coi là hết lỗi: lỗi không bị gán cho thẻ cũ", async () => {
@@ -267,8 +308,10 @@ test("bộ sinh: Hoàn tác luôn có một lần chuyển tháng đứng trư�
 
 test("tổng kết nói phần nào chưa được gõ, không coi bước hụt là đã kiểm", () => {
   const go = { lam: "luot", tu: A, viec: [{ o: A, so: "1", phim: "Enter" }, { lam: "nguoi-khac", o: B, so: "9" }, { o: B, so: "2", phim: null }] }, tong = { viec: {}, soDinh: 0, soGo: 0 };
-  doPhu(tong, { buoc: [go, go, { lam: "dan", tu: A, so: ["3", "4"] }, { lam: "doi-ngay" }, { lam: "mang" }] }, { hutViec: { luot: 1, "doi-ngay": 1 }, vet: ["gõ 1 cho 11:gia Enter", "gõ 2 cho 12:gia ", "hụt 11:gia", "dán 3,4 từ 11:gia", "hụt dán"] });
+  const buoc = [go, go, { lam: "dan", tu: A, so: ["3", "4"] }, { lam: "doi-ngay" }, { lam: "mang" }].map((b, ma) => ({ ...b, ma }));
+  doPhu(tong, { buoc }, { vetBuoc: [v(0, "luot"), v(1, "luot", "hut"), v(2, "dan"), v(3, "doi-ngay", "hut"), v(4, "mang")], vet: ["gõ 1 cho 11:gia Enter", "gõ 2 cho 12:gia ", "hụt 11:gia", "dán 3,4 từ 11:gia", "hụt dán"] });
   assert.equal(kePhu(tong), "Đã làm trọn 2/4 bước phải bấm, gõ 4/6 số. Hụt: gõ liền 1/2, đổi ngày 1/1.");
+  assert.match(kePhu(doPhu({ viec: {}, soDinh: 0, soGo: 0 }, { buoc }, { vetBuoc: null, vet: [] })), /trọn 0\/4 bước phải bấm, gõ 0\/6 số/, "trang chết giữa chừng thì không bước nào được tính là đã làm");
 });
 
 test("unknown không được dùng để đóng thẻ: bộ nhanh không báo lỗi cũ đã hết", async () => {

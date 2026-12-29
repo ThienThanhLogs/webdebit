@@ -50,7 +50,8 @@ test("nhập liệu: phát lại một chuỗi ra đúng nhật ký cũ", { time
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.
 test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng không bị tính là xanh", async () => {
-  const { loi, hong } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
+  const { loi, hong, vetBuoc } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
+  assert.equal(vetBuoc, null, "không chạy hết thì không có vết để ai đem so");
   assert.deepEqual(loi, []);
   assert.match(hong, /\S/);
 });
@@ -58,7 +59,8 @@ test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng k
 // Bấm trượt thì con trỏ còn ở ô đang gõ dở. Người gõ giả từng quên điều đó, gõ số sau nối vào số trước rồi đổ lỗi cho web.
 test("nhập liệu: bấm hụt giữa lúc gõ dở thì số sau thay số trước, không gõ nối", async () => {
   const go = (so, phim = null) => ({ lam: "luot", tu: "12:gia", viec: [{ o: "12:gia", so, phim }] }), chuyen = (ngay) => ({ lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" }), het = { lam: "mang", viec: "het" };
-  const { loi, hut, hong, lenh } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [chuyen("2026-08-20"), het, go("41040000"), chuyen("2026-08-23"), go("41070000", "Enter"), het] });
+  const { loi, hut, hong, lenh, vetBuoc } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [chuyen("2026-08-20"), het, go("41040000"), chuyen("2026-08-23"), go("41070000", "Enter"), het] });
   assert.deepEqual([loi, hut, hong], [[], 1, null], "chuyến 16 đã sang tháng khác nên lần bấm thứ hai vào ngày của nó phải hụt");
+  assert.deepEqual(vetBuoc.map((b) => [b.lam, b.hut]), [["doi-ngay", false], ["mang", false], ["luot", false], ["doi-ngay", true], ["luot", false], ["mang", false]], "vết nói đúng bước nào hụt");
   assert.deepEqual(lenh.filter((x) => x.duong === "trips/price").map((x) => x.than.unit_price_vnd), ["41070000"]);
 });

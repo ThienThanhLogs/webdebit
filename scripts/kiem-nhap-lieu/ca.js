@@ -30,10 +30,22 @@ function soVoiMong(gap, mong) {
   return { moi: a.filter((x) => !b.includes(x)), het: b.filter((x) => !a.includes(x)), loiMoi: gap.filter((x) => !b.includes(ten(x))) };
 }
 
-/** Kết luận của một lượt đối chiếu: { trangThai: "xong", loi } hoặc { trangThai: "unknown", vi }. Unknown khi bộ kiểm hỏng giữa chừng, hay bấm hụt
- * nhiều hơn chuỗi gốc nên có số chưa hề được gõ. Danh sách lỗi lúc đó rỗng cũng không nói gì: coi là "hết lỗi" thì một lỗi mới bị nhận là lỗi
- * cũ và lượt tìm xanh oan. */
-const doiChieu = (kq, hutGoc) => (kq.hong || kq.hut > hutGoc ? { trangThai: "unknown", vi: kq.hong ?? `bấm hụt ${kq.hut} lần, chuỗi gốc ${hutGoc}` } : { trangThai: "xong", loi: kq.loi });
+/** Kết luận của một lượt đối chiếu `kq` so với lượt chạy chuỗi gốc `goc`: { trangThai: "xong", loi } hoặc { trangThai: "unknown", vi }.
+ * Chỉ "xong" khi mọi bước còn lại đều làm được hay bấm hụt y như ở chuỗi gốc. So tổng số lần hụt là không đủ: chuỗi gốc hụt Hoàn tác, lượt này hụt
+ * đúng số cần kiểm, hai tổng vẫn bằng nhau. Bước chuỗi gốc hụt mà nay làm được cũng không so được: nó có thể đè mất dấu vết của lỗi.
+ * Unknown không mang danh sách lỗi: coi nó là "hết lỗi" thì một lỗi mới bị nhận là lỗi cũ và lượt tìm xanh oan. */
+function doiChieu(kq, goc) {
+  const unknown = (vi) => ({ trangThai: "unknown", vi }), ke = (hut) => (hut ? "bấm hụt" : "làm được");
+  if (kq.hong) return unknown(kq.hong);
+  if (!Array.isArray(kq.vetBuoc) || !Array.isArray(goc?.vetBuoc)) return unknown("không có vết từng bước để so");
+  const truoc = new Map(goc.vetBuoc.map((b) => [b.ma, b]));
+  for (const { ma, lam, hut } of kq.vetBuoc) {
+    const cu = truoc.get(ma);
+    if (!Number.isInteger(ma) || cu?.lam !== lam) return unknown(`bước ${ma} (${lam}) không có ở chuỗi gốc`);
+    if (cu.hut !== hut) return unknown(`bước ${ma} (${lam}) ${ke(hut)}, ở chuỗi gốc thì ${ke(cu.hut)}`);
+  }
+  return { trangThai: "xong", loi: kq.loi };
+}
 const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => cungKieu(y, loi));
 
 /** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). */
