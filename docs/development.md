@@ -146,6 +146,8 @@ chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một 
 lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR đổi mã (khoảng 5
 phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
 
+- Trước khi kiểm bản cuối, cập nhật nhánh làm việc với `origin/main`. Nếu có xung đột, giải quyết và hoàn tất merge trước. Với bản sửa lỗi, chạy lại test tái hiện đúng lỗi trên bản vừa đồng bộ. Test đỏ thì sửa và chạy lại test đó.
+- Khi các bước trên đã thành công, chạy một lượt `npm run check:may` ở nền trong cùng worktree (Claude Code dùng Bash với `run_in_background: true`). Chờ kết quả của lượt đó, kiểm mã thoát 0 trước khi mở PR. Nếu bản được kiểm thay đổi, kiểm lại trên bản mới.
 - Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser --py-lien-quan`). Tổng kết in `CHƯA ĐỦ` cho
   `test:browser`, và cho `test:py` khi [chỉ chạy một phần](#test-trên-pc-thay-nhau-chạy): đúng ý, không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
 - Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
