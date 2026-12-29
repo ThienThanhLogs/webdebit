@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="cong-no-thanh-phan.css">
 <link rel="stylesheet" href="presence.css">
   <link rel="stylesheet" href="viec-can-lam.css">
+  <link rel="stylesheet" href="ps-audit.css">
   <link rel="stylesheet" href="app-nav.css">
 <link rel="stylesheet" href="ban-moi.css">
 </head>
@@ -21,6 +22,10 @@
       <div class="live-controls"><span class="sheet-clock" title="Thời điểm lấy bản Sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg><time id="sheet-clock">—</time></span><time id="updated-at" class="sr-only" aria-live="polite">Tự cập nhật mỗi 60 giây</time><button id="refresh-data" class="btn refresh-icon" type="button" aria-label="Làm mới: lấy lại từ Sheet và tính lại việc" title="Làm mới · lấy lại từ Sheet và tính lại việc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
     </div>
     <div id="error" role="alert" hidden></div>
+    <details id="ps-audit">
+      <summary>Đối soát phụ phí <span id="ps-health"></span></summary>
+      <div id="ps-report" aria-live="polite"></div>
+    </details>
     <div id="inbox-root" aria-live="polite"></div>
     <div id="todo-root" aria-live="polite"><p class="loading">Đang tải số liệu…</p></div>
   </main>
@@ -29,12 +34,14 @@
   <script src="ban-moi.js"></script>
   <script src="dashboard-v7-model.js"></script>
   <script src="sheet-refresh.js"></script>
+  <script src="so-khach-v7-gia-la.js"></script>
   <script src="so-khach-v7-model.js"></script>
   <script src="cong-no-thanh-phan.js"></script>
   <script src="viec-can-lam-table.js"></script>
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
   <script src="viec-can-lam.js"></script>
+  <script src="ps-audit.js"></script>
   <script src="presence.js"></script>
 </body>
 </html>

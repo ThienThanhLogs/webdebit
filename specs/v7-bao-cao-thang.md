@@ -112,7 +112,7 @@ Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 | `DISMISSED` | chiếu sổ: người đã bấm "Đã xem, hết báo" ở Việc cần làm | Đã xem |
 | `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người: nút Duyệt nằm ở hàng chờ của sổ |
 | `NEXT_RUN` | chiếu sổ: NEW | Máy tự làm |
-| `IN_BOOK_OTHER_DATE` | chiếu sổ không hiện dòng: sổ đã có chuyến | Xem trong sổ |
+| `NOT_IN_QUEUE` | Không tìm thấy dòng phù hợp trong hàng chờ. Chưa đủ căn cứ kết luận chuyến lệch ngày | Xem trong sổ |
 | `FUTURE`, `NOT_IN_SOURCE`, `SOURCE_INCOMPLETE` | ngày sau hôm nay; không còn trong bản chụp; dòng booking thiếu thông tin | Máy tự làm / Tự hết khi Sheet ghi |
 | `UNKNOWN`, `NOT_CHECKED` | không đọc được nguồn hay sổ; quá 40 sổ | — |
 

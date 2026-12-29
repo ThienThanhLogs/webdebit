@@ -293,7 +293,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
    dòng tổng .trip-foot cao 34px (33px cộng viền), cộng thanh cuộn ngang khi bảng rộng hơn khung. */
 :is(.trip-list td,.trip-card tr:not(.subtotal)>td),:is(.trip-list td,.trip-card tr:not(.subtotal)>td) *{
   scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols));scroll-margin-bottom:44px}
-.trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
+.trip-list td:is([tabindex="-1"],.fee.own:not(.fee-edit)):focus{outline:2px dashed var(--accent);outline-offset:-2px}
 /* Lỗi của ô phí đứng bên trái ô, cùng hàng (25/12/2026): treo dưới ô thì giữa ô phí dòng dưới là câu báo, bấm vào đó lại vào ô của
    chuyến trên nên số gõ nhầm chuyến; ở dòng cuối thì câu dài bị thẻ cắt. */
 .trip-list td.fee.num:has(>input)>.cell-error:not(:empty,.unsaved){top:-1px;right:100%;left:auto}

@@ -5,6 +5,7 @@ const path = require('node:path');
 const B = require('../../scripts/o-tien-doi-khang.js');
 const F = require('./cong-no-format.js');
 const SK = require('./so-khach-v7-model.js');
+const GiaLa = require('./so-khach-v7-gia-la.js');
 const TC = require('./thu-chi-model.js');
 
 // Bộ chuỗi đối kháng của ô tiền (scripts/o-tien-doi-khang.js) và các hàm đọc tiền của web.
@@ -37,9 +38,10 @@ test('GIA-DON-VI-01: bộ đọc chung trả đúng đáp án của cả bộ ch
 
 test('Ngưỡng hỏi lại và trần tiền: thử dưới một đơn vị, đúng ngưỡng, trên một đơn vị', () => {
   // GIA-DON-VI-01: hỏi khi giá nằm ngoài khoảng từ 1 triệu đến 1 tỷ; giá 0 cũng nằm ngoài khoảng.
-  assert.deepEqual(B.bien(1000000).map(v => SK.priceDoubt(v)), ['small', null, null]);
-  assert.deepEqual(B.bien(1000000000).map(v => SK.priceDoubt(v)), [null, null, 'large']);
-  assert.equal(SK.priceDoubt(0n), 'small');
+  // Vế lệch từ 5 lần so với giá của sổ (sửa đổi 26/12/2026) kiểm ở test-so-khach-v7-gia-la.js.
+  assert.deepEqual(B.bien(1000000).map(v => GiaLa.odd(v)), ['small', null, null]);
+  assert.deepEqual(B.bien(1000000000).map(v => GiaLa.odd(v)), [null, null, 'large']);
+  assert.equal(GiaLa.odd(0n), 'small');
   // PHIEU-WEB-01: phiếu thu dưới 100.000 đ hay trên 1 tỷ đ thì hỏi.
   assert.deepEqual(B.bien(100000).map(v => SK.receiptDoubt(v)), ['small', null, null]);
   assert.deepEqual(B.bien(1000000000).map(v => SK.receiptDoubt(v)), [null, null, 'large']);

@@ -528,8 +528,8 @@
   }
   const many = () => open.state.from !== null, writerV4 = () => (many() ? DebitNoteNhieuThangXlsx : DebitNoteV4Xlsx), sheetV4 = () => (many() ? DebitNoteNhieuThangIn : DebitNoteV4);
   const fileName = () => `${writerV4().baseName(open.doc)}.xlsx`;
-  // Chứng từ theo bản sổ của hộp và lựa chọn đang có; `origin` khác lựa chọn thì chỉ để đếm dòng của kho đó.
-  function draft(origin = open.state.origin) {
+  // Chứng từ theo bản sổ của hộp và lựa chọn đang có; `origin`, `book` khác lựa chọn thì chỉ để đếm dòng.
+  function draft(origin = open.state.origin, book = open.book) {
     const s = open.state;
     const account = accountsFor(open.directory, s.issuer).find(item => item.id === s.account) ?? null;
     const config = effectiveConfig(open.config, account, issuerOf(open.directory, s.issuer));
@@ -539,7 +539,7 @@
     const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, vatRate, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: name.en, nameZh: name.zh, legal: billText(billOf()) } };
     const source = { model, feeTypes: open.feeTypes, feeColumnIds: feeColumns(open.book), config, form };
-    return many() ? DebitNoteNhieuThang.fromLedger(open.book, { ...source, from: s.from, to: open.monthKey }) : DebitNoteV4.fromLedger(open.book, open.monthKey, { ...source, origin });
+    return many() ? DebitNoteNhieuThang.fromLedger(book, { ...source, from: s.from, to: open.monthKey }) : DebitNoteV4.fromLedger(book, open.monthKey, { ...source, origin });
   }
   const billOf = () => customersOf(open.directory).find(item => item.pickLabel === open.state.bill) ?? null;
   // Mọi chữ, số sẽ in, thành một chuỗi để so trước và sau khi đọc lại sổ.
@@ -597,11 +597,15 @@
     dialog.querySelector('.debit-print').textContent = 'PDF';
     dialog.querySelector('.dn4-status').title = dialog.querySelector('.dn4-why').textContent.trim() || (isWide() ? 'In thêm khối ACCOUNT STATUS: nợ trước, kỳ này, đã thu, còn nợ' : '');
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
+    // Giá lạ còn chờ ở ô (GIA-DON-VI-01): file lấy số trong sổ, không chặn; nói ra vì người vừa gõ tưởng số đó đã có trong file.
+    // Đếm bằng chính chứng từ của riêng các chuyến có giá chờ, nên bỏ điều chỉnh cả tháng: mỗi điều chỉnh cũng là một dòng (DEBIT-NOTE-06).
+    const waiting = new Set(ctx.heldPrices(open.book).map(item => item.key)), held = (kind, rows) => (rows ?? []).filter(row => waiting.has(`${kind}-${row.id}`));
+    const unsaved = waiting.size ? draft(s.origin, { ...open.book, trips: held('trip', open.book.trips), legacy_rows: held('legacy', open.book.legacy_rows), adjustments: [] }).rows.length : 0;
     // Xuất một kho: dòng chưa ghi kho không nằm trong file, nói số dòng để người xuất không sót tiền.
     const noOrigin = s.origin && !many() ? draft('').rows.length : 0;
     const undated = many() ? doc.payments.filter(item => item.date === null).length : 0;
     const warnings = [undated ? `${undated} lần trả không rõ ngày` : '', noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
-      missing ? `${missing} chuyến chưa có giá` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
+      missing ? `${missing} chuyến chưa có giá` : '', unsaved ? `${unsaved} giá chưa ghi` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
       doc.vesselMissing ? `${doc.vesselMissing} chuyến chưa đủ tên tàu, ETD, ETA` : '', doc.vesselUnread ? 'chưa đọc được tên tàu từ file booking' : ''].filter(Boolean);
     // Điện thoại: dòng tóm tắt dưới tên hộp. Màn rộng: chỉ cho trình đọc màn hình, mắt đọc ở dòng tổng và dòng chân của bảng.
     dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, many() ? `còn nợ ${dotted(doc.outstanding)} đ` : `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');

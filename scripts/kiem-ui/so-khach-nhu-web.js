@@ -5,6 +5,7 @@
 // thành 1.234.567 đồng, giá 0 ghi luôn không hỏi), còn phép kiểm cũ chỉ thử những chuỗi người viết nghĩ ra nên vẫn xanh. Web đổi luật thì phép
 // này đỏ. Luật chỉ máy chủ giữ thì ghi nguồn ngay bên cạnh.
 const Web = require('../../cong-no-web-handoff/preview/so-khach-v7-model.js');
+const GiaLa = require('../../cong-no-web-handoff/preview/so-khach-v7-gia-la.js');   // chỉ so khoảng cố định: bản thử chưa có luật lệch 5 lần so với giá của sổ
 const { CHUOI } = require('../o-tien-doi-khang.js');   // chuỗi hiểm có đáp án viết tay theo quyết định; test của file đó giữ cho hàm của web khớp đáp án
 const { dat } = require('./so-khach-bo-cuc.js'), { thuSo } = require('./so-khach-luong.js');
 
@@ -18,7 +19,7 @@ const TIEN = ['', '0', '00', '45', '38500', '99999', '100000', '999999', '100000
 const phi = (dau, trong) => web(s => { const v = Web.parseFeeInput(s, dau, { allowBlank: trong }); return v === null ? 'trống' : so(dau === 'subtract' ? -v : v); });
 /* Mỗi loại ô tiền: [tên, sổ giả, đáp án]. Không ô nào nhận khoảng trắng giữa số; ô phụ phí nhận dấu đứng trước, cấm số 0 (PHI-ROI-O-01, PHU-PHI-01). */
 const O_TIEN = {
-  price: ['Đơn giá', 'vua', web(s => { const v = Web.parseCellEdit('unit_price_vnd', s); return v === '' ? 'trống' : so(BigInt(v), Web.priceDoubt(v)); })],
+  price: ['Đơn giá', 'vua', web(s => { const v = Web.parseCellEdit('unit_price_vnd', s); return v === '' ? 'trống' : so(BigInt(v), GiaLa.odd(v)); })],
   stor: ['Lưu bãi', 'vua', phi('positive', true)],
   other: ['Khác', 'vua', phi('positive', true)],
   ocean: ['Cước tàu', 'cot', phi('subtract', true)],

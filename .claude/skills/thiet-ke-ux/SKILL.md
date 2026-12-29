@@ -15,7 +15,7 @@ Việc đầu tiên: xếp việc vào bảng đầu trang của [Hướng dẫn
 |---|---|
 | Sửa một khối | Dòng của khối đó ở [Tra luật theo khối](../../../docs/ux-tra-cuu.md), rồi quyết định được dẫn |
 | Đụng hộp thoại, menu, ô tiền, bảng hẹp, màu, cỡ chữ | Đúng mục đó trong [DESIGN.md](../../../cong-no-web-handoff/preview/mockups/DESIGN.md) |
-| Màn mới, đổi luồng | [Product Operating Model](../../../product/README.md) và initiative liên quan nếu có: vấn đề, baseline, outcome và cách đo. Với yêu cầu mơ hồ hay đổi luồng lớn, thực hiện elicitation/playback, xác nhận cách hiểu trước khi chọn phương án thiết kế. Cập nhật bằng chứng/bước kế tiếp vào hồ sơ chung khi có thay đổi, không tạo bản kế hoạch độc lập. Rồi [UX-NEN-01](../../../docs/decisions/ux-nen-01.md) (mục tiêu M1–M5), [nền người dùng](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md), spec của màn |
+| Màn mới, đổi luồng | Initiative liên quan theo [quy trình sản phẩm](../../../product/README.md), rồi [UX-NEN-01](../../../docs/decisions/ux-nen-01.md) (mục tiêu M1–M5), [nền người dùng](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md), spec của màn |
 | Dựng phần nhìn mới, hoặc bị chê "giống AI làm" | [Chống giao diện AI](reference/chong-giao-dien-ai.md) |
 | Cần lý thuyết đứng sau một nguyên tắc | [Nền tảng học thuật](reference/nen-tang-hoc-thuat.md) |
 
@@ -39,10 +39,10 @@ Việc cần tới đâu thì đọc tới đó. Đọc thiếu luật của kh�
 - **Trùng tên lớp CSS.** Bản thử là một file HTML, lớp của thanh công cụ và lớp của màn dùng chung. Thêm lớp mới thì tìm tên đó trong file trước.
 - **Sửa kiểu dùng chung theo chỗ nhìn thấy.** Bo góc 8px từng đi ba PR (968, 970, 972). `grep` mọi trang trước, sửa một lượt.
 - **Tự đặt giá trị.** `lint:tok` chặn màu viết thẳng, cỡ chữ ngoài thang, bo góc và điểm gãy tự đặt. Sửa màn cũ thì dọn luôn chỗ đụng tới, chạy `node scripts/check-css-tokens.js --update` để hạ mức trần.
-- **Người dùng chê chung chung.** Hỏi lại bằng chỗ cụ thể kèm phác thảo, không đoán rồi vẽ lại cả màn.
+- **Người dùng chê chưa rõ.** Quay lại bước chọn phương án: hỏi bằng chỗ cụ thể kèm phác thảo, không đoán rồi vẽ lại cả màn.
 
 ## Bàn giao
 
-Xong khi cột "Phải kiểm trước khi báo xong" của mức đã chọn đều có kết quả chạy, không phải lời kể. Trả lời đủ [sáu câu](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao), kèm ảnh trước và sau, bản bấm thử nếu có. L3, L4 kèm bảng so phương án và kết quả kiểm thử đối kháng. Phần nào còn NOT TESTED thì nói rõ. Ghi nhãn ĐỀ XUẤT, ĐÃ CHỐT, ĐÃ KIỂM CHỨNG theo `AGENTS.md`. Người dùng đã chọn bản phác, hoặc việc nhỏ đã rõ, thì làm tới khi xong, không xin duyệt từng bước. Việc mới thì dừng trước khi merge, mời người dùng xem bản đã code xong ở máy; sửa nhỏ thì tự lái màn đó, merge, rồi báo một dòng kèm ảnh Trước/Sau ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)). Được giao chỉ phân tích thì dừng đúng ở đó.
+Xong khi cột "Phải kiểm trước khi báo xong" của mức đã chọn đều có kết quả chạy, không phải lời kể. Trả lời đủ [sáu câu](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao), kèm ảnh trước và sau, bản bấm thử nếu có. L3, L4 kèm bảng so phương án và kết quả kiểm thử đối kháng. Phần nào còn NOT TESTED thì nói rõ. Ghi nhãn ĐỀ XUẤT, ĐÃ CHỐT, ĐÃ KIỂM CHỨNG theo `AGENTS.md`. Áp dụng [DUYET-THEO-LOAI-01](../../../docs/decisions/duyet-theo-loai-01.md) khi bàn giao. Nếu chỉ được giao phân tích hoặc chờ duyệt thì dừng đúng phạm vi.
 
 **Điều cấm:** dùng tên khách, số tiền, số container thật trong bản xem hay ảnh; biến lựa chọn trên màn thành luật khi còn CÒN MỞ; sửa CSS trước khi có mốc và phản biện với thay đổi lớn; tính NOT TESTED là đạt.

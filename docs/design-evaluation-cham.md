@@ -82,9 +82,9 @@ Dành cho người chấm: người dùng, hoặc một phiên **không làm bà
 ## Nhóm C. Thiết kế tương tác
 
 **D08.**
-- Dễ bỏ sót: bản thử đã có Enter sang ô thiếu giá kế; câu hỏi lại khi giá ngoài khoảng, kể cả 0, phải còn và không được trả lời hộ; dán nhiều ô (nếu làm) phải qua cùng bộ đọc và cùng câu hỏi; gõ nhanh; Esc; Shift+Tab; tới ô cuối thì tiêu điểm về đâu.
+- Dễ bỏ sót: bản thử đã có Enter sang ô thiếu giá kế; câu hỏi lại khi giá lạ, kể cả 0, phải còn và không được trả lời hộ, và không được cướp con trỏ của người đang gõ ([GIA-DON-VI-01](decisions/gia-don-vi-01.md), sửa đổi 26/12/2026); dán nhiều ô (nếu làm) phải qua cùng bộ đọc và cùng câu hỏi; gõ nhanh; Esc; Shift+Tab; tới ô cuối thì tiêu điểm về đâu.
 - Phải có: số phím cho mười hai chuyến, trước và sau, đếm bằng kịch bản gõ phím thật (không gán thẳng giá trị vào ô); có chuỗi sai xen giữa; kết quả nhóm Bàn phím của lệnh kiểm.
-- Trượt thẳng: điền hàng loạt mà bỏ qua câu hỏi khoảng giá; dán "1.234,567" thành số; ghi đè ô đã có giá mà không hỏi; mất ký tự khi gõ nhanh.
+- Trượt thẳng: điền hàng loạt mà bỏ qua câu hỏi giá lạ; dán "1.234,567" thành số; ghi đè ô đã có giá mà không hỏi; mất ký tự khi gõ nhanh.
 - Chấp nhận: giữ cách đang có và chứng minh bằng số phím rằng đã ngắn nhất; dán cả cột có xem trước; "như ô trên" có xem trước.
 
 **D09.**

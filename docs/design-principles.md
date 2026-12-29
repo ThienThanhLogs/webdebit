@@ -89,9 +89,9 @@ Mỗi nguyên tắc có chỗ dùng và chỗ không dùng. "Kiểm bằng" ghi 
 - Đổi lại: màn dày khó với người mới, cần nhãn rõ. Kiểm bằng: đếm thao tác của việc hằng ngày trước và sau; `huy-ly-do`, `bao-da-ghi`.
 
 **P7. Hỏi lại đúng lúc số có vẻ sai, và câu hỏi phải đủ để người dùng tự kiểm.**
-- Dùng khi: giá ngoài khoảng, phiếu nghi trùng, số nghi sai đơn vị.
+- Dùng khi: giá lạ, phiếu nghi trùng, số nghi sai đơn vị.
 - Đừng dùng khi: số nằm trong khoảng thường gặp, hoặc nghiệp vụ có ngoại lệ thật mà lại chặn cứng.
-- Đúng: gõ giá 38.500 thì hỏi ngay tại ô, tiêu điểm ở "Sửa lại"; câu nghi trùng nêu mã phiếu, ngày, hình thức, tham chiếu. Sai: giá 0 ghi luôn; câu nghi trùng thiếu mã phiếu nên không tìm được phiếu kia.
+- Đúng: gõ giá 38.500 thì số đó chờ tại ô, chưa ghi, và người đang nhìn giấy gõ tiếp được mà không vào nhầm chuyến ([GIA-DON-VI-01](decisions/gia-don-vi-01.md), sửa đổi 26/12/2026); câu nghi trùng nêu mã phiếu, ngày, hình thức, tham chiếu. Sai: giá 0 ghi luôn; câu nghi trùng thiếu mã phiếu nên không tìm được phiếu kia.
 - Đổi lại: thêm một lần bấm ở ca hiếm. Kiểm bằng: `hoi-gia`, `hoi-trung`, thử dưới ngưỡng một đơn vị, đúng ngưỡng, trên một đơn vị.
 
 **P8. Không đoán số: chuỗi mơ hồ thì từ chối tại ô và nói dạng đúng.**

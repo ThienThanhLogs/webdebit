@@ -11,10 +11,10 @@ allowed-tools: Bash(npm run check), Bash(npm run check:may), Bash(node --test *)
 **Các bước**
 1. `node scripts/ban-truoc-lam-sau.js`: đọc lại mục tiêu đã ghi; diff làm đúng điều đó, không thiếu ý nào, không thừa việc khác ([`BAN-TRUOC-01`](../../../docs/decisions/ban-truoc-01.md)). `git status` và `git diff --stat`: mọi file đều thuộc nhiệm vụ; không có `captures/`, dump, `.env*`, export Sheet, ảnh khách.
 2. `node scripts/check-secrets.js` (diff đã stage; thêm `--all` để quét mọi file đã theo dõi). Phải thoát 0.
-3. `npm run check:may`, một lần trên bản cuối; đã xanh mà chưa file nào đổi thì dùng luôn kết quả đó (bỏ bộ test trình duyệt đầy đủ, GitHub chạy; sửa màn nào thì thêm `node --test <file test trình duyệt của màn>`). Diff đụng giao diện thì thêm [lệnh kiểm giao diện](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao). Ghi rõ bước nào SKIP. Bộ đầy đủ kiểm bằng `ci-ok` sau khi push ([lý do](../../../docs/development.md#test-trình-duyệt-chạy-trên-github)).
+3. Áp dụng [quy trình kiểm bản cuối trên PC](../../../docs/development.md#test-trình-duyệt-chạy-trên-github). Ghi mã thoát và các bước SKIP; dùng lại kết quả trên cùng bản chưa đổi. Diff đụng giao diện thì thêm [lệnh kiểm giao diện](../../../docs/ux-guidelines.md#kiểm-giao-diện-trước-khi-bàn-giao).
 4. Đọc diff: tên khách, số dư thật, Sheet ID, chi tiết SSH, quy tắc tiền khớp `AGENTS.md`.
 5. Nếu đổi cấu trúc hoặc thành phần Harness: `MAP.md` đã cập nhật.
-6. Xếp loại PR và ghi vào nội dung PR ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)): việc mới thì mở PR nháp, chờ người dùng xem ở máy và đồng ý; sửa nhỏ thì ghi màn nào, trước → sau, merge rồi báo. `node scripts/review-tien.js <PR>` nói đụng tiền thì cần phiên riêng review, dù thuộc loại nào.
+6. Ghi loại thay đổi và bằng chứng tương ứng theo [DUYET-THEO-LOAI-01](../../../docs/decisions/duyet-theo-loai-01.md). Với mã tiền, kể cả tính năng mới, thực hiện [review của phiên riêng](../go-loi-co-he-thong/SKILL.md) trước merge.
 
 **Hoàn thành khi:** có báo cáo gồm lệnh đã chạy, kết quả thật, các SKIP và việc còn lại.
 

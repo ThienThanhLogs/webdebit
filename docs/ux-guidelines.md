@@ -87,7 +87,7 @@ Góp ý của người dùng luôn đúng về chỗ đau, chưa chắc đúng v
 | "Bỏ bớt cho gọn" | Từng thứ sắp bỏ: ai nhìn nó để quyết định gì | Bỏ lời giải thích và thứ lặp lại, giữ thông tin chống sai tiền |
 | "Cố định chiều cao" | Khoảng trắng khi có 0 và 1 mục, phần bị giấu khi có 20 mục | Cố định chỗ của nút, cho khối cao theo dữ liệu tới một mức trần |
 
-**Không được bỏ khi tối giản:** nợ trước → sau ở mọi hộp đụng nợ ([SO-GON-04](decisions/so-gon-04.md) mục 5); hỏi lại khi nghi trùng phiếu ([PHIEU-TRUNG-01](decisions/phieu-trung-01.md)) và khi giá ngoài khoảng ([GIA-DON-VI-01](decisions/gia-don-vi-01.md)); chữ "tạm tính" và số chuyến chưa có giá ([SK-PHASE-02](decisions/sk-phase-02.md)); khách dư ([V7-CSM](decisions/v7-csm.md)); lý do khi hủy phiếu.
+**Không được bỏ khi tối giản:** nợ trước → sau ở mọi hộp đụng nợ ([SO-GON-04](decisions/so-gon-04.md) mục 5); hỏi lại khi nghi trùng phiếu ([PHIEU-TRUNG-01](decisions/phieu-trung-01.md)) và khi giá lạ ([GIA-DON-VI-01](decisions/gia-don-vi-01.md)); chữ "tạm tính" và số chuyến chưa có giá ([SK-PHASE-02](decisions/sk-phase-02.md)); khách dư ([V7-CSM](decisions/v7-csm.md)); lý do khi hủy phiếu.
 
 **Đánh đổi đáng kể** (ĐỀ XUẤT) là một trong các việc: mất từ hai dòng dữ liệu trở lên ở 1265×560, thêm một lần bấm cho việc làm hằng ngày, bỏ một thông tin ở danh sách trên, đảo một điều đã chốt. Gặp thì nói trước khi làm phần phụ thuộc, bằng ba câu: hiểu người dùng muốn gì, làm y lời thì mất gì (một con số), cách nào tốt hơn. Phần không phụ thuộc vẫn làm tiếp.
 
