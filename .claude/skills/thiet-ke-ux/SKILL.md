@@ -7,9 +7,9 @@ description: Quy trình bắt buộc khi thiết kế, sửa hoặc review giao 
 
 Skill này bổ sung cho [quy trình frontend](../../../docs/development.md#quy-trình-frontend) (nghiệp vụ, API, nghiệm thu). Nó không đổi luật tiền và không tự cấp quyền ghi hay triển khai.
 
-## Nguồn phải đọc trước
+## Chọn tài liệu theo phạm vi
 
-- [Product Operating Model](../../../product/README.md) và initiative liên quan nếu có: vấn đề, baseline, outcome và cách đo. Với yêu cầu mơ hồ hay đổi luồng lớn, thực hiện elicitation/playback, xác nhận cách hiểu trước khi chọn phương án thiết kế. Cập nhật bằng chứng/bước kế tiếp vào hồ sơ chung khi có thay đổi, không tạo bản kế hoạch độc lập.
+Sửa nhỏ, yêu cầu rõ, số tiền và luồng giữ nguyên: tra quyết định của màn, token/component liên quan, rồi kiểm bản render và hành vi bị tác động. Khi đổi luồng hoặc thiết kế màn mới, đọc các nguồn dưới đây và initiative theo [quy trình sản phẩm](../../../product/README.md).
 
 - [`UX-NEN-01`](../../../docs/decisions/ux-nen-01.md): mục tiêu "bỏ được Sheet mà không mất độ đúng", chỉ số M1–M5 và thứ tự 5 bước. Không sửa giao diện khi chưa qua bước trước.
 - Người dùng và số đo thật: [Nền UX](../../../docs/ux-nen-nguoi-dung.md), [luồng dữ liệu](../../../docs/ux-luong-du-lieu.md), [luồng thao tác](../../../docs/ux-buoc-03-luong-thao-tac.md).
@@ -98,6 +98,6 @@ Mỗi nhiệm vụ có bằng chứng ngắn cho ba giai đoạn:
 2. Sau khi làm: ảnh render (dữ liệu giả) và kết quả kiểm (`checks.md` của `ui-capture.js`).
 3. Bàn giao: thay đổi chính, lý do, giới hạn còn lại; ghi ĐỀ XUẤT / ĐÃ CHỐT / ĐÃ KIỂM CHỨNG theo `AGENTS.md`.
 
-Người dùng đã chọn bản phác, hoặc việc nhỏ đã rõ, thì làm tới khi xong, không xin duyệt từng bước. Việc mới thì dừng trước khi merge, mời người dùng xem bản đã code xong ở máy; sửa nhỏ thì tự lái màn đó, merge, rồi báo một dòng kèm ảnh Trước/Sau ([`DUYET-THEO-LOAI-01`](../../../docs/decisions/duyet-theo-loai-01.md)). Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.
+Áp dụng [DUYET-THEO-LOAI-01](../../../docs/decisions/duyet-theo-loai-01.md) khi bàn giao. Nếu chỉ được giao phân tích hoặc chờ duyệt thì dừng đúng phạm vi. Lời chê chưa rõ thì quay lại bước chọn phương án.
 
 **Điều cấm:** dùng dữ liệu khách thật trong bản xem hay ảnh chia sẻ; biến lựa chọn trên UI thành chính sách khi quy tắc còn CÒN MỞ; nhảy vào sửa CSS khi chưa qua bước 1–2 với thay đổi lớn.

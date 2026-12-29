@@ -110,6 +110,38 @@ test('Báo cáo tháng: một tờ, khách theo tên có STT, chuyến theo ngà
   });
 });
 
+test('BCT-001: một lần bấm Chưa giá khớp đúng chuyến thiếu đơn giá ở Sổ khách', async () => {
+  const ledger = require('./so-khach-v7-browser-world.js');
+  const date = '2026-09-15';
+  const sample = [
+    { cont: 'GIAU2000001', price: null, status: 'confirmed' },
+    { cont: 'GIAU2000002', price: '50000000', status: 'confirmed' },
+    { cont: 'GIAU2000003', price: null, status: 'pending_review' },
+    { cont: 'GIAU2000004', price: null, status: 'confirmed' },
+  ];
+  const rows = sample.map(({ cont, price, status }) => trip(cont, date, { web: web(date, price, { status }) }));
+  const report = () => ({ customers: [{ name: 'KHACH GIA', book_id: 1, charges_vnd: '50000000', rows }] });
+  const expected = ['GIAU2000001', 'GIAU2000004'];
+  await withPage({ report }, async page => {
+    const button = page.locator('#show-chua-gia');
+    assert.equal(await button.textContent(), 'Chưa giá2');
+    await button.click();
+    assert.deepEqual((await page.locator('#sheet .cont').allInnerTexts()).sort(), expected);
+  }, { query: '?month=2026-09' });
+  await ledger.withPage(async ({ page }) => {
+    assert.match(await page.locator('.loc-bar').innerText(), /^2 chuyến thiếu đơn giá ở T9\/2026/);
+    const hits = await page.locator('tr.loc-hit').allInnerTexts();
+    assert.deepEqual(hits.map(text => text.match(/GIAU[0-9]+/)?.[0]).sort(), expected);
+  }, world => {
+    world.query = '&loc=thieu-gia';
+    world.legacy = [];
+    world.trips = sample.map(({ cont, price, status }, index) => ({
+      ...world.trips[0], id: 11 + index, container: cont, status,
+      unit_price_vnd: price, amount_vnd: price, is_missing_price: price === null,
+    }));
+  });
+});
+
 test('Báo cáo tháng: bấm tên khách để thu, mở; khách đang thu chỉ còn STT và tên; Thu gọn hết giữ trên địa chỉ', async () => {
   await withPage({}, async page => {
     await fold(page, 'KHACH GIA A').click();

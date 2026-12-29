@@ -35,3 +35,5 @@ docs/decisions
 :(glob)specs/*.md
 docs/ghi-tam-khi-web-dung.md
 :(glob).claude/skills/kiem-chung-web/man/*.md
+# Bot chỉ đọc từng màn, bỏ mục lục hướng dẫn viết bản đồ (zalo_bot/tai_lieu.py).
+:(exclude).claude/skills/kiem-chung-web/man/README.md
