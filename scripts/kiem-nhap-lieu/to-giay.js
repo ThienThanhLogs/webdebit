@@ -17,7 +17,7 @@ const LUAT = {
   "NEU-THIEU": "I2", // màn có nói chưa lưu nhưng gộp ô này vào "và N ô khác" khi chưa nêu đủ ba ô: người gõ không biết phải gõ lại số nào
   "NEU-GOP": "I2", // câu báo nêu tên ba ô rồi đếm phần còn lại: đúng HANG-DOI-GIU-SO-01 (5), yếu hơn I2
   "NEU-LENH": "I2", // câu báo chỉ nói "Lệnh vừa bấm chưa ghi": đúng HANG-DOI-GIU-SO-01 (4), yếu hơn I2
-  "GHI-SO-BO": "I2", // người gõ đã bỏ số bằng Esc mà nó vẫn vào sổ
+  "GHI-SO-BO": "I2", // người gõ đã bỏ số (Esc, hay gõ đè lúc ô còn mở) mà nó vẫn nằm trong sổ
   "XOA-ROI": "I2", // người gõ bảo xóa mà sổ vẫn giữ, màn không nói
   "XOA-LA": "I2", // số đang có trong sổ bị bỏ mà không ai bảo xóa hay thay
   "SO-CU-DE-MOI": "I3", // số gõ trước nằm lại, số gõ sau ở cùng ô mất
@@ -65,6 +65,9 @@ function toGiay() {
     // Số không còn là việc phải làm, nên không vào sổ là đúng: người gõ tự bỏ (Esc khi chưa rời ô), hay nút Hoàn tác nói "Chưa hoàn tác gì"
     // vì ngày của dòng đã đổi thêm lần nữa (HANG-DOI-GIU-SO-01). Đã bỏ mà vẫn ghi là GHI-SO-BO.
     tuBo(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.bo = true; },
+    // Bấm lại đúng ô còn mở, bôi đen số đang gõ dở rồi gõ số khác: cả hai là một lần gõ. Số bị đè chưa từng rời ô nên không còn phải vào sổ,
+    // dù sau đó người gõ nhấn Enter hay Esc. Chỉ khai khi thấy ô còn mở và còn đúng số đó: đã rời ô rồi thì nó là một số riêng, mất là mất.
+    goDe(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.de = true; },
     lanDan: () => ++lanDan,
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
     dinhXoa(o, chac = []) { xoa.push({ o, chac, luc: ++luc }); },
@@ -133,8 +136,9 @@ function toGiay() {
       }
       for (const o of new Set(go.map((x) => x.o))) {
         const cua = go.filter((x) => x.o === o && !x.bo), giu = so(o), xoaSau = xoa.findLast((x) => x.o === o)?.luc ?? 0;
+        const phaiCo = cua.filter((x) => !x.de);
         // Ô cộng dồn (cột Khác): mỗi số là một khoản riêng, số nào cũng phải có mặt. Ô thường: chỉ số gõ sau cùng.
-        for (const x of congDon(o) ? cua : cua.slice(-1)) {
+        for (const x of congDon(o) ? phaiCo : phaiCo.slice(-1)) {
           if (giu.includes(x.so) || xoaSau > x.luc) continue;
           // Đã vào sổ rồi người khác mới sửa tiếp: số của người gõ đã có kết quả đúng.
           const daVao = vao.findLast((v) => v.so === x.so && v.o === o);
@@ -152,6 +156,9 @@ function toGiay() {
           else if (tung.has(x.so) || dungCum(daNoi, x) || x === nutCuoi && cauNut(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`, x.so);
           else them("MAT-IM", o, `${x.so} (${o}) không vào sổ, màn không nói; sổ giữ ${giu.join(", ") || "trống"}`, x.so);
         }
+      }
+      for (const x of go.filter((g) => g.de && so(g.o).includes(g.so))) {
+        if (!loi.some((y) => y.loai === "SO-CU-DE-MOI" && y.o === x.o)) them("GHI-SO-BO", x.o, `${x.so} đã bị gõ đè lúc ô còn mở mà vẫn nằm trong ${x.o}`, x.so);
       }
       for (const x of xoa) {
         const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);

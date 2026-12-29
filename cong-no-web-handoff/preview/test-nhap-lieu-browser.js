@@ -29,6 +29,14 @@ for (const ca of docCa()) {
   });
 }
 
+// Ca lấy từ CI giữ cả chuỗi đầy đủ trước khi rút gọn: chuỗi ngắn và chuỗi gốc phải nói cùng một điều.
+for (const ca of docCa().filter((c) => c.banGoc)) {
+  test(`nhập liệu, chuỗi gốc trên CI của ${ca.file}`, async () => {
+    const { loi, hong } = await choi(ca.banGoc), { moi, het } = soVoiMong(loi, ca.mong);
+    assert.deepEqual([hong, moi, het], [null, [], []], keHet(ca.banGoc));
+  });
+}
+
 test(`nhập liệu: ${HAT_XANH.length} chuỗi hỗn hợp chạy đúng hết`, { timeout: 120_000 }, async () => {
   for (const hat of HAT_XANH) {
     const chuoi = sinh(hat), { loi, hut, hong } = await choi(chuoi);
@@ -63,4 +71,14 @@ test("nhập liệu: bấm hụt giữa lúc gõ dở thì số sau thay số tr
   assert.deepEqual([loi, hut, hong], [[], 1, null], "chuyến 16 đã sang tháng khác nên lần bấm thứ hai vào ngày của nó phải hụt");
   assert.deepEqual(vetBuoc.map((b) => [b.lam, b.hut]), [["doi-ngay", false], ["mang", false], ["luot", false], ["doi-ngay", true], ["luot", false], ["mang", false]], "vết nói đúng bước nào hụt");
   assert.deepEqual(lenh.filter((x) => x.duong === "trips/price").map((x) => x.than.unit_price_vnd), ["41070000"]);
+});
+
+// Gõ đè chỉ tha cho số còn nằm trong ô đang mở. Ở đây trang kéo con trỏ đi (v405) nên số gõ ở chuyến 14 đã rơi mất trước khi người gõ bấm lại ô đó:
+// gõ số khác rồi Esc không được xóa dấu vết của số đã mất.
+test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ lại ở đúng ô đó rồi Esc", async () => {
+  const buoc = [{ lam: "doi-ngay", dong: 12, ngay: "2026-08-20", tra: "chuyen" },
+    { lam: "luot", tu: "13:gia", viec: [{ so: "41010000", o: "13:gia", phim: "Enter" }, { lam: "mang", viec: "het", thu: 0 }, { so: "41020000", o: "14:gia", phim: null }] },
+    { lam: "luot", tu: "14:gia", viec: [{ so: "41080000", o: "14:gia", phim: null }] }, { lam: "esc" }];
+  const { loi, hut, hong } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc });
+  assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);
 });

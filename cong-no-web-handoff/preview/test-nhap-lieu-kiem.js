@@ -66,13 +66,14 @@ test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
 
 // Mỗi loại lỗi một tình huống nhỏ viết tay, kèm tình huống sát bên mà đúng: tờ giấy phải đỏ ở cái đầu, im ở cái sau.
 const A = "11:gia", B = "12:gia";
-function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {} }) {
+function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false }) {
   const g = toGiay();
   lam(g);
-  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), daNoi: [daNoi].flat(), dangMo: mo, ten });
+  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), daNoi: [daNoi].flat(), dangMo: mo, ten, congDon: () => congDon });
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
 const goVao = (o, so, vao = o, truoc = ["1000"]) => (g) => { g.dinhGo(o, so, ["1000"]); g.trangGhi(vao, truoc, [so]); };
+const goDe = (g, o, truoc, sau) => { g.dinhGo(o, truoc, ["1000"]); g.goDe(o, truoc); g.dinhGo(o, sau, ["1000"]); };
 const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
 const daXoa = (...o) => (g) => { for (const x of o) g.dinhXoa(x, []); g.dinhGo(A, "41010000"); };
 const doiRoiHoanTac = (g, moi) => { g.dinhGo(RA_NGAY, moi, [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], [moi]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.trangGhi(RA_NGAY, [moi], ["2026-09-20"]); };
@@ -96,6 +97,17 @@ const GIAY = [
   ["câu của lượt dán không nói về số gõ tay", ["MAT-IM"], { lam: (g) => g.dinhGo(A, "41010000"), so: { [A]: ["1000"] }, cau: "Các số vừa dán chưa ghi vì sổ vừa đổi." }],
   ["người gõ tự bỏ bằng Esc", [], { lam: (g) => { g.dinhGo(A, "41010000"); g.tuBo(A, "41010000"); }, so: { [A]: ["1000"] } }],
   ["Esc ở ô này không bỏ số của ô khác", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41010000"); g.dinhGo(B, "41020000"); g.tuBo(B, "41020000"); }, so: { [A]: ["1000"], [B]: ["1000"] } }],
+  // Bấm lại đúng ô còn mở, bôi đen số đang gõ dở rồi gõ số khác: vẫn là một lần gõ, số bị gõ đè không còn phải vào sổ (hạt 5030).
+  ["gõ đè số còn dở rồi Esc", [], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); }, so: { [A]: ["1000"] } }],
+  ["gõ đè hai lần rồi Esc", [], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.goDe(A, "41020000"); g.dinhGo(A, "41030000"); g.tuBo(A, "41030000"); }, so: { [A]: ["1000"] } }],
+  ["số trước đã rời ô rồi mới gõ số khác và Esc: số trước vẫn phải có mặt", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41010000"); g.dinhGo(A, "41020000"); g.tuBo(A, "41020000"); }, so: { [A]: ["1000"] } }],
+  ["gõ đè rồi Esc không đỡ cho số đã chốt trước đó", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41000000"); goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); }, so: { [A]: ["1000"] } }],
+  ["gõ đè rồi Enter, sổ mất cả hai", ["MAT-IM"], { lam: (g) => goDe(g, A, "41010000", "41020000"), so: { [A]: ["1000"] } }],
+  ["gõ đè rồi Enter, sổ giữ số bị đè", ["SO-CU-DE-MOI"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["gõ đè rồi Esc, số bị đè vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["ô Khác: gõ đè rồi Enter thì chỉ số sau là một khoản", [], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
+  ["ô Khác: số bị gõ đè thành thêm một khoản", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["410000"]); g.trangGhi(A, ["410000"], ["410000", "420000"]); }, so: { [A]: ["410000", "420000"] }, congDon: true }],
+  ["ô Khác: hai lần gõ riêng thì cả hai phải có mặt", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "410000"); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["số trong sổ mất, không ai bảo xóa", ["XOA-LA"], { lam: (g) => g.trangGhi(A, ["1000"], []), so: { [A]: [] } }],
   ["người dùng bảo xóa thì được", [], { lam: (g) => { g.dinhXoa(A); g.trangGhi(A, ["1000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
@@ -208,6 +220,7 @@ test("baseline: mỗi ca khai đủ, lỗi đã sửa thì không còn vùng nà
   for (const ca of ds) {
     assert.ok(ca.ten && ca.chuoi?.buoc?.length, ca.file);
     for (const m of ca.mong) assert.ok(m.loai in LUAT, `${ca.file}: ${m.loai}`);
+    if (ca.banGoc) assert.ok(ca.nguon?.ci && ca.nguon.hat === ca.chuoi.hat && /^[0-9a-f]{40}$/.test(ca.nguon.banMa), `${ca.file}: chuỗi gốc phải nói lấy ở lượt CI nào`);
     if (!ca.mong.length) assert.deepEqual(ca.vung, [], `${ca.file}: hết lỗi thì vung phải rỗng, không thì lỗi quay lại sẽ bị bỏ qua`);
     for (const v of ca.vung) assert.ok(v.loai?.length && v.loai.every((x) => x in LUAT), `${ca.file}: vùng phải nêu đúng loại lỗi, không thì nó che mọi lỗi`);
     if (ca.mong.length) assert.ok(ca.mong.some((m) => ca.vung.some((v) => v.loai.includes(m.loai))), `${ca.file}: vùng không khớp lỗi nào đã khai`);

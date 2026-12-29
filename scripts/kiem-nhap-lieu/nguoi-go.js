@@ -166,7 +166,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   const dangMoODau = () => page.evaluate(() => [...document.querySelectorAll(".trip-list input,.fee-drawer:not([hidden]) input,.price-held")].map((n) => {
     const khung = n.closest(".fee-drawer"), td = khung ? document.querySelector("td.fee-other.open") : n.closest("td"), dong = td?.closest("tr[data-row]")?.dataset.row ?? "";
     const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : td?.matches(".fee") ? "phi" : "?";
-    return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent };
+    return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent, nhap: n.matches("input") };
   }));
   async function veThang9() {
     if (await page.locator("#thang-2026-09 .month-body").count()) return;
@@ -195,6 +195,8 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   async function bamO(o, { mu = false } = {}) {
     await veThang9();
     const thay = await nhin();
+    // Bấm lại đúng ô còn mở thì số gõ dở vẫn nằm đó, chưa xong lượt gõ.
+    const conDo = goDo?.o === o && (await dangMoODau()).some((m) => m.nhap && m.o === o && soTrong(m.chu).includes(goDo.so)) ? goDo : null;
     // Bấm hụt thì con trỏ chưa đi đâu, số đang gõ dở vẫn ở ô cũ: quên nó thì lượt sau gõ nối vào và đổ lỗi cho web.
     if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o); return null; }
     goDo = null;
@@ -204,6 +206,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
       const td = document.querySelector(chon), day = document.activeElement;
       return Boolean(td && (td.contains(day) || document.querySelector(".fee-drawer:not([hidden])")?.contains(day)));
     }, oTren(o));
+    if (vao) goDo = conDo;
     ghiVet("bấm", o, vao ? "" : "(không vào)");
     if (!vao && !mu) { hut += 1; return null; }
     return thay;
@@ -215,9 +218,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
     async luot({ tu, viec }) {
       const conMo = goDo?.o === tu; // bấm lại đúng ô đang gõ dở: người thật bôi đen số cũ rồi gõ lại, không gõ nối vào
       if (!await bamO(tu, { mu: true })) { for (const v of viec) if (v.lam) await LAM[v.lam](v); return; }
-      if (conMo) await phim("Control+A");
+      let boiDen = goDo;
+      if (conMo) { await phim("Control+A"); goDo = boiDen; } // bôi đen chưa phải là rời ô
       for (const v of viec) {
         if (v.lam) { await LAM[v.lam](v); continue; }
+        if (boiDen && goDo === boiDen) giay.goDe(boiDen.o, boiDen.so);
+        boiDen = null;
         // "Đã thấy" là số màn đang hiện ở ô đó lúc gõ chữ số đầu, như lõi mới sẽ gửi kèm. Trang đã vẽ số của người khác ra rồi thì gõ đè là được.
         giay.dinhGo(v.o, v.so, (await nhin()).get(v.o)?.hien);
         ghiVet("gõ", v.so, "cho", v.o, v.phim);
