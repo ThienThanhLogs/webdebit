@@ -4,10 +4,10 @@
 
 ## Quyết định
 
-**Sửa đổi 29/12/2026, người dùng chốt qua chat.** Claude và Codex hỏi từng câu khi nhận mọi việc, kể cả việc nhỏ. Được đọc và kiểm tra trong lúc chờ, chỉ sửa sau khi nhận câu trả lời. Với việc mới, bàn phương án trước khi làm. Người dùng chỉ phải làm ba việc: nói muốn gì, chọn một bản, xem lại một lần. Cách làm từng bước ở skill [`ban-truoc-lam-sau`](../../.claude/skills/ban-truoc-lam-sau/SKILL.md).
+**Sửa đổi 29/12/2026, người dùng chốt qua chat.** Claude và Codex hỏi từng câu khi nhận mọi việc, kể cả việc nhỏ. Được đọc và kiểm tra trong lúc chờ, chỉ sửa sau khi nhận câu trả lời. Với việc mới, bàn phương án trước khi làm. Đề bài mơ hồ thì hỏi mở từng câu về việc thật, kiểm nguyên nhân và chốt tiêu chí đạt trước khi bàn phương án theo [quy trình sản phẩm](../../product/README.md). Cách làm từng bước ở skill [`ban-truoc-lam-sau`](../../.claude/skills/ban-truoc-lam-sau/SKILL.md).
 
 1. **Xếp cỡ.** Hai người giỏi cùng làm theo một lời mà có thể ra hai thứ khác nhau thì là việc mới: màn, báo cáo, bot, job, bước làm mới, đổi cách dùng, lời chê chưa rõ muốn gì. Việc nhỏ đã rõ thì xác nhận phạm vi một lần rồi làm theo câu trả lời, lỗi theo [`SUA-LOI-01`](sua-loi-01.md).
-2. **Với việc mới**, AI tự tìm hiểu, nói lại mục tiêu, hỏi lần lượt từng điểm quan trọng kèm đề xuất rồi đưa hai bản phác trên màn thật (dữ liệu giả) và đề xuất một. Việc không có màn thì thay hình bằng ví dụ ngắn bằng số giả.
+2. **Với việc mới**, AI tự tìm hiểu, nói lại mục tiêu, làm rõ từng điểm còn thiếu rồi đưa hai bản phác trên màn thật (dữ liệu giả) và đề xuất một. Việc không có màn thì thay hình bằng ví dụ ngắn bằng số giả.
 3. **Người dùng chọn rồi mới làm.** Làm tới khi xong, không hỏi vặt; chỉ dừng khi đụng quy tắc tiền hay quyết định chưa chốt.
 4. **Xem một lần** bản đã xong, theo [`GIAO-DIEN-CHO-DUYET-01`](giao-dien-cho-duyet-01.md).
 5. **Trật hai lần ở cùng một chỗ** thì dừng sửa, quay lại mục tiêu với hai bản khác hẳn nhau.

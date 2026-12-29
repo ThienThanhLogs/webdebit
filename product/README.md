@@ -52,9 +52,14 @@ Không giữ bản sao của spec hay quyết định. Bằng chứng nhạy c�
 
 AI dẫn dắt phần này. Đọc hiện trạng từ code, dữ liệu được phép đọc và quyết định đã chốt trước, rồi xác định: người dùng muốn giải quyết gì và vì sao lúc này; ai làm tác vụ đó, đang vướng gì; luồng nào bị tác động, giới hạn dữ liệu, quyền, tiền nào; khi nào coi là đạt; giả định nào thiếu bằng chứng và điều gì chỉ chủ nghiệp vụ chốt được.
 
-- **Hỏi từng câu** theo [BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md). Tự tra điều repo trả lời được. Mỗi lượt hỏi một quyết định, đề xuất một hướng và giải thích ngắn vì sao. Chờ câu trả lời trước khi sửa, ghi dữ liệu, push hoặc phát hành. Im lặng không phải đồng ý.
+- **Hỏi từng câu** theo [BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md). Tự tra điều repo trả lời được. Mỗi lượt một câu, chờ trả lời rồi chọn câu tiếp theo. Khi cần người dùng quyết định, nêu đề xuất và lý do. Khi tìm hiểu trải nghiệm, để họ tự kể. Chờ câu trả lời trước khi sửa, ghi dữ liệu, push hoặc phát hành. Im lặng không phải đồng ý.
   - Việc nhỏ đã rõ thì xác nhận phạm vi một lần. Ví dụ “Mình đề xuất chỉ đổi nhãn ở Báo cáo tháng để giữ cách gọi ở Sổ khách. Phạm vi đó đúng ý bạn chứ?”
-  - Việc mơ hồ thì hỏi tình huống gần nhất, rồi dựa vào câu trả lời để làm rõ kết quả đúng, ngoại lệ và cách nghiệm thu. Ví dụ “Mình đề xuất xem lần chốt tháng gần nhất. Khi đó nhân viên phải dừng lại ở bước nào?”
+  - Với lời chê hoặc vấn đề chưa rõ, đi theo bằng chứng dưới đây. Bỏ qua điều đã biết. Độ sâu tùy mức chưa chắc chắn và hậu quả nếu hiểu sai.
+    1. Xin một lần xảy ra gần nhất bằng một câu mở ngắn. Ví dụ “Bạn kể lại lần gần nhất chuyện này xảy ra được không?” Dừng để nghe, kể cả khi đề bài xin luôn giải pháp.
+    2. Lần theo người làm, mục tiêu, thứ tự thao tác, nguồn họ tra và chỗ phải dừng hoặc làm lại. Mỗi lượt chọn một chi tiết từ câu vừa nghe để hỏi sâu.
+    3. Phân biệt triệu chứng với nguyên nhân. Đối chiếu lời kể với quy tắc, code, dữ liệu được phép đọc hoặc ca tái hiện. Tìm một trường hợp tương tự làm được để kiểm giả thuyết khác. Code chỉ cho biết máy làm gì. Thiếu bằng chứng thì nói rõ điều chưa biết và hỏi cách kiểm, chưa thiết kế.
+    4. Xác định tần suất, hậu quả và cách người làm biết kết quả đúng. Nói lại ngắn gọn ai gặp gì, vì sao, bằng chứng và tiêu chí nghiệm thu quan sát được. Chờ xác nhận phần còn mở.
+    5. Sau khi thống nhất mới so phương án theo tiêu chí đó, kể cả thay đổi quy trình làm việc nếu phù hợp. Ghi bằng chứng và điều chưa chắc vào hồ sơ đang dùng.
   - Khi đã thống nhất, tiếp tục trong phạm vi đó, không hỏi lại cho từng bước kỹ thuật. Duyệt bản mới, đổi luật tiền, chỉnh dữ liệu và review tiền vẫn theo các quyết định tương ứng.
 - **Nói lại cách hiểu** (playback) bằng lời thường trước khi chọn giải pháp cho việc lớn còn mơ hồ. Điều có ảnh hưởng đáng kể phải có câu trả lời rồi mới làm phần phụ thuộc; phần khác vẫn đọc, đo, so phương án. Ghi điều đã thống nhất vào spec hoặc initiative.
 - **Bàn trước, làm sau** ([BAN-TRUOC-01](../docs/decisions/ban-truoc-01.md)): việc mới thì kèm hai bản phác trên màn thật, người dùng chọn rồi mới sửa mã. Mẫu tin nhắn ở skill [`ban-truoc-lam-sau`](../.claude/skills/ban-truoc-lam-sau/SKILL.md).

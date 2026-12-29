@@ -16,7 +16,7 @@ const path = require("node:path");
 const { findWorktree, mainCheckout } = require("./ban-truoc-lam-sau.js");
 
 const RULES = ["CLAUDE.md", "AGENTS.md", ".claude", "product/README.md", "docs/development.md"];
-const FLOW = "Việc mới hoặc đổi cách dùng: bàn trước, làm sau (skill ban-truoc-lam-sau). Nói lại mục tiêu, đưa bản phác, người dùng chọn rồi mới sửa mã. Mọi việc kể cả sửa nhỏ đều hỏi từng câu kèm đề xuất. Được đọc và kiểm tra, chờ trả lời mới sửa.";
+const FLOW = "Mỗi việc hỏi từng câu, chờ trả lời mới sửa. Việc nhỏ rõ thì xác nhận phạm vi một lần. Nếu mơ hồ chỉ hỏi mở về lần gần nhất rồi dừng. Theo AGENTS.md và product/README.md, kiểm nguyên nhân và chốt tiêu chí đạt trước khi đưa phương án. Việc mới chờ chọn bản phác (ban-truoc-lam-sau).";
 
 // Trả câu cần báo cho Claude, hoặc "" khi checkout chính đã mới nhất hay không thuộc phần file này lo.
 function update(start) {
