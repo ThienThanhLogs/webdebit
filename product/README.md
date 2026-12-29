@@ -67,6 +67,30 @@ AI dẫn dắt phần này. Đọc hiện trạng từ code, dữ liệu đượ
 
 Chi tiết kỹ thuật đảo lại được thì AI tự chọn và ghi giả định. Người dùng đổi ý thì cập nhật cách hiểu, spec, rồi kiểm lại phần bị tác động.
 
+## Kiểm theo rủi ro
+
+Claude và Codex dùng chung hướng dẫn này. Chọn các mục liên quan, ghi vào spec hoặc initiative đang có. Sửa chữ, màu hay khoảng cách đã rõ thì xác nhận phạm vi một lần, kiểm màn và làm các bước trước PR như thường lệ. Nếu phát hiện ảnh hưởng tới số, đối tượng ghi hoặc quyền, chuyển ngay sang mức kiểm tương ứng.
+
+### Tìm gốc và kiểm chứng cứ
+
+- Khi có lỗi, tạo ca nhỏ tái hiện được trước khi sửa. Xác định đầu vào, kết quả đúng theo quyết định đang hiệu lực và kết quả thực tế. Theo một đối tượng qua nguồn, API, dữ liệu lưu và màn hình tới chỗ lệch đầu tiên. Chọn một nguyên nhân cạnh tranh và phép thử phân biệt hai khả năng. Nếu chưa tái hiện được, ghi điều còn thiếu và cách kiểm tiếp.
+- Gắn kết luận với nguồn phù hợp. Luật lấy từ quyết định còn hiệu lực, hành vi từ mã và test đúng phiên bản, trải nghiệm từ người làm thật. Ghi rõ giả thuyết, điều chưa biết, bằng chứng nào sẽ bác bỏ giả thuyết. Khi nguồn mâu thuẫn, nêu chỗ lệch và dừng phần phụ thuộc vào luật chưa chốt. Không suy ra số người bị ảnh hưởng từ một ví dụ.
+
+### Chọn thiết kế và phạm vi
+
+- Khi lỗi lặp qua nhiều PR hoặc đi qua nhiều tầng, tìm nơi quyết định trạng thái, nơi ghi và các bên đọc. Kiểm xem cùng điều kiện có bị tính khác nhau hay thiếu trạng thái trung gian. Chỉ một bên đọc sai thì sửa tại đó. Khi đã chứng minh quyết định bị phân tán, chọn một nơi quản lý luật, kiểm các bên dùng chung. Đổi hợp đồng dữ liệu thì nêu cách đọc bản cũ, thứ tự chuyển và cách quay lui.
+- Sau khi hiểu nguyên nhân và chốt tiêu chí, so các phương án bằng cùng tác vụ. Xét khả năng tận dụng chức năng sẵn có hoặc chỉnh cách làm. Với việc mới vẫn đưa hai bản phác theo BAN-TRUOC-01. Nêu lợi ích, rủi ro, chi phí vận hành và điều gì khiến mình đổi lựa chọn. Nếu thêm tính năng không giải quyết được nguyên nhân, nói rõ trước khi code.
+
+### Trước khi code và trước khi duyệt
+
+- Với thay đổi rủi ro, chọn tình huống hỏng có hậu quả lớn trước khi viết mã. Ghi điều phải luôn đúng, cách phát hiện và cách dừng hoặc phục hồi. Đường ghi cần xét gửi lại sau mất phản hồi, hai người cùng sửa, dữ liệu cũ và ghi nhầm khách hoặc kỳ. Chọn ca phù hợp, thử trên dữ liệu giả.
+- Tự tính đáp án từ luật đã chốt trước khi chạy mã. So đúng đối tượng, số lần ghi và dữ liệu ngoài phạm vi. Ví dụ hai chuyến có cùng số phí, chỉ duyệt một chuyến rồi gửi lại. Nếu luật chỉ cho ghi một lần, phải thấy đúng một khoản ở đúng chuyến sau tải lại và chuyến kia nguyên vẹn. Không dùng hàm đang kiểm để tạo đáp án.
+- Với lỗi, chứng minh test đỏ trên bản lỗi rồi xanh trên bản sửa. Mọi PR mã tiền theo [DUYET-THEO-LOAI-01](../docs/decisions/duyet-theo-loai-01.md) và [quy trình review tiền](../.claude/skills/go-loi-co-he-thong/SKILL.md). Phiên riêng tự tính đáp án, tìm phản ví dụ và thử bỏ sửa trong worktree của mình. Thiếu dấu hợp lệ thì dừng merge. Chỉ báo mức đã kiểm, phân biệt fixture, CI, deploy và kết quả thật.
+
+### Học sau phát hành
+
+Tới ngày hẹn, đối chiếu cùng tác vụ, nhóm người, kỳ đo và mẫu số với mốc trước đổi. Ghi phiên bản, kết quả, tác dụng phụ và giới hạn dữ liệu. Đề xuất giữ, sửa hoặc bỏ theo tiêu chí đã chốt. Nếu thiếu mẫu, ghi cách đo tiếp và ngày hẹn. Khi thấy lỗi lặp hoặc cơ hội cải tiến, nêu bằng chứng, mức ảnh hưởng và phép thử nhỏ nhất ngay trong hồ sơ liên quan. Chủ dự án quyết định ưu tiên. Không tự mở dự án, sửa thêm hoặc bật thu thập dữ liệu.
+
 ## Làm việc qua các phiên
 
 - **Khi nào có hồ sơ initiative:** tính năng, đổi luồng, thiết kế lại hoặc bài toán nhiều PR, và chưa có hồ sơ phù hợp. Không tạo cho mỗi commit hay mỗi lỗi. Dùng [mẫu](initiatives/_template.md).

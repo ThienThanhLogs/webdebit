@@ -8,6 +8,8 @@ Initiative: <link hồ sơ trong `product/initiatives/` nếu có; với thay đ
 
 <Vấn đề hiện tại, người chịu ảnh hưởng, quan sát/nguồn theo ngày, baseline nếu có, outcome hoặc lỗi cụ thể cần giải quyết. Phân biệt giả định và dữ kiện. Xem [Product Operating Model](../product/README.md).>
 
+<Khi có lỗi, ghi ca tái hiện, nơi lệch đầu tiên và cách loại trừ nguyên nhân khác. Với thay đổi nhiều tầng, ghi nơi quyết định, bên đọc/ghi, phương án đã cân nhắc và lý do chọn. Theo [mức rủi ro](../product/README.md#kiểm-theo-rủi-ro), nêu ca hỏng quan trọng, đáp án tính độc lập, cách phát hiện và phục hồi.>
+
 ## Yêu cầu đã thống nhất
 
 <Playback ngắn gồm ý định, người dùng/tác vụ, phạm vi, ràng buộc, tiêu chí thành công và các quyết định cần làm rõ. Dẫn nguồn yêu cầu/quyết định đã được người dùng nêu hoặc xác nhận, ghi câu hỏi còn mở và việc nào phụ thuộc. Với yêu cầu rõ ràng, ghi căn cứ hiện có; không cần một lượt xác nhận thừa. Theo [Requirements Elicitation & Alignment](../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment).>
