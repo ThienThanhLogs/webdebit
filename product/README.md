@@ -30,7 +30,7 @@ Ai cho qua trước khi merge ở từng làn: [DUYET-THEO-LOAI-01](../docs/deci
 
 ## Máy soi việc rơi
 
-Mở phiên nào thì [`scripts/viec-do-dang.js`](../scripts/viec-do-dang.js) cũng đọc git, GitHub và bảng Theo dõi việc rồi báo tối đa ba dòng: **chờ người dùng**, **rơi giữa chừng** (file chưa commit hay commit chưa vào PR quá một ngày, PR đứng yên quá ba ngày hoặc xung đột quá một ngày, thẻ lỗi tiền chưa ai làm), **tới hẹn kiểm lại**. Phiên báo lại cho người dùng, không tự làm. Mỗi việc rơi có ba lối ra: làm tiếp tới PR, đóng hẳn, hoặc cố ý để đó: `node scripts/viec-do-dang.js giu <mã> "<lý do>" [ngày]`. Quá ba việc chờ người dùng thì máy khuyên trả lời bớt, không chặn.
+Mở phiên nào thì [`scripts/viec-do-dang.js`](../scripts/viec-do-dang.js) cũng đọc git, GitHub và bảng Theo dõi việc rồi báo tối đa ba dòng: **chờ người dùng**, **rơi giữa chừng** (file chưa commit hay commit chưa vào PR quá một ngày, PR đứng yên quá ba ngày hoặc xung đột quá một ngày, thẻ lỗi tiền chưa ai làm), **tới hẹn kiểm lại**. Phiên báo lại cho người dùng sau phần hỏi làm rõ nếu có, không tự làm. Mỗi việc rơi có ba lối ra: làm tiếp tới PR, đóng hẳn, hoặc cố ý để đó: `node scripts/viec-do-dang.js giu <mã> "<lý do>" [ngày]`. Quá ba việc chờ người dùng thì máy khuyên trả lời bớt, không chặn.
 
 Máy không thấy ý tưởng mới chỉ nói trong chat: gõ thẻ thì nó mới không mất.
 
