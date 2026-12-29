@@ -1,0 +1,111 @@
+{
+ "the": "v403",
+ "ten": "Câu \"chưa lưu\" của một phụ phí biến mất khi một giá khác lưu xong",
+ "mong": [
+  {
+   "loai": "BAO-ROI-MAT",
+   "o": "11:phi"
+  }
+ ],
+ "vung": [
+  {
+   "co": [
+    "nguoi-khac"
+   ],
+   "loai": [
+    "BAO-ROI-MAT"
+   ],
+   "o": [
+    "phi"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "11:phi",
+    "viec": [
+     {
+      "so": "301000",
+      "o": "11:phi",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "esc"
+   },
+   {
+    "lam": "nguoi-khac",
+    "o": "16:gia",
+    "so": "61010000"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

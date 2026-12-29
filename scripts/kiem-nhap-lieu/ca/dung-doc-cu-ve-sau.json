@@ -1,0 +1,100 @@
+{
+ "the": null,
+ "ten": "Lượt đọc sổ cũ về sau khi số mới đã lưu thì không được kéo màn về số cũ",
+ "mong": [],
+ "vung": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "tin"
+   },
+   {
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "12:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 1
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 1
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 1
+   },
+   {
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 0
+   },
+   {
+    "lam": "esc"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,33 @@
+// Bộ nhanh của kiểm nhập liệu Sổ khách, chạy ở mỗi PR (specs/kiem-nhap-lieu.md). Tìm lỗi mới bằng chuỗi ngẫu nhiên thì ở lượt đêm.
+//
+// Đỏ thì đọc câu báo trước khi sửa gì:
+//   "lỗi mới"       web vừa sai thêm một kiểu: sửa web, không thêm lỗi đó vào `mong`
+//   "không còn lỗi" web vừa hết một lỗi đã biết: đặt `mong` và `vung` của ca đó về [] để nó canh lỗi không quay lại
+"use strict";
+
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const { test } = require("./shared-browser.js");
+
+const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
+const { docCa, soVoiMong } = require(path.join(BO, "ca.js"));
+const { choi } = require(path.join(BO, "nguoi-go.js"));
+const { sinh, ke } = require(path.join(BO, "chuoi.js"));
+const { HAT_XANH } = require(path.join(BO, "nhanh.js"));
+
+const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
+
+for (const ca of docCa()) {
+  test(`nhập liệu, ${ca.mong.length ? `lỗi đã biết ${ca.the}` : "phải đúng"}: ${ca.ten}`, async () => {
+    const { loi } = await choi(ca.chuoi), { moi, het } = soVoiMong(loi, ca.mong);
+    assert.deepEqual(moi, [], `lỗi mới ở ${ca.file}: ${loi.map((x) => x.ke).join("; ")}\n${keHet(ca.chuoi)}`);
+    assert.deepEqual(het, [], `không còn lỗi ${het.join(", ")}: nếu đây là chủ ý sửa ${ca.the}, cập nhật scripts/kiem-nhap-lieu/ca/${ca.file}`);
+  });
+}
+
+test(`nhập liệu: ${HAT_XANH.length} chuỗi hỗn hợp chạy đúng hết`, { timeout: 120_000 }, async () => {
+  for (const hat of HAT_XANH) {
+    const chuoi = sinh(hat), { loi } = await choi(chuoi);
+    assert.deepEqual(loi.map((x) => x.ke), [], `lỗi mới, hạt ${hat}:\n${keHet(chuoi)}`);
+  }
+});

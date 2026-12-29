@@ -1,0 +1,108 @@
+{
+ "the": "v405",
+ "ten": "Chuyển tháng xong trang kéo con trỏ đi, giá gõ tiếp rơi mất",
+ "mong": [
+  {
+   "loai": "MAT-IM",
+   "o": "14:gia"
+  }
+ ],
+ "vung": [
+  {
+   "co": [
+    "doi-ngay"
+   ],
+   "loai": [
+    "MAT-IM"
+   ],
+   "o": [
+    "gia",
+    "phi"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "doi-ngay",
+    "dong": 12,
+    "ngay": "2026-08-20",
+    "tra": "chuyen"
+   },
+   {
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "so": "41020000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

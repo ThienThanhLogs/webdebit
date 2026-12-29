@@ -489,6 +489,9 @@ chỉ kiểm khuôn của file bản đồ. Job đỏ thì tải artifact `ban-d
 hai khả năng như skill ghi: bản đồ cũ so với màn thì sửa bản đồ, màn hỏng thì sửa màn. PR sửa
 `scripts/kiem-chung-web.js` cũng tự chạy workflow này.
 
+**Lỗi nhập liệu Sổ khách có job đêm riêng** (`.github/workflows/nhap-lieu-dem.yml`, từ 29/12/2026): cách đọc khi đỏ ở
+[spec kiểm nhập liệu](../specs/kiem-nhap-lieu.md#5-chạy).
+
 **Viết test trình duyệt không chập chờn.** Chờ đúng tín hiệu, không ngủ rồi đo: không `waitForTimeout`, không
 `setTimeout` trong `page.evaluate` để "chờ trang xử lý xong". Tín hiệu có sẵn: phản hồi mạng (`waitForResponse`, gắn
 trước thao tác gây ra request), phần tử hay chữ mới xuất hiện (`waitFor`, `waitForFunction`), và tín hiệu chỉ đọc của

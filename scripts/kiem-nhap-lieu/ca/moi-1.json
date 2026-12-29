@@ -1,0 +1,122 @@
+{
+ "the": "moi-1",
+ "ten": "Sổ vừa đổi thì mọi giá đang chờ bị bỏ, câu báo nêu ba ô rồi chỉ đếm phần còn lại (đúng HANG-DOI-GIU-SO-01, yếu hơn I2)",
+ "mong": [
+  {
+   "loai": "NEU-THIEU",
+   "o": "15:gia"
+  },
+  {
+   "loai": "NEU-THIEU",
+   "o": "16:gia"
+  }
+ ],
+ "vung": [
+  {
+   "co": [],
+   "loai": [
+    "NEU-THIEU"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "11:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41020000",
+      "o": "12:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41030000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41040000",
+      "o": "14:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41050000",
+      "o": "15:gia",
+      "phim": "Enter"
+     },
+     {
+      "so": "41060000",
+      "o": "16:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "chen",
+    "truoc": 13
+   },
+   {
+    "lam": "tin"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

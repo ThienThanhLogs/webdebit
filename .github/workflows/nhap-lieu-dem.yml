@@ -1,0 +1,80 @@
+name: Nhập liệu đêm
+
+# Bộ sâu của kiểm nhập liệu Sổ khách (specs/kiem-nhap-lieu.md): mỗi đêm một dải seed mới, tìm kiểu lỗi chưa ai biết, rồi cài lỗi ngược để chắc
+# bộ kiểm còn bắt được lỗi. Bộ nhanh chạy ở mỗi PR nằm trong test.yml (test-nhap-lieu-kiem.js, test-nhap-lieu-browser.js).
+# Dữ liệu giả, máy chủ giả. Đỏ là có lỗi ngoài baseline: chuỗi đã rút gọn nằm ở artifact, phát lại bằng `chay.js --lai <file>`.
+
+on:
+  schedule:
+    - cron: '10 20 * * *'   # 03:10 giờ Việt Nam, sau Flaky nightly
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Số phút tìm lỗi
+        type: number
+        default: 15
+      seed:
+        description: Seed; 0 là lấy số thứ tự lượt chạy
+        type: number
+        default: 0
+  # PR sửa chính bộ kiểm thì tự thử trước khi merge. Không thuộc `ci-ok` nên không chặn merge.
+  pull_request:
+    paths:
+      - .github/workflows/nhap-lieu-dem.yml
+      - scripts/kiem-nhap-lieu/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nhap-lieu-dem-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tim:
+    name: Tìm lỗi nhập liệu
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+      PHUT: ${{ inputs.minutes || (github.event_name == 'pull_request' && 3 || 15) }}
+      HAT: ${{ inputs.seed || github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.playwright-browsers
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci --ignore-scripts
+      - name: Install Playwright Chromium
+        timeout-minutes: 10
+        run: npx playwright install chromium
+      # Như test.yml: chỉ gọi apt khi Chromium không mở được (install-deps có lần treo quá 20 phút).
+      - name: Playwright system deps (only if Chromium cannot launch)
+        timeout-minutes: 10
+        run: |
+          if node -e "require('playwright').chromium.launch().then(b => b.close())"; then
+            echo "Chromium mở được, bỏ qua apt."; exit 0
+          fi
+          for i in 1 2; do
+            timeout -k 30 240 npx playwright install-deps chromium && exit 0
+            echo "::warning::playwright install-deps lượt $i lỗi hoặc quá 4 phút"
+          done
+          exit 1
+      - name: Cài lỗi ngược
+        run: node scripts/kiem-nhap-lieu/dot-bien.js
+      - name: Tìm lỗi mới
+        if: ${{ !cancelled() }}
+        run: node scripts/kiem-nhap-lieu/chay.js --phut "$PHUT" --hat "$HAT" --ra "$RUNNER_TEMP/loi-moi" --json "$RUNNER_TEMP/loi-moi/tong-ket.json"
+      - name: Upload chuỗi gây lỗi
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nhap-lieu-${{ github.run_number }}
+          path: ${{ runner.temp }}/loi-moi
+          if-no-files-found: warn
+          retention-days: 30
