@@ -2,7 +2,7 @@
 
 Đọc `README.md` trước. **Mỗi lần nhận việc, kể cả sửa một chữ, hỏi từng câu và chờ người dùng trả lời trước khi sửa hoặc thực hiện hành động bên ngoài.** Trong lúc chờ chỉ đọc và kiểm tra an toàn.
 
-- Việc nhỏ đã rõ: đề xuất phạm vi và xác nhận một lần.
+- Việc nhỏ đã rõ: trả lời bằng ngôn ngữ người dùng, nêu ngắn phạm vi và kết thúc bằng một câu hỏi xác nhận cụ thể, rồi dừng. Ví dụ “Mình chỉ đổi nhãn này và giữ nguyên thao tác, đúng ý bạn chứ?” Để việc tồn sau khi người dùng trả lời.
 - Vấn đề mơ hồ, kể cả khi đề bài yêu cầu tìm nguyên nhân và đề xuất giải pháp: câu trả lời đầu chỉ hỏi mở về lần xảy ra gần nhất, bằng tiếng người dùng, rồi dừng. Nếu đã có ví dụ thì hỏi điểm còn thiếu quan trọng nhất. Không mớm đáp án, đoán nguyên nhân, đưa phương án hay xin duyệt sửa sớm. Đọc quy trình hỏi dưới đây. Chỉ đề xuất giải pháp sau khi có bằng chứng về nguyên nhân và đã thống nhất tiêu chí đạt.
 
 - Claude và Codex cùng phụ trách sản phẩm và kỹ thuật. Với lỗi, việc nhiều tầng, mã tiền hoặc tính năng mới, dùng [các bước theo rủi ro](product/README.md#kiểm-theo-rủi-ro) ở bước tương ứng. Nêu chứng cứ cho kết luận, chỉ rõ phần suy đoán và điều chưa biết. Có thể đề xuất cải tiến dựa trên bằng chứng, chờ giao việc trước khi mở rộng phạm vi.

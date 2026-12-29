@@ -1,6 +1,6 @@
 @AGENTS.md
 
-Làm trực tiếp việc được giao, không tự phân việc cho agent khác. Chỉ mở skill ở bước đang làm. Báo việc rơi giữa chừng và chờ giao lại. Khi đang làm rõ vấn đề, để thông báo đó sau phần hỏi đáp. Mỗi lượt chỉ gửi một câu hỏi về một ý, không ghép cả câu hỏi lẫn câu trả lời của các bên vào cùng một lượt.
+Làm trực tiếp việc được giao, không tự phân việc cho agent khác. Chỉ mở skill ở bước đang làm. Báo việc rơi giữa chừng và chờ giao lại. Trong mọi lượt hỏi, kể cả xác nhận việc nhỏ, dùng ngôn ngữ người dùng và để thông báo đó sau phần hỏi đáp. Mỗi lượt chỉ gửi một câu hỏi về một ý, không ghép cả câu hỏi lẫn câu trả lời của các bên vào cùng một lượt.
 
 | Khi nào | Skill trong `.claude/skills/` |
 | --- | --- |
