@@ -4197,7 +4197,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 })();
 ;
 /* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan; trang Doanh thu dùng cùng cách hỏi
-   để tính lại số, với đường API (`path`) và chữ (`view`) riêng.
+   để tính lại số, với đường API (`path`), chữ (`view`) riêng, và bấm lúc đang chạy vẫn gửi (`again`).
    Chỉ hỏi/gửi yêu cầu; server không trả số tiền ở đây. Server chưa bật tính năng thì trang giữ chữ cũ. */
 (function (root, factory) {
   const api = factory();
@@ -4218,9 +4218,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     return { text: `Sheet lúc ${at} · tự tải mỗi 60 giây` };
   }
 
-  function create({ node, button, onDone = () => {}, path = '/api/v7/sheet/refresh', view: describe = label, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
+  function create({ node, button, onDone = () => {}, path = '/api/v7/sheet/refresh', view: describe = label, again = false, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
     let status = null;
     let timer = null;
+    let posts = 0;   // câu trả lời của lượt hỏi gửi trước lần bấm thì đã cũ, không được nói 'xong' thay lần bấm đó
     let doneAt = null;   // giờ bản chụp của lượt bấm tay vừa xong: báo "vừa lấy" tới khi có bản khác
 
     function paint() {
@@ -4260,12 +4261,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       paint();
     }
 
-    async function load() { await apply(await call('GET')); }
+    async function load() {
+      const seen = posts, next = await call('GET');
+      if (posts === seen) await apply(next);
+    }
 
     // Bấm tay: gửi yêu cầu, rồi hỏi lại 2 giây một lần tới khi xong.
     async function trigger() {
-      if (status?.state === 'running') { paint(); return; }
+      if (status?.state === 'running' && !again) { paint(); return; }
+      posts += 1;
       const next = await call('POST');
+      posts += 1;
       if (!next && status && status.state !== 'unavailable') status = { ...status, state: 'failed' };
       await apply(next);
     }

@@ -21,7 +21,7 @@ Thêm trang **Doanh thu** để xem tình hình cả năm: một bảng như Exc
    - Chữ: "Doanh thu cả năm, gồm VAT"; hàng ở mục 4 tên là "Khoản không theo cont".
    - Điện thoại: Cả năm ngay sau tên, tên đủ chữ, chạm một lần thấy số, mở hàng thì bảng đứng yên.
 
-7. Nút ↻ tính lại số ngay (30/12/2026): trước đó nút chỉ tải lại số của lượt mỗi giờ gần nhất. Bấm thì máy chủ chạy đúng lượt đó, khoảng một phút; trong lúc chờ bảng cũ vẫn xem được, xong thì tự hiện số mới. Bấm nhiều lần hay nhiều người cùng bấm thì chung một lượt. Không tính được thì giữ số cũ kèm giờ. Không đổi cách tính, lịch mỗi giờ hay quyền.
+7. Nút ↻ tính lại số ngay (30/12/2026): trước đó nút chỉ tải lại số của lượt mỗi giờ gần nhất. Bấm thì máy chủ chạy đúng lượt đó, khoảng một phút; trong lúc chờ bảng cũ vẫn xem được, xong thì tự hiện số mới. Nhiều người cùng bấm thì chung lượt kế tiếp; bấm giữa lúc đang tính thì máy tính thêm một vòng nữa rồi mới báo xong, vì giá vừa nhập có thể chưa vào vòng đang chạy. Không tính được thì giữ số cũ kèm giờ. Không đổi cách tính, lịch mỗi giờ hay quyền.
 
 ## Ngày / nguồn
 

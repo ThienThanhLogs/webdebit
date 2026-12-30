@@ -151,7 +151,7 @@ test('đổi năm: bấm nhanh hai lần thì hiện năm bấm sau; năm không
   await withPage({ report: { rows: [], books: {} } }, async page => assert.match(await page.locator('#doanh-thu').innerText(), /Năm 2026 chưa có số liệu/));
 });
 
-test('nút ↻: tính lại thật, bảng cũ vẫn xem được, bấm thêm không gửi thêm, xong thì tự hiện số mới', () => withPage({ refresh: 'idle' }, async (page, state) => {
+test('nút ↻: tính lại thật, bảng cũ vẫn xem được, bấm lúc đang tính vẫn gửi, bấm đúp chỉ gửi một, xong thì tự hiện số mới', () => withPage({ refresh: 'idle' }, async (page, state) => {
   const asOf = page.locator('#as-of'), button = page.locator('#refresh-data');
   assert.equal(await asOf.innerText(), 'Số liệu 09:05 ngày 20/02');
   await button.click();
@@ -159,7 +159,10 @@ test('nút ↻: tính lại thật, bảng cũ vẫn xem được, bấm thêm k
   assert.equal(await asOf.innerText(), 'Đang tính lại… (khoảng 1 phút)');
   assert.equal(await button.getAttribute('aria-busy'), 'true');
   assert.equal((await lines(page))[0][1], '300');
+  await page.waitForTimeout(600);   // quá nhịp bấm đúp: đây là lần bấm mới
   await button.click();
+  await page.waitForTimeout(600);
+  await button.dblclick();
   await page.locator('#by-khach').click();   // đổi cách xếp giữa chừng: chữ đang tính vẫn còn
   assert.equal(await asOf.innerText(), 'Đang tính lại… (khoảng 1 phút)');
   await page.locator('#by-hang').click();
@@ -168,7 +171,26 @@ test('nút ↻: tính lại thật, bảng cũ vẫn xem được, bấm thêm k
   assert.equal((await lines(page))[0][1], '330');
   assert.equal(await button.getAttribute('aria-busy'), 'false');
   assert.equal(await page.locator('.sheet-busy').count(), 0);
-  assert.equal(state.asks.filter(method => method === 'POST').length, 1);
+  assert.equal(state.asks.filter(method => method === 'POST').length, 3);
+}));
+
+test('nút ↻: câu trả lời "xong" gửi trước lần bấm mà về muộn thì không được tính là xong lần bấm đó', () => withPage({ refresh: 'idle' }, async (page, state) => {
+  let release;
+  await page.locator('#refresh-data').click();
+  await page.locator('#as-of.sheet-busy').waitFor();
+  await page.route('**/revenue/refresh', async route => {
+    if (route.request().method() === 'POST') return route.fulfill({ json: { state: 'running' } });
+    await new Promise(resolve => { release = resolve; });
+    return route.fulfill({ json: { state: 'idle' } });
+  });
+  while (!release) await page.waitForTimeout(50);
+  const calls = state.calls.length;
+  await page.locator('#refresh-data').click();
+  await page.waitForTimeout(100);
+  release();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#as-of.sheet-busy').count(), 1);
+  assert.equal(state.calls.length, calls + 1, 'chỉ lượt tải của lần bấm, không có lượt tải vì tưởng đã xong');
 }));
 
 test('nút ↻: tính không được thì giữ số cũ và nói; máy chủ chưa bật thì chỉ tải lại; người khác đang tính thì mở trang là thấy', async () => {

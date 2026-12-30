@@ -45,20 +45,43 @@ class RevenueRefreshTests(unittest.TestCase):
         self.signal.touch()
         self.assertEqual(self.ask(), "idle", "vừa cài, chưa ai bấm")
         self.assertEqual(self.ask(b"{}"), "running")
-        written = self.signal.read_bytes()
-        self.assertEqual(json.loads(written)["actor"], "a@test")
-        self.assertEqual((self.ask(b"{}", 5, "b@test"), self.signal.read_bytes()), ("running", written), "người thứ hai chung lượt")
+        self.assertEqual(json.loads(self.signal.read_bytes())["actor"], "a@test")
         self.calculated("2026-11-20T10:20:10+07:00")   # lượt đã đọc sổ từ trước lúc bấm
         self.assertEqual(self.ask(after=30), "running")
         self.calculated("2026-11-20T10:20:31+07:00")
         self.assertEqual(self.ask(after=60), "idle")
         self.assertEqual(self.ask(b"{}", 61), "running", "bấm lại ngay được")
 
-    def test_run_starting_in_the_same_second_counts(self):
+    def test_click_while_running_waits_for_a_run_that_started_after_it(self):
+        """Lượt cho lần bấm đầu đã đọc sổ, rồi mới có giá mới và lần bấm sau: báo xong ngay lúc đó là thiếu giá mới."""
         self.signal.touch()
         self.ask(b"{}")
-        self.calculated("2026-11-20T10:20:30+07:00")   # `checked_at` chỉ ghi tới giây
+        self.calculated("2026-11-20T10:20:31.000+07:00")
+        self.assertEqual(self.ask(b"{}", 25, "b@test"), "running")
+        self.assertEqual(self.ask(after=50), "running")
+        self.calculated("2026-11-20T10:21:20.000+07:00")
+        self.assertEqual(self.ask(after=90), "idle")
+
+    def test_click_during_the_first_run(self):
+        self.signal.touch()
+        self.ask(b"{}")
+        self.assertEqual(self.ask(b"{}", 25, "b@test"), "running")   # lượt đầu còn chạy, file vẫn là số cũ
+        self.calculated("2026-11-20T10:20:31.000+07:00")
+        self.assertEqual(self.ask(after=50), "running")
+
+    def test_order_within_one_second(self):
+        self.signal.touch()
+        self.ask(b"{}")   # 10:20:30.400
+        self.calculated("2026-11-20T10:20:30.300+07:00")
+        self.assertEqual(self.ask(after=1), "running")
+        self.calculated("2026-11-20T10:20:30.700+07:00")
         self.assertEqual(self.ask(after=1), "idle")
+
+    def test_clicking_again_and_again_does_not_hide_a_broken_run(self):
+        self.signal.touch()
+        states = [self.ask(b"{}", after) for after in range(0, refresh.RUNNING_LIMIT_SECONDS + 1, 60)]
+        self.assertEqual(set(states), {"running"})
+        self.assertEqual(self.ask(after=refresh.RUNNING_LIMIT_SECONDS + 5), "failed")
 
     def test_too_long_is_failed_and_can_be_asked_again(self):
         self.signal.touch()

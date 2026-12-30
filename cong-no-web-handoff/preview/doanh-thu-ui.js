@@ -27,7 +27,7 @@
   const asOf = () => (state.body?.checked_at ? `Số liệu ${timeText(state.body.checked_at)}` : '');
   // Nút ↻: xin máy chủ tính lại ngay, xong thì tự tải số mới. Máy chủ chưa bật thì nút chỉ tải lại số đang có.
   const recount = globalThis.SheetRefresh.create({
-    node: $('as-of'), button: $('refresh-data'), path: '/api/v7/revenue/refresh', onDone: () => load(),
+    node: $('as-of'), button: $('refresh-data'), path: '/api/v7/revenue/refresh', again: true, onDone: () => load(),
     view: status => {
       if (!status || status.state === 'unavailable') return null;
       if (status.state === 'running') return { text: 'Đang tính lại… (khoảng 1 phút)', busy: true };
@@ -147,7 +147,8 @@
   document.addEventListener('click', event => {
     const target = event.target.closest('button');
     if (!target) return;
-    if (target.id === 'refresh-data') recount.trigger();
+    // Bấm lúc đang tính vẫn gửi: giá vừa nhập có thể chưa vào lượt đang chạy. Cú thứ hai của bấm đúp thì bỏ, khỏi tính thừa một lượt.
+    if (target.id === 'refresh-data' && event.detail < 2) recount.trigger();
     if (target.id === 'retry' || target.id === 'refresh-data') return load();
     if (target.dataset.year) {
       state.year = target.dataset.year;

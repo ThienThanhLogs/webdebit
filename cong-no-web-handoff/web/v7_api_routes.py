@@ -130,7 +130,6 @@ POST_HANDLERS = {
     "/api/v7/ps/fees": approve_ps_fees,
     "/api/v7/ps/decision": v7_ps_audit.decide,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
-    "/api/v7/revenue/refresh": lambda raw, runner, actor: (200, v7_revenue.handle_refresh(raw, actor)),   # DOANH-THU-01: chỉ quản lý
     "/api/v7/reminders": handle_reminder,
     "/api/v7/zalo/link": v7_api_zalo.handle_link,
     "/api/v7/zalo/unlink": lambda raw, runner, actor: v7_api_zalo.handle_link(raw, runner, actor, unlink=True),
@@ -167,6 +166,7 @@ QUIET_POSTS = {
     # THEO-DOI-01 mục 9: ảnh Trước/Sau, bản bấm thử của thẻ việc; file cạnh theo-doi.json, ngoài DB, chỉ quản lý (v7_role).
     v7_theo_doi_tep.PATH: lambda raw, actor: v7_theo_doi.post_file(raw, actor, _display_names()),
     "/api/v7/presence": report_presence,   # PRESENCE-01: chỉ giữ trong RAM, không ghi DB
+    "/api/v7/revenue/refresh": lambda raw, actor: (200, v7_revenue.handle_refresh(raw, actor)),   # DOANH-THU-01: file tín hiệu, chỉ quản lý
     # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot; nút "Báo sai" chỉ ghi nhật ký bộ não. HOI tra lúc gọi (test thay HOI).
     # Quản lý chọn được mức model cho câu (HOI-MAN-01 mục 8); người dùng gửi kèm thì API bỏ.
     v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor, admin=v7_role.is_admin()),

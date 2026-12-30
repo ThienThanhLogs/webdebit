@@ -105,7 +105,16 @@ class HourlyEntryTests(unittest.TestCase):
             self.assertEqual(rounds(asks(0)), 1, "chưa ai bấm")
             self.assertEqual(rounds(asks(1, later=-5)), 1, "bấm trước khi đọc sổ thì lượt này đã đủ")
             self.assertEqual(rounds(asks(1)), 2)
-            self.assertEqual(rounds(asks(9)), job.MAX_ROUNDS)
+            self.assertEqual(rounds(asks(9)), 3, "bấm mãi cũng dừng")
+
+    def test_time_of_the_result_is_before_the_books_are_read(self):
+        """Giờ lấy sau khi đọc sổ thì giá nhập lúc đang đọc bị coi là đã tính."""
+        order, db = [], Db()
+        read, now = db.run, job.booking_check.now_vn
+        db.run = lambda *args: (order.append("đọc"), read(*args))[1]
+        with patch.object(job.booking_check, "now_vn", side_effect=lambda: (order.append("giờ"), now())[1]), tempfile.TemporaryDirectory() as folder:
+            self.run_job(db, {"WEBDEBIT_BOOKING_CHECK": "on"}, "--output", str(Path(folder) / "booking-web.json"))
+        self.assertEqual((order[0], order.count("giờ")), ("giờ", 1))
 
     def test_switched_off_reads_nothing(self):
         code, printed, seen = self.run_job(Db(), {"WEBDEBIT_BOOKING_CHECK": "off"})

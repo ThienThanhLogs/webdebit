@@ -51,11 +51,12 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 | --- | --- | --- |
 | `unavailable` | chưa có file tín hiệu: máy chưa cài | nút chỉ tải lại số đang có |
 | `idle` | chưa ai bấm, hoặc đã có lượt bắt đầu đọc sổ từ lúc bấm trở đi | "Số liệu … ngày …" |
-| `running` | bấm chưa quá 4 phút mà chưa có lượt như vậy | "Đang tính lại… (khoảng 1 phút)"; bấm thêm không gửi thêm |
-| `failed` | quá 4 phút | "Chưa tính lại được, vẫn là số …"; bấm lại được |
+| `running` | có lần bấm chưa được lượt nào như vậy đáp ứng, chờ chưa quá 4 phút | "Đang tính lại… (khoảng 1 phút)"; bấm thêm vẫn ghi, trừ cú thứ hai của bấm đúp |
+| `failed` | quá 4 phút từ lần bấm đầu còn chờ hoặc từ lượt gần nhất đã xong | "Chưa tính lại được, vẫn là số …"; bấm lại được |
 
 - `checked_at` của file là lúc **bắt đầu** đọc sổ, không phải lúc ghi file: giá nhập trong lúc đang đọc có thể chưa vào. `booking-web.json` cùng lượt cũng vậy.
-- Bấm giữa lượt đang chạy (kể cả lượt mỗi giờ) thì lượt đó chạy thêm một vòng ngay sau khi xong, tối đa ba vòng một lượt.
+- Bấm giữa lượt đang chạy (kể cả lượt mỗi giờ) thì lượt đó chạy thêm một vòng ngay sau khi xong, tối đa ba vòng một lượt. Trang chỉ báo xong khi có vòng bắt đầu sau lần bấm cuối.
+- Lượt do bấm còn đang chạy lúc phút 05 thì lượt mỗi giờ của giờ đó gộp vào. Giờ sau, trong khoảng một phút chờ lượt mới, trang có thể báo số cũ.
 - Loại hàng và đường theo bản chụp booking gần nhất (15 phút một lần); nút không đọc lại file booking.
 
 ## Khác file Excel mẫu ở đâu

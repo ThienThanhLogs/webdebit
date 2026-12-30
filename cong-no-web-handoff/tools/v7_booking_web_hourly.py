@@ -67,7 +67,7 @@ def run(args: argparse.Namespace) -> int:
         books = read_books(PsqlDirect(args.socket_dir, args.database, args.db_user))
         result = booking_check.run_web_safely(books, args.output, args.snapshot, args.road, now)
         print(json.dumps({"ok": "error" not in result, "mode": "booking-only", "booking_web": result, "seconds": round(time.monotonic() - started)}))
-        if not v7_revenue_refresh.pending(signal, now.isoformat()):
+        if not v7_revenue_refresh.pending(signal, now.isoformat(timespec="milliseconds")):
             break
     return 2 if "error" in result else 0
 
