@@ -344,6 +344,24 @@ test('bốn ô cùng chờ, hàng đổi chỗ vì người khác đổi ngày: 
   assert.deepEqual([fees(world), linesOf(world)], [[['trips/fees/set', 12, null]], ['200000', '', '400000', '500000', '']]);
   assert.deepEqual([await count(page).innerText(), await mark(fee(page, 'trip:13')), await mark(fee(page, 'trip:14'))], ['2 khoản chờ xóa', PLAIN('400.000'), WAITS('500.000')]);
 }, manyWaits));
+// Tháng cũ: cột phí không còn khoản nào thì tự ẩn, nên ô biến mất đúng lúc khoản cuối bị xóa.
+test('khoản đang chờ đã bị xóa bằng đường khác và cột tự ẩn: thôi chờ, không báo "Chưa xóa"; cột ẩn mà khoản còn thì mới báo', async () => withPage(async ({ page, world }) => {
+  const notice = async () => { const line = page.locator('.live-notice').first(); return (await line.count()) ? line.textContent() : ''; };
+  const wait = async () => { await clear(page, fee(page, 'trip:13')); await away(page); assert.equal(await count(page).innerText(), '1 khoản chờ xóa'); };
+  await page.locator('.month-chip[data-month="2026-08"]').click();
+  await fee(page, 'trip:13').waitFor();
+  await wait();
+  await changed(page, world, () => { world.feeColumns = []; });
+  assert.deepEqual([await fee(page, 'trip:13').count(), await count(page).count()], [0, 0]);
+  assert.match(await notice(), /Chưa xóa Bảo hiểm của DEMU1234569: bảng không còn cột này/);
+  await changed(page, world, () => { world.feeColumns = [4]; });
+  await page.reload();
+  await page.locator('.month-chip[data-month="2026-08"]').click();
+  await wait();
+  await changed(page, world, () => { world.trips[2].fee_lines = []; });
+  assert.deepEqual([await fee(page, 'trip:13').count(), await count(page).count()], [0, 0]);
+  assert.doesNotMatch(await notice(), /Chưa xóa/);
+}, world => { world.trips[2].fee_lines = [{ id: 720, fee_type_id: 4, amount_vnd: '600000', note: null }]; }));
 test('đang lọc nên hàng có khoản chờ bị ẩn: khoản vẫn được đếm, nút đếm đưa tới đúng ô', async () => withPage(async ({ page, world }) => {
   await clear(page, fee(page, 'trip:12'));
   await away(page);

@@ -8888,9 +8888,10 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
       if (clear?.seen === item.seen && !hidden) { if (cell) mark(cell); continue; }
       waiting.delete(id);
       const blocked = ctx.feeTarget(item.target)?.blocked;
-      if (hidden) lost.push(`Chưa xóa ${item.what}: bảng không còn cột này. Xóa ở ô Khác.`);
-      else if (blocked) lost.push(`Chưa xóa ${item.what}: ${blocked}`);
-      else if (clear) lost.push(`Chưa xóa ${item.what}: ô này vừa đổi. Xem lại rồi xóa lại.`);
+      if (blocked) lost.push(`Chưa xóa ${item.what}: ${blocked}`);
+      else if (!clear) continue;   // khoản đã mất rồi (xóa bằng đường khác, người khác xóa): không còn gì để báo
+      else if (hidden) lost.push(`Chưa xóa ${item.what}: bảng không còn cột này. Xóa ở ô Khác.`);
+      else lost.push(`Chưa xóa ${item.what}: ô này vừa đổi. Xem lại rồi xóa lại.`);
     }
   }
   function tellLostWaits() {
