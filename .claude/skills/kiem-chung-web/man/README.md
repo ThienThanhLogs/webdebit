@@ -31,6 +31,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 ### Sổ và tiền
 
 - [bao-cao-thang](bao-cao-thang.md): kiểm chuyến thiếu, đọc giá cả tháng và lọc chuyến chưa giá.
+- [doanh-thu](doanh-thu.md): doanh thu và số cont cả năm theo loại hàng, đường, khách × 12 tháng; chỉ quản lý.
 
 - [dashboard-v7](dashboard-v7.md): Tổng quan: còn phải thu theo hạn trả, thu tháng, công nợ theo mặt hàng, bảng khách cần đòi trước; lọc chồng hạn trả, mặt hàng, rủi ro, tháng.
 - [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí ở mọi tháng.

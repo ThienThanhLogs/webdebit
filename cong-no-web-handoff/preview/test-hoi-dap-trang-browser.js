@@ -163,10 +163,10 @@ test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn s
   const nav = await page.locator('.app-nav').evaluate(n => ({ nen: getComputedStyle(n).backgroundColor,
     rong: Math.round(n.getBoundingClientRect().width), chu: getComputedStyle(n.querySelector('nav a')).color }));
   assert.deepEqual(nav, { nen: 'rgb(22, 50, 79)', rong: 76, chu: 'rgb(195, 209, 224)' });
-  // WECHAT-BOT-01 mục 9 (25/12/2026): menu không còn mục Hỏi đáp, trang mở bằng địa chỉ nên không mục nào sáng; tám mục lọt khung 560, Quản trị không tràn.
+  // WECHAT-BOT-01 mục 9 (25/12/2026): menu không còn mục Hỏi đáp, trang mở bằng địa chỉ nên không mục nào sáng; chín mục lọt khung 560, Quản trị không tràn.
   const items = page.locator('.app-nav nav a');
   assert.deepEqual((await items.allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'WeChat', 'Quản trị']);
+    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Doanh thu', 'Lịch sử', 'WeChat', 'Quản trị']);
   assert.equal(await page.locator('.app-nav nav a.active').count(), 0);
   const last = await items.last().boundingBox();
   assert.ok(last.y + last.height <= 560, `Quản trị trong khung: ${JSON.stringify(last)}`);

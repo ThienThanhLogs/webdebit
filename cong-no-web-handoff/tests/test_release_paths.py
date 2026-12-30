@@ -104,9 +104,9 @@ class ReleasePathsTests(unittest.TestCase):
         # 850 → 900 ngày 16/12/2026: gói chạm 850 cũng vì quyết định và spec thêm dần;
         # 900 → 950 ngày 19/12/2026: gói ở 899, SO-DOI-SOAT-01 thêm hai file giao diện, một quyết định, một spec
         # 950 → 1.000 ngày 24/12/2026: gói ở 949, DEBIT-THONG-TIN-IN-01 và BANG-GIA-07 mỗi việc thêm một file giao diện,
-        # một quyết định; cùng đợt sáu quyết định SK-PHASE-00 tới 04 của Sổ khách
-        # 1.000 → 1.050 ngày 29/12/2026: main ở 999 vì quyết định, spec và file giao diện thêm dần (giá lạ, phí từ PS); sáu quyết định
-        # SK-PHASE của Sổ khách đưa gói lên 1.005. Danh sách đường dẫn đóng gói không đổi
+        # một quyết định
+        # 1000 → 1050 ngày 30/12/2026: màn Doanh thu (DOANH-THU-01) thêm chín file, gói đang ở 1.009 file; sáu quyết định
+        # SK-PHASE-00 tới 04 của Sổ khách đưa lên 1.015
         self.assertLess(len(self.files), 1050)
 
     def test_deploy_job_archives_exactly_this_list(self):

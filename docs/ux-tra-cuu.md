@@ -90,7 +90,7 @@ Có gì trên màn, vào bằng đường nào, chỗ hay lừa: [bản đồ t�
 
 - Tổng quan: bố cục [DASH-10](decisions/dash-10.md) và [AUDIT-UX-1217](decisions/audit-ux-1217.md) 7, cách tính hạn trả [DASH-03](decisions/dash-03.md).
 - Việc cần làm: [HANG-CHO-01](decisions/hang-cho-01.md) (phần còn hiệu lực ghi trong file).
-- Trang khách: [BO-THE-KHACH-01](decisions/bo-the-khach-01.md). Bảng thu: [BANG-THU-01](decisions/bang-thu-01.md). Báo cáo tháng: [BAO-CAO-THANG-04](decisions/bao-cao-thang-04.md).
+- Trang khách: [BO-THE-KHACH-01](decisions/bo-the-khach-01.md). Bảng thu: [BANG-THU-01](decisions/bang-thu-01.md). Báo cáo tháng: [BAO-CAO-THANG-04](decisions/bao-cao-thang-04.md). Doanh thu (chỉ quản lý): [DOANH-THU-01](decisions/doanh-thu-01.md).
 - WeChat (mục trên menu, trang nối bot): [WECHAT-BOT-01](decisions/wechat-bot-01.md) 9, 10. Hỏi đáp (không còn trên menu, mở bằng địa chỉ): [HOI-WEB-01](decisions/hoi-web-01.md), [HOI-MAN-01](decisions/hoi-man-01.md). Theo dõi việc: [THEO-DOI-01](decisions/theo-doi-01.md), [THEO-DOI-02](decisions/theo-doi-02.md).
 - Đội xe: [CHI-PHI-XE-01](decisions/chi-phi-xe-01.md), [DOI-XE-CAU-TRUC-01](decisions/doi-xe-cau-truc-01.md). Thu chi: [SO-TIEN-01](decisions/so-tien-01.md).
 - Thông tin cty: [THONG-TIN-CTY-01](decisions/thong-tin-cty-01.md). Lịch sử: [LICH-SU-GHI-SO-01](decisions/lich-su-ghi-so-01.md).

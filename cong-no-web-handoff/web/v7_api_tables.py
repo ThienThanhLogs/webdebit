@@ -36,6 +36,7 @@ PAGES = {
     "/doi-xe.html": "doi-xe.html",
     "/doi-xe-bang-ke.html": "doi-xe-bang-ke.html",
     "/bao-cao-thang.html": "bao-cao-thang.html",
+    "/doanh-thu.html": "doanh-thu.html",   # DOANH-THU-01, chỉ quản lý
     "/lich-su-ghi-so.html": "lich-su-ghi-so.html",   # LICH-SU-GHI-SO-01
     "/hoi-dap.html": "hoi-dap.html",   # HOI-MAN-01: trang Hỏi đáp kiểu khung chat, mọi login
     "/noi-wechat.html": "noi-wechat.html",   # WECHAT-BOT-01 mục 8: nối WeChat của mình với bot; mọi login
