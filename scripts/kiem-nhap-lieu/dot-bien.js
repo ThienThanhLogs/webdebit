@@ -21,7 +21,7 @@ const path = require("node:path");
 const GOC = path.resolve(__dirname, "../..");
 const UNG_DUNG = "cong-no-web-handoff/preview";
 
-// tim → thay: một chỗ sửa; sua: nhiều chỗ, khi web chặn cùng một lỗi ở nhiều lớp. nhom: loại lỗi mà nó đại diện. loai: bộ kiểm phải đỏ vì một trong các loại lỗi này (to-giay.js), đỏ vì lý do khác thì không tính là bắt được.
+// tim → thay: một chỗ sửa; sua: nhiều chỗ, khi web chặn cùng một lỗi ở nhiều lớp. nhom: loại lỗi mà nó đại diện. loai: bộ kiểm phải đỏ vì một trong các loại lỗi này (to-giay.js), đỏ vì lý do khác thì không tính là bắt được. sach: thử bằng các chuỗi và luật của lượt sạch.
 // Nửa sau là các lỗi bộ kiểm bản đầu bỏ lọt hoặc chỉ bắt nhờ may, tìm ra khi nghiệm thu (specs/kiem-nhap-lieu.md).
 const LOI_CAI = [
   { ten: "sai-o", nhom: "sai ô", loai: ["SAI-O"], file: "so-khach-v7-con-tro.js", ke: "Enter nhảy hai hàng thay vì một",
@@ -66,6 +66,19 @@ const LOI_CAI = [
     tim: "input.value = event.key;\n", thay: "input.value = event.key + event.key;\n" },
   { ten: "roi-hang-doi", nhom: "mất số", loai: ["MAT-IM"], file: "so-khach-v7-api.js", ke: "mất câu trả lời thì các số gõ sau rơi mà màn không nói",
     tim: "if (unclearText || full) { lostLink(unclearText || stillBusy); return; }", thay: "if (unclearText || full) { run.items.length = run.index + 1; lostLink(unclearText || stillBusy); return; }" },
+  { ten: "hien-sai", nhom: "màn khác sổ", loai: ["MAN-KHAC-SO"], file: "so-khach-v7-trips-ui.js", ke: "một chuyến không ai gõ mà ô giá hiện số khác sổ",
+    tim: "${hint || priceText}</td>`", thay: "${hint || (trip.id === 15 ? '49.000.000' : priceText)}</td>`" },
+  { ten: "treo", nhom: "trang không hết việc", loai: ["TREO"], file: "so-khach-v7-api.js", ke: "lưu xong mà trang vẫn tính là còn việc đang chạy",
+    tim: "          savedNow(item);\n", thay: "          savedNow(item);\n          track(new Promise(() => {}));\n" },
+  { ten: "nut-chuyen-tat", nhom: "không bấm được", loai: ["HUT"], file: "so-khach-v7-edit-ui.js", ke: "nút Chuyển của câu hỏi đổi tháng không bấm được: phải báo chưa kiểm đủ, không được xanh",
+    tim: '<button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng', thay: '<button type="button" class="move-yes" disabled tabindex="-1">Chuyển sang tháng' },
+  { ten: "loi-hen-gio", nhom: "trang tự ném lỗi", loai: ["TRANG-LOI"], file: "so-khach-v7-ui.js", ke: "trang ném lỗi trong một hẹn giờ",
+    tim: "changeTimer = setTimeout(applyChange, 300);", thay: "changeTimer = setTimeout(() => { throw Error('hỏng trong hẹn giờ'); }, 300);" },
+  // `sach`: màn báo tử tế nên luật chung cho qua; chỉ lượt sạch, nơi không ai khác sửa gì, mới biết là vô cớ.
+  { ten: "tu-choi-vo-co", nhom: "từ chối vô cớ", loai: ["TU-CHOI-VO-CO"], sach: true, file: "so-khach-v7-api.js", ke: "số thứ hai trong hàng đợi bị bỏ dù không ai sửa gì, màn báo Chưa lưu",
+    tim: "          const item = run.items[run.index];\n          pending ??=", thay: "          const item = run.items[run.index];\n          if (run.index === 1 && !pending) { run.items.splice(1, 1); notSaved(item, [], 'Không lưu được thao tác.'); backToConfirmed(); onNotice(told()); item.resolve({ status: 'error' }); continue; }\n          pending ??=" },
+  { ten: "thu-lai-vo-co", nhom: "từ chối vô cớ", loai: ["THU-LAI-VO-CO"], sach: true, file: "so-khach-v7-api.js", ke: "lệnh đã lưu xong mà trang vẫn đòi bấm Thử lại",
+    tim: "          if (unclearText || full) { lostLink(unclearText || stillBusy); return; }\n", thay: "          if (unclearText || full || response.ok && !item.hoi) { item.hoi = true; lostLink(unclearText || stillBusy); return; }\n" },
 ];
 
 function chepWeb() {
@@ -117,12 +130,12 @@ function voiLoiCai(file, cho, lam) {
   } finally { fs.writeFileSync(file, goc); }
 }
 
-function chay(thuMuc, spawn) {
+function chay(thuMuc, spawn, sach) {
   const goi = chayCon([path.join(thuMuc, "scripts/build-so-khach-pack.js")], { han: HAN_GOI, spawn });
   if (goi.hong || goi.ma !== 0) return { kieu: "hong", vi: `không dựng được gói trang: ${goi.hong ?? goi.chu.trim().slice(-600)}` };
   const ra = path.join(thuMuc, "ket-qua.json");
   fs.rmSync(ra, { force: true });
-  const con = chayCon([path.join(__dirname, "chay.js"), "--nhanh", "--goc", path.join(thuMuc, UNG_DUNG), "--json", ra], { han: HAN_NHANH, env: { ...process.env, NODE_PATH: thuVien() }, spawn });
+  const con = chayCon([path.join(__dirname, "chay.js"), "--nhanh", ...(sach ? ["--luot", "sach"] : []), "--goc", path.join(thuMuc, UNG_DUNG), "--json", ra], { han: HAN_NHANH, env: { ...process.env, NODE_PATH: thuVien() }, spawn });
   return ketLuan(con, fs.existsSync(ra) ? fs.readFileSync(ra, "utf8") : null);
 }
 
@@ -133,13 +146,16 @@ function main(chon, { spawn = spawnSync, chep = chepWeb } = {}) {
   const thuMuc = chep(), dong = [];
   let hong = 0;
   try {
-    const doiChung = chay(thuMuc, spawn);
-    if (doiChung.kieu === "hong") throw new Error(`bộ kiểm hỏng ngay ở đối chứng: ${doiChung.vi}`);
-    if (doiChung.kieu === "do") throw new Error(`đối chứng đỏ, chưa cài lỗi nào mà đã có lỗi: ${doiChung.loi[0].ke}`);
-    if (doiChung.het.length) throw new Error(`đối chứng không còn ra lỗi đã khai: ${doiChung.het.join("; ")}`);
-    console.log(`đối chứng: ${doiChung.lan} chuỗi, không lỗi nào ngoài các lỗi đã khai`);
-    for (const x of LOI_CAI.filter(({ ten }) => !chon.length || chon.includes(ten))) {
-      const batDau = Date.now(), kq = voiLoiCai(path.join(thuMuc, UNG_DUNG, x.file), x.sua ?? [[x.tim, x.thay]], () => chay(thuMuc, spawn));
+    const cai = LOI_CAI.filter(({ ten }) => !chon.length || chon.includes(ten));
+    for (const sach of new Set(cai.map((x) => Boolean(x.sach)))) {
+      const doiChung = chay(thuMuc, spawn, sach);
+      if (doiChung.kieu === "hong") throw new Error(`bộ kiểm hỏng ngay ở đối chứng: ${doiChung.vi}`);
+      if (doiChung.kieu === "do") throw new Error(`đối chứng đỏ, chưa cài lỗi nào mà đã có lỗi: ${doiChung.loi[0].ke}`);
+      if (doiChung.het.length) throw new Error(`đối chứng không còn ra lỗi đã khai: ${doiChung.het.join("; ")}`);
+      console.log(`đối chứng${sach ? " theo luật lượt sạch" : ""}: ${doiChung.lan} chuỗi, không lỗi nào ngoài các lỗi đã khai`);
+    }
+    for (const x of cai) {
+      const batDau = Date.now(), kq = voiLoiCai(path.join(thuMuc, UNG_DUNG, x.file), x.sua ?? [[x.tim, x.thay]], () => chay(thuMuc, spawn, x.sach));
       const dung = kq?.kieu === "do" && kq.loi.find((l) => x.loai.includes(l.loai));
       if (!dung) hong += 1;
       if (!kq) dong.push(`KHÔNG CÀI ĐƯỢC ${x.ten}: mã ${x.file} đã đổi, sửa lại chỗ cài`);

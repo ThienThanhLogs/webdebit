@@ -11,7 +11,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 3. **Lỗi đã biết có baseline rõ.** Lỗi mới làm đỏ; lỗi cũ hết thì cũng đỏ tới khi có người ghi nhận. Không bỏ phép kiểm hay bỏ qua ca để lấy xanh.
 4. **Bộ nhanh chạy mỗi PR, bộ sâu chạy đêm.**
 5. **PR chạy tình huống và seed cố định; seed mới chỉ ở lượt đêm và chạy tay, báo riêng** (30/12/2026). Lỗi mới ở lượt đêm vẫn đỏ. Ca phát lại không ổn định thì ghi chưa thể baseline.
-6. **Lượt ngẫu nhiên không tự gán nguyên nhân** (30/12/2026). Bỏ cơ chế sửa chuỗi rồi chạy lại để đoán "lỗi này của thẻ nào". Mọi vi phạm được lưu và báo đỏ là "chưa nhận diện", dù giống lỗi đã biết; chuỗi chưa kiểm đủ là "không kết luận được", cũng không báo đạt. Khớp baseline chỉ có ở đúng ca và seed đã khai. Đêm có hai lượt: đầy đủ, chấp nhận đỏ tới khi web hết lỗi; và sạch, luôn ghi rõ các thao tác không kiểm.
+6. **Lượt ngẫu nhiên không tự gán nguyên nhân** (30/12/2026). Bỏ cơ chế sửa chuỗi rồi chạy lại để đoán "lỗi này của thẻ nào". Mọi vi phạm được lưu và báo đỏ là "chưa nhận diện", dù giống lỗi đã biết; chuỗi chưa kiểm đủ là "không kết luận được", cũng không báo đạt. Khớp baseline chỉ có ở đúng ca và seed đã khai. Đêm có hai lượt: đầy đủ, chấp nhận đỏ tới khi web hết lỗi; và sạch, luôn ghi rõ mọi thao tác và tình huống không kiểm. Ở lượt sạch, từ chối một số mà không có lý do cũng là vi phạm, dù màn có báo.
 
 ## Ngày / nguồn
 

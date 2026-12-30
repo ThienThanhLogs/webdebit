@@ -13,21 +13,24 @@
 
 "use strict";
 
-const { sinh } = require("./chuoi.js");
+const { sinh, NGOAI_SACH } = require("./chuoi.js");
 const { choi } = require("./nguoi-go.js");
 const { docCa, soVoiMong } = require("./ca.js");
 
 const SEED_CO_DINH = require("./seed-co-dinh.json");
 const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148];
 
+// Các seed của lượt sạch mà dot-bien.js đem thử với lỗi cài chỉ luatSach mới thấy.
+const HAT_SACH = Array.from({ length: 12 }, (_, i) => 1500000 + i);
+
 /** Chạy cả bộ nhanh trên bản mã ở `goc`; dừng ở lỗi mới đầu tiên. Trả { hat, loi, lan, hong, het }: hat là seed hay tên file ca; loi rỗng là
- * không có lỗi mới; hong: bộ kiểm không chạy hết được chuỗi đó; het: các lỗi đã khai mà không còn ra. */
-async function chayNhanh({ goc, chay = choi } = {}) {
+ * không có lỗi mới; hong: bộ kiểm không chạy hết được chuỗi đó; het: các lỗi đã khai mà không còn ra. `sach`: chạy HAT_SACH theo luật của lượt sạch thay cho bộ nhanh. */
+async function chayNhanh({ goc, sach = false, chay = choi } = {}) {
   let lan = 0;
-  const het = [], viec = [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
+  const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
   for (const [hat, chuoi, mong] of viec) {
     lan += 1;
-    const { loi, hut, hong } = await chay(chuoi, { goc }), so = soVoiMong(loi, mong);
+    const { loi, hut, hong } = await chay(chuoi, { goc, sach }), so = soVoiMong(loi, mong);
     if (hong) return { hat, loi: [], lan, hong, het };
     // Bấm hụt thì số của lượt đó chưa hề được gõ: không ra lỗi nào cũng không được tính là đúng, càng không được tính là lỗi cũ đã hết.
     if (!hut) het.push(...so.het.map((x) => `${hat}: ${x}`));
@@ -37,4 +40,4 @@ async function chayNhanh({ goc, chay = choi } = {}) {
   return { hat: null, loi: [], lan, hong: null, het };
 }
 
-module.exports = { HAT_XANH, SEED_CO_DINH, chayNhanh };
+module.exports = { HAT_XANH, HAT_SACH, SEED_CO_DINH, chayNhanh };

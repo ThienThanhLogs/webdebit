@@ -5,6 +5,7 @@
 //   chuoi  chuỗi tự đủ để phát lại
 //   nguon  lượt CI đã tìm ra lỗi, nếu có; banGoc là chuỗi đầy đủ của lượt đó trước khi rút gọn, phải ra đúng `mong` như `chuoi`.
 //          Chuỗi đầy đủ gặp thêm lỗi của thẻ khác thì khai hết ở mongGoc, vẫn so đúng từng lỗi: mongGoc = `mong` + các lỗi thêm đó
+//          Chuỗi đầy đủ có cú bấm hụt thì khai đúng số lần ở hutGoc
 //          Chuỗi đầy đủ hóa ra là một lỗi khác với chuỗi ngắn thì để nó ở ca của lỗi đó; nguon.chuoiDayDu chỉ tới file ấy
 //   chuaBaseline   chuỗi đầy đủ phát lại không y hệt: { vi, gap, chuoi } chỉ là bằng chứng để đọc, không bài thử nào chạy
 
@@ -26,6 +27,13 @@ function soVoiMong(gap, mong) {
   return { moi: a.filter((x) => !b.includes(x)), het: b.filter((x) => !a.includes(x)), loiMoi: gap.filter((x) => !b.includes(ten(x))) };
 }
 
+/** Luật thêm của lượt sạch. Nói chung thì "không lưu được nhưng màn có nêu" là đúng luật: người khác vừa sửa thì phải từ chối. Lượt sạch không có
+ * ai khác, nên mọi lời từ chối đều vô cớ. `goDo`: số gõ sau cùng còn nằm trong ô đang mở, chưa nhấn gì, nên chưa vào sổ là đúng. */
+function luatSach({ coBao = [], goDo = null, thuLaiVoCo = false }) {
+  return [...coBao.filter((x) => x.o !== goDo?.o || x.so !== goDo.so).map(({ o, so }) => ({ loai: "TU-CHOI-VO-CO", luat: "I2", o, so, ke: `${so} (${o}) không vào sổ dù không ai khác sửa gì; màn có báo` })),
+    ...(thuLaiVoCo ? [{ loai: "THU-LAI-VO-CO", luat: "I4", o: null, so: null, ke: "màn đòi Thử lại dù chưa lệnh nào mất mạng hay gặp máy chủ bận" }] : [])];
+}
+
 /** Kết quả của một chuỗi, chỉ từ những gì thấy ở chính lượt chạy đó (`kq` của choi()). `mong`: danh sách đã khai cho đúng chuỗi này, có ở ca và seed
  * cố định; chuỗi ngẫu nhiên không có danh sách nào, nên vi phạm nào của nó cũng là chưa nhận diện, dù giống một lỗi đã biết tới đâu: đoán
  * "chắc là lỗi cũ" thì lỗi mới giống lỗi cũ sẽ lọt.
@@ -43,4 +51,4 @@ function ketQua({ loi, hut, hong, vetBuoc }, mong = []) {
   return mong.length ? "khop-baseline" : "dat";
 }
 
-module.exports = { docCa, soVoiMong, ketQua, cungLoi, THU_MUC };
+module.exports = { docCa, soVoiMong, luatSach, ketQua, cungLoi, THU_MUC };

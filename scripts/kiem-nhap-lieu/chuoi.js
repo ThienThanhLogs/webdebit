@@ -45,6 +45,8 @@ const NHOM = { gia: 5, phi: 4, "mui-ten": 2, hang: 3, "xoa-phi": 2, dan: 3, "ngu
 // bỏ nhóm đó khỏi đây. Chữ bên phải in ở đầu mọi tổng kết, để không ai đọc "đạt" thành "nhập liệu không còn lỗi".
 const NGOAI_SACH = { hang: "Tab sang phụ phí", "mui-ten": "phím mũi tên", dan: "dán cột giá", "xoa-phi": "xóa trắng phụ phí", chen: "chuyến mới chen vào", "doi-ngay": "đổi ngày", "hoan-tac": "Hoàn tác",
   "nguoi-khac": "người khác sửa cùng lúc" };
+// Tắt các nhóm trên thì hai tình huống này cũng không còn đường nào sinh ra, nên cũng phải nói. Bài thử so hai lượt với nhau để danh sách không thiếu.
+const KEM_SACH = ["phụ phí ở cột Khác", "trang đọc lại sổ giữa lúc gõ"];
 
 function sinh(hat, { tat = [], doDai = 4 } = {}) {
   const r = ngauNhien(hat), chon = (ds) => ds[Math.floor(r() * ds.length)];
@@ -221,4 +223,4 @@ const kePhu = ({ viec, soDinh, soGo }) => {
   return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}.`;
 };
 
-module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };
+module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };

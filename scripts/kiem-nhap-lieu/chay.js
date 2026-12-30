@@ -24,7 +24,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { NHOM, NGOAI_SACH, sinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
+const { NHOM, NGOAI_SACH, KEM_SACH, sinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
 const { choi, PREVIEW } = require("./nguoi-go.js");
 const { soVoiMong, ketQua, cungLoi } = require("./ca.js");
 const { chayNhanh, SEED_CO_DINH } = require("./nhanh.js");
@@ -48,27 +48,31 @@ const keBuoc = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`);
 // --lap: phát lại nhiều lần và so nhật ký từng chữ, để biết một lỗi có ổn định không trước khi đi tìm nguyên nhân.
 async function phatLai(file) {
   const noiDung = JSON.parse(fs.readFileSync(file, "utf8")), chuoi = doi.includes("--ban-goc") ? noiDung.banGoc : noiDung.chuoi ?? noiDung;
+  // Chuỗi lượt sạch đã lưu thì xét lại bằng đúng luật của lượt sạch.
+  const cach = { goc, sach: lay("--luot", noiDung.luot) === "sach" };
   console.log(keBuoc(chuoi).join("\n"));
-  const kq = await choi(chuoi, { goc });
+  const kq = await choi(chuoi, cach);
   console.log(`\nNhật ký:\n${kq.vet.map((d) => `  ${d}`).join("\n")}\n\nLỗi: ${kq.loi.map((x) => `\n  [${x.loai}, ${x.luat}] ${x.ke}`).join("") || "không"}`);
   if (kq.hong) throw new Error(`bộ kiểm không chạy hết được chuỗi, chưa kết luận gì về web: ${kq.hong}`);
+  if (kq.hut) console.log(`Bấm hụt bước ${kq.vetBuoc.filter((b) => b.hut).map((b) => b.ma + 1).join(", ")}: phần đó chưa được kiểm.`);
   if (kq.coBao.length) console.log(`Không lưu được nhưng màn có nêu: ${kq.coBao.map((x) => `${x.so} (${x.o})`).join(", ")}`);
   const lap = Number(lay("--lap", 1)), chu = (k) => JSON.stringify([k.loi, k.vet, k.hong]);
   let khac = 0;
-  for (let i = 1; i < lap; i += 1) if (chu(await choi(chuoi, { goc })) !== chu(kq)) khac += 1;
+  for (let i = 1; i < lap; i += 1) if (chu(await choi(chuoi, cach)) !== chu(kq)) khac += 1;
   if (lap > 1) console.log(`Phát lại ${lap} lần: ${khac ? `${khac} lần khác lần đầu` : "lần nào cũng giống từng chữ"}.`);
   if (khac) throw new Error("phát lại không ổn định");
-  if (doi.includes("--rut")) await rutChuoi(file, chuoi, kq.loi);
+  if (doi.includes("--rut")) await rutChuoi(file, chuoi, kq.loi, cach);
+  if (kq.hut && !kq.loi.length) throw new Error("không thấy vi phạm nhưng có bước bấm hụt: chưa kết luận được gì về web");
 }
 
 // Chuỗi rút gọn là một chuỗi khác, chỉ giúp người đọc thấy nhanh hơn. Kết quả của lượt tìm đã chốt từ chuỗi nguyên bản, không đọc lại từ đây.
-async function rutChuoi(file, chuoi, cacLoi) {
+async function rutChuoi(file, chuoi, cacLoi, cach) {
   const loi = cacLoi[Number(lay("--loi", 1)) - 1];
   if (!loi) throw new Error("chuỗi này không có lỗi thứ đó để rút gọn");
-  const con = async (c) => { const k = await choi(c, { goc }); return !k.hong && !k.hut && k.loi.some((x) => cungLoi(x, loi)); };
-  const { chuoi: ngan, lan, het } = await rutGon(chuoi, con, { han: Date.now() + (phut || 10) * 60_000 }), cuoi = await choi(ngan, { goc });
+  const con = async (c) => { const k = await choi(c, cach); return !k.hong && !k.hut && k.loi.some((x) => cungLoi(x, loi)); };
+  const { chuoi: ngan, lan, het } = await rutGon(chuoi, con, { han: Date.now() + (phut || 10) * 60_000 }), cuoi = await choi(ngan, cach);
   const ra = path.join(path.dirname(file), `rut-gon_${path.basename(file, ".json")}_${loi.loai}_${loi.o ?? ""}.json`.replaceAll(":", "-"));
-  fs.writeFileSync(ra, `${JSON.stringify({ hat: chuoi.hat, banMa: banMa(), may: MAY, rutGon: het ? "tới cùng" : "dừng giữa chừng", loi, mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: ngan, banGoc: chuoi }, null, 1)}\n`);
+  fs.writeFileSync(ra, `${JSON.stringify({ hat: chuoi.hat, ...(cach.sach && { luot: "sach" }), banMa: banMa(), may: MAY, rutGon: het ? "tới cùng" : "dừng giữa chừng", loi, mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: ngan, banGoc: chuoi }, null, 1)}\n`);
   console.log(`\nRút gọn ${lan} lần thử, ${het ? "tới cùng" : "dừng giữa chừng"}, còn ${ngan.buoc.length}/${chuoi.buoc.length} bước:\n${keBuoc(ngan).join("\n")}\nGhi ở ${ra}`);
 }
 
@@ -76,13 +80,13 @@ async function rutChuoi(file, chuoi, cacLoi) {
 // Không đoán vi phạm nào là "lỗi cũ" rồi bỏ qua: mọi chuỗi không chạy trọn hoặc có vi phạm đều được lưu nguyên và làm đỏ (ketQua ở ca.js).
 // Trước đây lượt tìm bỏ bớt thao tác khỏi chuỗi rồi chạy lại để đoán nguyên nhân; chuỗi đã đổi là việc của một người khác, nên đoán sai.
 const TEN = { "chua-nhan-dien": "Vi phạm chưa nhận diện", "khong-ket-luan": "Không kết luận được", "khop-baseline": "Khớp baseline" };
-const phamVi = (luot, tatLuot) => `lượt ${luot === "sach" ? "sạch" : "đầy đủ"}, ${tatLuot.length ? `KHÔNG kiểm: ${tatLuot.map((k) => NGOAI_SACH[k] ?? k).join(", ")}` : "mọi nhóm thao tác của bộ sinh"}`;
+const phamVi = (luot, tatLuot) => `lượt ${luot === "sach" ? "sạch" : "đầy đủ"}, ${tatLuot.length ? `KHÔNG kiểm: ${[...tatLuot.map((k) => NGOAI_SACH[k] ?? k), ...(luot === "sach" ? KEM_SACH : [])].join(", ")}` : "mọi nhóm thao tác của bộ sinh"}`;
 
 async function tim() {
   const luot = lay("--luot", "day-du"), batDau = Date.now();
   if (!["sach", "day-du"].includes(luot)) throw new Error(`--luot chỉ nhận sach hay day-du, không có "${luot}"`);
-  const tatLuot = [...new Set([...(luot === "sach" ? Object.keys(NGOAI_SACH) : []), ...tat])], la = tatLuot.filter((k) => !(k in NHOM));
-  if (la.length) throw new Error(`không có nhóm thao tác ${la.join(", ")}`);
+  const tatLuot = [...new Set([...(luot === "sach" ? Object.keys(NGOAI_SACH) : []), ...tat])], la = tatLuot.filter((k) => !(k in NHOM) || k === "gia");
+  if (la.length) throw new Error(`không tắt được nhóm ${la.join(", ")}`);
   let ra = lay("--ra"), chay = 0, coBao = 0, daGhi = 0;
   const dem = { "chua-nhan-dien": [], "khong-ket-luan": [], dat: [] }, kieu = new Map(), phu = { viec: {}, soDinh: 0, soGo: 0 };
   const luu = (ten, noiDung) => {
@@ -93,7 +97,7 @@ async function tim() {
   const tongKet = () => ({ banMa: banMa(), may: MAY, luot, phamVi: phamVi(luot, tatLuot), khongKiem: tatLuot, hatDau, chay, giay: giay(batDau), dat: dem.dat.length, chuaNhanDien: dem["chua-nhan-dien"], khongKetLuan: dem["khong-ket-luan"], kieu: Object.fromEntries(kieu), coBao, daGhi, phu });
   try {
     while (chay < soChuoi && (!phut || Date.now() - batDau < phut * 60_000)) {
-      const chuoi = sinh(hatDau + chay, { tat: tatLuot }), kq = await choi(chuoi, { goc }), kl = ketQua(kq);
+      const chuoi = sinh(hatDau + chay, { tat: tatLuot }), kq = await choi(chuoi, { goc, sach: luot === "sach" }), kl = ketQua(kq);
       chay += 1;
       coBao += kq.coBao.length;
       daGhi += kq.lenh.filter((x) => x.status === 200).length;
@@ -167,7 +171,7 @@ async function coDinh() {
 }
 
 async function nhanh() {
-  const kq = await chayNhanh({ goc });
+  const kq = await chayNhanh({ goc, sach: lay("--luot") === "sach" });
   if (lay("--json")) fs.writeFileSync(lay("--json"), JSON.stringify(kq));
   if (kq.hong) throw new Error(`bộ kiểm hỏng ở ${kq.hat}: ${kq.hong}`);
   if (kq.loi.length) throw new Error(`${kq.hat}: ${kq.loi[0].ke}`);

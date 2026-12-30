@@ -15,10 +15,10 @@ const { spawnSync } = require("node:child_process");
 const { test } = require("./shared-browser.js");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
-const { docCa, soVoiMong } = require(path.join(BO, "ca.js"));
+const { docCa, soVoiMong, ketQua } = require(path.join(BO, "ca.js"));
 const { choi } = require(path.join(BO, "nguoi-go.js"));
-const { sinh, ke, mauSo, NGOAI_SACH } = require(path.join(BO, "chuoi.js"));
-const { HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
+const { sinh, ke, mauSo, NGOAI_SACH, KEM_SACH } = require(path.join(BO, "chuoi.js"));
+const { HAT_XANH, HAT_SACH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
 
@@ -33,10 +33,11 @@ for (const ca of docCa()) {
 }
 
 // Ca lấy từ CI giữ cả chuỗi đầy đủ trước khi rút gọn: chuỗi ngắn và chuỗi gốc phải nói cùng một điều, trừ lỗi của thẻ khác đã khai ở mongGoc.
+// Cú bấm hụt của chuỗi gốc cũng phải khai (hutGoc): hụt thêm một cú là có phần không còn được kiểm.
 for (const ca of docCa().filter((c) => c.banGoc)) {
   test(`nhập liệu, chuỗi gốc trên CI của ${ca.file}`, async () => {
-    const { loi, hong } = await choi(ca.banGoc), { moi, het } = soVoiMong(loi, ca.mongGoc ?? ca.mong);
-    assert.deepEqual([hong, moi, het], [null, [], []], keHet(ca.banGoc));
+    const { loi, hut, hong } = await choi(ca.banGoc), { moi, het } = soVoiMong(loi, ca.mongGoc ?? ca.mong);
+    assert.deepEqual([hong, hut, moi, het], [null, ca.hutGoc ?? 0, [], []], keHet(ca.banGoc));
   });
 }
 
@@ -81,15 +82,16 @@ test("nhập liệu: hai lệnh gửi cùng lúc mà tới đảo nhau thì phá
 test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả của lỗi đã có thẻ; hụt hay hỏng không thành đạt", { timeout: 240_000 }, async () => {
   const { NODE_TEST_CONTEXT: _, GITHUB_STEP_SUMMARY: __, ...env } = process.env, thuMuc = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-luot-tim-"));
   const chay = (chuoi, ten, luot = "day-du") => {
-    const ra = path.join(thuMuc, ten), thay = `const ds = ${JSON.stringify(chuoi)}; require(${JSON.stringify(path.join(BO, "chuoi.js"))}).sinh = (h) => ds[h - 7000];`;
+    const ra = path.join(thuMuc, ten), thay = `const ds = ${JSON.stringify(chuoi)}; require(${JSON.stringify(path.join(BO, "chuoi.js"))}).sinh = (h, { tat }) => { console.log('TẮT ' + tat); return ds[h - 7000]; };`;
     const doiSo = ["chay.js", "--luot", luot, "--chuoi", String(chuoi.length), "--hat", "7", "--ra", ra, "--json", path.join(ra, "tong-ket.json")];
     const con = spawnSync(process.execPath, ["-e", `${thay} process.argv = [process.argv[0], ...${JSON.stringify(doiSo)}]; require(${JSON.stringify(path.join(BO, "chay.js"))});`], { encoding: "utf8", env });
     const file = fs.readdirSync(ra).filter((f) => f !== "tong-ket.json").sort();
     return { ma: con.status, chu: con.stdout + con.stderr, tong: JSON.parse(fs.readFileSync(path.join(ra, "tong-ket.json"), "utf8")), file, doc: (f) => JSON.parse(fs.readFileSync(path.join(ra, f), "utf8")) };
   };
+  const goi = (...doiSo) => { const con = spawnSync(process.execPath, [path.join(BO, "chay.js"), ...doiSo], { encoding: "utf8", env }); return { ma: con.status, chu: con.stdout + con.stderr }; };
   const ca = (file) => docCa().find((c) => c.file === file), dat = (chuoi, hat) => ({ ...chuoi, hat }), dong16 = (ngay, ma) => ({ ma, lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" });
   const hut = { phien: 1, hat: 7002, mau: mauSo("rieng"), nhip: 60, buoc: [dong16("2026-08-20", 0), { ma: 1, lam: "mang", viec: "het" }, dong16("2026-08-23", 2)] };
-  const sach = [sinh(HAT_XANH[0]), sinh(HAT_XANH[1])];
+  const sach = HAT_SACH.slice(0, 2).map((h) => sinh(h, { tat: Object.keys(NGOAI_SACH) }));
   try {
     const xau = [dat(ca("v418.json").chuoi, 7000), dat(ca("v417.json").chuoi, 7001), hut, { ...sach[0], hat: 7003, buoc: [{ ma: 0, lam: "buoc-khong-co" }] }, sach[1]], do1 = chay(xau, "do");
     assert.equal(do1.ma, 1, do1.chu);
@@ -107,12 +109,37 @@ test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả
     assert.deepEqual([chiHut.ma, chiHut.file], [1, ["khong-ket-luan_7002.json"]], chiHut.chu);
     const trong = chay([], "trong");
     assert.equal(trong.ma, 1, "không chuỗi nào được chạy thì không phải là đạt");
+    const imLim = chay(Array.from({ length: 10 }, (_, i) => ({ ...sach[0], hat: 7000 + i, buoc: [{ ma: 0, lam: "cho", ms: 1 }] })), "im");
+    assert.deepEqual([imLim.ma, imLim.tong.dat], [1, 10], "mười chuỗi không ghi gì vào sổ: không vi phạm cũng không phải là đạt");
+    assert.match(imLim.chu, /không còn gõ được như người/);
+    // Số bị từ chối vì người khác vừa sửa, màn có báo: lượt đầy đủ cho qua, đúng luật. Lượt sạch không có ai khác nên đỏ, và phát lại file đã lưu cũng vậy.
+    const tuChoi = [dat(ca("dung-cho-nguoi-khac-sua.json").chuoi, 7000)];
+    assert.equal(chay(tuChoi, "tu-choi-du").ma, 0);
+    const voCo = chay(tuChoi, "tu-choi-sach", "sach");
+    assert.deepEqual([voCo.ma, voCo.file, voCo.doc("chua-nhan-dien_7000.json").loi.map((x) => x.loai)], [1, ["chua-nhan-dien_7000.json"], ["TU-CHOI-VO-CO"]], voCo.chu);
+    assert.match(goi("--lai", path.join(thuMuc, "tu-choi-sach", "chua-nhan-dien_7000.json")).chu, /TU-CHOI-VO-CO/);
+    // Phát lại một chuỗi hụt mà không thấy vi phạm thì không được nói là không có lỗi rồi thoát 0.
+    const laiHut = goi("--lai", path.join(thuMuc, "hut", "khong-ket-luan_7002.json"));
+    assert.equal(laiHut.ma, 1);
+    assert.match(laiHut.chu, /Bấm hụt bước 3/);
+    assert.match(goi("--tat", "gia", "--chuoi", "1").chu, /không tắt được nhóm gia/);
     // Đối chứng: chạy trọn và sạch thì xanh, và nói rõ lượt sạch không kiểm gì.
     const xanh = chay(sach, "xanh", "sach");
     assert.deepEqual([xanh.ma, xanh.file, xanh.tong.dat], [0, [], 2], xanh.chu);
     assert.match(xanh.chu, /Kết luận: đạt trong phạm vi trên/);
-    for (const [k, ten] of Object.entries(NGOAI_SACH)) assert.ok(xanh.tong.khongKiem.includes(k) && /Phạm vi: lượt sạch, KHÔNG kiểm: .+/.exec(xanh.chu)[0].includes(ten), k);
+    // Bộ sinh phải tắt đúng những nhóm đã nói, không hơn không kém.
+    assert.deepEqual(/TẮT (.*)/.exec(xanh.chu)[1].split(",").sort(), Object.keys(NGOAI_SACH).sort());
+    for (const ten of [...Object.values(NGOAI_SACH), ...KEM_SACH]) assert.ok(/Phạm vi: lượt sạch, KHÔNG kiểm: .+/.exec(xanh.chu)[0].includes(ten), ten);
   } finally { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+// Không bấm được nút Ghi của lượt dán, hay không có nút Hoàn tác để bấm: việc đó chưa hề được làm, nên không được tính là đạt.
+test("nhập liệu: hụt nút Ghi của lượt dán hay nút Hoàn tác thì được đếm là hụt", async () => {
+  const dan = (tu, so) => ({ lam: "dan", tu, so: [so] });
+  for (const [buoc, hut] of [[[dan("12:gia", "41070000"), dan("14:gia", "41110000")], [false, true]], [[{ lam: "hoan-tac", thu: 0 }], [true]]]) {
+    const kq = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: buoc.map((b, ma) => ({ ma, ...b })) });
+    assert.deepEqual([kq.loi, kq.vetBuoc.map((x) => x.hut), ketQua(kq)], [[], hut, "khong-ket-luan"]);
+  }
 });
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.

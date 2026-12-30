@@ -86,7 +86,9 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 
 Vi phạm được xét trước: bộ kiểm hỏng sau khi đã thấy một vi phạm thì vi phạm đó vẫn là thật. Mọi chuỗi chưa nhận diện hay không kết luận được đều được lưu nguyên bản ngay lúc gặp: chuỗi, nhật ký, mọi vi phạm, seed, bản mã.
 
-**Hai lượt ngẫu nhiên.** Lượt đầy đủ dùng mọi thao tác. Lượt sạch bỏ tám thao tác mà web hôm nay còn làm sai: Tab sang phụ phí, phím mũi tên, dán cột giá, xóa trắng phụ phí, chuyến mới chen vào, đổi ngày, Hoàn tác, người khác sửa cùng lúc. Lượt sạch đỏ nghĩa là gõ thường vừa hỏng; lượt sạch xanh **chỉ** nói gõ thường không sai, và dòng đầu của mọi tổng kết kể ra tám thứ đó. Sửa xong lỗi của thao tác nào thì bỏ nó khỏi `NGOAI_SACH`.
+**Hai lượt ngẫu nhiên.** Lượt đầy đủ dùng mọi thao tác. Lượt sạch bỏ tám thao tác mà web hôm nay còn làm sai: Tab sang phụ phí, phím mũi tên, dán cột giá, xóa trắng phụ phí, chuyến mới chen vào, đổi ngày, Hoàn tác, người khác sửa cùng lúc. Bỏ tám thứ đó thì hai tình huống khác cũng không còn đường sinh ra: phụ phí ở cột Khác, và trang đọc lại sổ giữa lúc gõ. Lượt sạch đỏ nghĩa là gõ thường vừa hỏng; lượt sạch xanh **chỉ** nói gõ thường không sai, và dòng đầu của mọi tổng kết kể ra đủ mười thứ đó. Một bài thử so những gì hai lượt sinh ra để danh sách không thiếu. Sửa xong lỗi của thao tác nào thì bỏ nó khỏi `NGOAI_SACH`.
+
+**Luật thêm của lượt sạch.** Nói chung, một số không lưu được mà màn có báo thì không vi phạm: người khác vừa sửa ô đó thì từ chối là đúng. Lượt sạch không có ai khác, nên từ chối nào cũng vô cớ: `TU-CHOI-VO-CO`. Màn đòi Thử lại khi chưa lệnh nào mất mạng hay gặp máy chủ bận: `THU-LAI-VO-CO`. Số còn đang gõ dở trong ô mở thì không tính.
 
 **Phủ thật.** Tổng kết cũng in đã làm trọn bao nhiêu bước phải bấm, gõ bao nhiêu số trên số định gõ, và hụt ở loại thao tác nào. "Không vi phạm" chỉ nói về phần đã làm.
 
@@ -135,8 +137,8 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bốn lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
-| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 19 lỗi ngược, không tìm bằng seed mới | 3 phút |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 25 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
 PR không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. PR hỏi "thay đổi này có làm hỏng gì không", lượt đêm hỏi "web còn sai ở đâu" ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (5)). Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -227,7 +229,7 @@ Không bật đường nhập mới trong kỳ chốt tháng 12 (tới khoảng 
 - Bộ kiểm chứng minh có lỗi, không chứng minh hết lỗi. Nó chỉ thấy các thao tác ở mục 7.
 - Mô hình chứng minh các luật ở mục 3 đủ giữ bất biến, không chứng minh mã web.
 - Lượt đầy đủ đỏ mỗi đêm tới khi web hết lỗi nhập liệu: gần một nửa số chuỗi có vi phạm. Nó không tự nói được lỗi nào là mới; phải có người đọc.
-- Lượt sạch hẹp: một mình nó chỉ thấy 10 trong 19 lỗi cài (60 chuỗi mỗi lỗi). Lỗi mới ở tám thao tác bị loại chỉ hiện ở lượt đầy đủ và các ca cố định.
+- Lượt sạch hẹp: một mình nó chỉ thấy 10 trong 19 lỗi cài (60 chuỗi mỗi lỗi, đo trước khi có luật thêm của lượt sạch). Lỗi mới ở tám thao tác bị loại chỉ hiện ở lượt đầy đủ và các ca cố định.
 - Tờ giấy không nạp mã web, nhưng người gõ dựa vào web ở ba chỗ: `busyCount()` để biết trang đã hết việc, lớp `is-saving` và `price-held` để biết ô nào đang chờ. Web khai sai ở đó thì bộ kiểm có thể nhìn sai lúc.
 - PR xanh chỉ nói về các ca và 25 seed cố định, không nói web hết lỗi. Lỗi khác có sẵn của web chỉ lượt đêm mới gặp.
 - Lượt nào xanh cũng không có nghĩa là không còn lỗi: 15 phút vẫn có thể không gặp một lỗi cần đúng thứ tự hiếm ([mục 12](#12-nghiệm-thu-chặng-0)).

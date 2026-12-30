@@ -10,8 +10,8 @@ const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
-const { sinh, rutGon, dauHieu, mauSo, nhoHon, NHOM, NGOAI_SACH, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
-const { docCa, soVoiMong, ketQua, cungLoi } = require(path.join(BO, "ca.js"));
+const { sinh, rutGon, dauHieu, mauSo, nhoHon, NHOM, NGOAI_SACH, KEM_SACH, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
+const { docCa, soVoiMong, luatSach, ketQua, cungLoi } = require(path.join(BO, "ca.js"));
 const { chayNhanh, HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
@@ -242,6 +242,7 @@ test("baseline: mỗi ca khai đủ, không ca nào mang theo cách nhận lỗi
     if (ca.banGoc) assert.ok(ca.nguon?.ci && ca.nguon.hat === ca.chuoi.hat && /^[0-9a-f]{40}$/.test(ca.nguon.banMa), `${ca.file}: chuỗi gốc phải nói lấy ở lượt CI nào`);
     if (ca.nguon?.chuoiDayDu) assert.equal(ds.find((x) => x.file === ca.nguon.chuoiDayDu)?.banGoc?.hat, ca.chuoi.hat, `${ca.file}: phải còn chuỗi đầy đủ của cùng seed`);
     if (ca.mongGoc) assert.ok(ca.banGoc && ca.mong.length && ca.mongGoc.length > ca.mong.length && !soVoiMong(ca.mongGoc, ca.mong).het.length, `${ca.file}: mongGoc phải giữ nguyên mọi lỗi của mong, chỉ được thêm`);
+    if ("hutGoc" in ca) assert.ok(ca.banGoc && ca.hutGoc > 0, `${ca.file}: hutGoc chỉ nói về chuỗi gốc có cú bấm hụt`);
     if (ca.chuaBaseline) assert.ok(!ca.banGoc && ca.nguon?.hat === ca.chuaBaseline.chuoi?.hat && ca.chuaBaseline.vi && ca.chuaBaseline.gap.length, `${ca.file}: chuỗi chưa ổn định thì nói vì sao và không được làm banGoc`);
     assert.equal("vung" in ca, false, `${ca.file}: một ca chỉ nói về đúng chuỗi của nó`);
   }
@@ -297,6 +298,37 @@ test("lượt sạch: bộ sinh thật sự không ra thao tác nào đã nói l
   }
   assert.deepEqual([...gap].sort(), ["Enter", "ban", "cho", "esc", "ghi", "het", "luot", "mang", "mat-sau", "mat-truoc", "xong"]);
   assert.ok(so / 3000 > 4, `trung bình ${so / 3000} số mỗi chuỗi`);
+});
+
+// So với lượt đầy đủ, lượt sạch thiếu đúng những gì nó nói. Tắt một nhóm có thể kéo theo tình huống khác biến mất: phụ phí ở cột Khác chỉ có trong
+// nhóm "Tab sang phụ phí". Thiếu mà không có tên ở đây thì đỏ.
+test("lượt sạch: mọi tình huống nó không bao giờ gặp đều có tên trong phạm vi được in ra", () => {
+  const net = (chuoi) => {
+    const ra = new Set(), them = (x) => {
+      if (x.lam) ra.add([x.lam, typeof x.viec === "string" ? x.viec : "", x.tra ?? ""].join(":"));
+      else { ra.add(`gõ ${x.o.split(":")[1]} ở sổ ${chuoi.mau.cot}`); ra.add(`phím ${x.phim}`); if (x.giua) ra.add(`giữa số:${x.giua.viec}`); }
+    };
+    for (const b of chuoi.buoc) for (const x of [b, ...(Array.isArray(b.viec) ? b.viec : [])]) them(x);
+    return ra.add(`nhịp ${chuoi.nhip}`).add(`sổ ${chuoi.mau.cot}`);
+  };
+  const het = (tat) => { const ra = new Set(); for (let hat = 0; hat < 4000; hat += 1) for (const x of net(sinh(hat, { tat }))) ra.add(x); return ra; };
+  const sach = het(Object.keys(NGOAI_SACH)), thieu = [...het([])].filter((x) => !sach.has(x));
+  const TEN = { "phím Tab": "Tab sang phụ phí", "phím ArrowDown": "phím mũi tên", "dan::": "dán cột giá", "xoa::": "xóa trắng phụ phí", "chen::": "chuyến mới chen vào", "doi-ngay::chuyen": "đổi ngày", "doi-ngay::giu": "đổi ngày",
+    "hoan-tac::": "Hoàn tác", "nguoi-khac::": "người khác sửa cùng lúc", "gõ phi ở sổ khac": "phụ phí ở cột Khác", "tin::": "trang đọc lại sổ giữa lúc gõ" };
+  assert.deepEqual(thieu.sort(), Object.keys(TEN).sort());
+  assert.deepEqual([...new Set(Object.values(TEN))].sort(), [...Object.values(NGOAI_SACH), ...KEM_SACH].sort());
+});
+
+test("lượt sạch: từ chối có báo vẫn là vi phạm, trừ số còn đang gõ dở trong ô mở", () => {
+  const x = { o: A, so: "1" };
+  for (const [ten, kq, dung] of [
+    ["không gì bị từ chối", {}, []],
+    ["một số bị từ chối, màn có báo", { coBao: [x] }, ["TU-CHOI-VO-CO"]],
+    ["số cuối còn nằm trong ô đang mở", { coBao: [x], goDo: { o: A, so: "1" } }, []],
+    ["số gõ dở là số khác", { coBao: [x], goDo: { o: A, so: "2" } }, ["TU-CHOI-VO-CO"]],
+    ["số gõ dở ở ô khác", { coBao: [x], goDo: { o: B, so: "1" } }, ["TU-CHOI-VO-CO"]],
+    ["đòi Thử lại khi mạng chưa hỏng lần nào", { thuLaiVoCo: true }, ["THU-LAI-VO-CO"]],
+  ]) assert.deepEqual(luatSach(kq).map((l) => l.loai), dung, ten);
 });
 
 // Luật của lượt tìm: không đoán. Vi phạm ngoài danh sách của đúng chuỗi đó là chưa nhận diện, và phần chưa chạy được thì không bao giờ là đạt.

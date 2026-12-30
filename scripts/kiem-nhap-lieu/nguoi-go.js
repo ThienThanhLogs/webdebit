@@ -13,6 +13,7 @@
 const path = require("node:path");
 const { stripVTControlCharacters } = require("node:util");
 const { toGiay, soTrong } = require("./to-giay.js");
+const { luatSach } = require("./ca.js");
 
 const PREVIEW = path.resolve(__dirname, "../../cong-no-web-handoff/preview");
 const NEO = 1;
@@ -60,10 +61,11 @@ function dungSo(mau) {
   };
 }
 
-/** Chạy một chuỗi. Trả { loi, coBao, hut, vetBuoc, vet, lenh, hong }. `vetBuoc`: từng bước { ma, lam, hut }, để biết đúng bước nào không làm được;
+/** Chạy một chuỗi. Trả { loi, coBao, hut, vetBuoc, vet, lenh, hong, goDo, thuLaiVoCo }. `vetBuoc`: từng bước { ma, lam, hut }, để biết đúng bước nào không làm được;
  * null khi chuỗi không chạy hết, kể cả vì trang tự ném lỗi. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
- * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. `tre(doc)`: chỉ để thử chính bộ kiểm, bắt lệnh đọc hay ghi tới muộn. */
-async function choi(chuoi, { goc = PREVIEW, tre = null } = {}) {
+ * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. `tre(doc)`: chỉ để thử chính bộ kiểm, bắt lệnh đọc hay ghi tới muộn.
+ * `sach`: chuỗi của lượt sạch, xét thêm luatSach (ca.js). */
+async function choi(chuoi, { goc = PREVIEW, tre = null, sach = false } = {}) {
   const { withPage } = require(path.join(goc, "so-khach-v7-browser-world.js"));
   let ket = null, hong = null;
   const giay = toGiay(), vet = [], loiTrang = [];
@@ -78,6 +80,7 @@ async function choi(chuoi, { goc = PREVIEW, tre = null } = {}) {
     else hong = cau;
     ket ??= { coBao: [], hut: 0, vetBuoc: null, lenh: [] };
   }
+  if (sach) giay.loi.push(...luatSach(ket));
   return { ...ket, loi: giay.loi, vet, hong };
 }
 
@@ -87,7 +90,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const { cot } = chuoi.mau, cong = cot === "khac";
   const ghiVet = (...x) => vet.push(x.join(" "));
   const cho = [], traLoi = new Map(), lenh = [];
-  let hut = 0, cuoi = false;
+  let hut = 0, cuoi = false, hongMang = false, thuLaiVoCo = false;
 
   // ---- Mạng: giữ lại, chỉ trả lời khi có bước mang ----
   await page.route((url) => GIU.test(url.pathname) && !/preview|find/.test(url.pathname), async (route) => {
@@ -114,6 +117,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     cho.splice(cho.indexOf(viec), 1);
     ghiVet("trả", viec.duong, cach);
     const gui = ({ status, body }) => viec.route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (cach === "mat" || cach === "ban" && !viec.dap) hongMang = true;
     if (cach === "ban" && !viec.dap) await gui({ status: 503, body: { error: "DB_BUSY", message: "Sổ đang bận. Chờ vài giây rồi thử lại." } });
     else if (cach === "mat") await viec.route.abort("failed");
     else { await mayChuGhi(viec); await gui(viec.dap); }
@@ -131,7 +135,13 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     }
     await nghe();
   }
-  const chay = async (ms) => { await page.clock.runFor(ms); };
+  // Lỗi trang ném trong một hẹn giờ (setTimeout) thì đi ra ở đây chứ không qua `pageerror`: vẫn là lỗi của web.
+  const chay = async (ms) => {
+    try { await page.clock.runFor(ms); } catch (loi) {
+      if (!page.isClosed() && !/Timeout \d+ms exceeded|has been closed|crashed|context was destroyed/.test(loi.message)) loiTrang.push(loi.message.replace(/^clock\.runFor: /, "").split("\n")[0]);
+      throw loi;
+    }
+  };
 
   // ---- Màn đang nói gì ----
   let dangNoi = [];
@@ -172,7 +182,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     return ra;
   }, { neo: NEO, congDon: cong }));
   // Ô nhập còn mở và giá đang chờ, kèm ô nó thuộc về.
-  const dangMoODau = () => page.evaluate(() => [...document.querySelectorAll(".trip-list input,.fee-drawer:not([hidden]) input,.price-held")].map((n) => {
+  const dangMoODau = () => page.evaluate(() => [...document.querySelectorAll(".trip-list input:not([type=checkbox]),.fee-drawer:not([hidden]) input,.price-held")].map((n) => {
     const khung = n.closest(".fee-drawer"), td = khung ? document.querySelector("td.fee-other.open") : n.closest("td"), dong = td?.closest("tr[data-row]")?.dataset.row ?? "";
     const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : td?.matches(".fee") ? "phi" : "?";
     return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent, nhap: n.matches("input") };
@@ -357,7 +367,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     await LAM[b.lam](b);
     vetBuoc.push({ ma: b.ma, lam: b.lam, hut: hut > truoc });
     // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
-    if (cho.length || await banRon() || await page.locator(".retry-command").count()) continue;
+    const doiThuLai = await page.locator(".retry-command").count() > 0;
+    if (doiThuLai && !hongMang) thuLaiVoCo = true;
+    if (cho.length || await banRon() || doiThuLai) continue;
     await chay(50);
     const so = chupSo(world);
     giay.nhinGiua({ so: (o) => so[o] ?? [], man: await nhin() });
@@ -371,6 +383,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     if (cho.length) continue;
     const nut = page.locator(".retry-command");
     if (await nut.count()) {
+      if (!hongMang) thuLaiVoCo = true;
       // Hộp hỏi còn mở thì che nút Thử lại: trả lời "không" bằng Esc như người dùng rồi mới bấm. Esc này trả lời hộp hỏi, không phải người gõ
       // bỏ số: tính là tự bỏ thì số gõ rơi vào hộp hỏi mất im mà vẫn xanh.
       if (await page.locator(".fee-confirm:not([hidden]),.move-ask").count()) { goDo = null; await phim("Escape"); }
@@ -390,12 +403,14 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const cau = await cauBao(), man = await nhin();
   const dangMo = await dangMoODau();
   // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
-  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input,.move-ask,.fee-confirm:not([hidden]),.price-panel")));
+  // Ô đánh dấu chọn dòng cũng là input và lúc nào cũng có: tính cả nó thì phép so này không bao giờ chạy (lỗi cài hien-sai canh chỗ đó).
+  const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel")));
   const so = chupSo(world);
   const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
-  return { coBao, hut, vetBuoc, lenh };
+  const conMo = goDo && dangMo.some((m) => m.nhap && m.o === goDo.o && soTrong(m.chu).includes(goDo.so));
+  return { coBao, hut, vetBuoc, lenh, goDo: conMo ? goDo : null, thuLaiVoCo };
 }
 
 module.exports = { choi, PREVIEW };
