@@ -39,7 +39,25 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 2. `GET /api/v7/revenue?year=YYYY` (`v7_revenue.py`) lọc theo năm. Chỉ quản lý (`ADMIN_API_PREFIXES`). Không có file: `none`; file quá cũ: `stale`, cùng luật với Báo cáo tháng.
 3. `doanh-thu-model.js` dựng bảng, `doanh-thu-ui.js` vẽ.
 
-Đã cân nhắc hàm SQL đọc tức thì: phải chép luật ghép booking vào SQL và cần migration. Đổi lại, số trên trang chậm tối đa một giờ, nên trang ghi giờ của số liệu.
+Đã cân nhắc hàm SQL đọc tức thì: phải chép luật ghép booking vào SQL và cần migration. Đổi lại, số trên trang chậm tối đa một giờ, nên trang ghi giờ của số liệu và có nút tính lại.
+
+## Nút ↻ tính lại ngay (DOANH-THU-01 mục 7)
+
+1. `POST /api/v7/revenue/refresh {}` ghi giờ bấm và người bấm vào `office/doanh-thu.request` (`v7_revenue_refresh.py`). API không chạy lượt tính và không cần thêm quyền.
+2. Unit `v7-doanh-thu-tinh-lai.path` trên máy chủ thấy file đổi thì chạy `v7-reconcile-auto.service`, đúng lượt mỗi giờ. Lượt chỉ đọc sổ; không ghi tiền.
+3. Trang hỏi `GET /api/v7/revenue/refresh` hai giây một lần, xong thì tải lại bảng.
+
+| `state` | Khi nào | Trên màn |
+| --- | --- | --- |
+| `unavailable` | chưa có file tín hiệu: máy chưa cài | nút chỉ tải lại số đang có |
+| `idle` | chưa ai bấm, hoặc đã có lượt bắt đầu đọc sổ từ lúc bấm trở đi | "Số liệu … ngày …" |
+| `running` | có lần bấm chưa được lượt nào như vậy đáp ứng, chờ chưa quá 4 phút | "Đang tính lại… (khoảng 1 phút)"; bấm thêm vẫn ghi, trừ cú thứ hai của bấm đúp |
+| `failed` | quá 4 phút từ lần bấm đầu còn chờ hoặc từ lượt gần nhất đã xong | "Chưa tính lại được, vẫn là số …"; bấm lại được |
+
+- `checked_at` của file là lúc **bắt đầu** đọc sổ, không phải lúc ghi file: giá nhập trong lúc đang đọc có thể chưa vào. `booking-web.json` cùng lượt cũng vậy.
+- Bấm giữa lượt đang chạy (kể cả lượt mỗi giờ) thì lượt đó chạy thêm một vòng ngay sau khi xong, tối đa ba vòng một lượt. Trang chỉ báo xong khi có vòng bắt đầu sau lần bấm cuối.
+- Lượt do bấm còn đang chạy lúc phút 05 thì lượt mỗi giờ của giờ đó gộp vào. Giờ sau, trong khoảng một phút chờ lượt mới, trang có thể báo số cũ.
+- Loại hàng và đường theo bản chụp booking gần nhất (15 phút một lần); nút không đọc lại file booking.
 
 ## Khác file Excel mẫu ở đâu
 
@@ -71,4 +89,6 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 - [ ] Sau triển khai: kiểm chuyến bộ đã tách sầu riêng tươi, đông lạnh. Bản chụp `road.json` hiện chưa có tên hàng nên phần này mới kiểm bằng test.
 - [x] Đếm lại số cont từng tháng so với Excel bằng bản sau review (30/12/2026, chỉ đọc).
 - [x] Người dùng xem bản chạy và đồng ý mở PR (30/12/2026).
-- [ ] Kiểm lại 2027-01-31: đếm số lần quản lý mở `/doanh-thu.html` trong nhật ký API trên máy chủ; không ai dùng thì đề xuất bỏ.
+- [x] Nút ↻: `tests/test_v7_revenue_refresh.py`, `tests/test_v7_booking_web_hourly.py` (bấm giữa lượt), `test-doanh-thu-browser.js` (đang tính, xong, lỗi, chưa cài, 1280/390px).
+- [ ] Trên máy chủ: cài unit, bấm một lần trên trang thật, thấy giờ số liệu mới và có một lượt ngoài phút 05.
+- [ ] Kiểm lại 2027-01-31: đếm số lần quản lý mở `/doanh-thu.html` và số lần bấm ↻ (`POST /api/v7/revenue/refresh`) trong nhật ký API trên máy chủ; không ai dùng thì đề xuất bỏ.
