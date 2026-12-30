@@ -1018,6 +1018,46 @@ test('đang ghi lượt dán mà dán lượt nữa đè đúng ô: lượt trư
   assert.deepEqual([w.posts.length, w.posts[1].unit_price_vnd, w.api.notSaved()], [2, '8', '']);
   assert.equal('at' in w.posts[1], false);
 });
+// Review PR 1234: số bấm trước không lưu được cũng không thay tên số bấm sau ở cùng ô. Ô khác bị bỏ cùng lượt vẫn phải nêu.
+const OLDER_THEN_NEWER = {
+  'giá': [api => typePlain(api, 2, '7'), api => pastePrice(api, 2, '8'), /giá 2 \(8 đ\)/, /\(7 đ\)/],
+  'ngày': [api => api.quick('tripInfo', { trip_id: 1, field: 'event_date', value: '2026-09-20' }, { label: 'ô ngày (20/09/2026)' }), api => moveDate(api, 1, '2026-08-20'), /\(20\/08\/2026\)/, /20\/09\/2026/],
+};
+for (const [name, [older, newer, kept, gone]] of Object.entries(OLDER_THEN_NEWER))
+  for (const how of ['bị máy chủ từ chối', 'bị bỏ vì sổ đổi'])
+    test(`${name} bấm trước ${how} sau khi ${name} bấm sau ở đúng ô đã bị trả lại: câu giữ ${name} bấm sau, vẫn nêu ô khác, không gửi thêm`, async () => {
+      const refusedHere = how === 'bị máy chủ từ chối', w = world([cut, ok(2), ...refusedHere ? [locked] : [], ok(8)]);
+      const trips = changed => [dated(changed ? '28' : '17'), { id: 2, unit_price_vnd: changed ? '6' : '5' }, { id: 3, carrier: changed ? 'của họ' : 'cũ' }];
+      w.gate.trips = trips(false);
+      await w.api.read();
+      await adjust(w.api);
+      const waiting = [older(w.api), cell(w.api, 3, 'C')];
+      await assert.rejects(newer(w.api));
+      if (!refusedHere) Object.assign(w.gate, { version: 5, trips: trips(true) });
+      await w.api.retry();
+      await Promise.all(waiting);
+      await idle();
+      assert.equal(w.posts.length, refusedHere ? 3 : 2, 'không gửi thêm lệnh nào');
+      assert.match(w.api.notSaved(), kept);
+      assert.doesNotMatch(w.api.notSaved(), gone);
+      assert.match(w.api.notSaved(), /ô carrier 3/);
+      await newer(w.api);
+      assert.equal(w.posts.length, refusedHere ? 4 : 3);
+      assert.doesNotMatch(w.api.notSaved(), kept);
+      assert.match(w.api.notSaved(), /ô carrier 3/, 'làm lại một ô thì chỉ ô đó rời câu');
+    });
+test('số gõ dở mà dòng không còn sửa được (lostCell) là số mới nhất của ô: số gõ trước bị từ chối sau đó không thay nó', async () => {
+  const w = world([cut, ok(2), locked]);
+  w.gate.trips = [{ id: 2, unit_price_vnd: '5' }];
+  await w.api.read();
+  await adjust(w.api);
+  const typed = typePlain(w.api, 2, '7');
+  w.api.lostCell('price', { trip_id: 2 }, 'đơn giá "9"', 'dòng này không còn sửa được trong sổ.');
+  await w.api.retry();
+  await typed;
+  await idle();
+  assert.equal(w.api.notSaved(), 'Chưa lưu đơn giá "9": dòng này không còn sửa được trong sổ.');
+});
 test('làm lại mà sổ đã có đúng ngày đó (NO_CHANGE): câu "Chưa lưu …" của ngày hết đúng nên mất', async () => {
   const w = world([cut, ok(2), () => reply(409, { error: 'NO_CHANGE', message: 'Không có gì thay đổi.' })]);
   w.gate.trips = [dated('17')];

@@ -676,6 +676,23 @@ test('v446: bấm Ghi giá vừa dán lúc còn lệnh chưa rõ kết quả: Th
   assert.deepEqual(prices(world), [[12, '42000000'], [13, '43000000']]);
   assert.doesNotMatch(await said(page), /Chưa lưu/);
 }));
+for (const how of ['máy chủ từ chối', 'người khác vừa đổi giá']) test(`giá gõ trước không lưu được (${how}) sau khi giá dán sau ở đúng ô bị trả lại: màn vẫn nêu giá dán sau`, async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  await price(page, 12).focus();
+  await key(page, '41000000');
+  await price(page, 12).focus();
+  await paste(page, '42000000');
+  await page.locator('.paste-write').click();
+  await toast(page).filter({ hasText: '42.000.000' }).waitFor({ timeout: 3000 });
+  if (how !== 'máy chủ từ chối') colleague(world, trip => Object.assign(trip, { unit_price_vnd: '52000000', amount_vnd: '52000000' }));
+  else await page.route('**/api/v7/trips/price', route => route.fulfill({ status: 422, json: refused }), { times: 1 });
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\)/);
+  assert.doesNotMatch(await said(page), /41\.000\.000/);
+  assert.equal(tripOf(world, 12).unit_price_vnd, how === 'máy chủ từ chối' ? '50000000' : '52000000', 'không số nào tự ghi');
+  assert.deepEqual(prices(world).filter(([, amount]) => amount === '42000000'), [], 'giá dán không tự gửi');
+}));
 test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần', async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   await moveToAugust(page);

@@ -223,6 +223,10 @@ Tác giả tự kiểm đợt B, 30/12/2026, **không phải review độc lập
 
 Bản đầu của đợt B có 5 vi phạm mới ở lượt này. Bốn là lỗi thật của bản sửa (số bấm trước lưu xong xóa câu của số bấm sau), đã sửa và có test. Còn một, hạt 900173: câu nay nêu thêm ngày nên một giá trước có tên thành "và 1 ô khác", đúng luật nêu ba ô (`NEU-GOP`, thẻ `luat-neu-gop`).
 
+Số liệu trên đo ở `c9083c50`, không chạy lại 300 chuỗi sau lần sửa dưới đây. Review độc lập chặn bản đó một điểm: số bấm trước **không lưu được** (máy chủ từ chối, hay bị bỏ vì sổ đổi) thay tên số bấm sau ở cùng ô, vì `notSaved` không so lúc bấm. Bộ kiểm không gặp ca này. Nay so ngay ở `notSaved`, nơi giữ danh sách; test cho giá và ngày, cả hai đường, thêm hai ca trên trang.
+
+Seed 4000 bớt một lỗi vì cách chia câu, không phải vì nới luật: lượt dán bị trả lại nêu chuyến 15 ở câu riêng "sổ vừa đổi", nên câu "nhập lại các ô đó" trống một chỗ trong ba tên và giá gõ sau của chuyến 12 có tên. Giá của chuyến 13 vẫn bị gộp, vẫn khai.
+
 **Điều kiện sang chặng 1.** Ngày 30/12/2026 người dùng bỏ điều kiện chờ cho việc viết mã chặng 1 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (7)). Mục nào chưa đạt vẫn để trống, không tính là đạt:
 
 - [ ] PR chặng 0 xanh trên cả hai máy của CI và được duyệt merge.
