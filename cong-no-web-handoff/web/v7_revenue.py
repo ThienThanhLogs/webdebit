@@ -31,15 +31,21 @@ def read_report() -> dict[str, Any] | None:
     return data if isinstance(data, dict) and isinstance(data.get("rows"), list) and isinstance(data.get("books"), dict) else None
 
 
+def default_year(today: str, rows: list[dict[str, Any]]) -> str:
+    """Năm mở sẵn khi người xem chưa chọn: năm nay; riêng tháng 1 là năm vừa xong nếu có số, vì năm mới gần như chưa có gì."""
+    last = str(int(today[:4]) - 1)
+    return last if today[5:7] == "01" and any(row["month"][:4] == last for row in rows) else today[:4]
+
+
 def handle_get(query: str, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(v7_machine.VN)
     today = now.astimezone(v7_machine.VN).date().isoformat()
     found = YEAR.fullmatch(query) if query else None
-    year = found[1] if found else today[:4]
-    if (query and not found) or year > today[:4]:
+    if (query and not found) or (found and found[1] > today[:4]):
         bad("INVALID_YEAR", "Năm phải có dạng YYYY và không sau năm nay.")
     report = read_report()
     rows = report["rows"] if report else []
+    year = found[1] if found else default_year(today, rows)
     mine = [row for row in rows if row["month"][:4] == year]
     used = {str(row["customer_id"]) for row in mine}
     return {"year": year, "state": report_state(report, now), "checked_at": (report or {}).get("checked_at"), "now": now.isoformat(timespec="seconds"),

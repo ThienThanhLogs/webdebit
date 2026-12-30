@@ -1203,9 +1203,11 @@ globalThis.DataTip = (() => {
     // Tiêu điểm do chuột, chạm hay do trang đặt lại sau một cú bấm (đóng hộp) thì không tự bật chú thích.
     document.addEventListener('focusin', event => {
       const el = tipOf(event.target) ?? full(event.target);
-      if (!el) hide(); else if (event.target.matches(':focus-visible')) show(el);
+      // Chạm một ô thì khung cuộn chứa nó nhận tiêu điểm ngay sau đó: chú thích vừa mở phải ở lại.
+      if (!el) { if (!event.target.contains(shown)) hide(); } else if (event.target.matches(':focus-visible')) show(el);
     });
-    document.addEventListener('focusout', hide);
+    // Nút khác mất tiêu điểm vì người dùng vừa chạm sang ô này thì không tắt chú thích của ô này.
+    document.addEventListener('focusout', event => { if (!shown || shown.contains(event.target) || event.target.contains(shown)) hide(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
     // Tab tới một ô có thể tự cuộn trang hay khung bảng: chú thích đi theo ô đó, các lúc khác cuộn là tắt.
     addEventListener('scroll', () => { if (byKeyboard()) place(); else hide(); }, { capture: true, passive: true });

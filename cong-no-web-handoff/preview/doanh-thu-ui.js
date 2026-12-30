@@ -15,6 +15,8 @@
     open: new Set(), body: null,
   };
   let turn = 0;
+  // Điện thoại chỉ thấy vài cột: Cả năm đứng ngay sau tên, trước các tháng.
+  const narrow = matchMedia('(max-width:760px)');
 
   const number = value => F.money(String(value));
   const show = value => number(state.metric === 'cont' ? value : M.millions(value));
@@ -45,13 +47,22 @@
     return '';
   }
 
+  /** Các ô sau cột tên, đúng thứ tự cột của màn: mười hai tháng, cả năm, phần trăm. */
+  const columns = (months, year, share) => (narrow.matches ? year + months + share : months + year + share);
+  /** Tháng còn nhiều cont chưa giá: doanh thu tháng đó thiếu, nên không tô đậm nhạt như tháng ít hàng. Đếm cont thì tháng nào cũng đủ. */
+  const short = (view, m) => state.metric === 'tien' && view.late[m];
+
   function cells(item, view, name, heat = false) {
-    return item.cells.map((value, m) => {
-      if (value === 0n && !item.unpriced[m]) return '<td class="cn-money is-blank">—</td>';
+    const none = state.metric === 'tien' ? '<small>chưa giá</small>' : '—';   // có cont mà chưa cont nào có tiền
+    const waiting = item.total === 0n && item.unpriced.some(Boolean);
+    const months = item.cells.map((value, m) => {
+      const late = short(view, m) ? ' late' : '';
+      if (value === 0n && !item.unpriced[m]) return `<td class="cn-money is-blank${late}">—</td>`;
       const tip = [exact(value), `${name}, tháng ${m + 1}`, ...(item.unpriced[m] ? [`${number(item.unpriced[m])} cont chưa có giá`] : [])].join('\n');
-      const level = heat ? M.heat(value, view.max) : 0;
-      return `<td class="cn-money${level ? ` h${level}` : ''}${value === 0n ? ' is-blank' : ''}" data-tip="${esc(tip)}">${value === 0n ? '—' : show(value)}</td>`;
-    }).join('') + `<td class="cn-money yr" data-tip="${esc(`${exact(item.total)}\n${name}, cả năm`)}">${show(item.total)}</td><td class="cn-money">${esc(M.share(item.total, view.total.total))}</td>`;
+      const level = heat && !late ? M.heat(value, view.max) : 0;
+      return `<td class="cn-money${level ? ` h${level}` : ''}${late}${value === 0n ? ' is-blank' : ''}" data-tip="${esc(tip)}">${value === 0n ? none : show(value)}</td>`;
+    }).join('');
+    return columns(months, `<td class="cn-money yr" data-tip="${esc(`${exact(item.total)}\n${name}, cả năm`)}">${waiting ? none : show(item.total)}</td>`, `<td class="cn-money">${esc(M.share(item.total, view.total.total))}</td>`);
   }
 
   function lineHtml(item, view) {
@@ -67,24 +78,34 @@
     if (!body.rows.length) return body.state === 'none' ? '' : `<p class="empty">Năm ${esc(body.year)} chưa có số liệu.</p>`;
     const view = M.table(body, state);
     const lack = view.unpriced.map((n, m) => `<td class="cn-money${view.late[m] ? ' hot' : ''}${n ? '' : ' is-blank'}">${n ? number(n) : '—'}</td>`).join('');
-    return `<div class="sum"><div class="kv"><span>Doanh thu cả năm</span><b class="big" data-tip="${esc(`${number(view.revenue)} đ\nTiền ghi nợ cho khách, gồm phụ phí và VAT`)}">${M.billions(view.revenue)}</b></div>
+    return `<div class="sum"><div class="kv"><span>Doanh thu cả năm, gồm VAT</span><b class="big" data-tip="${esc(`${number(view.revenue)} đ\nTiền ghi nợ cho khách, gồm cả phụ phí`)}">${M.billions(view.revenue)}</b></div>
         <div class="kv"><span>Số cont</span><b>${number(view.conts)}</b></div>
-        <span class="unit">${state.metric === 'cont' ? 'Bảng: số cont' : 'Bảng: triệu đồng, gồm VAT'}</span>
+        ${view.unpricedTotal ? `<span class="tag warning">${number(view.unpricedTotal)} cont chưa có giá</span>` : ''}
+        <span class="unit">${state.metric === 'cont' ? 'Bảng: số cont' : 'Bảng: triệu đồng'}</span>
         <div class="seg" role="group" aria-label="Xếp theo">${Object.entries(M.VIEWS).map(([key, label]) => `<button type="button" id="by-${key}" data-by="${key}" aria-pressed="${state.by === key}">${label}</button>`).join('')}</div></div>
-      <section class="card"><div class="cn-table-wrap"><table class="cn-table"><colgroup><col class="c-name">${M.MONTHS.map(() => '<col>').join('')}<col class="c-year"><col class="c-share"></colgroup>
-      <thead><tr><th scope="col" class="cn-pin">${M.VIEWS[state.by]}</th>${M.MONTHS.map(m => `<th scope="col" class="cn-money${view.late[m] ? ' late' : ''}">T${m + 1}</th>`).join('')}<th scope="col" class="cn-money yr">Cả năm</th><th scope="col" class="cn-money">%</th></tr></thead>
+      <section class="card"><div class="cn-table-wrap"><table class="cn-table is-pin-foot"><colgroup><col class="c-name">${columns(M.MONTHS.map(() => '<col>').join(''), '<col class="c-year">', '<col class="c-share">')}</colgroup>
+      <thead><tr><th scope="col" class="cn-pin">${M.VIEWS[state.by]}</th>${columns(M.MONTHS.map(m => `<th scope="col" class="cn-money${short(view, m) ? ' late' : ''}">T${m + 1}${short(view, m) ? ' <small>thiếu giá</small>' : ''}</th>`).join(''),
+        '<th scope="col" class="cn-money yr">Cả năm</th>', '<th scope="col" class="cn-money">%</th>')}</tr></thead>
       <tbody>${view.lines.map(item => lineHtml(item, view)).join('')}</tbody>
       <tfoot><tr><th scope="row" class="cn-pin">Tổng</th>${cells(view.total, view, 'Tổng')}</tr>
-      <tr class="lack"><th scope="row" class="cn-pin">Cont chưa có giá</th>${lack}<td class="cn-money yr">${number(view.unpricedTotal)}</td><td></td></tr></tfoot></table></div></section>`;
+      <tr class="lack"><th scope="row" class="cn-pin">Cont chưa có giá</th>${columns(lack, `<td class="cn-money yr">${number(view.unpricedTotal)}</td>`, '<td></td>')}</tr></tfoot></table></div></section>`;
   }
 
   function paint() {
     if (!state.body) return;
     const active = document.activeElement, id = root.contains(active) ? active.id : '', key = root.contains(active) ? active.dataset.open : null;
+    // Vẽ lại cùng một bảng (mở hàng, đổi số đang xem) thì khung đứng yên chỗ đang xem; đổi cách xếp hay đổi năm thì về đầu danh sách.
+    const old = root.querySelector('.cn-table-wrap'), sheet = `${state.year} ${state.by}`;
+    const left = old?.scrollLeft ?? 0, top = old?.dataset.sheet === sheet ? old.scrollTop : 0;
     paintHead(state.body);
     put(root, notice(state.body) + tableHtml(state.body));
     const wrap = root.querySelector('.cn-table-wrap');
-    if (wrap) CongNoThanhPhan.table(wrap, { label: 'Doanh thu theo tháng' });
+    if (wrap) {
+      CongNoThanhPhan.table(wrap, { label: 'Doanh thu theo tháng' });
+      wrap.dataset.sheet = sheet;
+      wrap.scrollLeft = left;
+      wrap.scrollTop = top;
+    }
     if (key != null) root.querySelector(`[data-open="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     else if (id) $(id)?.focus({ preventScroll: true });
     document.body.dataset.loaded = '1';
@@ -127,6 +148,7 @@
     remember();
     paint();
   });
+  narrow.addEventListener('change', paint);
   globalThis.DataTip.mount('#doanh-thu');
   load();
 })();

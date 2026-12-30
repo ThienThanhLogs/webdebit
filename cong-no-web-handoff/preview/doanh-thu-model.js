@@ -3,9 +3,11 @@
  * Cộng mọi dòng của một tháng bằng đúng Phát sinh tháng đó trên web. Tiền cộng bằng BigInt. */
 const DoanhThuModel = (() => {
   'use strict';
+  // Dòng thuế, phí, điều chỉnh ghi cho cả tháng. Không gọi là "thuế, phí": phần lớn thuế và phí đã nằm trong tiền từng chuyến.
+  const LOOSE = 'Khoản không theo cont';
   const GOODS = [['chuoi', 'Chuối'], ['sau_tuoi', 'Sầu riêng tươi'], ['sau_dong', 'Sầu riêng đông lạnh'], ['sau', 'Sầu riêng chưa rõ loại'], ['thanh_long', 'Thanh long'],
-    ['dua', 'Dừa'], ['xoai', 'Xoài'], ['mit', 'Mít'], ['khac', 'Hàng khác'], ['chua_ghi', 'Chưa ghi tên hàng'], [null, 'Thuế, phí, điều chỉnh']];
-  const ROUTES = [['bien', 'Đường biển'], ['bo', 'Đường bộ'], ['khac', 'Đường khác'], [null, 'Thuế, phí, điều chỉnh']];
+    ['dua', 'Dừa'], ['xoai', 'Xoài'], ['mit', 'Mít'], ['khac', 'Hàng khác'], ['chua_ghi', 'Chưa ghi tên hàng'], [null, LOOSE]];
+  const ROUTES = [['bien', 'Đường biển'], ['bo', 'Đường bộ'], ['khac', 'Đường khác'], [null, LOOSE]];
   const VIEWS = { hang: 'Loại hàng', duong: 'Đường', khach: 'Khách' };
   const MONTHS = Array.from({ length: 12 }, (_, i) => i);
   // Tháng có từ 10% số cont chưa giá thì doanh thu tháng đó còn thiếu nhiều: tô vàng.

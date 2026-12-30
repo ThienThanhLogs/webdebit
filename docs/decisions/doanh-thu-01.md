@@ -14,13 +14,20 @@ Thêm trang **Doanh thu** để xem tình hình cả năm: một bảng như Exc
 
 Định nghĩa và nguồn từng con số ở [spec](../../specs/doanh-thu-ca-nam.md).
 
+6. Bổ sung 30/12/2026, sau khi dùng thử:
+   - Tháng thiếu giá ghi rõ "thiếu giá" và không tô đậm nhạt; số cont chưa có giá đứng cạnh số cả năm.
+   - Tổng và Cont chưa có giá ghim ở mép dưới bảng.
+   - Trong tháng 1 mở sẵn năm vừa xong.
+   - Chữ: "Doanh thu cả năm, gồm VAT"; hàng ở mục 4 tên là "Khoản không theo cont".
+   - Điện thoại: Cả năm ngay sau tên, tên đủ chữ, chạm một lần thấy số, mở hàng thì bảng đứng yên.
+
 ## Ngày / nguồn
 
-30/12/2026, người dùng, chat. Người dùng giao làm dashboard doanh thu theo một file Excel mẫu, nói mục đích là "Xem tình hình cả năm", xem hai bản phác dữ liệu giả (A: biểu đồ và khối; B: một bảng như Excel) rồi chọn "Bản B".
+30/12/2026, người dùng, chat. Người dùng giao làm dashboard doanh thu theo một file Excel mẫu, nói mục đích là "Xem tình hình cả năm", xem hai bản phác dữ liệu giả (A: biểu đồ và khối; B: một bảng như Excel) rồi chọn "Bản B". Cùng ngày, xem ảnh Bây giờ / Nên là của bản đánh giá và chọn "Cả năm mục" (mục 6).
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2).
+ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2), cách hiện ở mục 6.
 
 ĐỀ XUẤT của người làm, chờ người dùng xem bản chạy ở máy: mục 3 (đếm theo Phát sinh, giữ cả tiền ghi hai lần), mục 4, mục 5.
 

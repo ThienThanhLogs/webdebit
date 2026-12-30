@@ -35,7 +35,7 @@ html:has(body.dt),body.dt{background:var(--head)}
 .dt .c-name{width:206px}.dt .c-year{width:84px}.dt .c-share{width:58px}
 .dt .cn-table .nm{font-weight:600}
 .dt .nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dt .fold{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-block:-2px;padding:0;border:0;background:none;color:inherit;font-weight:600;text-align:left;cursor:pointer}
+.dt .fold{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-block:-2px;padding:0;border:0;background:none;color:inherit;font-weight:600;text-align:left;cursor:pointer;scroll-margin:44px 0 84px}
 .dt .fold:hover{color:var(--accent-ink)}
 .dt .caret{flex:none;width:0;height:0;border:5px solid transparent;border-left-color:var(--ink-3);border-right-width:0}
 .dt .fold[aria-expanded="true"] .caret{transform:rotate(90deg)}
@@ -45,7 +45,13 @@ html:has(body.dt),body.dt{background:var(--head)}
 .dt .cn-table .loose .nm{color:var(--ink-2);font-weight:400}
 .dt .cn-table .h1{background:var(--heat-1)}.dt .cn-table .h2{background:var(--heat-2)}.dt .cn-table .h3{background:var(--heat-3)}
 .dt .cn-table .yr{border-left:1px solid var(--line);font-weight:700}
-.dt .cn-table th.late{color:var(--warning)}
+.dt .cn-table .late{background:var(--warning-soft)}
+.dt .cn-table th.late{color:var(--warning);line-height:1.1}
+.dt .cn-table small{display:block;margin-left:-9px;font-size:13px;line-height:1.1;white-space:nowrap}
+.dt .cn-table td small{color:var(--warning)}
+/* Hai dòng cuối ghim ở mép dưới: Tổng đứng trên dòng Cont chưa có giá (cao 37px, .is-pin-foot lùi 1px). */
+.dt .cn-table.is-pin-foot tfoot tr:first-child>*{bottom:36px}
+.dt .cn-table.is-pin-foot tfoot .late{background:var(--warning-soft)}
 .dt .cn-table tr.lack>*{border-top:1px solid var(--line-soft);background:var(--surface);color:var(--ink-2);font-weight:400}
 .dt .cn-table tr.lack .hot{background:var(--warning-soft);color:var(--warning);font-weight:600}
 
@@ -54,4 +60,6 @@ html:has(body.dt),body.dt{background:var(--head)}
   .dt .page.app-page>.page-head.topbar{margin:-12px -12px 12px;gap:8px}
   .dt .c-name{width:136px}
   .dt .unit{margin-left:0}
+  .dt .nm span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+  .dt .cn-table .yr{border-right:1px solid var(--line);border-left:0}
 }

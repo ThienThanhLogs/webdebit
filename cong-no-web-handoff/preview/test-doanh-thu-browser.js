@@ -31,13 +31,13 @@ function makeServer(state) {
   });
 }
 
-async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, query = '' } = {}) {
+async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, query = '', touch = false } = {}) {
   const shared = { calls: [], ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
   try {
-    const page = await (await browser.newContext({ viewport })).newPage();
+    const page = await (await browser.newContext({ viewport, hasTouch: touch })).newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/doanh-thu.html${query}`);
@@ -54,10 +54,11 @@ async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, qu
 const lines = page => page.locator('.cn-table tbody tr, .cn-table tfoot tr').evaluateAll(rows => rows.map(tr => [0, 1, 2, 13, 14].map(i => tr.cells[i].textContent.trim())));
 
 test('mở trang: loại hàng × tháng, triệu đồng; hàng Tổng gồm cả thuế, phí; tháng nhiều cont chưa giá tô vàng', () => withPage({}, async page => {
-  assert.deepEqual(await lines(page), [['Chuối', '300', '—', '300', '59%'], ['Sầu riêng tươi', '—', '200', '200', '39%'], ['Thuế, phí, điều chỉnh', '—', '10', '10', '2%'],
+  assert.deepEqual(await lines(page), [['Chuối', '300', '—', '300', '59%'], ['Sầu riêng tươi', '—', '200', '200', '39%'], ['Khoản không theo cont', '—', '10', '10', '2%'],
     ['Tổng', '300', '210', '510', '100%'], ['Cont chưa có giá', '—', '3', '3', '']]);
-  assert.match(await page.locator('.sum').innerText(), /Doanh thu cả năm\s*0,5 tỷ\s*Số cont\s*20\s*Bảng: triệu đồng, gồm VAT/);
-  assert.deepEqual(await page.locator('th.late').allTextContents(), ['T2']);
+  assert.match(await page.locator('.sum').innerText(), /Doanh thu cả năm, gồm VAT\s*0,5 tỷ\s*Số cont\s*20\s*3 cont chưa có giá\s*Bảng: triệu đồng/);
+  assert.deepEqual(await page.locator('th.late').allTextContents(), ['T2 thiếu giá']);
+  assert.equal(await page.locator('td.late:is(.h1,.h2,.h3)').count(), 0, 'tháng thiếu giá không tô đậm nhạt');
   assert.equal(await page.locator('#as-of').innerText(), 'Số liệu 09:05 ngày 20/02');
   assert.equal(await page.locator('.app-nav nav a.active').innerText(), 'Doanh thu');
 }));
@@ -84,6 +85,44 @@ test('đổi sang khách, số cont: địa chỉ nhớ lựa chọn, tải lạ
   await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
   assert.deepEqual((await lines(page)).slice(0, 3), want);
 }));
+
+test('ô có cont mà chưa có giá thì nói "chưa giá", không như ô trống; xem số cont thì tháng đó không thiếu gì', () => withPage({
+  report: { rows: [row(1, '2026-01', 'chuoi', 'bien', 2, 60000000), row(2, '2026-02', 'dua', 'bien', 4, 0, 4)] } }, async page => {
+  assert.deepEqual((await lines(page)).slice(0, 2), [['Chuối', '60', '—', '60', '100%'], ['Dừa', '—', 'chưa giá', 'chưa giá', '—']]);
+  await page.locator('#metric [data-metric="cont"]').click();
+  assert.deepEqual((await lines(page))[1], ['Dừa', '—', '4', '4', '67%']);
+  assert.equal(await page.locator('.cn-table .late').count(), 0);
+}));
+
+const MANY = { books: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i + 1, `Mẫu ${i + 1}`])),
+  rows: Array.from({ length: 40 }, (_, i) => row(i + 1, '2026-01', i % 2 ? 'chuoi' : 'dua', 'bien', 1, 1000000 * (i + 1))).concat(row(40, '2026-02', 'mit', 'bo', 1, 5000000)) };
+
+for (const [width, height] of [[1265, 560], [390, 700]]) test(`${width}px: nhiều khách thì Tổng và Cont chưa có giá vẫn thấy ở mép dưới, Tab tới hàng nào hàng đó không bị che`, () => withPage({ report: MANY }, async page => {
+  await page.locator('.cn-table-wrap').scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.querySelector('.cn-table-wrap').scrollIntoView());
+  const feet = await page.locator('tfoot tr').evaluateAll(rows => rows.map(tr => { const box = tr.cells[1].getBoundingClientRect(); return [box.top, box.bottom]; }));
+  assert.ok(feet.every(([top, bottom]) => top > 0 && bottom <= height + 1.5), JSON.stringify(feet));
+  assert.ok(Math.abs(feet[0][1] - feet[1][0]) <= 1, 'hai dòng nối nhau, không đè');
+  await page.locator('.fold').last().focus();
+  const gap = await page.evaluate(() => document.querySelector('tfoot tr').cells[1].getBoundingClientRect().top - document.activeElement.getBoundingClientRect().bottom);
+  assert.ok(gap >= -2, `hàng đang chọn nằm dưới dòng Tổng ${gap}px`);
+}, { viewport: { width, height }, query: '?xep=khach' }));
+
+test('điện thoại: Cả năm ngay sau tên, tên đủ chữ, chạm một lần thấy số, mở hàng thì bảng đứng yên', () => withPage({}, async page => {
+  const heads = page.locator('thead th');
+  assert.deepEqual([await heads.nth(1).innerText(), await heads.nth(2).innerText(), await heads.nth(14).innerText()], ['Cả năm', 'T1', '%']);
+  assert.deepEqual(await page.locator('tfoot tr').evaluateAll(rows => rows.map(tr => tr.cells[1].textContent)), ['510', '3']);
+  assert.deepEqual(await page.locator('.nm span').evaluateAll(list => list.filter(node => node.scrollWidth > node.clientWidth).map(node => node.textContent)), []);
+  await page.locator('#metric [data-metric="tien"]').tap();   // tiêu điểm đang ở một nút: chạm ô vẫn phải thấy ngay
+  await page.locator('tbody tr').first().locator('td').nth(1).tap();
+  assert.match(await page.locator('#tip').innerText(), /^300\.400\.000 đ/);
+  assert.equal(await page.locator('#tip').isVisible(), true);
+  const wrap = page.locator('.cn-table-wrap');
+  await wrap.evaluate(node => { node.scrollLeft = 200; });
+  await page.locator('[data-open="sau_tuoi"]').tap();
+  await page.locator('.sub').first().waitFor();
+  assert.equal(await wrap.evaluate(node => node.scrollLeft), 200);
+}, { viewport: { width: 390, height: 844 }, touch: true }));
 
 test('rê chuột lên ô thấy đủ số đồng và số cont chưa có giá', () => withPage({}, async page => {
   await page.locator('tbody tr', { hasText: 'Sầu riêng tươi' }).locator('td').nth(1).hover();

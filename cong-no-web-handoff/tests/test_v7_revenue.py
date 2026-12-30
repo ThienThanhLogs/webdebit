@@ -41,6 +41,18 @@ class RevenueApiTests(unittest.TestCase):
         self.assertEqual((body["rows"], body["books"]), (ROWS[:1], {"1": "FAKE A"}))
         self.assertEqual(revenue.handle_get("year=2024", NOW)["rows"], [])
 
+    def test_january_opens_the_year_just_finished(self):
+        self.write()
+        def opened(now, query=""):
+            body = revenue.handle_get(query, datetime.fromisoformat(now))
+            return body["year"], body["years"], len(body["rows"])
+        self.assertEqual(opened("2027-01-01T08:00:00+07:00"), ("2026", ["2025", "2026", "2027"], 1))
+        self.assertEqual(opened("2027-01-01T08:00:00+07:00", "year=2027"), ("2027", ["2025", "2026", "2027"], 0))
+        self.assertEqual(opened("2027-02-01T08:00:00+07:00")[0], "2027")
+        self.assertEqual(opened("2029-01-05T08:00:00+07:00")[0], "2029", "năm trước không có số thì mở năm nay")
+        # 23:30 giờ UTC ngày 31/12 đã là 1/1 ở Việt Nam.
+        self.assertEqual(opened("2026-12-31T23:30:00+00:00")[1][-1], "2027")
+
     def test_old_missing_or_broken_file_is_said(self):
         self.assertEqual({k: revenue.handle_get("", NOW)[k] for k in ("state", "rows", "books", "checked_at", "years")},
                          {"state": "none", "rows": [], "books": {}, "checked_at": None, "years": ["2026"]})

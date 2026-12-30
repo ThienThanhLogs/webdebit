@@ -25,13 +25,13 @@ test('hàng con cộng lại bằng hàng mẹ; chỉ một phần thì không c
   assert.deepEqual(view.lines.map(item => [item.label, cells(item), item.subs.map(sub => [sub.label, cells(sub)])]), [
     ['Chuối', [300000000, 150000000], []],
     ['Sầu riêng tươi', [90000000, 160000000], [['Đường biển', [90000000, 0]], ['Đường bộ', [0, 160000000]]]],
-    ['Thuế, phí, điều chỉnh', [0, -4000000], []]]);
+    ['Khoản không theo cont', [0, -4000000], []]]);
 });
 
 test('xếp theo khách: nhiều tiền đứng trước, tiền không gắn cont nằm trong khách đó', () => {
   const [first, second] = M.table(BODY, { by: 'khach' }).lines;
   assert.deepEqual([first.label, first.subs.map(sub => sub.label)], ['Mẫu An', ['Chuối', 'Sầu riêng tươi']]);
-  assert.deepEqual([second.label, cells(second), second.subs.map(sub => sub.label)], ['Mẫu Bình', [90000000, 96000000], ['Sầu riêng tươi', 'Thuế, phí, điều chỉnh']]);
+  assert.deepEqual([second.label, cells(second), second.subs.map(sub => sub.label)], ['Mẫu Bình', [90000000, 96000000], ['Sầu riêng tươi', 'Khoản không theo cont']]);
 });
 
 test('đếm cont thì không có hàng thuế, phí', () => {

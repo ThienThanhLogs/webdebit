@@ -16,15 +16,22 @@ Trang `/doanh-thu.html`, chỉ quản lý, chỉ xem. Một bảng × 12 tháng 
 | --- | --- | --- |
 | Hàng Tổng, Doanh thu cả năm | Phát sinh của mọi sổ trong tháng, gồm phụ phí và VAT, theo tháng nợ | `charges_vnd` từng tháng của `get_ledger` |
 | Ô của một loại hàng, đường, khách | Tiền của các chuyến thuộc loại đó: chuyến web lấy `amount_vnd`, dòng sổ gốc lấy `counted_vnd` + `vat_vnd` | `get_ledger` |
-| Thuế, phí, điều chỉnh | Hàng Tổng trừ tiền đã nằm ở các chuyến: dòng "VAT", "THUE", dòng trống số cont, điều chỉnh cả tháng. Có thể âm | phép trừ |
+| Khoản không theo cont | Hàng Tổng trừ tiền đã nằm ở các chuyến: dòng "VAT", "THUE", dòng trống số cont, điều chỉnh cả tháng. Có thể âm | phép trừ |
 | Số cont | Số chuyến; một chuyến là một cont. Dòng cùng số cont, cách nhau không quá 3 ngày (thiếu ngày thì cùng tháng nợ) mà chỉ một dòng khớp booking thì đếm một | dòng sổ đã ghép với booking (`v7_trip_source_match`) |
 | Loại hàng | Của booking đã ghép; booking không ghi thì mặt hàng của sổ; không có cả hai thì "Chưa ghi tên hàng" | `commodity`, `durian_type` của `snapshot.json`, `road.json`; `commodity` của sổ |
 | Sầu riêng chưa rõ loại | Sầu riêng mà booking không ghi FRESH hay FROZEN, hoặc không ghép được booking. Không đoán | như trên |
 | Đường | Biển hay bộ theo booking đã ghép; không ghép được thì theo sổ | `transport_mode` |
 | Cont chưa có giá | Chuyến web chưa có giá hoặc đang chờ kiểm; dòng sổ gốc trống đơn giá và tính 0. Đơn giá 0 đồng là đã có giá | `get_ledger` |
+| Tháng thiếu giá | Tháng có từ 10% số cont chưa có giá: đầu cột ghi "thiếu giá", nền vàng, không tô đậm nhạt. Ô có cont mà chưa cont nào có tiền ghi "chưa giá", không ghi "—". Đếm cont thì không có tháng thiếu | `doanh-thu-model.js` (`late`) |
 | Số liệu lúc | Giờ của lượt tính gần nhất | `checked_at` trong file |
 
 Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đúng Phát sinh. Tiền là số nguyên suốt đường đi, chỉ làm tròn khi hiện; rê chuột thấy đủ đồng.
+
+## Cách hiện
+
+- Hai dòng Tổng, Cont chưa có giá ghim ở mép dưới. Số cont chưa có giá của cả năm đứng cạnh Doanh thu cả năm.
+- Chưa chọn năm thì mở năm nay; trong tháng 1 mở năm vừa xong nếu có số (`v7_revenue.default_year`).
+- Điện thoại (tới 760px): cột Cả năm đứng ngay sau tên, tên xuống dòng thay vì bị cắt, chạm một lần thấy số đủ đồng, mở hàng thì bảng đứng yên.
 
 ## Đường đi của số
 
@@ -37,7 +44,7 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 ## Khác file Excel mẫu ở đâu
 
 - **Dòng ghi hai lần:** Excel bỏ cả tiền; web không đếm thêm cont nhưng vẫn cộng tiền, vì sổ của khách đang tính số đó. Muốn bớt thì sửa trong sổ, cả nợ và doanh thu cùng giảm.
-- **Dòng trống số cont, thuế, phí, điều chỉnh tay:** Excel để ở tờ "Không tính"; web để ở hàng "Thuế, phí, điều chỉnh". Cộng tờ "Không tính" vào Excel thì ra Phát sinh.
+- **Dòng trống số cont, thuế, phí, điều chỉnh tay:** Excel để ở tờ "Không tính"; web để ở hàng "Khoản không theo cont". Cộng tờ "Không tính" vào Excel thì ra Phát sinh.
 - **Đường sắt:** máy không đọc tab booking đường sắt nên các chuyến này hiện theo đường của sổ. Chỉ vài cont cả năm.
 - **Giờ chụp:** Excel là số lúc xuất file; web đổi theo sổ mỗi giờ, nhất là tháng đang nhập giá.
 
@@ -54,7 +61,7 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 
 - [x] `tests/test_v7_revenue_report.py`: tổng bằng Phát sinh ở mọi ca; ghi hai lần, chưa giá, giá 0, sầu tươi/đông/chưa rõ, tháng nợ khác ngày chuyến, lỗi thì giữ file cũ.
 - [x] `tests/test_v7_revenue.py`, `tests/test_v7_ledger_api.py`: lọc năm, năm sai, file thiếu/cũ/hỏng, người dùng thường bị từ chối.
-- [x] `test-doanh-thu-model.js`, `test-doanh-thu-browser.js`: ba cách xếp cùng một tổng, bàn phím, đổi năm, mất mạng, 1280/1265/800/390px.
+- [x] `test-doanh-thu-model.js`, `test-doanh-thu-browser.js`: ba cách xếp cùng một tổng, bàn phím, đổi năm, mất mạng, tháng thiếu giá, dòng Tổng ghim, chạm trên điện thoại, 1280/1265/800/390px.
 - [x] Đối chiếu từng tháng với file Excel trên dữ liệu thật (30/12/2026, chỉ đọc, mã mới chỉ chạy trong bộ nhớ): xem mục dưới.
 - [ ] Sau triển khai: kiểm chuyến bộ đã tách sầu riêng tươi, đông lạnh. Bản chụp `road.json` hiện chưa có tên hàng nên phần này mới kiểm bằng test.
 - [ ] Người dùng xem bản chạy và đồng ý.
