@@ -37,6 +37,7 @@ SOURCE_KIND_SEA = "BIỂN"
 ROAD_RANGE = "CONT_BO!A1:Z20000"
 ROAD_COLUMNS = {"container": "SỐ CONT", "plate": "SỐ XE", "owner": "CHỦ HÀNG", "gate": "CỬA KHẨU", "warehouse": "KHO",
                 "shipper": "SHIPPER", "packed": "NGÀY ĐÓNG HÀNG", "departed": "NGÀY KHỞI HÀNH"}
+ROAD_PRODUCT = "TEN HANG"   # không bắt buộc: thiếu cột thì chuyến bộ không có loại hàng (DOANH-THU-01)
 ROAD_BLANK = {"", "/", "-"}   # CONT_BO ghi "/" cho ô không có (đo 3/11/2026: KHO là "/" ở 189/206 chuyến từ tháng 10)
 HEADERS = ("Số container", "Hãng tàu", "Ngày chuyến", "Nơi đi", "Nơi đến")
 BOOKING_HEADERS = ("Số cont", "Chủ hàng (chuẩn)", "Ngày đóng", "Booking", "Tab nguồn", "Dòng nguồn", "Chủ hàng (gốc)", "Shipper", "Hãng tàu", "Kho", "Cảng đến")
@@ -236,6 +237,7 @@ def parse_road_values(values: list[list[Any]], struck: Collection[int] = ()) -> 
     if any(name not in header for name in ROAD_COLUMNS.values()):
         raise ValueError("CONT_BO header mismatch")
     index = {field: header.index(name) for field, name in ROAD_COLUMNS.items()}
+    product = header.index(ROAD_PRODUCT) if ROAD_PRODUCT in header else None
     rows: list[dict[str, Any]] = []
     for row_number, raw in enumerate(values[1:], start=2):
         cell = {field: raw[i] if i < len(raw) else "" for field, i in index.items()}
@@ -253,6 +255,7 @@ def parse_road_values(values: list[list[Any]], struck: Collection[int] = ()) -> 
             "warehouse": _road_text(cell["warehouse"]),
             "shipper": _road_text(cell["shipper"]),
             "owner": _road_text(cell["owner"]),
+            **({"product_name": _road_text(raw[product]) if product < len(raw) else ""} if product is not None else {}),
         }
         item["status"] = (CANCELLED if row_number in struck
                           else "READY" if all(item[k] for k in ("container", "event_date", "plate", "gate")) else "INVALID")

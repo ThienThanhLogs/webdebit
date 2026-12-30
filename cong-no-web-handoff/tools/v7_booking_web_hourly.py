@@ -7,7 +7,7 @@ booking của `sheet-sync.env`:
     v7_booking_web_hourly.py [--output /var/lib/webdebit-sheet-sync/booking-web.json]
 
 Chỉ đọc DB (sổ mọi khách) và hai bản chụp booking (`snapshot.json` biển, `road.json` bộ); ghi `booking-web.json` và
-`booking-report-web.json` (mode 600). Không nạp mã đọc Sheet sổ nợ: loader sổ gốc, runner giá (đợt 1 của
+`booking-report-web.json`, `doanh-thu.json` (mode 600). Không nạp mã đọc Sheet sổ nợ: loader sổ gốc, runner giá (đợt 1 của
 specs/go-ma-theo-sheet-so-no.md, test giữ; lượt đối soát cũ `v7_reconcile_auto.py` gỡ ở đợt 2). Stdout chỉ có số đếm.
 Biến `WEBDEBIT_BOOKING_CHECK=off` tắt nhanh không cần release mới.
 """
@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import v7_booking_check as booking_check
+from v7_revenue_report import ledger_money
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 from v7_book_match import targets
@@ -31,11 +32,12 @@ ACTOR = "doi-soat-tu-dong"   # chỉ đọc; cùng tên người đọc với l�
 
 
 def read_books(db) -> list[dict]:
-    """Sổ mọi khách kèm chuyến (`targets` của `get_ledger`), dạng `booking_check.web_rows` cần. Chỉ đọc."""
+    """Sổ mọi khách kèm chuyến (`targets` của `get_ledger`), dạng `booking_check.web_rows` cần, và tiền cho Doanh thu. Chỉ đọc."""
     books = []
     for row in db.run("list_customers", {}, ACTOR).get("customers", []):
         ledger = db.run("get_ledger", {"customer_id": row["id"]}, ACTOR)
-        books.append({"id": row["id"], "name": row["name"], "transport_mode": row.get("transport_mode"), "trips": targets(ledger)})
+        books.append({"id": row["id"], "name": row["name"], "transport_mode": row.get("transport_mode"), "commodity": row.get("commodity"),
+                      "trips": targets(ledger), "money": ledger_money(ledger)})
     return books
 
 

@@ -33,7 +33,8 @@ class Db:
         if function == "get_ledger":
             return {"customer_id": payload["customer_id"], "legacy_rows": [], "trips": [
                 {"id": 3, "status": "confirmed", "container": f"FAKU000000{payload['customer_id']}", "event_date": "2026-11-03",
-                 "month": "2026-11-01", "unit_price_vnd": None, "other_fee_vnd": None}]}
+                 "month": "2026-11-01", "unit_price_vnd": None, "other_fee_vnd": None}],
+                "months": [{"month": "2026-11-01", "charges_vnd": "7"}]}
         self.writes.append((function, payload, actor))
         raise AssertionError("lượt so booking không được ghi DB")
 
@@ -67,6 +68,8 @@ class HourlyEntryTests(unittest.TestCase):
         self.assertEqual((code, printed["mode"], printed["ok"], db.writes, seen["output"]), (0, "booking-only", True, [], output))
         self.assertEqual([(b["id"], b["transport_mode"], [t["container"] for t in b["trips"]]) for b in seen["books"]],
                          [(1, "CANG", ["FAKU0000001"]), (2, None, ["FAKU0000002"])])
+        self.assertEqual(seen["books"][0]["money"], {"lines": {"trip:3": {"amount": 0, "unpriced": True}}, "charges": {"2026-11": 7}},
+                         "tiền cho Doanh thu (DOANH-THU-01) lấy từ cùng lượt đọc sổ")
         self.assertNotIn("FAKE BOOK", json.dumps(printed))
 
     def test_switched_off_reads_nothing(self):
