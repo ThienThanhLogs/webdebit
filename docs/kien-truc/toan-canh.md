@@ -66,7 +66,7 @@ Không có bên ngoài nào ghi thẳng vào sổ. Sheet, giấy và tin nhắn 
 
 ## Các phần chạy trên máy chủ và PC
 
-**Đường dữ liệu vào sổ.** Mỗi nguồn thành file trước; chỉ ba chỗ ghi được vào DB.
+**Đường dữ liệu vào sổ.** Mỗi nguồn thành file trước. Có ba đường ghi vào DB: người bấm và máy ghi sổ, cùng qua API, và `insurance_post`.
 
 ```mermaid
 flowchart LR
