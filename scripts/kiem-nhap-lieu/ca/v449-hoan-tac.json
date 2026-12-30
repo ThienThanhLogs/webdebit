@@ -1,0 +1,111 @@
+{
+ "the": "v449",
+ "ten": "Bấm Hoàn tác chuyển tháng mà sổ vừa đổi: câu báo chưa làm biến mất khi một giá khác lưu xong, ngày vẫn ở tháng mới",
+ "nguon": {
+  "ci": "Nhập liệu đêm, run 52556069403, job 162610713429",
+  "nhanh": "7319fc3fc465ffab9d5ea025eced1e3abe46945e",
+  "banMa": "ea6c8fe45dd5bfca01c720f40191ba2c0aefd675",
+  "hat": 5034,
+  "chuoiDayDu": "v445-hoan-tac-hai-lan.json"
+ },
+ "mong": [
+  {
+   "loai": "SO-CU-BAO-MAT",
+   "o": "16:ngay",
+   "so": "2026-09-20"
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": 5034,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-20",
+    "tra": "chuyen"
+   },
+   {
+    "ma": 1,
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "ma": 2,
+    "lam": "hoan-tac",
+    "thu": 0
+   },
+   {
+    "ma": 3,
+    "lam": "chen",
+    "truoc": 15
+   },
+   {
+    "ma": 6,
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "ma": 7,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "13:gia",
+      "phim": "Enter"
+     }
+    ]
+   }
+  ]
+ }
+}

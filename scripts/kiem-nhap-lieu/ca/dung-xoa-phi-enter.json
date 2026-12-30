@@ -1,0 +1,67 @@
+{
+ "the": null,
+ "ten": "Xóa trắng ô phụ phí rồi Enter: khoản phí mất khỏi sổ, hoặc màn hỏi lại chứ không im",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "xoa",
+    "o": "11:phi",
+    "phim": "Enter"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

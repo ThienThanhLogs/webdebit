@@ -1,0 +1,333 @@
+{
+ "the": "v449",
+ "ten": "Bấm Hoàn tác chuyển tháng mà người khác vừa sửa sổ: câu báo chưa làm biến mất khi một giá khác lưu xong, ngày vẫn ở tháng mới",
+ "nguon": {
+  "ci": "Nhập liệu đêm, run 52658312449, job 162960056220",
+  "nhanh": "afe002e9c120c8520dea79e0ab1cc433e16911ce",
+  "banMa": "11b1121b1d62cc68f25fcdee158a2bf3bccd17df",
+  "hat": 7075
+ },
+ "mong": [
+  {
+   "loai": "SO-CU-BAO-MAT",
+   "o": "16:ngay",
+   "so": "2026-09-20"
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": 7075,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-20",
+    "tra": "chuyen"
+   },
+   {
+    "ma": 1,
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "ma": 3,
+    "lam": "hoan-tac",
+    "thu": 0
+   },
+   {
+    "ma": 4,
+    "lam": "luot",
+    "tu": "14:gia",
+    "viec": [
+     {
+      "so": "41030000",
+      "o": "14:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "12:phi",
+      "so": "61040000"
+     }
+    ]
+   },
+   {
+    "ma": 5,
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41060000",
+      "o": "12:gia",
+      "phim": "Enter"
+     }
+    ]
+   }
+  ]
+ },
+ "chuaBaseline": {
+  "vi": "Chuỗi đầy đủ trên CI phát lại không y hệt khi máy bận: 3 trong 72 lượt, lệnh đọc sổ và lệnh ghi giá gửi gần như cùng lúc nên đổi chỗ trong nhật ký. Hai lỗi dưới đây có ở mọi lượt. Bộ kiểm đã sửa cách đánh số lệnh sau đó và chuỗi này lặp lại 18/18 lượt, nhưng chưa ai xét lại để nhận làm baseline: chỉ là bằng chứng, không bài thử nào dựa vào.",
+  "gap": [
+   {
+    "loai": "SO-CU-BAO-MAT",
+    "o": "16:ngay",
+    "so": "2026-09-20"
+   },
+   {
+    "loai": "MAT-IM",
+    "o": "16:phi",
+    "so": "311000"
+   }
+  ],
+  "chuoi": {
+   "phien": 1,
+   "hat": 7075,
+   "mau": {
+    "cot": "rieng",
+    "chuyen": [
+     {
+      "id": 11,
+      "ngay": "2026-09-15",
+      "gia": "50000000",
+      "phi": [
+       "250000"
+      ]
+     },
+     {
+      "id": 12,
+      "ngay": "2026-09-16",
+      "gia": "50000000",
+      "phi": [
+       "250000"
+      ]
+     },
+     {
+      "id": 13,
+      "ngay": "2026-09-17",
+      "gia": "50000000",
+      "phi": []
+     },
+     {
+      "id": 14,
+      "ngay": "2026-09-18",
+      "gia": "50000000",
+      "phi": []
+     },
+     {
+      "id": 15,
+      "ngay": "2026-09-19",
+      "gia": "50000000",
+      "phi": []
+     },
+     {
+      "id": 16,
+      "ngay": "2026-09-20",
+      "gia": "50000000",
+      "phi": []
+     }
+    ]
+   },
+   "nhip": 120,
+   "buoc": [
+    {
+     "ma": 0,
+     "lam": "doi-ngay",
+     "dong": 16,
+     "ngay": "2026-08-20",
+     "tra": "chuyen"
+    },
+    {
+     "ma": 1,
+     "lam": "mang",
+     "viec": "het",
+     "thu": 0
+    },
+    {
+     "ma": 2,
+     "lam": "luot",
+     "tu": "12:gia",
+     "viec": [
+      {
+       "so": "41010000",
+       "o": "12:gia",
+       "phim": null
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      }
+     ]
+    },
+    {
+     "ma": 3,
+     "lam": "hoan-tac",
+     "thu": 0
+    },
+    {
+     "ma": 4,
+     "lam": "luot",
+     "tu": "13:gia",
+     "viec": [
+      {
+       "so": "41020000",
+       "o": "13:gia",
+       "phim": "Enter"
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      },
+      {
+       "so": "41030000",
+       "o": "14:gia",
+       "phim": "Enter"
+      },
+      {
+       "lam": "nguoi-khac",
+       "o": "12:phi",
+       "so": "61040000"
+      },
+      {
+       "lam": "tin"
+      },
+      {
+       "so": "41050000",
+       "o": "15:gia",
+       "phim": "Enter"
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      }
+     ]
+    },
+    {
+     "ma": 5,
+     "lam": "luot",
+     "tu": "12:gia",
+     "viec": [
+      {
+       "so": "41060000",
+       "o": "12:gia",
+       "phim": "Enter"
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      },
+      {
+       "so": "41070000",
+       "o": "13:gia",
+       "phim": "Enter"
+      },
+      {
+       "so": "41080000",
+       "o": "14:gia",
+       "phim": null
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      }
+     ]
+    },
+    {
+     "ma": 6,
+     "lam": "luot",
+     "tu": "14:phi",
+     "viec": [
+      {
+       "so": "309000",
+       "o": "14:phi",
+       "phim": "Enter"
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      },
+      {
+       "so": "310000",
+       "o": "15:phi",
+       "phim": "Enter"
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      },
+      {
+       "so": "311000",
+       "o": "16:phi",
+       "phim": null
+      },
+      {
+       "lam": "mang",
+       "viec": "xong",
+       "thu": 0
+      }
+     ]
+    },
+    {
+     "ma": 7,
+     "lam": "mang",
+     "viec": "xong",
+     "thu": 0
+    }
+   ]
+  }
+ }
+}
