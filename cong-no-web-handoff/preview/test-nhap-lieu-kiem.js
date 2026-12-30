@@ -114,6 +114,9 @@ const GIAY = [
   ["ô Khác: hai lần gõ riêng thì cả hai phải có mặt", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "410000"); g.dinhGo(A, "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["số trong sổ mất, không ai bảo xóa", ["XOA-LA"], { lam: (g) => g.trangGhi(A, ["1000"], []), so: { [A]: [] } }],
   ["người dùng bảo xóa thì được", [], { lam: (g) => { g.dinhXoa(A); g.trangGhi(A, ["1000"], []); }, so: { [A]: [] } }],
+  ["xóa trắng làm mất số người khác vừa ghi mà chưa ai thấy", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["xóa trắng rồi rời ô, trang vẫn xóa số người khác vừa ghi", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, [], ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["đã thấy số người khác rồi mới xóa thì được", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhXoa(A, ["61000000"]); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
   ["đã lưu mà màn nói chưa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Chưa lưu 41.010.000" }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],
@@ -247,7 +250,9 @@ test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại,
   const hat = SEED_CO_DINH.map((x) => x.hat);
   assert.ok(hat.length >= 10);
   assert.equal(new Set([...hat, ...HAT_XANH]).size, hat.length + HAT_XANH.length, "seed không lặp");
+  const the = new Set(docCa().map((c) => c.the));
   for (const { hat: h, mong } of SEED_CO_DINH) {
+    assert.ok(mong.every((m) => the.has(m.the)), `hạt ${h}: thẻ không có trong ca/`);
     assert.ok(Number.isInteger(h) && mong.length, `hạt ${h}: chạy đúng hết thì để ở HAT_XANH`);
     for (const m of mong) assert.ok(m.the && m.loai in LUAT && /^\d+:[a-z]+$/.test(m.o) && m.so, `hạt ${h}: ${JSON.stringify(m)}`);
   }
@@ -261,7 +266,15 @@ test("workflow: PR không tìm bằng seed mới, lượt đêm và chạy tay t
   assert.doesNotMatch(voi("dot-bien.js"), /\n {8}if:/);
   assert.match(yml, /\n {2}schedule:\n/);
   assert.match(yml, /\n {2}workflow_dispatch:\n/);
-  assert.match(yml, /\n {6}HAT: \$\{\{ inputs\.seed \|\| github\.run_number \}\}\n/);
+  // Lệnh phải đúng nguyên dòng: thêm "|| true", ghi cứng seed hay bỏ --ra đều làm mất ý nghĩa của lượt tìm mà job vẫn xanh.
+  const dong = (chu) => assert.ok(yml.split("\n").includes(chu), chu.trim());
+  dong("      HAT: ${{ inputs.seed != 0 && inputs.seed || github.run_number }}");
+  dong("      PHUT: ${{ inputs.minutes || 15 }}");
+  dong("    - cron: '10 20 * * *'   # 03:10 giờ Việt Nam, sau Flaky nightly");
+  dong("        run: node scripts/kiem-nhap-lieu/dot-bien.js");
+  dong('        run: node scripts/kiem-nhap-lieu/chay.js --phut "$PHUT" --hat "$HAT" --ra "$RUNNER_TEMP/loi-moi" --json "$RUNNER_TEMP/loi-moi/tong-ket.json"');
+  dong("          path: ${{ runner.temp }}/loi-moi");
+  assert.doesNotMatch(yml, /\n {4}if:/, "job không có điều kiện riêng");
   assert.doesNotMatch(yml, /continue-on-error/);
   // Tìm xong còn rút gọn tối đa 10 phút; chạm hạn của bước thì mất tổng kết.
   const phut = /\n {8}options: \[(.+)\]\n/.exec(yml)[1].split(",").map((x) => Number(x.replaceAll("'", "")));
@@ -278,6 +291,16 @@ test("lỗi chỉ thuộc thẻ cũ khi bỏ đúng thao tác của thẻ đó t
   assert.equal(await vungCua(chuoi, loi, ds, async () => xong([loi])), undefined, "bỏ chen mà lỗi vẫn còn: lỗi khác");
   assert.equal(await vungCua(chuoi, { loai: "MAT-IM", o: "13:gia" }, ds, canChen), undefined, "khác loại");
   assert.equal(await vungCua(chuoi, { loai: "SAI-O", o: "13:phi" }, ds, canChen), undefined, "khác cột");
+});
+
+test("v405 là lỗi của việc chuyển tháng: chọn Giữ ngày cũ thì không nhận", async () => {
+  const ds = docCa().filter((c) => c.the === "v405"), het = async () => ({ trangThai: "xong", loi: [] });
+  assert.equal(ds.length, 2);
+  for (const ca of ds) {
+    const loi = ca.mong[0], giu = { ...ca.chuoi, buoc: ca.chuoi.buoc.map((b) => (b.lam === "doi-ngay" ? { ...b, tra: "giu" } : b)) };
+    assert.equal((await vungCua(ca.chuoi, loi, [ca], het))?.ca.the, "v405");
+    assert.equal(await vungCua(giu, loi, [ca], het), undefined);
+  }
 });
 
 test("bỏ thao tác của thẻ cũ mà số vẫn mất, chỉ khác là hết câu báo, thì chưa phải là hết lỗi", async () => {
@@ -396,7 +419,7 @@ test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab bỏ theo, v
   assert.equal(boThu(chuoi, "mat-sau").buoc[0].viec[1].viec, "xong");
   assert.deepEqual(boThu(chuoi, "tin").buoc.length, 1);
   const doi = (dong, ngay) => ({ lam: "doi-ngay", dong, ngay, tra: "chuyen" }), hai = { mau: { cot: "rieng" }, buoc: [doi(16, "2026-08-21"), doi(15, "2026-08-22"), doi(16, "2026-08-23")] };
-  assert.deepEqual(dauHieu(hai, { loai: "MAT-IM" }).co, ["doi-ngay", "doi-ngay-lai"]);
+  assert.deepEqual(dauHieu(hai, { loai: "MAT-IM" }).co, ["chuyen-thang", "doi-ngay", "doi-ngay-lai"]);
   assert.deepEqual(boThu(hai, "doi-ngay-lai").buoc, [doi(15, "2026-08-22"), doi(16, "2026-08-23")]);
 });
 

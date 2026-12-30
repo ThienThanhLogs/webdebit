@@ -1,0 +1,85 @@
+{
+ "the": null,
+ "ten": "Lệnh xóa phụ phí đang chờ tới lượt thì người khác sửa đúng ô đó: không được xóa mất số họ vừa ghi",
+ "mong": [],
+ "vung": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "dan",
+    "tu": "11:gia",
+    "so": [
+     "41010000"
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "ghi",
+    "thu": 0
+   },
+   {
+    "lam": "xoa",
+    "o": "12:phi",
+    "phim": "Enter"
+   },
+   {
+    "lam": "nguoi-khac",
+    "o": "12:phi",
+    "so": "61030000"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}

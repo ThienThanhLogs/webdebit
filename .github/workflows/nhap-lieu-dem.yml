@@ -42,7 +42,8 @@ jobs:
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
       PHUT: ${{ inputs.minutes || 15 }}
-      HAT: ${{ inputs.seed || github.run_number }}
+      # Chạy tay thì ô số tới đây là chữ: '0' vẫn tính là có, nên phải so với 0. Lượt đêm không có ô này.
+      HAT: ${{ inputs.seed != 0 && inputs.seed || github.run_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

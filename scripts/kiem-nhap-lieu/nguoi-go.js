@@ -53,7 +53,7 @@ function dungSo(mau) {
         const goi = window.fetch;
         let thu = 0;
         // Đánh số lúc trang GỬI, không lúc tới nơi: hai lệnh gửi gần như cùng lúc có khi tới đảo nhau, "trả lệnh thứ hai" thành trả nhầm lệnh.
-        window.fetch = (url, tuy) => { const dau = new Headers(tuy?.headers); dau.set("x-thu-tu", String(thu += 1)); return dem(goi.call(window, url, { ...tuy, headers: dau })); };
+        window.fetch = (url, tuy) => { const dau = new Headers(tuy?.headers ?? (url instanceof Request ? url.headers : undefined)); dau.set("x-thu-tu", String(thu += 1)); return dem(goi.call(window, url, { ...tuy, headers: dau })); };
         for (const ten of ["json", "text", "blob"]) { const doc = Response.prototype[ten]; Response.prototype[ten] = function docHet() { return dem(doc.call(this)); }; }
       });
     };
@@ -125,6 +125,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   async function lang() {
     const han = Date.now() + 15_000;
     for (let yen = 0; yen < 2;) {
+      if (cho.some((x) => !Number.isInteger(x.thu))) throw new Error("có lệnh trang không gửi qua fetch nên không biết thứ tự");
       yen = await vong() === cho.length ? yen + 1 : 0;
       if (Date.now() > han) throw new Error(`trang không yên: đang giữ ${cho.length} lệnh, trang còn ${await vong()}`);
     }
@@ -247,7 +248,8 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     async xoa({ o, phim: chot = null }) {
       const thay = await bamO(o);
       if (!thay) return;
-      giay.dinhXoa(o, chot ? thay.get(o)?.hien ?? [] : []);
+      const hien = thay.get(o)?.hien ?? [];
+      giay.dinhXoa(o, chot ? hien : [], hien);
       await phim("Control+A");
       await phim("Delete");
       if (chot) await phim(chot);

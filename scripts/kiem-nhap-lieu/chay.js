@@ -59,13 +59,13 @@ async function tim() {
   // Rút gọn được thêm từng ấy phút sau khi hết giờ tìm, để cả lượt vẫn xong trong hạn của job và còn lưu được kết quả.
   const hanRut = batDau + (phut || 60) * 60_000 + 10 * 60_000;
   let chay = 0, hut = 0, chuoiHut = 0, coBao = 0, daGhi = 0, chayLaiMoiXong = 0;
-  const unknown = [], phu = { viec: {}, soDinh: 0, soGo: 0 };
+  const unknown = [], canXem = [], phu = { viec: {}, soDinh: 0, soGo: 0 };
   const luu = (ten, noiDung) => {
     if (!ra) return;
     fs.mkdirSync(ra, { recursive: true });
     fs.writeFileSync(path.join(ra, `${ten.replace(/[^\w-]+/g, "_")}.json`), `${JSON.stringify(noiDung, null, 1)}\n`);
   };
-  const tongKet = () => ({ banMa: banMa(), may: MAY, hatDau: hat * 1000, chay, giay: giay(batDau), hut, chuoiHut, coBao, daGhi, chayLaiMoiXong, phu, unknown, hong, gap: [...gap] });
+  const tongKet = () => ({ banMa: banMa(), may: MAY, hatDau: hat * 1000, chay, giay: giay(batDau), hut, chuoiHut, coBao, daGhi, chayLaiMoiXong, phu, unknown, canXem, hong, gap: [...gap] });
   // Bộ kiểm hỏng giữa chừng thì thử lại một lần: máy nghẽn thì lần sau chạy hết, còn hỏng lần nữa là hỏng thật.
   const choiChac = async (c) => { const k = await choi(c, { goc }); if (!k.hong) return k; const lai = await choi(c, { goc }); if (!lai.hong) chayLaiMoiXong += 1; return lai; };
   try {
@@ -80,7 +80,7 @@ async function tim() {
       doPhu(phu, chuoi, kq);
       const chuaRo = [];
       const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) { const x = doiChieu(await choiChac(c), kq); nho.set(k, x); if (x.trangThai !== "xong") { unknown.push({ hat: chuoi.hat, vi: x.vi }); chuaRo.push({ vi: x.vi, chuoi: c }); } } return nho.get(k); };
-      for (const { loi, the } of await xepLoai(chuoi, kq.loi, daCo, loiCua)) {
+      for (const { loi, the, chuaRo: goc1 } of await xepLoai(chuoi, kq.loi, daCo, loiCua)) {
         const dem = (dau, them) => { const m = gap.get(dau); if (m) { m.lan += 1; if (m.cacHat.length < 50) m.cacHat.push(chuoi.hat); return false; } gap.set(dau, { lan: 1, cacHat: [chuoi.hat], ...them }); return true; };
         const dauCu = (t) => `${t} ${loi.loai} ${loi.o?.split(":")[1] ?? "-"}`;
         if (the) { dem(dauCu(the), { the, hat: chuoi.hat, loi }); continue; }
@@ -92,7 +92,15 @@ async function tim() {
         const cuoi = await choiChac(nhoLai.chuoi), dung = cuoi.loi.find((x) => cungLoi(x, loi));
         const xepSau = dung && (await xepLoai(nhoLai.chuoi, cuoi.loi, daCo, loiCua)).find((x) => cungKieu(x.loi, loi)), theSau = xepSau?.the;
         const bo = () => { if (ra) fs.rmSync(path.join(ra, `${tam.replace(/[^\w-]+/g, "_")}.json`), { force: true }); };
-        if (theSau) { dem(dauCu(theSau), { the: theSau, hat: chuoi.hat, loi }); bo(); continue; }
+        // Chuỗi ngắn thuộc thẻ cũ mà chuỗi đầy đủ thì không: có thể là hai nguyên nhân chồng nhau, một trong hai chưa ai biết, và rút gọn đã bỏ nó đi.
+        // Không đỏ vì thường là hai thẻ cũ, nhưng phải để lại cả hai chuỗi và nói ra.
+        if (theSau) {
+          canXem.push({ hat: chuoi.hat, loai: loi.loai, o: loi.o, theSau, vi: goc1 ? "chuỗi đầy đủ chưa kết luận được" : "chuỗi đầy đủ không thuộc thẻ nào" });
+          luu(`can-xem_${chuoi.hat}_${loi.loai}_${loi.o ?? ""}`, { ...goc0, the: theSau, ...canXem.at(-1), mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: kq.vet, chuoi: nhoLai.chuoi });
+          dem(dauCu(theSau), { the: theSau, hat: chuoi.hat, loi });
+          bo();
+          continue;
+        }
         const dau = `${chuDau(dauHieu(nhoLai.chuoi, loi))}${dung ? "" : " | không ổn định"}${xepSau?.chuaRo ? " | chưa biết mới hay cũ" : ""}`;
         const laDau = dem(dau, { the: null, hat: chuoi.hat, loi: dung ?? loi, chuoi: nhoLai.chuoi, banGoc: chuoi });
         if (dung) { luu(laDau ? dau : `${dau}_${chuoi.hat}`, { ...goc0, rutGon: nhoLai.het ? "tới cùng" : "dừng giữa chừng", mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: nhoLai.chuoi }); bo(); }
@@ -111,7 +119,8 @@ async function tim() {
     `Lỗi mới: ${moi.map(([d, m]) => `${d} × ${m.lan}, hạt ${m.hat}`).join("; ") || "không"}.`,
     `Lỗi đã biết gặp lại: ${cu.map(([d, m]) => `${d} × ${m.lan}`).join("; ") || "không gặp"}.`,
     `Bộ kiểm hỏng: ${[...hong.map((x) => `hạt ${x.hat}: ${x.cau}`), ...(mu ? [mu] : [])].join("; ") || "không"}${chayLaiMoiXong ? `; ${chayLaiMoiXong} lượt phải chạy lại mới xong` : ""}.`,
-    `Lượt đối chiếu unknown (không được tính là hết lỗi): ${unknown.length}${unknown.length ? `, ví dụ hạt ${unknown[0].hat}: ${unknown[0].vi}` : ""}.`];
+    `Lượt đối chiếu unknown (không được tính là hết lỗi): ${unknown.length}${unknown.length ? `, ví dụ hạt ${unknown[0].hat}: ${unknown[0].vi}` : ""}.`,
+    `Cần xem (rút gọn rồi mới vào thẻ cũ, có thể còn nguyên nhân khác): ${canXem.map((x) => `hạt ${x.hat} ${x.loai} ${x.o} → ${x.theSau}, ${x.vi}`).join("; ") || "không"}.`];
   console.log(`\n${dong.join("\n")}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     const chiTiet = moi.map(([d, m]) => `\n#### Lỗi mới: ${d}\n\n${m.loi.ke}\n\n\`\`\`text\n${keBuoc(m.chuoi).join("\n")}\n\`\`\`\n\nBản mã ${banMa()}, hạt ${m.cacHat.join(", ")}. Tải artifact rồi chạy \`node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 3\`.\n`);

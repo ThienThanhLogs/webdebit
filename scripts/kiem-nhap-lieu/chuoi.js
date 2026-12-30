@@ -162,6 +162,7 @@ async function rutGon(chuoi, conLoi, { tran = 400, han = Infinity } = {}) {
 function boThu(chuoi, thu) {
   // Đổi ngày cùng một chuyến nhiều lần: chỉ giữ lần sau cùng.
   if (thu === "doi-ngay-lai") return { ...chuoi, buoc: chuoi.buoc.filter((b, i) => b.lam !== "doi-ngay" || !chuoi.buoc.slice(i + 1).some((x) => x.lam === "doi-ngay" && x.dong === b.dong)) };
+  if (thu === "chuyen-thang") return { ...chuoi, buoc: chuoi.buoc.filter((b) => b.lam !== "doi-ngay" || b.tra !== "chuyen") };
   const bo = (b) => {
     if (b.lam === "mang" && b.viec === thu) return [{ ...b, viec: "xong" }];
     if (b.lam === thu) return [];
@@ -188,6 +189,7 @@ const viecCon = (chuoi) => chuoi.buoc.flatMap((b) => (b.lam === "luot" ? [b, ...
 function dauHieu(chuoi, loi) {
   const co = new Set(), doiNgay = chuoi.buoc.filter((b) => b.lam === "doi-ngay").map((b) => b.dong);
   if (new Set(doiNgay).size < doiNgay.length) co.add("doi-ngay-lai");
+  if (chuoi.buoc.some((b) => b.lam === "doi-ngay" && b.tra === "chuyen")) co.add("chuyen-thang");
   for (const v of viecCon(chuoi)) {
     if (v.lam === "luot") {
       const so = v.viec.filter((x) => x.so && !x.lam);

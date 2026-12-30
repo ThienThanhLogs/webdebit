@@ -46,7 +46,7 @@ const cotCuaTen = (t) => (/^đơn giá/i.test(t) ? "gia" : /(?:^|\s)ngày\s/i.te
 
 function toGiay() {
   const go = []; // { so, o, thay, luc }: số người dùng định đưa vào ô `o`, lúc nhìn màn ô đó đang là `thay`
-  const xoa = []; // { o, luc }: người dùng bảo xóa ô
+  const xoa = []; // { o, thay, luc }: người dùng bảo xóa ô, lúc nhìn màn ô đó đang là `thay`
   const nguoiKhac = []; // { so, o, luc }
   const vao = []; // { so, o, luc }: số vào sổ do lệnh của trang
   const noiRa = []; // { cau, truoc, luc }: câu vừa hiện ra, và các câu đang hiện ngay trước đó
@@ -78,7 +78,7 @@ function toGiay() {
       dangNoi = [...nay];
     },
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
-    dinhXoa(o, chac = []) { xoa.push({ o, chac, luc: ++luc }); },
+    dinhXoa(o, chac = [], thay = chac) { xoa.push({ o, chac, thay, luc: ++luc }); },
     nguoiKhacGhi(o, so) { nguoiKhac.push({ so, o, luc: ++luc }); },
 
     // Một lệnh của trang vừa làm ô `o` trong sổ đổi từ `truoc` sang `sau`.
@@ -96,12 +96,13 @@ function toGiay() {
         else if (vao.filter((x) => x.so === so && x.o === o).length >= go.filter((x) => x.so === so && x.o === o).length) them("GHI-HAI-LAN", o, `${so} ghi vào ${o} nhiều hơn số lần người dùng yêu cầu`, so);
         vao.push({ so, o, luc });
       }
-      const daBaoXoa = xoa.some((x) => x.o === o);
-      if (mat.length && !moi.length && !daBaoXoa) them("XOA-LA", o, `${o} mất ${mat.join(", ")}, không ai bảo xóa`, mat[0]);
+      const lenhXoa = moi.length ? null : xoa.findLast((x) => x.o === o);
+      if (mat.length && !moi.length && !lenhXoa) them("XOA-LA", o, `${o} mất ${mat.join(", ")}, không ai bảo xóa`, mat[0]);
+      nguon ??= lenhXoa; // xóa trắng cũng là đè: số người khác vừa ghi mà người xóa chưa thấy thì không được mất
       if (!nguon) return;
       for (const so of mat) {
         const ho = nguoiKhac.findLast((x) => x.so === so && x.o === o);
-        if (ho && !nguon.thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so} đè ${so} của người khác; lúc gõ màn còn hiện ${nguon.thay.join(", ") || "trống"}`, nguon.so);
+        if (ho && !nguon.thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so ?? "lệnh xóa"} đè ${so} của người khác; lúc đó màn còn hiện ${nguon.thay.join(", ") || "trống"}`, nguon.so ?? so);
       }
     },
 

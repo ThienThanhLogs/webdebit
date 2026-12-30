@@ -56,6 +56,8 @@ const LOI_CAI = [
     tim: "if (keyEvent.key === 'Escape') { state = 'done'; editable.innerHTML = original; editable.focus(); return; }", thay: "if (keyEvent.key === 'Escape') { commit({ leaving: true, down: false }); editable.focus(); return; }" },
   { ten: "gui-de", nhom: "đè số người khác", loai: ["DE-NGUOI-KHAC"], file: "so-khach-v7-api.js", ke: "ô đang chờ tới lượt không còn được so với sổ mới trước khi gửi",
     tim: "const unchanged = ({ intent, seen, behind }) => {", thay: "const unchanged = ({ intent, seen, behind }) => { return true;" },
+  { ten: "xoa-de", nhom: "đè số người khác", loai: ["DE-NGUOI-KHAC"], file: "so-khach-v7-api.js", ke: "lệnh xóa phụ phí đang chờ tới lượt thì xóa luôn số người khác vừa ghi vào ô đó",
+    tim: "const unchanged = ({ intent, seen, behind }) => {", thay: "const unchanged = ({ intent, seen, behind }) => { if (intent.amount_vnd === null) return true;" },
   { ten: "phi-kem-cu", nhom: "mất số", loai: ["XOA-LA"], file: "so-khach-v7-api.js", ke: "giá chờ sau một lệnh khác gửi kèm phụ phí cũ nên xóa khoản phí vừa ghi",
     tim: "const carried = blocked() ? carriedBy(path, intent) : null;", thay: "const carried = null;" },
   { ten: "xoa-khong-xoa", nhom: "mất số", loai: ["XOA-ROI"], file: "so-khach-v7-fee-ui.js", ke: "xóa trắng phụ phí rồi Enter: ô trống mà lệnh không được gửi",
