@@ -86,10 +86,10 @@ def papers(snapshot: dict, index: ContainerIndex) -> list[dict]:
             if sail:   # giấy không ngày thì chờ chuyến vào sổ mới báo: không có ngày nên dòng sẽ không bao giờ tự hết
                 out.append(_row(None, result["container"], sail, "", INSURANCE))
             continue
-        trips = [t for t in around if _key(t) not in settled]
-        near = _nearest(trips, sail)
+        near = _nearest([t for t in around if _key(t) not in settled], sail)
+        # "Đã thu" xét cả chuyến đã khớp giấy riêng: file thứ hai cho chuyến đó thường là giấy gửi lại hoặc đọc lỗi.
         # Chuyến gần nhất có Bảo hiểm khác số giấy thì "Bảo hiểm cần xem" của sổ lo. Giấy không ngày: một chuyến đã có là đủ.
-        if any(map(paid, trips)) or any(t["insured"] is not None for t in (near if sail else trips)):
+        if any(map(paid, around)) or any(t["insured"] is not None for t in (near if sail else around)):
             continue
         out += [_row(t["customer_id"], t["container"], t["date"], t["month"], INSURANCE)
                 for t in [t for t in near if t["customer_id"] not in NO_CHARGE_BOOKS][:1]]

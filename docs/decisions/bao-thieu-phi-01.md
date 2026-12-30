@@ -23,6 +23,6 @@ Màn **Việc cần làm** hiện một dòng chữ cho mỗi chuyến có thể
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 30/12/2026. Chỉ đọc: không đổi số tiền, luật ghi phí, quyền hay DB. Những ca im lặng đã biết: giấy chưa từng gửi vào Zalo; giấy không đọc được số container; quên cùng một khoản ở nhiều chuyến liền nhau thì hai chuyến đầu hiện trước, nhập xong mới hiện chuyến kế. Khoản thường thu mà gõ vào ô Khác thì vẫn báo, tới khi đổi đúng loại phí. Mã ở `web/v7_missing_fees.py`.
+ĐÃ CHỐT 30/12/2026. Chỉ đọc: không đổi số tiền, luật ghi phí, quyền hay DB. Những ca im lặng đã biết: giấy chưa từng gửi vào Zalo; giấy không đọc được số container; quên cùng một khoản ở nhiều chuyến liền nhau thì hai chuyến đầu hiện trước, nhập xong mới hiện chuyến kế. Giấy không đọc được ngày mà container có hai chuyến cùng chưa có Bảo hiểm thì báo ở chuyến mới hơn. Khoản thường thu mà gõ vào ô Khác thì vẫn báo, tới khi đổi đúng loại phí. Mã ở `web/v7_missing_fees.py`.
 
 - [ ] Kiểm lại 2027-01-13: đếm số dòng đang hiện, bao nhiêu dòng đã hết vì có người nhập phí và bao nhiêu là nhắc nhầm; nhắc nhầm nhiều hơn đúng thì siết mức "thường thu" hoặc bỏ mục 2.

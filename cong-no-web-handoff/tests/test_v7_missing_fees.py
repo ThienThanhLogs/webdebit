@@ -89,6 +89,18 @@ class PaperTest(unittest.TestCase):
         # Giấy cấp lại của đúng chuyến đã khớp: không còn chuyến nào khác thì im, không thành "chưa thấy chuyến".
         self.assertEqual(papers([cert(), settled], book(own)), [])
 
+    def test_second_file_of_a_settled_trip_does_not_blame_the_next_trip(self):
+        """Chuyến đầu đã thu và khớp giấy của nó; file thứ hai của cùng container không được đòi phí ở chuyến sau."""
+        def own(depart):
+            return cert(sha256="b" * 64, bookings=["BKG9"], depart=depart)
+        for name, day, second in (("không ngày, không số tiền", "2026-11-25", cert(depart=None, amount=None, status="review")),
+                                  ("không ngày, cùng số tiền", "2026-11-25", cert(depart=None)),
+                                  ("có ngày, cùng số tiền", "2026-12-12", cert())):
+            with self.subTest(name):
+                paid = trip(1, day, (INSURED, 1234567), container=CONT, booking="BKG9")
+                rows = [second, own("28/11/2026" if day < "2026-12" else "15/12/2026")]
+                self.assertEqual(papers(rows, book(paid, trip(2, "2026-12-20", container=CONT, booking="BKG8"))), [])
+
     def test_undated_paper_never_blames_a_later_trip(self):
         old, new = trip(1, "2026-11-25", (INSURED, 5), container=CONT), trip(2, "2026-12-20", container=CONT)
         self.assertEqual(papers([cert(depart=None, amount=None, status="review")], book(old, new)), [])
