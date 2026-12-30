@@ -1,6 +1,15 @@
 # Hướng dẫn dev và AI
 
-Đọc `README.md` trước. **Mỗi lần nhận việc, kể cả sửa một chữ, hỏi một câu kèm đề xuất và chờ người dùng trả lời trước khi sửa hoặc thực hiện hành động bên ngoài.** Trong lúc chờ chỉ đọc và kiểm tra an toàn. Xem [cách hỏi](product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment). Tra [mục lục tài liệu](docs/README.md), [quyết định](docs/decisions.md) và spec theo phạm vi. Đụng tiền thì đọc [luật nghiệp vụ](docs/business-rules.md) và quyết định hiện hành trước khi sửa. Đụng đăng nhập, quyền, bot, triển khai hoặc review bảo mật thì đọc [quy tắc bảo mật](docs/bao-mat.md).
+Quy trình nhìn rộng, đọc có mục đích và điểm dừng ở [CORE dùng chung](ai-framework/CORE.md). Vận hành và nâng bản theo [hướng dẫn](docs/ai-workflow.md). Quy tắc dự án và phạm vi người dùng đã duyệt có ưu tiên.
+
+Đọc `README.md` trước. **Mỗi lần nhận việc, kể cả sửa một chữ, hỏi từng câu và chờ người dùng trả lời trước khi sửa hoặc thực hiện hành động bên ngoài.** Trong lúc chờ chỉ đọc và kiểm tra an toàn.
+
+- Việc nhỏ đã rõ: trả lời bằng ngôn ngữ người dùng, nêu ngắn phạm vi và kết thúc bằng một câu hỏi xác nhận cụ thể, rồi dừng. Ví dụ “Mình chỉ đổi nhãn này và giữ nguyên thao tác, đúng ý bạn chứ?” Để việc tồn sau khi người dùng trả lời.
+- Vấn đề mơ hồ, kể cả khi đề bài yêu cầu tìm nguyên nhân và đề xuất giải pháp: câu trả lời đầu chỉ hỏi mở về lần xảy ra gần nhất, bằng tiếng người dùng, rồi dừng. Nếu đã có ví dụ thì hỏi điểm còn thiếu quan trọng nhất. Không mớm đáp án, đoán nguyên nhân, đưa phương án hay xin duyệt sửa sớm. Đọc quy trình hỏi dưới đây. Chỉ đề xuất giải pháp sau khi có bằng chứng về nguyên nhân và đã thống nhất tiêu chí đạt.
+
+- Claude và Codex cùng phụ trách sản phẩm và kỹ thuật. Với lỗi, việc nhiều tầng, mã tiền hoặc tính năng mới, dùng [các bước theo rủi ro](product/README.md#kiểm-theo-rủi-ro) ở bước tương ứng. Nêu chứng cứ cho kết luận, chỉ rõ phần suy đoán và điều chưa biết. Có thể đề xuất cải tiến dựa trên bằng chứng, chờ giao việc trước khi mở rộng phạm vi.
+
+Xem [cách hỏi](product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment). Tra [mục lục tài liệu](docs/README.md), [quyết định](docs/decisions.md) và spec theo phạm vi. Đụng tiền thì đọc [luật nghiệp vụ](docs/business-rules.md) và quyết định hiện hành trước khi sửa. Đụng đăng nhập, quyền, bot, triển khai hoặc review bảo mật thì đọc [quy tắc bảo mật](docs/bao-mat.md).
 
 - Ưu tiên lỗi tiền; chưa xử lý ngay thì ghi thẻ. Với việc đáng kể, theo [quy trình sản phẩm](product/README.md), [chiến lược](product/strategy.md) và initiative liên quan. Cập nhật hồ sơ khi đổi bước hoặc bàn giao; việc mới hẹn ngày kiểm lại.
 - Hỏi tiếp khi câu trả lời làm đổi mục tiêu, phạm vi hoặc chính sách. Việc mới hay đổi cách dùng thì bàn trước khi tạo nhánh, cho người dùng chọn phương án trước khi sửa ([BAN-TRUOC-01](docs/decisions/ban-truoc-01.md)).

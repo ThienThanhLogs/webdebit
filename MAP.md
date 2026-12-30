@@ -57,3 +57,5 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | `.github/dependabot.yml` | Nâng phụ thuộc hằng tuần, gom một PR mỗi hệ (actions ghim SHA, npm, pip; thêm kênh và venv bot Zalo) |
 
 Không tạo, có chủ đích: `.mcp.json` (chưa cần MCP cho dự án), `.env.example` (mã chỉ đọc vài biến `WEBDEBIT_*`/`PG*`, không nạp `.env`), `sources/` (đã có `docs/source-register.md`), `.claude/rules/` (nội dung đã nằm trong `AGENTS.md`).
+
+- ai-framework/ — quy trình chung Claude/Codex, tra hồ sơ theo SHA và bộ test offline. Vận hành tại docs/ai-workflow.md.
