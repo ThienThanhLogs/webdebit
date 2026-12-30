@@ -43,8 +43,10 @@ function makeServer(state) {
       return state.down ? out({ error: 'X' }, 503) : out({ ...REPORT(month), ...state.report?.(month) });
     }
     if (route === '/api/v7/report/month/missing') {
+      const rows = (state.missing ?? MISSING)(month);   // chốt lúc hỏi, như máy chủ thật
       await state.gate;
-      return state.missingDown ? out({ error: 'X' }, 503) : out({ month, rows: MISSING(month) });
+      await state.holdWhy?.[month];
+      return state.missingDown ? out({ error: 'X' }, 503) : out({ month, rows });
     }
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route.startsWith('/api/v7/presence')) return out({ people: [] });
@@ -177,6 +179,63 @@ test('Đối chiếu chuyến: đổi tháng; phản hồi về muộn của th�
     assert.equal(await page.getByText('05/09', { exact: true }).count(), 0);
     assert.match(page.url(), /\?month=2026-08$/);
     assert.ok(state.calls.some(call => call.endsWith('month=2026-09')));
+  });
+});
+
+test('Đối chiếu chuyến: đổi tháng mà lỗi tải thì không để số tháng cũ dưới tháng vừa chọn; bấm lại hay Thử lại đều được', async () => {
+  await withPage({}, async (page, state) => {
+    await page.locator('#compare .facts').waitFor();
+    state.down = true;
+    await page.locator('#month-older').click();
+    await page.locator('#retry').waitFor();
+    assert.equal(await page.locator('#month-pick').inputValue(), '2026-09');
+    assert.equal(await page.locator('#compare, #unpriced').count(), 0);
+    assert.equal(await page.locator('#as-of').innerText(), '');
+    state.down = false;
+    await page.locator('#month-older').click();
+    await page.getByText('05/09', { exact: true }).waitFor();
+    state.down = true;   // làm mới cùng tháng mà lỗi: số đang xem vẫn đúng tháng nên giữ
+    await page.locator('#refresh-data').click();
+    await page.locator('#retry').waitFor();
+    assert.equal(await page.getByText('05/09', { exact: true }).count(), 1);
+  });
+});
+
+test('Đối chiếu chuyến: lý do đúng tháng đang xem, lượt về muộn không đè; làm mới thì đọc lại lý do', async () => {
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  const reason = code => month => MISSING(month).map(row => ({ ...row, reason: code }));
+  await withPage({ holdWhy: { '2026-10': slow }, missing: month => reason(month === '2026-10' ? 'COMMODITY_UNKNOWN' : 'NEXT_RUN')(month) }, async (page, state) => {
+    await page.getByText('Đang xem vì sao…').first().waitFor();
+    await page.locator('#month-pick').selectOption('2026-09');
+    await page.getByText('Đủ điều kiện').first().waitFor();
+    const late = page.waitForResponse(response => response.url().includes('/missing?month=2026-10'));
+    release();
+    await (await late).finished();
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)));
+    assert.equal(await page.getByText('Đủ điều kiện').count(), 3);
+    state.missing = reason('COMMODITY_UNKNOWN');
+    await page.locator('#refresh-data').click();
+    await page.getByText('Booking chưa ghi mặt hàng').first().waitFor();
+    assert.equal(await page.getByText('Đủ điều kiện').count(), 0);
+    state.missing = reason('NEXT_RUN');
+    await page.locator('#month-pick').selectOption('2026-08');
+    await page.getByText('Đủ điều kiện').first().waitFor();
+    assert.equal(await page.getByText('Booking chưa ghi mặt hàng').count(), 0);
+  });
+});
+
+test('Đối chiếu chuyến: tên khách, chủ hàng và container chỉ là chữ; Mở sổ đúng tháng của chuyến web khi lệch ngày qua tháng', async () => {
+  const bad = '<img src=x onerror="window.hacked=1">';
+  const rows = [trip(bad, '2026-10-02', { status: 'thieu', booking: { date: '2026-10-02', owner: `${bad}2`, ref: 'BK1' } }),
+    trip('GIAU5', '2026-11-04', { status: 'lech_ngay', booking: { date: '2026-10-28', owner: 'X', ref: 'BK5' }, web: web('2026-11-04', null) }),
+    trip('GIAU6', '2026-10-05', { web: web('2026-10-05', null) })];
+  await withPage({ report: () => ({ customers: [{ name: bad, owner: null, book_id: 3, charges_vnd: '0', rows }] }) }, async page => {
+    await page.getByText('Không tìm thấy').or(page.getByText('Chưa đọc được lý do')).first().waitFor();
+    assert.equal(await page.locator('#bao-cao img').count(), 0);
+    assert.equal(await page.evaluate(() => window.hacked), undefined);
+    assert.equal((await cells(page, 'unpriced'))[0][0], bad);
+    assert.equal(await line(page, 'GIAU5').locator('a').getAttribute('href'), '/so-khach-v7-live.html?customer=3&month=2026-11');
   });
 });
 

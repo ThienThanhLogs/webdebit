@@ -18,7 +18,7 @@
 
   // QUYEN-01: người dùng không mở được trang quản lý (Khách, Việc cần làm); hỏi quyền lúc vẽ.
   const isAdmin = () => globalThis.AppNav?.isAdmin() ?? true;
-  const ledgerHref = book => `/so-khach-v7-live.html?customer=${encodeURIComponent(book)}&amp;month=${esc(state.body.month)}`;
+  const ledgerHref = (book, month = state.body.month) => `/so-khach-v7-live.html?customer=${encodeURIComponent(book)}&amp;month=${esc(month)}`;
   const dayMonth = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
   const number = value => F.money(String(value));
   const timeText = iso => {
@@ -41,6 +41,7 @@
     put($('month-nav'), `${step('month-older', 'Tháng trước', ICON.prev, list[at + 1], 'Không có tháng cũ hơn')}<select id="month-pick" aria-label="Chọn tháng">${
       list.map(month => `<option value="${esc(month)}"${month === body.month ? ' selected' : ''}>${esc(monthTitle(month))}</option>`).join('')}</select>${
       step('month-newer', 'Tháng sau', ICON.next, list[at - 1], 'Đang ở tháng mới nhất')}`);
+    $('month-pick').value = body.month;
   }
 
   // Chưa có hai bảng booking của tháng thì không kết luận được web thiếu hay đủ.
@@ -73,7 +74,7 @@
     'lech-ngay': trip => `<span class="cn-tag is-warning">Lệch ngày${trip.bookingDate ? `: booking ${dayMonth(trip.bookingDate)}` : ''}</span>`,
     'khong-ngay': () => '<span class="cn-tag is-warning">Web không ghi ngày</span>',
   };
-  const openBook = (book, name, extra = '') => (book ? `<a class="open-book" href="${ledgerHref(book)}${extra}" aria-label="Mở sổ ${esc(name)}">Mở sổ</a>` : '');
+  const openBook = (book, name, { extra = '', month } = {}) => (book ? `<a class="open-book" href="${ledgerHref(book, month)}${extra}" aria-label="Mở sổ ${esc(name)}">Mở sổ</a>` : '');
   const fact = (value, label, cls = '') => `<div class="fact${cls}"><b>${number(value)}</b> <span>${label}</span></div>`;
   const tableHtml = (cls, head, rows) => `<div class="card"><div class="cn-table-wrap"><table class="cn-table ${cls}"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
 
@@ -91,7 +92,7 @@
     const failed = missing && state.why?.month === state.body.month && state.why.error
       ? `<p class="note is-critical">${esc(F.loadError('lý do'))} <button type="button" class="btn" id="retry-why">Thử lại</button></p>` : '';
     const lines = rows.map(trip => `<tr><td class="day">${dayMonth(trip.date) || '—'}</td><td class="cont">${esc(trip.cont || '—')}</td><td class="who">${esc(trip.name)}</td><td class="diff"><div>${
-      TAG[trip.kind](trip)}${trip.kind === 'thieu' ? '' : openBook(trip.book, trip.name)}</div>${trip.kind === 'thieu' ? whyHtml(trip) : ''}</td></tr>`);
+      TAG[trip.kind](trip)}${trip.kind === 'thieu' ? '' : openBook(trip.book, trip.name, { month: trip.date?.slice(0, 7) })}</div>${trip.kind === 'thieu' ? whyHtml(trip) : ''}</td></tr>`);
     const list = rows.length ? tableHtml('diffs', '<th scope="col" class="day">Ngày</th><th scope="col" class="cont">Container</th><th scope="col" class="who">Khách</th><th scope="col" class="diff">Lệch gì</th>', lines) : '';
     return `${notice(state.body)}<div class="facts">${fact(booking, 'Booking')}${fact(web, 'Web')}${
       rows.length ? fact(rows.length, 'chuyến lệch', ' is-alert') : booking || web ? '<span class="cn-tag is-ok" id="enough">Khớp hết</span>' : ''}</div>${outsideHtml(outside)}${failed}${list}`;
@@ -101,7 +102,7 @@
     const { rows, trips } = state.unpriced;
     if (!rows.length) return '<div class="facts"><span class="cn-tag is-ok" id="priced">Không còn chuyến nào</span></div>';
     const lines = rows.map(row => `<tr><td class="who">${esc(row.name)}</td><td class="count">${number(row.unpriced)} <span class="mute">/ ${number(row.trips)}</span></td><td class="go">${
-      openBook(row.book, row.name, '&amp;loc=thieu-gia')}</td></tr>`);
+      openBook(row.book, row.name, { extra: '&amp;loc=thieu-gia' })}</td></tr>`);
     return `<div class="facts">${fact(trips, 'chuyến')}${fact(rows.length, 'khách')}</div>${
       tableHtml('blanks', '<th scope="col" class="who">Khách</th><th scope="col" class="count">Chưa giá</th><th scope="col" class="go"><span class="cn-sr">Mở sổ</span></th>', lines)}`;
   }
@@ -152,14 +153,17 @@
       const alert = $('error');
       alert.hidden = false;
       alert.innerHTML = `${esc(F.loadError('số đối chiếu'))}<button type="button" class="btn" id="retry">Thử lại</button>`;
-      if (!state.body) root.replaceChildren();
+      // Số của tháng khác không ở lại dưới tháng vừa chọn.
+      if (state.body?.month !== state.month) state.body = null;
+      if (!state.body) { root.replaceChildren(); $('as-of').textContent = ''; }
       document.body.dataset.loaded = '1';
     }
   }
 
   function showMonth(month) {
-    if (!M.MONTH.test(month ?? '') || month === state.month) return;
+    if (!M.MONTH.test(month ?? '') || (month === state.month && state.body)) return;
     state.month = month;
+    if ($('month-pick')) $('month-pick').value = month;
     history.replaceState(null, '', `${location.pathname}?month=${month}`);
     load();
   }

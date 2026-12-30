@@ -62,7 +62,7 @@ Không có điều kiện bị chặn vì trang không ghi gì.
   - Mỗi dòng có: `tab`, `row`, `block` (khối tháng Sheet), `cont`, `family` (`BIEN`/`BO`/null), `amount_vnd` (chuỗi hoặc null), `date` (ngày Sheet), `status`, `booking` {`date`, `owner`, `ref`}.
 - **Trạng thái:**
   - `khop`: Sheet ghép booking.
-  - `lech_ngay`: lệch 4–31 ngày.
+  - `lech_ngay`: lệch 4–31 ngày với một chuyến booking chưa ghép dòng nào (DOI-CHIEU-01 mục 6).
   - `khong_booking`: Sheet có ngày, booking không có.
   - `khong_ngay`: Sheet không ngày.
   - `chep`: bản chép 0đ.
