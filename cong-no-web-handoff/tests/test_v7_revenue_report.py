@@ -116,6 +116,42 @@ class RevenueTests(unittest.TestCase):
         self.assertEqual(sum(conts for conts, _, _ in cells.values()), 2)
         self.assertEqual(sum(amount for _, _, amount in cells.values()), 140, "tiền ghi hai lần vẫn nằm trong Phát sinh nên không bỏ")
 
+    def test_second_row_of_a_trip_follows_the_row_that_is_counted(self):
+        # Dòng khớp booking chưa có giá, dòng kia mang tiền: tiền vào đúng loại hàng của chuyến. Dòng khớp booking vẫn trống giá nên vẫn báo.
+        books = [book(1, "KHACH A", {"2026-10": 5}, [trip(1, "AAAU1000001", "2026-10-02", "5"), trip(2, "AAAU1000001", "2026-10-01", None)], commodity="Sầu riêng")]
+        cells = self.cells(self.report(books, road_rows=[road("AAAU1000001", "2026-10-01")]))
+        self.assertEqual(cells, {(1, "2026-10", "sau_tuoi", "bo"): (1, 1, 5)})
+
+    def test_second_row_keeps_its_own_book_and_debt_month(self):
+        books = [book(1, "KHACH A", {"2026-10": 50, "2026-11": 5}, [trip(1, "AAAU1000001", "2026-10-31", "50"), trip(2, "AAAU1000001", "2026-11-01", "5")]),
+                 book(2, "KHACH B", {"2026-10": 20}, [trip(3, "AAAU1000001", "2026-10-31", "20")], commodity="Xoài", mode="BO")]
+        cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-31")]))
+        self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (1, 0, 50), (1, "2026-11", "chuoi", "bien"): (0, 0, 5), (2, "2026-10", "chuoi", "bien"): (0, 0, 20)})
+
+    def test_second_row_joins_the_nearest_trip_of_its_own_book(self):
+        books = [book(1, "KHACH A", {"2026-10": 37}, [trip(1, "AAAU1000001", "2026-10-01", "10"), trip(2, "AAAU1000001", "2026-10-05", "20"),
+                                                      trip(3, "AAAU1000001", "2026-10-04", "7")])]
+        cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-01"), sea("AAAU1000001", "2026-10-05", goods="XOÀI", line=3)]))
+        self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (1, 0, 10), (1, "2026-10", "xoai", "bien"): (1, 0, 27)})
+
+    def test_a_truck_plate_is_not_a_container(self):
+        # Một xe chạy nhiều chuyến: không ghi ngày hay khác ngày là chuyến khác; cùng ngày mới là một chuyến ghi hai lần.
+        books = [book(1, "KHACH A", {"2026-10": 20}, [trip(1, "51C12345", None, "10", month="2026-10"), trip(2, "51C12345", None, "10", month="2026-10"),
+                                                      trip(3, "51C12345", None, None, month="2026-10")], mode="BO", commodity="Mít"),
+                 book(2, "KHACH B", {"2026-10": 21}, [trip(4, "51C67890", "2026-10-01", "10"), trip(5, "51C67890", "2026-10-03", "10"),
+                                                      trip(6, "51C67890", "2026-10-03", "1")], mode="BO", commodity="Mít")]
+        self.assertEqual(self.cells(self.report(books)), {(1, "2026-10", "mit", "bo"): (3, 1, 20), (2, "2026-10", "mit", "bo"): (2, 0, 21)})
+
+    def test_unmatched_rows_of_one_container(self):
+        # Thiếu ngày thì so theo tháng nợ; trong các dòng của một chuyến, dòng có tiền được đếm.
+        books = [book(1, "KHACH A", {"2026-10": 8, "2026-11": 9}, [trip(1, "AAAU1000001", None, None, month="2026-10"), trip(2, "AAAU1000001", None, "8", month="2026-10"),
+                                                                    trip(3, "AAAU1000001", None, "9", month="2026-11")], commodity="Mít")]
+        self.assertEqual(self.cells(self.report(books)), {(1, "2026-10", "mit", "bien"): (1, 0, 8), (1, "2026-11", "mit", "bien"): (1, 0, 9)})
+
+    def test_old_row_with_a_total_but_no_unit_price_has_a_price(self):
+        books = [book(1, "KHACH A", {"2026-10": 6}, legacy_rows=[legacy(7, "AAAU1000001", "2026-10-03", "6", unit=None)])]
+        self.assertEqual(self.cells(self.report(books, [sea("AAAU1000001", "2026-10-03")])), {(1, "2026-10", "chuoi", "bien"): (1, 0, 6)})
+
     def test_two_booking_trips_of_one_container_both_count(self):
         books = [book(1, "KHACH A", {"2026-10": 30}, [trip(1, "AAAU1000001", "2026-10-01", "10"), trip(2, "AAAU1000001", "2026-10-15", "20")])]
         cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-01"), sea("AAAU1000001", "2026-10-15", line=3)]))
@@ -143,6 +179,15 @@ class RevenueTests(unittest.TestCase):
         self.assertNotIn("KHACH", json.dumps(line), "dòng in ra không có tên sổ")
         if os.name == "posix":
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_a_book_whose_money_cannot_be_read_stops_only_revenue(self):
+        good = [book(1, "KHACH A", {"2026-10": 10}, [trip(1, "AAAU1000001", "2026-10-01", "10")])]
+        self.report(good, [sea("AAAU1000001", "2026-10-01")])
+        before = (self.dir / report.FILE).read_text(encoding="utf-8")
+        with mock.patch("sys.stderr"):
+            line = self.run_check([good[0] | {"money": {"error": "MONEY_X"}}], [sea("AAAU1000001", "2026-10-01")])
+        self.assertEqual((line["revenue"], line["web_rows"], line["paired"]), ({"error": "MONEY_X"}, 1, 1))
+        self.assertEqual((self.dir / report.FILE).read_text(encoding="utf-8"), before, "không ghi số thiếu một sổ")
 
 
 if __name__ == "__main__":

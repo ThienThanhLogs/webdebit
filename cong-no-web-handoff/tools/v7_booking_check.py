@@ -305,6 +305,8 @@ def write_revenue(books: list[dict[str, Any]], pairs: tuple[list[dict], list[dic
     """Doanh thu cả năm (DOANH-THU-01), cạnh `booking-web.json`. Hỏng ở đây không làm hỏng phép so booking: giữ file cũ, trang Doanh thu tự báo
     số cũ theo giờ trong file."""
     try:
+        if code := next((book["money"]["error"] for book in books if "error" in book["money"]), None):
+            raise CheckError(code)   # thiếu tiền của một sổ thì không ghi tổng thiếu
         data = revenue.build(books, *pairs, now)
         json_file.write(data, output.with_name(revenue.FILE))
     except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)

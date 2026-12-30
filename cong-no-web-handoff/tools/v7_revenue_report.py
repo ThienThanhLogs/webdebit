@@ -8,7 +8,7 @@ booking, nên không đọc DB hay booking thêm. Chỉ đọc sổ; ghi `doanh-
 - Tiền từng chuyến vào loại hàng và đường của chuyến. Phần Phát sinh không nằm ở chuyến nào (dòng "VAT", "THUE", dòng trống số cont,
   điều chỉnh cả tháng) thành một dòng `goods` None. Vì vậy cộng mọi dòng của một sổ, một tháng luôn bằng đúng Phát sinh.
 - Một chuyến là một cont. Dòng ghép được booking luôn đếm; dòng không ghép được mà cùng container đã đếm ở dòng khác quanh ngày đó là
-  chuyến ghi hai lần hay phí thu thêm: không đếm thêm cont, tiền giữ nguyên vì sổ vẫn đang tính.
+  chuyến ghi hai lần hay phí thu thêm: không đếm thêm cont, tiền giữ nguyên vì sổ vẫn đang tính, vào loại hàng và đường của chuyến đó.
 - Loại hàng, đường biển hay bộ lấy ở dòng booking đã ghép; không ghép được thì theo sổ. Sổ chỉ ghi "Sầu riêng", tươi hay đông lạnh chỉ có ở
   booking, nên chuyến sầu riêng không rõ loại đứng riêng, không đoán.
 """
@@ -58,21 +58,30 @@ def goods_of(source: dict[str, Any] | None, book: dict[str, Any]) -> str:
     return "chua_ghi"
 
 
-def _same_trip(a: tuple[str | None, str], b: tuple[str | None, str]) -> bool:
-    """Hai dòng (ngày, tháng nợ) cùng container có thể là một chuyến: lệch không quá 3 ngày, thiếu ngày thì cùng tháng nợ."""
-    return match.days(a[0], b[0]) <= match.PAIR_DAYS if a[0] and b[0] else a[1] == b[1]
+def _gap(a: dict[str, Any], b: dict[str, Any]) -> int | None:
+    """Hai dòng cùng container cách nhau mấy ngày nếu có thể là một chuyến: tối đa 3 ngày, thiếu ngày thì cùng tháng nợ (0). None là hai chuyến.
+
+    Biển số xe không phải số container: một xe chạy nhiều chuyến, nên chỉ dòng ghi cùng ngày mới là một chuyến."""
+    plate = bool(match.PLATE.fullmatch(a["cont"]))
+    if not (a["date"] and b["date"]):
+        return 0 if a["month"] == b["month"] and not plate else None
+    gap = match.days(a["date"], b["date"])
+    return gap if gap <= (0 if plate else match.PAIR_DAYS) else None
 
 
-def counted_rows(sheet: list[dict[str, Any]], s_pair: dict[int, int]) -> set[int]:
-    """Chỉ số các dòng sổ được đếm là một cont."""
-    seen: dict[str, list[tuple[str | None, str]]] = defaultdict(list)
-    counted = set()
+def trip_rows(sheet: list[dict[str, Any]], s_pair: dict[int, int]) -> dict[int, int]:
+    """Dòng sổ -> dòng được đếm là một cont của chuyến đó (chính nó, hoặc dòng khác khi chuyến ghi hai lần). Dòng không phải chuyến thì không có."""
+    seen: dict[str, list[int]] = defaultdict(list)
+    counted: dict[int, int] = {}
     for i in sorted(range(len(sheet)), key=lambda i: (i not in s_pair, not sheet[i]["amount"], i)):   # ghép booking trước, rồi dòng có tiền
         row = sheet[i]
-        here = (row["date"], row["month"])
-        if i in s_pair or (match.trip_like(row["cont"]) and not any(_same_trip(here, other) for other in seen[row["cont"]])):
-            counted.add(i)
-            seen[row["cont"]].append(here)
+        if i not in s_pair and not match.trip_like(row["cont"]):
+            continue   # "VAT", "THUE", ghi chú phí
+        same = [] if i in s_pair else [(sheet[j]["customer_id"] != row["customer_id"], gap, j) for j in seen[row["cont"]]
+                                       if (gap := _gap(row, sheet[j])) is not None]
+        counted[i] = min(same)[2] if same else i   # dòng cùng sổ trước, rồi gần ngày nhất
+        if counted[i] == i:
+            seen[row["cont"]].append(i)
     return counted
 
 
@@ -83,17 +92,15 @@ def build(books: list[dict[str, Any]], sheet: list[dict[str, Any]], source: list
     by_id = {book["id"]: book for book in books}
     cells: dict[tuple[Any, str, str | None, str | None], list[int]] = defaultdict(lambda: [0, 0, 0])   # cont, cont chưa giá, tiền
     placed: dict[tuple[Any, str], int] = defaultdict(int)
-    counted = counted_rows(sheet, s_pair)
-    for i, row in enumerate(sheet):
-        if i not in s_pair and not match.trip_like(row["cont"]):
-            continue   # "VAT", "THUE", ghi chú phí: vào phần không gắn cont
+    for i, main in trip_rows(sheet, s_pair).items():   # dòng còn lại vào phần không gắn cont
+        row = sheet[i]
         book = by_id[row["customer_id"]]
-        trip = source[s_pair[i]] if i in s_pair else None
+        trip = source[s_pair[main]] if main in s_pair else None   # dòng ghi thêm theo loại hàng, đường của chuyến; sổ và tháng nợ vẫn của nó
         line = book["money"]["lines"][row["row"]]
         route = ROUTES.get((trip["family"] if trip else match.family_of(row["mode"])) or "", "khac")
         cell = cells[row["customer_id"], row["month"], goods_of(trip, book), route]
-        cell[0] += i in counted
-        cell[1] += i in counted and line["unpriced"]
+        cell[0] += i == main
+        cell[1] += i == main and line["unpriced"]
         cell[2] += line["amount"]
         placed[row["customer_id"], row["month"]] += line["amount"]
     for book in books:

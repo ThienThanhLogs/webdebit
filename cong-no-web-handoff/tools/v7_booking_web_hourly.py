@@ -31,13 +31,21 @@ from v7_psql import PsqlDirect
 ACTOR = "doi-soat-tu-dong"   # chỉ đọc; cùng tên người đọc với lượt đối soát cũ
 
 
+def read_money(ledger: dict) -> dict:
+    """Tiền cho Doanh thu. Đọc không được thì trả mã lỗi: lượt so booking vẫn chạy, `write_revenue` giữ file cũ."""
+    try:
+        return ledger_money(ledger)
+    except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
+        return {"error": booking_check.failure_code(exc)}
+
+
 def read_books(db) -> list[dict]:
     """Sổ mọi khách kèm chuyến (`targets` của `get_ledger`), dạng `booking_check.web_rows` cần, và tiền cho Doanh thu. Chỉ đọc."""
     books = []
     for row in db.run("list_customers", {}, ACTOR).get("customers", []):
         ledger = db.run("get_ledger", {"customer_id": row["id"]}, ACTOR)
         books.append({"id": row["id"], "name": row["name"], "transport_mode": row.get("transport_mode"), "commodity": row.get("commodity"),
-                      "trips": targets(ledger), "money": ledger_money(ledger)})
+                      "trips": targets(ledger), "money": read_money(ledger)})
     return books
 
 

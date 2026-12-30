@@ -14,14 +14,14 @@ Trang `/doanh-thu.html`, chỉ quản lý, chỉ xem. Một bảng × 12 tháng 
 
 | Trên màn | Là gì | Nguồn |
 | --- | --- | --- |
-| Hàng Tổng, Doanh thu cả năm | Phát sinh của mọi sổ trong tháng, gồm phụ phí và VAT, theo tháng nợ | `charges_vnd` từng tháng của `get_ledger` |
+| Hàng Tổng, Doanh thu cả năm | Phát sinh của mọi sổ trong tháng, gồm phụ phí và VAT, theo tháng nợ. Gồm cả sổ đã lưu trữ; Tổng quan và Báo cáo tháng bỏ sổ lưu trữ | `charges_vnd` từng tháng của `get_ledger` |
 | Ô của một loại hàng, đường, khách | Tiền của các chuyến thuộc loại đó: chuyến web lấy `amount_vnd`, dòng sổ gốc lấy `counted_vnd` + `vat_vnd` | `get_ledger` |
 | Khoản không theo cont | Hàng Tổng trừ tiền đã nằm ở các chuyến: dòng "VAT", "THUE", dòng trống số cont, điều chỉnh cả tháng. Có thể âm | phép trừ |
-| Số cont | Số chuyến; một chuyến là một cont. Dòng cùng số cont, cách nhau không quá 3 ngày (thiếu ngày thì cùng tháng nợ) mà chỉ một dòng khớp booking thì đếm một | dòng sổ đã ghép với booking (`v7_trip_source_match`) |
-| Loại hàng | Của booking đã ghép; booking không ghi thì mặt hàng của sổ; không có cả hai thì "Chưa ghi tên hàng" | `commodity`, `durian_type` của `snapshot.json`, `road.json`; `commodity` của sổ |
+| Số cont | Số chuyến; một chuyến là một cont. Dòng cùng số cont, cách nhau không quá 3 ngày (thiếu ngày thì cùng tháng nợ) mà không quá một dòng khớp booking thì đếm một. Sổ ghi biển số xe thay số cont: chỉ dòng cùng ngày mới là một chuyến, vì một xe chạy nhiều chuyến | dòng sổ đã ghép với booking (`v7_trip_source_match`) |
+| Loại hàng | Của booking đã ghép; booking không ghi thì mặt hàng của sổ; không có cả hai thì "Chưa ghi tên hàng". Chuyến ghi hai dòng: tiền cả hai dòng vào loại hàng và đường của dòng được đếm | `commodity`, `durian_type` của `snapshot.json`, `road.json`; `commodity` của sổ |
 | Sầu riêng chưa rõ loại | Sầu riêng mà booking không ghi FRESH hay FROZEN, hoặc không ghép được booking. Không đoán | như trên |
 | Đường | Biển hay bộ theo booking đã ghép; không ghép được thì theo sổ | `transport_mode` |
-| Cont chưa có giá | Chuyến web chưa có giá hoặc đang chờ kiểm; dòng sổ gốc trống đơn giá và tính 0. Đơn giá 0 đồng là đã có giá | `get_ledger` |
+| Cont chưa có giá | Chuyến web chưa có giá hoặc đang chờ kiểm; dòng sổ gốc trống đơn giá và tính 0. Đơn giá 0 đồng là đã có giá. Chuyến ghi hai dòng thì xét dòng được đếm (dòng khớp booking trước): dòng đó trống giá thì vẫn báo, vì dòng kia có thể chỉ là phí thu thêm | `get_ledger` |
 | Tháng thiếu giá | Tháng có từ 10% số cont chưa có giá: đầu cột ghi "thiếu giá", nền vàng, không tô đậm nhạt. Ô có cont mà chưa cont nào có tiền ghi "chưa giá", không ghi "—". Đếm cont thì không có tháng thiếu | `doanh-thu-model.js` (`late`) |
 | Số liệu lúc | Giờ của lượt tính gần nhất | `checked_at` trong file |
 
@@ -35,7 +35,7 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 
 ## Đường đi của số
 
-1. Lượt so sổ web với booking chạy mỗi giờ 7–22 giờ (`v7_booking_web_hourly.py`) đã đọc sổ mọi khách và ghép chuyến; `v7_revenue_report.py` tính thêm từ đúng dữ liệu đó, ghi `doanh-thu.json` (mode 600) cạnh `booking-web.json`. Lỗi ở bước này không làm hỏng phép so booking, file cũ giữ nguyên.
+1. Lượt so sổ web với booking chạy mỗi giờ 7–22 giờ (`v7_booking_web_hourly.py`) đã đọc sổ mọi khách và ghép chuyến; `v7_revenue_report.py` tính thêm từ đúng dữ liệu đó, ghi `doanh-thu.json` (mode 600) cạnh `booking-web.json`. Lỗi ở bước này không làm hỏng phép so booking, file cũ giữ nguyên, kể cả khi chỉ một sổ không đọc được tiền.
 2. `GET /api/v7/revenue?year=YYYY` (`v7_revenue.py`) lọc theo năm. Chỉ quản lý (`ADMIN_API_PREFIXES`). Không có file: `none`; file quá cũ: `stale`, cùng luật với Báo cáo tháng.
 3. `doanh-thu-model.js` dựng bảng, `doanh-thu-ui.js` vẽ.
 
@@ -55,6 +55,7 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
   - Tháng 6: năm dòng chưa có giá là cùng chuyến với dòng đã có giá ở tháng 7. Web đếm cả hai và báo thêm năm cont chưa có giá; xóa dòng thừa trong sổ là hết.
   - Tháng 5: chuyến đã hủy chỉ thu phí chứng từ, booking vẫn có dòng nên web đếm bốn; Excel bỏ theo ghi chú đọc tay.
   - Tháng 1, 4, 9: dòng không khớp booking, cùng số cont với dòng khác cách không quá 3 ngày hoặc không ghi ngày nên web coi là một chuyến; Excel tính là hai.
+- Các số trên đo trước khi sửa cách đếm dòng ghi biển số xe và chỗ xếp tiền của chuyến ghi hai dòng (cùng ngày, sau review). Hai điểm này không đổi hàng Tổng tiền; số cont có thể tăng ở tháng có dòng ghi biển số, cần đếm lại sau triển khai.
 - Tháng 12 khác vì Excel chụp ngày 26/12, sau đó sổ có thêm chuyến và giá.
 
 ## Tiêu chí nghiệm thu
@@ -64,5 +65,6 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 - [x] `test-doanh-thu-model.js`, `test-doanh-thu-browser.js`: ba cách xếp cùng một tổng, bàn phím, đổi năm, mất mạng, tháng thiếu giá, dòng Tổng ghim, chạm trên điện thoại, 1280/1265/800/390px.
 - [x] Đối chiếu từng tháng với file Excel trên dữ liệu thật (30/12/2026, chỉ đọc, mã mới chỉ chạy trong bộ nhớ): xem mục dưới.
 - [ ] Sau triển khai: kiểm chuyến bộ đã tách sầu riêng tươi, đông lạnh. Bản chụp `road.json` hiện chưa có tên hàng nên phần này mới kiểm bằng test.
-- [ ] Người dùng xem bản chạy và đồng ý.
+- [ ] Sau triển khai: đếm lại số cont từng tháng so với Excel.
+- [x] Người dùng xem bản chạy và đồng ý mở PR (30/12/2026).
 - [ ] Kiểm lại 2027-01-31: đếm số lần quản lý mở `/doanh-thu.html` trong nhật ký API trên máy chủ; không ai dùng thì đề xuất bỏ.
