@@ -90,6 +90,8 @@ def build(books: list[dict[str, Any]], sheet: list[dict[str, Any]], source: list
     """`books` là sổ của lượt mỗi giờ kèm `money` (`ledger_money`) và `commodity`; `sheet`, `source`, `s_pair` là dòng sổ, chuyến booking và
     kết quả ghép của `v7_booking_check`."""
     by_id = {book["id"]: book for book in books}
+    # Dòng ghép được mà sổ không ghi ngày thì theo ngày booking, để không gộp nhầm chuyến khác cùng container trong tháng.
+    sheet = [row | {"date": row["date"] or source[s_pair[i]]["date"]} if i in s_pair else row for i, row in enumerate(sheet)]
     cells: dict[tuple[Any, str, str | None, str | None], list[int]] = defaultdict(lambda: [0, 0, 0])   # cont, cont chưa giá, tiền
     placed: dict[tuple[Any, str], int] = defaultdict(int)
     for i, main in trip_rows(sheet, s_pair).items():   # dòng còn lại vào phần không gắn cont

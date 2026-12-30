@@ -134,6 +134,24 @@ class RevenueTests(unittest.TestCase):
         cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-01"), sea("AAAU1000001", "2026-10-05", goods="XOÀI", line=3)]))
         self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (1, 0, 10), (1, "2026-10", "xoai", "bien"): (1, 0, 27)})
 
+    def test_a_matched_row_without_a_date_uses_the_booking_date(self):
+        # Dòng 1 không ghi ngày, booking nói 20/10: dòng ngày 5/10 là chuyến khác, còn trống giá thì phải báo.
+        books = [book(1, "KHACH A", {"2026-10": 10}, [trip(1, "AAAU1000001", None, "10", month="2026-10"), trip(2, "AAAU1000001", "2026-10-05", None)],
+                      commodity="Mít")]
+        cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-20")]))
+        self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (1, 0, 10), (1, "2026-10", "mit", "bien"): (1, 1, 0)})
+
+    def test_two_booking_trips_a_few_days_apart_both_count(self):
+        books = [book(1, "KHACH A", {"2026-10": 30}, [trip(1, "AAAU1000001", "2026-10-01", "10"), trip(2, "AAAU1000001", "2026-10-03", "20")])]
+        cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-01"), sea("AAAU1000001", "2026-10-03", line=3)]))
+        self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (2, 0, 30)})
+
+    def test_second_row_prefers_its_own_book_over_a_nearer_day(self):
+        books = [book(1, "KHACH A", {"2026-10": 17}, [trip(1, "AAAU1000001", "2026-10-01", "10"), trip(2, "AAAU1000001", "2026-10-03", "7")]),
+                 book(2, "KHACH B", {"2026-10": 20}, [trip(3, "AAAU1000001", "2026-10-04", "20")])]
+        cells = self.cells(self.report(books, [sea("AAAU1000001", "2026-10-01"), sea("AAAU1000001", "2026-10-04", owner="KHACH B", goods="XOÀI", line=3)]))
+        self.assertEqual(cells, {(1, "2026-10", "chuoi", "bien"): (1, 0, 17), (2, "2026-10", "xoai", "bien"): (1, 0, 20)})
+
     def test_a_truck_plate_is_not_a_container(self):
         # Một xe chạy nhiều chuyến: không ghi ngày hay khác ngày là chuyến khác; cùng ngày mới là một chuyến ghi hai lần.
         books = [book(1, "KHACH A", {"2026-10": 20}, [trip(1, "51C12345", None, "10", month="2026-10"), trip(2, "51C12345", None, "10", month="2026-10"),
