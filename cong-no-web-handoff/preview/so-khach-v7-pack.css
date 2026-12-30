@@ -480,7 +480,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
    dòng tổng .trip-foot cao 34px (33px cộng viền), cộng thanh cuộn ngang khi bảng rộng hơn khung. */
 :is(.trip-list td,.trip-card tr:not(.subtotal)>td),:is(.trip-list td,.trip-card tr:not(.subtotal)>td) *{
   scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--fx,0px) + var(--cols));scroll-margin-bottom:44px}
-.trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
+.trip-list td:is([tabindex="-1"],.fee.own:not(.fee-edit)):focus{outline:2px dashed var(--accent);outline-offset:-2px}
 /* Lỗi của ô phí đứng bên trái ô, cùng hàng (25/12/2026): treo dưới ô thì giữa ô phí dòng dưới là câu báo, bấm vào đó lại vào ô của
    chuyến trên nên số gõ nhầm chuyến; ở dòng cuối thì câu dài bị thẻ cắt. */
 .trip-list td.fee.num:has(>input)>.cell-error:not(:empty,.unsaved){top:-1px;right:100%;left:auto}
@@ -922,6 +922,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 :is(.ps-pop,.fee-drawer,.price-ask)::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
 :is(.ps-pop,.fee-drawer,.price-ask)[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
 :is(.ps-pop,.fee-drawer,.price-ask)[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
+.price-ask[data-side="right"]::before{top:calc(var(--tip-at) - 6px);left:-7px;border-width:0 0 1px 1px}
 .ps-pop-body{position:relative;box-sizing:border-box;overflow-y:auto;padding:16px;border-radius:var(--radius)}
 .ps-close{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
 .ps-close:hover{background:var(--col-head)}
@@ -941,10 +942,6 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .ps-pop-actions{display:flex;gap:8px;margin:16px 0 0}.ps-list-actions{display:flex;gap:6px}
 :is(.ps-pop-actions,.ps-list-actions,.price-ask) button{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .ps-list-actions button{flex:1 1 0;font-size:14px}
-/* Câu hỏi giá lạ (GIA-DON-VI-01, so-khach-v7-hoi-gia.js): một hàng, ô đang hỏi tô vàng. */
-.price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}
-.price-ask span{margin-right:8px;font-weight:600}.price-ask button{flex:none;padding:0 16px;font-weight:400}
-.ledger .trip-list td.price-odd{background:var(--warning-soft);color:var(--warning);font-weight:600}.price-odd>.cell-unit{display:none}
 :is(.ps-pop-actions,.ps-list-actions,.price-ask) button:hover{background:var(--control-hover)}
 .ps-pop-actions button.primary{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
 .ps-pop-actions button.primary:hover{background:var(--col-price-ink)}
@@ -973,6 +970,18 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
   .ps-asks tbody td.num{grid-column:2;grid-row:1}
   .ps-asks tbody td:last-child{grid-column:1/-1;grid-row:3;padding-top:6px}
 }
+:root{--ps-verify:#ffdab6;--ps-dim:#14283b44}
+.trip-list td:has(>.ps-hint){position:relative}
+.trip-list td>.ps-hint{position:absolute;inset:0;z-index:2;border:0;background:var(--ask);color:var(--warning);cursor:pointer;text-align:right;font:inherit;padding:0 5px}
+.trip-list td>.ps-hint.verify{background:var(--ps-verify);color:var(--ink)}
+.trip-list td>.ps-hint.corner{right:auto;bottom:auto;padding:0 3px;font-weight:700}
+.ps-hint-detail{max-width:min(420px,90vw);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);white-space:pre-line}
+.ps-hint-detail::backdrop{background:var(--ps-dim)}
+.ps-hint-detail{white-space:normal;width:min(420px,90vw);max-height:85vh;overflow:auto}
+.ps-hint-detail section{border:1px solid var(--line);border-radius:var(--radius-control);padding:12px;margin:10px 0}
+.ps-hint-detail fieldset{border:0;margin:0;padding:0}
+.ps-hint-detail label{display:block;margin:10px 0}
+.ps-hint-detail button:disabled{opacity:.55;cursor:not-allowed}
 /* Khung Sổ khách "một tờ" (SO-KHACH-MOT-TO-01, specs/so-khach-mot-to.md): đầu sổ, dải tháng, thanh bảng chuyến, tiêu đề cột và dòng tổng
  * đứng yên khi cuộn; chỉ khối tháng và các dòng chuyến trôi. Bốn chiều cao dưới đây là chỗ dính của các phần đó, mọi file CSS của trang
  * và so-khach-v7-ui.js đều tính từ đây. */
@@ -1026,7 +1035,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    6/12/2026 thêm mục Hỏi đáp (HOI-MAN-01 mục 3), tám mục: ô tối thiểu 44px, đệm 1px, cách đều 2px như app-nav.css; ô Tìm kiếm cùng khuôn, tối thiểu 48px. CI Ubuntu (DejaVu Sans) đo đáy Quản trị 560,19px khi ô Tìm kiếm giữ đệm 2px cách 4px tối thiểu 52px, nên thu cả ô này. */
 /* MENU-NHAN-NGAN-01 (11/12/2026): như app-nav.css, nhãn một dòng ("Nợ tháng", "Báo cáo"; tên đủ ở title), ô tối thiểu 48px,
    mục đang mở có vạch 3px --nav-active sát mép trái và nét biểu tượng đậm hơn. Chỗ cao thêm lấy từ nút ☰ đã ẩn ở màn máy tính. */
-.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:48px;margin:0 4px;padding:0 2px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
+.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:48px;margin:0 4px;padding:0 2px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
 .topbar>nav a.active::before{content:"";position:absolute;left:-4px;top:10px;bottom:10px;width:3px;background:var(--nav-active)}
 .topbar>nav a.active svg{stroke-width:2.3}
 .topbar.expanded>nav a.active::before{left:-8px}
@@ -1611,6 +1620,39 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 @media (max-height:639px) and (min-width:1101px){.calc-line{padding:0;line-height:17px}}
 @media (max-width:760px){.calc-bar{display:none}}
 @media print{.calc-bar{display:none}}
+/* Sổ khách V7 bản live — đơn giá lạ đang chờ ở ô, câu hỏi cạnh ô và phần "chưa ghi" ở dòng tổng (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js). */
+/* Dấu hỏi nằm ở lề phải của ô: chữ số vẫn thẳng cột với các giá khác. */
+.ledger .trip-list td.price-held{position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
+/* Trả lời bằng chuột thì trang tự đưa con trỏ về chỗ đang gõ dở: khung của ô đó hiện như lúc tới bằng phím (:focus-visible thì không). */
+.ledger .trip-list td:is(.unit-price,.fee-edit):not([tabindex="-1"]):focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.price-held>.odd-q{position:absolute;right:2px;font-size:13px;font-style:normal;font-weight:400}
+
+/* Câu hỏi: một hàng, bên phải hay bên trái ô. Khung, bóng và nút chung với hộp phụ phí (so-khach-v7-ps.css). */
+.price-ask{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;white-space:nowrap}.price-ask.is-away{visibility:hidden}
+.price-ask>span{margin-right:8px;font-weight:600}.price-ask small{display:block;color:var(--ink-2);font-size:13px;font-weight:400;line-height:18px}
+.price-ask button{flex:none;padding:0 16px;font-weight:400}.price-ask button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+
+.price-ask.is-narrow{flex-wrap:wrap;width:232px;padding-left:8px}.price-ask.is-narrow>span{flex:0 0 100%;box-sizing:border-box;margin:0;padding:0 8px;white-space:normal}.price-ask.is-narrow button{flex:1}
+
+/* Dòng tổng: "Hết chuyến · chưa ghi …" và nút đếm đứng cuối ô chữ, sát ô dừng (ô tổng đơn giá). Câu dài thì cắt "…", rê chuột đọc đủ.
+   Bảng cuộn ngang: chỉ lấy đoạn còn thấy của ô (--note-cut là phần khuất, so-khach-v7-kieu-bang-ui.js). Chật thì bỏ "Hết chuyến ·" (.no-why), rồi nút đếm (.no-count),
+   giữ con số: so-khach-v7-gia-cho-ui.js đo chữ thật rồi đặt hai lớp đó. */
+.trip-foot .subtotal-note{position:relative}
+.odd-end{position:absolute;inset:0 6px 0 max(var(--note-start,8px),calc(var(--note-cut,0px) + 8px));display:flex;align-items:center;justify-content:flex-end;gap:10px;white-space:nowrap}
+.subtotal-note:has(>.tam-tinh)>.odd-end{--note-start:70px}
+.no-why .odd-why,.no-count>.odd-count{display:none}
+.odd-extra{min-width:0;overflow:hidden;color:var(--critical-ink);font-weight:600;text-overflow:ellipsis}
+.odd-count{position:relative;flex:none;box-sizing:border-box;height:26px;padding:0 9px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
+.odd-count::before{content:"";position:absolute;inset:-5px -6px}
+.odd-count:hover{border-color:var(--warning)}.odd-count:focus-visible{outline:3px solid var(--accent-ink);outline-offset:0}
+.ledger tr.subtotal td.unit-total:focus{outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
+
+/* Đang lọc: dòng tổng vẫn ẩn số, chỉ hiện ô dừng và phần chưa ghi khi có. */
+@media (min-width:761px){
+.trip-card.is-todo.has-stop :is(.trip-foot,tr.subtotal){display:revert}
+.trip-card.is-todo tr.subtotal td:not(.subtotal-note){background:var(--col-head);color:transparent}
+.trip-card.is-todo tr.subtotal :is(.add-month-adjustment,.tam-tinh){visibility:hidden}
+}
 /* Sổ khách V7 — hộp Ghi phiếu thu (SO-KHACH-MOT-TO-01 (8), so-khach-v7-entry-ui.js) và hộp Sửa phiếu thu: một khung giữa màn cho cả hai bước, đầu hộp và hàng nút đứng yên, phần giữa cuộn khi dài. Điện
    thoại: tấm sát đáy màn. Bước nhập không có cột nhãn (ô tự nói nó là gì), bước xem lại có; ô có lời báo chừa sẵn một dòng bên dưới nên báo lỗi không đẩy ô khác, ô không
    có lời báo chỉ cách --row. --least là chiều cao bước nhập, giữ cho bước xem lại không làm hộp co lại. */

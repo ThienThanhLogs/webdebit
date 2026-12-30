@@ -90,7 +90,8 @@ def _from_projection(ledger: dict[str, Any], projection: dict[str, Any], cont: s
     index = {(report.container_key(item.get("container")), str(item.get("event_date") or "")[:10]): item for item in items}
     item = _nearest(index, cont, day)
     if item is None:
-        return "IN_BOOK_OTHER_DATE"   # sổ đã có chuyến này (dòng sổ gốc cùng booking hay khác ngày): hàng chờ không hiện lại
+        # Dòng có thể vừa chuyển sổ sau lượt đối chiếu. Hàng chờ trống không chứng minh lệch ngày.
+        return "NOT_IN_QUEUE"
     if item.get("sync_state") == "WAITING":
         return str(item.get("sync_reason") or "WAITING")
     if item.get("closed"):

@@ -64,6 +64,8 @@ Phần không kể tên giữ nguyên.
 
 - [ ] Kiểm lại 2027-01-08: đếm trong Lịch sử thao tác số phiếu thu gõ tay, bao nhiêu phiếu mang ngày khác ngày gõ, bao nhiêu phiếu bị hủy rồi ghi lại vì sai ngày; gần như mọi phiếu đều là hôm nay thì xét lại việc điền sẵn.
 
+**Sửa đổi 26/12/2026, mục 6 (con trỏ khi đang lọc).** Gõ giá xong Enter đi xuống chuyến kế tiếp còn việc; hết chuyến phía dưới thì con trỏ dừng ở ô Đơn giá của dòng tổng, không vòng lên chuyến phía trên. Hàng con trỏ đang đứng chưa bị ẩn dù đã đủ giá, nên gõ tiếp được phụ phí của nó. Người dùng chọn cách để giá lạ chờ ở ô; hai điểm này đi kèm, do Claude đề xuất: [GIA-DON-VI-01](gia-don-vi-01.md).
+
 Chỗ trống bên phải phiếu thu dành cho giấy nhớ của khách: [GHI-CHU-KHACH-01](ghi-chu-khach-01.md).
 
 ## Hiệu lực và giới hạn

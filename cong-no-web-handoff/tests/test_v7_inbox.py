@@ -1489,8 +1489,10 @@ class ApiInboxRoute(unittest.TestCase):
         return api.handle(method, target, headers, raw, object(), port=8780, host="127.0.0.1", actor="tester")
 
     def test_get_returns_view_and_rejects_query(self):
-        with patch.object(v7_api_state.INBOX, "view", return_value={"state": "computing"}) as view:
-            self.assertEqual(self.call("GET", "/api/v7/inbox"), (200, {"state": "computing"}))
+        fees = {"unavailable": True, "items": []}   # BAO-THIEU-PHI-01
+        with patch.object(v7_api_state.INBOX, "view", return_value={"state": "computing"}) as view, \
+                patch.object(v7_api_state.MISSING_FEES, "view", return_value=fees):
+            self.assertEqual(self.call("GET", "/api/v7/inbox"), (200, {"state": "computing", "missing_fees": fees}))
             view.assert_called_once()
         with self.assertRaises(ApiError):
             self.call("GET", "/api/v7/inbox?x=1")

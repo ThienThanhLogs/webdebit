@@ -1,0 +1,21 @@
+{
+  "can-co": ["CORE.md", "tools/aef.js"],
+  "luat": [
+    {
+      "id": "AEF-01", "ten": "chỉ dùng Node chuẩn và file trong repo", "trong": ["tools/"], "duoi": [".js"],
+      "cam": ["require\\(\\s*[\"'](?!node:|\\.)"], "ly-do": "không thêm phụ thuộc ngoài"
+    },
+    {
+      "id": "AEF-02", "ten": "chỉ bộ chấm và bộ kết nối CLI được mở tiến trình", "trong": ["tools/"], "duoi": [".js"], "tru": ["tools/lib/cham-bai.js", "tools/lib/relay-cli.js"],
+      "cam": ["child_process"], "ly-do": "không mở tiến trình ngoài bộ chấm và bộ kết nối CLI"
+    },
+    {
+      "id": "AEF-04", "ten": "không gọi mạng trực tiếp", "trong": ["tools/"], "duoi": [".js"],
+      "cam": ["node:(https?|net|tls|dgram)", "\\bfetch\\("], "ly-do": "không gọi mạng trực tiếp"
+    },
+    {
+      "id": "AEF-03", "ten": "đáp án chỉ bộ chấm được đọc", "trong": ["tools/", "evaluation/bai/"], "duoi": [".js", ".md"], "tru": ["tools/lib/cham-bai.js"],
+      "cam": ["dap-an"], "ly-do": "đề và lệnh khác không được lộ đáp án"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
-# Báo cáo tháng: tháng này có khách nào, chuyến nào, giá bao nhiêu, và web có thiếu chuyến không
+# Đối chiếu chuyến (trước là Báo cáo tháng): booking và web lệch chuyến nào, khách nào chưa có giá
 
-> Từ 23/12/2026 trang là một tờ, mỗi chuyến một dòng ([`BAO-CAO-THANG-04`](../docs/decisions/bao-cao-thang-04.md)). Phần dữ liệu và API bên dưới còn nguyên; bố cục cũ (bảng tổng, chip Cần xem, bung khách) chỉ còn trong các quyết định 01 tới 03.
+> Từ 30/12/2026 trang là hai bên, chỉ hiện chuyến lệch và chuyến chưa có giá ([`DOI-CHIEU-01`](../docs/decisions/doi-chieu-01.md)). Phần dữ liệu và API bên dưới còn nguyên; bố cục cũ chỉ còn trong các quyết định [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md) tới [`04`](../docs/decisions/bao-cao-thang-04.md).
 
 Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)): bố cục, cột Web, tháng theo ngày chuyến, bản chép 0đ. Thêm 19/11/2026 ([`BAO-CAO-THANG-02`](../docs/decisions/bao-cao-thang-02.md)): hàng "Booking có, web chưa có" và lý do máy giữ, chỗ hiện do người dùng chốt. Thêm 29/11/2026: từ khi thôi Sheet sổ nợ, bỏ cột Sheet, chỉ so booking với web (người dùng đồng ý; mục [Sau khi thôi Sheet sổ nợ](#sau-khi-thôi-sheet-sổ-nợ-chỉ-so-booking-với-web-r2-từ-1122026)). Cách làm là ĐỀ XUẤT của Claude.
 
@@ -8,35 +8,34 @@ Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../
 
 Người mở: chủ sổ, sếp (trên 40 tuổi, Chrome thấy khoảng 1280×560). Chỉ xem, không ghi. Gắn với chỉ số M2 của [`UX-NEN-01`](../docs/decisions/ux-nen-01.md): mỗi container của booking có đúng một chuyến. Vấn đề, bằng chứng và cách đo: [BCT-001](../product/initiatives/bct-001.md).
 
-Hai câu hỏi mang tới (người dùng chốt 23/12/2026):
+Hai câu hỏi mang tới (người dùng chốt 30/12/2026):
 
-1. Web có thiếu chuyến nào của booking không?
-2. Tháng này có khách nào, chuyến nào, giá bao nhiêu?
+1. Số chuyến ở booking và web có khớp không, lệch chuyến nào?
+2. Còn bao nhiêu chuyến chưa có giá, của khách nào?
 
 Luồng:
 
-1. Mở mục **Báo cáo** ở menu trái. Mặc định là tháng hiện tại, mọi khách đang mở.
-2. Nhìn thứ nhất: hàng nút "Tất cả chuyến N", "Web thiếu N" (số trên nền đỏ), "Chưa giá N". Không thiếu chuyến nào thì chỗ nút thiếu ghi "Web đủ chuyến".
-3. Nhìn thứ hai: tờ. Cột STT · Khách · Ngày · Container · Số booking · Đơn giá · Phụ phí · Thành tiền. Khách theo tên, STT đánh số khách; chuyến theo ngày. Cuộn qua khách nhiều chuyến thì STT và tên khách vẫn ở ngay dưới tiêu đề.
-4. Bấm tên khách để thu hoặc mở; "Thu gọn hết" / "Mở hết" cho cả tờ. Khách đang thu chỉ còn STT và tên.
-5. Bấm "Web thiếu": chỉ còn chuyến web chưa có, ba cột tiền đổi thành "Vì sao web chưa có" kèm link tới chỗ xử lý. Trang đọc `/missing` lúc này, mỗi tháng một lần. Nút "Xem" ở dòng "Chưa vào sổ" của Sổ khách vào thẳng đây (`?month=&webchua=1`).
-6. Sửa giá: "Mở sổ" ở khách đang mở, tới đúng sổ, đúng tháng ở Sổ khách.
-7. Đổi tháng bằng ‹ › hoặc ô chọn. Tháng, nút lọc, "Thu gọn hết" nằm trên địa chỉ; chữ đang tìm và khách thu lẻ là tên khách nên chỉ giữ trong lịch sử của tab.
+1. Mở mục **Đối chiếu** ở menu trái. Mặc định là tháng hiện tại.
+2. Nhìn thứ nhất, bên trái: số Booking, số Web, số chuyến lệch (chữ đỏ) hay "Khớp hết".
+3. Nhìn thứ hai, dưới đó: từng chuyến lệch theo ngày. Chuyến web chưa có kèm lý do và link chỗ xử lý, đọc từ `/missing` sau khi danh sách đã hiện; chuyến khác có "Mở sổ".
+4. Bên phải: số chuyến và số khách chưa có giá, rồi từng khách. "Mở sổ" tới Sổ khách với `loc=thieu-gia`.
+5. Đổi tháng bằng ‹ › hoặc ô chọn; tháng nằm trên địa chỉ. Tham số cũ `webchua`, `viec`, `gon`, `lech` bỏ qua: nút "Xem" ở dòng "Chưa vào sổ" của Sổ khách mở đúng tháng, lý do đã hiện sẵn.
 
-Từng dòng hiện gì:
+Từng dòng của máy chủ đếm vào đâu (`compare` trong `bao-cao-thang-model.js`):
 
-| Dòng của máy chủ | Trên tờ |
-| --- | --- |
-| Chuyến web có ngày trong tháng | Đơn giá, phụ phí, thành tiền. Chưa có giá: "—", không tô màu. Phụ phí trống để trống |
-| `web.status` là `pending_review` | "Chờ kiểm" ở Thành tiền |
-| `web.debt_month` là tháng khác | Tiền chữ nhạt, ghi "nợ tháng MM/YYYY", không cộng |
-| `khop`, `thieu` mà không có `web`, không `web_khong_ngay`, không `cho_ngay` | Nền đỏ nhạt, "Web chưa có" |
-| `web_khong_ngay` | Ngày của booking, giá của chuyến không ghi ngày cùng container trong `khac_ngay`. Không đọc được giá thì "Web không ghi ngày, xem giá trong sổ" |
-| Chuyến còn lại trong `khac_ngay` | Một dòng riêng có giá: ngày của chuyến (28/10 ở tờ tháng 11), không ghi ngày thì "—" và nằm cuối |
-| `cho_ngay`, chuyến web ngoài tháng không tính vào nợ tháng này | Không lên tờ |
-| Khách có Phát sinh mà không có chuyến | Có tên, dòng "VAT, phí lẻ, khoản khác" và Cộng |
+| Dòng của máy chủ | Booking | Web | Trong danh sách lệch |
+| --- | --- | --- | --- |
+| `khop`, `thieu` có `web` hoặc `web_khong_ngay` | có | có | |
+| `khop`, `thieu` không có chuyến web | có | | Web chưa có |
+| `lech_ngay` | có | có | Lệch ngày, kèm ngày booking |
+| `khong_booking` còn chuyến web | | có | Booking không có |
+| `khong_ngay` | | có | Web không ghi ngày |
+| `cho_ngay`, `before_book`, `ngoai`, `chi_web` | | | Không; đếm ở dòng "Chưa tính" |
+| `khong_booking`, `ngoai` không còn chuyến web (xóa sau lượt so) | | | Không |
 
-Cuối mỗi khách: "Cộng" bằng Phát sinh tháng của sổ và bằng đúng các dòng phía trên. Phát sinh hơn hoặc kém tiền các chuyến thì có dòng "VAT, phí lẻ, khoản khác" ở giữa: VAT, dòng chỉ có phí, điều chỉnh, và phần tổng tháng của sổ gốc lớn hơn các dòng của nó. Tiền của nguyên một chuyến không bao giờ nằm ở dòng này. Khách một chuyến không có dòng Cộng (chuyến đó là tổng); đang lọc mà không thấy đủ chuyến thì cũng không có.
+Chưa có giá (`unpriced`): chuyến web có ngày trong tháng và chuyến trong `khac_ngay`, đơn giá và thành tiền đều NULL, không phải `pending_review`. 0 đồng là đã có giá.
+
+`state` là `none` hay `outside` thì bên trái chỉ có câu báo, không có số; bên phải vẫn đủ. `stale` thì có câu báo và số cũ.
 
 Chỗ xử lý của một chuyến web chưa có (`actionOf`):
 
@@ -44,10 +43,10 @@ Chỗ xử lý của một chuyến web chưa có (`actionOf`):
 | --- | --- |
 | `NO_BOOK`, `ROAD_NO_TAB` | Trang Khách, để gán tên chủ hàng. Người dùng không phải quản lý thấy "Quản lý gán ở trang Khách" |
 | Cần người, máy đã chọn sổ | Việc cần làm `?so=<sổ>&nhom=new` hay `checks`. Người dùng thấy "Quản lý xử lý" |
-| `MONTH_LOCKED`, xem trong sổ | "Mở sổ có chuyến này" khi máy chọn sổ khác sổ của nhóm; cùng sổ thì đã có "Mở sổ" ở tên khách |
+| `MONTH_LOCKED`, xem trong sổ | "Mở sổ" máy đã chọn |
 | Máy tự làm, chưa đọc được | Không có link |
 
-Màn hẹp: 761–1100px bảng cuộn ngang trong khung, STT và Khách đứng yên. Tới 760px mỗi chuyến là một khối dưới tên khách.
+Màn hẹp: tới 1100px hai bên xếp dọc, chuyến lệch ở trên. Tới 760px mỗi chuyến lệch là một khối.
 
 Không có điều kiện bị chặn vì trang không ghi gì.
 
@@ -63,7 +62,7 @@ Không có điều kiện bị chặn vì trang không ghi gì.
   - Mỗi dòng có: `tab`, `row`, `block` (khối tháng Sheet), `cont`, `family` (`BIEN`/`BO`/null), `amount_vnd` (chuỗi hoặc null), `date` (ngày Sheet), `status`, `booking` {`date`, `owner`, `ref`}.
 - **Trạng thái:**
   - `khop`: Sheet ghép booking.
-  - `lech_ngay`: lệch 4–31 ngày.
+  - `lech_ngay`: lệch 4–31 ngày với một chuyến booking chưa ghép dòng nào (DOI-CHIEU-01 mục 6).
   - `khong_booking`: Sheet có ngày, booking không có.
   - `khong_ngay`: Sheet không ngày.
   - `chep`: bản chép 0đ.
@@ -112,7 +111,7 @@ Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 | `DISMISSED` | chiếu sổ: người đã bấm "Đã xem, hết báo" ở Việc cần làm | Đã xem |
 | `MONTH_LOCKED` | chiếu sổ: tháng khóa trước 10/2026 | Cần người: nút Duyệt nằm ở hàng chờ của sổ |
 | `NEXT_RUN` | chiếu sổ: NEW | Máy tự làm |
-| `IN_BOOK_OTHER_DATE` | chiếu sổ không hiện dòng: sổ đã có chuyến | Xem trong sổ |
+| `NOT_IN_QUEUE` | Không tìm thấy dòng phù hợp trong hàng chờ. Chưa đủ căn cứ kết luận chuyến lệch ngày | Xem trong sổ |
 | `FUTURE`, `NOT_IN_SOURCE`, `SOURCE_INCOMPLETE` | ngày sau hôm nay; không còn trong bản chụp; dòng booking thiếu thông tin | Máy tự làm / Tự hết khi Sheet ghi |
 | `UNKNOWN`, `NOT_CHECKED` | không đọc được nguồn hay sổ; quá 40 sổ | — |
 

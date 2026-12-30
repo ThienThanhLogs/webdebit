@@ -28,6 +28,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ai-framework:
+    name: ai-framework ('${{ matrix.os }}')
+    runs-on: '${{ matrix.os }}'
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: node --test ai-framework/tests/*.test.js
+
   # Lọc theo file đổi bằng git diff (không dùng action ngoài). Push lên main và chạy tay luôn chạy đủ.
   # PR và lượt merge queue chỉ đổi tài liệu bỏ qua các job Postgres và bộ test trình duyệt (không file nào của bộ đó đọc
   # .md hay docs/); lint, unittest và test JS không cần trình duyệt vẫn chạy. Ba job sổ cũ trước V7 (`postgres-ledger`,
@@ -367,6 +382,7 @@ jobs:
   ci-ok:
     if: always()
     needs:
+      - ai-framework
       - changes
       - python
       - postgres-v7-backend

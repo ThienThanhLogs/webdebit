@@ -12,6 +12,9 @@ description: 'Quy trình gỡ lỗi trong repo webdebit: tìm nguyên nhân gố
 Lỗi người dùng báo cần năm điều: màn và sổ/tháng nào; đã làm gì; mong thấy gì; đã thấy gì; lúc nào, ai gặp. Tự tìm phần thiếu trước (trang Lịch sử, log `CAU-BAO:` theo [`GHI-CAU-BAO-01`](../../../docs/decisions/ghi-cau-bao-01.md), mở đúng màn chỉ đọc). Vẫn thiếu điều làm đổi hướng tìm thì hỏi một lần, gộp các câu. Không đoán "mong thấy gì" của một con số. Tên khách, số tiền thật chỉ ở chat, không vào repo hay PR.
 
 **Cách làm**
+
+Áp dụng [kiểm theo rủi ro](../../../product/README.md#kiểm-theo-rủi-ro) để loại trừ nguyên nhân khác, kiểm nơi quyết định và tính đáp án độc lập trước khi duyệt.
+
 - Hệ nhiều tầng (UI → API V7 → PostgreSQL, CI → `npm run check` → bộ test): ghi dữ liệu vào/ra ở mỗi ranh giới, chạy một lần để thấy tầng nào hỏng rồi mới đào tầng đó. Giá trị sai nằm sâu thì lần ngược tới nguồn và sửa ở nguồn.
 - Có đoạn code tương tự đang chạy đúng trong repo thì so với nó.
 - Viết test tái hiện lỗi trước (đỏ), rồi mới sửa (xanh). Một bản sửa cho đúng gốc, không kèm refactor tiện tay; kiểm lại theo skill `kiem-chung-truoc-khi-bao-xong`.

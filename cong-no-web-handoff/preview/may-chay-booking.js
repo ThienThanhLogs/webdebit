@@ -31,7 +31,7 @@
     missing: { name: 'Booking có, web chưa có', about: 'Chuyến đã đi theo booking mà chưa sổ web nào có.' },
     nosource: { name: 'Trên web, booking không có', about: 'Sổ web tính tiền một container mà booking không có.' },
     nodate: { name: 'Web thiếu ngày', about: 'Dòng sổ web không có ngày, booking có. Không đổi tiền.' },
-    recent: { name: 'Tháng này, web chưa có', about: 'Chuyến tháng này có trong booking mà sổ web chưa có. Lý do máy chưa đưa vào: Báo cáo tháng.' },
+    recent: { name: 'Tháng này, web chưa có', about: 'Chuyến tháng này có trong booking mà sổ web chưa có. Lý do máy chưa đưa vào: Đối chiếu chuyến.' },
   };
   const state = { body: null, data: null, failed: false, open: null, book: '', ids: new Map() };
   // API cũ (trước 10/12/2026) không có `web_check`: coi như chưa có lượt nào, không đứng mãi ở "Đang tải…".
@@ -95,7 +95,7 @@
     const book = row.tab && row.customer_id ? bookCell(row.tab, row.month, '', row.customer_id)   // mã sổ web có sẵn
       : row.tab ? bookCell(row.tab, row.month, ` <span class="bk-sub">dòng ${esc(row.row)}</span>`)
       : row.suggest ? `<span class="bk-sub">gợi ý</span> ${bookCell(row.suggest.tab, row.month)}` : '—';
-    // Web chưa có: lý do máy giữ từng chuyến nằm ở danh sách "web chưa có" của Báo cáo tháng (BAO-CAO-THANG-02).
+    // Web chưa có: lý do máy giữ từng chuyến nằm ở danh sách "web chưa có" của Đối chiếu chuyến (BAO-CAO-THANG-02).
     const reason = row.group === 'recent' && src?.date
       ? `${esc(why(row))}: <a href="${reportHref(src.date.slice(0, 7))}">xem lý do</a>` : esc(why(row));
     // Chỉ dòng "booking không có" mới ghi "không có"; dòng chưa ghép của cặp tính hai lần thì chuyến đã ghép dòng kia, để trống.

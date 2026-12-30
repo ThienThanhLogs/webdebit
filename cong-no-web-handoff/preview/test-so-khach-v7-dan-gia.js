@@ -48,7 +48,7 @@ test('theo thứ tự: chỉ ghi chuyến web sửa được; lý do không ghi;
   // 45.500.000 (đơn giá + phụ phí đang có) + 7.000.000 (40 → 47 triệu) + 500.000
   assert.equal(plan.deltaVnd, 53000000n);
   assert.equal(plan.afterVnd, 153000000n);
-  assert.deepEqual(plan.writes.map(item => [item.overwrite, item.small]), [[false, false], [true, false], [false, true]]);
+  assert.deepEqual(plan.writes.map(item => [item.overwrite, item.doubt]), [[false, null], [true, null], [false, 'small']]);
 });
 
 test('ghép container: không có trong sổ, có nhiều dòng, dán hai lần cho một chuyến thì không ghi', () => {
@@ -73,13 +73,16 @@ test('sau review: dòng trống sau chuyến cuối là trống; trùng giá đa
   assert.match(M.parsePricePaste('99999999999999999999').errors.join(' '), /Dòng 1/);
 });
 
-test('dán lô: giá ngoài [1.000.000, 1 tỷ] mang cờ doubt (small cũ vẫn có), giá trong khoảng thì không', () => {
-  const plan = M.planPricePaste(M.parsePricePaste('DEMU0000001\t2000000000'), snapshot, []);
-  assert.deepEqual(plan.writes.map(item => [item.doubt, item.small]), [['large', false]]);
-  const low = M.planPricePaste(M.parsePricePaste('DEMU0000001\t45'), snapshot, []);
-  assert.deepEqual(low.writes.map(item => [item.doubt, item.small]), [['small', true]]);
-  const fine = M.planPricePaste(M.parsePricePaste('DEMU0000001\t45000000'), snapshot, []);
-  assert.deepEqual(fine.writes.map(item => item.doubt), [null]);
+test('dán lô: giá lạ mang cờ doubt theo luật chung (so-khach-v7-gia-la.js), so với giá khác của sổ; chỉ cờ, vẫn ghi được', () => {
+  const doubt = text => M.planPricePaste(M.parsePricePaste(text), snapshot, []).writes.map(item => item.doubt);
+  assert.deepEqual(doubt('DEMU0000001\t2000000000'), ['large']);
+  assert.deepEqual(doubt('DEMU0000001\t45'), ['small']);
+  assert.deepEqual(doubt('DEMU0000001\t45000000'), [null]);
+  // Giá mốc của chuyến 1 là 40 và 45 triệu (chuyến 2 và 7): thiếu hay thừa một số 0.
+  assert.deepEqual(doubt('DEMU0000001\t4500000'), ['low']);
+  assert.deepEqual(doubt('DEMU0000001\t450000000'), ['high']);
+  // Số trong cùng lượt dán chưa phải giá mốc: ghi đè cả hai giá cũ thì vẫn so với giá đang có trong sổ.
+  assert.deepEqual(doubt('DEMU0000002\t4000000\nDEMU0000007\t4500000'), ['low', 'low']);
 });
 
 // WEB-CHINH-01 mục 4: dán cột phụ phí riêng (PHU-PHI-01), cùng cách chọn dòng và luật bỏ qua như dán giá.

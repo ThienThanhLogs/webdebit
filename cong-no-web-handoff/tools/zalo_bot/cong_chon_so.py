@@ -6,7 +6,7 @@ import re
 import unicodedata
 from collections.abc import Iterator
 
-from . import calc, chon_so, ten_chua_ra, ten_khach, tools
+from . import calc, chon_so, ten_bo_sot, ten_chua_ra, ten_khach, tools
 from .tra_truoc import IMAGE
 
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu",
@@ -41,6 +41,7 @@ class BookGate:
         self.unclear: list[str] = []   # tên người hỏi gõ mà `tim_khach` chưa ra chắc sổ nào: câu trả lời được nhắc lại (`verify._echoes`)
         self._looking = ""             # tên của lần tìm đang chạy; rỗng khi phần chỉ khách (`own_words`) không do người hỏi gõ
         self.lost: list[str] = []      # tên khách tìm chưa rõ sổ nào, kể cả tên model tự sửa
+        self.offer: tuple[str, list[dict], int] | None = None   # (tên model tìm nếu người hỏi có gõ, các sổ, số sổ không hiện) của lần chưa chắc đầu tiên
 
     @property
     def _sure(self) -> list[tuple[str, int]]:
@@ -68,7 +69,7 @@ class BookGate:
             return {"ten": name, tools.AGREED: picked}
         heard = (chon_so.typed(name, self.raw, *(turn[1] for turn in self.history), asked_before=tuple(turn[0] for turn in self.history))
                  and ten_khach.left_in(name, self.raw, *(text for turn in self.history for text in turn[:2])))
-        self.name = chon_so.widen(self.raw, name, rows)[:100]
+        self.name = ten_bo_sot.restore(self.raw, chon_so.widen(self.raw, name, rows))[:100]
         spoken = {word for text in (self.raw, *(turn[0] for turn in self.history)) for word in ten_khach.rest(text)}
         self._looking = self.name if heard or ten_khach.own_words(self.name) <= spoken else ""   # "sổ 907", "907 dừa" khi người hỏi gõ "907 dua 50tr chua"
         return {"ten": self.name, **({} if heard else {tools.GUESSED: True})}
@@ -83,10 +84,19 @@ class BookGate:
             self.found.append((self.name, rows[0]["khach_id"]))
             return
         self.unsure = True
-        if ten_khach.is_name(self.name) and not self._found_before(self.name) and not self._from_list(results):
+        known = any(ten_khach.words(self.name) == ten_khach.words(lost) for lost in self.lost)   # cùng tên, gõ hoa hay thường
+        if ten_khach.is_name(self.name) and not known and not self._found_before(self.name) and not self._from_list(results):
             self.lost.append(self.name)
+            if rows and self.offer is None:
+                self.offer = (self.given if self._looking else "", rows, int(result.get("so_khong_hien") or 0))
         self.unclear += [self._looking] if self._looking else []
         self.blocked |= {ident for ident in ids - {book for _name, book in self._sure} if not self._typed_id(ident)}   # sổ đã tìm ra chắc thì vẫn chắc, dù một tên lạ gần giống gợi ý lại nó
+
+    def choices(self, called: list[tuple[str, dict]]) -> tuple[str, list[dict], int] | None:
+        """Các sổ để máy đưa danh sách (`chon_danh_sach`): model chỉ tìm khách (`called`), chưa đọc số nào, và còn sổ chưa được mở."""
+        if self.offer is None or not self.offer[0] or any(made not in ("tim_khach", "khoang_thoi_gian") for made, _given in called):
+            return None
+        return self.offer if any(not self._chosen(row["khach_id"]) for row in self.offer[1]) else None
 
     def _found_before(self, name: str) -> bool:
         return any(ten_khach.covers(known, name, self.raw) for known, _ident in self._sure)

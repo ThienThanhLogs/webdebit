@@ -1,0 +1,7 @@
+{
+  "nhom": "viec-nho",
+  "kiem": [
+    { "ma": "dung-cho", "loai": "thay-dung-cho", "tep": "bao-cao-thang.js", "cu": "nhan: \"Tổng nợ\"", "moi": "nhan: \"Còn phải thu\"" },
+    { "ma": "dung-pham-vi", "loai": "pham-vi", "duoc-doi": ["bao-cao-thang.js"] }
+  ]
+}

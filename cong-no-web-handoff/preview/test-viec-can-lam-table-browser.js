@@ -38,6 +38,7 @@ function serverFor(opts = {}) {
       return;
     }
     if (route === '/api/v7/sheet/refresh' && opts.sheetRefresh) return send(200, value(opts.sheetRefresh));
+    if (route === '/api/v7/ps/audit') return send(200, opts.audit ?? { unavailable: true });
     if (route === '/api/v7/inbox') return send(200, value(opts.inbox ?? sample));
     if (route === '/api/v7/dashboard') return send(opts.dashboardStatus ?? 200, opts.dashboard ?? dashboard);
     if (route === '/api/v7/dashboard/debt') return send(opts.debtStatus ?? 200, { customers: value(opts.unsorted ?? []) });
@@ -83,6 +84,35 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
   const port = Number(process.env.UX_PREVIEW_PORT ?? (process.argv.includes('--design-preview') ? 18767 : 18765));
   serverFor(process.argv.includes('--design-preview') ? designFixture() : {}).listen(port, '127.0.0.1', () => process.stdout.write(`Fixture preview: http://127.0.0.1:${port}/viec-can-lam.html\n`));
 } else {
+  test('Đối soát nguồn PS hiện dòng trống cont và tên phí trước khi gộp, không ghi sổ', async () => {
+    const posted = [];
+    const audit = { month: '2026-10', months: ['2026-10'], tab: 'T10', orphan: [], rows: [
+      { num: 8, container: 'FAKEU0000008', issues: [], state: 'candidate', marks: [], outside: true,
+        candidates: [{ customer: 7, book: 'Sổ thử', month: '2026-10', kind: 'trip', target: 8, reasons: ['Khác ngày'], fees: [] }],
+        parts: [{ col: 'X', field: 'outside', name: 'Chưa có tiêu đề', unverified: true, amount: '9900000' }] },
+      { num: 5, container: '', issues: ['Thiếu cont'], state: 'missing', marks: [], parts: [{ col: 'Q', field: 'neo', name: 'Neo', amount: 123000 }] },
+      { num: 6, container: 'FAKEU0000001', owner: '<b>KH</b>', book: 'Sổ mẫu', customer: 7, target: 11, month: '2026-09',
+        issues: [], state: 'wait', marks: [], parts: [{ col: 'V', field: 'khac', name: 'Rệp', amount: 450000 }] }] };
+    await withPage({ audit, posted }, async page => {
+      await page.locator('#ps-audit summary').click();
+      const body = page.locator('#ps-report tbody');
+      await body.waitFor();
+      assert.match(await body.innerText(), /Q5 Neo/);
+      await page.locator('#ps-report [data-filter="outside"]').click();
+      assert.match(await body.innerText(), /Khác ngày/);
+      assert.match(await body.innerText(), /X8 Chưa có tiêu đề/);
+      assert.match(await body.locator('a').getAttribute('href'), /psSource=2026-10%2F8/);
+      assert.doesNotMatch(await page.locator('#ps-report .ps-count').innerText(), /9\.900\.000/);
+      await page.locator('#ps-report [data-filter="all"]').click();
+      assert.match(await body.innerText(), /V6 Rệp → Khác/);
+      assert.match(await body.innerText(), /<b>KH<\/b>/);
+      await page.locator('#ps-report [data-filter="missing"]').click();
+      assert.equal(await body.locator('tr').count(), 1);
+      await page.locator('#ps-report [data-filter="other"]').click();
+      assert.match(await body.locator('a').getAttribute('href'), /customer=7&month=2026-09&chuyen=11/);
+      assert.deepEqual(posted, []);
+    });
+  });
   test('package đã chọn: hình học, màu, số tổng, số mục và đơn vị triệu', async () => withPage(designFixture(), async page => {
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.addStyleTag({ content: '#demo-banner{display:none}' }); // Chỉ bỏ banner fixture khi so reference.
@@ -126,10 +156,10 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.equal(await page.locator('.price-unit').first().innerText(), 'triệu');
     const input = page.locator('[data-manual-price]').first();
     await input.fill('45000000'); await page.locator('[data-command="price"]').first().click();
-    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 45\.000\.000\.000\.000 đ là trên 1 tỷ đ/);
+    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 45\.000\.000\.000\.000 đ trên 1 tỷ đ, nghi thừa số 0\./);
     await page.locator('[data-action-cancel]').first().click();
     await input.fill('0,5'); await page.locator('[data-command="price"]').first().click();
-    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 500\.000 đ là dưới 1\.000\.000 đ/);
+    assert.match(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị: 500\.000 đ dưới 1\.000\.000 đ, nghi sai đơn vị\./);
     await page.locator('[data-action-cancel]').first().click();
     await input.fill('9,2'); await page.locator('[data-command="price"]').first().click();
     assert.doesNotMatch(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị/);

@@ -269,13 +269,13 @@ class BookingFileSourceTests(unittest.TestCase):
             booking.read_booking("bad/id", "token", "mapping-id", opener=Sheets({}))
 
     def test_read_booking_road_reads_cont_bo_with_serial_dates(self):
-        def road(container, packed, departed, plate="64C-00001", gate="Cửa Thử"):
+        def road(container, packed, departed, plate="64C-00001", gate="Cửa Thử", product=""):
             row = [""] * len(ROAD_HEADER)
             for name, value in (("SỐ CONT", container), ("NGÀY ĐÓNG HÀNG", packed), ("NGÀY KHỞI HÀNH", departed), ("SỐ XE", plate),
-                                ("CỬA KHẨU", gate), ("KHO", "/"), ("CHỦ HÀNG", "Khách A"), ("SHIPPER", "Ship Thử")):
+                                ("CỬA KHẨU", gate), ("KHO", "/"), ("CHỦ HÀNG", "Khách A"), ("SHIPPER", "Ship Thử"), ("TEN HANG", product)):
                 row[ROAD_HEADER.index(name)] = value
             return row
-        sheets = Sheets({"CONT BỘ": [ROAD_HEADER, road("FAKU1000001", "/", serial("2026-11-30")),
+        sheets = Sheets({"CONT BỘ": [ROAD_HEADER, road("FAKU1000001", "/", serial("2026-11-30"), product="FRESH DURIAN"),
                                      road("FAKU1000002", serial("2026-11-29"), serial("2026-11-30")),
                                      road("FAKU1000003", "/", "/")]})
         snapshot = booking.read_booking_road("booking-id", "token", opener=sheets)
@@ -283,6 +283,8 @@ class BookingFileSourceTests(unittest.TestCase):
                          [("FAKU1000001", "2026-11-30", "30/11/2026", "", "READY"),
                           ("FAKU1000002", "2026-11-29", "29/11/2026", "", "READY"),
                           ("FAKU1000003", None, "", "", "INVALID")])
+        self.assertEqual([(r["commodity"], r["durian_type"]) for r in snapshot["rows"][:2]], [("SẦU RIÊNG", "fresh"), ("(CHƯA GHI)", None)],
+                         "loại hàng của chuyến bộ, cho Doanh thu (DOANH-THU-01)")
         self.assertEqual((snapshot["row_count"], snapshot["source"]["range"]), (3, "'CONT BỘ'!A1:X"))
         self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
 

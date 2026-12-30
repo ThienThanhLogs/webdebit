@@ -123,5 +123,7 @@ test("trên repo git thật: thấy file chưa commit, bỏ qua nhánh cất gi�
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root, WEBDEBIT_WEB_URL: "" };
   const opened = spawnSync(process.execPath, [path.join(__dirname, "keo-main-khi-mo-phien.js")], { env, encoding: "utf8" });
   const said = JSON.parse(opened.stdout).hookSpecificOutput.additionalContext;
-  assert.match(said, /bàn trước, làm sau[^]*không đọc được (?=.*GitHub)(?=.*bảng Theo dõi việc).* nên danh sách có thể thiếu/);
+  assert.match(said, /Mỗi việc hỏi từng câu, chờ trả lời mới sửa/);
+  assert.match(said, /Nếu mơ hồ chỉ hỏi mở về lần gần nhất rồi dừng/);
+  assert.match(said, /không đọc được (?=.*GitHub)(?=.*bảng Theo dõi việc).* nên danh sách có thể thiếu/);
 });

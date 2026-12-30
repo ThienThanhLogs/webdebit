@@ -70,7 +70,7 @@ class BookingCheckTests(unittest.TestCase):
         self.assertEqual(stats, {"dong_thieu_ngay": 1, "dong_lap_cung_ngay": 1, "dong_khong_phai_chuyen": 1, "dong_lap_tab_truoc": 1})
         self.assertEqual({(row["tab"], row["family"]) for row in rows}, {("CONT_NGUON", "BIEN"), ("CONT_BO", "BO")})
         self.assertEqual(rows[0], {"family": "BIEN", "tab": "CONT_NGUON", "line": 2, "cont": "DUPU1111111", "date": "2026-03-10",
-                                   "owner": "KHACH A", "ref": "BK", "price": ""})
+                                   "owner": "KHACH A", "ref": "BK", "price": "", "commodity": None, "durian_type": None})
         self.assertEqual([row["cont"] for row in fix], ["JUNK1616161"])
 
     def test_booking_rows_to_fix_and_rows_that_are_not_trips(self):
@@ -139,8 +139,21 @@ class BookingCheckTests(unittest.TestCase):
                          {("NGAY_TU_NGUON", "51C11111"), ("LECH_NGAY", "NYKU1000003")})
         self.assertEqual(result["hidden"], {"KHONG_PHAI_CONT": 1})
         got = sorted((row["cont"], row["status"], row["amount_vnd"]) for rows in report["months"].values() for row in rows)
-        self.assertEqual(got, [("51C11111", "khop", "40000000"), ("NYKU1000003", "khop", None), ("NYKU1000003", "lech_ngay", "40000000"),
-                               ("THUE", "khong_ngay", "40000000")])
+        self.assertEqual(got, [("51C11111", "khop", "40000000"), ("NYKU1000003", "khong_booking", "40000000"),
+                               ("NYKU1000003", "khop", None), ("THUE", "khong_ngay", "40000000")])
+        self.assertEqual([row["date"] for row in report["months"]["2026-09"]], ["2026-09-01"], "chuyến web dư nằm ở tháng của chính nó")
+
+    def test_a_booking_trip_is_never_counted_twice_in_the_month_report(self):
+        """DOI-CHIEU-01: web có hai chuyến cùng container gần một chuyến booking, chuyến ghép được chưa có giá: chuyến kia là web dư, không
+        phải lệch ngày với chuyến booking đã ghép. Lệch ngày thật (chuyến booking còn trống) giữ nguyên."""
+        rows = [sheet("A", 1, "HAIU1000001", "2026-10-10", amount=0), sheet("A", 2, "HAIU1000001", "2026-10-12"),
+                sheet("A", 3, "LECU1000002", "2026-10-20")]
+        _, report = self.check(rows, [sea("HAIU1000001", "2026-10-10"), sea("LECU1000002", "2026-10-05")], [road("ROAU6666666", "2026-05-05")], report=True)
+        month = report["months"]["2026-10"]
+        self.assertEqual(sorted((row["cont"], row["status"], row["date"]) for row in month),
+                         [("HAIU1000001", "khong_booking", "2026-10-12"), ("HAIU1000001", "khop", "2026-10-10"), ("LECU1000002", "lech_ngay", "2026-10-20")])
+        booked = [(row["cont"], row["booking"]["date"]) for row in month if row.get("booking")]
+        self.assertEqual(len(booked), len(set(booked)), "mỗi chuyến booking một dòng")
 
     def test_old_and_road_duplicates_stay_inside_the_window(self):
         rows = [sheet("A", 1, "OLDU5555555", "2025-06-10"), sheet("B", 1, "OLDU5555555", "2025-06-10"),

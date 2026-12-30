@@ -387,5 +387,10 @@ def read_booking_road(booking_id: str, access_token: str, opener: Callable[..., 
     """road.json từ tab "CONT BỘ" của file booking; cùng khóa với `read_road`."""
     grids, struck, read = read_grids(booking_id, access_token, opener, [ROAD_TAB], ROAD_RANGE)
     rows = connector.parse_road_values(grids[0], struck[0])
+    for row in rows:   # DOANH-THU-01: như chuyến biển, để tách sầu riêng tươi và đông lạnh
+        if "product_name" in row:
+            name = row.pop("product_name")
+            row["commodity"] = commodity(name)
+            row["durian_type"] = connector.durian_type(name, row["commodity"])
     return {"source": {"spreadsheet_id": booking_id, "range": a1(ROAD_TAB, ROAD_RANGE)}, "rows": rows,
             "row_count": len(rows), "sha256": _sha256({"road": read})}

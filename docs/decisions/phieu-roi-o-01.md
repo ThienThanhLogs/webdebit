@@ -15,7 +15,7 @@ Sổ khách, ba luật cho ô sửa tại chỗ:
 
 Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
-- Câu hỏi đổi tháng trả lời như câu hỏi về giá ([`GIA-DON-VI-01`](gia-don-vi-01.md)), chung một đoạn code: tiêu điểm ở Giữ ngày cũ, Tab hay
+- Câu hỏi đổi tháng trả lời như câu hỏi về giá ([`GIA-DON-VI-01`](gia-don-vi-01.md)), chung một đoạn code: lưu bằng Enter thì tiêu điểm ở Giữ ngày cũ, Tab hay
   Enter theo đà không chuyển phiếu; muốn chuyển bằng phím thì phím → rồi Enter. Dải hỏi hiện ngay dưới con trỏ nên bấm lại đúng chỗ vừa bấm
   cũng không tính (đo 25/12/2026: trước khi chặn, 30 trên 252 chỗ bấm chậm hai lần là chuyển luôn; sau khi chặn, 0). Bấm lại vào ô ngày thì
   câu hỏi đóng, gõ tiếp.
@@ -26,6 +26,9 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Riêng câu hỏi của ngày chuyến: **nửa giây đầu bấm nút Chuyển chưa tính** (người dùng chốt 25/12/2026: "Add the guard"). Cửa sổ 1280 và
   1366px, nút hiện ra đè 89% ô đơn giá của hàng dưới, nên Enter xong bấm ngay vào ô giá đó là chuyển chuyến. Phím → rồi Enter không phải chờ.
   Câu hỏi của phiếu thu và của giá chưa có luật này, chưa đo.
+- **Rời ô ngày bằng Tab hay chuột mà ngày sang tháng khác: câu hỏi hiện ra, con trỏ ở yên chỗ vừa tới** (26/12/2026, thẻ v411, cả ngày chuyến lẫn
+  ngày phiếu). Trước đó câu hỏi kéo con trỏ về Giữ ngày cũ: gõ ngày rồi bấm sang ô giá và gõ tiếp thì cả giá lẫn ngày đều mất, không câu báo. Chỉ
+  Enter mới đưa con trỏ tới Giữ ngày cũ, vì Enter lần nữa là nhịp mở ô hàng dưới. Ngày chưa lưu vẫn nằm trong ô, câu hỏi đứng đó tới khi trả lời.
 - Ngày sai hay sau hôm nay báo ngay tại ô, không gửi lệnh; máy chủ vẫn kiểm như trước.
 - Cùng tháng thì ô hiện ngay, lệnh ghi nền ([`NHAP-NHANH-01`](../../specs/nhap-nhanh-01.md)). Sang tháng khác và ngày cấn trừ (ghi cả hai
   sổ) thì chờ máy chủ.
