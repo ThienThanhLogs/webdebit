@@ -223,4 +223,4 @@ const kePhu = ({ viec, soDinh, soGo }) => {
   return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}.`;
 };
 
-module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };
+module.exports = { VIEC_BAM, doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };

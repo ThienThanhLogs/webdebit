@@ -21,7 +21,7 @@ const path = require("node:path");
 const GOC = path.resolve(__dirname, "../..");
 const UNG_DUNG = "cong-no-web-handoff/preview";
 
-// tim → thay: một chỗ sửa; sua: nhiều chỗ, khi web chặn cùng một lỗi ở nhiều lớp. nhom: loại lỗi mà nó đại diện. loai: bộ kiểm phải đỏ vì một trong các loại lỗi này (to-giay.js), đỏ vì lý do khác thì không tính là bắt được. sach: thử bằng các chuỗi và luật của lượt sạch.
+// tim → thay: một chỗ sửa; sua: nhiều chỗ, khi web chặn cùng một lỗi ở nhiều lớp. nhom: loại lỗi mà nó đại diện. loai: bộ kiểm phải đỏ vì một trong các loại lỗi này (to-giay.js), đỏ vì lý do khác thì không tính là bắt được. noi: chữ phải có trong câu lỗi, khi một loại lỗi có nhiều đường ra. sach: thử bằng các chuỗi và luật của lượt sạch.
 // Nửa sau là các lỗi bộ kiểm bản đầu bỏ lọt hoặc chỉ bắt nhờ may, tìm ra khi nghiệm thu (specs/kiem-nhap-lieu.md).
 const LOI_CAI = [
   { ten: "sai-o", nhom: "sai ô", loai: ["SAI-O"], file: "so-khach-v7-con-tro.js", ke: "Enter nhảy hai hàng thay vì một",
@@ -70,7 +70,7 @@ const LOI_CAI = [
     tim: "${hint || priceText}</td>`", thay: "${hint || (trip.id === 15 ? '49.000.000' : priceText)}</td>`" },
   { ten: "treo", nhom: "trang không hết việc", loai: ["TREO"], file: "so-khach-v7-api.js", ke: "lưu xong mà trang vẫn tính là còn việc đang chạy",
     tim: "          savedNow(item);\n", thay: "          savedNow(item);\n          track(new Promise(() => {}));\n" },
-  { ten: "nut-chuyen-tat", nhom: "không bấm được", loai: ["HUT"], file: "so-khach-v7-edit-ui.js", ke: "nút Chuyển của câu hỏi đổi tháng không bấm được: phải báo chưa kiểm đủ, không được xanh",
+  { ten: "nut-chuyen-tat", nhom: "không bấm được", loai: ["HUT"], noi: "đổi ngày", file: "so-khach-v7-edit-ui.js", ke: "nút Chuyển của câu hỏi đổi tháng không bấm được: phải báo chưa kiểm đủ, không được xanh",
     tim: '<button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng', thay: '<button type="button" class="move-yes" disabled tabindex="-1">Chuyển sang tháng' },
   { ten: "loi-hen-gio", nhom: "trang tự ném lỗi", loai: ["TRANG-LOI"], file: "so-khach-v7-ui.js", ke: "trang ném lỗi trong một hẹn giờ",
     tim: "changeTimer = setTimeout(applyChange, 300);", thay: "changeTimer = setTimeout(() => { throw Error('hỏng trong hẹn giờ'); }, 300);" },
@@ -156,7 +156,7 @@ function main(chon, { spawn = spawnSync, chep = chepWeb } = {}) {
     }
     for (const x of cai) {
       const batDau = Date.now(), kq = voiLoiCai(path.join(thuMuc, UNG_DUNG, x.file), x.sua ?? [[x.tim, x.thay]], () => chay(thuMuc, spawn, x.sach));
-      const dung = kq?.kieu === "do" && kq.loi.find((l) => x.loai.includes(l.loai));
+      const dung = kq?.kieu === "do" && kq.loi.find((l) => x.loai.includes(l.loai) && l.ke.includes(x.noi ?? ""));
       if (!dung) hong += 1;
       if (!kq) dong.push(`KHÔNG CÀI ĐƯỢC ${x.ten}: mã ${x.file} đã đổi, sửa lại chỗ cài`);
       else {

@@ -13,7 +13,7 @@
 
 "use strict";
 
-const { sinh, NGOAI_SACH } = require("./chuoi.js");
+const { sinh, NGOAI_SACH, VIEC_BAM } = require("./chuoi.js");
 const { choi } = require("./nguoi-go.js");
 const { docCa, soVoiMong } = require("./ca.js");
 
@@ -30,11 +30,11 @@ async function chayNhanh({ goc, sach = false, chay = choi } = {}) {
   const het = [], viec = sach ? HAT_SACH.map((h) => [h, sinh(h, { tat: Object.keys(NGOAI_SACH) }), []]) : [...docCa().map((ca) => [ca.file, ca.chuoi, ca.mong]), ...HAT_XANH.map((h) => [h, sinh(h), []]), ...SEED_CO_DINH.map((x) => [x.hat, sinh(x.hat), x.mong])];
   for (const [hat, chuoi, mong] of viec) {
     lan += 1;
-    const { loi, hut, hong } = await chay(chuoi, { goc, sach }), so = soVoiMong(loi, mong);
+    const { loi, hut, hong, vetBuoc } = await chay(chuoi, { goc, sach }), so = soVoiMong(loi, mong);
     if (hong) return { hat, loi: [], lan, hong, het };
     // Bấm hụt thì số của lượt đó chưa hề được gõ: không ra lỗi nào cũng không được tính là đúng, càng không được tính là lỗi cũ đã hết.
     if (!hut) het.push(...so.het.map((x) => `${hat}: ${x}`));
-    else so.loiMoi.push({ loai: "HUT", luat: null, o: null, so: null, ke: `bấm hụt ${hut} lần nên chưa kiểm đủ` });
+    else so.loiMoi.push({ loai: "HUT", luat: null, o: null, so: null, ke: `bấm hụt ${hut} lần nên chưa kiểm đủ: ${[...new Set((vetBuoc ?? []).filter((b) => b.hut).map((b) => VIEC_BAM[b.lam] ?? b.lam))].join(", ")}` });
     if (so.loiMoi.length) return { hat, loi: so.loiMoi, lan, hong: null, het };
   }
   return { hat: null, loi: [], lan, hong: null, het };
