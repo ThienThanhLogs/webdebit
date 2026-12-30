@@ -31,7 +31,7 @@ Khi chuyển hẳn khỏi Sheet, câu "web tự ghi tiền theo giấy" sẽ đ�
 1. Ở máy có Zalo, job `insurance_sync.py` của dự án `zalo-audit-viewer` đã chạy 15 phút một lần (đọc group, tải PDF, OCR, kiểm phép cộng) và ghi `insurance-snapshot.json`. Spec này thêm một bước đẩy bản gọn của file đó lên `hao` (mục [Nguồn](#nguồn-và-đường-đẩy-lên-hao)).
 2. Mở sổ khách. Đầu sổ, cạnh "PS cần xem", có **"Bảo hiểm cần xem: K"** khi sổ có giấy cần người xem.
 3. Bấm vào thì mở danh sách ngay dưới đầu sổ. Mỗi dòng gồm container, booking, số giấy, ngày tàu chạy, "Giấy X · Web Y", lý do, việc cần làm và nút **Mở giấy**.
-4. Giấy chưa gắn được vào sổ nào (không có booking, chưa có chuyến) nằm trong tab **Việc cần làm**, nhóm "Giấy bảo hiểm chưa có chuyến".
+4. Giấy chưa gắn được vào sổ nào (không có booking, chưa có chuyến) nằm trong tab **Việc cần làm**, nhóm "Giấy bảo hiểm chưa có chuyến". **Thay 30/12/2026** bằng một dòng chữ cho mỗi chuyến thiếu phí, không nút ([BAO-THIEU-PHI-01](../docs/decisions/bao-thieu-phi-01.md)).
 5. Khoản đổi loại do máy làm vào Lịch sử: "Đổi loại theo giấy bảo hiểm số …: Khác → Bảo hiểm, tổng không đổi".
 
 **Trạng thái của một giấy:**
