@@ -20,7 +20,8 @@ const LUAT = {
   "GHI-SO-BO": "I2", // người gõ đã bỏ số (Esc, hay gõ đè lúc ô còn mở) mà nó vẫn nằm trong sổ
   "XOA-ROI": "I2", // người gõ bảo xóa mà sổ vẫn giữ, màn không nói
   "XOA-LA": "I2", // số đang có trong sổ bị bỏ mà không ai bảo xóa hay thay
-  "SO-CU-DE-MOI": "I3", // số gõ trước nằm lại, số gõ sau ở cùng ô mất
+  "SO-CU-DE-MOI": "I3", // số gõ trước nằm lại, số gõ sau ở cùng ô mất, màn chưa từng nói
+  "SO-CU-BAO-MAT": "I3", // như trên, nhưng câu "chưa lưu" có hiện rồi tự mất
   "MAN-LUI": "I3", // số đã vào sổ rồi mà màn quay lại hiện số cũ, lúc trang không còn việc gì đang chờ
   "BAO-SAI": "I4", // màn nói chưa lưu (hay mãi "đang lưu") mà sổ đã có
   "BAO-DA-LUU": "I4", // màn nói đã lưu mà sổ không có
@@ -48,6 +49,8 @@ function toGiay() {
   const xoa = []; // { o, luc }: người dùng bảo xóa ô
   const nguoiKhac = []; // { so, o, luc }
   const vao = []; // { so, o, luc }: số vào sổ do lệnh của trang
+  const noiRa = []; // { cau, truoc, luc }: câu vừa hiện ra, và các câu đang hiện ngay trước đó
+  let dangNoi = [];
   let lanDan = 0;
   const loi = [];
   let luc = 0;
@@ -69,6 +72,11 @@ function toGiay() {
     // dù sau đó người gõ nhấn Enter hay Esc. Chỉ khai khi thấy ô còn mở và còn đúng số đó: đã rời ô rồi thì nó là một số riêng, mất là mất.
     goDe(o, so) { const x = go.findLast((g) => g.o === o && g.so === so); if (x) x.de = true; },
     lanDan: () => ++lanDan,
+    // Mọi câu màn đang hiện, mỗi lần nhìn. Giữ thứ tự với các việc: câu hiện ra trước khi bấm thì không nói gì về lần bấm đó.
+    nghe(nay) {
+      for (const cau of nay) if (!dangNoi.includes(cau)) noiRa.push({ cau, truoc: dangNoi, luc: ++luc });
+      dangNoi = [...nay];
+    },
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
     dinhXoa(o, chac = []) { xoa.push({ o, chac, luc: ++luc }); },
     nguoiKhacGhi(o, so) { nguoiKhac.push({ so, o, luc: ++luc }); },
@@ -108,12 +116,12 @@ function toGiay() {
     },
 
     // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man`: ô → { hien, cho, dangLuu, tong }; `tong`: ô hiện tổng các khoản.
-    // `cau`: các câu đang hiện, `daNoi`: mọi câu từng hiện, mỗi câu một phần tử. `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
+    // `cau`: các câu đang hiện, mỗi câu một phần tử (câu đã hiện rồi tắt thì lấy ở nghe()). `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
     // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container).
-    xet({ so, man, cau, daNoi, dangMo = [], congDon = () => false, ten = () => null }) {
+    xet({ so, man, cau, dangMo = [], congDon = () => false, ten = () => null }) {
       const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
-      const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(daNoi.filter(khoeLuu)), tung = lay(daNoi.filter((c) => !khoeLuu(c)));
+      const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(noiRa.map((n) => n.cau).filter(khoeLuu));
       const cum = (id) => go.filter((x) => x.cum === id), daGhi = (id) => cum(id).filter((x) => vao.some((v) => v.so === x.so && v.o === x.o)).length;
       const dem = (c) => { const m = /Ghi được (\d+)\/(\d+) .*dừng/.exec(c); return m && { ghi: Number(m[1]), tong: Number(m[2]) }; };
       const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c) || dem(c)?.tong === cum(x.cum).length && dem(c).ghi === daGhi(x.cum));
@@ -127,6 +135,9 @@ function toGiay() {
       const nutCuoi = go.findLast((x) => x.nut);
       // Hoàn tác bị từ chối thì câu đứng một mình "Sổ vừa thay đổi. Kiểm tra…"; sau dấu hai chấm thì nó là lý do của ô đã nêu tên.
       const cauNut = (ds) => ds.some((c) => /Lệnh vừa bấm chưa ghi|(?<!: )Sổ vừa thay đổi\. Kiểm tra/.test(c));
+      // Đã từng báo về đúng lần gõ hay lần bấm này: câu phải hiện ra sau nó. Câu cũ còn trên màn mà chỉ nối thêm chữ về ô khác thì chưa phải là báo.
+      const tungBao = (x) => [(ds) => lay(ds.filter((c) => !khoeLuu(c))).has(x.so), (ds) => dungCum(ds, x), (ds) => x === nutCuoi && cauNut(ds)]
+        .some((noiToi) => noiRa.some((n) => n.luc > x.luc && noiToi([n.cau]) && !noiToi(n.truoc)));
       const coBao = [];
       for (const c of cau) {
         const m = dem(c);
@@ -152,13 +163,13 @@ function toGiay() {
           const gop = gopLai.find((g) => g.con > 0);
           if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`, x.so); continue; }
           const cu = cua.find((c) => c.luc < x.luc && giu.includes(c.so));
-          if (cu) them("SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}`, x.so);
-          else if (tung.has(x.so) || dungCum(daNoi, x) || x === nutCuoi && cauNut(daNoi)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`, x.so);
+          if (cu) them(tungBao(x) ? "SO-CU-BAO-MAT" : "SO-CU-DE-MOI", o, `${o}: gõ ${cu.so} rồi ${x.so}, sổ giữ ${cu.so}${tungBao(x) ? "; câu báo đã hiện rồi tự mất" : ""}`, x.so);
+          else if (tungBao(x)) them("BAO-ROI-MAT", o, `${x.so} (${o}) không vào sổ; câu báo đã hiện rồi tự mất`, x.so);
           else them("MAT-IM", o, `${x.so} (${o}) không vào sổ, màn không nói; sổ giữ ${giu.join(", ") || "trống"}`, x.so);
         }
       }
       for (const x of go.filter((g) => g.de && so(g.o).includes(g.so))) {
-        if (!loi.some((y) => y.loai === "SO-CU-DE-MOI" && y.o === x.o)) them("GHI-SO-BO", x.o, `${x.so} đã bị gõ đè lúc ô còn mở mà vẫn nằm trong ${x.o}`, x.so);
+        if (!loi.some((y) => ["SO-CU-DE-MOI", "SO-CU-BAO-MAT"].includes(y.loai) && y.o === x.o)) them("GHI-SO-BO", x.o, `${x.so} đã bị gõ đè lúc ô còn mở mà vẫn nằm trong ${x.o}`, x.so);
       }
       for (const x of xoa) {
         const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);

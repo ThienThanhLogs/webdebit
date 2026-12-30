@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
 const { test } = require("./shared-browser.js");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
-const { docCa, soVoiMong } = require(path.join(BO, "ca.js"));
+const { docCa, soVoiMong, xepLoai, doiChieu } = require(path.join(BO, "ca.js"));
 const { choi } = require(path.join(BO, "nguoi-go.js"));
 const { sinh, ke, mauSo } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH } = require(path.join(BO, "nhanh.js"));
@@ -29,10 +29,10 @@ for (const ca of docCa()) {
   });
 }
 
-// Ca lấy từ CI giữ cả chuỗi đầy đủ trước khi rút gọn: chuỗi ngắn và chuỗi gốc phải nói cùng một điều.
+// Ca lấy từ CI giữ cả chuỗi đầy đủ trước khi rút gọn: chuỗi ngắn và chuỗi gốc phải nói cùng một điều, trừ lỗi của thẻ khác đã khai ở mongGoc.
 for (const ca of docCa().filter((c) => c.banGoc)) {
   test(`nhập liệu, chuỗi gốc trên CI của ${ca.file}`, async () => {
-    const { loi, hong } = await choi(ca.banGoc), { moi, het } = soVoiMong(loi, ca.mong);
+    const { loi, hong } = await choi(ca.banGoc), { moi, het } = soVoiMong(loi, ca.mongGoc ?? ca.mong);
     assert.deepEqual([hong, moi, het], [null, [], []], keHet(ca.banGoc));
   });
 }
@@ -81,4 +81,19 @@ test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ
     { lam: "luot", tu: "14:gia", viec: [{ so: "41080000", o: "14:gia", phim: null }] }, { lam: "esc" }];
   const { loi, hut, hong } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc });
   assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);
+});
+
+// v449 là câu báo có hiện rồi mất. Hoàn tác bị bỏ mà chưa hề có câu nào là lỗi khác (v445): người gõ không có cơ hội nào để biết.
+// Đổi "người khác sửa" thành "chuyến mới" thì trang vẫn im như vậy, và từng bị vùng của v449 (Hoàn tác + chuyến mới) nhận vào.
+test("nhập liệu: Hoàn tác bị bỏ im lặng không bị xếp vào v449, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
+  const goc = docCa().find((c) => c.file === "v445-hoan-tac.json").chuoi, laNguoiKhac = (x) => x.lam === "nguoi-khac";
+  const doi = goc.buoc.flatMap((b) => (b.viec?.some?.(laNguoiKhac) ? [{ ...b, viec: b.viec.filter((x) => !laNguoiKhac(x)) }, { ma: 100, lam: "chen", truoc: 15 }] : [b]));
+  const xep = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return [kq, await xepLoai(chuoi, kq.loi, docCa(), async (c) => doiChieu(await choi(c), kq))]; };
+  for (const [chuoi, the] of [[goc, "v445"], [{ ...goc, buoc: doi }, null]]) {
+    const [kq, ra] = await xep(chuoi);
+    assert.equal(kq.vet.some((d) => /^màn nói: (?:Lệnh vừa bấm|Sổ vừa thay đổi)/.test(d)), false, "màn chưa từng nói gì về nút Hoàn tác");
+    assert.deepEqual(ra.map((x) => [x.loi.loai, x.loi.o, x.the, x.chuaRo]), [["SO-CU-DE-MOI", "16:ngay", the, undefined]]);
+  }
+  const mat = docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi, [, ra] = await xep(mat);
+  assert.deepEqual(ra.map((x) => [x.loi.loai, x.the]), [["SO-CU-BAO-MAT", "v449"]], "đối chứng: câu báo có hiện rồi mất thì vẫn là v449");
 });

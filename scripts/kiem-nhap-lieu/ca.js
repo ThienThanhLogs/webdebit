@@ -5,7 +5,9 @@
 //   vung   lượt tìm ngẫu nhiên nhận ra lỗi này bằng gì: đúng `loai`, cột `o`, kiểu sổ `cot` (nếu có ghi), và lỗi phải HẾT khi bỏ riêng từng
 //          thứ trong `co` ra khỏi chuỗi. Trong vùng thì chỉ đếm, không đỏ, nên khai hẹp nhất có thể. Sửa xong lỗi thì để [].
 //   chuoi  chuỗi tự đủ để phát lại
-//   nguon  lượt CI đã tìm ra lỗi, nếu có; banGoc là chuỗi đầy đủ của lượt đó trước khi rút gọn, phải ra đúng `mong` như `chuoi`
+//   nguon  lượt CI đã tìm ra lỗi, nếu có; banGoc là chuỗi đầy đủ của lượt đó trước khi rút gọn, phải ra đúng `mong` như `chuoi`.
+//          Chuỗi đầy đủ gặp thêm lỗi của thẻ khác thì khai hết ở mongGoc, vẫn so đúng từng lỗi: mongGoc = `mong` + các lỗi thêm đó
+//          Chuỗi đầy đủ hóa ra là một lỗi khác với chuỗi ngắn thì để nó ở ca của lỗi đó; nguon.chuoiDayDu chỉ tới file ấy
 
 "use strict";
 
@@ -47,7 +49,11 @@ function doiChieu(kq, goc) {
   }
   return { trangThai: "xong", loi: kq.loi };
 }
-const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => cungKieu(y, loi));
+// Hai tên của cùng một chuyện "số sau mất, số trước nằm lại", chỉ khác màn có từng nói hay không. Bỏ thao tác của thẻ cũ mà lỗi đổi từ tên này sang
+// tên kia thì số vẫn mất: chưa phải là hết.
+const SO_CU = ["SO-CU-DE-MOI", "SO-CU-BAO-MAT"];
+const conLoi = (y, loi) => cungKieu(y, loi) || SO_CU.includes(y.loai) && SO_CU.includes(loi.loai) && cot(y) === cot(loi);
+const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => conLoi(y, loi));
 
 /** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). */
 async function vungCua(chuoi, loi, ds, loiCua) {

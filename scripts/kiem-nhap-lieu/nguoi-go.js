@@ -130,7 +130,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   const chay = async (ms) => { await page.clock.runFor(ms); };
 
   // ---- Màn đang nói gì ----
-  const noi = new Set();
+  let dangNoi = [];
   const cauBao = () => page.evaluate(() => {
     const thay = (n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== "hidden";
     const lay = (chon) => [...document.querySelectorAll(chon)].filter(thay).map((n) => n.innerText.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -138,7 +138,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
     const hoi = ".move-ask,.fee-confirm,.paste-review";
     return lay([".cn-toast", ".live-notice", ".book-status", ".cell-error", ".odd-extra", ".odd-end", "[role=alert]"].map((c) => `${c}:not(${hoi}):not(:is(${hoi}) *)`).join(","));
   });
-  async function nghe() { for (const cau of await cauBao()) if (!noi.has(cau)) { noi.add(cau); ghiVet("màn nói:", cau); } }
+  async function nghe() {
+    const nay = [...new Set(await cauBao())]; // một câu có thể hiện ở hai chỗ
+    giay.nghe(nay);
+    for (const cau of nay) if (!dangNoi.includes(cau)) ghiVet("màn nói:", cau);
+    dangNoi = nay;
+  }
 
   // ---- Người ----
   const oGia = (id) => `td.editable[data-trip="${id}"][data-field="unit_price_vnd"]`;
@@ -381,7 +386,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang) {
   // Ô "đang mở" của lần gõ dở và câu hỏi còn treo thì trang cố ý chưa vẽ lại: không so màn với sổ lúc đó.
   const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input,.move-ask,.fee-confirm:not([hidden]),.price-panel")));
   const so = chupSo(world);
-  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, daNoi: [...noi], dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
+  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
   return { coBao, hut, vetBuoc, lenh };

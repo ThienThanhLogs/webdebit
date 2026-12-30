@@ -69,7 +69,8 @@ const A = "11:gia", B = "12:gia";
 function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false }) {
   const g = toGiay();
   lam(g);
-  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), daNoi: [daNoi].flat(), dangMo: mo, ten, congDon: () => congDon });
+  g.nghe([daNoi].flat());
+  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon });
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
 const goVao = (o, so, vao = o, truoc = ["1000"]) => (g) => { g.dinhGo(o, so, ["1000"]); g.trangGhi(vao, truoc, [so]); };
@@ -77,6 +78,8 @@ const goDe = (g, o, truoc, sau) => { g.dinhGo(o, truoc, ["1000"]); g.goDe(o, tru
 const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
 const daXoa = (...o) => (g) => { for (const x of o) g.dinhXoa(x, []); g.dinhGo(A, "41010000"); };
 const doiRoiHoanTac = (g, moi) => { g.dinhGo(RA_NGAY, moi, [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], [moi]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.trangGhi(RA_NGAY, [moi], ["2026-09-20"]); };
+const TU_CHOI = "Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.", NGAY_MOI = { [RA_NGAY]: ["2026-08-20"] };
+const hoanTacHong = (truoc = () => {}) => (g) => { g.dinhGo(RA_NGAY, "2026-08-20", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-20"]); truoc(g); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); };
 const GIAY = [
   ["gõ gì vào nấy", [], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] } }],
   ["số vào ô khác", ["MAT-IM", "SAI-O"], { lam: goVao(A, "41010000", B), so: { [A]: ["1000"], [B]: ["41010000"] } }],
@@ -104,6 +107,7 @@ const GIAY = [
   ["gõ đè rồi Esc không đỡ cho số đã chốt trước đó", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41000000"); goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); }, so: { [A]: ["1000"] } }],
   ["gõ đè rồi Enter, sổ mất cả hai", ["MAT-IM"], { lam: (g) => goDe(g, A, "41010000", "41020000"), so: { [A]: ["1000"] } }],
   ["gõ đè rồi Enter, sổ giữ số bị đè", ["SO-CU-DE-MOI"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["gõ đè rồi Enter, sổ giữ số bị đè, câu báo đã hiện rồi tắt", ["SO-CU-BAO-MAT"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] }, daNoi: "Chưa lưu 41.020.000" }],
   ["gõ đè rồi Esc, số bị đè vẫn vào sổ", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "41010000", "41020000"); g.tuBo(A, "41020000"); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["ô Khác: gõ đè rồi Enter thì chỉ số sau là một khoản", [], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["420000"]); }, so: { [A]: ["420000"] }, congDon: true }],
   ["ô Khác: số bị gõ đè thành thêm một khoản", ["GHI-SO-BO"], { lam: (g) => { goDe(g, A, "410000", "420000"); g.trangGhi(A, [], ["410000"]); g.trangGhi(A, ["410000"], ["410000", "420000"]); }, so: { [A]: ["410000", "420000"] }, congDon: true }],
@@ -138,6 +142,14 @@ GIAY.push(
   ["đổi ngày rồi Hoàn tác, hai lượt liền", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); doiRoiHoanTac(g, "2026-08-22"); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
   ["hai lượt Hoàn tác mà ngày cũ vào sổ ba lần, đè cả ngày người khác sửa", ["DE-NGUOI-KHAC", "GHI-HAI-LAN"], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); doiRoiHoanTac(g, "2026-08-22"); g.nguoiKhacGhi(RA_NGAY, "2026-08-25"); g.trangGhi(RA_NGAY, ["2026-08-25"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
   ["Hoàn tác lần hai mà ngày không về, màn im", ["SO-CU-DE-MOI"], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
+  // Hoàn tác không ghi được: câu báo có hiện rồi mất (v449) khác với chưa hề có câu nào (v445). Gộp làm một thì lỗi im lặng bị nhận thành v449.
+  ["Hoàn tác không ghi, câu báo có hiện rồi tự mất", ["SO-CU-BAO-MAT"], { lam: hoanTacHong(), so: NGAY_MOI, daNoi: TU_CHOI }],
+  ["Hoàn tác không ghi, chưa hề có câu nào", ["SO-CU-DE-MOI"], { lam: hoanTacHong(), so: NGAY_MOI }],
+  ["Hoàn tác không ghi, màn chỉ nói về lượt dán", ["SO-CU-DE-MOI"], { lam: hoanTacHong(), so: NGAY_MOI, daNoi: "Các số vừa dán chưa ghi vì sổ vừa đổi." }],
+  ["câu báo của lần bấm trước không đỡ cho lần Hoàn tác im lặng sau", ["SO-CU-DE-MOI"], { lam: hoanTacHong((g) => { g.nghe([TU_CHOI]); g.nghe([]); }), so: NGAY_MOI }],
+  ["câu báo cũ còn trên màn, thêm chữ về một giá khác: vẫn chưa nói gì về lần Hoàn tác này", ["SO-CU-DE-MOI"], { lam: (g) => { hoanTacHong(() => g.nghe([TU_CHOI]))(g); g.nghe([`${TU_CHOI} Chưa lưu Đơn giá (41.990.000 đ).`]); }, so: NGAY_MOI }],
+  ["hai lần bấm đều bị từ chối bằng cùng một câu, câu tắt rồi hiện lại", ["SO-CU-BAO-MAT"], { lam: (g) => { hoanTacHong((x) => { x.nghe([TU_CHOI]); x.nghe([]); })(g); g.nghe([TU_CHOI]); }, so: NGAY_MOI, daNoi: [] }],
+  ["câu của lượt dán trước không đỡ cho lượt dán im lặng sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(B, "41020000", [], { cum: 1 }); g.nghe(["Các số vừa dán chưa ghi vì sổ vừa đổi."]); g.nghe([]); g.trangGhi(B, ["1000"], ["41020000"]); g.dinhGo(A, "41010000", [], { cum: 2 }); }, so: { [A]: ["1000"], [B]: ["41020000"] } }],
   ["Hoàn tác lần hai bị nút từ chối vì ngày đã đổi thêm", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
   ["nút nói chưa hoàn tác gì mà vẫn ghi, làm mất ngày vừa đổi", ["GHI-SO-BO", "MAT-IM"], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-01"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); g.trangGhi(RA_NGAY, ["2026-08-22"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
   ["bấm Hoàn tác một lần mà ghi hai lần", ["GHI-HAI-LAN"], { lam: (g) => { g.dinhGo("11:ngay", "2026-09-20", [], { nut: true }); for (const x of [1, 2]) g.trangGhi("11:ngay", [`2026-08-0${x}`], ["2026-09-20"]); }, so: { "11:ngay": ["2026-09-20"] } }],
@@ -221,6 +233,8 @@ test("baseline: mỗi ca khai đủ, lỗi đã sửa thì không còn vùng nà
     assert.ok(ca.ten && ca.chuoi?.buoc?.length, ca.file);
     for (const m of ca.mong) assert.ok(m.loai in LUAT, `${ca.file}: ${m.loai}`);
     if (ca.banGoc) assert.ok(ca.nguon?.ci && ca.nguon.hat === ca.chuoi.hat && /^[0-9a-f]{40}$/.test(ca.nguon.banMa), `${ca.file}: chuỗi gốc phải nói lấy ở lượt CI nào`);
+    if (ca.nguon?.chuoiDayDu) assert.equal(ds.find((x) => x.file === ca.nguon.chuoiDayDu)?.banGoc?.hat, ca.chuoi.hat, `${ca.file}: phải còn chuỗi đầy đủ của cùng seed`);
+    if (ca.mongGoc) assert.ok(ca.banGoc && ca.mong.length && ca.mongGoc.length > ca.mong.length && !soVoiMong(ca.mongGoc, ca.mong).het.length, `${ca.file}: mongGoc phải giữ nguyên mọi lỗi của mong, chỉ được thêm`);
     if (!ca.mong.length) assert.deepEqual(ca.vung, [], `${ca.file}: hết lỗi thì vung phải rỗng, không thì lỗi quay lại sẽ bị bỏ qua`);
     for (const v of ca.vung) assert.ok(v.loai?.length && v.loai.every((x) => x in LUAT), `${ca.file}: vùng phải nêu đúng loại lỗi, không thì nó che mọi lỗi`);
     if (ca.mong.length) assert.ok(ca.mong.some((m) => ca.vung.some((v) => v.loai.includes(m.loai))), `${ca.file}: vùng không khớp lỗi nào đã khai`);
@@ -237,6 +251,16 @@ test("lỗi chỉ thuộc thẻ cũ khi bỏ đúng thao tác của thẻ đó t
   assert.equal(await vungCua(chuoi, loi, ds, async () => xong([loi])), undefined, "bỏ chen mà lỗi vẫn còn: lỗi khác");
   assert.equal(await vungCua(chuoi, { loai: "MAT-IM", o: "13:gia" }, ds, canChen), undefined, "khác loại");
   assert.equal(await vungCua(chuoi, { loai: "SAI-O", o: "13:phi" }, ds, canChen), undefined, "khác cột");
+});
+
+test("bỏ thao tác của thẻ cũ mà số vẫn mất, chỉ khác là hết câu báo, thì chưa phải là hết lỗi", async () => {
+  const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ lam: "chen", truoc: 13 }, { lam: "esc" }] };
+  const [baoMat, im] = ["SO-CU-BAO-MAT", "SO-CU-DE-MOI"].map((loai) => ({ loai, o: "16:ngay", so: "2026-09-20" }));
+  for (const [loi, con] of [[baoMat, im], [im, baoMat]]) {
+    const ds = [{ the: "cu", vung: [{ co: ["chen"], loai: [loi.loai], o: ["ngay"] }] }];
+    assert.equal((await vungCua(chuoi, loi, ds, async () => xong([])))?.ca.the, "cu", "đối chứng: hết hẳn thì là thẻ cũ");
+    assert.equal(await vungCua(chuoi, loi, ds, async () => xong([con])), undefined, `${loi.loai} thành ${con.loai}`);
+  }
 });
 
 test("lỗi cũ đứng trước không che lỗi mới trong cùng chuỗi", async () => {

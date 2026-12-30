@@ -32,7 +32,7 @@ Bộ kiểm chấm theo các câu này, không theo cách mã đang chạy.
 | --- | --- | --- |
 | I1 | Số không bao giờ vào ô khác ô người gõ định | `SAI-O`, `SO-LA` |
 | I2 | Số đã gõ thì đã lưu, đang chờ, được nêu là chưa lưu, hoặc do người gõ tự bỏ. Không có trường hợp thứ năm | `MAT-IM`, `NEU-THIEU`, `NEU-GOP`, `NEU-LENH`, `GHI-SO-BO`, `XOA-LA`, `XOA-ROI` |
-| I3 | Câu trả lời cũ không đè số mới | `SO-CU-DE-MOI`, `MAN-LUI` |
+| I3 | Câu trả lời cũ không đè số mới | `SO-CU-DE-MOI`, `SO-CU-BAO-MAT`, `MAN-LUI` |
 | I4 | Màn không báo sai kết quả, cả hai chiều | `BAO-SAI`, `BAO-DA-LUU`, `MAN-KHAC-SO`, `BAO-ROI-MAT` |
 | I5 | Người khác đã đổi số mà màn chưa hiện thì không tự đè | `DE-NGUOI-KHAC` |
 | I6 | Một lần gõ tối đa một lần ghi | `GHI-HAI-LAN` |
@@ -82,7 +82,9 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 
 **Hoàn tác.** Mỗi lần bấm là một yêu cầu. Đổi ngày rồi Hoàn tác, hai lượt, thì ngày cũ vào sổ hai lần là đúng; ghi nhiều hơn số lần bấm mới là `GHI-HAI-LAN`. Nút báo "Chưa hoàn tác gì" thì lần bấm đó coi như bỏ, mà vẫn ghi là `GHI-SO-BO`.
 
-**Gõ đè lúc ô còn mở.** Gõ dở một số, bấm lại đúng ô đó, bôi đen rồi gõ số khác là một lần gõ. Số bị đè không còn phải vào sổ, dù sau đó nhấn Enter hay Esc; nó mà nằm trong sổ thì là `GHI-SO-BO` (hay `SO-CU-DE-MOI` khi số sau mất). Chỉ tính là gõ đè khi thấy ô còn mở và còn đúng số đó: trang đã đóng ô và làm rơi số thì số đó vẫn là mất.
+**Gõ đè lúc ô còn mở.** Gõ dở một số, bấm lại đúng ô đó, bôi đen rồi gõ số khác là một lần gõ. Số bị đè không còn phải vào sổ, dù sau đó nhấn Enter hay Esc; nó mà nằm trong sổ thì là `GHI-SO-BO` (hay `SO-CU-DE-MOI`, `SO-CU-BAO-MAT` khi số sau mất). Chỉ tính là gõ đè khi thấy ô còn mở và còn đúng số đó: trang đã đóng ô và làm rơi số thì số đó vẫn là mất.
+
+**Báo rồi mất khác chưa từng báo.** Số mất mà câu "chưa lưu" có hiện rồi tắt là `BAO-ROI-MAT`, hay `SO-CU-BAO-MAT` khi số gõ trước còn nằm trong sổ. Chưa có câu nào là `MAT-IM`, hay `SO-CU-DE-MOI`. Câu chỉ được tính khi nó **hiện ra sau** lần gõ hay lần bấm đó: câu của lần bấm trước, hay câu cũ còn trên màn được nối thêm chữ về ô khác, không đỡ cho lần sau. Quy tắc này chỉ áp cho câu **đã tắt**: câu từ chối còn trên màn lúc cuối vẫn được tính là đang báo, kể cả khi nó hiện ra từ lần bấm trước, vì web dùng y một câu cho mọi lần bấm nên bộ kiểm không phân biệt được. Khi hỏi "bỏ thao tác của thẻ cũ thì lỗi hết chưa", `SO-CU-DE-MOI` và `SO-CU-BAO-MAT` là một: lỗi đổi từ tên này sang tên kia thì số vẫn mất, chưa phải là hết.
 
 **Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL. `--lap 5` phát lại năm lần và so nhật ký từng chữ; một test ở mỗi PR cũng so hai lượt.
 
@@ -115,7 +117,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 29 ca, 2 chuỗi gốc lấy từ CI và 11 chuỗi trộn trên trình duyệt, một lượt so hai lần phát lại | 4 giây + 30 giây |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 31 ca, 3 chuỗi gốc lấy từ CI và 11 chuỗi trộn trên trình duyệt, một lượt so hai lần phát lại | 4 giây + 30 giây |
 | Đêm | 03:10 mỗi đêm, chạy tay, và PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
 
 Bộ nhanh không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -139,7 +141,7 @@ Không ghép vào `flaky-nightly.yml`: workflow đó tự chạy 10 lượt trê
 | Gõ sửa cùng một ô | Nhanh | không |
 | Bấm chuột rời ô, Esc | Nhanh | không |
 | Đổi ngày, chuyển tháng | Nhanh | I2 (v405), I2 khi đang ghi giá vừa dán (v445) hay còn lệnh chưa rõ kết quả (v447), I3 khi đổi hai lần liền (v448), I4 (v449) |
-| Hoàn tác chuyển tháng | Nhanh | I5 (v384), I3 khi sổ vừa đổi (v449) |
+| Hoàn tác chuyển tháng | Nhanh | I5 (v384), I3 khi sổ vừa đổi: màn im (v445), câu báo rồi mất (v449) |
 | Người khác sửa cùng lúc | Nhanh | I2 nêu thiếu (`luat-neu-gop`, `luat-neu-lenh`, xem dưới) |
 | Mất mạng trước, sau khi ghi; máy chủ bận; trả lời đảo thứ tự | Nhanh | không |
 | Giá lạ đứng chờ ở ô ("?") | Chưa | có test riêng của [đơn giá lạ](v7-gia-la-cho-o.md), chưa ghép với các thao tác khác |
@@ -154,7 +156,7 @@ Thẻ đã biết:
 | --- | --- |
 | Có chuỗi phát lại trong `ca/` | v384, v403, v405, v415, v416, v417, v418, v425, và năm thẻ dưới |
 | Luật cũ yếu hơn I2, không phải web chạy sai | `luat-neu-gop`: câu báo nêu ba ô rồi đếm "và 2 ô khác"; `luat-neu-lenh`: chỉ nói "Lệnh vừa bấm chưa ghi". Đúng [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (5) và (4) |
-| Bộ kiểm tự tìm ra, lập thẻ 29/12/2026 | v445: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ. v446: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. v447: như v446 nhưng là bấm Chuyển ngày. Ba lỗi này cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên. v448: đổi ngày một chuyến sang tháng khác, bấm Chuyển, đổi tiếp ngày khác ở đúng ô đó khi lệnh trước chưa xong thì lần đổi sau bị bỏ, sổ giữ ngày trước (ô khóa mà không báo). v449: câu "chưa ghi" của lượt dán, của ngày hay của nút Hoàn tác mất khi một giá khác lưu xong, cùng kiểu v403 |
+| Bộ kiểm tự tìm ra, lập thẻ 29/12/2026 | v445: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ; cũng thế khi bấm Hoàn tác rồi dán giá lúc một giá khác đang ghi mà sổ vừa đổi. v446: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. v447: như v446 nhưng là bấm Chuyển ngày. Ba lỗi này cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên. v448: đổi ngày một chuyến sang tháng khác, bấm Chuyển, đổi tiếp ngày khác ở đúng ô đó khi lệnh trước chưa xong thì lần đổi sau bị bỏ, sổ giữ ngày trước (ô khóa mà không báo). v449: câu "chưa ghi" của lượt dán, của ngày hay của nút Hoàn tác mất khi một giá khác lưu xong, cùng kiểu v403 |
 | Chưa tái hiện | v406 |
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
@@ -235,9 +237,9 @@ Bằng chứng chạy lại được:
 | Phát lại có ổn định không | 29 chuỗi × 4 lượt: nhật ký giống từng chữ; vẫn giống khi CPU chậm 4 lần, đổi múi giờ, đổi ngày máy (+4, +40, +400 ngày). Đo trên bản đầu; bản này có test so hai lượt ở mỗi PR và `--lap` |
 | Lỗi cài đỏ vì chính nó không | đối chứng chạy cùng 37 chuỗi trên bản chép chưa hỏng: không có lỗi ngoài baseline. Hai chuỗi do lượt tìm tự rút gọn trên bản hỏng: phát lại đỏ trên bản hỏng, sạch trên bản thật |
 | Riêng lượt tìm ngẫu nhiên có thấy lỗi cài không | thử 8 lỗi, mỗi lỗi 70 chuỗi cùng seed, so với đối chứng: thấy 7. **Không thấy** lỗi giá chờ gửi kèm phụ phí cũ làm mất khoản phí vừa ghi; lỗi đó chỉ có ca cố định `dung-phi-roi-gia` bắt |
-| Lượt tìm có đỏ giả không | 110 chuỗi hạt 4 và 110 chuỗi hạt 5 (hạt CI dùng) trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào. Đối chiếu unknown 9 và 20 lượt, không lượt nào được tính là hết lỗi |
-| Trong đó, bao nhiêu việc được làm thật | Hạt 5: trọn 514/539 bước phải bấm, gõ 861/902 số; **hụt** đổi ngày 6/39, Hoàn tác 3/18, dán 9/36, gõ liền 7/424. Hạt 4: trọn 522/547 bước phải bấm, gõ 902/920 số. **Hụt:** đổi ngày 15/56, Hoàn tác 4/22, dán 3/26, gõ liền 3/437. Phần hụt chưa được kiểm, "không có lỗi mới" không nói gì về nó |
-| Linux | hai file test xanh trong WSL Ubuntu, 129 ca |
+| Lượt tìm có đỏ giả không | 110 chuỗi mỗi hạt 4, 5, 6 trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào. Đối chiếu unknown 9, 26 và 14 lượt, không lượt nào được tính là hết lỗi. Hạt 5 và 6 đã dùng để sửa bộ kiểm nên không phải là thử trên chuỗi lạ |
+| Trong đó, bao nhiêu việc được làm thật | Hạt 6: trọn 533/557 bước phải bấm, gõ 919/946 số; **hụt** đổi ngày 5/32, Hoàn tác 5/17, dán 5/33, xóa 2/26, gõ liền 7/449. Hạt 5: trọn 514/539 bước phải bấm, gõ 861/902 số; **hụt** đổi ngày 6/39, Hoàn tác 3/18, dán 9/36, gõ liền 7/424. Hạt 4: trọn 522/547 bước phải bấm, gõ 902/920 số. **Hụt:** đổi ngày 15/56, Hoàn tác 4/22, dán 3/26, gõ liền 3/437. Phần hụt chưa được kiểm, "không có lỗi mới" không nói gì về nó |
+| Linux | hai file test xanh trong WSL Ubuntu, 142 ca |
 
 Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/chay.js --chuoi 110 --hat 4`; `node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 5`.
 
@@ -257,11 +259,28 @@ CI trên `2773c3ce` đỏ ở "Tìm lỗi nhập liệu" (seed 3008). Lần theo
 | Đối chiếu chỉ so tổng số lần hụt: hụt Hoàn tác đổi thành hụt gõ thì tổng vẫn bằng, lỗi mới bị gán cho thẻ cũ | Codex, lượt review `eb1c8c8b` | so từng bước, mục 4; test hoán đổi bước hụt, kể cả hai bước cùng loại |
 | Gõ dở một số, bấm lại đúng ô gõ số khác rồi Esc: số đầu bị chấm là mất. Ở ô Khác thì Enter cũng bị | CI trên `7319fc3f`, seed 5030 | là một lần gõ, mục 4; ca `dung-go-lai-roi-esc`, `dung-go-lai-phi-khac` |
 
-Cùng lượt CI đó, seed 5034 là **lỗi web thật**, trùng thẻ v449: bấm Hoàn tác lúc sổ vừa đổi thì bị từ chối, câu báo có hiện, nhưng một giá khác lưu xong là câu đó tắt trong khi ngày vẫn ở tháng mới. Gốc như v449: `showNotice` ở `so-khach-v7-ui.js` chỉ giữ lại câu của ô có tên trong `api.notSaved()`, lời từ chối của nút Hoàn tác không có ở đó. Bỏ giá gõ sau thì câu báo còn nguyên. Chuỗi ngắn, chuỗi đầy đủ và lỗi phải ra giữ nguyên như CI ở `ca/v449-hoan-tac.json`. Vùng khai hẹp: chỉ nhận khi bỏ Hoàn tác thì hết **và** bỏ chuyến mới chen vào thì hết. Người khác sửa thay cho chuyến mới cũng ra lỗi này nhưng chưa khai, nên lượt đêm gặp thì vẫn đỏ.
-
 Chuẩn tính riêng vừa bật đã thấy một lỗi thật của **mô hình** (mã đặc tả, trang không nạp): bản sổ mới có số người khác đã tới, rồi câu trả lời "đã lưu" cũ hơn tới sau, ô hiện lùi về số của mình. Đã sửa ở `mo-hinh.js`, giữ lại thành lỗi cài `tra-loi-cu-de`. Lõi thật ở chặng 2 phải tránh đúng chỗ này.
 
-Mỗi chỗ sửa đều được phá thử: 36 cách làm hỏng bộ kiểm (trả unknown thành danh sách rỗng, nới hay siết quy tắc nêu tên, bỏ hạn giờ, bỏ xem `hong`…) đều làm hai file test đỏ, từ một đối chứng xanh. Con trỏ sai bị canh ở ba lớp, nên phải phá cả ba mới lọt.
+Mỗi chỗ sửa đều được phá thử: 36 cách làm hỏng bộ kiểm, đo ở `31c7ef7b` (trả unknown thành danh sách rỗng, nới hay siết quy tắc nêu tên, bỏ hạn giờ, bỏ xem `hong`…) đều làm hai file test đỏ, từ một đối chứng xanh. Con trỏ sai bị canh ở ba lớp, nên phải phá cả ba mới lọt. Phần tách hai tên lỗi phá thêm 12 cách, mỗi cách chỉ chạy đúng bài thử liên quan: cả 12 đỏ đúng lý do đã đoán.
+
+### Hai hạt 5034 và 6024: lỗi web thật, và chỗ bộ kiểm từng gộp nhầm
+
+CI trên `31c7ef7b` đỏ ở seed 6024. Chuỗi đó chạy lại ra y hệt và là **lỗi web thật, cùng gốc v445**: một giá đang ghi, bấm Hoàn tác, dán giá; giá kia bị từ chối vì người khác vừa sửa sổ, nên cả Hoàn tác lẫn lượt dán bị bỏ. Trang chỉ có một chỗ cho câu từ chối, câu của lượt dán đè lên câu của Hoàn tác, người gõ không hề thấy gì về Hoàn tác. Đối chứng: bỏ lượt dán thì câu "Lệnh vừa bấm chưa ghi" hiện ra; bỏ Hoàn tác thì không còn lỗi.
+
+Lần theo thì thấy bản `31c7ef7b` **che đúng kiểu lỗi này**: đổi "người khác sửa" thành "chuyến mới chen vào" thì Hoàn tác vẫn bị bỏ im lặng mà bộ kiểm xếp vào v449, vì hai chuyện khác nhau mang chung tên `SO-CU-DE-MOI`. Bây giờ tách tên theo mục 4 "Báo rồi mất khác chưa từng báo":
+
+| | v449 (câu báo rồi mất) | v445 (màn im) |
+| --- | --- | --- |
+| Tên lỗi | `SO-CU-BAO-MAT` | `SO-CU-DE-MOI` |
+| Chuyện gì | Hoàn tác bị từ chối, câu báo hiện, một giá khác lưu xong thì câu tắt | câu từ chối bị câu của lượt dán đè trước khi ai thấy |
+| Vùng | bỏ Hoàn tác thì hết **và** bỏ chuyến mới thì hết | bỏ Hoàn tác, bỏ lượt dán, bỏ người khác sửa: bỏ thứ nào cũng hết |
+| File | `v449-hoan-tac` | `v445-hoan-tac` (seed 6024), `v445-hoan-tac-hai-lan` (seed 5034) |
+
+Seed 5034 là bằng chứng thứ hai. Chuỗi đầy đủ bấm Hoàn tác **hai lần**: lần đầu có câu báo rồi mất (v449), lần sau im lặng vì lượt dán (v445). Bản cũ lấy câu của lần đầu đỡ cho lần sau, nên rút gọn trôi từ lỗi này sang lỗi kia. Chuỗi đầy đủ và lỗi phải ra giữ nguyên, chuyển sang đúng thẻ v445; chuỗi ngắn cũ ở lại v449.
+
+Chuỗi đầy đủ của seed 6024 giữ nguyên như CI, còn gặp ba lỗi của v418 (gõ theo hàng); cả bốn khai đủ ở `mongGoc` và so đúng từng lỗi.
+
+**Chưa khai, nên lượt đêm gặp thì vẫn đỏ:** Hoàn tác im lặng khi sổ đổi vì chuyến mới (một test giữ đúng điều này: không được nhận là v449); Hoàn tác báo rồi mất khi sổ đổi vì người khác sửa.
 
 **Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
 
