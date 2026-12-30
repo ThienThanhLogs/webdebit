@@ -135,7 +135,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bốn lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | @@GIAY@@ giây cả hai file (30/12/2026) |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bốn lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 19 lỗi ngược, không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
@@ -353,7 +353,18 @@ Bản vá cho cả hai chỗ chạy sạch 330 chuỗi mà vẫn còn 54 lượt
 
 Đo trước khi chốt hai lượt, web hôm nay, 300 chuỗi mỗi lượt: đầy đủ có 147 chuỗi vi phạm và 51 chuỗi bấm hụt; sạch không vi phạm, không hụt. Loại bảy thao tác (còn người khác sửa cùng lúc) thì chưa đủ: 3 trong 60 chuỗi vẫn có câu báo nêu gộp.
 
-@@KETQUA@@
+**Tác giả tự kiểm bản mới, 30/12/2026**, một lượt không sửa mã giữa chừng, ở `0e5e1f34` (đã gộp `main` tới #1229; commit sau đó chỉ sửa tài liệu):
+
+| Việc | Kết quả |
+| --- | --- |
+| Hai file test | 153/153 trên Windows, 153/153 trên Linux (WSL) |
+| Cài lỗi ngược | 19/19 bị bắt đúng loại lỗi |
+| Lượt sạch, 300 chuỗi | thoát 0. Không vi phạm, không chuỗi nào hụt; trọn 1294/1294 bước phải bấm, gõ 2307/2307 số |
+| Lượt đầy đủ, cùng hạt, 300 chuỗi | thoát 1, đúng như phải thế. 147 chuỗi có vi phạm (423 vi phạm), 19 chuỗi không kết luận được, 134 chuỗi đạt. Lưu 166 chuỗi, đúng bằng 147 + 19. **Hụt** gõ liền 20/1191, đổi ngày 27/130, dán 13/73, Hoàn tác 18/53 |
+| Phá thử luật mới của bộ kiểm | 18/18 cách phá đều làm test đỏ. Lượt đầu lọt một: không chạy chuỗi nào mà vẫn báo đạt; đã thêm bài thử |
+| Rút gọn chạy tay một chuỗi đã lưu | 8 bước còn 1, file gốc không đổi |
+
+Lệnh: `node scripts/kiem-nhap-lieu/chay.js --luot sach --chuoi 300 --hat 900`, rồi cùng lệnh với `--luot day-du`. Số vi phạm trùng khớp lần đo trước khi chốt thiết kế.
 
 **Merge sẽ làm gì:**
 
@@ -361,6 +372,6 @@ Bản vá cho cả hai chỗ chạy sạch 330 chuỗi mà vẫn còn 54 lượt
 - Gói phát hành khác `main` đúng bốn file tài liệu: `docs/decisions.md`, `docs/decisions/nhap-lieu-01.md`, `specs/README.md`, `specs/kiem-nhap-lieu.md`. `scripts/` và `preview/test-*` không vào gói. Không file HTML, JS, CSS hay Python nào đổi nên web cư xử như cũ và tab đang mở không bị nhắc tải lại.
 - `nhap-lieu-dem.yml` bắt đầu có lịch 03:10 (GitHub chỉ chạy lịch của nhánh `main`). Job `day-du` sẽ đỏ mỗi đêm nên GitHub gửi email mỗi đêm; không chặn merge, không đụng web.
 - Bảng máy chạy nền ở `docs/van-hanh.md` chưa kể tên `nhap-lieu-dem`: bảng đó sinh từ `web/v7_jobs.json`, file có trong gói phát hành, nên PR này không đụng.
-- `flaky-nightly.yml` chạy thêm file test trình duyệt mới, mỗi lượt khoảng 41 giây.
+- `flaky-nightly.yml` chạy thêm file test trình duyệt mới, mỗi lượt khoảng 80 giây.
 
 **Người review nên soi trước:** `ketQua` ở `ca.js` và vòng lặp của `tim` ở `chay.js` (có đường nào để một vi phạm hay một bước hụt mà không đỏ, không được lưu); `NGOAI_SACH` ở `chuoi.js` (lượt sạch có thật bỏ đúng những gì nó nói); `neuDu`, `goi`, `xet` ở `to-giay.js` (có tha nhầm không); hàm `nguoi` ở `thu-mo-hinh.js` (còn chỗ nào lấy chuẩn từ lõi không); `ketLuan` ở `dot-bien.js`; rồi tự cài vài lỗi chưa có trong `dot-bien.js`.
