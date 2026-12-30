@@ -58,7 +58,7 @@ Trình duyệt trên máy trong tailnet
     cho ghi.
   - Máy dev: `--insecure-dev-actor <tên>` thay danh tính; cờ này không đi cùng chế độ Serve.
 - **Máy nền và timer:** bảng nhịp, có ghi tiền không, ai biết khi dừng, cách dừng ở [van-hanh.md](van-hanh.md#máy-và-việc);
-  mô tả ngắn ở [architecture.md](architecture.md). Mã các máy nằm trong `cong-no-web-handoff/tools/`, trừ máy 15 phút chạy
+  đường nào ghi tiền ở [architecture.md](architecture.md#các-đường-ghi-tiền). Mã các máy nằm trong `cong-no-web-handoff/tools/`, trừ máy 15 phút chạy
   trong API (`web/v7_inbox.py`).
 
 ## 2. Việc hay gặp

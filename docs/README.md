@@ -12,7 +12,7 @@
 | [Ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) | Web không vào được thì người nhập ghi gì, vào đâu; web chạy lại thì nhập lại và tìm phần mất (GHI-TAM-01) |
 | [Nghiệp vụ](business-rules.md) | Quy tắc đã xác nhận và bất biến |
 | [Quyết định](decisions.md) | Phạm vi được chốt và gate còn mở |
-| [Kiến trúc](architecture.md) | Đường đọc/test hiện có, ranh giới thiết kế nháp |
+| [Thiết kế kỹ thuật](architecture.md) | Kiến trúc, mô hình dữ liệu, bất biến và test chứng minh, đồng thời và gửi lại, phân bổ nợ, phục hồi, trade-off |
 | [Nguồn và phiên bản](source-register.md) | Truy nguyên bản tóm tắt tới hồ sơ gốc theo hash |
 | [Phát triển](development.md) | Checkout chính, thay đổi, review và đồng bộ |
 | [Kiểm chứng](verification.md) | Kết quả thực chạy và giới hạn |
