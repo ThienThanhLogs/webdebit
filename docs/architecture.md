@@ -2,6 +2,8 @@
 
 Mô tả hệ thống đang chạy, đối chiếu với mã ở commit `208bdcd9` ngày 31/12/2026. Phần chưa làm ghi rõ **ĐỀ XUẤT**. Mã và [sổ quyết định](decisions.md) lệch trang này thì tin mã và quyết định.
 
+Trang này là phần **sổ nợ**, lõi của hệ thống. Các phần khác có trang riêng, bắt đầu từ [toàn cảnh](kien-truc/toan-canh.md): [web và API](kien-truc/web-va-api.md), [nguồn vào](kien-truc/nguon-vao.md), [bot và AI](kien-truc/bot-va-ai.md), [Đội xe, Thu chi, báo cáo](kien-truc/doi-xe-thu-chi-bao-cao.md), [kiểm thử và triển khai](kien-truc/kiem-thu-va-trien-khai.md), [sao lưu và canh máy](kien-truc/sao-luu-va-canh-may.md).
+
 Người đọc: kỹ sư mới vào dự án, người review. Luật nghiệp vụ ở [business-rules.md](business-rules.md), vận hành ở [van-hanh.md](van-hanh.md), chỗ sửa theo loại việc ở [sổ tay bảo trì](so-tay-bao-tri.md).
 
 | Mục | Trả lời câu hỏi |
@@ -58,6 +60,8 @@ flowchart LR
   D -->|"WAL, pg_dump mã hóa"| K
 ```
 
+Sơ đồ chỉ vẽ đường của sổ nợ và một cổng vào. API có thêm cổng nghe thứ hai cho tên miền riêng ([web và API](kien-truc/web-va-api.md)); mọi tiến trình khác ở [toàn cảnh](kien-truc/toan-canh.md#các-phần-chạy-trên-máy-chủ-và-pc).
+
 ### Các lớp
 
 | Lớp | Mã | Trách nhiệm | Không được làm |
@@ -98,8 +102,9 @@ Mỗi lệnh ghi của API là một tiến trình `psql` riêng. Lượt đọc
 | Đường | Ai | Giới hạn thêm |
 | --- | --- | --- |
 | API | Người dùng | Không |
-| Nhịp nền trong API, bật bằng cờ `WEBDEBIT_AUTO_SHEET` | Máy, theo booking và phụ phí | Khóa tháng; luật khớp chuyến. Ghi chuyến, ngày, ô chữ và phụ phí; không chép giá hay phiếu thu từ Sheet ([`THEO-BOOKING-01`](decisions/theo-booking-01.md)) |
+| Nhịp nền trong API, bật bằng cờ `WEBDEBIT_AUTO_SHEET` | Máy, theo booking và phụ phí | Khóa tháng; luật khớp chuyến. Ghi chuyến, ngày, ô chữ và phụ phí, xóa chuyến chưa có tiền mà booking đã bỏ, điền giá theo bảng giá của sổ; không chép giá hay phiếu thu từ Sheet ([nguồn vào](kien-truc/nguon-vao.md#máy-ghi-sổ)) |
 | [`insurance_post.py`](../cong-no-web-handoff/tools/insurance_post.py) | Máy, theo giấy bảo hiểm | Khóa tháng; luật khớp riêng. Gọi cùng hàm DB, nhưng qua phiên `psql` của nó: một giao dịch `SERIALIZABLE` cho cả lượt, mỗi giấy một savepoint |
+| Hai job giữ mở rồi khóa lại tháng 11/2026 | Máy, theo lịch một lần | Chỉ mở, khóa tháng; không đổi số tiền. Đã hết lịch từ 18/12/2026 |
 
 Danh sách đầy đủ, nhịp chạy và cách dừng: [van-hanh.md](van-hanh.md), sinh từ [`web/v7_jobs.json`](../cong-no-web-handoff/web/v7_jobs.json). Thêm một đường máy ghi tiền thì cần quyết định riêng.
 
@@ -109,7 +114,7 @@ Merge vào `main` → `Tests` xanh → `Deploy hao` đưa lên bản thử → k
 
 ## 3. Mô hình dữ liệu
 
-Phần lõi, lược bớt cột. Schema đầy đủ: [`v7_schema_current.pgsql`](../cong-no-web-handoff/schema/v7_schema_current.pgsql) (file sinh, 42 bảng). Module Đội xe nằm ở schema `doixe` riêng, ngoài phạm vi trang này.
+Phần lõi, lược bớt cột. Schema đầy đủ: [`v7_schema_current.pgsql`](../cong-no-web-handoff/schema/v7_schema_current.pgsql) (file sinh, 42 bảng). Module Đội xe nằm ở schema `doixe` riêng ([trang Đội xe](kien-truc/doi-xe-thu-chi-bao-cao.md#đội-xe)).
 
 ```mermaid
 erDiagram
