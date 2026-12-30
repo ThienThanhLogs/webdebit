@@ -8,7 +8,7 @@ Thêm trang **Doanh thu** để xem tình hình cả năm: một bảng như Exc
 
 1. Hàng xếp theo loại hàng, đường (biển, bộ) hoặc khách. Ô là doanh thu (triệu đồng) hoặc số cont. Bấm một hàng để tách tiếp: loại hàng tách theo đường; đường và khách tách theo loại hàng.
 2. Ô càng nhiều càng đậm. Dòng cuối "Cont chưa có giá" cho biết doanh thu tháng nào còn thiếu.
-3. **Doanh thu là số Phát sinh của tháng** trên web, gồm phụ phí và VAT, theo tháng nợ. Không phải tiền đã thu. Hàng Tổng bằng đúng Phát sinh của Tổng quan và Báo cáo tháng ở cùng thời điểm.
+3. **Doanh thu là số Phát sinh của tháng** trên web, gồm phụ phí và VAT, theo tháng nợ. Không phải tiền đã thu. Hàng Tổng bằng đúng Phát sinh của Tổng quan và Báo cáo tháng ở cùng thời điểm. Chuyến bị ghi hai lần trong sổ thì đếm một cont nhưng cộng cả hai số tiền, vì sổ của khách đang tính như vậy và máy không biết dòng thứ hai là gõ nhầm hay khoản thu thêm; muốn bớt thì xóa dòng thừa trong sổ.
 4. Tiền không gắn với cont nào (dòng thuế, phí, điều chỉnh cả tháng) nằm ở một hàng riêng, không chia vào loại hàng.
 5. Chỉ quản lý mở được.
 
@@ -23,12 +23,12 @@ Thêm trang **Doanh thu** để xem tình hình cả năm: một bảng như Exc
 
 ## Ngày / nguồn
 
-30/12/2026, người dùng, chat. Người dùng giao làm dashboard doanh thu theo một file Excel mẫu, nói mục đích là "Xem tình hình cả năm", xem hai bản phác dữ liệu giả (A: biểu đồ và khối; B: một bảng như Excel) rồi chọn "Bản B". Cùng ngày, xem ảnh Bây giờ / Nên là của bản đánh giá và chọn "Cả năm mục" (mục 6).
+30/12/2026, người dùng, chat. Người dùng giao làm dashboard doanh thu theo một file Excel mẫu, nói mục đích là "Xem tình hình cả năm", xem hai bản phác dữ liệu giả (A: biểu đồ và khối; B: một bảng như Excel) rồi chọn "Bản B". Cùng ngày, xem ảnh Bây giờ / Nên là của bản đánh giá và chọn "Cả năm mục" (mục 6), nhận địa chỉ bản chạy ở máy rồi nói "Ổn, mở PR". Với chuyến ghi hai lần, xem ví dụ số bịa của hai cách (A: cộng cả hai như sổ; B: chỉ tính một lần) và chọn "A".
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2), cách hiện ở mục 6.
+ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2), tính theo Phát sinh và giữ cả tiền ghi hai lần (mục 3), cách hiện ở mục 6.
 
-ĐỀ XUẤT của người làm, chờ người dùng xem bản chạy ở máy: mục 3 (đếm theo Phát sinh, giữ cả tiền ghi hai lần), mục 4, mục 5.
+ĐỀ XUẤT của người làm, có trong bản người dùng đã đồng ý mở PR nhưng chưa hỏi riêng: mục 4 (hàng riêng cho khoản không theo cont), mục 5 (chỉ quản lý).
 
 Chưa triển khai. Không đổi luật tiền, không migration, không ghi sổ.

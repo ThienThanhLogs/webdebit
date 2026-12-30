@@ -1,6 +1,6 @@
 # Doanh thu cả năm
 
-Trạng thái: ĐÃ CHỐT bố cục (người dùng, 30/12/2026, "Bản B"); định nghĩa số là ĐỀ XUẤT chờ người dùng xem. Quyết định: [`DOANH-THU-01`](../docs/decisions/doanh-thu-01.md).
+Trạng thái: ĐÃ CHỐT bố cục (người dùng, 30/12/2026, "Bản B") và cách tính doanh thu theo Phát sinh, giữ cả tiền ghi hai lần (cùng ngày, chọn "A"); các định nghĩa còn lại là ĐỀ XUẤT. Quyết định: [`DOANH-THU-01`](../docs/decisions/doanh-thu-01.md).
 
 ## Bài toán
 
