@@ -21,7 +21,7 @@ Claude đã đi trước bài 1–9 trên bản sao DB thật ngày 29/11/2026, 
 
 ## Bước 0 — Vào web
 
-Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng. Không có Việc cần làm, Máy chạy, Thu chi hay Quản trị là **đúng** (đó là trang của quản lý, [`QUYEN-01`](decisions/quyen-01.md)).
+Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Đối chiếu chuyến. Không có Việc cần làm, Máy chạy, Thu chi hay Quản trị là **đúng** (đó là trang của quản lý, [`QUYEN-01`](decisions/quyen-01.md)).
 
 ## Bài 1 — Tìm sổ và đọc sổ (không ghi gì)
 

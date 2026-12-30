@@ -493,7 +493,7 @@ hai khả năng như skill ghi: bản đồ cũ so với màn thì sửa bản �
 `setTimeout` trong `page.evaluate` để "chờ trang xử lý xong". Tín hiệu có sẵn: phản hồi mạng (`waitForResponse`, gắn
 trước thao tác gây ra request), phần tử hay chữ mới xuất hiện (`waitFor`, `waitForFunction`), và tín hiệu chỉ đọc của
 trang: `SoKhachV7Api.idle()` qua `settled(page)` (sổ khách), `ViecCanLam.idle()` (Việc cần làm, mọi lượt đọc nền đã vẽ),
-`body[data-loads]` (Bảng thu, số lượt đọc đã vẽ), `body[data-loaded]` (Đội xe, Báo cáo tháng, Thông tin cty). Muốn kiểm
+`body[data-loads]` (Bảng thu, số lượt đọc đã vẽ), `body[data-loaded]` (Đội xe, Đối chiếu chuyến, Thông tin cty). Muốn kiểm
 "không xảy ra" thì chờ một tín hiệu cho biết trang đã xử lý xong (ví dụ hai lần hỏi `/api/v7/machine/now` của Máy
 chạy, vì lần sau chỉ đi khi lần trước đã vẽ) rồi mới kiểm, không đếm trong một cửa sổ giờ. Trang thiếu tín hiệu thì
 thêm tín hiệu chỉ đọc, không đổi hành vi. Đo bố cục (`boundingBox`) chỉ sau tín hiệu "hết đọc nền": phần tử đã hiện

@@ -1,74 +1,70 @@
-/* Báo cáo tháng (BAO-CAO-THANG-04): phần tính của trang (ARCH-03: file -ui.js chỉ vẽ). Từ GET /api/v7/report/month dựng một tờ: mỗi khách
- * một nhóm, mỗi chuyến một dòng, kể cả chuyến booking có mà web chưa có. Tiền là chuỗi VND nguyên, cộng bằng BigInt. */
+/* Đối chiếu chuyến (DOI-CHIEU-01, trước là Báo cáo tháng): phần tính của trang (ARCH-03: file -ui.js chỉ vẽ). Từ GET /api/v7/report/month
+ * ra hai câu trả lời: booking và web lệch nhau chuyến nào (`compare`), khách nào còn bao nhiêu chuyến chưa có giá (`unpriced`). */
 const BaoCaoThangModel = (() => {
   'use strict';
-  const F = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-  const SHOWS = ['thieu', 'chua-gia'];   // lọc: chuyến web chưa có, chuyến chưa có giá
 
-  // Một dòng của máy chủ thành một dòng của tờ; null khi không thuộc tháng này. `kind`:
-  //   thieu       booking có mà web chưa có (cùng luật `web_missing` của máy chủ; chuyến chưa tới ngày không phải thiếu)
-  //   khong-ngay  chuyến web không ghi ngày mà booking đã khớp: web đã có, chưa đọc được giá
-  //   web         chuyến web, có giá hoặc chưa
-  function tripOf(row, month) {
-    const booking = row.booking ?? {};
-    const base = { cont: row.cont, date: booking.date ?? row.date ?? null, ref: booking.ref ?? null, owner: booking.owner ?? null };
-    if (row.web_khong_ngay) return { ...base, kind: 'khong-ngay' };
-    if (!row.web) return ['khop', 'thieu'].includes(row.status) && !row.cho_ngay ? { ...base, kind: 'thieu' } : null;
-    if (row.web.date?.slice(0, 7) !== month) return null;
-    return { ...base, ...priced(row.web, month), date: row.web.date };
-  }
+  // Giá 0 đồng là đã có giá, NULL là chưa; chuyến chờ kiểm không tính là chưa giá.
+  const noPrice = web => (web.unit_price_vnd ?? null) === null && (web.amount_vnd ?? null) === null && web.status !== 'pending_review';
 
-  // Giá 0 đồng là đã có giá, NULL là chưa. Chuyến tính vào nợ tháng khác (`debt`) vẫn hiện tiền nhưng không cộng ở đây.
-  function priced(web, month) {
-    const debt = (web.debt_month ?? month).slice(0, 7), price = web.unit_price_vnd ?? null, amount = web.amount_vnd ?? null, review = web.status === 'pending_review';
-    return { kind: 'web', price, fee: web.other_fee_vnd ?? null, amount, review, debt: debt === month ? null : debt, unpriced: price === null && amount === null && !review };
-  }
-
-  // Các chuyến của một khách. `khac_ngay` là chuyến không nằm trong danh sách theo ngày dù tiền ở trong Phát sinh tháng này: chuyến không
-  // ghi ngày thì ghép vào dòng booking cùng container (ngày lấy của booking), chuyến còn lại thêm thành dòng riêng.
-  function tripsOf(item, month) {
+  // Các chuyến web của một khách trong tháng, mỗi chuyến một phần tử có `unpriced`. `khac_ngay` là chuyến không nằm trong danh sách theo
+  // ngày dù tính tiền vào tháng này: chuyến không ghi ngày thì ghép vào dòng booking cùng container, chuyến còn lại đếm riêng.
+  function webTrips(item, month) {
     const rest = [...(item.khac_ngay ?? [])];
-    const trips = item.rows.map(row => tripOf(row, month)).filter(Boolean).map(trip => {
-      const at = trip.kind === 'khong-ngay' ? rest.findIndex(other => !other.date && other.cont === trip.cont) : -1;
-      return at < 0 ? trip : { ...trip, ...priced(rest.splice(at, 1)[0], month) };
+    const trips = item.rows.flatMap(row => {
+      if (row.web_khong_ngay) {
+        const at = rest.findIndex(other => !other.date && other.cont === row.cont);
+        return { cont: row.cont, unpriced: at >= 0 && noPrice(rest.splice(at, 1)[0]) };   // không đọc được giá thì không nói là chưa có
+      }
+      return row.web?.date?.slice(0, 7) === month ? { cont: row.cont, unpriced: noPrice(row.web) } : [];
     });
-    return [...trips, ...rest.map(other => ({ cont: other.cont, date: other.date ?? null, ref: null, owner: null, ...priced(other, month) }))].sort(byDate);
+    return [...trips, ...rest.map(other => ({ cont: other.cont, unpriced: noPrice(other) }))];
+  }
+
+  // Khách còn chuyến chưa có giá, nhiều chuyến trước, bằng nhau thì theo tên. `trips` là số chuyến web của khách trong tháng.
+  function unpriced(customers, month) {
+    const rows = (customers ?? []).map(item => {
+      const trips = webTrips(item, month);
+      return { name: nameOf(item), book: item.book_id ?? null, unpriced: trips.filter(trip => trip.unpriced).length, trips: trips.length };
+    }).filter(row => row.unpriced).sort((a, b) => b.unpriced - a.unpriced || a.name.localeCompare(b.name, 'vi'));
+    return { rows, trips: rows.reduce((n, row) => n + row.unpriced, 0) };
   }
 
   const byDate = (a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.cont.localeCompare(b.cont);
-  // Tờ của tháng: khách theo tên, chuyến theo ngày. `stt` đánh số khách, số cuối là số khách của tháng. Khách có tiền trong tháng mà không có
-  // chuyến nào vẫn hiện.
-  // `total` là Phát sinh tháng của sổ (cùng số với Tổng quan) và luôn bằng `counted` (tiền các chuyến) cộng `other` (VAT tính trên tổng,
-  // phí lẻ, điều chỉnh), nên dòng Cộng bằng đúng các dòng phía trên. null: chủ hàng chưa có sổ, không như 0.
-  function sheet(customers, month) {
-    return (customers ?? []).map(item => {
-      const trips = tripsOf(item, month);
-      const counted = F.sum(trips.filter(trip => trip.amount != null && !trip.debt).map(trip => trip.amount));
-      const total = item.charges_vnd == null ? (item.book_id ? counted : null) : F.toBig(item.charges_vnd);
-      return { key: customerKey(item), name: item.name || item.owner || trips[0]?.owner || '—', book: item.book_id ?? null, trips, counted, total,
-        other: total === null ? 0n : total - counted, unpriced: trips.filter(trip => trip.unpriced).length };
-    }).filter(group => group.trips.length || (group.total ?? 0n) !== 0n).sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.key.localeCompare(b.key))
-      .map((group, i) => ({ ...group, stt: i + 1 }));
+  // DOI-CHIEU-01: booking và web của tháng. Mỗi dòng máy chủ là một chuyến, đếm vào bên nào có nó; không nằm ở cả hai bên hoặc lệch ngày thì
+  // thành một dòng của `rows`. Nên web − booking luôn bằng (booking không có + web không ghi ngày) − web chưa có, đọc được ngay từ danh sách.
+  // `kind`: thieu · khong-booking · lech-ngay · khong-ngay (chuyến web không ghi ngày, không ghép được booking).
+  // `outside` là chuyến không so được nên không nằm ở bên nào: future (booking chưa tới ngày), noSource (hàng nhập, bán cước: không có
+  // booking), waiting (web có mà lượt so chưa ghép: vừa ghi, hoặc booking ghi sang tháng khác), early (booking trước khi khách có sổ).
+  function compare(body) {
+    const rows = [], outside = { future: 0, noSource: 0, waiting: 0, early: body.before_book ?? 0 };
+    let booking = 0, web = 0;
+    for (const item of body.customers ?? []) {
+      for (const row of item.rows) {
+        const base = { cont: row.cont, date: row.booking?.date ?? row.web?.date ?? row.date ?? null, name: nameOf(item, row.booking?.owner), owner: row.booking?.owner ?? null, book: item.book_id ?? null };
+        const both = Boolean(row.web || row.web_khong_ngay);
+        if (row.cho_ngay) outside.future += 1;
+        else if (row.status === 'khop' || row.status === 'thieu') {
+          booking += 1;
+          if (both) web += 1;
+          else rows.push({ ...base, kind: 'thieu' });
+        } else if (row.status === 'lech_ngay') {   // vốn là một chuyến web, kể cả khi ngày web rơi ngoài khoảng máy chủ đọc lại
+          booking += 1;
+          web += 1;
+          rows.push({ ...base, kind: 'lech-ngay', date: row.web?.date ?? row.date ?? null, bookingDate: row.booking?.date ?? null });
+        } else if (row.status === 'khong_ngay') {
+          web += 1;
+          rows.push({ ...base, kind: 'khong-ngay' });
+        } else if (!row.web) continue;   // chuyến web đã xóa hay đổi ngày sau lượt so
+        else if (row.status === 'khong_booking') {
+          web += 1;
+          rows.push({ ...base, kind: 'khong-booking' });
+        } else if (row.status === 'ngoai') outside.noSource += 1;
+        else outside.waiting += 1;
+      }
+    }
+    return { booking, web, rows: rows.sort(byDate), outside };
   }
-
-  const count = groups => ({ customers: groups.length, trips: groups.reduce((n, group) => n + group.trips.length, 0),
-    thieu: groups.reduce((n, group) => n + group.trips.filter(trip => trip.kind === 'thieu').length, 0), 'chua-gia': groups.reduce((n, group) => n + group.unpriced, 0) });
-
-  // Lọc theo nút (`show`) và ô tìm (tên khách, số container, số booking; không dấu cũng được). Khách còn lại giữ STT của nó.
-  function filter(groups, { show = null, find = '' } = {}) {
-    const text = F.foldText(find).trim();
-    const has = value => F.foldText(value).includes(text);
-    const keep = trip => (show === 'thieu' ? trip.kind === 'thieu' : show === 'chua-gia' ? trip.unpriced : true);
-    if (!show && !text) return groups.map(group => ({ ...group, whole: true }));
-    return groups.map(group => {
-      const trips = group.trips.filter(trip => keep(trip) && (!text || has(group.name) || has(trip.cont) || has(trip.ref)));
-      return { ...group, trips, whole: !show && trips.length === group.trips.length };
-    }).filter(group => group.trips.length || (!show && has(group.name)));
-  }
-
-  // Dòng Cộng: có khi đang thấy đủ dòng của khách (`whole`), từ hai dòng tiền trở lên và đã có số để cộng. Một chuyến thì chính dòng đó là tổng.
-  const hasSum = group => group.whole && group.total !== null && (group.other !== 0n || (group.trips.length > 1 && group.trips.some(trip => trip.amount != null && !trip.debt)));
 
   // BAO-CAO-THANG-02: lý do máy chưa đưa chuyến booking vào sổ web (mã từ GET /api/v7/report/month/missing) → câu cho người đọc
   // và việc phải làm: `sheet` tự hết khi Sheet ghi chuyến, `person` cần người, `machine` máy tự làm ở lượt sau, `book` xem trong sổ.
@@ -133,8 +129,8 @@ const BaoCaoThangModel = (() => {
     return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
   }
 
-  const customerKey = item => `${item.book_id ?? ''}|${item.name ?? ''}|${item.owner ?? ''}`;
+  const nameOf = (item, owner) => item.name || item.owner || owner || '—';
 
-  return { MONTH, SHOWS, sheet, count, filter, hasSum, reasonOf, actionOf, reasonsByTrip, tripKey, months, shift, customerKey };
+  return { MONTH, unpriced, compare, reasonOf, actionOf, reasonsByTrip, tripKey, months, shift };
 })();
 if (typeof module !== 'undefined') module.exports = BaoCaoThangModel;

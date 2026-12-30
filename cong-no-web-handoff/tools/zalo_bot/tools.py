@@ -594,7 +594,7 @@ def bao_cao_thang(ctx: Context, args: dict) -> dict:
     month = _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
     data = ctx.get("report", month=month)
     customers = [{key: value for key, value in row.items() if key != "rows"} for row in data.get("customers", []) if isinstance(row, dict)]
-    out = {**ctx.stamp("Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), "thang": month, "trang_thai": data.get("state"),
+    out = {**ctx.stamp("Đối chiếu chuyến", f"/bao-cao-thang.html?month={month}", data), "thang": month, "trang_thai": data.get("state"),
            "booking_luc": data.get("checked_at"), "tong": compact(data.get("totals"), "bao_cao_thang"),
            "theo_khach": compact(customers, "bao_cao_thang")}
     if args.get("thieu") is True:
@@ -628,9 +628,9 @@ def so_cont_khach(ctx: Context, args: dict) -> dict:
     rows.sort(key=lambda row: (-row["so_cont"], fold(row["ten"] or "")))
     if only is not None:
         found = rows[0] if rows else {"mat_hang": (_names(ctx).get(only) or {}).get("commodity"), "so_cont": 0, "so_cont_cho_kiem": 0}
-        return {**_book(ctx, only, "Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **found, **when, "ghi_chu_bot": dem_theo.CONT_NOTE.split(". ")[0]}
+        return {**_book(ctx, only, "Đối chiếu chuyến", f"/bao-cao-thang.html?month={month}", data), **found, **when, "ghi_chu_bot": dem_theo.CONT_NOTE.split(". ")[0]}
     picked = rows[:limit]
-    return {**ctx.stamp("Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **when, "so_khach": len(rows),
+    return {**ctx.stamp("Đối chiếu chuyến", f"/bao-cao-thang.html?month={month}", data), **when, "so_khach": len(rows),
             "tong_so_cont": sum(row["so_cont"] for row in rows), "khach": picked, "so_khach_con_lai": len(rows) - len(picked),
             "so_cont_con_lai": sum(row["so_cont"] for row in rows[limit:]), "so_cont_booking_chua_vao_so": unbooked, "ghi_chu_bot": dem_theo.CONT_NOTE}
 
