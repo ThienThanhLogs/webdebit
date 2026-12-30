@@ -127,7 +127,7 @@ test("kiến trúc: dùng luật thật của WebDebit, bản sạch đạt, t�
   const chay = () => aef("kien-truc", "--du-an", "webdebit", "--goc", goc);
   assert.equal(chay().ma, 0, chay().chu);
   for (const [luat, tep, chu] of [
-    ["ARCH-01", `${web}xau.py`, 'subprocess.run(["psql", "-c", sql])\n'],
+    ["ARCH-01", `${web}xau.py`, fs.readFileSync(path.join(__dirname, "fixtures/db-layer-violation.txt"), "utf8")],
     ["ARCH-02", `${web}xau.py`, "from tools import v7_backup\n"],
     ["ARCH-03", "cong-no-web-handoff/preview/xau-ui.js", "const tong = noVnd + phiVnd;\n"],
   ]) {

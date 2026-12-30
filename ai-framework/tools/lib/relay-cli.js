@@ -10,7 +10,7 @@ function processLines(name,args,input,receive,timeout=180000) {
   if(name==="claude"){
     const check=spawnSync("claude",["auth","status"],{env,encoding:"utf8",windowsHide:true,timeout:12000});
     let auth;
-    try { auth=JSON.parse(check.stdout); } catch {}
+    try { auth=JSON.parse(check.stdout); } catch { /* Invalid auth JSON or unavailable quota remains unknown. */ }
     if(!auth?.loggedIn || auth.authMethod!=="claude.ai" || auth.subscriptionType!=="max")
       throw Error("Claude Max subscription not confirmed");
   }
@@ -74,7 +74,7 @@ async function invoke(name,level,prompt,edit,meta,probe=false) {
   let quota=false,usedTool=false,answer="",failed=false,done=false,observed=false;
   const code=await processLines(name,args,prompt,(e)=>{
     if(e.type==="rate_limit_event"){
-      try {saveClaude(e.rate_limit_info);observed=true;}catch{}
+      try {saveClaude(e.rate_limit_info);observed=true;}catch { /* A missing quota update leaves its freshness unconfirmed. */ }
     }
     if(exhausted(e)) quota=true;
     if(e.message?.content?.some?.(c=>c.type==="tool_use") ||

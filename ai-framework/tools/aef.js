@@ -119,7 +119,7 @@ const LENH = {
     if (co.ghi) {
       // Chỉ lưu mã kiểm đạt hay hỏng, không lưu nội dung bài làm.
       ghiDong(co["ket-qua"] || TEP_KET_QUA, {
-        luc: new Date().toISOString(), nhan: "that", ai: co.ai, model: co.model, bai, nhom: r.nhom, dat: r.dat,
+        luc: new Date(Date.now()).toISOString(), nhan: "that", ai: co.ai, model: co.model, bai, nhom: r.nhom, dat: r.dat,
         kiem: r.kiem.map(({ ma, dat }) => ({ ma, dat })), ...so, ...maPhienBan(GOC, bai),
       });
       console.log("Đã ghi kết quả.");
@@ -131,7 +131,7 @@ const LENH = {
     if (!THE.includes(the)) throw new Error(`thẻ phải là một trong: ${THE.join(", ")}`);
     if (!ghi || ghi.length > 200) throw new Error("cần ghi chú đã lọc, tối đa 200 ký tự");
     can(co, "du-an");
-    ghiDong(co["phan-hoi"] || TEP_PHAN_HOI, { luc: new Date().toISOString(), the, ghi, ai: layAi(co), duAn: co["du-an"] });
+    ghiDong(co["phan-hoi"] || TEP_PHAN_HOI, { luc: new Date(Date.now()).toISOString(), the, ghi, ai: layAi(co), duAn: co["du-an"] });
     console.log("Đã ghi phản hồi.");
     return 0;
   },
