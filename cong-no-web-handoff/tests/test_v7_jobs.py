@@ -69,6 +69,13 @@ class ShapeTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertTrue(any("IP, URL" in line for line in problems_of(note=text)))
 
+    def test_systemd_ref_leaves_the_suffix_to_kind(self):
+        for kind in ("timer", "service", "socket"):
+            with self.subTest(kind):
+                found = problems_of(machine="hao", kind=f"systemd-{kind}", ref=f"mau.{kind}")
+                self.assertTrue(any("ref không kèm đuôi" in line for line in found), found)
+                self.assertEqual(problems_of(machine="hao", kind=f"systemd-{kind}", ref="mau"), [])
+
     def test_duplicate_ids_are_refused(self):
         found = jobs_tool.problems([dict(GOOD), dict(GOOD)])
         self.assertIn("mau: id trùng", found)

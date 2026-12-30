@@ -95,7 +95,7 @@
      "machine": "hao", "kind": "systemd-service", "ref": "v7-wechat-kenh", "every": "luôn chạy", "late_after": null, "writes_money": false,
      "alert": "wechat", "alert_when": "cả ngày đêm: unit dừng, chết đi sống lại, quá 15 phút không nối được hay hết phiên; check riêng trong ngày: một nick hỏng", "stop": "`systemctl disable --now v7-wechat-kenh`", "code": {"repo": "webdebit", "path": "/srv/v7/auto-releases/current", "pin": "deploy-hao"}, "status": "on"},
     {"id": "hermes-so", "name": "Công cụ tra sổ cho Hermes", "does": "mỗi kết nối một tiến trình `v7_hermes_so.py`, user `v7hermes`", "machine": "hao", "kind": "systemd-socket",
-     "ref": "v7-hermes-so.socket", "every": "khi Hermes gọi", "late_after": null, "writes_money": false, "alert": "khong",
+     "ref": "v7-hermes-so", "every": "khi Hermes gọi", "late_after": null, "writes_money": false, "alert": "khong",
      "stop": "`systemctl stop v7-hermes-so.socket`", "code": {"repo": "webdebit", "path": "/srv/v7/auto-releases/current", "pin": "deploy-hao"}, "status": "on"},
     {"id": "hermes-web", "name": "Hermes của web", "does": "model trả lời Hỏi đáp trên web, kèm cổng ra", "note": "[`HERMES-WEB-01`](decisions/hermes-web-01.md)",
      "machine": "hao", "kind": "docker", "ref": "hermes-web-hermes-1","every": "luôn chạy", "late_after": null, "writes_money": false,

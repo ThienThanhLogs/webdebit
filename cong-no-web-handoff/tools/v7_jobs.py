@@ -77,6 +77,8 @@ def problems(jobs: list[dict[str, Any]]) -> list[str]:
             say(f"{key}: machine phải là một trong {', '.join(MACHINES)}")
         if job.get("kind") not in KINDS:
             say(f"{key}: kind phải là một trong {', '.join(KINDS)}")
+        elif job["kind"].startswith("systemd-") and re.search(r"\.(timer|service|socket)$", str(job.get("ref", ""))):
+            say(f"{key}: ref không kèm đuôi .timer/.service/.socket, tab Máy chạy tự thêm theo kind")
         if job.get("alert") not in ALERTS:
             say(f"{key}: alert phải là một trong {', '.join(ALERTS)}")
         if job.get("status") not in STATUSES:

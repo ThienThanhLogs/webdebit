@@ -157,6 +157,9 @@ def _pc_row(job: dict[str, Any], entry: dict[str, Any] | None, now: float, awake
 
 def _docker_row(job: dict[str, Any], report: dict[str, Any]) -> tuple[str, str, str]:
     item = report["docker"].get(job["ref"])
+    if job["status"] != "on":
+        return ("unexpected", "bad", f"Đang chạy dù danh sách ghi {job['status']}") if item and item["running"] \
+            else ("off", "off", job.get("reason", "Tắt có chủ ý"))
     if item is None:
         return "missing", "bad", "Không thấy container"
     if not item["running"]:

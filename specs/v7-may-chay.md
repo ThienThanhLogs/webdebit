@@ -90,6 +90,7 @@ Người trông máy mở tab để biết "có máy hay job nào đang hỏng k
   (đỏ) hay "Chưa báo về" (xám).
 - Dòng cần xem (tông vàng/đỏ) luôn hiện. Dòng ổn và dòng xám (tắt có chủ ý, canh nơi khác, máy chưa báo) gập trong
   "Xem N job ổn hoặc không cần canh"; mở rồi thì lượt hỏi kế không gập lại.
+- Job danh sách ghi `off`/`paused` mà không chạy thì xám kèm lý do, kể cả container; đang chạy thì là dòng cần xem (30/12/2026).
 - Một dòng: tên job rồi câu tình trạng, lượt trước, lượt kế, bản đang chạy (7 ký tự commit, số file sửa tay).
 
 Câu và tông do máy chủ tính (`web/v7_job_status.py`, cùng bộ đọc với máy canh), trang chỉ xếp. Dữ liệu là khóa `all_jobs` của
