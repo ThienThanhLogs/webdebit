@@ -30,3 +30,5 @@ Mọi quy tắc tính của [`DASH-03`](dash-03.md) giữ nguyên (hạn trả c
 **Cập nhật 6/11/2026:** điểm 1 (chip mức rủi ro) bị [`DASH-06`](dash-06.md) thay bằng ô tình trạng; thẻ Thu tháng ĐỀ XUẤT thay bằng hình 12 tháng. Chưa code.
 
 **Cập nhật 9/11/2026:** [`DASH-07`](dash-07.md) thêm khối Công nợ theo mặt hàng giữa dải đầu và bảng khách, bỏ phễu chọn mặt hàng; bảng khách không còn nằm trọn trong 1280×560.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, bỏ chip mức rủi ro. Chờ người dùng xem.

@@ -7,8 +7,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { launchShared, test } = require('./shared-browser.js');
 
-// 30 khách giả, tiền giảm dần theo mã sổ nên thứ tự mặc định là 1…30: 1–14 Chuối rủi ro cao (quá hạn 3–6 tháng),
-// 15–22 Dừa theo dõi (1–2 tháng), 23–30 Chuối chưa đến hạn. Số ngày chưa trả xáo thứ tự để thử cột xếp khác.
+// 30 khách giả, tiền giảm dần theo mã sổ nên thứ tự mặc định là 1…30: 1–14 Chuối nợ T5 (quá hạn 3–6 tháng), 15–22 Dừa nợ T8 (quá hạn
+// 1–2 tháng), 23–30 Chuối nợ T10 (chưa đến hạn). Lúc mới mở bảng có 18 dòng (giữ 80% nợ quá hạn), 4 khách khác và 8 khách không quá hạn gập lại.
 const khach = (id, change = {}) => {
   const [risk, tier, commodity] = id <= 14 ? ['high', 3, 'Chuối'] : id <= 22 ? ['watch', 2, 'Dừa'] : ['ok', 0, 'Chuối'];
   return { id, name: `Khách ${String(id).padStart(2, '0')}`, risk, tier, commodity, money: BigInt(100 - id) * 1000000n, payDays: 70 + (id * 11) % 29, ...change };
@@ -23,11 +23,12 @@ function debtBody(list) {
     due_tiers: ['not_due', 'due_this_month', 'late_1_2', 'late_3_6', 'late_over_6'].map((tier, i) => ({ tier, receivable_vnd: part(item => item.tier === i) })),
     summary: { overdue_vnd: part(item => item.tier >= 2), long_overdue_vnd: part(item => item.tier >= 3), overdue_customers: list.filter(item => item.tier >= 2).length,
       high_customers: list.filter(item => item.risk === 'high').length, high_overdue_vnd: part(item => item.risk === 'high') },
-    this_month: { month: '2026-10-01', charges_vnd: '50000000', received_vnd: '20000000' },
+    this_month: { month: '2026-10-01', charges_vnd: '50000000', received_vnd: '20000000', customers: [] },
     customers: list.map(item => ({ customer_id: item.id, name: item.name, commodity: item.commodity, transport_mode: null, risk: item.risk,
       tiers_vnd: [0, 1, 2, 3, 4].map(i => (i === item.tier ? String(item.money) : '0')), outstanding_vnd: String(item.money),
       overdue_vnd: item.tier >= 2 ? String(item.money) : '0', long_overdue_vnd: item.tier >= 3 ? String(item.money) : '0', oldest_open_month: '2026-08-01',
-      last_receipt_date: '2026-08-01', last_receipt_exact: true, pay_days: item.payDays, last_trip_date: '2026-10-26', last_trip_exact: true, trip_days: 3, months: [] })) };
+      last_receipt_date: '2026-08-01', last_receipt_exact: true, pay_days: item.payDays, last_trip_date: '2026-10-26', last_trip_exact: true, trip_days: 3,
+      months: [{ month: { 0: '2026-10-01', 2: '2026-08-01', 3: '2026-05-01' }[item.tier], outstanding_vnd: String(item.money) }] })) };
 }
 
 // `world` đổi được giữa chừng: `list` khách đang nợ, `debtStatus`, `month(key)` số của tháng, `wait` (Promise) giữ số nợ, `waitBook` giữ trang sổ khách,
@@ -46,6 +47,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
     }
     if (url.pathname === '/api/v7/dashboard/debt') { await world.wait; return json(debtBody(world.list), world.debtStatus); }
     if (url.pathname === '/api/v7/customers') return json({ customers: names });
+    if (url.pathname === '/api/v7/month-end-totals') return json({ months: Array.from({ length: 10 }, (_, i) => ({ month: `2026-${String(i + 1).padStart(2, '0')}-01`, charges_vnd: '3000000000', received_vnd: '0' })) });
     if (url.pathname === '/api/v7/month-customers') return json(world.month(url.searchParams.get('month')));
     if (url.pathname === '/so-khach-v7-live.html') await world.waitBook;
     if (['/so-khach-v7-live.html', '/bang-thu.html'].includes(url.pathname)) return send(200, 'text/html', '<!doctype html><title>Trang khác</title>');
@@ -69,7 +71,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
 
 const line = (page, id) => page.locator(`#list tr[data-id="${id}"]`);
 const topOf = locator => locator.evaluate(node => node.getBoundingClientRect().top);
-const showAll = page => page.locator('#list-more button').click();
+const showAll = async page => { for (const kind of ['rest', 'none']) if (await page.locator(`[data-open="${kind}"]`).count()) await page.locator(`[data-open="${kind}"]`).click(); };
 // Cuộn cho dòng cách mép trên khoảng `top`, trả chỗ thật của nó.
 const place = (page, id, top) => line(page, id).evaluate((row, want) => { scrollBy(0, row.getBoundingClientRect().top - want); return row.getBoundingClientRect().top; }, top);
 // Bấm tên (link) hoặc ô tiền (chỗ khác trên dòng) rồi đợi sang sổ khách.
@@ -79,12 +81,12 @@ async function openBook(page, id, where = '.who a') {
 }
 async function back(page) {
   await page.goBack();
-  await page.locator('#dashboard .strip').waitFor();
+  await page.locator('#dashboard .pane').first().waitFor();
 }
 // Đọc một lần trong trang: dòng được tô chỉ còn khoảng 3 giây.
 const look = page => page.evaluate(() => ({
   tinted: [...document.querySelectorAll('#list tr.vua-xem')].map(row => ({ id: Number(row.dataset.id), top: row.getBoundingClientRect().top })),
-  rows: document.querySelectorAll('#list tr').length, y: Math.round(scrollY), gone: document.querySelector('#list-gone')?.textContent ?? null, search: location.search,
+  rows: document.querySelectorAll('#list tr[data-id]').length, y: Math.round(scrollY), gone: document.querySelector('#list-gone')?.textContent ?? null, search: location.search,
 }));
 function assertLanded(found, id, top, rows) {
   assert.deepEqual(found.tinted.map(item => item.id), [id], `chỉ tô dòng vừa xem: ${JSON.stringify(found)}`);
@@ -93,13 +95,13 @@ function assertLanded(found, id, top, rows) {
   assert.equal(found.gone, null);
 }
 function assertFresh(found) {
-  assert.deepEqual({ tinted: found.tinted, rows: found.rows, gone: found.gone }, { tinted: [], rows: 10, gone: null });
+  assert.deepEqual({ tinted: found.tinted, rows: found.rows, gone: found.gone }, { tinted: [], rows: 18, gone: null });
 }
 // Chờ lượt tải số vẽ lại cả trang: `run` gọi trong trang, khung cũ bị thay bằng khung mới.
 async function reloadNumbers(page, run) {
-  await page.evaluate(() => { document.querySelector('#dashboard .strip').dataset.old = '1'; });
+  await page.evaluate(() => { document.querySelector('#dashboard .pane').dataset.old = '1'; });
   await page.evaluate(run);
-  await page.waitForFunction(() => { const strip = document.querySelector('#dashboard .strip'); return strip && !strip.dataset.old; });
+  await page.waitForFunction(() => { const pane = document.querySelector('#dashboard .pane'); return pane && !pane.dataset.old; });
 }
 
 for (const [screen, viewport] of [['máy tính', { width: 1280, height: 560 }], ['điện thoại', { width: 390, height: 844 }]]) {
@@ -111,7 +113,7 @@ for (const [screen, viewport] of [['máy tính', { width: 1280, height: 560 }], 
     assertLanded(await look(page), 25, top, 30);
     // Đi tiếp khách kế: bấm ô tiền của dòng, không phải tên.
     const next = await place(page, 26, 350);
-    await openBook(page, 26, '.num.tot');
+    await openBook(page, 26, '.c-total');
     await back(page);
     assertLanded(await look(page), 26, next, 30);
     // Tiến tới sổ rồi lại quay lại: vẫn về dòng đó.
@@ -156,47 +158,46 @@ test('UX-01: lượt tự tải 60 giây và nút Làm mới sau khi quay lại 
   assert.deepEqual(await look(page), { tinted: [], rows: 30, y: 200, gone: null, search: '' });
 }));
 
-test('UX-01: ba bộ lọc và cột xếp giữ nguyên khi quay lại, về đúng dòng', async () => withDashboard({}, async page => {
-  await page.locator('#chips [data-risk="high"]').click();
+test('UX-01: hai bộ lọc và số đang xếp giữ nguyên khi quay lại, về đúng dòng', async () => withDashboard({}, async page => {
+  await page.locator('[data-ship="con"]').click();
   await page.locator('.com-line[data-com="Chuối"]').click();
-  await page.locator('.tile[data-tier="3"]').click();
-  await page.locator('[data-sort="pay"]').click();
+  await page.locator('th button[data-view="total"]').click();
   await showAll(page);
-  const order = () => page.locator('#list tr').evaluateAll(rows => rows.map(row => Number(row.dataset.id)));
+  const order = () => page.locator('#list tr[data-id]').evaluateAll(rows => rows.map(row => Number(row.dataset.id)));
   const before = await order();
-  assert.equal(before.length, 14);
-  assert.notDeepEqual(before, [...before].sort((a, b) => a - b), 'đang xếp theo lần trả, không phải theo tiền');
+  assert.equal(before.length, 22);
   const id = before[12];
   const top = await place(page, id, 280);
   const { search } = await look(page);
-  await openBook(page, id, '.num.od');
+  await openBook(page, id, '.c-late');
   await back(page);
   const found = await look(page);
-  assertLanded(found, id, top, 14);
+  assertLanded(found, id, top, 22);
   assert.equal(found.search, search);
-  assert.deepEqual([...new URLSearchParams(search).keys()].sort(), ['han', 'mh', 'muc', 'xep']);
+  assert.deepEqual([...new URLSearchParams(search).keys()].sort(), ['di', 'mh', 'xem']);
   assert.deepEqual(await order(), before);
-  for (const pressed of ['#chips [data-risk="high"]', '.com-line[data-com="Chuối"]', '.tile[data-tier="3"]']) assert.equal(await page.locator(pressed).getAttribute('aria-pressed'), 'true');
+  for (const pressed of ['[data-ship="con"]', '.com-line[data-com="Chuối"]']) assert.equal(await page.locator(pressed).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('th[aria-sort="descending"]').innerText(), 'Còn nợ');
 }));
 
-test('UX-01: bảng lọc tháng cũng về đúng dòng, kể cả sổ đã hết nợ', async () => {
+test('UX-01: bảng của một tháng cũng về đúng dòng, kể cả sổ đã hết nợ', async () => {
   const month = key => ({ month: key, charges_vnd: '0', received_vnd: '0', outstanding_vnd: '0', customers: [...DANH_SACH, khach(31), khach(32)].map(({ id, money }) => (
     { customer_id: id, prior_months_vnd: '0', charges_vnd: String(money), received_vnd: '0', end_of_month_vnd: String(money), outstanding_vnd: '0' })) });
   await withDashboard({ month }, async page => {
-    await page.locator('#month-pick .mp-main').click();
-    await page.locator('#month-pick .mp-cell[data-pick="2026-09"]').click();
-    await page.waitForFunction(() => document.querySelector('#list-more button')?.textContent === 'Hiện cả 32 khách');
+    await page.locator('.col[data-view="2026-05"]').click();
+    await page.locator('#h-list').getByText('14 khách có nợ T5', { exact: true }).waitFor();
+    await page.locator('#list tr').first().waitFor();
     await showAll(page);
     const { search } = await look(page);
-    for (const [id, where] of [[25, '.who a'], [31, '.num.m-chg']]) {
+    for (const [id, where] of [[25, '.who a'], [31, '.c-charges']]) {
       const top = await place(page, id, 320);
       await openBook(page, id, where);
-      assert.equal(new URL(page.url()).searchParams.get('month'), '2026-09');
+      assert.equal(new URL(page.url()).searchParams.get('month'), '2026-05');
       await back(page);
       const found = await look(page);
       assertLanded(found, id, top, 32);
       assert.equal(found.search, search);
-      assert.equal(await page.locator('#h-list').innerText(), 'Khách tháng 9/2026');
+      assert.equal(await page.locator('#h-list').innerText(), '14 khách có nợ T5');
     }
   });
 });
@@ -227,18 +228,18 @@ test('UX-01: khách không còn trong danh sách đang lọc: giữ bộ lọc v
     assert.deepEqual(await look(page), found);
     assert.equal(await page.locator('#list-gone').count(), 1);
     // Bỏ lọc thì câu báo hết đúng: gỡ đi.
-    await page.locator('#chips .com-x').click();
+    await page.locator('#tong [data-clear="com"]').click();
     assert.equal((await look(page)).gone, null);
   });
 });
 
-test('UX-01: thứ tự đổi, khách tụt khỏi 10 dòng đầu thì mở hết danh sách và về đúng chỗ trên màn; chưa mở hết mà còn trong 10 dòng thì giữ 10 dòng', async () => {
+test('UX-01: thứ tự đổi, khách sang nhóm đang gập thì mở các nhóm và về đúng chỗ trên màn; còn trong nhóm đầu thì các nhóm vẫn gập', async () => {
   const world = {};
   await withDashboard(world, async page => {
     const kept = await place(page, 8, 300);
     await openBook(page, 8);
     await back(page);
-    assertLanded(await look(page), 8, kept, 10);
+    assertLanded(await look(page), 8, kept, 18);
 
     const top = await place(page, 5, 260);
     await openBook(page, 5);
@@ -255,7 +256,7 @@ test('UX-01: số về trước khi trang tải xong và khách lên đầu bả
   await withDashboard(world, async page => {
     await showAll(page);
     // Khách lên đầu bảng: muốn giữ chỗ cũ thì phải cuộn quá đầu trang, nên trang đứng ở đầu, dòng đó nằm trọn trong màn.
-    await place(page, 12, 600);
+    await place(page, 12, 500);
     assert.ok((await look(page)).y > 200);
     await openBook(page, 12);
     world.list = DANH_SACH.map(item => (item.id === 12 ? khach(12, { money: 200000000n }) : item));
@@ -288,8 +289,8 @@ test('UX-01: mở trang mới, tải lại trang, hoặc đổi bộ lọc sau k
 
   await showAll(page);
   await visit();
-  await page.locator('#chips [data-risk="watch"]').click();
-  await page.locator('#chips [data-risk="watch"]').click();
+  await page.locator('[data-ship="con"]').click();
+  await page.locator('[data-ship="con"]').click();
   await leave();
   await back(page);
   assertFresh(await look(page));
@@ -325,7 +326,7 @@ test('UX-01: cuộn theo đà trong lúc trang sổ đang tải không xóa ch�
     let release;
     world.waitBook = new Promise(resolve => { release = resolve; });
     const opened = page.waitForURL(/customer=25(&|$)/);
-    await line(page, 25).locator('.num.tot').click({ noWaitAfter: true });
+    await line(page, 25).locator('.c-total').click({ noWaitAfter: true });
     await page.mouse.wheel(0, 120);
     release();
     await opened;
@@ -334,7 +335,7 @@ test('UX-01: cuộn theo đà trong lúc trang sổ đang tải không xóa ch�
   });
 });
 
-test('UX-01: câu "không còn trong danh sách" hết khi khách có nợ lại dù đứng ngoài 10 dòng đầu, và không đứng cạnh câu báo lỗi tải', async () => {
+test('UX-01: câu "không còn trong danh sách" hết khi khách có nợ lại dù đứng trong nhóm đang gập, và không đứng cạnh câu báo lỗi tải', async () => {
   const world = {};
   await withDashboard(world, async page => {
     const refresh = () => reloadNumbers(page, () => document.querySelector('#refresh-data').click());
@@ -342,7 +343,7 @@ test('UX-01: câu "không còn trong danh sách" hết khi khách có nợ lại
     world.list = DANH_SACH.filter(item => item.id !== 5);
     await back(page);
     const text = 'Khách 05 không còn trong danh sách khách đang nợ.';
-    assert.deepEqual([(await look(page)).gone, (await look(page)).rows], [text, 10]);
+    assert.deepEqual([(await look(page)).gone, (await look(page)).rows], [text, 17]);
     world.debtStatus = 503;
     await refresh();
     assert.equal((await look(page)).gone, null);
@@ -352,7 +353,7 @@ test('UX-01: câu "không còn trong danh sách" hết khi khách có nợ lại
     assert.equal((await look(page)).gone, text);
     world.list = DANH_SACH.map(item => (item.id === 5 ? khach(5, { money: 1000000n }) : item));
     await refresh();
-    assert.deepEqual([(await look(page)).gone, (await look(page)).rows, await line(page, 5).count()], [null, 10, 0]);
+    assert.deepEqual([(await look(page)).gone, (await look(page)).rows, await line(page, 5).count()], [null, 17, 0]);
   });
 });
 
@@ -401,7 +402,7 @@ test('UX-01: dòng vừa xem luôn nằm trọn trong khung nhìn và dưới ti
   await showAll(page);
   // Dòng bị mép trên che một nửa lúc bấm: gọi click trong trang, vì chuột thật bấm vào phần bị che sẽ làm Playwright cuộn lại.
   assert.ok(await place(page, 12, -20) < 0);
-  await line(page, 12).evaluate(row => row.querySelector('.num.tot').click());
+  await line(page, 12).evaluate(row => row.querySelector('.c-total').click());
   await page.waitForURL(/so-khach-v7-live/);
   await back(page);
   let box = await visible(12);
@@ -459,7 +460,7 @@ test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà kh
       await showAll(page);
       const top = await place(page, 12, 300);
       const list = await topOf(page.locator('#list'));
-      await page.evaluate(() => { addEventListener('pageshow', event => { globalThis.lai = event.persisted; }); document.querySelector('#dashboard .strip').dataset.old = '1'; });
+      await page.evaluate(() => { addEventListener('pageshow', event => { globalThis.lai = event.persisted; }); document.querySelector('#dashboard .pane').dataset.old = '1'; });
       await openBook(page, 12);
       let release;
       world.wait = new Promise(resolve => { release = resolve; });
@@ -471,7 +472,7 @@ test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà kh
       // Con lăn rồi mới cuộn, như người dùng: riêng sự kiện cuộn thì trình duyệt cũng tự bắn khi bảng ngắn lại.
       if (scroll != null) await page.evaluate(y => new Promise(resolve => { addEventListener('scroll', () => resolve(), { once: true }); document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); scrollTo(0, y); }), scroll);
       release();
-      await replaced(page, '#dashboard .strip[data-old]');
+      await replaced(page, '#dashboard .pane[data-old]');
       const found = { ...await look(page), ...await page.evaluate(() => ({ list: document.querySelector('#list').getBoundingClientRect().top, row: document.querySelector('#list tr[data-id="12"]')?.getBoundingClientRect().top })) };
       const told = `${name}: ${JSON.stringify(found)}`;
       assert.equal(found.gone, gone, told);
@@ -482,18 +483,18 @@ test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà kh
   }
 });
 
-test('UX-01: bộ nhớ trang thật khi đang lọc tháng: số tháng về trước số nợ thì dòng vẫn được tô; khách cuối bảng rời tháng thì vẫn có câu báo', async t => {
+test('UX-01: bộ nhớ trang thật khi đang xem một tháng: số mới về thì dòng vẫn được tô; khách cuối bảng rời tháng thì có câu báo', async t => {
   const month = ids => key => ({ month: key, charges_vnd: '0', received_vnd: '0', outstanding_vnd: '0', customers: DANH_SACH.filter(item => ids(item.id)).map(({ id, money }) => (
     { customer_id: id, prior_months_vnd: '0', charges_vnd: String(money), received_vnd: '0', end_of_month_vnd: String(money), outstanding_vnd: '0' })) });
-  for (const [id, after] of [[12, () => true], [30, other => other < 28]]) {
+  for (const [id, after] of [[12, () => true], [22, other => other < 20 || other > 22]]) {
     const world = { month: month(() => true) };
     await withDashboard(world, async page => {
-      await page.locator('#month-pick .mp-main').click();
-      await page.locator('#month-pick .mp-cell[data-pick="2026-10"]').click();
-      await page.waitForFunction(() => document.querySelector('#list-more button')?.textContent === 'Hiện cả 30 khách');
+      await page.locator('.col[data-view="2026-10"]').click();
+      await page.locator('#h-list').getByText('8 khách có nợ T10', { exact: true }).waitFor();
+      await page.locator('#list tr').first().waitFor();
       await showAll(page);
       const top = await place(page, id, 300);
-      await page.evaluate(() => { addEventListener('pageshow', event => { globalThis.lai = event.persisted; }); document.querySelector('#list tr').dataset.old = '1'; });
+      await page.evaluate(() => { addEventListener('pageshow', event => { globalThis.lai = event.persisted; }); document.querySelector('#dashboard .pane').dataset.old = '1'; });
       await openBook(page, id);
       let release;
       world.wait = new Promise(resolve => { release = resolve; });
@@ -501,15 +502,12 @@ test('UX-01: bộ nhớ trang thật khi đang lọc tháng: số tháng về tr
       await page.evaluate(() => { setTimeout(() => history.back(), 0); });
       await page.waitForURL(/dashboard-v7/, { waitUntil: 'commit' });
       if (!await page.evaluate(() => globalThis.lai)) { release(); t.skip('trình duyệt không giữ trang trong bộ nhớ'); return; }
-      // Đợi số của tháng dựng lại bảng trong lúc số nợ còn chờ.
-      await replaced(page, '#list tr[data-old]');
-      if (after(id)) assertLanded(await look(page), id, top, 30);
-      await page.evaluate(() => { document.querySelector('#dashboard .strip').dataset.old = '1'; });
+      assertLanded(await look(page), id, top, 30);
       release();
-      await replaced(page, '#dashboard .strip[data-old]');
+      await replaced(page, '#dashboard .pane[data-old]');
       const found = await look(page);
       if (after(id)) assertLanded(found, id, top, 30);
-      else assert.deepEqual([found.rows, found.gone, found.tinted], [27, 'Khách 30 không còn trong danh sách đang lọc.', []]);
+      else assert.deepEqual([found.rows, found.gone, found.tinted], [27, 'Khách 22 không còn trong danh sách đang lọc.', []]);
     }, { launch: launchCached });
   }
 });

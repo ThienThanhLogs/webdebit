@@ -54,3 +54,5 @@ Không đổi tiền, phân bổ, quyền hay dữ liệu. Spec: [`v7-tim-cont-k
 ĐÃ TRIỂN KHAI trên `hao` 28/11/2026 ([nhật ký](../deploys/2026-11-28-so-thang.md)). Sau triển khai, DB thật: 834 dòng sổ × tháng lệch 0 với `get_ledger`, tháng 11 có 44 sổ, còn nợ cuối tháng bằng còn nợ hôm nay.
 
 CÒN MỞ: người dùng tự xem trên `hao`.
+
+**Đề xuất 25/12/2026:** [`DASH-11`](dash-11.md) dựng lại màn Tổng quan, bảng một tháng chỉ còn phát sinh, đã trả, còn nợ của chính tháng đó. Chờ người dùng xem.

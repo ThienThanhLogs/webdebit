@@ -1,4 +1,4 @@
-// UX-02 (DASH-09 phần A): thanh màu .cbar và .mbar đo bằng bề rộng thật trong trình duyệt. Dữ liệu bịa.
+// UX-02 (DASH-09 phần A, DASH-11): thanh mặt hàng .cbar và cột tháng .plot đo bằng kích thước thật trong trình duyệt. Dữ liệu bịa.
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -67,45 +67,40 @@ function checkBar(bar, expectParts, label) {
 
 const flexStyle = (cls, pct) => `<i class="${cls}" style="flex:${pct} 1 0"></i>`;
 const cases = [
-  ['0/100', ['late'], [100]], ['100/0', ['in'], [100]],
-  ['mix 30/70', ['in', 'late'], [30, 70]], ['mix 5/95', ['in', 'late'], [5, 95]], ['mix 95/5', ['in', 'late'], [95, 5]],
-  ['năm nhóm đều', ['t0', 't1', 't2', 't3', 't4'], [20, 20, 20, 20, 20]],
+  ['chỉ quá hạn', ['s-late'], [100]], ['chỉ chưa đến hạn', ['s-next'], [100]],
+  ['mix 30/70', ['s-late', 's-next'], [30, 70]], ['mix 5/95', ['s-late', 's-next'], [5, 95]], ['mix 95/5', ['s-late', 's-next'], [95, 5]],
+  ['ba nhóm đều', ['s-late', 's-due', 's-next'], [33.3, 33.3, 33.3]],
 ];
 const widths = [1, 2, 3, 5, 200];
 
-test('Thanh .cbar và .mbar đo thật: đoạn 0 không chiếm chỗ, không đoạn nào tràn, tổng đoạn bằng thanh, thanh từ 3px', async () => {
+test('Thanh .cbar đo thật: không đoạn nào tràn, tổng đoạn bằng thanh, thanh từ 3px', async () => {
   const bars = [];
   for (const width of widths) for (const [name, classes, shares] of cases) {
     const inner = classes.map((cls, i) => flexStyle(cls, shares[i])).join('');
     bars.push({ label: `${name} @${width}px`, width, classes, shares,
-      cbar: `<span class="cbar"><span style="width:${width}px">${inner}</span></span>`,
-      mbar: `<span class="mbar" style="width:${width}px">${inner}</span>` });
+      cbar: `<span class="cbar"><span style="width:${width}px">${inner}</span></span>` });
   }
-  const body = bars.map(item => `<div>${item.cbar}</div><div class="tq">${item.mbar}</div>`).join('');
+  const body = bars.map(item => `<div>${item.cbar}</div>`).join('');
   const server = makeServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
   try {
     const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
     await page.route('**/bai-thu.html', route => route.fulfill({ contentType: 'text/html',
-      body: `<!doctype html><html lang="vi"><head><link rel="stylesheet" href="/dashboard-v7.css"></head><body><div style="width:300px">${body}</div></body></html>` }));
+      body: `<!doctype html><html lang="vi"><head><link rel="stylesheet" href="/dashboard-v7.css"></head><body class="tq"><div style="width:300px">${body}</div></body></html>` }));
     await page.goto(`http://127.0.0.1:${server.address().port}/bai-thu.html`);
     const cb = await measure(page, '.cbar>span');
-    const mb = await measure(page, '.tq .mbar');
     assert.equal(cb.length, bars.length);
     bars.forEach((item, i) => {
-      for (const bar of [cb[i], mb[i]]) {
-        assert.equal(bar.height, 12);
-        checkBar(bar, item.shares.map(share => share / 100), item.label);
-      }
+      assert.equal(cb[i].height, 10);
+      checkBar(cb[i], item.shares.map(share => share / 100), item.label);
     });
     // Ca cụ thể từ lỗi gốc: thanh 3px chỉ có đoạn quá hạn thì đoạn đó chiếm đủ 3px.
-    const lone = bars.findIndex(item => item.label === '0/100 @3px');
+    const lone = bars.findIndex(item => item.label === 'chỉ quá hạn @3px');
     assert.ok(Math.abs(cb[lone].parts[0].width - 3) <= TOL);
-    // Thanh 5px 5/95: nợ cũ (95%) phải rộng hơn nợ mới.
+    // Thanh 5px 5/95: đoạn 95% phải rộng hơn hẳn đoạn 5%.
     const skew = bars.findIndex(item => item.label === 'mix 5/95 @5px');
     assert.ok(cb[skew].parts[1].width > cb[skew].parts[0].width * 5);
-    assert.ok(mb[skew].parts[1].width > mb[skew].parts[0].width * 5);
   } finally {
     await browser.close();
     server.close();
@@ -126,35 +121,33 @@ const API = {
     due_tiers: [['not_due', '3000000000'], ['due_this_month', '0'], ['late_1_2', '0'], ['late_3_6', '0'], ['late_over_6', '1000000']]
       .map(([tier, value]) => ({ tier, receivable_vnd: value })),
     summary: { overdue_vnd: '1000000', long_overdue_vnd: '1000000', overdue_customers: 1, high_customers: 1, high_overdue_vnd: '1000000' },
-    this_month: { month: '2026-10-01', charges_vnd: '0', received_vnd: '0' },
+    this_month: { month: '2026-10-01', charges_vnd: '4000000000', received_vnd: '1000000000', customers: [] },
     customers: [
       row(1, 'Khách Lớn', ['3000000000', '0', '0', '0', '0'], { commodity: 'Chuối', risk: 'ok', oldest_open_month: '2026-10-01', months: [{ month: '2026-10-01', outstanding_vnd: '3000000000' }] }),
       row(2, 'Khách Nhỏ', ['0', '0', '0', '0', '1000000'], { risk: 'high', oldest_open_month: '2024-02-01', months: [{ month: '2024-02-01', outstanding_vnd: '1000000' }] }),
     ] },
+  // T10 phát sinh 4 tỷ còn nợ 3 tỷ; T9 phát sinh 2 tỷ, đã thu xong.
+  '/api/v7/month-end-totals': { months: [['2026-09-01', '2000000000'], ['2026-10-01', '4000000000']].map(([month, charges]) => ({ month, charges_vnd: charges, received_vnd: '0' })) },
   '/api/v7/customers': { customers: [{ id: 1, name: 'Khách Lớn' }, { id: 2, name: 'Khách Nhỏ' }] },
   '/api/v7/presence': { people: [] },
 };
 
-test('Trang Tổng quan thật: mặt hàng Khác rất nhỏ toàn quá hạn thì thanh chỉ có đoạn quá hạn, rộng đủ 3px; thanh khách nhỏ cũng vậy', async () => {
+test('Trang Tổng quan thật: mặt hàng rất nhỏ toàn quá hạn vẫn thấy thanh đỏ từ 3px; cột tháng cao đúng tỷ lệ, phần đã trả nằm trên phần còn nợ', async () => {
   await withServer(API, { width: 1280, height: 720 }, async page => {
-    await page.locator('#list tr').first().waitFor();
     await page.locator('.com-line').first().waitFor();
-    const lines = await page.evaluate(() => [...document.querySelectorAll('.com-line')].map(line => line.querySelector('.cn').textContent.trim()));
-    const small = lines.findIndex(name => name !== 'Chuối');
-    assert.ok(small >= 0, `có mặt hàng nhỏ (${lines})`);
+    const names = await page.locator('.com-line .cn').allInnerTexts();
     const com = await measure(page, '.cbar>span');
-    assert.equal(com[small].parts.length, 1);
-    assert.equal(com[small].parts[0].cls, 'late');
-    assert.ok(com[small].width >= 3 - 0.01 && Math.abs(com[small].parts[0].width - com[small].width) <= TOL);
-    assert.ok(com[small].parts[0].inside >= 3 - 0.01);
-    const big = lines.indexOf('Chuối');
-    assert.deepEqual(com[big].parts.map(part => part.cls), ['in']);
-    assert.ok(com[big].parts[0].width > 20);
-    const mon = await measure(page, '.tq .mbar');
-    const names = await page.locator('#list .nm').allInnerTexts();
-    const tiny = mon[names.indexOf('Khách Nhỏ')];
-    assert.deepEqual(tiny.parts.map(part => part.cls), ['t4']);
-    assert.ok(tiny.width >= 3 - 0.01 && tiny.parts[0].inside >= 3 - 0.01);
+    const small = com[names.findIndex(name => name !== 'Chuối')], big = com[names.indexOf('Chuối')];
+    assert.deepEqual([small.parts.map(part => part.cls), big.parts.map(part => part.cls)], [['s-late'], ['s-next']]);
+    assert.ok(small.width >= 3 - 0.01 && Math.abs(small.parts[0].width - small.width) <= TOL && big.width > 20);
+    const cols = await page.locator('.col').evaluateAll(nodes => nodes.map(node => ({ key: node.dataset.view, floor: node.querySelector('.tx').getBoundingClientRect().top,
+      parts: [...node.querySelectorAll('.plot i')].map(part => { const box = part.getBoundingClientRect(); return { cls: part.className, h: box.height, bottom: box.bottom }; }) })));
+    const [old, september, october] = cols;
+    assert.deepEqual(cols.map(col => [col.key, col.parts.map(part => part.cls).join(' ')]), [['truoc', 's-late'], ['2026-09', 'paid'], ['2026-10', 'paid s-next']]);
+    assert.ok(old.parts[0].h >= 2 - 0.01, 'nợ cũ 1 triệu cạnh cột 4 tỷ vẫn thấy được');
+    const [paid, unpaid] = october.parts, full = paid.h + unpaid.h;
+    assert.ok(Math.abs(unpaid.h / full - 0.75) <= 0.01 && Math.abs(september.parts[0].h / full - 0.5) <= 0.01, JSON.stringify(cols));
+    assert.ok(cols.every(col => Math.abs(col.parts.at(-1).bottom - col.floor) <= 1.5), 'mọi cột đứng trên cùng một đường');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }, '/dashboard-v7.html');
 });

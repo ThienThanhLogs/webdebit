@@ -65,7 +65,7 @@ test("danh sách quét: mỗi trang có dữ liệu giả được quét; trang 
 test("danh sách quét: bước riêng cho màn hẹp chỉ gắn vào trạng thái có thật", () => {
   const { quet } = plan();
   const hep = quet.flatMap((p) => p.states.filter((s) => s.hep).map((s) => `${p.name}#${s.name}`)).sort();
-  assert.deepEqual(hep, ["dashboard-v7#3-loc-chong", "hoi-dap#2-man-bang", "hoi-dap#3-man-tong-hop", "hoi-dap#4-man-so-sanh", "so-khach-v7-live#7-hoi-phi"]);
+  assert.deepEqual(hep, ["hoi-dap#2-man-bang", "hoi-dap#3-man-tong-hop", "hoi-dap#4-man-so-sanh", "so-khach-v7-live#7-hoi-phi"]);
   for (const p of quet) for (const s of p.states) if (s.hep) assert.notDeepEqual(s.hep, s.steps, `${p.name}#${s.name}: bước hẹp trùng bước gốc`);
 });
 
