@@ -4977,6 +4977,31 @@ hàng chờ chuyến bộ và chuyến bị giữ ngoài sổ. Máy canh thôi c
   Đòi nợ, Máy chạy mở được qua cổng 8443 và không còn khối đã gỡ. File cũ (`prices.json`, `receipts.json`, `details.json`) để nguyên.
 - **Lùi:** revert PR rồi `Deploy hao`; không có gì trên máy phải đổi lại.
 
+## Nút tính lại ở trang Doanh thu — cài unit `.path` (DOANH-THU-01 mục 7)
+
+Phạm vi: [spec](../specs/doanh-thu-ca-nam.md#nút--tính-lại-ngay-doanh-thu-01-mục-7). Không migration, không đổi DB, không đổi unit của API hay lượt mỗi giờ, không khởi động
+lại dịch vụ nào. Làm sau khi release có `web/v7_revenue_refresh.py` đã lên `hao`. API đã được ghi thư mục `office` (drop-in `machine-office.conf`).
+
+1. **Trước:** lưu `systemctl cat v7-reconcile-auto.service v7-reconcile-auto.timer`, `systemctl list-timers` và `ls -l` thư mục `office` vào thư mục bằng chứng (mode 700).
+2. **Unit** `/etc/systemd/system/v7-doanh-thu-tinh-lai.path`:
+   ```ini
+   [Unit]
+   Description=V7 trang Doanh thu xin tinh lai (DOANH-THU-01)
+
+   [Path]
+   PathChanged=/var/lib/webdebit-sheet-sync/office/doanh-thu.request
+   Unit=v7-reconcile-auto.service
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   `systemd-analyze verify`, `systemctl daemon-reload`, `systemctl enable --now v7-doanh-thu-tinh-lai.path`.
+3. **Bật nút:** tạo file tín hiệu trống, chủ `v7app`, mode 600: `/var/lib/webdebit-sheet-sync/office/doanh-thu.request`. Từ lúc này API trả `idle` thay vì `unavailable`. Tạo file
+   cũng làm lượt chạy một lần, vô hại.
+4. **Kiểm:** bấm ↻ trên trang thật: chữ "Đang tính lại…", khoảng một phút sau giờ số liệu mới; `journalctl -u v7-reconcile-auto` có lượt ngoài phút 05, `"ok": true`; timer vẫn
+   hẹn phút 05 kế tiếp.
+5. **Lùi:** `systemctl disable --now v7-doanh-thu-tinh-lai.path`, xóa unit và file tín hiệu, `daemon-reload`. Nút về cách chỉ tải lại số; lượt mỗi giờ không bị ảnh hưởng.
+
 ## Giữ tháng 11 mở ở sổ còn chuyến chưa giá (WEB-CHINH-01) — CHƯA CHẠY
 
 Lịch đã đặt trên `hao` 25/11/2026, chưa lượt ghi nào chạy: [nhật ký](deploys/2026-11-25-giu-mo-thang-11.md). Tiêu đề giữ "CHƯA CHẠY" để link cũ không gãy, tới lượt 30/11.

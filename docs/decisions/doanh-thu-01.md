@@ -21,14 +21,18 @@ Thêm trang **Doanh thu** để xem tình hình cả năm: một bảng như Exc
    - Chữ: "Doanh thu cả năm, gồm VAT"; hàng ở mục 4 tên là "Khoản không theo cont".
    - Điện thoại: Cả năm ngay sau tên, tên đủ chữ, chạm một lần thấy số, mở hàng thì bảng đứng yên.
 
+7. Nút ↻ tính lại số ngay (30/12/2026): trước đó nút chỉ tải lại số của lượt mỗi giờ gần nhất. Bấm thì máy chủ chạy đúng lượt đó, khoảng một phút; trong lúc chờ bảng cũ vẫn xem được, xong thì tự hiện số mới. Bấm nhiều lần hay nhiều người cùng bấm thì chung một lượt. Không tính được thì giữ số cũ kèm giờ. Không đổi cách tính, lịch mỗi giờ hay quyền.
+
 ## Ngày / nguồn
 
 30/12/2026, người dùng, chat. Người dùng giao làm dashboard doanh thu theo một file Excel mẫu, nói mục đích là "Xem tình hình cả năm", xem hai bản phác dữ liệu giả (A: biểu đồ và khối; B: một bảng như Excel) rồi chọn "Bản B". Cùng ngày, xem ảnh Bây giờ / Nên là của bản đánh giá và chọn "Cả năm mục" (mục 6), nhận địa chỉ bản chạy ở máy rồi nói "Ổn, mở PR". Với chuyến ghi hai lần, xem ví dụ số bịa của hai cách (A: cộng cả hai như sổ; B: chỉ tính một lần) và chọn "A". Sau lượt review độc lập, xem bảng Bây giờ / Nên là của ba điểm (đếm theo biển số xe, chỗ xếp tiền của chuyến ghi hai dòng, một sổ lỗi không dừng lượt so booking) và chọn "Sửa trước".
 
+Mục 7: cùng ngày, người dùng hỏi màn này có theo thời gian thực không, được giải thích vì sao tính mỗi giờ, rồi nói "ừa làm nút tính ngay đi". Xem bảng các trạng thái của nút, thời gian chờ, phần cài trên máy chủ và trả lời "Đồng ý, làm đi".
+
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2), tính theo Phát sinh và giữ cả tiền ghi hai lần (mục 3), cách hiện ở mục 6.
+ĐÃ CHỐT (người dùng): mục đích, bố cục bản B (mục 1, 2), tính theo Phát sinh và giữ cả tiền ghi hai lần (mục 3), cách hiện ở mục 6, nút tính lại ở mục 7.
 
 ĐỀ XUẤT của người làm, có trong bản người dùng đã đồng ý mở PR nhưng chưa hỏi riêng: mục 4 (hàng riêng cho khoản không theo cont), mục 5 (chỉ quản lý).
 
-Chưa triển khai. Không đổi luật tiền, không migration, không ghi sổ.
+Mục 1–6 đã lên web 30/12/2026 (ThienThanhLogs/webdebit#1229). Mục 7 cần thêm unit `.path` trên máy chủ ([runbook](../v7-deploy-runbook.md#nút-tính-lại-ở-trang-doanh-thu--cài-unit-path-doanh-thu-01-mục-7)); chưa cài thì nút chỉ tải lại số đang có. Không đổi luật tiền, không migration, không ghi sổ.

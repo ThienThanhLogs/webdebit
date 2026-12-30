@@ -4196,7 +4196,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
 })();
 ;
-/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan.
+/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan; trang Doanh thu dùng cùng cách hỏi
+   để tính lại số, với đường API (`path`) và chữ (`view`) riêng.
    Chỉ hỏi/gửi yêu cầu; server không trả số tiền ở đây. Server chưa bật tính năng thì trang giữ chữ cũ. */
 (function (root, factory) {
   const api = factory();
@@ -4217,13 +4218,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     return { text: `Sheet lúc ${at} · tự tải mỗi 60 giây` };
   }
 
-  function create({ node, button, onDone = () => {}, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
+  function create({ node, button, onDone = () => {}, path = '/api/v7/sheet/refresh', view: describe = label, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
     let status = null;
     let timer = null;
     let doneAt = null;   // giờ bản chụp của lượt bấm tay vừa xong: báo "vừa lấy" tới khi có bản khác
 
     function paint() {
-      const view = label(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
+      const view = describe(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
       if (!view || !node) return;
       node.replaceChildren();
       if (view.busy) {
@@ -4240,7 +4241,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 
     async function call(method) {
       try {
-        const response = await fetcher('/api/v7/sheet/refresh', method === 'POST'
+        const response = await fetcher(path, method === 'POST'
           ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' }
           : { cache: 'no-store' });
         return response.ok ? await response.json() : null;

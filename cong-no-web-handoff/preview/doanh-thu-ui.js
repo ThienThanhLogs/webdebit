@@ -24,6 +24,18 @@
   const put = (node, html) => { if (node.cnHtml !== html) { node.cnHtml = html; node.innerHTML = html; } };
   const timeText = iso => (iso ? `${iso.slice(11, 16)} ngày ${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');   // máy chủ ghi giờ Việt Nam
 
+  const asOf = () => (state.body?.checked_at ? `Số liệu ${timeText(state.body.checked_at)}` : '');
+  // Nút ↻: xin máy chủ tính lại ngay, xong thì tự tải số mới. Máy chủ chưa bật thì nút chỉ tải lại số đang có.
+  const recount = globalThis.SheetRefresh.create({
+    node: $('as-of'), button: $('refresh-data'), path: '/api/v7/revenue/refresh', onDone: () => load(),
+    view: status => {
+      if (!status || status.state === 'unavailable') return null;
+      if (status.state === 'running') return { text: 'Đang tính lại… (khoảng 1 phút)', busy: true };
+      if (status.state === 'failed') return { text: state.body?.checked_at ? `Chưa tính lại được, vẫn là số ${timeText(state.body.checked_at)}` : 'Chưa tính lại được', error: true };
+      return { text: asOf() };
+    },
+  });
+
   function remember() {
     const next = new URLSearchParams();
     if (state.year) next.set('nam', state.year);
@@ -37,7 +49,8 @@
     const step = (label, sign, year) => `<button type="button" class="btn icon-btn" aria-label="${label}"${year ? ` data-year="${esc(year)}"` : ' disabled'}>${sign}</button>`;
     put($('year'), `${step('Năm trước', '‹', at < 0 ? body.years.findLast(year => year < body.year) : body.years[at - 1])}<b>${esc(body.year)}</b>${
       step('Năm sau', '›', at < 0 ? body.years.find(year => year > body.year) : body.years[at + 1])}`);
-    $('as-of').textContent = body.checked_at ? `Số liệu ${timeText(body.checked_at)}` : '';
+    $('as-of').textContent = asOf();
+    recount.paint();
     for (const button of document.querySelectorAll('#metric button')) button.setAttribute('aria-pressed', String(button.dataset.metric === state.metric));
   }
 
@@ -134,6 +147,7 @@
   document.addEventListener('click', event => {
     const target = event.target.closest('button');
     if (!target) return;
+    if (target.id === 'refresh-data') recount.trigger();
     if (target.id === 'retry' || target.id === 'refresh-data') return load();
     if (target.dataset.year) {
       state.year = target.dataset.year;
@@ -151,4 +165,5 @@
   narrow.addEventListener('change', paint);
   globalThis.DataTip.mount('#doanh-thu');
   load();
+  recount.load();   // người khác vừa bấm thì trang mở sau cũng thấy đang tính
 })();

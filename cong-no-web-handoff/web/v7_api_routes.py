@@ -130,6 +130,7 @@ POST_HANDLERS = {
     "/api/v7/ps/fees": approve_ps_fees,
     "/api/v7/ps/decision": v7_ps_audit.decide,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
+    "/api/v7/revenue/refresh": lambda raw, runner, actor: (200, v7_revenue.handle_refresh(raw, actor)),   # DOANH-THU-01: chỉ quản lý
     "/api/v7/reminders": handle_reminder,
     "/api/v7/zalo/link": v7_api_zalo.handle_link,
     "/api/v7/zalo/unlink": lambda raw, runner, actor: v7_api_zalo.handle_link(raw, runner, actor, unlink=True),
@@ -299,6 +300,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
         200, v7_month_missing.handle_get(parts.query, runner, v7_api_state.READS, actor)),
     # DOANH-THU-01: doanh thu và số cont cả năm, file của lượt so booking mỗi giờ; chỉ quản lý (ADMIN_API_PREFIXES).
     "/api/v7/revenue": lambda parts, runner, actor: (200, v7_revenue.handle_get(parts.query)),
+    "/api/v7/revenue/refresh": _no_query(lambda runner, actor: v7_revenue.handle_refresh(None, actor)),
     **dict.fromkeys(MACHINE_READS, _machine_read),
     "/api/v7/debit-note/config": _debit_note_config,
     "/api/v7/company-info": _company_info,
