@@ -169,16 +169,16 @@ test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ
   assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);
 });
 
-// v449 là câu báo có hiện rồi mất. Hoàn tác bị bỏ mà chưa hề có câu nào là lỗi khác (v445): người gõ không có cơ hội nào để biết.
-// Đổi "người khác sửa" thành "chuyến mới" thì trang vẫn im như vậy.
-test("nhập liệu: Hoàn tác bị bỏ im lặng mang tên khác câu báo rồi mất, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
+// v445 đã sửa ở chặng 1: Hoàn tác bị bỏ thì màn nêu đúng ngày chưa lưu, dù sổ đổi vì người khác sửa hay vì chuyến mới.
+// v449 thì còn: máy chủ từ chối sau khi đã gửi, câu báo có hiện rồi mất. Không được lẫn hai chuyện.
+test("nhập liệu: Hoàn tác bị bỏ thì màn nêu tên ngày chưa lưu, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
   const goc = docCa().find((c) => c.file === "v445-hoan-tac.json").chuoi, laNguoiKhac = (x) => x.lam === "nguoi-khac";
   const doi = goc.buoc.flatMap((b) => (b.viec?.some?.(laNguoiKhac) ? [{ ...b, viec: b.viec.filter((x) => !laNguoiKhac(x)) }, { ma: 100, lam: "chen", truoc: 15 }] : [b]));
   const chay = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return kq; };
   for (const chuoi of [goc, { ...goc, buoc: doi }]) {
     const kq = await chay(chuoi);
-    assert.equal(kq.vet.some((d) => /^màn nói: (?:Lệnh vừa bấm|Sổ vừa thay đổi)/.test(d)), false, "màn chưa từng nói gì về nút Hoàn tác");
-    assert.deepEqual(kq.loi.map((x) => [x.loai, x.o]), [["SO-CU-DE-MOI", "16:ngay"]]);
+    assert.ok(kq.vet.some((d) => /^màn nói: .*Chưa lưu.*ô ngày của chuyến \S+ \(20\/09\/2026\)/s.test(d)), "màn phải nêu ngày mà nút Hoàn tác định đưa về");
+    assert.deepEqual(kq.loi, []);
   }
   assert.deepEqual((await chay(docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi)).loi.map((x) => x.loai), ["SO-CU-BAO-MAT"], "đối chứng: câu báo có hiện rồi mất");
 });

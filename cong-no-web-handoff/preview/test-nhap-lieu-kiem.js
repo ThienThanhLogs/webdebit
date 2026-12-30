@@ -241,7 +241,7 @@ test("baseline: mỗi ca khai đủ, không ca nào mang theo cách nhận lỗi
     for (const m of ca.mong) assert.ok(m.loai in LUAT, `${ca.file}: ${m.loai}`);
     if (ca.banGoc) assert.ok(ca.nguon?.ci && ca.nguon.hat === ca.chuoi.hat && /^[0-9a-f]{40}$/.test(ca.nguon.banMa), `${ca.file}: chuỗi gốc phải nói lấy ở lượt CI nào`);
     if (ca.nguon?.chuoiDayDu) assert.equal(ds.find((x) => x.file === ca.nguon.chuoiDayDu)?.banGoc?.hat, ca.chuoi.hat, `${ca.file}: phải còn chuỗi đầy đủ của cùng seed`);
-    if (ca.mongGoc) assert.ok(ca.banGoc && ca.mong.length && ca.mongGoc.length > ca.mong.length && !soVoiMong(ca.mongGoc, ca.mong).het.length, `${ca.file}: mongGoc phải giữ nguyên mọi lỗi của mong, chỉ được thêm`);
+    if (ca.mongGoc) assert.ok(ca.banGoc && (ca.mong.length || ca.daSua) && ca.mongGoc.length > ca.mong.length && !soVoiMong(ca.mongGoc, ca.mong).het.length, `${ca.file}: mongGoc phải giữ nguyên mọi lỗi của mong, chỉ được thêm`);
     if ("hutGoc" in ca) assert.ok(ca.banGoc && ca.hutGoc > 0, `${ca.file}: hutGoc chỉ nói về chuỗi gốc có cú bấm hụt`);
     if (ca.chuaBaseline) assert.ok(!ca.banGoc && ca.nguon?.hat === ca.chuaBaseline.chuoi?.hat && ca.chuaBaseline.vi && ca.chuaBaseline.gap.length, `${ca.file}: chuỗi chưa ổn định thì nói vì sao và không được làm banGoc`);
     assert.equal("vung" in ca, false, `${ca.file}: một ca chỉ nói về đúng chuỗi của nó`);

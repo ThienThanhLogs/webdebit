@@ -1,6 +1,6 @@
 # Toàn vẹn nhập liệu Sổ khách: kiến trúc và bộ kiểm
 
-Trạng thái: hướng kiến trúc và chặng 0 ĐÃ CHỐT (người dùng, 29/12/2026, [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md)). Chặng 1 tới 6 là ĐỀ XUẤT, giao từng chặng một.
+Trạng thái: hướng kiến trúc và chặng 0 ĐÃ CHỐT (người dùng, 29/12/2026, [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md)). Chặng 1 giao 30/12/2026, làm theo đợt ([mục 9](#9-các-chặng)); đợt B có mã, chưa merge. Chặng 2 tới 6 là ĐỀ XUẤT, giao từng chặng một.
 
 Initiative: [SK-001](../product/initiatives/sk-001.md).
 
@@ -115,7 +115,7 @@ Vi phạm được xét trước: bộ kiểm hỏng sau khi đã thấy một v
 | Muốn | Lệnh |
 | --- | --- |
 | Như mỗi PR | `node --test cong-no-web-handoff/preview/test-nhap-lieu-kiem.js cong-no-web-handoff/preview/test-nhap-lieu-browser.js` |
-| Chỉ các seed cố định của PR | `node scripts/kiem-nhap-lieu/chay.js --co-dinh` (14 seed, khoảng 20 giây) |
+| Chỉ các seed cố định của PR | `node scripts/kiem-nhap-lieu/chay.js --co-dinh` (13 seed, khoảng 20 giây) |
 | Lượt sạch 5 phút | `node scripts/kiem-nhap-lieu/chay.js --luot sach --phut 5 --hat 7 --ra <thư mục tạm>` |
 | Lượt đầy đủ 10 phút | `node scripts/kiem-nhap-lieu/chay.js --phut 10 --hat 7 --ra <thư mục tạm>` |
 | Phát lại một lỗi, kể từng bước | `node scripts/kiem-nhap-lieu/chay.js --lai scripts/kiem-nhap-lieu/ca/v417.json` (thêm `--lap 5`: có ổn định không; `--ban-goc`: chuỗi trước khi rút gọn; `--rut --loi 2`: tìm chuỗi ngắn hơn còn ra lỗi thứ hai) |
@@ -137,8 +137,8 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
-| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 26 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 12 seed chạy đúng hết và 13 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 28 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
 PR không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. PR hỏi "thay đổi này có làm hỏng gì không", lượt đêm hỏi "web còn sai ở đâu" ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (5)). Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -158,12 +158,12 @@ Không ghép vào `flaky-nightly.yml`: workflow đó tự chạy 10 lượt trê
 | Gõ theo hàng: giá, Tab, phí, Enter | Nhanh | I1, I2 (v418) |
 | Phím mũi tên lúc đang gõ | Nhanh | I1, I2 (v425) |
 | Xóa trắng phụ phí, hộp hỏi | Nhanh | I1, I2 (v416) |
-| Dán một cột giá | Nhanh | I3 (v415), I2 khi còn lệnh chưa rõ kết quả (v446), I4 khi sổ vừa đổi (v449) |
+| Dán một cột giá | Nhanh | I3 (v415). Đã sửa ở đợt B: bị trả lại mà màn quên (v446), câu báo mất khi sổ vừa đổi (`v449.json`) |
 | Gõ sửa cùng một ô | Nhanh | không |
 | Bấm chuột rời ô, Esc | Nhanh | không |
-| Đổi ngày, chuyển tháng | Nhanh | I2 (v405), I2 khi đang ghi giá vừa dán (v445) hay còn lệnh chưa rõ kết quả (v447), I3 khi đổi hai lần liền (v448), I4 (v449) |
-| Hoàn tác chuyển tháng | Nhanh | I5 (v384), I3 khi sổ vừa đổi: màn im (v445), câu báo rồi mất (v449) |
-| Người khác sửa cùng lúc | Nhanh | I2 nêu thiếu (`luat-neu-gop`, `luat-neu-lenh`, xem dưới) |
+| Đổi ngày, chuyển tháng | Nhanh | I2 (v405), I3 khi đổi hai lần liền (v448). Đã sửa ở đợt B: v445, v447 |
+| Hoàn tác chuyển tháng | Nhanh | I5 (v384), I3 câu báo rồi mất khi máy chủ từ chối lệnh đã gửi (v449). Đã sửa ở đợt B: màn im khi sổ vừa đổi (v445) |
+| Người khác sửa cùng lúc | Nhanh | I2 nêu thiếu (`luat-neu-gop`, xem dưới) |
 | Mất mạng trước, sau khi ghi; máy chủ bận; trả lời đảo thứ tự | Nhanh | không |
 | Giá lạ đứng chờ ở ô ("?") | Chưa | có test riêng của [đơn giá lạ](v7-gia-la-cho-o.md), chưa ghép với các thao tác khác |
 | Phiếu thu, cấn trừ, điều chỉnh tháng, ghi chú, ô chữ | Chưa | |
@@ -176,13 +176,14 @@ Thẻ đã biết:
 | Tình trạng | Thẻ |
 | --- | --- |
 | Có chuỗi phát lại trong `ca/` | v384, v403, v405, v415, v416, v417, v418, v425, và năm thẻ dưới |
-| Luật cũ yếu hơn I2, không phải web chạy sai | `luat-neu-gop`: câu báo nêu ba ô rồi đếm "và 2 ô khác"; `luat-neu-lenh`: chỉ nói "Lệnh vừa bấm chưa ghi". Đúng [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (5) và (4) |
+| Luật cũ yếu hơn I2, không phải web chạy sai | `luat-neu-gop`: câu báo nêu ba ô rồi đếm "và 2 ô khác". Đúng [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (5). `luat-neu-lenh` (chỉ nói "Lệnh vừa bấm chưa ghi") hết từ đợt B: câu đó còn nguyên, thêm tên ngày chưa lưu |
 | Bộ kiểm tự tìm ra, lập thẻ 29/12/2026 | v445: đang ghi giá vừa dán mà bấm Chuyển ngày thì ngày mới bị bỏ; cũng thế khi bấm Hoàn tác rồi dán giá lúc một giá khác đang ghi mà sổ vừa đổi. v446: dán giá lúc còn lệnh chưa rõ kết quả thì lượt dán bị trả lại, bấm Thử lại xong là câu báo mất. v447: như v446 nhưng là bấm Chuyển ngày. Ba lỗi này cùng một gốc: `whenReady` ở `so-khach-v7-api.js` từ chối bằng một câu thoáng qua, câu kế tiếp đè lên. v448: đổi ngày một chuyến sang tháng khác, bấm Chuyển, đổi tiếp ngày khác ở đúng ô đó khi lệnh trước chưa xong thì lần đổi sau bị bỏ, sổ giữ ngày trước (ô khóa mà không báo). v449: câu "chưa ghi" của lượt dán, của ngày hay của nút Hoàn tác mất khi một giá khác lưu xong, cùng kiểu v403 |
+| Đã hết ở đợt B chặng 1, ca ở lại canh (`daSua`) | v445 (3 ca), v446, v447, `luat-neu-lenh`, và `v449.json`: lượt dán bị trả lại **trước khi gửi**, cùng cửa. v449 **còn** ở ba ca `v449-hoan-tac*` và seed 4067: máy chủ từ chối **sau khi gửi**, đường khác, không sửa ở đợt này |
 | Chưa tái hiện | v406 |
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
 
-26 lỗi cài ngược, đều bị bắt đúng loại lỗi: 24 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
+28 lỗi cài ngược, đều bị bắt đúng loại lỗi: 26 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
 
 ## 8. Chặn mã mới phá quyền sở hữu (ĐỀ XUẤT)
 
@@ -200,8 +201,8 @@ Chốt có giá trị nhất vẫn là bộ nhanh: nó bắt hậu quả, dù m�
 
 | Chặng | Việc | Tình trạng |
 | --- | --- | --- |
-| 0 | Bộ kiểm và tài liệu này | Tác giả tự nghiệm thu xong, chờ review độc lập ([mục 12](#12-nghiệm-thu-chặng-0)) |
-| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Chờ giao |
+| 0 | Bộ kiểm và tài liệu này | Đã merge (PR 1227). Phần tác giả tự kiểm ở [mục 12](#12-nghiệm-thu-chặng-0) |
+| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Giao 30/12/2026. Đợt B (v445, v446, v447) có mã, chờ review độc lập; các đợt khác chưa làm |
 | 2 | Lõi chạy bóng: nhận sự kiện, so kết quả, không ghi | |
 | 3 | Đơn giá và cột phí riêng chạy qua lõi, có công tắc | |
 | 4 | Ô Khác, dán, xóa, Hoàn tác, chuyển tháng (v384, v403, v405, v415) | |
@@ -210,19 +211,33 @@ Chốt có giá trị nhất vẫn là bộ nhanh: nó bắt hậu quả, dù m�
 
 Không bật đường nhập mới trong kỳ chốt tháng 12 (tới khoảng 12/1/2027).
 
-**Sang chặng 1 khi:**
+**Chặng 1, đợt B: một chỗ ghi nhận việc bị trả lại.** Bấm Chuyển ngày, Hoàn tác hay Ghi giá vừa dán lúc thao tác trước chưa xong thì cửa `whenReady` trả lại, không gửi gì. Trước đây lời từ chối chỉ nằm ở chỗ báo dùng chung nên kết quả tới sau đè mất. Nay cửa đó ghi ngày hay từng giá vào danh sách "Chưa lưu …" có sẵn: còn đó tới khi làm lại được hay bấm ×. Không tự gửi lại, không thêm lệnh ghi nào. Hai số cùng một ô thì so theo lúc bấm: số bấm sau không bị số bấm trước đè tên, và số bấm trước lưu xong không xóa câu của số bấm sau. Máy chủ báo sổ đã đúng số đó (`NO_CHANGE`) thì câu cũng rời.
+
+Tác giả tự kiểm đợt B, 30/12/2026, **không phải review độc lập**. Lượt đầy đủ, cùng 300 chuỗi (`--luot day-du --chuoi 300 --hat 900`), so từng chuỗi:
+
+| | Trang trước đợt B | Trang có đợt B |
+| --- | --- | --- |
+| Chuỗi có vi phạm | 147 (425 vi phạm) | 133 (400 vi phạm) |
+| Không kết luận được | 19 | 21: hai chuỗi hết vi phạm, còn bước hụt có sẵn |
+| Lệnh vào sổ | 1678 | 1678 |
+
+Bản đầu của đợt B có 5 vi phạm mới ở lượt này. Bốn là lỗi thật của bản sửa (số bấm trước lưu xong xóa câu của số bấm sau), đã sửa và có test. Còn một, hạt 900173: câu nay nêu thêm ngày nên một giá trước có tên thành "và 1 ô khác", đúng luật nêu ba ô (`NEU-GOP`, thẻ `luat-neu-gop`).
+
+**Điều kiện sang chặng 1.** Ngày 30/12/2026 người dùng bỏ điều kiện chờ cho việc viết mã chặng 1 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (7)). Mục nào chưa đạt vẫn để trống, không tính là đạt:
 
 - [ ] PR chặng 0 xanh trên cả hai máy của CI và được duyệt merge.
-- [ ] Lượt sạch đạt ba đêm liền. Lượt đầy đủ còn đỏ thì mỗi loại lỗi của ba đêm đó đã có người đọc, và loại nào chưa có thẻ thì đã lập thẻ.
+- [ ] (bỏ điều kiện 30/12/2026, **chưa đạt**) Lượt sạch đạt ba đêm liền. Lượt đầy đủ còn đỏ thì mỗi loại lỗi của ba đêm đó đã có người đọc, và loại nào chưa có thẻ thì đã lập thẻ.
 - [ ] `dot-bien.js` bắt đủ mọi lỗi cài trên runner Linux.
 - [ ] Một phiên hay người khác đã review bộ kiểm ([mục 12](#12-nghiệm-thu-chặng-0) là phần tác giả tự kiểm).
-- [ ] Người dùng chọn câu 2 ở mục 10 (chặng 1 sửa đúng chỗ đó).
+- [x] Người dùng chọn câu 2 ở mục 10 (30/12/2026).
 
 ## 10. CÒN MỞ, chờ người dùng chọn
 
 1. Chuyến mới chen vào giữa lúc gõ: dừng và nêu ra (khuyên chọn), hay cứ gõ theo thứ tự trên màn. Cần trước chặng 3.
-2. Gõ theo hàng ở sổ chỉ có cột Khác: Enter về ô giá chuyến sau như Excel (khuyên chọn), hay giữ như nay. Cần trước chặng 1. Giới hạn hiện tại ghi ở [đơn giá lạ](v7-gia-la-cho-o.md#giới-hạn).
+2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
 3. Một ô xung đột thì các ô khác vẫn ghi (I7, khuyên chọn), hay dừng hết như `HANG-DOI-GIU-SO-01` (4). Cần trước chặng 5.
+
+Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); xóa trắng phụ phí thì con trỏ ở đâu và hỏi lúc nào (v416); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
 
 ## 11. Giới hạn
 

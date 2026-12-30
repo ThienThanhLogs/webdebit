@@ -1,6 +1,7 @@
 {
  "the": "v445",
  "ten": "Bấm Hoàn tác lần hai (lần đầu đã bị từ chối) rồi dán giá lúc một giá đang ghi mà sổ vừa đổi: lần sau bị bỏ, màn không hề nói",
+ "daSua": "30/12/2026, NHAP-LIEU-01 chặng 1 đợt B",
  "hutGoc": 2,
  "nguon": {
   "ci": "Nhập liệu đêm, run 52556069403, job 162610713429",
@@ -8,13 +9,7 @@
   "banMa": "ea6c8fe45dd5bfca01c720f40191ba2c0aefd675",
   "hat": 5034
  },
- "mong": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "16:ngay",
-   "so": "2026-09-20"
-  }
- ],
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": 5034,

@@ -78,6 +78,10 @@ const LOI_CAI = [
     tim: '<button type="button" class="move-yes" tabindex="-1">Chuyển sang tháng', thay: '<button type="button" class="move-yes" disabled tabindex="-1">Chuyển sang tháng' },
   { ten: "loi-hen-gio", nhom: "trang tự ném lỗi", loai: ["TRANG-LOI"], file: "so-khach-v7-ui.js", ke: "trang ném lỗi trong một hẹn giờ",
     tim: "changeTimer = setTimeout(applyChange, 300);", thay: "changeTimer = setTimeout(() => { throw Error('hỏng trong hẹn giờ'); }, 300);" },
+  { ten: "tra-lai-im", nhom: "mất số", loai: ["MAT-IM"], file: "so-khach-v7-api.js", ke: "bấm Chuyển ngày hay dán lúc thao tác trước chưa xong: bị trả lại mà không vào danh sách Chưa lưu",
+    tim: "if (!agreed || busy) unsent(!agreed);", thay: "if (!agreed) unsent(true);" },
+  { ten: "bo-lenh-khong-ten", nhom: "mất số", loai: ["NEU-LENH", "SO-CU-DE-MOI"], file: "so-khach-v7-api.js", ke: "sổ vừa đổi nên lệnh đang chờ bị bỏ mà không nêu ngày nào chưa lưu",
+    tim: "if (!agreed || busy) unsent(!agreed);", thay: "if (agreed && busy) unsent(false);" },
   // `sach`: màn báo tử tế nên luật chung cho qua; chỉ lượt sạch, nơi không ai khác sửa gì, mới biết là vô cớ.
   { ten: "tu-choi-vo-co", nhom: "từ chối vô cớ", loai: ["TU-CHOI-VO-CO"], sach: true, file: "so-khach-v7-api.js", ke: "số thứ hai trong hàng đợi bị bỏ dù không ai sửa gì, màn báo Chưa lưu",
     tim: "          const item = run.items[run.index];\n          pending ??=", thay: "          const item = run.items[run.index];\n          if (run.index === 1 && !pending) { run.items.splice(1, 1); notSaved(item, [], 'Không lưu được thao tác.'); backToConfirmed(); onNotice(told()); item.resolve({ status: 'error' }); continue; }\n          pending ??=" },

@@ -36,7 +36,11 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   Đã biết một ô đã lưu từ trước thì không vẽ số cũ của ô đó đè lên số người khác ghi sau, kể cả khi sổ không đọc lại được.
 - **Một cửa cho mọi lệnh không phải ô đang gõ** (`notReady`, `whenReady` trong `so-khach-v7-api.js`): không lệnh nào bắt đầu lúc lệnh khác đang gửi, đang
   đọc lại sổ, chưa rõ kết quả, hay còn ô đã gõ mà chưa gửi. Lúc đó màn có số chưa lưu, lệnh mang số của màn đi (giá kèm phụ phí) là ghi luôn số ấy.
-  Lệnh vốn chờ thì chờ rồi xét lại; còn vướng thì từ chối, báo "Thao tác trước còn đang lưu. Chờ xong rồi bấm lại." Nút gửi lệnh thẳng (Tách phụ phí
+  Lệnh vốn chờ thì chờ rồi xét lại; còn vướng thì từ chối, báo "Thao tác trước còn đang lưu. Chờ xong rồi bấm lại."
+  Câu từ chối đó và hai câu ở luật 4 chỉ nằm ở một chỗ báo, kết quả của lệnh trước tới sau là đè mất. Nên lệnh bị trả lại mà mang ngày vừa chọn (chuyển
+  ngày, Hoàn tác chuyển tháng) hay số vừa dán thì ngày, số đó vào câu "Chưa lưu …" (luật 1, 5), kèm lý do và việc phải làm; máy không tự gửi lại
+  ([`NHAP-LIEU-01`](nhap-lieu-01.md) chặng 1, thẻ v445, v446, v447; có mã 30/12/2026, chưa merge). Ô đó đã được gõ lại trong lúc lệnh chờ thì giữ số gõ sau.
+  Nút gửi lệnh thẳng (Tách phụ phí
   PS, Giữ chuyến, Duyệt và chọn số ở Sheet, bảng giá) hỏi cùng cửa đó. Hộp Xóa chuyến mở lúc còn lệnh chưa rõ kết quả thì nhắc Thử lại, không tính trước.
   Đơn giá lạ đang chờ ở ô ([`GIA-DON-VI-01`](gia-don-vi-01.md) sửa đổi 26/12/2026) là ngoại lệ: chưa phải lệnh, không ô nào hay lệnh nào phải chờ nó.
 - Luật 3 chỉ cho số đang gõ. Nút xóa dòng, xóa khoản phí, bỏ VAT một chuyến ([`VAT-MOT-CHUYEN-01`](vat-mot-chuyen-01.md), câu người dùng đã duyệt) thì

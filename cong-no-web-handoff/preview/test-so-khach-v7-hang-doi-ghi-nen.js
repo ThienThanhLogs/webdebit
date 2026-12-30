@@ -921,6 +921,121 @@ test('chuyển ngày chuyến lúc ô khác còn đang lưu, không ai đổi ng
   await Promise.all([cell(w.api, 2, 'A'), moveDate(w.api, 1, '2026-08-20')]);
   assert.deepEqual([w.posts.length, w.api.lastOutcome().status, w.api.notSaved()], [2, 'saved', '']);
 });
+// NHAP-LIEU-01 chặng 1, đợt B (thẻ v445, v446, v447): cửa whenReady trả lại một lệnh mang ngày hay số vừa gõ. Câu từ chối chỉ là tin thoáng qua, kết quả
+// của lệnh trước tới sau là đè mất; nên việc bị trả lại phải nằm trong danh sách "Chưa lưu …", không tự gửi, và chỉ rời khi làm lại được.
+const pastePrice = (api, trip_id, amount) => api.submitSeries('price', [{ trip_id, unit_price_vnd: amount, other_fee_vnd: null, label: `giá ${trip_id}` }]);
+const DAY_TOO_EARLY = 'Chưa lưu ô ngày của chuyến DEMU0000001 (20/08/2026): bấm lúc thao tác trước chưa xong. Xong thì đổi lại ngày.';
+const REFUSED_WORK = {
+  'chuyển ngày': [api => moveDate(api, 1, '2026-08-20'), DAY_TOO_EARLY, { field: 'event_date', value: '2026-08-20' }],
+  'dán giá': [api => pastePrice(api, 2, '7'), 'Chưa lưu giá 2 (7 đ): bấm Ghi lúc thao tác trước chưa xong. Xong thì dán lại.', { unit_price_vnd: '7' }],
+};
+for (const [name, [work, said, sent]] of Object.entries(REFUSED_WORK)) {
+  test(`${name} lúc còn lệnh chưa rõ kết quả: không gửi, câu nêu tên còn sau khi Thử lại xong; làm lại thì ghi đúng một lần`, async () => {
+    const w = world([cut, ok(2), ok(3), ok(4)]);
+    w.gate.trips = [dated('17'), { id: 2, unit_price_vnd: '5' }];
+    await w.api.read();
+    await adjust(w.api);
+    await assert.rejects(work(w.api), { message: 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.' });
+    assert.deepEqual([w.posts.length, w.api.notSaved()], [1, said]);
+    await w.api.retry();
+    await idle();
+    assert.deepEqual([w.posts.length, w.api.notSaved()], [2, said], 'Thử lại chỉ gửi lệnh cũ, câu còn nguyên');
+    await cell(w.api, 3, 'C');
+    assert.deepEqual([w.posts.length, w.api.notSaved()], [3, said], 'ô khác lưu được cũng không xóa');
+    await work(w.api);
+    assert.deepEqual([w.posts.length, w.api.notSaved()], [4, '']);
+    for (const [field, value] of Object.entries(sent)) assert.equal(w.posts[3][field], value);
+    assert.equal('label' in w.posts[3], false, 'tên ô không gửi lên máy chủ');
+  });
+  test(`${name} lúc giá vừa dán đang ghi: không gửi, câu nêu tên còn sau khi lượt dán ghi xong`, async () => {
+    const saved = later(), w = world([saved.then(ok(2))]);
+    w.gate.trips = [dated('17'), { id: 2, unit_price_vnd: '5' }];
+    await w.api.read();
+    const main = BLOCKS['chuỗi giá đã dán'](w.api);
+    await tick();
+    await assert.rejects(work(w.api), { message: 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.' });
+    saved.open();
+    await main;
+    await idle();
+    assert.deepEqual([w.posts.length, w.api.notSaved()], [1, said]);
+  });
+}
+test('bấm Chuyển ngày rồi dán giá lúc một giá đang ghi mà sổ vừa đổi: cả hai không gửi, câu nêu đủ ngày và giá', async () => {
+  const hold = later(), w = world([hold.then(staleAnswer)]);
+  w.gate.trips = [dated('17'), { id: 2, unit_price_vnd: '5' }];
+  await w.api.read();
+  const typed = typePlain(w.api, 3, '9'), move = moveDate(w.api, 1, '2026-08-20'), pasted = pastePrice(w.api, 2, '7');
+  await tick();
+  w.gate.version = 5;
+  hold.open();
+  await Promise.all([typed, move, pasted]);
+  await idle();
+  assert.equal(w.posts.length, 1);
+  assert.match(w.api.notSaved(), /ô ngày của chuyến DEMU0000001 \(20\/08\/2026\)/);
+  assert.match(w.api.notSaved(), /giá 2 \(7 đ\): sổ vừa đổi\. Dán lại để xem theo số mới\./);
+});
+test('lượt dán đang chờ mà ô đó được gõ lại, rồi cả hai bị trả lại: câu giữ số gõ sau, không giữ số dán trước', async () => {
+  const hold = later(), w = world([hold.then(staleAnswer)]);
+  w.gate.trips = [{ id: 2, unit_price_vnd: '5' }, { id: 3, unit_price_vnd: '5' }];
+  await w.api.read();
+  const first = typePlain(w.api, 3, '9'), pasted = pastePrice(w.api, 2, '7'), again = typePlain(w.api, 2, '8');
+  await tick();
+  Object.assign(w.gate, { version: 5, trips: [{ id: 2, unit_price_vnd: '6' }, { id: 3, unit_price_vnd: '6' }] });
+  hold.open();
+  await Promise.all([first, pasted, again]);
+  await idle();
+  assert.equal(w.posts.length, 1);
+  assert.match(w.api.notSaved(), /giá 2 \(8 đ\)/);
+  assert.doesNotMatch(w.api.notSaved(), /\(7 đ\)/);
+});
+// Hạt 900010, 900180 của lượt tìm: ô đó còn một số gõ trước đang chờ lưu. Số trước lưu xong không có nghĩa là số sau đã lưu.
+test('gõ giá còn chờ sau lệnh chưa rõ, dán đè đúng ô thì bị trả lại: giá gõ trước lưu xong, câu vẫn nêu giá dán sau', async () => {
+  const w = world([cut, ok(2), ok(3), ok(4)]);
+  w.gate.trips = [{ id: 2, unit_price_vnd: '5' }];
+  await w.api.read();
+  await adjust(w.api);
+  const typed = typePlain(w.api, 2, '7');
+  await assert.rejects(pastePrice(w.api, 2, '8'));
+  await w.api.retry();
+  await typed;
+  await idle();
+  assert.deepEqual([w.posts.length, w.posts[2].unit_price_vnd], [3, '7']);
+  assert.match(w.api.notSaved(), /giá 2 \(8 đ\)/, 'sổ giữ 7, người dùng muốn 8');
+  await typePlain(w.api, 2, '8');
+  assert.equal(w.api.notSaved(), '', 'gõ lại sau đó và lưu được thì câu rời');
+});
+test('đang ghi lượt dán mà dán lượt nữa đè đúng ô: lượt trước ghi xong, câu vẫn nêu số của lượt sau', async () => {
+  const saved = later(), w = world([saved.then(ok(2)), ok(3)]);
+  w.gate.trips = [{ id: 2, unit_price_vnd: '5' }];
+  await w.api.read();
+  const main = pastePrice(w.api, 2, '7');
+  await tick();
+  await assert.rejects(pastePrice(w.api, 2, '8'));
+  saved.open();
+  await main;
+  assert.match(w.api.notSaved(), /giá 2 \(8 đ\)/);
+  await pastePrice(w.api, 2, '8');
+  assert.deepEqual([w.posts.length, w.posts[1].unit_price_vnd, w.api.notSaved()], [2, '8', '']);
+  assert.equal('at' in w.posts[1], false);
+});
+test('làm lại mà sổ đã có đúng ngày đó (NO_CHANGE): câu "Chưa lưu …" của ngày hết đúng nên mất', async () => {
+  const w = world([cut, ok(2), () => reply(409, { error: 'NO_CHANGE', message: 'Không có gì thay đổi.' })]);
+  w.gate.trips = [dated('17')];
+  await w.api.read();
+  await adjust(w.api);
+  await assert.rejects(moveDate(w.api, 1, '2026-08-20'));
+  await w.api.retry();
+  assert.equal(w.api.notSaved(), DAY_TOO_EARLY);
+  await moveDate(w.api, 1, '2026-08-20');
+  assert.equal(w.api.notSaved(), '');
+});
+test('lệnh không mang ngày hay số của ô nào (điều chỉnh cả tháng) bị trả lại: vẫn ném câu chờ, không thêm gì vào "Chưa lưu …"', async () => {
+  const w = world([cut]);
+  await w.api.read();
+  await adjust(w.api);
+  await assert.rejects(adjust(w.api), { message: 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.' });
+  assert.deepEqual([w.posts.length, w.api.notSaved()], [1, '']);
+});
 // Lệnh điều chỉnh vừa ghi xong thì người khác đổi sổ: lượt đọc lại đem về bản mới hơn.
 async function adjustThenOther(w, change) {
   w.gate.hold = true;

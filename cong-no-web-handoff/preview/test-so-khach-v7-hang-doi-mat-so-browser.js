@@ -634,3 +634,59 @@ test('người khác sửa khoản phụ phí mà màn chưa vẽ (ô ngày gõ 
   assert.deepEqual([tripOf(world, 11).fee_lines.map(line => line.amount_vnd), body(world, 'trips/fees/void-many').length], [['900000', '400000'], 0]);
   assert.match(await said(page), /Chưa lưu lệnh xóa Neo của DEMU0000011: Sổ vừa thay đổi/);
 }, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));
+
+// ---- NHAP-LIEU-01 chặng 1, đợt B (thẻ v445, v446, v447): việc bị trả lại vì bấm quá sớm phải còn tên trên màn ----
+const NGAY_CHUA_LUU = /Chưa lưu ô ngày của chuyến DEMU0000011 \(20\/08\/2026\): bấm lúc thao tác trước chưa xong\. Xong thì đổi lại ngày\./;
+async function moveToAugust(page) {
+  await info(page, 11, 'event_date').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '20/08/2026');
+  await readQuestion(page);
+  await page.locator('.move-yes').click();
+}
+const moves = world => body(world, 'trips/info').filter(sent => sent.field === 'event_date').map(sent => [sent.trip_id, sent.value]);
+test('v445: bấm Chuyển ngày lúc giá vừa dán đang ghi: ghi xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần', async () => withPage(async ({ page, world }) => {
+  const write = await gate(page, '/api/v7/trips/price');
+  await BLOCKERS['chuỗi giá vừa dán'][1](page);
+  await write.arrived;
+  await moveToAugust(page);
+  write.open();
+  await settled(page);
+  assert.deepEqual([prices(world), moves(world), tripOf(world, 11).event_date], [[[12, '42000000'], [13, '43000000']], [], '2026-09-15']);
+  assert.match(await said(page), /Đã ghi 2 giá\./);
+  assert.match(await said(page), NGAY_CHUA_LUU);
+  assert.equal(await page.locator('.is-saving').count(), 0, 'không ô nào còn trông như đang lưu');
+  await moveToAugust(page);
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20']], '2026-08-20']);
+  assert.doesNotMatch(await said(page), /Chưa lưu/);
+}));
+test('v446: bấm Ghi giá vừa dán lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu từng giá; dán lại thì ghi mỗi giá một lần', async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  const pasteTwo = async () => { await price(page, 12).focus(); await paste(page, '42000000\n43000000'); await page.locator('.paste-write').click(); };
+  await pasteTwo();
+  await toast(page).filter({ hasText: 'Chưa lưu' }).waitFor({ timeout: 3000 });
+  assert.deepEqual(prices(world), []);
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.deepEqual([prices(world), posts(world).filter(([url]) => url === '/api/v7/months/adjust').length], [[], 1], 'Thử lại không kéo theo lượt dán');
+  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\).*Đơn giá chuyến DEMU0000013 \(43\.000\.000 đ\)/);
+  if (await page.locator('.paste-write').count()) await page.locator('.paste-write').click(); else await pasteTwo();
+  await settled(page);
+  assert.deepEqual(prices(world), [[12, '42000000'], [13, '43000000']]);
+  assert.doesNotMatch(await said(page), /Chưa lưu/);
+}));
+test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần', async () => withPage(async ({ page, world }) => {
+  await loseReply(page);
+  await moveToAugust(page);
+  await toast(page).filter({ hasText: 'Chưa lưu' }).waitFor({ timeout: 3000 });
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[], '2026-09-15']);
+  assert.match(await said(page), NGAY_CHUA_LUU);
+  assert.equal(await page.locator('.is-saving').count(), 0, 'không ô nào còn trông như đang lưu');
+  await moveToAugust(page);
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20']], '2026-08-20']);
+  assert.doesNotMatch(await said(page), /Chưa lưu/);
+}));

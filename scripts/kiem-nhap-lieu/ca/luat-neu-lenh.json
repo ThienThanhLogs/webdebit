@@ -1,13 +1,8 @@
 {
  "the": "luat-neu-lenh",
  "ten": "Sổ vừa đổi thì việc vừa bấm không gửi, câu báo chỉ nói \"Lệnh vừa bấm chưa ghi\" (đúng HANG-DOI-GIU-SO-01 (4), yếu hơn I2)",
- "mong": [
-  {
-   "loai": "NEU-LENH",
-   "o": "16:ngay",
-   "so": "2026-08-21"
-  }
- ],
+ "daSua": "30/12/2026, NHAP-LIEU-01 chặng 1 đợt B",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,
