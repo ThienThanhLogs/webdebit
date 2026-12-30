@@ -355,18 +355,27 @@ Bản vá cho cả hai chỗ chạy sạch 330 chuỗi mà vẫn còn 54 lượt
 
 Đo trước khi chốt hai lượt, web hôm nay, 300 chuỗi mỗi lượt: đầy đủ có 147 chuỗi vi phạm và 51 chuỗi bấm hụt; sạch không vi phạm, không hụt. Loại bảy thao tác (còn người khác sửa cùng lúc) thì chưa đủ: 3 trong 60 chuỗi vẫn có câu báo nêu gộp.
 
-**Tác giả tự kiểm bản mới, 30/12/2026**, một lượt không sửa mã giữa chừng, ở `0e5e1f34` (đã gộp `main` tới #1229; commit sau đó chỉ sửa tài liệu):
+**Tác giả tự kiểm bản mới, 30/12/2026**, một lượt không sửa mã giữa chừng, ở `449e6f45` (đã gộp `main` tới #1230; các commit sau chỉ gộp #1231, không đụng trang hay bộ kiểm, và sửa tài liệu):
 
 | Việc | Kết quả |
 | --- | --- |
-| Hai file test | 153/153 trên Windows, 153/153 trên Linux (WSL) |
-| Cài lỗi ngược | 19/19 bị bắt đúng loại lỗi |
+| Hai file test | 156/156 trên Windows, 156/156 trên Linux (WSL) |
+| Cài lỗi ngược | 25/25 bị bắt đúng loại lỗi |
 | Lượt sạch, 300 chuỗi | thoát 0. Không vi phạm, không chuỗi nào hụt; trọn 1294/1294 bước phải bấm, gõ 2307/2307 số |
-| Lượt đầy đủ, cùng hạt, 300 chuỗi | thoát 1, đúng như phải thế. 147 chuỗi có vi phạm (423 vi phạm), 19 chuỗi không kết luận được, 134 chuỗi đạt. Lưu 166 chuỗi, đúng bằng 147 + 19. **Hụt** gõ liền 20/1191, đổi ngày 27/130, dán 13/73, Hoàn tác 18/53 |
-| Phá thử luật mới của bộ kiểm | 18/18 cách phá đều làm test đỏ. Lượt đầu lọt một: không chạy chuỗi nào mà vẫn báo đạt; đã thêm bài thử |
+| Lượt đầy đủ, cùng hạt, 300 chuỗi | thoát 1, đúng như phải thế. 147 chuỗi có vi phạm (425 vi phạm), 19 chuỗi không kết luận được, 134 chuỗi đạt. Lưu 166 chuỗi, đúng bằng 147 + 19. **Hụt** gõ liền 20/1191, đổi ngày 27/130, dán 13/73, Hoàn tác 18/53 |
+| Phá thử luật của bộ kiểm | 38/38 cách phá đều bị thấy: 31 cách làm test đỏ, 7 cách làm lượt cài lỗi ngược đỏ. Lượt trước lọt một: không đếm cú hụt ở nút Chuyển; đã sửa rồi chạy lại cả lượt |
 | Rút gọn chạy tay một chuỗi đã lưu | 8 bước còn 1, file gốc không đổi |
 
-Lệnh: `node scripts/kiem-nhap-lieu/chay.js --luot sach --chuoi 300 --hat 900`, rồi cùng lệnh với `--luot day-du`. Số vi phạm trùng khớp lần đo trước khi chốt thiết kế.
+Lệnh: `node scripts/kiem-nhap-lieu/chay.js --luot sach --chuoi 300 --hat 900`, rồi cùng lệnh với `--luot day-du`. Cùng 166 chuỗi bị lưu như lần đo trước; thêm 2 vi phạm nhờ phép so màn với sổ ở cuối chuỗi.
+
+**Bản `97b38b11` bị review độc lập chặn, đã sửa:**
+
+- Lượt sạch cho qua cả khi web từ chối vô cớ một giá bình thường mà có báo, hoặc lưu xong vẫn đòi Thử lại: thêm hai luật của lượt sạch (mục 4).
+- Danh sách không kiểm thiếu hai tình huống: đã thêm, có bài thử so hai lượt.
+- Nhiều luật của bộ kiểm phá đi mà không test nào đỏ: thêm 6 lỗi cài ngược và các bài thử.
+- Khi sửa mới thấy: phép so màn với sổ ở **cuối** chuỗi chưa từng chạy (bỏ qua 60/60 chuỗi của bộ nhanh), vì ô đánh dấu chọn dòng bị tính là ô đang gõ dở. Nay chạy ở 56/60 chuỗi, 4 chuỗi kia kết thúc lúc còn ô mở hay câu hỏi treo. Số liệu nghiệm thu trước `449e6f45` đều chưa có phép so này.
+
+**Lỗi web mới thấy nhờ đó, chưa có thẻ, để chặng 1:** trang đã hết việc mà ô ngày vẫn báo đang lưu và ô Thành tiền vẫn hiện "…", thêm mười phút của đồng hồ trang vẫn vậy. Ngày trong sổ đúng, chỉ màn sai. Gặp ở seed 900125 và 900247 của lượt đầy đủ (`BAO-SAI`).
 
 **Merge sẽ làm gì:**
 
