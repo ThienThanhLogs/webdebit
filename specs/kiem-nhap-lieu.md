@@ -84,19 +84,23 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 
 **Gõ đè lúc ô còn mở.** Gõ dở một số, bấm lại đúng ô đó, bôi đen rồi gõ số khác là một lần gõ. Số bị đè không còn phải vào sổ, dù sau đó nhấn Enter hay Esc; nó mà nằm trong sổ thì là `GHI-SO-BO` (hay `SO-CU-DE-MOI`, `SO-CU-BAO-MAT` khi số sau mất). Chỉ tính là gõ đè khi thấy ô còn mở và còn đúng số đó: trang đã đóng ô và làm rơi số thì số đó vẫn là mất.
 
-**Báo rồi mất khác chưa từng báo.** Số mất mà câu "chưa lưu" có hiện rồi tắt là `BAO-ROI-MAT`, hay `SO-CU-BAO-MAT` khi số gõ trước còn nằm trong sổ. Chưa có câu nào là `MAT-IM`, hay `SO-CU-DE-MOI`. Câu chỉ được tính khi nó **hiện ra sau** lần gõ hay lần bấm đó: câu của lần bấm trước, hay câu cũ còn trên màn được nối thêm chữ về ô khác, không đỡ cho lần sau. Quy tắc này chỉ áp cho câu **đã tắt**: câu từ chối còn trên màn lúc cuối vẫn được tính là đang báo, kể cả khi nó hiện ra từ lần bấm trước, vì web dùng y một câu cho mọi lần bấm nên bộ kiểm không phân biệt được. Khi hỏi "bỏ thao tác của thẻ cũ thì lỗi hết chưa", `SO-CU-DE-MOI` và `SO-CU-BAO-MAT` là một: lỗi đổi từ tên này sang tên kia thì số vẫn mất, chưa phải là hết.
+**Báo rồi mất khác chưa từng báo.** Số mất mà câu "chưa lưu" có hiện rồi tắt là `BAO-ROI-MAT`, hay `SO-CU-BAO-MAT` khi số gõ trước còn nằm trong sổ. Chưa có câu nào là `MAT-IM`, hay `SO-CU-DE-MOI`. Câu chỉ được tính khi nó **hiện ra sau** lần gõ hay lần bấm đó: câu của lần bấm trước, hay câu cũ còn trên màn được nối thêm chữ về ô khác, không đỡ cho lần sau. Quy tắc này chỉ áp cho câu **đã tắt**: câu từ chối còn trên màn lúc cuối vẫn được tính là đang báo, kể cả khi nó hiện ra từ lần bấm trước, vì web dùng y một câu cho mọi lần bấm nên bộ kiểm không phân biệt được.
 
-**Xóa trắng cũng là đè.** Bảo xóa một ô lúc màn hiện số cũ, người khác ghi số mới vào đúng ô đó, rồi lệnh xóa làm mất số mới: `DE-NGUOI-KHAC`, dù người xóa chỉ rời ô hay nhấn Enter. Màn đã hiện số mới rồi mới xóa thì đúng, kể cả xóa thêm lần nữa lúc ô đã trống.
+**Xóa trắng cũng là đè.** Bảo xóa một ô lúc màn hiện số cũ, người khác ghi số mới vào đúng ô đó, rồi lệnh xóa làm mất số mới: `DE-NGUOI-KHAC`, dù người xóa chỉ rời ô hay nhấn Enter. Màn đã hiện số mới rồi mới xóa thì đúng, kể cả xóa thêm lần nữa lúc ô đã trống. Thấy số mới **sau** khi đã bảo xóa thì không đỡ được cho lệnh xóa đó.
 
 **Esc của bộ kiểm khác Esc của người gõ.** Hết giấy, bộ kiểm tự nhấn Esc để đóng hộp hỏi còn che nút Thử lại. Cú Esc đó không phải người gõ bỏ số: số gõ rơi vào hộp hỏi vẫn là mất.
 
 **Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Lệnh mạng đánh số theo lúc trang gửi, không theo lúc tới nơi: hai lệnh gửi gần như cùng lúc có khi tới đảo nhau ([số đo](#seed-cố-định-trên-pr-tìm-mới-ban-đêm)). Lệnh không đi qua `fetch` thì không có số: báo bộ kiểm hỏng, không đoán. Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL. `--lap 5` phát lại năm lần và so nhật ký từng chữ; một test ở mỗi PR cũng so hai lượt.
 
-**Rút gọn** bám đúng loại lỗi, đúng ô và đúng số của người gõ. So lỏng hơn thì chuỗi rút xong là của một lỗi khác.
+**Rút gọn** bám đúng loại lỗi, đúng ô và đúng số của người gõ, hoặc đúng số đó vẫn mất dưới tên khác (xem "Theo số, không theo tên"). So lỏng hơn thì chuỗi rút xong là của một lỗi khác.
 
 **Baseline.** `mong` là đúng các lỗi ca đó phải ra hôm nay. Thừa một lỗi là đỏ; thiếu một lỗi cũng đỏ, để người sửa phải ghi nhận bằng cách đặt `mong` và `vung` về `[]`. Từ đó ca ấy canh lỗi không quay lại.
 
 **Vùng.** Lượt tìm ngẫu nhiên gặp lại lỗi cũ thì nhận ra nhờ `vung`: đúng loại lỗi, đúng cột, và **bỏ riêng thao tác của lỗi đó ra khỏi chuỗi thì lỗi hết**. Trong vùng thì chỉ đếm; ngoài vùng thì lưu chuỗi gốc ngay, rút gọn, lưu lại và đỏ. Mọi lỗi của một chuỗi đều được xét, không chỉ lỗi đầu; lỗi hết theo khi bỏ thao tác của một thẻ đã nhận thì coi là hậu quả của thẻ đó. Nghĩa là lượt tìm **chưa canh được** một lỗi mới cùng loại, cùng cột, cùng thao tác với lỗi cũ, hoặc chỉ hiện ra cùng lúc với lỗi cũ. Sửa xong một lỗi là vùng của nó mất, phần đó tự được canh.
+
+**Theo số, không theo tên.** Hỏi "bỏ thao tác của thẻ cũ thì lỗi hết chưa" là hỏi về một số cụ thể của người gõ, ở một ô cụ thể. Cùng số đó vẫn mất ở ô đó thì chưa hết, dù tên đổi giữa `MAT-IM`, `BAO-ROI-MAT`, `SO-CU-DE-MOI`, `SO-CU-BAO-MAT`, `BAO-DA-LUU`: tên chỉ nói sổ còn giữ số nào và màn đã nói gì, mà bỏ một thao tác là đổi đúng những thứ đó. Số rơi vào ô khác (`SAI-O`) nhận ra bằng chính số tiền, vì trong một chuỗi không số tiền nào trùng nhau; ngày thì có trùng nên luôn phải đúng ô. `NEU-…` không nằm trong nhóm này: ở đó màn đang nói số chưa được lưu. Mọi lỗi cùng kiểu của chuỗi đều được theo, không chỉ lỗi đầu.
+
+**Bỏ thao tác, không bỏ số.** Bỏ Tab thì phụ phí gõ sau Tab được gõ riêng ở cuối chuỗi, nhấn Esc sau mỗi số để khung phụ phí không che ô sau; bỏ lượt dán thì từng giá được gõ vào ô của nó. Bỏ luôn cả số thì "số này còn mất không" lúc nào cũng ra "không", và lỗi nào cũng thành của thẻ cũ. Bước vốn đã bấm hụt thì số của nó chưa hề được đưa vào, nên không gõ thay.
 
 **Hai nguyên nhân chồng nhau.** Bỏ thao tác của từng thẻ mà số vẫn mất thì hoặc là hai thẻ cũ chồng nhau, hoặc còn một nguyên nhân chưa ai khai. Lượt tìm bỏ **cùng lúc** thao tác của mọi thẻ có thể gây ra kiểu lỗi đó, rồi chạy lại:
 
@@ -351,7 +355,19 @@ Bảy lỗi "Cần xem" ở seed 4018, 4046, 4062: phiên review bỏ bước v�
 
 Sau khi sửa: hai file test 159/159 trên Windows và trên Linux (WSL), 19/19 lỗi cài bị bắt, 330 chuỗi (hạt 4, 5, 6) không lỗi mới. Lượt chạy đầu của luật mới đỏ ở seed 5002 và 5105: lần theo thì đều là v418, vì hai thẻ chồng nhau nên v418 chưa được nhận ở chuỗi đó; từ đấy mới có bước "bỏ thêm thẻ rồi hỏi lại". Coi v418 hay v425 như chưa khai thì các seed này vẫn đỏ.
 
-"Cần xem" còn nhiều: 44 lỗi ở 23 trong 330 seed, 9 lỗi "bỏ mọi thẻ cũ thì hết", 35 lỗi chưa kết luận được. Đó là phần lượt đêm chưa canh được, giảm dần khi các thẻ cũ được sửa.
+**Kiểm lại trên `3bf35f86`.** Hai phiên đọc riêng cùng chặn. Cùng một gốc: lượt tìm nhận ra lỗi bằng tên, trong khi bỏ một thao tác là đổi tên:
+
+| Điểm | Sửa | Chứng cứ đỏ rồi xanh |
+| --- | --- | --- |
+| Số vẫn mất ở đúng ô nhưng đổi tên (`MAT-IM` thành `SO-CU-DE-MOI`) thì bị coi là hết và gán cho thẻ cũ | mục 4 "Theo số, không theo tên" | seed 31050, coi v425 như chưa khai: trước thoát 0, nay thoát 1 và chỉ đúng phím mũi tên. Có bài thử chạy cả lượt tìm, và bài thử từng cặp tên |
+| Hỏi "bỏ Tab thì phụ phí này còn mất không" mà bỏ luôn phụ phí; lượt dán cũng vậy | mục 4 "Bỏ thao tác, không bỏ số" | bài thử đòi mọi số còn nguyên sau khi bỏ một thao tác. Seed 4003: phụ phí vẫn mất dù không có Tab, cách cũ không thấy |
+| Thấy số người khác **sau** khi đã bảo xóa mà vẫn đỡ được cho lệnh xóa đó | chỉ tính lần thấy trước lệnh xóa | tình huống viết tay, kèm tình huống sát bên vẫn xanh |
+
+Bản sửa đầu quá chặt: ít nhất chín seed chỉ có lỗi cũ lại đỏ. Lần theo từng seed thì do cách đối chiếu, không phải lỗi mới: phụ phí gõ ngay sau lượt đó làm khung phụ phí che ô kế, và lúc rút gọn vẫn bám tên cũ của số bị mất. Sửa hai chỗ đó, không nới phép nhận lỗi. Kiểm hai chiều: 14 seed chỉ có lỗi cũ đều xanh; 9 lượt coi v417, v418 hay v425 như chưa khai đều đỏ.
+
+Sau khi sửa: hai file test 163/163 trên Windows và trên Linux (WSL), 19/19 lỗi cài bị bắt, 330 chuỗi (hạt 4, 5, 6) không lỗi mới, 54 lượt đối chiếu unknown.
+
+"Cần xem" còn 57 lỗi ở 28 trong 330 seed: 21 lỗi "bỏ mọi thẻ cũ thì hết", 36 lỗi chưa kết luận được. Nhiều hơn lần trước (44 ở 23 seed) vì ít lỗi được gán thẳng cho thẻ cũ hơn. Đó là phần lượt đêm chưa canh được, giảm dần khi các thẻ cũ được sửa.
 
 **Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
 

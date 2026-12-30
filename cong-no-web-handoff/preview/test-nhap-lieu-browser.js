@@ -76,12 +76,15 @@ test("nhập liệu: hai lệnh gửi cùng lúc mà tới đảo nhau thì phá
 
 // Seed 30834 mất giá vì hai thẻ chồng nhau, v418 và v425. Coi v425 như chưa ai khai thì lượt tìm phải đỏ và chỉ đúng phím mũi tên. Trước đây rút gọn
 // bỏ mất mũi tên, còn lại v418, nên lượt đêm xanh dù có một lỗi chưa ai biết.
-test("nhập liệu: lỗi chưa khai nằm chồng lên thẻ cũ thì lượt tìm vẫn đỏ", { timeout: 120_000 }, () => {
+// Seed 31050: bỏ Tab của v418 thì giá vẫn mất ở đúng ô đó, chỉ đổi tên từ MAT-IM sang SO-CU-DE-MOI. Theo tên thì tưởng là hết và gán cho v418.
+test("nhập liệu: lỗi chưa khai nằm chồng lên thẻ cũ thì lượt tìm vẫn đỏ", { timeout: 240_000 }, () => {
   const { NODE_TEST_CONTEXT: _, GITHUB_STEP_SUMMARY: __, ...env } = process.env;
-  const kq = spawnSync(process.execPath, [path.join(BO, "chay.js"), "--chuoi", "1", "--hat", "30.834", "--bo-the", "v425"], { encoding: "utf8", env });
-  assert.equal(kq.status, 1, kq.stdout + kq.stderr);
-  assert.match(kq.stdout, /Lỗi mới: MAT-IM gia \| rieng \| mui-ten × 1, hạt 30834\./);
-  assert.match(kq.stdout, /Bộ kiểm hỏng: không/);
+  for (const [hat, moi] of [["30.834", "MAT-IM gia | rieng | mui-ten × 1, hạt 30834."], ["31.05", "MAT-IM gia | khac | mui-ten × 1, hạt 31050."]]) {
+    const kq = spawnSync(process.execPath, [path.join(BO, "chay.js"), "--chuoi", "1", "--hat", hat, "--bo-the", "v425"], { encoding: "utf8", env });
+    assert.equal(kq.status, 1, kq.stdout + kq.stderr);
+    assert.ok(kq.stdout.includes(`Lỗi mới: ${moi}`), kq.stdout);
+    assert.match(kq.stdout, /Bộ kiểm hỏng: không/);
+  }
 });
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.

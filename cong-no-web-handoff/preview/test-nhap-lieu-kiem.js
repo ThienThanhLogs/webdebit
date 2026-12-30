@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
-const { sinh, rutGon, boThu, dauHieu, mauSo, nhoHon, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
+const { sinh, rutGon, boThu, ghiHut, dauHieu, mauSo, nhoHon, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
 const { docCa, soVoiMong, vungCua, boMoiThe, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
 const { chayNhanh, HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
@@ -119,6 +119,8 @@ const GIAY = [
   ["đã thấy số người khác rồi mới xóa thì được", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhXoa(A, ["61000000"]); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["thấy số người khác, xóa, rồi xóa lần nữa lúc ô đã trống", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhXoa(A, ["61000000"]); g.dinhXoa(A, []); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["xóa hai lần mà lần nào cũng chưa thấy số người khác", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, ["1000"]); g.dinhXoa(A, []); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["xóa lúc chưa thấy, thấy sau rồi gõ dở và Esc: lần thấy sau không đỡ cho lệnh xóa trước", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, ["250000"]); g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "301000", ["61000000"]); g.tuBo(A, "301000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["thấy số người khác, gõ dở rồi Esc, sau đó mới xóa", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "301000", ["61000000"]); g.tuBo(A, "301000"); g.dinhXoa(A, []); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
   ["đã lưu mà màn nói chưa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Chưa lưu 41.010.000" }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],
@@ -315,6 +317,47 @@ test("bỏ thao tác của thẻ cũ mà số vẫn mất, chỉ khác là hết
   }
 });
 
+// Bỏ thao tác của thẻ cũ hay kéo theo đổi tên lỗi: số gõ trước không còn thì SO-CU-DE-MOI thành MAT-IM, dù vẫn đúng số đó mất ở đúng ô đó.
+// Theo tên thì tưởng là hết, và một lỗi chưa ai khai bị gán cho thẻ cũ: chỉ đếm, không đỏ, không để lại gì.
+test("cùng một số vẫn mất ở cùng ô thì chưa hết lỗi, dù lỗi đổi tên", async () => {
+  const ds = docCa(), o = "11:gia", Y = "41020000", go = (so, noi = o, phim = "Enter") => ({ so, o: noi, phim });
+  const dung = (buoc) => ({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: buoc.map((b, ma) => ({ ma, ...b })) });
+  const dan = dung([{ lam: "dan", tu: o, so: ["41010000"] }, { lam: "luot", tu: o, viec: [go(Y)] }]);
+  const hang = dung([{ lam: "luot", tu: o, viec: [go("41010000", o, "Tab"), go("301000", "11:phi")] }, { lam: "luot", tu: "11:phi", viec: [go("302000", "11:phi")] }]);
+  const loi = (loai, so = Y, noi = o) => ({ loai, o: noi, so }), the = async (chuoi, cacLoi, con) => (await xepLoai(chuoi, cacLoi, ds, async () => xong(con))).map((x) => x.the);
+  for (const [chuoi, truoc, ten] of [[dan, loi("SO-CU-DE-MOI"), "v415"], [hang, loi("SO-CU-DE-MOI", "302000", "11:phi"), "v418"], [hang, loi("MAT-IM", "302000", "11:phi"), "v418"]]) {
+    assert.deepEqual(await the(chuoi, [truoc], []), [ten], "đối chứng: hết hẳn thì là thẻ cũ");
+    assert.deepEqual(await the(chuoi, [truoc], [loi("MAT-IM", "49990000", "15:ngay")]), [ten], "đối chứng: một mất mát khác không nói gì về số này");
+    for (const loai of ["MAT-IM", "BAO-ROI-MAT", "SO-CU-DE-MOI", "SO-CU-BAO-MAT", "BAO-DA-LUU"]) assert.deepEqual(await the(chuoi, [truoc], [{ ...truoc, loai }]), [null], `${ten}: ${truoc.loai} thành ${loai}`);
+  }
+  assert.deepEqual(await the(hang, [loi("SAI-O", "302000", "12:phi")], [loi("MAT-IM", "302000", "11:phi")]), [null], "số vào nhầm ô, bỏ thẻ cũ thì mất hẳn: vẫn chưa về đúng ô");
+  assert.deepEqual(await the(dan, [loi("SO-CU-DE-MOI"), loi("SO-CU-DE-MOI", "41050000", "14:gia")], [loi("MAT-IM", "41050000", "14:gia")]), [null], "lỗi đầu hết không che lỗi cùng kiểu đứng sau");
+  const chung = await boMoiThe(dan, loi("SO-CU-DE-MOI"), ds, [], async () => xong([loi("MAT-IM")]));
+  assert.deepEqual(chung.con, loi("MAT-IM"), "bỏ nhiều thẻ một lúc cũng theo đúng số đó");
+  // Seed 4111: một số rơi vào cột phí khác (không thẻ nào khai) và mất ở ô giá (v417, v418 đều khai). Bỏ cả hai thẻ thì hết.
+  const chen = dung([{ lam: "chen", truoc: 12 }, { lam: "luot", tu: o, viec: [go("41010000", o, "Tab"), go("301000", "11:phi"), go(Y, "12:gia")] }]), lac = loi("SAI-O", Y, "11:phikhac"), mat = loi("MAT-IM", Y, "12:gia");
+  const conCo = async (c) => xong(c.buoc.some((b) => b.lam === "chen" || b.viec?.some((v) => v.phim === "Tab")) ? [mat] : []);
+  assert.equal((await boMoiThe(chen, lac, ds, [], conCo, [lac, mat])).con, undefined, "hai tên của một mất mát thì xét thẻ của cả hai");
+  assert.deepEqual((await boMoiThe(chen, lac, ds.filter((c) => c.the !== "v417"), [], conCo, [lac, mat])).con, mat, "gỡ v417: còn nguyên nhân chưa khai");
+});
+
+// Hỏi "không làm kiểu đó thì số này có mất không" mà bỏ luôn cả số thì lúc nào cũng ra "không mất".
+test("bỏ một thao tác thì các số người gõ định đưa vào vẫn còn, chỉ đổi sang cách nhập thường", () => {
+  const so = (c) => [...JSON.stringify(c.buoc).matchAll(/"(\d{6,})"/g)].map(([, x]) => x).sort(), hetO = (c) => c.buoc.flatMap((b) => (b.viec ?? []).filter((v) => v.so && !v.lam).map((v) => `${v.so} ${v.o}`)).sort();
+  const c = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ ma: 0, lam: "dan", tu: "12:gia", so: ["41010000", "41020000"] },
+    { ma: 1, lam: "luot", tu: "11:gia", viec: [{ so: "41030000", o: "11:gia", phim: "Tab" }, { so: "301000", o: "11:phi", phim: "Enter" }, { so: "41040000", o: "12:gia", phim: "Enter" }] }] };
+  for (const x of ["dan", "hang"]) assert.deepEqual(so(boThu(c, x)), so(c), x);
+  const het = boThu(boThu(c, "dan"), "hang");
+  assert.deepEqual(hetO(het), ["301000 11:phi", "41010000 12:gia", "41020000 13:gia", "41030000 11:gia", "41040000 12:gia"]);
+  assert.deepEqual(het, boThu(boThu(c, "hang"), "dan"), "bỏ theo thứ tự nào cũng ra một chuỗi");
+  assert.deepEqual(dauHieu(het, { loai: "MAT-IM" }).co, []);
+  const hut = ghiHut(c, [{ ma: 0, hut: true }, { ma: 1, hut: false }]);
+  assert.deepEqual(boThu(hut, "dan").buoc.map((b) => b.ma), [1], "lượt dán vốn đã hụt thì số chưa hề vào, không gõ thay");
+  // Phụ phí để cuối, Esc sau mỗi số: ở sổ gộp cột Khác, khung phụ phí mở ra che các ô sau. Esc ấy là của bộ kiểm, không phải dấu hiệu của lỗi.
+  assert.deepEqual(boThu({ ...c, mau: mauSo("khac") }, "hang").buoc.slice(-2).map((b) => [b.ma, b.thayCho ?? null, b.lam, b.viec?.[0].so ?? null]), [[1, null, "luot", "301000"], [1, "luot", "esc", null]]);
+  assert.deepEqual(boThu(boThu(c, "hang"), "esc"), boThu(c, "hang"));
+});
+
 // Một lỗi có hai nguyên nhân: bỏ thẻ nào một mình thì số vẫn mất. Bỏ cùng lúc mọi thẻ cũ mới tách được "hai thẻ cũ" với "còn một thứ chưa khai".
 test("bỏ mọi thẻ cũ cùng lúc: hết thì là thẻ cũ chồng nhau, còn thì là lỗi mới, chưa so được thì không nói gì", async () => {
   const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ ma: 0, lam: "chen", truoc: 13 }, { ma: 1, lam: "hoan-tac", thu: 0 }, { ma: 2, lam: "esc" }] };
@@ -382,7 +425,7 @@ test("mỗi bước mang số riêng, bỏ bớt bước thì số không đổi
     assert.equal(new Set(ma).size, ma.length);
     assert.ok(ma.every(Number.isInteger));
     const { co } = dauHieu(chuoi, { loai: "" });
-    for (const con of [...co.map((x) => boThu(chuoi, x)), ...[...nhoHon(chuoi)].slice(0, 30)]) for (const b of con.buoc) assert.equal(goc.get(b.ma)?.lam, b.lam, `hạt ${hat}`);
+    for (const con of [...co.map((x) => boThu(chuoi, x)), ...[...nhoHon(chuoi)].slice(0, 30)]) for (const b of con.buoc) assert.equal(goc.get(b.ma)?.lam, b.thayCho ?? b.lam, `hạt ${hat}`);
   }
 });
 
@@ -427,7 +470,7 @@ test("unknown không được dùng để đóng thẻ: bộ nhanh không báo l
   assert.deepEqual([hut.het, hut.loi.map((x) => x.loai)], [[], ["HUT"]]);
 });
 
-test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab bỏ theo, việc khác giữ nguyên", () => {
+test("bỏ một thứ: phím thành Enter, số phụ phí sau Tab rời khỏi lượt đó, việc khác giữ nguyên", () => {
   const go = (so, o, phim) => ({ so, o, phim });
   const chuoi = { buoc: [{ lam: "luot", tu: "11:gia", viec: [go("1", "11:gia", "Tab"), { lam: "mang", viec: "mat-sau", thu: 0 }, go("2", "11:phi", "Enter"), go("3", "12:gia", "ArrowDown")] }, { lam: "tin" }] };
   assert.deepEqual(boThu(chuoi, "hang").buoc[0].viec, [go("1", "11:gia", "Enter"), { lam: "mang", viec: "mat-sau", thu: 0 }, go("3", "12:gia", "ArrowDown")]);

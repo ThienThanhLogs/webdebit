@@ -157,21 +157,29 @@ async function rutGon(chuoi, conLoi, { tran = 400, han = Infinity } = {}) {
 }
 
 // ---- Bỏ đúng một thứ ----
-// Cùng chuỗi, không còn thao tác hay sự cố `thu`. Phím Tab và mũi tên thì thay bằng Enter, số phụ phí gõ sau Tab bỏ theo, để con trỏ và giấy
-// vẫn khớp; các việc khác vẫn nguyên.
+// Cùng chuỗi, không còn thao tác hay sự cố `thu`. Phím Tab và mũi tên thì thay bằng Enter, để con trỏ và giấy vẫn khớp; các
+// việc khác vẫn nguyên. Số người gõ định đưa vào không được mất theo: phụ phí gõ sau Tab thì gõ riêng ở cuối chuỗi, giá dán thì gõ từng ô. Bỏ luôn cả
+// số thì "số này còn mất không" lúc nào cũng ra "không". Phụ phí để cuối và nhấn Esc sau mỗi số vì ở sổ gộp cột Khác, khung phụ phí mở ra che các ô sau.
+// `thayCho` giữ tên thao tác cũ để so theo từng bước.
+// Bước đã bấm hụt (`hut`, ghiHut) thì số của nó chưa hề được đưa vào, không có gì phải giữ: gõ vào là thêm việc chuỗi gốc không có.
+const ghiHut = (chuoi, vetBuoc) => { const hut = new Set((vetBuoc ?? []).filter((b) => b.hut).map((b) => b.ma)); return hut.size ? { ...chuoi, buoc: chuoi.buoc.map((b) => (hut.has(b.ma) ? { ...b, hut: true } : b)) } : chuoi; };
 function boThu(chuoi, thu) {
   // Đổi ngày cùng một chuyến nhiều lần: chỉ giữ lần sau cùng.
   if (thu === "doi-ngay-lai") return { ...chuoi, buoc: chuoi.buoc.filter((b, i) => b.lam !== "doi-ngay" || !chuoi.buoc.slice(i + 1).some((x) => x.lam === "doi-ngay" && x.dong === b.dong)) };
   if (thu === "chuyen-thang") return { ...chuoi, buoc: chuoi.buoc.filter((b) => b.lam !== "doi-ngay" || b.tra !== "chuyen") };
-  const bo = (b) => {
+  const phiCuoi = [], bo = (b) => {
     if (b.lam === "mang" && b.viec === thu) return [{ ...b, viec: "xong" }];
-    if (b.lam === thu) return [];
+    if (b.lam === thu && thu === "dan" && !b.hut) {
+      const id = chuoi.mau.chuyen.map((c) => c.id), dau = id.indexOf(Number(b.tu.split(":")[0]));
+      return [{ ma: b.ma, thayCho: "dan", lam: "luot", tu: b.tu, viec: b.so.map((so, i) => ({ so, o: `${id[dau + i]}:gia`, phim: "Enter" })) }];
+    }
+    if (b.lam === thu && !b.thayCho) return [];
     if (b.lam !== "luot") return [b];
     const viec = [];
     let sauTab = false;
     for (const v of b.viec.flatMap((x) => (x.lam ? bo(x) : [x]))) {
       if (!v.so || v.lam) { viec.push(v); continue; }
-      if (sauTab) { sauTab = false; continue; }
+      if (sauTab) { sauTab = false; if (!b.hut) phiCuoi.push({ ma: b.ma, lam: "luot", tu: v.o, viec: [v] }, { ma: b.ma, thayCho: "luot", lam: "esc" }); continue; }
       const moi = { ...v, ...(v.giua && { giua: bo(v.giua)[0] }) };
       if (thu === "hang" && v.phim === "Tab") { moi.phim = "Enter"; sauTab = true; }
       if (thu === "mui-ten" && v.phim === "ArrowDown") moi.phim = "Enter";
@@ -179,11 +187,11 @@ function boThu(chuoi, thu) {
     }
     return [{ ...b, viec }];
   };
-  return { ...chuoi, buoc: chuoi.buoc.flatMap(bo) };
+  return { ...chuoi, buoc: [...chuoi.buoc.flatMap(bo), ...phiCuoi] };
 }
 
 // ---- Dấu hiệu và lời kể ----
-const viecCon = (chuoi) => chuoi.buoc.flatMap((b) => (b.lam === "luot" ? [b, ...b.viec.flatMap((v) => (v.giua ? [v, v.giua] : [v]))] : [b]));
+const viecCon = (chuoi) => chuoi.buoc.filter((b) => b.lam !== "esc" || !b.thayCho).flatMap((b) => (b.lam === "luot" ? [b, ...b.viec.flatMap((v) => (v.giua ? [v, v.giua] : [v]))] : [b]));
 
 /** Dấu hiệu của một lỗi trong chuỗi đã rút gọn: loại lỗi, cột bị, kiểu sổ, và đúng những thứ còn phải có mới ra lỗi. */
 function dauHieu(chuoi, loi) {
@@ -241,4 +249,4 @@ const kePhu = ({ viec, soDinh, soGo }) => {
   return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}.`;
 };
 
-module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, ngauNhien, mauSo, sinh, nhoHon, rutGon, boThu, dauHieu, chuDau, ke };
+module.exports = { doPhu, kePhu, PHIEN, DONG, NHOM, ngauNhien, mauSo, sinh, nhoHon, rutGon, boThu, ghiHut, dauHieu, chuDau, ke };

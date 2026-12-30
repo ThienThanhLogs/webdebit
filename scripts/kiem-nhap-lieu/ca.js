@@ -20,7 +20,8 @@ const THU_MUC = path.join(__dirname, "ca");
 const docCa = () => fs.readdirSync(THU_MUC).filter((f) => f.endsWith(".json")).sort().map((f) => ({ file: f, ...JSON.parse(fs.readFileSync(path.join(THU_MUC, f), "utf8")) }));
 
 // Hai câu hỏi khác nhau, hai cách so:
-//   cungLoi   đúng lỗi đó: cùng loại, cùng ô, cùng số của người gõ. Rút gọn dùng cách này; so lỏng hơn thì chuỗi rút xong là của một lỗi khác.
+//   cungLoi   đúng lỗi đó: cùng loại, cùng ô, cùng số của người gõ. Rút gọn dùng cách này hoặc cungMatMat (vẫn đúng số đó mất, chỉ đổi tên);
+//             so lỏng hơn thì chuỗi rút xong là của một lỗi khác.
 //   cungKieu  cùng loại, cùng cột. Hỏi "bỏ thao tác của thẻ cũ thì lỗi hết chưa" dùng cách này: còn bất cứ lỗi nào cùng kiểu là chưa hết,
 //             nên một lỗi mới không bị nhận nhầm là lỗi cũ chỉ vì nó chuyển sang ô bên cạnh.
 const cot = (x) => x.o?.split(":")[1];
@@ -50,22 +51,25 @@ function doiChieu(kq, goc) {
   }
   return { trangThai: "xong", loi: kq.loi };
 }
-// Hai tên của cùng một chuyện "số sau mất, số trước nằm lại", chỉ khác màn có từng nói hay không. Bỏ thao tác của thẻ cũ mà lỗi đổi từ tên này sang
-// tên kia thì số vẫn mất: chưa phải là hết.
-const SO_CU = ["SO-CU-DE-MOI", "SO-CU-BAO-MAT"];
-const conLoi = (y, loi) => cungKieu(y, loi) || SO_CU.includes(y.loai) && SO_CU.includes(loi.loai) && cot(y) === cot(loi);
-const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => conLoi(y, loi));
+// Một số người gõ đã đưa vào mà không về đúng ô thì mang tên nào là tùy chuyện xung quanh: sổ có còn số gõ trước không, màn có từng nói không, số đi
+// lạc hay mất hẳn. Bỏ thao tác của thẻ cũ làm đổi đúng những chuyện đó, nên phải theo chính số ấy ở chính ô ấy, không theo tên lỗi. Số tiền trong một
+// chuỗi không trùng nhau nên số đi lạc (SAI-O, `o` là ô nó rơi vào) nhận ra bằng số; ngày thì có trùng nên luôn phải đúng ô.
+const SO_CU = ["SO-CU-DE-MOI", "SO-CU-BAO-MAT"], MAT_SO = [...SO_CU, "MAT-IM", "BAO-ROI-MAT", "BAO-DA-LUU", "SAI-O"];
+const cungMatMat = (a, b) => a.so != null && a.so === b.so && MAT_SO.includes(a.loai) && MAT_SO.includes(b.loai) && (a.o === b.o || /^\d+$/.test(a.so) && [a, b].some((x) => x.loai === "SAI-O"));
+const conLoi = (y, loi) => cungKieu(y, loi) || cungMatMat(y, loi) || SO_CU.includes(y.loai) && SO_CU.includes(loi.loai) && cot(y) === cot(loi);
+// `nhom`: mọi lỗi cùng kiểu của chuỗi. Chỉ theo lỗi đầu thì lỗi đứng sau đổi tên là lọt.
+const daHet = (kq, nhom) => kq.trangThai === "xong" && !kq.loi.some((y) => nhom.some((x) => conLoi(y, x)));
 
 const hopKieu = (v, loi, chuoi, co) => !(v.loai && !v.loai.includes(loi.loai)) && !(v.o && !v.o.includes(cot(loi))) && !(v.cot && v.cot !== chuoi.mau.cot) && v.co.every((x) => co.has(x));
 
-/** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). */
-async function vungCua(chuoi, loi, ds, loiCua) {
+/** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). `nhom`: các lỗi cùng kiểu. */
+async function vungCua(chuoi, loi, ds, loiCua, nhom = [loi]) {
   const co = new Set(dauHieu(chuoi, loi).co);
   for (const ca of ds) {
     for (const v of ca.vung) {
       if (!hopKieu(v, loi, chuoi, co)) continue;
       let dung = true;
-      for (const x of v.co) dung = dung && daHet(await loiCua(boThu(chuoi, x)), loi);
+      for (const x of v.co) dung = dung && daHet(await loiCua(boThu(chuoi, x)), nhom);
       if (dung) return { ca, vung: v };
     }
   }
@@ -78,14 +82,14 @@ async function vungCua(chuoi, loi, ds, loiCua) {
 async function xepLoai(chuoi, cacLoi, ds, loiCua) {
   const kieu = cacLoi.filter((x, i) => cacLoi.findIndex((y) => cungKieu(x, y)) === i), ra = [];
   let unknown;
-  const hoi = async (c) => { const k = await loiCua(c); if (k.trangThai !== "xong") unknown = true; return k; };
-  for (const loi of kieu) { unknown = false; const v = await vungCua(chuoi, loi, ds, hoi); ra.push({ loi, the: v?.ca.the ?? null, vung: v?.vung, chuaRo: unknown }); }
+  const nhomCua = (loi) => cacLoi.filter((x) => cungKieu(x, loi)), hoi = async (c) => { const k = await loiCua(c); if (k.trangThai !== "xong") unknown = true; return k; };
+  for (const loi of kieu) { unknown = false; const v = await vungCua(chuoi, loi, ds, hoi, nhomCua(loi)); ra.push({ loi, the: v?.ca.the ?? null, vung: v?.vung, chuaRo: unknown }); }
   const daNhan = ra.filter((x) => x.the && x.vung.co.length);
   for (const x of ra.filter((y) => !y.the)) {
     unknown = x.chuaRo;
     for (const { the, vung } of daNhan) {
       const bo = vung.co.reduce(boThu, chuoi);
-      if (daHet(await hoi(bo), x.loi)) { x.the = the; break; }
+      if (daHet(await hoi(bo), nhomCua(x.loi))) { x.the = the; break; }
     }
     x.chuaRo = unknown;
   }
@@ -93,12 +97,14 @@ async function xepLoai(chuoi, cacLoi, ds, loiCua) {
 }
 
 /** Lỗi không thuộc riêng thẻ nào: hai thẻ cũ chồng nhau, hay còn một nguyên nhân chưa ai khai? Bỏ cùng lúc thao tác của mọi thẻ có thể gây ra kiểu lỗi
- * này, cộng các thẻ đã nhận lỗi khác trong chính chuỗi (`theDaNhan`: chúng hay kéo theo). Trả { chuoi, kq, con }: `con` là lỗi cùng kiểu vẫn còn,
+ * này, cộng các thẻ đã nhận lỗi khác trong chính chuỗi (`theDaNhan`: chúng hay kéo theo). `cacLoi`: mọi lỗi của chuỗi; một số vừa SAI-O ở ô này vừa
+ * MAT-IM ở ô kia là một mất mát, nên xét cả hai tên. Trả { chuoi, kq, con }: `con` là lỗi cùng kiểu vẫn còn,
  * nghĩa là chắc chắn có nguyên nhân chưa khai. Chuỗi trả về không còn thao tác của thẻ cũ nên rút gọn nó thì ra đúng lỗi mới. */
-async function boMoiThe(chuoi, loi, ds, theDaNhan, loiCua) {
-  const co = new Set(dauHieu(chuoi, loi).co), vung = ds.flatMap((ca) => ca.vung.filter((v) => hopKieu(v, loi, chuoi, co) || theDaNhan.includes(ca.the) && v.co.every((x) => co.has(x))));
+async function boMoiThe(chuoi, loi, ds, theDaNhan, loiCua, cacLoi = [loi]) {
+  const cungKieuCu = cacLoi.filter((x) => cungKieu(x, loi)), nhom = cacLoi.filter((x) => cungKieuCu.some((y) => x === y || cungMatMat(x, y)));
+  const co = new Set(dauHieu(chuoi, loi).co), vung = ds.flatMap((ca) => ca.vung.filter((v) => nhom.some((x) => hopKieu(v, x, chuoi, co)) || theDaNhan.includes(ca.the) && v.co.every((x) => co.has(x))));
   const con = [...new Set(vung.flatMap((v) => v.co))].reduce((c, x) => boThu(c, x), chuoi), kq = await loiCua(con);
-  return { chuoi: con, kq, con: kq.trangThai === "xong" ? kq.loi.find((y) => conLoi(y, loi)) : undefined };
+  return { chuoi: con, kq, con: kq.trangThai === "xong" ? kq.loi.find((y) => nhom.some((x) => conLoi(y, x))) : undefined };
 }
 
-module.exports = { docCa, vungCua, xepLoai, boMoiThe, doiChieu, soVoiMong, cungLoi, cungKieu, THU_MUC };
+module.exports = { docCa, vungCua, xepLoai, boMoiThe, doiChieu, soVoiMong, cungMatMat, cungLoi, cungKieu, THU_MUC };

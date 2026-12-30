@@ -23,9 +23,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { sinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
+const { sinh, rutGon, ghiHut, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
 const { choi, PREVIEW } = require("./nguoi-go.js");
-const { docCa: docHet, xepLoai, boMoiThe, doiChieu, soVoiMong, cungLoi, cungKieu } = require("./ca.js");
+const { docCa: docHet, xepLoai, boMoiThe, cungMatMat, doiChieu, soVoiMong, cungLoi, cungKieu } = require("./ca.js");
 const { chayNhanh, SEED_CO_DINH } = require("./nhanh.js");
 const { test } = require("../../cong-no-web-handoff/preview/shared-browser.js");
 
@@ -72,7 +72,7 @@ async function tim() {
   const choiChac = async (c) => { const k = await choi(c, { goc }); if (!k.hong) return k; const lai = await choi(c, { goc }); if (!lai.hong) chayLaiMoiXong += 1; return lai; };
   try {
     while (chay < soChuoi && (!phut || Date.now() - batDau < phut * 60_000)) {
-      const chuoi = sinh(hatDau + chay, { tat }), kq = await choiChac(chuoi), nho = new Map();
+      const kq = await choiChac(sinh(hatDau + chay, { tat })), chuoi = ghiHut(sinh(hatDau + chay, { tat }), kq.vetBuoc), nho = new Map();
       chay += 1;
       hut += kq.hut;
       chuoiHut += kq.hut ? 1 : 0;
@@ -96,13 +96,13 @@ async function tim() {
         // Phần còn lại mà chính nó chứng minh được là của một thẻ khác thì bỏ thêm thẻ đó rồi hỏi lại, tới khi hết lỗi hoặc còn thứ không thẻ nào nhận.
         let boThe = theDaNhan, chung, nhoLai, cuoi, dung, xepSau, theSau;
         for (;;) {
-          chung = await boMoiThe(chuoi, gap1, daCo, boThe, loiCua);
+          chung = await boMoiThe(chuoi, gap1, daCo, boThe, loiCua, kq.loi);
           loi = chung.con ?? gap1;
           const tuDau = chung.con ? chung.chuoi : chuoi, bam = loi;
-          nhoLai = rut ? await rutGon(tuDau, async (c) => { const k = await loiCua(c); return k.trangThai === "xong" && k.loi.some((x) => cungLoi(x, bam)); }, { han: Math.min(hanRut, Date.now() + 5 * 60_000) }) : { chuoi: tuDau, lan: 0, het: false };
+          nhoLai = rut ? await rutGon(tuDau, async (c) => { const k = await loiCua(c); return k.trangThai === "xong" && k.loi.some((x) => cungLoi(x, bam) || cungMatMat(x, bam)); }, { han: Math.min(hanRut, Date.now() + 5 * 60_000) }) : { chuoi: tuDau, lan: 0, het: false };
           cuoi = await choiChac(nhoLai.chuoi);
-          dung = cuoi.loi.find((x) => cungLoi(x, bam));
-          xepSau = dung && (await xepLoai(nhoLai.chuoi, cuoi.loi, daCo, loiCua)).find((x) => cungKieu(x.loi, bam));
+          dung = cuoi.loi.find((x) => cungLoi(x, bam)) ?? cuoi.loi.find((x) => cungMatMat(x, bam));
+          xepSau = dung && (await xepLoai(nhoLai.chuoi, cuoi.loi, daCo, loiCua)).find((x) => cungKieu(x.loi, dung));
           theSau = xepSau?.the;
           if (!chung.con || !theSau || boThe.includes(theSau)) break;
           boThe = [...boThe, theSau];
@@ -116,7 +116,7 @@ async function tim() {
           bo();
           continue;
         }
-        const dau = `${chuDau(dauHieu(nhoLai.chuoi, loi))}${dung ? "" : " | không ổn định"}${xepSau?.chuaRo ? " | chưa biết mới hay cũ" : ""}`;
+        const dau = `${chuDau(dauHieu(nhoLai.chuoi, dung ?? loi))}${dung ? "" : " | không ổn định"}${xepSau?.chuaRo ? " | chưa biết mới hay cũ" : ""}`;
         const laDau = dem(dau, { the: null, hat: chuoi.hat, loi: dung ?? loi, chuoi: nhoLai.chuoi, banGoc: chuoi });
         if (dung) { luu(laDau ? dau : `${dau}_${chuoi.hat}`, { ...goc0, rutGon: nhoLai.het ? "tới cùng" : "dừng giữa chừng", mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: nhoLai.chuoi }); bo(); }
         if (laDau) console.log(`\nLỖI MỚI [${dau}] hạt ${chuoi.hat}, giây ${giay(batDau)}, rút gọn ${nhoLai.lan} lần\n  ${loi.ke}\n${keBuoc(nhoLai.chuoi).join("\n")}`);
