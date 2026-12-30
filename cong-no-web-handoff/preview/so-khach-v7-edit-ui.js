@@ -154,7 +154,7 @@
         if (result?.message) {
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
-          else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+          else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
           return;
         }
         state = 'done';
@@ -528,6 +528,14 @@
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
       return { focus: markOf(el), lost };
     }
+    // NHAP-LIEU-01: việc cũ xong (máy chủ vừa trả lời) thì chỉ đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu. Người dùng đã sang ô khác thì số gõ tiếp là của
+    // ô ấy. Trả false khi để yên. own: chỗ còn thuộc về việc đó, đứng ở đấy cũng như chưa đi đâu.
+    function focusIfFree(el, own = null) {
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== own) return false;
+      el?.focus({ preventScroll: true });
+      return true;
+    }
     function focusBack({ focus, lost }) {
       const now = document.activeElement;
       if (focus && !(now && now !== document.body && root.contains(now))) {
@@ -571,5 +579,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, typedBoxes, tellUnsaved });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved });
 };

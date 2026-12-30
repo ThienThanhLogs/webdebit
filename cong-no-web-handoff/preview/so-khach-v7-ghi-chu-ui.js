@@ -6,6 +6,7 @@
   const { root, api, escape, dateText, columns, feeTypeName } = ctx;
   let open = null;   // { key, field, box, before, since }: khung đang mở, của ô nào, chữ lúc mở
   const tips = new WeakMap();   // ô có ghi chú → các dòng của chữ rê chuột
+  const unsent = new Map();     // "trip:12|carrier" → chữ máy chủ từ chối lúc người dùng đã sang chỗ khác: mở lại ghi chú ô đó thì chữ còn nguyên
 
   // key: "trip:12", "legacy:5". field: tên cột (columns.keys), không phải vị trí, nên cột dời hay thêm thì ghi chú vẫn ở đúng ô.
   const rowOf = key => {
@@ -85,8 +86,7 @@
     open.box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - width - 8))}px`;
     open.box.style.top = `${Math.max(ceiling, Math.min(top, floor))}px`;
   }
-  // `text`: chữ vừa gõ của lệnh bị từ chối, mở lại để không phải gõ lại.
-  function openNote(key, field, text = null) {
+  function openNote(key, field) {
     const row = rowOf(key);
     if (!row) return;
     close(false);
@@ -98,10 +98,10 @@
       + `<p class="note-error" role="alert" hidden></p><div class="note-foot"><span>${escape(note ? signed(note) : '')}</span>`
       + `${before ? '<button type="button" class="note-clear cn-btn is-quiet">Xóa</button>' : ''}<button type="button" class="note-save cn-btn is-primary">Ghi</button></div>`;
     const input = box.querySelector('textarea');
-    input.value = text ?? before;
+    input.value = unsent.get(`${key}|${field}`) ?? before;
     open = { key, field, box, before, since: performance.now() };
     box.addEventListener('keydown', api.tracked(async event => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); unsent.delete(`${key}|${field}`); close(true); return; }
       // Bộ gõ tiếng Việt đang soạn chữ: Enter là nhận chữ, chưa phải ghi.
       if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.altKey || !event.target.matches('textarea')) return;
       event.preventDefault();
@@ -127,6 +127,7 @@
   }
   async function save(typed, back) {
     const { key, field, before, box } = open, note = typed.trim();
+    unsent.delete(`${key}|${field}`);
     if (note === before) { close(back); return; }
     const [kind, id] = key.split(':'), fields = { target: { [kind === 'trip' ? 'trip_id' : 'legacy_row_id']: Number(id) }, field, note };
     let done;
@@ -140,8 +141,12 @@
     }
     close(back);
     const outcome = await done;
-    // Băng đầu sổ đã nói vì sao chưa lưu; mở lại đúng chữ vừa gõ, trừ khi người dùng đang gõ ghi chú khác.
-    if (outcome?.status !== 'saved' && !open) openNote(key, field, note);
+    if (outcome?.status === 'saved') return;
+    // Băng đầu sổ đã nói vì sao chưa lưu; mở lại đúng chữ vừa gõ. Người dùng đã sang ô khác hay ghi chú khác thì khung không tự mở (NHAP-LIEU-01): số đang gõ
+    // sẽ rơi vào khung. Chữ giữ lại, họ mở ghi chú của ô đó thì có.
+    unsent.set(`${key}|${field}`, note);
+    if (!open && ctx.focusIfFree(null, cellOf(key, field))) openNote(key, field);
+    else ctx.showNotice('Mở lại ghi chú của ô thì chữ vừa gõ còn nguyên.');
   }
   const saveTyped = api.tracked(async () => { await save(open.box.querySelector('textarea').value, false); });
   // Sang ô khác khi khung còn mở: ghi trước, như bấm ra ngoài. false: chưa ghi được, khung cũ còn đó kèm lý do.

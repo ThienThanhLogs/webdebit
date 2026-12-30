@@ -13,7 +13,7 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 
 ## Luồng người dùng
 
-1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì hỏi trước khi xóa; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)). Từ 25/12/2026 thêm ngày (cùng tháng), hình thức, ghi chú của phiếu thu; sang cửa sổ khác không phải rời ô, và đóng tab khi còn chữ gõ dở thì hỏi trước ([`PHIEU-ROI-O-01`](../docs/decisions/phieu-roi-o-01.md)).
+1. Người nhập sửa một ô rồi nhấn Enter, nhấn Tab hoặc bấm ra ngoài. Các ô áp dụng: chữ, ngày, Đơn giá, ô phụ phí cột riêng. Xóa trắng ô phụ phí rồi nhấn Tab hoặc bấm ra ngoài thì khoản chờ xóa tại ô, chưa gửi lệnh; Enter ở ô trắng thì xóa luôn ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md)). Từ 25/12/2026 thêm ngày (cùng tháng), hình thức, ghi chú của phiếu thu; sang cửa sổ khác không phải rời ô, và đóng tab khi còn chữ gõ dở thì hỏi trước ([`PHIEU-ROI-O-01`](../docs/decisions/phieu-roi-o-01.md)).
 2. Ô hiện ngay giá trị mới. Thành tiền của dòng đó tạm hiện "…" (đang lưu). Tiêu điểm đi tiếp như hôm nay, và người nhập gõ tiếp được ngay.
 3. Các lệnh ghi đi lần lượt ở nền, mỗi lệnh dùng số phiên bản mà lệnh trước trả về. Đầu sổ hiện dòng "Đang lưu…".
 4. Khi mọi lệnh đã ghi xong, web đọc lại sổ **một lần**. Thành tiền, số tổng tháng và tổng còn nợ hiện số của máy chủ.

@@ -190,6 +190,80 @@ test('sửa dòng điều chỉnh ghi xong lúc đang gõ dở giá: chỉ dòng
   assert.deepEqual([world.adjustments.map(row => row.amount_vnd), tripOf(world, 13).unit_price_vnd], [['700000'], '43000000']);
 }, world => { world.adjustments = [{ id: 5, month: '2026-09-01', trip_id: null, legacy_row_id: null, amount_vnd: '500000', note: 'mẫu' }]; }));
 
+// ---- Hai việc tự đưa con trỏ về chỗ của mình khi máy chủ trả lời (NHAP-LIEU-01 chặng 1): chỉ đưa khi người dùng chưa sang chỗ khác ----
+const gone = world => { world.sheetSync = { ...world.sheetSync, removed_count: 1, removed_items: [{ source_fingerprint: 'c'.repeat(64), trip_id: 11, container: 'DEMU0000011',
+  event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50300000', has_money: false, machine_deletes: true }] }; };
+const keep = async page => { await page.locator('[data-row="trip-11"] .gone-tag').click(); await page.locator('.cn-menu [data-act="keep"]').click(); };
+// Đứng ở ô giá mà chưa gõ: ô chưa có ô nhập nên sổ vẫn vẽ lại, con trỏ phải còn ở đúng ô đó.
+const at = page => page.evaluate(() => { const now = document.activeElement; return now.closest('.note-box') ? 'khung ghi chú' : [now.closest('tr')?.dataset.row, now.dataset.field ?? now.dataset.more ?? now.tagName].join(' '); });
+test('Giữ chuyến ghi xong lúc đang gõ dở giá chuyến khác: con trỏ ở yên, gõ nốt là lưu đủ', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/sheet/tasks/keep');
+  await keep(page);
+  await answer.arrived;
+  await typedThrough(page, world, answer);
+  assert.equal(tripOf(world, 13).unit_price_vnd, '43000000', await said(page));
+}, gone));
+test('Giữ chuyến ghi xong lúc đang đứng ở ô giá chuyến khác, chưa gõ: gõ theo đà vẫn vào ô đó', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/sheet/tasks/keep');
+  await keep(page);
+  await answer.arrived;
+  await price(page, 13).focus();
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.equal(await at(page), 'trip-13 unit_price_vnd');
+  await key(page, '43000000');
+  await settled(page);
+  assert.equal(tripOf(world, 13).unit_price_vnd, '43000000');
+}, gone));
+const writeNote = async page => { await price(page, 11).focus(); await page.keyboard.press('Shift+F2'); await key(page, 'chờ báo giá'); };
+const refuse = world => { world.failNext = { error: 'STALE_LEDGER', message: 'Sổ vừa thay đổi.' }; };
+test('ghi chú bị từ chối lúc đang gõ dở giá chuyến khác: con trỏ ở yên, chữ ghi chú vẫn mở lại được', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/note');
+  await writeNote(page);
+  await answer.arrived;
+  await typedThrough(page, world, answer, () => refuse(world));
+  assert.equal(tripOf(world, 13).unit_price_vnd, '43000000', await said(page));
+  assert.match(await said(page), /Chưa lưu ghi chú ô Đơn giá của DEMU0000011/);
+  await price(page, 11).focus();
+  await page.keyboard.press('Shift+F2');
+  assert.equal(await page.locator('.note-box textarea').inputValue(), 'chờ báo giá', 'chữ đã gõ không được mất');
+}));
+test('ghi chú bị từ chối lúc đang đứng ở ô giá chuyến khác, chưa gõ: gõ theo đà vẫn vào ô đó', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/note');
+  await writeNote(page);
+  await answer.arrived;
+  await price(page, 13).focus();
+  refuse(world);
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.equal(await at(page), 'trip-13 unit_price_vnd');
+  await key(page, '43000000');
+  await settled(page);
+  assert.equal(tripOf(world, 13).unit_price_vnd, '43000000');
+}));
+test('ghi chú bị từ chối lúc đang gõ ghi chú ô khác: khung đang gõ ở yên, chữ bị từ chối còn khi mở lại; Esc là bỏ hẳn', async () => withPage(async ({ page, world }) => {
+  const text = page.locator('.note-box textarea'), answer = await gate(page, '/api/v7/trips/note');
+  const open = async id => { await price(page, id).focus(); await page.keyboard.press('Shift+F2'); };
+  await writeNote(page);
+  await answer.arrived;
+  await open(13);
+  await page.keyboard.type('ghi chú thứ hai');
+  refuse(world);
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.equal(await text.inputValue(), 'ghi chú thứ hai');
+  assert.ok(await text.evaluate(box => box === document.activeElement), 'con trỏ còn ở khung đang gõ');
+  await page.keyboard.press('Escape');
+  for (const kept of ['chờ báo giá', '']) {   // Esc ở lần mở đầu là bỏ chữ, lần sau khung trống
+    await open(11);
+    assert.equal(await text.inputValue(), kept);
+    await page.keyboard.press('Escape');
+  }
+}));
+
 // Lệnh bị từ chối vì người khác vừa đổi sổ: màn đọc lại sổ, ô đang gõ vẫn còn.
 const colleague = (world, id, change) => { Object.assign(tripOf(world, id), change); world.version += 1; };
 test('lệnh bị từ chối vì sổ vừa đổi lúc đang gõ dở giá chuyến không ai đụng: ô còn nguyên, giá lưu được', async () => withPage(async ({ page, world }) => {

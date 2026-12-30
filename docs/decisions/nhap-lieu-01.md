@@ -16,6 +16,8 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
    chặng 1; review độc lập, CI xanh và quyền merge, deploy giữ như cũ. Chặng 1 chia đợt; đợt B (v445, v446, v447) làm trước.
 8. **Gõ theo hàng ở sổ chỉ có cột Khác:** Enter ở phụ phí sang ô giá chuyến kế **sau khi khoản phí đã được nhận**. Phí bị từ chối hay còn phải xác nhận thì giữ số
    lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Chưa có mã, thuộc đợt D.
+9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
+   khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối; chữ ghi chú được giữ lại.
 
 ## Ngày / nguồn
 
@@ -30,9 +32,12 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 
 Điểm 8: 30/12/2026, người dùng chọn, Codex điều phối chuyển lời, không phải nguyên văn.
 
+Điểm 9: 30/12/2026, người dùng, chat: "Phản hồi máy chủ tới muộn không được kéo con trỏ khỏi nơi đang gõ." và "nếu cùng cơ chế giành con trỏ thì sửa chung".
+
 ## Hiệu lực và giới hạn
 
-- Đợt B: có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền.
-- Chưa đổi luật nào đang chạy. Đợt B chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md), [`PHI-ROI-O-01`](phi-roi-o-01.md) giữ nguyên.
+- Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
+- Đợt con trỏ (v416): có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
+- Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
 - CÒN MỞ: câu 1 và 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.

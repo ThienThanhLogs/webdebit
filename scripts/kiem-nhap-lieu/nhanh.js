@@ -18,7 +18,7 @@ const { choi } = require("./nguoi-go.js");
 const { docCa, soVoiMong } = require("./ca.js");
 
 const SEED_CO_DINH = require("./seed-co-dinh.json");
-const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148, 4048];
+const HAT_XANH = [1005, 1009, 1031, 1039, 1059, 1066, 1096, 1106, 1123, 1145, 1148, 4048, 4074];
 
 // Các seed của lượt sạch mà dot-bien.js đem thử với lỗi cài chỉ luatSach mới thấy.
 const HAT_SACH = Array.from({ length: 12 }, (_, i) => 1500000 + i);
