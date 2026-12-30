@@ -8,7 +8,7 @@ Chạy một lệnh chỉ đọc để lấy đúng bản đã commit của hồ
 
 `node D:/ai-engineering-framework/tools/project-context.js webdebit so-khach`
 
-Lệnh chọn hồ sơ trong origin/main nếu nhánh đã được gộp, nếu chưa thì dùng claude/kiem-nhap-lieu. Không quét worktree. Không đọc bản sửa dở. Chỉ dựa ref trên máy, trạng thái PR/CI thật cần kiểm GitHub khi được giao nghiệm thu. Ref mất hoặc hồ sơ thiếu thì báo chưa xác định, không đoán trạng thái.
+Lệnh ưu tiên origin/main khi đã có đủ hai hồ sơ. Chỉ khi main chưa có hồ sơ mới dùng claude/kiem-nhap-lieu. Không dựa quan hệ tổ tiên vì squash merge không giữ đầu nhánh trong lịch sử main. Không quét worktree. Không đọc bản sửa dở. Chỉ dựa ref trên máy, trạng thái PR/CI thật cần kiểm GitHub khi được giao nghiệm thu. Ref mất hoặc hồ sơ thiếu thì báo chưa xác định, không đoán trạng thái.
 
 Nguồn gốc gồm docs/decisions/nhap-lieu-01.md và specs/kiem-nhap-lieu.md. Hướng kiến trúc và chặng 0 đã được duyệt, các chặng 1–6 là đề xuất chờ giao riêng. Đừng coi bảng bảy chặng là quyền tự triển khai. Không tự merge hoặc deploy. Trạng thái vận hành phải kiểm riêng.
 

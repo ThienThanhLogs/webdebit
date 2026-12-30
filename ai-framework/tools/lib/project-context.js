@@ -4,9 +4,9 @@ const FILES = ["docs/decisions/nhap-lieu-01.md", "specs/kiem-nhap-lieu.md"];
 function selectSource(git) {
   const main = "origin/main", branch = "claude/kiem-nhap-lieu";
   const exists = ref => FILES.every(f => git(["cat-file", "-e", ref + ":" + f]).ok);
+  // Main is authoritative once it owns both files. Squash merges do not retain branch ancestry.
+  if (exists(main)) return main;
   const hasBranch = git(["rev-parse", "--verify", branch]).ok;
-  const merged = hasBranch && git(["merge-base", "--is-ancestor", branch, main]).ok;
-  if (exists(main) && (!hasBranch || merged)) return main;
   if (hasBranch && exists(branch)) return branch;
   throw Error("Không xác định được hồ sơ hiện hành. Không suy ra từ main cũ hoặc worktree khác.");
 }
