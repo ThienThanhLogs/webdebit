@@ -86,7 +86,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 
 **Báo rồi mất khác chưa từng báo.** Số mất mà câu "chưa lưu" có hiện rồi tắt là `BAO-ROI-MAT`, hay `SO-CU-BAO-MAT` khi số gõ trước còn nằm trong sổ. Chưa có câu nào là `MAT-IM`, hay `SO-CU-DE-MOI`. Câu chỉ được tính khi nó **hiện ra sau** lần gõ hay lần bấm đó: câu của lần bấm trước, hay câu cũ còn trên màn được nối thêm chữ về ô khác, không đỡ cho lần sau. Quy tắc này chỉ áp cho câu **đã tắt**: câu từ chối còn trên màn lúc cuối vẫn được tính là đang báo, kể cả khi nó hiện ra từ lần bấm trước, vì web dùng y một câu cho mọi lần bấm nên bộ kiểm không phân biệt được. Khi hỏi "bỏ thao tác của thẻ cũ thì lỗi hết chưa", `SO-CU-DE-MOI` và `SO-CU-BAO-MAT` là một: lỗi đổi từ tên này sang tên kia thì số vẫn mất, chưa phải là hết.
 
-**Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL. `--lap 5` phát lại năm lần và so nhật ký từng chữ; một test ở mỗi PR cũng so hai lượt.
+**Phát lại.** Một chuỗi là JSON tự đủ: sổ ban đầu, nhịp gõ, từng bước, thứ tự và số phận từng lệnh mạng. Seed chỉ để sinh; đổi bộ sinh thì seed cũ ra chuỗi khác, nên luôn lưu cả chuỗi. Chính xác theo thứ tự sự kiện, không theo mili giây. Lệnh mạng đánh số theo lúc trang gửi, không theo lúc tới nơi: hai lệnh gửi gần như cùng lúc có khi tới đảo nhau ([số đo](#seed-cố-định-trên-pr-tìm-mới-ban-đêm)). Phông Linux rộng hơn Windows nên câu báo có thể thêm dòng và che nút: chuỗi từ CI không ra ở PC thì phát lại trong WSL. `--lap 5` phát lại năm lần và so nhật ký từng chữ; một test ở mỗi PR cũng so hai lượt.
 
 **Rút gọn** bám đúng loại lỗi, đúng ô và đúng số của người gõ. So lỏng hơn thì chuỗi rút xong là của một lỗi khác.
 
@@ -99,6 +99,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Muốn | Lệnh |
 | --- | --- |
 | Như mỗi PR | `node --test cong-no-web-handoff/preview/test-nhap-lieu-kiem.js cong-no-web-handoff/preview/test-nhap-lieu-browser.js` |
+| Chỉ các seed cố định của PR | `node scripts/kiem-nhap-lieu/chay.js --co-dinh` (14 seed, khoảng 20 giây) |
 | Tìm lỗi mới 10 phút | `node scripts/kiem-nhap-lieu/chay.js --phut 10 --hat 7 --ra <thư mục tạm>` |
 | Phát lại một lỗi, kể từng bước | `node scripts/kiem-nhap-lieu/chay.js --lai scripts/kiem-nhap-lieu/ca/v417.json` (thêm `--lap 5`: có ổn định không; `--ban-goc`: chuỗi trước khi rút gọn) |
 | Cài lỗi ngược | `node scripts/kiem-nhap-lieu/dot-bien.js` |
@@ -117,10 +118,11 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 31 ca, 3 chuỗi gốc lấy từ CI và 11 chuỗi trộn trên trình duyệt, một lượt so hai lần phát lại | 4 giây + 30 giây |
-| Đêm | 03:10 mỗi đêm, chạy tay, và PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 33 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 67 giây cả hai file, riêng các seed này 18 giây (30/12/2026) |
+| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược, không tìm bằng seed mới | 3 phút |
+| Đêm | 03:10 mỗi đêm và chạy tay (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút. Gặp lỗi mới thì đỏ. Artifact giữ chuỗi gốc, chuỗi rút gọn, và mỗi seed có lượt đối chiếu unknown một file `unknown_<seed>` | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
 
-Bộ nhanh không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
+PR không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. PR hỏi "thay đổi này có làm hỏng gì không", lượt đêm hỏi "web còn lỗi gì chưa biết" ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (5)). Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
 
 Không ghép vào `flaky-nightly.yml`: workflow đó tự chạy 10 lượt trên hai máy mỗi khi PR đụng file của nó.
 
@@ -209,6 +211,7 @@ Không bật đường nhập mới trong kỳ chốt tháng 12 (tới khoảng 
 - Mô hình chứng minh các luật ở mục 3 đủ giữ bất biến, không chứng minh mã web.
 - Bên trong vùng của lỗi đã biết, lượt tìm chưa phân biệt được lỗi mới (mục 4).
 - Tờ giấy không nạp mã web, nhưng người gõ dựa vào web ở ba chỗ: `busyCount()` để biết trang đã hết việc, lớp `is-saving` và `price-held` để biết ô nào đang chờ. Web khai sai ở đó thì bộ kiểm có thể nhìn sai lúc.
+- PR xanh chỉ nói về các ca và 25 seed cố định, không nói web hết lỗi. Lỗi mới có sẵn của web chỉ lượt đêm mới gặp.
 - Lượt đêm xanh không có nghĩa là không có lỗi mới: 15 phút vẫn có thể không gặp một lỗi cần đúng thứ tự hiếm ([mục 12](#12-nghiệm-thu-chặng-0)).
 - Câu báo nêu đúng số nhưng sai tên chuyến thì chưa bị bắt.
 - Lượt tìm ngẫu nhiên vẫn hụt khoảng một phần tư số lần đổi ngày: chỉ chuyến 16 được đổi ngày, mà sau lần chuyển đầu dòng đó nằm ở tháng khác đang thu gọn. Đổi ngày nhiều lần liền chỉ được canh bằng ca cố định (v448, `dung-hoan-tac-hai-luot`).
@@ -239,7 +242,7 @@ Bằng chứng chạy lại được:
 | Riêng lượt tìm ngẫu nhiên có thấy lỗi cài không | thử 8 lỗi, mỗi lỗi 70 chuỗi cùng seed, so với đối chứng: thấy 7. **Không thấy** lỗi giá chờ gửi kèm phụ phí cũ làm mất khoản phí vừa ghi; lỗi đó chỉ có ca cố định `dung-phi-roi-gia` bắt |
 | Lượt tìm có đỏ giả không | 110 chuỗi mỗi hạt 4, 5, 6 trên web hiện nay: không có lỗi mới, bộ kiểm không hỏng lượt nào. Đối chiếu unknown 9, 26 và 14 lượt, không lượt nào được tính là hết lỗi. Hạt 5 và 6 đã dùng để sửa bộ kiểm nên không phải là thử trên chuỗi lạ |
 | Trong đó, bao nhiêu việc được làm thật | Hạt 6: trọn 533/557 bước phải bấm, gõ 919/946 số; **hụt** đổi ngày 5/32, Hoàn tác 5/17, dán 5/33, xóa 2/26, gõ liền 7/449. Hạt 5: trọn 514/539 bước phải bấm, gõ 861/902 số; **hụt** đổi ngày 6/39, Hoàn tác 3/18, dán 9/36, gõ liền 7/424. Hạt 4: trọn 522/547 bước phải bấm, gõ 902/920 số. **Hụt:** đổi ngày 15/56, Hoàn tác 4/22, dán 3/26, gõ liền 3/437. Phần hụt chưa được kiểm, "không có lỗi mới" không nói gì về nó |
-| Linux | hai file test xanh trong WSL Ubuntu, 142 ca |
+| Linux | hai file test xanh trong WSL Ubuntu, 149 ca |
 
 Lệnh: `node scripts/kiem-nhap-lieu/dot-bien.js`; `node scripts/kiem-nhap-lieu/chay.js --chuoi 110 --hat 4`; `node scripts/kiem-nhap-lieu/chay.js --lai <file> --lap 5`.
 
@@ -280,7 +283,30 @@ Seed 5034 là bằng chứng thứ hai. Chuỗi đầy đủ bấm Hoàn tác **
 
 Chuỗi đầy đủ của seed 6024 giữ nguyên như CI, còn gặp ba lỗi của v418 (gõ theo hàng); cả bốn khai đủ ở `mongGoc` và so đúng từng lỗi.
 
-**Chưa khai, nên lượt đêm gặp thì vẫn đỏ:** Hoàn tác im lặng khi sổ đổi vì chuyến mới (một test giữ đúng điều này: không được nhận là v449); Hoàn tác báo rồi mất khi sổ đổi vì người khác sửa.
+**Chưa khai, nên lượt đêm gặp thì vẫn đỏ:** Hoàn tác im lặng khi sổ đổi vì chuyến mới (một test giữ đúng điều này: không được nhận là v449).
+
+### Seed cố định trên PR, tìm mới ban đêm
+
+Trước đây PR sửa bộ kiểm cũng tìm bằng seed mới ở mỗi lần đẩy, nên đỏ vì lỗi có sẵn của web. Người dùng duyệt tách ngày 30/12/2026.
+
+**Chọn seed.** Dải 4000 tới 4109, 110 chuỗi đã kiểm và không có lỗi mới. Lấy seed làm trọn mọi bước, lỗi nào cũng đã có thẻ, không lượt đối chiếu nào unknown, ba lượt phát lại giống từng chữ, và thêm được một kiểu lỗi hay một nhóm thao tác chưa có: ra 20. Lệnh: `chay.js --chon-co-dinh --chuoi 110 --hat 4`, 5 phút 14 giây. Bài thử so đúng từng lỗi, không qua vùng.
+
+**Bỏ 6 trong 20, còn 14.** Năm seed (4002, 4007, 4008, 4017, 4038) vì phát lại không y hệt khi sáu tiến trình cùng chạy, mỗi tiến trình 5 lượt. Seed thứ sáu, 4103, ổn định trên Windows nhưng trên Linux nút Ghi của hộp dán không bấm được nên lượt dán bị hụt (mục 4 "Phát lại"). Một vòng dài hơn (8 lượt) đã bị dừng giữa chừng, không tính là đạt.
+
+**Bộ kiểm sai ở đâu.** Trên Linux, seed 4000 có 1 trong 8 lượt ra kết quả khác. Trang gửi lệnh đọc sổ và lệnh ghi giá gần như cùng lúc, bộ kiểm đánh số theo thứ tự tới, nên bước "trả lệnh thứ hai" có khi trả nhầm lệnh. Nay trang tự gắn số lúc gửi. Một bài thử ép từng loại lệnh tới muộn và đòi nhật ký giống từng chữ; quay về cách cũ thì bài đó đỏ. Sau khi sửa, seed 4000, năm seed đã bỏ và chuỗi đầy đủ của 7075 đều giống nhau 18/18 lượt khi sáu tiến trình cùng chạy. Năm seed đó vẫn để ngoài.
+
+**Hai lỗi CI tìm ra trên `afe002e9`** (run 52658312449), đều là lỗi web thật, cùng gốc với thẻ đã có:
+
+| | Seed 7051 | Seed 7075 |
+| --- | --- | --- |
+| Người gõ gặp gì | Chuyển tháng xong, con trỏ mất, giá gõ kế tiếp rơi, giá gõ trước nằm lại, màn im | Hoàn tác bị từ chối và có báo, một giá khác lưu xong thì câu báo mất phần nói về Hoàn tác |
+| Thẻ | v405 | v449 |
+| Đối chứng | bỏ đổi ngày, hay chọn Giữ ngày cũ: hết lỗi. Bỏ giá gõ trước ở chính chuyến đó: thành `MAT-IM` giá, đúng loại v405 đã khai. Con trỏ ở ô giá trước khi gói tin về, ở `BODY` sau đó, y như v405 | bỏ Hoàn tác, hay bỏ người khác sửa: hết lỗi. Bỏ giá lưu xong sau đó: câu về Hoàn tác còn nguyên |
+| Vùng khai thêm | `SO-CU-DE-MOI`, cột giá, bỏ đổi ngày thì hết | `SO-CU-BAO-MAT`, cột ngày, bỏ Hoàn tác thì hết **và** bỏ người khác sửa thì hết |
+| Phát lại khi máy bận, đo trước khi sửa bộ kiểm | chuỗi ngắn và đầy đủ: 72/72 giống từng chữ | chuỗi ngắn: 72/72. Chuỗi đầy đủ: 69/72, lỗi vẫn y nguyên; sau khi sửa bộ kiểm 18/18 |
+| File | `v405-gia-cu`, có chuỗi gốc | `v449-hoan-tac-nguoi-khac`; chuỗi đầy đủ **chưa thể baseline**, chỉ để ở `chuaBaseline` làm bằng chứng, không bài thử nào dựa vào |
+
+Chuỗi đầy đủ của 7075 còn một phụ phí mất im lặng ở chuyến 16. CI rút gọn rồi xếp nó vào v405; hỏi thẳng trên chuỗi đầy đủ thì lượt đối chiếu ra unknown. Chưa lần riêng nên không khai thêm gì.
 
 **Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
 

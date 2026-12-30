@@ -10,10 +10,13 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 2. **Làm theo bảy chặng, giao từng chặng một.** Mới giao chặng 0: bộ kiểm và tài liệu, không sửa mã sản phẩm, không đổi cách nhập, không đụng dữ liệu thật.
 3. **Lỗi đã biết có baseline rõ.** Lỗi mới làm đỏ; lỗi cũ hết thì cũng đỏ tới khi có người ghi nhận. Không bỏ phép kiểm hay bỏ qua ca để lấy xanh.
 4. **Bộ nhanh chạy mỗi PR, bộ sâu chạy đêm.**
+5. **PR chạy tình huống và seed cố định; seed mới chỉ ở lượt đêm và chạy tay, báo riêng** (30/12/2026). Lỗi mới ở lượt đêm vẫn đỏ. Ca phát lại không ổn định thì ghi chưa thể baseline.
 
 ## Ngày / nguồn
 
 29/12/2026, người dùng, chat: "Mình duyệt hướng kiến trúc và cho phép triển khai chặng 0." và "Chưa tự merge, deploy hoặc triển khai chặng tiếp theo." Hướng do Claude đề xuất sau điều tra cùng ngày; người dùng đặt mục tiêu "loại bỏ cả một lớp lỗi nhập liệu trong tương lai, không chỉ làm xanh 19 thẻ lỗi hiện tại".
+
+Điểm 5: 30/12/2026, chủ dự án duyệt, Codex chuyển lời: "mỗi PR chạy bộ tình huống và seed cố định kiểm regression; ban đêm khám phá seed mới và báo riêng".
 
 ## Hiệu lực và giới hạn
 

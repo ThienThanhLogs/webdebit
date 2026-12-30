@@ -12,7 +12,7 @@ const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
 const { sinh, rutGon, boThu, dauHieu, mauSo, nhoHon, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
 const { docCa, soVoiMong, vungCua, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
-const { chayNhanh } = require(path.join(BO, "nhanh.js"));
+const { chayNhanh, HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
@@ -235,10 +235,34 @@ test("baseline: mỗi ca khai đủ, lỗi đã sửa thì không còn vùng nà
     if (ca.banGoc) assert.ok(ca.nguon?.ci && ca.nguon.hat === ca.chuoi.hat && /^[0-9a-f]{40}$/.test(ca.nguon.banMa), `${ca.file}: chuỗi gốc phải nói lấy ở lượt CI nào`);
     if (ca.nguon?.chuoiDayDu) assert.equal(ds.find((x) => x.file === ca.nguon.chuoiDayDu)?.banGoc?.hat, ca.chuoi.hat, `${ca.file}: phải còn chuỗi đầy đủ của cùng seed`);
     if (ca.mongGoc) assert.ok(ca.banGoc && ca.mong.length && ca.mongGoc.length > ca.mong.length && !soVoiMong(ca.mongGoc, ca.mong).het.length, `${ca.file}: mongGoc phải giữ nguyên mọi lỗi của mong, chỉ được thêm`);
+    if (ca.chuaBaseline) assert.ok(!ca.banGoc && ca.nguon?.hat === ca.chuaBaseline.chuoi?.hat && ca.chuaBaseline.vi && ca.chuaBaseline.gap.length, `${ca.file}: chuỗi chưa ổn định thì nói vì sao và không được làm banGoc`);
     if (!ca.mong.length) assert.deepEqual(ca.vung, [], `${ca.file}: hết lỗi thì vung phải rỗng, không thì lỗi quay lại sẽ bị bỏ qua`);
     for (const v of ca.vung) assert.ok(v.loai?.length && v.loai.every((x) => x in LUAT), `${ca.file}: vùng phải nêu đúng loại lỗi, không thì nó che mọi lỗi`);
     if (ca.mong.length) assert.ok(ca.mong.some((m) => ca.vung.some((v) => v.loai.includes(m.loai))), `${ca.file}: vùng không khớp lỗi nào đã khai`);
   }
+});
+
+// PR chạy đúng một bộ đã biết; seed mới chỉ ở lượt đêm và chạy tay. Lẫn hai thứ thì PR đỏ vì lỗi có sẵn của web, không phải vì chính nó.
+test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại, ô, số", () => {
+  const hat = SEED_CO_DINH.map((x) => x.hat);
+  assert.ok(hat.length >= 10);
+  assert.equal(new Set([...hat, ...HAT_XANH]).size, hat.length + HAT_XANH.length, "seed không lặp");
+  for (const { hat: h, mong } of SEED_CO_DINH) {
+    assert.ok(Number.isInteger(h) && mong.length, `hạt ${h}: chạy đúng hết thì để ở HAT_XANH`);
+    for (const m of mong) assert.ok(m.the && m.loai in LUAT && /^\d+:[a-z]+$/.test(m.o) && m.so, `hạt ${h}: ${JSON.stringify(m)}`);
+  }
+});
+
+test("workflow: PR không tìm bằng seed mới, lượt đêm và chạy tay thì có, đỏ là đỏ", () => {
+  const yml = fs.readFileSync(path.join(__dirname, "../../.github/workflows/nhap-lieu-dem.yml"), "utf8"), buoc = yml.split(/\n(?= {6}- )/).slice(1);
+  const voi = (chu) => { const ra = buoc.filter((b) => b.includes(chu)); assert.equal(ra.length, 1, chu); return ra[0]; };
+  assert.match(voi("chay.js --phut"), /\n {8}if: \$\{\{ !cancelled\(\) && github\.event_name != 'pull_request' \}\}\n/);
+  assert.match(voi("actions/upload-artifact"), /\n {8}if: \$\{\{ always\(\) && github\.event_name != 'pull_request' \}\}\n/);
+  assert.doesNotMatch(voi("dot-bien.js"), /\n {8}if:/);
+  assert.match(yml, /\n {2}schedule:\n/);
+  assert.match(yml, /\n {2}workflow_dispatch:\n/);
+  assert.match(yml, /\n {6}HAT: \$\{\{ inputs\.seed \|\| github\.run_number \}\}\n/);
+  assert.doesNotMatch(yml, /continue-on-error/);
 });
 
 const xong = (loi) => ({ trangThai: "xong", loi });

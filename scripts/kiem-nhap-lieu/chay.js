@@ -10,7 +10,9 @@
 //         --json <file>   ghi tổng kết cho máy đọc
 //         --lap 5         (với --lai) phát lại nhiều lần, so nhật ký từng chữ      --ban-goc  (với --lai) chuỗi trước khi rút gọn
 //   node scripts/kiem-nhap-lieu/chay.js --nhanh                   cả bộ nhanh, dừng ở lỗi mới đầu tiên (dot-bien.js gọi)
+//   node scripts/kiem-nhap-lieu/chay.js --co-dinh [--lap 5]       chỉ các seed cố định mà PR nào cũng chạy; --lap: phát lại có y hệt không
 //   node scripts/kiem-nhap-lieu/chay.js --chon-xanh 24            tìm các seed chạy đúng hết trên bản này, để đưa vào nhanh.js
+//   node scripts/kiem-nhap-lieu/chay.js --chon-co-dinh --chuoi 110 --hat 4   thêm vào seed-co-dinh.json các seed gặp lỗi đã có thẻ
 //
 // Thoát 1 khi có lỗi ngoài mọi vùng đã khai ở ca/ (lỗi mới), hoặc khi chính bộ kiểm hỏng; câu cuối nói rõ là loại nào. Lỗi trong vùng của
 // một thẻ thì đếm và nêu dấu hiệu, không làm đỏ. Mỗi file ở --ra tự đủ để phát lại: chuỗi rút gọn, chuỗi gốc, nhật ký, seed, bản mã.
@@ -22,8 +24,8 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { sinh, rutGon, dauHieu, chuDau, ke, doPhu, kePhu } = require("./chuoi.js");
 const { choi, PREVIEW } = require("./nguoi-go.js");
-const { docCa, xepLoai, doiChieu, cungLoi, cungKieu } = require("./ca.js");
-const { chayNhanh } = require("./nhanh.js");
+const { docCa, xepLoai, doiChieu, soVoiMong, cungLoi, cungKieu } = require("./ca.js");
+const { chayNhanh, SEED_CO_DINH } = require("./nhanh.js");
 const { test } = require("../../cong-no-web-handoff/preview/shared-browser.js");
 
 const doi = process.argv.slice(2);
@@ -76,7 +78,8 @@ async function tim() {
       daGhi += kq.lenh.filter((x) => x.status === 200).length;
       if (kq.hong) { hong.push({ hat: chuoi.hat, cau: kq.hong }); luu(`bo-kiem-hong_${chuoi.hat}`, { hong: kq.hong, hat: chuoi.hat, banMa: banMa(), may: MAY, vet: kq.vet, chuoi }); continue; }
       doPhu(phu, chuoi, kq);
-      const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) { const x = doiChieu(await choiChac(c), kq); nho.set(k, x); if (x.trangThai !== "xong") unknown.push({ hat: chuoi.hat, vi: x.vi }); } return nho.get(k); };
+      const chuaRo = [];
+      const loiCua = async (c) => { const k = JSON.stringify(c.buoc) + c.nhip; if (!nho.has(k)) { const x = doiChieu(await choiChac(c), kq); nho.set(k, x); if (x.trangThai !== "xong") { unknown.push({ hat: chuoi.hat, vi: x.vi }); chuaRo.push({ vi: x.vi, chuoi: c }); } } return nho.get(k); };
       for (const { loi, the } of await xepLoai(chuoi, kq.loi, daCo, loiCua)) {
         const dem = (dau, them) => { const m = gap.get(dau); if (m) { m.lan += 1; if (m.cacHat.length < 50) m.cacHat.push(chuoi.hat); return false; } gap.set(dau, { lan: 1, cacHat: [chuoi.hat], ...them }); return true; };
         const dauCu = (t) => `${t} ${loi.loai} ${loi.o?.split(":")[1] ?? "-"}`;
@@ -95,6 +98,7 @@ async function tim() {
         if (dung) { luu(laDau ? dau : `${dau}_${chuoi.hat}`, { ...goc0, rutGon: nhoLai.het ? "tới cùng" : "dừng giữa chừng", mong: cuoi.loi.map(({ loai, o, so }) => ({ loai, o, so })), vet: cuoi.vet, chuoi: nhoLai.chuoi }); bo(); }
         if (laDau) console.log(`\nLỖI MỚI [${dau}] hạt ${chuoi.hat}, giây ${giay(batDau)}, rút gọn ${nhoLai.lan} lần\n  ${loi.ke}\n${keBuoc(nhoLai.chuoi).join("\n")}`);
       }
+      if (chuaRo.length) luu(`unknown_${chuoi.hat}`, { hat: chuoi.hat, banMa: banMa(), may: MAY, ten: "lượt đối chiếu chưa kết luận được, không phải là hết lỗi", loi: kq.loi, vet: kq.vet, doiChieu: chuaRo, chuoi });
     }
   } finally {
     if (lay("--json")) { fs.mkdirSync(path.dirname(path.resolve(lay("--json"))), { recursive: true }); fs.writeFileSync(lay("--json"), JSON.stringify(tongKet(), null, 1)); }
@@ -131,6 +135,43 @@ async function chonXanh(can) {
   console.log(JSON.stringify(lay));
 }
 
+// Seed cố định phải so được từng lỗi một: làm trọn mọi bước, lỗi nào cũng đã có thẻ và không lượt đối chiếu nào unknown, ba lượt phát lại giống từng
+// chữ. Chỉ lấy seed thêm được một kiểu lỗi hay một nhóm thao tác chưa có, để bộ này nhỏ.
+async function chonCoDinh() {
+  const file = path.join(__dirname, "seed-co-dinh.json"), daCo = docCa(), chon = [...SEED_CO_DINH], co = new Set();
+  const dauCua = (h, mong) => [...mong.map((x) => `${x.the} ${x.loai} ${x.o.split(":")[1]}`), ...dauHieu(sinh(h), { loai: "" }).co];
+  for (const x of chon) for (const d of dauCua(x.hat, x.mong)) co.add(d);
+  for (let h = hat * 1000; h < hat * 1000 + soChuoi; h += 1) {
+    const chuoi = sinh(h), kq = await choi(chuoi, { goc });
+    if (kq.hong || kq.hut || !kq.loi.length || kq.loi.some((x) => !x.o)) continue;
+    const xep = await xepLoai(chuoi, kq.loi, daCo, async (c) => doiChieu(await choi(c, { goc }), kq));
+    if (xep.some((x) => !x.the || x.chuaRo)) continue;
+    const mong = kq.loi.map(({ loai, o, so }) => ({ the: xep.find((x) => cungKieu(x.loi, { loai, o })).the, loai, o, so })), dau = dauCua(h, mong), moi = dau.filter((d) => !co.has(d));
+    if (!moi.length) continue;
+    const chu = (k) => JSON.stringify([k.loi, k.vet, k.hut, k.hong]);
+    if (chu(await choi(chuoi, { goc })) !== chu(kq) || chu(await choi(chuoi, { goc })) !== chu(kq)) { console.log(h, "phát lại không y hệt, bỏ"); continue; }
+    for (const d of dau) co.add(d);
+    chon.push({ hat: h, mong });
+    console.log(h, moi.join(", "));
+  }
+  fs.writeFileSync(file, `[\n${chon.map((x) => ` ${JSON.stringify(x)}`).join(",\n")}\n]\n`);
+}
+
+async function coDinh() {
+  const batDau = Date.now(), lap = Number(lay("--lap", 1)), sai = [];
+  for (const { hat: h, mong } of SEED_CO_DINH) {
+    let dau;
+    for (let i = 0; i < lap; i += 1) {
+      const kq = await choi(sinh(h), { goc }), { moi, het } = soVoiMong(kq.loi, mong), chu = JSON.stringify([kq.loi, kq.vet]);
+      dau ??= chu;
+      if (kq.hong || kq.hut || moi.length || het.length) sai.push(`hạt ${h}: ${kq.hong ?? `hụt ${kq.hut}, lỗi mới ${moi.join(", ") || "không"}, không còn ${het.join(", ") || "không"}`}`);
+      if (chu !== dau) sai.push(`hạt ${h}: lượt ${i + 1} nhật ký khác lượt đầu`);
+    }
+  }
+  console.log(`${SEED_CO_DINH.length} seed cố định × ${lap} lượt, ${giay(batDau)} giây, ${sai.length} chỗ sai.`);
+  if (sai.length) throw new Error(sai.join("\n"));
+}
+
 async function nhanh() {
   const kq = await chayNhanh({ goc });
   if (lay("--json")) fs.writeFileSync(lay("--json"), JSON.stringify(kq));
@@ -138,5 +179,5 @@ async function nhanh() {
   if (kq.loi.length) throw new Error(`${kq.hat}: ${kq.loi[0].ke}`);
 }
 
-const viec = lay("--lai") ? () => phatLai(lay("--lai")) : doi.includes("--nhanh") ? nhanh : doi.includes("--chon-xanh") ? () => chonXanh(Number(lay("--chon-xanh"))) : tim;
+const viec = lay("--lai") ? () => phatLai(lay("--lai")) : doi.includes("--nhanh") ? nhanh : doi.includes("--co-dinh") ? coDinh : doi.includes("--chon-co-dinh") ? chonCoDinh : doi.includes("--chon-xanh") ? () => chonXanh(Number(lay("--chon-xanh"))) : tim;
 test("bộ kiểm nhập liệu Sổ khách", { timeout: 3 * 3_600_000 }, viec);

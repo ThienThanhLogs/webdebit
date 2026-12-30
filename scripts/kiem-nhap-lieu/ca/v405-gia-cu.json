@@ -1,0 +1,291 @@
+{
+ "the": "v405",
+ "ten": "Chuyển tháng xong trang bỏ con trỏ, giá gõ lại cho một chuyến rơi mất, giá gõ trước của chuyến đó nằm lại trong sổ",
+ "nguon": {
+  "ci": "Nhập liệu đêm, run 52658312449, job 162960056220",
+  "nhanh": "afe002e9c120c8520dea79e0ab1cc433e16911ce",
+  "banMa": "11b1121b1d62cc68f25fcdee158a2bf3bccd17df",
+  "hat": 7051
+ },
+ "mong": [
+  {
+   "loai": "SO-CU-DE-MOI",
+   "o": "14:gia",
+   "so": "41060000"
+  }
+ ],
+ "vung": [
+  {
+   "co": [
+    "doi-ngay"
+   ],
+   "loai": [
+    "SO-CU-DE-MOI"
+   ],
+   "o": [
+    "gia"
+   ]
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": 7051,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "ma": 3,
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-21",
+    "tra": "chuyen"
+   },
+   {
+    "ma": 4,
+    "lam": "luot",
+    "tu": "14:gia",
+    "viec": [
+     {
+      "so": "41030000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 5,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41040000",
+      "o": "11:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     }
+    ]
+   },
+   {
+    "ma": 7,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41050000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     },
+     {
+      "so": "41060000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   }
+  ]
+ },
+ "banGoc": {
+  "phien": 1,
+  "hat": 7051,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 120,
+  "buoc": [
+   {
+    "ma": 0,
+    "lam": "luot",
+    "tu": "14:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "14:gia",
+      "phim": null
+     }
+    ]
+   },
+   {
+    "ma": 1,
+    "lam": "esc"
+   },
+   {
+    "ma": 2,
+    "lam": "cho",
+    "ms": 400
+   },
+   {
+    "ma": 3,
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-21",
+    "tra": "chuyen"
+   },
+   {
+    "ma": 4,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41020000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "cho",
+      "ms": 100
+     },
+     {
+      "so": "41030000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 5,
+    "lam": "luot",
+    "tu": "11:gia",
+    "viec": [
+     {
+      "so": "41040000",
+      "o": "11:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     }
+    ]
+   },
+   {
+    "ma": 6,
+    "lam": "cho",
+    "ms": 100
+   },
+   {
+    "ma": 7,
+    "lam": "luot",
+    "tu": "13:gia",
+    "viec": [
+     {
+      "so": "41050000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "xong",
+      "thu": 0
+     },
+     {
+      "so": "41060000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "ma": 8,
+    "lam": "mang",
+    "viec": "xong",
+    "thu": 0
+   }
+  ]
+ }
+}

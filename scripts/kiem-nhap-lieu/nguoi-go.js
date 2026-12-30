@@ -51,7 +51,9 @@ function dungSo(mau) {
         window.__dang = 0;
         const dem = (viec) => { window.__dang += 1; const xong = () => { window.__dang -= 1; }; viec.then(xong, xong); return viec; };
         const goi = window.fetch;
-        window.fetch = (...a) => dem(goi.apply(window, a));
+        let thu = 0;
+        // Đánh số lúc trang GỬI, không lúc tới nơi: hai lệnh gửi gần như cùng lúc có khi tới đảo nhau, "trả lệnh thứ hai" thành trả nhầm lệnh.
+        window.fetch = (url, tuy) => { const dau = new Headers(tuy?.headers); dau.set("x-thu-tu", String(thu += 1)); return dem(goi.call(window, url, { ...tuy, headers: dau })); };
         for (const ten of ["json", "text", "blob"]) { const doc = Response.prototype[ten]; Response.prototype[ten] = function docHet() { return dem(doc.call(this)); }; }
       });
     };
@@ -60,13 +62,13 @@ function dungSo(mau) {
 
 /** Chạy một chuỗi. Trả { loi, coBao, hut, vetBuoc, vet, lenh, hong }. `vetBuoc`: từng bước { ma, lam, hut }, để biết đúng bước nào không làm được;
  * null khi chuỗi không chạy hết, kể cả vì trang tự ném lỗi. `hong`: câu lỗi khi chính bộ kiểm không chạy hết được chuỗi, null khi chạy hết.
- * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. */
-async function choi(chuoi, { goc = PREVIEW } = {}) {
+ * Lúc đó chưa kết luận được gì về web, kể cả khi `loi` rỗng. `tre(doc)`: chỉ để thử chính bộ kiểm, bắt lệnh đọc hay ghi tới muộn. */
+async function choi(chuoi, { goc = PREVIEW, tre = null } = {}) {
   const { withPage } = require(path.join(goc, "so-khach-v7-browser-world.js"));
   let ket = null, hong = null;
   const giay = toGiay(), vet = [], loiTrang = [];
   try {
-    await withPage(async ({ page, world }) => { ket = await dien(page, world, chuoi, giay, vet, loiTrang); }, dungSo(chuoi.mau));
+    await withPage(async ({ page, world }) => { ket = await dien(page, world, chuoi, giay, vet, loiTrang, tre); }, dungSo(chuoi.mau));
   } catch (loi) {
     const dong = stripVTControlCharacters(String(loi?.message ?? loi)).split("\n"), che = dong.find((d) => d.includes("intercepts pointer"));
     const cau = [...dong.slice(0, 3), ...(che ? [che.trim()] : [])].join(" ");
@@ -79,18 +81,19 @@ async function choi(chuoi, { goc = PREVIEW } = {}) {
   return { ...ket, loi: giay.loi, vet, hong };
 }
 
-async function dien(page, world, chuoi, giay, vet, loiTrang) {
+async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   page.setDefaultTimeout(4000);
   page.on("pageerror", (e) => loiTrang.push(e.message));
   const { cot } = chuoi.mau, cong = cot === "khac";
   const ghiVet = (...x) => vet.push(x.join(" "));
   const cho = [], traLoi = new Map(), lenh = [];
-  let soThuTu = 0, hut = 0, cuoi = false;
+  let hut = 0, cuoi = false;
 
   // ---- Mạng: giữ lại, chỉ trả lời khi có bước mang ----
   await page.route((url) => GIU.test(url.pathname) && !/preview|find/.test(url.pathname), async (route) => {
     const req = route.request(), duong = new URL(req.url()).pathname.replace("/api/v7/", ""), doc = req.method() === "GET";
-    const viec = { route, duong, doc, thu: ++soThuTu, than: doc ? {} : req.postDataJSON() };
+    if (tre) await tre(doc);
+    const viec = { route, duong, doc, thu: Number(req.headers()["x-thu-tu"]), than: doc ? {} : req.postDataJSON() };
     if (doc) { const r = await route.fetch(); viec.dap = { status: r.status(), body: await r.json() }; } // máy chủ đọc ngay, câu trả lời về sau
     cho.push(viec);
     cho.sort((a, b) => a.thu - b.thu);
