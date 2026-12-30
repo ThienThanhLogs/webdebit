@@ -376,6 +376,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   }
 
   // ---- Hết giấy: mạng tốt trở lại, bấm Thử lại tới khi trang hết việc, đọc lại sổ, rồi mới nhìn màn ----
+  let yen = false;
   for (let i = 0; i < 40; i += 1) {
     await LAM.mang({ viec: "het" });
     await chay(500);
@@ -393,11 +394,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       continue;
     }
     if (await banRon()) { await chay(2000); await lang(); continue; }
-    if (cuoi) break;
+    if (cuoi) { yen = true; break; }
     cuoi = true;
     await LAM.tin();
   }
-  if (cho.length || await banRon()) giay.loi.push({ loai: "TREO", luat: "I4", o: null, so: null, ke: "trang không bao giờ hết việc" });
+  // Hết vòng mà trang chưa yên là treo, kể cả khi không lệnh nào còn chạy: dòng Thử lại bấm mãi không tắt thì busyCount() vẫn là 0.
+  if (!yen) giay.loi.push({ loai: "TREO", luat: "I4", o: null, so: null, ke: await page.locator(".retry-command").count() ? "bấm Thử lại mãi mà dòng đó không tắt" : "trang không bao giờ hết việc" });
   await chay(1000);
   await lang();
   const cau = await cauBao(), man = await nhin();

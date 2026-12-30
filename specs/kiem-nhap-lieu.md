@@ -138,7 +138,7 @@ Khi đỏ:
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
 | Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
-| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 25 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
+| Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 26 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
 PR không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. PR hỏi "thay đổi này có làm hỏng gì không", lượt đêm hỏi "web còn sai ở đâu" ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (5)). Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
@@ -182,7 +182,7 @@ Thẻ đã biết:
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
 
-19 lỗi cài ngược, đều bị bộ nhanh bắt đúng loại lỗi ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
+26 lỗi cài ngược, đều bị bắt đúng loại lỗi: 24 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
 
 ## 8. Chặn mã mới phá quyền sở hữu (ĐỀ XUẤT)
 
@@ -234,6 +234,8 @@ Không bật đường nhập mới trong kỳ chốt tháng 12 (tới khoảng 
 - PR xanh chỉ nói về các ca và 25 seed cố định, không nói web hết lỗi. Lỗi khác có sẵn của web chỉ lượt đêm mới gặp.
 - Lượt nào xanh cũng không có nghĩa là không còn lỗi: 15 phút vẫn có thể không gặp một lỗi cần đúng thứ tự hiếm ([mục 12](#12-nghiệm-thu-chặng-0)).
 - Câu báo nêu đúng số nhưng sai tên chuyến thì chưa bị bắt.
+- Câu "Chưa lưu…" hiện oan một lúc rồi tự mất thì chưa bị bắt: `BAO-SAI` chỉ xét câu còn trên màn ở cuối chuỗi.
+- Chưa bài thử nào canh điều kiện "số cuối còn nằm trong ô đang mở" ở người gõ (`conMo`, `nguoi-go.js`): bỏ nó đi thì không gì đỏ.
 - Lượt tìm ngẫu nhiên vẫn hụt khoảng một phần tư số lần đổi ngày: chỉ chuyến 16 được đổi ngày, mà sau lần chuyển đầu dòng đó nằm ở tháng khác đang thu gọn. Đổi ngày nhiều lần liền chỉ được canh bằng ca cố định (v448, `dung-hoan-tac-hai-luot`).
 - Máy chủ giả có thể khác máy chủ thật. Chặng 5 cần thêm test PostgreSQL.
 
@@ -375,7 +377,19 @@ Lệnh: `node scripts/kiem-nhap-lieu/chay.js --luot sach --chuoi 300 --hat 900`,
 - Nhiều luật của bộ kiểm phá đi mà không test nào đỏ: thêm 6 lỗi cài ngược và các bài thử.
 - Khi sửa mới thấy: phép so màn với sổ ở **cuối** chuỗi chưa từng chạy (bỏ qua 60/60 chuỗi của bộ nhanh), vì ô đánh dấu chọn dòng bị tính là ô đang gõ dở. Nay chạy ở 56/60 chuỗi, 4 chuỗi kia kết thúc lúc còn ô mở hay câu hỏi treo. Số liệu nghiệm thu trước `449e6f45` đều chưa có phép so này.
 
-**Lỗi web mới thấy nhờ đó, chưa có thẻ, để chặng 1:** trang đã hết việc mà ô ngày vẫn báo đang lưu và ô Thành tiền vẫn hiện "…", thêm mười phút của đồng hồ trang vẫn vậy. Ngày trong sổ đúng, chỉ màn sai. Gặp ở seed 900125 và 900247 của lượt đầy đủ (`BAO-SAI`).
+**Bản `f09a7e5b` bị review độc lập chặn một điểm, đã sửa:** mất mạng một lần, số đã vào sổ, mà dòng Thử lại không tắt và bấm không ăn thua thì chuỗi vẫn "đạt". Vòng dọn cuối bấm đủ 40 lần rồi thôi, không ghi gì. Nay hết vòng mà trang chưa yên là `TREO`. Đo lại đúng phần này, trên trang của `f09a7e5b` và bộ kiểm đã sửa:
+
+| Việc | Kết quả |
+| --- | --- |
+| Bộ kiểm cũ, trang cài lỗi `ket-thu-lai` | Lọt: bộ nhanh thoát 0, lượt sạch 40 chuỗi (`--hat 1500`) thoát 0 |
+| Bộ kiểm mới, cùng trang đó | Bộ nhanh đỏ đúng `TREO`; lượt sạch 40 chuỗi đỏ 5 chuỗi, đều `TREO` |
+| Bộ kiểm mới, trang nguyên | Bộ nhanh thoát 0, có cả ca mất mạng rồi Thử lại được; lượt sạch 300 chuỗi (`--hat 900`) thoát 0, không hụt |
+| Hai file test, Windows | 156/156 |
+| Cài lỗi ngược | 26/26 bị bắt đúng loại lỗi |
+
+Không chạy lại ở bản này: lượt đầy đủ 300 chuỗi, 38 cách phá và lượt WSL trên máy. Số của chúng ở bảng trên là của `449e6f45`. Chỗ sửa chỉ có thể thêm `TREO` vào chuỗi không yên được sau 40 vòng, không đổi luật nào khác.
+
+**Lỗi web mới thấy ở `449e6f45`, chưa có thẻ, để chặng 1:** trang đã hết việc mà ô ngày vẫn báo đang lưu và ô Thành tiền vẫn hiện "…", thêm mười phút của đồng hồ trang vẫn vậy. Ngày trong sổ đúng, chỉ màn sai. Gặp ở seed 900125 và 900247 của lượt đầy đủ (`BAO-SAI`).
 
 **Merge sẽ làm gì:**
 
