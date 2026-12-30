@@ -58,9 +58,9 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 - Tháng 12 khác vì Excel chụp ngày 26/12, sau đó sổ có thêm chuyến và giá. Từ ngày 1 tới 25 hai bên bằng nhau từng ngày.
 - Đo lại chiều cùng ngày bằng bản sau review (cách đếm biển số xe, dòng thiếu ngày, chỗ xếp tiền của chuyến ghi hai dòng): số cont, cont chưa có giá và tiền của mọi tháng không đổi so với lần đo đầu.
 - So từng cont, tháng 7 và 8 có chỗ thừa và chỗ thiếu bù nhau nên tổng vẫn bằng. Ba kiểu web không tự biết, Excel sửa theo ghi chú đọc tay:
-  - sổ gõ sai số cont, nên một chuyến thành hai cont khác nhau;
+  - sổ gõ sai số cont, nên một chuyến thành hai cont khác nhau (tháng 7: dòng trống giá bị báo thêm một cont chưa có giá);
   - khoản thu thêm trên cont của khách khác, web đếm là một cont;
-  - một chuyến ghi ở hai tháng: web đếm ở tháng có dòng khớp booking. Dòng đó trống giá thì web báo thêm cont chưa có giá (một ở tháng 7, một ở tháng 8).
+  - một chuyến ghi ở hai tháng: web đếm ở tháng có dòng khớp booking. Dòng đó trống giá thì web báo thêm cont chưa có giá (tháng 8: một; tháng 6: năm, đã nêu ở trên).
 
 ## Tiêu chí nghiệm thu
 
