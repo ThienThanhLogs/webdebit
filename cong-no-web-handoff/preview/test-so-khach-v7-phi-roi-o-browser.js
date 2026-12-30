@@ -15,7 +15,7 @@ const withPage = (run, setup = () => {}) => openPage(run, world => {
     { ...first, id: 13, month: '2026-08-01', container: 'DEMU1234569', event_date: '2026-08-20' }];
   setup(world);
 });
-const fee = (page, target, type = 4) => page.locator(`td.fee.own[data-fee-target="${target}"][data-fee-type="${type}"]`);
+const fee = (page, target, type = 4) => { const at = `td.fee.own[data-fee-target="${target}"][data-fee-type="${type}"]`; return Object.assign(page.locator(at), { at }); };
 const price = page => page.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]');
 const away = page => page.locator('.book-head').click({ position: { x: 5, y: 5 } });   // chỗ trống trên đầu sổ
 const openBoxes = page => page.locator('.fee-own-input').count();
@@ -155,8 +155,9 @@ const total = (page, row) => page.locator(`tr[data-row="${row}"] > td:last-child
 const fees = world => sent(world).filter(([path]) => path !== 'trips/price');
 const standing = page => page.evaluate(() => { const now = document.activeElement, td = now.closest('td'); return td ? [td.closest('tr').dataset.row, td.dataset.feeType ?? td.dataset.field].join(' ') : now.tagName; });
 // Ô chờ xóa: số còn đó, kèm chữ "xóa?" do CSS vẽ, và nhãn đọc màn hình.
-// Đọc một bước (evaluateAll): cầm ô rồi mới đọc thì sổ vẽ lại giữa chừng, ô đã rời trang không còn kiểu nào.
-const mark = cell => cell.evaluateAll(([td]) => ({ text: td.textContent, tag: getComputedStyle(td, '::after').content, waits: /chờ xóa/.test(td.getAttribute('aria-label') ?? '') }));
+// Tìm ô và đọc trong cùng một lệnh của trang. evaluate, evaluateAll của locator đều cầm ô trước rồi mới đọc: sổ vẽ lại ở giữa (khoảng 20 ms sau cú bấm Xóa) thì
+// ô cầm trong tay đã rời trang, kiểu đọc ra là chữ trống.
+const mark = cell => cell.page().evaluate(at => { const td = document.querySelector(at); return { text: td.textContent, tag: getComputedStyle(td, '::after').content, waits: /chờ xóa/.test(td.getAttribute('aria-label') ?? '') }; }, cell.at);
 const WAITS = text => ({ text, tag: '"xóa?"', waits: true });
 const PLAIN = text => ({ text, tag: 'none', waits: false });
 async function gate(page, path) {

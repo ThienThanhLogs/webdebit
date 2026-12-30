@@ -39,7 +39,7 @@ Người nhập và quản lý, trên máy tính, khi đang xem bảng chuyến 
 - Góc xanh, khác góc cam của phụ phí cần xem ([PS-O-KHAC-01](../docs/decisions/ps-o-khac-01.md)); ô có cả hai thì góc xanh sang trái. Ghi chú không tính vào Cần xử lý.
 - Không lên debit note, không theo khi chép ô sang Sheet, không gửi cho bot.
 - Lệnh bị từ chối thì khung mở lại với đúng chữ vừa gõ, kèm câu "Chữ này chưa lưu". Người gõ đã sang ô khác thì khung không tự mở; mở ghi chú của ô đó thì
-  chữ còn. Trong lúc ấy ô có ghi chú khác thì khung nêu cả ghi chú đó, và bấm ra ngoài khi chưa sửa chữ thì không ghi đè (NHAP-LIEU-01 (9)).
+  chữ còn. Trong lúc ấy ô có ghi chú khác thì khung nêu cả ghi chú đó, và bấm ra ngoài khi chưa sửa chữ thì không ghi đè (NHAP-LIEU-01 (9)). Còn chữ chưa lưu mà đóng tab thì trình duyệt hỏi.
 - Điện thoại chỉ đọc: góc xanh ở hàng, chữ ghi chú kèm tên cột nằm trong khung chi tiết của chuyến.
 - Chuyến chờ vào sổ chưa có mã nên chưa ghi chú được.
 

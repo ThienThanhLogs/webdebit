@@ -287,6 +287,40 @@ test('ghi chú bị từ chối, sau đó người khác ghi chú đúng ô ấy
   await settled(page);
   assert.equal(tripOf(world, 11).cell_notes.unit_price_vnd.text, 'chờ báo giá');
 }));
+test('ghi chú bị từ chối lúc khung của chính ô đó đang mở lại: khung nói chưa lưu, bấm Ghi là gửi lại', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/note'), box = page.locator('.note-box');
+  await writeNote(page);
+  await answer.arrived;
+  await price(page, 11).focus();
+  await page.keyboard.press('Shift+F2');
+  assert.equal(await box.locator('textarea').inputValue(), 'chờ báo giá');
+  refuse(world);
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.match(await box.locator('.note-error').innerText(), /Chữ này chưa lưu/);
+  assert.equal(tripOf(world, 11).cell_notes.unit_price_vnd, undefined);
+  await box.locator('.note-save').click();
+  await settled(page);
+  assert.equal(tripOf(world, 11).cell_notes.unit_price_vnd.text, 'chờ báo giá');
+}));
+test('còn chữ ghi chú bị từ chối chưa mở lại mà rời trang: trình duyệt hỏi trước; ghi được rồi thì thôi', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/note');
+  const asks = () => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); dispatchEvent(event); return event.defaultPrevented; });
+  await writeNote(page);
+  await answer.arrived;
+  await price(page, 13).focus();
+  refuse(world);
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.equal(await asks(), true);
+  await price(page, 11).focus();
+  await page.keyboard.press('Shift+F2');
+  await page.locator('.note-save').click();
+  await settled(page);
+  assert.deepEqual([await asks(), tripOf(world, 11).cell_notes.unit_price_vnd.text], [false, 'chờ báo giá']);
+}));
 
 // Lệnh bị từ chối vì người khác vừa đổi sổ: màn đọc lại sổ, ô đang gõ vẫn còn.
 const colleague = (world, id, change) => { Object.assign(tripOf(world, id), change); world.version += 1; };

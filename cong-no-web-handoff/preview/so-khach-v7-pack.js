@@ -4373,7 +4373,7 @@ const SoKhachV7Ctx = (() => {
     snapshot: ['core', 'đọc', 'act ask cols debit edit entry fee formula held history images note offset paycell payedit price ps sheet trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+history', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images note payedit pin price vat', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
-    leaveChecks: ['core', 'danh sách', 'core entry feewait held payedit', 'hàm báo hộp phiếu thu còn chữ, ảnh chưa lưu, giá chưa ghi, phí chờ xóa → đóng tab thì hỏi trước'],
+    leaveChecks: ['core', 'danh sách', 'core entry feewait held note payedit', 'hàm báo hộp phiếu thu còn chữ, ảnh chưa lưu, giá chưa ghi, phí chờ xóa → đóng tab thì hỏi trước'],
     // Phần vẽ vùng màn hình.
     pageHead: ['head', 'hàm', 'core', 'phần trái đầu trang: tên khách ▾, mặt hàng của sổ'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
@@ -7704,6 +7704,12 @@ globalThis.SoKhachV7AskPrice = (() => {
     line.textContent = text;
     line.hidden = false;
   }
+  // Khung đang mở có chữ của lệnh bị từ chối: nói ra, kèm ghi chú khác mà ô đang có.
+  function sayUnsent(kept) {
+    const { before, box } = open, other = kept.before !== before;
+    open.clash = other ? kept.note : null;
+    say(box, `Chữ này chưa lưu.${!other ? '' : before ? ` Ô đang có ghi chú khác: “${before}”.` : ' Ghi chú cũ của ô vừa bị xóa.'}`);
+  }
   function openNote(key, field) {
     const row = rowOf(key);
     if (!row) return;
@@ -7716,10 +7722,10 @@ globalThis.SoKhachV7AskPrice = (() => {
       + `<p class="note-error" role="alert" hidden></p><div class="note-foot"><span>${escape(note ? signed(note) : '')}</span>`
       + `${before ? '<button type="button" class="note-clear cn-btn is-quiet">Xóa</button>' : ''}<button type="button" class="note-save cn-btn is-primary">Ghi</button></div>`;
     const input = box.querySelector('textarea');
-    const kept = unsent.get(`${key}|${field}`), clash = kept && kept.before !== before ? kept.note : null;
+    const kept = unsent.get(`${key}|${field}`);
     input.value = kept?.note ?? before;
-    if (kept) say(box, `Chữ này chưa lưu.${clash === null ? '' : before ? ` Ô đang có ghi chú khác: “${before}”.` : ' Ghi chú cũ của ô vừa bị xóa.'}`);
-    open = { key, field, box, before, since: performance.now(), clash };
+    open = { key, field, box, before, since: performance.now(), clash: null };
+    if (kept) sayUnsent(kept);
     box.addEventListener('keydown', api.tracked(async event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); unsent.delete(`${key}|${field}`); close(true); return; }
       // Bộ gõ tiếng Việt đang soạn chữ: Enter là nhận chữ, chưa phải ghi.
@@ -7763,15 +7769,19 @@ globalThis.SoKhachV7AskPrice = (() => {
     // Băng đầu sổ đã nói vì sao chưa lưu; mở lại đúng chữ vừa gõ. Người dùng đã sang ô khác hay ghi chú khác thì khung không tự mở (NHAP-LIEU-01): số đang gõ
     // sẽ rơi vào khung. Chữ giữ lại, họ mở ghi chú của ô đó thì có.
     if (note) unsent.set(`${key}|${field}`, { note, before });   // lần xóa ghi chú bị từ chối thì không có chữ nào để giữ
-    if (!open && ctx.focusIfFree(null, cellOf(key, field))) openNote(key, field);
+    if (note && open?.key === key && open.field === field) {   // khung của ô này đã mở lại, lúc sổ trên màn còn hiện chữ chưa lưu: so lại với sổ thật
+      open.before = rowOf(key)?.cell_notes[field]?.text ?? '';
+      sayUnsent(unsent.get(`${key}|${field}`)); place();
+    } else if (!open && ctx.focusIfFree(null, cellOf(key, field))) openNote(key, field);
     else if (note) ctx.showNotice('Mở lại ghi chú của ô thì chữ vừa gõ còn nguyên.');
   }
   const saveTyped = api.tracked(async () => {
     const { key, field, box, clash } = open, typed = box.querySelector('textarea').value;
     // Mở ra xem rồi bấm chỗ khác không phải là đồng ý thay ghi chú người khác vừa viết: chữ cũ vẫn giữ, chưa gửi. Sửa chữ, Enter hay "Ghi" thì gửi.
     if (clash === null || typed !== clash) { await save(typed, false); return; }
+    const row = rowOf(key);   // null: chuyến vừa bị xóa, không còn chỗ nào để ghi
     close(false);
-    ctx.showNotice(`Chưa lưu ghi chú ô ${nameOf(field)} của ${contOf(rowOf(key))}: ô đang có ghi chú khác.`);
+    if (row) ctx.showNotice(`Chưa lưu ghi chú ô ${nameOf(field)} của ${contOf(row)}: ô đang có ghi chú khác.`);
   });
   // Sang ô khác khi khung còn mở: ghi trước, như bấm ra ngoài. false: chưa ghi được, khung cũ còn đó kèm lý do.
   function settled() {
@@ -7818,6 +7828,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   document.addEventListener('scroll', place, { capture: true, passive: true });
   window.addEventListener?.('resize', place);
   ctx.busyChecks.push(() => open !== null);
+  ctx.leaveChecks.push(() => [...unsent.keys()].some(id => rowOf(id.split('|')[0])));
   Object.assign(ctx, { noteAfterRender, noteTip, notesOf });
 };
 
