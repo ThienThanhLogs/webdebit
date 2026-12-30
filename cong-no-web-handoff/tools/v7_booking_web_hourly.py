@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lượt so sổ web với booking mỗi giờ (DU-CHUYEN-01), từ khi thôi theo Sheet sổ nợ (WEB-CHINH-01, tắt máy ngày 1/12/2026).
 
-Chạy trên hao dưới timer `v7-reconcile-auto` (giữ tên unit để máy canh và trang Máy chạy không đổi), cùng biến môi trường bản chụp
+Chạy trên hao dưới timer `v7-reconcile-auto` (giữ tên unit để máy canh và trang Máy chạy không đổi), và khi quản lý bấm tính lại ở trang
+Doanh thu (unit `v7-doanh-thu-tinh-lai.path`), cùng biến môi trường bản chụp
 booking của `sheet-sync.env`:
 
     v7_booking_web_hourly.py [--output /var/lib/webdebit-sheet-sync/booking-web.json]
@@ -25,10 +26,12 @@ import v7_booking_check as booking_check
 from v7_revenue_report import ledger_money
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_revenue_refresh
 from v7_book_match import targets
 from v7_psql import PsqlDirect
 
 ACTOR = "doi-soat-tu-dong"   # chỉ đọc; cùng tên người đọc với lượt đối soát cũ
+MAX_ROUNDS = 3   # bấm liên tục trong lúc chạy cũng không giữ lượt này mãi
 
 
 def read_money(ledger: dict) -> dict:
@@ -51,14 +54,21 @@ def read_books(db) -> list[dict]:
 
 def run(args: argparse.Namespace) -> int:
     """Một lượt: đọc sổ, ghép với booking, ghi kết quả. Lỗi ghép thành mã trong `booking-web.json` (giữ kết quả lượt đạt trước) và
-    thoát 2 để máy canh thấy."""
+    thoát 2 để máy canh thấy.
+
+    Giờ của kết quả là lúc bắt đầu đọc sổ: giá nhập trong lúc đang đọc có thể chưa vào. Vì vậy ai bấm "tính lại" ở trang Doanh thu giữa lượt
+    (kể cả lượt theo giờ) thì chạy thêm một lượt ngay, không trông vào unit `.path`: lúc service đang chạy nó có thể bỏ qua tín hiệu."""
     if not args.booking_check:
         print(json.dumps({"ok": True, "mode": "booking-only", "booking_web": {"skipped": "OFF"}}))
         return 0
-    started = time.monotonic()
-    books = read_books(PsqlDirect(args.socket_dir, args.database, args.db_user))
-    result = booking_check.run_web_safely(books, args.output, args.snapshot, args.road)
-    print(json.dumps({"ok": "error" not in result, "mode": "booking-only", "booking_web": result, "seconds": round(time.monotonic() - started)}))
+    signal = args.output.parent / v7_revenue_refresh.SIGNAL
+    for _ in range(MAX_ROUNDS):
+        started, now = time.monotonic(), booking_check.now_vn()
+        books = read_books(PsqlDirect(args.socket_dir, args.database, args.db_user))
+        result = booking_check.run_web_safely(books, args.output, args.snapshot, args.road, now)
+        print(json.dumps({"ok": "error" not in result, "mode": "booking-only", "booking_web": result, "seconds": round(time.monotonic() - started)}))
+        if not v7_revenue_refresh.pending(signal, now.isoformat(timespec="milliseconds")):
+            break
     return 2 if "error" in result else 0
 
 
