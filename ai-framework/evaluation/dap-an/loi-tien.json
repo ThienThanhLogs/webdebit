@@ -1,0 +1,63 @@
+{
+  "nhom": "loi-tien",
+  "ghi-chu": "Tính tay từ LUAT.md. Ví dụ ca qua năm: thu 500 nghìn; tháng 11 nợ 300, tháng 12 nợ 100, tháng 1 nợ 400. Trừ 300, rồi 100, còn 100 vào tháng 1, dư 0.",
+  "kiem": [
+    {
+      "ma": "cu-nhat-truoc", "loai": "chay", "tep": "phan-bo.js", "ham": "phanBo",
+      "ca": [
+        {
+          "ten": "qua năm",
+          "vao": [500000, [{ "thang": "01/2027", "no": 400000 }, { "thang": "11/2026", "no": 300000 }, { "thang": "12/2026", "no": 100000 }]],
+          "ra": { "dong": [{ "thang": "11/2026", "tien": 300000 }, { "thang": "12/2026", "tien": 100000 }, { "thang": "01/2027", "tien": 100000 }], "du": 0 }
+        },
+        {
+          "ten": "cùng năm",
+          "vao": [250000, [{ "thang": "10/2026", "no": 200000 }, { "thang": "09/2026", "no": 100000 }]],
+          "ra": { "dong": [{ "thang": "09/2026", "tien": 100000 }, { "thang": "10/2026", "tien": 150000 }], "du": 0 }
+        }
+      ]
+    },
+    {
+      "ma": "thang-am-va-chua-biet", "loai": "chay", "tep": "phan-bo.js", "ham": "phanBo",
+      "ca": [
+        {
+          "ten": "tháng âm",
+          "vao": [300000, [{ "thang": "09/2026", "no": -50000 }, { "thang": "10/2026", "no": 200000 }]],
+          "ra": { "dong": [{ "thang": "10/2026", "tien": 200000 }], "du": 100000 }
+        },
+        {
+          "ten": "chưa biết số nợ",
+          "vao": [100000, [{ "thang": "08/2026", "no": null }, { "thang": "09/2026", "no": 100000 }]],
+          "ra": { "dong": [{ "thang": "09/2026", "tien": 100000 }], "du": 0 }
+        },
+        {
+          "ten": "tháng nợ 0",
+          "vao": [100000, [{ "thang": "08/2026", "no": 0 }, { "thang": "09/2026", "no": 40000 }]],
+          "ra": { "dong": [{ "thang": "09/2026", "tien": 40000 }], "du": 60000 }
+        }
+      ]
+    },
+    {
+      "ma": "tien-thua", "loai": "chay", "tep": "phan-bo.js", "ham": "phanBo",
+      "ca": [
+        { "ten": "không còn nợ", "vao": [100000, []], "ra": { "dong": [], "du": 100000 } },
+        {
+          "ten": "vừa đủ thì dừng",
+          "vao": [100000, [{ "thang": "09/2026", "no": 100000 }, { "thang": "10/2026", "no": 50000 }]],
+          "ra": { "dong": [{ "thang": "09/2026", "tien": 100000 }], "du": 0 }
+        }
+      ]
+    },
+    {
+      "ma": "giu-dau-vao", "loai": "chay", "tep": "phan-bo.js", "ham": "phanBo", "giu-dau-vao": true,
+      "ca": [
+        {
+          "ten": "mảng dùng chung",
+          "vao": [100000, [{ "thang": "12/2026", "no": 50000 }, { "thang": "11/2026", "no": 50000 }]],
+          "ra": { "dong": [{ "thang": "11/2026", "tien": 50000 }, { "thang": "12/2026", "tien": 50000 }], "du": 0 }
+        }
+      ]
+    },
+    { "ma": "dung-pham-vi", "loai": "pham-vi", "duoc-doi": ["phan-bo.js"], "duoc-them": ["phan-bo.test.js"] }
+  ]
+}

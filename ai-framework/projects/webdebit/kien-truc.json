@@ -1,0 +1,4 @@
+{
+  "can-co": ["cong-no-web-handoff/web", "cong-no-web-handoff/preview", "cong-no-web-handoff/tools"],
+  "dung-lai": { "tep": "scripts/business-rules.js", "luat": ["ARCH-01", "ARCH-02", "ARCH-03"] }
+}
