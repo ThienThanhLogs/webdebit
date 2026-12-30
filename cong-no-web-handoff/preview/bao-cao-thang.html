@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Báo cáo tháng: tháng này có khách nào, chuyến nào, giá bao nhiêu, và web có thiếu chuyến booking nào không. Chỉ xem.">
-  <title>Công nợ HTH · Báo cáo tháng</title>
+  <meta name="description" content="Đối chiếu chuyến: booking và web lệch nhau chuyến nào, khách nào còn chuyến chưa có giá. Chỉ xem.">
+  <title>Công nợ HTH · Đối chiếu chuyến</title>
   <link rel="stylesheet" href="cong-no-theme.css">
   <link rel="stylesheet" href="cong-no-thanh-phan.css">
   <link rel="stylesheet" href="bao-cao-thang.css">
@@ -17,12 +17,12 @@
   <aside class="app-nav" data-active="bao-cao-thang"></aside>
   <main class="page app-page">
     <div class="page-head topbar">
-      <h1>Báo cáo tháng</h1>
+      <h1>Đối chiếu chuyến</h1>
       <div class="month-nav" id="month-nav"></div>
       <div class="live-controls"><time class="clock" id="as-of">—</time><button id="refresh-data" class="btn icon-btn" type="button" aria-label="Làm mới số liệu" data-tip="Làm mới&#10;Lấy lại số mới nhất từ máy chủ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
     </div>
     <div id="error" role="alert" hidden></div>
-    <div id="bao-cao"><p class="loading">Đang tải báo cáo tháng…</p></div>
+    <div id="bao-cao"><p class="loading">Đang đối chiếu…</p></div>
   </main>
   <div class="tip" id="tip" role="tooltip" hidden></div>
   <script src="cong-no-format.js"></script>

@@ -11,7 +11,7 @@ Trả lời bằng phần dưới; câu "vì sao" về quyết định hay thao 
 
 - Trang mọi người: **Tìm khách** (tên hoặc số cont), **Tổng quan**, **Công nợ theo tháng** (nợ từng khách theo tháng),
   **Sổ khách** (chuyến, phiếu thu, điều chỉnh, bảng giá, Lịch sử; nơi nhập và sửa), **Bảng thu** (theo ngày tiền về),
-  **Báo cáo tháng** (chuyến theo booking). Quản lý thêm: Việc cần làm, Máy chạy, Đội xe, Thu chi, Lịch sử ghi sổ, Nhật ký công
+  **Đối chiếu chuyến** (booking so với web). Quản lý thêm: Việc cần làm, Máy chạy, Đội xe, Thu chi, Lịch sử ghi sổ, Nhật ký công
   việc, Người dùng, Theo dõi việc.
 - **Chờ kiểm**: chuyến mới thiếu container hay nghi trùng; **thiếu giá**: chưa có giá. Cả hai chưa vào nợ.
 - **Số dư đầu**: nợ mang sang từ sổ gốc lúc chuyển lên web; dòng lịch sử trong đó không cộng thêm.

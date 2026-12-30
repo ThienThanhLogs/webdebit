@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { launchShared, test } = require('./shared-browser.js');
 
-// BAO-CAO-THANG-04: một tờ, mỗi chuyến một dòng, gom theo khách. Dữ liệu giả cùng dạng GET /api/v7/report/month.
+// DOI-CHIEU-01: bên trái booking và web lệch chuyến nào, bên phải khách nào còn chuyến chưa có giá. Dữ liệu giả cùng dạng GET /api/v7/report/month.
 const web = (date, amount, extra = {}) => ({ date, source: 'web', status: 'confirmed', debt_month: `${date.slice(0, 7)}-01`, unit_price_vnd: amount, other_fee_vnd: null, amount_vnd: amount, ...extra });
 const trip = (cont, day, extra = {}) => ({ cont, family: 'BIEN', status: 'khop', date: day, amount_vnd: null, booking: { date: day, owner: 'KHACH GIA', ref: `BK${cont.slice(-4)}` }, web: null, ...extra });
 const REPORT = month => {
@@ -21,7 +21,8 @@ const REPORT = month => {
         { cont: 'GIAU3000004', date: null, status: null, unit_price_vnd: '4000000', other_fee_vnd: null, amount_vnd: '4000000' }], rows: [
         trip('GIAU3000001', d('02'), { web: web(d('02'), '5000000') }), trip('GIAU3000002', d('03'), { web: web(d('03'), '7000000', { debt_month: '2026-09-01' }) }),
         trip('GIAU3000003', d('06'), { web: web(d('06'), null, { status: 'pending_review' }) }), trip('GIAU3000004', d('07'), { web_khong_ngay: true, web: null }),
-        trip('GIAU3000005', d('08'), { status: 'thieu' }), trip('GIAU3000006', d('30'), { status: 'thieu', cho_ngay: true })] },
+        trip('GIAU3000005', d('08'), { status: 'thieu' }), trip('GIAU3000008', d('09'), { status: 'khong_booking', booking: null, web: web(d('09'), '1') }),
+        trip('GIAU3000009', d('10'), { status: 'lech_ngay', web: web(d('21'), '1') }), trip('GIAU3000006', d('30'), { status: 'thieu', cho_ngay: true })] },
       { name: null, owner: 'CHU HANG LA', book_id: null, charges_vnd: null, rows: [trip('GIAU9000001', d('05'), { status: 'thieu', booking: { date: d('05'), owner: 'CHU HANG LA', ref: 'BKLA' } })] },
     ] };
 };
@@ -76,41 +77,42 @@ async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, qu
   }
 }
 
-const fold = (page, name) => page.locator('.fold', { hasText: name });
-const book = (page, name) => page.locator('#sheet tbody', { has: fold(page, name) });
-const lines = locator => locator.locator('tr').evaluateAll(rows => rows.map(tr => [...tr.cells].filter(cell => !cell.matches('.stt,.who')).map(cell => { const seen = cell.cloneNode(true); seen.querySelectorAll('.cn-sr').forEach(node => node.remove()); return seen.textContent; })));
-const numbers = page => page.locator('#sheet tbody .stt').allTextContents();
-const names = page => page.locator('.fold').allTextContents();
+const facts = (page, id) => page.locator(`#${id} .facts > *`).allInnerTexts().then(list => list.map(text => text.replace(/\s+/g, ' ').trim()));
+const line = (page, cont) => page.locator('#compare tbody tr', { hasText: cont });
+const cells = (page, id) => page.locator(`#${id} tbody tr`).evaluateAll(rows => rows.map(tr => [...tr.cells].map(cell => cell.innerText.replace(/\s+/g, ' ').trim())));
 const missingCalls = state => state.calls.filter(call => call.includes('/missing')).length;
+const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test('Báo cáo tháng: một tờ, khách theo tên có STT, chuyến theo ngày, đủ giá; Cộng bằng các dòng phía trên', async () => {
-  await withPage({}, async page => {
-    assert.deepEqual(await page.locator('#sheet thead th').allTextContents(), ['STT', 'Khách (4)', 'Ngày', 'Container', 'Số booking', 'Đơn giá (đ)', 'Phụ phí (đ)', 'Thành tiền (đ)']);
-    assert.deepEqual(await names(page), ['CHU HANG LA', 'KHACH GIA A 样本', 'KHACH GIA B', 'KHACH GIA C']);
-    assert.deepEqual(await numbers(page), ['1', '2', '3', '4'], 'STT đánh số khách: số cuối là số khách của tháng');
-    assert.deepEqual(await lines(book(page, 'KHACH GIA A')), [
-      ['01/10', 'GIAU1000001', 'BK0001', '32.300.000', '', '32.300.000'],
-      ['12/10', 'GIAU1000002', 'BKTHIEU', 'Web chưa có'],
-      ['20/10', 'GIAU1000003', 'BK0003', '32.900.000', '1.200.000', '34.100.000'],
-      ['VAT, phí lẻ, khoản khác', '5.312.000'], ['Cộng', '71.712.000']]);
-    assert.deepEqual(await lines(book(page, 'KHACH GIA B')), [['04/10', 'GIAU2000001', 'BK0001', '—', '', '—'], ['05/10', 'GIAU2000002', 'BK0002', '—', '', '—']],
-      'chưa giá là "—", không cộng ra 0');
-    assert.deepEqual(await lines(book(page, 'KHACH GIA C')), [
-      ['28/08', 'GIAU3000007', '', '2.000.000', '', '2.000.000'],
-      ['02/10', 'GIAU3000001', 'BK0001', '5.000.000', '', '5.000.000'], ['03/10', 'GIAU3000002', 'BK0002', '7.000.000', '', '7.000.000nợ tháng 09/2026'],
-      ['06/10', 'GIAU3000003', 'BK0003', '—', '', 'Chờ kiểm'], ['07/10', 'GIAU3000004', 'BK0004', '4.000.000', '', '4.000.000'],
-      ['08/10', 'GIAU3000005', 'BK0005', 'Web chưa có'], ['VAT, phí lẻ, khoản khác', '80.000'], ['Cộng', '11.080.000']],
-    'nợ tháng khác không cộng; chuyến web không ghi ngày và chuyến tháng 8 tính vào tháng này có giá riêng; chuyến chưa tới ngày không lên tờ');
-    assert.deepEqual(await page.locator('#chips > *').allTextContents(), ['Tất cả chuyến12', 'Web thiếu3', 'Chưa giá2']);
-    const color = selector => book(page, 'CHU HANG LA').locator(selector).evaluate(node => getComputedStyle(node).backgroundColor);
-    assert.equal(await color('.stt'), await color('.who'), 'chỉ dòng chuyến thiếu nền đỏ, ô STT của khách thì không');
-    assert.notEqual(await color('.cont'), await color('.who'));
-    assert.equal(await book(page, 'KHACH GIA A').locator('.open-book').getAttribute('href'), '/so-khach-v7-live.html?customer=7&month=2026-10');
-    assert.equal(await book(page, 'CHU HANG LA').locator('.open-book').count(), 0, 'chủ hàng chưa có sổ thì không có link');
+test('Đối chiếu chuyến: mở ra là thấy hai số, từng chuyến lệch kèm lý do và chỗ xử lý', async () => {
+  await withPage({}, async (page, state) => {
+    await page.getByText('Mở Việc cần làm').waitFor();
+    assert.equal(await page.locator('h1').innerText(), 'Đối chiếu chuyến');
+    assert.deepEqual(await facts(page, 'compare'), ['12 Booking', '10 Web', '5 chuyến lệch']);
+    assert.equal(await page.locator('#compare .outside').innerText(), 'Chưa tính: 1 chuyến booking chưa tới ngày');
+    assert.deepEqual((await cells(page, 'compare')).map(row => row.slice(0, 3)), [['05/10', 'GIAU9000001', 'CHU HANG LA'], ['08/10', 'GIAU3000005', 'KHACH GIA C'],
+      ['09/10', 'GIAU3000008', 'KHACH GIA C'], ['12/10', 'GIAU1000002', 'KHACH GIA A 样本'], ['21/10', 'GIAU3000009', 'KHACH GIA C']]);
+    assert.match(await line(page, 'GIAU9000001').innerText(), /Web chưa có[\s\S]*chưa gắn sổ web/);
+    assert.match(await line(page, 'GIAU3000008').innerText(), /Booking không có/);
+    assert.match(await line(page, 'GIAU3000009').innerText(), /Lệch ngày: booking 10\/10/);
+    assert.match(await line(page, 'GIAU1000002').innerText(), /Booking ghi «KHACH GIA A 422»\./);
+    const href = cont => line(page, cont).locator('a').getAttribute('href');
+    assert.equal(await href('GIAU9000001'), '/khach.html');
+    assert.equal(await href('GIAU1000002'), '/so-khach-v7-live.html?customer=12&month=2026-10', 'chuyến nằm ở sổ khác với sổ đoán theo tên');
+    assert.equal(await href('GIAU3000005'), '/viec-can-lam.html?so=9&nhom=checks');
+    assert.equal(await href('GIAU3000008'), '/so-khach-v7-live.html?customer=9&month=2026-10');
+    assert.equal(missingCalls(state), 1);
   });
 });
 
-test('BCT-001: một lần bấm Chưa giá khớp đúng chuyến thiếu đơn giá ở Sổ khách', async () => {
+test('Đối chiếu chuyến: chưa có giá theo khách, Mở sổ dẫn thẳng tới các chuyến thiếu đơn giá', async () => {
+  await withPage({}, async page => {
+    assert.deepEqual(await facts(page, 'unpriced'), ['2 chuyến', '1 khách']);
+    assert.deepEqual(await cells(page, 'unpriced'), [['KHACH GIA B', '2 / 2', 'Mở sổ']], 'chờ kiểm và chuyến web chưa có không tính là chưa giá');
+    assert.equal(await page.locator('#unpriced a').getAttribute('href'), '/so-khach-v7-live.html?customer=8&month=2026-10&loc=thieu-gia');
+  });
+});
+
+test('BCT-001: số chuyến chưa có giá bằng đúng số chuyến thiếu đơn giá ở Sổ khách', async () => {
   const ledger = require('./so-khach-v7-browser-world.js');
   const date = '2026-09-15';
   const sample = [
@@ -120,18 +122,12 @@ test('BCT-001: một lần bấm Chưa giá khớp đúng chuyến thiếu đơn
     { cont: 'GIAU2000004', price: null, status: 'confirmed' },
   ];
   const rows = sample.map(({ cont, price, status }) => trip(cont, date, { web: web(date, price, { status }) }));
-  const report = () => ({ customers: [{ name: 'KHACH GIA', book_id: 1, charges_vnd: '50000000', rows }] });
-  const expected = ['GIAU2000001', 'GIAU2000004'];
-  await withPage({ report }, async page => {
-    const button = page.locator('#show-chua-gia');
-    assert.equal(await button.textContent(), 'Chưa giá2');
-    await button.click();
-    assert.deepEqual((await page.locator('#sheet .cont').allInnerTexts()).sort(), expected);
+  await withPage({ report: () => ({ customers: [{ name: 'KHACH GIA', book_id: 1, charges_vnd: '50000000', rows }] }) }, async page => {
+    assert.deepEqual(await cells(page, 'unpriced'), [['KHACH GIA', '2 / 4', 'Mở sổ']]);
   }, { query: '?month=2026-09' });
   await ledger.withPage(async ({ page }) => {
     assert.match(await page.locator('.loc-bar').innerText(), /^2 chuyến thiếu đơn giá ở T9\/2026/);
-    const hits = await page.locator('tr.loc-hit').allInnerTexts();
-    assert.deepEqual(hits.map(text => text.match(/GIAU[0-9]+/)?.[0]).sort(), expected);
+    assert.equal(await page.locator('tr.loc-hit').count(), 2);
   }, world => {
     world.query = '&loc=thieu-gia';
     world.legacy = [];
@@ -142,172 +138,92 @@ test('BCT-001: một lần bấm Chưa giá khớp đúng chuyến thiếu đơn
   });
 });
 
-test('Báo cáo tháng: bấm tên khách để thu, mở; khách đang thu chỉ còn STT và tên; Thu gọn hết giữ trên địa chỉ', async () => {
-  await withPage({}, async page => {
-    await fold(page, 'KHACH GIA A').click();
-    assert.equal((await book(page, 'KHACH GIA A').innerText()).replace(/\s+/g, ' ').trim(), '2 KHACH GIA A 样本', 'đang thu chỉ còn STT và tên');
-    assert.equal(await fold(page, 'KHACH GIA A').getAttribute('aria-expanded'), 'false');
-    assert.match(await page.evaluate(() => document.activeElement.textContent), /KHACH GIA A/, 'vẽ lại xong vẫn đang đứng ở khách đó');
-    await page.keyboard.press('Enter');
-    assert.equal(await book(page, 'KHACH GIA A').locator('tr').count(), 5);
-
-    await page.locator('#fold-all').click();
-    assert.equal(await page.locator('#fold-all').textContent(), 'Mở hết');
-    assert.equal(await page.locator('#sheet tbody tr').count(), 4);
-    assert.deepEqual(await numbers(page), ['1', '2', '3', '4'], 'thu hết vẫn đếm được khách');
-    assert.doesNotMatch(await page.locator('#sheet tbody').allInnerTexts().then(list => list.join(' ')), /\d{2,}|Web|Mở sổ/);
-    await fold(page, 'KHACH GIA B').click();
-    assert.match(page.url(), /\?month=2026-10&gon=1$/, 'tên khách không lên địa chỉ');
-    await page.reload();
-    await page.locator('.fold').first().waitFor();
-    assert.deepEqual(await page.locator('.fold').evaluateAll(list => list.map(node => node.getAttribute('aria-expanded'))), ['false', 'false', 'true', 'false'], 'tải lại còn nguyên');
-    await page.locator('#fold-all').click();
-    assert.equal(await page.locator('.fold[aria-expanded="true"]').count(), 4);
-    assert.doesNotMatch(page.url(), /gon/);
-  });
-});
-
-test('Báo cáo tháng: Web thiếu ghi vì sao và chỗ xử lý, đọc lý do một lần; khách giữ STT; bấm lại là về đủ tờ', async () => {
-  await withPage({}, async (page, state) => {
-    assert.equal(missingCalls(state), 0, 'chưa lọc thì chưa đọc lý do');
-    await fold(page, 'KHACH GIA C').click();   // đang thu, lọc ra vẫn phải thấy
-    await page.locator('#show-thieu').click();
-    await page.getByText('Mở Việc cần làm').waitFor();
-    assert.equal(await page.locator('#sheet thead th').last().textContent(), 'Vì sao web chưa có');
-    assert.deepEqual(await names(page), ['CHU HANG LA', 'KHACH GIA A 样本', 'KHACH GIA C']);
-    const [stray, a, c] = [book(page, 'CHU HANG LA'), book(page, 'KHACH GIA A'), book(page, 'KHACH GIA C')];
-    assert.deepEqual(await numbers(page), ['1', '2', '4'], 'STT như ở tờ đủ');
-    assert.match((await lines(stray))[0][3], /chưa gắn sổ web/);
-    assert.equal(await stray.locator('.why a').getAttribute('href'), '/khach.html');
-    assert.match((await lines(a))[0][3], /^Booking ghi «KHACH GIA A 422»\./);
-    assert.equal(await a.locator('.why a').getAttribute('href'), '/so-khach-v7-live.html?customer=12&month=2026-10', 'chuyến nằm ở sổ khác với sổ của nhóm');
-    assert.equal(await c.locator('.why a').getAttribute('href'), '/viec-can-lam.html?so=9&nhom=checks');
-    assert.match(page.url(), /viec=thieu/);
-    await page.locator('#show-thieu').click();
-    assert.equal((await names(page)).length, 4);
-    assert.equal(await fold(page, 'KHACH GIA C').getAttribute('aria-expanded'), 'false', 'bỏ lọc thì tờ như lúc trước');
-    await page.locator('#show-thieu').click();
-    assert.equal(missingCalls(state), 1);
-  });
-});
-
-test('Báo cáo tháng: địa chỉ cũ từ Sổ khách vào thẳng Web thiếu; người dùng không có link tới trang quản lý; lỗi đọc lý do có Thử lại', async () => {
+test('Đối chiếu chuyến: link cũ từ Sổ khách vẫn ra lý do; người dùng không có link tới trang quản lý; lỗi đọc lý do có Thử lại', async () => {
   await withPage({ role: 'user', missingDown: true }, async (page, state) => {
     await page.locator('#retry-why').waitFor();
-    assert.equal(await page.locator('#show-thieu').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#sheet .lack').count(), 3, 'vẫn thấy chuyến nào thiếu');
+    assert.equal(await page.locator('#compare tbody tr').count(), 5, 'vẫn thấy chuyến nào lệch');
     state.missingDown = false;
     await page.locator('#retry-why').click();
     await page.getByText('Quản lý gán ở trang Khách').waitFor();
     assert.equal(await page.getByText('Quản lý xử lý').count(), 1);
-    assert.equal(await page.locator('#sheet a[href^="/khach.html"], #sheet a[href^="/viec-can-lam.html"]').count(), 0);
+    assert.equal(await page.locator('#bao-cao a[href^="/khach.html"], #bao-cao a[href^="/viec-can-lam.html"]').count(), 0);
     assert.equal(await page.locator('#retry-why').count(), 0);
   }, { query: '?month=2026-10&webchua=1' });
 });
 
-test('Báo cáo tháng: gõ tìm không thay ô đang gõ, chữ tìm không lên địa chỉ; không thấy thì có nút Xem tất cả', async () => {
-  await withPage({}, async page => {
-    const input = await page.locator('#find').elementHandle();
-    await page.locator('#find').pressSequentially('khach gia a');
-    assert.deepEqual(await names(page), ['KHACH GIA A 样本']);
-    assert.equal(await input.evaluate(node => node.isConnected && node === document.activeElement), true, 'thay ô giữa chừng là bộ gõ mất dấu');
-    assert.doesNotMatch(decodeURIComponent(page.url()), /khach gia/i);
-    await page.reload();
-    await page.locator('.fold').first().waitFor();
-    assert.equal(await page.locator('#find').inputValue(), 'khach gia a');
-    await page.locator('#find').fill('giau3000001');
-    assert.deepEqual((await lines(book(page, 'KHACH GIA C'))).map(line => line[1]), ['GIAU3000001'], 'thấy một phần chuyến thì không có dòng Cộng');
-    await page.locator('#find').fill('khong co');
-    assert.match(await page.locator('.empty').innerText(), /Không có chuyến nào khớp/);
-    await page.locator('#clear').click();
-    assert.equal((await names(page)).length, 4);
-    assert.equal(await page.locator('#find').inputValue(), '');
+test('Đối chiếu chuyến: danh sách lệch hiện trước, lý do về sau thì điền vào', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await withPage({ gate }, async page => {
+    assert.equal(await page.getByText('Đang xem vì sao…').count(), 3);
+    release();
+    await page.getByText('Mở Việc cần làm').waitFor();
+    assert.equal(await page.getByText('Đang xem vì sao…').count(), 0);
   });
 });
 
-test('Báo cáo tháng: đổi tháng; phản hồi về muộn của tháng cũ không đè tháng mới', async () => {
+test('Đối chiếu chuyến: đổi tháng; phản hồi về muộn của tháng cũ không đè tháng mới', async () => {
   let release;
   const slow = new Promise(resolve => { release = resolve; });
   await withPage({ hold: { '2026-09': slow } }, async (page, state) => {
-    await fold(page, 'KHACH GIA A').click();
     await page.locator('#month-older').click();
     await page.locator('#month-pick').selectOption('2026-08');
-    await page.getByText('01/08', { exact: true }).waitFor();
-    assert.equal(await page.locator('.fold[aria-expanded="false"]').count(), 0, 'sang tháng khác thì khách thu lẻ mở lại');
+    await page.getByText('05/08', { exact: true }).waitFor();
     const late = page.waitForResponse(response => response.url().includes('month=2026-09'));
     release();
     await late;
     await page.locator('#refresh-data').click();
     await page.waitForFunction(() => document.querySelector('#month-pick').value === '2026-08');
-    assert.equal(await page.getByText('01/09', { exact: true }).count(), 0);
-    assert.match(page.url(), /month=2026-08/);
+    assert.equal(await page.getByText('05/09', { exact: true }).count(), 0);
+    assert.match(page.url(), /\?month=2026-08$/);
     assert.ok(state.calls.some(call => call.endsWith('month=2026-09')));
   });
 });
 
-test('Báo cáo tháng: chưa so được, số cũ, đủ chuyến, tháng trống, lỗi tải đều nói rõ', async () => {
+test('Đối chiếu chuyến: khớp hết, chưa so được, số cũ, tháng trống, lỗi tải đều nói rõ', async () => {
   const only = rows => () => ({ customers: [{ name: 'KHACH GIA', owner: null, book_id: 1, charges_vnd: '0', rows }] });
   const enough = only([trip('GIAU1', '2026-10-02', { web: web('2026-10-02', '5') })]);
-  const see = (state, check, query) => withPage(state, check, query ? { query } : {});
-  await see({ report: enough }, async page => assert.deepEqual(await page.locator('#chips > *').allTextContents(), ['Tất cả chuyến1', 'Web đủ chuyến']));
-  await see({ report: () => ({ ...enough(), state: 'none' }) }, async page => {
-    assert.match(await page.locator('#notice').innerText(), /chưa biết web thiếu chuyến nào/);
-    assert.equal(await page.locator('#enough').count(), 0, 'chưa so thì không nói là đủ');
+  const see = (report, check) => withPage({ report }, check);
+  await see(enough, async (page, state) => {
+    assert.deepEqual(await facts(page, 'compare'), ['1 Booking', '1 Web', 'Khớp hết']);
+    assert.deepEqual(await facts(page, 'unpriced'), ['Không còn chuyến nào']);
+    assert.equal(await page.locator('#bao-cao table').count(), 0);
+    assert.equal(missingCalls(state), 0, 'không thiếu chuyến nào thì không đọc lý do');
   });
-  await see({ report: () => ({ ...enough(), state: 'outside' }) }, async page => {
-    assert.match(await page.locator('#notice').innerText(), /không kiểm được chuyến thiếu/);
-    assert.equal(await page.locator('#enough').count(), 0);
+  const blank = only([trip('GIAU1', '2026-10-02', { status: 'chi_web', booking: undefined, web: web('2026-10-02', null) })]);
+  for (const [state, text] of [['none', /chưa biết web thiếu chuyến nào/], ['outside', /không kiểm được chuyến thiếu/]]) await see(() => ({ ...blank(), state }), async page => {
+    assert.match(await page.locator('#compare .note').innerText(), text);
+    assert.equal(await page.locator('#compare .facts, #enough').count(), 0, 'chưa so thì không đưa số, không nói là khớp');
+    assert.deepEqual(await facts(page, 'unpriced'), ['1 chuyến', '1 khách'], 'chuyến chưa có giá không cần booking');
   });
-  await see({ report: () => ({ state: 'stale' }) }, async page => assert.match(await page.locator('#notice').innerText(), /So với booking lúc 10:09 16\/11/));
-  await see({ report: () => ({ customers: [] }) }, async page => {
-    assert.match(await page.locator('.empty').innerText(), /chưa có chuyến nào/);
-    assert.equal(await page.locator('#fold-all').isDisabled(), true);
+  await see(() => ({ state: 'stale' }), async page => {
+    assert.match(await page.locator('#compare .note').first().innerText(), /So với booking lúc 10:09 16\/11/);
+    assert.equal((await facts(page, 'compare')).length, 3, 'số cũ vẫn xem được');
   });
-  await see({ report: enough }, async page => assert.match(await page.locator('.empty').innerText(), /Web đã có đủ chuyến booking/), '?month=2026-10&viec=thieu');
-  await see({ down: true }, async (page, state) => {
-    assert.match(await page.locator('#error').innerText(), /báo cáo tháng/i);
+  await see(() => ({ customers: [] }), async page => assert.deepEqual(await facts(page, 'compare'), ['0 Booking', '0 Web'], 'tháng trống không gọi là khớp'));
+  await withPage({ down: true }, async (page, state) => {
+    assert.match(await page.locator('#error').innerText(), /số đối chiếu/i);
     state.down = false;
     await page.locator('#retry').click();
-    await page.locator('.fold').first().waitFor();
+    await page.locator('#compare .facts').waitFor();
     assert.equal(await page.locator('#error').isHidden(), true);
   });
 });
 
-// Khách nhiều chuyến: tên khách phải còn thấy khi cuộn qua, và thu lại từ giữa chừng thì không bị ném tới khách khác.
-const LONG = month => ({ customers: [{ name: 'KHACH GIA DAI NHAT CUA THANG - SẦU RIÊNG', owner: null, book_id: 5, charges_vnd: '3420000000', rows: Array.from({ length: 90 }, (_, i) =>
-  trip(`GIAU5${String(i).padStart(6, '0')}`, `${month}-${String(1 + i % 28).padStart(2, '0')}`, { web: web(`${month}-${String(1 + i % 28).padStart(2, '0')}`, '38000000') })) }, ...REPORT(month).customers] });
-const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-
-test('Báo cáo tháng: cuộn qua khách nhiều chuyến vẫn thấy tên khách và tiêu đề; thu lại thì dòng của khách đó còn trong khung', async () => {
-  await withPage({ report: LONG }, async page => {
-    const name = fold(page, 'DAI NHAT');
-    await name.evaluate(node => scrollTo(0, scrollY + node.closest('tbody').getBoundingClientRect().top + 1200));
-    const at = () => name.evaluate(node => { const box = node.getBoundingClientRect(), head = document.querySelector('#sheet thead th').getBoundingClientRect(); return { top: box.top, bottom: box.bottom, head: head.bottom, headTop: head.top, view: innerHeight }; });
-    const pinned = await at();
-    assert.ok(Math.abs(pinned.headTop) < 2, `tiêu đề ghim ở mép trên, đang ở ${pinned.headTop}`);
-    assert.ok(pinned.top >= pinned.head - 2 && pinned.bottom < pinned.view / 2, 'tên khách ngay dưới tiêu đề');
-    await name.click();
-    const shut = await at();
-    assert.ok(shut.top >= shut.head - 2 && shut.bottom <= shut.view, `dòng vừa thu nằm trong khung, không khuất sau tiêu đề: ${JSON.stringify(shut)}`);
+test('Đối chiếu chuyến: hai bên cạnh nhau ở máy tính, xếp dọc khi hẹp; không cuộn ngang, vùng bấm đủ rộng', async () => {
+  const tops = page => page.locator('.halves section').evaluateAll(list => list.map(node => Math.round(node.getBoundingClientRect().top)));
+  await withPage({}, async page => {
+    const [left, right] = await tops(page);
+    assert.equal(left, right);
     assert.equal(await overflow(page), 0);
   });
-});
-
-test('Báo cáo tháng: 761–1100px cuộn ngang trong khung, cột Khách đứng yên; điện thoại mỗi chuyến một khối, vùng bấm đủ rộng', async () => {
-  await withPage({ report: LONG }, async page => {
+  for (const width of [360, 390, 900]) await withPage({}, async page => {
+    await page.getByText('Mở Việc cần làm').waitFor();
+    const [left, right] = await tops(page);
+    assert.ok(right > left, 'chuyến lệch đứng trên');
     assert.equal(await overflow(page), 0);
-    const wrap = page.locator('.cn-table-wrap'), left = () => fold(page, 'KHACH GIA A').evaluate(node => Math.round(node.getBoundingClientRect().left));
-    const before = await left();
-    assert.ok(await wrap.evaluate(node => { node.scrollLeft = 9999; return node.scrollLeft; }) > 0, 'bảng rộng hơn khung');
-    assert.equal(await left(), before, 'cuộn sang cột tiền vẫn biết là khách nào');
-  }, { viewport: { width: 900, height: 700 } });
-  for (const width of [360, 390]) await withPage({ report: LONG }, async page => {
-    assert.equal(await overflow(page), 0);
-    const small = await page.locator('#chips button, #fold-all, #find, .fold, .open-book').evaluateAll(list => list.filter(node => node.getBoundingClientRect().height < 40).map(node => node.className));
-    assert.deepEqual(small, []);
-    const cells = await book(page, 'KHACH GIA A').locator('tr').nth(2).evaluate(tr => [...tr.cells].filter(td => td.getClientRects().length && td.textContent).map(td => [['day', 'cont', 'ref', 'price', 'fee', 'sum'].find(key => td.classList.contains(key)), Math.round(td.getBoundingClientRect().right)]));
-    assert.deepEqual(cells.map(([key]) => key), ['day', 'cont', 'ref', 'price', 'fee', 'sum'], 'đủ mọi số của chuyến');
-    assert.ok(cells.every(([, right]) => right <= width));
-    assert.equal(Number.parseFloat(await page.locator('#find').evaluate(node => getComputedStyle(node).fontSize)) >= 16, true, 'dưới 16px iPhone tự phóng to khi gõ');
+    const small = await page.locator('.month-nav button, #refresh-data, .open-book').evaluateAll(list => list.filter(node => node.getBoundingClientRect().height < 40).length);
+    assert.equal(small, 0);
+    assert.ok(await page.locator('.halves .card, .halves .cn-tag, .halves a').evaluateAll(list => list.every(node => node.getBoundingClientRect().right <= innerWidth)));
   }, { viewport: { width, height: 844 } });
 });
