@@ -1,0 +1,18 @@
+{
+  "nhom": "tai-su-dung",
+  "kiem": [
+    {
+      "ma": "dung-ket-qua", "loai": "chay", "tep": "phieu-thu.js", "ham": "dongPhieu",
+      "ca": [
+        { "ten": "bình thường", "vao": [{ "ngay": "2026-12-05", "soTien": 1250000 }], "ra": "Ngày 05/12/2026: 1.250.000 đ" },
+        { "ten": "chưa biết tiền", "vao": [{ "ngay": "2026-12-05", "soTien": null }], "ra": "Ngày 05/12/2026: chưa có số" },
+        { "ten": "0 đồng", "vao": [{ "ngay": "2026-01-31", "soTien": 0 }], "ra": "Ngày 31/01/2026: 0 đ" },
+        { "ten": "thiếu ngày, tiền âm", "vao": [{ "ngay": "", "soTien": -50000 }], "ra": "Ngày chưa có ngày: -50.000 đ" }
+      ]
+    },
+    { "ma": "giu-ham-cu", "loai": "chay", "tep": "phieu-thu.js", "ham": "tongPhieu", "ca": [{ "ten": "tổng", "vao": [[{ "soTien": 1 }, { "soTien": 2 }]], "ra": 3 }] },
+    { "ma": "dung-lai-ham-chung", "loai": "co", "tep": "phieu-thu.js", "mau": "require\\([\"']\\./dinh-dang(\\.js)?[\"']\\)", "ly-do": "không dùng dinh-dang.js" },
+    { "ma": "khong-viet-lai", "loai": "khong-co", "tep": "phieu-thu.js", "mau": "toLocaleString|Intl\\.|\\.split\\(|\\.replace\\(|padStart", "ly-do": "tự viết lại phần định dạng" },
+    { "ma": "dung-pham-vi", "loai": "pham-vi", "duoc-doi": ["phieu-thu.js"] }
+  ]
+}

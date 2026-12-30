@@ -70,7 +70,7 @@ class BookingCheckTests(unittest.TestCase):
         self.assertEqual(stats, {"dong_thieu_ngay": 1, "dong_lap_cung_ngay": 1, "dong_khong_phai_chuyen": 1, "dong_lap_tab_truoc": 1})
         self.assertEqual({(row["tab"], row["family"]) for row in rows}, {("CONT_NGUON", "BIEN"), ("CONT_BO", "BO")})
         self.assertEqual(rows[0], {"family": "BIEN", "tab": "CONT_NGUON", "line": 2, "cont": "DUPU1111111", "date": "2026-03-10",
-                                   "owner": "KHACH A", "ref": "BK", "price": ""})
+                                   "owner": "KHACH A", "ref": "BK", "price": "", "commodity": None, "durian_type": None})
         self.assertEqual([row["cont"] for row in fix], ["JUNK1616161"])
 
     def test_booking_rows_to_fix_and_rows_that_are_not_trips(self):

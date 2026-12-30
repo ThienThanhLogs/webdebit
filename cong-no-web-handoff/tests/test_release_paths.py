@@ -105,8 +105,8 @@ class ReleasePathsTests(unittest.TestCase):
         # 900 → 950 ngày 19/12/2026: gói ở 899, SO-DOI-SOAT-01 thêm hai file giao diện, một quyết định, một spec
         # 950 → 1.000 ngày 24/12/2026: gói ở 949, DEBIT-THONG-TIN-IN-01 và BANG-GIA-07 mỗi việc thêm một file giao diện,
         # một quyết định
-        # 1.000 → 1.050 ngày 29/12/2026: main ở 999, tin "Có gì mới" của bot WeChat (WECHAT-BOT-01) thêm hai module và một file chữ;
-        # cả repo lúc này 1.954 file nên mức mới vẫn bắt được khi lỡ đóng cả repo
+        # 1.000 → 1.050 ngày 30/12/2026: màn Doanh thu (DOANH-THU-01) thêm chín file; tin "Có gì mới" của bot WeChat (WECHAT-BOT-01) thêm hai module
+        # và một file chữ; cả repo lúc này hơn 1.950 file nên mức mới vẫn bắt được khi lỡ đóng cả repo
         self.assertLess(len(self.files), 1050)
 
     def test_deploy_job_archives_exactly_this_list(self):
