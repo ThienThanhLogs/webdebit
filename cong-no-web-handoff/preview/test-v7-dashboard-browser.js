@@ -210,7 +210,7 @@ test('QUYEN-01 + WEB-CHINH-01: người dùng không có link sang Việc cần 
   assert.equal(await page.locator('#missing-list').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'missing-price', 'Esc trả tiêu điểm về viên');
   assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'WeChat']);
+    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Đối chiếu', 'Lịch sử', 'WeChat']);
 }));
 
 test('WEB-CHINH-01: danh sách chưa giá nhiều sổ xếp theo hàng, cuộn dọc, không tràn ngang (25 sổ như hao 25/11)', async () => withDashboard({ role: 'user',
@@ -557,7 +557,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   // MENU-NHAN-NGAN-01: nhãn một dòng, tên đủ ở title; ô tối thiểu 48px; mục đang mở có vạch 3px sát mép trái dải.
   const menu = await page.locator('.app-nav nav a').evaluateAll(links => links.map(a => ({ text: a.innerText.split('\n')[0], title: a.title,
     h: a.getBoundingClientRect().height })));
-  assert.deepEqual(menu.filter(item => item.title).map(item => [item.text, item.title]), [['Nợ tháng', 'Công nợ theo tháng'], ['Báo cáo', 'Báo cáo tháng'], ['Doanh thu', 'Doanh thu cả năm'], ['WeChat', 'Bot WeChat']]);
+  assert.deepEqual(menu.filter(item => item.title).map(item => [item.text, item.title]), [['Nợ tháng', 'Công nợ theo tháng'], ['Đối chiếu', 'Đối chiếu chuyến'], ['Doanh thu', 'Doanh thu cả năm'], ['WeChat', 'Bot WeChat']]);
   assert.ok(menu.every(item => item.h >= 48), JSON.stringify(menu));
   assert.deepEqual(await page.locator('.app-nav nav a.active').evaluate(a => {
     const bar = getComputedStyle(a, '::before');

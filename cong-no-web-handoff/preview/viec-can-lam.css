@@ -100,6 +100,11 @@ svg{flex:none;vertical-align:middle}
 .status-error{margin:0 0 4px;color:#8f1d14;font-weight:600}
 .viec-panel{margin-top:10px}
 .dc-lead{margin:6px 0 8px;color:#3a3936}
+/* BAO-THIEU-PHI-01: hai cột thẳng hàng, không khung, không nền: chỉ là chữ để đọc. */
+.missing-fees{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 20px;margin:4px 0 16px;padding:0;list-style:none;font-size:15px}
+.missing-fees li{display:contents}
+.missing-fees b{color:var(--critical);font-weight:600}
+@media (max-width:760px){.missing-fees{display:block}.missing-fees li{display:grid;margin-bottom:12px}}
 
 
 .page-head .presence:empty{display:none}

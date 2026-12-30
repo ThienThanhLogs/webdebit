@@ -90,7 +90,7 @@ class RevenueTests(unittest.TestCase):
         self.assertEqual(self.cells(data), {(1, "2026-10", "chuoi", "bien"): (1, 0, 10), (1, "2026-10", "sau_dong", "bien"): (1, 0, 20),
                                             (1, "2026-10", "sau", "bien"): (1, 0, 30), (1, "2026-10", "sau_tuoi", "bo"): (1, 0, 40),
                                             (1, "2026-11", "khac", "bien"): (1, 0, 7)})
-        self.assertEqual((data["books"], data["checked_at"]), ({"1": "KHACH A"}, NOW.isoformat(timespec="seconds")))
+        self.assertEqual((data["books"], data["checked_at"]), ({"1": "KHACH A"}, NOW.isoformat(timespec="milliseconds")))
 
     def test_without_booking_the_book_decides_and_durian_kind_is_not_guessed(self):
         books = [book(1, "KHACH A", {"2026-10": 5}, [trip(1, "AAAU1000001", "2026-10-01", "5")], commodity="Sầu riêng", mode="BO"),

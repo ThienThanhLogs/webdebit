@@ -189,7 +189,8 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
     `v7-<…>.tar.age`, `v7-hourly-<…>.tar.age`, `v7-config-<…>.tar.age`. Diễn tập: bốn unit đầu và bản giờ đạt trong 13 giây,
     bản giờ niêm trong máy diễn tập giải mã và `verify` được trên PC.
 28. Bật máy ghi tiền cuối cùng: cờ `WEBDEBIT_AUTO_SHEET` của API (drop-in `auto-sheet.conf` đã chép ở bước 20), rồi
-    `v7-reconcile-auto.timer` (so sổ web với booking, không ghi; chạy tay một lượt). **Đạt khi** journal của lượt có `"ok": true`
+    `v7-reconcile-auto.timer` (so sổ web với booking, không ghi; chạy tay một lượt), `v7-doanh-thu-tinh-lai.path` và file tín hiệu của nút tính lại Doanh thu
+    ([runbook](v7-deploy-runbook.md#nút-tính-lại-ở-trang-doanh-thu--cài-unit-path-doanh-thu-01-mục-7)). **Đạt khi** journal của lượt có `"ok": true`
     và tổng khách vẫn khớp.
 29. Bật máy canh `v7-watchdog.timer`. **Đạt khi** `journalctl -u v7-watchdog.service -n 1 -o cat` ra `"ok": true` và mọi check
     trên healthchecks.io xanh. Diễn tập chạy `--dry-run` không mạng: máy canh chạy hết, báo đúng các phần chưa bật.

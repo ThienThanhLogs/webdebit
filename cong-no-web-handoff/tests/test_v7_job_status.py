@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +117,37 @@ class JobStatusTest(unittest.TestCase):
         self.assertEqual(self.check(NIGHT), ["Máy chủ hao: Việc hermes-web (container hermes-web): container không chạy."])
         self.write("hao", NIGHT - 3600, docker=[{"name": "/hermes-web", "running": True}])
         self.assertEqual(self.check(NIGHT), ["Bước báo container trên hao (webdebit-job-report-local) dừng từ 21:00 ngày 09/12."])
+
+    def docker_row(self, running, **over):
+        """Dòng của một container trên tab; `running` là None khi máy không còn container đó."""
+        docker = [] if running is None else [{"name": "/zalo-web", "running": running, "started_at": "2026-12-09T01:00:00Z", "restarts": 0}]
+        self.write("hao", NOON - 60, docker=docker)
+        jobs = [job("zalo-web", machine="hao", kind="docker", ref="zalo-web", alert="khong", **over)]
+        row = status.machines(NOON, folder=self.root, jobs=jobs, units={})[0]["jobs"][0]
+        return row["state"], row["tone"], row["text"]
+
+    def test_container_off_on_purpose_is_grey_with_its_reason(self):
+        for running in (False, None):
+            for wanted in ("off", "paused"):
+                with self.subTest(running=running, wanted=wanted):
+                    self.assertEqual(self.docker_row(running, status=wanted, reason="kênh bot thay"), ("off", "off", "kênh bot thay"))
+
+    def test_container_running_against_the_list_needs_a_look(self):
+        self.assertEqual(self.docker_row(True, status="off", reason="kênh bot thay"), ("unexpected", "bad", "Đang chạy dù danh sách ghi off"))
+
+    def test_container_that_should_run_still_reports_when_down(self):
+        self.assertEqual(self.docker_row(False), ("stopped", "bad", "Container không chạy"))
+        self.assertEqual(self.docker_row(None), ("missing", "bad", "Không thấy container"))
+        self.assertEqual(self.docker_row(True)[:2], ("running", "ok"))
+
+    def test_real_socket_job_asks_systemd_for_the_real_unit(self):
+        jobs = [item for item in status.load_jobs() if item["id"] == "hermes-so"]
+        unit = {"Id": "v7-hermes-so.socket", "ActiveState": "active", "Result": "success"}
+        with mock.patch.object(status.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="\n".join(f"{key}={value}" for key, value in unit.items()) + "\n")
+            row = status.machines(NOON, folder=self.root, jobs=jobs)[0]["jobs"][0]
+        self.assertEqual(run.call_args.args[0][3:], ["v7-hermes-so.socket"])
+        self.assertEqual((row["tone"], row["text"]), ("ok", "Đang chạy"))
 
     def test_bad_files_are_dropped(self):
         cases = {"sai khuôn": {"format": 2}, "tên lệch": {"machine": "anhhao"}, "giờ tương lai": {"at": iso(NOON + 3600)},

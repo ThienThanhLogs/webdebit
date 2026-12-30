@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+> Bố cục đã thay từ 30/12/2026 bằng [`DOI-CHIEU-01`](doi-chieu-01.md). Giữ lại để tra.
+
 ## Quyết định
 
 Báo cáo tháng chỉ còn hai việc: xem web có thiếu chuyến nào của booking không, và tháng này có khách nào, chuyến nào, giá bao nhiêu. Trang là **một tờ**: mỗi dòng một chuyến, gom theo khách, đọc từ trên xuống như Excel. Vẫn chỉ xem.

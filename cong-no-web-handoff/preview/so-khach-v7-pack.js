@@ -1325,7 +1325,7 @@ globalThis.AppNav = (() => {
     ['theo-thang', '/cong-no-theo-thang.html', 'Nợ tháng', '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>', 'Công nợ theo tháng'],
     ['so-khach', '/so-khach-v7-live.html', 'Sổ khách', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M5 17a3 3 0 0 1 3-3h11"></path>'],
     ['bang-thu', '/bang-thu.html', 'Bảng thu', '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6.5 9.5v.01M17.5 14.5v.01"></path>'],
-    ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Báo cáo tháng'],
+    ['bao-cao-thang', '/bao-cao-thang.html', 'Đối chiếu', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Đối chiếu chuyến'],
     ...(isAdmin() ? [['doanh-thu', '/doanh-thu.html', 'Doanh thu', '<path d="M4 20h16"></path><path d="M7 17v-5M12 17V6M17 17v-8"></path>', 'Doanh thu cả năm']] : []),   // DOANH-THU-01
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
@@ -4196,7 +4196,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
 })();
 ;
-/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan.
+/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan; trang Doanh thu dùng cùng cách hỏi
+   để tính lại số, với đường API (`path`), chữ (`view`) riêng, và bấm lúc đang chạy vẫn gửi (`again`).
    Chỉ hỏi/gửi yêu cầu; server không trả số tiền ở đây. Server chưa bật tính năng thì trang giữ chữ cũ. */
 (function (root, factory) {
   const api = factory();
@@ -4217,13 +4218,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     return { text: `Sheet lúc ${at} · tự tải mỗi 60 giây` };
   }
 
-  function create({ node, button, onDone = () => {}, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
+  function create({ node, button, onDone = () => {}, path = '/api/v7/sheet/refresh', view: describe = label, again = false, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
     let status = null;
     let timer = null;
+    let posts = 0;   // câu trả lời của lượt hỏi gửi trước lần bấm thì đã cũ, không được nói 'xong' thay lần bấm đó
     let doneAt = null;   // giờ bản chụp của lượt bấm tay vừa xong: báo "vừa lấy" tới khi có bản khác
 
     function paint() {
-      const view = label(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
+      const view = describe(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
       if (!view || !node) return;
       node.replaceChildren();
       if (view.busy) {
@@ -4240,7 +4242,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 
     async function call(method) {
       try {
-        const response = await fetcher('/api/v7/sheet/refresh', method === 'POST'
+        const response = await fetcher(path, method === 'POST'
           ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' }
           : { cache: 'no-store' });
         return response.ok ? await response.json() : null;
@@ -4259,12 +4261,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       paint();
     }
 
-    async function load() { await apply(await call('GET')); }
+    async function load() {
+      const seen = posts, next = await call('GET');
+      if (posts === seen) await apply(next);
+    }
 
     // Bấm tay: gửi yêu cầu, rồi hỏi lại 2 giây một lần tới khi xong.
     async function trigger() {
-      if (status?.state === 'running') { paint(); return; }
+      if (status?.state === 'running' && !again) { paint(); return; }
+      posts += 1;
       const next = await call('POST');
+      posts += 1;
       if (!next && status && status.state !== 'unavailable') status = { ...status, state: 'failed' };
       await apply(next);
     }

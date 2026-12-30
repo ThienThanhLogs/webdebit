@@ -1,0 +1,81 @@
+{
+ "the": "luat-neu-lenh",
+ "ten": "Sổ vừa đổi thì việc vừa bấm không gửi, câu báo chỉ nói \"Lệnh vừa bấm chưa ghi\" (đúng HANG-DOI-GIU-SO-01 (4), yếu hơn I2)",
+ "mong": [
+  {
+   "loai": "NEU-LENH",
+   "o": "16:ngay",
+   "so": "2026-08-21"
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "15:gia",
+    "viec": [
+     {
+      "so": "41040000",
+      "o": "15:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "nguoi-khac",
+      "o": "13:gia",
+      "so": "61050000"
+     }
+    ]
+   },
+   {
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-21",
+    "tra": "chuyen"
+   }
+  ]
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "the": "v416",
+ "ten": "Hộp hỏi xóa phụ phí giành con trỏ, giá gõ kế tiếp rơi vào hộp; trả lời hộp bằng Esc rồi bấm Thử lại: giá vẫn là mất, không phải người gõ tự bỏ",
+ "mong": [
+  {
+   "loai": "MAT-IM",
+   "o": "12:gia",
+   "so": "41020000"
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "14:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "xoa",
+    "o": "11:phi"
+   },
+   {
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41020000",
+      "o": "12:gia",
+      "phim": null
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "mat-truoc",
+    "thu": 0
+   }
+  ]
+ }
+}
