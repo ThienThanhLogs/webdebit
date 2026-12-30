@@ -2,6 +2,7 @@
 //   the    số thẻ Theo dõi việc; "luat-…" là chỗ luật hiện hành yếu hơn bất biến, không phải lỗi; null là việc web đang làm đúng
 //   ten    một câu, theo lời người gõ
 //   mong   đúng các lỗi { loai, o, so } mà chuỗi này PHẢI ra hôm nay; sửa xong lỗi thì để []
+//   daSua  lỗi của ca đã hết trên web từ khi nào, theo việc nào. Ca ở lại để lỗi quay về là đỏ
 //   chuoi  chuỗi tự đủ để phát lại
 //   nguon  lượt CI đã tìm ra lỗi, nếu có; banGoc là chuỗi đầy đủ của lượt đó trước khi rút gọn, phải ra đúng `mong` như `chuoi`.
 //          Chuỗi đầy đủ gặp thêm lỗi của thẻ khác thì khai hết ở mongGoc, vẫn so đúng từng lỗi: mongGoc = `mong` + các lỗi thêm đó

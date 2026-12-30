@@ -1,25 +1,15 @@
 {
  "the": "v445",
  "ten": "Bấm Hoàn tác chuyển tháng rồi dán giá lúc một giá đang ghi mà sổ vừa đổi: Hoàn tác bị bỏ, câu của lượt dán đè lên nên màn không hề nói",
+ "daSua": "30/12/2026, NHAP-LIEU-01 chặng 1 đợt B",
  "nguon": {
   "ci": "Nhập liệu đêm, run 52563970568, job 162638245394",
   "nhanh": "31c7ef7b0b69bb956837dd55a2efaba8645e7f1d",
   "banMa": "5ed06b3ccc91443cdbe7b5e69e4f6d9201d7f1e7",
   "hat": 6024
  },
- "mong": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "16:ngay",
-   "so": "2026-09-20"
-  }
- ],
+ "mong": [],
  "mongGoc": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "16:ngay",
-   "so": "2026-09-20"
-  },
   {
    "loai": "SAI-O",
    "o": "14:phi",
