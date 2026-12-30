@@ -29,11 +29,12 @@ class Db:
 
     def run(self, function, payload, actor):
         if function == "list_customers":
-            return {"customers": [{"id": 1, "name": "FAKE BOOK A", "transport_mode": "CANG"}, {"id": 2, "name": "FAKE BOOK B"}]}
+            return {"customers": [{"id": 1, "name": "FAKE BOOK A", "transport_mode": "CANG", "commodity": "Chuối"}, {"id": 2, "name": "FAKE BOOK B"}]}
         if function == "get_ledger":
             return {"customer_id": payload["customer_id"], "legacy_rows": [], "trips": [
                 {"id": 3, "status": "confirmed", "container": f"FAKU000000{payload['customer_id']}", "event_date": "2026-11-03",
-                 "month": "2026-11-01", "unit_price_vnd": None, "other_fee_vnd": None}]}
+                 "month": "2026-11-01", "unit_price_vnd": None, "other_fee_vnd": None}],
+                "months": [{"month": "2026-11-01", "charges_vnd": "7"}]}
         self.writes.append((function, payload, actor))
         raise AssertionError("lượt so booking không được ghi DB")
 
@@ -67,7 +68,21 @@ class HourlyEntryTests(unittest.TestCase):
         self.assertEqual((code, printed["mode"], printed["ok"], db.writes, seen["output"]), (0, "booking-only", True, [], output))
         self.assertEqual([(b["id"], b["transport_mode"], [t["container"] for t in b["trips"]]) for b in seen["books"]],
                          [(1, "CANG", ["FAKU0000001"]), (2, None, ["FAKU0000002"])])
+        self.assertEqual(seen["books"][0]["money"], {"lines": {"trip:3": {"amount": 0, "unpriced": True}}, "charges": {"2026-11": 7}},
+                         "tiền cho Doanh thu (DOANH-THU-01) lấy từ cùng lượt đọc sổ")
+        self.assertEqual([b["commodity"] for b in seen["books"]], ["Chuối", None])
         self.assertNotIn("FAKE BOOK", json.dumps(printed))
+
+    def test_a_book_without_charges_does_not_stop_the_booking_check(self):
+        class Broken(Db):
+            def run(self, function, payload, actor):
+                data = super().run(function, payload, actor)
+                if payload.get("customer_id") == 2:
+                    del data["months"][0]["charges_vnd"]
+                return data
+        code, printed, seen = self.run_job(Broken(), {"WEBDEBIT_BOOKING_CHECK": "on"})
+        self.assertEqual((code, printed["ok"], len(seen["books"])), (0, True, 2))
+        self.assertEqual([book["money"].get("error") for book in seen["books"]], [None, "KeyError"])
 
     def test_switched_off_reads_nothing(self):
         code, printed, seen = self.run_job(Db(), {"WEBDEBIT_BOOKING_CHECK": "off"})

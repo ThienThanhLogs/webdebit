@@ -47,6 +47,7 @@ const KINDS = {
 const THEM_TRANG_THAI = {
   'bot-zalo': ['2-mo-nhom', '4-nhom-zalo'],
   'dashboard-v7': ['2-mo-het', '3-loc-chong'],
+  'doanh-thu': ['2-mo-hang', '3-khach'],
   'hoi-dap': ['2-man-bang', '3-man-tong-hop', '4-man-so-sanh', '8-chon-khach'],
   'lich-su-ghi-so': ['2-loc-mot-nguoi'],
   'loai-phu-phi': ['2-them-loai'],

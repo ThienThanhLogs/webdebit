@@ -24,6 +24,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import v7_json_file as json_file
+import v7_revenue_report as revenue
 import v7_trip_source_match as match
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -123,7 +124,8 @@ def snapshot_sources(sea: dict[str, Any], road: dict[str, Any]) -> tuple[list[di
             same.add((cont, day))
             seen[cont].append((when, tab))
             rows.append({"family": family, "tab": tab, "line": item.get("source_row"), "cont": cont, "date": day,
-                         "owner": str(item.get(owner) or ""), "ref": str(item.get(ref) or ""), "price": ""})
+                         "owner": str(item.get(owner) or ""), "ref": str(item.get(ref) or ""), "price": "",
+                         "commodity": item.get("commodity"), "durian_type": item.get("durian_type")})
     fix.sort(key=lambda row: (row["family"] != "BIEN", row["tab"], int(str(row["line"])) if str(row["line"]).isdigit() else 0))
     return rows, stats, fix
 
@@ -230,6 +232,12 @@ def evaluate_web_report(books: list[dict[str, Any]], sea_path: Path, road_path: 
                         window: dict[str, str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Như `evaluate_web`, kèm báo cáo tháng sổ web ↔ booking từ cùng một lần ghép (`month_report`). Báo cáo tháng đọc báo cáo này
     khi đã thôi dùng Sheet sổ nợ (WEB-CHINH-01; R2 của specs/go-ma-theo-sheet-so-no.md)."""
+    return _evaluate(books, sea_path, road_path, now, window)[:2]
+
+
+def _evaluate(books: list[dict[str, Any]], sea_path: Path, road_path: Path, now: dt.datetime,
+              window: dict[str, str] | None = None) -> tuple[dict[str, Any], dict[str, Any], tuple[list[dict], list[dict], dict[int, int]]]:
+    """Hai kết quả của `evaluate_web_report`, kèm dòng sổ, chuyến booking và kết quả ghép cho Doanh thu (`write_revenue`)."""
     window = window or WINDOW
     sea, road = read_snapshot(sea_path, "SEA", now), read_snapshot(road_path, "ROAD", now)
     source, stats, fix = snapshot_sources(sea, road)
@@ -253,7 +261,7 @@ def evaluate_web_report(books: list[dict[str, Any]], sea_path: Path, road_path: 
         "dup_groups": dup_counts.get("nhom_trung", 0), "hidden": dict(hidden),
         "rows": rows, "booking_fix": fix,
     }
-    return result, month_report(sheet, source, s_pair, found, now, window)
+    return result, month_report(sheet, source, s_pair, found, now, window), (sheet, source, s_pair)
 
 
 def book_ids(rows: list[dict[str, Any]], books: list[dict[str, Any]]) -> None:
@@ -280,7 +288,7 @@ def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, ro
     giữ nguyên báo cáo cũ."""
     now, started = now or now_vn(), time.monotonic()
     try:
-        result, report = evaluate_web_report(books, sea_path, road_path, now)
+        result, report, pairs = _evaluate(books, sea_path, road_path, now)
         json_file.write(result, output)
         json_file.write(report, web_report_path(output))
     except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
@@ -290,7 +298,21 @@ def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, ro
             record_failure(output, code, now)
         return {"error": code, "seconds": round(time.monotonic() - started)}
     return {"counts": result["counts"], "booking": result["booking"], "web_rows": result["web"]["rows"],
-            "paired": result["web"]["paired"], "seconds": round(time.monotonic() - started)}
+            "paired": result["web"]["paired"], "revenue": write_revenue(books, pairs, output, now), "seconds": round(time.monotonic() - started)}
+
+
+def write_revenue(books: list[dict[str, Any]], pairs: tuple[list[dict], list[dict], dict[int, int]], output: Path, now: dt.datetime) -> dict[str, Any]:
+    """Doanh thu cả năm (DOANH-THU-01), cạnh `booking-web.json`. Hỏng ở đây không làm hỏng phép so booking: giữ file cũ, trang Doanh thu tự báo
+    số cũ theo giờ trong file."""
+    try:
+        if code := next((book["money"]["error"] for book in books if "error" in book["money"]), None):
+            raise CheckError(code)   # thiếu tiền của một sổ thì không ghi tổng thiếu
+        data = revenue.build(books, *pairs, now)
+        json_file.write(data, output.with_name(revenue.FILE))
+    except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
+        print(f"V7 doanh thu: không tính được ({failure_code(exc)})", file=sys.stderr, flush=True)
+        return {"error": failure_code(exc)}
+    return {"rows": len(data["rows"])}
 
 
 def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], found: list, now: dt.datetime,

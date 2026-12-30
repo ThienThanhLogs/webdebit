@@ -37,6 +37,7 @@ import v7_nhat_ky
 import v7_noi_wechat
 import v7_presence
 import v7_ps_audit
+import v7_revenue
 import v7_role
 import v7_theo_doi
 import v7_theo_doi_tep
@@ -296,6 +297,8 @@ GET_HANDLERS: dict[str, GetRoute] = {
     # BAO-CAO-THANG-02: chuyến booking có mà web chưa có, kèm lý do máy giữ; trang chỉ gọi khi người dùng mở danh sách.
     "/api/v7/report/month/missing": lambda parts, runner, actor: (
         200, v7_month_missing.handle_get(parts.query, runner, v7_api_state.READS, actor)),
+    # DOANH-THU-01: doanh thu và số cont cả năm, file của lượt so booking mỗi giờ; chỉ quản lý (ADMIN_API_PREFIXES).
+    "/api/v7/revenue": lambda parts, runner, actor: (200, v7_revenue.handle_get(parts.query)),
     **dict.fromkeys(MACHINE_READS, _machine_read),
     "/api/v7/debit-note/config": _debit_note_config,
     "/api/v7/company-info": _company_info,
