@@ -1,6 +1,8 @@
 @AGENTS.md
+<!-- aef:context --> Khi làm nhập liệu Sổ khách hoặc PR 1227, đọc ai-framework/projects/webdebit/CONTEXT.md (bản cài máy này ở D:/ai-engineering-framework/projects/webdebit/CONTEXT.md) trước khi đề xuất lộ trình. Đây là đầu mối nguồn, không thay quy tắc dự án.
+<!-- aef:quota --> Ngoại lệ duy nhất cho lệnh cấm phân việc bên dưới là bàn giao tuần tự Claude ↔ Codex qua D:/ai-engineering-framework/tools/relay.js khi đã dùng ≥95% hạn mức hoặc xác nhận hết lượt. Giữ Grill, phạm vi đã duyệt, một bên ghi, kiểm tiền và review độc lập. Không gửi dữ liệu thật, không tự ghi tiền hay deploy.
 
-Làm trực tiếp việc được giao, không tự phân việc cho agent khác. Chỉ mở skill ở bước đang làm. Khi mở phiên thấy việc rơi giữa chừng, báo người dùng và chờ giao lại.
+Làm trực tiếp việc được giao, không tự phân việc cho agent khác. Chỉ mở skill ở bước đang làm. Báo việc rơi giữa chừng và chờ giao lại. Trong mọi lượt hỏi, kể cả xác nhận việc nhỏ, dùng ngôn ngữ người dùng và để thông báo đó sau phần hỏi đáp. Mỗi lượt chỉ gửi một câu hỏi về một ý, không ghép cả câu hỏi lẫn câu trả lời của các bên vào cùng một lượt.
 
 | Khi nào | Skill trong `.claude/skills/` |
 | --- | --- |

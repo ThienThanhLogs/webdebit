@@ -1,0 +1,65 @@
+/* Doanh thu cả năm (DOANH-THU-01): thanh đầu, dòng tóm tắt, một bảng hàng × 12 tháng. Bảng, ô tiền lấy từ cong-no-thanh-phan.css. */
+html:has(body.dt),body.dt{background:var(--head)}
+.dt [hidden]{display:none!important}
+.dt .page.app-page{padding:20px 28px 32px}
+.dt .page.app-page>.page-head.topbar{margin:-20px -28px 16px;gap:16px}
+.dt .year{display:flex;align-items:center;gap:4px}
+.dt .year b{min-width:52px;text-align:center;font-size:16px}
+.dt .btn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);font-weight:600;cursor:pointer}
+.dt .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;padding:0;color:var(--accent-ink);font-size:18px}
+.dt .icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.dt .btn:disabled{opacity:.35;cursor:default}
+.dt .clock{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
+.dt .seg{display:inline-flex;overflow:hidden;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface)}
+.dt .seg button{min-height:40px;padding:0 14px;border:0;background:transparent;color:var(--ink-2);font-weight:600;white-space:nowrap;cursor:pointer}
+.dt .seg button+button{border-left:1px solid var(--control-line)}
+.dt .seg button:hover{background:var(--control-hover)}
+.dt .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink)}
+.dt :is(.seg button,.fold):focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+
+.dt #error,.dt .note{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:10px 14px;border-radius:var(--radius);font-weight:600}
+.dt #error,.dt .note.is-critical{background:var(--critical-soft);color:var(--critical)}
+.dt .note.is-warning{background:var(--warning-soft);color:var(--warning)}
+.dt :is(.loading,.empty){color:var(--ink-3)}
+
+.dt .sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:12px}
+.dt .kv{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.dt :is(.kv span,.unit){color:var(--ink-2);font-size:14px}
+.dt .kv b{font-size:18px;font-variant-numeric:tabular-nums}
+.dt .kv b.big{font-size:22px}
+.dt .unit{margin-left:auto}
+
+.dt .card{padding:0}
+.dt .cn-table{min-width:1040px;table-layout:fixed}
+.dt .cn-table :is(th,td){height:37px;padding:0 9px}
+.dt .c-name{width:206px}.dt .c-year{width:84px}.dt .c-share{width:58px}
+.dt .cn-table .nm{font-weight:600}
+.dt .nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt .fold{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-block:-2px;padding:0;border:0;background:none;color:inherit;font-weight:600;text-align:left;cursor:pointer;scroll-margin:44px 0 84px}
+.dt .fold:hover{color:var(--accent-ink)}
+.dt .caret{flex:none;width:0;height:0;border:5px solid transparent;border-left-color:var(--ink-3);border-right-width:0}
+.dt .fold[aria-expanded="true"] .caret{transform:rotate(90deg)}
+.dt .flat{padding-left:13px}
+.dt .cn-table .sub>*{background:var(--zebra)}
+.dt .cn-table .sub .nm{padding-left:28px;color:var(--ink-2);font-weight:400}
+.dt .cn-table .loose .nm{color:var(--ink-2);font-weight:400}
+.dt .cn-table .h1{background:var(--heat-1)}.dt .cn-table .h2{background:var(--heat-2)}.dt .cn-table .h3{background:var(--heat-3)}
+.dt .cn-table .yr{border-left:1px solid var(--line);font-weight:700}
+.dt .cn-table .late{background:var(--warning-soft)}
+.dt .cn-table th.late{color:var(--warning);line-height:1.1}
+.dt .cn-table small{display:block;margin-left:-9px;font-size:13px;line-height:1.1;white-space:nowrap}
+.dt .cn-table td small{color:var(--warning)}
+/* Hai dòng cuối ghim ở mép dưới: Tổng đứng trên dòng Cont chưa có giá (cao 37px, .is-pin-foot lùi 1px). */
+.dt .cn-table.is-pin-foot tfoot tr:first-child>*{bottom:36px}
+.dt .cn-table.is-pin-foot tfoot .late{background:var(--warning-soft)}
+.dt .cn-table tr.lack>*{border-top:1px solid var(--line-soft);background:var(--surface);color:var(--ink-2);font-weight:400}
+.dt .cn-table tr.lack .hot{background:var(--warning-soft);color:var(--warning);font-weight:600}
+
+@media (max-width:760px){
+  .dt .page.app-page{padding:12px 12px 24px}
+  .dt .page.app-page>.page-head.topbar{margin:-12px -12px 12px;gap:8px}
+  .dt .c-name{width:136px}
+  .dt .unit{margin-left:0}
+  .dt .nm span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+  .dt .cn-table .yr{border-right:1px solid var(--line);border-left:0}
+}

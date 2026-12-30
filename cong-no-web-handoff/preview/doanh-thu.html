@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Doanh thu và số cont cả năm theo loại hàng, đường và khách, từng tháng. Chỉ xem.">
+  <title>Công nợ HTH · Doanh thu</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="cong-no-thanh-phan.css">
+  <link rel="stylesheet" href="doanh-thu.css">
+  <link rel="stylesheet" href="app-nav.css">
+  <link rel="stylesheet" href="ban-moi.css">
+</head>
+<body class="dt">
+  <aside class="app-nav" data-active="doanh-thu"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Doanh thu</h1>
+      <div class="year" id="year"></div>
+      <div class="seg" id="metric" role="group" aria-label="Số đang xem"><button type="button" data-metric="tien" aria-pressed="true">Doanh thu</button><button type="button" data-metric="cont" aria-pressed="false">Số cont</button></div>
+      <div class="live-controls"><time class="clock" id="as-of"></time><button id="refresh-data" class="btn icon-btn" type="button" aria-label="Làm mới số liệu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+    <div id="doanh-thu"><p class="loading">Đang tải doanh thu…</p></div>
+  </main>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-thanh-phan.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="ban-moi.js"></script>
+  <script src="dashboard-v7-model.js"></script>
+  <script src="doanh-thu-model.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="data-tip.js"></script>
+  <script src="doanh-thu-ui.js"></script>
+</body>
+</html>

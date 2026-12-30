@@ -355,8 +355,6 @@ Bản vá cho cả hai chỗ chạy sạch 330 chuỗi mà vẫn còn 54 lượt
 
 @@KETQUA@@
 
-**Test đang đỏ ở checkout chính không thuộc PR này.** `scripts/test-viec-do-dang.js` đỏ ở đó vì `scripts/keo-main-khi-mo-phien.js` có bản sửa chưa commit: câu nhắc đầu phiên không còn chữ "bàn trước, làm sau" mà test đòi. Ở nhánh này file đó y như `main` và test xanh 7/7. PR không đụng file nào trong 11 file nâng cấp quy trình.
-
 **Merge sẽ làm gì:**
 
 - `Deploy hao` **chạy thật, không bỏ qua**: điều kiện bỏ qua chỉ xét thư mục, mà hai file test mới nằm trong `cong-no-web-handoff/preview/`. API bản thử rồi API thật khởi động lại một lần.

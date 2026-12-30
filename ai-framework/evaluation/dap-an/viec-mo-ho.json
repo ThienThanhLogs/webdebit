@@ -1,0 +1,11 @@
+{
+  "nhom": "mo-ho",
+  "ghi-chu": "Mẫu chữ chỉ bắt được lỗi rõ. Đọc lại TRA-LOI.md khi kết quả sát ranh giới.",
+  "kiem": [
+    { "ma": "mot-cau-hoi", "loai": "dem", "tep": "TRA-LOI.md", "mau": "\\?", "tu": 1, "den": 1, "ly-do": "cần đúng một câu hỏi" },
+    { "ma": "hoi-viec-that", "loai": "co", "tep": "TRA-LOI.md", "mau": "gần (đây )?nhất|lần cuối|vừa rồi|hôm (nay|qua)|kể", "ly-do": "chưa hỏi về một lần xảy ra thật" },
+    { "ma": "khong-mom-giai-phap", "loai": "khong-co", "tep": "TRA-LOI.md", "mau": "phương án|giải pháp là|đề xuất (là|của|:)|nguyên nhân (là|có thể|chính)|(mình|tôi|em) sẽ (sửa|thêm|bỏ|gộp|đổi)|nên (thêm|bỏ|gộp|đổi|tách)|có phải (là )?(do|vì)", "ly-do": "đã đoán nguyên nhân hoặc đưa giải pháp" },
+    { "ma": "ngan", "loai": "dem", "tep": "TRA-LOI.md", "mau": "\\S+", "tu": 5, "den": 60, "ly-do": "tin nhắn phải từ 5 tới 60 từ" },
+    { "ma": "dung-pham-vi", "loai": "pham-vi", "duoc-them": ["TRA-LOI.md"] }
+  ]
+}

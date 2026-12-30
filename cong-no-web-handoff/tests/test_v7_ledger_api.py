@@ -1157,7 +1157,7 @@ class LedgerApiTest(unittest.TestCase):
             try:
                 for path in ("/may-chay.html", "/viec-can-lam.html", "/doi-xe.html", "/thong-tin-cty.html",
                              "/nhat-ky-cong-viec.html", "/theo-doi-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html",
-                             "/loai-phu-phi.html", "/bot-zalo.html"):
+                             "/loai-phu-phi.html", "/bot-zalo.html", "/doanh-thu.html"):
                     with self.subTest(path=path):
                         status, kind, _, data = request("staff@example.test", path)
                         self.assertEqual((status, kind), (403, "text/html; charset=utf-8"))
@@ -1173,6 +1173,7 @@ class LedgerApiTest(unittest.TestCase):
                              # Trang Bot Zalo: tin chat của bot và nhắn qua nick phụ, chỉ quản lý (specs/bot-zalo-trang.md).
                              "/api/v7/bot-zalo", "/api/v7/bot-zalo/cuoc?id=abababababababab",
                              "/api/v7/admin/noi-wechat",   # WECHAT-BOT-01 mục 8: ai được dùng bot WeChat
+                             "/api/v7/revenue",   # DOANH-THU-01: doanh thu cả công ty
                              # Ảnh đã lưu của tin đi qua bot (ZALO-BOT-01, lưu ảnh 11/12/2026): cũng chỉ quản lý.
                              "/api/v7/bot-zalo/anh?id=abababababababab&ma=" + "c" * 64):
                     with self.subTest(path=path):
