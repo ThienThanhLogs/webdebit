@@ -114,5 +114,6 @@ def build(books: list[dict[str, Any]], sheet: list[dict[str, Any]], source: list
             for (customer, month, goods, route), (conts, unpriced, amount) in cells.items() if conts or amount]
     rows.sort(key=lambda row: (row["month"], row["customer_id"], row["goods"] or "~", row["route"] or "~"))
     used = {row["customer_id"] for row in rows}
-    return {"version": VERSION, "checked_at": now.isoformat(timespec="seconds"),
+    return {"version": VERSION, "checked_at": now.isoformat(timespec="milliseconds"),   # so với giờ bấm ↻ (v7_revenue_refresh)
+           
             "books": {str(book["id"]): str(book.get("name") or "") for book in books if book["id"] in used}, "rows": rows}

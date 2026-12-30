@@ -1,4 +1,5 @@
 """GET /api/v7/revenue?year=YYYY (DOANH-THU-01, specs/doanh-thu-ca-nam.md): doanh thu và số cont cả năm. Chỉ quản lý, chỉ đọc.
+GET, POST /api/v7/revenue/refresh: tình trạng và yêu cầu tính lại ngay (`v7_revenue_refresh`).
 
 Số nằm trong `doanh-thu.json` do lượt so sổ web với booking ghi mỗi giờ (`tools/v7_revenue_report.py`); ở đây chỉ lọc theo năm và nói số
 còn mới không, cùng luật "cũ" với Báo cáo tháng. Tiền là chuỗi VND nguyên."""
@@ -13,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import v7_machine
-from v7_api_validate import bad
+import v7_revenue_refresh as refresh
+from v7_api_validate import ApiError, bad
 from v7_month_report import report_state
 
 YEAR = re.compile(r"year=(20[0-9]{2})")
@@ -51,3 +53,21 @@ def handle_get(query: str, now: datetime | None = None) -> dict[str, Any]:
     return {"year": year, "state": report_state(report, now), "checked_at": (report or {}).get("checked_at"), "now": now.isoformat(timespec="seconds"),
             "month": today[:7], "years": sorted({today[:4], *(row["month"][:4] for row in rows)}),
             "books": {key: name for key, name in report["books"].items() if key in used} if report else {}, "rows": mine}
+
+
+def handle_refresh(raw: bytes | None, actor: str, now: datetime | None = None) -> dict[str, Any]:
+    """`raw` None là GET: hỏi tình trạng. POST thân `{}`: xin tính lại ngay."""
+    now = now or datetime.now(v7_machine.VN)
+    signal, checked_at = path().parent / refresh.SIGNAL, (read_report() or {}).get("checked_at")
+    if raw is None:
+        return refresh.status(signal, checked_at, now)
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        bad()
+    if body != {}:
+        bad()
+    try:
+        return refresh.request(signal, checked_at, actor, now)
+    except OSError as exc:
+        raise ApiError(503, "REVENUE_REFRESH_UNAVAILABLE", "Chưa gửi được yêu cầu tính lại.") from exc
