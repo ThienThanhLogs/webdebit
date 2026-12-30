@@ -23,6 +23,8 @@ Phân vân thì coi là "có": một lượt chọn rẻ hơn một lượt làm
 
 Xem màn thật, mã, quyết định đã chốt, Lịch sử thao tác (ai đang làm việc này, ở đâu, nhanh tới đâu). Điều gì tra được thì không hỏi người dùng. Đừng tạo nhánh vội: chưa có gì để sửa.
 
+Nếu chưa rõ vấn đề, theo [quy trình hỏi](../../../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment). Mỗi lượt chỉ hỏi một câu mở về việc thực tế và chờ. Chỉ sang bước 3 khi đã kiểm nguyên nhân và thống nhất kết quả cần đạt.
+
 ## 3. Một tin nhắn để người dùng chọn
 
 Mẫu này đã chạy thật ngày 23/12/2026: người dùng chọn xong sau hai phút.
@@ -32,7 +34,7 @@ Mẫu này đã chạy thật ngày 23/12/2026: người dùng chọn xong sau h
 3. **Đề xuất một bản:** vì sao, và điểm yếu của nó. Trái với điều người dùng từng nói thì nói ra. Thấy không cần làm, hoặc có cách rẻ hơn nhiều, thì nói thẳng.
 4. **Câu hỏi:** Mỗi lượt một câu kèm đề xuất theo [quy trình hỏi](../../../product/README.md#làm-rõ-và-thống-nhất-yêu-cầu-requirements-elicitation--alignment). Khi đủ thông tin mới hỏi chọn A hay B.
 
-Chưa rõ mục tiêu tới mức không vẽ được thì tin đầu chỉ có mục 1 và 4. Viết cho người đọc trên điện thoại: ngắn, lời thường, không tên file, không mã quyết định.
+Viết cho người đọc trên điện thoại: ngắn, lời thường, không tên file, không mã quyết định.
 
 **Vẽ trên màn thật mà không sửa repo:** đặt CSS/JS phác chồng lên bản thử, mỗi bản mất vài giây.
 

@@ -26,7 +26,7 @@
 - Release evidence: pending
 - Validation evidence: pending
 
-<Các spec/PR liên quan, revision và bằng chứng release. Kết quả sau release, đánh giá so với Outcome. Nếu chưa phát hành/kiểm chứng, ghi trạng thái thực.>
+<Các spec/PR liên quan, revision và bằng chứng release. So cùng tác vụ trước và sau, ghi mẫu số, tác dụng phụ và giới hạn. Đề xuất giữ, sửa hoặc bỏ kèm căn cứ. Thiếu dữ liệu thì hẹn phép đo tiếp. Nếu chưa phát hành/kiểm chứng, ghi trạng thái thực.>
 
 ## Next step
 
