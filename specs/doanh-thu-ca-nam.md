@@ -41,11 +41,21 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 - **Đường sắt:** máy không đọc tab booking đường sắt nên các chuyến này hiện theo đường của sổ. Chỉ vài cont cả năm.
 - **Giờ chụp:** Excel là số lúc xuất file; web đổi theo sổ mỗi giờ, nhất là tháng đang nhập giá.
 
+## Kết quả đối chiếu 30/12/2026
+
+- Hàng Tổng bằng Phát sinh ở cả 12 tháng. Tiền tháng 1–11 bằng Excel cộng tờ "Không tính", không lệch đồng nào.
+- Số cont khớp ở tháng 2, 3, 7, 8, 10, 11. Lệch ở năm tháng: tháng 1 (−1), 4 (−1), 5 (+4), 6 (+5), 9 (−2).
+  - Tháng 6: năm dòng chưa có giá là cùng chuyến với dòng đã có giá ở tháng 7. Web đếm cả hai và báo thêm năm cont chưa có giá; xóa dòng thừa trong sổ là hết.
+  - Tháng 5: chuyến đã hủy chỉ thu phí chứng từ, booking vẫn có dòng nên web đếm bốn; Excel bỏ theo ghi chú đọc tay.
+  - Tháng 1, 4, 9: dòng không khớp booking, cùng số cont với dòng khác cách không quá 3 ngày hoặc không ghi ngày nên web coi là một chuyến; Excel tính là hai.
+- Tháng 12 khác vì Excel chụp ngày 26/12, sau đó sổ có thêm chuyến và giá.
+
 ## Tiêu chí nghiệm thu
 
 - [x] `tests/test_v7_revenue_report.py`: tổng bằng Phát sinh ở mọi ca; ghi hai lần, chưa giá, giá 0, sầu tươi/đông/chưa rõ, tháng nợ khác ngày chuyến, lỗi thì giữ file cũ.
 - [x] `tests/test_v7_revenue.py`, `tests/test_v7_ledger_api.py`: lọc năm, năm sai, file thiếu/cũ/hỏng, người dùng thường bị từ chối.
 - [x] `test-doanh-thu-model.js`, `test-doanh-thu-browser.js`: ba cách xếp cùng một tổng, bàn phím, đổi năm, mất mạng, 1280/1265/800/390px.
-- [ ] Đối chiếu từng tháng với file Excel trên dữ liệu thật, giải thích từng chỗ lệch. Kết quả không ghi vào repo.
+- [x] Đối chiếu từng tháng với file Excel trên dữ liệu thật (30/12/2026, chỉ đọc, mã mới chỉ chạy trong bộ nhớ): xem mục dưới.
+- [ ] Sau triển khai: kiểm chuyến bộ đã tách sầu riêng tươi, đông lạnh. Bản chụp `road.json` hiện chưa có tên hàng nên phần này mới kiểm bằng test.
 - [ ] Người dùng xem bản chạy và đồng ý.
 - [ ] Kiểm lại 2027-01-31: đếm số lần quản lý mở `/doanh-thu.html` trong nhật ký API trên máy chủ; không ai dùng thì đề xuất bỏ.
