@@ -4,9 +4,9 @@
 (window.SoKhachV7LiveParts ??= {}).note = ctx => {
   'use strict';
   const { root, api, escape, dateText, columns, feeTypeName } = ctx;
-  let open = null;   // { key, field, box, before, since }: khung đang mở, của ô nào, chữ lúc mở
+  let open = null;   // { key, field, box, before, since, clash }: khung đang mở, của ô nào, chữ lúc mở; clash: chữ cũ chưa lưu, trong khi ô đã có ghi chú khác
   const tips = new WeakMap();   // ô có ghi chú → các dòng của chữ rê chuột
-  const unsent = new Map();     // "trip:12|carrier" → chữ máy chủ từ chối lúc người dùng đã sang chỗ khác: mở lại ghi chú ô đó thì chữ còn nguyên
+  const unsent = new Map();     // "trip:12|carrier" → { note, before }: chữ máy chủ từ chối, và ghi chú người gõ thấy lúc đó. Mở lại ghi chú ô đó thì chữ còn nguyên
 
   // key: "trip:12", "legacy:5". field: tên cột (columns.keys), không phải vị trí, nên cột dời hay thêm thì ghi chú vẫn ở đúng ô.
   const rowOf = key => {
@@ -86,6 +86,11 @@
     open.box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - width - 8))}px`;
     open.box.style.top = `${Math.max(ceiling, Math.min(top, floor))}px`;
   }
+  function say(box, text) {
+    const line = box.querySelector('.note-error');
+    line.textContent = text;
+    line.hidden = false;
+  }
   function openNote(key, field) {
     const row = rowOf(key);
     if (!row) return;
@@ -98,8 +103,10 @@
       + `<p class="note-error" role="alert" hidden></p><div class="note-foot"><span>${escape(note ? signed(note) : '')}</span>`
       + `${before ? '<button type="button" class="note-clear cn-btn is-quiet">Xóa</button>' : ''}<button type="button" class="note-save cn-btn is-primary">Ghi</button></div>`;
     const input = box.querySelector('textarea');
-    input.value = unsent.get(`${key}|${field}`) ?? before;
-    open = { key, field, box, before, since: performance.now() };
+    const kept = unsent.get(`${key}|${field}`), clash = kept && kept.before !== before ? kept.note : null;
+    input.value = kept?.note ?? before;
+    if (kept) say(box, `Chữ này chưa lưu.${clash === null ? '' : before ? ` Ô đang có ghi chú khác: “${before}”.` : ' Ghi chú cũ của ô vừa bị xóa.'}`);
+    open = { key, field, box, before, since: performance.now(), clash };
     box.addEventListener('keydown', api.tracked(async event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); unsent.delete(`${key}|${field}`); close(true); return; }
       // Bộ gõ tiếng Việt đang soạn chữ: Enter là nhận chữ, chưa phải ghi.
@@ -133,22 +140,26 @@
     let done;
     try { done = api.quick('cellNote', fields, { patch: data => window.SoKhachV7LiveParts.note.patch(data, fields), label: `ghi chú ô ${nameOf(field)} của ${contOf(rowOf(key))}` }); }
     catch (error) {
-      const line = box.querySelector('.note-error');
-      line.textContent = error.message;
-      line.hidden = false;
+      say(box, error.message);
       place();
       return;
     }
     close(back);
     const outcome = await done;
-    if (outcome?.status === 'saved') return;
+    if (outcome?.status === 'saved') { unsent.delete(`${key}|${field}`); return; }
     // Băng đầu sổ đã nói vì sao chưa lưu; mở lại đúng chữ vừa gõ. Người dùng đã sang ô khác hay ghi chú khác thì khung không tự mở (NHAP-LIEU-01): số đang gõ
     // sẽ rơi vào khung. Chữ giữ lại, họ mở ghi chú của ô đó thì có.
-    unsent.set(`${key}|${field}`, note);
+    if (note) unsent.set(`${key}|${field}`, { note, before });   // lần xóa ghi chú bị từ chối thì không có chữ nào để giữ
     if (!open && ctx.focusIfFree(null, cellOf(key, field))) openNote(key, field);
-    else ctx.showNotice('Mở lại ghi chú của ô thì chữ vừa gõ còn nguyên.');
+    else if (note) ctx.showNotice('Mở lại ghi chú của ô thì chữ vừa gõ còn nguyên.');
   }
-  const saveTyped = api.tracked(async () => { await save(open.box.querySelector('textarea').value, false); });
+  const saveTyped = api.tracked(async () => {
+    const { key, field, box, clash } = open, typed = box.querySelector('textarea').value;
+    // Mở ra xem rồi bấm chỗ khác không phải là đồng ý thay ghi chú người khác vừa viết: chữ cũ vẫn giữ, chưa gửi. Sửa chữ, Enter hay "Ghi" thì gửi.
+    if (clash === null || typed !== clash) { await save(typed, false); return; }
+    close(false);
+    ctx.showNotice(`Chưa lưu ghi chú ô ${nameOf(field)} của ${contOf(rowOf(key))}: ô đang có ghi chú khác.`);
+  });
   // Sang ô khác khi khung còn mở: ghi trước, như bấm ra ngoài. false: chưa ghi được, khung cũ còn đó kèm lý do.
   function settled() {
     if (open) saveTyped();

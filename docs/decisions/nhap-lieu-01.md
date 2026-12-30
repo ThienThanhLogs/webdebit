@@ -17,7 +17,8 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 8. **Gõ theo hàng ở sổ chỉ có cột Khác:** Enter ở phụ phí sang ô giá chuyến kế **sau khi khoản phí đã được nhận**. Phí bị từ chối hay còn phải xác nhận thì giữ số
    lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Chưa có mã, thuộc đợt D.
 9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
-   khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối; chữ ghi chú được giữ lại.
+   khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
+   ghi đè. Chưa áp cho hộp "Thành tiền sẽ đổi" ([`PHI-ROI-O-01`](phi-roi-o-01.md), mục còn mở).
 
 ## Ngày / nguồn
 

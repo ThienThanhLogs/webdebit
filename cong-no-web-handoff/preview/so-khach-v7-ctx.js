@@ -152,7 +152,7 @@ const SoKhachV7Ctx = (() => {
     feeHold: ['feewait', 'hàm', 'fee', 'ô phí vừa bị xóa trắng rồi rời đi: khoản còn nguyên, ô thành chờ xóa'],
     feeUnhold: ['feewait', 'hàm', 'fee held', 'ô phí thôi chờ xóa: đã trả lời, hay đã nhận số khác'],
     feeWaiting: ['feewait', 'hàm', 'held', 'ô này đang chờ xóa: { clear: feeClear theo sổ lúc này, same: vẫn đúng các khoản đã xóa trắng }; null khi không chờ'],
-    feeWaits: ['feewait', 'hàm', 'held', 'mọi ô phí đang chờ xóa của cả sổ: [{ row, type, count }]'],
+    feeWaits: ['feewait', 'hàm', 'debit held', 'mọi ô phí đang chờ xóa của cả sổ: [{ row, type, count }]'],
     feeWaitAfterRender: ['feewait', 'hàm', 'held', 'đánh dấu lại các ô chờ xóa sau khi vẽ; khoản vừa bị người khác đổi thì thôi chờ'],
     tellLostWaits: ['feewait', 'hàm', 'held', 'nói ra các ô vừa thôi chờ xóa vì sổ đổi, sau khi vẽ xong'],
     waitChanged: ['held', 'hàm', 'feewait', 'số khoản chờ xóa vừa đổi: vẽ lại nút đếm ở dòng tổng'],

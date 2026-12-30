@@ -155,7 +155,8 @@ const total = (page, row) => page.locator(`tr[data-row="${row}"] > td:last-child
 const fees = world => sent(world).filter(([path]) => path !== 'trips/price');
 const standing = page => page.evaluate(() => { const now = document.activeElement, td = now.closest('td'); return td ? [td.closest('tr').dataset.row, td.dataset.feeType ?? td.dataset.field].join(' ') : now.tagName; });
 // Ô chờ xóa: số còn đó, kèm chữ "xóa?" do CSS vẽ, và nhãn đọc màn hình.
-const mark = cell => cell.evaluate(td => ({ text: td.textContent, tag: getComputedStyle(td, '::after').content, waits: /chờ xóa/.test(td.getAttribute('aria-label') ?? '') }));
+// Đọc một bước (evaluateAll): cầm ô rồi mới đọc thì sổ vẽ lại giữa chừng, ô đã rời trang không còn kiểu nào.
+const mark = cell => cell.evaluateAll(([td]) => ({ text: td.textContent, tag: getComputedStyle(td, '::after').content, waits: /chờ xóa/.test(td.getAttribute('aria-label') ?? '') }));
 const WAITS = text => ({ text, tag: '"xóa?"', waits: true });
 const PLAIN = text => ({ text, tag: 'none', waits: false });
 async function gate(page, path) {
@@ -323,6 +324,58 @@ test('sang tháng khác rồi bấm nút đếm: về đúng ô đang chờ và 
   await question(page).locator('.price-no').click();
   assert.deepEqual([await blocked(), sent(world)], [false, []]);
 }));
+
+// Nhiều ô cùng chờ: chuyến nào cũng có khoản riêng, số khác nhau để biết lệnh trúng khoản nào.
+const manyWaits = world => { five(world); world.trips.slice(1, 4).forEach((trip, at) => { trip.fee_lines = [{ id: 710 + at, fee_type_id: 4, amount_vnd: `${at + 3}00000`, note: null }]; }); };
+const linesOf = world => world.trips.map(trip => (trip.fee_lines ?? []).map(line => line.amount_vnd).join('+'));
+test('bốn ô cùng chờ, hàng đổi chỗ vì người khác đổi ngày: Xóa và Giữ lại vẫn trúng đúng khoản, bấm đúp Xóa chỉ một lệnh', async () => withPage(async ({ page, world }) => {
+  for (const id of [11, 12, 13, 14]) await clear(page, fee(page, `trip:${id}`));
+  await away(page);
+  assert.equal(await count(page).innerText(), '4 khoản chờ xóa');
+  await changed(page, world, () => { world.trips[3].event_date = '2026-09-01'; });   // chuyến 14 lên đầu bảng
+  const order = () => page.locator('tr[data-row^="trip-1"]').evaluateAll(rows => rows.map(row => row.dataset.row));
+  assert.equal((await order())[0], 'trip-14');
+  await fee(page, 'trip:12').focus();
+  assert.match(await question(page).innerText(), /Xóa Bảo hiểm 300\.000/);
+  await question(page).locator('.price-yes').dblclick();
+  await fee(page, 'trip:13').focus();
+  await question(page).locator('.price-no').click();
+  await settled(page);
+  assert.deepEqual([fees(world), linesOf(world)], [[['trips/fees/set', 12, null]], ['200000', '', '400000', '500000', '']]);
+  assert.deepEqual([await count(page).innerText(), await mark(fee(page, 'trip:13')), await mark(fee(page, 'trip:14'))], ['2 khoản chờ xóa', PLAIN('400.000'), WAITS('500.000')]);
+}, manyWaits));
+test('đang lọc nên hàng có khoản chờ bị ẩn: khoản vẫn được đếm, nút đếm đưa tới đúng ô', async () => withPage(async ({ page, world }) => {
+  await clear(page, fee(page, 'trip:12'));
+  await away(page);
+  await page.locator('.todo-filter').click();
+  assert.equal(await fee(page, 'trip:12').isVisible(), false, 'hàng đang bị lọc ẩn');
+  assert.equal(await count(page).innerText(), '1 khoản chờ xóa');
+  await count(page).click();
+  assert.match(await question(page).innerText(), /Xóa Bảo hiểm 300\.000/);
+  await question(page).locator('.price-yes').click();
+  await settled(page);
+  assert.deepEqual(fees(world), [['trips/fees/set', 12, null]]);
+}, manyWaits));
+test('chọn vùng ô phí bắt đầu từ ô đang chờ xóa rồi Delete: hỏi xóa cả vùng, không im lặng', async () => withPage(async ({ page, world }) => {
+  await clear(page, fee(page, 'trip:12'));
+  await away(page);
+  await fee(page, 'trip:12').focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Delete');
+  assert.equal(await box(page).locator('h2').innerText(), 'Xóa 2 khoản phụ phí?');
+  await box(page).locator('.fee-yes').click();
+  await settled(page);
+  assert.deepEqual([linesOf(world), await count(page).count()], [['200000', '', '', '500000', ''], 0]);
+}, manyWaits));
+test('còn khoản chờ xóa mà mở Debit note: khoản vẫn nằm trong file nên hộp nói ra; đổi sang kho không có khoản đó thì thôi nhắc', async () => withPage(async ({ page }) => {
+  await clear(page, fee(page, 'trip:12'));
+  await page.locator('#thang-2026-09 .debit-open').click();
+  const foot = page.locator('.debit-dialog .dn4-foot strong');
+  await page.locator('.dn4-table table').waitFor();
+  assert.match(await foot.innerText(), /1 khoản chờ xóa còn tính/);
+  await page.locator('.debit-dialog [name="origin"]').selectOption({ label: 'Nơi C' });
+  assert.doesNotMatch(await foot.innerText(), /chờ xóa/);
+}, world => { manyWaits(world); world.debitConfig = { ...require('./debit-note-config-thu.js'), template: 'v4' }; }));
 
 test('xóa trắng ô phí rồi Enter: xóa luôn, không hỏi, như trước', async () => withPage(async ({ page, world }) => {
   await clear(page, fee(page, 'trip:11'));

@@ -263,6 +263,30 @@ test('ghi chú bị từ chối lúc đang gõ ghi chú ô khác: khung đang g�
     await page.keyboard.press('Escape');
   }
 }));
+// Chữ giữ lại có thể mở ra lâu sau đó: trong lúc ấy ô có ghi chú mới của người khác thì mở ra xem không được là ghi đè.
+test('ghi chú bị từ chối, sau đó người khác ghi chú đúng ô ấy: mở ra thấy cả hai, bấm ra ngoài không ghi đè; bấm Ghi mới ghi', async () => withPage(async ({ page, world }) => {
+  const answer = await gate(page, '/api/v7/trips/note'), notes = () => posts(world).filter(([path]) => path.endsWith('/trips/note')).length;
+  const open = async () => { await price(page, 11).focus(); await page.keyboard.press('Shift+F2'); };
+  await writeNote(page);
+  await answer.arrived;
+  await price(page, 13).focus();
+  refuse(world);
+  tripOf(world, 11).cell_notes = { unit_price_vnd: { text: 'của Lan', by: 'Lan', at: '2026-10-01T03:00:00Z' } };
+  answer.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  const before = notes();
+  await open();
+  assert.equal(await page.locator('.note-box textarea').inputValue(), 'chờ báo giá');
+  assert.match(await page.locator('.note-error').innerText(), /chưa lưu.*của Lan/i);
+  await page.locator('.book-head').click({ position: { x: 5, y: 5 } });
+  await settled(page);
+  assert.deepEqual([notes(), tripOf(world, 11).cell_notes.unit_price_vnd.text, await page.locator('.note-box').count()], [before, 'của Lan', 0]);
+  await open();
+  await page.locator('.note-save').click();
+  await settled(page);
+  assert.equal(tripOf(world, 11).cell_notes.unit_price_vnd.text, 'chờ báo giá');
+}));
 
 // Lệnh bị từ chối vì người khác vừa đổi sổ: màn đọc lại sổ, ô đang gõ vẫn còn.
 const colleague = (world, id, change) => { Object.assign(tripOf(world, id), change); world.version += 1; };

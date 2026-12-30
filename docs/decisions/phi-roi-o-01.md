@@ -24,6 +24,7 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Khoản chờ xóa (30/12/2026): Esc, Tab, Delete, Backspace ở ô không xóa; bằng phím thì → rồi Enter. Trả lời xong con trỏ về chỗ đang gõ dở.
   Gõ số khác vào ô thì ghi số đó, gõ lại đúng số cũ là giữ lại. Người khác đổi đúng khoản đó thì thôi chờ, có câu báo, không xóa số mới.
   Chờ xóa chỉ ở trong tab đang mở: đóng tab thì trình duyệt hỏi, tắt máy thì phí còn nguyên.
+  Chọn một vùng ô phí rồi Delete thì vẫn hỏi cho cả vùng. Mở Debit note lúc còn khoản chờ xóa: khoản vẫn trong file, hộp nói "n khoản chờ xóa còn tính".
 - Ô Nội địa dùng chung ô nhập này nên theo cùng luật.
 - Số gõ dở bị sổ vẽ đè thì ô ghi `Chưa lưu "…"` tới khi người nhập mở lại ô, hoặc ô nhận số khác. Câu nằm trong ô của nó: đặt đè lên
   dòng dưới thì bấm ô phí của dòng dưới lại mở ô của dòng trên, số gõ vào nhầm chuyến.
@@ -50,7 +51,11 @@ khác hẳn đã xóa.
 
 ## Hiệu lực và giới hạn
 
-Sửa đổi 30/12/2026: có mã, CHƯA merge, CHƯA triển khai. Phím Delete trên ô chưa mở và câu hỏi "Thành tiền sẽ đổi" khi gõ số vẫn là hộp giữa màn.
+Sửa đổi 30/12/2026: có mã, CHƯA merge, CHƯA triển khai. Phím Delete trên ô chưa mở và câu hỏi "Thành tiền sẽ đổi" vẫn là hộp giữa màn.
+
+CÒN MỞ: "Thành tiền sẽ đổi" vẫn làm lạc số gõ tiếp. Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí, gõ **số** vào ô phí rồi bấm ô giá, hay
+Enter (cả Enter ở ô trắng) rồi gõ tiếp: hộp lấy con trỏ, số kế tiếp mất, Enter theo đà là bấm Ghi, số sau nữa thành phụ phí. Dựng lại 31/12/2026 trên dữ
+liệu giả. Có sẵn từ trước, ngoài câu đã chốt 30/12 (xóa trắng rồi rời ô); đổi cách hỏi thì chờ người dùng chọn.
 
 - [ ] Kiểm lại 2027-01-14: đếm trong Lịch sử của `hao` (chỉ đọc) các lần xóa phụ phí rồi ghi lại đúng số cũ trong 10 phút, so với trước khi đổi; hỏi người nhập có lần nào quên trả lời khoản chờ xóa không.
 

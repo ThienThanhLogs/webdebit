@@ -232,6 +232,8 @@ Seed 4000 bớt một lỗi vì cách chia câu, không phải vì nới luật:
 
 Tác giả tự kiểm đợt con trỏ, 31/12/2026, **không phải review độc lập**: `ca/v416.json` từ 5 vi phạm xuống 0, `ca/v416-thu-lai.json` từ 1 xuống 0, seed 4074 từ 4 xuống 0; 12 seed cố định còn lại ra y như đã khai. Không chạy lại 300 chuỗi. Bộ sinh chưa có bước bấm Xóa hay Giữ lại.
 
+Còn lại của v416: hộp "Thành tiền sẽ đổi" ở dòng sổ gốc vẫn lấy con trỏ ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md), mục còn mở). Bộ kiểm chưa có dòng sổ gốc như vậy.
+
 **Điều kiện sang chặng 1.** Ngày 30/12/2026 người dùng bỏ điều kiện chờ cho việc viết mã chặng 1 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (7)). Mục nào chưa đạt vẫn để trống, không tính là đạt:
 
 - [ ] PR chặng 0 xanh trên cả hai máy của CI và được duyệt merge.
