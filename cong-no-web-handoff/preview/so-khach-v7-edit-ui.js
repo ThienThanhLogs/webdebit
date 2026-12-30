@@ -377,9 +377,11 @@
       root.addEventListener('focusin', leave);
       // Phụ phí: mỗi chuyến một lệnh "đặt loại = số" như gõ ô cột riêng (fee-ui), không đụng khoản loại khác.
       const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
-      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
-        : plan.fee ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
-        : () => plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
+      // label: tên ô như lúc gõ tay, để câu "Chưa lưu …" nêu đúng ô khi lượt dán bị trả lại.
+      const nameOf = item => `${plan.fee ? `${plan.fee.name} của` : 'Đơn giá chuyến'} ${item.container || 'phí lẻ'}`;
+      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, domestic_vnd: item.amountVnd }))
+        : plan.fee ? plan.writes.map(item => ({ label: nameOf(item), target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
+        : () => plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
       try { await api.submitSeries(action, list); }
       catch (error) {
         over(false); pasteWriting = false; pastePlan = plan;

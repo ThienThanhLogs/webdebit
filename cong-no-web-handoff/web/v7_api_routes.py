@@ -36,6 +36,8 @@ import v7_month_report
 import v7_nhat_ky
 import v7_noi_wechat
 import v7_presence
+import v7_ps_audit
+import v7_revenue
 import v7_role
 import v7_theo_doi
 import v7_theo_doi_tep
@@ -126,6 +128,7 @@ POST_HANDLERS = {
     "/api/v7/sheet/approve": approve_sheet,
     "/api/v7/sheet/resolve": resolve_sheet_conflict,
     "/api/v7/ps/fees": approve_ps_fees,
+    "/api/v7/ps/decision": v7_ps_audit.decide,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
     "/api/v7/reminders": handle_reminder,
     "/api/v7/zalo/link": v7_api_zalo.handle_link,
@@ -163,6 +166,7 @@ QUIET_POSTS = {
     # THEO-DOI-01 mục 9: ảnh Trước/Sau, bản bấm thử của thẻ việc; file cạnh theo-doi.json, ngoài DB, chỉ quản lý (v7_role).
     v7_theo_doi_tep.PATH: lambda raw, actor: v7_theo_doi.post_file(raw, actor, _display_names()),
     "/api/v7/presence": report_presence,   # PRESENCE-01: chỉ giữ trong RAM, không ghi DB
+    "/api/v7/revenue/refresh": lambda raw, actor: (200, v7_revenue.handle_refresh(raw, actor)),   # DOANH-THU-01: file tín hiệu, chỉ quản lý
     # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot; nút "Báo sai" chỉ ghi nhật ký bộ não. HOI tra lúc gọi (test thay HOI).
     # Quản lý chọn được mức model cho câu (HOI-MAN-01 mục 8); người dùng gửi kèm thì API bỏ.
     v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor, admin=v7_role.is_admin()),
@@ -261,7 +265,8 @@ GetRoute = Callable[[SplitResult, Psql, str], tuple[int, Any]]   # (parts, runne
 GET_HANDLERS: dict[str, GetRoute] = {
     "/api/v7/sheet/refresh": _sheet_refresh_status,
     "/api/v7/presence": lambda parts, runner, actor: (200, {"people": v7_api_state.PRESENCE.view(actor, presence_tab(parts.query))}),
-    "/api/v7/inbox": _no_query(lambda runner, actor: v7_api_state.INBOX.view(runner)),
+    "/api/v7/ps/audit": v7_ps_audit.audit,
+    "/api/v7/inbox": _no_query(lambda runner, actor: v7_api_state.inbox_view(runner)),
     # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
     # Chi phí từng câu chỉ đưa quản lý (HOI-MAN-01 mục 8).
@@ -293,6 +298,9 @@ GET_HANDLERS: dict[str, GetRoute] = {
     # BAO-CAO-THANG-02: chuyến booking có mà web chưa có, kèm lý do máy giữ; trang chỉ gọi khi người dùng mở danh sách.
     "/api/v7/report/month/missing": lambda parts, runner, actor: (
         200, v7_month_missing.handle_get(parts.query, runner, v7_api_state.READS, actor)),
+    # DOANH-THU-01: doanh thu và số cont cả năm, file của lượt so booking mỗi giờ; chỉ quản lý (ADMIN_API_PREFIXES).
+    "/api/v7/revenue": lambda parts, runner, actor: (200, v7_revenue.handle_get(parts.query)),
+    "/api/v7/revenue/refresh": _no_query(lambda runner, actor: v7_revenue.handle_refresh(None, actor)),
     **dict.fromkeys(MACHINE_READS, _machine_read),
     "/api/v7/debit-note/config": _debit_note_config,
     "/api/v7/company-info": _company_info,

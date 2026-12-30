@@ -280,7 +280,7 @@
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part && model.PART_TITLES[col] ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -398,7 +398,7 @@
     // tải lại thì về mặc định; không nhớ theo trình duyệt để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
-    const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
+    const columnName = col => String(col).startsWith('ps:') ? String(col).slice(3) : model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     const keptFeeIds = new Set();   // cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
@@ -498,10 +498,7 @@
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => {
-      ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
-      if (!api.hasPending()) stillHeld.drawn(data);
-    };
+    const drawSnapshot = data => { ctx.heldDraw(data, () => asks.draw(data, drawBook)); stillHeld.drawn(data); };   // heldDraw: giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
     function drawBook(data) {
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
@@ -518,9 +515,13 @@
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
+      const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
+      const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
+        if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
       };
       const cols = pickCols(feeOverride);
@@ -597,13 +598,10 @@
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
     // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
     // Câu chuyến còn CHỜ KIỂM sau khi sửa (so-khach-v7-con-cho-kiem.js) cũng ở lại như vậy, tới khi có người kết luận chuyến.
-    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', notice: showNotice });
+    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', unclear: () => api.hasPending(), notice: showNotice });
     function showNotice(value) {
       const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
-      const stay = stillHeld.stay(snapshot), lost = stay.join(' ');
-      const own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
-      const message = named([own, ...stay.filter(text => !own.includes(text))].join(' ').trim());
-      stillHeld.shown(message, own);
+      const { lost, own, message } = stillHeld.compose(snapshot, value, named);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };

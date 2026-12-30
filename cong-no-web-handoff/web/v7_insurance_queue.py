@@ -98,7 +98,7 @@ def book_entries(ledger: dict, fee_types: list[dict]) -> list[dict]:
         lines = [(line.get("fee_type_id"), int(line["amount_vnd"])) for line in target["lines"]]
         paid = [amount for type_id, amount in lines if insured is not None and type_id == insured]
         out.append({"customer_id": ledger.get("customer_id"), "kind": target["kind"], "id": target["id"],
-                    "container": target["container"], "month": target["month"], "locked": bool(target["locked"]),
+                    "container": target["container"], "date": target["date"], "month": target["month"], "locked": bool(target["locked"]),
                     # Sổ gốc không có booking (đo 19/11/2026): chỉ chuyến web ghép được theo booking.
                     "booking": target["booking"] if target["kind"] == "trip" else "",
                     "insured": sum(paid) if paid else None, "plain": [a for type_id, a in lines if type_id in plain],

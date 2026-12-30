@@ -1,0 +1,77 @@
+{
+ "the": "v446",
+ "ten": "Dán giá lúc còn lệnh chưa rõ kết quả: lượt dán bị trả lại, bấm Thử lại xong thì câu báo mất theo",
+ "daSua": "30/12/2026, NHAP-LIEU-01 chặng 1 đợt B",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": 6021,
+  "mau": {
+   "cot": "khac",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "12:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "mat-sau",
+    "thu": 0
+   },
+   {
+    "lam": "dan",
+    "tu": "14:gia",
+    "so": [
+     "41040000"
+    ]
+   }
+  ]
+ }
+}

@@ -1205,9 +1205,11 @@ globalThis.DataTip = (() => {
     // Tiêu điểm do chuột, chạm hay do trang đặt lại sau một cú bấm (đóng hộp) thì không tự bật chú thích.
     document.addEventListener('focusin', event => {
       const el = tipOf(event.target) ?? full(event.target);
-      if (!el) hide(); else if (event.target.matches(':focus-visible')) show(el);
+      // Chạm một ô thì khung cuộn chứa nó nhận tiêu điểm ngay sau đó: chú thích vừa mở phải ở lại.
+      if (!el) { if (!event.target.contains(shown)) hide(); } else if (event.target.matches(':focus-visible')) show(el);
     });
-    document.addEventListener('focusout', hide);
+    // Nút khác mất tiêu điểm vì người dùng vừa chạm sang ô này thì không tắt chú thích của ô này.
+    document.addEventListener('focusout', event => { if (!shown || shown.contains(event.target) || event.target.contains(shown)) hide(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
     // Tab tới một ô có thể tự cuộn trang hay khung bảng: chú thích đi theo ô đó, các lúc khác cuộn là tắt.
     addEventListener('scroll', () => { if (byKeyboard()) place(); else hide(); }, { capture: true, passive: true });
@@ -1312,7 +1314,7 @@ globalThis.AppNav = (() => {
   const isAdmin = () => document.documentElement.dataset.role !== 'user';
   const ADMIN_PAGES = ['/viec-can-lam.html', '/may-chay.html', '/doi-xe.html', '/doi-xe-bang-ke.html', '/thong-tin-cty.html',
     '/nhat-ky-cong-viec.html', '/theo-doi-viec.html', '/nguoi-dung.html', '/thu-chi.html', '/doi-no.html', '/sheet-trip-queue.html', '/khach.html',
-    '/loai-phu-phi.html', '/bot-zalo.html'];
+    '/loai-phu-phi.html', '/bot-zalo.html', '/doanh-thu.html'];
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
   const ICON_LICH_SU = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path>';
@@ -1325,7 +1327,8 @@ globalThis.AppNav = (() => {
     ['theo-thang', '/cong-no-theo-thang.html', 'Nợ tháng', '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>', 'Công nợ theo tháng'],
     ['so-khach', '/so-khach-v7-live.html', 'Sổ khách', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M5 17a3 3 0 0 1 3-3h11"></path>'],
     ['bang-thu', '/bang-thu.html', 'Bảng thu', '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6.5 9.5v.01M17.5 14.5v.01"></path>'],
-    ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Báo cáo tháng'],
+    ['bao-cao-thang', '/bao-cao-thang.html', 'Đối chiếu', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Đối chiếu chuyến'],
+    ...(isAdmin() ? [['doanh-thu', '/doanh-thu.html', 'Doanh thu', '<path d="M4 20h16"></path><path d="M7 17v-5M12 17V6M17 17v-8"></path>', 'Doanh thu cả năm']] : []),   // DOANH-THU-01
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
@@ -3171,16 +3174,26 @@ const SoKhachV7PhiModel = (() => {
    * `keep`: cột người dùng vừa thêm, còn trống vẫn hiện (COT-PHI-CANH-KHAC-01), không tính là cột trống đang ẩn.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes] @param {Set<number>} [keep]
    */
-  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set()) {
+  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set(), pending = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
     const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
+    // Giữ cột chờ duyệt trong tháng cũ, không đổi cấu hình sổ hoặc cộng tiền.
+    const extra = new Set();
+    for (const ask of pending) {
+      for (const part of [...(ask.pending_fees ?? []), ...(ask.comparison ?? []).filter(p => p.delta !== "0")]) {
+        const id = Number(part.fee_type_id);
+        if (!id || part.name === 'Khác') continue;
+        usedTypes.add(id);
+        if (!ids.includes(id)) extra.add(id);
+      }
+    }
     const rare = feeTypes.filter(paidOcean).map(type => Number(type.id));
     const used = ids.filter(id => usedTypes.has(id) || keep.has(id) || (oceanId && open && bookFeeIds.includes(id) && !rare.includes(id)));
     const feeShowAll = showAll ?? (open && !oceanId);
-    const shownFeeIds = feeShowAll ? ids : used;
+    const shownFeeIds = [...(feeShowAll ? ids : used), ...extra];
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,
       shownCols: oceanId && shownFeeIds.includes(oceanId) ? [oceanId, 'customs', 'domestic', ...shownFeeIds.filter(id => id !== oceanId)] : shownFeeIds };
   }
@@ -3202,7 +3215,7 @@ const SoKhachV7PhiModel = (() => {
     const amount = text([...rows.map(row => whole(row.amount_vnd ?? row.current?.counted_vnd ?? row.source_total_vnd)), ...vat]), charges = text([whole(view.chargesVnd)]);
     const price = [text(rows.map(row => whole(row.unit_price_vnd ?? row.current?.unit_price_vnd ?? row.display?.unit_price))), ...(view.waiting ?? []).map(value => `${M.formatVnd(BigInt(value))} ?`)];
     return { price: price.reduce((long, one) => (one.length > long.length ? one : long)),
-      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)]))),
+      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null))),
       other: text(cells.map(cell => cell.otherVnd)), vat: text(vat), amount: charges.length > amount.length ? charges : amount };
   }
 
@@ -3315,6 +3328,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   const stillBusy = 'Sổ đang bận, lệnh chưa ghi xong. Chờ vài giây rồi bấm Thử lại.';
   const heldText = 'Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.';
   const heldSeries = 'Các số vừa dán chưa ghi vì sổ vừa đổi. Dán lại để xem theo số mới.';
+  // Lý do trong câu "Chưa lưu …" của lệnh bị cửa whenReady trả lại. Câu còn đó sau khi lệnh trước đã xong, nên nói lúc bấm, không nói "đang".
+  const tooEarly = 'bấm lúc thao tác trước chưa xong. Xong thì đổi lại ngày.';
+  const pastedTooEarly = 'bấm Ghi lúc thao tác trước chưa xong. Xong thì dán lại.';
+  const pastedStale = 'sổ vừa đổi. Dán lại để xem theo số mới.';
   const tripFields = ['date', 'booking', 'container', 'carrier', 'shipper', 'from', 'to', 'note', 'src', 'unitPriceVnd', 'otherFeeVnd'];
   const customerNames = new Map();
   const customerRows = new Map();   // DEBIT-NOTE-02: tên, mặt hàng, phương thức để điền sẵn debit note
@@ -3571,7 +3588,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const cellOf = ({ path, intent }) => JSON.stringify([path, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_type_id, intent.fee_line_ids, intent.rows,
       intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name))]);
     // HANG-DOI-GIU-SO-01 (1): các ô chưa lưu được, giữ qua mọi lệnh sau tới khi chính ô đó lưu được hoặc người dùng bấm ×. Mỗi ô một mục
-    // { cell, name, why }; why null: ô gõ sau một ô bị từ chối nên bị bỏ theo. Lượt dán dừng giữa chừng là một câu { text, rest: các ô còn lại }.
+    // { cell, name, why, at: số thứ tự lần gõ hay bấm }; why null: ô gõ sau một ô bị từ chối nên bị bỏ theo. Lượt dán dừng giữa chừng là một câu { text, rest: các ô còn lại }.
     let unsaved = [];
     const NAMED = 3;   // nêu tên từng ấy ô, còn lại đếm
     const listed = names => names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ` và ${names.length - NAMED} ô khác` : '');
@@ -3587,10 +3604,18 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       return `${label || 'ô vừa sửa'}${field && intent[field] != null ? ` (${F.money(BigInt(intent[field]), { unit: true })})` : ''}`;
     };
     // refused: ô bị máy chủ từ chối, kèm lý do (null: không có); dropped: các ô bị bỏ theo.
+    // Ô đã có số bấm sau trong danh sách thì số bấm trước, dù bị từ chối hay bị bỏ, không thay nó. Mục không có `at` (lostCell) là số vừa gõ: mới nhất.
     const notSaved = (refused, dropped, why) => {
-      const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])].map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason }));
+      const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]
+        .map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts }))
+        .filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
       unsaved = [...unsaved.filter(old => !fresh.some(item => item.cell === old.cell)), ...fresh];
     };
+    // Lệnh chờ ở cửa (whenReady) tới lượt thì bị trả lại. Trong lúc nó chờ mà người dùng đã gõ lại đúng ô đó thì số gõ sau mới là số cần nhớ,
+    // và ô đó tự báo kết quả của nó: không ghi số cũ đè lên. acts: số thứ tự mỗi lần gõ hay bấm (`at` của lệnh); typedAt: lần gõ gần nhất của từng ô.
+    const typedAt = new Map();
+    let acts = 0;
+    const waiter = at => (item, why) => { if ((typedAt.get(cellOf(item)) ?? 0) <= at) notSaved({ ...item, at }, [], why); };
     // Các ô mà một lệnh vừa lưu đã nhận số. Thêm hay sửa khoản ở khung phụ phí là ghi cùng chuyến, cùng loại phí với ô cột phí riêng.
     const cellsOf = ({ path, intent }) => {
       const fee = target => cellOf({ path: routes.feeSet[0], intent: { target, fee_type_id: Number(intent.fee_type_id) } });
@@ -3601,10 +3626,11 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       };
       return [cellOf({ path, intent }), ...(path === routes.feeAdd[0] ? intent.targets : path === routes.feeReplace[0] ? owner() : []).map(fee)];
     };
-    const savedNow = (command, result = null) => {
-      if (command.path === routes.tripInfo[0]) onTripEdited(command.intent, result);
-      const cells = cellsOf(command);
-      unsaved = unsaved.filter(item => !cells.includes(item.cell)).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
+    // Lệnh bấm trước mà lưu xong sau thì không xóa câu của số bấm sau ở cùng ô: số trong sổ là số cũ, số sau vẫn chưa lưu.
+    const savedNow = command => {
+      if (command.path === routes.tripInfo[0]) onTripEdited(command.intent, command.result);
+      const cells = cellsOf(command), at = command.at ?? Infinity;
+      unsaved = unsaved.filter(item => !cells.includes(item.cell) || (item.at ?? 0) > at).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
     };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
@@ -3795,12 +3821,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           }
           outcome = remember(sentKey, { status: 'error', result });
           pending = null;
+          if (result.error === 'NO_CHANGE') savedNow({ path: sent.path, intent: sent.body, at: sent.at });   // sổ đã có đúng số đó: câu "Chưa lưu …" của ô hết đúng
           onNotice(result.message || 'Không lưu được thao tác.');
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
         if ('expected_version' in sent.body || 'target_version' in sent.body) sent.to = versionOf(result);   // lệnh danh mục không đổi phiên bản sổ
-        savedNow({ path: sent.path, intent: sent.body }, result);
+        savedNow({ path: sent.path, intent: sent.body, at: sent.at, result });
         const readBack = await reloadAfterSave({ asked });
         // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
         outcome = settled.get(sentKey);
@@ -3824,9 +3851,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const notReady = () => (running ? busyText : queueActive() ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
     // Chờ hàng đợi ghi nền xong rồi mới xét. start chạy ngay trong lượt xét, không có nhịp chờ nào ở giữa, nên hai lệnh cùng chờ không cùng
     // qua cửa. agreed: afterQueue().
-    async function whenReady(start, wanted = () => true) {
+    // unsent(moved): lệnh mang ngày hay số người dùng vừa gõ thì ghi nó vào danh sách "Chưa lưu …" khi cửa không cho đi (moved: vì sổ vừa đổi).
+    // Câu từ chối chỉ nằm ở một chỗ báo, kết quả của lệnh đang chạy tới sau là đè mất nó. Không giữ lại để tự gửi: người dùng phải làm lại.
+    async function whenReady(start, wanted = () => true, unsent = () => {}) {
       const agreed = !queueRun || await afterQueue(), busy = notReady();
       if (!wanted()) return undefined;
+      if (!agreed || busy) unsent(!agreed);
       if (agreed && busy) throw Error(busy);
       return start(agreed);
     }
@@ -3849,25 +3879,29 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // Người khác vừa đổi đúng dòng này mà màn chưa vẽ, như quick(). Xét cả trước khi chờ hàng đợi: chờ xong thì sổ có thể vừa vẽ lại, người
       // bấm vẫn chưa kịp thấy. Phiếu thu không xét ở đây: hộp Sửa phiếu và câu hỏi chuyển tháng của phiếu tự so rồi hỏi "Vẫn lưu đè".
       const hidden = () => fields.pid == null && unseen.has(rowKey(fields));
-      const before = snapshot, unseenAtFirst = hidden();
+      const before = snapshot, unseenAtFirst = hidden(), at = ++acts, unsent = waiter(at);
+      // Ngày sang tháng khác và Hoàn tác chuyển tháng: màn về ngày cũ, nên câu "Chưa lưu …" là chỗ duy nhất còn ngày vừa chọn.
+      const dayNotSaved = why => {
+        const [path, intent] = intentOf(action, fields);
+        if (intent.field !== 'event_date') return;
+        const kind = intent.trip_id != null ? 'chuyến' : 'dòng', row = kind === 'chuyến' ? tripIn(snapshot ?? {}, intent.trip_id) : snapshot?.legacy_rows?.find(item => String(item.id) === String(intent.legacy_row_id))?.current;
+        unsent({ path, intent, label: `ô ngày của ${kind} ${row?.container || 'phí lẻ'} (${F.dateText(intent.value)})` }, why);
+      };
       return whenReady(agreed => {   // NHAP-NHANH-01: lệnh khác chờ hàng đợi ghi nền xong
         if (!agreed) { held(asked); return undefined; }
         outcome = null;
         if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
         const [path, intent] = intentOf(action, fields);
         if (unseenAtFirst || hidden() || cellNow(before, intent) !== cellNow(snapshot, intent)) {
-          if (intent.field === 'event_date') {
-            const kind = intent.trip_id != null ? 'chuyến' : 'dòng', row = kind === 'chuyến' ? tripIn(snapshot, intent.trip_id) : snapshot.legacy_rows?.find(item => String(item.id) === String(intent.legacy_row_id))?.current;
-            notSaved({ path, intent, label: `ô ngày của ${kind} ${row?.container || 'phí lẻ'} (${F.dateText(intent.value)})` }, [], stale);
-          }
+          dayNotSaved(stale);
           held(asked, intent.field === 'event_date' ? told() : heldText);
           return undefined;
         }
-        pending = { path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
+        pending = { at, path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
           idempotency_key: key(), ...intent } };
         onSend?.(pending.body.idempotency_key);
         return send();
-      }, wanted);
+      }, wanted, moved => dayNotSaved(moved ? stale : tooEarly));
     }
     // Lệnh sổ đã lọc trường và kiểm kiểu (chung cho submit và hàng đợi ghi nền).
     function intentOf(action, fields) {
@@ -3898,11 +3932,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // xong. Còn lệnh chưa rõ kết quả thì nhắc Thử lại trước, không xếp hàng.
       if (['rowsDelete', 'feeVoid', 'rowVat'].includes(action) && unclear()) throw Error(unclearText);
       const [path, intent] = intentOf(action, fields);
+      const at = ++acts;
+      typedAt.set(cellOf({ path, intent }), at);
       // Người khác đã đổi đúng dòng này trong lúc ô đang gõ dở mà màn chưa vẽ: người gõ chưa thấy số mới, nên từ chối chứ không ghi đè.
       // Lệnh không chỉ dòng nào (xóa khoản phí) thì không so được: cũng từ chối, như sift().
       if (unseen.size && (rowKey(intent) === null || unseen.has(rowKey(intent)))) {
         refusals += 1;
-        notSaved({ path, intent, label }, [], stale);
+        notSaved({ path, intent, label, at }, [], stale);
         outcome = { status: 'stale' };
         backToConfirmed();
         onNotice(told());
@@ -3919,7 +3955,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       let resolve;
       const done = new Promise(ready => { resolve = ready; });
       queue ??= { items: [], index: 0, version: confirmed.version };
-      queue.items.push({ path, intent, carried, key: key(), patch, label, resolve, result: null, seen: confirmed, behind: blocker() });
+      queue.items.push({ path, intent, at, carried, key: key(), patch, label, resolve, result: null, seen: confirmed, behind: blocker() });
       const patched = patch?.(snapshot);
       if (patched) { snapshot = patched; (onPatched ?? onSnapshot)(patched); }
       if (!queueRun && !pending && !blocked()) runQueue();   // còn lệnh chưa rõ kết quả: chờ người dùng bấm Thử lại
@@ -3974,7 +4010,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           pending = null;
           item.result = response.ok ? result : null;
           saveCell(item, run.version, result?.version);
-          savedNow(item, item.result);
+          savedNow(item);
           remember(item.key, { status: 'saved', result: item.result });
           run.index += 1;
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;
@@ -4034,7 +4070,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           unsaved = [...unsaved, { text: notice, rest }];
           return { notice: told() };
         }
-        savedNow({ path: run.path, intent: run.items[run.index] });
+        savedNow({ path: run.path, intent: run.items[run.index], at: run.at });
         run.version = run.to = result.version; run.index += 1; pending = null;
       }
       // Chuỗi còn giữ (đang chạy) tới khi số sổ về: lệnh khác gửi vào lúc đó vẫn bị chặn, không đọc nhầm kết quả.
@@ -4045,8 +4081,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     }
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
     // `source`: danh sách lệnh, hoặc hàm trả danh sách khi lệnh mang theo số khác của sổ (giá kèm phụ phí): gọi sau khi hàng đợi ghi
-    // nền xong, để lấy số vừa lưu.
+    // nền xong, để lấy số vừa lưu. Mỗi lệnh kèm `label` (tên ô trong câu "Chưa lưu …"), không gửi đi.
     async function submitSeries(action, source, what) {
+      const at = ++acts, unsent = waiter(at);
       return whenReady(agreed => {
         if (!agreed) return held(null, heldSeries);
         outcome = null;
@@ -4057,8 +4094,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         for (const intent of items) for (const name of ['unit_price_vnd', 'other_fee_vnd']) {
           if (Object.hasOwn(intent, name) && intent[name] !== null && typeof intent[name] !== 'string') throw Error('Số tiền phải là chuỗi VND.');
         }
-        series = { path: route[0], items, index: 0, version: snapshot.version, noun: what ?? (action === 'feeSet' ? 'ô phụ phí' : 'giá') };
+        series = { path: route[0], items, at, index: 0, version: snapshot.version, noun: what ?? (action === 'feeSet' ? 'ô phụ phí' : 'giá') };
         return runSeries();
+      }, undefined, moved => {
+        for (const { label, ...intent } of typeof source === 'function' ? source() : source) unsent({ path: routes[action][0], intent, label }, moved ? pastedStale : pastedTooEarly);
       });
     }
     // Lệnh cấn trừ: trả {status: saved|error|stale|unknown, result} để giao diện biết đóng khung hay giữ lại.
@@ -4195,7 +4234,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
 })();
 ;
-/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan.
+/* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan; trang Doanh thu dùng cùng cách hỏi
+   để tính lại số, với đường API (`path`), chữ (`view`) riêng, và bấm lúc đang chạy vẫn gửi (`again`).
    Chỉ hỏi/gửi yêu cầu; server không trả số tiền ở đây. Server chưa bật tính năng thì trang giữ chữ cũ. */
 (function (root, factory) {
   const api = factory();
@@ -4216,13 +4256,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     return { text: `Sheet lúc ${at} · tự tải mỗi 60 giây` };
   }
 
-  function create({ node, button, onDone = () => {}, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
+  function create({ node, button, onDone = () => {}, path = '/api/v7/sheet/refresh', view: describe = label, again = false, fetcher = fetch, timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) } }) {
     let status = null;
     let timer = null;
+    let posts = 0;   // câu trả lời của lượt hỏi gửi trước lần bấm thì đã cũ, không được nói 'xong' thay lần bấm đó
     let doneAt = null;   // giờ bản chụp của lượt bấm tay vừa xong: báo "vừa lấy" tới khi có bản khác
 
     function paint() {
-      const view = label(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
+      const view = describe(status, !!doneAt && status?.state === 'idle' && status.sheet_at === doneAt);
       if (!view || !node) return;
       node.replaceChildren();
       if (view.busy) {
@@ -4239,7 +4280,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 
     async function call(method) {
       try {
-        const response = await fetcher('/api/v7/sheet/refresh', method === 'POST'
+        const response = await fetcher(path, method === 'POST'
           ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' }
           : { cache: 'no-store' });
         return response.ok ? await response.json() : null;
@@ -4258,12 +4299,17 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       paint();
     }
 
-    async function load() { await apply(await call('GET')); }
+    async function load() {
+      const seen = posts, next = await call('GET');
+      if (posts === seen) await apply(next);
+    }
 
     // Bấm tay: gửi yêu cầu, rồi hỏi lại 2 giây một lần tới khi xong.
     async function trigger() {
-      if (status?.state === 'running') { paint(); return; }
+      if (status?.state === 'running' && !again) { paint(); return; }
+      posts += 1;
       const next = await call('POST');
+      posts += 1;
       if (!next && status && status.state !== 'unavailable') status = { ...status, state: 'failed' };
       await apply(next);
     }
@@ -4326,7 +4372,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history note ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee ps', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee formula month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
@@ -6140,13 +6186,13 @@ globalThis.SoKhachV7OpenAsks = options => {
 ;
 /* Sổ khách V7 bản live — chuyến vừa sửa số container hay ngày mà máy chủ còn giữ CHỜ KIỂM (NEWTRIP-01, thẻ v404).
  * Máy chủ giữ chuyến khi số mới trông như trùng, và không tự tính lại khi số đã đúng: chỉ người bấm "Tính vào sổ" mới đưa tiền về nợ. Nên câu báo phải đứng
- * tới lúc đó, hoặc tới khi người dùng bấm ×. Phần này nhớ chuyến nào, viết câu, và tắt câu khi nó hết đúng; lõi (showNotice trong so-khach-v7-ui.js) ghép câu
- * với tin khác, cùng chỗ với câu "Chưa lưu …" (notSaved) cũng ở lại tới khi hết đúng.
+ * tới lúc đó, hoặc tới khi người dùng bấm ×. Phần này nhớ chuyến nào, viết câu, ghép câu với tin khác (cùng chỗ với câu "Chưa lưu …", notSaved, cũng ở lại
+ * tới khi hết đúng), và tắt câu khi nó hết đúng; lõi (showNotice trong so-khach-v7-ui.js) đưa cả câu lên màn.
  * edited() được gọi ở chỗ mọi lệnh sửa chuyến đi qua khi đã lưu (onTripEdited của so-khach-v7-api.js): gõ ở ô, chuyển tháng, Hoàn tác, Thử lại.
  * Chuyến còn chờ kiểm hay không thì đọc từ bản sổ, nên người khác kết luận hay xóa chuyến là câu tự hết. */
 globalThis.SoKhachV7StillHeld = options => {
   'use strict';
-  const { model, dateText, reasonText, notSaved, notice } = options;
+  const { model, dateText, reasonText, notSaved, unclear, notice } = options;
   const NAMED = 3;   // nêu tên từng ấy chuyến, còn lại đếm
   const held = new Map();   // mã chuyến → vì sao lần sửa vừa rồi làm nó bị giữ; '' khi nó đã bị giữ từ trước
   function edited({ trip_id: id, field }, result) {
@@ -6170,15 +6216,23 @@ globalThis.SoKhachV7StillHeld = options => {
   }
   let said = '', message = '', own = '';   // câu chờ kiểm lõi vừa ghép; cả câu lõi vừa đưa lên màn, và phần tin riêng trong đó
   const stay = data => [notSaved(), said = text(data)].filter(Boolean);
+  // lost: các câu phải ở lại; own: tin vừa tới ("Đã lưu." trơn đứng cạnh chúng thì bỏ); message: cả câu sẽ lên màn.
+  function compose(data, value, named) {
+    const parts = stay(data), lost = parts.join(' ');
+    own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
+    message = named([own, ...parts.filter(part => !own.includes(part))].join(' ').trim());
+    return { lost, own, message };
+  }
   // Sau mỗi lần vẽ sổ: có người vừa kết luận hay xóa chuyến thì chỉ câu chờ kiểm đổi. Tin đứng cạnh nó còn nguyên, tin khác đang hiện (có nút Hoàn tác) cũng vậy.
+  // Còn lệnh chưa rõ kết quả (unclear) thì để yên: câu nhắc Thử lại đang ở băng đầu sổ.
   function drawn(data) {
-    if (text(data) === said) return;
+    if (unclear() || text(data) === said) return;
     const toast = window.CongNoThongBao, now = toast?.shown?.() ?? '';
     if (now === '' || now === message) notice(now && own);
     else if (stay(data).length) notice('');
     else toast.keep('');
   }
-  return { edited, stay, drawn, shown: (whole, part) => { message = whole; own = part; }, forget: () => held.clear() };
+  return { edited, compose, drawn, forget: () => held.clear() };
 };
 if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7StillHeld;
 ;
@@ -6666,9 +6720,11 @@ globalThis.SoKhachV7AskPrice = (() => {
       root.addEventListener('focusin', leave);
       // Phụ phí: mỗi chuyến một lệnh "đặt loại = số" như gõ ô cột riêng (fee-ui), không đụng khoản loại khác.
       const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
-      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
-        : plan.fee ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
-        : () => plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
+      // label: tên ô như lúc gõ tay, để câu "Chưa lưu …" nêu đúng ô khi lượt dán bị trả lại.
+      const nameOf = item => `${plan.fee ? `${plan.fee.name} của` : 'Đơn giá chuyến'} ${item.container || 'phí lẻ'}`;
+      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, domestic_vnd: item.amountVnd }))
+        : plan.fee ? plan.writes.map(item => ({ label: nameOf(item), target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
+        : () => plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
       try { await api.submitSeries(action, list); }
       catch (error) {
         over(false); pasteWriting = false; pastePlan = plan;
@@ -8050,6 +8106,89 @@ window.SoKhachV7FeeAsk = confirmEl => (body, yes, focus) => {
     // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
     confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
   });
+};
+
+// Khoản ngoài bảng tổng hợp không đi qua lệnh tách PS. Mỗi lần chỉ trả lời một ô nguồn.
+window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
+  'use strict';
+  const { api, customerId, escape, showNotice, snapshot } = ctx;
+  const first = items[0], info = ctx.feeTarget(first.target_kind + ':' + first.target_id);
+  if (!info) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ps-hint-detail';
+  const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+  const types = (feeTypes ?? []).filter(t => t.active && (!t.system_key || t.system_key === 'other') && t.sign !== 'negative');
+  const options = types.map(t => `<option value="${Number(t.id)}">${escape(t.name)}</option>`).join('');
+  const trip = [first.book, first.container, info.date, info.row.current?.booking ?? info.row.booking].filter(Boolean).join(' · ');
+  const existing = info.lines.map(l => ctx.feeTypeName(l.fee_type_id) + ' ' + CongNoFormat.full(l.amount_vnd)).join(', ');
+  const sections = items.map((h, i) => {
+    const part = h.pending_fees[0];
+    const reason = info.blocked ||
+      (!/^[1-9]\d*$/.test(part.amount) ? 'Cần sửa số tiền trên sheet trước khi tính khách.' : '');
+    return `<section data-index="${i}"><b>${escape(h.source)}</b>
+      <p>${escape([h.date, h.booking, part.amount == null ? 'Chưa rõ số tiền' : CongNoFormat.full(part.amount)].filter(Boolean).join(' · '))}</p>
+      <p class="muted">${escape(h.reasons.join(' · '))}</p>
+      ${reason ? `<p>${escape(reason)}</p>` : ''}
+      ${h.ambiguous ? '<p role="note">Có nhiều dòng cùng ngày, container và cột phí trong tab này. Kiểm tra lại sheet trước khi duyệt để tránh tính trùng.</p>' : ''}
+      ${verify && !h.ambiguous ? '<label><input type="checkbox"> Xác nhận đúng chuyến này</label>' : ''}
+      <fieldset ${verify || h.ambiguous ? 'disabled' : ''}>
+      ${part.fee_type_id || reason ? '' : `<label>Loại phí ghi sổ <select><option value="">Chọn loại phí</option>${options}</select></label>`}
+      <div class="ps-pop-actions"><button class="btn" data-choice="waive">Không tính</button>
+      <button class="btn primary" data-choice="bill" ${reason || !part.fee_type_id ? 'disabled' : ''}>Tính khách</button></div>
+      </fieldset></section>`;
+  });
+  dialog.innerHTML = `<strong>${label} · ${escape(first.pending_fees[0].name)}</strong><p>Sổ · ${escape(trip)}</p>
+    ${existing ? `<p>Đã ghi trên chuyến · ${escape(existing)}</p>` : ''}
+    ${sections.join('')}<p role="alert"></p><button class="btn" data-close>Đóng</button>`;
+  const cell = opener.closest('td');
+  if (cell.matches('.fee-edit') && !cell.querySelector('.ps-mark')) {
+    dialog.querySelector('[data-close]').insertAdjacentHTML('beforebegin', '<button class="btn" data-edit>Mở ô nhập phí</button> ');
+  }
+  const alert = dialog.querySelector('[role="alert"]');
+  let busy = false;
+  dialog.oncancel = e => { if (busy) e.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  dialog.onchange = e => {
+    const section = e.target.closest('section');
+    if (e.target.matches('input')) section.querySelector('fieldset').disabled = !e.target.checked;
+    if (e.target.matches('select')) section.querySelector('[data-choice="bill"]').disabled = !e.target.value;
+  };
+  dialog.onclick = api.tracked(async e => {
+    const button = e.target.closest('button');
+    if (!button || busy || button.disabled) return;
+    if (button.hasAttribute('data-edit')) { dialog.close(); if (cell.isConnected) cell.click(); return; }
+    if (button.hasAttribute('data-close')) { dialog.close(); return; }
+    const section = button.closest('section'), h = items[Number(section.dataset.index)];
+    const confirmed = !!section.querySelector('input')?.checked;
+    if (verify && !confirmed) return;
+    if (!opener.isConnected || ctx.snapshot.version !== snapshot.version || api.notReady()) {
+      alert.textContent = api.notReady() || 'Sổ đã đổi. Đóng và mở lại ô phí.'; return;
+    }
+    const decision = button.dataset.choice, part = h.pending_fees[0];
+    const fee = decision === 'bill' ? part.fee_type_id || Number(section.querySelector('select')?.value) : null;
+    const total = h.recount ? `\nThành tiền trước VAT sẽ tính lại từ ${CongNoFormat.full(h.recount.before)} thành ${CongNoFormat.full(h.recount.after)} (đơn giá + tất cả phụ phí).` : '';
+    if (decision === 'bill' && (!fee || !window.confirm(`Ghi phí ${CongNoFormat.full(part.amount)} · ${ctx.feeTypeName(fee)} cho ${trip}?\n${h.source}${total}`))) return;
+    busy = true;
+    dialog.querySelectorAll('fieldset').forEach(el => { el.disabled = true; });
+    dialog.querySelectorAll('input').forEach(el => { el.disabled = true; });
+    alert.textContent = 'Đang lưu…';
+    let saved = false;
+    try {
+      const response = await fetch('/api/v7/ps/decision', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({customer_id: customerId, expected_version: snapshot.version, decision, confirmed,
+          source_id: h.source_id, recount: h.recount ?? null, target_kind: h.target_kind, target_id: h.target_id, fee_type_id: fee}) });
+      const result = await response.json();
+      if (!response.ok) { alert.textContent = result.message || 'Chưa lưu. Tải lại sổ để kiểm tra.'; return; }
+      saved = true;
+      await api.read();
+      dialog.close();
+      showNotice(fee ? 'Đã tính khách ' + CongNoFormat.full(part.amount) + '.' : 'Đã chọn Không tính. Công nợ giữ nguyên.');
+    } catch {
+      alert.textContent = (saved ? 'Đã lưu.' : 'Chưa rõ kết quả.') + ' Tải lại sổ để kiểm tra.';
+    } finally { busy = false; }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -14308,7 +14447,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     AMBIGUOUS: 'Container khớp nhiều chuyến nên máy không biết chuyến nào: phân loại tay ở đúng chuyến.',
     FEE_TYPE_MISSING: 'Thêm loại đó trong Cài đặt phụ phí.',
   };
-  const groupKey = item => `${item.status}|${item.message}`;
+  const groupKey = item => `${item.status}|${item.message}|${JSON.stringify(item.pending_fees ?? [])}`;
   function months(items) {
     const keys = [...new Set(items.map(item => monthKey(item.month)).filter(Boolean))].sort();
     return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
@@ -14356,12 +14495,30 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   // hộp trả lời; note là câu cho khung chi tiết trên điện thoại; todo là chữ trên nhãn việc cạnh Thành tiền (Đối soát, điện thoại), phần
   // trước dấu phẩy đứng một mình vẫn đủ nghĩa. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
   // Khoản chưa vào nợ ghi "chưa tính" và số trơn, dấu + chỉ đứng sau chữ "lệch" (soát UX 17/12/2026 mục 2).
+  function separateRows(item) {
+    const rows = [];
+    if (item.outside_vnd != null) rows.push(['Khoản khác trên sổ', vnd(big(item.outside_vnd)) + ' đ']);
+    if (item.discount_vnd != null) rows.push(['Giảm trừ riêng', vnd(big(item.discount_vnd)) + ' đ']);
+    return rows;
+  }
   function explain(item) {
+    const changes = item.comparison?.filter(p => p.delta !== '0') ?? [];
+    if (changes.length) {
+      const rows = changes.flatMap(part => [
+        [part.name + ' · Sheet', vnd(big(part.sheet)) + ' đ'],
+        [part.name + ' · Sổ khách', vnd(big(part.web)) + ' đ'],
+        [big(part.delta) > 0n ? 'Sổ thấp hơn' : 'Sổ cao hơn', strong(vnd(big(part.delta) < 0n ? -big(part.delta) : big(part.delta)) + ' đ'), 'ps-diff'],
+      ]);
+      const names = changes.map(p => p.name).join(', ');
+      return { short: 'Lệch ' + names, todo: 'lệch ' + names, sub: item.message, sum: vnd(big(item.ps_total)),
+        tip: item.message, title: 'Đối chiếu từng loại phí', rows: [...rows, ...separateRows(item)],
+        note: item.message, no: 'Giữ như sổ', fee: 'Xem phụ phí…' };
+    }
     const ps = big(item.ps_total), web = big(item.web_total) ?? 0n;
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
       case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', todo: 'phí chưa tính', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
-        title: 'Phụ phí chưa tính khách', rows: [['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
+        title: 'Phụ phí chưa tính khách', rows: [...(item.pending_fees ?? []).map(part => [escape(part.name), strong(`${vnd(big(part.amount))} đ`)]), ['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...separateRows(item), ...afterRow(item, 'Thành tiền nếu tính')],
         note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
       case 'TOTAL_DIFF': {
         if (ps === null) return null;
@@ -14401,7 +14558,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
   let listOpen = false;
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
-  const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
+  let opener = null;
+  const markOf = key => opener?.isConnected && opener.dataset.psRow === key ? opener : key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
   const ASKS = '.ps-mark';
   function decorateAsks(review) {
     const groups = new Map();
@@ -14418,16 +14576,32 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     for (const [key, items] of byRow) {
       const row = root.querySelector(`[data-row="${CSS.escape(key)}"]`);
       // Tháng khác: hiện khi xem tháng đó. Chuyến chưa xác nhận không có ô Khác bấm được thì dùng ô phí cuối.
-      const cell = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
-      if (!cell) continue;
+      const fallback = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
+      if (!fallback) continue;
+      const parts = items.find(item => item.status === 'WEB_NO_FEE')?.pending_fees ?? [];
+      const amounts = new Map();
+      for (const part of parts) {
+        const target = row.querySelector(`td.fee[data-fee-type="${Number(part.fee_type_id)}"]`) ?? fallback;
+        amounts.set(target, (amounts.get(target) ?? 0n) + big(part.amount));
+      }
+      for (const part of items.flatMap(item => item.comparison ?? [])) {
+        if (part.delta === '0') continue;
+        const target = row.querySelector('td.fee[data-fee-type="' + Number(part.fee_type_id) + '"]') ?? fallback;
+        amounts.set(target, null);
+      }
+      if (!amounts.size) amounts.set(fallback, null);
+      for (const [cell, amount] of amounts) markCell(cell, amount, items, key);
+    }
+  }
+  function markCell(cell, amount, items, key) {
       const views = items.map(explain);
       const tip = views.length > 1 ? `${views.length} câu: ${views.map(view => lower(view.short)).join(', ')}` : views[0].tip;
       if (!cell.textContent) cell.insertAdjacentHTML('beforeend', `<span class="fee-dash" aria-hidden="true">${CongNoFormat.BLANK}</span>`);
       // Sổ chưa có số nào mà bảng chi phí có đúng một khoản: hiện luôn số đó, mờ, thay dấu "—". Vẫn là .fee-dash nên không lẫn vào số
       // chép ra, bản điện thoại hay dòng Cộng.
       const dash = cell.querySelector('.fee-dash');
-      if (dash && items.length === 1 && items[0].status === 'WEB_NO_FEE') {
-        dash.textContent = views[0].sum;
+      if (dash && (amount !== null || (items.length === 1 && items[0].status === 'WEB_NO_FEE'))) {
+        dash.textContent = amount === null ? views[0].sum : vnd(amount);
         dash.classList.add('ps-suggest');
       }
       cell.removeAttribute('title');   // chữ "Phụ phí khác (n khoản)" của ô sẽ hiện chồng lên chú thích của dấu
@@ -14437,7 +14611,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
         + `data-why="${escape([...new Set(views.map(view => view.todo))].join(' · '))}" data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === CongNoFormat.BLANK || items[0].status === 'TYPED_CONFLICT' ? '' : views[0].sum)}" `
         + `data-sub="${escape(views.length > 1 ? tip : ['TOTAL_DIFF', 'TYPED_CONFLICT'].includes(items[0].status) ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
-    }
   }
   // Khoản đã trả lời "Không tính": ô Khác còn trống thì ghi "không tính", để phân biệt với chuyến không có khoản nào.
   function markWaived(waived) {
@@ -14506,7 +14679,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     psPlace();
   }
-  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button.dataset.psRow === openKey)));
+  const markOpen = () => root.querySelectorAll(ASKS).forEach(button => button.setAttribute('aria-expanded', String(button === markOf(openKey))));
   // Lõi gọi lại sau khi vẽ xong: bề ngang cột chỉ có từ lúc đó.
   function psPlace() {
     if (!openKey) return;
@@ -14521,7 +14694,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (over > 0) box.scrollLeft += over;
   }
   // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.
-  function openPop(key) {
+  function openPop(key, button = null) {
+    opener = button;
     openKey = key;
     uncover(markOf(key));
     renderPop();
@@ -14581,7 +14755,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     if (mark && root.contains(mark)) {
       event.stopPropagation();
       event.preventDefault();
-      if (openKey === mark.dataset.psRow) closePop(); else openPop(mark.dataset.psRow);
+      if (mark === markOf(openKey)) closePop(); else openPop(mark.dataset.psRow, mark);
       return;
     }
     if (openKey && !inside('.ps-pop')) closePop(document.activeElement === document.body);
@@ -14629,6 +14803,63 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const other = row.querySelector('td.fee-other');
     if (other) other.innerHTML = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span><small>${cells.otherCount} khoản</small>` : '';
   }
+  // Link từ bảng đối soát chỉ mang tọa độ. Kiểm lại chuyến đích khi lấy số từ máy chủ.
+  const opened = new URLSearchParams(location.search);
+  const sourceKey = /^(\d{4}-\d{2})\/([1-9]\d{0,6})$/.exec(opened.get('psSource') ?? '');
+  const sourceTrip = opened.get('chuyen');
+  let sourceRead;
+  function showSource(bar) {
+    if (!sourceKey || !sourceTrip || !/^g?\d+$/.test(sourceTrip)) return;
+    const [, month, num] = sourceKey;
+    const key = sourceTrip.startsWith('g') ? 'legacy-' + sourceTrip.slice(1) : 'trip-' + sourceTrip;
+    const row = root.querySelector('[data-row="' + key + '"]');
+    if (!row) return;
+    sourceRead ??= fetch('/api/v7/ps/audit?month=' + month, { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null).catch(() => null);
+    sourceRead.then(d => {
+      if (!bar.isConnected || !row.isConnected || root.querySelector('.ps-origin-note')) return;
+      const r = d?.rows?.find(x => x.num === Number(num));
+      const found = r && (r.candidates ?? [r]).find(x => x.customer === customerId &&
+        (x.kind === 'legacy' ? 'g' : '') + x.target === sourceTrip);
+      const block = document.createElement('div');
+      block.className = 'price-panel ps-origin-note';
+      block.setAttribute('role', 'status');
+      block.textContent = !found || d.stale || d.error || d.unavailable ? 'Cần tải lại đối soát để kiểm tra nguồn phí.' :
+        [r.candidates ? 'Chuyến gợi ý, chưa gán phí' : 'Chỉ đối chiếu, chưa ghi thêm phí', r.container, d.tab,
+          ...r.parts.map(p => p.col + r.num + ' ' + p.name + ' ' + (p.amount == null ? 'cần kiểm tra' : CongNoFormat.full(p.amount)) +
+            (p.unverified ? ' (chưa xác nhận)' : '')), ...(found.reasons ?? [])].join(' · ');
+      bar.insertAdjacentElement('afterend', block);
+    });
+  }
+  function markHints(hints) {
+    const groups = new Map();
+    for (const hint of hints) {
+      const row = root.querySelector(`[data-row="${CSS.escape(rowKey(hint))}"]`);
+      const part = hint.pending_fees[0];
+      const cell = row?.querySelector(part.fee_type_id ? `td.fee[data-fee-type="${Number(part.fee_type_id)}"]`
+        : `td[data-ps-col="${CSS.escape(part.name)}"]`);
+      if (!cell) continue;
+      if (!groups.has(cell)) groups.set(cell, []);
+      groups.get(cell).push(hint);
+    }
+    for (const [cell, items] of groups) {
+      const part = items[0].pending_fees[0], verify = items.length > 1 || items[0].verify;
+      const label = verify ? 'Cần xác minh' : 'Chờ duyệt';
+      const detail = items.map(h => [h.source, h.pending_fees[0].amount == null ? 'Chưa rõ số tiền' :
+        CongNoFormat.full(h.pending_fees[0].amount), ...h.reasons].join(' · ')).join('\n');
+      const button = document.createElement('button');
+      const occupied = cell.querySelector('.ps-mark') || cell.textContent.trim() && !cell.querySelector('.fee-dash');
+      button.type = 'button'; button.className = 'fee-dash ps-hint' + (verify ? ' verify' : '') + (occupied ? ' corner' : '');
+      button.textContent = occupied ? '?' : items.length > 1 ? items.length + ' nguồn' :
+        part.amount == null ? '?' : vnd(BigInt(part.amount));
+      button.setAttribute('aria-label', button.dataset.tip = label + ' · ' + detail);
+      button.onclick = event => {
+        event.stopPropagation();
+        window.SoKhachV7HintDialog(ctx, items, verify, button, ctx.feeTypes);
+      };
+      cell.append(button);
+    }
+  }
   function psAfterRender(data, active) {
     const ps = active ? data.ps_fees ?? {} : {};
     const ready = ps.ready ?? [];
@@ -14645,9 +14876,12 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     // SO-GON-04 (L7): nút việc chờ nằm ở dải ngay dưới đầu sổ, cùng các nút ghi từ Sheet.
     const bar = root.querySelector('.book-bar');
     if (!bar) return;
+    if (active) showSource(bar);
     if (ready.length && psView !== 'confirm') bar.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-approve">Tách ${ready.length} phụ phí theo bảng PS</button>`);
     markWaived(ps.waived ?? []);
     decorateAsks(review);
+    if (ps.hints_unavailable) bar.insertAdjacentHTML('afterend', '<div class="price-panel">Chưa tải đủ phụ phí bổ sung. Kiểm tra lại nguồn.</div>');
+    if (psView !== 'confirm') markHints(ps.hints ?? []);
     let anchor = bar;
     while (anchor.nextElementSibling?.matches('.price-panel')) anchor = anchor.nextElementSibling;
     const placed = review.filter(item => item.target_kind).length;
@@ -15721,6 +15955,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const own = ctx.shownCols.map(col => {
       if (col === 'customs') return customsCell(parts.customs);
       if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
+      if (String(col).startsWith('ps:')) return `<td class="num fee" data-ps-col="${escape(String(col).slice(3))}"></td>`;
       const value = cells.own[ctx.shownFeeIds.indexOf(col)];
       const ask = col === ctx.oceanId && lacksOcean(trip, editable);
       return ownCell(col, feeTypeName(col), value, editable, `${col === ctx.oceanId ? ' price-cut' : ''}${ask ? ' fee-ask' : ''}`, ask ? ', chưa nhập' : '');
@@ -16212,7 +16447,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
       if (lacksOcean(data, trip)) add(trip.month, `trip-${trip.id}`, 'chuyến thiếu cước tàu');
     }
     const monthOf = (kind, id) => (kind === 'legacy' ? data.legacy_rows ?? [] : trips).find(row => String(row.id) === String(id))?.month;
-    for (const item of data.ps_fees?.review ?? []) {
+    for (const item of [...(data.ps_fees?.review ?? []), ...(data.ps_fees?.hints ?? [])]) {
       if (item.target_kind) add(monthOf(item.target_kind, item.target_id), `${item.target_kind}-${item.target_id}`, 'chuyến có phí cần xem');
     }
     const sheet = data.sheet_sync?.items ?? [];
@@ -16403,7 +16638,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const feeTotals = model.feeColumnTotals(counted.map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
     const partTotals = ctx.oceanId ? model.pricePartTotals(counted, ctx.oceanId) : null;
-    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
+    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : (feeTotals.own[ctx.shownFeeIds.indexOf(col)] ?? null)), feeTotals.otherVnd]
       .map((value, index) => num(value === null ? '' : model.formatVnd(value), ctx.oceanId && ctx.shownCols[index] === ctx.oceanId ? 'fee price-cut' : 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
@@ -17985,7 +18220,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part && model.PART_TITLES[col] ? ` title="${model.PART_TITLES[col]}"` : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -18103,7 +18338,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // tải lại thì về mặc định; không nhớ theo trình duyệt để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
-    const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
+    const columnName = col => String(col).startsWith('ps:') ? String(col).slice(3) : model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false, feeOverride = null;   // feeOverride: true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     const keptFeeIds = new Set();   // cột vừa thêm: còn trống vẫn hiện tới khi tải lại hay bấm nút cột phí trống (COT-PHI-CANH-KHAC-01)
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
@@ -18203,10 +18438,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => {
-      ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
-      if (!api.hasPending()) stillHeld.drawn(data);
-    };
+    const drawSnapshot = data => { ctx.heldDraw(data, () => asks.draw(data, drawBook)); stillHeld.drawn(data); };   // heldDraw: giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
     function drawBook(data) {
       const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js)
       redrawDue = false;
@@ -18223,9 +18455,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       fitWidth = root.querySelector?.('#the-so .ledger-book')?.clientWidth || fitWidth;   // vừa đổi cỡ màn: khung cũ còn đó, đã có bề ngang mới
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
+      const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
+      const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
+      const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
+        if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
       };
       const cols = pickCols(feeOverride);
@@ -18302,13 +18538,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     const paintStatus = () => { const status = root.querySelector('.book-status'); if (status) status.innerHTML = statusRows(snapshot); };
     // HANG-DOI-GIU-SO-01: còn ô "Chưa lưu …" (api.notSaved) thì câu đó ở lại cạnh mọi tin sau, tới khi ô đó lưu được hoặc người dùng bấm ×.
     // Câu chuyến còn CHỜ KIỂM sau khi sửa (so-khach-v7-con-cho-kiem.js) cũng ở lại như vậy, tới khi có người kết luận chuyến.
-    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', notice: showNotice });
+    const stillHeld = globalThis.SoKhachV7StillHeld({ model, dateText, reasonText: code => ctx.reviewReasonText[code], notSaved: () => api.notSaved?.() ?? '', unclear: () => api.hasPending(), notice: showNotice });
     function showNotice(value) {
       const named = text => (ctx.presenceStale ? ctx.presenceStale(text) : text);
-      const stay = stillHeld.stay(snapshot), lost = stay.join(' ');
-      const own = lost && value === 'Đã lưu.' ? '' : String(value ?? '');
-      const message = named([own, ...stay.filter(text => !own.includes(text))].join(' ').trim());
-      stillHeld.shown(message, own);
+      const { lost, own, message } = stillHeld.compose(snapshot, value, named);
       const toast = window.CongNoThongBao;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };

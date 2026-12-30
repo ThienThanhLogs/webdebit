@@ -1,0 +1,96 @@
+{
+ "the": "v384",
+ "ten": "Hoàn tác đổi ngày đè ngày người khác vừa sửa",
+ "mong": [
+  {
+   "loai": "DE-NGUOI-KHAC",
+   "o": "16:ngay",
+   "so": "2026-09-20"
+  }
+ ],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "doi-ngay",
+    "dong": 16,
+    "ngay": "2026-08-20",
+    "tra": "chuyen"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "lam": "nguoi-khac",
+    "o": "16:ngay",
+    "so": "2026-08-25"
+   },
+   {
+    "lam": "tin"
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   },
+   {
+    "lam": "hoan-tac",
+    "thu": 0
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}
