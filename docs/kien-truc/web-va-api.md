@@ -151,6 +151,12 @@ Người nhập gõ xuống một cột giá nhanh hơn máy chủ trả lời. 
 
 ```mermaid
 stateDiagram-v2
+  state "Hiện ngay" as HienNgay
+  state "Chờ gửi" as ChoGui
+  state "Đang gửi" as DangGui
+  state "Đã lưu" as DaLuu
+  state "Từ chối" as TuChoi
+  state "Chưa rõ" as ChuaRo
   [*] --> HienNgay: gõ xong một ô
   HienNgay --> ChoGui: vá bản sổ trên màn, vào hàng đợi
   ChoGui --> DangGui: tới lượt, mang phiên bản lệnh trước trả về

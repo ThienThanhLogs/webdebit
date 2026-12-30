@@ -91,20 +91,15 @@ Booking chỉ có tên chủ hàng gõ tay. Một tên có nhiều cách viết,
 
 [`v7_inbox.py`](../../cong-no-web-handoff/web/v7_inbox.py) là một luồng nền trong API. Nó vừa tính danh sách Việc cần làm, vừa tự ghi phần đã chắc. Năm loại việc bật tắt riêng bằng cờ `WEBDEBIT_AUTO_SHEET`.
 
-```mermaid
-flowchart TB
-  T["Mỗi 5 giây: bản chụp đổi chưa?"]
-  T -->|"đổi và đã yên 90 giây, hoặc 15 giây khi có tín hiệu"| A["Chiếu mọi sổ, 2 luồng"]
-  A --> B["Khóa lại các tháng máy lỡ để mở"]
-  B --> L["Với từng sổ có việc"]
-  L --> W1["1. Ô chữ, ngày, booking theo Sheet"]
-  W1 --> W2["2. Sửa số container"]
-  W2 --> W3["3. Xóa chuyến booking đã bỏ"]
-  W3 --> W4["4. Dán chuyến biển, chuyến bộ mới"]
-  W4 --> W5["5. Điền giá theo bảng giá của sổ"]
-  W5 --> W6["6. Tách phụ phí theo PS"]
-  W6 --> Z["Chiếu lại sổ, báo trang nếu phiên bản đổi"]
-```
+Mỗi 5 giây luồng này xem bản chụp có đổi không. Đổi thì chờ yên 90 giây, hoặc 15 giây khi bộ đọc vừa chạy theo tín hiệu, rồi tính lại mọi sổ bằng hai luồng và khóa lại các tháng máy lỡ để mở. Sau đó, với từng sổ có việc:
+
+1. Lấy ô chữ, ngày, số booking theo Sheet.
+2. Sửa số container.
+3. Xóa chuyến booking đã bỏ.
+4. Dán chuyến biển, rồi chuyến bộ mới.
+5. Điền giá theo bảng giá của sổ.
+6. Tách phụ phí theo PS.
+7. Tính lại sổ đó, báo các trang đang mở nếu phiên bản đổi.
 
 Thứ tự này có lý do. Sửa container đứng trước dán chuyến, để dòng vừa được sửa số không bị coi là chuyến mới. Dán chuyến đọc lại dữ liệu cho từng sổ, để chuyến vừa vào sổ trước chặn được ở sổ sau. Điền giá đứng sau dán chuyến, để chuyến mới nhận giá ngay.
 

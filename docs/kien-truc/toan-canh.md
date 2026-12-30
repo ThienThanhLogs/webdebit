@@ -66,59 +66,39 @@ Không có bên ngoài nào ghi thẳng vào sổ. Sheet, giấy và tin nhắn 
 
 ## Các phần chạy trên máy chủ và PC
 
+**Đường dữ liệu vào sổ.** Mỗi nguồn thành file trước; chỉ ba chỗ ghi được vào DB.
+
 ```mermaid
-flowchart TB
-  subgraph EXT["Nguồn ngoài"]
-    SH["Google Sheet"]
-    ZA["Zalo"]
-    WE["WeChat"]
-    AI["Anthropic"]
-  end
-  subgraph PC["PC anhhao"]
-    LS["live-sync Zalo<br/>ngoài repo"]
-    AG["zalo_agent<br/>gói tin, OCR, che chữ"]
-    PULL["Kéo bản sao<br/>diễn tập phục hồi"]
-  end
-  subgraph HAO["hao"]
-    subgraph READ["Bộ đọc, chỉ ghi file"]
-      SS["sheet_sync_runner<br/>v7_ps_snapshot"]
-      SW["v7_sheet_watch"]
-      INS["insurance_import"]
-    end
-    F[("File JSON<br/>bản chụp")]
-    API["v7_ledger_api<br/>HTTP và máy ghi sổ"]
-    POST["insurance_post"]
-    REC["So sổ với booking<br/>doanh thu"]
-    DB[("PostgreSQL 18<br/>sokhach, doixe")]
-    subgraph BOT["Bot"]
-      KZ["Kênh Zalo<br/>Node"]
-      KW["Kênh WeChat"]
-      BZ["Bộ não Zalo và web"]
-      BW["Bộ não WeChat"]
-      HE["Hermes web<br/>container"]
-    end
-    WD["v7_watchdog"]
-    BA["Sao lưu, pgBackRest"]
-  end
-  SH --> SS --> F
-  SH -.->|"giờ sửa"| SW -.->|"gọi chạy ngay"| SS
-  ZA --> LS --> AG -->|"SSH"| F
-  ZA <--> KZ <--> BZ
-  KZ -->|"PDF"| INS --> F
-  WE <--> KW <--> BW
-  F --> API --> DB
-  F --> POST --> DB
-  F --> REC --> F
-  REC -->|"đọc"| DB
-  BZ -->|"chỉ GET"| API
-  BW -->|"chỉ GET"| API
-  API <-->|"socket Unix"| BZ
-  BZ --> HE --> AI
-  BZ --> AI
-  BW --> AI
-  WD -->|"chỉ đọc"| API
-  WD -->|"chỉ đọc"| DB
-  DB --> BA --> PULL
+flowchart LR
+  SH["Google Sheet"] --> SS["Bộ đọc Sheet<br/>sheet_sync_runner, v7_ps_snapshot"]
+  SH -.->|"giờ sửa"| SW["v7_sheet_watch"] -.->|"gọi chạy ngay"| SS
+  ZA["Zalo"] --> KZ["Kênh Zalo"] -->|"PDF"| INS["insurance_import"]
+  ZA --> PC["PC anhhao<br/>live-sync, zalo_agent"]
+  SS --> F[("File trên máy chủ")]
+  INS --> F
+  PC -->|"gói tin, SSH"| F
+  F --> API["v7_ledger_api<br/>người bấm và máy ghi sổ"]
+  F --> POST["insurance_post"]
+  U["Trình duyệt"] --> API
+  API --> DB[("PostgreSQL 18<br/>sokhach, doixe")]
+  POST --> DB
+```
+
+**Các phần chỉ đọc, đứng quanh sổ.** Chi tiết bot ở [trang bot](bot-va-ai.md#các-tiến-trình).
+
+```mermaid
+flowchart LR
+  DB[("PostgreSQL 18")]
+  API["v7_ledger_api"]
+  BOT["Bộ não bot<br/>Zalo, web, WeChat"] -->|"chỉ GET"| API
+  API --> DB
+  REC["So sổ với booking, doanh thu<br/>mỗi giờ"] -->|"đọc"| DB
+  WD["Máy canh<br/>15 phút"] -->|"đọc"| DB
+  WD -->|"/healthz"| API
+  DB --> BA["Sao lưu, pgBackRest"]
+  BA --> R2["Cloudflare R2"]
+  BA --> PULL["PC kéo về<br/>diễn tập phục hồi"]
+  WD --> HC["healthchecks.io"]
 ```
 
 [`web/v7_jobs.json`](../../cong-no-web-handoff/web/v7_jobs.json) khai 56 job: 42 đang bật, 3 tắt có chủ ý, 11 đã nghỉ. Phần còn ghi sổ: API (người bấm), máy ghi sổ trong API, `insurance_post.py`, và hai job tạm đã hết lịch dùng để giữ mở rồi khóa lại tháng 11/2026.
