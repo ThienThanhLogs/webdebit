@@ -9,6 +9,7 @@
 
 const path = require("node:path");
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const { test } = require("./shared-browser.js");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
@@ -71,6 +72,16 @@ test("nhập liệu: hai lệnh gửi cùng lúc mà tới đảo nhau thì phá
   const [thuong, docMuon, ghiMuon] = [await choi(chuoi), await choi(chuoi, { tre: muon(true) }), await choi(chuoi, { tre: muon(false) })];
   assert.deepEqual(docMuon, thuong);
   assert.deepEqual(ghiMuon, thuong);
+});
+
+// Seed 30834 mất giá vì hai thẻ chồng nhau, v418 và v425. Coi v425 như chưa ai khai thì lượt tìm phải đỏ và chỉ đúng phím mũi tên. Trước đây rút gọn
+// bỏ mất mũi tên, còn lại v418, nên lượt đêm xanh dù có một lỗi chưa ai biết.
+test("nhập liệu: lỗi chưa khai nằm chồng lên thẻ cũ thì lượt tìm vẫn đỏ", { timeout: 120_000 }, () => {
+  const { NODE_TEST_CONTEXT: _, GITHUB_STEP_SUMMARY: __, ...env } = process.env;
+  const kq = spawnSync(process.execPath, [path.join(BO, "chay.js"), "--chuoi", "1", "--hat", "30.834", "--bo-the", "v425"], { encoding: "utf8", env });
+  assert.equal(kq.status, 1, kq.stdout + kq.stderr);
+  assert.match(kq.stdout, /Lỗi mới: MAT-IM gia \| rieng \| mui-ten × 1, hạt 30834\./);
+  assert.match(kq.stdout, /Bộ kiểm hỏng: không/);
 });
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.

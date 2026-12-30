@@ -56,12 +56,14 @@ const SO_CU = ["SO-CU-DE-MOI", "SO-CU-BAO-MAT"];
 const conLoi = (y, loi) => cungKieu(y, loi) || SO_CU.includes(y.loai) && SO_CU.includes(loi.loai) && cot(y) === cot(loi);
 const daHet = (kq, loi) => kq.trangThai === "xong" && !kq.loi.some((y) => conLoi(y, loi));
 
+const hopKieu = (v, loi, chuoi, co) => !(v.loai && !v.loai.includes(loi.loai)) && !(v.o && !v.o.includes(cot(loi))) && !(v.cot && v.cot !== chuoi.mau.cot) && v.co.every((x) => co.has(x));
+
 /** Vùng đã khai gây ra lỗi này: { ca, vung }, hoặc undefined là lỗi lạ. `loiCua(chuỗi)`: chạy lại chuỗi, trả doiChieu(). */
 async function vungCua(chuoi, loi, ds, loiCua) {
   const co = new Set(dauHieu(chuoi, loi).co);
   for (const ca of ds) {
     for (const v of ca.vung) {
-      if ((v.loai && !v.loai.includes(loi.loai)) || (v.o && !v.o.includes(cot(loi))) || (v.cot && v.cot !== chuoi.mau.cot) || !v.co.every((x) => co.has(x))) continue;
+      if (!hopKieu(v, loi, chuoi, co)) continue;
       let dung = true;
       for (const x of v.co) dung = dung && daHet(await loiCua(boThu(chuoi, x)), loi);
       if (dung) return { ca, vung: v };
@@ -90,4 +92,13 @@ async function xepLoai(chuoi, cacLoi, ds, loiCua) {
   return ra.map(({ loi, the, chuaRo }) => ({ loi, the, ...(!the && chuaRo && { chuaRo }) }));
 }
 
-module.exports = { docCa, vungCua, xepLoai, doiChieu, soVoiMong, cungLoi, cungKieu, THU_MUC };
+/** Lỗi không thuộc riêng thẻ nào: hai thẻ cũ chồng nhau, hay còn một nguyên nhân chưa ai khai? Bỏ cùng lúc thao tác của mọi thẻ có thể gây ra kiểu lỗi
+ * này, cộng các thẻ đã nhận lỗi khác trong chính chuỗi (`theDaNhan`: chúng hay kéo theo). Trả { chuoi, kq, con }: `con` là lỗi cùng kiểu vẫn còn,
+ * nghĩa là chắc chắn có nguyên nhân chưa khai. Chuỗi trả về không còn thao tác của thẻ cũ nên rút gọn nó thì ra đúng lỗi mới. */
+async function boMoiThe(chuoi, loi, ds, theDaNhan, loiCua) {
+  const co = new Set(dauHieu(chuoi, loi).co), vung = ds.flatMap((ca) => ca.vung.filter((v) => hopKieu(v, loi, chuoi, co) || theDaNhan.includes(ca.the) && v.co.every((x) => co.has(x))));
+  const con = [...new Set(vung.flatMap((v) => v.co))].reduce((c, x) => boThu(c, x), chuoi), kq = await loiCua(con);
+  return { chuoi: con, kq, con: kq.trangThai === "xong" ? kq.loi.find((y) => conLoi(y, loi)) : undefined };
+}
+
+module.exports = { docCa, vungCua, xepLoai, boMoiThe, doiChieu, soVoiMong, cungLoi, cungKieu, THU_MUC };

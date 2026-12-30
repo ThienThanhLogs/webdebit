@@ -102,7 +102,9 @@ function toGiay() {
       if (!nguon) return;
       for (const so of mat) {
         const ho = nguoiKhac.findLast((x) => x.so === so && x.o === o);
-        if (ho && !nguon.thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so ?? "lệnh xóa"} đè ${so} của người khác; lúc đó màn còn hiện ${nguon.thay.join(", ") || "trống"}`, nguon.so ?? so);
+        // Lệnh xóa có thể gộp nhiều lần làm ở ô đó: đã thấy số ấy ở lần nào thì cũng là đã thấy (xóa hai lần liền, lần sau ô đã trống).
+        const thay = nguon === lenhXoa ? [...go, ...xoa].filter((x) => x.o === o).flatMap((x) => x.thay) : nguon.thay;
+        if (ho && !thay.includes(so)) them("DE-NGUOI-KHAC", o, `${nguon.so ?? "lệnh xóa"} đè ${so} của người khác; lúc đó màn còn hiện ${nguon.thay.join(", ") || "trống"}`, nguon.so ?? so);
       }
     },
 

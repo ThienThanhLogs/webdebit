@@ -371,8 +371,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     if (cho.length) continue;
     const nut = page.locator(".retry-command");
     if (await nut.count()) {
-      // Hộp hỏi còn mở thì che nút Thử lại: trả lời "không" bằng Esc như người dùng rồi mới bấm.
-      if (await page.locator(".fee-confirm:not([hidden]),.move-ask").count()) await phim("Escape");
+      // Hộp hỏi còn mở thì che nút Thử lại: trả lời "không" bằng Esc như người dùng rồi mới bấm. Esc này trả lời hộp hỏi, không phải người gõ
+      // bỏ số: tính là tự bỏ thì số gõ rơi vào hộp hỏi mất im mà vẫn xanh.
+      if (await page.locator(".fee-confirm:not([hidden]),.move-ask").count()) { goDo = null; await phim("Escape"); }
       ghiVet("bấm Thử lại");
       await nut.first().click();
       await lang();

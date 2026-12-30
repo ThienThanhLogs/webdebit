@@ -11,7 +11,7 @@ const path = require("node:path");
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { toGiay, LUAT } = require(path.join(BO, "to-giay.js"));
 const { sinh, rutGon, boThu, dauHieu, mauSo, nhoHon, NHOM, doPhu, kePhu } = require(path.join(BO, "chuoi.js"));
-const { docCa, soVoiMong, vungCua, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
+const { docCa, soVoiMong, vungCua, boMoiThe, xepLoai, cungLoi, doiChieu } = require(path.join(BO, "ca.js"));
 const { chayNhanh, HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
@@ -117,6 +117,8 @@ const GIAY = [
   ["xóa trắng làm mất số người khác vừa ghi mà chưa ai thấy", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["xóa trắng rồi rời ô, trang vẫn xóa số người khác vừa ghi", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, [], ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["đã thấy số người khác rồi mới xóa thì được", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhXoa(A, ["61000000"]); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["thấy số người khác, xóa, rồi xóa lần nữa lúc ô đã trống", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhXoa(A, ["61000000"]); g.dinhXoa(A, []); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
+  ["xóa hai lần mà lần nào cũng chưa thấy số người khác", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhXoa(A, ["1000"]); g.dinhXoa(A, []); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
   ["đã lưu mà màn nói chưa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Chưa lưu 41.010.000" }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],
@@ -311,6 +313,20 @@ test("bỏ thao tác của thẻ cũ mà số vẫn mất, chỉ khác là hết
     assert.equal((await vungCua(chuoi, loi, ds, async () => xong([])))?.ca.the, "cu", "đối chứng: hết hẳn thì là thẻ cũ");
     assert.equal(await vungCua(chuoi, loi, ds, async () => xong([con])), undefined, `${loi.loai} thành ${con.loai}`);
   }
+});
+
+// Một lỗi có hai nguyên nhân: bỏ thẻ nào một mình thì số vẫn mất. Bỏ cùng lúc mọi thẻ cũ mới tách được "hai thẻ cũ" với "còn một thứ chưa khai".
+test("bỏ mọi thẻ cũ cùng lúc: hết thì là thẻ cũ chồng nhau, còn thì là lỗi mới, chưa so được thì không nói gì", async () => {
+  const chuoi = { phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [{ ma: 0, lam: "chen", truoc: 13 }, { ma: 1, lam: "hoan-tac", thu: 0 }, { ma: 2, lam: "esc" }] };
+  const loi = { loai: "MAT-IM", o: "13:gia", so: "1" }, khac = { loai: "MAT-IM", o: "15:gia", so: "2" }, vung = (co, o = "gia") => [{ co: [co], loai: ["MAT-IM"], o: [o] }];
+  const mat = (...co) => async (c) => xong(c.buoc.some((b) => co.includes(b.lam)) ? [khac] : []), a = { the: "a", vung: vung("chen") }, b = { the: "b", vung: vung("hoan-tac") };
+  assert.equal((await boMoiThe(chuoi, loi, [a, b], [], mat("chen", "hoan-tac"))).con, undefined, "hai thẻ đã khai chồng nhau");
+  const moi = await boMoiThe(chuoi, loi, [a], [], mat("chen", "hoan-tac"));
+  assert.deepEqual([moi.con, moi.chuoi.buoc.map((x) => x.lam)], [khac, ["hoan-tac", "esc"]], "gỡ thẻ b: lỗi còn, ở chuỗi không còn thao tác của thẻ a");
+  const phi = { the: "b", vung: vung("hoan-tac", "phi") };
+  assert.deepEqual((await boMoiThe(chuoi, loi, [a, phi], [], mat("chen", "hoan-tac"))).con, khac, "thẻ khai cột khác không được đỡ cho lỗi này");
+  assert.equal((await boMoiThe(chuoi, loi, [a, phi], ["b"], mat("chen", "hoan-tac"))).con, undefined, "trừ khi thẻ đó đã nhận một lỗi khác trong chính chuỗi");
+  assert.equal((await boMoiThe(chuoi, loi, [a], [], async () => ({ trangThai: "unknown", vi: "x" }))).con, undefined);
 });
 
 test("lỗi cũ đứng trước không che lỗi mới trong cùng chuỗi", async () => {
