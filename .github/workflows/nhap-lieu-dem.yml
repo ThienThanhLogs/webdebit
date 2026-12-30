@@ -12,9 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
+        # Tối đa 20: bước tìm có hạn 32 phút, gồm cả 10 phút rút gọn. Quá hạn thì GitHub dừng ngang, không có tổng kết.
         description: Số phút tìm lỗi
-        type: number
-        default: 15
+        type: choice
+        options: ['5', '10', '15', '20']
+        default: '15'
       seed:
         description: Seed; 0 là lấy số thứ tự lượt chạy
         type: number

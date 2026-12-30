@@ -120,7 +120,7 @@ Khi đỏ:
 | --- | --- | --- | --- |
 | Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 33 ca, 4 chuỗi gốc lấy từ CI, 11 seed chạy đúng hết và 14 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 67 giây cả hai file, riêng các seed này 18 giây (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược, không tìm bằng seed mới | 3 phút |
-| Đêm | 03:10 mỗi đêm và chạy tay (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút. Gặp lỗi mới thì đỏ. Artifact giữ chuỗi gốc, chuỗi rút gọn, và mỗi seed có lượt đối chiếu unknown một file `unknown_<seed>` | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
+| Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút tìm (`nhap-lieu-dem.yml`) | Cài 18 lỗi ngược; tìm lỗi mới 15 phút bằng seed mới, rút gọn thêm tối đa 10 phút. Gặp lỗi mới thì đỏ. Artifact giữ chuỗi gốc, chuỗi rút gọn, và mỗi seed có lượt đối chiếu unknown một file `unknown_<seed>` | 3 phút + 15 phút, khoảng 15 chuỗi mỗi phút |
 
 PR không tìm lỗi mới bằng seed ngẫu nhiên: PR sửa một chữ mà đỏ vì xui seed thì không ai tin nó nữa. PR hỏi "thay đổi này có làm hỏng gì không", lượt đêm hỏi "web còn lỗi gì chưa biết" ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (5)). Cài lỗi ngược không chạy ở mỗi PR: nó kiểm bộ kiểm, và bộ kiểm hiếm khi đổi. Bộ đêm không thuộc `ci-ok`.
 
@@ -293,7 +293,7 @@ Trước đây PR sửa bộ kiểm cũng tìm bằng seed mới ở mỗi lần
 
 **Bỏ 6 trong 20, còn 14.** Năm seed (4002, 4007, 4008, 4017, 4038) vì phát lại không y hệt khi sáu tiến trình cùng chạy, mỗi tiến trình 5 lượt. Seed thứ sáu, 4103, ổn định trên Windows nhưng trên Linux nút Ghi của hộp dán không bấm được nên lượt dán bị hụt (mục 4 "Phát lại"). Một vòng dài hơn (8 lượt) đã bị dừng giữa chừng, không tính là đạt.
 
-**Bộ kiểm sai ở đâu.** Trên Linux, seed 4000 có 1 trong 8 lượt ra kết quả khác. Trang gửi lệnh đọc sổ và lệnh ghi giá gần như cùng lúc, bộ kiểm đánh số theo thứ tự tới, nên bước "trả lệnh thứ hai" có khi trả nhầm lệnh. Nay trang tự gắn số lúc gửi. Một bài thử ép từng loại lệnh tới muộn và đòi nhật ký giống từng chữ; quay về cách cũ thì bài đó đỏ. Sau khi sửa, seed 4000, năm seed đã bỏ và chuỗi đầy đủ của 7075 đều giống nhau 18/18 lượt khi sáu tiến trình cùng chạy. Năm seed đó vẫn để ngoài.
+**Bộ kiểm sai ở đâu.** Trên Linux, seed 4000 có 1 trong 8 lượt ra kết quả khác. Trang gửi lệnh đọc sổ và lệnh ghi giá gần như cùng lúc, bộ kiểm đánh số theo thứ tự tới, nên bước "trả lệnh thứ hai" có khi trả nhầm lệnh. Nay trang tự gắn số lúc gửi. Một bài thử ép từng loại lệnh tới muộn và đòi nhật ký giống từng chữ; quay về cách cũ thì bài đó đỏ. Sau khi sửa, seed 4000, năm seed đã bỏ và chuỗi đầy đủ của 7075 đều giống nhau 18/18 lượt khi sáu tiến trình cùng chạy. 14 seed cố định chạy lại ở sáu tiến trình, mỗi tiến trình 2 lượt: đúng hết. Cả dải 4000 tới 4109 chạy lại: không lỗi mới, phần phủ và 9 lượt unknown y như trước khi sửa. Năm seed đó vẫn để ngoài.
 
 **Hai lỗi CI tìm ra trên `afe002e9`** (run 52658312449), đều là lỗi web thật, cùng gốc với thẻ đã có:
 

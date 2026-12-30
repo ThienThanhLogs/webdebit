@@ -263,6 +263,9 @@ test("workflow: PR không tìm bằng seed mới, lượt đêm và chạy tay t
   assert.match(yml, /\n {2}workflow_dispatch:\n/);
   assert.match(yml, /\n {6}HAT: \$\{\{ inputs\.seed \|\| github\.run_number \}\}\n/);
   assert.doesNotMatch(yml, /continue-on-error/);
+  // Tìm xong còn rút gọn tối đa 10 phút; chạm hạn của bước thì mất tổng kết.
+  const phut = /\n {8}options: \[(.+)\]\n/.exec(yml)[1].split(",").map((x) => Number(x.replaceAll("'", "")));
+  assert.ok(phut.length && Math.max(...phut) + 10 < Number(/\n {8}timeout-minutes: (\d+)\n/.exec(voi("chay.js --phut"))[1]));
 });
 
 const xong = (loi) => ({ trangThai: "xong", loi });
