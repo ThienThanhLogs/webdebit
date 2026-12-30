@@ -2313,7 +2313,7 @@ WantedBy=timers.target
 - **Tắt** mà không đổi release: thêm drop-in `[Service]` `Environment=WEBDEBIT_BOOKING_CHECK=off` cho `v7-reconcile-auto.service`, rồi `daemon-reload`. Muốn trang báo "chưa có lượt kiểm" thì xóa `booking-check.json`.
 - **Chạy tay chỉ đọc:** tải xlsx như bước 1 của "Đối soát cuối tháng", rồi `v7_booking_check.py --xlsx <xlsx> --output <thư mục ngoài Git>/booking-check.json`.
 
-Trước cửa sổ dừng ghi của một đợt nâng DB: `systemctl stop v7-reconcile-auto.timer`, đợi `v7-reconcile-auto.service` không còn chạy, xong đợt thì bật lại. Một lượt dài khoảng 9 phút; dừng API không làm dừng lượt này vì nó vào DB trực tiếp.
+Trước cửa sổ dừng ghi của một đợt nâng DB: `systemctl stop v7-reconcile-auto.timer v7-doanh-thu-tinh-lai.path` (`.path` từ DOANH-THU-01 mục 7, khi đã cài), đợi `v7-reconcile-auto.service` không còn chạy, xong đợt thì bật lại. Một lượt dài khoảng 9 phút; dừng API không làm dừng lượt này vì nó vào DB trực tiếp.
 
 ## Thông tin cty (THONG-TIN-CTY-01) — timer `webdebit-company-info`
 
@@ -4976,6 +4976,31 @@ hàng chờ chuyến bộ và chuyến bị giữ ngoài sổ. Máy canh thôi c
 - **Kiểm sau `Deploy hao`:** máy canh lượt kế không báo mới; `/healthz` của hộp việc về `ready`; Sổ khách, Việc cần làm, Bảng thu,
   Đòi nợ, Máy chạy mở được qua cổng 8443 và không còn khối đã gỡ. File cũ (`prices.json`, `receipts.json`, `details.json`) để nguyên.
 - **Lùi:** revert PR rồi `Deploy hao`; không có gì trên máy phải đổi lại.
+
+## Nút tính lại ở trang Doanh thu — cài unit `.path` (DOANH-THU-01 mục 7)
+
+Phạm vi: [spec](../specs/doanh-thu-ca-nam.md#nút--tính-lại-ngay-doanh-thu-01-mục-7). Không migration, không đổi DB, không đổi unit của API hay lượt mỗi giờ, không khởi động
+lại dịch vụ nào. Làm sau khi release có `web/v7_revenue_refresh.py` đã lên `hao`. API đã được ghi thư mục `office` (drop-in `machine-office.conf`).
+
+1. **Trước:** lưu `systemctl cat v7-reconcile-auto.service v7-reconcile-auto.timer`, `systemctl list-timers` và `ls -l` thư mục `office` vào thư mục bằng chứng (mode 700).
+2. **Unit** `/etc/systemd/system/v7-doanh-thu-tinh-lai.path`:
+   ```ini
+   [Unit]
+   Description=V7 trang Doanh thu xin tinh lai (DOANH-THU-01)
+
+   [Path]
+   PathChanged=/var/lib/webdebit-sheet-sync/office/doanh-thu.request
+   Unit=v7-reconcile-auto.service
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   `systemd-analyze verify`, `systemctl daemon-reload`, `systemctl enable --now v7-doanh-thu-tinh-lai.path`.
+3. **Bật nút:** tạo file tín hiệu trống, chủ `v7app`, mode 600: `/var/lib/webdebit-sheet-sync/office/doanh-thu.request`. Từ lúc này API trả `idle` thay vì `unavailable`. Tạo file
+   cũng làm lượt chạy một lần, vô hại.
+4. **Kiểm:** bấm ↻ trên trang thật: chữ "Đang tính lại…", khoảng một phút sau giờ số liệu mới; `journalctl -u v7-reconcile-auto` có lượt ngoài phút 05, `"ok": true`; timer vẫn
+   hẹn phút 05 kế tiếp.
+5. **Lùi:** `systemctl disable --now v7-doanh-thu-tinh-lai.path`, xóa unit và file tín hiệu, `daemon-reload`. Nút về cách chỉ tải lại số; lượt mỗi giờ không bị ảnh hưởng.
 
 ## Giữ tháng 11 mở ở sổ còn chuyến chưa giá (WEB-CHINH-01) — CHƯA CHẠY
 

@@ -107,6 +107,7 @@ class ReleasePathsTests(unittest.TestCase):
         # một quyết định
         # 1000 → 1050 ngày 30/12/2026: màn Doanh thu (DOANH-THU-01) thêm chín file, gói đang ở 1.009 file; sáu quyết định
         # SK-PHASE-00 tới 04 của Sổ khách đưa lên 1.015
+        # NHAP-LIEU-01 thêm một quyết định và một spec, vẫn dưới 1.050 (bộ kiểm ở scripts/ không vào gói)
         self.assertLess(len(self.files), 1050)
 
     def test_deploy_job_archives_exactly_this_list(self):

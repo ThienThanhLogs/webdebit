@@ -26,10 +26,18 @@ BOOKS.forEach(([, goods, route, size, more], at) => {
 });
 const loose = (customer_id, month, amount) => rows.push({ customer_id, month: `${YEAR}-${month}`, goods: null, route: null, conts: 0, unpriced: 0, amount_vnd: String(amount) });
 loose(4, '05', 14600000); loose(7, '06', 21350000); loose(1, '10', -12000000);
+// Nút ↻: giả một lượt tính 4 giây, xong thì giờ số liệu đổi.
+let asked = 0, checked = '2026-12-27T09:05:30+07:00';
+const refresh = () => {
+  if (asked && Date.now() - asked > 4000) { asked = 0; checked = '2026-12-27T09:15:10+07:00'; }
+  return { state: asked ? 'running' : 'idle' };
+};
+BanThu.on('GET', '/api/v7/revenue/refresh', refresh);
+BanThu.on('POST', '/api/v7/revenue/refresh', () => { asked ||= Date.now(); return refresh(); });
 BanThu.on('GET', '/api/v7/revenue', (body, query) => {
   const year = query.get('year') ?? YEAR;
   const mine = year === YEAR ? rows : [];
-  return { year, state: 'ok', checked_at: '2026-12-27T09:05:30+07:00', now: '2026-12-27T09:15:00+07:00', month: '2026-12', years: ['2025', YEAR],
+  return { year, state: 'ok', checked_at: checked, now: '2026-12-27T09:15:00+07:00', month: '2026-12', years: ['2025', YEAR],
     books: Object.fromEntries(mine.length ? BOOKS.map(([name], at) => [at + 1, `Mẫu ${name}`]) : []), rows: mine };
 });
 BanThu.on('GET', '/api/v7/customers', () => ({ customers: BOOKS.map(([name], at) => ({ id: at + 1, name: `Mẫu ${name}` })) }));

@@ -241,7 +241,7 @@ if (process.argv.includes('--preview')) {
     await page.locator('.act-table').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
     assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-      ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'WeChat']);
+      ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Đối chiếu', 'Lịch sử', 'WeChat']);
     assert.equal(await page.locator('.admin-tabs, #todo-badge').count(), 0);
   }));
 }

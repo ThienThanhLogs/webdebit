@@ -2,93 +2,63 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('./bao-cao-thang-model.js');
 
-// BAO-CAO-THANG-04: dữ liệu giả cùng dạng GET /api/v7/report/month.
+// DOI-CHIEU-01: dữ liệu giả cùng dạng GET /api/v7/report/month.
 const MONTH = '2026-11';
 const web = (date, amount, extra = {}) => ({ date, status: 'confirmed', debt_month: `${MONTH}-01`, unit_price_vnd: amount, other_fee_vnd: null, amount_vnd: amount, ...extra });
 const row = (cont, status, extra = {}) => ({ cont, status, date: null, web: null, booking: { date: '2026-11-03', owner: 'CHU HANG GIA', ref: 'BKGIA1' }, ...extra });
 const customer = (name, rows, extra = {}) => ({ name, owner: null, book_id: 1, charges_vnd: null, rows, ...extra });
-const one = rows => M.sheet([customer('A', rows)], MONTH)[0];
+const kinds = result => result.rows.map(r => [r.cont, r.kind, r.date]);
 
-test('khách theo tên, STT đánh số khách; chuyến theo ngày, kể cả chuyến web chưa có', () => {
-  const groups = M.sheet([
-    customer('Đông', [row('GIAU3', 'khop', { web: web('2026-11-05', '5') })], { book_id: 3 }),
-    customer('An', [row('GIAU2', 'khop', { web: web('2026-11-09', '2') }), row('GIAU1', 'thieu'), row('GIAU4', 'khop', { web: web('2026-11-01', '1') })], { book_id: 2 }),
-  ], MONTH);
-  assert.deepEqual(groups.map(g => [g.stt, g.name, g.trips.map(t => [t.cont, t.date])]), [
-    [1, 'An', [['GIAU4', '2026-11-01'], ['GIAU1', '2026-11-03'], ['GIAU2', '2026-11-09']]], [2, 'Đông', [['GIAU3', '2026-11-05']]]]);
+test('booking và web: đếm từng bên, chuyến không nằm ở cả hai bên hoặc lệch ngày thành một dòng, theo ngày', () => {
+  const rows = [
+    row('A1', 'khop', { web: web('2026-11-03', '5') }), row('A2', 'khop', { web_khong_ngay: true }),
+    row('A3', 'thieu', { web: web('2026-11-04', '5') }),   // ghi sau lượt so, máy chủ đã ghép
+    row('A4', 'thieu'), row('A5', 'khop'),                 // A5: chuyến web bị xóa sau lượt so
+    row('A6', 'khong_booking', { booking: undefined, date: '2026-11-02', web: web('2026-11-02', '5') }),
+    row('A7', 'lech_ngay', { booking: { date: '2026-11-01', owner: 'CHU HANG GIA', ref: 'BK7' }, date: '2026-11-20', web: web('2026-11-20', '5') }),
+    row('A8', 'khong_ngay', { booking: undefined }),
+  ];
+  const result = M.compare({ month: MONTH, customers: [customer('An', rows)] });
+  assert.deepEqual([result.booking, result.web], [6, 6]);
+  assert.deepEqual(kinds(result), [['A6', 'khong-booking', '2026-11-02'], ['A4', 'thieu', '2026-11-03'], ['A5', 'thieu', '2026-11-03'], ['A7', 'lech-ngay', '2026-11-20'], ['A8', 'khong-ngay', null]]);
+  assert.equal(result.rows[3].bookingDate, '2026-11-01');
+  const n = kind => result.rows.filter(r => r.kind === kind).length;
+  assert.equal(result.web - result.booking, n('khong-booking') + n('khong-ngay') - n('thieu'), 'chênh lệch hai số đọc được từ danh sách');
 });
 
-test('loại dòng: web chưa có, web không ghi ngày, chuyến web; chưa tới ngày và ngoài tháng thì không lên tờ', () => {
-  const group = one([row('A1', 'thieu'), row('A2', 'khop'), row('A3', 'khop', { web_khong_ngay: true }), row('A4', 'chi_web', { booking: undefined, web: web('2026-11-20', '7') }),
-    row('A5', 'thieu', { cho_ngay: true }), row('A6', 'khop', { web: web('2026-10-31', '9') }), row('A7', 'khong_booking', { booking: null })]);
-  assert.deepEqual(group.trips.map(t => [t.cont, t.kind]), [['A1', 'thieu'], ['A2', 'thieu'], ['A3', 'khong-ngay'], ['A4', 'web']],
-    'chuyến web xóa sau lượt so (khớp, không còn web) cũng là web chưa có');
-  assert.equal(group.trips[2].amount, undefined, 'không bịa tiền cho chuyến không ngày');
+test('bằng số mà vẫn lệch: thiếu một chuyến, thừa một chuyến thì vẫn thấy hai dòng', () => {
+  const result = M.compare({ customers: [customer('An', [row('A1', 'thieu'), row('A2', 'khong_booking', { booking: undefined, web: web('2026-11-02', '5') })])] });
+  assert.deepEqual([result.booking, result.web, result.rows.length], [1, 1, 2]);
 });
 
-test('chưa giá: NULL là chưa, 0 đồng là đã có giá, chờ kiểm không đếm là chưa giá', () => {
-  const group = one([row('A1', 'khop', { web: web('2026-11-01', null) }), row('A2', 'khop', { web: web('2026-11-02', '0') }),
-    row('A3', 'khop', { web: web('2026-11-03', null, { status: 'pending_review' }) }), row('A4', 'khop', { web: web('2026-11-04', '5') })]);
-  assert.deepEqual(group.trips.map(t => t.unpriced), [true, false, false, false]);
-  assert.equal(group.unpriced, 1);
-  assert.equal(group.trips[2].review, true);
+test('chuyến không so được đứng ngoài hai số, đếm riêng từng loại', () => {
+  const rows = [row('A1', 'thieu', { cho_ngay: true }), row('A2', 'ngoai', { booking: undefined, web: web('2026-11-02', '5') }), row('A3', 'chi_web', { booking: undefined, web: web('2026-11-02', '5') }),
+    row('A4', 'khong_booking', { booking: undefined, date: '2026-11-09' })];   // A4: chuyến web đã xóa sau lượt so
+  assert.deepEqual(M.compare({ customers: [customer('An', rows)], before_book: 4 }), { booking: 0, web: 0, rows: [], outside: { future: 1, noSource: 1, waiting: 1, early: 4 } });
+  assert.deepEqual(M.compare({}), { booking: 0, web: 0, rows: [], outside: { future: 0, noSource: 0, waiting: 0, early: 0 } });
 });
 
-test('Cộng bằng đúng các dòng phía trên: tiền chuyến cộng Khoản khác ra Phát sinh; chuyến nợ tháng khác không cộng', () => {
-  const rows = [row('A1', 'khop', { web: web('2026-11-01', '100') }), row('A2', 'khop', { web: web('2026-11-02', '200') }),
-    row('A3', 'khop', { web: web('2026-11-03', '900', { debt_month: '2026-10-01' }) }), row('A4', 'thieu')];
-  const [group] = M.sheet([customer('A', rows, { charges_vnd: '324' })], MONTH);
-  assert.deepEqual([group.counted, group.other, group.total], [300n, 24n, 324n]);
-  assert.equal(group.trips.find(t => t.cont === 'A3').debt, '2026-10');
-  assert.equal(M.hasSum(M.filter([group])[0]), true);
-  const big = M.sheet([customer('A', rows.slice(0, 1).map(r => ({ ...r, web: web('2026-11-01', '9007199254740993') })), { charges_vnd: '9007199254740994' })], MONTH)[0];
-  assert.equal(big.other, 1n, 'cộng bằng số nguyên lớn, không qua số thực');
+test('dòng lệch ghi tên khách; chưa có sổ thì tên chủ hàng trên booking', () => {
+  const result = M.compare({ customers: [customer('An', [row('A1', 'thieu')]), customer(null, [row('A2', 'thieu')], { book_id: null, owner: 'CHU HANG X' })] });
+  assert.deepEqual(result.rows.map(r => [r.name, r.owner, r.book]), [['An', 'CHU HANG GIA', 1], ['CHU HANG X', 'CHU HANG GIA', null]]);
 });
 
-test('chuyến không ghi ngày và chuyến ngày tháng khác hiện thành dòng có giá, không lẫn vào "VAT, phí lẻ, khoản khác"', () => {
-  const other = (cont, date, amount, extra = {}) => ({ cont, date, status: 'confirmed', unit_price_vnd: amount, other_fee_vnd: null, amount_vnd: amount, ...extra });
-  const rows = [row('A1', 'khop', { web_khong_ngay: true, booking: { date: '2026-11-07', ref: 'BK7' } }), row('A2', 'khop', { web: web('2026-11-02', '200') }), row('A9', 'khop', { web_khong_ngay: true })];
-  const khac_ngay = [other('A3', '2026-10-28', '50'), other('A1', null, '100'), other('A4', null, null), other('A9', null, '70', { debt_month: '2026-12-01' })];
-  const [group] = M.sheet([customer('A', rows, { charges_vnd: '358', khac_ngay })], MONTH);
-  assert.deepEqual(group.trips.map(t => [t.cont, t.date, t.ref, t.kind, t.amount ?? null]), [
-    ['A3', '2026-10-28', null, 'web', '50'], ['A2', '2026-11-02', 'BKGIA1', 'web', '200'], ['A9', '2026-11-03', 'BKGIA1', 'web', '70'],
-    ['A1', '2026-11-07', 'BK7', 'web', '100'], ['A4', null, null, 'web', null]], 'không ngày thì lấy ngày của booking; không có booking thì ở cuối');
-  assert.deepEqual([group.counted, group.other, group.total, group.unpriced], [350n, 8n, 358n, 1], 'dòng chênh chỉ còn phần không phải chuyến');
-  assert.equal(group.trips[2].debt, '2026-12', 'không ngày mà tính nợ tháng sau: có giá, không cộng ở tháng này');
-  assert.equal(khac_ngay.length, 4, 'không sửa dữ liệu máy chủ gửi');
+test('chưa giá theo khách: nhiều chuyến trước; 0 đồng là đã có giá, chờ kiểm và chuyến web chưa có không tính', () => {
+  const rows = [row('A1', 'khop', { web: web('2026-11-01', null) }), row('A2', 'khop', { web: web('2026-11-02', '0') }),
+    row('A3', 'khop', { web: web('2026-11-03', null, { status: 'pending_review' }) }), row('A4', 'thieu'), row('A5', 'khop', { web: web('2026-10-31', null) })];
+  const two = [row('B1', 'khop', { web: web('2026-11-01', null) }), row('B2', 'khop', { web: web('2026-11-01', null) })];
+  const result = M.unpriced([customer('Đông', rows), customer('An', rows, { book_id: 2 }), customer('Yên', two, { book_id: 3 }), customer('Ba', [row('C1', 'khop', { web: web('2026-11-01', '5') })], { book_id: 4 })], MONTH);
+  assert.equal(result.trips, 4);
+  assert.deepEqual(result.rows, [{ name: 'Yên', book: 3, unpriced: 2, trips: 2 }, { name: 'An', book: 2, unpriced: 1, trips: 3 }, { name: 'Đông', book: 1, unpriced: 1, trips: 3 }]);
+  assert.deepEqual(M.unpriced(undefined, MONTH), { rows: [], trips: 0 });
 });
 
-test('khách một chuyến, khách chưa giá nào, chủ hàng chưa có sổ thì không có dòng Cộng', () => {
-  const sum = (rows, extra) => M.hasSum(M.filter(M.sheet([customer('A', rows, extra)], MONTH))[0]);
-  const trip = (cont, amount) => row(cont, 'khop', { web: web('2026-11-02', amount) });
-  assert.equal(sum([trip('A1', '5')], { charges_vnd: '5' }), false);
-  assert.equal(sum([trip('A1', '5')], { charges_vnd: '6' }), true, 'có khoản khác thì phải cho thấy tổng');
-  assert.equal(sum([trip('A1', null), trip('A2', null)], { charges_vnd: '0' }), false);
-  assert.equal(sum([row('A1', 'thieu'), row('A2', 'thieu')], { book_id: null, name: null, owner: 'X' }), false);
-  assert.equal(M.sheet([customer(null, [row('A1', 'thieu')], { book_id: null, owner: 'CHU HANG X' })], MONTH)[0].name, 'CHU HANG X');
-});
-
-test('khách có tiền trong tháng mà không có chuyến thì vẫn hiện; không tiền không chuyến thì thôi', () => {
-  const groups = M.sheet([customer('A', [], { charges_vnd: '50' }), customer('B', [], { charges_vnd: '0', book_id: 2 }), customer('C', [], { book_id: null })], MONTH);
-  assert.deepEqual(groups.map(g => [g.name, g.other]), [['A', 50n]]);
-});
-
-test('đếm và lọc: khách còn lại giữ STT; tìm theo tên không dấu, số container, số booking', () => {
-  const groups = M.sheet([
-    customer('Hòa Bình', [row('GIAU1', 'khop', { web: web('2026-11-01', '1') }), row('GIAU2', 'thieu'), row('GIAU3', 'khop', { web: web('2026-11-09', null), booking: { date: '2026-11-09', ref: 'BKRIENG' } })], { charges_vnd: '1' }),
-    customer('Đông Á', [row('GIAU4', 'khop', { web: web('2026-11-02', '1') })], { book_id: 2 }), customer('Chỉ tiền', [], { book_id: 3, charges_vnd: '9' })], MONTH);
-  assert.deepEqual(M.count(groups), { customers: 3, trips: 4, thieu: 1, 'chua-gia': 1 });
-  const view = opts => M.filter(groups, opts).map(g => [g.stt, g.name, g.trips.map(t => t.cont.at(-1)).join('')]);
-  assert.deepEqual(view({ show: 'thieu' }), [[3, 'Hòa Bình', '2']]);
-  assert.deepEqual(view({ show: 'chua-gia' }), [[3, 'Hòa Bình', '3']]);
-  assert.deepEqual(view({ find: 'hoa binh' }), [[3, 'Hòa Bình', '123']]);
-  assert.deepEqual(view({ find: 'dong a' }), [[2, 'Đông Á', '4']]);
-  assert.deepEqual(view({ find: 'bkrieng' }), [[3, 'Hòa Bình', '3']]);
-  assert.deepEqual(view({ find: 'chi tien' }), [[1, 'Chỉ tiền', '']]);
-  assert.deepEqual(view({ find: 'giau4', show: 'thieu' }), []);
-  assert.equal(M.hasSum(M.filter(groups, { find: 'giau1' })[0]), false, 'đang thấy một phần chuyến thì không ghi Cộng');
-  assert.equal(M.hasSum(M.filter(groups, { find: 'hoa binh' })[0]), true);
-  assert.equal(M.filter(groups).length, 3);
+test('chưa giá: chuyến không ghi ngày và chuyến ngày tháng khác tính tiền tháng này cũng đếm, không đếm hai lần', () => {
+  const other = (cont, date, amount) => ({ cont, date, status: 'confirmed', unit_price_vnd: amount, other_fee_vnd: null, amount_vnd: amount });
+  const khac_ngay = [other('A3', '2026-10-28', null), other('A1', null, null), other('A4', null, '7')];
+  const rows = [row('A1', 'khop', { web_khong_ngay: true }), row('A9', 'khop', { web_khong_ngay: true })];
+  assert.deepEqual(M.unpriced([customer('A', rows, { khac_ngay })], MONTH).rows, [{ name: 'A', book: 1, unpriced: 2, trips: 4 }], 'A9 không đọc được giá thì không nói là chưa có');
+  assert.equal(khac_ngay.length, 3, 'không sửa dữ liệu máy chủ gửi');
 });
 
 test('tháng chọn được từ tháng đầu tới tháng hiện tại, qua năm', () => {

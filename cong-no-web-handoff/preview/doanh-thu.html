@@ -18,7 +18,7 @@
       <h1>Doanh thu</h1>
       <div class="year" id="year"></div>
       <div class="seg" id="metric" role="group" aria-label="Số đang xem"><button type="button" data-metric="tien" aria-pressed="true">Doanh thu</button><button type="button" data-metric="cont" aria-pressed="false">Số cont</button></div>
-      <div class="live-controls"><time class="clock" id="as-of"></time><button id="refresh-data" class="btn icon-btn" type="button" aria-label="Làm mới số liệu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+      <div class="live-controls"><time class="clock" id="as-of"></time><button id="refresh-data" class="btn icon-btn" type="button" aria-label="Tính lại số liệu" title="Tính lại ngay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
     </div>
     <div id="error" role="alert" hidden></div>
     <div id="doanh-thu"><p class="loading">Đang tải doanh thu…</p></div>
@@ -33,6 +33,7 @@
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
   <script src="data-tip.js"></script>
+  <script src="sheet-refresh.js"></script>
   <script src="doanh-thu-ui.js"></script>
 </body>
 </html>

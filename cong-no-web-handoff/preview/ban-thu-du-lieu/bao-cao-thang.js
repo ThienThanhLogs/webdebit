@@ -1,4 +1,4 @@
-// Dữ liệu giả cho bản bấm thử trang Báo cáo tháng (BAO-CAO-THANG-04): báo cáo so booking với sổ web của tháng 11/2026. Số khách, số chuyến
+// Dữ liệu giả cho bản bấm thử trang Đối chiếu chuyến (DOI-CHIEU-01): kết quả so booking với sổ web của tháng 11/2026. Số khách, số chuyến
 // mỗi khách, độ dài tên giống hình dạng một tháng thật; sổ, chủ hàng, số tiền, số container đều bịa. Nạp sau ban-thu-shim.js, trước script của trang.
 (() => {
 'use strict';
@@ -39,6 +39,9 @@ of('Gia Lâm').push(row('Gia Lâm', day(6), { web_khong_ngay: true }));   // web
 const other = (at, date, amount) => ({ cont: at ?? cont(), date, status: 'confirmed', unit_price_vnd: String(amount), other_fee_vnd: null, amount_vnd: String(amount) });
 const LATE = { 'Mẫu Gia Lâm': [other(of('Gia Lâm').at(-1).cont, null, 19000000)], 'Mẫu Phương Nam': [other(null, '2026-10-29', 19000000)] };   // chuyến tháng trước tính tháng này
 of('Khánh An').push(lack('Khánh An', day(30), { cho_ngay: true }));   // hôm nay 29/11: chưa tới ngày, không phải thiếu
+of('Hải Yến').push(row('Hải Yến', day(14), { status: 'khong_booking', booking: null, web: price(day(14), 42500000) }));
+of('Đông Á').push(row('Đông Á', day(20), { status: 'lech_ngay', booking: { date: day(11), ref: 'BK3001', owner: 'Mẫu Đông Á' }, web: price(day(20), 28500000) }));
+of('Thái Hà').push(row('Thái Hà', day(18), { status: 'ngoai', booking: null, web: price(day(18), 9000000) }));   // hàng nhập: không có booking để so
 for (const item of customers) {
   const sum = item.rows.reduce((n, r) => n + (r.web?.debt_month === `${MONTH}-01` ? Number(r.web.amount_vnd ?? 0) : 0), 0);
   item.khac_ngay = LATE[item.name] ?? [];

@@ -324,14 +324,17 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
     - `khong_booking`: dòng sổ có ngày, không ghép được; chuyến web chưa giá vẫn là chuyến. `khong_ngay`: dòng sổ không ngày, không
       ghép được; tháng theo tháng của dòng. `ngoai`: dòng sổ không thuộc biển hay bộ (hàng nhập, bán cước), không có booking để so.
     - `lech_ngay`: dòng sổ chưa ghép nhưng có chuyến booking cùng container lệch 4–31 ngày (nhóm LECH_NGAY của công cụ GĐ1): vẫn
-      là một chuyến ở cả hai bên, chỉ lệch ngày; tháng theo ngày booking.
+      là một chuyến ở cả hai bên, chỉ lệch ngày; tháng theo ngày booking. Chỉ khi chuyến booking đó chưa ghép dòng nào: công cụ GĐ1 còn
+      gọi là lệch ngày khi dòng ghép được là dòng 0đ, còn ở đây dòng 0đ là một chuyến web, nên dòng này là chuyến web dư (DOI-CHIEU-01).
     - `thieu`: chuyến booking không dòng sổ nào ghép; tab là sổ máy đoán (có thể trống). Chuyến trước tháng đầu của sổ nằm trong số
       dư đầu kỳ, không cộng lại (AGENTS.md): chỉ đếm ở `before_book`, không thành dòng.
     """
     start, end = max(window.values()), now.date().isoformat()[:7]
     early = {id(b) for code, s, b, _note in found if s is None and b is not None and code == "TRUOC_KHI_CO_SO"}
     unpaired = {id(s) for i, s in enumerate(sheet) if i not in s_pair}
-    near = {id(s): b for code, s, b, _note in found if code == "LECH_NGAY" and s is not None and id(s) in unpaired}
+    taken = {id(source[j]) for j in s_pair.values()}   # mỗi chuyến booking chỉ một dòng, không đếm hai lần
+    near = {id(s): b for code, s, b, _note in found
+            if code == "LECH_NGAY" and s is not None and id(s) in unpaired and id(b) not in taken}
     months: dict[str, list[dict[str, Any]]] = {}
     before = Counter()
 
