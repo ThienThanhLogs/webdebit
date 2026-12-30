@@ -8,32 +8,6 @@
    "so": "41040000"
   }
  ],
- "vung": [
-  {
-   "co": [
-    "dan",
-    "mat-sau"
-   ],
-   "loai": [
-    "MAT-IM"
-   ],
-   "o": [
-    "gia"
-   ]
-  },
-  {
-   "co": [
-    "dan",
-    "mat-truoc"
-   ],
-   "loai": [
-    "MAT-IM"
-   ],
-   "o": [
-    "gia"
-   ]
-  }
- ],
  "chuoi": {
   "phien": 1,
   "hat": 6021,

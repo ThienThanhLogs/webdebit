@@ -3,11 +3,11 @@
 //   ca/*.json   mỗi lỗi đã biết phải hiện ra đúng như đã khai; thừa hay thiếu đều đỏ
 //               (ca có `mong` rỗng là việc web đang làm đúng và phải giữ đúng: lỗi đã sửa, hay tình huống dựng tay)
 //   HAT_XANH    các seed mà bản hôm nay chạy đúng hết: ra bất cứ lỗi nào cũng đỏ
-//   seed-co-dinh.json   các seed gặp lỗi đã có thẻ, khai đúng từng lỗi { the, loai, o, so }: thừa hay thiếu đều đỏ. So thẳng với danh sách nên
-//               không cần hỏi "lỗi này thuộc thẻ nào", và không có kết luận unknown. PR nào cũng chạy đúng các seed này; seed mới chỉ có ở lượt đêm.
+//   seed-co-dinh.json   các seed gặp lỗi đã có thẻ, khai đúng từng lỗi { the, loai, o, so }: thừa hay thiếu đều đỏ. `the` là thẻ
+//               người đọc nên xem trước, không bài thử nào dùng tới nó. PR nào cũng chạy đúng các seed này; seed mới chỉ có ở lượt đêm.
 //
 // Đổi bộ sinh (chuoi.js) thì seed ra chuỗi khác: chọn lại bằng `node scripts/kiem-nhap-lieu/chay.js --chon-xanh 24`, rồi chạy dot-bien.js để
-// chắc bộ mới vẫn bắt được mọi lỗi cài. Seed cố định: để file về [] rồi chạy `chay.js --chon-co-dinh --chuoi 110 --hat 4`.
+// chắc bộ mới vẫn bắt được mọi lỗi cài. Seed cố định: chọn trong các chuỗi `chay.js` đã lưu, chạy trọn và gặp lỗi có thẻ, rồi khai đủ từng lỗi.
 // Chọn xong chạy `chay.js --co-dinh --lap 5` ở sáu tiến trình cùng lúc, bỏ seed nào nhật ký có lượt khác lượt đầu: chạy một mình thì không lộ ra.
 // Rồi chạy `--co-dinh` một lượt trên Linux: phông rộng hơn nên câu báo có thể che nút, seed nào bấm hụt ở đó thì cũng bỏ.
 

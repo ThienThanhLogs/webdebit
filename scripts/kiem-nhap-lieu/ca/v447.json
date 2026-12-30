@@ -8,32 +8,6 @@
    "so": "2026-08-21"
   }
  ],
- "vung": [
-  {
-   "co": [
-    "doi-ngay",
-    "mat-sau"
-   ],
-   "loai": [
-    "MAT-IM"
-   ],
-   "o": [
-    "ngay"
-   ]
-  },
-  {
-   "co": [
-    "doi-ngay",
-    "mat-truoc"
-   ],
-   "loai": [
-    "MAT-IM"
-   ],
-   "o": [
-    "ngay"
-   ]
-  }
- ],
  "chuoi": {
   "phien": 1,
   "hat": 1044,

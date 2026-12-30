@@ -355,7 +355,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   for (const b of chuoi.buoc) {
     const truoc = hut;
     await LAM[b.lam](b);
-    vetBuoc.push({ ma: b.ma, lam: b.thayCho ?? b.lam, hut: hut > truoc });
+    vetBuoc.push({ ma: b.ma, lam: b.lam, hut: hut > truoc });
     // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
     if (cho.length || await banRon() || await page.locator(".retry-command").count()) continue;
     await chay(50);

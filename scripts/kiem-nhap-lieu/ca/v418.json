@@ -28,23 +28,6 @@
    "so": "41030000"
   }
  ],
- "vung": [
-  {
-   "co": [
-    "hang"
-   ],
-   "loai": [
-    "SAI-O",
-    "MAT-IM",
-    "SO-LA",
-    "SO-CU-DE-MOI"
-   ],
-   "o": [
-    "gia",
-    "phi"
-   ]
-  }
- ],
  "chuoi": {
   "phien": 1,
   "hat": null,

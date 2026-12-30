@@ -1,10 +1,12 @@
 name: Nhập liệu đêm
 
-# Bộ sâu của kiểm nhập liệu Sổ khách (specs/kiem-nhap-lieu.md): mỗi đêm một dải seed mới, tìm kiểu lỗi chưa ai biết, rồi cài lỗi ngược để chắc
-# bộ kiểm còn bắt được lỗi. Bộ nhanh chạy ở mỗi PR nằm trong test.yml (test-nhap-lieu-kiem.js, test-nhap-lieu-browser.js): tình huống và seed cố
-# định, không có seed mới. Seed mới chỉ có ở lượt đêm và chạy tay: nó hỏi "web còn lỗi gì chưa biết", không hỏi "PR này có làm hỏng gì không".
-# Dữ liệu giả, máy chủ giả. Đỏ là có lỗi ngoài baseline, hoặc chính bộ kiểm hỏng; phần Summary nói rõ là loại nào và kể từng bước. Chuỗi ở
-# artifact, phát lại bằng `chay.js --lai <file>`.
+# Bộ sâu của kiểm nhập liệu Sổ khách (specs/kiem-nhap-lieu.md), ba job riêng để mỗi cái một màu:
+#   cai-loi   cài lỗi ngược, chắc bộ kiểm còn bắt được lỗi
+#   sach      seed mới, chỉ các thao tác mà web hôm nay làm đúng hết: đỏ là gõ thường vừa hỏng
+#   day-du    seed mới, mọi thao tác: đỏ tới khi web hết lỗi nhập liệu, vì không vi phạm nào được đoán là "lỗi cũ" rồi bỏ qua
+# Bộ nhanh chạy ở mỗi PR nằm trong test.yml (test-nhap-lieu-kiem.js, test-nhap-lieu-browser.js): tình huống và seed cố định, không có seed mới.
+# Dữ liệu giả, máy chủ giả. Phần Summary nói phạm vi, số chuỗi vi phạm và số chuỗi không kết luận được. Mọi chuỗi đó nằm nguyên bản ở artifact,
+# phát lại bằng `chay.js --lai <file>`.
 
 on:
   schedule:
@@ -12,8 +14,8 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        # Tối đa 20: bước tìm có hạn 32 phút, gồm cả 10 phút rút gọn. Quá hạn thì GitHub dừng ngang, không có tổng kết.
-        description: Số phút tìm lỗi
+        # Tối đa 20: bước tìm có hạn 25 phút. Quá hạn thì GitHub dừng ngang, không có tổng kết.
+        description: Số phút tìm ở mỗi lượt
         type: choice
         options: ['5', '10', '15', '20']
         default: '15'
@@ -21,7 +23,7 @@ on:
         description: Seed; 0 là lấy số thứ tự lượt chạy
         type: number
         default: 0
-  # PR sửa chính bộ kiểm thì chỉ cài lỗi ngược, không tìm bằng seed mới. Không thuộc `ci-ok` nên không chặn merge.
+  # PR sửa chính bộ kiểm thì chỉ có job cai-loi, không tìm bằng seed mới. Không thuộc `ci-ok` nên không chặn merge.
   pull_request:
     paths:
       - .github/workflows/nhap-lieu-dem.yml
@@ -36,11 +38,16 @@ concurrency:
 
 jobs:
   tim:
-    name: ${{ github.event_name == 'pull_request' && 'Cài lỗi ngược nhập liệu' || 'Tìm lỗi nhập liệu' }}
+    name: Nhập liệu ${{ matrix.luot }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        luot: ${{ fromJSON(github.event_name == 'pull_request' && '["cai-loi"]' || '["cai-loi", "sach", "day-du"]') }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+      LUOT: ${{ matrix.luot }}
       PHUT: ${{ inputs.minutes || 15 }}
       # Chạy tay thì ô số tới đây là chữ: '0' vẫn tính là có, nên phải so với 0. Lượt đêm không có ô này.
       HAT: ${{ inputs.seed != 0 && inputs.seed || github.run_number }}
@@ -71,18 +78,19 @@ jobs:
           done
           exit 1
       - name: Cài lỗi ngược
+        if: ${{ matrix.luot == 'cai-loi' }}
         timeout-minutes: 20
         run: node scripts/kiem-nhap-lieu/dot-bien.js
-      - name: Tìm lỗi mới
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        # Rút gọn được thêm tối đa 10 phút sau giờ tìm. Quá hạn này thì chỉ bước này đỏ, bước sau vẫn đưa được chuỗi đã lưu lên.
-        timeout-minutes: 32
-        run: node scripts/kiem-nhap-lieu/chay.js --phut "$PHUT" --hat "$HAT" --ra "$RUNNER_TEMP/loi-moi" --json "$RUNNER_TEMP/loi-moi/tong-ket.json"
-      - name: Upload chuỗi gây lỗi
-        if: ${{ always() && github.event_name != 'pull_request' }}
+      - name: Tìm bằng seed mới
+        if: ${{ matrix.luot != 'cai-loi' }}
+        # Mỗi chuỗi có vi phạm được lưu ngay khi gặp: quá hạn này thì mất tổng kết, các chuỗi đã lưu vẫn được đưa lên.
+        timeout-minutes: 25
+        run: node scripts/kiem-nhap-lieu/chay.js --luot "$LUOT" --phut "$PHUT" --hat "$HAT" --ra "$RUNNER_TEMP/nhap-lieu" --json "$RUNNER_TEMP/nhap-lieu/tong-ket.json"
+      - name: Upload các chuỗi đã lưu
+        if: ${{ always() && matrix.luot != 'cai-loi' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nhap-lieu-${{ github.run_number }}
-          path: ${{ runner.temp }}/loi-moi
-          if-no-files-found: warn
+          name: nhap-lieu-${{ matrix.luot }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/nhap-lieu
+          if-no-files-found: error
           retention-days: 30

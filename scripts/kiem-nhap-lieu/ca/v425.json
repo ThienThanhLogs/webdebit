@@ -18,23 +18,6 @@
    "so": "302000"
   }
  ],
- "vung": [
-  {
-   "co": [
-    "mui-ten"
-   ],
-   "loai": [
-    "SAI-O",
-    "MAT-IM",
-    "SO-LA",
-    "SO-CU-DE-MOI"
-   ],
-   "o": [
-    "gia",
-    "phi"
-   ]
-  }
- ],
  "chuoi": {
   "phien": 1,
   "hat": null,

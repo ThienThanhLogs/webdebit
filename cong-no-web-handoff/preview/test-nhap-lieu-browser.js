@@ -1,21 +1,23 @@
-// Bộ nhanh của kiểm nhập liệu Sổ khách, chạy ở mỗi PR (specs/kiem-nhap-lieu.md). Tìm lỗi mới bằng chuỗi ngẫu nhiên thì ở lượt đêm.
+// Bộ nhanh của kiểm nhập liệu Sổ khách, chạy ở mỗi PR (specs/kiem-nhap-lieu.md). Tìm bằng seed mới thì ở lượt đêm.
 //
 // Đỏ thì đọc câu báo trước khi sửa gì:
 //   "lỗi mới"       web vừa sai thêm một kiểu: sửa web, không thêm lỗi đó vào `mong`
 //   "bấm hụt"       một chỗ định bấm bị che hay không còn, nên số của lượt đó chưa hề được gõ: xem màn trước, đừng sửa `mong`
 //   "bộ kiểm hỏng"  chuỗi không chạy hết nên chưa kết luận được gì về web: xem câu lỗi kèm theo, đừng đi sửa web
-//   "không còn lỗi" web vừa hết một lỗi đã biết: đặt `mong` và `vung` của ca đó về [] để nó canh lỗi không quay lại
+//   "không còn lỗi" web vừa hết một lỗi đã biết: đặt `mong` của ca đó về [] để nó canh lỗi không quay lại
 "use strict";
 
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { test } = require("./shared-browser.js");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
-const { docCa, soVoiMong, xepLoai, doiChieu } = require(path.join(BO, "ca.js"));
+const { docCa, soVoiMong } = require(path.join(BO, "ca.js"));
 const { choi } = require(path.join(BO, "nguoi-go.js"));
-const { sinh, ke, mauSo } = require(path.join(BO, "chuoi.js"));
+const { sinh, ke, mauSo, NGOAI_SACH } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
@@ -47,7 +49,7 @@ test(`nhập liệu: ${HAT_XANH.length} chuỗi hỗn hợp chạy đúng hết`
   }
 });
 
-// Seed gặp lỗi đã có thẻ, danh sách cố định nên PR nào cũng chạy đúng chừng đó chuỗi. So từng lỗi với danh sách, không hỏi thẻ nào, không có unknown.
+// Seed gặp lỗi đã có thẻ, danh sách cố định nên PR nào cũng chạy đúng chừng đó chuỗi. So từng lỗi với danh sách.
 test(`nhập liệu: ${SEED_CO_DINH.length} seed cố định ra đúng các lỗi đã khai, không thừa không thiếu`, { timeout: 180_000 }, async () => {
   for (const { hat, mong } of SEED_CO_DINH) {
     const chuoi = sinh(hat), { loi, hut, hong } = await choi(chuoi), { moi, het } = soVoiMong(loi, mong);
@@ -74,23 +76,49 @@ test("nhập liệu: hai lệnh gửi cùng lúc mà tới đảo nhau thì phá
   assert.deepEqual(ghiMuon, thuong);
 });
 
-// Seed 30834 mất giá vì hai thẻ chồng nhau, v418 và v425. Coi v425 như chưa ai khai thì lượt tìm phải đỏ và chỉ đúng phím mũi tên. Trước đây rút gọn
-// bỏ mất mũi tên, còn lại v418, nên lượt đêm xanh dù có một lỗi chưa ai biết.
-// Seed 31050: bỏ Tab của v418 thì giá vẫn mất ở đúng ô đó, chỉ đổi tên từ MAT-IM sang SO-CU-DE-MOI. Theo tên thì tưởng là hết và gán cho v418.
-test("nhập liệu: lỗi chưa khai nằm chồng lên thẻ cũ thì lượt tìm vẫn đỏ", { timeout: 240_000 }, () => {
-  const { NODE_TEST_CONTEXT: _, GITHUB_STEP_SUMMARY: __, ...env } = process.env;
-  for (const [hat, moi] of [["30.834", "MAT-IM gia | rieng | mui-ten × 1, hạt 30834."], ["31.05", "MAT-IM gia | khac | mui-ten × 1, hạt 31050."]]) {
-    const kq = spawnSync(process.execPath, [path.join(BO, "chay.js"), "--chuoi", "1", "--hat", hat, "--bo-the", "v425"], { encoding: "utf8", env });
-    assert.equal(kq.status, 1, kq.stdout + kq.stderr);
-    assert.ok(kq.stdout.includes(`Lỗi mới: ${moi}`), kq.stdout);
-    assert.match(kq.stdout, /Bộ kiểm hỏng: không/);
-  }
+// Lượt tìm từng bỏ bớt thao tác rồi chạy lại để đoán "lỗi này của thẻ nào", và đoán sai thì lỗi mới xanh. Nay không đoán: chạy thật cả lượt tìm với các
+// chuỗi của chính thẻ đã biết, chuỗi bấm hụt, chuỗi làm bộ kiểm hỏng, chuỗi sạch. Chỉ chuỗi cuối được thoát 0; ba loại kia đều đỏ và lưu nguyên bản.
+test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả của lỗi đã có thẻ; hụt hay hỏng không thành đạt", { timeout: 240_000 }, async () => {
+  const { NODE_TEST_CONTEXT: _, GITHUB_STEP_SUMMARY: __, ...env } = process.env, thuMuc = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-luot-tim-"));
+  const chay = (chuoi, ten, luot = "day-du") => {
+    const ra = path.join(thuMuc, ten), thay = `const ds = ${JSON.stringify(chuoi)}; require(${JSON.stringify(path.join(BO, "chuoi.js"))}).sinh = (h) => ds[h - 7000];`;
+    const doiSo = ["chay.js", "--luot", luot, "--chuoi", String(chuoi.length), "--hat", "7", "--ra", ra, "--json", path.join(ra, "tong-ket.json")];
+    const con = spawnSync(process.execPath, ["-e", `${thay} process.argv = [process.argv[0], ...${JSON.stringify(doiSo)}]; require(${JSON.stringify(path.join(BO, "chay.js"))});`], { encoding: "utf8", env });
+    const file = fs.readdirSync(ra).filter((f) => f !== "tong-ket.json").sort();
+    return { ma: con.status, chu: con.stdout + con.stderr, tong: JSON.parse(fs.readFileSync(path.join(ra, "tong-ket.json"), "utf8")), file, doc: (f) => JSON.parse(fs.readFileSync(path.join(ra, f), "utf8")) };
+  };
+  const ca = (file) => docCa().find((c) => c.file === file), dat = (chuoi, hat) => ({ ...chuoi, hat }), dong16 = (ngay, ma) => ({ ma, lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" });
+  const hut = { phien: 1, hat: 7002, mau: mauSo("rieng"), nhip: 60, buoc: [dong16("2026-08-20", 0), { ma: 1, lam: "mang", viec: "het" }, dong16("2026-08-23", 2)] };
+  const sach = [sinh(HAT_XANH[0]), sinh(HAT_XANH[1])];
+  try {
+    const xau = [dat(ca("v418.json").chuoi, 7000), dat(ca("v417.json").chuoi, 7001), hut, { ...sach[0], hat: 7003, buoc: [{ ma: 0, lam: "buoc-khong-co" }] }, sach[1]], do1 = chay(xau, "do");
+    assert.equal(do1.ma, 1, do1.chu);
+    assert.deepEqual(do1.file, ["chua-nhan-dien_7000.json", "chua-nhan-dien_7001.json", "khong-ket-luan_7002.json", "khong-ket-luan_7003.json"]);
+    assert.deepEqual([do1.tong.chay, do1.tong.dat, do1.tong.chuaNhanDien.map((x) => x.hat), do1.tong.khongKetLuan.map((x) => x.hat)], [5, 1, [7000, 7001], [7002, 7003]]);
+    for (const [f, goc, mong] of [["chua-nhan-dien_7000.json", xau[0], ca("v418.json").mong], ["chua-nhan-dien_7001.json", xau[1], ca("v417.json").mong], ["khong-ket-luan_7002.json", hut, []]]) {
+      assert.deepEqual(do1.doc(f).chuoi, goc, `${f}: phải là chuỗi nguyên bản, không bớt bước nào`);
+      assert.deepEqual(soVoiMong(do1.doc(f).loi, mong), { moi: [], het: [], loiMoi: [] }, `${f}: lưu đủ mọi vi phạm`);
+    }
+    assert.match(do1.doc("khong-ket-luan_7002.json").vi, /bấm hụt bước 3/);
+    assert.match(do1.doc("khong-ket-luan_7003.json").vi, /bộ kiểm hỏng/);
+    assert.match(do1.chu, /Kết luận: KHÔNG ĐẠT, 2 chuỗi có vi phạm chưa nhận diện; 2 chuỗi không kết luận được\./);
+    // Chỉ hụt, không vi phạm nào: vẫn đỏ.
+    const chiHut = chay([hut], "hut");
+    assert.deepEqual([chiHut.ma, chiHut.file], [1, ["khong-ket-luan_7002.json"]], chiHut.chu);
+    const trong = chay([], "trong");
+    assert.equal(trong.ma, 1, "không chuỗi nào được chạy thì không phải là đạt");
+    // Đối chứng: chạy trọn và sạch thì xanh, và nói rõ lượt sạch không kiểm gì.
+    const xanh = chay(sach, "xanh", "sach");
+    assert.deepEqual([xanh.ma, xanh.file, xanh.tong.dat], [0, [], 2], xanh.chu);
+    assert.match(xanh.chu, /Kết luận: đạt trong phạm vi trên/);
+    for (const [k, ten] of Object.entries(NGOAI_SACH)) assert.ok(xanh.tong.khongKiem.includes(k) && /Phạm vi: lượt sạch, KHÔNG kiểm: .+/.exec(xanh.chu)[0].includes(ten), k);
+  } finally { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.
 test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng không bị tính là xanh", async () => {
   const { loi, hong, vetBuoc } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });
-  assert.equal(vetBuoc, null, "không chạy hết thì không có vết để ai đem so");
+  assert.equal(vetBuoc, null, "không chạy hết thì không có vết từng bước");
   assert.deepEqual(loi, []);
   assert.match(hong, /\S/);
 });
@@ -115,16 +143,15 @@ test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ
 });
 
 // v449 là câu báo có hiện rồi mất. Hoàn tác bị bỏ mà chưa hề có câu nào là lỗi khác (v445): người gõ không có cơ hội nào để biết.
-// Đổi "người khác sửa" thành "chuyến mới" thì trang vẫn im như vậy, và từng bị vùng của v449 (Hoàn tác + chuyến mới) nhận vào.
-test("nhập liệu: Hoàn tác bị bỏ im lặng không bị xếp vào v449, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
+// Đổi "người khác sửa" thành "chuyến mới" thì trang vẫn im như vậy.
+test("nhập liệu: Hoàn tác bị bỏ im lặng mang tên khác câu báo rồi mất, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
   const goc = docCa().find((c) => c.file === "v445-hoan-tac.json").chuoi, laNguoiKhac = (x) => x.lam === "nguoi-khac";
   const doi = goc.buoc.flatMap((b) => (b.viec?.some?.(laNguoiKhac) ? [{ ...b, viec: b.viec.filter((x) => !laNguoiKhac(x)) }, { ma: 100, lam: "chen", truoc: 15 }] : [b]));
-  const xep = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return [kq, await xepLoai(chuoi, kq.loi, docCa(), async (c) => doiChieu(await choi(c), kq))]; };
-  for (const [chuoi, the] of [[goc, "v445"], [{ ...goc, buoc: doi }, null]]) {
-    const [kq, ra] = await xep(chuoi);
+  const chay = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return kq; };
+  for (const chuoi of [goc, { ...goc, buoc: doi }]) {
+    const kq = await chay(chuoi);
     assert.equal(kq.vet.some((d) => /^màn nói: (?:Lệnh vừa bấm|Sổ vừa thay đổi)/.test(d)), false, "màn chưa từng nói gì về nút Hoàn tác");
-    assert.deepEqual(ra.map((x) => [x.loi.loai, x.loi.o, x.the, x.chuaRo]), [["SO-CU-DE-MOI", "16:ngay", the, undefined]]);
+    assert.deepEqual(kq.loi.map((x) => [x.loai, x.o]), [["SO-CU-DE-MOI", "16:ngay"]]);
   }
-  const mat = docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi, [, ra] = await xep(mat);
-  assert.deepEqual(ra.map((x) => [x.loi.loai, x.the]), [["SO-CU-BAO-MAT", "v449"]], "đối chứng: câu báo có hiện rồi mất thì vẫn là v449");
+  assert.deepEqual((await chay(docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi)).loi.map((x) => x.loai), ["SO-CU-BAO-MAT"], "đối chứng: câu báo có hiện rồi mất");
 });
