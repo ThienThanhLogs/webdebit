@@ -266,7 +266,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
     "/api/v7/sheet/refresh": _sheet_refresh_status,
     "/api/v7/presence": lambda parts, runner, actor: (200, {"people": v7_api_state.PRESENCE.view(actor, presence_tab(parts.query))}),
     "/api/v7/ps/audit": v7_ps_audit.audit,
-    "/api/v7/inbox": _no_query(lambda runner, actor: v7_api_state.INBOX.view(runner)),
+    "/api/v7/inbox": _no_query(lambda runner, actor: v7_api_state.inbox_view(runner)),
     # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
     # Chi phí từng câu chỉ đưa quản lý (HOI-MAN-01 mục 8).

@@ -11,6 +11,10 @@ const dashboard = { as_of: today, todo: { missing_price: [{ customer_id: 1, coun
   pending_review: [{ customer_id: 2, count: 1 }, { customer_id: 3, count: 1 }], no_baseline: [{ customer_id: 7 }], credit: [] } };
 const book = (id, extra = {}) => ({ customer_id: id, version: 1, removed: 0, trips_new: 0, trips_check: 0, ps: 0, text_diff: 0, ...extra });
 const inbox = { state: 'ready', sheet_at: `${today}T07:00:00+07:00`, computed_at: `${today}T07:01:00+07:00`, failed: [], debt_sheet_off: '2026-12-01',
+  // BAO-THIEU-PHI-01: chuyến có thể thiếu phí (hai khoản, một khoản, giấy chưa có chuyến).
+  missing_fees: { unavailable: false, items: [{ customer_id: 5, container: 'MAUU1000501', date: `${month}-20`, fees: ['Bảo hiểm'] },
+    { customer_id: 3, container: 'MAUU1000340', date: `${month}-06`, fees: ['Bảo hiểm', 'Health + KĐ'] },
+    { customer_id: null, container: 'MAUU9000009', date: `${month}-01`, fees: ['Bảo hiểm'] }] },
   auto: { today_count: 0, today_trips: 2, today_ps: 0, today_table: 0 },
   books: [book(2, { trips_new: 2 }), book(3, { ps: { ready: 0, review: 1 } }), book(4, { ps: { ready: 1, review: 2 }, trips_check: { count: 1 }, removed: { count: 2 } }), book(6, { ps: { ready: 0, review: 1 } }), book(7, { trips_new: 1 })] };
 const fp = n => String(n).repeat(64).slice(0, 64);
