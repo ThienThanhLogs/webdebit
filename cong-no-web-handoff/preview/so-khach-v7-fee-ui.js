@@ -85,22 +85,6 @@
     (${CongNoFormat.money(preview.deltaVnd, { sign: true })})</li>`;
 
   // ---- Ô cột riêng: bấm → gõ số → Enter, Tab hay rời ô là lưu (một lệnh "đặt loại = số"), Esc thôi; xóa trắng = bỏ mọi khoản loại đó. ----
-  // Số ở một ô cột riêng đang gộp những khoản nào, câu hỏi trước khi xóa và lệnh xóa; null khi ô trống hay dòng không nhận phụ phí. type "domestic": Nội địa.
-  function feeClear(target, type) {
-    const info = findTarget(target);
-    if (!info || info.blocked) return null;
-    const domestic = type === 'domestic', typeId = Number(type), name = ownName(type), money = value => CongNoFormat.money(value, { unit: true });
-    const part = domestic ? model.priceParts(info.row).domestic : null;
-    const amounts = domestic ? [part].filter(value => value !== null) : info.lines.filter(line => Number(line.fee_type_id) === typeId).map(line => BigInt(line.amount_vnd));
-    if (!amounts.length) return null;
-    const several = amounts.length > 1, total = money(amounts.reduce((sum, value) => sum + value, 0n));
-    const recount = !domestic && info.countedDiffers ? model.recountPreview(info.counted, info.unitPrice, box.linesAfter(info), { set: { typeId, amountVnd: null } }) : null;
-    return { count: amounts.length, seen: amounts.join('|'), what: `${name} của ${info.what}`,
-      text: several ? `Xóa ${amounts.length} khoản ${name}, tổng ${total}?` : `Xóa ${name} ${total}?`,
-      more: [several ? amounts.map(value => model.formatVnd(value)).join(' và ') : '',
-        recount ? `Thành tiền ${model.formatVnd(recount.beforeVnd)} → ${model.formatVnd(recount.afterVnd)}` : ''].filter(Boolean).join(' · '),
-      send: () => queueOwn(info, type, null) };
-  }
   const ownName = type => (type === 'domestic' ? model.PART_NAMES.domestic : ctx.feeTypeName(Number(type)));
   // NHAP-NHANH-01: lệnh "đặt loại = số" ghi nền; ném lỗi khi trang chưa nhận.
   function queueOwn(info, type, amount) {
@@ -110,20 +94,13 @@
       : { ...info.payload, ...(old ? { field: 'domestic_vnd', value: sent ?? '' } : { domestic_vnd: sent }) };
     api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label: `${ownName(type)} của ${info.what}` });
   }
-  // Ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính.
-  function showQueued(td, amount) {
-    td.textContent = amount === null ? '' : model.formatVnd(amount); ctx.numberPlaced(td, amount);
-    td.classList.add('is-saving');
-    const total = td.closest('tr[data-row]')?.lastElementChild;
-    if (total && total !== td && td.dataset.feeType !== 'domestic') { total.textContent = '…'; total.classList.add('is-saving'); }
-  }
   function openOwn(td) {
     const info = findTarget(td.dataset.feeTarget);
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
     // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (chuyến web: tripDomestic, dòng sổ gốc: legacyEdit) và không đổi Thành tiền.
     const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
-    const name = ownName(td.dataset.feeType), had = feeClear(info.target, td.dataset.feeType), original = ctx.openCell(td);
+    const name = ownName(td.dataset.feeType), had = ctx.feeClear(info.target, td.dataset.feeType), original = ctx.openCell(td);
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
@@ -145,8 +122,7 @@
         if (latest !== amount) showNotice(`Chưa lưu ${name} ${vndText(amount)} của ${info.what}: ô này vừa đổi thành ${vndText(latest)}. Xem lại rồi gõ lại.`);
         close(); ctx.feeUnhold(td); if (!leaving) down(); return;   // ô đang chờ xóa mà gõ lại đúng số cũ là giữ lại
       }
-      // Xóa trắng rồi rời ô có thể là lỡ tay nên hỏi, ngay tại ô: con trỏ đã sang chỗ khác, hộp giữa màn mở lúc này là số gõ tiếp rơi vào hộp hay vào ô
-      // phí này (NHAP-LIEU-01 chặng 1). Enter ở ô trắng là cố ý, xóa luôn.
+      // Xóa trắng rồi rời ô có thể là lỡ tay: khoản chờ ở ô, hỏi khi người dùng quay lại (so-khach-v7-phi-cho-ui.js). Enter ở ô trắng là cố ý, xóa luôn.
       if (leaving && amount === null) { close(); ctx.feeHold(td, had); return; }
       // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
@@ -161,7 +137,7 @@
       }
       ctx.feeUnhold(td);
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
-      showQueued(td, amount);
+      ctx.feeQueued(td, amount);
       if (!leaving) down(); else if (question) td.focus();
     };
     input.addEventListener('keydown', event => {
@@ -601,7 +577,7 @@
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
-  Object.assign(ctx, { feeTarget: findTarget, feeClear, feeQueued: showQueued });
+  Object.assign(ctx, { feeTarget: findTarget, feeSend: queueOwn, feeLinesAhead: box.linesAfter });
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();
