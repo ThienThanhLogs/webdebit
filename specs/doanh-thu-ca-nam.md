@@ -55,8 +55,12 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
   - Tháng 6: năm dòng chưa có giá là cùng chuyến với dòng đã có giá ở tháng 7. Web đếm cả hai và báo thêm năm cont chưa có giá; xóa dòng thừa trong sổ là hết.
   - Tháng 5: chuyến đã hủy chỉ thu phí chứng từ, booking vẫn có dòng nên web đếm bốn; Excel bỏ theo ghi chú đọc tay.
   - Tháng 1, 4, 9: dòng không khớp booking, cùng số cont với dòng khác cách không quá 3 ngày hoặc không ghi ngày nên web coi là một chuyến; Excel tính là hai.
-- Các số trên đo trước khi sửa cách đếm dòng ghi biển số xe và chỗ xếp tiền của chuyến ghi hai dòng (cùng ngày, sau review). Hai điểm này không đổi hàng Tổng tiền; số cont có thể tăng ở tháng có dòng ghi biển số, cần đếm lại sau triển khai.
-- Tháng 12 khác vì Excel chụp ngày 26/12, sau đó sổ có thêm chuyến và giá.
+- Tháng 12 khác vì Excel chụp ngày 26/12, sau đó sổ có thêm chuyến và giá. Từ ngày 1 tới 25 hai bên bằng nhau từng ngày.
+- Đo lại chiều cùng ngày bằng bản sau review (cách đếm biển số xe, dòng thiếu ngày, chỗ xếp tiền của chuyến ghi hai dòng): số cont, cont chưa có giá và tiền của mọi tháng không đổi so với lần đo đầu.
+- So từng cont, tháng 7 và 8 có chỗ thừa và chỗ thiếu bù nhau nên tổng vẫn bằng. Ba kiểu web không tự biết, Excel sửa theo ghi chú đọc tay:
+  - sổ gõ sai số cont, nên một chuyến thành hai cont khác nhau;
+  - khoản thu thêm trên cont của khách khác, web đếm là một cont;
+  - một chuyến ghi ở hai tháng: web đếm ở tháng có dòng khớp booking. Dòng đó trống giá thì web báo thêm cont chưa có giá (một ở tháng 7, một ở tháng 8).
 
 ## Tiêu chí nghiệm thu
 
@@ -65,6 +69,6 @@ Bất biến: với mỗi sổ và mỗi tháng, cộng mọi dòng bằng đún
 - [x] `test-doanh-thu-model.js`, `test-doanh-thu-browser.js`: ba cách xếp cùng một tổng, bàn phím, đổi năm, mất mạng, tháng thiếu giá, dòng Tổng ghim, chạm trên điện thoại, 1280/1265/800/390px.
 - [x] Đối chiếu từng tháng với file Excel trên dữ liệu thật (30/12/2026, chỉ đọc, mã mới chỉ chạy trong bộ nhớ): xem mục dưới.
 - [ ] Sau triển khai: kiểm chuyến bộ đã tách sầu riêng tươi, đông lạnh. Bản chụp `road.json` hiện chưa có tên hàng nên phần này mới kiểm bằng test.
-- [ ] Sau triển khai: đếm lại số cont từng tháng so với Excel.
+- [x] Đếm lại số cont từng tháng so với Excel bằng bản sau review (30/12/2026, chỉ đọc).
 - [x] Người dùng xem bản chạy và đồng ý mở PR (30/12/2026).
 - [ ] Kiểm lại 2027-01-31: đếm số lần quản lý mở `/doanh-thu.html` trong nhật ký API trên máy chủ; không ai dùng thì đề xuất bỏ.
