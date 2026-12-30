@@ -83,7 +83,7 @@ globalThis.InboxTable = (() => {
   function missingFees(data, { esc, label, year }) {
     const day = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}${year && iso.slice(0, 4) !== year ? `/${iso.slice(0, 4)}` : ''}` : '';
     const rows = (data?.missing_fees?.items ?? []).map(row => `<li><b>Thiếu ${esc(row.fees.join(', '))}</b><span>${esc([
-      row.customer_id === null ? 'Chưa có trong sổ nào' : label(row), row.container, day(row.date)].filter(Boolean).join(' · '))}</span></li>`);
+      row.customer_id === null ? 'Chưa thấy chuyến' : label(row), row.container, day(row.date)].filter(Boolean).join(' · '))}</span></li>`);
     const list = rows.length ? `<ul class="missing-fees" aria-label="Chuyến có thể thiếu phí">${rows.join('')}</ul>` : '';
     // Không đọc được giấy thì nói ra: im lặng ở đây sẽ bị hiểu là không thiếu gì. Đang tính lại thì chờ lượt đó xong.
     const failed = data?.state === 'ready' && !data.refreshing && data.missing_fees?.unavailable;

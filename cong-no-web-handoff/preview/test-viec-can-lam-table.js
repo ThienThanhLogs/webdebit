@@ -29,7 +29,7 @@ test('thiếu phí: một dòng mỗi chuyến, không nút, không báo "không
   const html = paint({ unavailable: false, items: [LINE, { ...LINE, customer_id: null, date: '2025-12-31', fees: ['<b>'] }] });
   const list = html.match(/<ul class="missing-fees".*?<\/ul>/s)[0];
   assert.match(list, /<li><b>Thiếu Bảo hiểm, Health \+ KĐ<\/b><span>Sổ 7 · MAUU1000501 · 20\/12<\/span><\/li>/);
-  assert.match(list, /<b>Thiếu &lt;b&gt;<\/b><span>Chưa có trong sổ nào · MAUU1000501 · 31\/12\/2025<\/span>/);
+  assert.match(list, /<b>Thiếu &lt;b&gt;<\/b><span>Chưa thấy chuyến · MAUU1000501 · 31\/12\/2025<\/span>/);
   assert.doesNotMatch(list, /<button|<a /);
   assert.doesNotMatch(html, /Hết việc|không còn việc/);
 });

@@ -22,6 +22,7 @@ from v7_ps_queue import fee_type_ids, pool
 INSURANCE = "Bảo hiểm"
 # Đo 30/12/2026 trên 75 giấy: chuyến đi trước ngày tàu chạy 2 tới 13 ngày; cùng container quay lại sổ sớm nhất chừng 8 tới 10 ngày.
 BEFORE_DAYS, AFTER_DAYS = 14, 3
+UNDATED_DAYS = 120   # giấy không đọc được ngày: xét các chuyến cùng container trong chừng này ngày
 # "Thường thu": có ở ít nhất 9/10 số chuyến có giá liền trước (tối đa 10, tối thiểu 5 chuyến). Mức 6/10 báo cả Neo, Điện thu tùy chuyến.
 LOOK_BACK, MIN_TRIPS = 10, 5
 
@@ -39,35 +40,59 @@ def _row(customer: Any, container: str, day: dt.date | None, month: str, fee: st
             "month": month or (day.isoformat()[:7] if day else ""), "fee": fee}
 
 
-def _nearest(found: list[dict], sail: dt.date | None) -> list[dict]:
-    """Các chuyến cùng container gần ngày tàu chạy nhất. Giấy không có ngày thì lấy chuyến mới nhất."""
-    dated = [t for t in found if t["date"]]
+def _key(trip: dict) -> tuple:
+    return trip["customer_id"], trip["kind"], trip["id"]
+
+
+def _around(trips: list[dict], sail: dt.date | None) -> list[dict]:
+    """Các chuyến cùng container có thể là chuyến của giấy. Chuyến không ngày thì so theo tháng. Giấy không ngày thì không biết là
+    chuyến nào: lấy mọi chuyến trong UNDATED_DAYS trước chuyến mới nhất."""
     if sail is None:
-        return [t for t in dated if t["date"] == max(x["date"] for x in dated)]
-    near = [t for t in dated if -BEFORE_DAYS <= (t["date"] - sail).days <= AFTER_DAYS]
-    best = min((abs((t["date"] - sail).days) for t in near), default=None)
-    return [t for t in near if abs((t["date"] - sail).days) == best]
+        last = max((t["date"] for t in trips if t["date"]), default=None)
+        return [t for t in trips if t["date"] and (last - t["date"]).days <= UNDATED_DAYS] if last else []
+    months = {(sail - dt.timedelta(days=BEFORE_DAYS)).isoformat()[:7], sail.isoformat()[:7]}
+    return [t for t in trips if (-BEFORE_DAYS <= (t["date"] - sail).days <= AFTER_DAYS if t["date"] else t["month"] in months)]
+
+
+def _nearest(trips: list[dict], sail: dt.date | None) -> list[dict]:
+    """Chuyến gần ngày tàu chạy nhất (giấy không ngày: chuyến mới nhất); hai sổ cùng một chuyến thì trả cả hai."""
+    def far(trip: dict) -> int:
+        if not trip["date"]:
+            return BEFORE_DAYS + 1
+        return abs((trip["date"] - sail).days) if sail else -trip["date"].toordinal()
+    best = min(map(far, trips), default=None)
+    return sorted((t for t in trips if far(t) == best), key=_key)
 
 
 def papers(snapshot: dict, index: ContainerIndex) -> list[dict]:
     """Giấy bảo hiểm chưa thành phí trong sổ. Chưa đọc đủ mọi sổ thì chưa tính được (ValueError)."""
     if not index.complete:
         raise ValueError("Insurance container index incomplete")
+    results = evaluate(snapshot["rows"], index.lookup, True)
+    # Chuyến đã khớp đủ với giấy của nó thì không phải chuyến của giấy khác.
+    settled = {_key(t) for r in results if r["status"] == "DONE" for t in r["targets"]}
     out = []
-    for result in evaluate(snapshot["rows"], index.lookup, True):
+    for result in results:
+        cert = result["cert"]
         if result["status"] in ("DONE", "NOT_CHARGED") or not result["container"]:
             continue
+
+        def paid(trip: dict, cert: int | None = cert) -> bool:
+            """Đúng số giấy đã nằm trong chuyến, ở khoản Bảo hiểm hay khoản Khác."""
+            return cert is not None and (trip["insured"] == cert or cert in trip["plain"])
         sail = _day(result["row"].get("depart_date")) or _day(result["row"].get("issue_date"))
-        same = index.lookup(result["container"])
-        if sail is None and any(t["insured"] is not None and t["insured"] == result["cert"] for t in same):
-            continue   # giấy không có ngày: có chuyến cùng container thu đúng số giấy là đã vào sổ
-        trips = result["targets"] or _nearest(same, sail)
-        if not trips:
-            out.append(_row(None, result["container"], sail, "", INSURANCE))
-        # Đã có Bảo hiểm (khác số thì "Bảo hiểm cần xem" của sổ lo), hoặc số giấy đang nằm ở khoản Khác: tiền đã vào sổ.
-        elif not any(t["insured"] is not None or (result["cert"] is not None and result["cert"] in t["plain"]) for t in trips):
-            out += [_row(t["customer_id"], t["container"], t["date"], t["month"], INSURANCE)
-                    for t in trips[:1] if t["customer_id"] not in NO_CHARGE_BOOKS]
+        around = result["targets"] or _around(index.lookup(result["container"]), sail)
+        if not around:
+            if sail:   # giấy không ngày thì chờ chuyến vào sổ mới báo: không có ngày nên dòng sẽ không bao giờ tự hết
+                out.append(_row(None, result["container"], sail, "", INSURANCE))
+            continue
+        trips = [t for t in around if _key(t) not in settled]
+        near = _nearest(trips, sail)
+        # Chuyến gần nhất có Bảo hiểm khác số giấy thì "Bảo hiểm cần xem" của sổ lo. Giấy không ngày: một chuyến đã có là đủ.
+        if any(map(paid, trips)) or any(t["insured"] is not None for t in (near if sail else trips)):
+            continue
+        out += [_row(t["customer_id"], t["container"], t["date"], t["month"], INSURANCE)
+                for t in [t for t in near if t["customer_id"] not in NO_CHARGE_BOOKS][:1]]
     return out
 
 
@@ -97,7 +122,7 @@ def lines(paper_rows: list[dict], usual_rows: list[dict], today: dt.date) -> lis
     """Dòng cho màn, mới trước. Màn không có nút tắt nên dòng cũ phải tự hết: khoản thường thu và giấy chưa có chuyến chỉ báo trong
     tháng này và tháng trước. Giấy đã thấy chuyến thì báo tới khi sổ có phí."""
     first = (today.replace(day=1) - dt.timedelta(days=1)).isoformat()[:7]
-    kept = [r for r in paper_rows if r["customer_id"] is not None or r["month"] >= first or not r["month"]]
+    kept = [r for r in paper_rows if r["customer_id"] is not None or r["month"] >= first]
     kept += [r for r in usual_rows if r["month"] >= first]
     trips: dict[tuple, dict] = {}   # mỗi chuyến một dòng, kể cả khi thiếu hai khoản hay có hai giấy
     for row in sorted(kept, key=lambda r: r["fee"]):

@@ -71,7 +71,41 @@ class PaperTest(unittest.TestCase):
     def test_undated_paper(self):
         old, new = trip(1, "2026-11-25", (INSURED, 1234567), container=CONT), trip(2, "2026-12-20", container=CONT)
         self.assertEqual(papers([cert(depart=None)], book(old, new)), [])   # đã thu đúng số giấy ở chuyến cũ
-        self.assertEqual(shown(papers([cert(depart=None, amount=9)], book(old, new))), [(7, CONT, "2026-12-20", "Bảo hiểm")])
+        for unpaid in (old | {"fee_lines": []}, trip(1, "2026-07-01", INSURED, container=CONT)):   # chưa thu, hay thu từ quá lâu
+            self.assertEqual(shown(papers([cert(depart=None)], book(unpaid, new))), [(7, CONT, "2026-12-20", "Bảo hiểm")])
+
+    def test_money_already_on_another_trip_of_the_container_is_not_reported(self):
+        """Hai chuyến cùng container đều trong khoảng của giấy: báo ở chuyến kia thì người nhập thu trùng."""
+        for name, fee in (("Bảo hiểm", INSURED), ("Khác", OTHER)):
+            with self.subTest(name):
+                paid = trip(1, "2026-12-12", (fee, 1234567), container=CONT)
+                self.assertEqual(papers([cert()], book(paid, trip(2, "2026-12-22", container=CONT))), [])
+
+    def test_trip_settled_by_its_own_paper_does_not_hide_the_unpaid_one(self):
+        own = trip(2, "2026-12-22", (INSURED, 999), container=CONT, booking="BKG9")
+        settled = cert(sha256="b" * 64, amount=999, bookings=["BKG9"], depart="25/12/2026")
+        unpaid = trip(1, "2026-12-12", container=CONT, booking="BKG8")
+        self.assertEqual(shown(papers([cert(), settled], book(unpaid, own))), [(7, CONT, "2026-12-12", "Bảo hiểm")])
+        # Giấy cấp lại của đúng chuyến đã khớp: không còn chuyến nào khác thì im, không thành "chưa thấy chuyến".
+        self.assertEqual(papers([cert(), settled], book(own)), [])
+
+    def test_undated_paper_never_blames_a_later_trip(self):
+        old, new = trip(1, "2026-11-25", (INSURED, 5), container=CONT), trip(2, "2026-12-20", container=CONT)
+        self.assertEqual(papers([cert(depart=None, amount=None, status="review")], book(old, new)), [])
+
+    def test_undated_paper_without_a_trip_waits_for_the_trip(self):
+        self.assertEqual(papers([cert(depart=None)], book()), [])
+
+    def test_trip_without_a_date_matches_by_month(self):
+        undated = trip(1, "2026-12-20", container=CONT) | {"event_date": None}
+        self.assertEqual(shown(papers([cert()], book(undated))), [(7, CONT, None, "Bảo hiểm")])
+        self.assertEqual(shown(papers([cert(depart="24/10/2026")], book(undated))), [(None, CONT, "2026-10-24", "Bảo hiểm")])
+
+    def test_same_trip_in_two_books_does_not_depend_on_reading_order(self):
+        mine, free = book(trip(1, "2026-12-20", container=CONT)), book(trip(9, "2026-12-20", container=CONT), customer=3)
+        with patch.object(missing, "NO_CHARGE_BOOKS", frozenset({3})):
+            for books in ((mine, free), (free, mine)):
+                self.assertEqual(shown(papers([cert()], *books)), [(7, CONT, "2026-12-20", "Bảo hiểm")])
 
     def test_book_that_never_charges_insurance_is_silent(self):
         with patch.object(missing, "NO_CHARGE_BOOKS", frozenset({7})):
