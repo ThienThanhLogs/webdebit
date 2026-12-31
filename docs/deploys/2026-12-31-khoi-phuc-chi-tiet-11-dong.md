@@ -41,6 +41,13 @@ Vì phiên review vừa ghi vừa tự kiểm, bảng dưới tách hai nguồn.
 | Lịch sử đọc được trên web thật | Đạt | Không kiểm lại, nhận báo cáo |
 | Debit note và file Excel trên web thật | Đạt | Không kiểm lại trên web thật; trước đó đã so trước/sau trên bản sao |
 
+### Kiểm bổ sung ngày 1/1/2027 (phiên review, chỉ đọc)
+
+Phiên đã ghi tự làm hai lượt này, nên đây không phải kiểm độc lập. Không chạy lại thao tác khôi phục.
+
+- **Nhật ký API** từ trước lúc backup tới lúc kiểm: không có dòng lỗi. Cùng cách tìm đó thấy lỗi ở 24 giờ trước, nên bộ lọc có bắt được lỗi.
+- **So cả 263 sổ với bản chụp ngay trước khi ghi:** chỉ khác 11 dòng đã duyệt, phiên bản và mục Lịch sử của sổ 85 và 107, cộng một thay đổi theo lịch ở mọi sổ: tháng hiện tại chuyển từ 12/2026 sang 1/2027. Không có mục Lịch sử nào mới ở bất kỳ sổ nào sau lượt ghi; tháng 9 sổ 85 đang khóa.
+
 ## Debit note: thay đổi đúng dự kiến
 
 Debit note không lưu gì vào sổ. VAT trên tờ chỉ tính lúc xuất, khi người xuất chọn; mặc định là "Không VAT".
