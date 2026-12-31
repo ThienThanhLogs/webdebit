@@ -1355,8 +1355,11 @@ class LedgerApiTest(unittest.TestCase):
             with self.subTest(route=route):
                 self.assertIn(b'data-role="user"', v7_role.mark_html((api.PREVIEW / name).read_bytes()))
 
-    def test_receivables_matrix_route_year_validation(self):
-        current = datetime.now().year
+    @patch.object(v7_api_validate, "datetime", wraps=datetime)
+    def test_receivables_matrix_route_year_validation(self, clock):
+        # Cùng một mốc cho kỳ vọng và API, kể cả khi UTC và giờ Việt Nam đang khác năm.
+        clock.now.return_value = datetime(2026, 11, 22)
+        current = clock.now.return_value.year
         for year in (2000, current + 1):
             self.runner.calls.clear()
             status, data = api.handle("GET", f"/api/v7/receivables/matrix?year={year}", self.headers, b"", self.runner,
