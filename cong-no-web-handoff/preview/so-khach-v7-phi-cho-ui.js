@@ -77,8 +77,9 @@
     const { feeTarget: target, feeType: type } = cell.dataset, item = { target, type, seen, count, what, amount };
     feeUnhold(cell);   // gõ lại một ô đang chờ: trả ô theo sổ trước, để nhớ đúng nội dung của sổ
     waiting.set(idOf(cell), item);
-    if (amount !== null) { ctx.numberPlaced(cell, amount); ctx.paintSoon(); }   // vẽ lại thì cột nới vừa số kèm dấu hỏi
+    if (amount !== null) ctx.numberPlaced(cell, amount);
     mark(cell, item);
+    if (amount !== null) { ctx.fitWaits(); ctx.paintSoon(); }   // nới cột tại chỗ cho vừa số kèm dấu hỏi; vẽ lại phải đợi người dùng gõ xong ô khác
     ctx.waitChanged();
   }
   function feeUnhold(cell) {

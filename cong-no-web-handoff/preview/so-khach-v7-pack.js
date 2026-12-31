@@ -4369,6 +4369,7 @@ const SoKhachV7Ctx = (() => {
     redraw: ['core', 'hàm', 'edit held history images month pay price undo', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     paintSoon: ['core', 'hàm', 'feewait held', 'vẽ lại ở nhịp sau, khi tiêu điểm đã tới ô kế; đang gõ thì hoãn'],
+    fitWaits: ['core', 'hàm', 'feewait', 'nới bề ngang cột tại chỗ cho vừa số phí đang chờ ở ô, không vẽ lại sổ; false: bảng phải đổi kiểu cuộn, đợi lần vẽ sau'],
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee feewait formula history note ps trips', 'mã loại phụ phí → tên'],
@@ -8917,8 +8918,9 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
     const { feeTarget: target, feeType: type } = cell.dataset, item = { target, type, seen, count, what, amount };
     feeUnhold(cell);   // gõ lại một ô đang chờ: trả ô theo sổ trước, để nhớ đúng nội dung của sổ
     waiting.set(idOf(cell), item);
-    if (amount !== null) { ctx.numberPlaced(cell, amount); ctx.paintSoon(); }   // vẽ lại thì cột nới vừa số kèm dấu hỏi
+    if (amount !== null) ctx.numberPlaced(cell, amount);
     mark(cell, item);
+    if (amount !== null) { ctx.fitWaits(); ctx.paintSoon(); }   // nới cột tại chỗ cho vừa số kèm dấu hỏi; vẽ lại phải đợi người dùng gõ xong ô khác
     ctx.waitChanged();
   }
   function feeUnhold(cell) {
@@ -18549,7 +18551,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // MO-SO-NHANH-04: vẽ ở khung hình kế tiếp, không vẽ ngay: danh sách khách, danh mục phụ phí, trạng thái giá, ảnh chứng từ
     // về sát nhau (thường ngay sau sổ) chỉ dựng lại sổ một lần, và lần vẽ cả sổ chen vào trước đó (bản GET mới) thì khỏi vẽ.
     // Tab đang ẩn không có khung hình: hẹn bằng setTimeout. Việc hẹn tính vào live.idle như nhịp vẽ của onPatched.
-    let redrawDue = false;
+    let redrawDue = false, fitWaits = () => false;
     let redrawWait = 0;
     let redrawFrame = false;
     function redrawWhenFree() {
@@ -18637,9 +18639,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
       const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
       const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
-      const waitingFees = ctx.feeWaits().filter(item => item.amount !== null && shownRows.some(row => `legacy-${row.id}` === item.row));
+      const waitingFees = () => ctx.feeWaits().filter(item => item.amount !== null && shownRows.some(row => `legacy-${row.id}` === item.row));
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending, waitingFees);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending, waitingFees());
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
@@ -18661,14 +18663,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd,
           waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value),
-          waitingFees }) });
+          waitingFees: waitingFees() }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
-        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
+        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col) || waitingFees().some(item => Number(item.type) === col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, textsOf()];
       useLiveColumns(...argsOf());
       // Bảng không vừa màn mà người dùng chưa chọn gì: cột phí trống tự ẩn trước khi phải cuộn ngang; nút cột phí ghi số cột đang ẩn.
       if (feeOver && feeOverride === null && feeShowAll && feeEmpty) { pickCols(false); useLiveColumns(...argsOf()); }
-      const columnArgs = argsOf();
+      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf());
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
       if (refresh?.id === 'refresh-data') {
@@ -18790,7 +18792,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     // trình nghe của lõi bên dưới; phần đọc trường chưa có hoặc ghi trường không khai thì dừng ngay.
     const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, dateText, dayHtml, sheetDay, dateInput, monthKey, monthLabel,
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
-      showNotice, renderSnapshot, redraw, redrawWhenFree, paintSoon, submit, columns, feeTypeName,
+      showNotice, renderSnapshot, redraw, redrawWhenFree, paintSoon, submit, columns, feeTypeName, fitWaits: () => fitWaits(),
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },
       get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get shownCols() { return shownCols; }, get oceanId() { return oceanId; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {

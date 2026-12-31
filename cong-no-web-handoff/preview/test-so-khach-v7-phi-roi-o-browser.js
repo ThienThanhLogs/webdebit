@@ -865,6 +865,30 @@ test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền s
   assert.deepEqual([feeSets(world), await typedMark(old22(page))], [[], HELD('1.000.000')]);
 }, differsFive));
 
+// Máy không có Segoe UI thì chữ rộng hơn (máy Ubuntu của CI): cột nới ngay lúc số vừa chờ, không đợi sổ vẽ lại.
+test('phí tám chữ số vừa chờ, ô kế đang mở: không đè dấu hỏi, không tràn mép ô, tiêu đề và dòng tổng thẳng cột, cả khi phông rộng hơn', async () => {
+  for (const font of [null, 'Verdana, "DejaVu Sans", sans-serif']) for (const type_ of [4, 1]) await withPage(async ({ page }) => {
+    if (font) {
+      await page.addStyleTag({ content: `body, body * { font-family: ${font} !important; }` });
+      await page.setViewportSize({ width: 1281, height: 720 });
+      await page.waitForTimeout(500);
+    }
+    const cell = fee(page, 'legacy:22', type_), at = `${font ?? 'mặc định'}, cột ${type_}`;
+    await type(page, cell, '11500000');
+    await rowPrice(page, 12).click();
+    await rowPrice(page, 12).click();
+    assert.equal(await page.locator('.trip-list input:not([type=checkbox])').count(), 1, 'ô giá đang mở nên sổ chưa vẽ lại');
+    const seen = await page.evaluate(where => {
+      const td = document.querySelector(where), words = document.createRange(), box = td.getBoundingClientRect();
+      words.selectNode(td.firstChild);
+      const number = words.getBoundingClientRect(), index = td.cellIndex, table = td.closest('table');
+      const widths = [...document.querySelectorAll(`.ledger-book col.col-${index}`)].map(col => col.style.width);
+      return { mark: td.querySelector('.odd-q').getBoundingClientRect().left - number.right, edge: number.left - box.left, widths: new Set(widths).size, over: table.scrollWidth - table.clientWidth };
+    }, cell.at);
+    assert.ok(seen.mark >= 0 && seen.edge >= 0 && seen.widths === 1, `${at}: ${JSON.stringify(seen)}`);
+  }, world => { differsFive(world); world.feeColumns = [1, 2, 3, 4]; });
+});
+
 test('chép ô đang chờ ra số của sổ; Debit note nói còn phí chưa ghi; số tám chữ số không đè dấu hỏi', async () => withPage(async ({ page }) => {
   const cell = old22(page);
   await type(page, cell, '11500000');
