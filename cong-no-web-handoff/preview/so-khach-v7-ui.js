@@ -540,7 +540,8 @@
         carriers: now.map(row => row.carrier), routes: shownTrips.map(row => [(row.current ?? row).origin, `${(row.current ?? row).destination ?? ''}${twice.has(row) ? '   Tính 2 lần?' : ''}`]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd,
-          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value) }) });
+          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value),
+          waitingFees: ctx.feeWaits().filter(item => item.amount !== null && shownTrips.some(row => `legacy-${row.id}` === item.row)) }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, textsOf()];

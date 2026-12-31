@@ -3192,7 +3192,7 @@ const SoKhachV7PhiModel = (() => {
    * Số dài nhất mỗi cột tiền của tháng có thể hiện, để chia bề ngang cột vừa chữ (so-khach-v7-chia-cot.js). Cộng trị tuyệt đối mọi dòng nên
    * không ngắn hơn số của dòng nào hay số ở dòng tổng; cột có số trừ thì thêm dấu trừ. Chỉ để đo chữ, không hiện ra.
    * @param {any[]} rows chuyến và dòng sổ gốc của tháng
-   * @param {{ shownCols: any[], shownFeeIds: number[], oceanId: number | null, chargesVnd?: string | null, waiting?: string[] }} view chargesVnd: phát sinh của tháng (dòng tổng); waiting: giá lạ đang chờ ở ô, hiện kèm dấu hỏi
+   * @param {{ shownCols: any[], shownFeeIds: number[], oceanId: number | null, chargesVnd?: string | null, waiting?: string[], waitingFees?: { type: string, amount: bigint }[] }} view chargesVnd: phát sinh của tháng (dòng tổng); waiting: giá lạ đang chờ ở ô, waitingFees: phụ phí chưa ghi ở ô, hiện kèm dấu hỏi
    */
   function widestAmounts(rows, view) {
     const size = value => (value < 0n ? -value : value);
@@ -3203,9 +3203,11 @@ const SoKhachV7PhiModel = (() => {
     const parts = view.oceanId ? rows.map(row => priceParts(row, view.oceanId)) : [];
     const vat = rows.map(row => whole(row.vat_vnd));
     const amount = text([...rows.map(row => whole(row.amount_vnd ?? row.current?.counted_vnd ?? row.source_total_vnd)), ...vat]), charges = text([whole(view.chargesVnd)]);
+    const longest = list => list.reduce((long, one) => (one.length > long.length ? one : long));
+    const held = col => (view.waitingFees ?? []).filter(item => item.type === String(col)).map(item => `${M.formatVnd(item.amount)} ?`);
     const price = [text(rows.map(row => whole(row.unit_price_vnd ?? row.current?.unit_price_vnd ?? row.display?.unit_price))), ...(view.waiting ?? []).map(value => `${M.formatVnd(BigInt(value))} ?`)];
-    return { price: price.reduce((long, one) => (one.length > long.length ? one : long)),
-      fees: view.shownCols.map(col => text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null))),
+    return { price: longest(price),
+      fees: view.shownCols.map(col => longest([text(col === 'customs' || col === 'domestic' ? parts.map(part => part[col]) : cells.map(cell => cell.own[view.shownFeeIds.indexOf(col)] ?? null)), ...held(col)])),
       other: text(cells.map(cell => cell.otherVnd)), vat: text(vat), amount: charges.length > amount.length ? charges : amount };
   }
 
@@ -3228,6 +3230,14 @@ const SoKhachV7PhiModel = (() => {
     const afterVnd = feeTotalAfter(unitPriceVnd, lines, change);
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
+  // PHI-ROI-O-01 (3), câu hỏi tại ô: như recountPreview cho "đặt loại = số", kèm phần Thành tiền đổi mà không phải do số vừa gõ (gapVnd): chênh có sẵn
+  // của dòng và khoản khác của dòng còn đang lưu. lines: khoản sổ đã có; ahead: thêm các khoản đang lưu. saving: có khoản đang lưu góp vào phần đó.
+  function feeSetPreview(countedVnd, unitPriceVnd, lines, ahead, set) {
+    const preview = recountPreview(countedVnd, unitPriceVnd, ahead, { set });
+    const oldVnd = lines.filter(line => Number(line.fee_type_id) === Number(set.typeId)).reduce((sum, line) => sum + BigInt(String(line.amount_vnd)), 0n);
+    const gapVnd = preview.deltaVnd - set.amountVnd + oldVnd;
+    return { ...preview, oldVnd, gapVnd, saving: gapVnd !== recountPreview(countedVnd, unitPriceVnd, lines, {}).deltaVnd };
+  }
 
   // VAT-MOT-CHUYEN-01: bản sổ hiện ngay sau khi bấm bỏ hay tính lại VAT của một chuyến. Chỉ vá dấu và "đang lưu"; VAT, Thành tiền chờ số của
   // máy chủ. Không thấy dòng thì null.
@@ -3237,7 +3247,7 @@ const SoKhachV7PhiModel = (() => {
     return { ...ledger, [list]: ledger[list].map(row => (String(row.id) === id ? { ...row, vat_skip: skip, saving: true } : row)) };
   }
 
-  return { patchRowVat, PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview };
+  return { patchRowVat, PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview, feeSetPreview };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 ;
@@ -4356,7 +4366,7 @@ const SoKhachV7Ctx = (() => {
     renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
     redraw: ['core', 'hàm', 'edit held history images month pay price undo', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
-    paintSoon: ['core', 'hàm', 'held', 'vẽ lại ở nhịp sau, khi tiêu điểm đã tới ô kế; đang gõ thì hoãn'],
+    paintSoon: ['core', 'hàm', 'feewait held', 'vẽ lại ở nhịp sau, khi tiêu điểm đã tới ô kế; đang gõ thì hoãn'],
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee feewait formula history note ps trips', 'mã loại phụ phí → tên'],
@@ -4434,7 +4444,7 @@ const SoKhachV7Ctx = (() => {
     heldPaste: ['held', 'hàm', 'edit', 'bắt đầu ghi các số vừa dán, [{ key, value, fee }], ô đã dán vào, dòng cuối có số: chỗ đang gõ dở đi theo như gõ liền từng ấy số; sổ có đúng số dán lúc nào thì bỏ giá chờ có từ trước ở dòng đó và số ấy trong câu "chưa ghi". Trả về hàm gọi khi lượt dán xong, dừng hay chưa rõ; gọi với false là chưa lệnh nào đi được, coi như chưa dán'],
     heldValue: ['held', 'hàm', 'edit', 'số đang chờ của một ô giá, để mở ô với đúng số đó; null khi không có'],
     heldClick: ['held', 'hàm', 'edit fee', 'cú bấm chuột này vừa đưa con trỏ tới ô chờ: chỉ mở câu hỏi, chưa mở ô sửa'],
-    heldText: ['held', 'hàm', 'copy', 'giá trong sổ của một ô đang chờ, chữ số liền; trống khi sổ chưa có giá'],
+    heldText: ['held', 'hàm', 'copy', 'số của sổ ở một ô giá hay ô phí có số chưa ghi, chữ số liền; trống khi sổ chưa có'],
     heldPrices: ['held', 'hàm', 'core debit month', 'mọi giá đang chờ của cả sổ: [{ key, month, value }], chung cho chấm việc, nhãn tạm tính, bề ngang cột và câu nhắc của Debit note'],
     enterFrom: ['held', 'hàm', 'edit fee', 'Enter ở một ô vừa ghi xong: xuống ô cùng cột hàng dưới; vừa trả lời một giá chờ thì về chỗ đang gõ dở, không chắc là ô nào thì tới ô dừng'],
     arrowFrom: ['held', 'hàm', 'edit', 'phím ↑ ↓ ở một ô: sang ô cùng cột; true khi có hàng để sang'],
@@ -4454,18 +4464,19 @@ const SoKhachV7Ctx = (() => {
     entryKit: ['entry', 'giá trị', 'payedit', 'mảnh dùng chung của hai hộp phiếu thu: showBox, methodRow, dueHtml (còn nợ trước → sau), askHtml (câu phải tích), dupId, dupText, flashReceipt (tô dòng phiếu 3 giây)'],
     editReceipt: ['payedit', 'hàm', 'act', 'mở hộp Sửa phiếu thu của một phiếu (SUA-PHIEU-01)'],
     editing: ['payedit', 'hàm', 'images', 'phiếu đang sửa trong hộp: { pid, box }, không thì null'],
-    // Phụ phí chờ xóa ở ô (PHI-ROI-O-01 sửa đổi 30/12/2026).
+    // Phụ phí chờ trả lời ở ô (PHI-ROI-O-01 sửa đổi 30/12 và 31/12/2026).
     feeClear: ['feewait', 'hàm', 'fee', 'các khoản đang gộp ở một ô cột phí ("trip:12", "4" hay "domestic"): số khoản, câu hỏi trước khi xóa, seen để so lại, send để gửi lệnh xóa; null khi ô trống hay dòng không nhận phụ phí'],
+    feeAsk: ['feewait', 'hàm', 'fee', 'như feeClear, cho một số vừa gõ làm Thành tiền của dòng sổ gốc tính lại: câu hỏi Thành tiền trước → sau, send để gửi số đó'],
     feeSend: ['fee', 'hàm', 'feewait', 'gửi lệnh "đặt loại = số" của một ô cột phí (số trống là xóa); ném lỗi khi trang chưa nhận'],
     feeLinesAhead: ['fee', 'hàm', 'feewait', 'các khoản của một dòng, tính cả việc phụ phí đang đợi gửi trước nó'],
     feeQueued: ['feewait', 'hàm', 'fee held', 'số của ô phí vừa vào hàng đợi: ô hiện số mới, Thành tiền chờ máy chủ'],
-    feeHold: ['feewait', 'hàm', 'fee', 'ô phí vừa bị xóa trắng rồi rời đi: khoản còn nguyên, ô thành chờ xóa'],
-    feeUnhold: ['feewait', 'hàm', 'fee held', 'ô phí thôi chờ xóa: đã trả lời, hay đã nhận số khác'],
-    feeWaiting: ['feewait', 'hàm', 'held', 'ô này đang chờ xóa: { clear: feeClear theo sổ lúc này, same: vẫn đúng các khoản đã xóa trắng }; null khi không chờ'],
-    feeWaits: ['feewait', 'hàm', 'debit held', 'mọi ô phí đang chờ xóa của cả sổ: [{ row, type, count }]'],
-    feeWaitAfterRender: ['feewait', 'hàm', 'held', 'đánh dấu lại các ô chờ xóa sau khi vẽ; khoản vừa bị người khác đổi thì thôi chờ'],
-    tellLostWaits: ['feewait', 'hàm', 'held', 'nói ra các ô vừa thôi chờ xóa vì sổ đổi, sau khi vẽ xong'],
-    waitChanged: ['held', 'hàm', 'feewait', 'số khoản chờ xóa vừa đổi: vẽ lại nút đếm ở dòng tổng'],
+    feeHold: ['feewait', 'hàm', 'fee', 'ô phí thành chờ trả lời, sổ còn nguyên: vừa bị xóa trắng rồi rời đi, hay vừa nhận một số làm Thành tiền của dòng sổ gốc tính lại'],
+    feeUnhold: ['feewait', 'hàm', 'fee held', 'ô phí thôi chờ: đã trả lời, hay đã nhận số khác'],
+    feeWaiting: ['feewait', 'hàm', 'fee held', 'ô này đang chờ trả lời: { clear: feeClear hay feeAsk theo sổ lúc này, same: vẫn đúng các khoản lúc người dùng gõ, amount: số vừa gõ, null là chờ xóa }; null khi không chờ'],
+    feeWaits: ['feewait', 'hàm', 'core debit held', 'mọi ô phí đang chờ của cả sổ: [{ row, type, count, amount }], amount null là chờ xóa'],
+    feeWaitAfterRender: ['feewait', 'hàm', 'held', 'đánh dấu lại các ô phí đang chờ sau khi vẽ; khoản vừa bị người khác đổi thì thôi chờ'],
+    tellLostWaits: ['feewait', 'hàm', 'held', 'nói ra các ô phí vừa thôi chờ vì sổ đổi, sau khi vẽ xong'],
+    waitChanged: ['held', 'hàm', 'feewait', 'số ô phí đang chờ vừa đổi: vẽ lại nút đếm ở dòng tổng'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
     sheetToMonth: ['sheet', 'hàm', 'trips', 'tháng máy sắp đưa chuyến tới khi lấy ngày theo Sheet (THEO-BOOKING-01), trống khi ngày không sang tháng khác'],
     sheetDiffKey: ['sheet', 'hàm', 'trips', 'tên một dòng khác Sheet (dòng trong sổ và dòng Sheet), nút khung mang theo thay cho số thứ tự (HANG-DOI-GIU-SO-01)'],
@@ -6881,7 +6892,7 @@ globalThis.SoKhachV7AskPrice = (() => {
  * (so-khach-v7-hoi-gia.js), tiêu điểm ở lại ô. Chỉ "Vẫn ghi", hay gõ một giá thường, mới ghi vào sổ.
  * Số gõ ở chỗ sổ không nhận được (sau chuyến cuối, ô giá chỉ đọc, phụ phí của dòng sổ gốc chưa có giá) nêu ở dòng tổng, không mất im lặng. Hàng đó mà
  * giấy có thể không có (chuyến chờ kiểm, đã loại, dòng phí lẻ) thì con trỏ dừng luôn: không biết các số sau là của chuyến nào.
- * Phụ phí chờ xóa (so-khach-v7-phi-cho-ui.js) dùng chung câu hỏi cạnh ô, nút đếm và chỗ con trỏ về sau khi trả lời ở đây.
+ * Phụ phí chờ xóa, phụ phí chưa ghi (so-khach-v7-phi-cho-ui.js) dùng chung câu hỏi cạnh ô, nút đếm và chỗ con trỏ về sau khi trả lời ở đây.
  * Số chờ chỉ ở trong tab này: chưa phải lệnh, không vào tổng nào. Thế nào là lạ: so-khach-v7-gia-la.js; con trỏ đi đâu: so-khach-v7-con-tro.js.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).held = ctx => {
@@ -7080,16 +7091,18 @@ globalThis.SoKhachV7AskPrice = (() => {
   // ---- câu hỏi ----
   function open(place) {
     shut();
-    const cell = cellAt(place), asked = place.col === 'price' ? askPrice(cell, place.row) : askVoid(cell);
+    const cell = cellAt(place), asked = place.col === 'price' ? askPrice(cell, place.row) : askFee(cell);
     if (!asked) return;   // người khác vừa xóa chuyến hay khoản này, màn chưa kịp vẽ
     const { text, more, now, how } = asked, was = cell.getAttribute('aria-description');
     cell.setAttribute('aria-description', [text, more, how].filter(Boolean).join(' '));
     ask = { place, now, said: `${text} ${more}`, was, ...window.SoKhachV7AskPrice.beside(cell, { root, ...asked }) };
   }
-  // Phụ phí chờ xóa: Enter ở ô vẫn là mở ô để sửa, như mọi ô phí.
-  function askVoid(cell) {
-    const { clear } = ctx.feeWaiting(cell);
-    return clear && { text: clear.text, more: clear.more, no: 'Giữ lại', yes: 'Xóa', danger: true, how: 'Mũi tên phải rồi Enter để xóa.', fix: () => { shut(); ctx.feeUnhold(cell); goBack(cell); }, agree: acceptVoid };
+  // Phụ phí đang chờ: Enter ở ô vẫn là mở ô để sửa, như mọi ô phí.
+  function askFee(cell) {
+    const { clear, amount } = ctx.feeWaiting(cell);
+    const words = amount === null ? { no: 'Giữ lại', yes: 'Xóa', danger: true, how: 'Mũi tên phải rồi Enter để xóa.' }
+      : { no: 'Giữ nguyên', yes: 'Đồng ý', how: 'Enter để sửa số, mũi tên phải rồi Enter để đồng ý.' };
+    return clear && { text: clear.text, more: clear.more, ...words, fix: () => { shut(); ctx.feeUnhold(cell); goBack(cell); }, agree: acceptFee };
   }
   function askPrice(cell, key) {
     const { value } = held.get(key), item = find(ctx.snapshot, key), now = priceOf(item);
@@ -7112,14 +7125,14 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (!ctx.writePrice(cell, value)) askAgain(); else moveOn(placeOf(cell));
   }
   const reopen = place => { cellAt(place)?.focus({ preventScroll: true }); if (waits(place) && !Move.same(ask?.place ?? null, place)) open(place); };
-  function acceptVoid() {
-    const { place, said } = ask, cell = cellAt(place), { clear, same } = ctx.feeWaiting(cell);
+  function acceptFee() {
+    const { place, said } = ask, cell = cellAt(place), { clear, same, amount } = ctx.feeWaiting(cell);
     shut();
-    // Khoản vừa bị người khác đổi mà màn chưa kịp vẽ: không xóa số người dùng chưa thấy. Vẽ là ô thôi chờ, có câu báo.
+    // Khoản vừa bị người khác đổi mà màn chưa kịp vẽ: không ghi đè số người dùng chưa thấy. Vẽ là ô thôi chờ, có câu báo.
     if (!same) { cell.focus({ preventScroll: true }); ctx.redraw(); return; }
-    if (`${clear.text} ${clear.more}` !== said) { reopen(place); return; }   // Thành tiền sau khi xóa đã khác câu vừa đọc: hỏi lại
+    if (`${clear.text} ${clear.more}` !== said) { reopen(place); return; }   // Thành tiền sau lệnh này đã khác câu vừa đọc: hỏi lại
     try { clear.send(); } catch (problem) { showNotice(problem.message); reopen(place); return; }
-    ctx.feeUnhold(cell); ctx.feeQueued(cell, null);
+    ctx.feeUnhold(cell); ctx.feeQueued(cell, amount);
     goBack(cell);
   }
   // Trả lời xong thì về chỗ đang gõ dở; không có chỗ nào thì đứng lại ở ô.
@@ -7129,7 +7142,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   }
   // Cú bấm vừa đưa con trỏ tới ô chờ chỉ mở câu hỏi; bấm nữa mới là sửa số.
   function heldClick(event, cell) {
-    if (event.detail === 0 || opened !== press || !cell.matches('.price-held,.fee-void')) return false;
+    if (event.detail === 0 || opened !== press || !cell.matches('.price-held,.fee-void,.fee-held')) return false;
     opened = 0;
     return true;
   }
@@ -7161,8 +7174,8 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (!note) return;
     const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
     const words = said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.texts[0])}</span>` : '';
-    const voids = ctx.feeWaits().reduce((sum, item) => sum + item.count, 0);
-    const count = [held.size && `${held.size} giá chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · '), now = words + count;
+    const waits = ctx.feeWaits(), typedFees = waits.filter(item => item.amount !== null).length, voids = waits.reduce((sum, item) => sum + (item.amount === null ? item.count : 0), 0);
+    const count = [held.size && `${held.size} giá chưa ghi`, typedFees && `${typedFees} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · '), now = words + count;
     let end = note.querySelector('.odd-end');
     if ((end?.source ?? '') !== now) {
       fit?.disconnect();
@@ -7280,16 +7293,16 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (waits(to) && !editing) { opened = press; open(to); }
     paintFoot();
   }
-  // Ô đang chờ: → tới nút đồng ý, Esc đóng câu hỏi (vẫn chờ). Delete hay Backspace: ở ô giá là bỏ số chờ (giá trong sổ không đổi), ở ô phí chờ xóa thì chỉ
+  // Ô đang chờ: → tới nút đồng ý, Esc đóng câu hỏi (vẫn chờ). Delete hay Backspace: ở ô có số chưa ghi là bỏ số đó (sổ không đổi), ở ô phí chờ xóa thì chỉ
   // hỏi, vì bấm thêm một phím xóa chưa phải là trả lời.
   function heldKeys(event) {
-    const cell = event.target, key = keyOf(cell), place = cell.matches?.('td.price-held,td.fee-void') ? placeOf(cell) : null;
+    const cell = event.target, key = keyOf(cell), place = cell.matches?.('td.price-held,td.fee-void,td.fee-held') ? placeOf(cell) : null;
     if (!waits(place) || event.ctrlKey || event.metaKey || event.altKey) return;
     // Đang chọn một vùng ô phí thì phím xóa là của cả vùng: để so-khach-v7-fee-ui.js hỏi.
     if (place.col !== 'price' && (event.key === 'Delete' || event.key === 'Backspace') && root.querySelector('.trip-list td.cell-range')) return;
     if (event.key === 'ArrowRight' && !event.shiftKey) { if (!ask) open(place); ask?.focusYes(); }
     else if (event.key === 'Escape' && ask) { shut(); const spots = Move.places(cursor); if (spots.length) settle(spots); }
-    else if (event.key === 'Delete' || event.key === 'Backspace') { if (place.col === 'price') { shut(); drop(key); } else if (!ask) open(place); }
+    else if (event.key === 'Delete' || event.key === 'Backspace') { if (place.col === 'price') { shut(); drop(key); } else if (cell.matches('.fee-held')) { shut(); ctx.feeUnhold(cell); } else if (!ask) open(place); }
     else return;
     event.preventDefault(); event.stopImmediatePropagation();
   }
@@ -7377,7 +7390,8 @@ globalThis.SoKhachV7AskPrice = (() => {
   // ---- cho phần khác ----
   const heldPrices = data => [...held].flatMap(([key, { value }]) => { const item = find(data, key); return item ? [{ key, month: monthKey(item.row.month), value }] : []; });
   const heldValue = cell => held.get(keyOf(cell))?.value ?? null;
-  const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
+  // Chép: số của sổ ở một ô giá hay ô phí có số chưa ghi, liền không dấu chấm.
+  const heldText = cell => { const item = find(ctx.snapshot, keyOf(cell)); return cell.matches('.fee-held') ? String(model.feeOf(item.row, Number(cell.dataset.feeType)) ?? '') : priceOf(item); };
   // Bắt đầu ghi một cột số vừa dán vào ô from. list: { key, value, fee }; last: dòng cuối có số, null khi ghép theo số container. Sổ có đúng số dán lúc nào
   // (lượt dán xong, hay mất mạng rồi Thử lại) thì lúc đó giá chờ có từ trước ở ô ấy bỏ, câu "chưa ghi" ở dòng tổng bớt số ấy. Giá lạ gõ sau lúc này là một
   // mục khác nên vẫn chờ. Trả về hàm gọi khi lượt dán đã xong, dừng hay chưa rõ; sent false là chưa lệnh nào đi được.
@@ -7411,7 +7425,7 @@ globalThis.SoKhachV7AskPrice = (() => {
   // con số bị cắt đôi: phần đầu ở dòng tổng, phần đuôi vào sổ như một số khác.
   const midNumber = () => typing !== null;
   const typedIn = input => typed.has(input);
-  const waitChanged = () => paintFoot();   // số khoản phí chờ xóa vừa đổi
+  const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
   Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };
@@ -8324,15 +8338,15 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
     if (info.blocked) { showNotice(info.blocked); return; }
     // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (chuyến web: tripDomestic, dòng sổ gốc: legacyEdit) và không đổi Thành tiền.
     const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
-    const name = ownName(td.dataset.feeType), had = ctx.feeClear(info.target, td.dataset.feeType), original = ctx.openCell(td);
-    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
+    const name = ownName(td.dataset.feeType), had = ctx.feeClear(info.target, td.dataset.feeType), typed = ctx.feeWaiting(td)?.amount ?? null, original = ctx.openCell(td);
+    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(typed === null ? td.textContent.trim() : model.formatVnd(typed))}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
     // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
     const down = () => ctx.enterFrom(ctx.findMark(spot));
-    let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
+    let editing = true;   // false khi đã đóng hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    const save = async leaving => {
+    const save = leaving => {
       if (!editing) return;
       // Rời ô mà chưa gõ gì thì không ghi: ô có thể đang hiện số dự kiến (đối soát phụ phí), chưa phải số của sổ.
       if (leaving && input.value === input.defaultValue) { close(); return; }
@@ -8344,15 +8358,14 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
       if (current === amount) {
         // Gõ lại đúng số cũ mà sổ vừa có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ.
         if (latest !== amount) showNotice(`Chưa lưu ${name} ${vndText(amount)} của ${info.what}: ô này vừa đổi thành ${vndText(latest)}. Xem lại rồi gõ lại.`);
-        close(); ctx.feeUnhold(td); if (!leaving) down(); return;   // ô đang chờ xóa mà gõ lại đúng số cũ là giữ lại
+        close(); ctx.feeUnhold(td); if (!leaving) down(); return;   // ô đang chờ mà gõ lại đúng số của sổ là thôi chờ
       }
-      // Xóa trắng rồi rời ô có thể là lỡ tay: khoản chờ ở ô, hỏi khi người dùng quay lại (so-khach-v7-phi-cho-ui.js). Enter ở ô trắng là cố ý, xóa luôn.
-      if (leaving && amount === null) { close(); ctx.feeHold(td, had); return; }
-      // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
+      // Chờ ở ô, hỏi khi người dùng quay lại (so-khach-v7-phi-cho-ui.js), con trỏ đi tiếp như vừa lưu: xóa trắng rồi rời ô (có thể là lỡ tay; Enter ở ô
+      // trắng là cố ý, xóa luôn), và mọi số hay lệnh xóa làm Thành tiền của dòng sổ gốc tính lại.
+      const recounts = !domestic && (findTarget(info.target) ?? info).countedDiffers, asked = amount === null ? had : recounts && ctx.feeAsk(info.target, typeId, amount);
+      if (asked && (recounts || leaving)) { close(); ctx.feeHold(td, asked, amount); if (!leaving) down(); return; }
+      // readOnly: ô đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
-      // Không có gì phải hỏi thì không chờ: lệnh vào hàng đợi trước khi cú bấm tới link hay ô khác.
-      const question = !domestic && info.countedDiffers && confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }], `${name} ${vndText(amount)}`);
-      if (question && !await question) { close(); ctx.findMark(spot)?.focus(); return; }
       try { queueOwn(info, td.dataset.feeType, amount); }
       catch (problem) {
         editing = true; input.readOnly = false; showNotice(problem.message);
@@ -8362,7 +8375,7 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
       ctx.feeUnhold(td);
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
       ctx.feeQueued(td, amount);
-      if (!leaving) down(); else if (question) td.focus();
+      if (!leaving) down();
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }
@@ -8823,15 +8836,17 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
     .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; }));
 };
 ;
-/* Sổ khách V7 bản live — phụ phí chờ xóa ở ô (PHI-ROI-O-01 sửa đổi 30/12/2026). Xóa trắng ô phí rồi rời ô chưa phải là lời đồng ý xóa: khoản còn nguyên,
- * vẫn tính vào nợ, ô hiện số cũ kèm "xóa?". Con trỏ tới ô đó thì câu hỏi mở cạnh ô, chỉ "Xóa" mới gửi lệnh.
- * File này giữ ô nào đang chờ và lời hỏi (khoản nào sẽ mất). Khung câu hỏi, nút đếm và chỗ con trỏ về dùng chung với đơn giá đang chờ
- * (so-khach-v7-gia-cho-ui.js); lệnh gửi đi là của so-khach-v7-fee-ui.js. Chữ "xóa?" do CSS vẽ, chữ trong ô vẫn đúng là số của sổ: chép, công thức, bảng PS đọc ô như thường.
- * Chờ xóa chỉ ở trong tab này: chưa phải lệnh, đóng tab là phí còn. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
+/* Sổ khách V7 bản live — phụ phí chờ trả lời ở ô (PHI-ROI-O-01 sửa đổi 30/12 và 31/12/2026). Hai loại chờ, cả hai chưa gửi gì, sổ và nợ còn nguyên:
+ * - chờ xóa: xóa trắng ô phí rồi rời ô. Ô hiện số cũ kèm "xóa?", chỉ "Xóa" mới gửi lệnh.
+ * - số chưa ghi: gõ số ở dòng sổ gốc có Thành tiền khác đơn giá + phụ phí, ghi vào là Thành tiền tính lại. Ô hiện "800.000 ?", chỉ "Đồng ý" mới gửi lệnh.
+ * Con trỏ tới ô đó thì câu hỏi mở cạnh ô. File này giữ ô nào đang chờ và lời hỏi. Khung câu hỏi, nút đếm và chỗ con trỏ về dùng chung với đơn giá đang chờ
+ * (so-khach-v7-gia-cho-ui.js); lệnh gửi đi là của so-khach-v7-fee-ui.js. Chữ "xóa?" do CSS vẽ, chữ trong ô vẫn đúng là số của sổ; ô có số chưa ghi thì
+ * chữ trong ô là số vừa gõ, nơi cần số của sổ hỏi ctx.heldText.
+ * Chờ chỉ ở trong tab này: chưa phải lệnh, đóng tab là sổ như cũ. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).feewait = ctx => {
   'use strict';
   const { root, api, model, showNotice } = ctx;
-  const waiting = new Map();   // "trip:11|4" → { target, type, seen: các khoản lúc xóa trắng, count, what }
+  const waiting = new Map();   // "trip:11|4" → { target, type, seen: các khoản lúc gõ, count, what, amount: số vừa gõ, null là chờ xóa; html, label: ô theo sổ, để trả lại khi thôi chờ }
   const idOf = cell => `${cell.dataset.feeTarget}|${cell.dataset.feeType}`;
   const cellOf = ({ target, type }) => root.querySelector(`td.fee.own[data-fee-target="${CSS.escape(target)}"][data-fee-type="${CSS.escape(type)}"]`);
   let lost = [];   // [ô, lý do] vừa thôi chờ vì sổ đổi, nói sau khi vẽ xong
@@ -8853,6 +8868,19 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
         recount ? `Thành tiền ${model.formatVnd(recount.beforeVnd)} → ${model.formatVnd(recount.afterVnd)}` : ''].filter(Boolean).join(' · '),
       send: () => ctx.feeSend(info, type, null) };
   }
+  // Như feeClear, cho một số vừa gõ mà ghi vào là Thành tiền của dòng tính lại: Thành tiền trước → sau, rồi phép cộng ra phần đổi đó.
+  function feeAsk(target, type, amount) {
+    const info = ctx.feeTarget(target), typeId = Number(type);
+    if (!info || info.blocked) return null;
+    const name = ctx.feeTypeName(typeId), now = info.lines.filter(line => Number(line.fee_type_id) === typeId).map(line => BigInt(line.amount_vnd)), signed = value => CongNoFormat.money(value, { sign: true });
+    const { beforeVnd, afterVnd, deltaVnd, oldVnd, gapVnd, saving } = model.feeSetPreview(info.counted, info.unitPrice, info.lines, ctx.feeLinesAhead(info), { typeId, amountVnd: amount });
+    return { count: now.length, seen: now.join('|'), what: `${name} ${model.formatVnd(amount)} của ${info.what}`,
+      text: `Thành tiền ${deltaVnd ? `${model.formatVnd(beforeVnd)} → ${model.formatVnd(afterVnd)}` : `vẫn ${model.formatVnd(beforeVnd)}`}?`,
+      more: [now.length ? `${name} ${model.formatVnd(oldVnd)} → ${model.formatVnd(amount)}` : `${name} ${signed(amount)}`,
+        gapVnd ? `${saving ? 'khoản đang lưu và ' : ''}chênh của sổ cũ ${signed(gapVnd)}` : '', info.row.vat_vnd == null ? '' : 'chưa gồm VAT'].filter(Boolean).join(' · '),
+      send: () => ctx.feeSend(info, type, amount) };
+  }
+  const questionOf = ({ target, type, amount }) => (amount === null ? feeClear(target, type) : feeAsk(target, type, amount));
   // Lệnh của ô vừa vào hàng đợi: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính.
   function feeQueued(td, amount) {
     td.textContent = amount === null ? '' : model.formatVnd(amount); ctx.numberPlaced(td, amount);
@@ -8861,63 +8889,81 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
     if (total && total !== td && td.dataset.feeType !== 'domestic') { total.textContent = '…'; total.classList.add('is-saving'); }
   }
 
-  function unmark(cell) {
+  function unmark(cell, item) {
+    if (cell?.classList.contains('fee-held')) {
+      cell.classList.remove('fee-held');
+      cell.innerHTML = item.html; cell.setAttribute('aria-label', item.label);
+    }
     if (!cell?.classList.contains('fee-void')) return;
     cell.classList.remove('fee-void');
     cell.setAttribute('aria-label', cell.getAttribute('aria-label').replace(/, chờ xóa$/, ''));
   }
-  function mark(cell) {
-    if (cell.classList.contains('fee-void')) return;
+  function mark(cell, item) {
+    if (cell.matches('.fee-void,.fee-held')) return;
+    if (item.amount !== null) {
+      item.html = cell.innerHTML; item.label = cell.getAttribute('aria-label');
+      cell.classList.add('fee-held');
+      cell.innerHTML = `${model.formatVnd(item.amount)}<i class="odd-q" aria-hidden="true">?</i>`;
+      cell.setAttribute('aria-label', `${item.label}, đã gõ ${model.formatVnd(item.amount)}, chưa ghi`);
+      return;
+    }
     cell.classList.add('fee-void');
     cell.setAttribute('aria-label', `${cell.getAttribute('aria-label')}, chờ xóa`);
   }
-  // clear: khoản đang có ở ô lúc người dùng mở nó (feeClear).
-  function feeHold(cell, { seen, count, what }) {
-    const { feeTarget: target, feeType: type } = cell.dataset;
-    waiting.set(idOf(cell), { target, type, seen, count, what });
-    mark(cell);
+  // had: khoản đang có ở ô lúc người dùng mở nó (feeClear, feeAsk). amount: số vừa gõ, null là xóa trắng.
+  function feeHold(cell, { seen, count, what }, amount = null) {
+    const { feeTarget: target, feeType: type } = cell.dataset, item = { target, type, seen, count, what, amount };
+    feeUnhold(cell);   // gõ lại một ô đang chờ: trả ô theo sổ trước, để nhớ đúng nội dung của sổ
+    waiting.set(idOf(cell), item);
+    if (amount !== null) { ctx.numberPlaced(cell, amount); ctx.paintSoon(); }   // vẽ lại thì cột nới vừa số kèm dấu hỏi
+    mark(cell, item);
     ctx.waitChanged();
   }
   function feeUnhold(cell) {
-    unmark(cell);
-    if (waiting.delete(idOf(cell))) ctx.waitChanged();
+    const item = waiting.get(idOf(cell));
+    unmark(cell, item);
+    if (!waiting.delete(idOf(cell))) return;
+    if (item.amount !== null) ctx.paintSoon();
+    ctx.waitChanged();
   }
-  /** Ô này đang chờ xóa thì trả câu hỏi theo sổ lúc này; null: không chờ. same: vẫn đúng các khoản người dùng đã xóa trắng. */
+  /** Ô này đang chờ thì trả câu hỏi theo sổ lúc này; null: không chờ. same: ô vẫn đúng các khoản lúc người dùng gõ. amount: số vừa gõ, null là chờ xóa. */
   function feeWaiting(cell) {
     const item = cell?.matches?.('td.fee.own') ? waiting.get(idOf(cell)) : null;
     if (!item) return null;
-    const clear = feeClear(item.target, item.type);
-    return { clear, same: clear?.seen === item.seen };
+    const clear = questionOf(item);
+    return { clear, same: clear?.seen === item.seen, amount: item.amount };
   }
-  const feeWaits = () => [...waiting.values()].map(({ target, type, count }) => ({ row: target.replace(':', '-'), type, count }));
+  const feeWaits = () => [...waiting.values()].map(({ target, type, count, amount }) => ({ row: target.replace(':', '-'), type, count, amount }));
 
-  // Sau mỗi lần vẽ: khoản vừa bị người khác đổi, dòng thành chờ kiểm, hay cột vừa bị bỏ thì thôi chờ. Người dùng muốn xóa số cũ, không phải số mới.
+  // Sau mỗi lần vẽ: khoản vừa bị người khác đổi, dòng thành chờ kiểm, hay cột vừa bị bỏ thì thôi chờ. Người dùng trả lời cho số cũ, không phải số mới.
   function feeWaitAfterRender() {
     for (const [id, item] of [...waiting]) {
-      const clear = feeClear(item.target, item.type), cell = cellOf(item);
+      const clear = questionOf(item), cell = cellOf(item), typed = item.amount !== null, info = ctx.feeTarget(item.target), gone = !info || info.row.current?.deleted === true;
       const hidden = !cell && root.querySelector(`.trip-list tr[data-row="${CSS.escape(item.target.replace(':', '-'))}"]`);
-      if (clear?.seen === item.seen && !hidden) { if (cell) mark(cell); continue; }
+      if (clear?.seen === item.seen && !hidden && !gone) { if (cell) mark(cell, item); continue; }
       waiting.delete(id);
-      const blocked = ctx.feeTarget(item.target)?.blocked;
-      if (blocked) lost.push([item, blocked]);
+      if (typed && clear?.seen === String(item.amount)) continue;   // sổ vừa có đúng số đó
+      if (gone) { if (typed) lost.push([item, 'dòng này không còn trong sổ.']); }
+      else if (info.blocked) lost.push([item, info.blocked]);
       else if (!clear) continue;   // khoản đã mất rồi (xóa bằng đường khác, người khác xóa): không còn gì để báo
-      else if (hidden) lost.push([item, 'bảng không còn cột này. Xóa ở ô Khác.']);
+      else if (hidden) lost.push([item, `bảng không còn cột này. ${typed ? 'Gõ' : 'Xóa'} ở ô Khác.`]);
+      else if (typed) lost.push([item, `ô này vừa đổi thành ${clear.seen.split('|').filter(Boolean).map(value => model.formatVnd(BigInt(value))).join(' và ') || 'trống'}. Xem lại rồi gõ lại.`]);
       else lost.push([item, 'ô này vừa đổi. Xem lại rồi xóa lại.']);
     }
   }
   // Vào danh sách "Chưa lưu …" như số chưa ghi được: ô khác lưu xong thì câu vẫn còn, tới khi chính ô này được ghi hay người dùng bấm ×. Phí còn tính vào nợ mà ô hết dấu chờ.
   function tellLostWaits() {
     if (!lost.length) return;
-    for (const [{ target, type, what }, why] of lost) {
+    for (const [{ target, type, what, amount }, why] of lost) {
       const [kind, id] = target.split(':'), row = { [kind === 'trip' ? 'trip_id' : 'legacy_row_id']: Number(id) };
       const [action, fields] = type !== 'domestic' ? ['feeSet', { target: row, fee_type_id: Number(type) }] : kind === 'trip' ? ['tripDomestic', row] : ['legacyEdit', { ...row, field: 'domestic_vnd' }];
-      api.lostCell(action, fields, `lệnh xóa ${what}`, why);
+      api.lostCell(action, fields, amount === null ? `lệnh xóa ${what}` : what, why);
     }
     lost = [];
     showNotice('');
   }
   ctx.leaveChecks.push(() => waiting.size > 0);
-  Object.assign(ctx, { feeClear, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits });
+  Object.assign(ctx, { feeClear, feeAsk, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits });
 };
 ;
 /* Sổ khách V7 bản live — nội dung menu cột phụ phí và hộp hỏi trước khi đổi (so-khach-v7-cot-phi-ui.js dùng; MENU-COT-01). Hàm thuần:
@@ -9178,14 +9224,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
  * Bảng chuyến (table.trip-list): kéo chuột qua các ô, hoặc Shift+bấm, Shift+mũi tên để chọn một vùng chữ nhật; Ctrl+C chép vùng
  * (không có vùng thì chép ô đang đứng) thành chữ cách bằng Tab, mỗi hàng một dòng: dán vào Google Sheet hay Excel ra đúng ô.
  * Chỉ đọc chữ đang hiện, không gửi lệnh. Số tiền chép liền không dấu chấm (Sheet nào cũng đọc ra số); "–", "Thiếu giá" chép
- * thành ô trống; Tuyến tách hai cột nơi đi, nơi đến như Sheet; chữ nhỏ (theo bảng, KHÁC…), nút và ô tick không chép. Giá lạ đang chờ
- * (GIA-DON-VI-01) chép số của sổ, câu báo nói còn mấy giá chưa ghi. */
+ * thành ô trống; Tuyến tách hai cột nơi đi, nơi đến như Sheet; chữ nhỏ (theo bảng, KHÁC…), nút và ô tick không chép. Giá, phụ phí đang chờ
+ * ở ô (GIA-DON-VI-01, PHI-ROI-O-01) chép số của sổ, câu báo nói còn mấy số chưa ghi. */
 (window.SoKhachV7LiveParts ??= {}).copy = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
   let range = null;      // { table, a: [hàng, cột], b: [hàng, cột] }; hàng tính trong rowsOf(table), cột là cellIndex
   let drag = null;       // đang giữ chuột trái: { table, at } ô bắt đầu
   let swallowClick = false;
+  const UNSENT = { '.price-held': 'giá', '.fee-held': 'phí' };   // ô có số gõ rồi mà chưa ghi
   const EDGES = ['range-top', 'range-bottom', 'range-left', 'range-right'];
 
   // Hàng có ô trải nhiều cột (dòng hỏi, dòng "vừa chuyển") không phải hàng chuyến: không chọn, không chép. Đang lọc Cần xử lý thì chỉ các hàng đang thấy.
@@ -9238,11 +9285,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
       const parts = [...(td.querySelector('.route-in') ?? td).children].filter(item => !item.matches('.route-arrow'));
       if (parts.length === 2) return parts.map(clean);
     }
-    return [td.matches('.price-held') ? ctx.heldText(td) : clean(td)];
+    return [td.matches(Object.keys(UNSENT).join()) ? ctx.heldText(td) : clean(td)];
   }
   function pick(table, [top, bottom, left, right]) {
     const rows = rowsOf(table).slice(top, bottom + 1).map(row => [...row.cells].slice(left, right + 1));
-    return { text: rows.map(cells => cells.flatMap(cellTexts).join('\t')).join('\n'), waiting: rows.flat().filter(td => td.matches('.price-held')).length };
+    return { text: rows.map(cells => cells.flatMap(cellTexts).join('\t')).join('\n'), waiting: Object.entries(UNSENT).map(([mark, name]) => [rows.flat().filter(td => td.matches(mark)).length, name]).filter(([count]) => count).map(([count, name]) => `${count} ${name} chưa ghi`).join(', ') };
   }
 
   // ---- Chuột ----
@@ -9327,7 +9374,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     event.clipboardData.setData('text/plain', text);
     event.preventDefault();
     const lines = text.split('\n'), cols = lines[0].split('\t').length;   // Tuyến chép thành hai cột
-    showNotice((lines.length * cols > 1 ? `Đã chép ${lines.length} hàng × ${cols} cột. Dán vào Sheet bằng Ctrl+V.` : 'Đã chép 1 ô.') + (waiting ? ` Còn ${waiting} giá chưa ghi.` : ''));
+    showNotice((lines.length * cols > 1 ? `Đã chép ${lines.length} hàng × ${cols} cột. Dán vào Sheet bằng Ctrl+V.` : 'Đã chép 1 ô.') + (waiting ? ` Còn ${waiting}.` : ''));
   });
 };
 ;
@@ -12981,12 +13028,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteNhieuThangIn;
     // Giá lạ còn chờ ở ô (GIA-DON-VI-01): file lấy số trong sổ, không chặn; nói ra vì người vừa gõ tưởng số đó đã có trong file.
     // Đếm bằng chính chứng từ của riêng các chuyến có giá chờ, nên bỏ điều chỉnh cả tháng: mỗi điều chỉnh cũng là một dòng (DEBIT-NOTE-06).
     const linesOf = keys => { const at = (kind, rows) => (rows ?? []).filter(row => keys.includes(`${kind}-${row.id}`)); return keys.length ? draft(s.origin, { ...open.book, trips: at('trip', open.book.trips), legacy_rows: at('legacy', open.book.legacy_rows), adjustments: [] }).rows.length : 0; };
-    const unsaved = linesOf(ctx.heldPrices(open.book).map(item => item.key)), voids = ctx.feeWaits().reduce((sum, item) => sum + (linesOf([item.row]) ? item.count : 0), 0);   // phí chờ xóa (PHI-ROI-O-01): vẫn nằm trong file
+    const unsaved = linesOf(ctx.heldPrices(open.book).map(item => item.key)), waits = ctx.feeWaits().filter(item => linesOf([item.row])), typedFees = waits.filter(item => item.amount !== null).length,
+      voids = waits.reduce((sum, item) => sum + (item.amount === null ? item.count : 0), 0);   // PHI-ROI-O-01: phí chờ xóa vẫn nằm trong file, phí chưa ghi thì chưa
     // Xuất một kho: dòng chưa ghi kho không nằm trong file, nói số dòng để người xuất không sót tiền.
     const noOrigin = s.origin && !many() ? draft('').rows.length : 0;
     const undated = many() ? doc.payments.filter(item => item.date === null).length : 0;
     const warnings = [undated ? `${undated} lần trả không rõ ngày` : '', noOrigin ? `chưa gồm ${noOrigin} dòng chưa ghi kho` : '',
-      missing ? `${missing} chuyến chưa có giá` : '', unsaved ? `${unsaved} giá chưa ghi` : '', voids ? `${voids} khoản chờ xóa còn tính` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
+      missing ? `${missing} chuyến chưa có giá` : '', unsaved ? `${unsaved} giá chưa ghi` : '', typedFees ? `${typedFees} phí chưa ghi` : '', voids ? `${voids} khoản chờ xóa còn tính` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : '',
       doc.vesselMissing ? `${doc.vesselMissing} chuyến chưa đủ tên tàu, ETD, ETA` : '', doc.vesselUnread ? 'chưa đọc được tên tàu từ file booking' : ''].filter(Boolean);
     // Điện thoại: dòng tóm tắt dưới tên hộp. Màn rộng: chỉ cho trình đọc màn hình, mắt đọc ở dòng tổng và dòng chân của bảng.
     dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, many() ? `còn nợ ${dotted(doc.outstanding)} đ` : `${dotted(doc.total.amount)} đ`, ...warnings].filter(Boolean).join(' · ');
@@ -14927,7 +14975,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7SoBangGia;
     const cells = model.feeCells(lines, ctx.shownFeeIds);
     ctx.shownFeeIds.forEach((id, index) => {
       const cell = row.querySelector(`td.fee.own[data-fee-type="${CSS.escape(String(id))}"]`);
-      if (cell) cell.textContent = cells.own[index] === null ? '' : model.formatVnd(cells.own[index]);
+      if (cell && !cell.matches('.fee-held')) cell.textContent = cells.own[index] === null ? '' : model.formatVnd(cells.own[index]);
     });
     const other = row.querySelector('td.fee-other');
     if (other) other.innerHTML = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span><small>${cells.otherCount} khoản</small>` : '';
@@ -18609,7 +18657,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         carriers: now.map(row => row.carrier), routes: shownTrips.map(row => [(row.current ?? row).origin, `${(row.current ?? row).destination ?? ''}${twice.has(row) ? '   Tính 2 lần?' : ''}`]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd,
-          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value) }) });
+          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value),
+          waitingFees: ctx.feeWaits().filter(item => item.amount !== null && shownTrips.some(row => `legacy-${row.id}` === item.row)) }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, textsOf()];

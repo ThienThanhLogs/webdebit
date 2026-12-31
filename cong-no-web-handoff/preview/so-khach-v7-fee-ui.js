@@ -100,15 +100,15 @@
     if (info.blocked) { showNotice(info.blocked); return; }
     // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (chuyến web: tripDomestic, dòng sổ gốc: legacyEdit) và không đổi Thành tiền.
     const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
-    const name = ownName(td.dataset.feeType), had = ctx.feeClear(info.target, td.dataset.feeType), original = ctx.openCell(td);
-    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
+    const name = ownName(td.dataset.feeType), had = ctx.feeClear(info.target, td.dataset.feeType), typed = ctx.feeWaiting(td)?.amount ?? null, original = ctx.openCell(td);
+    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(typed === null ? td.textContent.trim() : model.formatVnd(typed))}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
     // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
     const down = () => ctx.enterFrom(ctx.findMark(spot));
-    let editing = true;   // false khi đã đóng, đang hỏi hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
+    let editing = true;   // false khi đã đóng hay đã gửi: Enter xong ô mất tiêu điểm thì không gửi lần nữa
     const close = () => { editing = false; td.innerHTML = original; };
-    const save = async leaving => {
+    const save = leaving => {
       if (!editing) return;
       // Rời ô mà chưa gõ gì thì không ghi: ô có thể đang hiện số dự kiến (đối soát phụ phí), chưa phải số của sổ.
       if (leaving && input.value === input.defaultValue) { close(); return; }
@@ -120,15 +120,14 @@
       if (current === amount) {
         // Gõ lại đúng số cũ mà sổ vừa có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ.
         if (latest !== amount) showNotice(`Chưa lưu ${name} ${vndText(amount)} của ${info.what}: ô này vừa đổi thành ${vndText(latest)}. Xem lại rồi gõ lại.`);
-        close(); ctx.feeUnhold(td); if (!leaving) down(); return;   // ô đang chờ xóa mà gõ lại đúng số cũ là giữ lại
+        close(); ctx.feeUnhold(td); if (!leaving) down(); return;   // ô đang chờ mà gõ lại đúng số của sổ là thôi chờ
       }
-      // Xóa trắng rồi rời ô có thể là lỡ tay: khoản chờ ở ô, hỏi khi người dùng quay lại (so-khach-v7-phi-cho-ui.js). Enter ở ô trắng là cố ý, xóa luôn.
-      if (leaving && amount === null) { close(); ctx.feeHold(td, had); return; }
-      // readOnly: ô đang chờ trả lời hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
+      // Chờ ở ô, hỏi khi người dùng quay lại (so-khach-v7-phi-cho-ui.js), con trỏ đi tiếp như vừa lưu: xóa trắng rồi rời ô (có thể là lỡ tay; Enter ở ô
+      // trắng là cố ý, xóa luôn), và mọi số hay lệnh xóa làm Thành tiền của dòng sổ gốc tính lại.
+      const recounts = !domestic && (findTarget(info.target) ?? info).countedDiffers, asked = amount === null ? had : recounts && ctx.feeAsk(info.target, typeId, amount);
+      if (asked && (recounts || leaving)) { close(); ctx.feeHold(td, asked, amount); if (!leaving) down(); return; }
+      // readOnly: ô đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
       editing = false; input.readOnly = true;
-      // Không có gì phải hỏi thì không chờ: lệnh vào hàng đợi trước khi cú bấm tới link hay ô khác.
-      const question = !domestic && info.countedDiffers && confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }], `${name} ${vndText(amount)}`);
-      if (question && !await question) { close(); ctx.findMark(spot)?.focus(); return; }
       try { queueOwn(info, td.dataset.feeType, amount); }
       catch (problem) {
         editing = true; input.readOnly = false; showNotice(problem.message);
@@ -138,7 +137,7 @@
       ctx.feeUnhold(td);
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
       ctx.feeQueued(td, amount);
-      if (!leaving) down(); else if (question) td.focus();
+      if (!leaving) down();
     };
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); td.focus(); }

@@ -91,7 +91,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
 | `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
-| `so-khach-v7-phi-cho-ui.js` | phụ phí chờ xóa ở ô (`PHI-ROI-O-01`): ô nào đang chờ, lời hỏi, thôi chờ khi sổ đổi; khung câu hỏi, nút đếm dùng chung với giá chờ |
+| `so-khach-v7-phi-cho-ui.js` | phụ phí chờ ở ô (`PHI-ROI-O-01`): xóa trắng, hay số làm Thành tiền của dòng sổ gốc tính lại; ô nào đang chờ, lời hỏi, thôi chờ khi sổ đổi; khung câu hỏi, nút đếm dùng chung với giá chờ |
 | `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời: nhớ mọi ô mà số kế tiếp có thể vào, còn từ hai ô thì dừng; hàm thuần, thử bằng một người gõ giả chỉ nhìn giấy, ý định gieo ngẫu nhiên (`test-so-khach-v7-con-tro.js`) |
 | `so-khach-v7-hoi-gia.js` | cách trả lời an toàn của câu hỏi đổi tháng (`answers`); hộp hỏi cạnh ô giá đang chờ (`beside`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |

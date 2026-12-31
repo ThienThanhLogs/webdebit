@@ -6,6 +6,7 @@
 
 Sổ khách: **gõ số vào ô cột phụ phí rồi rời ô là lưu**, như ô Đơn giá. Rời ô là nhấn Tab, bấm ô khác hay bấm chỗ khác trong trang.
 **Xóa trắng ô rồi rời ô thì hỏi trước khi xóa**, hỏi ngay tại ô (sửa đổi 30/12/2026).
+**Ghi vào mà Thành tiền của dòng sổ gốc tính lại thì số vừa gõ chờ tại ô**, chỉ "Đồng ý" mới gửi lệnh (sửa đổi 31/12/2026).
 
 1. Ô Neo đang trống, gõ 500 nghìn rồi bấm ô Neo của chuyến dưới: chuyến trên lưu 500 nghìn. Trước đây số vừa gõ mất, câu báo chỉ
    hiện một thoáng.
@@ -13,6 +14,11 @@ Sổ khách: **gõ số vào ô cột phụ phí rồi rời ô là lưu**, như
    vừa chọn. Ô hiện số cũ kèm "xóa?", dòng tổng đếm "n khoản chờ xóa". Quay lại ô thì câu hỏi mở cạnh ô: "Xóa" mới gửi lệnh, "Giữ lại" thì ô
    trở về như cũ. Enter ở ô trắng vẫn xóa luôn, như trước.
    *(23/12 tới 30/12/2026: hiện hộp của phím Delete giữa màn. Hộp đó lấy con trỏ, giá đang gõ liền rơi vào hộp hay thành phụ phí: thẻ v416.)*
+3. Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: ghi một khoản phí là Thành tiền tính lại, phần chênh mất. Gõ số ở ô cột phí của dòng đó
+   (Enter, Tab hay bấm chỗ khác) thì số **chờ tại ô**, hiện "800.000 ?" nền vàng, con trỏ đi tiếp. Chưa gửi lệnh nào; Thành tiền và nợ vẫn theo sổ.
+   Dòng tổng đếm "n phí chưa ghi". Quay lại ô thì câu hỏi mở cạnh ô, nêu Thành tiền trước → sau, phí trước → sau và phần chênh của sổ cũ:
+   "Đồng ý" mới gửi lệnh, "Giữ nguyên" thì ô về số của sổ. Xóa trắng ở dòng này, kể cả rồi Enter, thì chờ xóa như điểm 2.
+   *(Tới 31/12/2026: hộp "Thành tiền sẽ đổi" giữa màn, lấy con trỏ: số gõ tiếp mất, Enter theo đà là đồng ý. Thẻ v458.)*
 
 Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 
@@ -20,7 +26,10 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
   cũ, hay sang cửa sổ khác. Sang cửa sổ khác thì ô vẫn mở với số đang gõ.
 - Ô nhận số phí (cột riêng, khoản mới, khoản đang sửa) không tự bỏ dấu cách giữa số, như ô Đơn giá (25/12/2026): hai ô Sheet dán vào
   một ô nhập thành hai số cách nhau một dấu cách, ghép lại là sai tiền. Gõ hay dán số có dấu cách thì báo "Số có dấu cách", ô còn mở.
-- Dòng sổ gốc còn hỏi "Thành tiền sẽ đổi" thì rời ô cũng hỏi. Riêng lúc xóa trắng, câu hỏi tại ô nêu luôn Thành tiền trước và sau.
+- Phí chưa ghi (31/12/2026): → rồi Enter là đồng ý, Enter mở lại ô với số vừa gõ, Delete hay Backspace bỏ số đó, Esc đóng câu hỏi mà vẫn chờ. Người khác đổi
+  đúng ô đó thì thôi chờ, câu "Chưa lưu …" nêu số vừa gõ và số mới; người khác đổi giá của dòng thì câu hỏi tính lại, Đồng ý theo câu cũ không gửi.
+  Chép ô, thanh công thức, bảng PS và Debit note đều lấy số của sổ; chép và Debit note nói còn mấy phí chưa ghi. Sổ có VAT thì câu hỏi ghi "chưa gồm VAT".
+  Đóng tab thì trình duyệt hỏi. Cột rộng thêm cho vừa số kèm dấu hỏi.
 - Khoản chờ xóa (30/12/2026): Esc, Tab, Delete, Backspace ở ô không xóa; bằng phím thì → rồi Enter. Trả lời xong con trỏ về chỗ đang gõ dở.
   Gõ số khác vào ô thì ghi số đó, gõ lại đúng số cũ là giữ lại. Người khác đổi đúng khoản đó thì thôi chờ, có câu báo, không xóa số mới.
   Chờ xóa chỉ ở trong tab đang mở: đóng tab thì trình duyệt hỏi, tắt máy thì phí còn nguyên.
@@ -49,15 +58,20 @@ Sửa đổi điểm 2: 30/12/2026, người dùng, chat: "Chọn A: hỏi ngay 
 nợ tới khi xác nhận." Kèm tiêu chí: con trỏ tiếp tục ở ô vừa chọn, chỉ gửi lệnh khi xác nhận, máy chủ trả lời muộn không kéo con trỏ, chờ xóa
 khác hẳn đã xóa.
 
+Sửa đổi điểm 3: 31/12/2026, người dùng, chat, sau khi bấm thử hai bản phác: "Chọn A" (A: hỏi ngay tại ô; B: bảng xem lại ở cuối bảng). Tiêu chí người
+dùng đặt: không giành con trỏ khi đã sang ô khác, giữ rõ số vừa nhập và trạng thái chưa xác nhận, chưa xác nhận thì không gửi lệnh đổi tiền, thấy rõ
+Đồng ý, Giữ nguyên và tiếp tục nhập. Đếm trên `hao` cùng ngày (chỉ đọc): 14 dòng như vậy ở 3 sổ, nhiều nhất 6 dòng trong một tháng của một sổ.
+
 ## Hiệu lực và giới hạn
 
-Sửa đổi 30/12/2026: có mã, CHƯA merge, CHƯA triển khai. Phím Delete trên ô chưa mở và câu hỏi "Thành tiền sẽ đổi" vẫn là hộp giữa màn.
+Sửa đổi 30/12/2026: đã merge, đã triển khai 31/12/2026 (PR 1236). Phím Delete trên ô chưa mở vẫn là hộp giữa màn.
 
-CÒN MỞ: "Thành tiền sẽ đổi" vẫn làm lạc số gõ tiếp. Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí, gõ **số** vào ô phí rồi bấm ô giá, hay
-Enter (cả Enter ở ô trắng) rồi gõ tiếp: hộp lấy con trỏ, số kế tiếp mất, Enter theo đà là bấm Ghi, số sau nữa thành phụ phí. Dựng lại 31/12/2026 trên dữ
-liệu giả. Có sẵn từ trước, ngoài câu đã chốt 30/12 (xóa trắng rồi rời ô); đổi cách hỏi thì chờ người dùng chọn.
+Sửa đổi 31/12/2026: có mã, CHƯA merge, CHƯA triển khai. Chỉ áp cho ô cột phí riêng. Bốn chỗ còn dùng hộp "Thành tiền sẽ đổi" giữa màn vì người dùng
+đang đứng ở khung hay nút đó, không phải đang gõ dọc cột: khung của ô Khác, nút thùng rác, phím Delete trên ô chưa mở, thêm phụ phí cho nhiều chuyến.
+Không đổi cách tính Thành tiền, lệnh gửi hay máy chủ. Sửa **đơn giá** ở dòng như vậy vẫn không hỏi gì: có sẵn từ trước, thẻ v462, chờ bàn riêng.
 
 - [ ] Kiểm lại 2027-01-14: đếm trong Lịch sử của `hao` (chỉ đọc) các lần xóa phụ phí rồi ghi lại đúng số cũ trong 10 phút, so với trước khi đổi; hỏi người nhập có lần nào quên trả lời khoản chờ xóa không.
+- [ ] Kiểm lại 2027-01-15: đếm trong Lịch sử của `hao` (chỉ đọc) các lần ghi phụ phí ở dòng sổ gốc có Thành tiền khác, và bao nhiêu lần bị sửa lại ngay sau đó; hỏi người nhập có số nào quên trả lời không.
 
 Hướng sửa ĐÃ CHỐT 23/12/2026. Phiên riêng review ([`SUA-LOI-01`](sua-loi-01.md)) đạt cùng ngày, ở `c84da66c`: đúng nguyên nhân gốc,
 bỏ bản sửa thì 23 trên 34 test đỏ, không tìm thấy trường hợp nào lưu số sai. Phiên đó không viết code này, nhưng không phải phiên mới mở
