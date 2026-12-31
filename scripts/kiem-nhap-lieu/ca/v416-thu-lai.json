@@ -1,13 +1,8 @@
 {
  "the": "v416",
  "ten": "Hộp hỏi xóa phụ phí giành con trỏ, giá gõ kế tiếp rơi vào hộp; trả lời hộp bằng Esc rồi bấm Thử lại: giá vẫn là mất, không phải người gõ tự bỏ",
- "mong": [
-  {
-   "loai": "MAT-IM",
-   "o": "12:gia",
-   "so": "41020000"
-  }
- ],
+ "daSua": "31/12/2026, NHAP-LIEU-01 chặng 1, đợt con trỏ (v416)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

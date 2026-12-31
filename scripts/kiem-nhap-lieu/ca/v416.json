@@ -1,33 +1,8 @@
 {
  "the": "v416",
  "ten": "Hộp hỏi xóa phụ phí giành con trỏ khi đang gõ giá",
- "mong": [
-  {
-   "loai": "SAI-O",
-   "o": "11:phi",
-   "so": "41020000"
-  },
-  {
-   "loai": "SAI-O",
-   "o": "12:phi",
-   "so": "41030000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "12:gia",
-   "so": "41010000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "13:gia",
-   "so": "41020000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "14:gia",
-   "so": "41030000"
-  }
- ],
+ "daSua": "31/12/2026, NHAP-LIEU-01 chặng 1, đợt con trỏ (v416)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,
