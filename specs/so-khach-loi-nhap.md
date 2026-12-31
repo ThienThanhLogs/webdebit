@@ -126,3 +126,34 @@ Lõi nhận `policy` bắt buộc, không có mặc định; thiếu thì ném l
 | `secondMove` | `hold`, `replace` | Đổi ngày lần hai khi lần đầu chưa xong |
 
 Phụ phí lạ và v462 (giá trống, xóa giá) chưa có giá trị nào để chọn: giữ đúng hành vi hiện nay.
+
+## 9. Ghép vào trang (chặng 3 và 4)
+
+Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi thì đường cũ của ô đó không được gọi.
+
+1. **Công tắc.** `?nhap-loi=1` bật đường mới cho các ô đã chuyển; không có thì trang y như cũ. Chỉ dùng để làm dần và để so hai đường. Chặng 6 gỡ cả công tắc lẫn mã cũ; tắt công tắc không phải là đã gỡ.
+2. **Lõi thấy đúng thứ người dùng thấy.** `on.snapshot` gọi ngay **sau khi màn vẽ xong**, không phải lúc dữ liệu về. Trang vẫn hoãn vẽ trong lúc ô nhập đang mở, nên `saw` luôn là số đang hiện trên màn; bản mới hơn mà màn chưa vẽ thì máy chủ so.
+3. **Hàng.** `on.snapshot` kèm `rows` (`shown`, `empty`, `work`, `doubt`, `loose` của mỗi hàng) và `todo` (đang lọc Cần xử lý), đúng nghĩa ở [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js). Lõi giữ `State` của file đó và gọi `arrive`, `leave`, `answered`, `pasted`, `unsure` để biết ô kế; luật mốc ở mục 6 xét sau cùng: hai luật khác nhau thì dừng. Không viết luật "ô kế" ở chỗ thứ ba.
+4. **Ô nhập là một thẻ `input` thật** trong ô của bảng (bộ gõ tiếng Việt, bàn phím điện thoại, Ctrl+Z trong ô). Lõi nhận cả chữ đang có (`on.input`), không nhận từng phím đã đoán. Chữ sai thì ô còn mở kèm lý do, Enter không đi, như hiện nay.
+5. **Ô không thuộc lõi** (chữ, nút, hộp, phiếu thu): tiêu điểm tới đó thì `on.leave()`. Số đang gõ dở tính như đã Enter, chỗ đang gõ dở vẫn nhớ.
+6. **Khay** nằm ở dòng tổng của tháng, chỗ câu "Hết chuyến · chưa ghi …" hiện nay. Mỗi số là một nút: bấm thì số vào ô đang chọn, `×` thì bỏ.
+
+**Gửi lệnh** (`so-khach-v7-loi-gui.js`):
+
+| Việc | Luật |
+| --- | --- |
+| Một lệnh một lúc | Cả trang có một kênh gửi. Lệnh của ô và lệnh khác (xóa dòng, phiếu thu, dán) đợi nhau; không gửi song song |
+| Bản sổ gửi kèm | Bản mới nhất trang đang biết lúc gửi. Có `saw` thì máy chủ so từng ô, bản cũ hơn vẫn được |
+| Lệnh chưa có `saw` ở máy chủ | `add` (thêm khoản ở ô Khác), `domestic` (Nội địa, không tính nợ), xóa nhiều khoản một lượt. Máy chủ so cả sổ; `STALE_LEDGER`, `VERSION_CONFLICT` là `conflict`, không tự gửi lại với bản mới |
+| Xóa trắng ô cột phí riêng | `trips/fees/set` với số `null` và `saw` là tổng của loại; không dùng `void-many` |
+| Đổi giá chuyến | Không gửi `other_fee_vnd` |
+| Mất trả lời | Giữ nguyên thân lệnh và khóa, trạng thái `unknown`; chỉ gửi lại khi người dùng bấm Thử lại, như hiện nay. Trong lúc đó không lệnh nào khác được gửi |
+| `NO_CHANGE` | `same` |
+| `CELL_CHANGED` | `conflict`; đọc lại sổ rồi mới gửi lệnh kế |
+| Mã khác | `refused`, giữ câu của máy chủ |
+| Dòng sổ gốc | Sau `saved`, lệnh kế ở **cùng dòng** chỉ gửi khi đã biết Thành tiền mới (mục 7). Trả lời không có thì đọc lại sổ trước |
+| Hết hàng đợi | Đọc lại sổ đúng một lần, như hiện nay |
+
+Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi chưa có kết quả, vá bằng `model.patchLedger` như hàng đợi cũ. Số chờ hỏi (`ask`) không vào tổng nào.
+
+**Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`.
