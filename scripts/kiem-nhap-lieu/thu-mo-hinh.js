@@ -9,12 +9,15 @@ const { ngauNhien } = require("./chuoi.js");
 
 const khoa = (o) => (o ? `${o.row}|${o.col}` : "chưa ở ô nào");
 
+// Tên cột: ô giá, ô phí, ô Khác, và "cột" của khoản cộng thêm. Lõi thật truyền tên theo giao thức của nó; phép kiểm không đổi.
+const COT_MO_HINH = { gia: "gia", phi: "phi", khac: "khac", them: "them" };
+
 /** Điều người ngồi trước màn có quyền chờ đợi, viết từ bốn luật ở mục 3 của specs/kiem-nhap-lieu.md. */
-function nguoi(order, cells) {
+function nguoi(order, cells, ten) {
   const n = { tro: null, hop: false, roi: false, dang: null, thuTu: [...order] };
   const so = new Map(cells), cho = []; // cho: số của mình đã rời ô, chưa có kết quả
   let ban = 1;
-  const nhanSo = (o) => Boolean(o) && o.row !== "DUNG" && o.col !== "khac";
+  const nhanSo = (o) => Boolean(o) && o.row !== "DUNG" && o.col !== ten.khac;
   const boCho = (hop) => { for (let i = cho.length - 1; i >= 0; i -= 1) if (hop(cho[i])) cho.splice(i, 1); };
   const roiO = () => { if (n.dang) cho.push(n.dang); n.dang = null; n.roi = false; };
   const duoi = (o) => ({ row: n.thuTu[n.thuTu.indexOf(o.row) + 1] ?? "DUNG", col: o.col });
@@ -46,12 +49,12 @@ function nguoi(order, cells) {
 class ViPham extends Error { constructor(luat, ke) { super(`${luat}: ${ke}`); this.luat = luat; } }
 
 /** Chạy một chuỗi `dai` bước. Ném ViPham khi một bất biến bị phạm; trả số lần đã ghi. */
-function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi) {
+function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi, ten = COT_MO_HINH) {
   const r = ngauNhien(hat), chon = (ds) => ds[Math.floor(r() * ds.length)], hong = (luat, ke) => { throw new ViPham(luat, ke); };
-  const COT = ["gia", "phi", "khac"];
+  const COT = [ten.gia, ten.phi, ten.khac];
   const S = { version: 1, order: ["a", "b", "c", "d"], cells: new Map(), daTra: new Map(), ghi: [] };
   for (const x of S.order) for (const c of COT) S.cells.set(`${x}|${c}`, `g${x}${c}`);
-  const loi = tao({ order: S.order, cells: S.cells, version: 1 }, sai), { s, on } = loi, nguoiGo = nguoi(S.order, S.cells);
+  const loi = tao({ order: S.order, cells: S.cells, version: 1 }, sai), { s, on } = loi, nguoiGo = nguoi(S.order, S.cells, ten);
   const giay = [], mang = [], tuChoi = new Set();
   let so = 100;
 
@@ -104,20 +107,20 @@ function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi) {
     const x = r();
     if (x < 0.34) mangDi();
     else if (x < 0.44) mang.push({ loai: "ban", v: S.version, cells: new Map(S.cells), order: [...S.order] });
-    else if (x < 0.52) { S.version += 1; S.cells.set(`${chon(S.order)}|${chon(["gia", "phi"])}`, `x${++so}`); }
+    else if (x < 0.52) { S.version += 1; S.cells.set(`${chon(S.order)}|${chon([ten.gia, ten.phi])}`, `x${++so}`); }
     else if (x < 0.55) { const id = `n${++so}`; S.version += 1; S.order.splice(1 + Math.floor(r() * 3), 0, id); for (const c of COT) S.cells.set(`${id}|${c}`, null); }
     else if (x < 0.58) gui(on.retry());
     else if (giuaSo) return;
     else if (x < 0.6) { nguoiGo.hop = true; on.ask(); }
     else if (x < 0.62) nhanEsc();
-    else if (x < 0.7) bamO({ row: chon(nguoiGo.thuTu), col: chon(["gia", "gia", "phi", "khac"]) });
-    else if (x < 0.705) { const v = String(++so), row = chon(nguoiGo.thuTu); giay.push({ v, o: { row, col: "them" }, thay: null }); nguoiGo.them(giay.at(-1)); on.add(row, v); }
+    else if (x < 0.7) bamO({ row: chon(nguoiGo.thuTu), col: chon([ten.gia, ten.gia, ten.phi, ten.khac]) });
+    else if (x < 0.705) { const v = String(++so), row = chon(nguoiGo.thuTu); giay.push({ v, o: { row, col: ten.them }, thay: null }); nguoiGo.them(giay.at(-1)); on.add(row, v); }
     else if (x < 0.74) {
-      const tu = { row: chon(nguoiGo.thuTu), col: "gia" }, ds = [tu, nguoiGo.duoi(tu)].map((o) => ({ v: String(++so), o, thay: nguoiGo.thay(o) }));
+      const tu = { row: chon(nguoiGo.thuTu), col: ten.gia }, ds = [tu, nguoiGo.duoi(tu)].map((o) => ({ v: String(++so), o, thay: nguoiGo.thay(o) }));
       giay.push(...ds);
       nguoiGo.dan(tu, ds);
       on.paste({ ...tu }, ds.map((g) => g.v));
-    } else { goSo(); const y = r(); if (y < 0.54) nhanEnter("enter"); else if (y < 0.76) nhanEnter("down"); else if (y < 0.95) bamO({ row: chon(nguoiGo.thuTu), col: "gia" }); else nhanEsc(); }
+    } else { goSo(); const y = r(); if (y < 0.54) nhanEnter("enter"); else if (y < 0.76) nhanEnter("down"); else if (y < 0.95) bamO({ row: chon(nguoiGo.thuTu), col: ten.gia }); else nhanEsc(); }
     gui(loi.pump());
     kiem();
   }
@@ -125,7 +128,7 @@ function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi) {
   // ---- Bất biến sau mỗi bước ----
   function kiem() {
     if (khoa(s.active) !== khoa(nguoiGo.tro)) hong("I1", `con trỏ ở ${khoa(s.active)}, theo phím đã bấm phải ở ${khoa(nguoiGo.tro)}`);
-    for (const row of nguoiGo.thuTu) for (const col of ["gia", "phi"]) {
+    for (const row of nguoiGo.thuTu) for (const col of [ten.gia, ten.phi]) {
       const co = loi.shown({ row, col }), can = nguoiGo.thay({ row, col });
       if (co !== can) hong("I3", `${row}|${col} hiện ${co}, phải là ${can}`);
     }
@@ -134,7 +137,7 @@ function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi) {
       if (!g) hong("I1", `ghi ${w.value}, số không ai gõ`);
       if (!g.o || khoa(g.o) !== w.k) hong("I1", `${w.value} gõ ở ${g.o ? khoa(g.o) : "chỗ không phải ô"} mà ghi vào ${w.k}`);
       const cuaMinh = giay.some((x, j) => j < i && x.v === w.truoc && x.o && khoa(x.o) === w.k);
-      if (g.o.col !== "them" && w.truoc !== g.thay && !cuaMinh) hong("I5", `${w.k}: đè ${w.truoc}, lúc gõ thấy ${g.thay}`);
+      if (g.o.col !== ten.them && w.truoc !== g.thay && !cuaMinh) hong("I5", `${w.k}: đè ${w.truoc}, lúc gõ thấy ${g.thay}`);
       if (S.ghi.filter((x) => x.value === w.value).length > 1) hong("I6", `ghi hai lần ${w.value}`);
     }
     for (const x of s.notices) {
