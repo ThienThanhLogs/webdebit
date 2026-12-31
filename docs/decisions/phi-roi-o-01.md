@@ -71,6 +71,12 @@ Sửa đổi 31/12/2026: có mã, CHƯA merge, CHƯA triển khai. Chỉ áp cho
 đang đứng ở khung hay nút đó, không phải đang gõ dọc cột: khung của ô Khác, nút thùng rác, phím Delete trên ô chưa mở, thêm phụ phí cho nhiều chuyến.
 Không đổi cách tính Thành tiền, lệnh gửi hay máy chủ. Sửa **đơn giá** ở dòng như vậy vẫn không hỏi gì: có sẵn từ trước, thẻ v462, chờ bàn riêng.
 
+Đối chiếu PR 1210 (↓ ↑ lúc đang gõ, thẻ v425, còn nháp; bản `6dc52a10`), 31/12/2026:
+
+- **Đã được thay thế:** ý "Thành tiền của dòng sổ gốc sẽ đổi: ↓ hỏi trước, đồng ý rồi mới đi" cùng ca kiểm của nó. Nay số chờ tại ô và con trỏ đi luôn.
+- **Còn cần:** phần còn lại của PR đó. Chỉ có bản sửa điểm 3 này thì ↓ ↑ lúc đang gõ vẫn không làm gì, số gõ tiếp vẫn dính vào số trước.
+- PR nào merge sau thì ghép ở hàm lưu của ô cột phí (`so-khach-v7-fee-ui.js`): giữ "chờ tại ô", nhận thêm phím ↓ ↑, sửa ca kiểm và dòng spec nói trên.
+
 - [ ] Kiểm lại 2027-01-14: đếm trong Lịch sử của `hao` (chỉ đọc) các lần xóa phụ phí rồi ghi lại đúng số cũ trong 10 phút, so với trước khi đổi; hỏi người nhập có lần nào quên trả lời khoản chờ xóa không.
 - [ ] Kiểm lại 2027-01-15: đếm trong Lịch sử của `hao` (chỉ đọc) các lần ghi phụ phí ở dòng sổ gốc có Thành tiền khác, và bao nhiêu lần bị sửa lại ngay sau đó; hỏi người nhập có số nào quên trả lời không.
 
