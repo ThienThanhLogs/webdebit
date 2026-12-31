@@ -149,6 +149,84 @@ test("đổi chuyến: bấm nhầm ô thì số đi theo, Esc thì về khay, g
   assert.deepEqual(p.khay, ["2500000"]);
 });
 
+// Số chờ hỏi tại ô (GIA-DON-VI-01 sửa đổi 26/12/2026, giao thức mục 7): giá dưới 1 triệu là lạ ở các ca này.
+const giaLa = (m) => (Number(m.value) < 1_000_000 ? "PRICE_ODD" : null);
+function dangCho() {
+  const p = doiChuyen.phien(taoLoi, "gia", "", giaLa);
+  for (const so of ["250000", "3100000"]) { p.go(so); p.on.enter(); } // 13 thiếu một số 0, 14 bình thường
+  p.gui();
+  return p;
+}
+
+test("số chờ hỏi: đứng ở ô, không gửi, không chặn số gõ sau, con trỏ đi tiếp", () => {
+  const p = dangCho();
+  assert.deepEqual(p.cho, ["13|gia=250000"]);
+  assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia", "14|gia"]);
+  assert.equal(p.tro, "15|gia");
+});
+
+test("số chờ hỏi: trả lời xong, hay Esc, con trỏ về đúng chỗ cũ với mốc cũ", () => {
+  for (const lam of ["dong-y", "bo", "esc"]) {
+    const p = dangCho();
+    p.on.click({ row: "13", col: "gia" });
+    p.gui();
+    assert.equal(p.ghi.length, 2, "quay lại ô chưa phải là đồng ý");
+    if (lam === "esc") p.on.esc(); else p.on.answer(lam === "dong-y");
+    p.gui();
+    assert.equal(p.tro, "15|gia", lam);
+    assert.deepEqual(p.cho, lam === "esc" ? ["13|gia=250000"] : [], lam);
+    assert.deepEqual(p.ghi.slice(2), lam === "dong-y" ? [{ o: "13|gia", so: "250000", thay: null }] : [], lam);
+  }
+});
+
+test("số chờ hỏi: gõ lại thì số mới thế chỗ, máy chủ nhận số đã thấy ở dưới số chờ", () => {
+  const p = dangCho();
+  p.on.click({ row: "13", col: "gia" });
+  p.go("2500000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.ghi.slice(2), [{ o: "13|gia", so: "2500000", thay: null }], "250.000 chưa từng vào sổ nên không được khai là đã thấy");
+  assert.deepEqual([p.cho, p.tro], [[], "15|gia"]);
+});
+
+test("số chờ hỏi: người khác đổi đúng ô đó thì thôi chờ và nêu số đã gõ; đổi ô khác thì vẫn chờ", () => {
+  const p = dangCho();
+  p.nguoiKhac("11", "9000000");
+  assert.deepEqual(p.cho, ["13|gia=250000"]);
+  p.nguoiKhac("13", "2600000");
+  assert.deepEqual(p.cho, []);
+  assert.deepEqual(p.s.notices.map((x) => `${x.kind} ${x.addr.row} ${x.value}`), ["xung-dot 13 250000"]);
+  assert.equal(p.ghi.length, 2);
+});
+
+test("số chờ hỏi: chuyến chen vào lúc đang trả lời thì về chỗ cũ mà dừng, không vào chuyến mới", () => {
+  const p = dangCho();
+  p.on.click({ row: "13", col: "gia" });
+  p.so(["11", "12", "13", "14", "99", "15"]);
+  p.on.answer(true);
+  p.go("4000000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual([p.tro, p.khay], [null, ["4000000"]]);
+  assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia", "14|gia", "13|gia"]);
+});
+
+test("gõ lại đúng ô và lưu được thì câu Chưa lưu của ô đó hết, câu của ô khác còn", () => {
+  const p = doiChuyen.phien(taoLoi, "gia");
+  p.go("2500000");
+  p.on.enter();
+  p.go("3100000");
+  p.on.enter();
+  p.on.reply(p.gui(false), { ok: false });
+  p.on.reply(p.gui(false), { ok: false });
+  assert.deepEqual(p.s.notices.map((x) => x.value), ["2500000", "3100000"]);
+  p.on.click({ row: "13", col: "gia" });
+  p.go("2700000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.s.notices.map((x) => x.value), ["3100000"]);
+});
+
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
   for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js", "doi-chuyen.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
   assert.doesNotMatch(fs.readFileSync(path.join(BO, "thu-mo-hinh.js"), "utf8"), /require\((?!"\.\/(mo-hinh|chuoi)\.js"\))/);

@@ -106,8 +106,8 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 2. Có lý do thì lệnh vào hàng đợi ở trạng thái `ask`: `pump` bỏ qua nó, không ô nào và lệnh nào đứng đợi nó, ô vẫn hiện số đó.
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
-5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6.
-6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa cũng vậy, mã `ROW_GONE`.
+5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là đúng dòng trên giấy, hoặc dừng.
+6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa cũng vậy, mã `ROW_GONE`. Xét lại sau mỗi bản sổ mới và mỗi câu trả lời; còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
 Hỏi chuyển tháng khi đổi ngày khác ba loại trên: câu hỏi mở ngay tại ô và con trỏ đứng lại. Làm ở chặng 4.
