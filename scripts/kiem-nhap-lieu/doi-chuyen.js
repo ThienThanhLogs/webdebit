@@ -14,9 +14,9 @@ const DOI = {
 const khoa = (o) => (o ? `${o.row}|${o.col}` : null);
 
 /** Dựng một phiên đang chép giấy: chọn chuyến 12, gõ giá, Enter. `ghi` là mọi lệnh lõi đã đưa ra, máy chủ giả trả lời ngay. */
-function phien(tao, cot, sai = "") {
+function phien(tao, cot, sai = "", hoi = () => null) {
   const cells = new Map(THU_TU.map((r) => [`${r}|${cot}`, null]));
-  const loi = tao({ order: [...THU_TU], cells, version: 1 }, sai), { s, on } = loi, ghi = [];
+  const loi = tao({ order: [...THU_TU], cells, version: 1, hoi }, sai), { s, on } = loi, ghi = [];
   let ban = 1, thuTu = [...THU_TU];
   const p = {
     s, on, ghi,
@@ -31,6 +31,8 @@ function phien(tao, cot, sai = "") {
       }
       return null;
     },
+    nguoiKhac(row, so) { cells.set(`${row}|${cot}`, so); this.so(); },
+    get cho() { return s.outbox.filter((c) => c.state === "ask").map((c) => `${khoa(c.addr)}=${c.value}`); },
     so(moi = thuTu) { thuTu = [...moi]; on.snapshot(++ban, new Map(cells), [...thuTu]); }, // người khác đổi sổ, hoặc chỉ vẽ lại
     get tro() { return khoa(s.active); },
     get khay() { return s.notices.filter((x) => x.kind === "chua-vao-o").map((x) => x.value); },

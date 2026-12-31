@@ -17,6 +17,7 @@ const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
+const haiMay = require(path.join(BO, "hai-may.js"));
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -47,7 +48,7 @@ const LOI_NHAT_QUAN = [
   ["màn đúng hết mà lệnh ghi vào ô khác", ["I1"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, addr: { ...m.addr, row: kia(m.addr.row) } } : m; }; }],
   ["ô hiện số không có thật", ["I3"], (loi) => { const cu = loi.shown; loi.shown = (o) => (cu(o) === null ? null : `${cu(o)}0`); }],
   ["màn hiện đúng mà lệnh khai số đã thấy khác đi", ["I5"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, saw: "khac" } : m; }; }],
-  ["câu báo chưa lưu nêu sai ô", ["I4"], (loi, on, s) => { const cu = on.reply; on.reply = (...x) => { const n = s.notices.length; cu(...x); for (const t of s.notices.slice(n)) t.addr = { ...t.addr, row: kia(t.addr.row) }; }; }],
+  ["câu báo chưa lưu nêu sai ô", ["I4"], (loi, on, s) => { const cu = on.reply; on.reply = (...x) => { const n = s.notices.length; cu(...x); for (const t of s.notices.slice(n)) if (t.addr) t.addr = { ...t.addr, row: kia(t.addr.row) }; }; }],
   ["Esc không bỏ số đang gõ", ["I2"], (loi, on, s) => { on.esc = () => { const o = s.active; s.dialog = false; on.enter(); s.active = o; }; }],
 ];
 test("mô hình lõi: lõi sai mà tự nhất quán vẫn bị bắt, đúng bất biến", () => {
@@ -147,6 +148,92 @@ test("đổi chuyến: bấm nhầm ô thì số đi theo, Esc thì về khay, g
   p.gui();
   assert.deepEqual(p.ghi.slice(1).map((x) => `${x.o}=${x.so}`), ["13|gia=700000", "14|gia=3100000"]);
   assert.deepEqual(p.khay, ["2500000"]);
+});
+
+// Số chờ hỏi tại ô (GIA-DON-VI-01 sửa đổi 26/12/2026, giao thức mục 7): giá dưới 1 triệu là lạ ở các ca này.
+const giaLa = (m) => (Number(m.value) < 1_000_000 ? "PRICE_ODD" : null);
+function dangCho() {
+  const p = doiChuyen.phien(taoLoi, "gia", "", giaLa);
+  for (const so of ["250000", "3100000"]) { p.go(so); p.on.enter(); } // 13 thiếu một số 0, 14 bình thường
+  p.gui();
+  return p;
+}
+
+test("số chờ hỏi: đứng ở ô, không gửi, không chặn số gõ sau, con trỏ đi tiếp", () => {
+  const p = dangCho();
+  assert.deepEqual(p.cho, ["13|gia=250000"]);
+  assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia", "14|gia"]);
+  assert.equal(p.tro, "15|gia");
+});
+
+test("số chờ hỏi: trả lời xong, hay Esc, con trỏ về đúng chỗ cũ với mốc cũ", () => {
+  for (const lam of ["dong-y", "bo", "esc"]) {
+    const p = dangCho();
+    p.on.click({ row: "13", col: "gia" });
+    p.gui();
+    assert.equal(p.ghi.length, 2, "quay lại ô chưa phải là đồng ý");
+    if (lam === "esc") p.on.esc(); else p.on.answer(lam === "dong-y");
+    p.gui();
+    assert.equal(p.tro, "15|gia", lam);
+    assert.deepEqual(p.cho, lam === "esc" ? ["13|gia=250000"] : [], lam);
+    assert.deepEqual(p.ghi.slice(2), lam === "dong-y" ? [{ o: "13|gia", so: "250000", thay: null }] : [], lam);
+  }
+});
+
+test("số chờ hỏi: gõ lại thì số mới thế chỗ, máy chủ nhận số đã thấy ở dưới số chờ", () => {
+  const p = dangCho();
+  p.on.click({ row: "13", col: "gia" });
+  p.go("2500000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.ghi.slice(2), [{ o: "13|gia", so: "2500000", thay: null }], "250.000 chưa từng vào sổ nên không được khai là đã thấy");
+  assert.deepEqual([p.cho, p.tro], [[], "15|gia"]);
+});
+
+test("số chờ hỏi: người khác đổi đúng ô đó thì thôi chờ và nêu số đã gõ; đổi ô khác thì vẫn chờ", () => {
+  const p = dangCho();
+  p.nguoiKhac("11", "9000000");
+  assert.deepEqual(p.cho, ["13|gia=250000"]);
+  p.nguoiKhac("13", "2600000");
+  assert.deepEqual(p.cho, []);
+  assert.deepEqual(p.s.notices.map((x) => `${x.kind} ${x.addr.row} ${x.value}`), ["xung-dot 13 250000"]);
+  assert.equal(p.ghi.length, 2);
+});
+
+test("số chờ hỏi: chuyến chen vào lúc đang trả lời thì về chỗ cũ mà dừng, không vào chuyến mới", () => {
+  const p = dangCho();
+  p.on.click({ row: "13", col: "gia" });
+  p.so(["11", "12", "13", "14", "99", "15"]);
+  p.on.answer(true);
+  p.go("4000000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual([p.tro, p.khay], [null, ["4000000"]]);
+  assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia", "14|gia", "13|gia"]);
+});
+
+test("gõ lại đúng ô và lưu được thì câu Chưa lưu của ô đó hết, câu của ô khác còn", () => {
+  const p = doiChuyen.phien(taoLoi, "gia");
+  p.go("2500000");
+  p.on.enter();
+  p.go("3100000");
+  p.on.enter();
+  p.on.reply(p.gui(false), { ok: false });
+  p.on.reply(p.gui(false), { ok: false });
+  assert.deepEqual(p.s.notices.map((x) => x.value), ["2500000", "3100000"]);
+  p.on.click({ row: "13", col: "gia" });
+  p.go("2700000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.s.notices.map((x) => x.value), ["3100000"]);
+});
+
+// Hai người cùng sửa một sổ (NHAP-LIEU-01 (12)): lõi thật chạy đúng các ca này ở bài thử của nó.
+for (const [ten, chay] of Object.entries(haiMay.CA)) test(`hai máy: ${ten}`, () => chay(taoLoi, "gia"));
+
+test("hai máy: mỗi lỗi trái quyết định (12) bị ít nhất một ca bắt", () => {
+  const TRAI = ["tu-ghi-de", "ghi-de-mu", "khong-so", "bo-ca-hang", "bo-theo", "ban-moi-tat-bao", "bao-tat-som", "nhan-ban-cu", "quen-thang", "chuyen-mat-thi-bo", "khoa-dung-ca-so", "khoa-van-gui", "tu-chay-lai", "het-quyen-bo-so"];
+  for (const sai of TRAI) assert.ok(Object.values(haiMay.CA).some((chay) => { try { chay((dau) => taoLoi(dau, sai), "gia"); return false; } catch { return true; } }), `lỗi cài "${sai}" lọt lưới`);
 });
 
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
