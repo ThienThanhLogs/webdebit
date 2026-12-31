@@ -28,6 +28,17 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
     không gửi lệnh ghi; nhân viên chọn đúng ô rồi đi tiếp, không gõ lại. Số **đã bắt đầu gõ** ở một ô có mã thì bám đúng ô đó, không dừng chỉ vì bảng vẽ lại hay máy
     chủ trả lời. Cách xét từng trường hợp ở [giao thức, mục 6](../../specs/so-khach-loi-nhap.md#6-chuyến-thêm-xóa-đổi-thứ-tự-lúc-đang-gõ). Chưa có mã.
 
+12. **Một ô xung đột chỉ chặn ô đó** (1/1/2027). Ô độc lập khác vẫn lưu tiếp. **Thay quy tắc dừng cả hàng đợi** ở [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md) (4)
+    cho số gõ vào ô.
+    - Ô xung đột giữ số mình vừa nhập, hiện số hiện tại của đồng nghiệp, báo rõ chưa lưu. Không tự ghi đè, không tự gửi lại. Chọn ghi số của mình thì máy chủ vẫn
+      kiểm lại giá trị hiện tại.
+    - **Không chắc ô đích, hoặc chuyến đã bị xóa hay chuyển đi, là trường hợp khác:** giữ mọi thao tác bị ảnh hưởng để người dùng xác nhận.
+    - **Mất quyền hay khóa tháng** thì dừng đúng phạm vi đó.
+    - Phải có test hai client: ô xung đột không bị ghi đè; ô độc lập lưu đúng một lần; phản hồi muộn không làm mất số, không xóa cảnh báo.
+
+    Cách xét ở [giao thức, mục 10](../../specs/so-khach-loi-nhap.md#10-bị-từ-chối-thì-dừng-tới-đâu). Mô hình và ca hai máy đã có; trang và máy chủ chưa có mã. Web đang chạy vẫn theo quy
+    tắc cũ tới khi chặng 3 lên web.
+
 ## Ngày / nguồn
 
 29/12/2026, người dùng, chat: "Mình duyệt hướng kiến trúc và cho phép triển khai chặng 0." và "Chưa tự merge, deploy hoặc triển khai chặng tiếp theo." Hướng do Claude đề xuất sau điều tra cùng ngày; người dùng đặt mục tiêu "loại bỏ cả một lớp lỗi nhập liệu trong tương lai, không chỉ làm xanh 19 thẻ lỗi hiện tại".
@@ -49,10 +60,15 @@ backend chuẩn bị song song UI sau khi thống nhất contract; review chạy
 Điểm 11: 1/1/2027, người dùng, chat: "Chọn A. Khi thêm/xóa/đổi thứ tự chuyến khiến ô đích tiếp theo không còn chắc chắn, dừng điều hướng tự động, giữ nguyên số vừa gõ ở
 trạng thái “Chưa vào ô nào”, không gửi lệnh ghi." và "Số đã bắt đầu gõ ở ô có ID xác định phải tiếp tục bám đúng ô đó".
 
+Điểm 12: 1/1/2027, người dùng, chat: "Chọn A. Xung đột giá trị ở một ô chỉ chặn ô đó; các ô độc lập tiếp tục lưu." và "Ghi đây là quyết định thay thế quy tắc dừng cả
+hàng đợi trước đó." Câu hỏi đưa ra kèm bản bấm thử hai cách.
+
 ## Hiệu lực và giới hạn
 
 - Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
 - Đợt con trỏ: v416 đã merge, đã triển khai 31/12/2026 (PR 1236); v458 đã merge, đã triển khai 31/12/2026 (PR 1237, bản `5b921e30`). Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
 - Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
-- CÒN MỞ: câu 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
+- CÒN MỞ: các câu của chặng 1 ghi cuối mục 10 của spec.
+- Điểm 12 chỉ nói số gõ vào ô. Lệnh tác động cả sổ (xóa dòng, phiếu thu, cấn trừ, xóa nhiều khoản một lượt) vẫn theo `HANG-DOI-GIU-SO-01` (4): sổ vừa đổi thì không gửi. Claude
+  hiểu như vậy vì các lệnh đó không có một ô để so; người dùng chưa nói riêng.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.

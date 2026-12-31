@@ -11,19 +11,22 @@
 const khoa = (o) => `${o.row}|${o.col}`;
 const LOI_CAI = ["mat-con-tro", "mui-ten-bi-nuot", "o-diec", "hop-nuot-so", "so-chui-duoi-hop", "nhap-theo-vi-tri", "ve-de-nhap", "nhan-ban-cu", "so-luc-gui", "khong-so", "bao-som", "bao-tat-som", "bo-ca-hang", "bo-theo", "khoa-moi", "tra-loi-cu-de",
   "di-theo-dong-moi", "di-theo-ma", "moc-luc-go", "dung-khi-ve-lai", "duoi-so-dang-go", "bam-la-ghi", "noi-so", "quen-so-khay", "cat-doi-so",
-  "gia-la-gui-luon", "hoi-chan-hang", "saw-so-cho", "quay-ve-dong-duoi", "moc-moi-khi-tra-loi", "hoi-che-so-moi", "cau-bao-con-mai"];
+  "gia-la-gui-luon", "hoi-chan-hang", "saw-so-cho", "quay-ve-dong-duoi", "moc-moi-khi-tra-loi", "hoi-che-so-moi", "cau-bao-con-mai",
+  "tu-ghi-de", "ghi-de-mu", "ban-moi-tat-bao", "quen-thang", "chuyen-mat-thi-bo", "khoa-dung-ca-so", "khoa-van-gui", "tu-chay-lai", "het-quyen-bo-so"];
 
-function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
+// thang: mỗi chuyến đang ở tháng nào, của cả sổ. Chuyến không còn trong đó là đã bị xóa; khác tháng lúc gõ là đã bị chuyển.
+function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai = "") {
   // moc: thứ tự chuyến lúc người dùng tự chọn ô. tuMay: con trỏ do máy đưa tới, chưa gõ gì ở đó. cho: đang dừng, các số gõ từ lúc dừng tới giờ.
   const s = { order: [...order], active: null, draft: null, outbox: [], so: { version, cells: new Map(cells) }, notices: [], loose: "", saved: new Set(), dialog: false,
-    moc: [...order], tuMay: false, cho: null, ve: null }; // ve: chỗ đứng trước khi ghé ô có số chờ hỏi
+    moc: [...order], tuMay: false, cho: null, ve: null, // ve: chỗ đứng trước khi ghé ô có số chờ hỏi
+    thang: new Map(thang ?? order.map((r) => [r, "T1"])), chan: new Map() }; // chan: phạm vi đang dừng ("tat" hay một tháng), tới khi người dùng bấm gửi tiếp
   let n = 0;
   const choHoi = (o) => s.outbox.find((c) => c.state === "ask" && khoa(c.addr) === khoa(o));
   // Số chờ hỏi: đứng trong ô, chưa phải lệnh. Số mới ở cùng ô thế chỗ nó.
   function moi(lenh) {
     const cu = lenh.add ? null : choHoi(lenh.addr);
     if (cu) s.outbox.splice(s.outbox.indexOf(cu), 1);
-    s.outbox.push({ id: `k${++n}`, state: hoi(lenh) && sai !== "gia-la-gui-luon" ? "ask" : "wait", ...lenh });
+    s.outbox.push({ id: `k${++n}`, state: hoi(lenh) && !lenh.dongY && sai !== "gia-la-gui-luon" ? "ask" : "wait", thang: s.thang.get(lenh.addr.row), ...lenh });
   }
   // Màn hiện số đang chờ gửi sau cùng của ô, không có thì số trong sổ.
   const shown = (o) => s.outbox.findLast((c) => khoa(c.addr) === khoa(o))?.value ?? s.so.cells.get(khoa(o)) ?? null;
@@ -37,7 +40,23 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
     if (sai === "di-theo-ma" && s.order.includes(can)) return { row: can, col: o.col };
     return man === can || sai === "di-theo-dong-moi" ? { row: man, col: o.col } : null;
   }
-  const note = (kind, addr, value, id) => { const t = { kind, addr, value, id }; s.notices.push(t); return t; };
+  const note = (kind, addr, value, them) => { const t = { kind, addr, value, ...them }; s.notices.push(t); return t; };
+  const trongSo = (o) => s.so.cells.get(khoa(o)) ?? null;
+  // Chưa lưu vì người khác đã đổi ô: giữ số của mình ở đúng ô đó. doc: màn đã có số hiện tại của đồng nghiệp để mà chọn.
+  const xungDot = (c, doc) => note("xung-dot", c.addr, c.value, { id: c.id, thang: c.thang, dongY: c.dongY, doc });
+  const lac = (x) => s.thang.get(x.addr.row) !== x.thang;
+  const boRa = (c) => s.outbox.splice(s.outbox.indexOf(c), 1);
+  // Chuyến đã xóa hay đã sang tháng khác: số về khay kèm chỗ cũ (tu), chờ người dùng chọn ô. Không tự bay vào ô nào, kể cả ở lần bấm kế.
+  const veKhay = (x) => note("chua-vao-o", null, x.value, { tu: x.addr });
+  function xetHang() {
+    for (const c of s.outbox.filter((x) => (x.state === "wait" || x.state === "ask") && lac(x))) { boRa(c); if (sai !== "chuyen-mat-thi-bo") veKhay(c); }
+    for (const x of s.notices.filter((y) => y.kind === "xung-dot" && lac(y))) { s.notices.splice(s.notices.indexOf(x), 1); veKhay(x); }
+  }
+  // "Ghi số của tôi": lệnh mới, số đã thấy là số của đồng nghiệp đang hiện cạnh đó, nên máy chủ vẫn so lại.
+  function cuaToi(x) {
+    s.notices.splice(s.notices.indexOf(x), 1);
+    moi({ addr: x.addr, saw: shown(x.addr), value: x.value, thang: x.thang, dongY: x.dongY, mu: sai === "ghi-de-mu" });
+  }
   const vaoKhay = (value) => { const t = note("chua-vao-o", null, value); s.cho?.push(t); return t; };
   const cat = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ""; } };
   const dung = () => { s.active = null; s.ve = null; s.cho ??= []; };
@@ -45,13 +64,13 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
   // Số từ khay đặt vào ô: chưa phải lệnh ghi, còn đi theo tay bấm cho tới khi Enter.
   function dat(t) {
     s.notices.splice(s.notices.indexOf(t), 1);
-    s.draft = { addr: s.active, saw: daThay(s.active), text: t.value, khay: true };
+    s.draft = { addr: s.active, saw: daThay(s.active), thang: s.thang.get(s.active.row), text: t.value, khay: true };
   }
   function traKhay() { const t = note("chua-vao-o", null, s.draft.text); s.draft = null; return t; }
   function chot() {
     const d = s.draft;
     s.draft = null;
-    if (d?.text) moi({ addr: d.addr, saw: d.saw, value: d.text });
+    if (d?.text) moi({ addr: d.addr, saw: d.saw, value: d.text, thang: d.thang });
   }
 
   // Bản sổ hay câu trả lời vừa về: ô con trỏ đang đứng còn chắc không.
@@ -69,13 +88,13 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
       else if (lech && s.draft && sai === "duoi-so-dang-go") { const d = s.draft; s.draft = null; dung(); vaoKhay(d.text); }
     }
   }
-  // Người khác vừa đổi đúng ô đang có số chờ, hay chuyến đó không còn: thôi chờ, nêu số đã gõ.
+  // Người khác vừa đổi đúng ô đang có số chờ: thôi chờ, nêu số đã gõ.
   function xetHoi() {
     for (const c of s.outbox.filter((x) => x.state === "ask")) {
       if (s.outbox.slice(0, s.outbox.indexOf(c)).some((x) => khoa(x.addr) === khoa(c.addr))) continue; // còn lệnh trước của mình ở ô đó
-      if (s.order.includes(c.addr.row) && ((s.so.cells.get(khoa(c.addr)) ?? null) === c.saw || sai === "hoi-che-so-moi")) continue;
-      s.outbox.splice(s.outbox.indexOf(c), 1);
-      note("xung-dot", c.addr, c.value, c.id);
+      if (trongSo(c.addr) === c.saw || sai === "hoi-che-so-moi") continue;
+      boRa(c);
+      xungDot(c, true);
     }
   }
   // Trả lời xong: về chỗ đứng trước đó, với mốc cũ.
@@ -89,10 +108,11 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
 
   // Lệnh kế tiếp cần gửi, mỗi lúc một lệnh; null khi đang chờ trả lời hay hết việc.
   function pump() {
-    const c = sai === "hoi-chan-hang" ? s.outbox[0] : s.outbox.find((x) => x.state === "wait");
+    const di = s.chan.has("tat") ? [] : s.outbox.filter((x) => !s.chan.has(x.thang));
+    const c = sai === "hoi-chan-hang" ? di[0] : di.find((x) => x.state === "wait");
     if (c?.state !== "wait" || s.outbox.some((x) => x.state === "sent" || x.state === "unsure")) return null;
     c.state = "sent";
-    return { ...c, saw: sai === "so-luc-gui" ? s.so.cells.get(khoa(c.addr)) ?? null : c.saw, blind: sai === "khong-so" };
+    return { ...c, saw: sai === "so-luc-gui" ? s.so.cells.get(khoa(c.addr)) ?? null : c.saw, blind: sai === "khong-so" || c.mu, thang: sai === "quen-thang" ? undefined : c.thang };
   }
 
   const on = {
@@ -105,7 +125,7 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
       if (s.draft?.khay && sai !== "noi-so") traKhay(); // vừa bấm chọn ô thì gõ là gõ số mới, như Excel
       if (!s.draft && sai === "moc-luc-go") s.moc = [...s.order];
       s.tuMay = false;
-      s.draft ??= { addr: s.active, saw: daThay(s.active), text: "" };
+      s.draft ??= { addr: s.active, saw: daThay(s.active), thang: s.thang.get(s.active.row), text: "" };
       s.draft.khay = false;
       s.draft.text += chu;
     },
@@ -146,9 +166,17 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
     answer(co) {
       const c = s.active && !s.dialog && !s.draft ? choHoi(s.active) : null;
       if (!c) return;
-      if (co) c.state = "wait"; else s.outbox.splice(s.outbox.indexOf(c), 1);
+      if (co) Object.assign(c, { state: "wait", dongY: true }); else boRa(c);
       if (s.ve) quayVe();
     },
+    // Hai nút ở ô xung đột. Chỉ số gõ sau cùng của ô, khi màn đã hiện số của đồng nghiệp và ô không còn số nào khác của mình đang chờ.
+    mine(id) {
+      const x = s.notices.find((y) => y.kind === "xung-dot" && y.id === id), cung = (o) => khoa(o) === khoa(x.addr);
+      if (!x?.doc || s.dialog || (s.draft && cung(s.draft.addr)) || s.outbox.some((c) => cung(c.addr))) return;
+      if (s.notices.findLast((y) => y.kind === "xung-dot" && cung(y.addr)) === x) cuaToi(x);
+    },
+    dismiss(id) { s.notices = s.notices.filter((x) => x.kind !== "xung-dot" || x.id !== id); }, // giữ số của đồng nghiệp
+    resume(phamVi) { if (phamVi) s.chan.delete(phamVi); else s.chan.clear(); }, // chỉ người dùng bấm mới gửi tiếp
     esc() {
       const ghe = s.ve && !s.draft && !s.loose && !s.dialog; // Esc ở câu hỏi: số vẫn chờ, về chỗ cũ
       if (s.draft?.khay) traKhay();
@@ -176,8 +204,21 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
     reply(id, r) {
       const c = s.outbox.find((x) => x.id === id);
       if (!c) return;
-      if (r.lost) { c.state = "unsure"; if (sai === "bao-som") s.saved.add(id); return; }
-      s.outbox.splice(s.outbox.indexOf(c), 1);
+      if (r.lost) { Object.assign(c, { state: "unsure", mat: true }); if (sai === "bao-som") s.saved.add(id); return; }
+      const code = r.ok ? null : r.code ?? "CELL_CHANGED";
+      // Khóa tháng dừng tháng đó, mất quyền dừng cả sổ. Số còn nguyên trong hàng đợi. Lệnh từng mất trả lời mà gặp mất quyền thì vẫn là chưa rõ.
+      if (code === "MONTH_LOCKED" || code === "FORBIDDEN") {
+        if (sai === "het-quyen-bo-so" && code === "FORBIDDEN") boRa(c);
+        c.state = c.mat && code === "FORBIDDEN" ? "unsure" : "wait";
+        if (sai !== "khoa-van-gui") s.chan.set(code === "MONTH_LOCKED" && sai !== "khoa-dung-ca-so" ? c.thang : "tat", code);
+        return;
+      }
+      boRa(c);
+      if (code === "ROW_GONE" || code === "ROW_MOVED") {
+        veKhay(c);
+        for (const x of s.outbox.filter((y) => y.addr.row === c.addr.row && y.thang === c.thang)) { boRa(x); veKhay(x); }
+        return;
+      }
       if (r.ok) {
         s.saved.add(id);
         // Bản sổ mới hơn đã tới trước câu trả lời này thì nó đã gồm lượt ghi, có khi gồm cả số người khác ghi sau: không đè lại số của mình lên.
@@ -192,11 +233,12 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
         return;
       }
       // Xung đột chỉ dừng đúng ô đó: số này và các số gõ sau ở cùng ô được nêu ra, ô khác đi tiếp.
-      note("xung-dot", c.addr, c.value, id);
-      for (const x of s.outbox.filter((x) => khoa(x.addr) === khoa(c.addr))) { s.outbox.splice(s.outbox.indexOf(x), 1); note("xung-dot", x.addr, x.value, x.id); }
+      const doc = trongSo(c.addr) !== c.saw;
+      xungDot(c, doc);
+      for (const x of s.outbox.filter((x) => khoa(x.addr) === khoa(c.addr))) { boRa(x); xungDot(x, doc); }
       xetHoi();
       if (sai === "bo-ca-hang") s.outbox = [];
-      if (sai === "bo-theo") for (const x of s.outbox.splice(0)) note("xung-dot", x.addr, x.value, x.id); // như hàng đợi hiện nay
+      if (sai === "bo-theo") for (const x of s.outbox.splice(0)) xungDot(x, doc); // như hàng đợi hiện nay
     },
     // Chưa rõ kết quả: gửi lại đúng lệnh cũ, cùng khóa.
     retry() {
@@ -206,10 +248,16 @@ function taoLoi({ order, cells, version, hoi = () => null }, sai = "") {
       if (sai === "khoa-moi") c.id = `k${++n}`;
       return { ...c };
     },
-    snapshot(v, moiCells, moiOrder) {
+    snapshot(v, moiCells, moiOrder, moiThang = null) {
       if (v < s.so.version && sai !== "nhan-ban-cu") return;
       s.so = { version: v, cells: new Map(moiCells) };
       s.order = [...moiOrder];
+      s.thang = new Map(moiThang ?? moiOrder.map((r) => [r, s.thang.get(r) ?? "T1"]));
+      if (sai === "tu-chay-lai") s.chan.clear();
+      xetHang();
+      for (const x of s.notices) if (x.kind === "xung-dot") x.doc = true;
+      if (sai === "ban-moi-tat-bao") s.notices = s.notices.filter((x) => x.kind !== "xung-dot");
+      if (sai === "tu-ghi-de") for (const x of s.notices.filter((y) => y.kind === "xung-dot")) cuaToi(x);
       xetHoi();
       xetCho();
       if (sai === "mat-con-tro") s.active = null;

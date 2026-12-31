@@ -36,11 +36,11 @@ Bộ kiểm chấm theo các câu này, không theo cách mã đang chạy.
 | I4 | Màn không báo sai kết quả, cả hai chiều | `BAO-SAI`, `BAO-DA-LUU`, `MAN-KHAC-SO`, `BAO-ROI-MAT` |
 | I5 | Người khác đã đổi số mà màn chưa hiện thì không tự đè | `DE-NGUOI-KHAC` |
 | I6 | Một lần gõ tối đa một lần ghi | `GHI-HAI-LAN` |
-| I7 | ĐỀ XUẤT: một ô bị xung đột không làm rơi các ô khác | chỉ kiểm ở mô hình |
+| I7 | Một ô bị xung đột không chặn, không làm rơi các ô khác ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)) | kiểm ở mô hình; ở trang từ chặng 3 |
 
 "Màn đã hiện" ở I5 là số đang ở ô đó lúc gõ chữ số đầu. Trang đã vẽ số mới ra rồi thì gõ đè là quyền của người gõ, dù họ đang nhìn giấy.
 
-I7 trái luật hiện hành [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (4): sổ vừa đổi thì cả hàng đợi dừng. Chưa ai đổi luật đó, nên trên web bộ kiểm chỉ đếm, không làm đỏ.
+I7 chốt ngày 1/1/2027, thay luật dừng cả hàng đợi ở [`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (4) cho số gõ vào ô. Web chưa đổi, nên với đường nhập cũ bộ kiểm chỉ đếm, không làm đỏ; đường mới thì phải đỏ.
 
 ## 3. Kiến trúc đã chọn
 
@@ -137,7 +137,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 32 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 41 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, 8 ca hai máy, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 29 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
@@ -246,7 +246,7 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 
 1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Chưa có mã.
 2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
-3. Một ô xung đột thì các ô khác vẫn ghi (I7, khuyên chọn), hay dừng hết như `HANG-DOI-GIU-SO-01` (4). Cần trước chặng 5.
+3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Trang chưa có mã.
 
 Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
 

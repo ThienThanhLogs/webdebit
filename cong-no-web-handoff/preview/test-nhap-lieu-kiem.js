@@ -17,6 +17,7 @@ const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
+const haiMay = require(path.join(BO, "hai-may.js"));
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -47,7 +48,7 @@ const LOI_NHAT_QUAN = [
   ["màn đúng hết mà lệnh ghi vào ô khác", ["I1"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, addr: { ...m.addr, row: kia(m.addr.row) } } : m; }; }],
   ["ô hiện số không có thật", ["I3"], (loi) => { const cu = loi.shown; loi.shown = (o) => (cu(o) === null ? null : `${cu(o)}0`); }],
   ["màn hiện đúng mà lệnh khai số đã thấy khác đi", ["I5"], (loi) => { const cu = loi.pump; loi.pump = () => { const m = cu(); return m && !m.add ? { ...m, saw: "khac" } : m; }; }],
-  ["câu báo chưa lưu nêu sai ô", ["I4"], (loi, on, s) => { const cu = on.reply; on.reply = (...x) => { const n = s.notices.length; cu(...x); for (const t of s.notices.slice(n)) t.addr = { ...t.addr, row: kia(t.addr.row) }; }; }],
+  ["câu báo chưa lưu nêu sai ô", ["I4"], (loi, on, s) => { const cu = on.reply; on.reply = (...x) => { const n = s.notices.length; cu(...x); for (const t of s.notices.slice(n)) if (t.addr) t.addr = { ...t.addr, row: kia(t.addr.row) }; }; }],
   ["Esc không bỏ số đang gõ", ["I2"], (loi, on, s) => { on.esc = () => { const o = s.active; s.dialog = false; on.enter(); s.active = o; }; }],
 ];
 test("mô hình lõi: lõi sai mà tự nhất quán vẫn bị bắt, đúng bất biến", () => {
@@ -225,6 +226,14 @@ test("gõ lại đúng ô và lưu được thì câu Chưa lưu của ô đó h
   p.on.enter();
   p.gui();
   assert.deepEqual(p.s.notices.map((x) => x.value), ["3100000"]);
+});
+
+// Hai người cùng sửa một sổ (NHAP-LIEU-01 (12)): lõi thật chạy đúng các ca này ở bài thử của nó.
+for (const [ten, chay] of Object.entries(haiMay.CA)) test(`hai máy: ${ten}`, () => chay(taoLoi, "gia"));
+
+test("hai máy: mỗi lỗi trái quyết định (12) bị ít nhất một ca bắt", () => {
+  const TRAI = ["tu-ghi-de", "ghi-de-mu", "khong-so", "bo-ca-hang", "bo-theo", "ban-moi-tat-bao", "bao-tat-som", "nhan-ban-cu", "quen-thang", "chuyen-mat-thi-bo", "khoa-dung-ca-so", "khoa-van-gui", "tu-chay-lai", "het-quyen-bo-so"];
+  for (const sai of TRAI) assert.ok(Object.values(haiMay.CA).some((chay) => { try { chay((dau) => taoLoi(dau, sai), "gia"); return false; } catch { return true; } }), `lỗi cài "${sai}" lọt lưới`);
 });
 
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {

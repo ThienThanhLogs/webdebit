@@ -41,11 +41,11 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 | `dropped` | có | Chưa gửi và sẽ không gửi, kèm lý do |
 | `unknown` | không | Mất trả lời. Chỉ gửi lại cùng `id` |
 
-Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó; khoản cộng thêm (`add`) không gỡ câu nào.
+Lệnh bị từ chối vì khóa tháng hay mất quyền chưa có kết quả kết thúc: nó đứng lại trong hàng đợi ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó; khoản cộng thêm (`add`) không gỡ câu nào.
 
 ## 4. Máy chủ
 
-Thân lệnh thêm trường tùy chọn `saw`. Áp cho `trips/price`, `trips/fees/set`, `trips/fees/replace`, `trips/fees/void`, `trips/info` (chỉ `event_date`), `legacy/edit` (đơn giá, ngày).
+Thân lệnh thêm trường tùy chọn `saw`. Áp cho mọi lệnh ghi một ô: `trips/price`, `trips/domestic`, `trips/fees/set`, `trips/fees/add` (một dòng), `trips/fees/replace`, `trips/fees/void`, `trips/info` (chỉ `event_date`), `legacy/edit` (đơn giá, ngày, nội địa).
 
 1. Không có `saw`: y như hôm nay, kể cả so phiên bản cả sổ. Trang cũ không được nới gì.
 2. Có `saw`: giữ khóa dòng sổ và xét `idempotency_key` trước như cũ. `expected_version` lớn hơn bản hiện hành thì `STALE_LEDGER`; nhỏ hơn hoặc bằng thì đi tiếp.
@@ -53,7 +53,10 @@ Thân lệnh thêm trường tùy chọn `saw`. Áp cho `trips/price`, `trips/fe
 4. Mọi phép kiểm khác giữ nguyên: quyền, khóa tháng, chuyến chờ kiểm, dấu của phí, trần tiền.
 5. Có `saw` thì lệnh giá **không** nhận `other_fee_vnd`: máy chủ giữ nguyên phụ phí đang có. Lệnh giá không còn mang phụ phí cũ đi đè.
 6. `saw` nằm trong phần băm của khóa: cùng khóa mà khác `saw` thì `IDEMPOTENCY_CONFLICT`. Không có `saw` thì băm phải y như hôm nay, để lệnh gửi lại qua lúc triển khai vẫn khớp.
-7. `trips/fees/add` không ghi đè số nào nên chưa có `saw`: giữ so phiên bản cả sổ.
+7. `trips/fees/add` và ô Nội địa cũng có `saw`, vì điểm 12 của [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) đòi ô độc lập lưu tiếp khi người khác vừa đổi chỗ khác; so cả sổ thì chúng bị từ chối oan. `add` so tổng của **loại phí được thêm** ở dòng đó: đồng nghiệp vừa thêm đúng loại đó thì hỏi, để khỏi ghi hai lần một khoản.
+8. `saw.month` (`YYYY-MM`) **bắt buộc**: tháng của dòng lúc gõ. Dòng đã sang tháng khác thì `ROW_MOVED` (409), không ghi. Xét ngay sau khi tìm thấy dòng, trước khóa tháng. Trang không tự biết được đồng nghiệp vừa chuyển chuyến, nên phép này phải ở máy chủ.
+9. `saw.counted` chỉ có ở đơn giá và phụ phí của dòng sổ gốc. Ngày và nội địa không có: chúng không làm Thành tiền đổi.
+10. Lệnh nhiều dòng (`fees/add` nhiều dòng, `fees/void-many`) không nhận `saw`, giữ so cả sổ.
 
 Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ gọi được), rồi API, rồi trang. Lùi thì ngược lại.
 
@@ -107,7 +110,7 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
 5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là đúng dòng trên giấy, hoặc dừng.
-6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa cũng vậy, mã `ROW_GONE`. Xét lại sau mỗi bản sổ mới và mỗi câu trả lời; còn lệnh trước của chính mình ở ô đó thì chưa xét.
+6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời; còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
 Hỏi chuyển tháng khi đổi ngày khác ba loại trên: câu hỏi mở ngay tại ô và con trỏ đứng lại. Làm ở chặng 4.
@@ -121,9 +124,10 @@ Lõi nhận `policy` bắt buộc, không có mặc định; thiếu thì ném l
 
 | `policy` | Giá trị | Câu còn mở |
 | --- | --- | --- |
-| `conflict` | `cell`, `queue` | I7: một ô xung đột thì các ô khác có đi tiếp không |
 | `arrows` | `ignore`, `commit` | ↑↓ lúc đang gõ dở |
 | `secondMove` | `hold`, `replace` | Đổi ngày lần hai khi lần đầu chưa xong |
+
+`conflict` đã chốt 1/1/2027 (chỉ ô đó dừng): bỏ khóa này và nhánh `queue` khỏi lõi.
 
 Phụ phí lạ và v462 (giá trống, xóa giá) chưa có giá trị nào để chọn: giữ đúng hành vi hiện nay.
 
@@ -144,12 +148,13 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 | --- | --- |
 | Một lệnh một lúc | Cả trang có một kênh gửi. Lệnh của ô và lệnh khác (xóa dòng, phiếu thu, dán) đợi nhau; không gửi song song |
 | Bản sổ gửi kèm | Bản mới nhất trang đang biết lúc gửi. Có `saw` thì máy chủ so từng ô, bản cũ hơn vẫn được |
-| Lệnh chưa có `saw` ở máy chủ | `add` (thêm khoản ở ô Khác), `domestic` (Nội địa, không tính nợ), xóa nhiều khoản một lượt. Máy chủ so cả sổ; `STALE_LEDGER`, `VERSION_CONFLICT` là `conflict`, không tự gửi lại với bản mới |
+| Lệnh không có `saw` | Xóa nhiều khoản một lượt và các lệnh tác động cả sổ. Máy chủ so cả sổ; `STALE_LEDGER`, `VERSION_CONFLICT` là từ chối, không tự gửi lại với bản mới |
 | Xóa trắng ô cột phí riêng | `trips/fees/set` với số `null` và `saw` là tổng của loại; không dùng `void-many` |
 | Đổi giá chuyến | Không gửi `other_fee_vnd` |
 | Mất trả lời | Giữ nguyên thân lệnh và khóa, trạng thái `unknown`; chỉ gửi lại khi người dùng bấm Thử lại, như hiện nay. Trong lúc đó không lệnh nào khác được gửi |
 | `NO_CHANGE` | `same` |
-| `CELL_CHANGED` | `conflict`; đọc lại sổ rồi mới gửi lệnh kế |
+| `CELL_CHANGED` | `conflict`. Lệnh của ô khác gửi tiếp ngay; đọc lại sổ để hiện số của đồng nghiệp, xen giữa hai lệnh |
+| `ROW_MOVED`, `TRIP_NOT_FOUND`, `LEGACY_NOT_FOUND`, `MONTH_LOCKED`, 401, 403 | Theo [mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu) |
 | Mã khác | `refused`, giữ câu của máy chủ |
 | Dòng sổ gốc | Sau `saved`, lệnh kế ở **cùng dòng** chỉ gửi khi đã biết Thành tiền mới (mục 7). Trả lời không có thì đọc lại sổ trước |
 | Hết hàng đợi | Đọc lại sổ đúng một lần, như hiện nay |
@@ -157,3 +162,30 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi chưa có kết quả, vá bằng `model.patchLedger` như hàng đợi cũ. Số chờ hỏi (`ask`) không vào tổng nào.
 
 **Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`.
+
+## 10. Bị từ chối thì dừng tới đâu
+
+ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)). Nguyên tắc: chỉ dừng những gì phụ thuộc vào chỗ hỏng, và không số nào mất.
+
+| Máy chủ hay bản sổ mới cho biết | Dừng | Số đã gõ nằm ở đâu | Đi tiếp bằng cách nào |
+| --- | --- | --- | --- |
+| Đồng nghiệp đã đổi đúng ô này (`CELL_CHANGED`) | Ô đó, gồm các số gõ sau ở cùng ô | Ở chính ô đó, cạnh số hiện tại của đồng nghiệp, ghi "chưa lưu" | Người dùng bấm "Ghi số của tôi", "Giữ số đang có", hoặc gõ số khác |
+| Chuyến đã bị xóa (`TRIP_NOT_FOUND`, `LEGACY_NOT_FOUND`) hay sang tháng khác (`ROW_MOVED`) | Mọi việc chưa gửi của chuyến đó | Khay "Chưa vào ô nào", kèm chỗ cũ: "giá của chuyến …, vừa chuyển sang tháng 1" | Chọn ô rồi bấm số trong khay, Enter. Chuyến chuyển tháng thì chọn lại chính nó cũng được |
+| Tháng đang khóa (`MONTH_LOCKED`) | Mọi số của tháng đó | Tại ô, trong hàng đợi, ghi "chưa lưu, tháng đang khóa" | Bấm Gửi tiếp |
+| Hết phiên hay mất quyền (401, 403) | Cả sổ | Tại ô, trong hàng đợi, ghi "chưa lưu" | Đăng nhập lại, bấm Gửi tiếp |
+| Lý do khác | Riêng số đó | Câu "Chưa lưu …" | Gõ lại hoặc bấm × |
+
+Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy:
+
+1. **Không gì tự gửi lại.** Sau xung đột, chỉ `on.mine(id)` tạo lệnh mới, `id` mới, `saw` là số của đồng nghiệp đang hiện cạnh đó. Máy chủ so lại như mọi lệnh; vừa đổi thêm lần nữa thì lại đứng lại.
+2. `on.mine` chỉ nhận khi màn đã có số của đồng nghiệp (`notice.doc`), và ô không còn số nào khác của mình đang gõ hay đang chờ. Ô có nhiều số bị dừng thì chỉ số gõ sau cùng.
+3. `on.dismiss(id)`: giữ số của đồng nghiệp, cảnh báo hết. Không trả lời muộn, bản sổ mới, hay lệnh của ô khác nào được xóa cảnh báo; gõ lại đúng ô và lưu được thì hết (mục 3).
+4. Số ở ô xung đột **không cộng vào tổng nào**: tổng tính theo số của sổ.
+5. Số về khay vì chuyến bị xóa hay chuyển **không tự bay vào ô** ở lần bấm kế, khác với số gõ lúc đang dừng ở mục 6: lần bấm đó có thể là để làm việc khác.
+6. Lệnh xóa trắng của chuyến bị xóa hay chuyển thì không có số để cất: nêu "Chưa xóa phụ phí của chuyến …", bấm × là hết.
+7. Khóa tháng, mất quyền: lệnh vừa bị từ chối quay lại đúng chỗ của nó trong hàng đợi, cùng `id` và `saw`. `s.chan` giữ phạm vi đang dừng (`tat` hay một tháng). `on.resume(phạm vi)` chỉ do người dùng bấm; tháng vừa mở khóa cũng không tự gửi.
+8. Lệnh từng mất trả lời mà lần hỏi lại gặp mất quyền thì vẫn là `unknown`: lần đầu có thể đã ghi.
+9. Đổi ngày sang một tháng đang khóa: chỉ lệnh đó bị từ chối, không dừng tháng cũ của chuyến.
+10. `on.snapshot` nhận thêm tháng của **mọi dòng trong sổ** (`thang`), không chỉ của tháng đang xem: đổi tháng trên màn không phải là chuyến bị xóa.
+
+Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): hai lõi riêng, một máy chủ giả. Lõi thật chạy đúng các ca đó; PostgreSQL thật có ca hai phiên chồng nhau; trang có ca hai trình duyệt.
