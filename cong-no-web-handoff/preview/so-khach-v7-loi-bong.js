@@ -1,6 +1,6 @@
 /* Chạy bóng lõi nhập liệu (NHAP-LIEU-01 chặng 2): nghe cùng sự kiện như đường cũ, đưa vào lõi (so-khach-v7-loi-nhap.js), so lệnh lõi định
    gửi với lệnh đường cũ gửi thật, chỉ đếm theo loại lệch. Không gửi gì, không đặt con trỏ, không chặn sự kiện, không in hay lưu gì.
-   Mặc định tắt. Bật bằng tham số trang loi-bong=rowInserted:…,conflict:…,arrows:…,secondMove:… (đủ bốn khóa do người gọi chọn). */
+   Mặc định tắt. Bật bằng tham số trang loi-bong=conflict:…,arrows:…,secondMove:… (đủ ba khóa do người gọi chọn). */
 /* global SoKhachV7LoiNhap */
 window.SoKhachV7LoiBong = (() => {
   'use strict';
@@ -10,11 +10,12 @@ window.SoKhachV7LoiBong = (() => {
     const chu = new URLSearchParams(window.location.search).get('loi-bong');
     if (!chu) return tat;
     policy = Object.fromEntries(chu.split(',').map(muc => muc.split(':')));
-    SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy });   // thiếu khóa hay giá trị lạ thì ném
+    SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy, hoi: () => null });   // thiếu khóa hay giá trị lạ thì ném
   } catch { return tat; }
 
-  const dem = { khop: 0, loiThua: 0, cuThua: 0, khongSo: 0, loiBong: 0 };
-  const loiCho = [], cuCho = [], CHO = 20, khoaDaThay = new Set();   // lệnh chưa ghép đôi {o, v}: chỉ trong bộ nhớ, tối đa CHO
+  const dem = { khop: 0, loiThua: 0, cuThua: 0, dungChen: 0, khongSo: 0, loiBong: 0 };
+  // Lệnh chưa ghép đôi {o, v}, và số lõi giữ ở khay vì đã dừng: chỉ trong bộ nhớ, tối đa CHO.
+  const loiCho = [], cuCho = [], khayDung = [], CHO = 20, khoaDaThay = new Set();
   let loi = null, trang = null, daNap = null, loaiPhi = [], quaTab = false, choDan = null;
   const giu = lam => (...args) => { try { lam(...args); } catch { dem.loiBong += 1; } };   // bóng hỏng không được làm hỏng đường nhập thật
 
@@ -25,7 +26,13 @@ window.SoKhachV7LoiBong = (() => {
     phia.push(lenh);
     if (phia.length > CHO) { phia.shift(); dem[thua] += 1; }
   }
-  const ghiCu = (o, v) => ghep(cuCho, loiCho, 'cuThua', { o, v: v === null || v === undefined || v === '' ? null : String(v) });
+  function ghiCu(o, v) {
+    const so = v === null || v === undefined || v === '' ? null : String(v);
+    // Lệch đã biết (NHAP-LIEU-01 (11)): chuyến chen vào lúc đang gõ thì lõi giữ số ở khay còn đường cũ vẫn ghi. Đếm riêng, không tính là khớp.
+    const k = loiCho.some(x => x.o === o && x.v === so) ? -1 : khayDung.indexOf(so);
+    if (k >= 0) { khayDung.splice(k, 1); dem.dungChen += 1; return; }
+    ghep(cuCho, loiCho, 'cuThua', { o, v: so });
+  }
   const ghiLoi = y => { ghep(loiCho, cuCho, 'loiThua', { o: `${y.cell.row.kind}:${y.cell.row.id}|${y.cell.col}`, v: y.value ?? null }); };
 
   const O_SO_GOC = { unit_price_vnd: 'price', event_date: 'date', domestic_vnd: 'fee:domestic' };
@@ -94,7 +101,21 @@ window.SoKhachV7LoiBong = (() => {
       dat(row, 'counted', cur.counted_vnd); phi(row, old.fee_lines);
     }
     const order = new Set([...trang.root.querySelectorAll('tr[data-row]')].map(tr => tr.dataset.row).filter(row => HANG.test(row)));
-    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')));
+    // Dòng còn trong sổ, kể cả tháng đang không hiện: số chờ hỏi ở đó chưa phải bỏ.
+    const conHang = [...(data.trips ?? []).filter(x => !x.deleted).map(x => `trip:${x.id}`),
+      ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => `legacy:${x.id}`)];
+    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')), conHang);
+  }
+
+  // Số nào phải hỏi tại ô: đúng các hàm đường cũ đang dùng (SoKhachV7GiaLa, feeClear, feeAsk). Dòng phí lẻ (đường cũ hỏi mọi giá) là hàm riêng trong
+  // so-khach-v7-gia-cho-ui.js, chưa mở ra ngoài nên ở đó lõi chưa hỏi.
+  function hoi(y) {
+    const { kind, id } = y.cell.row, col = y.cell.col;
+    if (col === 'price') return y.value !== null && SoKhachV7GiaLa.oddAt(trang.snapshot(), kind, id, y.value) ? 'PRICE_ODD' : null;
+    if (!col.startsWith('fee:')) return null;
+    const dich = `${kind}:${id}`, type = col.slice(4), tinhLai = type !== 'domestic' && trang.feeTarget(dich)?.countedDiffers;
+    if (y.value === null) return trang.feeClear(dich, type) ? (tinhLai ? 'COUNTED_CHANGES' : 'FEE_CLEAR') : null;
+    return tinhLai && trang.feeAsk(dich, type, BigInt(y.value)) ? 'COUNTED_CHANGES' : null;
   }
 
   // Chữ trong ô → số chuẩn hóa theo đúng hàm đọc của đường cũ; chưa đọc được thì giữ nguyên chữ.
@@ -109,11 +130,18 @@ window.SoKhachV7LoiBong = (() => {
     } catch { return chu; }
   }
 
-  // Lõi đưa lệnh ra thì ghi nhận rồi coi như đã lưu. Không giữ kết quả, câu báo hay chữ gõ của lõi.
+  // Lõi đưa lệnh ra thì ghi nhận rồi coi như đã lưu. Không giữ kết quả hay câu báo của lõi.
   function rut() {
     for (let y = loi.pump(); y; y = loi.pump()) { ghiLoi(y); loi.on.reply(y.id, { ok: true, version: loi.s.so.version }); }
-    loi.s.results.clear(); loi.s.saved.clear(); loi.s.notices = []; loi.s.loose = '';
+    // Lấy số ra khỏi khay của lõi ngay: đường cũ đã tự ghi số đó, lần bấm chọn ô sau không được đặt nó thêm lần nữa.
+    for (const cau of [...loi.s.notices]) {
+      if (cau.kind === 'chua-vao-o' && loi.s.cho) { khayDung.push(cau.value); if (khayDung.length > CHO) khayDung.shift(); }
+      loi.on.dismiss(cau);
+    }
+    loi.s.results.clear(); loi.s.saved.clear();
   }
+  // Đang dừng mà số gõ dở chưa thành mục ở khay: cho vào khay trước, kẻo cú bấm chọn ô đặt nó vào ô mới.
+  function chotKhay() { if (loi.s.cho && loi.s.loose) { loi.on.click(null); rut(); } }
 
   function phim(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -124,18 +152,28 @@ window.SoKhachV7LoiBong = (() => {
     else if (e.key === 'ArrowDown') loi.on.down();
     else if (e.key === 'ArrowUp') loi.on.up();
     else if (e.key === 'Escape') loi.on.esc();
+    // Delete ở ô đang có số chờ là bỏ số đó.
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && e.target.matches('.price-held, .fee-held')) loi.on.answer(false);
   }
   function chu(e) {
     const o = oCua(e.target);
     if (o && dangGo(e.target)) loi.on.input(chuanHoa(o.col, e.target.value));
   }
   function bam(e) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.target.closest?.('.price-ask')) return;   // bấm trong câu hỏi không phải chọn ô
     const o = oCua(e.target), mo = loi.s.draft?.addr;
     if (o && mo && o.row === mo.row && o.col === mo.col) return;   // bấm lại trong chính ô đang gõ
+    chotKhay();
     loi.on.click(o);
   }
-  function toi(e) { if (quaTab) { quaTab = false; loi.on.click(oCua(e.target)); } }
+  function toi(e) { if (quaTab) { quaTab = false; chotKhay(); loi.on.click(oCua(e.target)); } }
+  // Nút của câu hỏi cạnh ô. Nút bên trái ở ô giá là "Sửa lại" (số vẫn chờ), ở ô phí là bỏ.
+  function traLoi(e) {
+    const nut = e.target.closest?.('.price-ask button');
+    if (!nut) return;
+    if (nut.matches('.price-yes')) loi.on.answer(true);
+    else if (loi.s.active?.col !== 'price') loi.on.answer(false);
+  }
   function dan(e) {
     const o = oCua(e.target);
     if (!o || dangGo(e.target)) return;
@@ -152,15 +190,16 @@ window.SoKhachV7LoiBong = (() => {
   function gan(nguon) {
     if (loi) return;
     trang = nguon;
-    loi = SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy });
+    loi = SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy, hoi });
     // Pha capture ở window: chạy trước đường cũ, lúc ô và con trỏ chưa bị đổi.
-    for (const [loai, lam] of [['keydown', phim], ['input', chu], ['pointerdown', bam], ['focusin', toi], ['paste', dan], ['click', ghiDan]]) {
+    for (const [loai, lam] of [['keydown', phim], ['input', chu], ['pointerdown', bam], ['focusin', toi], ['paste', dan], ['click', ghiDan], ['click', traLoi]]) {
       window.addEventListener(loai, giu(e => { dongBo(); lam(e); rut(); }), true);
     }
   }
   const veLai = types => { if (loi) { loaiPhi = types ?? []; dongBo(true); } };
 
-  /** Chỉ số đếm: khớp; cùng ô khác số; cùng số khác ô; lệnh chỉ lõi hay chỉ đường cũ có; lệnh không so được; lỗi của chính bóng. */
+  /** Chỉ số đếm: khớp; cùng ô khác số; cùng số khác ô; lệnh chỉ lõi hay chỉ đường cũ có; lõi dừng vì chuyến chen mà đường cũ vẫn ghi; lệnh không so
+   * được; lỗi của chính bóng. */
   function tong() {
     const loiCon = [...loiCho], cuCon = [...cuCho], ra = { ...dem, saiSo: 0, saiO: 0 };
     for (const [loai, giong] of [['saiSo', (a, b) => a.o === b.o], ['saiO', (a, b) => a.v === b.v]]) {
