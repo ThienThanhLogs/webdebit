@@ -137,7 +137,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 16 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 25 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 29 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 

@@ -7,7 +7,7 @@
 Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không vá từng thẻ. Thiết kế, bất biến, các chặng ở [spec](../../specs/kiem-nhap-lieu.md).
 
 1. **Một lõi nhập liệu thuần** giữ con trỏ, số đang gõ, hàng đợi và kết quả từng số; thay dần từng cột sau công tắc. **Máy chủ so "số đã thấy"** của đúng ô đó trước khi ghi.
-2. **Làm theo bảy chặng, giao từng chặng một.** Đã giao chặng 0 (29/12/2026: bộ kiểm và tài liệu, không sửa mã sản phẩm) và chặng 1 (30/12/2026, điểm 7). Chặng 2 tới 6 chưa giao.
+2. **Làm theo bảy chặng, giao từng chặng một.** Đã giao chặng 0 (29/12/2026: bộ kiểm và tài liệu, không sửa mã sản phẩm) và chặng 1 (30/12/2026, điểm 7). Chặng 2 tới 6 giao ngày 1/1/2027 (điểm 10).
 3. **Lỗi đã biết có baseline rõ.** Lỗi mới làm đỏ; lỗi cũ hết thì cũng đỏ tới khi có người ghi nhận. Không bỏ phép kiểm hay bỏ qua ca để lấy xanh.
 4. **Bộ nhanh chạy mỗi PR, bộ sâu chạy đêm.**
 5. **PR chạy tình huống và seed cố định; seed mới chỉ ở lượt đêm và chạy tay, báo riêng** (30/12/2026). Lỗi mới ở lượt đêm vẫn đỏ. Ca phát lại không ổn định thì ghi chưa thể baseline.

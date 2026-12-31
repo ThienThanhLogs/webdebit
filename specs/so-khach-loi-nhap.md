@@ -41,7 +41,7 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 | `dropped` | có | Chưa gửi và sẽ không gửi, kèm lý do |
 | `unknown` | không | Mất trả lời. Chỉ gửi lại cùng `id` |
 
-Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm ×.
+Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó; khoản cộng thêm (`add`) không gỡ câu nào.
 
 ## 4. Máy chủ
 
@@ -61,7 +61,7 @@ Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ g�
 
 | Lớp | File | Được làm | Cấm |
 | --- | --- | --- | --- |
-| Lõi | `so-khach-v7-loi-nhap.js` | Nhận sự kiện, trả tác dụng (`focus`, `send`, `notice`, `ask`) | `document`, `window`, `fetch`, `Date`, `Math.random`, hẹn giờ |
+| Lõi | `so-khach-v7-loi-nhap.js` | Nhận sự kiện, trả trạng thái và lệnh cần gửi: `s.active` là chỗ đặt con trỏ, `s.notices` là câu báo, `pump()` là lệnh kế | `document`, `window`, `fetch`, `Date`, `Math.random`, hẹn giờ |
 | DOM | `so-khach-v7-loi-dom.js` | Đổi phím và chuột thành sự kiện; thực thi `focus` | Gửi lệnh, tự chọn ô kế |
 | Gửi lệnh | `so-khach-v7-loi-gui.js` | Đổi ý định thành thân lệnh, gửi, đổi trả lời thành kết quả | Đụng DOM, sửa `saw` |
 | Chạy bóng | `so-khach-v7-loi-bong.js` | Đưa cùng sự kiện vào lõi, đếm chỗ lệch với đường cũ | Gửi lệnh, đặt con trỏ, ghi giá hay tên khách ra log |
@@ -79,18 +79,43 @@ Lõi có cùng hình dạng với `taoLoi` của `scripts/kiem-nhap-lieu/mo-hinh
 | Lệnh ghi | Một lệnh, đúng chuyến 13 | Không gửi lệnh nào |
 | Con trỏ | Ở lại ô 13 | Không ở ô nào, tới khi nhân viên bấm chọn ô |
 
-Cách xét do Claude đặt:
+Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh.js`](../scripts/kiem-nhap-lieu/mo-hinh.js), [`thu-mo-hinh.js`](../scripts/kiem-nhap-lieu/thu-mo-hinh.js)):
 
-1. Ô đích **chắc chắn** khi hàng đứng ngay sau hàng vừa xong vẫn là đúng hàng như lúc bắt đầu gõ hàng đó. Thêm, xóa, đổi chỗ ở nơi khác trong sổ thì không dừng.
+1. **Mốc là thứ tự chuyến lúc nhân viên tự chọn ô**, tức thứ tự họ đang chép từ giấy. Hàng kế chắc chắn khi hàng kế trên màn vẫn là hàng kế ở mốc. Thêm, xóa, đổi chỗ ở
+   nơi khác thì không dừng cho tới khi con trỏ đi tới chỗ đó. Không lấy mốc ở chữ số đầu của hàng vừa gõ: chuyến chen vào giữa 13 và 14 trong lúc con trỏ chờ ở 13 thì
+   mốc đã gồm chuyến mới, và giá của 14 rơi vào nó.
 2. Vẽ lại bảng hay máy chủ trả lời mà thứ tự không đổi thì không bao giờ dừng.
-3. Ô do người dùng tự bấm chọn luôn là chắc chắn: họ vừa chỉ đúng ô đó.
-4. Đang gõ dở mà chính chuyến đó bị xóa khỏi sổ thì số vào khay, không gửi, không sang ô khác.
-5. Khay giữ từng số riêng, theo thứ tự gõ: Enter là hết một số. Số trong khay không tự mất; chỉ rời khay khi vào ô hoặc người dùng bấm ×.
-6. Bấm chọn một ô thì số đầu khay vào ô đó như vừa gõ xong, `saw` chụp lúc bấm chọn. Enter mới gửi. Các số còn lại ở lại khay.
+3. Ô nhân viên tự bấm chọn, hoặc đã gõ chữ số đầu, luôn là chắc chắn. Ô máy đưa tới mà chưa gõ gì thì dừng khi hàng ngay trên nó không còn là hàng vừa xong.
+4. Chuyến đang gõ bị xóa khỏi sổ: cả số đang gõ chuyển sang khay và gõ tiếp ở đó, không cắt đôi. Số vừa đặt từ khay cũng về khay.
+5. Khay giữ từng số riêng, theo thứ tự gõ; Enter là hết một số. Số chỉ rời khay khi vào ô hoặc người dùng bấm ×.
+6. Lần bấm chọn ô ngay sau khi dừng đặt số đầu tiên của lượt dừng đó vào ô, `saw` chụp lúc bấm. **Chưa Enter thì chưa phải lệnh ghi**: bấm sang ô khác thì số đi theo,
+   Esc thì số về khay, gõ thẳng thì số mới thế chỗ và số cũ về khay (không nối vào nhau).
+7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
+8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
+9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
 
-Hai ca bắt buộc, chạy ở mô hình và trên trang: chuyến chen vào **trước** chữ số đầu (0 lệnh ghi, số nằm trong khay, chọn ô rồi Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mỗi ca lặp lại với xóa và đổi thứ tự.
+Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
+Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
 
-## 7. Chỗ chờ người dùng chọn
+## 7. Số chờ hỏi tại ô
+
+Hành vi đã chốt từ trước, lõi mới phải giữ nguyên: đơn giá lạ ([`GIA-DON-VI-01`](../docs/decisions/gia-don-vi-01.md), sửa đổi 26/12/2026), phí xóa trắng rồi rời ô và phí làm Thành tiền dòng sổ gốc
+tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số đứng chờ trong ô, **chưa phải lệnh**, con trỏ đi tiếp.
+
+1. Lõi nhận hàm thuần `hoi(intent)` từ người gọi, trả `null` (gửi luôn) hoặc mã lý do (`PRICE_ODD`, `FEE_CLEAR`, `COUNTED_CHANGES`). Lõi không tự biết giá nào là lạ. Thiếu hàm thì ném lỗi.
+2. Có lý do thì lệnh vào hàng đợi ở trạng thái `ask`: `pump` bỏ qua nó, không ô nào và lệnh nào đứng đợi nó, ô vẫn hiện số đó.
+3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
+4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
+5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6.
+6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa cũng vậy, mã `ROW_GONE`.
+7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
+
+Hỏi chuyển tháng khi đổi ngày khác ba loại trên: câu hỏi mở ngay tại ô và con trỏ đứng lại. Làm ở chặng 4.
+
+**Dòng sổ gốc, hai lệnh liền nhau của cùng người.** Lệnh trước lưu xong thì Thành tiền đổi, nên `saw.counted` của lệnh sau thành cũ dù không ai khác sửa. Trả lời `saved` kèm `cells`: các ô đổi vì chính
+lệnh đó (gồm `counted`). Lệnh còn chờ ở cùng dòng có `saw.counted` đúng bằng số ngay trước lệnh đó thì dời sang số mới; khác thì để nguyên cho máy chủ từ chối.
+
+## 8. Chỗ chờ người dùng chọn
 
 Lõi nhận `policy` bắt buộc, không có mặc định; thiếu thì ném lỗi. Bộ kiểm chạy đủ các giá trị. Nhờ vậy viết được lõi mà không đoán thay người dùng.
 
