@@ -68,13 +68,34 @@ Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ g�
 
 Lõi có cùng hình dạng với `taoLoi` của `scripts/kiem-nhap-lieu/mo-hinh.js` để chạy qua `chayChuoi(hat, sai, dai, tao)`.
 
-## 6. Chỗ chờ người dùng chọn
+## 6. Chuyến thêm, xóa, đổi thứ tự lúc đang gõ
+
+ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)). Hai trường hợp khác nhau ở một điểm: **đã gõ chữ số đầu vào một ô có mã chưa**.
+
+| | Đã bắt đầu gõ ở một ô | Chưa gõ, con trỏ do máy đưa tới |
+| --- | --- | --- |
+| Ví dụ | Đang gõ dở giá chuyến 13 thì chuyến mới chen lên trên 13 | Vừa Enter ở chuyến 12, chuyến mới chen vào giữa 12 và 13, rồi mới gõ |
+| Số đang gõ | Bám đúng ô chuyến 13, đủ chữ số | Vào khay "Chưa vào ô nào" |
+| Lệnh ghi | Một lệnh, đúng chuyến 13 | Không gửi lệnh nào |
+| Con trỏ | Ở lại ô 13 | Không ở ô nào, tới khi nhân viên bấm chọn ô |
+
+Cách xét do Claude đặt:
+
+1. Ô đích **chắc chắn** khi hàng đứng ngay sau hàng vừa xong vẫn là đúng hàng như lúc bắt đầu gõ hàng đó. Thêm, xóa, đổi chỗ ở nơi khác trong sổ thì không dừng.
+2. Vẽ lại bảng hay máy chủ trả lời mà thứ tự không đổi thì không bao giờ dừng.
+3. Ô do người dùng tự bấm chọn luôn là chắc chắn: họ vừa chỉ đúng ô đó.
+4. Đang gõ dở mà chính chuyến đó bị xóa khỏi sổ thì số vào khay, không gửi, không sang ô khác.
+5. Khay giữ từng số riêng, theo thứ tự gõ: Enter là hết một số. Số trong khay không tự mất; chỉ rời khay khi vào ô hoặc người dùng bấm ×.
+6. Bấm chọn một ô thì số đầu khay vào ô đó như vừa gõ xong, `saw` chụp lúc bấm chọn. Enter mới gửi. Các số còn lại ở lại khay.
+
+Hai ca bắt buộc, chạy ở mô hình và trên trang: chuyến chen vào **trước** chữ số đầu (0 lệnh ghi, số nằm trong khay, chọn ô rồi Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mỗi ca lặp lại với xóa và đổi thứ tự.
+
+## 7. Chỗ chờ người dùng chọn
 
 Lõi nhận `policy` bắt buộc, không có mặc định; thiếu thì ném lỗi. Bộ kiểm chạy đủ các giá trị. Nhờ vậy viết được lõi mà không đoán thay người dùng.
 
 | `policy` | Giá trị | Câu còn mở |
 | --- | --- | --- |
-| `rowInserted` | `stop`, `follow` | Chuyến mới chen vào lúc đang gõ thì dừng hay đi tiếp |
 | `conflict` | `cell`, `queue` | I7: một ô xung đột thì các ô khác có đi tiếp không |
 | `arrows` | `ignore`, `commit` | ↑↓ lúc đang gõ dở |
 | `secondMove` | `hold`, `replace` | Đổi ngày lần hai khi lần đầu chưa xong |

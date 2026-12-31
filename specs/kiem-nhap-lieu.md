@@ -244,7 +244,7 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 
 ## 10. CÒN MỞ, chờ người dùng chọn
 
-1. Chuyến mới chen vào giữa lúc gõ: dừng và nêu ra (khuyên chọn), hay cứ gõ theo thứ tự trên màn. Cần trước chặng 3.
+1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Chưa có mã.
 2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
 3. Một ô xung đột thì các ô khác vẫn ghi (I7, khuyên chọn), hay dừng hết như `HANG-DOI-GIU-SO-01` (4). Cần trước chặng 5.
 

@@ -24,6 +24,10 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
     song song sau khi chốt [giao thức](../../specs/so-khach-loi-nhap.md). Lỗi còn lại của chặng 1 được sửa thẳng ở lõi mới nếu có ca canh. Trước đó chưa ai duyệt việc này:
     điểm 2 và điểm 7 đúng ở thời điểm ghi.
 
+11. **Chuyến thêm, xóa, đổi thứ tự làm ô kế không còn chắc chắn thì dừng** (1/1/2027). Không tự đưa con trỏ đi, giữ nguyên số vừa gõ ở trạng thái "Chưa vào ô nào",
+    không gửi lệnh ghi; nhân viên chọn đúng ô rồi đi tiếp, không gõ lại. Số **đã bắt đầu gõ** ở một ô có mã thì bám đúng ô đó, không dừng chỉ vì bảng vẽ lại hay máy
+    chủ trả lời. Cách xét từng trường hợp ở [giao thức, mục 6](../../specs/so-khach-loi-nhap.md#6-chuyến-thêm-xóa-đổi-thứ-tự-lúc-đang-gõ). Chưa có mã.
+
 ## Ngày / nguồn
 
 29/12/2026, người dùng, chat: "Mình duyệt hướng kiến trúc và cho phép triển khai chặng 0." và "Chưa tự merge, deploy hoặc triển khai chặng tiếp theo." Hướng do Claude đề xuất sau điều tra cùng ngày; người dùng đặt mục tiêu "loại bỏ cả một lớp lỗi nhập liệu trong tương lai, không chỉ làm xanh 19 thẻ lỗi hiện tại".
@@ -42,10 +46,13 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 Điểm 10: 1/1/2027, người dùng, bản giao việc bằng văn bản: "Tôi đồng ý thay mốc chờ cứng 12/01 và điều kiện đợi đủ số đêm bằng các cổng bằng chứng trong kế hoạch. Cho
 backend chuẩn bị song song UI sau khi thống nhất contract; review chạy song song CI trên frozen SHA." Không gồm quyền ghi dữ liệu thật; merge và deploy theo quyền hiện hành.
 
+Điểm 11: 1/1/2027, người dùng, chat: "Chọn A. Khi thêm/xóa/đổi thứ tự chuyến khiến ô đích tiếp theo không còn chắc chắn, dừng điều hướng tự động, giữ nguyên số vừa gõ ở
+trạng thái “Chưa vào ô nào”, không gửi lệnh ghi." và "Số đã bắt đầu gõ ở ô có ID xác định phải tiếp tục bám đúng ô đó".
+
 ## Hiệu lực và giới hạn
 
 - Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
 - Đợt con trỏ: v416 đã merge, đã triển khai 31/12/2026 (PR 1236); v458 đã merge, đã triển khai 31/12/2026 (PR 1237, bản `5b921e30`). Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
 - Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
-- CÒN MỞ: câu 1 và 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
+- CÒN MỞ: câu 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.
