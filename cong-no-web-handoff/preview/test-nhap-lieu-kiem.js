@@ -16,6 +16,7 @@ const { chayNhanh, HAT_XANH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"))
 const { LOI_CAI, taoLoi } = require(path.join(BO, "mo-hinh.js"));
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
+const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -59,8 +60,97 @@ test("mô hình lõi: lõi sai mà tự nhất quán vẫn bị bắt, đúng b�
   }
 });
 
+// Hai trường hợp người dùng bắt phải phân biệt (NHAP-LIEU-01 (11)). "đúng": chuyến ghi trên giấy cho số 2.500.000.
+for (const [doi, moi] of Object.entries(doiChuyen.DOI)) {
+  const DUNG = doi === "xoa" ? "14" : "13";
+  test(`đổi chuyến (${doi}) TRƯỚC chữ số đầu: dừng, không ghi, chọn ô rồi đi tiếp không gõ lại`, () => {
+    const p = doiChuyen.phien(taoLoi, "gia");
+    p.so(moi);
+    p.go("2500000");
+    p.on.enter();
+    p.gui();
+    assert.equal(p.tro, null);
+    assert.deepEqual(p.khay, ["2500000"]);
+    assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia"], "chưa chọn ô mà đã ghi thêm");
+    p.on.click({ row: DUNG, col: "gia" });
+    p.gui();
+    assert.deepEqual(p.dangGo, { o: `${DUNG}|gia`, so: "2500000" });
+    assert.equal(p.ghi.length, 1, "bấm chọn ô chưa phải là ghi");
+    p.on.enter();
+    p.gui();
+    assert.deepEqual(p.ghi.slice(1), [{ o: `${DUNG}|gia`, so: "2500000", thay: null }]);
+    assert.deepEqual(p.khay, []);
+  });
+  test(`đổi chuyến (${doi}) SAU chữ số đầu: số ${doi === "xoa" ? "đi nguyên vẹn sang khay vì chuyến không còn" : "bám đúng chuyến 13"}`, () => {
+    const p = doiChuyen.phien(taoLoi, "gia");
+    p.go("25");
+    p.so(moi);
+    p.go("00000");
+    p.on.enter();
+    p.gui();
+    assert.deepEqual(p.ghi.slice(1), doi === "xoa" ? [] : [{ o: "13|gia", so: "2500000", thay: null }]);
+    assert.deepEqual(p.khay, doi === "xoa" ? ["2500000"] : []);
+    assert.equal(p.tro, doi === "them" ? "14|gia" : null, "thêm phía trên thì 14 vẫn đứng ngay sau 13; hai trường hợp kia thì không");
+  });
+}
+
+test("đổi chuyến: vẽ lại, máy chủ trả lời, chuyến chen ở chỗ khác đều không làm dừng", () => {
+  const p = doiChuyen.phien(taoLoi, "gia");
+  p.so();
+  p.so(["98", ...doiChuyen.THU_TU, "99"]);
+  assert.equal(p.tro, "13|gia");
+  p.go("25");
+  p.so();
+  p.go("00000");
+  assert.deepEqual(p.dangGo, { o: "13|gia", so: "2500000" });
+  p.on.enter();
+  p.gui();
+  p.so();
+  assert.equal(p.tro, "14|gia");
+  assert.deepEqual(p.ghi.map((x) => x.o), ["12|gia", "13|gia"]);
+});
+
+test("đổi chuyến: chen vào sau ô con trỏ đang chờ thì dừng khi tới chỗ đó, không dừng sớm", () => {
+  const p = doiChuyen.phien(taoLoi, "gia");
+  p.so(["11", "12", "13", "99", "14", "15"]); // con trỏ đang chờ ở 13; giá của 14 không được vào 99
+  assert.equal(p.tro, "13|gia");
+  p.go("2500000");
+  p.on.enter();
+  assert.equal(p.tro, null);
+  p.go("3100000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.ghi.map((x) => `${x.o}=${x.so}`), ["12|gia=1800000", "13|gia=2500000"]);
+  assert.deepEqual(p.khay, ["3100000"]);
+});
+
+test("đổi chuyến: bấm nhầm ô thì số đi theo, Esc thì về khay, gõ thẳng thì không nối vào số cũ", () => {
+  const p = doiChuyen.phien(taoLoi, "gia");
+  p.so(doiChuyen.DOI.them);
+  for (const so of ["2500000", "3100000"]) { p.go(so); p.on.enter(); }
+  p.on.click({ row: "99", col: "gia" });
+  p.on.click({ row: "13", col: "gia" });
+  p.gui();
+  assert.equal(p.ghi.length, 1, "bấm sang ô khác mà số ở ô bấm nhầm đã bị ghi");
+  assert.deepEqual(p.dangGo, { o: "13|gia", so: "2500000" });
+  p.on.esc();
+  assert.deepEqual([...p.khay].sort(), ["2500000", "3100000"]);
+  p.on.click({ row: "15", col: "gia" });
+  assert.equal(p.dangGo, null, "đã Esc thì lần bấm sau không tự đặt số vào ô");
+  p.on.click({ row: "13", col: "gia" });
+  p.on.pick("2500000");
+  p.go("700000");
+  p.on.enter();
+  assert.equal(p.tro, "14|gia");
+  p.on.pick("3100000");
+  p.on.enter();
+  p.gui();
+  assert.deepEqual(p.ghi.slice(1).map((x) => `${x.o}=${x.so}`), ["13|gia=700000", "14|gia=3100000"]);
+  assert.deepEqual(p.khay, ["2500000"]);
+});
+
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
-  for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
+  for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js", "doi-chuyen.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
   assert.doesNotMatch(fs.readFileSync(path.join(BO, "thu-mo-hinh.js"), "utf8"), /require\((?!"\.\/(mo-hinh|chuoi)\.js"\))/);
 });
 

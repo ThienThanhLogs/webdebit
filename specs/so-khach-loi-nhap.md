@@ -79,16 +79,23 @@ Lõi có cùng hình dạng với `taoLoi` của `scripts/kiem-nhap-lieu/mo-hinh
 | Lệnh ghi | Một lệnh, đúng chuyến 13 | Không gửi lệnh nào |
 | Con trỏ | Ở lại ô 13 | Không ở ô nào, tới khi nhân viên bấm chọn ô |
 
-Cách xét do Claude đặt:
+Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh.js`](../scripts/kiem-nhap-lieu/mo-hinh.js), [`thu-mo-hinh.js`](../scripts/kiem-nhap-lieu/thu-mo-hinh.js)):
 
-1. Ô đích **chắc chắn** khi hàng đứng ngay sau hàng vừa xong vẫn là đúng hàng như lúc bắt đầu gõ hàng đó. Thêm, xóa, đổi chỗ ở nơi khác trong sổ thì không dừng.
+1. **Mốc là thứ tự chuyến lúc nhân viên tự chọn ô**, tức thứ tự họ đang chép từ giấy. Hàng kế chắc chắn khi hàng kế trên màn vẫn là hàng kế ở mốc. Thêm, xóa, đổi chỗ ở
+   nơi khác thì không dừng cho tới khi con trỏ đi tới chỗ đó. Không lấy mốc ở chữ số đầu của hàng vừa gõ: chuyến chen vào giữa 13 và 14 trong lúc con trỏ chờ ở 13 thì
+   mốc đã gồm chuyến mới, và giá của 14 rơi vào nó.
 2. Vẽ lại bảng hay máy chủ trả lời mà thứ tự không đổi thì không bao giờ dừng.
-3. Ô do người dùng tự bấm chọn luôn là chắc chắn: họ vừa chỉ đúng ô đó.
-4. Đang gõ dở mà chính chuyến đó bị xóa khỏi sổ thì số vào khay, không gửi, không sang ô khác.
-5. Khay giữ từng số riêng, theo thứ tự gõ: Enter là hết một số. Số trong khay không tự mất; chỉ rời khay khi vào ô hoặc người dùng bấm ×.
-6. Bấm chọn một ô thì số đầu khay vào ô đó như vừa gõ xong, `saw` chụp lúc bấm chọn. Enter mới gửi. Các số còn lại ở lại khay.
+3. Ô nhân viên tự bấm chọn, hoặc đã gõ chữ số đầu, luôn là chắc chắn. Ô máy đưa tới mà chưa gõ gì thì dừng khi hàng ngay trên nó không còn là hàng vừa xong.
+4. Chuyến đang gõ bị xóa khỏi sổ: cả số đang gõ chuyển sang khay và gõ tiếp ở đó, không cắt đôi. Số vừa đặt từ khay cũng về khay.
+5. Khay giữ từng số riêng, theo thứ tự gõ; Enter là hết một số. Số chỉ rời khay khi vào ô hoặc người dùng bấm ×.
+6. Lần bấm chọn ô ngay sau khi dừng đặt số đầu tiên của lượt dừng đó vào ô, `saw` chụp lúc bấm. **Chưa Enter thì chưa phải lệnh ghi**: bấm sang ô khác thì số đi theo,
+   Esc thì số về khay, gõ thẳng thì số mới thế chỗ và số cũ về khay (không nối vào nhau).
+7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
+8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
+9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
 
-Hai ca bắt buộc, chạy ở mô hình và trên trang: chuyến chen vào **trước** chữ số đầu (0 lệnh ghi, số nằm trong khay, chọn ô rồi Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mỗi ca lặp lại với xóa và đổi thứ tự.
+Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
+Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
 
 ## 7. Chỗ chờ người dùng chọn
 
