@@ -7327,11 +7327,12 @@ globalThis.SoKhachV7AskPrice = (() => {
     if (!deaf(cell)) return;
     const spot = placeOf(cell), at = spot?.row === null ? { ...spot, ...halt } : spot, value = typing?.value ?? '';
     if (!at) return;
+    const way = event.key === 'Enter' ? 'enter' : value && arrowOf(event);   // đang gõ dở thì ↓ ↑ cũng khép số lại, không thì số sau dính vào
     if (/^[0-9]$/.test(event.key)) typing = { ...at, value: value + event.key };
     else if (event.key === '-' && !value && at.col !== 'price') typing = { ...at, value: '-' };
     else if (event.key === 'Backspace' && value) typing = value.length > 1 ? { ...at, value: value.slice(0, -1) } : null;
     else if (event.key === 'Escape' && value) typing = null;
-    else if (event.key === 'Enter') { done(); enterFrom(cell); }
+    else if (way) { done(); leaveFrom(cell, way); }
     else if (event.key === 'Tab' && at.row === null) {   // ô dừng: đi khỏi đây thì số gõ tiếp mất hay vào một nút. ⇧Tab chỉ tới nút đếm
       done();
       if (event.shiftKey) card()?.querySelector('.odd-count')?.focus();

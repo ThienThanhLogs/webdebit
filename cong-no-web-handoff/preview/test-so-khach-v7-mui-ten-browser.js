@@ -244,3 +244,76 @@ for (const [name, keys] of Object.entries(SAME)) for (const todo of [false, true
     assert.deepEqual(seen.ArrowDown, seen.Enter);
   });
 }
+
+/* Chỗ sổ không nhận được số: ô dừng, ô của chuyến chờ kiểm. Số gõ ở đó chỉ được nêu ở dòng tổng; ↓ ↑ cũng phải khép số lại, không thì hai số dính thành
+   một số người nhập chưa từng gõ. '⏎' là phím đang so. */
+const doubtful = (...ids) => world => { full(world); for (const id of ids) Object.assign(world.trips.find(row => row.id === id), { status: 'pending_review' }); };
+const doubtfulPrice = (...ids) => world => { unpriced(world); for (const id of ids) Object.assign(world.trips.find(row => row.id === id), { status: 'pending_review' }); };
+const DEAF = {
+  'gõ dư sau chuyến cuối': [page => priceOf(page, 'trip-14'), ['72000000', '⏎', '73000000', '⏎', '74000000', '⏎'], unpriced,
+    { at: 'ô dừng', foot: 'Hết chuyến · chưa ghi 73.000.000, 74.000.000', sent: [['trip-14', '72000000']] }],
+  'gõ dư sau dòng sổ gốc cuối': [page => priceOf(page, 'legacy-34'), ['72000000', '⏎', '73000000', '⏎', '74000000', '⏎'], oldRows(null),
+    { at: 'ô dừng', foot: 'Hết chuyến · chưa ghi 73.000.000, 74.000.000', sent: [['legacy-34', '72000000']] }],
+  'ô giá của chuyến chờ kiểm, tự bấm vào': [page => priceOf(page, 'trip-13'), ['73000000', '⏎', '74000000', '⏎'], doubtfulPrice(13),
+    { at: 'ô dừng', foot: 'Chưa ghi 73.000.000 (dòng 3)', sent: [['trip-14', '74000000']] }],
+  'ô giá của chuyến chờ kiểm ở cuối bảng': [page => priceOf(page, 'trip-14'), ['73000000', '⏎', '74000000', '⏎'], doubtfulPrice(14),
+    { at: 'ô dừng', foot: 'Hết chuyến · chưa ghi 73.000.000 (dòng 4), 74.000.000', sent: [] }],
+  'hai ô phụ phí chờ kiểm liền nhau, một số âm': [page => feeOf(page, 'trip-12'), ['300000', '⏎', '-', '200000', '⏎', '400000', '⏎'], doubtful(12, 13),
+    { at: 'ô dừng', foot: 'Chưa ghi 300.000 (dòng 2), −200.000 (dòng 3), 400.000', sent: [] }],
+  'ô phụ phí chờ kiểm ở cuối bảng, số âm': [page => feeOf(page, 'trip-14'), ['-', '300000', '⏎', '200000', '⏎'], doubtful(14),
+    { at: 'không ô nào', foot: 'Chưa ghi −300.000 (dòng 4)', sent: [] }],
+  'ô phụ phí chờ kiểm, mới gõ dấu trừ': [page => feeOf(page, 'trip-12'), ['-', '⏎', '400000', '⏎'], doubtful(12),
+    { at: 'trip-14 phí 1', foot: '', sent: [['trip-13', '400000']] }],
+};
+for (const [name, [start, keys, setup, want]] of Object.entries(DEAF)) {
+  test(`chỗ sổ không nhận số, ↓ khép số như Enter: ${name}`, async () => {
+    for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
+      await start(page).click();
+      if (await page.locator('.trip-list td input').count()) await type(page, 'Escape');
+      for (const step of keys) await type(page, step === '⏎' ? key : step);
+      await settled(page);
+      assert.deepEqual({ at: await at(page), foot: await foot(page), sent: sent(world) }, want, key);
+    }, setup);
+  });
+}
+
+test('chỗ sổ không nhận số, đang gõ mà ↑: số được khép lại rồi con trỏ đi như ↑ vẫn đi; ở hàng đầu và ô dừng thì đứng yên, số sau không dính vào', async () => {
+  const cases = [
+    ['ô giá hàng đầu', page => priceOf(page, 'trip-11'), ['72000000', 'ArrowUp', '73000000', 'ArrowUp'], doubtfulPrice(11), ['trip-11 giá', 'Chưa ghi 72.000.000 (dòng 1), 73.000.000 (dòng 1)', []]],
+    ['ô phụ phí hàng đầu', page => feeOf(page, 'trip-11'), ['-', '300000', 'ArrowUp', '200000', 'ArrowUp'], doubtful(11), ['trip-11 phí 1', 'Chưa ghi −300.000 (dòng 1), 200.000 (dòng 1)', []]],
+    ['ô giá giữa bảng', page => priceOf(page, 'trip-13'), ['73000000', 'ArrowUp', '72000000', 'ArrowUp'], doubtfulPrice(13), ['trip-11 giá', 'Chưa ghi 73.000.000 (dòng 3)', [['trip-12', '72000000']]]],
+    ['ô dừng', page => priceOf(page, 'trip-14'), ['72000000', 'Enter', '73000000', 'ArrowUp', '74000000', 'ArrowUp'], unpriced, ['ô dừng', 'Hết chuyến · chưa ghi 73.000.000, 74.000.000', [['trip-14', '72000000']]]],
+  ];
+  for (const [name, start, keys, setup, want] of cases) await withPage(async ({ page, world }) => {
+    await start(page).focus();
+    await type(page, ...keys);
+    await settled(page);
+    assert.deepEqual([await at(page), await foot(page), sent(world)], want, name);
+  }, setup);
+});
+
+test('chỗ sổ không nhận số: chưa gõ gì thì ↓ ↑ như trước; giữ phím ↓ chỉ khép một lần; Shift kèm mũi tên và lúc bộ gõ đang ghép chữ thì chưa khép số', async () => {
+  await withPage(async ({ page }) => {
+    await priceOf(page, 'trip-13').focus();
+    await type(page, 'ArrowDown');
+    assert.equal(await at(page), 'trip-14 giá');
+    await type(page, 'ArrowUp', 'ArrowUp');
+    assert.equal(await at(page), 'trip-12 giá');
+  }, doubtfulPrice(13));
+  await withPage(async ({ page, world }) => {
+    await priceOf(page, 'trip-14').focus();
+    await type(page, 'Enter', 'Escape', 'ArrowDown');
+    assert.equal(await at(page), 'trip-14 giá', '↓ ở chuyến cuối, ô đã đóng');
+    await type(page, '72000000', 'Enter', 'ArrowDown');
+    assert.deepEqual([await at(page), await foot(page)], ['ô dừng', '']);
+    await type(page, 'ArrowUp');
+    assert.equal(await at(page), 'trip-14 giá');
+    await type(page, 'Enter', 'Enter', '7', 'Shift+ArrowDown', 'Shift+ArrowUp');
+    await page.evaluate(() => { for (const key of ['ArrowDown', 'ArrowUp']) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, isComposing: true })); });
+    await type(page, '3000000');
+    for (let step = 0; step < 5; step++) await page.keyboard.down('ArrowDown');
+    await page.keyboard.up('ArrowDown');
+    await settled(page);
+    assert.deepEqual([await at(page), await foot(page), sent(world)], ['ô dừng', 'Hết chuyến · chưa ghi 73.000.000', [['trip-14', '72000000']]]);
+  }, unpriced);
+});
