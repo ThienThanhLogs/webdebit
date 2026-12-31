@@ -4328,7 +4328,7 @@ const SoKhachV7Ctx = (() => {
     // Lõi: dữ liệu và hàm dùng chung.
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee feewait formula head held history loc month note offset pay paycell payedit phone pin presence price ps sheet trips undo vat view', 'phần tử #app chứa cả sổ'],
     model: ['core', 'giá trị', 'act ask cols debit edit entry fee feewait formula held history loc month offset paycell payedit phone price ps sheet trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'act ask cols debit edit entry fee held history images note offset paycell payedit pin price ps sheet undo vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    api: ['core', 'giá trị', 'act ask cols debit edit entry fee feewait held history images note offset paycell payedit pin price ps sheet undo vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head images offset paycell payedit presence price', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset payedit pin presence price ps sheet', 'mã khách của sổ đang mở'],
     escape: ['core', 'hàm', 'act ask cols debit edit entry fee formula head held history images loc month note offset pay paycell payedit phone pin price ps sheet trips vat', 'thoát HTML (CongNoFormat.esc)'],
@@ -8830,11 +8830,11 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
  * Chờ xóa chỉ ở trong tab này: chưa phải lệnh, đóng tab là phí còn. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).feewait = ctx => {
   'use strict';
-  const { root, model, showNotice } = ctx;
+  const { root, api, model, showNotice } = ctx;
   const waiting = new Map();   // "trip:11|4" → { target, type, seen: các khoản lúc xóa trắng, count, what }
   const idOf = cell => `${cell.dataset.feeTarget}|${cell.dataset.feeType}`;
   const cellOf = ({ target, type }) => root.querySelector(`td.fee.own[data-fee-target="${CSS.escape(target)}"][data-fee-type="${CSS.escape(type)}"]`);
-  let lost = [];   // câu báo của các ô vừa thôi chờ vì sổ đổi, nói sau khi vẽ xong
+  let lost = [];   // [ô, lý do] vừa thôi chờ vì sổ đổi, nói sau khi vẽ xong
 
   // Số ở một ô cột riêng đang gộp những khoản nào, câu hỏi trước khi xóa và lệnh xóa; null khi ô trống hay dòng không nhận phụ phí. type "domestic": Nội địa.
   function feeClear(target, type) {
@@ -8899,17 +8899,22 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
       if (clear?.seen === item.seen && !hidden) { if (cell) mark(cell); continue; }
       waiting.delete(id);
       const blocked = ctx.feeTarget(item.target)?.blocked;
-      if (blocked) lost.push(`Chưa xóa ${item.what}: ${blocked}`);
+      if (blocked) lost.push([item, blocked]);
       else if (!clear) continue;   // khoản đã mất rồi (xóa bằng đường khác, người khác xóa): không còn gì để báo
-      else if (hidden) lost.push(`Chưa xóa ${item.what}: bảng không còn cột này. Xóa ở ô Khác.`);
-      else lost.push(`Chưa xóa ${item.what}: ô này vừa đổi. Xem lại rồi xóa lại.`);
+      else if (hidden) lost.push([item, 'bảng không còn cột này. Xóa ở ô Khác.']);
+      else lost.push([item, 'ô này vừa đổi. Xem lại rồi xóa lại.']);
     }
   }
+  // Vào danh sách "Chưa lưu …" như số chưa ghi được: ô khác lưu xong thì câu vẫn còn, tới khi chính ô này được ghi hay người dùng bấm ×. Phí còn tính vào nợ mà ô hết dấu chờ.
   function tellLostWaits() {
     if (!lost.length) return;
-    const text = lost.join(' ');
+    for (const [{ target, type, what }, why] of lost) {
+      const [kind, id] = target.split(':'), row = { [kind === 'trip' ? 'trip_id' : 'legacy_row_id']: Number(id) };
+      const [action, fields] = type !== 'domestic' ? ['feeSet', { target: row, fee_type_id: Number(type) }] : kind === 'trip' ? ['tripDomestic', row] : ['legacyEdit', { ...row, field: 'domestic_vnd' }];
+      api.lostCell(action, fields, `lệnh xóa ${what}`, why);
+    }
     lost = [];
-    showNotice(text);
+    showNotice('');
   }
   ctx.leaveChecks.push(() => waiting.size > 0);
   Object.assign(ctx, { feeClear, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits });
