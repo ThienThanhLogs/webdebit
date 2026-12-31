@@ -136,3 +136,11 @@ test('sổ có Cước tàu: STT và Đơn giá có bảng giá bớt chỗ, c�
   assert.deepEqual(C.baseWidths(plain), [54, 112, 88, 90, 56, 150, 116, 60, 60, 100, 100, 104, 160]);
   assert.deepEqual(C.baseWidths({ ...plain, priceTable: true, ocean: true }), [48, 112, 88, 90, 56, 150, 128, 78, 60, 100, 100, 104, 160]);
 });
+
+test('PHI-ROI-O-01: bảng quá khung mà chưa vẽ lại được thì cột chữ nhường tạm theo thứ tự, tổng vừa khung; cột tiền giữ nguyên', () => {
+  const wide = [54, 110, 90, 107, 144];   // STT, Tuyến, Shipper, phí đang chờ, Thành tiền
+  assert.deepEqual(C.lend(wide, 474, [1, 2]), [54, 79, 90, 107, 144]);
+  assert.deepEqual(C.lend(wide, 410, [1, 2]), [54, 40, 65, 107, 144], 'Tuyến tới mức thấp nhất rồi mới tới Shipper');
+  assert.deepEqual(C.lend(wide, 600, [1, 2]), wide, 'còn vừa thì không đổi');
+  assert.deepEqual(wide, [54, 110, 90, 107, 144], 'không sửa bản gốc');
+});

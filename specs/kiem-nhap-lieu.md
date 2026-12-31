@@ -204,7 +204,7 @@ Chốt có giá trị nhất vẫn là bộ nhanh: nó bắt hậu quả, dù m�
 | Chặng | Việc | Tình trạng |
 | --- | --- | --- |
 | 0 | Bộ kiểm và tài liệu này | Đã merge (PR 1227). Phần tác giả tự kiểm ở [mục 12](#12-nghiệm-thu-chặng-0) |
-| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Giao 30/12/2026. Đợt B (v445, v446, v447) đã lên web (PR 1234). Đợt con trỏ (v416) có mã, chờ review độc lập. Phím ↓ ↑ (v425) có mã ở PR nháp 1210, chờ người dùng gõ thử và review độc lập. Còn v418, v448, phụ phí lạ |
+| 1 | Chặn thiệt hại trên mã cũ: v416, v418, v425, v445 tới v448; phụ phí lạ thì hỏi | Giao 30/12/2026. Đợt B (v445, v446, v447) đã lên web (PR 1234). Đợt con trỏ: v416 đã merge (PR 1236), v458 có mã, chờ review độc lập. Phím ↓ ↑ (v425) có mã ở PR nháp 1210, chờ người dùng gõ thử và review độc lập. Còn v418, v448, phụ phí lạ |
 | 2 | Lõi chạy bóng: nhận sự kiện, so kết quả, không ghi | |
 | 3 | Đơn giá và cột phí riêng chạy qua lõi, có công tắc | |
 | 4 | Ô Khác, dán, xóa, Hoàn tác, chuyển tháng (v384, v403, v405, v415) | |
@@ -233,7 +233,7 @@ Seed 4000 bớt một lỗi vì cách chia câu, không phải vì nới luật:
 
 Tác giả tự kiểm đợt con trỏ, 31/12/2026, **không phải review độc lập**: `ca/v416.json` từ 5 vi phạm xuống 0, `ca/v416-thu-lai.json` từ 1 xuống 0, seed 4074 từ 4 xuống 0; 12 seed cố định còn lại ra y như đã khai. Không chạy lại 300 chuỗi. Bộ sinh chưa có bước bấm Xóa hay Giữ lại.
 
-Còn lại của v416: hộp "Thành tiền sẽ đổi" ở dòng sổ gốc vẫn lấy con trỏ ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md), mục còn mở). Bộ kiểm chưa có dòng sổ gốc như vậy.
+Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" ở ô cột phí của dòng sổ gốc. Từ 31/12/2026 số chờ tại ô thay cho hộp ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (3); có mã, chưa merge). Test trình duyệt ở `test-so-khach-v7-phi-roi-o-browser.js`; bộ kiểm chuỗi ngẫu nhiên chưa có dòng sổ gốc như vậy.
 
 **Chặng 1, phím ↓ ↑ lúc đang gõ (v425), ĐỀ XUẤT, chờ người dùng gõ thử.** Đang gõ ở ô Đơn giá hay ô cột phụ phí mà bấm ↓ thì lưu rồi con trỏ tới đúng chỗ Enter tới, ↑ thì lên một hàng ([luật](v7-gia-la-cho-o.md)). Không đổi lệnh gửi, máy chủ, SQL hay quy tắc tiền.
 

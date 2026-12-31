@@ -386,26 +386,24 @@ test('BO-KHOA-THANG-01: tháng máy thấy khóa vẫn gõ được phụ phí; 
   assert.doesNotMatch(await page.locator('.fee-drawer').innerText(), /khóa/);
 }, world => { world.feeColumns = [1]; world.todayMonth = '2026-10-01'; world.locks = [{ month: '2026-09-01', locked: true }]; }));
 
-test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: hỏi lại với số trước → sau; Enter không bấm luôn Ghi', async () => withPage(async ({ page, world }) => {
-  await own(page, 'legacy:22', 1).click();
-  await page.locator('.fee-own-input').fill('1000000');
-  await page.keyboard.press('Enter');
+// Ô cột riêng của dòng đó thì hỏi tại ô (test-so-khach-v7-phi-roi-o-browser.js); khung Khác vẫn hỏi bằng hộp.
+test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí, thêm khoản ở khung Khác: hỏi lại với số trước → sau; Enter không bấm luôn Ghi', async () => withPage(async ({ page, world }) => {
+  const add = async () => { await page.locator('.fee-drawer .fee-add-amount').fill('1000000'); await page.keyboard.press('Enter'); };
+  await page.locator('td.fee-other[data-fee-target="legacy:22"]').click();
+  await add();
   const box = page.locator('.fee-confirm');
   await box.locator('.fee-yes').waitFor();
   assert.match(await box.innerText(), /OLDU0000002: Thành tiền đang là 95\.000\.000 → 94\.000\.000 \(−1\.000\.000\)/);
   await settled(page);
-  assert.equal(feePosts(world).length, 0, 'Enter vừa lưu ô không được bấm Ghi');
+  assert.equal(feePosts(world).length, 0, 'Enter vừa gửi khoản không được bấm Ghi');
   await box.locator('.fee-no').click();
   await settled(page);
   assert.equal(feePosts(world).length, 0);
-  await own(page, 'legacy:22', 1).click();
-  await page.locator('.fee-own-input').fill('1000000');
-  await page.keyboard.press('Enter');
+  await add();
   await box.locator('.fee-yes').click();
-  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="legacy:22"][data-fee-type="1"]')?.textContent === '1.000.000');
   await settled(page);
-  assert.deepEqual(strip(feePosts(world)[0][1]), { target: { legacy_row_id: 22 }, fee_type_id: 1, amount_vnd: '1000000' });
-}, world => { world.feeColumns = [1]; world.legacy[1].current.counted_vnd = '95000000'; }));
+  assert.deepEqual([feePosts(world).length, world.legacy[1].current.counted_vnd], [1, '94000000']);
+}, world => { world.legacy[1].current.counted_vnd = '95000000'; }));
 
 // ---- COT-PHU-PHI-02: bộ cột phụ phí dùng chung mọi sổ, đổi ở tên cột (so-khach-v7-cot-phi-ui.js) ----
 // Sổ giả: cột Neo, Ghép; chuyến 11 có khoản Ghép 500.000 và Bảo hiểm 200.000 (Bảo hiểm chưa có cột nên nằm trong Khác).

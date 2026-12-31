@@ -573,6 +573,13 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
   const legacy = [{ id: 7, fee_type_id: 9, amount_vnd: '5000000' }];
   assert.deepEqual(phi.recountPreview('80500000', '75000000', legacy, { set: { typeId: 1, amountVnd: 1000000n } }),
     { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n });
+  // Câu hỏi tại ô: phí từ 5 triệu lên 6 triệu (+1.000.000), chênh có sẵn của dòng −500.000, nên Thành tiền chỉ đổi +500.000.
+  const asked = (ahead, set, saving) => phi.feeSetPreview('80500000', '75000000', legacy, ahead, set, saving);
+  assert.deepEqual(asked(legacy, { typeId: 9, amountVnd: 6000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 5000000n, gapVnd: -500000n });
+  assert.deepEqual(asked(legacy, { typeId: 1, amountVnd: 1000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 0n, gapVnd: -500000n });
+  // Khoản 200.000 của dòng đó còn đang lưu: tính cả vào Thành tiền sau, và không nêu chênh vì không tách được.
+  assert.deepEqual(asked([...legacy, { id: 'cho-1', fee_type_id: 8, amount_vnd: '200000' }], { typeId: 1, amountVnd: 1000000n }, true),
+    { beforeVnd: 80500000n, afterVnd: 81200000n, deltaVnd: 700000n, oldVnd: 0n, gapVnd: 0n });
   assert.equal(phi.feeTotalAfter('75000000', legacy, { void: { lineId: '7' } }), 75000000n);
   assert.equal(phi.feeTotalAfter('75000000', legacy, { replace: { lineId: 7, amountVnd: 2000000n } }), 77000000n);
   assert.equal(phi.feeTotalAfter('75000000', legacy, { add: { typeId: 8, amountVnd: -1000000n } }), 79000000n);
@@ -640,6 +647,9 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, th�
   assert.deepEqual(phi.feeView(paid, [row([40])], true, null, types).shownCols, [40, 'customs', 'domestic', 41]);
   assert.deepEqual(phi.feeView(paid, [row([40, 42])], true, null, types).shownCols, [40, 'customs', 'domestic', 41, 42]);
   // COT-PHI-CANH-KHAC-01: cột vừa thêm còn trống vẫn hiện ở mọi tháng và không tính là cột trống đang ẩn; loại không phải cột của sổ thì thôi.
+  // PHI-ROI-O-01: cột đang có số chờ ở ô thì không ẩn, dù sổ chưa có khoản nào loại đó; loại không có trong cột của sổ thì không tự thêm cột.
+  const held = waitingFees => phi.feeView([1, 2, 3].map(id => ({ fee_type_id: id })), [row([1])], true, false, [], new Set(), [], waitingFees);
+  assert.deepEqual([held([]).shownCols, held([{ type: '3' }]).shownCols, held([{ type: '3' }]).feeEmpty, held([{ type: '9' }]).shownCols], [[1], [1, 3], 1, [1]]);
   const kept = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty } = phi.feeView(columns, rows, open, showAll, types, new Set([1, 42, 99])); return [shownCols, feeEmpty]; };
   assert.deepEqual(kept(shared, [row([])], false), [[1], 1]);
   assert.deepEqual(kept(shared, [row([])], true, false), [[1], 1]);

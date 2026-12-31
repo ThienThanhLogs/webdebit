@@ -140,7 +140,7 @@ Trước đây ô tiền đang mở chỉ biết Enter, Tab, Esc: gõ 72.000.000
 | Một giá lạ | Chờ ở ô như khi Enter, con trỏ đi tiếp |
 | Chưa gõ gì, kể cả giá booking gợi ý | Không ghi, con trỏ đi như trên. Khác Enter ở đúng chỗ này: Enter ghi giá booking gợi ý |
 | Xóa trắng ô phụ phí | Khoản chờ xóa ở ô như khi rời ô ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2)), con trỏ đi như trên. Khác Enter: Enter ở ô trắng xóa luôn |
-| Thành tiền của dòng sổ gốc sẽ đổi | Hỏi trước, con trỏ chưa đi. Đồng ý rồi mới đi; Thôi thì ở lại ô |
+| Số phụ phí làm Thành tiền của dòng sổ gốc tính lại | Số chờ ở ô như khi Enter ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (3)), chưa gửi gì, con trỏ đi như trên. ↑ ở hàng đầu thì ở lại ô, câu hỏi mở ngay |
 | Chữ không đọc được | Ô còn mở kèm lý do, con trỏ không đi |
 | ↓ ở hàng cuối, hay vừa gõ lại một giá chờ | Như Enter: cột giá hết chuyến thì tới ô dừng, cột phụ phí thì ra khỏi bảng, giá chờ thì về chỗ đang gõ dở. Giấy còn dư một số thì số đó không thay số nào |
 | ↑ ở hàng đầu | Ghi rồi đứng lại ở ô đó, đã đóng. Giới hạn: gõ thêm một số ở đó thì số đó thay số vừa ghi |
@@ -237,7 +237,7 @@ Số chờ không khóa việc nào của sổ: tự cập nhật, "Làm mới",
 - Tắt nóng trình duyệt hay mất điện thì số chờ mất, không hỏi được.
 - Người khác xóa chuyến duy nhất của tháng đang xem đúng lúc con trỏ ở đó: trang tự sang tháng khác, số gõ tiếp mất, như nay.
 - Trang không biết tờ giấy có những chuyến nào. Người khác, hay máy theo Sheet booking, thêm, duyệt, xóa, đổi ngày một chuyến ở dưới con trỏ và màn đã vẽ lại thì các giá gõ sau lệch một chuyến, như nay: lỗi riêng, thẻ v417.
-- Hộp hỏi khi gõ số phụ phí ở dòng sổ gốc có Thành tiền khác ("Thành tiền sẽ đổi") vẫn lấy con trỏ: giá gõ tiếp mất hay thành phụ phí. Xóa trắng phụ phí và khung ghi chú bị từ chối không còn lấy con trỏ (thẻ v416, [`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2)).
+- Phụ phí dùng chung câu hỏi cạnh ô, nút đếm và luật con trỏ ở đây: xóa trắng (thẻ v416) và số làm Thành tiền của dòng sổ gốc tính lại (thẻ v458), xem [`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3). Hộp "Thành tiền sẽ đổi" chỉ còn ở khung Khác, thùng rác, phím Delete và thêm cho nhiều chuyến: ở đó hộp vẫn lấy con trỏ.
 - Bấm "Thử lại", thu cửa sổ xuống cỡ điện thoại rồi mở lại, Esc để thôi lọc, hay dán một cột số lúc đang lọc "Cần xử lý": con trỏ không ở ô nào, phải bấm vào ô rồi mới gõ tiếp, như nay (cùng nhóm thẻ v405).
 - Gõ theo hàng (giá, Tab, phụ phí, Enter) mà không nhìn màn, như nay: có cột phí riêng thì Enter xong con trỏ ở ô phụ phí của hàng dưới, không về ô giá như Excel; chỉ có cột Khác (103 trong 132 bảng tháng 10 tới 12/2026, đo chỉ đọc 27/12/2026) thì số gõ ở ô Khác mất, Enter mở khung phụ phí. Cả hai đều làm giá chuyến kế thành phụ phí, không ai hỏi. Hiếm: Lịch sử 20/10 đến 26/12/2026 có 3 lần gõ giá rồi phụ phí của cùng chuyến, so với 255 lần giá rồi giá chuyến kế. Lỗi riêng, thẻ v418. Sổ chỉ có cột Khác: người dùng đã chọn cách đúng ngày 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)), chưa có mã.
 - Người khác mở cùng sổ thấy "Thiếu giá" hay giá cũ, không thấy số chờ. Thanh công thức cũng theo số của sổ.

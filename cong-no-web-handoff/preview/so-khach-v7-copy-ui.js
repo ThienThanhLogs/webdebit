@@ -2,14 +2,15 @@
  * Bảng chuyến (table.trip-list): kéo chuột qua các ô, hoặc Shift+bấm, Shift+mũi tên để chọn một vùng chữ nhật; Ctrl+C chép vùng
  * (không có vùng thì chép ô đang đứng) thành chữ cách bằng Tab, mỗi hàng một dòng: dán vào Google Sheet hay Excel ra đúng ô.
  * Chỉ đọc chữ đang hiện, không gửi lệnh. Số tiền chép liền không dấu chấm (Sheet nào cũng đọc ra số); "–", "Thiếu giá" chép
- * thành ô trống; Tuyến tách hai cột nơi đi, nơi đến như Sheet; chữ nhỏ (theo bảng, KHÁC…), nút và ô tick không chép. Giá lạ đang chờ
- * (GIA-DON-VI-01) chép số của sổ, câu báo nói còn mấy giá chưa ghi. */
+ * thành ô trống; Tuyến tách hai cột nơi đi, nơi đến như Sheet; chữ nhỏ (theo bảng, KHÁC…), nút và ô tick không chép. Giá, phụ phí đang chờ
+ * ở ô (GIA-DON-VI-01, PHI-ROI-O-01) chép số của sổ, câu báo nói còn mấy số chưa ghi. */
 (window.SoKhachV7LiveParts ??= {}).copy = ctx => {
   'use strict';
   const { root, showNotice } = ctx;
   let range = null;      // { table, a: [hàng, cột], b: [hàng, cột] }; hàng tính trong rowsOf(table), cột là cellIndex
   let drag = null;       // đang giữ chuột trái: { table, at } ô bắt đầu
   let swallowClick = false;
+  const UNSENT = { '.price-held': 'giá', '.fee-held': 'phí' };   // ô có số gõ rồi mà chưa ghi
   const EDGES = ['range-top', 'range-bottom', 'range-left', 'range-right'];
 
   // Hàng có ô trải nhiều cột (dòng hỏi, dòng "vừa chuyển") không phải hàng chuyến: không chọn, không chép. Đang lọc Cần xử lý thì chỉ các hàng đang thấy.
@@ -62,11 +63,11 @@
       const parts = [...(td.querySelector('.route-in') ?? td).children].filter(item => !item.matches('.route-arrow'));
       if (parts.length === 2) return parts.map(clean);
     }
-    return [td.matches('.price-held') ? ctx.heldText(td) : clean(td)];
+    return [td.matches(Object.keys(UNSENT).join()) ? ctx.heldText(td) : clean(td)];
   }
   function pick(table, [top, bottom, left, right]) {
     const rows = rowsOf(table).slice(top, bottom + 1).map(row => [...row.cells].slice(left, right + 1));
-    return { text: rows.map(cells => cells.flatMap(cellTexts).join('\t')).join('\n'), waiting: rows.flat().filter(td => td.matches('.price-held')).length };
+    return { text: rows.map(cells => cells.flatMap(cellTexts).join('\t')).join('\n'), waiting: Object.entries(UNSENT).map(([mark, name]) => [rows.flat().filter(td => td.matches(mark)).length, name]).filter(([count]) => count).map(([count, name]) => `${count} ${name} chưa ghi`).join(', ') };
   }
 
   // ---- Chuột ----
@@ -151,6 +152,6 @@
     event.clipboardData.setData('text/plain', text);
     event.preventDefault();
     const lines = text.split('\n'), cols = lines[0].split('\t').length;   // Tuyến chép thành hai cột
-    showNotice((lines.length * cols > 1 ? `Đã chép ${lines.length} hàng × ${cols} cột. Dán vào Sheet bằng Ctrl+V.` : 'Đã chép 1 ô.') + (waiting ? ` Còn ${waiting} giá chưa ghi.` : ''));
+    showNotice((lines.length * cols > 1 ? `Đã chép ${lines.length} hàng × ${cols} cột. Dán vào Sheet bằng Ctrl+V.` : 'Đã chép 1 ô.') + (waiting ? ` Còn ${waiting}.` : ''));
   });
 };

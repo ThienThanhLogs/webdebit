@@ -18,7 +18,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
    lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Chưa có mã, thuộc đợt D.
 9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
    khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
-   ghi đè. Chưa áp cho hộp "Thành tiền sẽ đổi" ([`PHI-ROI-O-01`](phi-roi-o-01.md), mục còn mở).
+   ghi đè. Từ 31/12/2026 áp cả cho số phụ phí làm Thành tiền của dòng sổ gốc tính lại ([`PHI-ROI-O-01`](phi-roi-o-01.md) (3), thẻ v458).
 
 ## Ngày / nguồn
 
@@ -38,7 +38,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 ## Hiệu lực và giới hạn
 
 - Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
-- Đợt con trỏ (v416): có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
+- Đợt con trỏ: v416 đã merge, đã triển khai 31/12/2026 (PR 1236); v458 có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
 - Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
 - CÒN MỞ: câu 1 và 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.

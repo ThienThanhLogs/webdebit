@@ -185,18 +185,33 @@ test('xóa trắng ô phụ phí ở hàng cuối rồi ↓: ra khỏi bảng, s
   assert.deepEqual([posts(world), await page.locator('td.fee-void').count()], [[], 2]);
 }, withFees));
 
-test('phụ phí dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: ↓ thì hỏi trước, Ghi rồi mới xuống hàng, như Enter', async () => {
+// Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: số chờ tại ô, con trỏ đi luôn (PHI-ROI-O-01 (3), thẻ v458).
+const heldFees = page => page.locator('td.fee-held').evaluateAll(cells => cells.map(cell => `${cell.closest('tr').dataset.row} ${cell.firstChild.textContent}`));
+test('phụ phí dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: gõ dọc cột bằng ↓ như Enter, mỗi số chờ ở ô của nó, không hộp nào mở, chưa gửi gì', async () => {
   for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
     await feeOf(page, 'legacy-31').focus();
     await type(page, '500000', key);
-    await page.locator('.fee-yes:visible').waitFor();
-    assert.deepEqual(sent(world), [], key);
-    await page.locator('.fee-yes:visible').click();
     assert.equal(await at(page), 'legacy-32 phí 1', key);
+    await type(page, '300000', key);
+    assert.equal(await at(page), 'legacy-33 phí 1', key);
     await settled(page);
-    assert.deepEqual(sent(world), [['legacy-31', '500000']], key);
+    assert.deepEqual([await heldFees(page), sent(world), await page.locator('.fee-yes:visible').count()], [['legacy-31 500.000', 'legacy-32 300.000'], [], 0], key);
+    await feeOf(page, 'legacy-31').focus();
+    await page.locator('.price-ask').getByRole('button', { name: 'Đồng ý' }).click();
+    await settled(page);
+    assert.deepEqual([sent(world), await heldFees(page)], [[['legacy-31', '500000']], ['legacy-32 300.000']], key);
   }, oldRows('70000000', '69000000'));
 });
+
+test('phụ phí dòng sổ gốc có Thành tiền khác, gõ rồi ↑: lên một hàng; ở hàng đầu thì ở lại ô, câu hỏi mở ngay, chưa gửi gì', async () => withPage(async ({ page, world }) => {
+  await feeOf(page, 'legacy-32').focus();
+  await type(page, '300000', 'ArrowUp');
+  assert.equal(await at(page), 'legacy-31 phí 1');
+  await type(page, '500000', 'ArrowUp');
+  assert.equal(await at(page), 'legacy-31 phí 1');
+  assert.match(await page.locator('.price-ask').innerText(), /Thành tiền 69\.000\.000 → 70\.500\.000/);
+  assert.deepEqual([await heldFees(page), sent(world)], [['legacy-31 500.000', 'legacy-32 300.000'], []]);
+}, oldRows('70000000', '69000000')));
 
 test('ô Nội địa, ô Cước tàu: gõ xuống cột bằng ↓ cũng mỗi số một chuyến', async () => withPage(async ({ page, world }) => {
   await feeOf(page, 'trip-11', 'domestic').focus();
