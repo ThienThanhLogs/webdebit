@@ -19,6 +19,10 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
    khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
    ghi đè. Từ 31/12/2026 áp cả cho số phụ phí làm Thành tiền của dòng sổ gốc tính lại ([`PHI-ROI-O-01`](phi-roi-o-01.md) (3), thẻ v458).
+10. **Giao cả chặng 1 tới 6, thay mốc chờ bằng cổng bằng chứng** (1/1/2027). Thay điểm 2 ở chỗ "giao từng chặng một" và bỏ mốc "không bật đường nhập mới tới khoảng
+    12/1/2027". Mỗi phần chỉ lên web khi đủ: CI xanh và review độc lập trên cùng SHA cuối, thử trên bản staging đúng gói, đã tập lùi bản. Máy chủ và màn được làm
+    song song sau khi chốt [giao thức](../../specs/so-khach-loi-nhap.md). Lỗi còn lại của chặng 1 được sửa thẳng ở lõi mới nếu có ca canh. Trước đó chưa ai duyệt việc này:
+    điểm 2 và điểm 7 đúng ở thời điểm ghi.
 
 ## Ngày / nguồn
 
@@ -35,10 +39,13 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 
 Điểm 9: 30/12/2026, người dùng, chat: "Phản hồi máy chủ tới muộn không được kéo con trỏ khỏi nơi đang gõ." và "nếu cùng cơ chế giành con trỏ thì sửa chung".
 
+Điểm 10: 1/1/2027, người dùng, bản giao việc bằng văn bản: "Tôi đồng ý thay mốc chờ cứng 12/01 và điều kiện đợi đủ số đêm bằng các cổng bằng chứng trong kế hoạch. Cho
+backend chuẩn bị song song UI sau khi thống nhất contract; review chạy song song CI trên frozen SHA." Không gồm quyền ghi dữ liệu thật; merge và deploy theo quyền hiện hành.
+
 ## Hiệu lực và giới hạn
 
 - Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
-- Đợt con trỏ: v416 đã merge, đã triển khai 31/12/2026 (PR 1236); v458 có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
+- Đợt con trỏ: v416 đã merge, đã triển khai 31/12/2026 (PR 1236); v458 đã merge, đã triển khai 31/12/2026 (PR 1237, bản `5b921e30`). Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
 - Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
 - CÒN MỞ: câu 1 và 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
 - Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.
