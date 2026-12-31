@@ -791,6 +791,40 @@ test('hai phí chờ trên cùng một dòng: đồng ý phí này thì câu h�
   assert.deepEqual([await blocked(), bookOf(world), feeSets(world).length], [false, ['1000000+400000', '91400000'], 2]);
 }, world => { differsFive(world); world.feeColumns = [1, 4]; }));
 
+// Từng có hộp giữa màn: lệnh trước lưu xong, sổ vẽ lại lúc hộp còn mở thì trả lời xong con trỏ về đúng dòng cũ, phí của dòng dưới gõ đè lên khoản vừa ghi.
+test('gõ phí dọc cột ở ba dòng sổ gốc lệch, lệnh trước lưu xong và sổ vẽ lại giữa chừng: mỗi số vào đúng dòng, Đồng ý từng ô ghi đúng số', async () => {
+  for (const redraw of ['lúc ô còn mở', 'ngay sau Enter', 'lúc câu hỏi còn mở']) await withPage(async ({ page, world }) => {
+    const ids = [31, 32, 33], cells = ids.map(id => fee(page, `legacy:${id}`)), before = structuredClone(world.legacy), slow = await gate(page, '/api/v7/trips/price');
+    const finish = async () => { slow.open(); await settled(page); await page.waitForTimeout(300); };
+    await rowPrice(page, 12).click();
+    await page.keyboard.type('41010000');
+    await page.keyboard.press('Enter');
+    await slow.arrived;
+    await cells[0].click();
+    await page.keyboard.type('500000');
+    if (redraw === 'lúc ô còn mở') await finish();
+    await page.keyboard.press('Enter');
+    if (redraw === 'ngay sau Enter') await finish();
+    for (const amount of ['700000', '900000']) { await page.keyboard.type(amount); await page.keyboard.press('Enter'); }
+    const texts = ['500.000', '700.000', '900.000'];
+    for (const [i, cell] of cells.entries()) assert.deepEqual(await typedMark(cell), HELD(texts[i]), `${redraw}: dòng ${ids[i]}`);
+    assert.deepEqual([feeSets(world), world.legacy], [[], before], 'chưa đồng ý thì sổ chưa đổi');
+    for (const [i, cell] of cells.entries()) {
+      await cell.focus();
+      if (!i && redraw === 'lúc câu hỏi còn mở') await finish();
+      await question(page).getByRole('button', { name: 'Đồng ý' }).click();
+      await settled(page);
+      await page.waitForTimeout(100);
+    }
+    assert.deepEqual(world.legacy.map(row => row.fee_lines.map(line => line.amount_vnd).join('+')), ['500000', '700000', '900000'], redraw);
+  }, world => {
+    differsFive(world);
+    const old = world.legacy[1];
+    world.legacy = [31, 32, 33].map(id => ({ ...structuredClone(old), id, fee_lines: [], display: { ...old.display, row: id, container: `OLDU10000${id}` },
+      current: { ...old.current, container: `OLDU10000${id}`, unit_price_vnd: '70000000', other_fee_vnd: null, counted_vnd: '69000000' } }));
+  });
+});
+
 test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền sau khi ghi tính cả khoản ấy, câu hỏi nói rõ', async () => withPage(async ({ page, world }) => {
   const slow = await gate(page, '/api/v7/trips/fees/add');
   await page.locator('td.fee-other[data-fee-target="legacy:22"]').click();
