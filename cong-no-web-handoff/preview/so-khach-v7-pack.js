@@ -3232,13 +3232,13 @@ const SoKhachV7PhiModel = (() => {
     const afterVnd = feeTotalAfter(unitPriceVnd, lines, change);
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
-  // PHI-ROI-O-01 (3), câu hỏi tại ô: như recountPreview cho "đặt loại = số", kèm phần Thành tiền đổi mà không phải do số vừa gõ (gapVnd): chênh có sẵn
-  // của dòng và khoản khác của dòng còn đang lưu. lines: khoản sổ đã có; ahead: thêm các khoản đang lưu. saving: có khoản đang lưu góp vào phần đó.
-  function feeSetPreview(countedVnd, unitPriceVnd, lines, ahead, set) {
+  // PHI-ROI-O-01 (3), câu hỏi tại ô: như recountPreview cho "đặt loại = số", kèm chênh có sẵn của dòng sổ gốc (gapVnd = đơn giá + phụ phí − Thành tiền).
+  // lines: khoản sổ đang hiện; ahead: thêm các khoản đợi gửi. saving: dòng còn lệnh tiền chưa xong. Khi đó khoản đang lưu đã nằm trong lines hay ahead mà
+  // Thành tiền thì chưa tính lại, không tách được chênh của sổ với khoản đang lưu: gapVnd là 0n (không nêu). Thành tiền trước, sau không đổi theo việc này.
+  function feeSetPreview(countedVnd, unitPriceVnd, lines, ahead, set, saving = false) {
     const preview = recountPreview(countedVnd, unitPriceVnd, ahead, { set });
     const oldVnd = lines.filter(line => Number(line.fee_type_id) === Number(set.typeId)).reduce((sum, line) => sum + BigInt(String(line.amount_vnd)), 0n);
-    const gapVnd = preview.deltaVnd - set.amountVnd + oldVnd;
-    return { ...preview, oldVnd, gapVnd, saving: gapVnd !== recountPreview(countedVnd, unitPriceVnd, lines, {}).deltaVnd };
+    return { ...preview, oldVnd, gapVnd: saving ? 0n : recountPreview(countedVnd, unitPriceVnd, lines, {}).deltaVnd };
   }
 
   // VAT-MOT-CHUYEN-01: bản sổ hiện ngay sau khi bấm bỏ hay tính lại VAT của một chuyến. Chỉ vá dấu và "đang lưu"; VAT, Thành tiền chờ số của
@@ -4369,7 +4369,7 @@ const SoKhachV7Ctx = (() => {
     redraw: ['core', 'hàm', 'edit held history images month pay price undo', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     paintSoon: ['core', 'hàm', 'feewait held', 'vẽ lại ở nhịp sau, khi tiêu điểm đã tới ô kế; đang gõ thì hoãn'],
-    fitWaits: ['core', 'hàm', 'feewait', 'nới bề ngang cột tại chỗ cho vừa số phí đang chờ ở ô, không vẽ lại sổ; false: bảng phải đổi kiểu cuộn, đợi lần vẽ sau'],
+    fitWaits: ['core', 'hàm', 'feewait', 'nới bề ngang cột tại chỗ cho vừa số phí đang chờ ở ô, không vẽ lại sổ; bảng quá khung thì cột chữ nhường tạm tới lần vẽ sau'],
     submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month note price trips', 'khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee feewait formula history note ps trips', 'mã loại phụ phí → tên'],
@@ -8871,16 +8871,18 @@ window.SoKhachV7HintDialog = (ctx, items, verify, opener, feeTypes) => {
         recount ? `Thành tiền ${model.formatVnd(recount.beforeVnd)} → ${model.formatVnd(recount.afterVnd)}` : ''].filter(Boolean).join(' · '),
       send: () => ctx.feeSend(info, type, null) };
   }
-  // Như feeClear, cho một số vừa gõ mà ghi vào là Thành tiền của dòng tính lại: Thành tiền trước → sau, rồi phép cộng ra phần đổi đó.
+  // Như feeClear, cho một số vừa gõ mà ghi vào là Thành tiền của dòng tính lại: Thành tiền trước → sau, rồi phí trước → sau và chênh của sổ cũ.
+  // Dòng còn khoản khác đang lưu hay đợi gửi thì bỏ phần chênh: lúc đó không tách đúng được (feeSetPreview).
   function feeAsk(target, type, amount) {
     const info = ctx.feeTarget(target), typeId = Number(type);
     if (!info || info.blocked) return null;
     const name = ctx.feeTypeName(typeId), now = info.lines.filter(line => Number(line.fee_type_id) === typeId).map(line => BigInt(line.amount_vnd)), signed = value => CongNoFormat.money(value, { sign: true });
-    const { beforeVnd, afterVnd, deltaVnd, oldVnd, gapVnd, saving } = model.feeSetPreview(info.counted, info.unitPrice, info.lines, ctx.feeLinesAhead(info), { typeId, amountVnd: amount });
+    const ahead = ctx.feeLinesAhead(info), saving = info.row.saving === true || ahead !== info.lines;   // không có việc nào đợi thì feeLinesAhead trả chính info.lines
+    const { beforeVnd, afterVnd, deltaVnd, oldVnd, gapVnd } = model.feeSetPreview(info.counted, info.unitPrice, info.lines, ahead, { typeId, amountVnd: amount }, saving);
     return { count: now.length, seen: now.join('|'), what: `${name} ${model.formatVnd(amount)} của ${info.what}`,
       text: `Thành tiền ${deltaVnd ? `${model.formatVnd(beforeVnd)} → ${model.formatVnd(afterVnd)}` : `vẫn ${model.formatVnd(beforeVnd)}`}?`,
       more: [now.length ? `${name} ${model.formatVnd(oldVnd)} → ${model.formatVnd(amount)}` : `${name} ${signed(amount)}`,
-        gapVnd ? `${saving ? 'khoản đang lưu và ' : ''}chênh của sổ cũ ${signed(gapVnd)}` : '', info.row.vat_vnd == null ? '' : 'chưa gồm VAT'].filter(Boolean).join(' · '),
+        gapVnd ? `chênh của sổ cũ ${signed(gapVnd)}` : '', info.row.vat_vnd == null ? '' : 'chưa gồm VAT'].filter(Boolean).join(' · '),
       send: () => ctx.feeSend(info, type, amount) };
   }
   const questionOf = ({ target, type, amount }) => (amount === null ? feeClear(target, type) : feeAsk(target, type, amount));
@@ -17970,6 +17972,21 @@ const SoKhachV7ChiaCot = (() => {
     return width === null ? plain : Math.max(least, Math.ceil(width) + NUM_PAD);
   }
 
+  // PHI-ROI-O-01: cột phí nới tại chỗ cho số đang chờ mà bảng quá khung, trong khi chưa vẽ lại được để chuyển sang cuộn ngang (người dùng đang gõ ô khác):
+  // các cột chữ nhường tạm phần quá đó, theo thứ tự `from`, mỗi cột còn ít nhất LEND_MIN. Lần vẽ sau chia lại từ đầu.
+  const LEND_MIN = 40;
+  /** @param {number[]} wide @param {number} fit bề ngang dành cho các cột @param {number[]} from chỉ số các cột chữ */
+  function lend(wide, fit, from) {
+    const next = wide.slice();
+    let over = next.reduce((sum, value) => sum + value, 0) - fit;
+    for (const index of from) {
+      const give = Math.max(0, Math.min(over, next[index] - LEND_MIN));
+      next[index] -= give;
+      over -= give;
+    }
+    return next;
+  }
+
   /** Bề ngang ô vừa nhãn dài nhất: nhãn chữ 13px, đệm và viền của nhãn 16px; không có nhãn nào thì 0. @param {string[]} labels @param {string} family */
   const tagWidth = (labels, family) => Math.max(0, ...labels.map(text => Math.ceil(measure(text, family && `400 13px ${family}`) ?? text.length * 6.5) + 16 + NUM_PAD));
 
@@ -17993,7 +18010,7 @@ const SoKhachV7ChiaCot = (() => {
       amountWidth(amounts?.amount ?? '', family, 112, 128, 600) + 32];
   }
 
-  return { spread, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
+  return { spread, lend, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
 ;
@@ -18203,12 +18220,13 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
   let fitWidth = 0;
   // MO-SO-NHANH-04: vùng sổ đo được bề ngang khác (lần vẽ đầu chưa biết, mở/đóng khung bên) thì chỉ bề ngang cột đổi: sửa tại chỗ
   // các <col class="col-N"> thay vì dựng lại cả sổ. Bảng chuyển sang hay thôi cuộn ngang (fee-over đổi cấu trúc khung bảng chuyến,
-  // renderShell) thì trả false để vẽ lại như cũ.
-  function refitColumns(width, args) {
+  // renderShell) thì trả false để vẽ lại như cũ; waits (số phí vừa chờ, PHI-ROI-O-01) thì giữ kiểu khung cũ, cột chữ nhường tạm.
+  function refitColumns(width, args, waits = false) {
     const wasOver = feeOver;
     fitWidth = width;
     useLiveColumns(...args);
-    if (feeOver !== wasOver) return false;
+    if (waits && feeOver && !wasOver) wide = SoKhachV7ChiaCot.lend(wide, Math.floor(width) - 2, ['Tuyến', 'Shipper', 'Consignee'].map(name => labels.indexOf(name)).filter(index => index > 0));
+    if (waits) feeOver = wasOver; else if (feeOver !== wasOver) return false;
     for (const col of root.querySelectorAll('col[class^="col-"]')) {
       const index = Number(col.className.slice(4));
       if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
@@ -18670,7 +18688,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       useLiveColumns(...argsOf());
       // Bảng không vừa màn mà người dùng chưa chọn gì: cột phí trống tự ẩn trước khi phải cuộn ngang; nút cột phí ghi số cột đang ẩn.
       if (feeOver && feeOverride === null && feeShowAll && feeEmpty) { pickCols(false); useLiveColumns(...argsOf()); }
-      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf());
+      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf(), true);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
       if (refresh?.id === 'refresh-data') {

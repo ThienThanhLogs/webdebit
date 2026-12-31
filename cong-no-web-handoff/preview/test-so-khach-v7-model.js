@@ -574,12 +574,12 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
   assert.deepEqual(phi.recountPreview('80500000', '75000000', legacy, { set: { typeId: 1, amountVnd: 1000000n } }),
     { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n });
   // Câu hỏi tại ô: phí từ 5 triệu lên 6 triệu (+1.000.000), chênh có sẵn của dòng −500.000, nên Thành tiền chỉ đổi +500.000.
-  const asked = (ahead, set) => phi.feeSetPreview('80500000', '75000000', legacy, ahead, set);
-  assert.deepEqual(asked(legacy, { typeId: 9, amountVnd: 6000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 5000000n, gapVnd: -500000n, saving: false });
-  assert.deepEqual(asked(legacy, { typeId: 1, amountVnd: 1000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 0n, gapVnd: -500000n, saving: false });
-  // Khoản 200.000 của dòng đó còn đang lưu: tính cả vào sau, và nói là có khoản đang lưu.
-  assert.deepEqual(asked([...legacy, { id: 'cho-1', fee_type_id: 8, amount_vnd: '200000' }], { typeId: 1, amountVnd: 1000000n }),
-    { beforeVnd: 80500000n, afterVnd: 81200000n, deltaVnd: 700000n, oldVnd: 0n, gapVnd: -300000n, saving: true });
+  const asked = (ahead, set, saving) => phi.feeSetPreview('80500000', '75000000', legacy, ahead, set, saving);
+  assert.deepEqual(asked(legacy, { typeId: 9, amountVnd: 6000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 5000000n, gapVnd: -500000n });
+  assert.deepEqual(asked(legacy, { typeId: 1, amountVnd: 1000000n }), { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n, oldVnd: 0n, gapVnd: -500000n });
+  // Khoản 200.000 của dòng đó còn đang lưu: tính cả vào Thành tiền sau, và không nêu chênh vì không tách được.
+  assert.deepEqual(asked([...legacy, { id: 'cho-1', fee_type_id: 8, amount_vnd: '200000' }], { typeId: 1, amountVnd: 1000000n }, true),
+    { beforeVnd: 80500000n, afterVnd: 81200000n, deltaVnd: 700000n, oldVnd: 0n, gapVnd: 0n });
   assert.equal(phi.feeTotalAfter('75000000', legacy, { void: { lineId: '7' } }), 75000000n);
   assert.equal(phi.feeTotalAfter('75000000', legacy, { replace: { lineId: 7, amountVnd: 2000000n } }), 77000000n);
   assert.equal(phi.feeTotalAfter('75000000', legacy, { add: { typeId: 8, amountVnd: -1000000n } }), 79000000n);

@@ -30,16 +30,18 @@
         recount ? `Thành tiền ${model.formatVnd(recount.beforeVnd)} → ${model.formatVnd(recount.afterVnd)}` : ''].filter(Boolean).join(' · '),
       send: () => ctx.feeSend(info, type, null) };
   }
-  // Như feeClear, cho một số vừa gõ mà ghi vào là Thành tiền của dòng tính lại: Thành tiền trước → sau, rồi phép cộng ra phần đổi đó.
+  // Như feeClear, cho một số vừa gõ mà ghi vào là Thành tiền của dòng tính lại: Thành tiền trước → sau, rồi phí trước → sau và chênh của sổ cũ.
+  // Dòng còn khoản khác đang lưu hay đợi gửi thì bỏ phần chênh: lúc đó không tách đúng được (feeSetPreview).
   function feeAsk(target, type, amount) {
     const info = ctx.feeTarget(target), typeId = Number(type);
     if (!info || info.blocked) return null;
     const name = ctx.feeTypeName(typeId), now = info.lines.filter(line => Number(line.fee_type_id) === typeId).map(line => BigInt(line.amount_vnd)), signed = value => CongNoFormat.money(value, { sign: true });
-    const { beforeVnd, afterVnd, deltaVnd, oldVnd, gapVnd, saving } = model.feeSetPreview(info.counted, info.unitPrice, info.lines, ctx.feeLinesAhead(info), { typeId, amountVnd: amount });
+    const ahead = ctx.feeLinesAhead(info), saving = info.row.saving === true || ahead !== info.lines;   // không có việc nào đợi thì feeLinesAhead trả chính info.lines
+    const { beforeVnd, afterVnd, deltaVnd, oldVnd, gapVnd } = model.feeSetPreview(info.counted, info.unitPrice, info.lines, ahead, { typeId, amountVnd: amount }, saving);
     return { count: now.length, seen: now.join('|'), what: `${name} ${model.formatVnd(amount)} của ${info.what}`,
       text: `Thành tiền ${deltaVnd ? `${model.formatVnd(beforeVnd)} → ${model.formatVnd(afterVnd)}` : `vẫn ${model.formatVnd(beforeVnd)}`}?`,
       more: [now.length ? `${name} ${model.formatVnd(oldVnd)} → ${model.formatVnd(amount)}` : `${name} ${signed(amount)}`,
-        gapVnd ? `${saving ? 'khoản đang lưu và ' : ''}chênh của sổ cũ ${signed(gapVnd)}` : '', info.row.vat_vnd == null ? '' : 'chưa gồm VAT'].filter(Boolean).join(' · '),
+        gapVnd ? `chênh của sổ cũ ${signed(gapVnd)}` : '', info.row.vat_vnd == null ? '' : 'chưa gồm VAT'].filter(Boolean).join(' · '),
       send: () => ctx.feeSend(info, type, amount) };
   }
   const questionOf = ({ target, type, amount }) => (amount === null ? feeClear(target, type) : feeAsk(target, type, amount));

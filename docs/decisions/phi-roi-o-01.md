@@ -16,7 +16,8 @@ Sổ khách: **gõ số vào ô cột phụ phí rồi rời ô là lưu**, như
    *(23/12 tới 30/12/2026: hiện hộp của phím Delete giữa màn. Hộp đó lấy con trỏ, giá đang gõ liền rơi vào hộp hay thành phụ phí: thẻ v416.)*
 3. Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: ghi một khoản phí là Thành tiền tính lại, phần chênh mất. Gõ số ở ô cột phí của dòng đó
    (Enter, Tab hay bấm chỗ khác) thì số **chờ tại ô**, hiện "800.000 ?" nền vàng, con trỏ đi tiếp. Chưa gửi lệnh nào; Thành tiền và nợ vẫn theo sổ.
-   Dòng tổng đếm "n phí chưa ghi". Quay lại ô thì câu hỏi mở cạnh ô, nêu Thành tiền trước → sau, phí trước → sau và phần chênh của sổ cũ:
+   Dòng tổng đếm "n phí chưa ghi". Quay lại ô thì câu hỏi mở cạnh ô, nêu Thành tiền trước → sau, phí trước → sau và phần chênh của sổ cũ
+   (dòng còn khoản khác đang lưu thì không nêu phần chênh, vì lúc đó không tách đúng được):
    "Đồng ý" mới gửi lệnh, "Giữ nguyên" thì ô về số của sổ. Xóa trắng ở dòng này, kể cả rồi Enter, thì chờ xóa như điểm 2.
    *(Tới 31/12/2026: hộp "Thành tiền sẽ đổi" giữa màn, lấy con trỏ: số gõ tiếp mất, Enter theo đà là đồng ý. Thẻ v458.)*
 

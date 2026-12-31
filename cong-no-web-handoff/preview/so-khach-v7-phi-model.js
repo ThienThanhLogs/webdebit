@@ -150,13 +150,13 @@ const SoKhachV7PhiModel = (() => {
     const afterVnd = feeTotalAfter(unitPriceVnd, lines, change);
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
-  // PHI-ROI-O-01 (3), câu hỏi tại ô: như recountPreview cho "đặt loại = số", kèm phần Thành tiền đổi mà không phải do số vừa gõ (gapVnd): chênh có sẵn
-  // của dòng và khoản khác của dòng còn đang lưu. lines: khoản sổ đã có; ahead: thêm các khoản đang lưu. saving: có khoản đang lưu góp vào phần đó.
-  function feeSetPreview(countedVnd, unitPriceVnd, lines, ahead, set) {
+  // PHI-ROI-O-01 (3), câu hỏi tại ô: như recountPreview cho "đặt loại = số", kèm chênh có sẵn của dòng sổ gốc (gapVnd = đơn giá + phụ phí − Thành tiền).
+  // lines: khoản sổ đang hiện; ahead: thêm các khoản đợi gửi. saving: dòng còn lệnh tiền chưa xong. Khi đó khoản đang lưu đã nằm trong lines hay ahead mà
+  // Thành tiền thì chưa tính lại, không tách được chênh của sổ với khoản đang lưu: gapVnd là 0n (không nêu). Thành tiền trước, sau không đổi theo việc này.
+  function feeSetPreview(countedVnd, unitPriceVnd, lines, ahead, set, saving = false) {
     const preview = recountPreview(countedVnd, unitPriceVnd, ahead, { set });
     const oldVnd = lines.filter(line => Number(line.fee_type_id) === Number(set.typeId)).reduce((sum, line) => sum + BigInt(String(line.amount_vnd)), 0n);
-    const gapVnd = preview.deltaVnd - set.amountVnd + oldVnd;
-    return { ...preview, oldVnd, gapVnd, saving: gapVnd !== recountPreview(countedVnd, unitPriceVnd, lines, {}).deltaVnd };
+    return { ...preview, oldVnd, gapVnd: saving ? 0n : recountPreview(countedVnd, unitPriceVnd, lines, {}).deltaVnd };
   }
 
   // VAT-MOT-CHUYEN-01: bản sổ hiện ngay sau khi bấm bỏ hay tính lại VAT của một chuyến. Chỉ vá dấu và "đang lưu"; VAT, Thành tiền chờ số của

@@ -1626,7 +1626,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger .trip-list td:is(.price-held,.fee-held:not(:has(input))){position:relative;background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);font-size:14px;font-weight:600}
 /* Trả lời bằng chuột thì trang tự đưa con trỏ về chỗ đang gõ dở: khung của ô đó hiện như lúc tới bằng phím (:focus-visible thì không). */
 .ledger .trip-list td:is(.unit-price,.fee-edit):not([tabindex="-1"]):focus{outline:2px solid var(--accent-ink);outline-offset:-2px}
-/* Cột được nới tại chỗ (ctx.fitWaits). Bảng vừa phải chuyển sang cuộn ngang thì đợi vẽ lại: phí từ 10 triệu lấn sang lề trái, chữ nhỏ hơn một cỡ, để không đè lên dấu hỏi. */
+/* Cột được nới tại chỗ cho vừa số kèm dấu hỏi (ctx.fitWaits); ô này lấn thêm lề trái, chữ nhỏ hơn một cỡ. */
 .ledger .trip-list td.fee-held:not(:has(input)){padding-left:0;font-size:13px}
 :is(.price-held,.fee-held)>.odd-q{position:absolute;right:2px;font-size:13px;font-style:normal;font-weight:400}
 

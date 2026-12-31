@@ -847,7 +847,7 @@ test('phí chưa ghi ở cột đang trống: ẩn cột trống hay thu hẹp c
   }, world => { differsFive(world); world.feeColumns = [1, 2, 3, 4]; });
 });
 
-test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền sau khi ghi tính cả khoản ấy, câu hỏi nói rõ', async () => withPage(async ({ page, world }) => {
+test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền sau khi ghi tính cả khoản ấy, câu hỏi không nêu chênh của sổ cũ', async () => withPage(async ({ page, world }) => {
   const slow = await gate(page, '/api/v7/trips/fees/add');
   await page.locator('td.fee-other[data-fee-target="legacy:22"]').click();
   await page.locator('.fee-drawer .fee-add-amount').fill('200000');
@@ -858,12 +858,39 @@ test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền s
   await type(page, old22(page), '1000000');
   await away(page);
   await old22(page).focus();
-  assert.match(await question(page).innerText(), /Thành tiền 95\.000\.000 → 91\.200\.000\?\s+Bảo hiểm 300\.000 → 1\.000\.000 · khoản đang lưu và chênh của sổ cũ −4\.500\.000/);
+  assert.match(await question(page).innerText(), /Thành tiền 95\.000\.000 → 91\.200\.000\?\s+Bảo hiểm 300\.000 → 1\.000\.000\s/);
+  assert.doesNotMatch(await question(page).innerText(), /chênh|đang lưu/);
   slow.open();
   await settled(page);
   assert.match(await question(page).innerText(), /Thành tiền 90\.500\.000 → 91\.200\.000\?/);
   assert.deepEqual([feeSets(world), await typedMark(old22(page))], [[], HELD('1.000.000')]);
 }, differsFive));
+
+// Lệnh của phí thứ nhất đang gửi thì sổ trên màn đã có khoản đó mà Thành tiền chưa tính lại: phần chênh không còn là chênh của sổ cũ, nên không nêu.
+test('hai phí cùng chờ ở một dòng, đồng ý phí thứ nhất: câu hỏi phí thứ hai đúng Thành tiền trước → sau, chênh của sổ cũ chỉ nêu khi không khoản nào đang lưu', async () => withPage(async ({ page, world }) => {
+  const slow = await gate(page, '/api/v7/trips/fees/set'), second = fee(page, 'legacy:22', 1), ask = async () => (await question(page).innerText()).replace(/\s+/g, ' ');
+  await type(page, old22(page), '1000000');
+  await type(page, second, '500000');
+  await away(page);
+  // Cả hai còn chờ: mỗi câu hỏi chỉ tính số của ô mình, chênh của sổ là 90.300.000 − 95.000.000.
+  await second.focus();
+  assert.match(await ask(), /Thành tiền 95\.000\.000 → 90\.800\.000\? Neo \+500\.000 · chênh của sổ cũ −4\.700\.000/);
+  await old22(page).focus();
+  assert.match((await question(page).innerText()), ASKED);
+  await question(page).getByRole('button', { name: 'Đồng ý' }).click();
+  await slow.arrived;
+  await second.focus();
+  await question(page).waitFor();
+  const during = await ask();
+  assert.match(during, /Thành tiền 95\.000\.000 → 91\.500\.000\?/);
+  assert.doesNotMatch(during, /chênh|đang lưu/);
+  slow.open();
+  await settled(page);
+  await second.focus();
+  await page.waitForTimeout(300);
+  assert.equal(feeSets(world).length, 1, 'phí thứ hai chưa đồng ý thì chưa gửi');
+  assert.deepEqual(bookOf(world), ['1000000', '91000000']);
+}, world => { differsFive(world); world.feeColumns = [1, 4]; }));
 
 // Máy không có Segoe UI thì chữ rộng hơn (máy Ubuntu của CI): cột nới ngay lúc số vừa chờ, không đợi sổ vẽ lại.
 test('phí tám chữ số vừa chờ, ô kế đang mở: không đè dấu hỏi, không tràn mép ô, tiêu đề và dòng tổng thẳng cột, cả khi phông rộng hơn', async () => {
@@ -887,6 +914,35 @@ test('phí tám chữ số vừa chờ, ô kế đang mở: không đè dấu h�
     }, cell.at);
     assert.ok(seen.mark >= 0 && seen.edge >= 0 && seen.widths === 1, `${at}: ${JSON.stringify(seen)}`);
   }, world => { differsFive(world); world.feeColumns = [1, 2, 3, 4]; });
+});
+
+// Màn 1000px: bảng đang vừa khung, cột phí nới thêm là phải chuyển sang cuộn ngang, mà đang gõ ô khác thì chưa vẽ lại được.
+test('màn 1000px, phí chín chữ số, ô kế đang mở: dấu hỏi không đè số ở một hay hai cột; bảng vẫn trong khung, ô đang gõ còn nguyên; vẽ lại vẫn không đè', async () => {
+  for (const font of [null, 'Verdana, "DejaVu Sans", sans-serif']) for (const types of [[4], [4, 1]]) await withPage(async ({ page, world }) => {
+    if (font) await page.addStyleTag({ content: `body, body * { font-family: ${font} !important; }` });
+    // Phông rộng hay hai cột phí thì ở 1000px bảng đã cuộn ngang sẵn: lấy bề rộng nhỏ nhất mà bảng còn vừa khung.
+    let wide = 990;
+    do { wide += 10; await page.setViewportSize({ width: wide, height: 800 }); await page.waitForTimeout(350); } while (await page.locator('.ledger-book.fee-over').count() && wide < 1300);
+    assert.equal(await page.locator('.ledger-book.fee-over').count(), 0, 'lúc đầu bảng vừa khung');
+    const seen = () => page.evaluate(wheres => wheres.map(where => {
+      const td = document.querySelector(where), words = document.createRange(), box = td.getBoundingClientRect(), table = td.closest('table');
+      words.selectNode(td.firstChild);
+      const number = words.getBoundingClientRect();
+      return { mark: td.querySelector('.odd-q').getBoundingClientRect().left - number.right, edge: number.left - box.left, widths: new Set([...document.querySelectorAll(`.ledger-book col.col-${td.cellIndex}`)].map(col => col.style.width)).size,
+        over: table.closest('.fee-over') ? 0 : Math.round(table.getBoundingClientRect().right - document.querySelector('.ledger-book').getBoundingClientRect().right) };
+    }), types.map(kind => fee(page, 'legacy:22', kind).at));
+    const fits = (list, when) => { for (const one of list) assert.ok(one.mark >= 0 && one.edge >= 0 && one.widths === 1 && one.over <= 0, `${font ?? 'mặc định'} ${wide}px ${types} ${when}: ${JSON.stringify(list)}`); };
+    for (const kind of types) await type(page, fee(page, 'legacy:22', kind), '111500000');
+    await rowPrice(page, 12).click();
+    await page.keyboard.type('4');
+    fits(await seen(), 'đang gõ ô khác');
+    assert.equal(await page.evaluate(() => document.activeElement.value), '4', 'ô đang gõ còn nguyên');
+    await page.keyboard.press('Escape');
+    await away(page);
+    await page.waitForTimeout(600);
+    fits(await seen(), 'đã vẽ lại');
+    assert.deepEqual([feeSets(world), await page.locator('.ledger-book.fee-over').count()], [[], 1], 'vẽ lại thì bảng cuộn ngang');
+  }, world => { differsFive(world); world.feeColumns = types; if (types.length > 1) world.legacy[1].fee_lines.push({ id: 812, fee_type_id: 1, amount_vnd: '200000', note: null }); });
 });
 
 test('chép ô đang chờ ra số của sổ; Debit note nói còn phí chưa ghi; số tám chữ số không đè dấu hỏi', async () => withPage(async ({ page }) => {

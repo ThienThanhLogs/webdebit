@@ -82,12 +82,13 @@
   let fitWidth = 0;
   // MO-SO-NHANH-04: vùng sổ đo được bề ngang khác (lần vẽ đầu chưa biết, mở/đóng khung bên) thì chỉ bề ngang cột đổi: sửa tại chỗ
   // các <col class="col-N"> thay vì dựng lại cả sổ. Bảng chuyển sang hay thôi cuộn ngang (fee-over đổi cấu trúc khung bảng chuyến,
-  // renderShell) thì trả false để vẽ lại như cũ.
-  function refitColumns(width, args) {
+  // renderShell) thì trả false để vẽ lại như cũ; waits (số phí vừa chờ, PHI-ROI-O-01) thì giữ kiểu khung cũ, cột chữ nhường tạm.
+  function refitColumns(width, args, waits = false) {
     const wasOver = feeOver;
     fitWidth = width;
     useLiveColumns(...args);
-    if (feeOver !== wasOver) return false;
+    if (waits && feeOver && !wasOver) wide = SoKhachV7ChiaCot.lend(wide, Math.floor(width) - 2, ['Tuyến', 'Shipper', 'Consignee'].map(name => labels.indexOf(name)).filter(index => index > 0));
+    if (waits) feeOver = wasOver; else if (feeOver !== wasOver) return false;
     for (const col of root.querySelectorAll('col[class^="col-"]')) {
       const index = Number(col.className.slice(4));
       if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
@@ -549,7 +550,7 @@
       useLiveColumns(...argsOf());
       // Bảng không vừa màn mà người dùng chưa chọn gì: cột phí trống tự ẩn trước khi phải cuộn ngang; nút cột phí ghi số cột đang ẩn.
       if (feeOver && feeOverride === null && feeShowAll && feeEmpty) { pickCols(false); useLiveColumns(...argsOf()); }
-      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf());
+      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf(), true);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
       if (refresh?.id === 'refresh-data') {
