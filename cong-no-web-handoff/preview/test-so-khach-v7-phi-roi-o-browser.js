@@ -258,6 +258,21 @@ test('gõ số khác vào ô chờ xóa thì ghi số đó, thôi chờ; mở ra
   assert.deepEqual([sent(world), await mark(cell), await count(page).count()], [[['trips/fees/set', 11, '300000']], PLAIN('300.000'), 0]);
 }));
 
+test('gõ số khác vào ô chờ xóa: thôi chờ ngay lúc lệnh còn đang gửi, và không báo nhầm "Chưa xóa" khi lưu xong', async () => withPage(async ({ page, world }) => {
+  const cell = fee(page, 'trip:11'), slow = await gate(page, '/api/v7/trips/fees/set');
+  await clear(page, cell);
+  await away(page);
+  await type(page, cell, '300000');
+  await page.keyboard.press('Enter');
+  await slow.arrived;
+  assert.deepEqual([await mark(cell), await count(page).count()], [PLAIN('300.000'), 0]);
+  slow.open();
+  await settled(page);
+  await page.waitForTimeout(400);
+  assert.deepEqual([sent(world), await mark(cell), await count(page).count()], [[['trips/fees/set', 11, '300000']], PLAIN('300.000'), 0]);
+  assert.equal(await page.getByText('Chưa xóa').count(), 0);
+}));
+
 test('máy chủ từ chối lệnh xóa lúc đang gõ giá: con trỏ ở yên, phí hiện lại, câu báo nói chưa lưu, không còn dấu chờ xóa', async () => withPage(async ({ page, world }) => {
   const cell = fee(page, 'trip:11');
   await clear(page, cell);
@@ -298,7 +313,7 @@ test('sổ vẽ lại: dấu chờ xóa và câu hỏi đang mở còn nguyên; 
   assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count(), sent(world)], [PLAIN('350.000'), 0, 0, []]);
   assert.match(await page.locator('.live-notice').first().innerText(), /Chưa xóa Bảo hiểm của DEMU1234567: ô này vừa đổi/);
 }));
-test('người khác vừa đổi khoản đang chờ mà màn chưa kịp vẽ: bấm Xóa không xóa số mới', async () => withPage(async ({ page, world }) => {
+test('người khác vừa đổi khoản đang chờ mà trang chưa đọc lại sổ: bấm Xóa thì máy chủ từ chối vì bản sổ cũ, số mới còn nguyên', async () => withPage(async ({ page, world }) => {
   const cell = fee(page, 'trip:11');
   await clear(page, cell);
   await away(page);
@@ -311,6 +326,50 @@ test('người khác vừa đổi khoản đang chờ mà màn chưa kịp vẽ:
   assert.deepEqual([world.trips[0].fee_lines.map(line => line.amount_vnd), await cell.innerText()], [['350000'], '350.000']);
 }));
 
+// Dòng sổ gốc 22 có Bảo hiểm 300.000 và Thành tiền khác đơn giá + phụ phí.
+const differs = world => { world.legacy[1].fee_lines = [{ id: 811, fee_type_id: 4, amount_vnd: '300000', note: null }]; world.legacy[1].current.counted_vnd = '95000000'; };
+// Lệnh gõ trước bị từ chối đúng lúc nút Xóa đang được nhấn: trang đã về số thật mà màn chưa vẽ (chuột còn nhấn thì hoãn vẽ), câu hỏi vẫn nói số vừa gõ.
+// Phiên bản sổ không đổi và không ai khác sửa dòng này, nên máy chủ sẽ nhận lệnh xóa: chỉ còn trang tự chặn.
+const pressYesWhileRefused = async (page, world, slow) => {
+  await question(page).locator('.price-yes').hover();
+  await page.mouse.down();
+  world.failNext = { error: 'INVALID_INPUT', message: 'Số này chưa ghi được.' };
+  slow.open();
+  await settled(page);
+  const asked = (await question(page).innerText()).replace(/\s+/g, ' ');
+  await page.mouse.up();
+  await settled(page);
+  await page.waitForTimeout(400);
+  return asked;
+};
+for (const [name, id, back, notice] of [['phí về số cũ', 11, '200.000', /Chưa xóa Bảo hiểm của DEMU1234567: ô này vừa đổi/], ['ô về trống', 12, '', /Chưa lưu Bảo hiểm của DEMU1234512/]]) {
+  test(`số vừa gõ bị từ chối lúc đang nhấn Xóa, ${name}: máy chủ sẵn sàng nhận mà trang không gửi lệnh xóa`, async () => withPage(async ({ page, world }) => {
+    const cell = fee(page, `trip:${id}`), slow = await gate(page, '/api/v7/trips/fees/set'), before = structuredClone(world.trips);
+    await type(page, cell, '350000');
+    await page.keyboard.press('Enter');
+    await slow.arrived;
+    await clear(page, cell);
+    await away(page);
+    await cell.focus();
+    assert.match(await pressYesWhileRefused(page, world, slow), /Xóa Bảo hiểm 350\.000 đ\?/, 'màn còn câu hỏi về số vừa gõ');
+    assert.deepEqual([sent(world), world.trips], [[['trips/fees/set', id, '350000']], before]);
+    assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count()], [PLAIN(back), 0, 0]);
+    assert.match(await page.locator('.live-notice').first().innerText(), notice);
+  }, five));
+}
+test('giá vừa gõ của dòng sổ gốc bị từ chối lúc đang nhấn Xóa: phí không đổi nhưng Thành tiền sẽ đổi khác câu vừa đọc, trang hỏi lại, chưa gửi', async () => withPage(async ({ page, world }) => {
+  const cell = fee(page, 'legacy:22'), slow = await gate(page, '/api/v7/legacy/edit'), before = structuredClone(world.legacy[1]);
+  await clear(page, cell);
+  await page.locator('td[data-kind="legacy"][data-id="22"][data-field="unit_price_vnd"]').click();
+  await page.keyboard.type('91000000');
+  await page.keyboard.press('Enter');
+  await slow.arrived;
+  await cell.focus();
+  assert.match(await pressYesWhileRefused(page, world, slow), /Thành tiền 95\.000\.000 → 91\.000\.000/, 'câu người dùng đọc tính theo giá vừa gõ');
+  assert.deepEqual([fees(world).filter(([path]) => path === 'trips/fees/set'), world.legacy[1]], [[], before]);
+  assert.deepEqual([await mark(cell), await count(page).innerText()], [WAITS('300.000'), '1 khoản chờ xóa']);
+  assert.match(await question(page).innerText(), /Xóa Bảo hiểm 300\.000 đ\?\s+Thành tiền 95\.000\.000 → 90\.000\.000/);
+}, differs));
 test('sang tháng khác rồi bấm nút đếm: về đúng ô đang chờ và hỏi; đóng tab lúc còn khoản chờ thì trình duyệt hỏi', async () => withPage(async ({ page, world }) => {
   const cell = fee(page, 'trip:11');
   await clear(page, cell);
@@ -424,7 +483,7 @@ test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí, xóa tr�
   await question(page).locator('.price-yes').click();
   await settled(page);
   assert.deepEqual(sent(world), [['trips/fees/set', 22, null]]);
-}, world => { world.legacy[1].fee_lines = [{ id: 811, fee_type_id: 4, amount_vnd: '300000', note: null }]; world.legacy[1].current.counted_vnd = '95000000'; }));
+}, differs));
 
 test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: rời ô phí cũng hỏi trước; Thôi thì trả ô cũ, Ghi thì gửi một lệnh', async () => withPage(async ({ page, world }) => {
   await type(page, fee(page, 'legacy:22'), '1000000');
