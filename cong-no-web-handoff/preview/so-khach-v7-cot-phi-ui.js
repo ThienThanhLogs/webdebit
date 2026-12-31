@@ -189,6 +189,7 @@
     if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
     CongNoMenu.place();
     refocus();
+    window.SoKhachV7LoiBong?.veLai(ctx.feeTypes);   // chạy bóng đọc thứ tự dòng vừa vẽ
   };
   ctx.busyChecks.push(() => asking || sending);
   root.addEventListener('click', event => {
