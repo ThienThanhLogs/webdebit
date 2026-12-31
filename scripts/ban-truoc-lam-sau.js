@@ -2,7 +2,7 @@
 // BAN-TRUOC-01: việc mới thì bàn trước, làm sau (docs/decisions/ban-truoc-01.md, skill ban-truoc-lam-sau).
 //
 //   node scripts/ban-truoc-lam-sau.js                                      xem điều đã ghi cho nhánh này
-//   node scripts/ban-truoc-lam-sau.js nho "<đổi gì, một câu>"              việc nhỏ hoặc lỗi rõ: làm luôn
+//   node scripts/ban-truoc-lam-sau.js nho "<đổi gì, một câu>"              việc nhỏ hoặc lỗi rõ đã xác nhận phạm vi
 //   node scripts/ban-truoc-lam-sau.js chot "<mục tiêu>" "<lời người dùng>" việc mới: người dùng đã chọn
 //   node scripts/ban-truoc-lam-sau.js hook                                 .claude/settings.json gọi sau mỗi lệnh
 //

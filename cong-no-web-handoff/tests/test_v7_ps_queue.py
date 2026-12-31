@@ -168,6 +168,7 @@ class QueueTest(unittest.TestCase):
         row, book = ps_row(neo="1500000"), ledger([trip()])
         item = project([row], book)["review"][0]
         self.assertEqual((item["status"], item["keepable"], item["source_fingerprint"]), ("WEB_NO_FEE", True, ps_identity(row)))
+        self.assertEqual(item["pending_fees"], [{"name": "Neo", "fee_type_id": 4, "amount": "1500000"}])
         book["events"] = [{"id": 1, "kind": "sheet_conflict_resolved", "after": {
             "field": "task_ps", "target": {"kind": "trip", "id": 11}, "sheet_value": ps_identity(row),
             "target_value": {"unit_price_vnd": "1000000", "other_fee_vnd": None}, "decision": "keep_web"}}]
@@ -177,17 +178,58 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(len(project([row], book)["review"]), 1)
         self.assertFalse(project([ps_row(neo="1500000")], ledger([trip(), trip(12)]))["review"][0]["keepable"])
 
+    def test_compare_types_without_discount(self):
+        discount = line(90, 2, -3200000, "giữ ghi chú")
+        lines = [discount, line(91, 4, 700000), line(92, 4, 300000), line(93, 6, 900000)]
+        book = ledger([trip(lines=lines)])
+        result = project([ps_row(neo="1500000")], book)
+        self.assertEqual(result["ready"], [])
+        item = result["review"][0]
+        self.assertEqual((item["web_total"], item["discount_vnd"], item["outside_vnd"]), ("1000000", "-3200000", "900000"))
+        self.assertEqual(item["comparison"], [{"name": "Neo", "fee_type_id": 4, "sheet": "1500000",
+                                                "web": "1000000", "delta": "500000"}])
+        self.assertEqual((item["before"], item["after"]), (lines, []))
+        self.assertEqual(book["trips"][0]["fee_lines"][0], discount)
+        exact = project([ps_row(neo="1000000")], book)
+        self.assertEqual((exact["ready"], exact["review"]), ([], []))
+
+    def test_offsetting_diffs_and_same_type_overcharge_never_feed_split(self):
+        cases = [
+            (ps_row(neo="600000", dien="900000"), [line(1, 4, 500000), line(2, 5, 1000000)], ["100000", "-100000"]),
+            (ps_row(neo="600000"), [line(1, 4, 700000), line(2, 1, 800000)], ["-100000"]),
+            (ps_row(neo="600000"), [line(1, 4, 700000), line(2, 2, -100000)], ["-100000"]),
+        ]
+        for row, lines, deltas in cases:
+            result = project([row], ledger([trip(lines=lines)]))
+            self.assertEqual(result["ready"], [])
+            self.assertEqual([p["delta"] for p in result["review"][0]["comparison"]], deltas)
+
+    def test_partial_split_cannot_duplicate_neo_already_on_two_lines(self):
+        lines = [line(1, 4, 300000), line(2, 4, 300000), line(3, 1, 1600000)]
+        result = project([ps_row(neo="600000", dien="900000")], ledger([trip(lines=lines)]))
+        self.assertEqual(result["ready"], [])
+        item = result["review"][0]
+        self.assertEqual(item["after"], [])
+        self.assertEqual([p["delta"] for p in item["comparison"]], ["0", "900000"])
+
+    def test_discount_only_keeps_pending_column_and_no_automatic_write(self):
+        result = project([ps_row(neo="600000")], ledger([trip(lines=[line(1, 2, -900000)])]))
+        self.assertEqual(result["ready"], [])
+        item = result["review"][0]
+        self.assertEqual((item["status"], item["pending_fees"][0]["name"], item["discount_vnd"]),
+                         ("WEB_NO_FEE", "Neo", "-900000"))
+
     def test_review_statuses(self):
         cases = [
-            (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 1, 1000000)])]), "TOTAL_DIFF", "Sổ khách tính 1.000.000 đ phụ phí, PS ghi 1.500.000 đ"),
+            (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 1, 1000000)])]), "TOTAL_DIFF", "Neo · Sheet 1.500.000 đ, sổ 0 đ, sổ thiếu 1.500.000 đ · Khoản khác trên sổ 1.000.000 đ"),
             (ps_row(neo="1500000"), ledger([trip()]), "WEB_NO_FEE", "PS ghi 1.500.000 đ phụ phí, sổ khách chưa thu"),
-            (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 6, 1500000)])]), "TYPED_CONFLICT", "Web đã phân loại khác PS"),
+            (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 6, 1500000)])]), "TYPED_CONFLICT", "Neo · Sheet 1.500.000 đ, sổ 0 đ, sổ thiếu 1.500.000 đ · Khoản khác trên sổ 1.500.000 đ"),
             (ps_row(neo="1500000") | {"problems": [{"field": "ghep", "code": "PS_TYPO", "value": "1"}]},
              ledger([trip(lines=[line(91, 1, 1000000)])]), "PS_TYPO", "Ghép = 1 trên PS, có thể gõ sai"),
             (ps_row(neo="1500000") | {"combined_vnd": "3000000"}, ledger([trip()]), "WEB_NO_FEE",
              "PS ghi 4.500.000 đ phụ phí, sổ khách chưa thu"),
             (ps_row(neo="1500000") | {"combined_vnd": "3000000"}, ledger([trip(lines=[line(91, 3, 3000000)])]), "TOTAL_DIFF",
-             "Sổ khách tính 3.000.000 đ phụ phí, PS ghi 4.500.000 đ"),
+             "Neo · Sheet 1.500.000 đ, sổ 0 đ, sổ thiếu 1.500.000 đ · Health + KĐ · Sheet 3.000.000 đ, sổ 0 đ, sổ thiếu 3.000.000 đ · Khoản khác trên sổ 3.000.000 đ"),
             (ps_row(neo="1500000") | {"source_error": "B4 PS trùng dòng", "ps_match_count": 2}, ledger([trip()]),
              "PS_SOURCE_ERROR", "Bộ lập bill báo lỗi: B4 PS trùng dòng"),
             (ps_row(neo="1500000"), ledger([trip(), trip(12)]), "AMBIGUOUS", "Cont khớp nhiều chuyến hoặc nhiều dòng PS cùng một chuyến"),

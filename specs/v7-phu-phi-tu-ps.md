@@ -191,3 +191,23 @@ Spec: revert commit. Khi đã code: tắt timer runner PS (sổ trả `unavailab
 5. **14 dòng PS có tiền không vào `CONT_MASTER`** (tháng 5–6): web không thấy các khoản này. Nếu chúng là phí thật thì phải sửa trong bộ lập bill (khớp booking), không sửa ở web.
 
 <!-- du-lieu-gia: 1.500.000 2.000.000 -->
+
+## Đối soát theo loại phí (28/12/2026)
+
+Quy tắc này thay phần xử lý Giảm trừ và so tổng ở trên. Cộng các dòng cùng loại trên sổ rồi so riêng với từng cột có tiền trên PS. Hiện chênh lệch bằng số Sheet trừ số sổ. Các khoản ngoài cột đối chiếu được nêu riêng. Hai chênh lệch bù nhau vẫn cần kiểm tra.
+
+Giảm trừ nhận diện theo khóa hệ thống discount. Tách khỏi phép so và giữ nguyên trên sổ, kể cả ghi chú. Không tự tách phí trên chuyến có giảm trừ. Nếu chỉ có giảm trừ, phí từ PS vẫn chờ duyệt. Cước tàu vẫn theo quy tắc riêng. Giữ cơ chế tách số chưa phân loại khi an toàn, không dùng khoản chưa phân loại để tự bù một loại đã có số khác Sheet. Mở đối soát không ghi tiền.
+
+## Bổ sung nguồn ngoài bảng tổng và tra cứu chuyến (28/12/2026)
+
+Trong Việc cần làm, Đối soát phụ phí đọc thêm X đến AA của mẫu tháng 7 và X của mẫu từ tháng 8. Giữ nguyên tên cột gốc. Chỉ cộng số hợp lệ ở cột đã nhận diện. Ô chưa rõ tiêu đề hiện số để tra soát nhưng loại khỏi tổng. Không đưa những ô này vào PS_DATA, phép so CONT_MASTER hay hàng chờ tự tách.
+
+Nếu chưa ghép được, tìm cont trong các sổ rồi đọc lại chuyến còn hiệu lực. Chỉ báo tìm được khi có một chuyến, khớp ngày, sổ theo chủ hàng, booking khi mẫu có booking và không chờ kiểm. Nếu chưa đủ điều kiện thì nêu lý do theo từng ứng viên. Thiếu cont thì giữ cảnh báo tại dòng nguồn. Liên kết từ màn đối soát mở chuyến kèm thông tin nguồn chỉ đọc. Không thay đổi tiền, lịch sử hay câu trả lời giữ sổ.
+
+### Gợi ý ngay trong sổ khách
+Khi mở sổ, chiếu thêm nguồn chưa ghép và ngoài vùng theo chuyến, tháng sổ, loại phí. Ô vàng để xem phí chờ duyệt, cam để kiểm tra nguồn. Nhiều nguồn cùng ô phải xem từng khoản. Tên chưa có trong danh mục dùng cột tạm chỉ đọc. Không đổi tiền, không đưa vào lệnh tách, giữ hoặc lịch sử. Kiểm bằng test_v7_ps_audit.py và test-so-khach-v7-ps-browser.js.
+
+### Duyệt từng ô bổ sung
+Người dùng bấm ô vàng để chọn Tính khách hoặc Không tính. Ô cam bắt buộc xác nhận đúng chuyến trước cả hai lựa chọn. Loại phí chưa có trong danh mục cần chọn loại ghi sổ. Sheet thiếu tiền thì không tính khách. Khi số cũ khác đơn giá cộng phụ phí, xác nhận thành tiền trước và sau. Không mở khóa tháng cho máy.
+
+POST /api/v7/ps/decision kiểm phiên bản sổ, nguồn, chuyến và loại phí. Máy chủ đọc lại tiền. Lệnh thêm dùng add_trip_fees, bỏ qua dùng keep_sheet_task phạm vi nguồn PS, riêng từng ô để không thay câu trả lời task_ps. Khóa giao dịch theo tab, cont, ngày và cột. Nếu nhiều dòng cùng khóa, hiển thị từng dòng nhưng dừng duyệt cho đến khi phân biệt được nguồn. Ô dịch dòng vẫn giữ quyết định. So lại các sổ qua lịch sử trước khi ghi, chỉ một quyết định cho một nguồn. Thay đổi định danh chuyến hoặc đổi tab/cột cần người dùng đối chiếu lại. Kiểm bằng test_v7_ps_audit.py và test-so-khach-v7-ps-browser.js.

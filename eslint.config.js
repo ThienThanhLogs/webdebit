@@ -53,6 +53,7 @@ module.exports = [
         BangThuModel: "readonly",
         ThuChiModel: "readonly",
         BaoCaoThangModel: "readonly",
+        DoanhThuModel: "readonly",
         MayChayModel: "readonly",
         SoKhachV7PhiModel: "readonly",
         SoKhachV7ThuTu: "readonly",   // thứ tự chuyến theo file booking (so-khach-v7-thu-tu.js)

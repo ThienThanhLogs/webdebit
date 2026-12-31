@@ -79,6 +79,16 @@ globalThis.InboxTable = (() => {
     add(unsorted.filter(item => !item.commodity), 'commodity'); add(unsorted.filter(item => item.commodity), 'transport');
     return [...map.values()].filter(b => groups.some(g => g.keys.some(key => count(b, key))));
   }
+  // BAO-THIEU-PHI-01: mỗi chuyến có thể thiếu phí một dòng chữ, chỉ để biết: không nút, nhập phí xong thì tự hết.
+  function missingFees(data, { esc, label, year }) {
+    const day = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}${year && iso.slice(0, 4) !== year ? `/${iso.slice(0, 4)}` : ''}` : '';
+    const rows = (data?.missing_fees?.items ?? []).map(row => `<li><b>Thiếu ${esc(row.fees.join(', '))}</b><span>${esc([
+      row.customer_id === null ? 'Chưa thấy chuyến' : label(row), row.container, day(row.date)].filter(Boolean).join(' · '))}</span></li>`);
+    const list = rows.length ? `<ul class="missing-fees" aria-label="Chuyến có thể thiếu phí">${rows.join('')}</ul>` : '';
+    // Không đọc được giấy thì nói ra: im lặng ở đây sẽ bị hiểu là không thiếu gì. Đang tính lại thì chờ lượt đó xong.
+    const failed = data?.state === 'ready' && !data.refreshing && data.missing_fees?.unavailable;
+    return list + (failed ? '<p class="inbox-note warn">Chưa đọc được giấy bảo hiểm, có thể còn chuyến thiếu phí chưa hiện.</p>' : '');
+  }
   function render(data, opts) {
     const { esc, label, dashboard, unsorted, filter, open, details } = opts;
     // WEB-CHINH-01: ngày thôi dùng Sheet sổ nợ, cho dòng đầu.
@@ -87,7 +97,8 @@ globalThis.InboxTable = (() => {
     const list = books(data, dashboard, unsorted ?? []).filter(b => groups.some(g => g.keys.some(key => count(b, key)))).sort((a, b) => rank(b) - rank(a) || label(a).localeCompare(label(b), 'vi'));
     const partial = !data || ['computing', 'unavailable'].includes(data.state) || data.failed?.length || !dashboard || opts.unsorted === null;
     const shown = list.filter(b => inFilter(b, filter));
-    const total = list.length ? filter && list.length >= 5 ? `<span>Đang xem</span><strong>${shown.length}/${list.length}</strong><span>sổ còn việc</span>` : `<strong>${list.length}</strong><span>sổ còn việc</span>` : partial ? '<strong>Chưa đủ dữ liệu</strong>' : '<strong class="all-done">Hết việc</strong>';
+    const fees = missingFees(data, opts);
+    const total = list.length ? filter && list.length >= 5 ? `<span>Đang xem</span><strong>${shown.length}/${list.length}</strong><span>sổ còn việc</span>` : `<strong>${list.length}</strong><span>sổ còn việc</span>` : partial ? '<strong>Chưa đủ dữ liệu</strong>' : fees ? '<strong>0</strong><span>sổ còn việc</span>' : '<strong class="all-done">Hết việc</strong>';
     const computing = data?.state === 'computing' ? `đang tính việc từ Sheet ${data.books_done ?? 0}/${data.books_total ?? '—'} sổ` : '';
     const errors = !data ? `<p class="inbox-error" role="alert">${esc(opts.failedText)} <button type="button" class="btn" data-inbox-retry>Thử lại</button></p>` : data.state === 'unavailable' ? '<p class="inbox-note warn">Chưa đọc được bản lấy từ Sheet. Bấm Làm mới để lấy lại; việc dưới đây có thể thiếu.</p>' : data.failed?.length ? `<p class="inbox-note warn">${data.failed.length} sổ chưa tính được, việc của các sổ này có thể thiếu.</p>` : '';
     const showFilters = list.length >= 5;
@@ -118,11 +129,11 @@ globalThis.InboxTable = (() => {
       return `${n} ${{ missing: 'chưa giá', removed: 'booking bỏ', checks: 'cần xem', trips_new: 'mới', baseline: 'số dư đầu', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' }[key]}`;
     };
     const foot = showFilters ? `<tfoot><tr><th scope="row" class="cn-pin">${filter ? `Cộng ${shown.length} sổ đang xem` : 'Cộng'}</th>${columns.map((keys, i) => `<td${dim(i)}>${keys.map(footPart).filter(Boolean).join(' · ')}</td>`).join('')}<td class="cn-pin-end"></td></tr></tfoot>` : '';
-    const table = shown.length ? `<div class="cn-table-wrap work-scroll"><table class="cn-table is-stack work-table"><thead><tr><th scope="col" class="cn-pin">Khách</th>${['Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ'].map((text, i) => `<th scope="col"${dim(i)}>${text}</th>`).join('')}<th scope="col" class="is-key cn-pin-end"><span class="sr-only">Mở</span></th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>` : `<p class="empty">${icon('check', 28)}${filter ? 'Không có sổ nào có việc loại này.' : partial ? 'Đang chờ đủ dữ liệu để tính việc.' : 'Hôm nay không còn việc.'}</p>`;
+    const table = shown.length ? `<div class="cn-table-wrap work-scroll"><table class="cn-table is-stack work-table"><thead><tr><th scope="col" class="cn-pin">Khách</th>${['Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ'].map((text, i) => `<th scope="col"${dim(i)}>${text}</th>`).join('')}<th scope="col" class="is-key cn-pin-end"><span class="sr-only">Mở</span></th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>` : fees && !filter && !partial ? '' : `<p class="empty">${icon('check', 28)}${filter ? 'Không có sổ nào có việc loại này.' : partial ? 'Đang chờ đủ dữ liệu để tính việc.' : 'Hôm nay không còn việc.'}</p>`;
     const textCount = totalCount('text_diff', list);
     const textNote = textCount ? `<p class="inbox-note">Lệch chữ: ${textCount} chỗ ở ${list.filter(b => b.text_diff > 0).length} sổ. Không đụng tiền; ${data?.auto?.text_enabled ? 'máy lấy theo Sheet ở lượt tính tới.' : 'máy chưa bật tự lấy theo Sheet.'}</p>` : '';
     const shared = showFilters ? list.filter(b => groups.filter(g => inFilter(b, g.key)).length > 1).length : 0;
-    const don = `<section class="inbox work-card" aria-labelledby="h-inbox"><div class="work-toolbar"><h2 id="h-inbox" class="band-count">${total}</h2>${chips}</div><p class="dc-lead">Việc còn dở trên từng sổ web.${shared ? ` Có ${shared} sổ nằm ở hơn một nhóm, nên số sổ của ba nhóm cộng lại nhiều hơn ${list.length}.` : ''}</p>${opts.actionHtml ?? ''}${opts.undoHtml ?? ''}${table}${textNote}</section>`;
+    const don = `<section class="inbox work-card" aria-labelledby="h-inbox"><div class="work-toolbar"><h2 id="h-inbox" class="band-count">${total}</h2>${chips}</div><p class="dc-lead">Việc còn dở trên từng sổ web.${shared ? ` Có ${shared} sổ nằm ở hơn một nhóm, nên số sổ của ba nhóm cộng lại nhiều hơn ${list.length}.` : ''}</p>${fees}${opts.actionHtml ?? ''}${opts.undoHtml ?? ''}${table}${textNote}</section>`;
     // WEB-CHINH-01: dòng đầu nói Sheet sổ nợ đã thôi dùng (ngày từ file đánh dấu), kèm cờ đang tính và đang cập nhật.
     const since = /^\d{4}-\d{2}-\d{2}$/.test(sheetOff ?? '') ? ` từ ${sheetOff.slice(8, 10)}/${sheetOff.slice(5, 7)}/${sheetOff.slice(0, 4)}` : '';
     const status = `<section class="viec-status" aria-label="Sheet sổ nợ"><div class="status-line"><strong class="cn-tag is-ok">Sheet sổ nợ đã thôi dùng${esc(since)}</strong><span>Web là sổ chính. Máy không còn so hay chép từ Sheet sổ nợ.</span>${computing ? `<span class="cn-tag is-warning computing">${esc(computing)}</span>` : ''}${opts.stale ? '<span class="muted refreshing" role="status">Đang cập nhật…</span>' : ''}</div></section>`;
@@ -221,7 +232,7 @@ globalThis.InboxTable = (() => {
     const psAt = r => r.target_kind ? { [r.target_kind === 'legacy' ? 'legacy' : 'trip']: r.target_id, month: r.month, mo: 'ps' } : { cont: r.container, month: r.event_date ?? r.date, mo: 'ps' };
     const psButtons = r => `${r.closable ? closeBtn('ps', r.source_fingerprint) : ''}${link('Mở trong sổ', psAt(r))}`;
     const psKey = (r, i) => r.closable ? `source:${r.source_fingerprint}` : `ps:${r.status ?? 'READY'}:${r.target_kind ?? ''}:${r.target_id ?? i}`;
-    const psText = r => ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null
+    const psText = r => r.comparison?.length ? r.message : ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null
       ? `${r.status === 'WEB_NO_FEE' ? 'Chưa tính khách' : 'Lệch phụ phí'} · bảng chi phí ${F.full(r.ps_total)}, sổ ${F.full(r.web_total ?? '0')}`
       : String(r.message || 'Cần xem').replace(/\bPS\b/g, 'bảng chi phí');
     const psReady = (ledger.ps_fees?.ready ?? []).map((r, i) => {
@@ -230,8 +241,9 @@ globalThis.InboxTable = (() => {
     });
     // Dấu + chỉ cho khoản lệch (sổ thiếu so với bảng chi phí); khoản chưa tính khách thì số là cả khoản, hiện chữ nhạt không dấu +, như Sổ khách (CHUAN-GIAO-DIEN-01).
     const psReview = (ledger.ps_fees?.review ?? []).map((r, i) => item(r.container || 'Dòng phụ phí', r.event_date ?? r.date, psText(r),
-      ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null ? (BigInt(r.ps_total) - BigInt(r.web_total ?? 0)).toString() : null, psButtons(r), psKey(r, i),
-      { signed: r.status === 'TOTAL_DIFF', pending: r.status === 'WEB_NO_FEE' }));
+      r.comparison?.length ? (r.comparison.filter(p => p.delta !== '0').length === 1 ? r.comparison.find(p => p.delta !== '0').delta : null)
+        : ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null ? (BigInt(r.ps_total) - BigInt(r.web_total ?? 0)).toString() : null, psButtons(r), psKey(r, i),
+      { signed: r.status === 'TOTAL_DIFF' || !!r.comparison?.length, pending: r.status === 'WEB_NO_FEE' }));
     const setup = [book.baseline ? item('Số dư đầu kỳ', null, 'Chưa có · đối chiếu sổ gốc rồi nhập', null, link('Mở sổ để nhập')) : '', book.commodity ? item('Mặt hàng', null, 'Chưa gán mặt hàng chính của sổ', null, `<select class="inline-price" data-commodity="${book.customer_id}" aria-label="Mặt hàng của sổ"><option value="">Chọn mặt hàng</option>${['Sầu riêng', 'Thanh long', 'Chuối', 'Mít', 'Dừa'].map(name => `<option>${name}</option>`).join('')}</select>${btn('Lưu', 'data-save-commodity')}`, 'commodity') : '',
       book.transport ? item('Cảng/bộ', null, 'Sổ sầu riêng chưa rõ đi cảng hay đi bộ', null, `<select class="inline-price" data-transport="${book.customer_id}" aria-label="Cảng hay bộ của sổ"><option value="">Chọn cảng/bộ</option><option value="CANG">Cảng</option><option value="BO">Bộ</option></select>${btn('Lưu', 'data-save-transport')}`, 'transport') : ''].filter(Boolean);
     // ponytail: phụ phí và số dư đầu chưa có lệnh xử lý tại dòng; hai nhóm này mở đúng chỗ trong sổ thật.

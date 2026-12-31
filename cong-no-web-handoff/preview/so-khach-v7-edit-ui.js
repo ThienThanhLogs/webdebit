@@ -155,7 +155,7 @@
         if (result?.message) {
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
-          else if (document.activeElement === document.body) input.focus();   // đang gõ ở ô khác thì không giành tiêu điểm
+          else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
           return;
         }
         state = 'done';
@@ -388,9 +388,11 @@
       root.addEventListener('focusin', leave);
       // Phụ phí: mỗi chuyến một lệnh "đặt loại = số" như gõ ô cột riêng (fee-ui), không đụng khoản loại khác.
       const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
-      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
-        : plan.fee ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
-        : () => plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
+      // label: tên ô như lúc gõ tay, để câu "Chưa lưu …" nêu đúng ô khi lượt dán bị trả lại.
+      const nameOf = item => `${plan.fee ? `${plan.fee.name} của` : 'Đơn giá chuyến'} ${item.container || 'phí lẻ'}`;
+      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, domestic_vnd: item.amountVnd }))
+        : plan.fee ? plan.writes.map(item => ({ label: nameOf(item), target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
+        : () => plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
       try { await api.submitSeries(action, list); }
       catch (error) {
         over(false); pasteWriting = false; pastePlan = plan;
@@ -527,6 +529,14 @@
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
       return { focus: markOf(el), lost };
     }
+    // NHAP-LIEU-01: việc cũ xong (máy chủ vừa trả lời) thì chỉ đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu. Người dùng đã sang ô khác thì số gõ tiếp là của
+    // ô ấy. Trả false khi để yên. own: chỗ còn thuộc về việc đó, đứng ở đấy cũng như chưa đi đâu.
+    function focusIfFree(el, own = null) {
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== own) return false;
+      el?.focus({ preventScroll: true });
+      return true;
+    }
     function focusBack({ focus, lost }) {
       const now = document.activeElement;
       if (focus && !(now && now !== document.body && root.contains(now))) {
@@ -570,5 +580,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, typedBoxes, tellUnsaved });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved });
 };

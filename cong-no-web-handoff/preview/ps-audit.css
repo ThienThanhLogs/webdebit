@@ -1,0 +1,24 @@
+#ps-audit{margin:0 28px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-control);color:var(--ink);font-size:14px}
+#ps-audit summary{cursor:pointer;padding:12px 16px;font-weight:650}
+#ps-health{font-weight:400;margin-left:12px}
+#ps-report{padding:0 16px 12px}
+#ps-report .ps-tools,#ps-report .ps-cards{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+#ps-report .ps-tools span,#ps-report p,#ps-report small{font-size:13px;color:var(--ink-2);display:block}
+#ps-report input,#ps-report select,#ps-report button{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-control);font:inherit;padding:8px 10px;color:inherit}
+#ps-report .ps-cards button{flex:1;text-align:left;white-space:nowrap;padding:12px}
+#ps-report strong{display:block;font-size:18px;margin-top:4px}
+#ps-report button:hover,#ps-report button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent)}
+#ps-report .ps-scroll{overflow:auto;max-height:55vh}
+#ps-report table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#ps-report th,#ps-report td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+#ps-report th{position:sticky;top:0;background:var(--nav);color:var(--surface);z-index:1}
+#ps-report td:last-child{white-space:normal;min-width:180px}
+#ps-report td.ps-money{text-align:right;font-weight:600}
+#ps-report a{color:var(--accent-ink);font-weight:600}
+#ps-report .ps-option + .ps-option{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+#ps-report .ps-recovered{color:var(--accent-ink)}
+#ps-report .ps-candidate,#ps-report .ps-wait{color:var(--warning)}
+#ps-report .ps-done{color:var(--ok)}
+#ps-audit .ps-alert,#ps-report .ps-missing,#ps-report .ps-check{color:var(--critical);font-weight:600}
+#ps-report .ps-alert:not(:empty){background:var(--warning-soft);padding:10px}
+@media(max-width:760px){#ps-audit{margin:0 12px 12px}#ps-report{padding:0 8px 8px}#ps-health{display:block;margin:6px 0 0}#ps-report input{max-width:100%}}

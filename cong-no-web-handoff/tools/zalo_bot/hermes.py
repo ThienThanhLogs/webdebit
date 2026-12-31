@@ -318,7 +318,7 @@ class HermesAnswerer:
                 watch.stop()
             held = self.sessions.close(ticket)
             if held is not None:
-                out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
+                out.tools, out.results, out.recipe, out.cong = list(held.tools), list(held.results), list(held.recipe), held.gate
 
     def _note(self) -> str:
         return loi_dan.block(self.notes()) if self.notes is not None else ""

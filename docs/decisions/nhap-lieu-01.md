@@ -1,0 +1,44 @@
+# NHAP-LIEU-01
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không vá từng thẻ. Thiết kế, bất biến, các chặng ở [spec](../../specs/kiem-nhap-lieu.md).
+
+1. **Một lõi nhập liệu thuần** giữ con trỏ, số đang gõ, hàng đợi và kết quả từng số; thay dần từng cột sau công tắc. **Máy chủ so "số đã thấy"** của đúng ô đó trước khi ghi.
+2. **Làm theo bảy chặng, giao từng chặng một.** Đã giao chặng 0 (29/12/2026: bộ kiểm và tài liệu, không sửa mã sản phẩm) và chặng 1 (30/12/2026, điểm 7). Chặng 2 tới 6 chưa giao.
+3. **Lỗi đã biết có baseline rõ.** Lỗi mới làm đỏ; lỗi cũ hết thì cũng đỏ tới khi có người ghi nhận. Không bỏ phép kiểm hay bỏ qua ca để lấy xanh.
+4. **Bộ nhanh chạy mỗi PR, bộ sâu chạy đêm.**
+5. **PR chạy tình huống và seed cố định; seed mới chỉ ở lượt đêm và chạy tay, báo riêng** (30/12/2026). Lỗi mới ở lượt đêm vẫn đỏ. Ca phát lại không ổn định thì ghi chưa thể baseline.
+6. **Lượt ngẫu nhiên không tự gán nguyên nhân** (30/12/2026). Bỏ cơ chế sửa chuỗi rồi chạy lại để đoán "lỗi này của thẻ nào". Mọi vi phạm được lưu và báo đỏ là "chưa nhận diện", dù giống lỗi đã biết; chuỗi chưa kiểm đủ là "không kết luận được", cũng không báo đạt. Khớp baseline chỉ có ở đúng ca và seed đã khai. Đêm có hai lượt: đầy đủ, chấp nhận đỏ tới khi web hết lỗi; và sạch, luôn ghi rõ mọi thao tác và tình huống không kiểm. Ở lượt sạch, từ chối một số mà không có lý do cũng là vi phạm, dù màn có báo.
+7. **Chặng 1 viết mã ngay, không chờ ba đêm sạch** (30/12/2026). Ba đêm đó **chưa có**: đây là bỏ điều kiện, không phải đã đạt. Chỉ bỏ cho việc viết mã
+   chặng 1; review độc lập, CI xanh và quyền merge, deploy giữ như cũ. Chặng 1 chia đợt; đợt B (v445, v446, v447) làm trước.
+8. **Gõ theo hàng ở sổ chỉ có cột Khác:** Enter ở phụ phí sang ô giá chuyến kế **sau khi khoản phí đã được nhận**. Phí bị từ chối hay còn phải xác nhận thì giữ số
+   lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Chưa có mã, thuộc đợt D.
+9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
+   khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
+   ghi đè. Chưa áp cho hộp "Thành tiền sẽ đổi" ([`PHI-ROI-O-01`](phi-roi-o-01.md), mục còn mở).
+
+## Ngày / nguồn
+
+29/12/2026, người dùng, chat: "Mình duyệt hướng kiến trúc và cho phép triển khai chặng 0." và "Chưa tự merge, deploy hoặc triển khai chặng tiếp theo." Hướng do Claude đề xuất sau điều tra cùng ngày; người dùng đặt mục tiêu "loại bỏ cả một lớp lỗi nhập liệu trong tương lai, không chỉ làm xanh 19 thẻ lỗi hiện tại".
+
+Điểm 5: 30/12/2026, chủ dự án duyệt, Codex chuyển lời: "mỗi PR chạy bộ tình huống và seed cố định kiểm regression; ban đêm khám phá seed mới và báo riêng".
+
+Điểm 6: 30/12/2026, chủ dự án, chat: "Đồng ý hướng bỏ cơ chế tự quy lỗi bằng cách biến đổi chuỗi. Chưa duyệt thu hẹp cảnh báo đêm", rồi "Duyệt triển khai thiết kế này trong PR 1227". So hai phiên bản web trên cùng chuỗi để thành bước tùy chọn sau chặng 0, chưa làm.
+
+Điểm 7: 30/12/2026, người dùng, chat: "mình nghĩ là triển khai hết đi, ko chờ dc nữa". Codex điều phối chuyển lời và làm rõ phạm vi: làm chặng 1, bỏ điều kiện ba
+đêm, không phải chặng 2 tới 6, chưa merge hay deploy.
+
+Điểm 8: 30/12/2026, người dùng chọn, Codex điều phối chuyển lời, không phải nguyên văn.
+
+Điểm 9: 30/12/2026, người dùng, chat: "Phản hồi máy chủ tới muộn không được kéo con trỏ khỏi nơi đang gõ." và "nếu cùng cơ chế giành con trỏ thì sửa chung".
+
+## Hiệu lực và giới hạn
+
+- Đợt B: đã merge, đã triển khai 30/12/2026 (PR 1234). Không đổi máy chủ, SQL hay quy tắc tiền.
+- Đợt con trỏ (v416): có mã trên nhánh, CHƯA merge, CHƯA triển khai. Không đổi máy chủ, SQL hay quy tắc tiền. v418 và phím ↑↓ (v425) để đợt sau.
+- Đợt B chưa đổi luật nào đang chạy, chỉ đưa thêm ngày và giá dán bị trả lại vào câu "Chưa lưu …" sẵn có. [`HANG-DOI-GIU-SO-01`](hang-doi-giu-so-01.md), [`GIA-DON-VI-01`](gia-don-vi-01.md) giữ nguyên.
+- CÒN MỞ: câu 1 và 3 ở mục 10 của spec, cùng các câu của chặng 1 ghi ngay dưới đó. Câu 3 (một ô xung đột thì ô khác vẫn ghi) sẽ thay điểm (4) của `HANG-DOI-GIU-SO-01` nếu được chọn.
+- Tám thao tác lượt sạch bỏ ra, tên file, số chuỗi, giờ chạy đêm, và việc xếp v445 tới v448 vào chặng 1 là Claude đề xuất.

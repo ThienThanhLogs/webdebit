@@ -12,6 +12,7 @@ from typing import cast
 
 import v7_api_sheet
 import v7_inbox
+import v7_missing_fees
 import v7_presence
 import v7_read_cache
 import v7_read_warm
@@ -39,11 +40,18 @@ BOOKS = v7_read_warm_books.BookWarmer(
     warm=lambda runner, customer_id: full_ledger(cast(Psql, runner), {"customer_id": customer_id}, v7_read_warm.ACTOR))
 
 
+# BAO-THIEU-PHI-01: chuyến có thể thiếu phí, chỉ đọc; đi kèm hộp việc ở `inbox_view`.
+MISSING_FEES = v7_missing_fees.MissingFees(
+    lambda: v7_api_sheet.cached_load(v7_api_sheet.load_insurance_snapshot, v7_api_sheet.INSURANCE_SNAPSHOT_PATH),
+    v7_api_sheet.INSURANCE_INDEX)
+
+
 # Hộp ngoại lệ P1 (specs/v7-hop-ngoai-le-p1.md): kết quả chiếu của mọi sổ, tính nền, chỉ trong RAM của tiến trình.
 def _inbox_projections(runner, ledger, actor):
     """Hộp thư chiếu thẳng, không qua bộ nhớ chiếu của GET, và không mang cờ nội bộ `_projection_failed`."""
     body = ledger_projections(runner, ledger, actor)
     body.pop("_projection_failed", None)
+    MISSING_FEES.note(runner, ledger, actor)
     return body
 
 
@@ -57,3 +65,8 @@ INBOX = v7_inbox.Inbox(
     lambda: v7_sheet_refresh.status(v7_api_sheet.SHEET_REFRESH_PATH, v7_api_sheet.refresh_snapshot_paths(), time.time()),
     insurance=v7_api_sheet.insurance_orphans) # BAO-HIEM-ZALO-01: không vào khóa làm mới của hộp (bản chụp riêng)
 INBOX.on_written = PRESENCE.mark_changed   # SO-DOI-TUC-THI-01: máy dán chuyến, ghi giá, khóa lại tháng cũng báo trang
+
+
+def inbox_view(runner: Psql) -> dict:
+    """GET /api/v7/inbox. Hộp việc trước: nó đọc lại sổ vừa ghi, nên phí vừa nhập hết dòng nhắc ngay trong lượt này."""
+    return {**INBOX.view(runner), "missing_fees": MISSING_FEES.view()}

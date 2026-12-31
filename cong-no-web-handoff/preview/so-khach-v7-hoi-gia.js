@@ -1,14 +1,15 @@
 /* Sổ khách V7 bản live — cách trả lời một câu hỏi mở cạnh ô. Người gõ nhìn chứng từ, không nhìn màn, nên phím gõ theo đà không bao giờ là lời
  * đồng ý: phải bấm chuột vào đúng nút, hoặc phím → rồi Enter liền sau đó.
  * `answers`: hai câu "Chuyển sang tháng…" của chuyến (so-khach-v7-edit-ui.js) và của phiếu (so-khach-v7-sua-phieu-ui.js): tiêu điểm ở nút an toàn.
- * `beside`: câu hỏi của đơn giá lạ đang chờ ở ô (GIA-DON-VI-01, so-khach-v7-gia-cho-ui.js): tiêu điểm ở lại ô, phím nào cũng vào ô. */
+ * `beside`: câu hỏi của đơn giá lạ hay phụ phí chờ xóa đang chờ ở ô (GIA-DON-VI-01, PHI-ROI-O-01, so-khach-v7-gia-cho-ui.js): tiêu điểm ở lại ô, phím nào
+ * cũng vào ô. */
 globalThis.SoKhachV7AskPrice = (() => {
   'use strict';
   // Cú bấm đang làm ô mất tiêu điểm (tức là mở câu hỏi) nằm ở đâu: hộp có thể hiện ngay dưới con trỏ, che ô vừa bấm. Nghe mousedown vì
   // chạm màn cũng chỉ dời tiêu điểm ở mousedown, sau khi đã pointerup. `last` còn giữ cả sau khi nhả chuột: trả lời câu này xong là con trỏ có thể
   // tới ngay một ô chờ khác, câu hỏi mới hiện dưới đúng cú bấm vừa rồi.
   let pressed = null, last = null;
-  let replied = null;   // vừa trả lời câu hỏi của giá chờ bằng chuột: { x, y, at }
+  let replied = null;   // vừa trả lời câu hỏi ở một ô chờ bằng chuột: { x, y, at }
   const spot = event => ({ x: event.clientX, y: event.clientY });
   document.addEventListener('mousedown', event => { pressed = last = spot(event); }, { capture: true, passive: true });
   document.addEventListener('mouseup', () => { pressed = null; }, { capture: true, passive: true });
@@ -66,11 +67,11 @@ globalThis.SoKhachV7AskPrice = (() => {
     const frame = cell.closest('.trip-body-scroll')?.getBoundingClientRect() ?? { left: 0, right: wide }, across = at.left + at.width / 2;
     box.classList.toggle('is-away', middle < edge('.ledger-head', 'bottom', 0) || middle > edge('.trip-foot', 'top', innerHeight) || across < frame.left || across > frame.right);
   }
-  /** cell: ô giá đang chờ; text: câu hỏi; more: dòng nhỏ bên dưới, có thể trống; fix: "Sửa lại"; agree: "Vẫn ghi". */
-  function beside(cell, { root, text, more, fix, agree }) {
+  /** cell: ô đang chờ; text: câu hỏi; more: dòng nhỏ bên dưới, có thể trống; no, yes: chữ của nút an toàn và nút đồng ý; danger: đồng ý là xóa, nút đỏ; fix, agree: việc của hai nút. */
+  function beside(cell, { root, text, more, no = 'Sửa lại', yes: go = 'Vẫn ghi', danger = false, fix, agree }) {
     const { esc } = CongNoFormat, again = pressAgain(last);
     root.insertAdjacentHTML('beforeend', `<div class="price-ask" role="group" aria-label="${esc(text)}"><span>${esc(text)}${more ? `<small>${esc(more)}</small>` : ''}</span>`
-      + '<button type="button" class="price-no" tabindex="-1">Sửa lại</button><button type="button" class="price-yes" tabindex="-1">Vẫn ghi</button></div>');
+      + `<button type="button" class="price-no" tabindex="-1">${esc(no)}</button><button type="button" class="price-yes${danger ? ' is-danger' : ''}" tabindex="-1">${esc(go)}</button></div>`);
     const box = root.lastElementChild, yes = box.querySelector('.price-yes');
     // Bấm chuột trong hộp không lấy tiêu điểm khỏi ô: Enter kế tiếp vẫn là của ô.
     box.addEventListener('mousedown', event => event.preventDefault());
@@ -79,7 +80,7 @@ globalThis.SoKhachV7AskPrice = (() => {
       if (event.detail) replied = { ...spot(event), at: performance.now() };
       act();
     });
-    // → đã đưa tiêu điểm tới "Vẫn ghi": Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
+    // → đã đưa tiêu điểm tới nút đồng ý: Enter hay phím cách ngay sau đó là bấm nút. Phím khác về ô và làm đúng việc của nó ở ô.
     box.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { if (event.repeat) event.preventDefault(); return; }
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) return;

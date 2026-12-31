@@ -91,6 +91,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-cau-hoi-mo.js` | giữ câu hỏi đổi tháng còn mở, ô ngày đang chờ chuyển tháng và chữ đã gõ qua một lần vẽ lại sổ (`HANG-DOI-GIU-SO-01`) |
 | `so-khach-v7-gia-la.js` | luật đơn giá lạ (`GIA-DON-VI-01`): ngoài 1 triệu đến 1 tỷ, hay lệch từ 5 lần so với giá 90 ngày của sổ; hàm thuần, Sổ khách, dán cột giá và Việc cần làm cùng gọi |
 | `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-gia-cho.css` | giá lạ chờ ở ô: số chờ, câu hỏi, ô dừng và nút "n giá chưa ghi" ở dòng tổng, Enter đưa con trỏ đi đâu |
+| `so-khach-v7-phi-cho-ui.js` | phụ phí chờ xóa ở ô (`PHI-ROI-O-01`): ô nào đang chờ, lời hỏi, thôi chờ khi sổ đổi; khung câu hỏi, nút đếm dùng chung với giá chờ |
 | `so-khach-v7-con-tro.js` | luật con trỏ khi gõ giá và quay lại trả lời: nhớ mọi ô mà số kế tiếp có thể vào, còn từ hai ô thì dừng; hàm thuần, thử bằng một người gõ giả chỉ nhìn giấy, ý định gieo ngẫu nhiên (`test-so-khach-v7-con-tro.js`) |
 | `so-khach-v7-hoi-gia.js` | cách trả lời an toàn của câu hỏi đổi tháng (`answers`); hộp hỏi cạnh ô giá đang chờ (`beside`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
@@ -146,6 +147,8 @@ chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một 
 lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR đổi mã (khoảng 5
 phút, từ 25/12/2026 chia hai máy) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
 
+- Trước khi kiểm bản cuối, cập nhật nhánh làm việc với `origin/main`. Nếu có xung đột, giải quyết và hoàn tất merge trước. Với bản sửa lỗi, chạy lại test tái hiện đúng lỗi trên bản vừa đồng bộ. Test đỏ thì sửa và chạy lại test đó.
+- Khi các bước trên đã thành công, chạy một lượt `npm run check:may` ở nền trong cùng worktree (Claude Code dùng Bash với `run_in_background: true`). Chờ kết quả của lượt đó, kiểm mã thoát 0 trước khi mở PR. Nếu bản được kiểm thay đổi, kiểm lại trên bản mới.
 - Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser --py-lien-quan`). Tổng kết in `CHƯA ĐỦ` cho
   `test:browser`, và cho `test:py` khi [chỉ chạy một phần](#test-trên-pc-thay-nhau-chạy): đúng ý, không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
 - Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
@@ -487,11 +490,14 @@ chỉ kiểm khuôn của file bản đồ. Job đỏ thì tải artifact `ban-d
 hai khả năng như skill ghi: bản đồ cũ so với màn thì sửa bản đồ, màn hỏng thì sửa màn. PR sửa
 `scripts/kiem-chung-web.js` cũng tự chạy workflow này.
 
+**Lỗi nhập liệu Sổ khách có job đêm riêng** (`.github/workflows/nhap-lieu-dem.yml`, từ 29/12/2026): cách đọc khi đỏ ở
+[spec kiểm nhập liệu](../specs/kiem-nhap-lieu.md#5-chạy).
+
 **Viết test trình duyệt không chập chờn.** Chờ đúng tín hiệu, không ngủ rồi đo: không `waitForTimeout`, không
 `setTimeout` trong `page.evaluate` để "chờ trang xử lý xong". Tín hiệu có sẵn: phản hồi mạng (`waitForResponse`, gắn
 trước thao tác gây ra request), phần tử hay chữ mới xuất hiện (`waitFor`, `waitForFunction`), và tín hiệu chỉ đọc của
 trang: `SoKhachV7Api.idle()` qua `settled(page)` (sổ khách), `ViecCanLam.idle()` (Việc cần làm, mọi lượt đọc nền đã vẽ),
-`body[data-loads]` (Bảng thu, số lượt đọc đã vẽ), `body[data-loaded]` (Đội xe, Báo cáo tháng, Thông tin cty). Muốn kiểm
+`body[data-loads]` (Bảng thu, số lượt đọc đã vẽ), `body[data-loaded]` (Đội xe, Đối chiếu chuyến, Thông tin cty). Muốn kiểm
 "không xảy ra" thì chờ một tín hiệu cho biết trang đã xử lý xong (ví dụ hai lần hỏi `/api/v7/machine/now` của Máy
 chạy, vì lần sau chỉ đi khi lần trước đã vẽ) rồi mới kiểm, không đếm trong một cửa sổ giờ. Trang thiếu tín hiệu thì
 thêm tín hiệu chỉ đọc, không đổi hành vi. Đo bố cục (`boundingBox`) chỉ sau tín hiệu "hết đọc nền": phần tử đã hiện

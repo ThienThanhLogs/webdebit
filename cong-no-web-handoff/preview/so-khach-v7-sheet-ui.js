@@ -202,7 +202,7 @@
         keepRequests.delete(item.trip_id);
         if (!response.ok) { showNotice(result.message || 'Chưa giữ được chuyến. Tải lại sổ để đối chiếu.'); return; }
         await api.read();
-        root.querySelector(`.row-more[data-more="trip:${CSS.escape(String(item.trip_id))}"]`)?.focus({ preventScroll: true });
+        ctx.focusIfFree(root.querySelector(`.row-more[data-more="trip:${CSS.escape(String(item.trip_id))}"]`));   // đang gõ ở ô khác thì để yên
         showNotice(`Đã giữ chuyến ${item.container}. Dòng Sheet liên quan đổi thì hỏi lại.`);
       } catch { showNotice('Chưa rõ kết quả giữ chuyến. Chọn Giữ chuyến để thử lại cùng thao tác.'); }
       finally { request.sending = false; }

@@ -158,21 +158,32 @@ test('giá booking gợi ý: chưa gõ gì mà ↓ thì không ghi; tự gõ đ�
   assert.deepEqual([await at(page), sent(world)], ['trip-13 giá', [['trip-12', '45000000']]]);
 }, world => { unpriced(world); world.sheetSync.booking_prices = { 12: { text: '45 tr', unit_price_vnd: '45000000' } }; }));
 
-test('xóa trắng ô phụ phí rồi ↓: hỏi trước, chưa đi; Thôi thì số còn nguyên và ở lại ô, Xóa thì xóa một lần rồi mới đi', async () => withPage(async ({ page, world }) => {
-  const fee = feeOf(page, 'trip-13'), dialog = page.locator('.fee-confirm:not([hidden])');
+// Xóa trắng rồi rời ô: khoản chờ xóa ở ô (PHI-ROI-O-01). ↓ ↑ là rời ô, nên không xóa gì và con trỏ vẫn đi.
+const withFees = world => { full(world); for (const at of [1, 3, 4]) world.trips[at].fee_lines = [{ id: 700 + at, fee_type_id: 1, amount_vnd: '100000', note: null }]; };
+test('xóa trắng ô phụ phí rồi ↓: khoản chờ xóa ở ô, chưa gửi gì; số gõ tiếp vào chuyến dưới; mở lại gõ đúng số cũ rồi ↓ là giữ lại', async () => withPage(async ({ page, world }) => {
+  const fee = feeOf(page, 'trip-13'), waits = () => fee.evaluate(cell => cell.classList.contains('fee-void'));
   await fee.focus();
   await type(page, 'Enter', 'Delete', 'ArrowDown');
-  assert.match(await page.locator('.fee-no:visible').innerText(), /Thôi/);
-  assert.deepEqual(sent(world), []);
-  await type(page, 'ArrowDown');                              // phím lặp trong lúc hỏi
-  await page.locator('.fee-no:visible').click();
-  assert.deepEqual([await at(page), await shown(fee)], ['trip-13 phí 1', '100.000']);
-  await type(page, 'Enter', 'Delete', 'ArrowDown');
-  await page.locator('.fee-yes:visible').click();
-  assert.equal(await at(page), 'trip-14 phí 1');
+  assert.deepEqual([await at(page), await waits(), await shown(fee), sent(world)], ['trip-14 phí 1', true, '100.000', []]);
+  await type(page, '300000', 'Enter');
   await settled(page);
-  assert.deepEqual([posts(world).length, await shown(fee), await dialog.count()], [1, '', 0]);
-}, world => { full(world); world.trips[3].fee_lines = [{ id: 700, fee_type_id: 1, amount_vnd: '100000', note: null }]; }));
+  assert.deepEqual([sent(world), await waits(), await shown(fee)], [[['trip-14', '300000']], true, '100.000']);
+  await fee.focus();
+  await type(page, 'Enter', '100000', 'ArrowDown');
+  assert.deepEqual([await waits(), sent(world).length], [false, 1]);
+}, withFees));
+
+test('xóa trắng ô phụ phí ở hàng cuối rồi ↓: ra khỏi bảng, số gõ dư không thay khoản đang chờ; ở hàng đầu rồi ↑: ở lại ô, câu hỏi mở ngay', async () => withPage(async ({ page, world }) => {
+  await feeOf(page, 'trip-14').focus();
+  await type(page, 'Enter', 'Delete', 'ArrowDown');
+  assert.equal(await at(page), 'không ô nào');
+  await type(page, '300000', 'Enter');
+  await feeOf(page, 'trip-11').focus();
+  await type(page, 'Enter', 'Delete', 'ArrowUp');
+  assert.equal(await at(page), 'trip-11 phí 1');
+  assert.match(await page.locator('.price-ask').innerText(), /Xóa .*100\.000/);
+  assert.deepEqual([posts(world), await page.locator('td.fee-void').count()], [[], 2]);
+}, withFees));
 
 test('phụ phí dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: ↓ thì hỏi trước, Ghi rồi mới xuống hàng, như Enter', async () => {
   for (const key of ['Enter', 'ArrowDown']) await withPage(async ({ page, world }) => {
