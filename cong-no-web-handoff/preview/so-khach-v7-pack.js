@@ -3162,13 +3162,15 @@ const SoKhachV7PhiModel = (() => {
    * chỉ giữ cột riêng của sổ, trừ cột Cước tàu trả hộ (`feeTypes` để nhận ra loại đó): chỉ vài cont có, còn trống thì ẩn. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
    * các cột phí, để từ DV hải quan trở đi cộng ngang với VAT ra Thành tiền như file Excel của người lập sổ.
    * `keep`: cột người dùng vừa thêm, còn trống vẫn hiện (COT-PHI-CANH-KHAC-01), không tính là cột trống đang ẩn.
+   * `waitingFees`: phụ phí chưa ghi ở ô (PHI-ROI-O-01); cột có số chờ coi như có tiền, ẩn đi là mất số người dùng vừa gõ.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes] @param {Set<number>} [keep]
+   * @param {any[]} [pending] @param {{ type: string }[]} [waitingFees]
    */
-  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set(), pending = []) {
+  function feeView(columns, rows, open, showAll, feeTypes = [], keep = new Set(), pending = [], waitingFees = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
-    const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
+    const usedTypes = new Set([...rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)), ...waitingFees.map(item => Number(item.type))]);
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
     // Giữ cột chờ duyệt trong tháng cũ, không đổi cấu hình sổ hoặc cộng tiền.
     const extra = new Set();
@@ -18635,8 +18637,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
       const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
       const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
+      const waitingFees = ctx.feeWaits().filter(item => item.amount !== null && shownRows.some(row => `legacy-${row.id}` === item.row));
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending, waitingFees);
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
@@ -18658,7 +18661,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd,
           waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value),
-          waitingFees: ctx.feeWaits().filter(item => item.amount !== null && shownTrips.some(row => `legacy-${row.id}` === item.row)) }) });
+          waitingFees }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, textsOf()];

@@ -647,6 +647,9 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, th�
   assert.deepEqual(phi.feeView(paid, [row([40])], true, null, types).shownCols, [40, 'customs', 'domestic', 41]);
   assert.deepEqual(phi.feeView(paid, [row([40, 42])], true, null, types).shownCols, [40, 'customs', 'domestic', 41, 42]);
   // COT-PHI-CANH-KHAC-01: cột vừa thêm còn trống vẫn hiện ở mọi tháng và không tính là cột trống đang ẩn; loại không phải cột của sổ thì thôi.
+  // PHI-ROI-O-01: cột đang có số chờ ở ô thì không ẩn, dù sổ chưa có khoản nào loại đó; loại không có trong cột của sổ thì không tự thêm cột.
+  const held = waitingFees => phi.feeView([1, 2, 3].map(id => ({ fee_type_id: id })), [row([1])], true, false, [], new Set(), [], waitingFees);
+  assert.deepEqual([held([]).shownCols, held([{ type: '3' }]).shownCols, held([{ type: '3' }]).feeEmpty, held([{ type: '9' }]).shownCols], [[1], [1, 3], 1, [1]]);
   const kept = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty } = phi.feeView(columns, rows, open, showAll, types, new Set([1, 42, 99])); return [shownCols, feeEmpty]; };
   assert.deepEqual(kept(shared, [row([])], false), [[1], 1]);
   assert.deepEqual(kept(shared, [row([])], true, false), [[1], 1]);

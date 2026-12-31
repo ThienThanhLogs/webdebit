@@ -29,7 +29,7 @@ Cách làm do Claude đặt, trong phạm vi câu đã chốt:
 - Phí chưa ghi (31/12/2026): → rồi Enter là đồng ý, Enter mở lại ô với số vừa gõ, Delete hay Backspace bỏ số đó, Esc đóng câu hỏi mà vẫn chờ. Người khác đổi
   đúng ô đó thì thôi chờ, câu "Chưa lưu …" nêu số vừa gõ và số mới; người khác đổi giá của dòng thì câu hỏi tính lại, Đồng ý theo câu cũ không gửi.
   Chép ô, thanh công thức, bảng PS và Debit note đều lấy số của sổ; chép và Debit note nói còn mấy phí chưa ghi. Sổ có VAT thì câu hỏi ghi "chưa gồm VAT".
-  Đóng tab thì trình duyệt hỏi. Cột rộng thêm cho vừa số kèm dấu hỏi.
+  Đóng tab thì trình duyệt hỏi. Cột rộng thêm cho vừa số kèm dấu hỏi. Cột đang trống mà có số chờ thì không ẩn.
 - Khoản chờ xóa (30/12/2026): Esc, Tab, Delete, Backspace ở ô không xóa; bằng phím thì → rồi Enter. Trả lời xong con trỏ về chỗ đang gõ dở.
   Gõ số khác vào ô thì ghi số đó, gõ lại đúng số cũ là giữ lại. Người khác đổi đúng khoản đó thì thôi chờ, có câu báo, không xóa số mới.
   Chờ xóa chỉ ở trong tab đang mở: đóng tab thì trình duyệt hỏi, tắt máy thì phí còn nguyên.

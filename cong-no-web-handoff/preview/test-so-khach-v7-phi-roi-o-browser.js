@@ -825,6 +825,28 @@ test('gõ phí dọc cột ở ba dòng sổ gốc lệch, lệnh trước lưu 
   });
 });
 
+test('phí chưa ghi ở cột đang trống: ẩn cột trống hay thu hẹp cửa sổ thì cột đó ở lại, số còn chờ và không đè dấu hỏi; thôi chờ thì cột lại ẩn như thường', async () => {
+  for (const how of ['bấm nút', 'thu hẹp']) await withPage(async ({ page, world }) => {
+    const blank = fee(page, 'legacy:22', 1), others = () => page.locator('.trip-list tr[data-row="legacy-22"] td.fee.own').count(), all = await others();
+    await type(page, blank, '1500000');
+    await away(page);
+    if (how === 'bấm nút') await page.locator('.fee-cols-toggle').click();
+    else await page.setViewportSize({ width: 1000, height: 700 });
+    await page.waitForTimeout(600);
+    assert.ok(await others() < all, `${how}: cột trống khác có ẩn`);
+    assert.deepEqual([await typedMark(blank), await count(page).innerText(), feeSets(world)], [HELD('1.500.000'), '1 phí chưa ghi', []], how);
+    const [mark, edge] = await blank.evaluate(td => { const words = document.createRange(); words.selectNode(td.firstChild); const at = words.getBoundingClientRect();
+      return [td.querySelector('.odd-q').getBoundingClientRect().left - at.right, at.left - td.getBoundingClientRect().left]; });
+    assert.ok(mark >= 0 && edge >= 0, `${how}: dấu hỏi cách số ${mark}, số cách mép trái ${edge}`);
+    await blank.focus();
+    await question(page).getByRole('button', { name: 'Giữ nguyên' }).click();
+    await away(page);
+    await page.waitForTimeout(400);
+    assert.equal(await blank.count(), 0, `${how}: thôi chờ thì cột trống ẩn`);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Chưa lưu/);
+  }, world => { differsFive(world); world.feeColumns = [1, 2, 3, 4]; });
+});
+
 test('dòng đó còn khoản khác đang lưu từ khung Khác: Thành tiền sau khi ghi tính cả khoản ấy, câu hỏi nói rõ', async () => withPage(async ({ page, world }) => {
   const slow = await gate(page, '/api/v7/trips/fees/add');
   await page.locator('td.fee-other[data-fee-target="legacy:22"]').click();
