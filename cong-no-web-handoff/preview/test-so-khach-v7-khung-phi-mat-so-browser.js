@@ -1168,8 +1168,7 @@ test('gõ lại đúng số cũ của ô phí mà người khác vừa đổi ô
 
 // Câu hỏi đang mở mà lệnh trước vừa có kết quả và người khác vừa đổi đúng dòng đó: bấm Ghi là đồng ý với số không còn đúng.
 const neoOld = page => page.locator('tr[data-row="legacy-22"] td.fee.own[data-fee-type="1"]');
-const ASKS = [['ô phí Neo', async page => { await neoOld(page).click(); await key(page, '200000'); }, /Chưa lưu Neo 200\.000: Thành tiền của OLDU0000002 đã khác/],
-  ['xóa khoản bằng thùng rác', async page => { await oldRow(page).click(); await page.locator('.fee-drawer .fee-del').first().click(); }, /Chưa lưu lệnh xóa .*3\.000\.000: Thành tiền của OLDU0000002 đã khác/],
+const ASKS = [['xóa khoản bằng thùng rác', async page => { await oldRow(page).click(); await page.locator('.fee-drawer .fee-del').first().click(); }, /Chưa lưu lệnh xóa .*3\.000\.000: Thành tiền của OLDU0000002 đã khác/],
   ['xóa khoản bằng phím Delete', async page => { await oldRow(page).focus(); await page.keyboard.press('Delete'); }, /Chưa lưu lệnh xóa .*: Thành tiền của OLDU0000002 đã khác/]];
 for (const [name, ask, said] of ASKS) {
   test(`${name} của dòng sổ gốc: người khác vừa đổi dòng đó lúc câu hỏi đang mở thì bấm Ghi không ghi gì`, async () => {
@@ -1191,6 +1190,32 @@ for (const [name, ask, said] of ASKS) {
     }, differ);
   });
 }
+
+// PHI-ROI-O-01 (3): ô cột phí hỏi tại ô chứ không hiện hộp; cùng hai mốc người khác chen vào: trước lúc đồng ý, và sau khi đồng ý mà lệnh còn đợi trong hàng.
+for (const agreed of [false, true]) test(`ô phí Neo của dòng sổ gốc, người khác vừa đổi dòng đó ${agreed ? 'sau khi bấm Đồng ý, lệnh còn đợi: không ghi, câu báo nêu số' : 'lúc câu hỏi đang mở: câu hỏi theo số mới, chưa ghi gì'}`, async () => {
+  for (const [, rival, stops] of RIVALS) await withPage(async ({ page, world }) => {
+    const edit = await hold(page, '/api/v7/trips/price', () => rival(world)), asked = page.locator('.price-ask');
+    await price(page, 12).focus();
+    await key(page, '44000000');
+    await edit.arrived;
+    await neoOld(page).click();
+    await key(page, '200000');
+    await neoOld(page).focus();
+    assert.match(await asked.innerText(), /Thành tiền 95\.000\.000 → 93\.200\.000\?/);
+    if (agreed) await asked.getByRole('button', { name: 'Đồng ý' }).click();
+    edit.open();
+    await settled(page);
+    const moved = { fees: ['3000000'], counted: '83000000' };
+    if (!agreed) {
+      assert.deepEqual(legacyOf(world), stops ? moved : UNTOUCHED);
+      assert.match(await asked.innerText(), stops ? /Thành tiền 83\.000\.000 → 83\.200\.000\?/ : /Thành tiền 95\.000\.000 → 93\.200\.000\?/);
+    } else {
+      // Sổ đã là bản khác thì hàng đợi trả lại mọi lệnh gửi theo bản cũ (HANG-DOI-GIU-SO-01), kể cả khi dòng đổi là dòng khác: số được nêu lại.
+      assert.deepEqual(legacyOf(world), stops ? moved : UNTOUCHED);
+      assert.match(await page.locator('.cn-toast .live-notice').innerText(), /Neo của OLDU0000002 \(200\.000 đ\)/);
+    }
+  }, differ);
+});
 
 test('thêm cho nhiều chuyến mất mạng rồi bấm Thử lại ở đầu sổ: con trỏ về ô Số tiền', async () => withPage(async ({ page }) => {
   await lose(page, ADD);
@@ -1214,7 +1239,6 @@ const QUICK = [['khoản mới', async page => { await openOld(page); await slow
     await page.locator('.fee-batch').click(); await slowFocus(page); await key(page, '200000');
   }, page => box(page).amount, '200000'],
   ['thùng rác', async page => { await openOld(page); await slowFocus(page); await page.locator('.fee-drawer .fee-del').first().click(); }, page => box(page).amount, ''],
-  ['ô phí Neo', async page => { await slowFocus(page); await neoOld(page).click(); await key(page, '200000'); }, null],
   ['phím Delete', async page => { await slowFocus(page); await oldRow(page).focus(); await page.keyboard.press('Delete'); }, null]];
 for (const [name, go, field, typed] of QUICK) {
   test(`${name}: Esc ngay sau khi câu hỏi hiện là Thôi, khung ở lại, không ghi gì; Enter lặp không trả lời thay`, async () => {

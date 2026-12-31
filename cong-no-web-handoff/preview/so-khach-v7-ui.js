@@ -82,12 +82,13 @@
   let fitWidth = 0;
   // MO-SO-NHANH-04: vùng sổ đo được bề ngang khác (lần vẽ đầu chưa biết, mở/đóng khung bên) thì chỉ bề ngang cột đổi: sửa tại chỗ
   // các <col class="col-N"> thay vì dựng lại cả sổ. Bảng chuyển sang hay thôi cuộn ngang (fee-over đổi cấu trúc khung bảng chuyến,
-  // renderShell) thì trả false để vẽ lại như cũ.
-  function refitColumns(width, args) {
+  // renderShell) thì trả false để vẽ lại như cũ; waits (số phí vừa chờ, PHI-ROI-O-01) thì giữ kiểu khung cũ, cột chữ nhường tạm.
+  function refitColumns(width, args, waits = false) {
     const wasOver = feeOver;
     fitWidth = width;
     useLiveColumns(...args);
-    if (feeOver !== wasOver) return false;
+    if (waits && feeOver && !wasOver) wide = SoKhachV7ChiaCot.lend(wide, Math.floor(width) - 2, ['Tuyến', 'Shipper', 'Consignee'].map(name => labels.indexOf(name)).filter(index => index > 0));
+    if (waits) feeOver = wasOver; else if (feeOver !== wasOver) return false;
     for (const col of root.querySelectorAll('col[class^="col-"]')) {
       const index = Number(col.className.slice(4));
       if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
@@ -430,7 +431,7 @@
     // MO-SO-NHANH-04: vẽ ở khung hình kế tiếp, không vẽ ngay: danh sách khách, danh mục phụ phí, trạng thái giá, ảnh chứng từ
     // về sát nhau (thường ngay sau sổ) chỉ dựng lại sổ một lần, và lần vẽ cả sổ chen vào trước đó (bản GET mới) thì khỏi vẽ.
     // Tab đang ẩn không có khung hình: hẹn bằng setTimeout. Việc hẹn tính vào live.idle như nhịp vẽ của onPatched.
-    let redrawDue = false;
+    let redrawDue = false, fitWaits = () => false;
     let redrawWait = 0;
     let redrawFrame = false;
     function redrawWhenFree() {
@@ -518,8 +519,9 @@
       const hints = (data.ps_fees?.hints ?? []).filter(h => monthKey(h.month) === shownKey);
       const virtual = new Set(hints.flatMap(h => h.pending_fees.filter(p => !p.fee_type_id).map(p => 'ps:' + p.name)));
       const pending = [...hints, ...(data.ps_fees?.review ?? [])].filter(ask => monthKey(ask.month) === shownKey);
+      const waitingFees = () => ctx.feeWaits().filter(item => item.amount !== null && shownRows.some(row => `legacy-${row.id}` === item.row));
       const pickCols = showAll => {
-        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending);
+        const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), showAll, ctx.feeTypes ?? [], keptFeeIds, pending, waitingFees());
         ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
         if (virtual.size) shownCols = [...shownCols, ...virtual];
         return cols;
@@ -540,14 +542,15 @@
         carriers: now.map(row => row.carrier), routes: shownTrips.map(row => [(row.current ?? row).origin, `${(row.current ?? row).destination ?? ''}${twice.has(row) ? '   Tính 2 lần?' : ''}`]), shippers: now.map(row => row.shipper),
         hints: shownTrips.flatMap(row => { const unit = row.is_missing_price && model.bookingHint(data, row)?.unit; return unit ? [model.bookingLabel(unit)] : []; }),
         amounts: model.widestAmounts(shownTrips, { shownCols, shownFeeIds, oceanId, chargesVnd: (data.months ?? []).find(item => monthKey(item.month) === shownKey)?.charges_vnd,
-          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value) }) });
+          waiting: ctx.heldPrices(data).filter(item => item.month === shownKey).map(item => item.value),
+          waitingFees: waitingFees() }) });
       const argsOf = () => [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
-        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
+        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col) || waitingFees().some(item => Number(item.type) === col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, textsOf()];
       useLiveColumns(...argsOf());
       // Bảng không vừa màn mà người dùng chưa chọn gì: cột phí trống tự ẩn trước khi phải cuộn ngang; nút cột phí ghi số cột đang ẩn.
       if (feeOver && feeOverride === null && feeShowAll && feeEmpty) { pickCols(false); useLiveColumns(...argsOf()); }
-      const columnArgs = argsOf();
+      const columnArgs = argsOf(); fitWaits = () => refitColumns(fitWidth, argsOf(), true);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
       if (refresh?.id === 'refresh-data') {
@@ -669,7 +672,7 @@
     // trình nghe của lõi bên dưới; phần đọc trường chưa có hoặc ghi trường không khai thì dừng ngay.
     const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, dateText, dayHtml, sheetDay, dateInput, monthKey, monthLabel,
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
-      showNotice, renderSnapshot, redraw, redrawWhenFree, paintSoon, submit, columns, feeTypeName,
+      showNotice, renderSnapshot, redraw, redrawWhenFree, paintSoon, submit, columns, feeTypeName, fitWaits: () => fitWaits(),
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },
       get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get shownCols() { return shownCols; }, get oceanId() { return oceanId; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {

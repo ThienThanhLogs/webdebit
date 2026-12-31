@@ -150,6 +150,21 @@ const SoKhachV7ChiaCot = (() => {
     return width === null ? plain : Math.max(least, Math.ceil(width) + NUM_PAD);
   }
 
+  // PHI-ROI-O-01: cột phí nới tại chỗ cho số đang chờ mà bảng quá khung, trong khi chưa vẽ lại được để chuyển sang cuộn ngang (người dùng đang gõ ô khác):
+  // các cột chữ nhường tạm phần quá đó, theo thứ tự `from`, mỗi cột còn ít nhất LEND_MIN. Lần vẽ sau chia lại từ đầu.
+  const LEND_MIN = 40;
+  /** @param {number[]} wide @param {number} fit bề ngang dành cho các cột @param {number[]} from chỉ số các cột chữ */
+  function lend(wide, fit, from) {
+    const next = wide.slice();
+    let over = next.reduce((sum, value) => sum + value, 0) - fit;
+    for (const index of from) {
+      const give = Math.max(0, Math.min(over, next[index] - LEND_MIN));
+      next[index] -= give;
+      over -= give;
+    }
+    return next;
+  }
+
   /** Bề ngang ô vừa nhãn dài nhất: nhãn chữ 13px, đệm và viền của nhãn 16px; không có nhãn nào thì 0. @param {string[]} labels @param {string} family */
   const tagWidth = (labels, family) => Math.max(0, ...labels.map(text => Math.ceil(measure(text, family && `400 13px ${family}`) ?? text.length * 6.5) + 16 + NUM_PAD));
 
@@ -173,6 +188,6 @@ const SoKhachV7ChiaCot = (() => {
       amountWidth(amounts?.amount ?? '', family, 112, 128, 600) + 32];
   }
 
-  return { spread, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
+  return { spread, lend, baseWidths, CONT_MIN, CONT_MAX, DAY_MIN, DAY_MAX, feeHeadWidth, priceTableWidth, routeWidth, textWidth, amountWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

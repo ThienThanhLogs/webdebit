@@ -3,7 +3,7 @@
  * (so-khach-v7-hoi-gia.js), tiêu điểm ở lại ô. Chỉ "Vẫn ghi", hay gõ một giá thường, mới ghi vào sổ.
  * Số gõ ở chỗ sổ không nhận được (sau chuyến cuối, ô giá chỉ đọc, phụ phí của dòng sổ gốc chưa có giá) nêu ở dòng tổng, không mất im lặng. Hàng đó mà
  * giấy có thể không có (chuyến chờ kiểm, đã loại, dòng phí lẻ) thì con trỏ dừng luôn: không biết các số sau là của chuyến nào.
- * Phụ phí chờ xóa (so-khach-v7-phi-cho-ui.js) dùng chung câu hỏi cạnh ô, nút đếm và chỗ con trỏ về sau khi trả lời ở đây.
+ * Phụ phí chờ xóa, phụ phí chưa ghi (so-khach-v7-phi-cho-ui.js) dùng chung câu hỏi cạnh ô, nút đếm và chỗ con trỏ về sau khi trả lời ở đây.
  * Số chờ chỉ ở trong tab này: chưa phải lệnh, không vào tổng nào. Thế nào là lạ: so-khach-v7-gia-la.js; con trỏ đi đâu: so-khach-v7-con-tro.js.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).held = ctx => {
@@ -202,16 +202,18 @@
   // ---- câu hỏi ----
   function open(place) {
     shut();
-    const cell = cellAt(place), asked = place.col === 'price' ? askPrice(cell, place.row) : askVoid(cell);
+    const cell = cellAt(place), asked = place.col === 'price' ? askPrice(cell, place.row) : askFee(cell);
     if (!asked) return;   // người khác vừa xóa chuyến hay khoản này, màn chưa kịp vẽ
     const { text, more, now, how } = asked, was = cell.getAttribute('aria-description');
     cell.setAttribute('aria-description', [text, more, how].filter(Boolean).join(' '));
     ask = { place, now, said: `${text} ${more}`, was, ...window.SoKhachV7AskPrice.beside(cell, { root, ...asked }) };
   }
-  // Phụ phí chờ xóa: Enter ở ô vẫn là mở ô để sửa, như mọi ô phí.
-  function askVoid(cell) {
-    const { clear } = ctx.feeWaiting(cell);
-    return clear && { text: clear.text, more: clear.more, no: 'Giữ lại', yes: 'Xóa', danger: true, how: 'Mũi tên phải rồi Enter để xóa.', fix: () => { shut(); ctx.feeUnhold(cell); goBack(cell); }, agree: acceptVoid };
+  // Phụ phí đang chờ: Enter ở ô vẫn là mở ô để sửa, như mọi ô phí.
+  function askFee(cell) {
+    const { clear, amount } = ctx.feeWaiting(cell);
+    const words = amount === null ? { no: 'Giữ lại', yes: 'Xóa', danger: true, how: 'Mũi tên phải rồi Enter để xóa.' }
+      : { no: 'Giữ nguyên', yes: 'Đồng ý', how: 'Enter để sửa số, mũi tên phải rồi Enter để đồng ý.' };
+    return clear && { text: clear.text, more: clear.more, ...words, fix: () => { shut(); ctx.feeUnhold(cell); goBack(cell); }, agree: acceptFee };
   }
   function askPrice(cell, key) {
     const { value } = held.get(key), item = find(ctx.snapshot, key), now = priceOf(item);
@@ -234,14 +236,14 @@
     if (!ctx.writePrice(cell, value)) askAgain(); else moveOn(placeOf(cell));
   }
   const reopen = place => { cellAt(place)?.focus({ preventScroll: true }); if (waits(place) && !Move.same(ask?.place ?? null, place)) open(place); };
-  function acceptVoid() {
-    const { place, said } = ask, cell = cellAt(place), { clear, same } = ctx.feeWaiting(cell);
+  function acceptFee() {
+    const { place, said } = ask, cell = cellAt(place), { clear, same, amount } = ctx.feeWaiting(cell);
     shut();
-    // Khoản vừa bị người khác đổi mà màn chưa kịp vẽ: không xóa số người dùng chưa thấy. Vẽ là ô thôi chờ, có câu báo.
+    // Khoản vừa bị người khác đổi mà màn chưa kịp vẽ: không ghi đè số người dùng chưa thấy. Vẽ là ô thôi chờ, có câu báo.
     if (!same) { cell.focus({ preventScroll: true }); ctx.redraw(); return; }
-    if (`${clear.text} ${clear.more}` !== said) { reopen(place); return; }   // Thành tiền sau khi xóa đã khác câu vừa đọc: hỏi lại
+    if (`${clear.text} ${clear.more}` !== said) { reopen(place); return; }   // Thành tiền sau lệnh này đã khác câu vừa đọc: hỏi lại
     try { clear.send(); } catch (problem) { showNotice(problem.message); reopen(place); return; }
-    ctx.feeUnhold(cell); ctx.feeQueued(cell, null);
+    ctx.feeUnhold(cell); ctx.feeQueued(cell, amount);
     goBack(cell);
   }
   // Trả lời xong thì về chỗ đang gõ dở; không có chỗ nào thì đứng lại ở ô.
@@ -251,7 +253,7 @@
   }
   // Cú bấm vừa đưa con trỏ tới ô chờ chỉ mở câu hỏi; bấm nữa mới là sửa số.
   function heldClick(event, cell) {
-    if (event.detail === 0 || opened !== press || !cell.matches('.price-held,.fee-void')) return false;
+    if (event.detail === 0 || opened !== press || !cell.matches('.price-held,.fee-void,.fee-held')) return false;
     opened = 0;
     return true;
   }
@@ -283,8 +285,8 @@
     if (!note) return;
     const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
     const words = said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.texts[0])}</span>` : '';
-    const voids = ctx.feeWaits().reduce((sum, item) => sum + item.count, 0);
-    const count = [held.size && `${held.size} giá chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · '), now = words + count;
+    const waits = ctx.feeWaits(), typedFees = waits.filter(item => item.amount !== null).length, voids = waits.reduce((sum, item) => sum + (item.amount === null ? item.count : 0), 0);
+    const count = [held.size && `${held.size} giá chưa ghi`, typedFees && `${typedFees} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · '), now = words + count;
     let end = note.querySelector('.odd-end');
     if ((end?.source ?? '') !== now) {
       fit?.disconnect();
@@ -402,16 +404,16 @@
     if (waits(to) && !editing) { opened = press; open(to); }
     paintFoot();
   }
-  // Ô đang chờ: → tới nút đồng ý, Esc đóng câu hỏi (vẫn chờ). Delete hay Backspace: ở ô giá là bỏ số chờ (giá trong sổ không đổi), ở ô phí chờ xóa thì chỉ
+  // Ô đang chờ: → tới nút đồng ý, Esc đóng câu hỏi (vẫn chờ). Delete hay Backspace: ở ô có số chưa ghi là bỏ số đó (sổ không đổi), ở ô phí chờ xóa thì chỉ
   // hỏi, vì bấm thêm một phím xóa chưa phải là trả lời.
   function heldKeys(event) {
-    const cell = event.target, key = keyOf(cell), place = cell.matches?.('td.price-held,td.fee-void') ? placeOf(cell) : null;
+    const cell = event.target, key = keyOf(cell), place = cell.matches?.('td.price-held,td.fee-void,td.fee-held') ? placeOf(cell) : null;
     if (!waits(place) || event.ctrlKey || event.metaKey || event.altKey) return;
     // Đang chọn một vùng ô phí thì phím xóa là của cả vùng: để so-khach-v7-fee-ui.js hỏi.
     if (place.col !== 'price' && (event.key === 'Delete' || event.key === 'Backspace') && root.querySelector('.trip-list td.cell-range')) return;
     if (event.key === 'ArrowRight' && !event.shiftKey) { if (!ask) open(place); ask?.focusYes(); }
     else if (event.key === 'Escape' && ask) { shut(); const spots = Move.places(cursor); if (spots.length) settle(spots); }
-    else if (event.key === 'Delete' || event.key === 'Backspace') { if (place.col === 'price') { shut(); drop(key); } else if (!ask) open(place); }
+    else if (event.key === 'Delete' || event.key === 'Backspace') { if (place.col === 'price') { shut(); drop(key); } else if (cell.matches('.fee-held')) { shut(); ctx.feeUnhold(cell); } else if (!ask) open(place); }
     else return;
     event.preventDefault(); event.stopImmediatePropagation();
   }
@@ -499,7 +501,8 @@
   // ---- cho phần khác ----
   const heldPrices = data => [...held].flatMap(([key, { value }]) => { const item = find(data, key); return item ? [{ key, month: monthKey(item.row.month), value }] : []; });
   const heldValue = cell => held.get(keyOf(cell))?.value ?? null;
-  const heldText = cell => priceOf(find(ctx.snapshot, keyOf(cell)));   // chép: số của sổ, liền không dấu chấm
+  // Chép: số của sổ ở một ô giá hay ô phí có số chưa ghi, liền không dấu chấm.
+  const heldText = cell => { const item = find(ctx.snapshot, keyOf(cell)); return cell.matches('.fee-held') ? String(model.feeOf(item.row, Number(cell.dataset.feeType)) ?? '') : priceOf(item); };
   // Bắt đầu ghi một cột số vừa dán vào ô from. list: { key, value, fee }; last: dòng cuối có số, null khi ghép theo số container. Sổ có đúng số dán lúc nào
   // (lượt dán xong, hay mất mạng rồi Thử lại) thì lúc đó giá chờ có từ trước ở ô ấy bỏ, câu "chưa ghi" ở dòng tổng bớt số ấy. Giá lạ gõ sau lúc này là một
   // mục khác nên vẫn chờ. Trả về hàm gọi khi lượt dán đã xong, dừng hay chưa rõ; sent false là chưa lệnh nào đi được.
@@ -533,7 +536,7 @@
   // con số bị cắt đôi: phần đầu ở dòng tổng, phần đuôi vào sổ như một số khác.
   const midNumber = () => typing !== null;
   const typedIn = input => typed.has(input);
-  const waitChanged = () => paintFoot();   // số khoản phí chờ xóa vừa đổi
+  const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
   Object.assign(ctx, { keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };

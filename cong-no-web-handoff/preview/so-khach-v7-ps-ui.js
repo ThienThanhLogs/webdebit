@@ -369,7 +369,7 @@
     const cells = model.feeCells(lines, ctx.shownFeeIds);
     ctx.shownFeeIds.forEach((id, index) => {
       const cell = row.querySelector(`td.fee.own[data-fee-type="${CSS.escape(String(id))}"]`);
-      if (cell) cell.textContent = cells.own[index] === null ? '' : model.formatVnd(cells.own[index]);
+      if (cell && !cell.matches('.fee-held')) cell.textContent = cells.own[index] === null ? '' : model.formatVnd(cells.own[index]);
     });
     const other = row.querySelector('td.fee-other');
     if (other) other.innerHTML = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span><small>${cells.otherCount} khoản</small>` : '';
