@@ -9,7 +9,7 @@ const { withPage, posts, settled, tripCell, legacyCell } = require('./so-khach-v
 
 const BONG = 'so-khach-v7-loi-bong.js';
 const doc = name => fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n');
-const POLICY = 'conflict:cell,arrows:commit,secondMove:hold';   // người gọi chọn; trang không có mặc định
+const POLICY = 'arrows:commit,secondMove:hold';   // người gọi chọn; trang không có mặc định
 // Chỗ để test âm cài lỗi: đầu hàm ghi nhận một lệnh của lõi.
 const MOC = 'const ghiLoi = y => {';
 
@@ -82,7 +82,7 @@ test('mặc định tắt: không bọc fetch, không đếm gì', async () => {
 });
 
 test('policy thiếu hay lạ thì bóng không bật', async () => {
-  for (const bong of ['conflict:cell', `rowInserted:follow,${POLICY}`]) {   // thiếu khóa; khóa đã chốt nên nay là khóa lạ
+  for (const bong of ['arrows:commit', `conflict:cell,${POLICY}`]) {   // thiếu khóa; khóa đã chốt nên nay là khóa lạ
     const sai = await chay({ bong });
     assert.deepEqual(sai.bong, { bat: false, tong: null, fetchGoc: true }, bong);
   }

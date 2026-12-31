@@ -1,6 +1,6 @@
 /* Chạy bóng lõi nhập liệu (NHAP-LIEU-01 chặng 2): nghe cùng sự kiện như đường cũ, đưa vào lõi (so-khach-v7-loi-nhap.js), so lệnh lõi định
    gửi với lệnh đường cũ gửi thật, chỉ đếm theo loại lệch. Không gửi gì, không đặt con trỏ, không chặn sự kiện, không in hay lưu gì.
-   Mặc định tắt. Bật bằng tham số trang loi-bong=conflict:…,arrows:…,secondMove:… (đủ ba khóa do người gọi chọn). */
+   Mặc định tắt. Bật bằng tham số trang loi-bong=arrows:…,secondMove:… (đủ hai khóa do người gọi chọn). */
 /* global SoKhachV7LoiNhap */
 window.SoKhachV7LoiBong = (() => {
   'use strict';
@@ -10,7 +10,7 @@ window.SoKhachV7LoiBong = (() => {
     const chu = new URLSearchParams(window.location.search).get('loi-bong');
     if (!chu) return tat;
     policy = Object.fromEntries(chu.split(',').map(muc => muc.split(':')));
-    SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy, hoi: () => null });   // thiếu khóa hay giá trị lạ thì ném
+    SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, thang: new Map(), session: 'bong', policy, hoi: () => null });   // thiếu khóa hay giá trị lạ thì ném
   } catch { return tat; }
 
   const dem = { khop: 0, loiThua: 0, cuThua: 0, dungChen: 0, khongSo: 0, loiBong: 0 };
@@ -101,10 +101,10 @@ window.SoKhachV7LoiBong = (() => {
       dat(row, 'counted', cur.counted_vnd); phi(row, old.fee_lines);
     }
     const order = new Set([...trang.root.querySelectorAll('tr[data-row]')].map(tr => tr.dataset.row).filter(row => HANG.test(row)));
-    // Dòng còn trong sổ, kể cả tháng đang không hiện: số chờ hỏi ở đó chưa phải bỏ.
-    const conHang = [...(data.trips ?? []).filter(x => !x.deleted).map(x => `trip:${x.id}`),
-      ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => `legacy:${x.id}`)];
-    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')), conHang);
+    // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.
+    const thang = new Map([...(data.trips ?? []).filter(x => !x.deleted).map(x => [`trip:${x.id}`, String(x.month).slice(0, 7)]),
+      ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => [`legacy:${x.id}`, String(x.current?.month ?? x.month).slice(0, 7)])]);
+    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')), thang);
   }
 
   // Số nào phải hỏi tại ô: đúng các hàm đường cũ đang dùng (SoKhachV7GiaLa, feeClear, feeAsk). Dòng phí lẻ (đường cũ hỏi mọi giá) là hàm riêng trong
@@ -135,8 +135,9 @@ window.SoKhachV7LoiBong = (() => {
     for (let y = loi.pump(); y; y = loi.pump()) { ghiLoi(y); loi.on.reply(y.id, { ok: true, version: loi.s.so.version }); }
     // Lấy số ra khỏi khay của lõi ngay: đường cũ đã tự ghi số đó, lần bấm chọn ô sau không được đặt nó thêm lần nữa.
     for (const cau of [...loi.s.notices]) {
-      if (cau.kind === 'chua-vao-o' && loi.s.cho) { khayDung.push(cau.value); if (khayDung.length > CHO) khayDung.shift(); }
-      loi.on.dismiss(cau);
+      // Số có `tu` là của chuyến đã xóa hay chuyển: không phải số đang dừng vì chuyến chen.
+      if (cau.kind === 'chua-vao-o' && !cau.tu && loi.s.cho) { khayDung.push(cau.value); if (khayDung.length > CHO) khayDung.shift(); }
+      loi.on.dismiss(cau.id);
     }
     loi.s.results.clear(); loi.s.saved.clear();
   }
@@ -190,7 +191,7 @@ window.SoKhachV7LoiBong = (() => {
   function gan(nguon) {
     if (loi) return;
     trang = nguon;
-    loi = SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, session: 'bong', policy, hoi });
+    loi = SoKhachV7LoiNhap.tao({ order: [], cells: [], version: 0, thang: new Map(), session: 'bong', policy, hoi });
     // Pha capture ở window: chạy trước đường cũ, lúc ô và con trỏ chưa bị đổi.
     for (const [loai, lam] of [['keydown', phim], ['input', chu], ['pointerdown', bam], ['focusin', toi], ['paste', dan], ['click', ghiDan], ['click', traLoi]]) {
       window.addEventListener(loai, giu(e => { dongBo(); lam(e); rut(); }), true);
