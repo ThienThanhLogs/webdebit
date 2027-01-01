@@ -46,7 +46,9 @@ test('gõ ba ô liên tiếp: cả ba hiện ngay, lệnh đi lần lượt vớ
   assert.deepEqual(writes(world).map(([path, body]) => [path, body.expected_version]),
     [['/api/v7/trips/info', 1], ['/api/v7/trips/info', 2], ['/api/v7/trips/price', 3]]);
   const first = order.indexOf('ghi'), last = order.lastIndexOf('ghi');
-  assert.deepEqual(order.slice(first, last + 1), ['ghi', 'ghi', 'ghi'], 'không đọc lại sổ giữa các lệnh ghi');
+  // Đường nhập mới: hai ô chữ đi hàng đợi cũ, giá đi hàng của lõi. Hàng đợi cũ đọc lại sổ xong (hai lượt đọc) rồi mới nhường kênh;
+  // giữa hai lệnh cùng một hàng vẫn không đọc.
+  assert.deepEqual(order.slice(first, last + 1), nhapLoi ? ['ghi', 'ghi', 'đọc', 'đọc', 'ghi'] : ['ghi', 'ghi', 'ghi'], 'không đọc lại sổ giữa các lệnh cùng hàng');
   assert.equal(order.slice(last + 1).includes('đọc'), true, 'đọc lại sổ sau lệnh cuối');
   assert.equal(await tripCell(page, 'carrier').innerText(), 'Tàu 1');
   assert.equal(await page.locator('.live-notice').isVisible(), false, '"Đã lưu." không nổi');
