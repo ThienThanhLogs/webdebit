@@ -672,6 +672,17 @@ test("ô sổ không nhận số (diec): số gõ vào khay, không thành lện
   assert.deepEqual([loi.pump(), trongKhay(loi), loi.s.active], [null, ["9"], O("trip:3")]);
 });
 
+// Bảng được vẽ lại lúc số còn gõ dở ở khay (review 2/1/2027): ô đang đứng thành ô nhận số giữa chừng cũng không được cắt số làm đôi.
+test("số đang gõ dở ở khay mà ô thành ô nhận số giữa chừng: các chữ số sau vẫn vào khay, Enter nêu đủ một số, không thành lệnh", () => {
+  const loi = trang({ hang: { "trip:2": { diec: ["price"] } } });
+  go(loi, O("trip:2"), "41");
+  loi.on.snapshot(6, new Map(), BON_HANG, { thang: thangCua(BON_HANG), rows: BON_HANG.map((row) => ({ row, shown: true, empty: true, work: false })) });
+  for (const x of "070") loi.on.digit(x);
+  assert.equal(loi.s.draft, null);
+  loi.on.enter();
+  assert.deepEqual([trongKhay(loi), loi.pump()], [["41070"], null]);
+});
+
 test("đang lọc Cần xử lý: Enter ở cột giá bỏ qua chuyến đã có giá, ↓ thì không; chuyến chen vào đoạn bị bỏ qua thì dừng", () => {
   const dau = () => trang({ todo: true, hang: { "trip:2": { empty: false } }, cells: [["trip:2|price", "1"]] });
   const a = dau();
@@ -1285,6 +1296,16 @@ test("dán ở tháng đã đổi một chuyến đi: số thừa cũng mang d�
   loi.on.leave();
   for (let lan = 0; lan < 2; lan += 1) loi.on.pasteAt([[O("trip:2"), ""]], { du: ["80", "80"] });
   assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, x.giay.roi]), [["80", null, true, true], ["80", null, true, true]]);
+});
+
+// Đầu sổ nêu ba ô rồi đếm, nên lượt dán bị trả lại có hơn ba số thì dòng tổng nêu đủ (review 2/1/2027).
+test("lượt dán bị trả lại: dòng tổng nêu từng số kèm hàng của nó, trừ số sổ đã có; trả lại lần nữa không thành hai; dán được thì hết", () => {
+  const loi = moi({ cells: [["trip:2|price", "60"]] }), so = [["trip:1", "50"], ["trip:2", "60"], ["trip:3", "70"]].map(([row, value]) => ({ addr: O(row), value }));
+  for (let lan = 0; lan < 2; lan += 1) loi.on.traDan(so, "2027-01");
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.month]), [["50", "trip:1", "2027-01"], ["70", "trip:3", "2027-01"]]);
+  loi.on.pasteAt([[O("trip:1"), "50"], [O("trip:3"), "70"]]);
+  guiHet(loi);
+  assert.deepEqual(loi.s.notices, []);
 });
 
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {

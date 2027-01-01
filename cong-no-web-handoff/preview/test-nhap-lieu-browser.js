@@ -165,7 +165,16 @@ test("nhập liệu: đổi ngày hai lần rồi Hoàn tác ở dòng mờ thì
 // Số đã nêu phải ở lại tới khi người dùng đặt vào ô hay bỏ (review 2/1/2027). 350013: trang tự theo chuyến sang tháng 8, số gõ ở ô dừng bị ghi vào
 // tháng 8 nên về tháng 9 không còn thấy. 370178: lượt dán bị trả lại mà số thừa (chuyến đã rời bảng) không được nêu.
 test("nhập liệu: các chuỗi từng làm mất số đã nêu", { timeout: 60_000 }, async () => {
-  for (const hat of [350013, 370178]) {
+  for (const hat of [350013, 370178, 370086]) {
+    const chuoi = sinh(hat, { tat: ["hang", "mui-ten"] }), { loi, hong } = await choi(chuoi);
+    assert.equal(hong, null, `bộ kiểm hỏng ở hạt ${hat}, chưa kết luận gì về web`);
+    assert.deepEqual(loi.map((x) => x.ke), [], `hạt ${hat}:\n${keHet(chuoi)}`);
+  }
+});
+
+// Số gõ dở ở khay không phải ô nhập nào của bảng: bảng vẫn phải vẽ theo sổ mới, không thì ô đứng hiện giá cũ (hay số đã bị từ chối) như đã lưu.
+test("nhập liệu: số đang gõ dở ở khay không giữ bảng cũ", { timeout: 60_000 }, async () => {
+  for (const hat of [362187, 370161]) {
     const chuoi = sinh(hat, { tat: ["hang", "mui-ten"] }), { loi, hong } = await choi(chuoi);
     assert.equal(hong, null, `bộ kiểm hỏng ở hạt ${hat}, chưa kết luận gì về web`);
     assert.deepEqual(loi.map((x) => x.ke), [], `hạt ${hat}:\n${keHet(chuoi)}`);
