@@ -219,7 +219,7 @@ def khac_hai_khoan_cung_dung(ca) -> list[str]:
 
 
 CA = {"sua-khoan-ve-truoc-enter": sua_khoan_ve_truoc_enter, "khac-go-khi-dang-luu": khac_go_khi_khoan_truoc_dang_luu, "khac-hai-khoan-cung-dung": khac_hai_khoan_cung_dung}
-CA |= {f"{ten}-{kieu}": partial(ham, nut=nut) for ten, ham in (("khac-cung-loai", khac_cung_loai), ("khac-ve-truoc-enter", khac_ve_truoc_enter)) for kieu, nut in (("giu", GIU), ("ghi", GHI))}
+CA |= {f"{ten}-{kieu}": partial(ham, nut=nut) for ten, ham in (("khac-cung-loai", khac_cung_loai), ("khac-sua-khoan", khac_sua_khoan), ("khac-ve-truoc-enter", khac_ve_truoc_enter)) for kieu, nut in (("giu", GIU), ("ghi", GHI))}
 
 if __name__ == "__main__":
     sys.exit(trang.main(CA))

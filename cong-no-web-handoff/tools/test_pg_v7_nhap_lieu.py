@@ -612,6 +612,20 @@ CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoa
       "mat-quyen": mat_quyen, "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO, **CA_GIAO_NHAU}
 
 
+def ca_bo_sot(danh_sach: dict) -> list[str]:
+    """Hàm ca (tham số đầu là `ca`) của các file trong danh sách mà không danh sách nào chứa và không hàm nào cùng file gọi: viết ra rồi không bao giờ chạy."""
+    def ten_goi(ma) -> set[str]:
+        return set(ma.co_names).union(*(ten_goi(x) for x in ma.co_consts if hasattr(x, "co_names")))
+
+    trong = {getattr(ham, "func", ham) for ham in danh_sach.values()}
+    sot = []
+    for ten_file in {ham.__module__ for ham in trong}:
+        cua_file = [h for h in vars(sys.modules[ten_file]).values() if getattr(h, "__module__", None) == ten_file and hasattr(h, "__code__")]
+        goi = set().union(*(ten_goi(h.__code__) for h in cua_file))
+        sot += [h.__name__ for h in cua_file if h.__code__.co_varnames[:1] == ("ca",) and h not in trong and h.__name__ not in goi]
+    return sorted(sot)
+
+
 def main(ca_cua_file: dict = CA) -> int:
     """`ca_cua_file`: file khác mượn máy chủ và bộ gõ này với bộ ca riêng."""
     for stream in (sys.stdout, sys.stderr):  # Windows chuyển hướng ra file thì mặc định cp1252
@@ -624,6 +638,8 @@ def main(ca_cua_file: dict = CA) -> int:
     ap.add_argument("--report", type=Path, help="ghi báo cáo JSON")
     ap.add_argument("--anh", type=Path, help="thư mục lưu ảnh màn của ca đỏ")
     args = ap.parse_args()
+    if sot := ca_bo_sot(ca_cua_file):
+        ap.error(f"hàm ca không nằm trong danh sách nào: {', '.join(sot)}")
     chon = args.ca.split(",") if args.ca else list(ca_cua_file)
     if la := [ten for ten in chon if ten not in ca_cua_file]:
         ap.error(f"không có ca {la}; các ca: {', '.join(ca_cua_file)}")

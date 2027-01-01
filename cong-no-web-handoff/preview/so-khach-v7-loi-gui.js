@@ -383,6 +383,8 @@ const SoKhachV7LoiGui = (() => {
       xem();
     });
     const tuXoa = [];   // mã khoản người gõ đã xóa ở khung, theo thứ tự xóa
+    // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
+    const biThay = new Map();
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -497,18 +499,27 @@ const SoKhachV7LoiGui = (() => {
           else if (!running) ketLuot();   // không lượt gửi nào mở được (đang đứng vì khóa tháng, mất quyền): trả lời ngay
         }));
       },
-      bo(id) { core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      bo(id) { biThay.delete(id); core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      khoanBiThay(id, moi) { biThay.set(id, moi); },
       // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng
       // loại đó đang có; ghi: lõi nhận "Ghi số của tôi" cho đúng lệnh này (chỉ số gõ sau cùng, và không còn khoản cùng loại nào đang chờ).
       xungDot(id) {
+        const thay = biThay.get(id);
+        if (thay) { const dang = core.s.so.cells.get(`${thay.row}|line:${thay.line}`); return { doc: dang !== undefined, dang, ghi: dang !== undefined }; }
         const x = core.s.notices.find(y => y.id === id && y.kind === 'xung-dot' && 'doc' in y);
         if (!x) return null;
         const cung = y => y.op === x.op && y.loai === x.loai && y.addr.row === x.addr.row;
         const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);
         return { doc: x.doc, dang: core.s.so.cells.get(`${x.addr.row}|fee:${x.loai}`) ?? null, ghi };
       },
-      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận.
-      ghi: id => giao(on => on.mine(id)),
+      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận. Khoản bị thay thì lệnh mới trỏ vào khoản mới.
+      ghi: id => {
+        const thay = biThay.get(id);
+        if (!thay) return giao(on => on.mine(id));
+        const moi = cua.suaKhoan(thay.row, thay.line, thay.value, thay.note);
+        if (moi !== null) cua.bo(id);
+        return moi;
+      },
       nghe(xem) { nghe.add(xem); return () => nghe.delete(xem); },
     };
     api.nhapLoi = cua;

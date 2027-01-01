@@ -337,6 +337,7 @@
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
     if (drawerError === unsureText) drawerError = '';
+    if (error && job.id && job.line && job.change.amount_vnd) timKhoanThay(job).catch(() => { /* không đọc được Lịch sử: câu chưa lưu giữ nguyên */ });
     if (error && !clash && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
@@ -366,7 +367,27 @@
     return box.unsure();
   }
   const whose = () => (drawer.batch ? '' : ` của ${findTarget(drawer.target)?.what}`);
-  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, change, what, whose: whose() });
+  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, typeId: Number(line.fee_type_id), change, what, whose: whose() });
+  // Người khác vừa sửa đúng khoản đang sửa: máy chủ cho khoản đó mã mới nên chỉ nói "không tìm thấy". Lịch sử ghi khoản nào bị thay bằng khoản ra sao;
+  // lần ra khoản mới thì câu chưa lưu có số đang có và hai lựa chọn, như khi đụng số ở một ô (NHAP-LIEU-01 (12)). Khoản bị xóa hẳn thì câu giữ nguyên.
+  // Khoản thay nằm trong Lịch sử không có mã, nên nhận ra bằng loại, số, ghi chú: hai khoản giống hệt thì sửa khoản nào cũng ra cùng một sổ.
+  async function timKhoanThay(job) {
+    await api.nhapLoi.cho(job.id);   // tới đây sổ đã đọc lại, có khoản mới
+    const { events } = await api.readEvents();
+    const dong = side => side?.targets?.flatMap(target => target.fee_lines ?? []) ?? [];
+    const giong = (a, b) => ['fee_type_id', 'amount_vnd', 'note'].every(name => String(a[name] ?? '') === String(b[name] ?? ''));
+    const cu = box.now(job.line);
+    let bi = line => line.id === cu, moi = null;
+    for (const event of events.filter(item => item.kind === 'replace_trip_fee').sort((a, b) => a.id - b.id)) {
+      const thay = dong(event.before).some(bi) && dong(event.after).find(line => !line.id);
+      if (thay) { moi = thay; bi = line => giong(line, thay); }   // khoản thay có thể lại bị sửa tiếp
+    }
+    const line = moi && findTarget(job.where)?.lines.find(item => giong(item, moi));
+    if (!line) return;
+    api.nhapLoi.khoanBiThay(job.id, { row: job.where, line: line.id, value: job.change.amount_vnd, note: job.change.note });
+    Object.assign(job, { line: line.id, clash: true });
+    renderDrawer();
+  }
   // Không vẽ lại ở đây: rời ô là do nhấn chuột vào chỗ khác trong khung, vẽ lại giữa cú bấm thì nút đang bấm biến mất.
   function saveNote(input) {
     if (!drawer || drawer.batch || !box.unsaved(input) || box.unsure()) return;

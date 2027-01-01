@@ -5403,6 +5403,8 @@ const SoKhachV7LoiGui = (() => {
       xem();
     });
     const tuXoa = [];   // mã khoản người gõ đã xóa ở khung, theo thứ tự xóa
+    // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
+    const biThay = new Map();
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -5517,18 +5519,27 @@ const SoKhachV7LoiGui = (() => {
           else if (!running) ketLuot();   // không lượt gửi nào mở được (đang đứng vì khóa tháng, mất quyền): trả lời ngay
         }));
       },
-      bo(id) { core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      bo(id) { biThay.delete(id); core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      khoanBiThay(id, moi) { biThay.set(id, moi); },
       // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng
       // loại đó đang có; ghi: lõi nhận "Ghi số của tôi" cho đúng lệnh này (chỉ số gõ sau cùng, và không còn khoản cùng loại nào đang chờ).
       xungDot(id) {
+        const thay = biThay.get(id);
+        if (thay) { const dang = core.s.so.cells.get(`${thay.row}|line:${thay.line}`); return { doc: dang !== undefined, dang, ghi: dang !== undefined }; }
         const x = core.s.notices.find(y => y.id === id && y.kind === 'xung-dot' && 'doc' in y);
         if (!x) return null;
         const cung = y => y.op === x.op && y.loai === x.loai && y.addr.row === x.addr.row;
         const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);
         return { doc: x.doc, dang: core.s.so.cells.get(`${x.addr.row}|fee:${x.loai}`) ?? null, ghi };
       },
-      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận.
-      ghi: id => giao(on => on.mine(id)),
+      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận. Khoản bị thay thì lệnh mới trỏ vào khoản mới.
+      ghi: id => {
+        const thay = biThay.get(id);
+        if (!thay) return giao(on => on.mine(id));
+        const moi = cua.suaKhoan(thay.row, thay.line, thay.value, thay.note);
+        if (moi !== null) cua.bo(id);
+        return moi;
+      },
       nghe(xem) { nghe.add(xem); return () => nghe.delete(xem); },
     };
     api.nhapLoi = cua;
@@ -11273,6 +11284,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
     if (drawerError === unsureText) drawerError = '';
+    if (error && job.id && job.line && job.change.amount_vnd) timKhoanThay(job).catch(() => { /* không đọc được Lịch sử: câu chưa lưu giữ nguyên */ });
     if (error && !clash && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
@@ -11302,7 +11314,27 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     return box.unsure();
   }
   const whose = () => (drawer.batch ? '' : ` của ${findTarget(drawer.target)?.what}`);
-  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, change, what, whose: whose() });
+  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, typeId: Number(line.fee_type_id), change, what, whose: whose() });
+  // Người khác vừa sửa đúng khoản đang sửa: máy chủ cho khoản đó mã mới nên chỉ nói "không tìm thấy". Lịch sử ghi khoản nào bị thay bằng khoản ra sao;
+  // lần ra khoản mới thì câu chưa lưu có số đang có và hai lựa chọn, như khi đụng số ở một ô (NHAP-LIEU-01 (12)). Khoản bị xóa hẳn thì câu giữ nguyên.
+  // Khoản thay nằm trong Lịch sử không có mã, nên nhận ra bằng loại, số, ghi chú: hai khoản giống hệt thì sửa khoản nào cũng ra cùng một sổ.
+  async function timKhoanThay(job) {
+    await api.nhapLoi.cho(job.id);   // tới đây sổ đã đọc lại, có khoản mới
+    const { events } = await api.readEvents();
+    const dong = side => side?.targets?.flatMap(target => target.fee_lines ?? []) ?? [];
+    const giong = (a, b) => ['fee_type_id', 'amount_vnd', 'note'].every(name => String(a[name] ?? '') === String(b[name] ?? ''));
+    const cu = box.now(job.line);
+    let bi = line => line.id === cu, moi = null;
+    for (const event of events.filter(item => item.kind === 'replace_trip_fee').sort((a, b) => a.id - b.id)) {
+      const thay = dong(event.before).some(bi) && dong(event.after).find(line => !line.id);
+      if (thay) { moi = thay; bi = line => giong(line, thay); }   // khoản thay có thể lại bị sửa tiếp
+    }
+    const line = moi && findTarget(job.where)?.lines.find(item => giong(item, moi));
+    if (!line) return;
+    api.nhapLoi.khoanBiThay(job.id, { row: job.where, line: line.id, value: job.change.amount_vnd, note: job.change.note });
+    Object.assign(job, { line: line.id, clash: true });
+    renderDrawer();
+  }
   // Không vẽ lại ở đây: rời ô là do nhấn chuột vào chỗ khác trong khung, vẽ lại giữa cú bấm thì nút đang bấm biến mất.
   function saveNote(input) {
     if (!drawer || drawer.batch || !box.unsaved(input) || box.unsure()) return;
