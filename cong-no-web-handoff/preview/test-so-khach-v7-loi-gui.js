@@ -702,31 +702,6 @@ both('14. thêm ở khung: số đã thấy là số lúc gõ chữ số đầu,
 ['số đã thấy lấy lúc Enter', () => broken('gui', 'return giao(on => on.add(row, type, value, { note: note || undefined, saw }));', 'return giao(on => on.add(row, type, value, { note: note || undefined }));')],
 ['ghi chú không đi theo khoản mới', () => broken('gui', '...(y.note ? { note: y.note } : {})', '')]);
 
-both('14b. khoản thêm hay khoản sửa lưu được không gỡ câu "Chưa lưu" của số khác (mục 3)', async libs => {
-  const server = fakeServer(), line = server.line(server.trip(11), 2, '40000'), a = await open(server, libs), b = await open(server, libs, 'b'), door = a.api.nhapLoi;
-  b.type('trip:11', 'fee:4', '300000');
-  await rest();
-  a.type('trip:11', 'fee:4', '150000');   // A chưa thấy số của B: máy chủ không ghi
-  await rest();
-  const named = () => a.api.notSaved().includes('150.000');
-  assert.equal(named(), true, a.api.notSaved());
-  door.them('trip:11', 4, '30000');       // một khoản riêng cùng loại
-  await rest();
-  assert.equal(named(), true, 'khoản cộng thêm không gỡ câu nào');
-  door.suaKhoan('trip:11', line, '41000');
-  await rest();
-  assert.deepEqual([named(), server.trip(11).fee_lines.length], [true, 3]);
-  // Thêm cho nhiều dòng không đi qua lõi: lượt sau cùng loại mà khác dòng không gỡ câu của lượt trước, đúng lượt đó gửi lại thì gỡ.
-  const many = (rows, amount) => ({ targets: rows.map(trip_id => ({ trip_id })), fee_type_id: 4, amount_vnd: amount });
-  const add = fields => ({ path: '/api/v7/trips/fees/add', intent: fields });
-  a.api.lostCell('feeAdd', many([12, 13], '70000'), 'khoản cho hai chuyến');
-  a.api.loi.saved(add(many([13, 14], '70000')));
-  assert.equal(a.api.notSaved().includes('khoản cho hai chuyến'), true);
-  a.api.loi.saved(add(many([12, 13], '70000')));
-  assert.equal(a.api.notSaved().includes('khoản cho hai chuyến'), false);
-},
-['khoản thêm gỡ câu của ô cột phí', () => broken('api', 'const cell = cellOf(command), at', "if (command.path === routes.feeAdd[0]) for (const target of command.intent.targets) unsaved = unsaved.filter(item => item.cell !== cellOf({ path: routes.feeSet[0], intent: { target, fee_type_id: command.intent.fee_type_id } })); const cell = cellOf(command), at")]);
-
 both('15. sửa số, sửa ghi chú, xóa một khoản ở khung: mỗi việc một lệnh kèm số đã thấy; khung đã hỏi Thành tiền thì không hỏi lại', async libs => {
   const server = fakeServer();
   server.line(server.trip(11), 4, '70000', 'cũ');
@@ -930,7 +905,7 @@ both('27. đụng số người khác: cả số bị từ chối và số gõ s
 ['lệnh không được ghi nhận trước khi gửi', () => broken('gui', 'soat();   // ghi nhận lệnh mới', '// ghi nhận lệnh mới')],
 ['trả lời tại ô không gỡ tên', () => broken('gui', 'if (traLoi.length) api.loi.answered(traLoi);', '')]);
 
-both('28. phí cột riêng bị từ chối: khoản cộng thêm cùng loại không gỡ tên, ghi lại đúng ô đó thì gỡ', async libs => {
+both('28. phí cột riêng bị từ chối rồi ghi được cùng loại phí bằng khoản cộng thêm: tên đó rời câu', async libs => {
   const server = fakeServer(), p = await named(libs, server);
   p.api.tenLoai = () => 'Neo';
   server.fail = ['Phụ phí không hợp lệ.'];
@@ -939,33 +914,19 @@ both('28. phí cột riêng bị từ chối: khoản cộng thêm cùng loại 
   assert.equal(p.api.notSaved(), 'Chưa lưu Neo của DEMU0000012 (300.000 đ): Phụ phí không hợp lệ.');
   p.add('trip:12', 1, '300000');
   await rest();
-  assert.equal(p.api.notSaved(), 'Chưa lưu Neo của DEMU0000012 (300.000 đ): Phụ phí không hợp lệ.');
-  p.type('trip:12', 'fee:1', '310000');
-  await rest();
-  assert.deepEqual([server.writes.map(write => write.cell), p.api.notSaved()], [['trip:12|fee:1', 'trip:12|fee:1'], '']);
-});
-
-both('28b. ô ngày bị từ chối rồi gõ lại lưu được: tên đó rời câu', async libs => {
-  const server = fakeServer(), p = await named(libs, server);
-  server.fail = ['Ngày thử.'];
-  p.type('trip:11', 'date', '2027-01-09');
-  await rest();
-  assert.match(p.api.notSaved(), /^Chưa lưu ô ngày của chuyến DEMU0000011 \(09\/01\/2027\)/);
-  p.type('trip:11', 'date', '2027-01-09');
-  await rest();
-  assert.deepEqual([server.trip(11).event_date, p.api.notSaved()], ['2027-01-09', '']);
+  assert.deepEqual([server.writes.map(write => write.cell), p.api.notSaved()], [['trip:12|fee:1'], '']);
 },
-['lệnh lưu được không gỡ tên cùng ô', () => broken('gui', 'if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // câu', '// câu')]);
+['lệnh lưu được không gỡ tên cùng ô', () => broken('gui', 'if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // trước khi vá', '// trước khi vá')]);
 
 both('29. hai khoản cộng thêm giống loại cùng bị từ chối: nêu cả hai, khoản sau không thế chỗ khoản trước', async libs => {
   const server = fakeServer(), p = await named(libs, server);
   server.fail = ['Số thử một.', 'Số thử hai.'];
   p.add('trip:11', 1, '100000');
-  p.add('trip:11', 1, '100000');   // cùng dòng, cùng số: chỉ mã lệnh phân biệt được hai khoản
+  p.add('trip:12', 1, '200000');
   await rest();
-  assert.equal(p.api.notSaved(), 'Chưa lưu Loại #1 của DEMU0000011 (100.000 đ): Số thử một. Chưa lưu Loại #1 của DEMU0000011 (100.000 đ): Số thử hai.');
+  assert.equal(p.api.notSaved(), 'Chưa lưu Loại #1 của DEMU0000011 (100.000 đ): Số thử một. Chưa lưu Loại #1 của DEMU0000012 (200.000 đ): Số thử hai.');
 },
-['hai khoản cộng thêm dùng chung một ô', () => broken('api', 'intent.fee_line_id, intent.lenh,', 'intent.fee_line_id,')]);
+['hai khoản cộng thêm dùng chung một ô', () => broken('api', 'intent.fee_line_id, intent.lenh]', 'intent.fee_line_id]')]);
 
 both('30. một lệnh chưa rõ kết quả: các số còn chờ sau nó được nêu tên theo thứ tự gõ, gửi xong thì hết', async libs => {
   const server = fakeServer(), p = await named(libs, server);

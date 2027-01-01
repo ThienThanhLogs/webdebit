@@ -834,14 +834,12 @@ test('nhiều ô bị bỏ theo: câu báo nêu tên ba ô đầu, còn lại đ
   assert.equal(w.api.notSaved(), 'Chưa lưu ô carrier 3, ô carrier 4, ô carrier 5 và 1 ô khác: nhập lại các ô đó.');
 });
 
-// Phí ở ô cột riêng bị từ chối: chỉ lệnh ghi đúng ô đó gỡ câu. Thêm hay sửa một khoản ở khung, cùng loại cùng chuyến, không gỡ
-// (specs/so-khach-loi-nhap.md mục 3).
+// Phí ở ô cột riêng bị từ chối rồi ghi bằng khung phụ phí: cùng dòng, cùng loại phí thì hết chưa lưu; khác chuyến hay khác loại thì còn.
 const line = { id: 31, fee_type_id: 1, amount_vnd: '2', note: null };
 for (const [name, target, action, fields, left] of [
-  ['ghi lại đúng ô cột riêng', { trip_id: 1 }, 'feeSet', { target: { trip_id: 1 }, fee_type_id: 1, amount_vnd: '4' }, false],
-  ['thêm khoản cùng loại cho nhiều chuyến', { trip_id: 1 }, 'feeAdd', { targets: [{ trip_id: 2 }, { trip_id: 1 }], fee_type_id: 1, amount_vnd: '3' }, true],
-  ['thêm khoản cho dòng sổ gốc', { legacy_row_id: 1 }, 'feeAdd', { targets: [{ legacy_row_id: 1 }], fee_type_id: 1, amount_vnd: '3' }, true],
-  ['sửa số của khoản cùng loại', { trip_id: 1 }, 'feeReplace', { fee_line_id: 31, fee_type_id: 1, amount_vnd: '3', note: '' }, true],
+  ['thêm khoản cùng loại cho nhiều chuyến', { trip_id: 1 }, 'feeAdd', { targets: [{ trip_id: 2 }, { trip_id: 1 }], fee_type_id: 1, amount_vnd: '3' }, false],
+  ['thêm khoản cho dòng sổ gốc', { legacy_row_id: 1 }, 'feeAdd', { targets: [{ legacy_row_id: 1 }], fee_type_id: 1, amount_vnd: '3' }, false],
+  ['sửa số của khoản cùng loại', { trip_id: 1 }, 'feeReplace', { fee_line_id: 31, fee_type_id: 1, amount_vnd: '3', note: '' }, false],
   ['đổi khoản sang loại khác', { trip_id: 1 }, 'feeReplace', { fee_line_id: 31, fee_type_id: 2, amount_vnd: '3', note: '' }, true],
   ['thêm khoản loại khác', { trip_id: 1 }, 'feeAdd', { targets: [{ trip_id: 1 }], fee_type_id: 2, amount_vnd: '3' }, true],
   ['thêm khoản cho chuyến khác', { trip_id: 1 }, 'feeAdd', { targets: [{ trip_id: 2 }], fee_type_id: 1, amount_vnd: '3' }, true],

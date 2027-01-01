@@ -332,8 +332,7 @@ test('giá chuyến 11 bị từ chối, giá chuyến 12 gõ ngay sau vẫn lư
   assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await said(page)], [['41500000', '42000000'], '']);
 }));
 for (const [name, first] of Object.entries({ 'thêm khoản': null, 'sửa khoản có sẵn': '200000' })) {
-  // specs/so-khach-loi-nhap.md mục 3: chỉ lệnh ghi đúng ô đó hay câu trả lời của người dùng gỡ câu, kể cả khi khoản ở khung cùng số.
-  test(`phí Neo ở cột riêng bị từ chối, rồi ${name} Neo ở khung phụ phí: khoản lưu, câu về ô cột riêng còn`, async () => withPage(async ({ page, world }) => {
+  test(`phí Neo ở cột riêng bị từ chối, rồi ${name} Neo ở khung phụ phí: phí đã lưu thì câu tự tắt`, async () => withPage(async ({ page, world }) => {
     world.failNext = { error: 'FEE_INVALID', message: 'Phụ phí không hợp lệ.' };
     await neo(page, 12).click();
     await key(page, '300000');
@@ -349,8 +348,7 @@ for (const [name, first] of Object.entries({ 'thêm khoản': null, 'sửa kho�
     }
     await key(page, '300000');
     await settled(page);
-    assert.deepEqual(tripOf(world, 12).fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), [[1, '300000']]);
-    assert.match(await said(page), /Chưa lưu Neo của .*DEMU0000012 \(300\.000 đ\)/);
+    assert.deepEqual([tripOf(world, 12).fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), await said(page)], [[[1, '300000']], '']);
   }, world => { if (first) Object.assign(tripOf(world, 12), { other_fee_vnd: first, fee_lines: [{ id: 601, fee_type_id: 1, amount_vnd: first, note: null }] }); }));
 }
 

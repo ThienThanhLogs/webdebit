@@ -41,7 +41,7 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 | `dropped` | có | Chưa gửi và sẽ không gửi, kèm lý do |
 | `unknown` | không | Mất trả lời. Chỉ gửi lại cùng `id` |
 
-Lệnh bị từ chối vì khóa tháng hay mất quyền chưa có kết quả kết thúc: nó đứng lại trong hàng đợi ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó; khoản cộng thêm (`add`) không gỡ câu nào.
+Lệnh bị từ chối vì khóa tháng hay mất quyền chưa có kết quả kết thúc: nó đứng lại trong hàng đợi ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Mỗi ý định có đúng một kết quả kết thúc. `conflict`, `refused`, `dropped` ở lại màn tới khi gõ lại lưu được hoặc người dùng bấm × ([`HANG-DOI-GIU-SO-01`](../docs/decisions/hang-doi-giu-so-01.md) (1)). Gõ lại lưu được chỉ gỡ câu của những số gõ **trước** nó ở đúng ô đó. Riêng phí ở cột riêng bị từ chối: ghi được cùng loại phí cho chuyến đó bằng khung phụ phí (thêm hay sửa khoản) cũng là lưu được, đúng câu cuối luật (1). CÒN MỞ: khoản ghi ở khung khác số đã gõ thì câu có nên ở lại không; chưa ai chọn, trang giữ như hôm nay.
 
 ## 4. Máy chủ
 
