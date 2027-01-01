@@ -450,6 +450,7 @@
       if (event.shiftKey) card()?.querySelector('.odd-count')?.focus();
     }
   }
+  const dangGhep = SoKhachV7LoiBoGo.nghe(root, box => keyInBox({ key: 'Enter', preventDefault() {}, stopImmediatePropagation() {} }, addrOf(box), box));
   root.addEventListener('keydown', event => {
     const el = event.target;
     if (event.key === 'Tab' && el.matches?.('.odd-count') && !suaDuoc(s.active ?? STOP)) { swallow(event); go(); return; }
@@ -458,8 +459,8 @@
       on.stop(el.closest('tr.subtotal') ? s.het : { col: 'price', end: false }); go();
       keyOnCell(event, STOP); return;
     }
-    const o = addrOf(el);
-    if (!o || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229 || el.closest('button,[data-loi-nut]')) return;
+    const o = addrOf(el), composing = dangGhep(event);
+    if (!o || composing ||event.ctrlKey || event.metaKey || event.altKey || el.closest('button,[data-loi-nut]')) return;
     // Sổ đã đọc lại mà chưa vẽ (chuột còn giữ): dòng nào còn nhận giá, hàng nào giấy có thể không có đã khác trước khi phím này tới lõi.
     if (ctx.snapshot !== daVeTu) loiLoc();
     if (el.matches('input[data-loi]')) keyInBox(event, o, el); else if (!el.matches('input,select,textarea')) keyOnCell(event, o);
@@ -511,7 +512,11 @@
       return;
     }
     if (kind === 'ghi') on.mine(id);
-    else if (kind === 'giu' || kind === 'bo') on.dismiss(id);
+    else if (kind === 'giu' || kind === 'bo') {
+      // Bỏ số ở một ô là bỏ luôn các số bị từ chối trước nó ở đúng ô đó: chính người dùng đã gõ số sau thay chúng.
+      if (notice?.kind === 'xung-dot') for (const x of s.notices.filter(y => y.kind === 'xung-dot' && y.at < notice.at && khoa(y.addr) === khoa(notice.addr))) on.dismiss(x.id);
+      on.dismiss(id);
+    }
     else if (kind === 'tiep') on.resume();
     after();
   }
@@ -569,6 +574,9 @@
       on.forget(c.addr);
     }
     catChuSai();
+    // Cột phí con trỏ đang đứng vừa bị bỏ mà hàng còn: dừng hẳn, kẻo số gõ tiếp vẫn vào chuyến đó.
+    const o = s.active;
+    if (o && o.row !== DUNG && o.col !== 'price' && !s.draft && !cellAt(o) && root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(o.row))}"]`)) on.stop({ col: 'price', end: false });
     after();
     if (!held) return;
     go();
@@ -577,9 +585,11 @@
     if (agreeing !== null && asked?.said === agreeing) asked.focusYes();
   }
   const loiDoDang = () => s.loose !== '';
+  const loiDangGoi = () => s.outbox.some(c => c.state === 'sent');
+  const loiDangLuu = td => { const o = addrOf(td); return Boolean(o) && s.outbox.some(c => c.state !== 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o)); };
   const loiGiu = (month, row) => Move.holds(s.tro, month, coreRow(row)) || coreRow(row) === s.active?.row;
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiDangGoi, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
 };

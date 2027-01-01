@@ -1662,6 +1662,9 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger .trip-list td.loi-chua-luu{background:var(--warning-soft);box-shadow:inset 0 0 0 1px var(--warning-line);color:var(--warning);white-space:normal}
 .loi-chu{display:block;font-size:13px;line-height:16px}
 td.loi-chua-luu>:is(.loi-ghi,.loi-giu){display:block;width:100%;min-height:24px;margin-top:2px;padding:0 4px}
+/* Nút × đứng ở góc ô, không chiếm thêm dòng: hàng không cao gấp đôi vì một số bị từ chối. */
+.ledger .trip-list td.loi-chua-luu{position:relative}
+td.loi-chua-luu>.loi-giu[aria-label]{position:absolute;left:2px;top:2px;width:24px;margin:0;padding:0}
 .loi-dung{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--warning-soft);color:var(--warning);font-weight:600}
 .loi-dung .loi-tiep{min-height:28px;padding:0 12px}
 

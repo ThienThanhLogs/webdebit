@@ -5545,6 +5545,32 @@ const SoKhachV7LoiDongTong = (() => {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiDongTong;
 ;
+/* Bộ gõ đang ghép chữ (IME) ở ô nhập của màn lõi (NHAP-LIEU-01, so-khach-v7-loi-dom.js).
+   Enter gõ lúc đang ghép mà bỏ qua thì số gõ sau nối vào số trước. Ghép xong thì tính là Enter đó; phím khác hay cú bấm chen vào thì thôi. */
+const SoKhachV7LoiBoGo = (() => {
+  'use strict';
+  const laEnter = event => event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter';
+  // nhanEnter(ô nhập): việc của một Enter ở ô đó. Trả hàm gọi ở mỗi phím, true khi bộ gõ đang giữ phím ấy.
+  function nghe(root, nhanEnter) {
+    let cho = null;
+    root.addEventListener('compositionend', event => {
+      const box = event.target;
+      if (box !== cho) return;
+      cho = null;
+      queueMicrotask(() => { if (document.activeElement === box) nhanEnter(box); });   // chữ vừa ghép đã tới lõi qua sự kiện input
+    });
+    root.addEventListener('mousedown', () => { cho = null; }, true);
+    return event => {
+      const ghep = event.isComposing || event.keyCode === 229;
+      cho = ghep && laEnter(event) && event.target.matches?.('input[data-loi]') ? event.target : null;
+      return ghep;
+    };
+  }
+  return { nghe };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiBoGo;
+;
 /* Sổ khách V7 — màn của lõi nhập liệu (NHAP-LIEU-01 chặng 3, specs/so-khach-loi-nhap.md mục 9, 10). Bật bằng ?nhap-loi=1.
  * Bật thì chỉ file này mở ô nhập số, dời tiêu điểm giữa các ô số và vẽ số chưa ghi, cho ô Đơn giá, cột phụ phí riêng và Nội địa. Số nào vào ô nào,
  * đi đâu, dừng ở đâu là của lõi (so-khach-v7-loi-nhap.js); ở đây chỉ đưa sự kiện vào và vẽ trạng thái ra. Gửi lệnh là của SoKhachV7LoiGui.
@@ -5997,6 +6023,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
       if (event.shiftKey) card()?.querySelector('.odd-count')?.focus();
     }
   }
+  const dangGhep = SoKhachV7LoiBoGo.nghe(root, box => keyInBox({ key: 'Enter', preventDefault() {}, stopImmediatePropagation() {} }, addrOf(box), box));
   root.addEventListener('keydown', event => {
     const el = event.target;
     if (event.key === 'Tab' && el.matches?.('.odd-count') && !suaDuoc(s.active ?? STOP)) { swallow(event); go(); return; }
@@ -6005,8 +6032,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
       on.stop(el.closest('tr.subtotal') ? s.het : { col: 'price', end: false }); go();
       keyOnCell(event, STOP); return;
     }
-    const o = addrOf(el);
-    if (!o || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229 || el.closest('button,[data-loi-nut]')) return;
+    const o = addrOf(el), composing = dangGhep(event);
+    if (!o || composing ||event.ctrlKey || event.metaKey || event.altKey || el.closest('button,[data-loi-nut]')) return;
     // Sổ đã đọc lại mà chưa vẽ (chuột còn giữ): dòng nào còn nhận giá, hàng nào giấy có thể không có đã khác trước khi phím này tới lõi.
     if (ctx.snapshot !== daVeTu) loiLoc();
     if (el.matches('input[data-loi]')) keyInBox(event, o, el); else if (!el.matches('input,select,textarea')) keyOnCell(event, o);
@@ -6058,7 +6085,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
       return;
     }
     if (kind === 'ghi') on.mine(id);
-    else if (kind === 'giu' || kind === 'bo') on.dismiss(id);
+    else if (kind === 'giu' || kind === 'bo') {
+      // Bỏ số ở một ô là bỏ luôn các số bị từ chối trước nó ở đúng ô đó: chính người dùng đã gõ số sau thay chúng.
+      if (notice?.kind === 'xung-dot') for (const x of s.notices.filter(y => y.kind === 'xung-dot' && y.at < notice.at && khoa(y.addr) === khoa(notice.addr))) on.dismiss(x.id);
+      on.dismiss(id);
+    }
     else if (kind === 'tiep') on.resume();
     after();
   }
@@ -6116,6 +6147,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
       on.forget(c.addr);
     }
     catChuSai();
+    // Cột phí con trỏ đang đứng vừa bị bỏ mà hàng còn: dừng hẳn, kẻo số gõ tiếp vẫn vào chuyến đó.
+    const o = s.active;
+    if (o && o.row !== DUNG && o.col !== 'price' && !s.draft && !cellAt(o) && root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(o.row))}"]`)) on.stop({ col: 'price', end: false });
     after();
     if (!held) return;
     go();
@@ -6124,11 +6158,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     if (agreeing !== null && asked?.said === agreeing) asked.focusYes();
   }
   const loiDoDang = () => s.loose !== '';
+  const loiDangGoi = () => s.outbox.some(c => c.state === 'sent');
+  const loiDangLuu = td => { const o = addrOf(td); return Boolean(o) && s.outbox.some(c => c.state !== 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o)); };
   const loiGiu = (month, row) => Move.holds(s.tro, month, coreRow(row)) || coreRow(row) === s.active?.row;
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiDangGoi, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
 };
 ;
 /* Nút "↻ Làm mới" đọc Sheet ngay (specs/v7-sheet-refresh.md). Dùng chung cho sổ khách và Tổng quan; trang Doanh thu dùng cùng cách hỏi
@@ -6385,7 +6421,9 @@ const SoKhachV7Ctx = (() => {
     loiChuaLuu: ['nhap', 'móc', 'month view', 'các dòng còn số chưa lưu trong lõi [{ key, month }]: việc phải làm, lọc Cần xử lý không giấu, viên tháng đếm'],
     loiTruocVe: ['nhap', 'móc', 'core', 'trước khi vẽ cả sổ: gỡ ô nhập của lõi để không bị coi là chữ gõ dở'],
     loiSauVe: ['nhap', 'móc', 'core', 'sau khi vẽ: đưa đúng sổ đang hiện vào lõi (on.snapshot), vẽ lại số chưa ghi, trả tiêu điểm'],
-    loiDoDang: ['nhap', 'móc', 'held', 'đang gõ dở một số ở chỗ sổ không nhận: chưa được vẽ lại sổ'],
+    loiDangGoi: ['nhap', 'móc', 'core', 'đang có lệnh của lõi trên đường gửi: câu báo vẫn nổi, không đẩy xuống băng đầu sổ'],
+    loiDangLuu: ['nhap', 'móc', 'fee','loiDangLuu(td): ô còn lệnh của lõi chưa có kết quả, phím Delete chưa xóa được'],
+    loiDoDang: ['nhap', 'móc', 'held','đang gõ dở một số ở chỗ sổ không nhận: chưa được vẽ lại sổ'],
     loiGiu: ['nhap', 'móc', 'held', 'lõi đang đứng ở chuyến này hay có thể về đó: đang lọc thì chưa ẩn'],
     loiCho: ['nhap', 'móc', 'held view', 'đơn giá đang chờ trong lõi, cùng dạng heldPrices'],
     loiPhiCho: ['nhap', 'móc', 'feewait','phụ phí đang chờ trong lõi, cùng dạng feeWaits'],
@@ -10502,6 +10540,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     const items = [], blocked = new Map();
     let saving = false;
     for (const td of cells) {
+      if (ctx.loiDangLuu?.(td)) saving = true;   // đường nhập mới: khoản vừa gõ còn trong lệnh đang gửi
       const info = td.dataset.feeTarget && findTarget(td.dataset.feeTarget);
       if (!info) continue;
       const own = td.dataset.feeType, shown = ctx.shownFeeIds.map(Number);
@@ -20838,7 +20877,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
       toast?.keep?.('');
-      if (api.hasPending() && !api.saving?.()) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }
+      if (api.hasPending() && !api.saving?.() && !(api.sending?.() && ctx.loiDangGoi?.())) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }   // lõi đang gửi là ghi nền: vẫn báo nổi
       else {
         pendingText = '';
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
