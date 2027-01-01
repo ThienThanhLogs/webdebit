@@ -24,8 +24,8 @@ function chepGiay(hat, tao, ten) {
   let n = 0, them = 0, veDung = 0;
 
   // ---- Người: tờ giấy, dòng đang chép, và con trỏ phải ở đâu ----
-  const ng = { giay: [...dau], p: 0, man: [...dau], tuChon: true, go: false, dung: false, mem: false, deu: false, ghe: false, lien: 0, motCho: true, khay: false };   // khay: đã có số nằm ở khay
-  const coSo = new Set(dau.slice(N)), cho = new Map();   // coSo: dòng đã có số; cho: dòng → số đang chờ hỏi
+  const ng = { giay: [...dau], p: 0, man: [...dau], tuChon: true, go: false, dung: false, mem: false, deu: false, ghe: false, lien: 0, motCho: true, khay: false, do: null };   // khay: đã có số nằm ở khay; do: dòng có số gõ dở, chưa Enter
+  const coSo = new Set(dau.slice(N)), cho = new Map(), traLai = new Set();   // coSo: dòng đã có số; cho: dòng → số đang chờ hỏi; traLai: số bị máy chủ trả lại, ô đang trống
   const dong = () => ng.giay[ng.p], tren = (ds, row) => ds[ds.indexOf(row) - 1], duoi = (ds, row) => ds[ds.indexOf(row) + 1];
   const het = () => !dong() || coSo.has(dong());   // dòng kế đã có số: người chép ngước lên, không gõ tiếp
   const daXem = [];
@@ -33,12 +33,14 @@ function chepGiay(hat, tao, ten) {
   const chac = () => !ng.tuChon && (ng.motCho || ng.lien >= LIEN) && (ng.man.join() === dau.join() || (ng.motCho && !daXem.length));
   // Dòng máy đưa tới mà chưa gõ: hàng ngay trên nó phải vẫn là dòng vừa chép xong. Dòng tự bấm chọn hay đã gõ chữ số đầu thì chỉ dừng khi chuyến không còn.
   // Hàng trên chỉ bị xóa bớt thì dòng kế trên giấy vẫn là nó: về đó hay dừng đều không sai chuyến (`deu`).
+  // Số còn gõ dở thì hàng kế chỉ xét lúc rời ô (roiDo): chuyến chen vào rồi lại đi trước lúc đó thì không đổi gì.
   function xet() {
-    if (ng.dung || ng.ghe || !dong()) return;
+    if (ng.dung || ng.ghe || ng.do || !dong()) return;
     if (!ng.man.includes(dong())) { ng.dung = true; return; }
     if (ng.tuChon || ng.go || tren(ng.man, dong()) === tren(ng.giay, dong())) return;
     if (tren(ng.man, dong()) === ng.giay.slice(0, ng.p).findLast((row) => ng.man.includes(row)) && !ng.man.includes(tren(ng.giay, dong()))) ng.deu = true; else ng.dung = true;
   }
+  function roiDo() { const row = ng.do; ng.do = null; if (row && duoi(ng.man, row) !== dong()) ng.dung = true; }
   const noi = () => (s.active ? `${s.active.row}|${s.active.col}` : "không ở ô nào");
   function kiem(luc) {
     if (ng.ghe) return;
@@ -74,8 +76,8 @@ function chepGiay(hat, tao, ten) {
     const m = mang.shift();
     if (!m) return;
     const k = `${m.addr.row}|${m.addr.col}`;
-    if (!S.thang.has(m.addr.row)) on.reply(m.id, { ok: false, code: "ROW_GONE" });
-    else if ((S.cells.get(k) ?? null) !== m.saw) on.reply(m.id, { ok: false, code: "CELL_CHANGED" });
+    if (!S.thang.has(m.addr.row)) { traLai.add(m.addr.row); on.reply(m.id, { ok: false, code: "ROW_GONE" }); }
+    else if ((S.cells.get(k) ?? null) !== m.saw) { traLai.add(m.addr.row); on.reply(m.id, { ok: false, code: "CELL_CHANGED" }); }
     else { S.version += 1; S.cells.set(k, m.value); ghi.add(m.value); on.reply(m.id, { ok: true, version: S.version }); }
   }
   function nen(luc) {
@@ -101,16 +103,16 @@ function chepGiay(hat, tao, ten) {
     ng.go = false;
     ng.p += 1;
     ng.tuChon = false;
-    if (vao && duoi(ng.man, row) !== dong()) ng.dung = true;
-    if (enter) { vet.push("Enter"); on.enter(); nen("sau Enter"); }
+    if (vao) ng.do = row;
+    if (enter) { if (vao) roiDo(); vet.push("Enter"); on.enter(); nen("sau Enter"); }
   }
   // Nhìn màn rồi bấm chọn: từ đây giấy là thứ tự đang thấy trên màn.
-  function tuChon(row) { Object.assign(ng, { giay: [...ng.man], tuChon: true, go: false, dung: false, mem: false, deu: false, ghe: false, lien: 0, motCho: false }); ng.p = ng.giay.indexOf(row); bam(row); }
+  function tuChon(row) { Object.assign(ng, { giay: [...ng.man], tuChon: true, go: false, dung: false, mem: false, deu: false, ghe: false, lien: 0, motCho: false, do: null }); ng.p = ng.giay.indexOf(row); bam(row); }
 
   // Từ lúc rời chỗ gõ dở, người nhập đã làm gì. Mỗi việc là một dòng của bảng, chỗ về là dong() sau việc đó.
   const ROI = {
     khong() {},
-    xem() { const ds = ng.man.filter((row) => coSo.has(row) && !cho.has(row)); ng.ghe = true; for (let i = 1 + nguyen(2); i > 0 && ds.length; i -= 1) { const row = chon(ds); bam(row); nen("xem"); daXem.push(row); } },
+    xem() { const ds = ng.man.filter((row) => coSo.has(row) && !cho.has(row) && !traLai.has(row)); ng.ghe = true; for (let i = 1 + nguyen(2); i > 0 && ds.length; i -= 1) { const row = chon(ds); bam(row); nen("xem"); daXem.push(row); } },
     ngoai() { ng.ghe = true; bam(null); nen("bấm ra ngoài bảng"); },
     dodang() { chep(false); },
     nhay() {
@@ -136,19 +138,26 @@ function chepGiay(hat, tao, ten) {
     ROI[viec]();
     if (ng.khay) return;
     if (ng.dung) ng.ghe = false;
-    const vuaGo = s.draft ? ng.giay[ng.p - 1] : null;
+    // Số chưa rời ô mà chuyến không còn: số nằm ở khay, con trỏ không ở ô nào.
+    const vaoKhay = () => { if (!ng.do || ng.man.includes(ng.do)) return false; Object.assign(ng, { do: null, khay: true, dung: true, ghe: false }); return true; };
+    if (vaoKhay()) return;
     const con = [...cho.keys()].filter((row) => ng.man.includes(row));
-    if (!con.length) { if (ng.ghe) tuVe(); return; }
+    // Giá định trả lời vừa mất theo chuyến: không còn gì để rời ô, số đang gõ dở thì gõ nốt bằng Enter.
+    if (!con.length) { if (ng.do) { roiDo(); vet.push("Enter"); on.enter(); nen("gõ nốt"); } else if (ng.ghe) tuVe(); return; }
     if (may(0.2)) doiSo();
-    if (vuaGo && !ng.man.includes(vuaGo)) { ng.khay = true; return; }   // số chưa rời ô mà chuyến không còn: số nằm ở khay
+    if (vaoKhay()) return;
+    roiDo();
     ng.ghe = true;
     let w = chon(con.filter((row) => ng.man.includes(row) && cho.has(row)).concat(null).slice(0, -1));
     if (!w) { tuVe(); return; }
+    // Chuyến vừa bấm bị xóa dưới tay: bảng bảo tới ô dừng, và dừng tới khi người dùng tự bấm chọn ô, kể cả khi họ trả lời giá chờ khác trước.
+    const matDuoiTay = () => { if (!ng.man.includes(w)) ng.dung = true; };
     bam(w);
     nen("tới giá chờ");
+    matDuoiTay();
     const khac = con.filter((row) => row !== w && cho.has(row) && ng.man.includes(row));
-    if (khac.length && may(0.2)) { w = chon(khac); bam(w); nen("sang giá chờ khác"); }
-    if (!cho.has(w) || !ng.man.includes(w) || s.active?.row !== w) { tuVe(); return; }   // chuyến vừa bị xóa dưới tay
+    if (khac.length && may(0.2)) { w = chon(khac); bam(w); nen("sang giá chờ khác"); matDuoiTay(); }
+    if (!cho.has(w) || !ng.man.includes(w) || s.active?.row !== w) { tuVe(); return; }
     const g = so.get(cho.get(w)), cach = chon(["dong", "dong", "go", "esc"]);
     const ke = duoi(ng.man, w), choKe = cho.has(ke), hetGiay = !dong(), day = hetGiay && ng.man.every((row) => coSo.has(row)) && ng.man.join() === ng.giay.join();
     if (cach === "dong") { vet.push("Vẫn ghi"); g.hoi = false; cho.delete(w); on.answer(true); }
