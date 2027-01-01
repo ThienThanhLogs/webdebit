@@ -160,6 +160,7 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 | Mã khác | `refused`, giữ câu của máy chủ |
 | Dòng sổ gốc | Sau `saved`, lệnh kế ở **cùng dòng** chỉ gửi khi đã biết Thành tiền mới (mục 7). Trả lời không có thì đọc lại sổ trước |
 | Thêm khoản ở ô Khác | `saved` kèm `cells` là tổng mới của đúng loại phí đó, lấy từ `targets` trong trả lời; thiếu thì khoản thêm kế tiếp cùng loại bị từ chối nhầm |
+| Khoản bị thay | Sửa một khoản (`trips/fees/replace`) thì máy chủ cho khoản đó mã mới; tầng gửi nhớ mã cũ → mã mới từ `targets` trong trả lời, để lệnh gõ sau ở mã cũ vẫn trỏ đúng khoản |
 | Tháng trong `saw` | Tháng **nợ** của dòng (`debt_month`), không phải tháng của ngày chạy |
 | Hết hàng đợi | Đọc lại sổ đúng một lần, như hiện nay |
 
