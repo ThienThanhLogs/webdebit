@@ -396,7 +396,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       await dong.click();
       await chay(50);
       await lang();
-      if (d && (await cauBao()).some((c) => c.includes("Chưa hoàn tác gì"))) { giay.tuBo(`${id}:ngay`, `${y}-${m}-${d}`); ghiVet("hoàn tác bị từ chối", id); }
+      if (d && (await cauBao()).some((c) => /Chưa hoàn tác gì|Đang lưu ngày của dòng này\. Đợi xong/.test(c))) { giay.tuBo(`${id}:ngay`, `${y}-${m}-${d}`); ghiVet("hoàn tác bị từ chối", id); }
     },
     async esc() { await phim("Escape"); },
     async "nguoi-khac"({ o, so }) {
