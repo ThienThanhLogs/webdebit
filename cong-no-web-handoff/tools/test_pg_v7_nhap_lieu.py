@@ -570,9 +570,51 @@ def mat_quyen(ca: Ca) -> list[str]:
     return ca.xong()
 
 
+def tu_choi_khac(ca: Ca) -> list[str]:
+    """Đỏ khi: máy chủ từ chối một số vì lý do khác (không phải đồng nghiệp đổi ô) mà số đó biến mất không dấu vết, kéo các số khác dừng theo,
+    tự gửi lại, hay gõ lại đúng ô mà vẫn còn báo chưa lưu."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
+    ca.tay("mang", kieu=[{"kieu": "thuong"}, {"kieu": "tu-choi", "ma": 422, "loi": "INVALID_COMMAND"}])
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot([8_100_000, 8_200_000, 8_300_000])])
+    ca.tay("yen")
+    for h, so in ((hang[0], 8_100_000), (hang[2], 8_300_000)):
+        ca.so.dat(h, "gia", so)
+    if [x["ma"] for x in ca.gui()] != [200, 422, 200]:
+        ca.sai.append(f"chỉ số bị từ chối được dừng: {ca.lenh['A']}")
+    ca.sai += ca.so.sai_db() + _thay(ca, "chưa lưu", "8.200.000")
+    ca.mo("B")
+    _con_nguyen(ca, 5, "chưa lưu", "8.200.000")
+    ca.go([{"bam": o_gia(hang[1])}, *go_cot([8_250_000])])
+    ca.so.dat(hang[1], "gia", 8_250_000)
+    ca.tay("yen")
+    if "chưa lưu" in ca.tay("man")["chu"]:
+        ca.sai.append("đã lưu lại mà màn còn báo chưa lưu")
+    return ca.xong()
+
+
+def doc_chua_ve(ca: Ca) -> list[str]:
+    """Đỏ khi: trang đã đọc số mới của đồng nghiệp nhưng chưa vẽ (đang có ô mở), người dùng gõ ngay vào ô đó, và số đồng nghiệp bị đè vì trang
+    khai là người dùng đã thấy nó."""
+    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
+    ca.mo("B")
+    ca.go([{"bam": o_gia(hang[1])}, {"chu": "72"}])
+    ca.go([{"bam": o_gia(hang[2])}, *go_cot([6_666_000])], may="B")
+    ca.tay("yen", "B")
+    ca.so.dat(hang[2], "gia", 6_666_000, "B")
+    ca.go([{"cho": 2500}, {"chu": "00000"}])
+    require(ca.tay("man")["hang"][hang[2]]["gia"] == "", "trang đã vẽ số của đồng nghiệp trong lúc ô đang mở: ca này không còn thử được gì")
+    ca.go([{"lien": ["Enter", "7"]}, {"chu": "300000"}, {"phim": "Enter"}])
+    ca.so.dat(hang[1], "gia", 7_200_000)
+    ca.tay("yen")
+    ca.sai += ca.so.sai_db() + _thay(ca, "7.300.000", "6.666.000", "chưa lưu", "Giữ số đang có")
+    ca.go([{"bam": 'button:has-text("Giữ số đang có")'}])
+    return ca.xong("A", "B")
+
+
 CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoai": bam_ra_ngoai, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
       "dong-goc-nhanh": dong_goc_nhanh}
-CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen}
+CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen,
+              "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve}
 
 
 def main() -> int:

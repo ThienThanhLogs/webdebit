@@ -89,7 +89,7 @@ const LENH = {
     return {};
   },
   /** Các động tác liền nhau: { bam: bộ chọn }, { phim: 'Enter' }, { chu: '123' }, { dan: 'chữ dán vào chỗ đang đứng' }, { chon: danh sách, gia }, { cho: ms },
-   *  { doi: bộ chọn }. `nhip` là ms giữa hai phím. */
+   *  { doi: bộ chọn }, { lien: ['Enter', '7'] } là các phím tới trong cùng một nhịp, trước khi trang kịp vẽ lại. `nhip` là ms giữa hai phím. */
   async go({ may: ten, chuoi, nhip = 0 }) {
     const { page } = layMay(ten);
     for (const buoc of chuoi) {
@@ -97,6 +97,7 @@ const LENH = {
       else if (buoc.phim) await page.keyboard.press(buoc.phim);
       else if (buoc.chu) await page.keyboard.type(buoc.chu, { delay: nhip });
       else if (buoc.dan) await page.evaluate(dan, buoc.dan);
+      else if (buoc.lien) await page.evaluate(phim => { for (const key of phim) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }, buoc.lien);
       else if (buoc.chon) await page.locator(buoc.chon).first().selectOption(buoc.gia);
       else if (buoc.cho) await page.waitForTimeout(buoc.cho);
       else if (buoc.doi) await page.locator(buoc.doi).first().waitFor();

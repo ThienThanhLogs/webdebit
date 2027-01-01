@@ -320,7 +320,7 @@ jobs:
       - name: Đường nhập liệu mới (?nhap-loi=1)
         run: >-
           uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi --anh anh-nhap-lieu-loi
-          --ca go-gia,go-phi,gia-co-phi,bam-ra-ngoai,mang-cham,mat-tra-loi,dong-goc,dong-goc-nhanh,dong-nghiep-o-khac,xung-dot,chuyen-bi-xoa,chuyen-sang-thang,mat-quyen,xoa-phi,xoa-phi-cham,xoa-phi-mat,xoa-dong-nghiep
+          --ca go-gia,go-phi,gia-co-phi,bam-ra-ngoai,mang-cham,mat-tra-loi,dong-goc,dong-goc-nhanh,dong-nghiep-o-khac,xung-dot,chuyen-bi-xoa,chuyen-sang-thang,mat-quyen,tu-choi-khac,doc-chua-ve,xoa-phi,xoa-phi-cham,xoa-phi-mat,xoa-dong-nghiep
       - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
