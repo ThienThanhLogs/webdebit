@@ -5416,6 +5416,8 @@ const SoKhachV7LoiGui = (() => {
       xem();
     });
     const tuXoa = [];   // mã khoản người gõ đã xóa ở khung, theo thứ tự xóa
+    // Lệnh sửa khoản bị trả lại vì người khác đã thay khoản đó: id lệnh → { row, line: khoản mới, value, note } (fee-ui lần ra từ Lịch sử).
+    const biThay = new Map();
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -5530,18 +5532,27 @@ const SoKhachV7LoiGui = (() => {
           else if (!running) ketLuot();   // không lượt gửi nào mở được (đang đứng vì khóa tháng, mất quyền): trả lời ngay
         }));
       },
-      bo(id) { core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      bo(id) { biThay.delete(id); core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
+      khoanBiThay(id, moi) { biThay.set(id, moi); },
       // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng
       // loại đó đang có; ghi: lõi nhận "Ghi số của tôi" cho đúng lệnh này (chỉ số gõ sau cùng, và không còn khoản cùng loại nào đang chờ).
       xungDot(id) {
+        const thay = biThay.get(id);
+        if (thay) { const dang = core.s.so.cells.get(`${thay.row}|line:${thay.line}`); return { doc: dang !== undefined, dang, ghi: dang !== undefined }; }
         const x = core.s.notices.find(y => y.id === id && y.kind === 'xung-dot' && 'doc' in y);
         if (!x) return null;
         const cung = y => y.op === x.op && y.loai === x.loai && y.addr.row === x.addr.row;
         const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);
         return { doc: x.doc, dang: core.s.so.cells.get(`${x.addr.row}|fee:${x.loai}`) ?? null, ghi };
       },
-      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận.
-      ghi: id => giao(on => on.mine(id)),
+      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận. Khoản bị thay thì lệnh mới trỏ vào khoản mới.
+      ghi: id => {
+        const thay = biThay.get(id);
+        if (!thay) return giao(on => on.mine(id));
+        const moi = cua.suaKhoan(thay.row, thay.line, thay.value, thay.note);
+        if (moi !== null) cua.bo(id);
+        return moi;
+      },
       nghe(xem) { nghe.add(xem); return () => nghe.delete(xem); },
     };
     api.nhapLoi = cua;
@@ -10646,14 +10657,16 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   function tray(list) {
     const text = list.reduce((all, key) => (key === 'Backspace' ? all.slice(0, -1) : all + (key.length === 1 ? key : '\n')), '');
     const numbers = text.split(/[\t\r\n]+/).map(word => word.replace(/\D/g, '').replace(/^0+(?=\d)/, '')).filter(Boolean);
-    if (!numbers.length) return;
-    // Đường nhập mới: vào khay mà không theo cú bấm kế tiếp vào ô. Đường đang chạy: như dán ở ô dòng tổng.
-    if (ctx.loiViec) { ctx.loiViec(viec => viec.pasteAt([], { du: numbers })); return; }
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', numbers.join('\n'));
-    root.querySelector('td.unit-total')?.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    // Vào khay mà không theo cú bấm kế tiếp vào ô.
+    if (numbers.length) ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   function stop() { held = null; tray(keys.splice(0)); }
+  // Dòng ngay dưới dòng đang gõ, như màn đang hiện: đó là chuyến người gõ đang gõ tiếp cho.
+  function hangDuoi(target) {
+    const rows = [...root.querySelectorAll('table.trip-list tr[data-row]')], at = rows.findIndex(row => row.dataset.row === target.replace(':', '-'));
+    return rows[at + 1]?.dataset.row ?? '';
+  }
+  let duoi = '';
 
   // Mở khung ở ô Khác của `target`, ô Số tiền mang chữ số đầu. false: khung không nhận (đang giữ số khác chưa lưu).
   function type(target, key) {
@@ -10723,21 +10736,24 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   ctx.leaveChecks?.push(() => keys.some(key => /\d/.test(key)));
 
   return {
-    wait(job) { if (frame.drawer()?.hang) held = job; },
-    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đi tiếp, sau khi khung và sổ vẽ xong lượt này.
+    wait(job) { if (frame.drawer()?.hang) { held = job; duoi = hangDuoi(job.where); } },
+    // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: người khác vừa xóa hay chen chuyến trong lúc chờ thì dòng dưới
+    // không còn là chuyến người gõ đang gõ cho, số đã giữ vào khay thay vì rơi sang chuyến khác.
     done(job, { error, clash } = {}) {
       if (job !== held) return;
       if (error || clash) { stop(); return; }
-      setTimeout(() => {
+      Promise.resolve(job.id && ctx.api.nhapLoi.cho(job.id)).then(() => setTimeout(() => {
         if (held !== job) return;   // vừa bấm chuột hay Esc
         held = null;
         const at = document.activeElement;
         // Con trỏ đã ở chỗ khác thì không kéo về (NHAP-LIEU-01 mục 9).
         if (frame.drawer()?.target !== job.where || at !== document.body && !drawerEl.contains(at)) { tray(keys.splice(0)); return; }
         frame.close(false);
+        ctx.redraw();   // sổ vừa đọc lại có thể chưa vẽ vì khung còn mở
+        if (hangDuoi(job.where) !== duoi) { tray(keys.splice(0)); return; }
         ctx.enterFrom(root.querySelector(`tr[data-row="${job.where.replace(':', '-')}"] > td[data-field="unit_price_vnd"]`));
         replay();
-      });
+      }));
     },
   };
 };
@@ -11081,6 +11097,7 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
     if (drawerError === unsureText) drawerError = '';
+    if (error && job.id && job.line && job.change.amount_vnd) timKhoanThay(job).catch(() => { /* không đọc được Lịch sử: câu chưa lưu giữ nguyên */ });
     if (error && !clash && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
@@ -11110,7 +11127,27 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     return box.unsure();
   }
   const whose = () => (drawer.batch ? '' : ` của ${findTarget(drawer.target)?.what}`);
-  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, change, what, whose: whose() });
+  const lineJob = (line, change, what) => ({ where: drawer.target, targets: [drawer.target], line: line.id, typeId: Number(line.fee_type_id), change, what, whose: whose() });
+  // Người khác vừa sửa đúng khoản đang sửa: máy chủ cho khoản đó mã mới nên chỉ nói "không tìm thấy". Lịch sử ghi khoản nào bị thay bằng khoản ra sao;
+  // lần ra khoản mới thì câu chưa lưu có số đang có và hai lựa chọn, như khi đụng số ở một ô (NHAP-LIEU-01 (12)). Khoản bị xóa hẳn thì câu giữ nguyên.
+  // Khoản thay nằm trong Lịch sử không có mã, nên nhận ra bằng loại, số, ghi chú: hai khoản giống hệt thì sửa khoản nào cũng ra cùng một sổ.
+  async function timKhoanThay(job) {
+    await api.nhapLoi.cho(job.id);   // tới đây sổ đã đọc lại, có khoản mới
+    const { events } = await api.readEvents();
+    const dong = side => side?.targets?.flatMap(target => target.fee_lines ?? []) ?? [];
+    const giong = (a, b) => ['fee_type_id', 'amount_vnd', 'note'].every(name => String(a[name] ?? '') === String(b[name] ?? ''));
+    const cu = box.now(job.line);
+    let bi = line => line.id === cu, moi = null;
+    for (const event of events.filter(item => item.kind === 'replace_trip_fee').sort((a, b) => a.id - b.id)) {
+      const thay = dong(event.before).some(bi) && dong(event.after).find(line => !line.id);
+      if (thay) { moi = thay; bi = line => giong(line, thay); }   // khoản thay có thể lại bị sửa tiếp
+    }
+    const line = moi && findTarget(job.where)?.lines.find(item => giong(item, moi));
+    if (!line) return;
+    api.nhapLoi.khoanBiThay(job.id, { row: job.where, line: line.id, value: job.change.amount_vnd, note: job.change.note });
+    Object.assign(job, { line: line.id, clash: true });
+    renderDrawer();
+  }
   // Không vẽ lại ở đây: rời ô là do nhấn chuột vào chỗ khác trong khung, vẽ lại giữa cú bấm thì nút đang bấm biến mất.
   function saveNote(input) {
     if (!drawer || drawer.batch || !box.unsaved(input) || box.unsure()) return;
@@ -11241,15 +11278,17 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     hang.wait(job); sender.add(job); renderDrawer(); focusDrawer();
   });
 
+  // Lý do ô cột riêng không nhận phụ phí. Nghe ở document, pha capture: so-khach-v7-loi-dom.js chặn cú bấm ở ô cột riêng ngay tại sổ.
+  // Bấm kèm Shift, Ctrl, ⌘, Alt là chọn vùng, không nói gì.
+  document.addEventListener('click', event => {
+    const own = event.target.closest?.('td.fee.own[data-fee-type]');
+    if (!own || !root.contains(own) || own.querySelector('input') || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (ctx.heldClick(event, own)) return;   // cú bấm vừa đưa con trỏ tới ô chờ xóa: mới mở câu hỏi
+    const blocked = findTarget(own.dataset.feeTarget)?.blocked;
+    if (blocked) showNotice(blocked);
+  }, true);
+
   root.addEventListener('click', event => {
-    // Lý do ô không nhận phụ phí. so-khach-v7-loi-dom.js đang chặn cú bấm ở ô cột riêng trước khi tới đây nên câu này chưa hiện.
-    const own = event.target.closest('td.fee.own[data-fee-type]');
-    if (own && !own.querySelector('input')) {
-      if (ctx.heldClick(event, own)) return;   // cú bấm vừa đưa con trỏ tới ô chờ xóa: mới mở câu hỏi
-      const blocked = findTarget(own.dataset.feeTarget)?.blocked;
-      if (blocked) showNotice(blocked);
-      return;
-    }
     const other = event.target.closest('td.fee-other');
     if (other) { openDrawer({ target: other.dataset.feeTarget }); return; }
     if (event.target.closest('.fee-batch')) openDrawer({ batch: true, done: [] });
