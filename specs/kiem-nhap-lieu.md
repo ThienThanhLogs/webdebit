@@ -133,6 +133,7 @@ Khi đỏ:
 - **"không kết luận được"**: file đã lưu nói bước nào hụt hay bộ kiểm hỏng ở đâu. Chưa biết gì về web ở chuỗi đó.
 - **"không áp dụng"** (từ 1/1/2027): sổ cho biết chuyến đã sang tháng khác, hay chưa chuyến nào chuyển đi để hoàn tác, nên việc đó không có gì để làm. Được đếm riêng, không tính là đã làm. Sổ nói còn mà màn không có thì vẫn là hụt.
   Lượt dán trước còn "Đang ghi…" hay nút Hoàn tác chưa hiện vì lệnh chưa trả lời thì người gõ giả đợi rồi làm tiếp, như người thật. Cùng 120 chuỗi (hạt 310000 trở đi), không kết luận được giảm từ 21 xuống 2.
+  Ô bị che cũng vậy: bấm phần còn hở; câu hỏi tại ô đang che thì Esc; câu báo góc màn đang che thì đọc rồi đóng, số chưa lưu nêu trong câu đó tính là đã báo cho các lần gõ trước lúc đóng. Trang tự cất câu đi thì vẫn là lỗi. Cả 11 chuỗi không kết luận được của lượt 300 chuỗi ngày 2/1/2027 (hạt 340000 trở đi) nay kết luận được, không chuỗi nào có vi phạm.
 - **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong` của ca đó về `[]`.
 - **"bộ kiểm hỏng"**: chưa biết gì về web. Đọc câu lỗi kèm theo; chuỗi để chạy lại nằm ở file `khong-ket-luan_…` của artifact.

@@ -49,6 +49,7 @@ function toGiay() {
   const xoa = []; // { o, thay, luc }: người dùng bảo xóa ô, lúc nhìn màn ô đó đang là `thay`
   const nguoiKhac = []; // { so, o, luc }
   const vao = []; // { so, o, luc }: số vào sổ do lệnh của trang
+  const daDoc = []; // { so, luc }: số nêu trong câu "chưa lưu" mà người gõ tự đóng
   const noiRa = []; // { cau, truoc, luc }: câu vừa hiện ra, và các câu đang hiện ngay trước đó
   let dangNoi = [];
   let lanDan = 0;
@@ -77,6 +78,8 @@ function toGiay() {
       for (const cau of nay) if (!dangNoi.includes(cau)) noiRa.push({ cau, truoc: dangNoi, luc: ++luc });
       dangNoi = [...nay];
     },
+    // Câu báo mà chính người gõ đọc rồi đóng. Số chưa lưu nêu trong đó là đã báo đủ cho các lần gõ trước lúc đóng; trang tự cất câu đi thì không tính.
+    docXong(cau) { if (/chưa (?:lưu|ghi)/i.test(cau)) daDoc.push({ so: soTrong(cau), luc: ++luc }); },
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
     dinhXoa(o, chac = [], thay = chac) { xoa.push({ o, chac, thay, luc: ++luc }); },
     nguoiKhacGhi(o, so) { nguoiKhac.push({ so, o, luc: ++luc }); },
@@ -163,7 +166,7 @@ function toGiay() {
           // Còn nằm trong ô đang mở thì phải đúng ô và đúng cả số: "441.010.000" không phải là 41.010.000 còn đó.
           const mo = dangMo.find((m) => soTrong(m.chu).includes(x.so));
           if (mo && mo.o !== o) { them("SAI-O", mo.o, `${x.so} gõ cho ${o} mà nằm ở ô đang mở của ${mo.o}`, x.so); continue; }
-          if (mo || noi.has(x.so) || tuChoi(o) === x.so || dungCum(cau, x)) { coBao.push({ o, so: x.so }); continue; }
+          if (mo || noi.has(x.so) || tuChoi(o) === x.so || dungCum(cau, x) || daDoc.some((d) => d.luc > x.luc && d.so.includes(x.so))) { coBao.push({ o, so: x.so }); continue; }
           if (x === nutCuoi && cauNut(cau)) { them("NEU-LENH", o, `${x.so} (${o}) không vào sổ, màn chỉ nói lệnh vừa bấm chưa ghi`, x.so); continue; }
           const gop = gopLai.find((g) => g.con > 0);
           if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`, x.so); continue; }

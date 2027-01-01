@@ -296,6 +296,7 @@ const goDe = (g, o, truoc, sau) => { g.dinhGo(o, truoc, ["1000"]); g.goDe(o, tru
 const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
 const daXoa = (...o) => (g) => { for (const x of o) g.dinhXoa(x, []); g.dinhGo(A, "41010000"); };
 const doiRoiHoanTac = (g, moi) => { g.dinhGo(RA_NGAY, moi, [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], [moi]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.trangGhi(RA_NGAY, [moi], ["2026-09-20"]); };
+const CHUA_LUU_A = "Chưa lưu Đơn giá chuyến XE-11 (41.010.000 đ): sổ vừa đổi.";
 const TU_CHOI = "Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.", NGAY_MOI = { [RA_NGAY]: ["2026-08-20"] };
 const hoanTacHong = (truoc = () => {}) => (g) => { g.dinhGo(RA_NGAY, "2026-08-20", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-20"]); truoc(g); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); };
 const GIAY = [
@@ -387,6 +388,10 @@ GIAY.push(
   ["câu báo của lần bấm trước không đỡ cho lần Hoàn tác im lặng sau", ["SO-CU-DE-MOI"], { lam: hoanTacHong((g) => { g.nghe([TU_CHOI]); g.nghe([]); }), so: NGAY_MOI }],
   ["câu báo cũ còn trên màn, thêm chữ về một giá khác: vẫn chưa nói gì về lần Hoàn tác này", ["SO-CU-DE-MOI"], { lam: (g) => { hoanTacHong(() => g.nghe([TU_CHOI]))(g); g.nghe([`${TU_CHOI} Chưa lưu Đơn giá (41.990.000 đ).`]); }, so: NGAY_MOI }],
   ["hai lần bấm đều bị từ chối bằng cùng một câu, câu tắt rồi hiện lại", ["SO-CU-BAO-MAT"], { lam: (g) => { hoanTacHong((x) => { x.nghe([TU_CHOI]); x.nghe([]); })(g); g.nghe([TU_CHOI]); }, so: NGAY_MOI, daNoi: [] }],
+  ["người gõ đọc câu Chưa lưu rồi tự đóng: đã báo đủ", [], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); }, so: { [A]: ["1000"] } }],
+  ["câu Chưa lưu trang tự cất đi, không ai đóng", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.nghe([]); }, so: { [A]: ["1000"] } }],
+  ["đóng câu cũ rồi gõ lại đúng số đó: câu cũ không đỡ cho lần sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.dinhGo(A, "41010000", ["1000"]); }, so: { [A]: ["1000"] } }],
+  ["đóng một câu không nói chưa lưu: chưa phải là đã báo", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe(["Giá 41.010.000 đ cao hơn thường lệ."]); g.docXong("Giá 41.010.000 đ cao hơn thường lệ."); g.nghe([]); }, so: { [A]: ["1000"] } }],
   ["câu của lượt dán trước không đỡ cho lượt dán im lặng sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(B, "41020000", [], { cum: 1 }); g.nghe(["Các số vừa dán chưa ghi vì sổ vừa đổi."]); g.nghe([]); g.trangGhi(B, ["1000"], ["41020000"]); g.dinhGo(A, "41010000", [], { cum: 2 }); }, so: { [A]: ["1000"], [B]: ["41020000"] } }],
   ["Hoàn tác lần hai bị nút từ chối vì ngày đã đổi thêm", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); }, so: { [RA_NGAY]: ["2026-08-22"] } }],
   ["nút nói chưa hoàn tác gì mà vẫn ghi, làm mất ngày vừa đổi", ["GHI-SO-BO", "MAT-IM"], { lam: (g) => { g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-01"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); g.trangGhi(RA_NGAY, ["2026-08-22"], ["2026-09-20"]); }, so: { [RA_NGAY]: ["2026-09-20"] } }],
