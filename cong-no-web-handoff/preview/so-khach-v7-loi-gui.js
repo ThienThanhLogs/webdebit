@@ -480,6 +480,8 @@ const SoKhachV7LoiGui = (() => {
       },
       // Kết quả của một việc (như ketQua, đã có `ket`), trả sau khi sổ đã đọc lại: mất trả lời thì đợi tới khi người dùng bấm Thử lại.
       cho: id => sauLuot(() => { const ra = cua.ketQua(id); return ra.ket ? ra : null; }),
+      // Như cho, nhưng mất trả lời cũng là biết: hàng việc của khung phụ phí không đứng chờ người dùng bấm Thử lại.
+      choBiet: id => sauLuot(() => { const ra = cua.ketQua(id); return ra.ket || ra.chuaRo ? ra : null; }),
       // Bảng dán đã xem lại, bấm Ghi: mỗi chuyến một lệnh, số đã thấy chụp lúc này, số đang chờ hỏi ở ô được dán thì bị thay. Một số bị
       // từ chối chỉ đứng ở ô của nó (giao thức mục 10), các số khác vẫn đi. Trả 'xong', hay 'cho' khi còn lệnh đứng lại (câu tổng nói sau).
       // plan.after: dòng ngay dưới cột vừa dán, 'DUNG' khi hết bảng, null khi ghép theo số container.
