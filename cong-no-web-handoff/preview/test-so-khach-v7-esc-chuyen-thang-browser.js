@@ -380,6 +380,33 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await price12(page).click();
     await answer(page, move);
   }
+  heldTest('dòng mất khỏi sổ trước khi ngày gõ sau tới lượt: câu báo nêu đúng dòng, ngày và vì sao', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    // Người khác xóa dòng ngay sau khi lệnh đầu vào sổ: bản đọc lại của lệnh đó không còn dòng.
+    await page.route(url => url.pathname === '/api/v7/ledger', async route => {
+      (row.startsWith('trip') ? world.trips.find(trip => trip.id === 13) : world.legacy.find(item => item.id === 22).current).deleted = true;
+      world.version += 1;
+      await route.fallback();
+    }, { times: 1 });
+    await waitingDate(page, move);
+    await page.waitForTimeout(800);
+    assert.deepEqual(dates(world), [FIRST]);
+    assert.match(await said(page), leftOut('21\\/08\\/2026', 'dòng này không còn trong sổ\\.'));
+  });
+  // Lõi không bao giờ thấy tháng mới (lỗi không đoán trước): sổ đã vẽ lại thì thôi đợi, không hẹn mãi.
+  heldTest('sổ đã vẽ lại mà lõi vẫn chưa thấy tháng mới: thôi đợi và nêu ngày', async ({ page, world }) => {
+    const { js } = require('../../scripts/build-so-khach-pack.js').build(), line = 'thang: row => core.s.thang.get(row),';
+    assert.equal(js.split(line).length, 2, 'còn đúng một chỗ để làm hỏng');
+    await page.route('**/so-khach-v7-pack.js', route => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: js.replace(line, "thang: () => '2000-01',") }));
+    await page.reload();
+    await cell(page, row).waitFor();
+    await waitingDate(page, await sentFirst(page));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(800);
+    await settled(page);
+    assert.deepEqual(dates(world), [FIRST]);
+    assert.match(await said(page), leftOut('21\\/08\\/2026', 'nhập lại ô đó\\.'));
+  });
   heldTest('rời trang lúc ngày gõ sau đang đợi thì hỏi: đóng, tải lại và bấm liên kết; gửi xong thì thôi hỏi', async ({ page, world }) => {
     const linkHeld = () => page.evaluate(() => {
       const link = Object.assign(document.createElement('a'), { href: '/dashboard-v7.html' });
