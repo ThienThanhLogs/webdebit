@@ -15,7 +15,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
 7. **Chặng 1 viết mã ngay, không chờ ba đêm sạch** (30/12/2026). Ba đêm đó **chưa có**: đây là bỏ điều kiện, không phải đã đạt. Chỉ bỏ cho việc viết mã
    chặng 1; review độc lập, CI xanh và quyền merge, deploy giữ như cũ. Chặng 1 chia đợt; đợt B (v445, v446, v447) làm trước.
 8. **Gõ theo hàng ở sổ chỉ có cột Khác:** Enter ở phụ phí sang ô giá chuyến kế **sau khi khoản phí đã được nhận**. Phí bị từ chối hay còn phải xác nhận thì giữ số
-   lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Chưa có mã, thuộc đợt D.
+   lại và nói rõ, chưa đi tiếp (30/12/2026). Phạm vi đúng sổ chỉ có cột Khác; gõ xuống theo cột ở các cột khác không đổi. Có mã ở nhánh PR 1241 (`eb3e7e7`, 1/1/2027), cho cả đường đang chạy và đường nhập mới; chưa merge, chưa lên web.
 9. **Việc cũ xong muộn không lấy con trỏ.** Câu trả lời của máy chủ hay của người dùng chỉ được đưa con trỏ về chỗ của nó khi con trỏ không đứng ở đâu
    khác (30/12/2026). Áp cho xóa trắng phụ phí ([`PHI-ROI-O-01`](phi-roi-o-01.md) (2)), nút Giữ chuyến, ghi chú bị từ chối. Chữ ghi chú được giữ lại; ô đã có ghi chú khác thì khung nêu cả hai, bấm ra ngoài không
    ghi đè. Từ 31/12/2026 áp cả cho số phụ phí làm Thành tiền của dòng sổ gốc tính lại ([`PHI-ROI-O-01`](phi-roi-o-01.md) (3), thẻ v458).

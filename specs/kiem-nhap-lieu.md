@@ -245,9 +245,9 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 
 ## 10. CÒN MỞ, chờ người dùng chọn
 
-1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Chưa có mã.
-2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Chưa có mã.
-3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Trang chưa có mã.
+1. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (11)): ô kế không còn chắc chắn thì dừng, số vào khay "Chưa vào ô nào"; số đã bắt đầu gõ thì bám đúng ô. Có mã ở đường nhập mới (nhánh PR 1241), chưa lên web.
+2. ĐÃ CHỐT 30/12/2026 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (8)): gõ theo hàng ở sổ chỉ có cột Khác, Enter sang ô giá chuyến kế sau khi phí đã được nhận; bị từ chối hay cần xác nhận thì giữ số và nói rõ. Có mã ở nhánh PR 1241, chưa lên web.
+3. ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)): chỉ ô xung đột dừng, ô độc lập lưu tiếp; chuyến bị xóa, chuyển và mất quyền, khóa tháng xét riêng. Có mã ở đường nhập mới (nhánh PR 1241), chưa lên web.
 
 Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
 
