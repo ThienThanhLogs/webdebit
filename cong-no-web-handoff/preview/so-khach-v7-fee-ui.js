@@ -518,15 +518,17 @@
     hang.wait(job); sender.add(job); renderDrawer(); focusDrawer();
   });
 
+  // Lý do ô cột riêng không nhận phụ phí. Nghe ở document, pha capture: so-khach-v7-loi-dom.js chặn cú bấm ở ô cột riêng ngay tại sổ.
+  // Bấm kèm Shift, Ctrl, ⌘, Alt là chọn vùng, không nói gì.
+  document.addEventListener('click', event => {
+    const own = event.target.closest?.('td.fee.own[data-fee-type]');
+    if (!own || !root.contains(own) || own.querySelector('input') || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (ctx.heldClick(event, own)) return;   // cú bấm vừa đưa con trỏ tới ô chờ xóa: mới mở câu hỏi
+    const blocked = findTarget(own.dataset.feeTarget)?.blocked;
+    if (blocked) showNotice(blocked);
+  }, true);
+
   root.addEventListener('click', event => {
-    // Lý do ô không nhận phụ phí. so-khach-v7-loi-dom.js đang chặn cú bấm ở ô cột riêng trước khi tới đây nên câu này chưa hiện.
-    const own = event.target.closest('td.fee.own[data-fee-type]');
-    if (own && !own.querySelector('input')) {
-      if (ctx.heldClick(event, own)) return;   // cú bấm vừa đưa con trỏ tới ô chờ xóa: mới mở câu hỏi
-      const blocked = findTarget(own.dataset.feeTarget)?.blocked;
-      if (blocked) showNotice(blocked);
-      return;
-    }
     const other = event.target.closest('td.fee-other');
     if (other) { openDrawer({ target: other.dataset.feeTarget }); return; }
     if (event.target.closest('.fee-batch')) openDrawer({ batch: true, done: [] });

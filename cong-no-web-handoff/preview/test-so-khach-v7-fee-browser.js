@@ -1243,7 +1243,22 @@ for (const [ten, { lam }] of Object.entries(DOI_HANG)) {
   }, bonChuyen));
 }
 
-test('sổ chỉ có cột Khác: gõ số ở ô Khác mở khung với số đó, Enter được nhận thì khung đóng và con trỏ sang ô giá chuyến kế',async () => withPage(async ({ page, world }) => {
+test('bấm ô cột riêng của dòng không nhận phụ phí thì nói lý do, không mở ô nhập', async () => withPage(async ({ page }) => {
+  const show = page.getByRole('button', { name: /cột phí trống/, pressed: false });
+  if (await show.count()) await show.first().click();
+  for (const [target, reason] of [['legacy:21', 'Dòng này chưa có đơn giá'], ['trip:11', 'Chuyến đang CHỜ KIỂM']]) {
+    const cell = page.locator(`td.fee.own[data-fee-target="${target}"][data-fee-type="1"]`);
+    await cell.click();
+    await page.locator('.cn-toast .live-notice', { hasText: reason }).waitFor({ timeout: 3000 });
+    assert.equal(await cell.locator('input').count(), 0, target);
+  }
+}, world => {
+  world.feeColumns = [1];
+  world.trips[0].status = 'pending_review';
+  world.trips[0].review_reason = 'duplicate';
+}));
+
+test('sổ chỉ có cột Khác: gõ số ở ô Khác mở khung với số đó, Enter được nhận thì khung đóng và con trỏ sang ô giá chuyến kế', async () => withPage(async ({ page, world }) => {
   await other(page, 'legacy:22').focus();
   await page.keyboard.press('3');
   assert.equal(await amountBox(page).inputValue(), '3', 'chữ số đầu đã nằm trong ô Số tiền');
