@@ -729,6 +729,77 @@ function cho45(them = {}) {
   return loi;
 }
 
+// Mốc giấy đi cùng chỗ đang gõ dở: bấm xem một chuyến đã có giá rồi mới quay lại trả lời thì bảng vừa đổi vẫn phải làm dừng như khi không xem.
+test("mục 6: bấm xem một chuyến đã có giá không đổi mốc giấy của chỗ đang gõ dở: chuyến chen, xóa, đổi chỗ vẫn làm dừng, không giá nào vào nhầm", () => {
+  const dau = Array.from({ length: 10 }, (_, i) => `trip:${i + 1}`);
+  const doiBang = {
+    chen: (ds) => [...ds.slice(0, 3), "trip:99", ...ds.slice(3)],
+    xoa: (ds) => ds.filter((r) => r !== "trip:4"),
+    "doi-cho": (ds) => [...ds.slice(0, 3), ds[4], ds[3], ...ds.slice(5)],
+  };
+  for (const [viec, doi] of Object.entries(doiBang)) {
+    for (const xem of [true, false]) {
+      const cells = [["trip:9|price", "900"]];
+      const loi = moi({ order: dau, cells, hoi: (m) => (m.value === "25" ? "PRICE_ODD" : null) });
+      go(loi, O("trip:1"), "11");
+      loi.on.enter();
+      for (const x of "25") loi.on.digit(x);
+      loi.on.enter();
+      const gui = guiHet(loi);
+      const ds = doi(dau);
+      loi.on.snapshot(loi.s.so.version + 1, new Map(loi.s.so.cells), ds, thangCua(ds));
+      if (xem) loi.on.click(O("trip:9"));
+      loi.on.click(O("trip:2"));
+      loi.on.answer(true);
+      for (const gia of ["31", "41", "51"]) {
+        for (const x of gia) loi.on.digit(x);
+        loi.on.enter();
+      }
+      gui.push(...guiHet(loi));
+      assert.deepEqual([gui.map((m) => [m.cell.row.id, m.value]), cau(loi)], [[[1, "11"], [2, "25"], [3, "31"]], [["chua-vao-o", "41"], ["chua-vao-o", "51"]]], `${viec}, ${xem ? "có" : "không"} bấm xem`);
+    }
+  }
+});
+
+// Mỗi mục: một câu chuyện chạy xanh trên lõi thật, và một chỗ phá vào mã nguồn mà chính câu chuyện đó phải đỏ.
+function batDuoc(cau, sua, chuyen) {
+  chuyen(lib);
+  assert.throws(() => chuyen(banHong(sua)), { name: "AssertionError" }, `${cau}: phá mà câu chuyện vẫn xanh`);
+}
+const voi = (thuVien, them = {}) => {
+  const order = them.order ?? ["trip:1", "trip:2", "trip:3"], thang = them.thang ?? thangCua(order);
+  const loi = thuVien.tao({ order, cells: new Map(them.cells ?? []), version: 5, session: "s", policy: HOP_ORACLE, hoi: them.hoi ?? KHONG_HOI, thang, book: 7 });
+  const snapshot = loi.on.snapshot;
+  loi.ve = (ds) => snapshot(loi.s.so.version + 1, new Map(loi.s.so.cells), ds, { thang });
+  return loi;
+};
+const LA = (m) => (m.value === "25" ? "PRICE_ODD" : null);
+
+test("nút đếm sang tháng khác nhớ chỗ đang chép: trả lời xong, giá kế tiếp vẫn vào chuyến của tháng đó", () => {
+  const T11 = ["trip:1", "trip:2", "trip:3"], T12 = ["trip:9"];
+  const thang = new Map([...T11.map((r) => [r, "2026-11"]), ["trip:9", "2026-12"]]);
+  batDuoc("nút đếm không nhớ chỗ", [["if (!s.tro.at) s.tro = { ...s.tro, at: { month, row: null, col: 'price' } }; },", "},"]], (thuVien) => {
+    const loi = voi(thuVien, { order: T12, thang, hoi: LA });
+    go(loi, O("trip:9"), "25");
+    loi.on.enter();
+    loi.on.leave();   // bấm sang tháng 11
+    loi.ve(T11);
+    go(loi, O("trip:1"), "11");
+    loi.on.enter();
+    const gui = guiHet(loi);
+    loi.on.turn("2026-11");   // như trang: nhớ chỗ rồi mới sang tháng có giá chờ
+    loi.ve(T12);
+    loi.on.anchor("2026-12");
+    loi.on.click(O("trip:9"));
+    loi.on.answer(true);
+    loi.ve(T11);
+    for (const x of "12") loi.on.digit(x);
+    loi.on.enter();
+    gui.push(...guiHet(loi));
+    assert.deepEqual(gui.map((m) => [m.cell.row.id, m.value]), [[1, "11"], [9, "25"], [2, "12"]]);
+  });
+});
+
 test("mục 7: hoi trả mã lạ thì ném lỗi", () => {
   const loi = moi({ hoi: () => "LA" });
   go(loi, O("trip:1"), "2");

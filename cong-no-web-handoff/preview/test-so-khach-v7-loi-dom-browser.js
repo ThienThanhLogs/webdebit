@@ -3,7 +3,7 @@
 process.env.WEBDEBIT_NHAP_LOI = '1';   // đọc lúc nạp so-khach-v7-browser-world
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { withPage, posts, settled, viewMonth } = require('./so-khach-v7-browser-world');
 
 const trip = (id, more = {}) => ({ id, month: '2026-09-01', container: `DEMU10000${id}`, carrier: 'Tàu thử', event_date: `2026-09-${String(id).padStart(2, '0')}`, origin: 'Nơi A', destination: 'Nơi B',
   unit_price_vnd: null, other_fee_vnd: null, amount_vnd: null, status: 'confirmed', is_missing_price: true, is_fee_only: false, editable: true, info_editable: true, deleted: false, ...more });
@@ -189,6 +189,27 @@ test('người khác bỏ cột phí đúng lúc con trỏ đứng ở đó: con
   await settled(page);
   assert.deepEqual([await at(page), /5\.000/.test(await text(page.locator('tr.subtotal'))), feesSent(world)], ['ô dừng', true, []]);
 }, withFee));
+
+const inMonth = (id, month) => trip(id, { month: `${month}-01`, event_date: `${month}-${id % 20}`.replace(/-(\d)$/, '-0$1') });
+const twoMonths = world => { world.legacy = []; world.todayMonth = '2026-12-01'; world.month = '2026-11'; world.trips = [...[11, 12, 13].map(id => inMonth(id, '2026-11')), ...[21, 22, 23].map(id => inMonth(id, '2026-12'))]; };
+
+test('nút đếm sang tháng khác, trả lời xong: giá gõ tiếp vào chuyến của tháng đang chép, không vào tháng của giá chờ', async () => {
+  for (const [name, typed, next] of [['đã gõ một giá ở tháng 11', ['72000000', 'Enter'], 12], ['mới bấm vào ô tháng 11', [], 11]]) await withPage(async ({ page, world }) => {
+    await viewMonth(page, '2026-12');
+    await price(page, 21).click();
+    await type(page, '800000', 'Enter');
+    await viewMonth(page, '2026-11');
+    await price(page, 11).click();
+    await type(page, ...typed);
+    await settled(page);
+    await page.locator('.odd-count').click();
+    await type(page, 'ArrowRight', 'Enter');
+    await settled(page);
+    await type(page, '73000000', 'Enter');
+    await settled(page);
+    assert.deepEqual([row(world, next).unit_price_vnd, row(world, 22).unit_price_vnd, row(world, 21).unit_price_vnd], ['73000000', null, '800000'], name);
+  }, twoMonths);
+});
 
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
