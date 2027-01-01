@@ -632,7 +632,7 @@
     const paintSoon = () => { live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); };
     const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree() });
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
-    const unsaved = () => api.hasPending() || api.saving();
+    const unsaved = () => api.hasPending() || api.saving() || ctx.dateWaits?.();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
       if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
@@ -649,7 +649,7 @@
       if (!unsaved()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running
+      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running || ctx.dateWaits?.()
         ? 'Sổ đang lưu. Chờ lưu xong rồi chuyển trang.'
         : 'Có thao tác chưa rõ đã lưu chưa. Bấm Thử lại thao tác vừa gửi trước khi chuyển trang.');
     }, true);

@@ -116,6 +116,7 @@ const SoKhachV7Ctx = (() => {
     notesOf: ['note', 'hàm', 'phone', 'mọi ghi chú của một dòng ("trip:12"): tên cột, nội dung, người ghi và ngày'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
+    dateWaits: ['edit', 'hàm', 'core', 'còn ngày gõ thêm đang đợi gửi (so-khach-v7-ngay-cho.js): đóng tab, tải lại hay bấm liên kết lúc này thì hỏi trước'],
     // Đơn giá lạ chờ ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01).
     keepPrice: ['held', 'hàm', 'edit', 'ô giá vừa gõ xong: true khi không có gì để gửi (giá lạ thành số chờ, hay vừa bỏ số chờ), false thì nơi gọi gửi như mọi giá'],
     priceSaved: ['held', 'hàm', 'edit', 'giá của ô vừa thành lệnh ghi: bỏ số chờ của ô'],

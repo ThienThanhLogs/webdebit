@@ -443,10 +443,12 @@ const SoKhachV7LoiGui = (() => {
       },
       thang: row => core.s.thang.get(row),   // tháng lõi đang thấy ở dòng này, cũng là tháng lệnh kế sẽ gửi đi
       // Ngày đã đổi từ lúc mở ô: không gửi gì, số đã gõ vào danh sách "Chưa lưu …" như lệnh bị từ chối vì sổ đổi.
-      // theo: ngày gõ sau một lệnh không đi được, bị bỏ theo nên câu là "nhập lại ô đó".
-      khongGhiNgay(row, iso, theo = false) {
+      // Ngày gõ thêm không gửi được (so-khach-v7-ngay-cho.js) nói rõ hơn. vi: lý do, null là "nhập lại ô đó". chu: chữ nguyên văn khi không đọc
+      // thành ngày (iso null). ten: số container, vì dòng có thể đã mất khỏi sổ.
+      khongGhiNgay(row, iso, { vi, chu, ten } = {}) {
         const muc = { ...moTa({ addr: { row, col: 'date' }, value: iso, op: 'move' }, api.loi.data()), at: api.loi.stamp() };
-        api.loi.lost(theo ? null : muc, theo ? [muc] : []);
+        if (ten) muc.label = `ô ngày của ${row.startsWith('trip:') ? 'chuyến' : 'dòng'} ${ten} (${chu ?? iso.split('-').reverse().join('/')})`;
+        api.loi.lost(muc, [], vi);
       },
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {

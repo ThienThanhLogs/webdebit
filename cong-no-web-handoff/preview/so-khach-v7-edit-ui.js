@@ -72,28 +72,7 @@
       if (value === null || value === undefined) return '';
       return field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     }
-    // Ngày gõ thêm lúc lệnh chuyển trước còn đang đi (đường nhập mới, secondMove 'hold'): lệnh trước được nhận thì ngày này mới đi, số đã thấy
-    // là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô };
-    // left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
-    function goTiep(spot, { kind, id }, them, left) {
-      const row = `${kind}:${id}`;
-      let value = null;
-      try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
-      const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
-      const send = () => {
-        const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
-        if (value && date === value) return;
-        if (!left || date !== left) return drop();   // lệnh trước không đi được, hay đã có người đổi tiếp ngày này
-        if (them.here && cell) return openInfoEdit(cell, them);
-        // Con trỏ đã sang ô khác: không mở lại ô. Đã chốt và cùng tháng thì gửi luôn; phải hỏi chuyển tháng thì chỉ nêu.
-        if (!value || !them.chot || monthKey(value) !== monthKey(now.month)) return drop();
-        // Đang gõ ô khác thì sổ chưa vẽ lại, lõi còn nhớ tháng cũ của dòng: gửi lúc này là bị từ chối. Đợi lõi thấy dòng ở tháng mới.
-        if (api.nhapLoi.thang(row) !== String(now.month).slice(0, 7)) return setTimeout(send, 300);
-        if (api.nhapLoi.doiNgay(row, value) === null) return drop();
-        if (cell) savedInPlace(cell, dateText(value));
-      };
-      send();
-    }
+    const { goTiep, dangDoi } = window.SoKhachV7NgayCho(ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace });   // ngày gõ thêm còn đợi gửi
     function openInfoEdit(td, them = null) {
       const { kind, id, field } = td.dataset;
       if (td.querySelector('input') || !findRow(kind, id)) return;   // dòng người khác vừa xóa, màn chưa kịp vẽ
@@ -184,10 +163,10 @@
         // Chụp trước khi ô đóng: gỡ ô là mất cả chữ gõ thêm lẫn con trỏ.
         const them = loi && input.value.trim() !== sent.trim() ? { text: input.value, chot: chot === input.value, here: document.activeElement === input } : null;
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
-        const left = () => model.parseCellEdit('event_date', sent, todayIso());
-        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left()); else if (down) goDown(findMark(spot)); return; }
+        const left = () => model.parseCellEdit('event_date', sent, todayIso()), ten = rowValues(kind, before).container || 'phí lẻ';
+        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left(), ten); else if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
-          if (them?.chot) goTiep(spot, td.dataset, them, null);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
+          if (them?.chot) goTiep(spot, td.dataset, them, null, ten);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
           else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
@@ -212,7 +191,7 @@
           }
           if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
-        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null);
+        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null, ten);
         else if (down) goDown(findMark(spot));
       };
       // Ô khóa chờ kết quả thì sổ vẫn vẽ quanh nó. Đường nhập mới: gõ thật vào ô thì mở khóa để nhận ngày mới (secondMove 'hold').
@@ -593,5 +572,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
 };
