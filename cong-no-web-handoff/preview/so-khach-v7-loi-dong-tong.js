@@ -29,7 +29,7 @@ const SoKhachV7LoiDongTong = (() => {
       const voids = empty.reduce((sum, c) => sum + (feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1), 0);
       const count = [prices && `${prices} giá chưa ghi`, typed && `${typed} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
       // Hết chuyến, hay hàng sổ không nhận số: câu như trang hôm nay. Có số chưa biết của ô nào thì nêu hết ở khay, bấm được.
-      const o = s.active, khay = list.some(x => !x.giay) || (s.loose && (s.cho || !o));
+      const o = s.active, khay = list.some(x => !x.giay || x.giay.roi && x.giay.month !== month) || (s.loose && (s.cho || !o));
       if (!khay) {
         note.querySelector('.loi-cuoi')?.remove();
         const noi = list.map(x => ({ ...x.giay, value: x.value })), dung = o?.row === DUNG;

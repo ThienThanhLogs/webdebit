@@ -252,6 +252,41 @@ test('RV4 giá chờ hỏi, mở lại gõ chữ sai rồi sang ô khác, sổ v
   assert.deepEqual(sent(world), [[14, '74000000']]);
 }, five));
 
+// Giữ mọi lệnh ghi chuyến tới khi test gọi hàm trả về.
+const giuLai = async page => {
+  let open;
+  const held = new Promise(done => { open = done; });
+  await page.route(url => url.pathname.startsWith('/api/v7/trips/'), async route => { await held; await route.fallback(); });
+  return open;
+};
+const sangThang8 = async (page, id) => {
+  await page.locator(`tr[data-row="trip-${id}"] [data-field="event_date"]`).click();
+  await page.locator('.info-input').fill('21/08/2026');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);   // câu hỏi bỏ qua cú bấm tới quá sớm
+  await page.locator('.move-yes').click();
+  await page.locator('.move-ask').waitFor({ state: 'detached' });
+};
+
+test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ vẽ lại rồi số vẫn còn nêu tới khi người gõ đặt hay bỏ', async () => {
+  for (const [cell, values, said] of [[price, ['72000000', '73000000'], /73\.000\.000/], [fee, ['308000', '309000'], /309\.000/]]) await withPage(async ({ page, world }) => {
+    const open = await giuLai(page);
+    await sangThang8(page, 15);
+    await cell(page, 14).click();
+    for (const value of values) await type(page, value, 'Enter');
+    assert.match(await text(page.locator('.subtotal-note')), said, 'trước khi sổ vẽ lại');
+    open();
+    await settled(page);   // trang sang tháng 8 theo chuyến vừa chuyển
+    assert.equal(row(world, 15).event_date, '2026-08-21');
+    assert.match(await text(page.locator('.subtotal-note')), said, 'sau khi sổ vẽ lại');
+    await viewMonth(page, '2026-09'); await settled(page);
+    assert.match(await text(page.locator('.subtotal-note')), said, 'về tháng đã gõ');
+    await viewMonth(page, '2026-08'); await settled(page);
+    await page.locator('.subtotal-note [data-loi-nut="bo"]').click();
+    assert.doesNotMatch(await text(page.locator('.subtotal-note')), said, 'bỏ rồi');
+  }, world => { withFee(world); world.trips[1].fee_lines = world.trips.at(-1).fee_lines; delete world.trips.at(-1).fee_lines; });   // cột phí còn ở tháng 9 sau khi chuyến 15 đi
+});
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

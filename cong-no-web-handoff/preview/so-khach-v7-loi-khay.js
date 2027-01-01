@@ -8,10 +8,14 @@ const SoKhachV7LoiKhay = (() => {
   function tao(s, { neu, choO, daThay }) {
     // Số gõ ở chỗ sổ không nhận mà thứ tự giấy vẫn chắc (hết chuyến, hàng sổ không nhận số): giay nói gõ ở đâu, câu ở dòng tổng như trang hôm nay. Không có giay
     // là số chưa biết của ô nào (mục 6): giữ lại tới khi người dùng chọn ô.
+    // roi: gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi. Trang sẽ tự theo chuyến đó sang tháng kia, số vẫn phải nêu ở đó.
+    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && c.saw.month === month && c.value?.slice(0, 7) !== month);
     const noiGo = () => {
       const o = s.active;
       if (s.cho || !o) return null;
-      return o.row === DUNG ? { ...choO(o), col: s.het?.col ?? 'price', end: s.het?.end ?? false } : { ...choO(o), end: false };
+      if (o.row !== DUNG) return { ...choO(o), end: false };
+      const cho = choO(o);
+      return { ...cho, col: s.het?.col ?? 'price', end: s.het?.end ?? false, ...(chuyenDi(cho.month) && { roi: true }) };
     };
     // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
     const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);

@@ -1211,6 +1211,18 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
   assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
 });
 
+test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi mang dấu giay.roi (màn sang tháng khác vẫn phải nêu); không chuyển tháng thì không", () => {
+  for (const [ngay, roi] of [["2027-02-21", true], ["2027-01-21", false], [null, false]]) {
+    const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+    if (ngay) { loi.on.click(O("trip:3", "date")); loi.on.input(ngay); loi.on.leave(); }
+    go(loi, O("trip:2"), "5");
+    loi.on.enter();                                    // hết chuyến
+    for (const x of "73000") loi.on.digit(x);
+    loi.on.enter();
+    assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, Boolean(x.giay.roi)]), [["73000", null, roi]], String(ngay));
+  }
+});
+
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
   const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
   for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {
