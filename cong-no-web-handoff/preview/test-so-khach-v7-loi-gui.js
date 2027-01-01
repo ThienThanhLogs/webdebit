@@ -762,6 +762,17 @@ both('17. Hoàn tác đổi ngày qua lõi: số đã thấy là ngày lần đ�
 },
 ['Hoàn tác không đợi lần đổi còn đang lưu', () => broken('gui', "if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';", '')]);
 
+both('17b. Hoàn tác đưa cho lõi đúng ngày in ở dòng mờ vừa bấm', async libs => {
+  const server = fakeServer(), a = await open(server, libs), door = a.api.nhapLoi, asked = [], undo = a.core.on.undo;
+  a.core.on.undo = (addr, iso) => { asked.push([addr, iso]); return undo(addr, iso); };
+  a.type('trip:11', 'date', '2027-01-09');
+  await rest();
+  door.hoanTac('trip:11', '2027-01-05');
+  await rest();
+  assert.deepEqual(asked, [[{ row: 'trip:11', col: 'date' }, '2027-01-05']]);
+},
+['Hoàn tác không đưa ngày của dòng mờ', () => broken('gui', "on.undo({ row, col: 'date' }, iso)", "on.undo({ row, col: 'date' })")]);
+
 // ---- Khung sửa hay xóa một khoản không đụng tới chỗ người dùng đang gõ: số còn ở khay thì ở nguyên đó. ----
 // Khay có '1600000': đồng nghiệp chen một chuyến ngay dưới dòng đang gõ nên số kế không biết của chuyến nào.
 async function coSoOKhay(libs) {
