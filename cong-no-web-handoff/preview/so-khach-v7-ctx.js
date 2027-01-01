@@ -168,6 +168,7 @@ const SoKhachV7Ctx = (() => {
     loiCho: ['nhap', 'móc', 'held', 'đơn giá đang chờ trong lõi, cùng dạng heldPrices'],
     loiPhiCho: ['nhap', 'móc', 'feewait', 'phụ phí đang chờ trong lõi, cùng dạng feeWaits'],
     loiHang: ['held', 'hàm', 'nhap', 'các hàng chuyến đang vẽ theo luật con trỏ: { row, shown, empty, work, waiting, doubt, loose }'],
+    veChan: ['held', 'hàm', 'nhap', 'vẽ câu và nút đếm ở dòng tổng (ô ghi chú, các số đã nêu, chữ nút đếm); true khi có chuyện để nói'],
     hoiGia: ['held', 'hàm', 'nhap', 'lời hỏi của một giá chờ ("trip-12", giá): { text, more, how }; null khi dòng không còn'],
     giaPhaiHoi: ['held', 'hàm', 'nhap', 'đơn giá này của dòng này có phải chờ hỏi ở ô không (giá lạ, hay dòng phí lẻ)'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.

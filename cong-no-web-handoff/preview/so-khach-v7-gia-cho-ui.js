@@ -291,11 +291,18 @@
     if (nhapLoi) return;   // dòng tổng là của so-khach-v7-loi-dom.js
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
-    const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month), said = list.length ? sentence(list) : null;
-    const words = said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.texts[0])}</span>` : '';
+    const month = shownMonth(), list = [...extra, ...typing ? [typing] : []].filter(item => item.month === month);
     const waits = ctx.feeWaits(), typedFees = waits.filter(item => item.amount !== null).length, voids = waits.reduce((sum, item) => sum + (item.amount === null ? item.count : 0), 0);
-    const count = [held.size && `${held.size} giá chưa ghi`, typedFees && `${typedFees} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · '), now = words + count;
-    let end = note.querySelector('.odd-end');
+    const count = [held.size && `${held.size} giá chưa ghi`, typedFees && `${typedFees} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
+    // Đang lọc thì dòng tổng ẩn; có chuyện để nói, hay con trỏ đứng ở ô dừng, thì hiện riêng phần đó (CSS).
+    box.classList.toggle('has-stop', drawFoot(note, list, count) || cursor.at?.row === null && cursor.at.col === 'price' && cursor.at.month === month);
+  }
+  // Câu và nút đếm ở dòng tổng; so-khach-v7-loi-dom.js dùng chung. true khi có chuyện để nói.
+  function drawFoot(note, list, count) {
+    const said = list.length ? sentence(list) : null;
+    const words = said ? `<span class="odd-extra" role="status" title="${escape(said.full)}">${said.why && `<span class="odd-why">${said.why}</span>`}${escape(said.texts[0])}</span>` : '';
+    const now = words + count;
+    let end = note.querySelector('.odd-end:not(.loi-cuoi)');
     if ((end?.source ?? '') !== now) {
       fit?.disconnect();
       if (!end) { note.insertAdjacentHTML('beforeend', '<span class="odd-end"></span>'); end = note.lastElementChild; }
@@ -308,8 +315,7 @@
       end.source = now; end.texts = said?.texts;
       if (now) fit?.observe(end); else end.remove();
     }
-    // Đang lọc thì dòng tổng ẩn; có chuyện để nói, hay con trỏ đứng ở ô dừng, thì hiện riêng phần đó (CSS).
-    box.classList.toggle('has-stop', now !== '' || cursor.at?.row === null && cursor.at.col === 'price' && cursor.at.month === month);
+    return now !== '';
   }
   // Rời chỗ sổ không nhận: số gõ ở đó thành một mục của câu.
   function done() {
@@ -547,5 +553,5 @@
   const typedIn = input => typed.has(input);
   const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
+  Object.assign(ctx, { veChan: drawFoot, loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };

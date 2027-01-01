@@ -69,6 +69,7 @@ const phamRanhGioi = (ma) => ma.match(CAM) ?? [];
 
 test("lõi không nhắc tới trang, mạng, giờ hay số ngẫu nhiên", () => {
   assert.deepEqual(phamRanhGioi(NGUON), []);
+  assert.deepEqual(phamRanhGioi(fs.readFileSync(path.join(__dirname, "so-khach-v7-loi-o.js"), "utf8")), []);
 });
 
 test("phép quét ranh giới đỏ khi bản chép có một dòng vi phạm", () => {
@@ -139,8 +140,8 @@ const CAI = {
   "gia-la-gui-luon": [["? hoi(goi(c)) : null;", "? null : null;"]],
   "hoi-chan-hang": [["s.outbox.find(x => x.state === 'wait' && !s.chan.has(x.saw.month))", "s.outbox.find(x => !s.chan.has(x.saw.month))"], ["if (!c) return null;\n      c.state = 'sent';", "if (c?.state !== 'wait') return null;\n      c.state = 'sent';"]],
   "saw-so-cho": [["if (cho) return { ...cho.saw };", ""]],
-  "quay-ve-dong-duoi": [["if (ve) Object.assign(s, { moc: ve.moc, cho: ve.cho });", "if (ve) { s.active = { row: s.order[s.order.indexOf(o.row) + 1] ?? DUNG, col: o.col }; return; }"]],
-  "moc-moi-khi-tra-loi": [["Object.assign(s, { moc: ve.moc, cho: ve.cho });", "Object.assign(s, { moc: [...s.order], cho: ve.cho });"]],
+  "quay-ve-dong-duoi": [["if (ve) s.moc = ve.moc;", "if (ve) { const o = s.active; s.active = { row: s.order[s.order.indexOf(o.row) + 1] ?? DUNG, col: o.col }; return; }"]],
+  "moc-moi-khi-tra-loi": [["if (ve) s.moc = ve.moc;", ""]],
   "hoi-che-so-moi": [["else if (co !== giaTri(c.saw))", "else if (false)"]],
   "cau-bao-con-mai": [["if (c.op !== 'add') goCau(c);", ""]],
   // Chín lỗi của luật dừng theo phạm vi (NHAP-LIEU-01 (12)).
@@ -157,8 +158,8 @@ const CAI = {
 
 test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle bắt", () => {
   assert.deepEqual(Object.keys(CAI).sort(), [...LOI_CAI].sort(), "mỗi lỗi của mô hình phải có chỗ cài ở lõi thật");
-  // Chỗ về sau khi trả lời nay theo cả luật con trỏ nên hay dừng hơn: lỗi này hiếm gặp, ghim chuỗi bắt được nó (tìm trong 400.000 chuỗi).
-  const HAT_RIENG = { "moc-moi-khi-tra-loi": [10459, 13964] };
+  // Chỗ về sau khi trả lời nay theo cả luật con trỏ nên hay dừng hơn: lỗi này hiếm gặp, ghim chuỗi bắt được nó (38 trong 150.000 chuỗi).
+  const HAT_RIENG = { "moc-moi-khi-tra-loi": [28215, 31639] };
   const biBatRieng = (loai, tao) => (HAT_RIENG[loai] ?? []).some((hat) => {
     try { chay(hat, tao); return false; } catch (loi) { if (!(loi instanceof ViPham)) throw loi; return true; }
   });
@@ -240,13 +241,13 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
   for (const row of may.order) for (const col of CO_SO) may.cells.set(`${row}|${col}`, String(++so));
   const loi = loiLib.tao({ order: may.order, cells: may.cells, version: 1, session: "c", policy, hoi: KHONG_HOI, thang: thangCua(may.order) }), { s, on } = loi;
   // may2: con trỏ do máy đưa tới, chưa gõ gì. run: các số ở khay của lượt đang dừng.
-  const e = { tro: null, dang: null, cho: [], so: new Map(may.cells), ban: 1, order: [...may.order], moc: [...may.order], may: false, huong: 1, run: null, bao: [] };
+  const e = { tro: null, dang: null, cho: [], so: new Map(may.cells), ban: 1, order: [...may.order], moc: [...may.order], may: false, huong: 1, run: null, bao: [], neu: false }; // neu: có số gõ ở ô dừng còn đang nêu, ↑ đứng yên ở đó
   const go = new Map(), boQua = new Set(); // số đã gõ → ô; số người gõ tự bỏ hay tự thay
   const khay = []; // số gõ ở chỗ không nhận, chưa thành một mục
   let bay = null, soLenh = 0;
 
   const thay = (o) => e.cho.findLast((c) => c.k === k(o))?.v ?? e.so.get(k(o)) ?? null;
-  const don = () => { if (khay.length) e.run?.push(khay.join("")); khay.length = 0; };
+  const don = () => { if (khay.length) { e.run?.push(khay.join("")); e.neu ||= e.tro?.row === "DUNG"; } khay.length = 0; };
   const dung = () => { e.tro = null; e.run ??= []; };
   function chot() {
     const d = e.dang;
@@ -260,15 +261,17 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
     soLenh += 1;
     e.cho.push({ k: k(d.o), v: d.v, saw, di: false, at: ++thu });
   }
-  function buoc(huong) {
+  function buoc(huong, enter = false) {
+    const vuaGo = Boolean(e.dang) || khay.length > 0;
     don();
     chot();
     const o = e.tro;
-    if (!o || (o.row === "DUNG" && huong > 0)) return;
+    if (!o || (o.row === "DUNG" && (huong > 0 || e.neu))) return;
     const man = ke(e.order, o.row, huong);
+    if (man === "DUNG" && !enter && !vuaGo) return; // ↓ ở hàng cuối mà không gõ gì: đứng yên như trang hôm nay
     if (man !== ke(e.moc, o.row, huong)) { dung(); return; }
     if (man === o.row) return; // ↑ ở hàng đầu: không đi đâu, ô vẫn như trước
-    e.tro = { row: man, col: o.col };
+    e.tro = { row: man, col: o.row === "DUNG" ? "price" : o.col }; // ô dừng là ô Đơn giá của dòng tổng
     e.may = true;
     e.huong = huong;
   }
@@ -333,7 +336,8 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
     bay = { m, lost: r() < 0.08 };
   }
   function kiem() {
-    if (k(s.active) !== k(e.tro)) sai(`con trỏ ${k(s.active)}, phải là ${k(e.tro)}`);
+    const noiDung = (o) => (o?.row === "DUNG" ? "DUNG" : k(o)); // ô dừng chỉ có một, tới từ cột nào cũng vậy
+    if (noiDung(s.active) !== noiDung(e.tro)) sai(`con trỏ ${k(s.active)}, phải là ${k(e.tro)}`);
     if (`${k(s.draft?.addr)}=${s.draft?.text ?? ""}` !== `${k(e.dang?.o)}=${e.dang?.v ?? ""}`) sai(`số đang gõ ${k(s.draft?.addr)}=${s.draft?.text}`);
     const co = s.outbox.map((c) => `${k(c.addr)}=${c.value}`).join(), can = e.cho.map((c) => `${c.k}=${c.v}`).join();
     if (co !== can) sai(`hàng đợi [${co}], phải là [${can}]`);
@@ -343,7 +347,7 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
   }
   function lam(x) {
     if (x < 0.2) goSo();
-    else if (x < 0.3) { buoc(1); on.enter(); }
+    else if (x < 0.3) { buoc(1, true); on.enter(); }
     else if (x < 0.36) { if (!(policy.arrows === "ignore" && e.dang)) buoc(1); on.down(); }
     else if (x < 0.41) { if (!(policy.arrows === "ignore" && e.dang)) buoc(-1); on.up(); }
     else if (x < 0.53) { const o = { row: chon(e.order), col: chon(["price", "price", "fee:1", "date", "date", "other"]) }; bam(o); on.click({ ...o }); }
@@ -383,7 +387,7 @@ test("4 tổ hợp policy, mỗi tổ hợp 4.000 chuỗi: con trỏ, hàng đ�
 
 test("bộ kiểm riêng bắt được lõi làm sai giá trị policy đã chọn", () => {
   const CA = [
-    ["ignore làm như commit", { arrows: "ignore" }, "if (policy.arrows === 'ignore' && s.draft) return;\n        di('up');", "di('up');"],
+    ["ignore làm như commit", { arrows: "ignore" }, "if (policy.arrows === 'ignore' && s.draft) return;\n        if (s.active?.row === DUNG", "if (s.active?.row === DUNG"],
     ["replace làm như hold", { secondMove: "replace" }, "policy.secondMove === 'replace' &&", "false &&"],
   ];
   for (const [loai, doi, tim, thay] of CA) {
@@ -659,7 +663,7 @@ test("đang lọc Cần xử lý: Enter ở cột giá bỏ qua chuyến đã c�
   assert.equal(c.s.active, null);
 });
 
-test("trả lời số chờ: ghé từ đâu thì về đó, dù chỗ gõ dở ở hàng khác", () => {
+test("trả lời số chờ: về chỗ gõ dở; vừa bấm thêm một ô trống khác thì có hai chỗ, tới ô dừng như trang hôm nay", () => {
   const dau = () => trang({ hoi: (y) => (y.value === "9" ? "PRICE_ODD" : null) });
   const go = (loi, so) => { loi.on.input(so); loi.on.enter(); };
   const a = dau();
@@ -669,13 +673,13 @@ test("trả lời số chờ: ghé từ đâu thì về đó, dù chỗ gõ dở
   a.on.click(O("trip:1"));
   a.on.answer(true);
   assert.deepEqual(a.s.active, O("trip:3"));
-  const b = dau();   // bấm sang chỗ khác trước khi ghé: chỗ gõ dở là trip:2, chỗ đứng trước là trip:4
+  const b = dau();   // giấy có thể ở trip:2 (chỗ gõ dở), có thể ở trip:4 (ô trống vừa bấm): không đoán
   b.on.click(O("trip:1"));
   go(b, "9");
   b.on.click(O("trip:4"));
   b.on.click(O("trip:1"));
   b.on.answer(true);
-  assert.deepEqual(b.s.active, O("trip:4"));
+  assert.deepEqual(b.s.active, O("DUNG"));
 });
 
 test("xét lại số chờ sau saved, same, conflict; không sau trả lời không lộ số nào (ba chuỗi oracle từng đỏ khi chạy 100.000)", () => {
@@ -800,7 +804,7 @@ test("mục 7: rời ô vừa gõ bằng cách bấm vào ô đang chờ thì tr
   assert.equal(chen.s.active, null);
 });
 
-test("mục 7: đồng ý ở ô lúc tới đã chờ thì đi tiếp như trang hôm nay; giữ lại, Delete, Esc thì đứng tại ô", () => {
+test("mục 7: đồng ý ở ô lúc tới đã chờ thì đi tiếp như trang hôm nay; giữ lại, Esc thì về chỗ gõ dở, Delete thì đứng tại ô", () => {
   const len = () => { const loi = cho45(); loi.on.up(); assert.deepEqual(loi.s.active, O("trip:1")); return loi; };
   const dongY = len();
   dongY.on.answer(true);
@@ -808,7 +812,7 @@ test("mục 7: đồng ý ở ô lúc tới đã chờ thì đi tiếp như tran
   for (const [phim, bam, conCho] of [["giữ lại", (l) => l.on.answer(false), false], ["Delete", (l) => l.on.drop(), false], ["Esc", (l) => l.on.esc(), true]]) {
     const loi = len();
     bam(loi);
-    assert.deepEqual([loi.s.active, loi.shown(O("trip:1")), loi.pump()], [O("trip:1"), conCho ? "45" : "1000", null], phim);
+    assert.deepEqual([loi.s.active, loi.shown(O("trip:1")), loi.pump()], [O(phim === "Delete" ? "trip:1" : "trip:2"), conCho ? "45" : "1000", null], phim);
   }
 });
 

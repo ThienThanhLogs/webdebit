@@ -68,6 +68,7 @@ module.exports = [
         SoKhachV7ThuTu: "readonly",   // thứ tự chuyến theo file booking (so-khach-v7-thu-tu.js)
         SoKhachV7GiaLa: "readonly",   // luật đơn giá lạ, chung với Việc cần làm (so-khach-v7-gia-la.js)
         SoKhachV7ConTro: "readonly",   // con trỏ đi đâu khi gõ giá (so-khach-v7-con-tro.js)
+        SoKhachV7LoiO: "readonly",      // ô và số đã thấy của lõi (so-khach-v7-loi-o.js)
         SoKhachV7LoiNhap: "readonly",   // lõi nhập liệu (so-khach-v7-loi-nhap.js)
         SoKhachV7LoiGui: "readonly",   // tầng gửi lệnh của lõi (so-khach-v7-loi-gui.js)
         SoKhachV7ChiaCot: "readonly",

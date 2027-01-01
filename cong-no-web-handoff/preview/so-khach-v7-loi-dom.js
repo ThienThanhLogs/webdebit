@@ -267,7 +267,7 @@
   function paintFoot() {
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
-    const list = s.notices.filter(x => x.kind === 'chua-vao-o' || x.kind === 'chua-xoa'), waiting = s.outbox.filter(c => c.state === 'ask');
+    const month = shownMonth(), list = s.notices.filter(x => x.kind === 'chua-vao-o' || x.kind === 'chua-xoa'), waiting = s.outbox.filter(c => c.state === 'ask');
     const from = x => {
       if (!x.tu) return '';
       const name = ten.get(x.tu.row);
@@ -281,6 +281,17 @@
     // Một ô gộp nhiều khoản thì đếm đủ khoản sẽ xóa.
     const voids = empty.reduce((sum, c) => sum + (ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1), 0);
     const count = [prices && `${prices} giá chưa ghi`, typed && `${typed} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
+    // Hết chuyến, hay hàng sổ không nhận số: câu như trang hôm nay. Có số chưa biết của ô nào thì nêu hết ở khay, bấm được.
+    const o = s.active, khay = list.some(x => !x.giay) || (s.loose && (s.cho || !o));
+    if (!khay) {
+      note.querySelector('.loi-cuoi')?.remove();
+      const noi = list.map(x => ({ ...x.giay, value: x.value })), dung = o?.row === DUNG;
+      if (s.loose) noi.push({ month, row: dung ? null : o.row, col: dung ? s.het?.col ?? 'price' : o.col, end: dung && Boolean(s.het?.end), value: s.loose });
+      const said = ctx.veChan(note, noi.filter(x => x.month === month).map(x => ({ ...x, row: x.row && domRow(x.row) })), count);
+      box.classList.toggle('has-stop', said || dung);
+      return;
+    }
+    note.querySelector('.odd-end:not(.loi-cuoi)')?.remove();
     const html = some => words(some) + (count ? `<button type="button" class="odd-count">${count}</button>` : '');
     const source = html(SHOWN);
     let end = note.querySelector('.loi-cuoi');
@@ -334,11 +345,18 @@
   document.addEventListener('keydown', event => { tab = event.key !== 'Tab' ? 'back' : event.shiftKey ? 'up' : 'on'; }, true);
   document.addEventListener('pointerdown', () => { tab = 'back'; press += 1; }, true);
   const engaged = () => Boolean(s.active || s.draft || s.loose);
-  function leave() { shut(); on.leave(); closeCell(); after(); }
+  // Ô của sổ mà lõi không giữ (chữ, ngày, Khác, Thành tiền): hàng nào, cột nào.
+  function choNgang(el) {
+    const td = el?.closest?.('td'), row = td && root.contains(td) && !el.closest('button,a,label') ? td.closest('.trip-list tr[data-row]')?.dataset.row : null;
+    return row ? { row: coreRow(row), col: el.closest('.route-cell [data-field]') ? `route/${el.closest('[data-field]').dataset.field}` : `o${td.cellIndex}` } : null;
+  }
+  function leave(cho = null, how = 'back') { shut(); on.leave(cho, how); closeCell(); after(); }
   function arrived(el) {
     if (drawing || moving || el.closest?.('.price-ask,[data-loi-nut],.odd-count')) return;
+    // Ghi chú, menu hay khung phụ phí của ô đang đứng: đóng lại là về ô đó, nên con trỏ vẫn tính là ở đấy. Số đang gõ dở thì xong rồi.
+    if (el.closest?.('.note-box,.cn-menu,.fee-drawer')) { if (s.draft || s.loose) leave(); else shut(); return; }
     const o = addrOf(el);
-    if (!o) { if (engaged()) leave(); return; }
+    if (!o) { const cho = choNgang(el); if (cho || engaged()) leave(cho, tab); return; }
     if (el.matches('input[data-loi]') && opened?.el !== el.closest('td')) { closeCell(); opened = { el: el.closest('td'), value: el.value, hint: '' }; }
     // ⇧Tab trong ô nhập tới chính ô bảng chứa nó: vẫn là rời ô nhập, số vừa gõ được ghi.
     const self = s.draft !== null && el === opened?.el;
@@ -393,6 +411,10 @@
       openCell(o);
       const box = cellAt(o).querySelector('input[data-loi]');
       box.value = '-'; on.input('-'); after();
+    } else if (key === '-' && !editable && !s.loose && (o.row === DUNG ? s.het?.col ?? 'price' : o.col) !== 'price') {
+      swallow(event);
+      on.digit('-'); after();
+    } else if (s.loose && /^[.,\s]$/.test(key)) { swallow(event);   // dấu cách, dấu chấm trong một số: trang không cuộn
     } else if (key === 'Enter') {
       swallow(event);
       if (event.repeat && waiting) return;   // giữ phím từ ô trên: nhịp lặp không mở ô đang chờ
@@ -403,7 +425,6 @@
     } else if ((key === 'ArrowDown' || key === 'ArrowUp') && !event.shiftKey) {
       swallow(event);
       // Ô dừng còn số chưa vào đâu: ↑ đứng yên tới khi Esc, kẻo gõ lên sửa là đè chuyến cuối.
-      if (key === 'ArrowUp' && o.row === DUNG && (s.loose || s.notices.some(x => x.kind === 'chua-vao-o' && !x.tu))) return;
       move(key === 'ArrowDown' ? 'down' : 'up');
     } else if (key === 'ArrowRight' && waiting && !event.shiftKey) {
       swallow(event);
@@ -413,8 +434,7 @@
       const at = s.active && khoa(s.active), dangHoi = Boolean(asked);
       shut();
       if (o.row === DUNG) {
-        on.esc();
-        for (const x of s.notices.filter(y => y.kind === 'chua-vao-o')) on.dismiss(x.id);
+        if (s.loose) on.esc(); else on.read();   // đọc xong câu thì bỏ; số chưa biết của ô nào thì giữ
         if (!s.active) on.click(STOP);
       } else if (dangHoi || !waiting || s.draft || s.loose) on.esc();   // câu hỏi đã đóng thì Esc nữa không đưa đi đâu
       after();
@@ -428,13 +448,18 @@
       } else if (key === 'Backspace' && s.loose) { swallow(event); on.input(s.loose.slice(0, -1)); after(); }
     } else if (key === 'Tab' && o.row === DUNG) {   // đi khỏi ô dừng thì số gõ tiếp mất hay vào một nút
       swallow(event);
-      on.click(STOP); after();
+      on.done(); after();
       if (event.shiftKey) card()?.querySelector('.odd-count')?.focus();
     }
   }
   root.addEventListener('keydown', event => {
     const el = event.target;
     if (event.key === 'Tab' && el.matches?.('.odd-count') && !suaDuoc(s.active ?? STOP)) { swallow(event); go(); return; }
+    // Chữ số không phải việc của một nút ở hàng chuyến hay dòng tổng: về ô dừng mà nhận, để Enter kế tiếp không bấm nút. Nút của một câu hỏi thì để yên.
+    if (/^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey && el.matches?.('.trip-list tr[data-row] button:not([data-loi-nut]),tr.subtotal button')) {
+      on.stop(el.closest('tr.subtotal') ? s.het : { col: 'price', end: false }); go();
+      keyOnCell(event, STOP); return;
+    }
     const o = addrOf(el);
     if (!o || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229 || el.closest('button,[data-loi-nut]')) return;
     if (el.matches('input[data-loi]')) keyInBox(event, o, el); else if (!el.matches('input,select,textarea')) keyOnCell(event, o);
@@ -458,6 +483,7 @@
 
   // ---- chuột ----
   function nextWaiting() {
+    on.turn(shownMonth());
     const waiting = () => s.outbox.filter(c => c.state === 'ask' && cellAt(c.addr)).map(c => ({ o: c.addr, el: cellAt(c.addr) }))
       .sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     let list = waiting();
