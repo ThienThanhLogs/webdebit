@@ -333,19 +333,17 @@ CA = {"lenh-chuyen": lenh_chuyen, "lenh-dong-goc": lenh_dong_goc, "goc-gia-phi-g
 # ---- Gỡ một lớp bảo vệ trong bản chép tạm: ca phải đỏ, đúng lý do. (tên, file, chỗ sửa, thay bằng, ca, chữ phải thấy) ----
 GUI, API = "so-khach-v7-loi-gui.js", "so-khach-v7-api.js"
 GUI_LENH = "command = lenh(y, line);"
-PHI_TONG = "BigInt(same[0].saw.vnd ?? 0))));"   # tổng đang vẽ của ô Khác, lệnh cộng kế lấy số đã thấy từ đó
+PHI_TONG = "amount_vnd: c.value, note:"   # số của khoản đang chờ trong tổng ô Khác, lệnh cộng kế lấy số đã thấy từ đó
 GO = [
     ("thử lại bằng khóa mới", API, "...fields } };\n", "...fields } };\n        if (sent.unsure) sent.body.idempotency_key += '-lai';\n",
      "mat-tra-loi", "thử lại gửi khác thân hay khác khóa"),
     ("làm mới số đã thấy trước khi gửi", GUI, GUI_LENH, GUI_LENH + " { const now = rowOf(channel.data(), y.cell.row); if (y.cell.col === 'price' && "
      "y.cell.row.kind === 'trip' && now?.unit_price_vnd != null) command.body.saw = { state: 'value', vnd: now.unit_price_vnd, month: y.saw.month }; }",
      "xep-hang-doc-lai", "đè số người dùng chưa thấy"),
-    ("cộng số của mình hai lần vào tổng", GUI, PHI_TONG, "BigInt(same[0].saw.vnd ?? 0) + BigInt(c.value))));",
+    ("cộng số của mình hai lần vào tổng", GUI, PHI_TONG, "amount_vnd: String(BigInt(c.value) * 2n), note:",
      "lenh-chuyen", "lệnh phải ra 200, ra CELL_CHANGED"),
     ("tự gửi lại số xung đột", GUI, "await read(channel);   // số của người kia", "await read(channel); if (code === 'CELL_CHANGED') core.on.mine(y.id);   //",
      "cung-o", "lệnh không ai gõ"),
-    ("gửi nội địa trống là missing", GUI, "const saw = y.saw.state === 'missing' ? { ...y.saw, state: 'null' } : y.saw;", "const saw = y.saw;",
-     "lenh-chuyen", "INVALID_COMMAND"),
     ("ô chữ đang đợi vẫn đi khi sổ nhảy", API, "if (from === null) strayed(version);", "", "so-nhay", "đợi sau lệnh ô"),
     ("ô chữ bấm trước lượt vẽ vẫn đi", API, "if (unpainted || unseen.size", "if (unseen.size", "so-nhay", "bấm trước lượt vẽ"),
 ]

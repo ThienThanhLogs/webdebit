@@ -1,0 +1,72 @@
+/* Khung Chi tiết phụ phí: đưa một việc đã Enter đi đâu, và tên loại phụ phí. Bật ?nhap-loi=1 (NHAP-LIEU-01 chặng 4) thì thêm, sửa số, sửa ghi
+ * chú, xóa một khoản là một ý định của lõi, gửi qua api.nhapLoi (so-khach-v7-loi-gui.js), và khung (so-khach-v7-khung-phi-gui.js) chỉ giữ dòng
+ * "đang lưu" với câu báo. Đổi loại, thêm cho nhiều chuyến, và mọi việc khi tắt thì đi hàng việc của khung: không ý định nào của lõi nói được
+ * hai việc đầu, máy chủ so cả sổ. so-khach-v7-fee-ui.js dựng khung và dựng việc; nạp trước file đó. `drawer()`: khung đang mở. */
+window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
+  'use strict';
+  const { api } = ctx;
+  const core = () => api.nhapLoi ?? null;   // cửa của lõi nhập liệu, chỉ có khi bật
+  let seen = null;                          // số người gõ thấy lúc gõ chữ số đầu của khoản mới (api.nhapLoi.chup)
+  drawerEl.addEventListener('input', event => {
+    if (!event.target.matches('.fee-add-amount')) return;
+    const target = drawer()?.batch ? null : drawer()?.target;
+    if (!event.target.value.trim()) seen = null;
+    else if (core() && target && seen?.row !== target) seen = core().chup(target);
+  });
+
+  // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
+  // là loại đó, không đẻ thêm loại trùng. Không được thì ném câu lỗi. Dấu + cạnh cột Khác cũng dùng (so-khach-v7-cot-phi-ui.js).
+  const plain = text => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  const named = name => (ctx.feeTypes ?? []).find(type => plain(type.name) === plain(name));
+  async function typeNamed(text) {
+    const name = text.replace(/\s+/g, ' ').trim();
+    if (!name) throw Error('Nhập tên loại mới.');
+    const twin = named(name);
+    if (twin) return { type: twin, made: false };
+    const reply = await api.submitCatalog('feeTypeAdd', { name, kind: 'service' });
+    // Người khác vừa thêm đúng tên này thì dùng luôn loại đó.
+    if (reply.status !== 'saved' && reply.result?.error !== 'FEE_TYPE_DUPLICATE') throw Error(reply.result?.message || 'Chưa thêm được loại này. Thử lại.');
+    ctx.feeTypes = await api.loadFeeTypes();
+    const type = named(name);
+    if (!type) throw Error(`Không chọn được loại ${name}. Tải lại trang rồi thử lại.`);
+    return { type, made: true };
+  }
+  // Loại mới gõ ở ô Loại: thêm vào danh mục trước. Trả câu lỗi, '' khi job đã mang mã loại.
+  async function naming(job) {
+    if (!job.name) return '';
+    const { type, made } = await typeNamed(job.name);
+    Object.assign(job, { name: '', typeId: Number(type.id) });
+    // Người khác vừa thêm đúng tên này: như loại đã có sẵn, chờ người gõ xem lại.
+    return made ? '' : `Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.`;
+  }
+
+  // Khoản lõi nhận được: đang bật, bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc (hai đường thì mất thứ tự).
+  const takes = (target, line) => Boolean(core()?.coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
+  // Sửa số hay ghi chú của một khoản. line: khoản như khung đang hiện, gồm phần đổi còn đang lưu.
+  function change(job, line) {
+    if (!takes(job.where, line)) { box.add(job); return; }
+    const amount = job.change.amount_vnd ?? String(line.amount_vnd);
+    box.expect(line.id, { fee_type_id: Number(line.fee_type_id), amount_vnd: amount, note: job.change.note ?? line.note ?? '' });
+    box.cho(job);
+    box.gan(job, core().suaKhoan(job.where, box.now(line.id), amount, job.change.note));
+  }
+  function remove(job, line) {
+    box.cho(job);
+    box.gan(job, core().xoaKhoan(job.where, box.now(line.id)));
+  }
+  // Khoản mới. Số đã thấy là số lúc bắt đầu gõ; không có (khoản vừa trả lại vào ô) thì là số lúc Enter.
+  async function add(job) {
+    const typed = seen;
+    seen = null;
+    if (!core() || job.where === 'batch') { box.add(job); return; }
+    const chup = typed?.row === job.where ? typed : core().chup(job.where);
+    box.cho(job);
+    try {
+      const error = await naming(job);
+      if (error) { box.settle(job, { error }); return; }
+    } catch (problem) { box.settle(job, { error: problem.message }); return; }
+    box.gan(job, core().them(job.where, job.typeId, job.amount.toString(), { note: job.note, chup }));
+  }
+
+  return { naming, typeNamed, named, takes, change, remove, add, reset: () => { seen = null; } };
+};

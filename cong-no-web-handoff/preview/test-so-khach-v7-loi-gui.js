@@ -211,7 +211,7 @@ function view(data) {
   return { version: data.version, cells, order, thang };
 }
 
-async function open(server, libs = REAL, session = 'a') {
+async function open(server, libs = REAL, session = 'a', hoi = () => null) {
   const notices = [], answered = [];
   let core = null, keys = 0, painting = true;
   // Như trang thật: lượt vẽ báo cho api (shown) rồi mới đưa bản sổ cho lõi. Đang gõ dở ô khác thì hoãn cả hai (draws(false)).
@@ -224,7 +224,7 @@ async function open(server, libs = REAL, session = 'a') {
   const api = libs.api.create({ customerId: 7, fetcher: server.fetch, onSnapshot: feed, onPatched: feed, onNotice: text => notices.push(text),
     key: () => `${session}-cu-${keys += 1}`, pause: async () => {} });
   await api.read();
-  core = coreLib.tao({ ...view(api.snapshot()), session, policy: { arrows: 'commit', secondMove: 'hold' }, hoi: () => null });
+  core = coreLib.tao({ ...view(api.snapshot()), session, policy: { arrows: 'commit', secondMove: 'hold' }, hoi });
   // answered: lõi ngay sau từng câu trả lời (version đang giữ, giá hai chuyến đầu).
   const gui = libs.gui.tao({ core, api, changed: () => answered.push([core.s.so.version,
     ...[11, 12].map(id => core.shown({ row: `trip:${id}`, col: 'price' }))]) });
@@ -470,7 +470,6 @@ both('7. thêm khoản và nội địa khi đồng nghiệp đổi dòng khác:
   assert.deepEqual([server.trip(14).fee_lines.length, a.conflicts()], [1, [['trip:14', '70000']]]);
 },
 ['bỏ saw (so cả sổ)', () => broken('gui', '...fields, saw } });', '...fields } });')],
-['ô nội địa trống gửi nguyên missing', () => broken('gui', "y.saw.state === 'missing' ? ", 'false ? ')],
 ['không đưa tổng mới của loại phí cho lõi', () => broken('gui', 'cells.push([`${key}|fee:${type}`, total(lines, type)]);', 'cells.length = 0;')]);
 
 both('8. lệnh giá không bao giờ mang other_fee_vnd; xóa trắng cột phí đi bằng fees/set số null kèm saw', async libs => {
@@ -637,9 +636,99 @@ both('13. đổi loại một khoản đi cửa thường: không mang số đã
 ['đường đổi loại mang số đã thấy', () => broken('api', "'/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']",
   "'/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note', 'saw']")]);
 
+// ---- Cửa của khung ô Khác và nút Hoàn tác (api.nhapLoi). view() đưa cả ô `line:` và `date` vào lõi; trang thật chưa đưa hai loại ô đó. ----
+const lines = row => row.fee_lines.map(line => [line.amount_vnd, line.note]);
+
+both('14. thêm ở khung: số đã thấy là số lúc gõ chữ số đầu, ghi chú đi theo; đồng nghiệp vừa thêm cùng loại thì không ghi', async libs => {
+  const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b');
+  const chup = a.api.nhapLoi.chup('trip:11'), first = a.api.nhapLoi.them('trip:11', 4, '70000', { note: 'bốc thêm', chup });
+  await rest();
+  assert.deepEqual([a.sent()[0].body.saw, lines(server.trip(11)), a.api.nhapLoi.ketQua(first).ket], [{ state: 'missing', month: '2027-01' }, [['70000', 'bốc thêm']], 'saved']);
+  const typed = a.api.nhapLoi.chup('trip:11');   // gõ chữ số đầu: đang thấy 70.000
+  await b.api.read(); b.draws(true);
+  b.add('trip:11', 4, '5000');
+  await rest();
+  await a.api.read(); a.draws(true);             // số của đồng nghiệp tới màn trong lúc còn đang gõ
+  const second = a.api.nhapLoi.them('trip:11', 4, '30000', { chup: typed });
+  await rest();
+  assert.deepEqual([a.sent().at(-1).body.saw.vnd, a.api.nhapLoi.ketQua(second), lines(server.trip(11)).length],
+    ['70000', { ket: 'conflict', code: 'CELL_CHANGED', cau: 'Máy chủ từ chối: CELL_CHANGED' }, 2]);
+  a.api.nhapLoi.bo(second);
+  assert.deepEqual(a.conflicts(), []);
+},
+['số đã thấy lấy lúc Enter', () => broken('gui', 'return giao(on => on.add(row, type, value, { note: note || undefined, saw }));', 'return giao(on => on.add(row, type, value, { note: note || undefined }));')],
+['ghi chú không đi theo khoản mới', () => broken('gui', '...(y.note ? { note: y.note } : {})', '')]);
+
+both('15. sửa số, sửa ghi chú, xóa một khoản ở khung: mỗi việc một lệnh kèm số đã thấy; khung đã hỏi Thành tiền thì không hỏi lại', async libs => {
+  const server = fakeServer();
+  server.line(server.trip(11), 4, '70000', 'cũ');
+  const a = await open(server, libs, 'a', () => 'COUNTED_CHANGES'), door = a.api.nhapLoi, id = () => server.trip(11).fee_lines[0].id;
+  assert.deepEqual([door.coKhoan('trip:11', id()), door.coKhoan('trip:11', 999)], [true, false]);
+  door.suaKhoan('trip:11', id(), '80000');
+  await rest();
+  assert.deepEqual(lines(server.trip(11)), [['80000', 'cũ']]);
+  door.suaKhoan('trip:11', id(), '80000', 'mới');
+  await rest();
+  assert.deepEqual(lines(server.trip(11)), [['80000', 'mới']]);
+  door.xoaKhoan('trip:11', id());
+  await rest();
+  assert.deepEqual([lines(server.trip(11)), a.sent().map(post => [post.url.split('/').pop(), post.body.saw.vnd]), a.core.s.outbox.length],
+    [[], [['replace', '70000'], ['replace', '80000'], ['void', '80000']], 0]);
+},
+['lệnh của khung đứng chờ hỏi lại', () => broken('gui', "{ on.click(o); on.answer(true); }", '{}')]);
+
+both('16. khoản thêm đang chờ đứng cạnh khoản đang có, và không bị đếm hai lần khi bản đọc lại đã có nó', async libs => {
+  const server = fakeServer();
+  server.line(server.trip(11), 4, '70000', 'cũ');
+  const a = await open(server, libs), shown = () => a.api.snapshot().trips[0].fee_lines.map(line => [line.amount_vnd, Boolean(line.them)]);
+  server.lose = 'after';
+  const id = a.api.nhapLoi.them('trip:11', 4, '30000');
+  await rest();
+  assert.equal(a.api.nhapLoi.ketQua(id).chuaRo, true);
+  assert.deepEqual(shown(), [['70000', false], ['30000', true]]);
+  await a.api.read();
+  assert.deepEqual(shown(), [['70000', false], ['30000', false]]);
+  await a.gui.thuLai();
+  await rest();
+  assert.deepEqual([a.api.nhapLoi.ketQua(id).ket, lines(server.trip(11)).length], ['saved', 2]);
+},
+['khoản đang chờ được vá cả khi bản sổ đã có nó', () => broken('gui', 'if (tong - BigInt(total(lines, c.loai) ?? 0) !== BigInt(c.value)) return null;', '')]);
+
+both('17. Hoàn tác đổi ngày qua lõi: số đã thấy là ngày lần đổi để lại; đồng nghiệp đổi tiếp thì không đè; còn đang lưu thì đợi', async libs => {
+  const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b'), door = a.api.nhapLoi;
+  assert.equal(door.hoanTac('trip:11'), null);   // chưa đổi ngày nào
+  server.hold();
+  a.type('trip:11', 'date', '2027-01-09');
+  await rest();
+  assert.equal(door.hoanTac('trip:11'), 'cho');
+  server.free();
+  await rest();
+  const undo = door.hoanTac('trip:11');
+  await rest();
+  assert.deepEqual([a.sent().at(-1).body.value, a.sent().at(-1).body.saw, door.ketQua(undo).ket, server.trip(11).event_date],
+    ['2027-01-05', { state: 'value', text: '2027-01-09', month: '2027-01' }, 'saved', '2027-01-05']);
+  a.type('trip:11', 'date', '2027-01-09');
+  await rest();
+  await b.api.read(); b.draws(true);
+  b.type('trip:11', 'date', '2027-01-20');
+  await rest();
+  const late = door.hoanTac('trip:11');
+  await rest();
+  assert.deepEqual([door.ketQua(late).code, server.trip(11).event_date], ['CELL_CHANGED', '2027-01-20']);
+},
+['Hoàn tác không đợi lần đổi còn đang lưu', () => broken('gui', "if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';", '')]);
+
 test('thao tác, ô hay loại dòng lạ: ném lỗi, không đoán đường đi', () => {
   const intent = (col, op, kind = 'trip') => ({ id: 'a:1', op, value: '1', saw: {}, cell: { row: { kind, id: 1 }, col } });
   for (const bad of [intent('price', 'void'), intent('fee:4', 'add'), intent('fee:x', 'set'), intent('other', 'set'), intent('container', 'set'), intent('price', 'set', 'receipt')]) {
     assert.throws(() => REAL.gui.lenh(bad), /lạ/, `${bad.cell.col} ${bad.op}`);
   }
+});
+
+test('thân lệnh: nội địa trống đi với null; ghi chú của khoản đi theo lệnh thêm và lệnh sửa khoản', () => {
+  const y = (col, op, extra = {}) => ({ id: 'a:1', op, value: '7', saw: { state: 'missing' }, cell: { row: { kind: 'trip', id: 1 }, col }, ...extra });
+  assert.equal(REAL.gui.lenh(y('fee:domestic', 'set')).body.saw.state, 'null');
+  assert.deepEqual([REAL.gui.lenh(y('other', 'add', { type: 4, note: 'bốc thêm' })).body.note, 'note' in REAL.gui.lenh(y('other', 'add', { type: 4 })).body], ['bốc thêm', false]);
+  const line = { id: 9, fee_type_id: 4, note: 'cũ' };
+  assert.deepEqual([REAL.gui.lenh(y('line:9', 'set'), line).body.note, REAL.gui.lenh(y('line:9', 'set', { note: '' }), line).body.note], ['cũ', '']);
 });

@@ -120,15 +120,47 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       `Chưa lưu ${each(same, 'whose').map(([whose, list]) => list.map(job => job.what).join(', ') + whose).join('; ')}: ${error}`).join(' '));
     missedText = corner();
   }
-  function add(job) {
+  // Đúng khoản đã bị từ chối là gửi lại khoản đó: có kết quả thì câu báo cũ hết. Khoản đó đã có việc khác gửi lại thì đây là khoản thứ hai.
+  function take(job) {
     if (!running && missed.length && corner() !== missedText) missed = [];   // câu cũ đã tắt: người dùng đã đọc
-    if (!job.line) {
-      // Đúng khoản đã bị từ chối là gửi lại khoản đó: có kết quả thì câu báo cũ hết. Khoản đó đã có việc khác gửi lại thì đây là khoản thứ hai.
-      job.again = refused.find(item => sameFee(item, job) && !jobs.some(other => other.again === item));
-      returned = null;
-    }
+    if (job.line) return;
+    job.again = refused.find(item => sameFee(item, job) && ![...jobs, ...theo].some(other => other.again === item));
+    returned = null;
+  }
+  function add(job) {
+    take(job);
     jobs.push(job);
     next();
+  }
+
+  // ---- Việc đi qua lõi (?nhap-loi=1, NHAP-LIEU-01 chặng 4) ----
+  // Mỗi việc là một ý định của lõi: thứ tự, khóa và Thử lại là của lõi với tầng gửi (api.nhapLoi); khung chỉ giữ dòng "đang lưu" và câu báo.
+  let theo = [];   // việc đã giao, chưa có kết quả; job.id là mã lệnh (chưa có: đang thêm loại mới)
+  function cho(job) { take(job); theo.push(job); }
+  function gan(job, id) {
+    if (id === null) { theo = theo.filter(item => item !== job); return; }   // lõi không nhận gì: gõ lại đúng số đang có
+    job.id = id;
+    api.nhapLoi.nghe(xet);
+    xet();
+  }
+  const ROW_GONE = ['ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
+  const coreError = ({ code, cau }) => (ROW_GONE.includes(code) ? 'Dòng này vừa chuyển đi hay đã xóa. Xem dưới bảng.'
+    : code === 'CELL_CHANGED' || code === 'CELL_STOPPED' ? 'Số ở khoản này vừa đổi. Xem lại số rồi làm lại.' : cau || 'Chưa lưu được. Thử lại.');
+  function settle(job, reply) {
+    theo = theo.filter(item => item !== job);
+    record(job, reply);
+    tellMissed();
+  }
+  function xet() {
+    for (const job of theo.filter(item => item.id)) {
+      if (!theo.includes(job)) continue;   // record() bỏ câu cũ làm xet() chạy lồng
+      const result = api.nhapLoi.ketQua(job.id);
+      if (result.ket) settle(job, result.ket === 'saved' || result.ket === 'same' ? {} : { error: coreError(result) });
+      else if (Boolean(job.unsure) !== result.chuaRo || Boolean(job.dung) !== result.dung) {
+        Object.assign(job, { unsure: result.chuaRo, dung: result.dung });
+        if (job.unsure) hooks.unsure(job); else hooks.changed();
+      }
+    }
   }
   function next() {
     if (running || !jobs.length) return;
@@ -146,17 +178,19 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   }
   // Một việc bị từ chối không giữ việc sau lại: mỗi việc là một khoản riêng. Riêng sổ vừa bị người khác đổi hay một ô vừa sửa không lưu được (`all`)
   // thì mọi việc đang đợi cũng dừng, người gõ chưa thấy sổ mới.
-  function finish(reply) {
-    for (const job of jobs.splice(0, reply.all ? jobs.length : 1)) {
-      // Khoản mới chỉ thay câu báo của khoản nó gửi lại: hai khoản giống nhau gõ liền là hai khoản, khoản này lưu được thì khoản kia vẫn chưa lưu.
-      const before = job.line ? refused.find(item => sameFee(item, job)) : job.again;
-      refused = refused.filter(item => item !== before);
-      if (reply.error) {
-        refused.push(Object.assign(job, { error: reply.error, unsure: false }));
-        if (!hooks.isOpen(job)) missed.push(job);
-      }
-      hooks.settled(job, reply);
+  function record(job, reply) {
+    // Khoản mới chỉ thay câu báo của khoản nó gửi lại: hai khoản giống nhau gõ liền là hai khoản, khoản này lưu được thì khoản kia vẫn chưa lưu.
+    const before = job.line ? refused.find(item => sameFee(item, job)) : job.again;
+    refused = refused.filter(item => item !== before);
+    if (before?.id) api.nhapLoi?.bo(before.id);   // câu "chưa lưu" lõi còn giữ cho lần trước
+    if (reply.error) {
+      refused.push(Object.assign(job, { error: reply.error, unsure: false }));
+      if (!hooks.isOpen(job)) missed.push(job);
     }
+    hooks.settled(job, reply);
+  }
+  function finish(reply) {
+    for (const job of jobs.splice(0, reply.all ? jobs.length : 1)) record(job, reply);
     tellMissed();
     running = false;
     next();
@@ -185,16 +219,20 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   }
   const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
   // Phần người dùng đã đổi ở khoản có sẵn mà máy chủ chưa xác nhận.
-  const onLine = id => jobs.filter(job => job.line && now(job.line) === Number(id));
+  const onLine = id => [...jobs, ...theo].filter(job => job.line && now(job.line) === Number(id));
   // Việc sổ chưa có. Đã lưu và sổ đã đọc lại thì khoản thật đang hiện rồi.
   const ahead = () => jobs.filter(job => !(api.outcomeOf(job.key)?.status === 'saved' && ctx.snapshot.version > job.version));
-  const adding = where => ahead().filter(job => !job.line && job.where === where);
+  const adding = where => [...ahead(), ...theo].filter(job => !job.line && job.where === where);
+  // Khoản sắp được thay qua lõi: nhớ nội dung mới để khoản mang mã mới vẫn đứng đúng chỗ.
+  const expect = (id, after) => expected.set(now(id), { ...after, note: after.note.trim() });
+  const inOldQueue = id => jobs.some(job => job.line && now(job.line) === Number(id));
 
   // ---- Thành tiền người gõ đã đồng ý ----
   // Lệnh phí của dòng sổ gốc luôn tính lại Thành tiền = đơn giá + các khoản. Dòng đang khác phép cộng đó thì hỏi lúc Enter (fee-ui, confirmRecount),
   // trước khi việc vào danh sách; tới lượt thì chỉ so lại với số đã đồng ý, không hỏi: lúc đó người dùng có thể đang gõ ở ô khác.
   // Các khoản của chuyến khi mọi việc đang đợi đã ghi xong.
-  const linesAfter = info => ahead().filter(job => job.targets.includes(info.target)).reduce((lines, job) => (job.line
+  // Khoản thêm qua lõi đã nằm sẵn trong bản sổ đang vẽ (tầng gửi vá vào); khoản sửa thì chưa.
+  const linesAfter = info => [...ahead(), ...theo.filter(job => job.line)].filter(job => job.targets.includes(info.target)).reduce((lines, job) => (job.line
     ? lines.map(line => (line.id === now(job.line) ? { ...line, ...job.change } : line))
     : [...lines, { id: null, fee_type_id: job.typeId, amount_vnd: String(job.amount) }]), info.lines);
   // Dòng vừa bị xóa đơn giá thì không có Thành tiền: null, không trùng số nào đã đồng ý.
@@ -202,7 +240,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Ghi vào việc Thành tiền sẽ có của từng dòng phải hỏi. Trả các dòng cần hỏi: dòng mà việc đang đợi trước đó đã hỏi thì thôi.
   function agree(job, infos, change) {
     const asked = infos.filter(info => info.countedDiffers);
-    const news = asked.filter(info => !ahead().some(other => other.agreed?.has(info.target)));
+    const news = asked.filter(info => ![...ahead(), ...theo].some(other => other.agreed?.has(info.target)));
     job.agreed = new Map(asked.map(info => [info.target, totalOf(info, linesAfter(info), change)]));
     return news;
   }
@@ -230,21 +268,23 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
 
   // ---- Dấu của việc, câu báo ----
   const retryButton = '<button type="button" class="fee-retry" title="Bấm lại không bị ghi hai lần">Thử lại</button>';
-  const mark = job => (job.unsure ? retryButton : '<span class="fee-wait">đang lưu</span>');
+  const mark = job => (job.unsure ? retryButton : `<span class="fee-wait">${job.dung ? 'chưa lưu' : 'đang lưu'}</span>`);
   const unsureTag = job => (job?.unsure ? '<span class="fee-tag cn-tag is-warning">chưa rõ đã lưu</span>' : '');
   // Khoản mới đã Enter, chưa vào sổ: chỉ xem. Khung nhiều chuyến không có bảng khoản nên khoản đã lưu xong cũng ở lại đó, bỏ dấu.
   const sentRow = (job, saved = false) => `<tr${saved ? '' : ' class="fee-sent"'}><td class="fee-text">${escape(job.name || ctx.feeTypeName(job.typeId))}</td><td class="num">${ctx.model.formatVnd(job.amount)}</td>
     <td class="fee-text">${escape(job.note)}${unsureTag(job)}</td><td>${saved ? '' : mark(job)}</td></tr>`;
   // Câu báo của khung `where`: việc không lưu được, và việc chưa rõ của khung khác (việc của khung này là một dòng trong bảng).
   function messages(where) {
-    const other = jobs[0]?.unsure && jobs[0].where !== where ? jobs[0] : null;
+    const other = [jobs[0], ...theo].find(job => job?.unsure && job.where !== where) ?? null;
     return refused.map((job, at) => (job.where !== where ? '' : `<div class="fee-refused"><p class="fee-error" role="alert">Chưa lưu ${escape(job.what)}: ${escape(job.error)}</p>`
       + `<button type="button" class="fee-dismiss" data-at="${at}" aria-label="Bỏ câu báo ${escape(job.what)}" title="Bỏ câu báo">${CongNoMenu.icon('remove')}</button></div>`)).join('')
       + (other ? `<div class="fee-refused"><p class="fee-error" role="alert">Chưa rõ ${escape(other.what + other.whose)} đã lưu chưa.</p>${retryButton}</div>` : '');
   }
   boxEl.addEventListener('click', async event => {
     const button = event.target.closest?.('.fee-retry');
-    if (!button || !jobs[0]?.unsure || api.sending?.() || api.pendingKey() !== jobs[0].key) return;
+    if (!button) return;
+    // Lệnh của lõi: api.retry() gửi lại đúng thân và khóa tầng gửi đang giữ, như nút Thử lại ở đầu sổ.
+    if (!theo.some(job => job.unsure) && (!jobs[0]?.unsure || api.sending?.() || api.pendingKey() !== jobs[0].key)) return;
     button.disabled = true;
     hooks.back();   // ngay lúc bấm: nút này sắp mất, và câu trả lời tới sau không được đụng con trỏ
     await api.retry();
@@ -254,9 +294,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   return {
     redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
     add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
+    cho, gan, settle, expect, inOldQueue,
     refused: where => refused.filter(job => job.where === where),
-    dismiss: at => refused.splice(at, 1),
-    busy: () => jobs.length > 0,
+    dismiss: at => { const [gone] = refused.splice(at, 1); if (gone?.id) api.nhapLoi?.bo(gone.id); },
+    busy: () => jobs.length > 0 || theo.length > 0,
     unsure: () => Boolean(jobs[0]?.unsure),
   };
 };

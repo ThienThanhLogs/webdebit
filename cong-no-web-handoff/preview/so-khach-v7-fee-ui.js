@@ -5,7 +5,7 @@
  * Mọi số tiền lấy từ server; model chỉ cộng các khoản để hiện và tính trước Thành tiền khi hỏi lại. */
 (window.SoKhachV7LiveParts ??= {}).fee = ctx => {
   'use strict';
-  const { root, model, api, escape, showNotice, submit } = ctx;
+  const { root, model, api, escape, showNotice } = ctx;
   const vndText = value => value === null || value === undefined ? CongNoFormat.BLANK : model.formatVnd(BigInt(value));
   // Chuyến đang tích để thêm một khoản cho nhiều chuyến: ô tích và thanh việc làm chung của sổ (NUT-XOA-DONG-02,
   // so-khach-v7-row-act-ui.js); ở đây chỉ lấy các chuyến thêm phụ phí được.
@@ -13,6 +13,7 @@
   let drawer = null;                   // { target } | { batch: true, done: khoản đã lưu trong lần mở này }
   let drawerError = '';                // câu báo về chữ đang gõ; việc đã gửi có câu báo riêng (box.messages)
   let editing = null;                  // khoản đang sửa số trong khung: { id, blank: mở lúc số trước còn đang lưu nên ô trống }
+  const goneText = 'Dòng này không còn trong sổ. Chữ vừa gõ chưa được ghi.';
 
   let typesError = '';
   // Khung và hộp hỏi nằm ngoài #app (sổ vẽ lại #app mỗi lần đọc); trang thử không có DOM thật thì dùng vỏ rỗng.
@@ -29,7 +30,8 @@
     return element;
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
-  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped, isOpen: job => isOpen(job) });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
+  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped, isOpen: job => isOpen(job), changed: () => renderDrawer() });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
+  const sender = window.SoKhachV7FeeSend(drawerEl, ctx, box, () => drawer);   // việc đi đâu, tên loại (so-khach-v7-khung-phi-viec.js)
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
   const ask = window.SoKhachV7FeeAsk(confirmEl);   // hộp hỏi một câu
 
@@ -235,7 +237,7 @@
     }
     const info = findTarget(drawer.target);
     const frozen = Boolean(info.blocked);
-    const rows = box.order(drawer.target, info.lines).map(shownLine).map(line => {
+    const rows = box.order(drawer.target, info.lines).filter(line => !line.them).map(shownLine).map(line => {
       const type = typeOf(line.fee_type_id), name = escape(type?.name ?? ctx.feeTypeName(line.fee_type_id)), [job] = box.onLine(line.id);
       const tag = type?.kind === 'pass_through' ? '<span class="fee-tag cn-tag is-ok">chi hộ</span>' : '';
       if (frozen || line.id == null) return `<tr><td class="fee-text">${name}${tag}</td><td class="num"><b>${vndText(line.amount_vnd)}</b></td><td class="fee-text" colspan="2">${escape(line.note ?? '')}</td></tr>`;
@@ -276,7 +278,16 @@
   const anchor = () => root.querySelector(drawer?.batch ? '.fee-batch' : `td.fee-other[data-fee-target="${drawer?.target}"]`);
   // Vẽ lại lúc nào cũng được: chữ người dùng đang gõ và con trỏ ở yên (box.redraw), chỉ số của sổ đổi.
   function renderDrawer({ fresh = false } = {}) {
-    if (drawer && !drawer.batch && !findTarget(drawer.target)) drawer = null;
+    if (drawer && !drawer.batch && !findTarget(drawer.target)) {
+      // Dòng đã rời sổ mà còn chữ chưa gửi: khung đứng yên cùng chữ đó, chỉ nói vì sao (giao thức mục 9, chỗ giao nhau 6).
+      if (!fresh && fields().some(box.unsaved)) {
+        drawerError = goneText;
+        const said = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1);
+        if (said) said.textContent = goneText;
+        return;
+      }
+      drawer = null;
+    }
     if (drawer?.batch && !selected().length) drawer = null;
     if (drawer?.target) box.order(drawer.target, findTarget(drawer.target).lines);
     if (editing) editing.id = box.now(editing.id);   // khoản đang sửa vừa được thay bằng khoản mới
@@ -304,7 +315,7 @@
   }
   function openDrawer(next) {
     if (keepTyping()) return;
-    drawer = next; drawerError = ''; editing = null;
+    drawer = next; drawerError = ''; editing = null; sender.reset();
     renderDrawer({ fresh: true });
     focusDrawer();
   }
@@ -352,12 +363,8 @@
   // Gửi một việc khi tới lượt (box.add): không hỏi, không đụng con trỏ. Sổ đọc lúc gửi: việc trước có thể vừa đổi khoản này.
   async function attempt(job) {
     const before = api.refusals();
-    if (job.name) {
-      const { type, made } = await typeNamed(job.name);
-      Object.assign(job, { name: '', typeId: Number(type.id) });
-      // Người khác vừa thêm đúng tên này: như loại đã có sẵn, chờ người gõ xem lại.
-      if (!made) return { error: `Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.` };
-    }
+    const error = await sender.naming(job);
+    if (error) return { error };
     const wait = await box.ready(before);
     if (wait) return wait;
     const infos = job.targets.map(findTarget).filter(Boolean);
@@ -367,7 +374,7 @@
     if (!command || command.error) return command ?? {};
     const off = job.agreed && box.shifted(job, infos, command.change);
     if (off) return { error: shiftedText(off) };
-    return box.send(job, submit, command.action, command.fields);
+    return box.send(job, ctx.submit, command.action, command.fields);
   }
   const isOpen = job => Boolean(drawer) && where() === job.where;
   // Biết kết quả của một việc. Chỉ đổi các dòng và câu báo; ô nhập chỉ nhận lại khoản không lưu được khi nó còn nguyên.
@@ -410,7 +417,7 @@
     const line = lineOf(input.dataset.line), note = input.value.trim();
     if (!line) return;
     input.defaultValue = input.value;   // chữ này đã gửi
-    box.add(lineJob(line, { note }, `ghi chú "${note}"`));
+    sender.change(lineJob(line, { note }, `ghi chú "${note}"`), line);
   }
 
   drawerEl.addEventListener('click', async event => {
@@ -433,12 +440,14 @@
     const remove = event.detail < 2 && event.target.closest('.fee-del');
     if (remove) {
       const info = findTarget(drawer.target), line = lineOf(remove.dataset.line);
-      if (line && (box.onLine(line.id).length || api.sending?.())) { drawerError = box.waitText; renderDrawer(); return; }
-      if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }], `lệnh xóa ${ctx.feeTypeName(line.fee_type_id)} ${vndText(line.amount_vnd)}`)) return;
+      if (line && (box.onLine(line.id).length || !sender.takes(drawer.target, line) && api.sending?.())) { drawerError = box.waitText; renderDrawer(); return; }
+      const what = line && `lệnh xóa ${ctx.feeTypeName(line.fee_type_id)} ${vndText(line.amount_vnd)}`;
+      if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }], what)) return;
       // Xóa khoản đang gõ dở là cố ý: không báo "chưa lưu" cho chữ của khoản đó. Đang có lệnh khác thì khoản chưa xóa, giữ chữ.
       if (!box.busy()) drawerEl.querySelectorAll(`input[data-line="${line.id}"]`).forEach(input => { input.value = input.defaultValue; });
-      drawerError = queueVoids([{ info, line }]);
       editing = null;
+      drawerError = '';
+      if (sender.takes(drawer.target, line)) sender.remove(lineJob(line, {}, what), line); else drawerError = queueVoids([{ info, line }]);
       renderDrawer();
       focusDrawer();
     }
@@ -486,7 +495,7 @@
       const job = lineJob(line, { amount_vnd: amount.toString() }, `${ctx.feeTypeName(line.fee_type_id)} ${model.formatVnd(amount)}`);
       const asked = askFirst(job, { replace: { lineId: line.id, amountVnd: amount } });
       if (asked && !await asked) { drawerEl.querySelector('.fee-line-amount')?.focus({ preventScroll: true }); return; }
-      box.add(job);
+      sender.change(job, line);
     }
     close();
   });
@@ -495,27 +504,10 @@
     renderDrawer();
     drawerEl.querySelector(on ? '.fee-add-name' : '.fee-add-type').focus({ preventScroll: true });
   }
-  // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
-  // là loại đó, không đẻ thêm loại trùng. Không được thì ném câu lỗi. Dấu + cạnh cột Khác cũng dùng (so-khach-v7-cot-phi-ui.js).
-  const plain = text => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
-  const named = name => types().find(type => plain(type.name) === plain(name));
-  async function typeNamed(text) {
-    const name = text.replace(/\s+/g, ' ').trim();
-    if (!name) throw Error('Nhập tên loại mới.');
-    const twin = named(name);
-    if (twin) return { type: twin, made: false };
-    const reply = await api.submitCatalog('feeTypeAdd', { name, kind: 'service' });
-    // Người khác vừa thêm đúng tên này thì dùng luôn loại đó.
-    if (reply.status !== 'saved' && reply.result?.error !== 'FEE_TYPE_DUPLICATE') throw Error(reply.result?.message || 'Chưa thêm được loại này. Thử lại.');
-    ctx.feeTypes = await api.loadFeeTypes();
-    const type = named(name);
-    if (!type) throw Error(`Không chọn được loại ${name}. Tải lại trang rồi thử lại.`);
-    return { type, made: true };
-  }
-  ctx.feeTypeNamed = typeNamed;
+  ctx.feeTypeNamed = sender.typeNamed;
   // Tên đang gõ ở cột Loại. Tên đã có thì chọn loại đó và chờ Enter lần nữa; trả '' là chưa ghi khoản được.
   function newName() {
-    const name = adder('name').value.replace(/\s+/g, ' ').trim(), twin = named(name);
+    const name = adder('name').value.replace(/\s+/g, ' ').trim(), twin = sender.named(name);
     const stop = (message, spot) => { drawerError = message; renderDrawer(); adder(spot).focus({ preventScroll: true }); return ''; };
     if (!name) return stop('Nhập tên loại mới.', 'name');
     if (!twin) return name;
@@ -526,6 +518,7 @@
   drawerEl.addEventListener('submit', async event => {
     event.preventDefault();
     if (untouched() && box.busy()) { focusDrawer(); return; }   // Enter lặp, bấm Thêm hai lần: khoản đã rời ô
+    if (!drawer.batch && !findTarget(drawer.target)) { renderDrawer(); return; }
     const typeId = Number(adder('type')?.value);
     let amount, name = '';
     try { amount = model.parseFeeInput(adder('amount').value, drawer.naming ? 'positive' : model.feeSign(typeOf(typeId))); }
@@ -542,7 +535,7 @@
     for (const field of [adder('amount'), adder('note')]) if (field) field.value = '';
     if (drawer) Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
-    box.add(job); renderDrawer(); focusDrawer();
+    sender.add(job); renderDrawer(); focusDrawer();
   });
 
   root.addEventListener('click', event => {
