@@ -594,12 +594,33 @@ both('12c. sổ nhảy mà đọc lại không được: màn vẽ lại bản c
   await rest();
   a.draws(true);   // màn vẽ lại bản đang giữ, chưa có số của đồng nghiệp
   assert.deepEqual([(await carrier()).status, a.sent().length, server.posts.filter(post => post.body.idempotency_key.startsWith('a-cu')).length], ['stale', 1, 0]);
+  // Chưa đọc được sổ thì không câu nào được bảo xem số mới: trên màn chưa có số nào mới.
+  assert.match(a.notices.at(-1), /^Chưa lưu ô hãng tàu: Sổ vừa thay đổi mà chưa đọc được sổ mới\./);
+  await a.api.submit('tripInfo', { trip_id: 13, field: 'carrier', value: 'B' });
+  assert.match(a.notices.at(-1), /^Lệnh vừa bấm chưa ghi: sổ vừa đổi mà chưa đọc được sổ mới\./);
+  assert.equal(a.api.notReady(), a.notices.at(-1));
   server.noRead = false;
   await a.api.read();
   await rest();
   assert.deepEqual([(await carrier()).status, server.trip(13).carrier], ['saved', 'A']);
 },
 ['lượt vẽ nào cũng coi là đã thấy', () => broken('api', 'if (confirmed.version >= unpainted) unpainted = 0;', 'unpainted = 0;')]);
+
+both('12d. lệnh bấm lúc lượt ô đang đi, sổ nhảy rồi màn vẽ trước khi nó tới lượt: vẫn trả lại, bấm lại mới đi', async libs => {
+  const { server, a } = await colleagueFirst(libs), carrier = () => a.api.submit('tripInfo', { trip_id: 13, field: 'carrier', value: 'C' });
+  server.hold();
+  a.type('trip:11', 'price', '1500000');
+  await rest();
+  const waiting = carrier();   // người bấm còn thấy sổ cũ
+  server.free();
+  await waiting;
+  await rest();
+  assert.deepEqual([a.api.lastOutcome().status, server.trip(13).carrier, a.api.notReady()], ['stale', 'cũ', '']);
+  await carrier();
+  await rest();
+  assert.equal(server.trip(13).carrier, 'C');
+},
+['lần sổ nhảy không được đếm', () => broken('api', 'strays += 1; unpainted = Math.max', 'unpainted = Math.max')]);
 
 both('12b. sổ nhảy thì lõi nhận số ngay dưới số máy chủ: hai số liền của mình vẫn vào lõi, bản đọc lại sau đó mới hơn', async libs => {
   const { server, a } = await colleagueFirst(libs);

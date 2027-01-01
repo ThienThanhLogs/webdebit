@@ -325,10 +325,53 @@ def so_nhay(ca: Ca) -> list[str]:
     return ca.sai
 
 
+def so_nhay_lenh_thuong(ca: Ca) -> list[str]:
+    """Đỏ khi: lệnh đường thường bấm trước lúc sổ nhảy vẫn ghi dù màn đã kịp vẽ, hay chưa đọc được sổ mà câu báo bảo xem số mới."""
+    ca.mo("A", "B")
+    chuyen = ca.so.chuyen[0]
+    hang_tau = f"SELECT coalesce(carrier,'') FROM sokhach.v_trip_current WHERE id={int(chuyen)}"
+    cu = ca.so.pg.value(hang_tau)
+
+    def bam(value: str) -> None:
+        ca.cau("cua", "A", cua="chu", doi=[{"kind": "trip", "id": chuyen}, "carrier", value], nen=False)
+
+    def giu_lai(value: str, gia: int, cau: str) -> bool:
+        """Đồng nghiệp ghi hai ô, A gõ một giá, bấm ô chữ lúc giá đang đi. Ô chữ phải ở lại kèm đúng câu; lọt đi thì dừng ca."""
+        ca.lam("B", ca.t(5), "price", gia + 1_000_111)
+        ca.lam("B", ca.t(6), "price", gia + 2_000_113)
+        ca.go("A", ca.t(4), "price", gia)
+        bam(value)
+        ca.ky("A")
+        may = ca.xem("A")
+        if may["cho"]:
+            ca.cau("tha", "A")
+            ca.sai.append(f"ô chữ vẫn đi dù người bấm chưa thấy sổ mới, sổ ghi hãng tàu «{ca.so.pg.value(hang_tau)}»")
+            return False
+        if ca.so.pg.value(hang_tau) != cu:
+            ca.sai.append("hãng tàu đã đổi dù chưa được bấm lại")
+        if not any(chu.startswith(cau) for chu in may["noi"]):
+            ca.sai.append(f"câu báo phải mở đầu «{cau}», máy báo {may['noi']}")
+        return True
+
+    if not giu_lai("trước khi sổ nhảy", 4_200_117, "Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới"):
+        return ca.sai
+    ca.cau("matDoc", "A", bat=True)
+    if not giu_lai("lúc chưa đọc được", 4_200_119, "Lệnh vừa bấm chưa ghi: sổ vừa đổi mà chưa đọc được sổ mới."):
+        return ca.sai
+    ca.cau("matDoc", "A", bat=False)
+    ca.cau("tai", "A")
+    ca.sai += ca.so.sai_bang()
+    bam("bấm lại")
+    ma = ca.cau("tha", "A")["ma"] if ca.xem("A")["cho"] else "không gửi"
+    if ma != 200 or ca.so.pg.value(hang_tau) != "bấm lại":
+        ca.sai.append(f"đọc được sổ rồi bấm lại mà không ghi được: {ma}")
+    return ca.sai
+
+
 CA = {"lenh-chuyen": lenh_chuyen, "lenh-dong-goc": lenh_dong_goc, "goc-gia-phi-gia": goc_gia_phi_gia, "cung-o": cung_o, "khac-o": khac_o,
       "cung-loai-phi": cung_loai_phi, "xep-hang-doc-lai": xep_hang_doc_lai, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang,
       "khoa-thang": khoa_thang, "mat-quyen": mat_quyen, "mat-tra-loi": mat_tra_loi, "mat-lenh": mat_lenh, "thu-lai-so-da-doi": thu_lai_so_da_doi,
-      "cu-va-moi": cu_va_moi, "so-nhay": so_nhay}
+      "cu-va-moi": cu_va_moi, "so-nhay": so_nhay, "so-nhay-lenh-thuong": so_nhay_lenh_thuong}
 
 # ---- Gỡ một lớp bảo vệ trong bản chép tạm: ca phải đỏ, đúng lý do. (tên, file, chỗ sửa, thay bằng, ca, chữ phải thấy) ----
 GUI, API = "so-khach-v7-loi-gui.js", "so-khach-v7-api.js"
@@ -346,6 +389,8 @@ GO = [
      "cung-o", "lệnh không ai gõ"),
     ("ô chữ đang đợi vẫn đi khi sổ nhảy", API, "if (from === null) strayed(version);", "", "so-nhay", "đợi sau lệnh ô"),
     ("ô chữ bấm trước lượt vẽ vẫn đi", API, "if (unpainted || unseen.size", "if (unseen.size", "so-nhay", "bấm trước lượt vẽ"),
+    ("lần sổ nhảy không được đếm", API, "strays += 1; unpainted = Math.max", "unpainted = Math.max", "so-nhay-lenh-thuong", "ô chữ vẫn đi"),
+    ("chưa đọc được sổ vẫn bảo xem số mới", API, "text = heldText[+unread()]", "text = heldText[0]", "so-nhay-lenh-thuong", "câu báo phải mở đầu"),
 ]
 
 

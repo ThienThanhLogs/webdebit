@@ -3317,7 +3317,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     offsetDate: ['/api/v7/offsets/date', ['other_version', 'offset_pair_id', 'date'], 'self'],
   };
   const idFields = ['source_customer_id', 'source_version', 'other_version', 'offset_pair_id'];
-  const stale = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.';
+  const stale = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.', staleUnread = 'Sổ vừa thay đổi mà chưa đọc được sổ mới. Đọc được rồi thực hiện lại.';
   const busyText = 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.';
   const unclearText = 'Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.';
   const savingText = 'Thao tác trước còn đang lưu. Chờ xong rồi bấm lại.';
@@ -3328,8 +3328,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
   const busyWaits = [1000, 3000];
   const stillUnsure = 'Chưa rõ lệnh trước đã lưu chưa. Chờ vài giây rồi bấm Thử lại.';
   const stillBusy = 'Sổ đang bận, lệnh chưa ghi xong. Chờ vài giây rồi bấm Thử lại.';
-  const heldText = 'Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.';
-  const heldSeries = 'Các số vừa dán chưa ghi vì sổ vừa đổi. Dán lại để xem theo số mới.';
+  const heldText = ['Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.', 'Lệnh vừa bấm chưa ghi: sổ vừa đổi mà chưa đọc được sổ mới. Đọc được rồi bấm lại.'];
+  const heldSeries = ['Các số vừa dán chưa ghi vì sổ vừa đổi. Dán lại để xem theo số mới.', 'Các số vừa dán chưa ghi: sổ vừa đổi mà chưa đọc được sổ mới. Đọc được rồi dán lại.'];   // [1]: số của người kia chưa đọc về
   // Lý do trong câu "Chưa lưu …" của lệnh bị cửa whenReady trả lại. Câu còn đó sau khi lệnh trước đã xong, nên nói lúc bấm, không nói "đang".
   const tooEarly = 'bấm lúc thao tác trước chưa xong. Xong thì đổi lại ngày.';
   const pastedTooEarly = 'bấm Ghi lúc thao tác trước chưa xong. Xong thì dán lại.';
@@ -3544,7 +3544,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
     // sẽ ghi luôn số đó. Không chặn lệnh sau, kể cả lúc sổ đang đọc lại: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn
     // sẽ gõ dính số kế tiếp vào (300.000 rồi 400.000 thành 300.000.400.000).
-    let confirmed = null;
+    let confirmed = null; const unread = () => confirmed?.version < unpainted;
     // Ô vừa lưu. Lệnh gửi từ đúng bản này thì sổ lên `version` chỉ vì ô đó; không vá được hay lệch bản thì giữ version cũ, lệnh gửi từ
     // bản này về sau bị máy chủ từ chối chứ không ghi đè điều chưa thấy. Bản đang giữ đã mới bằng hoặc hơn `version` (Thử lại một ô đã lưu từ
     // trước) thì đã có ô đó, và có thể có số người khác ghi sau: không vá.
@@ -3597,7 +3597,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const told = () => {
       const items = unsaved.filter(item => item.cell), dropped = items.filter(item => item.why === null).map(item => item.name);
       return [...unsaved.filter(item => !item.cell).map(item => item.text),
-        ...[...new Set(items.map(item => item.why))].filter(why => why !== null).map(why => `Chưa lưu ${listed(items.filter(item => item.why === why).map(item => item.name))}: ${why}`),
+        ...[...new Set(items.map(item => item.why))].filter(why => why !== null).map(why => `Chưa lưu ${listed(items.filter(item => item.why === why).map(item => item.name))}: ${why === stale && unread() ? staleUnread : why}`),
         dropped.length ? `Chưa lưu ${listed(dropped)}: nhập lại ${dropped.length > 1 ? 'các ô' : 'ô'} đó.` : ''].filter(Boolean).join(' ');
     };
     // Tên ô kèm số tiền vừa gõ: màn đã về số cũ nên câu này là chỗ duy nhất còn số đó.
@@ -3889,7 +3889,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       while (saving()) await (queueRun ?? inflight ?? running ?? new Promise(done => { setTimeout(done, 50); }));
     }
     // Lệnh không gửi vì afterQueue: như bị STALE_LEDGER, mỗi nơi gọi xử lý sẵn. Vẽ để dòng hỏi cũ đóng.
-    const held = (asked = null, text = heldText) => { outcome = { status: 'stale' }; onSnapshot(snapshot, asked); onNotice(text); return outcome; };
+    const held = (asked = null, text = heldText[+unread()]) => { outcome = { status: 'stale' }; onSnapshot(snapshot, asked); onNotice(text); return outcome; };
     // Hợp đồng kết quả của submit (audit 19/11/2026, A02): giá trị trả về KHÔNG cho biết đã lưu — chỉ là thân lỗi khi máy chủ từ
     // chối (để hiện result.message, xét result.error), còn lại undefined (đã lưu, sổ đổi, chưa rõ). Đã lưu hay chưa: đọc
     // lastOutcome().status ('saved' | 'error' | 'stale' | 'unknown', null khi submit ném lỗi) ngay sau await, như mọi chỗ gọi.
@@ -3916,7 +3916,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         const [path, intent] = intentOf(action, fields);
         if (unseenAtFirst || hidden() || cellNow(before, intent) !== cellNow(snapshot, intent)) {
           dayNotSaved(stale);
-          held(asked, intent.field === 'event_date' ? told() : heldText);
+          held(asked, intent.field === 'event_date' ? told() : undefined);
           return undefined;
         }
         pending = { at, path, asked, body: { customer_id: customerId, expected_version: snapshot.version,
@@ -4107,7 +4107,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     async function submitSeries(action, source, what) {
       const at = ++acts, unsent = waiter(at);
       return whenReady(agreed => {
-        if (!agreed) return held(null, heldSeries);
+        if (!agreed) return held(null, heldSeries[+unread()]);
         outcome = null;
         if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
         const route = routes[action], list = typeof source === 'function' ? source() : source;
@@ -4239,7 +4239,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       // Ô xếp hàng sau lệnh chặn: lệnh đó còn chờ thì hasPending(), vừa xong mà hàng đợi chưa kịp chạy thì saving(). Rời trang lúc nào cũng được hỏi.
       hasPending: () => !!series || !!running || (!queueActive() && !!pending), snapshot: () => snapshot, quick,
-      saving, queueDone, afterQueue, refusals: () => refusals, notReady: () => notReady() || (unpainted ? heldText : ''),   // lệnh gửi thẳng hỏi trước: '' là gửi được
+      saving, queueDone, afterQueue, refusals: () => refusals, notReady: () => notReady() || (unpainted ? heldText[+unread()] : ''),   // lệnh gửi thẳng hỏi trước: '' là gửi được
       settle: ({ sheet = true } = {}) => Promise.allSettled([lane?.done, inflight, running, queueRun, sheet && reloading]).then(() => {}),   // sheet: false thì không chờ lần đọc màu Sheet ở nền
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình
