@@ -5489,10 +5489,12 @@ const SoKhachV7LoiGui = (() => {
       },
       thang: row => core.s.thang.get(row),   // tháng lõi đang thấy ở dòng này, cũng là tháng lệnh kế sẽ gửi đi
       // Ngày đã đổi từ lúc mở ô: không gửi gì, số đã gõ vào danh sách "Chưa lưu …" như lệnh bị từ chối vì sổ đổi.
-      // theo: ngày gõ sau một lệnh không đi được, bị bỏ theo nên câu là "nhập lại ô đó".
-      khongGhiNgay(row, iso, theo = false) {
+      // Ngày gõ thêm không gửi được (so-khach-v7-ngay-cho.js) nói rõ hơn. vi: lý do, null là "nhập lại ô đó". chu: chữ nguyên văn khi không đọc
+      // thành ngày (iso null). ten: số container, vì dòng có thể đã mất khỏi sổ.
+      khongGhiNgay(row, iso, { vi, chu, ten } = {}) {
         const muc = { ...moTa({ addr: { row, col: 'date' }, value: iso, op: 'move' }, api.loi.data()), at: api.loi.stamp() };
-        api.loi.lost(theo ? null : muc, theo ? [muc] : []);
+        if (ten) muc.label = `ô ngày của ${row.startsWith('trip:') ? 'chuyến' : 'dòng'} ${ten} (${chu ?? iso.split('-').reverse().join('/')})`;
+        api.loi.lost(muc, [], vi);
       },
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
@@ -8639,17 +8641,20 @@ window.SoKhachV7PasteBox = ctx => {
 };
 ;
 /* Sổ khách V7 bản live — ngày gõ thêm lúc lệnh chuyển trước còn đang đi (NHAP-LIEU-01, secondMove 'hold'). Lệnh trước được nhận thì ngày này mới
- * đi, số đã thấy là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. Ô nhập mở và đóng ở so-khach-v7-edit-ui.js. */
+ * đi, số đã thấy là ngày lệnh trước để lại. Không gửi được thì nêu dòng, chữ đã gõ và vì sao, không bỏ im. Ô nhập mở và đóng ở so-khach-v7-edit-ui.js. */
 window.SoKhachV7NgayCho = (ctx, cell) => {
   'use strict';
   const { model, api, todayIso, monthKey, dateText } = ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace } = cell;
   let cho = 0;   // số ngày đang hẹn gửi: rời trang lúc này thì hỏi trước
   // them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô }. left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
-  function goTiep(spot, { kind, id }, them, left) {
-    const row = `${kind}:${id}`;
-    let value = null;
-    try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
-    const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
+  // ten: số container lúc gửi lệnh trước, vì dòng có thể đã mất khỏi sổ.
+  function goTiep(spot, { kind, id }, them, left, ten) {
+    const row = `${kind}:${id}`, chu = them.text.trim();
+    if (!chu) return;   // ô bị xóa trắng: không có ngày nào để mất
+    let value = null, sai = null;
+    try { value = model.parseCellEdit('event_date', chu, todayIso()); } catch (error) { sai = error.message; }
+    // vi: lý do trong câu "Chưa lưu …"; null là "nhập lại ô đó".
+    const drop = (vi = sai) => api.nhapLoi.khongGhiNgay(row, value, { vi, ten, chu: value ? null : chu });
     const send = () => {
       const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
       if (value && date === value) return;
@@ -8835,10 +8840,10 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
         // Chụp trước khi ô đóng: gỡ ô là mất cả chữ gõ thêm lẫn con trỏ.
         const them = loi && input.value.trim() !== sent.trim() ? { text: input.value, chot: chot === input.value, here: document.activeElement === input } : null;
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
-        const left = () => model.parseCellEdit('event_date', sent, todayIso());
-        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left()); else if (down) goDown(findMark(spot)); return; }
+        const left = () => model.parseCellEdit('event_date', sent, todayIso()), ten = rowValues(kind, before).container || 'phí lẻ';
+        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left(), ten); else if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
-          if (them?.chot) goTiep(spot, td.dataset, them, null);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
+          if (them?.chot) goTiep(spot, td.dataset, them, null, ten);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
           else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
@@ -8863,7 +8868,7 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
           }
           if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
-        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null);
+        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null, ten);
         else if (down) goDown(findMark(spot));
       };
       // Ô khóa chờ kết quả thì sổ vẫn vẽ quanh nó. Đường nhập mới: gõ thật vào ô thì mở khóa để nhận ngày mới (secondMove 'hold').

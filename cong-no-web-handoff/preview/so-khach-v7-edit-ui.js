@@ -163,10 +163,10 @@
         // Chụp trước khi ô đóng: gỡ ô là mất cả chữ gõ thêm lẫn con trỏ.
         const them = loi && input.value.trim() !== sent.trim() ? { text: input.value, chot: chot === input.value, here: document.activeElement === input } : null;
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
-        const left = () => model.parseCellEdit('event_date', sent, todayIso());
-        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left()); else if (down) goDown(findMark(spot)); return; }
+        const left = () => model.parseCellEdit('event_date', sent, todayIso()), ten = rowValues(kind, before).container || 'phí lẻ';
+        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left(), ten); else if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
-          if (them?.chot) goTiep(spot, td.dataset, them, null);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
+          if (them?.chot) goTiep(spot, td.dataset, them, null, ten);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
           else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
@@ -191,7 +191,7 @@
           }
           if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
-        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null);
+        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null, ten);
         else if (down) goDown(findMark(spot));
       };
       // Ô khóa chờ kết quả thì sổ vẫn vẽ quanh nó. Đường nhập mới: gõ thật vào ô thì mở khóa để nhận ngày mới (secondMove 'hold').

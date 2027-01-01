@@ -220,6 +220,15 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.equal(await page.locator(`tr[data-row="${row}"]`).count(), 0);
     assert.match(await said(page), /Chưa lưu ngày "20\/08\/2026" của \S.*: dòng này không còn trong bảng đang hiện\./);
   }, withThird));
+  if (!setup) test(`${name} gõ sai còn mở mà người khác xóa dòng đó: câu báo nói chữ đã gõ, dòng và vì sao`, async () => withPage(async ({ page, world }) => {
+    await cell(page, row).click();
+    await page.locator('.info-input').fill('31/9');
+    await priceAt(page, 12).focus();
+    (row.startsWith('trip') ? world.trips.find(trip => trip.id === 13) : world.legacy.find(item => item.id === 22).current).deleted = true;
+    world.version += 1;
+    await typePrice(page, 12, '45500000');
+    assert.match(await said(page), /Chưa lưu ngày "31\/9" của (chuyến|dòng) \S.*: dòng này không còn trong bảng đang hiện\./);
+  }, withThird));
   if (!setup) test(`${name} gõ sai còn mở, người khác đổi giá chuyến 14: sổ hiện giá mới, ô ngày còn nguyên chữ và lý do`, async () => withPage(async ({ page, world }) => {
     await cell(page, row).click();
     await page.locator('.info-input').fill('20/08/20260');
@@ -345,8 +354,27 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.equal(date(world), '2026-08-21');
     assert.deepEqual(dates(world), [FIRST, ['2026-08-21', saw(NEW, '2026-08')]]);
   });
-  // Đứng ở một ô giá chưa gõ gì: sổ chưa vẽ lại, ngày gõ sau đợi lõi thấy dòng ở tháng mới.
+  // Ngày gõ thêm không gửi được thì nêu dòng, chữ đã gõ và vì sao.
   const price12 = page => page.locator('td.editable[data-trip="12"][data-field="unit_price_vnd"]');
+  const leftOut = (typed, why) => new RegExp(`Chưa lưu ô ngày của (chuyến|dòng) (?!phí lẻ)\\S+ \\(${typed}\\): ${why}`);
+  const BAD = leftOut('31\\/9', 'Ngày phải dạng dd\\/mm\\/yyyy\\.');
+  heldTest('ngày gõ sau không đọc được, con trỏ đã sang ô khác: câu báo nêu chữ đã gõ và lý do', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '31/9');
+    await price12(page).click();
+    await answer(page, move);
+    assert.deepEqual(dates(world), [FIRST]);
+    assert.match(await said(page), BAD);
+  });
+  heldTest('ngày gõ sau không đọc được mà lệnh đầu bị từ chối: câu báo nêu chữ đã gõ và lý do', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '31/9');
+    colleague(world);
+    await answer(page, move);
+    assert.deepEqual(dates(world), [FIRST]);
+    assert.match(await said(page), BAD);
+  });
+  // Đứng ở một ô giá chưa gõ gì: sổ chưa vẽ lại, ngày gõ sau đợi lõi thấy dòng ở tháng mới.
   async function waitingDate(page, move) {
     await typeAgain(page, '21/08/2026');
     await price12(page).click();
