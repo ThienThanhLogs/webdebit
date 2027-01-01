@@ -2,7 +2,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, legacyCell, posts, focused, settled } = require('./so-khach-v7-browser-world');
+const { withPage, legacyCell, posts, focused, settled, nhapLoi } = require('./so-khach-v7-browser-world');
 
 const DEBIT_V4 = { ...require('./debit-note-config-thu.js'), template: 'v4' };
 
@@ -24,7 +24,10 @@ test('ô Đơn giá chuyến web: gõ số là mở ô với số đó, Enter l�
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"]')?.textContent.startsWith('45.000.000'));
   await settled(page);
-  assert.deepEqual(pricePosts(world).at(-1), ['/api/v7/trips/price', { ...pricePosts(world).at(-1)[1], trip_id: 11, unit_price_vnd: '45000000', other_fee_vnd: null }]);
+  const sent = pricePosts(world).at(-1)[1];   // SK-001: đường mới gửi số đã thấy (saw), không gửi phụ phí
+  assert.deepEqual(pricePosts(world).at(-1), ['/api/v7/trips/price', nhapLoi
+    ? { customer_id: 1, expected_version: sent.expected_version, idempotency_key: sent.idempotency_key, trip_id: 11, unit_price_vnd: '45000000', saw: { month: '2026-09', state: 'value', vnd: '50000000' } }
+    : { ...sent, trip_id: 11, unit_price_vnd: '45000000', other_fee_vnd: null }]);
   // Enter lưu thì tiêu điểm xuống ô Đơn giá hàng dưới; gõ tiếp là sửa luôn chuyến đó.
   assert.equal(await focused(price(page, 13)), true);
   await page.keyboard.type('41000000');

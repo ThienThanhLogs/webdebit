@@ -237,6 +237,35 @@ function previewDeleteRows(world, rows) {
   return [200, { months, total_before: before.at(-1).end_of_month_vnd, total_after: after.at(-1).end_of_month_vnd, version: world.version }];
 }
 
+// SK-001: "số đã thấy" như _saw_month rồi _saw_check (tools/migrations/2027-01-01-v7-so-da-thay.sql). Dòng không còn, đã sang tháng khác, hay ô không
+// còn đúng số người gửi đã thấy thì không ghi gì. Dòng sổ gốc còn so Thành tiền đang hiện (gồm VAT) ở ô đơn giá và phụ phí.
+function sawRefusal(world, url, body) {
+  const { saw } = body, fee = url.startsWith('/api/v7/trips/fees/');
+  const lineIn = row => row.fee_lines?.some(line => line.id === body.fee_line_id);
+  const target = body.target ?? body.targets?.[0] ?? body;
+  const legacyRow = target.legacy_row_id != null ? world.legacy.find(row => row.id === target.legacy_row_id)
+    : body.fee_line_id != null ? world.legacy.find(lineIn) : null;
+  const trip = legacyRow ? null : world.trips.find(row => (body.fee_line_id != null ? lineIn(row) : row.id === target.trip_id));
+  if (body.fee_line_id != null && !legacyRow && !trip) return [409, { error: 'FEE_LINE_NOT_FOUND', message: 'Không tìm thấy khoản phụ phí. Tải lại sổ.' }];
+  if (legacyRow ? legacyRow.current.deleted : target.legacy_row_id != null) return [422, { error: 'LEGACY_NOT_FOUND', message: 'Không tìm thấy dòng sổ gốc.' }];
+  if (!legacyRow && (!trip || trip.deleted)) return [422, { error: 'TRIP_NOT_FOUND', message: 'Không tìm thấy chuyến.' }];
+  const month = legacyRow ? legacyRow.current.month ?? legacyRow.month : trip.month;
+  if (saw.month !== String(month).slice(0, 7)) return [409, { error: 'ROW_MOVED', message: 'Chuyến vừa chuyển sang tháng khác. Xem lại rồi chọn đúng ô.' }];
+  const row = legacyRow ?? trip;
+  const sum = type => (row.fee_lines ?? []).filter(line => line.fee_type_id === type).reduce((total, line) => total + BigInt(line.amount_vnd), 0n);
+  const field = url === '/api/v7/trips/price' ? 'unit_price_vnd' : url === '/api/v7/trips/info' ? 'event_date' : url === '/api/v7/trips/domestic' ? 'domestic_vnd' : body.field;
+  let current;
+  if (body.fee_line_id != null) current = row.fee_lines.find(line => line.id === body.fee_line_id).amount_vnd;
+  else if (fee) current = (row.fee_lines ?? []).some(line => line.fee_type_id === body.fee_type_id) ? String(sum(body.fee_type_id)) : null;
+  else current = legacyRow ? (field === 'domestic_vnd' ? row.domestic_vnd : row.current[field]) : row[field];
+  const seen = saw.state === 'value' ? saw.vnd ?? saw.text : null;
+  const counted = legacyRow && (fee || field === 'unit_price_vnd') ? String(BigInt(row.current.counted_vnd) + BigInt(row.vat_vnd ?? 0)) : undefined;
+  if (seen !== (current == null || current === '' ? null : String(current)) || saw.counted !== counted) {
+    return [409, { error: 'CELL_CHANGED', message: 'Ô này vừa có người khác sửa. Tải lại rồi xem số mới.' }];
+  }
+  return null;
+}
+
 function apply(world, url, body) {
   const fail = world.failNext;
   if (fail) { world.failNext = null; return [422, fail]; }
@@ -267,7 +296,10 @@ function apply(world, url, body) {
     world.feeColumns = [...body.fee_type_ids];
     return [200, { fee_columns: world.feeColumns }];
   }
-  if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
+  // SK-001, như _begin_command: lệnh mang saw đi tiếp cả khi gửi bản sổ cũ hơn, vì máy chủ so đúng ô; lệnh không mang thì so cả sổ.
+  if (body.saw ? body.expected_version > world.version : body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
+  const refused = body.saw && sawRefusal(world, url, body);
+  if (refused) return refused;
   if (url.startsWith('/api/v7/trips/fees/')) return applyFee(world, url, body);
   // COT-PHU-PHI-03: cột riêng của sổ, lệnh sổ như SQL set_book_fee_columns (loại đang ở bộ chung thì FEE_COLUMNS_CHANGED).
   if (url === '/api/v7/books/fee-columns') {
@@ -420,9 +452,10 @@ function apply(world, url, body) {
   }
   if (url === '/api/v7/trips/price') {
     const trip = world.trips.find(row => row.id === body.trip_id);
-    // Như máy chủ: Thành tiền = đơn giá + phụ phí.
-    Object.assign(trip, { unit_price_vnd: body.unit_price_vnd, other_fee_vnd: body.other_fee_vnd, is_missing_price: false,
-      amount_vnd: body.unit_price_vnd == null ? null : String(BigInt(body.unit_price_vnd) + BigInt(body.other_fee_vnd ?? 0)) });
+    // Như máy chủ: Thành tiền = đơn giá + phụ phí. Lệnh mang saw không gửi phụ phí, máy chủ giữ số đang có.
+    const fee = body.saw ? trip.other_fee_vnd : body.other_fee_vnd;
+    Object.assign(trip, { unit_price_vnd: body.unit_price_vnd, other_fee_vnd: fee, is_missing_price: false,
+      amount_vnd: body.unit_price_vnd == null ? null : String(BigInt(body.unit_price_vnd) + BigInt(fee ?? 0)) });
     event('price_edit', { price: {} }, { price: {} });
   } else if (url === '/api/v7/trips/info') {
     const trip = world.trips.find(row => row.id === body.trip_id && !row.deleted);
@@ -784,4 +817,5 @@ async function settled(page, timeout = 5000) {
 // Nửa giây đầu bấm nút Chuyển chưa tính (PHIEU-ROI-O-01): ca nào bấm thật thì chờ như người đọc xong câu hỏi.
 const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 
-module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving };
+// nhapLoi: đang chạy qua đường nhập mới, cho những kỳ vọng được phép khác (lệnh mang saw, ô đụng độ dừng riêng, dòng đổi chỗ).
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving, nhapLoi: NHAP_LOI === '1' };

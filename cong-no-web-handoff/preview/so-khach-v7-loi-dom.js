@@ -69,6 +69,7 @@
 
   // ---- đưa sổ vừa vẽ vào lõi ----
   let drawn = new Map();       // số các ô theo bản vừa vẽ
+  const ten = new Map();       // dòng → container đã thấy, để còn gọi tên chuyến sau khi nó rời sổ
   const original = new Map();  // ô → { html, label, value } trước khi file này đụng vào
   function feed() {
     const data = ctx.snapshot;
@@ -94,11 +95,14 @@
       return { row: coreRow(h.row), shown: h.shown, empty: h.empty, work: h.work, doubt: h.doubt, loose: h.loose, diec };
     });
     drawn = cells;
+    for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
+    for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
     on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: card()?.matches('.is-todo:not(.is-note)') === true });
   }
 
   // ---- vẽ trạng thái của lõi lên ô ----
   const touched = new Map();   // ô đã vẽ khác bản sổ từ lần vẽ cả sổ gần nhất
+  let sauVe = new Set();       // các lệnh đã có từ lần vẽ cả sổ đó
   function keep(el, o) {
     if (!original.has(el)) original.set(el, { html: el.innerHTML, label: el.getAttribute('aria-label'), value: drawn.get(khoa(o)) ?? null });
     return original.get(el);
@@ -142,6 +146,8 @@
     if (command) {
       const why = s.chan.get('tat') ?? s.chan.get(command.saw.month);
       el.innerHTML = plain() + (why ? `<small class="loi-chu">chưa lưu${why === 'MONTH_LOCKED' ? ', tháng đang khóa' : ''}</small>` : '');
+      // Như ô hôm nay: dấu "đang lưu" đứng tại chỗ tới lần vẽ cả sổ kế tiếp, sau đó chỉ Thành tiền của dòng còn chờ.
+      if (!why && sauVe.has(command.id)) return;
       el.classList.add(why ? 'loi-chua-luu' : 'is-saving');
       const total = el.closest('tr').lastElementChild;
       if (!why && o.col !== 'fee:domestic' && total !== el) { total.textContent = '…'; total.classList.add('is-saving'); }
@@ -253,7 +259,7 @@
     const list = s.notices.filter(x => x.kind === 'chua-vao-o' || x.kind === 'chua-xoa'), waiting = s.outbox.filter(c => c.state === 'ask');
     const from = x => {
       if (!x.tu) return '';
-      const item = find(ctx.snapshot, domRow(x.tu.row)), name = (item?.row.current ?? item?.row)?.container;
+      const name = ten.get(x.tu.row);
       return `${x.tu.col === 'price' ? 'đơn giá' : typeName(x.tu.col)} của ${name ? `chuyến ${name}` : 'một dòng đã rời bảng'}${x.code === 'ROW_MOVED' ? ', vừa chuyển tháng' : ''}`;
     };
     const chip = x => (x.kind === 'chua-xoa' ? `<span>Chưa xóa ${escape(from(x))}</span>` : button('so', x.id, escape(amount(x.value)), ` title="${escape(from(x) || 'Bấm để đưa vào ô đang chọn')}"`))
@@ -511,6 +517,7 @@
     original.clear();
     touched.clear();
     feed();
+    sauVe = new Set(s.outbox.map(c => c.id));
     after();
     if (!held) return;
     go();

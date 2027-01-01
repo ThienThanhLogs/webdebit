@@ -3,7 +3,9 @@
  * không rời ô lúc nào. Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion, viewMonth } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, viewMonth, nhapLoi } = require('./so-khach-v7-browser-world');
+// Đường mới (nhập lõi), điểm 12: ô đụng độ dừng riêng, hiện số của mình cạnh số của sổ và hai nút; ô khác vẫn gửi.
+const lech = mine => `${mine}\nchưa lưu · sổ đang có 52.000.000\nGhi số của tôi\nGiữ số đang có`;
 
 const receipt = { id: 1, pid: 'PH-001', date: '2026-09-10', method: 'CK', amount_vnd: '2000000', reference: 'cũ', allocations: [], voided_by_event: null, void_reason: null };
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng; chuyến 11 có một khoản ở ô Khác; một phiếu thu đã ghi.
@@ -338,8 +340,10 @@ test('lệnh bị từ chối vì người khác vừa đổi đúng ô đang g�
   await answer.arrived;
   await typedThrough(page, world, answer, () => colleague(world, 13, { unit_price_vnd: '52000000' }));
   await page.waitForTimeout(400);
-  assert.deepEqual([tripOf(world, 13).unit_price_vnd, await price(page, 13).innerText()], ['52000000', '52.000.000']);
-  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000013 \(43\.000\.000 đ\): Sổ vừa thay đổi/);
+  assert.deepEqual([tripOf(world, 13).unit_price_vnd, await price(page, 13).innerText()], ['52000000', nhapLoi ? lech('43.000.000') : '52.000.000']);
+  // Câu của ô nằm ngay tại ô; tin còn lại là của lệnh điều chỉnh tháng cũng bị từ chối.
+  if (nhapLoi) assert.equal(await said(page), 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.');
+  else assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000013 \(43\.000\.000 đ\): Sổ vừa thay đổi/);
   await price(page, 13).focus();   // đã thấy số mới, gõ lại thì ghi
   await key(page, '43000000');
   await settled(page);
@@ -362,8 +366,9 @@ test('người khác đổi chuyến 12 lúc đang gõ giá chuyến 11: bấm t
   await key(page, '42000000');
   await settled(page);
   await page.waitForTimeout(400);
-  assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [['41000000', '52000000'], '52.000.000']);
-  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\): Sổ vừa thay đổi/);
+  assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [['41000000', '52000000'], nhapLoi ? lech('42.000.000') : '52.000.000']);
+  if (nhapLoi) assert.equal(await said(page), '');
+  else assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\): Sổ vừa thay đổi/);
 }));
 // Ô ghi nền cũng vậy: sổ đọc lại sau một giá vừa gõ mà màn chưa vẽ vì ô kế đang gõ dở.
 for (const [how, early] of [['bị từ chối vì người khác vừa đổi chuyến 12', true], ['lưu xong rồi người khác mới đổi chuyến 12', false]])
@@ -382,8 +387,11 @@ for (const [how, early] of [['bị từ chối vì người khác vừa đổi c
     await page.keyboard.press('Enter');
     await settled(page);
     await page.waitForTimeout(400);
-    assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [[early ? '50000000' : '41000000', '52000000'], '52.000.000']);
-    assert.match(await said(page), /Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\).*Sổ vừa thay đổi/);
+    // Đường mới so từng ô: chuyến 11 không ai đụng nên vẫn lưu, kể cả khi sổ đã đổi ở chuyến 12 trước đó (điểm 12).
+    const book = nhapLoi || !early ? '41000000' : '50000000';
+    assert.deepEqual([[11, 12].map(id => tripOf(world, id).unit_price_vnd), await price(page, 12).innerText()], [[book, '52000000'], nhapLoi ? lech('42.000.000') : '52.000.000']);
+    if (nhapLoi) assert.equal(await said(page), '');
+    else assert.match(await said(page), /Đơn giá chuyến DEMU0000012 \(42\.000\.000 đ\).*Sổ vừa thay đổi/);
   }));
 test('một mình gõ nhanh nhiều ô của một chuyến, sổ đọc lại giữa chừng mà chưa vẽ: ô nào cũng lưu, không câu báo nào', async () => withPage(async ({ page, world }) => {
   const answer = await gate(page, '/api/v7/trips/price');
@@ -717,5 +725,9 @@ test('người khác xóa chuyến lúc giá lạ của nó đang chờ: câu b�
   await settled(page);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.price-held,tr[data-row="trip-13"]'), null, { timeout: 3000 });
-  assert.equal(await said(page), 'Chưa lưu đơn giá "5" của chuyến DEMU0000013: dòng này không còn sửa được trong sổ.');
+  if (!nhapLoi) assert.equal(await said(page), 'Chưa lưu đơn giá "5" của chuyến DEMU0000013: dòng này không còn sửa được trong sổ.');
+  else {   // điểm 11: chuyến đã xóa thì số về khay "Chưa vào ô nào", kèm chỗ cũ
+    const chip = page.locator('.loi-cuoi .loi-so');
+    assert.deepEqual([await chip.allInnerTexts(), await chip.getAttribute('title'), await said(page)], [['5'], 'đơn giá của chuyến DEMU0000013', '']);
+  }
 }));
