@@ -6,7 +6,10 @@
  * Ca Esc nào sổ cũng vẽ lại một lần trong lúc ô đang chờ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, nhapLoi } = require('./so-khach-v7-browser-world');
+// Đường nhập mới: lệnh ngày bị từ chối vào cùng danh sách "Chưa lưu …" với các ô khác, nêu tên ô rồi tới ngày đã gõ.
+const STALE_DATE = nhapLoi ? /^Chưa lưu ô ngày của (chuyến|dòng) \S+ \(20\/08\/2026\): Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/
+  : /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) \S.*: Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/;
 
 const withPage = (run, setup = () => {}) => openPage(run, world => {
   const [first] = world.trips;
@@ -240,7 +243,29 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await settled(page);
     await page.waitForTimeout(400);
     assert.deepEqual([date(world), await cell(page, row).textContent(), await page.locator('.info-input').count()], ['2026-09-25', '25/09/2026', 0]);
-    assert.match(await said(page), /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) \S.*: Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/);
+    assert.match(await said(page), STALE_DATE);
+  }, setup));
+  // Đường nhập mới: ô ngày không có chỗ vẽ câu của lõi. Dòng sang tháng khác thì ngày đã gõ không được rơi vào khay số ở dòng tổng.
+  test(`${name}, người khác chuyển dòng sang tháng khác trước khi lệnh tới: ngày đã gõ chỉ nằm ở câu "Chưa lưu", không vào khay số`, { skip: !nhapLoi }, async () => withPage(async ({ page, world }) => {
+    const move = await gate(page, path);
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    const theirs = row.startsWith('trip') ? world.trips.find(trip => trip.id === 13) : world.legacy.find(item => item.id === 22).current;
+    Object.assign(theirs, { event_date: '2026-07-10', month: '2026-07-01' });
+    if (!row.startsWith('trip')) world.legacy.find(item => item.id === 22).month = '2026-07-01';
+    world.version += 1;
+    move.open();
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.match(await said(page), STALE_DATE);
+    // Gõ một giá để sổ vẽ lại thêm một lượt: câu của lõi (nếu còn) chỉ dời sang khay ở bản sổ kế.
+    await page.locator('td.editable[data-trip="12"][data-field="unit_price_vnd"]').focus();
+    await page.keyboard.type('43000000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForTimeout(400);
+    assert.deepEqual([await page.locator('[data-loi-nut]').count(), (await page.locator('body').innerText()).includes('2026-08-20')], [0, false], 'không khay, không ô đụng số, không ngày thô');
   }, setup));
   test(`${name}, sổ đã đổi mà không đọc lại được: câu bảo tải lại trang còn đó, không bị câu khác thay`, async () => withPage(async ({ page, world }) => {
     const move = await gate(page, path);
