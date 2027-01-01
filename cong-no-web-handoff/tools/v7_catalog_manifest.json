@@ -321,7 +321,7 @@
   "_change_legacy(bigint,bigint,text,bigint,text,text,boolean)": "7faf63b3b47eee53611ebb1e434a58fd",
   "_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint,jsonb)": "88ff2da4bb6e6d8bfcdf95da25f7a154",
   "_change_offset(bigint,bigint,bigint,text,bigint,date,text,boolean)": "401e68575ee03c20802a03d631ac49a1",
-  "_change_trip_fees(bigint,bigint,text,text,jsonb,bigint,bigint,text,bigint,jsonb)": "52b301ff5221ad0232b8f4ed5996072a",
+  "_change_trip_fees(bigint,bigint,text,text,jsonb,bigint,bigint,text,bigint,jsonb)": "9c82f1101cc3313f94197cac0289c98e",
   "_check_allocations(bigint)": "97afe306685af79aafd2fd154e0eba8d",
   "_check_cutover(bigint)": "5746459d0e5b849c60371b5e977b882e",
   "_check_cutover_customer(bigint,bigint)": "6a0dc7ff7eff4c970d03b7a8341f8071",

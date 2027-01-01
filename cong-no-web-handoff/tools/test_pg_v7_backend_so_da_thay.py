@@ -268,8 +268,9 @@ def _blank_and_shapes(pg: Pg) -> None:
 
 
 def _fee_lines(pg: Pg) -> None:
-    """Đỏ khi: đặt số so một khoản thay vì tổng của loại, sửa/xóa so tổng thay vì đúng khoản, khoản đã hủy đổi mã lỗi, hoặc lệnh
-    giá có saw hủy, gộp, đổi ghi chú các khoản phụ phí (kể cả khi chúng cộng lại bằng 0)."""
+    """Đỏ khi: đặt số so một khoản thay vì tổng của loại (từ chối sai hay nhận sai), sửa/xóa so tổng thay vì đúng khoản, khoản đã hủy
+    đổi mã lỗi, đổi loại của khoản mà vẫn nhận saw, hoặc lệnh giá có saw hủy, gộp, đổi ghi chú các khoản phụ phí (kể cả khi chúng
+    cộng lại bằng 0), không chia lại phiếu thu hay ghi Lịch sử mất phụ phí."""
     service = call(pg, "add_fee_type", "sawf-type", "FAKE SAW FEE", "service")["id"]
     discount = int(pg.value("SELECT id FROM sokhach.fee_type WHERE system_key='discount'"))
     c, (trip,) = _book(pg, "SAWF", "1000")
@@ -290,6 +291,26 @@ def _fee_lines(pg: Pg) -> None:
     call(pg, "set_trip_fee_type", c, version(pg, c), "sawf-set", target, service, 120, seen(80, cell="fee"))
     require([row["amount"] for row in _lines(pg, trip)] == ["120"], f"set total wrong: {_lines(pg, trip)}")
 
+    # Hai khoản cùng loại: ô đang hiện tổng 100, đặt số khác vào ô đó phải được nhận.
+    both, (pair,) = _book(pg, "SAWP", "1000")
+    for n, amount in enumerate((70, 30)):
+        call(pg, "add_trip_fees", both, version(pg, both), f"sawp-add-{n}", json.dumps([{"trip_id": pair}]), service, amount, None)
+    call(pg, "set_trip_fee_type", both, version(pg, both), "sawp-set", json.dumps({"trip_id": pair}), service, 500, seen(100, cell="fee"))
+    require([row["amount"] for row in _lines(pg, pair)] == ["500"], f"a cell showing two lines cannot be edited: {_lines(pg, pair)}")
+
+    # Đổi loại của khoản: saw chỉ mang số của khoản cũ, không nói gì về loại mới (đồng nghiệp có thể vừa ghi loại đó). Không nhận saw,
+    # nên lệnh vẫn so cả sổ và hai người cùng ghi một phí thì người sau bị hỏi.
+    wanted = call(pg, "add_fee_type", "sawf-wanted", "FAKE SAW WANTED", "service")["id"]
+    kind, (moved,) = _book(pg, "SAWK2", "1000")
+    at = json.dumps([{"trip_id": moved}])
+    call(pg, "add_trip_fees", kind, version(pg, kind), "sawk2-mine", at, service, 70, None)
+    mine = _lines(pg, moved)[0]["id"]
+    v = version(pg, kind)
+    call(pg, "add_trip_fees", kind, v, "sawk2-theirs", at, wanted, 70, None, seen(cell="fee"))
+    _refused(pg, kind, "replace_trip_fee", v, "sawk2-type-saw", mine, wanted, 70, None, seen(70, cell="fee"), error="INVALID_COMMAND")
+    _refused(pg, kind, "replace_trip_fee", v, "sawk2-type-old", mine, wanted, 70, None, error="VERSION_CONFLICT")
+    require(_price(pg, moved) == "1000/140", f"fixture type change: {_price(pg, moved)}")
+
     # Giá có saw giữ nguyên các khoản; hai khoản cộng lại bằng 0 cũng vậy.
     call(pg, "set_trip_fee_type", c, version(pg, c), "sawf-less", target, discount, -120, seen(cell="fee"))
     lines = _lines(pg, trip)
@@ -298,17 +319,32 @@ def _fee_lines(pg: Pg) -> None:
     require(_lines(pg, trip) == lines and _price(pg, trip) == "1500/0", f"price with saw touched fee lines: {_lines(pg, trip)}")
     assert_allocations(pg, c)
 
-    # Cùng tiền như gửi phụ phí hiện hành theo đường cũ: hai sổ giống nhau, một sổ dùng saw.
+    # Cùng tiền như gửi phụ phí hiện hành theo đường cũ: hai sổ giống nhau, một sổ dùng saw. Nợ 100 đầu kỳ; giá 1000 lên 3000, phí 100.
+    # Phiếu 600 nhỏ hơn nợ; phiếu 2500 lớn hơn nợ cũ, nên không chia lại thì phần dôi nằm ở trả trước, tổng nợ vẫn đúng
+    # mà tháng vẫn hiện còn nợ: phải đọc chính các dòng chia.
+    for paid, owed in ((600, 2600), (2500, 700)):
+        _price_money(pg, service, paid, owed)
+
+
+def _price_money(pg: Pg, service: int, paid: int, owed: int) -> None:
     results = []
-    for key, saw in (("SAWM", True), ("SAWN", False)):
+    for key, saw in ((f"SAWM{paid}", True), (f"SAWN{paid}", False)):
         book, (row,) = _book(pg, key, "1000")
         for n, amount in enumerate((70, 30)):
             call(pg, "add_trip_fees", book, version(pg, book), f"{key}-add-{n}", json.dumps([{"trip_id": row}]), service, amount, None)
-        call(pg, "record_receipt", book, version(pg, book), f"{key}-pay", "2026-02-02", "THU TIỀN", 600)
+        call(pg, "record_receipt", book, version(pg, book), f"{key}-pay", "2026-02-02", "THU TIỀN", paid)
         args = (row, 3000, None, seen(1000)) if saw else (row, 3000, 100)
         call(pg, "edit_trip_price", book, version(pg, book), f"{key}-price", *args)
         ledger = call(pg, "get_ledger", book)
         assert_allocations(pg, book)
+        history = json.loads(pg.value("""SELECT jsonb_build_array("before"->'price'->'unit_price_vnd',"before"->'price'->'other_fee_vnd',"""
+                                      """"after"->'price'->'unit_price_vnd',"after"->'price'->'other_fee_vnd') FROM sokhach.event """
+                                      f"WHERE customer_id={book} AND idempotency_key='{key}-price' AND kind='price_edit'"))
+        require(history == [1000, 100, 3000, 100], f"history of a price edit lost the fee: {history}")
+        require(int(ledger["total_outstanding_vnd"]) == owed, f"debt after a price edit: {ledger['total_outstanding_vnd']}, want {owed}")
+        split = json.loads(pg.value("SELECT jsonb_object_agg(kind,vnd) FROM (SELECT l.kind,sum(l.amount_vnd) AS vnd FROM sokhach.receipt_line l "
+                                    f"WHERE l.customer_id={book} AND l.superseded_by_event IS NULL GROUP BY l.kind) x"))
+        require(split == {"debt": paid}, f"receipt was not split again after a price edit: {split}, want all {paid} on the debt")
         results.append((ledger["total_outstanding_vnd"], ledger["months"], _price(pg, row),
                         [(line["type"], line["amount"], line["note"]) for line in _lines(pg, row)]))
     require(results[0] == results[1], f"price with saw computes different money: {results}")
