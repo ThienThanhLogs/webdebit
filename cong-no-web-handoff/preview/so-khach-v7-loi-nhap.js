@@ -125,7 +125,6 @@ const SoKhachV7LoiNhap = (() => {
 
     // ---- luật con trỏ (so-khach-v7-con-tro.js) ----
     const choO = o => ({ month: s.thang.get(o.row) ?? s.thangXem, row: o.row === DUNG ? null : o.row, col: o.col });
-    const cungCho = (cho, o) => cho.row === (o.row === DUNG ? null : o.row) && cho.col === o.col;
     const cacHang = () => s.order.map(row => {
       const h = s.hang.get(row);
       return { row, shown: h?.shown ?? true, empty: h?.empty ?? soTrongSo({ row, col: 'price' }) === null, work: h?.work ?? false, doubt: h?.doubt, loose: h?.loose,
@@ -200,16 +199,33 @@ const SoKhachV7LoiNhap = (() => {
       const counted = s.so.cells.get(`${c.addr.row}|counted`);
       if (counted !== null && counted !== undefined) c.saw = { ...c.saw, counted };
     }
-    // Trả lời xong thì về chỗ đang chép dở, với mốc cũ. Luật con trỏ nhớ chỗ gõ dở, mốc giấy nhớ chỗ đứng trước khi ghé: hai bên khác nhau thì dừng.
-    function veCho(given = false) {
-      const ve = s.ve;
+    // Câu hỏi đóng thì người dùng về đúng nơi đang đứng, như trang hôm nay. Ghé ô chờ từ ô khác thì về đúng ô đó (ve, kèm mốc lúc chọn nó). Bỏ dở một
+    // số rồi ghé thì theo luật con trỏ: Move.answered khi đã đồng ý, Move.places khi giữ lại. Không ghé: giữ lại hay Esc thì đứng tại ô; đồng ý một giá
+    // thì đi tiếp, ô lúc tới đã chờ theo Move.answered (chỗ đang gõ dở, chưa biết thì hàng dưới), chưa chờ thì như Enter. Từ hai chỗ trở lên là không
+    // chắc. tiep: đồng ý một giá, hay gõ số khác lúc đang ghé rồi Enter.
+    function traLoiXong(tiep, given = false) {
+      const ve = s.ve, o = s.active;
       s.ve = null;
-      if (!ve) return;
-      const cho = Move.places(s.tro).length ? Move.answered(s.tro, bang, given) : [];
-      Object.assign(s, ve);
-      if (s.active) xet();
-      if (s.active && (cho.length > 1 || (cho.length === 1 && !cungCho(cho[0], s.active)))) dung();
-      if (s.active) den(s.active, 'on'); else dung();
+      if (!o || (!ve && !tiep)) return;
+      if (ve) Object.assign(s, { moc: ve.moc, cho: ve.cho });
+      else if (s.tro.kind !== 'waiting') { sang('enter', given); moCauHoi(); return; }
+      const cho = ve?.active ? [choO(ve.active)] : tiep ? Move.answered(s.tro, bang, given) : Move.places(s.tro);
+      if (!cho.length) return;
+      if (cho.length > 1) { dung(); return; }
+      const toi = { row: cho[0].row ?? DUNG, col: cho[0].col };
+      const veDung = ve?.active && khoa(ve.active) === khoa(toi);
+      // Chuyến cần về đã xóa, hay chuyến ngay sau hàng gõ dở đã khác: không biết giấy tới đâu (mục 6).
+      const ke = ve?.go && ve.go !== DUNG ? ve.moc[ve.moc.indexOf(ve.go) + 1] : undefined;
+      const mat = toi.row !== DUNG && (veDung ? lac(toi.row, ve.thang) : !s.thang.has(toi.row));
+      if (mat || (ke !== undefined && !dungGiay(ve.go, ke))) { dung(); return; }
+      // Ô ở tháng khác đang không hiện: chưa xét được, bản sổ của tháng đó tới thì xét.
+      const hien = toi.row === DUNG || s.order.includes(toi.row);
+      if (hien && !(veDung ? !ve.tuMay || dungGiay(ve.tu, toi.row) : toi.row === o.row || dungGiay(o.row, toi.row))) { dung(); return; }
+      s.tuMay = veDung ? ve.tuMay : toi.row !== o.row;
+      s.tu = veDung ? ve.tu : o.row;
+      s.active = toi;
+      den(toi, 'on');
+      moCauHoi();
     }
 
     // ---- từ số thành ý định ----
@@ -278,7 +294,7 @@ const SoKhachV7LoiNhap = (() => {
       const given = Boolean(s.draft?.text.trim());
       if (!chot()) return;   // chữ sai: ô còn mở, không đi đâu
       // Đang ghé một số chờ: gõ số khác cũng là trả lời, và số chờ đã đi đường khác rồi thì vẫn về chỗ đang chép.
-      if (s.ve) { veCho(given); return; }
+      if (s.ve) { traLoiXong(true, given); return; }
       sang(how, given && nhanSo(s.active));
       moCauHoi();
     }
@@ -359,8 +375,8 @@ const SoKhachV7LoiNhap = (() => {
         if (!o) { s.active = null; s.ve = null; roi(); return; }
         // Xét sau khi số vừa gõ đã rời ô: chính nó có thể vừa thành số chờ. Còn số đang theo tay bấm (từ khay hay lượt dừng) thì bấm là chọn ô cho nó.
         if (!theo && choHoi(o)) {
-          // Quay lại một số chờ không phải chọn chỗ chép mới. Bỏ dở một số ở chỗ cũ thì không biết giấy tới đâu: trả lời xong thì dừng.
-          s.ve ??= { active: vuaGo ? null : s.active, moc: s.moc, tuMay: s.tuMay, tu: s.tu, cho: vuaGo ? [] : s.cho };
+          // Quay lại một số chờ không phải chọn chỗ chép mới. Bỏ dở một số ở chỗ cũ (go: hàng đó) thì trả lời xong theo luật con trỏ.
+          s.ve ??= { active: vuaGo ? null : s.active, go: vuaGo ? tu.row : null, thang: s.thang.get(s.active?.row), moc: s.moc, tuMay: s.tuMay, tu: s.tu, cho: vuaGo ? [] : s.cho };
           s.cho = null;
           chonO(o);   // mốc cũ nằm trong ve; mốc này cho việc làm ngay tại ô ghé
           moCauHoi();
@@ -387,10 +403,18 @@ const SoKhachV7LoiNhap = (() => {
         if (!c || typeof dongY !== 'boolean') return;
         if (dongY) Object.assign(c, { state: 'wait', dongY: true });
         else { boLenh(c); ketThuc(c, 'dropped', 'DECLINED'); }
-        veCho();
+        traLoiXong(dongY && c.addr.col === 'price');
+      },
+      // Delete, Backspace ở ô chờ: bỏ số đó, con trỏ ở yên.
+      drop() {
+        const c = !s.draft && !s.dialog && s.active && choHoi(s.active);
+        if (!c) return;
+        boLenh(c);
+        ketThuc(c, 'dropped', 'DECLINED');
+        s.ve = null;
       },
       esc() {
-        if (!s.draft && !s.loose && !s.dialog) { veCho(); return; }
+        if (!s.draft && !s.loose && !s.dialog) { if (s.ve || (s.active && choHoi(s.active))) traLoiXong(false); return; }
         if (s.draft?.khay) traKhay();
         s.draft = null;
         s.loose = '';

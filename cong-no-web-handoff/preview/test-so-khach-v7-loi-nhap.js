@@ -139,8 +139,8 @@ const CAI = {
   "gia-la-gui-luon": [["? hoi(goi(c)) : null;", "? null : null;"]],
   "hoi-chan-hang": [["s.outbox.find(x => x.state === 'wait' && !s.chan.has(x.saw.month))", "s.outbox.find(x => !s.chan.has(x.saw.month))"], ["if (!c) return null;\n      c.state = 'sent';", "if (c?.state !== 'wait') return null;\n      c.state = 'sent';"]],
   "saw-so-cho": [["if (cho) return { ...cho.saw };", ""]],
-  "quay-ve-dong-duoi": [["Object.assign(s, ve);", "s.active = { row: s.order[s.order.indexOf(s.active.row) + 1] ?? DUNG, col: s.active.col };\n      return;"]],
-  "moc-moi-khi-tra-loi": [["Object.assign(s, ve);", "Object.assign(s, ve, { moc: [...s.order] });"]],
+  "quay-ve-dong-duoi": [["if (ve) Object.assign(s, { moc: ve.moc, cho: ve.cho });", "if (ve) { s.active = { row: s.order[s.order.indexOf(o.row) + 1] ?? DUNG, col: o.col }; return; }"]],
+  "moc-moi-khi-tra-loi": [["Object.assign(s, { moc: ve.moc, cho: ve.cho });", "Object.assign(s, { moc: [...s.order], cho: ve.cho });"]],
   "hoi-che-so-moi": [["else if (co !== giaTri(c.saw))", "else if (false)"]],
   "cau-bao-con-mai": [["if (c.op !== 'add') goCau(c);", ""]],
   // Chín lỗi của luật dừng theo phạm vi (NHAP-LIEU-01 (12)).
@@ -659,7 +659,7 @@ test("đang lọc Cần xử lý: Enter ở cột giá bỏ qua chuyến đã c�
   assert.equal(c.s.active, null);
 });
 
-test("trả lời số chờ: chỗ gõ dở và chỗ đứng trước khi ghé là một thì về đó; khác nhau thì dừng", () => {
+test("trả lời số chờ: ghé từ đâu thì về đó, dù chỗ gõ dở ở hàng khác", () => {
   const dau = () => trang({ hoi: (y) => (y.value === "9" ? "PRICE_ODD" : null) });
   const go = (loi, so) => { loi.on.input(so); loi.on.enter(); };
   const a = dau();
@@ -675,7 +675,7 @@ test("trả lời số chờ: chỗ gõ dở và chỗ đứng trước khi ghé
   b.on.click(O("trip:4"));
   b.on.click(O("trip:1"));
   b.on.answer(true);
-  assert.equal(b.s.active, null);
+  assert.deepEqual(b.s.active, O("trip:4"));
 });
 
 test("xét lại số chờ sau saved, same, conflict; không sau trả lời không lộ số nào (ba chuỗi oracle từng đỏ khi chạy 100.000)", () => {
@@ -789,12 +789,37 @@ test("mục 7: trả lời xong về chỗ cũ với mốc cũ; chỗ đó khôn
   assert.equal(dung.s.active, null, "hàng trên chuyến 2 không còn là chuyến 1");
 });
 
-test("mục 7: rời ô vừa gõ bằng cách bấm vào ô đang chờ thì trả lời xong con trỏ dừng, không đoán hàng kế", () => {
-  const loi = cho45();
-  for (const x of "50") loi.on.digit(x);
-  loi.on.click(O("trip:1"));
-  loi.on.answer(true);
-  assert.equal(loi.s.active, null);
+test("mục 7: rời ô vừa gõ bằng cách bấm vào ô đang chờ thì trả lời xong tới ô sau số vừa gõ; vừa có chuyến chen vào đó thì dừng", () => {
+  const goDo = () => { const loi = cho45(); for (const x of "50") loi.on.digit(x); loi.on.click(O("trip:1")); return loi; };
+  const yen = goDo();
+  yen.on.answer(true);
+  assert.deepEqual(yen.s.active, O("trip:3"));
+  const chen = goDo();
+  chen.on.snapshot(6, new Map([["trip:1|price", "1000"]]), ["trip:1", "trip:2", "trip:9", "trip:3", "trip:4"]);
+  chen.on.answer(true);
+  assert.equal(chen.s.active, null);
+});
+
+test("mục 7: đồng ý ở ô lúc tới đã chờ thì đi tiếp như trang hôm nay; giữ lại, Delete, Esc thì đứng tại ô", () => {
+  const len = () => { const loi = cho45(); loi.on.up(); assert.deepEqual(loi.s.active, O("trip:1")); return loi; };
+  const dongY = len();
+  dongY.on.answer(true);
+  assert.deepEqual(dongY.s.active, O("trip:2"));
+  for (const [phim, bam, conCho] of [["giữ lại", (l) => l.on.answer(false), false], ["Delete", (l) => l.on.drop(), false], ["Esc", (l) => l.on.esc(), true]]) {
+    const loi = len();
+    bam(loi);
+    assert.deepEqual([loi.s.active, loi.shown(O("trip:1")), loi.pump()], [O("trip:1"), conCho ? "45" : "1000", null], phim);
+  }
+});
+
+test("mục 7: chỗ để về đã bị xóa hay sang tháng khác thì dừng", () => {
+  for (const [ten2, thang] of [["xóa", thangCua(["trip:1", "trip:3", "trip:4"])], ["sang tháng", new Map([...thangCua(BON), ["trip:2", "2027-02"]])]]) {
+    const loi = cho45();
+    loi.on.click(O("trip:1"));
+    loi.on.snapshot(6, new Map([["trip:1|price", "1000"]]), ["trip:1", "trip:3", "trip:4"], thang);
+    loi.on.answer(true);
+    assert.equal(loi.s.active, null, ten2);
+  }
 });
 
 test("mục 7: người khác đổi đúng ô thì thôi chờ và giữ số tại ô, xóa chuyến thì số về khay; sổ đã có đúng số đó thì thôi chờ im", () => {

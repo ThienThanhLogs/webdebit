@@ -150,7 +150,8 @@
     if (said) {
       el.classList.add('loi-chua-luu');
       const mine = said.value === null ? 'xóa' : format(o.col, said.value);
-      el.innerHTML = `<span class="loi-cua-toi">${escape(mine)}</span><small class="loi-chu">chưa lưu${said.doc ? ` · sổ đang có ${escape(format(o.col, now) || 'trống')}` : ''}</small>`
+      // Số chưa lưu luôn đứng cạnh số của sổ, dù bị từ chối vì lý do gì: người đọc không được tưởng số của mình đã vào sổ.
+      el.innerHTML = `<span class="loi-cua-toi">${escape(mine)}</span><small class="loi-chu">chưa lưu${said.doc || said.value !== now ? ` · sổ đang có ${escape(format(o.col, now) || 'trống')}` : ''}</small>`
         + (said.doc ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
       return;
     }
@@ -299,6 +300,9 @@
   function go() {
     const o = s.active;
     if (o?.row === DUNG && o.col !== 'price') { shut(); if (root.contains(document.activeElement)) document.activeElement.blur(); return; }
+    // Chỗ về nằm ở tháng khác (trả lời một số chờ của tháng này xong): sang tháng đó như trang hôm nay.
+    const month = o && o.row !== DUNG ? s.thang.get(o.row) : null;
+    if (month && month !== shownMonth()) ctx.goMonth(month);
     const el = (o && cellAt(o)) ?? cellAt(STOP);
     if (!el) return;
     if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
@@ -388,19 +392,20 @@
       ask(o); asked?.focusYes();
     } else if (key === 'Escape') {
       if (asked || o.row === DUNG) swallow(event);
-      const at = s.active && khoa(s.active);
+      const at = s.active && khoa(s.active), dangHoi = Boolean(asked);
       shut();
       if (o.row === DUNG) {
         on.esc();
         for (const x of s.notices.filter(y => y.kind === 'chua-vao-o')) on.dismiss(x.id);
         if (!s.active) on.click(STOP);
-      } else on.esc();
+      } else if (dangHoi || !waiting || s.draft || s.loose) on.esc();   // câu hỏi đã đóng thì Esc nữa không đưa đi đâu
       after();
       if (s.active && khoa(s.active) !== at) go();
     } else if (key === 'Delete' || key === 'Backspace') {
       if (waiting) {
         swallow(event);
-        if (waiting.value === null && o.col !== 'price') ask(o); else answer(false);
+        // Phí chờ xóa: bấm thêm một phím xóa chưa phải là trả lời, chỉ hỏi. Số chưa ghi thì bỏ, con trỏ ở yên.
+        if (waiting.value === null && o.col !== 'price') ask(o); else { shut(); on.drop(); after(); }
       } else if (key === 'Backspace' && s.loose) { swallow(event); on.input(s.loose.slice(0, -1)); after(); }
     } else if (key === 'Tab' && o.row === DUNG) {   // đi khỏi ô dừng thì số gõ tiếp mất hay vào một nút
       swallow(event);
