@@ -1,0 +1,537 @@
+// Lớp gửi lệnh của lõi nhập liệu (so-khach-v7-loi-gui.js) với lõi thật, api thật và một máy chủ giả xét "số đã thấy" như giao thức mục 4 và
+// migration 2027-01-01-v7-so-da-thay. Dữ liệu bịa. Mỗi ca chính chạy hai lượt: mã thật phải đạt, bản chép đã gỡ lớp bảo vệ phải đỏ.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const coreLib = require('./so-khach-v7-loi-nhap.js');
+const model = require('./so-khach-v7-model.js');
+
+const REAL = { api: require('./so-khach-v7-api.js'), gui: require('./so-khach-v7-loi-gui.js') };
+const SOURCE = Object.fromEntries(Object.keys(REAL).map(name => [name,
+  fs.readFileSync(path.join(__dirname, `so-khach-v7-${name === 'gui' ? 'loi-gui' : name}.js`), 'utf8').replace(/\r\n/g, '\n')]));
+// Bản chép trong bộ nhớ đã gỡ một lớp bảo vệ. Chỗ cần gỡ đổi đi thì test đỏ chứ không lẳng lặng bỏ qua.
+function broken(name, find, replace) {
+  assert.equal(SOURCE[name].split(find).length, 2, `không còn đúng một chỗ: ${find}`);
+  const mod = { exports: {} };
+  new Function('module', 'require', SOURCE[name].replace(find, () => replace))(mod, require);
+  return { ...REAL, [name]: mod.exports };
+}
+
+const rest = () => new Promise(resolve => { setTimeout(resolve, 15); });   // máy chủ giả trả lời bằng microtask: một nhịp là đủ
+const reply = (status, body) => ({ ok: status === 200, status, json: async () => body });
+const MONEY = /^(0|[1-9][0-9]*)$/, SIGNED = /^(0|-?[1-9][0-9]*)$/, DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const FIELDS = {
+  '/api/v7/trips/price': ['trip_id', 'unit_price_vnd', 'other_fee_vnd', 'saw'],
+  '/api/v7/trips/info': ['trip_id', 'field', 'value', 'saw'],
+  '/api/v7/trips/domestic': ['trip_id', 'domestic_vnd', 'saw'],
+  '/api/v7/legacy/edit': ['legacy_row_id', 'field', 'value', 'saw'],
+  '/api/v7/trips/fees/set': ['target', 'fee_type_id', 'amount_vnd', 'saw'],
+  '/api/v7/trips/fees/add': ['targets', 'fee_type_id', 'amount_vnd', 'note', 'saw'],
+  '/api/v7/trips/fees/replace': ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note', 'saw'],
+  '/api/v7/trips/fees/void': ['fee_line_id', 'saw'],
+  '/api/v7/rows/delete': ['rows'],
+  '/api/v7/receipts': ['date', 'method', 'amount_vnd', 'reference'],
+};
+class Refusal extends Error {
+  constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
+}
+const need = (ok, code = 'INVALID_COMMAND', status = 422) => { if (!ok) throw new Refusal(code, status); };
+const sum = lines => (lines.length ? String(lines.reduce((total, line) => total + BigInt(line.amount_vnd), 0n)) : null);
+const shownAmount = row => String(BigInt(row.current.counted_vnd) + BigInt(row.vat_vnd));
+
+function fakeServer() {
+  const trip = (id, month = '2027-01') => ({ id, month: `${month}-01`, event_date: `${month}-05`, unit_price_vnd: null, other_fee_vnd: null,
+    domestic_vnd: null, carrier: 'cũ', fee_lines: [], status: 'confirmed' });
+  const old = { id: 5, kind: 'trip', month: '2027-01-01', vat_vnd: '80', domestic_vnd: null, fee_lines: [],
+    current: { month: '2027-01-01', event_date: '2027-01-03', unit_price_vnd: '1000', counted_vnd: '1000', deleted: false } };
+  const S = { version: 1, lineId: 100, locked: new Set(), deny: null, lose: null, held: null, active: 0, peak: 0, log: [], posts: [], writes: [], keys: new Map(),
+    trips: [trip(11), trip(12), trip(13), trip(14), trip(21, '2027-02')], legacy: [old] };
+  S.trip = id => S.trips.find(row => row.id === id);
+  S.line = (row, type, amount, note = null) => { row.fee_lines.push({ id: S.lineId += 1, fee_type_id: type, amount_vnd: amount, note }); return S.lineId; };
+  S.move = (id, month) => { S.trip(id).month = `${month}-01`; S.version += 1; };
+  S.remove = id => { S.trips = S.trips.filter(row => row.id !== id); S.version += 1; };
+  S.hold = () => { S.held = []; };
+  S.free = () => { const waiting = S.held ?? []; S.held = null; for (const go of waiting) go(); };
+  S.ledger = () => structuredClone({ status: 'active', customer_id: 7, version: S.version, months: [], receipts: [], trips: S.trips, legacy_rows: S.legacy, total_outstanding_vnd: '0' });
+
+  const recount = row => {
+    const cur = row.current;
+    cur.counted_vnd = cur.unit_price_vnd === null ? '0' : String(BigInt(cur.unit_price_vnd) + BigInt(sum(row.fee_lines) ?? 0));
+    row.vat_vnd = String(BigInt(cur.counted_vnd) * 8n / 100n);
+  };
+  const resync = (row, legacy) => { if (legacy) recount(row); else row.other_fee_vnd = sum(row.fee_lines); };
+  // Dòng rồi tháng rồi khóa tháng, đúng thứ tự của SQL.
+  function find(kind, id, saw) {
+    const row = kind === 'trip' ? S.trip(id) : S.legacy.find(item => item.id === id && !item.current.deleted);
+    need(row, kind === 'trip' ? 'TRIP_NOT_FOUND' : 'LEGACY_NOT_FOUND');
+    const month = (kind === 'trip' ? row.month : row.current.month).slice(0, 7);
+    if (saw) need(saw.month === month, 'ROW_MOVED', 409);
+    need(!S.locked.has(month), 'MONTH_LOCKED', 409);
+    return row;
+  }
+  // saw: đúng hình rồi đúng số. legacy: dòng sổ gốc của ô đơn giá hay phụ phí, phải gửi counted.
+  function check(saw, cell, current, legacy = null) {
+    const field = cell === 'date' ? 'text' : 'vnd', empty = cell === 'fee' ? 'missing' : 'null';
+    need(saw && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(saw.month) && (saw.state === 'value' || saw.state === empty));
+    const keys = ['month', 'state', ...saw.state === 'value' ? [field] : [], ...legacy ? ['counted'] : []].sort();
+    assert.deepEqual(Object.keys(saw).sort(), keys.filter(() => true), 'saw thừa hay thiếu trường');
+    if (saw.state === 'value') need((cell === 'date' ? DATE : cell === 'fee' ? SIGNED : MONEY).test(saw[field]));
+    need((saw.state === 'value' ? saw[field] : null) === current && (!legacy || saw.counted === shownAmount(legacy)), 'CELL_CHANGED', 409);
+  }
+  function apply(url, body) {
+    const { saw } = body, asTarget = target => (target.trip_id != null ? ['trip', target.trip_id] : ['legacy', target.legacy_row_id]);
+    const wrote = (cell, value, extra = {}) => { S.version += 1; S.writes.push({ cell, value, key: body.idempotency_key }); return { version: S.version, ...extra }; };
+    if (url === '/api/v7/trips/price') {
+      need(Object.hasOwn(body, 'unit_price_vnd') && (body.unit_price_vnd === null || MONEY.test(body.unit_price_vnd)), 'INVALID_VND');
+      need(saw ? !Object.hasOwn(body, 'other_fee_vnd') : Object.hasOwn(body, 'other_fee_vnd'));
+      const row = find('trip', body.trip_id, saw);
+      if (saw) check(saw, 'price', row.unit_price_vnd);
+      need(row.unit_price_vnd !== body.unit_price_vnd, 'NO_CHANGE', 409);
+      row.unit_price_vnd = body.unit_price_vnd;
+      return wrote(`trip:${row.id}|price`, body.unit_price_vnd);
+    }
+    if (url === '/api/v7/trips/info') {
+      const row = find('trip', body.trip_id, saw);
+      need(typeof body.value === 'string');
+      if (body.field === 'event_date') need(DATE.test(body.value), 'INVALID_DATE');
+      if (saw) check(saw, 'date', row.event_date);
+      row[body.field] = body.value;
+      return wrote(`trip:${row.id}|${body.field}`, body.value);
+    }
+    if (url === '/api/v7/trips/domestic') {
+      need(body.domestic_vnd === null || (MONEY.test(body.domestic_vnd) && body.domestic_vnd !== '0'), 'INVALID_VND');
+      const row = find('trip', body.trip_id, saw);
+      check(saw, 'price', row.domestic_vnd);
+      row.domestic_vnd = body.domestic_vnd;
+      return wrote(`trip:${row.id}|domestic`, body.domestic_vnd);
+    }
+    if (url === '/api/v7/legacy/edit') {
+      const row = find('legacy', body.legacy_row_id, saw), { field, value } = body;
+      need(typeof value === 'string' && ['unit_price_vnd', 'event_date', 'domestic_vnd'].includes(field));
+      if (field === 'event_date') need(DATE.test(value), 'INVALID_DATE');
+      const holder = field === 'domestic_vnd' ? row : row.current, next = value === '' ? null : value;
+      check(saw, field === 'event_date' ? 'date' : 'price', holder[field], field === 'unit_price_vnd' ? row : null);
+      holder[field] = next;
+      if (field === 'unit_price_vnd') recount(row);
+      return wrote(`legacy:${row.id}|${field}`, next);
+    }
+    if (url === '/api/v7/rows/delete') {
+      for (const item of body.rows) S.trips = S.trips.filter(row => row.id !== item.id);
+      return wrote('rows', body.rows.length);
+    }
+    if (url === '/api/v7/receipts') return wrote('receipt', body.amount_vnd);
+    const line = body.fee_line_id != null ? [...S.trips, ...S.legacy].flatMap(row => row.fee_lines.map(item => ({ row, item }))).find(x => x.item.id === body.fee_line_id) : null;
+    if (body.fee_line_id != null) need(line, 'FEE_LINE_NOT_FOUND', 409);
+    if (url === '/api/v7/trips/fees/add') need(body.targets.length === 1);
+    const target = line ? (line.row.current ? { legacy_row_id: line.row.id } : { trip_id: line.row.id }) : url === '/api/v7/trips/fees/add' ? body.targets[0] : body.target;
+    const [kind, id] = asTarget(target), row = find(kind, id, saw), legacy = kind === 'legacy' ? row : null;
+    const type = body.fee_type_id ?? line.item.fee_type_id, cell = `${kind}:${id}|fee:${type}`;
+    if (url !== '/api/v7/trips/fees/void') {
+      const nullable = url === '/api/v7/trips/fees/set';
+      need(body.amount_vnd === null ? nullable : SIGNED.test(body.amount_vnd) && body.amount_vnd !== '0', 'FEE_AMOUNT_INVALID');
+    }
+    const ofType = row.fee_lines.filter(item => item.fee_type_id === type);
+    if (saw) check(saw, 'fee', line ? line.item.amount_vnd : sum(ofType), legacy);
+    if (url === '/api/v7/trips/fees/set') row.fee_lines = row.fee_lines.filter(item => item.fee_type_id !== type);
+    if (line) row.fee_lines = row.fee_lines.filter(item => item !== line.item);
+    if (url !== '/api/v7/trips/fees/void' && body.amount_vnd !== null) S.line(row, type, body.amount_vnd, body.note ?? null);
+    resync(row, legacy);
+    return wrote(cell, body.amount_vnd ?? null, { targets: [structuredClone({ fee_lines: row.fee_lines })] });
+  }
+  function run(url, body) {
+    const denied = S.deny && body.idempotency_key.startsWith(S.deny.who);
+    if (denied) return reply(S.deny.status, { error: S.deny.status === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN', message: 'Không có quyền.' });
+    const { expected_version: expected, ...intent } = body, hash = JSON.stringify([url, intent]);
+    try {
+      assert.ok(FIELDS[url], `đường lạ: ${url}`);
+      assert.deepEqual(Object.keys(body).filter(name => !['customer_id', 'expected_version', 'idempotency_key', ...FIELDS[url]].includes(name)), [], 'thân lệnh thừa trường');
+      need(body.customer_id === 7 && Number.isInteger(expected) && typeof body.idempotency_key === 'string' && body.idempotency_key.length <= 128);
+      const known = S.keys.get(body.idempotency_key);
+      if (known) { need(known.hash === hash, 'IDEMPOTENCY_CONFLICT', 409); return reply(200, known.result); }
+      need(body.saw ? expected <= S.version : expected === S.version, 'STALE_LEDGER', 409);
+      const result = apply(url, body);
+      S.keys.set(body.idempotency_key, { hash, result });
+      return reply(200, result);
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return reply(error.status, { error: error.code, message: `Máy chủ từ chối: ${error.code}` });
+    }
+  }
+  S.fetch = async (url, options) => {
+    if (options?.method !== 'POST') { S.log.push(url.includes('book=1') ? 'GET book' : 'GET'); return reply(200, S.ledger()); }
+    const body = JSON.parse(options.body);
+    S.log.push(`POST ${url}`);
+    S.posts.push({ url, body, raw: options.body });
+    S.active += 1;
+    S.peak = Math.max(S.peak, S.active);
+    try {
+      if (S.held) await new Promise(resolve => { S.held.push(resolve); });
+      if (S.lose === 'before') { S.lose = null; throw Error('mất mạng'); }
+      const answer = run(url, body);
+      if (S.lose === 'after') { S.lose = null; throw Error('mất mạng'); }
+      return answer;
+    } finally { S.active -= 1; }
+  };
+  return S;
+}
+
+// Bản sổ → thứ lõi thấy. Thành tiền của dòng sổ gốc gồm VAT, như ô trên màn.
+function view(data) {
+  const cells = new Map(), put = (row, col, value) => { if (value !== null && value !== undefined) cells.set(`${row}|${col}`, String(value)); };
+  const fees = (row, lines) => {
+    const types = new Set(lines.map(line => line.fee_type_id));
+    for (const type of types) put(row, `fee:${type}`, sum(lines.filter(line => line.fee_type_id === type)));
+    for (const line of lines) put(row, `line:${line.id}`, line.amount_vnd);
+  };
+  for (const trip of data.trips) {
+    const row = `trip:${trip.id}`;
+    put(row, 'price', trip.unit_price_vnd); put(row, 'date', trip.event_date); put(row, 'fee:domestic', trip.domestic_vnd); fees(row, trip.fee_lines);
+  }
+  for (const old of data.legacy_rows) {
+    const row = `legacy:${old.id}`;
+    put(row, 'price', old.current.unit_price_vnd); put(row, 'date', old.current.event_date); put(row, 'fee:domestic', old.domestic_vnd);
+    put(row, 'counted', model.legacyShown(old.current.counted_vnd, old)); fees(row, old.fee_lines);
+  }
+  const order = [...data.trips.map(row => `trip:${row.id}`), ...data.legacy_rows.map(row => `legacy:${row.id}`)];
+  const thang = new Map([...data.trips.map(row => [`trip:${row.id}`, row.month.slice(0, 7)]), ...data.legacy_rows.map(row => [`legacy:${row.id}`, row.current.month.slice(0, 7)])]);
+  return { version: data.version, cells, order, thang };
+}
+
+async function open(server, libs = REAL, session = 'a') {
+  const notices = [];
+  let core = null, keys = 0;
+  const feed = data => { if (!core) return; const next = view(data); core.on.snapshot(next.version, next.cells, next.order, next.thang); };
+  const api = libs.api.create({ customerId: 7, fetcher: server.fetch, onSnapshot: feed, onPatched: feed, onNotice: text => notices.push(text),
+    key: () => `${session}-cu-${keys += 1}`, pause: async () => {} });
+  await api.read();
+  core = coreLib.tao({ ...view(api.snapshot()), session, policy: { arrows: 'commit', secondMove: 'hold' }, hoi: () => null });
+  const gui = libs.gui.tao({ core, api });
+  const type = (row, col, text) => {
+    core.on.click({ row, col });
+    if (col !== 'date' && /^\d+$/.test(text)) for (const digit of text) core.on.digit(digit); else core.on.input(text);
+    core.on.enter();
+    gui.day();
+  };
+  return { api, core, gui, notices, type,
+    add: (row, fee, value) => { core.on.add(row, fee, value); gui.day(); },
+    conflicts: () => core.s.notices.filter(x => x.kind === 'xung-dot').map(x => [x.addr.row, x.value]),
+    tray: () => core.s.notices.filter(x => x.kind === 'chua-vao-o').map(x => x.value),
+    sent: () => server.posts.filter(post => post.body.idempotency_key.startsWith(`${session}:`)),
+  };
+}
+const ids = posts => posts.map(post => post.body.trip_id);
+
+/** Một ca: mã thật đạt; mỗi bản đã gỡ lớp bảo vệ phải đỏ vì một khẳng định, không phải vì lỗi chạy. */
+function both(name, run, ...removed) {
+  test(name, () => run(REAL));
+  for (const [how, libs] of removed) test(`${name} — đỏ khi ${how}`, () => assert.rejects(run(libs()), { name: 'AssertionError' }));
+}
+
+both('1. hai giá gõ nhanh: mỗi lúc một lệnh, đúng ô, đúng số đã thấy, đọc lại một lần', async libs => {
+  const server = fakeServer(), p = await open(server, libs);
+  server.hold();
+  p.type('trip:11', 'price', '1500000');
+  p.type('trip:12', 'price', '1600000');
+  await rest();
+  assert.equal(server.posts.length, 1);
+  server.free();
+  await rest();
+  const saw = { state: 'null', month: '2027-01' };
+  assert.deepEqual(server.posts.map(post => [post.url, post.body.trip_id, post.body.unit_price_vnd, post.body.saw]),
+    [['/api/v7/trips/price', 11, '1500000', saw], ['/api/v7/trips/price', 12, '1600000', saw]]);
+  assert.deepEqual([server.peak, server.writes.length, server.log.filter(x => x === 'GET book').length], [1, 2, 1]);
+  assert.deepEqual([p.gui.dangGui, p.api.snapshot().trips[0].unit_price_vnd, p.notices.at(-1)], [false, '1500000', 'Đã lưu.']);
+},
+['bỏ saw khỏi thân lệnh', () => broken('gui', '...fields, saw } });', '...fields } });')],
+['đọc lại sổ sau từng lệnh', () => broken('gui', 'stale = wrote = true;', 'wrote = true; await channel.read();')]);
+
+both('2. mất trả lời trước hay sau khi máy chủ ghi: Thử lại gửi đúng thân và khóa, ghi một lần, không gì đi xen', async libs => {
+  for (const [lose, press] of [['before', p => p.gui.thuLai()], ['after', p => p.api.retry()]]) {
+    const server = fakeServer(), p = await open(server, libs);
+    server.lose = lose;
+    p.type('trip:11', 'price', '1500000');
+    p.type('trip:12', 'price', '1600000');
+    await rest();
+    // Ô đường cũ gõ lúc này xếp sau lệnh chưa rõ, cùng dòng 11.
+    p.api.quick('tripInfo', { trip_id: 11, field: 'carrier', value: 'A' }, { label: 'ô hãng tàu' });
+    p.gui.day();
+    await rest();
+    assert.deepEqual([server.posts.length, p.gui.dangGui, p.api.hasPending(), p.notices.at(-1)], [1, true, true, libs.api.unknown], lose);
+    press(p);
+    await rest();
+    assert.equal(server.posts[1].raw, server.posts[0].raw, lose);
+    assert.deepEqual(server.writes.map(write => write.cell), ['trip:11|price', 'trip:12|price', 'trip:11|carrier'], lose);
+    assert.deepEqual([server.posts.length, server.peak, p.gui.dangGui, p.api.hasPending(), p.conflicts()], [4, 1, false, false, []], lose);
+  }
+},
+['Thử lại đổi khóa', () => broken('api', 'const sent = pending ??=', "if (pending) pending.body.idempotency_key += 'x';\n        const sent = pending ??=")],
+['lệnh chưa rõ không được giữ lại', () => broken('api', 'onNotice(lost); } else pending = null;', 'onNotice(lost); }\n        pending = null;')],
+['lượt gửi lại là một lượt mới', () => broken('api', 'Object.assign(pending?.run ?? { to: null }, ', 'Object.assign({ to: null }, ')]);
+
+both('3a. ô đồng nghiệp đã đổi: giữ số đã gõ, ô khác lưu tiếp, số của họ về giữa hai lệnh, chỉ "ghi số của tôi" mới gửi lại', async libs => {
+  const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b');
+  b.type('trip:12', 'price', '2000000');
+  await rest();
+  server.log.length = 0;
+  for (const [row, value] of [['trip:11', '1500000'], ['trip:12', '1600000'], ['trip:13', '1700000']]) a.type(row, 'price', value);
+  await rest();
+  assert.deepEqual(ids(a.sent()), [11, 12, 13]);
+  assert.deepEqual([11, 12, 13].map(id => server.trip(id).unit_price_vnd), ['1500000', '2000000', '1700000']);
+  const posts = server.log.flatMap((line, at) => (line.startsWith('POST') ? [at] : []));
+  const read = server.log.indexOf('GET book');
+  assert.ok(posts[1] < read && read < posts[2], `phải đọc lại giữa lệnh 2 và 3: ${server.log.join(', ')}`);
+  assert.deepEqual([a.conflicts(), a.core.shown({ row: 'trip:12', col: 'price' })], [[['trip:12', '1600000']], '2000000']);
+  a.gui.day();
+  await rest();
+  assert.equal(a.sent().length, 3, 'không tự gửi lại');
+  a.core.on.mine(a.core.s.notices.find(x => x.kind === 'xung-dot').id);
+  a.gui.day();
+  await rest();
+  const [first, again] = [a.sent()[1].body, a.sent()[3].body];
+  assert.notEqual(again.idempotency_key, first.idempotency_key);
+  assert.deepEqual(again.saw, { state: 'value', vnd: '2000000', month: '2027-01' });
+  assert.deepEqual([server.trip(12).unit_price_vnd, a.conflicts()], ['1600000', []]);
+},
+['không đọc lại sau khi bị từ chối', () => broken('gui', 'await read(channel);   // số của người kia', '// số của người kia')]);
+
+test('3b. chuyến vừa bị chuyển tháng hay xóa: số về khay, lệnh sau của chuyến đó không đi, chuyến khác lưu', async () => {
+  for (const change of [server => server.move(12, '2027-02'), server => server.remove(12)]) {
+    const server = fakeServer(), a = await open(server), b = await open(server, REAL, 'b');
+    b.type('trip:14', 'price', '9000000');
+    await rest();
+    change(server);
+    a.type('trip:12', 'price', '1600000');
+    a.add('trip:12', 4, '50000');
+    a.type('trip:13', 'price', '1700000');
+    await rest();
+    assert.deepEqual(ids(a.sent()), [12, 13]);
+    assert.deepEqual([a.tray(), server.trip(13).unit_price_vnd], [['1600000', '50000'], '1700000']);
+  }
+});
+
+test('3c. tháng khóa: chỉ tháng đó dừng, không gửi gì của tháng đó tới khi bấm Gửi tiếp, gửi tiếp vẫn so số đã thấy', async () => {
+  const server = fakeServer(), a = await open(server), b = await open(server, REAL, 'b');
+  server.locked.add('2027-01');
+  a.type('trip:11', 'price', '1500000');
+  a.type('trip:21', 'price', '2100000');
+  a.type('trip:12', 'price', '1600000');
+  await rest();
+  assert.deepEqual([ids(a.sent()), server.trip(21).unit_price_vnd, a.gui.chuaGui], [[11, 21], '2100000', true]);
+  server.locked.clear();
+  b.type('trip:12', 'price', '9000000');
+  await rest();
+  a.gui.day();
+  await rest();
+  assert.equal(a.sent().length, 2);
+  a.core.on.resume('2027-01');
+  a.gui.day();
+  await rest();
+  assert.deepEqual([ids(a.sent()), server.trip(11).unit_price_vnd, server.trip(12).unit_price_vnd, a.conflicts()],
+    [[11, 21, 11, 12], '1500000', '9000000', [['trip:12', '1600000']]]);
+});
+
+both('3d. hết phiên hay mất quyền: cả sổ dừng, không số nào mất, có quyền lại thì bấm mới gửi', async libs => {
+  for (const status of [401, 403]) {
+    const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b');
+    server.deny = { who: 'a:', status };
+    a.type('trip:11', 'price', '1500000');
+    a.type('trip:12', 'price', '1600000');
+    await rest();
+    server.deny = null;
+    b.type('trip:12', 'price', '9000000');
+    await rest();
+    a.gui.day();
+    await rest();
+    assert.equal(a.sent().length, 1, `${status}: chưa bấm thì chưa gửi`);
+    a.core.on.resume();
+    a.gui.day();
+    await rest();
+    assert.deepEqual([server.trip(11).unit_price_vnd, server.trip(12).unit_price_vnd, a.conflicts()], ['1500000', '9000000', [['trip:12', '1600000']]], String(status));
+  }
+},
+['401 và 403 bị coi như mọi lỗi khác', () => broken('gui', "response.status === 401 || response.status === 403 ? 'FORBIDDEN' : ", '')]);
+
+both('4. cùng một ô gõ hai lần liền: lệnh sau thấy số của lệnh trước, cả hai lưu đúng thứ tự', async libs => {
+  const server = fakeServer(), p = await open(server, libs);
+  server.hold();
+  p.type('trip:11', 'price', '1500000');
+  await rest();
+  p.type('trip:11', 'price', '1700000');
+  await rest();
+  assert.equal(server.posts.length, 1);
+  server.free();
+  await rest();
+  assert.deepEqual(server.posts[1].body.saw, { state: 'value', vnd: '1500000', month: '2027-01' });
+  assert.deepEqual([server.writes.map(write => write.value), server.trip(11).unit_price_vnd], [['1500000', '1700000'], '1700000']);
+},
+['khóa lệnh theo ô thay vì theo số gõ', () => broken('gui', 'idempotency_key: y.id,', 'idempotency_key: y.cell.col,')]);
+
+both('5. dòng sổ gốc, giá rồi phí cùng dòng: lệnh sau mang Thành tiền mới, gồm VAT', async libs => {
+  const server = fakeServer(), p = await open(server, libs);
+  p.type('legacy:5', 'price', '2000');
+  p.type('legacy:5', 'fee:4', '500');
+  await rest();
+  assert.deepEqual(server.posts.map(post => post.body.saw), [
+    { state: 'value', vnd: '1000', counted: '1080', month: '2027-01' }, { state: 'missing', counted: '2160', month: '2027-01' }]);
+  assert.deepEqual([server.writes.length, server.legacy[0].current.counted_vnd, p.conflicts()], [2, '2500', []]);
+},
+['không đọc lại trước lệnh kế', () => broken('gui', "kind === 'legacy' && col", "kind === 'none' && col")]);
+
+const OTHERS = {
+  'dán giá': { urls: ['/api/v7/trips/price', '/api/v7/trips/price'], cells: ['trip:13|price', 'trip:14|price'],
+    run: p => p.api.submitSeries('price', [13, 14].map(trip_id => ({ trip_id, unit_price_vnd: '3000000', other_fee_vnd: null }))) },
+  'xóa dòng': { urls: ['/api/v7/rows/delete'], cells: ['rows'],
+    run: p => p.api.quick('rowsDelete', { rows: [{ kind: 'trip', id: 14 }] }, { patch: data => model.patchLedger(data, 'rowsDelete', { rows: [{ kind: 'trip', id: 14 }] }) }) },
+  'phiếu thu': { urls: ['/api/v7/receipts'], cells: ['receipt'],
+    run: p => p.api.submit('receipt', { date: '2027-01-01', method: 'CK', amount_vnd: '1000', reference: 'thử' }) },
+};
+const CELL = '/api/v7/trips/price';
+async function cellsFirst(libs, names = Object.keys(OTHERS)) {
+  for (const name of names) {
+    const other = OTHERS[name], server = fakeServer(), p = await open(server, libs), errors = [];
+    server.hold();
+    p.type('trip:11', 'price', '1500000');
+    p.type('trip:12', 'price', '1600000');
+    await rest();
+    other.run(p).catch(error => errors.push(error.message));
+    await rest();
+    assert.equal(server.posts.length, 1, name);
+    server.free();
+    await rest();
+    assert.deepEqual([errors, server.posts.map(post => post.url), server.peak], [[], [CELL, CELL, ...other.urls], 1], name);
+    assert.deepEqual(server.writes.map(write => write.cell), ['trip:11|price', 'trip:12|price', ...other.cells], name);
+  }
+}
+async function cellsAfter(libs) {
+  for (const [name, other] of Object.entries(OTHERS)) {
+    const server = fakeServer(), p = await open(server, libs), errors = [];
+    server.hold();
+    other.run(p).catch(error => errors.push(error.message));
+    await rest();
+    p.type('trip:11', 'price', '1500000');
+    await rest();
+    assert.equal(server.posts.length, 1, name);
+    server.free();
+    await rest();
+    assert.deepEqual([errors, server.posts.map(post => post.url), server.peak], [[], [...other.urls, CELL], 1], name);
+    assert.deepEqual(server.writes.map(write => write.cell), [...other.cells, 'trip:11|price'], name);
+  }
+}
+both('6a. dán giá, xóa dòng, phiếu thu bấm lúc lệnh ô đang đi: đợi, không hai lệnh một lúc, không mất gì', libs => cellsFirst(libs),
+  ['cửa chờ không biết lượt ô', () => broken('api', 'while (queueRun || lane) await (queueRun ?? lane.done);', 'while (queueRun) await queueRun;')]);
+both('6b. ô gõ lúc dán giá, xóa dòng, phiếu thu đang đi: lệnh ô đợi', libs => cellsAfter(libs),
+  ['lượt ô không đợi kênh trống', () => broken('api', 'while (!pending?.cell && taken())', 'while (false)')]);
+both('6c. lượt ô xong thì ô đường cũ đang xếp hàng được gửi', libs => cellsFirst(libs, ['xóa dòng']),
+  ['lượt ô không thả hàng đợi', () => broken('api', 'lane = null; done(); onSaving(); release();', 'lane = null; done(); onSaving();')]);
+
+both('7. thêm khoản và nội địa khi đồng nghiệp đổi dòng khác: ghi một lần; cùng loại phí vừa được họ thêm thì hỏi', async libs => {
+  const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b');
+  b.type('trip:14', 'price', '9000000');
+  await rest();
+  a.add('trip:11', 4, '50000');
+  a.type('trip:12', 'fee:domestic', '300000');
+  await rest();
+  assert.deepEqual(a.sent().map(post => [post.url, post.body.saw]), [
+    ['/api/v7/trips/fees/add', { state: 'missing', month: '2027-01' }], ['/api/v7/trips/domestic', { state: 'null', month: '2027-01' }]]);
+  assert.deepEqual([sum(server.trip(11).fee_lines), server.trip(12).domestic_vnd, a.conflicts()], ['50000', '300000', []]);
+  // Hai khoản cùng loại gõ liền, trang chưa vẽ lại ở giữa.
+  a.core.on.add('trip:13', 4, '100');
+  a.core.on.add('trip:13', 4, '200');
+  a.gui.day();
+  await rest();
+  assert.deepEqual([server.trip(13).fee_lines.map(line => line.amount_vnd), a.conflicts()], [['100', '200'], []]);
+  b.add('trip:14', 4, '70000');
+  await rest();
+  a.add('trip:14', 4, '70000');
+  await rest();
+  assert.deepEqual([server.trip(14).fee_lines.length, a.conflicts()], [1, [['trip:14', '70000']]]);
+},
+['bỏ saw (so cả sổ)', () => broken('gui', '...fields, saw } });', '...fields } });')],
+['ô nội địa trống gửi nguyên missing', () => broken('gui', "y.saw.state === 'missing' ? ", 'false ? ')],
+['không đưa tổng mới của loại phí cho lõi', () => broken('gui', 'cells.push([`${key}|fee:${type}`, total(lines, type)]);', 'cells.length = 0;')]);
+
+both('8. lệnh giá không bao giờ mang other_fee_vnd; xóa trắng cột phí đi bằng fees/set số null kèm saw', async libs => {
+  const server = fakeServer();
+  server.line(server.trip(11), 4, '70000');
+  server.trip(11).other_fee_vnd = '70000';
+  server.line(server.trip(12), 4, '50000');
+  const p = await open(server, libs);
+  p.type('trip:11', 'price', '1500000');
+  await rest();
+  p.type('trip:12', 'fee:4', '');
+  await rest();
+  assert.equal(Object.hasOwn(server.posts[0].body, 'other_fee_vnd'), false);
+  assert.deepEqual([server.trip(11).unit_price_vnd, server.trip(11).other_fee_vnd], ['1500000', '70000']);
+  assert.deepEqual([server.posts[1].url, server.posts[1].body.amount_vnd, server.posts[1].body.saw],
+    ['/api/v7/trips/fees/set', null, { state: 'value', vnd: '50000', month: '2027-01' }]);
+  assert.deepEqual(server.trip(12).fee_lines, []);
+},
+['lệnh giá mang phụ phí', () => broken('gui', 'unit_price_vnd: y.value });', 'unit_price_vnd: y.value, other_fee_vnd: null });')],
+['xóa trắng gửi số 0', () => broken('gui', 'Number(y.cell.col.slice(4)), amount_vnd: y.value });', "Number(y.cell.col.slice(4)), amount_vnd: y.value ?? '0' });")]);
+
+both('9. còn số chưa tới máy chủ thì rời trang được hỏi: đang đi, đợi sau chuỗi giá, đang dừng vì khóa tháng', async libs => {
+  const server = fakeServer(), p = await open(server, libs);
+  const unsaved = () => p.api.hasPending() || p.api.saving();   // đúng câu hỏi của so-khach-v7-ui.js lúc beforeunload
+  server.hold();
+  p.type('trip:11', 'price', '1500000');
+  await rest();
+  assert.deepEqual([unsaved(), p.gui.chuaGui], [true, true]);
+  server.free();
+  await rest();
+  assert.deepEqual([unsaved(), p.gui.chuaGui], [false, false]);
+  server.hold();
+  OTHERS['dán giá'].run(p);
+  await rest();
+  p.type('trip:12', 'price', '1600000');
+  await rest();
+  assert.deepEqual([unsaved(), p.gui.chuaGui], [true, true]);
+  server.free();
+  await rest();
+  server.locked.add('2027-01');
+  p.type('trip:11', 'price', '1800000');
+  await rest();
+  assert.equal(p.gui.chuaGui, true, 'số đang dừng vì khóa tháng vẫn là số chưa lưu');
+},
+['chỉ tính lệnh đang đi', () => broken('gui', "get chuaGui() { return core.s.outbox.some(item => item.state !== 'ask'); }", "get chuaGui() { return core.s.outbox.some(item => item.state === 'sent'); }")]);
+
+test('mọi việc còn lại qua được luật máy chủ: ngày, ô dòng sổ gốc, sửa khoản hai lần rồi xóa khoản', async () => {
+  const server = fakeServer(), line = server.line(server.trip(12), 4, '500', 'ghi chú'), p = await open(server);
+  p.type('trip:13', 'date', '2027-01-09');
+  p.type('legacy:5', 'date', '2027-01-07');
+  p.type('legacy:5', 'fee:domestic', '300');
+  p.add('legacy:5', 6, '40');
+  await rest();
+  server.hold();
+  p.type('trip:12', `line:${line}`, '600');
+  await rest();
+  p.type('trip:12', `line:${line}`, '700');
+  server.free();
+  await rest();
+  const [kept] = server.trip(12).fee_lines;
+  assert.deepEqual([server.trip(12).fee_lines.length, kept.amount_vnd, kept.note], [1, '700', 'ghi chú']);
+  p.type('trip:12', `line:${kept.id}`, '');
+  await rest();
+  assert.deepEqual([server.trip(12).fee_lines, p.conflicts(), server.writes.length], [[], [], 7]);
+  assert.deepEqual([server.trip(13).event_date, server.legacy[0].current.event_date, server.legacy[0].domestic_vnd], ['2027-01-09', '2027-01-07', '300']);
+});
+
+test('khoản phí đã bị người khác xóa: không gửi gì, số ở lại với câu chưa lưu, lệnh sau đi tiếp', async () => {
+  const server = fakeServer(), line = server.line(server.trip(12), 4, '500'), p = await open(server);
+  server.trip(12).fee_lines = [];
+  server.version += 1;
+  await p.api.read();
+  p.core.on.add('trip:11', 4, '10');
+  p.core.s.outbox.unshift({ ...p.core.s.outbox[0], id: 'a:99', addr: { row: 'trip:12', col: `line:${line}` }, op: 'set', value: '600',
+    saw: { state: 'value', vnd: '500', month: '2027-01' } });
+  p.gui.day();
+  await rest();
+  assert.deepEqual([server.posts.map(post => post.url), p.conflicts()], [['/api/v7/trips/fees/add'], [['trip:12', '600']]]);
+});
+
+test('thao tác, ô hay loại dòng lạ: ném lỗi, không đoán đường đi', () => {
+  const intent = (col, op, kind = 'trip') => ({ id: 'a:1', op, value: '1', saw: {}, cell: { row: { kind, id: 1 }, col } });
+  for (const bad of [intent('price', 'void'), intent('fee:4', 'add'), intent('fee:x', 'set'), intent('other', 'set'), intent('container', 'set'), intent('price', 'set', 'receipt')]) {
+    assert.throws(() => REAL.gui.lenh(bad), /lạ/, `${bad.cell.col} ${bad.op}`);
+  }
+});

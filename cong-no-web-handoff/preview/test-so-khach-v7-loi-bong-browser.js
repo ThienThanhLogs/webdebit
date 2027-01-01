@@ -9,7 +9,7 @@ const { withPage, posts, settled, tripCell, legacyCell } = require('./so-khach-v
 
 const BONG = 'so-khach-v7-loi-bong.js';
 const doc = name => fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n');
-const POLICY = 'rowInserted:follow,conflict:cell,arrows:commit,secondMove:hold';   // người gọi chọn; trang không có mặc định
+const POLICY = 'arrows:commit,secondMove:hold';   // người gọi chọn; trang không có mặc định
 // Chỗ để test âm cài lỗi: đầu hàm ghi nhận một lệnh của lõi.
 const MOC = 'const ghiLoi = y => {';
 
@@ -82,8 +82,10 @@ test('mặc định tắt: không bọc fetch, không đếm gì', async () => {
 });
 
 test('policy thiếu hay lạ thì bóng không bật', async () => {
-  const sai = await chay({ bong: 'rowInserted:follow' });
-  assert.deepEqual(sai.bong, { bat: false, tong: null, fetchGoc: true });
+  for (const bong of ['arrows:commit', `conflict:cell,${POLICY}`]) {   // thiếu khóa; khóa đã chốt nên nay là khóa lạ
+    const sai = await chay({ bong });
+    assert.deepEqual(sai.bong, { bat: false, tong: null, fetchGoc: true }, bong);
+  }
 });
 
 test('bật bóng: lệnh ghi và con trỏ y hệt khi tắt, lõi ra đúng các lệnh đường cũ gửi', async () => {
@@ -91,7 +93,7 @@ test('bật bóng: lệnh ghi và con trỏ y hệt khi tắt, lõi ra đúng c�
   assert.deepEqual(bat.lenh, tat.lenh);
   assert.deepEqual(bat.vet, tat.vet);
   assert.equal(bat.bong.bat, true);
-  assert.deepEqual(bat.bong.tong, { khop: tat.lenh.length, saiO: 0, saiSo: 0, loiThua: 0, cuThua: 0, khongSo: 0, loiBong: 0 });
+  assert.deepEqual(bat.bong.tong, { ...KHONG, khop: tat.lenh.length });
 });
 
 test('test âm: bóng gửi thêm một lệnh ghi thì phép so lệnh đỏ', async () => {
@@ -114,9 +116,23 @@ test('bóng ném lỗi: đường nhập thật không đổi, lỗi chỉ đư�
 });
 
 // ---- Đường cũ và lõi: chỗ nào khớp, chỗ nào lệch (bóng chỉ đếm) ----
-const KHONG = { khop: 0, saiO: 0, saiSo: 0, loiThua: 0, cuThua: 0, khongSo: 0, loiBong: 0 };
+const KHONG = { khop: 0, saiO: 0, saiSo: 0, loiThua: 0, cuThua: 0, dungChen: 0, khongSo: 0, loiBong: 0 };
 const goVao = async (page, cell, chu) => { await cell.click(); await page.keyboard.type(chu); };
 const bam = (page, phim) => page.keyboard.press(phim);
+const dongY = page => page.locator('.price-ask .price-yes').click();
+
+/** Người khác thêm một chuyến vào giữa chuyến 11 và 12 sau khi Enter ở 11, trước khi gõ giá kế. */
+async function chenChuyen({ page, world }) {
+  let tha;
+  const cong = new Promise(done => { tha = done; });
+  await page.route('**/api/v7/trips/price', async route => { await cong; await route.continue(); });
+  await goVao(page, gia(page, 11), '45000000');
+  await bam(page, 'Enter');
+  world.trips.push({ ...world.trips[1], id: 13, container: 'DEMU1234569', event_date: world.trips[0].event_date, fee_lines: [] });
+  tha();
+  await page.locator('tr[data-row="trip-13"]').waitFor();
+  await settled(page);
+}
 const TINH_HUONG = [
   ['gõ giá rồi Tab', { khop: 1 }, async ({ page }) => { await goVao(page, gia(page, 11), '45000000'); await bam(page, 'Tab'); }],
   ['giá và phí của dòng sổ gốc', { khop: 2 }, async ({ page }) => {
@@ -134,8 +150,30 @@ const TINH_HUONG = [
   ['xóa trắng giá rồi rời ô', { khop: 1 }, async ({ page }) => { await gia(page, 11).click(); await bam(page, 'Delete'); await dau(page); }],
   ['gõ giá rồi Esc', {}, async ({ page }) => { await goVao(page, gia(page, 11), '45000000'); await bam(page, 'Escape'); }],
   ['xóa trắng phí rồi rời ô: cả hai cùng chờ hỏi', {}, async ({ page }) => { await phi(page, 11).click(); await bam(page, 'Delete'); await dau(page); }, ['200000']],
+  // Số chờ hỏi tại ô: lõi hỏi bằng đúng các hàm đường cũ dùng.
+  ['giá lạ chờ ở ô: cả hai cùng chưa gửi', {}, async ({ page }) => { await goVao(page, gia(page, 11), '45'); await bam(page, 'Enter'); }],
+  ['giá lạ rồi "Vẫn ghi": cả hai cùng gửi', { khop: 1 }, async ({ page }) => {
+    await goVao(page, gia(page, 11), '45'); await bam(page, 'Enter'); await gia(page, 11).click(); await dongY(page);
+  }],
+  ['giá lạ rồi phím Delete bỏ số chờ: không bên nào gửi', {}, async ({ page }) => {
+    await goVao(page, gia(page, 11), '45'); await bam(page, 'Enter'); await gia(page, 11).click(); await bam(page, 'Delete');
+  }],
+  ['phí chờ xóa rồi "Xóa": cả hai cùng gửi', { khop: 1 }, async ({ page }) => {
+    await phi(page, 11).click(); await bam(page, 'Delete'); await dau(page); await phi(page, 11).click(); await dongY(page);
+  }, ['200000']],
+  // Lệch đã biết (NHAP-LIEU-01 (11)), đếm riêng. Bấm chọn ô là lõi đi tiếp bình thường.
+  ['chuyến chen vào lúc đang gõ: lõi dừng, đường cũ đi tiếp', { khop: 2, dungChen: 1 }, async (moi) => {
+    const { page } = moi;
+    await chenChuyen(moi);
+    await page.keyboard.type('46000000'); await bam(page, 'Enter'); await settled(page);
+    await goVao(page, gia(page, 11), '47000000'); await bam(page, 'Enter');
+  }],
+  ['chuyến chen vào, gõ xong bấm sang ô khác: số không bay theo vào ô đó', { khop: 1, dungChen: 1 }, async (moi) => {
+    const { page } = moi;
+    await chenChuyen(moi);
+    await page.keyboard.type('46000000'); await gia(page, 11).click(); await dau(page);
+  }],
   // Từ đây là các chỗ lệch thật.
-  ['giá lạ chờ ở ô: đường cũ chưa gửi, lõi đã gửi', { loiThua: 1 }, async ({ page }) => { await goVao(page, gia(page, 11), '45'); await bam(page, 'Enter'); }],
   ['gõ lại đúng phí đang có: chỉ lõi gửi', { loiThua: 1 }, async ({ page }) => { await goVao(page, phi(page, 11), '200000'); await bam(page, 'Enter'); }, ['200000']],
   ['ngày sang tháng khác rồi giữ ngày cũ: lõi đã gửi trước câu hỏi', { loiThua: 1 }, async ({ page }) => {
     await goVao(page, tripCell(page, 'event_date'), '10/08/2026'); await bam(page, 'Enter');
