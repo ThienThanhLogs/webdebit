@@ -195,6 +195,15 @@ const LENH = {
     await yen();
     return {};
   },
+  /** Một cửa của tầng gửi (chu, doiLoai, xoaNhieu, themNhieu), rồi lệnh đi đúng đường trang đang dùng: `nen` là hàng đợi ghi nền. */
+  async cua({ may: ten, cua, doi, nen }) {
+    const m = layMay(ten), [action, fields] = SP.gui[cua](...doi);
+    chay(m, () => (nen ? m.api.quick(action, fields, { label: cua }) : m.api.submit(action, fields)));
+    await yen();
+    return {};
+  },
+  /** "Thử lại" ở đầu sổ, cho lệnh của đường thường. */
+  async lai({ may: ten }) { const m = layMay(ten); chay(m, () => m.api.retry()); await yen(); return {}; },
   /** Đang gõ dở ô khác thì trang hoãn vẽ (bat: false); vẽ lại thì api và lõi thấy bản đang giữ. */
   async ve({ may: ten, bat }) { const m = layMay(ten); m.ve = bat; if (bat) bom(m, m.api.snapshot()); gui(m); await yen(); return {}; },
   async xem({ may: ten }) {
