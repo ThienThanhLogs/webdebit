@@ -63,10 +63,17 @@ function docMan() {
   for (const tr of document.querySelectorAll('tr[data-row]')) {
     const phi = {};
     for (const td of tr.querySelectorAll('td.fee.own[data-fee-type]')) phi[td.dataset.feeType] = so(td);
-    hang[tr.dataset.row] = { gia: so(tr.querySelector('[data-field="unit_price_vnd"]')), phi, vat: so(tr.querySelector('td.vat')), thanhTien: so(tr.lastElementChild) };
+    hang[tr.dataset.row] = { gia: so(tr.querySelector('[data-field="unit_price_vnd"]')), phi, khac: so(tr.querySelector('td.fee-other')), vat: so(tr.querySelector('td.vat')), thanhTien: so(tr.lastElementChild) };
   }
-  return { hang, thang: so(document.querySelector('tr.subtotal .amount-total')), tongNo: so(document.querySelector('.head-item.total strong')),
+  return { hang, xem: document.querySelector('.month-chip[aria-current]')?.dataset.month, thang: so(document.querySelector('tr.subtotal .amount-total')), tongNo: so(document.querySelector('.head-item.total strong')),
     chu: document.body.innerText.slice(0, 60_000) };
+}
+
+// Chạy trong trang: Ctrl+V ở chỗ đang đứng. Khay nhớ tạm thật là của máy người chạy thử nên không đụng tới.
+function dan(chu) {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', chu);
+  document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
 }
 
 const LENH = {
@@ -79,13 +86,16 @@ const LENH = {
     await yen(m.page);
     return {};
   },
-  /** Các động tác liền nhau: { bam: bộ chọn }, { phim: 'Enter' }, { chu: '123' }, { cho: ms }, { doi: bộ chọn }. `nhip` là ms giữa hai phím. */
+  /** Các động tác liền nhau: { bam: bộ chọn }, { phim: 'Enter' }, { chu: '123' }, { dan: 'chữ dán vào chỗ đang đứng' }, { chon: danh sách, gia }, { cho: ms },
+   *  { doi: bộ chọn }. `nhip` là ms giữa hai phím. */
   async go({ may: ten, chuoi, nhip = 0 }) {
     const { page } = layMay(ten);
     for (const buoc of chuoi) {
       if (buoc.bam) await page.locator(buoc.bam).first().click();
       else if (buoc.phim) await page.keyboard.press(buoc.phim);
       else if (buoc.chu) await page.keyboard.type(buoc.chu, { delay: nhip });
+      else if (buoc.dan) await page.evaluate(dan, buoc.dan);
+      else if (buoc.chon) await page.locator(buoc.chon).first().selectOption(buoc.gia);
       else if (buoc.cho) await page.waitForTimeout(buoc.cho);
       else if (buoc.doi) await page.locator(buoc.doi).first().waitFor();
       else throw Error(`động tác lạ: ${JSON.stringify(buoc)}`);
@@ -98,6 +108,9 @@ const LENH = {
     await layMay(ten).page.waitForFunction(([cau, mat]) => document.body.innerText.includes(cau) !== mat, [chu, het]);
     return {};
   },
+  async dem({ may: ten, chon }) { return layMay(ten).page.locator(chon).count(); },
+  /** Chữ đang nằm trong các ô nhập (innerText không thấy). */
+  async chu({ may: ten, chon }) { return layMay(ten).page.locator(chon).evaluateAll(ds => ds.map(o => o.value)); },
   async man({ may: ten }) { return layMay(ten).page.evaluate(docMan); },
   /** Mỗi lệnh ghi kế tiếp lấy một kiểu mạng từ danh sách; hết danh sách là mạng thường. */
   async mang({ may: ten, kieu }) { layMay(ten).mang = [...kieu]; return {}; },

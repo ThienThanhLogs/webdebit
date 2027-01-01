@@ -41,6 +41,13 @@ from pg_v7_harness import (  # noqa: E402
     vat_set,
     version,
 )
+from test_pg_v7_nhap_lieu_giao_nhau import (  # noqa: E402
+    CA_CHANG_4,
+    CA_CHANG_4_LOI_MOI,
+    go_cot,
+    o_gia,
+    o_phi,
+)
 from v7_api_server import ThreadingHTTPServer  # noqa: E402
 from v7_psql import Psql  # noqa: E402
 
@@ -81,15 +88,15 @@ class So:
             self.lenh("set_customer_vat", json.dumps([{"month": THANG, "onward": True, **vat_set(pg, "row")}]), "true")
         if cuoc_tau:
             self.lenh("set_book_fee_columns", json.dumps([self.loai["Cước tàu"]]))
-        self.hang: dict[str, dict] = {f"trip-{i}": {"gia": 1_000_000 * n if n > so_chuyen // 2 else None, "phi": {}}
+        self.hang: dict[str, dict] = {f"trip-{i}": {"gia": 1_000_000 * n if n > so_chuyen // 2 else None, "phi": {}, "ngay": f"2026-12-{n + 2:02d}"}
                                       for n, i in enumerate(self.chuyen, 1)}
         self.goc = int(pg.value(f"SELECT id FROM sokhach.legacy_row WHERE customer_id={self.id} AND kind='trip'"))
         # Khoản phí có sẵn ở dòng sổ gốc cũng làm cột Neo hiện trên màn (cột trống thì trang ẩn).
         self.lenh("set_trip_fee_type", json.dumps({"legacy_row_id": self.goc}), self.loai["Neo"], PHI_GOC)
-        self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC}}
+        self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC}, "ngay": "2026-12-02"}
         self.moc = int(pg.value(f"SELECT coalesce(max(id),0) FROM sokhach.event WHERE customer_id={self.id}"))
         self.ban = version(pg, self.id)
-        self.su_kien: list[tuple[str, str, int | None, int | None]] = []   # (hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
+        self.su_kien: list[tuple] = []   # (hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
 
     def lenh(self, name: str, *args) -> dict:
         return call(self.pg, name, self.id, version(self.pg, self.id), f"gia-{next(SERIAL)}", *args)
@@ -106,6 +113,11 @@ class So:
         else:
             row["phi"][o] = so
 
+    def doi_ngay(self, hang: str, ngay: str) -> None:
+        """Người dùng vừa đổi ngày trên trang. Chuyến sang tháng khác thì rời bảng đang xem nhưng nợ còn nguyên."""
+        self.su_kien.append((hang, "ngay", self.hang[hang]["ngay"], ngay))
+        self.hang[hang]["ngay"] = ngay
+
     def ben_ngoai(self, hang: str, name: str, kind: str, *args) -> None:
         """Người khác xóa hay chuyển chuyến, không qua trang nào: trang chỉ biết khi máy chủ trả lời. Chuyến rời khỏi bảng đang xem."""
         self.lenh(name, *args)
@@ -118,11 +130,14 @@ class So:
             return None
         mien = {self.loai["Bảo hiểm"], self.loai["Cước tàu trả hộ"]}
         chiu = row["gia"] + sum(v for k, v in row["phi"].items() if k not in mien)
-        vat = (abs(chiu) * 8 + 50) // 100 * (1 if chiu >= 0 else -1) if self.vat else 0
+        vat = (abs(chiu) * 8 + 50) // 100 * (1 if chiu >= 0 else -1) if self.vat and row["ngay"] >= THANG else 0   # VAT đặt từ tháng này về sau
         return row["gia"] + sum(row["phi"].values()) + vat
 
     def no(self) -> int:
         return NO_DAU + sum(self.thanh_tien(hang) or 0 for hang in self.hang)
+
+    def phat_sinh(self, thang: str) -> int:
+        return sum(self.thanh_tien(hang) or 0 for hang, row in self.hang.items() if row["ngay"][:7] == thang)
 
     # ---- So với DB, đọc thẳng bảng và view ----
     def sai_db(self) -> list[str]:
@@ -134,6 +149,10 @@ class So:
                 else pg.value(f"SELECT sokhach._legacy_current({ma})->>'unit_price_vnd'")
             phi = json.loads(pg.value("SELECT coalesce(jsonb_object_agg(fee_type_id,tong),'{}') FROM (SELECT fee_type_id,sum(amount_vnd) tong "
                                       f"FROM sokhach.trip_fee_line WHERE {cot}={ma} AND voided_by_event IS NULL GROUP BY 1) x"))
+            ngay = pg.value(f"SELECT event_date||'/'||debt_month FROM sokhach.v_trip_current WHERE id={ma} AND NOT deleted") if loai == "trip" \
+                else f"{row['ngay']}/{row['ngay'][:7]}-01"
+            if ngay != f"{row['ngay']}/{row['ngay'][:7]}-01":
+                sai.append(f"DB: ngày/tháng nợ {hang} là {ngay or 'không thấy'}, phải là {row['ngay']}")
             if (int(gia) if gia else None) != row["gia"]:
                 sai.append(f"DB: giá {hang} là {gia or 'trống'}, phải là {row['gia']}")
             if {int(k): int(v) for k, v in phi.items()} != row["phi"]:
@@ -156,9 +175,11 @@ class So:
         rows = json.loads(self.pg.value("SELECT coalesce(jsonb_agg(jsonb_build_array(kind,actor,\"before\",\"after\") ORDER BY id),'[]') FROM sokhach.event "
                                         f"WHERE customer_id={self.id} AND id>{self.moc} AND kind<>'reallocation'"))
         sai, thay = [], []
-        ngoai = {kind for kind, o, *_ in self.su_kien if o == "?"}   # việc ben_ngoai làm bằng tên máy, không qua trang
         for kind, actor, before, after in rows:
-            if (actor == "harness") != (kind in ngoai) or (actor != "harness" and actor not in nguoi):
+            if actor == "harness":   # việc ben_ngoai làm bằng tên máy, không qua trang: thừa hay thiếu lộ ra ở phép so dưới
+                thay.append((kind, "?", None, None))
+                continue
+            if actor not in nguoi:
                 sai.append(f"Lịch sử: {kind} do người làm lạ {actor}")
             thay += _doi(kind, before, after)
         so = lambda ds: sorted(ds, key=repr)  # noqa: E731
@@ -178,16 +199,20 @@ class So:
         sai = []
         for hang, row in self.hang.items():
             thay = man["hang"].get(hang)
+            if row["ngay"][:7] != man["xem"]:   # đổi sang tháng khác thì trang đi theo chuyến
+                if thay is not None:
+                    sai.append(f"Màn {luc}: {hang} của tháng {row['ngay'][:7]} mà hiện ở bảng tháng {man['xem']}")
+                continue
             if thay is None:
                 sai.append(f"Màn {luc}: không có hàng {hang}")
                 continue
             for ten, co, phai in (("giá", thay["gia"], row["gia"]), ("Thành tiền", thay["thanhTien"], self.thanh_tien(hang)),
-                                  *((f"phí {k}", v, row["phi"].get(int(k))) for k, v in thay["phi"].items() if k.isdigit())):
+                                  *((f"phí {k}", v, row["phi"].get(int(k))) for k, v in thay["phi"].items() if k.isdigit()),
+                                  ("ô Khác", thay["khac"], sum(v for k, v in row["phi"].items() if str(k) not in thay["phi"]) or None)):
                 if co != ("" if phai is None else str(phai)):
                     sai.append(f"Màn {luc}: {ten} {hang} là {co or 'trống'}, phải là {phai}")
-        phat_sinh = self.no() - NO_DAU
-        if man["thang"] != str(phat_sinh):
-            sai.append(f"Màn {luc}: tổng tháng {man['thang']}, phải là {phat_sinh}")
+        if man["thang"] != str(self.phat_sinh(man["xem"])):
+            sai.append(f"Màn {luc}: tổng tháng {man['thang']}, phải là {self.phat_sinh(man['xem'])}")
         if man["tongNo"] != str(self.no()):
             sai.append(f"Màn {luc}: tổng còn nợ {man['tongNo']}, phải là {self.no()}")
         return sai
@@ -197,10 +222,12 @@ def _so(value) -> int | None:
     return None if value is None else int(value)
 
 
-def _doi(kind: str, before: dict, after: dict) -> list[tuple[str, str, int | None, int | None]]:
+def _doi(kind: str, before: dict, after: dict) -> list[tuple]:
     """Sự kiện Lịch sử → (hàng, ô, trước, sau). Loại lạ hay hình lạ thì giữ nguyên để lộ ra là thừa."""
     if kind == "price_edit":
         return [(f"trip-{after['price']['trip_id']}", "gia", _so(before["price"]["unit_price_vnd"]), _so(after["price"]["unit_price_vnd"]))]
+    if kind == "trip_edit" and after["trip"]["field"] == "event_date":
+        return [(f"trip-{after['trip']['id']}", "ngay", before["trip"]["value"], after["trip"]["value"])]
     if kind == "legacy_edit":
         cu, moi = before["legacy"], after["legacy"]
         return [(f"legacy-{moi['legacy_row_id']}", "gia", _so(cu.get("unit_price_vnd")), _so(moi.get("unit_price_vnd")))]
@@ -267,19 +294,6 @@ def may_chu(pg: Pg, vai: str):
             server.server_close()
 
 
-def o_gia(hang: str) -> str:
-    return f'tr[data-row="{hang}"] td[data-field="unit_price_vnd"]'
-
-
-def o_phi(hang: str, loai: int) -> str:
-    return f'tr[data-row="{hang}"] td.fee.own[data-fee-type="{loai}"]'
-
-
-def go_cot(so_lieu: list[int]) -> list[dict]:
-    """Gõ liền nhau xuống một cột: số, Enter, số, Enter…"""
-    return [buoc for so in so_lieu for buoc in ({"chu": str(so)}, {"phim": "Enter"})]
-
-
 class Ca:
     """Những gì một ca cần: sổ mới, máy A (và B khi ca mở), và phép so cuối ca."""
 
@@ -290,8 +304,8 @@ class Ca:
         self.sai: list[str] = []   # thấy sai giữa ca: giữ lại kể cả khi bước sau không làm tiếp được
         self.mo("A")
 
-    def mo(self, may: str) -> None:
-        self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=THANG[:7], loi=self.loi)
+    def mo(self, may: str, thang: str = THANG[:7]) -> None:
+        self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=thang, loi=self.loi)
 
     def go(self, chuoi: list[dict], may: str = "A", nhip: int = 0) -> None:
         self.tay("go", may, chuoi=chuoi, nhip=nhip)
@@ -501,8 +515,9 @@ def main() -> int:
     ap.add_argument("--report", type=Path, help="ghi báo cáo JSON")
     ap.add_argument("--anh", type=Path, help="thư mục lưu ảnh màn của ca đỏ")
     args = ap.parse_args()
-    moi = CA | CA_LOI_MOI
-    chon = args.ca.split(",") if args.ca else list(moi if args.loi else CA)
+    hien_tai = CA | CA_CHANG_4
+    moi = hien_tai | CA_LOI_MOI | CA_CHANG_4_LOI_MOI
+    chon = args.ca.split(",") if args.ca else list(moi if args.loi else hien_tai)
     if la := [ten for ten in chon if ten not in moi]:
         ap.error(f"không có ca {la}; các ca: {', '.join(moi)}")
     report: dict = {"image": IMAGE, "duong": "lõi mới" if args.loi else "đường đang chạy", "vai": args.vai, "ca": {}, "result": "fail", "cleanup": "not_started"}
