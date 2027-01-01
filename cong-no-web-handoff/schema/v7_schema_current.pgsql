@@ -1854,6 +1854,8 @@ BEGIN
    SELECT * INTO v_old FROM sokhach.trip_fee_line WHERE id=p_line AND customer_id=p_customer
      AND voided_by_event IS NULL FOR UPDATE;
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_LINE_NOT_FOUND'; END IF;
+   -- SK-001: saw là số của khoản cũ, không nói gì về loại mới. Đổi loại thì không nhận saw, để lệnh vẫn so cả sổ.
+   IF p_saw IS NOT NULL AND v_old.fee_type_id IS DISTINCT FROM p_type AND p_command='replace_trip_fee' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    p_targets:=jsonb_build_array(CASE WHEN v_old.trip_id IS NOT NULL
      THEN jsonb_build_object('trip_id',v_old.trip_id) ELSE jsonb_build_object('legacy_row_id',v_old.legacy_row_id) END);
  END IF;

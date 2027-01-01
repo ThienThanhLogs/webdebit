@@ -432,7 +432,7 @@ THEO_BOOKING_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-23
 # Bản 26/12/2026: resolve_sheet_conflict hiện hành (chuyến có tiền cũng sang tháng theo Sheet); chạy sau mỗi lần chạy THEO_BOOKING_MIGRATION.
 THEO_BOOKING_TIEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien.sql"
 THEO_BOOKING_TIEN_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-26-v7-theo-booking-co-tien.rollback.sql"
-# SK-001 (1/1/2027): sáu lệnh sửa một ô nhận thêm saw, chữ ký cũ bị bỏ. Chạy lại migration cũ tạo chữ ký cũ thì chạy file này sau
+# SK-001 (1/1/2027): tám lệnh sửa một ô nhận thêm saw, chữ ký cũ bị bỏ. Chạy lại migration cũ tạo chữ ký cũ thì chạy file này sau
 # cùng (tests/test_v7_harness_saw_chain.py kiểm); trước khi chạy lại 2026-10-29-v7-phu-phi-b.sql thì hoàn tác file này, vì hàm SQL trong
 # đó gọi theo số tham số cũ sẽ mơ hồ ngay lúc tạo.
 SO_DA_THAY_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2027-01-01-v7-so-da-thay.sql"

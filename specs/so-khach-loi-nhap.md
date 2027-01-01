@@ -1,6 +1,6 @@
 # Lõi nhập liệu Sổ khách: giao thức và ranh giới
 
-Hướng ĐÃ CHỐT ở [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (1), (10). Chi tiết kỹ thuật dưới đây do Claude đặt, 1/1/2027, chưa có mã. Bất biến I1 tới I7 và bộ kiểm ở [spec toàn vẹn nhập liệu](kiem-nhap-lieu.md).
+Hướng ĐÃ CHỐT ở [`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (1), (10). Chi tiết kỹ thuật dưới đây do Claude đặt, 1/1/2027. Máy chủ (mục 4) đã có mã ở PR 1240, lõi và tầng gửi đã có mã trên nhánh tích hợp; chưa lên web. Bất biến I1 tới I7 và bộ kiểm ở [spec toàn vẹn nhập liệu](kiem-nhap-lieu.md).
 
 Initiative: [SK-001](../product/initiatives/sk-001.md).
 
@@ -57,6 +57,8 @@ Thân lệnh thêm trường tùy chọn `saw`. Áp cho mọi lệnh ghi một �
 8. `saw.month` (`YYYY-MM`) **bắt buộc**: tháng của dòng lúc gõ. Dòng đã sang tháng khác thì `ROW_MOVED` (409), không ghi. Xét ngay sau khi tìm thấy dòng, trước khóa tháng. Trang không tự biết được đồng nghiệp vừa chuyển chuyến, nên phép này phải ở máy chủ.
 9. `saw.counted` chỉ có ở đơn giá và phụ phí của dòng sổ gốc. Ngày và nội địa không có: chúng không làm Thành tiền đổi.
 10. Lệnh nhiều dòng (`fees/add` nhiều dòng, `fees/void-many`) không nhận `saw`, giữ so cả sổ.
+11. `trips/fees/replace` mà **đổi loại** của khoản thì không nhận `saw` (`INVALID_COMMAND`), giữ so cả sổ. `saw` chỉ mang số của khoản cũ, không nói gì về loại mới: đồng nghiệp vừa ghi đúng loại đó thì một phí bị tính hai lần mà không ai hỏi.
+12. **`version` trong trả lời không còn nghĩa là "chỉ có lệnh của mình".** Bản gửi lên được phép cũ hơn, nên trang chỉ nhận `version` trả về làm bản của mình khi nó đúng bằng bản đã gửi cộng 1. Lớn hơn thì người khác đã đổi chỗ trang chưa vẽ: đọc lại sổ trước khi gửi bất kỳ lệnh nào không có `saw`. Bỏ bước này thì lệnh so cả sổ (xóa chuyến, sửa ô chữ) đi qua dù người dùng chưa thấy số mới.
 
 Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ gọi được), rồi API, rồi trang. Lùi thì ngược lại.
 

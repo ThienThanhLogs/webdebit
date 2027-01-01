@@ -864,7 +864,7 @@ def check_migration(pg: Pg) -> None:
     copy.sql(bo_co_tien)
     require(json.loads(copy.value(everything)) == json.loads(before_money), "theo-booking-co-tien rollback did not restore the functions and views")
     copy.sql(co_tien)
-    # SK-001 (saw): sáu lệnh và hai hàm trong nhận saw, chữ ký cũ bị bỏ; nâng hai lượt, rollback trả đúng mọi hàm kèm quyền, rồi nâng lại.
+    # SK-001 (saw): tám lệnh và hai hàm trong nhận saw, chữ ký cũ bị bỏ; nâng hai lượt, rollback trả đúng mọi hàm kèm quyền, rồi nâng lại.
     da_thay, bo_da_thay = (path.read_text(encoding="utf-8") for path in (SO_DA_THAY_MIGRATION, SO_DA_THAY_ROLLBACK))
     before_saw = json.loads(copy.value(everything))
     copy.sql(da_thay)

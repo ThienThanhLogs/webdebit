@@ -1,7 +1,7 @@
 -- SK-001 chặng 5 (người dùng duyệt 1/1/2027): máy chủ so "số đã thấy" (saw) trước khi ghi (specs/so-khach-loi-nhap.md mục 2, 4).
 --   * Tám lệnh nhận thêm saw jsonb ở cuối, mặc định NULL: edit_trip_price, edit_trip_info, edit_legacy_trip, set_trip_fee_type,
 --     replace_trip_fee, void_trip_fee, add_trip_fees, set_trip_domestic. Không gửi saw thì thân lệnh, băm khóa, kết quả và mã lỗi
---     như trước, nên API cũ chạy tiếp.
+--     như trước, nên API cũ chạy tiếp. replace_trip_fee mà đổi loại của khoản thì không nhận saw.
 --   * Hai hàm trong (_change_trip_fees, _change_legacy 8 tham số) nhận thêm p_saw; _begin_command cho lệnh mang saw đi tiếp khi
 --     bản sổ gửi lên cũ hơn; _saw_month (tháng của dòng) và _saw_check (số trong ô) là hàm mới.
 -- Không đổi bảng, view, ràng buộc hay dữ liệu đang có. Không tăng schema_level: bảng băm hàm của release bắt được DB thiếu bản này.
@@ -379,6 +379,8 @@ BEGIN
    SELECT * INTO v_old FROM sokhach.trip_fee_line WHERE id=p_line AND customer_id=p_customer
      AND voided_by_event IS NULL FOR UPDATE;
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_LINE_NOT_FOUND'; END IF;
+   -- SK-001: saw là số của khoản cũ, không nói gì về loại mới. Đổi loại thì không nhận saw, để lệnh vẫn so cả sổ.
+   IF p_saw IS NOT NULL AND v_old.fee_type_id IS DISTINCT FROM p_type AND p_command='replace_trip_fee' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    p_targets:=jsonb_build_array(CASE WHEN v_old.trip_id IS NOT NULL
      THEN jsonb_build_object('trip_id',v_old.trip_id) ELSE jsonb_build_object('legacy_row_id',v_old.legacy_row_id) END);
  END IF;

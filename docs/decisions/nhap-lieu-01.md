@@ -36,7 +36,7 @@ Nhập liệu Sổ khách được sửa tận gốc bằng kiến trúc, không
     - **Mất quyền hay khóa tháng** thì dừng đúng phạm vi đó.
     - Phải có test hai client: ô xung đột không bị ghi đè; ô độc lập lưu đúng một lần; phản hồi muộn không làm mất số, không xóa cảnh báo.
 
-    Cách xét ở [giao thức, mục 10](../../specs/so-khach-loi-nhap.md#10-bị-từ-chối-thì-dừng-tới-đâu). Mô hình và ca hai máy đã có; trang và máy chủ chưa có mã. Web đang chạy vẫn theo quy
+    Cách xét ở [giao thức, mục 10](../../specs/so-khach-loi-nhap.md#10-bị-từ-chối-thì-dừng-tới-đâu). Mô hình, ca hai máy và mã máy chủ đã có (PR 1240, chưa lên web); trang chưa có mã. Web đang chạy vẫn theo quy
     tắc cũ tới khi chặng 3 lên web.
 
 ## Ngày / nguồn
