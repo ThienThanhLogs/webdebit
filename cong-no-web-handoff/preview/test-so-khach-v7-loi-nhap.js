@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
+const { chepGiay } = require(path.join(BO, "chep-giay.js"));
 const { LOI_CAI } = require(path.join(BO, "mo-hinh.js"));
 const { ngauNhien } = require(path.join(BO, "chuoi.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
@@ -117,6 +118,12 @@ for (const secondMove of ["hold", "replace"]) {
     assert.ok(ghi > SO_CHUOI * 5, `chỉ ghi ${ghi} lần: chuỗi không còn thử gì`);
   });
 }
+
+// Bộ chép giấy từng đỏ oan ở các chuỗi này khi chạy 100.000 (chuyến đang chờ bị xóa, đổi thứ tự rồi đổi lại, ô số bị từ chối là ô trống).
+test("lõi thật: tám chuỗi chép giấy từng đỏ ở lượt 100.000 vẫn đi đúng", () => {
+  const tao = noi(lib, { arrows: "ignore", secondMove: "hold" });
+  for (const hat of [18272, 19863, 22063, 23472, 32226, 39739, 41212, 57552]) assert.doesNotThrow(() => chepGiay(hat, tao, COT), `chuỗi ${hat}`);
+});
 
 const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false, xem } = {}) {\n";
 const dauBanSo = (dong) => [DAU_BAN_SO, `${DAU_BAN_SO}        ${dong}\n`];
