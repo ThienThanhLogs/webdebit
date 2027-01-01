@@ -978,6 +978,23 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
   assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
 });
 
+test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
+  const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
+  for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {
+    const loi = moi();
+    go(loi, O("trip:1"), "7200");
+    loi.on.enter();
+    const m = loi.pump();
+    loi.on.snapshot(5, new Map([["trip:1|price", "7200"]]), order);   // trang vẽ đè số đang gửi của mình lên sổ
+    loi.on.reply(m.id, { ok: false, code: "CELL_CHANGED" });
+    assert.equal(loi.s.notices[0].moi, false, ten);
+    loi.on.snapshot(5, new Map(cells), order);
+    assert.equal(loi.s.notices[0].moi, false, ten);
+    loi.on.snapshot(ban, new Map([["trip:1|price", so]]), order);
+    assert.equal(loi.s.notices[0].moi, true, ten);
+  }
+});
+
 // Một số gõ dở ở chuyến vừa bị xóa nằm ở khay; bấm chuyến kế thì nó vào ô, chưa gửi.
 const datTuKhay = () => {
   const loi = moi(), con = ["trip:2", "trip:3"];

@@ -97,6 +97,7 @@
     // Giá lạ đang chờ ở ô (GIA-DON-VI-01): kể riêng, chuyến đó thôi nằm trong số thiếu giá.
     const held = ctx.heldPrices(data);
     for (const item of held) add(item.month, item.key, 'giá chưa ghi');
+    for (const item of ctx.loiChuaLuu?.() ?? []) add(item.month, item.key, 'số chưa lưu');
     for (const item of ctx.missingPrice(data)) if (!held.some(one => one.key === item.key)) add(item.month, item.key, 'chuyến thiếu giá');
     for (const trip of trips) {
       if (trip.status === 'pending_review') add(trip.month, `trip-${trip.id}`, 'chuyến chờ kiểm');

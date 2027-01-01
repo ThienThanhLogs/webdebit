@@ -176,9 +176,11 @@
     if (said) {
       el.classList.add('loi-chua-luu');
       const mine = said.value === null ? 'xóa' : format(o.col, said.value);
-      // Số chưa lưu luôn đứng cạnh số của sổ, dù bị từ chối vì lý do gì: người đọc không được tưởng số của mình đã vào sổ.
-      el.innerHTML = `<span class="loi-cua-toi">${escape(mine)}</span><small class="loi-chu">chưa lưu${said.doc || said.value !== now ? ` · sổ đang có ${escape(format(o.col, now) || 'trống')}` : ''}</small>`
-        + (said.doc ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
+      // Số chưa lưu luôn đứng cạnh số của sổ, dù bị từ chối vì lý do gì: người đọc không được tưởng số của mình đã vào sổ. Riêng đụng số người khác mà màn
+      // chưa vẽ số của họ (moi false) thì chỉ nói "chưa lưu": chưa có gì đúng để nêu hay để chọn.
+      const cho = said.moi === false;
+      el.innerHTML = `<span class="loi-cua-toi">${escape(mine)}</span><small class="loi-chu">chưa lưu${!cho && (said.moi || said.value !== now) ? ` · sổ đang có ${escape(format(o.col, now) || 'trống')}` : ''}</small>`
+        + (cho ? '' : said.moi ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
       return;
     }
     el.innerHTML = plain() + (boDo.has(key) ? `<span class="cell-error unsaved" role="status">Chưa lưu "${escape(boDo.get(key).text)}"</span>` : '');
@@ -272,65 +274,17 @@
     if (!at || !s.active || khoa(at) !== khoa(s.active)) go(); else cellAt(at)?.focus({ preventScroll: true });
   }
 
-  // ---- khay "Chưa vào ô nào", nút đếm, dòng đã dừng ----
-  const SHOWN = 3;
-  const amount = value => (/^-?\d+$/.test(value) ? fmt(value) : value);
-  function paintFoot() {
-    const box = card(), note = box?.querySelector('.subtotal-note');
-    if (!note) return;
-    const month = shownMonth(), list = s.notices.filter(x => x.kind === 'chua-vao-o' || x.kind === 'chua-xoa'), waiting = s.outbox.filter(c => c.state === 'ask');
-    const what = ({ tu: { col }, loai }) => (col === 'price' ? 'đơn giá' : col === 'date' ? 'ngày' : col.startsWith('line:') ? 'phụ phí' : typeName(col === 'other' ? `fee:${loai}` : col));   // khoản thêm ở ô Khác: tên loại của nó
-    const from = x => {
-      if (!x.tu) return '';
-      const name = ten.get(x.tu.row);
-      return `${what(x)} của ${name ? `chuyến ${name}` : 'một dòng đã rời bảng'}${x.code === 'ROW_MOVED' ? ', vừa chuyển tháng' : ''}`;
-    };
-    const chip = x => (x.kind === 'chua-xoa' ? `<span>Chưa xóa ${escape(from(x))}</span>` : button('so', x.id, escape(amount(x.value)), ` title="${escape(from(x) || 'Bấm để đưa vào ô đang chọn')}"`))
-      + button('bo', x.id, '×', ` aria-label="Bỏ số ${escape(x.value === null ? '' : amount(x.value))}"`);
-    const words = some => (list.length || s.loose ? `<span class="odd-extra" role="status">Chưa vào ô nào: ${list.slice(0, some).map(chip).join(' ')}`
-      + `${list.length > some ? ` ${some ? 'và ' : ''}${list.length - some} số${some ? ' khác' : ''}` : ''}${s.loose ? ` <span class="loi-dang-go">${escape(amount(s.loose))}</span>` : ''}</span>` : '');
-    const prices = waiting.filter(c => c.addr.col === 'price').length, empty = waiting.filter(c => c.value === null && c.addr.col !== 'price'), typed = waiting.length - prices - empty.length;
-    // Một ô gộp nhiều khoản thì đếm đủ khoản sẽ xóa.
-    const voids = empty.reduce((sum, c) => sum + (ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1), 0);
-    const count = [prices && `${prices} giá chưa ghi`, typed && `${typed} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
-    // Hết chuyến, hay hàng sổ không nhận số: câu như trang hôm nay. Có số chưa biết của ô nào thì nêu hết ở khay, bấm được.
-    const o = s.active, khay = list.some(x => !x.giay) || (s.loose && (s.cho || !o));
-    if (!khay) {
-      note.querySelector('.loi-cuoi')?.remove();
-      const noi = list.map(x => ({ ...x.giay, value: x.value })), dung = o?.row === DUNG;
-      if (s.loose) noi.push({ month, row: dung ? null : o.row, col: dung ? s.het?.col ?? 'price' : o.col, end: dung && Boolean(s.het?.end), value: s.loose });
-      const said = ctx.veChan(note, noi.filter(x => x.month === month).map(x => ({ ...x, row: x.row && domRow(x.row) })), count);
-      box.classList.toggle('has-stop', said || dung);
-      return;
-    }
-    note.querySelector('.odd-end:not(.loi-cuoi)')?.remove();
-    const html = some => words(some) + (count ? `<button type="button" class="odd-count">${count}</button>` : '');
-    const source = html(SHOWN);
-    let end = note.querySelector('.loi-cuoi');
-    if ((end?.source ?? '') !== source) {
-      if (!end) { note.insertAdjacentHTML('beforeend', '<span class="odd-end loi-cuoi"></span>'); end = note.lastElementChild; }
-      end.source = source;
-      // Không vừa dòng (màn 1280 px) thì nêu bớt số, sau cùng chỉ đếm.
-      for (let some = SHOWN; some >= 0; some -= 1) { end.innerHTML = html(some); const said = end.querySelector('.odd-extra'); if (!said || said.scrollWidth <= said.clientWidth + 1) break; }
-      if (!source) end.remove();
-    }
-    box.classList.toggle('has-stop', source !== '' || s.active?.row === DUNG);
-  }
-  function paintStopped() {
-    root.querySelector('.loi-dung')?.remove();
-    const held = s.outbox.filter(c => c.state === 'wait' && (s.chan.has('tat') || s.chan.has(c.saw.month)));
-    if (!s.chan.size || !card()) return;
-    const why = s.chan.has('tat') ? 'hết phiên hoặc không còn quyền ghi' : `tháng ${[...s.chan.keys()].map(month => Number(month.slice(-2))).join(', ')} đang khóa`;
-    card().insertAdjacentHTML('beforebegin', `<div class="loi-dung" role="alert">Chưa lưu ${held.length} số: ${why}. ${button('tiep', '', 'Gửi tiếp')}</div>`);
-  }
-  // Viên tháng, nút Cần xử lý, nhãn tạm tính đếm cả số đang chờ hỏi (loiCho): đổi tập số chờ thì sổ vẽ lại một nhịp sau.
+  // ---- khay "Chưa vào ô nào", nút đếm, dòng đã dừng (so-khach-v7-loi-dong-tong.js) ----
+  const { paintFoot, paintStopped, loiChuaLuu } = SoKhachV7LoiDongTong.tao({ root, s, card, shownMonth, button, escape, fmt, typeName, domRow, ten, boDo,
+    veChan: (...args) => ctx.veChan(...args), feeClear: (row, type) => ctx.feeClear(row, type) });
+  // Viên tháng, nút Cần xử lý, nhãn tạm tính đếm cả số đang chờ hỏi (loiCho) và dòng còn số chưa lưu (loiChuaLuu): đổi hai tập đó thì sổ vẽ lại một nhịp sau.
   let counted = '';
   function after() {
     gui?.day?.();
     paint();
     paintStopped();
     paintFoot();
-    const now = s.outbox.filter(c => c.state === 'ask').map(c => `${khoa(c.addr)}=${c.value}`).join();
+    const now = [...s.outbox.filter(c => c.state === 'ask').map(c => `${khoa(c.addr)}=${c.value}`), ...loiChuaLuu().map(x => x.key)].join();
     // fitWaits: cột phí nới tại chỗ cho vừa số chờ kèm dấu hỏi; vẽ lại cả sổ phải đợi người dùng gõ xong ô khác.
     if (now !== counted) { counted = now; ctx.fitWaits(); ctx.paintSoon(); }
   }
@@ -539,7 +493,9 @@
     if (own) { swallow(event); press_(own.dataset.loiNut, own.dataset.id); return; }
     if (el.closest('.odd-count')) { swallow(event); nextWaiting(); return; }
     const o = addrOf(el);
-    if (!o || event.shiftKey || event.ctrlKey || event.metaKey) return;
+    if (!o) return;
+    // Shift, Ctrl, ⌘, Alt + bấm không mở ô nhập nào (mục 10 điểm 13). stopPropagation chứ không chặn hẳn: copy-ui còn nghe ở pha capture để chọn vùng.
+    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) { if (!el.closest('button,a,label')) event.stopPropagation(); return; }
     if (el.matches('input[data-loi]')) { event.stopImmediatePropagation(); return; }
     if (el.closest('button,a,label')) return;
     event.stopImmediatePropagation();
@@ -596,5 +552,5 @@
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho });
+  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho, loiChuaLuu });
 };

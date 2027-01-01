@@ -47,11 +47,12 @@ const SoKhachV7LoiNhap = (() => {
     const ketThuc = (c, result, code) => s.results.set(c.id, code ? { result, code } : { result });
     const boLenh = c => s.outbox.splice(s.outbox.indexOf(c), 1);
     const thoiCho = c => { boLenh(c); ketThuc(c, 'dropped', 'REPLACED'); };
-    // Câu "chưa lưu" tại ô. doc chỉ có ở số đụng số người khác: màn đã có số của họ chưa, có rồi mới được ghi đè.
-    function chuaLuu(c, result, code, doc) {
+    // Câu "chưa lưu" tại ô. doc, moi chỉ có ở số đụng số người khác. doc: mine() nhận, theo giám khảo. moi: màn đã vẽ số của người kia thật chưa (ô khác số đã
+    // thấy, hay bản mới hơn bản lúc bị từ chối): có rồi màn mới nói "sổ đang có" và đưa hai nút (mục 10 điểm 11).
+    function chuaLuu(c, result, code, doc, moi = doc && daVe(c)) {
       ketThuc(c, result, code);
       const cau = neu('xung-dot', c.addr, c.value, { id: c.id, result, code, at: c.at, thang: c.saw.month, op: c.op, loai: c.loai, dongY: c.dongY, ...kemGhiChu(c.note) });
-      if (doc !== undefined) cau.doc = doc;
+      if (doc !== undefined) Object.assign(cau, { doc, moi, saw: c.saw, ban: s.so.version });
     }
     const xungDot = (c, doc) => chuaLuu(c, 'conflict', 'CELL_CHANGED', doc);
     // Gõ lại lưu được thì gỡ câu của các số gõ trước nó ở đúng ô đó.
@@ -294,6 +295,9 @@ const SoKhachV7LoiNhap = (() => {
     const soatHoi = () => { for (const c of s.outbox.filter(x => x.state === 'ask')) soatCho(c); };
     // Sổ trên màn đã khác số lệnh này đã thấy, tức đã có số của người kia để chọn.
     const daCoSoKhac = c => soTrongSo(oDaThay(c)) !== giaTri(c.saw) || (c.saw.counted !== undefined && s.so.cells.get(`${c.addr.row}|counted`) !== c.saw.counted);
+    // Trang vẽ đè số đang gửi của mình lên sổ, nên ô trùng số đó chưa phải số của người kia. Khoản thêm thì ô là tổng đã cộng.
+    const daVe = c => daCoSoKhac(c) && ![c, ...s.outbox.filter(y => cungO(y, c))]
+      .some(y => soTrongSo(oDaThay(c)) === (y.op === 'add' ? String(BigInt(giaTri(y.saw) ?? 0) + BigInt(y.value)) : y.value));
 
     const on = {
       digit(chu) {
@@ -509,9 +513,9 @@ const SoKhachV7LoiNhap = (() => {
           for (const x of s.outbox.filter(x => x.addr.row === c.addr.row && x.saw.month === c.saw.month)) { boLenh(x); ketThuc(x, 'dropped', code); veKhay(x, code); }
           return;   // không số nào trong sổ lộ ra: số chờ xét ở bản sổ sau (mục 7 điểm 6)
         } else if (code === 'CELL_CHANGED') {
-          const doc = daCoSoKhac(c);
+          const doc = daCoSoKhac(c), moi = daVe(c);
           xungDot(c, doc);   // số bị máy chủ từ chối
-          for (const x of s.outbox.filter(x => cungO(x, c))) { boLenh(x); chuaLuu(x, 'dropped', 'CELL_STOPPED', doc); }
+          for (const x of s.outbox.filter(x => cungO(x, c))) { boLenh(x); chuaLuu(x, 'dropped', 'CELL_STOPPED', doc, moi); }
         } else { chuaLuu(c, 'refused', code); return; }
         soatHoi();
       },
@@ -537,7 +541,7 @@ const SoKhachV7LoiNhap = (() => {
         for (const [row, d] of s.daDoi) if (d.thang === null && s.thang.has(row) && (s.so.cells.get(`${row}|date`) ?? d.sau) === d.sau) d.thang = s.thang.get(row);
         s.notices = s.notices.filter(x => !(x.giay?.row && soTrongSo(x.giay) === x.value));   // số nêu kèm hàng mà nay sổ đã có
         xetHang();
-        for (const x of s.notices) if ('doc' in x) x.doc = true;
+        for (const x of s.notices) if ('doc' in x) { x.doc = true; x.moi ||= v > x.ban || daVe(x); }   // vẽ lại bản cũ chưa phải là đã thấy số của người kia
         soatHoi();
         xet(thangCu);   // hết xét bản sổ mới
       },
