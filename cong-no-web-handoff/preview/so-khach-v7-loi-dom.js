@@ -69,46 +69,28 @@
     return o.col === 'price' ? tr.cells[priceIndex()] ?? null : tr.querySelector(`:scope>td.fee.own[data-fee-type="${CSS.escape(o.col.slice(4))}"]`);
   }
   // matGia: dòng không còn nhận đơn giá theo bản sổ mới nhất, kể cả khi màn chưa vẽ lại và ô trông vẫn gõ được.
-  const matGia = new Set();
+  const matGia = new Set(), daXoa = new Set();   // daXoa: dòng đã bị xóa theo bản sổ mới nhất, không ô nào nhận số
   let daVeTu = null;
-  const suaDuoc = o => o.row !== DUNG && !(o.col === 'price' && matGia.has(o.row)) && cellAt(o)?.matches('td.editable,.info-edit,td.fee.own.fee-edit') === true;
+  const suaDuoc = o => o.row !== DUNG && !daXoa.has(o.row) && !(o.col === 'price' && matGia.has(o.row)) &&cellAt(o)?.matches('td.editable,.info-edit,td.fee.own.fee-edit') === true;
   const format = (col, value) => (value === null ? '' : col === 'price' ? fmt(value) : model.formatVnd(BigInt(value)));
 
-  // ---- đưa sổ vừa vẽ vào lõi ---- ('date': ngày nghiệp vụ YYYY-MM-DD, đúng chữ máy chủ so với saw.text)
+  // ---- đưa sổ vừa vẽ vào lõi ----
   let drawn = new Map();       // số các ô theo bản vừa vẽ
   const ten = new Map();       // dòng → container đã thấy, để còn gọi tên chuyến sau khi nó rời sổ
   const original = new Map();  // ô → { html, label, value } trước khi file này đụng vào
   function feed() {
     const data = ctx.snapshot;
     if (!data) return;
-    const cells = new Map();
-    const put = (row, col, v) => { if (v !== null && v !== undefined) cells.set(`${row}|${col}`, String(v)); };
-    const fees = (row, lines) => {
-      const byType = new Map();
-      for (const line of lines ?? []) {
-        byType.set(line.fee_type_id, (byType.get(line.fee_type_id) ?? 0n) + BigInt(line.amount_vnd));
-        if (line.id !== null && line.id !== undefined) put(row, `line:${line.id}`, line.amount_vnd);   // khoản thêm còn chờ chưa có mã
-      }
-      for (const [type, v] of byType) put(row, `fee:${type}`, v);
-    };
-    for (const trip of data.trips ?? []) {
-      const row = `trip:${trip.id}`;
-      put(row, 'price', trip.unit_price_vnd); put(row, 'date', trip.event_date); put(row, 'fee:domestic', trip.domestic_vnd); fees(row, trip.fee_lines);
-    }
-    for (const old of data.legacy_rows ?? []) {
-      const row = `legacy:${old.id}`, cur = old.current ?? {};
-      put(row, 'price', cur.unit_price_vnd); put(row, 'date', cur.event_date); put(row, 'fee:domestic', old.domestic_vnd);
-      put(row, 'counted', model.legacyShown(cur.counted_vnd, old)); fees(row, old.fee_lines);
-    }
-    // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.
-    const thang = new Map([...(data.trips ?? []).filter(x => !x.deleted).map(x => [`trip:${x.id}`, String(x.month).slice(0, 7)]),
-      ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => [`legacy:${x.id}`, String(x.current?.month ?? x.month).slice(0, 7)])]);
+    const { cells, thang } = SoKhachV7LoiO.docSo(data, model.legacyShown);
     const rows = hangVe();
     drawn = cells;
     daVeTu = data;
     for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
     for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
+    const phiCho = s.outbox.filter(c => c.state === 'ask' && c.addr.col.startsWith('fee:'));
     on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: locViec(), xem: shownMonth() ?? undefined });
+    // Khoản đang chờ ở ô bị bỏ vì người khác vừa đổi đúng ô đó: câu "Chưa lưu" nói như trang hôm nay.
+    for (const c of phiCho) if (s.notices.some(x => x.id === c.id)) ctx.feeChanged(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
     boCauHoi();
   }
   // Dòng vừa thành không nhận đơn giá (chờ kiểm, đã loại) mà còn giá đang hỏi: thôi hỏi, nêu số ở "Chưa lưu" như trang hôm nay.
@@ -124,8 +106,8 @@
   }
   const locViec = () => card()?.matches('.is-todo:not(.is-note)') === true;
   const hangVe = () => ctx.loiHang().filter(h => KEY.test(h.row)).map(h => {
-    const tr = root.querySelector(`.trip-list tr[data-row="${CSS.escape(h.row)}"]`), diec = [...tr.querySelectorAll(':scope>td.fee.own:not(.fee-edit)')].map(td => `fee:${td.dataset.feeType}`);
-    matGia[h.takes ? 'delete' : 'add'](coreRow(h.row));
+    const tr = root.querySelector(`.trip-list tr[data-row="${CSS.escape(h.row)}"]`), diec = [...tr.querySelectorAll(h.gone ? ':scope>td.fee.own' : ':scope>td.fee.own:not(.fee-edit)')].map(td => `fee:${td.dataset.feeType}`);   // chuyến đã xóa: không ô phí nào nhận
+    matGia[h.takes ? 'delete' : 'add'](coreRow(h.row)); daXoa[h.gone ? 'add' : 'delete'](coreRow(h.row));
     if (!h.takes || !tr.cells[priceIndex()]?.matches('.editable,.info-edit')) diec.push('price');
     return { row: coreRow(h.row), shown: h.shown, empty: h.empty, work: h.work, doubt: h.doubt, loose: h.loose, diec };
   });
@@ -302,7 +284,16 @@
     veChan: (...args) => ctx.veChan(...args), feeClear: (row, type) => ctx.feeClear(row, type) });
   // Viên tháng, nút Cần xử lý, nhãn tạm tính đếm cả số đang chờ hỏi (loiCho) và dòng còn số chưa lưu (loiChuaLuu): đổi hai tập đó thì sổ vẽ lại một nhịp sau.
   let counted = '', countedFees = '';
+  // Gõ lại đúng số cũ của ô phí mà sổ vừa đọc có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ. Nói như trang hôm nay.
+  function goLaiSoCu() {
+    const g = s.goLai;
+    s.goLai = null;
+    if (!g || !ctx.snapshot) return;
+    const dang = SoKhachV7LoiO.docSo(ctx.snapshot, model.legacyShown).cells.get(`${g.addr.row}|${g.addr.col}`) ?? null;
+    if (dang !== g.value) ctx.feeChanged(g.addr.row, g.addr.col.slice(4), BigInt(g.value));
+  }
   function after() {
+    goLaiSoCu();
     gui?.day?.();
     paint();
     paintStopped();
@@ -321,6 +312,13 @@
     after();
     if ((s.active && khoa(s.active)) !== truoc) go();
     return ra;
+  }
+
+  // Bấm Ghi ở bảng dán (cùng tham số với heldPaste của đường cũ). after: dòng ngay dưới cột vừa dán, null khi ghép theo số container.
+  function loiSapDan(list, from, last) {
+    const col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price', o = key => ({ row: key.replace('-', ':'), col });
+    const after = last && (s.order[s.order.indexOf(o(last).row) + 1] ?? DUNG);
+    return on.sapDan(list.map(item => o(item.key)), after && { row: after, col });
   }
 
   // ---- tiêu điểm ----
@@ -374,7 +372,7 @@
   const swallow = event => { event.preventDefault(); event.stopImmediatePropagation(); };
   function doneNotice(from) {
     if (from?.col !== 'price' || s.active?.row !== DUNG || !card()?.matches('.is-todo:not(.is-note)')) return;
-    const left = ctx.loiHang().some(h => h.owes && loi.shown({ row: coreRow(h.row), col: 'price' }) === null) || s.outbox.some(c => c.state === 'ask');
+    const left = ctx.loiHang().some(h => h.owes && loi.shown({ row: coreRow(h.row), col: 'price' }) === null) || s.outbox.some(c => c.state === 'ask' || c.source === 'paste') || s.sapDan.length > 0;   // cột vừa dán chưa vào sổ thì chưa đủ
     if (!left) showNotice(`Đã đủ giá tháng ${Number(shownMonth().slice(-2))}.`);
   }
   function move(event) {
@@ -594,5 +592,5 @@
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiDangGoi, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDoDang, loiDangGoi, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
 };

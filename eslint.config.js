@@ -70,6 +70,7 @@ module.exports = [
         SoKhachV7ConTro: "readonly",   // con trỏ đi đâu khi gõ giá (so-khach-v7-con-tro.js)
         SoKhachV7LoiO: "readonly",      // ô và số đã thấy của lõi (so-khach-v7-loi-o.js)
         SoKhachV7LoiKhay: "readonly",   // khay "Chưa vào ô nào" của lõi (so-khach-v7-loi-khay.js)
+        SoKhachV7LoiDan: "readonly",   // dán vào lõi (so-khach-v7-loi-dan.js)
         SoKhachV7LoiDongTong: "readonly",   // dòng tổng của màn lõi (so-khach-v7-loi-dong-tong.js)
         SoKhachV7LoiBoGo: "readonly",   // bộ gõ đang ghép chữ ở ô nhập của màn lõi (so-khach-v7-loi-bo-go.js)
         SoKhachV7LoiNhap: "readonly",   // lõi nhập liệu (so-khach-v7-loi-nhap.js)

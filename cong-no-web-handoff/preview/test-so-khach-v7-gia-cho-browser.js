@@ -337,7 +337,7 @@ test('sổ đổi lúc còn giá chờ: chuyến còn sửa được thì số v
     'người khác ghi giá khác': nhapLoi ? [set('75000000'), '800.000 chưa lưu · sổ đang có 75.000.000 Ghi số của tôi Giữ số đang có']
       : [set('75000000'), '800.000 ?', /^Giá chỉ 800\.000 đ\?\s*Sổ đang có 75\.000\.000 đ/],
     'người khác ghi đúng số đó': [set('800000'), '800.000'],
-    'chuyến bị xóa': [row => { row.deleted = true; }, null, null, /Chưa lưu.*800\.000.*DEMU1000011/s],
+    'chuyến bị xóa': [row => { row.deleted = true; }, null, null, nhapLoi ? /Chưa lưu Đơn giá chuyến DEMU1000011 \(800\.000 đ\): dòng này không còn trong sổ\./ : /Chưa lưu.*800\.000.*DEMU1000011/s],
     'chuyến bị loại': [row => { row.status = 'rejected'; }, 'Thiếu giá', null, /Chưa lưu.*800\.000.*DEMU1000011/s],
     'chuyến thành chờ kiểm': [row => { row.status = 'pending_review'; }, null, null, /Chưa lưu.*800\.000.*DEMU1000011/s],
   };
@@ -347,6 +347,8 @@ test('sổ đổi lúc còn giá chờ: chuyến còn sửa được thì số v
     if (cell !== null) assert.equal(await text(price(page, 11)), cell, name);
     if (question) { await price(page, 11).click(); assert.match(await text(ask(page)), question, name); }
     if (notice) assert.match(await said(page), notice, name);
+    // Đường nhập mới: giá chờ của chuyến đã xóa còn nằm ở khay "Chưa vào ô nào" (spec lõi mục 6).
+    if (nhapLoi && name === 'chuyến bị xóa') assert.equal(await footSays(page), 'Chưa vào ô nào:800.000×', name);
     assert.equal(await page.locator('.odd-count').count(), question ? 1 : 0, name);
     assert.deepEqual(sent(world), [], name);
   }, six);
@@ -641,9 +643,11 @@ test('dán cột giá đè lên các giá chờ: chuyến nào ghi xong thì h�
     await paste(page, 11, '71000000\n72000000');
     await page.waitForFunction(() => !document.querySelector('.paste-review'));
     await settled(page);
-    assert.deepEqual((await prices(page)).slice(0, 3), stop ? ['71.000.000', '810.000 ?', '820.000 ?'] : ['71.000.000', '72.000.000', '820.000 ?']);
+    // Đường nhập mới: số dán đã thay số chờ, nên dán bị từ chối thì ô nêu số dán, không quay về số chờ cũ (spec lõi mục 10).
+    assert.deepEqual((await prices(page)).slice(0, 3), !stop ? ['71.000.000', '72.000.000', '820.000 ?']
+      : ['71.000.000', nhapLoi ? '72.000.000 chưa lưu · sổ đang có trống ×' : '810.000 ?', '820.000 ?']);
     assert.deepEqual(inBook(world).slice(0, 3), ['71000000', stop ? null : '72000000', null]);
-    assert.match(await footSays(page), stop ? /2 giá chưa ghi/ : /1 giá chưa ghi/);
+    assert.match(await footSays(page), stop && !nhapLoi ? /2 giá chưa ghi/ : /1 giá chưa ghi/);   // số bị từ chối đứng ở ô của nó, không tính là giá chờ
     assert.equal(await ask(page).count(), 0, 'con trỏ về ô đã dán, ô đó không còn chờ');
   }, six);
 });
@@ -660,7 +664,9 @@ test('bấm Vẫn ghi lúc trang đang ghi cột giá vừa dán: số đó xế
   release();
   await page.waitForFunction(() => !document.querySelector('.paste-review'));
   await settled(page);
-  assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000'], [11, '800000']]);
+  // Đường nhập mới: mỗi giá là một lệnh trong một hàng đợi, số vừa đồng ý có thể đi xen giữa; mỗi số vẫn đi đúng một lần.
+  assert.deepEqual(nhapLoi ? sent(world).toSorted((a, b) => a[0] - b[0]) : sent(world),
+    nhapLoi ? [[11, '800000'], [13, '73000000'], [14, '74000000']] : [[13, '73000000'], [14, '74000000'], [11, '800000']]);
   assert.deepEqual(inBook(world), ['800000', null, '73000000', '74000000', null, null]);
 }, six));
 
@@ -1214,7 +1220,9 @@ test('chỗ về không còn (chuyến vừa bị người khác xóa hay dời 
     assert.equal(await at(page), 'ô dừng', why);
     await type(page, '75000000', 'Enter');
     await settled(page);
-    assert.match(await footSays(page), /Chưa ghi 75\.000\.000/, why);
+    // Đường nhập mới: chỗ về không còn thì số gõ tiếp chưa biết của chuyến nào, đứng ở khay "Chưa vào ô nào" (spec lõi mục 6).
+    if (nhapLoi) assert.equal(await footSays(page), `Chưa vào ô nào:75.000.000×${answer === yes ? '' : ' 1 giá chưa ghi'}`, why);
+    else assert.match(await footSays(page), /Chưa ghi 75\.000\.000/, why);
     assert.deepEqual(sent(world), answer === yes ? [[id, '800000']] : [], why);
   }, world => { six(world); world.trips.splice(1, 0, ...[91, 92].map(id => trip(id, { month: '2026-08-01', event_date: `2026-08-${id - 70}` }))); });
 });
@@ -1792,7 +1800,9 @@ test('chuyến đang đứng vừa bị người khác xóa hay dời tháng, k�
     await lose(13);
     assert.equal(await at(page), 'ô dừng', why);
     await type(page, '73000000', 'Enter', '74000000', 'Enter');
-    assert.match(await footSays(page), /Chưa ghi 73\.000\.000, 74\.000\.000/, why);
+    // Đường nhập mới: số gõ lúc không chắc đứng ở khay "Chưa vào ô nào" (spec lõi mục 6), không tự rời khay khi chuyến khác nhận số bằng nó.
+    if (nhapLoi) assert.equal(await footSays(page), 'Chưa vào ô nào: 73.000.000, 74.000.000 1 giá chưa ghi', why);
+    else assert.match(await footSays(page), /Chưa ghi 73\.000\.000, 74\.000\.000/, why);
     await price(page, 14).click();
     await type(page, '74000000', 'Enter');
     await price(page, 12).click();
@@ -1804,7 +1814,8 @@ test('chuyến đang đứng vừa bị người khác xóa hay dời tháng, k�
     await lose(16);   // đang đứng ở ô phụ phí của chuyến 16
     assert.equal(await at(page), 'ô dừng', why);
     await type(page, '400000', 'Enter');
-    assert.match(await footSays(page), /Chưa ghi 73\.000\.000, 72\.000\.000, 400\.000/, why);
+    if (nhapLoi) assert.equal(await footSays(page), 'Chưa vào ô nào: 74.000.000, 73.000.000, 800.000, 72.000.000, 400.000', why);
+    else assert.match(await footSays(page), /Chưa ghi 73\.000\.000, 72\.000\.000, 400\.000/, why);
     await settled(page);
     assert.deepEqual(sent(world), [[11, '71000000'], [14, '74000000'], [15, '75000000']], why);
     assert.deepEqual([feesOf(world, 15), feesOf(world, 11)], [[[1, '300000']], []], why);
@@ -2089,7 +2100,9 @@ test('chuyến đã bị xóa mà màn chưa kịp vẽ: đứng ở đó gõ gi
   await page.waitForFunction(() => !document.querySelector('tr[data-row="trip-11"]'));
   await settled(page);
   assert.match(await footSays(page), /172\.000\.000.*171\.000\.000.*310\.000/);
-  assert.match(await said(page), /Chưa lưu đơn giá "800\.000"/, 'số chờ của chuyến đã xóa cũng nêu ra');
+  // Đường nhập mới: giá chờ của chuyến đã xóa vào khay "Chưa vào ô nào" (spec lõi mục 6), câu "Chưa lưu" nêu tên ô rồi số như mọi ô khác.
+  if (nhapLoi) assert.deepEqual([await footSays(page), await said(page)], ['Chưa vào ô nào: 172.000.000, 171.000.000, 310.000, 800.000', 'Chưa lưu Đơn giá chuyến DEMU1000012 (800.000 đ): dòng này không còn trong sổ.']);
+  else assert.match(await said(page), /Chưa lưu đơn giá "800\.000"/, 'số chờ của chuyến đã xóa cũng nêu ra');
   assert.deepEqual([errors, posts(world).length], [[], 0]);
 }, twoFees));
 
@@ -2344,7 +2357,8 @@ test('cột giá vừa dán còn xếp hàng sau một giá gõ trước đó: b
     assert.equal(await at(page), 'trip-13 giá');
     await type(page, '73000000', 'Enter');
     await settled(page);
-    assert.deepEqual(inBook(world), ['71000000', '72000000', '73000000', null, null, null]);
+    // Đường nhập mới: giá bị từ chối chỉ dừng ô của nó, giá dán ở chuyến sau vẫn vào sổ (giao thức mục 10, quyết định 12).
+    assert.deepEqual(inBook(world), ['71000000', '72000000', '73000000', nhapLoi ? '74000000' : null, null, null]);
   }, six);
 });
 // Lượt dán sau bị từ chối thì chưa lệnh nào đi. Từng dời chỗ gõ dở như đã dán: trả lời giá chờ xong, giá gõ tiếp cách chỗ của nó hai chuyến.

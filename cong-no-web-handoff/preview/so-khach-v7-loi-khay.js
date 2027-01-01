@@ -24,8 +24,8 @@ const SoKhachV7LoiKhay = (() => {
     const giuODung = () => s.loose !== '' || s.notices.some(x => x.kind === 'chua-vao-o' && x.giay && x.giay.row === null && x.giay.month === s.thangXem)
       || (!s.het?.end && !s.tro.chosen);
     // Số đã nêu mà vừa vào đúng một chuyến thì rời câu. Gõ ở một hàng thì chính hàng đó phải nhận.
-    function goKhoiCau(addr, value) {
-      const i = s.notices.findIndex(x => x.giay && (x.giay.col === 'price') === (addr.col === 'price') && x.value === value && (x.giay.row ?? addr.row) === addr.row);
+    function goKhoiCau(addr, value, told) {
+      const i = s.notices.findIndex(x => (!told || told.has(x)) && x.giay &&(x.giay.col === 'price') === (addr.col === 'price') && x.value === value && (x.giay.row ?? addr.row) === addr.row);
       if (i >= 0) s.notices.splice(i, 1);
     }
     const catKhay = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ''; } };

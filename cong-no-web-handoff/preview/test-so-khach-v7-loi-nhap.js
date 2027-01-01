@@ -82,7 +82,7 @@ const phamRanhGioi = (ma) => ma.match(CAM) ?? [];
 
 test("lõi không nhắc tới trang, mạng, giờ hay số ngẫu nhiên", () => {
   assert.deepEqual(phamRanhGioi(NGUON), []);
-  for (const ten of ["so-khach-v7-loi-o.js", "so-khach-v7-loi-khay.js"]) assert.deepEqual(phamRanhGioi(fs.readFileSync(path.join(__dirname, ten), "utf8")), [], ten);
+  for (const ten of ["so-khach-v7-loi-o.js", "so-khach-v7-loi-khay.js", "so-khach-v7-loi-dan.js"]) assert.deepEqual(phamRanhGioi(fs.readFileSync(path.join(__dirname, ten), "utf8")), [], ten);
 });
 
 test("phép quét ranh giới đỏ khi bản chép có một dòng vi phạm", () => {
@@ -795,6 +795,37 @@ const voi = (thuVien, them = {}) => {
 };
 const LA = (m) => (m.value === "25" ? "PRICE_ODD" : null);
 
+// Số dán không có hàng chắc chắn nằm ở khay trong khi con trỏ vẫn ở một chuyến; rồi ghé đồng ý một phí đang chờ.
+const gheKhiConSoDan = (xao) => {
+  const thang = thangCua(["trip:1", "trip:2", "trip:3", "trip:9"]);
+  const loi = voi(lib, { thang, hoi: (y) => (y.value === "9" ? "PRICE_ODD" : null) });
+  loi.on.click(O("trip:3", "fee:1"));
+  loi.on.input("9");
+  loi.on.click(O("trip:1"));
+  loi.on.input("10");
+  loi.on.enter();
+  loi.on.pasteAt([[O("trip:2"), "41"], [null, "42"]]);
+  if (xao) loi.ve(["trip:1", "trip:2", "trip:9", "trip:3"]);   // chèn dưới chỗ đang đứng: chưa dừng
+  assert.deepEqual(loi.s.active, O("trip:2"));
+  loi.on.click(O("trip:3", "fee:1"));
+  loi.on.answer(true);
+  return loi;
+};
+
+test("mục 7 điểm 5: còn giá dán ở khay mà chưa dừng, ghé đồng ý phí chờ xong vẫn về chỗ đang gõ dở", () => {
+  const loi = gheKhiConSoDan(false);
+  // Luật con trỏ có hai chỗ có thể nên tới ô dừng của trang hôm nay, không phải dừng vì không chắc (active null).
+  assert.deepEqual([loi.s.active, so(loi)], [O("DUNG"), ["42"]]);
+});
+
+test("mục 6 điểm 6: dừng sau lượt ghé là lượt dừng mới, bấm ô thì đặt số gõ trong lượt ấy chứ không phải giá dán cũ", () => {
+  const loi = gheKhiConSoDan(true);
+  assert.equal(loi.s.active, null);
+  dong(loi, "43");
+  loi.on.click(O("trip:2"));
+  assert.deepEqual([loi.s.draft?.text, so(loi)], ["43", ["42"]]);
+});
+
 test("nút đếm sang tháng khác nhớ chỗ đang chép: trả lời xong, giá kế tiếp vẫn vào chuyến của tháng đó", () => {
   const T11 = ["trip:1", "trip:2", "trip:3"], T12 = ["trip:9"];
   const thang = new Map([...T11.map((r) => [r, "2026-11"]), ["trip:9", "2026-12"]]);
@@ -866,6 +897,17 @@ test("mục 6 điểm 6: số ở khay chỉ tự vào ô cùng loại; ô khác
     loi.on.enter();
     assert.deepEqual([guiHet(loi).map((m) => [m.cell.col, m.value]), so(loi)], [[[sang, "41"]], []], `${cu} → ${sang}`);
   }
+});
+
+// Số dán thừa dưới hàng cuối cũng mang cột đã dán: không rơi vào ô khác loại.
+test("mục 6 điểm 6: giá dán thừa dưới hàng cuối đã lấy vào ô giá thì không theo tay bấm sang ô phí", () => {
+  const loi = moi({ cells: [["trip:1|fee:1", "500"]] });
+  loi.on.click(O("trip:3"));
+  loi.on.paste(O("trip:3"), ["41", "42"]);
+  loi.on.click(O("trip:2"));
+  loi.on.pick("42");
+  loi.on.click(O("trip:1", "fee:1"));
+  assert.deepEqual([so(loi), loi.s.draft], [["42"], null]);
 });
 
 test("Delete ở số chờ đang ghé: đứng tại ô, mốc giấy của chỗ đang gõ dở còn nguyên, gõ lại rồi Enter thì bảng vừa đổi vẫn làm dừng", () => {

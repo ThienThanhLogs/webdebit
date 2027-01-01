@@ -395,7 +395,7 @@
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
-      const over = loi ? () => {} : ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
+      const over = (loi ? ctx.loiSapDan : ctx.heldPaste)(plan.items.filter(item => item.status === 'write' || item.status === 'same')   // con trỏ tính là đã dán từ lúc này
         .map(item => ({ key: `trip-${item.tripId}`, value: String(plan.fee ? item.amountVnd : item.priceVnd), fee: plan.fee?.typeId ?? null })), pasteFrom, plan.last);
       let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
       const leave = () => { moved = true; };

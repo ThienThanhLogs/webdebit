@@ -43,11 +43,15 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
   // Khoản lõi nhận được: đang bật, bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc (hai đường thì mất thứ tự).
   const takes = (target, line) => Boolean(core()?.coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
   // Sửa số hay ghi chú của một khoản. line: khoản như khung đang hiện, gồm phần đổi còn đang lưu.
-  function change(job, line) {
+  async function change(job, line) {
     if (!takes(job.where, line)) { box.add(job); return; }
+    const truoc = box.onLine(line.id);
+    box.cho(job);
+    // Khoản còn lệnh sửa chưa có kết quả: lưu xong khoản mang mã mới, lệnh lõi xếp theo mã cũ thì bị bỏ, mà lõi chỉ thấy mã mới khi màn vẽ
+    // lại (màn hoãn vẽ lúc ô đang mở). Đợi rồi đi hàng việc của khung: nó đọc khoản lúc gửi và máy chủ so cả sổ.
+    if (truoc.length) { await box.xong(truoc); box.chuyen(job); return; }
     const amount = job.change.amount_vnd ?? String(line.amount_vnd);
     box.expect(line.id, { fee_type_id: Number(line.fee_type_id), amount_vnd: amount, note: job.change.note ?? line.note ?? '' });
-    box.cho(job);
     box.gan(job, core().suaKhoan(job.where, box.now(line.id), amount, job.change.note));
   }
   function remove(job, line) {
@@ -60,13 +64,20 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     seen = null;
     if (!core() || job.where === 'batch') { box.add(job); return; }
     const chup = typed?.row === job.where ? typed : core().chup(job.where);
+    // Dòng người gõ đã đồng ý một Thành tiền gồm cả việc còn đợi: việc trước không lưu được thì số đồng ý sai, mà lõi gửi không xét. Đợi rồi
+    // đi hàng việc của khung, ở đó Thành tiền được so lại trước khi gửi.
+    const truocDong = job.agreed?.size ? box.cungDong(job) : [];
+    if (truocDong.length) { box.cho(job); await box.xong(truocDong); box.chuyen(job); return; }
     box.cho(job);
     try {
       // Thêm loại còn đọc lại danh mục: cũng là việc đang chạy của trang, xong mới tới lệnh ghi khoản.
       const error = await api.track(naming(job));
       if (error) { box.settle(job, { error }); return; }
     } catch (problem) { box.settle(job, { error: problem.message }); return; }
-    box.gan(job, core().them(job.where, job.typeId, job.amount.toString(), { note: job.note, chup }));
+    // Số đã thấy của khoản gõ sau là số TRƯỚC các khoản cùng loại của mình chưa có kết quả (bản vẽ có thể đã cộng chúng vào): khoản trước lưu
+    // được thì lõi tự nâng số này, bị từ chối thì số này vẫn đúng.
+    job.chup = box.adding(job.where).find(other => other !== job && other.typeId === job.typeId && other.chup)?.chup ?? chup;
+    box.gan(job, core().them(job.where, job.typeId, job.amount.toString(), { note: job.note, chup: job.chup }));
   }
 
   // "Ghi số của tôi" ở khoản đụng số người khác. ask: dòng sổ gốc lệch phép cộng thì hỏi lại Thành tiền, vì số người gõ đã đồng ý là theo sổ cũ.

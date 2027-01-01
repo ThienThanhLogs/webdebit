@@ -112,9 +112,21 @@
       else if (info.blocked) lost.push([item, info.blocked]);
       else if (!clear) continue;   // khoản đã mất rồi (xóa bằng đường khác, người khác xóa): không còn gì để báo
       else if (hidden) lost.push([item, `bảng không còn cột này. ${typed ? 'Gõ' : 'Xóa'} ở ô Khác.`]);
-      else if (typed) lost.push([item, `ô này vừa đổi thành ${clear.seen.split('|').filter(Boolean).map(value => model.formatVnd(BigInt(value))).join(' và ') || 'trống'}. Xem lại rồi gõ lại.`]);
-      else lost.push([item, 'ô này vừa đổi. Xem lại rồi xóa lại.']);
+      else lost.push([item, changedWhy(clear.seen, typed)]);
     }
+  }
+  // Người khác vừa đổi đúng ô đang chờ: nói ô đang có gì (số vừa gõ), hay bảo xem lại rồi xóa lại (lệnh xóa).
+  const changedWhy = (seen, typed) => (typed
+    ? `ô này vừa đổi thành ${seen.split('|').filter(Boolean).map(value => model.formatVnd(BigInt(value))).join(' và ') || 'trống'}. Xem lại rồi gõ lại.`
+    : 'ô này vừa đổi. Xem lại rồi xóa lại.');
+  // Như câu trên cho đường nhập mới, khi lõi đã bỏ khoản chờ. target: 'trip:11' | 'legacy:2'. amount: số vừa gõ, null là lệnh xóa.
+  function feeChanged(target, type, amount) {
+    const info = ctx.feeTarget(target);
+    if (!info) return;
+    const name = type === 'domestic' ? model.PART_NAMES.domestic : ctx.feeTypeName(Number(type));
+    const what = amount === null ? `${name} của ${info.what}` : `${name} ${model.formatVnd(amount)} của ${info.what}`;
+    lost.push([{ target, type, what, amount }, changedWhy(feeClear(target, type)?.seen ?? '', amount !== null)]);
+    tellLostWaits();
   }
   // Vào danh sách "Chưa lưu …" như số chưa ghi được: ô khác lưu xong thì câu vẫn còn, tới khi chính ô này được ghi hay người dùng bấm ×. Phí còn tính vào nợ mà ô hết dấu chờ.
   function tellLostWaits() {
@@ -135,5 +147,5 @@
     tellLostWaits();
   }
   ctx.leaveChecks.push(() => waiting.size > 0);
-  Object.assign(ctx, { feeClear, feeAsk, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits, feeLost });
+  Object.assign(ctx, { feeClear, feeAsk, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits, feeLost, feeChanged });
 };
