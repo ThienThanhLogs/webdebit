@@ -5,6 +5,7 @@
 window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   'use strict';
   const { root } = ctx;
+  const CHO_SO = 3000;   // đợi sổ đọc lại tối đa từng này
   let held = null;   // khoản vừa Enter đang chờ máy chủ
   const keys = [];   // phím gõ trong lúc chờ, còn chưa vào đâu
   const put = (box, value) => { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -95,11 +96,13 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
   return {
     wait(job) { if (frame.drawer()?.hang) { held = job; duoi = hangDuoi(job.where); } },
     // Khoản đã có kết quả (hay chưa rõ). Được nhận thì đợi sổ đọc lại rồi mới đi tiếp: người khác vừa xóa hay chen chuyến trong lúc chờ thì dòng dưới
-    // không còn là chuyến người gõ đang gõ cho, số đã giữ vào khay thay vì rơi sang chuyến khác.
+    // không còn là chuyến người gõ đang gõ cho, số đã giữ vào khay thay vì rơi sang chuyến khác. Lượt đọc không trả lời thì sau CHO_SO đi tiếp theo
+    // màn đang thấy, như khi lượt đọc báo lỗi: giữ phím mãi là số đã gõ không hiện ở đâu.
     done(job, { error, clash } = {}) {
       if (job !== held) return;
       if (error || clash) { stop(); return; }
-      Promise.resolve(job.id && ctx.api.nhapLoi.cho(job.id)).then(() => setTimeout(() => {
+      const doc = job.id ? Promise.race([ctx.api.nhapLoi.cho(job.id), new Promise(het => setTimeout(het, CHO_SO))]) : Promise.resolve();
+      doc.then(() => setTimeout(() => {
         if (held !== job) return;   // vừa bấm chuột hay Esc
         held = null;
         const at = document.activeElement;
