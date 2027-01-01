@@ -672,6 +672,17 @@ test("ô sổ không nhận số (diec): số gõ vào khay, không thành lện
   assert.deepEqual([loi.pump(), trongKhay(loi), loi.s.active], [null, ["9"], O("trip:3")]);
 });
 
+// Bảng được vẽ lại lúc số còn gõ dở ở khay (review 2/1/2027): ô đang đứng thành ô nhận số giữa chừng cũng không được cắt số làm đôi.
+test("số đang gõ dở ở khay mà ô thành ô nhận số giữa chừng: các chữ số sau vẫn vào khay, Enter nêu đủ một số, không thành lệnh", () => {
+  const loi = trang({ hang: { "trip:2": { diec: ["price"] } } });
+  go(loi, O("trip:2"), "41");
+  loi.on.snapshot(6, new Map(), BON_HANG, { thang: thangCua(BON_HANG), rows: BON_HANG.map((row) => ({ row, shown: true, empty: true, work: false })) });
+  for (const x of "070") loi.on.digit(x);
+  assert.equal(loi.s.draft, null);
+  loi.on.enter();
+  assert.deepEqual([trongKhay(loi), loi.pump()], [["41070"], null]);
+});
+
 test("đang lọc Cần xử lý: Enter ở cột giá bỏ qua chuyến đã có giá, ↓ thì không; chuyến chen vào đoạn bị bỏ qua thì dừng", () => {
   const dau = () => trang({ todo: true, hang: { "trip:2": { empty: false } }, cells: [["trip:2|price", "1"]] });
   const a = dau();

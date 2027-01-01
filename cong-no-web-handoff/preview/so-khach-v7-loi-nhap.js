@@ -324,7 +324,8 @@ const SoKhachV7LoiNhap = (() => {
 
     const on = {
       digit(chu) {
-        if (s.dialog || !nhanSo(s.active)) { s.loose += chu; return; }
+        // Số đã bắt đầu ở khay thì đi hết ở khay: bảng vẽ lại giữa chừng làm ô đang đứng nhận số được cũng không cắt số làm đôi.
+        if (s.loose || s.dialog || !nhanSo(s.active)) { s.loose += chu; return; }
         if (s.draft?.khay) traKhay();   // vừa đặt số từ khay rồi gõ thẳng
         s.tuMay = false;
         s.mocCho = null;   // gõ ở đây thì đây là chỗ đang gõ dở

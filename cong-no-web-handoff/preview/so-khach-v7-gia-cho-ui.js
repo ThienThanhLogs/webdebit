@@ -556,9 +556,8 @@
     for (const { key, value, fee, told } of done) placed(key, value, fee === null, told);
     return done.filter(({ key, old }) => old && held.get(key) === old).map(({ key }) => key);
   }
-  // Đang gõ dở một số ở chỗ sổ không nhận: sổ chưa được vẽ lại. Chuyến vừa hết chờ kiểm hay dòng vừa có giá thì ô đó gõ được, vẽ giữa chừng là
-  // con số bị cắt đôi: phần đầu ở dòng tổng, phần đuôi vào sổ như một số khác.
-  const midNumber = () => typing !== null || ctx.loiDoDang?.() === true;
+  // Số gõ dở do file này giữ: sổ chưa được vẽ lại. Số gõ dở ở khay của lõi thì không giữ bảng: lõi tự giữ nó liền một khối qua lần vẽ.
+  const midNumber = () => typing !== null;
   const typedIn = input => typed.has(input);
   const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());

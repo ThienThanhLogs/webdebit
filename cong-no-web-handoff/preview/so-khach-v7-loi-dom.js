@@ -408,7 +408,7 @@
       on.digit(key);
       if (editable && s.draft && khoa(s.draft.addr) === khoa(o)) openCell(o, true);
       after();
-    } else if (key === '-' && editable && o.col !== 'price') {
+    } else if (key === '-' && editable && !s.loose && o.col !== 'price') {
       swallow(event);
       openCell(o);
       const box = cellAt(o).querySelector('input[data-loi]');
@@ -420,7 +420,7 @@
     } else if (key === 'Enter') {
       swallow(event);
       if (event.repeat && waiting) return;   // giữ phím từ ô trên: nhịp lặp không mở ô đang chờ
-      if (editable) openCell(o); else move('enter');
+      if (editable && !s.loose) openCell(o); else move('enter');
     } else if ((key === 'F2' && !event.shiftKey || key === ' ' && o.col !== 'price' && !waiting) && editable) {
       swallow(event);
       openCell(o);
@@ -590,11 +590,10 @@
     // Câu y nguyên thì đứng yên ở nút đồng ý; câu đổi thì ở lại ô: Enter không được đồng ý với câu chưa đọc.
     if (agreeing !== null && asked?.said === agreeing) asked.focusYes();
   }
-  const loiDoDang = () => s.loose !== '';
   const loiDangLuu = td => { const o = addrOf(td); return Boolean(o) && s.outbox.some(c => c.state !== 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o)); };
   const loiGiu = (month, row) => Move.holds(s.tro, month, coreRow(row)) || coreRow(row) === s.active?.row;
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDoDang, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
 };

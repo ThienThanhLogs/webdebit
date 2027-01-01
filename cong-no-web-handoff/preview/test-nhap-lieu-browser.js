@@ -172,6 +172,15 @@ test("nhập liệu: các chuỗi từng làm mất số đã nêu", { timeout: 
   }
 });
 
+// Số gõ dở ở khay không phải ô nhập nào của bảng: bảng vẫn phải vẽ theo sổ mới, không thì ô đứng hiện giá cũ (hay số đã bị từ chối) như đã lưu.
+test("nhập liệu: số đang gõ dở ở khay không giữ bảng cũ", { timeout: 60_000 }, async () => {
+  for (const hat of [362187, 370161]) {
+    const chuoi = sinh(hat, { tat: ["hang", "mui-ten"] }), { loi, hong } = await choi(chuoi);
+    assert.equal(hong, null, `bộ kiểm hỏng ở hạt ${hat}, chưa kết luận gì về web`);
+    assert.deepEqual(loi.map((x) => x.ke), [], `hạt ${hat}:\n${keHet(chuoi)}`);
+  }
+});
+
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.
 test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng không bị tính là xanh", async () => {
   const { loi, hong, vetBuoc } = await choi({ ...sinh(HAT_XANH[0]), buoc: [{ lam: "buoc-khong-co" }] });

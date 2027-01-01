@@ -103,7 +103,20 @@ test('bộ gõ tiếng Việt đang ghép chữ: Enter của bộ gõ không ghi
   assert.deepEqual([sent(world), await at(page)], [[], 'trip-11']);
 }, five));
 
-test('tải lại trang lúc còn số chưa ghi thì trình duyệt hỏi trước', async () => withPage(async ({ page }) => {
+test('số gõ dở ở dòng tổng, người khác vừa ghi giá một chuyến: bảng vẽ theo sổ mới, số gõ dở và con trỏ ở nguyên, gõ tiếp vẫn là một số', async () => withPage(async ({ page, world }) => {
+  const stop = () => text(page.locator('tr.subtotal').first());
+  await price(page, 15).click();
+  await type(page, '72000000', 'Enter', '410');
+  await settled(page);
+  await theirs(page, world, () => Object.assign(row(world, 12), { unit_price_vnd: '61100000', amount_vnd: '61100000', is_missing_price: false }));
+  await painted(page);
+  assert.deepEqual([await text(price(page, 12)), (await stop()).includes('410'), await at(page)], ['61.100.000', true, 'ô dừng']);
+  await type(page, '70000', 'Enter');
+  await settled(page);
+  assert.deepEqual([sent(world), (await stop()).includes('41.070.000')], [[[15, '72000000']], true]);
+}, five));
+
+test('tải lại trang lúc còn số chưa ghi thì trình duyệt hỏi trước',async () => withPage(async ({ page }) => {
   const asked = () => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
   assert.equal(await asked(), false);
   await price(page, 11).click();
