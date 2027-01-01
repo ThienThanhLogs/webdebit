@@ -91,7 +91,7 @@ function fakeServer() {
       if (saw) check(saw, 'price', row.unit_price_vnd);
       need(row.unit_price_vnd !== body.unit_price_vnd, 'NO_CHANGE', 409);
       row.unit_price_vnd = body.unit_price_vnd;
-      return wrote(`trip:${row.id}|price`, body.unit_price_vnd, { trip_id: row.id, reallocated: [] });
+      return wrote(`trip:${row.id}|price`, body.unit_price_vnd, { trip_id: row.id, revision_id: S.version + 1, reallocated: [] });
     }
     if (url === '/api/v7/trips/info') {
       const row = find('trip', body.trip_id, saw);
