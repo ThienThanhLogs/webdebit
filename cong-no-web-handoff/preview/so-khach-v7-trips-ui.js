@@ -68,7 +68,7 @@
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
     const parts = trip && ctx.oceanId ? model.priceParts(trip, ctx.oceanId) : { customs: null, domestic: null };
     // Ô chưa nhận phụ phí (chuyến chờ kiểm, đã loại, dòng sổ gốc chưa có giá) vẫn là một chỗ dừng của Tab và chuột: số gõ theo đà được nêu ở dòng tổng
-    // (so-khach-v7-gia-cho-ui.js). Không dừng được thì Tab nhảy qua, và sổ vẽ lại là con trỏ rơi khỏi bảng: số gõ sau đó mất mà không ai nói.
+    // (so-khach-v7-loi-dom.js). Không dừng được thì Tab nhảy qua, và sổ vẽ lại là con trỏ rơi khỏi bảng: số gõ sau đó mất mà không ai nói.
     const ownCell = (key, name, value, edit, extra = '', hint = '') => `<td class="num fee own${edit ? ' fee-edit' : ''}${extra}" data-fee-target="${target}" `
       + `data-fee-type="${key}"${edit ? ` tabindex="0" role="button" aria-label="Sửa ${escape(name)} ${escape(what)}${hint}"` : ' tabindex="0"'}>`
       + `${value === null ? '' : model.formatVnd(value)}</td>`;

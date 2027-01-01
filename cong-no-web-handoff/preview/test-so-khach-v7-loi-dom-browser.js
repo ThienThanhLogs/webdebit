@@ -370,7 +370,7 @@ test('đang lọc Cần xử lý, người khác vừa ghi giá đúng chuyến 
   assert.match(await page.locator('body').innerText(), /chưa lưu/i, 'tháng khác');
 }, five));
 
-// Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
+// Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, lõi nhập liệu không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('tr[data-row="trip-11"] .ph-cont').click();

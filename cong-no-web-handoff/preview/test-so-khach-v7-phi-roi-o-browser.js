@@ -4,7 +4,7 @@
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage: openPage, posts, settled } = require('./so-khach-v7-browser-world');
-// Đường mới (nhập lõi), điểm 12: lệnh xóa đụng số vừa đổi thì dừng ngay tại ô, hiện số của sổ và hai nút.
+// NHAP-LIEU-01 (12): lệnh xóa đụng số vừa đổi thì dừng ngay tại ô, hiện số của sổ và hai nút.
 const heldBy = book => `xóa\nchưa lưu · sổ đang có ${book}\nGhi số của tôi\nGiữ số đang có`;
 
 // Chuyến 11 đang có Bảo hiểm 200.000 kèm ghi chú, chuyến 12 chưa có phí, chuyến 13 ở tháng trước.

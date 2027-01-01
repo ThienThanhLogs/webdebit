@@ -15,11 +15,8 @@ window.SoKhachV7GoHang = (ctx, drawerEl, frame) => {
     const text = list.reduce((all, key) => (key === 'Backspace' ? all.slice(0, -1) : all + (key.length === 1 ? key : '\n')), '');
     const numbers = text.split(/[\t\r\n]+/).map(word => word.replace(/\D/g, '').replace(/^0+(?=\d)/, '')).filter(Boolean);
     if (!numbers.length) return;
-    // Đường nhập mới: vào khay mà không theo cú bấm kế tiếp vào ô. Đường đang chạy: như dán ở ô dòng tổng.
-    if (ctx.loiViec) { ctx.loiViec(viec => viec.pasteAt([], { du: numbers })); return; }
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', numbers.join('\n'));
-    root.querySelector('td.unit-total')?.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    // Vào khay của lõi, không theo cú bấm kế tiếp vào ô.
+    ctx.loiViec(viec => viec.pasteAt([], { du: numbers }));
   }
   function stop() { held = null; tray(keys.splice(0)); }
 

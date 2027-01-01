@@ -228,7 +228,7 @@ test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu bị chặ
   }, world);
 });
 
-// Đường nhập mới: lệnh dán mang số đã thấy ở từng ô, và khung xem lại đi qua lượt vẽ của các ô đang lưu.
+// Lệnh dán mang số đã thấy ở từng ô, và khung xem lại đi qua lượt vẽ của các ô đang lưu.
 const theirs = (w, id, vnd) => { Object.assign(w.trips.find(trip => trip.id === id), { unit_price_vnd: vnd, amount_vnd: vnd, is_missing_price: false }); w.version += 1; };
 const typePrice = async (page, id, value) => {
   await price(page, id).click();

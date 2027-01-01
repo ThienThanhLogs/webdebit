@@ -1,4 +1,4 @@
-// Chốt kiến trúc nhập liệu phải ĐỎ khi có người mở lại đường cũ, kể cả viết vòng. Ca nào ở đây không đỏ nữa là chốt đã hỏng.
+// Chốt kiến trúc nhập liệu phải ĐỎ khi có người mở một đường ghi ngoài tầng gửi, kể cả viết vòng. Ca nào ở đây không đỏ nữa là chốt đã hỏng.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
