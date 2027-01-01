@@ -288,6 +288,15 @@ test('giá dán chờ sau ô bị từ chối vì sổ đã đổi: khung cũ đ
   colleague(world, trip => Object.assign(trip, { unit_price_vnd: '52000000', amount_vnd: '52000000' }));
   save.open();
   await settled(page);
+  // Đường nhập mới: lượt dán đã bấm Ghi đứng trong hàng của lõi, đi với số thấy lúc dán; máy chủ xét đúng ô đó và từ chối. Sổ giữ số của
+  // người kia, ô giữ số đã dán cạnh số đó (giao thức mục 10).
+  if (nhapLoi) {
+    assert.deepEqual(body(world, 'trips/price').map(sent => [sent.trip_id, sent.unit_price_vnd, sent.saw]), [[12, '47000000', { state: 'value', vnd: '50000000', month: '2026-09' }]]);
+    assert.deepEqual([tripOf(world, 12).unit_price_vnd, await page.locator('.paste-review').count()], ['52000000', 0]);
+    assert.match(await said(page), /^Ghi được 0\/1 giá\. Chưa lưu Đơn giá chuyến DEMU0000012 \(47\.000\.000 đ\)/);
+    assert.match(await price(page, 12).innerText(), /^47\.000\.000\s*chưa lưu · sổ đang có 52\.000\.000/);
+    return;
+  }
   assert.deepEqual([prices(world), await page.locator('.paste-review').count()], [[], 0]);
   assert.match(await said(page), /^Các số vừa dán chưa ghi vì sổ vừa đổi/);
   await paste(page, '47000000');   // con trỏ về đúng ô đã dán
@@ -743,7 +752,54 @@ test('bấm Hoàn tác chuyển tháng lúc còn lệnh chưa rõ kết quả: T
   await settled(page);
   assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20'], [11, '2026-09-15']], '2026-09-15']);
 }));
-test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần', async () => withPage(async ({ page, world }) => {
+// ---- Dán đã bấm Ghi đứng vào hàng ngay lúc bấm (kiểm nhập liệu v415): số gõ sau đó mới hơn, không bị số dán đè ----
+const chiDuongMoi = nhapLoi ? {} : { skip: 'đường đang chạy còn lỗi này (v415)' };
+const gia = world => [11, 12, 13].map(id => tripOf(world, id).unit_price_vnd);
+async function dan(page, text) {   // dán ở chuyến 12 rồi bấm Ghi; lệnh trước còn đang ghi
+  await price(page, 12).focus();
+  await paste(page, text);
+  await page.locator('.paste-write').click();
+}
+async function goDe(page, id, amount) {
+  await price(page, id).click();
+  await key(page, amount);
+}
+async function cacCa(chan, ca) {
+  await withPage(async ({ page, world }) => {
+    const giu = await gate(page, chan);
+    await ca.truoc(page);
+    await giu.arrived;
+    await ca.sau(page);
+    giu.open();
+    await settled(page, 20000);
+    assert.deepEqual(gia(world), ca.phai, await said(page));
+    assert.doesNotMatch(await said(page), /Chưa lưu/);
+  });
+}
+const goGia11 = async page => { await price(page, 11).focus(); await key(page, '41010000'); };
+
+test('dán một giá lúc giá khác còn đang ghi, rồi gõ đè đúng ô vừa dán: số gõ sau ở lại', chiDuongMoi, () => cacCa('/api/v7/trips/price', {
+  truoc: goGia11,
+  sau: async page => { await dan(page, '41030000'); await goDe(page, 12, '41070000'); },
+  phai: ['41010000', '41070000', '50000000'],
+}));
+test('dán hai giá, gõ đè một ô: ô đó giữ số gõ sau, ô kia giữ số dán', chiDuongMoi, () => cacCa('/api/v7/trips/price', {
+  truoc: goGia11,
+  sau: async page => { await dan(page, '41030000\n41040000'); await goDe(page, 13, '41070000'); },
+  phai: ['41010000', '41030000', '41070000'],
+}));
+test('ô được dán đã có số gõ chưa gửi: dán đứng sau số đó, số gõ sau lượt dán đứng sau cùng', chiDuongMoi, () => cacCa('/api/v7/trips/price', {
+  truoc: async page => { await goGia11(page); await key(page, '41020000'); },
+  sau: async page => { await dan(page, '41030000\n41040000'); await goDe(page, 12, '41070000'); },
+  phai: ['41010000', '41070000', '41040000'],
+}));
+test('ô chữ còn đang ghi lúc bấm Ghi bảng dán: số gõ sau vẫn không bị số dán đè', chiDuongMoi, () => cacCa('/api/v7/trips/info', {
+  truoc: async page => { await info(page, 11, 'origin').click(); await page.keyboard.type('Kho mới'); await page.keyboard.press('Enter'); },
+  sau: async page => { await dan(page, '41030000'); await goDe(page, 12, '41070000'); },
+  phai: ['50000000', '41070000', '50000000'],
+}));
+
+test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần',async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   await moveToAugust(page);
   await toast(page).filter({ hasText: 'Chưa lưu' }).waitFor({ timeout: 3000 });
