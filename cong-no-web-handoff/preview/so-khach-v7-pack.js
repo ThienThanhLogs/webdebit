@@ -5526,9 +5526,10 @@ const SoKhachV7LoiGui = (() => {
       // Ngày đã đổi từ lúc mở ô: không gửi gì, số đã gõ vào danh sách "Chưa lưu …" như lệnh bị từ chối vì sổ đổi.
       // Ngày gõ thêm không gửi được (so-khach-v7-ngay-cho.js) nói rõ hơn. vi: lý do, null là "nhập lại ô đó". chu: chữ nguyên văn khi không đọc
       // thành ngày (iso null). ten: số container, vì dòng có thể đã mất khỏi sổ.
-      khongGhiNgay(row, iso, { vi, chu, ten } = {}) {
+      khongGhiNgay(row, iso, { vi, chu, ten, label } = {}) {
         const muc = { ...moTa({ addr: { row, col: 'date' }, value: iso, op: 'move' }, api.loi.data()), at: api.loi.stamp() };
         if (ten) muc.label = `ô ngày của ${row.startsWith('trip:') ? 'chuyến' : 'dòng'} ${ten} (${chu ?? iso.split('-').reverse().join('/')})`;
+        if (label) muc.label = label;   // nơi gọi đã gọi tên ô: dòng không còn trên màn, chữ gõ chưa đọc thành ngày
         api.loi.lost(muc, [], vi);
       },
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
@@ -6644,7 +6645,7 @@ const SoKhachV7Ctx = (() => {
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     paintSoon: ['core', 'hàm', 'feewait held nhap','vẽ lại ở nhịp sau, khi tiêu điểm đã tới ô kế; đang gõ thì hoãn'],
     fitWaits: ['core', 'hàm', 'feewait nhap','nới bề ngang cột tại chỗ cho vừa số phí đang chờ ở ô, không vẽ lại sổ; bảng quá khung thì cột chữ nhường tạm tới lần vẽ sau'],
-    submit: ['core', 'hàm', 'ask edit entry fee images undo vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
+    submit: ['core', 'hàm', 'ask edit entry fee images vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit held month nhap note price trips','khung cột hiện tại: count, keys (tên cột để ghi chú bám theo), trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee feewait formula history nhap note ps trips', 'mã loại phụ phí → tên'],
     feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee nhap ps','danh mục loại phụ phí (fee nạp)'],
@@ -8458,10 +8459,11 @@ globalThis.SoKhachV7OpenAsks = options => {
   // Dòng không còn trong bảng (người khác vừa xóa hay chuyển tháng, người dùng xem tháng khác): câu hỏi mất theo, chữ đã gõ nêu ở "Chưa lưu …".
   // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn. Chỉ ô ngày đi tới đây.
   function lose(ask, before) {
-    const { pid, kind, id, field } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
-    const [action, fields] = pid ? ['receiptMeta', { pid, date: text }] : kind === 'legacy' ? ['legacyEdit', { legacy_row_id: Number(id), field }]
-      : ['tripInfo', { trip_id: Number(id), field }];
-    api.lostCell(action, fields, `ngày "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`, 'dòng này không còn trong bảng đang hiện.');
+    const { pid, kind, id } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
+    const label = `ngày "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`, why = 'dòng này không còn trong bảng đang hiện.';
+    // Ô của phiếu giữ mục theo lệnh sửa phiếu; ô của chuyến, dòng sổ gốc nêu qua cửa ngày của lõi.
+    if (pid) api.lostCell('receiptMeta', { pid, date: text }, label, why);
+    else api.nhapLoi.khongGhiNgay(`${kind === 'legacy' ? 'legacy' : 'trip'}:${id}`, null, { vi: why, label });
     say('');
   }
   function putBack({ node, cell }, place) {
@@ -9758,7 +9760,7 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
  * Tách từ so-khach-v7-edit-ui.js (26/12/2026), dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).undo = ctx => {
   'use strict';
-  const { root, api, monthKey, moved, ghosts, showNotice, redraw, submit } = ctx;
+  const { root, api, monthKey, moved, ghosts, showNotice, redraw } = ctx;
   const showRow = rowKey => {
     // SO-GON-04: dòng nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
     const split = rowKey.indexOf('-');
@@ -9774,27 +9776,24 @@ window.SoKhachV7NgayCho = (ctx, cell) => {
     if (!undo) return;
     const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
     if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
-    // ?nhap-loi=1: lần đổi ngày đã đi qua lõi thì Hoàn tác là ý định của lõi, số đã thấy là ngày và tháng lần đó để lại (NHAP-LIEU-01 chặng 4).
-    const id = api.nhapLoi?.hoanTac(`${ghost.kind}:${ghost.id}`) ?? null;
+    // Lần đổi ngày đi qua lõi nên Hoàn tác là ý định của lõi, số đã thấy là ngày và tháng lần đó để lại (NHAP-LIEU-01 chặng 4).
+    const row = `${ghost.kind}:${ghost.id}`, id = api.nhapLoi.hoanTac(row);
     if (id === 'cho') { showNotice('Đang lưu ngày của dòng này. Đợi xong rồi bấm lại.'); return; }
+    // Nêu dòng và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …" (kiểm nhập liệu v384).
+    const cell = `ô ngày của ${ghost.kind === 'trip' ? 'chuyến' : 'dòng'} ${ghost.container || 'phí lẻ'} (${ghost.oldIso.split('-').reverse().join('/')})`;
+    const fail = why => showNotice(`Chưa lưu ${cell}: chưa hoàn tác được, ${why}`);
+    if (id === null) {
+      // Lõi không gửi gì. Còn lệnh khác ở phía trước thì nêu ngày như đổi ô ngày lúc đó (máy không tự gửi); nút còn đó để bấm lại.
+      if (api.loi.lenhKhac()) api.nhapLoi.khongGhiNgay(row, ghost.oldIso, { vi: api.loi.somQua }); else fail('xem lại dòng này rồi thử lại.');
+      return;
+    }
     undo.disabled = true;
-    if (id !== null) {
-      const result = await coreResult(id);
-      if (result.ket !== 'saved' && result.ket !== 'same') {
-        api.nhapLoi.bo(id);
-        // Nêu dòng và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …" (kiểm nhập liệu v384).
-        const cell = `ô ngày của ${ghost.kind === 'trip' ? 'chuyến' : 'dòng'} ${ghost.container || 'phí lẻ'} (${ghost.oldIso.split('-').reverse().join('/')})`;
-        const why = result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.';
-        showNotice(`Chưa lưu ${cell}: chưa hoàn tác được, ${why}`);
-        undo.disabled = false;
-        return;
-      }
-    } else {
-      const result = ghost.kind === 'trip'
-        ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
-        : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
-      if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
-      showNotice('');
+    const result = await coreResult(id);
+    if (result.ket !== 'saved' && result.ket !== 'same') {
+      api.nhapLoi.bo(id);
+      fail(result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.');
+      undo.disabled = false;
+      return;
     }
     const at = ghosts.indexOf(ghost);
     if (at >= 0) ghosts.splice(at, 1);

@@ -36,10 +36,11 @@ globalThis.SoKhachV7OpenAsks = options => {
   // Dòng không còn trong bảng (người khác vừa xóa hay chuyển tháng, người dùng xem tháng khác): câu hỏi mất theo, chữ đã gõ nêu ở "Chưa lưu …".
   // Không bảo "nhập lại ô đó": ô có thể đã mất hẳn. Chỉ ô ngày đi tới đây.
   function lose(ask, before) {
-    const { pid, kind, id, field } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
-    const [action, fields] = pid ? ['receiptMeta', { pid, date: text }] : kind === 'legacy' ? ['legacyEdit', { legacy_row_id: Number(id), field }]
-      : ['tripInfo', { trip_id: Number(id), field }];
-    api.lostCell(action, fields, `ngày "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`, 'dòng này không còn trong bảng đang hiện.');
+    const { pid, kind, id } = ask.cell.dataset, text = ask.cell.querySelector('input').value.trim(), container = rowOf(before, ask)?.container;
+    const label = `ngày "${text}" của ${pid ? `phiếu ${pid}` : container ? `chuyến ${container}` : 'dòng phí lẻ'}`, why = 'dòng này không còn trong bảng đang hiện.';
+    // Ô của phiếu giữ mục theo lệnh sửa phiếu; ô của chuyến, dòng sổ gốc nêu qua cửa ngày của lõi.
+    if (pid) api.lostCell('receiptMeta', { pid, date: text }, label, why);
+    else api.nhapLoi.khongGhiNgay(`${kind === 'legacy' ? 'legacy' : 'trip'}:${id}`, null, { vi: why, label });
     say('');
   }
   function putBack({ node, cell }, place) {

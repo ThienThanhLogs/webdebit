@@ -766,6 +766,23 @@ test('bấm Hoàn tác chuyển tháng lúc còn lệnh chưa rõ kết quả: T
   await settled(page);
   assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20'], [11, '2026-09-15']], '2026-09-15']);
 }));
+test('bấm Hoàn tác lúc điều chỉnh tháng đang ghi: không gửi, nêu ngày chưa đưa về; bấm lại thì đổi đúng một lần', async () => withPage(async ({ page, world }) => {
+  await moveToAugust(page);
+  await settled(page);
+  await viewMonth(page, '2026-09');
+  const answer = await gate(page, '/api/v7/months/adjust');
+  await page.locator('.add-month-adjustment[data-month="2026-09-01"]').click();
+  await key(page, '+1000000');
+  await answer.arrived;
+  await page.locator('#thang-2026-09 .ghost-undo').click();
+  answer.open();
+  await settled(page);
+  assert.match(await said(page), /Chưa lưu ô ngày của chuyến DEMU0000011 \(15\/09\/2026\): bấm lúc thao tác trước chưa xong\./);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20']], '2026-08-20']);
+  await page.locator('#thang-2026-09 .ghost-undo').click();
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20'], [11, '2026-09-15']], '2026-09-15']);
+}));
 // ---- Dán đã bấm Ghi đứng vào hàng ngay lúc bấm (kiểm nhập liệu v415): số gõ sau đó mới hơn, không bị số dán đè ----
 const chiDuongMoi = nhapLoi ? {} : { skip: 'đường đang chạy còn lỗi này (v415)' };
 const gia = world => [11, 12, 13].map(id => tripOf(world, id).unit_price_vnd);

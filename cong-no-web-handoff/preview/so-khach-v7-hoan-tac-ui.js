@@ -3,7 +3,7 @@
  * Tách từ so-khach-v7-edit-ui.js (26/12/2026), dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).undo = ctx => {
   'use strict';
-  const { root, api, monthKey, moved, ghosts, showNotice, redraw, submit } = ctx;
+  const { root, api, monthKey, moved, ghosts, showNotice, redraw } = ctx;
   const showRow = rowKey => {
     // SO-GON-04: dòng nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
     const split = rowKey.indexOf('-');
@@ -19,27 +19,24 @@
     if (!undo) return;
     const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
     if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
-    // ?nhap-loi=1: lần đổi ngày đã đi qua lõi thì Hoàn tác là ý định của lõi, số đã thấy là ngày và tháng lần đó để lại (NHAP-LIEU-01 chặng 4).
-    const id = api.nhapLoi?.hoanTac(`${ghost.kind}:${ghost.id}`) ?? null;
+    // Lần đổi ngày đi qua lõi nên Hoàn tác là ý định của lõi, số đã thấy là ngày và tháng lần đó để lại (NHAP-LIEU-01 chặng 4).
+    const row = `${ghost.kind}:${ghost.id}`, id = api.nhapLoi.hoanTac(row);
     if (id === 'cho') { showNotice('Đang lưu ngày của dòng này. Đợi xong rồi bấm lại.'); return; }
+    // Nêu dòng và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …" (kiểm nhập liệu v384).
+    const cell = `ô ngày của ${ghost.kind === 'trip' ? 'chuyến' : 'dòng'} ${ghost.container || 'phí lẻ'} (${ghost.oldIso.split('-').reverse().join('/')})`;
+    const fail = why => showNotice(`Chưa lưu ${cell}: chưa hoàn tác được, ${why}`);
+    if (id === null) {
+      // Lõi không gửi gì. Còn lệnh khác ở phía trước thì nêu ngày như đổi ô ngày lúc đó (máy không tự gửi); nút còn đó để bấm lại.
+      if (api.loi.lenhKhac()) api.nhapLoi.khongGhiNgay(row, ghost.oldIso, { vi: api.loi.somQua }); else fail('xem lại dòng này rồi thử lại.');
+      return;
+    }
     undo.disabled = true;
-    if (id !== null) {
-      const result = await coreResult(id);
-      if (result.ket !== 'saved' && result.ket !== 'same') {
-        api.nhapLoi.bo(id);
-        // Nêu dòng và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …" (kiểm nhập liệu v384).
-        const cell = `ô ngày của ${ghost.kind === 'trip' ? 'chuyến' : 'dòng'} ${ghost.container || 'phí lẻ'} (${ghost.oldIso.split('-').reverse().join('/')})`;
-        const why = result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.';
-        showNotice(`Chưa lưu ${cell}: chưa hoàn tác được, ${why}`);
-        undo.disabled = false;
-        return;
-      }
-    } else {
-      const result = ghost.kind === 'trip'
-        ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
-        : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
-      if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
-      showNotice('');
+    const result = await coreResult(id);
+    if (result.ket !== 'saved' && result.ket !== 'same') {
+      api.nhapLoi.bo(id);
+      fail(result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.');
+      undo.disabled = false;
+      return;
     }
     const at = ghosts.indexOf(ghost);
     if (at >= 0) ghosts.splice(at, 1);
