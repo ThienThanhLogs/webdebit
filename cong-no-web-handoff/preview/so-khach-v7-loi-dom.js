@@ -259,8 +259,10 @@
       + button('bo', x.id, '×', ` aria-label="Bỏ số ${escape(x.value === null ? '' : amount(x.value))}"`);
     const words = some => (list.length || s.loose ? `<span class="odd-extra" role="status">Chưa vào ô nào: ${list.slice(0, some).map(chip).join(' ')}`
       + `${list.length > some ? ` ${some ? 'và ' : ''}${list.length - some} số${some ? ' khác' : ''}` : ''}${s.loose ? ` <span class="loi-dang-go">${escape(amount(s.loose))}</span>` : ''}</span>` : '');
-    const prices = waiting.filter(c => c.addr.col === 'price').length, voids = waiting.filter(c => c.value === null && c.addr.col !== 'price').length;
-    const count = [prices && `${prices} giá chưa ghi`, waiting.length - prices - voids && `${waiting.length - prices - voids} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
+    const prices = waiting.filter(c => c.addr.col === 'price').length, empty = waiting.filter(c => c.value === null && c.addr.col !== 'price'), typed = waiting.length - prices - empty.length;
+    // Một ô gộp nhiều khoản thì đếm đủ khoản sẽ xóa.
+    const voids = empty.reduce((sum, c) => sum + (ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1), 0);
+    const count = [prices && `${prices} giá chưa ghi`, typed && `${typed} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
     const html = some => words(some) + (count ? `<button type="button" class="odd-count">${count}</button>` : '');
     const source = html(SHOWN);
     let end = note.querySelector('.loi-cuoi');
@@ -316,10 +318,12 @@
     const o = addrOf(el);
     if (!o) { if (engaged()) leave(); return; }
     if (el.matches('input[data-loi]') && opened?.el !== el.closest('td')) { closeCell(); opened = { el: el.closest('td'), value: el.value, hint: '' }; }
-    if (s.active && khoa(o) === khoa(s.active)) { if (choHoi(o)) ask(o); return; }
+    // ⇧Tab trong ô nhập tới chính ô bảng chứa nó: vẫn là rời ô nhập, số vừa gõ được ghi.
+    const self = s.draft !== null && el === opened?.el;
+    if (s.active && khoa(o) === khoa(s.active) && !self) { if (choHoi(o)) ask(o); return; }
     shut();
     on.click(o, tab);
-    if (opened && !opened.el.contains(el)) closeCell();
+    if (opened && (self || !opened.el.contains(el))) closeCell();
     after();
     if (!s.active) { go(); return; }   // Tab tới chỗ không còn chắc: lõi dừng, tiêu điểm tới ô dừng
     if (choHoi(o)) { askedAt = press; ask(o); } else if (s.draft && khoa(s.draft.addr) === khoa(o)) openCell(o, true);
@@ -476,8 +480,11 @@
   // Nút của khay và của ô xung đột không lấy tiêu điểm khỏi ô đang chọn.
   root.addEventListener('mousedown', event => { if (event.target.closest('[data-loi-nut]')) event.preventDefault(); }, true);
   document.addEventListener('focusin', event => arrived(event.target));
-  document.addEventListener('focusout', () => {
-    if (!drawing) setTimeout(() => { if (!drawing && document.activeElement === document.body && engaged()) leave(); });
+  // Tiêu điểm không sang phần tử nào (bấm chỗ trống): rời ô ngay sau sự kiện này, như ô cũ. Sang cửa sổ khác thì ô vẫn là phần tử đang chọn; sang phần tử
+  // khác thì focusin lo. Để sau sự kiện (microtask) vì chính file này gỡ ô nhập cũng bắn focusout, lúc đó tiêu điểm được đặt lại ngay sau.
+  document.addEventListener('focusout', event => {
+    if (drawing || event.relatedTarget) return;
+    queueMicrotask(() => { if (!drawing && document.activeElement === document.body && engaged()) leave(); });
   });
 
   // ---- quanh một lần vẽ lại cả sổ ----
