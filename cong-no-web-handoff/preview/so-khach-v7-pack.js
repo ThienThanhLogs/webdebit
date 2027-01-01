@@ -3635,7 +3635,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     };
     let coreWait = () => [], coreRun = () => undefined;   // Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
-    const loi = { stamp: () => ++acts, wait: (list, run) => { coreWait = list; coreRun = run; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
+    const loi = { lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run) => { coreWait = list; coreRun = run; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const laneActive = () => !!lane && (!!inflight || !pending);   // lượt ô của lõi đang gửi bình thường là "đang lưu", không phải "chưa rõ"
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
@@ -5285,6 +5285,9 @@ const SoKhachV7LoiGui = (() => {
       // Lời hứa có thêm rut(): lệnh còn chờ tới lượt (chưa gửi gì) thì rút, trả true. Lõi chưa có cửa này (on.forget chỉ bỏ số chờ hỏi), nên gỡ ở
       // đây đúng như lõi gỡ một lệnh.
       doiNgay(row, iso) {
+        // Còn lệnh không phải ô gõ ở phía trước (chuỗi vừa dán, điều chỉnh tháng, phiếu…): đi đường cũ, ở đó ngày bị trả lại và được nêu,
+        // máy không tự gửi (NHAP-LIEU-01 chặng 1, v445, v447). Đứng sau ô gõ thì lõi xếp hàng như mọi ô.
+        if (api.loi.lenhKhac()) return null;
         const id = giao(on => { on.click({ row, col: 'date' }); on.input(iso); on.leave(); });
         if (id === null) return null;
         const rut = () => {
@@ -5323,7 +5326,7 @@ const SoKhachV7LoiGui = (() => {
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';
-        if (typeof core.on.undo !== 'function') return null;
+        if (typeof core.on.undo !== 'function' || api.loi.lenhKhac()) return null;
         return giao(on => on.undo({ row, col: 'date' }));
       },
       // Còn trong hàng đợi: { chuaRo, dung, sau: có lệnh chưa rõ đang chặn hàng }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.

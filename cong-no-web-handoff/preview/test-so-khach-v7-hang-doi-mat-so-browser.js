@@ -714,6 +714,19 @@ for (const how of ['máy chủ từ chối', 'người khác vừa đổi giá']
   assert.equal(tripOf(world, 12).unit_price_vnd, how === 'máy chủ từ chối' ? '50000000' : '52000000', 'không số nào tự ghi');
   assert.deepEqual(prices(world).filter(([, amount]) => amount === '42000000'), [], 'giá dán không tự gửi');
 }));
+test('bấm Hoàn tác chuyển tháng lúc còn lệnh chưa rõ kết quả: Thử lại xong ngày không tự đổi lại, bấm lại thì đổi đúng một lần', async () => withPage(async ({ page, world }) => {
+  await moveToAugust(page);
+  await settled(page);
+  await viewMonth(page, '2026-09');
+  await loseReply(page);
+  await page.locator('#thang-2026-09 .ghost-undo').click();
+  await page.locator('.retry-command').click();
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20']], '2026-08-20']);
+  await page.locator('#thang-2026-09 .ghost-undo').click();
+  await settled(page);
+  assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20'], [11, '2026-09-15']], '2026-09-15']);
+}));
 test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần', async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   await moveToAugust(page);

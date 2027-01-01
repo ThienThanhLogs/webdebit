@@ -384,6 +384,9 @@ const SoKhachV7LoiGui = (() => {
       // Lời hứa có thêm rut(): lệnh còn chờ tới lượt (chưa gửi gì) thì rút, trả true. Lõi chưa có cửa này (on.forget chỉ bỏ số chờ hỏi), nên gỡ ở
       // đây đúng như lõi gỡ một lệnh.
       doiNgay(row, iso) {
+        // Còn lệnh không phải ô gõ ở phía trước (chuỗi vừa dán, điều chỉnh tháng, phiếu…): đi đường cũ, ở đó ngày bị trả lại và được nêu,
+        // máy không tự gửi (NHAP-LIEU-01 chặng 1, v445, v447). Đứng sau ô gõ thì lõi xếp hàng như mọi ô.
+        if (api.loi.lenhKhac()) return null;
         const id = giao(on => { on.click({ row, col: 'date' }); on.input(iso); on.leave(); });
         if (id === null) return null;
         const rut = () => {
@@ -422,7 +425,7 @@ const SoKhachV7LoiGui = (() => {
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';
-        if (typeof core.on.undo !== 'function') return null;
+        if (typeof core.on.undo !== 'function' || api.loi.lenhKhac()) return null;
         return giao(on => on.undo({ row, col: 'date' }));
       },
       // Còn trong hàng đợi: { chuaRo, dung, sau: có lệnh chưa rõ đang chặn hàng }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.
