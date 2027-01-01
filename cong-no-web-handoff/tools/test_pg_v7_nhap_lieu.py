@@ -41,6 +41,7 @@ from pg_v7_harness import (  # noqa: E402
     vat_set,
     version,
 )
+from test_pg_v7_nhap_lieu_canh_bao import CA_CANH_BAO, dang_go, thay  # noqa: E402
 from test_pg_v7_nhap_lieu_giao_nhau import (  # noqa: E402
     CA_CHANG_4,
     CA_CHANG_4_LOI_MOI,
@@ -463,22 +464,6 @@ def dong_goc_nhanh(ca: Ca) -> list[str]:
 
 
 # ---- Chỉ lõi mới: quyết định (11), (12) của NHAP-LIEU-01. Đường đang chạy dừng cả hàng đợi nên các ca này đỏ ở đó. ----
-def _dang_go(ca: Ca, giua) -> list[str]:
-    """Ba giá liền nhau; `giua` xảy ra sau khi số thứ hai đã có hai chữ số. Trả ba hàng đầu."""
-    hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
-    ca.go([{"bam": o_gia(hang[0])}, *go_cot([7_100_000]), {"chu": "72"}])
-    giua(hang[1])
-    ca.go([{"chu": "00000"}, {"phim": "Enter"}, *go_cot([7_300_000])])
-    for h, so in ((hang[0], 7_100_000), (hang[2], 7_300_000)):
-        ca.so.dat(h, "gia", so)
-    return hang
-
-
-def _thay(ca: Ca, *cau: str) -> list[str]:
-    chu = ca.tay("man")["chu"]
-    return [f"Màn không có chữ {c!r}" for c in cau if c not in chu]
-
-
 def _con_nguyen(ca: Ca, b_ghi: int, *cau: str) -> None:
     """Số chưa vào sổ không được biến mất hay tự gửi đi: qua một lần đồng nghiệp ghi ô khác làm bảng vẽ lại, qua việc xem tháng khác rồi
     quay về, và đóng tab thì trang phải hỏi. `cau` là những gì người dùng phải còn thấy."""
@@ -489,11 +474,11 @@ def _con_nguyen(ca: Ca, b_ghi: int, *cau: str) -> None:
     ca.so.dat(hang, "gia", 5_123_000, "B")
     ca.tay("cho", chu="5.123.000")
     ca.tay("yen")
-    ca.sai += [f"sau khi đồng nghiệp ghi ô khác: {x}" for x in _thay(ca, *cau)]
+    ca.sai += [f"sau khi đồng nghiệp ghi ô khác: {x}" for x in thay(ca, *cau)]
     ca.go([{"bam": '.month-chip[data-month="2026-11"]'}, {"doi": '.month-chip[data-month="2026-11"][aria-current]'},
            {"bam": '.month-chip[data-month="2026-12"]'}, {"doi": o_gia(hang)}])
     ca.tay("yen")
-    ca.sai += [f"sau khi xem tháng khác rồi quay về: {x}" for x in _thay(ca, *cau)]
+    ca.sai += [f"sau khi xem tháng khác rồi quay về: {x}" for x in thay(ca, *cau)]
     if gui := ca.gui():
         ca.sai.append(f"số đang dừng tự gửi đi: {gui}")
     if not ca.tay("roiTrang"):
@@ -510,9 +495,9 @@ def xung_dot(ca: Ca) -> list[str]:
         ca.tay("yen", "B")
         ca.so.dat(hang, "gia", 6_666_000, "B")
 
-    hang = _dang_go(ca, b_go)
+    hang = dang_go(ca, b_go)
     ca.tay("yen")
-    ca.sai += ca.so.sai_db() + _thay(ca, "7.200.000", "6.666.000", "chưa lưu", "Ghi số của tôi", "Giữ số đang có")
+    ca.sai += ca.so.sai_db() + thay(ca, "7.200.000", "6.666.000", "chưa lưu", "Ghi số của tôi", "Giữ số đang có")
     gui = [x for x in ca.gui() if x["than"].get("unit_price_vnd") == "7200000"]
     if [(x["ma"], x["than"].get("saw", {}).get("state")) for x in gui] != [(409, "null")]:
         ca.sai.append(f"lệnh ở ô xung đột phải gửi đúng một lần, so với ô trống lúc bắt đầu gõ: {gui}")
@@ -523,7 +508,7 @@ def xung_dot(ca: Ca) -> list[str]:
     ca.so.dat(f"trip-{ca.so.chuyen[3]}", "gia", 4_440_000)
     ca.tay("yen", "B")
     ca.tay("yen")
-    ca.sai += ca.so.sai_db() + _thay(ca, "7.200.000", "6.666.000", "chưa lưu")
+    ca.sai += ca.so.sai_db() + thay(ca, "7.200.000", "6.666.000", "chưa lưu")
     _con_nguyen(ca, 5, "7.200.000", "6.666.000", "chưa lưu", "Ghi số của tôi")
     ca.go([{"bam": 'button:has-text("Ghi số của tôi")'}])
     ca.so.dat(hang[1], "gia", 7_200_000)
@@ -532,9 +517,9 @@ def xung_dot(ca: Ca) -> list[str]:
 
 def _ve_khay(ca: Ca, *ben_ngoai) -> list[str]:
     name, kind, *args = ben_ngoai
-    _dang_go(ca, lambda hang: ca.so.ben_ngoai(hang, name, kind, hang.partition("-")[2], *args))
+    dang_go(ca, lambda hang: ca.so.ben_ngoai(hang, name, kind, hang.partition("-")[2], *args))
     ca.tay("yen")
-    ca.sai += ca.so.sai_db() + _thay(ca, "Chưa vào ô nào", "7.200.000")
+    ca.sai += ca.so.sai_db() + thay(ca, "Chưa vào ô nào", "7.200.000")
     ca.mo("B")
     _con_nguyen(ca, 5, "Chưa vào ô nào", "7.200.000")
     dich = f"trip-{ca.so.chuyen[3]}"
@@ -559,7 +544,7 @@ def mat_quyen(ca: Ca) -> list[str]:
     ca.tay("mang", kieu=[{"kieu": "thuong"}, {"kieu": "tu-choi", "ma": 403, "loi": "LOGIN_NOT_ALLOWED"}])
     ca.go([{"bam": o_gia(hang[0])}, *go_cot([8_100_000, 8_200_000, 8_300_000])])
     ca.tay("yen")
-    ca.sai += _thay(ca, "Gửi tiếp", "chưa lưu")
+    ca.sai += thay(ca, "Gửi tiếp", "chưa lưu")
     if [x["ma"] for x in ca.gui()] != [200, 403]:
         ca.sai.append(f"phải dừng sau lệnh bị từ chối: {ca.lenh['A']}")
     ca.mo("B")
@@ -581,7 +566,7 @@ def tu_choi_khac(ca: Ca) -> list[str]:
         ca.so.dat(h, "gia", so)
     if [x["ma"] for x in ca.gui()] != [200, 422, 200]:
         ca.sai.append(f"chỉ số bị từ chối được dừng: {ca.lenh['A']}")
-    ca.sai += ca.so.sai_db() + _thay(ca, "chưa lưu", "8.200.000")
+    ca.sai += ca.so.sai_db() + thay(ca, "chưa lưu", "8.200.000")
     ca.mo("B")
     _con_nguyen(ca, 5, "chưa lưu", "8.200.000")
     ca.go([{"bam": o_gia(hang[1])}, *go_cot([8_250_000])])
@@ -609,7 +594,7 @@ def doc_chua_ve(ca: Ca) -> list[str]:
     ca.go([{"lien": ["Enter", "7"]}, {"chu": "300000"}, {"phim": "Enter"}])
     ca.so.dat(hang[1], "gia", 7_200_000)
     ca.tay("yen")
-    ca.sai += ca.so.sai_db() + _thay(ca, "7.300.000", "6.666.000", "chưa lưu", "Giữ số đang có")
+    ca.sai += ca.so.sai_db() + thay(ca, "7.300.000", "6.666.000", "chưa lưu", "Giữ số đang có")
     ca.go([{"bam": 'button:has-text("Giữ số đang có")'}])
     return ca.xong("A", "B")
 
@@ -617,7 +602,7 @@ def doc_chua_ve(ca: Ca) -> list[str]:
 CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoai": bam_ra_ngoai, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
       "dong-goc-nhanh": dong_goc_nhanh}
 CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen,
-              "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve}
+              "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO}
 
 
 def main() -> int:

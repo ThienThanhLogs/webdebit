@@ -98,6 +98,8 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh
 7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
 8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
 9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
+10. Ô dừng chỉ có một, ở dòng tổng. Gõ quá hàng cuối ở cột nào cũng đưa con trỏ tới đó, số gõ tiếp vào khay và màn nói ra.
+11. Esc chỉ bỏ số đang gõ. Số đã ở khay không bao giờ mất vì Esc (mục 5).
 
 Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
 Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
@@ -111,7 +113,11 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 2. Có lý do thì lệnh vào hàng đợi ở trạng thái `ask`: `pump` bỏ qua nó, không ô nào và lệnh nào đứng đợi nó, ô vẫn hiện số đó.
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
-5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là đúng dòng trên giấy, hoặc dừng.
+5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là một trong các chỗ sau, hoặc dừng:
+   - Ghé từ một ô: về đúng ô đó.
+   - Bỏ dở một số rồi ghé: dòng kế chưa chép, tức bỏ qua các dòng đang có số chờ (số của chúng đã gõ rồi). Bỏ dở một phí lúc cột giá còn dở thì cũng được về dòng giá chưa chép.
+   - Cột giá hết mà giá ngay dưới ô vừa trả lời cũng đang chờ: xuống giá đó.
+   - **Đang dừng vì không chắc rồi mới ghé thì vẫn dừng**: trả lời một số chờ không làm trang biết thêm giấy tới đâu.
 6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời làm số trong sổ đổi hay lộ ra số khác (`saved`, `same`, `conflict`); còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
@@ -216,6 +222,14 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy:
 8. Lệnh từng mất trả lời mà lần hỏi lại gặp mất quyền thì vẫn là `unknown`: lần đầu có thể đã ghi.
 9. Đổi ngày sang một tháng đang khóa: chỉ lệnh đó bị từ chối, không dừng tháng cũ của chuyến.
 10. `on.snapshot` nhận thêm tháng của **mọi dòng trong sổ** (`thang`), không chỉ của tháng đang xem: đổi tháng trên màn không phải là chuyến bị xóa.
+11. **Lời trên màn phải đúng.** "Sổ đang có …" và hai nút chọn chỉ hiện khi màn đã vẽ bản sổ mới hơn bản mà lệnh bị từ chối đã gửi. Trước đó ô chỉ ghi "chưa lưu". Vẽ lại bản cũ không
+    phải là đã thấy số của đồng nghiệp.
+12. **Số chưa lưu luôn tìm lại được.** Dòng có số chưa lưu không bị lọc Cần xử lý giấu đi, dù chuyến vừa có giá của đồng nghiệp. Xem tháng khác thì đầu sổ vẫn nêu còn số chưa lưu, như
+    câu "Chưa lưu …" của đường hôm nay.
+13. Ô số chỉ có một đường nhập: Ctrl, Shift hay Alt + bấm không được mở ô nhập cũ.
+
+Điểm 11 tới 13, mục 6 điểm 10, 11 và câu "vẫn dừng" ở mục 7 thêm sau lượt review độc lập 1/1/2027; ca suốt đường ở
+[`test_pg_v7_nhap_lieu_canh_bao.py`](../cong-no-web-handoff/tools/test_pg_v7_nhap_lieu_canh_bao.py).
 
 Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): hai lõi riêng, một máy chủ giả. Lõi thật chạy đúng các ca đó; PostgreSQL thật có ca hai phiên chồng nhau; trang có ca hai trình duyệt.
 

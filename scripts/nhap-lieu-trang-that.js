@@ -19,10 +19,11 @@ async function moMay(ten, goc) {
   if (new URL(goc).hostname !== '127.0.0.1') throw Error('chỉ nhận địa chỉ 127.0.0.1');
   browser ??= await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', reducedMotion: 'reduce', serviceWorkers: 'block' });
-  const m = { ten, goc, context, page: null, lenh: [], mang: [], loiJs: [] };
+  const m = { ten, goc, context, page: null, lenh: [], mang: [], loiJs: [], docMs: 0 };
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== new URL(m.goc).origin) return route.abort();
+    if (m.docMs && request.method() === 'GET' && url.pathname.endsWith('/api/v7/ledger')) await new Promise(xong => { setTimeout(xong, m.docMs); });
     if (request.method() !== 'POST' || NHIP.some(duong => url.pathname.startsWith(duong))) return route.continue();
     const so = m.lenh.push({ duong: url.pathname, than: request.postDataJSON(), ma: null }) - 1;
     const hong = m.mang.shift() ?? { kieu: 'thuong' };
@@ -88,12 +89,13 @@ const LENH = {
     await yen(m.page);
     return {};
   },
-  /** Các động tác liền nhau: { bam: bộ chọn }, { phim: 'Enter' }, { chu: '123' }, { dan: 'chữ dán vào chỗ đang đứng' }, { chon: danh sách, gia }, { cho: ms },
+  /** Các động tác liền nhau: { bam: bộ chọn }, { ctrl: bộ chọn } (Ctrl + bấm), { phim: 'Enter' }, { chu: '123' }, { dan: 'chữ dán vào chỗ đang đứng' }, { chon: danh sách, gia }, { cho: ms },
    *  { doi: bộ chọn }, { lien: ['Enter', '7'] } là các phím tới trong cùng một nhịp, trước khi trang kịp vẽ lại. `nhip` là ms giữa hai phím. */
   async go({ may: ten, chuoi, nhip = 0 }) {
     const { page } = layMay(ten);
     for (const buoc of chuoi) {
       if (buoc.bam) await page.locator(buoc.bam).first().click();
+      else if (buoc.ctrl) await page.locator(buoc.ctrl).first().click({ modifiers: ['Control'] });
       else if (buoc.phim) await page.keyboard.press(buoc.phim);
       else if (buoc.chu) await page.keyboard.type(buoc.chu, { delay: nhip });
       else if (buoc.dan) await page.evaluate(dan, buoc.dan);
@@ -121,6 +123,8 @@ const LENH = {
   },
   /** Mỗi lệnh ghi kế tiếp lấy một kiểu mạng từ danh sách; hết danh sách là mạng thường. */
   async mang({ may: ten, kieu }) { layMay(ten).mang = [...kieu]; return {}; },
+  /** Từ giờ mỗi lượt đọc sổ về chậm ngần này; 0 là như thường. */
+  async docCham({ may: ten, ms }) { layMay(ten).docMs = ms; return {}; },
   /** Các lệnh ghi trang đã gửi từ lần hỏi trước, kèm mã trả lời, và lỗi JS. */
   async lenh({ may: ten }) { const m = layMay(ten); return { lenh: m.lenh.splice(0), loiJs: m.loiJs.splice(0) }; },
   /** Ảnh của ca đỏ: máy chưa mở hay trang đã hỏng thì thôi, không che mất lỗi thật. */
