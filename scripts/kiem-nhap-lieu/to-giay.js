@@ -121,8 +121,9 @@ function toGiay() {
 
     // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man`: ô → { hien, cho, dangLuu, tong }; `tong`: ô hiện tổng các khoản.
     // `cau`: các câu đang hiện, mỗi câu một phần tử (câu đã hiện rồi tắt thì lấy ở nghe()). `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
-    // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container).
-    xet({ so, man, cau, dangMo = [], congDon = () => false, ten = () => null }) {
+    // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container). `tuChoi(o)`: số của người gõ mà chính ô đó đang hiện kèm "chưa lưu".
+    // `choXoa(o)`: ô đó đang đánh dấu chờ trả lời câu hỏi xóa.
+    xet({ so, man, cau, dangMo = [], congDon = () => false, ten = () => null, tuChoi = () => undefined, choXoa = () => false }) {
       const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
       const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(noiRa.map((n) => n.cau).filter(khoeLuu));
@@ -162,7 +163,7 @@ function toGiay() {
           // Còn nằm trong ô đang mở thì phải đúng ô và đúng cả số: "441.010.000" không phải là 41.010.000 còn đó.
           const mo = dangMo.find((m) => soTrong(m.chu).includes(x.so));
           if (mo && mo.o !== o) { them("SAI-O", mo.o, `${x.so} gõ cho ${o} mà nằm ở ô đang mở của ${mo.o}`, x.so); continue; }
-          if (mo || noi.has(x.so) || dungCum(cau, x)) { coBao.push({ o, so: x.so }); continue; }
+          if (mo || noi.has(x.so) || tuChoi(o) === x.so || dungCum(cau, x)) { coBao.push({ o, so: x.so }); continue; }
           if (x === nutCuoi && cauNut(cau)) { them("NEU-LENH", o, `${x.so} (${o}) không vào sổ, màn chỉ nói lệnh vừa bấm chưa ghi`, x.so); continue; }
           const gop = gopLai.find((g) => g.con > 0);
           if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", o, `${x.so} (${o}) không vào sổ, màn chỉ nói chung là có ô chưa lưu`, x.so); continue; }
@@ -177,13 +178,13 @@ function toGiay() {
       }
       for (const x of xoa) {
         const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);
-        if (!con.length || viecSau || daGoi.some((g) => g.ten.some((t) => goi(x.o, t)))) continue;
+        if (!con.length || viecSau || choXoa(x.o) || daGoi.some((g) => g.ten.some((t) => goi(x.o, t)))) continue;
         const gop = gopLai.find((g) => g.con > 0);
         if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn chỉ nói chung là có ô chưa lưu`, con[0]); continue; }
         them("XOA-ROI", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn không nói`, con[0]);
       }
       const noiChua = lay(chuaLuu);
-      for (const x of go) if (noiChua.has(x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`, x.so);
+      for (const x of go) if ((noiChua.has(x.so) || tuChoi(x.o) === x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`, x.so);
       const cong = (ds) => (ds.length ? String(ds.reduce((t, x) => t + BigInt(x), 0n)) : "");
       for (const [o, thay] of man) {
         if (thay.dangLuu) { them("BAO-SAI", o, `${o}: trang hết việc mà ô vẫn báo đang lưu`); continue; }

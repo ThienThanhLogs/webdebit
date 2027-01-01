@@ -250,6 +250,8 @@ Phần còn lại của v416 là thẻ v458: hộp "Thành tiền sẽ đổi" �
 
 Còn mở cho các đợt sau của chặng 1, chưa ai chọn: phím ↑↓ lúc đang gõ dở (v425); gõ theo hàng ở sổ có cột phí riêng hay chuyến có nhiều khoản ở ô Khác (v418); đổi ngày lần hai khi lần đầu chưa xong (v448); phụ phí bao nhiêu thì coi là lạ và hỏi thế nào.
 
+**Chuyến mới đã hiện trên bảng trước khi bắt đầu lượt gõ** (1/1/2027, chưa ai chọn): tờ giấy in từ trước không có chuyến đó, người gõ bấm một chuyến ở trên rồi gõ xuống, số kế vào chuyến mới. Quyết định (11) chỉ nói lúc bảng đổi giữa lượt gõ. Trang hôm nay và lõi mới giống nhau ở đây; bộ kiểm ngẫu nhiên gặp 2 trong 150 chuỗi. Trang không có cách nào biết giấy có chuyến đó hay không, nên không tự đặt luật.
+
 ## 11. Giới hạn
 
 - Bộ kiểm chứng minh có lỗi, không chứng minh hết lỗi. Nó chỉ thấy các thao tác ở mục 7.

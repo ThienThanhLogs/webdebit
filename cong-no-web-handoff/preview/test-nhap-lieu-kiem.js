@@ -243,13 +243,14 @@ test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
 
 // Mỗi loại lỗi một tình huống nhỏ viết tay, kèm tình huống sát bên mà đúng: tờ giấy phải đỏ ở cái đầu, im ở cái sau.
 const A = "11:gia", B = "12:gia";
-function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false }) {
+function ket({ lam, so, man = so, cau = [], daNoi = cau, mo = [], ten, cho = {}, congDon = false, tuChoi = {}, choXoa = [] }) {
   const g = toGiay();
   lam(g);
   g.nghe([daNoi].flat());
-  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon });
+  g.xet({ so: (o) => so[o] ?? [], man: Object.entries(man).map(([o, hien]) => [o, { hien, cho: false, ...cho }]), cau: [cau].flat(), dangMo: mo, ten, congDon: () => congDon, tuChoi: (o) => tuChoi[o], choXoa: (o) => choXoa.includes(o) });
   return [...new Set(g.loi.map((x) => x.loai))].sort();
 }
+const BI_DE = (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nguoiKhacGhi(A, "61000000"); };   // gõ, đồng nghiệp ghi trước, sổ từ chối
 const goVao = (o, so, vao = o, truoc = ["1000"]) => (g) => { g.dinhGo(o, so, ["1000"]); g.trangGhi(vao, truoc, [so]); };
 const goDe = (g, o, truoc, sau) => { g.dinhGo(o, truoc, ["1000"]); g.goDe(o, truoc); g.dinhGo(o, sau, ["1000"]); };
 const XE = (o) => `XE-${o.split(":")[0]}`, RA_NGAY = "11:ngay";
@@ -300,6 +301,14 @@ const GIAY = [
   ["thấy số người khác, gõ dở rồi Esc, sau đó mới xóa", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "301000", ["61000000"]); g.tuBo(A, "301000"); g.dinhXoa(A, []); g.trangGhi(A, ["61000000"], []); }, so: { [A]: [] } }],
   ["số gõ trước nằm lại", ["SO-CU-DE-MOI"], { lam: (g) => { goVao(A, "41010000")(g); g.dinhGo(A, "41020000"); }, so: { [A]: ["41010000"] } }],
   ["đã lưu mà màn nói chưa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, cau: "Chưa lưu 41.010.000" }],
+  // NHAP-LIEU-01 (12): ô đụng độ giữ số của mình kèm "chưa lưu" ngay tại ô đó.
+  ["ô đụng độ hiện số của mình kèm chưa lưu", [], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41010000" }, man: { [A]: ["61000000"] } }],
+  ["ô đụng độ giữ nhầm số khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41020000" } }],
+  ["số của mình nằm chưa lưu ở ô khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [B]: "41010000" } }],
+  ["ô đụng độ nói sai số sổ đang có", ["MAN-KHAC-SO"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41010000" }, man: { [A]: ["1000"] } }],
+  ["bảo xóa, ô đánh dấu chờ trả lời", [], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["bảo xóa mà ô khác mới là ô đánh dấu chờ", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["12:phi"] }],
+  ["ô nói chưa lưu mà sổ đã có", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, tuChoi: { [A]: "41010000" } }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],
   ["đè số người khác chưa ai thấy", ["DE-NGUOI-KHAC"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nguoiKhacGhi(A, "61000000"); g.trangGhi(A, ["61000000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["đã thấy số người khác rồi mới gõ thì được", [], { lam: (g) => { g.nguoiKhacGhi(A, "61000000"); g.dinhGo(A, "41010000", ["61000000"]); g.trangGhi(A, ["61000000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],

@@ -170,7 +170,15 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const chuCua = (n) => { const b = n.cloneNode(true); b.querySelectorAll(".cell-unit,.cell-error,button").forEach((x) => x.remove()); return b.textContent; };
     const them = (td, o, doc, chuThem = {}) => {
       const mo = td.querySelector("input"), dangLuu = td.matches(".is-saving");
-      ra.push([o, { hien: doc(mo ? mo.value : chuCua(td)), cho: Boolean(mo) || dangLuu || td.matches(".price-held"), dangLuu: dangLuu && !mo, ...chuThem }]);
+      // Ô bị từ chối đúng kiểu NHAP-LIEU-01 (12): số của mình, chữ "chưa lưu", và số sổ đang có. Thiếu chữ "chưa lưu" thì không phải lời báo.
+      const cuaToi = td.querySelector(".loi-cua-toi"), loiChu = td.querySelector(".loi-chu")?.textContent ?? "";
+      if (!mo && cuaToi && /chưa lưu/.test(loiChu)) {
+        const dangCo = /sổ đang có (.*)$/.exec(loiChu)?.[1];
+        ra.push([o, { hien: dangCo === "trống" ? [] : doc(dangCo ?? cuaToi.textContent), cuaToi: doc(cuaToi.textContent)[0], cho: false, dangLuu: false, ...chuThem }]);
+        return;
+      }
+      ra.push([o, { hien: doc(mo ? mo.value : chuCua(td)), cho: Boolean(mo) || dangLuu || td.matches(".price-held"), dangLuu: dangLuu && !mo,
+        ...(td.matches(".fee-void") && { cho: true, choXoa: true }), ...chuThem }]);   // ô đánh dấu chờ trả lời "xóa?" (PHI-ROI-O-01 (2))
     };
     for (const td of document.querySelectorAll('.trip-list td.editable[data-field="unit_price_vnd"]')) them(td, `${td.dataset.trip}:gia`, so);
     const ngay = (chu) => { const m = /(\d\d)\/(\d\d)\/(\d{4})/.exec(chu); return m ? [`${m[3]}-${m[2]}-${m[1]}`] : [chu.trim()]; };
@@ -408,7 +416,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   // Ô đánh dấu chọn dòng cũng là input và lúc nào cũng có: tính cả nó thì phép so này không bao giờ chạy (lỗi cài hien-sai canh chỗ đó).
   const conDo = await page.evaluate(() => Boolean(document.querySelector(".trip-list input:not([type=checkbox]),.move-ask,.fee-confirm:not([hidden]),.price-panel")));
   const so = chupSo(world);
-  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
+  const { coBao } = giay.xet({ so: (o) => so[o] ?? [], man: conDo ? new Map() : man, tuChoi: (o) => man.get(o)?.cuaToi, choXoa: (o) => man.get(o)?.choXoa, cau, dangMo, congDon: (o) => cong && o.endsWith(":phi"), ten: (o) => tenDong(o.split(":")[0]) });
   ghiVet("sổ cuối", JSON.stringify(so));
   ghiVet("màn cuối", JSON.stringify([...man]), cau.join(" | "));
   const conMo = goDo && dangMo.some((m) => m.nhap && m.o === goDo.o && soTrong(m.chu).includes(goDo.so));
