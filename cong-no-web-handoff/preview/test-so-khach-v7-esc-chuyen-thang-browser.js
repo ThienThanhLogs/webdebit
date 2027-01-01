@@ -6,10 +6,9 @@
  * Ca Esc nào sổ cũng vẽ lại một lần trong lúc ô đang chờ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion, nhapLoi, leaving } = require('./so-khach-v7-browser-world');
-// Đường nhập mới: lệnh ngày bị từ chối vào cùng danh sách "Chưa lưu …" với các ô khác, nêu tên ô rồi tới ngày đã gõ.
-const STALE_DATE = nhapLoi ? /^Chưa lưu ô ngày của (chuyến|dòng) \S+ \(20\/08\/2026\): Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/
-  : /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) \S.*: Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/;
+const { withPage: openPage, posts, settled, readQuestion, leaving } = require('./so-khach-v7-browser-world');
+// Lệnh ngày bị từ chối vào cùng danh sách "Chưa lưu …" với các ô khác, nêu tên ô rồi tới ngày đã gõ.
+const STALE_DATE = /^Chưa lưu ô ngày của (chuyến|dòng) \S+ \(20\/08\/2026\): Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/;
 
 const withPage = (run, setup = () => {}) => openPage(run, world => {
   const [first] = world.trips;
@@ -254,8 +253,8 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     assert.deepEqual([date(world), await cell(page, row).textContent(), await page.locator('.info-input').count()], ['2026-09-25', '25/09/2026', 0]);
     assert.match(await said(page), STALE_DATE);
   }, setup));
-  // Đường nhập mới: ô ngày không có chỗ vẽ câu của lõi. Dòng sang tháng khác thì ngày đã gõ không được rơi vào khay số ở dòng tổng.
-  test(`${name}, người khác chuyển dòng sang tháng khác trước khi lệnh tới: ngày đã gõ chỉ nằm ở câu "Chưa lưu", không vào khay số`, { skip: !nhapLoi }, async () => withPage(async ({ page, world }) => {
+  // Ô ngày không có chỗ vẽ câu của lõi. Dòng sang tháng khác thì ngày đã gõ không được rơi vào khay số ở dòng tổng.
+  test(`${name}, người khác chuyển dòng sang tháng khác trước khi lệnh tới: ngày đã gõ chỉ nằm ở câu "Chưa lưu", không vào khay số`, async () =>withPage(async ({ page, world }) => {
     const move = await gate(page, path);
     await open(page);
     await agree(page);
@@ -309,7 +308,7 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     if (enter) await page.keyboard.press('Enter');
   }
   const answer = async (page, move) => { move.open(); await settled(page); await page.waitForTimeout(400); await settled(page); };
-  const heldTest = (title, run) => test(`${name}, ${title}`, { skip: !nhapLoi }, async () => withPage(run, setup));
+  const heldTest = (title, run) => test(`${name}, ${title}`, async () =>withPage(run, setup));
 
   heldTest('đổi tiếp ngày khác khi lệnh chuyển chưa có kết quả: gửi sau lệnh đầu, ngày gõ sau vào sổ', async ({ page, world }) => {
     const move = await sentFirst(page);

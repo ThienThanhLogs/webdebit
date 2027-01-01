@@ -6,7 +6,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, tripCell, legacyCell, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, tripCell, legacyCell } = require('./so-khach-v7-browser-world');
 
 const realDate = text => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 // Hai lệnh sửa phiếu, kiểm version và dạng ngày như API thật. world.hold: giữ câu trả lời của lệnh kế tiếp tới khi test thả.
@@ -52,8 +52,8 @@ const price = page => page.locator('td.editable[data-trip="11"][data-field="unit
 // Lệnh đã gửi, bỏ mã sổ, version và khóa chống gửi trùng.
 const sent = world => posts(world).map(([path, body]) => [path.replace('/api/v7/', ''),
   Object.fromEntries(Object.entries(body).filter(([key]) => !/version$|^idempotency|^customer/.test(key)))]);
-// Lệnh đổi đơn giá chuyến 11. Đường nhập mới: mang số đã thấy (chưa có giá, tháng 9), không mang phụ phí.
-const GIA = value => ['trips/price', { trip_id: 11, unit_price_vnd: value, ...(nhapLoi ? { saw: { state: 'null', month: '2026-09' } } : { other_fee_vnd: null }) }];
+// Lệnh đổi đơn giá chuyến 11: mang số đã thấy (chưa có giá, tháng 9), không mang phụ phí.
+const GIA = value => ['trips/price', { trip_id: 11, unit_price_vnd: value, saw: { state: 'null', month: '2026-09' } }];
 const later = () => { let release; const done = new Promise(resolve => { release = resolve; }); return { done, release }; };
 // Chờ máy chủ giả nhận đủ số lệnh (lệnh đang bị giữ câu trả lời nên chưa dùng settled được).
 async function arrived(world, count) {
@@ -192,7 +192,7 @@ const TYPED = {
   // Dưới 1 triệu thì rời ô có câu hỏi đơn vị: sang cửa sổ khác cũng chưa được hỏi, vì số còn đang gõ.
   'đơn giá mới gõ tới số dưới 1 triệu': { cell: price, half: '450000', rest: '00', sent: GIA('45000000') },
   'đơn giá dòng sổ gốc': { cell: page => legacyCell(page, 21, 'unit_price_vnd'), half: '4500000', rest: '0',
-    sent: ['legacy/edit', { legacy_row_id: 21, field: 'unit_price_vnd', value: '45000000', ...(nhapLoi ? { saw: { state: 'null', counted: '0', month: '2026-09' } } : {}) }] },
+    sent: ['legacy/edit', { legacy_row_id: 21, field: 'unit_price_vnd', value: '45000000', saw: { state: 'null', counted: '0', month: '2026-09' } }] },
   'nơi đi': { cell: page => tripCell(page, 'origin'), half: 'Kho Thử', rest: ' Hai', sent: ['trips/info', { trip_id: 11, field: 'origin', value: 'Kho Thử Hai' }] },
   'số container': { cell: page => tripCell(page, 'container'), half: 'DEMU12345', rest: '99', sent: ['trips/info', { trip_id: 11, field: 'container', value: 'DEMU1234599' }] },
   'ghi chú phiếu thu': { cell: page => receipt(page, 'PH-001', 'reference'), half: 'CK', rest: ' sửa', sent: CELLS['ghi chú'].sent },
@@ -734,9 +734,9 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     await type(14);
     read.release();
     await Promise.race([asked.done, page.waitForTimeout(5000).then(() => assert.fail('giá chuyến 14 chưa gửi'))]);
-    // Đường nhập mới (giao thức mục 10): số bị từ chối đứng lại tại ô, cạnh số của sổ; ô không về "Thiếu giá".
+    // Số bị từ chối đứng lại tại ô, cạnh số của sổ; ô không về "Thiếu giá" (giao thức mục 10).
     await page.waitForFunction(want => new RegExp(want).test(document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText ?? ''),
-      nhapLoi ? '^50\\.000\\.000\\s*chưa lưu · sổ đang có trống' : '^Thiếu giá$', { timeout: 5000 });
+      '^50\\.000\\.000\\s*chưa lưu · sổ đang có trống', { timeout: 5000 });
     assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
     assert.deepEqual(await stopAndReopen(page, 'Esc'), [true, '25/09/2026', '25/09/2026']);
     second.release();
@@ -861,7 +861,7 @@ test('điều chỉnh cả tháng đang gõ dở: đóng tab phải hỏi', asyn
   await page.keyboard.type('50');
   assert.equal(await asksToLeave(page), true, 'đang gõ dở');
 }));
-test('điều chỉnh cả tháng đang gõ dở, giá gõ sau đó bị từ chối: ô giá về Thiếu giá, không đứng lại như đã lưu', async () => withPage(async ({ page }) => {
+test('điều chỉnh cả tháng đang gõ dở, giá gõ sau đó bị từ chối: ô giá ghi rõ chưa lưu, không đứng như đã lưu', async () => withPage(async ({ page }) => {
   await page.route('**/api/v7/trips/price', route => route.fulfill({ status: 422, json: { error: 'INVALID', message: 'Lý do thử.' } }), { times: 1 });
   await page.locator('.add-month-adjustment').first().click();
   await page.keyboard.type('50');
@@ -871,8 +871,8 @@ test('điều chỉnh cả tháng đang gõ dở, giá gõ sau đó bị từ ch
   await settled(page);
   await page.waitForTimeout(700);
   assert.match(await noticeText(page), /Lý do thử\.$/);
-  // Đường nhập mới (giao thức mục 10): số bị từ chối đứng tại ô, ghi rõ chưa lưu, cạnh số của sổ.
-  assert.match(await price(page).textContent(), nhapLoi ? /^45\.000\.000\s*chưa lưu · sổ đang có trống/ : /Thiếu giá/);
+  // Số bị từ chối đứng tại ô, ghi rõ chưa lưu, cạnh số của sổ (giao thức mục 10).
+  assert.match(await price(page).textContent(), /^45\.000\.000\s*chưa lưu · sổ đang có trống/);
 }));
 test('điều chỉnh cả tháng đang gõ dở mà phiếu chuyển tháng xong: sổ vẽ lại không lỗi', async () => withPage(async ({ page, world }) => {
   await page.locator('.add-month-adjustment').first().click();
