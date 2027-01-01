@@ -369,6 +369,7 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
+    const tuXoa = [];   // mã khoản người gõ đã xóa ở khung, theo thứ tự xóa
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -383,10 +384,14 @@ const SoKhachV7LoiGui = (() => {
           const con = total([...lines.values()], line.fee_type_id);
           if (con === null) tong.delete(String(line.fee_type_id)); else tong.set(String(line.fee_type_id), con);
         }
-        return { row, month: core.s.thang.get(row), counted: so.get(`${row}|counted`), tong };
+        return { row, month: core.s.thang.get(row), counted: so.get(`${row}|counted`), tong, lines: [...lines.values()], moc: tuXoa.length };
       },
       them(row, type, value, { note, chup } = {}) {
-        const vnd = chup?.tong.get(String(type));
+        // Khoản cùng loại chính người gõ xóa SAU lúc chụp không còn là số họ đối chiếu: trừ ra khỏi số đã thấy, không đọc lại số nào trên sổ.
+        // Lệnh xóa từ trước lúc chụp đã tính trong chup(): bị từ chối thì khoản còn trên màn và vẫn phải nằm trong số đã thấy.
+        const sau = new Set(tuXoa.slice(chup?.moc));
+        const cung = chup?.lines.filter(line => String(line.fee_type_id) === String(type)) ?? [], con = cung.filter(line => !sau.has(String(line.id)));
+        const vnd = con.length < cung.length ? total(con) ?? undefined : chup?.tong.get(String(type));
         const saw = chup && { ...(vnd === undefined ? { state: 'missing' } : { state: 'value', vnd }), month: chup.month, ...(chup.counted === undefined ? {} : { counted: chup.counted }) };
         return giao(on => on.add(row, type, value, { note: note || undefined, saw }));
       },
@@ -394,7 +399,8 @@ const SoKhachV7LoiGui = (() => {
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
       // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).
       suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),
-      xoaKhoan: (row, lineId) => giao(on => on.line(oKhoan(row, lineId), null)),
+      // Xóa sau lúc chụp mà máy chủ từ chối: số đã thấy thiếu khoản đó, máy chủ thấy lệch và không ghi số mới, câu báo nêu số như thường.
+      xoaKhoan: (row, lineId) => giao(on => { tuXoa.push(String(lineId)); on.line(oKhoan(row, lineId), null); }),
       // Ô ngày (mục 9, chặng 4): khung nhập và câu hỏi chuyển tháng là của so-khach-v7-edit-ui.js, ở đây lõi nhận cả chữ rồi rời ô, con trỏ không
       // nằm lại. Số đã thấy là ngày và tháng nợ đang vẽ. null: lõi không nhận, nơi gọi đi đường cũ. Còn lại là lời hứa trả đúng dạng kết quả của
       // đường cũ, sau khi lượt gửi đã đọc lại sổ: 'saved'; 'error' kèm NO_CHANGE hay câu từ chối; 'stale' khi không ghi vì sổ đã khác (câu "Chưa lưu …" đã nói).
