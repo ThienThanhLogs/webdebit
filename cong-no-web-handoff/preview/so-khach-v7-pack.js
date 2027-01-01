@@ -5163,17 +5163,6 @@ const SoKhachV7LoiGui = (() => {
         const fresh = lines.find(item => !old.has(String(item.id)) && Number(item.fee_type_id) === Number(line.fee_type_id) && String(item.amount_vnd) === y.value);
         if (fresh) newIds.set(String(line.id), String(fresh.id));
       }
-      // Mình vừa xóa hay sửa một khoản: khoản thêm cùng loại gõ sau đã chụp tổng cũ. Dời theo như lõi làm giữa hai khoản thêm, chỉ khi tổng máy
-      // chủ trả đúng bằng tổng cũ cộng đúng thay đổi này; khác thì có người ghi xen, để nguyên cho máy chủ xét.
-      if (lines && line) {
-        const mine = y.op === 'set' ? [{ ...line, amount_vnd: y.value }] : [], moi = total(lines, type);
-        if (moi === total([...before.filter(item => String(item.id) !== String(line.id)), ...mine], type)) for (const x of core.s.outbox) {
-          if (x.op !== 'add' || x.state !== 'wait' || x.addr.row !== c.addr.row || String(x.loai) !== String(type) || (x.saw.vnd ?? null) !== total(before, type)) continue;
-          const saw = { ...x.saw, state: moi === null ? 'missing' : 'value', vnd: moi };
-          if (moi === null) delete saw.vnd;
-          x.saw = saw;
-        }
-      }
       // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
       // đọc về đúng là bản lệnh này để lại; có người ghi sau thì giữ số đã thấy cũ cho máy chủ xét.
       if (kind === 'legacy' && col !== 'date' && col !== 'fee:domestic' && await read(channel)) {
@@ -5283,8 +5272,18 @@ const SoKhachV7LoiGui = (() => {
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
-        const so = core.s.so.cells;
-        return { row, month: core.s.thang.get(row), counted: so.get(`${row}|counted`), tong: new Map([...so].filter(([key]) => key.startsWith(`${row}|fee:`)).map(([key, value]) => [key.slice(row.length + 5), value])) };
+        const so = core.s.so.cells, [kind, code] = row.split(':');
+        const tong = new Map([...so].filter(([key]) => key.startsWith(`${row}|fee:`)).map(([key, value]) => [key.slice(row.length + 5), value]));
+        // Khoản mình vừa xóa hay sửa mà lệnh còn đang đi: màn không còn số cũ, nên số đã thấy tính theo lệnh đó, không theo bản sổ.
+        const lines = new Map((rowOf(api.loi.data(), { kind, id: Number(code) })?.fee_lines ?? []).map(line => [String(line.id), line]));
+        for (const c of core.s.outbox) {
+          const line = c.state !== 'ask' && c.addr.row === row && c.addr.col.startsWith('line:') && lines.get(c.addr.col.slice(5));   // 'ask': chưa đồng ý
+          if (!line) continue;
+          if (c.op === 'void') lines.delete(String(line.id)); else lines.set(String(line.id), { ...line, amount_vnd: c.value });
+          const con = total([...lines.values()], line.fee_type_id);
+          if (con === null) tong.delete(String(line.fee_type_id)); else tong.set(String(line.fee_type_id), con);
+        }
+        return { row, month: core.s.thang.get(row), counted: so.get(`${row}|counted`), tong };
       },
       them(row, type, value, { note, chup } = {}) {
         const vnd = chup?.tong.get(String(type));
