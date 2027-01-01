@@ -37,6 +37,10 @@
 .odd-end.two>.odd-extra{white-space:normal;line-height:16px;text-align:right}
 .odd-end.loi-cuoi.two>.odd-extra{line-height:26px}
 .subtotal-note:has(>.loi-cuoi.two){height:54px}
+/* Ngày gõ thêm chưa vào sổ (so-khach-v7-ngay-cho.js): câu riêng ở đáy ô tổng, câu và nút đếm của số đứng phía trên. */
+.subtotal-note>.ngay-cho{position:absolute;right:6px;bottom:2px;left:8px;color:var(--critical-ink);font-weight:600;line-height:20px;text-align:right}
+.subtotal-note:has(>.ngay-cho){height:54px}
+.subtotal-note:has(>.ngay-cho)>.odd-end{bottom:24px}
 
 /* Đường nhập mới (?nhap-loi=1, so-khach-v7-loi-dom.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep){border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--surface);color:inherit;font:inherit;font-size:13px;cursor:pointer}

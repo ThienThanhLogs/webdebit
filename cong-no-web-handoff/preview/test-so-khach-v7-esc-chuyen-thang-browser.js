@@ -379,6 +379,42 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await price12(page).click();
     await answer(page, move);
   }
+  // Ngày gõ sau chưa vào sổ thì người gõ phải thấy nó, từ lúc gõ: ô hiện đúng ngày đó kèm "chưa lưu", dòng tổng nêu tên.
+  const foot = page => page.locator('.trip-card .subtotal-note').innerText();
+  const marked = page => cell(page, row).evaluate(td => [td.querySelector('input')?.value ?? td.querySelector('.loi-cua-toi')?.textContent, /chưa lưu/i.test(td.textContent)]);
+  const left = () => /Chưa lưu ngày 21\/08\/2026 của (chuyến|dòng) (?!phí lẻ)\S+/;
+  heldTest('ngày gõ sau còn đợi sổ vẽ lại: ô và dòng tổng nêu nó từ lúc gõ tới lúc vào sổ', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026');
+    assert.deepEqual(await marked(page), ['21/08/2026', true], 'lệnh đầu còn đang đi');
+    assert.match(await foot(page), left());
+    await price12(page).click();
+    await page.keyboard.type('4300');   // số gõ dở giữ cả sổ ở bản cũ
+    await answer(page, move);
+    await page.waitForTimeout(800);
+    assert.deepEqual([dates(world), await marked(page)], [[FIRST], ['21/08/2026', true]]);
+    assert.match(await foot(page), left());
+    await page.keyboard.type('0000');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForTimeout(800);
+    await settled(page);
+    assert.deepEqual([dates(world), date(world)], [[FIRST, ['2026-08-21', saw(NEW, '2026-08')]], '2026-08-21']);
+    assert.equal(await page.locator('.loi-chua-luu,.ngay-cho').count(), 0, 'vào sổ rồi thì gỡ câu');
+  });
+  heldTest('ngày gõ sau đã nêu rồi bỏ bằng Esc, hay lệnh đầu bị từ chối: gỡ dấu chưa lưu ở ô và dòng tổng', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026');
+    assert.match(await foot(page), left());
+    await esc(page);
+    assert.doesNotMatch(await foot(page), /21\/08\/2026/);
+    await typeAgain(page, '21/08/2026');
+    assert.match(await foot(page), left());
+    colleague(world);
+    await answer(page, move);
+    assert.deepEqual([dates(world), await page.locator('.ngay-cho').count()], [[FIRST], 0]);
+    assert.match(await said(page), leftOut('21\\/08\\/2026', 'nhập lại ô đó\\.'));
+  });
   heldTest('dòng mất khỏi sổ trước khi ngày gõ sau tới lượt: câu báo nêu đúng dòng, ngày và vì sao', async ({ page, world }) => {
     const move = await sentFirst(page);
     // Người khác xóa dòng ngay sau khi lệnh đầu vào sổ: bản đọc lại của lệnh đó không còn dòng.
