@@ -392,9 +392,8 @@ test('lệnh trước chưa rõ kết quả, xóa khoản phí bằng phím Dele
   await page.locator('.cn-hoi, [role="alertdialog"], [role="dialog"]').last().getByRole('button', { name: /Xóa/ }).click();
   await page.waitForTimeout(400);
   assert.match(`${await said(page)} ${await page.locator('.book-status').innerText()}`, REFUSED);
-  assert.deepEqual([await neo(page, 11).innerText(), body(world, 'trips/fees/void-many').length], ['300.000', 0]);
-}, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));
-test('lệnh trước chưa rõ kết quả, gõ tiếp nơi đi và giá: đầu sổ nêu tên hai ô còn chờ; Thử lại xong thì cả hai được ghi', async () => withPage(async ({ page, world }) => {
+  assert.deepEqual([await neo(page, 11).innerText(), body(world, 'trips/fees/void').length, body(world, 'trips/fees/void-many').length], ['300.000', 0, 0]);
+}, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));test('lệnh trước chưa rõ kết quả, gõ tiếp nơi đi và giá: đầu sổ nêu tên hai ô còn chờ; Thử lại xong thì cả hai được ghi', async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   await page.locator('tr[data-row="trip-12"] [data-field="origin"]').click();
   await page.keyboard.press('Control+A');
@@ -678,7 +677,7 @@ test('người khác sửa khoản phụ phí mà màn chưa vẽ (ô ngày gõ 
   await page.keyboard.press('Delete');
   await page.locator('.cn-hoi, [role="alertdialog"], [role="dialog"]').last().getByRole('button', { name: /Xóa/ }).click();
   await settled(page);
-  assert.deepEqual([tripOf(world, 11).fee_lines.map(line => line.amount_vnd), body(world, 'trips/fees/void-many').length], [['900000', '400000'], 0]);
+  assert.deepEqual([tripOf(world, 11).fee_lines.map(line => line.amount_vnd), body(world, 'trips/fees/void').length, body(world, 'trips/fees/void-many').length], [['900000', '400000'], 0, 0]);
   assert.match(await said(page), /Chưa lưu lệnh xóa Neo của DEMU0000011: Sổ vừa thay đổi/);
 }, world => { world.trips[0].fee_lines[0].fee_type_id = 1; }));
 

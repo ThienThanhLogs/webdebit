@@ -61,9 +61,10 @@ const SoKhachV7LoiGui = (() => {
     can(Number(typeId) !== Number(line.fee_type_id), 'doiLoai: loại không đổi.');
     return ['feeReplace', { fee_line_id: line.id, fee_type_id: typeId, amount_vnd: amount, note }];
   }
-  function xoaNhieu(lines) {
+  // lines: mọi khoản của một lần xóa; trả lệnh cho phần bắt đầu ở `from`, máy chủ nhận tối đa 500 khoản một lệnh (phần cuối có thể còn một).
+  function xoaNhieu(lines, from = 0) {
     can(lines.length > 1, 'xoaNhieu: cần từ hai khoản.');
-    return ['feeVoid', { fee_line_ids: lines.map(line => Number(line.id)) }];
+    return ['feeVoid', { fee_line_ids: lines.slice(from, from + 500).map(line => Number(line.id)) }];
   }
   // targets: {trip_id} hay {legacy_row_id} của từng dòng.
   function themNhieu(targets, typeId, amount, note) {
@@ -401,6 +402,12 @@ const SoKhachV7LoiGui = (() => {
       suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),
       // Xóa sau lúc chụp mà máy chủ từ chối: số đã thấy thiếu khoản đó, máy chủ thấy lệch và không ghi số mới, câu báo nêu số như thường.
       xoaKhoan: (row, lineId) => giao(on => { tuXoa.push(String(lineId)); on.line(oKhoan(row, lineId), null); }),
+      // Xóa một khoản ở nút bấm hay phím Delete: cửa của api giữ lại khi còn lệnh chưa rõ kết quả hay sổ có số người dùng chưa xem.
+      // Trả câu để nơi gọi báo, '' khi không còn gì để báo.
+      xoaNut(row, lineId) {
+        const muc = moTa({ addr: oKhoan(row, lineId), op: 'void', value: null }, api.loi.data(), api.tenLoai);
+        return api.loi.xoa(muc, () => cua.coKhoan(row, lineId), () => cua.xoaKhoan(row, lineId));
+      },
       // Ô ngày (mục 9, chặng 4): khung nhập và câu hỏi chuyển tháng là của so-khach-v7-edit-ui.js, ở đây lõi nhận cả chữ rồi rời ô, con trỏ không
       // nằm lại. Số đã thấy là ngày và tháng nợ đang vẽ. null: lõi không có việc gì để gửi. Còn lại là lời hứa trả kết quả sau khi lượt gửi đã
       // đọc lại sổ: 'saved'; 'error' kèm NO_CHANGE hay câu từ chối; 'stale' khi không ghi (câu "Chưa lưu …" đã nói).

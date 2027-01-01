@@ -324,7 +324,7 @@
     };
     let coreWait = () => [], coreRun = () => undefined, coreDate = () => false;   // coreDate: lượt của lõi đang giữ một lệnh đổi ngày, cửa dưới không đứng chờ sau nó. Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
-    const loi = { somQua: tooEarly, qua: (muc, send) => pasteGate(muc, send), lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run, date) => { coreWait = list; coreRun = run; coreDate = date; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
+    const loi = { somQua: tooEarly, qua: (muc, send) => pasteGate(muc, send), xoa: (muc, con, send) => voidGate(muc, con, send), lenhKhac:() => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run, date) => { coreWait = list; coreRun = run; coreDate = date; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const laneActive = () => !!lane && (!!inflight || !pending);   // lượt ô của lõi đang gửi bình thường là "đang lưu", không phải "chưa rõ"
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
@@ -807,6 +807,21 @@
         if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
         return send();
       }, undefined, moved => { for (const item of muc) unsent(item, moved ? pastedStale : pastedTooEarly); });
+    }
+    // Xóa một khoản đi qua lõi là nút bấm, xét như quick(): còn lệnh chưa rõ kết quả thì nhắc Thử lại; sổ có số chưa vẽ, hay con(): lõi không
+    // còn thấy khoản đó, thì không xóa và nêu lệnh. muc: { path, intent, label }. Trả câu để nơi gọi báo, '' khi không còn gì để báo.
+    function voidGate(muc, con, send) {
+      if (snapshot?.status !== 'active') return 'Khách chưa có số dư đầu hiệu lực.';
+      if (unclear()) return unclearText;
+      outcome = null;
+      if (!con() || unpainted || unseen.size) {
+        refusals += 1;
+        notSaved({ ...muc, at: ++acts }, [], stale);
+        outcome = { status: 'stale' };
+        backToConfirmed();
+        onNotice(told());
+      } else send();
+      return '';
     }
     async function submitSeries(action, source, what) {
       const at = ++acts, unsent = waiter(at);
