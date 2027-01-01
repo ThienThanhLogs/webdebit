@@ -3633,9 +3633,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       unsaved = unsaved.filter(item => !cells.includes(item.cell) || (item.at ?? 0) > at).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
     };
-    let coreWait = () => [], coreRun = () => undefined;   // Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
+    let coreWait = () => [], coreRun = () => undefined, coreDate = () => false;   // coreDate: lượt của lõi đang giữ một lệnh đổi ngày, cửa dưới không đứng chờ sau nó. Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
-    const loi = { lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run) => { coreWait = list; coreRun = run; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
+    const loi = { lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run, date) => { coreWait = list; coreRun = run; coreDate = date; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const laneActive = () => !!lane && (!!inflight || !pending);   // lượt ô của lõi đang gửi bình thường là "đang lưu", không phải "chưa rõ"
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
@@ -3876,7 +3876,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // unsent(moved): lệnh mang ngày hay số người dùng vừa gõ thì ghi nó vào danh sách "Chưa lưu …" khi cửa không cho đi (moved: vì sổ vừa đổi).
     // Câu từ chối chỉ nằm ở một chỗ báo, kết quả của lệnh đang chạy tới sau là đè mất nó. Không giữ lại để tự gửi: người dùng phải làm lại.
     async function whenReady(start, wanted = () => true, unsent = () => {}) {
-      const early = unpainted > 0, agreed = (!(queueRun || lane) || !!coreRun() || await afterQueue()) && !early, busy = notReady();   // lượt dán của lõi là một chuỗi: không đứng chờ sau nó
+      const early = unpainted > 0, agreed = (!(queueRun || lane) || !!coreRun() || coreDate() || await afterQueue()) && !early, busy = notReady();   // lượt dán và lượt đổi ngày của lõi: không đứng chờ sau chúng
       if (!wanted()) return undefined;
       if (!agreed || busy) unsent(!agreed);
       if (agreed && busy) throw Error(busy);
@@ -5127,7 +5127,10 @@ const SoKhachV7LoiGui = (() => {
       api.loi.lost(first, dropped, why);
       for (const m of rest) api.loi.lost(m, [], messages.get(m.lenh) || undefined);
     }
-    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan);
+    // Đổi ngày là một lệnh của trang đang chạy, không phải ô gõ: nút bấm lúc nó đang ghi hay đang đọc lại thì bị trả lại như hôm nay.
+    let guiNgay = false;
+    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan,
+      () => guiNgay || core.s.outbox.some(c => c.addr.col === 'date'));
 
     const answer = (y, reply) => { core.on.reply(y.id, reply); bao(); };
     async function read(channel) {
@@ -5200,6 +5203,7 @@ const SoKhachV7LoiGui = (() => {
         answer(y, { ok: false, code: error.code ?? 'INVALID_COMMAND' });
         return;
       }
+      guiNgay ||= y.cell.col === 'date';
       held = { c: core.s.outbox.find(item => item.id === y.id), line, before: rowOf(channel.data(), y.cell.row)?.fee_lines ?? [] };
       await settle(channel, y, await channel.send(command.path, command.body));
     }
@@ -5217,7 +5221,9 @@ const SoKhachV7LoiGui = (() => {
       else if (wrote && unread) channel.say(SAVED_UNREAD);
       else if (unread) channel.say([api.notSaved(), 'Chưa đọc được sổ mới. Tải lại trang rồi kiểm tra.'].filter(Boolean).join(' '));
       else if (wrote && !refusedAny) channel.say(api.notSaved() || 'Đã lưu.');
-      wrote = refusedAny = unread = false;
+      // Câu "Chưa lưu" của lệnh bị từ chối viết trước lượt đọc lại: sổ đã đọc về thì viết lại, không để nguyên "chưa đọc được sổ mới".
+      else if (refusedAny && api.notSaved()) channel.say(api.notSaved());
+      wrote = refusedAny = unread = guiNgay = false;
       for (const xem of [...nghe]) xem();   // bản đọc lại cuối lượt có thể vừa bỏ lệnh của một dòng đã mất
     }
 

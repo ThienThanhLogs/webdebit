@@ -226,7 +226,10 @@ const SoKhachV7LoiGui = (() => {
       api.loi.lost(first, dropped, why);
       for (const m of rest) api.loi.lost(m, [], messages.get(m.lenh) || undefined);
     }
-    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan);
+    // Đổi ngày là một lệnh của trang đang chạy, không phải ô gõ: nút bấm lúc nó đang ghi hay đang đọc lại thì bị trả lại như hôm nay.
+    let guiNgay = false;
+    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan,
+      () => guiNgay || core.s.outbox.some(c => c.addr.col === 'date'));
 
     const answer = (y, reply) => { core.on.reply(y.id, reply); bao(); };
     async function read(channel) {
@@ -299,6 +302,7 @@ const SoKhachV7LoiGui = (() => {
         answer(y, { ok: false, code: error.code ?? 'INVALID_COMMAND' });
         return;
       }
+      guiNgay ||= y.cell.col === 'date';
       held = { c: core.s.outbox.find(item => item.id === y.id), line, before: rowOf(channel.data(), y.cell.row)?.fee_lines ?? [] };
       await settle(channel, y, await channel.send(command.path, command.body));
     }
@@ -316,7 +320,9 @@ const SoKhachV7LoiGui = (() => {
       else if (wrote && unread) channel.say(SAVED_UNREAD);
       else if (unread) channel.say([api.notSaved(), 'Chưa đọc được sổ mới. Tải lại trang rồi kiểm tra.'].filter(Boolean).join(' '));
       else if (wrote && !refusedAny) channel.say(api.notSaved() || 'Đã lưu.');
-      wrote = refusedAny = unread = false;
+      // Câu "Chưa lưu" của lệnh bị từ chối viết trước lượt đọc lại: sổ đã đọc về thì viết lại, không để nguyên "chưa đọc được sổ mới".
+      else if (refusedAny && api.notSaved()) channel.say(api.notSaved());
+      wrote = refusedAny = unread = guiNgay = false;
       for (const xem of [...nghe]) xem();   // bản đọc lại cuối lượt có thể vừa bỏ lệnh của một dòng đã mất
     }
 
