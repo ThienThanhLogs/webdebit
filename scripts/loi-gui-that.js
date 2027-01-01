@@ -102,7 +102,7 @@ function bom(m, data) {
     for (const [type, v] of tong(row.lines)) dat(row.key, `fee:${type}`, v);
     for (const line of row.lines ?? []) if (line.id !== null) dat(row.key, `line:${line.id}`, line.amount_vnd);
   }
-  m.core.on.snapshot(data.version, cells, order, thang);
+  m.core.on.snapshot(data.version, cells, order, { thang });
 }
 
 const banSo = m => {

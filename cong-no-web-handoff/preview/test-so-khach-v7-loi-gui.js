@@ -213,7 +213,7 @@ function view(data) {
 async function open(server, libs = REAL, session = 'a') {
   const notices = [];
   let core = null, keys = 0;
-  const feed = data => { if (!core) return; const next = view(data); core.on.snapshot(next.version, next.cells, next.order, next.thang); };
+  const feed = data => { if (!core) return; const next = view(data); core.on.snapshot(next.version, next.cells, next.order, { thang: next.thang }); };
   const api = libs.api.create({ customerId: 7, fetcher: server.fetch, onSnapshot: feed, onPatched: feed, onNotice: text => notices.push(text),
     key: () => `${session}-cu-${keys += 1}`, pause: async () => {} });
   await api.read();
