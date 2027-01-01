@@ -16,7 +16,6 @@ from test_pg_v7_nhap_lieu import Ca
 from test_pg_v7_nhap_lieu_giao_nhau import CHAM, go_cot, o_gia, o_khac, o_phi
 
 KHUNG = ".fee-drawer"
-KHONG_SAW = "không có số đã thấy"
 
 
 def _man(ca: Ca) -> tuple[str, list[str]]:
@@ -61,6 +60,7 @@ def khung_nhieu_chuyen(ca: Ca) -> list[str]:
     """Đỏ khi: thêm một khoản cho nhiều chuyến vẫn ghi dù người khác vừa ghi vào một chuyến đó sau lúc người dùng gõ số, hoặc không ghi mà im."""
     ba, bon = (f"trip-{i}" for i in ca.so.chuyen[3:5])
     neo = ca.so.loai["Neo"]
+    ca.ca_so = {"/api/v7/trips/fees/add"}
     ca.mo("B")
     ca.go([*({"bam": f'.row-pick[data-row-target="{h.replace("-", ":")}"]'} for h in (ba, bon)), {"bam": ".fee-batch"},
            {"chon": f"{KHUNG} .fee-add-type", "gia": str(neo)}, {"bam": f"{KHUNG} .fee-add-amount"}, {"chu": "300000"}])
@@ -77,6 +77,7 @@ def khung_nhieu_chuyen(ca: Ca) -> list[str]:
 def doi_loai(ca: Ca) -> list[str]:
     """Đỏ khi: đổi loại một khoản ghi đè số người khác vừa sửa, hoặc không ghi mà khung vẫn hiện số cũ hay im."""
     hang, cu, moi = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Bảo hiểm"], ca.so.loai["Cước tàu trả hộ"]
+    ca.ca_so = {"/api/v7/trips/fees/replace"}
     _them_khoan(ca, hang, cu, 250_000)
     ca.mo("B")
     ca.go([{"bam": o_khac(hang)}, {"doi": f"{KHUNG} select.fee-line-type"}])
@@ -169,15 +170,10 @@ CA = {"khung-nhieu-chuyen": khung_nhieu_chuyen, "doi-loai": doi_loai, "sua-so-bi
 GO_HANG = {"go-theo-hang": go_theo_hang, "xoa-roi-them": xoa_roi_them}   # cả hai đường
 
 
-def _bo_saw(ham):
-    """Hai việc đầu theo luật cả sổ, không mang số đã thấy: bỏ riêng câu kiểm đó của test nhập liệu, giữ mọi phép so khác."""
-    return lambda ca: [x for x in ham(ca) if KHONG_SAW not in x]
-
-
 def main() -> int:
     trang.CA, trang.CA_CHANG_4, trang.CA_CHANG_4_LOI_MOI, trang.CON_DO = {}, {}, {}, ()
     trang.CA = dict(GO_HANG)
-    trang.CA_LOI_MOI = {ten: _bo_saw(ham) if ten != "sua-so-bi-tu-choi" else ham for ten, ham in CA.items()} | GO_HANG
+    trang.CA_LOI_MOI = CA | GO_HANG
     return trang.main()
 
 

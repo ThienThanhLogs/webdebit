@@ -320,10 +320,15 @@ class Ca:
         self.so: So = So(pg)
         self.lenh: dict[str, list[dict]] = {"A": [], "B": []}
         self.sai: list[str] = []   # thấy sai giữa ca: giữ lại kể cả khi bước sau không làm tiếp được
+        self.da_mo: set[str] = set()
+        self.ca_so: set[str] = set()   # lệnh ca này cố ý thử theo luật so cả sổ (specs/so-khach-loi-nhap.md mục 4 điểm 10, 11): không có saw
         self.mo("A")
 
     def mo(self, may: str, thang: str = THANG[:7]) -> None:
         self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=thang, loi=self.loi)
+        if may not in self.da_mo:   # máy dùng lại từ ca trước: lệnh ca đó gửi muộn không được đếm vào ca này
+            self.da_mo.add(may)
+            self.tay("lenh", may)
 
     def go(self, chuoi: list[dict], may: str = "A", nhip: int = 0) -> None:
         self.tay("go", may, chuoi=chuoi, nhip=nhip)
@@ -333,6 +338,13 @@ class Ca:
         require(not ket["loiJs"], f"lỗi JS trên trang: {ket['loiJs']}")
         self.lenh[may] += ket["lenh"]
         return ket["lenh"]
+
+    def con_lai(self) -> list[str]:
+        """Sau mọi ca, kể cả ca không gọi xong(): trang không có lỗi JS, và mọi lệnh ở đường mới mang số đã thấy."""
+        for may in sorted(self.da_mo):
+            self.gui(may)
+        return [f"lệnh {x['duong']} không có số đã thấy (saw)" for may in self.lenh.values() for x in may
+                if "saw" not in x["than"] and x["duong"] not in self.ca_so] if self.loi else []
 
     def xong(self, *mays: str) -> list[str]:
         """Máy đã yên: so màn, DB, Lịch sử; tải lại rồi so cả ba lần nữa (mở lại trang không được ghi thêm gì)."""
@@ -348,8 +360,6 @@ class Ca:
             sai += thay
             self.gui(may)
         sai += self.so.sai_db() + self.so.sai_lich_su()
-        if self.loi:
-            sai += [f"lệnh {x['duong']} không có số đã thấy (saw)" for may in self.lenh.values() for x in may if "saw" not in x["than"]]
         for may in mays or ("A",):
             self.mo(may)
             self.tay("yen", may)
@@ -605,7 +615,7 @@ CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "c
               "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO}
 # Ca biết là còn đỏ với --loi vì phần đó chưa qua lõi hay đang sửa. CI chạy mọi ca trừ danh sách này, nên ca mới luôn được chạy mà không ai phải nhớ
 # thêm tên. Chỉ được bớt; chặng 6 xong khi danh sách rỗng và cờ --bo-con-do bị xóa.
-CON_DO = ("dan-chua-ro",)
+CON_DO: tuple[str, ...] = ()
 
 
 def main() -> int:
@@ -640,7 +650,7 @@ def main() -> int:
                     luc = time.monotonic()
                     ca = Ca(pg, tay, goc, args.loi)
                     try:
-                        sai = moi[ten](ca)
+                        sai = moi[ten](ca) + ca.con_lai()
                     except (HarnessError, KeyError, IndexError) as exc:   # trang không làm như ca mong đợi: ca này đỏ, ca sau vẫn chạy
                         sai = [f"{type(exc).__name__}: {str(exc)[-1500:]}"]
                     sai = ca.sai + sai
