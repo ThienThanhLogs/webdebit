@@ -246,12 +246,26 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const n = document.querySelector(chon), r = n?.getBoundingClientRect();
     return Boolean(r?.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".fee-drawer") && document.querySelector(".fee-close"));
   }, oTren(o));
+  // Thứ cần bấm chưa hiện dù sổ nói nó phải có: người thật đợi lệnh đang đi, chốt số gõ dở (trang hoãn vẽ khi ô còn mở), bấm Thử lại nếu trang
+  // đang hỏi, rồi chờ thêm ba giây. Trong lúc đợi trang có thể tự sang tháng theo chuyến vừa chuyển: mở lại tháng đang làm. Vẫn không hiện thì là hụt.
+  async function doiHien(ten, hien, { thang, bo = () => false } = {}) {
+    for (let i = 0, ranh = 0; i < 24 && ranh < 3 && !await hien() && !bo(); i += 1) {
+      const thuLai = page.locator(".retry-command");
+      if (cho.length) { ghiVet("đợi", ten); await traLai(cho[0], "xong"); }
+      else if (goDo) { ghiVet("chốt số gõ dở để màn vẽ lại"); await phim("Enter"); }
+      else if (await thuLai.count()) { ghiVet("bấm Thử lại"); await thuLai.first().click(); }
+      else { ranh += 1; await chay(1000); }
+      await chay(50);
+      await lang();
+      await veThang(thang);
+    }
+  }
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
   async function bamO(o, { mu = false, thang = "2026-09" } = {}) {
     await veThang(thang);
     // Chuyến vừa về tháng này mà màn chưa vẽ vì còn lệnh đang đi: người thật đợi nó hiện ra.
-    for (let i = 0; i < 12 && cho.length && thangCua(Number(o.split(":")[0])) === thang && !await page.locator(oTren(o)).count(); i += 1) { ghiVet("đợi chuyến hiện ra", o); await traLai(cho[0], "xong"); await chay(50); await lang(); }
+    await doiHien(`chuyến hiện ra ${o}`, () => page.locator(oTren(o)).count(), { thang, bo: () => thangCua(Number(o.split(":")[0])) !== thang });
     const thay = await nhin();
     // Bấm lại đúng ô còn mở thì số gõ dở vẫn nằm đó, chưa xong lượt gõ.
     const conDo = goDo?.o === o && (await dangMoODau()).some((m) => m.nhap && m.o === o && soTrong(m.chu).includes(goDo.so)) ? goDo : null;
@@ -363,10 +377,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     async "hoan-tac"({ thu }) {
       await veThang();
       const nut = page.locator(".ghost-undo");
-      const doiNut = async () => { for (let i = 0; i < 12 && cho.length && !await nut.count(); i += 1) { ghiVet("đợi nút Hoàn tác"); await traLai(cho[0], "xong"); await chay(50); await lang(); } };
-      await doiNut();
-      // Ô còn mở với số gõ dở thì trang chưa vẽ lại, nên dòng mờ chưa hiện: người thật chốt số đó rồi mới tìm nút.
-      if (goDo && !await nut.count()) { ghiVet("chốt số gõ dở trước khi tìm nút Hoàn tác"); await phim("Enter"); await doiNut(); }
+      await doiHien("nút Hoàn tác", () => nut.count(), { bo: () => !cho.length && world.trips.every((t) => oThang9(t.id)) });
       const co = await nut.count();
       if (!co && world.trips.every((t) => oThang9(t.id))) { boQua = true; ghiVet("không áp dụng: không chuyến nào đã chuyển đi"); return; }
       if (!co) { hut += 1; ghiVet("hụt Hoàn tác: có chuyến đã chuyển đi mà không có nút"); return; }
