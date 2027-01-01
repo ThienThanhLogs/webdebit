@@ -32,6 +32,7 @@ const withPage = (run, setup = () => {}) => openPage(async tools => {
   world.trips = [11, 12, 13].map(id => ({ ...first, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}`, fee_lines: [], cell_notes: {} }));
   Object.assign(world.trips[0], { other_fee_vnd: '300000', amount_vnd: '50300000', fee_lines: [{ id: 501, fee_type_id: 2, amount_vnd: '300000', note: null }] });
   world.receipts = [{ ...receipt }];
+  world.legacy[1].fee_lines[0].id = 521;   // id khoản là duy nhất: 501 đã dùng ở chuyến 11
   setup(world);
 });
 const tripOf = (world, id) => world.trips.find(row => row.id === id);
