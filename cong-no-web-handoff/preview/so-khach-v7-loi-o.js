@@ -41,7 +41,35 @@ const SoKhachV7LoiO = (() => {
   const loaiCot = col => (col === 'price' ? 'gia' : /^(domestic$|fee|line:)/.test(col ?? '') ? 'phi' : null);
   const cungLoai = (a, b) => !loaiCot(a) || !loaiCot(b) || loaiCot(a) === loaiCot(b);
 
-  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay };
+
+  // Bản sổ trang vừa đọc, dưới dạng lõi nhận. cells: số ở từng ô ('date': YYYY-MM-DD, đúng chữ máy chủ so với saw.text). thang: tháng của mọi dòng còn trong
+  // sổ, kể cả dòng đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa. thanhTien(counted, old): Thành tiền dòng sổ gốc đang hiện.
+  function docSo(data, thanhTien) {
+    const cells = new Map();
+    const put = (row, col, v) => { if (v !== null && v !== undefined) cells.set(`${row}|${col}`, String(v)); };
+    const fees = (row, lines) => {
+      const byType = new Map();
+      for (const line of lines ?? []) {
+        byType.set(line.fee_type_id, (byType.get(line.fee_type_id) ?? 0n) + BigInt(line.amount_vnd));
+        if (line.id !== null && line.id !== undefined) put(row, `line:${line.id}`, line.amount_vnd);   // khoản thêm còn chờ chưa có mã
+      }
+      for (const [type, v] of byType) put(row, `fee:${type}`, v);
+    };
+    for (const trip of data.trips ?? []) {
+      const row = `trip:${trip.id}`;
+      put(row, 'price', trip.unit_price_vnd); put(row, 'date', trip.event_date); put(row, 'fee:domestic', trip.domestic_vnd); fees(row, trip.fee_lines);
+    }
+    for (const old of data.legacy_rows ?? []) {
+      const row = `legacy:${old.id}`, cur = old.current ?? {};
+      put(row, 'price', cur.unit_price_vnd); put(row, 'date', cur.event_date); put(row, 'fee:domestic', old.domestic_vnd);
+      put(row, 'counted', thanhTien(cur.counted_vnd, old)); fees(row, old.fee_lines);
+    }
+    const thang = new Map([...(data.trips ?? []).filter(x => !x.deleted).map(x => [`trip:${x.id}`, String(x.month).slice(0, 7)]),
+      ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => [`legacy:${x.id}`, String(x.current?.month ?? x.month).slice(0, 7)])]);
+    return { cells, thang };
+  }
+
+  return { DUNG, khoa, soTien, giaTri, docSan, doan, lamThanhTien, cungO, oDaThay, cungLoai, kemGhiChu, diaChi, chupThang, thanhDaThay, docSo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7LoiO;

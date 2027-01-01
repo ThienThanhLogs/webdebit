@@ -37,6 +37,7 @@
     "so-khach-v7-api.js",
     "so-khach-v7-loi-o.js",
     "so-khach-v7-loi-khay.js",
+    "so-khach-v7-loi-dan.js",
     "so-khach-v7-loi-nhap.js",
     "so-khach-v7-loi-gui.js",
     "so-khach-v7-loi-bong.js",

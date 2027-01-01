@@ -315,7 +315,8 @@ test('sổ vẽ lại: dấu chờ xóa và câu hỏi đang mở còn nguyên; 
   await changed(page, world, trip => { trip.fee_lines = [{ id: 799, fee_type_id: 4, amount_vnd: '350000', note: null }]; });
   assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count(), sent(world)],
     [PLAIN(nhapLoi ? heldBy('350.000').replaceAll('\n', '') : '350.000'), 0, 0, []]);
-  if (nhapLoi) assert.equal(await shownNotice(page), '');   // câu báo nằm ngay tại ô
+  // Đường mới: ngoài dấu tại ô (số sổ đang có là 350.000), câu trên đầu sổ nói như đường cũ.
+  if (nhapLoi) assert.equal(await shownNotice(page), 'Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi. Xem lại rồi xóa lại.');
   else assert.match(await page.locator('.live-notice').first().innerText(), /Chưa lưu lệnh xóa Bảo hiểm của DEMU1234567: ô này vừa đổi/);
 }));
 test('người khác vừa đổi khoản đang chờ mà trang chưa đọc lại sổ: bấm Xóa thì máy chủ từ chối vì bản sổ cũ, số mới còn nguyên', async () => withPage(async ({ page, world }) => {
@@ -742,7 +743,9 @@ test('người khác vừa ghi đúng ô đang chờ, xóa dòng đó hay bỏ c
   const row = world => world.legacy[1];
   for (const [change, said] of [
     [world => { row(world).fee_lines[0].amount_vnd = '650000'; }, /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: ô này vừa đổi thành 650\.000/],
-    [world => { row(world).current.deleted = true; }, /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: dòng này không còn trong sổ/],
+    // Đường mới viết tên ô trước, số trong ngoặc, như mọi ô khác.
+    [world => { row(world).current.deleted = true; }, nhapLoi ? /Chưa lưu Bảo hiểm của OLDU0000002 \(1\.000\.000 đ\): dòng này không còn trong sổ/
+      : /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: dòng này không còn trong sổ/],
     [world => { world.feeColumns = []; world.todayMonth = '2026-10-01'; }, /Chưa lưu Bảo hiểm 1\.000\.000 của OLDU0000002: bảng không còn cột này/]]) await withPage(async ({ page, world }) => {
     await type(page, old22(page), '1000000');
     await rowPrice(page, 12).click();

@@ -322,7 +322,7 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-add button[type="submit"]').click();
   await drawer.locator('.fee-lines tbody tr').first().waitFor();
   await settled(page);
-  assert.deepEqual(strip(feePosts(world)[0][1]), { targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '200000', note: 'lưu bãi' });
+  assert.deepEqual(strip(feePosts(world)[0][1]), withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '200000', note: 'lưu bãi' }, null));
   assert.equal(await other(page, 'trip:11').innerText(), '200.000');
   assert.match(await other(page, 'trip:11').getAttribute('aria-label'), /\(1 khoản\)$/);
   // Thành tiền chỉ ở dòng chuyến ngay cạnh, khung không nhắc lại.
@@ -334,6 +334,7 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await settled(page);
   assert.equal(feePosts(world)[1][0], '/api/v7/trips/fees/replace');
   await settled(page);
+  // Đổi loại thì cả hai đường đều không gửi saw (spec lõi mục 4 điểm 11).
   assert.deepEqual({ ...strip(feePosts(world)[1][1]), fee_line_id: 'id' }, { fee_line_id: 'id', fee_type_id: 1, amount_vnd: '200000', note: 'lưu bãi' });
   // Sửa số tại khung: Enter lưu.
   await drawer.locator('.fee-amt').first().click();
@@ -344,7 +345,9 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-del').first().click();
   await page.waitForFunction(() => document.querySelector('.fee-drawer .fee-add') && !document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  assert.equal(feePosts(world).at(-1)[0], '/api/v7/trips/fees/void-many');
+  // Đường mới xóa một khoản bằng /void, một mã, kèm số đã thấy.
+  assert.equal(feePosts(world).at(-1)[0], nhapLoi ? '/api/v7/trips/fees/void' : '/api/v7/trips/fees/void-many');
+  if (nhapLoi) assert.deepEqual({ ...strip(feePosts(world).at(-1)[1]), fee_line_id: 'id' }, withSaw({ fee_line_id: 'id' }, '350000'));
   await drawer.locator('.fee-close').click();
   assert.equal(await drawer.isVisible(), false);
 }, world => { world.feeColumns = [1]; }));
@@ -675,10 +678,10 @@ const twoOther = world => {
 async function holdVoid(page) {
   let release;
   const gate = new Promise(done => { release = done; });
-  await page.route(url => url.pathname === '/api/v7/trips/fees/void-many', async route => { await gate; await route.continue(); });
+  await page.route(url => /\/api\/v7\/trips\/fees\/void(-many)?$/.test(url.pathname), async route => { await gate; await route.continue(); });
   return release;
 }
-const voids = world => feePosts(world).filter(([path]) => /\/void(-many)?$/.test(path)).map(([, body]) => [body.fee_line_ids, body.expected_version]);
+const voids = world => feePosts(world).filter(([path]) => /\/void(-many)?$/.test(path)).map(([, body]) => [body.fee_line_ids ?? body.fee_line_id, body.expected_version]);
 async function dragCells(page, from, to) {
   const center = async locator => { await locator.scrollIntoViewIfNeeded(); const box = await locator.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
   await page.mouse.move(...await center(from));
@@ -824,7 +827,9 @@ test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau t
   }
   release();
   await settled(page);
-  assert.deepEqual(voids(world), [[[701], 1], [[702], 2]]);
+  assert.deepEqual(voids(world), nhapLoi ? [[701, 1], [702, 2]] : [[[701], 1], [[702], 2]]);
+  if (nhapLoi) assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+    [701, 702].map(fee_line_id => ['/api/v7/trips/fees/void', withSaw({ fee_line_id }, '880000')]));
   await page.waitForFunction(() => /50\.000\.000/.test(document.querySelector('tr[data-row="trip-12"] > td:last-child')?.textContent ?? ''));
 }, twoOther));
 
@@ -882,7 +887,7 @@ test('khung phụ phí: bấm ra ngoài thì đóng; còn số chưa lưu thì �
   assert.equal(await drawer.isHidden(), true);
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/replace', { fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }]]);
+    [['/api/v7/trips/fees/replace', withSaw({ fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }, '880000')]]);
 }, twoOther));
 
 test('khung phụ phí: tên chưa có thì gõ ngay ở cột Loại, Enter thêm loại rồi ghi khoản; tên không vào Ghi chú, dòng kế tiếp về lại Khác', async () => withPage(async ({ page, world }) => {
@@ -1100,7 +1105,7 @@ test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh t
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' });
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' }, null));
   assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '');
 }, twoOther));
 
