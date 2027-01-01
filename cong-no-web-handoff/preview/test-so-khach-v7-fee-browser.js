@@ -1207,7 +1207,43 @@ const typeFee = async page => {
   await page.keyboard.press('Enter');
 };
 
-test('sổ chỉ có cột Khác: gõ số ở ô Khác mở khung với số đó, Enter được nhận thì khung đóng và con trỏ sang ô giá chuyến kế', async () => withPage(async ({ page, world }) => {
+// Gõ theo hàng lúc khoản còn đang lưu, người khác đổi dãy chuyến ngay lúc đó: số đã giữ gõ cho chuyến 12 thì không được vào chuyến khác.
+const bonChuyen = world => {
+  const [dau] = world.trips;
+  world.trips = [11, 12, 13, 14].map(id => ({ ...dau, id, container: `DEMU00000${id}`, event_date: `2026-09-${id + 4}`, fee_lines: [] }));
+};
+const DOI_HANG = {
+  'chuyến kế bị xóa': { lam: world => { world.trips.find(trip => trip.id === 12).deleted = true; world.version += 1; } },
+  'có chuyến chen vào ngay sau': { lam: world => {
+    world.trips.splice(1, 0, { ...world.trips[0], id: 15, container: 'DEMU0000015', event_date: '2026-09-15', fee_lines: [] });
+    world.version += 1;
+  } },
+  'khoản đang lưu bị từ chối': { lam: world => { world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' }; } },
+};
+for (const [ten, { lam }] of Object.entries(DOI_HANG)) {
+  test(`gõ theo hàng lúc khoản còn đang lưu mà ${ten}: số gõ sau vào khay đúng thứ tự, không lệnh giá nào được gửi`, async () => withPage(async ({ page, world }) => {
+    const release = await holdAdd(page);
+    await other(page, 'trip:11').focus();
+    await page.keyboard.type('20000');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('41020000');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('30000');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('41030000');
+    await page.keyboard.press('Enter');
+    lam(world);
+    release();
+    await settled(page);
+    await page.waitForTimeout(900);
+    await settled(page);
+    const khay = (await page.locator('.subtotal-note .odd-extra').innerText()).match(/\d{1,3}(\.\d{3})+/g);
+    assert.deepEqual([khay, feeAndPrice(world)], [['41.020.000', '30.000', '41.030.000'], [['phí', { trip_id: 11 }, '20000']]]);
+    assert.deepEqual(world.trips.map(trip => [trip.unit_price_vnd, trip.fee_lines.length]).filter(([gia, phi]) => gia !== '50000000' || phi), ten.endsWith('từ chối') ? [] : [['50000000', 1]]);
+  }, bonChuyen));
+}
+
+test('sổ chỉ có cột Khác: gõ số ở ô Khác mở khung với số đó, Enter được nhận thì khung đóng và con trỏ sang ô giá chuyến kế',async () => withPage(async ({ page, world }) => {
   await other(page, 'legacy:22').focus();
   await page.keyboard.press('3');
   assert.equal(await amountBox(page).inputValue(), '3', 'chữ số đầu đã nằm trong ô Số tiền');
