@@ -320,10 +320,10 @@
     return ra;
   }
 
-  // Bảng dán bị trả lại (sent false) thì không lệnh nào vào lõi: số thừa ngoài bảng tháng, vốn đi theo pasteAt, phải nêu ở đây, không thì mất theo khung.
+  // Số thừa ngoài bảng tháng không lệnh nào mang mà lượt dán có thể bị trả lại: nêu ngay lúc bấm Ghi (gửi được thì pasteAt thay đúng các mục đó).
   const loiSapDan = (list, from) => {
     const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du), col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price';
-    return du.length ? sent => { if (!sent) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); } : () => {}; };
+    if (du.length) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); return () => {}; };
 
   // ---- tiêu điểm ----
   let moving = false, drawing = 0, press = 0, askedAt = -1;

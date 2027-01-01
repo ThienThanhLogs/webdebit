@@ -4320,11 +4320,12 @@ const SoKhachV7LoiKhay = (() => {
   function tao(s, { neu, choO, daThay }) {
     // Số gõ ở chỗ sổ không nhận mà thứ tự giấy vẫn chắc (hết chuyến, hàng sổ không nhận số): giay nói gõ ở đâu, câu ở dòng tổng như trang hôm nay. Không có giay
     // là số chưa biết của ô nào (mục 6): giữ lại tới khi người dùng chọn ô.
-    // roi: gõ ở ô dừng của một tháng mà người gõ đã đổi một chuyến ra khỏi đó (lệnh chưa xong hay đã lưu). Giấy đang chép vẫn có chuyến ấy, và trang
-    // tự theo nó sang tháng kia lúc nào không hẹn: số vẫn phải nêu ở đó.
+    // roi: gõ ở ô dừng của một tháng mà người gõ đã đổi một chuyến ra khỏi đó hay đưa một chuyến của tháng khác vào đó (lệnh chưa xong hay đã lưu).
+    // Giấy đang chép có thể là của tháng kia, và trang tự theo chuyến sang tháng nhận lúc nào không hẹn: số phải nêu được ở cả tháng khác.
     const roiThang = (cu, moi, month) => cu === month && Boolean(moi) && moi.slice(0, 7) !== month;
-    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && roiThang(c.saw.month, c.value, month))
-      || [...s.daDoi.values()].some(d => d.roi.some(cu => roiThang(cu, d.sau, month)));
+    const vaoThang = (nha, moi, month) => nha !== month && Boolean(moi) && moi.slice(0, 7) === month;   // nha: tháng của chuyến trước mọi lần đổi
+    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && (roiThang(c.saw.month, c.value, month) || vaoThang(c.saw.month, c.value, month)))
+      || [...s.daDoi.values()].some(d => d.roi.some(cu => roiThang(cu, d.sau, month)) || vaoThang(d.roi[0], d.sau, month));
     const danhDau = giay => (chuyenDi(giay.month) ? { ...giay, roi: true } : giay);
     const noiGo = () => {
       const o = s.active;
@@ -6196,10 +6197,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SoKhachV7L
     return ra;
   }
 
-  // Bảng dán bị trả lại (sent false) thì không lệnh nào vào lõi: số thừa ngoài bảng tháng, vốn đi theo pasteAt, phải nêu ở đây, không thì mất theo khung.
+  // Số thừa ngoài bảng tháng không lệnh nào mang mà lượt dán có thể bị trả lại: nêu ngay lúc bấm Ghi (gửi được thì pasteAt thay đúng các mục đó).
   const loiSapDan = (list, from) => {
     const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du), col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price';
-    return du.length ? sent => { if (!sent) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); } : () => {}; };
+    if (du.length) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); return () => {}; };
 
   // ---- tiêu điểm ----
   let moving = false, drawing = 0, press = 0, askedAt = -1;
@@ -6728,7 +6729,7 @@ const SoKhachV7Ctx = (() => {
     // Màn của lõi nhập liệu (?nhap-loi=1, so-khach-v7-loi-dom.js). Tắt thì chỉ có nhapLoi = false, các móc không có.
     nhapLoi: ['nhap', 'giá trị', 'held', 'đường nhập mới đang bật: phần held không nghe phím, chuột, không vẽ dòng tổng'],
     loiViec: ['nhap', 'móc', 'edit nhap', 'loiViec(job): chạy job(on) của lõi, vẽ lại, gửi, đưa tiêu điểm theo nếu con trỏ dời; trả thứ job trả. Phần khác gọi lõi chỉ qua đây'],
-    loiSapDan: ['nhap', 'móc', 'edit', 'loiSapDan(list, from): gọi lúc bấm Ghi; trả hàm gọi khi lượt dán xong, false: bị trả lại thì nêu số thừa ngoài bảng tháng'],
+    loiSapDan: ['nhap', 'móc', 'edit', 'loiSapDan(list, from): gọi lúc bấm Ghi, nêu ngay số thừa ngoài bảng tháng; trả hàm rỗng (edit-ui còn gọi)'],
     loiLoc: ['nhap', 'móc', 'view', 'bộ lọc vừa đổi mà sổ không vẽ lại: đưa lại cho lõi các hàng đang hiện'],
     loiChuaLuu: ['nhap', 'móc', 'month view', 'các dòng còn số chưa lưu trong lõi [{ key, month }]: việc phải làm, lọc Cần xử lý không giấu, viên tháng đếm'],
     loiTruocVe: ['nhap', 'móc', 'core', 'trước khi vẽ cả sổ: gỡ ô nhập của lõi để không bị coi là chữ gõ dở'],
