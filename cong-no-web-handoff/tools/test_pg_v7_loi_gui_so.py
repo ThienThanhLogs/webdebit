@@ -230,7 +230,8 @@ class So(nhap_lieu.So):
             khoan.setdefault(hang, []).append(con)
         sai = self.sai_dong("DB", db["dong"], khoan)
         for thang in (TRUOC, THANG):
-            phai = nhap_lieu.NO_DAU + sum(self.tien(h) or 0 for h, r in self.dong.items() if r["thang"] <= thang)
+            phai = nhap_lieu.NO_DAU + sum(self.tien(h) or 0 for h, r in self.dong.items() if r["thang"] <= thang) - nhap_lieu.THU
+            phai = phai if thang == THANG else max(phai, 0)   # phiếu thu dư chỉ hiện âm ở tháng cuối
             if int(db["no"].get(thang) or 0) != phai:
                 sai.append(f"DB: nợ cuối tháng {thang} là {db['no'].get(thang)}, phải là {phai}")
         thay = []
