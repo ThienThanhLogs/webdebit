@@ -1003,6 +1003,36 @@ test("thêm khoản đúng loại đồng nghiệp vừa thêm: đứng lại, k
   assert.deepEqual([lai.op, lai.type, lai.value, lai.saw.vnd, lai.id === m.id], ["add", 4, "70", "250", false]);
 });
 
+test("ghi số của tôi ở cột phí sau đụng độ thì hỏi lại: chưa trả lời cho số mới thì không xóa, không tính lại Thành tiền", () => {
+  for (const [ma, chu] of [["FEE_CLEAR", ""], ["COUNTED_CHANGES", "70"]]) {
+    const may = new Map([["trip:1|fee:4", "200"]]), loi = moi({ cells: [...may], hoi: () => ma });
+    loi.on.click(O("trip:1", "fee:4"));
+    loi.on.input(chu);
+    loi.on.click(O("trip:2"));          // rời ô: số chờ hỏi
+    loi.on.click(O("trip:1", "fee:4"));
+    loi.on.answer(true);
+    may.set("trip:1|fee:4", "350");     // đồng nghiệp vừa đổi đúng ô đó
+    loi.on.reply(loi.pump().id, { ok: false, code: "CELL_CHANGED" });
+    loi.on.snapshot(6, new Map(may), BA);
+    loi.on.mine(loi.s.notices[0].id);
+    assert.deepEqual([loi.pump(), loi.s.outbox.map((c) => [c.state, c.code])], [null, [["ask", ma]]], ma);
+    loi.on.click(O("trip:1", "fee:4"));
+    loi.on.answer(true);
+    assert.equal(loi.pump().saw.vnd, "350", ma);
+  }
+});
+
+test("màn không còn chỗ giữ ở một ô: chữ sai và số chờ hỏi của ô đó bị bỏ, không gửi gì, lệnh đã vào hàng thì còn", () => {
+  const loi = moi({ hoi: (y) => (y.value === "45" ? "PRICE_ODD" : null) });
+  go(loi, O("trip:1"), "45");
+  loi.on.enter();
+  go(loi, O("trip:2"), "3");
+  loi.on.enter();
+  loi.on.forget(O("trip:1"));
+  loi.on.forget(O("trip:2"));
+  assert.deepEqual([loi.s.outbox.map((c) => c.value), loi.shown(O("trip:1")), cau(loi)], [["3"], "1000", []]);
+});
+
 test("cùng người thêm hai khoản một loại: trả lời kèm tổng mới thì tổng đã thấy của khoản sau dời theo, không kèm thì để máy chủ xét", () => {
   for (const [cells, can] of [[[["trip:1|fee:4", "270"]], "270"], [undefined, "200"]]) {
     const loi = moi({ cells: [["trip:1|fee:4", "200"]] });

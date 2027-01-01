@@ -2,7 +2,7 @@
  * specs/v7-phu-phi-nhieu-loai.md. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, reload, settled } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, reload, settled, nhapLoi } = require('./so-khach-v7-browser-world');
 // Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
 const withPage = (run, setup = () => {}) => openPage(run, world => { world.todayMonth = '2026-09-01'; setup(world); });
 
@@ -11,6 +11,8 @@ const own = (page, target, type) => page.locator(`td.fee.own[data-fee-target="${
 const other = (page, target) => page.locator(`td.fee-other[data-fee-target="${target}"]`);
 const amountOf = (page, row) => page.locator(`tr[data-row="${row}"] > td:last-child`);
 const strip = body => Object.fromEntries(Object.entries(body).filter(([name]) => !['idempotency_key', 'customer_id', 'expected_version'].includes(name)));
+// SK-001: đường mới gửi thêm số đã thấy (saw) của ô; đường cũ không gửi.
+const withSaw = (body, vnd) => (nhapLoi ? { ...body, saw: { month: '2026-09', ...(vnd === null ? { state: 'missing' } : { state: 'value', vnd }) } } : body);
 
 test('sổ mặc định chỉ có cột Khác; ba cột riêng vẫn vừa 1280×720, Tổng tháng có tổng từng cột', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-other').first().waitFor();
@@ -200,7 +202,7 @@ test('ô cột riêng: gõ số + Enter gửi một lệnh đặt loại; Esc tr
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '1.200.000');
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '1200000' }]]);
+    [['/api/v7/trips/fees/set', withSaw({ target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '1200000' }, null)]]);
   // NHAP-NHANH-01: Thành tiền hiện "…" tới khi máy chủ trả số, nên chờ chứ không đọc ngay sau Enter.
   await page.waitForFunction(() => /51\.200\.000/.test(document.querySelector('tr[data-row="trip-11"]')?.innerText ?? ''));   // Thành tiền từ server
   // Số âm ở loại số dương: báo ngay tại ô, không gửi.
@@ -212,7 +214,7 @@ test('ô cột riêng: gõ số + Enter gửi một lệnh đặt loại; Esc tr
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '');
   await settled(page);
-  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: null });
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), withSaw({ target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: null }, '1200000'));
 }, world => { world.feeColumns = [1]; }));
 
 // Khoản có ghi chú nằm ở cột riêng: gõ số mới vào ô không được làm mất ghi chú, kể cả sửa tiếp khi lệnh trước còn đang lưu.
@@ -253,7 +255,7 @@ test('ô cột riêng nhận bàn phím như ô Đơn giá: gõ số là mở v�
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '450.000');
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '450000' }]]);
+    [['/api/v7/trips/fees/set', withSaw({ target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '450000' }, null)]]);
   await page.waitForFunction(() => /50\.450\.000/.test(document.querySelector('tr[data-row="trip-11"]')?.innerText ?? ''));   // Thành tiền từ server
   // Đường bấm chuột giữ như cũ: ô mở với số đang có, cùng một lệnh khi gõ số mới.
   await cell.click();
@@ -262,7 +264,7 @@ test('ô cột riêng nhận bàn phím như ô Đơn giá: gõ số là mở v�
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '300.000');
   await settled(page);
-  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '300000' });
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), withSaw({ target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '300000' }, '450000'));
   // Esc sau khi gõ: không gửi, ô giữ số cũ.
   await cell.focus();
   await page.keyboard.press('9');
@@ -293,7 +295,7 @@ test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"]')?.textContent === '−200.000');
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 8, amount_vnd: '-200000' }]]);
+    [['/api/v7/trips/fees/set', withSaw({ target: { trip_id: 11 }, fee_type_id: 8, amount_vnd: '-200000' }, null)]]);
   // Dòng sổ gốc 21 chưa có đơn giá: ô cột riêng vẫn chỉ đọc, không mở, không gửi. Nó nhận tiêu điểm để số gõ theo đà không mất im lặng (GIA-DON-VI-01).
   await own(page, 'legacy:21', 1).focus();
   await page.keyboard.press('7');

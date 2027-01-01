@@ -116,6 +116,15 @@
   }
   const noteHtml = text => `<span class="cell-error" role="status">${escape(text)}</span>`;
   const button = (kind, id, text, extra = '') => `<button type="button" class="loi-${kind}" data-loi-nut="${kind}" data-id="${escape(id)}"${extra}>${text}</button>`;
+  // Chữ sai bỏ lại ở một ô: ô còn mở tới lần vẽ cả sổ; vẽ rồi thì như ô hôm nay, ô về số của sổ, câu "Chưa lưu" đứng cạnh tới khi ô mở lại hay nhận số khác.
+  const boDo = new Map();   // ô → { addr, text, was: số của ô lúc bỏ lại }
+  function catChuSai() {
+    for (const [key, draft] of [...s.mo]) {
+      boDo.set(key, { addr: draft.addr, text: draft.text.trim(), was: loi.shown(draft.addr) });
+      on.forget(draft.addr);
+    }
+    for (const [key, item] of boDo) if (loi.shown(item.addr) !== item.was) boDo.delete(key);
+  }
   function paintCell(o) {
     const el = cellAt(o);
     if (!el || o.row === DUNG || typingIn(el)) return;
@@ -161,9 +170,10 @@
         + (said.doc ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
       return;
     }
-    el.innerHTML = plain();
+    el.innerHTML = plain() + (boDo.has(key) ? `<span class="cell-error unsaved" role="status">Chưa lưu "${escape(boDo.get(key).text)}"</span>` : '');
   }
   function paint() {
+    for (const item of boDo.values()) touched.set(khoa(item.addr), item.addr);
     for (const c of s.outbox) if (c.op !== 'add') touched.set(khoa(c.addr), c.addr);
     for (const x of s.notices) if (x.kind === 'xung-dot') touched.set(khoa(x.addr), x.addr);
     for (const d of s.mo.values()) touched.set(khoa(d.addr), d.addr);
@@ -186,6 +196,7 @@
     if (live) { live.focus(); return; }
     shut();
     if (!original.has(el)) { ctx.openCell(el); keep(el, o); }
+    boDo.delete(khoa(o));
     const draft = s.draft && khoa(s.draft.addr) === khoa(o) ? s.draft : null, waiting = choHoi(o);
     const item = o.col === 'price' && o.row.startsWith('trip:') ? find(ctx.snapshot, domRow(o.row)) : null;
     const booking = !draft && !waiting && item?.row.is_missing_price && loi.shown(o) === null ? model.bookingHint(ctx.snapshot, item.row) : null;
@@ -297,7 +308,8 @@
     paintStopped();
     paintFoot();
     const now = s.outbox.filter(c => c.state === 'ask').map(c => `${khoa(c.addr)}=${c.value}`).join();
-    if (now !== counted) { counted = now; ctx.paintSoon(); }
+    // fitWaits: cột phí nới tại chỗ cho vừa số chờ kèm dấu hỏi; vẽ lại cả sổ phải đợi người dùng gõ xong ô khác.
+    if (now !== counted) { counted = now; ctx.fitWaits(); ctx.paintSoon(); }
   }
 
   // ---- tiêu điểm ----
@@ -408,7 +420,8 @@
       after();
       if (s.active && khoa(s.active) !== at) go();
     } else if (key === 'Delete' || key === 'Backspace') {
-      if (waiting) {
+      // Đang chọn một vùng ô phí thì phím xóa là của cả vùng, như đường cũ.
+      if (waiting && !(o.col !== 'price' && root.querySelector('.trip-list td.cell-range'))) {
         swallow(event);
         // Phí chờ xóa: bấm thêm một phím xóa chưa phải là trả lời, chỉ hỏi. Số chưa ghi thì bỏ, con trỏ ở yên.
         if (waiting.value === null && o.col !== 'price') ask(o); else { shut(); on.drop(); after(); }
@@ -456,6 +469,7 @@
     if (!list.length) return;
     const next = list[(list.findIndex(item => s.active && khoa(item.o) === khoa(s.active)) + 1) % list.length];
     if (!next.el.hasAttribute('tabindex')) next.el.tabIndex = -1;
+    if (card().matches('.is-todo')) next.el.closest('tr').classList.add('todo-row');   // đang lọc thì hàng có số chờ phải hiện ra
     next.el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     next.el.focus({ preventScroll: true });
     arrived(next.el);
@@ -518,6 +532,13 @@
     touched.clear();
     feed();
     sauVe = new Set(s.outbox.map(c => c.id));
+    // Cột vừa bị bỏ khỏi bảng mà khoản còn: thôi chờ và nói rõ, như đường cũ.
+    for (const c of s.outbox.filter(x => x.state === 'ask' && x.addr.col !== 'price')) {
+      if (cellAt(c.addr) || !root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(c.addr.row))}"]`)) continue;
+      ctx.feeLost(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
+      on.forget(c.addr);
+    }
+    catChuSai();
     after();
     if (!held) return;
     go();

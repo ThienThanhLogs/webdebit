@@ -127,6 +127,13 @@
     lost = [];
     showNotice('');
   }
+  // Đường nhập mới giữ số chờ ở lõi: cột vừa bị bỏ thì báo bằng cùng câu và cùng danh sách "Chưa lưu …".
+  function feeLost(target, type, amount) {
+    const what = questionOf({ target, type, amount })?.what;
+    if (!what) return;
+    lost.push([{ target, type, what, amount }, `bảng không còn cột này. ${amount === null ? 'Xóa' : 'Gõ'} ở ô Khác.`]);
+    tellLostWaits();
+  }
   ctx.leaveChecks.push(() => waiting.size > 0);
-  Object.assign(ctx, { feeClear, feeAsk, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits });
+  Object.assign(ctx, { feeClear, feeAsk, feeQueued, feeHold, feeUnhold, feeWaiting, feeWaits, feeWaitAfterRender, tellLostWaits, feeLost });
 };

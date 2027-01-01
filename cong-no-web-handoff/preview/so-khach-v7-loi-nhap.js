@@ -530,7 +530,15 @@ const SoKhachV7LoiNhap = (() => {
         if ((s.draft && cungO(s.draft, x)) || s.mo.has(khoa(x.addr)) || s.outbox.some(c => cungO(c, x))) return;
         if (s.notices.findLast(y => 'doc' in y && cungO(y, x)) !== x) return;
         s.notices = s.notices.filter(y => y !== x);
-        xep(x.addr, x.op, daThay(oDaThay(x)), x.value, 'type', false, x);
+        // Cột phí: lời đồng ý hay lệnh xóa cũ là cho số cũ, số của đồng nghiệp phải được hỏi lại (PHI-ROI-O-01).
+        const phi = x.addr.col !== 'price';
+        xep(x.addr, x.op, daThay(oDaThay(x)), x.value, 'type', phi, phi ? { ...x, dongY: false } : x);
+      },
+      // Màn không còn chỗ giữ ở ô này (cột vừa bị bỏ, chữ sai đã nêu cạnh ô): bỏ chữ sai và số chờ hỏi, không gửi gì.
+      forget(addr) {
+        s.mo.delete(khoa(addr));
+        const c = choHoi(addr);
+        if (c) { boLenh(c); ketThuc(c, 'dropped', 'GONE'); }
       },
       // × ở câu báo hay ở khay. Với số đụng số người khác: giữ số của họ.
       dismiss(id) {
