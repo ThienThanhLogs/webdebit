@@ -1219,11 +1219,12 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
 });
 
 test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi mang dấu giay.roi (màn sang tháng khác vẫn phải nêu); không chuyển tháng thì không", () => {
-  // daLuu: máy chủ đã trả lời đổi ngày mà bảng chưa vẽ lại, chuyến vẫn đang trên đường rời tháng.
-  for (const [ngay, roi, daLuu] of [["2027-02-21", true], ["2027-02-21", true, true], ["2027-01-21", false], ["2027-01-21", false, true], [null, false]]) {
+  // daLuu: máy chủ đã trả lời đổi ngày. daVe: bảng cũng đã vẽ lại không còn chuyến đó; giấy đang chép vẫn có nó và trang còn có thể sang tháng của nó.
+  for (const [ngay, roi, daLuu, daVe] of [["2027-02-21", true], ["2027-02-21", true, true], ["2027-02-21", true, true, true], ["2027-01-21", false], ["2027-01-21", false, true], [null, false]]) {
     const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
     if (ngay) { loi.on.click(O("trip:3", "date")); loi.on.input(ngay); loi.on.leave(); }
     if (daLuu) guiHet(loi);
+    if (daVe) loi.on.snapshot(loi.s.so.version + 1, new Map([["trip:3|date", ngay]]), ["trip:1", "trip:2"], new Map([["trip:1", "2027-01"], ["trip:2", "2027-01"], ["trip:3", "2027-02"]]));
     go(loi, O("trip:2"), "5");
     loi.on.enter();                                    // hết chuyến
     for (const x of "73000") loi.on.digit(x);
