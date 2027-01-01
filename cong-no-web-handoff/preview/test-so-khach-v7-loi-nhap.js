@@ -1230,6 +1230,20 @@ test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi
   }
 });
 
+test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi được đi qua; lưu xong thì không còn là lý do để đi qua", () => {
+  const loi = moi({ cells: [] });
+  const rows = BA.map((row) => ({ row, shown: true, empty: true, work: false, doubt: false, loose: false, diec: [] }));
+  loi.on.loc(rows, true);
+  loi.on.pasteAt([[O("trip:2"), "60"]]);
+  go(loi, O("trip:1"), "5");
+  loi.on.enter();
+  assert.deepEqual(loi.s.active, O("trip:3"));
+  guiHet(loi);
+  loi.on.click(O("trip:1"));
+  loi.on.down();
+  assert.deepEqual(loi.s.active, O("trip:2"));
+});
+
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
   const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
   for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {
