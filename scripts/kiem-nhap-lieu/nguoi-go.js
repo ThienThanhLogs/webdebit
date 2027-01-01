@@ -357,9 +357,15 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       const o = `${dong}:ngay`;
       await veThang();
       // Chuyến đã sang tháng khác thì người thật mở tháng đó ra đổi tiếp. Dòng mờ ở tháng 9 vẫn nói ngày cũ của tháng 9, và Hoàn tác phải về đúng ngày đó.
-      const thang = await page.locator(oTren(o)).count() ? "2026-09" : thangCua(dong);
+      let thang = await page.locator(oTren(o)).count() ? "2026-09" : thangCua(dong);
       if (!thang) { boQua = true; ghiVet("không áp dụng: chuyến không còn trong sổ", o); return; }
-      if (thang !== "2026-09") ghiVet("sang tháng", thang);
+      if (thang !== "2026-09") {
+        ghiVet("sang tháng", thang);
+        await veThang(thang);
+        // Lệnh Hoàn tác đang đi có thể đưa chuyến về tháng cũ đúng lúc đang đợi: người thật nhìn theo chuyến, không đứng lại ở tháng vừa mở.
+        await doiHien(`chuyến hiện ra ${o}`, () => page.locator(oTren(o)).count(), { thang, bo: () => thangCua(dong) !== thang });
+        if (thangCua(dong) !== thang) { thang = thangCua(dong); ghiVet("chuyến vừa về tháng", thang); }
+      }
       const thay = await bamO(o, { thang });
       if (!thay) return;
       const cu = thay.get(o)?.hien ?? [], [y, m, d] = ngay.split("-");
