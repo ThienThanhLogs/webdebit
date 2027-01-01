@@ -759,6 +759,26 @@ both('21. themNhieu: từ hai dòng, một khoản cho mọi dòng trong một l
 },
 ['một dòng vẫn đi cửa thêm nhiều', () => broken('gui', 'targets.length > 1', 'true')]);
 
+both('22. hai khoản gõ liền cùng đụng số người khác: "Ghi số của tôi" nhận từ khoản gõ sau cùng, mỗi lần số đã thấy là số đang có', async libs => {
+  const server = fakeServer(), a = await open(server, libs), b = await open(server, libs, 'b'), door = a.api.nhapLoi;
+  const chup = door.chup('trip:11');   // gõ chữ số đầu: chưa có khoản nào
+  await b.api.read(); b.draws(true);
+  b.add('trip:11', 4, '5000');
+  await rest();
+  const first = door.them('trip:11', 4, '70000', { chup }), second = door.them('trip:11', 4, '30000', { chup });
+  await rest();
+  assert.deepEqual([first, second, 'lạ'].map(id => door.xungDot(id)), [{ doc: true, dang: '5000', ghi: false }, { doc: true, dang: '5000', ghi: true }, null]);
+  assert.equal(door.ghi(first), null);
+  door.ghi(second);
+  await rest();
+  assert.deepEqual(door.xungDot(first), { doc: true, dang: '35000', ghi: true });
+  door.ghi(first);
+  await rest();
+  assert.deepEqual([server.trip(11).fee_lines.map(line => line.amount_vnd), a.sent().map(post => post.body.saw.vnd), a.conflicts()],
+    [['5000', '30000', '70000'], [undefined, '5000', '35000'], []]);
+},
+['khoản gõ trước cũng được báo là ghi được', () => broken('gui', "const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);", 'const ghi = true;')]);
+
 test('thao tác, ô hay loại dòng lạ: ném lỗi, không đoán đường đi', () => {
   const intent = (col, op, kind = 'trip') => ({ id: 'a:1', op, value: '1', saw: {}, cell: { row: { kind, id: 1 }, col } });
   for (const bad of [intent('price', 'void'), intent('fee:4', 'add'), intent('fee:x', 'set'), intent('other', 'set'), intent('container', 'set'), intent('price', 'set', 'receipt')]) {
