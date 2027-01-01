@@ -1298,6 +1298,16 @@ test("dán ở tháng đã đổi một chuyến đi: số thừa cũng mang d�
   assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, x.giay.roi]), [["80", null, true, true], ["80", null, true, true]]);
 });
 
+// Đầu sổ nêu ba ô rồi đếm, nên lượt dán bị trả lại có hơn ba số thì dòng tổng nêu đủ (review 2/1/2027).
+test("lượt dán bị trả lại: dòng tổng nêu từng số kèm hàng của nó, trừ số sổ đã có; trả lại lần nữa không thành hai; dán được thì hết", () => {
+  const loi = moi({ cells: [["trip:2|price", "60"]] }), so = [["trip:1", "50"], ["trip:2", "60"], ["trip:3", "70"]].map(([row, value]) => ({ addr: O(row), value }));
+  for (let lan = 0; lan < 2; lan += 1) loi.on.traDan(so, "2027-01");
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.month]), [["50", "trip:1", "2027-01"], ["70", "trip:3", "2027-01"]]);
+  loi.on.pasteAt([[O("trip:1"), "50"], [O("trip:3"), "70"]]);
+  guiHet(loi);
+  assert.deepEqual(loi.s.notices, []);
+});
+
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
   const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
   for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {

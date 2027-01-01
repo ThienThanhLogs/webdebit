@@ -320,10 +320,11 @@
     return ra;
   }
 
-  // Số thừa ngoài bảng tháng không lệnh nào mang mà lượt dán có thể bị trả lại: nêu ngay lúc bấm Ghi (gửi được thì pasteAt thay đúng các mục đó).
+  // Lượt dán có thể bị trả lại: số thừa ngoài bảng nêu ngay lúc bấm Ghi; bị trả mà hơn ba số thì dòng tổng nêu đủ (đầu sổ nêu ba, HANG-DOI-GIU-SO-01 (5)).
   const loiSapDan = (list, from) => {
-    const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du), col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price';
-    if (du.length) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); return () => {}; };
+    const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du), col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price', thang = s.thangXem;
+    if (du.length) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); const truoc = s.lanDan;
+    return sent => { if ((!sent || s.lanDan === truoc) && list.length + du.length > 3) loiViec(on => on.traDan(list.map(x => ({ addr: { row: x.key.replace('-', ':'), col }, value: x.value })), thang)); }; };
 
   // ---- tiêu điểm ----
   let moving = false, drawing = 0, press = 0, askedAt = -1;
