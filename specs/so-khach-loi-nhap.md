@@ -165,6 +165,30 @@ Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi c
 
 **Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`.
 
+### Chặng 4: chia việc
+
+Làm sau khi cột giá và phí đã chạy qua lõi. Mỗi file một người giữ; lõi vẫn của người giữ `loi-nhap`.
+
+| Việc | File | Người giữ | Lõi cần thêm |
+| --- | --- | --- | --- |
+| Dán một cột hay ghép theo container | `edit-ui.js` (khối dán) | A | Không: `on.paste`. Ghép theo container thì mỗi dòng là một địa chỉ riêng, không đi theo "ô kế" |
+| Xóa trắng, xóa khoản | `phi-cho-ui.js`, `gia-cho-ui.js` | A | Không: `clear`, `void` |
+| Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | A | Không: `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
+| Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản |
+| Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo`: lệnh `move`, `source: 'undo'`, `saw` là ngày và tháng mà lệnh gốc để lại |
+
+Không qua lõi, đi cùng một kênh gửi, không có `saw` và máy chủ vẫn so cả sổ: đổi **loại** của khoản (mục 4 điểm 11), xóa nhiều khoản, xóa dòng, ô chữ, điều chỉnh tháng, duyệt chuyến chờ kiểm, danh mục loại phí.
+
+Chỗ giao nhau phải có ca thử trên trang, mỗi ca chạy thêm với mạng chậm, mất trả lời, và trả lời tới sau thao tác kế:
+
+1. Gõ nhanh ba ô rồi dán ngay vào ô thứ hai lúc số của nó chưa lưu.
+2. Câu hỏi xóa trắng đang mở thì đồng nghiệp đổi đúng ô đó.
+3. Gõ giá rồi đổi ngày cùng chuyến sang tháng khác trước khi giá lưu: giá vẫn vào đúng chuyến, hoặc nằm ở khay.
+4. Hoàn tác đổi ngày sau khi đồng nghiệp đã đổi ngày đó: bị hỏi, không đè.
+5. Thêm hai khoản cùng loại liền tay ở khung ô Khác: đủ hai khoản, không khoản nào bị ghi hai lần.
+6. Khung ô Khác đang mở thì chuyến bị xóa hay chuyển đi: chữ đang gõ còn nguyên.
+7. Dán khi có một lệnh chưa rõ kết quả: không gửi gì cho tới khi rõ, không mất bảng dán.
+
 ## 10. Bị từ chối thì dừng tới đâu
 
 ĐÃ CHỐT 1/1/2027 ([`NHAP-LIEU-01`](../docs/decisions/nhap-lieu-01.md) (12)). Nguyên tắc: chỉ dừng những gì phụ thuộc vào chỗ hỏng, và không số nào mất.
