@@ -722,7 +722,8 @@ test('đang ghi cột giá vừa dán mà gõ giá lạ mới vào ô trong cộ
   for (const [id, value] of [[12, '820000'], [13, '830000']]) {   // chuyến 12 đã có số chờ, chuyến 13 thì chưa
     await price(page, id).focus();
     await type(page, value, 'Enter');
-    assert.equal(await at(page), 'trip-14 giá');
+    // Đường nhập mới: từ lúc bấm Ghi, số dán thay số chờ nên ô là ô thường, Enter xuống hàng kế.
+    assert.equal(await at(page), nhapLoi ? `trip-${id + 1} giá` : 'trip-14 giá');
   }
   release();
   await settled(page);
@@ -2442,13 +2443,16 @@ test('lượt dán sau không gửi được: các số của nó coi như chưa
     await price(page, 15).click();
     await type(page, '75000000', 'Enter');
     fail();
+    // Đường nhập mới: lượt dán thứ hai xếp hàng sau giá đang ghi, "Thử lại" xong là nó được ghi. Trước đó trang nêu cả hai số là chưa lưu.
+    await page.locator('.retry-command').waitFor();
+    if (nhapLoi) for (const value of ['73.000.000', '74.000.000']) await page.locator('.book-status').filter({ hasText: new RegExp(`chưa lưu:.*${value.replaceAll('.', '\\.')}`) }).waitFor();
     await page.locator('.retry-command').click();
     await settled(page);
     await price(page, 11).click();
     await type(page, ...yes);
     assert.equal(await at(page), 'trip-16 giá');
     await settled(page);
-    assert.deepEqual(inBook(world), ['811000', '72000000', null, null, '75000000', null]);
+    assert.deepEqual(inBook(world), ['811000', '72000000', ...nhapLoi ? ['73000000', '74000000'] : [null, null], '75000000', null]);
   }, six);
 });
 

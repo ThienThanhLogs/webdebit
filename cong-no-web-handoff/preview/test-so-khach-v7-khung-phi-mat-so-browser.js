@@ -1502,5 +1502,6 @@ test('khoản sau còn đang lưu mà câu khác làm câu ở góc tắt, rồi
   await addAndClose(page, 12, '67000');
   second.open();
   await settled(page);
-  assert.deepEqual([feesOf(world, 11, '45000'), feesOf(world, 12, '67000'), await cornerSays(page)], [1, 1, `${kept}Chưa lưu ${cornerOne('123.000', 11)}: ${NO}`]);
+  // Câu của phím có thể tắt khi lệnh sau lưu xong; số chưa lưu thì không được tắt.
+  assert.deepEqual([feesOf(world, 11, '45000'), feesOf(world, 12, '67000'), await cornerSays(page)], [1, 1, `Chưa lưu ${cornerOne('123.000', 11)}: ${NO}`]);
 }));
