@@ -158,6 +158,40 @@ const SoKhachV7LoiGui = (() => {
     const nghe = new Set();   // khung ô Khác, nút Hoàn tác: xem lại việc của mình sau mỗi lần trạng thái lõi đổi
     const bao = () => { soat(); changed(); for (const xem of [...nghe]) xem(); };
 
+    // Lượt dán (GIA-O-01 B): mỗi số một lệnh, bên gọi chờ một kết quả chung. 'cho': còn lệnh đứng lại (chưa rõ, tháng khóa, mất quyền).
+    // Bên gọi chỉ được trả lời sau khi lượt gửi đã xong, đã đọc lại sổ: tới lúc đó bảng xem lại còn "Đang ghi…" và lệnh khác còn bị chặn.
+    const luot = new Set();   // { ids, noun, xong: trả lời bên gọi; dang: còn đang ghi }
+    const conLai = x => core.s.outbox.filter(c => x.ids.includes(c.id));
+    // Lượt đã tới chỗ không đi tiếp được (đủ kết quả, hay lệnh còn lại đứng hết): hết "đang ghi"; bên gọi được trả lời sau khi lượt
+    // gửi xong hẳn, lúc đó đầu sổ đã có nút Thử lại.
+    function ketLuot(sau = Promise.resolve()) {
+      const { outbox, chan } = core.s, chuaRo = outbox.some(c => c.state === 'unsure');
+      for (const x of luot) {
+        const con = conLai(x);
+        if (!x.dang || !con.every(c => chuaRo || chan.has('tat') || chan.has(c.saw.month))) continue;
+        x.dang = false;
+        const tra = () => x.xong(con.length ? 'cho' : 'xong');
+        sau.then(tra, tra);
+      }
+    }
+    // Lượt đang ghi, cho dòng "Đang ghi giá đã dán: k/n" và để lệnh gửi thẳng biết còn chuỗi giá đang chạy.
+    function dangDan() {
+      const x = [...luot].find(x => x.dang), con = x && conLai(x).length;
+      return x && { done: x.ids.length - con, total: x.ids.length, running: con > 0 };
+    }
+    // Câu tổng của các lượt đã có đủ kết quả; lệnh nào không vào sổ thì câu "Chưa lưu …" đi kèm nêu tên. Không lượt nào xong: ''.
+    function cauLuot() {
+      const cau = [];
+      for (const x of luot) {
+        if (conLai(x).length) continue;
+        luot.delete(x);
+        const xong = x.ids.filter(id => ['saved', 'same'].includes(core.s.results.get(id)?.result)).length;
+        cau.push(xong < x.ids.length ? `Ghi được ${xong}/${x.ids.length} ${x.noun}.`
+          : unread ? `Đã ghi ${xong} ${x.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` : `Đã ghi ${xong} ${x.noun}.`);
+      }
+      return cau.join(' ');
+    }
+
     // Lệnh của lõi và danh sách "Chưa lưu …". cau: mã câu ở ô hay ở khay đang nêu số đó; có khi lệnh đã vào danh sách, null là không câu nào.
     const muc = new Map();
     const cauCua = (notices, m) => notices.find(x => x.id === m.lenh) ?? notices.find(x => x.tu?.row === m.addr.row && x.tu.col === m.addr.col && x.value === m.value);
@@ -187,7 +221,7 @@ const SoKhachV7LoiGui = (() => {
       api.loi.lost(first, dropped, why);
       for (const m of rest) api.loi.lost(m, [], messages.get(m.lenh) || undefined);
     }
-    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean));
+    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan);
 
     const answer = (y, reply) => { core.on.reply(y.id, reply); bao(); };
     async function read(channel) {
@@ -266,11 +300,14 @@ const SoKhachV7LoiGui = (() => {
     async function drain(channel) {
       for (;;) {
         for (let y = core.pump(); y; y = core.pump()) await one(channel, y);
-        if (core.s.outbox.some(item => item.state === 'unsure')) return;
+        if (core.s.outbox.some(item => item.state === 'unsure')) { ketLuot(running); return; }
         if (!stale) break;
         await read(channel);   // hết việc gửi được: đọc lại một lần; gõ thêm trong lúc đọc thì đi tiếp
       }
-      if (wrote && unread) channel.say(SAVED_UNREAD);
+      ketLuot(running);
+      const tong = cauLuot();
+      if (tong) channel.say([tong, api.notSaved()].filter(Boolean).join(' '));
+      else if (wrote && unread) channel.say(SAVED_UNREAD);
       else if (wrote && !refusedAny) channel.say(api.notSaved() || 'Đã lưu.');
       wrote = refusedAny = unread = false;
       for (const xem of [...nghe]) xem();   // bản đọc lại cuối lượt có thể vừa bỏ lệnh của một dòng đã mất
@@ -288,6 +325,7 @@ const SoKhachV7LoiGui = (() => {
     }
     // Lệnh của lõi đổi thì vẽ lại: bản đang hiện là bản đã xác nhận cộng các lệnh chưa có kết quả.
     function draw() {
+      if ([...luot].some(x => x.dang)) return;   // vẽ lại đè mất bảng dán đang "Đang ghi…"; ô vừa dán đổi khi cả lượt xong, như trước
       const now = core.s.outbox.filter(item => item.state !== 'ask').map(item => item.id).join();
       if (now === drawn) return;
       drawn = now;
@@ -345,6 +383,22 @@ const SoKhachV7LoiGui = (() => {
         if (c) return { chuaRo: c.state === 'unsure', dung: core.s.chan.has('tat') || core.s.chan.has(c.saw.month) };
         const { result = 'dropped', code } = core.s.results.get(id) ?? {};
         return { ket: result, code, cau: messages.get(id) };
+      },
+      // Bảng dán đã xem lại, bấm Ghi: mỗi chuyến một lệnh, số đã thấy chụp lúc này, số đang chờ hỏi ở ô được dán thì bị thay. Một số bị
+      // từ chối chỉ đứng ở ô của nó (giao thức mục 10), các số khác vẫn đi. Trả 'xong', hay 'cho' khi còn lệnh đứng lại (câu tổng nói sau).
+      // plan.after: dòng ngay dưới cột vừa dán, 'DUNG' khi hết bảng, null khi ghép theo số container.
+      dan(loiViec, plan) {
+        const col = plan.fee ? `fee:${plan.fee.typeId}` : 'price', o = row => row && { row: row.replace('-', ':'), col };
+        return new Promise(resolve => {
+          const x = { ids: [], noun: plan.fee && plan.fee.typeId !== 'domestic' ? 'ô phụ phí' : 'giá', xong: resolve, dang: true };
+          loiViec(on => {
+            for (const item of plan.items) if (item.status === 'same') on.forget(o(`trip-${item.tripId}`));   // sổ đã đúng số đó: số chờ cũ ở ô hết
+            x.ids = on.pasteAt(plan.writes.map(item => [o(`trip-${item.tripId}`), String(plan.fee ? item.amountVnd : item.priceVnd)]), { after: o(plan.after) });
+            if (x.ids.length) luot.add(x);   // trước khi loiViec vẽ và gửi: sổ chưa được vẽ lại đè bảng dán
+          });
+          if (!x.ids.length) resolve('xong');
+          else if (!running) ketLuot();   // không lượt gửi nào mở được (đang đứng vì khóa tháng, mất quyền): trả lời ngay
+        });
       },
       bo(id) { core.on.dismiss(id); bao(); },
       // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng

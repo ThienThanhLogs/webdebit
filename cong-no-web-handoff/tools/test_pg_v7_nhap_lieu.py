@@ -605,7 +605,7 @@ CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "c
               "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO}
 # Ca biết là còn đỏ với --loi vì phần đó chưa qua lõi hay đang sửa. CI chạy mọi ca trừ danh sách này, nên ca mới luôn được chạy mà không ai phải nhớ
 # thêm tên. Chỉ được bớt; chặng 6 xong khi danh sách rỗng và cờ --bo-con-do bị xóa.
-CON_DO = ("dan-de", "dan-de-cham", "dan-de-mat", "dan-chua-ro", "gia-roi-ngay", "gia-roi-ngay-cham", "gia-roi-ngay-mat", "hoan-tac", "hoan-tac-cham", "hoan-tac-mat",
+CON_DO = ("dan-chua-ro", "gia-roi-ngay", "gia-roi-ngay-cham", "gia-roi-ngay-mat", "hoan-tac", "hoan-tac-cham", "hoan-tac-mat",
           "hoan-tac-dong-nghiep", "hoan-tac-o-khac")
 
 

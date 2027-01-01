@@ -359,28 +359,41 @@
       const rows = shownRows(cell);
       const order = rows.slice(rows.indexOf(cell.closest('tr'))).map(row => row.dataset.row);
       let plan = null;
+      const planOn = data => (fee ? model.planFeePaste(parsed, data, order, typeId) : model.planPricePaste(parsed, data, order));
       if (!parsed.errors.length) {
-        try { plan = fee ? model.planFeePaste(parsed, ctx.snapshot, order, typeId) : model.planPricePaste(parsed, ctx.snapshot, order); }
+        try { plan = planOn(ctx.snapshot); }
         catch { parsed.errors.push('Chưa đọc được số tiền của sổ. Tải lại sổ rồi dán lại.'); }
       }
       closePaste(false);
       pasteFrom = cell;
       // last: dòng cuối của bảng mà lượt dán có số (chữ dán đã bỏ các dòng trống ở cuối); ghép theo số container thì các dòng không liền nhau nên không có.
-      const last = plan && parsed.mode !== 'container' ? order[Math.min(order.length, plan.items.length) - 1] : null;
-      pastePlan = plan?.writes.length ? { ...plan, fee, last } : null;
+      const end = plan && parsed.mode !== 'container' ? Math.min(order.length, plan.items.length) : 0;
+      const last = end ? order[end - 1] : null;
+      pastePlan = plan?.writes.length ? { ...plan, fee, last, after: end ? order[end] ?? 'DUNG' : null } : null;
       cell.closest('tr').insertAdjacentHTML('afterend', `<tr class="paste-review"><td colspan="${spanOf(cell.closest('tr'))}">${pasteHtml(plan, parsed, fee)}</td></tr>`);
       root.querySelector('.paste-review .paste-cancel')?.focus();
+      // Lõi nhập: ô đang lưu thì sổ vẽ lại lúc khung còn mở (so-khach-v7-cau-hoi-mo.js đặt khung lại). Chỉ giữ khi các ô sắp dán còn đúng số
+      // khung đang nêu; người khác vừa đổi thì khung đóng như trước, dán lại để xem số mới.
+      const box = root.querySelector('.paste-review'), seen = next => JSON.stringify(next?.items, (_, value) => (typeof value === 'bigint' ? String(value) : value));
+      if (ctx.loiViec && box && plan) box.stays = data => {
+        if (pasteWriting) return true;
+        let next; try { next = planOn(data); } catch { return false; }
+        if (seen(next) !== seen(plan)) return false;
+        if (next.beforeVnd !== plan.beforeVnd) box.firstElementChild.innerHTML = pasteHtml(next, parsed, fee);   // tổng nợ vừa đổi
+        return true;
+      };
     });
     root.addEventListener('click', async event => {
       if (event.target.closest('.paste-cancel')) { closePaste(); return; }
       const write = event.target.closest('.paste-write');
       if (!write || !pastePlan) return;
+      const loi = !!(ctx.loiViec && api.nhapLoi);   // lõi giữ hàng đợi: qua cùng cửa chờ, chỉ khác cách gửi (mỗi ô một lệnh có số đã thấy)
       const plan = pastePlan, back = pasteFrom && markOf(pasteFrom), label = write.textContent;
       const cancel = write.closest('.price-actions')?.querySelector('.paste-cancel');
       write.disabled = true; write.textContent = 'Đang ghi…';
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
-      const over = ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
+      const over = loi ? () => {} : ctx.heldPaste(plan.items.filter(item => item.status === 'write' || item.status === 'same')
         .map(item => ({ key: `trip-${item.tripId}`, value: String(plan.fee ? item.amountVnd : item.priceVnd), fee: plan.fee?.typeId ?? null })), pasteFrom, plan.last);
       let moved = false;   // người dùng đã sang gõ ô khác trong lúc ghi (HANG-DOI-GIU-SO-01)
       const leave = () => { moved = true; };
@@ -392,7 +405,8 @@
       const list = action === 'tripDomestic' ? plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, domestic_vnd: item.amountVnd }))
         : plan.fee ? plan.writes.map(item => ({ label: nameOf(item), target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
         : () => plan.writes.map(item => ({ label: nameOf(item), trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: (tripNow(item.tripId) ?? { other_fee_vnd: item.otherFeeVnd }).other_fee_vnd ?? null }));
-      try { await api.submitSeries(action, list); }
+      let cho;   // lõi: còn lệnh đứng lại
+      try { cho = await api.submitSeries(action, list, undefined, loi ? () => api.nhapLoi.dan(ctx.loiViec, plan) : null) === 'cho'; }
       catch (error) {
         over(false); pasteWriting = false; pastePlan = plan;
         write.disabled = false; write.textContent = label;
@@ -403,7 +417,8 @@
       closePaste(false); over(true);
       // Đang gõ ở ô khác thì để yên: lấy tiêu điểm lúc này là phần gõ nốt rơi vào ô khác hay mất. Không thì về ô đã dán vào (sổ đã vẽ lại, khung
       // xem lại mất theo), hoặc tới "Thử lại thao tác vừa gửi" ở đầu sổ khi chưa rõ kết quả.
-      if (!moved) (api.lastOutcome()?.status === 'unknown' ? root.querySelector('.retry-command') : findMark(back))?.focus();
+      const chuaRo = (cho || api.lastOutcome()?.status === 'unknown') && root.querySelector('.retry-command');
+      if (!moved) (chuaRo || findMark(back))?.focus();
     });
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target.closest?.('.paste-review')) { event.preventDefault(); closePaste(); }

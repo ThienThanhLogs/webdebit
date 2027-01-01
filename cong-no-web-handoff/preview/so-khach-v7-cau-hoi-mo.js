@@ -60,8 +60,17 @@ globalThis.SoKhachV7OpenAsks = options => {
       if (opened.get(box.cell) !== now(data)) api.noteChanged(rowKey(box));
     }
     const marks = kept.map(({ cell }) => markOf(cell));   // trước khi gỡ
+    // Bảng xem lại giá dán (so-khach-v7-edit-ui.js): stays(data) còn đúng thì đặt lại dưới đúng dòng.
+    const panels = [...root.querySelectorAll?.('.paste-review') ?? []].map(node => ({ node, row: node.previousElementSibling?.dataset.row, held: node.contains(standing) }))
+      .filter(({ node }) => node.stays?.(data));
+    for (const { node } of panels) node.remove();
     for (const { node, cell } of kept) { node?.remove(); cell.replaceWith(cell.cloneNode(false)); }   // ô rỗng giữ chỗ: các ô khác của dòng không lệch cột
     drawBook(data);
+    let again = null;   // chỗ đang giữ tiêu điểm trong thứ vừa gỡ ra
+    for (const { node, row, held } of panels) {
+      root.querySelector(`.trip-list tr[data-row="${row}"]`)?.after(node);
+      if (held) again = node.contains(standing) ? standing : node.querySelector('.paste-cancel');
+    }
     drawn = data;
     drawnAsking = kept.length ? data : null;
     kept.forEach((ask, index) => {
@@ -69,8 +78,9 @@ globalThis.SoKhachV7OpenAsks = options => {
       // Ô đang chờ mà dòng không còn (thường vì chính lệnh đó đã chuyển nó đi): nơi gửi lệnh tự báo kết quả.
       if (!place) { if (!ask.locked) lose(ask, before); return; }
       putBack(ask, place);
-      if ((ask.node ?? ask.cell).contains(standing)) standing.focus({ preventScroll: true });
+      if ((ask.node ?? ask.cell).contains(standing)) again = standing;
     });
+    again?.focus({ preventScroll: true });
     if (kept.length) paintLater();
   }
   // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời.
