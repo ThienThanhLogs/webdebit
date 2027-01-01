@@ -86,3 +86,15 @@ globalThis.SoKhachV7OpenAsks = options => {
   // wait: đã vẽ bản này rồi, chỉ còn chờ trả lời.
   return { draw, note, wait: data => drawnAsking === data && list().length + openCells().length > 0 };
 };
+// Bảng xem lại giá dán (so-khach-v7-edit-ui.js) giữ qua lượt vẽ khi các ô sắp dán còn đúng số bảng đang nêu; người khác vừa đổi thì bảng đóng như
+// trước, dán lại để xem số mới. Đang ghi thì giữ nguyên. plan(data): kế hoạch dán tính theo bản sổ đó; html(kế hoạch): ruột bảng.
+globalThis.SoKhachV7OpenAsks.keepPaste = (box, shown, plan, writing, html) => {
+  const seen = next => JSON.stringify(next?.items, (_, value) => (typeof value === 'bigint' ? String(value) : value));
+  box.stays = data => {
+    if (writing()) return true;
+    let next; try { next = plan(data); } catch { return false; }
+    if (seen(next) !== seen(shown)) return false;
+    if (next.beforeVnd !== shown.beforeVnd) box.firstElementChild.innerHTML = html(next);   // tổng nợ vừa đổi
+    return true;
+  };
+};

@@ -582,12 +582,15 @@ test('Hoàn tác chuyển tháng mà người khác vừa đổi ngày chuyến 
   await key(page, '43000000');
   await held.arrived;
   await page.locator('.ghost-undo').click();
+  // Đường nhập mới gửi Hoàn tác ngay sau lệnh giá, không đọc lại sổ xen giữa: đổi trước để máy chủ phải xét ngày đã thấy và từ chối.
+  if (nhapLoi) tripOf(world, 13).event_date = '2026-08-25';
   const post = page.waitForResponse('**/api/v7/trips/price');
   held.open();
   await post;
   tripOf(world, 13).event_date = '2026-08-25';
   await settled(page);
-  assert.deepEqual([tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['2026-08-25', 1]);
+  assert.deepEqual([tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['2026-08-25', nhapLoi ? 2 : 1]);
+  if (nhapLoi) assert.match(await said(page), /Chưa hoàn tác: ngày của dòng này vừa đổi thêm lần nữa\./);
 }));
 // Đang gõ dở thì sổ hoãn vẽ, nên nút Hoàn tác cũ còn trên màn trong khi danh sách chuyến vừa chuyển đã đổi: nút phải nhớ chuyến của nó.
 const dateOfRow = (world, key) => { const [kind, id] = key.split('-'); return kind === 'trip' ? tripOf(world, Number(id)).event_date : world.legacy.find(row => row.id === Number(id)).current.event_date; };
@@ -674,6 +677,20 @@ for (const [kind, row, container, path] of [['chuyến', 'trip-13', 'DEMU0000013
     await settled(page);
     await undoOf(page, container).click();
     await settled(page);
+    // Đường nhập mới: Hoàn tác là một lệnh mang ngày mà lần đổi đó để lại (giao thức mục 7). Người khác đổi ô khác thì vẫn về được (quyết định 12);
+    // đổi chính ngày đó thì máy chủ từ chối, bấm lại vẫn từ chối.
+    if (nhapLoi && what === 'nơi đi') {
+      assert.deepEqual([dateOfRow(world, row), sentUndo(world), await page.locator('tr.ghost').count()], [old, 1, 0]);
+      return;
+    }
+    if (nhapLoi) {
+      assert.deepEqual([dateOfRow(world, row), sentUndo(world)], [kept, 1]);
+      assert.match(await said(page), /Chưa hoàn tác: ngày của dòng này vừa đổi thêm lần nữa\./);
+      await undoOf(page, container).click();
+      await settled(page);
+      assert.deepEqual([dateOfRow(world, row), sentUndo(world), await page.locator('tr.ghost').count()], [kept, 2, 1]);
+      return;
+    }
     assert.deepEqual([dateOfRow(world, row), sentUndo(world)], [kept, 0]);
     assert.match(await said(page), new RegExp(`ô ngày của ${kind === 'chuyến' ? 'chuyến' : 'dòng'} ${container} \\(\\d\\d/09/2026\\)`));
     await undoOf(page, container).click();

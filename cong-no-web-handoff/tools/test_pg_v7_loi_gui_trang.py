@@ -13,7 +13,7 @@ import sys
 
 import test_pg_v7_nhap_lieu as trang
 from test_pg_v7_nhap_lieu import Ca
-from test_pg_v7_nhap_lieu_giao_nhau import go_cot, o_khac, o_phi
+from test_pg_v7_nhap_lieu_giao_nhau import CHAM, go_cot, o_gia, o_khac, o_phi
 
 KHUNG = ".fee-drawer"
 KHONG_SAW = "không có số đã thấy"
@@ -104,7 +104,51 @@ def sua_so_bi_tu_choi(ca: Ca) -> list[str]:
     return ca.xong()
 
 
+def _dat_cot(ca: Ca, khoa: str, cot: str) -> None:
+    """Đổi bộ cột phụ phí chung mọi sổ. Các ca sau dùng chung DB này nên ca đổi phải trả lại."""
+    ca.so.pg.sql(f"BEGIN; SET LOCAL sokhach.actor='fake-cai-dat'; SELECT sokhach.set_fee_columns('{khoa}', (SELECT coalesce(jsonb_agg(id "
+                 "ORDER BY default_position),'[]') FROM sokhach.fee_type WHERE default_position IS NOT NULL), "
+                 f"'{cot}'); COMMIT")
+
+
+def go_theo_hang(ca: Ca) -> list[str]:
+    """Đỏ khi: sổ chỉ có cột Khác, gõ giá và phí theo hàng lúc mạng chậm mà phí mất, vào nhầm chuyến, hay giá kế thành phí (NHAP-LIEU-01 mục 8)."""
+    cu = ca.so.pg.value("SELECT coalesce(jsonb_agg(id ORDER BY default_position),'[]') FROM sokhach.fee_type WHERE default_position IS NOT NULL")
+    _dat_cot(ca, f"fake-an-cot-{ca.so.id}", "[]")
+    try:
+        return _go_theo_hang(ca)
+    finally:
+        _dat_cot(ca, f"fake-tra-cot-{ca.so.id}", cu)
+
+
+def _go_theo_hang(ca: Ca) -> list[str]:
+    so = ca.so
+    goc, loai = f"legacy-{so.goc}", so.loai["Khác"]
+    # Xóa khoản Neo duy nhất như người dùng làm: sổ chỉ còn cột Khác.
+    ca.go([{"bam": o_phi(goc, so.loai["Neo"])}, {"phim": "Control+A"}, {"phim": "Delete"}, {"phim": "Enter"}, {"cho": 500}])
+    ca.tay("yen")
+    so.dat(goc, so.loai["Neo"], None)
+    mot, hai, ba = (f"trip-{i}" for i in so.chuyen[:3])
+    ca.mo("A")
+    ca.tay("mang", kieu=[CHAM] * 12)
+    ca.go([{"bam": o_gia(mot)}, {"phim": "Tab"}, {"chu": "304000"}, {"phim": "Enter"},
+           *go_cot([4_200_000]), {"chu": "4300000"}, {"phim": "Tab"}, {"chu": "200000"}, {"phim": "Enter"}, {"cho": 3500}])
+    ca.tay("yen")
+    so.dat(mot, loai, 304_000)
+    so.dat(hai, "gia", 4_200_000)
+    so.dat(ba, "gia", 4_300_000)
+    so.dat(ba, loai, 200_000)
+    man = ca.tay("man")["hang"]   # phép so màn chung đòi cột Neo, nên tự so ba hàng vừa gõ
+    thay = [(man[h]["gia"], man[h]["khac"]) for h in (mot, hai, ba)]
+    phai = [("", "304000"), ("4200000", ""), ("4300000", "200000")]
+    gui = [(x["duong"].rsplit("/v7/", 1)[-1], x["ma"]) for x in ca.gui()]   # đọc cả để ca sau không thấy lệnh của ca này
+    dung = [("trips/fees/set", 200), ("trips/fees/add", 200), ("trips/price", 200), ("trips/price", 200), ("trips/fees/add", 200)]
+    return (so.sai_db() + so.sai_lich_su() + ([] if thay == phai else [f"Màn: ba hàng (giá, ô Khác) là {thay}, phải là {phai}"])
+            + ([] if gui == dung else [f"lệnh đã gửi: {gui}"]))
+
+
 CA = {"khung-nhieu-chuyen": khung_nhieu_chuyen, "doi-loai": doi_loai, "sua-so-bi-tu-choi": sua_so_bi_tu_choi}
+GO_HANG = {"go-theo-hang": go_theo_hang}   # cả hai đường
 
 
 def _bo_saw(ham):
@@ -114,7 +158,8 @@ def _bo_saw(ham):
 
 def main() -> int:
     trang.CA, trang.CA_CHANG_4, trang.CA_CHANG_4_LOI_MOI, trang.CON_DO = {}, {}, {}, ()
-    trang.CA_LOI_MOI = {ten: _bo_saw(ham) if ten != "sua-so-bi-tu-choi" else ham for ten, ham in CA.items()}
+    trang.CA = dict(GO_HANG)
+    trang.CA_LOI_MOI = {ten: _bo_saw(ham) if ten != "sua-so-bi-tu-choi" else ham for ten, ham in CA.items()} | GO_HANG
     return trang.main()
 
 

@@ -84,7 +84,7 @@
       const input = td.querySelector('input');
       input.focus(); input.select();
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
-      let state = 'editing', askRow = null, sentKey = null;
+      let state = 'editing', askRow = null, sentKey = null, loi = null;   // loi: lệnh đổi ngày đang nằm ở lõi (đường nhập mới)
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn (PHIEU-ROI-O-01). Lưu bằng
@@ -122,10 +122,16 @@
         // Ô ngày, ô tiền là số gõ vào ô của đường cũ; ô chữ đi cửa của tầng gửi (specs/so-khach-loi-nhap.md mục 11).
         const [action, fields] = field !== 'event_date' && !field.endsWith('_vnd') ? SoKhachV7LoiGui.chu({ kind, id }, field, value)
           : kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
+        const tell = why => showNotice(`Chưa lưu ngày ${dateText(value)} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${why}`);
+        if (field === 'event_date' && api.nhapLoi) {
+          // Sổ đã đổi ngày này từ lúc mở ô: lõi chụp số đã thấy ở lúc gửi, nên chặn ở đây, không thì đè số người dùng chưa xem lúc gõ.
+          if (before && startValue(kind, id, field) !== start) { state = 'done'; savedInPlace(td, startValue(kind, id, field)); api.nhapLoi.khongGhiNgay(`${kind}:${id}`, value); if (down) goDown(td); return; }
+          state = 'done'; loi = api.nhapLoi.doiNgay(`${kind}:${id}`, value); state = 'editing';   // 'done': sổ vẽ lại gỡ ô là mất tiêu điểm, không lưu lần nữa
+        }
         if (!confirmedMove) {
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
-          try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
+          try { done = loi ?? quickSave(action, fields,`ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
           catch (error) {
             // Đang ghi chuỗi giá: trả ô về chữ cũ. Để ô mở thì lúc sổ vẽ lại, rời ô sẽ gửi nhầm lệnh vừa bị chặn.
             if (error.message === 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.') restore();
@@ -146,11 +152,11 @@
         // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
         // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
-        const tell = why => showNotice(`Chưa lưu ngày ${dateText(value)} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}: ${why}`);
-        state = 'saving'; input.readOnly = true; sentKey = null;
-        await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
+        state = loi ? 'sent' : 'saving'; input.readOnly = true; sentKey = null;
+        if (!loi) await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
         if (state === 'done') return;
-        const known = sentKey && (api.outcomeOf(sentKey) ?? await api.afterRetry(sentKey)), result = known?.status === 'error' ? known.result : null;
+        const known = loi ? await loi : sentKey && (api.outcomeOf(sentKey) ?? await api.afterRetry(sentKey)), result = known?.status === 'error' ? known.result : null;
+        if (state === 'done') return;   // Esc vừa rút được lệnh còn chờ
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
@@ -166,7 +172,8 @@
         if (td.isConnected) savedInPlace(td, shownValue(field, after ? rowValues(kind, after)[field] : null));
         if (kind === 'trip' && after?.status === 'pending_review' && before?.status !== 'pending_review')
           showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[after.review_reason] ?? 'nghi trùng'}.`);
-        if (before && after && monthKey(before.month) !== monthKey(after.month)) {
+        // Lõi không ghi (người khác vừa đổi): không dựng dòng mờ, nút Hoàn tác ở đó sẽ đè số của họ.
+        if (before && after && monthKey(before.month) !== monthKey(after.month) && !(loi && known.status !== 'saved')) {
           const rowKey = `${kind}-${id}`;
           const back = ghosts.findIndex(ghost => `${ghost.kind}-${ghost.id}` === rowKey && ghost.month === monthKey(after.month));
           if (back >= 0) { ghosts.splice(back, 1); moved.delete(rowKey); }   // sửa ngày về tháng cũ = như Hoàn tác
@@ -180,7 +187,7 @@
         if (down) goDown(findMark(spot));
       };
       input.addEventListener('keydown', keyEvent => {
-        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent') td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
+        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent' && !loi?.rut()) td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
@@ -372,16 +379,9 @@
       pastePlan = plan?.writes.length ? { ...plan, fee, last, after: end ? order[end] ?? 'DUNG' : null } : null;
       cell.closest('tr').insertAdjacentHTML('afterend', `<tr class="paste-review"><td colspan="${spanOf(cell.closest('tr'))}">${pasteHtml(plan, parsed, fee)}</td></tr>`);
       root.querySelector('.paste-review .paste-cancel')?.focus();
-      // Lõi nhập: ô đang lưu thì sổ vẽ lại lúc khung còn mở (so-khach-v7-cau-hoi-mo.js đặt khung lại). Chỉ giữ khi các ô sắp dán còn đúng số
-      // khung đang nêu; người khác vừa đổi thì khung đóng như trước, dán lại để xem số mới.
-      const box = root.querySelector('.paste-review'), seen = next => JSON.stringify(next?.items, (_, value) => (typeof value === 'bigint' ? String(value) : value));
-      if (ctx.loiViec && box && plan) box.stays = data => {
-        if (pasteWriting) return true;
-        let next; try { next = planOn(data); } catch { return false; }
-        if (seen(next) !== seen(plan)) return false;
-        if (next.beforeVnd !== plan.beforeVnd) box.firstElementChild.innerHTML = pasteHtml(next, parsed, fee);   // tổng nợ vừa đổi
-        return true;
-      };
+      // Lõi nhập: ô đang lưu thì sổ vẽ lại lúc khung còn mở, so-khach-v7-cau-hoi-mo.js giữ khung.
+      const box = root.querySelector('.paste-review');
+      if (ctx.loiViec && box && plan) window.SoKhachV7OpenAsks.keepPaste(box, plan, planOn, () => pasteWriting, next => pasteHtml(next, parsed, fee));
     });
     root.addEventListener('click', async event => {
       if (event.target.closest('.paste-cancel')) { closePaste(); return; }
