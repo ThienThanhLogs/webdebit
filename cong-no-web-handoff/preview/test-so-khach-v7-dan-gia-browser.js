@@ -352,7 +352,9 @@ test('ô chưa giá có giá booking: mở ô điền sẵn, rời ô không ghi
   await cell.click();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('45.000.000'));
-  assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]), [[13, '45000000', null]]);
+  // Đường nhập mới: lệnh giá mang số đã thấy (ô đang trống) và không kèm phí.
+  assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd, body.saw]),
+    [nhapLoi ? [13, '45000000', undefined, { state: 'null', month: '2026-09' }] : [13, '45000000', null, undefined]]);
 }, wb => { world(wb); wb.sheetSync.booking_prices = { 13: { text: '45tr + 1tr5', unit_price_vnd: '45000000', other_fee_vnd: '1500000' } }; }));
 
 test('ô có giá booking: Tab rời ô mà chưa sửa không ghi; gõ chữ số khi đứng ở ô thì thay giá gợi ý', async () => withPage(async ({ page, world: w }) => {
