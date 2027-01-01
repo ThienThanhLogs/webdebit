@@ -1,0 +1,216 @@
+/* Gửi lệnh của lõi nhập liệu Sổ khách (NHAP-LIEU-01 chặng 3, specs/so-khach-loi-nhap.md mục 7, 9, 10): ý định → thân lệnh, gửi qua đúng kênh của
+   so-khach-v7-api.js (cellRun), trả lời → core.on.reply. Không đụng DOM, không hẹn giờ, không sửa số đã thấy (trừ một chỗ đổi cách ghi, ở noiDia). */
+const SoKhachV7LoiGui = (() => {
+  'use strict';
+  const model = () => (typeof SoKhachV7Model !== 'undefined' ? SoKhachV7Model : require('./so-khach-v7-model.js'));
+  const SAVED_UNREAD = 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.';
+  // Các mã lõi tự viết câu báo; mã khác giữ câu của máy chủ.
+  const CORE_TELLS = ['CELL_CHANGED', 'ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND', 'MONTH_LOCKED', 'FORBIDDEN'];
+  const ROW_CHANGED = ['CELL_CHANGED', 'ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
+
+  // ---- thân lệnh (hàm thuần, mỗi việc một hàm). customer_id và expected_version do kênh gửi thêm. ----
+  const id = y => y.cell.row.id;
+  const target = y => (y.cell.row.kind === 'trip' ? { trip_id: id(y) } : { legacy_row_id: id(y) });
+  const call = (path, y, fields, saw = y.saw) => ({ path, body: { idempotency_key: y.id, ...fields, saw } });
+  const legacyEdit = (y, field, saw) => call('/api/v7/legacy/edit', y, { legacy_row_id: id(y), field, value: y.value ?? '' }, saw);
+  const giaChuyen = y => call('/api/v7/trips/price', y, { trip_id: id(y), unit_price_vnd: y.value });
+  const giaDongGoc = y => legacyEdit(y, 'unit_price_vnd');
+  const phiLoai = y => call('/api/v7/trips/fees/set', y, { target: target(y), fee_type_id: Number(y.cell.col.slice(4)), amount_vnd: y.value });
+  // line: khoản đang có trong sổ. Sửa khoản phải gửi lại loại và ghi chú, không thì máy chủ xóa mất ghi chú.
+  const khoanPhi = (y, line) => (y.op === 'void'
+    ? call('/api/v7/trips/fees/void', y, { fee_line_id: Number(line.id) })
+    : call('/api/v7/trips/fees/replace', y, { fee_line_id: Number(line.id), fee_type_id: Number(line.fee_type_id), amount_vnd: y.value, note: line.note ?? null }));
+  const themPhi = y => call('/api/v7/trips/fees/add', y, { targets: [target(y)], fee_type_id: Number(y.type), amount_vnd: y.value });
+  // Lõi ghi ô nội địa trống là 'missing' (như phụ phí), máy chủ xét nội địa như đơn giá nên chỉ nhận 'null'. Cùng nghĩa "chưa có số".
+  function noiDia(y) {
+    const saw = y.saw.state === 'missing' ? { ...y.saw, state: 'null' } : y.saw;
+    return y.cell.row.kind === 'trip' ? call('/api/v7/trips/domestic', y, { trip_id: id(y), domestic_vnd: y.value }, saw) : legacyEdit(y, 'domestic_vnd', saw);
+  }
+  // Xóa trắng ngày gửi chuỗi rỗng để máy chủ tự từ chối (INVALID_DATE).
+  const ngayChuyen = y => call('/api/v7/trips/info', y, { trip_id: id(y), field: 'event_date', value: y.value ?? '' });
+  const ngayDongGoc = y => legacyEdit(y, 'event_date');
+
+  /** Ý định → {path, body}. Thao tác hay ô lạ thì ném lỗi, không đoán đường đi. */
+  function lenh(y, line) {
+    const { col, row: { kind } } = y.cell, [head, code] = col.split(':');
+    const allow = (...ops) => { if (!ops.includes(y.op)) throw Error(`Thao tác lạ: ${y.op} ở ô ${col}.`); };
+    if (kind !== 'trip' && kind !== 'legacy') throw Error(`Dòng lạ: ${kind}.`);
+    if (col === 'price') { allow('set', 'clear'); return kind === 'trip' ? giaChuyen(y) : giaDongGoc(y); }
+    if (col === 'fee:domestic') { allow('set', 'clear'); return noiDia(y); }
+    if (head === 'fee' && /^\d+$/.test(code)) { allow('set', 'clear'); return phiLoai(y); }
+    if (head === 'line' && /^\d+$/.test(code)) { allow('set', 'void'); return khoanPhi(y, line); }
+    if (col === 'other') { allow('add'); return themPhi(y); }
+    if (col === 'date') { allow('move', 'clear'); return kind === 'trip' ? ngayChuyen(y) : ngayDongGoc(y); }
+    throw Error(`Ô lạ: ${col}.`);
+  }
+
+  // ---- bản sổ ----
+  const rowOf = (data, { kind, id: rowId }) => (kind === 'trip' ? data?.trips : data?.legacy_rows)?.find(row => String(row.id) === String(rowId));
+  const total = (lines, type) => {
+    const own = lines.filter(line => type === undefined || Number(line.fee_type_id) === Number(type));
+    return own.length ? String(own.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n)) : null;
+  };
+  // Vá một lệnh của lõi lên bản sổ bằng model.patchLedger. Số đặt là số tuyệt đối, nên vá lên bản đã có lệnh đó vẫn đúng.
+  function va(data, c, outbox = [c]) {
+    const [kind, code] = c.addr.row.split(':'), rowId = Number(code), { col } = c.addr;
+    const patch = (action, fields) => model().patchLedger(data, action, fields);
+    const legacy = field => patch('legacyEdit', { legacy_row_id: rowId, field, value: c.value });
+    const fee = (type, amount) => patch('feeSet', { target: kind === 'trip' ? { trip_id: rowId } : { legacy_row_id: rowId }, fee_type_id: Number(type), amount_vnd: amount });
+    if (col === 'price') {
+      return kind === 'trip' ? patch('price', { trip_id: rowId, unit_price_vnd: c.value, other_fee_vnd: rowOf(data, { kind, id: rowId })?.other_fee_vnd ?? null }) : legacy('unit_price_vnd');
+    }
+    if (col === 'date') return kind === 'trip' ? patch('tripInfo', { trip_id: rowId, field: 'event_date', value: c.value }) : legacy('event_date');
+    if (col === 'fee:domestic') return kind === 'trip' ? patch('tripDomestic', { trip_id: rowId, domestic_vnd: c.value }) : legacy('domestic_vnd');
+    if (col.startsWith('fee:')) return fee(col.slice(4), c.value);
+    if (c.op === 'add') {   // tổng = số đã thấy của khoản thêm đầu còn chờ cộng các khoản thêm tới lệnh này: gõ liền hai khoản vẫn ra đúng
+      const same = outbox.filter(item => item.op === 'add' && item.addr.row === c.addr.row && item.loai === c.loai);
+      return fee(c.loai, String(same.slice(0, same.indexOf(c) + 1).reduce((sum, item) => sum + BigInt(item.value), BigInt(same[0].saw.vnd ?? 0))));
+    }
+    if (c.op === 'void') return patch('feeVoid', { fee_line_ids: [col.slice(5)] });
+    return null;   // sửa một khoản: patchLedger không có phép này, số mới hiện khi sổ đọc lại
+  }
+  // Bản đã xác nhận sau khi máy chủ nhận: phụ phí lấy đúng các khoản máy chủ trả (mã khoản thật), lệnh khác vá như trên màn.
+  function confirmedWith(data, c, lines) {
+    if (!lines) return va(data, c);
+    const [kind, rowId] = c.addr.row.split(':'), list = kind === 'trip' ? 'trips' : 'legacy_rows';
+    const change = row => ({ ...row, fee_lines: lines, ...(kind === 'trip' ? { other_fee_vnd: total(lines) } : {}) });
+    return data[list] ? { ...data, [list]: data[list].map(row => (String(row.id) === rowId ? change(row) : row)) } : null;
+  }
+
+  /** core: SoKhachV7LoiNhap.tao(…). api: SoKhachV7Api.create(…). changed(): gọi sau mỗi lần trạng thái lõi đổi vì câu trả lời. */
+  function tao({ core, api, changed = () => {} }) {
+    let running = null, drawn = '', held = null;   // held: lệnh đang đi {c, line, before}, giữ qua Thử lại
+    let stale = false, wrote = false, refusedAny = false, unread = false;
+    const newIds = new Map();   // sửa một khoản thì máy chủ đổi mã khoản: mã cũ → mã mới cho lệnh gõ sau ở cùng khoản
+    const messages = new Map();   // id lệnh → câu từ chối của máy chủ
+
+    const patch = data => data && core.s.outbox.reduce((acc, c) => {
+      if (c.state === 'ask') return acc;
+      try { return va(acc, c, core.s.outbox) ?? acc; } catch { return acc; }   // số không đọc được thì không vá, sổ đọc lại sẽ đúng
+    }, data);
+    const redraw = api.overlayCells(patch, thuLai);
+
+    const answer = (y, reply) => { core.on.reply(y.id, reply); changed(); };
+    async function read(channel) {
+      stale = false;
+      const ok = await channel.read();
+      unread = !ok;
+      return ok;
+    }
+    function findLine(data, y) {
+      let lineId = y.cell.col.slice(5);
+      while (newIds.has(lineId)) lineId = newIds.get(lineId);
+      const line = rowOf(data, y.cell.row)?.fee_lines?.find(item => String(item.id) === lineId);
+      if (!line) throw Object.assign(Error('Không còn khoản phụ phí này.'), { code: 'FEE_LINE_NOT_FOUND' });
+      return line;
+    }
+
+    async function saved(channel, y, result, from) {
+      const { c, line, before } = held, { kind } = y.cell.row, { col } = y.cell, key = `${kind}:${id(y)}`;
+      const lines = result.targets?.[0]?.fee_lines, exact = result.version === from + 1;
+      // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ, và lệnh cả sổ đang đợi thì không đi.
+      channel.saved(data => confirmedWith(data, c, lines), exact ? from : null, result.version);
+      if (!exact) channel.note(false, true);
+      stale = wrote = true;
+      const cells = [];
+      const type = y.type ?? line?.fee_type_id ?? /^fee:(\d+)$/.exec(col)?.[1];
+      if (lines && type !== undefined) cells.push([`${key}|fee:${type}`, total(lines, type)]);
+      if (lines && line && y.op === 'set') {
+        const old = new Set(before.map(item => String(item.id)));
+        const fresh = lines.find(item => !old.has(String(item.id)) && Number(item.fee_type_id) === Number(line.fee_type_id) && String(item.amount_vnd) === y.value);
+        if (fresh) newIds.set(String(line.id), String(fresh.id));
+      }
+      // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
+      // đọc về đúng là bản lệnh này để lại; có người ghi sau thì giữ số đã thấy cũ cho máy chủ xét.
+      if (kind === 'legacy' && col !== 'date' && col !== 'fee:domestic' && await read(channel)) {
+        const data = channel.data(), row = rowOf(data, y.cell.row);
+        if (data.version === result.version && row) cells.push([`${key}|counted`, String(model().legacyShown(row.current.counted_vnd, row))]);
+      }
+      answer(y, { ok: true, version: result.version, cells });
+    }
+
+    async function refused(channel, y, response, result, from) {
+      const code = response.status === 401 || response.status === 403 ? 'FORBIDDEN' : result?.error ?? 'UNKNOWN_ERROR';
+      if (code === 'NO_CHANGE') { stale = true; answer(y, { ok: false, code }); return; }
+      refusedAny = true;
+      messages.set(y.id, result?.message ?? '');
+      answer(y, { ok: false, code });
+      await read(channel);   // số của người kia phải hiện trên màn trước lệnh kế
+      channel.note(true, ROW_CHANGED.includes(code) || channel.data().version > from);
+      if (!CORE_TELLS.includes(code) && result?.message) channel.say(result.message);
+    }
+
+    async function settle(channel, y, { response, result, lost, sent }) {
+      if (lost) { answer(y, { lost: true }); return; }
+      const from = sent.body.expected_version;
+      if (response.ok) await saved(channel, y, result, from);
+      else await refused(channel, y, response, result, from);
+    }
+
+    async function one(channel, y) {
+      let command, line = null;
+      try {
+        if (y.cell.col.startsWith('line:')) line = findLine(channel.data(), y);
+        command = lenh(y, line);
+      } catch (error) {   // không dựng được lệnh: không gửi gì, số ở lại với câu "Chưa lưu", các lệnh sau đi tiếp
+        refusedAny = true;
+        messages.set(y.id, error.message);
+        channel.note(true, false);
+        answer(y, { ok: false, code: error.code ?? 'INVALID_COMMAND' });
+        return;
+      }
+      held = { c: core.s.outbox.find(item => item.id === y.id), line, before: rowOf(channel.data(), y.cell.row)?.fee_lines ?? [] };
+      await settle(channel, y, await channel.send(command.path, command.body));
+    }
+
+    async function drain(channel) {
+      for (;;) {
+        for (let y = core.pump(); y; y = core.pump()) await one(channel, y);
+        if (core.s.outbox.some(item => item.state === 'unsure')) return;
+        if (!stale) break;
+        await read(channel);   // hết việc gửi được: đọc lại một lần; gõ thêm trong lúc đọc thì đi tiếp
+      }
+      if (wrote && unread) channel.say(SAVED_UNREAD);
+      else if (wrote && !refusedAny) channel.say(api.notSaved() || 'Đã lưu.');
+      wrote = refusedAny = unread = false;
+    }
+
+    const sendable = () => {
+      const { outbox, chan } = core.s;
+      return !chan.has('tat') && !outbox.some(item => item.state === 'sent' || item.state === 'unsure')
+        && outbox.some(item => item.state === 'wait' && !chan.has(item.saw.month));
+    };
+    // cellRun gọi ở nhịp sau: trang vẽ lại trong lúc đó có gọi day() lần nữa cũng không mở lượt thứ hai.
+    function start(work) {
+      running = Promise.resolve().then(() => api.cellRun(work)).then(() => { running = null; return day(); }, error => { running = null; throw error; });
+      return running;
+    }
+    // Lệnh của lõi đổi thì vẽ lại: bản đang hiện là bản đã xác nhận cộng các lệnh chưa có kết quả.
+    function draw() {
+      const now = core.s.outbox.filter(item => item.state !== 'ask').map(item => item.id).join();
+      if (now === drawn) return;
+      drawn = now;
+      redraw();
+    }
+    function day() {
+      draw();
+      return running ?? (sendable() ? start(drain) : Promise.resolve());
+    }
+    function thuLai() {
+      if (running || !core.s.outbox.some(item => item.state === 'unsure')) return running ?? Promise.resolve();
+      return start(async channel => {
+        const y = core.on.retry();
+        if (y) await settle(channel, y, await channel.send());   // kênh giữ sẵn đúng thân và khóa cũ
+        await drain(channel);
+      });
+    }
+
+    return { day, thuLai, messages,
+      get dangGui() { return core.s.outbox.some(item => item.state === 'sent' || item.state === 'unsure'); },
+      // Còn số chưa tới máy chủ (kể cả đang dừng vì khóa tháng, mất quyền): trang hỏi trước khi rời.
+      get chuaGui() { return core.s.outbox.some(item => item.state !== 'ask'); } };
+  }
+
+  return { tao, lenh, giaChuyen, giaDongGoc, phiLoai, khoanPhi, themPhi, noiDia, ngayChuyen, ngayDongGoc };
+})();
+if (typeof module !== 'undefined') module.exports = SoKhachV7LoiGui;
