@@ -98,8 +98,10 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh
 7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
 8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
 9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
-10. Ô dừng chỉ có một, ở dòng tổng. Gõ quá hàng cuối ở cột nào cũng đưa con trỏ tới đó, số gõ tiếp vào khay và màn nói ra.
-11. Esc chỉ bỏ số đang gõ. Số đã ở khay không bao giờ mất vì Esc (mục 5).
+10. Ô dừng chỉ có một, ở dòng tổng, nhưng có **hai lý do dừng** và màn nói khác nhau:
+    - **Giấy vẫn chắc, sổ hết chỗ nhận** (qua hàng cuối ở bất kỳ cột nào, hàng không nhận số, trả lời xong mà còn hai chỗ gõ dở): như trang hôm nay, "Hết chuyến · chưa ghi …" hoặc "Chưa ghi …". Gõ lại ở ô đúng; Esc là đã đọc, câu đi.
+    - **Không chắc ô kế** (mục 1): số nằm ở "Chưa vào ô nào", bấm được để đưa vào ô. Esc không bao giờ xóa số ở đây; chỉ bấm ×, hoặc đưa số vào ô.
+11. Esc chỉ bỏ số đang gõ và câu đã đọc ở trên. Một số chưa vào sổ thì luôn còn đọc được ở đâu đó cho tới khi người dùng bỏ nó.
 
 Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
 Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
@@ -113,11 +115,14 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 2. Có lý do thì lệnh vào hàng đợi ở trạng thái `ask`: `pump` bỏ qua nó, không ô nào và lệnh nào đứng đợi nó, ô vẫn hiện số đó.
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
-5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là một trong các chỗ sau, hoặc dừng:
-   - Ghé từ một ô: về đúng ô đó.
-   - Bỏ dở một số rồi ghé: dòng kế chưa chép, tức bỏ qua các dòng đang có số chờ (số của chúng đã gõ rồi). Bỏ dở một phí lúc cột giá còn dở thì cũng được về dòng giá chưa chép.
-   - Cột giá hết mà giá ngay dưới ô vừa trả lời cũng đang chờ: xuống giá đó.
+5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**. Trả lời xong, giữ lại hay Esc (vẫn chờ) thì con trỏ về chỗ đang gõ dở; Delete bỏ số chờ thì đứng tại ô. Chỗ đó do **một mình** hàm thuần [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js) quyết, đúng như trang hôm nay (bảng ở [spec đơn giá lạ](v7-gia-la-cho-o.md)); lõi không viết luật thứ hai. Lõi chỉ xét thêm mục 6: chuyến đó còn không, hàng ngay trên nó có còn như trên giấy.
+   - Một chỗ: tới đó. Nhiều chỗ có thể: dừng, không đoán. Chưa biết chỗ nào: xuống hàng dưới.
+   - Bấm vào một ô đã có số mà không gõ gì là chỉ xem, không thành chỗ gõ dở. Bấm vào ô trống thì có thể sắp gõ ở đó.
+   - Gõ dở một phụ phí lúc cột giá còn dở thì về giá **còn trống**, không bao giờ về một giá đã có số.
+   - Xuống giá chờ ngay dưới chỉ khi cột giá không còn chỗ gõ dở.
    - **Đang dừng vì không chắc rồi mới ghé thì vẫn dừng**: trả lời một số chờ không làm trang biết thêm giấy tới đâu.
+
+   Giám khảo (`scripts/kiem-nhap-lieu/thu-mo-hinh.js`) viết lại các điều này độc lập, từ tờ giấy của người gõ. Nó phải đỏ với năm luật con trỏ sai cài thử: về giá đã có số, xuống giá chờ lúc cột còn dở, sửa ở xa thì luôn xuống hàng dưới, nhiều chỗ thì chọn chỗ đầu, quên rằng vừa có một số không biết của chuyến nào.
 6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời làm số trong sổ đổi hay lộ ra số khác (`saved`, `same`, `conflict`); còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
@@ -172,7 +177,7 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 
 Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi chưa có kết quả, vá bằng `model.patchLedger` như hàng đợi cũ. Số chờ hỏi (`ask`) không vào tổng nào.
 
-**Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`.
+**Chia file khi làm song song:** một người giữ `loi-nhap`, `loi-dom`, các file `*-ui.js` của ô giá và phí; người kia giữ `loi-gui` và `so-khach-v7-api.js`. Hai bên chỉ gặp nhau ở `pump()`, `on.reply()`, `on.retry()`. Các file khác muốn gọi lõi thì qua `ctx.loiViec(việc)`: chạy việc đó trên lõi, vẽ lại, đặt tiêu điểm, gửi.
 
 ### Chặng 4: chia việc
 
@@ -180,10 +185,10 @@ Làm sau khi cột giá và phí đã chạy qua lõi. Mỗi file một người
 
 | Việc | File | Người giữ | Lõi cần thêm |
 | --- | --- | --- | --- |
-| Dán một cột hay ghép theo container | `edit-ui.js` (khối dán) | A | Không: `on.paste`. Ghép theo container thì mỗi dòng là một địa chỉ riêng, không đi theo "ô kế" |
+| Dán một cột hay ghép theo container | `edit-ui.js` (khối dán) | B | `on.pasteAt`: ghi đúng các hàng bảng xem lại đã hiện, không tính lại "ô kế" lúc bấm Ghi. Số dán thay số đang chờ hỏi ở cùng ô, không hỏi thêm |
 | Xóa trắng, xóa khoản | `phi-cho-ui.js`, `gia-cho-ui.js` | A | Không: `clear`, `void` |
-| Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | A | Không: `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
-| Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản |
+| Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | B | Trang đưa ô ngày vào bản sổ của lõi; lệnh là `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
+| Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản; `on.line` sửa hay xóa một khoản mà không dời con trỏ, không đụng khay |
 | Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo`: lệnh `move`, `source: 'undo'`, `saw` là ngày và tháng mà lệnh gốc để lại |
 
 Không qua lõi, đi cùng một kênh gửi, không có `saw` và máy chủ vẫn so cả sổ: đổi **loại** của khoản (mục 4 điểm 11), xóa nhiều khoản, xóa dòng, ô chữ, điều chỉnh tháng, duyệt chuyến chờ kiểm, danh mục loại phí.
@@ -245,17 +250,18 @@ Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): 
 | Lệnh ghi giá, phí, ngày trong `edit-ui`, `fee-ui`, `khung-phi-gui`, `hoan-tac-ui`, `cau-hoi-mo` | Gọi ý định của lõi; tên lệnh không còn ở các file này |
 | Hàng đợi chung trong `so-khach-v7-api.js` | Giữ cho lệnh không thuộc lõi (phiếu thu, xóa dòng, ô chữ…), cùng một kênh với tầng gửi. Phần chỉ phục vụ giá và phí theo đường cũ thì xóa |
 
-**Ba lệnh không qua lõi vẫn chỉ được viết ở tầng gửi** (`so-khach-v7-loi-gui.js`), để mức trần `ghi` của `lint:cua` về đúng 0 mà không cần danh sách ngoại lệ:
+**Bốn lệnh không qua lõi vẫn chỉ được viết ở tầng gửi** (`so-khach-v7-loi-gui.js`), để mức trần `ghi` của `lint:cua` về đúng 0 mà không cần danh sách ngoại lệ:
 
 - `chu(hàng, trường, chữ)`: ô chữ của chuyến và dòng sổ gốc. Chỉ nhận tên trường chữ; `unit_price_vnd`, `event_date`, nội địa thì ném lỗi.
 - `doiLoai(khoản, loại mới, số, ghi chú)`: đổi loại của một khoản. Cùng loại thì ném lỗi, vì việc đó là của lõi.
 - `xoaNhieu(các khoản)`: từ hai khoản. Một khoản thì ném lỗi, vì việc đó là của lõi.
+- `themNhieu(các hàng, loại, số, ghi chú)`: thêm một khoản vào từ hai hàng một lượt (khung phí nhiều chuyến). Một hàng thì ném lỗi, vì việc đó là của lõi.
 
 **Chứng minh đã gỡ**, đủ cả năm:
 
 1. `lint:cua` báo `ghi 0` và file mức trần không còn mục `ghi` nào; thử cài lại một lời gọi `quick('price', …)` ở `edit-ui` thì đỏ.
 2. Không còn chữ `nhap-loi` trong mã trang, gói dựng sẵn và bộ test.
-3. Ba hàm trên bị gọi bằng trường tiền thì ném lỗi, có ca thử cho từng hàm.
+3. Bốn hàm trên bị gọi sai việc (trường tiền, cùng loại, một khoản, một hàng) thì ném lỗi, có ca thử cho từng hàm.
 4. Mỗi test cũ bị xóa đều có tên test mới giữ hành vi đó, hay lý do hành vi đó không còn; bảng này nằm trong PR.
 5. Toàn bộ ca của `test_pg_v7_nhap_lieu.py` đạt trên bản không còn công tắc, trên PostgreSQL 18.
 

@@ -1,9 +1,9 @@
 """Số chưa vào sổ thì người dùng phải còn thấy, và lời trên màn phải đúng (NHAP-LIEU-01 (11), (12)). Chạy qua test_pg_v7_nhap_lieu.py --loi:
-trang, API và PostgreSQL thật. Các ca này từ lượt review độc lập 1/1/2027 trên 2bccc1d, mỗi ca đỏ ở bản đó. Mỗi ca ghi "Đỏ khi": lỗi mà ca đó bắt."""
+trang, API và PostgreSQL thật. Các ca này từ hai lượt review độc lập 1/1/2027 (bản 2bccc1d và 36b034e), mỗi ca đỏ ở bản đó. Mỗi ca ghi "Đỏ khi": lỗi mà ca đó bắt."""
 
 from __future__ import annotations
 
-from test_pg_v7_nhap_lieu_giao_nhau import go_cot, o_gia, o_phi
+from test_pg_v7_nhap_lieu_giao_nhau import go_cot, o_gia, o_phi, xoa_trang
 
 GIU = 'button:has-text("Giữ số đang có")'
 
@@ -95,8 +95,9 @@ def phi_het_hang(ca) -> list[str]:
     for h, so in zip(hang[1:], (110_000, 120_000), strict=True):
         ca.so.dat(h, neo, so)
     ca.tay("yen")
-    ca.sai += ca.so.sai_db() + thay(ca, "Chưa vào ô nào", "130.000")
-    tu_khay(ca, "130.000", hang[0], o_phi(hang[0], neo), neo)
+    ca.sai += ca.so.sai_db() + thay(ca, "chưa ghi", "130.000")   # hết cột thì giấy vẫn chắc: câu ở dòng tổng như trang hôm nay, gõ lại chứ không bấm
+    ca.go([{"bam": o_phi(hang[0], neo)}, *go_cot([130_000])])
+    ca.so.dat(hang[0], neo, 130_000)
     return ca.xong()
 
 
@@ -113,5 +114,21 @@ def ctrl_bam(ca) -> list[str]:
     return ca.xong()
 
 
+def xoa_phi_esc(ca) -> list[str]:
+    """Đỏ khi: ghé câu hỏi xóa phí rồi Esc, ô còn sáng mà lõi đã dừng: số gõ đầu bị số gõ sau đè mất, không câu nào nói."""
+    hang, neo = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Neo"]
+    o = o_phi(hang, neo)
+    ca.go([{"bam": o}, *go_cot([150_000])])
+    ca.so.dat(hang, neo, 150_000)
+    ca.tay("yen")
+    ca.go([*xoa_trang(o, o_gia(f"trip-{ca.so.chuyen[0]}")), {"bam": o}, {"phim": "Escape"}, *go_cot([160_000, 170_000]), {"cho": 800}])
+    ca.sai += thay(ca, "160.000", "170.000")
+    if ca.tay("dem", chon=f'{o}:has-text("170.000")'):
+        ca.sai.append("số gõ sau nằm ở ô của số gõ trước")
+    if ca.tay("dem", chon=f'{o}:has-text("160.000")') and not ca.tay("dem", chon=f'{o}:has-text("chưa lưu")'):
+        ca.so.dat(hang, neo, 160_000)
+    return ca.sai + ca.so.sai_db()
+
+
 CA_CANH_BAO = {"xung-dot-loc": xung_dot_loc, "khay-sau-esc": khay_sau_esc, "doc-cham-xung-dot": doc_cham_xung_dot, "phi-het-hang": phi_het_hang,
-               "ctrl-bam": ctrl_bam}
+               "ctrl-bam": ctrl_bam, "xoa-phi-esc": xoa_phi_esc}
