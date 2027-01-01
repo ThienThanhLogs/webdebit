@@ -324,7 +324,7 @@
     };
     let coreWait = () => [], coreRun = () => undefined, coreDate = () => false;   // coreDate: lượt của lõi đang giữ một lệnh đổi ngày, cửa dưới không đứng chờ sau nó. Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
-    const loi = { lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run, date) => { coreWait = list; coreRun = run; coreDate = date; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
+    const loi = { somQua: tooEarly, qua: (muc, send) => pasteGate(muc, send), lenhKhac: () => !!running || !!series || !!coreRun() || (!!pending && !pending.item && !pending.cell), stamp: () => ++acts, wait: (list, run, date) => { coreWait = list; coreRun = run; coreDate = date; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const laneActive = () => !!lane && (!!inflight || !pending);   // lượt ô của lõi đang gửi bình thường là "đang lưu", không phải "chưa rõ"
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
@@ -794,16 +794,26 @@
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
     // `source`: danh sách lệnh, hoặc hàm trả danh sách khi lệnh mang theo số khác của sổ (giá kèm phụ phí): gọi sau khi hàng đợi ghi
     // nền xong, để lấy số vừa lưu. Mỗi lệnh kèm `label` (tên ô trong câu "Chưa lưu …"), không gửi đi.
-    // Dán qua lõi: hàng của lõi là thứ tự gửi. Trước nó chỉ còn số đang ghi bình thường thì lượt dán vào hàng ngay lúc bấm Ghi, không chờ
-    // ở cửa: chờ thì số gõ sau chen lên trước, rồi lượt dán (đọc số đã thấy lúc đó) đè lên số mới hơn (kiểm nhập liệu v415).
+    // Dán cả cột đi qua lõi: hàng của lõi là thứ tự gửi. Trước nó chỉ còn số đang ghi bình thường thì lượt dán vào hàng ngay lúc bấm Ghi, không
+    // chờ ở cửa: chờ thì số gõ sau chen lên trước, rồi lượt dán (đọc số đã thấy lúc đó) đè lên số mới hơn (kiểm nhập liệu v415).
     const vaoHangNgay = () => snapshot?.status === 'active' && !unpainted && !running && !series && !coreRun() && !coreDate() && (!pending || (pending.cell ? !!inflight : !!pending.item && queueActive()));
-    async function submitSeries(action, source, what, qua = null) {   // qua: đường gửi khác (lõi nhập liệu), đi sau cùng một cửa
+    // muc: { path, intent, label } từng ô, để nêu tên khi lượt dán bị trả lại ở cửa; send(): đưa lượt dán vào lõi.
+    async function pasteGate(muc, send) {
       const at = ++acts, unsent = waiter(at);
-      if (qua && vaoHangNgay()) { outcome = null; return qua(); }
+      if (vaoHangNgay()) { outcome = null; return send(); }
       return whenReady(agreed => {
         if (!agreed) return held(null, heldSeries[+unread()]);
         outcome = null;
-        if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.'); else if (qua) return qua();
+        if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
+        return send();
+      }, undefined, moved => { for (const item of muc) unsent(item, moved ? pastedStale : pastedTooEarly); });
+    }
+    async function submitSeries(action, source, what) {
+      const at = ++acts, unsent = waiter(at);
+      return whenReady(agreed => {
+        if (!agreed) return held(null, heldSeries[+unread()]);
+        outcome = null;
+        if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
         const route = routes[action], list = typeof source === 'function' ? source() : source;
         if (!route || !Array.isArray(list) || !list.length) throw Error('Thao tác không hợp lệ.');
         const items = list.map(fields => Object.fromEntries(route[1].filter(name => Object.hasOwn(fields, name)).map(name => [name, fields[name]])));

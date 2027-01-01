@@ -708,6 +708,20 @@ test('v445: bấm Chuyển ngày lúc giá vừa dán đang ghi: ghi xong màn v
   assert.deepEqual([moves(world), tripOf(world, 11).event_date], [[[11, '2026-08-20']], '2026-08-20']);
   assert.doesNotMatch(await said(page), /Chưa lưu/);
 }));
+// Ngày cùng tháng thì không bị trả lại: xếp hàng sau chuỗi đang ghi rồi tự đi, như mọi ô gõ.
+test('đổi ngày cùng tháng lúc giá vừa dán đang ghi: ghi giá xong thì ngày đi, đúng một lần', async () => withPage(async ({ page, world }) => {
+  const write = await gate(page, '/api/v7/trips/price');
+  await BLOCKERS['chuỗi giá vừa dán'][1](page);
+  await write.arrived;
+  await info(page, 11, 'event_date').click();
+  await page.keyboard.press('Control+A');
+  await key(page, '16/09/2026');
+  assert.deepEqual(moves(world), [], 'chuỗi giá chưa ghi xong thì ngày chưa đi');
+  write.open();
+  await settled(page);
+  assert.deepEqual([prices(world), moves(world), tripOf(world, 11).event_date], [[[12, '42000000'], [13, '43000000']], [[11, '2026-09-16']], '2026-09-16']);
+  assert.doesNotMatch(await said(page), /Chưa lưu/);
+}));
 test('v446: bấm Ghi giá vừa dán lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu từng giá; dán lại thì ghi mỗi giá một lần', async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   const pasteTwo = async () => { await price(page, 12).focus(); await paste(page, '42000000\n43000000'); await page.locator('.paste-write').click(); };

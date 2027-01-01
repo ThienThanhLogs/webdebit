@@ -402,14 +402,17 @@ const SoKhachV7LoiGui = (() => {
       // Xóa sau lúc chụp mà máy chủ từ chối: số đã thấy thiếu khoản đó, máy chủ thấy lệch và không ghi số mới, câu báo nêu số như thường.
       xoaKhoan: (row, lineId) => giao(on => { tuXoa.push(String(lineId)); on.line(oKhoan(row, lineId), null); }),
       // Ô ngày (mục 9, chặng 4): khung nhập và câu hỏi chuyển tháng là của so-khach-v7-edit-ui.js, ở đây lõi nhận cả chữ rồi rời ô, con trỏ không
-      // nằm lại. Số đã thấy là ngày và tháng nợ đang vẽ. null: lõi không nhận, nơi gọi đi đường cũ. Còn lại là lời hứa trả đúng dạng kết quả của
-      // đường cũ, sau khi lượt gửi đã đọc lại sổ: 'saved'; 'error' kèm NO_CHANGE hay câu từ chối; 'stale' khi không ghi vì sổ đã khác (câu "Chưa lưu …" đã nói).
+      // nằm lại. Số đã thấy là ngày và tháng nợ đang vẽ. null: lõi không có việc gì để gửi. Còn lại là lời hứa trả kết quả sau khi lượt gửi đã
+      // đọc lại sổ: 'saved'; 'error' kèm NO_CHANGE hay câu từ chối; 'stale' khi không ghi (câu "Chưa lưu …" đã nói).
       // Lời hứa có thêm rut(): lệnh còn chờ tới lượt (chưa gửi gì) thì rút, trả true. Lõi chưa có cửa này (on.forget chỉ bỏ số chờ hỏi), nên gỡ ở
       // đây đúng như lõi gỡ một lệnh.
       doiNgay(row, iso) {
-        // Còn lệnh không phải ô gõ ở phía trước (chuỗi vừa dán, điều chỉnh tháng, phiếu…): đi đường cũ, ở đó ngày bị trả lại và được nêu,
-        // máy không tự gửi (NHAP-LIEU-01 chặng 1, v445, v447). Đứng sau ô gõ thì lõi xếp hàng như mọi ô.
-        if (api.loi.lenhKhac()) return null;
+        // Còn lệnh không phải ô gõ ở phía trước (chuỗi vừa dán, điều chỉnh tháng, phiếu…): ngày sang tháng khác bị trả lại và được nêu,
+        // máy không tự gửi (NHAP-LIEU-01 chặng 1, v445, v447). Ngày cùng tháng xếp hàng như mọi ô.
+        if (api.loi.lenhKhac() && iso.slice(0, 7) !== String(core.s.thang.get(row)).slice(0, 7)) {
+          cua.khongGhiNgay(row, iso, { vi: api.loi.somQua });
+          return Object.assign(Promise.resolve({ status: 'stale', unread: true }), { rut: () => false });
+        }
         const id = giao(on => { on.click({ row, col: 'date' }); on.input(iso); on.leave(); });
         if (id === null) return null;
         const rut = () => {
@@ -468,16 +471,19 @@ const SoKhachV7LoiGui = (() => {
       // plan.after: dòng ngay dưới cột vừa dán, 'DUNG' khi hết bảng, null khi ghép theo số container.
       dan(loiViec, plan) {
         const col = plan.fee ? `fee:${plan.fee.typeId}` : 'price', o = row => row && { row: row.replace('-', ':'), col };
-        return new Promise(resolve => {
+        const so = item => [o(`trip-${item.tripId}`), String(plan.fee ? item.amountVnd : item.priceVnd)];
+        // Tên từng ô như lúc gõ tay, để câu "Chưa lưu …" nêu đúng ô khi lượt dán bị trả lại ở cửa chờ của trang.
+        const cacO = plan.writes.map(item => { const [addr, value] = so(item); return moTa({ addr, value, op: 'set' }, api.loi.data(), api.tenLoai); });
+        return api.loi.qua(cacO, () => new Promise(resolve => {
           const x = { ids: [], noun: plan.fee && plan.fee.typeId !== 'domestic' ? 'ô phụ phí' : 'giá', xong: resolve, dang: true };
           loiViec(on => {
             for (const item of plan.items) if (item.status === 'same') on.forget(o(`trip-${item.tripId}`));   // sổ đã đúng số đó: số chờ cũ ở ô hết
-            x.ids = on.pasteAt(plan.writes.map(item => [o(`trip-${item.tripId}`), String(plan.fee ? item.amountVnd : item.priceVnd)]), { after: o(plan.after) });
+            x.ids = on.pasteAt(plan.writes.map(so), { after: o(plan.after) });
             if (x.ids.length) luot.add(x);   // trước khi loiViec vẽ và gửi: sổ chưa được vẽ lại đè bảng dán
           });
           if (!x.ids.length) resolve('xong');
           else if (!running) ketLuot();   // không lượt gửi nào mở được (đang đứng vì khóa tháng, mất quyền): trả lời ngay
-        });
+        }));
       },
       bo(id) { core.on.dismiss(id); api.loi.answered([id]); muc.delete(id); bao(); },   // khung tự lo việc này: mục "Chưa lưu …" đi theo
       // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng
