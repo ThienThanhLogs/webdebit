@@ -71,7 +71,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Tìm và phát lại | `chay.js` | Dòng lệnh |
 | Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do. Tiến trình con có hạn giờ; bị giết, quá hạn hay bộ kiểm hỏng thì không tính là bắt được |
 | Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật. Con trỏ phải ở đâu, ô phải hiện số nào được tính riêng từ phím đã bấm và gói tin đã tới, không hỏi lõi |
-| Chép giấy | `chep-giay.js` | Một người chép một cột từ giấy, không nhìn màn, chốc chốc quay lại trả lời giá chờ; đồng nghiệp đổi bảng. Chạy trên lõi thật. Bảng ở spec đơn giá lạ nói đúng một ô thì con trỏ phải ở đúng ô đó |
+| Chép giấy | `chep-giay.js` | Một người chép một cột từ giấy, không nhìn màn, chốc chốc quay lại trả lời giá chờ; đồng nghiệp đổi bảng. Chạy trên lõi thật. Bảng ở spec đơn giá lạ nói đúng một ô thì con trỏ phải ở đúng ô đó. Không ai khác sửa giá trong mô hình này, nên máy chủ thấy số đã thấy lệch là lỗi của lõi (`I5`) |
 
 **Bộ kiểm hỏng khác lỗi web.** Chuỗi không chạy hết (hết giờ chờ, không bấm được) thì không kết luận gì về web: báo riêng là "bộ kiểm hỏng", vẫn đỏ. Chỉ khi trang tự ném lỗi mới tính là lỗi web.
 
@@ -131,9 +131,9 @@ Khi đỏ:
 - **"vi phạm chưa nhận diện" ở lượt sạch**: gõ thường vừa hỏng. Làm như trên, trước mọi việc khác.
 - **"vi phạm chưa nhận diện" ở lượt đầy đủ**: đỏ là bình thường tới khi web hết lỗi nhập liệu. Đọc bảng "theo loại và cột", xem loại nào mới có hay tăng hẳn, rồi mở chuỗi đã lưu. Giống một thẻ thì mới là *có thể* cùng gốc: phải lần trên chính chuỗi đó rồi mới nói.
 - **"không kết luận được"**: file đã lưu nói bước nào hụt hay bộ kiểm hỏng ở đâu. Chưa biết gì về web ở chuỗi đó.
-- **"không áp dụng"** (từ 1/1/2027): sổ cho biết chuyến đã sang tháng khác, hay chưa chuyến nào chuyển đi để hoàn tác, nên việc đó không có gì để làm. Được đếm riêng, không tính là đã làm. Sổ nói còn mà màn không có thì vẫn là hụt.
-  Lượt dán trước còn "Đang ghi…" hay nút Hoàn tác chưa hiện vì lệnh chưa trả lời thì người gõ giả đợi rồi làm tiếp, như người thật. Cùng 120 chuỗi (hạt 310000 trở đi), không kết luận được giảm từ 21 xuống 2.
-  Ô bị che cũng vậy: bấm phần còn hở; câu hỏi tại ô đang che thì Esc; câu báo góc màn đang che thì đọc rồi đóng, số chưa lưu nêu trong câu đó tính là đã báo cho các lần gõ trước lúc đóng. Trang tự cất câu đi thì vẫn là lỗi. Cả 11 chuỗi không kết luận được của lượt 300 chuỗi ngày 2/1/2027 (hạt 340000 trở đi) nay kết luận được, không chuỗi nào có vi phạm.
+- **"không áp dụng"** (từ 1/1/2027): sổ cho biết chưa chuyến nào chuyển đi để hoàn tác, hay chuyến không còn trong sổ, nên việc đó không có gì để làm. Đổi ngày một chuyến đã sang tháng khác thì người gõ giả mở tháng đó ra đổi tiếp (từ 2/1/2027): Hoàn tác sau hai lần đổi ngày chỉ lộ ra nhờ vậy. Được đếm riêng, không tính là đã làm. Sổ nói còn mà màn không có thì vẫn là hụt.
+  Lượt dán trước còn "Đang ghi…" hay nút Hoàn tác chưa hiện vì lệnh chưa trả lời thì người gõ giả đợi rồi làm tiếp, như người thật. Nút chưa hiện vì ô còn mở với số gõ dở (trang hoãn vẽ) thì chốt số đó trước. Cùng 120 chuỗi (hạt 310000 trở đi), không kết luận được giảm từ 21 xuống 2.
+  Ô bị che cũng vậy: bấm phần còn hở; câu hỏi tại ô đang che thì Esc; câu báo góc màn đang che thì đọc rồi đóng, số chưa lưu nêu trong câu đó tính là đã báo cho các lần gõ trước lúc đóng. Trang tự cất câu đi thì vẫn là lỗi. Câu đã đóng cũng phải đúng: sổ đã có số đó, hay trang tự ghi nó sau khi người gõ đóng câu, là `BAO-SAI`. Cả 11 chuỗi không kết luận được của lượt 300 chuỗi ngày 2/1/2027 (hạt 340000 trở đi) nay kết luận được, không chuỗi nào có vi phạm.
 - **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong` của ca đó về `[]`.
 - **"bộ kiểm hỏng"**: chưa biết gì về web. Đọc câu lỗi kèm theo; chuỗi để chạy lại nằm ở file `khong-ket-luan_…` của artifact.

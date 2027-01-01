@@ -267,6 +267,12 @@ test("chép giấy: lõi thật không đưa số nào vào nhầm chuyến, và
   assert.equal(do_.size, 0, `${do_.size} lượt đỏ, lượt đầu: hạt ${[...do_][0]?.join(": ")}`);
   assert.ok(ve > 3000, `chỉ ${ve} lần phải về đúng một ô: bộ sinh không còn dựng cảnh đó`);
 });
+test("chép giấy: lõi gửi số đã thấy từ lần đầu ở ô đó thì bị bắt", () => {
+  const cu = (dau) => { const loi = noiLoi()(dau), pump = loi.pump, thay = new Map(); loi.pump = () => { const m = pump(); if (!m) return m; const k = `${m.addr.row}|${m.addr.col}`; if (!thay.has(k)) thay.set(k, m.saw); return { ...m, saw: thay.get(k) }; }; return loi; };
+  let do_ = 0;
+  for (let hat = 1; hat <= 1000; hat += 1) try { chepGiay(hat, cu, COT_LOI); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; assert.match(loi.message, /^I5: /); do_ += 1; }
+  assert.ok(do_ >= 10, `chỉ ${do_} lượt đỏ vì số đã thấy cũ`);
+});
 test("chép giấy: bắt được từng luật con trỏ sai", () => {
   const nen = chepDo(undefined, 3000).do_;
   for (const [ten, sai] of Object.entries(TRO_SAI)) {
@@ -391,6 +397,9 @@ GIAY.push(
   ["người gõ đọc câu Chưa lưu rồi tự đóng: đã báo đủ", [], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); }, so: { [A]: ["1000"] } }],
   ["câu Chưa lưu trang tự cất đi, không ai đóng", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.nghe([]); }, so: { [A]: ["1000"] } }],
   ["đóng câu cũ rồi gõ lại đúng số đó: câu cũ không đỡ cho lần sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.dinhGo(A, "41010000", ["1000"]); }, so: { [A]: ["1000"] } }],
+  ["câu Chưa lưu nói về số đã có trong sổ, người gõ đọc rồi đóng: vẫn là báo sai", ["BAO-SAI"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.trangGhi(A, ["1000"], ["41010000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); }, so: { [A]: ["41010000"] } }],
+  ["đã báo chưa lưu, người gõ đóng câu rồi trang tự ghi số đó", ["BAO-SAI"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
+  ["đóng câu cũ, gõ lại đúng số đó và lần này vào sổ: không phải báo sai", [], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe([CHUA_LUU_A]); g.docXong(CHUA_LUU_A); g.nghe([]); g.dinhGo(A, "41010000", ["1000"]); g.trangGhi(A, ["1000"], ["41010000"]); }, so: { [A]: ["41010000"] } }],
   ["đóng một câu không nói chưa lưu: chưa phải là đã báo", ["BAO-ROI-MAT"], { lam: (g) => { g.dinhGo(A, "41010000", ["1000"]); g.nghe(["Giá 41.010.000 đ cao hơn thường lệ."]); g.docXong("Giá 41.010.000 đ cao hơn thường lệ."); g.nghe([]); }, so: { [A]: ["1000"] } }],
   ["câu của lượt dán trước không đỡ cho lượt dán im lặng sau", ["MAT-IM"], { lam: (g) => { g.dinhGo(B, "41020000", [], { cum: 1 }); g.nghe(["Các số vừa dán chưa ghi vì sổ vừa đổi."]); g.nghe([]); g.trangGhi(B, ["1000"], ["41020000"]); g.dinhGo(A, "41010000", [], { cum: 2 }); }, so: { [A]: ["1000"], [B]: ["41020000"] } }],
   ["Hoàn tác lần hai bị nút từ chối vì ngày đã đổi thêm", [], { lam: (g) => { doiRoiHoanTac(g, "2026-08-21"); g.dinhGo(RA_NGAY, "2026-08-22", [], { nut: true }); g.trangGhi(RA_NGAY, ["2026-09-20"], ["2026-08-22"]); g.dinhGo(RA_NGAY, "2026-09-20", [], { nut: true }); g.tuBo(RA_NGAY, "2026-09-20"); }, so: { [RA_NGAY]: ["2026-08-22"] } }],

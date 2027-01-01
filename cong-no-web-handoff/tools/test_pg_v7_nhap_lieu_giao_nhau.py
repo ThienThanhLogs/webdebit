@@ -148,6 +148,19 @@ def hoan_tac(ca, kieu: str = "") -> list[str]:
     return ca.xong()
 
 
+def hoan_tac_hai_lan(ca, kieu: str = "") -> list[str]:
+    """Đỏ khi: ngày được sửa thêm lần nữa ở tháng mới mà Hoàn tác ở dòng mờ đưa về ngày giữa chừng, không phải ngày dòng đó in: nợ nằm lại sai tháng."""
+    hang = f"trip-{ca.so.chuyen[4]}"
+    cu = ca.so.hang[hang]["ngay"]
+    _mang(ca, kieu)
+    ca.go([*doi_ngay(hang, "2026-11-05"), HOAN_TAC[0], *doi_ngay(hang, "2026-11-07", sang_thang=False)])
+    ca.tay("yen")
+    ca.go([*HOAN_TAC, {"bam": ".ghost-undo"}])
+    for ngay in ("2026-11-05", "2026-11-07", cu):
+        ca.so.doi_ngay(hang, ngay)
+    return ca.xong()
+
+
 def _hoan_tac_sau(ca, b_lam: Callable[[str], None]) -> str:
     hang = f"trip-{ca.so.chuyen[4]}"
     ca.go([*doi_ngay(hang, "2026-11-05"), *HOAN_TAC])
@@ -216,6 +229,7 @@ def _ba_mang(ten: str, ca) -> dict:
 
 TAT_CA = {**_ba_mang("dan-de", dan_de), "dan-chua-ro": dan_chua_ro, **_ba_mang("xoa-phi", xoa_phi), "xoa-dong-nghiep": xoa_dong_nghiep,
           **_ba_mang("gia-roi-ngay", gia_roi_ngay), **_ba_mang("hoan-tac", hoan_tac), "hoan-tac-dong-nghiep": hoan_tac_dong_nghiep,
+          "hoan-tac-hai-lan": hoan_tac_hai_lan, "hoan-tac-hai-lan-cham": partial(hoan_tac_hai_lan, kieu="cham"),
           "hoan-tac-o-khac": hoan_tac_o_khac, **_ba_mang("khac-hai-khoan", khac_hai_khoan), "khac-chuyen-bi-xoa": khac_chuyen_bi_xoa}
 # Chỉ lõi mới phải đạt. Trang đang chạy trả bốn việc đầu lại cho người dùng làm lại hoặc để màn cũ tới khi tải lại; riêng hoan-tac-dong-nghiep
 # là lỗi thật của nó (thấy 1/1/2027): sổ vừa đọc lại nên bản sổ khớp, và Hoàn tác đè ngày đồng nghiệp vừa sửa.

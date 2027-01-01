@@ -143,13 +143,24 @@ test("nhập liệu: đợi được thì đợi, không có gì để làm thì
   for (const [buoc, vet, ket, ghi] of [
     [[dan("12:gia", "41070000"), dan("14:gia", "41110000")], ["lam", "lam"], "dat", ["41070000", "41110000"]],
     [[{ lam: "hoan-tac", thu: 0 }], ["khong"], "dat", []],
-    [[roi, het, { ...roi, ngay: "2026-08-23" }], ["lam", "lam", "khong"], "dat", []],
+    [[roi, het, { ...roi, ngay: "2026-08-23" }], ["lam", "lam", "lam"], "dat", []],
     [[roi, het, { lam: "xoa", o: "16:gia" }], ["lam", "lam", "hut"], "khong-ket-luan", []],
   ]) {
     const kq = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: buoc.map((b, ma) => ({ ma, ...b })) });
     assert.deepEqual([kq.loi, kq.vetBuoc.map((x) => (x.hut ? "hut" : x.boQua ? "khong" : "lam")), ketQua(kq)], [[], vet, ket]);
     assert.deepEqual(kq.lenh.filter((x) => x.duong === "trips/price" && x.status === 200).map((x) => x.than.unit_price_vnd), ghi);
   }
+});
+
+// Dòng mờ ở tháng cũ in "ngày cũ 20/09/2026 … Hoàn tác". Chuyến được sửa ngày thêm lần nữa ở tháng mới thì nút đó vẫn phải đưa về đúng ngày nó in:
+// đưa về ngày giữa chừng là tiền nằm lại sai tháng (vòng xem độc lập 2/1/2027).
+test("nhập liệu: đổi ngày hai lần rồi Hoàn tác ở dòng mờ thì về đúng ngày dòng đó in", async () => {
+  const doi = (ngay) => ({ lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" }), het = { lam: "mang", viec: "het" };
+  const buoc = [doi("2026-08-20"), het, doi("2026-08-22"), het, { lam: "hoan-tac", thu: 0 }, het];
+  const { loi, hut, hong, lenh } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: buoc.map((b, ma) => ({ ma, ...b })) });
+  assert.deepEqual([hong, hut], [null, 0]);
+  assert.deepEqual(lenh.filter((x) => x.duong === "trips/info" && x.status === 200).map((x) => x.than.value), ["2026-08-20", "2026-08-22", "2026-09-20"]);
+  assert.deepEqual(loi, []);
 });
 
 // Trang tự ném lỗi là lỗi web; chuỗi không chạy hết là bộ kiểm hỏng. Lẫn hai thứ thì người đọc đi tìm lỗi sai chỗ.

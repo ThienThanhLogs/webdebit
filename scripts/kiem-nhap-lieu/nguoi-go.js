@@ -199,9 +199,10 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const cot = td?.dataset.field === "unit_price_vnd" ? "gia" : td?.dataset.field === "event_date" ? "ngay" : td?.matches(".fee") ? "phi" : "?";
     return { o: `${dong.replace("trip-", "")}:${cot}`, chu: n.value ?? n.textContent, nhap: n.matches("input") };
   }));
-  async function veThang9() {
-    if (await page.locator("#thang-2026-09 .month-body").count()) return;
-    const nut = page.locator('.month-chip[data-month="2026-09"]');
+  // Mở một tháng như người bấm nút tháng. Chuỗi làm ở tháng 9; chỉ việc đổi tiếp ngày của chuyến đã chuyển đi mới sang tháng khác.
+  async function veThang(thang = "2026-09") {
+    if (await page.locator(`#thang-${thang} .month-body`).count()) return;
+    const nut = page.locator(`.month-chip[data-month="${thang}"]`);
     if (await nut.count()) { await nut.click(); await chay(50); await lang(); }
   }
   // Bấm chuột như người: giữa chỗ định bấm bị che thì bấm phần còn hở của nó, không hở chỗ nào thì cuộn nó ra giữa màn; vẫn bị che hay không còn đó
@@ -240,17 +241,17 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     await chay(300);
     return true;
   }
-  const oThang9 = (id) => world.trips.find((t) => t.id === id)?.event_date.startsWith("2026-09") ?? false;
+  const thangCua = (id) => world.trips.find((t) => t.id === id)?.event_date.slice(0, 7) ?? null, oThang9 = (id) => thangCua(id) === "2026-09";
   const biKhungChe = (o) => page.evaluate((chon) => {
     const n = document.querySelector(chon), r = n?.getBoundingClientRect();
     return Boolean(r?.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".fee-drawer") && document.querySelector(".fee-close"));
   }, oTren(o));
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
-  async function bamO(o, { mu = false } = {}) {
-    await veThang9();
+  async function bamO(o, { mu = false, thang = "2026-09" } = {}) {
+    await veThang(thang);
     // Chuyến vừa về tháng này mà màn chưa vẽ vì còn lệnh đang đi: người thật đợi nó hiện ra.
-    for (let i = 0; i < 12 && cho.length && oThang9(Number(o.split(":")[0])) && !await page.locator(oTren(o)).count(); i += 1) { ghiVet("đợi chuyến hiện ra", o); await traLai(cho[0], "xong"); await chay(50); await lang(); }
+    for (let i = 0; i < 12 && cho.length && thangCua(Number(o.split(":")[0])) === thang && !await page.locator(oTren(o)).count(); i += 1) { ghiVet("đợi chuyến hiện ra", o); await traLai(cho[0], "xong"); await chay(50); await lang(); }
     const thay = await nhin();
     // Bấm lại đúng ô còn mở thì số gõ dở vẫn nằm đó, chưa xong lượt gõ.
     const conDo = goDo?.o === o && (await dangMoODau()).some((m) => m.nhap && m.o === o && soTrong(m.chu).includes(goDo.so)) ? goDo : null;
@@ -340,10 +341,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     },
     async "doi-ngay"({ dong, ngay, tra }) {
       const o = `${dong}:ngay`;
-      await veThang9();
-      // Sổ cho biết chuyến đã sang tháng khác thì không có ô để đổi: việc này không áp dụng. Sổ còn để nó ở tháng 9 mà màn không có ô thì vẫn là hụt.
-      if (!await page.locator(oTren(o)).count() && !oThang9(dong)) { boQua = true; ghiVet("không áp dụng: chuyến đã rời tháng", o); return; }
-      const thay = await bamO(o);
+      await veThang();
+      // Chuyến đã sang tháng khác thì người thật mở tháng đó ra đổi tiếp. Dòng mờ ở tháng 9 vẫn nói ngày cũ của tháng 9, và Hoàn tác phải về đúng ngày đó.
+      const thang = await page.locator(oTren(o)).count() ? "2026-09" : thangCua(dong);
+      if (!thang) { boQua = true; ghiVet("không áp dụng: chuyến không còn trong sổ", o); return; }
+      if (thang !== "2026-09") ghiVet("sang tháng", thang);
+      const thay = await bamO(o, { thang });
       if (!thay) return;
       const cu = thay.get(o)?.hien ?? [], [y, m, d] = ngay.split("-");
       await phim("Control+A");
@@ -358,9 +361,12 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       await lang();
     },
     async "hoan-tac"({ thu }) {
-      await veThang9();
+      await veThang();
       const nut = page.locator(".ghost-undo");
-      for (let i = 0; i < 12 && cho.length && !await nut.count(); i += 1) { ghiVet("đợi nút Hoàn tác"); await traLai(cho[0], "xong"); await chay(50); await lang(); }
+      const doiNut = async () => { for (let i = 0; i < 12 && cho.length && !await nut.count(); i += 1) { ghiVet("đợi nút Hoàn tác"); await traLai(cho[0], "xong"); await chay(50); await lang(); } };
+      await doiNut();
+      // Ô còn mở với số gõ dở thì trang chưa vẽ lại, nên dòng mờ chưa hiện: người thật chốt số đó rồi mới tìm nút.
+      if (goDo && !await nut.count()) { ghiVet("chốt số gõ dở trước khi tìm nút Hoàn tác"); await phim("Enter"); await doiNut(); }
       const co = await nut.count();
       if (!co && world.trips.every((t) => oThang9(t.id))) { boQua = true; ghiVet("không áp dụng: không chuyến nào đã chuyển đi"); return; }
       if (!co) { hut += 1; ghiVet("hụt Hoàn tác: có chuyến đã chuyển đi mà không có nút"); return; }

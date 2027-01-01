@@ -77,7 +77,7 @@ function chepGiay(hat, tao, ten) {
     if (!m) return;
     const k = `${m.addr.row}|${m.addr.col}`;
     if (!S.thang.has(m.addr.row)) { traLai.add(m.addr.row); on.reply(m.id, { ok: false, code: "ROW_GONE" }); }
-    else if ((S.cells.get(k) ?? null) !== m.saw) { traLai.add(m.addr.row); on.reply(m.id, { ok: false, code: "CELL_CHANGED" }); }
+    else if ((S.cells.get(k) ?? null) !== m.saw) hong("I5", `gửi ${m.value} với số đã thấy ${m.saw ?? "trống"} mà ${k} đang là ${S.cells.get(k) ?? "trống"}; ở đây không ai khác sửa giá`);
     else { S.version += 1; S.cells.set(k, m.value); ghi.add(m.value); on.reply(m.id, { ok: true, version: S.version }); }
   }
   function nen(luc) {

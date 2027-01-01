@@ -79,6 +79,7 @@ function toGiay() {
       dangNoi = [...nay];
     },
     // Câu báo mà chính người gõ đọc rồi đóng. Số chưa lưu nêu trong đó là đã báo đủ cho các lần gõ trước lúc đóng; trang tự cất câu đi thì không tính.
+    // Câu đó cũng phải đúng: xet() so nó với sổ.
     docXong(cau) { if (/chưa (?:lưu|ghi)/i.test(cau)) daDoc.push({ so: soTrong(cau), luc: ++luc }); },
     // `chac`: các số phải mất. Chỉ khai khi người gõ đã chốt (xóa trắng rồi Enter); rời ô thì trang còn hỏi nên chưa biết ý họ.
     dinhXoa(o, chac = [], thay = chac) { xoa.push({ o, chac, thay, luc: ++luc }); },
@@ -188,6 +189,14 @@ function toGiay() {
       }
       const noiChua = lay(chuaLuu);
       for (const x of go) if ((noiChua.has(x.so) || tuChoi(x.o) === x.so) && so(x.o).includes(x.so)) them("BAO-SAI", x.o, `màn nói chưa lưu ${x.so} mà sổ đã có ở ${x.o}`, x.so);
+      // Câu người gõ đã đọc và đóng cũng là lời của màn: nói chưa lưu thì số đó không được nằm trong sổ, dù vào trước câu đó hay trang tự ghi sau đó.
+      // Người gõ đọc xong mà gõ lại đúng số đó thì lần ghi sau là của lần gõ mới.
+      for (const d of daDoc) {
+        for (const so of d.so) {
+          const x = go.findLast((g) => g.so === so && g.luc < d.luc), ghi = x && vao.find((v) => v.so === so && v.o === x.o);
+          if (ghi && !go.some((g) => g.so === so && g.luc > d.luc && g.luc < ghi.luc)) them("BAO-SAI", x.o, ghi.luc < d.luc ? `màn nói chưa lưu ${so} mà lúc đó sổ đã có ở ${x.o}` : `màn nói chưa lưu ${so}, người gõ đã đóng câu, rồi trang tự ghi vào ${x.o}`, so);
+        }
+      }
       const cong = (ds) => (ds.length ? String(ds.reduce((t, x) => t + BigInt(x), 0n)) : "");
       for (const [o, thay] of man) {
         if (thay.dangLuu) { them("BAO-SAI", o, `${o}: trang hết việc mà ô vẫn báo đang lưu`); continue; }
