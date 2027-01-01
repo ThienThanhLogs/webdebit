@@ -28,10 +28,18 @@ const GUI = new Set(['submit', 'submitSeries', 'quick', 'post', 'save', 'send'])
 const ten = node => (node?.type === 'ChainExpression' ? ten(node.expression) : node?.type === 'Identifier' ? node.name
   : node?.type === 'MemberExpression' ? (node.computed ? (node.property.type === 'Literal' ? String(node.property.value) : '') : node.property.name) : '');
 
-// Lệnh `price`: tham số đầu của một hàm gửi, hay `action: 'price'`.
-const laLenhGia = node => node.value === 'price' && (
-  (node.parent.type === 'CallExpression' && node.parent.arguments[0] === node && GUI.has(ten(node.parent.callee)))
-  || (node.parent.type === 'Property' && ten(node.parent.key) === 'action'));
+// Lệnh `price`, kể cả khi nằm trong `điều kiện ? 'price' : …`: tham số đầu của một hàm gửi hay của hàm nào nhận thêm thân lệnh (trừ hàm vá bản
+// đang hiện), `action: 'price'`, biến tên action, hay cặp ['price', thân lệnh].
+const laLenhGia = node => {
+  if (node.value !== 'price') return false;
+  let at = node;
+  while ((at.parent.type === 'ConditionalExpression' && at.parent.test !== at) || at.parent.type === 'LogicalExpression') at = at.parent;
+  const up = at.parent;
+  if (up.type === 'CallExpression') return up.arguments[0] === at && (GUI.has(ten(up.callee)) || (up.arguments.length > 1 && !/^patch/.test(ten(up.callee))));
+  if (up.type === 'ArrayExpression') return up.elements[0] === at && ['ObjectExpression', 'Identifier'].includes(up.elements[1]?.type);
+  return (up.type === 'Property' && up.value === at && ten(up.key) === 'action') || (up.type === 'VariableDeclarator' && ten(up.id) === 'action')
+    || (up.type === 'AssignmentExpression' && up.right === at && ten(up.left) === 'action');
+};
 
 const plugin = { rules: { 'mot-cua': { meta: { type: 'problem', schema: [] }, create(context) {
   const bao = (node, kind) => context.report({ node, message: kind });

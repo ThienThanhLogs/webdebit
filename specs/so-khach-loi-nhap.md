@@ -218,3 +218,31 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy:
 10. `on.snapshot` nhận thêm tháng của **mọi dòng trong sổ** (`thang`), không chỉ của tháng đang xem: đổi tháng trên màn không phải là chuyến bị xóa.
 
 Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): hai lõi riêng, một máy chủ giả. Lõi thật chạy đúng các ca đó; PostgreSQL thật có ca hai phiên chồng nhau; trang có ca hai trình duyệt.
+
+## 11. Chặng 6: gỡ gì, còn gì
+
+ĐỀ XUẤT của Claude 1/1/2027, làm khi 20 ca giao nhau của chặng 4 đạt với `--loi` và bộ trình duyệt xanh khi bật. Tắt công tắc không phải là đã gỡ.
+
+| Phần | Kết cục |
+| --- | --- |
+| `?nhap-loi=1`, `WEBDEBIT_NHAP_LOI` và mọi nhánh "đường cũ" của ô giá, phí, nội địa, ngày | Xóa. Trang chỉ còn một đường |
+| `so-khach-v7-loi-bong.js` (chạy bóng) | Xóa cùng test của nó: không còn đường cũ để so |
+| `so-khach-v7-gia-cho-ui.js`, `so-khach-v7-phi-cho-ui.js` | Xóa. Phần vẽ nào lõi còn dùng thì chuyển sang `loi-dom` |
+| Lệnh ghi giá, phí, ngày trong `edit-ui`, `fee-ui`, `khung-phi-gui`, `hoan-tac-ui`, `cau-hoi-mo` | Gọi ý định của lõi; tên lệnh không còn ở các file này |
+| Hàng đợi chung trong `so-khach-v7-api.js` | Giữ cho lệnh không thuộc lõi (phiếu thu, xóa dòng, ô chữ…), cùng một kênh với tầng gửi. Phần chỉ phục vụ giá và phí theo đường cũ thì xóa |
+
+**Ba lệnh không qua lõi vẫn chỉ được viết ở tầng gửi** (`so-khach-v7-loi-gui.js`), để mức trần `ghi` của `lint:cua` về đúng 0 mà không cần danh sách ngoại lệ:
+
+- `chu(hàng, trường, chữ)`: ô chữ của chuyến và dòng sổ gốc. Chỉ nhận tên trường chữ; `unit_price_vnd`, `event_date`, nội địa thì ném lỗi.
+- `doiLoai(khoản, loại mới, số, ghi chú)`: đổi loại của một khoản. Cùng loại thì ném lỗi, vì việc đó là của lõi.
+- `xoaNhieu(các khoản)`: từ hai khoản. Một khoản thì ném lỗi, vì việc đó là của lõi.
+
+**Chứng minh đã gỡ**, đủ cả năm:
+
+1. `lint:cua` báo `ghi 0` và file mức trần không còn mục `ghi` nào; thử cài lại một lời gọi `quick('price', …)` ở `edit-ui` thì đỏ.
+2. Không còn chữ `nhap-loi` trong mã trang, gói dựng sẵn và bộ test.
+3. Ba hàm trên bị gọi bằng trường tiền thì ném lỗi, có ca thử cho từng hàm.
+4. Mỗi test cũ bị xóa đều có tên test mới giữ hành vi đó, hay lý do hành vi đó không còn; bảng này nằm trong PR.
+5. Toàn bộ ca của `test_pg_v7_nhap_lieu.py` đạt trên bản không còn công tắc, trên PostgreSQL 18.
+
+Lùi bản: trang mới gặp máy chủ cũ thì mọi lệnh bị trả 422, không ghi gì, số còn tại ô kèm "chưa lưu" (thử 1/1/2027, PostgreSQL 17). Vì vậy lùi thì lùi trang trước, máy chủ sau.
