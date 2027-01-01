@@ -22,7 +22,10 @@
   const feeArgs = cell => [`${cell.row.kind}:${cell.row.id}`, cell.col.slice(4)];
 
   // ---- lõi ----
+  // Ngày và một khoản (line:) do khung của chúng đọc và hỏi trước khi đưa vào lõi: chữ đã là số chuẩn hóa, không xét lại ở đây.
+  const doKhung = col => col === 'date' || col.startsWith('line:');
   function doc(text, cell) {
+    if (doKhung(cell.col)) return { value: text };
     try {
       if (cell.col === 'price') return { value: String(cell.row.kind === 'trip' ? moneyText(text, true) : model.parseCellEdit('unit_price_vnd', text)) };
       const type = cell.col.slice(4);
@@ -33,6 +36,7 @@
   // Số nào phải chờ ở ô: đúng các hàm đường cũ dùng.
   function hoi(y) {
     const { col } = y.cell, { kind, id } = y.cell.row;
+    if (doKhung(col)) return null;
     if (col === 'price') return y.value !== null && ctx.giaPhaiHoi(`${kind}-${id}`, y.value) ? 'PRICE_ODD' : null;
     const [target, type] = feeArgs(y.cell), recount = type !== 'domestic' && ctx.feeTarget(target)?.countedDiffers;
     if (y.value === null) return ctx.feeClear(target, type) ? (recount ? 'COUNTED_CHANGES' : 'FEE_CLEAR') : null;
@@ -67,7 +71,7 @@
   const suaDuoc = o => o.row !== DUNG && cellAt(o)?.matches('td.editable,.info-edit,td.fee.own.fee-edit') === true;
   const format = (col, value) => (value === null ? '' : col === 'price' ? fmt(value) : model.formatVnd(BigInt(value)));
 
-  // ---- đưa sổ vừa vẽ vào lõi ----
+  // ---- đưa sổ vừa vẽ vào lõi ---- ('date': ngày nghiệp vụ YYYY-MM-DD, đúng chữ máy chủ so với saw.text)
   let drawn = new Map();       // số các ô theo bản vừa vẽ
   const ten = new Map();       // dòng → container đã thấy, để còn gọi tên chuyến sau khi nó rời sổ
   const original = new Map();  // ô → { html, label, value } trước khi file này đụng vào
@@ -78,13 +82,20 @@
     const put = (row, col, v) => { if (v !== null && v !== undefined) cells.set(`${row}|${col}`, String(v)); };
     const fees = (row, lines) => {
       const byType = new Map();
-      for (const line of lines ?? []) byType.set(line.fee_type_id, (byType.get(line.fee_type_id) ?? 0n) + BigInt(line.amount_vnd));
+      for (const line of lines ?? []) {
+        byType.set(line.fee_type_id, (byType.get(line.fee_type_id) ?? 0n) + BigInt(line.amount_vnd));
+        if (line.id !== null && line.id !== undefined) put(row, `line:${line.id}`, line.amount_vnd);   // khoản thêm còn chờ chưa có mã
+      }
       for (const [type, v] of byType) put(row, `fee:${type}`, v);
     };
-    for (const trip of data.trips ?? []) { const row = `trip:${trip.id}`; put(row, 'price', trip.unit_price_vnd); put(row, 'fee:domestic', trip.domestic_vnd); fees(row, trip.fee_lines); }
+    for (const trip of data.trips ?? []) {
+      const row = `trip:${trip.id}`;
+      put(row, 'price', trip.unit_price_vnd); put(row, 'date', trip.event_date); put(row, 'fee:domestic', trip.domestic_vnd); fees(row, trip.fee_lines);
+    }
     for (const old of data.legacy_rows ?? []) {
       const row = `legacy:${old.id}`, cur = old.current ?? {};
-      put(row, 'price', cur.unit_price_vnd); put(row, 'fee:domestic', old.domestic_vnd); put(row, 'counted', model.legacyShown(cur.counted_vnd, old)); fees(row, old.fee_lines);
+      put(row, 'price', cur.unit_price_vnd); put(row, 'date', cur.event_date); put(row, 'fee:domestic', old.domestic_vnd);
+      put(row, 'counted', model.legacyShown(cur.counted_vnd, old)); fees(row, old.fee_lines);
     }
     // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.
     const thang = new Map([...(data.trips ?? []).filter(x => !x.deleted).map(x => [`trip:${x.id}`, String(x.month).slice(0, 7)]),
@@ -268,10 +279,11 @@
     const box = card(), note = box?.querySelector('.subtotal-note');
     if (!note) return;
     const month = shownMonth(), list = s.notices.filter(x => x.kind === 'chua-vao-o' || x.kind === 'chua-xoa'), waiting = s.outbox.filter(c => c.state === 'ask');
+    const what = ({ tu: { col }, loai }) => (col === 'price' ? 'đơn giá' : col === 'date' ? 'ngày' : col.startsWith('line:') ? 'phụ phí' : typeName(col === 'other' ? `fee:${loai}` : col));   // khoản thêm ở ô Khác: tên loại của nó
     const from = x => {
       if (!x.tu) return '';
       const name = ten.get(x.tu.row);
-      return `${x.tu.col === 'price' ? 'đơn giá' : typeName(x.tu.col)} của ${name ? `chuyến ${name}` : 'một dòng đã rời bảng'}${x.code === 'ROW_MOVED' ? ', vừa chuyển tháng' : ''}`;
+      return `${what(x)} của ${name ? `chuyến ${name}` : 'một dòng đã rời bảng'}${x.code === 'ROW_MOVED' ? ', vừa chuyển tháng' : ''}`;
     };
     const chip = x => (x.kind === 'chua-xoa' ? `<span>Chưa xóa ${escape(from(x))}</span>` : button('so', x.id, escape(amount(x.value)), ` title="${escape(from(x) || 'Bấm để đưa vào ô đang chọn')}"`))
       + button('bo', x.id, '×', ` aria-label="Bỏ số ${escape(x.value === null ? '' : amount(x.value))}"`);
@@ -321,6 +333,14 @@
     const now = s.outbox.filter(c => c.state === 'ask').map(c => `${khoa(c.addr)}=${c.value}`).join();
     // fitWaits: cột phí nới tại chỗ cho vừa số chờ kèm dấu hỏi; vẽ lại cả sổ phải đợi người dùng gõ xong ô khác.
     if (now !== counted) { counted = now; ctx.fitWaits(); ctx.paintSoon(); }
+  }
+
+  /** Cửa để phần khác (dán, đổi ngày, khung ô Khác) đưa việc vào lõi: chạy job(on), vẽ lại, gửi, đưa tiêu điểm theo nếu lõi dời con trỏ; trả đúng thứ job trả. */
+  function loiViec(job) {
+    const truoc = s.active && khoa(s.active), ra = job(on);
+    after();
+    if ((s.active && khoa(s.active)) !== truoc) go();
+    return ra;
   }
 
   // ---- tiêu điểm ----
@@ -477,8 +497,7 @@
     const at = addrOf(event.target), text = event.clipboardData?.getData('text/plain') ?? '';
     if (at?.row !== DUNG || !text.trim()) return;
     swallow(event);
-    on.paste(STOP, text.split(/[\t\r\n]+/).map(word => word.replace(/\D/g, '').replace(/^0+(?=\d)/, '')).filter(Boolean));
-    after();
+    ctx.loiViec(viec => viec.paste(STOP, text.split(/[\t\r\n]+/).map(word => word.replace(/\D/g, '').replace(/^0+(?=\d)/, '')).filter(Boolean)));
   }, true);
 
   // ---- chuột ----
@@ -577,5 +596,5 @@
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho });
+  Object.assign(ctx, { loiViec, loiTruocVe, loiSauVe, loiDoDang, loiGiu, loiCho, loiPhiCho });
 };

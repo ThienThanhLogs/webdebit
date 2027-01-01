@@ -942,6 +942,42 @@ test("dòng sổ gốc: người khác xen vào giữa hai lệnh thì lệnh sa
 const BA = ["trip:1", "trip:2", "trip:3"];
 const khay = (loi) => loi.s.notices.map((x) => [x.kind, x.value, x.tu?.row, x.tu?.col]);
 
+test("sửa một khoản từ khung (on.line): không dời con trỏ, không mở ô, không đụng khay; số đã thấy là số của chính khoản đó", () => {
+  const cells = [["trip:1|line:9", "200"], ["trip:1|fee:4", "200"], ["legacy:5|line:3", "-50"], ["legacy:5|counted", "900"]];
+  const loi = moi({ cells, order: ["trip:1", "legacy:5"] });
+  go(loi, O("legacy:5", "fee:4"), "1");
+  loi.on.enter();                                    // hết chuyến
+  for (const x of "7000000") loi.on.digit(x);
+  loi.on.enter();                                    // số nêu ở dòng tổng
+  const truoc = [loi.s.active, khay(loi)];
+  assert.deepEqual(truoc[1].map((x) => x[1]), ["7000000"]);
+  const id = loi.on.line(O("trip:1", "line:9"), "7000000", { note: "bốc lại" });
+  assert.deepEqual([loi.s.active, loi.s.draft, khay(loi)], [truoc[0], null, truoc[1]]);
+  assert.deepEqual(guiHet(loi).filter((m) => m.cell.col.startsWith("line:")).map((m) => [m.id, m.op, m.value, m.saw, m.note, m.source]),
+    [[id, "set", "7000000", { state: "value", vnd: "200", month: T }, "bốc lại", "type"]]);
+  loi.on.line(O("legacy:5", "line:3"), "-70");       // số âm, dòng sổ gốc mang Thành tiền đã thấy
+  loi.on.line(O("trip:1", "line:99"), null);         // khoản đã mất
+  assert.deepEqual(guiHet(loi).map((m) => [m.op, m.value, m.saw]),
+    [["set", "-70", { state: "value", vnd: "-50", month: T, counted: "900" }], ["void", null, { state: "missing", month: T }]]);
+});
+
+test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi, số chờ hỏi ở ô đó bị thay không hỏi, con trỏ ở yên, số thừa nêu là hết chuyến", () => {
+  const loi = moi({ cells: [["trip:2|price", "500"]], hoi: (y) => (y.value === "45" ? "PRICE_ODD" : null) });
+  go(loi, O("trip:1"), "45");
+  loi.on.enter();                                    // chờ hỏi
+  loi.on.click(O("trip:3"));
+  const cho = loi.s.outbox[0].id;
+  const ids = loi.on.pasteAt([[O("trip:1"), "60"], [O("trip:2"), "70"], [O("trip:9"), "90"]], { after: O("trip:3"), du: ["80"] });
+  assert.deepEqual([loi.s.active, ketQua(loi, cho)], [O("trip:3"), { result: "dropped", code: "REPLACED" }]);
+  assert.deepEqual(loi.s.outbox.map((c) => [c.id, c.addr.row, c.state, c.value, c.saw.state, c.saw.vnd]),
+    [[ids[0], "trip:1", "wait", "60", "null", undefined], [ids[1], "trip:2", "wait", "70", "value", "500"]]);
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.tu?.row, x.giay?.row, x.giay?.col, x.giay?.end]),
+    [["90", "trip:9", undefined, undefined, undefined], ["80", undefined, null, "price", true]]);
+  const cot = moi();                                 // cột dán từ một ô quá hàng cuối cũng nêu là hết chuyến, không gán cho hàng bắt đầu
+  cot.on.paste(O("trip:3"), ["5", "6"]);
+  assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
+});
+
 test("tháng chụp ở chữ số đầu, lúc dán, lúc thêm khoản; ngày và nội địa của dòng sổ gốc không mang Thành tiền", () => {
   const cells = [["legacy:9|counted", "1200"], ["legacy:9|date", "2027-01-05"]];
   const loi = moi({ cells, order: ["legacy:9"] });
