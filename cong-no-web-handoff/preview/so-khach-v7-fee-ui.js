@@ -282,8 +282,7 @@
       // Dòng đã rời sổ mà còn chữ chưa gửi: khung đứng yên cùng chữ đó, chỉ nói vì sao (giao thức mục 9, chỗ giao nhau 6).
       if (!fresh && fields().some(box.unsaved)) {
         drawerError = goneText;
-        const said = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1);
-        if (said) said.textContent = goneText;
+        box.frozen(drawer.target, goneText);
         return;
       }
       drawer = null;
@@ -382,7 +381,7 @@
     if (off) return { error: shiftedText(off) };
     return box.send(job, ctx.submit, command.action, command.fields);
   }
-  const isOpen = job => Boolean(drawer) && where() === job.where;
+  const isOpen = job => Boolean(drawer) && where() === job.where && (drawer.batch || Boolean(findTarget(drawer.target)));   // khung đứng yên vì mất chuyến: như đã đóng
   // Biết kết quả: chỉ đổi dòng và câu báo. Ô nhập chỉ nhận lại khoản không lưu được khi còn nguyên; đụng số người khác (clash) thì số ở lại câu có hai nút.
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);

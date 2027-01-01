@@ -509,7 +509,7 @@
         if (lost) { sent.run = lane; onNotice(lost); } else pending = null;
         return { ...reply, lost, sent };
       },
-      saved(patch, from, version) { lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
+      saved(patch, from, version) { if (from !== null && lane.to !== from) lane.since = from; lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
       read: () => reloadAfterSave({ gentle: true }).then(ok => { if (!ok) backToConfirmed(); return ok; }),
       data: () => confirmed, say: onNotice, note: (refused, moved) => { refusals += Number(refused); strays += Number(moved); },
     };
@@ -533,10 +533,10 @@
     // Sau mỗi lần sổ có thể đã đọc lại, từng ô chờ tự nói nó còn gửi được không, chỉ từ điều nó nhớ lúc gõ: bản sổ lúc đó (seen) và lệnh nó
     // đứng sau (behind). Nơi gọi nào cũng dùng chung, không phải báo gì thêm. Còn gửi được khi:
     //   sổ đang giữ đúng là phiên bản lúc gõ; hoặc dòng của ô còn y như lúc gõ; hoặc sổ chỉ đổi vì chính lệnh nó đứng sau: lệnh đó đã lưu và sổ
-    //   đang giữ đúng là bản `to` lệnh đó để lại. Lệnh chỉ lưu được trên đúng bản sổ lúc nó đi, và không lệnh nào đi lúc còn ô chờ (notReady),
-    //   nên ô đứng sau nó không thể gõ trên bản cũ hơn. Giá thì lấy số đi kèm từ sổ đang giữ (carriedBy).
+    //   đang giữ đúng là bản `to` lệnh đó để lại. Lượt ô ghi nhiều lệnh, giữa chừng có thể đọc lại sổ mang việc người khác (ô bị từ chối, dòng
+    //   sổ gốc): `since` là bản đầu của chuỗi chỉ toàn lượt ghi của mình, ô gõ trước bản đó chưa thấy việc kia. Giá lấy số đi kèm (carriedBy).
     const unchanged = ({ intent, seen, behind }) => {
-      if (seen.version === confirmed.version || behind?.to === confirmed.version) return true;
+      if (seen.version === confirmed.version || behind?.to === confirmed.version && !(seen.version < behind.since)) return true;
       const text = rowText(seen, intent);
       return text !== null && text === rowText(confirmed, intent);
     };

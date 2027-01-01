@@ -294,6 +294,15 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Khoản mới đã Enter, chưa vào sổ: chỉ xem. Khung nhiều chuyến không có bảng khoản nên khoản đã lưu xong cũng ở lại đó, bỏ dấu.
   const sentRow = (job, saved = false) => `<tr${saved ? '' : ' class="fee-sent"'}><td class="fee-text">${escape(job.name || ctx.feeTypeName(job.typeId))}</td><td class="num">${ctx.model.formatVnd(job.amount)}</td>
     <td class="fee-text">${escape(job.note)}${unsureTag(job)}</td><td>${saved ? '' : mark(job)}</td></tr>`;
+  // Khung đứng yên vì chuyến đã rời sổ (fee-ui) không vẽ lại được, nên sửa tại chỗ: câu `why`, và việc đã có kết quả thì hết "đang lưu".
+  // Khoản không lưu được nêu ở câu góc, vì isOpen() coi khung này như đã đóng.
+  function frozen(where, why) {
+    const said = [...boxEl.querySelectorAll('.fee-error[role="alert"]')].at(-1);
+    if (said) said.textContent = why;
+    boxEl.querySelectorAll('.fee-sent').forEach(row => row.remove());
+    boxEl.querySelector('.fee-lines tbody')?.insertAdjacentHTML('beforeend', adding(where).map(job => sentRow(job)).join(''));
+    boxEl.querySelectorAll('tr[data-khoan] :is(.fee-wait,.fee-retry)').forEach(mark => { if (!onLine(mark.closest('tr').dataset.khoan).length) mark.remove(); });
+  }
   // Câu báo của khung `where`: việc không lưu được, và việc chưa rõ của khung khác (việc của khung này là một dòng trong bảng).
   const refusal = (job, at, text, buttons) => `<div class="fee-refused"><p class="fee-error" role="alert">Chưa lưu ${escape(job.what)}${escape(text)}</p>${buttons
     ?? `<button type="button" class="fee-dismiss" data-at="${at}" aria-label="Bỏ câu báo ${escape(job.what)}" title="Bỏ câu báo">${CongNoMenu.icon('remove')}</button>`}</div>`;
@@ -323,7 +332,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   });
 
   return {
-    redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
+    redraw, frozen, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
     add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
     cho, gan, settle, expect, inOldQueue, writeMine, refusedAt: at => refused[at],
     refused: where => refused.filter(job => job.where === where),

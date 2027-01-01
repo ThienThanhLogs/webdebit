@@ -683,7 +683,8 @@ both('14. thêm ở khung: số đã thấy là số lúc gõ chữ số đầu,
 both('15. sửa số, sửa ghi chú, xóa một khoản ở khung: mỗi việc một lệnh kèm số đã thấy; khung đã hỏi Thành tiền thì không hỏi lại', async libs => {
   const server = fakeServer();
   server.line(server.trip(11), 4, '70000', 'cũ');
-  const a = await open(server, libs, 'a', () => 'COUNTED_CHANGES'), door = a.api.nhapLoi, id = () => server.trip(11).fee_lines[0].id;
+  // Luật hỏi như trang thật: ô một khoản (line:) không bao giờ hỏi, vì khung đã hỏi trước khi giao việc.
+  const a = await open(server, libs, 'a', y => (y.cell.col.startsWith('line:') ? null : 'COUNTED_CHANGES')), door = a.api.nhapLoi, id = () => server.trip(11).fee_lines[0].id;
   assert.deepEqual([door.coKhoan('trip:11', id()), door.coKhoan('trip:11', 999)], [true, false]);
   door.suaKhoan('trip:11', id(), '80000');
   await rest();
@@ -696,7 +697,7 @@ both('15. sửa số, sửa ghi chú, xóa một khoản ở khung: mỗi việc
   assert.deepEqual([lines(server.trip(11)), a.sent().map(post => [post.url.split('/').pop(), post.body.saw.vnd]), a.core.s.outbox.length],
     [[], [['replace', '70000'], ['replace', '80000'], ['void', '80000']], 0]);
 },
-['lệnh của khung đứng chờ hỏi lại', () => broken('gui', "{ on.click(o); on.answer(true); }", '{}')]);
+['ghi chú không đi theo lệnh sửa khoản', () => broken('gui', 'on.line(oKhoan(row, lineId), value, { note })', 'on.line(oKhoan(row, lineId), value)')]);
 
 both('16. khoản thêm đang chờ đứng cạnh khoản đang có, và không bị đếm hai lần khi bản đọc lại đã có nó', async libs => {
   const server = fakeServer();
@@ -738,6 +739,105 @@ both('17. Hoàn tác đổi ngày qua lõi: số đã thấy là ngày lần đ�
   assert.deepEqual([door.ketQua(late).code, server.trip(11).event_date], ['CELL_CHANGED', '2027-01-20']);
 },
 ['Hoàn tác không đợi lần đổi còn đang lưu', () => broken('gui', "if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';", '')]);
+
+// ---- Khung sửa hay xóa một khoản không đụng tới chỗ người dùng đang gõ: số còn ở khay thì ở nguyên đó. ----
+// Khay có '1600000': đồng nghiệp chen một chuyến ngay dưới dòng đang gõ nên số kế không biết của chuyến nào.
+async function coSoOKhay(libs) {
+  const server = fakeServer();
+  server.line(server.trip(13), 4, '70000', 'cũ');
+  const a = await open(server, libs), { core } = a, lineId = server.trip(13).fee_lines[0].id;
+  core.on.click({ row: 'trip:11', col: 'price' });
+  for (const digit of '1500000') core.on.digit(digit);
+  server.trips.splice(1, 0, { ...structuredClone(server.trip(12)), id: 99, unit_price_vnd: null, fee_lines: [] }); server.version += 1;
+  await a.api.read();
+  core.on.enter(); a.gui.day();
+  for (const digit of '1600000') core.on.digit(digit);
+  core.on.enter(); a.gui.day();
+  await rest();
+  assert.deepEqual(a.tray(), ['1600000'], 'chuẩn bị: số thứ hai phải ở khay');
+  return { server, a, lineId, door: a.api.nhapLoi };
+}
+both('23. sửa số, sửa ghi chú, xóa một khoản ở khung: số đang nằm ở khay còn nguyên, không bị ghi vào đâu', async libs => {
+  for (const [how, act, left] of [
+    ['sửa số', (door, id) => door.suaKhoan('trip:13', id, '80000'), [['80000', 'cũ']]],
+    ['sửa ghi chú', (door, id) => door.suaKhoan('trip:13', id, '70000', 'mới'), [['70000', 'mới']]],
+    ['xóa', (door, id) => door.xoaKhoan('trip:13', id), []]]) {
+    const { server, a, lineId, door } = await coSoOKhay(libs);
+    act(door, lineId);
+    await rest();
+    assert.deepEqual([a.tray(), server.writes.filter(write => write.value === '1600000').length, lines(server.trip(13))], [['1600000'], 0, left], how);
+  }
+},
+['sửa khoản đi như bấm vào ô rồi gõ', () => broken('gui', 'suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),',
+  'suaKhoan: (row, lineId, value, note) => giao(on => { on.click(oKhoan(row, lineId)); on.input(value, { note }); on.enter(); on.leave(); }),')],
+['xóa khoản đi như bấm vào ô rồi gõ', () => broken('gui', 'xoaKhoan: (row, lineId) => giao(on => on.line(oKhoan(row, lineId), null)),',
+  "xoaKhoan: (row, lineId) => giao(on => { on.click(oKhoan(row, lineId)); on.input(''); on.enter(); on.leave(); }),")]);
+
+// ---- Lệnh không mang số đã thấy xếp sau một lượt nhiều ô: lượt đó chỉ thay được việc xem sổ khi mọi lượt ghi giữa chừng là của chính mình. ----
+const xoaDong = a => a.api.quick('rowsDelete', { rows: [{ kind: 'trip', id: 13 }] },
+  { patch: data => model.patchLedger(data, 'rowsDelete', { rows: [{ kind: 'trip', id: 13 }] }), label: 'lệnh xóa chuyến' });
+const oChu = (a, trip = 13) => a.api.quick('tripInfo', { trip_id: trip, field: 'carrier', value: 'của tôi' }, { label: 'ô hãng tàu' });
+async function haiGiaDangDi(libs) {
+  const server = fakeServer(), a = await open(server, libs);
+  server.hold();
+  a.type('trip:11', 'price', '1500000');
+  a.type('trip:12', 'price', '1600000');
+  await rest();
+  return { server, a };
+}
+
+both('24. lệnh xếp sau lượt ô, trong lượt có ô bị từ chối và đồng nghiệp đã đổi đúng dòng đó: trả lại, không đè', async libs => {
+  for (const [how, act] of [['ô chữ', oChu], ['xóa dòng', xoaDong]]) {
+    const { server, a } = await haiGiaDangDi(libs);
+    server.trip(11).unit_price_vnd = '999'; server.trip(13).carrier = 'của đồng nghiệp'; server.version += 2;
+    const queued = act(a);
+    server.free();
+    const out = await queued;
+    await rest();
+    assert.deepEqual([server.trip(12).unit_price_vnd, out.status, server.trip(13)?.carrier], ['1600000', 'dropped', 'của đồng nghiệp'], how);
+  }
+},
+['lượt ô không nhớ chuỗi của mình bắt đầu từ đâu', () => broken('api', '&& !(seen.version < behind.since)', '')]);
+
+both('25. cả lượt ô là lệnh của mình thì lệnh xếp sau vẫn đi, kể cả ở dòng lượt đó vừa ghi; dòng không ai đổi thì sổ có nhảy vẫn đi', async libs => {
+  for (const [how, act, done] of [['ô chữ', a => oChu(a, 11), server => server.trip(11).carrier === 'của tôi'], ['xóa dòng', xoaDong, server => !server.trip(13)]]) {
+    const { server, a } = await haiGiaDangDi(libs);
+    const queued = act(a);
+    server.free();
+    const out = await queued;
+    await rest();
+    assert.deepEqual([out.status, done(server)], ['saved', true], how);
+  }
+  const { server, a } = await haiGiaDangDi(libs);
+  server.trip(11).unit_price_vnd = '999'; server.version += 1;
+  const queued = oChu(a);
+  server.free();
+  const out = await queued;
+  await rest();
+  assert.deepEqual([out.status, server.trip(13).carrier], ['saved', 'của tôi'], 'dòng không ai đổi');
+},
+['ô nào cũng coi như bắt đầu chuỗi mới', () => broken('api', 'if (from !== null && lane.to !== from) lane.since = from;', 'if (from !== null) lane.since = from;')]);
+
+both('26. sổ gốc: đồng nghiệp ghi giữa lệnh của mình và lượt đọc lại ngay sau nó thì chuỗi của mình đứt ở đó', async libs => {
+  const server = fakeServer(), fetch = server.fetch;
+  server.fetch = async (url, options) => {
+    const answer = await fetch(url, options);
+    if (url === '/api/v7/legacy/edit') { server.trip(13).carrier = 'của đồng nghiệp'; server.version += 1; }
+    return answer;
+  };
+  const a = await open(server, libs);
+  server.hold();
+  a.type('legacy:5', 'price', '2000');
+  a.type('trip:12', 'price', '1600000');
+  await rest();
+  const queued = xoaDong(a);
+  server.free();
+  const out = await queued;
+  await rest();
+  assert.deepEqual([server.legacy[0].current.unit_price_vnd, server.trip(12).unit_price_vnd, out.status, server.trip(13)?.carrier],
+    ['2000', '1600000', 'dropped', 'của đồng nghiệp']);
+},
+['lượt ô không nhớ chuỗi của mình bắt đầu từ đâu', () => broken('api', '&& !(seen.version < behind.since)', '')]);
 
 // ---- Cửa của các lệnh không phải một số gõ vào một ô (mục 11). Mỗi cửa trả [tên lệnh, thân] cho nơi gọi gửi; ở đây gửi bằng api.submit thật. ----
 async function thanGui(command) {

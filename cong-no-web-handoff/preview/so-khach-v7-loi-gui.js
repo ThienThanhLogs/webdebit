@@ -258,12 +258,6 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
-    // Sửa hay xóa một khoản đi như gõ ở một ô: chọn ô, gõ cả chữ, Enter, rồi rời. Khung đã hỏi Thành tiền trước đó nên không hỏi lại.
-    const oKhac = (o, chu, note) => giao(on => {
-      on.click(o); on.input(chu, { note }); on.enter();
-      if (core.s.outbox.some(item => item.state === 'ask' && item.addr.row === o.row && item.addr.col === o.col)) { on.click(o); on.answer(true); }
-      on.leave();
-    });
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -277,8 +271,9 @@ const SoKhachV7LoiGui = (() => {
       },
       // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung đi đường cũ.
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
-      suaKhoan: (row, lineId, value, note) => oKhac(oKhoan(row, lineId), value, note),
-      xoaKhoan: (row, lineId) => oKhac(oKhoan(row, lineId), ''),
+      // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).
+      suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),
+      xoaKhoan: (row, lineId) => giao(on => on.line(oKhoan(row, lineId), null)),
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';

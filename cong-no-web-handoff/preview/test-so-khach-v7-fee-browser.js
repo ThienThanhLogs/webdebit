@@ -1068,6 +1068,25 @@ test('COT-PHI-CANH-KHAC-01: + Loại mới: gõ tên rồi Enter là thêm loạ
   assert.deepEqual(bookPosts(world).at(-1), [made.id, 4]);
 }, someFees));
 
+// Hai đường: đường đang chạy và ?nhap-loi=1.
+for (const [duong, query] of [['', ''], [' (đường nhập mới)', '&nhap-loi=1']]) test(`khung phụ phí: chuyến bị xóa khi một khoản đang lưu và khoản kế đang gõ dở: số đang gõ ở lại, khoản không lưu được vẫn được nêu tên${duong}`, async () => withPage(async ({ page, world }) => {
+  let go; const gate = new Promise(done => { go = done; });
+  await page.route(url => url.pathname.endsWith('/fees/add'), async route => { await gate; await route.continue(); });
+  await other(page, 'trip:11').click();
+  const drawer = page.locator('.fee-drawer'), amount = drawer.locator('.fee-add-amount');
+  await amount.fill('123000');
+  await amount.press('Enter');
+  await drawer.locator('.fee-sent').waitFor();
+  await amount.fill('456000');
+  world.trips.find(trip => trip.id === 11).deleted = true; world.version += 1;
+  go();
+  await page.waitForFunction(() => /Chưa lưu[^\n]*123\.000/.test(document.body.innerText));
+  assert.equal(await amount.inputValue(), '456000');
+  assert.equal(await drawer.isVisible(), true);
+  await settled(page);
+  assert.doesNotMatch(await page.locator('body').innerText(), /đang lưu/);
+}, world => { world.query = query; }));
+
 test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh trước vừa lưu xong thì số đang gõ và con trỏ còn nguyên', async () => withPage(async ({ page, world }) => {
   const release = await holdVoid(page), drawer = page.locator('.fee-drawer');
   await other(page, 'trip:11').click();

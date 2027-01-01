@@ -3764,7 +3764,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         if (lost) { sent.run = lane; onNotice(lost); } else pending = null;
         return { ...reply, lost, sent };
       },
-      saved(patch, from, version) { lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
+      saved(patch, from, version) { if (from !== null && lane.to !== from) lane.since = from; lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
       read: () => reloadAfterSave({ gentle: true }).then(ok => { if (!ok) backToConfirmed(); return ok; }),
       data: () => confirmed, say: onNotice, note: (refused, moved) => { refusals += Number(refused); strays += Number(moved); },
     };
@@ -3788,10 +3788,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Sau mỗi lần sổ có thể đã đọc lại, từng ô chờ tự nói nó còn gửi được không, chỉ từ điều nó nhớ lúc gõ: bản sổ lúc đó (seen) và lệnh nó
     // đứng sau (behind). Nơi gọi nào cũng dùng chung, không phải báo gì thêm. Còn gửi được khi:
     //   sổ đang giữ đúng là phiên bản lúc gõ; hoặc dòng của ô còn y như lúc gõ; hoặc sổ chỉ đổi vì chính lệnh nó đứng sau: lệnh đó đã lưu và sổ
-    //   đang giữ đúng là bản `to` lệnh đó để lại. Lệnh chỉ lưu được trên đúng bản sổ lúc nó đi, và không lệnh nào đi lúc còn ô chờ (notReady),
-    //   nên ô đứng sau nó không thể gõ trên bản cũ hơn. Giá thì lấy số đi kèm từ sổ đang giữ (carriedBy).
+    //   đang giữ đúng là bản `to` lệnh đó để lại. Lượt ô ghi nhiều lệnh, giữa chừng có thể đọc lại sổ mang việc người khác (ô bị từ chối, dòng
+    //   sổ gốc): `since` là bản đầu của chuỗi chỉ toàn lượt ghi của mình, ô gõ trước bản đó chưa thấy việc kia. Giá lấy số đi kèm (carriedBy).
     const unchanged = ({ intent, seen, behind }) => {
-      if (seen.version === confirmed.version || behind?.to === confirmed.version) return true;
+      if (seen.version === confirmed.version || behind?.to === confirmed.version && !(seen.version < behind.since)) return true;
       const text = rowText(seen, intent);
       return text !== null && text === rowText(confirmed, intent);
     };
@@ -5159,12 +5159,6 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
-    // Sửa hay xóa một khoản đi như gõ ở một ô: chọn ô, gõ cả chữ, Enter, rồi rời. Khung đã hỏi Thành tiền trước đó nên không hỏi lại.
-    const oKhac = (o, chu, note) => giao(on => {
-      on.click(o); on.input(chu, { note }); on.enter();
-      if (core.s.outbox.some(item => item.state === 'ask' && item.addr.row === o.row && item.addr.col === o.col)) { on.click(o); on.answer(true); }
-      on.leave();
-    });
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
       chup(row) {
@@ -5178,8 +5172,9 @@ const SoKhachV7LoiGui = (() => {
       },
       // Lõi chỉ biết khoản khi bản sổ đưa vào nó có ô `line:`; không có thì khung đi đường cũ.
       coKhoan: (row, lineId) => core.s.so.cells.has(`${row}|line:${lineId}`),
-      suaKhoan: (row, lineId, value, note) => oKhac(oKhoan(row, lineId), value, note),
-      xoaKhoan: (row, lineId) => oKhac(oKhoan(row, lineId), ''),
+      // Sửa hay xóa một khoản không chọn ô nào: con trỏ, số đang gõ và số ở khay của người dùng ở nguyên (on.line).
+      suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),
+      xoaKhoan: (row, lineId) => giao(on => on.line(oKhoan(row, lineId), null)),
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';
@@ -10014,6 +10009,15 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Khoản mới đã Enter, chưa vào sổ: chỉ xem. Khung nhiều chuyến không có bảng khoản nên khoản đã lưu xong cũng ở lại đó, bỏ dấu.
   const sentRow = (job, saved = false) => `<tr${saved ? '' : ' class="fee-sent"'}><td class="fee-text">${escape(job.name || ctx.feeTypeName(job.typeId))}</td><td class="num">${ctx.model.formatVnd(job.amount)}</td>
     <td class="fee-text">${escape(job.note)}${unsureTag(job)}</td><td>${saved ? '' : mark(job)}</td></tr>`;
+  // Khung đứng yên vì chuyến đã rời sổ (fee-ui) không vẽ lại được, nên sửa tại chỗ: câu `why`, và việc đã có kết quả thì hết "đang lưu".
+  // Khoản không lưu được nêu ở câu góc, vì isOpen() coi khung này như đã đóng.
+  function frozen(where, why) {
+    const said = [...boxEl.querySelectorAll('.fee-error[role="alert"]')].at(-1);
+    if (said) said.textContent = why;
+    boxEl.querySelectorAll('.fee-sent').forEach(row => row.remove());
+    boxEl.querySelector('.fee-lines tbody')?.insertAdjacentHTML('beforeend', adding(where).map(job => sentRow(job)).join(''));
+    boxEl.querySelectorAll('tr[data-khoan] :is(.fee-wait,.fee-retry)').forEach(mark => { if (!onLine(mark.closest('tr').dataset.khoan).length) mark.remove(); });
+  }
   // Câu báo của khung `where`: việc không lưu được, và việc chưa rõ của khung khác (việc của khung này là một dòng trong bảng).
   const refusal = (job, at, text, buttons) => `<div class="fee-refused"><p class="fee-error" role="alert">Chưa lưu ${escape(job.what)}${escape(text)}</p>${buttons
     ?? `<button type="button" class="fee-dismiss" data-at="${at}" aria-label="Bỏ câu báo ${escape(job.what)}" title="Bỏ câu báo">${CongNoMenu.icon('remove')}</button>`}</div>`;
@@ -10043,7 +10047,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   });
 
   return {
-    redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
+    redraw, frozen, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
     add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
     cho, gan, settle, expect, inOldQueue, writeMine, refusedAt: at => refused[at],
     refused: where => refused.filter(job => job.where === where),
@@ -10535,8 +10539,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
       // Dòng đã rời sổ mà còn chữ chưa gửi: khung đứng yên cùng chữ đó, chỉ nói vì sao (giao thức mục 9, chỗ giao nhau 6).
       if (!fresh && fields().some(box.unsaved)) {
         drawerError = goneText;
-        const said = [...drawerEl.querySelectorAll('.fee-error[role="alert"]')].at(-1);
-        if (said) said.textContent = goneText;
+        box.frozen(drawer.target, goneText);
         return;
       }
       drawer = null;
@@ -10635,7 +10638,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     if (off) return { error: shiftedText(off) };
     return box.send(job, ctx.submit, command.action, command.fields);
   }
-  const isOpen = job => Boolean(drawer) && where() === job.where;
+  const isOpen = job => Boolean(drawer) && where() === job.where && (drawer.batch || Boolean(findTarget(drawer.target)));   // khung đứng yên vì mất chuyến: như đã đóng
   // Biết kết quả: chỉ đổi dòng và câu báo. Ô nhập chỉ nhận lại khoản không lưu được khi còn nguyên; đụng số người khác (clash) thì số ở lại câu có hai nút.
   function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
