@@ -181,7 +181,7 @@ const SoKhachV7LoiNhap = (() => {
       if (ve?.cho || cho.some(mat) || (cho.length > 1 && s.moc.join() !== s.order.join())) { if (ve) { s.cot = ve.cot; s.active = null; } dung(given); return; }
       const [{ month, row, col }] = cho;
       if (cho.length > 1) { toiDung(given, { col: 'price', end: false }); return; }
-      if (row === null) { toiDung(given, { col, end: Boolean(cho[0].end) }, month === s.thangXem ? undefined : month); return; }
+      if (row === null) { toiDung(given, { col, end: Boolean(s.het?.end) }, month === s.thangXem ? undefined : month); return; }
       const tren = s.moc[s.moc.indexOf(row) - 1];
       s.active = { row, col };
       s.tuMay = tren !== undefined;
