@@ -1,7 +1,7 @@
 """Khung ô Khác trên trang, API và PostgreSQL thật: đồng nghiệp đổi khoản trong lúc số còn nằm ở ô nhập, chưa Enter (NHAP-LIEU-01 chặng 4,
-specs/so-khach-loi-nhap.md mục 4 điểm 12 và mục 10). Dùng lại bộ dựng của test_pg_v7_nhap_lieu.py, cùng tham số --loi, --ca, --vai.
+specs/so-khach-loi-nhap.md mục 4 điểm 12 và mục 10). Dùng lại bộ dựng của test_pg_v7_nhap_lieu.py, cùng tham số --ca, --vai.
 
-    python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py --loi
+    python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py
 """
 
 from __future__ import annotations
@@ -218,13 +218,8 @@ def khac_hai_khoan_cung_dung(ca) -> list[str]:
     return ca.sai
 
 
-# Hai đường đều phải đạt.
-CA = {"sua-khoan-ve-truoc-enter": sua_khoan_ve_truoc_enter, "khac-go-khi-dang-luu": khac_go_khi_khoan_truoc_dang_luu}
-# Chỉ lõi mới có hai nút trong khung. Khi tắt, khac-ve-truoc-enter-giu vẫn ra hai khoản (chạy riêng bằng --ca): hành vi của trang đang chạy,
-# chưa ai chốt đổi.
-CA_LOI_MOI = {f"{ten}-{kieu}": partial(ham, nut=nut) for ten, ham in (("khac-cung-loai", khac_cung_loai), ("khac-ve-truoc-enter", khac_ve_truoc_enter))
-              for kieu, nut in (("giu", GIU), ("ghi", GHI))} | {"khac-hai-khoan-cung-dung": khac_hai_khoan_cung_dung}
+CA = {"sua-khoan-ve-truoc-enter": sua_khoan_ve_truoc_enter, "khac-go-khi-dang-luu": khac_go_khi_khoan_truoc_dang_luu, "khac-hai-khoan-cung-dung": khac_hai_khoan_cung_dung}
+CA |= {f"{ten}-{kieu}": partial(ham, nut=nut) for ten, ham in (("khac-cung-loai", khac_cung_loai), ("khac-ve-truoc-enter", khac_ve_truoc_enter)) for kieu, nut in (("giu", GIU), ("ghi", GHI))}
 
 if __name__ == "__main__":
-    trang.CA, trang.CA_CHANG_4, trang.CA_LOI_MOI, trang.CA_CHANG_4_LOI_MOI = CA, {}, CA_LOI_MOI, {}
-    sys.exit(trang.main())
+    sys.exit(trang.main(CA))

@@ -1,13 +1,8 @@
 {
  "the": "v415",
  "ten": "Giá dán gửi sau đè lên giá vừa gõ sửa ở cùng ô",
- "mong": [
-  {
-   "loai": "SO-CU-DE-MOI",
-   "o": "12:gia",
-   "so": "41040000"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

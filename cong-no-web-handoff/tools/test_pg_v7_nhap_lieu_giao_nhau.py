@@ -227,12 +227,7 @@ def _ba_mang(ten: str, ca) -> dict:
     return {ten: ca, f"{ten}-cham": partial(ca, kieu="cham"), f"{ten}-mat": partial(ca, kieu="mat")}
 
 
-TAT_CA = {**_ba_mang("dan-de", dan_de), "dan-chua-ro": dan_chua_ro, **_ba_mang("xoa-phi", xoa_phi), "xoa-dong-nghiep": xoa_dong_nghiep,
-          **_ba_mang("gia-roi-ngay", gia_roi_ngay), **_ba_mang("hoan-tac", hoan_tac), "hoan-tac-dong-nghiep": hoan_tac_dong_nghiep,
-          "hoan-tac-hai-lan": hoan_tac_hai_lan, "hoan-tac-hai-lan-cham": partial(hoan_tac_hai_lan, kieu="cham"),
-          "hoan-tac-o-khac": hoan_tac_o_khac, **_ba_mang("khac-hai-khoan", khac_hai_khoan), "khac-chuyen-bi-xoa": khac_chuyen_bi_xoa}
-# Chỉ lõi mới phải đạt. Trang đang chạy trả bốn việc đầu lại cho người dùng làm lại hoặc để màn cũ tới khi tải lại; riêng hoan-tac-dong-nghiep
-# là lỗi thật của nó (thấy 1/1/2027): sổ vừa đọc lại nên bản sổ khớp, và Hoàn tác đè ngày đồng nghiệp vừa sửa.
-CHI_LOI_MOI = ("dan-chua-ro", "gia-roi-ngay-mat", "khac-hai-khoan-mat", "khac-chuyen-bi-xoa", "hoan-tac-dong-nghiep")
-CA_CHANG_4 = {ten: ca for ten, ca in TAT_CA.items() if ten not in CHI_LOI_MOI}
-CA_CHANG_4_LOI_MOI = {ten: TAT_CA[ten] for ten in CHI_LOI_MOI}
+CA_GIAO_NHAU = {**_ba_mang("dan-de", dan_de), "dan-chua-ro": dan_chua_ro, **_ba_mang("xoa-phi", xoa_phi), "xoa-dong-nghiep": xoa_dong_nghiep,
+                **_ba_mang("gia-roi-ngay", gia_roi_ngay), **_ba_mang("hoan-tac", hoan_tac), "hoan-tac-dong-nghiep": hoan_tac_dong_nghiep,
+                "hoan-tac-hai-lan": hoan_tac_hai_lan, "hoan-tac-hai-lan-cham": partial(hoan_tac_hai_lan, kieu="cham"),
+                "hoan-tac-o-khac": hoan_tac_o_khac, **_ba_mang("khac-hai-khoan", khac_hai_khoan), "khac-chuyen-bi-xoa": khac_chuyen_bi_xoa}

@@ -111,8 +111,8 @@ Vi phạm được xét trước: bộ kiểm hỏng sau khi đã thấy một v
 
 **Baseline.** `mong` là đúng các lỗi ca đó phải ra hôm nay. Thừa một lỗi là đỏ; thiếu một lỗi cũng đỏ, để người sửa phải ghi nhận bằng cách đặt `mong` về `[]`. Từ đó ca ấy canh lỗi không quay lại. Trong `seed-co-dinh.json`, `the` chỉ là thẻ nên đọc trước, không phép so nào dùng.
 
-**Đường nhập mới** (`WEBDEBIT_NHAP_LOI=1`): mọi ca phải sạch. Chỗ còn được ra lỗi ghi ở `scripts/kiem-nhap-lieu/duong-moi.json`, mỗi mục trỏ tới một câu còn chờ chủ chọn; danh sách này chỉ được bớt, `test-nhap-lieu-kiem.js` canh. Gỡ đường cũ
-(chặng 6) thì bỏ `mong` của đường cũ, giữ danh sách này cho tới khi rỗng.
+**Lỗi còn được phép ra.** Trang chỉ còn một đường nhập (chặng 6) và mọi ca phải sạch, trừ chín mục thuộc ba câu còn chờ chủ chọn (v417, v418, v425). Danh sách đó nằm ở `test-nhap-lieu-kiem.js`, chỉ được bớt:
+chủ chọn xong thì sửa mã rồi để `mong` về `[]`. Lỗi mới thì sửa mã, không khai thêm.
 
 ## 5. Chạy
 

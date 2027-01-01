@@ -496,7 +496,7 @@ test("baseline: mỗi ca khai đủ, không ca nào mang theo cách nhận lỗi
 // PR chạy đúng một bộ đã biết; seed mới chỉ ở lượt đêm và chạy tay. Lẫn hai thứ thì PR đỏ vì lỗi có sẵn của web, không phải vì chính nó.
 test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại, ô, số", () => {
   const hat = SEED_CO_DINH.map((x) => x.hat);
-  assert.ok(hat.length >= 10);
+  assert.ok(hat.length + HAT_XANH.length >= 25, "lỗi hết thì seed sang HAT_XANH, không bỏ");
   assert.equal(new Set([...hat, ...HAT_XANH]).size, hat.length + HAT_XANH.length, "seed không lặp");
   const the = new Set(docCa().map((c) => c.the));
   for (const { hat: h, mong } of SEED_CO_DINH) {
@@ -506,17 +506,14 @@ test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại,
   }
 });
 
-// Đường nhập mới phải hết mọi lỗi đã khai. Chỗ còn lại chỉ được là các câu chờ chủ chọn, và danh sách chỉ được bớt: chín mục, không mục nào tự thêm.
-test("đường nhập mới: danh sách lỗi còn được ra chỉ gồm câu chờ chủ và chỉ được ngắn đi", () => {
-  const { cho, ca, seed, hutGoc, seedThem } = JSON.parse(fs.readFileSync(path.join(BO, "duong-moi.json"), "utf8")), muc = [...Object.entries(ca), ...Object.entries(seed)];
-  const DA_CO = ["v417.json", "v425.json", "v445-hoan-tac.json#goc", "4001", "4057", "4063", "4070", "4104", "4109"], file = new Set(docCa().map((c) => c.file));
-  assert.deepEqual(muc.map(([ten]) => ten).filter((ten) => !DA_CO.includes(ten)), [], "lỗi mới của đường mới thì sửa mã, không khai thêm ở đây");
-  assert.deepEqual([...new Set(muc.map(([, m]) => m.cho))].sort(), Object.keys(cho).sort(), "mỗi mục trỏ tới đúng một câu còn mở, câu đã chọn xong thì bỏ");
-  for (const [ten, m] of muc) assert.ok(m.mong.length && m.mong.every((x) => x.loai && x.o && x.so), ten);
-  for (const ten of [...Object.keys(ca), ...Object.keys(hutGoc)]) assert.ok(file.has(ten.split("#")[0]), ten);
-  assert.deepEqual(seedThem, [4003]);
+// Mọi lỗi đã khai phải hết. Chỗ còn lại chỉ được là các câu chờ chủ chọn (docs/decisions/nhap-lieu-01.md), và danh sách chỉ được bớt: lỗi mới thì sửa mã.
+test("lỗi còn được phép ra chỉ gồm câu chờ chủ và chỉ được ngắn đi", () => {
+  const CHO = { v417: "chuyến mới đã hiện trên bảng", v418: "gõ theo hàng ở", v425: "v425" };
+  const con = [...docCa().flatMap((c) => [[c.file, c.the, c.mong], [`${c.file}#goc`, c.theGoc, c.mongGoc ?? []]]), ...SEED_CO_DINH.map((x) => [String(x.hat), x.mong[0].the, x.mong])].filter(([, , mong]) => mong.length);
+  const DA_CO = ["v417.json", "v425.json", "v445-hoan-tac.json#goc", "4001", "4057", "4063", "4070", "4104", "4109"];
+  assert.deepEqual(con.map(([ten]) => ten).filter((ten) => !DA_CO.includes(ten)), []);
   const moCua = fs.readFileSync(path.join(__dirname, "../../docs/decisions/nhap-lieu-01.md"), "utf8").match(/CÒN MỞ, chưa ai chọn[\s\S]*?\n- /)?.[0] ?? "";
-  for (const [ten, chu] of [["mui-ten", "v425"], ["hang-cot-rieng", "v418"], ["chuyen-da-hien", "chuyến mới đã hiện trên bảng"]]) if (ten in cho) assert.ok(moCua.includes(chu), `${ten}: chủ đã chọn thì bỏ khỏi duong-moi.json`);
+  for (const [ten, the] of con) assert.ok(the in CHO && moCua.includes(CHO[the]), `${ten}: chủ đã chọn thì sửa mã rồi để mong về []`);
 });
 
 test("workflow: PR không tìm bằng seed mới; lượt đêm và chạy tay có lượt sạch và lượt đầy đủ, mỗi lượt một job, đỏ là đỏ", () => {

@@ -1,4 +1,4 @@
-"""Số chưa vào sổ thì người dùng phải còn thấy, và lời trên màn phải đúng (NHAP-LIEU-01 (11), (12)). Chạy qua test_pg_v7_nhap_lieu.py --loi:
+"""Số chưa vào sổ thì người dùng phải còn thấy, và lời trên màn phải đúng (NHAP-LIEU-01 (11), (12)). Chạy qua test_pg_v7_nhap_lieu.py:
 trang, API và PostgreSQL thật. Các ca này từ hai lượt review độc lập 1/1/2027 (bản 2bccc1d và 36b034e), mỗi ca đỏ ở bản đó. Mỗi ca ghi "Đỏ khi": lỗi mà ca đó bắt."""
 
 from __future__ import annotations

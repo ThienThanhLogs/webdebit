@@ -80,11 +80,11 @@ function dan(chu) {
 }
 
 const LENH = {
-  /** Mở sổ ở một tháng; `loi` bật đường nhập liệu mới. */
-  async mo({ may: ten, goc, so, thang, loi = false }) {
+  /** Mở sổ ở một tháng. */
+  async mo({ may: ten, goc, so, thang }) {
     const m = may.get(ten) ?? await moMay(ten, goc);
     m.goc = goc;
-    await m.page.goto(`${goc}/${TRANG}?customer=${so}&month=${thang}${loi ? '&nhap-loi=1' : ''}`, { waitUntil: 'load', timeout: 60_000 });
+    await m.page.goto(`${goc}/${TRANG}?customer=${so}&month=${thang}`, { waitUntil: 'load', timeout: 60_000 });
     await m.page.waitForFunction(() => document.querySelector('.book-head') && document.querySelector('tr[data-row]'), null, { timeout: 60_000 });
     await yen(m.page);
     return {};

@@ -8,13 +8,8 @@
   "hat": 5034,
   "chuoiDayDu": "v445-hoan-tac-hai-lan.json"
  },
- "mong": [
-  {
-   "loai": "SO-CU-BAO-MAT",
-   "o": "16:ngay",
-   "so": "2026-09-20"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": 5034,

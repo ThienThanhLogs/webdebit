@@ -314,32 +314,25 @@ jobs:
             echo "::warning::playwright install-deps lượt $i lỗi hoặc quá 4 phút"
           done
           exit 1
-      - name: Trang đang chạy trên web
+      - name: Nhập liệu suốt đường, mọi ca
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --anh anh-nhap-lieu
-      # Mọi ca, trừ các ca ở CON_DO trong file harness (phần chưa qua lõi); tên chúng được in ra ở đầu lượt.
-      - name: Đường nhập liệu mới (?nhap-loi=1)
-        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi --bo-con-do --anh anh-nhap-lieu-loi
-      # Chuỗi gõ ngẫu nhiên trên trang, qua lõi, máy chủ giả. Các nhóm bị tắt: thao tác chưa qua lõi, hay quy tắc còn chờ chủ nghiệp vụ.
-      - name: Gõ ngẫu nhiên qua đường nhập liệu mới
-        env:
-          WEBDEBIT_NHAP_LOI: "1"
+      # Chuỗi gõ ngẫu nhiên trên trang, máy chủ giả. Các nhóm bị tắt có quy tắc còn chờ chủ nghiệp vụ.
+      - name: Gõ ngẫu nhiên
         run: node scripts/kiem-nhap-lieu/chay.js --tat hang,mui-ten,dan,doi-ngay,hoan-tac,chen --chuoi 60 --hat 70
       - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
       - name: Bốn cửa của lệnh không qua lõi
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_cua.py
       - name: Khung ô Khác, hai người cùng lúc
-        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py --loi
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py
       - name: Khung ô Khác trên trang thật, người khác ghi trước
-        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py --loi
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: anh-nhap-lieu
-          path: |
-            anh-nhap-lieu
-            anh-nhap-lieu-loi
+          path: anh-nhap-lieu
           if-no-files-found: ignore
           retention-days: 7
 

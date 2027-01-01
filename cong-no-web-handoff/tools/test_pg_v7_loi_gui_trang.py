@@ -5,7 +5,7 @@ Hai việc đầu đi hàng việc của khung, không mang số đã thấy: m�
 máy chủ so đúng khoản đó. Cả ba: số người khác còn nguyên, màn nói số của mình chưa lưu. Chạy bằng main() của test_pg_v7_nhap_lieu.py
 (cùng sổ giả, cùng phép so DB, Lịch sử và màn), dữ liệu bịa.
 
-    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py --loi
+    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_trang.py
 """
 from __future__ import annotations
 
@@ -98,9 +98,7 @@ def sua_so_bi_tu_choi(ca: Ca) -> list[str]:
     ca.go([{"phim": "Enter"}, {"cho": 1500}])
     ca.tay("yen")
     ca.sai += ca.so.sai_db() + _co(ca, "chưa lưu Bảo hiểm 70.000") + _bi_tu_choi(ca, "/api/v7/trips/fees/replace")
-    if not ca.loi:
-        return _doi_chieu_sau_tai_lai(ca)
-    ca.sai += _co(ca, "60.000")   # đường nhập mới đọc lại sổ sau lời từ chối: khung hiện ngay số người khác
+    ca.sai += _co(ca, "60.000")   # trang đọc lại sổ sau lời từ chối: khung hiện ngay số người khác
     ca.go([{"bam": f"{KHUNG} .fee-close"}])
     return ca.xong()
 
@@ -117,7 +115,7 @@ def xoa_roi_them(ca: Ca) -> list[str]:
     ca.so.dat(hang, loai, None)
     ca.so.dat(hang, loai, 300_000)
     gui = [(x["duong"].rsplit("/v7/", 1)[-1], x["ma"]) for x in ca.gui()]
-    dung = [("trips/fees/void" if ca.loi else "trips/fees/void-many", 200), ("trips/fees/add", 200)]
+    dung = [("trips/fees/void", 200), ("trips/fees/add", 200)]
     sai = ([] if gui == dung else [f"lệnh đã gửi: {gui}"])
     ca.go([{"bam": f"{KHUNG} .fee-close"}])
     return sai + ca.xong()
@@ -166,16 +164,8 @@ def _go_theo_hang(ca: Ca) -> list[str]:
             + ([] if gui == dung else [f"lệnh đã gửi: {gui}"]))
 
 
-CA = {"khung-nhieu-chuyen": khung_nhieu_chuyen, "doi-loai": doi_loai, "sua-so-bi-tu-choi": sua_so_bi_tu_choi}
-GO_HANG = {"go-theo-hang": go_theo_hang, "xoa-roi-them": xoa_roi_them}   # cả hai đường
-
-
-def main() -> int:
-    trang.CA, trang.CA_CHANG_4, trang.CA_CHANG_4_LOI_MOI, trang.CON_DO = {}, {}, {}, ()
-    trang.CA = dict(GO_HANG)
-    trang.CA_LOI_MOI = CA | GO_HANG
-    return trang.main()
+CA = {"khung-nhieu-chuyen": khung_nhieu_chuyen, "doi-loai": doi_loai, "sua-so-bi-tu-choi": sua_so_bi_tu_choi, "go-theo-hang": go_theo_hang, "xoa-roi-them": xoa_roi_them}
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(trang.main(CA))

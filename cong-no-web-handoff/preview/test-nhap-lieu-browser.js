@@ -20,7 +20,6 @@ const { choi } = require(path.join(BO, "nguoi-go.js"));
 const { sinh, ke, mauSo, NGOAI_SACH, KEM_SACH } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH, HAT_SACH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 
-const nhapLoi = process.env.WEBDEBIT_NHAP_LOI === "1";   // đường nhập mới: lỗi nào còn được phép ra thì ở duong-moi.json
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
 
 for (const ca of docCa()) {
@@ -180,31 +179,24 @@ test("nhập liệu: bấm hụt giữa lúc gõ dở thì số sau thay số tr
   assert.deepEqual(lenh.filter((x) => x.duong === "trips/price").map((x) => x.than.unit_price_vnd), ["41070000"]);
 });
 
-// Gõ đè chỉ tha cho số còn nằm trong ô đang mở. Ở đây trang kéo con trỏ đi (v405) nên số gõ ở chuyến 14 đã rơi mất trước khi người gõ bấm lại ô đó:
-// gõ số khác rồi Esc không được xóa dấu vết của số đã mất.
-test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ lại ở đúng ô đó rồi Esc", async () => {
+// Đổi ngày ở chuyến 12 xong muộn, lúc đã gõ tới chuyến 14 (v405): trang không kéo con trỏ đi nên không số nào rơi. Số đã rơi mà sau đó gõ lại rồi Esc
+// vẫn là mất: phần đó thử ở test-nhap-lieu-kiem.js.
+test("nhập liệu: đổi ngày xong muộn thì số đang gõ ở chuyến khác không rơi", async () => {
   const buoc = [{ lam: "doi-ngay", dong: 12, ngay: "2026-08-20", tra: "chuyen" },
     { lam: "luot", tu: "13:gia", viec: [{ so: "41010000", o: "13:gia", phim: "Enter" }, { lam: "mang", viec: "het", thu: 0 }, { so: "41020000", o: "14:gia", phim: null }] },
     { lam: "luot", tu: "14:gia", viec: [{ so: "41080000", o: "14:gia", phim: null }] }, { lam: "esc" }];
   const { loi, hut, hong } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc });
-  assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, nhapLoi ? [] : [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);   // đường nhập mới không kéo con trỏ đi nên không số nào rơi
+  assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, []]);
 });
 
-// v445 đã sửa ở chặng 1: Hoàn tác bị bỏ thì màn nêu đúng ngày chưa lưu, dù sổ đổi vì người khác sửa hay vì chuyến mới.
-// v449 thì còn: máy chủ từ chối sau khi đã gửi, câu báo có hiện rồi mất. Không được lẫn hai chuyện.
-test("nhập liệu: Hoàn tác bị bỏ thì màn nêu tên ngày chưa lưu, dù sổ đổi vì người khác sửa hay vì chuyến mới", { timeout: 60_000 }, async () => {
+// Hoàn tác mang ngày đã thấy nên sổ đổi ở ô khác vẫn đưa về được (v445), dù sổ đổi vì người khác sửa hay vì chuyến mới. Người khác đổi đúng ngày đó thì
+// ở v449-hoan-tac-nguoi-khac.json.
+test("nhập liệu: Hoàn tác ngày vẫn đưa về được khi sổ vừa đổi ở ô khác", { timeout: 60_000 }, async () => {
   const goc = docCa().find((c) => c.file === "v445-hoan-tac.json").chuoi, laNguoiKhac = (x) => x.lam === "nguoi-khac";
   const doi = goc.buoc.flatMap((b) => (b.viec?.some?.(laNguoiKhac) ? [{ ...b, viec: b.viec.filter((x) => !laNguoiKhac(x)) }, { ma: 100, lam: "chen", truoc: 15 }] : [b]));
   const chay = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return kq; };
   for (const chuoi of [goc, { ...goc, buoc: doi }]) {
     const kq = await chay(chuoi);
-    // Đường nhập mới: Hoàn tác mang ngày đã thấy nên sổ đổi ở ô khác vẫn đưa về được, không bị bỏ.
-    if (nhapLoi) {
-      assert.deepEqual([kq.loi, kq.lenh.filter((x) => x.than.field === "event_date").map((x) => [x.than.value, x.status])], [[], [["2026-08-20", 200], ["2026-09-20", 200]]]);
-      continue;
-    }
-    assert.ok(kq.vet.some((d) => /^màn nói: .*Chưa lưu.*ô ngày của chuyến \S+ \(20\/09\/2026\)/s.test(d)), "màn phải nêu ngày mà nút Hoàn tác định đưa về");
-    assert.deepEqual(kq.loi, []);
+    assert.deepEqual([kq.loi, kq.lenh.filter((x) => x.than.field === "event_date").map((x) => [x.than.value, x.status])], [[], [["2026-08-20", 200], ["2026-09-20", 200]]]);
   }
-  assert.deepEqual((await chay(docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi)).loi.map((x) => x.loai), nhapLoi ? [] : ["SO-CU-BAO-MAT"], "đối chứng: câu báo có hiện rồi mất");
 });

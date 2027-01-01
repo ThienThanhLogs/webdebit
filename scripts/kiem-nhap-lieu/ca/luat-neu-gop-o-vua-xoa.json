@@ -1,13 +1,8 @@
 {
  "the": "luat-neu-gop",
  "ten": "Câu báo nêu ba ô, một ô là phụ phí vừa xóa trắng nên không có số để kèm, rồi đếm phần còn lại: đúng luật, không phải nêu thiếu",
- "mong": [
-  {
-   "loai": "NEU-GOP",
-   "o": "14:gia",
-   "so": "41090000"
-  }
- ],
+ "daSua": "2/1/2027, NHAP-LIEU-01 chặng 6 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": 3008,

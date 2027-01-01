@@ -6,8 +6,7 @@ Test trình duyệt khác của repo chạy với máy chủ giả, nên không 
 ô và Thành tiền trong các bảng (không qua API), nợ cuối tháng, Lịch sử (mỗi số đúng một sự kiện, đúng người, trước → sau), và màn
 hình lúc vừa yên cũng như sau khi tải lại. Dữ liệu bịa. Cần Docker, Node và Chromium của Playwright:
 
-    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py                # đường đang chạy trên web
-    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi          # lõi mới (?nhap-loi=1)
+    uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py                # mọi ca
     … --ca go-gia,mat-tra-loi        chỉ các ca này
     … --report <file>.json --anh <thư mục>   báo cáo, ảnh màn của ca đỏ
 """
@@ -43,8 +42,7 @@ from pg_v7_harness import (  # noqa: E402
 )
 from test_pg_v7_nhap_lieu_canh_bao import CA_CANH_BAO, dang_go, thay  # noqa: E402
 from test_pg_v7_nhap_lieu_giao_nhau import (  # noqa: E402
-    CA_CHANG_4,
-    CA_CHANG_4_LOI_MOI,
+    CA_GIAO_NHAU,
     go_cot,
     o_gia,
     o_phi,
@@ -315,8 +313,8 @@ def may_chu(pg: Pg, vai: str):
 class Ca:
     """Những gì một ca cần: sổ mới, máy A (và B khi ca mở), và phép so cuối ca."""
 
-    def __init__(self, pg: Pg, tay: Tay, goc: dict[str, str], loi: bool):
-        self.pg, self.tay, self.goc, self.loi = pg, tay, goc, loi
+    def __init__(self, pg: Pg, tay: Tay, goc: dict[str, str]):
+        self.pg, self.tay, self.goc = pg, tay, goc
         self.so: So = So(pg)
         self.lenh: dict[str, list[dict]] = {"A": [], "B": []}
         self.sai: list[str] = []   # thấy sai giữa ca: giữ lại kể cả khi bước sau không làm tiếp được
@@ -325,7 +323,7 @@ class Ca:
         self.mo("A")
 
     def mo(self, may: str, thang: str = THANG[:7]) -> None:
-        self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=thang, loi=self.loi)
+        self.tay("mo", may, goc=self.goc[may], so=self.so.id, thang=thang)
         if may not in self.da_mo:   # máy dùng lại từ ca trước: lệnh ca đó gửi muộn không được đếm vào ca này
             self.da_mo.add(may)
             self.tay("lenh", may)
@@ -344,7 +342,7 @@ class Ca:
         for may in sorted(self.da_mo):
             self.gui(may)
         return [f"lệnh {x['duong']} không có số đã thấy (saw)" for may in self.lenh.values() for x in may
-                if "saw" not in x["than"] and x["duong"] not in self.ca_so] if self.loi else []
+                if "saw" not in x["than"] and x["duong"] not in self.ca_so]
 
     def xong(self, *mays: str) -> list[str]:
         """Máy đã yên: so màn, DB, Lịch sử; tải lại rồi so cả ba lần nữa (mở lại trang không được ghi thêm gì)."""
@@ -610,37 +608,26 @@ def doc_chua_ve(ca: Ca) -> list[str]:
 
 
 CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoai": bam_ra_ngoai, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
-      "dong-goc-nhanh": dong_goc_nhanh}
-CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen,
-              "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO}
-# Ca biết là còn đỏ với --loi vì phần đó chưa qua lõi hay đang sửa. CI chạy mọi ca trừ danh sách này, nên ca mới luôn được chạy mà không ai phải nhớ
-# thêm tên. Chỉ được bớt; chặng 6 xong khi danh sách rỗng và cờ --bo-con-do bị xóa.
-CON_DO: tuple[str, ...] = ()
+      "dong-goc-nhanh": dong_goc_nhanh, "dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang,
+      "mat-quyen": mat_quyen, "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO, **CA_GIAO_NHAU}
 
 
-def main() -> int:
+def main(ca_cua_file: dict = CA) -> int:
+    """`ca_cua_file`: file khác mượn máy chủ và bộ gõ này với bộ ca riêng."""
     for stream in (sys.stdout, sys.stderr):  # Windows chuyển hướng ra file thì mặc định cp1252
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure:
             reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--loi", action="store_true", help="bật đường nhập liệu mới (?nhap-loi=1)")
     ap.add_argument("--ca", help="chỉ các ca này, cách nhau bằng dấu phẩy")
-    ap.add_argument("--bo-con-do", action="store_true", help="với --loi: bỏ các ca ở CON_DO và in tên chúng ra")
     ap.add_argument("--vai", default="v7_app", help="role của API; chỉ đổi khi thử trên PostgreSQL 17, bản này từ chối trigger hoãn của v7_app")
     ap.add_argument("--report", type=Path, help="ghi báo cáo JSON")
     ap.add_argument("--anh", type=Path, help="thư mục lưu ảnh màn của ca đỏ")
     args = ap.parse_args()
-    hien_tai = CA | CA_CHANG_4
-    moi = hien_tai | CA_LOI_MOI | CA_CHANG_4_LOI_MOI
-    chon = args.ca.split(",") if args.ca else list(moi if args.loi else hien_tai)
-    if la := [ten for ten in (*chon, *(CON_DO if args.bo_con_do else ())) if ten not in moi]:   # file khác mượn main() với bộ ca riêng thì không có các tên này
-        ap.error(f"không có ca {la}; các ca: {', '.join(moi)}")
-    bo = [ten for ten in chon if args.loi and args.bo_con_do and ten in CON_DO]
-    chon = [ten for ten in chon if ten not in bo]
-    if bo:
-        print(f"KHÔNG KIỂM {len(bo)} ca biết là còn đỏ: {', '.join(bo)}", file=sys.stderr, flush=True)
-    report: dict = {"image": IMAGE, "duong": "lõi mới" if args.loi else "đường đang chạy", "vai": args.vai, "khong_kiem": bo, "ca": {}, "result": "fail", "cleanup": "not_started"}
+    chon = args.ca.split(",") if args.ca else list(ca_cua_file)
+    if la := [ten for ten in chon if ten not in ca_cua_file]:
+        ap.error(f"không có ca {la}; các ca: {', '.join(ca_cua_file)}")
+    report: dict = {"image": IMAGE, "vai": args.vai, "ca": {}, "result": "fail", "cleanup": "not_started"}
     started = time.monotonic()
     try:
         with disposable_database(report) as pg, may_chu(pg, args.vai) as goc:
@@ -648,9 +635,9 @@ def main() -> int:
             try:
                 for ten in chon:
                     luc = time.monotonic()
-                    ca = Ca(pg, tay, goc, args.loi)
+                    ca = Ca(pg, tay, goc)
                     try:
-                        sai = moi[ten](ca) + ca.con_lai()
+                        sai = ca_cua_file[ten](ca) + ca.con_lai()
                     except (HarnessError, KeyError, IndexError) as exc:   # trang không làm như ca mong đợi: ca này đỏ, ca sau vẫn chạy
                         sai = [f"{type(exc).__name__}: {str(exc)[-1500:]}"]
                     sai = ca.sai + sai
