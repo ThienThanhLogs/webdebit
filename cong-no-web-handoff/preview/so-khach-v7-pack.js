@@ -3902,7 +3902,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DsKhach;
     // xong (inflight, running) mới chạy, lúc đó chưa có queueRun.
     const saving = () => queueActive() || laneActive() || (!!queue && !pending && !series && !running);
     async function queueDone() {
-      while (saving()) await (queueRun ?? inflight ?? running ?? new Promise(done => { setTimeout(done, 50); }));
+      // lane.done: lượt ô của lõi xong là chạy tiếp ngay. Dò theo nhịp thì phiếu bấm Lưu sau (dò nhịp ngắn hơn) chen lên trước ảnh dán trước nó.
+      while (saving()) await (queueRun ?? lane?.done ?? inflight ?? running ?? new Promise(done => { setTimeout(done, 50); }));
     }
     // Lệnh không gửi vì afterQueue: như bị STALE_LEDGER, mỗi nơi gọi xử lý sẵn. Vẽ để dòng hỏi cũ đóng.
     const held = (asked = null, text = heldText[+unread()]) => { outcome = { status: 'stale' }; onSnapshot(snapshot, asked); onNotice(text); return outcome; };
@@ -7506,7 +7507,8 @@ globalThis.LichSuCau = (() => {
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         return;
       }
-      if (api.notReady()) { detailNotice(api.notReady()); return; }
+      // Cú bấm bị giữ lại thì nêu ô và chuyến: sổ vẽ lại là khung đóng, chỉ còn câu ở góc.
+      if (api.notReady()) { detailNotice(`Chưa xử lý ô ${sheetFieldLabel(field).toLowerCase()} của chuyến ${seen.container}. ${api.notReady()}`); return; }
       action.disabled = true;
       try {
         await CongNoNet.postJson('/api/v7/sheet/resolve', { customer_id: customerId, expected_version: ctx.snapshot.version,
