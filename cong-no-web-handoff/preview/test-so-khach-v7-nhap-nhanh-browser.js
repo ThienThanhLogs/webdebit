@@ -2,7 +2,7 @@
  * Lệnh ghi bị giữ tới khi test cho đi, để thấy ô hiện trước khi máy chủ trả lời. Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, tripCell, posts, settled, focused } = require('./so-khach-v7-browser-world');
+const { withPage, tripCell, posts, settled, focused, nhapLoi } = require('./so-khach-v7-browser-world');
 
 const WRITES = /\/api\/v7\/(trips\/(info|price|delete)|legacy\/(edit|delete)|rows\/delete)$/;   // rows/delete/preview không ghi
 // CHO-GHI-01: giữ mọi lệnh ghi tới khi test gọi hàm trả về. Trước đây là chậm cố định 400 ms: máy bận gõ ba ô lâu hơn thế thì
@@ -520,13 +520,19 @@ const saved = world => posts(world.now).filter(([path]) => /price|fees/.test(pat
 
 test('phụ phí bị từ chối mà sổ không đọc lại được: ô về số cũ, giá gõ sau đó kèm phụ phí của sổ', async () => {
   const world = { fee: '200000' };
-  await refused(world, async ({ page, fee, type }) => {
-    await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"]')?.textContent === '200.000');
-    assert.equal(await fee(11).innerText(), '200.000');
+  await refused(world, async ({ page, type }) => {
+    // Đường nhập mới (giao thức mục 10): số chưa lưu đứng tại ô, cạnh số của sổ.
+    if (nhapLoi) await page.waitForFunction(() => /^700\.000\s*chưa lưu · sổ đang có 200\.000/.test(document.querySelector('td.fee.own[data-fee-target="trip:11"]')?.textContent ?? ''));
+    else await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"]')?.textContent === '200.000');
     await page.locator('td.editable[data-trip="11"]').focus();
     await type(['45000000']);
   });
-  assert.deepEqual(saved(world), [['giá', 11, '45000000', '200000']]);
+  // Đường nhập mới: lệnh giá mang số đã thấy và không mang phụ phí, nên không đụng được khoản đang có.
+  assert.deepEqual(saved(world), [['giá', 11, '45000000', nhapLoi ? undefined : '200000']]);
+  if (nhapLoi) {
+    assert.deepEqual(posts(world.now).find(([path]) => path.endsWith('/price'))[1].saw, { state: 'value', vnd: '50000000', month: '2026-09' });
+    assert.equal(world.now.trips[0].other_fee_vnd, '200000');
+  }
 });
 
 test('phụ phí bị từ chối mà sổ không đọc lại được: gõ phụ phí liền nhau xuống cột thì mỗi số vào đúng chuyến, không dính nhau', async () => {

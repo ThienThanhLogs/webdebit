@@ -3,7 +3,7 @@
  * Dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion, viewMonth } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, viewMonth, nhapLoi } = require('./so-khach-v7-browser-world');
 
 // Ba chuyến 11, 12, 13 cùng tháng, giá 50 triệu, phí Neo có cột riêng. Chuyến 11 có hai khoản ở ô Khác.
 const withPage = (run, setup = () => {}) => openPage(run, world => {
@@ -263,7 +263,9 @@ test('lệnh chờ sau ô bị từ chối vì sổ đã đổi: màn nói rõ c
   save.open();
   await settled(page);
   assert.equal(body(world, 'months/adjust').length, 0);
-  assert.match(await said(page), /^Lệnh vừa bấm chưa ghi vì sổ vừa đổi\. Xem lại số mới rồi bấm lại\. Chưa lưu Đơn giá chuyến DEMU0000011/);
+  // NHAP-LIEU-01 (12), đường nhập mới: người khác đổi chuyến 12, ô chuyến 11 không đụng nên vẫn lưu; chỉ lệnh cả tháng bị trả lại.
+  if (nhapLoi) assert.deepEqual([tripOf(world, 11).unit_price_vnd, await said(page)], ['41000000', 'Lệnh vừa bấm chưa ghi vì sổ vừa đổi. Xem lại số mới rồi bấm lại.']);
+  else assert.match(await said(page), /^Lệnh vừa bấm chưa ghi vì sổ vừa đổi\. Xem lại số mới rồi bấm lại\. Chưa lưu Đơn giá chuyến DEMU0000011/);
   assert.equal(await price(page, 12).innerText(), '52.000.000');
   await page.locator('.add-month-adjustment[data-month="2026-09-01"]').click();
   await key(page, '+1000000');
@@ -314,11 +316,14 @@ test('giá chuyến 11 bị từ chối, chuyến 12 bị bỏ theo: câu nêu t
   world.failNext = refused;
   save.open();
   await settled(page);
-  assert.equal(await said(page), 'Chưa lưu Đơn giá chuyến DEMU0000011 (41.000.000 đ): Đơn giá không hợp lệ. Chưa lưu Đơn giá chuyến DEMU0000012 (42.000.000 đ): nhập lại ô đó.');
+  // Đường nhập mới (giao thức mục 10, "Lý do khác: riêng số đó"): chuyến 12 không bị bỏ theo, nó được lưu và không có tên trong câu.
+  const THEO = 'Chưa lưu Đơn giá chuyến DEMU0000012 (42.000.000 đ): nhập lại ô đó.', DAU = 'Chưa lưu Đơn giá chuyến DEMU0000011 (41.000.000 đ): Đơn giá không hợp lệ.';
+  assert.equal(await said(page), nhapLoi ? DAU : `${DAU} ${THEO}`);
+  assert.equal(tripOf(world, 12).unit_price_vnd, nhapLoi ? '42000000' : '50000000');
   await price(page, 11).focus();
   await key(page, '41500000');
   await settled(page);
-  assert.equal(await said(page), 'Chưa lưu Đơn giá chuyến DEMU0000012 (42.000.000 đ): nhập lại ô đó.');
+  assert.equal(await said(page), nhapLoi ? '' : THEO);
   await price(page, 12).focus();
   await key(page, '42000000');
   await settled(page);
@@ -551,7 +556,8 @@ test('khoản phí 123.000 đã lưu mà sổ không đọc lại được, giá
   hold = new Promise(done => { open = done; });
   await price(page, 11).focus();
   await key(page, '60000000');
-  await toast(page).filter({ hasText: 'Chưa lưu Đơn giá chuyến DEMU0000011' }).waitFor();
+  // Đường nhập mới: giá chuyến 11 mang số đã thấy nên không bị từ chối chỉ vì sổ đã lên phiên bản vì khoản phí ở chuyến 12; cả hai giá được ghi.
+  if (!nhapLoi) await toast(page).filter({ hasText: 'Chưa lưu Đơn giá chuyến DEMU0000011' }).waitFor();
   await page.keyboard.press('Escape');
   await price(page, 12).focus();
   await key(page, '61000000');
@@ -559,8 +565,10 @@ test('khoản phí 123.000 đã lưu mà sổ không đọc lại được, giá
   hold = null;
   open();
   await settled(page);
-  assert.deepEqual([tripOf(world, 12).fee_lines.map(line => line.amount_vnd), tripOf(world, 12).unit_price_vnd, prices(world).length], [['123000'], '50000000', 1]);
-  assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\).*Đơn giá chuyến DEMU0000012 \(61\.000\.000 đ\)/);
+  assert.deepEqual([tripOf(world, 12).fee_lines.map(line => line.amount_vnd), tripOf(world, 11).unit_price_vnd, tripOf(world, 12).unit_price_vnd, prices(world).length],
+    nhapLoi ? [['123000'], '60000000', '61000000', 2] : [['123000'], '50000000', '50000000', 1]);
+  if (nhapLoi) assert.doesNotMatch(await said(page), /Chưa lưu/);
+  else assert.match(await said(page), /Chưa lưu Đơn giá chuyến DEMU0000011 \(60\.000\.000 đ\).*Đơn giá chuyến DEMU0000012 \(61\.000\.000 đ\)/);
 }));
 test('chuyển tháng bị từ chối, sổ đang đọc lại, phí Neo 777.000 còn chờ: mở rồi thôi hộp Xóa chuyến, Ghi 3 giá không gửi và không ghi kèm phí đó', async () => withPage(async ({ page, world }) => {
   let hold = null, held = 0;

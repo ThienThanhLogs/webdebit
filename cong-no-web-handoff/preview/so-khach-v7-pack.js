@@ -3537,8 +3537,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     let queue = null, queueRun = null;
     let series = null, running = null, inflight = null;   // chuỗi giá đã dán, vòng đang ghi chuỗi đó, lệnh thường đang gửi (bên dưới)
     let lane = null, cells = null; const waiters = [];   // NHAP-LIEU-01: lượt ô của lõi đang giữ kênh {to, done}, móc của lõi, lượt đang đợi kênh
-    // Đếm từ lúc mở trang, để lệnh chờ hàng đợi biết sổ có còn là sổ người dùng đã đồng ý không (afterQueue). refusals: lệnh ghi nền
-    // bị từ chối vì bất cứ lý do gì; strays: những lần người khác đã đổi sổ. unpainted: version có số của họ mà màn chưa vẽ (0: không có).
+    // Đếm từ lúc mở trang, để lệnh chờ hàng đợi biết sổ còn là sổ người dùng đã đồng ý không. refusals: lệnh ghi nền bị từ chối; strays: người khác đã đổi sổ. unpainted: version có số của họ chưa vẽ (0: không có).
     let refusals = 0, strays = 0, unpainted = 0;
     // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ; `version` là của đúng nội dung đó
     // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
@@ -3588,7 +3587,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     };
     // Đúng ô nào, bất kể ô đi lối nào (gõ, dán, chuyển tháng); `label` không đủ: hai chuyến cùng số container, hai phiếu cùng số tiền.
     const cellOf = ({ path, intent }) => JSON.stringify([path, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_type_id, intent.fee_line_ids, intent.rows,
-      intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name))]);
+      intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name)), intent.fee_line_id, intent.lenh]);   // lenh: khoản cộng thêm của lõi, mỗi lần một mục
     // HANG-DOI-GIU-SO-01 (1): các ô chưa lưu được, giữ qua mọi lệnh sau tới khi chính ô đó lưu được hoặc người dùng bấm ×. Mỗi ô một mục
     // { cell, name, why, at: số thứ tự lần gõ hay bấm }; why null: ô gõ sau một ô bị từ chối nên bị bỏ theo. Lượt dán dừng giữa chừng là một câu { text, rest: các ô còn lại }.
     let unsaved = [];
@@ -3602,14 +3601,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     };
     // Tên ô kèm số tiền vừa gõ: màn đã về số cũ nên câu này là chỗ duy nhất còn số đó.
     const nameOf = ({ path, label, intent }) => {
-      const field = { [routes.price[0]]: 'unit_price_vnd', [routes.feeSet[0]]: 'amount_vnd', [routes.tripDomestic[0]]: 'domestic_vnd', ...(intent.field?.endsWith('_vnd') && intent.value ? { [routes.legacyEdit[0]]: 'value' } : {}) }[path];
+      const field = { [routes.price[0]]: 'unit_price_vnd', [routes.feeSet[0]]: 'amount_vnd', [routes.feeAdd[0]]: 'amount_vnd', [routes.feeReplace[0]]: 'amount_vnd', [routes.tripDomestic[0]]: 'domestic_vnd', ...(intent.field?.endsWith('_vnd') && intent.value ? { [routes.legacyEdit[0]]: 'value' } : {}) }[path];
       return `${label || 'ô vừa sửa'}${field && intent[field] != null ? ` (${F.money(BigInt(intent[field]), { unit: true })})` : ''}`;
     };
     // refused: ô bị máy chủ từ chối, kèm lý do (null: không có); dropped: các ô bị bỏ theo.
     // Ô đã có số bấm sau trong danh sách thì số bấm trước, dù bị từ chối hay bị bỏ, không thay nó. Mục không có `at` (lostCell) là số vừa gõ: mới nhất.
     const notSaved = (refused, dropped, why) => {
       const fresh = [...refused ? [[refused, why]] : [], ...dropped.map(item => [item, null])]
-        .map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts }))
+        .map(([item, reason]) => ({ cell: cellOf(item), name: nameOf(item), why: reason, at: item.at ?? ++acts, lenh: item.lenh }))
         .filter(item => !unsaved.some(old => old.cell === item.cell && old.at > item.at));
       unsaved = [...unsaved.filter(old => !fresh.some(item => item.cell === old.cell)), ...fresh];
     };
@@ -3634,6 +3633,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       unsaved = unsaved.filter(item => !cells.includes(item.cell) || (item.at ?? 0) > at).map(item => (item.rest ? { ...item, rest: item.rest.filter(cell => !cells.includes(cell)) } : item))
         .filter(item => !item.rest || item.rest.length);
     };
+    let coreWait = () => [];   // Việc của lõi nhập liệu (loi-gui) vào cùng danh sách. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
+    const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
+    const loi = { stamp: () => ++acts, wait: list => { coreWait = list; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
     const blocked = () => !!lane || !!series || !!running || !!inflight || (!!pending && !pending.item);
@@ -3642,8 +3644,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // Có lệnh chưa rõ kết quả và không gì đang gửi: mọi thứ đứng chờ người dùng bấm Thử lại.
     const unclear = () => (!!pending || !!series) && !inflight && !running && !queueRun;
     const overlay = data => { const next = queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data; return cells ? cells.patch(next) : next; };
-    // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
-    // lấy phản hồi đó (một lần, đúng mã khách) thay vì gọi lại. Lỗi hay đổi khách thì fetch như thường.
+    // MO-SO-NHANH-01: so-khach-v7-prefetch.js đã GET sổ của ?customer= lúc trang mở; lần đọc đầu lấy phản hồi đó (một lần, đúng mã khách). Lỗi hay đổi khách thì fetch như thường.
     const prefetched = () => {
       const early = typeof window !== 'undefined' ? window.SoKhachV7Prefetch : null;
       if (!early?.response || String(early.customerId) !== String(customerId)) return null;
@@ -3662,8 +3663,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
     const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing', 'ship_order'];
-    // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null), để các dòng không đổi chỗ
-    // giữa lúc người dùng đang gõ xuống cột giá.
+    // THU-TU-TAU-01: thứ tự chuyến theo booking cũng giữ khi lượt đọc đầy đủ không đọc được booking (null): các dòng không đổi chỗ lúc đang gõ giá.
     const lacks = (next, key) => next[key] === undefined || (key === 'ship_order' && next[key] === null);
     async function readLedger({ gentle = false, book = false, paint = false, background = false, asked = null, own = 0 } = {}) {
       const generation = ++readStarted;
@@ -3747,8 +3747,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       } catch { sent.unsure = true; return { lost: unknown }; }
     }
     const versionOf = result => [result?.version, Number(result?.source_customer_id) === customerId ? result?.source_version : result?.target_version].map(Number).find(value => Number.isSafeInteger(value) && value > 0);
-    // Lệnh chặn đã có kết quả: gửi các ô gõ trong lúc đó. Không đọc lại được sổ thì bản đang giữ còn phiên bản cũ: máy chủ từ chối, không
-    // ghi đè điều chưa thấy.
+    // Lệnh chặn đã có kết quả: gửi các ô gõ trong lúc đó. Không đọc lại được sổ thì bản đang giữ còn phiên bản cũ: máy chủ từ chối, không ghi đè điều chưa thấy.
     const taken = () => !!(lane || series || running || inflight || queue || pending);
     const wake = () => { if (!taken()) waiters.splice(0).forEach(go => go()); };
     // Lượt ô (so-khach-v7-loi-gui.js) đợi kênh trống rồi giữ tới khi work xong. Gửi lại lệnh chưa rõ thì không đợi: mọi thứ đang đợi chính nó.
@@ -4230,7 +4229,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // Câu "Chưa lưu …" còn đúng ('' khi không có); người dùng bấm × thì bỏ.
       notSaved: told, forgetNotSaved: () => { unsaved = []; },
       // Tên các ô đã hiện trên màn nhưng còn đứng sau lệnh chưa rõ kết quả ('' khi không có), để đầu sổ nói chúng chưa lưu.
-      waiting: () => (queue && unclear() ? listed(queue.items.slice(queue.index).filter(item => item !== pending?.item).map(nameOf)) : ''),
+      waiting: () => (unclear() ? listed([...(queue?.items.slice(queue.index) ?? []).filter(item => item !== pending?.item), ...coreWait()].sort((a, b) => a.at - b.at).map(nameOf)) : ''), loi,
       // Màn vừa vẽ bản sổ mới nhất. asked: dòng còn câu hỏi đang mở ('trip:13'), người dùng trả lời theo số lúc hỏi nên dòng đó vẫn coi là chưa thấy.
       shown: (asked = []) => { if (confirmed.version >= unpainted) unpainted = 0; for (const row of [...unseen]) if (!asked.includes(row)) unseen.delete(row); },
       noteChanged: row => unseen.add(row),
@@ -4904,9 +4903,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7LoiNhap;
 const SoKhachV7LoiGui = (() => {
   'use strict';
   const model = () => (typeof SoKhachV7Model !== 'undefined' ? SoKhachV7Model : require('./so-khach-v7-model.js'));
-  const SAVED_UNREAD = 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.';
-  // Các mã lõi tự viết câu báo; mã khác giữ câu của máy chủ.
-  const CORE_TELLS = ['CELL_CHANGED', 'ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND', 'MONTH_LOCKED', 'FORBIDDEN'];
+  const phiModel = () => (typeof SoKhachV7PhiModel !== 'undefined' ? SoKhachV7PhiModel : require('./so-khach-v7-phi-model.js'));
+  const SAVED_UNREAD ='Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.';
   const ROW_CHANGED = ['CELL_CHANGED', 'ROW_MOVED', 'TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
 
   // ---- thân lệnh (hàm thuần, mỗi việc một hàm). customer_id và expected_version do kênh gửi thêm. ----
@@ -5017,6 +5015,34 @@ const SoKhachV7LoiGui = (() => {
     return data[list] ? { ...data, [list]: data[list].map(row => (String(row.id) === rowId ? change(row) : row)) } : null;
   }
 
+  // ---- câu "Chưa lưu …" (HANG-DOI-GIU-SO-01 (1), (5)) ----
+  const TU_BO = ['REPLACED', 'DECLINED', 'GONE'];   // người dùng tự bỏ, hay đã báo bằng câu khác (cột vừa bỏ): không phải số chưa lưu
+  const GONE_ROW = ['TRIP_NOT_FOUND', 'LEGACY_NOT_FOUND'];
+  // Một lệnh của lõi dưới dạng api hiểu: đường, ô và tên ô như câu của đường cũ. Lấy lúc lệnh còn trong hàng đợi, khi dòng chưa mất khỏi sổ.
+  function moTa(c, data, tenLoai = type => `Loại #${type}`) {
+    const [kind, code] = c.addr.row.split(':'), { col } = c.addr, trip = kind === 'trip', row = rowOf(data, { kind, id: code });
+    const what = (trip ? row?.container : row?.current?.container) || 'phí lẻ', dong = `${trip ? 'chuyến' : 'dòng'} ${what}`;
+    const ref = trip ? { trip_id: Number(code) } : { legacy_row_id: Number(code) };
+    const muc = (path, intent, label) => ({ path: `/api/v7/${path}`, intent, label });
+    const oGoc = (field, label) => muc('legacy/edit', { ...ref, field, value: c.value }, label);
+    if (col === 'price') return trip ? muc('trips/price', { ...ref, unit_price_vnd: c.value }, `Đơn giá chuyến ${what}`) : oGoc('unit_price_vnd', `ô đơn giá của ${dong}`);
+    if (col === 'date') {
+      const label = `ô ngày của ${dong}${c.value ? ` (${c.value.split('-').reverse().join('/')})` : ''}`;
+      return trip ? muc('trips/info', { ...ref, field: 'event_date', value: c.value }, label) : oGoc('event_date', label);
+    }
+    if (col === 'fee:domestic') {
+      const label = `${phiModel().PART_NAMES.domestic} của ${what}`;
+      return trip ? muc('trips/domestic', { ...ref, domestic_vnd: c.value }, label) : oGoc('domestic_vnd', label);
+    }
+    const fee = (path, type, extra) => muc(`trips/fees/${path}`, { ...extra, fee_type_id: Number(type), amount_vnd: c.value }, `${tenLoai(Number(type))} của ${what}`);
+    if (col.startsWith('fee:')) return fee('set', col.slice(4), { target: ref });
+    if (c.op === 'add') return fee('add', c.loai, { targets: [ref], lenh: c.id });
+    const lineId = col.slice(5), line = row?.fee_lines?.find(item => String(item.id) === lineId);
+    const name = line ? tenLoai(Number(line.fee_type_id)) : 'khoản phụ phí';
+    if (c.op === 'void') return muc('trips/fees/void', { fee_line_id: Number(lineId) }, `lệnh xóa ${name} của ${what}`);
+    return { ...fee('replace', line?.fee_type_id ?? 0, { fee_line_id: Number(lineId) }), label: `${name} của ${what}` };
+  }
+
   /** core: SoKhachV7LoiNhap.tao(…). api: SoKhachV7Api.create(…). changed(): gọi sau mỗi lần trạng thái lõi đổi vì câu trả lời. */
   function tao({ core, api, changed = () => {} }) {
     let running = null, drawn = '', held = null;   // held: lệnh đang đi {c, line, before}, giữ qua Thử lại
@@ -5030,7 +5056,38 @@ const SoKhachV7LoiGui = (() => {
     }, data);
     const redraw = api.overlayCells(patch, thuLai);
     const nghe = new Set();   // khung ô Khác, nút Hoàn tác: xem lại việc của mình sau mỗi lần trạng thái lõi đổi
-    const bao = () => { changed(); for (const xem of [...nghe]) xem(); };
+    const bao = () => { soat(); changed(); for (const xem of [...nghe]) xem(); };
+
+    // Lệnh của lõi và danh sách "Chưa lưu …". cau: mã câu ở ô hay ở khay đang nêu số đó; có khi lệnh đã vào danh sách, null là không câu nào.
+    const muc = new Map();
+    const cauCua = (notices, m) => notices.find(x => x.id === m.lenh) ?? notices.find(x => x.tu?.row === m.addr.row && x.tu.col === m.addr.col && x.value === m.value);
+    function soat() {
+      const { outbox, results, notices } = core.s, con = new Set(outbox.map(c => c.id));
+      for (const c of outbox) if (!muc.has(c.id)) muc.set(c.id, { ...moTa(c, api.loi.data(), api.tenLoai), at: api.loi.stamp(), lenh: c.id, addr: c.addr, value: c.value });
+      const hong = [], bo = [], traLoi = [];
+      for (const [lenhId, m] of muc) {
+        if (con.has(lenhId)) continue;
+        if (m.cau === undefined) {
+          const { result, code } = results.get(lenhId) ?? {};
+          if (!['refused', 'conflict', 'dropped'].includes(result) || TU_BO.includes(code)) { muc.delete(lenhId); continue; }
+          m.cau = cauCua(notices, m)?.id ?? null;
+          (result === 'dropped' ? bo : hong).push({ ...m, code });
+        } else if (m.cau !== null && !notices.some(x => x.id === m.cau)) {
+          // Câu đi mà khay không nhận thay: người dùng đã trả lời tại ô (Ghi số của tôi, Giữ số đang có, ×), hay lệnh gõ sau đã lưu.
+          m.cau = cauCua(notices, m)?.id ?? null;
+          if (m.cau === null) { traLoi.push(lenhId); muc.delete(lenhId); }
+        }
+      }
+      if (traLoi.length) api.loi.answered(traLoi);
+      if (!hong.length && !bo.length) return;
+      // Một câu trả lời đưa tới nhiều nhất một số bị từ chối; các số bị bỏ theo vào cùng lượt để hai số của một ô không thế chỗ nhau.
+      const [first = bo[0], ...rest] = hong, dropped = hong.length ? bo : bo.slice(1);
+      const why = GONE_ROW.includes(first.code) ? 'dòng này không còn trong sổ.' : ['CELL_CHANGED', 'ROW_MOVED'].includes(first.code) ? undefined
+        : first.code === 'CELL_STOPPED' ? null : messages.get(first.lenh) || 'chưa lưu được.';
+      api.loi.lost(first, dropped, why);
+      for (const m of rest) api.loi.lost(m, [], messages.get(m.lenh) || undefined);
+    }
+    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean));
 
     const answer = (y, reply) => { core.on.reply(y.id, reply); bao(); };
     async function read(channel) {
@@ -5050,6 +5107,7 @@ const SoKhachV7LoiGui = (() => {
     async function saved(channel, y, result, from) {
       const { c, line, before } = held, { kind } = y.cell.row, { col } = y.cell, key = `${kind}:${id(y)}`;
       const lines = result.targets?.[0]?.fee_lines, exact = result.version === from + 1;
+      if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // trước khi vá: sửa khoản tìm chủ khoản theo mã cũ
       // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ; from null thì kênh trả lại các lệnh không mang số đã thấy.
       channel.saved(data => confirmedWith(data, c, lines), exact ? from : null, result.version);
       stale = wrote = true;
@@ -5074,13 +5132,12 @@ const SoKhachV7LoiGui = (() => {
 
     async function refused(channel, y, response, result, from) {
       const code = response.status === 401 || response.status === 403 ? 'FORBIDDEN' : result?.error ?? 'UNKNOWN_ERROR';
-      if (code === 'NO_CHANGE') { stale = true; answer(y, { ok: false, code }); return; }
+      if (code === 'NO_CHANGE') { stale = true; if (muc.has(y.id)) api.loi.saved(muc.get(y.id)); answer(y, { ok: false, code }); return; }
       refusedAny = true;
       messages.set(y.id, result?.message ?? '');
       answer(y, { ok: false, code });
       await read(channel);   // số của người kia phải hiện trên màn trước lệnh kế
       channel.note(true, ROW_CHANGED.includes(code) || channel.data().version > from);
-      if (!CORE_TELLS.includes(code) && result?.message) channel.say(result.message);
     }
 
     async function settle(channel, y, { response, result, lost, sent }) {
@@ -5137,6 +5194,7 @@ const SoKhachV7LoiGui = (() => {
       redraw();
     }
     function day() {
+      soat();   // ghi nhận lệnh mới trước khi nó rời hàng đợi
       draw();
       return running ?? (sendable() ? start(drain) : Promise.resolve());
     }
@@ -9918,7 +9976,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     if (before?.id) api.nhapLoi?.bo(before.id);   // câu "chưa lưu" lõi còn giữ cho lần trước
     if (reply.error) {
       refused.push(Object.assign(job, { error: reply.error, unsure: false, clash: Boolean(reply.clash) }));
-      if (!hooks.isOpen(job)) missed.push(job);
+      if (!job.id && !hooks.isOpen(job)) missed.push(job);   // việc của lõi (có id) đã nằm trong danh sách "Chưa lưu …" của trang
     }
     hooks.settled(job, reply);
   }
@@ -10769,6 +10827,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     drawerEl.querySelector(on ? '.fee-add-name' : '.fee-add-type').focus({ preventScroll: true });
   }
   ctx.feeTypeNamed = sender.typeNamed;
+  api.tenLoai = id => ctx.feeTypeName(id);   // tên loại phí cho câu "Chưa lưu …" của lõi nhập liệu
   // Tên đang gõ ở cột Loại. Tên đã có thì chọn loại đó và chờ Enter lần nữa; trả '' là chưa ghi khoản được.
   function newName() {
     const name = adder('name').value.replace(/\s+/g, ' ').trim(), twin = sender.named(name);

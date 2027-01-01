@@ -203,7 +203,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     if (before?.id) api.nhapLoi?.bo(before.id);   // câu "chưa lưu" lõi còn giữ cho lần trước
     if (reply.error) {
       refused.push(Object.assign(job, { error: reply.error, unsure: false, clash: Boolean(reply.clash) }));
-      if (!hooks.isOpen(job)) missed.push(job);
+      if (!job.id && !hooks.isOpen(job)) missed.push(job);   // việc của lõi (có id) đã nằm trong danh sách "Chưa lưu …" của trang
     }
     hooks.settled(job, reply);
   }
