@@ -320,8 +320,13 @@
     return ra;
   }
 
-  // Bảng dán (edit-ui) còn gọi lúc bấm Ghi. Lượt dán vào hàng đợi của lõi ngay lúc đó (pasteAt) nên không còn gì phải báo trước.
-  const loiSapDan = () => () => {};
+  // Bảng dán (edit-ui) gọi lúc bấm Ghi, rồi gọi hàm trả về khi lượt dán xong. Bị trả lại (sent false) thì không lệnh nào vào lõi: số thừa ngoài bảng
+  // tháng, vốn đi theo pasteAt, phải nêu ở đây, không thì mất theo khung.
+  function loiSapDan(list, from) {
+    const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du);
+    const col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price';
+    return sent => { if (!sent && du.length) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); };
+  }
 
   // ---- tiêu điểm ----
   let moving = false, drawing = 0, press = 0, askedAt = -1;

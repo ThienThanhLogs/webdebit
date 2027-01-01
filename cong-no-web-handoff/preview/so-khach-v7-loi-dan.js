@@ -5,7 +5,7 @@ const SoKhachV7LoiDan = (() => {
   const { DUNG, khoa, soTien } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
 
   // s và các hàm truyền vào là của lõi. Trả các ý định paste, pasteAt để gắn vào on.
-  function tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang }) {
+  function tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang }) {
     // Trước mỗi lượt dán: số đang gõ xong (chữ sai thì ô còn mở), thôi lượt dừng và lượt ghé.
     function truocDan() {
       catKhay();
@@ -28,7 +28,9 @@ const SoKhachV7LoiDan = (() => {
       }
       const cuoi = pairs.findLast(([addr]) => addr)?.[0];
       const giay = { month: s.thang.get(cuoi?.row) ?? s.thangXem, row: null, col: cuoi?.col ?? 'price', end: true };
-      for (const value of du.filter(x => x !== '')) if (s.cho) vaoKhay(value, undefined, cot); else neu('chua-vao-o', null, value, { cot: giay.col, giay });
+      const thua = du.filter(x => x !== '');
+      s.notices = s.notices.filter(x => !(x.thua && thua.includes(x.value)));   // bấm Ghi lại sau lần bị trả: không thành hai số
+      for (const value of thua) if (s.cho) vaoKhay(value, undefined, cot); else neu('chua-vao-o', null, value, { cot: giay.col, giay: danhDau(giay), thua: true });
       if (daDan.length) s.tro = Move.pasted(s.tro, daDan.map(choO), after && choO(after), bang);
       return ids;
     }

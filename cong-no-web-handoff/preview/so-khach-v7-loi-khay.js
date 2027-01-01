@@ -13,12 +13,11 @@ const SoKhachV7LoiKhay = (() => {
     const roiThang = (cu, moi, month) => cu === month && Boolean(moi) && moi.slice(0, 7) !== month;
     const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && roiThang(c.saw.month, c.value, month))
       || [...s.daDoi.values()].some(d => roiThang(d.truoc.slice(0, 7), d.sau, month));
+    const danhDau = giay => (chuyenDi(giay.month) ? { ...giay, roi: true } : giay);
     const noiGo = () => {
       const o = s.active;
       if (s.cho || !o) return null;
-      if (o.row !== DUNG) return { ...choO(o), end: false };
-      const cho = choO(o);
-      return { ...cho, col: s.het?.col ?? 'price', end: s.het?.end ?? false, ...(chuyenDi(cho.month) && { roi: true }) };
+      return o.row === DUNG ? danhDau({ ...choO(o), col: s.het?.col ?? 'price', end: s.het?.end ?? false }) : { ...choO(o), end: false };
     };
     // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
     const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);
@@ -50,7 +49,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
+    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
   }
 
   return { tao };

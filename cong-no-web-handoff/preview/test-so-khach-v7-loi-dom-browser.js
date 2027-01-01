@@ -252,6 +252,7 @@ test('RV4 giá chờ hỏi, mở lại gõ chữ sai rồi sang ô khác, sổ v
   assert.deepEqual(sent(world), [[14, '74000000']]);
 }, five));
 
+const painted = page => page.evaluate(() => new Promise(done => { setTimeout(done, 320); }));
 // Giữ mọi lệnh ghi chuyến tới khi test gọi hàm trả về.
 const giuLai = async page => {
   let open;
@@ -303,6 +304,28 @@ test('dán ba giá sau khi chuyến cuối đã sang tháng khác: khung xem l�
   await settled(page);
   assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000']]);
   assert.match(await text(page.locator('.subtotal-note')), /Hết chuyến · chưa ghi 75\.000\.000/);
+}, five));
+
+test('bấm Ghi ở bảng dán lúc đổi ngày chưa xong, bị trả lại: số thừa ngoài bảng vẫn còn nêu, bấm Ghi lại không thành hai số', async () => withPage(async ({ page, world }) => {
+  const open = await giuLai(page);
+  await sangThang8(page, 15);
+  await price(page, 13).focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '73000000\n74000000\n75000000');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const said = async () => (await text(page.locator('.subtotal-note'))).match(/75\.000\.000/g)?.length ?? 0;
+  await page.locator('.paste-write').click();
+  await page.locator('.live-notice').filter({ hasText: 'Thao tác trước còn đang lưu' }).first().waitFor();
+  assert.deepEqual([sent(world), await said()], [[], 1]);
+  await page.locator('.paste-write').evaluate(button => button.click());   // bảng còn mở: bấm lại khi vẫn chưa xong (câu nổi đang che nút)
+  await painted(page);
+  assert.equal(await said(), 1, 'bấm Ghi lại');
+  open();
+  await settled(page);
+  await viewMonth(page, '2026-09'); await settled(page);
+  assert.equal(await said(), 1, 'đổi ngày xong rồi vẫn còn');
 }, five));
 
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.

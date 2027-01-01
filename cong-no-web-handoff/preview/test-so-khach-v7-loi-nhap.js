@@ -1247,6 +1247,15 @@ test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi
   assert.deepEqual(loi.s.active, O("trip:2"));
 });
 
+test("dán ở tháng đã đổi một chuyến đi: số thừa cũng mang dấu giay.roi; dán lại không thành hai số", () => {
+  const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+  loi.on.click(O("trip:3", "date"));
+  loi.on.input("2027-02-21");
+  loi.on.leave();
+  for (let lan = 0; lan < 2; lan += 1) loi.on.pasteAt([[O("trip:2"), ""]], { du: ["80", "80"] });
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, x.giay.roi]), [["80", null, true, true], ["80", null, true, true]]);
+});
+
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
   const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
   for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {
