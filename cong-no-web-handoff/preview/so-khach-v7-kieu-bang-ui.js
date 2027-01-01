@@ -19,6 +19,8 @@
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
+    // Đường nhập mới vẽ ô sau lúc đếm này: dòng còn số chưa lưu hỏi thẳng lõi, không đọc dấu ở ô.
+    for (const { key } of ctx.loiChuaLuu?.() ?? []) { const row = box.querySelector(`.trip-list tr[data-row="${key}"]`); if (row) rows.add(row); }
     return rows;
   }
   const FILTERS = {
