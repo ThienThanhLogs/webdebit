@@ -34,6 +34,7 @@
     "so-khach-v7-con-tro.js",
     "so-khach-v7-model.js",
     "so-khach-v7-phi-model.js",
+    "so-khach-v7-ds-khach.js",
     "so-khach-v7-api.js",
     "so-khach-v7-loi-o.js",
     "so-khach-v7-loi-khay.js",

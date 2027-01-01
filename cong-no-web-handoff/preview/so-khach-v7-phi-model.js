@@ -73,6 +73,10 @@ const SoKhachV7PhiModel = (() => {
   }
   // Dấu khi gõ số: Cước tàu gõ số dương như trong Excel, máy ghi thành khoản trừ.
   const feeSign = type => (type?.system_key === 'ocean' ? 'subtract' : type?.sign);
+  // Loại chọn được cho một khoản: loại đang dùng, trừ "Phụ phí ban đầu" (chỉ migration tạo) và Cước tàu khi sổ không có cột đó hay khi đổi
+  // loại một khoản có sẵn (COT-CUOC-TAU-01). keep: loại khoản đó đang có, luôn giữ được.
+  const pickableTypes = (types, oceanId, keep) => types.filter(type => (type.active && type.system_key !== 'initial'
+    && (type.system_key !== 'ocean' || keep === undefined && Number(type.id) === oceanId)) || Number(type.id) === Number(keep));
 
   /**
    * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` là tháng hiện tại; `showAll` lựa chọn vừa bấm (null: mặc định).
@@ -167,6 +171,6 @@ const SoKhachV7PhiModel = (() => {
     return { ...ledger, [list]: ledger[list].map(row => (String(row.id) === id ? { ...row, vat_skip: skip, saving: true } : row)) };
   }
 
-  return { patchRowVat, PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, widestAmounts, feeTotalAfter, recountPreview, feeSetPreview };
+  return { patchRowVat, PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, pickableTypes, feeView, widestAmounts, feeTotalAfter, recountPreview, feeSetPreview };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
