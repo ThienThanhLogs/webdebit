@@ -4925,6 +4925,31 @@ const SoKhachV7LoiGui = (() => {
     throw Error(`Ô lạ: ${col}.`);
   }
 
+  // ---- Lệnh không phải một số gõ vào một ô (mục 11): không thành ý định của lõi, bật hay tắt ?nhap-loi=1 đều như nhau. Tên lệnh chỉ viết ở
+  // đây; mỗi cửa trả [tên lệnh, thân] để nơi gọi gửi qua đúng đường nó đang dùng (hàng đợi, khóa gửi lại và câu báo không đổi). Việc của một ô
+  // hay một khoản thì ném lỗi: đó là số gõ vào ô, đi đường khác. ----
+  const can = (ok, why) => { if (!ok) throw Error(why); };
+  // Ô chữ của chuyến hay dòng sổ gốc ({kind, id}).
+  function chu({ kind, id: rowId }, field, text) {
+    can(field !== 'event_date' && !field.endsWith('_vnd'), `chu: ${field} không phải ô chữ.`);
+    can(kind === 'trip' || kind === 'legacy', `Dòng lạ: ${kind}.`);
+    return kind === 'trip' ? ['tripInfo', { trip_id: Number(rowId), field, value: text }] : ['legacyEdit', { legacy_row_id: Number(rowId), field, value: text }];
+  }
+  // Đổi loại của một khoản đang có, kèm số và ghi chú sau khi đổi.
+  function doiLoai(line, typeId, amount, note) {
+    can(Number(typeId) !== Number(line.fee_type_id), 'doiLoai: loại không đổi.');
+    return ['feeReplace', { fee_line_id: line.id, fee_type_id: typeId, amount_vnd: amount, note }];
+  }
+  function xoaNhieu(lines) {
+    can(lines.length > 1, 'xoaNhieu: cần từ hai khoản.');
+    return ['feeVoid', { fee_line_ids: lines.map(line => Number(line.id)) }];
+  }
+  // targets: {trip_id} hay {legacy_row_id} của từng dòng.
+  function themNhieu(targets, typeId, amount, note) {
+    can(targets.length > 1, 'themNhieu: cần từ hai dòng.');
+    return ['feeAdd', { targets, fee_type_id: typeId, amount_vnd: amount, ...(note ? { note } : {}) }];
+  }
+
   // ---- bản sổ ----
   const rowOf = (data, { kind, id: rowId }) => (kind === 'trip' ? data?.trips : data?.legacy_rows)?.find(row => String(row.id) === String(rowId));
   const total = (lines, type) => {
@@ -5157,7 +5182,7 @@ const SoKhachV7LoiGui = (() => {
       get chuaGui() { return core.s.outbox.some(item => item.state !== 'ask'); } };
   }
 
-  return { tao, lenh, giaChuyen, giaDongGoc, phiLoai, khoanPhi, themPhi, noiDia, ngayChuyen, ngayDongGoc };
+  return { tao, lenh, giaChuyen, giaDongGoc, phiLoai, khoanPhi, themPhi, noiDia, ngayChuyen, ngayDongGoc, chu, doiLoai, xoaNhieu, themNhieu };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7LoiGui;
 ;
@@ -8169,7 +8194,9 @@ globalThis.SoKhachV7AskPrice = (() => {
         const before = findRow(kind, id);
         if (field === 'event_date' && !confirmedMove && before && monthKey(value) !== monthKey(before.month)) { askMove(value, before, down); return; }
         // NHAP-NHANH-01: cùng tháng thì ô hiện ngay, lệnh ghi nền; chuyển tháng (đã hỏi) vẫn chờ máy chủ để dời dòng.
-        const [action, fields] = kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
+        // Ô ngày, ô tiền là số gõ vào ô của đường cũ; ô chữ đi cửa của tầng gửi (specs/so-khach-loi-nhap.md mục 11).
+        const [action, fields] = field !== 'event_date' && !field.endsWith('_vnd') ? SoKhachV7LoiGui.chu({ kind, id }, field, value)
+          : kind === 'trip' ? ['tripInfo', { trip_id: Number(id), field, value }] : ['legacyEdit', { legacy_row_id: Number(id), field, value }];
         if (!confirmedMove) {
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
@@ -9903,7 +9930,10 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const after = { ...before, ...change };
     if (Object.keys(before).every(name => before[name] === after[name])) return null;
     expected.set(line.id, { ...after, note: after.note.trim() });
-    return { action: 'feeReplace', fields: { fee_line_id: line.id, ...after }, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
+    // Đổi loại đi cửa của tầng gửi; sửa số hay ghi chú là số gõ vào ô.
+    const [action, fields] = after.fee_type_id !== before.fee_type_id ? SoKhachV7LoiGui.doiLoai(line, after.fee_type_id, after.amount_vnd, after.note)
+      : ['feeReplace', { fee_line_id: line.id, ...after }];
+    return { action, fields, change: { replace: { lineId: line.id, amountVnd: BigInt(after.amount_vnd) } } };
   }
 
   // ---- Dấu của việc, câu báo ----
@@ -10290,9 +10320,9 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     try {
       for (let from = 0; from < items.length; from += VOID_MAX) {
         const part = items.slice(from, from + VOID_MAX), [{ info, line }] = part;
-        const fields = { fee_line_ids: part.map(item => Number(item.line.id)) };
+        const [action, fields] = part.length > 1 ? SoKhachV7LoiGui.xoaNhieu(part.map(item => item.line)) : ['feeVoid', { fee_line_ids: [Number(line.id)] }];
         const what = part.length > 1 ? `${part.length} khoản phụ phí` : `${ctx.feeTypeName(line.fee_type_id)} của ${info.what}`;
-        api.quick('feeVoid', fields, { patch: data => model.patchLedger(data, 'feeVoid', fields), label: `lệnh xóa ${what}` });
+        api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label: `lệnh xóa ${what}` });
       }
     } catch (problem) { return problem.message; }
     return '';
@@ -10492,6 +10522,13 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     const news = box.agree(job, job.targets.map(findTarget).filter(Boolean), change);
     return news.length > 0 && confirmRecount(news.map(info => ({ info, change })), job.what);
   }
+  // Một khoản cho nhiều dòng đi cửa của tầng gửi; một dòng là số gõ vào ô.
+  function addCommand(job, targets) {
+    const amount = job.amount.toString();
+    const [action, fields] = targets.length > 1 ? SoKhachV7LoiGui.themNhieu(targets, job.typeId, amount, job.note)
+      : ['feeAdd', { targets, fee_type_id: job.typeId, amount_vnd: amount, ...(job.note ? { note: job.note } : {}) }];
+    return { action, fields, change: { add: { typeId: job.typeId, amountVnd: job.amount } } };
+  }
   // Gửi một việc khi tới lượt (box.add): không hỏi, không đụng con trỏ. Sổ đọc lúc gửi: việc trước có thể vừa đổi khoản này.
   async function attempt(job) {
     const before = api.refusals();
@@ -10501,8 +10538,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     if (wait) return wait;
     const infos = job.targets.map(findTarget).filter(Boolean);
     if (infos.length !== job.targets.length) return { error: 'Có chuyến không còn trong sổ. Chọn lại rồi làm lại.' };
-    const command = job.line ? box.replaceLine(infos[0], job.line, job.change) : { action: 'feeAdd', fields: { targets: infos.map(info => info.payload), fee_type_id: job.typeId, amount_vnd: job.amount.toString(), ...(job.note ? { note: job.note } : {}) },
-      change: { add: { typeId: job.typeId, amountVnd: job.amount } } };
+    const command = job.line ? box.replaceLine(infos[0], job.line, job.change) : addCommand(job, infos.map(info => info.payload));
     if (!command || command.error) return command ?? {};
     const off = job.agreed && box.shifted(job, infos, command.change);
     if (off) return { error: shiftedText(off) };
