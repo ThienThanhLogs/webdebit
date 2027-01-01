@@ -152,13 +152,11 @@
           showNotice(`Đã lưu. Chuyến thành CHỜ KIỂM, chưa tính vào số dư — ${reviewReasonText[after.review_reason] ?? 'nghi trùng'}.`);
         // Lõi không ghi (người khác vừa đổi): không dựng dòng mờ, nút Hoàn tác ở đó sẽ đè số của họ.
         if (before && after && monthKey(before.month) !== monthKey(after.month) && known.status === 'saved') {
-          const rowKey = `${kind}-${id}`;
-          const back = ghosts.findIndex(ghost => `${ghost.kind}-${ghost.id}` === rowKey && ghost.month === monthKey(after.month));
-          if (back >= 0) { ghosts.splice(back, 1); moved.delete(rowKey); }   // sửa ngày về tháng cũ = như Hoàn tác
+          const rowKey = `${kind}-${id}`, from = monthKey(before.month), to = monthKey(after.month);
+          if (ctx.ghostsMoved(rowKey, to, from)) moved.delete(rowKey);   // sửa ngày về tháng đang có dòng mờ = như Hoàn tác
           else {
-            for (let index = ghosts.length - 1; index >= 0; index--) if (`${ghosts[index].kind}-${ghosts[index].id}` === rowKey) ghosts.splice(index, 1);
-            ghosts.push({ kind, id, month: monthKey(before.month), to: monthKey(after.month), container: rowValues(kind, after).container, oldIso });
-            moved.set(rowKey, monthKey(before.month));
+            ghosts.push({ kind, id, month: from, to, container: rowValues(kind, after).container, oldIso });
+            moved.set(rowKey, from);
           }
           if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }

@@ -275,7 +275,8 @@
     };
     // Đúng ô nào, bất kể ô đi lối nào (gõ, dán, chuyển tháng); `label` không đủ: hai chuyến cùng số container, hai phiếu cùng số tiền.
     const cellOf = ({ path, intent }) => JSON.stringify([path, intent.pid, intent.trip_id, intent.legacy_row_id, intent.target, intent.fee_type_id, intent.fee_line_ids, intent.rows,
-      intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name)), intent.fee_line_id, intent.lenh]);   // lenh: khoản cộng thêm của lõi, mỗi lần một mục
+      intent.field, ['date', 'method', 'reference'].filter(name => Object.hasOwn(intent, name)), intent.fee_line_id, intent.lenh,   // lenh: khoản cộng thêm của lõi, mỗi lần một mục
+      ...(path === routes.feeAdd[0] ? [intent.targets, String(intent.amount_vnd)] : [])]);   // thêm cho nhiều dòng: chỉ đúng các dòng đó, đúng số đó
     // HANG-DOI-GIU-SO-01 (1): các ô chưa lưu được, giữ qua mọi lệnh sau tới khi chính ô đó lưu được hoặc người dùng bấm ×. Mỗi ô một mục
     // { cell, name, why, at: số thứ tự lần gõ hay bấm }; why null: ô gõ sau một ô bị từ chối nên bị bỏ theo.
     let unsaved = [];
@@ -304,20 +305,11 @@
     const typedAt = new Map();
     let acts = 0;
     const waiter = at => (item, why) => { if ((typedAt.get(cellOf(item)) ?? 0) <= at) notSaved({ ...item, at }, [], why); };
-    // Các ô mà một lệnh vừa lưu đã nhận số. Thêm hay sửa khoản ở khung phụ phí là ghi cùng chuyến, cùng loại phí với ô cột phí riêng.
-    const cellsOf = ({ path, intent }) => {
-      const fee = target => cellOf({ path: routes.feeSet[0], intent: { target, fee_type_id: Number(intent.fee_type_id) } });
-      const holds = row => row.fee_lines?.some(line => String(line.id) === String(intent.fee_line_id));
-      const owner = () => {
-        const trip = confirmed?.trips?.find(holds), legacy = trip ? null : confirmed?.legacy_rows?.find(holds);
-        return trip ? [{ trip_id: Number(trip.id) }] : legacy ? [{ legacy_row_id: Number(legacy.id) }] : [];
-      };
-      return [cellOf({ path, intent }), ...(path === routes.feeAdd[0] ? intent.targets : path === routes.feeReplace[0] ? owner() : []).map(fee)];
-    };
+    // Lệnh vừa lưu chỉ gỡ câu của đúng ô nó ghi (specs/so-khach-loi-nhap.md mục 3): thêm hay sửa một khoản không gỡ câu của ô cột phí cùng loại.
     // Lệnh bấm trước mà lưu xong sau thì không xóa câu của số bấm sau ở cùng ô: số trong sổ là số cũ, số sau vẫn chưa lưu.
     const savedNow = command => {
-      const cells = cellsOf(command), at = command.at ?? Infinity;
-      unsaved = unsaved.filter(item => !cells.includes(item.cell) || item.at > at);
+      const cell = cellOf(command), at = command.at ?? Infinity;
+      unsaved = unsaved.filter(item => item.cell !== cell || item.at > at);
     };
     let coreWait = () => [], coreRun = () => undefined, coreDate = () => false;   // coreDate: lượt của lõi đang giữ một lệnh đổi ngày, cửa dưới không đứng chờ sau nó. Việc của lõi nhập liệu (loi-gui) vào cùng danh sách; coreRun: lượt dán của lõi. mục: { path, intent, label, at, lenh }. lost không nêu why là "sổ vừa thay đổi".
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };

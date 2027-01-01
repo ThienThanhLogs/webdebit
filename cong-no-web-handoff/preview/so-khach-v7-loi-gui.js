@@ -251,7 +251,7 @@ const SoKhachV7LoiGui = (() => {
     async function saved(channel, y, result, from) {
       const { c, line, before } = held, { kind } = y.cell.row, { col } = y.cell, key = `${kind}:${id(y)}`;
       const lines = result.targets?.[0]?.fee_lines, exact = result.version === from + 1;
-      if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // trước khi vá: sửa khoản tìm chủ khoản theo mã cũ
+      if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // câu "Chưa lưu" của đúng ô này hết đúng, cả ở ô không có câu của lõi (ô ngày)
       // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ; from null thì kênh trả lại các lệnh không mang số đã thấy.
       channel.saved(data => confirmedWith(data, c, lines), exact ? from : null, result.version);
       stale = wrote = true;
@@ -370,6 +370,18 @@ const SoKhachV7LoiGui = (() => {
       day();
       return moi?.id ?? null;
     }
+    // Lời hứa trả kết quả sau khi lượt gửi đã đọc lại sổ, để bên gọi thấy dòng ở chỗ mới. doc(): null là chưa có gì để trả.
+    const sauLuot = doc => new Promise(done => {
+      const xem = () => {
+        const ra = doc();
+        if (!ra) return;
+        nghe.delete(xem);
+        const tra = () => done(ra);
+        (running ?? Promise.resolve()).then(tra, tra);
+      };
+      nghe.add(xem);
+      xem();
+    });
     const tuXoa = [];   // mã khoản người gõ đã xóa ở khung, theo thứ tự xóa
     const cua = {
       // Số người gõ đang thấy ở dòng này, chụp lúc gõ chữ số đầu: tổng từng loại phí, tháng, Thành tiền của dòng sổ gốc.
@@ -438,18 +450,7 @@ const SoKhachV7LoiGui = (() => {
           if (ket === 'refused') return { status: 'error', result: { error: code, message: cau } };
           return ket || dung ? { status: 'stale', unread: true } : null;
         };
-        const cho = new Promise(done => {
-          const xem = () => {
-            const ra = kq();
-            if (!ra) return;
-            nghe.delete(xem);
-            const tra = () => done(ra);
-            (running ?? Promise.resolve()).then(tra, tra);
-          };
-          nghe.add(xem);
-          xem();
-        });
-        return Object.assign(cho, { rut });
+        return Object.assign(sauLuot(kq), { rut });
       },
       thang: row => core.s.thang.get(row),   // tháng lõi đang thấy ở dòng này, cũng là tháng lệnh kế sẽ gửi đi
       // Ngày đã đổi từ lúc mở ô: không gửi gì, số đã gõ vào danh sách "Chưa lưu …" như lệnh bị từ chối vì sổ đổi.
@@ -462,10 +463,11 @@ const SoKhachV7LoiGui = (() => {
         api.loi.lost(muc, [], vi);
       },
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
-      hoanTac(row) {
+      // iso: ngày in ở dòng mờ vừa bấm; số đã thấy là của lõi (ngày và tháng lần đổi sau cùng của trang này để lại).
+      hoanTac(row, iso) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';
         if (typeof core.on.undo !== 'function' || api.loi.lenhKhac()) return null;
-        return giao(on => on.undo({ row, col: 'date' }));
+        return giao(on => on.undo({ row, col: 'date' }, iso));
       },
       // Còn trong hàng đợi: { chuaRo, dung, sau: có lệnh chưa rõ đang chặn hàng }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.
       ketQua(id) {
@@ -474,6 +476,8 @@ const SoKhachV7LoiGui = (() => {
         const { result = 'dropped', code } = core.s.results.get(id) ?? {};
         return { ket: result, code, cau: messages.get(id) };
       },
+      // Kết quả của một việc (như ketQua, đã có `ket`), trả sau khi sổ đã đọc lại: mất trả lời thì đợi tới khi người dùng bấm Thử lại.
+      cho: id => sauLuot(() => { const ra = cua.ketQua(id); return ra.ket ? ra : null; }),
       // Bảng dán đã xem lại, bấm Ghi: mỗi chuyến một lệnh, số đã thấy chụp lúc này, số đang chờ hỏi ở ô được dán thì bị thay. Một số bị
       // từ chối chỉ đứng ở ô của nó (giao thức mục 10), các số khác vẫn đi. Trả 'xong', hay 'cho' khi còn lệnh đứng lại (câu tổng nói sau).
       // plan.after: dòng ngay dưới cột vừa dán, 'DUNG' khi hết bảng, null khi ghép theo số container.
