@@ -155,7 +155,7 @@ Phụ phí lạ và v462 (giá trống, xóa giá) chưa có giá trị nào đ�
 
 Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi thì đường cũ của ô đó không được gọi.
 
-1. **Công tắc.** `?nhap-loi=1` bật đường mới cho các ô đã chuyển; không có thì trang y như cũ. Chỉ dùng để làm dần và để so hai đường. Chặng 6 gỡ cả công tắc lẫn mã cũ; tắt công tắc không phải là đã gỡ.
+1. **Một đường.** Trang luôn nhập qua lõi. Công tắc `?nhap-loi=1` của chặng 2 đến 5 đã gỡ ở chặng 6 (2/1/2027, PR 1241): không còn cách bật lại đường cũ, lùi bản là lùi cả trang.
 2. **Lõi thấy đúng thứ người dùng thấy.** `on.snapshot` gọi ngay **sau khi màn vẽ xong**, không phải lúc dữ liệu về. Trang vẫn hoãn vẽ trong lúc ô nhập đang mở, nên `saw` luôn là số đang hiện trên màn; bản mới hơn mà màn chưa vẽ thì máy chủ so.
 3. **Hàng.** `on.snapshot` kèm `rows` (`shown`, `empty`, `work`, `doubt`, `loose` của mỗi hàng) và `todo` (đang lọc Cần xử lý), đúng nghĩa ở [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js). Lõi giữ `State` của file đó và gọi `arrive`, `leave`, `answered`, `pasted`, `unsure` để biết ô kế; luật mốc ở mục 6 xét sau cùng: hai luật khác nhau thì dừng. Không viết luật "ô kế" ở chỗ thứ ba.
 4. **Ô nhập là một thẻ `input` thật** trong ô của bảng (bộ gõ tiếng Việt, bàn phím điện thoại, Ctrl+Z trong ô). Lõi nhận cả chữ đang có (`on.input`), không nhận từng phím đã đoán. Chữ sai thì ô còn mở kèm lý do, Enter không đi, như hiện nay.
@@ -248,7 +248,7 @@ Ca bắt buộc nằm ở [`hai-may.js`](../scripts/kiem-nhap-lieu/hai-may.js): 
 
 ## 11. Chặng 6: gỡ gì, còn gì
 
-ĐỀ XUẤT của Claude 1/1/2027, làm khi 20 ca giao nhau của chặng 4 đạt với `--loi` và bộ trình duyệt xanh khi bật. Tắt công tắc không phải là đã gỡ.
+ĐỀ XUẤT của Claude 1/1/2027, đang làm ở PR 1241. Công tắc, và đường cũ trong `edit-ui`, `fee-ui`, `hoan-tac-ui`, `cau-hoi-mo`, `api.js`, đã gỡ 2/1/2027; còn `loi-bong`, `gia-cho-ui`, `phi-cho-ui` và một lệnh ghi trong `khung-phi-gui`.
 
 | Phần | Kết cục |
 | --- | --- |
