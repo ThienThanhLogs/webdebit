@@ -328,6 +328,19 @@ test('bấm Ghi ở bảng dán lúc đổi ngày chưa xong, bị trả lại: 
   assert.equal(await said(), 1, 'đổi ngày xong rồi vẫn còn');
 }, five));
 
+test('khay có năm số: nêu đủ từng số (xuống dòng hai khi chật), màn 1280 px vẫn đọc trọn', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await price(page, 12).click();
+  await type(page, '72000000', 'Enter');
+  await settled(page);
+  await theirs(page, world, () => SHUFFLE['chuyến mới chen giữa 12 và 13'](world));
+  await type(page, '73000000', 'Enter', '74000000', 'Enter', '75000000', 'Enter', '76000000', 'Enter', '77000000', 'Enter');
+  await settled(page);
+  await painted(page);
+  assert.deepEqual(await tray(page), ['73.000.000', '74.000.000', '75.000.000', '76.000.000', '77.000.000']);
+  assert.ok(await page.locator('.loi-cuoi .odd-extra').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), 'không bị cắt');
+}, five));
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

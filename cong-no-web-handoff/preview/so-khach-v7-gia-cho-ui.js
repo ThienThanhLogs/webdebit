@@ -273,7 +273,7 @@
   }
 
   // ---- dòng tổng: câu "Hết chuyến…" và nút đếm ----
-  const LIMIT = 3;   // nêu từng ấy số, còn lại đếm; rê chuột đọc đủ. Chỗ chật thì nêu ít hơn, chật nữa thì chỉ đếm (texts): vẫn biết còn bao nhiêu số chưa ghi
+  const LIMIT = 8;   // nêu từng ấy số, còn lại đếm; rê chuột đọc đủ. Chỗ chật thì xuống dòng hai, rồi nêu ít hơn, chật nữa thì chỉ đếm (texts)
   function sentence(list) {
     const told = list.map(({ row, value }) => {
       const first = row && rowAt(row)?.cells[0].textContent, number = first?.match(/\d+/)?.[0];   // dòng phí lẻ không có số thứ tự
@@ -281,17 +281,20 @@
     });
     const why = list.some(item => item.row === null && item.end) ? 'Hết chuyến · ' : '', start = why ? 'chưa ghi' : 'Chưa ghi';
     const naming = some => `${start} ${told.slice(0, some).join(', ')}${told.length > some ? ` và ${told.length - some} số khác` : ''}`;
-    const texts = [LIMIT, 2, 1].filter(some => some === LIMIT || some < told.length - 1).map(naming);
+    const texts = Array.from({ length: LIMIT }, (_, at) => LIMIT - at).filter(some => some === LIMIT || some < told.length - 1).map(naming);
     return { why, texts: [...texts, told.length > 1 ? `${start} ${told.length} số` : texts[0].replace(/ \(.*/, '')], full: `${why}${start} ${told.join(', ')}` };
   }
   // Ô chữ chật thì bỏ "Hết chuyến ·" trước, rồi nút đếm, rồi nêu bớt số, sau cùng chỉ đếm (có một số thì giữ số đó, bỏ số dòng). Đo chữ thật: phông của máy, cỡ chữ và số dài ngắn mỗi lúc mỗi khác.
   const fit = typeof ResizeObserver === 'function' ? new ResizeObserver(([{ target }]) => {
-    const said = target.querySelector('.odd-extra'), words = document.createRange(), cut = () => words.getBoundingClientRect().width > said.getBoundingClientRect().width + 0.1;
-    target.classList.remove('no-why', 'no-count');
+    const said = target.querySelector('.odd-extra'), words = document.createRange();
+    const cut = () => { const size = words.getBoundingClientRect(); return size.width > said.getBoundingClientRect().width + 0.1 || size.height > 40; };   // quá 40px là sang dòng ba
+    target.classList.remove('no-why', 'no-count', 'two');
     if (!said) return;
     [said.lastChild.data] = target.texts;
     words.selectNodeContents(said);
     for (const name of ['no-why', 'no-count']) if (cut()) target.classList.add(name);
+    // Bỏ chữ quanh rồi mà riêng các số vẫn không vừa: hai số trở lên thì xuống dòng hai trước khi bớt số, người chép giấy phải đọc được từng số.
+    if (target.many && cut()) target.classList.add('two');
     for (const text of target.texts.slice(1)) if (cut()) said.lastChild.data = text;
   }) : null;
   function paintFoot() {
@@ -319,7 +322,7 @@
       end.querySelector('.odd-extra')?.remove(); end.insertAdjacentHTML('afterbegin', words);
       if (button && count) button.firstChild.data = count; else button?.remove();
       if (!button && count) end.insertAdjacentHTML('beforeend', `<button type="button" class="odd-count">${count}</button>`);
-      end.source = now; end.texts = said?.texts;
+      end.source = now; end.texts = said?.texts; end.many = list.length > 1;
       if (now) fit?.observe(end); else end.remove();
     }
     return now !== '';

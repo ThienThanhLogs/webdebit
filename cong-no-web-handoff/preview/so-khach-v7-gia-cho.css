@@ -33,6 +33,11 @@
 .odd-count:hover{border-color:var(--warning)}.odd-count:focus-visible{outline:3px solid var(--accent-ink);outline-offset:0}
 .ledger tr.subtotal td.unit-total:focus{outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
 
+/* Nhiều số không vừa một dòng thì xuống dòng hai: người chép giấy phải đọc được từng số, máy bảng không rê chuột được. Khay có nút nên dòng tổng cao thêm. */
+.odd-end.two>.odd-extra{white-space:normal;line-height:16px;text-align:right}
+.odd-end.loi-cuoi.two>.odd-extra{line-height:26px}
+.subtotal-note:has(>.loi-cuoi.two){height:54px}
+
 /* Đường nhập mới (?nhap-loi=1, so-khach-v7-loi-dom.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep){border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--surface);color:inherit;font:inherit;font-size:13px;cursor:pointer}
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep):focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
