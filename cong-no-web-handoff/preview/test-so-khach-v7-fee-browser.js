@@ -902,7 +902,7 @@ test('khung phụ phí: tên chưa có thì gõ ngay ở cột Loại, Enter th�
   assert.deepEqual(world.catalogRequests.map(({ name: text, kind }) => ({ text, kind })), [{ text: 'Phí cân lại', kind: 'service' }]);
   const made = world.feeTypes.find(item => item.name === 'Phí cân lại');
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/add', { targets: [{ trip_id: 11 }], fee_type_id: made.id, amount_vnd: '300000' }]]);
+    [['/api/v7/trips/fees/add', withSaw({ targets: [{ trip_id: 11 }], fee_type_id: made.id, amount_vnd: '300000' }, null)]]);
   assert.equal(await drawer.locator('tbody tr').last().locator('.fee-line-type option:checked').innerText(), 'Phí cân lại');
   assert.equal(await type.locator('option:checked').innerText(), 'Khác');
 }, twoOther));
