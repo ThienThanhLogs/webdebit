@@ -131,6 +131,8 @@ Khi đỏ:
 - **"vi phạm chưa nhận diện" ở lượt sạch**: gõ thường vừa hỏng. Làm như trên, trước mọi việc khác.
 - **"vi phạm chưa nhận diện" ở lượt đầy đủ**: đỏ là bình thường tới khi web hết lỗi nhập liệu. Đọc bảng "theo loại và cột", xem loại nào mới có hay tăng hẳn, rồi mở chuỗi đã lưu. Giống một thẻ thì mới là *có thể* cùng gốc: phải lần trên chính chuỗi đó rồi mới nói.
 - **"không kết luận được"**: file đã lưu nói bước nào hụt hay bộ kiểm hỏng ở đâu. Chưa biết gì về web ở chuỗi đó.
+- **"không áp dụng"** (từ 1/1/2027): sổ cho biết chuyến đã sang tháng khác, hay chưa chuyến nào chuyển đi để hoàn tác, nên việc đó không có gì để làm. Được đếm riêng, không tính là đã làm. Sổ nói còn mà màn không có thì vẫn là hụt.
+  Lượt dán trước còn "Đang ghi…" hay nút Hoàn tác chưa hiện vì lệnh chưa trả lời thì người gõ giả đợi rồi làm tiếp, như người thật. Cùng 120 chuỗi (hạt 310000 trở đi), không kết luận được giảm từ 21 xuống 2.
 - **"bấm hụt"**: chỗ định bấm bị che, đang tắt hoặc không còn, nên số của lượt đó chưa hề được gõ. Xem màn trước, không sửa `mong`.
 - **"không còn lỗi"**: web vừa hết một lỗi đã biết. Đặt `mong` của ca đó về `[]`.
 - **"bộ kiểm hỏng"**: chưa biết gì về web. Đọc câu lỗi kèm theo; chuỗi để chạy lại nằm ở file `khong-ket-luan_…` của artifact.

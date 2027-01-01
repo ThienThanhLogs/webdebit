@@ -91,7 +91,7 @@ test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả
   };
   const goi = (...doiSo) => { const con = spawnSync(process.execPath, [path.join(BO, "chay.js"), ...doiSo], { encoding: "utf8", env }); return { ma: con.status, chu: con.stdout + con.stderr }; };
   const ca = (file) => docCa().find((c) => c.file === file), dat = (chuoi, hat) => ({ ...chuoi, hat }), dong16 = (ngay, ma) => ({ ma, lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" });
-  const hut = { phien: 1, hat: 7002, mau: mauSo("rieng"), nhip: 60, buoc: [dong16("2026-08-20", 0), { ma: 1, lam: "mang", viec: "het" }, dong16("2026-08-23", 2)] };
+  const hut = { phien: 1, hat: 7002, mau: mauSo("rieng"), nhip: 60, buoc: [dong16("2026-08-20", 0), { ma: 1, lam: "mang", viec: "het" }, { ma: 2, lam: "xoa", o: "16:gia" }] };   // chuyến 16 không còn trên màn
   const sach = HAT_SACH.slice(0, 2).map((h) => sinh(h, { tat: Object.keys(NGOAI_SACH) }));
   try {
     const coLoi = ["v425.json", "v417.json"];   // hai ca chắc chắn có vi phạm ở cả hai đường, còn chờ chủ chọn
@@ -135,12 +135,20 @@ test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả
   } finally { fs.rmSync(thuMuc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 
-// Không bấm được nút Ghi của lượt dán, hay không có nút Hoàn tác để bấm: việc đó chưa hề được làm, nên không được tính là đạt.
-test("nhập liệu: hụt nút Ghi của lượt dán hay nút Hoàn tác thì được đếm là hụt", async () => {
+// Lượt dán trước còn đang ghi thì người thật đợi rồi dán tiếp: cả hai lượt phải được làm. Không có gì để hoàn tác thì là không áp dụng, không tính là đã làm.
+// Muốn bấm một ô mà màn không có: việc đó chưa hề được làm, nên là hụt và không được tính là đạt.
+test("nhập liệu: đợi được thì đợi, không có gì để làm thì nói không áp dụng, bấm không được thì là hụt", async () => {
   const dan = (tu, so) => ({ lam: "dan", tu, so: [so] });
-  for (const [buoc, hut] of [[[dan("12:gia", "41070000"), dan("14:gia", "41110000")], [false, true]], [[{ lam: "hoan-tac", thu: 0 }], [true]]]) {
+  const roi = { lam: "doi-ngay", dong: 16, ngay: "2026-08-20", tra: "chuyen" }, het = { lam: "mang", viec: "het" };
+  for (const [buoc, vet, ket, ghi] of [
+    [[dan("12:gia", "41070000"), dan("14:gia", "41110000")], ["lam", "lam"], "dat", ["41070000", "41110000"]],
+    [[{ lam: "hoan-tac", thu: 0 }], ["khong"], "dat", []],
+    [[roi, het, { ...roi, ngay: "2026-08-23" }], ["lam", "lam", "khong"], "dat", []],
+    [[roi, het, { lam: "xoa", o: "16:gia" }], ["lam", "lam", "hut"], "khong-ket-luan", []],
+  ]) {
     const kq = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: buoc.map((b, ma) => ({ ma, ...b })) });
-    assert.deepEqual([kq.loi, kq.vetBuoc.map((x) => x.hut), ketQua(kq)], [[], hut, "khong-ket-luan"]);
+    assert.deepEqual([kq.loi, kq.vetBuoc.map((x) => (x.hut ? "hut" : x.boQua ? "khong" : "lam")), ketQua(kq)], [[], vet, ket]);
+    assert.deepEqual(kq.lenh.filter((x) => x.duong === "trips/price" && x.status === 200).map((x) => x.than.unit_price_vnd), ghi);
   }
 });
 
@@ -155,9 +163,9 @@ test("nhập liệu: bộ kiểm hỏng không bị tính là lỗi web, cũng k
 // Bấm trượt thì con trỏ còn ở ô đang gõ dở. Người gõ giả từng quên điều đó, gõ số sau nối vào số trước rồi đổ lỗi cho web.
 test("nhập liệu: bấm hụt giữa lúc gõ dở thì số sau thay số trước, không gõ nối", async () => {
   const go = (so, phim = null) => ({ lam: "luot", tu: "12:gia", viec: [{ o: "12:gia", so, phim }] }), chuyen = (ngay) => ({ lam: "doi-ngay", dong: 16, ngay, tra: "chuyen" }), het = { lam: "mang", viec: "het" };
-  const { loi, hut, hong, lenh, vetBuoc } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [chuyen("2026-08-20"), het, go("41040000"), chuyen("2026-08-23"), go("41070000", "Enter"), het] });
-  assert.deepEqual([loi, hut, hong], [[], 1, null], "chuyến 16 đã sang tháng khác nên lần bấm thứ hai vào ngày của nó phải hụt");
-  assert.deepEqual(vetBuoc.map((b) => [b.lam, b.hut]), [["doi-ngay", false], ["mang", false], ["luot", false], ["doi-ngay", true], ["luot", false], ["mang", false]], "vết nói đúng bước nào hụt");
+  const { loi, hut, hong, lenh, vetBuoc } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc: [chuyen("2026-08-20"), het, go("41040000"), { lam: "xoa", o: "16:gia" }, go("41070000", "Enter"), het] });
+  assert.deepEqual([loi, hut, hong], [[], 1, null], "chuyến 16 đã sang tháng khác nên bấm vào ô giá của nó phải hụt");
+  assert.deepEqual(vetBuoc.map((b) => [b.lam, b.hut]), [["doi-ngay", false], ["mang", false], ["luot", false], ["xoa", true], ["luot", false], ["mang", false]], "vết nói đúng bước nào hụt");
   assert.deepEqual(lenh.filter((x) => x.duong === "trips/price").map((x) => x.than.unit_price_vnd), ["41070000"]);
 });
 

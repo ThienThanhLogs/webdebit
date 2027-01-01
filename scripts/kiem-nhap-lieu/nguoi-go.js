@@ -90,7 +90,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const { cot } = chuoi.mau, cong = cot === "khac";
   const ghiVet = (...x) => vet.push(x.join(" "));
   const cho = [], traLoi = new Map(), lenh = [];
-  let hut = 0, cuoi = false, hongMang = false, thuLaiVoCo = false;
+  let hut = 0, boQua = false, cuoi = false, hongMang = false, thuLaiVoCo = false;
 
   // ---- Mạng: giữ lại, chỉ trả lời khi có bước mang ----
   await page.route((url) => GIU.test(url.pathname) && !/preview|find/.test(url.pathname), async (route) => {
@@ -219,6 +219,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     if (trong) await cho.click();
     return trong;
   }
+  const oThang9 = (id) => world.trips.find((t) => t.id === id)?.event_date.startsWith("2026-09") ?? false;
   const biKhungChe = (o) => page.evaluate((chon) => {
     const n = document.querySelector(chon), r = n?.getBoundingClientRect();
     return Boolean(r?.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".fee-drawer") && document.querySelector(".fee-close"));
@@ -233,7 +234,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     // Khung ô Khác còn mở và che đúng ô đó: người thật đóng khung trước rồi bấm.
     if (await biKhungChe(o)) { ghiVet("đóng khung ô Khác"); await page.locator(".fee-close").first().click(); await chay(50); }
     // Bấm hụt thì con trỏ chưa đi đâu, số đang gõ dở vẫn ở ô cũ: quên nó thì lượt sau gõ nối vào và đổ lỗi cho web.
-    if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o); return null; }
+    if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o, await page.locator(oTren(o)).count() ? "bị che" : "không có trên màn"); return null; }
     goDo = null;
     await chay(50);
     await lang();
@@ -282,6 +283,8 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       ghiVet("xóa", o, chot ?? "");
     },
     async dan({ tu, so }) {
+      // Lượt dán trước còn "Đang ghi…" thì người thật đợi nó xong rồi mới dán tiếp; đợi hết việc mà nút vẫn tắt thì là hụt.
+      for (let i = 0; i < 12 && cho.length && await page.locator(".paste-write[disabled]").count(); i += 1) { ghiVet("đợi lượt dán trước"); await traLai(cho[0], "xong"); await chay(50); await lang(); }
       const thay = await bamO(tu);
       if (!thay) return;
       await phim("Escape");
@@ -296,7 +299,7 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
       // Trước khi bấm Ghi, người dán đọc khung xem lại: dòng "Dòng 2 · … 61.090.000 đ → 41.110.000 đ, ghi đè giá đang có" là đã thấy số đang có.
       const xem = await page.evaluate(() => [...document.querySelectorAll(".paste-review .paste-list .what")].map((n) => n.innerText));
       const thayODong = (i) => soTrong(xem.find((d) => d.startsWith(`Dòng ${i + 1} `)) ?? "");
-      if (!await bam(page.locator(".paste-write").first())) { hut += 1; ghiVet("hụt dán"); await phim("Escape"); return; }
+      if (!await bam(page.locator(".paste-write").first())) { hut += 1; ghiVet("hụt dán", await page.evaluate(() => { const n = document.querySelector(".paste-write"); return n ? `nút ${n.disabled ? "tắt" : "bị che"}: ${n.closest(".paste-review")?.innerText.slice(0, 300).replace(/\s+/g, " ")}` : "không có khung dán: " + (document.activeElement?.outerHTML ?? "").slice(0, 160); })); await phim("Escape"); return; }
       const cum = giay.lanDan();
       for (const [i, x] of so.entries()) { const o = `${thuTu[thuTu.indexOf(Number(dau)) + i]}:gia`; giay.dinhGo(o, x, [...(thay.get(o)?.hien ?? []), ...thayODong(i)], { cum }); }
       ghiVet("dán", so.join(","), "từ", tu);
@@ -305,6 +308,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     },
     async "doi-ngay"({ dong, ngay, tra }) {
       const o = `${dong}:ngay`;
+      await veThang9();
+      // Sổ cho biết chuyến đã sang tháng khác thì không có ô để đổi: việc này không áp dụng. Sổ còn để nó ở tháng 9 mà màn không có ô thì vẫn là hụt.
+      if (!await page.locator(oTren(o)).count() && !oThang9(dong)) { boQua = true; ghiVet("không áp dụng: chuyến đã rời tháng", o); return; }
       const thay = await bamO(o);
       if (!thay) return;
       const cu = thay.get(o)?.hien ?? [], [y, m, d] = ngay.split("-");
@@ -321,8 +327,11 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     },
     async "hoan-tac"({ thu }) {
       await veThang9();
-      const nut = page.locator(".ghost-undo"), co = await nut.count();
-      if (!co) { hut += 1; return; }
+      const nut = page.locator(".ghost-undo");
+      for (let i = 0; i < 12 && cho.length && !await nut.count(); i += 1) { ghiVet("đợi nút Hoàn tác"); await traLai(cho[0], "xong"); await chay(50); await lang(); }
+      const co = await nut.count();
+      if (!co && world.trips.every((t) => oThang9(t.id))) { boQua = true; ghiVet("không áp dụng: không chuyến nào đã chuyển đi"); return; }
+      if (!co) { hut += 1; ghiVet("hụt Hoàn tác: có chuyến đã chuyển đi mà không có nút"); return; }
       const dong = nut.nth(thu % co), chu = await dong.evaluate((n) => ({ ghost: n.dataset.ghost, cau: n.closest("tr").innerText }));
       const id = chu.ghost.split("-")[1], [, d, m, y] = /ngày cũ (\d\d)\/(\d\d)\/(\d{4})/.exec(chu.cau) ?? [];
       // Người bấm thấy ngày đang ở tháng nào chứ không thấy ngày người khác vừa sửa, nên `thay` là ngày do chính họ đã đổi.
@@ -380,8 +389,9 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
   const banRon = () => page.evaluate(() => window.SoKhachV7Api.busyCount());
   for (const b of chuoi.buoc) {
     const truoc = hut;
+    boQua = false;
     await LAM[b.lam](b);
-    vetBuoc.push({ ma: b.ma, lam: b.lam, hut: hut > truoc });
+    vetBuoc.push({ ma: b.ma, lam: b.lam, hut: hut > truoc, ...(boQua && { boQua }) });
     // Màn đang nói "Chưa rõ lệnh đã lưu, Thử lại" là còn một việc chưa có kết quả: chưa phải lúc so màn với sổ.
     const doiThuLai = await page.locator(".retry-command").count() > 0;
     if (doiThuLai && !hongMang) thuLaiVoCo = true;

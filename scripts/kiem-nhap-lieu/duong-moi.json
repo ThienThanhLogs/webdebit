@@ -221,8 +221,8 @@
  },
  "hutGoc": {
   "v445-hoan-tac-hai-lan.json": {
-   "so": 3,
-   "vi": "lệnh Hoàn tác đã được nhận nên dòng đó và nút Hoàn tác không còn để bấm lần nữa"
+   "so": 0,
+   "vi": "đường mới làm được trọn chuỗi; đường cũ còn hụt một cú"
   }
  },
  "seedThem": [

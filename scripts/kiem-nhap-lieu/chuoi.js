@@ -208,9 +208,10 @@ const VIEC_BAM = { luot: "gõ liền", xoa: "xóa", dan: "dán", "doi-ngay": "đ
 /** Cộng vào `tong` phần chuỗi định làm và phần đã làm thật: bước phải bấm (theo loại), số phải gõ. Bấm hụt thì các số của lượt đó không được gõ,
  * nên "không có lỗi mới" chỉ nói về phần đã làm. */
 function doPhu(tong, chuoi, { vetBuoc, vet }) {
-  const xong = new Set((vetBuoc ?? []).filter((b) => !b.hut).map((b) => b.ma));
+  const xong = new Set((vetBuoc ?? []).filter((b) => !b.hut).map((b) => b.ma)), khong = new Set((vetBuoc ?? []).filter((b) => b.boQua).map((b) => b.ma));
   for (const b of chuoi.buoc.filter((x) => VIEC_BAM[x.lam])) {
-    const dem = tong.viec[b.lam] ??= { dinh: 0, hut: 0 };
+    const dem = tong.viec[b.lam] ??= { dinh: 0, hut: 0, khong: 0 };
+    if (khong.has(b.ma)) { dem.khong += 1; continue; }   // không có gì để làm: không tính là đã làm, cũng không là hụt
     dem.dinh += 1;
     if (!xong.has(b.ma)) dem.hut += 1;
   }
@@ -219,8 +220,8 @@ function doPhu(tong, chuoi, { vetBuoc, vet }) {
   return tong;
 }
 const kePhu = ({ viec, soDinh, soGo }) => {
-  const ds = Object.entries(viec), dinh = ds.reduce((n, [, x]) => n + x.dinh, 0), hut = ds.reduce((n, [, x]) => n + x.hut, 0);
-  return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}.`;
+  const ds = Object.entries(viec), dinh = ds.reduce((n, [, x]) => n + x.dinh, 0), hut = ds.reduce((n, [, x]) => n + x.hut, 0), khong = ds.filter(([, x]) => x.khong);
+  return `Đã làm trọn ${dinh - hut}/${dinh} bước phải bấm, gõ ${soGo}/${soDinh} số${hut ? `. Hụt: ${ds.filter(([, x]) => x.hut).map(([lam, x]) => `${VIEC_BAM[lam]} ${x.hut}/${x.dinh}`).join(", ")}` : ""}${khong.length ? `. Không áp dụng (chuyến đã rời tháng, chưa có gì để hoàn tác): ${khong.map(([lam, x]) => `${VIEC_BAM[lam]} ${x.khong}`).join(", ")}` : ""}.`;
 };
 
 module.exports = { VIEC_BAM, doPhu, kePhu, PHIEN, DONG, NHOM, NGOAI_SACH, KEM_SACH, ngauNhien, mauSo, sinh, nhoHon, rutGon, dauHieu, chuDau, ke };
