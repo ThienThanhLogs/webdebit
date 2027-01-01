@@ -248,6 +248,7 @@ const SoKhachV7LoiNhap = (() => {
       if (value === '') {
         if (d.saw.state === 'value') xep(d.addr, d.addr.col.startsWith('line:') ? 'void' : 'clear', d.saw, null, 'type', leaving);
       } else if (!cho && value === giaTri(d.saw) && value === shown(d.addr) && !(d.note !== undefined && d.addr.col.startsWith('line:'))) {
+        if (d.addr.col.startsWith('fee:')) s.goLai = { addr: d.addr, value };   // bản sổ mới hơn chưa vẽ: trang so lại và nói
         return true;   // gõ lại đúng số đang có, không kèm ghi chú của khoản: không có gì để gửi
       } else if (d.addr.col === 'date') doiNgay(d.addr, d.saw, value);
       else xep(d.addr, 'set', d.saw, value, 'type', leaving, { note: d.note });

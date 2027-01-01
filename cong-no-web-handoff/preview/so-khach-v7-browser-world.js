@@ -212,7 +212,9 @@ function applyFee(world, url, body) {
   world.events.unshift({ kind, actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z', before: { targets: before, batch_count: infos.length },
     after: { targets: infos.map(info => ({ ...(info.legacy ? { legacy_row_id: info.row.id, counted_vnd: info.row.current.counted_vnd } : { trip_id: info.row.id }), fee_lines: info.lines })), batch_count: infos.length } });
   world.version += 1;
-  return [200, { ok: true, version: world.version }];   // như _change_trip_fees → _finish_command
+  // Như _change_trip_fees → _finish_command: kèm các khoản sau lệnh của từng dòng; trang nhận ra khoản mang mã mới và tổng mới nhờ phần này.
+  return [200, { ok: true, version: world.version, targets: structuredClone(infos.map(info => ({
+    ...(info.legacy ? { legacy_row_id: info.row.id } : { trip_id: info.row.id }), fee_lines: info.lines }))) }];
 }
 
 // NUT-XOA-DONG-02: như delete_rows — kiểm mọi dòng trước, một dòng không còn thì không xóa dòng nào; rồi gọi lần lượt lệnh xóa
@@ -747,8 +749,7 @@ async function withPage(fn, setup = () => {}) {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    // SO-GON-04: sổ chỉ mở sẵn tháng hiện tại và tháng liền trước. Dữ liệu giả nằm ở tháng 9/2026 nên mặc định mở tháng đó
+    page.on('pageerror', error => errors.push(error.message));    // SO-GON-04: sổ chỉ mở sẵn tháng hiện tại và tháng liền trước. Dữ liệu giả nằm ở tháng 9/2026 nên mặc định mở tháng đó
     // (?month=) để test không đổi theo ngày chạy; world.month = null để thử đúng mặc định.
     const month = world.month === undefined ? '&month=2026-09' : world.month ? `&month=${world.month}` : '';
     if (world.clock) await page.clock.setFixedTime(world.clock);   // ca cần đúng một ngày khác thì dừng đồng hồ trang ở đó

@@ -137,8 +137,25 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Mỗi việc là một ý định của lõi: thứ tự, khóa và Thử lại là của lõi với tầng gửi (api.nhapLoi); khung chỉ giữ dòng "đang lưu" và câu báo.
   let theo = [];   // việc đã giao, chưa có kết quả; job.id là mã lệnh (chưa có: đang thêm loại mới)
   function cho(job) { take(job); theo.push(job); }
+  // Đợi các việc `truoc` có kết quả (hay rời danh sách). Việc đang đợi vẫn nằm trong `theo`, nên khung vẽ số của nó và trang còn cảnh báo khi đóng.
+  const doi = [];
+  const xong = truoc => new Promise(resolve => {
+    const thu = () => (truoc.some(item => theo.includes(item)) ? doi.push(thu) : resolve());
+    thu();
+  });
+  const bao = () => { for (const thu of doi.splice(0)) thu(); };
+  const cungDong = job => theo.filter(item => item !== job && item.targets.some(target => job.targets.includes(target)));
+  // Việc đã đợi xong chuyển sang hàng việc của khung, giữ thứ tự gõ. Đợi lượt gửi của lõi xong hẳn đã: lời từ chối của việc trước được đếm
+  // sau khi việc đó có kết quả, đi sớm thì việc này tưởng là lời từ chối mới của mình.
+  const chuyen = async job => {
+    await api.afterQueue?.(api.refusals());
+    theo = theo.filter(item => item !== job);
+    jobs.push(job);
+    next();
+    bao();
+  };
   function gan(job, id) {
-    if (id === null) { theo = theo.filter(item => item !== job); return; }   // lõi không nhận gì: gõ lại đúng số đang có
+    if (id === null) { theo = theo.filter(item => item !== job); bao(); return; }   // lõi không nhận gì: gõ lại đúng số đang có
     job.id = id;
     api.nhapLoi.nghe(xet);
     xet();
@@ -150,6 +167,23 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     theo = theo.filter(item => item !== job);
     record(job, reply);
     tellMissed();
+    bao();
+  }
+  // Máy chủ từ chối vì số đã thấy, mà Thành tiền của dòng nay khác số người gõ đã đồng ý: nêu đúng lý do đó (câu của fee-ui) và trả số về ô như
+  // đường cũ, không phải hai nút "số của tôi / số đang có". Xét lại mỗi khi sổ đọc lại, vì lúc bị từ chối màn còn là sổ cũ.
+  function lechThanhTien() {
+    for (const job of refused.filter(item => item.xetLech && item.agreed?.size)) {
+      // job.xetLech tắt: lượt xet() lồng trong bo() của việc trước đã xử lý việc này rồi.
+      const off = job.xetLech && shifted(job, job.targets.map(ctx.feeTarget).filter(Boolean), job.doi);
+      if (!off) continue;
+      const error = `Thành tiền của ${off.what} đã khác lúc nhập. Làm lại để xem số mới.`;
+      const { id } = job;
+      Object.assign(job, { error, clash: false, xetLech: false, id: undefined });
+      api.nhapLoi.bo(id);   // sau khi đánh dấu: bo() báo lại cho xet() ngay trong lúc gọi
+      if (!hooks.isOpen(job)) missed.push(job);
+      hooks.settled(job, { error });
+      tellMissed();
+    }
   }
   function xet() {
     for (const job of theo.filter(item => item.id)) {
@@ -157,12 +191,14 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
       const result = api.nhapLoi.ketQua(job.id);
       if (result.ket) {
         const done = result.ket === 'saved' || result.ket === 'same';
+        job.xetLech = ['CELL_CHANGED', 'CELL_STOPPED'].includes(result.code);
         settle(job, done ? {} : { error: coreError(result), clash: !job.line && api.nhapLoi.xungDot(job.id) !== null });
       } else if (Boolean(job.unsure) !== result.chuaRo || Boolean(job.dung) !== result.dung) {
         Object.assign(job, { unsure: result.chuaRo, dung: result.dung });
         if (job.unsure) hooks.unsure(job); else hooks.changed();
       }
     }
+    lechThanhTien();
     // Khoản đụng số người khác: bản sổ mới về thì câu và hai nút đổi theo.
     for (const job of refused.filter(item => item.clash)) {
       const seen = JSON.stringify(api.nhapLoi.xungDot(job.id));
@@ -258,6 +294,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   // Ghi vào việc Thành tiền sẽ có của từng dòng phải hỏi. Trả các dòng cần hỏi: dòng mà việc đang đợi trước đó đã hỏi thì thôi.
   function agree(job, infos, change) {
     const asked = infos.filter(info => info.countedDiffers);
+    job.doi = change;
     const news = asked.filter(info => ![...ahead(), ...theo].some(other => other.agreed?.has(info.target)));
     job.agreed = new Map(asked.map(info => [info.target, totalOf(info, linesAfter(info), change)]));
     return news;
@@ -311,8 +348,8 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     const theirs = api.nhapLoi.xungDot(job.id);
     if (!theirs?.doc) return refusal(job, at, `: ${job.error}`);
     const name = ctx.feeTypeName(job.typeId);
-    const now = theirs.dang === null ? `không có khoản ${name}` : `${name} ${ctx.model.formatVnd(BigInt(theirs.dang))}`;
-    return refusal(job, at, `: sổ đang có ${now}.`, `${theirs.ghi ? `<button type="button" class="loi-ghi fee-mine" data-at="${at}">Ghi số của tôi</button>` : ''}`
+    const said = theirs.dang === null ? `sổ không có khoản ${name}` : `sổ đang có ${name} ${ctx.model.formatVnd(BigInt(theirs.dang))}`;
+    return refusal(job, at, `: ${said}.`,`${theirs.ghi ? `<button type="button" class="loi-ghi fee-mine" data-at="${at}">Ghi số của tôi</button>` : ''}`
       + `<button type="button" class="loi-giu fee-keep" data-at="${at}">Giữ số đang có</button>`);
   }
   function messages(where) {
@@ -334,11 +371,11 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   return {
     redraw, frozen, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
     add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
-    cho, gan, settle, expect, inOldQueue, writeMine, refusedAt: at => refused[at],
+    cho, gan, settle, xong, chuyen, cungDong, expect, inOldQueue, writeMine, refusedAt: at => refused[at],
     refused: where => refused.filter(job => job.where === where),
     dismiss: at => { const [gone] = refused.splice(at, 1); if (gone?.id) api.nhapLoi?.bo(gone.id); },
     busy: () => jobs.length > 0 || theo.length > 0,
-    unsure: () => Boolean(jobs[0]?.unsure),
+    unsure: () => Boolean(jobs[0]?.unsure) || theo.some(job => job.unsure),   // việc của lõi chưa rõ cũng chặn việc mới
   };
 };
 

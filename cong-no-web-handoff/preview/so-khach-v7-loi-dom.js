@@ -284,7 +284,16 @@
     veChan: (...args) => ctx.veChan(...args), feeClear: (row, type) => ctx.feeClear(row, type) });
   // Viên tháng, nút Cần xử lý, nhãn tạm tính đếm cả số đang chờ hỏi (loiCho) và dòng còn số chưa lưu (loiChuaLuu): đổi hai tập đó thì sổ vẽ lại một nhịp sau.
   let counted = '', countedFees = '';
+  // Gõ lại đúng số cũ của ô phí mà sổ vừa đọc có số khác, màn chưa kịp vẽ: người gõ tưởng ô đang là số mình gõ. Nói như trang hôm nay.
+  function goLaiSoCu() {
+    const g = s.goLai;
+    s.goLai = null;
+    if (!g || !ctx.snapshot) return;
+    const dang = SoKhachV7LoiO.docSo(ctx.snapshot, model.legacyShown).cells.get(`${g.addr.row}|${g.addr.col}`) ?? null;
+    if (dang !== g.value) ctx.feeChanged(g.addr.row, g.addr.col.slice(4), BigInt(g.value));
+  }
   function after() {
+    goLaiSoCu();
     gui?.day?.();
     paint();
     paintStopped();
