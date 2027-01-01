@@ -220,7 +220,7 @@
     const box = el.querySelector('input');
     opened = { el, value, hint };
     box.focus({ preventScroll: true });
-    if (atEnd) box.setSelectionRange(box.value.length, box.value.length); else box.select();
+    if (atEnd && !draft?.khay) box.setSelectionRange(box.value.length, box.value.length); else box.select();   // số từ khay: gõ là đè, không nối
   }
   function closeCell() {
     if (!opened) return;
@@ -458,7 +458,7 @@
         if (!s.active) on.click(STOP);
       } else if (dangHoi || !waiting || s.draft || s.loose) on.esc();   // câu hỏi đã đóng thì Esc nữa không đưa đi đâu
       after();
-      if (s.active && khoa(s.active) !== at) go();
+      if ((s.active && khoa(s.active)) !== at) go();   // cả khi lõi vừa dừng (s.active null): ô được tô là ô nhận chữ số
     } else if (key === 'Delete' || key === 'Backspace') {
       // Đang chọn một vùng ô phí thì phím xóa là của cả vùng, như đường cũ.
       if (waiting && !(o.col !== 'price' && root.querySelector('.trip-list td.cell-range'))) {

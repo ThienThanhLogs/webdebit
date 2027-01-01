@@ -763,8 +763,11 @@ both('23. sửa số, sửa ghi chú, xóa một khoản ở khung: số đang n
     ['sửa ghi chú', (door, id) => door.suaKhoan('trip:13', id, '70000', 'mới'), [['70000', 'mới']]],
     ['xóa', (door, id) => door.xoaKhoan('trip:13', id), []]]) {
     const { server, a, lineId, door } = await coSoOKhay(libs);
+    // Khung không đụng chỗ người gõ đang đứng: con trỏ, chỗ đang chép dở, số chờ tới lượt bấm.
+    const cho = () => structuredClone([a.core.s.active, a.core.s.tro, a.core.s.cho]), truoc = cho();
     act(door, lineId);
     await rest();
+    assert.deepEqual(cho(), truoc, how);
     assert.deepEqual([a.tray(), server.writes.filter(write => write.value === '1600000').length, lines(server.trip(13))], [['1600000'], 0, left], how);
   }
 },
