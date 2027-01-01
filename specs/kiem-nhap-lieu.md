@@ -144,7 +144,7 @@ Khi đỏ:
 
 | Bộ | Khi nào | Gồm | Đo trên PC, 29/12/2026 |
 | --- | --- | --- | --- |
-| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 41 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, 8 ca hai máy, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; 35 ca, 4 chuỗi gốc lấy từ CI, 13 seed chạy đúng hết và 12 seed gặp lỗi đã có thẻ trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
+| Nhanh | Mỗi PR, trong `test.yml` | 4.000 chuỗi mô hình, 41 lỗi cài vào mô hình, 11 lõi sai mà tự nhất quán, 8 ca hai máy, tình huống viết tay của tờ giấy, tiến trình con hỏng của cài lỗi ngược; mọi file trong `ca/`, 4 chuỗi gốc lấy từ CI, các seed chạy đúng hết (`nhanh.js`) và các seed gặp lỗi đã có thẻ (`seed-co-dinh.json`) trên trình duyệt, một lượt so hai lần phát lại, bảy lượt tìm thật với chuỗi đã biết trước kết quả. Số chuỗi cố định, không phụ thuộc giờ chạy hay số lượt | 81 giây cả hai file (30/12/2026) |
 | Cài lỗi ngược | PR sửa chính bộ kiểm (`nhap-lieu-dem.yml`) | Cài 29 lỗi ngược (2 lỗi thử theo luật lượt sạch), không tìm bằng seed mới | 3 phút |
 | Đêm | 03:10 mỗi đêm và chạy tay, tối đa 20 phút mỗi lượt (`nhap-lieu-dem.yml`) | Ba job riêng, mỗi job một màu: `cai-loi`, `sach` 15 phút, `day-du` 15 phút, hai job sau dùng seed mới. Artifact của mỗi lượt giữ tổng kết và mọi chuỗi vi phạm hay không kết luận được | 3 phút; hai lượt tìm khoảng 50 chuỗi mỗi phút |
 
@@ -191,7 +191,15 @@ Thẻ đã biết:
 | Chưa có chuỗi trong bộ này | v338, v346, v351, v367, v377, v404, v419, v428, v429, v431 |
 | Ngoài phạm vi (bot) | v420, v423, v430 |
 
-29 lỗi cài ngược, đều bị bắt đúng loại lỗi: 27 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)). Trang chặn việc vẽ đè lúc đang gõ ở hai chỗ; phá một chỗ thì trang vẫn đúng, nên lỗi cài phá cả hai.
+29 lỗi cài ngược, đều bị bắt đúng loại lỗi: 27 bởi bộ nhanh, 2 bởi các chuỗi và luật của lượt sạch ([nghiệm thu](#12-nghiệm-thu-chặng-0)).
+
+**Viết lại cả 29 lỗi cài cho đường nhập mới (2/1/2027, chặng 6).** Gỡ đường cũ xong thì 8 lỗi cài không còn chỗ cài, nhiều lỗi khác nằm ở mã mà số gõ không còn đi qua. Lượt đầu với bộ mới lọt 5, và 2 bị bắt vì lý do khác:
+
+| Lọt vì | Đã làm |
+| --- | --- |
+| Không ca nào thử tình huống đó: bấm chuột ra ngoài; đồng nghiệp thêm chuyến giữa lượt gõ; đồng nghiệp chuyển tháng chuyến đang gõ dở; Esc ở ô phí đang có khoản | thêm bốn ca `dung-…` |
+| Bộ kiểm chỉ đọc câu đếm của đường cũ ("Ghi được 1/3 giá rồi dừng"), nên trang mới nói "Ghi được 3/3 giá" lúc sổ nhận 2 mà vẫn xanh | đọc "Ghi được n/m giá" và "Đã ghi n giá"; chỉ đếm mà không nêu số nào chưa vào thì không tính là đã báo |
+| Lỗi cài không trúng: trang không vẽ lại lúc ô đang mở, hay máy chủ đã chặn trước | cài lại đúng chỗ số có thể sai |
 
 ## 8. Chặn mã mới phá quyền sở hữu (ĐỀ XUẤT)
 

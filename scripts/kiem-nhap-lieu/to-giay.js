@@ -63,7 +63,7 @@ function toGiay() {
   return {
     loi,
     daGo: (so) => go.some((x) => x.so === so),
-    // `cum`: số nằm trong một lượt dán (số của lượt, lấy ở lanDan). Lượt dán dừng giữa chừng thì màn nói "Ghi được 1/3 giá rồi dừng", đủ để biết từ số nào trở đi chưa vào.
+    // `cum`: số nằm trong một lượt dán (số của lượt, lấy ở lanDan). Màn nói "Ghi được 1/3 giá" thì số đếm phải đúng, và số nào chưa vào vẫn phải có tên.
     // `nut`: việc chốt bằng một nút (Chuyển, Hoàn tác). Câu "Lệnh vừa bấm chưa ghi" nói về việc này, không nói về số gõ tay.
     dinhGo(o, so, thay, { cum = 0, nut = false } = {}) { go.push({ so, o, thay: thay ?? [], cum, nut, luc: ++luc }); },
     // Số không còn là việc phải làm, nên không vào sổ là đúng: người gõ tự bỏ (Esc khi chưa rời ô), hay nút Hoàn tác nói "Chưa hoàn tác gì"
@@ -132,8 +132,9 @@ function toGiay() {
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
       const lay = (ds) => new Set(ds.flatMap(soTrong)), noi = lay(cau.filter((c) => !khoeLuu(c))), khoe = lay(noiRa.map((n) => n.cau).filter(khoeLuu));
       const cum = (id) => go.filter((x) => x.cum === id), daGhi = (id) => cum(id).filter((x) => vao.some((v) => v.so === x.so && v.o === x.o)).length;
-      const dem = (c) => { const m = /Ghi được (\d+)\/(\d+) .*dừng/.exec(c); return m && { ghi: Number(m[1]), tong: Number(m[2]) }; };
-      const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c) || dem(c)?.tong === cum(x.cum).length && dem(c).ghi === daGhi(x.cum));
+      // Câu tổng của lượt dán: "Ghi được 2/3 giá." hay "Đã ghi 3 giá."; một dòng có thể nói về vài lượt.
+      const dem = (c) => [...c.matchAll(/Ghi được (\d+)\/(\d+) giá|Đã ghi (\d+) giá/g)].map((m) => ({ ghi: Number(m[1] ?? m[3]), tong: Number(m[2] ?? m[3]) }));
+      const dungCum = (ds, x) => x.cum && ds.some((c) => /Các số vừa dán chưa ghi/.test(c));   // chỉ đếm mà không nêu số nào chưa vào thì chưa phải là báo
       // Câu nói gộp "và 2 ô khác" chỉ đủ cho hai số, "Lệnh vừa bấm chưa ghi" chỉ nói về nút bấm sau cùng. Số rơi nhiều hơn thế vẫn là mất im.
       const goi = (o, t) => Boolean(ten(o)) && t.includes(ten(o)) && cotCuaTen(t) === o.split(":")[1];
       // Luật (5) đòi nêu tên ô kèm số đã gõ. Tên không kèm số chỉ đủ khi chính ô đó vừa bị xóa trắng (không có số nào để nêu), và mỗi lần xóa chỉ
@@ -148,9 +149,7 @@ function toGiay() {
       const tungBao = (x) => [(ds) => lay(ds.filter((c) => !khoeLuu(c))).has(x.so), (ds) => dungCum(ds, x), (ds) => x === nutCuoi && cauNut(ds)]
         .some((noiToi) => noiRa.some((n) => n.luc > x.luc && noiToi([n.cau]) && !noiToi(n.truoc)));
       const coBao = [];
-      for (const c of cau) {
-        const m = dem(c);
-        if (!m) continue;
+      for (const m of cau.flatMap(dem)) {
         const cac = [...new Set(go.map((x) => x.cum).filter(Boolean))].filter((id) => cum(id).length === m.tong), sai = cac.at(-1);
         if (sai && !cac.some((id) => daGhi(id) === m.ghi)) them(m.ghi > daGhi(sai) ? "BAO-DA-LUU" : "BAO-SAI", cum(sai)[0].o, `màn nói ghi được ${m.ghi}/${m.tong} số vừa dán, sổ nhận ${daGhi(sai)}`);
       }

@@ -1,0 +1,97 @@
+{
+ "the": null,
+ "ten": "Vừa tới ô kế, chưa gõ chữ số nào, thì đồng nghiệp thêm chuyến ngay dưới: số đang gõ vào đúng chuyến, số sau nữa không vào chuyến mới (NHAP-LIEU-01 (11))",
+ "mong": [],
+ "chuoi": {
+  "phien": 1,
+  "hat": null,
+  "mau": {
+   "cot": "rieng",
+   "chuyen": [
+    {
+     "id": 11,
+     "ngay": "2026-09-15",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 12,
+     "ngay": "2026-09-16",
+     "gia": "50000000",
+     "phi": [
+      "250000"
+     ]
+    },
+    {
+     "id": 13,
+     "ngay": "2026-09-17",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 14,
+     "ngay": "2026-09-18",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 15,
+     "ngay": "2026-09-19",
+     "gia": "50000000",
+     "phi": []
+    },
+    {
+     "id": 16,
+     "ngay": "2026-09-20",
+     "gia": "50000000",
+     "phi": []
+    }
+   ]
+  },
+  "nhip": 60,
+  "buoc": [
+   {
+    "lam": "luot",
+    "tu": "12:gia",
+    "viec": [
+     {
+      "so": "41010000",
+      "o": "12:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "chen",
+      "truoc": 14
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "so": "41020000",
+      "o": "13:gia",
+      "phim": "Enter"
+     },
+     {
+      "lam": "mang",
+      "viec": "het",
+      "thu": 0
+     },
+     {
+      "so": "41030000",
+      "o": "14:gia",
+      "phim": "Enter"
+     }
+    ]
+   },
+   {
+    "lam": "mang",
+    "viec": "het",
+    "thu": 0
+   }
+  ]
+ }
+}
