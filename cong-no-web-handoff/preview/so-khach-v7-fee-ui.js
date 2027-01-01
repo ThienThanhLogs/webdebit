@@ -37,11 +37,7 @@
 
   const types = () => ctx.feeTypes ?? [];
   const typeOf = id => types().find(type => Number(type.id) === Number(id));
-  // Khoản mới chọn được: loại đang dùng, trừ "Phụ phí ban đầu" (chỉ migration tạo) và Cước tàu khi sổ không có cột đó hay khi đổi
-  // loại một khoản có sẵn (COT-CUOC-TAU-01). Khoản cũ giữ được loại hiện có.
-  const offered = (type, keep) => type.active && type.system_key !== 'initial'
-    && (type.system_key !== 'ocean' || keep === undefined && Number(type.id) === ctx.oceanId);
-  const usable = keep => types().filter(type => offered(type, keep) || Number(type.id) === Number(keep));
+  const usable = keep => model.pickableTypes(types(), ctx.oceanId, keep);   // khoản cũ giữ được loại hiện có
   const options = (selectedId, keep) => usable(keep).map(type =>
     `<option value="${type.id}"${Number(type.id) === Number(selectedId) ? ' selected' : ''}>${escape(type.name)}</option>`).join('');
 
@@ -520,7 +516,7 @@
     const stop = (message, spot) => { drawerError = message; renderDrawer(); adder(spot).focus({ preventScroll: true }); return ''; };
     if (!name) return stop('Nhập tên loại mới.', 'name');
     if (!twin) return name;
-    if (!offered(twin)) return stop(`Loại ${twin.name} đã có nhưng không chọn được ở đây.`, 'name');
+    if (!usable().some(type => Number(type.id) === Number(twin.id))) return stop(`Loại ${twin.name} đã có nhưng không chọn được ở đây.`, 'name');
     Object.assign(drawer, { naming: false, typeId: Number(twin.id) });
     return stop(`Đã có loại ${twin.name} nên chọn loại đó. Enter để lưu.`, 'amount');
   }
