@@ -104,6 +104,24 @@ def sua_so_bi_tu_choi(ca: Ca) -> list[str]:
     return ca.xong()
 
 
+def xoa_roi_them(ca: Ca) -> list[str]:
+    """Đỏ khi: xóa một khoản rồi gõ khoản cùng loại lúc lệnh xóa còn đang đi (mạng chậm) mà khoản mới bị từ chối hay mất."""
+    hang, loai = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Khác"]   # loại khung chọn sẵn khi mở từ ô Khác
+    _them_khoan(ca, hang, loai, 250_000)
+    ca.mo("A")
+    # Trả lời lệnh xóa về chậm: bấm xóa rồi gõ ngay, như người gõ liền tay.
+    ca.tay("mang", kieu=[{"kieu": "cham", "ms": 4000}])
+    ca.go([{"bam": o_khac(hang)}, {"bam": f"{KHUNG} .fee-del"}, {"chu": "300000"}, {"phim": "Enter"}, {"cho": 6000}])
+    ca.tay("yen")
+    ca.so.dat(hang, loai, None)
+    ca.so.dat(hang, loai, 300_000)
+    gui = [(x["duong"].rsplit("/v7/", 1)[-1], x["ma"]) for x in ca.gui()]
+    dung = [("trips/fees/void" if ca.loi else "trips/fees/void-many", 200), ("trips/fees/add", 200)]
+    sai = ([] if gui == dung else [f"lệnh đã gửi: {gui}"])
+    ca.go([{"bam": f"{KHUNG} .fee-close"}])
+    return sai + ca.xong()
+
+
 def _dat_cot(ca: Ca, khoa: str, cot: str) -> None:
     """Đổi bộ cột phụ phí chung mọi sổ. Các ca sau dùng chung DB này nên ca đổi phải trả lại."""
     ca.so.pg.sql(f"BEGIN; SET LOCAL sokhach.actor='fake-cai-dat'; SELECT sokhach.set_fee_columns('{khoa}', (SELECT coalesce(jsonb_agg(id "
@@ -148,7 +166,7 @@ def _go_theo_hang(ca: Ca) -> list[str]:
 
 
 CA = {"khung-nhieu-chuyen": khung_nhieu_chuyen, "doi-loai": doi_loai, "sua-so-bi-tu-choi": sua_so_bi_tu_choi}
-GO_HANG = {"go-theo-hang": go_theo_hang}   # cả hai đường
+GO_HANG = {"go-theo-hang": go_theo_hang, "xoa-roi-them": xoa_roi_them}   # cả hai đường
 
 
 def _bo_saw(ham):

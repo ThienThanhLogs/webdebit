@@ -1106,12 +1106,24 @@ test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh t
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  // Đường nhập mới: khoản cũ đã xóa xong trước khi khoản mới đi, nên số đã thấy kèm theo phải là "chưa có khoản loại này".
-  // ĐỎ ở đường mới cho tới khi lõi (so-khach-v7-loi-nhap.js, doiDaThay) dời số đã thấy của khoản thêm sau một lệnh xóa hay sửa khoản của chính mình.
   assert.deepEqual(strip(feePosts(world).at(-1)[1]), withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' }, null));
   assert.deepEqual(world.trips[0].fee_lines.map(line => line.amount_vnd), ['350000'], 'khoản gõ sau lệnh xóa của chính mình phải được ghi');
   assert.doesNotMatch(await page.locator('body').innerText(), /Chưa lưu/);
   assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '');
+}, twoOther));
+
+// Số đã thấy của khoản mới phải tính theo lệnh xóa còn đang đi: còn mang 880.000 vừa xóa thì máy chủ từ chối khoản gõ lại.
+test('khung phụ phí: xóa một khoản rồi gõ khoản cùng loại khi lệnh xóa còn đang ghi: khoản mới vẫn được ghi', async () => withPage(async ({ page, world }) => {
+  const release = await holdVoid(page), drawer = page.locator('.fee-drawer');
+  await other(page, 'trip:11').click();
+  await drawer.locator('.fee-del').click();
+  await page.waitForFunction(() => !document.querySelector('.fee-drawer tbody'));
+  await page.keyboard.type('350000');
+  await page.keyboard.press('Enter');
+  release();
+  await settled(page);
+  assert.deepEqual(world.trips[0].fee_lines.map(line => line.amount_vnd), ['350000']);
+  assert.doesNotMatch(await page.locator('body').innerText(), /Chưa lưu/);
 }, twoOther));
 
 // NHAP-LIEU-01 mục 8: sổ chỉ có cột Khác, gõ theo hàng. Hàng: 21 (chưa giá), 22, chuyến 11.
