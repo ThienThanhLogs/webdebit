@@ -60,6 +60,7 @@ const suites = {
     "scripts/test-keo-main-khi-mo-phien.js",
     "scripts/test-kiem-chung-web.js",
     "scripts/test-luot-test.js",
+    "scripts/test-mot-cua-nhap-lieu.js",
     "scripts/test-py-tests-lien-quan.js",
     "scripts/test-quet-bo-cuc.js",
     "scripts/test-review-tien.js",

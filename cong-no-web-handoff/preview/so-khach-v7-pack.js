@@ -4901,7 +4901,6 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7LoiGui;
 /* Chạy bóng lõi nhập liệu (NHAP-LIEU-01 chặng 2): nghe cùng sự kiện như đường cũ, đưa vào lõi (so-khach-v7-loi-nhap.js), so lệnh lõi định
    gửi với lệnh đường cũ gửi thật, chỉ đếm theo loại lệch. Không gửi gì, không đặt con trỏ, không chặn sự kiện, không in hay lưu gì.
    Mặc định tắt. Bật bằng tham số trang loi-bong=arrows:…,secondMove:… (đủ hai khóa do người gọi chọn). */
-/* global SoKhachV7LoiNhap */
 window.SoKhachV7LoiBong = (() => {
   'use strict';
   const tat = { bat: false, gan() {}, veLai() {}, tong: () => null };

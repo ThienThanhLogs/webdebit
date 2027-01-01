@@ -271,6 +271,14 @@ const steps = [
     cwd: ROOT,
   },
   {
+    // Số gõ vào ô của Sổ khách chỉ gửi ở một file, con trỏ giữa các ô số chỉ một file dời (NHAP-LIEU-01 chặng 6): mỗi file còn lại có
+    // mức trần, chỉ được giảm. Lý do ở đầu file script.
+    name: "lint:cua  một cửa nhập liệu Sổ khách",
+    cmd: process.execPath,
+    args: [path.join(__dirname, "check-mot-cua-nhap-lieu.js")],
+    cwd: ROOT,
+  },
+  {
     // Màu, cỡ chữ, bo góc tự đặt và viền màu một bên trong CSS giao diện: mỗi file có mức trần, chỉ được giảm
     // (25/11/2026, người dùng chê giao diện "lộn xộn, trông như AI"). Lý do và bốn loại ở đầu file script.
     name: "lint:tok  token CSS chỉ được giảm",
