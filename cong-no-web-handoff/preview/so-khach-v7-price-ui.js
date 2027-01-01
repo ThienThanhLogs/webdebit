@@ -950,8 +950,4 @@
     ctx.redraw();
     root.querySelector(confirm ? '.price-table-write' : '.price-table-open')?.focus();
   });
-  // Chạy bóng lõi nhập liệu (mặc định tắt): chỉ nghe, so-khach-v7-loi-bong.js.
-  window.SoKhachV7LoiBong?.gan({ root, model, snapshot: () => ctx.snapshot,
-    // Ba hàm phụ phí để bóng hỏi "số này có phải chờ ở ô không" như đường cũ hỏi.
-    feeTarget: dich => ctx.feeTarget(dich), feeClear: (dich, loai) => ctx.feeClear(dich, loai), feeAsk: (dich, loai, so) => ctx.feeAsk(dich, loai, so) });
 };

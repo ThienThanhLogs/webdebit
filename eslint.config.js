@@ -135,16 +135,10 @@ module.exports = [
     },
   },
   {
-    files: [`${NHAP}dom.js`, `${NHAP}bong.js`],
+    files: [`${NHAP}dom.js`],
     rules: {
-      "no-restricted-globals": camTen("Lớp nối trang và chạy bóng không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...MANG),
-      "no-restricted-syntax": ["error", camGoi("Lớp nối trang và chạy bóng không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...GUI_LENH)],
-    },
-  },
-  {
-    files: [`${NHAP}bong.js`],
-    rules: {
-      "no-restricted-syntax": ["error", camGoi("Chạy bóng không gửi lệnh, không đặt con trỏ.", ...GUI_LENH, "focus", "select", "setSelectionRange", "preventDefault", "stopPropagation")],
+      "no-restricted-globals": camTen("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...MANG),
+      "no-restricted-syntax": ["error", camGoi("Lớp nối trang không gửi lệnh: việc đó của so-khach-v7-loi-gui.js.", ...GUI_LENH)],
     },
   },
   {
