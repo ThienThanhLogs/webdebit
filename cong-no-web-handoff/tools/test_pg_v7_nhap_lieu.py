@@ -603,6 +603,10 @@ CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoa
       "dong-goc-nhanh": dong_goc_nhanh}
 CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen,
               "tu-choi-khac": tu_choi_khac, "doc-chua-ve": doc_chua_ve, **CA_CANH_BAO}
+# Ca biết là còn đỏ với --loi vì phần đó chưa qua lõi hay đang sửa. CI chạy mọi ca trừ danh sách này, nên ca mới luôn được chạy mà không ai phải nhớ
+# thêm tên. Chỉ được bớt; chặng 6 xong khi danh sách rỗng và cờ --bo-con-do bị xóa.
+CON_DO = ("dan-de", "dan-de-cham", "dan-de-mat", "dan-chua-ro", "gia-roi-ngay", "gia-roi-ngay-cham", "gia-roi-ngay-mat", "hoan-tac", "hoan-tac-cham", "hoan-tac-mat",
+          "hoan-tac-dong-nghiep", "hoan-tac-o-khac", "xung-dot-loc", "doc-cham-xung-dot", "ctrl-bam")
 
 
 def main() -> int:
@@ -613,6 +617,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--loi", action="store_true", help="bật đường nhập liệu mới (?nhap-loi=1)")
     ap.add_argument("--ca", help="chỉ các ca này, cách nhau bằng dấu phẩy")
+    ap.add_argument("--bo-con-do", action="store_true", help="với --loi: bỏ các ca ở CON_DO và in tên chúng ra")
     ap.add_argument("--vai", default="v7_app", help="role của API; chỉ đổi khi thử trên PostgreSQL 17, bản này từ chối trigger hoãn của v7_app")
     ap.add_argument("--report", type=Path, help="ghi báo cáo JSON")
     ap.add_argument("--anh", type=Path, help="thư mục lưu ảnh màn của ca đỏ")
@@ -620,9 +625,13 @@ def main() -> int:
     hien_tai = CA | CA_CHANG_4
     moi = hien_tai | CA_LOI_MOI | CA_CHANG_4_LOI_MOI
     chon = args.ca.split(",") if args.ca else list(moi if args.loi else hien_tai)
-    if la := [ten for ten in chon if ten not in moi]:
+    if la := [ten for ten in (*chon, *CON_DO) if ten not in moi]:
         ap.error(f"không có ca {la}; các ca: {', '.join(moi)}")
-    report: dict = {"image": IMAGE, "duong": "lõi mới" if args.loi else "đường đang chạy", "vai": args.vai, "ca": {}, "result": "fail", "cleanup": "not_started"}
+    bo = [ten for ten in chon if args.loi and args.bo_con_do and ten in CON_DO]
+    chon = [ten for ten in chon if ten not in bo]
+    if bo:
+        print(f"KHÔNG KIỂM {len(bo)} ca biết là còn đỏ: {', '.join(bo)}", file=sys.stderr, flush=True)
+    report: dict = {"image": IMAGE, "duong": "lõi mới" if args.loi else "đường đang chạy", "vai": args.vai, "khong_kiem": bo, "ca": {}, "result": "fail", "cleanup": "not_started"}
     started = time.monotonic()
     try:
         with disposable_database(report) as pg, may_chu(pg, args.vai) as goc:

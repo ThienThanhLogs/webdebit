@@ -316,11 +316,14 @@ jobs:
           exit 1
       - name: Trang đang chạy trên web
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --anh anh-nhap-lieu
-      # Các ca đã đi hết qua lõi mới. Ca của dán, đổi ngày, hoàn tác, khung ô Khác thêm vào khi từng phần đó chuyển sang (chặng 4).
+      # Mọi ca, trừ các ca ở CON_DO trong file harness (phần chưa qua lõi); tên chúng được in ra ở đầu lượt.
       - name: Đường nhập liệu mới (?nhap-loi=1)
-        run: >-
-          uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi --anh anh-nhap-lieu-loi
-          --ca go-gia,go-phi,gia-co-phi,bam-ra-ngoai,mang-cham,mat-tra-loi,dong-goc,dong-goc-nhanh,dong-nghiep-o-khac,xung-dot,chuyen-bi-xoa,chuyen-sang-thang,mat-quyen,tu-choi-khac,doc-chua-ve,xoa-phi,xoa-phi-cham,xoa-phi-mat,xoa-dong-nghiep
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi --bo-con-do --anh anh-nhap-lieu-loi
+      # Chuỗi gõ ngẫu nhiên trên trang, qua lõi, máy chủ giả. Các nhóm bị tắt: thao tác chưa qua lõi, hay quy tắc còn chờ chủ nghiệp vụ.
+      - name: Gõ ngẫu nhiên qua đường nhập liệu mới
+        env:
+          WEBDEBIT_NHAP_LOI: "1"
+        run: node scripts/kiem-nhap-lieu/chay.js --tat hang,mui-ten,dan,doi-ngay,hoan-tac,chen --chuoi 60 --hat 70
       - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
