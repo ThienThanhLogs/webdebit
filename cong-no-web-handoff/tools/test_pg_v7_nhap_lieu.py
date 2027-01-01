@@ -625,7 +625,7 @@ def main() -> int:
     hien_tai = CA | CA_CHANG_4
     moi = hien_tai | CA_LOI_MOI | CA_CHANG_4_LOI_MOI
     chon = args.ca.split(",") if args.ca else list(moi if args.loi else hien_tai)
-    if la := [ten for ten in (*chon, *CON_DO) if ten not in moi]:
+    if la := [ten for ten in (*chon, *(CON_DO if args.bo_con_do else ())) if ten not in moi]:   # file khác mượn main() với bộ ca riêng thì không có các tên này
         ap.error(f"không có ca {la}; các ca: {', '.join(moi)}")
     bo = [ten for ten in chon if args.loi and args.bo_con_do and ten in CON_DO]
     chon = [ten for ten in chon if ten not in bo]
