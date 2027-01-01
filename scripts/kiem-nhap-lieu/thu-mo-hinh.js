@@ -22,7 +22,7 @@ const COT_MO_HINH = { gia: "gia", phi: "phi", khac: "khac", them: "them" };
  * không. Con trỏ do máy đưa tới chỉ đúng khi trỏ vào đúng dòng đang đọc; không thì phải dừng (`tro` null).
  */
 function nguoi(order, cells, ten, thang) {
-  const n = { tro: null, hop: false, roi: null, dang: null, dat: null, thuTu: [...order], giay: [...order], dong: 0, tay: true, dung: null, ve: null, nhe: false, xd: [], chan: new Set() }; // xd: số bị từ chối vì người khác đã đổi ô; chan: phạm vi máy chủ đã báo dừng
+  const n = { tro: null, hop: false, roi: null, dang: null, dat: null, thuTu: [...order], giay: [...order], dong: 0, tay: true, dung: null, ve: null, nhe: false, phu: [], giaCuoi: null, xd: [], chan: new Set() }; // xd: số bị từ chối vì người khác đã đổi ô; chan: phạm vi máy chủ đã báo dừng
   let cuaThang = new Map(thang);
   const so = new Map(cells), cho = []; // cho: số của mình đã rời ô, chưa có kết quả
   let ban = 1, thu = 0;
@@ -37,7 +37,7 @@ function nguoi(order, cells, ten, thang) {
   // Người gõ đè lên một số đang chờ hỏi: số cũ do chính họ bỏ. Số họ dựa vào để ghi đè là số của sổ ở dưới nó, không phải số chưa ai ghi.
   const daThay = (o) => dangCho(o)?.g.thay ?? (dangCho(o) ? null : thay(o));
   const vaoCho = (k, g, hoiTruoc = laLa(g.v)) => { const cu = cho.find((x) => x.hoi && x.k === k); if (cu) { cu.g.bo = true; boCho((x) => x === cu); } cho.push({ k, v: g.v, g, hoi: hoiTruoc }); g.hoi = hoiTruoc; g.thu = ++thu; }; // thu: thứ tự vào ô, số lấy từ khay vào sau dù gõ trước
-  const roiO = () => { hetRoi(); if (n.dang) vaoCho(n.dang.k, n.dang.g); n.dang = null; };
+  const roiO = () => { hetRoi(); if (n.dang) { if (n.dang.g.o.col === ten.gia) n.giaCuoi = n.dang.g.o.row; vaoCho(n.dang.k, n.dang.g); } n.dang = null; };
   const dong = () => n.giay[n.dong] ?? "DUNG", manKe = (row) => n.thuTu[n.thuTu.indexOf(row) + 1] ?? "DUNG";
   const mat = () => { n.tro = null; n.ve = null; n.dung ??= []; };
   const chonO = (o) => { n.tro = { ...o }; n.tay = true; n.giay = [...n.thuTu]; n.dong = n.giay.indexOf(o.row); };
@@ -62,10 +62,25 @@ function nguoi(order, cells, ten, thang) {
       if ((so.get(e.k) ?? null) !== e.g.thay) { boCho((x) => x === e); e.g.doi = true; e.g.biet = true; n.xd.push(e.g); }
     }
   }
-  // Trả lời xong thì mắt về lại tờ giấy: con trỏ phải ở đúng dòng đó, hoặc dừng. Trang được chọn dừng (`nhe`), không được chọn ô khác.
-  function veCho() {
-    Object.assign(n, n.ve, { ve: null, nhe: true });
+  // Dòng chưa chép kế dưới `o`, khi màn và giấy còn khớp; null là không chắc.
+  function chuaChep(o, giay, d) {
+    if (o.row === "DUNG") return null;
+    let row = manKe(o.row), toi = d + 1;
+    while (row !== "DUNG" && row === giay[toi] && dangCho({ row, col: o.col })) { row = manKe(row); toi += 1; }
+    return row === (giay[toi] ?? "DUNG") ? { row, dong: toi } : null;
+  }
+  // Trả lời xong thì mắt về lại tờ giấy: con trỏ phải ở đúng dòng đó, hoặc dừng. Trang được chọn dừng (`nhe`), và chỉ được chọn ô khác ở hai chỗ quyết định
+  // đã nêu (`phu`): cột giá hết mà giá ngay dưới ô vừa trả lời cũng đang chờ (GIA-DON-VI-01, sửa đổi (2)); vừa thêm một phí thì về cột giá còn dở.
+  // Trước khi ghé đã dừng vì không chắc thì vẫn dừng (NHAP-LIEU-01 (11)).
+  function veCho(xong = false) {
+    const o = n.tro, { phi, ...ve } = n.ve;
+    Object.assign(n, ve, { ve: null, nhe: true, phu: [] });
     if (n.tro) xetCho(); else mat();
+    if (!n.tro) return;
+    const d = n.giay.indexOf(o.row), duoi = { row: manKe(o.row), col: o.col };
+    if (xong && n.tro.row === "DUNG" && o.col === ten.gia && d >= 0 && duoi.row === n.giay[d + 1] && dangCho(duoi)) n.phu.push(duoi);
+    const gia = phi && n.giay.includes(n.giaCuoi) ? chuaChep({ row: n.giaCuoi, col: ten.gia }, n.giay, n.giay.indexOf(n.giaCuoi)) : null;
+    if (gia) n.phu.push({ row: gia.row, col: ten.gia });
   }
   return Object.assign(n, {
     thay, mat, dangCho,
@@ -91,7 +106,7 @@ function nguoi(order, cells, ten, thang) {
       const g = n.dat;
       if (g) { n.dat = null; vaoCho(khoa(g.o), g); }
       roiO();
-      if (n.ve) { veCho(); return; }
+      if (n.ve) { veCho(true); return; }
       if (n.tro?.row === "DUNG") return;
       n.dong += 1;
       if (!n.tro) return;
@@ -107,8 +122,9 @@ function nguoi(order, cells, ten, thang) {
       n.dung = null;
       n.ve = null;
       if (!g && dangCho(o)) { // ghé trả lời một số chờ: tờ giấy vẫn mở ở dòng cũ; số bỏ dở ở đó đã ghi thì giấy sang dòng sau
-        const ke = boDo && tro.row !== "DUNG" ? manKe(tro.row) : null;
-        n.ve = ve ?? (boDo ? { tro: ke === (giay[d + 1] ?? "DUNG") ? { row: ke, col: tro.col } : null, tay: false, giay, dong: d + 1, dung: [] } : { tro, tay, giay, dong: d, dung });
+        // Dòng có số chờ là dòng đã chép rồi: mắt bỏ qua, xuống dòng chưa chép (GIA-DON-VI-01, sửa đổi 26/12/2026 (2): số kế tiếp vào đúng chuyến của nó).
+        const ke = boDo ? chuaChep(tro, giay, d) : null;
+        n.ve = ve ?? (boDo ? { tro: ke && { row: ke.row, col: tro.col }, tay: false, giay, dong: ke?.dong ?? d + 1, dung: [], phi: tro.col === ten.phi } : { tro, tay, giay, dong: d, dung, phi: false });
       }
       chonO(o);
       if (g && nhanSo(o)) datVao(g);
@@ -117,7 +133,7 @@ function nguoi(order, cells, ten, thang) {
     dap(co) {
       const e = dangCho(n.tro);
       if (co) { e.hoi = false; e.g.dongY = true; } else { e.g.bo = true; boCho((x) => x === e); }
-      if (n.ve) veCho();
+      if (n.ve) veCho(co);
     },
     esc() {
       const ghe = n.ve && !n.dang && !n.dat && !n.roi && !n.hop;
@@ -141,7 +157,7 @@ function nguoi(order, cells, ten, thang) {
         const ke = manKe(row);
         row = ke === (n.giay[n.giay.indexOf(o.row) + i + 1] ?? "DUNG") ? ke : null;
       }
-      for (const g of ra) if (g.o) vaoCho(khoa(g.o), g, false);
+      for (const g of ra) if (g.o) { vaoCho(khoa(g.o), g, false); if (o.col === ten.gia) n.giaCuoi = g.o.row; }
       return ra;
     },
     them(g) { g.thang = thangCua(g.o); cho.push({ k: khoa(g.o), v: g.v, g }); g.thu = ++thu; },
@@ -309,9 +325,12 @@ function chayChuoi(hat, sai = "", dai = 60, tao = taoLoi, ten = COT_MO_HINH) {
   // ---- Bất biến sau mỗi bước ----
   function kiem() {
     if (nguoiGo.nhe && nguoiGo.tro && !s.active) nguoiGo.mat(); // trả lời xong mà trang chọn dừng: được
+    const phu = nguoiGo.nhe && nguoiGo.phu.find((x) => khoa(x) === khoa(s.active));
+    if (phu) Object.assign(nguoiGo, { tro: { ...phu }, tay: false, dong: phu.row === "DUNG" ? nguoiGo.giay.length : nguoiGo.giay.indexOf(phu.row) });
     nguoiGo.nhe = false;
     for (const x of s.notices) daNeu.add(x.value);
-    if (khoa(s.active) !== khoa(nguoiGo.tro)) hong("I1", `con trỏ ở ${khoa(s.active)}, theo phím đã bấm phải ở ${khoa(nguoiGo.tro)}`);
+    const cho = (o) => (o?.row === "DUNG" ? "DUNG" : khoa(o)); // ô dừng chỉ có một, con trỏ tới đó từ cột nào cũng vậy
+    if (cho(s.active) !== cho(nguoiGo.tro)) hong("I1", `con trỏ ở ${khoa(s.active)}, theo phím đã bấm phải ở ${khoa(nguoiGo.tro)}`);
     const dat = nguoiGo.dat;
     if (dat && (s.draft?.text !== dat.v || khoa(s.draft.addr) !== khoa(dat.o))) hong("I2", `đã chọn ${khoa(dat.o)} cho ${dat.v} mà ô hiện ${s.draft?.text ?? "trống"}`);
     for (const row of nguoiGo.thuTu) for (const col of [ten.gia, ten.phi]) {
