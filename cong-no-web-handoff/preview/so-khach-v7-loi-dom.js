@@ -4,7 +4,7 @@
  * Luật về hàng, giá lạ và lời hỏi lấy của so-khach-v7-gia-cho-ui.js, so-khach-v7-phi-cho-ui.js, không chép lại. Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).nhap = ctx => {
   'use strict';
-  const bat = new URLSearchParams(window.location?.search ?? '').get('nhap-loi') === '1';
+  const bat = true;   // đường nhập mới là đường duy nhất
   ctx.nhapLoi = bat;
   const { root } = ctx;
   if (!bat || typeof root.querySelectorAll !== 'function') return;
