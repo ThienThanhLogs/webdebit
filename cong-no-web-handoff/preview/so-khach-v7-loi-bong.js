@@ -104,7 +104,7 @@ window.SoKhachV7LoiBong = (() => {
     // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.
     const thang = new Map([...(data.trips ?? []).filter(x => !x.deleted).map(x => [`trip:${x.id}`, String(x.month).slice(0, 7)]),
       ...(data.legacy_rows ?? []).filter(x => !x.current?.deleted).map(x => [`legacy:${x.id}`, String(x.current?.month ?? x.month).slice(0, 7)])]);
-    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')), thang);
+    loi.on.snapshot(data.version, cells, [...order].map(row => row.replace('-', ':')), { thang });
   }
 
   // Số nào phải hỏi tại ô: đúng các hàm đường cũ đang dùng (SoKhachV7GiaLa, feeClear, feeAsk). Dòng phí lẻ (đường cũ hỏi mọi giá) là hàm riêng trong

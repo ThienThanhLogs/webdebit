@@ -36,7 +36,7 @@ const noi = (loiLib = lib, policy = HOP_ORACLE) => (dau) => {
   const { retry, snapshot, reply, add } = loi.on, pump = loi.pump;
   loi.pump = () => doi(pump());
   loi.on.retry = () => doi(retry());
-  loi.on.snapshot = (v, cells, order, thang = thangCua(order, loi.s.thang)) => snapshot(v, cells, order, thang);
+  loi.on.snapshot = (v, cells, order, thang = thangCua(order, loi.s.thang)) => snapshot(v, cells, order, { thang });
   loi.on.reply = (id, r) => reply(id, r.code === "ROW_GONE" ? { ...r, code: "TRIP_NOT_FOUND" } : r);
   loi.on.add = (row, value) => add(row, 9, value);
   return loi;
@@ -60,7 +60,7 @@ function banHong(sua) {
     ma = ma.replace(tim, () => thay);
   }
   const mo = { exports: {} };
-  new Function("module", ma)(mo);
+  new Function("module", "require", ma)(mo, require);
   return mo.exports;
 }
 // ---- Ranh giới ----
@@ -104,13 +104,13 @@ for (const secondMove of ["hold", "replace"]) {
   });
 }
 
-const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, moiThang) {\n";
+const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false } = {}) {\n";
 const dauBanSo = (dong) => [DAU_BAN_SO, `${DAU_BAN_SO}        ${dong}\n`];
 const XONG_BAN_SO = "xet(thangCu);   // hết xét bản sổ mới";
 const sauBanSo = (dong) => [XONG_BAN_SO, `${XONG_BAN_SO}\n        ${dong}`];
 const CAI = {
   "mat-con-tro": [sauBanSo("s.active = null;"), ["      digit(chu) {\n", "      digit(chu) {\n        if (!s.active) return;\n"]],
-  "mui-ten-bi-nuot": [["if (policy.arrows === 'ignore' && s.draft) return;\n        di(1);", "if (s.draft) return;\n        di(1);"]],
+  "mui-ten-bi-nuot": [["if (policy.arrows === 'ignore' && s.draft) return;\n        di('down');", "if (s.draft) return;\n        di('down');"]],
   "o-diec": [["      digit(chu) {\n", "      digit(chu) {\n        if (s.active && !nhanSo(s.active)) return;\n"]],
   "hop-nuot-so": [["      digit(chu) {\n", "      digit(chu) {\n        if (s.dialog) return;\n"], ["if (s.dialog) { s.dialog = false; return; }", "if (s.dialog) { s.dialog = false; s.active = { row: s.order[0], col: 'fee:1' }; return; }"]],
   "so-chui-duoi-hop": [["      digit(chu) {\n", "      digit(chu) {\n        s.dialog = false;\n"]],
@@ -126,11 +126,11 @@ const CAI = {
   "khoa-moi": [["c.state = 'sent';\n        return goi(c);\n      },", "c.state = 'sent';\n        c.id = `${session}:${n += 1}`;\n        return goi(c);\n      },"]],
   "tra-loi-cu-de": [["if (r.version > s.so.version) {", "if (r.ok) {"]],
   // Chín lỗi của luật dừng (NHAP-LIEU-01 (11)).
-  "di-theo-dong-moi": [["return man === can ? { row: man, col: o.col } : null;", "return { row: man, col: o.col };"], ["if (s.tuMay && ke(s.moc, o.row, -s.huong) !== ke(s.order, o.row, -s.huong)) dung();", ""]],
-  "di-theo-ma": [["return man === can ? { row: man, col: o.col } : null;", "if (s.order.includes(can)) return { row: can, col: o.col };\n      return man === can ? { row: man, col: o.col } : null;"], ["if (s.tuMay && ke(s.moc, o.row, -s.huong) !== ke(s.order, o.row, -s.huong)) dung();", ""]],
+  "di-theo-dong-moi": [["return dungGiay(o.row, row) ? { row, col: o.col } : null;", "return { row, col: o.col };"], ["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", ""]],
+  "di-theo-ma": [["return dungGiay(o.row, row) ? { row, col: o.col } : null;", "const can = s.moc[s.moc.indexOf(o.row) + (how === 'up' ? -1 : 1)];\n      if (s.order.includes(can)) return { row: can, col: o.col };\n      return dungGiay(o.row, row) ? { row, col: o.col } : null;"], ["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", ""]],
   "moc-luc-go": [["s.draft ??= { addr: s.active, saw: daThay(s.active), text: '' };\n        s.draft.khay = false;", "if (!s.draft) s.moc = [...s.order];\n        s.draft ??= { addr: s.active, saw: daThay(s.active), text: '' };\n        s.draft.khay = false;"]],
-  "dung-khi-ve-lai": [["if (s.tuMay && ke(s.moc, o.row, -s.huong) !== ke(s.order, o.row, -s.huong)) dung();", "if (s.tuMay) dung();"]],
-  "duoi-so-dang-go": [["if (s.tuMay && ke(s.moc, o.row, -s.huong) !== ke(s.order, o.row, -s.huong)) dung();", "const lech = ke(s.moc, o.row, -s.huong) !== ke(s.order, o.row, -s.huong);\n      if (s.tuMay && lech) dung();\n      else if (lech && s.draft) { const d = s.draft; s.draft = null; dung(); vaoKhay(d.text); }"]],
+  "dung-khi-ve-lai": [["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", "if (s.tuMay) dung();"]],
+  "duoi-so-dang-go": [["if (s.tuMay && !dungGiay(s.tu, o.row)) dung();", "const lech = s.moc[s.moc.indexOf(o.row) - 1] !== s.order[s.order.indexOf(o.row) - 1];\n      if (s.tuMay && lech) dung();\n      else if (lech && s.draft) { const d = s.draft; s.draft = null; dung(); vaoKhay(d.text); }"]],
   "bam-la-ghi": [["const theo = s.draft?.khay ? traKhay() : s.cho?.[0];", "const theo = s.draft?.khay ? null : s.cho?.[0];"]],
   "noi-so": [["if (s.draft?.khay) traKhay();   // vừa đặt số từ khay rồi gõ thẳng", ""]],
   "quen-so-khay": [["if (theo && nhanSo(o)) dat(theo);", "if (theo && nhanSo(o)) s.notices = s.notices.filter(x => x !== theo);"]],
@@ -139,7 +139,7 @@ const CAI = {
   "gia-la-gui-luon": [["? hoi(goi(c)) : null;", "? null : null;"]],
   "hoi-chan-hang": [["s.outbox.find(x => x.state === 'wait' && !s.chan.has(x.saw.month))", "s.outbox.find(x => !s.chan.has(x.saw.month))"], ["if (!c) return null;\n      c.state = 'sent';", "if (c?.state !== 'wait') return null;\n      c.state = 'sent';"]],
   "saw-so-cho": [["if (cho) return { ...cho.saw };", ""]],
-  "quay-ve-dong-duoi": [["Object.assign(s, ve);", "s.active = { row: ke(s.order, s.active.row, 1), col: s.active.col };\n      return;"]],
+  "quay-ve-dong-duoi": [["Object.assign(s, ve);", "s.active = { row: s.order[s.order.indexOf(s.active.row) + 1] ?? DUNG, col: s.active.col };\n      return;"]],
   "moc-moi-khi-tra-loi": [["Object.assign(s, ve);", "Object.assign(s, ve, { moc: [...s.order] });"]],
   "hoi-che-so-moi": [["else if (co !== giaTri(c.saw))", "else if (false)"]],
   "cau-bao-con-mai": [["if (c.op !== 'add') goCau(c);", ""]],
@@ -157,7 +157,12 @@ const CAI = {
 
 test("mỗi lỗi cài của LOI_CAI, cài vào lõi thật, đều bị oracle bắt", () => {
   assert.deepEqual(Object.keys(CAI).sort(), [...LOI_CAI].sort(), "mỗi lỗi của mô hình phải có chỗ cài ở lõi thật");
-  const lot = Object.entries(CAI).filter(([, sua]) => !biBat(noi(banHong(sua))).size).map(([loai]) => loai);
+  // Chỗ về sau khi trả lời nay theo cả luật con trỏ nên hay dừng hơn: lỗi này hiếm gặp, ghim chuỗi bắt được nó (tìm trong 400.000 chuỗi).
+  const HAT_RIENG = { "moc-moi-khi-tra-loi": [10459, 13964] };
+  const biBatRieng = (loai, tao) => (HAT_RIENG[loai] ?? []).some((hat) => {
+    try { chay(hat, tao); return false; } catch (loi) { if (!(loi instanceof ViPham)) throw loi; return true; }
+  });
+  const lot = Object.entries(CAI).filter(([loai, sua]) => { const tao = noi(banHong(sua)); return !biBat(tao).size && !biBatRieng(loai, tao); }).map(([loai]) => loai);
   assert.deepEqual(lot, [], "lỗi cài lọt lưới");
 });
 
@@ -350,7 +355,7 @@ function chayChinhSach(hat, policy, loiLib = lib, dai = 60) {
         const o = e.tro;
         if (o && o.row !== "DUNG" && e.may && ke(e.moc, o.row, -e.huong) !== ke(e.order, o.row, -e.huong)) dung();
       }
-      on.snapshot(v, cu ? new Map() : new Map(may.cells), cu ? [] : [...may.order], thangCua(cu ? [] : may.order));
+      on.snapshot(v, cu ? new Map() : new Map(may.cells), cu ? [] : [...may.order], { thang: thangCua(cu ? [] : may.order) });
     } else if (x < 0.66) { may.version += 1; may.cells.set(`${chon(may.order)}|${chon(CO_SO)}`, String(++so)); }
     else if (x < 0.69) { const id = `n${++so}`; may.version += 1; may.order.splice(1 + Math.floor(r() * 3), 0, id); for (const col of CO_SO) may.cells.set(`${id}|${col}`, String(++so)); }
     else mang();
@@ -378,7 +383,7 @@ test("4 tổ hợp policy, mỗi tổ hợp 4.000 chuỗi: con trỏ, hàng đ�
 
 test("bộ kiểm riêng bắt được lõi làm sai giá trị policy đã chọn", () => {
   const CA = [
-    ["ignore làm như commit", { arrows: "ignore" }, "if (policy.arrows === 'ignore' && s.draft) return;\n        di(-1);", "di(-1);"],
+    ["ignore làm như commit", { arrows: "ignore" }, "if (policy.arrows === 'ignore' && s.draft) return;\n        di('up');", "di('up');"],
     ["replace làm như hold", { secondMove: "replace" }, "policy.secondMove === 'replace' &&", "false &&"],
   ];
   for (const [loai, doi, tim, thay] of CA) {
@@ -398,7 +403,7 @@ function moi({ policy = {}, cells = [["trip:1|price", "1000"]], order = ["trip:1
   const loi = lib.tao({ order, cells: new Map(cells), version: 5, session: "s", policy: { ...HOP_ORACLE, ...policy }, hoi, thang, book: 7 });
   const snapshot = loi.on.snapshot;
   // Không khai tháng: mọi dòng đang vẽ ở cùng một tháng, dòng không vẽ là đã xóa.
-  loi.on.snapshot = (v, c, o, t = thangCua(o)) => snapshot(v, c, o, t);
+  loi.on.snapshot = (v, c, o, t = thangCua(o)) => snapshot(v, c, o, { thang: t });
   return loi;
 }
 const go = (loi, o, chu) => { loi.on.click(o); for (const x of chu) loi.on.digit(x); };
@@ -465,25 +470,18 @@ test("mục 10: lý do khác chỉ dừng đúng số đó; số gõ sau ở cù
   assert.deepEqual([sau.value, sau.saw.vnd], ["3", "2"]);
 });
 
-test("mục 3: gõ lại lưu được chỉ gỡ câu của số gõ trước nó ở đúng ô; số gõ sau bị chặn ở màn và khoản cộng thêm không gỡ", () => {
+test("mục 3: gõ lại lưu được chỉ gỡ câu của số gõ trước nó ở đúng ô; ô chữ sai còn mở và khoản cộng thêm không gỡ", () => {
   const loi = moi();
-  const chan = (o, chu) => { loi.on.click(o); loi.on.input(chu); loi.on.enter(); };
-  chan(O("trip:1"), "1x");
-  chan(O("trip:2"), "2x");
-  go(loi, O("trip:1"), "5");
-  loi.on.enter();
-  chan(O("trip:1"), "3x");
+  const vao = (o, chu) => { loi.on.click(o); loi.on.input(chu); loi.on.enter(); };
+  for (const [row, chu] of [["trip:1", "1"], ["trip:2", "2"]]) { vao(O(row), chu); loi.on.reply(loi.pump().id, { ok: false, code: "STATUS_PENDING" }); }
+  vao(O("trip:1"), "5");
+  vao(O("trip:1"), "3x");
   loi.on.add("trip:1", 4, "9");
-  assert.deepEqual(cau(loi), [["xung-dot", "1x"], ["xung-dot", "2x"], ["xung-dot", "3x"]]);
-  const a = loi.pump();
-  loi.on.reply(a.id, { ok: true, version: 6 });
-  assert.deepEqual(cau(loi), [["xung-dot", "2x"], ["xung-dot", "3x"]]);
+  assert.deepEqual([cau(loi), loi.s.draft.text], [[["xung-dot", "1"], ["xung-dot", "2"]], "3x"]);
+  loi.on.reply(loi.pump().id, { ok: true, version: 6 });
+  assert.deepEqual([cau(loi), loi.s.draft.text], [[["xung-dot", "2"]], "3x"]);
   guiHet(loi);
-  assert.deepEqual(cau(loi), [["xung-dot", "2x"], ["xung-dot", "3x"]], "khoản cộng thêm không gỡ câu nào");
-  go(loi, O("trip:1"), "8");
-  loi.on.enter();
-  guiHet(loi);
-  assert.deepEqual(cau(loi), [["xung-dot", "2x"]]);
+  assert.deepEqual(cau(loi), [["xung-dot", "2"]], "khoản cộng thêm không gỡ câu nào");
 });
 
 test("hàng đang đứng bị xóa khỏi sổ: con trỏ không ở ô nào, số gõ tiếp nằm ở khay, không nhảy về hàng đầu", () => {
@@ -538,13 +536,129 @@ test("xóa trắng giữ đúng hành vi hiện nay: giá xóa luôn, phí Enter
   assert.deepEqual(xoa("line:8", false), [[["void", null]], []]);
 });
 
-test("chữ không phải số tiền chuẩn hóa thì không gửi, nêu đúng ô", () => {
-  const loi = moi();
+// ---- Chữ sai, rời sang thứ không phải ô, luật con trỏ của trang (chặng 3) ----
+const BON_HANG = ["trip:1", "trip:2", "trip:3", "trip:4"];
+const trang = ({ hang = {}, todo = false, cells = [], ...khac } = {}) => {
+  const loi = lib.tao({ order: BON_HANG, cells: new Map(cells), version: 5, thang: thangCua(BON_HANG), session: "t", policy: HOP_ORACLE, hoi: KHONG_HOI, ...khac });
+  loi.on.snapshot(5, new Map(cells), BON_HANG, { thang: thangCua(BON_HANG), todo, rows: BON_HANG.map((row) => ({ row, shown: true, empty: true, work: false, ...hang[row] })) });
+  return loi;
+};
+const guiDuoc = (loi) => { const ra = []; for (let y = loi.pump(); y; y = loi.pump()) { ra.push([`${y.cell.row.kind}:${y.cell.row.id}`, y.cell.col, y.value]); loi.on.reply(y.id, { ok: true, version: loi.s.so.version + 1 }); } return ra; };
+const trongKhay = (loi) => loi.s.notices.filter((x) => x.kind === "chua-vao-o").map((x) => x.value);
+const docGia = (text) => (/^\d[\d.]*$/.test(text) ? { value: text.replace(/\./g, "") } : { error: "Số tiền không hợp lệ." });
+
+test("chữ chưa đọc được: ô còn mở kèm lý do, Enter không đi, không gửi; sửa xong thì gửi số đã đọc", () => {
+  const loi = trang({ doc: docGia });
   loi.on.click(O("trip:1"));
   loi.on.input("5x");
   loi.on.enter();
+  assert.deepEqual([loi.s.active, loi.s.draft.text, loi.s.draft.loi, loi.pump()], [O("trip:1"), "5x", "Số tiền không hợp lệ.", null]);
+  loi.on.input("5.000");
+  assert.equal(loi.s.draft.loi, undefined);
+  loi.on.enter();
+  assert.deepEqual([loi.s.active, guiDuoc(loi)], [O("trip:2"), [["trip:1", "price", "5000"]]]);
+});
+
+test("rời ô đang sai: ô vẫn mở, số gõ ở ô khác không nối vào; quay lại thì còn nguyên; chuyến mất thì chữ vào khay", () => {
+  const loi = trang({ doc: docGia });
+  loi.on.click(O("trip:1"));
+  loi.on.input("5x");
+  loi.on.click(O("trip:2"));
+  loi.on.input("700");
+  loi.on.enter();
+  assert.deepEqual([[...loi.s.mo.values()].map((d) => [d.addr, d.text]), guiDuoc(loi)], [[[O("trip:1"), "5x"]], [["trip:2", "price", "700"]]]);
+  loi.on.click(O("trip:1"));
+  assert.deepEqual([loi.s.draft.text, loi.s.mo.size], ["5x", 0]);
+  loi.on.click(O("trip:2"));
+  loi.on.snapshot(9, new Map(), ["trip:2"], { thang: thangCua(["trip:2"]) });
+  assert.deepEqual([trongKhay(loi), loi.s.mo.size], [["5x"], 0]);
+});
+
+test("rời sang thứ không phải ô của lõi: số đang gõ tính như đã Enter, không còn ô nào giữ con trỏ, gõ tiếp không vào chuyến nào", () => {
+  const loi = trang();
+  loi.on.click(O("trip:1"));
+  loi.on.input("500");
+  loi.on.leave();
+  loi.on.digit("7");
+  assert.deepEqual([loi.s.active, guiDuoc(loi), loi.s.loose], [null, [["trip:1", "price", "500"]], "7"]);
+});
+
+test("gõ lại đúng số ô đang có thì không gửi gì; sổ đã đổi dưới tay thì vẫn gửi để máy chủ so", () => {
+  const loi = trang({ cells: [["trip:1|price", "500"]] });
+  loi.on.click(O("trip:1"));
+  loi.on.input("500");
+  loi.on.enter();
   assert.equal(loi.pump(), null);
-  assert.deepEqual(loi.s.notices.map((x) => [x.kind, x.addr, x.value, x.code]), [["xung-dot", O("trip:1"), "5x", "INVALID_AMOUNT"]]);
+  loi.on.click(O("trip:1"));
+  loi.on.input("500");
+  loi.on.snapshot(9, new Map([["trip:1|price", "900"]]), BON_HANG, { thang: thangCua(BON_HANG) });
+  loi.on.enter();
+  assert.deepEqual([loi.pump().value, loi.s.outbox[0].saw.vnd], ["500", "500"]);
+});
+
+test("hàng giấy có thể không có: Enter sau khi gõ số thì tới ô dừng, số gõ tiếp vào khay", () => {
+  const loi = trang({ hang: { "trip:2": { doubt: true } } });
+  loi.on.click(O("trip:1"));
+  loi.on.input("100");
+  loi.on.enter();
+  loi.on.input("200");
+  loi.on.enter();
+  assert.deepEqual(loi.s.active, { row: lib.DUNG, col: "price" });
+  loi.on.digit("3");
+  loi.on.enter();
+  assert.deepEqual([guiDuoc(loi).map((x) => x[0]), trongKhay(loi)], [["trip:1", "trip:2"], ["3"]]);
+});
+
+test("ô sổ không nhận số (diec): số gõ vào khay, không thành lệnh; Enter vẫn đi tiếp", () => {
+  const loi = trang({ hang: { "trip:2": { diec: ["price"] } } });
+  loi.on.click(O("trip:1"));
+  loi.on.enter();
+  loi.on.digit("9");
+  loi.on.enter();
+  assert.deepEqual([loi.pump(), trongKhay(loi), loi.s.active], [null, ["9"], O("trip:3")]);
+});
+
+test("đang lọc Cần xử lý: Enter ở cột giá bỏ qua chuyến đã có giá, ↓ thì không; chuyến chen vào đoạn bị bỏ qua thì dừng", () => {
+  const dau = () => trang({ todo: true, hang: { "trip:2": { empty: false } }, cells: [["trip:2|price", "1"]] });
+  const a = dau();
+  a.on.click(O("trip:1"));
+  a.on.enter();
+  assert.deepEqual(a.s.active, O("trip:3"));
+  const b = dau();
+  b.on.click(O("trip:1"));
+  b.on.down();
+  assert.deepEqual(b.s.active, O("trip:2"));
+  const c = dau(), sau = ["trip:1", "trip:2", "trip:9", "trip:3", "trip:4"];
+  c.on.click(O("trip:1"));
+  c.on.snapshot(9, new Map([["trip:2|price", "1"]]), sau, { thang: thangCua(sau), todo: true, rows: sau.map((row) => ({ row, shown: true, empty: row !== "trip:2" && row !== "trip:9", work: false })) });
+  c.on.enter();
+  assert.equal(c.s.active, null);
+});
+
+test("trả lời số chờ: chỗ gõ dở và chỗ đứng trước khi ghé là một thì về đó; khác nhau thì dừng", () => {
+  const dau = () => trang({ hoi: (y) => (y.value === "9" ? "PRICE_ODD" : null) });
+  const go = (loi, so) => { loi.on.input(so); loi.on.enter(); };
+  const a = dau();
+  a.on.click(O("trip:1"));
+  go(a, "9");
+  go(a, "200");
+  a.on.click(O("trip:1"));
+  a.on.answer(true);
+  assert.deepEqual(a.s.active, O("trip:3"));
+  const b = dau();   // bấm sang chỗ khác trước khi ghé: chỗ gõ dở là trip:2, chỗ đứng trước là trip:4
+  b.on.click(O("trip:1"));
+  go(b, "9");
+  b.on.click(O("trip:4"));
+  b.on.click(O("trip:1"));
+  b.on.answer(true);
+  assert.equal(b.s.active, null);
+});
+
+test("xét lại số chờ sau saved, same, conflict; không sau trả lời không lộ số nào (ba chuỗi oracle từng đỏ khi chạy 100.000)", () => {
+  for (const secondMove of ["hold", "replace"]) {
+    const tao = noi(lib, { ...HOP_ORACLE, secondMove });
+    for (const hat of [16278, 28449, 34972]) assert.doesNotThrow(() => chay(hat, tao), `chuỗi ${hat}, ${secondMove}`);
+  }
 });
 
 test("đổi ngày lần hai khi lần đầu chưa đi: hold gửi cả hai, replace chỉ gửi lần sau với số đã thấy lúc đầu", () => {
