@@ -512,6 +512,7 @@
     drawerEl.querySelector(on ? '.fee-add-name' : '.fee-add-type').focus({ preventScroll: true });
   }
   ctx.feeTypeNamed = sender.typeNamed;
+  api.tenLoai = id => ctx.feeTypeName(id);   // tên loại phí cho câu "Chưa lưu …" của lõi nhập liệu
   // Tên đang gõ ở cột Loại. Tên đã có thì chọn loại đó và chờ Enter lần nữa; trả '' là chưa ghi khoản được.
   function newName() {
     const name = adder('name').value.replace(/\s+/g, ' ').trim(), twin = sender.named(name);

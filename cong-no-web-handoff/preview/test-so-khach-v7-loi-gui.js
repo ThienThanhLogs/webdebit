@@ -152,7 +152,9 @@ function fakeServer() {
     const answered = { ...legacy ? { legacy_row_id: row.id } : { trip_id: row.id }, fee_lines: row.fee_lines, counted_vnd: legacy ? row.current.counted_vnd : null };
     return wrote(cell, body.amount_vnd ?? null, { event_id: S.version + 1, targets: [structuredClone(answered)], reallocated: [] });
   }
+  S.fail = [];   // mỗi câu là một lần máy chủ từ chối lệnh kế, sổ không đổi
   function run(url, body) {
+    if (S.fail.length) return reply(422, { error: 'FEE_INVALID', message: S.fail.shift() });
     const denied = S.deny && body.idempotency_key.startsWith(S.deny.who);
     if (denied) return reply(S.deny.status, { error: S.deny.status === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN', message: 'Không có quyền.' });
     const { expected_version: expected, ...intent } = body, hash = JSON.stringify([url, intent]);
@@ -841,6 +843,76 @@ both('26. sổ gốc: đồng nghiệp ghi giữa lệnh của mình và lượt
     ['2000', '1600000', 'dropped', 'của đồng nghiệp']);
 },
 ['lượt ô không nhớ chuỗi của mình bắt đầu từ đâu', () => broken('api', '&& !(seen.version < behind.since)', '')]);
+
+// ---- Câu "Chưa lưu …" của trang (HANG-DOI-GIU-SO-01 (1), (5)): việc của lõi vào cùng danh sách, nêu tên ô và số đã gõ. ----
+const named = async (libs, server, session) => {
+  for (const id of [11, 12, 13]) server.trip(id).container = `DEMU00000${id}`;
+  return open(server, libs, session);
+};
+const STALE = 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.';
+
+both('27. đụng số người khác: cả số bị từ chối và số gõ sau ở ô đó đều có tên; trả lời tại ô thì tên đó rời câu', async libs => {
+  const server = fakeServer(), a = await named(libs, server), b = await open(server, libs, 'b');
+  b.type('trip:11', 'price', '2000000');
+  await rest();
+  server.hold();
+  a.type('trip:11', 'price', '1500000');
+  await rest();
+  a.type('trip:11', 'price', '1550000');
+  server.free();
+  await rest();
+  const [first, second] = ['1.500.000', '1.550.000'].map(money => `Đơn giá chuyến DEMU0000011 (${money} đ)`);
+  assert.equal(a.api.notSaved(), `Chưa lưu ${first}: ${STALE} Chưa lưu ${second}: nhập lại ô đó.`);
+  assert.equal(a.notices.at(-1), a.api.notSaved(), 'một câu, không kèm câu thứ hai');
+  const [x, y] = a.core.s.notices.filter(item => item.kind === 'xung-dot');
+  a.core.on.dismiss(x.id);
+  a.gui.day();
+  assert.equal(a.api.notSaved(), `Chưa lưu ${second}: nhập lại ô đó.`);
+  a.core.on.dismiss(y.id);
+  a.gui.day();
+  assert.deepEqual([a.api.notSaved(), a.notices.at(-1)], ['', '']);
+},
+['lệnh không được ghi nhận trước khi gửi', () => broken('gui', 'soat();   // ghi nhận lệnh mới', '// ghi nhận lệnh mới')],
+['trả lời tại ô không gỡ tên', () => broken('gui', 'if (traLoi.length) api.loi.answered(traLoi);', '')]);
+
+both('28. phí cột riêng bị từ chối rồi ghi được cùng loại phí bằng khoản cộng thêm: tên đó rời câu', async libs => {
+  const server = fakeServer(), p = await named(libs, server);
+  p.api.tenLoai = () => 'Neo';
+  server.fail = ['Phụ phí không hợp lệ.'];
+  p.type('trip:12', 'fee:1', '300000');
+  await rest();
+  assert.equal(p.api.notSaved(), 'Chưa lưu Neo của DEMU0000012 (300.000 đ): Phụ phí không hợp lệ.');
+  p.add('trip:12', 1, '300000');
+  await rest();
+  assert.deepEqual([server.writes.map(write => write.cell), p.api.notSaved()], [['trip:12|fee:1'], '']);
+},
+['lệnh lưu được không gỡ tên cùng ô', () => broken('gui', 'if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // trước khi vá', '// trước khi vá')]);
+
+both('29. hai khoản cộng thêm giống loại cùng bị từ chối: nêu cả hai, khoản sau không thế chỗ khoản trước', async libs => {
+  const server = fakeServer(), p = await named(libs, server);
+  server.fail = ['Số thử một.', 'Số thử hai.'];
+  p.add('trip:11', 1, '100000');
+  p.add('trip:12', 1, '200000');
+  await rest();
+  assert.equal(p.api.notSaved(), 'Chưa lưu Loại #1 của DEMU0000011 (100.000 đ): Số thử một. Chưa lưu Loại #1 của DEMU0000012 (200.000 đ): Số thử hai.');
+},
+['hai khoản cộng thêm dùng chung một ô', () => broken('api', 'intent.fee_line_id, intent.lenh]', 'intent.fee_line_id]')]);
+
+both('30. một lệnh chưa rõ kết quả: các số còn chờ sau nó được nêu tên theo thứ tự gõ, gửi xong thì hết', async libs => {
+  const server = fakeServer(), p = await named(libs, server);
+  server.lose = 'before';
+  p.type('trip:11', 'price', '1500000');
+  p.type('trip:12', 'price', '1600000');
+  await rest();
+  p.api.quick('tripInfo', { trip_id: 13, field: 'carrier', value: 'A' }, { label: 'ô hãng tàu' });
+  p.type('trip:13', 'price', '1700000');
+  await rest();
+  assert.equal(p.api.waiting(), 'Đơn giá chuyến DEMU0000012 (1.600.000 đ), ô hãng tàu, Đơn giá chuyến DEMU0000013 (1.700.000 đ)');
+  await p.api.retry();
+  await rest();
+  assert.deepEqual([p.api.waiting(), p.api.notSaved()], ['', '']);
+},
+['số chờ trong lõi không được nêu', () => broken('gui', 'api.loi.wait(', 'String(')]);
 
 // ---- Cửa của các lệnh không phải một số gõ vào một ô (mục 11). Mỗi cửa trả [tên lệnh, thân] cho nơi gọi gửi; ở đây gửi bằng api.submit thật. ----
 async function thanGui(command) {

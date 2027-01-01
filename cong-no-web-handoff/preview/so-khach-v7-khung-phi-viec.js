@@ -62,7 +62,8 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     const chup = typed?.row === job.where ? typed : core().chup(job.where);
     box.cho(job);
     try {
-      const error = await naming(job);
+      // Thêm loại còn đọc lại danh mục: cũng là việc đang chạy của trang, xong mới tới lệnh ghi khoản.
+      const error = await api.track(naming(job));
       if (error) { box.settle(job, { error }); return; }
     } catch (problem) { box.settle(job, { error: problem.message }); return; }
     box.gan(job, core().them(job.where, job.typeId, job.amount.toString(), { note: job.note, chup }));
