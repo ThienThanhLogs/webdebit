@@ -5027,9 +5027,10 @@ const SoKhachV7LoiGui = (() => {
   // đây; mỗi cửa trả [tên lệnh, thân] để nơi gọi gửi qua đúng đường nó đang dùng (hàng đợi, khóa gửi lại và câu báo không đổi). Việc của một ô
   // hay một khoản thì ném lỗi: đó là số gõ vào ô, đi đường khác. ----
   const can = (ok, why) => { if (!ok) throw Error(why); };
-  // Ô chữ của chuyến hay dòng sổ gốc ({kind, id}).
+  // Ô chữ của chuyến hay dòng sổ gốc ({kind, id}). Chỉ đúng năm ô này: ô tiền hay ô ngày viết khác chữ cũng không lọt.
+  const O_CHU = ['container', 'carrier', 'shipper', 'origin', 'destination'];
   function chu({ kind, id: rowId }, field, text) {
-    can(field !== 'event_date' && !field.endsWith('_vnd'), `chu: ${field} không phải ô chữ.`);
+    can(O_CHU.includes(field), `chu: ${field} không phải ô chữ.`);
     can(kind === 'trip' || kind === 'legacy', `Dòng lạ: ${kind}.`);
     return kind === 'trip' ? ['tripInfo', { trip_id: Number(rowId), field, value: text }] : ['legacyEdit', { legacy_row_id: Number(rowId), field, value: text }];
   }

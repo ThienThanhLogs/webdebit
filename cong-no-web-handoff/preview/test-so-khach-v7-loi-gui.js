@@ -927,12 +927,15 @@ const head = { customer_id: 7, expected_version: 1, idempotency_key: 'k1' };
 const line = { id: 101, fee_type_id: 4 };
 
 both('18. chu: chỉ nhận ô chữ, thân lệnh của chuyến và của dòng sổ gốc', async ({ gui }) => {
-  for (const field of ['unit_price_vnd', 'event_date', 'domestic_vnd', 'other_fee_vnd']) assert.throws(() => gui.chu({ kind: 'trip', id: '11' }, field, '1'), /không phải ô chữ/);
+  for (const field of ['unit_price_vnd', 'event_date', 'domestic_vnd', 'other_fee_vnd', 'unit_price', 'UNIT_PRICE_VND', 'booking', '']) {
+    assert.throws(() => gui.chu({ kind: 'trip', id: '11' }, field, '1'), /không phải ô chữ/, field);
+  }
+  for (const field of ['container', 'carrier', 'shipper', 'origin', 'destination']) assert.equal(gui.chu({ kind: 'trip', id: '11' }, field, 'x')[0], 'tripInfo');
   assert.deepEqual(await thanGui(gui.chu({ kind: 'trip', id: '11' }, 'carrier', 'Mới')), ['/api/v7/trips/info', { ...head, trip_id: 11, field: 'carrier', value: 'Mới' }]);
   assert.deepEqual(await thanGui(gui.chu({ kind: 'legacy', id: '5' }, 'shipper', '')), ['/api/v7/legacy/edit', { ...head, legacy_row_id: 5, field: 'shipper', value: '' }]);
 },
-['ô tiền lọt vào cửa chữ', () => broken('gui', " && !field.endsWith('_vnd')", '')],
-['ô ngày lọt vào cửa chữ', () => broken('gui', "field !== 'event_date' && ", '')]);
+['ô tiền lọt vào cửa chữ', () => broken('gui', "'origin', 'destination'];", "'origin', 'destination', 'unit_price_vnd'];")],
+['ô ngày lọt vào cửa chữ', () => broken('gui', "'origin', 'destination'];", "'origin', 'destination', 'event_date'];")]);
 
 both('19. doiLoai: chỉ khi loại đổi, thân lệnh mang loại mới, số và ghi chú', async ({ gui }) => {
   assert.throws(() => gui.doiLoai(line, '4', '1', ''), /loại không đổi/);
