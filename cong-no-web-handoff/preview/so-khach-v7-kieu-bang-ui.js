@@ -75,11 +75,11 @@
     const kind = Object.keys(FILTERS).find(name => event.target.closest(FILTERS[name].button));
     if (kind) setFilter(filter?.kind === kind ? null : kind);
   });
-  // Esc bỏ câu "Hết chuyến…" ở dòng tổng, rồi mới về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước.
+  // Esc về đủ bảng, khi không đang gõ và không có gì khác đang mở: mỗi lần Esc chỉ đóng một thứ, thứ mở sau đóng trước (câu "Hết chuyến…" ở dòng tổng:
+  // so-khach-v7-loi-dom.js nuốt phím Esc của nó).
   const OPENED = ':is(.calc-on,.price-panel,.sheet-detail,.review-prompt,.void-prompt,.move-ask,.price-ask,.month-adjustment-input,.paste-review,.ps-pop,.ps-asks,.history-panel,.fee-drawer,.image-viewer):not([hidden])';
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.target.matches('input,select,textarea') || document.querySelector(OPENED)) return;
-    if (ctx.clearStop()) { event.preventDefault(); return; }
     if (filter === null) return;
     event.preventDefault();
     setFilter(null);

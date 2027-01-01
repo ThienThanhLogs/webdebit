@@ -1,13 +1,11 @@
-/* Sổ khách V7 — màn của lõi nhập liệu (NHAP-LIEU-01 chặng 3, specs/so-khach-loi-nhap.md mục 9, 10). Bật bằng ?nhap-loi=1.
- * Bật thì chỉ file này mở ô nhập số, dời tiêu điểm giữa các ô số và vẽ số chưa ghi, cho ô Đơn giá, cột phụ phí riêng và Nội địa. Số nào vào ô nào,
- * đi đâu, dừng ở đâu là của lõi (so-khach-v7-loi-nhap.js); ở đây chỉ đưa sự kiện vào và vẽ trạng thái ra. Gửi lệnh là của SoKhachV7LoiGui.
- * Luật về hàng, giá lạ và lời hỏi lấy của so-khach-v7-gia-cho-ui.js, so-khach-v7-phi-cho-ui.js, không chép lại. Trường ctx: so-khach-v7-ctx.js. */
+/* Sổ khách V7 — màn của lõi nhập liệu (NHAP-LIEU-01, specs/so-khach-loi-nhap.md mục 9, 10).
+ * Chỉ file này mở ô nhập số và dời tiêu điểm giữa các ô của bảng chuyến (Đơn giá, cột phụ phí riêng, Nội địa; ô chữ thì Enter, ↑ ↓). Số nào vào ô nào,
+ * đi đâu, dừng ở đâu là của lõi (so-khach-v7-loi-nhap.js); ở đây đưa sự kiện vào, vẽ số và lời hỏi là của so-khach-v7-loi-ve.js, gửi lệnh là của
+ * SoKhachV7LoiGui. Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).nhap = ctx => {
   'use strict';
-  const bat = true;   // đường nhập mới là đường duy nhất
-  ctx.nhapLoi = bat;
   const { root } = ctx;
-  if (!bat || typeof root.querySelectorAll !== 'function') return;
+  if (typeof root.querySelectorAll !== 'function') return;
   const { api, model, customerId, escape, fmt, columns, showNotice, moneyText, fieldNames } = ctx;
   const Lib = SoKhachV7LoiNhap, Move = SoKhachV7ConTro, DUNG = Lib.DUNG;
   const STOP = { row: DUNG, col: 'price' }, KEY = /^(trip|legacy)-\d+$/;
@@ -33,7 +31,7 @@
       return { value: value === null ? '' : String(value) };
     } catch (problem) { return { error: problem.message }; }
   }
-  // Số nào phải chờ ở ô: đúng các hàm đường cũ dùng.
+  // Số nào phải chờ ở ô: giá lạ, xóa phí, số làm Thành tiền tính lại (so-khach-v7-loi-ve.js).
   function hoi(y) {
     const { col } = y.cell, { kind, id } = y.cell.row;
     if (doKhung(col)) return null;
@@ -72,18 +70,17 @@
   const matGia = new Set(), daXoa = new Set();   // daXoa: dòng đã bị xóa theo bản sổ mới nhất, không ô nào nhận số
   let daVeTu = null;
   const suaDuoc = o => o.row !== DUNG && !daXoa.has(o.row) && !(o.col === 'price' && matGia.has(o.row)) &&cellAt(o)?.matches('td.editable,.info-edit,td.fee.own.fee-edit') === true;
-  const format = (col, value) => (value === null ? '' : col === 'price' ? fmt(value) : model.formatVnd(BigInt(value)));
+  const ve = SoKhachV7LoiVe.tao({ s, loi, khoa, dung: DUNG, cellAt, addrOf, typeName, model, fmt, escape, fieldNames });
+  const { format, inputHtml, noteHtml, button, boDo, original, keep, typingIn, veO, paint } = ve;
 
   // ---- đưa sổ vừa vẽ vào lõi ----
-  let drawn = new Map();       // số các ô theo bản vừa vẽ
   const ten = new Map();       // dòng → container đã thấy, để còn gọi tên chuyến sau khi nó rời sổ
-  const original = new Map();  // ô → { html, label, value } trước khi file này đụng vào
   function feed() {
     const data = ctx.snapshot;
     if (!data) return;
     const { cells, thang } = SoKhachV7LoiO.docSo(data, model.legacyShown);
     const rows = hangVe();
-    drawn = cells;
+    ve.soVe(cells);
     daVeTu = data;
     for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
     for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
@@ -114,101 +111,13 @@
   // Bật, tắt bộ lọc không vẽ lại sổ: lõi vẫn cần biết hàng nào đang hiện.
   function loiLoc() { if (!drawing && ctx.snapshot) on.loc(hangVe(), locViec()); }
 
-  // ---- vẽ trạng thái của lõi lên ô ----
-  const touched = new Map();   // ô đã vẽ khác bản sổ từ lần vẽ cả sổ gần nhất
-  let sauVe = new Set();       // các lệnh đã có từ lần vẽ cả sổ đó
-  function keep(el, o) {
-    if (!original.has(el)) original.set(el, { html: el.innerHTML, label: el.getAttribute('aria-label'), value: drawn.get(khoa(o)) ?? null });
-    return original.get(el);
-  }
-  const typingIn = el => el.contains(document.activeElement) && document.activeElement.matches('input[data-loi]');
-  function inputHtml(o, value) {
-    const legacy = o.row.startsWith('legacy:');
-    const cls = o.col !== 'price' ? 'fee-own-input' : legacy ? 'info-input money-input' : 'money-input';
-    const name = o.col !== 'price' ? typeName(o.col) : legacy ? `${fieldNames.unit_price_vnd[0].toUpperCase()}${fieldNames.unit_price_vnd.slice(1)}` : 'Đơn giá';
-    return `<input class="${cls}" data-loi inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(value)}">`;
-  }
-  const noteHtml = text => `<span class="cell-error" role="status">${escape(text)}</span>`;
-  const button = (kind, id, text, extra = '') => `<button type="button" class="loi-${kind}" data-loi-nut="${kind}" data-id="${escape(id)}"${extra}>${text}</button>`;
-  // Chữ sai bỏ lại ở một ô: ô còn mở tới lần vẽ cả sổ; vẽ rồi thì như ô hôm nay, ô về số của sổ, câu "Chưa lưu" đứng cạnh tới khi ô mở lại hay nhận số khác.
-  const boDo = new Map();   // ô → { addr, text, was: số của ô lúc bỏ lại }
-  const chuBoDo = key => (boDo.has(key) ? `<span class="cell-error unsaved" role="status">Chưa lưu "${escape(boDo.get(key).text)}"</span>` : '');
+  // Chữ sai còn ở ô lúc bảng vẽ lại: ô về số của sổ, câu "Chưa lưu" đứng cạnh (so-khach-v7-loi-ve.js giữ trong boDo).
   function catChuSai() {
     for (const [key, draft] of [...s.mo]) {
       boDo.set(key, { addr: draft.addr, text: draft.text.trim(), was: loi.shown(draft.addr) });
       on.forget(draft.addr, true);   // số đang chờ hỏi ở ô đó vẫn chờ
     }
     for (const [key, item] of boDo) if (loi.shown(item.addr) !== item.was) boDo.delete(key);
-  }
-  // Ruột ô không đổi thì không ghi lại: ghi lại lúc đang nhấn chuột là chữ vừa nhấn biến mất và trình duyệt bỏ cú bấm.
-  const viet = (el, html) => {
-    const mau = document.createElement('template');
-    mau.innerHTML = html;
-    if (mau.innerHTML !== el.innerHTML) el.innerHTML = html;
-  };
-  function paintCell(o) {
-    const el = cellAt(o);
-    if (!el || o.row === DUNG || typingIn(el)) return;
-    const was = keep(el, o), key = khoa(o);
-    const command = s.outbox.findLast(c => c.op !== 'add' && khoa(c.addr) === key), said = s.notices.findLast(x => x.kind === 'xung-dot' && khoa(x.addr) === key), open = s.mo.get(key);
-    el.classList.remove('price-held', 'fee-held', 'fee-void', 'is-saving', 'loi-chua-luu');
-    if (was.label === null) el.removeAttribute('aria-label'); else el.setAttribute('aria-label', was.label);
-    const now = loi.shown(o);
-    const plain = () => (now === was.value ? was.html : escape(format(o.col, now)));
-    if (open) { el.innerHTML = inputHtml(o, open.text) + noteHtml(open.loi ?? ''); return; }
-    if (command?.state === 'ask') {
-      const value = command.value;
-      if (o.col === 'price') {
-        el.classList.add('price-held');
-        el.innerHTML = `${fmt(value)}<i class="odd-q" aria-hidden="true">?</i>`;
-        el.setAttribute('aria-label', `Đơn giá ${fmt(value)}, chưa ghi`);
-      } else if (value === null) {
-        el.classList.add('fee-void');
-        el.innerHTML = was.html;
-        el.setAttribute('aria-label', `${was.label}, chờ xóa`);
-      } else {
-        el.classList.add('fee-held');
-        el.innerHTML = `${format(o.col, value)}<i class="odd-q" aria-hidden="true">?</i>`;
-        el.setAttribute('aria-label', `${was.label}, đã gõ ${format(o.col, value)}, chưa ghi`);
-      }
-      el.insertAdjacentHTML('beforeend', chuBoDo(key));
-      return;
-    }
-    if (command) {
-      const why = s.chan.get('tat') ?? s.chan.get(command.saw.month);
-      viet(el, plain() + (why ? `<small class="loi-chu">chưa lưu${why === 'MONTH_LOCKED' ? ', tháng đang khóa' : ''}</small>` : ''));
-      // Như ô hôm nay: dấu "đang lưu" đứng tại chỗ tới lần vẽ cả sổ kế tiếp, sau đó chỉ Thành tiền của dòng còn chờ.
-      if (!why && sauVe.has(command.id)) return;
-      el.classList.add(why ? 'loi-chua-luu' : 'is-saving');
-      const total = el.closest('tr').lastElementChild;
-      if (!why && o.col !== 'fee:domestic' && total !== el) { total.textContent = '…'; total.classList.add('is-saving'); }
-      return;
-    }
-    if (said) {
-      el.classList.add('loi-chua-luu');
-      const mine = said.value === null ? 'xóa' : format(o.col, said.value);
-      // Số chưa lưu luôn đứng cạnh số của sổ, dù bị từ chối vì lý do gì: người đọc không được tưởng số của mình đã vào sổ. Riêng đụng số người khác mà màn
-      // chưa vẽ số của họ (moi false) thì chỉ nói "chưa lưu": chưa có gì đúng để nêu hay để chọn.
-      const cho = said.moi === false;
-      el.innerHTML = `<span class="loi-cua-toi">${escape(mine)}</span><small class="loi-chu">chưa lưu${!cho && (said.moi || said.value !== now) ? ` · sổ đang có ${escape(format(o.col, now) || 'trống')}` : ''}</small>`
-        + (cho ? '' : said.moi ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
-      return;
-    }
-    viet(el, plain() + chuBoDo(key));
-  }
-  function paint() {
-    for (const item of boDo.values()) touched.set(khoa(item.addr), item.addr);
-    for (const c of s.outbox) if (c.op !== 'add') touched.set(khoa(c.addr), c.addr);
-    for (const x of s.notices) if (x.kind === 'xung-dot') touched.set(khoa(x.addr), x.addr);
-    for (const d of s.mo.values()) touched.set(khoa(d.addr), d.addr);
-    for (const o of touched.values()) paintCell(o);
-    // Ô nhập đang mở đi theo chữ của lõi (số vừa lấy từ khay) và nêu lý do chữ sai.
-    const box = document.activeElement?.matches?.('input[data-loi]') ? document.activeElement : null, o = box && addrOf(box);
-    if (!o || !s.draft || khoa(s.draft.addr) !== khoa(o)) return;
-    if (box.value !== s.draft.text) box.value = s.draft.text;
-    let note = box.parentElement.querySelector('.cell-error');
-    if (!note) { box.insertAdjacentHTML('afterend', noteHtml('')); note = box.nextElementSibling; }
-    note.textContent = s.draft.loi ?? '';
   }
 
   // ---- ô nhập ----
@@ -242,7 +151,7 @@
     if (!el.isConnected) return;
     const o = addrOf(el);
     el.innerHTML = original.get(el).html;
-    if (o) { touched.set(khoa(o), o); paintCell(o); }
+    if (o) veO(o);
   }
 
   // ---- câu hỏi cạnh ô ----
@@ -305,7 +214,7 @@
     paintStopped();
     paintFoot();
     const asks = s.outbox.filter(c => c.state === 'ask'), said = c => `${khoa(c.addr)}=${c.value}`;
-    // fitWaits: cột phí nới tại chỗ cho vừa số chờ kèm dấu hỏi; vẽ lại cả sổ phải đợi người dùng gõ xong ô khác. Cột giá thì đợi lần vẽ đó, như đường cũ.
+    // fitWaits: cột phí nới tại chỗ cho vừa số chờ kèm dấu hỏi; vẽ lại cả sổ phải đợi người dùng gõ xong ô khác. Cột giá thì đợi lần vẽ đó.
     const fees = asks.filter(c => c.addr.col !== 'price').map(said).join();
     if (fees !== countedFees) { countedFees = fees; ctx.fitWaits(); }
     const now = [...asks.map(said), ...loiChuaLuu().map(x => x.key)].join();
@@ -445,7 +354,7 @@
       after();
       if ((s.active && khoa(s.active)) !== at) go();   // cả khi lõi vừa dừng (s.active null): ô được tô là ô nhận chữ số
     } else if (key === 'Delete' || key === 'Backspace') {
-      // Đang chọn một vùng ô phí thì phím xóa là của cả vùng, như đường cũ.
+      // Đang chọn một vùng ô phí thì phím xóa là của cả vùng (so-khach-v7-fee-ui.js).
       if (waiting && !(o.col !== 'price' && root.querySelector('.trip-list td.cell-range'))) {
         swallow(event);
         // Phí chờ xóa: bấm thêm một phím xóa chưa phải là trả lời, chỉ hỏi. Số chưa ghi thì bỏ, con trỏ ở yên.
@@ -487,6 +396,50 @@
     swallow(event);
     ctx.loiViec(viec => viec.paste(STOP, text.split(/[\t\r\n]+/).map(word => word.replace(/\D/g, '').replace(/^0+(?=\d)/, '')).filter(Boolean)));
   }, true);
+
+  // ---- ô lõi không giữ (chữ, ngày): Enter xuống ô cùng cột hàng dưới, ↑ ↓ sang ô cùng cột (so-khach-v7-edit-ui.js, go-hang gọi) ----
+  // Chỗ đứng của một ô bảng theo luật con trỏ: { row: 'trip-11', null là ô dừng; col: 'price' | 'route/pickup' | tên cột }.
+  function choCua(el) {
+    const td = el?.closest?.('td');
+    if (!td || !root.contains(td) || el.closest('button,a,label')) return null;
+    if (td.matches('.unit-total')) return { row: null, col: 'price' };
+    const row = td.closest('.trip-list tr[data-row]')?.dataset.row, part = el.closest('.route-cell [data-field]');
+    if (!row) return null;
+    const col = part ? `route/${part.dataset.field}` : columns.keys()[td.cellIndex] ?? '';
+    return { row, col: col === 'unit_price_vnd' ? 'price' : col };
+  }
+  function oCua({ row, col }) {
+    if (row === null) return col === 'price' ? root.querySelector('td.unit-total') : null;
+    const tr = root.querySelector(`.trip-list tr[data-row="${CSS.escape(row)}"]`);
+    return col.startsWith('route/') ? tr?.querySelector(`.route-cell [data-field="${col.slice(6)}"]`) ?? null
+      : tr?.cells[columns.keys().indexOf(col === 'price' ? 'unit_price_vnd' : col)] ?? null;
+  }
+  // Hàng kế không có ô cùng cột thì tới ô dừng: số gõ tiếp không được vào chuyến khác. Lõi biết chỗ mới ở focusin (arrived).
+  function toi(cho) {
+    const cell = oCua(cho) ?? root.querySelector('td.unit-total');
+    if (!cell) return;
+    if (cell.matches('.unit-total')) card().classList.add('has-stop'); else if (card().matches('.is-todo')) cell.closest('tr').classList.add('todo-row');
+    const target = cell.querySelector('input:not([readonly],[type="checkbox"])') ?? cell;   // ô còn mở vì gõ sai thì vào ô nhập
+    if (target === cell && !cell.hasAttribute('tabindex')) cell.tabIndex = -1;
+    target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    target.focus({ preventScroll: true });
+  }
+  function enterFrom(cell) {
+    const from = choCua(cell);
+    if (!from) { cell?.focus(); return; }
+    // Hết hàng: cột giá xuống ô dừng ở dòng tổng, cột phí ra khỏi bảng, cột khác đứng yên.
+    const below = Move.below(ctx.loiHang(), from, locViec());
+    const to = below.row === null && from.col !== 'price' && !oCua(from)?.matches('td.fee.own') ? from : below;
+    toi(to);
+    if (locViec() && from.col === 'price' && from.row !== null && to.row === null && !ctx.loiHang().some(h => h.owes)) showNotice(`Đã đủ giá tháng ${Number(shownMonth().slice(-2))}.`);
+  }
+  // true khi có hàng để sang.
+  function arrowFrom(cell, way) {
+    const from = choCua(cell), row = from && Move.step(ctx.loiHang(), from, way, locViec());
+    if (!row || !oCua({ ...from, row })) return false;
+    toi({ ...from, row });
+    return true;
+  }
 
   // ---- chuột ----
   function nextWaiting() {
@@ -570,11 +523,10 @@
   }
   function loiSauVe() {
     if (--drawing) return;
-    original.clear();
-    touched.clear();
+    ve.boVeCu();
     feed();
-    sauVe = new Set(s.outbox.map(c => c.id));
-    // Cột vừa bị bỏ khỏi bảng mà khoản còn: thôi chờ và nói rõ, như đường cũ.
+    ve.daVe(s.outbox.map(c => c.id));
+    // Cột vừa bị bỏ khỏi bảng mà khoản còn: thôi chờ và nói rõ.
     for (const c of s.outbox.filter(x => x.state === 'ask' && x.addr.col !== 'price')) {
       if (cellAt(c.addr) || !root.querySelector(`.trip-list tr[data-row="${CSS.escape(domRow(c.addr.row))}"]`)) continue;
       ctx.feeLost(c.addr.row, c.addr.col.slice(4), c.value === null ? null : BigInt(c.value));
@@ -596,5 +548,5 @@
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc, enterFrom, arrowFrom });
 };

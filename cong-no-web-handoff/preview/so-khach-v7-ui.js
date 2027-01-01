@@ -494,12 +494,12 @@
     // HANG-DOI-GIU-SO-01 (6): đang gõ dở một ô trong sổ thì không vẽ, dù ai gọi: giữ bản mới, vẽ khi rời ô (paintWhenFree).
     // Trả true khi hoãn, false khi đã vẽ.
     function renderSnapshot(data, asked = null) {
-      if (typingBox(asked) || ctx.midNumber()) { snapshot = data; paintWhenFree(); return true; }
+      if (typingBox(asked)) { snapshot = data; paintWhenFree(); return true; }
       drawSnapshot(data);
       return false;
     }
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
-    const drawSnapshot = data => ctx.heldDraw(data, () => asks.draw(data, drawBook));   // giá lạ đang chờ ở ô đứng yên (so-khach-v7-gia-cho-ui.js)
+    const drawSnapshot = data => { asks.draw(data, drawBook); ctx.tellLostWaits(); };   // khoản phí chờ phải bỏ vì sổ đổi thì nói sau khi vẽ xong
     function drawBook(data) {
       ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); ?nhap-loi=1 gỡ ô nhập trước đó
       redrawDue = false;
@@ -564,7 +564,6 @@
       ctx.removedAfterRender?.(data, active);
       ctx.roadChoicesAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
-      ctx.heldAfterRender();
       ctx.psAfterRender?.(data, active);
       ctx.noteAfterRender();
       ctx.entryAfterRender();
@@ -711,8 +710,8 @@
       // Nhả chuột và click đi cùng một lượt của trình duyệt: không hẹn giờ nào chen giữa, gỡ cờ ngay là đủ.
       for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { pointerHeld = false; }, true);
     }
-    const midway = () => pointerHeld || ctx.midNumber()
-      || CongNoMenu.isOpen();   // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
+    const midway = () => pointerHeld
+      || CongNoMenu.isOpen();  // rời ô bằng cách bấm ⋯: vẽ lại lúc này là menu vừa mở tự đóng
     function paintWhenFree() {
       clearTimeout(paintWait);
       const now = document.activeElement;
