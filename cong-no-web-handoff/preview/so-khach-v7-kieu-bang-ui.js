@@ -19,8 +19,9 @@
   function todoRows(box) {
     const rows = new Set([...box.querySelectorAll(MARKS)].map(mark => mark.closest('tr')));
     box.querySelectorAll('tr.sheet-conflict:not([data-row])').forEach(row => rows.add(row));
-    // Đường nhập mới vẽ ô sau lúc đếm này: dòng còn số chưa lưu hỏi thẳng lõi, không đọc dấu ở ô.
-    for (const { key } of ctx.loiChuaLuu?.() ?? []) { const row = box.querySelector(`.trip-list tr[data-row="${key}"]`); if (row) rows.add(row); }
+    // Đường nhập mới vẽ ô sau lúc đếm này: dòng còn số chưa lưu và số đang chờ hỏi thì hỏi thẳng lõi, không đọc dấu ở ô.
+    const keys = [...(ctx.loiChuaLuu?.() ?? []), ...(ctx.loiCho?.() ?? [])].map(item => item.key);
+    for (const key of keys) { const row = box.querySelector(`.trip-list tr[data-row="${key}"]`); if (row) rows.add(row); }
     return rows;
   }
   const FILTERS = {
@@ -47,6 +48,7 @@
     }
     box.classList.toggle('is-todo', filter !== null);
     box.classList.toggle('is-note', filter?.kind === 'note');
+    ctx.loiLoc?.();
     if (done) showNotice(`Tháng ${Number(month.slice(-2))} ${done}.`);
   }
   // Tới ô đầu tiên của các dòng đang lọc; dòng không có ô nào làm được ở đây (sổ gốc không sửa được) thì bỏ qua.

@@ -20,7 +20,9 @@ const SoKhachV7LoiDongTong = (() => {
       };
       const chip = x => (x.kind === 'chua-xoa' ? `<span>Chưa xóa ${escape(from(x))}</span>` : button('so', x.id, escape(amount(x.value)), ` title="${escape(from(x) || 'Bấm để đưa vào ô đang chọn')}"`))
         + button('bo', x.id, '×', ` aria-label="Bỏ số ${escape(x.value === null ? '' : amount(x.value))}"`);
-      const words = some => (list.length || s.loose ? `<span class="odd-extra" role="status">Chưa vào ô nào: ${list.slice(0, some).map(chip).join(' ')}`
+      // Bớt số cho vừa dòng thì rê chuột vẫn đọc được đủ, như đường cũ: số chưa vào sổ không bị gộp mất.
+      const full = `Chưa vào ô nào: ${[...list.filter(x => x.value !== null).map(x => x.value), ...s.loose ? [s.loose] : []].map(amount).join(', ')}`;
+      const words = some => (list.length || s.loose ? `<span class="odd-extra" role="status"${list.length > some ? ` title="${escape(full)}"` : ''}>Chưa vào ô nào:${list.slice(0, some).map(chip).join(' ')}`
         + `${list.length > some ? ` ${some ? 'và ' : ''}${list.length - some} số${some ? ' khác' : ''}` : ''}${s.loose ? ` <span class="loi-dang-go">${escape(amount(s.loose))}</span>` : ''}</span>` : '');
       const prices = waiting.filter(c => c.addr.col === 'price').length, empty = waiting.filter(c => c.value === null && c.addr.col !== 'price'), typed = waiting.length - prices - empty.length;
       // Một ô gộp nhiều khoản thì đếm đủ khoản sẽ xóa.
