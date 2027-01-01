@@ -164,7 +164,7 @@ const SoKhachV7Ctx = (() => {
     // Màn của lõi nhập liệu (?nhap-loi=1, so-khach-v7-loi-dom.js). Tắt thì chỉ có nhapLoi = false, các móc không có.
     nhapLoi: ['nhap', 'giá trị', 'held', 'đường nhập mới đang bật: phần held không nghe phím, chuột, không vẽ dòng tổng'],
     loiViec: ['nhap', 'móc', 'edit nhap', 'loiViec(job): chạy job(on) của lõi, vẽ lại, gửi, đưa tiêu điểm theo nếu con trỏ dời; trả thứ job trả. Phần khác gọi lõi chỉ qua đây'],
-    loiSapDan: ['nhap', 'móc', 'edit', 'loiSapDan(list, from): gọi lúc bấm Ghi; trả hàm gọi khi lượt dán xong, false: bị trả lại thì nêu số thừa ngoài bảng tháng'],
+    loiSapDan: ['nhap', 'móc', 'edit', 'loiSapDan(list, from): gọi lúc bấm Ghi, nêu ngay số thừa ngoài bảng tháng; trả hàm rỗng (edit-ui còn gọi)'],
     loiLoc: ['nhap', 'móc', 'view', 'bộ lọc vừa đổi mà sổ không vẽ lại: đưa lại cho lõi các hàng đang hiện'],
     loiChuaLuu: ['nhap', 'móc', 'month view', 'các dòng còn số chưa lưu trong lõi [{ key, month }]: việc phải làm, lọc Cần xử lý không giấu, viên tháng đếm'],
     loiTruocVe: ['nhap', 'móc', 'core', 'trước khi vẽ cả sổ: gỡ ô nhập của lõi để không bị coi là chữ gõ dở'],

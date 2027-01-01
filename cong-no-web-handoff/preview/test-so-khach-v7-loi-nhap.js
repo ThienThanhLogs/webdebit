@@ -1250,6 +1250,20 @@ test("chuyến đổi ngày thêm lần nữa ở tháng mới vẫn tính là �
   }
 });
 
+test("số gõ ở ô dừng của tháng vừa nhận một chuyến cũng mang dấu giay.roi: trang tự theo chuyến sang đó, giấy đang chép vẫn là tháng cũ", () => {
+  const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+  loi.on.click(O("trip:3", "date"));
+  loi.on.input("2027-02-21");
+  loi.on.leave();
+  guiHet(loi);
+  loi.on.snapshot(loi.s.so.version + 1, new Map([["trip:3|date", "2027-02-21"]]), ["trip:3"], new Map([["trip:1", "2027-01"], ["trip:2", "2027-01"], ["trip:3", "2027-02"]]));
+  go(loi, O("trip:3"), "5");
+  loi.on.enter();
+  for (const x of "73000") loi.on.digit(x);
+  loi.on.enter();
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.month, Boolean(x.giay.roi)]), [["73000", "2027-02", true]]);
+});
+
 test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi được đi qua; lưu xong thì không còn là lý do để đi qua", () => {
   const loi = moi({ cells: [] });
   const rows = BA.map((row) => ({ row, shown: true, empty: true, work: false, doubt: false, loose: false, diec: [] }));
