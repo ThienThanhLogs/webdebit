@@ -3637,6 +3637,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     const retold = change => { const before = told(); change(); if (told() !== before) onNotice(told()); };
     const loi = { stamp: () => ++acts, wait: list => { coreWait = list; }, data: () => confirmed, saved: muc => retold(() => savedNow(muc)), lost: (refused, dropped, why = stale) => retold(() => notSaved(refused, dropped, why)), answered: ids => retold(() => { unsaved = unsaved.filter(item => !ids.includes(item.lenh)); }) };
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
+    const laneActive = () => !!lane && (!!inflight || !pending);   // lượt ô của lõi đang gửi bình thường là "đang lưu", không phải "chưa rõ"
     // Lệnh không thuộc hàng đợi (phiếu thu, điều chỉnh, chuỗi giá đã dán…) đang gửi hay chưa rõ kết quả: ô gõ lúc này xếp hàng chờ sau nó.
     const blocked = () => !!lane || !!series || !!running || !!inflight || (!!pending && !pending.item);
     // Chính lệnh đó: ghi xong thì mang `to`, phiên bản nó đưa sổ tới. Ô chờ nhớ lệnh nó đứng sau (behind).
@@ -3869,7 +3870,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     }
     // Một cửa cho mọi lệnh không phải ô đang gõ: không lệnh nào bắt đầu lúc lệnh khác đang gửi, đang đọc lại sổ, chưa rõ kết quả, hay còn ô
     // đã gõ mà chưa gửi. Lúc đó màn có số chưa lưu; lệnh mang số của màn đi (giá kèm phụ phí) là ghi luôn số ấy. '' khi đi được.
-    const notReady = () => (running ? busyText : queueActive() || (lane && (inflight || !pending)) ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
+    const notReady = () => (running ? busyText : queueActive() || laneActive() ? savingText : pending || series ? unclearText : inflight || queue ? savingText : '');
     // Chờ hàng đợi ghi nền xong rồi mới xét. start chạy ngay trong lượt xét, không có nhịp chờ nào ở giữa, nên hai lệnh cùng chờ không cùng
     // qua cửa. agreed: afterQueue().
     // unsent(moved): lệnh mang ngày hay số người dùng vừa gõ thì ghi nó vào danh sách "Chưa lưu …" khi cửa không cho đi (moved: vì sổ vừa đổi).
@@ -3883,7 +3884,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
     }
     // Chờ tới khi saving() tắt hẳn, để `while (api.saving()) await api.queueDone();` không quay mãi: hàng đợi có thể đang chờ một lệnh khác
     // xong (inflight, running) mới chạy, lúc đó chưa có queueRun.
-    const saving = () => queueActive() || (!!lane && !pending) || (!!queue && !pending && !series && !running);
+    const saving = () => queueActive() || laneActive() || (!!queue && !pending && !series && !running);
     async function queueDone() {
       while (saving()) await (queueRun ?? inflight ?? running ?? new Promise(done => { setTimeout(done, 50); }));
     }
@@ -4237,7 +4238,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       // Ô xếp hàng sau lệnh chặn: lệnh đó còn chờ thì hasPending(), vừa xong mà hàng đợi chưa kịp chạy thì saving(). Rời trang lúc nào cũng được hỏi.
-      hasPending: () => !!series || !!running || (!queueActive() && !!pending), snapshot: () => snapshot, quick,
+      hasPending: () => !!series || !!running || (!queueActive() && !laneActive() && !!pending), snapshot: () => snapshot, quick,
       saving, queueDone, afterQueue, refusals: () => refusals, notReady: () => notReady() || (unpainted ? heldText[+unread()] : ''),   // lệnh gửi thẳng hỏi trước: '' là gửi được
       settle: ({ sheet = true } = {}) => Promise.allSettled([lane?.done, inflight, running, queueRun, sheet && reloading]).then(() => {}),   // sheet: false thì không chờ lần đọc màu Sheet ở nền
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
