@@ -4283,6 +4283,10 @@ const SoKhachV7LoiNhap = (() => {
   const cungO = (a, b) => a.addr.row === b.addr.row && (a.op === 'add' || b.op === 'add' ? a.op === b.op && a.loai === b.loai : a.addr.col === b.addr.col);
   // Ô mà "số đã thấy" của lệnh nói tới.
   const oDaThay = c => (c.op === 'add' ? { row: c.addr.row, col: `fee:${c.loai}` } : c.addr);
+  // Đơn giá, ngày, nội địa là cột của dòng: chưa có số là 'null'. Phụ phí là khoản: chưa có là 'missing'.
+  const COT_CUA_DONG = ['price', 'date', 'fee:domestic'];
+  // Ghi chú đi theo số tới mọi chỗ số đó tới: lệnh, câu chưa lưu, khay, ô đang mở.
+  const kemGhiChu = note => (note === undefined ? {} : { note });
 
   function diaChi(book, { row, col }) {
     const at = row.indexOf(':'), id = row.slice(at + 1);
@@ -4303,8 +4307,10 @@ const SoKhachV7LoiNhap = (() => {
     // moc: thứ tự chuyến lúc người dùng tự chọn ô. tuMay, tu: con trỏ do máy đưa tới (từ hàng nào), chưa gõ gì ở đó. cho: đang dừng, các số ở khay
     // từ lúc dừng tới giờ. ve: đang quay lại một số chờ, đây là chỗ đang chép dở. chan: phạm vi máy chủ đã bảo dừng ('tat' hay một tháng) → mã.
     // hang, loc: các hàng trên màn và có đang lọc Cần xử lý. tro: trạng thái của luật con trỏ. mo: ô chữ sai đã rời đi, còn mở.
+    // daDoi: dòng → lần đổi ngày đã lưu { truoc, sau, thang }, cho Hoàn tác.
     const s = { order: [...order], active: null, draft: null, outbox: [], so: { version, cells: new Map(cells) }, notices: [], loose: '', saved: new Set(), results: new Map(), dialog: false,
-      moc: [...order], tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map() };
+      moc: [...order], tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map(),
+      daDoi: new Map() };
     let n = 0, soCau = 0;
 
     const cuaO = o => s.outbox.findLast(c => c.op !== 'add' && khoa(c.addr) === khoa(o));
@@ -4314,7 +4320,7 @@ const SoKhachV7LoiNhap = (() => {
     const shown = o => { const c = cuaO(o); return c ? c.value : soTrongSo(o); };
     // Số người gõ đang thấy ở ô. Chưa có khoản, chưa có số và '0' là ba thứ khác nhau.
     function thanhDaThay(o, value) {
-      if (value === null) return { state: o.col === 'price' || o.col === 'date' ? 'null' : 'missing' };
+      if (value === null) return { state: COT_CUA_DONG.includes(o.col) ? 'null' : 'missing' };
       return { state: 'value', [o.col === 'date' ? 'text' : 'vnd']: value };
     }
     function daThay(o) {
@@ -4333,7 +4339,7 @@ const SoKhachV7LoiNhap = (() => {
     // Câu "chưa lưu" tại ô. doc chỉ có ở số đụng số người khác: màn đã có số của họ chưa, có rồi mới được ghi đè.
     function chuaLuu(c, result, code, doc) {
       ketThuc(c, result, code);
-      const cau = neu('xung-dot', c.addr, c.value, { id: c.id, result, code, at: c.at, thang: c.saw.month, op: c.op, loai: c.loai, dongY: c.dongY });
+      const cau = neu('xung-dot', c.addr, c.value, { id: c.id, result, code, at: c.at, thang: c.saw.month, op: c.op, loai: c.loai, dongY: c.dongY, ...kemGhiChu(c.note) });
       if (doc !== undefined) cau.doc = doc;
     }
     const xungDot = (c, doc) => chuaLuu(c, 'conflict', 'CELL_CHANGED', doc);
@@ -4341,21 +4347,21 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" ----
-    const vaoKhay = value => { const cau = neu('chua-vao-o', null, value); s.cho?.push(cau); };
+    const vaoKhay = (value, note) => { const cau = neu('chua-vao-o', null, value, kemGhiChu(note)); s.cho?.push(cau); };
     const catKhay = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ''; } };
     // Số từ khay đặt vào ô: chưa phải lệnh, còn đi theo tay bấm cho tới khi Enter.
     function dat(cau) {
       s.notices = s.notices.filter(x => x !== cau);
-      s.draft = { addr: s.active, saw: daThay(s.active), text: cau.value, khay: true };
+      s.draft = { addr: s.active, saw: daThay(s.active), text: cau.value, khay: true, ...kemGhiChu(cau.note) };
     }
     function traKhay() {
-      const cau = neu('chua-vao-o', null, s.draft.text);
+      const cau = neu('chua-vao-o', null, s.draft.text, kemGhiChu(s.draft.note));
       s.draft = null;
       return cau;
     }
     // Chuyến đã xóa hay sang tháng khác: việc chưa gửi của nó về khay kèm chỗ cũ, không tự bay vào ô nào (kể cả ở lần bấm kế).
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
-    const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, loai: x.loai, code });
+    const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, loai: x.loai, code, ...kemGhiChu(x.note) });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -4367,7 +4373,7 @@ const SoKhachV7LoiNhap = (() => {
         s.notices = s.notices.filter(y => y !== x);
         veKhay(x, maLac(x.addr.row));
       }
-      for (const [o, d] of s.mo) if (lac(d.addr.row, d.saw.month)) { s.mo.delete(o); veKhay({ addr: d.addr, value: d.text }, maLac(d.addr.row)); }
+      for (const [o, d] of s.mo) if (lac(d.addr.row, d.saw.month)) { s.mo.delete(o); veKhay({ addr: d.addr, value: d.text, note: d.note }, maLac(d.addr.row)); }
     }
 
     // Ô đứng đó gõ số là số vào luôn. Ô Khác, ô ngày phải mở ra trước; ô sổ không nhận (diec: chỉ đọc, chưa có đơn giá) thì số vào khay.
@@ -4437,7 +4443,8 @@ const SoKhachV7LoiNhap = (() => {
         }
         s.draft = null;
         dung();
-        if (d?.khay) vaoKhay(d.text); else if (d) s.loose = d.text;   // đang gõ dở thì gõ tiếp ở khay
+        // Khoản có ghi chú vào khay thành một số riêng để giữ được ghi chú.
+        if (d?.khay || d?.note !== undefined) vaoKhay(d.text, d.note); else if (d) s.loose = d.text;   // đang gõ dở thì gõ tiếp ở khay
         return;
       }
       if (s.tuMay && !dungGiay(s.tu, o.row)) dung();
@@ -4466,16 +4473,18 @@ const SoKhachV7LoiNhap = (() => {
       const y = { id: c.id, cell: diaChi(book, c.addr), op: c.op, value: c.value, at: c.at, source: c.source };
       if (c.loai !== undefined) y.type = c.loai;
       y.saw = c.saw;
+      if (c.note !== undefined) y.note = c.note;
       return y;
     };
     // leaving: rời ô bằng chuột, không phải Enter.
-    function xep(addr, op, saw, value, source, leaving = false, { loai, dongY } = {}) {
+    function xep(addr, op, saw, value, source, leaving = false, { loai, dongY, note } = {}) {
       const cu = op !== 'add' && choHoi(addr);
       if (cu) thoiCho(cu);
       n += 1;
       const c = { id: `${session}:${n}`, addr, op, saw, value, at: n, source, state: 'wait' };
       if (loai !== undefined) c.loai = loai;
       if (dongY) c.dongY = true;
+      if (note !== undefined && (op === 'add' || (op === 'set' && addr.col.startsWith('line:')))) c.note = note;
       // Dán đã qua bước xem lại trước khi bấm Ghi; khoản cộng thêm không đè số nào.
       const lyDo = op !== 'add' && source === 'type' && !dongY ? hoi(goi(c)) : null;
       if (lyDo !== null) {
@@ -4511,9 +4520,10 @@ const SoKhachV7LoiNhap = (() => {
       if (cho && (value === (giaTri(cho.saw) ?? '') || (value === '' && d.addr.col === 'price'))) { thoiCho(cho); return true; }
       if (value === '') {
         if (d.saw.state === 'value') xep(d.addr, d.addr.col.startsWith('line:') ? 'void' : 'clear', d.saw, null, 'type', leaving);
-      } else if (!cho && value === giaTri(d.saw) && value === shown(d.addr)) return true;   // gõ lại đúng số đang có: không có gì để gửi
-      else if (d.addr.col === 'date') doiNgay(d.addr, d.saw, value);
-      else xep(d.addr, 'set', d.saw, value, 'type', leaving);
+      } else if (!cho && value === giaTri(d.saw) && value === shown(d.addr) && !(d.note !== undefined && d.addr.col.startsWith('line:'))) {
+        return true;   // gõ lại đúng số đang có, không kèm ghi chú của khoản: không có gì để gửi
+      } else if (d.addr.col === 'date') doiNgay(d.addr, d.saw, value);
+      else xep(d.addr, 'set', d.saw, value, 'type', leaving, { note: d.note });
       return true;
     }
     // Enter, ↓ và ↑.
@@ -4569,12 +4579,12 @@ const SoKhachV7LoiNhap = (() => {
         delete s.draft.loi;
         s.draft.text += chu;
       },
-      // Ô nhập đã mở (xóa bớt, gõ đè, ô ngày): cả chữ đang có trong ô.
-      input(text) {
+      // Ô nhập đã mở (xóa bớt, gõ đè, ô ngày): cả chữ đang có trong ô. note: ghi chú đang có trong khung, cho ô một khoản (line:).
+      input(text, { note } = {}) {
         if (s.dialog || !s.active || s.active.row === DUNG || s.active.col === 'other' || s.hang.get(s.active.row)?.diec?.includes(s.active.col)) { s.loose = text; return; }
         s.tuMay = false;
         const { loi: _cu, ...truoc } = s.draft ?? { addr: s.active, saw: daThay(s.active) };
-        s.draft = { ...truoc, text, khay: false };
+        s.draft = { ...truoc, text, khay: false, ...kemGhiChu(note) };
       },
       enter() {
         // Enter ở ô đang chờ là mở ô để sửa, không phải đồng ý.
@@ -4664,8 +4674,20 @@ const SoKhachV7LoiNhap = (() => {
         }
         if (daDan.length) s.tro = Move.pasted(s.tro, daDan.map(choO), at && choO(at), bang);
       },
-      // Cộng một khoản ở ô Khác: không đè số nào, số đã thấy là tổng của đúng loại phí đó.
-      add(row, type, value) { xep({ row, col: 'other' }, 'add', daThay({ row, col: `fee:${type}` }), value, 'type', false, { loai: type }); },
+      // Cộng một khoản ở ô Khác: không đè số nào, số đã thấy là tổng của đúng loại phí đó. saw: khung đã chụp ở chữ số đầu thì thắng số lõi đang có;
+      // tháng và Thành tiền khung không đưa thì lấy của lõi.
+      add(row, type, value, { note, saw } = {}) {
+        const nay = daThay({ row, col: `fee:${type}` }), { state: _s, vnd: _v, ...nen } = nay;
+        xep({ row, col: 'other' }, 'add', saw ? { ...nen, ...saw } : nay, value, 'type', false, { loai: type, note });
+      },
+      // Hoàn tác lần đổi ngày đã lưu: lệnh move mới về ngày cũ, số đã thấy là ngày và tháng lần đó để lại, nên đồng nghiệp đổi tiếp thì máy chủ chặn.
+      // Không hỏi lại. false: không có gì để hoàn tác, hay ô còn lệnh chưa xong.
+      undo(addr) {
+        const d = s.daDoi.get(addr.row);
+        if (!d || addr.col !== 'date' || s.outbox.some(c => cungO(c, { addr, op: 'move' }))) return false;
+        xep(addr, 'move', { state: 'value', text: d.sau, month: d.thang ?? s.thang.get(addr.row) }, d.truoc, 'undo');
+        return true;
+      },
       // r.cells: các ô đổi vì chính lệnh này (Thành tiền của dòng sổ gốc, tổng của loại phí vừa thêm).
       reply(id, r) {
         const c = s.outbox.find(x => x.id === id);
@@ -4684,6 +4706,10 @@ const SoKhachV7LoiNhap = (() => {
           ketThuc(c, r.ok ? 'saved' : 'same');
           if (r.ok) s.saved.add(id);
           if (c.op !== 'add') goCau(c);
+          if (r.ok && c.op === 'move') {
+            if (c.source === 'undo') s.daDoi.delete(c.addr.row);
+            else if (giaTri(c.saw) !== null) s.daDoi.set(c.addr.row, { truoc: giaTri(c.saw), sau: c.value, thang: r.month ?? null });
+          }
           const doi = new Map(r.cells ?? []);
           doiDaThay(c, doi);
           // Bản sổ mới hơn đã tới trước câu trả lời này thì nó đã gồm lượt ghi, có khi cả số người khác ghi sau: không đè lại.
@@ -4721,6 +4747,8 @@ const SoKhachV7LoiNhap = (() => {
         s.thang = thangMoi;
         s.hang = new Map(rows.map(h => [h.row, h]));
         s.loc = todo;
+        // Tháng lần đổi ngày để lại: đọc ở bản sổ đầu tiên còn hiện đúng ngày đó (hay không đưa ô ngày).
+        for (const [row, d] of s.daDoi) if (d.thang === null && s.thang.has(row) && (s.so.cells.get(`${row}|date`) ?? d.sau) === d.sau) d.thang = s.thang.get(row);
         xetHang();
         for (const x of s.notices) if ('doc' in x) x.doc = true;
         soatHoi();
@@ -5067,7 +5095,7 @@ window.SoKhachV7LoiBong = (() => {
     for (const old of data.legacy_rows ?? []) {
       const row = `legacy:${old.id}`, cur = old.current ?? {};
       dat(row, 'price', cur.unit_price_vnd); dat(row, 'date', cur.event_date); dat(row, 'fee:domestic', old.domestic_vnd);
-      dat(row, 'counted', cur.counted_vnd); phi(row, old.fee_lines);
+      dat(row, 'counted', trang.model.legacyShown(cur.counted_vnd, old)); phi(row, old.fee_lines);
     }
     const order = new Set([...trang.root.querySelectorAll('tr[data-row]')].map(tr => tr.dataset.row).filter(row => HANG.test(row)));
     // Tháng của mọi dòng còn trong sổ, kể cả đang không hiện: đổi tháng trên màn không phải là chuyến bị xóa.
@@ -5227,7 +5255,8 @@ window.SoKhachV7LoiBong = (() => {
     return recount && ctx.feeAsk(target, type, BigInt(y.value)) ? 'COUNTED_CHANGES' : null;
   }
   const loi = Lib.tao({ order: [], cells: new Map(), version: 0, thang: new Map(), session: window.crypto?.randomUUID?.() ?? `t${Date.now()}`,
-    policy: { arrows: 'commit', secondMove: 'hold' }, hoi, doc, book: customerId });
+    // arrows 'ignore': ↑↓ lúc đang gõ dở không ghi, không đi, như ô hôm nay.
+    policy: { arrows: 'ignore', secondMove: 'hold' }, hoi, doc, book: customerId });
   const { s, on } = loi;
   const gui = typeof SoKhachV7LoiGui === 'undefined' ? null : SoKhachV7LoiGui.tao({ core: loi, api, changed: () => after(), snapshot: () => ctx.snapshot });
   const choHoi = o => s.outbox.find(c => c.state === 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o));
