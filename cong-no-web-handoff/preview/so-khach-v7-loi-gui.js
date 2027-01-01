@@ -251,7 +251,7 @@ const SoKhachV7LoiGui = (() => {
     async function saved(channel, y, result, from) {
       const { c, line, before } = held, { kind } = y.cell.row, { col } = y.cell, key = `${kind}:${id(y)}`;
       const lines = result.targets?.[0]?.fee_lines, exact = result.version === from + 1;
-      if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // trước khi vá: sửa khoản tìm chủ khoản theo mã cũ
+      if (muc.has(y.id)) api.loi.saved(muc.get(y.id));   // câu "Chưa lưu" của đúng ô này hết đúng, cả ở ô không có câu của lõi (ô ngày)
       // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ; from null thì kênh trả lại các lệnh không mang số đã thấy.
       channel.saved(data => confirmedWith(data, c, lines), exact ? from : null, result.version);
       stale = wrote = true;
