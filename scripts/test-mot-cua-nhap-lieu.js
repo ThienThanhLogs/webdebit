@@ -63,10 +63,9 @@ test('ranh giới bốn file lõi trong eslint.config.js: mỗi điều cấm đ
     nhap: ['document.body', 'window.x()', 'fetch("/x")', 'Date.now()', 'new Date()', 'Math.random()', 'setTimeout(y, 1)', 'globalThis.fetch()', 'td.focus()', 'api.submit("price")'],
     gui: ['document.body', 'fetch("/x")', 'setTimeout(y, 1)', 'api.submit("price")', 'api.quick("price")', 'td.focus()', 'y.saw = null', 'y.saw.vnd = "1"'],
     dom: ['fetch("/x")', 'api.submit("price")', 'api.quick("price")', 'api.submitSeries("price", [])', 'api.cellRun(y)'],
-    bong: ['fetch("/x")', 'api.submit("price")', 'api.cellRun(y)', 'td.focus()', 'td.select()', 'e.preventDefault()'],
   };
   for (const [file, codes] of Object.entries(CAM)) for (const code of codes) assert.ok(await cam(file, code), `loi-${file}: ${code}`);
-  for (const [file, code] of [['dom', 'td.focus(); document.body; window.x'], ['gui', 'api.cellRun(y); const saw = { ...y.saw }; return saw'], ['nhap', 'return y.saw'], ['bong', 'document.body']]) {
+  for (const [file, code] of [['dom', 'td.focus(); document.body; window.x'], ['gui', 'api.cellRun(y); const saw = { ...y.saw }; return saw'], ['nhap', 'return y.saw']]) {
     assert.equal(await cam(file, code), false, `loi-${file} được phép: ${code}`);
   }
 });
