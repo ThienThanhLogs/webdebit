@@ -110,7 +110,7 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
 3. Gõ số khác vào ô thì số mới thế chỗ, số chờ kết thúc `dropped` mã `REPLACED`, không cần câu báo. `saw` của số mới là `saw` của số chờ: máy chủ chưa từng thấy số chờ. Gõ đúng số sổ đang có là thôi chờ.
 4. `on.answer(true)` chỉ áp cho số chờ ở ô con trỏ đang đứng: thành lệnh gửi, giữ `id` và `saw`. `on.answer(false)`: `dropped` mã `DECLINED`, ô về số của sổ. Không phím nào khác là đồng ý.
 5. Bấm vào ô đang có số chờ là quay lại trả lời, **không phải chọn chỗ chép mới**: trả lời xong hay Esc (vẫn chờ) thì con trỏ về chỗ trước đó, với mốc cũ ở mục 6. Chỗ đó không còn chắc thì dừng như mục 6. Luật chọn chỗ quay về đã có ở hàm thuần `so-khach-v7-con-tro.js`: lõi gọi nó (chặng 3), không viết luật thứ hai. Kết quả chỉ được là đúng dòng trên giấy, hoặc dừng.
-6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời; còn lệnh trước của chính mình ở ô đó thì chưa xét.
+6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời làm số trong sổ đổi hay lộ ra số khác (`saved`, `same`, `conflict`); còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 
 Hỏi chuyển tháng khi đổi ngày khác ba loại trên: câu hỏi mở ngay tại ô và con trỏ đứng lại. Làm ở chặng 4.
@@ -157,6 +157,8 @@ Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi
 | `ROW_MOVED`, `TRIP_NOT_FOUND`, `LEGACY_NOT_FOUND`, `MONTH_LOCKED`, 401, 403 | Theo [mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu) |
 | Mã khác | `refused`, giữ câu của máy chủ |
 | Dòng sổ gốc | Sau `saved`, lệnh kế ở **cùng dòng** chỉ gửi khi đã biết Thành tiền mới (mục 7). Trả lời không có thì đọc lại sổ trước |
+| Thêm khoản ở ô Khác | `saved` kèm `cells` là tổng mới của đúng loại phí đó, lấy từ `targets` trong trả lời; thiếu thì khoản thêm kế tiếp cùng loại bị từ chối nhầm |
+| Tháng trong `saw` | Tháng **nợ** của dòng (`debt_month`), không phải tháng của ngày chạy |
 | Hết hàng đợi | Đọc lại sổ đúng một lần, như hiện nay |
 
 Bản sổ đang vẽ là bản đã xác nhận cộng các lệnh của lõi chưa có kết quả, vá bằng `model.patchLedger` như hàng đợi cũ. Số chờ hỏi (`ask`) không vào tổng nào.
