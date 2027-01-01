@@ -277,6 +277,54 @@ jobs:
       - name: V7 whole-ledger export on isolated PostgreSQL
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_xuat_so.py
 
+  # Nhập liệu Sổ khách suốt đường (NHAP-LIEU-01): Chromium gõ trên trang thật, API thật, PostgreSQL 18 thật, rồi so màn, bảng, nợ và
+  # Lịch sử với phép tính riêng. Job `javascript` dùng máy chủ giả nên không thay được job này.
+  postgres-v7-nhap-lieu:
+    needs: changes
+    if: needs.changes.outputs.pg_v7 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.playwright-browsers
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci --ignore-scripts
+      - name: Install Playwright Chromium
+        timeout-minutes: 10
+        run: npx playwright install chromium
+      - name: Playwright system deps (only if Chromium cannot launch)
+        timeout-minutes: 10
+        run: |
+          if node -e "require('playwright').chromium.launch().then(b => b.close())"; then
+            echo "Chromium mở được, bỏ qua apt."; exit 0
+          fi
+          for i in 1 2; do
+            timeout -k 30 240 npx playwright install-deps chromium && exit 0
+            echo "::warning::playwright install-deps lượt $i lỗi hoặc quá 4 phút"
+          done
+          exit 1
+      - name: Trang đang chạy trên web
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --anh anh-nhap-lieu
+      - name: Ảnh màn của ca đỏ (dữ liệu giả)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: anh-nhap-lieu
+          path: anh-nhap-lieu
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Đường đọc qua pool psycopg (specs/doc-pool-01.md): mỗi hàm trong POOL_READS trả đúng chữ và đúng lỗi như psql, kết nối chỉ
   # đọc, hết giờ, kết nối bị ngắt thì lùi về psql. Container vẫn không mạng; socket ra runner qua thư mục gắn vào (chỉ Linux).
   # psycopg ghim ở requirements-dev.txt cùng bản gói apt trên hao.
@@ -407,6 +455,7 @@ jobs:
       - postgres-v7-fifo
       - postgres-v7-bat-bien
       - postgres-v7-luoi-an-toan
+      - postgres-v7-nhap-lieu
       - postgres-doixe
       - postgres-v7-xuat-so
       - postgres-v7-doc-pool
