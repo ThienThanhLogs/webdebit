@@ -90,9 +90,10 @@ const dong = data => [
     tien: SP.model.legacyShown(x.current.counted_vnd, x), counted: SP.model.legacyShown(x.current.counted_vnd, x) })),
 ];
 
-// Phần keo trang sẽ viết (mục 9 (2) của giao thức): sau mỗi lần sổ được vẽ, lõi thấy đúng bản đó.
+// Phần keo trang sẽ viết (mục 9 (2) của giao thức): sau mỗi lần sổ được vẽ, api biết màn đã vẽ (shown) và lõi thấy đúng bản đó.
 function bom(m, data) {
-  if (data?.status !== 'active') return;
+  if (!m.ve || data?.status !== 'active') return;
+  m.api.shown();
   const cells = new Map(), thang = new Map(), order = [];
   const dat = (row, col, v) => { if (v !== null && v !== undefined) cells.set(`${row}|${col}`, String(v)); };
   for (const row of dong(data)) {
@@ -129,7 +130,7 @@ const LENH = {
   async mo({ may: ten, goc, so, thang }) {
     if (!SP) napSanPham();
     if (new URL(goc).hostname !== '127.0.0.1') throw Error('chỉ nhận địa chỉ 127.0.0.1');
-    const m = { goc: new URL(goc).origin, thang, cho: [], bay: 0, noi: [], loiJs: [] };
+    const m = { goc: new URL(goc).origin, thang, cho: [], bay: 0, noi: [], loiJs: [], ve: true };
     may.set(ten, m);
     phien += 1;
     m.core = SP.loi.tao({ order: [], cells: [], version: 0, thang: new Map(), session: `${ten}-${phien}-${so}`, policy: { arrows: 'ignore', secondMove: 'hold' }, hoi: () => null });
@@ -187,6 +188,15 @@ const LENH = {
   async tiep({ may: ten }) { const m = layMay(ten); m.core.on.resume(); gui(m); await yen(); return {}; },
   /** Trang cũ: gửi thẳng qua api.submit, không có số đã thấy. */
   async cu({ may: ten, viec, than }) { const m = layMay(ten); chay(m, () => m.api.submit(viec, than)); await yen(); return {}; },
+  /** Ô chữ hãng tàu: lệnh xếp hàng ghi nền, không có số đã thấy. */
+  async chu({ may: ten, chuyen, value }) {
+    const m = layMay(ten);
+    chay(m, () => m.api.quick('tripInfo', { trip_id: chuyen, field: 'carrier', value }, { label: 'ô hãng tàu' }));
+    await yen();
+    return {};
+  },
+  /** Đang gõ dở ô khác thì trang hoãn vẽ (bat: false); vẽ lại thì api và lõi thấy bản đang giữ. */
+  async ve({ may: ten, bat }) { const m = layMay(ten); m.ve = bat; if (bat) bom(m, m.api.snapshot()); gui(m); await yen(); return {}; },
   async xem({ may: ten }) {
     const m = layMay(ten), hang = addr => (addr ? { row: addr.row.replace(':', '-'), col: addr.col } : null);
     return {

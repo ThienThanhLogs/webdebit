@@ -108,9 +108,8 @@ const SoKhachV7LoiGui = (() => {
     async function saved(channel, y, result, from) {
       const { c, line, before } = held, { kind } = y.cell.row, { col } = y.cell, key = `${kind}:${id(y)}`;
       const lines = result.targets?.[0]?.fee_lines, exact = result.version === from + 1;
-      // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ, và lệnh cả sổ đang đợi thì không đi.
+      // Không đúng một bước: có người ghi xen. Không nâng version của bản đang giữ; from null thì kênh trả lại các lệnh không mang số đã thấy.
       channel.saved(data => confirmedWith(data, c, lines), exact ? from : null, result.version);
-      if (!exact) channel.note(false, true);
       stale = wrote = true;
       const cells = [];
       const type = y.type ?? line?.fee_type_id ?? /^fee:(\d+)$/.exec(col)?.[1];
@@ -126,7 +125,9 @@ const SoKhachV7LoiGui = (() => {
         const data = channel.data(), row = rowOf(data, y.cell.row);
         if (data.version === result.version && row) cells.push([`${key}|counted`, String(model().legacyShown(row.current.counted_vnd, row))]);
       }
-      answer(y, { ok: true, version: result.version, cells });
+      // Lõi lấy r.version làm bản mình đang giữ. Sổ nhảy thì lõi chưa có số của người kia, nên đưa số ngay dưới số máy chủ trả: số của mình vẫn
+      // vào lõi, và bản đọc lại mang đúng số máy chủ vẫn mới hơn.
+      answer(y, { ok: true, version: exact ? result.version : result.version - 1, cells });
     }
 
     async function refused(channel, y, response, result, from) {

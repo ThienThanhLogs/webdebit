@@ -283,8 +283,8 @@
     let series = null, running = null, inflight = null;   // chuỗi giá đã dán, vòng đang ghi chuỗi đó, lệnh thường đang gửi (bên dưới)
     let lane = null, cells = null; const waiters = [];   // NHAP-LIEU-01: lượt ô của lõi đang giữ kênh {to, done}, móc của lõi, lượt đang đợi kênh
     // Đếm từ lúc mở trang, để lệnh chờ hàng đợi biết sổ có còn là sổ người dùng đã đồng ý không (afterQueue). refusals: lệnh ghi nền
-    // bị từ chối vì bất cứ lý do gì; strays: những lần trong số đó mà người khác đã đổi sổ.
-    let refusals = 0, strays = 0;
+    // bị từ chối vì bất cứ lý do gì; strays: những lần người khác đã đổi sổ. unpainted: version có số của họ mà màn chưa vẽ (0: không có).
+    let refusals = 0, strays = 0, unpainted = 0;
     // confirmed: bản máy chủ gửi lần cuối cộng các ô máy chủ đã nhận sau đó, không có ô còn chờ; `version` là của đúng nội dung đó
     // (saveCell). Hàng đợi dừng thì màn về bản này ngay: bản đang hiện còn mang số máy chủ không nhận, lệnh giá sau đó gửi kèm phụ phí
     // sẽ ghi luôn số đó. Không chặn lệnh sau, kể cả lúc sổ đang đọc lại: ô bị chặn vẫn mở và giữ số, người gõ xuống cột mà không nhìn
@@ -509,7 +509,7 @@
         if (lost) { sent.run = lane; onNotice(lost); } else pending = null;
         return { ...reply, lost, sent };
       },
-      saved(patch, from, version) { lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); },
+      saved(patch, from, version) { lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
       read: () => reloadAfterSave({ gentle: true }).then(ok => { if (!ok) backToConfirmed(); return ok; }),
       data: () => confirmed, say: onNotice, note: (refused, moved) => { refusals += Number(refused); strays += Number(moved); },
     };
@@ -521,6 +521,8 @@
       queue.quiet = true;   // câu báo của lệnh chặn ở lại, "Đã lưu." của các ô này không thay nó
       runQueue();
     }
+    // Lệnh được nhận mà sổ nhảy quá một bước (giao thức mục 4 điểm 12): tới khi bản đó được vẽ, lệnh không mang số đã thấy đều trả lại để bấm lại.
+    const strayed = version => { strays += 1; unpainted = Math.max(unpainted, version); if (queue) { const gone = queue.items.splice(queue.index); queue = null; dropped(gone); } };
     function dropped(gone, lead = '') {
       refusals += 1;
       notSaved(gone[0], gone.slice(1), stale);
@@ -619,7 +621,7 @@
     // unsent(moved): lệnh mang ngày hay số người dùng vừa gõ thì ghi nó vào danh sách "Chưa lưu …" khi cửa không cho đi (moved: vì sổ vừa đổi).
     // Câu từ chối chỉ nằm ở một chỗ báo, kết quả của lệnh đang chạy tới sau là đè mất nó. Không giữ lại để tự gửi: người dùng phải làm lại.
     async function whenReady(start, wanted = () => true, unsent = () => {}) {
-      const agreed = !(queueRun || lane) || await afterQueue(), busy = notReady();
+      const early = unpainted > 0, agreed = (!(queueRun || lane) || await afterQueue()) && !early, busy = notReady();
       if (!wanted()) return undefined;
       if (!agreed || busy) unsent(!agreed);
       if (agreed && busy) throw Error(busy);
@@ -701,7 +703,7 @@
       typedAt.set(cellOf({ path, intent }), at);
       // Người khác đã đổi đúng dòng này trong lúc ô đang gõ dở mà màn chưa vẽ: người gõ chưa thấy số mới, nên từ chối chứ không ghi đè.
       // Lệnh không chỉ dòng nào (xóa khoản phí) thì không so được: cũng từ chối, như sift().
-      if (unseen.size && (rowKey(intent) === null || unseen.has(rowKey(intent)))) {
+      if (unpainted || unseen.size && (rowKey(intent) === null || unseen.has(rowKey(intent)))) {
         refusals += 1;
         notSaved({ path, intent, label, at }, [], stale);
         outcome = { status: 'stale' };
@@ -968,23 +970,21 @@
     }
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
     return { read, readEvents, cellRun, overlayCells: (patch, retry) => { cells = { patch, retry }; return () => { if (confirmed) backToConfirmed(); }; }, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readVatPreview, previewDelete,
-      readDebitConfig, readCompanyInfo,
-      lastOutcome: () => outcome, afterRetry, // Lệnh chưa rõ kết quả đi trước, ô gõ sau nó đi sau (release); bấm Thử lại hai lần thì chờ lượt đang gửi.
+      readDebitConfig, readCompanyInfo, lastOutcome: () => outcome, afterRetry, // Lệnh chưa rõ kết quả đi trước, ô gõ sau nó đi sau (release); bấm Thử lại hai lần thì chờ lượt đang gửi.
       retry: async () => { if (series) await runSeries(); else if (inflight) await inflight; else if (pending?.cell) await cells.retry(); else if (pending && !pending.item) await send(); else if (queue && !lane) await runQueue(); },
       // Câu "Chưa lưu …" còn đúng ('' khi không có); người dùng bấm × thì bỏ.
       notSaved: told, forgetNotSaved: () => { unsaved = []; },
       // Tên các ô đã hiện trên màn nhưng còn đứng sau lệnh chưa rõ kết quả ('' khi không có), để đầu sổ nói chúng chưa lưu.
       waiting: () => (queue && unclear() ? listed(queue.items.slice(queue.index).filter(item => item !== pending?.item).map(nameOf)) : ''),
       // Màn vừa vẽ bản sổ mới nhất. asked: dòng còn câu hỏi đang mở ('trip:13'), người dùng trả lời theo số lúc hỏi nên dòng đó vẫn coi là chưa thấy.
-      shown: (asked = []) => { for (const row of [...unseen]) if (!asked.includes(row)) unseen.delete(row); },
+      shown: (asked = []) => { if (confirmed.version >= unpainted) unpainted = 0; for (const row of [...unseen]) if (!asked.includes(row)) unseen.delete(row); },
       noteChanged: row => unseen.add(row),
       lostCell: (action, fields, label, why) => notSaved({ path: routes[action][0], intent: fields, label }, [], why),   // chữ đã gõ mà ô không còn trên màn
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       // Ô xếp hàng sau lệnh chặn: lệnh đó còn chờ thì hasPending(), vừa xong mà hàng đợi chưa kịp chạy thì saving(). Rời trang lúc nào cũng được hỏi.
       hasPending: () => !!series || !!running || (!queueActive() && !!pending), snapshot: () => snapshot, quick,
-      saving, queueDone, afterQueue, refusals: () => refusals,
-      notReady,   // nơi gửi lệnh thẳng (không qua submit) hỏi trước khi gửi: '' là gửi được, không thì là câu để hiện
+      saving, queueDone, afterQueue, refusals: () => refusals, notReady: () => notReady() || (unpainted ? heldText : ''),   // lệnh gửi thẳng hỏi trước: '' là gửi được
       settle: ({ sheet = true } = {}) => Promise.allSettled([lane?.done, inflight, running, queueRun, sheet && reloading]).then(() => {}),   // sheet: false thì không chờ lần đọc màu Sheet ở nền
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình

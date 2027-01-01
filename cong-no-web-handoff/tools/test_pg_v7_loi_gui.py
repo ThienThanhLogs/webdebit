@@ -288,10 +288,47 @@ def cu_va_moi(ca: Ca) -> list[str]:
     return ca.xong("B")
 
 
+def so_nhay(ca: Ca) -> list[str]:
+    """Đỏ khi: trả lời nhảy quá một bước mà ô chữ (không có số đã thấy) đang đợi, hay bấm trước lượt vẽ, vẫn ghi."""
+    ca.mo("A", "B")
+    chuyen = ca.so.chuyen[0]   # không máy nào sửa gì khác ở chuyến này, nên so từng dòng không giữ được lệnh
+    hang_tau = f"SELECT coalesce(carrier,'') FROM sokhach.v_trip_current WHERE id={int(chuyen)}"
+    cu = ca.so.pg.value(hang_tau)
+
+    def da_di(vi_sao: str) -> bool:
+        """Ô chữ lọt đi thì cho nó ghi rồi dừng ca: sổ riêng không tính ô chữ nên không so tiếp được."""
+        if not ca.xem("A")["cho"]:
+            return False
+        ca.cau("tha", "A")
+        ca.sai.append(f"ô chữ vẫn đi dù người bấm chưa thấy sổ mới ({vi_sao}), sổ ghi hãng tàu «{ca.so.pg.value(hang_tau)}»")
+        return True
+
+    ca.cau("ve", "A", bat=False)   # đang gõ dở ô khác: trang hoãn vẽ
+    ca.lam("B", ca.t(5), "price", 5_300_111)
+    ca.lam("B", ca.t(6), "price", 6_300_113)
+    ca.go("A", ca.t(4), "price", 4_200_115)
+    ca.cau("chu", "A", chuyen=chuyen, value="đang đợi")
+    ca.ky("A")
+    if da_di("đợi sau lệnh ô"):
+        return ca.sai
+    ca.cau("chu", "A", chuyen=chuyen, value="trước lượt vẽ")
+    if da_di("bấm trước lượt vẽ"):
+        return ca.sai
+    ca.sai += ca.so.sai_bang()
+    if ca.so.pg.value(hang_tau) != cu:
+        ca.sai.append("hãng tàu đã đổi dù chưa được bấm lại")
+    ca.cau("ve", "A", bat=True)
+    ca.cau("chu", "A", chuyen=chuyen, value="bấm lại")
+    ma = ca.cau("tha", "A")["ma"] if ca.xem("A")["cho"] else "không gửi"
+    if ma != 200 or ca.so.pg.value(hang_tau) != "bấm lại":
+        ca.sai.append(f"thấy sổ mới rồi bấm lại mà không ghi được: {ma}")
+    return ca.sai
+
+
 CA = {"lenh-chuyen": lenh_chuyen, "lenh-dong-goc": lenh_dong_goc, "goc-gia-phi-gia": goc_gia_phi_gia, "cung-o": cung_o, "khac-o": khac_o,
       "cung-loai-phi": cung_loai_phi, "xep-hang-doc-lai": xep_hang_doc_lai, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang,
       "khoa-thang": khoa_thang, "mat-quyen": mat_quyen, "mat-tra-loi": mat_tra_loi, "mat-lenh": mat_lenh, "thu-lai-so-da-doi": thu_lai_so_da_doi,
-      "cu-va-moi": cu_va_moi}
+      "cu-va-moi": cu_va_moi, "so-nhay": so_nhay}
 
 # ---- Gỡ một lớp bảo vệ trong bản chép tạm: ca phải đỏ, đúng lý do. (tên, file, chỗ sửa, thay bằng, ca, chữ phải thấy) ----
 GUI, API = "so-khach-v7-loi-gui.js", "so-khach-v7-api.js"
@@ -309,6 +346,8 @@ GO = [
      "cung-o", "lệnh không ai gõ"),
     ("gửi nội địa trống là missing", GUI, "const saw = y.saw.state === 'missing' ? { ...y.saw, state: 'null' } : y.saw;", "const saw = y.saw;",
      "lenh-chuyen", "INVALID_COMMAND"),
+    ("ô chữ đang đợi vẫn đi khi sổ nhảy", API, "if (from === null) strayed(version);", "", "so-nhay", "đợi sau lệnh ô"),
+    ("ô chữ bấm trước lượt vẽ vẫn đi", API, "if (unpainted || unseen.size", "if (unseen.size", "so-nhay", "bấm trước lượt vẽ"),
 ]
 
 
