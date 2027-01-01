@@ -69,7 +69,7 @@ const phamRanhGioi = (ma) => ma.match(CAM) ?? [];
 
 test("lõi không nhắc tới trang, mạng, giờ hay số ngẫu nhiên", () => {
   assert.deepEqual(phamRanhGioi(NGUON), []);
-  assert.deepEqual(phamRanhGioi(fs.readFileSync(path.join(__dirname, "so-khach-v7-loi-o.js"), "utf8")), []);
+  for (const ten of ["so-khach-v7-loi-o.js", "so-khach-v7-loi-khay.js"]) assert.deepEqual(phamRanhGioi(fs.readFileSync(path.join(__dirname, ten), "utf8")), [], ten);
 });
 
 test("phép quét ranh giới đỏ khi bản chép có một dòng vi phạm", () => {
@@ -976,6 +976,40 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
   const cot = moi();                                 // cột dán từ một ô quá hàng cuối cũng nêu là hết chuyến, không gán cho hàng bắt đầu
   cot.on.paste(O("trip:3"), ["5", "6"]);
   assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
+});
+
+// Một số gõ dở ở chuyến vừa bị xóa nằm ở khay; bấm chuyến kế thì nó vào ô, chưa gửi.
+const datTuKhay = () => {
+  const loi = moi(), con = ["trip:2", "trip:3"];
+  loi.on.click(O("trip:1"));
+  for (const x of "41050000") loi.on.digit(x);
+  loi.on.snapshot(6, new Map(), con);
+  loi.on.enter();
+  loi.on.click(O("trip:2"));
+  assert.deepEqual([loi.s.draft?.text, loi.s.draft?.khay, khay(loi)], ["41050000", true, []]);
+  return loi;
+};
+const CU = [["chua-vao-o", "41050000", undefined, undefined]];
+
+test("số từ khay trong ô nhập, gõ tiếp ở cuối chữ: chỉ phần vừa gõ là số mới, số cũ về khay, không nối", () => {
+  const loi = datTuKhay();
+  loi.on.input("410500004");
+  assert.deepEqual([loi.s.draft.text, khay(loi)], ["4", CU]);
+  loi.on.input("41070000");
+  loi.on.enter();
+  assert.deepEqual([guiHet(loi).map((m) => m.value), khay(loi)], [["41070000"], CU]);
+});
+
+test("số từ khay trong ô nhập bị gõ đè hay xóa trắng: số cũ về khay; xóa trắng không thành lệnh xóa giá", () => {
+  const de = datTuKhay();
+  de.on.input("1");
+  de.on.input("160000");
+  assert.deepEqual([de.s.draft.text, khay(de)], ["160000", CU]);
+  const trang = datTuKhay();
+  trang.s.so.cells.set("trip:2|price", "5000");       // ô đang có giá trong sổ
+  trang.on.input("");
+  trang.on.enter();
+  assert.deepEqual([guiHet(trang), khay(trang)], [[], CU]);
 });
 
 test("tháng chụp ở chữ số đầu, lúc dán, lúc thêm khoản; ngày và nội địa của dòng sổ gốc không mang Thành tiền", () => {
