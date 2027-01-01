@@ -29,7 +29,7 @@ Dòng sổ gốc: Thành tiền người dùng vừa xem hay đồng ý phụ th
 `intent = { id, cell, op, saw, value, at, source }`
 
 - `id`: `<phiên>:<số tăng dần>`. Adapter cấp phần phiên; lõi không tự lấy ngẫu nhiên hay giờ. `id` cũng là `idempotency_key`; gửi lại thì y nguyên thân lệnh.
-- `op`: `set`, `clear`, `add`, `void`, `move` (đổi ngày). Hoàn tác là một ý định mới có `source: 'undo'`, `saw` là số lệnh gốc đã để lại.
+- `op`: `set`, `clear`, `add`, `void`, `move` (đổi ngày). Hoàn tác là một ý định mới có `source: 'undo'`: giá trị là ngày in ở dòng mờ vừa bấm (`on.undo(addr, iso)`), `saw` là ngày và tháng mà lần đổi sau cùng của trang này đã để lại. Chuyến đổi ngày nhiều lần thì mỗi dòng mờ về đúng ngày nó in.
 - `source`: `type`, `paste`, `undo`.
 
 | Kết quả | Là kết thúc | Nghĩa |
@@ -196,7 +196,7 @@ Làm sau khi cột giá và phí đã chạy qua lõi. Mỗi file một người
 | Xóa trắng, xóa khoản | `phi-cho-ui.js`, `gia-cho-ui.js` | A | Không: `clear`, `void` |
 | Đổi ngày, chuyển tháng | `edit-ui.js` (khối ngày), `cau-hoi-mo.js` | B | Trang đưa ô ngày vào bản sổ của lõi; lệnh là `move`. Câu hỏi chuyển tháng vẫn hỏi trước khi thành lệnh |
 | Khung chi tiết ô Khác: thêm, sửa, xóa khoản | `fee-ui.js` (phần khung), `khung-phi-gui.js` | B | `add` và `line:` mang được ghi chú của khoản; `on.line` sửa hay xóa một khoản mà không dời con trỏ, không đụng khay |
-| Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo`: lệnh `move`, `source: 'undo'`, `saw` là ngày và tháng mà lệnh gốc để lại |
+| Hoàn tác đổi ngày | `hoan-tac-ui.js` | B | `on.undo(addr, iso)`: lệnh `move`, `source: 'undo'`, `iso` là ngày in ở dòng mờ, `saw` là ngày và tháng mà lần đổi sau cùng của trang để lại |
 
 Không qua lõi, đi cùng một kênh gửi, không có `saw` và máy chủ vẫn so cả sổ: đổi **loại** của khoản (mục 4 điểm 11), xóa nhiều khoản, xóa dòng, ô chữ, điều chỉnh tháng, duyệt chuyến chờ kiểm, danh mục loại phí.
 
@@ -205,10 +205,11 @@ Chỗ giao nhau phải có ca thử trên trang, mỗi ca chạy thêm với m�
 1. Gõ nhanh ba ô rồi dán ngay vào ô thứ hai lúc số của nó chưa lưu.
 2. Câu hỏi xóa trắng đang mở thì đồng nghiệp đổi đúng ô đó.
 3. Gõ giá rồi đổi ngày cùng chuyến sang tháng khác trước khi giá lưu: giá vẫn vào đúng chuyến, hoặc nằm ở khay.
-4. Hoàn tác đổi ngày sau khi đồng nghiệp đã đổi ngày đó: bị hỏi, không đè.
+4. Hoàn tác đổi ngày sau khi đồng nghiệp đã đổi ngày đó: bị hỏi, không đè. Đổi ngày hai lần rồi Hoàn tác: về đúng ngày in ở dòng vừa bấm.
 5. Thêm hai khoản cùng loại liền tay ở khung ô Khác: đủ hai khoản, không khoản nào bị ghi hai lần.
 6. Khung ô Khác đang mở thì chuyến bị xóa hay chuyển đi: chữ đang gõ còn nguyên.
 7. Dán khi có một lệnh chưa rõ kết quả: không gửi gì cho tới khi rõ, không mất bảng dán.
+8. Khung ô Khác còn một khoản chưa rõ kết quả: số gõ sau vẫn được nhận, đứng chờ đúng thứ tự và ghi đúng một lần sau khi bấm Thử lại. Đóng khung thì câu ở góc màn nêu nó, rời trang thì trang hỏi.
 
 ## 10. Bị từ chối thì dừng tới đâu
 
