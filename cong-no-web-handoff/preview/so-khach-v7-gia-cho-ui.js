@@ -31,6 +31,12 @@
   const takesPrice = item => Boolean(item) && (item.kind === 'trip' ? !item.row.deleted && !['pending_review', 'rejected'].includes(item.row.status)
     : item.row.editable === true && Boolean(item.row.current) && !item.now.deleted);
   const priceOf = item => String(item?.now.unit_price_vnd ?? '');   // '' là sổ chưa có giá
+  // Dòng không còn nhận đơn giá mà còn số chưa ghi: nêu số đó ở "Chưa lưu". Đường cũ và đường nhập mới cùng gọi.
+  function matGia(key, value, name) {
+    const [kind, id] = key.split('-');
+    const [action, fields] = kind === 'trip' ? ['price', { trip_id: Number(id) }] : ['legacyEdit', { legacy_row_id: Number(id), field: 'unit_price_vnd' }];
+    api.lostCell(action, fields, `đơn giá "${fmt(value)}" của ${name ? `chuyến ${name}` : 'dòng phí lẻ'}`, 'dòng này không còn sửa được trong sổ.');
+  }
   // Sổ đã có đúng số đó ở ô ấy. fee: loại phụ phí, "domestic" là Nội địa; null là Đơn giá.
   const has = (item, fee, value) => Boolean(item) && (fee === null ? priceOf(item) : String(model.feeOf(item.row, fee) ?? '')) === value;
   // Hàng mà tờ giấy có thể không có: chuyến chờ kiểm (nghi trùng), đã loại, hay người khác vừa xóa mà màn chưa kịp vẽ.
@@ -67,7 +73,8 @@
       const { row } = tr.dataset, item = find(ctx.snapshot, row);
       // Vừa được duyệt mà màn chưa vẽ lại: ô giá còn chỉ đọc nên số gõ ở đó chưa vào sổ, vẫn là hàng chưa chắc.
       const doubt = isDoubt(item) || item.kind === 'trip' && !tr.querySelector(':scope>td.unit-price.editable');
-      return { row, shown: all || tr.matches('.todo-row'), empty: doubt ? priceOf(item) === '' : missing.has(row) && takesPrice(item), work: ctx.rowWork(tr),
+      const empty = doubt ? priceOf(item) === '' : missing.has(row) && takesPrice(item);
+      return { row, shown: all || tr.matches('.todo-row'), empty, takes: takesPrice(item), owes: empty && takesPrice(item), work: ctx.rowWork(tr),   // takes: sổ còn nhận đơn giá; owes: còn nợ một đơn giá, kể cả dòng màn chưa kịp vẽ
         waiting: held.has(row) || coming({ row, col: 'price' }),
         doubt, loose: isLoose(item) };
     });
@@ -341,11 +348,10 @@
       shut();
       for (const key of landed(data)) held.delete(key);
       for (const [key, { value, name }] of [...held]) {
-        const item = find(data, key), [kind, id] = key.split('-');
+        const item = find(data, key);
         if (takesPrice(item)) { if (priceOf(item) === value) held.delete(key); continue; }
         held.delete(key); lost = true;
-        const [action, fields] = kind === 'trip' ? ['price', { trip_id: Number(id) }] : ['legacyEdit', { legacy_row_id: Number(id), field: 'unit_price_vnd' }];
-        api.lostCell(action, fields, `đơn giá "${fmt(value)}" của ${name ? `chuyến ${name}` : 'dòng phí lẻ'}`, 'dòng này không còn sửa được trong sổ.');
+        matGia(key, value, name);
       }
       // Số nêu ở dòng tổng kèm số dòng mà nay sổ đã có đúng số đó ở ô ấy (người khác vừa ghi): thôi nói "chưa ghi".
       extra = extra.filter(({ row, col, value }) => !row || !has(find(data, row), feeOf(col), value));
@@ -553,5 +559,5 @@
   const typedIn = input => typed.has(input);
   const waitChanged = () => paintFoot();   // số ô phí đang chờ vừa đổi
   ctx.leaveChecks.push(() => held.size > 0 || extra.length > 0 || midNumber());
-  Object.assign(ctx, { veChan: drawFoot, loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
+  Object.assign(ctx, { matGia, veChan: drawFoot,loiHang: rows, hoiGia: priceWords, giaPhaiHoi: priceMustAsk, keepPrice, priceSaved, numberPlaced, midNumber, heldPaste, typedIn, heldValue, heldClick, heldPrices, heldText, cursorHolds, enterFrom, arrowFrom, clearStop, heldDraw, heldAfterRender, waitChanged });
 };

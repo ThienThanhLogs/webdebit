@@ -293,7 +293,8 @@ test('máy chủ từ chối lệnh xóa lúc đang gõ giá: con trỏ ở yên
   await page.keyboard.type('0000');
   await page.keyboard.press('Enter');
   await settled(page);
-  assert.deepEqual([world.trips[2].unit_price_vnd, await mark(cell), await count(page).count()], ['41020000', PLAIN('200.000'), 0]);
+  // Đường nhập mới: lệnh xóa bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ, spec lõi mục 10).
+  assert.deepEqual([world.trips[2].unit_price_vnd, await mark(cell), await count(page).count()], ['41020000', PLAIN(nhapLoi ? 'xóachưa lưu · sổ đang có 200.000×' : '200.000'), 0]);
   assert.match(await page.locator('.live-notice').first().innerText(), /Chưa lưu Bảo hiểm của DEMU1234567/);
 }, five));
 
@@ -386,7 +387,9 @@ for (const [name, id, back, notice] of [['phí về số cũ', 11, '200.000', /C
     assert.match(await pressYesWhileRefused(page, world, slow), /Xóa Bảo hiểm 350\.000 đ\?/, 'màn còn câu hỏi về số vừa gõ');
     assert.deepEqual([sent(world), world.trips], [[['trips/fees/set', id, '350000']], before]);
     const conflict = nhapLoi && back !== '';   // số đã thấy (350.000) không có trong sổ: dừng tại ô như điểm 12
-    assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count()], [PLAIN(conflict ? heldBy(back).replaceAll('\n', '') : back), 0, 0]);
+    // Ô về trống trên đường nhập mới: số bị từ chối đứng lại cạnh ô trống của sổ (quyết định 12 của chủ).
+    const shows = conflict ? heldBy(back).replaceAll('\n', '') : nhapLoi ? '350.000chưa lưu · sổ đang có trống×' : back;
+    assert.deepEqual([await mark(cell), await count(page).count(), await question(page).count()], [PLAIN(shows), 0, 0]);
     if (!conflict) assert.match(await page.locator('.live-notice').first().innerText(), notice);
   }, five));
 }
@@ -729,7 +732,9 @@ test('đồng ý rồi máy chủ từ chối: ô và Thành tiền về số c�
   await rowPrice(page, 13).click();
   await settled(page);
   await page.waitForTimeout(400);
-  assert.deepEqual([await cell.evaluate(td => td.firstChild.textContent), await total(page, 'legacy-22'), await standing(page), bookOf(world)], ['300.000', before, 'trip-13 unit_price_vnd', ['300000', '95000000']]);
+  // Đường nhập mới: số bị từ chối đứng lại cạnh số của sổ (quyết định 12 của chủ); Thành tiền và sổ vẫn là số cũ.
+  assert.deepEqual([await cell.evaluate((td, whole) => (whole ? td.textContent : td.firstChild.textContent), nhapLoi), await total(page, 'legacy-22'), await standing(page), bookOf(world)],
+    [nhapLoi ? '1.000.000chưa lưu · sổ đang có 300.000×' : '300.000', before, 'trip-13 unit_price_vnd', ['300000', '95000000']]);
   assert.match(await notice(page), /Chưa lưu Bảo hiểm của OLDU0000002.*Số này chưa ghi được/);
 }, differsFive));
 

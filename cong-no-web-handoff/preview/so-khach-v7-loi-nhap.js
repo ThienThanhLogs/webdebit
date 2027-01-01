@@ -78,7 +78,7 @@ const SoKhachV7LoiNhap = (() => {
     const nhanSo = o => !!o && o.row !== DUNG && o.col !== 'other' && o.col !== 'date' && !s.hang.get(o.row)?.diec?.includes(o.col);
 
     // ---- luật con trỏ (so-khach-v7-con-tro.js) ----
-    const choO = o => ({ month: s.thang.get(o.row) ?? s.thangXem, row: o.row === DUNG ? null : o.row, col: o.col });
+    const choO = o => ({ month: o.thang ?? s.thang.get(o.row) ?? s.thangXem, row: o.row === DUNG ? null : o.row, col: o.col });   // o.thang: ô dừng của tháng đang không vẽ
     const cacHang = () => s.order.map(row => {
       const h = s.hang.get(row);
       return { row, shown: h?.shown ?? true, empty: h?.empty ?? soTrongSo({ row, col: 'price' }) === null, work: h?.work ?? false, doubt: h?.doubt, loose: h?.loose,
@@ -105,7 +105,7 @@ const SoKhachV7LoiNhap = (() => {
     // Dừng vì hàng kế không còn chắc (mục 6): với luật con trỏ là vừa có một số không biết của chuyến nào, nên trả lời số chờ xong vẫn dừng.
     const dung = (given = false) => { s.active = null; s.ve = null; s.cho ??= []; den(O_DUNG, 'on', given); den(O_DUNG, 'on', true); };
     // Tới ô dừng như trang hôm nay: hết hàng, hay nhiều chỗ có thể.
-    const toiDung = (given = false, het = s.het) => { s.het = het; s.active = { ...O_DUNG }; s.tuMay = false; den(O_DUNG, 'on', given); };
+    const toiDung = (given = false, het = s.het, thang) => { s.het = het; s.active = { ...O_DUNG, ...(thang && { thang }) }; s.tuMay = false; den(s.active, 'on', given); };
     const chonO = (o, how = 'back', typed = false) => { s.active = o; s.tuMay = false; s.moc = [...s.order]; den(o, how, typed); };
     // Từ hàng a tới hàng b còn đúng như giấy lúc người dùng chọn ô không.
     const dungGiay = (a, b) => { const giay = doan(s.moc, a, b); return giay !== null && giay === doan(s.order, a, b); };
@@ -168,15 +168,16 @@ const SoKhachV7LoiNhap = (() => {
       if (ve) s.moc = ve.moc;
       // Chuyến đó vừa bị xóa, sang tháng khác, hay hàng trên nó không còn như trên giấy: không chắc (mục 6), số gõ tiếp giữ ở khay.
       const mat = ({ month, row }) => {
-        if (row === null) return s.moc.at(-1) !== s.order.at(-1);   // vừa có chuyến thêm ở cuối, hay chuyến cuối vừa mất
+        // Vừa có chuyến thêm ở cuối, hay chuyến cuối vừa mất. Về ô dừng của tháng đang không vẽ thì không có gì để so.
+        if (row === null) return s.order.some(r => s.thang.get(r) === month) && s.moc.at(-1) !== s.order.at(-1);
         const tren = s.moc[s.moc.indexOf(row) - 1];
         return s.thang.get(row) !== month || (s.order.includes(row) && tren !== undefined && !dungGiay(tren, row));
       };
       if (ve?.cho) s.cho = ve.cho;
       if (ve?.cho || cho.some(mat) || (cho.length > 1 && s.moc.join() !== s.order.join())) { dung(given); return; }
-      const [{ row, col }] = cho;
+      const [{ month, row, col }] = cho;
       if (cho.length > 1) { toiDung(given, { col: 'price', end: false }); return; }
-      if (row === null) { toiDung(given); return; }
+      if (row === null) { toiDung(given, undefined, month === s.thangXem ? undefined : month); return; }
       const tren = s.moc[s.moc.indexOf(row) - 1];
       s.active = { row, col };
       s.tuMay = tren !== undefined;
@@ -252,10 +253,17 @@ const SoKhachV7LoiNhap = (() => {
       else xep(d.addr, 'set', d.saw, value, 'type', leaving, { note: d.note });
       return true;
     }
+    // Với luật con trỏ, ô này đã được gõ một số chưa: ô phí gõ rồi trở về đúng số đang có là chưa gõ gì, như đường cũ.
+    function daGo(d) {
+      if (!d?.text.trim()) return false;
+      if (d.khay || d.addr.col === 'price') return true;
+      const kq = doc(d.text, diaChi(book, d.addr));
+      return kq.error !== undefined || String(kq.value ?? '') !== (giaTri(d.saw) ?? '');
+    }
     // Enter, ↓ và ↑.
     function di(how) {
       if (s.dialog && s.loose) { catKhay(); return; }
-      const given = Boolean(s.draft?.text.trim() || s.loose);   // số sổ không nhận (vào khay) cũng là một số trên giấy
+      const given = daGo(s.draft) || Boolean(s.loose);   // số sổ không nhận (vào khay) cũng là một số trên giấy
       catKhay();
       if (s.dialog) { s.dialog = false; return; }
       if (!chot()) return;   // chữ sai: ô còn mở, không đi đâu
@@ -322,9 +330,10 @@ const SoKhachV7LoiNhap = (() => {
         const { loi: _cu, ...truoc } = s.draft ?? { addr: s.active, saw: daThay(s.active) };
         s.draft = { ...truoc, text, khay: false, ...kemGhiChu(note) };
       },
-      enter() {
+      // opened: ô đang mở để sửa trên màn.
+      enter(opened = false) {
         // Enter ở ô đang chờ là mở ô để sửa, không phải đồng ý.
-        if (!s.dialog && !s.draft && s.active && choHoi(s.active)) { catKhay(); return; }
+        if (!opened && !s.dialog && !s.draft && s.active && choHoi(s.active)) { catKhay(); return; }
         di('enter');
       },
       down() {
@@ -342,14 +351,16 @@ const SoKhachV7LoiNhap = (() => {
       // Nút đếm vừa bấm ở tháng này: trả lời xong thì về chỗ đang gõ dở của tháng này. Đang ở ngoài bảng thì như đứng ở ô dừng, để vẫn nhớ chỗ đó.
       turn(month) {
         s.tro = Move.turn(s.tro, month);
-        if (!s.tro.at) s.tro = { ...s.tro, at: { month, row: null, col: 'price' } };
+        on.anchor(month);
       },
+      // Sang tháng khác theo nút đếm thì con trỏ rời bảng giữa chừng: neo lại ở ô dừng, không cất tờ đang giữ, để trả lời xong còn về đó.
+      anchor(month) { if (!s.tro.at) s.tro = { ...s.tro, at: { month, row: null, col: 'price' } }; },
       // o null: bấm ra ngoài bảng, không phải chọn ô. how: 'back' là chuột; Tab là 'on', Shift+Tab là 'up' (cùng cách gọi của luật con trỏ).
       click(o, how = 'back', ngang = null) {
         const tab = how !== 'back', truoc = s.active, le = Boolean(s.loose);
         catKhay();
         const theo = s.draft?.khay ? traKhay() : s.cho?.[0];
-        const tu = s.draft ? s.draft.addr : s.active, vuaGo = le || Boolean(s.draft?.text.trim());
+        const tu = s.draft ? s.draft.addr : s.active, vuaGo = le || daGo(s.draft);
         if (!chot(true)) { s.mo.set(khoa(s.draft.addr), s.draft); s.draft = null; }   // ô gõ sai còn mở, người dùng sang chỗ khác
         else if (vuaGo && !(how === 'on' && o)) {   // với luật con trỏ: như đã Enter rồi mới đi. Chỉ Tab là đi thẳng sang ô kế
           const sau = tu && tu.row !== DUNG ? duoi(tu, 'enter', true) : O_DUNG;
@@ -358,7 +369,7 @@ const SoKhachV7LoiNhap = (() => {
           if (!sau) den(O_DUNG, 'on', true);
         }
         // Tab sau khi gõ theo đà một số ở hàng mà giấy có thể không có: dừng như Enter.
-        if (tab && o && vuaGo && truoc && truoc.row !== DUNG && Move.unsure(s.tro, cacHang(), choO(truoc))) { s.dialog = false; s.ve = null; toiDung(true, { col: truoc.col, end: false }); return; }
+        if (tab && (o || ngang) && vuaGo && truoc && truoc.row !== DUNG && Move.unsure(s.tro, cacHang(), choO(truoc))) { s.dialog = false; s.ve = null; toiDung(true, { col: truoc.col, end: false }); return; }
         // Tab sang hàng khác cũng là đi theo giấy: giữa hai hàng đã xáo từ lúc chọn ô thì dừng.
         if (tab && o && truoc && truoc.row !== o.row && truoc.row !== DUNG && o.row !== DUNG && !dungGiay(truoc.row, o.row)) { s.dialog = false; dung(); return; }
         s.dialog = false;
@@ -526,6 +537,8 @@ const SoKhachV7LoiNhap = (() => {
         c.state = 'sent';
         return goi(c);
       },
+      // Hàng nào đang hiện và có đang lọc Cần xử lý: đổi theo mỗi lần vẽ và mỗi lần bật, tắt bộ lọc.
+      loc(rows, todo) { s.hang = new Map(rows.map(h => [h.row, h])); s.loc = todo; },
       // Gọi ngay sau khi màn vẽ xong. moiOrder: các chuyến của tháng đang hiện, đúng thứ tự. thang: tháng của mọi dòng còn trong sổ, kể cả dòng đang
       // không hiện. rows: mỗi hàng { row, shown, empty, work, doubt, loose, diec: các cột sổ không nhận số }; todo: đang lọc Cần xử lý.
       snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false } = {}) {
@@ -535,8 +548,7 @@ const SoKhachV7LoiNhap = (() => {
         s.order = [...moiOrder];
         s.thang = thangMoi;
         if (s.order.length) s.thangXem = s.thang.get(s.order[0]) ?? s.thangXem;
-        s.hang = new Map(rows.map(h => [h.row, h]));
-        s.loc = todo;
+        on.loc(rows, todo);
         // Tháng lần đổi ngày để lại: đọc ở bản sổ đầu tiên còn hiện đúng ngày đó (hay không đưa ô ngày).
         for (const [row, d] of s.daDoi) if (d.thang === null && s.thang.has(row) && (s.so.cells.get(`${row}|date`) ?? d.sau) === d.sau) d.thang = s.thang.get(row);
         s.notices = s.notices.filter(x => !(x.giay?.row && soTrongSo(x.giay) === x.value));   // số nêu kèm hàng mà nay sổ đã có
