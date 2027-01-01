@@ -6,7 +6,7 @@
  * Ca Esc nào sổ cũng vẽ lại một lần trong lúc ô đang chờ. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, readQuestion, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, readQuestion, nhapLoi, leaving } = require('./so-khach-v7-browser-world');
 // Đường nhập mới: lệnh ngày bị từ chối vào cùng danh sách "Chưa lưu …" với các ô khác, nêu tên ô rồi tới ngày đã gõ.
 const STALE_DATE = nhapLoi ? /^Chưa lưu ô ngày của (chuyến|dòng) \S+ \(20\/08\/2026\): Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/
   : /^Chưa lưu ngày 20\/08\/2026 của (chuyến|dòng) \S.*: Sổ vừa thay đổi\. Kiểm tra dữ liệu mới rồi thực hiện lại\.$/;
@@ -344,6 +344,29 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await settled(page);
     assert.equal(date(world), '2026-08-21');
     assert.deepEqual(dates(world), [FIRST, ['2026-08-21', saw(NEW, '2026-08')]]);
+  });
+  // Đứng ở một ô giá chưa gõ gì: sổ chưa vẽ lại, ngày gõ sau đợi lõi thấy dòng ở tháng mới.
+  const price12 = page => page.locator('td.editable[data-trip="12"][data-field="unit_price_vnd"]');
+  async function waitingDate(page, move) {
+    await typeAgain(page, '21/08/2026');
+    await price12(page).click();
+    await answer(page, move);
+  }
+  heldTest('rời trang lúc ngày gõ sau đang đợi thì hỏi: đóng, tải lại và bấm liên kết; gửi xong thì thôi hỏi', async ({ page, world }) => {
+    const linkHeld = () => page.evaluate(() => {
+      const link = Object.assign(document.createElement('a'), { href: '/dashboard-v7.html' });
+      document.body.append(link);
+      let held;
+      link.addEventListener('click', event => { held = event.defaultPrevented; event.preventDefault(); });
+      link.click(); link.remove();
+      return held !== false;   // bị chặn từ trước thì trình nghe trên liên kết không chạy
+    });
+    await waitingDate(page, await sentFirst(page));
+    assert.deepEqual([dates(world), await leaving(page), await linkHeld()], [[FIRST], true, true]);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(800);
+    await settled(page);
+    assert.deepEqual([dates(world).length, await leaving(page), await linkHeld()], [2, false, false]);
   });
   heldTest('gõ lại ngày của tháng cũ khi lệnh chuyển chưa có kết quả: hỏi chuyển về rồi mới gửi', async ({ page, world }) => {
     const move = await sentFirst(page);

@@ -1,0 +1,31 @@
+/* Sổ khách V7 bản live — ngày gõ thêm lúc lệnh chuyển trước còn đang đi (NHAP-LIEU-01, secondMove 'hold'). Lệnh trước được nhận thì ngày này mới
+ * đi, số đã thấy là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. Ô nhập mở và đóng ở so-khach-v7-edit-ui.js. */
+window.SoKhachV7NgayCho = (ctx, cell) => {
+  'use strict';
+  const { model, api, todayIso, monthKey, dateText } = ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace } = cell;
+  let cho = 0;   // số ngày đang hẹn gửi: rời trang lúc này thì hỏi trước
+  // them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô }. left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
+  function goTiep(spot, { kind, id }, them, left) {
+    const row = `${kind}:${id}`;
+    let value = null;
+    try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
+    const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
+    const send = () => {
+      const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
+      if (value && date === value) return;
+      if (!left || date !== left) return drop();   // lệnh trước không đi được, hay đã có người đổi tiếp ngày này
+      if (them.here && cell) return openInfoEdit(cell, them);
+      // Con trỏ đã sang ô khác: không mở lại ô. Đã chốt và cùng tháng thì gửi luôn; phải hỏi chuyển tháng thì chỉ nêu.
+      if (!value || !them.chot || monthKey(value) !== monthKey(now.month)) return drop();
+      // Đang gõ ô khác thì sổ chưa vẽ lại, lõi còn nhớ tháng cũ của dòng: gửi lúc này là bị từ chối. Đợi lõi thấy dòng ở tháng mới.
+      if (api.nhapLoi.thang(row) !== String(now.month).slice(0, 7)) {
+        cho += 1;
+        return setTimeout(() => { cho -= 1; send(); }, 300);
+      }
+      if (api.nhapLoi.doiNgay(row, value) === null) return drop();
+      if (cell) savedInPlace(cell, dateText(value));
+    };
+    send();
+  }
+  return { goTiep, dangDoi: () => cho > 0 };
+};

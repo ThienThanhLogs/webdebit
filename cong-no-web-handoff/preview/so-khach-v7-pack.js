@@ -6672,6 +6672,7 @@ const SoKhachV7Ctx = (() => {
     notesOf: ['note', 'hàm', 'phone', 'mọi ghi chú của một dòng ("trip:12"): tên cột, nội dung, người ghi và ngày'],
     focusMark: ['edit', 'hàm', 'core', 'ghi ô đang có tiêu điểm trước khi vẽ lại'],
     typedBoxes: ['edit', 'hàm', 'core', 'các ô sửa tại chỗ, ô điều chỉnh cả tháng đang mở mà chữ trong ô khác lúc mở: đóng tab lúc này thì hỏi trước'],
+    dateWaits: ['edit', 'hàm', 'core', 'còn ngày gõ thêm đang đợi gửi (so-khach-v7-ngay-cho.js): đóng tab, tải lại hay bấm liên kết lúc này thì hỏi trước'],
     // Đơn giá lạ chờ ở ô và con trỏ của bảng chuyến (GIA-DON-VI-01).
     keepPrice: ['held', 'hàm', 'edit', 'ô giá vừa gõ xong: true khi không có gì để gửi (giá lạ thành số chờ, hay vừa bỏ số chờ), false thì nơi gọi gửi như mọi giá'],
     priceSaved: ['held', 'hàm', 'edit', 'giá của ô vừa thành lệnh ghi: bỏ số chờ của ô'],
@@ -8637,6 +8638,38 @@ window.SoKhachV7PasteBox = ctx => {
   return { html, shownRows };
 };
 ;
+/* Sổ khách V7 bản live — ngày gõ thêm lúc lệnh chuyển trước còn đang đi (NHAP-LIEU-01, secondMove 'hold'). Lệnh trước được nhận thì ngày này mới
+ * đi, số đã thấy là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. Ô nhập mở và đóng ở so-khach-v7-edit-ui.js. */
+window.SoKhachV7NgayCho = (ctx, cell) => {
+  'use strict';
+  const { model, api, todayIso, monthKey, dateText } = ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace } = cell;
+  let cho = 0;   // số ngày đang hẹn gửi: rời trang lúc này thì hỏi trước
+  // them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô }. left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
+  function goTiep(spot, { kind, id }, them, left) {
+    const row = `${kind}:${id}`;
+    let value = null;
+    try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
+    const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
+    const send = () => {
+      const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
+      if (value && date === value) return;
+      if (!left || date !== left) return drop();   // lệnh trước không đi được, hay đã có người đổi tiếp ngày này
+      if (them.here && cell) return openInfoEdit(cell, them);
+      // Con trỏ đã sang ô khác: không mở lại ô. Đã chốt và cùng tháng thì gửi luôn; phải hỏi chuyển tháng thì chỉ nêu.
+      if (!value || !them.chot || monthKey(value) !== monthKey(now.month)) return drop();
+      // Đang gõ ô khác thì sổ chưa vẽ lại, lõi còn nhớ tháng cũ của dòng: gửi lúc này là bị từ chối. Đợi lõi thấy dòng ở tháng mới.
+      if (api.nhapLoi.thang(row) !== String(now.month).slice(0, 7)) {
+        cho += 1;
+        return setTimeout(() => { cho -= 1; send(); }, 300);
+      }
+      if (api.nhapLoi.doiNgay(row, value) === null) return drop();
+      if (cell) savedInPlace(cell, dateText(value));
+    };
+    send();
+  }
+  return { goTiep, dangDoi: () => cho > 0 };
+};
+;
 /* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến, chuyển tháng.
  * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04), sửa ô của phiếu ở so-khach-v7-sua-phieu-ui.js; xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
@@ -8711,28 +8744,7 @@ window.SoKhachV7PasteBox = ctx => {
       if (value === null || value === undefined) return '';
       return field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     }
-    // Ngày gõ thêm lúc lệnh chuyển trước còn đang đi (đường nhập mới, secondMove 'hold'): lệnh trước được nhận thì ngày này mới đi, số đã thấy
-    // là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô };
-    // left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
-    function goTiep(spot, { kind, id }, them, left) {
-      const row = `${kind}:${id}`;
-      let value = null;
-      try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
-      const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
-      const send = () => {
-        const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
-        if (value && date === value) return;
-        if (!left || date !== left) return drop();   // lệnh trước không đi được, hay đã có người đổi tiếp ngày này
-        if (them.here && cell) return openInfoEdit(cell, them);
-        // Con trỏ đã sang ô khác: không mở lại ô. Đã chốt và cùng tháng thì gửi luôn; phải hỏi chuyển tháng thì chỉ nêu.
-        if (!value || !them.chot || monthKey(value) !== monthKey(now.month)) return drop();
-        // Đang gõ ô khác thì sổ chưa vẽ lại, lõi còn nhớ tháng cũ của dòng: gửi lúc này là bị từ chối. Đợi lõi thấy dòng ở tháng mới.
-        if (api.nhapLoi.thang(row) !== String(now.month).slice(0, 7)) return setTimeout(send, 300);
-        if (api.nhapLoi.doiNgay(row, value) === null) return drop();
-        if (cell) savedInPlace(cell, dateText(value));
-      };
-      send();
-    }
+    const { goTiep, dangDoi } = window.SoKhachV7NgayCho(ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace });   // ngày gõ thêm còn đợi gửi
     function openInfoEdit(td, them = null) {
       const { kind, id, field } = td.dataset;
       if (td.querySelector('input') || !findRow(kind, id)) return;   // dòng người khác vừa xóa, màn chưa kịp vẽ
@@ -9232,7 +9244,7 @@ window.SoKhachV7PasteBox = ctx => {
       if (ask.matches('.review-prompt')) closeReview(); else (ask.closest('.pay-asking') ?? ask).remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved });
+    Object.assign(ctx, { findRow, openInfoEdit, openCell, editAdjustment, markOf, findMark, writePrice, focusMark, focusBack, focusIfFree, typedBoxes, tellUnsaved, dateWaits: dangDoi });
 };
 ;
 /* Sổ khách V7 bản live — đơn giá lạ chờ ở ô (GIA-DON-VI-01 sửa đổi 26/12/2026, specs/v7-gia-la-cho-o.md).
@@ -21511,7 +21523,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
     const paintSoon = () => { live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); };
     const asks = globalThis.SoKhachV7OpenAsks({ root, api, markOf: cell => ctx.markOf(cell), findMark: mark => ctx.findMark(mark), say: showNotice, paintLater: () => paintWhenFree() });
     // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
-    const unsaved = () => api.hasPending() || api.saving();
+    const unsaved = () => api.hasPending() || api.saving() || ctx.dateWaits?.();
     // Ô còn mở với chữ vừa gõ (PHIEU-ROI-O-01): sang cửa sổ khác không lưu nữa, nên đóng tab hay tải lại phải hỏi trước.
     window.addEventListener?.('beforeunload', event => {
       if (!unsaved() && !ctx.typedBoxes().length && !ctx.leaveChecks.some(check => check())) return;
@@ -21528,7 +21540,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7DatKhoi;
       if (!unsaved()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running
+      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running || ctx.dateWaits?.()
         ? 'Sổ đang lưu. Chờ lưu xong rồi chuyển trang.'
         : 'Có thao tác chưa rõ đã lưu chưa. Bấm Thử lại thao tác vừa gửi trước khi chuyển trang.');
     }, true);
