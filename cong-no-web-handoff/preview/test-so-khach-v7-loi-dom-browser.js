@@ -341,6 +341,23 @@ test('khay có năm số: nêu đủ từng số (xuống dòng hai khi chật),
   assert.ok(await page.locator('.loi-cuoi .odd-extra').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), 'không bị cắt');
 }, five));
 
+test('đang lọc Cần xử lý, người khác vừa ghi giá đúng chuyến đang gõ: số bị từ chối ở lại trong bộ lọc; xem tháng khác vẫn thấy có số chưa lưu', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await price(page, 11).click();
+  await type(page, '72000000');
+  Object.assign(row(world, 11), { unit_price_vnd: '75000000', amount_vnd: '75000000', is_missing_price: false });
+  world.version += 1;
+  world.failNext = { error: 'CELL_CHANGED' };
+  await type(page, 'Enter');
+  await settled(page);
+  await painted(page);
+  assert.equal(await page.locator('.todo-filter[aria-pressed="true"]').count(), 1, 'còn đang lọc');
+  assert.match(await text(price(page, 11)), /72\.000\.000 chưa lưu · sổ đang có 75\.000\.000/);
+  await viewMonth(page, '2026-08');
+  await painted(page);
+  assert.match(await page.locator('body').innerText(), /chưa lưu/i, 'tháng khác');
+}, five));
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

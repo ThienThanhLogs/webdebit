@@ -294,10 +294,23 @@ const SoKhachV7LoiNhap = (() => {
         if (counted !== undefined && c.saw.counted !== undefined && x.saw.counted === c.saw.counted) x.saw = { ...x.saw, counted };
         if (tong !== undefined && x.op === 'add' && x.loai === c.loai && giaTri(x.saw) === giaTri(c.saw)) x.saw = { ...x.saw, state: 'value', vnd: tong };
       }
+      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới.
+      if (c.addr.col.startsWith('line:')) for (const [o, moi] of doi) {
+        const [row, col] = o.split('|');
+        if (row !== c.addr.row || !col.startsWith('fee:')) continue;
+        const cu = String(BigInt(moi ?? 0) + BigInt(c.saw.vnd ?? 0) - BigInt(c.value ?? 0));
+        for (const x of [...s.outbox, s.draft]) {
+          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col) continue;
+          const { vnd: _v, ...nen } = x.saw;
+          x.saw = moi === null ? { ...nen, state: 'missing' } : { ...nen, state: 'value', vnd: moi };
+        }
+      }
     }
     // Số đang chờ hỏi còn hỏi được không. Dòng đang không vẽ thì chưa biết số của nó, để đó.
     function soatCho(c) {
       if (!s.order.includes(c.addr.row) || s.outbox.some(x => x !== c && cungO(x, c))) return;   // hay còn lệnh trước ở ô này chưa xong
+      // Khoản của chính mình còn đang xóa hay sửa: tổng loại phí trên màn là của việc đó, chưa phải số người khác.
+      if (c.addr.col.startsWith('fee:') && s.outbox.some(x => x.state !== 'ask' && x.addr.row === c.addr.row && x.addr.col.startsWith('line:'))) return;
       const co = soTrongSo(c.addr);
       if (co === c.value) { boLenh(c); ketThuc(c, 'same'); }
       else if (co !== giaTri(c.saw)) { boLenh(c); xungDot(c, true); }
@@ -415,7 +428,7 @@ const SoKhachV7LoiNhap = (() => {
       answer(dongY) {
         const c = !s.draft && !s.dialog && s.active && choHoi(s.active);
         if (!c || typeof dongY !== 'boolean') return;
-        if (dongY) Object.assign(c, { state: 'wait', dongY: true });
+        if (dongY) { boLenh(c); s.outbox.push(Object.assign(c, { state: 'wait', dongY: true })); }   // đồng ý lúc nào thì xếp hàng lúc đó
         else { boLenh(c); ketThuc(c, 'dropped', 'DECLINED'); }
         if (!dongY || c.addr.col !== 'price') veCho(Move.places(s.tro));
         else if (s.tro.kind === 'waiting') veCho(Move.answered(s.tro, bang, false));
@@ -551,6 +564,14 @@ const SoKhachV7LoiNhap = (() => {
         s.mo.delete(khoa(addr));
         const c = !giuCho && choHoi(addr);
         if (c) { boLenh(c); ketThuc(c, 'dropped', 'GONE'); }
+      },
+      // Rút một lệnh còn chờ tới lượt, chưa gửi gì (người dùng thôi chuyển tháng). false: đã đi, đã xong, đang chờ hỏi hay không có.
+      cancel(id) {
+        const c = s.outbox.find(x => x.id === id && x.state === 'wait');
+        if (!c) return false;
+        boLenh(c);
+        ketThuc(c, 'dropped', 'DECLINED');
+        return true;
       },
       // × ở câu báo hay ở khay. Với số đụng số người khác: giữ số của họ.
       dismiss(id) {

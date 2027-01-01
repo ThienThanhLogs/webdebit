@@ -664,9 +664,7 @@ test('bấm Vẫn ghi lúc trang đang ghi cột giá vừa dán: số đó xế
   release();
   await page.waitForFunction(() => !document.querySelector('.paste-review'));
   await settled(page);
-  // Đường nhập mới: mỗi giá là một lệnh trong một hàng đợi, số vừa đồng ý có thể đi xen giữa; mỗi số vẫn đi đúng một lần.
-  assert.deepEqual(nhapLoi ? sent(world).toSorted((a, b) => a[0] - b[0]) : sent(world),
-    nhapLoi ? [[11, '800000'], [13, '73000000'], [14, '74000000']] : [[13, '73000000'], [14, '74000000'], [11, '800000']]);
+  assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000'], [11, '800000']]);
   assert.deepEqual(inBook(world), ['800000', null, '73000000', '74000000', null, null]);
 }, six));
 
