@@ -326,6 +326,10 @@ jobs:
         run: node scripts/kiem-nhap-lieu/chay.js --tat hang,mui-ten,dan,doi-ngay,hoan-tac,chen --chuoi 60 --hat 70
       - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
+      - name: Bốn cửa của lệnh không qua lõi
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_cua.py
+      - name: Khung ô Khác, hai người cùng lúc
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui_khung.py --loi
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

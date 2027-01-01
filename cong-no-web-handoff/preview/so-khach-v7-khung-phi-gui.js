@@ -155,12 +155,30 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     for (const job of theo.filter(item => item.id)) {
       if (!theo.includes(job)) continue;   // record() bỏ câu cũ làm xet() chạy lồng
       const result = api.nhapLoi.ketQua(job.id);
-      if (result.ket) settle(job, result.ket === 'saved' || result.ket === 'same' ? {} : { error: coreError(result) });
-      else if (Boolean(job.unsure) !== result.chuaRo || Boolean(job.dung) !== result.dung) {
+      if (result.ket) {
+        const done = result.ket === 'saved' || result.ket === 'same';
+        settle(job, done ? {} : { error: coreError(result), clash: !job.line && api.nhapLoi.xungDot(job.id) !== null });
+      } else if (Boolean(job.unsure) !== result.chuaRo || Boolean(job.dung) !== result.dung) {
         Object.assign(job, { unsure: result.chuaRo, dung: result.dung });
         if (job.unsure) hooks.unsure(job); else hooks.changed();
       }
     }
+    // Khoản đụng số người khác: bản sổ mới về thì câu và hai nút đổi theo.
+    for (const job of refused.filter(item => item.clash)) {
+      const seen = JSON.stringify(api.nhapLoi.xungDot(job.id));
+      if (job.seen === seen) continue;
+      job.seen = seen;
+      hooks.changed();
+    }
+  }
+  // "Ghi số của tôi" ở khoản đụng số người khác: một ý định mới của lõi, việc về lại danh sách đang lưu. Lõi không nhận thì câu ở lại.
+  function writeMine(job) {
+    if (!refused.includes(job)) return;
+    const id = api.nhapLoi.ghi(job.id);
+    if (id === null) return;
+    refused = refused.filter(item => item !== job);
+    theo.push(Object.assign(job, { error: undefined, clash: false, seen: undefined, again: undefined }));
+    gan(job, id);
   }
   function next() {
     if (running || !jobs.length) return;
@@ -184,7 +202,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     refused = refused.filter(item => item !== before);
     if (before?.id) api.nhapLoi?.bo(before.id);   // câu "chưa lưu" lõi còn giữ cho lần trước
     if (reply.error) {
-      refused.push(Object.assign(job, { error: reply.error, unsure: false }));
+      refused.push(Object.assign(job, { error: reply.error, unsure: false, clash: Boolean(reply.clash) }));
       if (!hooks.isOpen(job)) missed.push(job);
     }
     hooks.settled(job, reply);
@@ -277,10 +295,20 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   const sentRow = (job, saved = false) => `<tr${saved ? '' : ' class="fee-sent"'}><td class="fee-text">${escape(job.name || ctx.feeTypeName(job.typeId))}</td><td class="num">${ctx.model.formatVnd(job.amount)}</td>
     <td class="fee-text">${escape(job.note)}${unsureTag(job)}</td><td>${saved ? '' : mark(job)}</td></tr>`;
   // Câu báo của khung `where`: việc không lưu được, và việc chưa rõ của khung khác (việc của khung này là một dòng trong bảng).
+  const refusal = (job, at, text, buttons) => `<div class="fee-refused"><p class="fee-error" role="alert">Chưa lưu ${escape(job.what)}${escape(text)}</p>${buttons
+    ?? `<button type="button" class="fee-dismiss" data-at="${at}" aria-label="Bỏ câu báo ${escape(job.what)}" title="Bỏ câu báo">${CongNoMenu.icon('remove')}</button>`}</div>`;
+  // Đụng số người khác: số của mình, số đang có và hai lựa chọn, như ở một ô (mục 10). "Sổ đang có" chỉ nói khi màn đã vẽ số của họ.
+  function clashed(job, at) {
+    const theirs = api.nhapLoi.xungDot(job.id);
+    if (!theirs?.doc) return refusal(job, at, `: ${job.error}`);
+    const name = ctx.feeTypeName(job.typeId);
+    const now = theirs.dang === null ? `không có khoản ${name}` : `${name} ${ctx.model.formatVnd(BigInt(theirs.dang))}`;
+    return refusal(job, at, `: sổ đang có ${now}.`, `${theirs.ghi ? `<button type="button" class="loi-ghi fee-mine" data-at="${at}">Ghi số của tôi</button>` : ''}`
+      + `<button type="button" class="loi-giu fee-keep" data-at="${at}">Giữ số đang có</button>`);
+  }
   function messages(where) {
     const other = [jobs[0], ...theo].find(job => job?.unsure && job.where !== where) ?? null;
-    return refused.map((job, at) => (job.where !== where ? '' : `<div class="fee-refused"><p class="fee-error" role="alert">Chưa lưu ${escape(job.what)}: ${escape(job.error)}</p>`
-      + `<button type="button" class="fee-dismiss" data-at="${at}" aria-label="Bỏ câu báo ${escape(job.what)}" title="Bỏ câu báo">${CongNoMenu.icon('remove')}</button></div>`)).join('')
+    return refused.map((job, at) => (job.where !== where ? '' : job.clash ? clashed(job, at) : refusal(job, at, `: ${job.error}`))).join('')
       + (other ? `<div class="fee-refused"><p class="fee-error" role="alert">Chưa rõ ${escape(other.what + other.whose)} đã lưu chưa.</p>${retryButton}</div>` : '');
   }
   boxEl.addEventListener('click', async event => {
@@ -297,7 +325,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
   return {
     redraw, drawing: () => drawing, onLeaveNote, unsaved, order, now, replaceLine,
     add, ready, send, agree, shifted, sameTotals, sameTrips, linesAfter, giveBack, adding, onLine, waitText, mark, unsureTag, sentRow, messages,
-    cho, gan, settle, expect, inOldQueue,
+    cho, gan, settle, expect, inOldQueue, writeMine, refusedAt: at => refused[at],
     refused: where => refused.filter(job => job.where === where),
     dismiss: at => { const [gone] = refused.splice(at, 1); if (gone?.id) api.nhapLoi?.bo(gone.id); },
     busy: () => jobs.length > 0 || theo.length > 0,

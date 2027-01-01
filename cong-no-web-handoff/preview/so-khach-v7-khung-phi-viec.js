@@ -68,5 +68,15 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     box.gan(job, core().them(job.where, job.typeId, job.amount.toString(), { note: job.note, chup }));
   }
 
-  return { naming, typeNamed, named, takes, change, remove, add, reset: () => { seen = null; } };
+  // "Ghi số của tôi" ở khoản đụng số người khác. ask: dòng sổ gốc lệch phép cộng thì hỏi lại Thành tiền, vì số người gõ đã đồng ý là theo sổ cũ.
+  async function writeMine(at, ask) {
+    const job = box.refusedAt(at);
+    if (!job) return false;
+    const asked = ask(job, { add: { typeId: job.typeId, amountVnd: job.amount } });
+    if (asked && !await asked) return false;
+    box.writeMine(job);
+    return true;
+  }
+
+  return { naming, typeNamed, named, takes, change, remove, add, writeMine, reset: () => { seen = null; } };
 };

@@ -383,11 +383,11 @@
     return box.send(job, ctx.submit, command.action, command.fields);
   }
   const isOpen = job => Boolean(drawer) && where() === job.where;
-  // Biết kết quả của một việc. Chỉ đổi các dòng và câu báo; ô nhập chỉ nhận lại khoản không lưu được khi nó còn nguyên.
-  function settled(job, { error }) {
+  // Biết kết quả: chỉ đổi dòng và câu báo. Ô nhập chỉ nhận lại khoản không lưu được khi còn nguyên; đụng số người khác (clash) thì số ở lại câu có hai nút.
+  function settled(job, { error, clash }) {
     const open = isOpen(job), batch = job.where === 'batch', sameTrips = !batch || box.sameTrips(selected(), job.targets);
     if (drawerError === unsureText) drawerError = '';
-    if (error && !job.line && open && sameTrips && untouched()) {
+    if (error && !clash && !job.line && open && sameTrips && untouched()) {
       const here = Boolean(document.activeElement?.closest?.('.fee-add'));
       Object.assign(drawer, { naming: Boolean(job.name), typeId: job.name ? undefined : job.typeId });
       renderDrawer();
@@ -440,8 +440,10 @@
       editing = { id, blank: box.onLine(id).some(job => job.change.amount_vnd) }; renderDrawer();
       const input = drawerEl.querySelector('.fee-line-amount'); input.focus(); input.select(); return;
     }
-    const dismiss = event.target.closest('.fee-dismiss');
+    const dismiss = event.target.closest('.fee-dismiss, .fee-keep');
     if (dismiss) { box.dismiss(Number(dismiss.dataset.at)); renderDrawer(); focusDrawer(); return; }
+    const mine = event.target.closest('.fee-mine');
+    if (mine) { if (await sender.writeMine(Number(mine.dataset.at), askFirst)) { renderDrawer(); focusDrawer(); } return; }
     // Bấm Thêm hai lần: dòng vừa thêm hiện đúng chỗ nút, cú bấm thứ hai (detail 2) không được xóa nó.
     const remove = event.detail < 2 && event.target.closest('.fee-del');
     if (remove) {

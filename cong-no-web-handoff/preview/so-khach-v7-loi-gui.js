@@ -293,6 +293,17 @@ const SoKhachV7LoiGui = (() => {
         return { ket: result, code, cau: messages.get(id) };
       },
       bo(id) { core.on.dismiss(id); bao(); },
+      // Khoản thêm đụng số người khác (CELL_CHANGED, hay khoản cùng loại đứng sau nó): null khi không phải. doc: màn đã vẽ số của họ; dang: tổng
+      // loại đó đang có; ghi: lõi nhận "Ghi số của tôi" cho đúng lệnh này (chỉ số gõ sau cùng, và không còn khoản cùng loại nào đang chờ).
+      xungDot(id) {
+        const x = core.s.notices.find(y => y.id === id && y.kind === 'xung-dot' && 'doc' in y);
+        if (!x) return null;
+        const cung = y => y.op === x.op && y.loai === x.loai && y.addr.row === x.addr.row;
+        const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);
+        return { doc: x.doc, dang: core.s.so.cells.get(`${x.addr.row}|fee:${x.loai}`) ?? null, ghi };
+      },
+      // Lệnh mới với số đã thấy là số đang có, máy chủ vẫn so lại. null: lõi không nhận.
+      ghi: id => giao(on => on.mine(id)),
       nghe(xem) { nghe.add(xem); return () => nghe.delete(xem); },
     };
     api.nhapLoi = cua;
