@@ -126,8 +126,24 @@ jobs:
       # File đọc định nghĩa hiện hành (cong-no-web-handoff/schema/v7_schema_current.pgsql) phải khớp SQL nguồn.
       # Lệch thì đỏ và in lệnh sinh lại. Chạy cả khi bước trên đỏ để thấy đủ hai kết quả.
       - name: V7 schema snapshot matches SQL sources
+        id: snapshot
         if: success() || failure()
         run: uv run --python 3.14 python cong-no-web-handoff/tools/v7_schema_snapshot.py --check
+      # Lệch thì sinh lại trên runner và đưa hai file lên, để máy không có Docker tải về commit; job vẫn đỏ.
+      - name: Regenerate the schema snapshot
+        id: regenerate
+        if: failure() && steps.snapshot.outcome == 'failure'
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/v7_schema_snapshot.py
+      - name: Upload the regenerated schema snapshot
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: v7-schema-snapshot-${{ github.run_attempt }}
+          path: |
+            cong-no-web-handoff/schema/v7_schema_current.pgsql
+            cong-no-web-handoff/tools/v7_catalog_manifest.json
+          if-no-files-found: error
+          retention-days: 3
 
   postgres-v7-p0:
     needs: changes

@@ -4341,6 +4341,12 @@ DB từ chối, các ngày đó thành việc của người và máy nhớ tớ
 Rollback: `2026-12-26-v7-theo-booking-co-tien.rollback.sql` trả hàm bản 23/12. Chuyến đã sang tháng thì ở nguyên; muốn trả về tháng cũ thì sửa ngày ở
 Sheet. Lùi code không cần lùi DB; code cũ không vẽ dấu ở hai tháng.
 
+### Bản 1/1/2027: máy chủ so số đã thấy (SK-001)
+
+Migration `cong-no-web-handoff/tools/migrations/2027-01-01-v7-so-da-thay.sql` chạy sau `2026-12-26-v7-theo-booking-co-tien.sql`, **trước** khi lên
+API mới, rồi mới tới trang. Chạy lại được; chạy lại một migration cũ của các hàm sửa ô thì chạy lại file này sau. Rollback:
+`2027-01-01-v7-so-da-thay.rollback.sql`, sau khi đã lùi trang rồi API.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

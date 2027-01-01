@@ -33,6 +33,8 @@ from pg_v7_harness import (
     ROOT,
     SCHEMA,
     SHEET_MIGRATION,
+    SO_DA_THAY_MIGRATION,
+    SO_DA_THAY_ROLLBACK,
     SYNC_MIGRATION,
     THEO_BOOKING_TIEN_MIGRATION,
     THEO_BOOKING_TIEN_ROLLBACK,
@@ -164,6 +166,8 @@ from test_pg_v7_backend_sheet_fee import (
     check_sheet_cross_customer,
 )
 from test_pg_v7_backend_sheet_keep import check_sheet_keep
+from test_pg_v7_backend_so_da_thay import check_so_da_thay
+from test_pg_v7_backend_so_da_thay_hai_may import check_so_da_thay_hai_may
 from test_pg_v7_backend_tao_so import check_tao_so
 from test_pg_v7_backend_thang_hien_tai import check_thang_hien_tai
 from test_pg_v7_backend_theo_booking import check_theo_booking
@@ -407,6 +411,16 @@ CASES.append(case("HIEU-NANG.01", "BEHAVIOR", "Read stamp changes after every co
 CASES.append(case("HIEU-NANG.03", "BEHAVIOR", "Book stamp changes whenever that book's get_ledger changes and stays put on "
                   "writes to unrelated books", check="ledger_stamp", functions=("get_ledger_stamp",)))
 
+# SK-001 (saw): chạy sau các case chạy lại migration cũ; case tự nâng lại bản này nên chữ ký cũ sống lại được bỏ trước các case dưới.
+CASES.append(case("SK001-SAW.01", "BEHAVIOR", "Seen value: compared after the book lock, CELL_CHANGED writes nothing, older version "
+                  "accepted, same hash without saw, blank is not zero, fee lines untouched by a price edit", check="so_da_thay",
+                  functions=("edit_trip_price", "edit_trip_info", "edit_legacy_trip", "set_trip_fee_type", "replace_trip_fee",
+                             "void_trip_fee", "_begin_command", "_saw_check")))
+CASES.append(case("SK001-SAW.02", "BEHAVIOR", "Two writers: a conflict blocks only its cell; a moved or deleted row writes nothing; the "
+                  "same fee is added once; original-row domestic ignores a price change; month lock stops machines only",
+                  check="so_da_thay_hai_may", functions=("edit_trip_price", "edit_legacy_trip", "add_trip_fees", "set_trip_domestic",
+                                                         "_change_trip_fees", "_change_legacy", "_saw_month")))
+
 # Audit SQL lõi tiền 23/11/2026: chạy sau mọi case chạy lại migration cũ, vì nó so bảng băm của DB với tools/v7_catalog_manifest.json.
 CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; undated fee rows need an open, non-future month; "
                   "one duplicate-reason function for paste, trip edit and original-row edit; book lock NO KEY UPDATE; archive via command",
@@ -416,7 +430,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"vat_mot_chuyen": check_vat_mot_chuyen, "sua_phieu": check_sua_phieu, "sua_phieu_hom_nay": check_sua_phieu_hom_nay, "theo_booking": check_theo_booking, "anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"so_da_thay": check_so_da_thay, "so_da_thay_hai_may": check_so_da_thay_hai_may,"vat_mot_chuyen": check_vat_mot_chuyen,"sua_phieu": check_sua_phieu, "sua_phieu_hom_nay": check_sua_phieu_hom_nay, "theo_booking": check_theo_booking, "anh_giay_nho": check_anh_giay_nho, "ghi_chu": check_ghi_chu, "ngay_thu_goc": check_ngay_thu_goc, "cuoc_tau": check_cuoc_tau, "cuoc_tau_tra_ho": check_cuoc_tau_tra_ho, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "vat_tung_khoan": check_vat_tung_khoan, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "bo_khoa_thang": check_bo_khoa_thang, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "void_trip_fees": check_void_trip_fees, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -850,6 +864,15 @@ def check_migration(pg: Pg) -> None:
     copy.sql(bo_co_tien)
     require(json.loads(copy.value(everything)) == json.loads(before_money), "theo-booking-co-tien rollback did not restore the functions and views")
     copy.sql(co_tien)
+    # SK-001 (saw): sáu lệnh và hai hàm trong nhận saw, chữ ký cũ bị bỏ; nâng hai lượt, rollback trả đúng mọi hàm kèm quyền, rồi nâng lại.
+    da_thay, bo_da_thay = (path.read_text(encoding="utf-8") for path in (SO_DA_THAY_MIGRATION, SO_DA_THAY_ROLLBACK))
+    before_saw = json.loads(copy.value(everything))
+    copy.sql(da_thay)
+    copy.sql(da_thay)
+    require(json.loads(copy.value(everything)) != before_saw, "so-da-thay did not change any function")
+    copy.sql(bo_da_thay)
+    require(json.loads(copy.value(everything)) == before_saw, "so-da-thay rollback did not restore the functions and grants")
+    copy.sql(da_thay)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -914,6 +937,7 @@ def check_migration(pg: Pg) -> None:
     copy.sql(vat_khoan)  # VAT-SO-03: phép VAT, bốn hàm đọc, xem trước và lệnh đặt VAT hiện hành
     copy.sql(mot_chuyen)  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger, xem trước hiện hành
     copy.sql(sua_phieu)  # SUA-PHIEU-01: get_dashboard hiện hành
+    copy.sql(da_thay)  # SK-001: bỏ chữ ký cũ vừa sống lại, _begin_command và các lệnh nhận saw hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
     check_migrate_tool(pg, db)
@@ -979,6 +1003,7 @@ def check_migration(pg: Pg) -> None:
     copy.true(f"position('shipper' in {reader})>0", "write sync migration lost shipper reader")
     require(copy.value(balances) == before_repair,
             "shipper reader repair changed fake balances")
+    copy.sql(da_thay)  # các migration cũ vừa chạy lại kéo chữ ký cũ về; các ca dưới gọi lệnh không saw
     # Mốc đã có từ VAT-SO-01: tháng khóa hoặc khoản đúng 8% đơn giá thì migration không được ghi.
     check_vat_so_goc_migration(copy)
     check_vat_tung_khoan_migration(copy)
