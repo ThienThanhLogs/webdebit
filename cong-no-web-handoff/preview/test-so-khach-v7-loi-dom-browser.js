@@ -287,6 +287,24 @@ test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ v�
   }, world => { withFee(world); world.trips[1].fee_lines = world.trips.at(-1).fee_lines; delete world.trips.at(-1).fee_lines; });   // cột phí còn ở tháng 9 sau khi chuyến 15 đi
 });
 
+test('dán ba giá sau khi chuyến cuối đã sang tháng khác: khung xem lại nêu số thừa trước khi Ghi, Ghi xong số đó còn ở dòng tổng', async () => withPage(async ({ page, world }) => {
+  await sangThang8(page, 15);
+  await settled(page);
+  await viewMonth(page, '2026-09'); await settled(page);
+  await price(page, 13).focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '73000000\n74000000\n75000000');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  assert.match(await text(page.locator('.paste-review')), /Dòng 3 · 75\.000\.000 đ · không ghi: thừa, hết chuyến trong bảng tháng/);
+  await page.locator('.paste-write').click();
+  await page.waitForFunction(() => !document.querySelector('.paste-review'));
+  await settled(page);
+  assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000']]);
+  assert.match(await text(page.locator('.subtotal-note')), /Hết chuyến · chưa ghi 75\.000\.000/);
+}, five));
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -472,7 +472,7 @@ const SoKhachV7LoiGui = (() => {
           const x = { ids: [], noun: plan.fee && plan.fee.typeId !== 'domestic' ? 'ô phụ phí' : 'giá', xong: resolve, dang: true };
           loiViec(on => {
             for (const item of plan.items) if (item.status === 'same') on.forget(o(`trip-${item.tripId}`));   // sổ đã đúng số đó: số chờ cũ ở ô hết
-            x.ids = on.pasteAt(plan.writes.map(item => [o(`trip-${item.tripId}`), String(plan.fee ? item.amountVnd : item.priceVnd)]), { after: o(plan.after) });
+            x.ids = on.pasteAt(plan.writes.map(item => [o(`trip-${item.tripId}`), String(plan.fee ? item.amountVnd : item.priceVnd)]), { after: o(plan.after), du: plan.items.filter(item => item.du).map(item => String(item.du)) });
             if (x.ids.length) luot.add(x);   // trước khi loiViec vẽ và gửi: sổ chưa được vẽ lại đè bảng dán
           });
           if (!x.ids.length) resolve('xong');
