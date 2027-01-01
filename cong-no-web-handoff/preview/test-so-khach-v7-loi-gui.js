@@ -38,7 +38,7 @@ class Refusal extends Error {
 }
 const need = (ok, code = 'INVALID_COMMAND', status = 422) => { if (!ok) throw new Refusal(code, status); };
 const sum = lines => (lines.length ? String(lines.reduce((total, line) => total + BigInt(line.amount_vnd), 0n)) : null);
-const shownAmount = row => String(BigInt(row.current.counted_vnd) + BigInt(row.vat_vnd));
+const shownAmount = row => String(BigInt(row.current.counted_vnd) + BigInt(row.vat_vnd ?? 0));   // bản sổ thật để vat_vnd null khi dòng chưa có đơn giá
 
 function fakeServer() {
   const trip = (id, month = '2027-01') => ({ id, month: `${month}-01`, event_date: `${month}-05`, unit_price_vnd: null, other_fee_vnd: null,
@@ -58,10 +58,12 @@ function fakeServer() {
   const recount = row => {
     const cur = row.current;
     cur.counted_vnd = cur.unit_price_vnd === null ? '0' : String(BigInt(cur.unit_price_vnd) + BigInt(sum(row.fee_lines) ?? 0));
-    row.vat_vnd = String(BigInt(cur.counted_vnd) * 8n / 100n);
+    row.vat_vnd = cur.unit_price_vnd === null ? null : String(BigInt(cur.counted_vnd) * 8n / 100n);
   };
   const resync = (row, legacy) => { if (legacy) recount(row); else row.other_fee_vnd = sum(row.fee_lines); };
-  // Dòng rồi tháng rồi khóa tháng, đúng thứ tự của SQL.
+  // Đổi ngày sang tháng khác thì tháng nợ của dòng đi theo, như SQL.
+  const move = (holder, date) => { holder.month = `${date.slice(0, 7)}-01`; };
+  // Dòng rồi tháng rồi khóa tháng, đúng thứ tự của SQL. Máy chủ thật chỉ chặn máy (người làm không có @) ở khóa tháng: máy khách ở đây đóng vai máy đó.
   function find(kind, id, saw) {
     const row = kind === 'trip' ? S.trip(id) : S.legacy.find(item => item.id === id && !item.current.deleted);
     need(row, kind === 'trip' ? 'TRIP_NOT_FOUND' : 'LEGACY_NOT_FOUND');
@@ -89,22 +91,25 @@ function fakeServer() {
       if (saw) check(saw, 'price', row.unit_price_vnd);
       need(row.unit_price_vnd !== body.unit_price_vnd, 'NO_CHANGE', 409);
       row.unit_price_vnd = body.unit_price_vnd;
-      return wrote(`trip:${row.id}|price`, body.unit_price_vnd);
+      return wrote(`trip:${row.id}|price`, body.unit_price_vnd, { trip_id: row.id, reallocated: [] });
     }
     if (url === '/api/v7/trips/info') {
       const row = find('trip', body.trip_id, saw);
       need(typeof body.value === 'string');
       if (body.field === 'event_date') need(DATE.test(body.value), 'INVALID_DATE');
       if (saw) check(saw, 'date', row.event_date);
+      need((row[body.field] ?? '') !== body.value, 'NO_CHANGE', 409);
       row[body.field] = body.value;
-      return wrote(`trip:${row.id}|${body.field}`, body.value);
+      if (body.field === 'event_date') move(row, body.value);
+      return wrote(`trip:${row.id}|${body.field}`, body.value, { trip_id: row.id, pending_review: false, reason: null, reallocated: [] });
     }
     if (url === '/api/v7/trips/domestic') {
       need(body.domestic_vnd === null || (MONEY.test(body.domestic_vnd) && body.domestic_vnd !== '0'), 'INVALID_VND');
       const row = find('trip', body.trip_id, saw);
       check(saw, 'price', row.domestic_vnd);
+      need(row.domestic_vnd !== body.domestic_vnd, 'NO_CHANGE', 409);
       row.domestic_vnd = body.domestic_vnd;
-      return wrote(`trip:${row.id}|domestic`, body.domestic_vnd);
+      return wrote(`trip:${row.id}|domestic`, body.domestic_vnd, { trip_id: row.id, domestic_vnd: body.domestic_vnd });
     }
     if (url === '/api/v7/legacy/edit') {
       const row = find('legacy', body.legacy_row_id, saw), { field, value } = body;
@@ -112,9 +117,11 @@ function fakeServer() {
       if (field === 'event_date') need(DATE.test(value), 'INVALID_DATE');
       const holder = field === 'domestic_vnd' ? row : row.current, next = value === '' ? null : value;
       check(saw, field === 'event_date' ? 'date' : 'price', holder[field], field === 'unit_price_vnd' ? row : null);
+      need(holder[field] !== next, 'NO_CHANGE', 409);
       holder[field] = next;
+      if (field === 'event_date') { move(row.current, value); move(row, value); }
       if (field === 'unit_price_vnd') recount(row);
-      return wrote(`legacy:${row.id}|${field}`, next);
+      return wrote(`legacy:${row.id}|${field}`, next, { legacy_row_id: row.id, deleted: false, review_trips: [], reallocated: [] });
     }
     if (url === '/api/v7/rows/delete') {
       for (const item of body.rows) S.trips = S.trips.filter(row => row.id !== item.id);
@@ -126,6 +133,7 @@ function fakeServer() {
     if (url === '/api/v7/trips/fees/add') need(body.targets.length === 1);
     const target = line ? (line.row.current ? { legacy_row_id: line.row.id } : { trip_id: line.row.id }) : url === '/api/v7/trips/fees/add' ? body.targets[0] : body.target;
     const [kind, id] = asTarget(target), row = find(kind, id, saw), legacy = kind === 'legacy' ? row : null;
+    need(!legacy || legacy.current.unit_price_vnd !== null, 'LEGACY_NO_UNIT_PRICE');
     const type = body.fee_type_id ?? line.item.fee_type_id, cell = `${kind}:${id}|fee:${type}`;
     if (url !== '/api/v7/trips/fees/void') {
       const nullable = url === '/api/v7/trips/fees/set';
@@ -135,9 +143,13 @@ function fakeServer() {
     if (saw) check(saw, 'fee', line ? line.item.amount_vnd : sum(ofType), legacy);
     if (url === '/api/v7/trips/fees/set') row.fee_lines = row.fee_lines.filter(item => item.fee_type_id !== type);
     if (line) row.fee_lines = row.fee_lines.filter(item => item !== line.item);
-    if (url !== '/api/v7/trips/fees/void' && body.amount_vnd !== null) S.line(row, type, body.amount_vnd, body.note ?? null);
+    // Đặt số cho ô cột giữ ghi chú của các khoản bị gộp; sửa khoản lấy ghi chú trong thân lệnh.
+    const joined = url === '/api/v7/trips/fees/set' ? [...new Set(ofType.map(item => item.note).filter(Boolean))].join('; ') || null : body.note ?? null;
+    if (url !== '/api/v7/trips/fees/void' && body.amount_vnd !== null) S.line(row, type, body.amount_vnd, joined);
     resync(row, legacy);
-    return wrote(cell, body.amount_vnd ?? null, { targets: [structuredClone({ fee_lines: row.fee_lines })] });
+    // Hình trả lời thật: sự kiện, từng đích kèm khoản sau đổi và số đã thu vào nợ chưa gồm VAT (null với chuyến), phiếu phân bổ lại.
+    const answered = { ...legacy ? { legacy_row_id: row.id } : { trip_id: row.id }, fee_lines: row.fee_lines, counted_vnd: legacy ? row.current.counted_vnd : null };
+    return wrote(cell, body.amount_vnd ?? null, { event_id: S.version + 1, targets: [structuredClone(answered)], reallocated: [] });
   }
   function run(url, body) {
     const denied = S.deny && body.idempotency_key.startsWith(S.deny.who);
@@ -149,7 +161,7 @@ function fakeServer() {
       need(body.customer_id === 7 && Number.isInteger(expected) && typeof body.idempotency_key === 'string' && body.idempotency_key.length <= 128);
       const known = S.keys.get(body.idempotency_key);
       if (known) { need(known.hash === hash, 'IDEMPOTENCY_CONFLICT', 409); return reply(200, known.result); }
-      need(body.saw ? expected <= S.version : expected === S.version, 'STALE_LEDGER', 409);
+      need(body.saw ? expected <= S.version : expected === S.version, url.startsWith('/api/v7/trips/fees/') ? 'VERSION_CONFLICT' : 'STALE_LEDGER', 409);
       const result = apply(url, body);
       S.keys.set(body.idempotency_key, { hash, result });
       return reply(200, result);
