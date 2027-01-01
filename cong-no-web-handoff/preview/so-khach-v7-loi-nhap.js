@@ -227,7 +227,7 @@ const SoKhachV7LoiNhap = (() => {
     function xep(addr, op, saw, value, source, leaving = false, { loai, dongY, note } = {}) {
       const cu = op !== 'add' && choHoi(addr);
       if (cu) thoiCho(cu);
-      if (op === 'set' && source === 'type') goKhoiCau(addr, value);
+      if (op === 'set' && source === 'type' && !addr.col.startsWith('line:')) goKhoiCau(addr, value);   // sửa khoản không phải số đã nêu ở dòng tổng
       n += 1;
       const c = { id: `${session}:${n}`, addr, op, saw, value, at: n, source, state: 'wait' };
       if (loai !== undefined) c.loai = loai;
@@ -241,6 +241,14 @@ const SoKhachV7LoiNhap = (() => {
         if (lyDo !== 'FEE_CLEAR' || leaving) Object.assign(c, { state: 'ask', code: lyDo });
       }
       s.outbox.push(c);
+      return c.id;
+    }
+    // Trước mỗi lượt dán: số đang gõ xong (chữ sai thì ô còn mở), thôi lượt dừng và lượt ghé.
+    function truocDan() {
+      catKhay();
+      if (s.draft?.khay) traKhay();
+      if (!chot(true)) { s.mo.set(khoa(s.draft.addr), s.draft); s.draft = null; }
+      s.cho = s.ve = null;
     }
     function doiNgay(addr, saw, value) {
       const cu = cuaO(addr);
@@ -442,24 +450,38 @@ const SoKhachV7LoiNhap = (() => {
       ask() { s.dialog = true; },
       // Gọi lúc bấm Ghi: số đã thấy chụp ở lúc này. Dòng trống bỏ qua đúng một hàng; tới hàng không còn chắc thì các giá còn lại vào khay.
       paste(o, values) {
-        catKhay();
-        if (s.draft?.khay) traKhay();
-        if (!chot(true)) { s.mo.set(khoa(s.draft.addr), s.draft); s.draft = null; }
-        s.cho = null;
-        s.ve = null;
+        truocDan();
         if (!s.active || khoa(s.active) !== khoa(o)) chonO(o);   // dán ở ô đã chọn từ trước thì mốc vẫn là lúc chọn
         s.tuMay = false;
         let at = o;
-        const daDan = [];
+        const cap = [], du = [];
         for (const value of values) {
-          if (!at) s.cho ??= [];
-          if (value !== '') {
-            if (nhanSo(at) && soTien(value)) { xep(at, 'set', daThay(at), value, 'paste'); daDan.push(at); }
-            else vaoKhay(value);
-          }
+          if (at?.row === DUNG && o.row !== DUNG) du.push(value); else cap.push([at, value]);
           if (nhanSo(at)) at = duoi(at, 'down');
         }
-        if (daDan.length) s.tro = Move.pasted(s.tro, daDan.map(choO), at && choO(at), bang);
+        return on.pasteAt(cap, { after: at, du });
+      },
+      // Dán vào đúng các ô này. after: ô ngay dưới cột vừa dán, null khi ghép theo số container (Move.pasted); du: số còn thừa dưới hàng cuối. Ô null là hàng
+      // không còn chắc: số đó vào khay. Số đã thấy chụp lúc gọi; số đang chờ hỏi ở ô được dán thì bị thay, không hỏi. Trả mã các lệnh.
+      pasteAt(pairs, { after = null, du = [] } = {}) {
+        truocDan();
+        const daDan = [], ids = [];
+        for (const [addr, value] of pairs) {
+          if (!addr) s.cho ??= [];
+          if (value === '') continue;
+          if (addr && addr.row !== DUNG && !s.thang.has(addr.row)) veKhay({ addr, value }, addr.row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
+          else if (nhanSo(addr) && soTien(value)) { s.mo.delete(khoa(addr)); ids.push(xep(addr, 'set', daThay(addr), value, 'paste')); daDan.push(addr); }
+          else vaoKhay(value);
+        }
+        const cuoi = pairs.findLast(([addr]) => addr)?.[0];
+        const giay = { month: s.thang.get(cuoi?.row) ?? s.thangXem, row: null, col: cuoi?.col ?? 'price', end: true };
+        for (const value of du.filter(x => x !== '')) if (s.cho) vaoKhay(value); else neu('chua-vao-o', null, value, { giay });
+        if (daDan.length) s.tro = Move.pasted(s.tro, daDan.map(choO), after && choO(after), bang);
+        return ids;
+      },
+      // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
+      line(addr, value, { note } = {}) {
+        return xep(addr, value === null ? 'void' : 'set', daThay(addr), value, 'type', false, { note });
       },
       // Cộng một khoản ở ô Khác: không đè số nào, số đã thấy là tổng của đúng loại phí đó. saw: khung đã chụp ở chữ số đầu thì thắng số lõi đang có;
       // tháng và Thành tiền khung không đưa thì lấy của lõi.
