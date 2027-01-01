@@ -16,7 +16,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const THU_MUC = path.join(__dirname, "ca");
-const docCa = () => fs.readdirSync(THU_MUC).filter((f) => f.endsWith(".json")).sort().map((f) => ({ file: f, ...JSON.parse(fs.readFileSync(path.join(THU_MUC, f), "utf8")) }));
+// Đường nhập mới: mọi lỗi đã khai của đường đang chạy phải hết, trừ các mục ở duong-moi.json, mỗi mục trỏ tới một câu còn chờ chủ.
+const MOI = process.env.WEBDEBIT_NHAP_LOI === "1" ? require("./duong-moi.json") : null;
+const mongMoi = (muc) => muc?.mong ?? [];
+const docCa = () => fs.readdirSync(THU_MUC).filter((f) => f.endsWith(".json")).sort().map((f) => {
+  const ca = { file: f, ...JSON.parse(fs.readFileSync(path.join(THU_MUC, f), "utf8")) };
+  return MOI ? { ...ca, mong: mongMoi(MOI.ca[f]), ...(ca.banGoc && { mongGoc: mongMoi(MOI.ca[`${f}#goc`] ?? MOI.ca[f]), hutGoc: MOI.hutGoc[f]?.so ?? ca.hutGoc }) } : ca;
+});
+const mongCuaSeed = (ds) => (MOI ? [...ds, ...MOI.seedThem.map((hat) => ({ hat }))].map((x) => ({ ...x, mong: mongMoi(MOI.seed[x.hat]) })) : ds);
 
 // Đúng lỗi đó: cùng loại, cùng ô, cùng số của người gõ. Rút gọn bám theo cách này: so lỏng hơn thì chuỗi rút xong là của một lỗi khác.
 const cungLoi = (a, b) => a.loai === b.loai && a.o === b.o && (a.so ?? null) === (b.so ?? null) && (a.o != null || a.ke === b.ke);
@@ -52,4 +59,4 @@ function ketQua({ loi, hut, hong, vetBuoc }, mong = []) {
   return mong.length ? "khop-baseline" : "dat";
 }
 
-module.exports = { docCa, soVoiMong, luatSach, ketQua, cungLoi, THU_MUC };
+module.exports = { docCa, mongCuaSeed, soVoiMong, luatSach, ketQua, cungLoi, THU_MUC };

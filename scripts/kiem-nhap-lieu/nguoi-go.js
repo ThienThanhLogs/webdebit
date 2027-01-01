@@ -219,6 +219,10 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     if (trong) await cho.click();
     return trong;
   }
+  const biKhungChe = (o) => page.evaluate((chon) => {
+    const n = document.querySelector(chon), r = n?.getBoundingClientRect();
+    return Boolean(r?.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".fee-drawer") && document.querySelector(".fee-close"));
+  }, oTren(o));
   // Bấm vào một ô. Ô bị che hay dòng không còn thì người thật thấy ngay nên không làm tiếp (tính là một lần hụt). Bấm được rồi mà con trỏ ở
   // chỗ khác: khi sắp gõ theo giấy thì mắt đã sang tờ giấy nên vẫn gõ (`mu`); việc phải nhìn ô mới làm được thì thôi.
   async function bamO(o, { mu = false } = {}) {
@@ -226,6 +230,8 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const thay = await nhin();
     // Bấm lại đúng ô còn mở thì số gõ dở vẫn nằm đó, chưa xong lượt gõ.
     const conDo = goDo?.o === o && (await dangMoODau()).some((m) => m.nhap && m.o === o && soTrong(m.chu).includes(goDo.so)) ? goDo : null;
+    // Khung ô Khác còn mở và che đúng ô đó: người thật đóng khung trước rồi bấm.
+    if (await biKhungChe(o)) { ghiVet("đóng khung ô Khác"); await page.locator(".fee-close").first().click(); await chay(50); }
     // Bấm hụt thì con trỏ chưa đi đâu, số đang gõ dở vẫn ở ô cũ: quên nó thì lượt sau gõ nối vào và đổ lỗi cho web.
     if (!await bam(page.locator(oTren(o)).first())) { hut += 1; ghiVet("hụt", o); return null; }
     goDo = null;

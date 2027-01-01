@@ -492,6 +492,19 @@ test("seed cố định: mỗi seed một dòng, lỗi khai đủ thẻ, loại,
   }
 });
 
+// Đường nhập mới phải hết mọi lỗi đã khai. Chỗ còn lại chỉ được là các câu chờ chủ chọn, và danh sách chỉ được bớt: chín mục, không mục nào tự thêm.
+test("đường nhập mới: danh sách lỗi còn được ra chỉ gồm câu chờ chủ và chỉ được ngắn đi", () => {
+  const { cho, ca, seed, hutGoc, seedThem } = JSON.parse(fs.readFileSync(path.join(BO, "duong-moi.json"), "utf8")), muc = [...Object.entries(ca), ...Object.entries(seed)];
+  const DA_CO = ["v417.json", "v425.json", "v445-hoan-tac.json#goc", "4001", "4057", "4063", "4070", "4104", "4109"], file = new Set(docCa().map((c) => c.file));
+  assert.deepEqual(muc.map(([ten]) => ten).filter((ten) => !DA_CO.includes(ten)), [], "lỗi mới của đường mới thì sửa mã, không khai thêm ở đây");
+  assert.deepEqual([...new Set(muc.map(([, m]) => m.cho))].sort(), Object.keys(cho).sort(), "mỗi mục trỏ tới đúng một câu còn mở, câu đã chọn xong thì bỏ");
+  for (const [ten, m] of muc) assert.ok(m.mong.length && m.mong.every((x) => x.loai && x.o && x.so), ten);
+  for (const ten of [...Object.keys(ca), ...Object.keys(hutGoc)]) assert.ok(file.has(ten.split("#")[0]), ten);
+  assert.deepEqual(seedThem, [4003]);
+  const moCua = fs.readFileSync(path.join(__dirname, "../../docs/decisions/nhap-lieu-01.md"), "utf8").match(/CÒN MỞ, chưa ai chọn[\s\S]*?\n- /)?.[0] ?? "";
+  for (const [ten, chu] of [["mui-ten", "v425"], ["hang-cot-rieng", "v418"], ["chuyen-da-hien", "chuyến mới đã hiện trên bảng"]]) if (ten in cho) assert.ok(moCua.includes(chu), `${ten}: chủ đã chọn thì bỏ khỏi duong-moi.json`);
+});
+
 test("workflow: PR không tìm bằng seed mới; lượt đêm và chạy tay có lượt sạch và lượt đầy đủ, mỗi lượt một job, đỏ là đỏ", () => {
   const yml = fs.readFileSync(path.join(__dirname, "../../.github/workflows/nhap-lieu-dem.yml"), "utf8"), buoc = yml.split(/\n(?= {6}- )/).slice(1);
   const voi = (chu) => { const ra = buoc.filter((b) => b.includes(chu)); assert.equal(ra.length, 1, chu); return ra[0]; };

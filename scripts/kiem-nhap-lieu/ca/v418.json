@@ -1,33 +1,8 @@
 {
  "the": "v418",
  "ten": "Gõ theo hàng giá, Tab, phụ phí, Enter: giá chuyến sau thành phụ phí",
- "mong": [
-  {
-   "loai": "SAI-O",
-   "o": "11:phi",
-   "so": "41020000"
-  },
-  {
-   "loai": "SAI-O",
-   "o": "11:phi",
-   "so": "41030000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "11:phi",
-   "so": "301000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "12:gia",
-   "so": "41020000"
-  },
-  {
-   "loai": "MAT-IM",
-   "o": "13:gia",
-   "so": "41030000"
-  }
- ],
+ "daSua": "1/1/2027, NHAP-LIEU-01 mục 8 (PR 1241, chưa lên web)",
+ "mong": [],
  "chuoi": {
   "phien": 1,
   "hat": null,

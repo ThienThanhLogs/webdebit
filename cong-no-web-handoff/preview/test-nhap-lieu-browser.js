@@ -20,6 +20,7 @@ const { choi } = require(path.join(BO, "nguoi-go.js"));
 const { sinh, ke, mauSo, NGOAI_SACH, KEM_SACH } = require(path.join(BO, "chuoi.js"));
 const { HAT_XANH, HAT_SACH, SEED_CO_DINH } = require(path.join(BO, "nhanh.js"));
 
+const nhapLoi = process.env.WEBDEBIT_NHAP_LOI === "1";   // đường nhập mới: lỗi nào còn được phép ra thì ở duong-moi.json
 const keHet = (chuoi) => chuoi.buoc.map((b, i) => `  ${i + 1}. ${ke(b)}`).join("\n");
 
 for (const ca of docCa()) {
@@ -93,11 +94,12 @@ test("nhập liệu: lượt tìm lưu và báo đỏ mọi vi phạm, kể cả
   const hut = { phien: 1, hat: 7002, mau: mauSo("rieng"), nhip: 60, buoc: [dong16("2026-08-20", 0), { ma: 1, lam: "mang", viec: "het" }, dong16("2026-08-23", 2)] };
   const sach = HAT_SACH.slice(0, 2).map((h) => sinh(h, { tat: Object.keys(NGOAI_SACH) }));
   try {
-    const xau = [dat(ca("v418.json").chuoi, 7000), dat(ca("v417.json").chuoi, 7001), hut, { ...sach[0], hat: 7003, buoc: [{ ma: 0, lam: "buoc-khong-co" }] }, sach[1]], do1 = chay(xau, "do");
+    const coLoi = ["v425.json", "v417.json"];   // hai ca chắc chắn có vi phạm ở cả hai đường, còn chờ chủ chọn
+    const xau = [dat(ca(coLoi[0]).chuoi, 7000), dat(ca(coLoi[1]).chuoi, 7001), hut, { ...sach[0], hat: 7003, buoc: [{ ma: 0, lam: "buoc-khong-co" }] }, sach[1]], do1 = chay(xau, "do");
     assert.equal(do1.ma, 1, do1.chu);
     assert.deepEqual(do1.file, ["chua-nhan-dien_7000.json", "chua-nhan-dien_7001.json", "khong-ket-luan_7002.json", "khong-ket-luan_7003.json"]);
     assert.deepEqual([do1.tong.chay, do1.tong.dat, do1.tong.chuaNhanDien.map((x) => x.hat), do1.tong.khongKetLuan.map((x) => x.hat)], [5, 1, [7000, 7001], [7002, 7003]]);
-    for (const [f, goc, mong] of [["chua-nhan-dien_7000.json", xau[0], ca("v418.json").mong], ["chua-nhan-dien_7001.json", xau[1], ca("v417.json").mong], ["khong-ket-luan_7002.json", hut, []]]) {
+    for (const [f, goc, mong] of [["chua-nhan-dien_7000.json", xau[0], ca(coLoi[0]).mong], ["chua-nhan-dien_7001.json", xau[1], ca(coLoi[1]).mong], ["khong-ket-luan_7002.json", hut, []]]) {
       assert.deepEqual(do1.doc(f).chuoi, goc, `${f}: phải là chuỗi nguyên bản, không bớt bước nào`);
       assert.deepEqual(soVoiMong(do1.doc(f).loi, mong), { moi: [], het: [], loiMoi: [] }, `${f}: lưu đủ mọi vi phạm`);
     }
@@ -166,7 +168,7 @@ test("nhập liệu: số trang đã làm rơi vẫn là mất, dù sau đó gõ
     { lam: "luot", tu: "13:gia", viec: [{ so: "41010000", o: "13:gia", phim: "Enter" }, { lam: "mang", viec: "het", thu: 0 }, { so: "41020000", o: "14:gia", phim: null }] },
     { lam: "luot", tu: "14:gia", viec: [{ so: "41080000", o: "14:gia", phim: null }] }, { lam: "esc" }];
   const { loi, hut, hong } = await choi({ phien: 1, hat: null, mau: mauSo("rieng"), nhip: 60, buoc });
-  assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);
+  assert.deepEqual([hong, hut, loi.map(({ loai, o, so }) => ({ loai, o, so }))], [null, 0, nhapLoi ? [] : [{ loai: "MAT-IM", o: "14:gia", so: "41020000" }]]);   // đường nhập mới không kéo con trỏ đi nên không số nào rơi
 });
 
 // v445 đã sửa ở chặng 1: Hoàn tác bị bỏ thì màn nêu đúng ngày chưa lưu, dù sổ đổi vì người khác sửa hay vì chuyến mới.
@@ -177,8 +179,13 @@ test("nhập liệu: Hoàn tác bị bỏ thì màn nêu tên ngày chưa lưu, 
   const chay = async (chuoi) => { const kq = await choi(chuoi); assert.deepEqual([kq.hong, kq.hut], [null, 0]); return kq; };
   for (const chuoi of [goc, { ...goc, buoc: doi }]) {
     const kq = await chay(chuoi);
+    // Đường nhập mới: Hoàn tác mang ngày đã thấy nên sổ đổi ở ô khác vẫn đưa về được, không bị bỏ.
+    if (nhapLoi) {
+      assert.deepEqual([kq.loi, kq.lenh.filter((x) => x.than.field === "event_date").map((x) => [x.than.value, x.status])], [[], [["2026-08-20", 200], ["2026-09-20", 200]]]);
+      continue;
+    }
     assert.ok(kq.vet.some((d) => /^màn nói: .*Chưa lưu.*ô ngày của chuyến \S+ \(20\/09\/2026\)/s.test(d)), "màn phải nêu ngày mà nút Hoàn tác định đưa về");
     assert.deepEqual(kq.loi, []);
   }
-  assert.deepEqual((await chay(docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi)).loi.map((x) => x.loai), ["SO-CU-BAO-MAT"], "đối chứng: câu báo có hiện rồi mất");
+  assert.deepEqual((await chay(docCa().find((c) => c.file === "v449-hoan-tac.json").chuoi)).loi.map((x) => x.loai), nhapLoi ? [] : ["SO-CU-BAO-MAT"], "đối chứng: câu báo có hiện rồi mất");
 });
