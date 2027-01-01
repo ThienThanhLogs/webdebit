@@ -156,9 +156,10 @@ class So:
         rows = json.loads(self.pg.value("SELECT coalesce(jsonb_agg(jsonb_build_array(kind,actor,\"before\",\"after\") ORDER BY id),'[]') FROM sokhach.event "
                                         f"WHERE customer_id={self.id} AND id>{self.moc} AND kind<>'reallocation'"))
         sai, thay = [], []
+        ngoai = {kind for kind, o, *_ in self.su_kien if o == "?"}   # việc ben_ngoai làm bằng tên máy, không qua trang
         for kind, actor, before, after in rows:
-            if actor not in nguoi:
-                sai.append(f"Lịch sử: người làm lạ {actor}")
+            if (actor == "harness") != (kind in ngoai) or (actor != "harness" and actor not in nguoi):
+                sai.append(f"Lịch sử: {kind} do người làm lạ {actor}")
             thay += _doi(kind, before, after)
         so = lambda ds: sorted(ds, key=repr)  # noqa: E731
         if so(thay) != so(self.su_kien):
