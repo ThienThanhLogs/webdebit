@@ -2,7 +2,7 @@
  * specs/v7-phu-phi-nhieu-loai.md. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, reload, settled, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, reload, settled, leaving, nhapLoi } = require('./so-khach-v7-browser-world');
 // Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
 const withPage = (run, setup = () => {}) => openPage(run, world => { world.todayMonth = '2026-09-01'; setup(world); });
 
@@ -371,7 +371,67 @@ test('thêm một khoản cho nhiều chuyến: một lệnh cho mọi chuyến 
   assert.match(await page.locator('.live-notice').innerText(), /Đã thêm Bảo hiểm 300\.000 cho 2 chuyến/);
 }));
 
-test('BO-KHOA-THANG-01: tháng máy thấy khóa vẫn gõ được phụ phí; dòng chưa đơn giá chỉ xem', async () => withPage(async ({ page, world }) => {
+const batchAdd = async (page, rows, amount) => {
+  for (const row of rows) await page.locator(`.row-pick[data-row-target="${row}"]`).check();
+  await page.locator('.fee-batch').click();
+  await page.locator('.fee-drawer .fee-add-type').selectOption('4');
+  await page.locator('.fee-drawer .fee-add-amount').fill(amount);
+  await page.keyboard.press('Enter');
+};
+test('tích đúng một chuyến rồi thêm bằng nút nhiều chuyến: số đó đi lõi, kèm số đã thấy', async () => withPage(async ({ page, world }) => {
+  await batchAdd(page, ['trip:11'], '300000');
+  await page.waitForFunction(() => !document.querySelector('.row-bar'));
+  await settled(page);
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+    [['/api/v7/trips/fees/add', withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 4, amount_vnd: '300000' }, null)]]);
+  assert.match(await page.locator('.live-notice').innerText(), /Đã thêm Bảo hiểm 300\.000 cho 1 chuyến/);
+}));
+test('một chuyến đã tích, máy chủ từ chối: khung ở lại và nêu khoản đó, dòng tích còn', async () => withPage(async ({ page, world }) => {
+  world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' };
+  await batchAdd(page, ['trip:11'], '300000');
+  await settled(page);
+  assert.match(await page.locator('.fee-drawer .fee-refused').innerText(), /Chưa lưu Bảo hiểm 300\.000 cho 1 chuyến: Loại phí này đã ngừng dùng\./);
+  assert.equal(await page.locator('.row-pick[data-row-target="trip:11"]').isChecked(), true);
+}));
+
+test('dòng sổ gốc lệch phép cộng, khoản thứ hai gõ khi khoản đầu chưa xong: khoản đó cũng đi lõi kèm số đã thấy', async () => withPage(async ({ page, world }) => {
+  const release = await holdAdd(page);
+  await other(page, 'legacy:22').click();
+  await page.locator('.fee-drawer .fee-add-amount').fill('1000000');
+  await page.keyboard.press('Enter');
+  await page.locator('.fee-confirm .fee-yes').click();
+  await page.locator('.fee-drawer .fee-add-amount').fill('2000000');
+  await page.keyboard.press('Enter');
+  release();
+  await settled(page);
+  assert.deepEqual(feePosts(world).map(([, body]) => [body.amount_vnd, Boolean(body.saw)]), [['1000000', nhapLoi], ['2000000', nhapLoi]]);
+}, world => { world.legacy[1].current.counted_vnd = '95000000'; }));
+
+// Chữ gõ ở khung mà chưa được nhận thì không mất im: đóng khung thì câu ở góc nêu, đóng tab thì trang hỏi.
+const closes = { 'nút ×': page => page.locator('.fee-drawer .fee-close').click(), Esc: page => page.keyboard.press('Escape') };
+for (const [how, close] of Object.entries(closes)) {
+  test(`chữ gõ ở khung chưa Enter, đóng bằng ${how}: câu ở góc nêu chữ đó`, async () => withPage(async ({ page, world }) => {
+    await other(page, 'trip:11').click();
+    assert.equal(await leaving(page), false, 'khung chưa gõ gì thì không hỏi');
+    await page.locator('.fee-drawer .fee-add-amount').fill('450000');
+    assert.equal(await leaving(page), true, 'còn chữ ở khung thì đóng tab phải hỏi');
+    await close(page);
+    assert.equal(await page.locator('.fee-drawer').isVisible(), false);
+    assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu "450000" gõ ở khung phụ phí của /);
+    assert.deepEqual([await leaving(page), feePosts(world).length], [false, 0]);
+  }));
+}
+test('khung nhiều chuyến còn chữ chưa Enter, đóng: nêu chữ đó và số chuyến', async () => withPage(async ({ page }) => {
+  for (const row of ['trip:11', 'legacy:22']) await page.locator(`.row-pick[data-row-target="${row}"]`).check();
+  await page.locator('.fee-batch').click();
+  await page.locator('.fee-drawer .fee-add-amount').fill('450000');
+  await page.locator('.fee-drawer .fee-add-note').fill('ghi chú thử');
+  assert.equal(await leaving(page), true);
+  await page.locator('.fee-drawer .fee-close').click();
+  assert.match(await page.locator('.live-notice').innerText(), /Chưa lưu "450000", "ghi chú thử" gõ ở khung phụ phí cho 2 chuyến\./);
+}));
+
+test('BO-KHOA-THANG-01: tháng máy thấy khóa vẫn gõ được phụ phí; dòng chưa đơn giá chỉ xem',async () => withPage(async ({ page, world }) => {
   await other(page, 'legacy:21').click();
   assert.match(await page.locator('.fee-drawer .fee-info').innerText(), /chưa có đơn giá/);
   assert.equal(await page.locator('.fee-drawer .fee-add').count(), 0);

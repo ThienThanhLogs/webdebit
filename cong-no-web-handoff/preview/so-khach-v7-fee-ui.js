@@ -207,6 +207,11 @@
   const fields = () => [...drawerEl.querySelectorAll('.fee-add-name,.fee-add-amount,.fee-add-note,.fee-line-amount')];
   const leftNote = () => [...drawerEl.querySelectorAll('.fee-line-note')].find(node => node !== document.activeElement && box.unsaved(node));
   const unsaved = () => fields().some(box.unsaved) || Boolean(leftNote());
+  // Mọi chữ gõ ở khung chưa được nhận, kể cả ghi chú còn con trỏ: đóng khung thì nêu, đóng tab thì trang hỏi.
+  const dangGo = () => [...drawerEl.querySelectorAll?.('.fee-add-name,.fee-add-amount,.fee-add-note,.fee-line-amount,.fee-line-note') ?? []]
+    .filter(box.unsaved).map(node => node.value.trim()).filter(Boolean);
+  let cuaAi = '';   // khung đang hiện là của ai, để câu nêu vẫn nói được khi khung đã đóng
+  ctx.leaveChecks?.push(() => Boolean(drawer) && dangGo().length > 0);
   const adder = name => drawerEl.querySelector(`.fee-add-${name}`);
   // Dòng thêm khoản còn nguyên như lúc mới mở.
   const untouched = () => Boolean(adder('amount')) && !drawer.naming && drawer.typeId === undefined && !adder('amount').value.trim() && !adder('note').value.trim();
@@ -225,6 +230,8 @@
     if (drawer?.batch && !selected().length) drawer = null;
     if (drawer?.target) box.order(drawer.target, findTarget(drawer.target).lines);
     if (editing) editing.id = box.now(editing.id);   // khoản đang sửa vừa được thay bằng khoản mới
+    if (drawer) cuaAi = drawer.batch ? ` cho ${selected().length} chuyến` : ` của ${findTarget(drawer.target).what}`;
+    else if (dangGo().length) showNotice(`Chưa lưu "${dangGo().join('", "')}" gõ ở khung phụ phí${cuaAi}.`);   // khung sắp đóng
     drawerEl.hidden = !drawer;
     const lost = box.redraw(drawer ? `${drawerHtml()}<form id="fee-add-form" hidden></form>` : '', !fresh && Boolean(drawer));
     if (lost.length) showNotice(`Chưa lưu "${lost.join('", "')}": khoản này vừa đổi.`);
@@ -294,12 +301,21 @@
     const news = box.agree(job, job.targets.map(findTarget).filter(Boolean), change);
     return news.length > 0 && confirmRecount(news.map(info => ({ info, change })), job.what);
   }
-  // Một khoản cho nhiều dòng đi cửa của tầng gửi; một dòng là số gõ vào ô.
+  // Một khoản cho nhiều dòng đi cửa của tầng gửi; một dòng là số gõ vào ô (addOne).
   function addCommand(job, targets) {
-    const amount = job.amount.toString();
-    const [action, fields] = targets.length > 1 ? SoKhachV7LoiGui.themNhieu(targets, job.typeId, amount, job.note)
-      : ['feeAdd', { targets, fee_type_id: job.typeId, amount_vnd: amount, ...(job.note ? { note: job.note } : {}) }];
-    return { action, fields, change: { add: { typeId: job.typeId, amountVnd: job.amount } } };
+    const change = { add: { typeId: job.typeId, amountVnd: job.amount } };
+    if (targets.length === 1) return { change };
+    const [action, fields] = SoKhachV7LoiGui.themNhieu(targets, job.typeId, job.amount.toString(), job.note);
+    return { action, fields, change };
+  }
+  // Một số cho một dòng đi lõi như ở khung một chuyến; số đã thấy là số lúc tới lượt, sau các việc đứng trước.
+  async function addOne(job) {
+    const [target] = job.targets;
+    const id = api.nhapLoi.them(target, job.typeId, job.amount.toString(), { note: job.note, chup: api.nhapLoi.chup(target) });
+    if (id === null) return { error: 'Chưa lưu được. Thử lại.' };
+    job.id = id;
+    const { ket, cau } = await api.nhapLoi.cho(id);
+    return ket === 'saved' || ket === 'same' ? {} : { error: cau || 'Chưa lưu được. Thử lại.', clash: api.nhapLoi.xungDot(id) !== null };
   }
   // Gửi một việc khi tới lượt (box.add): không hỏi, không đụng con trỏ. Sổ đọc lúc gửi: việc trước có thể vừa đổi khoản này.
   async function attempt(job) {
@@ -314,7 +330,7 @@
     if (!command || command.error) return command ?? {};
     const off = job.agreed && box.shifted(job, infos, command.change);
     if (off) return { error: shiftedText(off) };
-    return box.send(job, ctx.submit, command.action, command.fields);
+    return !job.line && job.targets.length === 1 ? addOne(job) : box.send(job, ctx.submit, command.action, command.fields);
   }
   const isOpen = job => Boolean(drawer) && where() === job.where && (drawer.batch || Boolean(findTarget(drawer.target)));   // khung đứng yên vì mất chuyến: như đã đóng
   // Biết kết quả: chỉ đổi dòng và câu báo. Ô nhập chỉ nhận lại khoản không lưu được khi còn nguyên; đụng số người khác (clash) thì số ở lại câu có hai nút.

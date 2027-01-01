@@ -54,7 +54,7 @@
       cell.classList.add('is-saving');
     }
     const startValue = (kind, id, field) => shownValue(field, rowValues(kind, findRow(kind, id))[field]);
-    const { goTiep, dangDoi } = window.SoKhachV7NgayCho(ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace });   // ngày gõ thêm còn đợi gửi
+    const { goTiep, dangDoi, giu, thoi, veNgayCho } = window.SoKhachV7NgayCho(ctx, { findRow, rowValues, findMark, openInfoEdit, savedInPlace });   // ngày gõ thêm còn đợi gửi
     function openInfoEdit(td, them = null) {
       const { kind, id, field } = td.dataset;
       if (td.querySelector('input') || !findRow(kind, id)) return;   // dòng người khác vừa xóa, màn chưa kịp vẽ
@@ -66,6 +66,7 @@
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
       let state = 'editing', askRow = null, loi = null;   // loi: lệnh đổi ngày đang nằm ở lõi
       let sent = '', chot = null;   // chữ của lệnh đã đi; chữ gõ thêm đã Enter hay rời ô trong lúc chờ
+      const dong = `${kind}:${id}`, tenDong = () => rowValues(kind, findRow(kind, id))?.container || 'phí lẻ';
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn (PHIEU-ROI-O-01). Lưu bằng
@@ -87,7 +88,7 @@
       }
       // down: lưu bằng Enter thì xong tiêu điểm xuống ô cùng cột ở hàng dưới (SO-GON-04, L5); Tab/rời ô thì tiêu điểm đã đi.
       const save = async (confirmedMove = false, down = false) => {
-        if (state === 'sent') { chot = input.value; return; }
+        if (state === 'sent') { chot = input.value; if (chot.trim() && chot.trim() !== sent.trim()) giu(spot, td.dataset, chot, tenDong()); else thoi(dong); return; }
         if (state !== 'editing') return;
         if (input.value.trim() === start.trim()) { restore(); if (down) goDown(td); return; }
         const box = td.querySelector('.cell-error');
@@ -102,6 +103,7 @@
         if (field === 'event_date') {
           // Sổ đã đổi ngày này từ lúc mở ô: lõi chụp số đã thấy ở lúc gửi, nên chặn ở đây, không thì đè số người dùng chưa xem lúc gõ.
           if (before && startValue(kind, id, field) !== start) { state = 'done'; savedInPlace(td, startValue(kind, id, field)); api.nhapLoi.khongGhiNgay(`${kind}:${id}`, value); if (down) goDown(td); return; }
+          thoi(dong);   // ngày này thay ngày còn đợi gửi ở ô này
           state = 'done'; done = loi = api.nhapLoi.doiNgay(`${kind}:${id}`, value); state = 'editing';   // 'done': sổ vẽ lại gỡ ô là mất tiêu điểm, không lưu lần nữa
           // Lõi không nhận việc gì: sổ đang có đúng ngày đó thì chỉ đóng ô, khác thì nêu, không bỏ im.
           if (!loi) {
@@ -133,6 +135,7 @@
         if (state === 'done') return;   // Esc vừa rút được lệnh còn chờ
         // Chụp trước khi ô đóng: gỡ ô là mất cả chữ gõ thêm lẫn con trỏ.
         const them = input.value.trim() !== sent.trim() ? { text: input.value, chot: chot === input.value, here: document.activeElement === input } : null;
+        if (!them) thoi(dong);
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
         const left = () => model.parseCellEdit('event_date', sent, todayIso()), ten = rowValues(kind, before).container || 'phí lẻ';
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left(), ten); else if (down) goDown(findMark(spot)); return; }
@@ -170,6 +173,7 @@
         if ((keyEvent.key.length === 1 && !keyEvent.ctrlKey && !keyEvent.metaKey) || ['Backspace', 'Delete'].includes(keyEvent.key)) unlock();
         if (keyEvent.key === 'Escape') {
           keyEvent.stopPropagation();
+          if (state === 'sent') thoi(dong);
           if (state !== 'sent' || loi.rut()) { restore(); td.focus(); return; }
           input.value = sent; chot = null; input.readOnly = true;   // Esc bỏ ngày gõ thêm; lệnh đã đi thì không rút được
           td.querySelector('.cell-error').textContent = live.sent; return;
@@ -438,6 +442,7 @@
         (cell.closest('.pay-row')?.querySelector('.pay-note') ?? cell.closest('td')).append(item.note);
         return true;
       });
+      veNgayCho();   // sổ vẽ lại thay cả bảng: ngày còn đợi gửi phải hiện lại ở ô và dòng tổng
     }
     root.addEventListener('keydown', event => {
       if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
