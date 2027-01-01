@@ -58,7 +58,7 @@ Thân lệnh thêm trường tùy chọn `saw`. Áp cho mọi lệnh ghi một �
 9. `saw.counted` chỉ có ở đơn giá và phụ phí của dòng sổ gốc. Ngày và nội địa không có: chúng không làm Thành tiền đổi.
 10. Lệnh nhiều dòng (`fees/add` nhiều dòng, `fees/void-many`) không nhận `saw`, giữ so cả sổ.
 11. `trips/fees/replace` mà **đổi loại** của khoản thì không nhận `saw` (`INVALID_COMMAND`), giữ so cả sổ. `saw` chỉ mang số của khoản cũ, không nói gì về loại mới: đồng nghiệp vừa ghi đúng loại đó thì một phí bị tính hai lần mà không ai hỏi.
-12. **`version` trong trả lời không còn nghĩa là "chỉ có lệnh của mình".** Bản gửi lên được phép cũ hơn, nên trang chỉ nhận `version` trả về làm bản của mình khi nó đúng bằng bản đã gửi cộng 1. Lớn hơn thì người khác đã đổi chỗ trang chưa vẽ: đọc lại sổ trước khi gửi bất kỳ lệnh nào không có `saw`. Bỏ bước này thì lệnh so cả sổ (xóa chuyến, sửa ô chữ) đi qua dù người dùng chưa thấy số mới.
+12. **`version` trong trả lời không còn nghĩa là "chỉ có lệnh của mình".** Bản gửi lên được phép cũ hơn, nên trang chỉ nhận `version` trả về làm bản của mình khi nó đúng bằng bản đã gửi cộng 1. Lớn hơn thì người khác đã đổi chỗ trang chưa vẽ: đọc lại sổ, vẽ số mới, và lệnh không có `saw` **soạn trước lượt vẽ đó** (xóa chuyến, sửa ô chữ) trả lại cho người dùng bấm lại, không tự gửi. Chỉ đọc lại rồi gửi tiếp là chưa đủ: chương trình đã thấy số mới, người bấm thì chưa. Review độc lập 1/1/2027 làm lại được trên cơ sở dữ liệu: số 2.500 đồng nghiệp vừa lưu thành 2.100, và một lệnh xóa cũng đi qua. Lệnh có `saw` đi tiếp bình thường.
 
 Thứ tự lên web: SQL trước (tham số mới có mặc định, API cũ gọi được), rồi API, rồi trang. Lùi thì ngược lại.
 
