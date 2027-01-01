@@ -756,7 +756,7 @@ async function withPage(fn, setup = () => {}) {
     else await pinDate(page.context());
     if (NHAP_LOI !== undefined) await fromSources(page);
     await world.beforeOpen?.(page);   // cho test chặn phản hồi trước khi trang mở (dữ liệu về muộn)
-    await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}${NHAP_LOI === '1' ? '&nhap-loi=1' : ''}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}`);
     await page.waitForSelector('.book-head');
     await customersLoaded(page);
     if (!world.holdsReads) await settled(page, 30_000);   // ca tự giữ một lượt đọc phụ thì đặt world.holdsReads và tự chờ
@@ -831,4 +831,4 @@ async function settled(page, timeout = 5000) {
 const readQuestion = async page => { await page.locator('.move-ask').waitFor(); await page.waitForTimeout(500); };
 
 // nhapLoi: đang chạy qua đường nhập mới, cho những kỳ vọng được phép khác (lệnh mang saw, ô đụng độ dừng riêng, dòng đổi chỗ).
-module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving, nhapLoi: NHAP_LOI === '1' };
+module.exports = { clock, now, todayMonth, withPage, reload, tripCell, legacyCell, posts, viewMonth, focused, settled, readQuestion, leaving, nhapLoi: true };

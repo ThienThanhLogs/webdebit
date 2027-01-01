@@ -809,7 +809,7 @@ test('đứng ở một ô phụ phí bấm Delete: hỏi rồi xóa đúng kho�
   await page.keyboard.press('Delete');
   await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 1 khoản' }).click();
   await settled(page);
-  assert.deepEqual(voids(world), [[[702], 1]]);
+  assert.deepEqual(voids(world), [[702, 1]]);
   assert.deepEqual([await dash(other(page, 'trip:11')), await dash(other(page, 'trip:12'))], [1, 0]);
 }, world => { twoOther(world); world.feeColumns = [1]; }));
 

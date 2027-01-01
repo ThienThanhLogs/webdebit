@@ -94,7 +94,7 @@ async function play(seed) {
   function press(index) {
     const screen = api.snapshot();   // null: sổ không đọc lại được, trang không cho gõ
     if (!screen) return;
-    const trip = screen.trips[upTo(3)], id = trip.id, amount = String(1000000 + index * 1000), kind = ['price', 'price', 'price', 'fee', 'fee', 'fee', 'feeAdd', 'feeAdd', 'adjust', 'paste'][upTo(10)];
+    const trip = screen.trips[upTo(3)], id = trip.id, amount = String(1000000 + index * 1000), kind = ['price', 'price', 'price', 'fee', 'fee', 'fee', 'feeAdd', 'feeAdd', 'adjust', 'price'][upTo(10)];
     steps.push(`${kind} ${id} ${amount}`);
     const patch = change => data => ({ ...data, trips: data.trips.map(row => { if (row.id !== id) return row; const next = copy(row); change(next); return next; }) });
     const type = (action, seen, fields, change) => {
@@ -106,11 +106,6 @@ async function play(seed) {
       fee: () => type('feeSet', lineOf(trip, 1), { target: { trip_id: id }, fee_type_id: 1 }, row => setLine(row, null, amount)),
       feeAdd: () => api.submit('feeAdd', { targets: [{ trip_id: id }], fee_type_id: 3, amount_vnd: amount, note: null }),
       adjust: () => api.submit('monthAdjust', { debt_month: '2026-09-01', amount_vnd: amount, note: 'thử' }),
-      paste: () => api.submitSeries('price', () => api.snapshot().trips.slice(0, 2).map((row, order) => {
-        const own = String(Number(amount) + order + 1);
-        book.typing(`${row.id} price`, own, row.unit_price_vnd);
-        return { trip_id: row.id, unit_price_vnd: own, other_fee_vnd: row.other_fee_vnd };
-      })),
     }[kind];
     const refused = error => { steps.push(`  không gửi: ${error.message}`); };
     try { send()?.catch(refused); } catch (error) { refused(error); }
@@ -133,7 +128,7 @@ async function play(seed) {
   return faults.length ? `hạt ${seed}: ${faults.join('; ')}\n    ${steps.join('\n    ')}` : null;
 }
 
-// Ngoài dãy chạy đều, ba hạt đã từng tìm ra lỗi: 522 giá dán kèm khoản phí chưa lưu, 1608 giá cũ che số người khác vừa ghi, 5848 giá xóa mất khoản phí.
+// Ngoài dãy chạy đều còn hạt 5848, từng tìm ra lỗi giá xóa mất khoản phí.
 test('2.500 lượt thao tác ngẫu nhiên: không ghi đè số chưa thấy, không đổi phụ phí ngoài ý, không ghi hai lần, câu lưu hay chưa lưu đúng với sổ', async () => {
   const bad = [];
   for (const seed of [...Array.from({ length: 2500 }, (none, index) => index + 1), 5848]) { const fault = await play(seed); if (fault) bad.push(fault); }

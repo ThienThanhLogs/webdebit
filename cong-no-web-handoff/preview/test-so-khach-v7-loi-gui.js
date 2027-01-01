@@ -403,8 +403,6 @@ both('5. dòng sổ gốc, giá rồi phí cùng dòng: lệnh sau mang Thành t
 ['không đọc lại trước lệnh kế', () => broken('gui', "kind === 'legacy' && col", "kind === 'none' && col")]);
 
 const OTHERS = {
-  'dán giá': { urls: ['/api/v7/trips/price', '/api/v7/trips/price'], cells: ['trip:13|price', 'trip:14|price'],
-    run: p => p.api.submitSeries('price', [13, 14].map(trip_id => ({ trip_id, unit_price_vnd: '3000000', other_fee_vnd: null }))) },
   'xóa dòng': { urls: ['/api/v7/rows/delete'], cells: ['rows'],
     run: p => p.api.quick('rowsDelete', { rows: [{ kind: 'trip', id: 14 }] }, { patch: data => model.patchLedger(data, 'rowsDelete', { rows: [{ kind: 'trip', id: 14 }] }) }) },
   'phiếu thu': { urls: ['/api/v7/receipts'], cells: ['receipt'],
@@ -442,9 +440,9 @@ async function cellsAfter(libs) {
     assert.deepEqual(server.writes.map(write => write.cell), [...other.cells, 'trip:11|price'], name);
   }
 }
-both('6a. dán giá, xóa dòng, phiếu thu bấm lúc lệnh ô đang đi: đợi, không hai lệnh một lúc, không mất gì', libs => cellsFirst(libs),
+both('6a. xóa dòng, phiếu thu bấm lúc lệnh ô đang đi: đợi, không hai lệnh một lúc, không mất gì', libs => cellsFirst(libs),
   ['cửa chờ không biết lượt ô', () => broken('api', 'while (queueRun || lane) await (queueRun ?? lane.done);', 'while (queueRun) await queueRun;')]);
-both('6b. ô gõ lúc dán giá, xóa dòng, phiếu thu đang đi: lệnh ô đợi', libs => cellsAfter(libs),
+both('6b. ô gõ lúc xóa dòng, phiếu thu đang đi: lệnh ô đợi', libs => cellsAfter(libs),
   ['lượt ô không đợi kênh trống', () => broken('api', 'while (!pending?.cell && taken())', 'while (false)')]);
 both('6c. lượt ô xong thì ô đường cũ đang xếp hàng được gửi', libs => cellsFirst(libs, ['xóa dòng']),
   ['lượt ô không thả hàng đợi', () => broken('api', 'lane = null; done(); onSaving(); release();', 'lane = null; done(); onSaving();')]);
@@ -493,7 +491,7 @@ both('8. lệnh giá không bao giờ mang other_fee_vnd; xóa trắng cột ph�
 ['lệnh giá mang phụ phí', () => broken('gui', 'unit_price_vnd: y.value });', 'unit_price_vnd: y.value, other_fee_vnd: null });')],
 ['xóa trắng gửi số 0', () => broken('gui', 'Number(y.cell.col.slice(4)), amount_vnd: y.value });', "Number(y.cell.col.slice(4)), amount_vnd: y.value ?? '0' });")]);
 
-both('9. còn số chưa tới máy chủ thì rời trang được hỏi: đang đi, đợi sau chuỗi giá, đang dừng vì khóa tháng', async libs => {
+both('9. còn số chưa tới máy chủ thì rời trang được hỏi: đang đi, đợi sau phiếu thu, đang dừng vì khóa tháng', async libs => {
   const server = fakeServer(), p = await open(server, libs);
   const unsaved = () => p.api.hasPending() || p.api.saving();   // đúng câu hỏi của so-khach-v7-ui.js lúc beforeunload
   server.hold();
@@ -504,7 +502,7 @@ both('9. còn số chưa tới máy chủ thì rời trang được hỏi: đang
   await rest();
   assert.deepEqual([unsaved(), p.gui.chuaGui], [false, false]);
   server.hold();
-  OTHERS['dán giá'].run(p);
+  OTHERS['phiếu thu'].run(p);
   await rest();
   p.type('trip:12', 'price', '1600000');
   await rest();
@@ -588,6 +586,28 @@ both('12a. sổ nhảy quá một bước: lệnh không có số đã thấy đ
 ['kênh không giữ lệnh cũ lại', () => broken('api', 'if (from === null) strayed(version);', '')],
 ['cửa chờ bỏ qua lượt chưa vẽ', () => broken('api', '&& !early', '')],
 ['ô đường cũ bấm trước lượt vẽ vẫn đi', () => broken('api', 'if (unpainted || unseen.size', 'if (unseen.size')]);
+
+both('12a2. xóa một khoản lúc sổ đã đọc mà màn chưa vẽ: không gửi, nêu lệnh; vẽ rồi bấm lại mới xóa', async libs => {
+  const server = fakeServer(), lineId = server.line(server.trip(11), 4, '500'), a = await open(server, libs), b = await open(server, libs, 'b');
+  b.type('trip:14', 'price', '2500000');
+  b.type('trip:12', 'fee:domestic', '300000');
+  await rest();
+  a.draws(false);
+  server.hold();
+  a.type('trip:11', 'price', '1500000');
+  await rest();
+  server.free();
+  await rest();
+  assert.equal(a.api.nhapLoi.xoaNut('trip:11', lineId), '');
+  await rest();
+  assert.deepEqual([a.sent().length, server.trip(11).fee_lines.length], [1, 1]);
+  assert.match(a.notices.join(' '), /Chưa lưu lệnh xóa /);
+  a.draws(true);
+  assert.equal(a.api.nhapLoi.xoaNut('trip:11', lineId), '');
+  await rest();
+  assert.deepEqual(server.trip(11).fee_lines, []);
+},
+['xóa khoản không xét sổ chưa vẽ', () => broken('api', 'if (!con() || unpainted || unseen.size)', 'if (!con())')]);
 
 both('12c. sổ nhảy mà đọc lại không được: màn vẽ lại bản cũ không tính là đã thấy; đọc được và vẽ rồi lệnh mới đi', async libs => {
   const { server, a } = await colleagueFirst(libs), carrier = () => a.api.quick('tripInfo', { trip_id: 13, field: 'carrier', value: 'A' }, { label: 'ô hãng tàu' });
@@ -946,6 +966,8 @@ both('19. doiLoai: chỉ khi loại đổi, thân lệnh mang loại mới, số
 both('20. xoaNhieu: từ hai khoản, một lệnh mang mọi mã khoản', async ({ gui }) => {
   assert.throws(() => gui.xoaNhieu([line]), /từ hai khoản/);
   assert.deepEqual(await thanGui(gui.xoaNhieu([line, { id: '102' }])), ['/api/v7/trips/fees/void-many', { ...head, fee_line_ids: [101, 102] }]);
+  const many = Array.from({ length: 501 }, (_, n) => ({ id: 1000 + n }));
+  assert.deepEqual([gui.xoaNhieu(many)[1].fee_line_ids.length, gui.xoaNhieu(many, 500)[1].fee_line_ids], [500, [1500]]);
 },
 ['một khoản vẫn đi cửa xóa nhiều', () => broken('gui', 'lines.length > 1', 'true')]);
 

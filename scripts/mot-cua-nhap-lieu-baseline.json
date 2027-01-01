@@ -1,6 +1,5 @@
 {
   "so-khach-v7-cau-hoi-mo.js": {
-    "ghi": 2,
     "con-tro": 1
   },
   "so-khach-v7-cot-phi-ui.js": {
@@ -10,15 +9,14 @@
     "con-tro": 17
   },
   "so-khach-v7-edit-ui.js": {
-    "ghi": 9,
-    "con-tro": 23
+    "con-tro": 19
   },
   "so-khach-v7-entry-ui.js": {
     "con-tro": 14
   },
   "so-khach-v7-fee-ui.js": {
-    "ghi": 5,
-    "con-tro": 18
+    "ghi": 1,
+    "con-tro": 13
   },
   "so-khach-v7-ghi-chu-khach-ui.js": {
     "con-tro": 6
@@ -35,9 +33,6 @@
   },
   "so-khach-v7-history-ui.js": {
     "con-tro": 2
-  },
-  "so-khach-v7-hoan-tac-ui.js": {
-    "ghi": 2
   },
   "so-khach-v7-hoi-gia.js": {
     "con-tro": 4
