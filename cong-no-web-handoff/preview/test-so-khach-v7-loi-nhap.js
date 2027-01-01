@@ -583,6 +583,30 @@ test("rời sang thứ không phải ô của lõi: số đang gõ tính như đ
   assert.deepEqual([loi.s.active, guiDuoc(loi), loi.s.loose], [null, [["trip:1", "price", "500"]], "7"]);
 });
 
+test("Tab sang ô phụ phí cùng hàng không phải cú bấm chọn ô: trả lời giá chờ xong về đúng ô phí vừa Tab tới", () => {
+  for (const dongY of [true, false]) {
+    const loi = trang({ hoi: (y) => (y.value === "800000" ? "PRICE_ODD" : null) });
+    loi.on.click(O("trip:1"));
+    loi.on.input("800000");
+    loi.on.click(O("trip:1", "fee:1"), "on");
+    loi.on.input("300000");
+    loi.on.click(O("trip:1", "fee:2"), "on");
+    loi.on.click(O("trip:1"));
+    loi.on.answer(dongY);
+    assert.deepEqual(loi.s.active, O("trip:1", "fee:2"));
+  }
+});
+
+test("Tab sang hàng khác mà giữa hai hàng vừa chen thêm chuyến: dừng, số gõ tiếp vào khay", () => {
+  const loi = trang();
+  loi.on.click(O("trip:1"));
+  const moi = ["trip:1", "trip:9", "trip:2", "trip:3", "trip:4"];
+  loi.on.snapshot(6, new Map(), moi, { thang: thangCua(moi) });
+  loi.on.click(O("trip:2"), "on");
+  loi.on.digit("7");
+  assert.deepEqual([loi.s.active, loi.s.loose, loi.pump()], [null, "7", null]);
+});
+
 test("gõ lại đúng số ô đang có thì không gửi gì; sổ đã đổi dưới tay thì vẫn gửi để máy chủ so", () => {
   const loi = trang({ cells: [["trip:1|price", "500"]] });
   loi.on.click(O("trip:1"));

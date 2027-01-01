@@ -541,6 +541,16 @@ function apply(world, url, body) {
 }
 
 const WRITE_DELAY = Number(process.env.WEBDEBIT_TEST_WRITE_DELAY_MS) || 0;
+// NHAP-LIEU-01 chặng 3: WEBDEBIT_NHAP_LOI=1 chạy các bộ test này qua đường nhập mới (?nhap-loi=1), 0 là đường cũ. Đặt biến thì gói JS được
+// dựng tại chỗ từ file nguồn (không đọc gói sinh sẵn) và trang có bộ gửi giả tới khi so-khach-v7-loi-gui.js vào gói.
+const NHAP_LOI = process.env.WEBDEBIT_NHAP_LOI;
+let packed = null;
+async function fromSources(page) {
+  packed ??= require('../../scripts/build-so-khach-pack.js').build();
+  await page.route('**/so-khach-v7-pack.js', route => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: packed.js }));
+  await page.route('**/so-khach-v7-pack.css', route => route.fulfill({ contentType: 'text/css; charset=utf-8', body: packed.css }));
+  await page.addInitScript(require('./so-khach-v7-loi-gui-gia-world.js'));
+}
 async function withPage(fn, setup = () => {}) {
   const world = makeWorld();
   setup(world);
@@ -699,8 +709,9 @@ async function withPage(fn, setup = () => {}) {
     const month = world.month === undefined ? '&month=2026-09' : world.month ? `&month=${world.month}` : '';
     if (world.clock) await page.clock.setFixedTime(world.clock);   // ca cần đúng một ngày khác thì dừng đồng hồ trang ở đó
     else await pinDate(page.context());
+    if (NHAP_LOI !== undefined) await fromSources(page);
     await world.beforeOpen?.(page);   // cho test chặn phản hồi trước khi trang mở (dữ liệu về muộn)
-    await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/so-khach-v7-live.html?customer=1${month}${world.query ?? ''}${NHAP_LOI === '1' ? '&nhap-loi=1' : ''}`);
     await page.waitForSelector('.book-head');
     await customersLoaded(page);
     if (!world.holdsReads) await settled(page, 30_000);   // ca tự giữ một lượt đọc phụ thì đặt world.holdsReads và tự chờ

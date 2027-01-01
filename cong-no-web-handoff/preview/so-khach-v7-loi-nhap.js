@@ -143,7 +143,7 @@ const SoKhachV7LoiNhap = (() => {
 
     // ---- con trỏ ----
     const dung = () => { s.active = null; s.ve = null; s.cho ??= []; roi(); };
-    const chonO = o => { s.active = o; s.tuMay = false; s.moc = [...s.order]; den(o, 'back'); };
+    const chonO = (o, how = 'back', typed = false) => { s.active = o; s.tuMay = false; s.moc = [...s.order]; den(o, how, typed); };
     // Từ hàng a tới hàng b còn đúng như giấy lúc người dùng chọn ô không.
     const dungGiay = (a, b) => { const giay = doan(s.moc, a, b); return giay !== null && giay === doan(s.order, a, b); };
     // Ô kế, null khi không còn chắc. Luật con trỏ chọn hàng (bỏ hàng ẩn, hàng giấy có thể không có), mốc giấy xét sau cùng.
@@ -335,13 +335,16 @@ const SoKhachV7LoiNhap = (() => {
       },
       // Tiêu điểm tới một thứ không phải ô của lõi (ô chữ, nút, hộp): số đang gõ tính như đã Enter, chỗ đang gõ dở vẫn nhớ.
       leave() { on.click(null); },
-      // o null: bấm ra ngoài bảng, không phải chọn ô.
-      click(o) {
+      // o null: bấm ra ngoài bảng, không phải chọn ô. how: 'back' là chuột; Tab là 'on', Shift+Tab là 'up' (cùng cách gọi của luật con trỏ).
+      click(o, how = 'back') {
+        const tab = how !== 'back', truoc = s.active;
         catKhay();
         const theo = s.draft?.khay ? traKhay() : s.cho?.[0];
         const tu = s.draft ? s.draft.addr : null, vuaGo = Boolean(s.draft?.text.trim());
         if (!chot(true)) { s.mo.set(khoa(s.draft.addr), s.draft); s.draft = null; }   // ô gõ sai còn mở, người dùng sang chỗ khác
-        else if (vuaGo) { const sau = duoi(tu, 'enter', true); if (sau) den(sau, 'on', true); }   // với luật con trỏ: như đã Enter rồi mới đi
+        else if (vuaGo && !tab) { const sau = duoi(tu, 'enter', true); if (sau) den(sau, 'on', true); }   // với luật con trỏ: như đã Enter rồi mới đi
+        // Tab sang hàng khác cũng là đi theo giấy: giữa hai hàng đã xáo từ lúc chọn ô thì dừng.
+        if (tab && o && truoc && truoc.row !== o.row && truoc.row !== DUNG && o.row !== DUNG && !dungGiay(truoc.row, o.row)) { s.dialog = false; dung(); return; }
         s.dialog = false;
         if (!o) { s.active = null; s.ve = null; roi(); return; }
         // Xét sau khi số vừa gõ đã rời ô: chính nó có thể vừa thành số chờ. Còn số đang theo tay bấm (từ khay hay lượt dừng) thì bấm là chọn ô cho nó.
@@ -355,7 +358,7 @@ const SoKhachV7LoiNhap = (() => {
         }
         s.cho = null;
         s.ve = null;
-        chonO(o);
+        chonO(o, how, tab && vuaGo);
         const con = s.mo.get(khoa(o));
         if (con) { s.mo.delete(khoa(o)); s.draft = con; return; }
         if (theo && nhanSo(o)) dat(theo);
