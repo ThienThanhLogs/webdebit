@@ -67,7 +67,16 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     drawing = true;
     if (keep) { const next = document.createElement('div'); next.innerHTML = html; syncInside(boxEl, next); } else boxEl.innerHTML = html;
     drawing = false;
+    nameHeld();
     return typed.filter(node => !node.isConnected && !boxEl.querySelector(`[data-line="${now(node.dataset.line)}"]`)).map(node => node.value);
+  }
+  // Lần sửa tiếp của một khoản đợi ngay trong khung (chưa thành lệnh), nên đầu sổ không tự nêu được. Khung của nó đóng lúc khoản trước chưa rõ
+  // thì nêu ở đây, một lần cho mỗi lần đóng.
+  function nameHeld() {
+    const held = behind() ? theo.filter(job => !job.id && job.line) : [];
+    const news = held.filter(job => !job.named && !hooks.isOpen(job));
+    for (const job of held) job.named = !hooks.isOpen(job);
+    if (news.length) ctx.showNotice(`Chưa lưu ${news.map(job => job.what + job.whose).join(', ')}: còn đợi khoản chưa rõ, bấm Thử lại.`);
   }
   // Ghi chú lưu khi rời ô hay Enter, không nghe `change`: trình duyệt bắn nó cả lúc ô bị gỡ (ghi nửa câu). Sang cửa sổ khác thì người dùng chưa rời ô.
   const onLeaveNote = save => boxEl.addEventListener('focusout', event => {
@@ -326,7 +335,11 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
 
   // ---- Dấu của việc, câu báo ----
   const retryButton = '<button type="button" class="fee-retry" title="Bấm lại không bị ghi hai lần">Thử lại</button>';
-  const mark = job => (job.unsure ? retryButton : `<span class="fee-wait">${job.dung ? 'chưa lưu' : 'đang lưu'}</span>`);
+  // Khoản đứng sau một khoản chưa rõ thì "chưa lưu". Dòng của khoản có sẵn chỉ có một dấu, nên dấu đó nói cả lần sửa đang đợi phía sau.
+  const behind = () => Boolean(jobs[0]?.unsure) || theo.some(job => job.unsure);
+  const waits = text => `<span class="fee-wait">${text}</span>`;
+  const mark = job => (job.unsure ? retryButton + (job.line && onLine(job.line).length > 1 ? waits('chưa lưu') : '')
+    : waits(job.dung || behind() ? 'chưa lưu' : 'đang lưu'));
   const unsureTag = job => (job?.unsure ? '<span class="fee-tag cn-tag is-warning">chưa rõ đã lưu</span>' : '');
   // Khoản mới đã Enter, chưa vào sổ: chỉ xem. Khung nhiều chuyến không có bảng khoản nên khoản đã lưu xong cũng ở lại đó, bỏ dấu.
   const sentRow = (job, saved = false) => `<tr${saved ? '' : ' class="fee-sent"'}><td class="fee-text">${escape(job.name || ctx.feeTypeName(job.typeId))}</td><td class="num">${ctx.model.formatVnd(job.amount)}</td>
@@ -375,7 +388,9 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     refused: where => refused.filter(job => job.where === where),
     dismiss: at => { const [gone] = refused.splice(at, 1); if (gone?.id) api.nhapLoi?.bo(gone.id); },
     busy: () => jobs.length > 0 || theo.length > 0,
-    unsure: () => Boolean(jobs[0]?.unsure) || theo.some(job => job.unsure),   // việc của lõi chưa rõ cũng chặn việc mới
+    // Chặn việc mới: chỉ lệnh sổ đi thẳng còn chưa rõ. Khoản chưa rõ của lõi không chặn, khoản sau xếp hàng sau nó. Lệnh đi thẳng gõ lúc đó
+    // (nhiều chuyến, đổi loại) vẫn bị ready() trả lại kèm số.
+    unsure: () => Boolean(jobs[0]?.unsure),
   };
 };
 

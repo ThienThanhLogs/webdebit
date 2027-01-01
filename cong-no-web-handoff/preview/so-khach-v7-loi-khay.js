@@ -12,7 +12,7 @@ const SoKhachV7LoiKhay = (() => {
     // tự theo nó sang tháng kia lúc nào không hẹn: số vẫn phải nêu ở đó.
     const roiThang = (cu, moi, month) => cu === month && Boolean(moi) && moi.slice(0, 7) !== month;
     const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && roiThang(c.saw.month, c.value, month))
-      || [...s.daDoi.values()].some(d => roiThang(d.truoc.slice(0, 7), d.sau, month));
+      || [...s.daDoi.values()].some(d => d.roi.some(cu => roiThang(cu, d.sau, month)));
     const danhDau = giay => (chuyenDi(giay.month) ? { ...giay, roi: true } : giay);
     const noiGo = () => {
       const o = s.active;

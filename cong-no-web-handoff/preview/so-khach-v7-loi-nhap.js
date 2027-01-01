@@ -24,7 +24,7 @@ const SoKhachV7LoiNhap = (() => {
     // moc: thứ tự chuyến lúc người dùng tự chọn ô; mocCho: mốc của chỗ đang gõ dở khi con trỏ chỉ đang bấm xem ô khác. tuMay, tu: con trỏ do máy đưa tới (từ hàng
     // nào), chưa gõ gì ở đó. cho: đang dừng, các số ở khay từ lúc dừng tới giờ. ve: đang quay lại một số chờ, đây là chỗ đang chép dở. chan: phạm vi máy chủ đã bảo dừng ('tat' hay một tháng) → mã.
     // hang, loc: các hàng trên màn và có đang lọc Cần xử lý. tro: trạng thái của luật con trỏ. mo: ô chữ sai đã rời đi, còn mở.
-    // daDoi: dòng → lần đổi ngày đã lưu { truoc, sau, thang }, cho Hoàn tác.
+    // daDoi: dòng → ngày trang này lưu sau cùng { sau, thang, roi: các tháng nợ chuyến đã rời }, cho Hoàn tác và khay.
     const s = { order: [...order], active: null, draft: null, outbox: [], so: { version, cells: new Map(cells) }, notices: [], loose: '', saved: new Set(), results: new Map(), dialog: false,
       moc: [...order], mocCho: null, tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map(), daDoi: new Map() };
     let n = 0, soCau = 0;
@@ -469,12 +469,12 @@ const SoKhachV7LoiNhap = (() => {
         const nay = daThay({ row, col: `fee:${type}` }), { state: _s, vnd: _v, ...nen } = nay;
         xep({ row, col: 'other' }, 'add', saw ? { ...nen, ...saw } : nay, value, 'type', false, { loai: type, note });
       },
-      // Hoàn tác lần đổi ngày đã lưu: lệnh move mới về ngày cũ, số đã thấy là ngày và tháng lần đó để lại, nên đồng nghiệp đổi tiếp thì máy chủ chặn.
-      // Không hỏi lại. false: không có gì để hoàn tác, hay ô còn lệnh chưa xong.
-      undo(addr) {
+      // Hoàn tác ở một dòng mờ: lệnh move về iso, đúng ngày dòng đó in (chuyến có thể đã đổi thêm sau đó). Số đã thấy là ngày và tháng trang này lưu sau
+      // cùng, nên đồng nghiệp đổi tiếp thì máy chủ chặn. Không hỏi lại. false: không có gì để hoàn tác, không có ngày, đã ở ngày đó, hay ô còn lệnh chưa xong.
+      undo(addr, iso) {
         const d = s.daDoi.get(addr.row);
-        if (!d || addr.col !== 'date' || s.outbox.some(c => cungO(c, { addr, op: 'move' }))) return false;
-        xep(addr, 'move', { state: 'value', text: d.sau, month: d.thang ?? s.thang.get(addr.row) }, d.truoc, 'undo');
+        if (!d || addr.col !== 'date' || !iso || iso === d.sau || s.outbox.some(c => cungO(c, { addr, op: 'move' }))) return false;
+        xep(addr, 'move', { state: 'value', text: d.sau, month: d.thang ?? s.thang.get(addr.row) }, iso, 'undo');
         return true;
       },
       // r.cells: các ô đổi vì chính lệnh này (Thành tiền của dòng sổ gốc, tổng của loại phí vừa thêm).
@@ -497,8 +497,8 @@ const SoKhachV7LoiNhap = (() => {
           if (c.op !== 'add') goCau(c);
           if (c.source === 'paste') goKhoiCau(c.addr, c.value, c.told);   // số gõ sau lúc dán mà trùng thì vẫn nêu
           if (r.ok && c.op === 'move') {
-            if (c.source === 'undo') s.daDoi.delete(c.addr.row);
-            else if (giaTri(c.saw) !== null) s.daDoi.set(c.addr.row, { truoc: giaTri(c.saw), sau: c.value, thang: r.month ?? null });
+            const cu = s.daDoi.get(c.addr.row);   // Hoàn tác xong vẫn nhớ: dòng mờ của lần đổi khác còn nút
+            if (cu || giaTri(c.saw) !== null) s.daDoi.set(c.addr.row, { sau: c.value, thang: r.month ?? null, roi: [...cu?.roi ?? [], c.saw.month] });
           }
           const doi = new Map(r.cells ?? []);
           doiDaThay(c, doi);
