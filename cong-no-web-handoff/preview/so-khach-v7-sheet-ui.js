@@ -100,7 +100,8 @@
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         return;
       }
-      if (api.notReady()) { detailNotice(api.notReady()); return; }
+      // Cú bấm bị giữ lại thì nêu ô và chuyến: sổ vẽ lại là khung đóng, chỉ còn câu ở góc.
+      if (api.notReady()) { detailNotice(`Chưa xử lý ô ${sheetFieldLabel(field).toLowerCase()} của chuyến ${seen.container}. ${api.notReady()}`); return; }
       action.disabled = true;
       try {
         await CongNoNet.postJson('/api/v7/sheet/resolve', { customer_id: customerId, expected_version: ctx.snapshot.version,

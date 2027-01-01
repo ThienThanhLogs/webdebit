@@ -799,6 +799,29 @@ test('ô chữ còn đang ghi lúc bấm Ghi bảng dán: số gõ sau vẫn kh�
   phai: ['50000000', '41070000', '50000000'],
 }));
 
+// Gõ số khoản mới, xóa khoản cùng loại của chính mình, rồi mới Enter: số đã thấy chụp lúc gõ còn khoản vừa xóa, nhưng đó không phải việc người khác.
+for (const xong of [true, false]) {
+  test(`khung Khác: gõ số, xóa khoản cùng loại của mình ${xong ? 'và đợi xóa xong' : 'khi lệnh xóa còn đang đi'} rồi Enter: khoản mới được ghi`, async () => withPage(async ({ page, world }) => {
+    const voided = await gate(page, `/api/v7/trips/fees/${nhapLoi ? 'void' : 'void-many'}`);   // hai đường xóa một khoản bằng hai lệnh
+    if (xong) voided.open();
+    await page.locator('td.fee-other[data-fee-target="trip:11"]').click();
+    await page.locator('.fee-drawer .fee-add-type').selectOption('2');
+    const amount = page.locator('.fee-drawer .fee-add-amount');
+    await amount.click();
+    await page.keyboard.type('30000');
+    await page.locator('.fee-drawer .fee-del[data-line="901"]').click();
+    await voided.arrived;
+    if (xong) await settled(page);
+    await amount.click();
+    await page.keyboard.press('Enter');
+    voided.open();
+    await settled(page);
+    assert.deepEqual(tripOf(world, 11).fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), [[3, '400000'], [2, '30000']]);
+    assert.doesNotMatch(await said(page), /Chưa lưu/);
+    // Mã khoản riêng: máy chủ giả tìm khoản theo mã ở dòng sổ gốc trước, trùng mã thì so nhầm dòng.
+  }, world => { world.trips[0].fee_lines.forEach(line => { line.id += 400; }); }));
+}
+
 test('v447: bấm Chuyển ngày lúc còn lệnh chưa rõ kết quả: Thử lại xong màn vẫn nêu ngày chưa lưu; đổi lại thì chuyển đúng một lần',async () => withPage(async ({ page, world }) => {
   await loseReply(page);
   await moveToAugust(page);

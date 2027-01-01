@@ -775,8 +775,7 @@ both('23. sửa số, sửa ghi chú, xóa một khoản ở khung: số đang n
 },
 ['sửa khoản đi như bấm vào ô rồi gõ', () => broken('gui', 'suaKhoan: (row, lineId, value, note) => giao(on => on.line(oKhoan(row, lineId), value, { note })),',
   'suaKhoan: (row, lineId, value, note) => giao(on => { on.click(oKhoan(row, lineId)); on.input(value, { note }); on.enter(); on.leave(); }),')],
-['xóa khoản đi như bấm vào ô rồi gõ', () => broken('gui', 'xoaKhoan: (row, lineId) => giao(on => on.line(oKhoan(row, lineId), null)),',
-  "xoaKhoan: (row, lineId) => giao(on => { on.click(oKhoan(row, lineId)); on.input(''); on.enter(); on.leave(); }),")]);
+['xóa khoản đi như bấm vào ô rồi gõ', () => broken('gui', 'on.line(oKhoan(row, lineId), null);', "on.click(oKhoan(row, lineId)); on.input(''); on.enter(); on.leave();")]);
 
 // ---- Lệnh không mang số đã thấy xếp sau một lượt nhiều ô: lượt đó chỉ thay được việc xem sổ khi mọi lượt ghi giữa chừng là của chính mình. ----
 const xoaDong = a => a.api.quick('rowsDelete', { rows: [{ kind: 'trip', id: 13 }] },
@@ -927,12 +926,15 @@ const head = { customer_id: 7, expected_version: 1, idempotency_key: 'k1' };
 const line = { id: 101, fee_type_id: 4 };
 
 both('18. chu: chỉ nhận ô chữ, thân lệnh của chuyến và của dòng sổ gốc', async ({ gui }) => {
-  for (const field of ['unit_price_vnd', 'event_date', 'domestic_vnd', 'other_fee_vnd']) assert.throws(() => gui.chu({ kind: 'trip', id: '11' }, field, '1'), /không phải ô chữ/);
+  for (const field of ['unit_price_vnd', 'event_date', 'domestic_vnd', 'other_fee_vnd', 'unit_price', 'UNIT_PRICE_VND', 'booking', '']) {
+    assert.throws(() => gui.chu({ kind: 'trip', id: '11' }, field, '1'), /không phải ô chữ/, field);
+  }
+  for (const field of ['container', 'carrier', 'shipper', 'origin', 'destination']) assert.equal(gui.chu({ kind: 'trip', id: '11' }, field, 'x')[0], 'tripInfo');
   assert.deepEqual(await thanGui(gui.chu({ kind: 'trip', id: '11' }, 'carrier', 'Mới')), ['/api/v7/trips/info', { ...head, trip_id: 11, field: 'carrier', value: 'Mới' }]);
   assert.deepEqual(await thanGui(gui.chu({ kind: 'legacy', id: '5' }, 'shipper', '')), ['/api/v7/legacy/edit', { ...head, legacy_row_id: 5, field: 'shipper', value: '' }]);
 },
-['ô tiền lọt vào cửa chữ', () => broken('gui', " && !field.endsWith('_vnd')", '')],
-['ô ngày lọt vào cửa chữ', () => broken('gui', "field !== 'event_date' && ", '')]);
+['ô tiền lọt vào cửa chữ', () => broken('gui', "'origin', 'destination'];", "'origin', 'destination', 'unit_price_vnd'];")],
+['ô ngày lọt vào cửa chữ', () => broken('gui', "'origin', 'destination'];", "'origin', 'destination', 'event_date'];")]);
 
 both('19. doiLoai: chỉ khi loại đổi, thân lệnh mang loại mới, số và ghi chú', async ({ gui }) => {
   assert.throws(() => gui.doiLoai(line, '4', '1', ''), /loại không đổi/);
@@ -974,6 +976,37 @@ both('22. hai khoản gõ liền cùng đụng số người khác: "Ghi số c�
     [['5000', '30000', '70000'], [undefined, '5000', '35000'], []]);
 },
 ['khoản gõ trước cũng được báo là ghi được', () => broken('gui', "const ghi = core.s.notices.findLast(y => 'doc' in y && cung(y)) === x && !core.s.outbox.some(cung);", 'const ghi = true;')]);
+
+both('23. gõ số khoản mới, xóa khoản cùng loại của chính mình rồi mới Enter: khoản mới được ghi; đồng nghiệp vừa thêm cùng loại thì vẫn không ghi', async libs => {
+  for (const [cho, dongNghiep] of [[true, false], [false, false], [true, true]]) {
+    const server = fakeServer();
+    server.line(server.trip(11), 4, '70000', 'cũ');
+    const a = await open(server, libs, 'a', () => null), b = await open(server, libs, 'b'), door = a.api.nhapLoi;
+    const chup = door.chup('trip:11');   // gõ chữ số đầu: đang thấy 70.000
+    if (dongNghiep) { await b.api.read(); b.draws(true); b.add('trip:11', 4, '5000'); await rest(); }
+    door.xoaKhoan('trip:11', server.trip(11).fee_lines[0].id);
+    if (cho) await rest();   // false: Enter khi lệnh xóa còn đang đi
+    const id = door.them('trip:11', 4, '30000', { chup });
+    await rest();
+    await rest();
+    assert.deepEqual([a.sent().at(-1).body.saw.state, door.ketQua(id).ket, server.trip(11).fee_lines.map(line => line.amount_vnd)],
+      ['missing', dongNghiep ? 'conflict' : 'saved', dongNghiep ? (cho ? ['5000'] : ['70000', '5000']) : ['30000']], `${cho} ${dongNghiep}`);
+  }
+},
+['khoản mình vừa xóa vẫn nằm trong số đã thấy', () => broken('gui', '!sau.has(String(line.id))', 'true')]);
+
+both('24. lệnh xóa bị từ chối thì khoản còn trên màn: số gõ sau đó vẫn đối chiếu cả khoản ấy và được ghi', async libs => {
+  const server = fakeServer();
+  server.line(server.trip(11), 4, '70000', 'cũ');
+  const a = await open(server, libs, 'a', () => null), door = a.api.nhapLoi;
+  server.fail = ['Không xóa được lúc này.'];
+  door.xoaKhoan('trip:11', server.trip(11).fee_lines[0].id);
+  await rest();
+  const id = door.them('trip:11', 4, '30000', { chup: door.chup('trip:11') });
+  await rest();
+  assert.deepEqual([a.sent().at(-1).body.saw.vnd, door.ketQua(id).ket, server.trip(11).fee_lines.map(line => line.amount_vnd)], ['70000', 'saved', ['70000', '30000']]);
+},
+['lệnh xóa từ trước lúc chụp vẫn bị trừ', () => broken('gui', 'tuXoa.slice(chup?.moc)', 'tuXoa')]);
 
 test('thao tác, ô hay loại dòng lạ: ném lỗi, không đoán đường đi', () => {
   const intent = (col, op, kind = 'trip') => ({ id: 'a:1', op, value: '1', saw: {}, cell: { row: { kind, id: 1 }, col } });

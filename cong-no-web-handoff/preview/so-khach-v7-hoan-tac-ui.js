@@ -27,7 +27,10 @@
       const result = await coreResult(id);
       if (result.ket !== 'saved' && result.ket !== 'same') {
         api.nhapLoi.bo(id);
-        showNotice(`Chưa hoàn tác: ${result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.'}`);
+        // Nêu dòng và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …" (kiểm nhập liệu v384).
+        const cell = `ô ngày của ${ghost.kind === 'trip' ? 'chuyến' : 'dòng'} ${ghost.container || 'phí lẻ'} (${ghost.oldIso.split('-').reverse().join('/')})`;
+        const why = result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.';
+        showNotice(`Chưa lưu ${cell}: chưa hoàn tác được, ${why}`);
         undo.disabled = false;
         return;
       }

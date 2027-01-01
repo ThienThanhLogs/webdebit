@@ -72,7 +72,29 @@
       if (value === null || value === undefined) return '';
       return field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     }
-    function openInfoEdit(td) {
+    // Ngày gõ thêm lúc lệnh chuyển trước còn đang đi (đường nhập mới, secondMove 'hold'): lệnh trước được nhận thì ngày này mới đi, số đã thấy
+    // là ngày lệnh trước để lại. Không gửi được thì nêu ngày đó, không bỏ im. them: { text, chot: đã Enter hay rời ô, here: con trỏ còn ở ô };
+    // left: ngày lệnh trước để lại, null khi lệnh trước không đi được.
+    function goTiep(spot, { kind, id }, them, left) {
+      const row = `${kind}:${id}`;
+      let value = null;
+      try { value = model.parseCellEdit('event_date', them.text, todayIso()); } catch { /* chữ dở không thành ngày: không có ngày để nêu */ }
+      const drop = () => { if (value) api.nhapLoi.khongGhiNgay(row, value, true); };
+      const send = () => {
+        const now = findRow(kind, id), date = now && rowValues(kind, now).event_date, cell = findMark(spot);
+        if (value && date === value) return;
+        if (!left || date !== left) return drop();   // lệnh trước không đi được, hay đã có người đổi tiếp ngày này
+        if (them.here && cell) return openInfoEdit(cell, them);
+        // Con trỏ đã sang ô khác: không mở lại ô. Đã chốt và cùng tháng thì gửi luôn; phải hỏi chuyển tháng thì chỉ nêu.
+        if (!value || !them.chot || monthKey(value) !== monthKey(now.month)) return drop();
+        // Đang gõ ô khác thì sổ chưa vẽ lại, lõi còn nhớ tháng cũ của dòng: gửi lúc này là bị từ chối. Đợi lõi thấy dòng ở tháng mới.
+        if (api.nhapLoi.thang(row) !== String(now.month).slice(0, 7)) return setTimeout(send, 300);
+        if (api.nhapLoi.doiNgay(row, value) === null) return drop();
+        if (cell) savedInPlace(cell, dateText(value));
+      };
+      send();
+    }
+    function openInfoEdit(td, them = null) {
       const { kind, id, field } = td.dataset;
       if (td.querySelector('input') || !findRow(kind, id)) return;   // dòng người khác vừa xóa, màn chưa kịp vẽ
       const original = openCell(td), spot = markOf(td);
@@ -85,6 +107,7 @@
       input.focus(); input.select();
       // Giữ chính dòng hỏi, không tìm "dòng ngay dưới": khung khác Sheet hay câu hỏi CHỜ KIỂM mở sau thì chen vào giữa.
       let state = 'editing', askRow = null, sentKey = null, loi = null;   // loi: lệnh đổi ngày đang nằm ở lõi (đường nhập mới)
+      let sent = '', chot = null;   // chữ của lệnh đã đi; chữ gõ thêm đã Enter hay rời ô trong lúc chờ
       const closeAsk = () => { askRow?.remove(); askRow = null; };
       const restore = () => { state = 'done'; closeAsk(); td.innerHTML = original; };
       // Ngày mới thuộc tháng khác: chưa lưu, hỏi lại ngay dưới dòng (chặn gõ nhầm 10/09 thay 10/10). Hỏi, không chặn (PHIEU-ROI-O-01). Lưu bằng
@@ -106,6 +129,7 @@
       }
       // down: lưu bằng Enter thì xong tiêu điểm xuống ô cùng cột ở hàng dưới (SO-GON-04, L5); Tab/rời ô thì tiêu điểm đã đi.
       const save = async (confirmedMove = false, down = false) => {
+        if (state === 'sent' && loi) { chot = input.value; return; }
         if (state !== 'editing') return;
         if (input.value.trim() === start.trim() && !(waiting !== null && ctx.typedIn(input))) { restore(); if (down) goDown(td); return; }
         const box = td.querySelector('.cell-error');
@@ -152,14 +176,18 @@
         // Esc chỉ thôi được khi lệnh chưa đi ('saving': còn chờ ô trước lưu xong). Đi rồi ('sent') thì ô ở lại tới khi có kết quả của đúng lệnh
         // này, kể cả mất mạng rồi Thử lại: hiện ngày cũ trong khi chuyến sang tháng khác là giấu một lần chuyển tiền.
         const oldIso = rowValues(kind, before).event_date;
-        state = loi ? 'sent' : 'saving'; input.readOnly = true; sentKey = null;
+        state = loi ? 'sent' : 'saving'; input.readOnly = true; sentKey = null; sent = input.value;
         if (!loi) await submit(action, fields, { wanted: () => state === 'saving', onSend: key => { state = 'sent'; sentKey = key; } });
         if (state === 'done') return;
         const known = loi ? await loi : sentKey && (api.outcomeOf(sentKey) ?? await api.afterRetry(sentKey)), result = known?.status === 'error' ? known.result : null;
         if (state === 'done') return;   // Esc vừa rút được lệnh còn chờ
+        // Chụp trước khi ô đóng: gỡ ô là mất cả chữ gõ thêm lẫn con trỏ.
+        const them = loi && input.value.trim() !== sent.trim() ? { text: input.value, chot: chot === input.value, here: document.activeElement === input } : null;
         if (known?.status === 'stale' && !known.unread) tell(live.stale);   // unread: câu "Tải lại trang" đang đứng đó
-        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
+        const left = () => model.parseCellEdit('event_date', sent, todayIso());
+        if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (them) goTiep(spot, td.dataset, them, left()); else if (down) goDown(findMark(spot)); return; }
         if (result?.message) {
+          if (them?.chot) goTiep(spot, td.dataset, them, null);   // chữ vẫn nằm ở ô, nhưng người gõ đã coi như gửi
           state = 'editing'; input.readOnly = false; box.textContent = result.message;
           if (!td.isConnected) tell(result.message);
           else focusIfFree(input);   // đang gõ ở ô khác thì không giành tiêu điểm
@@ -184,12 +212,23 @@
           }
           if (redraw()) ctx.showRow(rowKey);   // đang gõ dở ô khác thì không nhảy tháng; dòng mờ ở tháng cũ có nút Xem
         }
-        if (down) goDown(findMark(spot));
+        if (them) goTiep(spot, td.dataset, them, known?.status === 'saved' ? left() : null);
+        else if (down) goDown(findMark(spot));
       };
+      // Ô khóa chờ kết quả thì sổ vẫn vẽ quanh nó. Đường nhập mới: gõ thật vào ô thì mở khóa để nhận ngày mới (secondMove 'hold').
+      const unlock = () => { if (loi && state === 'sent') input.readOnly = false; };
+      input.addEventListener('paste', unlock);
       input.addEventListener('keydown', keyEvent => {
-        if (keyEvent.key === 'Escape') { keyEvent.stopPropagation(); if (state === 'sent' && !loi?.rut()) td.querySelector('.cell-error').textContent = live.sent; else { restore(); td.focus(); } return; }
+        if ((keyEvent.key.length === 1 && !keyEvent.ctrlKey && !keyEvent.metaKey) || ['Backspace', 'Delete'].includes(keyEvent.key)) unlock();
+        if (keyEvent.key === 'Escape') {
+          keyEvent.stopPropagation();
+          if (state !== 'sent' || loi?.rut()) { restore(); td.focus(); return; }
+          if (loi) { input.value = sent; chot = null; input.readOnly = true; }   // Esc bỏ ngày gõ thêm; lệnh đã đi thì không rút được
+          td.querySelector('.cell-error').textContent = live.sent; return;
+        }
         if (keyEvent.key === 'Enter') { keyEvent.preventDefault(); keyEvent.stopPropagation(); save(false, true); }
       });
+      if (them) { input.value = them.text; if (them.chot) save(false, false); }
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do. Sang cửa sổ khác thì trang mất tiêu điểm chứ người
       // dùng chưa rời ô: chữ gõ dở ở lại (PHIEU-ROI-O-01).
       input.addEventListener('blur', () => { if (document.hasFocus()) save(); });
@@ -302,6 +341,7 @@
     // ---- GIA-O-01 (B): dán cả cột giá vào ô Đơn giá đang đứng (chép từ Sheet/Excel) ----
     // Chưa ghi gì: khung xem lại ngay dưới dòng (.price-panel nên sổ không tự vẽ lại khi đang xem). Ghi thì gửi lần lượt
     // (api.submitSeries), sổ đọc lại một lần ở cuối. Một cột: theo thứ tự dòng từ chuyến đang đứng; có cột container: ghép theo container.
+    const { html: pasteHtml, shownRows } = window.SoKhachV7PasteBox(ctx);   // chữ của khung: so-khach-v7-dan-khung.js
     let pastePlan = null, pasteFrom = null, pasteWriting = false;
     const closePaste = (back = true) => {
       if (pasteWriting) return;   // đang ghi: đóng khung sẽ tưởng là đã hủy, mà lệnh vẫn chạy tới hết
@@ -309,44 +349,6 @@
       pastePlan = null;
       if (back) (pasteFrom?.isConnected ? pasteFrom : findMark(pasteFrom && markOf(pasteFrom)))?.focus();
     };
-    const priceText = value => (value === null ? 'chưa có giá' : `${fmt(value)} đ`);
-    const feeText = value => (value === null ? 'trống' : `${fmt(String(value))} đ`);
-    // `fee`: null khi dán cột Đơn giá; { typeId, name } khi dán cột phụ phí riêng (PHU-PHI-01). Cùng khung, cùng luật bỏ qua.
-    function pasteHtml(plan, parsed, fee = null) {
-      const noun = fee ? `${fee.name}` : 'giá';
-      const errors = parsed.errors;
-      const writes = plan?.writes ?? [];
-      const skipped = (plan?.items ?? []).filter(item => item.status === 'skip');
-      const same = (plan?.items ?? []).filter(item => item.status === 'same').length;
-      const blank = (plan?.items ?? []).filter(item => item.status === 'empty').length;
-      const rest = [same ? `${same} chuyến ${fee ? 'số' : 'giá'} như đang có` : '', blank ? `${blank} dòng trống` : ''].filter(Boolean).join(', ');
-      const before = item => (fee ? feeText(item.oldVnd) : priceText(item.oldPriceVnd));
-      const after = item => (fee ? feeText(item.amountVnd) : priceText(item.priceVnd));
-      const doubtText = fee ? { small: 'dưới 10.000 đ: nghi sai đơn vị', large: 'trên 100 triệu đ: nghi thừa số 0' } : SoKhachV7GiaLa.REASONS;
-      const notes = item => [item.overwrite ? `ghi đè ${fee ? 'số' : 'giá'} đang có` : '', fee && !item.counted ? 'chuyến chưa có giá: chưa cộng vào nợ' : '',
-        item.doubt ? `${fee ? '' : 'giá '}${doubtText[item.doubt]}` : ''].filter(Boolean);
-      // "Dòng N" theo dòng đã dán để đối chiếu với nguồn chép.
-      const list = [...writes.map(item => `<li><div class="what">Dòng ${item.line} · ${escape(item.container)} · ${escape(dateText(item.date))} · ${escape(before(item))} → <strong>${escape(after(item))}</strong>`
-          + `${notes(item).length ? `<small>${notes(item).map(escape).join(' · ')}</small>` : ''}</div></li>`),
-        ...skipped.map(item => `<li class="paste-skip"><div class="what">Dòng ${item.line}${item.container ? ` · ${escape(item.container)}` : ''} · không ghi: ${escape(item.reason)}</div></li>`)].join('');
-      if (errors.length) {
-        return `<div class="price-panel err" role="alert" aria-label="Chưa dán được ${escape(noun)}"><p><strong>Chưa dán được: chưa ghi gì.</strong></p><ul>${errors.slice(0, 8).map(text => `<li><div class="what">${escape(text)}</div></li>`).join('')}</ul>`
-          + '<div class="price-actions"><button type="button" class="paste-cancel">Đóng</button></div></div>';
-      }
-      if (!writes.length) {
-        return `<div class="price-panel err" role="alert" aria-label="Không có ${escape(noun)} để ghi"><p><strong>Không có ${escape(noun)} nào để ghi.</strong>${rest ? ` ${escape(rest)}.` : ''}</p><ul class="paste-list">${list}</ul>`
-          + '<div class="price-actions"><button type="button" class="paste-cancel">Đóng</button></div></div>';
-      }
-      const how = parsed.mode === 'container' ? 'Ghép theo số container.' : 'Theo thứ tự dòng, từ chuyến đang đứng trở xuống.';
-      const overwrite = writes.filter(item => item.overwrite).length, doubt = writes.filter(item => item.doubt).length;
-      const flags = [overwrite ? `${overwrite} chuyến ghi đè ${fee ? 'số' : 'giá'} đang có` : '',
-        doubt ? `${doubt} ${fee ? 'số ngoài khoảng thường gặp, nghi sai đơn vị' : 'giá khác thường, nghi sai đơn vị hay số 0'}` : ''].filter(Boolean).join(', ');
-      const label = fee ? `Ghi ${writes.length} ô ${fee.name}` : `Ghi ${writes.length} giá`;
-      return `<div class="price-panel confirm" role="region" aria-label="Xem lại ${escape(noun)} dán"><p><strong>Ghi ${escape(noun)} cho ${writes.length} chuyến?</strong> ${how} Tổng còn nợ `
-        + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>${plan.vatExcluded ? ` ${model.VAT_PREVIEW_NOTE}` : ''}.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`
-        + `<ul class="paste-list">${list}</ul><div class="price-actions"><button type="button" class="paste-write primary">${escape(label)}</button>`
-        + '<button type="button" class="paste-cancel">Thôi</button></div></div>';
-    }
     // Dán vào ô Đơn giá hoặc ô cột phụ phí riêng đang sửa được (chuyến đã duyệt).
     root.addEventListener('paste', event => {
       const cell = event.target.closest?.('td.editable[data-field="unit_price_vnd"],td.fee.own.fee-edit[data-fee-type]');
@@ -505,11 +507,6 @@
       // Nhiều nút giống hệt: chỉ lấy theo thứ tự khi số nút cùng dạng không đổi, khác thì không đoán.
       return found.length > 1 && found.length === mark.count && mark.nth >= 0 ? found[mark.nth] : null;
     }
-    // Các hàng chuyến đang hiện của bảng: đang lọc Cần xử lý (so-khach-v7-kieu-bang-ui.js) thì bỏ hàng bị ẩn, trừ hàng đang đứng.
-    const shownRows = cell => {
-      const own = cell.closest('tr'), todo = cell.closest('.trip-card.is-todo');
-      return [...cell.closest('table.trip-list').querySelectorAll('tr[data-row]')].filter(row => !todo || row === own || row.matches('.todo-row'));
-    };
     // Enter ở ô đang sửa: xuống ô cùng cột hàng dưới. Đang lọc, hết hàng, hay vừa quay lại trả lời một giá chờ: so-khach-v7-gia-cho-ui.js.
     const goDown = cell => ctx.enterFrom(cell);
     // Lõi gọi quanh mỗi lần vẽ lại: Tab rời ô đang sửa thì tiêu điểm đã sang ô kế, lưu xong vẽ lại không để nó rơi về BODY.
