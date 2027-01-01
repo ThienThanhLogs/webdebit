@@ -1103,3 +1103,124 @@ test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh t
   assert.deepEqual(strip(feePosts(world).at(-1)[1]), { targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' });
   assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '');
 }, twoOther));
+
+// NHAP-LIEU-01 mục 8: sổ chỉ có cột Khác, gõ theo hàng. Hàng: 21 (chưa giá), 22, chuyến 11.
+const feeAndPrice = world => world.requests.filter(item => /\/fees\/add|\/trips\/price/.test(item.path))
+  .map(item => (/fees/.test(item.path) ? ['phí', item.body.targets[0], item.body.amount_vnd] : ['giá', item.body.trip_id, item.body.unit_price_vnd]));
+const priceCell = (page, row) => page.locator(`tr[data-row="${row}"] > td[data-field="unit_price_vnd"]`);
+const where = page => page.evaluate(() => {
+  const el = document.activeElement, cell = el.closest('td'), row = el.closest('tr[data-row]')?.dataset.row;
+  return el.closest('.fee-drawer') ? `khung:${el.className}` : `${row}:${cell?.dataset.field}:${el.tagName === 'INPUT' ? el.value : ''}`;
+});
+const amountBox = page => page.locator('.fee-drawer .fee-add-amount');
+async function holdAdd(page) {
+  let release;
+  const gate = new Promise(done => { release = done; });
+  await page.route(url => url.pathname.endsWith('/fees/add'), async route => { await gate; await route.continue(); });
+  return release;
+}
+const typeFee = async page => {
+  await other(page, 'legacy:22').focus();
+  await page.keyboard.type('304000');
+  await page.keyboard.press('Enter');
+};
+
+test('sổ chỉ có cột Khác: gõ số ở ô Khác mở khung với số đó, Enter được nhận thì khung đóng và con trỏ sang ô giá chuyến kế', async () => withPage(async ({ page, world }) => {
+  await other(page, 'legacy:22').focus();
+  await page.keyboard.press('3');
+  assert.equal(await amountBox(page).inputValue(), '3', 'chữ số đầu đã nằm trong ô Số tiền');
+  await page.keyboard.type('04000');
+  await page.keyboard.press('Enter');
+  await page.locator('.fee-drawer').waitFor({ state: 'hidden' });
+  await settled(page);
+  assert.equal(await where(page), 'trip-11:unit_price_vnd:');
+  await page.keyboard.type('43000000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(feeAndPrice(world), [['phí', { legacy_row_id: 22 }, '304000'], ['giá', 11, '43000000']]);
+}));
+
+test('khoản phí chưa được nhận mà đã gõ giá chuyến kế: chữ số không vào khung, được nhận thì nằm đúng ô giá chuyến kế', async () => withPage(async ({ page, world }) => {
+  const release = await holdAdd(page);
+  await typeFee(page);
+  await page.keyboard.type('43000000');
+  assert.equal(await amountBox(page).inputValue(), '', 'khung không nhận chữ nào');
+  assert.match(await where(page), /^khung:/, 'chưa được nhận thì chưa đi');
+  release();
+  await page.locator('.fee-drawer').waitFor({ state: 'hidden' });
+  await settled(page);
+  assert.equal(await where(page), 'trip-11:unit_price_vnd:43000000');
+  assert.equal(feeAndPrice(world).length, 1, 'chưa Enter thì giá chưa ghi');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.deepEqual(feeAndPrice(world).at(-1), ['giá', 11, '43000000']);
+}));
+
+test('gõ liền cả hàng kế bằng Tab trong lúc chờ: giá và phí vào đúng chuyến, không gộp', async () => withPage(async ({ page, world }) => {
+  const release = await holdAdd(page);
+  await priceCell(page, 'legacy-22').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('304000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('43000000');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('200000');
+  await page.keyboard.press('Enter');
+  release();
+  await page.waitForFunction(() => document.querySelector('td.fee-other[data-fee-target="trip:11"]')?.textContent === '200.000');
+  await settled(page);
+  assert.deepEqual(feeAndPrice(world), [['phí', { legacy_row_id: 22 }, '304000'], ['giá', 11, '43000000'], ['phí', { trip_id: 11 }, '200000']]);
+}));
+
+test('khoản phí bị từ chối: số ở lại khung, con trỏ ở lại, giá gõ trong lúc chờ nêu ở dòng tổng', async () => withPage(async ({ page, world }) => {
+  const release = await holdAdd(page);
+  await typeFee(page);
+  await page.keyboard.type('43000000');
+  await page.keyboard.press('Enter');
+  world.failNext = { error: 'FEE_TYPE_INACTIVE', message: 'Loại phí này đã ngừng dùng.' };
+  release();
+  await page.waitForFunction(() => document.querySelector('.fee-add-amount')?.value === '304000');
+  await settled(page);
+  assert.match(await where(page), /^khung:fee-add-amount/);
+  assert.match(await page.locator('.subtotal-note').innerText(), /43\.000\.000/);
+  assert.equal(feeAndPrice(world).filter(([kind]) => kind === 'giá').length, 0);
+}));
+
+test('mất trả lời của khoản phí: con trỏ ở lại khung, số gõ trong lúc chờ nêu ở dòng tổng, không ghi giá nào', async () => withPage(async ({ page, world: _world }) => {
+  let lose;
+  const gate = new Promise(done => { lose = done; });
+  await page.route(url => url.pathname.endsWith('/fees/add'), async route => { await gate; await route.abort(); });
+  await typeFee(page);
+  await page.keyboard.type('43000000');
+  await page.keyboard.press('Enter');
+  lose();
+  await page.waitForFunction(() => /43\.000\.000/.test(document.querySelector('.subtotal-note')?.textContent ?? ''));
+  assert.match(await where(page), /^khung:/);
+  assert.equal(feeAndPrice(_world).length, 0);
+}));
+
+test('khoản phí phải chờ sau một lệnh chưa rõ: không giữ phím mãi, gõ tiếp vẫn thấy chữ', async () => withPage(async ({ page }) => {
+  await page.route(url => url.pathname.endsWith('/trips/price'), route => route.abort());
+  await priceCell(page, 'trip-11').focus();
+  await page.keyboard.type('41000000');
+  await page.keyboard.press('Enter');
+  await page.locator('.retry-command').first().waitFor();
+  await typeFee(page);
+  await page.waitForTimeout(600);
+  await page.keyboard.type('5');
+  assert.equal(await amountBox(page).inputValue(), '5');
+}));
+
+test('đang chờ mà bấm chuột sang chỗ khác: khoản được nhận không kéo con trỏ về, số đã gõ nêu ở dòng tổng', async () => withPage(async ({ page }) => {
+  const release = await holdAdd(page);
+  await typeFee(page);
+  await page.keyboard.type('4300');
+  await page.locator('tr[data-row="trip-11"] [data-field="container"]').first().click();
+  const before = await where(page);
+  const answered = page.waitForResponse(response => response.url().endsWith('/fees/add'));
+  release();
+  await answered;
+  await settled(page);
+  assert.equal(await where(page), before);   // ô đang sửa còn nguyên, sổ vẽ lại sau
+  assert.match(await page.locator('.subtotal-note').innerText(), /4\.300/);
+}));

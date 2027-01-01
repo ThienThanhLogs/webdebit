@@ -425,10 +425,10 @@ const SoKhachV7LoiGui = (() => {
         if (typeof core.on.undo !== 'function') return null;
         return giao(on => on.undo({ row, col: 'date' }));
       },
-      // Còn trong hàng đợi: { chuaRo, dung }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.
+      // Còn trong hàng đợi: { chuaRo, dung, sau: có lệnh chưa rõ đang chặn hàng }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.
       ketQua(id) {
         const c = core.s.outbox.find(item => item.id === id);
-        if (c) return { chuaRo: c.state === 'unsure', dung: core.s.chan.has('tat') || core.s.chan.has(c.saw.month) };
+        if (c) return { chuaRo: c.state === 'unsure', dung: core.s.chan.has('tat') || core.s.chan.has(c.saw.month), sau: core.s.outbox.some(o => o.state === 'unsure') };
         const { result = 'dropped', code } = core.s.results.get(id) ?? {};
         return { ket: result, code, cau: messages.get(id) };
       },

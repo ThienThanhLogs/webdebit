@@ -14,7 +14,6 @@
   let drawerError = '';                // câu báo về chữ đang gõ; việc đã gửi có câu báo riêng (box.messages)
   let editing = null;                  // khoản đang sửa số trong khung: { id, blank: mở lúc số trước còn đang lưu nên ô trống }
   const goneText = 'Dòng này không còn trong sổ. Chữ vừa gõ chưa được ghi.';
-
   let typesError = '';
   // Khung và hộp hỏi nằm ngoài #app (sổ vẽ lại #app mỗi lần đọc); trang thử không có DOM thật thì dùng vỏ rỗng.
   const layer = (tag, className, attrs = []) => {
@@ -30,7 +29,8 @@
     return element;
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
-  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, settled, unsure, back: focusTyped, isOpen: job => isOpen(job), changed: () => renderDrawer() });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
+  const hang = window.SoKhachV7GoHang(ctx, drawerEl, { drawer: () => drawer, open: openDrawer, close: closeDrawer });   // sổ chỉ có cột Khác: gõ theo hàng
+  const box = window.SoKhachV7FeeBox(drawerEl, ctx, { attempt, back: focusTyped, isOpen: job => isOpen(job), changed: () => renderDrawer(), settled: (job, reply) => { settled(job, reply); hang.done(job, reply); }, unsure: job => { unsure(job); hang.done(job, { error: true }); } });   // lệnh đang gửi, chữ đang gõ (so-khach-v7-khung-phi-gui.js)
   const sender = window.SoKhachV7FeeSend(drawerEl, ctx, box, () => drawer);   // việc đi đâu, tên loại (so-khach-v7-khung-phi-viec.js)
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
   const ask = window.SoKhachV7FeeAsk(confirmEl);   // hộp hỏi một câu
@@ -543,7 +543,7 @@
     for (const field of [adder('amount'), adder('note')]) if (field) field.value = '';
     if (drawer) Object.assign(drawer, { naming: false, typeId: undefined });
     drawerError = '';
-    sender.add(job); renderDrawer(); focusDrawer();
+    hang.wait(job); sender.add(job); renderDrawer(); focusDrawer();
   });
 
   root.addEventListener('click', event => {
