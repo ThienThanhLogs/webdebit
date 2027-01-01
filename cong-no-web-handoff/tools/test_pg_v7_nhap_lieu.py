@@ -597,11 +597,14 @@ def doc_chua_ve(ca: Ca) -> list[str]:
     khai là người dùng đã thấy nó."""
     hang = [f"trip-{i}" for i in ca.so.chuyen[:3]]
     ca.mo("B")
-    ca.go([{"bam": o_gia(hang[1])}, {"chu": "72"}])
+    # Ô đang mở thì trang không đọc sổ ở nền; chỉ lệnh của chính mình vừa xong mới đọc lại. Nên lệnh đầu về chậm, đồng nghiệp ghi trong lúc đó.
+    ca.tay("mang", kieu=[{"kieu": "cham", "ms": 4000}])
+    ca.go([{"bam": o_gia(hang[0])}, *go_cot([7_100_000]), {"chu": "72"}])
+    ca.so.dat(hang[0], "gia", 7_100_000)
     ca.go([{"bam": o_gia(hang[2])}, *go_cot([6_666_000])], may="B")
     ca.tay("yen", "B")
     ca.so.dat(hang[2], "gia", 6_666_000, "B")
-    ca.go([{"cho": 2500}, {"chu": "00000"}])
+    ca.go([{"cho": 5000}, {"chu": "00000"}])
     require(ca.tay("man")["hang"][hang[2]]["gia"] == "", "trang đã vẽ số của đồng nghiệp trong lúc ô đang mở: ca này không còn thử được gì")
     ca.go([{"lien": ["Enter", "7"]}, {"chu": "300000"}, {"phim": "Enter"}])
     ca.so.dat(hang[1], "gia", 7_200_000)
