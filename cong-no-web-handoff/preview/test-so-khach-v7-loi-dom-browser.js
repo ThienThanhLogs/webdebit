@@ -123,6 +123,73 @@ test('một chuyến bị chen, số ở khay: × bỏ được số đó, khôn
   assert.deepEqual([await tray(page), sent(world)], [['75.000.000'], [[12, '72000000']]]);
 }, five));
 
+// Một cột phụ phí; chuyến 15 có sẵn một khoản, vì cột trống tự ẩn.
+const withFee = world => { five(world); world.feeColumns = [1]; world.trips.at(-1).fee_lines = [{ id: 801, fee_type_id: 1, amount_vnd: '100000', note: null }]; };
+const twoFees = world => { withFee(world); world.trips.at(-2).fee_lines = [{ id: 802, fee_type_id: 1, amount_vnd: '100000', note: null }]; };
+const fee = (page, id) => page.locator(`tr[data-row="trip-${id}"]>td.fee.own[data-fee-type="1"]`);
+const feesSent = world => posts(world).filter(([path]) => path.includes('/fees/')).map(([, body]) => [body.trip_id ?? body.target?.trip_id, body.amount_vnd]);
+
+test('nút × cạnh số bị từ chối đứng cùng dòng chữ "chưa lưu", không làm hàng cao gấp đôi', async () => withPage(async ({ page, world }) => {
+  const height = () => price(page, 11).evaluate(td => td.parentElement.getBoundingClientRect().height);
+  await price(page, 11).focus();
+  world.failNext = { error: 'INVALID_INPUT', message: 'Số này chưa ghi được.' };
+  await type(page, '72000000', 'Enter');
+  await settled(page);
+  const withButton = await height(), cross = await price(page, 11).locator('.loi-giu').boundingBox(), number = await price(page, 11).locator('.loi-cua-toi').boundingBox();
+  assert.ok(cross.x + cross.width <= number.x || cross.y >= number.y + number.height, 'nút × không đè lên số');
+  await price(page, 11).locator('.loi-giu').evaluate(button => button.remove());
+  assert.equal(withButton, await height());
+}, five));
+
+test('Enter đúng lúc bộ gõ đang ghép chữ số: ghép xong thì tính là Enter đó, hai khoản phí không nối thành một số', async () => withPage(async ({ page, world }) => {
+  await fee(page, 11).click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text: '110000', selectionStart: 6, selectionEnd: 6 });
+  await page.keyboard.press('Enter');
+  assert.deepEqual(feesSent(world), [], 'còn đang ghép thì chưa ghi');
+  await cdp.send('Input.insertText', { text: '110000' });
+  await settled(page);
+  await type(page, '120000', 'Enter');
+  await settled(page);
+  assert.deepEqual(feesSent(world), [[11, '110000'], [12, '120000']]);
+}, withFee));
+
+test('hai số bị từ chối ở một ô: bỏ số sau thì số trước không hiện lại', async () => withPage(async ({ page, world }) => {
+  for (const value of ['72000000', '73000000']) {
+    await price(page, 11).focus();
+    world.failNext = { error: 'INVALID_INPUT', message: 'Số này chưa ghi được.' };
+    await type(page, value, 'Enter');
+    await settled(page);
+  }
+  assert.match(await text(price(page, 11)), /^73\.000\.000 chưa lưu/);
+  await price(page, 11).locator('.loi-giu').click();
+  assert.equal(await text(price(page, 11)), 'Thiếu giá');
+}, five));
+
+test('Delete ở ô phí đang gửi: trang nói ô còn đang lưu, không im lặng', async () => {
+  for (const [name, id, keys] of [['khoản mới', 11, ['300000', 'Enter']], ['sửa khoản đang có', 15, ['300000', 'Enter']], ['lệnh xóa trắng', 15, ['Backspace', 'Enter']]]) await withPage(async ({ page }) => {
+    let open;
+    const held = new Promise(done => { open = done; });
+    await page.route('**/api/v7/trips/fees/**', async route => { await held; await route.fallback(); });
+    await fee(page, id).click();
+    await type(page, ...keys);
+    await fee(page, id).focus();
+    await page.keyboard.press('Delete');
+    const said = await page.locator('.live-notice:visible').allInnerTexts();
+    open();
+    await settled(page);
+    assert.deepEqual(said, ['Ô vừa sửa còn đang lưu. Đợi lưu xong rồi xóa.'], name);
+  }, name === 'lệnh xóa trắng' ? twoFees : withFee);   // xóa trắng khoản duy nhất thì cả cột ẩn, không còn ô để bấm
+});
+
+test('người khác bỏ cột phí đúng lúc con trỏ đứng ở đó: con trỏ tới ô dừng, số gõ tiếp không vào chuyến', async () => withPage(async ({ page, world }) => {
+  await fee(page, 11).focus();
+  await theirs(page, world, () => { world.feeColumns = []; row(world, 15).fee_lines = []; });
+  await type(page, '5000', 'Enter');
+  await settled(page);
+  assert.deepEqual([await at(page), /5\.000/.test(await text(page.locator('tr.subtotal'))), feesSent(world)], ['ô dừng', true, []]);
+}, withFee));
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

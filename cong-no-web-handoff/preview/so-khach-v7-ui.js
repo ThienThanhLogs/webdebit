@@ -608,7 +608,7 @@
       // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
       const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
       toast?.keep?.('');
-      if (api.hasPending() && !api.saving?.()) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }
+      if (api.hasPending() && !api.saving?.() && !(api.sending?.() && ctx.loiDangGoi?.())) { pendingText = named(own); if (!lost) toast?.hide(); log('status'); }   // lõi đang gửi là ghi nền: vẫn báo nổi
       else {
         pendingText = '';
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).

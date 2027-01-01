@@ -185,6 +185,7 @@
     const items = [], blocked = new Map();
     let saving = false;
     for (const td of cells) {
+      if (ctx.loiDangLuu?.(td)) saving = true;   // đường nhập mới: khoản vừa gõ còn trong lệnh đang gửi
       const info = td.dataset.feeTarget && findTarget(td.dataset.feeTarget);
       if (!info) continue;
       const own = td.dataset.feeType, shown = ctx.shownFeeIds.map(Number);
