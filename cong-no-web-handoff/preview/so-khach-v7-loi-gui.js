@@ -434,9 +434,12 @@ const SoKhachV7LoiGui = (() => {
         });
         return Object.assign(cho, { rut });
       },
+      thang: row => core.s.thang.get(row),   // tháng lõi đang thấy ở dòng này, cũng là tháng lệnh kế sẽ gửi đi
       // Ngày đã đổi từ lúc mở ô: không gửi gì, số đã gõ vào danh sách "Chưa lưu …" như lệnh bị từ chối vì sổ đổi.
-      khongGhiNgay(row, iso) {
-        api.loi.lost({ ...moTa({ addr: { row, col: 'date' }, value: iso, op: 'move' }, api.loi.data()), at: api.loi.stamp() }, []);
+      // theo: ngày gõ sau một lệnh không đi được, bị bỏ theo nên câu là "nhập lại ô đó".
+      khongGhiNgay(row, iso, theo = false) {
+        const muc = { ...moTa({ addr: { row, col: 'date' }, value: iso, op: 'move' }, api.loi.data()), at: api.loi.stamp() };
+        api.loi.lost(theo ? null : muc, theo ? [muc] : []);
       },
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {

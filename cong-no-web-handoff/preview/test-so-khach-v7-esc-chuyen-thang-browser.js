@@ -279,6 +279,82 @@ for (const [name, { row, path, old, open, date, setup }] of Object.entries(KINDS
     await page.waitForTimeout(400);
     assert.match(await said(page), /Tải lại trang/);
   }, setup));
+
+  // Đổi tiếp ngày khác ở đúng ô đó lúc lệnh chuyển chưa có kết quả (kiểm nhập liệu v448, secondMove 'hold'): ngày gõ sau gửi khi lệnh đầu
+  // được nhận, số đã thấy là ngày lệnh đầu để lại; lệnh đầu không được nhận thì không gửi, nhưng phải nêu ngày đó. Ngày gõ sau không được mất im.
+  if (name === 'Lấy theo Sheet') continue;
+  const dates = world => posts(world).filter(([url]) => url === path).map(([, body]) => [body.value, body.saw]);
+  const saw = (text, month) => ({ state: 'value', text, month });
+  const FIRST = [NEW, saw(old, '2026-09')];
+  async function sentFirst(page) {
+    const move = await gate(page, path);
+    await open(page);
+    await agree(page);
+    await move.arrived;
+    return move;
+  }
+  async function typeAgain(page, text, enter = true) {
+    await page.locator('.info-input').click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(text);
+    if (enter) await page.keyboard.press('Enter');
+  }
+  const answer = async (page, move) => { move.open(); await settled(page); await page.waitForTimeout(400); await settled(page); };
+  const heldTest = (title, run) => test(`${name}, ${title}`, { skip: !nhapLoi }, async () => withPage(run, setup));
+
+  heldTest('đổi tiếp ngày khác khi lệnh chuyển chưa có kết quả: gửi sau lệnh đầu, ngày gõ sau vào sổ', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026');
+    assert.deepEqual(dates(world), [], 'lệnh đầu còn bị giữ: chưa gửi gì thêm');
+    await answer(page, move);
+    assert.deepEqual(dates(world), [FIRST, ['2026-08-21', saw(NEW, '2026-08')]]);
+    assert.deepEqual([date(world), await page.locator('.info-input,.move-ask').count(), await cell(page, row).textContent()], ['2026-08-21', 0, '21/08/2026']);
+    assert.doesNotMatch(await said(page), /Chưa lưu/);
+  });
+  heldTest('gõ ngày khác rồi Esc khi lệnh chuyển đang đi: bỏ ngày gõ thêm, chỉ lệnh đầu vào sổ', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026', false);
+    await page.keyboard.press('Escape');
+    assert.deepEqual([await boxes(page), await cell(page, row).locator('.cell-error').innerText()], [waiting, SENT]);
+    await answer(page, move);
+    assert.deepEqual([dates(world), date(world), await page.locator('.info-input,.move-ask').count()], [[FIRST], NEW, 0]);
+    assert.doesNotMatch(await said(page), /Chưa lưu/);
+  });
+  heldTest('đổi tiếp ngày khác mà lệnh đầu bị từ chối: không gửi ngày sau, câu báo nêu ngày đó', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026');
+    colleague(world);
+    await answer(page, move);
+    assert.deepEqual(dates(world), [FIRST]);
+    assert.equal(date(world), '2026-09-25');
+    assert.match(await said(page), /Chưa lưu ô ngày của (chuyến|dòng) \S+ \(21\/08\/2026\): nhập lại ô đó\./);
+  });
+  heldTest('đổi tiếp ngày rồi sang gõ giá chuyến khác: ngày gõ sau vẫn gửi, con trỏ ở yên', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '21/08/2026', false);
+    const price = page.locator('td.editable[data-trip="12"][data-field="unit_price_vnd"]');
+    await price.click();
+    await page.keyboard.type('4300000');
+    await answer(page, move);
+    await page.keyboard.type('0');
+    assert.equal(await price.locator('input').inputValue(), '43000000', 'số đang gõ không bị giành con trỏ');
+    await page.keyboard.press('Enter');
+    await settled(page);
+    await page.waitForTimeout(800);   // ngày gõ sau đợi sổ vẽ lại rồi mới đi
+    await settled(page);
+    assert.equal(date(world), '2026-08-21');
+    assert.deepEqual(dates(world), [FIRST, ['2026-08-21', saw(NEW, '2026-08')]]);
+  });
+  heldTest('gõ lại ngày của tháng cũ khi lệnh chuyển chưa có kết quả: hỏi chuyển về rồi mới gửi', async ({ page, world }) => {
+    const move = await sentFirst(page);
+    await typeAgain(page, '10/09/2026');
+    await answer(page, move);
+    assert.deepEqual(dates(world), [FIRST], 'chưa trả lời câu hỏi thì chưa gửi');
+    await agree(page);
+    await settled(page);
+    assert.deepEqual(dates(world), [FIRST, ['2026-09-10', saw(NEW, '2026-08')]]);
+    assert.deepEqual([date(world), await page.locator('.info-input,.move-ask').count()], ['2026-09-10', 0]);
+  });
 }
 
 // Chỉ ô ngày đi theo qua lượt vẽ. Ô giá gõ sai thì đóng, ghi "Chưa lưu …" ngay tại ô như trước nay, và cũng không giữ cả sổ ở số cũ.
