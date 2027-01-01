@@ -572,7 +572,10 @@ for (const [when, early] of [['trước khi câu hỏi hiện', true], ['lúc c�
     assert.match(await said(page), /Chưa lưu ô ngày của chuyến DEMU0000013 \(20\/08\/2026\)/);
   }));
 }
+// Đường nhập mới, Hoàn tác bị từ chối: câu nêu chuyến và ngày không được đưa về, cùng dạng với các câu "Chưa lưu ô ngày của chuyến …".
+const undoRefused = (what, iso) => `Chưa lưu ô ngày của ${what} (${iso.split('-').reverse().join('/')}): chưa hoàn tác được, ngày của dòng này vừa đổi thêm lần nữa.`;
 test('Hoàn tác chuyển tháng mà người khác vừa đổi ngày chuyến đó lần nữa: không ghi đè', async () => withPage(async ({ page, world }) => {
+  const old = tripOf(world, 13).event_date;
   await askMonth(page);
   await readQuestion(page);
   await page.locator('.move-yes').click();
@@ -592,7 +595,7 @@ test('Hoàn tác chuyển tháng mà người khác vừa đổi ngày chuyến 
   tripOf(world, 13).event_date = '2026-08-25';
   await settled(page);
   assert.deepEqual([tripOf(world, 13).event_date, posts(world).filter(([url]) => url === '/api/v7/trips/info').length], ['2026-08-25', nhapLoi ? 2 : 1]);
-  if (nhapLoi) assert.match(await said(page), /Chưa hoàn tác: ngày của dòng này vừa đổi thêm lần nữa\./);
+  if (nhapLoi) assert.ok((await said(page)).includes(undoRefused('chuyến DEMU0000013', old)), await said(page));
 }));
 // Đang gõ dở thì sổ hoãn vẽ, nên nút Hoàn tác cũ còn trên màn trong khi danh sách chuyến vừa chuyển đã đổi: nút phải nhớ chuyến của nó.
 const dateOfRow = (world, key) => { const [kind, id] = key.split('-'); return kind === 'trip' ? tripOf(world, Number(id)).event_date : world.legacy.find(row => row.id === Number(id)).current.event_date; };
@@ -687,7 +690,8 @@ for (const [kind, row, container, path] of [['chuyến', 'trip-13', 'DEMU0000013
     }
     if (nhapLoi) {
       assert.deepEqual([dateOfRow(world, row), sentUndo(world)], [kept, 1]);
-      assert.match(await said(page), /Chưa hoàn tác: ngày của dòng này vừa đổi thêm lần nữa\./);
+      const sentence = undoRefused(`${row.startsWith('trip') ? 'chuyến' : 'dòng'} ${container}`, old);
+      assert.ok((await said(page)).includes(sentence), await said(page));
       await undoOf(page, container).click();
       await settled(page);
       assert.deepEqual([dateOfRow(world, row), sentUndo(world), await page.locator('tr.ghost').count()], [kept, 2, 1]);
