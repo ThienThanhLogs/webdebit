@@ -6,7 +6,7 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, posts, settled, tripCell, legacyCell } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, posts, settled, tripCell, legacyCell, nhapLoi } = require('./so-khach-v7-browser-world');
 
 const realDate = text => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
 // Hai lệnh sửa phiếu, kiểm version và dạng ngày như API thật. world.hold: giữ câu trả lời của lệnh kế tiếp tới khi test thả.
@@ -731,7 +731,9 @@ for (const [name, { pid, old, sent: want, done }] of Object.entries(MOVED)) {
     await type(14);
     read.release();
     await Promise.race([asked.done, page.waitForTimeout(5000).then(() => assert.fail('giá chuyến 14 chưa gửi'))]);
-    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText === 'Thiếu giá', null, { timeout: 5000 });
+    // Đường nhập mới (giao thức mục 10): số bị từ chối đứng lại tại ô, cạnh số của sổ; ô không về "Thiếu giá".
+    await page.waitForFunction(want => new RegExp(want).test(document.querySelector('td.editable[data-trip="11"][data-field="unit_price_vnd"]')?.innerText ?? ''),
+      nhapLoi ? '^50\\.000\\.000\\s*chưa lưu · sổ đang có trống' : '^Thiếu giá$', { timeout: 5000 });
     assert.deepEqual(await boxNow(page), [['11/08/2026', true]]);
     assert.deepEqual(await stopAndReopen(page, 'Esc'), [true, '25/09/2026', '25/09/2026']);
     second.release();
