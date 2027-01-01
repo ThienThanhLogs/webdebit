@@ -54,6 +54,7 @@ from v7_psql import Psql  # noqa: E402
 THANG = "2026-12-01"   # cố định và đã qua: không ngày nào rơi vào tương lai
 NO_DAU = 5_000_000
 GIA_GOC, PHI_GOC = 4_000_000, 250_000
+THU = 27_000_000   # phiếu thu lớn hơn nợ lúc đầu một chút: giá đổi là phần trừ nợ và phần dư phải chia lại
 SERIAL = itertools.count(1)
 
 
@@ -94,18 +95,19 @@ class So:
         # Khoản phí có sẵn ở dòng sổ gốc cũng làm cột Neo hiện trên màn (cột trống thì trang ẩn).
         self.lenh("set_trip_fee_type", json.dumps({"legacy_row_id": self.goc}), self.loai["Neo"], PHI_GOC)
         self.hang[f"legacy-{self.goc}"] = {"gia": GIA_GOC, "phi": {self.loai["Neo"]: PHI_GOC}, "ngay": "2026-12-02"}
+        self.lenh("record_receipt", "2026-12-10", "THU TIỀN", THU)
         self.moc = int(pg.value(f"SELECT coalesce(max(id),0) FROM sokhach.event WHERE customer_id={self.id}"))
         self.ban = version(pg, self.id)
-        self.su_kien: list[tuple] = []   # (hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
+        self.su_kien: list[tuple] = []   # (người, hàng, ô, trước, sau) phải có trong Lịch sử, không kể thứ tự
 
     def lenh(self, name: str, *args) -> dict:
         return call(self.pg, name, self.id, version(self.pg, self.id), f"gia-{next(SERIAL)}", *args)
 
-    def dat(self, hang: str, o: str | int, so: int | None) -> None:
-        """Ghi vào bản tính riêng: người dùng vừa đặt ô này thành `so` (None là xóa trắng) và phải có đúng một sự kiện cho việc đó."""
+    def dat(self, hang: str, o: str | int, so: int | None, may: str = "A") -> None:
+        """Ghi vào bản tính riêng: người ngồi máy `may` vừa đặt ô này thành `so` (None là xóa trắng); việc đó có đúng một sự kiện, của đúng người ấy."""
         row = self.hang[hang]
         cu = row["gia"] if o == "gia" else row["phi"].get(o)
-        self.su_kien.append((hang, str(o), cu, so))
+        self.su_kien.append((_nguoi(may), hang, str(o), cu, so))
         if o == "gia":
             row["gia"] = so
         elif so is None:
@@ -113,16 +115,16 @@ class So:
         else:
             row["phi"][o] = so
 
-    def doi_ngay(self, hang: str, ngay: str) -> None:
+    def doi_ngay(self, hang: str, ngay: str, may: str = "A") -> None:
         """Người dùng vừa đổi ngày trên trang. Chuyến sang tháng khác thì rời bảng đang xem nhưng nợ còn nguyên."""
-        self.su_kien.append((hang, "ngay", self.hang[hang]["ngay"], ngay))
+        self.su_kien.append((_nguoi(may), hang, "ngay", self.hang[hang]["ngay"], ngay))
         self.hang[hang]["ngay"] = ngay
 
     def ben_ngoai(self, hang: str, name: str, kind: str, *args) -> None:
         """Người khác xóa hay chuyển chuyến, không qua trang nào: trang chỉ biết khi máy chủ trả lời. Chuyến rời khỏi bảng đang xem."""
         self.lenh(name, *args)
         self.hang.pop(hang)
-        self.su_kien.append((kind, "?", None, None))
+        self.su_kien.append(("harness", kind, "?", None, None))
 
     def thanh_tien(self, hang: str) -> int | None:
         row = self.hang[hang]
@@ -134,7 +136,16 @@ class So:
         return row["gia"] + sum(row["phi"].values()) + vat
 
     def no(self) -> int:
-        return NO_DAU + sum(self.thanh_tien(hang) or 0 for hang in self.hang)
+        return NO_DAU + sum(self.thanh_tien(hang) or 0 for hang in self.hang) - THU
+
+    def chia_phieu(self) -> dict[str, int]:
+        """Phiếu thu trừ nợ cũ trước, từng tháng; còn lại là phần dư."""
+        con, chia = THU, {}
+        for thang, no in (("2026-01", NO_DAU), ("2026-11", self.phat_sinh("2026-11")), ("2026-12", self.phat_sinh("2026-12"))):
+            if tru := min(con, no):
+                chia[thang] = tru
+                con -= tru
+        return chia | ({"dư": con} if con else {})
 
     def phat_sinh(self, thang: str) -> int:
         return sum(self.thanh_tien(hang) or 0 for hang, row in self.hang.items() if row["ngay"][:7] == thang)
@@ -164,24 +175,24 @@ class So:
         no = pg.value(f"SELECT end_of_month_vnd FROM sokhach.v_month_chain WHERE customer_id={self.id} AND debt_month='{THANG}'")
         if int(no or 0) != self.no():
             sai.append(f"DB: nợ cuối tháng {no}, phải là {self.no()}")
+        chia = json.loads(pg.value("SELECT jsonb_object_agg(k,vnd) FROM (SELECT CASE l.kind WHEN 'advance' THEN 'dư' ELSE to_char(l.debt_month,'YYYY-MM') END k,"
+                                   "sum(l.amount_vnd) vnd FROM sokhach.receipt_line l JOIN sokhach.receipt r ON r.id=l.receipt_id "
+                                   f"WHERE r.customer_id={self.id} AND l.superseded_by_event IS NULL GROUP BY 1) x"))
+        if chia != self.chia_phieu():
+            sai.append(f"DB: phiếu thu chia {chia}, phải là {self.chia_phieu()}")
         try:
             assert_allocations(pg, self.id)
         except HarnessError as exc:
             sai.append(f"DB: {exc}")
         return sai
 
-    def sai_lich_su(self, nguoi: set[str]) -> list[str]:
+    def sai_lich_su(self) -> list[str]:
         """Mỗi số đã vào sổ có đúng một sự kiện, của đúng người, số trước → sau đúng; không sự kiện nào thừa; bản sổ tăng đúng số lệnh."""
         rows = json.loads(self.pg.value("SELECT coalesce(jsonb_agg(jsonb_build_array(kind,actor,\"before\",\"after\") ORDER BY id),'[]') FROM sokhach.event "
                                         f"WHERE customer_id={self.id} AND id>{self.moc} AND kind<>'reallocation'"))
         sai, thay = [], []
-        for kind, actor, before, after in rows:
-            if actor == "harness":   # việc ben_ngoai làm bằng tên máy, không qua trang: thừa hay thiếu lộ ra ở phép so dưới
-                thay.append((kind, "?", None, None))
-                continue
-            if actor not in nguoi:
-                sai.append(f"Lịch sử: {kind} do người làm lạ {actor}")
-            thay += _doi(kind, before, after)
+        for kind, actor, before, after in rows:   # việc ben_ngoai làm bằng tên máy, không qua trang nên chỉ so loại việc
+            thay += [(actor, *viec) for viec in ([(kind, "?", None, None)] if actor == "harness" else _doi(kind, before, after))]
         so = lambda ds: sorted(ds, key=repr)  # noqa: E731
         if so(thay) != so(self.su_kien):
             thieu, thua = list(self.su_kien), []
@@ -196,7 +207,7 @@ class So:
         return sai
 
     def sai_man(self, man: dict, luc: str) -> list[str]:
-        sai = []
+        sai, neo = [], str(self.loai["Neo"])
         for hang, row in self.hang.items():
             thay = man["hang"].get(hang)
             if row["ngay"][:7] != man["xem"]:   # đổi sang tháng khác thì trang đi theo chuyến
@@ -206,6 +217,8 @@ class So:
             if thay is None:
                 sai.append(f"Màn {luc}: không có hàng {hang}")
                 continue
+            if man["xem"] == THANG[:7] and neo not in thay["phi"]:   # dòng sổ gốc có khoản Neo nên cột này luôn phải hiện ở tháng 12
+                sai.append(f"Màn {luc}: mất cột Neo ở {hang}")
             for ten, co, phai in (("giá", thay["gia"], row["gia"]), ("Thành tiền", thay["thanhTien"], self.thanh_tien(hang)),
                                   *((f"phí {k}", v, row["phi"].get(int(k))) for k, v in thay["phi"].items() if k.isdigit()),
                                   ("ô Khác", thay["khac"], sum(v for k, v in row["phi"].items() if str(k) not in thay["phi"]) or None)):
@@ -216,6 +229,10 @@ class So:
         if man["tongNo"] != str(self.no()):
             sai.append(f"Màn {luc}: tổng còn nợ {man['tongNo']}, phải là {self.no()}")
         return sai
+
+
+def _nguoi(may: str) -> str:
+    return f"dev:{NGUOI[may]}"
 
 
 def _so(value) -> int | None:
@@ -317,19 +334,22 @@ class Ca:
         return ket["lenh"]
 
     def xong(self, *mays: str) -> list[str]:
-        """Máy đã yên: so màn, DB, Lịch sử; tải lại rồi so màn lần nữa."""
+        """Máy đã yên: so màn, DB, Lịch sử; tải lại rồi so cả ba lần nữa (mở lại trang không được ghi thêm gì)."""
         sai = []
         for may in mays or ("A",):
             self.tay("yen", may)
             sai += self.so.sai_man(self.tay("man", may), f"{may} vừa yên")
             self.gui(may)
-        sai += self.so.sai_db() + self.so.sai_lich_su({f"dev:{nguoi}" for nguoi in NGUOI.values()})
+        sai += self.so.sai_db() + self.so.sai_lich_su()
         if self.loi:
             sai += [f"lệnh {x['duong']} không có số đã thấy (saw)" for may in self.lenh.values() for x in may if "saw" not in x["than"]]
         for may in mays or ("A",):
             self.mo(may)
+            self.tay("yen", may)
             sai += self.so.sai_man(self.tay("man", may), f"{may} sau khi tải lại")
-        return sai
+            if them := self.gui(may):
+                sai.append(f"Trang {may} tự gửi lệnh lúc mở lại: {them}")
+        return sai + [f"Sau khi tải lại, {x}" for x in self.so.sai_db() + self.so.sai_lich_su() if x not in sai]
 
 
 # ---- Các ca. Mỗi ca ghi "Đỏ khi": lỗi mà ca đó bắt. ----
@@ -352,6 +372,15 @@ def go_phi(ca: Ca) -> list[str]:
     ca.tay("yen")
     ca.go([{"bam": o_phi(hang[1], loai)}, *go_cot([99_000])])
     ca.so.dat(hang[1], loai, 99_000)
+    return ca.xong()
+
+
+def gia_co_phi(ca: Ca) -> list[str]:
+    """Đỏ khi: đặt giá ở chuyến đã có phụ phí mà máy chủ từ chối vì lệnh không mang phí đang có, hay khoản phí mất theo lệnh giá."""
+    hang, loai = f"trip-{ca.so.chuyen[3]}", ca.so.loai["Neo"]
+    ca.go([{"bam": o_phi(hang, loai)}, *go_cot([120_000]), {"bam": o_gia(hang)}, *go_cot([4_750_000])])
+    ca.so.dat(hang, loai, 120_000)
+    ca.so.dat(hang, "gia", 4_750_000)
     return ca.xong()
 
 
@@ -399,7 +428,7 @@ def dong_nghiep_o_khac(ca: Ca) -> list[str]:
     ca.go([{"bam": o_gia(a[0])}, {"chu": "61"}])
     ca.go([{"bam": o_gia(b)}, *go_cot([6_900_000])], may="B")
     ca.tay("yen", "B")
-    ca.so.dat(b, "gia", 6_900_000)
+    ca.so.dat(b, "gia", 6_900_000, "B")
     ca.go([{"cho": 1500}, {"chu": "00000"}, {"phim": "Enter"}, *go_cot([6_200_000, 6_300_000])])
     for h, so in zip(a, (6_100_000, 6_200_000, 6_300_000), strict=True):
         ca.so.dat(h, "gia", so)
@@ -441,7 +470,7 @@ def xung_dot(ca: Ca) -> list[str]:
     def b_go(hang: str) -> None:
         ca.go([{"bam": o_gia(hang)}, *go_cot([6_666_000])], may="B")
         ca.tay("yen", "B")
-        ca.so.dat(hang, "gia", 6_666_000)
+        ca.so.dat(hang, "gia", 6_666_000, "B")
 
     hang = _dang_go(ca, b_go)
     ca.tay("yen")
@@ -451,7 +480,7 @@ def xung_dot(ca: Ca) -> list[str]:
         ca.sai.append(f"lệnh ở ô xung đột phải gửi đúng một lần, so với ô trống lúc bắt đầu gõ: {gui}")
     # Việc khác về sau (của đồng nghiệp và của mình) không được xóa cảnh báo hay làm số tự gửi lại.
     ca.go([{"bam": o_gia(f"trip-{ca.so.chuyen[4]}")}, *go_cot([5_550_000])], may="B")
-    ca.so.dat(f"trip-{ca.so.chuyen[4]}", "gia", 5_550_000)
+    ca.so.dat(f"trip-{ca.so.chuyen[4]}", "gia", 5_550_000, "B")
     ca.go([{"bam": o_gia(f"trip-{ca.so.chuyen[3]}")}, *go_cot([4_440_000])])
     ca.so.dat(f"trip-{ca.so.chuyen[3]}", "gia", 4_440_000)
     ca.tay("yen", "B")
@@ -498,7 +527,7 @@ def mat_quyen(ca: Ca) -> list[str]:
     return ca.xong()
 
 
-CA = {"go-gia": go_gia, "go-phi": go_phi, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
+CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
       "dong-goc-nhanh": dong_goc_nhanh}
 CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen}
 

@@ -65,7 +65,9 @@ function docMan() {
     for (const td of tr.querySelectorAll('td.fee.own[data-fee-type]')) phi[td.dataset.feeType] = so(td);
     hang[tr.dataset.row] = { gia: so(tr.querySelector('[data-field="unit_price_vnd"]')), phi, khac: so(tr.querySelector('td.fee-other')), vat: so(tr.querySelector('td.vat')), thanhTien: so(tr.lastElementChild) };
   }
-  return { hang, xem: document.querySelector('.month-chip[aria-current]')?.dataset.month, thang: so(document.querySelector('tr.subtotal .amount-total')), tongNo: so(document.querySelector('.head-item.total strong')),
+  // Khách trả dư thì đầu trang đổi nhãn, số không mang dấu trừ.
+  const du = /dư/i.test(document.querySelector('.head-item.total span')?.textContent ?? '') ? '-' : '';
+  return { hang, xem: document.querySelector('.month-chip[aria-current]')?.dataset.month, thang: so(document.querySelector('tr.subtotal .amount-total')), tongNo: du + so(document.querySelector('.head-item.total strong')),
     chu: document.body.innerText.slice(0, 60_000) };
 }
 
