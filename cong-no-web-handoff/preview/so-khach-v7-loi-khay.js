@@ -8,8 +8,11 @@ const SoKhachV7LoiKhay = (() => {
   function tao(s, { neu, choO, daThay }) {
     // Số gõ ở chỗ sổ không nhận mà thứ tự giấy vẫn chắc (hết chuyến, hàng sổ không nhận số): giay nói gõ ở đâu, câu ở dòng tổng như trang hôm nay. Không có giay
     // là số chưa biết của ô nào (mục 6): giữ lại tới khi người dùng chọn ô.
-    // roi: gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi. Trang sẽ tự theo chuyến đó sang tháng kia, số vẫn phải nêu ở đó.
-    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && c.saw.month === month && c.value?.slice(0, 7) !== month);
+    // roi: gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi (lệnh chưa xong, hay xong mà bảng chưa vẽ lại: s.thang còn để nó ở tháng cũ). Trang sẽ
+    // tự theo chuyến đó sang tháng kia, số vẫn phải nêu ở đó.
+    const khacThang = (ngay, month) => Boolean(ngay) && ngay.slice(0, 7) !== month;
+    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && c.saw.month === month && khacThang(c.value, month))
+      || [...s.daDoi].some(([row, d]) => s.thang.get(row) === month && khacThang(d.sau, month));
     const noiGo = () => {
       const o = s.active;
       if (s.cho || !o) return null;
