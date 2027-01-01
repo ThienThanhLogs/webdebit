@@ -113,7 +113,7 @@ def xoa_dong_nghiep(ca) -> list[str]:
     ca.go(xoa_trang(o_phi(hang, loai), o_gia(f"trip-{ca.so.chuyen[0]}")))
     ca.go([{"bam": o_phi(hang, loai)}, {"phim": "Control+A"}, *go_cot([300_000])], may="B")
     ca.tay("yen", "B")
-    ca.so.dat(hang, loai, 300_000)
+    ca.so.dat(hang, loai, 300_000, "B")
     if ca.tay("dem", chon=".price-ask .price-yes"):   # trang có thể đã đọc số mới và bỏ câu hỏi cũ
         ca.go([{"bam": ".price-ask .price-yes"}])
     ca.tay("yen")
@@ -165,7 +165,7 @@ def hoan_tac_dong_nghiep(ca) -> list[str]:
     def b_lam(hang: str) -> None:
         ca.mo("B", thang="2026-11")
         ca.go(doi_ngay(hang, "2026-11-06", sang_thang=False), may="B")
-        ca.so.doi_ngay(hang, "2026-11-06")
+        ca.so.doi_ngay(hang, "2026-11-06", "B")
 
     _hoan_tac_sau(ca, b_lam)
     return ca.xong()
@@ -179,7 +179,7 @@ def hoan_tac_o_khac(ca) -> list[str]:
         khac = f"trip-{ca.so.chuyen[0]}"
         ca.mo("B")
         ca.go([{"bam": o_gia(khac)}, *go_cot([6_660_000])], may="B")
-        ca.so.dat(khac, "gia", 6_660_000)
+        ca.so.dat(khac, "gia", 6_660_000, "B")
 
     ca.so.doi_ngay(_hoan_tac_sau(ca, b_lam), cu)
     return ca.xong()

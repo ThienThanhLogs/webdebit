@@ -15,10 +15,14 @@ test('ghi ô ngoài tầng gửi: gọi thẳng, qua hàm bọc, qua bảng lệ
     "fetch('/api/v7/trips/price', o);", "post('/api/v7/trips/fees/void-many', o);", "post('/api/v7/legacy/edit', o);",
   ]) assert.ok(kinds(code).includes('ghi'), code);
   assert.deepEqual(kinds("const a = trip ? 'tripDomestic' : 'legacyEdit';"), ['ghi', 'ghi']);
+  // Lệnh giá trùng tên cột nên dễ lọt: hàm bọc đặt tên riêng, cặp [lệnh, thân], biến giữ tên lệnh.
+  for (const code of ["quickSave('price', { trip_id: 1 }, nhan);", "ghiNen('price', than);", "const [action, f] = trip ? ['price', { trip_id: 1 }] : other;", "const action = !fee ? 'price' : other;",
+    "action = 'price';", "gui(co ? 'price' : khac, than);", "const command = { action: fee ? khac : 'price' };"]) assert.deepEqual(kinds(code), ['ghi'], code);
 });
 
 test('ghi ô: không bắt nhầm tên cột, vá bản sổ đang hiện, lệnh không phải ô', () => {
-  for (const code of ["if (stop === 'price') go();", "columns.includes('price');", "model.patchLedger(data, 'feeSet', f);", "api.submit('receipt', f);", "post('/api/v7/receipts', o);"]) {
+  for (const code of ["const key = fee ? 'domestic' : 'price';", "halt = { col: 'price', end: true };", "stop('price');", "const presets = [['price', 'Đơn giá', { price: true }]];", "put(row, 'price', v);",
+    "model.patchLedger(data, 'price', f);", "patch('price', { trip_id: 1 });", "const action = loai === 'price' ? 'receipt' : 'offset';", "if (stop === 'price') go();", "columns.includes('price');", "model.patchLedger(data, 'feeSet', f);", "api.submit('receipt', f);", "post('/api/v7/receipts', o);"]) {
     assert.deepEqual(kinds(code), [], code);
   }
 });

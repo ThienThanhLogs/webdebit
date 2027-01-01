@@ -19,16 +19,36 @@
     if (!undo) return;
     const ghost = ghosts.find(item => `${item.kind}-${item.id}-${item.month}` === undo.dataset.ghost);
     if (!ghost) { showNotice('Chưa hoàn tác gì: ngày của dòng này vừa đổi thêm lần nữa.'); return; }
+    // ?nhap-loi=1: lần đổi ngày đã đi qua lõi thì Hoàn tác là ý định của lõi, số đã thấy là ngày và tháng lần đó để lại (NHAP-LIEU-01 chặng 4).
+    const id = api.nhapLoi?.hoanTac(`${ghost.kind}:${ghost.id}`) ?? null;
+    if (id === 'cho') { showNotice('Đang lưu ngày của dòng này. Đợi xong rồi bấm lại.'); return; }
     undo.disabled = true;
-    const result = ghost.kind === 'trip'
-      ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
-      : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
-    if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
+    if (id !== null) {
+      const result = await coreResult(id);
+      if (result.ket !== 'saved' && result.ket !== 'same') {
+        api.nhapLoi.bo(id);
+        showNotice(`Chưa hoàn tác: ${result.code === 'CELL_CHANGED' ? 'ngày của dòng này vừa đổi thêm lần nữa.' : result.cau || 'xem lại dòng này rồi thử lại.'}`);
+        undo.disabled = false;
+        return;
+      }
+    } else {
+      const result = ghost.kind === 'trip'
+        ? await submit('tripInfo', { trip_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso })
+        : await submit('legacyEdit', { legacy_row_id: Number(ghost.id), field: 'event_date', value: ghost.oldIso });
+      if (api.lastOutcome()?.status !== 'saved') { if (result?.message) showNotice(result.message); undo.disabled = false; return; }
+      showNotice('');
+    }
     const at = ghosts.indexOf(ghost);
     if (at >= 0) ghosts.splice(at, 1);
     moved.delete(`${ghost.kind}-${ghost.id}`);
-    showNotice('');
     if (redraw()) showRow(`${ghost.kind}-${ghost.id}`);
+  });
+  // Đợi lõi biết kết quả: mất trả lời thì đợi tới khi người dùng bấm Thử lại ở đầu sổ.
+  const coreResult = id => new Promise(done => {
+    let stop = null;
+    const look = () => { const result = api.nhapLoi.ketQua(id); if (result.ket) { stop?.(); done(result); } };
+    stop = api.nhapLoi.nghe(look);
+    look();
   });
   Object.assign(ctx, { showRow });
 };
