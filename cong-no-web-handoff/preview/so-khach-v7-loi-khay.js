@@ -13,8 +13,11 @@ const SoKhachV7LoiKhay = (() => {
       if (s.cho || !o) return null;
       return o.row === DUNG ? { ...choO(o), col: s.het?.col ?? 'price', end: s.het?.end ?? false } : { ...choO(o), end: false };
     };
-    const vaoKhay = (value, note) => {
-      const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { ...kemGhiChu(note), ...(giay && { giay }) });
+    // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
+    const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);
+    // cot: số gõ ở cột nào (giá hay phí). Không đứng ở ô nào, hay đứng tạm ở ô dừng giữa lượt dừng vì không chắc, thì là cột gõ gần nhất.
+    const vaoKhay = (value, note, cot = s.active && !(s.cho && s.active.row === DUNG) ? cotDang() : s.cot) => {
+      const giay = noiGo(), cau = neu('chua-vao-o', null, giay ? value.replace(/^(-?)0+(?=\d)/, '$1') : value, { cot, ...kemGhiChu(note), ...(giay && { giay }) });
       s.cho?.push(cau);
     };
     // Ô dừng là chỗ người gõ đứng mà mắt nhìn giấy. ↑ đứng yên tới khi Esc: còn số chưa ghi nêu ở đó (gõ lên sửa nó là đè chuyến cuối), hay dừng giữa cột.
@@ -29,18 +32,18 @@ const SoKhachV7LoiKhay = (() => {
     // Số từ khay đặt vào ô: chưa phải lệnh, còn đi theo tay bấm cho tới khi Enter.
     function dat(cau) {
       s.notices = s.notices.filter(x => x !== cau);
-      s.draft = { addr: s.active, saw: daThay(s.active), text: cau.value, khay: true, ...kemGhiChu(cau.note) };
+      s.draft = { addr: s.active, saw: daThay(s.active), text: cau.value, khay: true, cot: cau.cot, ...kemGhiChu(cau.note) };
     }
     function traKhay() {
-      const cau = neu('chua-vao-o', null, s.draft.text, kemGhiChu(s.draft.note));
+      const cau = neu('chua-vao-o', null, s.draft.text, { cot: s.draft.cot, ...kemGhiChu(s.draft.note) });
       s.draft = null;
       return cau;
     }
     // Chuyến đã xóa hay sang tháng khác: việc chưa gửi của nó về khay kèm chỗ cũ, không tự bay vào ô nào (kể cả ở lần bấm kế).
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
-    const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, loai: x.loai, code, ...kemGhiChu(x.note) });
+    const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
+    return { cotDang, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
   }
 
   return { tao };

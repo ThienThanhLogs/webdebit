@@ -108,7 +108,7 @@
     daVeTu = data;
     for (const trip of data.trips ?? []) if (trip.container) ten.set(`trip:${trip.id}`, trip.container);
     for (const old of data.legacy_rows ?? []) if (old.current?.container) ten.set(`legacy:${old.id}`, old.current.container);
-    on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: locViec() });
+    on.snapshot(data.version, cells, rows.map(h => h.row), { thang, rows, todo: locViec(), xem: shownMonth() ?? undefined });
     boCauHoi();
   }
   // Dòng vừa thành không nhận đơn giá (chờ kiểm, đã loại) mà còn giá đang hỏi: thôi hỏi, nêu số ở "Chưa lưu" như trang hôm nay.
@@ -150,10 +150,11 @@
   const button = (kind, id, text, extra = '') => `<button type="button" class="loi-${kind}" data-loi-nut="${kind}" data-id="${escape(id)}"${extra}>${text}</button>`;
   // Chữ sai bỏ lại ở một ô: ô còn mở tới lần vẽ cả sổ; vẽ rồi thì như ô hôm nay, ô về số của sổ, câu "Chưa lưu" đứng cạnh tới khi ô mở lại hay nhận số khác.
   const boDo = new Map();   // ô → { addr, text, was: số của ô lúc bỏ lại }
+  const chuBoDo = key => (boDo.has(key) ? `<span class="cell-error unsaved" role="status">Chưa lưu "${escape(boDo.get(key).text)}"</span>` : '');
   function catChuSai() {
     for (const [key, draft] of [...s.mo]) {
       boDo.set(key, { addr: draft.addr, text: draft.text.trim(), was: loi.shown(draft.addr) });
-      on.forget(draft.addr);
+      on.forget(draft.addr, true);   // số đang chờ hỏi ở ô đó vẫn chờ
     }
     for (const [key, item] of boDo) if (loi.shown(item.addr) !== item.was) boDo.delete(key);
   }
@@ -182,6 +183,7 @@
         el.innerHTML = `${format(o.col, value)}<i class="odd-q" aria-hidden="true">?</i>`;
         el.setAttribute('aria-label', `${was.label}, đã gõ ${format(o.col, value)}, chưa ghi`);
       }
+      el.insertAdjacentHTML('beforeend', chuBoDo(key));
       return;
     }
     if (command) {
@@ -204,7 +206,7 @@
         + (cho ? '' : said.moi ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
       return;
     }
-    el.innerHTML = plain() + (boDo.has(key) ? `<span class="cell-error unsaved" role="status">Chưa lưu "${escape(boDo.get(key).text)}"</span>` : '');
+    el.innerHTML = plain() + chuBoDo(key);
   }
   function paint() {
     for (const item of boDo.values()) touched.set(khoa(item.addr), item.addr);
@@ -432,6 +434,7 @@
       const at = s.active && khoa(s.active), dangHoi = Boolean(asked);
       shut();
       if (o.row === DUNG) {
+        if (!s.active && s.cho) on.stop(s.het);   // đã dừng vì không chắc: đứng ở ô dừng mà giấy vẫn không chắc, chỉ bấm chọn ô mới làm chắc lại
         if (s.loose) on.esc(); else on.read();   // đọc xong câu thì bỏ; số chưa biết của ô nào thì giữ
         if (!s.active) on.click(STOP);
       } else if (dangHoi || !waiting || s.draft || s.loose) on.esc();   // câu hỏi đã đóng thì Esc nữa không đưa đi đâu
@@ -550,7 +553,7 @@
   // ---- quanh một lần vẽ lại cả sổ ----
   let held = false;      // trước khi vẽ, tiêu điểm đang ở một ô của file này
   let agreeing = null;   // đang đứng ở nút đồng ý của câu này
-  ctx.leaveChecks.push(() => s.outbox.length > 0 || s.draft !== null || s.loose !== '' || s.mo.size > 0 || s.notices.some(x => x.value !== null));
+  ctx.leaveChecks.push(() => s.outbox.length > 0 || s.draft !== null || s.loose !== '' || s.mo.size > 0 || boDo.size > 0 || s.notices.some(x => x.value !== null));
   function loiTruocVe() {
     if (drawing++) return;
     const now = document.activeElement;
