@@ -338,7 +338,13 @@ class Ca:
         sai = []
         for may in mays or ("A",):
             self.tay("yen", may)
-            sai += self.so.sai_man(self.tay("man", may), f"{may} vừa yên")
+            thay = self.so.sai_man(self.tay("man", may), f"{may} vừa yên")
+            # Máy thứ hai chỉ đang xem: việc của người kia tới bằng tin đẩy, không kịp ngay lúc này. Chờ có hạn; máy vừa gõ thì không được chờ.
+            han = time.monotonic() + 15
+            while thay and may != (mays or ("A",))[0] and time.monotonic() < han:
+                time.sleep(0.3)
+                thay = self.so.sai_man(self.tay("man", may), f"{may} sau 15 giây")
+            sai += thay
             self.gui(may)
         sai += self.so.sai_db() + self.so.sai_lich_su()
         if self.loi:

@@ -316,12 +316,21 @@ jobs:
           exit 1
       - name: Trang đang chạy trên web
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --anh anh-nhap-lieu
+      # Các ca đã đi hết qua lõi mới. Ca của dán, đổi ngày, hoàn tác, khung ô Khác thêm vào khi từng phần đó chuyển sang (chặng 4).
+      - name: Đường nhập liệu mới (?nhap-loi=1)
+        run: >-
+          uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_nhap_lieu.py --loi --anh anh-nhap-lieu-loi
+          --ca go-gia,go-phi,gia-co-phi,mang-cham,mat-tra-loi,dong-goc,dong-goc-nhanh,dong-nghiep-o-khac,xung-dot,chuyen-bi-xoa,chuyen-sang-thang,mat-quyen,xoa-phi,xoa-phi-cham,xoa-phi-mat,xoa-dong-nghiep
+      - name: Tầng gửi của lõi, hai và ba máy, chuỗi ngẫu nhiên
+        run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_loi_gui.py --chuoi 80
       - name: Ảnh màn của ca đỏ (dữ liệu giả)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: anh-nhap-lieu
-          path: anh-nhap-lieu
+          path: |
+            anh-nhap-lieu
+            anh-nhap-lieu-loi
           if-no-files-found: ignore
           retention-days: 7
 
