@@ -322,7 +322,7 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-add button[type="submit"]').click();
   await drawer.locator('.fee-lines tbody tr').first().waitFor();
   await settled(page);
-  assert.deepEqual(strip(feePosts(world)[0][1]), { targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '200000', note: 'lưu bãi' });
+  assert.deepEqual(strip(feePosts(world)[0][1]), withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '200000', note: 'lưu bãi' }, null));
   assert.equal(await other(page, 'trip:11').innerText(), '200.000');
   assert.match(await other(page, 'trip:11').getAttribute('aria-label'), /\(1 khoản\)$/);
   // Thành tiền chỉ ở dòng chuyến ngay cạnh, khung không nhắc lại.
@@ -344,7 +344,9 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-del').first().click();
   await page.waitForFunction(() => document.querySelector('.fee-drawer .fee-add') && !document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  assert.equal(feePosts(world).at(-1)[0], '/api/v7/trips/fees/void-many');
+  // Đường nhập mới: xóa một khoản là một lệnh void mang số đã thấy.
+  assert.equal(feePosts(world).at(-1)[0], nhapLoi ? '/api/v7/trips/fees/void' : '/api/v7/trips/fees/void-many');
+  if (nhapLoi) assert.deepEqual(feePosts(world).at(-1)[1].saw, withSaw({}, '350000').saw);
   await drawer.locator('.fee-close').click();
   assert.equal(await drawer.isVisible(), false);
 }, world => { world.feeColumns = [1]; }));
@@ -675,7 +677,8 @@ const twoOther = world => {
 async function holdVoid(page) {
   let release;
   const gate = new Promise(done => { release = done; });
-  await page.route(url => url.pathname === '/api/v7/trips/fees/void-many', async route => { await gate; await route.continue(); });
+  // Xóa một khoản ở đường nhập mới đi lệnh void (mang số đã thấy), đường đang chạy đi void-many: giữ cả hai.
+  await page.route(url => /^\/api\/v7\/trips\/fees\/void(-many)?$/.test(url.pathname), async route => { await gate; await route.continue(); });
   return release;
 }
 const voids = world => feePosts(world).filter(([path]) => /\/void(-many)?$/.test(path)).map(([, body]) => [body.fee_line_ids, body.expected_version]);
@@ -824,7 +827,10 @@ test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau t
   }
   release();
   await settled(page);
-  assert.deepEqual(voids(world), [[[701], 1], [[702], 2]]);
+  // Đường nhập mới: mỗi khoản một lệnh void mang số đã thấy.
+  if (nhapLoi) assert.deepEqual(feePosts(world).map(([path, body]) => [path, body.fee_line_id, body.expected_version, body.saw]),
+    [['/api/v7/trips/fees/void', 701, 1, withSaw({}, '880000').saw], ['/api/v7/trips/fees/void', 702, 2, withSaw({}, '880000').saw]]);
+  else assert.deepEqual(voids(world), [[[701], 1], [[702], 2]]);
   await page.waitForFunction(() => /50\.000\.000/.test(document.querySelector('tr[data-row="trip-12"] > td:last-child')?.textContent ?? ''));
 }, twoOther));
 
@@ -882,7 +888,7 @@ test('khung phụ phí: bấm ra ngoài thì đóng; còn số chưa lưu thì �
   assert.equal(await drawer.isHidden(), true);
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
-    [['/api/v7/trips/fees/replace', { fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }]]);
+    [['/api/v7/trips/fees/replace', withSaw({ fee_line_id: 701, fee_type_id: 7, amount_vnd: '880000', note: 'lưu ca' }, '880000')]]);
 }, twoOther));
 
 test('khung phụ phí: tên chưa có thì gõ ngay ở cột Loại, Enter thêm loại rồi ghi khoản; tên không vào Ghi chú, dòng kế tiếp về lại Khác', async () => withPage(async ({ page, world }) => {
@@ -1100,7 +1106,11 @@ test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh t
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' });
+  // Đường nhập mới: khoản cũ đã xóa xong trước khi khoản mới đi, nên số đã thấy kèm theo phải là "chưa có khoản loại này".
+  // ĐỎ ở đường mới cho tới khi lõi (so-khach-v7-loi-nhap.js, doiDaThay) dời số đã thấy của khoản thêm sau một lệnh xóa hay sửa khoản của chính mình.
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), withSaw({ targets: [{ trip_id: 11 }], fee_type_id: 7, amount_vnd: '350000' }, null));
+  assert.deepEqual(world.trips[0].fee_lines.map(line => line.amount_vnd), ['350000'], 'khoản gõ sau lệnh xóa của chính mình phải được ghi');
+  assert.doesNotMatch(await page.locator('body').innerText(), /Chưa lưu/);
   assert.equal(await drawer.locator('.fee-add-amount').inputValue(), '');
 }, twoOther));
 

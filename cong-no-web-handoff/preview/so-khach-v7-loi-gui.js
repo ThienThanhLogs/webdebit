@@ -226,7 +226,10 @@ const SoKhachV7LoiGui = (() => {
       api.loi.lost(first, dropped, why);
       for (const m of rest) api.loi.lost(m, [], messages.get(m.lenh) || undefined);
     }
-    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan);
+    // Đổi ngày là một lệnh của trang đang chạy, không phải ô gõ: nút bấm lúc nó đang ghi hay đang đọc lại thì bị trả lại như hôm nay.
+    let guiNgay = false;
+    api.loi.wait(() => core.s.outbox.filter(c => c.state === 'wait').map(c => muc.get(c.id)).filter(Boolean), dangDan,
+      () => guiNgay || core.s.outbox.some(c => c.addr.col === 'date'));
 
     const answer = (y, reply) => { core.on.reply(y.id, reply); bao(); };
     async function read(channel) {
@@ -258,8 +261,7 @@ const SoKhachV7LoiGui = (() => {
         const old = new Set(before.map(item => String(item.id)));
         const fresh = lines.find(item => !old.has(String(item.id)) && Number(item.fee_type_id) === Number(line.fee_type_id) && String(item.amount_vnd) === y.value);
         if (fresh) newIds.set(String(line.id), String(fresh.id));
-      }
-      // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
+      }      // Dòng sổ gốc: lệnh tiền làm Thành tiền (gồm VAT) đổi mà câu trả lời không mang số đó, nên đọc lại trước lệnh kế. Chỉ tin khi sổ
       // đọc về đúng là bản lệnh này để lại; có người ghi sau thì giữ số đã thấy cũ cho máy chủ xét.
       if (kind === 'legacy' && col !== 'date' && col !== 'fee:domestic' && await read(channel)) {
         const data = channel.data(), row = rowOf(data, y.cell.row);
@@ -299,6 +301,7 @@ const SoKhachV7LoiGui = (() => {
         answer(y, { ok: false, code: error.code ?? 'INVALID_COMMAND' });
         return;
       }
+      guiNgay ||= y.cell.col === 'date';
       held = { c: core.s.outbox.find(item => item.id === y.id), line, before: rowOf(channel.data(), y.cell.row)?.fee_lines ?? [] };
       await settle(channel, y, await channel.send(command.path, command.body));
     }
@@ -316,7 +319,9 @@ const SoKhachV7LoiGui = (() => {
       else if (wrote && unread) channel.say(SAVED_UNREAD);
       else if (unread) channel.say([api.notSaved(), 'Chưa đọc được sổ mới. Tải lại trang rồi kiểm tra.'].filter(Boolean).join(' '));
       else if (wrote && !refusedAny) channel.say(api.notSaved() || 'Đã lưu.');
-      wrote = refusedAny = unread = false;
+      // Câu "Chưa lưu" của lệnh bị từ chối viết trước lượt đọc lại: sổ đã đọc về thì viết lại, không để nguyên "chưa đọc được sổ mới".
+      else if (refusedAny && api.notSaved()) channel.say(api.notSaved());
+      wrote = refusedAny = unread = guiNgay = false;
       for (const xem of [...nghe]) xem();   // bản đọc lại cuối lượt có thể vừa bỏ lệnh của một dòng đã mất
     }
 
@@ -384,6 +389,9 @@ const SoKhachV7LoiGui = (() => {
       // Lời hứa có thêm rut(): lệnh còn chờ tới lượt (chưa gửi gì) thì rút, trả true. Lõi chưa có cửa này (on.forget chỉ bỏ số chờ hỏi), nên gỡ ở
       // đây đúng như lõi gỡ một lệnh.
       doiNgay(row, iso) {
+        // Còn lệnh không phải ô gõ ở phía trước (chuỗi vừa dán, điều chỉnh tháng, phiếu…): đi đường cũ, ở đó ngày bị trả lại và được nêu,
+        // máy không tự gửi (NHAP-LIEU-01 chặng 1, v445, v447). Đứng sau ô gõ thì lõi xếp hàng như mọi ô.
+        if (api.loi.lenhKhac()) return null;
         const id = giao(on => { on.click({ row, col: 'date' }); on.input(iso); on.leave(); });
         if (id === null) return null;
         const rut = () => {
@@ -422,7 +430,7 @@ const SoKhachV7LoiGui = (() => {
       // 'cho': lần hoàn tác (hay lần đổi ngày) trước còn chưa xong. null: lõi không có lần đổi ngày nào của dòng này để hoàn tác.
       hoanTac(row) {
         if (core.s.outbox.some(item => item.addr.row === row && item.addr.col === 'date')) return 'cho';
-        if (typeof core.on.undo !== 'function') return null;
+        if (typeof core.on.undo !== 'function' || api.loi.lenhKhac()) return null;
         return giao(on => on.undo({ row, col: 'date' }));
       },
       // Còn trong hàng đợi: { chuaRo, dung, sau: có lệnh chưa rõ đang chặn hàng }. Xong: { ket: 'saved' | 'same' | 'refused' | 'conflict' | 'dropped', code, cau: câu của máy chủ }.
