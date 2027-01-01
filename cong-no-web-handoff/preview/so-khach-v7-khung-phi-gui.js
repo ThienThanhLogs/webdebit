@@ -142,7 +142,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     next();
   }
 
-  // ---- Việc đi qua lõi (?nhap-loi=1, NHAP-LIEU-01 chặng 4) ----
+  // ---- Việc đi qua lõi (NHAP-LIEU-01 chặng 4) ----
   // Mỗi việc là một ý định của lõi: thứ tự, khóa và Thử lại là của lõi với tầng gửi (api.nhapLoi); khung chỉ giữ dòng "đang lưu" và câu báo.
   let theo = [];   // việc đã giao, chưa có kết quả; job.id là mã lệnh (chưa có: đang thêm loại mới)
   function cho(job) { take(job); theo.push(job); }
@@ -179,7 +179,7 @@ window.SoKhachV7FeeBox = (boxEl, ctx, hooks) => {
     bao();
   }
   // Máy chủ từ chối vì số đã thấy, mà Thành tiền của dòng nay khác số người gõ đã đồng ý: nêu đúng lý do đó (câu của fee-ui) và trả số về ô như
-  // đường cũ, không phải hai nút "số của tôi / số đang có". Xét lại mỗi khi sổ đọc lại, vì lúc bị từ chối màn còn là sổ cũ.
+  // khoản bị từ chối khác, không phải hai nút "số của tôi / số đang có". Xét lại mỗi khi sổ đọc lại, vì lúc bị từ chối màn còn là sổ cũ.
   function lechThanhTien() {
     for (const job of refused.filter(item => item.xetLech && item.agreed?.size)) {
       // job.xetLech tắt: lượt xet() lồng trong bo() của việc trước đã xử lý việc này rồi.

@@ -1,17 +1,17 @@
-/* Khung Chi tiết phụ phí: đưa một việc đã Enter đi đâu, và tên loại phụ phí. Bật ?nhap-loi=1 (NHAP-LIEU-01 chặng 4) thì thêm, sửa số, sửa ghi
- * chú, xóa một khoản là một ý định của lõi, gửi qua api.nhapLoi (so-khach-v7-loi-gui.js), và khung (so-khach-v7-khung-phi-gui.js) chỉ giữ dòng
- * "đang lưu" với câu báo. Đổi loại, thêm cho nhiều chuyến, và mọi việc khi tắt thì đi hàng việc của khung: không ý định nào của lõi nói được
- * hai việc đầu, máy chủ so cả sổ. so-khach-v7-fee-ui.js dựng khung và dựng việc; nạp trước file đó. `drawer()`: khung đang mở. */
+/* Khung Chi tiết phụ phí: đưa một việc đã Enter đi đâu, và tên loại phụ phí. Thêm, sửa số, sửa ghi chú, xóa một khoản là một ý định của lõi
+ * nhập liệu (NHAP-LIEU-01 chặng 4), gửi qua api.nhapLoi (so-khach-v7-loi-gui.js), và khung (so-khach-v7-khung-phi-gui.js) chỉ giữ dòng
+ * "đang lưu" với câu báo. Đổi loại và thêm cho nhiều chuyến đi hàng việc của khung: không ý định nào của lõi nói được hai việc đó, máy chủ so
+ * cả sổ. so-khach-v7-fee-ui.js dựng khung và dựng việc; nạp trước file đó. `drawer()`: khung đang mở. */
 window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
   'use strict';
   const { api } = ctx;
-  const core = () => api.nhapLoi ?? null;   // cửa của lõi nhập liệu, chỉ có khi bật
+  const core = () => api.nhapLoi;           // cửa của lõi nhập liệu; so-khach-v7-loi-dom.js dựng nó sau file này nên hỏi lúc dùng
   let seen = null;                          // số người gõ thấy lúc gõ chữ số đầu của khoản mới (api.nhapLoi.chup)
   drawerEl.addEventListener('input', event => {
     if (!event.target.matches('.fee-add-amount')) return;
     const target = drawer()?.batch ? null : drawer()?.target;
     if (!event.target.value.trim()) seen = null;
-    else if (core() && target && seen?.row !== target) seen = core().chup(target);
+    else if (target && seen?.row !== target) seen = core().chup(target);
   });
 
   // Loại mang tên này: chưa có thì thêm vào danh mục dùng chung mọi sổ (made), tên chỉ khác dấu, chữ hoa hay khoảng trắng với loại đã có thì
@@ -40,8 +40,8 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
     return made ? '' : `Đã có loại ${type.name} nên chọn loại đó. Enter để lưu.`;
   }
 
-  // Khoản lõi nhận được: đang bật, bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc (hai đường thì mất thứ tự).
-  const takes = (target, line) => Boolean(core()?.coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
+  // Khoản lõi nhận được: bản sổ đưa vào lõi có khoản đó, và khoản không còn việc nào ở hàng việc của khung (hai hàng thì mất thứ tự).
+  const takes = (target, line) => Boolean(core().coKhoan(target, box.now(line.id))) && !box.inOldQueue(line.id);
   // Sửa số hay ghi chú của một khoản. line: khoản như khung đang hiện, gồm phần đổi còn đang lưu.
   async function change(job, line) {
     if (!takes(job.where, line)) { box.add(job); return; }
@@ -62,7 +62,7 @@ window.SoKhachV7FeeSend = (drawerEl, ctx, box, drawer) => {
   async function add(job) {
     const typed = seen;
     seen = null;
-    if (!core() || job.where === 'batch') { box.add(job); return; }
+    if (job.where === 'batch') { box.add(job); return; }
     const chup = typed?.row === job.where ? typed : core().chup(job.where);
     // Dòng người gõ đã đồng ý một Thành tiền gồm cả việc còn đợi: việc trước không lưu được thì số đồng ý sai, mà lõi gửi không xét. Đợi rồi
     // đi hàng việc của khung, ở đó Thành tiền được so lại trước khi gửi.

@@ -2,11 +2,11 @@
  * Máy chủ giả giữ phiên bản sổ như API thật (lệnh sai phiên bản → STALE_LEDGER, lệnh đúng trả phiên bản mới). Dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, posts, focused, settled, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage, posts, focused, settled } = require('./so-khach-v7-browser-world');
 
-// Đường nhập mới: ô vừa dán hiện số ngay, nên chữ trong ô chưa có nghĩa là lệnh đã đi hết. Đợi trang gửi và đọc lại xong.
-const allSent = async page => { if (nhapLoi) await settled(page); };
-// Lệnh giá của đường mới không mang phụ phí (giao thức mục 9) mà mang số đã thấy ở đúng ô lúc bấm Ghi (mục 4).
+// Ô vừa dán hiện số ngay, nên chữ trong ô chưa có nghĩa là lệnh đã đi hết. Đợi trang gửi và đọc lại xong.
+const allSent = settled;
+// Lệnh giá không mang phụ phí (giao thức mục 9) mà mang số đã thấy ở đúng ô lúc bấm Ghi (mục 4).
 const seen = vnd => (typeof vnd === 'string' ? { state: 'value', vnd, month: '2026-09' } : { state: vnd === null ? 'null' : 'missing', month: '2026-09' });   // ô giá trống: 'null'; loại phí chưa có khoản: 'missing'
 const priceBody = w => pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, 'other_fee_vnd' in body, body.saw, body.expected_version]);
 
@@ -59,9 +59,7 @@ test('một cột theo thứ tự: xem lại giá cũ → mới và nợ trướ
   await page.locator('.paste-write').click();
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
   await allSent(page);
-  if (nhapLoi) assert.deepEqual(priceBody(w), [[11, '45000000', false, seen('50000000'), 1], [13, '30000000', false, seen(null), 2], [15, '42000000', false, seen('40000000'), 3]]);
-  else assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd, body.expected_version]),
-    [[11, '45000000', null, 1], [13, '30000000', null, 2], [15, '42000000', null, 3]]);
+  assert.deepEqual(priceBody(w), [[11, '45000000', false, seen('50000000'), 1], [13, '30000000', false, seen(null), 2], [15, '42000000', false, seen('40000000'), 3]]);
   assert.equal(new Set(pricePosts(w).map(body => body.idempotency_key)).size, 3);
   assert.match(await toast(page).innerText(), /Đã ghi 3 giá\./);
   assert.equal(await page.locator('.paste-review').count(), 0);
@@ -135,15 +133,10 @@ test('mất mạng giữa chừng: Thử lại gửi đúng lệnh cũ rồi ghi
     });
     await paste(page, 11, '45000000\n30000000\n42000000');
     await page.locator('.paste-write').click();
-    if (nhapLoi) {   // NHAP-LIEU-01 (12): số bị từ chối đứng ở ô của nó, các số khác vẫn ghi; câu nêu đúng ô và số chưa lưu
-      await page.waitForFunction(() => /Ghi được 2\/3 giá\./.test(document.querySelector('.cn-toast .live-notice')?.textContent ?? ''));
-      assert.match(await toast(page).innerText(), /Ghi được 2\/3 giá\. Chưa lưu Đơn giá chuyến DEMU0000013 \(30\.000\.000 đ\): Sổ vừa thay đổi\./);
-      assert.deepEqual(pricePosts(w).map(body => body.trip_id), [11, 15]);
-    } else {
-      await page.waitForFunction(() => /Ghi được 1\/3 giá rồi dừng/.test(document.querySelector('.cn-toast .live-notice')?.textContent ?? ''));
-      assert.match(await toast(page).innerText(), /Ghi được 1\/3 giá rồi dừng: Sổ vừa thay đổi\./);
-      assert.deepEqual(pricePosts(w).map(body => body.trip_id), [11]);
-    }
+    // NHAP-LIEU-01 (12): số bị từ chối đứng ở ô của nó, các số khác vẫn ghi; câu nêu đúng ô và số chưa lưu.
+    await page.waitForFunction(() => /Ghi được 2\/3 giá\./.test(document.querySelector('.cn-toast .live-notice')?.textContent ?? ''));
+    assert.match(await toast(page).innerText(), /Ghi được 2\/3 giá\. Chưa lưu Đơn giá chuyến DEMU0000013 \(30\.000\.000 đ\): Sổ vừa thay đổi\./);
+    assert.deepEqual(pricePosts(w).map(body => body.trip_id), [11, 15]);
     assert.equal(await page.locator('.retry-command').count(), 0);
   }, world);
 });
@@ -244,7 +237,7 @@ const typePrice = async (page, id, value) => {
   await settled(page);
 };
 
-test('người khác đổi một ô sắp dán lúc màn chưa vẽ: bấm Ghi thì chỉ ô đó không ghi và được nêu, số của họ còn nguyên', { skip: !nhapLoi }, async () => withPage(async ({ page, world: w }) => {
+test('người khác đổi một ô sắp dán lúc màn chưa vẽ: bấm Ghi thì chỉ ô đó không ghi và được nêu, số của họ còn nguyên', async () =>withPage(async ({ page, world: w }) => {
   await paste(page, 11, '45000000\n30000000\n42000000');
   theirs(w, 13, '52000000');
   await page.locator('.paste-write').click();
@@ -254,7 +247,7 @@ test('người khác đổi một ô sắp dán lúc màn chưa vẽ: bấm Ghi 
   assert.deepEqual(w.trips.filter(trip => [11, 13, 15].includes(trip.id)).map(trip => trip.unit_price_vnd).sort(), ['42000000', '45000000', '52000000']);
 }, world));
 
-test('khung xem lại còn mở mà một ô khác đang lưu: khung còn nguyên; người khác đổi ô sắp dán thì khung đóng, không gửi gì', { skip: !nhapLoi }, async () => withPage(async ({ page, world: w }) => {
+test('khung xem lại còn mở mà một ô khác đang lưu: khung còn nguyên; người khác đổi ô sắp dán thì khung đóng, không gửi gì', async () =>withPage(async ({ page, world: w }) => {
   await paste(page, 11, '45000000\n30000000');
   await typePrice(page, 15, '41000000');
   assert.equal(await page.locator('.paste-review .paste-write').innerText(), 'Ghi 2 giá');
@@ -288,7 +281,7 @@ test('dán cột phụ phí: xem lại cũ → mới, chuyến chưa giá không
   await page.locator('.paste-write').click();
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:15"][data-fee-type="1"]')?.textContent === '5.000');
   await allSent(page);
-  if (nhapLoi) assert.deepEqual(feePosts(w).map(body => body.saw), [seen(), seen(), seen()], 'ba ô đang trống');
+  assert.deepEqual(feePosts(w).map(body => body.saw), [seen(), seen(), seen()], 'ba ô đang trống');
   assert.deepEqual(feePosts(w).map(body => [body.target.trip_id, body.fee_type_id, body.amount_vnd, body.expected_version]),
     [[11, 1, '1200000', 1], [13, 1, '300000', 2], [15, 1, '5000', 3]]);
   assert.match(await toast(page).innerText(), /Đã ghi 3 ô phụ phí\./);
@@ -352,9 +345,9 @@ test('ô chưa giá có giá booking: mở ô điền sẵn, rời ô không ghi
   await cell.click();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('45.000.000'));
-  // Đường nhập mới: lệnh giá mang số đã thấy (ô đang trống) và không kèm phí.
+  // Lệnh giá mang số đã thấy (ô đang trống) và không kèm phí.
   assert.deepEqual(pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd, body.saw]),
-    [nhapLoi ? [13, '45000000', undefined, { state: 'null', month: '2026-09' }] : [13, '45000000', null, undefined]]);
+    [[13, '45000000', undefined, { state: 'null', month: '2026-09' }]]);
 }, wb => { world(wb); wb.sheetSync.booking_prices = { 13: { text: '45tr + 1tr5', unit_price_vnd: '45000000', other_fee_vnd: '1500000' } }; }));
 
 test('ô có giá booking: Tab rời ô mà chưa sửa không ghi; gõ chữ số khi đứng ở ô thì thay giá gợi ý', async () => withPage(async ({ page, world: w }) => {
@@ -403,7 +396,7 @@ for (const [name, [refusal, sentFee]] of Object.entries(FEE_WHILE_PASTING)) {
     await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
     await allSent(page);
     assert.deepEqual(posts(w).filter(([path]) => /fees|trips\/price/.test(path)).map(([, body]) => body.amount_vnd ?? [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]),
-      ['700000', [11, '45000000', nhapLoi ? undefined : sentFee], [13, '30000000', nhapLoi ? undefined : null]]);   // đường mới: phụ phí của chuyến do máy chủ giữ
+      ['700000', [11, '45000000', undefined], [13, '30000000', undefined]]);   // phụ phí của chuyến do máy chủ giữ
     assert.equal(w.trips[0].other_fee_vnd, sentFee);
   }, wb => {
     feeWorld(wb, [1]);
@@ -423,9 +416,9 @@ for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: gi�
     left = fails;
     await page.locator('.paste-write').click();
     if (fails === 3) {
-      // Đường mới: số bị từ chối đứng riêng, số thứ hai vẫn ghi (NHAP-LIEU-01 (12)).
-      await page.locator('.cn-toast .live-notice', { hasText: nhapLoi ? 'Ghi được 1/2 giá.' : 'Ghi được 0/2 giá rồi dừng' }).waitFor();
-      assert.equal(pricePosts(w).length, nhapLoi ? 1 : 0);
+      // Số bị từ chối đứng riêng, số thứ hai vẫn ghi (NHAP-LIEU-01 (12)).
+      await page.locator('.cn-toast .live-notice', { hasText: 'Ghi được 1/2 giá.' }).waitFor();
+      assert.equal(pricePosts(w).length, 1);
       await page.locator('.paste-review').waitFor({ state: 'detached' });
       await paste(page, 11, '45000000\n30000000');
       await page.locator('.paste-write').click();
@@ -433,8 +426,7 @@ for (const [name, fails] of Object.entries({ 'rồi máy chủ sống lại: gi�
     await page.waitForFunction(() => document.querySelector('td.editable[data-trip="13"]')?.textContent.startsWith('30.000.000'));
     await allSent(page);
     const sentPrices = pricePosts(w).map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]);
-    if (!nhapLoi) assert.deepEqual(sentPrices, [[11, '45000000', '200000'], [13, '30000000', null]]);
-    else assert.deepEqual([sentPrices.sort(), w.trips[0].other_fee_vnd], [[[11, '45000000', undefined], [13, '30000000', undefined]], '200000']);
+    assert.deepEqual([sentPrices.sort(), w.trips[0].other_fee_vnd], [[[11, '45000000', undefined], [13, '30000000', undefined]], '200000']);
   }, wb => {
     feeWorld(wb, [1]);
     Object.assign(wb.trips[0], { fee_lines: [{ id: 701, fee_type_id: 1, amount_vnd: '200000', note: null }], other_fee_vnd: '200000', amount_vnd: '50200000' });

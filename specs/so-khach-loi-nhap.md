@@ -155,7 +155,7 @@ Phụ phí lạ và v462 (giá trống, xóa giá) chưa có giá trị nào đ�
 
 Do Claude đặt 1/1/2027. Mỗi ô chỉ có một đường ghi: đã qua lõi thì đường cũ của ô đó không được gọi.
 
-1. **Công tắc.** `?nhap-loi=1` bật đường mới cho các ô đã chuyển; không có thì trang y như cũ. Chỉ dùng để làm dần và để so hai đường. Chặng 6 gỡ cả công tắc lẫn mã cũ; tắt công tắc không phải là đã gỡ.
+1. **Công tắc (đã gỡ ở chặng 6).** Trong lúc làm dần, `?nhap-loi=1` bật đường mới cho các ô đã chuyển và không có thì trang y như cũ. Nay trang chỉ còn một đường, qua lõi.
 2. **Lõi thấy đúng thứ người dùng thấy.** `on.snapshot` gọi ngay **sau khi màn vẽ xong**, không phải lúc dữ liệu về. Trang vẫn hoãn vẽ trong lúc ô nhập đang mở, nên `saw` luôn là số đang hiện trên màn; bản mới hơn mà màn chưa vẽ thì máy chủ so.
 3. **Hàng.** `on.snapshot` kèm `rows` (`shown`, `empty`, `work`, `doubt`, `loose` của mỗi hàng) và `todo` (đang lọc Cần xử lý), đúng nghĩa ở [`so-khach-v7-con-tro.js`](../cong-no-web-handoff/preview/so-khach-v7-con-tro.js). Lõi giữ `State` của file đó và gọi `arrive`, `leave`, `answered`, `pasted`, `unsure` để biết ô kế; luật mốc ở mục 6 xét sau cùng: hai luật khác nhau thì dừng. Không viết luật "ô kế" ở chỗ thứ ba.
 4. **Ô nhập là một thẻ `input` thật** trong ô của bảng (bộ gõ tiếng Việt, bàn phím điện thoại, Ctrl+Z trong ô). Lõi nhận cả chữ đang có (`on.input`), không nhận từng phím đã đoán. Chữ sai thì ô còn mở kèm lý do, Enter không đi, như hiện nay.

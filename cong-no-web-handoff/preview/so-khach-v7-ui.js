@@ -501,7 +501,7 @@
     // Câu hỏi chuyển tháng còn mở không cản việc vẽ: dời theo sang bảng mới (so-khach-v7-cau-hoi-mo.js).
     const drawSnapshot = data => { asks.draw(data, drawBook); ctx.tellLostWaits(); };   // khoản phí chờ phải bỏ vì sổ đổi thì nói sau khi vẽ xong
     function drawBook(data) {
-      ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); ?nhap-loi=1 gỡ ô nhập trước đó
+      ctx.loiTruocVe?.(); const focus = ctx.focusMark();   // vẽ lại thay cả #app: giữ tiêu điểm ở đúng ô (so-khach-v7-edit-ui.js); lõi nhập liệu gỡ ô nhập của nó trước đó
       redrawDue = false;
       snapshot = data;
       ctx.imagesOnSnapshot?.(data);

@@ -38,7 +38,7 @@
 .odd-end.loi-cuoi.two>.odd-extra{line-height:26px}
 .subtotal-note:has(>.loi-cuoi.two){height:54px}
 
-/* Đường nhập mới (?nhap-loi=1, so-khach-v7-loi-dom.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
+/* Lõi nhập liệu (so-khach-v7-loi-dom.js, so-khach-v7-loi-ve.js): số trong khay là nút, ô đụng số người khác có hai nút, dòng đã dừng. */
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep){border:1px solid var(--warning-line);border-radius:var(--radius-md);background:var(--surface);color:inherit;font:inherit;font-size:13px;cursor:pointer}
 :is(.loi-so,.loi-bo,.loi-ghi,.loi-giu,.loi-tiep):focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
 .odd-extra :is(.loi-so,.loi-bo){height:24px;padding:0 5px}.odd-extra .loi-bo{margin-left:-1px}

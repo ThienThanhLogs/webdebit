@@ -2,7 +2,7 @@
  * specs/v7-phu-phi-nhieu-loai.md. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage: openPage, reload, settled, nhapLoi } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, reload, settled } = require('./so-khach-v7-browser-world');
 // Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
 const withPage = (run, setup = () => {}) => openPage(run, world => { world.todayMonth = '2026-09-01'; setup(world); });
 
@@ -11,8 +11,8 @@ const own = (page, target, type) => page.locator(`td.fee.own[data-fee-target="${
 const other = (page, target) => page.locator(`td.fee-other[data-fee-target="${target}"]`);
 const amountOf = (page, row) => page.locator(`tr[data-row="${row}"] > td:last-child`);
 const strip = body => Object.fromEntries(Object.entries(body).filter(([name]) => !['idempotency_key', 'customer_id', 'expected_version'].includes(name)));
-// SK-001: đường mới gửi thêm số đã thấy (saw) của ô; đường cũ không gửi.
-const withSaw = (body, vnd) => (nhapLoi ? { ...body, saw: { month: '2026-09', ...(vnd === null ? { state: 'missing' } : { state: 'value', vnd }) } } : body);
+// SK-001: lệnh mang số đã thấy (saw) của ô.
+const withSaw = (body, vnd) => ({ ...body, saw: { month: '2026-09', ...(vnd === null ? { state: 'missing' } : { state: 'value', vnd }) } });
 
 test('sổ mặc định chỉ có cột Khác; ba cột riêng vẫn vừa 1280×720, Tổng tháng có tổng từng cột', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-other').first().waitFor();
@@ -345,9 +345,9 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
   await drawer.locator('.fee-del').first().click();
   await page.waitForFunction(() => document.querySelector('.fee-drawer .fee-add') && !document.querySelector('.fee-drawer tbody'));
   await settled(page);
-  // Đường mới xóa một khoản bằng /void, một mã, kèm số đã thấy.
-  assert.equal(feePosts(world).at(-1)[0], nhapLoi ? '/api/v7/trips/fees/void' : '/api/v7/trips/fees/void-many');
-  if (nhapLoi) assert.deepEqual({ ...strip(feePosts(world).at(-1)[1]), fee_line_id: 'id' }, withSaw({ fee_line_id: 'id' }, '350000'));
+  // Xóa một khoản đi /void, một mã, kèm số đã thấy.
+  assert.equal(feePosts(world).at(-1)[0], '/api/v7/trips/fees/void');
+  assert.deepEqual({ ...strip(feePosts(world).at(-1)[1]), fee_line_id: 'id' }, withSaw({ fee_line_id: 'id' }, '350000'));
   await drawer.locator('.fee-close').click();
   assert.equal(await drawer.isVisible(), false);
 }, world => { world.feeColumns = [1]; }));
@@ -678,7 +678,7 @@ const twoOther = world => {
 async function holdVoid(page) {
   let release;
   const gate = new Promise(done => { release = done; });
-  // Xóa một khoản ở đường nhập mới đi lệnh void (mang số đã thấy), đường đang chạy đi void-many: giữ cả hai.
+  // Xóa một khoản đi lệnh void (mang số đã thấy), xóa nhiều khoản một lượt đi void-many: giữ cả hai.
   await page.route(url => /^\/api\/v7\/trips\/fees\/void(-many)?$/.test(url.pathname), async route => { await gate; await route.continue(); });
   return release;
 }
@@ -828,8 +828,8 @@ test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau t
   }
   release();
   await settled(page);
-  assert.deepEqual(voids(world), nhapLoi ? [[701, 1], [702, 2]] : [[[701], 1], [[702], 2]]);
-  if (nhapLoi) assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+  assert.deepEqual(voids(world), [[701, 1], [702, 2]]);
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
     [701, 702].map(fee_line_id => ['/api/v7/trips/fees/void', withSaw({ fee_line_id }, '880000')]));
   await page.waitForFunction(() => /50\.000\.000/.test(document.querySelector('tr[data-row="trip-12"] > td:last-child')?.textContent ?? ''));
 }, twoOther));
@@ -1074,8 +1074,7 @@ test('COT-PHI-CANH-KHAC-01: + Loại mới: gõ tên rồi Enter là thêm loạ
   assert.deepEqual(bookPosts(world).at(-1), [made.id, 4]);
 }, someFees));
 
-// Hai đường: đường đang chạy và ?nhap-loi=1.
-for (const [duong, query] of [['', ''], [' (đường nhập mới)', '&nhap-loi=1']]) test(`khung phụ phí: chuyến bị xóa khi một khoản đang lưu và khoản kế đang gõ dở: số đang gõ ở lại, khoản không lưu được vẫn được nêu tên${duong}`, async () => withPage(async ({ page, world }) => {
+test('khung phụ phí: chuyến bị xóa khi một khoản đang lưu và khoản kế đang gõ dở: số đang gõ ở lại, khoản không lưu được vẫn được nêu tên', async () => withPage(async ({ page, world }) => {
   let go; const gate = new Promise(done => { go = done; });
   await page.route(url => url.pathname.endsWith('/fees/add'), async route => { await gate; await route.continue(); });
   await other(page, 'trip:11').click();
@@ -1091,7 +1090,7 @@ for (const [duong, query] of [['', ''], [' (đường nhập mới)', '&nhap-loi
   assert.equal(await drawer.isVisible(), true);
   await settled(page);
   assert.doesNotMatch(await page.locator('body').innerText(), /đang lưu/);
-}, world => { world.query = query; }));
+}));
 
 test('khung phụ phí: đang gõ khoản mới mà sổ vẽ lại vì lệnh trước vừa lưu xong thì số đang gõ và con trỏ còn nguyên', async () => withPage(async ({ page, world }) => {
   const release = await holdVoid(page), drawer = page.locator('.fee-drawer');
