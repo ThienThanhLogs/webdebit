@@ -10,7 +10,7 @@
 
 const khoa = (o) => `${o.row}|${o.col}`;
 const LOI_CAI = ["mat-con-tro", "mui-ten-bi-nuot", "o-diec", "hop-nuot-so", "so-chui-duoi-hop", "nhap-theo-vi-tri", "ve-de-nhap", "nhan-ban-cu", "so-luc-gui", "khong-so", "bao-som", "bao-tat-som", "bo-ca-hang", "bo-theo", "khoa-moi", "tra-loi-cu-de",
-  "di-theo-dong-moi", "di-theo-ma", "moc-luc-go", "dung-khi-ve-lai", "duoi-so-dang-go", "bam-la-ghi", "noi-so", "quen-so-khay", "cat-doi-so",
+  "di-theo-dong-moi", "di-theo-ma", "moc-luc-go", "dung-khi-ve-lai", "duoi-so-dang-go", "bam-la-ghi", "noi-so", "quen-so-khay", "khay-sai-cot", "cat-doi-so",
   "gia-la-gui-luon", "hoi-chan-hang", "saw-so-cho", "quay-ve-dong-duoi", "moc-moi-khi-tra-loi", "hoi-che-so-moi", "cau-bao-con-mai",
   "tu-ghi-de", "ghi-de-mu", "ban-moi-tat-bao", "quen-thang", "chuyen-mat-thi-bo", "khoa-dung-ca-so", "khoa-van-gui", "tu-chay-lai", "het-quyen-bo-so"];
 
@@ -47,7 +47,7 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
   const lac = (x) => s.thang.get(x.addr.row) !== x.thang;
   const boRa = (c) => s.outbox.splice(s.outbox.indexOf(c), 1);
   // Chuyến đã xóa hay đã sang tháng khác: số về khay kèm chỗ cũ (tu), chờ người dùng chọn ô. Không tự bay vào ô nào, kể cả ở lần bấm kế.
-  const veKhay = (x) => note("chua-vao-o", null, x.value, { tu: x.addr });
+  const veKhay = (x) => note("chua-vao-o", null, x.value, { tu: x.addr, cot: x.addr.col });
   function xetHang() {
     for (const c of s.outbox.filter((x) => (x.state === "wait" || x.state === "ask") && lac(x))) { boRa(c); if (sai !== "chuyen-mat-thi-bo") veKhay(c); }
     for (const x of s.notices.filter((y) => y.kind === "xung-dot" && lac(y))) { s.notices.splice(s.notices.indexOf(x), 1); veKhay(x); }
@@ -55,18 +55,20 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
   // "Ghi số của tôi": lệnh mới, số đã thấy là số của đồng nghiệp đang hiện cạnh đó, nên máy chủ vẫn so lại.
   function cuaToi(x) {
     s.notices.splice(s.notices.indexOf(x), 1);
-    moi({ addr: x.addr, saw: shown(x.addr), value: x.value, thang: x.thang, dongY: x.dongY, mu: sai === "ghi-de-mu" });
+    // Đồng ý lúc trước là cho số cũ của ô; cột phí thì hỏi lại với số đang có (PHI-ROI-O-01).
+    moi({ addr: x.addr, saw: shown(x.addr), value: x.value, thang: x.thang, dongY: x.dongY && x.addr.col !== "phi", mu: sai === "ghi-de-mu" });
   }
-  const vaoKhay = (value) => { const t = note("chua-vao-o", null, value); s.cho?.push(t); return t; };
+  // cot: số gõ ở cột nào (giá hay phí). Bấm chọn ô cột khác thì số ở lại khay: giá không rơi vào ô phí (mục 6 điểm 6 của giao thức).
+  const vaoKhay = (value, cot = s.active?.col ?? s.cot) => { const t = note("chua-vao-o", null, value, { cot }); s.cho?.push(t); return t; };
   const cat = () => { if (s.loose) { vaoKhay(s.loose); s.loose = ""; } };
-  const dung = () => { s.active = null; s.ve = null; s.cho ??= []; };
+  const dung = () => { if (s.active) s.cot = s.active.col; s.active = null; s.ve = null; s.cho ??= []; };
   const chonO = (o) => { s.active = o; s.tuMay = false; s.moc = [...s.order]; };
   // Số từ khay đặt vào ô: chưa phải lệnh ghi, còn đi theo tay bấm cho tới khi Enter.
   function dat(t) {
     s.notices.splice(s.notices.indexOf(t), 1);
-    s.draft = { addr: s.active, saw: daThay(s.active), thang: s.thang.get(s.active.row), text: t.value, khay: true };
+    s.draft = { addr: s.active, saw: daThay(s.active), thang: s.thang.get(s.active.row), text: t.value, khay: true, cot: t.cot };
   }
-  function traKhay() { const t = note("chua-vao-o", null, s.draft.text); s.draft = null; return t; }
+  function traKhay() { const t = note("chua-vao-o", null, s.draft.text, { cot: s.draft.cot }); s.draft = null; return t; }
   function chot() {
     const d = s.draft;
     s.draft = null;
@@ -81,7 +83,7 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
       const d = s.draft;
       s.draft = null;
       dung();
-      if (d?.khay) vaoKhay(d.text); else if (d && sai !== "cat-doi-so") s.loose = d.text; else if (d) vaoKhay(d.text); // đang gõ dở thì gõ tiếp ở khay
+      if (d?.khay) vaoKhay(d.text, d.cot ?? null); else if (d && sai !== "cat-doi-so") s.loose = d.text; else if (d) vaoKhay(d.text); // đang gõ dở thì gõ tiếp ở khay
     } else if (sai !== "di-theo-ma" && sai !== "di-theo-dong-moi") {
       const lech = truoc(s.moc, o.row) !== truoc(s.order, o.row);
       if (s.tuMay && (lech || sai === "dung-khi-ve-lai")) dung();
@@ -136,6 +138,7 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
       chot();
       if (s.ve) { quayVe(); return; }
       if (!s.active || s.active.row === "DUNG") return;
+      s.cot = s.active.col;
       s.active = duoi(s.active);
       s.tuMay = true;
       if (!s.active) dung();
@@ -144,7 +147,9 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
     click(o) {
       const dangGo = Boolean(s.draft && !s.draft.khay);
       cat();
-      const theo = s.draft?.khay && sai !== "bam-la-ghi" ? traKhay() : s.cho?.[0];
+      const dau = s.draft?.khay && sai !== "bam-la-ghi" ? traKhay() : s.cho?.[0], cungCot = !["gia", "phi"].includes(dau?.cot) || o.col === "khac" || dau.cot === o.col;
+      if (dangGo) s.cot = s.active.col; // bỏ dở một số rồi đi trả lời: trả lời xong mà phải dừng thì giấy vẫn đang ở cột này
+      const theo = cungCot || sai === "khay-sai-cot" ? dau : undefined;
       chot();
       s.dialog = false;
       // Bấm vào ô có số chờ là ghé trả lời, không phải chọn chỗ chép mới. Bỏ dở một số ở chỗ cũ thì không biết giấy tới đâu: trả lời xong thì dừng.
@@ -197,7 +202,7 @@ function taoLoi({ order, cells, version, hoi = () => null, thang = null }, sai =
       let at = o;
       for (const value of values) {
         if (!at) s.cho ??= [];
-        if (nhanSo(at)) { moi({ addr: at, saw: daThay(at), value, source: "paste" }); at = duoi(at); } else vaoKhay(value);
+        if (nhanSo(at)) { moi({ addr: at, saw: daThay(at), value, source: "paste" }); at = duoi(at); } else vaoKhay(value, o.col);
       }
     },
     add(row, value) { moi({ addr: { row, col: "them" }, saw: null, value, add: true }); }, // cộng một khoản: không có "số đã thấy" để so

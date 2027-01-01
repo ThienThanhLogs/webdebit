@@ -18,6 +18,8 @@ const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
 const dotBien = require(path.join(BO, "dot-bien.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
 const haiMay = require(path.join(BO, "hai-may.js"));
+const { chepGiay } = require(path.join(BO, "chep-giay.js"));
+const loiThat = require("./so-khach-v7-loi-nhap.js");
 
 test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị phạm", () => {
   let ghi = 0;
@@ -28,7 +30,7 @@ test("mô hình lõi: 4.000 chuỗi ngẫu nhiên, không bất biến nào bị
 test("mô hình lõi: mỗi lỗi cài sẵn đều bị bắt", () => {
   for (const sai of LOI_CAI) {
     let bat = null;
-    for (let hat = 1; hat <= 300 && !bat; hat += 1) {
+    for (let hat = 1; hat <= 1500 && !bat; hat += 1) {
       try { chayChuoi(hat, sai); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; bat = loi; }
     }
     assert.ok(bat, `lỗi cài "${sai}" lọt lưới`);
@@ -236,9 +238,47 @@ test("hai máy: mỗi lỗi trái quyết định (12) bị ít nhất một ca 
   for (const sai of TRAI) assert.ok(Object.values(haiMay.CA).some((chay) => { try { chay((dau) => taoLoi(dau, sai), "gia"); return false; } catch { return true; } }), `lỗi cài "${sai}" lọt lưới`);
 });
 
+// Một người chép một cột số từ giấy rồi quay lại trả lời giá chờ (chep-giay.js). Chạy thẳng trên lõi thật: mô hình chỉ có một phần luật con trỏ.
+const COT_LOI = { gia: "price", phi: "fee:1", khac: "other", them: "other" };
+const noiLoi = (sai = () => {}) => (dau) => {
+  const loi = loiThat.tao({ ...dau, session: "t", policy: { arrows: "ignore", secondMove: "hold" } }), { on, s } = loi, { snapshot, reply } = on, pump = loi.pump;
+  loi.pump = () => { const m = pump(); return m && { id: m.id, addr: { row: String(m.cell.row.id), col: m.cell.col }, saw: m.saw?.state === "value" ? m.saw.vnd ?? m.saw.text : null, value: m.value }; };
+  on.snapshot = (v, cells, order, thang) => snapshot(v, cells, order, { thang });
+  on.reply = (id, r) => reply(id, r.code === "ROW_GONE" ? { ...r, code: "TRIP_NOT_FOUND" } : r);
+  // Luật con trỏ sai cài ở ngoài lõi: trả lời xong, lõi đã đặt con trỏ, rồi dời nó đi. Không phụ thuộc chữ trong mã nguồn của lõi.
+  const cho = (o) => s.outbox.some((x) => x.state === "ask" && x.addr.row === o.row && x.addr.col === o.col), bam = on.click;
+  let xem = null, ghe = null;
+  on.click = (o) => { if (o && cho(o)) ghe ??= { xem }; else ghe = null; xem = o && !cho(o) && loi.shown(o) !== null ? o : null; bam(o); };
+  for (const phim of ["answer", "esc"]) { const cu = on[phim]; on[phim] = (...a) => { const g = ghe; cu(...a); ghe = null; if (g) sai({ s, bam, cho, xem: g.xem, hienCo: loi.shown }); }; }
+  return loi;
+};
+const chepDo = (sai, so) => { const do_ = new Map(); let ve = 0; for (let hat = 1; hat <= so; hat += 1) try { ve += chepGiay(hat, noiLoi(sai), COT_LOI); } catch (loi) { if (!(loi instanceof ViPham)) throw loi; do_.set(hat, loi.message); } return { do_, ve }; };
+const o = (row, col) => ({ row, col });
+const TRO_SAI = {
+  "về giá chỉ vừa bấm xem": ({ bam, xem, s }) => { if (xem && s.active && s.active.row !== "DUNG") bam(xem); },
+  "trả lời xong luôn dừng": ({ bam }) => bam(null),
+  "ô máy đưa tới coi như tự chọn": ({ bam, s }) => { if (s.active) bam({ ...s.active }); },
+  "xuống giá chờ đầu cột thay vì ngay dưới": ({ bam, cho, s }) => { const a = s.active, dau = a && cho(a) && s.order.find((row) => cho(o(row, a.col))); if (dau && dau !== a.row) bam(o(dau, a.col)); },
+  "về chuyến trống đầu cột": ({ bam, hienCo, s }) => { const a = s.active, dau = a && s.order.find((row) => hienCo(o(row, a.col)) === null); if (dau && dau !== a.row) bam(o(dau, a.col)); },
+  "xuống ngay dưới ô vừa về": ({ bam, s }) => { const a = s.active, ke = a && s.order[s.order.indexOf(a.row) + 1]; if (ke && a.row !== "DUNG") bam(o(ke, a.col)); },
+};
+test("chép giấy: lõi thật không đưa số nào vào nhầm chuyến, và về đúng ô khi bảng chỉ nói một ô", () => {
+  const { do_, ve } = chepDo(undefined, 4000);
+  assert.equal(do_.size, 0, `${do_.size} lượt đỏ, lượt đầu: hạt ${[...do_][0]?.join(": ")}`);
+  assert.ok(ve > 3000, `chỉ ${ve} lần phải về đúng một ô: bộ sinh không còn dựng cảnh đó`);
+});
+test("chép giấy: bắt được từng luật con trỏ sai", () => {
+  const nen = chepDo(undefined, 3000).do_;
+  for (const [ten, sai] of Object.entries(TRO_SAI)) {
+    const moi = [...chepDo(sai, 3000).do_.keys()].filter((hat) => !nen.has(hat)).length;
+    assert.ok(moi >= 10, `"${ten}": chỉ ${moi} lượt đỏ vì luật này`);
+  }
+});
+
 test("tờ giấy và bộ sinh không nạp mã nào của web", () => {
   for (const file of ["to-giay.js", "chuoi.js", "mo-hinh.js", "doi-chuyen.js"]) assert.doesNotMatch(fs.readFileSync(path.join(BO, file), "utf8"), /\brequire\s*\(|\bimport\b/, file);
   assert.doesNotMatch(fs.readFileSync(path.join(BO, "thu-mo-hinh.js"), "utf8"), /require\((?!"\.\/(mo-hinh|chuoi)\.js"\))/);
+  assert.doesNotMatch(fs.readFileSync(path.join(BO, "chep-giay.js"), "utf8"), /require\((?!"\.\/(thu-mo-hinh|chuoi)\.js"\))/);
 });
 
 // Mỗi loại lỗi một tình huống nhỏ viết tay, kèm tình huống sát bên mà đúng: tờ giấy phải đỏ ở cái đầu, im ở cái sau.
@@ -306,7 +346,12 @@ const GIAY = [
   ["ô đụng độ giữ nhầm số khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41020000" } }],
   ["số của mình nằm chưa lưu ở ô khác", ["MAT-IM"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [B]: "41010000" } }],
   ["ô đụng độ nói sai số sổ đang có", ["MAN-KHAC-SO"], { lam: BI_DE, so: { [A]: ["61000000"] }, tuChoi: { [A]: "41010000" }, man: { [A]: ["1000"] } }],
-  ["bảo xóa, ô đánh dấu chờ trả lời", [], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  // Dấu "xóa?" chỉ đúng khi trước đó đã xóa trắng rồi rời ô. Xóa trắng rồi Enter là đã chốt: phải xóa, không được hỏi rồi thôi.
+  ["xóa trắng rồi rời ô, trang hỏi; xóa lại rồi Enter mà câu hỏi còn đó", [], { lam: (g) => { g.dinhXoa("11:phi", [], ["250000"]); g.dinhXoa("11:phi", ["250000"]); }, so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["xóa trắng rồi Enter mà trang chỉ hỏi", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["xóa trắng rồi Enter, sau đó mới xóa trắng rồi rời ô ở ô khác", ["XOA-ROI"], { lam: (g) => { g.dinhXoa("12:phi", [], ["250000"]); g.dinhXoa("11:phi", ["250000"]); }, so: { "11:phi": ["250000"], "12:phi": ["250000"] }, choXoa: ["11:phi", "12:phi"], cho: { cho: true } }],
+  ["không ai xóa mà ô mang dấu chờ xóa", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"], "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
+  ["khoản đã xóa khỏi sổ mà ô vẫn hỏi xóa", ["BAO-SAI"], { lam: (g) => { g.dinhXoa("11:phi", [], ["250000"]); g.trangGhi("11:phi", ["250000"], []); }, so: { "11:phi": [] }, man: { "11:phi": ["250000"] }, choXoa: ["11:phi"], cho: { cho: true } }],
   ["bảo xóa mà ô khác mới là ô đánh dấu chờ", ["XOA-ROI"], { lam: (g) => g.dinhXoa("11:phi", ["250000"]), so: { "11:phi": ["250000"] }, choXoa: ["12:phi"] }],
   ["ô nói chưa lưu mà sổ đã có", ["BAO-SAI"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, tuChoi: { [A]: "41010000" } }],
   ["màn yên mà khác sổ", ["MAN-KHAC-SO"], { lam: goVao(A, "41010000"), so: { [A]: ["41010000"] }, man: { [A]: ["1000"] } }],

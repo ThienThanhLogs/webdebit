@@ -71,6 +71,7 @@ Tất cả ở `scripts/kiem-nhap-lieu/`: dữ liệu bịa, máy chủ giả, t
 | Tìm và phát lại | `chay.js` | Dòng lệnh |
 | Cài lỗi ngược | `dot-bien.js` | Chép web ra thư mục tạm, làm hỏng từng chỗ, đòi bộ nhanh đỏ đúng lý do. Tiến trình con có hạn giờ; bị giết, quá hạn hay bộ kiểm hỏng thì không tính là bắt được |
 | Mô hình lõi | `mo-hinh.js`, `thu-mo-hinh.js` | Kiểm các luật ở mục 3 trước khi có mã thật. Con trỏ phải ở đâu, ô phải hiện số nào được tính riêng từ phím đã bấm và gói tin đã tới, không hỏi lõi |
+| Chép giấy | `chep-giay.js` | Một người chép một cột từ giấy, không nhìn màn, chốc chốc quay lại trả lời giá chờ; đồng nghiệp đổi bảng. Chạy trên lõi thật. Bảng ở spec đơn giá lạ nói đúng một ô thì con trỏ phải ở đúng ô đó |
 
 **Bộ kiểm hỏng khác lỗi web.** Chuỗi không chạy hết (hết giờ chờ, không bấm được) thì không kết luận gì về web: báo riêng là "bộ kiểm hỏng", vẫn đỏ. Chỉ khi trang tự ném lỗi mới tính là lỗi web.
 

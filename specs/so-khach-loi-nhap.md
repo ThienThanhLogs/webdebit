@@ -89,12 +89,16 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh
 1. **Mốc là thứ tự chuyến lúc nhân viên tự chọn ô**, tức thứ tự họ đang chép từ giấy. Hàng kế chắc chắn khi hàng kế trên màn vẫn là hàng kế ở mốc. Thêm, xóa, đổi chỗ ở
    nơi khác thì không dừng cho tới khi con trỏ đi tới chỗ đó. Không lấy mốc ở chữ số đầu của hàng vừa gõ: chuyến chen vào giữa 13 và 14 trong lúc con trỏ chờ ở 13 thì
    mốc đã gồm chuyến mới, và giá của 14 rơi vào nó.
+   **Mốc và chỗ gõ dở là một cặp, ghi và thay cùng lúc.** Bấm vào một ô đã có số mà không gõ gì là chỉ xem: không thay chỗ gõ dở thì cũng không thay mốc. Lấy mốc mới ở cú bấm đó
+   thì lúc quay lại, trang so thứ tự mới với chính nó, hết dừng, và giá rơi vào chuyến đồng nghiệp vừa chen (lượt kiểm riêng 1/1/2027).
 2. Vẽ lại bảng hay máy chủ trả lời mà thứ tự không đổi thì không bao giờ dừng.
 3. Ô nhân viên tự bấm chọn, hoặc đã gõ chữ số đầu, luôn là chắc chắn. Ô máy đưa tới mà chưa gõ gì thì dừng khi hàng ngay trên nó không còn là hàng vừa xong.
 4. Chuyến đang gõ bị xóa khỏi sổ: cả số đang gõ chuyển sang khay và gõ tiếp ở đó, không cắt đôi. Số vừa đặt từ khay cũng về khay.
 5. Khay giữ từng số riêng, theo thứ tự gõ; Enter là hết một số. Số chỉ rời khay khi vào ô hoặc người dùng bấm ×.
 6. Lần bấm chọn ô ngay sau khi dừng đặt số đầu tiên của lượt dừng đó vào ô, `saw` chụp lúc bấm. **Chưa Enter thì chưa phải lệnh ghi**: bấm sang ô khác thì số đi theo,
    Esc thì số về khay, gõ thẳng thì số mới thế chỗ và số cũ về khay (không nối vào nhau).
+   **Số nhớ nó được gõ ở cột giá hay cột phí, và chỉ tự vào ô cùng loại.** Bấm vào ô loại kia thì chỉ mở ô đó, Delete và Enter ở đó làm việc như thường, số ở lại khay. Muốn đưa vào
+   ô khác loại thì bấm chính số đó trong khay: lúc ấy người dùng tự nói ra. Từng để giá rơi vào ô phí, người dùng bấm Delete để xóa phí thì chỉ cất lại số, phí còn nguyên mà không ai nói (1/1/2027).
 7. Các số còn lại, và số rơi vào khay vì lý do khác (gõ dưới hộp, sau dòng cuối), không tự bay vào ô: bấm số đó trong khay thì nó vào ô đang chọn, Enter mới gửi.
 8. Dán nhiều giá dùng cùng mốc: tới hàng không còn chắc thì các giá từ đó trở đi vào khay.
 9. Chuyến do chính người đang gõ đổi ngày rồi nhảy chỗ không tính là xáo trộn (làm ở chặng 4, cùng câu đổi ngày hai lần).
@@ -102,6 +106,7 @@ Cách xét do Claude đặt, mô hình và chuẩn riêng đã chạy ([`mo-hinh
     - **Giấy vẫn chắc, sổ hết chỗ nhận** (qua hàng cuối ở bất kỳ cột nào, hàng không nhận số, trả lời xong mà còn hai chỗ gõ dở): như trang hôm nay, "Hết chuyến · chưa ghi …" hoặc "Chưa ghi …". Gõ lại ở ô đúng; Esc là đã đọc, câu đi.
     - **Không chắc ô kế** (mục 1): số nằm ở "Chưa vào ô nào", bấm được để đưa vào ô. Esc không bao giờ xóa số ở đây; chỉ bấm ×, hoặc đưa số vào ô.
 11. Esc chỉ bỏ số đang gõ và câu đã đọc ở trên. Một số chưa vào sổ thì luôn còn đọc được ở đâu đó cho tới khi người dùng bỏ nó.
+    Đã dừng vì không chắc thì Esc không làm giấy chắc lại, chỉ bấm chọn ô mới làm: số gõ sau Esc đó cũng thuộc loại không chắc, Esc lần nữa không xóa nó. Hai số nằm cạnh nhau trông như nhau thì phải được giữ như nhau.
 
 Hai ca bắt buộc nằm ở [`doi-chuyen.js`](../scripts/kiem-nhap-lieu/doi-chuyen.js), chạy cho cả thêm, xóa, đổi chỗ: đổi chuyến **trước** chữ số đầu (0 lệnh ghi, số ở khay, chọn ô rồi
 Enter thì đúng một lệnh vào ô đã chọn) và **sau** chữ số đầu (đúng một lệnh, đủ chữ số, đúng chuyến). Mô hình đã chạy; lõi thật và trang phải chạy cùng hai ca đó.
@@ -123,6 +128,8 @@ tính lại ([`PHI-ROI-O-01`](../docs/decisions/phi-roi-o-01.md) (2), (3)). Số
    - **Đang dừng vì không chắc rồi mới ghé thì vẫn dừng**: trả lời một số chờ không làm trang biết thêm giấy tới đâu.
 
    Giám khảo (`scripts/kiem-nhap-lieu/thu-mo-hinh.js`) viết lại các điều này độc lập, từ tờ giấy của người gõ. Nó phải đỏ với năm luật con trỏ sai cài thử: về giá đã có số, xuống giá chờ lúc cột còn dở, sửa ở xa thì luôn xuống hàng dưới, nhiều chỗ thì chọn chỗ đầu, quên rằng vừa có một số không biết của chuyến nào.
+   Giám khảo thứ hai ([`chep-giay.js`](../scripts/kiem-nhap-lieu/chep-giay.js)) dựng riêng cảnh chép một cột rồi quay lại trả lời, và đòi **đúng một ô** ở mọi dòng của bảng mà bảng nói một ô: dừng ở đó cũng là sai.
+   Bản đầu cho dừng ở mọi chỗ khó nên để lọt 5 trên 23 luật sai của lượt kiểm riêng, có luật về nhầm giá chỉ vừa bấm xem (1/1/2027).
 6. Người khác đổi đúng ô đó thì thôi chờ: kết thúc `conflict`, câu báo giữ số vừa gõ. Chuyến bị xóa hay chuyển tháng thì số về khay ([mục 10](#10-bị-từ-chối-thì-dừng-tới-đâu)). Xét lại sau mỗi bản sổ mới và mỗi câu trả lời làm số trong sổ đổi hay lộ ra số khác (`saved`, `same`, `conflict`); còn lệnh trước của chính mình ở ô đó thì chưa xét.
 7. Riêng `COUNTED_CHANGES`: `saw.counted` chụp lúc câu hỏi mở, vì đó là Thành tiền người dùng đọc trước khi đồng ý.
 

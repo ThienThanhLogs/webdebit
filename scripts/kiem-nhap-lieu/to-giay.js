@@ -122,7 +122,7 @@ function toGiay() {
     // Mọi việc đã yên. `so(o)`: sổ đang giữ gì. `man`: ô → { hien, cho, dangLuu, tong }; `tong`: ô hiện tổng các khoản.
     // `cau`: các câu đang hiện, mỗi câu một phần tử (câu đã hiện rồi tắt thì lấy ở nghe()). `dangMo`: { o, chu } của từng ô còn mở hay đang chờ.
     // `ten(o)`: chữ mà màn dùng để gọi dòng của ô (số container). `tuChoi(o)`: số của người gõ mà chính ô đó đang hiện kèm "chưa lưu".
-    // `choXoa(o)`: ô đó đang đánh dấu chờ trả lời câu hỏi xóa.
+    // `choXoa(o)`: ô đó đang đánh dấu chờ trả lời câu hỏi xóa. Dấu đó chỉ đúng khi trước đó đã xóa trắng ô rồi rời đi (chưa chốt) và khoản còn trong sổ.
     xet({ so, man, cau, dangMo = [], congDon = () => false, ten = () => null, tuChoi = () => undefined, choXoa = () => false }) {
       const khoeLuu = (c) => /đã (?:lưu|ghi)/i.test(c) && !/chưa/i.test(c), chuaLuu = cau.filter((c) => /chưa (?:lưu|ghi)/i.test(c));
       // Một số nằm trong câu "Đã lưu …" không phải là đã được báo chưa lưu: nó là lời báo sai.
@@ -178,7 +178,7 @@ function toGiay() {
       }
       for (const x of xoa) {
         const con = x.chac.filter((s) => so(x.o).includes(s)), viecSau = [...go, ...xoa, ...nguoiKhac].some((v) => v.o === x.o && v.luc > x.luc);
-        if (!con.length || viecSau || choXoa(x.o) || daGoi.some((g) => g.ten.some((t) => goi(x.o, t)))) continue;
+        if (!con.length || viecSau || (choXoa(x.o) && xoa.some((y) => y.o === x.o && !y.chac.length && y.luc < x.luc)) || daGoi.some((g) => g.ten.some((t) => goi(x.o, t)))) continue;
         const gop = gopLai.find((g) => g.con > 0);
         if (gop) { gop.con -= 1; them(gop.neu >= 3 ? "NEU-GOP" : "NEU-THIEU", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn chỉ nói chung là có ô chưa lưu`, con[0]); continue; }
         them("XOA-ROI", x.o, `bảo xóa ${con.join(", ")} ở ${x.o} mà sổ còn, màn không nói`, con[0]);
@@ -188,6 +188,7 @@ function toGiay() {
       const cong = (ds) => (ds.length ? String(ds.reduce((t, x) => t + BigInt(x), 0n)) : "");
       for (const [o, thay] of man) {
         if (thay.dangLuu) { them("BAO-SAI", o, `${o}: trang hết việc mà ô vẫn báo đang lưu`); continue; }
+        if (choXoa(o) && !(so(o).length && xoa.some((x) => x.o === o && !x.chac.length))) { if (!loi.some((y) => y.loai === "XOA-ROI" && y.o === o)) them("BAO-SAI", o, `${o}: màn hỏi xóa mà ${so(o).length ? "không ai bảo xóa" : "sổ không còn khoản nào"}`); continue; }
         if (thay.cho) continue;
         const [a, b] = thay.tong ? [cong(thay.hien), cong(so(o))] : [[...thay.hien].sort().join("+"), [...so(o)].sort().join("+")];
         if (a !== b) them("MAN-KHAC-SO", o, `${o}: màn hiện ${a || "trống"}, sổ là ${b || "trống"}`);

@@ -170,9 +170,11 @@ async function dien(page, world, chuoi, giay, vet, loiTrang, tre) {
     const chuCua = (n) => { const b = n.cloneNode(true); b.querySelectorAll(".cell-unit,.cell-error,button").forEach((x) => x.remove()); return b.textContent; };
     const them = (td, o, doc, chuThem = {}) => {
       const mo = td.querySelector("input"), dangLuu = td.matches(".is-saving");
-      // Ô bị từ chối đúng kiểu NHAP-LIEU-01 (12): số của mình, chữ "chưa lưu", và số sổ đang có. Thiếu chữ "chưa lưu" thì không phải lời báo.
-      const cuaToi = td.querySelector(".loi-cua-toi"), loiChu = td.querySelector(".loi-chu")?.textContent ?? "";
-      if (!mo && cuaToi && /chưa lưu/.test(loiChu)) {
+      // Ô bị từ chối đúng kiểu NHAP-LIEU-01 (12): số của mình, chữ "chưa lưu", và số sổ đang có. Thiếu chữ "chưa lưu", hay dòng đó không hiện trên màn,
+      // thì không phải lời báo.
+      const cuaToi = td.querySelector(".loi-cua-toi"), cauLoi = td.querySelector(".loi-chu"), loiChu = cauLoi?.textContent ?? "";
+      const hienRo = (n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      if (!mo && cuaToi && /chưa lưu/.test(loiChu) && hienRo(cuaToi) && hienRo(cauLoi)) {
         const dangCo = /sổ đang có (.*)$/.exec(loiChu)?.[1];
         ra.push([o, { hien: dangCo === "trống" ? [] : doc(dangCo ?? cuaToi.textContent), cuaToi: doc(cuaToi.textContent)[0], cho: false, dangLuu: false, ...chuThem }]);
         return;
