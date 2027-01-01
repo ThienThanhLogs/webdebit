@@ -252,6 +252,112 @@ test('RV4 giá chờ hỏi, mở lại gõ chữ sai rồi sang ô khác, sổ v
   assert.deepEqual(sent(world), [[14, '74000000']]);
 }, five));
 
+const painted = page => page.evaluate(() => new Promise(done => { setTimeout(done, 320); }));
+// Giữ mọi lệnh ghi chuyến tới khi test gọi hàm trả về.
+const giuLai = async page => {
+  let open;
+  const held = new Promise(done => { open = done; });
+  await page.route(url => url.pathname.startsWith('/api/v7/trips/'), async route => { await held; await route.fallback(); });
+  return open;
+};
+const sangThang8 = async (page, id) => {
+  await page.locator(`tr[data-row="trip-${id}"] [data-field="event_date"]`).click();
+  await page.locator('.info-input').fill('21/08/2026');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);   // câu hỏi bỏ qua cú bấm tới quá sớm
+  await page.locator('.move-yes').click();
+  await page.locator('.move-ask').waitFor({ state: 'detached' });
+};
+
+test('số gõ ở ô dừng lúc chuyến cuối đang chuyển tháng: sổ vẽ lại rồi số vẫn còn nêu tới khi người gõ đặt hay bỏ', async () => {
+  for (const [cell, values, said] of [[price, ['72000000', '73000000'], /73\.000\.000/], [fee, ['308000', '309000'], /309\.000/]]) await withPage(async ({ page, world }) => {
+    const open = await giuLai(page);
+    await sangThang8(page, 15);
+    await cell(page, 14).click();
+    for (const value of values) await type(page, value, 'Enter');
+    assert.match(await text(page.locator('.subtotal-note')), said, 'trước khi sổ vẽ lại');
+    open();
+    await settled(page);   // trang sang tháng 8 theo chuyến vừa chuyển
+    assert.equal(row(world, 15).event_date, '2026-08-21');
+    assert.match(await text(page.locator('.subtotal-note')), said, 'sau khi sổ vẽ lại');
+    await viewMonth(page, '2026-09'); await settled(page);
+    assert.match(await text(page.locator('.subtotal-note')), said, 'về tháng đã gõ');
+    await viewMonth(page, '2026-08'); await settled(page);
+    await page.locator('.subtotal-note [data-loi-nut="bo"]').click();
+    assert.doesNotMatch(await text(page.locator('.subtotal-note')), said, 'bỏ rồi');
+  }, world => { withFee(world); world.trips[1].fee_lines = world.trips.at(-1).fee_lines; delete world.trips.at(-1).fee_lines; });   // cột phí còn ở tháng 9 sau khi chuyến 15 đi
+});
+
+test('dán ba giá sau khi chuyến cuối đã sang tháng khác: khung xem lại nêu số thừa trước khi Ghi, Ghi xong số đó còn ở dòng tổng', async () => withPage(async ({ page, world }) => {
+  await sangThang8(page, 15);
+  await settled(page);
+  await viewMonth(page, '2026-09'); await settled(page);
+  await price(page, 13).focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '73000000\n74000000\n75000000');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  assert.match(await text(page.locator('.paste-review')), /Dòng 3 · 75\.000\.000 đ · không ghi: thừa, hết chuyến trong bảng tháng/);
+  await page.locator('.paste-write').click();
+  await page.waitForFunction(() => !document.querySelector('.paste-review'));
+  await settled(page);
+  assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000']]);
+  assert.match(await text(page.locator('.subtotal-note')), /Hết chuyến · chưa ghi 75\.000\.000/);
+}, five));
+
+test('bấm Ghi ở bảng dán lúc đổi ngày chưa xong, bị trả lại: số thừa ngoài bảng vẫn còn nêu, bấm Ghi lại không thành hai số', async () => withPage(async ({ page, world }) => {
+  const open = await giuLai(page);
+  await sangThang8(page, 15);
+  await price(page, 13).focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '73000000\n74000000\n75000000');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const said = async () => (await text(page.locator('.subtotal-note'))).match(/75\.000\.000/g)?.length ?? 0;
+  await page.locator('.paste-write').click();
+  await page.locator('.live-notice').filter({ hasText: 'Thao tác trước còn đang lưu' }).first().waitFor();
+  assert.deepEqual([sent(world), await said()], [[], 1]);
+  await page.locator('.paste-write').evaluate(button => button.click());   // bảng còn mở: bấm lại khi vẫn chưa xong (câu nổi đang che nút)
+  await painted(page);
+  assert.equal(await said(), 1, 'bấm Ghi lại');
+  open();
+  await settled(page);
+  await viewMonth(page, '2026-09'); await settled(page);
+  assert.equal(await said(), 1, 'đổi ngày xong rồi vẫn còn');
+}, five));
+
+test('khay có năm số: nêu đủ từng số (xuống dòng hai khi chật), màn 1280 px vẫn đọc trọn', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await price(page, 12).click();
+  await type(page, '72000000', 'Enter');
+  await settled(page);
+  await theirs(page, world, () => SHUFFLE['chuyến mới chen giữa 12 và 13'](world));
+  await type(page, '73000000', 'Enter', '74000000', 'Enter', '75000000', 'Enter', '76000000', 'Enter', '77000000', 'Enter');
+  await settled(page);
+  await painted(page);
+  assert.deepEqual(await tray(page), ['73.000.000', '74.000.000', '75.000.000', '76.000.000', '77.000.000']);
+  assert.ok(await page.locator('.loi-cuoi .odd-extra').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), 'không bị cắt');
+}, five));
+
+test('đang lọc Cần xử lý, người khác vừa ghi giá đúng chuyến đang gõ: số bị từ chối ở lại trong bộ lọc; xem tháng khác vẫn thấy có số chưa lưu', async () => withPage(async ({ page, world }) => {
+  await page.locator('.todo-filter').click();
+  await price(page, 11).click();
+  await type(page, '72000000');
+  Object.assign(row(world, 11), { unit_price_vnd: '75000000', amount_vnd: '75000000', is_missing_price: false });
+  world.version += 1;
+  world.failNext = { error: 'CELL_CHANGED' };
+  await type(page, 'Enter');
+  await settled(page);
+  await painted(page);
+  assert.equal(await page.locator('.todo-filter[aria-pressed="true"]').count(), 1, 'còn đang lọc');
+  assert.match(await text(price(page, 11)), /72\.000\.000 chưa lưu · sổ đang có 75\.000\.000/);
+  await viewMonth(page, '2026-08');
+  await painted(page);
+  assert.match(await page.locator('body').innerText(), /chưa lưu/i, 'tháng khác');
+}, five));
+
 // Điện thoại không gõ giá trong bảng: bấm hàng mở khung chi tiết, đường mới không được chen vào.
 test('màn hẹp 390px: bấm hàng không mở ô nhập, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -26,7 +26,7 @@ const SoKhachV7LoiNhap = (() => {
     // hang, loc: các hàng trên màn và có đang lọc Cần xử lý. tro: trạng thái của luật con trỏ. mo: ô chữ sai đã rời đi, còn mở.
     // daDoi: dòng → lần đổi ngày đã lưu { truoc, sau, thang }, cho Hoàn tác.
     const s = { order: [...order], active: null, draft: null, outbox: [], so: { version, cells: new Map(cells) }, notices: [], loose: '', saved: new Set(), results: new Map(), dialog: false,
-      moc: [...order], mocCho: null, tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map(), daDoi: new Map(), sapDan: [] };
+      moc: [...order], mocCho: null, tuMay: false, tu: null, cho: null, ve: null, thang: chupThang(thang), chan: new Map(), hang: new Map(), loc: false, tro: Move.start(), thangXem: null, mo: new Map(), daDoi: new Map() };
     let n = 0, soCau = 0;
 
     const cuaO = o => s.outbox.findLast(c => c.op !== 'add' && khoa(c.addr) === khoa(o));
@@ -34,7 +34,7 @@ const SoKhachV7LoiNhap = (() => {
     const soTrongSo = o => s.so.cells.get(khoa(o)) ?? null;
     // Màn hiện số đang chờ (gửi hay hỏi) sau cùng của ô, không có thì số trong sổ.
     const shown = o => { const c = cuaO(o); return c ? c.value : soTrongSo(o); };
-    const daCoSo = o => shown(o) !== null || s.sapDan.some(x => khoa(x) === khoa(o));   // kể cả ô vừa bấm Ghi ở bảng dán mà lệnh chưa đi
+    const daCoSo = o => shown(o) !== null;
     function daThay(o) {
       const cho = choHoi(o);
       if (cho) return { ...cho.saw };   // máy chủ chưa từng thấy số đang chờ
@@ -60,7 +60,7 @@ const SoKhachV7LoiNhap = (() => {
     const goCau = c => { s.notices = s.notices.filter(x => !(x.kind === 'xung-dot' && x.at < c.at && khoa(x.addr) === khoa(c.addr))); };
 
     // ---- khay "Chưa vào ô nào" (so-khach-v7-loi-khay.js) ----
-    const { cotDang, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
+    const { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay } = Khay.tao(s, { neu, choO: o => choO(o), daThay });
     const lac = (row, thang) => s.thang.get(row) !== thang;
     function xetHang() {
       const maLac = row => (s.thang.has(row) ? 'ROW_MOVED' : row.startsWith('legacy:') ? 'LEGACY_NOT_FOUND' : 'TRIP_NOT_FOUND');
@@ -83,7 +83,7 @@ const SoKhachV7LoiNhap = (() => {
     const cacHang = () => s.order.map(row => {
       const h = s.hang.get(row);
       return { row, shown: h?.shown ?? true, empty: h?.empty ?? soTrongSo({ row, col: 'price' }) === null, work: h?.work ?? false, doubt: h?.doubt, loose: h?.loose,
-        waiting: s.outbox.some(c => c.state === 'ask' &&c.addr.row === row && c.addr.col === 'price') || s.sapDan.some(x => x.row === row && x.col === 'price') };   // giá dán còn trên đường: giấy đã qua
+        waiting: s.outbox.some(c => (c.state === 'ask' || c.source === 'paste') && c.addr.row === row && c.addr.col === 'price') };   // giá dán còn trên đường: giấy đã qua
     });
     const bang = {
       get rows() { return cacHang(); },
@@ -294,10 +294,23 @@ const SoKhachV7LoiNhap = (() => {
         if (counted !== undefined && c.saw.counted !== undefined && x.saw.counted === c.saw.counted) x.saw = { ...x.saw, counted };
         if (tong !== undefined && x.op === 'add' && x.loai === c.loai && giaTri(x.saw) === giaTri(c.saw)) x.saw = { ...x.saw, state: 'value', vnd: tong };
       }
+      // Người vừa xóa hay sửa một khoản và đã lưu: số nào của họ còn đối chiếu tổng cũ của loại đó thì dời theo tổng mới.
+      if (c.addr.col.startsWith('line:')) for (const [o, moi] of doi) {
+        const [row, col] = o.split('|');
+        if (row !== c.addr.row || !col.startsWith('fee:')) continue;
+        const cu = String(BigInt(moi ?? 0) + BigInt(c.saw.vnd ?? 0) - BigInt(c.value ?? 0));
+        for (const x of [...s.outbox, s.draft]) {
+          if (!x || x.addr.row !== row || giaTri(x.saw) !== cu || oDaThay(x).col !== col) continue;
+          const { vnd: _v, ...nen } = x.saw;
+          x.saw = moi === null ? { ...nen, state: 'missing' } : { ...nen, state: 'value', vnd: moi };
+        }
+      }
     }
     // Số đang chờ hỏi còn hỏi được không. Dòng đang không vẽ thì chưa biết số của nó, để đó.
     function soatCho(c) {
       if (!s.order.includes(c.addr.row) || s.outbox.some(x => x !== c && cungO(x, c))) return;   // hay còn lệnh trước ở ô này chưa xong
+      // Khoản của chính mình còn đang xóa hay sửa: tổng loại phí trên màn là của việc đó, chưa phải số người khác.
+      if (c.addr.col.startsWith('fee:') && s.outbox.some(x => x.state !== 'ask' && x.addr.row === c.addr.row && x.addr.col.startsWith('line:'))) return;
       const co = soTrongSo(c.addr);
       if (co === c.value) { boLenh(c); ketThuc(c, 'same'); }
       else if (co !== giaTri(c.saw)) { boLenh(c); xungDot(c, true); }
@@ -415,7 +428,7 @@ const SoKhachV7LoiNhap = (() => {
       answer(dongY) {
         const c = !s.draft && !s.dialog && s.active && choHoi(s.active);
         if (!c || typeof dongY !== 'boolean') return;
-        if (dongY) Object.assign(c, { state: 'wait', dongY: true });
+        if (dongY) { boLenh(c); s.outbox.push(Object.assign(c, { state: 'wait', dongY: true })); }   // đồng ý lúc nào thì xếp hàng lúc đó
         else { boLenh(c); ketThuc(c, 'dropped', 'DECLINED'); }
         if (!dongY || c.addr.col !== 'price') veCho(Move.places(s.tro));
         else if (s.tro.kind === 'waiting') veCho(Move.answered(s.tro, bang, false));
@@ -445,7 +458,7 @@ const SoKhachV7LoiNhap = (() => {
       // Tới ô dừng mà không phải do gõ tiếp: gõ số lúc đang đứng ở một nút của bảng.
       stop(het) { toiDung(false, het); },
       ask() { s.dialog = true; },
-      ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang }),   // paste, pasteAt, sapDan
+      ...Dan.tao(s, { neu, catKhay, traKhay, vaoKhay, veKhay, danhDau, chot, chonO, nhanSo, duoi, xep, daThay, choO, bang }),   // paste, pasteAt
       // Khung ô Khác sửa hay xóa (value null) một khoản, khung đã hỏi xong: không dời con trỏ, không mở ô, không đụng khay. Trả mã lệnh.
       line(addr, value, { note } = {}) {
         return xep(addr, value === null ? 'void' : 'set', daThay(addr), value, 'type', false, { note });
@@ -551,6 +564,14 @@ const SoKhachV7LoiNhap = (() => {
         s.mo.delete(khoa(addr));
         const c = !giuCho && choHoi(addr);
         if (c) { boLenh(c); ketThuc(c, 'dropped', 'GONE'); }
+      },
+      // Rút một lệnh còn chờ tới lượt, chưa gửi gì (người dùng thôi chuyển tháng). false: đã đi, đã xong, đang chờ hỏi hay không có.
+      cancel(id) {
+        const c = s.outbox.find(x => x.id === id && x.state === 'wait');
+        if (!c) return false;
+        boLenh(c);
+        ketThuc(c, 'dropped', 'DECLINED');
+        return true;
       },
       // × ở câu báo hay ở khay. Với số đụng số người khác: giữ số của họ.
       dismiss(id) {

@@ -8,10 +8,16 @@ const SoKhachV7LoiKhay = (() => {
   function tao(s, { neu, choO, daThay }) {
     // Số gõ ở chỗ sổ không nhận mà thứ tự giấy vẫn chắc (hết chuyến, hàng sổ không nhận số): giay nói gõ ở đâu, câu ở dòng tổng như trang hôm nay. Không có giay
     // là số chưa biết của ô nào (mục 6): giữ lại tới khi người dùng chọn ô.
+    // roi: gõ ở ô dừng của một tháng mà người gõ đã đổi một chuyến ra khỏi đó (lệnh chưa xong hay đã lưu). Giấy đang chép vẫn có chuyến ấy, và trang
+    // tự theo nó sang tháng kia lúc nào không hẹn: số vẫn phải nêu ở đó.
+    const roiThang = (cu, moi, month) => cu === month && Boolean(moi) && moi.slice(0, 7) !== month;
+    const chuyenDi = month => s.outbox.some(c => c.addr.col === 'date' && roiThang(c.saw.month, c.value, month))
+      || [...s.daDoi.values()].some(d => roiThang(d.truoc.slice(0, 7), d.sau, month));
+    const danhDau = giay => (chuyenDi(giay.month) ? { ...giay, roi: true } : giay);
     const noiGo = () => {
       const o = s.active;
       if (s.cho || !o) return null;
-      return o.row === DUNG ? { ...choO(o), col: s.het?.col ?? 'price', end: s.het?.end ?? false } : { ...choO(o), end: false };
+      return o.row === DUNG ? danhDau({ ...choO(o), col: s.het?.col ?? 'price', end: s.het?.end ?? false }) : { ...choO(o), end: false };
     };
     // Cột đang chép của một ô: ở ô dừng là cột đã đi xuống tới đó, không phải cột Đơn giá của dòng tổng.
     const cotDang = (o = s.active) => (o.row === DUNG ? s.het?.col ?? s.cot : o.col);
@@ -43,7 +49,7 @@ const SoKhachV7LoiKhay = (() => {
     // Lệnh xóa trắng không có số để cất, chỉ còn câu nhắc là chưa xóa.
     const veKhay = (x, code) => neu(x.value === null ? 'chua-xoa' : 'chua-vao-o', null, x.value, { tu: x.addr, cot: x.addr.col, loai: x.loai, code, ...kemGhiChu(x.note) });
 
-    return { cotDang, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
+    return { cotDang, danhDau, vaoKhay, giuODung, goKhoiCau, catKhay, dat, traKhay, veKhay };
   }
 
   return { tao };

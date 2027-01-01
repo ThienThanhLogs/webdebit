@@ -3,7 +3,7 @@
 const SoKhachV7LoiDongTong = (() => {
   'use strict';
   const { DUNG } = typeof SoKhachV7LoiO === 'undefined' ? require('./so-khach-v7-loi-o.js') : SoKhachV7LoiO;
-  const SHOWN = 3;
+  const SHOWN = 8;   // nêu từng ấy số (xuống dòng hai), còn lại đếm
 
   function tao({ root, s, card, shownMonth, button, escape, fmt, typeName, domRow, ten, boDo, veChan, feeClear }) {
     const amount = value => (/^-?\d+$/.test(value) ? fmt(value) : value);
@@ -29,7 +29,7 @@ const SoKhachV7LoiDongTong = (() => {
       const voids = empty.reduce((sum, c) => sum + (feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1), 0);
       const count = [prices && `${prices} giá chưa ghi`, typed && `${typed} phí chưa ghi`, voids && `${voids} khoản chờ xóa`].filter(Boolean).join(' · ');
       // Hết chuyến, hay hàng sổ không nhận số: câu như trang hôm nay. Có số chưa biết của ô nào thì nêu hết ở khay, bấm được.
-      const o = s.active, khay = list.some(x => !x.giay) || (s.loose && (s.cho || !o));
+      const o = s.active, khay = list.some(x => !x.giay || x.giay.roi && x.giay.month !== month) || (s.loose && (s.cho || !o));
       if (!khay) {
         note.querySelector('.loi-cuoi')?.remove();
         const noi = list.map(x => ({ ...x.giay, value: x.value })), dung = o?.row === DUNG;
@@ -45,8 +45,17 @@ const SoKhachV7LoiDongTong = (() => {
       if ((end?.source ?? '') !== source) {
         if (!end) { note.insertAdjacentHTML('beforeend', '<span class="odd-end loi-cuoi"></span>'); end = note.lastElementChild; }
         end.source = source;
-        // Không vừa dòng (màn 1280 px) thì nêu bớt số, sau cùng chỉ đếm.
-        for (let some = SHOWN; some >= 0; some -= 1) { end.innerHTML = html(some); const said = end.querySelector('.odd-extra'); if (!said || said.scrollWidth <= said.clientWidth + 1) break; }
+        // Không vừa một dòng thì xuống dòng hai (.two), không vừa hai dòng nữa mới nêu bớt số, sau cùng chỉ đếm.
+        const fits = said => !said || said.scrollWidth <= said.clientWidth + 1 && said.scrollHeight <= 56;
+        for (let some = SHOWN; some >= 0; some -= 1) {
+          end.innerHTML = html(some);
+          end.classList.remove('two');
+          const said = end.querySelector('.odd-extra');
+          if (fits(said)) break;
+          end.classList.add('two');
+          if (fits(said)) break;
+        }
+        if (end.classList.contains('two')) end.querySelector('.odd-extra').title = full;   // đã xuống dòng thì rê chuột vẫn đọc liền một mạch
         if (!source) end.remove();
       }
       box.classList.toggle('has-stop', source !== '' || s.active?.row === DUNG);

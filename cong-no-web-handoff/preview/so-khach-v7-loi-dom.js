@@ -140,6 +140,12 @@
     }
     for (const [key, item] of boDo) if (loi.shown(item.addr) !== item.was) boDo.delete(key);
   }
+  // Ruột ô không đổi thì không ghi lại: ghi lại lúc đang nhấn chuột là chữ vừa nhấn biến mất và trình duyệt bỏ cú bấm.
+  const viet = (el, html) => {
+    const mau = document.createElement('template');
+    mau.innerHTML = html;
+    if (mau.innerHTML !== el.innerHTML) el.innerHTML = html;
+  };
   function paintCell(o) {
     const el = cellAt(o);
     if (!el || o.row === DUNG || typingIn(el)) return;
@@ -170,7 +176,7 @@
     }
     if (command) {
       const why = s.chan.get('tat') ?? s.chan.get(command.saw.month);
-      el.innerHTML = plain() + (why ? `<small class="loi-chu">chưa lưu${why === 'MONTH_LOCKED' ? ', tháng đang khóa' : ''}</small>` : '');
+      viet(el, plain() + (why ? `<small class="loi-chu">chưa lưu${why === 'MONTH_LOCKED' ? ', tháng đang khóa' : ''}</small>` : ''));
       // Như ô hôm nay: dấu "đang lưu" đứng tại chỗ tới lần vẽ cả sổ kế tiếp, sau đó chỉ Thành tiền của dòng còn chờ.
       if (!why && sauVe.has(command.id)) return;
       el.classList.add(why ? 'loi-chua-luu' : 'is-saving');
@@ -188,7 +194,7 @@
         + (cho ? '' : said.moi ? button('ghi', said.id, 'Ghi số của tôi') + button('giu', said.id, 'Giữ số đang có') : button('giu', said.id, '×', ' aria-label="Bỏ số này"'));
       return;
     }
-    el.innerHTML = plain() + chuBoDo(key);
+    viet(el, plain() + chuBoDo(key));
   }
   function paint() {
     for (const item of boDo.values()) touched.set(khoa(item.addr), item.addr);
@@ -314,12 +320,10 @@
     return ra;
   }
 
-  // Bấm Ghi ở bảng dán (cùng tham số với heldPaste của đường cũ). after: dòng ngay dưới cột vừa dán, null khi ghép theo số container.
-  function loiSapDan(list, from, last) {
-    const col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price', o = key => ({ row: key.replace('-', ':'), col });
-    const after = last && (s.order[s.order.indexOf(o(last).row) + 1] ?? DUNG);
-    return on.sapDan(list.map(item => o(item.key)), after && { row: after, col });
-  }
+  // Bảng dán bị trả lại (sent false) thì không lệnh nào vào lõi: số thừa ngoài bảng tháng, vốn đi theo pasteAt, phải nêu ở đây, không thì mất theo khung.
+  const loiSapDan = (list, from) => {
+    const du = [...root.querySelectorAll('.paste-review [data-du]')].map(el => el.dataset.du), col = from.dataset.feeType ? `fee:${from.dataset.feeType}` : 'price';
+    return du.length ? sent => { if (!sent) loiViec(on => on.pasteAt([[{ row: list.at(-1).key.replace('-', ':'), col }, '']], { du })); } : () => {}; };
 
   // ---- tiêu điểm ----
   let moving = false, drawing = 0, press = 0, askedAt = -1;
@@ -373,7 +377,7 @@
   const swallow = event => { event.preventDefault(); event.stopImmediatePropagation(); };
   function doneNotice(from) {
     if (from?.col !== 'price' || s.active?.row !== DUNG || !card()?.matches('.is-todo:not(.is-note)')) return;
-    const left = ctx.loiHang().some(h => h.owes && loi.shown({ row: coreRow(h.row), col: 'price' }) === null) || s.outbox.some(c => c.state === 'ask' || c.source === 'paste') || s.sapDan.length > 0;   // cột vừa dán chưa vào sổ thì chưa đủ
+    const left = ctx.loiHang().some(h => h.owes && loi.shown({ row: coreRow(h.row), col: 'price' }) === null) || s.outbox.some(c => c.state === 'ask' || c.source === 'paste');   // cột vừa dán chưa vào sổ thì chưa đủ
     if (!left) showNotice(`Đã đủ giá tháng ${Number(shownMonth().slice(-2))}.`);
   }
   function move(event) {
@@ -587,11 +591,10 @@
     if (agreeing !== null && asked?.said === agreeing) asked.focusYes();
   }
   const loiDoDang = () => s.loose !== '';
-  const loiDangGoi = () => s.outbox.some(c => c.state === 'sent');
   const loiDangLuu = td => { const o = addrOf(td); return Boolean(o) && s.outbox.some(c => c.state !== 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o)); };
   const loiGiu = (month, row) => Move.holds(s.tro, month, coreRow(row)) || coreRow(row) === s.active?.row;
   const loiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col === 'price').map(c => ({ key: domRow(c.addr.row), month: c.saw.month, value: c.value }));
   const loiPhiCho = () => s.outbox.filter(c => c.state === 'ask' && c.addr.col !== 'price').map(c => ({ row: domRow(c.addr.row), type: c.addr.col.slice(4),
     count: ctx.feeClear(c.addr.row, c.addr.col.slice(4))?.count ?? 1, amount: c.value === null ? null : BigInt(c.value) }));
-  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDoDang, loiDangGoi, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
+  Object.assign(ctx, { loiSapDan, loiViec,loiTruocVe, loiSauVe, loiDoDang, loiDangLuu, loiGiu, loiCho, loiPhiCho, loiChuaLuu, loiLoc });
 };

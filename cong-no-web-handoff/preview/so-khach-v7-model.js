@@ -1065,7 +1065,7 @@ const SoKhachV7Model = (() => {
         if (hits.length !== 1) return { ...base, status: "skip", reason: hits.length ? "container có nhiều dòng trong sổ" : "không có trong sổ" };
         target = hits[0];
       } else {
-        if (index >= order.length) return { ...base, status: "skip", reason: "thừa, hết chuyến trong bảng tháng" };
+        if (index >= order.length) return { ...base, status: "skip", reason: "thừa, hết chuyến trong bảng tháng", du: pasted.priceVnd };   // du: số không có chuyến nào nhận
         target = byKey(order[index]);
       }
       const { kind, row } = target;
@@ -1117,7 +1117,7 @@ const SoKhachV7Model = (() => {
         if (hits.length !== 1) return { ...base, status: "skip", reason: hits.length ? "container có nhiều dòng trong sổ" : "không có trong sổ" };
         [kind, row] = hits[0];
       } else {
-        if (index >= order.length) return { ...base, status: "skip", reason: "thừa, hết chuyến trong bảng tháng" };
+        if (index >= order.length) return { ...base, status: "skip", reason: "thừa, hết chuyến trong bảng tháng", du: pasted.priceVnd };
         const key = order[index], dash = key.indexOf("-"), id = key.slice(dash + 1);
         kind = key.slice(0, dash);
         row = kind === "trip" ? trips.find(trip => String(trip.id) === id) : legacy.find(item => String(item.id) === id);

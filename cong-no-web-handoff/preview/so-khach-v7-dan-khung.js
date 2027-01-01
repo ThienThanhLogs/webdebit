@@ -27,7 +27,7 @@ window.SoKhachV7PasteBox = ctx => {
     // "Dòng N" theo dòng đã dán để đối chiếu với nguồn chép.
     const list = [...writes.map(item => `<li><div class="what">Dòng ${item.line} · ${escape(item.container)} · ${escape(dateText(item.date))} · ${escape(before(item))} → <strong>${escape(after(item))}</strong>`
         + `${notes(item).length ? `<small>${notes(item).map(escape).join(' · ')}</small>` : ''}</div></li>`),
-      ...skipped.map(item => `<li class="paste-skip"><div class="what">Dòng ${item.line}${item.container ? ` · ${escape(item.container)}` : ''} · không ghi: ${escape(item.reason)}</div></li>`)].join('');
+      ...skipped.map(item => `<li class="paste-skip"${item.du ? ` data-du="${escape(item.du)}"` : ''}><div class="what">Dòng ${item.line}${item.container ? ` · ${escape(item.container)}` : ''}${item.du ? ` · ${fmt(item.du)} đ` : ''} · không ghi: ${escape(item.reason)}</div></li>`)].join('');
     if (errors.length) {
       return `<div class="price-panel err" role="alert" aria-label="Chưa dán được ${escape(noun)}"><p><strong>Chưa dán được: chưa ghi gì.</strong></p><ul>${errors.slice(0, 8).map(text => `<li><div class="what">${escape(text)}</div></li>`).join('')}</ul>`
         + '<div class="price-actions"><button type="button" class="paste-cancel">Đóng</button></div></div>';

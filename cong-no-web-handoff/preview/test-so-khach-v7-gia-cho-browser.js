@@ -664,9 +664,7 @@ test('bấm Vẫn ghi lúc trang đang ghi cột giá vừa dán: số đó xế
   release();
   await page.waitForFunction(() => !document.querySelector('.paste-review'));
   await settled(page);
-  // Đường nhập mới: mỗi giá là một lệnh trong một hàng đợi, số vừa đồng ý có thể đi xen giữa; mỗi số vẫn đi đúng một lần.
-  assert.deepEqual(nhapLoi ? sent(world).toSorted((a, b) => a[0] - b[0]) : sent(world),
-    nhapLoi ? [[11, '800000'], [13, '73000000'], [14, '74000000']] : [[13, '73000000'], [14, '74000000'], [11, '800000']]);
+  assert.deepEqual(sent(world), [[13, '73000000'], [14, '74000000'], [11, '800000']]);
   assert.deepEqual(inBook(world), ['800000', null, '73000000', '74000000', null, null]);
 }, six));
 
@@ -722,7 +720,8 @@ test('đang ghi cột giá vừa dán mà gõ giá lạ mới vào ô trong cộ
   for (const [id, value] of [[12, '820000'], [13, '830000']]) {   // chuyến 12 đã có số chờ, chuyến 13 thì chưa
     await price(page, id).focus();
     await type(page, value, 'Enter');
-    assert.equal(await at(page), 'trip-14 giá');
+    // Đường nhập mới: từ lúc bấm Ghi, số dán thay số chờ nên ô là ô thường, Enter xuống hàng kế.
+    assert.equal(await at(page), nhapLoi ? `trip-${id + 1} giá` : 'trip-14 giá');
   }
   release();
   await settled(page);
@@ -1083,7 +1082,14 @@ test('gõ dư ba, bốn số: cửa sổ cỡ nào câu ở dòng tổng cũng �
       assert.deepEqual([parts.every(part => part[1]), counted(parts[0][0])], [true, total], `${width}: ${JSON.stringify(parts)}`);
     }
   }
-  assert.deepEqual(await footParts(page), [['Hết chuyến · chưa ghi 77.000.000, 78.000.000, 79.000.000 và 1 số khác', true]]);
+  assert.deepEqual(await footParts(page), [['Hết chuyến · chưa ghi 77.000.000, 78.000.000, 79.000.000, 80.000.000', true]]);
+  // Tới tám số thì nêu đủ tên, không vừa một dòng thì xuống dòng hai; từ số thứ chín mới đếm.
+  await type(page, '81000000', 'Enter', '82000000', 'Enter', '83000000', 'Enter', '84000000', 'Enter', '85000000', 'Enter');
+  await resize(page, 1280, 768);
+  await settled(page);
+  await frames(page);
+  const [[said, whole]] = await footParts(page);
+  assert.deepEqual([said.replace(/^Hết chuyến · /, ''), whole], ['chưa ghi 77.000.000, 78.000.000, 79.000.000, 80.000.000, 81.000.000, 82.000.000, 83.000.000, 84.000.000 và 1 số khác', true]);
 }, twoFees));
 
 // Cửa sổ hẹp, bảng cuộn ngang: cuộn tới đâu thì hộp vẫn trọn (menu trái đè lên mọi hộp nổi), số gõ dư vẫn đọc đủ ở đoạn còn thấy của dòng tổng.
@@ -2442,13 +2448,16 @@ test('lượt dán sau không gửi được: các số của nó coi như chưa
     await price(page, 15).click();
     await type(page, '75000000', 'Enter');
     fail();
+    // Đường nhập mới: lượt dán thứ hai xếp hàng sau giá đang ghi, "Thử lại" xong là nó được ghi. Trước đó trang nêu cả hai số là chưa lưu.
+    await page.locator('.retry-command').waitFor();
+    if (nhapLoi) for (const value of ['73.000.000', '74.000.000']) await page.locator('.book-status').filter({ hasText: new RegExp(`chưa lưu:.*${value.replaceAll('.', '\\.')}`) }).waitFor();
     await page.locator('.retry-command').click();
     await settled(page);
     await price(page, 11).click();
     await type(page, ...yes);
     assert.equal(await at(page), 'trip-16 giá');
     await settled(page);
-    assert.deepEqual(inBook(world), ['811000', '72000000', null, null, '75000000', null]);
+    assert.deepEqual(inBook(world), ['811000', '72000000', ...nhapLoi ? ['73000000', '74000000'] : [null, null], '75000000', null]);
   }, six);
 });
 

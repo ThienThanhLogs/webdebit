@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const BO = path.join(__dirname, "../../scripts/kiem-nhap-lieu");
 const { chayChuoi, ViPham } = require(path.join(BO, "thu-mo-hinh.js"));
+const { chepGiay } = require(path.join(BO, "chep-giay.js"));
 const { LOI_CAI } = require(path.join(BO, "mo-hinh.js"));
 const { ngauNhien } = require(path.join(BO, "chuoi.js"));
 const doiChuyen = require(path.join(BO, "doi-chuyen.js"));
@@ -117,6 +118,12 @@ for (const secondMove of ["hold", "replace"]) {
     assert.ok(ghi > SO_CHUOI * 5, `chỉ ghi ${ghi} lần: chuỗi không còn thử gì`);
   });
 }
+
+// Bộ chép giấy từng đỏ oan ở các chuỗi này khi chạy 100.000 (chuyến đang chờ bị xóa, đổi thứ tự rồi đổi lại, ô số bị từ chối là ô trống).
+test("lõi thật: tám chuỗi chép giấy từng đỏ ở lượt 100.000 vẫn đi đúng", () => {
+  const tao = noi(lib, { arrows: "ignore", secondMove: "hold" });
+  for (const hat of [18272, 19863, 22063, 23472, 32226, 39739, 41212, 57552]) assert.doesNotThrow(() => chepGiay(hat, tao, COT), `chuỗi ${hat}`);
+});
 
 const DAU_BAN_SO = "      snapshot(v, moiCells, moiOrder, { thang: moiThang, rows = [], todo = false, xem } = {}) {\n";
 const dauBanSo = (dong) => [DAU_BAN_SO, `${DAU_BAN_SO}        ${dong}\n`];
@@ -1211,6 +1218,44 @@ test("dán vào đúng các ô (on.pasteAt): số đã thấy chụp lúc gọi,
   assert.deepEqual(cot.s.notices.map((x) => [x.value, x.giay.row, x.giay.end]), [["6", null, true]]);
 });
 
+test("số gõ ở ô dừng lúc một chuyến của tháng đang chuyển đi mang dấu giay.roi (màn sang tháng khác vẫn phải nêu); không chuyển tháng thì không", () => {
+  // daLuu: máy chủ đã trả lời đổi ngày. daVe: bảng cũng đã vẽ lại không còn chuyến đó; giấy đang chép vẫn có nó và trang còn có thể sang tháng của nó.
+  for (const [ngay, roi, daLuu, daVe] of [["2027-02-21", true], ["2027-02-21", true, true], ["2027-02-21", true, true, true], ["2027-01-21", false], ["2027-01-21", false, true], [null, false]]) {
+    const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+    if (ngay) { loi.on.click(O("trip:3", "date")); loi.on.input(ngay); loi.on.leave(); }
+    if (daLuu) guiHet(loi);
+    if (daVe) loi.on.snapshot(loi.s.so.version + 1, new Map([["trip:3|date", ngay]]), ["trip:1", "trip:2"], new Map([["trip:1", "2027-01"], ["trip:2", "2027-01"], ["trip:3", "2027-02"]]));
+    go(loi, O("trip:2"), "5");
+    loi.on.enter();                                    // hết chuyến
+    for (const x of "73000") loi.on.digit(x);
+    loi.on.enter();
+    assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, Boolean(x.giay.roi)]), [["73000", null, roi]], String(ngay));
+  }
+});
+
+test("đang lọc Cần xử lý: chuyến có giá dán còn trong hàng đợi được đi qua; lưu xong thì không còn là lý do để đi qua", () => {
+  const loi = moi({ cells: [] });
+  const rows = BA.map((row) => ({ row, shown: true, empty: true, work: false, doubt: false, loose: false, diec: [] }));
+  loi.on.loc(rows, true);
+  loi.on.pasteAt([[O("trip:2"), "60"]]);
+  go(loi, O("trip:1"), "5");
+  loi.on.enter();
+  assert.deepEqual(loi.s.active, O("trip:3"));
+  guiHet(loi);
+  loi.on.click(O("trip:1"));
+  loi.on.down();
+  assert.deepEqual(loi.s.active, O("trip:2"));
+});
+
+test("dán ở tháng đã đổi một chuyến đi: số thừa cũng mang dấu giay.roi; dán lại không thành hai số", () => {
+  const loi = moi({ cells: [["trip:3|date", "2027-01-15"]], order: ["trip:3", "trip:1", "trip:2"] });
+  loi.on.click(O("trip:3", "date"));
+  loi.on.input("2027-02-21");
+  loi.on.leave();
+  for (let lan = 0; lan < 2; lan += 1) loi.on.pasteAt([[O("trip:2"), ""]], { du: ["80", "80"] });
+  assert.deepEqual(loi.s.notices.map((x) => [x.value, x.giay.row, x.giay.end, x.giay.roi]), [["80", null, true, true], ["80", null, true, true]]);
+});
+
 test("bị từ chối vì người khác mà sổ mới chưa vẽ: vẽ lại bản cũ chưa phải là đã thấy số của họ", () => {
   const cells = [["trip:1|price", "1000"]], order = ["trip:1", "trip:2", "trip:3"];
   for (const [ten, ban, so] of [["bản mới hơn", 6, "1000"], ["cùng bản mà ô đã khác", 5, "6666"]]) {
@@ -1344,6 +1389,67 @@ test("ghi số của tôi ở cột phí sau đụng độ thì hỏi lại: ch�
     loi.on.answer(true);
     assert.equal(loi.pump().saw.vnd, "350", ma);
   }
+});
+
+test("cancel: lệnh còn chờ tới lượt thì rút khỏi hàng, lệnh đã đi, số chờ hỏi hay mã không có thì không", () => {
+  const loi = moi({ hoi: (y) => (y.value === "45" ? "PRICE_ODD" : null) });
+  for (const [row, chu] of [["trip:1", "5"], ["trip:2", "6"], ["trip:3", "45"]]) { go(loi, O(row), chu); loi.on.enter(); }
+  const dau = loi.pump(), [, sau, hoiId] = loi.s.outbox.map((c) => c.id);
+  assert.deepEqual([loi.on.cancel(dau.id), loi.on.cancel(hoiId), loi.on.cancel("s:99"), loi.on.cancel(sau), loi.on.cancel(sau)], [false, false, false, true, false]);
+  assert.deepEqual([loi.s.outbox.map((c) => c.id), ketQua(loi, sau)], [[dau.id, hoiId], { result: "dropped", code: "DECLINED" }]);
+});
+
+// Khoản chuyến 1: loại 4 gồm dòng 9 (200) và một dòng 300 nữa.
+const HAI_KHOAN = [["trip:1|fee:4", "500"], ["trip:1|line:9", "200"]];
+const choXoa = (y) => (y.op === "clear" ? "FEE_CLEAR" : null);
+const xoaCaO = (loi) => { loi.on.click(O("trip:1", "fee:4")); loi.on.input(""); loi.on.click(O("trip:2")); };
+const veSo = (loi, cells) => loi.on.snapshot(loi.s.so.version, new Map(cells), ["trip:1", "trip:2", "trip:3"]);
+
+test("số chờ hỏi ở cột phí đi theo việc xóa, sửa khoản của chính mình: không thành đụng số người khác", () => {
+  for (const [moiSo, tong] of [[null, "300"], ["250", "550"]]) {
+    const loi = moi({ cells: HAI_KHOAN, hoi: choXoa });
+    xoaCaO(loi);
+    const id = loi.on.line(O("trip:1", "line:9"), moiSo);
+    veSo(loi, [["trip:1|fee:4", tong]]);              // màn vẽ đè việc đang gửi của mình lên sổ
+    assert.equal(loi.pump().id, id);
+    loi.on.reply(id, { ok: true, version: 6, cells: [["trip:1|fee:4", tong]] });
+    assert.deepEqual([cau(loi), loi.s.outbox.map((c) => [c.state, c.saw.vnd])], [[], [["ask", tong]]], tong);
+    loi.on.click(O("trip:1", "fee:4"));
+    loi.on.answer(true);
+    assert.equal(loi.pump().saw.vnd, tong);
+  }
+});
+
+test("việc xóa khoản bị từ chối thì số chờ hỏi vẫn đối chiếu tổng cũ", () => {
+  const loi = moi({ cells: HAI_KHOAN, hoi: choXoa });
+  xoaCaO(loi);
+  const id = loi.on.line(O("trip:1", "line:9"), null);
+  veSo(loi, [["trip:1|fee:4", "300"]]);
+  loi.pump();
+  loi.on.reply(id, { ok: false, code: "INVALID_AMOUNT" });
+  veSo(loi, HAI_KHOAN);
+  assert.deepEqual(loi.s.outbox.map((c) => [c.state, c.saw.vnd]), [["ask", "500"]]);
+});
+
+test("gõ ở cột phí lúc lệnh xóa khoản còn đang đi: xóa xong thì số đã thấy là tổng còn lại; xóa hết khoản là chưa có", () => {
+  for (const [cells, con, saw] of [[HAI_KHOAN, "300", ["value", "300"]], [[["trip:1|fee:4", "200"], ["trip:1|line:9", "200"]], null, ["missing", undefined]]]) {
+    const loi = moi({ cells });
+    const id = loi.on.line(O("trip:1", "line:9"), null);
+    loi.pump();
+    go(loi, O("trip:1", "fee:4"), "70");
+    loi.on.enter();
+    loi.on.reply(id, { ok: true, version: 6, cells: [["trip:1|fee:4", con]] });
+    const m = loi.pump();
+    assert.deepEqual([m.saw.state, m.saw.vnd], saw);
+  }
+});
+
+test('"Vẫn ghi" xếp hàng lúc đồng ý: đi sau các số đã gõ trước đó, như trang hôm nay', () => {
+  const loi = moi({ hoi: (y) => (y.value === "45" ? "PRICE_ODD" : null) });
+  for (const [row, chu] of [["trip:1", "45"], ["trip:2", "6"], ["trip:3", "7"]]) { go(loi, O(row), chu); loi.on.enter(); }
+  loi.on.click(O("trip:1"));
+  loi.on.answer(true);
+  assert.deepEqual(guiHet(loi).map((m) => m.value), ["6", "7", "45"]);
 });
 
 test("màn không còn chỗ giữ ở một ô: chữ sai và số chờ hỏi của ô đó bị bỏ, không gửi gì, lệnh đã vào hàng thì còn", () => {
