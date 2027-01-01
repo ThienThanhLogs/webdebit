@@ -114,6 +114,10 @@ const LENH = {
   /** Chữ đang nằm trong các ô nhập (innerText không thấy). */
   async chu({ may: ten, chon }) { return layMay(ten).page.locator(chon).evaluateAll(ds => ds.map(o => o.value)); },
   async man({ may: ten }) { return layMay(ten).page.evaluate(docMan); },
+  /** Đóng tab hay tải lại lúc này thì trang có hỏi trước không. */
+  async roiTrang({ may: ten }) {
+    return layMay(ten).page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  },
   /** Mỗi lệnh ghi kế tiếp lấy một kiểu mạng từ danh sách; hết danh sách là mạng thường. */
   async mang({ may: ten, kieu }) { layMay(ten).mang = [...kieu]; return {}; },
   /** Các lệnh ghi trang đã gửi từ lần hỏi trước, kèm mã trả lời, và lỗi JS. */

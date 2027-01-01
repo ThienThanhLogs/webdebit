@@ -390,6 +390,17 @@ def gia_co_phi(ca: Ca) -> list[str]:
     return ca.xong()
 
 
+def bam_ra_ngoai(ca: Ca) -> list[str]:
+    """Đỏ khi: gõ xong số rồi bấm ra chỗ khác thay vì Enter mà số mất, không ai báo."""
+    hang, loai = f"trip-{ca.so.chuyen[0]}", ca.so.loai["Neo"]
+    ca.go([{"bam": o_gia(hang)}, {"chu": "3900000"}, {"bam": ".book-head"}])
+    ca.tay("yen")
+    ca.go([{"bam": o_phi(f"trip-{ca.so.chuyen[4]}", loai)}, {"chu": "170000"}, {"bam": ".book-head"}])
+    ca.so.dat(hang, "gia", 3_900_000)
+    ca.so.dat(f"trip-{ca.so.chuyen[4]}", loai, 170_000)
+    return ca.xong()
+
+
 def mang_cham(ca: Ca) -> list[str]:
     """Đỏ khi: trả lời về chậm, sổ vẽ lại giữa lúc gõ mà số đang gõ bị cắt, sang chuyến khác hay mất."""
     hang = [f"trip-{i}" for i in ca.so.chuyen]
@@ -468,6 +479,27 @@ def _thay(ca: Ca, *cau: str) -> list[str]:
     return [f"Màn không có chữ {c!r}" for c in cau if c not in chu]
 
 
+def _con_nguyen(ca: Ca, b_ghi: int, *cau: str) -> None:
+    """Số chưa vào sổ không được biến mất hay tự gửi đi: qua một lần đồng nghiệp ghi ô khác làm bảng vẽ lại, qua việc xem tháng khác rồi
+    quay về, và đóng tab thì trang phải hỏi. `cau` là những gì người dùng phải còn thấy."""
+    ca.gui()
+    hang = f"trip-{ca.so.chuyen[b_ghi]}"
+    ca.go([{"bam": o_gia(hang)}, *go_cot([5_123_000])], may="B")
+    ca.tay("yen", "B")
+    ca.so.dat(hang, "gia", 5_123_000, "B")
+    ca.tay("cho", chu="5.123.000")
+    ca.tay("yen")
+    ca.sai += [f"sau khi đồng nghiệp ghi ô khác: {x}" for x in _thay(ca, *cau)]
+    ca.go([{"bam": '.month-chip[data-month="2026-11"]'}, {"doi": '.month-chip[data-month="2026-11"][aria-current]'},
+           {"bam": '.month-chip[data-month="2026-12"]'}, {"doi": o_gia(hang)}])
+    ca.tay("yen")
+    ca.sai += [f"sau khi xem tháng khác rồi quay về: {x}" for x in _thay(ca, *cau)]
+    if gui := ca.gui():
+        ca.sai.append(f"số đang dừng tự gửi đi: {gui}")
+    if not ca.tay("roiTrang"):
+        ca.sai.append("đóng tab lúc còn số chưa lưu mà trang không hỏi")
+
+
 def xung_dot(ca: Ca) -> list[str]:
     """Đỏ khi: số đồng nghiệp bị đè; ô khác không được lưu đúng một lần; số của mình mất hay tự gửi lại; việc ở ô khác làm mất
     cảnh báo; hoặc "Ghi số của tôi" không so lại với số đồng nghiệp đang hiện."""
@@ -492,6 +524,7 @@ def xung_dot(ca: Ca) -> list[str]:
     ca.tay("yen", "B")
     ca.tay("yen")
     ca.sai += ca.so.sai_db() + _thay(ca, "7.200.000", "6.666.000", "chưa lưu")
+    _con_nguyen(ca, 5, "7.200.000", "6.666.000", "chưa lưu", "Ghi số của tôi")
     ca.go([{"bam": 'button:has-text("Ghi số của tôi")'}])
     ca.so.dat(hang[1], "gia", 7_200_000)
     return ca.xong("A", "B")
@@ -502,6 +535,8 @@ def _ve_khay(ca: Ca, *ben_ngoai) -> list[str]:
     _dang_go(ca, lambda hang: ca.so.ben_ngoai(hang, name, kind, hang.partition("-")[2], *args))
     ca.tay("yen")
     ca.sai += ca.so.sai_db() + _thay(ca, "Chưa vào ô nào", "7.200.000")
+    ca.mo("B")
+    _con_nguyen(ca, 5, "Chưa vào ô nào", "7.200.000")
     dich = f"trip-{ca.so.chuyen[3]}"
     ca.go([{"bam": o_gia(dich)}, {"bam": 'button:has-text("7.200.000")'}, {"phim": "Enter"}])
     ca.so.dat(dich, "gia", 7_200_000)
@@ -527,13 +562,15 @@ def mat_quyen(ca: Ca) -> list[str]:
     ca.sai += _thay(ca, "Gửi tiếp", "chưa lưu")
     if [x["ma"] for x in ca.gui()] != [200, 403]:
         ca.sai.append(f"phải dừng sau lệnh bị từ chối: {ca.lenh['A']}")
+    ca.mo("B")
+    _con_nguyen(ca, 5, "Gửi tiếp", "chưa lưu", "8.200.000", "8.300.000")
     ca.go([{"bam": 'button:has-text("Gửi tiếp")'}])
     for h, so in zip(hang, (8_100_000, 8_200_000, 8_300_000), strict=True):
         ca.so.dat(h, "gia", so)
     return ca.xong()
 
 
-CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
+CA = {"go-gia": go_gia, "go-phi": go_phi, "gia-co-phi": gia_co_phi, "bam-ra-ngoai": bam_ra_ngoai, "mang-cham": mang_cham, "mat-tra-loi": mat_tra_loi, "dong-goc": dong_goc,
       "dong-goc-nhanh": dong_goc_nhanh}
 CA_LOI_MOI = {"dong-nghiep-o-khac": dong_nghiep_o_khac, "xung-dot": xung_dot, "chuyen-bi-xoa": chuyen_bi_xoa, "chuyen-sang-thang": chuyen_sang_thang, "mat-quyen": mat_quyen}
 
