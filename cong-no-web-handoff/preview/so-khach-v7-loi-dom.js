@@ -39,7 +39,8 @@
     return recount && ctx.feeAsk(target, type, BigInt(y.value)) ? 'COUNTED_CHANGES' : null;
   }
   const loi = Lib.tao({ order: [], cells: new Map(), version: 0, thang: new Map(), session: window.crypto?.randomUUID?.() ?? `t${Date.now()}`,
-    policy: { arrows: 'commit', secondMove: 'hold' }, hoi, doc, book: customerId });
+    // arrows 'ignore': ↑↓ lúc đang gõ dở không ghi, không đi, như ô hôm nay.
+    policy: { arrows: 'ignore', secondMove: 'hold' }, hoi, doc, book: customerId });
   const { s, on } = loi;
   const gui = typeof SoKhachV7LoiGui === 'undefined' ? null : SoKhachV7LoiGui.tao({ core: loi, api, changed: () => after(), snapshot: () => ctx.snapshot });
   const choHoi = o => s.outbox.find(c => c.state === 'ask' && c.op !== 'add' && khoa(c.addr) === khoa(o));
