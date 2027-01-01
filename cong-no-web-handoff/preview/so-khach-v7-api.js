@@ -447,7 +447,9 @@
       async send(path, fields) {
         const sent = pending ??= { cell: true, path, body: { customer_id: customerId, expected_version: confirmed.version, ...fields } };
         const reply = await (inflight = post().finally(() => { inflight = null; })), lost = reply.lost || (reply.full ? stillBusy : '');
+        const key = sent.body.idempotency_key;
         if (lost) { sent.run = lane; onNotice(lost); } else pending = null;
+        if (!lost && awaited.has(key)) { awaited.get(key)({ status: reply.response.ok ? 'saved' : 'error', result: reply.result }); awaited.delete(key); }   // việc của khung đợi lệnh này
         return { ...reply, lost, sent };
       },
       saved(patch, from, version) { if (from !== null && lane.to !== from) lane.since = from; lane.to = from === null ? null : version; saveCell({ patch }, from, version); snapshot = overlay(confirmed); if (from === null) strayed(version); },
