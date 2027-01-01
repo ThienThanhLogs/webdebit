@@ -15,6 +15,7 @@ from pg_v7_harness import (
     KIEM_TAB_MIGRATION,
     NGAY_THU_GOC_MIGRATION,
     NGUOI_QUA_KHOA_MIGRATION,
+    SO_DA_THAY_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     SUA_PHIEU_MIGRATION,
@@ -83,6 +84,7 @@ def check_khoa_chu(pg) -> str:
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001: bỏ chữ ký cũ vừa sống lại, bản nhận saw hiện hành
     require(pg.value(CATALOG) == fresh, "khoa-chu migration rerun changed function catalog")
 
     c = new_book(pg, ("2026-01-01", 100))

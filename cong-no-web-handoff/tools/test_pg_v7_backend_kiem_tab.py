@@ -16,6 +16,7 @@ from pg_v7_harness import (
     KIEM_TAB_MIGRATION,
     NGAY_THU_GOC_MIGRATION,
     NGUOI_QUA_KHOA_MIGRATION,
+    SO_DA_THAY_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     SUA_PHIEU_MIGRATION,
@@ -67,9 +68,13 @@ def check_kiem_tab(pg) -> str:
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001: bỏ chữ ký cũ vừa sống lại, bản nhận saw hiện hành
     require(pg.value(CATALOG) == fresh, "kiem-tab migration rerun changed function catalog")
     pg.sql(KHOA_CHU_MIGRATION.read_text(encoding="utf-8"))
-    require(pg.value(CATALOG) != fresh, "khoa-chu bodies must differ from the canonical ones (otherwise this check proves nothing)")
+    # KHOA-CHU tạo thêm chữ ký cũ nên cả catalog chắc chắn khác; phải thấy thân của một hàm đang có cũng bị đổi.
+    old_bodies = json.loads(pg.value(CATALOG))
+    require(any(old_bodies.get(name) != body for name, body in json.loads(fresh).items()),
+            "khoa-chu bodies must differ from the canonical ones (otherwise this check proves nothing)")
     pg.sql(migration)
     pg.sql(audit)
     pg.sql(AUDIT_SQL_MIGRATION.read_text(encoding="utf-8"))  # audit SQL 23/11: bản paste_trips/edit_trip_info/_change_legacy hiện hành
@@ -90,6 +95,7 @@ def check_kiem_tab(pg) -> str:
     pg.sql(VAT_MOT_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # VAT-MOT-CHUYEN-01: phép VAT, get_ledger hiện hành
     pg.sql(THEO_BOOKING_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01: v_trip_current, resolve_sheet_conflict hiện hành
     pg.sql(THEO_BOOKING_TIEN_MIGRATION.read_text(encoding="utf-8"))  # THEO-BOOKING-01, bản 26/12/2026
+    pg.sql(SO_DA_THAY_MIGRATION.read_text(encoding="utf-8"))  # SK-001
     require(pg.value(CATALOG) == fresh, "kiem-tab migration did not restore the canonical bodies")
 
     c = new_book(pg, ("2026-01-01", 100))

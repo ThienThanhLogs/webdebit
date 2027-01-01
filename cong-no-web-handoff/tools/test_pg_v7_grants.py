@@ -75,16 +75,16 @@ WRITE = {
     'add_mark_image(bigint,text,bytea)',  # GHI-CHU-KHACH-01: ảnh của giấy nhớ, app ghi
     'record_mark(jsonb)', 'cancel_mark(bigint,text)',  # ZALO-GROUP-01: dấu tin, app ghi
     'record_cash_review(jsonb)',  # ZALO-THU-CHI-01 PR-3: xác nhận/sửa/loại khoản thu chi, app ghi
-    'add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text)',
-    'set_trip_fee_type(bigint,bigint,text,jsonb,bigint,bigint)',
-    'replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text)',
-    'void_trip_fee(bigint,bigint,text,bigint)',
+    'add_trip_fees(bigint,bigint,text,jsonb,bigint,bigint,text,jsonb)',
+    'set_trip_fee_type(bigint,bigint,text,jsonb,bigint,bigint,jsonb)',
+    'replace_trip_fee(bigint,bigint,text,bigint,bigint,bigint,text,jsonb)',
+    'void_trip_fee(bigint,bigint,text,bigint,jsonb)',
     'rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)',
     'add_fee_type(text,text,text)', 'rename_fee_type(text,bigint,text)',
     'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
     'set_fee_columns(text,jsonb,jsonb)',  # COT-PHU-PHI-02: bộ cột chung, app ghi
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
-    'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
+    'set_trip_domestic(bigint,bigint,text,bigint,bigint,jsonb)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
     'set_cell_note(bigint,bigint,text,jsonb,text,text)',  # GHI-CHU-CHUYEN-01: ghi chú một ô, app ghi
     'set_row_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-MOT-CHUYEN-01: bỏ VAT của một chuyến, app ghi
     'set_customer_vat(bigint,bigint,text,jsonb,boolean)',  # VAT-SO-01, VAT-SO-02, VAT-SO-03
@@ -95,15 +95,15 @@ WRITE = {
     'preview_delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: tính thử rồi hoàn tác, chỉ app
     'edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)',  # SUA-DC-THANG-01: sửa điều chỉnh cả tháng, chỉ app
     'void_trip_fees(bigint,bigint,text,jsonb)',  # XOA-PHI-MOT-LENH-01: xóa nhiều khoản phụ phí một lệnh, chỉ app
-    'edit_trip_info(bigint,bigint,text,bigint,text,text)',
+    'edit_trip_info(bigint,bigint,text,bigint,text,text,jsonb)',
     'delete_trip(bigint,bigint,text,bigint)',
-    'edit_legacy_trip(bigint,bigint,text,bigint,text,text)',
+    'edit_legacy_trip(bigint,bigint,text,bigint,text,text,jsonb)',
     'delete_legacy_trip(bigint,bigint,text,bigint)',
 
     'paste_trips(bigint,bigint,text,date,jsonb)',
     # Gộp vào file chuẩn 29/10/2026 (trước đó chỉ trong migration 25–27/10); app duyệt Sheet gọi.
     'resolve_sheet_conflict(bigint,bigint,text,text,bigint,text,bigint,text,text,text,text)',
-    'edit_trip_price(bigint,bigint,text,bigint,bigint,bigint)',
+    'edit_trip_price(bigint,bigint,text,bigint,bigint,bigint,jsonb)',
     'adjust_trip(bigint,bigint,text,bigint,bigint,text,text,bigint)',
     'adjust_month(bigint,bigint,text,date,bigint,text)',
     'delete_month_adjustment(bigint,bigint,text,bigint)',
@@ -180,6 +180,7 @@ KNOWN_FUNCTIONS.update({'_vat_skip', 'set_row_vat'})  # VAT-MOT-CHUYEN-01
 KNOWN_FUNCTIONS.add('_trip_amount')  # gom nợ chuyến 30/11/2026: không cấp EXECUTE cho vai nào
 KNOWN_FUNCTIONS.update({'keep_sheet_task', 'apply_sheet_price', 'set_customer_commodity', 'set_customer_transport', 'assign_sheet_trip',
                         'undo_sheet_batch'})  # Việc cần làm xử lý tại dòng 2/11/2026
+KNOWN_FUNCTIONS.update({'_saw_check', '_saw_month'})  # SK-001: hàm trong, không cấp EXECUTE cho vai nào
 
 
 def check_catalog(pg, *, extra_functions=frozenset(), extra_app=frozenset()):
@@ -192,7 +193,7 @@ def check_catalog(pg, *, extra_functions=frozenset(), extra_app=frozenset()):
     require(not stray, f'function not owned by sokhach_owner: {stray}')
     require({f['signature'] for f in inventory if f['signature'].startswith('_change_legacy(')} == {
         '_change_legacy(bigint,bigint,text,bigint,text,text,boolean)',
-        '_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint)'}, 'unexpected legacy helper overload')
+        '_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint,jsonb)'}, 'unexpected legacy helper overload')
     require(len(inventory) == len(KNOWN_FUNCTIONS | extra_functions) + 1, 'unexpected function overload')
     for role, expected in [('v7_app', READ | APP_READ | WRITE | extra_app), ('v7_reader', READ)]:
         actual = {f['signature'] for f in inventory if pg.value(
